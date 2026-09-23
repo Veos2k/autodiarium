@@ -106,7 +106,8 @@ def seed(katalog):
     conn = connect(db_path)
     init_db(conn)
     for nyckel, varde in (("huvudman_namn", "Exempelskolan AB"), ("huvudman_postadress", "Box 123, 123 45 Exempelstad"),
-                          ("huvudman_epost", "registrator@skolan.example")):
+                          ("huvudman_epost", "registrator@skolan.example"),
+                          ("kontaktperson", "registratorn Rita Registrator, registrator@skolan.example")):
         conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES (?, ?)", (nyckel, varde))
     conn.commit()
     store = Store(os.environ["DIARIUM_STORE"])

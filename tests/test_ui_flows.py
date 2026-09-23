@@ -20,7 +20,9 @@ KOD = {roll: (namn, kod) for namn, roll, kod, _ in ANVANDARE}
 
 
 @pytest.fixture
-def env(tmp_path):
+def env(tmp_path, monkeypatch):
+    # Testerna får aldrig nå den riktiga AI-modellen (en plats på :8080).
+    monkeypatch.setenv("LOCAL_LLM_URL", "http://127.0.0.1:9")
     db = seed(str(tmp_path))
     from diarium.api import app
     return TestClient(app), db
