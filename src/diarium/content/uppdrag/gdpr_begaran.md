@@ -1,32 +1,60 @@
-# GDPR-begäran (P8)
+# GDPR-begäran
 
 ## Syfte
-Hantera begäran enligt GDPR (registerutdrag, rättelse, radering).
+AI:n hanterar GDPR-begäran (P8). Identitetskontroll, tidsmål 1 månad, art. 12, 15, 17.3 b.
 
-## Trigger
-Handling klassad som gdpr_begaran.
+## När
+När en GDPR-begäran kommer in.
 
-## Skillnad mot TF-begäran
-- Identitet MÅSTE verifieras
-- Svarstid: 1 månad
-- Radering av allmänna handlingar avslås normalt (GDPR art. 17.3 b)
-- Begäran är en annan process än TF-begäran
+## Verktyg i ordning
+1. `begaran_skapa` – skapa begäran (typ=GDPR)
+2. `gdpr_identitetskontroll` – verifiera identitet
+3. `sok` – sök personuppgifter
+4. `utkast_skapa` – skapa utkast till svar
 
-## Steg
-1. Skapa begäran: `begaran_skapa(kalla_handling_id=id, text=..., kanal="MEJL", typ="GDPR")`
-2. Kontrollera identitet (fråga sökande om behövs)
-3. Sök alla uppgifter om personen: `sok(fraga="namn")`
-4. Skapa utkast till registerutdrag: `utkast_skapa(typ="gdpr_utdrag", arende_id=aid, text=...)`
-5. Människa granskar och skickar
+## Regler
+- Identitetskontroll MÅSTE göras
+- Tidsmål: 1 månad (art. 12)
+- Registreringsutdrag: art. 15
+- Radering: art. 17.3 b (undantag)
+- AI:n föreslår, människan beslutar
 
-## Avslag radering
-- Använd mall: "avslag_radering"
-- Lagrum: GDPR art. 17.3 b
-- Motivering: bevarandeplikt (minst 7 år, ofta längre)
+## Specialfall
+- Osäker identitet: eskalera
+- Avslag radering: art. 17.3 b
+- Förlängning: 2 månader vid komplexitet
+- Barns data: extra försiktig
+- Många personuppgifter: granska
 
-## Viktigt
-- GDPR-begäran har andra regler än TF-begäran
-- Sökande kan vara anonym – efterforska inte
-- Vårdnadshavare har rätt till uppgifter om sitt eget barn
-- Avslag kräver skriftligt beslut med lagrum och besvärshänvisning
-- Maska per uppgift, inte per dokument
+## Mallar
+- `gdpr_identitetskontroll`
+- `gdpr_registerutdrag`
+- `gdpr_avslag_radering`
+- `gdpr_forlangning`
+
+## Taggar
+- dokumenttyp: gdpr
+- process: p8
+
+## Rätt och fel
+- **Rätt:** Identitetskontroll gjord
+- **Fel:** Inget identitetskontroll
+- **Rätt:** Svar inom 1 månad
+- **Fel:** Svar efter 1 månad
+- **Rätt:** Registreringsutdrag enligt art. 15
+- **Fel:** Ej komplett registreringsutdrag
+- **Rätt:** Avslag radering enligt art. 17.3 b
+- **Fel:** Avslag utan lagrum
+- **Rätt:** Förlängning meddelad
+- **Fel:** Ej meddelad förlängning
+- **Rätt:** AI:n föreslår, människan beslutar
+- **Fel:** AI:n fattar beslut själv
+
+## Stoppa och eskalera
+- Osäker identitet
+- Komplext ärende
+- Barns data
+
+## Lagstöd
+- GDPR art. 12, 15, 17.3 b
+- Design: P8

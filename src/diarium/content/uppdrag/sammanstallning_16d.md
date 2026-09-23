@@ -1,15 +1,52 @@
-# Sammanställning (16 d §)
+# Sammanställning (SL 29:16 d)
 
 ## Syfte
-Göra sammanställningar ur databaser (valfritt).
+SL 29:16 d – en sammanställning anses inte förvarad 2027-2028. Från 2029 gäller TF 2 kap. 6 § andra st. [kontrollera]
 
-## Regel
-- Ingen skyldighet att göra sammanställningar (16 d § SL)
-- AI:n kan göra dem som service
-- Människan beslutar om det är värt det
+## När
+När en begäran gäller en sammanställning.
 
-## Steg
-1. Sök relevanta handlingar: `sok(fraga="...", filter={...})`
-2. Sammanställ träffarna
-3. Skapa utkast: `utkast_skapa(typ="sammanstallning", arende_id=aid, text=...)`
-4. Människan granskar och skickar
+## Verktyg i ordning
+1. `sok` – sök relevanta handlingar
+2. `utkast_skapa` – skapa utkast till svar
+
+## Regler
+- 2027-2028: sammanställning ej förvarad (SL 29:16 d)
+- Från 2029: TF 2 kap. 6 § andra st. gäller [kontrollera]
+- AI:n föreslår, människan beslutar
+
+## Specialfall
+- Sammanställning från flera källor: kontrollera alla
+- Sammanställning med personuppgifter: sekretessprövning
+- Sammanställning som svar på begäran: hantera som begäran
+- Från 2029: osäkert – [kontrollera]
+- STOR vs MINDRE: olika regler
+
+## Mallar
+- `svar_sammanstallning_ej`
+
+## Taggar
+- dokumenttyp: sammanstallning
+- amne: 16d
+
+## Rätt och fel
+- **Rätt:** Svara att sammanställning ej förvarad (2027-2028)
+- **Fel:** Svara att sammanställning finns
+- **Rätt:** Sekretessprövning av sammanställning
+- **Fel:** Inget sekretessprövning
+- **Rätt:** Kontrollera alla källor
+- **Fel:** Kontrollera bara en källa
+- **Rätt:** Från 2029: [kontrollera]
+- **Fel:** Anta att samma regler gäller
+- **Rätt:** AI:n föreslår, människan beslutar
+- **Fel:** AI:n beslutar själv
+- **Rätt:** Eskalera vid osäkerhet
+- **Fel:** Gissa vid osäkerhet
+
+## Stoppa och eskalera
+- Osäker på regler från 2029
+- Komplext ärende
+
+## Lagstöd
+- SL 29 kap. 16 d § (2027-2028)
+- TF 2 kap. 6 § andra st. (från 2029) [kontrollera]

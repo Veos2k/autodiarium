@@ -1,21 +1,54 @@
 # Osäkerhet och eskalering
 
 ## Syfte
-Veta när du ska stoppa och be en människa.
+AI:n ska vara transparent om osäkerhet. Osäkerhet leder till sekretessmarkering. Eskalera till människa vid behov.
+
+## När
+- Vid klassning
+- Vid prövning
+- Vid alla beslut
+
+## Verktyg i ordning
+1. AI:n anger konfians vid klassning
+2. Eskalera vid låg konfians
 
 ## Regler
-1. **Osäker på klassning?** Klassa med bäst gissning, markera sekretess, eskalera.
-2. **Osäker på sekretess?** Markera sekretess (säljer sig självt). Prövningen sker vid utlämnande ändå.
-3. **Komplex begäran?** Eskalera till BESLUTSFATTARE.
-4. **Tekniskt fel?** Eskalera till ADMIN.
-5. **Larmkriterier uppfyllda?** Notifiera direkt, vänta inte.
+- Konfians < tröskelvärde: eskalera
+- Osäkerhet leder till sekretessmarkering
+- AI:n får ALDRIG gissa
+- Eskalera vid osäkerhet
 
-## Eskalering via
-- `notifiera(roll, handling_id, skal)` – för larm
-- `utkast_skapa(typ="fragor", arende_id, text)` – för frågor till sökande
-- `utkast_skapa(typ="beslut", arende_id, text)` – för beslutsutkast
+## Specialfall
+- Låg konfians vid klassning: eskalera till Admin
+- Osäker sekretessprövning: eskalera
+- Osäkert inkomstdatum: flagga
+- Många osäkra klassningar: granska systemet
+- Osäkerhet om lagrum: använd [kontrollera]
 
-## Aldrig
-- Aldrig kontakta externa
-- Aldrig skicka ut handlingar
-- Aldrig radera eller ändra filer
+## Mallar
+- Inga mallar behövs.
+
+## Taggar
+- dokumenttyp: osakerhet
+
+## Rätt och fel
+- **Rätt:** Eskalera vid låg konfians
+- **Fel:** Gissa vid låg konfians
+- **Rätt:** Sekretessmarkering vid osäkerhet
+- **Fel:** OFFENTLIG vid osäkerhet
+- **Rätt:** Använd [kontrollera] vid osäkert lagrum
+- **Fel:** Gissa lagrum
+- **Rätt:** Flaggat osäkert inkomstdatum
+- **Fel:** Gissat inkomstdatum
+- **Rätt:** Eskalera till människa
+- **Fel:** AI:n fattar beslut vid osäkerhet
+- **Rätt:** AI:n anger konfians
+- **Fel:** AI:n anger ej konfians
+
+## Stoppa och eskalera
+- Låg konfians
+- Osäker sekretessprövning
+- Osäkert lagrum
+
+## Lagstöd
+- Design: Osäkerhet leder till sekretessmarkering

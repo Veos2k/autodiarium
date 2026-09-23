@@ -1,23 +1,54 @@
-# Övergång till FULL-läge 2029-01-01
+# Övergång 2029
 
 ## Syfte
-Förbereda personal för övergången till FULL-läge.
+Vad ändras 2029-01-01 för oss? Vad ska personalen förbereda?
 
-## Vad ändras 2029-01-01?
-1. **Registreringsplikt**: Alla allmänna handlingar måste registreras utan dröjsmål (5 kap. 1–2 §§ OSL)
-2. **Skyndsamhet**: Begäran ska hanteras skyndsamt (normalt samma arbetsdag)
-3. **Arkivlagen**: Gäller från 2029 (2 a §, SFS 2026:715)
-   - Kommunens arkivmyndighet bestämmer gallring
-   - Allt bevaras tills gallring är beslutad
-   - Processer behöver gallringsbeslut_ref för att gallras
+## När
+- Från 2029-01-01
 
-## Vad ska personalen göra nu?
-1. Se till att alla handlingar kommer till diariet
-2. Kontrollera att processer har rätt bevarandetider
-3. Kontakta kommunens arkivmyndighet för gallringsbeslut
-4. Öva på skyndsamt hanterade begäran
-5. Säkerställ att AI:n klassar korrekt (mindre felmarginal)
+## Verktyg i ordning
+Inga verktyg – informations sida.
 
-## Systemvarning
-Från 2028-07-01 visas varning i UI:
-"Från 2029-01-01 gäller arkivlagen och registreringsplikt – kontrollera gallringsbeslut från arkivmyndigheten"
+## Regler
+- Från 2029: TF 2 kap. fullt för oss (STOR)
+- Registrering: OSL 5 kap. 1 §-2
+- Skyndsamt: samma dag
+- Arkivlagen: arkivmyndighetens föreskrifter
+
+## Specialfall
+- Handlingar från 2027-2028: [kontrollera] vilka regler som gäller efter 2029
+- STOR före 2029: SL 29:16-16f
+- STOR från 2029: TF 2 kap.
+- Arkivmyndighet: kommunen där enheten är
+- Registrering: direkt, utan dröjsmål
+
+## Mallar
+- Inga mallar behövs.
+
+## Taggar
+- dokumenttyp: overgang
+- amne: 2029
+
+## Rätt och fel
+- **Rätt:** Registrera direkt (FULL)
+- **Fel:** Registrera med fördröjning
+- **Rätt:** Skyndsamt (samma dag)
+- **Fel:** Vänta flera dagar
+- **Rätt:** Följ arkivmyndighetens föreskrifter
+- **Fel:** Följ gamla regler
+- **Rätt:** [kontrollera] regler för 2027-2028 handlingar
+- **Fel:** Anta att samma regler gäller
+- **Rätt:** Förbered personalen
+- **Fel:** Ej förbered personalen
+- **Rätt:** Eskalera vid osäkerhet
+- **Fel:** Gissa vid osäkerhet
+
+## Stoppa och eskalera
+- Osäker på regler
+- Osäker på arkivmyndighet
+
+## Lagstöd
+- TF 2 kap. (från 2029)
+- OSL 5 kap. 1 §-2 (registrering)
+- Arkivlagen (från 2029)
+- README: fakta 3-7

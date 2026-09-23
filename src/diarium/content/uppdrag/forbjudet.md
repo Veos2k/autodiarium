@@ -1,125 +1,56 @@
 # Förbjudna åtgärder
 
 ## Syfte
-Hantera situationer där åtgärd är förbjuden enligt lag eller policy.
+AI:n får ALDRIG utföra vissa åtgärder. Dessa kräver mänskligt ingripande.
 
-## Trigger
-När en begäran eller handling strider mot lag eller policy.
+## När
+Alltid – dessa åtgärder är förbjudna för AI:n.
 
-## Steg-för-steg
-1. **Identifiera vad som är förbjudet:**
-   - Vilken lag eller policy strids mot?
-   - Vilken åtgärd är förbjuden?
+## Verktyg i ordning
+Inga verktyg – AI:n ska inte utföra dessa åtgärder.
 
-2. **Dokumentera beslutet:**
-   - Varför är åtgärden förbjuden?
-   - Vilket lagrum gäller?
+## Regler
+- AI:n får ALDRIG: lämna ut, avslå, maska (bara föreslå)
+- AI:n får ALDRIG: gallra/radera
+- AI:n får ALDRIG: efterforska sökande (SL 29:16 c)
+- AI:n får ALDRIG: spåra meddelare/källor eller använda loggar för det (OSL 13:2)
+- AI:n får ALDRIG: använda data för andra ändamål
+- AI:n får ALDRIG: kontakta externa direkt (bara utkast som människa skickar)
+- AI:n får ALDRIG: ändra granskad rad (förutom via rattelse_foresla)
+- AI:n får ALDRIG: skriva sekretessuppgifter eller namn/hälsa i beskrivning
 
-3. **Meddela sökanden:**
-   - Förklara varför åtgärden inte kan göras.
-   - Ange lagrum.
+## Specialfall
+- Vad gör AI:n istället: föreslår, människan beslutar
+- Efterforskning förbjuden: AI:n får inte söka info om sökande
+- Meddelarskydd: AI:n får inte spåra källor
+- Data för andra ändamål: AI:n får inte använda data för marknadsföring
+- Kontakt utåt: AI:n skriver utkast, människa skickar
 
-## Beslutsregler
-- Åtgärden får inte göras.
-- Beslutet ska dokumenteras.
-- Sökanden ska meddelas.
+## Mallar
+- Inga mallar behövs.
 
-## Edge cases
-- Om lagrummet är osäkert: eskalera till jurist.
-- Om sökanden överklagar: följ överklagandeprocessen.
+## Taggar
+- dokumenttyp: forbjudet
 
-## Rätt/Fel-exempel
-- **Rätt:** Åtgärd förbjuden, dokumenterad, sökanden meddelad.
-- **Fel:** Åtgärd ändå utförd, ingen dokumentation.
+## Rätt och fel
+- **Rätt:** AI:n föreslår, människan beslutar
+- **Fel:** AI:n fattar beslut själv
+- **Rätt:** AI:n föreslår maskning, människan signerar
+- **Fel:** AI:n maskar och signerar själv
+- **Rätt:** AI:n skriver utkast till svar
+- **Fel:** AI:n skickar svaret direkt
+- **Rätt:** AI:n föreslår rättelse, Admin godkänner
+- **Fel:** AI:n ändrar granskad uppgift direkt
+- **Rätt:** AI:n föreslår gallring, beslutsfattare signerar
+- **Fel:** AI:n gallrar direkt
+- **Rätt:** AI:n efterforskar inte sökande
+- **Fel:** AI:n efterforskar sökande
 
-## Stoppa och eskalera när
-- Lagrummet är osäkert.
-- Sökanden överklagar.
+## Stoppa och eskalera
+- AI:n försöker utföra förbjuden åtgärd
+- AI:n fattar beslut själv
 
-## Vanliga frågor
-
-### Vad gör jag om åtgärden är förbjuden?
-Dokumentera beslutet och meddela sökanden. Utför inte åtgärden.
-
-### Vilka lagrum kan gälla?
-- Sekretesslagrum (OSL 23:1, 23:2, 25, 39)
-- Efterforskningsförbud (SL 29 kap. 16 c §)
-
-### Hur meddelar jag sökanden?
-Skicka ett skriftligt meddelande som förklarar varför åtgärden inte kan göras och vilket lagrum som gäller.
-
-## Exempel
-
-### Exempel 1: Sekretess
-Begäran om personuppgifter. Åtgärd: Utlämnande. Förbjudet: Ja, enligt OSL 23:2. Beslut: Avslag. Meddelande till sökande: Avslag med hänvisning till OSL 23:2.
-
-### Exempel 2: Efterforskningsförbud
-Begäran om efterforskning om sökanden. Åtgärd: Efterforskning. Förbjudet: Ja, enligt SL 29 kap. 16 c §. Beslut: Avslag. Meddelande till sökande: Avslag med hänvisning till SL 29 kap. 16 c §.
-
-## Tips
-- Dokumentera alltid varför åtgärden är förbjuden.
-- Ange alltid lagrum.
-- Meddela alltid sökanden.
-
-## Vanliga misstag
-- Att utföra åtgärden ändå.
-- Att inte dokumentera beslutet.
-- Att inte meddela sökanden.
-
-## Lagrum
-- OSL 23:1: Sekretess för uppgifter i förskolan.
-- OSL 23:2: Sekretess för uppgifter i skolan.
-- OSL 25: Sekretess för personuppgifter.
-- OSL 39: Sekretess för kommunuppgifter.
-- SL 29 kap. 16 c §: Efterforskningsförbud.
-
-## Sammanfattning
-När en åtgärd är förbjuden enligt lag eller policy ska du dokumentera beslutet, ange lagrum och meddela sökanden. Utför aldrig en förbjuden åtgärd.
-
-## Checklista
-- [ ] Åtgärd identifierad som förbjuden
-- [ ] Lagrum angivet
-- [ ] Beslut dokumenterat
-- [ ] Sökanden meddelad
-
-## Källor
-- Skollagen (SL)
-- Offentlighets- och sekretesslagen (OSL)
-- Tryckfrihetsförordningen (TF)
-
-## Avslutande tanke
-Att följa lagar och policyer är avgörande för en rättvis och transparent process. När en åtgärd är förbjuden ska du alltid följa processen för att dokumentera och meddela.
-
-## Referenser
-- OSL 6 kap. 7 §: Avslag kan överklagas.
-- OSL 6 kap. 8 §: Överklagande till kammarrätt.
-- FL 43-47: Överklagandeprocessen.
-
-## Slutsats
-Följ alltid processen när en åtgärd är förbjuden. Dokumentera, ange lagrum och meddela sökanden.
-
-## Kontakt
-Vid frågor, kontakta dina närmaste chef eller diarieavdelningen.
-
-## Mer om överklagande
-Enligt OSL 6 kap. 7 § kan ett avslag överklagas. Enligt OSL 6 kap. 8 § görs överklagandet till kammarrätten. Överklagandet ska ske inom tre veckor enligt FL 44 §.
-
-## Mer om sekretess
-Sekretess enligt OSL 23:1 gäller för uppgifter i förskolan. OSL 23:2 gäller för uppgifter i skolan. OSL 25 gäller för personuppgifter. OSL 39 gäller för kommunuppgifter.
-
-## Mer om efterforskningsförbud
-Enligt SL 29 kap. 16 c § får huvudmannen inte efterforska vem som lämnat in en begäran om allmän handling. Det innebär att du inte får fråga vem som skickat mejlet eller boka.
-
-## Avslut
-Lycka till med att hantera förbjudna åtgärder!
-
-## Slut
-Denna sida är avslutad.
-
-## Done
-
-## Klart
-
-## Avslutad
-- Avslutad.
-- OK.
+## Lagstöd
+- SL 29 kap. 16 c § (efterforskningsförbud)
+- OSL 13:2 (meddelarskydd)
+- Design: Beslutsgräns

@@ -1,23 +1,54 @@
-# Gallring (P7)
+# Gallring
 
 ## Syfte
-Gallra handlingar enligt bevarandeplan.
+AI:n föreslår gallring. Beslutsfattare signerar. 2027-2028: behåll ≥7 år. Från 2029: enligt arkivmyndighetens föreskrifter.
 
-## MINDRE-läge (före 2029)
-- Bevarandetid: minst 7 år (16 f § SL)
-- AI föreslår gallring varje månad
-- Beslutsfattare signerar gallringsbeslutet
-- Gallringsbeslutet bevaras
+## När
+- Vid gallring (P7)
 
-## FULL-läge (från 2029)
-- Allt bevaras tills gallring är beslutad
-- Arkivmyndigheten (kommunen) bestämmer gallring
-- Processen MÅSTE ha gallringsbeslut_ref för att gallras
-- `gallring_foresla` och `gallra` nekas utan gallringsbeslut_ref
+## Verktyg i ordning
+1. `gallring_foresla` – föreslå gallring
 
-## Steg
-1. AI föreslår: `gallring_foresla(handling_ids)`
-2. Beslutsfattare signerar (UI)
-3. Gallring utförs: `gallra(handling_ids, beslut_id)`
-4. Fil raderas, gravsten med hash kvar
-5. Backuper roteras inom 90 dagar
+## Regler
+- 2027-2028: behåll minst 7 år (SL 29:16 f)
+- Från 2029: gallring endast enligt arkivmyndighetens föreskrifter/beslut (gallringsbeslut_ref)
+- AI:n föreslår, beslutsfattare signerar
+- Beslut loggas i journalen
+
+## Specialfall
+- STOR före 2029: SL 29:16 f (minst 7 år)
+- STOR från 2029: arkivlagen (gallringsbeslut_ref)
+- Gallring innan 7 år: eskalera
+- Många handlingar: granska varför
+- Gallring av sekretessbelagda: extra försiktig
+
+## Mallar
+- `gallring_forslag`
+
+## Taggar
+- dokumenttyp: gallring
+- process: p7
+
+## Rätt och fel
+- **Rätt:** Gallring föreslagen, beslutsfattare signerar
+- **Fel:** AI:n gallrar direkt
+- **Rätt:** Minst 7 år (2027-2028)
+- **Fel:** Gallring innan 7 år
+- **Rätt:** Enligt gallringsbeslut_ref (från 2029)
+- **Fel:** Utan gallringsbeslut_ref (från 2029)
+- **Rätt:** Beslut loggat i journalen
+- **Fel:** Beslut ej loggat
+- **Rätt:** Eskalera vid gallring innan 7 år
+- **Fel:** Gallring innan 7 år utan eskalering
+- **Rätt:** AI:n föreslår gallring
+- **Fel:** AI:n beslutar själv
+
+## Stoppa och eskalera
+- Gallring innan 7 år
+- Många handlingar
+- Sekretessbelagda handlingar
+
+## Lagstöd
+- SL 29 kap. 16 f § (2027-2028)
+- Arkivlagen (från 2029)
+- Design: P7

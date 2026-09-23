@@ -1,28 +1,60 @@
 # Larm
 
 ## Syfte
-Känna igen och hantera handlingar som kräver snabb åtgärd.
+AI:n detekterar larmkriterier och notifierar rektor direkt. Larmen kräver snabb åtgärd.
 
-## Trigger
-Handling innehåller hot, våld, kränkning, oro för barn, skyddad identitet,
-tillsyn eller delgivning.
+## När
+Vid klassning (P1) när AI:n identifierar larmkriterier.
 
-## Steg
-1. Klassa handlingen som vanligt
-2. Sätt larm-tagg
-3. `notifiera("BESLUTSFATTARE", handling_id, skal)`
-4. Om akut: `notifiera("ADMIN", handling_id, skal)` också
+## Verktyg i ordning
+1. AI:n detekterar automatiskt vid klassning
+2. Notifiering skickas till rektor via systemet
 
-## Larmtyper
-- **krankning**: Kränkande behandling (6 kap. 10 § skollagen)
-- **hot**: Hot mot personal eller elev
-- **vald**: Våld eller misshandel
-- **oro**: Oro för barns säkerhet/trivsel
-- **skyddad_identitet**: Skyddad identitet nämns
-- **tillsyn**: Skolinspektionen eller annan tillsynsmyndighet
-- **delgivning**: Domstolsdelgivning
+## Regler
+- Larmkriterier: hot, våld, kränkande behandling (6 kap. 10 § SL), oro för barn, skyddad identitet, tillsyn, delgivning
+- Notifiera rektor direkt
+- Aldrig larmdetaljer i beskrivning
+- Diariet ersätter aldrig skolans egna rutiner
 
-## Viktigt
-- Larmet ersätter inte skolans egna rutiner
-- Diarien är en logg, inte en ärendehantering
-- Om det är akut (hot/våld) ska rektor informeras direkt, inte bara via diariet
+## Specialfall
+- Skyddad identitet: hantera extra försiktigt
+- Tillsyn: notifiera även diariet
+- Delgivning: notifiera jurist
+- Flertalet larm om samma elev: samla i samlingsärende
+- Larm utan åtgärd inom 24h: eskalera
+
+## Mallar
+- `notis_larm_hot`
+- `notis_larm_vald`
+- `notis_larm_krankning`
+- `notis_larm_oro`
+
+## Taggar
+- larm: hot
+- larm: vald
+- larm: krankning
+- larm: oro
+
+## Rätt och fel
+- **Rätt:** Notifiera rektor med tagg larm:hot, beskrivning utan detaljer
+- **Fel:** Skriv "elev hotar lärare" i beskrivning
+- **Rätt:** Tagga med larm:krankning + 6 kap. 10 § SL
+- **Fel:** Ignorera larmkriterier
+- **Rätt:** Eskalera om inget svar inom 24h
+- **Fel:** Anta att larmet är hanterat utan bekräftelse
+- **Rätt:** Tagga med larm:vald
+- **Fel:** Tagga fel larmtyp
+- **Rätt:** Tagga med larm:oro
+- **Fel:** Missa larmkriterier
+- **Rätt:** Notifiera direkt vid larm
+- **Fel:** Vänta med notifiering
+
+## Stoppa och eskalera
+- Larm utan åtgärd inom 24h
+- Upprepade larm om samma elev
+- Skyddad identitet inblandad
+- Tillsyn eller delgivning
+
+## Lagstöd
+- 6 kap. 10 § SL: Kränkande behandling
+- Design: Larmkriterier

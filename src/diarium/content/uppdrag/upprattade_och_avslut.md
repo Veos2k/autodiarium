@@ -1,20 +1,54 @@
-# Upprättade handlingar och ärendeavslut (P6)
+# Upprättade handlingar och avslut
 
 ## Syfte
-Hantera utgående handlingar och avsluta ärenden.
+Hantera upprättade handlingar (P6) och ärendeavslut.
 
-## Upprättade handlingar
-- Beslut, protokoll, utredningar som skickas ut
-- Kommer in via BCC eller uppladdning
-- Klassas som UPPRATTAD
-- Upprättandetidpunkt: när expedierat, eller när ärendet är slutbehandlat
+## När
+- Vid upprättad handling (svar, beslut, utkast som skickats)
+- När ärende ska avslutas
 
-## Ärendeavslut
-- När ärendet är slutbehandlat: `arende_avsluta(id, motivering)`
-- Regler per process när ett ärende avslutas
-- Admin kan återöppna
-- AI:n avslutar direkt; Admin kan ångra
+## Verktyg i ordning
+1. AI:n registrerar upprättad handling (BCC till arkiv@ eller uppladdning)
+2. Admin avslutar ärende via UI
 
-## Viktigt
-- Utkast och AI:ns anteckningar sparas i audit_logg, inte som handlingar
-- Beslutsdokumentet sparas som en upprättad handling i ärendet
+## Regler
+- Upprättad handling: registreras direkt, kopplas till ärende
+- Ärendeavslut: AI:n kan avsluta, Admin kan återöppna
+- Avsluta ärende när begäran är hanterad
+
+## Specialfall
+- Upprättad handling utan ärende: skapa ärende
+- Ärende med öppna underärenden: avsluta först underärenden
+- Avslutat ärende återöppnas: Admin godkänner
+- Upprättad handling med sekretess: markera korrekt
+- Många avslutade ärenden återöppnas: granska varför
+- Upprättad handling i fel ärende: flytta via rättelseprocess
+
+## Mallar
+- Inga mallar behövs.
+
+## Taggar
+- dokumenttyp: upprättad
+- process: p6
+
+## Rätt och fel
+- **Rätt:** Upprättad handling registrerad och kopplad till ärende
+- **Fel:** Upprättad handling inte registrerad
+- **Rätt:** Ärende avslutat när begäran hanterad
+- **Fel:** Ärende ligger öppet i onödan
+- **Rätt:** Admin återöppnar avslutat ärende vid behov
+- **Fel:** AI:n återöppnar själv
+- **Rätt:** Upprättad handling med sekretessmarkering
+- **Fel:** Upprättad handling utan sekretessmarkering
+- **Rätt:** Ärende med öppna underärenden: avsluta underärenden först
+- **Fel:** Avsluta ärende med öppna underärenden
+- **Rätt:** Avslutat ärende kan återöppnas
+- **Fel:** Avslutat ärende kan inte återöppnas
+
+## Stoppa och eskalera
+- Många avslutade ärenden återöppnas
+- Ärende med öppna underärenden ska avslutas
+
+## Lagstöd
+- SL 29 kap. 16 a § (rimlig tid)
+- Design: P6

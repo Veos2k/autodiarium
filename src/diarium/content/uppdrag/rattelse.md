@@ -1,19 +1,54 @@
-# Rättelse (P5)
+# Rättelse
 
 ## Syfte
-Rätta uppgifter i granskade handlingar.
+AI:n föreslår rättelse av granskad uppgift. Människan godkänner med orsak (P5).
 
-## Trigger
-Fel i en granskad handling upptäcks.
+## När
+När en granskad uppgift behöver rättas (fel beskrivning, fel klassning, etc.).
 
-## Steg
-1. AI eller Admin föreslår rättelse: `rattelse_foresla(handling_id, falt, nytt_varde, orsak)`
-2. Admin godkänner med obligatorisk orsak
-3. Gammalt värde finns kvar i loggen
-4. Filer rättas aldrig – nya filer skapas vid behov
+## Verktyg i ordning
+1. `rattelse_foresla` – föreslå rättelse med orsak
 
 ## Regler
-- Rättelse kräver granskad handling
-- Orsak är obligatorisk
-- Bara vissa fält kan rättas: avsandare, mottagare, beskrivning, process_kod, riktning, sekretess_lagrum, sekretess_falt, allman_status
-- Allt loggas i audit_logg
+- AI:n får ALDRIG ändra granskad uppgift direkt.
+- AI:n föreslår, människan godkänner.
+- Orsak MÅSTE anges.
+- Ändring loggas i journalen.
+
+## Specialfall
+- Sekretessmarkering: ändra bara via rättelseprocess
+- Beskrivning: ändra bara via rättelseprocess
+- Klassning: ändra bara via rättelseprocess
+- Många rättelser: granska varför
+- Rättelse av beslut: eskalera till beslutsfattare
+- Rättelse av ärendeavslut: Admin godkänner
+
+## Mallar
+- `rattelse_orsak_felaktig_data`
+- `rattelse_orsak_oklar_beskrivning`
+
+## Taggar
+- dokumenttyp: rattelse
+- process: p5
+
+## Rätt och fel
+- **Rätt:** Rättelse föreslagen med orsak, godkänd av Admin
+- **Fel:** AI:n ändrar granskad uppgift direkt
+- **Rätt:** Orsak angiven: "Felaktig data"
+- **Fel:** Inget orsak angivet
+- **Rätt:** Ändring loggad i journalen
+- **Fel:** Ändring utan logg
+- **Rätt:** Rättelse av beskrivning via rättelseprocess
+- **Fel:** Rättelse av beskrivning direkt
+- **Rätt:** Rättelse av klassning via rättelseprocess
+- **Fel:** Rättelse av klassning direkt
+- **Rätt:** Rättelse av sekretessmarkering via rättelseprocess
+- **Fel:** Rättelse av sekretessmarkering direkt
+
+## Stoppa och eskalera
+- Många rättelser på kort tid
+- Rättelse av sekretessmarkering
+- Rättelse av beslut
+
+## Lagstöd
+- Design: Beslutsgräns (AI:n föreslår, människan godkänner)
