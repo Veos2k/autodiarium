@@ -1053,6 +1053,45 @@ def get_avgift(conn, sidor):
     
     return round(per_sida * (sidor - fri_sidor), 2)
 
+def pdf_fran_markdown(text):
+    """Enkel A4-PDF av mallens markdown: # och ## blir rubriker, tomrad skiljer stycken.
+    TextWriter används i stället för HTML-motorn, som gör ligaturer (ﬀ) som förstör sökning och kopiering."""
+    import pymupdf
+    vanlig, fet = pymupdf.Font("helv"), pymupdf.Font("hebo")
+    doc = pymupdf.open()
+    marg, bredd, hojd = 60, *pymupdf.paper_size("a4")
+    block = []
+    for b in re.split(r"\n\s*\n", text.replace("**", "")):
+        rad1, _, rest = b.strip().partition("\n")
+        if rad1.startswith("#") and rest.strip():  # rubrik direkt följd av text: dela
+            block += [rad1, rest.strip()]
+        elif b.strip():
+            block.append(b.strip())
+    sida, tw, y = None, None, hojd
+    for b in block:
+        font, storlek, fore = vanlig, 11, 6
+        if b.startswith("## "):
+            font, storlek, fore, b = fet, 13, 12, b[3:]
+        elif b.startswith("# "):
+            font, storlek, fore, b = fet, 16, 0, b[2:]
+        rest = b
+        while rest:
+            if sida is None or y + fore + storlek * 1.5 > hojd - marg:
+                if tw:
+                    tw.write_text(sida)
+                sida = doc.new_page(width=bredd, height=hojd)
+                tw, y, fore = pymupdf.TextWriter(sida.rect), marg, 0
+            over = tw.fill_textbox(pymupdf.Rect(marg, y + fore, bredd - marg, hojd - marg), rest,
+                                   font=font, fontsize=storlek, lineheight=1.35)
+            y = tw.last_point.y + storlek * 0.6
+            rest = "\n".join(t for t, _ in over)
+            if rest:
+                y = hojd
+    if tw:
+        tw.write_text(sida)
+    return doc.tobytes()
+
+
 def lagrum_text(lagrum):
     """Översätt lagrumskod till fullständig citat."""
     import re
@@ -1169,38 +1208,20 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
     from .katalog import ladda_mallar
     mallar = ladda_mallar()
     
-    # Välj mall baserat på typ och lagrum
+    # Välj mall: särskild mall för ett enda lagrum om den finns, annars den allmänna.
     if typ == "UTLAMNANDE":
         mall_id = "beslut_utlamnande_helt"
     elif typ == "AVSLAG":
         mall_id = "beslut_avslag_helt"
-    else:  # DELVIS_AVSLAG
+    else:
+        mall_id = "beslut_delvis_avslag"
         if len(lagrum) == 1:
-            # Försök specifik lagrumsmall
-            l = lagrum[0]
-            if "OSL 23:2 st.2" in l or l == "OSL 23:2 st.2":
-                mall_id = "beslut_delvis_avslag_osl_23_2_st2"
-            elif "OSL 23:2" in l:
-                mall_id = "beslut_delvis_avslag_osl_23_2"
-            elif "OSL 23:1" in l:
-                mall_id = "beslut_delvis_avslag_osl_23_1"
-            elif "OSL 23:3" in l:
-                mall_id = "beslut_delvis_avslag_osl_23_3"
-            elif "OSL 25:1" in l:
-                mall_id = "beslut_delvis_avslag_osl_25_1"
-            elif "OSL 39" in l:
-                mall_id = "beslut_delvis_avslag_osl_39"
-            elif "OSL 21:1" in l:
-                mall_id = "beslut_delvis_avslag_osl_21_1"
-            elif "OSL 21:3" in l:
-                mall_id = "beslut_delvis_avslag_osl_21_3"
-            elif "OSL 19:1" in l:
-                mall_id = "beslut_delvis_avslag_osl_19_1"
-            else:
-                mall_id = "beslut_delvis_avslag"
-        else:
-            mall_id = "beslut_delvis_avslag"
-    
+            nyckel = lagrum[0].lower().replace(" st.", "_st").replace(" ", "_").replace(":", "_")
+            if nyckel in ("osl_39_1", "osl_39_3"):
+                nyckel = "osl_39"
+            if f"beslut_delvis_avslag_{nyckel}" in mallar:
+                mall_id = f"beslut_delvis_avslag_{nyckel}"
+
     mall = mallar.get(mall_id, {})
     mall_text = mall.get("text", "")
     # Drop header before first ---
@@ -1224,7 +1245,8 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
     # Maskerade uppgifter
     maskerat_parts = []
     for mid in maskning_ids:
-        m = conn.execute("SELECT f.ursprungsnamn, m.sida, m.lagrum FROM maskning m JOIN fil f ON m.fil_id = f.id WHERE m.id = ?", (mid,)).fetchone()
+        m = conn.execute("SELECT h.beskrivning, m.sida, m.lagrum FROM maskning m JOIN fil f ON m.fil_id = f.id "
+                         "JOIN handling h ON h.id = f.handling_id WHERE m.id = ?", (mid,)).fetchone()
         if m:
             beskr, sida, lagrum_m = m
             maskerat_parts.append(f"{beskr or 'Handling'}, sida {sida+1}: {lagrum_m}")
@@ -1247,6 +1269,7 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
     # Drop header before first ---
     if "\n---\n" in besvarshanvisning:
         besvarshanvisning = besvarshanvisning.split("\n---\n", 1)[1]
+    besvarshanvisning = re.sub(r"^# ", "## ", besvarshanvisning.strip(), flags=re.M)  # underrubrik i beslutet
     besvarshanvisning = besvarshanvisning.replace("{{huvudman}}", huvudman_namn or "[uppgift saknas: huvudman – fyll i under Inställningar]")
     besvarshanvisning = besvarshanvisning.replace("{{postadress}}", huvudman_post or "[uppgift saknas: postadress – fyll i under Inställningar]")
     besvarshanvisning = besvarshanvisning.replace("{{epost}}", huvudman_epost or "[uppgift saknas: epost – fyll i under Inställningar]")
@@ -1266,15 +1289,10 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
         "{{besvarshanvisning}}": besvarshanvisning,
         "{{utlamningssatt}}": {"PA_STALLET": "på plats", "PAPPER": "per post", "EPOST": "per e-post"}.get(onskad_form, "på plats"),
     }
-    import sys
-    print(f"DEBUG lagrum_val={repr(ersattningar['{{lagrum}}'])}", file=sys.stderr)
     
     doc_text = mall_text
     for var, val in ersattningar.items():
         doc_text = doc_text.replace(var, val)
-    import sys
-    print(f"DEBUG has_23kap={'23 kap. 2' in doc_text}", file=sys.stderr)
-    print(f"DEBUG has_lagrum_var={'{{lagrum}}' in doc_text}", file=sys.stderr)
     
     # Hantera saknade uppgifter
     if not delegation_ref:
@@ -1287,27 +1305,8 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
         avgift_text = "Avgift: " + ("ej fastställd" if avgift is None else f"{avgift:.2f} kr".replace(".", ","))
         doc_text = doc_text.replace("{{besvarshanvisning}}", avgift_text + "\n\n" + besvarshanvisning)
     
-    # Rendera till PDF via HTML
-    import sys
-    from .ui import render_markdown
-    html_content = render_markdown(doc_text)
-    import sys
-    print(f"DEBUG html_has_23kap={'23 kap. 2' in html_content}", file=sys.stderr)
     
-    # Generate PDF with weasyprint (no ligatures, supports all characters)
-    import weasyprint
-    pdf_bytes = weasyprint.HTML(string=html_content).write_pdf()
-    import sys
-    # Check PDF text
-    check_doc = pymupdf.open(stream=pdf_bytes)
-    pdf_text = "".join(p.get_text() for p in check_doc)
-    print(f"DEBUG pdf_has_23kap={'23 kap. 2' in pdf_text}", file=sys.stderr)
-    print(f"DEBUG pdf_text_len={len(pdf_text)}", file=sys.stderr)
-    # Find the lagrum text
-    idx = pdf_text.find("23 kap. 2")
-    if idx >= 0:
-        print(f"DEBUG pdf_lagrum={repr(pdf_text[idx:idx+80])}", file=sys.stderr)
-    check_doc.close()
+    pdf_bytes = pdf_fran_markdown(doc_text)
     sha = store.write(pdf_bytes)
 
     # Skapa handling för beslutsdokumentet

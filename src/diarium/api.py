@@ -187,13 +187,17 @@ async def installningar_uppgifter_post(request: Request):
     try:
         with conn:
             for key in ("huvudman_namn", "huvudman_postadress", "huvudman_epost"):
-                val = body.get(key, "")
+                if key not in body:
+                    continue
+                val = str(body[key]).strip()
                 fore = conn.execute("SELECT varde FROM installning WHERE nyckel = ?", (key,)).fetchone()
+                if fore and fore["varde"] == val:
+                    continue
                 conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES (?, ?)", (key, val))
                 from .db import logg
                 logg(conn, "ANVANDARE", "UPDATE", "installning", key, aktor_id=str(user["id"]),
                      fore=fore["varde"] if fore else None, efter=val)
-        return {"ok": True}
+        return Response(status_code=204, headers={"HX-Redirect": "/installningar"})
     finally:
         conn.close()
 

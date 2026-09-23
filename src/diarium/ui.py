@@ -576,7 +576,6 @@ def register_ui_routes(app):
             "huvudman_epost": huvudman_epost
         })
         import sys
-        print(f"DEBUG installningar html has form: {'hx-post="/api/installningar/uppgifter"' in html}", file=sys.stderr)
         return Response(html, media_type="text/html")
 
     # Help pages
