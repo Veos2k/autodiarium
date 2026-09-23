@@ -950,6 +950,22 @@ def beslut_skapa(conn, arende_id, typ, fil_ids, maskning_ids, lagrum, motivering
     return bid
 
 
+def get_avgift(conn, sidor):
+    """Calculate fee from settings. Returns None if settings missing."""
+    per_sida_row = conn.execute("SELECT varde FROM installning WHERE nyckel = 'avgift_kopia_kr_per_sida'").fetchone()
+    fri_sidor_row = conn.execute("SELECT varde FROM installning WHERE nyckel = 'avgift_fri_sidor'").fetchone()
+    
+    if per_sida_row is None or fri_sidor_row is None:
+        return None
+    
+    per_sida = float(per_sida_row["varde"])
+    fri_sidor = int(fri_sidor_row["varde"])
+    
+    if sidor <= fri_sidor:
+        return 0.0
+    
+    return round(per_sida * (sidor - fri_sidor), 2)
+
 def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
                  motivering, user, onskad_form="PA_STALLET", body=None):
     """Fatta beslut om begäran.
@@ -1021,7 +1037,12 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
         maskning_fil_map.setdefault(m["fil_id"], []).append(m)
 
     # Avgift
-    avgift = 0.0 if onskad_form == "PA_STALLET" else 5.0
+    sidor = len(fil_ids)
+    avgift = None
+    if onskad_form == "PA_STALLET":
+        avgift = 0.0
+    else:
+        avgift = get_avgift(conn, sidor)
 
     # Skapa maskerade versioner
     omfattning_fil_ids = []
