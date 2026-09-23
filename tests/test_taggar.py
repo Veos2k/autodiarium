@@ -132,3 +132,20 @@ def test_tagg_satt_by_slug():
         rows = conn.execute("SELECT COUNT(*) FROM handling_tagg WHERE handling_id = ?", (handling_id,)).fetchone()
         assert rows[0] > 0, "tagg_satt by slug did not work"
         conn.close()
+
+
+def test_gammal_db_far_slug(tmp_path):
+    """En databas från före slug-kolumnen ska uppgraderas utan fel."""
+    import sqlite3
+    from diarium import db, katalog
+    p = tmp_path / "gammal.db"
+    c = sqlite3.connect(p)
+    c.execute("CREATE TABLE tagg (id INTEGER PRIMARY KEY AUTOINCREMENT, namn TEXT UNIQUE NOT NULL, "
+              "facett TEXT NOT NULL, beskrivning TEXT, skapad_av TEXT, godkand INTEGER NOT NULL DEFAULT 0)")
+    c.execute("INSERT INTO tagg (namn, facett) VALUES ('Förskola', 'x')")
+    c.commit(); c.close()
+    conn = db.connect(str(p))
+    db.init_db(conn)
+    r = conn.execute("SELECT slug, facett FROM tagg WHERE namn = 'Förskola'").fetchone()
+    assert tuple(r) == ("forskola", "verksamhet")
+    assert conn.execute("SELECT COUNT(*) FROM tagg").fetchone()[0] == len(katalog.ladda_taggar())

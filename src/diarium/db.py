@@ -235,6 +235,10 @@ def connect(path):
 
 def init_db(conn):
     """Skapa schema, triggers och seeda process-tabellen."""
+    # Äldre databaser saknar tagg.slug; lägg till kolumnen innan SCHEMA skapar index på den.
+    cols = [r[1] for r in conn.execute("PRAGMA table_info(tagg)")]
+    if cols and "slug" not in cols:
+        conn.execute("ALTER TABLE tagg ADD COLUMN slug TEXT")
     conn.executescript(SCHEMA)
 
     # Seed process-tabellen från IHP
@@ -246,25 +250,17 @@ def init_db(conn):
             (kod, info["namn"], info["hantering"], info["bevarandetid_ar"])
         )
     
-    # Seed tagg-tabellen från taggar.json
-    import os
-    taggar_path = os.path.join(os.path.dirname(__file__), "content", "taggar.json")
-    if os.path.exists(taggar_path):
-        import json
-        with open(taggar_path, "r") as f:
-            taggar_data = json.load(f)["taggar"]
-        for tagg in taggar_data:
-            slug = tagg.get("slug", "")
-            conn.execute(
-                "INSERT OR IGNORE INTO tagg (slug, namn, facett, beskrivning, godkand) "
-                "VALUES (?, ?, ?, ?, 1)",
-                (slug, tagg["namn"], tagg["facett"], tagg.get("beskrivning", ""))
-            )
-            # Update existing rows with new facett/beskrivning
-            conn.execute(
-                "UPDATE tagg SET facett = ?, beskrivning = ? WHERE slug = ?",
-                (tagg["facett"], tagg.get("beskrivning", ""), slug)
-            )
+    # Seed tagg-tabellen från taggar.json (slug är stabilt id; namn/facett/beskrivning följer filen)
+    for tagg in ladda_taggar():
+        conn.execute("UPDATE tagg SET slug = ? WHERE namn = ? AND slug IS NULL", (tagg["slug"], tagg["namn"]))
+        conn.execute(
+            "INSERT OR IGNORE INTO tagg (slug, namn, facett, beskrivning, godkand) VALUES (?, ?, ?, ?, 1)",
+            (tagg["slug"], tagg["namn"], tagg["facett"], tagg["beskrivning"]),
+        )
+        conn.execute(
+            "UPDATE tagg SET namn = ?, facett = ?, beskrivning = ? WHERE slug = ?",
+            (tagg["namn"], tagg["facett"], tagg["beskrivning"], tagg["slug"]),
+        )
 
     # Trigger: förbjuda UPDATE på audit_logg
     conn.execute("""
