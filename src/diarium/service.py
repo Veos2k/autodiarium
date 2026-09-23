@@ -417,3 +417,141 @@ def rattelse_godkann(conn, handling_id, falt, nytt_varde, orsak,
              fore=json.dumps({falt: old_val}),
              efter=json.dumps({falt: nytt_varde}),
              orsak=orsak, aktor_id=aktor[1])
+
+
+
+def inkorg_lista(conn):
+    """Listar obearbetade intag (process_kod NULL)."""
+    rows = conn.execute("""
+        SELECT h.id, h.inkom_at, h.beskrivning, h.avsandare
+        FROM handling h
+        WHERE h.process_kod IS NULL
+        ORDER BY h.inkom_at DESC
+    """).fetchall()
+    return [dict(r) for r in rows]
+
+
+def handling_hamta(conn, handling_id, aktor=("AI", None)):
+    """Hämta handlingens metadata. Logga READ om sekretessmarkerad."""
+    row = conn.execute(
+        "SELECT * FROM handling WHERE id = ?", (handling_id,)
+    ).fetchone()
+    if row is None:
+        raise ValueError(f"handling {handling_id} finns inte")
+    row = dict(row)
+
+    # Logga READ om sekretessmarkerad
+    if row["sekretess_lagrum"]:
+        logg(conn, aktor[0], "READ", "handling", handling_id,
+             aktor_id=aktor[1])
+        conn.commit()
+
+    return row
+
+
+def sok(conn, fraga, filter=None):
+    """Fulltextsökning via FTS5."""
+    # Bygg FTS query
+    query = fraga.replace('"', '""')
+
+    # Markera FORE_2027 hits
+    rows = conn.execute("""
+        SELECT h.id, h.beskrivning, h.allman_status, h.inkom_at,
+               rank
+        FROM fts_handling f
+        JOIN handling h ON h.id = f.rowid
+        WHERE fts_handling MATCH ?
+        ORDER BY rank
+        LIMIT 20
+    """, (query,)).fetchall()
+
+    return [dict(r) for r in rows]
+
+
+def arende_sok(conn, fraga):
+    """Sök ärenden."""
+    rows = conn.execute("""
+        SELECT id, arende_nr, rubrik, typ, status
+        FROM arende
+        WHERE rubrik LIKE ?
+        LIMIT 20
+    """, (f"%{fraga}%",)).fetchall()
+    return [dict(r) for r in rows]
+
+
+def begaran_foresla(conn, begaran_id, provning, aktor=("AI", None),
+                   modell=None, manual_version=None):
+    """Registrera träffar och bedömning per handling.
+
+    Varje post kräver lagrum och motivering, annars bedömningen "offentlig".
+    """
+    for post in provning:
+        if post.get("status") in ("DELVIS", "SEKRETESS"):
+            if not post.get("lagrum"):
+                raise ValueError("lagrum krävs för ej offentlig bedömning")
+            if not post.get("motivering"):
+                raise ValueError("motivering krävs för ej offentlig bedömning")
+
+    # Logga
+    with conn:
+        logg(conn, aktor[0], "UPDATE", "begaran", begaran_id,
+             efter=json.dumps({"provning": len(provning)}),
+             aktor_id=aktor[1], modell=modell, manual_version=manual_version)
+
+
+def maskning_foresla(conn, fil_id, rutor, aktor=("AI", None),
+                    modell=None, manual_version=None):
+    """Lägg in maskningsförslag. Status alltid FORSLAG."""
+    for ruta in rutor:
+        # Varje ruta behöver ett känt lagrum
+        lagrum = ruta.get("lagrum")
+        if not lagrum or lagrum not in LAGRUM:
+            raise ValueError(f"okänt lagrum: {lagrum}")
+
+    with conn:
+        for ruta in rutor:
+            conn.execute("""
+                INSERT INTO maskning (fil_id, sida, x0, y0, x1, y1,
+                    lagrum, kalla, status)
+                VALUES (?, ?, ?, ?, ?, ?, ?, 'AI', 'FORSLAG')
+            """, (
+                fil_id,
+                ruta.get("sida"),
+                ruta.get("x0"), ruta.get("y0"),
+                ruta.get("x1"), ruta.get("y1"),
+                ruta.get("lagrum")
+            ))
+        logg(conn, aktor[0], "CREATE", "maskning", fil_id,
+             efter=json.dumps({"antal": len(rutor)}),
+             aktor_id=aktor[1], modell=modell, manual_version=manual_version)
+
+
+def utkast_skapa(conn, typ, arende_id, text, aktor=("AI", None),
+               modell=None, manual_version=None):
+    """Skapa utkast. Sparas i audit_logg, skickas aldrig."""
+    with conn:
+        logg(conn, aktor[0], "CREATE", "utkast", arende_id,
+             efter=json.dumps({"typ": typ, "text": text[:100]}),
+             orsak="AI-utkast",
+             aktor_id=aktor[1], modell=modell, manual_version=manual_version)
+
+
+def notifiera(conn, roll, handling_id, skal, aktor=("AI", None),
+             modell=None, manual_version=None):
+    """Skicka internt larm. Bara till interna roller."""
+    # ponytail: logga + spara i notis-tabell, skicka inget verkligt mejl
+    interna_roller = {"ADMIN", "BESLUTSFATTARE", "REVISOR"}
+    if roll not in interna_roller:
+        raise ValueError(f"ogiltig roll: {roll}")
+
+    lank = f"/diarium/handling/{handling_id}"
+
+    with conn:
+        conn.execute("""
+            INSERT INTO notis (ts, roll, handling_id, skal, lank)
+            VALUES (?, ?, ?, ?, ?)
+        """, (stockholm_now().isoformat(), roll, handling_id, skal, lank))
+        logg(conn, aktor[0], "CREATE", "notis", None,
+             efter=json.dumps({"roll": roll, "skal": skal}),
+             orsak=f"handling {handling_id}",
+             aktor_id=aktor[1], modell=modell, manual_version=manual_version)

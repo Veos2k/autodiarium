@@ -49,6 +49,7 @@ def ingest(conn, store, data, ursprungsnamn="handling.eml", mime="application/em
         inkom_at = datetime.now(timezone.utc).isoformat()
         date_hdr = None
 
+    body_text = ""
     with conn:
         # Skapa oklassificerad handling i inkorg (process_kod NULL)
         conn.execute("""
@@ -119,6 +120,12 @@ def ingest(conn, store, data, ursprungsnamn="handling.eml", mime="application/em
         logg(conn, aktor[0], "CREATE", "handling", handling_id,
              efter=json.dumps({"riktning": "INKOMMEN"}),
              aktor_id=aktor[1])
+
+        # Uppdatera FTS-index
+        conn.execute(
+            "INSERT INTO fts_handling(rowid, beskrivning, extraherad_text) VALUES (?, ?, ?)",
+            (handling_id, "", body_text)
+        )
     return handling_id
 
 

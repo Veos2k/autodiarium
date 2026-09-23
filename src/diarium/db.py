@@ -145,6 +145,23 @@ CREATE TABLE IF NOT EXISTS audit_logg (
     hash TEXT NOT NULL
 );
 
+-- FTS5 tabell för fulltextsökning (manuellt underhållen)
+CREATE VIRTUAL TABLE IF NOT EXISTS fts_handling USING fts5(
+    beskrivning,
+    extraherad_text
+);
+
+-- Notis tabell (inre larm)
+CREATE TABLE IF NOT EXISTS notis (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts TEXT NOT NULL,
+    roll TEXT NOT NULL,
+    handling_id INTEGER,
+    skal TEXT,
+    lank TEXT,
+    lest INTEGER DEFAULT 0
+);
+
 -- v_diarium: maskar sekretessfält, exkluderar EJ_ALLMAN
 CREATE VIEW IF NOT EXISTS v_diarium AS
 SELECT

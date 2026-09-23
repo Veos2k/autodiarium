@@ -1,17 +1,60 @@
-"""Sekretesskatalog och informationshanteringsplan som data.
+"""Sekretesskatalog, informationshanteringsplan, manual och mallar som data.
 
 ponytail: in-memory dict, ladda från JSON-fil om katalogen växer eller
 behöver ändras utan code-deploy.
 """
 
+MANUAL_VERSION = "v2.0.0"
+
+# Manualens 9 punkter (manual://handbok)
+MANUAL_TEXT = f"""# Diarium AI-manual {MANUAL_VERSION}
+
+## 1. Roll och gränser
+Du förbereder och ordnar. Du beslutar aldrig om utlämnande. Om du är osäker
+markerar du sekretess och flaggar för en människa.
+
+## 2. Allmän handling eller inte
+Vad som räknas som inkommen och upprättad handling. Utkast och
+minnesanteckningar. Privata mejl. Exempel på ringa betydelse.
+Handlingar före 2027.
+
+## 3. Beskrivningsregler
+Mönstret "[Typ] – [ämne] – [enhet/årskurs]". Aldrig barns namn, hälsa,
+diagnoser eller händelsedetaljer. Tio exempel på rätt och fel.
+
+## 4. Sekretess
+Hur katalogen används. Skillnaden mellan förskola (nästan allt är
+sekretess) och skola (namn är oftast offentliga). Skyddade personuppgifter
+maskas alltid och larmas.
+
+## 5. Ärenden
+Indelning efter informationshanteringsplanen och när samlingsärenden
+används.
+
+## 6. Begäran
+Steg, tidsmål, efterforskningsförbudet, vårdnadshavares rätt till
+uppgifter om sitt barn och listan över andra system.
+
+## 7. Maskning
+Maska så lite som möjligt, per uppgift, med lagrum på varje ruta.
+Maska aldrig bara för att något är obekvämt.
+
+## 8. Larmkriterier
+Hot, våld, kränkning, oro för ett barn, skyddad identitet, tillsyn och
+delgivning.
+
+## 9. Förbjudet
+Spåra källor, efterforska sökande, använda uppgifter för något annat
+syfte och kontakta externa.
+"""
+
 # Sekretesskatalog enligt design doc "Sekretesskatalog"
-# Varje lagrum har skyddar (skyddsintresse) och skaderekvisit (omvänt/rakt)
 LAGRUM = {
     "OSL 23:1": {"skyddar": "elevs personliga förhållanden", "skaderekvisit": "omvänt"},
     "OSL 23:2": {"skyddar": "elevs hälsa", "skaderekvisit": "omvänt"},
     "OSL 23:2 st.2": {"skyddar": "elevs hälsa (rättsfall)", "skaderekvisit": "rakt"},
     "OSL 25:1": {"skyddar": "personuppgiftsintegritet", "skaderekvisit": "omvänt"},
-    "OSL 21:1": {"skyddar": "offentlig verksamhet", "skaderekvisit": "omvänt"},
+    "OSL 21:1": {"skyddar": "offentlig verksamhet", "skaderekvit": "omvänt"},
     "OSL 21:3": {"skyddar": "offentlig verksamhet (rättsfall)", "skaderekvisit": "rakt"},
     "OSL 39:1": {"skyddar": "barns intressen", "skaderekvisit": "omvänt"},
     "OSL 39:3": {"skyddar": "barns intressen (rättsfall)", "skaderekvisit": "rakt"},
@@ -19,7 +62,6 @@ LAGRUM = {
 }
 
 # Informationshanteringsplan: processer med bevarandetider (år)
-# Minst 7 år för allmänna handlingar (16 f § skollagen)
 IHP = {
     "3.1": {"namn": "Undervisning", "hantering": "REGISTRERAS", "bevarandetid_ar": 7},
     "3.2": {"namn": "Växande och lärande", "hantering": "REGISTRERAS", "bevarandetid_ar": 7},
@@ -27,4 +69,64 @@ IHP = {
     "3.4": {"namn": "Personal", "hantering": "REGISTRERAS", "bevarandetid_ar": 7},
     "3.5": {"namn": "Ekonomi", "hantering": "REGISTRERAS", "bevarandetid_ar": 10},
     "9.9": {"namn": "Övrigt", "hantering": "ORDNAS", "bevarandetid_ar": 7},
+}
+
+# Mallar (manual://mallar)
+MALLAR = """# Mallar
+
+## Beslut om utlämnande
+```
+Beslut om utlämnande av allmän handling
+
+Sökande: [namn/ anonym]
+Datum: [datum]
+Beslutsfattare: [namn]
+
+Jag har prövat begäran och beslutar att lämna ut följande handlingar:
+- [handling 1]
+- [handling 2]
+
+Lagrum: [lagrum]
+Motivering: [motivering]
+```
+
+## Besvärshänvisning
+```
+Om du är missnöjd med detta beslut kan du överklaga till kammarrätten
+inom tre veckor från det att du fick beslutet.
+```
+
+## Kvittens
+```
+Kvittens på mottagen begäran
+
+Din begäran har mottagits och registrerats.
+```
+
+## Fråga till sökande
+```
+Fråga till sökande
+
+För att kunna pröva din begäran behöver vi veta mer.
+```
+
+## GDPR-utdrag
+```
+Registerutdrag enligt GDPR artikel 15
+
+Där föreligger följande personuppgifter om dig:
+- [uppgift 1]
+- [uppgift 2]
+```
+"""
+
+# Config (config://lage)
+CONFIG = {
+    "lage": "MINDRE",
+    "tidsmal_enkel_dagar": 1,
+    "tidsmal_omfattande_dagar": 5,
+    "avgift_kopia_kr": 5,
+    "imap_server": "",
+    "imap_user": "",
+    "local_llm_url": "",
 }
