@@ -87,6 +87,13 @@ def register_ui_routes(app):
         user = require_user(request)
         conn = get_db()
         try:
+            if user["roll"] == "REVISOR":
+                # REVISOR sees a different page
+                html = render_template("revisor.html", {
+                    "active": "idag",
+                    "user": user
+                })
+                return Response(html, media_type="text/html")
             ogranskade = conn.execute("""
                 SELECT h.id, h.inkom_at, h.upprattad_at, h.beskrivning, h.avsandare
                 FROM handling h
@@ -140,6 +147,8 @@ def register_ui_routes(app):
     @app.get("/sok")
     async def sok_page(request: Request):
         user = require_user(request)
+        if user["roll"] == "REVISOR":
+            raise HTTPException(403, "REVISOR cannot view this page")
         q = request.query_params.get("q", "")
         resultat = []
         if q:
@@ -159,6 +168,8 @@ def register_ui_routes(app):
     @app.get("/arenden/{id}")
     async def arende_page(request: Request, id: int):
         user = require_user(request)
+        if user["roll"] == "REVISOR":
+            raise HTTPException(403, "REVISOR cannot view this page")
         conn = get_db()
         try:
             arende = conn.execute("SELECT * FROM arende WHERE id = ?", (id,)).fetchone()
@@ -170,10 +181,17 @@ def register_ui_routes(app):
                 WHERE h.arende_id = ?
                 ORDER BY h.inkom_at DESC
             """, (id,)).fetchall()
+            rattelser = conn.execute("""
+                SELECT r.id, r.handling_id, r.falt, r.nytt_varde, r.orsak, r.status
+                FROM rattelse r
+                JOIN handling h ON r.handling_id = h.id
+                WHERE h.arende_id = ?
+            """, (id,)).fetchall()
             html = render_template("arende.html", {
                 "active": "sok",
                 "arende": dict(arende),
-                "handlings": [dict(r) for r in handlings]
+                "handlings": [dict(r) for r in handlings],
+                "rattelser": [dict(r) for r in rattelser]
             })
             return Response(html, media_type="text/html")
         finally:
@@ -182,6 +200,8 @@ def register_ui_routes(app):
     @app.get("/beslut")
     async def beslut_page(request: Request):
         user = require_user(request)
+        if user["roll"] == "REVISOR":
+            raise HTTPException(403, "REVISOR cannot view this page")
         conn = get_db()
         try:
             begaraner = conn.execute("""

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Diarium{% endblock %}
+{% block heading %}Diarium{% endblock %}
+{% block content %}
+<h2>Revisor</h2>
+<p>Du är inloggad som revisor. Här kan du verifiera loggen.</p>
+<ul>
+    <li><a href="/api/logg/verifiera">Verifiera logg</a></li>
+    <li><a href="/api/logg/export">Exportera logg</a></li>
+    <li><a href="/hjalp">Hjälp</a></li>
+</ul>
+{% endblock %}

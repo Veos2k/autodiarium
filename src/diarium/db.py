@@ -121,7 +121,7 @@ CREATE TABLE IF NOT EXISTS anvandare (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     namn TEXT NOT NULL,
     epost TEXT,
-    roll TEXT NOT NULL,
+    roll TEXT NOT NULL CHECK(roll IN ('ADMIN','BESLUTSFATTARE','REVISOR')),
     passkeys TEXT,
     aktiv INTEGER NOT NULL DEFAULT 1,
     delegation_ref TEXT,

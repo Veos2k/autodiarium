@@ -8,20 +8,18 @@
     <tr><th></th><th>Datum</th><th>Avsändare</th><th>Beskrivning</th></tr>
     {% for h in ogranskade %}
     <tr>
-        <td><input type="checkbox" class="granska-check" value="{{ h.id }}"></td>
+
         <td>{{ h.inkom_at or h.upprattad_at or "" }}</td>
         <td>{{ h.avsandare or "" }}</td>
         <td>{{ h.beskrivning or "" }}</td>
     </tr>
     {% endfor %}
 </table>
-<form id="granska-form">
-    <input type="hidden" id="granska-ids" name="handling_ids" value="">
-    <button type="button" hx-post="/api/granska"
-            hx-headers='{"Content-Type": "application/json"}'
-            hx-include="#granska-ids"
-            onclick="document.getElementById('granska-ids').value = JSON.stringify(Array.from(document.querySelectorAll('.granska-check:checked')).map(c => parseInt(c.value)))"
-            hx-disabled-elt="button">Godkänn markerade</button>
+<form id="granska-form" hx-post="/api/granska" hx-disabled-elt="button">
+    {% for h in ogranskade %}
+    <input type="checkbox" name="handling_ids" value="{{ h.id }}" class="granska-check">
+    {% endfor %}
+    <button type="submit">Godkänn markerade</button>
 </form>
 {% else %}
 <p>Inga ogranskade handlingar.</p>

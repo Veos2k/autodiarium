@@ -22,13 +22,21 @@
 <p>Inga handlingar.</p>
 {% endif %}
 
-<h3>Rätta</h3>
-<form hx-post="/api/rattelser/{{ arende.id }}/godkann"
-      hx-headers='{"Content-Type": "application/json"}'>
-    <div class="form-row">
-        <label>Orsak (obligatorisk)</label>
-        <textarea name="orsak" required></textarea>
-    </div>
-    <button type="submit">Spara rättelse</button>
-</form>
+<h3>Rättelseförslag</h3>
+{% if rattelser %}
+{% for r in rattelser %}
+<div class="rattelse">
+    <p>Handling {{ r.handling_id }}: {{ r.falt }} → {{ r.nytt_varde }}</p>
+    <form hx-post="/api/rattelser/{{ r.id }}/godkann" hx-disabled-elt="button">
+        <div class="form-row">
+            <label>Orsak (obligatorisk)</label>
+            <textarea name="orsak" required></textarea>
+        </div>
+        <button type="submit">Godkänn rättelse</button>
+    </form>
+</div>
+{% endfor %}
+{% else %}
+<p>Inga rättelseförslag.</p>
+{% endif %}
 {% endblock %}

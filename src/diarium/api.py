@@ -235,9 +235,15 @@ async def idag(request: Request):
 @app.post("/api/granska")
 async def granska_endpoint(request: Request):
     """Godkänn AI:ns ordning för en eller flera handlingar."""
-    user = require_role(request, "ADMIN")
-    body = await request.json()
-    handling_ids = body.get("handling_ids", [])
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    
+    # Accept both JSON and form data
+    if request.headers.get("content-type") == "application/json":
+        body = await request.json()
+        handling_ids = body.get("handling_ids", [])
+    else:
+        form = await request.form()
+        handling_ids = form.getlist("handling_ids")
 
     conn = get_db()
     try:
@@ -299,8 +305,15 @@ async def arende(request: Request, id: int):
 async def rattelse_godkann_endpoint(request: Request, id: int):
     """Godkänn en rättelse. orsak är obligatorisk."""
     user = require_role(request, "ADMIN")
-    body = await request.json()
-    orsak = body.get("orsak")
+    
+    # Accept both JSON and form data
+    if request.headers.get("content-type") == "application/json":
+        body = await request.json()
+        orsak = body.get("orsak")
+    else:
+        form = await request.form()
+        orsak = form.get("orsak", "")
+    
     if not orsak:
         raise HTTPException(400, "orsak required")
 
