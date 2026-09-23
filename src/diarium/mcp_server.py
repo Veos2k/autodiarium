@@ -177,6 +177,30 @@ def manual_uppdrag(namn: str):
     return uppdrag[namn]
 
 
+
+@mcp.resource("manual://hjalp/{mapp}/{namn}")
+def manual_hjalp(mapp: str, namn: str):
+    """Hämta en hjälp-sida (raw Markdown)."""
+    import re
+    import os
+    from .katalog import CONTENT_DIR
+    
+    if not re.match(r'^[a-z0-9_]+$', mapp):
+        raise ValueError(f"ogiltig mapp: {mapp}")
+    if not re.match(r'^[a-z0-9_]+$', namn):
+        raise ValueError(f"ogiltigt namn: {namn}")
+    
+    if mapp == "onboarding":
+        full_path = os.path.join(CONTENT_DIR, namn)
+    else:
+        full_path = os.path.join(CONTENT_DIR, mapp, namn)
+    
+    if not os.path.exists(full_path):
+        raise ValueError(f"hjälp-sida finns inte: {mapp}/{namn}")
+    
+    with open(full_path, 'r') as f:
+        return f.read()
+
 @mcp.tool(name="uppdrag_hamta")
 def tool_uppdrag_hamta(namn: str) -> dict:
     """Hämta ett uppdrag (AI playbook page)."""

@@ -1118,3 +1118,30 @@ def expediera(conn, begaran_id, user):
         logg(conn, "ANVANDARE", "UPDATE", "begaran", begaran_id,
              efter=json.dumps({"status": "EXPEDIERAD"}),
              aktor_id=user_id_str)
+
+def render_markdown(text):
+    """Render Markdown to HTML with HTML sanitization."""
+    import markdown
+    import html
+    
+    # Escape raw HTML before rendering
+    # Replace < and > with HTML entities so they're not interpreted as HTML
+    # But keep the markdown syntax (which uses *, -, #, etc.)
+    lines = text.split("\n")
+    escaped_lines = []
+    in_code_block = False
+    for line in lines:
+        if line.strip().startswith("```"):
+            in_code_block = not in_code_block
+            escaped_lines.append(line)
+        elif in_code_block:
+            escaped_lines.append(line)
+        else:
+            # Escape < and > but preserve markdown
+            escaped_lines.append(line.replace("<", "&lt;").replace(">", "&gt;"))
+    
+    escaped_text = "\n".join(escaped_lines)
+    
+    md = markdown.Markdown(extensions=["tables", "fenced_code"])
+    result = md.convert(escaped_text)
+    return result

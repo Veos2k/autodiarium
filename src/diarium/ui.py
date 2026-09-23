@@ -220,3 +220,93 @@ def register_ui_routes(app):
         resp = Response(status_code=303, headers={"Location": "/inlogg"})
         resp.delete_cookie("token")
         return resp
+
+    # Help pages
+    import re
+    from .service import render_markdown
+
+    @app.get("/hjalp")
+    async def hjalp_index(request: Request):
+        # Public page, no login required
+        import os
+        from .katalog import CONTENT_DIR
+        
+        sections = []
+        for mapp in ["handbok", "externa", "dokument"]:
+            mapp_path = os.path.join(CONTENT_DIR, mapp)
+            if os.path.exists(mapp_path):
+                files = sorted(os.listdir(mapp_path))
+                files = [f for f in files if f.endswith('.md')]
+                items = []
+                for f in files:
+                    with open(os.path.join(mapp_path, f), 'r') as fh:
+                        content = fh.read()
+                    # Get first "# " heading
+                    heading = f
+                    for line in content.split('\n'):
+                        if line.startswith('# '):
+                            heading = line[2:].strip()
+                            break
+                    items.append({"namn": f, "heading": heading})
+                sections.append({"mapp": mapp, "titel": mapp.capitalize(), "items": items})
+        
+        # Add onboarding
+        onboarding_path = os.path.join(CONTENT_DIR, "onboarding.md")
+        if os.path.exists(onboarding_path):
+            with open(onboarding_path, 'r') as fh:
+                content = fh.read()
+            heading = "Onboarding"
+            for line in content.split('\n'):
+                if line.startswith('# '):
+                    heading = line[2:].strip()
+                    break
+            sections.append({"mapp": "onboarding", "titel": "Onboarding", "items": [{"namn": "onboarding.md", "heading": heading}]})
+        
+        html = render_template("hjalp.html", {
+            "active": "hjalp",
+            "sections": sections
+        })
+        return Response(html, media_type="text/html")
+
+    @app.get("/hjalp/{mapp}/{namn}")
+    async def hjalp_page(request: Request, mapp: str, namn: str):
+        # Validate names
+        if not re.match(r'^[a-z0-9_]+$', mapp):
+            raise HTTPException(404, "Not found")
+        if not re.match(r'^[a-z0-9_]+$', namn):
+            raise HTTPException(404, "Not found")
+        
+        import os
+        from .katalog import CONTENT_DIR
+        
+        mapp_path = os.path.join(CONTENT_DIR, mapp)
+        full_path = os.path.join(mapp_path, namn)
+        
+        if not os.path.exists(full_path):
+            # Try onboarding
+            if mapp == "onboarding":
+                full_path = os.path.join(CONTENT_DIR, namn)
+            else:
+                raise HTTPException(404, "Not found")
+        
+        if not os.path.exists(full_path):
+            raise HTTPException(404, "Not found")
+        
+        with open(full_path, 'r') as fh:
+            md_content = fh.read()
+        
+        # Get heading
+        heading = namn
+        for line in md_content.split('\n'):
+            if line.startswith('# '):
+                heading = line[2:].strip()
+                break
+        
+        html_content = render_markdown(md_content)
+        
+        html = render_template("hjalp_sida.html", {
+            "active": "hjalp",
+            "heading": heading,
+            "content": html_content
+        })
+        return Response(html, media_type="text/html")

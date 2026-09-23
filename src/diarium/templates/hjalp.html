@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h1>Hjälp</h1>
+
+{% for section in sections %}
+<h2>{{ section.titel }}</h2>
+<ul>
+{% for item in section.items %}
+<li><a href="/hjalp/{{ section.mapp }}/{{ item.namn }}">{{ item.heading }}</a></li>
+{% endfor %}
+</ul>
+{% endfor %}
+{% endblock %}

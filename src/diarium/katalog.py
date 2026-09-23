@@ -4,6 +4,9 @@ ponytail: in-memory dict, ladda från JSON-fil om katalogen växer eller
 behöver ändras utan code-deploy.
 """
 from pathlib import Path
+import os
+
+CONTENT_DIR = os.path.join(os.path.dirname(__file__), "content")
 
 MANUAL_VERSION = "v2.0.0"
 
