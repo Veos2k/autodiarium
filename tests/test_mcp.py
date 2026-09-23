@@ -13,7 +13,7 @@ from diarium.service import (
     arende_skapa, handling_koppla, arende_avsluta,
     begaran_skapa, begaran_foresla, maskning_foresla,
     utkast_skapa, rattelse_foresla, gallra, notifiera,
-    stockholm_now
+    gallring_foresla, stockholm_now, fts_uppdatera, fts_radera
 )
 from diarium.katalog import LAGRUM
 
@@ -38,13 +38,15 @@ def test_inkorg_lista(db):
 
 
 def test_handling_hamta(db):
-    """handling_hamta ska returnera handlingens metadata."""
+    """handling_hamta ska returnera handlingens metadata + filer."""
     db.execute("INSERT INTO handling (inkom_at, avsandare) VALUES ('2027-01-15T10:00:00', 'Test')")
     db.commit()
     hid = db.execute("SELECT last_insert_rowid()").fetchone()[0]
 
     row = handling_hamta(db, hid)
     assert row["avsandare"] == "Test"
+    assert "filer" in row
+    assert isinstance(row["filer"], list)
 
 
 def test_handling_hamta_loggar_sekretess(db):
@@ -75,6 +77,18 @@ def test_sok_fts5(db):
     assert results[0]["id"] == hid
 
 
+def test_sok_specialtecken(db):
+    """sok ska hantera specialtecken som -, :, (."""
+    db.execute("INSERT INTO handling (inkom_at, beskrivning) VALUES ('2027-01-15T10:00:00', 'a-b: (c)')")
+    db.commit()
+    hid = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+    db.execute("INSERT INTO fts_handling(rowid, beskrivning) VALUES (?, ?)", (hid, "a-b: (c)"))
+    db.commit()
+
+    results = sok(db, "a-b: (c")
+    assert len(results) == 1
+
+
 def test_sok_markera_fore_2027(db):
     """sok ska markera FORE_2027 hits."""
     db.execute("INSERT INTO handling (inkom_at, beskrivning, allman_status) VALUES ('2026-12-31T23:59:00', 'gamla handling', 'FORE_2027')")
@@ -85,7 +99,53 @@ def test_sok_markera_fore_2027(db):
 
     results = sok(db, "gamla")
     assert len(results) == 1
-    assert results[0]["allman_status"] == "FORE_2027"
+    assert results[0]["fore_2027"] == 1
+
+
+def test_sok_exkluderar_gallrad(db):
+    """sok ska exkludera gallrad handlings."""
+    db.execute("INSERT INTO handling (inkom_at, beskrivning, gallrad_at) VALUES ('2027-01-15T10:00:00', 'gallrad text', '2027-01-16T10:00:00')")
+    db.commit()
+    hid = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+    db.execute("INSERT INTO fts_handling(rowid, beskrivning) VALUES (?, ?)", (hid, "gallrad text"))
+    db.commit()
+
+    results = sok(db, "gallrad")
+    assert len(results) == 0
+
+
+def test_sok_efter_klassa(db):
+    """sok ska hitta beskrivning efter klassa."""
+    db.execute("INSERT INTO handling (inkom_at) VALUES ('2027-01-15T10:00:00')")
+    db.commit()
+    hid = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+
+    klassa(db, hid, "inkommen_handling", "ALLMAN", "3.1",
+           "INKOMMEN", "2027-01-15T10:00:00", "Test", "Rektor",
+           "Unik ord i beskrivning")
+
+    results = sok(db, "unik")
+    assert len(results) == 1
+    assert results[0]["id"] == hid
+
+
+def test_sok_efter_gallra(db):
+    """sok ska inte hitta handling efter gallra."""
+    db.execute("INSERT INTO handling (inkom_at, beskrivning, bevaras_till) VALUES ('2019-01-15T10:00:00', 'test text', '2026-01-01')")
+    db.commit()
+    hid = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+    db.execute("INSERT INTO fts_handling(rowid, beskrivning) VALUES (?, ?)", (hid, "test text"))
+    db.commit()
+
+    db.execute("INSERT INTO beslut (arende_id, typ, beslutsfattare, beslutat_at) VALUES (1, 'GALLRING', 'admin', ?)",
+               (stockholm_now().isoformat(),))
+    db.commit()
+    bid = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+
+    gallra(db, [hid], bid)
+
+    results = sok(db, "test")
+    assert len(results) == 0
 
 
 def test_begaran_foresla_krav(db):
@@ -98,13 +158,25 @@ def test_begaran_foresla_krav(db):
     # Offentlig: ingen lagrum/motivering krävs
     begaran_foresla(db, bid, [{"status": "OFFENTLIG"}], aktor=("AI", "test"))
 
-    # DELVIS utan lagrum: ska misslyckas
+    # Ogiltig status
+    with pytest.raises(ValueError, match="ogiltig status"):
+        begaran_foresla(db, bid, [{"status": "INVALID"}], aktor=("AI", "test"))
+
+    # DELVIS utan lagrum
     with pytest.raises(ValueError, match="lagrum"):
         begaran_foresla(db, bid, [{"status": "DELVIS"}], aktor=("AI", "test"))
 
-    # DELVIS med lagrum och motivering: ska lyckas
+    # DELVIS med okänt lagrum
+    with pytest.raises(ValueError, match="okänt lagrum"):
+        begaran_foresla(db, bid, [{"status": "DELVIS", "lagrum": "FAKE"}], aktor=("AI", "test"))
+
+    # DELVIS med lagrum och motivering
     begaran_foresla(db, bid, [{"status": "DELVIS", "lagrum": "OSL 23:2", "motivering": "test"}],
                     aktor=("AI", "test"))
+
+    # Status ska vara FORSLAG_KLART
+    row = db.execute("SELECT status FROM begaran WHERE id = ?", (bid,)).fetchone()
+    assert row["status"] == "FORSLAG_KLART"
 
 
 def test_maskning_foresla_krav(db):
@@ -138,20 +210,30 @@ def test_gallring_foresla_reject(db):
     db.commit()
     hid = db.execute("SELECT last_insert_rowid()").fetchone()[0]
 
-    # Simulera gallring_foresla (från mcp_server)
-    from diarium.mcp_server import gallring_foresla_tool
-    # Call the logic directly
-    try:
-        import datetime as dt
-        row = db.execute("SELECT bevaras_till FROM handling WHERE id = ?", (hid,)).fetchone()
-        dt_val = dt.datetime.fromisoformat(row["bevaras_till"])
-        if dt_val.tzinfo is None:
-            dt_val = dt_val.replace(tzinfo=ZoneInfo("Europe/Stockholm"))
-        if stockholm_now() < dt_val:
-            raise ValueError(f"handling {hid} kan inte gallras före {row['bevaras_till']}")
-        assert False, "should have raised"
-    except ValueError as e:
-        assert "bevaras_till" in str(e) or "kan inte gallras" in str(e)
+    with pytest.raises(ValueError, match="kan inte gallras"):
+        gallring_foresla(db, [hid], aktor=("AI", "test"))
+
+
+def test_gallring_foresla_null_bevaras_till(db):
+    """gallring_foresla ska neka NULL bevaras_till."""
+    db.execute("INSERT INTO handling (inkom_at, bevaras_till) VALUES ('2027-01-15T10:00:00', NULL)")
+    db.commit()
+    hid = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+
+    with pytest.raises(ValueError, match="bevaras för evigt"):
+        gallring_foresla(db, [hid], aktor=("AI", "test"))
+
+
+def test_gallring_foresla_ok(db):
+    """gallring_foresla ska logga förslag vid framgång."""
+    db.execute("INSERT INTO handling (inkom_at, bevaras_till) VALUES ('2019-01-15T10:00:00', '2026-01-01')")
+    db.commit()
+    hid = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+
+    gallring_foresla(db, [hid], aktor=("AI", "test"))
+
+    audit = db.execute("SELECT COUNT(*) FROM audit_logg WHERE tabell = 'gallringsforslag'").fetchone()
+    assert audit[0] == 1
 
 
 def test_notifiera_interna_roller(db):
@@ -168,11 +250,18 @@ def test_notifiera_interna_roller(db):
     assert row["skal"] == "test"
 
 
-def test_mcp_tools_count():
-    """MCP-servern ska ha exakt 15 verktyg."""
+def test_mcp_tool_names():
+    """MCP-servern ska ha exakt de 15 verktygen med rätt namn."""
     tools = mcp._tool_manager._tools
-    tool_names = list(tools.keys())
-    assert len(tool_names) == 15
+    tool_names = set(tools.keys())
+
+    expected = {
+        "inkorg_lista", "handling_hamta", "handling_klassa", "sok",
+        "arende_sok", "arende_skapa", "handling_koppla", "arende_avsluta",
+        "begaran_skapa", "begaran_foresla", "maskning_foresla",
+        "utkast_skapa", "rattelse_foresla", "gallring_foresla", "notifiera"
+    }
+    assert tool_names == expected
 
 
 def test_mcp_no_forbidden_tools():
@@ -190,3 +279,19 @@ def test_mcp_resources():
     """MCP-servern ska ha 5 resurser."""
     resources = mcp._resource_manager._resources
     assert len(resources) == 5
+
+
+def test_mcp_auth_401_no_header():
+    """MCP-servern ska returnera 401 utan auth header."""
+    from starlette.testclient import TestClient
+    from diarium.mcp_server import AuthMiddleware
+
+    async def dummy_app(scope, receive, send):
+        await send({"type": "http.response.start", "status": 200, "headers": [[b"content-type", b"text/plain"]]})
+        await send({"type": "http.response.body", "body": b"ok"})
+
+    app = AuthMiddleware(dummy_app)
+    client = TestClient(app)
+
+    response = client.get("/health")
+    assert response.status_code == 401

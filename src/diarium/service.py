@@ -170,6 +170,9 @@ def klassa(conn, handling_id, avsikt, allman_status, process_kod,
         logg(conn, aktor[0], "UPDATE", "handling", handling_id,
              efter=json.dumps({"status": allman_status, "process": process_kod}),
              aktor_id=aktor[1], modell=modell, manual_version=manual_version)
+
+        # Uppdatera FTS
+        fts_uppdatera(conn, handling_id, beskrivning)
     return handling_id
 
 
@@ -237,31 +240,55 @@ def arende_avsluta(conn, arende_id, motivering, aktor=("SYSTEM", None)):
 
 def begaran_skapa(conn, kalla_handling_id=None, text="", kanal="MEJL",
                   typ="TF", aktor=("SYSTEM", None)):
-    """Skapa begäran med tidsmål."""
+    """Skapa begäran med tidsmål och ärende."""
     now = stockholm_now()
 
     with conn:
-        # Bestäm tidsmål
-        lage_row = conn.execute(
-            "SELECT varde FROM installning WHERE nyckel = 'lage'"
-        ).fetchone()
-        lage = lage_row["varde"] if lage_row else "MINDRE"
-
-        if lage == "FULL":
-            tidsmal = now
+        # Skapa ärende
+        if typ == "GDPR":
+            rubrik = "Begäran enligt GDPR"
+            arende_typ = "BEGARAN_GDPR"
         else:
-            tidsmal = now + timedelta(days=1)
+            rubrik = "Begäran om allmän handling"
+            arende_typ = "BEGARAN_TF"
+
+        aid = arende_skapa(conn, rubrik, arende_typ, aktor=aktor)
+        # arende_skapa does its own commit via `with conn:`, so we're fine
+
+        # Bestäm tidsmål
+        if typ == "GDPR":
+            # +1 månad (kalendermånad)
+            year = now.year
+            month = now.month + 1
+            if month > 12:
+                month = 1
+                year += 1
+            tidsmal = now.replace(year=year, month=month)
+        else:
+            lage_row = conn.execute(
+                "SELECT varde FROM installning WHERE nyckel = 'lage'"
+            ).fetchone()
+            lage = lage_row["varde"] if lage_row else "MINDRE"
+            if lage == "FULL":
+                tidsmal = now
+            else:
+                tidsmal = now + timedelta(days=1)
 
         conn.execute("""
-            INSERT INTO begaran (mottagen_at, kanal, begaran_text, tidsmal_at)
-            VALUES (?, ?, ?, ?)
-        """, (now.isoformat(), kanal, text, tidsmal.isoformat()))
+            INSERT INTO begaran (arende_id, mottagen_at, kanal, begaran_text, tidsmal_at)
+            VALUES (?, ?, ?, ?, ?)
+        """, (aid, now.isoformat(), kanal, text, tidsmal.isoformat()))
 
         begaran_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+
+        # Koppla kalla handling
+        if kalla_handling_id:
+            handling_koppla(conn, kalla_handling_id, aid, aktor=aktor)
+
         logg(conn, aktor[0], "CREATE", "begaran", begaran_id,
-             efter=json.dumps({"typ": typ, "kanal": kanal}),
+             efter=json.dumps({"typ": typ, "kanal": kanal, "arende_id": aid}),
              aktor_id=aktor[1])
-    return begaran_id
+    return begaran_id, aid
 
 
 def gallra(conn, handling_ids, beslut_id, store=None, aktor=("SYSTEM", None)):
@@ -338,6 +365,9 @@ def gallra(conn, handling_ids, beslut_id, store=None, aktor=("SYSTEM", None)):
                     ursprungsnamn = NULL
                 WHERE handling_id = ?
             """, (hid,))
+
+            # Radera FTS-rad
+            fts_radera(conn, hid)
 
         logg(conn, aktor[0], "DELETE", "handling", str(handling_ids),
              orsak=f"beslut {beslut_id}", aktor_id=aktor[1])
@@ -418,6 +448,10 @@ def rattelse_godkann(conn, handling_id, falt, nytt_varde, orsak,
              efter=json.dumps({falt: nytt_varde}),
              orsak=orsak, aktor_id=aktor[1])
 
+        # Uppdatera FTS om beskrivning ändrades
+        if falt == "beskrivning":
+            fts_uppdatera(conn, handling_id, nytt_varde)
+
 
 
 def inkorg_lista(conn):
@@ -432,7 +466,7 @@ def inkorg_lista(conn):
 
 
 def handling_hamta(conn, handling_id, aktor=("AI", None)):
-    """Hämta handlingens metadata. Logga READ om sekretessmarkerad."""
+    """Hämta handlingens metadata + filer. Logga READ om sekretessmarkerad."""
     row = conn.execute(
         "SELECT * FROM handling WHERE id = ?", (handling_id,)
     ).fetchone()
@@ -440,27 +474,39 @@ def handling_hamta(conn, handling_id, aktor=("AI", None)):
         raise ValueError(f"handling {handling_id} finns inte")
     row = dict(row)
 
+    # Rensa interna fält
+    row.pop("embedding", None)
+    row.pop("fts", None)
+
+    # Hämta filer
+    filer = conn.execute(
+        "SELECT id, roll, mime, extraherad_text FROM fil WHERE handling_id = ?",
+        (handling_id,)
+    ).fetchall()
+    row["filer"] = [dict(f) for f in filer]
+
     # Logga READ om sekretessmarkerad
-    if row["sekretess_lagrum"]:
-        logg(conn, aktor[0], "READ", "handling", handling_id,
-             aktor_id=aktor[1])
-        conn.commit()
+    if row.get("sekretess_lagrum"):
+        with conn:
+            logg(conn, aktor[0], "READ", "handling", handling_id,
+                 aktor_id=aktor[1])
 
     return row
 
 
 def sok(conn, fraga, filter=None):
     """Fulltextsökning via FTS5."""
-    # Bygg FTS query
-    query = fraga.replace('"', '""')
+    # Citera varje ord för att hantera specialtecken
+    query = " ".join(f'"{w.replace("\"", "\"\"")}"' for w in fraga.split())
 
-    # Markera FORE_2027 hits
     rows = conn.execute("""
         SELECT h.id, h.beskrivning, h.allman_status, h.inkom_at,
+               h.sekretess_lagrum,
+               CASE WHEN h.allman_status = 'FORE_2027' THEN 1 ELSE 0 END AS fore_2027,
                rank
         FROM fts_handling f
         JOIN handling h ON h.id = f.rowid
-        WHERE fts_handling MATCH ?
+        WHERE fts_handling MATCH ? AND h.gallrad_at IS NULL
         ORDER BY rank
         LIMIT 20
     """, (query,)).fetchall()
@@ -481,21 +527,28 @@ def arende_sok(conn, fraga):
 
 def begaran_foresla(conn, begaran_id, provning, aktor=("AI", None),
                    modell=None, manual_version=None):
-    """Registrera träffar och bedömning per handling.
-
-    Varje post kräver lagrum och motivering, annars bedömningen "offentlig".
-    """
+    """Registrera träffar och bedömning per handling."""
+    valid_status = {"OFFENTLIG", "DELVIS", "SEKRETESS"}
     for post in provning:
-        if post.get("status") in ("DELVIS", "SEKRETESS"):
+        status = post.get("status")
+        if status not in valid_status:
+            raise ValueError(f"ogiltig status: {status}")
+        if status in ("DELVIS", "SEKRETESS"):
             if not post.get("lagrum"):
                 raise ValueError("lagrum krävs för ej offentlig bedömning")
+            if post["lagrum"] not in LAGRUM:
+                raise ValueError(f"okänt lagrum: {post['lagrum']}")
             if not post.get("motivering"):
                 raise ValueError("motivering krävs för ej offentlig bedömning")
 
-    # Logga
     with conn:
+        # Uppdatera begäran status
+        conn.execute(
+            "UPDATE begaran SET status = 'FORSLAG_KLART' WHERE id = ?",
+            (begaran_id,)
+        )
         logg(conn, aktor[0], "UPDATE", "begaran", begaran_id,
-             efter=json.dumps({"provning": len(provning)}),
+             efter=json.dumps({"provning": provning}),
              aktor_id=aktor[1], modell=modell, manual_version=manual_version)
 
 
@@ -554,4 +607,46 @@ def notifiera(conn, roll, handling_id, skal, aktor=("AI", None),
         logg(conn, aktor[0], "CREATE", "notis", None,
              efter=json.dumps({"roll": roll, "skal": skal}),
              orsak=f"handling {handling_id}",
+             aktor_id=aktor[1], modell=modell, manual_version=manual_version)
+
+
+def fts_uppdatera(conn, handling_id, beskrivning=""):
+    """Uppdatera FTS-rad för en handling."""
+    conn.execute("DELETE FROM fts_handling WHERE rowid = ?", (handling_id,))
+    conn.execute(
+        "INSERT INTO fts_handling(rowid, beskrivning, extraherad_text) VALUES (?, ?, ?)",
+        (handling_id, beskrivning, "")
+    )
+
+
+def fts_radera(conn, handling_id):
+    """Radera FTS-rad för en handling."""
+    conn.execute("DELETE FROM fts_handling WHERE rowid = ?", (handling_id,))
+
+
+def gallring_foresla(conn, handling_ids, aktor=("AI", None),
+                    modell=None, manual_version=None):
+    """Föreslå gallring.Verifiera att bevaras_till passerat."""
+    for hid in handling_ids:
+        row = conn.execute(
+            "SELECT id, bevaras_till, gallrad_at FROM handling WHERE id = ?",
+            (hid,)
+        ).fetchone()
+        if row is None:
+            raise ValueError(f"handling {hid} finns inte")
+        if row["gallrad_at"]:
+            raise ValueError(f"handling {hid} är redan gallrad")
+        if row["bevaras_till"] is None:
+            raise ValueError(f"handling {hid} bevaras för evigt (bevaras_till NULL)")
+        dt = datetime.fromisoformat(row["bevaras_till"])
+        if dt.tzinfo is None:
+            from zoneinfo import ZoneInfo
+            dt = dt.replace(tzinfo=ZoneInfo("Europe/Stockholm"))
+        if stockholm_now() < dt:
+            raise ValueError(f"handling {hid} kan inte gallras före {row['bevaras_till']}")
+
+    with conn:
+        logg(conn, aktor[0], "CREATE", "gallringsforslag", str(handling_ids),
+             efter=json.dumps({"handling_ids": handling_ids}),
+             orsak="AI-förslag",
              aktor_id=aktor[1], modell=modell, manual_version=manual_version)

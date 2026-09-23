@@ -373,13 +373,15 @@ def test_rattelse_falt_whitelist(db):
 
 
 def test_begaran_skapa(db):
-    """Begäran ska skapas med tidsmål."""
-    bid = begaran_skapa(db, text="Jag begär...", kanal="MEJL")
+    """Begäran ska skapas med tidsmål och ärende."""
+    bid, aid = begaran_skapa(db, text="Jag begär...", kanal="MEJL")
     assert bid is not None
+    assert aid is not None
 
-    row = db.execute("SELECT tidsmal_at, status FROM begaran WHERE id = ?", (bid,)).fetchone()
+    row = db.execute("SELECT tidsmal_at, status, arende_id FROM begaran WHERE id = ?", (bid,)).fetchone()
     assert row["tidsmal_at"] is not None
     assert row["status"] == "NY"
+    assert row["arende_id"] == aid
 
 
 def test_koppla_avsluta(db):
