@@ -1,0 +1,519 @@
+{
+  "taggar": [
+    {
+      "namn": "anmalan",
+      "facett": "dokumenttyp",
+      "beskrivning": "Anmälan om händelse"
+    },
+    {
+      "namn": "klagomal",
+      "facett": "dokumenttyp",
+      "beskrivning": "Klagomål"
+    },
+    {
+      "namn": "ansokan",
+      "facett": "dokumenttyp",
+      "beskrivning": "Ansökan"
+    },
+    {
+      "namn": "beslut",
+      "facett": "dokumenttyp",
+      "beskrivning": "Beslut"
+    },
+    {
+      "namn": "protokoll",
+      "facett": "dokumenttyp",
+      "beskrivning": "Protokoll"
+    },
+    {
+      "namn": "utredning",
+      "facett": "dokumenttyp",
+      "beskrivning": "Utredning"
+    },
+    {
+      "namn": "rapport",
+      "facett": "dokumenttyp",
+      "beskrivning": "Rapport"
+    },
+    {
+      "namn": "faktura",
+      "facett": "dokumenttyp",
+      "beskrivning": "Faktura"
+    },
+    {
+      "namn": "avtal",
+      "facett": "dokumenttyp",
+      "beskrivning": "Avtal"
+    },
+    {
+      "namn": "kvittens",
+      "facett": "dokumenttyp",
+      "beskrivning": "Kvittens"
+    },
+    {
+      "namn": "svar",
+      "facett": "dokumenttyp",
+      "beskrivning": "Svar"
+    },
+    {
+      "namn": "fragor",
+      "facett": "dokumenttyp",
+      "beskrivning": "Frågor"
+    },
+    {
+      "namn": "notis",
+      "facett": "dokumenttyp",
+      "beskrivning": "Notis/larm"
+    },
+    {
+      "namn": "utkast",
+      "facett": "dokumenttyp",
+      "beskrivning": "Utkast"
+    },
+    {
+      "namn": "delgivning",
+      "facett": "dokumenttyp",
+      "beskrivning": "Domstolsdelgivning"
+    },
+    {
+      "namn": "tillsyn",
+      "facett": "dokumenttyp",
+      "beskrivning": "Tillsynsrapport"
+    },
+    {
+      "namn": "registerutdrag",
+      "facett": "dokumenttyp",
+      "beskrivning": "GDPR-registerutdrag"
+    },
+    {
+      "namn": "sammanstallning",
+      "facett": "dokumenttyp",
+      "beskrivning": "Sammanställning"
+    },
+    {
+      "namn": "beskrivning",
+      "facett": "dokumenttyp",
+      "beskrivning": "Beskrivning 16 e §"
+    },
+    {
+      "namn": "gallring",
+      "facett": "dokumenttyp",
+      "beskrivning": "Gallringsbeslut/förslag"
+    },
+    {
+      "namn": "krankning",
+      "facett": "amne",
+      "beskrivning": "Kränkande behandling"
+    },
+    {
+      "namn": "hot",
+      "facett": "amne",
+      "beskrivning": "Hot"
+    },
+    {
+      "namn": "vald",
+      "facett": "amne",
+      "beskrivning": "Våld"
+    },
+    {
+      "namn": "oro",
+      "facett": "amne",
+      "beskrivning": "Oro för barn"
+    },
+    {
+      "namn": "arbeta",
+      "facett": "amne",
+      "beskrivning": "Arbetsrelaterat"
+    },
+    {
+      "namn": "undervisning",
+      "facett": "amne",
+      "beskrivning": "Undervisning"
+    },
+    {
+      "namn": "prova",
+      "facett": "amne",
+      "beskrivning": "Prov/betyg"
+    },
+    {
+      "namn": "mat",
+      "facett": "amne",
+      "beskrivning": "Mat"
+    },
+    {
+      "namn": "transport",
+      "facett": "amne",
+      "beskrivning": "Transport"
+    },
+    {
+      "namn": "fastighet",
+      "facett": "amne",
+      "beskrivning": "Fastighet"
+    },
+    {
+      "namn": "it",
+      "facett": "amne",
+      "beskrivning": "IT"
+    },
+    {
+      "namn": "ekonomic",
+      "facett": "amne",
+      "beskrivning": "Ekonomi"
+    },
+    {
+      "namn": "bokforing",
+      "facett": "amne",
+      "beskrivning": "Bokföring"
+    },
+    {
+      "namn": "budget",
+      "facett": "amne",
+      "beskrivning": "Budget"
+    },
+    {
+      "namn": "bokslut",
+      "facett": "amne",
+      "beskrivning": "Bokslut"
+    },
+    {
+      "namn": "placering",
+      "facett": "amne",
+      "beskrivning": "Placering"
+    },
+    {
+      "namn": "avstangning",
+      "facett": "amne",
+      "beskrivning": "Avstängning"
+    },
+    {
+      "namn": "tillbud",
+      "facett": "amne",
+      "beskrivning": "Tillbud"
+    },
+    {
+      "namn": "arbetsmiljo",
+      "facett": "amne",
+      "beskrivning": "Arbetsmiljö"
+    },
+    {
+      "namn": "sjukdom",
+      "facett": "amne",
+      "beskrivning": "Sjukdom"
+    },
+    {
+      "namn": "semester",
+      "facett": "amne",
+      "beskrivning": "Semester"
+    },
+    {
+      "namn": "utbildning",
+      "facett": "amne",
+      "beskrivning": "Utbildning"
+    },
+    {
+      "namn": "lon",
+      "facett": "amne",
+      "beskrivning": "Lön"
+    },
+    {
+      "namn": "anstalld",
+      "facett": "amne",
+      "beskrivning": "Anställning"
+    },
+    {
+      "namn": "elevhalta",
+      "facett": "amne",
+      "beskrivning": "Elevhälso"
+    },
+    {
+      "namn": "utsedd",
+      "facett": "amne",
+      "beskrivning": "Utsedd elev"
+    },
+    {
+      "namn": "forvaltningsbeslut",
+      "facett": "amne",
+      "beskrivning": "Förvaltningsbeslut"
+    },
+    {
+      "namn": "samhallskontakt",
+      "facett": "amne",
+      "beskrivning": "Samhällskontakt"
+    },
+    {
+      "namn": "foraldradag",
+      "facett": "amne",
+      "beskrivning": "Föräldradag"
+    },
+    {
+      "namn": "skolskjuts",
+      "facett": "amne",
+      "beskrivning": "Skolskjuts"
+    },
+    {
+      "namn": "forstola",
+      "facett": "verksamhet",
+      "beskrivning": "Förskola"
+    },
+    {
+      "namn": "fklass",
+      "facett": "verksamhet",
+      "beskrivning": "Förskoleklass"
+    },
+    {
+      "namn": "grunds kola",
+      "facett": "verksamhet",
+      "beskrivning": "Grundskola"
+    },
+    {
+      "namn": "fritidshem",
+      "facett": "verksamhet",
+      "beskrivning": "Fritidshem"
+    },
+    {
+      "namn": "ak_1",
+      "facett": "verksamhet",
+      "beskrivning": "Åk 1"
+    },
+    {
+      "namn": "ak_2",
+      "facett": "verksamhet",
+      "beskrivning": "Åk 2"
+    },
+    {
+      "namn": "ak_3",
+      "facett": "verksamhet",
+      "beskrivning": "Åk 3"
+    },
+    {
+      "namn": "ak_4",
+      "facett": "verksamhet",
+      "beskrivning": "Åk 4"
+    },
+    {
+      "namn": "ak_5",
+      "facett": "verksamhet",
+      "beskrivning": "Åk 5"
+    },
+    {
+      "namn": "ak_6",
+      "facett": "verksamhet",
+      "beskrivning": "Åk 6"
+    },
+    {
+      "namn": "ak_7",
+      "facett": "verksamhet",
+      "beskrivning": "Åk 7"
+    },
+    {
+      "namn": "ak_8",
+      "facett": "verksamhet",
+      "beskrivning": "Åk 8"
+    },
+    {
+      "namn": "ak_9",
+      "facett": "verksamhet",
+      "beskrivning": "Åk 9"
+    },
+    {
+      "namn": "heltid",
+      "facett": "verksamhet",
+      "beskrivning": "Heltid"
+    },
+    {
+      "namn": "vardnadshavare",
+      "facett": "part",
+      "beskrivning": "Vårdnadshavare"
+    },
+    {
+      "namn": "elev",
+      "facett": "part",
+      "beskrivning": "Elev"
+    },
+    {
+      "namn": "personal",
+      "facett": "part",
+      "beskrivning": "Personal"
+    },
+    {
+      "namn": "myndighet",
+      "facett": "part",
+      "beskrivning": "Myndighet"
+    },
+    {
+      "namn": "leverantor",
+      "facett": "part",
+      "beskrivning": "Leverantör"
+    },
+    {
+      "namn": "skolverket",
+      "facett": "part",
+      "beskrivning": "Skolverket"
+    },
+    {
+      "namn": "skolinspektionen",
+      "facett": "part",
+      "beskrivning": "Skolinspektionen"
+    },
+    {
+      "namn": "komunen",
+      "facett": "part",
+      "beskrivning": "Kommunen"
+    },
+    {
+      "namn": "polisen",
+      "facett": "part",
+      "beskrivning": "Polisen"
+    },
+    {
+      "namn": "domstol",
+      "facett": "part",
+      "beskrivning": "Domstol"
+    },
+    {
+      "namn": "forening",
+      "facett": "part",
+      "beskrivning": "Förening"
+    },
+    {
+      "namn": "media",
+      "facett": "part",
+      "beskrivning": "Media"
+    },
+    {
+      "namn": "sekretess",
+      "facett": "sekretessindikator",
+      "beskrivning": "Sekretessbelagd"
+    },
+    {
+      "namn": "offentlig",
+      "facett": "sekretessindikator",
+      "beskrivning": "Offentlig"
+    },
+    {
+      "namn": "delvis_sekretess",
+      "facett": "sekretessindikator",
+      "beskrivning": "Delvis sekretess"
+    },
+    {
+      "namn": "osaker",
+      "facett": "sekretessindikator",
+      "beskrivning": "Osäker klassning"
+    },
+    {
+      "namn": "ny_text",
+      "facett": "sekretessindikator",
+      "beskrivning": "Ny text – ska granskas"
+    },
+    {
+      "namn": "larm",
+      "facett": "larm",
+      "beskrivning": "Larm"
+    },
+    {
+      "namn": "larm_krankning",
+      "facett": "larm",
+      "beskrivning": "Larm: kränkning"
+    },
+    {
+      "namn": "larm_hot",
+      "facett": "larm",
+      "beskrivning": "Larm: hot"
+    },
+    {
+      "namn": "larm_vald",
+      "facett": "larm",
+      "beskrivning": "Larm: våld"
+    },
+    {
+      "namn": "larm_oro",
+      "facett": "larm",
+      "beskrivning": "Larm: oro"
+    },
+    {
+      "namn": "larm_tillsyn",
+      "facett": "larm",
+      "beskrivning": "Larm: tillsyn"
+    },
+    {
+      "namn": "larm_delgivning",
+      "facett": "larm",
+      "beskrivning": "Larm: delgivning"
+    },
+    {
+      "namn": "att_granska",
+      "facett": "axtard",
+      "beskrivning": "Att granska"
+    },
+    {
+      "namn": "granskad",
+      "facett": "axtard",
+      "beskrivning": "Granskad"
+    },
+    {
+      "namn": "avslutad",
+      "facett": "axtard",
+      "beskrivning": "Avslutad"
+    },
+    {
+      "namn": "oppend",
+      "facett": "axtard",
+      "beskrivning": "Öppen"
+    },
+    {
+      "namn": "forslag",
+      "facett": "axtard",
+      "beskrivning": "Förslag"
+    },
+    {
+      "namn": "godkand",
+      "facett": "axtard",
+      "beskrivning": "Godkänd"
+    },
+    {
+      "namn": "avvisad",
+      "facett": "axtard",
+      "beskrivning": "Avvisad"
+    },
+    {
+      "namn": "p1_intag",
+      "facett": "process",
+      "beskrivning": "P1: Intag"
+    },
+    {
+      "namn": "p2_begaran",
+      "facett": "process",
+      "beskrivning": "P2: Begäran"
+    },
+    {
+      "namn": "p3_sekretess",
+      "facett": "process",
+      "beskrivning": "P3: Sekretess"
+    },
+    {
+      "namn": "p4_maskning",
+      "facett": "process",
+      "beskrivning": "P4: Maskning"
+    },
+    {
+      "namn": "p5_rattelse",
+      "facett": "process",
+      "beskrivning": "P5: Rättelse"
+    },
+    {
+      "namn": "p6_upprattad",
+      "facett": "process",
+      "beskrivning": "P6: Upprättad"
+    },
+    {
+      "namn": "p7_gallring",
+      "facett": "process",
+      "beskrivning": "P7: Gallring"
+    },
+    {
+      "namn": "p8_gdpr",
+      "facett": "process",
+      "beskrivning": "P8: GDPR"
+    }
+  ]
+}

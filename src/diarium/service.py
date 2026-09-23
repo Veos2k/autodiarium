@@ -706,6 +706,171 @@ def gallring_foresla(conn, handling_ids, aktor=("AI", None),
              orsak="AI-förslag",
              aktor_id=aktor[1], modell=modell, manual_version=manual_version)
 
+def klassa_kontrollera(conn, handling_id, avsikt, allman_status, process_kod,
+                       riktning, datum, avsandare, mottagare, beskrivning,
+                       sekretess_lagrum=None, sekretess_falt=None,
+                       motivering=None):
+    """Torkörning av klassa - returnerar fel utan att skriva."""
+    fel = []
+    
+    # Kontrollera att handlingen finns
+    row = conn.execute("SELECT * FROM handling WHERE id = ?", (handling_id,)).fetchone()
+    if row is None:
+        return [f"handling {handling_id} finns inte"]
+    if row["granskad_av"] is not None:
+        return ["handlingen är redan granskad"]
+    
+    # Enum validation
+    if allman_status not in ALLOWED_ALLMAN_STATUS:
+        fel.append(f"ogiltig allman_status: {allman_status}")
+    if riktning not in ALLOWED_RIKTNING:
+        fel.append(f"ogiltig riktning: {riktning}")
+    for f in (sekretess_falt or []):
+        if f not in ALLOWED_SEKRETESS_FALT:
+            fel.append(f"ogiltigt sekretess_falt: {f}")
+    
+    # Validera beskrivning
+    class FakeHandling:
+        pass
+    fh = FakeHandling()
+    fh.avsandare = avsandare
+    fh.mottagare = mottagare
+    fh.beskrivning = beskrivning
+    fh.sekretess_falt = json.dumps(sekretess_falt or [])
+    fel.extend(validate_beskrivning(beskrivning, fh))
+    
+    # Validera lagrum
+    for lr in (sekretess_lagrum or []):
+        if lr not in LAGRUM:
+            fel.append(f"okänt lagrum: {lr}")
+    
+    # Validera process_kod
+    p = conn.execute("SELECT bevarandetid_ar FROM process WHERE kod = ?", (process_kod,)).fetchone()
+    if p is None:
+        fel.append(f"okänd process_kod: {process_kod}")
+    
+    return fel
+
+
+def tagg_lista(conn, facett=None):
+    """Listar godkända taggar, filtrerade på facett om önskat."""
+    if facett:
+        rows = conn.execute(
+            "SELECT id, namn, facett, beskrivning FROM tagg WHERE godkand = 1 AND facett = ? ORDER BY namn",
+            (facett,)
+        ).fetchall()
+    else:
+        rows = conn.execute(
+            "SELECT id, namn, facett, beskrivning FROM tagg WHERE godkand = 1 ORDER BY facett, namn"
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def tagg_satt(conn, handling_id, taggar, aktor=("AI", None)):
+    """Sätt taggar på en handling. Endast godkända taggar tillåts."""
+    import difflib
+    
+    # Hämta alla godkända taggar
+    alla_taggar = tagg_lista(conn)
+    godkanda_namn = {t["namn"] for t in alla_taggar}
+    
+    # Validera att alla taggar är godkända
+    ogodkand = [t for t in taggar if t not in godkanda_namn]
+    if ogodkand:
+        raise ValueError(f"ogodkända taggar: {', '.join(ogodkand)}")
+    
+    with conn:
+        # Radera gamla taggar
+        conn.execute("DELETE FROM handling_tagg WHERE handling_id = ?", (handling_id,))
+        
+        # Sätt nya taggar
+        for namn in taggar:
+            tagg_row = conn.execute("SELECT id FROM tagg WHERE namn = ?", (namn,)).fetchone()
+            if tagg_row:
+                conn.execute(
+                    "INSERT OR IGNORE INTO handling_tagg (handling_id, tagg_id) VALUES (?, ?)",
+                    (handling_id, tagg_row["id"])
+                )
+        
+        logg(conn, aktor[0], "UPDATE", "handling", handling_id,
+             efter=json.dumps({"taggar": taggar}),
+             kanal="tagg_satt", aktor_id=aktor[1])
+
+
+def tagg_foresla(conn, namn, facett, motivering, aktor=("AI", None)):
+    """Föreslå ny tagg. Skapas som ogodkänd."""
+    import difflib
+    
+    # Kontrollera liknande taggar (case/diacritics-insensitive + difflib)
+    def normalize(s):
+        import unicodedata
+        return "".join(c for c in unicodedata.normalize("NFD", s.lower()) if not unicodedata.combining(c))
+    
+    alla_taggar = conn.execute("SELECT namn FROM tagg").fetchall()
+    for row in alla_taggar:
+        existing = row["namn"]
+        if normalize(existing) == normalize(namn):
+            return {"status": "exists", "tagg": existing}
+        ratio = difflib.SequenceMatcher(None, normalize(namn), normalize(existing)).ratio()
+        if ratio >= 0.85:
+            return {"status": "near_duplicate", "tagg": existing}
+    
+    # Skapa ny ogodkänd tagg
+    with conn:
+        conn.execute(
+            "INSERT INTO tagg (namn, facett, beskrivning, skapad_av, godkand) VALUES (?, ?, ?, ?, 0)",
+            (namn, facett, motivering, aktor[1] if aktor else None)
+        )
+        tagg_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+        logg(conn, aktor[0], "CREATE", "tagg", tagg_id,
+             efter=json.dumps({"namn": namn, "facett": facett}),
+             kanal="tagg_foresla", aktor_id=aktor[1])
+    return {"status": "created", "id": tagg_id}
+
+
+def prejudikat_sok(conn, handling_id=None, text=None, limit=5):
+    """Sök efter tidigare granskade handlingar som few-shot-exempel."""
+    if handling_id:
+        # Hämta handlingens text för sökning
+        row = conn.execute("SELECT * FROM handling WHERE id = ?", (handling_id,)).fetchone()
+        if row is None:
+            return []
+        search_text = row["beskrivning"] or row["avsandare"] or ""
+    elif text:
+        search_text = text
+    else:
+        return []
+    
+    # Citera ord för FTS5
+    words = search_text.split()
+    if not words:
+        return []
+    query = " ".join(f'"{w.replace(chr(34), chr(34)*2)}"' for w in words[:5])
+    
+    rows = conn.execute("""
+        SELECT id, beskrivning, allman_status, process_kod, riktning,
+               sekretess_lagrum, sekretess_falt, granskad_av, granskad_at
+        FROM handling
+        WHERE granskad_av IS NOT NULL
+          AND beskrivning IS NOT NULL
+          AND gallrad_at IS NULL
+        ORDER BY id DESC
+        LIMIT 50
+    """).fetchall()
+    
+    # Filtrera på likhet (enkel textmatchning)
+    results = []
+    for row in rows:
+        row_dict = dict(row)
+        row_text = (row_dict.get("beskrivning") or "").lower()
+        if any(w in row_text for w in words):
+            results.append(row_dict)
+            if len(results) >= limit:
+                break
+    
+    return results
+
+
 def granska(conn, handling_ids, granskad_av):
     """Granska en eller flera handlingar."""
     now = stockholm_now().isoformat()

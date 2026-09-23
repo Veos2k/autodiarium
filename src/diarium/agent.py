@@ -182,6 +182,21 @@ larm är null eller en av: krankning, hot, vald, oro, skyddad_identitet."""
                         pass
                     continue
 
+                # Sök mallar för beskrivning
+                doc_typ = klassa_result.get("beskrivning", "")[:20]
+                try:
+                    mall_result = await session.call_tool("mall_sok", {"fraga": doc_typ})
+                    mall_text = mall_result.content[0].text
+                except Exception:
+                    mall_text = "[]"
+                
+                # Sök prejudikat (tidigare liknande klassningar)
+                try:
+                    prejudikat_result = await session.call_tool("prejudikat_sok", {"handling_id": handling_id})
+                    prejudikat_text = prejudikat_result.content[0].text
+                except Exception:
+                    prejudikat_text = "[]"
+                
                 # Call handling_klassa
                 args = {
                     "id": handling_id,
@@ -197,7 +212,20 @@ larm är null eller en av: krankning, hot, vald, oro, skyddad_identitet."""
                     "sekretess_falt": klassa_result.get("sekretess_falt", []),
                     "motivering": klassa_result.get("motivering", ""),
                 }
-
+                
+                # Torkörning först
+                try:
+                    check_result = await session.call_tool("klassa_kontrollera", args)
+                    check_text = check_result.content[0].text
+                    try:
+                        check_data = json.loads(check_text)
+                        if not check_data.get("ok", False):
+                            print(f"Torkörning fel: {check_data.get('fel', [])}")
+                    except json.JSONDecodeError:
+                        pass
+                except Exception:
+                    pass
+                
                 try:
                     result = await session.call_tool("handling_klassa", args)
                     if result.isError:
@@ -234,6 +262,18 @@ larm är null eller en av: krankning, hot, vald, oro, skyddad_identitet."""
                         except Exception:
                             pass
                         continue
+                
+                # Sätt taggar (enligt mallarna)
+                try:
+                    taggar = []
+                    if "krankning" in doc_typ.lower() or "kränkning" in doc_typ.lower():
+                        taggar.append("krankning")
+                    if "anmalan" in doc_typ.lower():
+                        taggar.append("anmalan")
+                    if taggar:
+                        await session.call_tool("tagg_satt", {"handling_id": handling_id, "taggar": taggar})
+                except Exception:
+                    pass
 
                 # Check for larm
                 larm = klassa_result.get("larm")

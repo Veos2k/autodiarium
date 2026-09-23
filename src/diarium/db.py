@@ -173,6 +173,23 @@ CREATE TABLE IF NOT EXISTS rattelse (
     status TEXT NOT NULL DEFAULT 'FORSLAG'
 );
 
+-- Tagg tabell
+CREATE TABLE IF NOT EXISTS tagg (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    namn TEXT UNIQUE NOT NULL,
+    facett TEXT NOT NULL,
+    beskrivning TEXT,
+    skapad_av TEXT,
+    godkand INTEGER NOT NULL DEFAULT 0
+);
+
+-- Koppling tabell: handling -> tagg
+CREATE TABLE IF NOT EXISTS handling_tagg (
+    handling_id INTEGER NOT NULL,
+    tagg_id INTEGER NOT NULL,
+    UNIQUE(handling_id, tagg_id)
+);
+
 -- v_diarium: maskar sekretessfält, exkluderar EJ_ALLMAN
 CREATE VIEW IF NOT EXISTS v_diarium AS
 SELECT
@@ -219,13 +236,25 @@ def init_db(conn):
     conn.executescript(SCHEMA)
 
     # Seed process-tabellen från IHP
-    from .katalog import IHP
+    from .katalog import IHP, ladda_taggar
     for kod, info in IHP.items():
         conn.execute(
             "INSERT OR IGNORE INTO process (kod, namn, hantering, bevarandetid_ar) "
             "VALUES (?, ?, ?, ?)",
             (kod, info["namn"], info["hantering"], info["bevarandetid_ar"])
         )
+    
+    # Seed tagg-tabellen från taggar.json
+    try:
+        taggar = ladda_taggar()
+        for tagg in taggar:
+            conn.execute(
+                "INSERT OR IGNORE INTO tagg (namn, facett, beskrivning, godkand) "
+                "VALUES (?, ?, ?, 1)",
+                (tagg["namn"], tagg["facett"], tagg.get("beskrivning", ""))
+            )
+    except Exception:
+        pass  # taggar.json finns inte ännu
 
     # Trigger: förbjuda UPDATE på audit_logg
     conn.execute("""

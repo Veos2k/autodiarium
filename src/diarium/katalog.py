@@ -115,3 +115,68 @@ CONFIG = {
     "imap_user": "",
     "local_llm_url": "",
 }
+
+
+def _content_path(name):
+    """Sökväg till content-fil."""
+    import os
+    return os.path.join(os.path.dirname(__file__), "content", name)
+
+
+def ladda_taggar():
+    """Ladda taggar från JSON-fil."""
+    import json
+    with open(_content_path("taggar.json"), "r") as f:
+        return json.load(f)["taggar"]
+
+
+def ladda_mallar():
+    """Ladda alla mallar från filer."""
+    import os
+    import json
+    mallar_dir = _content_path("mallar")
+    mallar = {}
+    for fname in os.listdir(mallar_dir):
+        if not fname.endswith(".md"):
+            continue
+        with open(os.path.join(mallar_dir, fname), "r") as f:
+            content = f.read()
+        # Parse front matter
+        if content.startswith("---"):
+            parts = content.split("---", 2)
+            fm = {}
+            for line in parts[1].strip().split("\n"):
+                if ":" in line:
+                    key, val = line.split(":", 1)
+                    fm[key.strip()] = val.strip()
+            text = parts[2].strip()
+            # Extract title (first # heading)
+            title = ""
+            for line in text.split("\n"):
+                if line.startswith("# "):
+                    title = line[2:].strip()
+                    break
+            mallar[fm.get("id", fname[:-3])] = {
+                "id": fm.get("id", fname[:-3]),
+                "kategori": fm.get("kategori", ""),
+                "taggar": json.loads(fm.get("taggar", "[]")),
+                "variabler": json.loads(fm.get("variabler", "[]")),
+                "nar_anvands": fm.get("nar_anvands", ""),
+                "titel": title,
+                "text": text,
+            }
+    return mallar
+
+
+def ladda_uppdrag():
+    """Ladda alla uppdrag från filer."""
+    import os
+    uppdrag_dir = _content_path("uppdrag")
+    uppdrag = {}
+    for fname in os.listdir(uppdrag_dir):
+        if not fname.endswith(".md"):
+            continue
+        with open(os.path.join(uppdrag_dir, fname), "r") as f:
+            content = f.read()
+        uppdrag[fname[:-3]] = content
+    return uppdrag

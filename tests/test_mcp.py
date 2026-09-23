@@ -251,7 +251,7 @@ def test_notifiera_interna_roller(db):
 
 
 def test_mcp_tool_names():
-    """MCP-servern ska ha exakt de 15 verktygen med rätt namn."""
+    """MCP-servern ska ha rätt verktyg (15 original + 7 nya)."""
     tools = mcp._tool_manager._tools
     tool_names = set(tools.keys())
 
@@ -259,7 +259,9 @@ def test_mcp_tool_names():
         "inkorg_lista", "handling_hamta", "handling_klassa", "sok",
         "arende_sok", "arende_skapa", "handling_koppla", "arende_avsluta",
         "begaran_skapa", "begaran_foresla", "maskning_foresla",
-        "utkast_skapa", "rattelse_foresla", "gallring_foresla", "notifiera"
+        "utkast_skapa", "rattelse_foresla", "gallring_foresla", "notifiera",
+        "mall_sok", "mall_hamta", "prejudikat_sok", "klassa_kontrollera",
+        "tagg_lista", "tagg_satt", "tagg_foresla"
     }
     assert tool_names == expected
 
@@ -304,3 +306,148 @@ def test_no_tool_takes_token_or_modell():
     for t in tools:
         props = set(t.inputSchema.get("properties", {}))
         assert not props & {"token", "modell"}, (t.name, props)
+
+
+# ============================================================
+# Tests för nya MCP-verktyg (WP1)
+# ============================================================
+
+def test_klassa_kontrollera_fel(db):
+    """klassa_kontrollera ska returnera fel utan att skriva."""
+    from diarium.service import klassa_kontrollera
+    
+    db.execute("INSERT INTO handling (inkom_at) VALUES ('2027-01-15T10:00:00')")
+    db.commit()
+    hid = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+    
+    # Ogiltig allman_status
+    fel = klassa_kontrollera(db, hid, "inkommen_handling", "OGILTIG", "3.1",
+                             "INKOMMEN", "2027-01-15T10:00:00", "Test", "Rektor", "Test")
+    assert any("ogiltig allman_status" in f for f in fel)
+    
+    # Kontrollera att inget skrivits
+    row = db.execute("SELECT process_kod FROM handling WHERE id = ?", (hid,)).fetchone()
+    assert row["process_kod"] is None
+
+
+def test_klassa_kontrollera_ok(db):
+    """klassa_kontrollera ska returnera tomt fel-list vid OK."""
+    from diarium.service import klassa_kontrollera
+    
+    db.execute("INSERT INTO handling (inkom_at) VALUES ('2027-01-15T10:00:00')")
+    db.commit()
+    hid = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+    
+    fel = klassa_kontrollera(db, hid, "inkommen_handling", "ALLMAN", "3.1",
+                             "INKOMMEN", "2027-01-15T10:00:00", "Test", "Rektor", "Test")
+    assert len(fel) == 0
+
+
+def test_tagg_satt_godkand(db):
+    """tagg_satt ska fungera med godkänd tagg."""
+    from diarium.service import tagg_satt
+    
+    # Sätt en godkänd tagg
+    db.execute("INSERT INTO tagg (namn, facett, godkand) VALUES (?, ?, 1)", ("testtagg", "test"))
+    db.execute("INSERT INTO handling (inkom_at) VALUES ('2027-01-15T10:00:00')")
+    db.commit()
+    hid = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+    
+    tagg_satt(db, hid, ["testtagg"], aktor=("AI", "test"))
+    
+    # Kontrollera att taggen är satt
+    row = db.execute(
+        "SELECT t.namn FROM handling_tagg ht JOIN tagg t ON ht.tagg_id = t.id WHERE ht.handling_id = ?",
+        (hid,)
+    ).fetchone()
+    assert row["namn"] == "testtagg"
+
+
+def test_tagg_satt_ogodkand(db):
+    """tagg_satt ska neka ogodkänd tagg."""
+    from diarium.service import tagg_satt
+    
+    # Ogodkänd tagg
+    db.execute("INSERT INTO handling (inkom_at) VALUES ('2027-01-15T10:00:00')")
+    db.commit()
+    hid = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+    
+    with pytest.raises(ValueError, match="ogodkända taggar"):
+        tagg_satt(db, hid, ["ogodkand_tagg"], aktor=("AI", "test"))
+
+
+def test_tagg_foresla_nya(db):
+    """tagg_foresla ska skapa ny ogodkänd tagg."""
+    from diarium.service import tagg_foresla
+    
+    result = tagg_foresla(db, "ny_tagg", "test", "Testmotivering", aktor=("AI", "test"))
+    assert result["status"] == "created"
+    
+    # Kontrollera att taggen är ogodkänd
+    row = db.execute("SELECT godkand FROM tagg WHERE namn = 'ny_tagg'").fetchone()
+    assert row["godkand"] == 0
+
+
+def test_tagg_foresla_near_duplicate(db):
+    """tagg_foresla ska neka near-duplicate."""
+    from diarium.service import tagg_foresla
+    
+    # Skapa en tagg
+    db.execute("INSERT INTO tagg (namn, facett, godkand) VALUES (?, ?, 1)", ("testtagg", "test"))
+    
+    # Försök skapa near-duplicate (likt men inte identiskt)
+    result = tagg_foresla(db, "testtaggg", "test", "Test", aktor=("AI", "test"))
+    assert result["status"] == "near_duplicate"
+
+
+def test_prejudikat_sok_bara_granskade(db):
+    """prejudikat_sok ska bara returnera granskade handlingar."""
+    from diarium.service import prejudikat_sok
+    
+    # En granskad
+    db.execute("INSERT INTO handling (inkom_at, beskrivning, granskad_av, granskad_at) VALUES ('2027-01-15T10:00:00', 'test beskrivning', 'admin', '2027-01-15T10:00:00')")
+    db.commit()
+    
+    # En ogranskad
+    db.execute("INSERT INTO handling (inkom_at, beskrivning) VALUES ('2027-01-15T10:00:00', 'test beskrivning')")
+    db.commit()
+    
+    results = prejudikat_sok(db, text="test")
+    assert len(results) == 1
+    assert results[0]["granskad_av"] == "admin"
+
+
+def test_mcp_tool_count():
+    """MCP-servern ska ha rätt antal verktyg."""
+    tools = mcp._tool_manager._tools
+    assert len(tools) >= 22  # 15 original + 7 nya (mall_sok, mall_hamta, prejudikat_sok, klassa_kontrollera, tagg_lista, tagg_satt, tagg_foresla)
+
+
+def test_forbidden_tools():
+    """MCP-servern ska inte ha förbjudna verktyg."""
+    tools = mcp._tool_manager._tools
+    forbidden = ["exportera", "radera", "send_email", "skicka_externt", "change_role", "change_settings"]
+    for tool in forbidden:
+        assert tool not in tools
+
+
+def test_mcp_resources():
+    """MCP-servern ska ha rätt resurser."""
+    resources = mcp._resource_manager._resources
+    expected = ["manual://handbok", "manual://sekretesskatalog", "manual://ihp", "manual://mallar", "config://lage"]
+    for res in expected:
+        assert res in resources
+
+
+def test_tagg_lista_facett(db):
+    """tagg_lista ska filtrera på facett."""
+    from diarium.service import tagg_lista
+    
+    db.execute("INSERT INTO tagg (namn, facett, godkand) VALUES (?, ?, 1)", ("tagg1", "facett1"))
+    db.execute("INSERT INTO tagg (namn, facett, godkand) VALUES (?, ?, 1)", ("tagg2", "facett2"))
+    db.execute("INSERT INTO tagg (namn, facett, godkand) VALUES (?, ?, 0)", ("ogodkand", "facett1"))
+    db.commit()
+    
+    results = tagg_lista(db, "facett1")
+    assert len(results) == 1
+    assert results[0]["namn"] == "tagg1"

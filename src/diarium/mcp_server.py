@@ -17,7 +17,8 @@ from .service import (
     arende_skapa, handling_koppla, arende_avsluta,
     begaran_skapa, begaran_foresla, maskning_foresla,
     utkast_skapa, rattelse_foresla, gallra, notifiera,
-    gallring_foresla, stockholm_now
+    gallring_foresla, stockholm_now, klassa_kontrollera,
+    tagg_lista, tagg_satt, tagg_foresla, prejudikat_sok
 )
 from .katalog import (
     MANUAL_TEXT, MANUAL_VERSION, LAGRUM, IHP, MALLAR, CONFIG
@@ -408,6 +409,150 @@ def tool_notifiera(roll: str, handling_id: int, skal: str) -> dict:
         _audit(conn, "notifiera", args, "AI")
         notifiera(conn, roll, handling_id, skal, aktor=("AI", "AI"))
         return {"roll": roll}
+    finally:
+        conn.close()
+
+
+@mcp.tool(name="mall_sok")
+def tool_mall_sok(fraga: str = None, kategori: str = None, tagg: str = None) -> list:
+    """Sök mallar efter fråga, kategori eller tagg."""
+    _check_rate()
+    from .katalog import ladda_mallar
+    mallar = ladda_mallar()
+    
+    results = []
+    for mall in mallar.values():
+        match = False
+        if fraga:
+            # Sök i titel, text och beskrivning
+            search_text = f"{mall['titel']} {mall['text']} {mall.get('nar_anvands', '')}".lower()
+            if fraga.lower() in search_text:
+                match = True
+        if kategori and mall.get("kategori") == kategori:
+            match = True
+        if tagg and tagg in mall.get("taggar", []):
+            match = True
+        
+        if match:
+            results.append({
+                "id": mall["id"],
+                "titel": mall["titel"],
+                "kategori": mall.get("kategori", ""),
+                "taggar": mall.get("taggar", []),
+                "variabler": mall.get("variabler", []),
+                "nar_anvands": mall.get("nar_anvands", ""),
+            })
+    
+    return results[:20]
+
+
+@mcp.tool(name="mall_hamta")
+def tool_mall_hamta(id: str, variabler: dict = None) -> dict:
+    """Hämta en mall och fyll i variabler."""
+    _check_rate()
+    from .katalog import ladda_mallar
+    mallar = ladda_mallar()
+    
+    if id not in mallar:
+        return {"fel": f"mall {id} finns inte"}
+    
+    mall = mallar[id]
+    text = mall["text"]
+    
+    # Fyll i variabler
+    missing = []
+    for var, val in (variabler or {}).items():
+        text = text.replace(f"{{{{{var}}}}}", str(val))
+    
+    # Kontrollera om det finns ofyllda variabler
+    import re
+    remaining = re.findall(r"\{\{(\w+)\}\}", text)
+    if remaining:
+        missing = list(set(remaining))
+    
+    return {
+        "id": id,
+        "titel": mall["titel"],
+        "text": text,
+        "saknade_variabler": missing,
+    }
+
+
+@mcp.tool(name="prejudikat_sok")
+def tool_prejudikat_sok(handling_id: int = None, text: str = None) -> list:
+    """Sök efter tidigare granskade handlingar som few-shot-exempel."""
+    _check_rate()
+    conn = connect(_get_db_path())  # auth done in AuthMiddleware
+    try:
+        from .service import prejudikat_sok as prejudikat_sok_svc
+        results = prejudikat_sok_svc(conn, handling_id, text)
+        return results
+    finally:
+        conn.close()
+
+
+@mcp.tool(name="klassa_kontrollera")
+def tool_klassa_kontrollera(id: int, avsikt: str, allman_status: str,
+                            process_kod: str, riktning: str, datum: str,
+                            avsandare: str, mottagare: str, beskrivning: str,
+                            sekretess_lagrum: list = None,
+                            sekretess_falt: list = None,
+                            motivering: str = None) -> dict:
+    """Torkörning av klassa - returnerar fel utan att skriva."""
+    _check_rate()
+    conn = connect(_get_db_path())  # auth done in AuthMiddleware
+    try:
+        args = {"id": id, "avsikt": avsikt, "allman_status": allman_status,
+                "process_kod": process_kod, "riktning": riktning, "datum": datum,
+                "avsandare": avsandare, "mottagare": mottagare, "beskrivning": beskrivning}
+        _audit(conn, "klassa_kontrollera", args, "AI")
+        from .service import klassa_kontrollera as klassa_kontrollera_svc
+        fel = klassa_kontrollera_svc(conn, id, avsikt, allman_status, process_kod,
+                                      riktning, datum, avsandare, mottagare, beskrivning,
+                                      sekretess_lagrum or [], sekretess_falt or [],
+                                      motivering)
+        return {"fel": fel, "ok": len(fel) == 0}
+    finally:
+        conn.close()
+
+
+@mcp.tool(name="tagg_lista")
+def tool_tagg_lista(facett: str = None) -> list:
+    """Listar godkända taggar, filtrerade på facett om önskat."""
+    _check_rate()
+    conn = connect(_get_db_path())  # auth done in AuthMiddleware
+    try:
+        from .service import tagg_lista as tagg_lista_svc
+        return tagg_lista_svc(conn, facett)
+    finally:
+        conn.close()
+
+
+@mcp.tool(name="tagg_satt")
+def tool_tagg_satt(handling_id: int, taggar: list) -> dict:
+    """Sätt taggar på en handling. Endast godkända taggar tillåts."""
+    _check_rate()
+    conn = connect(_get_db_path())  # auth done in AuthMiddleware
+    try:
+        args = {"handling_id": handling_id, "taggar": taggar}
+        _audit(conn, "tagg_satt", args, "AI")
+        from .service import tagg_satt as tagg_satt_svc
+        tagg_satt_svc(conn, handling_id, taggar, aktor=("AI", "AI"))
+        return {"handling_id": handling_id, "taggar": taggar}
+    finally:
+        conn.close()
+
+
+@mcp.tool(name="tagg_foresla")
+def tool_tagg_foresla(namn: str, facett: str, motivering: str) -> dict:
+    """Föreslå ny tagg. Skapas som ogodkänd."""
+    _check_rate()
+    conn = connect(_get_db_path())  # auth done in AuthMiddleware
+    try:
+        args = {"namn": namn, "facett": facett, "motivering": motivering}
+        _audit(conn, "tagg_foresla", args, "AI")
+        from .service import tagg_foresla as tagg_foresla_svc
+        return tagg_foresla_svc(conn, namn, facett, motivering, aktor=("AI", "AI"))
     finally:
         conn.close()
 
