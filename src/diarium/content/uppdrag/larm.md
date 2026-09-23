@@ -24,10 +24,14 @@ Vid klassning (P1) när AI:n identifierar larmkriterier.
 - Larm utan åtgärd inom 24h: eskalera
 
 ## Mallar
-- `notis_larm_hot`
-- `notis_larm_vald`
-- `notis_larm_krankning`
-- `notis_larm_oro`
+Sök först med `mall_sok`, hämta med `mall_hamta`. Skriv ny text bara om ingen mall passar och markera den `ny_text: true`.
+- `notis_krankning`
+- `notis_hot`
+- `notis_vald`
+- `notis_oro`
+- `notis_skyddad_identitet`
+- `notis_tillsyn`
+- `notis_delgivning`
 
 ## Taggar
 - larm: hot

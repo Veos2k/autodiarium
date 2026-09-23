@@ -1,13 +1,18 @@
 id: kvittens_mejl
 kategori: kvittens
-taggar: ["kvittens"]
-variabler: ["sokande_eller_anonym", "datum"]
-nar_anvands: När en begäran via mejl ska kvitteras.
+taggar: ["kvittens", "mejl"]
+variabler: ["sokande_eller_anonym", "diarienummer", "tidsmal", "kontaktperson"]
+nar_anvands: Bekräftelse på mejl när en begäran om allmän handling har kommit in.
 ---
 
-# Svar
+# Vi har tagit emot din begäran
 
-Till: {{sokande_eller_anonym}}
-Datum: {{datum}}
+Hej {{sokande_eller_anonym}},
 
-Svar på din begäran.
+Vi har tagit emot din begäran om att få ta del av allmänna handlingar. Ärendenummer: {{diarienummer}}.
+
+Vi letar nu fram handlingarna och prövar om de kan lämnas ut. Du får svar så snart som möjligt, senast {{tidsmal}}.
+
+Du behöver inte berätta vem du är eller varför du vill ha handlingarna.
+
+Frågor? Kontakta {{kontaktperson}}.

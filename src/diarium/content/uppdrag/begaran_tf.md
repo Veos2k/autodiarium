@@ -28,10 +28,28 @@ När en begäran om allmän handling kommer in (mejl, brev, telefon, besök).
 - Sammanställning: ej förvarad (SL 29:16 d) – se sammanstallning_16d.
 
 ## Mallar
-- `beslut_utlamnande`
-- `beslut_avslag`
-- `beslut_delvis_avslag`
+Sök först med `mall_sok`, hämta med `mall_hamta`. Skriv ny text bara om ingen mall passar och markera den `ny_text: true`.
+- `kvittens_mejl`
+- `kvittens_brev`
+- `kvittens_pa_stallet`
+- `svar_precisering`
+- `fraga_frivillig_kontaktuppgift`
+- `fraga_frivillig_for_provning`
+- `svar_las_pa_stallet`
+- `svar_kopia_mot_avgift`
+- `svar_handlingar_bifogas`
+- `svar_finns_hos_annan_system`
+- `svar_vidarebefordrat`
 - `svar_handling_finns_ej`
+- `svar_sammanstallning_gors_inte`
+- `svar_fore_2027`
+- `beslut_utlamnande_helt`
+- `beslut_avslag_helt`
+- `beslut_avslag_finns_ej`
+- `beslut_avslag_ej_allman`
+- `beslut_avslag_fore_2027`
+- `beslut_avgift`
+- `besvarshanvisning`
 
 ## Taggar
 - dokumenttyp: begäran

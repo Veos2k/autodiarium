@@ -1,13 +1,20 @@
 id: svar_handlingar_bifogas
 kategori: svar
-taggar: ["svar"]
-variabler: ["sokande_eller_anonym", "datum"]
-nar_anvands: När handlingar bifogas svaret.
+taggar: ["svar", "utlamnande"]
+variabler: ["sokande_eller_anonym", "diarienummer", "handlingar", "maskningsinfo", "avgift", "kontaktperson"]
+nar_anvands: När handlingarna lämnas ut helt eller efter maskning och skickas till sökanden.
 ---
 
-# Svar
+# Här är handlingarna du begärde
 
-Till: {{sokande_eller_anonym}}
-Datum: {{datum}}
+Hej {{sokande_eller_anonym}},
 
-Svar på din begäran.
+Här är handlingarna i ärende {{diarienummer}}: {{handlingar}}
+
+{{maskningsinfo}}
+
+Om vi har maskat uppgifter finns ett beslut med skälen och information om hur du överklagar bifogat.
+
+Avgift: {{avgift}}
+
+Frågor? Kontakta {{kontaktperson}}.

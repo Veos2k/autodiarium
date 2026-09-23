@@ -1,18 +1,27 @@
 id: beslut_avslag_fore_2027
 kategori: beslut
-taggar: ["beslut", "avslag"]
-variabler: ["sokande_eller_anonym", "datum", "lagrum", "motiv", "beslutsfattare", "delegationsbeslut_ref", "besvarshanvisning"]
-nar_anvands: När en begäran avses en handling från före 2027.
+taggar: ["beslut", "avslag", "fore-2027"]
+variabler: ["diarienummer", "sokande_eller_anonym", "begaran_datum", "begarda_handlingar", "handlingens_datum", "beslutsfattare", "delegationsbeslut_ref", "beslutsdatum", "besvarshanvisning"]
+nar_anvands: När begäran gäller handlingar som kom in eller upprättades hos huvudmannen före 2027-01-01.
 ---
 
-# Beslut
+# Beslut om avslag – handling från före 2027
+
+Beslut i ärende {{diarienummer}}
 
 Sökande: {{sokande_eller_anonym}}
-Datum: {{datum}}
+Begäran inkom: {{begaran_datum}}
+Begärda handlingar: {{begarda_handlingar}}
 
-Beslut.
+## Beslut
+Begäran avslås.
 
-Beslutsfattare: {{beslutsfattare}}
-Delegationsbeslut: {{delegationsbeslut_ref}}
+## Skäl
+Offentlighetsprincipen gäller hos fristående skolor och förskolor från och med den 1 januari 2027. Reglerna gäller inte handlingar som kom in till eller upprättades hos huvudmannen före det datumet (övergångsbestämmelserna till SFS 2026:714, punkt 2). Den begärda handlingen är från {{handlingens_datum}}.
+
+Du kan ändå fråga oss om vi frivilligt kan lämna ut handlingen. Ett sådant besked är inte ett beslut enligt offentlighetsprincipen.
+
+Beslutet har fattats av {{beslutsfattare}} med stöd av delegationsbeslut {{delegationsbeslut_ref}}.
+Datum: {{beslutsdatum}}
 
 {{besvarshanvisning}}

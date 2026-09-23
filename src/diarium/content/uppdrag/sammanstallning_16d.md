@@ -23,7 +23,7 @@ När en begäran gäller en sammanställning.
 - STOR vs MINDRE: olika regler
 
 ## Mallar
-- `svar_sammanstallning_ej`
+- `svar_sammanstallning_gors_inte`
 
 ## Taggar
 - dokumenttyp: sammanstallning

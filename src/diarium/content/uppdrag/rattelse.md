@@ -24,8 +24,9 @@ När en granskad uppgift behöver rättas (fel beskrivning, fel klassning, etc.)
 - Rättelse av ärendeavslut: Admin godkänner
 
 ## Mallar
-- `rattelse_orsak_felaktig_data`
-- `rattelse_orsak_oklar_beskrivning`
+Sök först med `mall_sok`, hämta med `mall_hamta`. Skriv ny text bara om ingen mall passar och markera den `ny_text: true`.
+- `rattelseorsak`
+- `internt_beslut_rattelse`
 
 ## Taggar
 - dokumenttyp: rattelse

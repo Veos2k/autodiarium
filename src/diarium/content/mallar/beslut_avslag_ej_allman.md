@@ -1,18 +1,27 @@
 id: beslut_avslag_ej_allman
 kategori: beslut
-taggar: ["beslut", "avslag"]
-variabler: ["sokande_eller_anonym", "datum", "lagrum", "motiv", "beslutsfattare", "delegationsbeslut_ref", "besvarshanvisning"]
-nar_anvands: När en begäran avses en ej allmän handling.
+taggar: ["beslut", "avslag", "ej-allman"]
+variabler: ["diarienummer", "sokande_eller_anonym", "begaran_datum", "begarda_handlingar", "skal_ej_allman", "beslutsfattare", "delegationsbeslut_ref", "beslutsdatum", "besvarshanvisning"]
+nar_anvands: När det begärda inte är en allmän handling, till exempel ett utkast, ett minnesanteckning som inte har tillförts ett ärende eller ett privat meddelande.
 ---
 
-# Beslut
+# Beslut om avslag – inte allmän handling
+
+Beslut i ärende {{diarienummer}}
 
 Sökande: {{sokande_eller_anonym}}
-Datum: {{datum}}
+Begäran inkom: {{begaran_datum}}
+Begärda handlingar: {{begarda_handlingar}}
 
-Beslut.
+## Beslut
+Begäran avslås.
 
-Beslutsfattare: {{beslutsfattare}}
-Delegationsbeslut: {{delegationsbeslut_ref}}
+## Skäl
+Det du har begärt är inte en allmän handling. {{skal_ej_allman}}
+
+Utkast, koncept och minnesanteckningar blir allmänna handlingar först när de har expedierats, när ärendet har slutbehandlats eller när de har tillförts ett ärende. Privata meddelanden som inte rör verksamheten är inte allmänna handlingar. Rätten att ta del av allmänna handlingar gäller bara handlingar som hör till den verksamhet som omfattas av godkännandet som huvudman (2 kap. 3 a § OSL).
+
+Beslutet har fattats av {{beslutsfattare}} med stöd av delegationsbeslut {{delegationsbeslut_ref}}.
+Datum: {{beslutsdatum}}
 
 {{besvarshanvisning}}

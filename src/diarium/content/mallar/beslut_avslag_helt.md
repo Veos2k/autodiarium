@@ -1,18 +1,27 @@
 id: beslut_avslag_helt
 kategori: beslut
 taggar: ["beslut", "avslag"]
-variabler: ["sokande_eller_anonym", "datum", "lagrum", "motiv", "beslutsfattare", "delegationsbeslut_ref", "besvarshanvisning"]
-nar_anvands: När en begäran ska beskedas med helt avslag.
+variabler: ["diarienummer", "sokande_eller_anonym", "begaran_datum", "begarda_handlingar", "lagrum", "skadeprovning", "beslutsfattare", "delegationsbeslut_ref", "beslutsdatum", "besvarshanvisning"]
+nar_anvands: När hela begäran avslås på grund av sekretess, därför att maskning inte är möjlig utan att sekretessen röjs.
 ---
 
-# Beslut
+# Beslut om avslag – sekretess
+
+Beslut i ärende {{diarienummer}}
 
 Sökande: {{sokande_eller_anonym}}
-Datum: {{datum}}
+Begäran inkom: {{begaran_datum}}
+Begärda handlingar: {{begarda_handlingar}}
 
-Beslut.
+## Beslut
+Begäran avslås. Handlingarna lämnas inte ut.
 
-Beslutsfattare: {{beslutsfattare}}
-Delegationsbeslut: {{delegationsbeslut_ref}}
+## Skäl
+Handlingarna innehåller uppgifter som omfattas av sekretess enligt {{lagrum}}. Vi har prövat om delar av handlingarna kan lämnas ut med maskning. Det går inte, eftersom de uppgifter som då skulle bli kvar ändå skulle röja det som är sekretessbelagt.
+
+{{skadeprovning}}
+
+Beslutet har fattats av {{beslutsfattare}} med stöd av delegationsbeslut {{delegationsbeslut_ref}}.
+Datum: {{beslutsdatum}}
 
 {{besvarshanvisning}}

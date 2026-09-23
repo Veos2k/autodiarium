@@ -23,7 +23,9 @@ AI:n föreslår gallring. Beslutsfattare signerar. 2027-2028: behåll ≥7 år. 
 - Gallring av sekretessbelagda: extra försiktig
 
 ## Mallar
-- `gallring_forslag`
+Sök först med `mall_sok`, hämta med `mall_hamta`. Skriv ny text bara om ingen mall passar och markera den `ny_text: true`.
+- `gallringsforslag`
+- `internt_beslut_gallring`
 
 ## Taggar
 - dokumenttyp: gallring

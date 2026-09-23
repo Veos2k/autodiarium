@@ -26,7 +26,17 @@ Vid begäran om allmän handling (P2), för varje träff i sökningen.
 - Förskola: OSL 23:1 (personliga förhållanden)
 
 ## Mallar
-- Inga mallar behövs.
+Sök först med `mall_sok`, hämta med `mall_hamta`. Skriv ny text bara om ingen mall passar och markera den `ny_text: true`.
+- `beslut_delvis_avslag_osl_23_1`
+- `beslut_delvis_avslag_osl_23_2`
+- `beslut_delvis_avslag_osl_23_3`
+- `beslut_delvis_avslag_osl_25_1`
+- `beslut_delvis_avslag_osl_21_1`
+- `beslut_delvis_avslag_osl_21_3`
+- `beslut_delvis_avslag_osl_39`
+- `beslut_delvis_avslag_osl_19_1`
+- `beslut_avslag_helt`
+- `besvarshanvisning`
 
 ## Taggar
 - dokumenttyp: prövning

@@ -27,10 +27,15 @@ När en GDPR-begäran kommer in.
 - Många personuppgifter: granska
 
 ## Mallar
+Sök först med `mall_sok`, hämta med `mall_hamta`. Skriv ny text bara om ingen mall passar och markera den `ny_text: true`.
+- `gdpr_kvittens`
 - `gdpr_identitetskontroll`
 - `gdpr_registerutdrag`
-- `gdpr_avslag_radering`
 - `gdpr_forlangning`
+- `gdpr_rattelse_beviljad`
+- `gdpr_rattelse_avslag`
+- `gdpr_radering_avslag`
+- `gdpr_begransning`
 
 ## Taggar
 - dokumenttyp: gdpr

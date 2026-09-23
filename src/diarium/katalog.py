@@ -3,6 +3,7 @@
 ponytail: in-memory dict, ladda från JSON-fil om katalogen växer eller
 behöver ändras utan code-deploy.
 """
+from pathlib import Path
 
 MANUAL_VERSION = "v2.0.0"
 
@@ -134,41 +135,31 @@ def ladda_taggar():
         return json.load(f)["taggar"]
 
 
+def las_frontmatter(content):
+    """Dela 'nyckel: värde'-rader före '---' från brödtexten. Inledande '---' är valfri."""
+    head, sep, body = content.lstrip("-\n").partition("\n---\n")
+    if not sep:
+        return {}, content
+    fm = dict(line.split(":", 1) for line in head.splitlines() if ":" in line)
+    return {k.strip(): v.strip() for k, v in fm.items()}, body.strip()
+
+
 def ladda_mallar():
-    """Ladda alla mallar från filer."""
-    import os
+    """Ladda alla mallar från content/mallar/*.md."""
     import json
-    mallar_dir = _content_path("mallar")
     mallar = {}
-    for fname in os.listdir(mallar_dir):
-        if not fname.endswith(".md"):
-            continue
-        with open(os.path.join(mallar_dir, fname), "r") as f:
-            content = f.read()
-        # Parse front matter
-        if content.startswith("---"):
-            parts = content.split("---", 2)
-            fm = {}
-            for line in parts[1].strip().split("\n"):
-                if ":" in line:
-                    key, val = line.split(":", 1)
-                    fm[key.strip()] = val.strip()
-            text = parts[2].strip()
-            # Extract title (first # heading)
-            title = ""
-            for line in text.split("\n"):
-                if line.startswith("# "):
-                    title = line[2:].strip()
-                    break
-            mallar[fm.get("id", fname[:-3])] = {
-                "id": fm.get("id", fname[:-3]),
-                "kategori": fm.get("kategori", ""),
-                "taggar": json.loads(fm.get("taggar", "[]")),
-                "variabler": json.loads(fm.get("variabler", "[]")),
-                "nar_anvands": fm.get("nar_anvands", ""),
-                "titel": title,
-                "text": text,
-            }
+    for p in sorted(Path(_content_path("mallar")).glob("*.md")):
+        fm, text = las_frontmatter(p.read_text(encoding="utf-8"))
+        titel = next((r[2:].strip() for r in text.splitlines() if r.startswith("# ")), "")
+        mallar[fm.get("id", p.stem)] = {
+            "id": fm.get("id", p.stem),
+            "kategori": fm.get("kategori", ""),
+            "taggar": json.loads(fm.get("taggar", "[]")),
+            "variabler": json.loads(fm.get("variabler", "[]")),
+            "nar_anvands": fm.get("nar_anvands", ""),
+            "titel": titel,
+            "text": text,
+        }
     return mallar
 
 

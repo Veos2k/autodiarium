@@ -1,11 +1,19 @@
 id: besvarshanvisning
 kategori: besvarshanvisning
-taggar: ["besvarshanvisning"]
-variabler: ["huvudman"]
-nar_anvands: Alla avslag och delvis avslag ska ha besvärshänvisning.
+taggar: ["besvarshanvisning", "overklagande"]
+variabler: ["huvudman", "postadress", "epost"]
+nar_anvands: Läggs in som {{besvarshanvisning}} i alla beslut om avslag, delvis avslag eller utlämnande med förbehåll.
 ---
-# Besvärshänvisning
 
-Överklaga till kammarrätten. Skicka överklagandet till {{huvudman}} – inte till domstolen – inom tre veckor från den dag du fick del av beslutet. Ange vilket beslut du överklagar och vilken ändring du vill ha.
+# Så överklagar du
 
-Stöd: 6 kap. 7–8 och 11 §§ OSL, 43–45 §§ förvaltningslagen.
+Om du inte är nöjd med beslutet kan du överklaga det till kammarrätten.
+
+- Skriv till {{huvudman}} – inte direkt till domstolen. Adress: {{postadress}}, e-post: {{epost}}.
+- Överklagandet ska ha kommit in till oss inom tre veckor från den dag du fick del av beslutet.
+- Ange vilket beslut du överklagar (ärendenummer) och vilken ändring du vill ha.
+- Du behöver inte uppge ditt namn om du inte vill, men vi behöver kunna skicka svar till dig.
+
+Vi kontrollerar att överklagandet har kommit in i tid och skickar det sedan till kammarrätten.
+
+Stöd: 6 kap. 7, 8 och 11 §§ offentlighets- och sekretesslagen, 43–45 §§ förvaltningslagen.

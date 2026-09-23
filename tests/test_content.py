@@ -11,7 +11,8 @@ ALLOWED = {  # från systemdesignen + LAGRUM; utöka bara efter juristgranskning
     "6 kap. 7 §", "6 kap. 8 §", "6 kap. 11 §", "6 kap. 10 §", "13 kap. 2 §", "19 kap. 1 §",
     "19 kap. 1 a §", "23 kap. 1 §", "23 kap. 2 §", "29 kap. 15 §", "29 kap. 16 a §",
     "29 kap. 16 b §", "29 kap. 16 c §", "29 kap. 16 d §", "29 kap. 16 e §", "29 kap. 16 f §",
-    "2 kap. 18 §", "2 kap. 19 §", "43 §", "44 §", "45 §",
+    "2 kap. 18 §", "2 kap. 19 §", "21 kap. 1 §", "21 kap. 3 §", "21 kap. 7 §", "23 kap. 3 §",
+    "25 kap. 1 §", "39 kap. 1 §", "39 kap. 3 §", "29 kap. 13 §", "43 §", "44 §", "45 §",
 }
 KORT = {k.split(" st")[0] for k in LAGRUM} | {"OSL 5:5", "OSL 13:2", "OSL 6:1 b", "OSL 23:2", "OSL 23:1"}
 FYLLRUBRIKER = {"slut", "done", "klart", "avslutad", "avslut", "slutsats", "avslutande tanke",
@@ -176,3 +177,21 @@ def test_mallar_har_substans():
         if kat == "notis" and "sokande" in body:
             fel.append(f"{p.name}: notis får inte innehålla sökande")
     assert not fel, "\n".join(fel)
+
+
+def test_mallar_laddas_och_fylls():
+    from diarium.katalog import ladda_mallar
+    m = ladda_mallar()
+    assert len(m) == len(files("mallar"))
+    t = m["besvarshanvisning"]["text"].replace("{{huvudman}}", "X AB")
+    assert "X AB" in t and "tre veckor" in t
+
+
+def test_inga_skuggade_testfunktioner():
+    """En testfunktion med samma namn som en annan i samma fil ersätter den tyst."""
+    import ast
+    fel = []
+    for p in (Path(__file__).parent).glob("test_*.py"):
+        namn = [n.name for n in ast.parse(p.read_text(encoding="utf-8")).body if isinstance(n, ast.FunctionDef)]
+        fel += [f"{p.name}: {n}" for n in set(namn) if namn.count(n) > 1]
+    assert not fel, fel

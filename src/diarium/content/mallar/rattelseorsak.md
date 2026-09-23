@@ -1,10 +1,24 @@
 id: rattelseorsak
-kategori: ovrigt
-taggar: ["rattelse"]
-variabler: []
-nar_anvands: När rättelseorsak ska anges.
+kategori: rattelse
+taggar: ["rattelse", "orsak"]
+variabler: ["handling_id", "falt", "gammalt_varde", "nytt_varde", "orsak"]
+nar_anvands: När AI:n eller Admin föreslår en rättelse av en granskad uppgift. Orsaken är obligatorisk.
 ---
 
-# rattelseorsak
+# Förslag om rättelse
 
-Text.
+Handling: {{handling_id}}
+Fält: {{falt}}
+Nuvarande värde: {{gammalt_varde}}
+Föreslaget värde: {{nytt_varde}}
+
+Orsak (välj och förklara):
+- Fel i klassning (avsikt, status eller process)
+- Beskrivningen innehåller uppgift som inte får stå där (namn, hälsa, händelsedetalj)
+- Fel datum för när handlingen kom in eller upprättades
+- Fel sekretessmarkering eller lagrum
+- Handlingen hör till ett annat ärende
+
+Förklaring: {{orsak}}
+
+Rättelsen gäller först när Admin har godkänt den. Det gamla värdet sparas i loggen.

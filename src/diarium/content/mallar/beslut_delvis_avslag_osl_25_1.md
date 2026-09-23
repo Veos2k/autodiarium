@@ -1,22 +1,32 @@
 id: beslut_delvis_avslag_osl_25_1
 kategori: beslut
-taggar: ["beslut", "avslag"]
-variabler: ["sokande_eller_anonym", "datum", "lagrum", "beslutsfattare", "delegationsbeslut_ref", "besvarshanvisning"]
-nar_anvands: När en begäran ska beskedas med delvis avslag enligt OSL 25:1.
+taggar: ["beslut", "delvis-avslag", "osl-25-1"]
+variabler: ["diarienummer", "sokande_eller_anonym", "begaran_datum", "begarda_handlingar", "utlamnas", "maskerat", "skadeprovning", "beslutsfattare", "delegationsbeslut_ref", "beslutsdatum", "besvarshanvisning"]
+nar_anvands: När en begäran bifalls delvis och uppgifter maskas med stöd av 25 kap. 1 § OSL (elevhälsans medicinska insats).
 ---
 
-# Delvis avslag
+# Beslut om delvis utlämnande – 25 kap. 1 § OSL (elevhälsans medicinska insats)
 
-Beslut om delvis avslag
+Beslut i ärende {{diarienummer}}
 
 Sökande: {{sokande_eller_anonym}}
-Datum: {{datum}}
+Begäran inkom: {{begaran_datum}}
+Begärda handlingar: {{begarda_handlingar}}
 
-Jag har prövat begäran och beslutar att avslå delar av den.
+## Beslut
+Handlingarna lämnas ut med undantag av de uppgifter som har maskerats.
 
-Lagrum: {{lagrum}}
+Lämnas ut: {{utlamnas}}
+Lämnas inte ut (maskerat): {{maskerat}}
 
-Beslutsfattare: {{beslutsfattare}}
-Delegationsbeslut: {{delegationsbeslut_ref}}
+## Skäl
+De maskerade uppgifterna rör enskildas hälsotillstånd eller andra personliga förhållanden i elevhälsans medicinska insats, som räknas som hälso- och sjukvård. För sådana uppgifter gäller sekretess enligt 25 kap. 1 § offentlighets- och sekretesslagen, om det inte står klart att uppgiften kan röjas utan att den enskilde eller någon närstående lider men (omvänt skaderekvisit).
+
+{{skadeprovning}}
+
+Övriga uppgifter i handlingarna omfattas inte av sekretess och lämnas ut.
+
+Beslutet har fattats av {{beslutsfattare}} med stöd av delegationsbeslut {{delegationsbeslut_ref}}.
+Datum: {{beslutsdatum}}
 
 {{besvarshanvisning}}

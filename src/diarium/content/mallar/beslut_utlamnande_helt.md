@@ -1,21 +1,27 @@
 id: beslut_utlamnande_helt
 kategori: beslut
 taggar: ["beslut", "utlamnande"]
-variabler: ["sokande_eller_anonym", "datum", "handlingar", "beslutsfattare", "delegationsbeslut_ref", "besvarshanvisning"]
-nar_anvands: När en begäran ska beskedas med helt utlämnande.
+variabler: ["diarienummer", "sokande_eller_anonym", "begaran_datum", "begarda_handlingar", "utlamnas", "utlamningssatt", "beslutsfattare", "delegationsbeslut_ref", "beslutsdatum", "besvarshanvisning"]
+nar_anvands: När hela begäran bifalls och handlingarna lämnas ut utan maskning. Behövs bara om sökanden begär ett skriftligt beslut; annars räcker svar_handlingar_bifogas.
 ---
 
-# Beslut om utlämnande
+# Beslut om utlämnande av allmän handling
 
-Beslut om utlämnande av allmän handling
+Beslut i ärende {{diarienummer}}
 
 Sökande: {{sokande_eller_anonym}}
-Datum: {{datum}}
+Begäran inkom: {{begaran_datum}}
+Begärda handlingar: {{begarda_handlingar}}
 
-Jag har prövat begäran och beslutar att lämna ut följande handlingar:
-{{handlingar}}
+## Beslut
+Handlingarna lämnas ut i sin helhet: {{utlamnas}}
 
-Beslutsfattare: {{beslutsfattare}}
-Delegationsbeslut: {{delegationsbeslut_ref}}
+## Skäl
+Handlingarna är allmänna handlingar. Vi har prövat om någon uppgift omfattas av sekretess och har inte funnit något hinder mot att lämna ut dem.
 
-{{besvarshanvisning}}
+Sättet att lämna ut: {{utlamningssatt}}
+
+Beslutet har fattats av {{beslutsfattare}} med stöd av delegationsbeslut {{delegationsbeslut_ref}}.
+Datum: {{beslutsdatum}}
+
+Ett beslut att lämna ut handlingar kan inte överklagas av sökanden. {{besvarshanvisning}}

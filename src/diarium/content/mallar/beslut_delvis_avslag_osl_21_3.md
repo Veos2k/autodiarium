@@ -1,22 +1,32 @@
 id: beslut_delvis_avslag_osl_21_3
 kategori: beslut
-taggar: ["beslut", "avslag"]
-variabler: ["sokande_eller_anonym", "datum", "lagrum", "beslutsfattare", "delegationsbeslut_ref", "besvarshanvisning"]
-nar_anvands: När en begäran ska beskedas med delvis avslag enligt OSL 21:3.
+taggar: ["beslut", "delvis-avslag", "osl-21-3"]
+variabler: ["diarienummer", "sokande_eller_anonym", "begaran_datum", "begarda_handlingar", "utlamnas", "maskerat", "skadeprovning", "beslutsfattare", "delegationsbeslut_ref", "beslutsdatum", "besvarshanvisning"]
+nar_anvands: När en begäran bifalls delvis och uppgifter maskas med stöd av 21 kap. 3 § OSL (adress och kontaktuppgifter).
 ---
 
-# Delvis avslag
+# Beslut om delvis utlämnande – 21 kap. 3 § OSL (adress och kontaktuppgifter)
 
-Beslut om delvis avslag
+Beslut i ärende {{diarienummer}}
 
 Sökande: {{sokande_eller_anonym}}
-Datum: {{datum}}
+Begäran inkom: {{begaran_datum}}
+Begärda handlingar: {{begarda_handlingar}}
 
-Jag har prövat begäran och beslutar att avslå delar av den.
+## Beslut
+Handlingarna lämnas ut med undantag av de uppgifter som har maskerats.
 
-Lagrum: {{lagrum}}
+Lämnas ut: {{utlamnas}}
+Lämnas inte ut (maskerat): {{maskerat}}
 
-Beslutsfattare: {{beslutsfattare}}
-Delegationsbeslut: {{delegationsbeslut_ref}}
+## Skäl
+De maskerade uppgifterna är adress, telefonnummer, e-postadress eller andra uppgifter som visar var en person bor eller hur man når hen. Enligt 21 kap. 3 § offentlighets- och sekretesslagen gäller sekretess för sådana uppgifter om det av särskild anledning kan antas att den enskilde eller en närstående kan utsättas för hot, våld eller annat allvarligt men om uppgiften röjs (rakt skaderekvisit).
+
+{{skadeprovning}}
+
+Övriga uppgifter i handlingarna omfattas inte av sekretess och lämnas ut.
+
+Beslutet har fattats av {{beslutsfattare}} med stöd av delegationsbeslut {{delegationsbeslut_ref}}.
+Datum: {{beslutsdatum}}
 
 {{besvarshanvisning}}
