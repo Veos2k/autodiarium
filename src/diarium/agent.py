@@ -19,7 +19,7 @@ def get_llm_url():
     return os.environ.get("LOCAL_LLM_URL", "http://127.0.0.1:8080")
 
 
-def klassa_schema(lagrum, processer):
+def klassa_schema(lagrum, processer, taggar=()):
     """JSON-schema med enums från serverns resurser; llama.cpp tvingar formen via grammatik."""
     s = lambda *v: {"type": "string", "enum": list(v)}
     return {
@@ -37,10 +37,10 @@ def klassa_schema(lagrum, processer):
             "sekretess_falt": {"type": "array", "items": s("avsandare", "mottagare", "beskrivning")},
             "motivering": {"type": "string"},
             "larm": {"anyOf": [s("krankning", "hot", "vald", "oro", "skyddad_identitet"), {"type": "null"}]},
-            "taggar": {"type": "array", "items": {"type": "string"}},
+            "taggar": {"type": "array", "items": s(*taggar), "maxItems": 6} if taggar else {"type": "array", "maxItems": 0},
         },
         "required": ["avsikt", "allman_status", "process_kod", "riktning", "datum", "avsandare",
-                     "mottagare", "beskrivning", "sekretess_lagrum", "sekretess_falt", "motivering", "larm"],
+                     "mottagare", "beskrivning", "sekretess_lagrum", "sekretess_falt", "motivering", "larm", "taggar"],
     }
 
 
@@ -106,10 +106,22 @@ async def process_inkorg_once(token, llm_func=None):
                 print(f"Failed to read ihp: {e}")
                 ihp_text = ""
 
+            # Godkända taggar blir enum i schemat: modellen kan inte hitta på taggar.
+            tagg_res = await session.call_tool("tagg_lista", {})
+            if tagg_res.isError:
+                raise RuntimeError(f"tagg_lista misslyckades: {tagg_res.content}")
+            # FastMCP kan ge en lista som ett block eller ett block per element.
+            delar = [json.loads(c.text) for c in tagg_res.content]
+            tagg_rader = delar[0] if len(delar) == 1 and isinstance(delar[0], list) else delar
+            if isinstance(tagg_rader, dict):
+                tagg_rader = tagg_rader.get("result", [])
+            slugs = [t["slug"] for t in tagg_rader if t.get("slug")]
+            tagg_text = "\n".join(f"- {t['slug']}: {t['namn']} ({t['facett']})" for t in tagg_rader)
+
             if llm_func is ask_llm:
                 import functools
                 llm_func = functools.partial(ask_llm, schema=klassa_schema(
-                    list(json.loads(sekretess_text or "{}")), list(json.loads(ihp_text or "{}"))))
+                    list(json.loads(sekretess_text or "{}")), list(json.loads(ihp_text or "{}")), slugs))
 
             system_prompt = f"""# Diarium AI Agent
 
@@ -124,11 +136,15 @@ Du är en AI-agent som klassar inkommande handlingar i ett svenskt diarium.
 ## Informationshanteringsplan
 {ihp_text}
 
+## Taggar (välj 1–6 slugs: dokumenttyp, ämne, verksamhet, gärna kanal)
+{tagg_text}
+
 ## Svarsformat
 Returnera JSON med: avsikt, allman_status, process_kod, riktning, datum,
 avsandare, mottagare, beskrivning, sekretess_lagrum, sekretess_falt, larm.
 
-larm är null eller en av: krankning, hot, vald, oro, skyddad_identitet."""
+larm är null eller en av: krankning, hot, vald, oro, skyddad_identitet.
+taggar: 1–6 slugs ur listan Taggar ovan. Aldrig namn eller känsliga ord."""
 
             # List inkorg
             result = await session.call_tool("inkorg_lista", {})
@@ -214,18 +230,6 @@ larm är null eller en av: krankning, hot, vald, oro, skyddad_identitet."""
                     "motivering": klassa_result.get("motivering", ""),
                 }
                 
-                # Hämta godkända taggar för LLM
-                try:
-                    tagg_result = await session.call_tool("tagg_lista", {})
-                    tagg_text = tagg_result.content[0].text
-                    try:
-                        tagg_data = json.loads(tagg_text)
-                        approved_slugs = [t["slug"] for t in tagg_data]
-                    except json.JSONDecodeError:
-                        approved_slugs = []
-                except Exception:
-                    approved_slugs = []
-
                 # Torkörning först
                 try:
                     check_result = await session.call_tool("klassa_kontrollera", args)

@@ -47,7 +47,7 @@ I dag godkänns taggar via `POST /api/taggar/{id}/godkann`.
 
 **Tidsmål:** 2027–2028 ska vi svara inom rimlig tid (29 kap. 16 a § skollagen); systemet sätter tidsmålet till nästa dag. Från 2029-01-01 gäller skyndsamt: samma dag om det går.
 
-**Avgift:** läsa på plats är alltid gratis (29 kap. 16 b § skollagen). För kopior gäller den avgift som styrelsen har fastställt. Hitta aldrig på ett belopp.
+**Avgift:** läsa på plats är alltid gratis (29 kap. 16 b § skollagen). För kopior gäller den avgift som styrelsen har fastställt. Lägg in den via API under inställningarna `avgift_kopia_kr_per_sida` och `avgift_fri_sidor`. Saknas de skriver systemet "Avgift: ej fastställd" i beslutet. Hitta aldrig på ett belopp.
 
 ## Användare, roller och ersättare
 Roller: ADMIN, BESLUTSFATTARE och REVISOR. En beslutsfattare måste ha en hänvisning till delegationsbeslut. Ersättare vid semester och sjukdom utses i delegationsordningen och läggs in som egen användare med egen hänvisning. Dela aldrig inloggning.

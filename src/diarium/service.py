@@ -956,6 +956,20 @@ def beslut_skapa(conn, arende_id, typ, fil_ids, maskning_ids, lagrum, motivering
     return bid
 
 
+def rakna_sidor(conn, store, fil_ids):
+    """Antal sidor i filerna. PDF: verkligt sidantal; annat räknas som en sida (ponytail)."""
+    import pymupdf
+    sidor = 0
+    for fid in fil_ids:
+        f = conn.execute("SELECT sha256, mime FROM fil WHERE id = ?", (fid,)).fetchone()
+        if f and (f["mime"] or "").endswith("pdf"):
+            with pymupdf.open(stream=store.read(f["sha256"]), filetype="pdf") as d:
+                sidor += d.page_count
+        elif f:
+            sidor += 1
+    return sidor
+
+
 def get_avgift(conn, sidor):
     """Calculate fee from settings. Returns None if settings missing."""
     per_sida_row = conn.execute("SELECT varde FROM installning WHERE nyckel = 'avgift_kopia_kr_per_sida'").fetchone()
@@ -1042,14 +1056,6 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
             raise ValueError(f"maskning {mid} tillhör inte någon av filerna")
         maskning_fil_map.setdefault(m["fil_id"], []).append(m)
 
-    # Avgift
-    sidor = len(fil_ids)
-    avgift = None
-    if onskad_form == "PA_STALLET":
-        avgift = 0.0
-    else:
-        avgift = get_avgift(conn, sidor)
-
     # Skapa maskerade versioner
     omfattning_fil_ids = []
     for fid in fil_ids:
@@ -1075,6 +1081,9 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
         else:
             omfattning_fil_ids.append(fid)
 
+    # Avgift: räknas på sidor i det som lämnas ut; saknas inställning anges inget belopp.
+    avgift = 0.0 if onskad_form == "PA_STALLET" else get_avgift(conn, rakna_sidor(conn, store, omfattning_fil_ids))
+
     # Skapa beslutsdokument
     doc = pymupdf.open()
     page = doc.new_page()
@@ -1083,6 +1092,7 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
     text += f"Motivering: {motivering}\n\n"
     if lagrum:
         text += f"Lagrum: {', '.join(lagrum)}\n\n"
+    text += "Avgift: " + ("ej fastställd" if avgift is None else f"{avgift:.2f} kr".replace(".", ",")) + "\n\n"
     text += MALLAR.get("besvarshanvisning", "Besvärshänvisning: Överklaga till kammarrätten inom tre veckor.")
     rect = pymupdf.Rect(50, 50, 500, 750)
     page.insert_textbox(rect, text, fontsize=10)

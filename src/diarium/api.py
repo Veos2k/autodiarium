@@ -83,6 +83,7 @@ class CSRFMiddleware:
         # Cookie-authenticated: check CSRF
         # Accept X-CSRF header or csrf form field
         csrf_header = None
+        body_chunks = None
         for k, v in scope.get("headers", []):
             if k == b"x-csrf":
                 csrf_header = v.decode("utf-8")
@@ -125,6 +126,22 @@ class CSRFMiddleware:
             })
             return
 
+        if body_chunks is None:
+            await self.app(scope, receive, send)
+            return
+
+        # Kroppen är redan läst: spela upp den igen för appen.
+        sent = False
+
+        async def replay():
+            nonlocal sent
+            if sent:
+                return await receive()
+            sent = True
+            return {"type": "http.request", "body": body, "more_body": False}
+
+        await self.app(scope, replay, send)
+
 app = FastAPI(title="Diarium API")
 
 # Add CSRF middleware
@@ -141,11 +158,11 @@ def get_db():
 
 
 def get_user(request):
-    """Hämta användare från auth header."""
+    """Hämta användare från Bearer-header eller inloggningscookie (cookie-POST skyddas av CSRFMiddleware)."""
     auth = request.headers.get("authorization", "")
-    if not auth.startswith("Bearer "):
+    token = auth[7:] if auth.startswith("Bearer ") else request.cookies.get("token")
+    if not token:
         raise HTTPException(401, "missing or invalid token")
-    token = auth[7:]
 
     conn = get_db()
     try:
@@ -162,15 +179,19 @@ def get_user(request):
 
 
 def check_step_up(request, user):
-    """Verifiera step-up (samma token skickat igen via X-Step-Up header)."""
+    """Step-up: användaren skriver sin kod igen; den måste höra till samma användare."""
     step_up = request.headers.get("x-step-up", "")
-    auth = request.headers.get("authorization", "")
-    if not step_up:
+    kod = step_up[7:] if step_up.startswith("Bearer ") else step_up
+    if not kod:
         raise HTTPException(403, "step-up required")
-    # ponytail: samma token verifieras igen
-    if not step_up.startswith("Bearer "):
+    conn = get_db()
+    try:
+        row = conn.execute("SELECT id FROM anvandare WHERE token_hash = ? AND aktiv = 1",
+                           (hashlib.sha256(kod.encode("utf-8")).hexdigest(),)).fetchone()
+    finally:
+        conn.close()
+    if not row or row["id"] != user["id"]:
         raise HTTPException(403, "invalid step-up")
-    # Token redan verifierat i get_user, men vi verifierar att det matchar
     return True
 
 
@@ -577,7 +598,6 @@ async def maskning_godkann(request: Request, id: int):
 
 
 # Mount UI routes
-from .csrf import CSRFMiddleware
 from .ui import register_ui_routes
 register_ui_routes(app)
 
@@ -588,99 +608,3 @@ try:
     conn.close()
 except Exception as e:
     print(f"Startup check error: {e}")
-
-
-
-
-
-# Add CSRF middleware
-
-
-def get_db():
-    path = os.environ.get("DIARIUM_DB", "data/diarium.db")
-    if not os.path.isabs(path):
-        path = os.path.join(os.path.dirname(os.path.dirname(__file__)), path)
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-
-    return connect(path)
-
-
-def get_user(request):
-    """Hämta användare från auth header."""
-    auth = request.headers.get("authorization", "")
-    if not auth.startswith("Bearer "):
-        raise HTTPException(401, "missing or invalid token")
-    token = auth[7:]
-
-    conn = get_db()
-    try:
-        token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
-        row = conn.execute(
-            "SELECT id, namn, roll, aktiv FROM anvandare WHERE token_hash = ? AND aktiv = 1",
-            (token_hash,)
-        ).fetchone()
-        if not row:
-            raise HTTPException(401, "invalid token")
-        return dict(row)
-    finally:
-        conn.close()
-
-
-def check_step_up(request, user):
-    """Verifiera step-up (samma token skickat igen via X-Step-Up header)."""
-    step_up = request.headers.get("x-step-up", "")
-    auth = request.headers.get("authorization", "")
-    if not step_up:
-        raise HTTPException(403, "step-up required")
-    # ponytail: samma token verifieras igen
-    if not step_up.startswith("Bearer "):
-        raise HTTPException(403, "invalid step-up")
-    # Token redan verifierat i get_user, men vi verifierar att det matchar
-    return True
-
-
-def require_role(request, *roles):
-    """Kontrollera att användaren har en av rollerna."""
-    user = get_user(request)
-    if user["roll"] not in roles:
-        raise HTTPException(403, f"requires one of {roles}")
-    return user
-
-
-async def maskning_godkann(request: Request, id: int):
-    """Godkänn maskning. Kräver step-up för BESLUTSFATTARE."""
-    user = require_role(request, "BESLUTSFATTARE")
-    check_step_up(request, user)
-
-    conn = get_db()
-    try:
-        from .katalog import LAGRUM
-        m = conn.execute("SELECT lagrum, fil_id FROM maskning WHERE id = ?", (id,)).fetchone()
-        if not m:
-            raise HTTPException(404, "maskning not found")
-        if not m["lagrum"] or m["lagrum"] not in LAGRUM:
-            raise HTTPException(400, f"ogiltigt lagrum: {m['lagrum']}")
-
-        with conn:
-            conn.execute("UPDATE maskning SET status = 'GODKAND' WHERE id = ?", (id,))
-            from .db import logg
-            logg(conn, "ANVANDARE", "UPDATE", "maskning", id,
-                 efter=json.dumps({"status": "GODKAND"}),
-                 aktor_id=str(user["id"]))
-        return {"godkand": True}
-    finally:
-        conn.close()
-
-
-# Mount UI routes
-from .csrf import CSRFMiddleware
-
-# Startup role check
-try:
-    conn = get_db()
-    check_roles(conn)
-    conn.close()
-except Exception as e:
-    print(f"Startup check error: {e}")
-
-

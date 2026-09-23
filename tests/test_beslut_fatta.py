@@ -31,36 +31,68 @@ def client(db_path):
     from diarium.api import app
     return TestClient(app)
 
-def test_beslut_fatta_via_bearer_stepup(client, db_path):
-    """Beslut should work with Bearer token + X-Step-Up."""
-    import sqlite3
+BODY = {"typ": "UTLAMNANDE", "fil_ids": [], "maskning_ids": [], "lagrum": [], "motivering": "Test",
+        "checklista": {"andra_system": True, "lagrum_varje_ruta": True, "resten_lamnas_ut": True}}
+
+
+def _begaran(db_path):
     from diarium.db import connect
-    
-    # Create a begäran using service
     from diarium.service import begaran_skapa
     conn = connect(db_path)
-    conn.row_factory = sqlite3.Row
     begaran_skapa(conn, text="Test begäran", kanal="MEJL")
+    conn.commit()
     conn.close()
-    
-    # Try to fatta beslut with Bearer token + step-up
-    resp = client.post(
-        "/api/begaran/1/beslut",
-        headers={
-            "Authorization": "Bearer testbeslut",
-            "X-Step-Up": "Bearer testbeslut"
-        },
-        json={
-            "typ": "UTLAMNANDE",
-            "fil_ids": [],
-            "maskning_ids": [],
-            "lagrum": [],
-            "motivering": "Test",
-            "checklista": {
-                "andra_system": True,
-                "lagrum_varje_ruta": True,
-                "resten_lamnas_ut": True
-            }
-        }
-    )
-    assert resp.status_code == 200, f"Expected 200, got {resp.status_code}: {resp.text}"
+
+
+def _logga_in(client):
+    r = client.post("/inlogg", data={"namn": "Test Beslutsfattare", "token": "testbeslut"}, follow_redirects=False)
+    assert r.status_code == 303
+    return client.cookies.get("csrf")
+
+
+def test_beslut_som_sidans_js(client, db_path):
+    """Exakt det beslut.html gör: cookie (HttpOnly) + X-CSRF + X-Step-Up, ingen Authorization."""
+    _begaran(db_path)
+    csrf = _logga_in(client)
+    r = client.post("/api/begaran/1/beslut", json=BODY,
+                    headers={"X-CSRF": csrf, "X-Step-Up": "Bearer testbeslut"})
+    assert r.status_code == 200, r.text
+
+
+def test_beslut_utan_csrf_nekas(client, db_path):
+    _begaran(db_path)
+    _logga_in(client)
+    r = client.post("/api/begaran/1/beslut", json=BODY, headers={"X-Step-Up": "Bearer testbeslut"})
+    assert r.status_code == 403
+
+
+def test_step_up_maste_vara_egen_kod(client, db_path):
+    _begaran(db_path)
+    csrf = _logga_in(client)
+    for fel in ("Bearer fel", "Bearer testadmin", ""):
+        r = client.post("/api/begaran/1/beslut", json=BODY, headers={"X-CSRF": csrf, "X-Step-Up": fel})
+        assert r.status_code == 403, (fel, r.status_code)
+
+
+def test_beslut_html_laser_inte_token_cookie():
+    from pathlib import Path
+    import diarium
+    html = (Path(diarium.__file__).parent / "templates" / "beslut.html").read_text(encoding="utf-8")
+    assert "token=" not in html and "Authorization" not in html
+    assert "Bekräfta med din inloggningskod" in html
+
+
+def test_formular_med_csrf_falt_nar_appen(client, db_path):
+    """CSRF-fält i formulärkroppen: kroppen ska fortfarande nå routen."""
+    _logga_in(client)
+    csrf = client.cookies.get("csrf")
+    r = client.post("/inlogg", data={"namn": "Test Beslutsfattare", "token": "testbeslut", "csrf": csrf},
+                    follow_redirects=False)
+    assert r.status_code == 303, r.status_code
+
+
+def test_htmx_skickar_csrf():
+    from pathlib import Path
+    import diarium
+    base = (Path(diarium.__file__).parent / "templates" / "base.html").read_text(encoding="utf-8")
+    assert "htmx:configRequest" in base and "X-CSRF" in base

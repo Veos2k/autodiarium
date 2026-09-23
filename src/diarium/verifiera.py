@@ -4,8 +4,11 @@ import json
 import sqlite3
 
 def main():
-    db_path = os.environ.get("DIARIUM_DB", ":memory:")
-    conn = sqlite3.connect(db_path)
+    db_path = os.environ.get("DIARIUM_DB")
+    if not db_path or not os.path.exists(db_path):
+        print("Ange databasen: DIARIUM_DB=/sökväg/diarium.db diarium-verifiera")
+        return 2
+    conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
     conn.row_factory = sqlite3.Row
     from diarium.db import verifiera_kedja
     ok, brott = verifiera_kedja(conn)

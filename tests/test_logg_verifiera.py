@@ -64,3 +64,17 @@ def test_logg_verifiera_requires_revisor(client, db_path):
     # Try to call the verification endpoint
     resp = client.get("/api/logg/verifiera", headers={"Authorization": "Bearer testadmin"})
     assert resp.status_code == 403
+
+
+def test_cli_verifiera(db_path, monkeypatch, capsys):
+    from diarium.db import connect, logg
+    from diarium.verifiera import main
+    conn = connect(db_path)
+    logg(conn, "SYSTEM", "CREATE", "test", 1, efter="{}")
+    conn.commit()
+    conn.close()
+    monkeypatch.setenv("DIARIUM_DB", db_path)
+    assert main() == 0
+    assert '"ok": true' in capsys.readouterr().out
+    monkeypatch.setenv("DIARIUM_DB", db_path + ".saknas")
+    assert main() == 2

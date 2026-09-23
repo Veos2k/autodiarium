@@ -25,5 +25,12 @@
         </nav>
         {% block content %}{% endblock %}
     </div>
+<script>
+// Alla htmx-anrop skickar CSRF-koden från cookien.
+document.body.addEventListener('htmx:configRequest', e => {
+    const m = document.cookie.match(/(?:^|; )csrf=([^;]+)/);
+    if (m) e.detail.headers['X-CSRF'] = m[1];
+});
+</script>
 </body>
 </html>
