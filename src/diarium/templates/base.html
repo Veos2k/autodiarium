@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Diarium{% endblock %}</title>
+    <link rel="stylesheet" href="/static/app.css">
+    <script src="/static/htmx.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <h1>{% block heading %}Diarium{% endblock %}</h1>
+        <nav class="nav">
+            <a href="/" class="{% if active == 'idag' %}active{% endif %}">Idag</a>
+            <a href="/sok" class="{% if active == 'sok' %}active{% endif %}">Sök</a>
+            <a href="/beslut" class="{% if active == 'beslut' %}active{% endif %}">Beslut</a>
+            <a href="/loggut" style="float: right;">Logga ut</a>
+        </nav>
+        {% block content %}{% endblock %}
+    </div>
+</body>
+</html>

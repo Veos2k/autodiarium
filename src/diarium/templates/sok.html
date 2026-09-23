@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Sök - Diarium{% endblock %}
+{% block heading %}Sök och ärende{% endblock %}
+{% block content %}
+<form hx-get="/sok" hx-target="#resultat" hx-trigger="search">
+    <div class="form-row">
+        <label>Sökord</label>
+        <input type="text" name="q" value="{{ q or '' }}">
+    </div>
+</form>
+
+<div id="resultat">
+    {% if resultat %}
+    <table>
+        <tr><th>ID</th><th>Beskrivning</th><th>Status</th><th>Datum</th></tr>
+        {% for r in resultat %}
+        <tr>
+            <td><a href="/arenden/{{ r.id }}">{{ r.id }}</a></td>
+            <td>{{ r.beskrivning or "" }}{% if r.fore_2027 %} <span class="sekretess">före 2027</span>{% endif %}</td>
+            <td>{{ r.allman_status }}</td>
+            <td>{{ r.inkom_at or "" }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+    {% endif %}
+</div>
+
+{% if arende %}
+<h2>Ärende {{ arende.arende_nr }}</h2>
+<p>{{ arende.rubrik }}</p>
+<p>Status: {{ arende.status }}</p>
+<h3>Rätta</h3>
+<form hx-post="/api/rattelser/{{ arende.id }}/godkann"
+      hx-headers='{"Content-Type": "application/json"}'>
+    <div class="form-row">
+        <label>Orsak (obligatorisk)</label>
+        <textarea name="orsak" required></textarea>
+    </div>
+    <button type="submit">Spara rättelse</button>
+</form>
+{% endif %}
+{% endblock %}

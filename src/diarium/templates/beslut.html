@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Beslut - Diarium{% endblock %}
+{% block heading %}Beslut{% endblock %}
+{% block content %}
+{% for beg in begaraner %}
+<h2>Begäran {{ beg.id }}</h2>
+<p>Status: {{ beg.status }}</p>
+
+{% if maskningar %}
+<h3>AI:s maskningsförslag</h3>
+<div class="ai-utkast">
+    <div class="ai-utkast-label">AI-utkast</div>
+    <p>Följande rutor föreslås maskerade:</p>
+    <table>
+        <tr><th></th><th>Sida</th><th>Lagrum</th></tr>
+        {% for m in maskningar %}
+        <tr>
+            <td><input type="checkbox" class="maskning-check" value="{{ m.id }}" checked></td>
+            <td>{{ m.sida }}</td>
+            <td>{{ m.lagrum }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+</div>
+{% endif %}
+
+<h3>Checklista</h3>
+<ul class="checklist">
+    <li><input type="checkbox" id="check-1"> Andra system kontrollerade</li>
+    <li><input type="checkbox" id="check-2"> Varje ruta har lagrum</li>
+    <li><input type="checkbox" id="check-3"> Resten lämnas ut</li>
+</ul>
+
+<h3>Step-up</h3>
+<div class="form-row">
+    <label>Token (same as login)</label>
+    <input type="password" id="step-up-token" placeholder="Din token">
+</div>
+
+<button id="beslut-btn" disabled
+        onclick="fattaBeslut('{{ beg.id }}', this)">
+    Fatta beslut
+</button>
+
+<script>
+function checkBeslutBtn() {
+    const checks = document.querySelectorAll('.checklist input');
+    const btn = document.getElementById('beslut-btn');
+    btn.disabled = Array.from(checks).some(c => !c.checked);
+}
+document.querySelectorAll('.checklist input').forEach(c => c.addEventListener('change', checkBeslutBtn));
+
+async function fattaBeslut(begaranId, btn) {
+    const token = document.getElementById('step-up-token').value;
+    const maskningIds = Array.from(document.querySelectorAll('.maskning-check:checked')).map(c => parseInt(c.value));
+    const resp = await fetch(`/api/begaran/${begaranId}/beslut`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + document.cookie.match(/token=([^;]+)/)?.[1],
+            'X-Step-Up': 'Bearer ' + token
+        },
+        body: JSON.stringify({
+            typ: 'UTLAMNANDE',
+            fil_ids: [],
+            maskning_ids: maskningIds,
+            lagrum: [],
+            motivering: 'Godkänd via UI'
+        })
+    });
+    if (resp.ok) {
+        alert('Beslut fattat');
+    } else {
+        alert('Fel: ' + resp.status);
+    }
+}
+</script>
+
+{% endfor %}
+{% endblock %}

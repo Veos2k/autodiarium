@@ -1,0 +1,204 @@
+"""UI: Jinja2 templates + HTMX, Swedish text."""
+import os
+import json
+import secrets
+import hashlib
+from datetime import datetime
+
+from fastapi import Request, HTTPException, Response
+from fastapi.staticfiles import StaticFiles
+import jinja2
+
+TEMPLATES_DIR = os.path.join(os.path.dirname(__file__), "templates")
+STATIC_DIR = os.path.join(os.path.dirname(__file__), "static")
+
+jinja_env = jinja2.Environment(
+    loader=jinja2.FileSystemLoader(TEMPLATES_DIR),
+    autoescape=True
+)
+
+
+def render_template(name, context):
+    """Render a Jinja2 template."""
+    template = jinja_env.get_template(name)
+    return template.render(**context)
+
+
+def register_ui_routes(app):
+    """Register UI routes on the FastAPI app."""
+    # Static files
+    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+    def get_db():
+        from .api import get_db as api_get_db
+        return api_get_db()
+
+    def get_user(request):
+        """Get user from cookie or bearer header."""
+        token = request.cookies.get("token")
+        if not token:
+            auth = request.headers.get("authorization", "")
+            if auth.startswith("Bearer "):
+                token = auth[7:]
+        if not token:
+            return None
+
+        conn = get_db()
+        try:
+            token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+            row = conn.execute(
+                "SELECT id, namn, roll, aktiv FROM anvandare WHERE token_hash = ? AND aktiv = 1",
+                (token_hash,)
+            ).fetchone()
+            return dict(row) if row else None
+        finally:
+            conn.close()
+
+    def require_user(request):
+        user = get_user(request)
+        if not user:
+            raise HTTPException(303, None, headers={"Location": "/inlogg"})
+        return user
+
+    @app.get("/")
+    async def idag(request: Request):
+        user = require_user(request)
+        conn = get_db()
+        try:
+            ogranskade = conn.execute("""
+                SELECT h.id, h.inkom_at, h.upprattad_at, h.beskrivning, h.avsandare
+                FROM handling h
+                WHERE h.granskad_av IS NULL AND h.allman_status != 'EJ_ALLMAN'
+                ORDER BY h.inkom_at DESC
+            """).fetchall()
+
+            begaraner = conn.execute("""
+                SELECT b.id, b.mottagen_at, b.tidsmal_at, b.status
+                FROM begaran b
+                WHERE b.status IN ('NY', 'FORSLAG_KLART', 'BESLUTAD')
+                ORDER BY b.tidsmal_at ASC
+            """).fetchall()
+
+            # Calculate tidsmal color
+            from .service import stockholm_now
+            now = stockholm_now()
+            for b in begaraner:
+                try:
+                    tidsmal = datetime.fromisoformat(b["tidsmal_at"])
+                    if tidsmal.tzinfo is None:
+                        from zoneinfo import ZoneInfo
+                        tidsmal = tidsmal.replace(tzinfo=ZoneInfo("Europe/Stockholm"))
+                    diff = (tidsmal - now).total_seconds()
+                    if diff < 0:
+                        b["tidsmal_klass"] = "tidsmal-rad"
+                    elif diff < 86400 * 2:
+                        b["tidsmal_klass"] = "tidsmal-gul"
+                    else:
+                        b["tidsmal_klass"] = "tidsmal-gren"
+                except Exception:
+                    b["tidsmal_klass"] = ""
+
+            html = render_template("idag.html", {
+                "active": "idag",
+                "ogranskade": [dict(r) for r in ogranskade],
+                "begaraner": [dict(r) for r in begaraner]
+            })
+            return Response(html, media_type="text/html")
+        finally:
+            conn.close()
+
+    @app.get("/sok")
+    async def sok_page(request: Request):
+        user = require_user(request)
+        q = request.query_params.get("q", "")
+        resultat = []
+        if q:
+            from .service import sok
+            conn = get_db()
+            try:
+                resultat = sok(conn, q)
+            finally:
+                conn.close()
+        html = render_template("sok.html", {
+            "active": "sok",
+            "q": q,
+            "resultat": resultat
+        })
+        return Response(html, media_type="text/html")
+
+    @app.get("/arenden/{id}")
+    async def arende_page(request: Request, id: int):
+        user = require_user(request)
+        conn = get_db()
+        try:
+            arende = conn.execute("SELECT * FROM arende WHERE id = ?", (id,)).fetchone()
+            if not arende:
+                raise HTTPException(404, "Ärende hittades inte")
+            handlings = conn.execute("""
+                SELECT h.id, h.inkom_at, h.upprattad_at, h.riktning, h.beskrivning
+                FROM handling h
+                WHERE h.arende_id = ?
+                ORDER BY h.inkom_at DESC
+            """, (id,)).fetchall()
+            html = render_template("arende.html", {
+                "active": "sok",
+                "arende": dict(arende),
+                "handlings": [dict(r) for r in handlings]
+            })
+            return Response(html, media_type="text/html")
+        finally:
+            conn.close()
+
+    @app.get("/beslut")
+    async def beslut_page(request: Request):
+        user = require_user(request)
+        conn = get_db()
+        try:
+            begaraner = conn.execute("""
+                SELECT b.id, b.status
+                FROM begaran b
+                WHERE b.status IN ('FORSLAG_KLART', 'BESLUTAD')
+                ORDER BY b.tidsmal_at ASC
+            """).fetchall()
+            html = render_template("beslut.html", {
+                "active": "beslut",
+                "begaraner": [dict(r) for r in begaraner],
+                "maskningar": []
+            })
+            return Response(html, media_type="text/html")
+        finally:
+            conn.close()
+
+    @app.get("/inlogg")
+    async def inlogg(request: Request):
+        html = render_template("inlogg.html", {})
+        return Response(html, media_type="text/html")
+
+    @app.post("/inlogg")
+    async def inlogg_post(request: Request):
+        form = await request.form()
+        token = form.get("token", "")
+        if not token:
+            raise HTTPException(400, "Token krävs")
+
+        conn = get_db()
+        try:
+            token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+            row = conn.execute(
+                "SELECT id, namn, roll, aktiv FROM anvandare WHERE token_hash = ? AND aktiv = 1",
+                (token_hash,)
+            ).fetchone()
+            if not row:
+                raise HTTPException(401, "Fel token")
+        finally:
+            conn.close()
+
+        resp = Response(status_code=303, headers={"Location": "/"})
+        resp.set_cookie("token", token, httponly=True, samesite="strict", secure=False)
+        return resp
+
+    @app.get("/loggut")
+    async def loggut(request: Request):
+        resp = Response(status_code=303, headers={"Location": "/inlogg"})
+        resp.delete_cookie("token")
+        return resp

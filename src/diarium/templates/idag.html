@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Idag - Diarium{% endblock %}
+{% block heading %}Idag{% endblock %}
+{% block content %}
+<h2>Att granska</h2>
+{% if ogranskade %}
+<table>
+    <tr><th></th><th>Datum</th><th>Avsändare</th><th>Beskrivning</th></tr>
+    {% for h in ogranskade %}
+    <tr>
+        <td><input type="checkbox" class="granska-check" value="{{ h.id }}"></td>
+        <td>{{ h.inkom_at or h.upprattad_at or "" }}</td>
+        <td>{{ h.avsandare or "" }}</td>
+        <td>{{ h.beskrivning or "" }}</td>
+    </tr>
+    {% endfor %}
+</table>
+<form id="granska-form">
+    <input type="hidden" id="granska-ids" name="handling_ids" value="">
+    <button type="button" hx-post="/api/granska"
+            hx-headers='{"Content-Type": "application/json"}'
+            hx-include="#granska-ids"
+            onclick="document.getElementById('granska-ids').value = JSON.stringify(Array.from(document.querySelectorAll('.granska-check:checked')).map(c => parseInt(c.value)))"
+            hx-disabled-elt="button">Godkänn markerade</button>
+</form>
+{% else %}
+<p>Inga ogranskade handlingar.</p>
+{% endif %}
+
+<h2>Begäran</h2>
+{% if begaraner %}
+<table>
+    <tr><th>ID</th><th>Mottagen</th><th>Tidsmål</th><th>Status</th></tr>
+    {% for b in begaraner %}
+    <tr>
+        <td>{{ b.id }}</td>
+        <td>{{ b.mottagen_at }}</td>
+        <td class="{{ b.tidsmal_klass }}">{{ b.tidsmal_at }}</td>
+        <td>{{ b.status }}</td>
+    </tr>
+    {% endfor %}
+</table>
+{% else %}
+<p>Inga öppna begäran.</p>
+{% endif %}
+{% endblock %}

@@ -22,6 +22,25 @@ from .intake import ingest
 from .katalog import IHP
 from .store import Store, get_store
 
+
+def check_roles(conn):
+    """Check that there are at least 2 ADMIN and 2 BESLUTSFATTARE."""
+    admin_count = conn.execute(
+        "SELECT COUNT(*) FROM anvandare WHERE roll = 'ADMIN' AND aktiv = 1"
+    ).fetchone()[0]
+    besluts_count = conn.execute(
+        "SELECT COUNT(*) FROM anvandare WHERE roll = 'BESLUTSFATTARE' AND aktiv = 1"
+    ).fetchone()[0]
+    if admin_count < 2:
+        print(f"WARNING: Only {admin_count} active ADMIN users (need 2)")
+    if besluts_count < 2:
+        print(f"WARNING: Only {besluts_count} active BESLUTSFATTARE users (need 2)")
+
+
+# (Startup check after get_db is defined)
+
+# (UI routes registered after app is created)
+
 app = FastAPI(title="Diarium API")
 
 
@@ -411,3 +430,16 @@ async def maskning_godkann(request: Request, id: int):
         return {"godkand": True}
     finally:
         conn.close()
+
+
+# Mount UI routes
+from .ui import register_ui_routes
+register_ui_routes(app)
+
+# Startup role check
+try:
+    conn = get_db()
+    check_roles(conn)
+    conn.close()
+except Exception as e:
+    print(f"Startup check error: {e}")

@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Ärende {{ arende.arende_nr }} - Diarium{% endblock %}
+{% block heading %}Ärende {{ arende.arende_nr }}{% endblock %}
+{% block content %}
+<p><strong>{{ arende.rubrik }}</strong></p>
+<p>Status: {{ arende.status }} | Typ: {{ arende.typ }}</p>
+
+<h2>Handlingar</h2>
+{% if handlings %}
+<table>
+    <tr><th>ID</th><th>Datum</th><th>Riktning</th><th>Beskrivning</th></tr>
+    {% for h in handlings %}
+    <tr>
+        <td>{{ h.id }}</td>
+        <td>{{ h.inkom_at or h.upprattad_at or "" }}</td>
+        <td>{{ h.riktning or "" }}</td>
+        <td>{{ h.beskrivning or "" }}</td>
+    </tr>
+    {% endfor %}
+</table>
+{% else %}
+<p>Inga handlingar.</p>
+{% endif %}
+
+<h3>Rätta</h3>
+<form hx-post="/api/rattelser/{{ arende.id }}/godkann"
+      hx-headers='{"Content-Type": "application/json"}'>
+    <div class="form-row">
+        <label>Orsak (obligatorisk)</label>
+        <textarea name="orsak" required></textarea>
+    </div>
+    <button type="submit">Spara rättelse</button>
+</form>
+{% endblock %}

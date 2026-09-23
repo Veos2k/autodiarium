@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+    <meta charset="utf-8">
+    <title>Logga in - Diarium</title>
+    <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+    <div class="container" style="max-width: 400px;">
+        <h1>Diarium</h1>
+        <form method="post" action="/inlogg">
+            <div class="form-row">
+                <label>Token</label>
+                <input type="password" name="token" required>
+            </div>
+            <button type="submit">Logga in</button>
+        </form>
+    </div>
+</body>
+</html>

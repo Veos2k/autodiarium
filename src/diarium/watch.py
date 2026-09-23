@@ -1,0 +1,123 @@
+"""Intake watcher: polls scanner folder and IMAP."""
+import os
+import time
+import shutil
+import email
+import email.policy
+import imaplib
+import sys
+
+from .db import connect
+from .store import get_store
+from .intake import ingest
+
+
+def poll_folder(scan_dir):
+    """Poll scanner folder for new files."""
+    done_dir = os.path.join(scan_dir, "done")
+    os.makedirs(done_dir, exist_ok=True)
+
+    conn = connect(os.environ.get("DIARIUM_DB", "data/diarium.db"))
+    store = get_store()
+
+    try:
+        for filename in os.listdir(scan_dir):
+            filepath = os.path.join(scan_dir, filename)
+            if os.path.isfile(filepath) and filename.lower().endswith((".eml", ".pdf")):
+                try:
+                    with open(filepath, "rb") as f:
+                        data = f.read()
+
+                    mime = "application/pdf" if filename.lower().endswith(".pdf") else "application/eml"
+                    ingest(conn, store, data, filename, mime, aktor=("SYSTEM", "watcher"))
+
+                    # Move to done
+                    shutil.move(filepath, os.path.join(done_dir, filename))
+                    print(f"Ingested: {filename}")
+                except Exception as e:
+                    print(f"Error ingesting {filename}: {e}")
+    finally:
+        conn.close()
+
+
+def poll_imap():
+    """Poll IMAP for unseen messages."""
+    host = os.environ.get("IMAP_HOST")
+    user = os.environ.get("IMAP_USER")
+    password = os.environ.get("IMAP_PASS")
+
+    if not all([host, user, password]):
+        return
+
+    conn = connect(os.environ.get("DIARIUM_DB", "data/diarium.db"))
+    store = get_store()
+
+    try:
+        imap = imaplib.IMAP4_SSL(host)
+        imap.login(user, password)
+        imap.select("INBOX")
+
+        status, messages = imap.search(None, "UNSEEN")
+        if status != "OK" or not messages[0]:
+            return
+
+        for msg_id in messages[0].split():
+            status, msg_data = imap.fetch(msg_id, "(RFC822)")
+            if status != "OK" or not msg_data or not msg_data[0]:
+                continue
+
+            raw = msg_data[0][1]
+            # Decode
+            if isinstance(raw, bytes):
+                raw_str = raw.decode("utf-8", errors="replace")
+            else:
+                raw_str = raw
+
+            # Get message ID for dedup
+            msg = email.message_from_string(raw_str, policy=email.policy.default)
+            message_id = msg.get("Message-ID")
+
+            try:
+                ingest(conn, store, raw.encode("utf-8"), f"imap-{message_id or 'unknown'}.eml",
+                       "application/eml", aktor=("SYSTEM", "imap"))
+                # Mark as seen
+                imap.store(msg_id, "+FLAGS", "\Seen")
+                print(f"Ingested IMAP: {message_id or 'unknown'}")
+            except Exception as e:
+                print(f"Error ingesting IMAP {message_id}: {e}")
+
+        imap.logout()
+    except Exception as e:
+        print(f"IMAP error: {e}")
+    finally:
+        conn.close()
+
+
+def main():
+    """Main watcher loop."""
+    scan_dir = os.environ.get("DIARIUM_SCAN_DIR")
+    if scan_dir and not os.path.isdir(scan_dir):
+        os.makedirs(scan_dir, exist_ok=True)
+
+    print(f"Watcher started. Scan dir: {scan_dir}")
+
+    while True:
+        # Poll folder
+        if scan_dir:
+            try:
+                poll_folder(scan_dir)
+            except Exception as e:
+                print(f"Folder poll error: {e}")
+
+        # Poll IMAP
+        try:
+            poll_imap()
+        except Exception as e:
+            print(f"IMAP poll error: {e}")
+
+        # ponytail: poll, no IMAP IDLE
+        time.sleep(30)
+
+
+if __name__ == "__main__":
+    main()
