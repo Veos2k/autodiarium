@@ -48,17 +48,21 @@ Spåra källor, efterforska sökande, använda uppgifter för något annat
 syfte och kontakta externa.
 """
 
-# Sekretesskatalog enligt design doc "Sekretesskatalog"
+# Sekretesskatalog – kontrollerad mot lagtext i docs/lagkallor/utdrag (hämtad 2026-09-23).
+# Arbetsversion: ska granskas av jurist före drift. rakt = "om det kan antas att ... lider men",
+# omvänt = "om det inte står klart att ... kan röjas utan men".
 LAGRUM = {
-    "OSL 23:1": {"skyddar": "elevs personliga förhållanden", "skaderekvit": "omvänt"},
-    "OSL 23:2": {"skyddar": "elevs hälsa", "skaderekvit": "omvänt"},
-    "OSL 23:2 st.2": {"skyddar": "elevs hälsa (rättsfall)", "skaderekvit": "rakt"},
-    "OSL 25:1": {"skyddar": "personuppgiftsintegritet", "skaderekvit": "omvänt"},
-    "OSL 21:1": {"skyddar": "offentlig verksamhet", "skaderekvit": "omvänt"},
-    "OSL 21:3": {"skyddar": "offentlig verksamhet (rättsfall)", "skaderekvit": "rakt"},
-    "OSL 39:1": {"skyddar": "barns intressen", "skaderekvit": "omvänt"},
-    "OSL 39:3": {"skyddar": "barns intressen (rättsfall)", "skaderekvit": "rakt"},
-    "OSL 19:1": {"skyddar": "offentlig ordning/säkerhet", "skaderekvit": "omvänt"},
+    "OSL 23:1": {"skyddar": "förskola: enskildas personliga förhållanden", "skaderekvit": "omvänt"},
+    "OSL 23:2": {"skyddar": "skola: elevhälsans psykologiska, psykosociala och specialpedagogiska insatser", "skaderekvit": "omvänt"},
+    "OSL 23:2 st.2": {"skyddar": "skola: särskild elevstödjande verksamhet i övrigt, ärenden om tillrättaförande eller skiljande av elev (inte beslut)", "skaderekvit": "rakt"},
+    "OSL 23:3": {"skyddar": "fritidshem: elevstödjande insatser (st. 1 omvänt) och andra personliga förhållanden (st. 2 rakt)", "skaderekvit": "omvänt"},
+    "OSL 25:1": {"skyddar": "elevhälsans medicinska insats (hälso- och sjukvård): hälsotillstånd och personliga förhållanden", "skaderekvit": "omvänt"},
+    "OSL 21:1": {"skyddar": "hälsa och sexualliv, om betydande men måste antas", "skaderekvit": "rakt"},
+    "OSL 21:3": {"skyddar": "adress, telefon, e-post m.m. när hot, våld eller allvarligt men kan antas (skyddade uppgifter)", "skaderekvit": "rakt"},
+    "OSL 21:7": {"skyddar": "personuppgift som efter utlämnande kan antas behandlas i strid med GDPR", "skaderekvit": "rakt"},
+    "OSL 39:1": {"skyddar": "personalsocial verksamhet: psykolog, personalkonsulent o.d.", "skaderekvit": "omvänt"},
+    "OSL 39:3": {"skyddar": "personaladministration: personliga förhållanden vid risk för våld/allvarligt men; personalens adress, telefon m.m.", "skaderekvit": "rakt"},
+    "OSL 19:1": {"skyddar": "huvudmannens affärs- eller driftförhållanden (undantag enligt 19:1 a: antagning i avslutade ärenden, anställning, lön, antal elever, grupper, betyg/resultat, lärartäthet, enskilda elever/vårdnadshavare)", "skaderekvit": "rakt"},
 }
 
 # Informationshanteringsplan: processer med bevarandetider (år)
