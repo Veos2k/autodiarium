@@ -15,10 +15,44 @@ STATIC_DIR = os.path.join(os.path.dirname(__file__), "static")
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+# Map codes to Swedish labels
+KODER = {
+    "ALLMAN": "Allmän",
+    "EJ_ALLMAN": "Ej allmän",
+    "NY": "Ny",
+    "FORSLAG_KLART": "Förslag klart",
+    "OPPEN": "Öppen",
+    "BESLUTAD": "Besluten",
+    "BEGARAN_GDPR": "Begäran enligt GDPR",
+    "BEGARAN_TF": "Allmän handling",
+    "TF": "Allmän handling",
+    "GDPR": "GDPR",
+    "INKOMMEN": "Inkommen",
+    "UPPRATTAD": "Upprättad",
+    "UTLAMNANDE": "Utlämning",
+    "DELVIS_AVSLAG": "Delvis avslag",
+    "AVSLAG": "Avslag",
+}
+
 jinja_env = jinja2.Environment(
     loader=jinja2.FileSystemLoader(TEMPLATES_DIR),
     autoescape=True
 )
+
+def datum_filter(iso_str):
+    """Format ISO datetime to Swedish readable format."""
+    if not iso_str:
+        return ""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    try:
+        dt = datetime.fromisoformat(iso_str.replace("Z", "+00:00"))
+        dt_stockholm = dt.astimezone(ZoneInfo("Europe/Stockholm"))
+        return dt_stockholm.strftime("%Y-%m-%d %H:%M")
+    except Exception:
+        return iso_str
+
+jinja_env.filters["datum"] = datum_filter
 
 def _now():
     return datetime.now(ZoneInfo("Europe/Stockholm")).strftime("%Y-%m-%d")
@@ -102,17 +136,21 @@ def register_ui_routes(app):
             """).fetchall()
 
             begaraner = conn.execute("""
-                SELECT b.id, b.mottagen_at, b.tidsmal_at, b.status
+                SELECT b.id, b.mottagen_at, b.tidsmal_at, b.status, a.typ
                 FROM begaran b
+                LEFT JOIN arende a ON b.arende_id = a.id
                 WHERE b.status IN ('NY', 'FORSLAG_KLART', 'BESLUTAD')
                 ORDER BY b.tidsmal_at ASC
             """).fetchall()
 
-            # Calculate tidsmal color
+            # Calculate tidsmal color and text
             from .service import stockholm_now
             now = stockholm_now()
             for i, b in enumerate(begaraner):
                 b = dict(b)
+                # Map codes to Swedish labels
+                b["status"] = KODER.get(b["status"], b["status"])
+                b["typ"] = KODER.get(b["typ"], b["typ"])
                 begaraner[i] = b
                 try:
                     tidsmal = datetime.fromisoformat(b["tidsmal_at"])
@@ -126,17 +164,22 @@ def register_ui_routes(app):
                     elapsed = (now - mottagen).total_seconds()
                     share = elapsed / total if total > 0 else 1.0
                     if share >= 1.0:
-                        b["tidsmal_klass"] = "tidsmal-rad"
+                        b["tidsmal_klass"] = "tidsmal-rod"
+                        b["tidsmal_text"] = "Försenad"
                     elif share >= 0.5:
                         b["tidsmal_klass"] = "tidsmal-gul"
+                        b["tidsmal_text"] = "Snart"
                     else:
-                        b["tidsmal_klass"] = "tidsmal-gren"
+                        b["tidsmal_klass"] = "tidsmal-gron"
+                        b["tidsmal_text"] = "I tid"
                 except Exception as e:
                     print(f"tidsmal error: {e}")
                     b["tidsmal_klass"] = ""
+                    b["tidsmal_text"] = ""
 
             html = render_template("idag.html", {
                 "active": "idag",
+                "user": user,
                 "ogranskade": [dict(r) for r in ogranskade],
                 "begaraner": [dict(r) for r in begaraner]
             })
@@ -158,8 +201,15 @@ def register_ui_routes(app):
                 resultat = sok(conn, q)
             finally:
                 conn.close()
+        # Map codes to Swedish labels
+        for i, r in enumerate(resultat):
+            r = dict(r)
+            r["allman_status"] = KODER.get(r["allman_status"], r["allman_status"])
+            resultat[i] = r
+        
         html = render_template("sok.html", {
             "active": "sok",
+            "user": user,
             "q": q,
             "resultat": resultat
         })
@@ -187,9 +237,21 @@ def register_ui_routes(app):
                 JOIN handling h ON r.handling_id = h.id
                 WHERE h.arende_id = ?
             """, (id,)).fetchall()
+            # Map codes to Swedish labels
+            arende_dict = dict(arende)
+            arende_dict["status"] = KODER.get(arende_dict["status"], arende_dict["status"])
+            arende_dict["typ"] = KODER.get(arende_dict["typ"], arende_dict["typ"])
+            
+            # Map riktning for handlings
+            for i, h in enumerate(handlings):
+                h = dict(h)
+                h["riktning"] = KODER.get(h["riktning"], h["riktning"])
+                handlings[i] = h
+            
             html = render_template("arende.html", {
                 "active": "sok",
-                "arende": dict(arende),
+                "user": user,
+                "arende": arende_dict,
                 "handlings": [dict(r) for r in handlings],
                 "rattelser": [dict(r) for r in rattelser]
             })
@@ -204,16 +266,60 @@ def register_ui_routes(app):
             raise HTTPException(403, "REVISOR cannot view this page")
         conn = get_db()
         try:
+            # Get begäran with status NY or FORSLAG_KLART
             begaraner = conn.execute("""
-                SELECT b.id, b.status
+                SELECT b.id, b.status, b.mottagen_at, b.tidsmal_at, a.typ, b.begaran_text, b.arende_id
                 FROM begaran b
-                WHERE b.status IN ('FORSLAG_KLART', 'BESLUTAD')
+                LEFT JOIN arende a ON b.arende_id = a.id
+                WHERE b.status IN ('NY', 'FORSLAG_KLART')
                 ORDER BY b.tidsmal_at ASC
             """).fetchall()
+            
+            begaraner_data = []
+            for b in begaraner:
+                b = dict(b)
+                b["status"] = KODER.get(b["status"], b["status"])
+                
+                # Get handlingar for this begäran from begaran_handling
+                handlings = conn.execute("""
+                    SELECT h.id, h.beskrivning, h.inkom_at, h.sekretess_lagrum, f.id as fil_id, f.ursprungsnamn, bh.status
+                    FROM handling h
+                    LEFT JOIN fil f ON f.handling_id = h.id AND f.roll = 'ORIGINAL'
+                    JOIN begaran_handling bh ON bh.handling_id = h.id
+                    WHERE bh.begaran_id = ?
+                """, (b["id"],)).fetchall()
+                
+                handlings_data = []
+                for h in handlings:
+                    h = dict(h)
+                    # Parse lagrum if it's a JSON string
+                    if h.get("sekretess_lagrum"):
+                        try:
+                            lagrum_list = json.loads(h["sekretess_lagrum"])
+                            h["sekretess_lagrum"] = lagrum_list[0] if lagrum_list else ""
+                        except (json.JSONDecodeError, IndexError):
+                            pass
+                    handlings_data.append(h)
+                b["handlings"] = handlings_data
+                
+                # Get maskningar for this begäran's handlingar
+                maskningar = []
+                for h in b["handlings"]:
+                    if h["fil_id"]:
+                        m = conn.execute("""
+                            SELECT id, lagrum, status
+                            FROM maskning
+                            WHERE fil_id = ?
+                        """, (h["fil_id"],)).fetchall()
+                        maskningar.extend([dict(mi) for mi in m])
+                b["maskningar"] = maskningar
+                
+                begaraner_data.append(b)
+            
             html = render_template("beslut.html", {
                 "active": "beslut",
-                "begaraner": [dict(r) for r in begaraner],
-                "maskningar": []
+                "user": user,
+                "begaraner": begaraner_data
             })
             return Response(html, media_type="text/html")
         finally:
@@ -262,8 +368,16 @@ def register_ui_routes(app):
         # Publik sida: utan inloggning visas bara externa.
         import os
         from .katalog import CONTENT_DIR
-        inloggad = get_user(request) is not None
+        user = get_user(request)
+        inloggad = user is not None
 
+        section_titlar = {
+            "handbok": "Handböcker",
+            "externa": "För allmänheten",
+            "dokument": "Dokumentmallar",
+            "onboarding": "Introduktion"
+        }
+        
         sections = []
         for mapp in (["handbok", "externa", "dokument"] if inloggad else ["externa"]):
             mapp_path = os.path.join(CONTENT_DIR, mapp)
@@ -281,26 +395,140 @@ def register_ui_routes(app):
                             heading = line[2:].strip()
                             break
                     file_items.append({"namn": f[:-3], "heading": heading})
-                sections.append({"mapp": mapp, "titel": mapp.capitalize(), "file_items": file_items})
+                sections.append({"mapp": mapp, "titel": section_titlar[mapp], "file_items": file_items})
         
         # Add onboarding
         onboarding_path = os.path.join(CONTENT_DIR, "onboarding.md")
         if inloggad and os.path.exists(onboarding_path):
             with open(onboarding_path, 'r') as fh:
                 content = fh.read()
-            heading = "Onboarding"
+            heading = "Introduktion"
             for line in content.split('\n'):
                 if line.startswith('# '):
                     heading = line[2:].strip()
                     break
-            sections.append({"mapp": "onboarding", "titel": "Onboarding", "file_items": [{"namn": "onboarding", "heading": heading}]})
+            sections.append({"mapp": "onboarding", "titel": "Introduktion", "file_items": [{"namn": "onboarding", "heading": heading}]})
         
         html = render_template("hjalp.html", {
             "active": "hjalp",
+            "user": user,
             "sections": sections
         })
         return Response(html, media_type="text/html")
 
+
+
+    @app.get("/handlingar/{id}")
+    async def handling_page(request: Request, id: int):
+        user = require_user(request)
+        if user["roll"] == "REVISOR":
+            raise HTTPException(403, "REVISOR cannot view this page")
+        conn = get_db()
+        try:
+            handling = conn.execute("SELECT * FROM handling WHERE id = ?", (id,)).fetchone()
+            if not handling:
+                raise HTTPException(404, "Handling hittades inte")
+            handling = dict(handling)
+            
+            # Get ärende
+            if handling["arende_id"]:
+                arende = conn.execute("SELECT * FROM arende WHERE id = ?", (handling["arende_id"],)).fetchone()
+                if arende:
+                    arende = dict(arende)
+                    arende["status"] = KODER.get(arende["status"], arende["status"])
+                    arende["typ"] = KODER.get(arende["typ"], arende["typ"])
+                else:
+                    arende = None
+            else:
+                arende = None
+            
+            # Get tags
+            tags = conn.execute("""
+                SELECT t.namn, t.slug
+                FROM tagg t
+                JOIN handling_tagg ht ON t.id = ht.tagg_id
+                WHERE ht.handling_id = ?
+            """, (id,)).fetchall()
+            
+            # Get files
+            files = conn.execute("""
+                SELECT f.id, f.ursprungsnamn as filename
+                FROM fil f
+                WHERE f.handling_id = ?
+            """, (id,)).fetchall()
+            
+            handling["riktning"] = KODER.get(handling["riktning"], handling["riktning"])
+            handling["allman_status"] = KODER.get(handling["allman_status"], handling["allman_status"])
+            
+            html = render_template("handling.html", {
+                "active": "sok",
+                "user": user,
+                "handling": handling,
+                "arende": arende,
+                "tags": [dict(r) for r in tags],
+                "files": [dict(r) for r in files]
+            })
+            return Response(html, media_type="text/html")
+        finally:
+            conn.close()
+
+    @app.get("/filer/{fil_id}")
+    async def fil_page(request: Request, fil_id: int):
+        user = require_user(request)
+        if user["roll"] == "REVISOR":
+            raise HTTPException(403, "REVISOR cannot view this page")
+        conn = get_db()
+        try:
+            fil = conn.execute("SELECT * FROM fil WHERE id = ?", (fil_id,)).fetchone()
+            if not fil:
+                raise HTTPException(404, "Fil hittades inte")
+            fil = dict(fil)
+            
+            # Get the file content from the store
+            from .store import Store
+            store = Store(os.environ.get("DIARIUM_STORE", "obj"))
+            data = store.read(fil["sha256"])
+            
+            # Log the read
+            from .db import logg
+            logg(conn, "ANVANDARE", "READ", "fil", fil_id, kanal="WEBB", aktor_id=str(user["id"]))
+            conn.commit()
+            
+            # Determine mime type
+            mime = fil["mime"] or "application/octet-stream"
+            
+            return Response(data, media_type=mime, headers={"Content-Disposition": f"inline; filename={fil['ursprungsnamn'] or 'fil'}"})
+        finally:
+            conn.close()
+
+    @app.get("/filer/{fil_id}/sida/{n}.png")
+    async def fil_sida(request: Request, fil_id: int, n: int):
+        user = require_user(request)
+        if user["roll"] == "REVISOR":
+            raise HTTPException(403, "REVISOR cannot view this page")
+        conn = get_db()
+        try:
+            fil = conn.execute("SELECT * FROM fil WHERE id = ?", (fil_id,)).fetchone()
+            if not fil:
+                raise HTTPException(404, "Fil hittades inte")
+            fil = dict(fil)
+            
+            # Get the file content from the store
+            from .store import Store
+            store = Store(os.environ.get("DIARIUM_STORE", "obj"))
+            data = store.read(fil["sha256"])
+            
+            # Render page as PNG using pymupdf
+            import fitz
+            doc = fitz.open(stream=data)
+            page = doc[n-1]  # 1-indexed
+            mat = fitz.Matrix(100/72, 100/72)  # ~100 dpi
+            pix = page.get_pixmap(matrix=mat)
+            png_data = pix.tobytes("png")
+            
+            return Response(png_data, media_type="image/png")
+        finally:
+            conn.close()
 
     # Help pages
     import re
@@ -328,6 +556,7 @@ def register_ui_routes(app):
             raise HTTPException(404, "Not found")
         
         # Require login except for externa
+        user = None
         if mapp != "externa":
             user = require_user(request)
         
@@ -345,6 +574,7 @@ def register_ui_routes(app):
         
         html = render_template("hjalp_sida.html", {
             "active": "hjalp",
+            "user": user,
             "heading": heading,
             "content": html_content
         })

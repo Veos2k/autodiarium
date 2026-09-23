@@ -19,8 +19,10 @@
         <h1>{% block heading %}Diarium{% endblock %}</h1>
         <nav class="nav">
             <a href="/" class="{% if active == 'idag' %}active{% endif %}">Idag</a>
+            {% if user and user.roll != "REVISOR" %}
             <a href="/sok" class="{% if active == 'sok' %}active{% endif %}">Sök</a>
             <a href="/beslut" class="{% if active == 'beslut' %}active{% endif %}">Beslut</a>
+            {% endif %}
             <a href="/hjalp" class="{% if active == 'hjalp' %}active{% endif %}">Hjälp</a>
             <a href="/loggut" style="float: right;">Logga ut</a>
         </nav>

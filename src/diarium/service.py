@@ -602,6 +602,16 @@ def begaran_foresla(conn, begaran_id, provning, aktor=("AI", None),
             "UPDATE begaran SET status = 'FORSLAG_KLART' WHERE id = ?",
             (begaran_id,)
         )
+        
+        # Spara handling-ID:n
+        for post in provning:
+            handling_id = post.get("handling_id")
+            if handling_id:
+                conn.execute("""
+                    INSERT OR REPLACE INTO begaran_handling (begaran_id, handling_id, status, lagrum, motivering)
+                    VALUES (?, ?, ?, ?, ?)
+                """, (begaran_id, handling_id, post["status"], post.get("lagrum"), post.get("motivering")))
+        
         logg(conn, aktor[0], "UPDATE", "begaran", begaran_id,
              efter=json.dumps({"provning": provning}),
              aktor_id=aktor[1], modell=modell, manual_version=manual_version)

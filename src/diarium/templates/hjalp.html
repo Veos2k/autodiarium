@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 
-{% block content %}
-<h1>Hjälp</h1>
+{% block title %}Hjälp - Diarium{% endblock %}
+{% block heading %}Hjälp{% endblock %}
 
+{% block content %}
 {% for section in sections %}
 <h2>{{ section.titel }}</h2>
 <ul>

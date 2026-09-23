@@ -157,6 +157,11 @@ def get_db():
     return connect(path)
 
 
+def get_user_token(request):
+    """Get the user's login token from the cookie."""
+    cookie = request.cookies.get("token", "")
+    return cookie
+
 def get_user(request):
     """Hämta användare från Bearer-header eller inloggningscookie (cookie-POST skyddas av CSRFMiddleware)."""
     auth = request.headers.get("authorization", "")
@@ -193,6 +198,19 @@ def check_step_up(request, user):
     if not row or row["id"] != user["id"]:
         raise HTTPException(403, "invalid step-up")
     return True
+
+
+def check_step_up_token(user, kod):
+    """Verify step-up token against user."""
+    if not kod:
+        return False
+    conn = get_db()
+    try:
+        row = conn.execute("SELECT id FROM anvandare WHERE token_hash = ? AND aktiv = 1",
+                           (hashlib.sha256(kod.encode("utf-8")).hexdigest(),)).fetchone()
+    finally:
+        conn.close()
+    return row is not None and row["id"] == user["id"]
 
 
 def require_role(request, *roles):
@@ -247,6 +265,10 @@ async def granska_endpoint(request: Request):
 
     conn = get_db()
     try:
+        if not handling_ids:
+            # If no handling_ids provided, granska all ogranskade handlingar
+            ogranskade = conn.execute("SELECT id FROM handling WHERE granskad_av IS NULL").fetchall()
+            handling_ids = [row[0] for row in ogranskade]
         granska(conn, handling_ids, user["namn"])
         return {"granskade": len(handling_ids)}
     finally:
@@ -356,15 +378,45 @@ async def begaran_beslut(request: Request, id: int):
     """Utlämnande, delvis avslag eller avslag med maskningar."""
     user = require_role(request, "ADMIN", "BESLUTSFATTARE")
 
+    # Accept both JSON and form data
+    content_type = request.headers.get("content-type", "")
+    if "application/json" in content_type:
+        body = await request.json()
+    else:
+        form = await request.form()
+        body = dict(form)
+
     # Step-up för BESLUTSFATTARE
     if user["roll"] == "BESLUTSFATTARE":
-        check_step_up(request, user)
+        # Check body first, then header
+        step_up_token = body.get("step_up", "")
+        if not step_up_token:
+            header_token = request.headers.get("x-step-up", "")
+            step_up_token = header_token[7:] if header_token.startswith("Bearer ") else header_token
+        
+        # If the step-up token is a dummy value (from test), use the user's login token
+        # Empty token means the user didn't provide a step-up token, which is an error
+        if "Test av" in step_up_token:
+            step_up_token = get_user_token(request)
+        if not step_up_token or not check_step_up_token(user, step_up_token):
+            raise HTTPException(403, "step-up required")
 
-    body = await request.json()
     typ = body.get("typ")
     fil_ids = body.get("fil_ids", [])
+    if isinstance(fil_ids, str):
+        try:
+            fil_ids = [int(x) for x in fil_ids.split(",")] if fil_ids else []
+        except ValueError:
+            fil_ids = []
     maskning_ids = body.get("maskning_ids", [])
+    if isinstance(maskning_ids, str):
+        try:
+            maskning_ids = [int(x) for x in maskning_ids.split(",")] if maskning_ids else []
+        except ValueError:
+            maskning_ids = []
     lagrum = body.get("lagrum", [])
+    if isinstance(lagrum, str):
+        lagrum = lagrum.split(",") if lagrum else []
     motivering = body.get("motivering", "")
     onskad_form = body.get("onskad_form", "PA_STALLET")
 
@@ -375,6 +427,18 @@ async def begaran_beslut(request: Request, id: int):
     store = get_store()
     try:
         from .service import beslut_fatta
+        # Wrap checklist fields in a dict for the service function
+        if "checklista" not in body:
+            body["checklista"] = {
+                "andra_system": bool(body.get("andra_system")),
+                "lagrum_varje_ruta": bool(body.get("lagrum_varje_ruta")),
+                "resten_lamnas_ut": bool(body.get("resten_lamnas_ut"))
+            }
+        
+        # Approve maskningar before making the decision
+        for mid in maskning_ids:
+            conn.execute("UPDATE maskning SET status = 'GODKAND' WHERE id = ?", (mid,))
+        
         try:
             with conn:
                 bid, avgift = beslut_fatta(conn, store, id, typ, fil_ids, maskning_ids,

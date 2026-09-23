@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Handling {{ handling.id }} - Diarium{% endblock %}
+{% block heading %}Handling {{ handling.id }}{% endblock %}
+{% block content %}
+<h2>{{ handling.beskrivning }}</h2>
+<table>
+    <tr><th>Beskrivning</th><td>{{ handling.beskrivning }}</td></tr>
+    <tr><th>Datum</th><td>{{ (handling.inkom_at or handling.upprattad_at or "") | datum }}</td></tr>
+    <tr><th>Riktning</th><td>{{ handling.riktning }}</td></tr>
+    <tr><th>Avsändare</th><td>{{ handling.avsandare }}</td></tr>
+    <tr><th>Sekretess</th><td>{{ handling.sekretess_lagrum }}</td></tr>
+</table>
+
+{% if arende %}
+<h3>Ärende</h3>
+<p><a href="/arenden/{{ arende.id }}">{{ arende.rubrik }}</a></p>
+{% endif %}
+
+<h3>Taggar</h3>
+<div class="taggar">
+{% for tag in tags %}
+    <span class="tagg">{{ tag.namn }}</span>
+{% endfor %}
+</div>
+
+<h3>Filer</h3>
+<ul>
+{% for file in files %}
+    <li><a href="/filer/{{ file.id }}">{{ file.filename }}</a></li>
+{% endfor %}
+</ul>
+
+<h3>Rätta</h3>
+<form hx-post="/api/handlingar/{{ handling.id }}/rattelse" hx-disabled-elt="button">
+    <div class="form-row">
+        <label>Fält</label>
+        <select name="falt">
+            <option value="beskrivning">Beskrivning</option>
+            <option value="avsandare">Avsändare</option>
+            <option value="datum">Datum</option>
+        </select>
+    </div>
+    <div class="form-row">
+        <label>Nytt värde</label>
+        <input type="text" name="nytt_varde" required>
+    </div>
+    <div class="form-row">
+        <label>Orsak (obligatorisk)</label>
+        <textarea name="orsak" required></textarea>
+    </div>
+    <button type="submit">Skicka rättelseförslag</button>
+</form>
+{% endblock %}

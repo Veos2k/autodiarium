@@ -12,7 +12,7 @@
     {% for h in handlings %}
     <tr>
         <td>{{ h.id }}</td>
-        <td>{{ h.inkom_at or h.upprattad_at or "" }}</td>
+        <td>{{ (h.inkom_at or h.upprattad_at or "") | datum }}</td>
         <td>{{ h.riktning or "" }}</td>
         <td>{{ h.beskrivning or "" }}</td>
     </tr>

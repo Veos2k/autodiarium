@@ -2,81 +2,64 @@
 {% block title %}Beslut - Diarium{% endblock %}
 {% block heading %}Beslut{% endblock %}
 {% block content %}
-{% for beg in begaraner %}
-<h2>Begäran {{ beg.id }}</h2>
-<p>Status: {{ beg.status }}</p>
-
-{% if maskningar %}
-<h3>AI:s maskningsförslag</h3>
-<div class="ai-utkast">
-    <div class="ai-utkast-label">AI-utkast</div>
-    <p>Följande rutor föreslås maskerade:</p>
-    <table>
-        <tr><th></th><th>Sida</th><th>Lagrum</th></tr>
-        {% for m in maskningar %}
-        <tr>
-            <td><input type="checkbox" class="maskning-check" value="{{ m.id }}" checked></td>
-            <td>{{ m.sida }}</td>
-            <td>{{ m.lagrum }}</td>
-        </tr>
+{% if begaraner %}
+{% for b in begaraner %}
+<div class="begaran">
+    <h2>Begäran {{ b.id }} ({{ b.status }})</h2>
+    <p>Text: {{ b.begaran_text }}</p>
+    <h3>Handlingar (AI-utkast)</h3>
+    <div class="handlingar">
+    {% for h in b.handlings %}
+        <div class="handling">
+            <h4>{{ h.beskrivning }}</h4>
+            {% if h.fil_id %}
+                <img class="sida" src="/filer/{{ h.fil_id }}/sida/1.png" alt="Sidbild för {{ h.beskrivning }}">
+            {% endif %}
+            {% if h.sekretess_lagrum %}
+                <div class="maskruta" data-lagrum="{{ h.sekretess_lagrum }}">{{ h.sekretess_lagrum }}</div>
+            {% endif %}
+        </div>
+    {% endfor %}
+    </div>
+    {% if user and user.roll == "BESLUTSFATTARE" %}
+    <form class="beslut" hx-post="/api/begaran/{{ b.id }}/beslut" hx-disabled-elt="button">
+        <h3>Beslut</h3>
+        {% for h in b.handlings %}
+        <p class="handling-beskrivning">{{ h.beskrivning }}</p>
         {% endfor %}
-    </table>
+        <div class="form-row">
+            <label>Typ av beslut</label>
+            <div class="radio-group">
+                <label><input type="radio" name="typ" value="UTLAMNANDE" checked> Utlämnande</label>
+                <label><input type="radio" name="typ" value="DELVIS_AVSLAG"> Delvis avslag</label>
+                <label><input type="radio" name="typ" value="AVSLAG"> Avslag</label>
+            </div>
+        </div>
+        <input type="hidden" name="maskning_ids" value="{{ b.maskningar|map(attribute='id')|join(',') }}">
+        <input type="hidden" name="fil_ids" value="{{ b.handlings|map(attribute='fil_id')|list|join(',') }}">
+        <div class="form-row">
+            <label>Checklista</label>
+            <div class="checkbox-group">
+                <label><input type="checkbox" name="andra_system" value="1" checked> Andra system kontrollerade</label>
+                <label><input type="checkbox" name="lagrum_varje_ruta" value="1" checked> Varje ruta har lagrum</label>
+                <label><input type="checkbox" name="resten_lamnas_ut" value="1" checked> Resten lämnas ut</label>
+            </div>
+        </div>
+        <div class="form-row">
+            <label>Motivering</label>
+            <textarea name="motivering"></textarea>
+        </div>
+        <div class="form-row">
+            <label>Step-up kod</label>
+            <p>Bekräfta med din inloggningskod</p>
+            <input type="password" name="step_up" required>
+        </div>
+        <button type="submit">Fatta beslut</button>
+    </form>
+    {% endif %}
 </div>
-{% endif %}
-
-<h3>Checklista</h3>
-<ul class="checklist">
-    <li><input type="checkbox" id="check-1"> Andra system kontrollerade</li>
-    <li><input type="checkbox" id="check-2"> Varje ruta har lagrum</li>
-    <li><input type="checkbox" id="check-3"> Resten lämnas ut</li>
-</ul>
-
-<h3>Step-up</h3>
-<div class="form-row">
-    <label>Bekräfta med din inloggningskod</label>
-    <input type="password" id="step-up-token" placeholder="Din token">
-</div>
-
-<button id="beslut-btn" disabled
-        onclick="fattaBeslut('{{ beg.id }}', this)">
-    Fatta beslut
-</button>
-
-<script>
-function checkBeslutBtn() {
-    const checks = document.querySelectorAll('.checklist input');
-    const btn = document.getElementById('beslut-btn');
-    btn.disabled = Array.from(checks).some(c => !c.checked);
-}
-document.querySelectorAll('.checklist input').forEach(c => c.addEventListener('change', checkBeslutBtn));
-
-async function fattaBeslut(begaranId, btn) {
-    const token = document.getElementById('step-up-token').value;
-    const csrf = document.cookie.match(/csrf=([^;]+)/)?.[1];
-    const maskningIds = Array.from(document.querySelectorAll('.maskning-check:checked')).map(c => parseInt(c.value));
-    const resp = await fetch(`/api/begaran/${begaranId}/beslut`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-CSRF': csrf,
-            'X-Step-Up': 'Bearer ' + token
-        },
-        credentials: 'include',
-        body: JSON.stringify({
-            typ: 'UTLAMNANDE',
-            fil_ids: [],
-            maskning_ids: maskningIds,
-            lagrum: [],
-            motivering: 'Godkänd via UI'
-        })
-    });
-    if (resp.ok) {
-        alert('Beslut fattat');
-    } else {
-        alert('Fel: ' + resp.status);
-    }
-}
-</script>
-
 {% endfor %}
+{% else %}
+<p>Inga begäran som väntar på beslut.</p>
+{% endif %}
 {% endblock %}

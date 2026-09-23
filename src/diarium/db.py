@@ -192,6 +192,15 @@ CREATE TABLE IF NOT EXISTS handling_tagg (
     UNIQUE(handling_id, tagg_id)
 );
 
+CREATE TABLE IF NOT EXISTS begaran_handling (
+    begaran_id INTEGER NOT NULL,
+    handling_id INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'OFFENTLIG',
+    lagrum TEXT,
+    motivering TEXT,
+    PRIMARY KEY (begaran_id, handling_id)
+);
+
 -- v_diarium: maskar sekretessfält, exkluderar EJ_ALLMAN
 CREATE VIEW IF NOT EXISTS v_diarium AS
 SELECT
