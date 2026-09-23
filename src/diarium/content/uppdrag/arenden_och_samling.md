@@ -27,12 +27,6 @@ Ny klassad handling som behöver kopplas till ärende.
 - När ärendet är slutbehandlat: `arende_avsluta(id, motivering)`
 - Admin kan återöppna
 
-## Syfte
-Hantera ärenden och samlingar enligt ärendehanteringssystemet.
-
-## Trigger
-När en inkommande handling behöver kopplas till ett ärende.
-
 ## Steg-för-steg
 1. **Sök efter befintligt ärende:**
    ```
@@ -84,8 +78,7 @@ En samling relaterade handlingar kring ett gemensamt ämne.
 - [ ] Status uppdaterad
 
 ## Mallar
-- arende_skapa
-- arende_uppdatera
+- Inga mallar behövs för detta uppdrag.
 
 ## Taggar (facetter)
 - dokumenttyp: ärende

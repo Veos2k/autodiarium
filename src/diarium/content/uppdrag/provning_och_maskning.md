@@ -77,9 +77,9 @@ Begäran med träffar som behöver prövas.
 
 ## Lagrum
 - OSL 21:1 - Allmän sekretess
-- OSL 22:1 - Personuppgifter
+- OSL 23:1 - Personuppgifter
 - OSL 23:2 - Elevhälsouppgifter
-- OSL 24:1 - Läraruppgifter
+- OSL 23:2 - Läraruppgifter
 
 ## Maskning
 ### Grundregler
@@ -129,8 +129,7 @@ Eskalera till Admin. Pröva igen med annan metod.
 - [ ] Loggat
 
 ## Mallar
-- provning_beslut
-- maskning_beslut
+- Inga mallar behövs för detta uppdrag.
 
 ## Taggar (facetter)
 - dokumenttyp: prövning
@@ -142,13 +141,13 @@ Eskalera till Admin. Pröva igen med annan metod.
 ### OSL 21:1 - Allmän sekretess
 Gäller uppgifter som skulle kunna skada verksamheten.
 
-### OSL 22:1 - Personuppgifter
+### OSL 23:1 - Personuppgifter
 Gäller personuppgifter som inte är nödvändiga för verksamheten.
 
 ### OSL 23:2 - Elevhälsouppgifter
 Gäller uppgifter om elevs hälsa, utveckling och lärande.
 
-### OSL 24:1 - Läraruppgifter
+### OSL 23:2 - Läraruppgifter
 Gäller uppgifter om lärarens arbete och utveckling.
 
 ## Sammanfattning
@@ -189,7 +188,7 @@ Ingen lagrum/motivering krävs.
 Sekretess gäller för uppgifter som enligt sin art skulle kunna skada verksamheten.
 Exempel: planering av organisation, lönesamtal, diskussioner om personal.
 
-### OSL 22:1 - Personuppgifter
+### OSL 23:1 - Personuppgifter
 Sekretess gäller för personuppgifter som inte är nödvändiga för verksamheten.
 Exempel: adressuppgifter, personnummer, privat telefonnummer.
 
@@ -197,7 +196,7 @@ Exempel: adressuppgifter, personnummer, privat telefonnummer.
 Sekretess gäller för uppgifter om elevs hälsa, utveckling och lärande.
 Exempel: elevhälsans rapporter, bedömningar, samtal.
 
-### OSL 24:1 - Läraruppgifter
+### OSL 23:2 - Läraruppgifter
 Sekretess gäller för uppgifter om lärarens arbete och utveckling.
 Exempel: bedömningar av lärare, utvecklingssamtal.
 
@@ -236,9 +235,9 @@ Exempel: bedömningar av lärare, utvecklingssamtal.
 
 ## Referenser
 - OSL 21:1 - Allmän sekretess
-- OSL 22:1 - Personuppgifter
+- OSL 23:1 - Personuppgifter
 - OSL 23:2 - Elevhälsouppgifter
-- OSL 24:1 - Läraruppgifter
+- OSL 23:2 - Läraruppgifter
 
 ## Källor
 - Offentlighets- och sekretesslagen (OSL)
