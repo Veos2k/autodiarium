@@ -403,6 +403,10 @@ def rattelse_foresla(conn, handling_id, falt, nytt_varde, orsak,
         raise ValueError("rättelse kräver granskad handling")
 
     with conn:
+        conn.execute("""
+            INSERT INTO rattelse (handling_id, falt, nytt_varde, orsak, status)
+            VALUES (?, ?, ?, ?, 'FORSLAG')
+        """, (handling_id, falt, nytt_varde, orsak))
         logg(conn, aktor[0], "UPDATE", "handling", handling_id,
              fore=json.dumps({}),
              efter=json.dumps({falt: nytt_varde}),
@@ -650,3 +654,53 @@ def gallring_foresla(conn, handling_ids, aktor=("AI", None),
              efter=json.dumps({"handling_ids": handling_ids}),
              orsak="AI-förslag",
              aktor_id=aktor[1], modell=modell, manual_version=manual_version)
+
+def granska(conn, handling_ids, granskad_av):
+    """Granska en eller flera handlingar."""
+    now = stockholm_now().isoformat()
+    with conn:
+        for hid in handling_ids:
+            conn.execute("""
+                UPDATE handling SET
+                    granskad_av = ?,
+                    granskad_at = ?
+                WHERE id = ?
+            """, (granskad_av, now, hid))
+        logg(conn, "ANVANDARE", "UPDATE", "handling", str(handling_ids),
+             efter=json.dumps({"granskad_av": granskad_av}))
+
+
+def beslut_skapa(conn, arende_id, typ, fil_ids, maskning_ids, lagrum, motivering,
+                 beslutsfattare, avgift_kr=None, onskad_form=None,
+                 aktor=("ANVANDARE", None)):
+    """Skapa beslut."""
+    now = stockholm_now()
+
+    with conn:
+        conn.execute("""
+            INSERT INTO beslut (arende_id, typ, omfattning, lagrum, motivering,
+                beslutsfattare, beslutat_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+        """, (
+            arende_id, typ,
+            json.dumps({"fil_ids": fil_ids, "maskning_ids": maskning_ids}),
+            json.dumps(lagrum),
+            motivering,
+            beslutsfattare,
+            now.isoformat()
+        ))
+        bid = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+
+        # Uppdatera begäran status
+        conn.execute("""
+            UPDATE begaran SET
+                status = 'BESLUTAD',
+                avgift_kr = ?
+            WHERE arende_id = ?
+        """, (avgift_kr, arende_id))
+
+        logg(conn, "ANVANDARE", "DECIDE", "beslut", bid,
+             efter=json.dumps({"typ": typ}),
+             orsak=motivering,
+             aktor_id=aktor[1])
+    return bid

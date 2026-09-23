@@ -124,7 +124,8 @@ CREATE TABLE IF NOT EXISTS anvandare (
     roll TEXT NOT NULL,
     passkeys TEXT,
     aktiv INTEGER NOT NULL DEFAULT 1,
-    delegation_ref TEXT
+    delegation_ref TEXT,
+    token_hash TEXT
 );
 
 CREATE TABLE IF NOT EXISTS audit_logg (
@@ -160,6 +161,16 @@ CREATE TABLE IF NOT EXISTS notis (
     skal TEXT,
     lank TEXT,
     lest INTEGER DEFAULT 0
+);
+
+-- Rättelse tabell
+CREATE TABLE IF NOT EXISTS rattelse (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    handling_id INTEGER NOT NULL,
+    falt TEXT NOT NULL,
+    nytt_varde TEXT NOT NULL,
+    orsak TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'FORSLAG'
 );
 
 -- v_diarium: maskar sekretessfält, exkluderar EJ_ALLMAN
