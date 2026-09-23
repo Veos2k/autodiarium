@@ -39,8 +39,9 @@ def apply_redactions(pdf_bytes, rutor):
     # Verifiera före rastrering: inget kvar under rutorna, originaltexten borta från sidan
     for s, rl in rects.items():
         page_text = doc[s].get_text()
-        for rc, o in zip(rl, orig[s]):
-            if doc[s].get_textbox(rc).strip():
+        for ruta, rc, o in zip(rutor_per_sida[s], rl, orig[s]):
+            # lagrumsetiketten ritas som text i rutan; allt annat är läckage
+            if doc[s].get_textbox(rc).replace(ruta["lagrum"], "").strip():
                 raise ValueError(f"text kvar under maskning sida {s}")
             if o and o in page_text:
                 raise ValueError(f"maskerad text finns kvar sida {s}")

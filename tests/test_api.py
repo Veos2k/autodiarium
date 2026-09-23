@@ -255,7 +255,7 @@ def test_full_flow_redaction(client, db_path, tmp_path):
     fid = f["id"]
 
     # Föreslå maskning
-    maskning_foresla(conn, fid, [{"sida": 0, "x0": 0, "y0": 0, "x1": 600, "y1": 800,
+    maskning_foresla(conn, fid, [{"sida": 0, "x0": 95, "y0": 85, "x1": 400, "y1": 105,
                                   "lagrum": "OSL 23:2"}], aktor=("AI", "test"))
     mid = conn.execute("SELECT id FROM maskning ORDER BY id DESC LIMIT 1").fetchone()["id"]
 
