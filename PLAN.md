@@ -18,3 +18,6 @@ Never simplify away: validation at trust boundaries, append-only guarantees, aud
 4. Minimal UI (Jinja+HTMX, Swedish: Idag, Sök/ärende, Beslut) + intake watcher (scanner folder + IMAP poll) + agent loop script calling local LLM (LOCAL_LLM_URL, OpenAI-compatible) via MCP.
 
 Each phase: acceptance tests from "Kravmatris" that belong to it, runnable with `uv run pytest -q`.
+
+## Customer fact (2026-09-23)
+Huvudmannen är STOR (>450 elever + >100 förskolebarn). Lättnadsregler gäller 2027–2028; från 2029-01-01 gäller FULL: registrering (5 kap. 1–2 §§ OSL), skyndsamhet, arkivlagen med kommunen som arkivmyndighet. Styrs av installning `huvudman_storlek` + `service.effektivt_lage(tidpunkt)`.
