@@ -280,9 +280,10 @@ def arende_avsluta(conn, arende_id, motivering, aktor=("SYSTEM", None)):
 
 
 def begaran_skapa(conn, kalla_handling_id=None, text="", kanal="MEJL",
-                  typ="TF", aktor=("SYSTEM", None)):
+                   typ="TF", aktor=("SYSTEM", None), now=None):
     """Skapa begäran med tidsmål och ärende."""
-    now = stockholm_now()
+    if now is None:
+        now = stockholm_now()
 
     with conn:
         # Skapa ärende
@@ -298,13 +299,18 @@ def begaran_skapa(conn, kalla_handling_id=None, text="", kanal="MEJL",
 
         # Bestäm tidsmål
         if typ == "GDPR":
-            # +1 månad (kalendermånad)
+            # +1 månad (kalendermånad), sista dagen i nästa månad
+            import calendar
             year = now.year
             month = now.month + 1
             if month > 12:
                 month = 1
                 year += 1
-            tidsmal = now.replace(year=year, month=month)
+            # Sista dagen i månad
+            last_day = calendar.monthrange(year, month)[1]
+            # Använd minsta av nuvarande dag och sista dagen
+            day = min(now.day, last_day)
+            tidsmal = now.replace(year=year, month=month, day=day)
         else:
             # Skyndsamt (FULL) = samma arbetsdag, annars +1 dag
             if effektivt_lage(conn, now) == "FULL":
