@@ -168,7 +168,16 @@ def manual_mallar():
 
 @mcp.resource("config://lage")
 def config_lage():
-    return json.dumps(CONFIG, ensure_ascii=False, indent=2)
+    """Returnera effektivt lage + konfiguration."""
+    from .service import effektivt_lage
+    conn = connect(_get_db_path())
+    try:
+        lage = effektivt_lage(conn)
+        result = dict(CONFIG)
+        result["effektivt_lage"] = lage
+        return json.dumps(result, ensure_ascii=False, indent=2)
+    finally:
+        conn.close()
 
 
 # ============================================================

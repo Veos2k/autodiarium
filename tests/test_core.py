@@ -487,3 +487,149 @@ def test_eml_date_header_rfc2822_is_inkom_at(tmp_path):
     hid = ingest(conn, Store(str(tmp_path)), eml, "a.eml", "application/eml")
     row = conn.execute("SELECT inkom_at, datum_osaker FROM handling WHERE id=?", (hid,)).fetchone()
     assert row[0].startswith("2027-02-11T08:14:00") and row[1] == 0
+
+
+# ============================================================
+# Tests för effektivt_lage (FULL vs MINDRE)
+# ============================================================
+
+def test_effektivt_lage_mindre_before_2029(db):
+    """MINDRE före 2029-01-01 oavsett storlek."""
+    from diarium.service import effektivt_lage
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    # Sätt storlek till STOR
+    db.execute("INSERT INTO installning (nyckel, varde) VALUES (?, ?)", ("huvudman_storlek", "STOR"))
+
+    tid_2028 = datetime(2028, 12, 31, 23, 59, tzinfo=ZoneInfo("Europe/Stockholm"))
+    assert effektivt_lage(db, tid_2028) == "MINDRE"
+
+
+def test_effektivt_lage_full_after_2029_stor(db):
+    """FULL från 2029-01-01 för STOR huvudman."""
+    from diarium.service import effektivt_lage
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    db.execute("INSERT INTO installning (nyckel, varde) VALUES (?, ?)", ("huvudman_storlek", "STOR"))
+
+    tid_2029 = datetime(2029, 1, 1, 0, 0, tzinfo=ZoneInfo("Europe/Stockholm"))
+    assert effektivt_lage(db, tid_2029) == "FULL"
+
+
+def test_effektivt_lage_mindre_after_2029_mindre(db):
+    """MINDRE även efter 2029 för MINDRE huvudman."""
+    from diarium.service import effektivt_lage
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    db.execute("INSERT INTO installning (nyckel, varde) VALUES (?, ?)", ("huvudman_storlek", "MINDRE"))
+
+    tid_2030 = datetime(2030, 6, 15, 12, 0, tzinfo=ZoneInfo("Europe/Stockholm"))
+    assert effektivt_lage(db, tid_2030) == "MINDRE"
+
+
+def test_effektivt_lage_default_stor(db):
+    """Default är STOR om ingen inställning finns."""
+    from diarium.service import effektivt_lage
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    tid_2030 = datetime(2030, 6, 15, 12, 0, tzinfo=ZoneInfo("Europe/Stockholm"))
+    assert effektivt_lage(db, tid_2030) == "FULL"
+
+
+def test_begaran_tidsmal_mindre(db):
+    """MINDRE: begäran har +1 dag tidsmål."""
+    from diarium.service import begaran_skapa, effektivt_lage
+
+    # Sätt tid till 2028 (MINDRE)
+    import diarium.service as svc
+    orig_now = svc.stockholm_now
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    svc.stockholm_now = lambda: datetime(2028, 6, 15, 10, 0, tzinfo=ZoneInfo("Europe/Stockholm"))
+
+    try:
+        bid, aid = begaran_skapa(db, text="Test", kanal="MEJL", typ="TF")
+        row = db.execute("SELECT tidsmal_at FROM begaran WHERE id = ?", (bid,)).fetchone()
+        tidsmal = datetime.fromisoformat(row["tidsmal_at"])
+        assert tidsmal.day == 16  # +1 dag
+    finally:
+        svc.stockholm_now = orig_now
+
+
+def test_begaran_tidsmal_full_samma_dag(db):
+    """FULL: begäran har samma dag som tidsmål (skyndsamt)."""
+    from diarium.service import begaran_skapa
+    import diarium.service as svc
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    db.execute("INSERT INTO installning (nyckel, varde) VALUES (?, ?)", ("huvudman_storlek", "STOR"))
+
+    orig_now = svc.stockholm_now
+    svc.stockholm_now = lambda: datetime(2029, 6, 15, 10, 0, tzinfo=ZoneInfo("Europe/Stockholm"))
+
+    try:
+        bid, aid = begaran_skapa(db, text="Test", kanal="MEJL", typ="TF")
+        row = db.execute("SELECT tidsmal_at FROM begaran WHERE id = ?", (bid,)).fetchone()
+        tidsmal = datetime.fromisoformat(row["tidsmal_at"])
+        assert tidsmal.day == 15  # samma dag
+    finally:
+        svc.stockholm_now = orig_now
+
+
+def test_gallring_foresla_full_nekades(db):
+    """FULL: gallring_foresla nekas utan gallringsbeslut_ref."""
+    from diarium.service import gallring_foresla
+    import diarium.service as svc
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    db.execute("INSERT INTO installning (nyckel, varde) VALUES (?, ?)", ("huvudman_storlek", "STOR"))
+
+    # Sätt tid till 2029 (FULL)
+    orig_now = svc.stockholm_now
+    svc.stockholm_now = lambda: datetime(2029, 6, 15, 10, 0, tzinfo=ZoneInfo("Europe/Stockholm"))
+
+    # Skapa handling som passerar bevaras_till-kontroll
+    db.execute(
+        "INSERT INTO handling (inkom_at, bevaras_till, process_kod) VALUES ('2019-01-15T10:00:00', '2026-01-01', '3.1')")
+    db.commit()
+    hid = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+
+    try:
+        with pytest.raises(ValueError, match="gallringsbeslut_ref"):
+            gallring_foresla(db, [hid], aktor=("AI", "test"))
+    finally:
+        svc.stockholm_now = orig_now
+
+
+def test_gallring_foresla_full_tillats_med_ref(db):
+    """FULL: gallring_foresla tillåts med gallringsbeslut_ref."""
+    from diarium.service import gallring_foresla
+    import diarium.service as svc
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    db.execute("INSERT INTO installning (nyckel, varde) VALUES (?, ?)", ("huvudman_storlek", "STOR"))
+
+    # Sätt tid till 2029 (FULL)
+    orig_now = svc.stockholm_now
+    svc.stockholm_now = lambda: datetime(2029, 6, 15, 10, 0, tzinfo=ZoneInfo("Europe/Stockholm"))
+
+    # Uppdatera process med gallringsbeslut_ref
+    db.execute("UPDATE process SET gallringsbeslut_ref = 'kommun-2029-001' WHERE kod = '3.1'")
+
+    # Skapa handling som passerar bevaras_till-kontroll
+    db.execute(
+        "INSERT INTO handling (inkom_at, bevaras_till, process_kod) VALUES ('2019-01-15T10:00:00', '2026-01-01', '3.1')")
+    db.commit()
+    hid = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+
+    try:
+        gallring_foresla(db, [hid], aktor=("AI", "test"))
+    finally:
+        svc.stockholm_now = orig_now

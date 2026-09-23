@@ -8,6 +8,7 @@ import re
 import os
 import time
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 from .db import logg, get_last_hash
 from .katalog import LAGRUM, IHP
@@ -17,6 +18,33 @@ def stockholm_now():
     """Nuvarande tid i Europe/Stockholm."""
     from zoneinfo import ZoneInfo
     return datetime.now(ZoneInfo("Europe/Stockholm"))
+
+
+FULL_LAGE_FRAN = datetime(2029, 1, 1, 0, 0, 0, tzinfo=ZoneInfo("Europe/Stockholm"))
+
+
+def effektivt_lage(conn, tidpunkt=None):
+    """Beräkna effektivt lage baserat på huvudman_storlek och tidpunkt.
+
+    MINDRE: tidpunkt < 2029-01-01 eller huvudman_storlek = MINDRE
+    FULL: tidpunkt >= 2029-01-01 och huvudman_storlek = STOR
+    """
+    from zoneinfo import ZoneInfo
+    if tidpunkt is None:
+        tidpunkt = stockholm_now()
+    if tidpunkt.tzinfo is None:
+        tidpunkt = tidpunkt.replace(tzinfo=ZoneInfo("Europe/Stockholm"))
+
+    row = conn.execute(
+        "SELECT varde FROM installning WHERE nyckel = 'huvudman_storlek'"
+    ).fetchone()
+    storlek = row["varde"] if row else "STOR"
+
+    if tidpunkt < FULL_LAGE_FRAN:
+        return "MINDRE"
+    if storlek == "MINDRE":
+        return "MINDRE"
+    return "FULL"
 
 
 def fore_2027(t):
@@ -126,20 +154,31 @@ def klassa(conn, handling_id, avsikt, allman_status, process_kod,
 
     # Validera process_kod mot process-tabellen
     p = conn.execute(
-        "SELECT bevarandetid_ar FROM process WHERE kod = ?",
+        "SELECT bevarandetid_ar, gallringsbeslut_ref FROM process WHERE kod = ?",
         (process_kod,)
     ).fetchone()
     if p is None:
         raise ValueError(f"okänd process_kod: {process_kod}")
     bevaras_ar = p["bevarandetid_ar"] if p["bevarandetid_ar"] else 7
+    gallringsbeslut_ref = p["gallringsbeslut_ref"]
 
-    # Beräkna bevaras_till: date + max(7, bevarandetid_ar) years
-    bevaras_ar = max(7, bevaras_ar)
-    try:
-        dt = datetime.fromisoformat(inkom_at)
-        bevaras_till = dt.replace(year=dt.year + bevaras_ar).strftime("%Y-%m-%d")
-    except (ValueError, TypeError):
-        bevaras_till = None
+    # FULL-läge: bevaras_till = NULL (bevaras) om ingen gallringsbeslut_ref
+    # MINDRE-läge: bevaras_till = date + max(7, bevarandetid_ar) years
+    bevaras_till = None
+    if effektivt_lage(conn) == "MINDRE":
+        bevaras_ar = max(7, bevaras_ar)
+        try:
+            dt = datetime.fromisoformat(inkom_at)
+            bevaras_till = dt.replace(year=dt.year + bevaras_ar).strftime("%Y-%m-%d")
+        except (ValueError, TypeError):
+            bevaras_till = None
+    elif gallringsbeslut_ref:
+        # FULL men processen har gallringsbeslut från arkivmyndigheten
+        try:
+            dt = datetime.fromisoformat(inkom_at)
+            bevaras_till = dt.replace(year=dt.year + bevaras_ar).strftime("%Y-%m-%d")
+        except (ValueError, TypeError):
+            bevaras_till = None
 
     with conn:
         # Uppdatera handlingen
@@ -267,11 +306,8 @@ def begaran_skapa(conn, kalla_handling_id=None, text="", kanal="MEJL",
                 year += 1
             tidsmal = now.replace(year=year, month=month)
         else:
-            lage_row = conn.execute(
-                "SELECT varde FROM installning WHERE nyckel = 'lage'"
-            ).fetchone()
-            lage = lage_row["varde"] if lage_row else "MINDRE"
-            if lage == "FULL":
+            # Skyndsamt (FULL) = samma arbetsdag, annars +1 dag
+            if effektivt_lage(conn, now) == "FULL":
                 tidsmal = now
             else:
                 tidsmal = now + timedelta(days=1)
@@ -304,10 +340,12 @@ def gallra(conn, handling_ids, beslut_id, store=None, aktor=("SYSTEM", None)):
     if row is None:
         raise ValueError(f"beslut {beslut_id} finns inte")
 
+    lage = effektivt_lage(conn)
     for hid in handling_ids:
         row = conn.execute(
-            "SELECT id, bevaras_till, gallrad_at FROM handling WHERE id = ?",
-            (hid,)
+            "SELECT h.id, h.bevaras_till, h.gallrad_at, h.process_kod, p.gallringsbeslut_ref "
+            "FROM handling h LEFT JOIN process p ON h.process_kod = p.kod "
+            "WHERE h.id = ?", (hid,)
         ).fetchone()
         if row is None:
             raise ValueError(f"handling {hid} finns inte")
@@ -315,6 +353,11 @@ def gallra(conn, handling_ids, beslut_id, store=None, aktor=("SYSTEM", None)):
 
         if gallrad_at:
             raise ValueError(f"handling {hid} är redan gallrad")
+
+        # FULL-läge: kräver gallringsbeslut_ref från arkivmyndigheten
+        if lage == "FULL" and not row["gallringsbeslut_ref"]:
+            raise ValueError(
+                f"handling {hid}: saknar gallringsbeslut_ref från arkivmyndigheten (FULL-läge)")
 
         # Refusera om bevaras_till är NULL (bevaras för evigt) eller ej passerat
         if bevaras_till is None:
@@ -632,16 +675,22 @@ def fts_radera(conn, handling_id):
 
 def gallring_foresla(conn, handling_ids, aktor=("AI", None),
                     modell=None, manual_version=None):
-    """Föreslå gallring.Verifiera att bevaras_till passerat."""
+    """Föreslå gallring. Verifiera att bevaras_till passerat. FULL kräver gallringsbeslut_ref."""
+    lage = effektivt_lage(conn)
     for hid in handling_ids:
         row = conn.execute(
-            "SELECT id, bevaras_till, gallrad_at FROM handling WHERE id = ?",
-            (hid,)
+            "SELECT h.id, h.bevaras_till, h.gallrad_at, h.process_kod, p.gallringsbeslut_ref "
+            "FROM handling h LEFT JOIN process p ON h.process_kod = p.kod "
+            "WHERE h.id = ?", (hid,)
         ).fetchone()
         if row is None:
             raise ValueError(f"handling {hid} finns inte")
         if row["gallrad_at"]:
             raise ValueError(f"handling {hid} är redan gallrad")
+        # FULL-läge: kräver gallringsbeslut_ref från arkivmyndigheten
+        if lage == "FULL" and not row["gallringsbeslut_ref"]:
+            raise ValueError(
+                f"handling {hid}: saknar gallringsbeslut_ref från arkivmyndigheten (FULL-läge)")
         if row["bevaras_till"] is None:
             raise ValueError(f"handling {hid} bevaras för evigt (bevaras_till NULL)")
         dt = datetime.fromisoformat(row["bevaras_till"])

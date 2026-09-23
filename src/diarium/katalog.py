@@ -105,8 +105,9 @@ Där föreligger följande personuppgifter om dig:
 }
 
 # Config (config://lage)
+# "lage" beräknas dynamiskt via service.effektivt_lage() -
+# MINDRE före 2029-01-01 eller huvudman_storlek=MINDRE, annars FULL.
 CONFIG = {
-    "lage": "MINDRE",
     "tidsmal_enkel_dagar": 1,
     "tidsmal_omfattande_dagar": 5,
     "avgift_kopia_kr": 5,

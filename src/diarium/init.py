@@ -31,6 +31,18 @@ def main():
             VALUES (?, ?)
         """, ("mcp_token", hashlib.sha256(mcp_token.encode()).hexdigest()))
 
+        # Huvudmannens storlek (STOR = >450 barn/elever, MINDRE = <=450)
+        conn.execute("""
+            INSERT OR REPLACE INTO installning (nyckel, varde)
+            VALUES (?, ?)
+        """, ("huvudman_storlek", "STOR"))
+
+        # Antal barn och elever (för referens)
+        conn.execute("""
+            INSERT OR REPLACE INTO installning (nyckel, varde)
+            VALUES (?, ?)
+        """, ("antal_barn_elever", "0"))
+
     conn.close()
 
     print(f"Database initialized: {db_path}")
