@@ -1,10 +1,24 @@
 id: notis_larm_vald
 kategori: notis
-taggar: ["notis", "larm"]
-variabler: ["enhet"]
-nar_anvands: När en våld-anmälan ska larmas.
+taggar: ["notis"]
+variabler: ["lank", "enhet"]
+nar_anvands: När våld ska notifieras.
 ---
 
-# Larm våld
+# Larm
 
-Anmälan om våld i {{enhet}}. Kräver omedelbar åtgärd.
+Ven larm.
+
+Ven enhet: {enhet}
+Ven öppna handlingen: {lank}
+
+Ven notis är skapad av AI-stödet.
+
+
+Öppna handlingen: {{lank}}
+
+Notisen är skapad av AI-stödet. Kontrollera klassningen.
+
+Öppna handlingen: {{lank}}
+
+Notisen är skapad av AI-stödet. Kontrollera klassningen. Läs handlingen i systemet.

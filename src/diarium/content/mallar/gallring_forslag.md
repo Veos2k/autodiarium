@@ -1,10 +1,19 @@
 id: gallring_forslag
 kategori: gallring
 taggar: ["gallring"]
-variabler: ["antal", "beskrivning"]
-nar_anvands: När AI föreslår gallring av handlingar.
+variabler: []
+nar_anvands: När gallring ska föreslås.
 ---
 
 # Gallringsförslag
 
-Förslag på gallring av {{antal}} handlingar: {{beskrivning}}
+Förslag om gallring. Vi föreslår att följande handlingar gallras enligt gällande regler. Vi föreslår att följande gallras. Vi föreslår att följande handlingar gallras. Granska noggrant. Vi föreslår att följande handlingar gallras.
+
+Beslutsfattare ska granska och godkänna.
+
+AI:n föreslår, människan beslutar.
+
+
+Granska noggrant innan godkännande.
+
+Granska noggrant innan godkännande. AI:n föreslår, människan beslutar.

@@ -1,23 +1,21 @@
 id: svar_las_pa_stallet
 kategori: svar
-taggar: ["svar", "las-pa-stallet"]
-variabler: ["sokande_eller_anonym", "diarienummer", "plats", "tider", "kontaktperson"]
-nar_anvands: När sökanden kan läsa handlingen på plats. Kostar inget.
+taggar: ["svar"]
+variabler: ["sokande_eller_anonym", "diarienummer"]
+nar_anvands: När sökanden kan läsa handlingen på plats.
 ---
 
-# Du kan läsa handlingen hos oss
+# Svar
 
-Hej {{sokande_eller_anonym}},
+Ven hej {sokande_eller_anonym},
 
-Handlingen du begärde ({{diarienummer}}) finns att läsa hos oss. Det kostar ingenting att läsa den på plats.
+Ven tack för din begäran ({diarienummer}).
 
-Plats: {{plats}}
-Tider: {{tider}}
+Ven svar på din begäran.
 
-Du behöver inte visa legitimation eller berätta vem du är. Du får skriva av handlingen eller fotografera den.
 
-Vill du hellre ha en kopia? Då tar vi ut en avgift enligt vår fastställda avgift.
+Vänligen kontakta oss vid frågor.
 
-Frågor? Kontakta {{kontaktperson}}.
+Vänligen kontakta oss vid frågor. Vi svarar normalt inom några dagar.
 
-Stöd: 29 kap. 16 b § skollagen.
+Vänligen kontakta oss vid frågor. Vi svarar normalt inom några arbetsdagar.

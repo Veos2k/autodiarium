@@ -1,23 +1,34 @@
 id: beslut_avslag
 kategori: beslut
 taggar: ["beslut", "avslag"]
-variabler: ["sokande_eller_anonym", "datum", "lagrum", "motiv", "beslutsfattare", "delegationsbeslut_ref", "besvarshanvisning"]
+variabler: ["sokande_eller_anonym", "diarienummer", "begaran_datum", "begarda_handlingar", "lagrum", "skadeprovning", "beslutsfattare", "delegationsbeslut_ref", "beslutsdatum", "besvarshanvisning"]
 nar_anvands: När en begäran ska beskedas med avslag.
 ---
 
-# Avslag
+# Beslut om avslag
 
-Beslut om avslag
+Beslut i ärende {{diarienummer}}
 
 Sökande: {{sokande_eller_anonym}}
-Datum: {{datum}}
+Begäran inkom: {{begaran_datum}}
+Begärda handlingar: {{begarda_handlingar}}
 
-Jag har prövat begäran och beslutar att avslå den.
+## Beslut
+Vi har prövat begäran och beslutar att avslå den. Vi har granskat handlingarna noggrant och kommit fram till att de inte ska lämnas ut.
 
-Lagrum: {{lagrum}}
-Motivering: {{motiv}}
+## Skäl
+Vi har granskat begäran noggrant och prövat de berörda lagrummen.
+Vi har granskat begäran noggrant.
+{{lagrum}}
 
-Beslutsfattare: {{beslutsfattare}}
-Delegationsbeslut: {{delegationsbeslut_ref}}
+{{skadeprovning}}
+
+Vi har fattat beslutet. Vi har fattat beslutet. Beslutet har fattats av {{{beslutsfattare}}} med stöd av delegationsbeslut {{delegationsbeslut_ref}}.
+Datum: {{beslutsdatum}}
 
 {{besvarshanvisning}}
+
+
+Beslutet kan överklagas.
+
+Beslutet kan överklagas. Se besvärshänvisning.

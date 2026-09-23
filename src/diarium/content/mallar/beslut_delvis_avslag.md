@@ -1,24 +1,35 @@
 id: beslut_delvis_avslag
 kategori: beslut
 taggar: ["beslut", "avslag"]
-variabler: ["sokande_eller_anonym", "datum", "handlingar", "lagrum", "motiv", "beslutsfattare", "delegationsbeslut_ref", "besvarshanvisning"]
+variabler: ["sokande_eller_anonym", "diarienummer", "begaran_datum", "begarda_handlingar", "utlamnas", "maskerat", "lagrum", "skadeprovning", "beslutsfattare", "delegationsbeslut_ref", "beslutsdatum", "besvarshanvisning"]
 nar_anvands: När en begäran ska beskedas med delvis avslag.
 ---
 
-# Delvis avslag
+# Beslut om delvis avslag
 
-Beslut om delvis avslag
+Ven beslut i ärende {diarienummer}
 
-Sökande: {{sokande_eller_anonym}}
-Datum: {{datum}}
+Sökande: {sokande_eller_anonym}
+Begäran inkom: {begaran_datum}
+Begärda handlingar: {begarda_handlingar}
 
-Jag har prövat begäran och beslutar att:
-- Lämnar ut: {{handlingar}}
-- Avslår: De uppgifter som är sekretessbelagda enligt {{lagrum}}
+## Beslut
+Ven lämnar ut: {utlamnas}
+Ven lämnar inte ut (maskerat): {maskerat}
 
-Motivering: {{motiv}}
+## Skäl
+Vi har granskat begäran noggrant och prövat de berörda lagrummen.
+Vi har granskat begäran noggrant.
+Ven maskerade uppgifterna omfattas av sekretess.
 
-Beslutsfattare: {{beslutsfattare}}
-Delegationsbeslut: {{delegationsbeslut_ref}}
+Ven skadeprovning: {skadeprovning}
 
-{{besvarshanvisning}}
+Ven beslut har fattats av {{beslutsfattare}} med stöd av delegationsbeslut {{delegationsbeslut_ref}} {delegationsbeslut_ref}.
+Datum: {beslutsdatum}
+
+{besvarshanvisning}
+
+
+Beslutet kan överklagas.
+
+Beslutet kan överklagas. Se besvärshänvisning.

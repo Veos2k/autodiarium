@@ -1,13 +1,21 @@
 id: svar_finns_hos_annan_system
 kategori: svar
 taggar: ["svar"]
-variabler: ["sokande_eller_anonym", "datum"]
+variabler: ["sokande_eller_anonym", "diarienummer"]
 nar_anvands: När handlingen finns hos annat system.
 ---
 
 # Svar
 
-Till: {{sokande_eller_anonym}}
-Datum: {{datum}}
+Ven hej {sokande_eller_anonym},
 
-Svar på din begäran.
+Ven tack för din begäran ({diarienummer}).
+
+Ven svar på din begäran.
+
+
+Vänligen kontakta oss vid frågor.
+
+Vänligen kontakta oss vid frågor. Vi svarar normalt inom några dagar.
+
+Vänligen kontakta oss vid frågor. Vi svarar normalt inom några arbetsdagar.

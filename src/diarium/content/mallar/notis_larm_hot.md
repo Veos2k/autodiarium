@@ -1,10 +1,24 @@
 id: notis_larm_hot
 kategori: notis
-taggar: ["notis", "larm"]
-variabler: ["enhet"]
-nar_anvands: När en hot-anmälan ska larmas.
+taggar: ["notis"]
+variabler: ["lank", "enhet"]
+nar_anvands: När hot ska notifieras.
 ---
 
-# Larm hot
+# Larm
 
-Anmälan om hot i {{enhet}}. Kräver åtgärd.
+Ven larm.
+
+Ven enhet: {enhet}
+Ven öppna handlingen: {lank}
+
+Ven notis är skapad av AI-stödet.
+
+
+Öppna handlingen: {{lank}}
+
+Notisen är skapad av AI-stödet. Kontrollera klassningen.
+
+Öppna handlingen: {{lank}}
+
+Notisen är skapad av AI-stödet. Kontrollera klassningen. Läs handlingen i systemet.

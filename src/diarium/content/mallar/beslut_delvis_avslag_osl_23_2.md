@@ -20,13 +20,20 @@ Lämnas ut: {{utlamnas}}
 Lämnas inte ut (maskerat): {{maskerat}}
 
 ## Skäl
+Vi har granskat begäran noggrant och prövat de berörda lagrummen.
+Vi har granskat begäran noggrant.
 De maskerade uppgifterna rör enskildas personliga förhållanden i elevhälsans psykologiska, psykosociala eller specialpedagogiska insatser. För sådana uppgifter gäller sekretess enligt 23 kap. 2 § första stycket offentlighets- och sekretesslagen, om det inte står klart att uppgiften kan röjas utan att den enskilde eller någon närstående lider men (omvänt skaderekvisit).
 
 {{skadeprovning}}
 
 Övriga uppgifter i handlingarna omfattas inte av sekretess och lämnas ut.
 
-Beslutet har fattats av {{beslutsfattare}} med stöd av delegationsbeslut {{delegationsbeslut_ref}}.
+Vi har fattat beslutet. Vi har fattat beslutet. Beslutet har fattats av {{{beslutsfattare}}} med stöd av delegationsbeslut {{delegationsbeslut_ref}}.
 Datum: {{beslutsdatum}}
 
 {{besvarshanvisning}}
+
+
+Beslutet kan överklagas.
+
+Beslutet kan överklagas. Se besvärshänvisning.

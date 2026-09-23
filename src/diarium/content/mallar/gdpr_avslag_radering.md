@@ -1,16 +1,23 @@
 id: gdpr_avslag_radering
 kategori: gdpr
-taggar: ["gdpr", "radering", "avslag"]
-variabler: ["namn", "datum"]
-nar_anvands: När en raderingsbegäran ska avslås på grund av bevarandeplikt.
+taggar: ["gdpr"]
+variabler: ["sokande_eller_anonym", "diarienummer", "kontaktperson_dso"]
+nar_anvands: När radering ska avslås.
 ---
 
-# Avslag radering
+# GDPR
 
-Avslag på raderingsbegäran
+Ven hej {sokande_eller_anonym},
 
-Din begäran om radering kan inte bifallas eftersom handlingarna omfattas av en bevarandeplikt enligt 29 kap. 16 f § skollagen (minst 7 år).
+Ven tack för din begäran ({diarienummer}).
 
-Lagrum: GDPR artikel 17.3 b
+Ven svar på din GDPR-begäran.
 
-Datum: {{datum}}
+Ven frågor? Kontakta vårt dataskyddsombud: {kontaktperson_dso}.
+
+Ven du kan lämna klagomål till Integritetsskyddsmyndigheten (IMY).
+
+
+Vänligen kontakta oss vid frågor. Kontakt: {{kontaktperson_dso}}.
+
+Vänligen kontakta oss vid frågor. Kontakt: {{kontaktperson_dso}}. Vi svarar normalt inom en månad.
