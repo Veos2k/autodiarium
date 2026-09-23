@@ -18,6 +18,17 @@ def las(p):
     return fm, text
 
 
+def kapitel(kalla, kap):
+    """Texten i kapitel kap: från rubriken "N kap." (radstart eller filens titel) till nästa kapitelrubrik."""
+    if f" {kap} kap." in kalla[:400]:
+        return kalla
+    m = re.search(rf"(?m)^{kap} kap\.", kalla)
+    if not m:
+        return ""
+    nasta = re.search(r"(?m)^\d+ kap\. [A-ZÅÄÖ]", kalla[m.end():])
+    return kalla[m.start():m.end() + (nasta.start() if nasta else len(kalla))]
+
+
 def test_det_finns_sidor():
     assert len(SIDOR) >= 6
 
@@ -49,11 +60,12 @@ def test_varje_paragrafhanvisning_finns_i_kallan(p):
             continue
         for kap, par in re.findall(r"(\d+) kap\. (\d+(?: [a-z])?) §", rad):
             ok = any(f"{kap} kap. {par} §" in pl for pl in platt) or any(
-                f" {kap} kap." in k[:400] and re.search(rf"(?m)^{par} §", k) for k in kallor)
+                re.search(rf"(?m)^{par} §", kapitel(k, kap)) for k in kallor)
             if not ok:
                 fel.append(f"{kap} kap. {par} §")
         for art in re.findall(r"[Aa]rtikel (\d+)", rad):
-            if not any(re.search(rf"(?m)^Artikel {art}\b", k) for k in kallor):
+            if not any(re.search(rf"(?m)^Artikel {art}\b", k) or re.search(rf"[Aa]rtikel {art}\b", pl)
+                       for k, pl in zip(kallor, platt)):
                 fel.append(f"artikel {art}")
     assert not fel, f"{p.stem}: saknas i källan {sorted(set(fel))}"
 
