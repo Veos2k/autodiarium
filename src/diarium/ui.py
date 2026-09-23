@@ -12,10 +12,18 @@ import jinja2
 TEMPLATES_DIR = os.path.join(os.path.dirname(__file__), "templates")
 STATIC_DIR = os.path.join(os.path.dirname(__file__), "static")
 
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
 jinja_env = jinja2.Environment(
     loader=jinja2.FileSystemLoader(TEMPLATES_DIR),
     autoescape=True
 )
+
+def _now():
+    return datetime.now(ZoneInfo("Europe/Stockholm")).strftime("%Y-%m-%d")
+
+jinja_env.globals["now"] = _now
 
 
 def render_template(name, context):

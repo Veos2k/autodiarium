@@ -261,7 +261,7 @@ def test_mcp_tool_names():
         "begaran_skapa", "begaran_foresla", "maskning_foresla",
         "utkast_skapa", "rattelse_foresla", "gallring_foresla", "notifiera",
         "mall_sok", "mall_hamta", "prejudikat_sok", "klassa_kontrollera",
-        "tagg_lista", "tagg_satt", "tagg_foresla"
+        "tagg_lista", "tagg_satt", "tagg_foresla", "uppdrag_hamta"
     }
     assert tool_names == expected
 

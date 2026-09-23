@@ -167,6 +167,27 @@ def manual_mallar():
     return json.dumps(MALLAR, ensure_ascii=False, indent=2)
 
 
+@mcp.resource("manual://uppdrag/{namn}")
+def manual_uppdrag(namn: str):
+    """Hämta ett uppdrag (AI playbook page)."""
+    from .katalog import ladda_uppdrag
+    uppdrag = ladda_uppdrag()
+    if namn not in uppdrag:
+        raise ValueError(f"uppdrag {namn} finns inte")
+    return uppdrag[namn]
+
+
+@mcp.tool(name="uppdrag_hamta")
+def tool_uppdrag_hamta(namn: str) -> dict:
+    """Hämta ett uppdrag (AI playbook page)."""
+    _check_rate()
+    from .katalog import ladda_uppdrag
+    uppdrag = ladda_uppdrag()
+    if namn not in uppdrag:
+        return {"fel": f"uppdrag {namn} finns inte"}
+    return {"namn": namn, "text": uppdrag[namn]}
+
+
 @mcp.resource("config://lage")
 def config_lage():
     """Returnera effektivt lage + konfiguration."""

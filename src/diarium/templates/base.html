@@ -8,6 +8,13 @@
     <script src="/static/htmx.min.js"></script>
 </head>
 <body>
+    {% set now = now() %}
+    {% if now >= "2028-07-01" and now < "2029-01-01" %}
+    <div class="warning-banner">
+        Från 2029-01-01 gäller arkivlagen och registreringsplikt – kontrollera gallringsbeslut från arkivmyndigheten
+    </div>
+    {% endif %}
+
     <div class="container">
         <h1>{% block heading %}Diarium{% endblock %}</h1>
         <nav class="nav">

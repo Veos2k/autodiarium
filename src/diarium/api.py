@@ -90,9 +90,12 @@ class CSRFMiddleware:
         if not csrf_header:
             # Check form body for csrf field
             body_chunks = []
-            async for message in receive():
+            while True:
+                message = await receive()
                 if message["type"] == "http.request":
                     body_chunks.append(message.get("body", b""))
+                if not message.get("more_body", False):
+                    break
             body = b"".join(body_chunks)
             if b"csrf=" in body:
                 import urllib.parse
@@ -490,6 +493,43 @@ async def begaran_expediera(request: Request, id: int):
         conn.close()
 
 
+@app.post("/api/taggar/{id}/godkann")
+async def taggar_godkann(id: int, request: Request):
+    """Godkänn en tagg (ADMIN)."""
+    user = require_role(request, "ADMIN")
+    
+    conn = get_db()
+    try:
+        row = conn.execute("SELECT namn, facett FROM tagg WHERE id = ?", (id,)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Tagg not found")
+        
+        with conn:
+            conn.execute("UPDATE tagg SET godkand = 1 WHERE id = ?", (id,))
+            logg(conn, "ANVANDARE", "UPDATE", "tagg", id,
+                 efter=json.dumps({"godkand": 1}),
+                 kanal="taggar_godkann", aktor_id=str(user["id"]))
+        
+        return {"ok": True}
+    finally:
+        conn.close()
+
+
+@app.get("/api/taggar")
+async def taggar_list(request: Request):
+    """Lista taggar (ADMIN: alla, andra: godkända)."""
+    user = get_user(request)
+    conn = get_db()
+    try:
+        if user["roll"] == "ADMIN":
+            rows = conn.execute("SELECT * FROM tagg ORDER BY facett, namn").fetchall()
+        else:
+            rows = conn.execute("SELECT * FROM tagg WHERE godkand = 1 ORDER BY facett, namn").fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
 @app.post("/api/maskningar/{id}/godkann")
 async def maskning_godkann(request: Request, id: int):
     """Godkänn maskning. Kräver step-up för BESLUTSFATTARE."""
@@ -532,10 +572,8 @@ except Exception as e:
 
 
 
-app = FastAPI(title="Diarium API")
 
 # Add CSRF middleware
-app.add_middleware(CSRFMiddleware)
 
 
 def get_db():
@@ -589,318 +627,6 @@ def require_role(request, *roles):
     return user
 
 
-@app.get("/api/idag")
-async def idag(request: Request):
-    """Ogranskade handlingar och öppna begäran med tidsmål."""
-    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
-    conn = get_db()
-    try:
-        ogranskade = conn.execute("""
-            SELECT h.id, h.inkom_at, h.beskrivning, h.avsandare
-            FROM handling h
-            WHERE h.granskad_av IS NULL AND h.allman_status != 'EJ_ALLMAN'
-            ORDER BY h.inkom_at DESC
-        """).fetchall()
-
-        begaraner = conn.execute("""
-            SELECT b.id, b.arende_id, b.mottagen_at, b.tidsmal_at, b.status,
-                   b.begaran_text
-            FROM begaran b
-            WHERE b.status IN ('NY', 'FORSLAG_KLART', 'BESLUTAD')
-            ORDER BY b.tidsmal_at ASC
-        """).fetchall()
-
-        return {
-            "ogranskade": [dict(r) for r in ogranskade],
-            "begaraner": [dict(r) for r in begaraner]
-        }
-    finally:
-        conn.close()
-
-
-@app.post("/api/granska")
-async def granska_endpoint(request: Request):
-    """Godkänn AI:ns ordning för en eller flera handlingar."""
-    user = require_role(request, "ADMIN")
-    body = await request.json()
-    handling_ids = body.get("handling_ids", [])
-
-    conn = get_db()
-    try:
-        granska(conn, handling_ids, user["namn"])
-        return {"granskade": len(handling_ids)}
-    finally:
-        conn.close()
-
-
-@app.post("/api/upload")
-async def upload(request: Request, file: UploadFile = File(...)):
-    """Snabb uppladdning (drop)."""
-    user = require_role(request, "ADMIN")
-    data = await file.read()
-
-    conn = get_db()
-    try:
-        from .store import Store
-        store = get_store()
-        hid = ingest(conn, store, data, file.filename or "upload", file.content_type or "application/octet-stream",
-                     aktor=("ANVANDARE", str(user["id"])))
-        return {"handling_id": hid}
-    finally:
-        conn.close()
-
-
-@app.get("/api/sok")
-async def sok_endpoint(request: Request):
-    """Sök i metadata och text."""
-    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
-    q = request.query_params.get("q", "")
-    if not q:
-        raise HTTPException(400, "q required")
-
-    from .service import sok
-    conn = get_db()
-    try:
-        results = sok(conn, q)
-        return results
-    finally:
-        conn.close()
-
-
-@app.get("/api/arenden/{id}")
-async def arende(request: Request, id: int):
-    """Visa ärende med tidslinje."""
-    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
-    conn = get_db()
-    try:
-        row = conn.execute("SELECT * FROM arende WHERE id = ?", (id,)).fetchone()
-        if not row:
-            raise HTTPException(404, "arende not found")
-        return dict(row)
-    finally:
-        conn.close()
-
-
-@app.post("/api/rattelser/{id}/godkann")
-async def rattelse_godkann_endpoint(request: Request, id: int):
-    """Godkänn en rättelse. orsak är obligatorisk."""
-    user = require_role(request, "ADMIN")
-    body = await request.json()
-    orsak = body.get("orsak")
-    if not orsak:
-        raise HTTPException(400, "orsak required")
-
-    conn = get_db()
-    try:
-        # Hämta rättelseförslaget
-        row = conn.execute("SELECT * FROM rattelse WHERE id = ?", (id,)).fetchone()
-        if not row:
-            raise HTTPException(404, "rattelse not found")
-        if row["status"] != "FORSLAG":
-            raise HTTPException(400, "not a proposal")
-
-        rattelse_godkann(conn, row["handling_id"], row["falt"], row["nytt_varde"],
-                        orsak, user["namn"], aktor=("ANVANDARE", str(user["id"])))
-        return {"godkand": True}
-    finally:
-        conn.close()
-
-
-@app.post("/api/begaran")
-async def begaran_endpoint(request: Request):
-    """Registrera en begäran per telefon eller besök."""
-    user = require_role(request, "ADMIN")
-    body = await request.json()
-    text = body.get("text", "")
-    kanal = body.get("kanal", "TELEFON")
-    typ = body.get("typ", "TF")
-
-    conn = get_db()
-    try:
-        bid, aid = begaran_skapa(conn, text=text, kanal=kanal, typ=typ,
-                                 aktor=("ANVANDARE", str(user["id"])))
-        return {"id": bid, "arende_id": aid}
-    finally:
-        conn.close()
-
-
-@app.post("/api/begaran/{id}/beslut")
-async def begaran_beslut(request: Request, id: int):
-    """Utlämnande, delvis avslag eller avslag med maskningar."""
-    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
-
-    # Step-up för BESLUTSFATTARE
-    if user["roll"] == "BESLUTSFATTARE":
-        check_step_up(request, user)
-
-    body = await request.json()
-    typ = body.get("typ")
-    fil_ids = body.get("fil_ids", [])
-    maskning_ids = body.get("maskning_ids", [])
-    lagrum = body.get("lagrum", [])
-    motivering = body.get("motivering", "")
-    onskad_form = body.get("onskad_form", "PA_STALLET")
-
-    if typ not in ("UTLAMNANDE", "DELVIS_AVSLAG", "AVSLAG"):
-        raise HTTPException(400, f"invalid typ: {typ}")
-
-    conn = get_db()
-    store = get_store()
-    try:
-        from .service import beslut_fatta
-        try:
-            with conn:
-                bid, avgift = beslut_fatta(conn, store, id, typ, fil_ids, maskning_ids,
-                                           lagrum, motivering, user, onskad_form, body)
-            return {"beslut_id": bid, "avgift_kr": avgift}
-        except ValueError as e:
-            raise HTTPException(400, str(e))
-        except PermissionError as e:
-            raise HTTPException(403, str(e))
-    finally:
-        conn.close()
-
-
-@app.get("/api/beslut/{id}/paket")
-async def beslut_paket(request: Request, id: int):
-    """Hämta det godkända paketet. Bara den som signerade."""
-    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
-
-    conn = get_db()
-    try:
-        beslut = conn.execute("SELECT * FROM beslut WHERE id = ?", (id,)).fetchone()
-        if not beslut:
-            raise HTTPException(404, "beslut not found")
-        if beslut["beslutsfattare"] != str(user["id"]):
-            raise HTTPException(403, "not your decision")
-
-        # Hämta filer
-        omfattning = json.loads(beslut["omfattning"])
-        fil_ids = omfattning.get("fil_ids", [])
-
-        store = get_store()
-        buf = io.BytesIO()
-        with zipfile.ZipFile(buf, "w") as zf:
-            for fid in fil_ids:
-                f = conn.execute("SELECT sha256, ursprungsnamn FROM fil WHERE id = ?", (fid,)).fetchone()
-                if f:
-                    try:
-                        data = store.read(f["sha256"])
-                        zf.writestr(f["ursprungsnamn"] or f"fil_{fid}", data)
-                    except FileNotFoundError:
-                        pass
-
-            # Inkludera beslutsdokument
-            if beslut["dokument_fil_id"]:
-                bf = conn.execute("SELECT sha256 FROM fil WHERE id = ?", (beslut["dokument_fil_id"],)).fetchone()
-                if bf:
-                    try:
-                        data = store.read(bf["sha256"])
-                        zf.writestr("beslut.pdf", data)
-                    except FileNotFoundError:
-                        pass
-
-        buf.seek(0)
-        return Response(content=buf.read(), media_type="application/zip",
-                       headers={"Content-Disposition": "attachment; filename=paket.zip"})
-    finally:
-        conn.close()
-
-
-@app.get("/api/logg/export")
-async def logg_export(request: Request):
-    """Exportera loggen som CSV. Bara REVISOR."""
-    user = require_role(request, "REVISOR")
-
-    conn = get_db()
-    try:
-        rows = conn.execute("SELECT * FROM audit_logg ORDER BY id").fetchall()
-        # CSV output
-        import csv
-        buf = io.StringIO()
-        writer = csv.DictWriter(buf, fieldnames=list(rows[0].keys()) if rows else [])
-        writer.writeheader()
-        for row in rows:
-            writer.writerow(dict(row))
-        return Response(content=buf.getvalue(), media_type="text/csv",
-                       headers={"Content-Disposition": "attachment; filename=audit_logg.csv"})
-    finally:
-        conn.close()
-
-
-@app.get("/api/installningar")
-async def installningar_get(request: Request):
-    """Läs inställningar."""
-    user = require_role(request, "ADMIN")
-    conn = get_db()
-    try:
-        rows = conn.execute("SELECT * FROM installning").fetchall()
-        return {r["nyckel"]: r["varde"] for r in rows}
-    finally:
-        conn.close()
-
-
-@app.put("/api/installningar")
-async def installningar_put(request: Request):
-    """Spara inställningar."""
-    user = require_role(request, "ADMIN")
-    body = await request.json()
-    conn = get_db()
-    try:
-        with conn:  # varje ändring loggas
-            for k, v in body.items():
-                fore = conn.execute("SELECT varde FROM installning WHERE nyckel = ?", (k,)).fetchone()
-                conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES (?, ?)", (k, str(v)))
-                logg(conn, "ANVANDARE", "UPDATE", "installning", k, aktor_id=str(user["id"]),
-                     fore=fore["varde"] if fore else None, efter=str(v))
-        return {"ok": True}
-    finally:
-        conn.close()
-
-
-@app.post("/api/anvandare")
-async def anvandare_skapa(request: Request):
-    """Skapa användare."""
-    user = require_role(request, "ADMIN")
-    body = await request.json()
-    namn = body.get("namn")
-    roll = body.get("roll")
-    token = body.get("token")
-
-    # BESLUTSFATTARE kräver delegation_ref
-    if roll == "BESLUTSFATTARE":
-        if not body.get("delegation_ref"):
-            raise HTTPException(400, "BESLUTSFATTARE requires delegation_ref")
-
-    conn = get_db()
-    try:
-        token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
-        with conn:
-            cur = conn.execute("""
-                INSERT INTO anvandare (namn, roll, token_hash, delegation_ref)
-                VALUES (?, ?, ?, ?)
-            """, (namn, roll, token_hash, body.get("delegation_ref")))
-            logg(conn, "ANVANDARE", "CREATE", "anvandare", cur.lastrowid, aktor_id=str(user["id"]),
-                 efter=json.dumps({"namn": namn, "roll": roll}))
-        return {"ok": True}
-    finally:
-        conn.close()
-
-
-@app.post("/api/begaran/{id}/expediera")
-async def begaran_expediera(request: Request, id: int):
-    """Expediera begäran."""
-    user = require_role(request, "ADMIN")
-    conn = get_db()
-    try:
-        from .service import expediera
-        expediera(conn, id, user)
-        return {"expedierad": True}
-    finally:
-        conn.close()
-
-
-@app.post("/api/maskningar/{id}/godkann")
 async def maskning_godkann(request: Request, id: int):
     """Godkänn maskning. Kräver step-up för BESLUTSFATTARE."""
     user = require_role(request, "BESLUTSFATTARE")
@@ -928,8 +654,6 @@ async def maskning_godkann(request: Request, id: int):
 
 # Mount UI routes
 from .csrf import CSRFMiddleware
-from .ui import register_ui_routes
-register_ui_routes(app)
 
 # Startup role check
 try:
