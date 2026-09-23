@@ -295,3 +295,12 @@ def test_mcp_auth_401_no_header():
 
     response = client.get("/health")
     assert response.status_code == 401
+
+
+def test_no_tool_takes_token_or_modell():
+    import asyncio
+    from diarium.mcp_server import mcp
+    tools = asyncio.run(mcp.list_tools())
+    for t in tools:
+        props = set(t.inputSchema.get("properties", {}))
+        assert not props & {"token", "modell"}, (t.name, props)

@@ -72,27 +72,8 @@ def _audit(conn, tool, args, token_id):
              manual_version=MANUAL_VERSION)
 
 
-def get_conn(token):
-    """Hämta db-connection efter auth."""
-    conn = connect(_get_db_path())
-    row = conn.execute("SELECT varde FROM installning WHERE nyckel = 'mcp_token'").fetchone()
-    if not row:
-        conn.close()
-        raise ValueError("mcp_token not configured")
-    stored_hash = row["varde"]
-    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
-    if not hmac.compare_digest(stored_hash, token_hash):
-        conn.close()
-        raise ValueError("invalid token")
-    return conn
 
 
-def _token_from_request(request):
-    """Extrahera token från Authorization header."""
-    auth = request.headers.get("authorization", "")
-    if auth.startswith("Bearer "):
-        return auth[7:]
-    return None
 
 
 # ============================================================
@@ -109,7 +90,6 @@ class AuthMiddleware:
             return
 
         # Läs headers från scope
-        headers = dict(scope.get("headers", []))
         auth = None
         for k, v in scope.get("headers", []):
             if k == b"authorization":
@@ -196,10 +176,10 @@ def config_lage():
 # ============================================================
 
 @mcp.tool(name="inkorg_lista")
-def tool_inkorg_lista(token: str) -> list:
+def tool_inkorg_lista() -> list:
     """Listar obearbetade intag."""
     _check_rate()
-    conn = get_conn(token)
+    conn = connect(_get_db_path())  # auth done in AuthMiddleware
     try:
         _audit(conn, "inkorg_lista", {}, "AI")
         return inkorg_lista(conn)
@@ -208,10 +188,10 @@ def tool_inkorg_lista(token: str) -> list:
 
 
 @mcp.tool(name="handling_hamta")
-def tool_handling_hamta(token: str, id: int) -> dict:
+def tool_handling_hamta(id: int) -> dict:
     """Returnerar metadata för en handling."""
     _check_rate()
-    conn = get_conn(token)
+    conn = connect(_get_db_path())  # auth done in AuthMiddleware
     try:
         _audit(conn, "handling_hamta", {"id": id}, "AI")
         return handling_hamta(conn, id)
@@ -220,7 +200,7 @@ def tool_handling_hamta(token: str, id: int) -> dict:
 
 
 @mcp.tool(name="handling_klassa")
-def tool_handling_klassa(token: str, id: int, avsikt: str, allman_status: str,
+def tool_handling_klassa(id: int, avsikt: str, allman_status: str,
                          process_kod: str, riktning: str, datum: str,
                          avsandare: str, mottagare: str, beskrivning: str,
                          sekretess_lagrum: list = None,
@@ -228,7 +208,7 @@ def tool_handling_klassa(token: str, id: int, avsikt: str, allman_status: str,
                          motivering: str = None) -> dict:
     """Ordna en handling."""
     _check_rate()
-    conn = get_conn(token)
+    conn = connect(_get_db_path())  # auth done in AuthMiddleware
     try:
         args = {"id": id, "avsikt": avsikt, "allman_status": allman_status,
                 "process_kod": process_kod, "riktning": riktning, "datum": datum,
@@ -244,10 +224,10 @@ def tool_handling_klassa(token: str, id: int, avsikt: str, allman_status: str,
 
 
 @mcp.tool(name="sok")
-def tool_sok(token: str, fraga: str, filter: dict = None) -> list:
+def tool_sok(fraga: str, filter: dict = None) -> list:
     """Fulltext och semantisk sökning."""
     _check_rate()
-    conn = get_conn(token)
+    conn = connect(_get_db_path())  # auth done in AuthMiddleware
     try:
         args = {"fraga": fraga}
         if filter:
@@ -259,10 +239,10 @@ def tool_sok(token: str, fraga: str, filter: dict = None) -> list:
 
 
 @mcp.tool(name="arende_sok")
-def tool_arende_sok(token: str, fraga: str) -> list:
+def tool_arende_sok(fraga: str) -> list:
     """Sök ärenden."""
     _check_rate()
-    conn = get_conn(token)
+    conn = connect(_get_db_path())  # auth done in AuthMiddleware
     try:
         _audit(conn, "arende_sok", {"fraga": fraga}, "AI")
         return arende_sok(conn, fraga)
@@ -271,11 +251,11 @@ def tool_arende_sok(token: str, fraga: str) -> list:
 
 
 @mcp.tool(name="arende_skapa")
-def tool_arendeskapa(token: str, rubrik: str, typ: str = "ARENDE",
+def tool_arendeskapa(rubrik: str, typ: str = "ARENDE",
                       process_kod: str = None) -> dict:
     """Skapa nytt ärende."""
     _check_rate()
-    conn = get_conn(token)
+    conn = connect(_get_db_path())  # auth done in AuthMiddleware
     try:
         args = {"rubrik": rubrik, "typ": typ}
         if process_kod:
@@ -288,10 +268,10 @@ def tool_arendeskapa(token: str, rubrik: str, typ: str = "ARENDE",
 
 
 @mcp.tool(name="handling_koppla")
-def tool_handling_koppla(token: str, handling_id: int, arende_id: int) -> dict:
+def tool_handling_koppla(handling_id: int, arende_id: int) -> dict:
     """Koppla en handling till ett ärende."""
     _check_rate()
-    conn = get_conn(token)
+    conn = connect(_get_db_path())  # auth done in AuthMiddleware
     try:
         args = {"handling_id": handling_id, "arende_id": arende_id}
         _audit(conn, "handling_koppla", args, "AI")
@@ -302,10 +282,10 @@ def tool_handling_koppla(token: str, handling_id: int, arende_id: int) -> dict:
 
 
 @mcp.tool(name="arende_avsluta")
-def tool_arendavsluta(token: str, id: int, motivering: str) -> dict:
+def tool_arendavsluta(id: int, motivering: str) -> dict:
     """Avsluta ett ärende."""
     _check_rate()
-    conn = get_conn(token)
+    conn = connect(_get_db_path())  # auth done in AuthMiddleware
     try:
         args = {"id": id, "motivering": motivering}
         _audit(conn, "arende_avsluta", args, "AI")
@@ -316,12 +296,12 @@ def tool_arendavsluta(token: str, id: int, motivering: str) -> dict:
 
 
 @mcp.tool(name="begaran_skapa")
-def tool_begaran_skapa(token: str, kalla_handling_id: int = None,
+def tool_begaran_skapa(kalla_handling_id: int = None,
                        text: str = "", kanal: str = "MEJL",
                        typ: str = "TF") -> dict:
     """Starta en TF- eller GDPR-begäran."""
     _check_rate()
-    conn = get_conn(token)
+    conn = connect(_get_db_path())  # auth done in AuthMiddleware
     try:
         args = {"kanal": kanal, "typ": typ}
         if kalla_handling_id:
@@ -337,10 +317,10 @@ def tool_begaran_skapa(token: str, kalla_handling_id: int = None,
 
 
 @mcp.tool(name="begaran_foresla")
-def tool_begaran_foresla(token: str, begaran_id: int, provning: list) -> dict:
+def tool_begaran_foresla(begaran_id: int, provning: list) -> dict:
     """Registrera träffar och bedömning per handling."""
     _check_rate()
-    conn = get_conn(token)
+    conn = connect(_get_db_path())  # auth done in AuthMiddleware
     try:
         args = {"begaran_id": begaran_id, "provning": provning}
         _audit(conn, "begaran_foresla", args, "AI")
@@ -351,10 +331,10 @@ def tool_begaran_foresla(token: str, begaran_id: int, provning: list) -> dict:
 
 
 @mcp.tool(name="maskning_foresla")
-def tool_maskning_foresla(token: str, fil_id: int, rutor: list) -> dict:
+def tool_maskning_foresla(fil_id: int, rutor: list) -> dict:
     """Lägg in maskningsförslag."""
     _check_rate()
-    conn = get_conn(token)
+    conn = connect(_get_db_path())  # auth done in AuthMiddleware
     try:
         args = {"fil_id": fil_id, "rutor": rutor}
         _audit(conn, "maskning_foresla", args, "AI")
@@ -365,10 +345,10 @@ def tool_maskning_foresla(token: str, fil_id: int, rutor: list) -> dict:
 
 
 @mcp.tool(name="utkast_skapa")
-def tool_utkast_skapa(token: str, typ: str, arende_id: int, text: str) -> dict:
+def tool_utkast_skapa(typ: str, arende_id: int, text: str) -> dict:
     """Skapa utkast till beslut, svar, fråga eller beskrivning."""
     _check_rate()
-    conn = get_conn(token)
+    conn = connect(_get_db_path())  # auth done in AuthMiddleware
     try:
         args = {"typ": typ, "arende_id": arende_id, "text": text}
         _audit(conn, "utkast_skapa", args, "AI")
@@ -379,11 +359,11 @@ def tool_utkast_skapa(token: str, typ: str, arende_id: int, text: str) -> dict:
 
 
 @mcp.tool(name="rattelse_foresla")
-def tool_rattelse_foresla(token: str, handling_id: int, falt: str,
+def tool_rattelse_foresla(handling_id: int, falt: str,
                           nytt_varde: str, orsak: str) -> dict:
     """Föreslå en rättelse."""
     _check_rate()
-    conn = get_conn(token)
+    conn = connect(_get_db_path())  # auth done in AuthMiddleware
     try:
         args = {"handling_id": handling_id, "falt": falt,
                 "nytt_varde": nytt_varde, "orsak": orsak}
@@ -396,10 +376,10 @@ def tool_rattelse_foresla(token: str, handling_id: int, falt: str,
 
 
 @mcp.tool(name="gallring_foresla")
-def tool_gallring_foresla(token: str, handling_ids: list) -> dict:
+def tool_gallring_foresla(handling_ids: list) -> dict:
     """Föreslå gallring."""
     _check_rate()
-    conn = get_conn(token)
+    conn = connect(_get_db_path())  # auth done in AuthMiddleware
     try:
         args = {"handling_ids": handling_ids}
         _audit(conn, "gallring_foresla", args, "AI")
@@ -410,10 +390,10 @@ def tool_gallring_foresla(token: str, handling_ids: list) -> dict:
 
 
 @mcp.tool(name="notifiera")
-def tool_notifiera(token: str, roll: str, handling_id: int, skal: str) -> dict:
+def tool_notifiera(roll: str, handling_id: int, skal: str) -> dict:
     """Skicka ett internt larm."""
     _check_rate()
-    conn = get_conn(token)
+    conn = connect(_get_db_path())  # auth done in AuthMiddleware
     try:
         args = {"roll": roll, "handling_id": handling_id, "skal": skal}
         _audit(conn, "notifiera", args, "AI")
