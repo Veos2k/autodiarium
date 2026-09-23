@@ -37,6 +37,7 @@ def klassa_schema(lagrum, processer):
             "sekretess_falt": {"type": "array", "items": s("avsandare", "mottagare", "beskrivning")},
             "motivering": {"type": "string"},
             "larm": {"anyOf": [s("krankning", "hot", "vald", "oro", "skyddad_identitet"), {"type": "null"}]},
+            "taggar": {"type": "array", "items": {"type": "string"}},
         },
         "required": ["avsikt", "allman_status", "process_kod", "riktning", "datum", "avsandare",
                      "mottagare", "beskrivning", "sekretess_lagrum", "sekretess_falt", "motivering", "larm"],
@@ -213,6 +214,18 @@ larm är null eller en av: krankning, hot, vald, oro, skyddad_identitet."""
                     "motivering": klassa_result.get("motivering", ""),
                 }
                 
+                # Hämta godkända taggar för LLM
+                try:
+                    tagg_result = await session.call_tool("tagg_lista", {})
+                    tagg_text = tagg_result.content[0].text
+                    try:
+                        tagg_data = json.loads(tagg_text)
+                        approved_slugs = [t["slug"] for t in tagg_data]
+                    except json.JSONDecodeError:
+                        approved_slugs = []
+                except Exception:
+                    approved_slugs = []
+
                 # Torkörning först
                 try:
                     check_result = await session.call_tool("klassa_kontrollera", args)
@@ -263,17 +276,15 @@ larm är null eller en av: krankning, hot, vald, oro, skyddad_identitet."""
                             pass
                         continue
                 
-                # Sätt taggar (enligt mallarna)
+                # Sätt taggar (från LLM)
                 try:
-                    taggar = []
-                    if "krankning" in doc_typ.lower() or "kränkning" in doc_typ.lower():
-                        taggar.append("krankning")
-                    if "anmalan" in doc_typ.lower():
-                        taggar.append("anmalan")
+                    taggar = klassa_result.get("taggar", [])
                     if taggar:
-                        await session.call_tool("tagg_satt", {"handling_id": handling_id, "taggar": taggar})
-                except Exception:
-                    pass
+                        tagg_satt_result = await session.call_tool("tagg_satt", {"handling_id": handling_id, "taggar": taggar})
+                        if tagg_satt_result.isError:
+                            print(f"tagg_satt fel: {tagg_satt_result.content}")
+                except Exception as e:
+                    print(f"tagg_satt undantag: {e}")
 
                 # Check for larm
                 larm = klassa_result.get("larm")
