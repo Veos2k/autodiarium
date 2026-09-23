@@ -34,15 +34,20 @@ Sök först med `mall_sok`, hämta med `mall_hamta`. Skriv ny text bara om ingen
 - `notis_delgivning`
 
 ## Taggar
-- larm: hot
-- larm: vald
-- larm: krankning
-- larm: oro
+Använd bara godkända taggar och ange slug, till exempel `tagg_satt(handling_id, ["begaran-om-allman-handling"])`.
+- `larm-krankning`
+- `larm-hot`
+- `larm-vald`
+- `larm-oro-for-barn`
+- `larm-tillsyn`
+- `larm-delgivning`
+- `larm-personuppgiftsincident`
+- `larm-allvarlig-olycka`
 
 ## Rätt och fel
 - **Rätt:** Notifiera rektor med tagg larm:hot, beskrivning utan detaljer
 - **Fel:** Skriv "elev hotar lärare" i beskrivning
-- **Rätt:** Tagga med larm:krankning + 6 kap. 10 § SL
+- **Rätt:** Tagga med `larm-krankning` + 6 kap. 10 § SL
 - **Fel:** Ignorera larmkriterier
 - **Rätt:** Eskalera om inget svar inom 24h
 - **Fel:** Anta att larmet är hanterat utan bekräftelse

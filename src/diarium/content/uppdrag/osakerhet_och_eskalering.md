@@ -29,7 +29,9 @@ AI:n ska vara transparent om osäkerhet. Osäkerhet leder till sekretessmarkerin
 - Inga mallar behövs.
 
 ## Taggar
-- dokumenttyp: osakerhet
+Använd bara godkända taggar och ange slug, till exempel `tagg_satt(handling_id, ["begaran-om-allman-handling"])`.
+Är du osäker på en tagg: välj den bredare taggen eller föreslå en ny. Gissa inte.
+- `behover-sekretessprovning`
 
 ## Rätt och fel
 - **Rätt:** Eskalera vid låg konfians

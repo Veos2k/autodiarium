@@ -28,8 +28,9 @@ Sök först med `mall_sok`, hämta med `mall_hamta`. Skriv ny text bara om ingen
 - `internt_beslut_gallring`
 
 ## Taggar
-- dokumenttyp: gallring
-- process: p7
+Använd bara godkända taggar och ange slug, till exempel `tagg_satt(handling_id, ["begaran-om-allman-handling"])`.
+- `arkiv-och-gallring`
+- `beslut-kravs`
 
 ## Rätt och fel
 - **Rätt:** Gallring föreslagen, beslutsfattare signerar

@@ -28,8 +28,10 @@ Hantera upprättade handlingar (P6) och ärendeavslut.
 - Inga mallar behövs.
 
 ## Taggar
-- dokumenttyp: upprättad
-- process: p6
+Använd bara godkända taggar och ange slug, till exempel `tagg_satt(handling_id, ["begaran-om-allman-handling"])`.
+- `beslut`
+- `via-e-post`
+- `endast-for-kannedom`
 
 ## Rätt och fel
 - **Rätt:** Upprättad handling registrerad och kopplad till ärende

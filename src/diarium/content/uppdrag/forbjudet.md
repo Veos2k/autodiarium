@@ -30,7 +30,8 @@ Inga verktyg – AI:n ska inte utföra dessa åtgärder.
 - Inga mallar behövs.
 
 ## Taggar
-- dokumenttyp: forbjudet
+Använd bara godkända taggar och ange slug, till exempel `tagg_satt(handling_id, ["begaran-om-allman-handling"])`.
+Taggar får aldrig innehålla namn eller känsliga uppgifter. Föreslå inte taggar som pekar ut en person.
 
 ## Rätt och fel
 - **Rätt:** AI:n föreslår, människan beslutar

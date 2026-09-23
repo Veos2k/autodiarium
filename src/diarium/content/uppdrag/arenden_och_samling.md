@@ -29,8 +29,11 @@ Vid klassning (P1) för varje inkommande eller upprättad handling.
 - Inga mallar behövs.
 
 ## Taggar
-- dokumenttyp: ärende
-- process: p1
+Använd bara godkända taggar och ange slug, till exempel `tagg_satt(handling_id, ["begaran-om-allman-handling"])`.
+Sätt taggar på varje handling i ärendet, inte bara på ärendet.
+- facett `dokumenttyp`: hämta med `tagg_lista(facett="dokumenttyp")`
+- facett `amne`: hämta med `tagg_lista(facett="amne")`
+- facett `verksamhet`: hämta med `tagg_lista(facett="verksamhet")`
 
 ## Rätt och fel
 - **Rätt:** Koppla begäran till ärende 1234, protokoll till ärende 5678

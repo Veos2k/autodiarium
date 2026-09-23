@@ -38,8 +38,11 @@ Sök först med `mall_sok`, hämta med `mall_hamta`. Skriv ny text bara om ingen
 - `gdpr_begransning`
 
 ## Taggar
-- dokumenttyp: gdpr
-- process: p8
+Använd bara godkända taggar och ange slug, till exempel `tagg_satt(handling_id, ["begaran-om-allman-handling"])`.
+- `gdpr-begaran`
+- `dataskydd`
+- `svar-kravs`
+- `frist`
 
 ## Rätt och fel
 - **Rätt:** Identitetskontroll gjord

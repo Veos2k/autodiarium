@@ -34,8 +34,12 @@ Beskrivningen skrivs efter ett mönster. Sök med `mall_sok(kategori="beskrivnin
 - `beskrivning_ovrigt` (sista utväg)
 
 ## Taggar
-- dokumenttyp: klassning
-- process: p1
+Använd bara godkända taggar och ange slug, till exempel `tagg_satt(handling_id, ["begaran-om-allman-handling"])`.
+Välj minst en tagg för dokumenttyp, ämne och verksamhet. Finns ingen passande tagg: föreslå en med `tagg_foresla`.
+- facett `dokumenttyp`: hämta med `tagg_lista(facett="dokumenttyp")`
+- facett `amne`: hämta med `tagg_lista(facett="amne")`
+- facett `verksamhet`: hämta med `tagg_lista(facett="verksamhet")`
+- facett `kanal`: hämta med `tagg_lista(facett="kanal")`
 
 ## Rätt och fel
 - **Rätt:** "Begäran om utlämnande av protokoll 2025"

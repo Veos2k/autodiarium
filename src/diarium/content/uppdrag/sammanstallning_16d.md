@@ -26,8 +26,9 @@ När en begäran gäller en sammanställning.
 - `svar_sammanstallning_gors_inte`
 
 ## Taggar
-- dokumenttyp: sammanstallning
-- amne: 16d
+Använd bara godkända taggar och ange slug, till exempel `tagg_satt(handling_id, ["begaran-om-allman-handling"])`.
+- `begaran-om-allman-handling`
+- `it-och-system`
 
 ## Rätt och fel
 - **Rätt:** Svara att sammanställning ej förvarad (2027-2028)

@@ -29,8 +29,8 @@ Sök först med `mall_sok`, hämta med `mall_hamta`. Skriv ny text bara om ingen
 - `internt_beslut_rattelse`
 
 ## Taggar
-- dokumenttyp: rattelse
-- process: p5
+Använd bara godkända taggar och ange slug, till exempel `tagg_satt(handling_id, ["begaran-om-allman-handling"])`.
+Felaktiga taggar rättas som andra fält, med orsak.
 
 ## Rätt och fel
 - **Rätt:** Rättelse föreslagen med orsak, godkänd av Admin

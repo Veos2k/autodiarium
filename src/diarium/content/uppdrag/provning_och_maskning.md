@@ -39,9 +39,12 @@ Sök först med `mall_sok`, hämta med `mall_hamta`. Skriv ny text bara om ingen
 - `besvarshanvisning`
 
 ## Taggar
-- dokumenttyp: prövning
-- amne: sekretess
-- process: p2
+Använd bara godkända taggar och ange slug, till exempel `tagg_satt(handling_id, ["begaran-om-allman-handling"])`.
+Sekretesstaggen visar vilket lagrum som kan vara aktuellt. Den är ett förslag till beslutsfattaren, inte ett beslut.
+- `behover-sekretessprovning`
+- `sekretess-osl-23-2`
+- `sekretess-osl-21-3`
+- `skyddad-identitet`
 
 ## Rätt och fel
 - **Rätt:** Prövning per uppgift, lagrum vid sekretess

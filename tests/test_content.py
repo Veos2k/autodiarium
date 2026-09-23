@@ -12,7 +12,8 @@ ALLOWED = {  # från systemdesignen + LAGRUM; utöka bara efter juristgranskning
     "19 kap. 1 a §", "23 kap. 1 §", "23 kap. 2 §", "29 kap. 15 §", "29 kap. 16 a §",
     "29 kap. 16 b §", "29 kap. 16 c §", "29 kap. 16 d §", "29 kap. 16 e §", "29 kap. 16 f §",
     "2 kap. 18 §", "2 kap. 19 §", "21 kap. 1 §", "21 kap. 3 §", "21 kap. 7 §", "23 kap. 3 §",
-    "25 kap. 1 §", "39 kap. 1 §", "39 kap. 3 §", "29 kap. 13 §", "43 §", "44 §", "45 §",
+    "25 kap. 1 §", "39 kap. 1 §", "39 kap. 3 §", "29 kap. 13 §", "19 kap. 1 §", "6 kap. 10 a §",
+    "2 kap. 4 §", "2 kap. 9 §", "2 kap. 10 §", "2 kap. 12 §", "2 kap. 13 §", "43 §", "44 §", "45 §",
 }
 KORT = {k.split(" st")[0] for k in LAGRUM} | {"OSL 5:5", "OSL 13:2", "OSL 6:1 b", "OSL 23:2", "OSL 23:1"}
 FYLLRUBRIKER = {"slut", "done", "klart", "avslutad", "avslut", "slutsats", "avslutande tanke",
@@ -194,4 +195,17 @@ def test_inga_skuggade_testfunktioner():
     for p in (Path(__file__).parent).glob("test_*.py"):
         namn = [n.name for n in ast.parse(p.read_text(encoding="utf-8")).body if isinstance(n, ast.FunctionDef)]
         fel += [f"{p.name}: {n}" for n in set(namn) if namn.count(n) > 1]
+    assert not fel, fel
+
+
+def test_taggreferenser_finns():
+    """Backtickade taggar under ## Taggar i uppdragen måste vara slugs i taggar.json."""
+    from diarium.katalog import ladda_taggar
+    slugs = {t["slug"] for t in ladda_taggar()}
+    fel = []
+    for p in files("uppdrag"):
+        m = re.search(r"^## Taggar\n(.*?)(?=^## )", p.read_text(encoding="utf-8"), re.S | re.M)
+        for s in re.findall(r"^- `([a-z0-9-]+)`", m.group(1) if m else "", re.M):
+            if s not in slugs:
+                fel.append(f"{p.name}: okänd tagg {s}")
     assert not fel, fel

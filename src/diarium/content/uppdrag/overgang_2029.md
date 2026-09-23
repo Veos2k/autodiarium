@@ -26,8 +26,9 @@ Inga verktyg – informations sida.
 - Inga mallar behövs.
 
 ## Taggar
-- dokumenttyp: overgang
-- amne: 2029
+Använd bara godkända taggar och ange slug, till exempel `tagg_satt(handling_id, ["begaran-om-allman-handling"])`.
+- `arkiv-och-gallring`
+- `offentlighet-och-sekretess`
 
 ## Rätt och fel
 - **Rätt:** Registrera direkt (FULL)

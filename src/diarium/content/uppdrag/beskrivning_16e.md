@@ -28,8 +28,10 @@ AI:n skriver utkast till beskrivning enligt SL 29:16 e. Beslutsfattare faststäl
 - `beskrivning_16e`
 
 ## Taggar
-- dokumenttyp: beskrivning
-- amne: 16e
+Använd bara godkända taggar och ange slug, till exempel `tagg_satt(handling_id, ["begaran-om-allman-handling"])`.
+- `policy-eller-rutin`
+- `offentlighet-och-sekretess`
+- `central-administration`
 
 ## Rätt och fel
 - **Rätt:** Beskrivning innehåller organisation, kontakt, sekretess, uppgiftsutbyten

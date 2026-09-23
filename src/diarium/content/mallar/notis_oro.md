@@ -9,7 +9,7 @@ nar_anvands: Intern notis när en handling kan gälla oro. Aldrig namn eller det
 
 Handlingen kan innehålla uppgifter som ger oro för att ett barn far illa.
 
-Personal har skyldighet att genast anmäla till socialtjänsten vid misstanke om att ett barn far illa (29 kap. 13 § skollagen) Anmälan görs enligt socialtjänstlagen [kontrollera]. Vänta inte på granskningen i diariet.
+Den som arbetar hos oss och får kännedom om eller misstänker att ett barn far illa ska genast anmäla det till socialnämnden själv (19 kap. 1 § socialtjänstlagen (2025:400), se 29 kap. 13 § skollagen). Vänta inte på granskningen i diariet.
 
 Öppna handlingen: {{lank}}
 Enhet: {{enhet}}

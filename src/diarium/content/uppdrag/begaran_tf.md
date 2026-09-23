@@ -52,9 +52,11 @@ Sök först med `mall_sok`, hämta med `mall_hamta`. Skriv ny text bara om ingen
 - `besvarshanvisning`
 
 ## Taggar
-- dokumenttyp: begäran
-- amne: tf
-- process: p2
+Använd bara godkända taggar och ange slug, till exempel `tagg_satt(handling_id, ["begaran-om-allman-handling"])`.
+- `begaran-om-allman-handling`
+- `offentlighet-och-sekretess`
+- `svar-kravs`
+- `frist`
 
 ## Rätt och fel
 - **Rätt:** Begäran registrerad, tidsmål satt, alla system sökt
