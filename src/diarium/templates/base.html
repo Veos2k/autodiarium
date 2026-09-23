@@ -46,6 +46,19 @@ document.body.addEventListener('htmx:configRequest', e => {
     const m = document.cookie.match(/(?:^|; )csrf=([^;]+)/);
     if (m) e.detail.headers['X-CSRF'] = m[1];
 });
+// Svaren från API:t är JSON. Klistra aldrig in dem i sidan:
+// vid lyckat anrop laddas sidan om (eller följer HX-Redirect), vid fel visas felet vid formuläret.
+document.body.addEventListener('htmx:beforeSwap', e => { e.detail.shouldSwap = false; });
+document.body.addEventListener('htmx:afterRequest', e => {
+    const x = e.detail.xhr, el = e.detail.elt;
+    if (!x) return;
+    if (x.status < 400) { if (!x.getResponseHeader('HX-Redirect')) location.reload(); return; }
+    let text = 'Något gick fel (' + x.status + ').';
+    try { const d = JSON.parse(x.responseText).detail; if (d) text = typeof d === 'string' ? d : JSON.stringify(d); } catch (_) {}
+    let ruta = el.querySelector(':scope > .fel');
+    if (!ruta) { ruta = document.createElement('p'); ruta.className = 'fel'; ruta.setAttribute('role', 'alert'); el.prepend(ruta); }
+    ruta.textContent = text;
+});
 </script>
 </body>
 </html>

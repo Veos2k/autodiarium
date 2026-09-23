@@ -9,7 +9,7 @@ import sys
 from email.message import EmailMessage
 
 ANVANDARE = [  # (namn, roll, kod, delegation_ref)
-    ("Rita Registrator", "ADMIN", "admin-token", None),  # ADMIN = registratorsrollen
+    ("Rita Registrator", "ADMIN", "admin-token", "Delegationsordning 2027 p. 1"),  # ADMIN = registratorsrollen
     ("Bo Beslutsfattare", "BESLUTSFATTARE", "beslutsfattare-token", "Delegationsordning 2027 p. 3"),
     ("Rut Revisor", "REVISOR", "revisor-token", None),
 ]
@@ -105,6 +105,10 @@ def seed(katalog):
 
     conn = connect(db_path)
     init_db(conn)
+    for nyckel, varde in (("huvudman_namn", "Exempelskolan AB"), ("huvudman_postadress", "Box 123, 123 45 Exempelstad"),
+                          ("huvudman_epost", "registrator@skolan.example")):
+        conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES (?, ?)", (nyckel, varde))
+    conn.commit()
     store = Store(os.environ["DIARIUM_STORE"])
     for namn, roll, kod, ref in ANVANDARE:
         conn.execute("INSERT INTO anvandare (namn, roll, token_hash, delegation_ref, aktiv) VALUES (?, ?, ?, ?, 1)",
@@ -141,12 +145,12 @@ def seed(katalog):
     ])
     b3, _ = s.begaran_skapa(conn, text="Jag begär att få ta del av utredningen om min dotter.", kanal="MEJL", typ="TF")
     s.begaran_foresla(conn, b3, [
-        {"handling_id": ids[13], "status": "DELVIS", "lagrum": "OSL 23:2",
+        {"handling_id": ids[13], "status": "DELVIS", "lagrum": "OSL 23:2 st.2",
          "motivering": "Elevens namn och uppgifter om andra elever kan skada eleven eller närstående om de lämnas ut."},
     ])
 
     utredning = conn.execute("SELECT id FROM fil WHERE ursprungsnamn = 'dokument_1.pdf'").fetchone()[0]
-    s.maskning_foresla(conn, utredning, [{"text": "Elsa Svensson", "lagrum": "OSL 23:2"}], store=store)
+    s.maskning_foresla(conn, utredning, [{"text": "Elsa Svensson", "lagrum": "OSL 23:2 st.2"}], store=store)
     s.tagg_foresla(conn, "Simundervisning", "amne", "Flera handlingar om simskola saknar ämnestagg.")
     s.tagg_foresla(conn, "Läxhjälp", "amne", "Återkommande frågor om läxhjälp.")
     # Ärenden: anmälan + utredning, och frånvaron (för rättelseflödet på ärendesidan).

@@ -149,8 +149,8 @@ def test_beslutsvyn_visar_sidbild_med_maskningsruta(env):
     assert r.status_code == 200 and r.headers["content-type"] == "image/png"
     assert img[0].get("alt"), "sidbilden behöver alt-text"
     rutor = soup.select(".maskruta[data-lagrum]")
-    assert rutor and rutor[0]["data-lagrum"] == "OSL 23:2"
-    assert "OSL 23:2" in rutor[0].get_text()
+    assert rutor and rutor[0]["data-lagrum"] == "OSL 23:2 st.2"
+    assert "OSL 23:2 st.2" in rutor[0].get_text()
 
 
 def _beslutsformular(soup, beg_nr_text):
