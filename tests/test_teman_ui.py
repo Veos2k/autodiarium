@@ -138,3 +138,10 @@ def test_alla_teman_kan_hamtas(env):
         t = css(client, f"/tema.css?tema={tid}")
         assert har_tema(t, tid), tid
         assert re.search(r"color-scheme:\s*" + ("dark" if T[tid]["mork"] else "light"), t), tid
+
+
+def test_forhandsvisning_med_trasigt_id_ekas_inte(env):
+    client, _ = env
+    logga_in(client, "ADMIN")
+    t = client.get('/installningar?tema="><script>alert(1)</script>', follow_redirects=False).text
+    assert "<script>alert" not in t and "Förhandsvisning" not in t

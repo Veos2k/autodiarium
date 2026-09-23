@@ -562,7 +562,7 @@ async def installningar_tema(request: Request):
     # Validera att temat finns
     import os
     from .katalog import CONTENT_DIR
-    with open(os.path.join(CONTENT_DIR, "teman.json"), 'r') as fh:
+    with open(os.path.join(CONTENT_DIR, "teman.json"), encoding="utf-8") as fh:
         teman = json.load(fh)
     teman_dict = {t["id"]: t for t in teman["teman"]}
     

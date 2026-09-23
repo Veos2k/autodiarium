@@ -264,66 +264,15 @@ def register_ui_routes(app):
         user = require_user(request)
         if user["roll"] == "REVISOR":
             raise HTTPException(403, "REVISOR cannot view this page")
+        from .beslutsvy import beslut_data
+        from .store import Store
         conn = get_db()
         try:
-            # Get begäran with status NY or FORSLAG_KLART
-            begaraner = conn.execute("""
-                SELECT b.id, b.status, b.mottagen_at, b.tidsmal_at, a.typ, b.begaran_text, b.arende_id
-                FROM begaran b
-                LEFT JOIN arende a ON b.arende_id = a.id
-                WHERE b.status IN ('NY', 'FORSLAG_KLART')
-                ORDER BY b.tidsmal_at ASC
-            """).fetchall()
-            
-            begaraner_data = []
-            for b in begaraner:
-                b = dict(b)
-                b["status"] = KODER.get(b["status"], b["status"])
-                
-                # Get handlingar for this begäran from begaran_handling
-                handlings = conn.execute("""
-                    SELECT h.id, h.beskrivning, h.inkom_at, h.sekretess_lagrum, f.id as fil_id, f.ursprungsnamn, bh.status
-                    FROM handling h
-                    LEFT JOIN fil f ON f.handling_id = h.id AND f.roll = 'ORIGINAL'
-                    JOIN begaran_handling bh ON bh.handling_id = h.id
-                    WHERE bh.begaran_id = ?
-                """, (b["id"],)).fetchall()
-                
-                handlings_data = []
-                for h in handlings:
-                    h = dict(h)
-                    # Parse lagrum if it's a JSON string
-                    if h.get("sekretess_lagrum"):
-                        try:
-                            lagrum_list = json.loads(h["sekretess_lagrum"])
-                            h["sekretess_lagrum"] = lagrum_list[0] if lagrum_list else ""
-                        except (json.JSONDecodeError, IndexError):
-                            pass
-                    handlings_data.append(h)
-                b["handlings"] = handlings_data
-                
-                # Get maskningar for this begäran's handlingar
-                maskningar = []
-                for h in b["handlings"]:
-                    if h["fil_id"]:
-                        m = conn.execute("""
-                            SELECT id, lagrum, status
-                            FROM maskning
-                            WHERE fil_id = ?
-                        """, (h["fil_id"],)).fetchall()
-                        maskningar.extend([dict(mi) for mi in m])
-                b["maskningar"] = maskningar
-                
-                begaraner_data.append(b)
-            
-            html = render_template("beslut.html", {
-                "active": "beslut",
-                "user": user,
-                "begaraner": begaraner_data
-            })
-            return Response(html, media_type="text/html")
+            data = beslut_data(conn, Store(os.environ.get("DIARIUM_STORE", "obj")))
         finally:
             conn.close()
+        html = render_template("beslut.html", {"active": "beslut", "user": user, "begaraner": data, "koder": KODER})
+        return Response(html, media_type="text/html")
 
     @app.get("/inlogg")
     async def inlogg(request: Request):
@@ -544,7 +493,7 @@ def register_ui_routes(app):
         from .katalog import CONTENT_DIR
         
         # Läs teman.json
-        with open(os.path.join(CONTENT_DIR, "teman.json"), 'r') as fh:
+        with open(os.path.join(CONTENT_DIR, "teman.json"), encoding="utf-8") as fh:
             teman = json.load(fh)
         
         standard_id = teman["standard"]
@@ -594,7 +543,7 @@ def register_ui_routes(app):
         from .katalog import CONTENT_DIR
         
         # Läs teman.json
-        with open(os.path.join(CONTENT_DIR, "teman.json"), 'r') as fh:
+        with open(os.path.join(CONTENT_DIR, "teman.json"), encoding="utf-8") as fh:
             teman = json.load(fh)
         
         # Bestäm sparat tema
@@ -607,6 +556,8 @@ def register_ui_routes(app):
         
         # Förhandsvisning?
         tema_forhand = request.query_params.get("tema", "")
+        if tema_forhand not in {t["id"] for t in teman["teman"]}:
+            tema_forhand = ""
         
         html = render_template("installningar.html", {
             "active": "installningar",
