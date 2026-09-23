@@ -704,3 +704,164 @@ def beslut_skapa(conn, arende_id, typ, fil_ids, maskning_ids, lagrum, motivering
              orsak=motivering,
              aktor_id=aktor[1])
     return bid
+
+
+def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
+                 motivering, user, onskad_form="PA_STALLET"):
+    """Fatta beslut om begäran.
+
+    Args:
+        conn: sqlite3 connection (kallelsen ansvarar för transaktion)
+        store: Store instans
+        begaran_id: id till begäran
+        typ: UTLAMNANDE, DELVIS_AVSLAG, eller AVSLAG
+        fil_ids: list av fil id:er att lämna ut
+        maskning_ids: list av godkända maskning id:er
+        lagrum: list av lagrum
+        motivering: text
+        user: dict med 'id', 'namn', 'roll'
+        onskad_form: PA_STALLET, PAPPER, EPOST
+
+    Returns:
+        (beslut_id, avgift_kr)
+    """
+    import hashlib
+    import io
+    import json as json_mod
+    import pymupdf
+
+    from .katalog import MALLAR, LAGRUM
+
+    now = stockholm_now()
+    user_id_str = str(user["id"])
+
+    # Hämta begäran
+    beg = conn.execute("SELECT * FROM begaran WHERE id = ?", (begaran_id,)).fetchone()
+    if not beg:
+        raise ValueError("begaran not found")
+
+    # ADMIN kan bara UTLAMNANDE utan maskningar
+    if user["roll"] == "ADMIN":
+        if typ != "UTLAMNANDE":
+            raise PermissionError("ADMIN can only do UTLAMNANDE")
+        if maskning_ids:
+            raise PermissionError("ADMIN cannot approve maskningar")
+        # ADMIN kan inte lämna ut sekretessmarkerade handlingar
+        for fid in fil_ids:
+            f = conn.execute("SELECT h.sekretess_lagrum FROM fil f JOIN handling h ON f.handling_id = h.id WHERE f.id = ?", (fid,)).fetchone()
+            if f and f[0]:
+                raise PermissionError("ADMIN cannot release sekretess-marked handling")
+
+    # Verifiera maskningar
+    maskning_fil_map = {}
+    for mid in maskning_ids:
+        m = conn.execute("SELECT * FROM maskning WHERE id = ?", (mid,)).fetchone()
+        if not m:
+            raise ValueError(f"maskning {mid} not found")
+        if m["status"] != "GODKAND":
+            raise ValueError(f"maskning {mid} är inte godkänd")
+        if not m["lagrum"] or m["lagrum"] not in LAGRUM:
+            raise ValueError(f"maskning {mid} har ogiltigt lagrum")
+        # Kontrollera att filen är i fil_ids
+        if m["fil_id"] not in fil_ids:
+            raise ValueError(f"maskning {mid} tillhör inte någon av filerna")
+        maskning_fil_map.setdefault(m["fil_id"], []).append(m)
+
+    # Avgift
+    avgift = 0.0 if onskad_form == "PA_STALLET" else 5.0
+
+    # Skapa maskerade versioner
+    omfattning_fil_ids = []
+    for fid in fil_ids:
+        f = conn.execute("SELECT * FROM fil WHERE id = ?", (fid,)).fetchone()
+        if not f:
+            raise ValueError(f"fil {fid} not found")
+
+        if fid in maskning_fil_map:
+            # Redact
+            from .redact import apply_redactions
+            original_bytes = store.read(f["sha256"])
+            rutor = [{"sida": m["sida"] or 0, "x0": m["x0"] or 0, "y0": m["y0"] or 0,
+                      "x1": m["x1"] or 600, "y1": m["y1"] or 800,
+                      "lagrum": m["lagrum"]} for m in maskning_fil_map[fid]]
+            redacted_bytes = apply_redactions(original_bytes, rutor)
+            sha = store.write(redacted_bytes)
+            conn.execute("""
+                INSERT INTO fil (handling_id, sha256, mime, storlek, ursprungsnamn, roll, harledd_fran, skapad_at)
+                VALUES (?, ?, ?, ?, ?, 'MASKERAD', ?, ?)
+            """, (f["handling_id"], sha, f["mime"], len(redacted_bytes), f["ursprungsnamn"], fid, now.isoformat()))
+            masked_fid = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+            omfattning_fil_ids.append(masked_fid)
+        else:
+            omfattning_fil_ids.append(fid)
+
+    # Skapa beslutsdokument
+    doc = pymupdf.open()
+    page = doc.new_page()
+    text = f"Beslut om {typ}\n\n"
+    text += f"Beslutsfattare: {user['namn']}\nDatum: {now.isoformat()}\n\n"
+    text += f"Motivering: {motivering}\n\n"
+    if lagrum:
+        text += f"Lagrum: {', '.join(lagrum)}\n\n"
+    text += MALLAR.get("besvarshanvisning", "Besvärshänvisning: Överklaga till kammarrätten inom tre veckor.")
+    rect = pymupdf.Rect(50, 50, 500, 750)
+    page.insert_textbox(rect, text, fontsize=10)
+    pdf_bytes = doc.tobytes()
+    doc.close()
+    sha = store.write(pdf_bytes)
+
+    # Skapa handling för beslutsdokumentet
+    conn.execute("""
+        INSERT INTO handling (riktning, allman_status, upprattad_at, beskrivning,
+            arende_id, process_kod, bevaras_till)
+        VALUES ('UPPRATTAD', 'ALLMAN', ?, 'Beslut – begäran om allmän handling', ?, ?, ?)
+    """, (now.isoformat(), beg["arende_id"], "9.9",
+          (now.replace(year=now.year + 7)).strftime("%Y-%m-%d")))
+    beslut_handling_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+
+    conn.execute("""
+        INSERT INTO fil (handling_id, sha256, mime, storlek, ursprungsnamn, roll, skapad_at)
+        VALUES (?, ?, 'application/pdf', ?, 'beslut.pdf', 'BESLUT', ?)
+    """, (beslut_handling_id, sha, len(pdf_bytes), now.isoformat()))
+    beslut_fil_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+
+    # Skapa beslut
+    conn.execute("""
+        INSERT INTO beslut (arende_id, typ, omfattning, lagrum, motivering,
+            beslutsfattare, beslutat_at, dokument_fil_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    """, (
+        beg["arende_id"], typ,
+        json_mod.dumps({"fil_ids": omfattning_fil_ids, "maskning_ids": maskning_ids}),
+        json_mod.dumps(lagrum),
+        motivering,
+        user_id_str,
+        now.isoformat(),
+        beslut_fil_id
+    ))
+    bid = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+
+    # Uppdatera begäran
+    conn.execute("UPDATE begaran SET status = 'BESLUTAD', avgift_kr = ? WHERE id = ?",
+                 (avgift, begaran_id))
+
+    # Logga
+    logg(conn, "ANVANDARE", "DECIDE", "beslut", bid,
+         efter=json_mod.dumps({"typ": typ}),
+         orsak=motivering,
+         aktor_id=user_id_str)
+
+    return bid, avgift
+
+
+def expediera(conn, begaran_id, user):
+    """Expediera begäran."""
+    now = stockholm_now()
+    user_id_str = str(user["id"])
+
+    with conn:
+        conn.execute("UPDATE begaran SET status = 'EXPEDIERAD', expedierad_at = ? WHERE id = ?",
+                     (now.isoformat(), begaran_id))
+        logg(conn, "ANVANDARE", "UPDATE", "begaran", begaran_id,
+             efter=json.dumps({"status": "EXPEDIERAD"}),
+             aktor_id=user_id_str)

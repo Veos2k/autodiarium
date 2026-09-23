@@ -50,15 +50,15 @@ syfte och kontakta externa.
 
 # Sekretesskatalog enligt design doc "Sekretesskatalog"
 LAGRUM = {
-    "OSL 23:1": {"skyddar": "elevs personliga förhållanden", "skaderekvisit": "omvänt"},
-    "OSL 23:2": {"skyddar": "elevs hälsa", "skaderekvisit": "omvänt"},
-    "OSL 23:2 st.2": {"skyddar": "elevs hälsa (rättsfall)", "skaderekvisit": "rakt"},
-    "OSL 25:1": {"skyddar": "personuppgiftsintegritet", "skaderekvisit": "omvänt"},
+    "OSL 23:1": {"skyddar": "elevs personliga förhållanden", "skaderekvit": "omvänt"},
+    "OSL 23:2": {"skyddar": "elevs hälsa", "skaderekvit": "omvänt"},
+    "OSL 23:2 st.2": {"skyddar": "elevs hälsa (rättsfall)", "skaderekvit": "rakt"},
+    "OSL 25:1": {"skyddar": "personuppgiftsintegritet", "skaderekvit": "omvänt"},
     "OSL 21:1": {"skyddar": "offentlig verksamhet", "skaderekvit": "omvänt"},
-    "OSL 21:3": {"skyddar": "offentlig verksamhet (rättsfall)", "skaderekvisit": "rakt"},
-    "OSL 39:1": {"skyddar": "barns intressen", "skaderekvisit": "omvänt"},
-    "OSL 39:3": {"skyddar": "barns intressen (rättsfall)", "skaderekvisit": "rakt"},
-    "OSL 19:1": {"skyddar": "offentlig ordning/säkerhet", "skaderekvisit": "omvänt"},
+    "OSL 21:3": {"skyddar": "offentlig verksamhet (rättsfall)", "skaderekvit": "rakt"},
+    "OSL 39:1": {"skyddar": "barns intressen", "skaderekvit": "omvänt"},
+    "OSL 39:3": {"skyddar": "barns intressen (rättsfall)", "skaderekvit": "rakt"},
+    "OSL 19:1": {"skyddar": "offentlig ordning/säkerhet", "skaderekvit": "omvänt"},
 }
 
 # Informationshanteringsplan: processer med bevarandetider (år)
@@ -72,13 +72,10 @@ IHP = {
 }
 
 # Mallar (manual://mallar)
-MALLAR = """# Mallar
+MALLAR = {
+    "beslut": """Beslut om utlämnande av allmän handling
 
-## Beslut om utlämnande
-```
-Beslut om utlämnande av allmän handling
-
-Sökande: [namn/ anonym]
+Sökande: [namn/anonym]
 Datum: [datum]
 Beslutsfattare: [namn]
 
@@ -88,37 +85,24 @@ Jag har prövat begäran och beslutar att lämna ut följande handlingar:
 
 Lagrum: [lagrum]
 Motivering: [motivering]
-```
-
-## Besvärshänvisning
-```
-Om du är missnöjd med detta beslut kan du överklaga till kammarrätten
-inom tre veckor från det att du fick beslutet.
-```
-
-## Kvittens
-```
-Kvittens på mottagen begäran
+""",
+    "besvarshanvisning": """Besvärshänvisning: Om du är missnöjd med detta beslut kan du överklaga till kammarrätten inom tre veckor från det att du fick beslutet.
+""",
+    "kvittens": """Kvittens på mottagen begäran
 
 Din begäran har mottagits och registrerats.
-```
-
-## Fråga till sökande
-```
-Fråga till sökande
+""",
+    "fraga_till_sokande": """Fråga till sökande
 
 För att kunna pröva din begäran behöver vi veta mer.
-```
-
-## GDPR-utdrag
-```
-Registerutdrag enligt GDPR artikel 15
+""",
+    "gdpr_utdrag": """Registerutdrag enligt GDPR artikel 15
 
 Där föreligger följande personuppgifter om dig:
 - [uppgift 1]
 - [uppgift 2]
-```
 """
+}
 
 # Config (config://lage)
 CONFIG = {

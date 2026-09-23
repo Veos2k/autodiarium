@@ -20,7 +20,7 @@ from .service import (
 )
 from .intake import ingest
 from .katalog import IHP
-from .store import Store
+from .store import Store, get_store
 
 app = FastAPI(title="Diarium API")
 
@@ -30,6 +30,7 @@ def get_db():
     if not os.path.isabs(path):
         path = os.path.join(os.path.dirname(os.path.dirname(__file__)), path)
     os.makedirs(os.path.dirname(path), exist_ok=True)
+
     return connect(path)
 
 
@@ -128,7 +129,7 @@ async def upload(request: Request, file: UploadFile = File(...)):
     conn = get_db()
     try:
         from .store import Store
-        store = Store(os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "objects"))
+        store = get_store()
         hid = ingest(conn, store, data, file.filename or "upload", file.content_type or "application/octet-stream",
                      aktor=("ANVANDARE", str(user["id"])))
         return {"handling_id": hid}
@@ -227,71 +228,22 @@ async def begaran_beslut(request: Request, id: int):
     motivering = body.get("motivering", "")
     onskad_form = body.get("onskad_form", "PA_STALLET")
 
-    # ADMIN kan bara göra UTLAMNANDE utan maskningar
-    if user["roll"] == "ADMIN":
-        if typ != "UTLAMNANDE":
-            raise HTTPException(403, "ADMIN can only do UTLAMNANDE")
-        if maskning_ids:
-            raise HTTPException(403, "ADMIN cannot approve maskningar")
-
     if typ not in ("UTLAMNANDE", "DELVIS_AVSLAG", "AVSLAG"):
         raise HTTPException(400, f"invalid typ: {typ}")
 
     conn = get_db()
+    store = get_store()
     try:
-        # Hämta begäran
-        beg = conn.execute("SELECT * FROM begaran WHERE id = ?", (id,)).fetchone()
-        if not beg:
-            raise HTTPException(404, "begaran not found")
-
-        # Verifiera att alla maskningar har lagrum
-        for mid in maskning_ids:
-            m = conn.execute("SELECT lagrum FROM maskning WHERE id = ?", (mid,)).fetchone()
-            if not m or not m["lagrum"]:
-                raise HTTPException(400, f"maskning {mid} saknar lagrum")
-            if m["status"] != "GODKAND":
-                raise HTTPException(400, f"maskning {mid} är inte godkänd")
-
-        # Avgift: på stället = 0
-        avgift = 0.0 if onskad_form == "PA_STALLET" else 5.0
-
-        from .service import beslut_skapa
-        bid = beslut_skapa(conn, beg["arende_id"], typ, fil_ids, maskning_ids,
-                          lagrum, motivering, user["namn"], avgift,
-                          onskad_form,
-                          aktor=("ANVANDARE", str(user["id"])))
-
-        # För DELVIS_AVSLAG/AVSLAG: skapa beslutsdokument
-        if typ in ("DELVIS_AVSLAG", "AVSLAG"):
-            from .redact import apply_redactions
-            from .store import Store
-            from .katalog import MALLAR
-            store = Store(os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "objects"))
-
-            # Skapa PDF med beslutsdokument
-            import pymupdf
-            doc = pymupdf.open()
-            page = doc.new_page()
-            text = f"Beslut om {typ}\n\nMotivering: {motivering}\n\nLagrum: {', '.join(lagrum)}\n\n"
-            text += "Besvärshänvisning: Om du är missnöjd med detta beslut kan du överklaga till kammarrätten inom tre veckor.\n"
-            text += f"\nBeslutsfattare: {user['namn']}\nDatum: {stockholm_now().isoformat()}"
-            page.insert_text((50, 50), text, fontsize=11)
-            pdf_bytes = doc.tobytes()
-            doc.close()
-
-            sha = store.write(pdf_bytes)
-            conn.execute("""
-                INSERT INTO fil (handling_id, sha256, mime, storlek, ursprungsnamn, roll, skapad_at)
-                VALUES (NULL, ?, 'application/pdf', ?, 'beslut.pdf', 'BESLUT', ?)
-            """, (sha, len(pdf_bytes), stockholm_now().isoformat()))
-            conn.commit()
-
-        # Uppdatera begäran status till EXPEDIERAD
-        conn.execute("UPDATE begaran SET status = 'EXPEDIERAD', expedierad_at = ? WHERE id = ?",
-                     (stockholm_now().isoformat(), id))
-        conn.commit()
-
-        return {"beslut_id": bid, "avgift_kr": avgift}
+        from .service import beslut_fatta
+        try:
+            with conn:
+                bid, avgift = beslut_fatta(conn, store, id, typ, fil_ids, maskning_ids,
+                                           lagrum, motivering, user, onskad_form)
+            return {"beslut_id": bid, "avgift_kr": avgift}
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        except PermissionError as e:
+            raise HTTPException(403, str(e))
     finally:
         conn.close()
 
@@ -306,14 +258,14 @@ async def beslut_paket(request: Request, id: int):
         beslut = conn.execute("SELECT * FROM beslut WHERE id = ?", (id,)).fetchone()
         if not beslut:
             raise HTTPException(404, "beslut not found")
-        if beslut["beslutsfattare"] != user["namn"]:
+        if beslut["beslutsfattare"] != str(user["id"]):
             raise HTTPException(403, "not your decision")
 
         # Hämta filer
         omfattning = json.loads(beslut["omfattning"])
         fil_ids = omfattning.get("fil_ids", [])
 
-        store = Store(os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "objects"))
+        store = get_store()
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w") as zf:
             for fid in fil_ids:
@@ -322,6 +274,16 @@ async def beslut_paket(request: Request, id: int):
                     try:
                         data = store.read(f["sha256"])
                         zf.writestr(f["ursprungsnamn"] or f"fil_{fid}", data)
+                    except FileNotFoundError:
+                        pass
+
+            # Inkludera beslutsdokument
+            if beslut["dokument_fil_id"]:
+                bf = conn.execute("SELECT sha256 FROM fil WHERE id = ?", (beslut["dokument_fil_id"],)).fetchone()
+                if bf:
+                    try:
+                        data = store.read(bf["sha256"])
+                        zf.writestr("beslut.pdf", data)
                     except FileNotFoundError:
                         pass
 
@@ -406,5 +368,44 @@ async def anvandare_skapa(request: Request):
         """, (namn, roll, token_hash, body.get("delegation_ref")))
         conn.commit()
         return {"ok": True}
+    finally:
+        conn.close()
+
+
+@app.post("/api/begaran/{id}/expediera")
+async def begaran_expediera(request: Request, id: int):
+    """Expediera begäran."""
+    user = require_role(request, "ADMIN")
+    conn = get_db()
+    try:
+        from .service import expediera
+        expediera(conn, id, user)
+        return {"expedierad": True}
+    finally:
+        conn.close()
+
+
+@app.post("/api/maskningar/{id}/godkann")
+async def maskning_godkann(request: Request, id: int):
+    """Godkänn maskning. Kräver step-up för BESLUTSFATTARE."""
+    user = require_role(request, "BESLUTSFATTARE")
+    check_step_up(request, user)
+
+    conn = get_db()
+    try:
+        from .katalog import LAGRUM
+        m = conn.execute("SELECT lagrum, fil_id FROM maskning WHERE id = ?", (id,)).fetchone()
+        if not m:
+            raise HTTPException(404, "maskning not found")
+        if not m["lagrum"] or m["lagrum"] not in LAGRUM:
+            raise HTTPException(400, f"ogiltigt lagrum: {m['lagrum']}")
+
+        with conn:
+            conn.execute("UPDATE maskning SET status = 'GODKAND' WHERE id = ?", (id,))
+            from .db import logg
+            logg(conn, "ANVANDARE", "UPDATE", "maskning", id,
+                 efter=json.dumps({"status": "GODKAND"}),
+                 aktor_id=str(user["id"]))
+        return {"godkand": True}
     finally:
         conn.close()

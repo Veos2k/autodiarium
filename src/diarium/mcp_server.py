@@ -163,7 +163,7 @@ def manual_ihp():
 
 @mcp.resource("manual://mallar")
 def manual_mallar():
-    return MALLAR
+    return json.dumps(MALLAR, ensure_ascii=False, indent=2)
 
 
 @mcp.resource("config://lage")

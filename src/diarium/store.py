@@ -53,3 +53,11 @@ class Store:
         return os.path.exists(self.path(sha256))
 
 
+
+
+import os
+
+def get_store():
+    """Hämta Store med rätt root-path."""
+    root = os.environ.get("DIARIUM_STORE", "data/objects")
+    return Store(root)

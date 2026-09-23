@@ -5,9 +5,11 @@ import json
 import hashlib
 import os
 import tempfile
+import io
+import zipfile
 from fastapi.testclient import TestClient
 
-from diarium.db import init_db, logg
+from diarium.db import init_db, logg, connect
 from diarium.api import app
 from diarium.store import Store
 
@@ -17,8 +19,8 @@ def db_path(tmp_path):
     """Temporär fil-databas."""
     path = str(tmp_path / "test.db")
     os.environ["DIARIUM_DB"] = path
+    os.environ["DIARIUM_STORE"] = str(tmp_path / "objects")
     # Skapa och initiera db
-    from diarium.db import connect
     conn = connect(path)
     # Seeda en admin-användare
     token_hash = hashlib.sha256("testadmin".encode()).hexdigest()
@@ -54,14 +56,16 @@ def besluts_headers():
     return {"Authorization": "Bearer testbeslut"}
 
 
+def besluts_stepup_headers():
+    return {"Authorization": "Bearer testbeslut", "X-Step-Up": "Bearer testbeslut"}
+
+
 def revisor_headers():
     return {"Authorization": "Bearer testrevisor"}
 
 
 def test_mcp_token_401_on_api(client):
     """MCP token ska ge 401 på /api."""
-    # MCP token är lagrat som sha256 i installning, inte i anvandare
-    # Så det ska ge 401
     resp = client.get("/api/idag", headers={"Authorization": "Bearer mcpsecret"})
     assert resp.status_code == 401
 
@@ -102,7 +106,6 @@ def test_rattelse_godkann_krav_orsak(client):
 
 def test_begaran_beslut_admin_kan_inte_delvis(client):
     """ADMIN ska inte kunna DELVIS_AVSLAG."""
-    # Skapa en begäran först
     resp = client.post("/api/begaran", headers=admin_headers(),
                        json={"text": "Test", "kanal": "TELEFON"})
     assert resp.status_code == 200
@@ -155,47 +158,146 @@ def test_anvandare_beslutskrav(client):
     assert resp.status_code == 200
 
 
-def test_redaction_verify():
-    """Redaktion ska ta bort text."""
+def test_admin_kan_inte_utlamna_sekretess(client):
+    """ADMIN ska inte kunna lämna ut sekretessmarkerade handlingar."""
     import pymupdf
-    from diarium.redact import apply_redactions, verify_redacted
+    from diarium.intake import ingest
+    from diarium.store import get_store
+    from diarium.service import klassa
 
-    # Skapa en enkel PDF med text
+    store = get_store()
+    conn = connect(os.environ["DIARIUM_DB"])
+
+    # Skapa en PDF
     doc = pymupdf.open()
     page = doc.new_page()
-    page.insert_text((100, 100), "Hemlig information här", fontsize=12)
+    page.insert_text((100, 100), "Elsa Andersson 3B", fontsize=12)
     pdf_bytes = doc.tobytes()
     doc.close()
 
-    # Maskera texten
-    rutor = [{"sida": 0, "x0": 0, "y0": 0, "x1": 600, "y1": 800, "lagrum": "OSL 23:2"}]
-    redacted = apply_redactions(pdf_bytes, rutor)
+    # Ingest
+    hid = ingest(conn, store, pdf_bytes, "test.pdf", "application/pdf")
 
-    # Verifiera att texten är borta
-    assert verify_redacted(pdf_bytes, redacted, rutor)
+    # Klassa med sekretess
+    klassa(conn, hid, "inkommen_handling", "ALLMAN", "3.1",
+           "INKOMMEN", "2027-01-15T10:00:00", "Sensitiv", "Rektor",
+           "Beskrivning här", ["OSL 23:2"], ["avsandare"])
 
-    # Öppna och verifiera att det ingen text kvar
-    redoc = pymupdf.open(stream=redacted)
-    text = redoc[0].get_text()
-    assert text.strip() == ""
-    redoc.close()
+    # Skapa begäran
+    resp = client.post("/api/begaran", headers=admin_headers(),
+                       json={"text": "Test", "kanal": "TELEFON"})
+    beg = resp.json()
+
+    # Hämta fil id
+    f = conn.execute("SELECT id FROM fil WHERE handling_id = ?", (hid,)).fetchone()
+    fid = f["id"]
+
+    # Försök att lämna ut
+    resp = client.post(f"/api/begaran/{beg['id']}/beslut", headers=admin_headers(),
+                       json={"typ": "UTLAMNANDE", "fil_ids": [fid], "maskning_ids": [],
+                              "lagrum": [], "motivering": "Allt offentligt"})
+    assert resp.status_code == 403
+
+    conn.close()
 
 
-def test_redaction_metadata_empty():
-    """Rastrerad PDF ska ha tom metadata."""
+def test_maskning_ogiltigt_lagrum(client):
+    """Maskning med okänt lagrum ska inte kunna godkännas."""
+    # Skapa en handling och fil
+    conn = connect(os.environ["DIARIUM_DB"])
+    conn.execute("INSERT INTO handling (inkom_at) VALUES ('2027-01-15T10:00:00')")
+    conn.commit()
+    hid = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+    conn.execute("INSERT INTO fil (handling_id, sha256, skapad_at) VALUES (?, 'abc', '2027-01-01')", (hid,))
+    conn.commit()
+    fid = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+
+    # Skapa maskning med okänt lagrum
+    conn.execute("""
+        INSERT INTO maskning (fil_id, sida, x0, y0, x1, y1, lagrum, status)
+        VALUES (?, 1, 0, 0, 100, 100, 'FAKE', 'FORSLAG')
+    """, (fid,))
+    conn.commit()
+    mid = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+    conn.close()
+
+    resp = client.post(f"/api/maskningar/{mid}/godkann", headers=besluts_stepup_headers())
+    assert resp.status_code == 400
+
+
+def test_full_flow_redaction(client, db_path, tmp_path):
+    """Full flöde: ingest -> klassa -> maskning -> godkänn -> beslut -> paket."""
     import pymupdf
-    from diarium.redact import apply_redactions
+    from diarium.intake import ingest
+    from diarium.store import get_store
+    from diarium.service import klassa, maskning_foresla
 
+    store = get_store()
+    conn = connect(os.environ["DIARIUM_DB"])
+
+    # Skapa PDF med personlig info
     doc = pymupdf.open()
     page = doc.new_page()
-    page.insert_text((100, 100), "Text att maskera", fontsize=12)
+    page.insert_text((100, 100), "Elsa Andersson 3B", fontsize=12)
     pdf_bytes = doc.tobytes()
     doc.close()
 
-    rutor = [{"sida": 0, "x0": 0, "y0": 0, "x1": 600, "y1": 800, "lagrum": "OSL 23:2"}]
-    redacted = apply_redactions(pdf_bytes, rutor)
+    # Ingest
+    hid = ingest(conn, store, pdf_bytes, "test.pdf", "application/pdf")
 
-    redoc = pymupdf.open(stream=redacted)
-    meta = redoc.metadata
-    assert meta.get("title", "") == ""
-    redoc.close()
+    # Klassa
+    klassa(conn, hid, "inkommen_handling", "ALLMAN", "3.1",
+           "INKOMMEN", "2027-01-15T10:00:00", "Sensitiv", "Rektor",
+           "Beskrivning här", ["OSL 23:2"], ["avsandare"])
+
+    # Skapa fil för maskning
+    f = conn.execute("SELECT id FROM fil WHERE handling_id = ?", (hid,)).fetchone()
+    fid = f["id"]
+
+    # Föreslå maskning
+    maskning_foresla(conn, fid, [{"sida": 0, "x0": 0, "y0": 0, "x1": 600, "y1": 800,
+                                  "lagrum": "OSL 23:2"}], aktor=("AI", "test"))
+    mid = conn.execute("SELECT id FROM maskning ORDER BY id DESC LIMIT 1").fetchone()["id"]
+
+    # Godkänn maskning
+    resp = client.post(f"/api/maskningar/{mid}/godkann", headers=besluts_stepup_headers())
+    assert resp.status_code == 200
+
+    # Skapa begäran
+    resp = client.post("/api/begaran", headers=admin_headers(),
+                       json={"text": "Test", "kanal": "TELEFON"})
+    beg = resp.json()
+
+    # Fatta beslut med maskning
+    resp = client.post(f"/api/begaran/{beg['id']}/beslut", headers=besluts_stepup_headers(),
+                       json={"typ": "DELVIS_AVSLAG", "fil_ids": [fid], "maskning_ids": [mid],
+                              "lagrum": ["OSL 23:2"], "motivering": "Sekretess"})
+    assert resp.status_code == 200
+    beslut = resp.json()
+    bid = beslut["beslut_id"]
+
+    # Hämta paket
+    resp = client.get(f"/api/beslut/{bid}/paket", headers=besluts_stepup_headers())
+    assert resp.status_code == 200
+
+    # Öppna zip
+    buf = io.BytesIO(resp.content)
+    with zipfile.ZipFile(buf) as zf:
+        names = zf.namelist()
+        # Ska innehålla beslutsdokument
+        assert any("beslut" in n.lower() for n in names)
+
+        # Öppna det maskerade dokumentet
+        for name in names:
+            if name != "beslut.pdf":
+                data = zf.read(name)
+                # Öppna PDF och verifiera att texten är borta
+                pdf_doc = pymupdf.open(stream=data)
+                text = pdf_doc[0].get_text()
+                assert "Elsa" not in text or text.strip() == ""
+                # Metadata ska vara tom
+                meta = pdf_doc.metadata
+                assert meta.get("title", "") == ""
+                pdf_doc.close()
+
+    conn.close()
