@@ -38,11 +38,7 @@ Returnera JSON med: avsikt, allman_status, process_kod, riktning, datum,
 avsandare, mottagare, beskrivning, sekretess_lagrum, sekretess_falt, larm.
 
 larm är null eller en av: krankning, hot, vald, oro, skyddad_identitet.
-taggar: 1–6 slugs ur listan Taggar ovan. Aldrig namn eller känsliga ord.
-
-När du sätter ett larm, ange alltid sekretess_lagrum med motivering.
-OSL 23:2 st.2 gäller för uppgifter om enskilda.
-Rätt och fel: Larm utan lagrum eller motivering godkänns inte."""
+taggar: 1–6 slugs ur listan Taggar ovan. Aldrig namn eller känsliga ord."""
 
 
 def get_mcp_token():
