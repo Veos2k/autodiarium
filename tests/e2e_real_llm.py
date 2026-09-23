@@ -39,5 +39,8 @@ h = dict(conn.execute("SELECT * FROM handling WHERE id=?", (hid,)).fetchone())
 print({k: h[k] for k in ("allman_status", "process_kod", "riktning", "inkom_at", "avsandare",
                           "beskrivning", "sekretess_lagrum", "sekretess_falt", "bevaras_till")})
 print([dict(r) for r in conn.execute("SELECT roll, handling_id, skal, lank FROM notis")])
-ok = h["process_kod"] and "Elsa" not in (h["beskrivning"] or "") and h["sekretess_lagrum"]
+taggar = [r[0] for r in conn.execute(
+    "SELECT t.slug FROM handling_tagg ht JOIN tagg t ON t.id = ht.tagg_id WHERE ht.handling_id=?", (hid,))]
+print("taggar:", taggar)
+ok = taggar and h["process_kod"] and "Elsa" not in (h["beskrivning"] or "") and h["sekretess_lagrum"]
 sys.exit(0 if ok else 1)
