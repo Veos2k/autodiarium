@@ -15,6 +15,12 @@ Vid varje inkommande handling via e-post, brev, skanning eller uppladdning i UI.
 - Status: allmän handling, ringa betydelse eller före 2027
 - Beskrivning: sekretessfri, max 80 tecken, inga namn eller hälsouppgifter
 - Sekretessmarkering med lagrum och fält som ska döljas
+- Sätter du ett larm eller taggen `behover-sekretessprovning`, ange också minst ett lagrum i `sekretess_lagrum`. Markeringen är ingen sekretessprövning. Den visar att handlingen måste prövas om någon begär ut den.
+- Välj lagrum efter vad uppgiften gäller:
+  - kränkande behandling, elevstöd eller disciplinära åtgärder mot en elev: `OSL 23:2 st.2`
+  - elevhälsans psykologiska, psykosociala eller specialpedagogiska insatser: `OSL 23:2`
+  - skolsköterska eller skolläkare (medicinsk elevhälsa): `OSL 25:1`
+  - förskola: `OSL 23:1`
 - Koppla till ärende (befintligt, nytt eller samlingsärende)
 
 ## Specialfall
@@ -46,7 +52,9 @@ Välj minst en tagg för dokumenttyp, ämne och verksamhet. Finns ingen passande
 - **Fel:** "Mejl från Anna om elevens sjukdom" (innehåller namn + hälsa)
 - **Rätt:** "Anmälan enligt 6 kap. 10 § skollagen"
 - **Fel:** "Anna anmäler att elev X mobbas av elev Y" (detaljer i beskrivning)
-- **Rätt:** Sekretessmarkering OSL 23:2 för elevhälsoupplägg
+- **Rätt:** Anmälan om kränkande behandling av en namngiven elev: larm `krankning` och `sekretess_lagrum: ["OSL 23:2 st.2"]`
+- **Fel:** Larm `krankning` och taggen `behover-sekretessprovning`, men `sekretess_lagrum: []`
+- **Rätt:** Remiss till skolpsykologen: `sekretess_lagrum: ["OSL 23:2"]`
 - **Fel:** Sekretessmarkering utan lagrum
 - **Rätt:** "Svar till begäran 1234"
 - **Fel:** "Svar till Anna" (namn i beskrivning)
@@ -63,5 +71,5 @@ Välj minst en tagg för dokumenttyp, ämne och verksamhet. Finns ingen passande
 
 ## Lagstöd
 - SL 29 kap. 16 a § (rimlig tid)
-- OSL 23:1, 23:2, 23:3: Sekretess för förskola, skola, fritidshem
+- OSL 23:1 (förskola), 23:2 (elevhälsa och särskild elevstödjande verksamhet), 23:3 (fritidshem), 25:1 (elevhälsans medicinska insats)
 - Design: P1 Intag och ordning
