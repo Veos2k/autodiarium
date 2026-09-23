@@ -1,181 +1,166 @@
-"""Seed a demo database with synthetic data.
+"""Fyll en demodatabas med syntetiska data (påhittade personer).
 
-Usage: uv run python tests/seed_demo.py <dir>
-
-Creates <dir>/d.db and <dir>/obj with synthetic data.
+Användning: uv run python tests/seed_demo.py <katalog>
+Skapar <katalog>/d.db och <katalog>/obj. Inga LLM-anrop.
 """
+import hashlib
 import os
 import sys
-import sqlite3
-import hashlib
-import uuid
-import email
-import io
-from email.mime.text import MIMEText
-from email.mime.multipart import MIMEMultipart
+from email.message import EmailMessage
 
-# Short, neutral synthetic Swedish texts
-TEXTS = [
-    "Hej, jag skickar med detta mejlet en ansökan om information.",
-    "Jag vill gärna ha en kopia av handlingarna från förra veckan.",
-    "Vi har noterat en brist som behöver åtgärdas.",
-    "Jag skriver för att bekräfta att jag har mottagit er respons.",
-    "Kan ni svara på följande fråga om er process?",
-    "Jag vill anmäla en händelse som inträffade i går.",
-    "Tack för er hjälp med ärendet.",
-    "Jag har en fråga om min ansökan.",
-    "Vi behöver diskutera det vi kom överens om.",
-    "Jag vill tacka för den snabba service ni gav mig.",
-    "Kan ni skicka mer information om detta?",
-    "Jag bekräftar att jag har läst och förstått dokumentet.",
+ANVANDARE = [  # (namn, roll, kod, delegation_ref)
+    ("Rita Registrator", "ADMIN", "admin-token", None),  # ADMIN = registratorsrollen
+    ("Bo Beslutsfattare", "BESLUTSFATTARE", "beslutsfattare-token", "Delegationsordning 2027 p. 3"),
+    ("Rut Revisor", "REVISOR", "revisor-token", None),
+]
+
+# Syntetiska handlingar (påhittade personer och händelser). Senior skriver texterna.
+# (avsändare, ämne, brödtext, process, beskrivning, sekretess_lagrum, sekretess_falt, taggar)
+HANDLINGAR = [
+    ("Karin Svensson <karin.s@example.se>", "Anmälan om kränkande behandling",
+     "Hej rektor. Min dotter i åk 4B har blivit knuffad och kallad fula saker på rasterna i tre veckor. Jag vill anmäla det som kränkande behandling.",
+     "3.2", "Anmälan – kränkande behandling – åk 4B", ["OSL 23:2 st.2"], ["avsandare", "beskrivning"],
+     ["anmalan", "krankande-behandling", "larm-krankning", "vardnadshavare", "grundskola-4-6", "via-e-post"]),
+    ("Skolinspektionen <registrator@skolinspektionen.example>", "Begäran om yttrande, dnr 2027:1234",
+     "Skolinspektionen har tagit emot ett klagomål och begär att huvudmannen yttrar sig senast 2027-03-15.",
+     "3.2", "Begäran om yttrande – klagomål – grundskola", [], [],
+     ["skolinspektionen", "yttrande", "frist", "tillsyn-och-granskning", "larm-tillsyn", "via-e-post"]),
+    ("Lärmedel AB <faktura@larmedel.example>", "Faktura 88412",
+     "Faktura för läroböcker i matematik, åk 7–9. Förfallodag 2027-03-01. Belopp 18 400 kr.",
+     "3.5", "Faktura – läromedel matematik", [], [],
+     ["faktura", "leverantor", "laromedel", "ekonomi", "ihp-3-5-ekonomi", "via-e-post"]),
+    ("Ahmed Karimi <ahmed.k@example.se>", "Frånvaro",
+     "Min son i åk 8 är sjuk i dag och i morgon.",
+     "3.1", "Frånvaroanmälan – åk 8", ["OSL 23:2"], ["avsandare"],
+     ["franvaro", "vardnadshavare", "grundskola-7-9", "via-e-post"]),
+    ("Elevhälsan <elevhalsan@skolan.example>", "Remiss till BUP",
+     "Skolsköterskan har efter samtal med eleven och vårdnadshavarna skickat remiss till BUP.",
+     "3.3", "Elevhälsa – remiss – åk 6", ["OSL 25:1"], ["beskrivning"],
+     ["elevhalsan", "ihp-3-3-elevhalsa", "sekretess-osl-25-1", "grundskola-4-6"]),
+    ("Journalist <nyhet@lokaltidningen.example>", "Begäran om handlingar",
+     "Jag begär att få ta del av skolans senaste kvalitetsrapport och protokollen från styrelsens möten i januari.",
+     "9.9", "Begäran om allmän handling – kvalitetsrapport och protokoll", [], [],
+     ["begaran-om-allman-handling", "media", "svar-kravs", "via-e-post"]),
+    ("Fastighets AB Kvarnen <drift@kvarnen.example>", "Ventilation hus B",
+     "Service av ventilationen i hus B görs 2027-02-20. Salarna B1–B4 kan inte användas den dagen.",
+     "9.9", "Information – service ventilation hus B", [], [],
+     ["lokaler", "arbetsmiljo", "endast-for-kannedom", "via-e-post"]),
+    ("Lina Berg <lina.b@example.se>", "Klagomål på skolskjutsen",
+     "Bussen har kommit 20 minuter för sent fyra gånger denna månad. Barnen står ute i kylan.",
+     "9.9", "Klagomål – skolskjuts", [], ["avsandare"],
+     ["klagomal", "skolskjuts", "vardnadshavare", "svar-kravs", "via-e-post"]),
+    ("Kommunen, socialtjänsten <soc@kommunen.example>", "Begäran om uppgifter",
+     "Socialtjänsten utreder ett ärende och begär uppgifter om en elevs närvaro och skolsituation.",
+     "3.3", "Begäran om uppgifter från socialtjänsten – elev", ["OSL 23:1"], ["beskrivning"],
+     ["socialtjansten", "behover-sekretessprovning", "svar-kravs", "via-e-post"]),
+    ("Facket <ombud@facket.example>", "MBL-förhandling",
+     "Vi begär förhandling om den planerade omorganisationen av fritidshemmet.",
+     "3.4", "Begäran om förhandling – omorganisation fritidshem", [], [],
+     ["fackforbund", "personal-och-anstallning", "fritidshem", "ihp-3-4-personal", "svar-kravs"]),
+    ("Förskolan Solen <solen@skolan.example>", "Tillbud på gården",
+     "Ett barn klämde fingret i grinden till gården. Förälder informerad. Grinden behöver lagas.",
+     "3.2", "Tillbudsrapport – förskolegård", ["OSL 23:1"], ["beskrivning"],
+     ["olycka-och-tillbud", "forskola", "arbetsmiljo", "rapport"]),
+    ("Skolverket <info@skolverket.example>", "Nya kursplaner",
+     "Information om ändrade kursplaner i grundskolan från hösten 2027.",
+     "3.1", "Information – ändrade kursplaner", [], [],
+     ["skolverket", "endast-for-kannedom", "ihp-3-1-undervisning", "via-e-post"]),
+]
+
+PDFER = [
+    ("Protokoll styrelsemöte 2027-01-20", "Protokoll – styrelsemöte januari", "3.4",
+     ["protokoll", "styrelsen", "styrelse-och-ledning"]),
+    ("Utredning kränkande behandling åk 4B. Elevens namn: Elsa Svensson. Åtgärder: samtal, rastvakt.",
+     "Utredning – kränkande behandling – åk 4B", "3.2", ["utredning", "krankande-behandling", "grundskola-4-6"]),
+    ("Kvalitetsrapport 2026. Måluppfyllelse, trygghet och studiero.", "Kvalitetsrapport 2026", "3.1",
+     ["kvalitet-och-uppfoljning", "rapport"]),
 ]
 
 
-def create_eml(text, message_id=None):
-    """Create a simple .eml message."""
-    if message_id is None:
-        message_id = f"<{uuid.uuid4()}@example.se>"
-    
-    msg = MIMEMultipart()
-    msg["From"] = "skickar@example.se"
-    msg["To"] = "mottagare@example.se"
-    msg["Subject"] = "Demo-mejl"
-    msg["Message-ID"] = message_id
-    
-    body = MIMEText(text, "plain", "utf-8")
-    msg.attach(body)
-    
-    return msg.as_bytes()
+def _eml(i, fran, amne, text):
+    m = EmailMessage()
+    m["From"], m["To"], m["Subject"] = fran, "arkiv@skolan.example", amne
+    m["Date"] = f"Mon, {1 + i:02d} Feb 2027 08:{10 + i:02d}:00 +0100"
+    m["Message-ID"] = f"<demo-{i}@example.se>"
+    m.set_content(text)
+    return m.as_bytes()
 
 
-def create_pdf(text, filename="doc.pdf"):
-    """Create a small PDF with pymupdf."""
+def _pdf(text):
     import pymupdf
-    doc = pymupdf.Document()
-    page = doc.new_page(width=595, height=842)
-    page.insert_text((50, 50), text, fontsize=12)
-    stream = io.BytesIO()
-    doc.save(stream)
-    stream.seek(0)
-    return stream.read()
+    d = pymupdf.open()
+    d.new_page().insert_textbox(pymupdf.Rect(50, 50, 545, 792), text, fontsize=11)
+    return d.tobytes()
 
 
-def main(output_dir=None):
-    if output_dir is None:
-        if len(sys.argv) < 2:
-            print("Usage: seed_demo.py <dir>")
-            sys.exit(1)
-        output_dir = sys.argv[1]
-    os.makedirs(output_dir, exist_ok=True)
-    
-    db_path = os.path.join(output_dir, "d.db")
-    obj_dir = os.path.join(output_dir, "obj")
-    os.makedirs(obj_dir, exist_ok=True)
-    
-    # Set environment variables
+def seed(katalog):
+    os.makedirs(katalog, exist_ok=True)
+    db_path = os.path.join(katalog, "d.db")
     os.environ["DIARIUM_DB"] = db_path
-    os.environ["DIARIUM_STORE"] = obj_dir
-    
-    # Initialize database
-    from diarium.db import init_db, connect
+    os.environ["DIARIUM_STORE"] = os.path.join(katalog, "obj")
+    from diarium.db import connect, init_db
+    from diarium.intake import ingest
+    from diarium.store import Store
+    from diarium import service as s
+
     conn = connect(db_path)
     init_db(conn)
-    
-    # Create users for each role
-    import hashlib
-    users = [
-        ("Admin Användare", "ADMIN", "admin-token", None),
-        ("Registrator", "REGISTRATOR", "registrator-token", None),
-        ("Beslutsfattare", "BESLUTSFATTARE", "beslutsfattare-token", "del-1"),
-        ("Revisor", "REVISOR", "revisor-token", None),
-    ]
-    
-    for namn, roll, token, delegation_ref in users:
-        token_hash = hashlib.sha256(token.encode()).hexdigest()
-        conn.execute(
-            "INSERT INTO anvandare (namn, roll, token_hash, delegation_ref, aktiv) "
-            "VALUES (?, ?, ?, ?, 1)",
-            (namn, roll, token_hash, delegation_ref)
-        )
+    store = Store(os.environ["DIARIUM_STORE"])
+    for namn, roll, kod, ref in ANVANDARE:
+        conn.execute("INSERT INTO anvandare (namn, roll, token_hash, delegation_ref, aktiv) VALUES (?, ?, ?, ?, 1)",
+                     (namn, roll, hashlib.sha256(kod.encode()).hexdigest(), ref))
     conn.commit()
-    
-    # Create store
-    from diarium.store import Store
-    store = Store(obj_dir)
-    
-    # Ingest synthetic handlingar
-    from diarium.intake import ingest
-    from diarium.service import klassa
-    
-    print(f"Ingesting {len(TEXTS)} handlingar...")
-    for i, text in enumerate(TEXTS):
-        # Create .eml
-        eml_data = create_eml(text)
-        handling_id = ingest(conn, store, eml_data, ursprungsnamn=f"mejl_{i}.eml", 
-                           mime="application/eml", aktor=("SYSTEM", None))
-        
-        # Classify
-        klassa(conn, handling_id, "inkommen_handling", "ALLMAN", "9.9",
-              "INKOMMEN", "", "skickar@example.se", "mottagare@example.se",
-              text[:80], [], [], "Demo", aktor=("SYSTEM", None))
-        
-        if i % 4 == 0:
-            print(f"  Ingested {i+1}/{len(TEXTS)}")
-    
-    conn.commit()
-    
-    # Create PDFs and ingest
-    print("Creating PDFs...")
-    for i in range(3):
-        pdf_data = create_pdf(f"PDF dokument {i}: {TEXTS[i]}")
-        handling_id = ingest(conn, store, pdf_data, ursprungsnamn=f"pdf_{i}.pdf",
-                           mime="application/pdf", aktor=("SYSTEM", None))
-        
-        klassa(conn, handling_id, "inkommen_handling", "ALLMAN", "9.9",
-              "INKOMMEN", "", "skickar@example.se", "mottagare@example.se",
-              f"PDF {i}", [], [], "Demo", aktor=("SYSTEM", None))
-    
-    conn.commit()
-    
-    # Create begäran
-    from diarium.service import begaran_skapa, maskning_foresla, tagg_foresla, rattelse_foresla
-    
-    print("Creating begäran...")
-    begaran_skapa(conn, text="TF begäran om allmän handling", kanal="MEJL", typ="TF")
-    begaran_skapa(conn, text="GDPR begäran om registerutdrag", kanal="MEJL", typ="GDPR")
-    
-    # Create maskning proposal
-    # First, get a fil_id from one of the PDFs
-    fil_row = conn.execute("SELECT id FROM fil LIMIT 1").fetchone()
-    if fil_row:
-        maskning_foresla(conn, fil_row[0], [
-            {"sida": 0, "x0": 50, "y0": 50, "x1": 200, "y1": 100, "lagrum": "OSL 23:1"}
-        ], aktor=("AI", None))
-    
-    # Create tag proposals
-    tagg_foresla(conn, "test-tag-1", "amne", "Test tagg 1", aktor=("AI", None))
-    tagg_foresla(conn, "test-tag-2", "amne", "Test tagg 2", aktor=("AI", None))
-    
-    # Create rättelse proposal
-    handling_row = conn.execute("SELECT id FROM handling LIMIT 1").fetchone()
-    if handling_row:
-        # Granska the handling first
-        from diarium.service import granska
-        granska(conn, [handling_row[0]], "Admin Användare")
-        rattelse_foresla(conn, handling_row[0], "beskrivning", "Rättad beskrivning",
-                       "Test rättelse", aktor=("AI", None))
-    
+
+    ids = []
+    for i, (fran, amne, text, proc, beskr, lagrum, falt, taggar) in enumerate(HANDLINGAR):
+        hid = ingest(conn, store, _eml(i, fran, amne, text), f"mejl_{i}.eml", "application/eml")
+        s.klassa(conn, hid, "inkommen_handling", "ALLMAN", proc, "INKOMMEN", "", fran,
+                 "arkiv@skolan.example", beskr, lagrum, falt, "Demo", aktor=("AI", None))
+        s.tagg_satt(conn, hid, taggar)
+        ids.append(hid)
+    for i, (text, beskr, proc, taggar) in enumerate(PDFER):
+        hid = ingest(conn, store, _pdf(text), f"dokument_{i}.pdf", "application/pdf")
+        lagrum, falt = (["OSL 23:2"], ["beskrivning"]) if "Utredning" in beskr else ([], [])
+        s.klassa(conn, hid, "inkommen_handling", "ALLMAN", proc, "UPPRATTAD", "2027-02-10", "Skolan",
+                 "", beskr, lagrum, falt, "Demo", aktor=("AI", None))
+        s.tagg_satt(conn, hid, taggar)
+        ids.append(hid)
+
+    # Hälften granskade, så att Idag visar båda lägena.
+    s.granska(conn, ids[1::2], "Rita Registrator")
+
+    s.begaran_skapa(conn, kalla_handling_id=ids[5], text=HANDLINGAR[5][2], kanal="MEJL", typ="TF")
+    s.begaran_skapa(conn, text="Jag vill ha ett registerutdrag med alla uppgifter ni har om mig.",
+                    kanal="MEJL", typ="GDPR")
+
+    utredning = conn.execute("SELECT id FROM fil WHERE ursprungsnamn = 'dokument_1.pdf'").fetchone()[0]
+    s.maskning_foresla(conn, utredning, [{"sida": 0, "x0": 50, "y0": 60, "x1": 400, "y1": 80,
+                                          "lagrum": "OSL 23:2"}])
+    s.tagg_foresla(conn, "Simundervisning", "amne", "Flera handlingar om simskola saknar ämnestagg.")
+    s.tagg_foresla(conn, "Läxhjälp", "amne", "Återkommande frågor om läxhjälp.")
+    # Ärenden: anmälan + utredning, och frånvaron (för rättelseflödet på ärendesidan).
+    a1 = s.arende_skapa(conn, "Kränkande behandling – åk 4B", process_kod="3.2")
+    for hid in (ids[0], ids[13]):
+        s.handling_koppla(conn, hid, a1)
+    a2 = s.arende_skapa(conn, "Frånvaro – åk 8", process_kod="3.1")
+    s.handling_koppla(conn, ids[3], a2)
+    s.rattelse_foresla(conn, ids[3], "beskrivning", "Frånvaroanmälan – elev åk 8",
+                       "Årskursen ska anges som elev åk 8 enligt mönstret.", aktor=("AI", None))
     conn.commit()
     conn.close()
-    
-    # Print tokens
-    print("\nDemo data seeded successfully!")
-    print(f"Database: {db_path}")
-    print(f"Object store: {obj_dir}")
-    print("\nUser tokens:")
-    for namn, roll, token, _ in users:
-        print(f"  {roll}: {namn} -> {token}")
+    return db_path
+
+
+def main(katalog=None):
+    katalog = katalog or (sys.argv[1] if len(sys.argv) > 1 else None)
+    if not katalog:
+        print("Användning: seed_demo.py <katalog>")
+        return 1
+    print("Databas:", seed(katalog))
+    for namn, roll, kod, _ in ANVANDARE:
+        print(f"  {roll}: namn={namn!r} kod={kod}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

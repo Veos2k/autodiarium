@@ -1,157 +1,172 @@
-"""Test UI flows for each role (WP5a item 2).
+"""Gate (senior): UI-flöden så som webbläsaren och htmx faktiskt skickar dem.
 
-Logs in as each role, visits all nav pages, and submits all forms.
-Uses the seed_demo function to create a test database.
+Ingen Bearer, ingen JS. Emulatorn gör det htmx gör: skickar formulärets fält
+(urlencoded) plus hx-include, med hx-headers och X-CSRF från cookien.
+Rör inte denna fil – gör UI:t rätt i stället.
 """
-import pytest
-import hashlib
-import sqlite3
-import tempfile
+import json
 import os
-import re
+import sqlite3
 import sys
 
-# Add tests directory to path so we can import seed_demo
-sys.path.insert(0, os.path.join(os.path.dirname(__file__)))
+import pytest
+from bs4 import BeautifulSoup
+from fastapi.testclient import TestClient
+
+sys.path.insert(0, os.path.dirname(__file__))
+from seed_demo import ANVANDARE, seed  # noqa: E402
+
+KOD = {roll: (namn, kod) for namn, roll, kod, _ in ANVANDARE}
 
 
 @pytest.fixture
-def test_env(tmp_path):
-    """Create a seeded test environment."""
-    from seed_demo import main as seed_main
-    
-    # Redirect stdout to suppress seed output
-    import io
-    old_stdout = sys.stdout
-    sys.stdout = io.StringIO()
-    
-    seed_main(str(tmp_path))
-    
-    sys.stdout = old_stdout
-    
-    # Return the db path
-    yield str(tmp_path / "d.db")
-
-
-@pytest.fixture
-def client(test_env):
-    from fastapi.testclient import TestClient
+def env(tmp_path):
+    db = seed(str(tmp_path))
     from diarium.api import app
-    return TestClient(app)
+    return TestClient(app), db
 
 
-def login(client, namn, token):
-    """Log in and return the response."""
-    resp = client.post("/inlogg", data={"namn": namn, "token": token}, follow_redirects=False)
-    return resp
+def logga_in(client, roll):
+    namn, kod = KOD[roll]
+    r = client.post("/inlogg", data={"namn": namn, "token": kod}, follow_redirects=False)
+    assert r.status_code == 303, r.text
+    return client
 
 
-def get_csrf(resp):
-    """Get CSRF token from response cookies."""
-    return resp.cookies.get("csrf", "")
+def falt(el):
+    """Namn/värde för inputs i el, som en användare fyllt i: alla rutor ikryssade, tomma textfält ifyllda."""
+    data = []
+    for i in el.find_all(["input", "textarea", "select"]):
+        n = i.get("name")
+        if not n or i.get("type") == "submit":
+            continue
+        if i.get("type") in ("checkbox", "radio"):
+            data.append((n, i.get("value", "on")))
+        elif i.name == "select":
+            opt = i.find("option")
+            data.append((n, opt.get("value", opt.text) if opt else ""))
+        else:
+            data.append((n, i.get("value") or i.text or "Test av flöde"))
+    return data
 
 
-def test_admin_flows(client, test_env):
-    """Test ADMIN role flows."""
-    # Log in
-    resp = login(client, "Admin Användare", "admin-token")
-    assert resp.status_code == 303
-    
-    # Get CSRF
-    csrf = get_csrf(resp)
-    assert csrf, "No CSRF cookie"
-    
-    # Visit nav pages
-    resp = client.get("/")
-    assert resp.status_code == 200
-    
-    # Check that we can access decision page
-    resp = client.get("/beslut")
-    assert resp.status_code == 200
-    
-    # Check that we can access search
-    resp = client.get("/sok")
-    assert resp.status_code == 200
+def htmx_post(client, sida_html, el):
+    soup = el if el.name == "form" else (el.find_parent("form") or el)
+    data = falt(soup) if soup.name == "form" else []
+    inc = el.get("hx-include")
+    if inc:
+        target = BeautifulSoup(sida_html, "html.parser").select_one(inc)
+        if target is not None:
+            data += falt(target) if target.name != "input" else [(target.get("name"), target.get("value") or "")]
+    headers = json.loads(el.get("hx-headers") or "{}")
+    headers.update({"HX-Request": "true", "X-CSRF": client.cookies.get("csrf")})
+    headers.setdefault("Content-Type", "application/x-www-form-urlencoded")
+    from urllib.parse import urlencode
+    return client.post(el["hx-post"], content=urlencode(data), headers=headers, follow_redirects=False)
 
 
-def test_registrator_flows(client, test_env):
-    """Test REGISTRATOR role flows."""
-    # Log in
-    resp = login(client, "Registrator", "registrator-token")
-    assert resp.status_code == 303
-    
-    # Get CSRF
-    csrf = get_csrf(resp)
-    assert csrf, "No CSRF cookie"
-    
-    # Visit nav pages
-    resp = client.get("/")
-    assert resp.status_code == 200
-    
-    # Check that we can access search
-    resp = client.get("/sok")
-    assert resp.status_code == 200
+def hx_element(html):
+    return [e for e in BeautifulSoup(html, "html.parser").find_all(attrs={"hx-post": True})]
 
 
-def test_beslutsfattare_flows(client, test_env):
-    """Test BESLUTSFATTARE role flows."""
-    # Log in
-    resp = login(client, "Beslutsfattare", "beslutsfattare-token")
-    assert resp.status_code == 303
-    
-    # Get CSRF
-    csrf = get_csrf(resp)
-    assert csrf, "No CSRF cookie"
-    
-    # Visit nav pages
-    resp = client.get("/")
-    assert resp.status_code == 200
-    
-    # Check that we can access decision page
-    resp = client.get("/beslut")
-    assert resp.status_code == 200
-    
-    # Check that we can access search
-    resp = client.get("/sok")
-    assert resp.status_code == 200
+def rader(db, sql):
+    c = sqlite3.connect(db)
+    try:
+        return c.execute(sql).fetchone()[0]
+    finally:
+        c.close()
 
 
-def test_revisor_flows(client, test_env):
-    """Test REVISOR role flows."""
-    # Log in
-    resp = login(client, "Revisor", "revisor-token")
-    assert resp.status_code == 303
-    
-    # Get CSRF
-    csrf = get_csrf(resp)
-    assert csrf, "No CSRF cookie"
-    
-    # Visit nav pages
-    resp = client.get("/")
-    assert resp.status_code == 200
-    
-    # Check that revisor can access verifiera endpoint
-    resp = client.get("/api/logg/verifiera", headers={"Authorization": "Bearer revisor-token"})
-    assert resp.status_code == 200
+@pytest.mark.parametrize("roll", ["ADMIN", "BESLUTSFATTARE", "REVISOR"])
+def test_nav_sidor_ger_200(env, roll):
+    client, _ = env
+    logga_in(client, roll)
+    start = client.get("/", follow_redirects=False)
+    assert start.status_code == 200
+    nav = BeautifulSoup(start.text, "html.parser").select("nav a[href]")
+    hrefs = [a["href"] for a in nav if a["href"] != "/loggut"]
+    assert "/hjalp" in hrefs, "Hjälp ska finnas i menyn"
+    for h in hrefs:
+        r = client.get(h, follow_redirects=False)
+        assert r.status_code in (200, 403), (roll, h, r.status_code)
 
 
-def test_unauthorized_access(client, test_env):
-    """Test that unauthorized access is denied."""
-    # Try to access /beslut without login
-    resp = client.get("/beslut", follow_redirects=False)
-    assert resp.status_code == 303  # Redirect to login
+def test_registrator_granskar_fran_idag(env):
+    client, db = env
+    logga_in(client, "ADMIN")
+    sida = client.get("/", follow_redirects=False).text
+    knappar = [e for e in hx_element(sida) if e["hx-post"] == "/api/granska"]
+    assert knappar, "Granska-knapp saknas på Idag"
+    fore = rader(db, "SELECT COUNT(*) FROM handling WHERE granskad_av IS NULL")
+    assert fore > 0
+    r = htmx_post(client, sida, knappar[0])
+    assert r.status_code == 200, (r.status_code, r.text[:300])
+    assert rader(db, "SELECT COUNT(*) FROM handling WHERE granskad_av IS NULL") == 0
 
 
-def test_csrf_protection(client, test_env):
-    """Test that CSRF protection works."""
-    # Log in
-    resp = login(client, "Admin Användare", "admin-token")
-    assert resp.status_code == 303
-    
-    # Get CSRF
-    csrf = get_csrf(resp)
-    
-    # Try to POST without CSRF
-    resp = client.post("/api/sok", json={"q": "test"})
-    # Should fail with 403 or 401
-    assert resp.status_code in (401, 403)
+def test_rattelse_godkanns_fran_arendesidan(env):
+    client, db = env
+    logga_in(client, "ADMIN")
+    hid = rader(db, "SELECT handling_id FROM rattelse LIMIT 1")
+    aid = rader(db, f"SELECT arende_id FROM handling WHERE id = {hid}")
+    assert aid, "handlingen med rättelseförslag ska ligga i ett ärende"
+    sida = client.get(f"/arenden/{aid}", follow_redirects=False)
+    assert sida.status_code == 200
+    knappar = [e for e in hx_element(sida.text) if "/rattelser/" in e["hx-post"]]
+    assert knappar, "Rättelseförslaget ska kunna godkännas på ärendesidan"
+    r = htmx_post(client, sida.text, knappar[0])
+    assert r.status_code == 200, (r.status_code, r.text[:300])
+    assert rader(db, f"SELECT beskrivning FROM handling WHERE id = {hid}") == "Frånvaroanmälan – elev åk 8"
+
+
+def test_alla_hx_post_fungerar_for_ratt_roll(env):
+    """Varje hx-post på varje sida ska ge 200 för en roll som får se sidan och knappen (ingen 4xx/5xx)."""
+    client, _ = env
+    for roll in ("ADMIN", "BESLUTSFATTARE"):
+        client.cookies.clear()
+        logga_in(client, roll)
+        for sida_url in ("/", "/sok", "/beslut"):
+            sida = client.get(sida_url, follow_redirects=False).text
+            for el in hx_element(sida):
+                r = htmx_post(client, sida, el)
+                assert r.status_code < 400 or r.status_code == 409, (roll, sida_url, el["hx-post"], r.status_code, r.text[:200])
+
+
+def test_revisor_ser_inget_handlingsinnehall(env):
+    client, _ = env
+    logga_in(client, "REVISOR")
+    for url in ("/", "/sok?q=kränkande", "/beslut"):
+        r = client.get(url, follow_redirects=False)
+        assert "kränkande" not in r.text.lower() or r.status_code == 403, url
+
+
+def test_admin_kan_inte_godkanna_maskning(env):
+    client, db = env
+    logga_in(client, "ADMIN")
+    mid = rader(db, "SELECT id FROM maskning LIMIT 1")
+    r = client.post(f"/api/maskningar/{mid}/godkann", headers={"X-CSRF": client.cookies.get("csrf"),
+                                                              "X-Step-Up": "Bearer admin-token"})
+    assert r.status_code == 403
+
+
+def test_okand_roll_nekas(env):
+    """Bara rollerna ADMIN, BESLUTSFATTARE och REVISOR finns (designdokumentet)."""
+    client, db = env
+    c = sqlite3.connect(db)
+    with pytest.raises(sqlite3.IntegrityError):
+        c.execute("INSERT INTO anvandare (namn, roll, token_hash, aktiv) VALUES ('X', 'REGISTRATOR', 'x', 1)")
+    c.close()
+
+
+def test_beslutsfattare_granskar_ocksa(env):
+    client, db = env
+    logga_in(client, "BESLUTSFATTARE")
+    sida = client.get("/", follow_redirects=False).text
+    knapp = [e for e in hx_element(sida) if e["hx-post"] == "/api/granska"][0]
+    assert htmx_post(client, sida, knapp).status_code == 200
+
+
+def test_inloggning_pa_svenska(env):
+    client, _ = env
+    html = client.get("/inlogg").text
+    assert "Inloggningskod" in html and ">Token<" not in html
