@@ -239,6 +239,8 @@ def init_db(conn):
             NEW.harledd_fran IS OLD.harledd_fran AND
             NEW.skapad_at IS OLD.skapad_at AND
             NEW.ocr_konfidens IS OLD.ocr_konfidens AND
+            NEW.extraherad_text IS NULL AND
+            NEW.ursprungsnamn IS NULL AND
             EXISTS (
                 SELECT 1 FROM handling h
                 WHERE h.id = OLD.handling_id AND h.gallrad_at IS NOT NULL
