@@ -19,7 +19,31 @@ def get_llm_url():
     return os.environ.get("LOCAL_LLM_URL", "http://127.0.0.1:8080")
 
 
-async def ask_llm(prompt, system_prompt=None):
+def klassa_schema(lagrum, processer):
+    """JSON-schema med enums från serverns resurser; llama.cpp tvingar formen via grammatik."""
+    s = lambda *v: {"type": "string", "enum": list(v)}
+    return {
+        "type": "object",
+        "properties": {
+            "avsikt": s("inkommen_handling", "tf_begaran", "gdpr_begaran", "ej_allman"),
+            "allman_status": s("ALLMAN", "RINGA_BETYDELSE", "EJ_ALLMAN", "FORE_2027"),
+            "process_kod": s(*processer),
+            "riktning": s("INKOMMEN", "UPPRATTAD"),
+            "datum": {"type": "string"},
+            "avsandare": {"type": "string"},
+            "mottagare": {"type": "string"},
+            "beskrivning": {"type": "string", "maxLength": 80},
+            "sekretess_lagrum": {"type": "array", "items": s(*lagrum)},
+            "sekretess_falt": {"type": "array", "items": s("avsandare", "mottagare", "beskrivning")},
+            "motivering": {"type": "string"},
+            "larm": {"anyOf": [s("krankning", "hot", "vald", "oro", "skyddad_identitet"), {"type": "null"}]},
+        },
+        "required": ["avsikt", "allman_status", "process_kod", "riktning", "datum", "avsandare",
+                     "mottagare", "beskrivning", "sekretess_lagrum", "sekretess_falt", "motivering", "larm"],
+    }
+
+
+async def ask_llm(prompt, system_prompt=None, schema=None):
     """Ask the local LLM via OpenAI-compatible API."""
     import httpx
     url = get_llm_url()
@@ -34,7 +58,8 @@ async def ask_llm(prompt, system_prompt=None):
         "model": "local",
         "messages": messages,
         "temperature": 0,
-        "response_format": {"type": "json_object"}
+        "response_format": ({"type": "json_schema", "json_schema": {"name": "klassa", "schema": schema}}
+                            if schema else {"type": "json_object"})
     }
 
     async with httpx.AsyncClient(timeout=300) as client:
@@ -79,6 +104,11 @@ async def process_inkorg_once(token, llm_func=None):
             except Exception as e:
                 print(f"Failed to read ihp: {e}")
                 ihp_text = ""
+
+            if llm_func is ask_llm:
+                import functools
+                llm_func = functools.partial(ask_llm, schema=klassa_schema(
+                    list(json.loads(sekretess_text or "{}")), list(json.loads(ihp_text or "{}"))))
 
             system_prompt = f"""# Diarium AI Agent
 
@@ -164,7 +194,8 @@ larm är null eller en av: krankning, hot, vald, oro, skyddad_identitet."""
                     "mottagare": klassa_result.get("mottagare", ""),
                     "beskrivning": klassa_result.get("beskrivning", ""),
                     "sekretess_lagrum": klassa_result.get("sekretess_lagrum", []),
-                    "sekretess_falt": klassa_result.get("sekretess_falt", [])
+                    "sekretess_falt": klassa_result.get("sekretess_falt", []),
+                    "motivering": klassa_result.get("motivering", ""),
                 }
 
                 try:

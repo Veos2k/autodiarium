@@ -476,3 +476,14 @@ def test_fil_update_null_harledd_fran(db):
     # Försök att uppdatera mime (ska nekas)
     with pytest.raises(sqlite3.IntegrityError, match="append-only"):
         db.execute("UPDATE fil SET mime = 'x' WHERE id = 1")
+
+
+def test_eml_date_header_rfc2822_is_inkom_at(tmp_path):
+    from diarium.db import connect
+    from diarium.intake import ingest
+    from diarium.store import Store
+    conn = connect(":memory:")
+    eml = b"From: a@b.se\nDate: Thu, 11 Feb 2027 08:14:00 +0100\nMessage-ID: <x@y>\n\nhej\n"
+    hid = ingest(conn, Store(str(tmp_path)), eml, "a.eml", "application/eml")
+    row = conn.execute("SELECT inkom_at, datum_osaker FROM handling WHERE id=?", (hid,)).fetchone()
+    assert row[0].startswith("2027-02-11T08:14:00") and row[1] == 0

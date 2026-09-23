@@ -58,6 +58,8 @@ def validate_beskrivning(beskrivning, handling=None):
         except (json.JSONDecodeError, AttributeError):
             pass
         for f in sekretess_falt:
+            if f == "beskrivning":  # döljs själv i v_diarium; jämför inte med sig själv
+                continue
             val = getattr(handling, f, None)
             if val:
                 # Kontrollera om värdet eller namn-ord (>=3 chars) förekommer

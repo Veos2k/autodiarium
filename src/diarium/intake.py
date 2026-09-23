@@ -1,5 +1,6 @@
 """Intake: mottag bytes/.eml -> filer + oklassificerad handling i inkorg."""
 import email
+import email.utils
 import email.policy
 import io
 import os
@@ -37,9 +38,9 @@ def ingest(conn, store, data, ursprungsnamn="handling.eml", mime="application/em
         date_hdr = msg.get("Date")
         if date_hdr:
             try:
-                # Parse RFC 2822 date
-                inkom_at = datetime.fromisoformat(date_hdr).isoformat()
-            except ValueError:
+                # RFC 2822 (fromisoformat klarar inte mejldatum)
+                inkom_at = email.utils.parsedate_to_datetime(str(date_hdr)).isoformat()
+            except (ValueError, TypeError):
                 inkom_at = datetime.now(timezone.utc).isoformat()
                 datum_osaker = 1
         else:
