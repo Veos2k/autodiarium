@@ -1,0 +1,280 @@
+"""SQLite schema, triggers och hashkedja för audit_logg.
+
+ponytail: sqlite via stdlib sqlite3. Flytta till PostgreSQL när >1
+simultan skribent eller >100k dokument.
+"""
+import sqlite3
+import json
+import hashlib
+import time
+
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS installning (
+    nyckel TEXT PRIMARY KEY,
+    varde TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS arende (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    arende_nr TEXT UNIQUE NOT NULL,
+    rubrik TEXT NOT NULL,
+    typ TEXT NOT NULL DEFAULT 'ARENDE',
+    process_kod TEXT,
+    status TEXT NOT NULL DEFAULT 'OPPEN',
+    oppnad_at TEXT NOT NULL,
+    avslutad_at TEXT,
+    sekretess_lagrum TEXT,
+    bevaras_till TEXT
+);
+
+CREATE TABLE IF NOT EXISTS handling (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    arende_id INTEGER REFERENCES arende(id),
+    lopnr TEXT,
+    riktning TEXT,
+    allman_status TEXT NOT NULL DEFAULT 'ALLMAN',
+    inkom_at TEXT,
+    upprattad_at TEXT,
+    kanal TEXT,
+    avsandare TEXT,
+    mottagare TEXT,
+    beskrivning TEXT,
+    sekretess_lagrum TEXT,
+    sekretess_falt TEXT,
+    process_kod TEXT,
+    kalla_ref TEXT,
+    granskad_av TEXT,
+    granskad_at TEXT,
+    bevaras_till TEXT,
+    gallrad_at TEXT,
+    fts TEXT,
+    embedding TEXT
+);
+
+CREATE TABLE IF NOT EXISTS fil (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    handling_id INTEGER REFERENCES handling(id),
+    sha256 TEXT UNIQUE NOT NULL,
+    mime TEXT,
+    storlek INTEGER,
+    ursprungsnamn TEXT,
+    roll TEXT NOT NULL DEFAULT 'ORIGINAL',
+    harledd_fran INTEGER REFERENCES fil(id),
+    extraherad_text TEXT,
+    ocr_konfidens REAL,
+    skapad_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS process (
+    kod TEXT PRIMARY KEY,
+    namn TEXT NOT NULL,
+    hantering TEXT NOT NULL,
+    sekretess_standard TEXT,
+    bevarandetid_ar INTEGER,
+    forfattningskrav TEXT,
+    gallringsbeslut_ref TEXT
+);
+
+CREATE TABLE IF NOT EXISTS begaran (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    arende_id INTEGER REFERENCES arende(id),
+    mottagen_at TEXT NOT NULL,
+    kanal TEXT,
+    begaran_text TEXT,
+    sokande_kontakt TEXT,
+    onskad_form TEXT,
+    tidsmal_at TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'NY',
+    expedierad_at TEXT,
+    avgift_kr REAL,
+    identitet_verifierad INTEGER DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS beslut (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    arende_id INTEGER REFERENCES arende(id),
+    typ TEXT NOT NULL,
+    omfattning TEXT,
+    lagrum TEXT,
+    motivering TEXT,
+    beslutsfattare TEXT NOT NULL,
+    webauthn_assertion TEXT,
+    beslutat_at TEXT NOT NULL,
+    dokument_fil_id INTEGER REFERENCES fil(id)
+);
+
+CREATE TABLE IF NOT EXISTS maskning (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    fil_id INTEGER REFERENCES fil(id),
+    sida INTEGER,
+    x0 REAL, y0 REAL, x1 REAL, y1 REAL,
+    lagrum TEXT,
+    kalla TEXT NOT NULL DEFAULT 'AI',
+    status TEXT NOT NULL DEFAULT 'FORSLAG',
+    beslut_id INTEGER REFERENCES beslut(id)
+);
+
+CREATE TABLE IF NOT EXISTS anvandare (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    namn TEXT NOT NULL,
+    epost TEXT,
+    roll TEXT NOT NULL,
+    passkeys TEXT,
+    aktiv INTEGER NOT NULL DEFAULT 1,
+    delegation_ref TEXT
+);
+
+CREATE TABLE IF NOT EXISTS audit_logg (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts TEXT NOT NULL,
+    aktor_typ TEXT NOT NULL,
+    aktor_id TEXT,
+    kanal TEXT,
+    atgard TEXT NOT NULL,
+    tabell TEXT,
+    rad_id TEXT,
+    fore TEXT,
+    efter TEXT,
+    orsak TEXT,
+    modell TEXT,
+    manual_version TEXT,
+    prev_hash TEXT,
+    hash TEXT NOT NULL
+);
+
+-- v_diarium: maskar sekretessfält
+CREATE VIEW IF NOT EXISTS v_diarium AS
+SELECT
+    h.id,
+    h.lopnr,
+    h.riktning,
+    h.allman_status,
+    CASE WHEN h.inkom_at IS NOT NULL THEN h.inkom_at ELSE h.upprattad_at END AS datum,
+    h.kanal,
+    CASE
+        WHEN EXISTS (SELECT 1 FROM (SELECT json_each.value AS f FROM handling, json_each(json_extract(h.sekretess_falt, '$')) WHERE h.sekretess_falt IS NOT NULL) sub WHERE sub.f = 'avsandare')
+        THEN '[sekretess]'
+        ELSE COALESCE(h.avsandare, '')
+    END AS avsandare,
+    h.beskrivning,
+    h.sekretess_lagrum,
+    h.granskad_av
+FROM handling h;
+"""
+
+
+def init_db(conn):
+    """Skapa schema och triggers."""
+    conn.executescript(SCHEMA)
+    # Trigger: förbjuda UPDATE på audit_logg
+    conn.execute("""
+        CREATE TRIGGER IF NOT EXISTS tg_audit_no_update
+        BEFORE UPDATE ON audit_logg
+        BEGIN
+            SELECT RAISE(ABORT, 'audit_logg är append-only');
+        END;
+    """)
+    # Trigger: förbjuda DELETE på audit_logg
+    conn.execute("""
+        CREATE TRIGGER IF NOT EXISTS tg_audit_no_delete
+        BEFORE DELETE ON audit_logg
+        BEGIN
+            SELECT RAISE(ABORT, 'audit_logg är append-only');
+        END;
+    """)
+    # Trigger: förbjuda UPDATE på fil
+    conn.execute("""
+        CREATE TRIGGER IF NOT EXISTS tg_fil_no_update
+        BEFORE UPDATE ON fil
+        BEGIN
+            SELECT RAISE(ABORT, 'fil är append-only');
+        END;
+    """)
+    # Trigger: förbjuda DELETE på fil
+    conn.execute("""
+        CREATE TRIGGER IF NOT EXISTS tg_fil_no_delete
+        BEFORE DELETE ON fil
+        BEGIN
+            SELECT RAISE(ABORT, 'fil är append-only');
+        END;
+    """)
+    conn.commit()
+
+
+def get_last_hash(conn):
+    """Hämta senaste hashen i kedjan."""
+    row = conn.execute(
+        "SELECT hash FROM audit_logg ORDER BY id DESC LIMIT 1"
+    ).fetchone()
+    return row[0] if row else None
+
+
+def logg(conn, aktor_typ, atgard, tabell=None, rad_id=None,
+         fore=None, efter=None, orsak=None, kanal=None,
+         aktor_id=None, modell=None, manual_version=None):
+    """Lägg till en rad i audit_logg med hashkedja."""
+    prev = get_last_hash(conn)
+    rad = {
+        "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "aktor_typ": aktor_typ,
+        "aktor_id": aktor_id,
+        "kanal": kanal,
+        "atgard": atgard,
+        "tabell": tabell,
+        "rad_id": str(rad_id) if rad_id is not None else None,
+        "fore": fore,
+        "efter": efter,
+        "orsak": orsak,
+        "modell": modell,
+        "manual_version": manual_version,
+        "prev_hash": prev,
+    }
+    # Hash beräknas på raden + prev_hash
+    payload = json.dumps(rad, sort_keys=True, ensure_ascii=False)
+    h = hashlib.sha256(((prev or "") + payload).encode("utf-8")).hexdigest()
+    rad["hash"] = h
+    conn.execute("""
+        INSERT INTO audit_logg (ts, aktor_typ, aktor_id, kanal, atgard,
+            tabell, rad_id, fore, efter, orsak, modell, manual_version,
+            prev_hash, hash)
+        VALUES (:ts, :aktor_typ, :aktor_id, :kanal, :atgard, :tabell,
+            :rad_id, :fore, :efter, :orsak, :modell, :manual_version,
+            :prev_hash, :hash)
+    """, rad)
+    conn.commit()
+    return rad
+
+
+def verifiera_kedja(conn):
+    """Verifiera hashkedjan i audit_logg. Returnerar (ok, brott)."""
+    rows = conn.execute(
+        "SELECT id, prev_hash, hash FROM audit_logg ORDER BY id ASC"
+    ).fetchall()
+    prev = None
+    brott = []
+    for row in rows:
+        rid, stored_prev, stored_hash = row
+        # Uppbygga rad för hash-beräkning
+        full = conn.execute(
+            "SELECT ts, aktor_typ, aktor_id, kanal, atgard, tabell, rad_id, "
+            "fore, efter, orsak, modell, manual_version FROM audit_logg "
+            "WHERE id = ?", (rid,)
+        ).fetchone()
+        if full is None:
+            continue
+        rad = {
+            "ts": full[0], "aktor_typ": full[1], "aktor_id": full[2],
+            "kanal": full[3], "atgard": full[4], "tabell": full[5],
+            "rad_id": full[6], "fore": full[7], "efter": full[8],
+            "orsak": full[9], "modell": full[10], "manual_version": full[11],
+            "prev_hash": stored_prev,
+        }
+        payload = json.dumps(rad, sort_keys=True, ensure_ascii=False)
+        expected = hashlib.sha256(((stored_prev or "") + payload).encode("utf-8")).hexdigest()
+        if stored_prev != prev:
+            brott.append(f"rad {rid}: prev_hash mismatch")
+        if expected != stored_hash:
+            brott.append(f"rad {rid}: hash mismatch")
+        prev = stored_hash
+    return (len(brott) == 0, brott)
