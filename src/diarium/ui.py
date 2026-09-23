@@ -239,12 +239,13 @@ def register_ui_routes(app):
 
     @app.get("/hjalp")
     async def hjalp_index(request: Request):
-        # Public page, no login required
+        # Publik sida: utan inloggning visas bara externa.
         import os
         from .katalog import CONTENT_DIR
-        
+        inloggad = get_user(request) is not None
+
         sections = []
-        for mapp in ["handbok", "externa", "dokument"]:
+        for mapp in (["handbok", "externa", "dokument"] if inloggad else ["externa"]):
             mapp_path = os.path.join(CONTENT_DIR, mapp)
             if os.path.exists(mapp_path):
                 files = sorted(os.listdir(mapp_path))
@@ -264,7 +265,7 @@ def register_ui_routes(app):
         
         # Add onboarding
         onboarding_path = os.path.join(CONTENT_DIR, "onboarding.md")
-        if os.path.exists(onboarding_path):
+        if inloggad and os.path.exists(onboarding_path):
             with open(onboarding_path, 'r') as fh:
                 content = fh.read()
             heading = "Onboarding"

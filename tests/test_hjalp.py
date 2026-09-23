@@ -127,46 +127,51 @@ def test_dokument_frontmatter():
 
 
 def test_hjalp_index_links_work(test_client):
-    """All links on /hjalp return 200."""
-    import subprocess
-    import tempfile
-    import sqlite3
-    
-    # Start the server
-    
-    # Get the index
-    resp = test_client.get("/hjalp")
-    assert resp.status_code == 200
-    
-    # Extract all /hjalp/ links
+    """Inloggad: varje länk på /hjalp ger 200 utan omdirigering."""
     import re
-    links = re.findall(r'href="/hjalp/([^"]+)"', resp.text)
-    assert len(links) > 0, "No links found on /hjalp"
-    
+    test_client.cookies.set("token", "testadmin")
+    resp = test_client.get("/hjalp", follow_redirects=False)
+    assert resp.status_code == 200
+    links = re.findall(r'href="(/hjalp/[^"]+)"', resp.text)
+    mappar = {l.split("/")[2] for l in links}
+    assert mappar == {"handbok", "externa", "dokument", "onboarding"}, mappar
     for link in links:
-        resp = test_client.get(f"/hjalp/{link}")
-        assert resp.status_code == 200, f"Link /hjalp/{link} returned {resp.status_code}"
+        r = test_client.get(link, follow_redirects=False)
+        assert r.status_code == 200, f"{link}: {r.status_code}"
+
 
 def test_hjalp_login_required(test_client):
-    """Non-externa help pages require login."""
-    
-    # Without login, handbok should redirect
-    resp = test_client.get("/hjalp/handbok/_exempel", follow_redirects=False)
-    assert resp.status_code == 303, f"Expected 303, got {resp.status_code}"
-    assert "location" in resp.headers and resp.headers["location"] == "/inlogg", f"Should redirect to /inlogg, got: {resp.headers}"
+    resp = test_client.get("/hjalp/handbok/admin", follow_redirects=False)
+    assert resp.status_code == 303
+    assert resp.headers["location"] == "/inlogg"
+
+
+def test_hjalp_index_anonym_bara_externa(test_client):
+    resp = test_client.get("/hjalp", follow_redirects=False)
+    assert resp.status_code == 200
+    assert "/hjalp/externa/begara_handlingar" in resp.text
+    assert "/hjalp/handbok/" not in resp.text
+
 
 def test_hjalp_externa_public(test_client):
-    """Externa help pages are public."""
-    
-    # Without login, externa should work
-    resp = test_client.get("/hjalp/externa/_exempel")
-    assert resp.status_code == 200, f"Expected 200, got {resp.status_code}"
+    resp = test_client.get("/hjalp/externa/begara_handlingar", follow_redirects=False)
+    assert resp.status_code == 200
+    assert "anonym" in resp.text
+
 
 def test_hjalp_invalid_mapp(test_client):
-    """Invalid mapp returns 404."""
-    
-    resp = test_client.get("/hjalp/invalid/_exempel")
-    assert resp.status_code == 404, f"Expected 404, got {resp.status_code}"
+    test_client.cookies.set("token", "testadmin")
+    assert test_client.get("/hjalp/invalid/admin", follow_redirects=False).status_code == 404
+    assert test_client.get("/hjalp/handbok/..%2Fapi", follow_redirects=False).status_code == 404
+
+
+def test_mcp_hjalp_resurs():
+    from diarium.mcp_server import manual_hjalp
+    assert manual_hjalp("handbok", "admin").startswith("# ")
+    import pytest
+    with pytest.raises(ValueError):
+        manual_hjalp("uppdrag", "larm")
+
 
 def test_markdown_lt_once():
     """a < b renders as a &lt; b once."""

@@ -1,3 +1,0 @@
-# Exempel
-
-Platshållare.

@@ -190,10 +190,12 @@ def manual_hjalp(mapp: str, namn: str):
     if not re.match(r'^[a-z0-9_]+$', namn):
         raise ValueError(f"ogiltigt namn: {namn}")
     
+    if mapp not in {"handbok", "externa", "dokument", "onboarding"}:
+        raise ValueError(f"ogiltig mapp: {mapp}")
     if mapp == "onboarding":
-        full_path = os.path.join(CONTENT_DIR, namn)
+        full_path = os.path.join(CONTENT_DIR, f"{namn}.md")
     else:
-        full_path = os.path.join(CONTENT_DIR, mapp, namn)
+        full_path = os.path.join(CONTENT_DIR, mapp, f"{namn}.md")
     
     if not os.path.exists(full_path):
         raise ValueError(f"hjälp-sida finns inte: {mapp}/{namn}")
