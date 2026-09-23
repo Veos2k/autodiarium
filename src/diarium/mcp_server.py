@@ -262,19 +262,20 @@ def tool_handling_klassa(id: int, avsikt: str, allman_status: str,
                          avsandare: str, mottagare: str, beskrivning: str,
                          sekretess_lagrum: list = None,
                          sekretess_falt: list = None,
-                         motivering: str = None) -> dict:
+                         motivering: str = None, larm: str = None) -> dict:
     """Ordna en handling."""
     _check_rate()
     conn = connect(_get_db_path())  # auth done in AuthMiddleware
     try:
         args = {"id": id, "avsikt": avsikt, "allman_status": allman_status,
                 "process_kod": process_kod, "riktning": riktning, "datum": datum,
-                "avsandare": avsandare, "mottagare": mottagare, "beskrivning": beskrivning}
+                "avsandare": avsandare, "mottagare": mottagare, "beskrivning": beskrivning,
+                "larm": larm}
         _audit(conn, "handling_klassa", args, "AI")
         klassa(conn, id, avsikt, allman_status, process_kod, riktning, datum,
                avsandare, mottagare, beskrivning,
                sekretess_lagrum or [], sekretess_falt or [],
-               motivering, aktor=("AI", "AI"))
+               motivering, aktor=("AI", "AI"), larm=larm)
         return {"id": id}
     finally:
         conn.close()
@@ -546,20 +547,21 @@ def tool_klassa_kontrollera(id: int, avsikt: str, allman_status: str,
                             avsandare: str, mottagare: str, beskrivning: str,
                             sekretess_lagrum: list = None,
                             sekretess_falt: list = None,
-                            motivering: str = None) -> dict:
+                            motivering: str = None, larm: str = None) -> dict:
     """Torkörning av klassa - returnerar fel utan att skriva."""
     _check_rate()
     conn = connect(_get_db_path())  # auth done in AuthMiddleware
     try:
         args = {"id": id, "avsikt": avsikt, "allman_status": allman_status,
                 "process_kod": process_kod, "riktning": riktning, "datum": datum,
-                "avsandare": avsandare, "mottagare": mottagare, "beskrivning": beskrivning}
+                "avsandare": avsandare, "mottagare": mottagare, "beskrivning": beskrivning,
+                "larm": larm}
         _audit(conn, "klassa_kontrollera", args, "AI")
         from .service import klassa_kontrollera as klassa_kontrollera_svc
         fel = klassa_kontrollera_svc(conn, id, avsikt, allman_status, process_kod,
                                       riktning, datum, avsandare, mottagare, beskrivning,
                                       sekretess_lagrum or [], sekretess_falt or [],
-                                      motivering)
+                                      motivering, larm=larm)
         return {"fel": fel, "ok": len(fel) == 0}
     finally:
         conn.close()

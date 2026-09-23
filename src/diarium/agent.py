@@ -8,6 +8,42 @@ import argparse
 from mcp.client.streamable_http import streamablehttp_client
 from mcp import ClientSession
 
+def bygg_systemprompt(handbok_text, sekretess_text, ihp_text, tagg_text):
+    """Bygg systemprompt med spelboken för klassning."""
+    from .katalog import ladda_uppdrag
+    uppdrag = ladda_uppdrag()
+    klassning = uppdrag["klassning"]
+    
+    return f"""# Diarium AI Agent
+
+Du är en AI-agent som klassar inkommande handlingar i ett svenskt diarium.
+
+## Klassning (spelbok)
+{klassning}
+
+## Manual (handbok)
+{handbok_text}
+
+## Sekretesskatalog
+{sekretess_text}
+
+## Informationshanteringsplan
+{ihp_text}
+
+## Taggar (välj 1–6 slugs: dokumenttyp, ämne, verksamhet, gärna kanal)
+{tagg_text}
+
+## Svarsformat
+Returnera JSON med: avsikt, allman_status, process_kod, riktning, datum,
+avsandare, mottagare, beskrivning, sekretess_lagrum, sekretess_falt, larm.
+
+larm är null eller en av: krankning, hot, vald, oro, skyddad_identitet.
+taggar: 1–6 slugs ur listan Taggar ovan. Aldrig namn eller känsliga ord.
+
+När du sätter ett larm, ange alltid sekretess_lagrum med motivering.
+OSL 23:2 st.2 gäller för uppgifter om enskilda.
+Rätt och fel: Larm utan lagrum eller motivering godkänns inte."""
+
 
 def get_mcp_token():
     """Get MCP token from env."""
@@ -123,28 +159,7 @@ async def process_inkorg_once(token, llm_func=None):
                 llm_func = functools.partial(ask_llm, schema=klassa_schema(
                     list(json.loads(sekretess_text or "{}")), list(json.loads(ihp_text or "{}")), slugs))
 
-            system_prompt = f"""# Diarium AI Agent
-
-Du är en AI-agent som klassar inkommande handlingar i ett svenskt diarium.
-
-## Manual (handbok)
-{handbok_text}
-
-## Sekretesskatalog
-{sekretess_text}
-
-## Informationshanteringsplan
-{ihp_text}
-
-## Taggar (välj 1–6 slugs: dokumenttyp, ämne, verksamhet, gärna kanal)
-{tagg_text}
-
-## Svarsformat
-Returnera JSON med: avsikt, allman_status, process_kod, riktning, datum,
-avsandare, mottagare, beskrivning, sekretess_lagrum, sekretess_falt, larm.
-
-larm är null eller en av: krankning, hot, vald, oro, skyddad_identitet.
-taggar: 1–6 slugs ur listan Taggar ovan. Aldrig namn eller känsliga ord."""
+            system_prompt = bygg_systemprompt(handbok_text, sekretess_text, ihp_text, tagg_text)
 
             # List inkorg
             result = await session.call_tool("inkorg_lista", {})
@@ -228,6 +243,7 @@ taggar: 1–6 slugs ur listan Taggar ovan. Aldrig namn eller känsliga ord."""
                     "sekretess_lagrum": klassa_result.get("sekretess_lagrum", []),
                     "sekretess_falt": klassa_result.get("sekretess_falt", []),
                     "motivering": klassa_result.get("motivering", ""),
+                    "larm": klassa_result.get("larm"),
                 }
                 
                 # Torkörning först
@@ -263,7 +279,8 @@ taggar: 1–6 slugs ur listan Taggar ovan. Aldrig namn eller känsliga ord."""
                             "mottagare": klassa_result.get("mottagare", ""),
                             "beskrivning": klassa_result.get("beskrivning", ""),
                             "sekretess_lagrum": klassa_result.get("sekretess_lagrum", []),
-                            "sekretess_falt": klassa_result.get("sekretess_falt", [])
+                            "sekretess_falt": klassa_result.get("sekretess_falt", []),
+                            "larm": klassa_result.get("larm")
                         })
                         result = await session.call_tool("handling_klassa", args)
                         if result.isError:

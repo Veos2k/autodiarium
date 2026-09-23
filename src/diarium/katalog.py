@@ -174,7 +174,7 @@ def ladda_uppdrag():
     for fname in os.listdir(uppdrag_dir):
         if not fname.endswith(".md"):
             continue
-        with open(os.path.join(uppdrag_dir, fname), "r") as f:
+        with open(os.path.join(uppdrag_dir, fname), "r", encoding="utf-8") as f:
             content = f.read()
         uppdrag[fname[:-3]] = content
     return uppdrag
