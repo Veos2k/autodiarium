@@ -1,10 +1,14 @@
 id: beskrivning_arbetsmiljo
 kategori: beskrivning
-taggar: ["arbetsmiljo"]
-variabler: ["enhet"]
-nar_anvands: När en arbetsmiljöanmälan kommer in.
+taggar: ["beskrivning"]
+variabler: ["amne", "enhet"]
+nar_anvands: Skyddsrond, arbetsmiljöanmälan eller handling från Arbetsmiljöverket.
 ---
 
-# Arbetsmiljöanmälan
+# Beskrivning: Arbetsmiljö
 
-Arbetsmiljöanmälan – {{enhet}}
+Mönster: Arbetsmiljö – {{amne}} – {{enhet}}
+
+Ange inte enskild anställds hälsa. Skriv aldrig namn, personnummer, hälsouppgifter eller detaljer om händelsen i beskrivningen.
+
+Beskrivningen är offentlig i diariet. Det är den som gör att diariet kan visas för alla.

@@ -1,10 +1,14 @@
 id: beskrivning_lon
 kategori: beskrivning
-taggar: ["personal", "lon"]
-variabler: []
-nar_anvands: När en lönehandling kommer in.
+taggar: ["beskrivning"]
+variabler: ["typ_av_handling", "period"]
+nar_anvands: Löneunderlag, lönerevision eller lönebesked i sammanställd form.
 ---
 
-# Lönehandling
+# Beskrivning: Lön
 
-Lönehandling
+Mönster: Lön – {{typ_av_handling}} – {{period}}
+
+Ange inte enskilda löner. Skriv aldrig namn, personnummer, hälsouppgifter eller detaljer om händelsen i beskrivningen.
+
+Beskrivningen är offentlig i diariet. Det är den som gör att diariet kan visas för alla.

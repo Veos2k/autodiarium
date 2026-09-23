@@ -1,10 +1,14 @@
 id: beskrivning_anmalan_krankning
 kategori: beskrivning
-taggar: ["anmalan", "krankning"]
-variabler: ["enhet"]
-nar_anvands: När en anmälan om kränkande behandling kommer in.
+taggar: ["beskrivning"]
+variabler: ["klass_eller_grupp"]
+nar_anvands: Anmälan om kränkande behandling från personal, elev eller vårdnadshavare.
 ---
 
-# Anmälan om kränkande behandling
+# Beskrivning: Anmälan
 
-Anmälan om kränkande behandling – {{enhet}}
+Mönster: Anmälan – Kränkande behandling – {{klass_eller_grupp}}
+
+Beskrivningen ska inte visa vem som är utsatt eller vad som hände. Klass eller grupp räcker. Skriv aldrig namn, personnummer, hälsouppgifter eller detaljer om händelsen i beskrivningen.
+
+Beskrivningen är offentlig i diariet. Det är den som gör att diariet kan visas för alla.

@@ -1,10 +1,14 @@
 id: beskrivning_anmalan_vald
 kategori: beskrivning
-taggar: ["anmalan", "vald"]
+taggar: ["beskrivning"]
 variabler: ["enhet"]
-nar_anvands: När en anmälan om våld kommer in.
+nar_anvands: Anmälan om våld mot eller mellan barn, elever eller personal.
 ---
 
-# Anmälan om våld
+# Beskrivning: Anmälan
 
-Anmälan om våld – {{enhet}}
+Mönster: Anmälan – Våld – {{enhet}}
+
+Ange inte skador eller inblandade. Skriv aldrig namn, personnummer, hälsouppgifter eller detaljer om händelsen i beskrivningen.
+
+Beskrivningen är offentlig i diariet. Det är den som gör att diariet kan visas för alla.

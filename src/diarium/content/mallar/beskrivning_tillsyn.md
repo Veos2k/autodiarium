@@ -1,10 +1,14 @@
 id: beskrivning_tillsyn
 kategori: beskrivning
-taggar: ["tillsyn", "myndighet"]
-variabler: []
-nar_anvands: När en tillsynsrapport från Skolinspektionen kommer in.
+taggar: ["beskrivning"]
+variabler: ["myndighet", "amne"]
+nar_anvands: Tillsynsbeslut, föreläggande, begäran om yttrande eller svar till myndighet.
 ---
 
-# Tillsynsrapport
+# Beskrivning: Tillsyn
 
-Tillsynsrapport Skolinspektionen
+Mönster: Tillsyn – {{myndighet}} – {{amne}}
+
+Myndighet och ämne i allmänna ord. Skriv aldrig namn, personnummer, hälsouppgifter eller detaljer om händelsen i beskrivningen.
+
+Beskrivningen är offentlig i diariet. Det är den som gör att diariet kan visas för alla.

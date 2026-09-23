@@ -26,7 +26,12 @@ Vid varje inkommande handling via e-post, brev, skanning eller uppladdning i UI.
 - Vidarebefordrad e-post: använd originalets Date, ej vidarebefordringsdatum
 
 ## Mallar
-- Inga mallar behövs för klassning.
+Beskrivningen skrivs efter ett mönster. Sök med `mall_sok(kategori="beskrivning", fraga=...)` och följ mönstret och reglerna i mallen. Exempel:
+- `beskrivning_anmalan_krankning`
+- `beskrivning_elevhalsa`
+- `beskrivning_personalarende`
+- `beskrivning_begaran_allman_handling`
+- `beskrivning_ovrigt` (sista utväg)
 
 ## Taggar
 - dokumenttyp: klassning
