@@ -214,3 +214,13 @@ def test_beslut_utan_ratt_kod_nekas(env):
     r = htmx_post(client, str(soup), form)
     assert r.status_code == 403
     assert rader(db, "SELECT COUNT(*) FROM beslut") == 0
+
+
+def test_lagrum_lankar_till_lagwikin(env):
+    client, _ = env
+    logga_in(client, "BESLUTSFATTARE")
+    for url in ("/handlingar/14", "/beslut"):
+        soup = BeautifulSoup(sida(client, url), "html.parser")
+        lank = [a for a in soup.find_all("a", href=True) if a["href"] == "/wiki/osl-23#p2"]
+        assert lank and lank[0].get_text(strip=True).startswith("OSL 23:2"), url
+        assert client.get("/wiki/osl-23", follow_redirects=False).status_code == 200

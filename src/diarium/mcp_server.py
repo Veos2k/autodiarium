@@ -623,9 +623,9 @@ def main():
 from .katalog import ladda_wiki, wiki_sok
 
 
-@mcp.tool()
+@mcp.tool(name="wiki_sok")
 def tool_wiki_sok(fraga: str) -> list:
-    """Sök i lagwikin."""
+    """Sök i lagwikin. Ger id, titel, utdrag och länk. Hela sidan finns som resursen wiki://{id}."""
     traffar = wiki_sok(fraga)
     return [{"id": t["id"], "titel": t["titel"], "utdrag": t["utdrag"], "lank": t["lank"]} for t in traffar]
 

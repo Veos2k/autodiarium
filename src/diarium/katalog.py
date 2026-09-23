@@ -248,13 +248,16 @@ def wiki_sok(fraga, sidor=None):
         titel = sida["titel"].lower()
         if q in titel or q in text:
             # Hitta första matchen för utdrag
-            idx = text.find(q)
-            if idx < 0:
-                idx = 0
-            # Utdrag max 300 tecken
+            # Utdraget hoppar över sidans rubrik, förbehållet och "Kort sagt".
+            brod = "\n".join(r for r in sida["text"].splitlines()
+                             if not r.startswith(("# ", ">")) and r.strip() != "## Kort sagt")
+            idx = max(brod.lower().find(q), 0)
             start = max(0, idx - 100)
-            end = min(len(sida["text"]), start + 300)
-            utdrag = sida["text"][start:end].strip()
+            end = min(len(brod), start + 300)
+            utdrag = brod[start:end]
+            utdrag = re.sub(r"\{#[^}]*\}|[#>*`|]", "", utdrag)
+            utdrag = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", utdrag)
+            utdrag = " ".join(utdrag.split())
             # Räkna matchningar
             antal = text.count(q)
             if q in titel:

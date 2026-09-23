@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}Diarium{% endblock %}</title>
-    <link rel="stylesheet" href="/static/app.css?v=6">
+    <link rel="stylesheet" href="/static/app.css?v=7">
     <link rel="stylesheet" href="/tema.css{% if tema_forhand %}?tema={{ tema_forhand }}{% endif %}">
     <script src="/static/htmx.min.js"></script>
 </head>
@@ -57,7 +57,7 @@ document.body.addEventListener('htmx:afterRequest', e => {
     let text = 'Något gick fel (' + x.status + ').';
     try { const d = JSON.parse(x.responseText).detail; if (d) text = typeof d === 'string' ? d : JSON.stringify(d); } catch (_) {}
     let ruta = el.querySelector(':scope > .fel');
-    if (!ruta) { ruta = document.createElement('p'); ruta.className = 'fel'; ruta.setAttribute('role', 'status'); el.prepend(ruta); }
+    if (!ruta) { ruta = document.createElement('p'); ruta.className = 'fel'; ruta.setAttribute('role', 'alert'); el.prepend(ruta); }
     ruta.textContent = text;
 });
 </script>

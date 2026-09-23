@@ -1,24 +1,22 @@
 {% extends "base.html" %}
-{% block title %}Sök i Lagwiki - Diarium{% endblock %}
-{% block heading %}Sök i Lagwiki{% endblock %}
+{% block title %}Sök i lagwikin - Diarium{% endblock %}
+{% block heading %}Lagwiki – sökning{% endblock %}
 {% block content %}
-
-<h1>Lagwiki</h1>
-
-<form hx-get="/wiki" hx-target="main" method="get">
-    <input type="text" name="q" placeholder="Sök i lagwikin..." value="{{ q }}">
+<form action="/wiki" method="get" class="wikisok" role="search">
+    <label for="wiki-q">Sök i lagwikin</label>
+    <input type="search" id="wiki-q" name="q" value="{{ q or '' }}" placeholder="till exempel meddelarskydd eller 23 kap. 2 §">
     <button type="submit">Sök</button>
 </form>
-
 {% if traffar %}
+<p>{{ traffar|length }} träff{% if traffar|length != 1 %}ar{% endif %} på ”{{ q }}”.</p>
 {% for traff in traffar %}
 <div class="traff">
-    <a href="{{ traff.lank }}">{{ traff.titel }}</a>
-    <p>{{ traff.utdrag }}</p>
+    <h2><a href="{{ traff.lank }}">{{ traff.titel }}</a></h2>
+    <p>… {{ traff.utdrag }} …</p>
 </div>
 {% endfor %}
 {% else %}
-<p>Inga träffar</p>
+<p>Inga träffar på ”{{ q }}”. Prova ett annat ord, eller <a href="/wiki">visa alla sidor</a>.</p>
 {% endif %}
-
+<p><a href="/wiki">Alla sidor i lagwikin</a></p>
 {% endblock %}

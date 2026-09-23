@@ -20,7 +20,7 @@
         <tr>
             <td><a href="/handlingar/{{ r.id }}">{{ r.id }}</a></td>
             <td>{{ r.beskrivning or "" }}{% if r.fore_2027 %} <span class="sekretess">före 2027</span>{% endif %}</td>
-            <td>{% for l in r.sekretess_lagrum %}<a href="{{ l | lagrum_lank }}">{{ l }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</td>
+            <td>{% for l in r.sekretess_lagrum %}{% set lank = l | lagrum_lank %}{% if lank %}<a href="{{ lank }}" title="Läs om {{ l }} i lagwikin">{{ l }}</a>{% else %}{{ l }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</td>
             <td>{{ r.allman_status }}</td>
             <td>{{ (r.inkom_at or "") | datum }}</td>
         </tr>

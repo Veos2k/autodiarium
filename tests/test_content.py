@@ -37,7 +37,7 @@ def test_inga_upprepade_rubriker_eller_skrap():
         fyll = {h for h in h2 if h.strip().lower() in FYLLRUBRIKER}
         if fyll:
             fel.append(f"{p.name}: utfyllnadsrubriker {sorted(fyll)}")
-        if len(h2) > 14:
+        if len(h2) > 14 and p.stem != "begrepp":  # ordlistan får ha en rubrik per ord
             fel.append(f"{p.name}: {len(h2)} H2-rubriker (max 14) – slå ihop")
         if "\\n" in t:
             fel.append(f"{p.name}: bokstavligt \\n")

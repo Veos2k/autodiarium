@@ -151,3 +151,7 @@ td.datum, .datum { white-space: nowrap; }
                    background: var(--danger); color: #fff; font-size: .7rem; font-weight: 700; line-height: 1.4;
                    padding: 0 .35rem; border-radius: 3px; white-space: nowrap; text-shadow: none; }
 .begaran .sidor { grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr)); }
+
+/* Lagwiki: ankarlänkar hamnar under den fasta sidhuvudet */
+main h2[id], main h3[id] { scroll-margin-top: 5rem; }
+.traff h2 { font-size: 1.15rem; margin-bottom: .25rem; }

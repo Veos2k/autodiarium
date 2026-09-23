@@ -21,7 +21,7 @@
         <h3><a href="/handlingar/{{ h.id }}">{{ h.beskrivning }}</a></h3>
         <div class="ai-utkast">
             <span class="ai-utkast-label">AI-utkast – du beslutar</span>
-            <p><strong>{{ h.provning }}</strong>{% if h.lagrum %} – {{ h.lagrum }}{% endif %}</p>
+            <p><strong>{{ h.provning }}</strong>{% if h.lagrum %} – {% set lank = h.lagrum | lagrum_lank %}{% if lank %}<a href="{{ lank }}" title="Läs om {{ h.lagrum }} i lagwikin">{{ h.lagrum }}</a>{% else %}{{ h.lagrum }}{% endif %}{% endif %}</p>
             {% if h.motivering %}<p>{{ h.motivering }}</p>{% endif %}
         </div>
         {% if h.sidor %}

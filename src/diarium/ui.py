@@ -74,8 +74,8 @@ def render_markdown(text, attr_list=False):
     import markdown
     import html
     
-    # Escape raw HTML before rendering
-    escaped = html.escape(text, quote=False)
+    # Stoppa rå HTML men behåll ">" så att citatblock fungerar.
+    escaped = text.replace("&", "&amp;").replace("<", "&lt;")
     
     ext = ["tables", "fenced_code"]
     if attr_list:
@@ -91,6 +91,19 @@ def lagrum_lank_filter(s):
     return lank if lank else ""
 
 jinja_env.filters["lagrum_lank"] = lagrum_lank_filter
+
+
+def fran_json_filter(s):
+    """Jinja filter: JSON-lista i databasen -> lista. Tom lista om värdet saknas."""
+    if not s:
+        return []
+    try:
+        v = json.loads(s)
+    except (TypeError, ValueError):
+        return [s]
+    return v if isinstance(v, list) else [v]
+
+jinja_env.filters["fran_json"] = fran_json_filter
 
 def register_ui_routes(app):
 
@@ -185,8 +198,7 @@ def register_ui_routes(app):
                     else:
                         b["tidsmal_klass"] = "tidsmal-gron"
                         b["tidsmal_text"] = "I tid"
-                except Exception as e:
-                    print(f"tidsmal error: {e}")
+                except (TypeError, ValueError):
                     b["tidsmal_klass"] = ""
                     b["tidsmal_text"] = ""
 
@@ -340,7 +352,7 @@ def register_ui_routes(app):
     async def hjalp_index(request: Request):
         # Publik sida: utan inloggning visas bara externa.
         import os
-        from .katalog import lagrum_lank, CONTENT_DIR
+        from .katalog import CONTENT_DIR
         user = get_user(request)
         inloggad = user is not None
 
@@ -531,12 +543,11 @@ def register_ui_routes(app):
             })
         else:
             # Lista alla sidor grupperade
+            ordning = ["Allmänna handlingar", "Sekretess", "Skollagen", "Arkiv", "Dataskydd och AI", "Begrepp"]
             grupper = {}
-            for s in sidor.values():
-                g = s.get("grupp", "Övrigt")
-                if g not in grupper:
-                    grupper[g] = []
-                grupper[g].append(s)
+            for s in sorted(sidor.values(), key=lambda s: s["titel"]):
+                grupper.setdefault(s.get("grupp") or "Övrigt", []).append(s)
+            grupper = sorted(grupper.items(), key=lambda g: (ordning.index(g[0]) if g[0] in ordning else 99, g[0]))
             html = render_template("wiki.html", {
                 "active": "wiki",
                 "user": user,
@@ -567,7 +578,7 @@ def register_ui_routes(app):
     async def tema_css(request: Request):
         """Generera CSS för valt tema. ?tema=id för förhandsvisning, annars sparat tema."""
         import os
-        from .katalog import lagrum_lank, CONTENT_DIR
+        from .katalog import CONTENT_DIR
         
         # Läs teman.json
         with open(os.path.join(CONTENT_DIR, "teman.json"), encoding="utf-8") as fh:
@@ -617,7 +628,7 @@ def register_ui_routes(app):
             raise HTTPException(403, "Endast ADMIN kan se inställningar")
         
         import os
-        from .katalog import lagrum_lank, CONTENT_DIR
+        from .katalog import CONTENT_DIR
         
         # Läs teman.json
         with open(os.path.join(CONTENT_DIR, "teman.json"), encoding="utf-8") as fh:
@@ -657,7 +668,7 @@ def register_ui_routes(app):
 
     # Help pages
     import re
-    from .katalog import lagrum_lank, CONTENT_DIR
+    from .katalog import CONTENT_DIR
 
     ALLOWED_MAPPS = {"handbok", "externa", "dokument", "onboarding"}
 

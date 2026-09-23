@@ -85,7 +85,7 @@ def test_sok_i_wikin(env):
     assert [a["href"] for a in traffar][:1] == ["/wiki/osl-13"]
     assert "meddelarskydd" in s.select_one("main .traff").get_text().lower(), "utdrag ur texten"
     s = sida(client, "/wiki?q=%3Cscript%3Ealert(1)%3C/script%3E")
-    assert s.find("script", string=re.compile("alert")) is None
+    assert s.find("script", string=re.compile(r"alert\(1\)")) is None
     assert "Inga träffar" in s.select_one("main").get_text()
 
 

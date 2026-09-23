@@ -8,7 +8,7 @@
     <tr><th>Datum</th><td>{{ (handling.inkom_at or handling.upprattad_at or "") | datum }}</td></tr>
     <tr><th>Riktning</th><td>{{ handling.riktning }}</td></tr>
     <tr><th>Avsändare</th><td>{{ handling.avsandare }}</td></tr>
-    <tr><th>Sekretess</th><td>{{ handling.sekretess_lagrum }}</td></tr>
+    <tr><th>Sekretess</th><td>{% for l in handling.sekretess_lagrum | fran_json %}{% set lank = l | lagrum_lank %}{% if lank %}<a href="{{ lank }}" title="Läs om {{ l }} i lagwikin">{{ l }}</a>{% else %}{{ l }}{% endif %}{% if not loop.last %}, {% endif %}{% else %}Ingen{% endfor %}</td></tr>
 </table>
 
 {% if arende %}
