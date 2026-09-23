@@ -209,3 +209,17 @@ def test_taggreferenser_finns():
             if s not in slugs:
                 fel.append(f"{p.name}: okänd tagg {s}")
     assert not fel, fel
+
+
+def test_verktyg_i_uppdrag_finns():
+    """Verktyg som nämns under ## Verktyg i ordning måste finnas i MCP-servern (mall- och uppdrags-id i citat undantas)."""
+    src = (C.parent / "mcp_server.py").read_text(encoding="utf-8")
+    verktyg = set(re.findall(r'name="([a-z_]+)"', src))
+    fel = []
+    for p in files("uppdrag"):
+        m = re.search(r"^## Verktyg i ordning\n(.*?)(?=^## )", p.read_text(encoding="utf-8"), re.S | re.M)
+        for rad in (m.group(1) if m else "").splitlines():
+            n = re.match(r"\d+\. `([a-z_]+)", rad.strip())
+            if n and n.group(1) not in verktyg:
+                fel.append(f"{p.name}: okänt verktyg {n.group(1)}")
+    assert not fel, fel

@@ -8,7 +8,7 @@ När en GDPR-begäran kommer in.
 
 ## Verktyg i ordning
 1. `begaran_skapa` – skapa begäran (typ=GDPR)
-2. `gdpr_identitetskontroll` – verifiera identitet
+2. `mall_hamta("gdpr_identitetskontroll")` – utkast till begäran om identitetskontroll; en människa kontrollerar identiteten, aldrig AI-stödet
 3. `sok` – sök personuppgifter
 4. `utkast_skapa` – skapa utkast till svar
 
