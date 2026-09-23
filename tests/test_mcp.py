@@ -277,8 +277,8 @@ def test_mcp_no_forbidden_tools():
         assert not any(name in t for t in tool_names), f"förbjudet verktyg: {name}"
 
 
-def test_mcp_resources():
-    """MCP-servern ska ha 5 resurser."""
+def test_mcp_resources_count():
+    """MCP-servern ska ha 5 statiska resurser (plus mallresurser)."""
     resources = mcp._resource_manager._resources
     assert len(resources) == 5
 
