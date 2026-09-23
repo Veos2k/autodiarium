@@ -33,7 +33,7 @@
 
 <h3>Step-up</h3>
 <div class="form-row">
-    <label>Token (same as login)</label>
+    <label>Bekräfta med din inloggningskod</label>
     <input type="password" id="step-up-token" placeholder="Din token">
 </div>
 
@@ -52,14 +52,16 @@ document.querySelectorAll('.checklist input').forEach(c => c.addEventListener('c
 
 async function fattaBeslut(begaranId, btn) {
     const token = document.getElementById('step-up-token').value;
+    const csrf = document.cookie.match(/csrf=([^;]+)/)?.[1];
     const maskningIds = Array.from(document.querySelectorAll('.maskning-check:checked')).map(c => parseInt(c.value));
     const resp = await fetch(`/api/begaran/${begaranId}/beslut`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
-            'Authorization': 'Bearer ' + document.cookie.match(/token=([^;]+)/)?.[1],
+            'X-CSRF': csrf,
             'X-Step-Up': 'Bearer ' + token
         },
+        credentials: 'include',
         body: JSON.stringify({
             typ: 'UTLAMNANDE',
             fil_ids: [],
