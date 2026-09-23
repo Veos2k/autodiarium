@@ -235,3 +235,14 @@ def test_fil_med_svenskt_namn_och_fel_sida(env):
     assert r.status_code == 200 and "filename*=UTF-8''" in r.headers["content-disposition"]
     assert client.get(f"/filer/{fid}/sida/1.png", follow_redirects=False).status_code == 200
     assert client.get(f"/filer/{fid}/sida/999.png", follow_redirects=False).status_code == 404
+
+
+def test_hjalpsida_har_en_h1(env):
+    client, _ = env
+    logga_in(client, "ADMIN")
+    for url in ("/hjalp/handbok/admin", "/hjalp/externa/begara_handlingar", "/"):
+        r = client.get(url, follow_redirects=False)
+        assert r.status_code == 200, url
+        s = BeautifulSoup(r.text, "html.parser")
+        assert len(s.find_all("h1")) == 1, url
+        assert s.select_one("main#innehall") and s.select_one("a.hoppa[href='#innehall']"), url

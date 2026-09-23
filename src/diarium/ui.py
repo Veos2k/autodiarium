@@ -577,8 +577,9 @@ def register_ui_routes(app):
                 heading = line[2:].strip()
                 break
         
-        html_content = render_markdown(md_content)
-        
+        # Rubriken visas som sidans enda h1; ta bort den ur brödtexten.
+        html_content = render_markdown(re.sub(r"(?m)\A\s*# .*\n", "", md_content, count=1))
+
         html = render_template("hjalp_sida.html", {
             "active": "hjalp",
             "user": user,

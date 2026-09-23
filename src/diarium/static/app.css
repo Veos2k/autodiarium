@@ -1,25 +1,135 @@
-/* Minimal Swedish diarium styles */
-body { font-family: system-ui, -apple-system, sans-serif; margin: 0; padding: 1rem; background: #f5f5f5; }
-.container { max-width: 900px; margin: 0 auto; background: white; padding: 1.5rem; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
-h1 { color: #1a1a1a; font-size: 1.5rem; margin-bottom: 1rem; }
-h2 { color: #333; font-size: 1.2rem; margin-top: 1.5rem; }
-table { width: 100%; border-collapse: collapse; margin-top: .5rem; }
-th, td { text-align: left; padding: .5rem; border-bottom: 1px solid #eee; font-size: .9rem; }
-th { color: #666; font-weight: 600; }
-button { background: #2563eb; color: white; border: none; padding: .5rem 1rem; border-radius: 4px; cursor: pointer; }
-button:disabled { background: #ccc; cursor: not-allowed; }
-input[type="text"], input[type="password"], input[type="email"], textarea, select { padding: .4rem .6rem; border: 1px solid #ccc; border-radius: 4px; font-size: .9rem; }
-input[type="checkbox"] { margin-right: .3rem; }
-.form-row { margin-bottom: .5rem; }
-.form-row label { display: block; font-size: .85rem; color: #555; margin-bottom: .2rem; }
-.tidsmal-gren { color: #16a34a; font-weight: 600; }
-.tidsmal-gul { color: #d97706; font-weight: 600; }
-.tidsmal-rad { color: #dc2626; font-weight: 600; }
-.ai-utkast { background: #fef3c7; border-left: 3px solid #d97706; padding: .5rem; margin: .5rem 0; font-size: .85rem; }
-.ai-utkast-label { font-weight: 600; color: #92400e; font-size: .75rem; text-transform: uppercase; }
-.checklist { list-style: none; padding: 0; }
-.checklist li { padding: .3rem 0; }
-.nav { display: flex; gap: 1rem; margin-bottom: 1rem; }
-.nav a { color: #2563eb; text-decoration: none; font-size: .9rem; }
-.nav a.active { font-weight: 600; border-bottom: 2px solid #2563eb; }
-.sekretess { background: #fee2e2; color: #991b1b; padding: .1rem .3rem; border-radius: 3px; font-size: .75rem; }
+/* Diarium – grundstil. Alla färger, typsnitt, radier och skuggor kommer från temat (/tema.css). */
+:root {
+  --bg:#f5f7fa; --surface:#fff; --surface-2:#eef2f7; --text:#111827; --muted:#4b5563;
+  --primary:#1d4ed8; --on-primary:#fff; --accent:#0ea5e9; --border:#e5e7eb; --border-strong:#8a94a6;
+  --danger:#b91c1c; --warn:#92400e; --ok:#166534; --nav-bg:#fff; --nav-text:#1f2937; --focus:#2563eb;
+  --font:system-ui, sans-serif; --font-rubrik:var(--font); --radie:12px; --skugga:0 1px 2px rgba(0,0,0,.06);
+  --mellan:1rem; --max:1180px;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 var(--font);
+       -webkit-font-smoothing: antialiased; }
+a { color: var(--primary); text-underline-offset: .18em; }
+a:hover { text-decoration-thickness: 2px; }
+h1, h2, h3 { font-family: var(--font-rubrik); line-height: 1.2; letter-spacing: -.01em; }
+h1 { font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem); margin: 0 0 1rem; }
+h2 { font-size: 1.25rem; margin: 2rem 0 .75rem; }
+h3 { font-size: 1.05rem; margin: 1.5rem 0 .5rem; }
+p { margin: .5rem 0 1rem; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+
+/* Hoppa-till-innehåll (WCAG 2.4.1) */
+.hoppa { position: absolute; left: -999px; top: .5rem; background: var(--primary); color: var(--on-primary);
+         padding: .5rem 1rem; border-radius: var(--radie); z-index: 100; }
+.hoppa:focus { left: .5rem; }
+
+/* Toppmeny */
+.topp { position: sticky; top: 0; z-index: 50; background: var(--nav-bg); color: var(--nav-text);
+        border-bottom: 1px solid var(--border); box-shadow: var(--skugga); }
+.topp-inre { max-width: var(--max); margin: 0 auto; display: flex; align-items: center; gap: 1.5rem;
+             padding: .7rem var(--mellan); }
+.marke { font-family: var(--font-rubrik); font-weight: 700; font-size: 1.1rem; color: var(--nav-text);
+         text-decoration: none; display: flex; align-items: center; gap: .5rem; }
+.marke::before { content: ""; width: 1.4rem; height: 1.4rem; border-radius: calc(var(--radie) / 2);
+                 background: linear-gradient(135deg, var(--primary), var(--accent)); }
+.nav { display: flex; gap: .25rem; flex-wrap: wrap; margin: 0; flex: 1; }
+.nav a { color: var(--nav-text); text-decoration: none; padding: .45rem .8rem; border-radius: 999px;
+         font-size: .95rem; opacity: .85; }
+.nav a:hover { opacity: 1; background: color-mix(in srgb, var(--nav-text) 10%, transparent); }
+.nav a.active { opacity: 1; font-weight: 600; background: color-mix(in srgb, var(--nav-text) 14%, transparent); }
+.nav a.loggut { margin-left: auto; }
+.anvandare { font-size: .85rem; opacity: .85; white-space: nowrap; }
+
+/* Sida och kort */
+main, .container { max-width: var(--max); margin: 0 auto; padding: 1.5rem var(--mellan) 3rem; }
+.kort, .container > section, .begaran { background: var(--surface); border: 1px solid var(--border);
+         border-radius: var(--radie); box-shadow: var(--skugga); padding: 1.25rem 1.5rem; margin: 0 0 1.25rem; }
+.container { background: transparent; box-shadow: none; }
+
+/* Banderoll */
+.warning-banner { background: color-mix(in srgb, var(--warn) 12%, var(--surface)); color: var(--text);
+                  border-bottom: 2px solid var(--warn); padding: .6rem var(--mellan); text-align: center; font-weight: 600; }
+
+/* Tabeller */
+table { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--surface);
+        border: 1px solid var(--border); border-radius: var(--radie); overflow: hidden; margin: .5rem 0 1rem; }
+th, td { text-align: left; padding: .7rem .9rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+thead th, tr:first-child th { background: var(--surface-2); color: var(--muted); font-size: .8rem; font-weight: 600;
+        text-transform: uppercase; letter-spacing: .04em; }
+tbody tr:last-child td { border-bottom: 0; }
+tbody tr:hover td { background: color-mix(in srgb, var(--primary) 5%, var(--surface)); }
+td:first-child:has(input[type=checkbox]) { width: 2.5rem; }
+
+/* Formulär */
+.form-row { margin-bottom: 1rem; }
+label, .form-row label { display: block; font-size: .9rem; font-weight: 600; margin-bottom: .3rem; }
+input[type=text], input[type=password], input[type=email], input[type=search], input[type=date],
+textarea, select { width: 100%; max-width: 32rem; font: inherit; color: var(--text); background: var(--surface);
+        border: 1px solid var(--border-strong); border-radius: calc(var(--radie) * .6); padding: .6rem .75rem; }
+textarea { min-height: 6rem; }
+input[type=checkbox], input[type=radio] { width: 1.15rem; height: 1.15rem; accent-color: var(--primary); vertical-align: -.2em; margin-right: .4rem; }
+button, .knapp { font: inherit; font-weight: 600; background: var(--primary); color: var(--on-primary); border: 0;
+        padding: .6rem 1.2rem; border-radius: calc(var(--radie) * .6); cursor: pointer; text-decoration: none;
+        display: inline-flex; align-items: center; gap: .4rem; transition: filter .15s, transform .05s; }
+button:hover, .knapp:hover { filter: brightness(1.08); }
+button:active { transform: translateY(1px); }
+button:disabled { background: var(--surface-2); color: var(--muted); cursor: not-allowed; filter: none; }
+button.sekundar, .knapp.sekundar { background: transparent; color: var(--primary); border: 1px solid var(--border-strong); }
+fieldset { border: 1px solid var(--border); border-radius: var(--radie); padding: 1rem 1.25rem; margin: 0 0 1rem; }
+legend { font-weight: 600; padding: 0 .4rem; }
+.checklist { list-style: none; padding: 0; margin: 0 0 1rem; }
+.checklist li { padding: .35rem 0; }
+
+/* Märken och status */
+.sekretess, .tagg, .status { display: inline-block; font-size: .78rem; font-weight: 600; padding: .15rem .55rem;
+        border-radius: 999px; border: 1px solid currentColor; line-height: 1.5; white-space: nowrap; }
+.sekretess { color: var(--danger); background: color-mix(in srgb, var(--danger) 8%, var(--surface)); }
+.taggar { display: flex; flex-wrap: wrap; gap: .35rem; padding: 0; margin: .5rem 0; list-style: none; }
+.tagg { color: var(--muted); background: var(--surface-2); border-color: var(--border); font-weight: 500; }
+.tidsmal-gron td:last-child, .tidsmal-gron .status { color: var(--ok); }
+.tidsmal-gul td:last-child, .tidsmal-gul .status { color: var(--warn); }
+.tidsmal-rod td:last-child, .tidsmal-rod .status { color: var(--danger); }
+.tidsmal-gron { box-shadow: inset 4px 0 0 var(--ok); }
+.tidsmal-gul { box-shadow: inset 4px 0 0 var(--warn); }
+.tidsmal-rod { box-shadow: inset 4px 0 0 var(--danger); }
+
+/* AI-utkast (R15) */
+.ai-utkast { background: color-mix(in srgb, var(--accent) 10%, var(--surface)); border: 1px dashed var(--border-strong);
+        border-left: 4px solid var(--accent); border-radius: calc(var(--radie) * .6); padding: .75rem 1rem; margin: .75rem 0; }
+.ai-utkast-label { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+
+/* Beslutsvyn: sidbild med maskningsrutor */
+.sidor { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); margin: 1rem 0; }
+.sidram { position: relative; border: 1px solid var(--border); border-radius: calc(var(--radie) * .5);
+          overflow: hidden; background: #fff; box-shadow: var(--skugga); }
+img.sida { display: block; width: 100%; height: auto; }
+.maskruta { position: absolute; background: color-mix(in srgb, var(--danger) 30%, transparent);
+            border: 2px solid var(--danger); border-radius: 3px; color: #fff; font-size: .7rem; font-weight: 700;
+            display: flex; align-items: flex-start; justify-content: flex-end; padding: 1px 4px;
+            text-shadow: 0 0 2px #000, 0 0 2px #000; }
+
+/* Hjälp och läsbar text */
+.prosa { max-width: 46rem; }
+.prosa li { margin: .25rem 0; }
+.prosa table { font-size: .95rem; }
+.prosa code { background: var(--surface-2); padding: .1rem .35rem; border-radius: 4px; font-size: .9em; }
+
+/* Inloggning */
+.inlogg { max-width: 26rem; margin: 12vh auto; background: var(--surface); border: 1px solid var(--border);
+          border-radius: var(--radie); box-shadow: var(--skugga); padding: 2rem; }
+
+/* Temaväljaren */
+.temagrid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.temakort { border: 2px solid var(--border); border-radius: var(--radie); padding: .75rem; cursor: pointer; background: var(--surface); }
+.temakort:has(input:checked) { border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 25%, transparent); }
+.temaprov { display: flex; height: 3rem; border-radius: calc(var(--radie) * .5); overflow: hidden; margin-bottom: .5rem; border: 1px solid var(--border); }
+.temaprov span { flex: 1; }
+
+@media (max-width: 640px) {
+  .topp-inre { flex-wrap: wrap; gap: .5rem; }
+  th, td { padding: .55rem .6rem; }
+  .kort, .begaran { padding: 1rem; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media print { .topp, .hoppa, button { display: none; } body { background: #fff; } }

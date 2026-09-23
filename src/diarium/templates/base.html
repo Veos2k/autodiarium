@@ -5,29 +5,38 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}Diarium{% endblock %}</title>
     <link rel="stylesheet" href="/static/app.css">
+    <link rel="stylesheet" href="/tema.css{% if tema_forhand %}?tema={{ tema_forhand }}{% endif %}">
     <script src="/static/htmx.min.js"></script>
 </head>
 <body>
+    <a class="hoppa" href="#innehall">Hoppa till innehållet</a>
     {% set now = now() %}
     {% if now >= "2028-07-01" and now < "2029-01-01" %}
-    <div class="warning-banner">
+    <div class="warning-banner" role="status">
         Från 2029-01-01 gäller arkivlagen och registreringsplikt – kontrollera gallringsbeslut från arkivmyndigheten
     </div>
     {% endif %}
 
-    <div class="container">
+    <header class="topp">
+        <div class="topp-inre">
+            <a class="marke" href="/">Diarium</a>
+            <nav class="nav" aria-label="Huvudmeny">
+                <a href="/" class="{% if active == 'idag' %}active{% endif %}"{% if active == 'idag' %} aria-current="page"{% endif %}>Idag</a>
+                {% if user and user.roll != "REVISOR" %}
+                <a href="/sok" class="{% if active == 'sok' %}active{% endif %}"{% if active == 'sok' %} aria-current="page"{% endif %}>Sök</a>
+                <a href="/beslut" class="{% if active == 'beslut' %}active{% endif %}"{% if active == 'beslut' %} aria-current="page"{% endif %}>Beslut</a>
+                {% endif %}
+                <a href="/hjalp" class="{% if active == 'hjalp' %}active{% endif %}"{% if active == 'hjalp' %} aria-current="page"{% endif %}>Hjälp</a>
+                {% if user %}<a href="/loggut" class="loggut">Logga ut</a>{% endif %}
+            </nav>
+            {% if user %}<span class="anvandare">{{ user.namn }}</span>{% endif %}
+        </div>
+    </header>
+
+    <main id="innehall" class="container">
         <h1>{% block heading %}Diarium{% endblock %}</h1>
-        <nav class="nav">
-            <a href="/" class="{% if active == 'idag' %}active{% endif %}">Idag</a>
-            {% if user and user.roll != "REVISOR" %}
-            <a href="/sok" class="{% if active == 'sok' %}active{% endif %}">Sök</a>
-            <a href="/beslut" class="{% if active == 'beslut' %}active{% endif %}">Beslut</a>
-            {% endif %}
-            <a href="/hjalp" class="{% if active == 'hjalp' %}active{% endif %}">Hjälp</a>
-            <a href="/loggut" style="float: right;">Logga ut</a>
-        </nav>
         {% block content %}{% endblock %}
-    </div>
+    </main>
 <script>
 // Alla htmx-anrop skickar CSRF-koden från cookien.
 document.body.addEventListener('htmx:configRequest', e => {

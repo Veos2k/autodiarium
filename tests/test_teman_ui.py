@@ -1,0 +1,140 @@
+"""Gate (senior): temaväljaren för ADMIN. Rör inte filen – ändra produkten."""
+import json
+import re
+from pathlib import Path
+
+import diarium
+from bs4 import BeautifulSoup
+
+from test_ui_flows import env, htmx_post, hx_element, logga_in, rader  # noqa: F401
+
+TEMAN = json.loads((Path(diarium.__file__).parent / "content" / "teman.json").read_text(encoding="utf-8"))
+T = {t["id"]: t for t in TEMAN["teman"]}
+
+
+def css(client, url="/tema.css"):
+    r = client.get(url, follow_redirects=False)
+    assert r.status_code == 200, (url, r.status_code)
+    assert r.headers["content-type"].startswith("text/css")
+    return r.text
+
+
+def har_tema(text, tid):
+    f = T[tid]["farger"]
+    return all(f"--{k.replace('_', '-')}:{v}" in text.replace(" ", "") for k, v in f.items())
+
+
+def csrf(client):
+    return {"X-CSRF": client.cookies.get("csrf")}
+
+
+def test_tema_css_ger_standardtemat_utan_inloggning(env):
+    client, _ = env
+    t = css(client)
+    assert ":root" in t and har_tema(t, TEMAN["standard"])
+    assert "--font:" in t.replace(" ", "") and "--radie:" in t.replace(" ", "") and "--skugga:" in t.replace(" ", "")
+    assert "color-scheme:light" in t.replace(" ", "")
+
+
+def test_forhandsvisning_sparar_inget(env):
+    client, _ = env
+    assert har_tema(css(client, "/tema.css?tema=aurora"), "aurora")
+    assert "color-scheme:dark" in css(client, "/tema.css?tema=aurora").replace(" ", "")
+    assert har_tema(css(client), TEMAN["standard"])
+    # Okänt tema i adressen: standardtemat, aldrig fritext i CSS:en.
+    t = css(client, "/tema.css?tema=%7D%20body%7Bdisplay:none")
+    assert har_tema(t, TEMAN["standard"]) and "display:none" not in t
+
+
+def test_installningssidan_bara_for_admin(env):
+    client, _ = env
+    for roll, vantat in (("BESLUTSFATTARE", 403), ("REVISOR", 403)):
+        client.cookies.clear()
+        logga_in(client, roll)
+        assert client.get("/installningar", follow_redirects=False).status_code == vantat
+        assert "/installningar" not in client.get("/hjalp", follow_redirects=False).text
+    client.cookies.clear()
+    assert client.get("/installningar", follow_redirects=False).status_code in (302, 303, 401)
+    logga_in(client, "ADMIN")
+    assert 'href="/installningar"' in client.get("/", follow_redirects=False).text
+
+
+def test_sidan_visar_alla_tjugo_teman_med_provbild(env):
+    client, _ = env
+    logga_in(client, "ADMIN")
+    s = BeautifulSoup(client.get("/installningar", follow_redirects=False).text, "html.parser")
+    assert len(s.find_all("h1")) == 1
+    kort = s.select(".temakort")
+    assert len(kort) == 20
+    valda = []
+    for k in kort:
+        radio = k.select_one("input[type=radio][name=tema]")
+        assert radio is not None and radio["value"] in T
+        t = T[radio["value"]]
+        assert t["namn"] in k.get_text() and t["beskrivning"] in k.get_text()
+        # Radion har en synlig etikett (WCAG 1.3.1 / 4.1.2).
+        assert k.name == "label" or k.find("label") is not None
+        prov = k.select_one(".temaprov")
+        assert prov is not None
+        stil = " ".join(sp.get("style", "") for sp in prov.find_all("span")).lower()
+        for nyckel in ("bg", "surface", "primary", "text"):
+            assert t["farger"][nyckel] in stil, (t["id"], nyckel)
+        lank = k.select_one("a[href]")
+        assert lank is not None and lank["href"] == f"/installningar?tema={t['id']}"
+        if radio.has_attr("checked"):
+            valda.append(radio["value"])
+    assert valda == [TEMAN["standard"]]
+    form = s.select_one("form[hx-post='/api/installningar/tema']")
+    assert form is not None and form.select(".temakort")
+
+
+def test_forhandsvisa_pa_installningssidan(env):
+    client, _ = env
+    logga_in(client, "ADMIN")
+    s = BeautifulSoup(client.get("/installningar?tema=papper", follow_redirects=False).text, "html.parser")
+    assert s.select_one('link[href="/tema.css?tema=papper"]') is not None
+    assert "Förhandsvisning" in s.get_text()
+    assert s.select_one("input[name=tema][value=papper]").has_attr("checked")
+    # Förhandsvisningen ändrar inte det sparade temat.
+    assert har_tema(css(client), TEMAN["standard"])
+
+
+def test_admin_byter_tema_via_formularet(env):
+    client, db = env
+    logga_in(client, "ADMIN")
+    sida = client.get("/installningar?tema=midnatt", follow_redirects=False).text
+    form = BeautifulSoup(sida, "html.parser").select_one("form[hx-post='/api/installningar/tema']")
+    fore = rader(db, "SELECT COUNT(*) FROM audit_logg")
+    r = htmx_post(client, sida, form)
+    assert r.status_code < 400, r.text
+    assert har_tema(css(client), "midnatt")
+    assert rader(db, "SELECT COUNT(*) FROM audit_logg") == fore + 1
+    client.cookies.clear()
+    assert har_tema(css(client), "midnatt"), "temat gäller alla, även inloggningssidan"
+
+
+def test_fel_tema_och_fel_roll_nekas(env):
+    client, _ = env
+    logga_in(client, "ADMIN")
+    assert client.post("/api/installningar/tema", data={"tema": "finnsinte"}, headers=csrf(client)).status_code == 400
+    assert client.post("/api/installningar/tema", data={"tema": "grafit"}).status_code == 403  # utan CSRF
+    client.cookies.clear()
+    logga_in(client, "BESLUTSFATTARE")
+    assert client.post("/api/installningar/tema", data={"tema": "grafit"}, headers=csrf(client)).status_code == 403
+    assert har_tema(css(client), TEMAN["standard"])
+
+
+def test_trasigt_varde_i_installningar_ger_standardtema(env):
+    client, _ = env
+    logga_in(client, "ADMIN")
+    client.put("/api/installningar", json={"tema": "x;}body{display:none"}, headers=csrf(client))
+    t = css(client)
+    assert har_tema(t, TEMAN["standard"]) and "display:none" not in t
+
+
+def test_alla_teman_kan_hamtas(env):
+    client, _ = env
+    for tid in T:
+        t = css(client, f"/tema.css?tema={tid}")
+        assert har_tema(t, tid), tid
+        assert re.search(r"color-scheme:\s*" + ("dark" if T[tid]["mork"] else "light"), t), tid
