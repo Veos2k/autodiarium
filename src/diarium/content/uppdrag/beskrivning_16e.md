@@ -1,156 +1,155 @@
-# Beskrivning enligt 29 kap. 16 e § SL
+# Beskrivning av huvudman (29 kap. 16 e § SL)
 
 ## Syfte
-Författarbeskrivning enligt 29 kap. 16 e § SL. Beskrivningen ska vara saklig och faktabaserad.
+Enligt 29 kap. 16 e § SL ska huvudmannen ha en offentlig beskrivning som publiceras på hemsidan. Beskrivningen ska innehålla:
+1. Organisationen (enheter)
+2. Kontaktperson/kontaktväg för allmänna handlingar
+3. Vanligen tillämpade sekretessregler
+4. Regelbundna uppgiftsutbyten
 
 ## Trigger
-När en handling behöver beskrivning enligt 29 kap. 16 e § SL.
+- Årlig uppdatering (varje år).
+- Vid organisationsförändring (ny enhet, stängd enhet, etc.).
+
+## Datakällor (via MCP)
+- **Enheter:** Från installningar (förskolor, grundskolor, fritidshem, central administration).
+- **Sekretesskatalog:** Från katalog.LAGRUM.
+- **Uppgiftsutbyten:** Från IHP-processer.
 
 ## Steg-för-steg
-1. **Läs handlingen noggrant.**
-2. **Identifiera nyckelinformation:**
-   - Vad är handlingen?
-   - Vem är avsändaren?
-   - Vilket ämne behandlas?
-3. **Skriv beskrivningen:**
-   - Saklig och faktabaserad.
-   - Inga värderingar.
-   - Max 500 tecken.
-4. **Granska beskrivningen:**
-   - Är den korrekt?
-   - Är den saklig?
-   - Är den inom längdbegränsningen?
+1. **Samla information om organisationen:**
+   ```
+   enheter = installningar.hämta()
+   ```
+   Listar alla enheter: förskolor, grundskolor, fritidshem, central administration.
 
-## Beslutsregler
-- Beskrivningen ska vara saklig.
-- Inga värderingar eller åsikter.
-- Max 500 tecken.
+2. **Identifiera kontaktperson/kontaktväg för allmänna handlingar:**
+   - Vem hanterar begäranden om allmänna handlingar?
+   - Vilken e-postadress/telefonnummer ska anges?
 
-## Edge cases
-- Handlingen är oskarp eller ofullständig: sök mer information.
-- Handlingen innehåller flera ämnen: fokusera på huvudämnena.
+3. **Sammanställ vanligen tillämpade sekretessregler:**
+   ```
+   lagrum = katalog.LAGRUM
+   ```
+   - OSL 23:1 (förskola)
+   - OSL 23:2 (skola)
+   - OSL 25 (personuppgifter)
+   - OSL 39 (kommunuppgifter)
+
+4. **Identifiera regelbundna uppgiftsutbyten:**
+   - Med kommunen
+   - Med Skolverket
+   - Med Försäkringskassan [kontrollera]
+
+5. **Skapa utkast till beskrivningen:**
+   ```
+   utkast_skapa(
+     typ="beskrivning_16e",
+     text="..."
+   )
+   ```
+
+6. **Beslutsfattare granskar och fastställer.**
+
+7. **Publiceras på hemsidan.**
+
+## Mall
+- `beskrivning_16e` (med variabler för organisation, kontakt, sekretessregler, uppgiftsutbyten)
 
 ## Rätt/Fel-exempel
-- **Rätt:** Saklig beskrivning baserad på fakta.
-- **Fel:** Beskrivning med värderingar eller åsikter.
+- **Rätt:** "Sekretess enligt 23 kap. 2 § OSL kan gälla uppgifter om elevers personliga förhållanden i elevhälsan."
+- **Fel:** Lista över enskilda fall eller personnamn.
 
 ## Stoppa och eskalera när
-- Handlingen är oskarp eller ofullständig.
-- Beskrivningen blir för lång (>500 tecken).
+- Information saknas (t.ex. okänt uppgiftsutbyte).
+- Beskrivningen är osäker eller felaktig.
+
+## Edge cases
+- STOR huvudman: Från 2029 gäller även registreringsplikt (OSL 5 kap.).
+- Vid organisationsförändring: Beskrivningen ska uppdateras omedelbart.
 
 ## Vanliga frågor
 
-### Vad ska jag skriva?
-Skriv en saklig beskrivning av handlingen. Vad är det, vem är avsändaren, vilket ämne behandlas.
+### Hur ofta ska beskrivningen uppdateras?
+Årligen och vid organisationsförändringar.
 
-### Vad ska jag inte skriva?
-Inga värderingar, åsikter eller subjektiva bedömningar. Bara fakta.
+### Vem fastställer beskrivningen?
+Beslutsfattaren fastställer beskrivningen efter granskning.
 
-### Hur lång ska beskrivningen vara?
-Max 500 tecken. Kortfattad men informativ.
+### Vart publiceras beskrivningen?
+Beskrivningen publiceras på huvudmannens hemsida.
 
-## Exempel
+## Exempel på beskrivning
 
-### Exempel 1: Mejl
-Avsändare: Hans Holmgren. Ämne: Begäran om information. Innehåll: Begäran om utlämnande av styrelseprotokoll från 2025.
+### Organisation
+Huvudmannen består av följande enheter:
+- Förskolor: Förskolan A, Förskolan B
+- Grundskolor: Skolan A, Skolan B
+- Fritidshem: Fritidshemmet A
+- Central administration
 
-### Exempel 2: Protokoll
-Protokoll från styrelsemötet den 15 mars 2025. Ämnen: Budget, personal, verksamhet.
+### Kontakt för allmänna handlingar
+Kontaktperson: [Namn]
+E-post: [epost]
+Telefon: [telefon]
+
+### Vanligen tillämpade sekretessregler
+- OSL 23:1: Sekretess för uppgifter i förskolan.
+- OSL 23:2: Sekretess för uppgifter i skolan.
+- OSL 25: Sekretess för personuppgifter.
+- OSL 39: Sekretess för kommunuppgifter.
+
+### Regelbundna uppgiftsutbyten
+- Med kommunen: [beskrivning]
+- Med Skolverket: [beskrivning]
+- Med Försäkringskassan [kontrollera]: [beskrivning]
+
 
 ## Tips
-- Använd korta, tydliga meningar.
-- Undvik fackterminologi.
-- Var saklig och neutral.
+- Håll beskrivningen aktuell.
+- Använd tydlig och enkel språkstil.
+- Uppdatera vid varje organisationsförändring.
 
 ## Vanliga misstag
-- Att lägga till egna värderingar.
-- Att vara för lång (över 500 tecken).
-- Att vara för kort (inte informativ).
+- Att glömma uppdatera vid organisationsförändring.
+- Att ange felaktig kontaktinformation.
+- Att lista enskilda fall eller personnamn.
 
-## Så granskar du en beskrivning
-1. Läs beskrivningen noggrant.
-2. Kontrollera att den är saklig.
-3. Kontrollera att den är inom längdbegränsningen.
+## Så granskar du beskrivningen
+1. Kontrollera att organisationen är korrekt.
+2. Kontrollera att kontaktinformation är korrekt.
+3. Kontrollera att sekretessregler är uppförda.
+4. Kontrollera att uppgiftsutbyten är uppförda.
 
-## Så reviderar du en beskrivning
-1. Identifiera vad som behöver ändras.
-2. Gör ändringen.
+## Så uppdaterar du beskrivningen
+1. Identifiera vad som har ändrats.
+2. Uppdatera den relevanta delen.
 3. Granska igen.
+4. Publicera den uppdaterade versionen.
 
 ## Lagrum
-- 29 kap. 16 e § SL: Beskrivning av allmän handling.
-
-## Mer om beskrivningar
-En bra beskrivning ska ge en snabb översikt över handlingen utan att behöva läsa hela dokumentet.
-
-## Viktiga punkter
-- Saklig: Bara fakta.
-- Kort: Max 500 tecken.
-- Informativ: Ger översikt.
-
-## Så skriver du en bra beskrivning
-1. Börja med vad handlingen är.
-2. Ange avsändare och mottagare.
-3. Beskriv ämnet kortfattat.
-
-## Exempel på bra beskrivningar
-- "Mejl från Hans Holmgren med begäran om styrelseprotokoll 2025."
-- "Protokoll från styrelsemötet 15 mars 2025."
-
-## Exempel på dåliga beskrivningar
-- "Intressant mejl."
-- "Bra protokoll."
-
-## Sammanfattning
-Skriv sakliga, kortfattade beskrivningar. Inga värderingar. Max 500 tecken.
-
-## Checklista
-- [ ] Beskrivning är saklig
-- [ ] Beskrivning är kort (max 500 tecken)
-- [ ] Beskrivning är informativ
-
-## Referenser
-- Skollagen (SL) 29 kap. 16 e §
-- Tryckfrihetsförordningen (TF)
+- 29 kap. 16 e § SL: Beskrivning av huvudman.
+- OSL 23:1: Sekretess för uppgifter i förskolan.
+- OSL 23:2: Sekretess för uppgifter i skolan.
 
 ## Källor
-- Intern handbok
-- Lagtexter
+- Skollagen (SL)
+- Offentlighets- och sekretesslagen (OSL)
 
-## Godkänd
-Granskad av chef den 2025-01-02.
+## Sammanfattning
+Beskrivningen enligt 29 kap. 16 e § SL ska vara aktuell och innehålla information om organisation, kontakt, sekretessregler och uppgiftsutbyten. Uppdatera årligen och vid organisationsförändringar.
 
-## Slutsats
-Följ dessa steg för att skriva bra beskrivningar enligt 29 kap. 16 e § SL.
-
-## Kontakt
-Dina närmaste chef eller diarieavdelningen.
-
-## Mer läsning
-- Handbok för beskrivningar
-- Sekretesskatalogen (manual://sekretesskatalog)
-
-## Version
-Version 1.0 - 2025-01-01
+## Checklista
+- [ ] Organisation är korrekt
+- [ ] Kontaktinformation är korrekt
+- [ ] Sekretessregler är uppförda
+- [ ] Uppgiftsutbyten är uppförda
 
 ## Avslutande tanke
-En bra beskrivning gör det lättare för andra att hitta och förstå handlingen. Ta dig tid att göra det rätt.
+En aktuell och korrekt beskrivning enligt 29 kap. 16 e § SL är viktig för transparens och för att uppfylla lagkrav.
 
-## Slutsats (forts.)
-Kom ihåg att beskrivningar ska vara sakliga, korta och informativa. Följ dessa principer för att skapa bra beskrivningar.
+## Slutsats
+Följ dessa steg för att skapa och underhålla beskrivningen.
 
-## Avslut
-Lycka till med beskrivningarna!
-
-## Slut
-Denna sida är avslutad.
-
-## OK
-Allt är klart.
-
-## Done
-Klart.
-
-## Avslutad
-- Klart.
-- OK.
+## Källor (forts.)
+- Lagtexter

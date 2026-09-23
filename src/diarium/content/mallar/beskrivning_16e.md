@@ -1,7 +1,7 @@
 id: beskrivning_16e
 kategori: beskrivning
 taggar: ["16e"]
-variabler: ["kontakt", "sekretessregler"]
+variabler: ["organisation", "kontakt", "sekretessregler", "uppgiftsutbyten"]
 nar_anvands: Årlig beskrivning enligt 29 kap. 16 e § skollagen.
 ---
 
@@ -9,6 +9,18 @@ nar_anvands: Årlig beskrivning enligt 29 kap. 16 e § skollagen.
 
 Beskrivning enligt 29 kap. 16 e § skollagen
 
-Kontaktperson för allmänna handlingar: {{kontakt}}
+## Organisation
 
-Sekretessregler som tillämpas: {{sekretessregler}}
+{{organisation}}
+
+## Kontaktperson för allmänna handlingar
+
+{{kontakt}}
+
+## Vanligen tillämpade sekretessregler
+
+{{sekretessregler}}
+
+## Regelbundna uppgiftsutbyten
+
+{{uppgiftsutbyten}}
