@@ -5,6 +5,7 @@ Innehåller alla server-side valideringar och affärsregler.
 import sqlite3
 import json
 import re
+import os
 import time
 from datetime import datetime, timedelta, timezone
 
@@ -12,17 +13,8 @@ from .db import logg, get_last_hash
 from .katalog import LAGRUM, IHP
 
 
-def nu():
-    """Nuvarande tid i ISO format (Europe/Stockholm)."""
-    # ponytail: använd UTC och konvertera vid display. Sverige är CET/CEST.
-    # För R1-gränsen (2027-01-01 00:00 Stockholm) behöver vi korrekt tidszon.
-    return datetime.now(timezone.utc)
-
-
 def stockholm_now():
     """Nuvarande tid i Europe/Stockholm."""
-    # ponytail: stdlib datetime har inget zoneinfo i alla versioner,
-    # men 3.12+ har det.
     from zoneinfo import ZoneInfo
     return datetime.now(ZoneInfo("Europe/Stockholm"))
 
@@ -32,16 +24,23 @@ def fore_2027(t):
     from zoneinfo import ZoneInfo
     stock = datetime(2027, 1, 1, 0, 0, 0, tzinfo=ZoneInfo("Europe/Stockholm"))
     if t.tzinfo is None:
-        # Assume Stockholm if naive
         t = t.replace(tzinfo=ZoneInfo("Europe/Stockholm"))
     return t.astimezone(ZoneInfo("Europe/Stockholm")) < stock
 
 
-PERSONNUMMER_RE = re.compile(r"\d{10}(-?\d{1,4})?|\d{8}(-?\d{1,4})?")
+PERSONNUMMER_RE = re.compile(r"\b(\d{2})?\d{6}[-+]\d{4}\b")
 EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 
 
-def validate_beskrivning(beskrivning):
+ALLOWED_SEKRETESS_FALT = {"avsandare", "mottagare", "beskrivning"}
+ALLOWED_ALLMAN_STATUS = {"ALLMAN", "RINGA_BETYDELSE", "EJ_ALLMAN", "FORE_2027"}
+ALLOWED_RIKTNING = {"INKOMMEN", "UPPRATTAD"}
+RATTELSE_FALT = {"avsandare", "mottagare", "beskrivning", "process_kod",
+                "riktning", "sekretess_lagrum", "sekretess_falt",
+                "allman_status"}
+
+
+def validate_beskrivning(beskrivning, handling=None):
     """Validera att beskrivningen följer reglerna."""
     fel = []
     if len(beskrivning) > 80:
@@ -50,35 +49,71 @@ def validate_beskrivning(beskrivning):
         fel.append("beskrivning innehåller personnummer")
     if EMAIL_RE.search(beskrivning):
         fel.append("beskrivning innehåller e-postadress")
+
+    # Kontrollera att sekretessfältsvärden inte förekommer i beskrivningen
+    if handling is not None:
+        sekretess_falt = []
+        try:
+            sekretess_falt = json.loads(handling.sekretess_falt or "[]")
+        except (json.JSONDecodeError, AttributeError):
+            pass
+        for f in sekretess_falt:
+            val = getattr(handling, f, None)
+            if val:
+                # Kontrollera om värdet eller namn-ord (>=3 chars) förekommer
+                words = val.split()
+                for word in words:
+                    if len(word) >= 3 and word.lower() in beskrivning.lower():
+                        fel.append(f"beskrivning innehåller sekretessfält {f}")
+                        break
     return fel
 
 
 def klassa(conn, handling_id, avsikt, allman_status, process_kod,
            riktning, datum, avsandare, mottagare, beskrivning,
            sekretess_lagrum=None, sekretess_falt=None,
-           motivering=None):
+           motivering=None, aktor=("SYSTEM", None), modell=None,
+           manual_version=None):
     """Klassa en handling. Server-side validering av allt."""
-    # Hämta handlingen
     row = conn.execute(
-        "SELECT id, granskad_av, inkom_at, upprattad_at FROM handling WHERE id = ?",
+        "SELECT * FROM handling WHERE id = ?",
         (handling_id,)
     ).fetchone()
     if row is None:
         raise ValueError(f"handling {handling_id} finns inte")
 
     # Redan granskad?
-    if row[1] is not None:
+    if row["granskad_av"] is not None:
         raise ValueError("handlingen är redan granskad")
 
-    # R1: FORE_2027 check
-    inkom_at = row[2] or row[3]
-    if inkom_at:
-        dt = datetime.fromisoformat(inkom_at)
-        if fore_2027(dt):
-            allman_status = "FORE_2027"
+    # Enum validation
+    if allman_status not in ALLOWED_ALLMAN_STATUS:
+        raise ValueError(f"ogiltig allman_status: {allman_status}")
+    if riktning not in ALLOWED_RIKTNING:
+        raise ValueError(f"ogiltig riktning: {riktning}")
+    for f in (sekretess_falt or []):
+        if f not in ALLOWED_SEKRETESS_FALT:
+            raise ValueError(f"ogiltigt sekretess_falt: {f}")
 
-    # Validera beskrivning
-    fel = validate_beskrivning(beskrivning)
+    # R1: FORE_2027 check på datum eller lagrat inkom_at
+    inkom_at = row["inkom_at"] or datum
+    if inkom_at:
+        try:
+            dt = datetime.fromisoformat(inkom_at)
+            if fore_2027(dt):
+                allman_status = "FORE_2027"
+        except ValueError:
+            pass
+
+    # Validera beskrivning (inkl sekretessfältsvärden)
+    class FakeHandling:
+        pass
+    fh = FakeHandling()
+    fh.avsandare = avsandare
+    fh.mottagare = mottagare
+    fh.beskrivning = beskrivning
+    fh.sekretess_falt = json.dumps(sekretess_falt or [])
+    fel = validate_beskrivning(beskrivning, fh)
     if fel:
         raise ValueError("beskrivning ogiltig: " + "; ".join(fel))
 
@@ -87,9 +122,22 @@ def klassa(conn, handling_id, avsikt, allman_status, process_kod,
         if lr not in LAGRUM:
             raise ValueError(f"okänt lagrum: {lr}")
 
-    # Validera process_kod
-    if process_kod not in IHP:
+    # Validera process_kod mot process-tabellen
+    p = conn.execute(
+        "SELECT bevarandetid_ar FROM process WHERE kod = ?",
+        (process_kod,)
+    ).fetchone()
+    if p is None:
         raise ValueError(f"okänd process_kod: {process_kod}")
+    bevaras_ar = p["bevarandetid_ar"] if p["bevarandetid_ar"] else 7
+
+    # Beräkna bevaras_till: date + max(7, bevarandetid_ar) years
+    bevaras_ar = max(7, bevaras_ar)
+    try:
+        dt = datetime.fromisoformat(inkom_at)
+        bevaras_till = dt.replace(year=dt.year + bevaras_ar).strftime("%Y-%m-%d")
+    except (ValueError, TypeError):
+        bevaras_till = None
 
     # Uppdatera handlingen
     conn.execute("""
@@ -103,41 +151,33 @@ def klassa(conn, handling_id, avsikt, allman_status, process_kod,
             sekretess_lagrum = ?,
             sekretess_falt = ?,
             inkom_at = ?,
-            upprattad_at = ?
+            upprattad_at = ?,
+            bevaras_till = ?
         WHERE id = ?
     """, (
         allman_status, process_kod, riktning, avsandare, mottagare,
         beskrivning,
         json.dumps(sekretess_lagrum) if sekretess_lagrum else None,
         json.dumps(sekretess_falt) if sekretess_falt else None,
-        inkom_at if inkom_at else datum,
-        None if inkom_at else datum,
+        row["inkom_at"] or inkom_at,
+        None if row["inkom_at"] or inkom_at else datum,
+        bevaras_till,
         handling_id
     ))
-    conn.commit()
 
     # Logga
-    logg(conn, "SYSTEM", "UPDATE", "handling", handling_id,
-         efter=json.dumps({"status": allman_status, "process": process_kod}))
+    logg(conn, aktor[0], "UPDATE", "handling", handling_id,
+         efter=json.dumps({"status": allman_status, "process": process_kod}),
+         aktor_id=aktor[1], modell=modell, manual_version=manual_version)
     return handling_id
 
 
-def arende_skapa(conn, rubrik, typ="ARENDE", process_kod=None):
+def arende_skapa(conn, rubrik, typ="ARENDE", process_kod=None,
+                aktor=("SYSTEM", None)):
     """Skapa nytt ärende med sekventiellt nummer per år."""
-    # Validera rubrik (samma regler som beskrivning)
     fel = validate_beskrivning(rubrik)
     if fel:
         raise ValueError("rubrik ogiltig: " + "; ".join(fel))
-
-    # Hämta eller skapa samlingsärende för processen
-    if process_kod:
-        process = IHP.get(process_kod)
-        if process:
-            bevaras_ar = process.get("bevarandetid_ar", 7)
-        else:
-            bevaras_ar = 7
-    else:
-        bevaras_ar = 7
 
     # Sekventiellt nummer: YYYY-NNNN
     year = stockholm_now().year
@@ -149,6 +189,9 @@ def arende_skapa(conn, rubrik, typ="ARENDE", process_kod=None):
     seq = row[0] + 1
     arende_nr = f"{year}-{seq:04d}"
 
+    # Beräkna bevaras_till (7 år som minimum)
+    bevaras_till = (stockholm_now() + timedelta(days=365 * 7)).strftime("%Y-%m-%d")
+
     conn.execute("""
         INSERT INTO arende (arende_nr, rubrik, typ, process_kod, oppnad_at,
             bevaras_till)
@@ -156,81 +199,71 @@ def arende_skapa(conn, rubrik, typ="ARENDE", process_kod=None):
     """, (
         arende_nr, rubrik, typ, process_kod,
         stockholm_now().isoformat(),
-        (stockholm_now() + timedelta(days=365 * bevaras_ar)).strftime("%Y-%m-%d")
+        bevaras_till
     ))
-    conn.commit()
 
     arende_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
-    logg(conn, "SYSTEM", "CREATE", "arende", arende_id,
-         efter=json.dumps({"nr": arende_nr, "typ": typ}))
+    logg(conn, aktor[0], "CREATE", "arende", arende_id,
+         efter=json.dumps({"nr": arende_nr, "typ": typ}),
+         aktor_id=aktor[1])
     return arende_id
 
 
-def handling_koppla(conn, handling_id, arende_id):
+def handling_koppla(conn, handling_id, arende_id, aktor=("SYSTEM", None)):
     """Koppla en handling till ett ärende."""
     conn.execute(
         "UPDATE handling SET arende_id = ? WHERE id = ?",
         (arende_id, handling_id)
     )
-    conn.commit()
-    logg(conn, "SYSTEM", "UPDATE", "handling", handling_id,
-         efter=json.dumps({"arende_id": arende_id}))
+    logg(conn, aktor[0], "UPDATE", "handling", handling_id,
+         efter=json.dumps({"arende_id": arende_id}),
+         aktor_id=aktor[1])
 
 
-def arende_avsluta(conn, arende_id, motivering):
+def arende_avsluta(conn, arende_id, motivering, aktor=("SYSTEM", None)):
     """Avsluta ett ärende."""
     conn.execute("""
         UPDATE arende SET status = 'AVSLUTAD', avslutad_at = ?
         WHERE id = ?
     """, (stockholm_now().isoformat(), arende_id))
-    conn.commit()
-    logg(conn, "SYSTEM", "UPDATE", "arende", arende_id,
-         efter=json.dumps({"status": "AVSLUTAD", "motivering": motivering}))
+    logg(conn, aktor[0], "UPDATE", "arende", arende_id,
+         efter=json.dumps({"status": "AVSLUTAD", "motivering": motivering}),
+         aktor_id=aktor[1])
 
 
 def begaran_skapa(conn, kalla_handling_id=None, text="", kanal="MEJL",
-                  typ="TF"):
-    """Skapa begäran med tidsmål.
-
-    tidsmal: 1 arbetsdag (enkla), 5 (omfattande). FULL = samma dag.
-    """
-    from zoneinfo import ZoneInfo
+                  typ="TF", aktor=("SYSTEM", None)):
+    """Skapa begäran med tidsmål."""
     now = stockholm_now()
 
     # Bestäm tidsmål
-    lage = "MINDRE"
-    row = conn.execute(
+    lage_row = conn.execute(
         "SELECT varde FROM installning WHERE nyckel = 'lage'"
     ).fetchone()
-    if row:
-        lage = row[0]
+    lage = lage_row["varde"] if lage_row else "MINDRE"
 
     if lage == "FULL":
         tidsmal = now
     else:
-        # Standard 1 arbetsdag. 5 för omfattande (bestäms av AI).
-        # För MVP: alltid 1 arbetsdag.
-        # ponytail: arbetsdagar = +1 dag (enkel approximation)
         tidsmal = now + timedelta(days=1)
 
     conn.execute("""
         INSERT INTO begaran (mottagen_at, kanal, begaran_text, tidsmal_at)
         VALUES (?, ?, ?, ?)
     """, (now.isoformat(), kanal, text, tidsmal.isoformat()))
-    conn.commit()
 
     begaran_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
-    logg(conn, "SYSTEM", "CREATE", "begaran", begaran_id,
-         efter=json.dumps({"typ": typ, "kanal": kanal}))
+    logg(conn, aktor[0], "CREATE", "begaran", begaran_id,
+         efter=json.dumps({"typ": typ, "kanal": kanal}),
+         aktor_id=aktor[1])
     return begaran_id
 
 
-def gallra(conn, handling_ids, beslut_id):
+def gallra(conn, handling_ids, beslut_id, store=None, aktor=("SYSTEM", None)):
     """Gallra handlingar. Kräver beslut_id. Refuserar om bevaras_till ej passerat."""
     if not beslut_id:
         raise ValueError("beslut_id krävs för gallring")
 
-    # Verifiera att beslutet finns
     row = conn.execute(
         "SELECT id FROM beslut WHERE id = ?", (beslut_id,)
     ).fetchone()
@@ -244,67 +277,114 @@ def gallra(conn, handling_ids, beslut_id):
         ).fetchone()
         if row is None:
             raise ValueError(f"handling {hid} finns inte")
-        hid, bevaras_till, gallrad_at = row
+        hid, bevaras_till, gallrad_at = row["id"], row["bevaras_till"], row["gallrad_at"]
 
         if gallrad_at:
             raise ValueError(f"handling {hid} är redan gallrad")
 
-        if bevaras_till:
-            dt = datetime.fromisoformat(bevaras_till)
-            if dt.tzinfo is None:
+        # Refusera om bevaras_till är NULL (bevaras för evigt) eller ej passerat
+        if bevaras_till is None:
+            raise ValueError(f"handling {hid} bevaras för evigt (bevaras_till NULL)")
+        dt = datetime.fromisoformat(bevaras_till)
+        if dt.tzinfo is None:
+            from zoneinfo import ZoneInfo
+            dt = dt.replace(tzinfo=ZoneInfo("Europe/Stockholm"))
+        if stockholm_now() < dt:
+            raise ValueError(
+                f"handling {hid} kan inte gallras före bevaras_till {bevaras_till}"
+            )
+        # Kontrollera att minst 7 år har gått sedan inkom_at
+        row2 = conn.execute(
+            "SELECT inkom_at FROM handling WHERE id = ?", (hid,)
+        ).fetchone()
+        if row2 and row2["inkom_at"]:
+            inkom_dt = datetime.fromisoformat(row2["inkom_at"])
+            if inkom_dt.tzinfo is None:
                 from zoneinfo import ZoneInfo
-                dt = dt.replace(tzinfo=ZoneInfo("Europe/Stockholm"))
-            if stockholm_now() < dt:
-                raise ValueError(
-                    f"handling {hid} kan inte gallras före bevaras_till {bevaras_till}"
-                )
+                inkom_dt = inkom_dt.replace(tzinfo=ZoneInfo("Europe/Stockholm"))
+            if (stockholm_now() - inkom_dt) < timedelta(days=365 * 7):
+                raise ValueError(f"handling {hid} kan inte gallras före 7 år")
 
-    # Markera som gallrad (tombstone, radera inte)
+    # Markera som gallrad och radera personuppgifter
     for hid in handling_ids:
-        conn.execute(
-            "UPDATE handling SET gallrad_at = ? WHERE id = ?",
-            (stockholm_now().isoformat(), hid)
-        )
-    conn.commit()
+        conn.execute("""
+            UPDATE handling SET
+                gallrad_at = ?,
+                avsandare = NULL,
+                mottagare = NULL,
+                fts = NULL
+            WHERE id = ?
+        """, (stockholm_now().isoformat(), hid))
 
-    logg(conn, "SYSTEM", "DELETE", "handling", str(handling_ids),
-         orsak=f"beslut {beslut_id}")
+        # Radera objekt från store
+        if store is not None:
+            filer = conn.execute(
+                "SELECT sha256 FROM fil WHERE handling_id = ?", (hid,)
+            ).fetchall()
+            for f in filer:
+                p = store.path(f["sha256"])
+                try:
+                    os.chmod(p, 0o644)
+                    os.unlink(p)
+                except (OSError, FileNotFoundError):
+                    pass  # ponytail: ignorera om filen redan är borta
+
+    logg(conn, aktor[0], "DELETE", "handling", str(handling_ids),
+         orsak=f"beslut {beslut_id}", aktor_id=aktor[1])
 
 
-def rattelse_foresla(conn, handling_id, falt, nytt_varde, orsak):
-    """Föreslå rättelse på en granskad rad. Kräver mänskligt godkännande."""
+def rattelse_foresla(conn, handling_id, falt, nytt_varde, orsak,
+                    aktor=("SYSTEM", None), modell=None, manual_version=None):
+    """Föreslå rättelse på en granskad rad."""
     row = conn.execute(
         "SELECT id, granskad_av FROM handling WHERE id = ?", (handling_id,)
     ).fetchone()
     if row is None:
         raise ValueError(f"handling {handling_id} finns inte")
-    if row[1] is None:
+    if row["granskad_av"] is None:
         raise ValueError("rättelse kräver granskad handling")
 
-    # Sparas som förslag i audit_logg
-    logg(conn, "SYSTEM", "UPDATE", "handling", handling_id,
-         fore=json.dumps({falt: None}),
+    logg(conn, aktor[0], "UPDATE", "handling", handling_id,
+         fore=json.dumps({}),
          efter=json.dumps({falt: nytt_varde}),
-         orsak=orsak)
+         orsak=orsak, aktor_id=aktor[1], modell=modell, manual_version=manual_version)
 
 
 def rattelse_godkann(conn, handling_id, falt, nytt_varde, orsak,
-                    godkannande_av):
+                    godkannande_av, aktor=("SYSTEM", None)):
     """Godkänn rättelse. Kräver obligatorisk orsak."""
     if not orsak:
         raise ValueError("orsak är obligatorisk för rättelse")
+    if falt not in RATTELSE_FALT:
+        raise ValueError(f"ogiltigt fält: {falt}")
 
+    # Hämta gammalt värde
     old_row = conn.execute(
         "SELECT * FROM handling WHERE id = ?", (handling_id,)
     ).fetchone()
+    if old_row is None:
+        raise ValueError(f"handling {handling_id} finns inte")
+    old_val = old_row[falt]
+
+    # Om beskrivning, validera
+    if falt == "beskrivning":
+        class FakeHandling:
+            pass
+        fh = FakeHandling()
+        fh.avsandare = old_row["avsandare"]
+        fh.mottagare = old_row["mottagare"]
+        fh.beskrivning = nytt_varde
+        fh.sekretess_falt = old_row["sekretess_falt"]
+        fel = validate_beskrivning(nytt_varde, fh)
+        if fel:
+            raise ValueError("beskrivning ogiltig: " + "; ".join(fel))
 
     conn.execute(
         f"UPDATE handling SET `{falt}` = ? WHERE id = ?",
         (nytt_varde, handling_id)
     )
-    conn.commit()
 
-    logg(conn, "SYSTEM", "UPDATE", "handling", handling_id,
-         fore=json.dumps({falt: None}),
+    logg(conn, aktor[0], "UPDATE", "handling", handling_id,
+         fore=json.dumps({falt: old_val}),
          efter=json.dumps({falt: nytt_varde}),
-         orsak=orsak)
+         orsak=orsak, aktor_id=aktor[1])

@@ -4,12 +4,18 @@ ponytail: in-memory dict, ladda från JSON-fil om katalogen växer eller
 behöver ändras utan code-deploy.
 """
 
-# Kända lagrum för sekretessmarkering
+# Sekretesskatalog enligt design doc "Sekretesskatalog"
+# Varje lagrum har skyddar (skyddsintresse) och skaderekvisit (omvänt/rakt)
 LAGRUM = {
-    "OSL 23:2": {"skyddsintresse": "elevhälsa"},
-    "OSL 23:3": {"skyddsintresse": "elevs personliga förhållanden"},
-    "OSL 25:1": {"skyddsintresse": "personuppgiftsintegritet"},
-    "OSL 25:2": {"skyddsintresse": "personuppgiftsintegritet"},
+    "OSL 23:1": {"skyddar": "elevs personliga förhållanden", "skaderekvisit": "omvänt"},
+    "OSL 23:2": {"skyddar": "elevs hälsa", "skaderekvisit": "omvänt"},
+    "OSL 23:2 st.2": {"skyddar": "elevs hälsa (rättsfall)", "skaderekvisit": "rakt"},
+    "OSL 25:1": {"skyddar": "personuppgiftsintegritet", "skaderekvisit": "omvänt"},
+    "OSL 21:1": {"skyddar": "offentlig verksamhet", "skaderekvisit": "omvänt"},
+    "OSL 21:3": {"skyddar": "offentlig verksamhet (rättsfall)", "skaderekvisit": "rakt"},
+    "OSL 39:1": {"skyddar": "barns intressen", "skaderekvisit": "omvänt"},
+    "OSL 39:3": {"skyddar": "barns intressen (rättsfall)", "skaderekvisit": "rakt"},
+    "OSL 19:1": {"skyddar": "offentlig ordning/säkerhet", "skaderekvisit": "omvänt"},
 }
 
 # Informationshanteringsplan: processer med bevarandetider (år)

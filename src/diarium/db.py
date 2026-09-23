@@ -49,13 +49,14 @@ CREATE TABLE IF NOT EXISTS handling (
     bevaras_till TEXT,
     gallrad_at TEXT,
     fts TEXT,
-    embedding TEXT
+    embedding TEXT,
+    datum_osaker INTEGER DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS fil (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     handling_id INTEGER REFERENCES handling(id),
-    sha256 TEXT UNIQUE NOT NULL,
+    sha256 TEXT NOT NULL,
     mime TEXT,
     storlek INTEGER,
     ursprungsnamn TEXT,
@@ -63,7 +64,8 @@ CREATE TABLE IF NOT EXISTS fil (
     harledd_fran INTEGER REFERENCES fil(id),
     extraherad_text TEXT,
     ocr_konfidens REAL,
-    skapad_at TEXT NOT NULL
+    skapad_at TEXT NOT NULL,
+    UNIQUE(handling_id, sha256)
 );
 
 CREATE TABLE IF NOT EXISTS process (
@@ -143,7 +145,7 @@ CREATE TABLE IF NOT EXISTS audit_logg (
     hash TEXT NOT NULL
 );
 
--- v_diarium: maskar sekretessfält
+-- v_diarium: maskar sekretessfält, exkluderar EJ_ALLMAN
 CREATE VIEW IF NOT EXISTS v_diarium AS
 SELECT
     h.id,
@@ -153,20 +155,40 @@ SELECT
     CASE WHEN h.inkom_at IS NOT NULL THEN h.inkom_at ELSE h.upprattad_at END AS datum,
     h.kanal,
     CASE
-        WHEN EXISTS (SELECT 1 FROM (SELECT json_each.value AS f FROM handling, json_each(json_extract(h.sekretess_falt, '$')) WHERE h.sekretess_falt IS NOT NULL) sub WHERE sub.f = 'avsandare')
+        WHEN EXISTS (SELECT 1 FROM json_each(h.sekretess_falt) WHERE value = 'avsandare')
         THEN '[sekretess]'
         ELSE COALESCE(h.avsandare, '')
     END AS avsandare,
-    h.beskrivning,
+    CASE
+        WHEN EXISTS (SELECT 1 FROM json_each(h.sekretess_falt) WHERE value = 'mottagare')
+        THEN '[sekretess]'
+        ELSE COALESCE(h.mottagare, '')
+    END AS mottagare,
+    CASE
+        WHEN EXISTS (SELECT 1 FROM json_each(h.sekretess_falt) WHERE value = 'beskrivning')
+        THEN '[sekretess]'
+        ELSE COALESCE(h.beskrivning, '')
+    END AS beskrivning,
     h.sekretess_lagrum,
     h.granskad_av
-FROM handling h;
+FROM handling h
+WHERE h.allman_status != 'EJ_ALLMAN';
 """
 
 
 def init_db(conn):
-    """Skapa schema och triggers."""
+    """Skapa schema, triggers och seeda process-tabellen."""
     conn.executescript(SCHEMA)
+
+    # Seed process-tabellen från IHP
+    from .katalog import IHP
+    for kod, info in IHP.items():
+        conn.execute(
+            "INSERT OR IGNORE INTO process (kod, namn, hantering, bevarandetid_ar) "
+            "VALUES (?, ?, ?, ?)",
+            (kod, info["namn"], info["hantering"], info["bevarandetid_ar"])
+        )
+
     # Trigger: förbjuda UPDATE på audit_logg
     conn.execute("""
         CREATE TRIGGER IF NOT EXISTS tg_audit_no_update
@@ -183,14 +205,7 @@ def init_db(conn):
             SELECT RAISE(ABORT, 'audit_logg är append-only');
         END;
     """)
-    # Trigger: förbjuda UPDATE på fil
-    conn.execute("""
-        CREATE TRIGGER IF NOT EXISTS tg_fil_no_update
-        BEFORE UPDATE ON fil
-        BEGIN
-            SELECT RAISE(ABORT, 'fil är append-only');
-        END;
-    """)
+
     # Trigger: förbjuda DELETE på fil
     conn.execute("""
         CREATE TRIGGER IF NOT EXISTS tg_fil_no_delete
@@ -199,6 +214,33 @@ def init_db(conn):
             SELECT RAISE(ABORT, 'fil är append-only');
         END;
     """)
+
+    # Trigger: fil UPDATE tillåten endast vid gallring (NULL:ing av extraherad_text)
+    conn.execute("""
+        CREATE TRIGGER IF NOT EXISTS tg_fil_no_update
+        BEFORE UPDATE ON fil
+        FOR EACH ROW
+        WHEN NOT (
+            NEW.sha256 = OLD.sha256 AND
+            NEW.handling_id = OLD.handling_id AND
+            NEW.mime = OLD.mime AND
+            NEW.storlek = OLD.storlek AND
+            NEW.roll = OLD.roll AND
+            NEW.harledd_fran = OLD.harledd_fran AND
+            NEW.skapad_at = OLD.skapad_at AND
+            (
+                NEW.extraherad_text IS NULL OR
+                EXISTS (
+                    SELECT 1 FROM handling h
+                    WHERE h.id = OLD.handling_id AND h.gallrad_at IS NOT NULL
+                )
+            )
+        )
+        BEGIN
+            SELECT RAISE(ABORT, 'fil är append-only');
+        END;
+    """)
+
     conn.commit()
 
 
@@ -213,7 +255,7 @@ def get_last_hash(conn):
 def logg(conn, aktor_typ, atgard, tabell=None, rad_id=None,
          fore=None, efter=None, orsak=None, kanal=None,
          aktor_id=None, modell=None, manual_version=None):
-    """Lägg till en rad i audit_logg med hashkedja."""
+    """Lägg till en rad i audit_logg med hashkedja. Ingen commit (kallelsen ansvarar)."""
     prev = get_last_hash(conn)
     rad = {
         "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
@@ -242,7 +284,6 @@ def logg(conn, aktor_typ, atgard, tabell=None, rad_id=None,
             :rad_id, :fore, :efter, :orsak, :modell, :manual_version,
             :prev_hash, :hash)
     """, rad)
-    conn.commit()
     return rad
 
 

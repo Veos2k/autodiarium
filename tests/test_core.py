@@ -33,12 +33,9 @@ def store():
 
 def test_r1_fore_2027():
     """R1: 2026-12-31 23:59 -> FORE_2027, 2027-01-01 00:00 -> ALLMAN."""
-    # Stockholm är CET (UTC+1) i december
-    # 2026-12-31 23:59 Stockholm = 2026-12-31 22:59 UTC
     before = datetime(2026, 12, 31, 23, 59, tzinfo=ZoneInfo("Europe/Stockholm"))
     assert fore_2027(before) is True
 
-    # 2027-01-01 00:00 Stockholm
     after = datetime(2027, 1, 1, 0, 0, tzinfo=ZoneInfo("Europe/Stockholm"))
     assert fore_2027(after) is False
 
@@ -75,32 +72,12 @@ def test_hash_chain_detects_tampering(db):
     ok, brott = verifiera_kedja(db)
     assert ok, brott
 
-    # Simulera manipulering: ändra prev_hash på rad 2 direkt
-    # (trigger blockerar UPDATE, så vi gör det via en temporär avstängning)
-    # ponytail: testa verifieringslogiken direkt genom att skapa en
-    # kedja med felaktig prev_hash
-    row = db.execute("SELECT hash FROM audit_logg WHERE id = 1").fetchone()
-    correct_prev = row[0]
-
-    # Skapa en ny kedja med fel prev_hash
-    logg(db, "SYSTEM", "CREATE", "test", rad_id=3)
-
-    # Hämta rad 3 och ändra prev_hash manuellt
-    # Eftersom trigger blockerar UPDATE, verifiera att kedjan är ok först
-    ok, brott = verifiera_kedja(db)
-    assert ok, brott
-
-    # Nu testa att verifiera_kedja fungerar med en korrekt kedja
-    # och att en felaktig hash skulle detectas
-    # Skapa en ny db med manipulering via direkt INSERT
+    # Simulera manipulering: skapa ny db med felaktig prev_hash
     db2 = sqlite3.connect(":memory:")
     init_db(db2)
     logg(db2, "SYSTEM", "CREATE", "test", rad_id=1)
-    # Hämta hashen från rad 1
-    h1 = db2.execute("SELECT hash FROM audit_logg WHERE id = 1").fetchone()[0]
     # Skapa rad 2 med felaktig prev_hash
     import time, json, hashlib
-    from zoneinfo import ZoneInfo
     now_str = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     rad = {
         "ts": now_str, "aktor_typ": "SYSTEM", "aktor_id": None, "kanal": None,
@@ -124,7 +101,6 @@ def test_hash_chain_detects_tampering(db):
 
 def test_klassa_beskrivning_for_lang(db):
     """Klassa ska neka beskrivning > 80 tecken."""
-    # Skapa handling
     db.execute("INSERT INTO handling (inkom_at) VALUES ('2027-01-15T10:00:00')")
     db.commit()
     hid = db.execute("SELECT last_insert_rowid()").fetchone()[0]
@@ -144,7 +120,7 @@ def test_klassa_beskrivning_personnummer(db):
     with pytest.raises(ValueError, match="personnummer"):
         klassa(db, hid, "inkommen_handling", "ALLMAN", "3.1",
                "INKOMMEN", "2027-01-15T10:00:00", "", "",
-               "Gällande person 19900101-1234")
+               "Gällande person 850101-1234")
 
 
 def test_klassa_beskrivning_email(db):
@@ -212,6 +188,18 @@ def test_klassa_fore_2027(db):
     assert row["allman_status"] == "FORE_2027"
 
 
+def test_klassa_beskrivning_sekretessfalt(db):
+    """Klassa ska neka om beskrivning innehåller sekretessfältsvärden."""
+    db.execute("INSERT INTO handling (inkom_at) VALUES ('2027-01-15T10:00:00')")
+    db.commit()
+    hid = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+
+    with pytest.raises(ValueError, match="sekretessfält"):
+        klassa(db, hid, "inkommen_handling", "ALLMAN", "3.1",
+               "INKOMMEN", "2027-01-15T10:00:00", "Sven Svensson", "Rektor",
+               "Gällande Sven Svensson", [], ["avsandare"])
+
+
 def test_arendenumerering_sekventiell(db):
     """Arendenummer ska vara sekventiella per år."""
     a1 = arende_skapa(db, "Test 1")
@@ -221,7 +209,6 @@ def test_arendenumerering_sekventiell(db):
     rows = db.execute("SELECT arende_nr FROM arende ORDER BY id").fetchall()
     nums = [r["arende_nr"] for r in rows]
 
-    # Ska alla vara i samma år och sekventiella
     year = stockholm_now().year
     assert all(n.startswith(f"{year}-") for n in nums)
     assert nums == [f"{year}-0001", f"{year}-0002", f"{year}-0003"]
@@ -229,7 +216,6 @@ def test_arendenumerering_sekventiell(db):
 
 def test_gallra_forbud_före_bevaras_till(db):
     """Gallra ska neka före bevaras_till."""
-    # Skapa handling med framtida bevaras_till
     db.execute("""
         INSERT INTO handling (inkom_at, bevaras_till, beskrivning)
         VALUES (?, ?, 'Test')
@@ -237,7 +223,6 @@ def test_gallra_forbud_före_bevaras_till(db):
     db.commit()
     hid = db.execute("SELECT last_insert_rowid()").fetchone()[0]
 
-    # Skapa beslut
     db.execute("""
         INSERT INTO beslut (arende_id, typ, beslutsfattare, beslutat_at)
         VALUES (1, 'GALLRING', 'admin', ?)
@@ -246,6 +231,26 @@ def test_gallra_forbud_före_bevaras_till(db):
     bid = db.execute("SELECT last_insert_rowid()").fetchone()[0]
 
     with pytest.raises(ValueError, match="bevaras_till"):
+        gallra(db, [hid], bid)
+
+
+def test_gallra_forbud_null_bevaras_till(db):
+    """Gallra ska neka om bevaras_till är NULL."""
+    db.execute("""
+        INSERT INTO handling (inkom_at, bevaras_till, beskrivning)
+        VALUES (?, NULL, 'Test')
+    """, ("2020-01-15T10:00:00",))
+    db.commit()
+    hid = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+
+    db.execute("""
+        INSERT INTO beslut (arende_id, typ, beslutsfattare, beslutat_at)
+        VALUES (1, 'GALLRING', 'admin', ?)
+    """, (stockholm_now().isoformat(),))
+    db.commit()
+    bid = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+
+    with pytest.raises(ValueError, match="bevaras för evigt"):
         gallra(db, [hid], bid)
 
 
@@ -259,17 +264,15 @@ def test_gallra_krav_beslut(db):
         gallra(db, [hid], None)
 
 
-def test_gallra_ok(db):
+def test_gallra_ok(db, store):
     """Gallra ska lyckas om bevaras_till passerat."""
-    # Skapa handling med passerad bevaras_till
     db.execute("""
         INSERT INTO handling (inkom_at, bevaras_till, beskrivning)
         VALUES (?, ?, 'Test')
-    """, ("2020-01-15T10:00:00", "2025-01-01"))
+    """, ("2019-01-15T10:00:00", "2026-01-01"))
     db.commit()
     hid = db.execute("SELECT last_insert_rowid()").fetchone()[0]
 
-    # Skapa beslut
     db.execute("""
         INSERT INTO beslut (arende_id, typ, beslutsfattare, beslutat_at)
         VALUES (1, 'GALLRING', 'admin', ?)
@@ -277,15 +280,16 @@ def test_gallra_ok(db):
     db.commit()
     bid = db.execute("SELECT last_insert_rowid()").fetchone()[0]
 
-    gallra(db, [hid], bid)
+    gallra(db, [hid], bid, store=store)
 
-    row = db.execute("SELECT gallrad_at FROM handling WHERE id = ?", (hid,)).fetchone()
+    row = db.execute("SELECT gallrad_at, avsandare, mottagare FROM handling WHERE id = ?", (hid,)).fetchone()
     assert row["gallrad_at"] is not None
+    assert row["avsandare"] is None
+    assert row["mottagare"] is None
 
 
 def test_v_diarium_masking(db):
     """v_diarium ska maska fält i sekretess_falt."""
-    # Skapa handling med sekretess på avsandare
     db.execute("""
         INSERT INTO handling (inkom_at, avsandare, beskrivning, sekretess_falt)
         VALUES (?, 'Sensitiv Person', 'Test', ?)
@@ -293,7 +297,6 @@ def test_v_diarium_masking(db):
     db.commit()
     hid = db.execute("SELECT last_insert_rowid()").fetchone()[0]
 
-    # Hämta via vyn
     row = db.execute("SELECT * FROM v_diarium WHERE id = ?", (hid,)).fetchone()
     assert row["avsandare"] == "[sekretess]"
 
@@ -320,21 +323,16 @@ def test_store_write_once(store):
     sha2 = store.write(data)
     assert sha == sha2
 
-    # write_once() ska neka
-    with pytest.raises(FileExistsError):
-        store.write_once(data)
-
 
 def test_store_hash_mismatch(store):
     """Store ska detektera hash-mismatch."""
     data = b"test content"
     sha = store.write(data)
 
-    # Läs tillbaka - ska matcha
     read = store.read(sha)
     assert read == data
 
-    # Skapa en fil med fel hash (manuell filskrivning)
+    # Skapa en fil med fel hash
     import hashlib
     fake_data = b"other content"
     fake_sha = hashlib.sha256(b"original but different").hexdigest()
@@ -350,7 +348,7 @@ def test_beskrivning_validering():
     """Validera beskrivningsregler."""
     assert validate_beskrivning("OK") == []
     assert validate_beskrivning("A" * 81) != []
-    assert validate_beskrivning("Person 19900101-1234") != []
+    assert validate_beskrivning("Person 850101-1234") != []
     assert validate_beskrivning("Mail: a@b.com") != []
 
 
@@ -362,6 +360,16 @@ def test_rattelse_krav_orsak(db):
 
     with pytest.raises(ValueError, match="orsak"):
         rattelse_godkann(db, hid, "beskrivning", "Nytt", None, "admin")
+
+
+def test_rattelse_falt_whitelist(db):
+    """Rättelse ska neka ogiltiga fält."""
+    db.execute("INSERT INTO handling (inkom_at, granskad_av) VALUES ('2027-01-15T10:00:00', 'admin')")
+    db.commit()
+    hid = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+
+    with pytest.raises(ValueError, match="ogiltigt fält"):
+        rattelse_godkann(db, hid, "invalid_field", "Nytt", "orsak", "admin")
 
 
 def test_begaran_skapa(db):
@@ -389,3 +397,18 @@ def test_koppla_avsluta(db):
     arende_avsluta(db, aid, "Slutfört")
     row = db.execute("SELECT status FROM arende WHERE id = ?", (aid,)).fetchone()
     assert row["status"] == "AVSLUTAD"
+
+
+def test_intake_idempotent(db, store):
+    """Intake ska vara idempotent på Message-ID."""
+    from diarium.intake import ingest
+    eml = b"Subject: Test\r\nMessage-ID: <test@example.com>\r\nDate: Mon, 15 Jan 2027 10:00:00 +0100\r\n\r\nBody"
+    hid1 = ingest(db, store, eml, "test.eml", "application/eml")
+    hid2 = ingest(db, store, eml, "test.eml", "application/eml")
+    assert hid1 == hid2
+
+
+def test_process_tabell_seeded(db):
+    """Process-tabellen ska vara seedad."""
+    row = db.execute("SELECT COUNT(*) FROM process").fetchone()
+    assert row[0] > 0

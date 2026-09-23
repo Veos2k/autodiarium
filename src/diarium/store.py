@@ -52,15 +52,4 @@ class Store:
     def exists(self, sha256):
         return os.path.exists(self.path(sha256))
 
-    def write_once(self, data):
-        """Write-once: fails if file already exists."""
-        sha = hashlib.sha256(data).hexdigest()
-        p = self.path(sha)
-        if os.path.exists(p):
-            raise FileExistsError(f"file already exists: {sha}")
-        d = os.path.dirname(p)
-        os.makedirs(d, exist_ok=True)
-        with open(p, "wb") as f:
-            f.write(data)
-        os.chmod(p, 0o444)
-        return sha
+
