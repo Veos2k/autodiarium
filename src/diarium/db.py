@@ -176,12 +176,14 @@ CREATE TABLE IF NOT EXISTS rattelse (
 -- Tagg tabell
 CREATE TABLE IF NOT EXISTS tagg (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
+    slug TEXT UNIQUE,
     namn TEXT UNIQUE NOT NULL,
     facett TEXT NOT NULL,
     beskrivning TEXT,
     skapad_av TEXT,
     godkand INTEGER NOT NULL DEFAULT 0
 );
+CREATE UNIQUE INDEX IF NOT EXISTS idx_tagg_slug ON tagg(slug);
 
 -- Koppling tabell: handling -> tagg
 CREATE TABLE IF NOT EXISTS handling_tagg (
@@ -245,16 +247,24 @@ def init_db(conn):
         )
     
     # Seed tagg-tabellen från taggar.json
-    try:
-        taggar = ladda_taggar()
-        for tagg in taggar:
+    import os
+    taggar_path = os.path.join(os.path.dirname(__file__), "content", "taggar.json")
+    if os.path.exists(taggar_path):
+        import json
+        with open(taggar_path, "r") as f:
+            taggar_data = json.load(f)["taggar"]
+        for tagg in taggar_data:
+            slug = tagg.get("slug", "")
             conn.execute(
-                "INSERT OR IGNORE INTO tagg (namn, facett, beskrivning, godkand) "
-                "VALUES (?, ?, ?, 1)",
-                (tagg["namn"], tagg["facett"], tagg.get("beskrivning", ""))
+                "INSERT OR IGNORE INTO tagg (slug, namn, facett, beskrivning, godkand) "
+                "VALUES (?, ?, ?, ?, 1)",
+                (slug, tagg["namn"], tagg["facett"], tagg.get("beskrivning", ""))
             )
-    except Exception:
-        pass  # taggar.json finns inte ännu
+            # Update existing rows with new facett/beskrivning
+            conn.execute(
+                "UPDATE tagg SET facett = ?, beskrivning = ? WHERE slug = ?",
+                (tagg["facett"], tagg.get("beskrivning", ""), slug)
+            )
 
     # Trigger: förbjuda UPDATE på audit_logg
     conn.execute("""

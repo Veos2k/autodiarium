@@ -752,51 +752,73 @@ def klassa_kontrollera(conn, handling_id, avsikt, allman_status, process_kod,
     return fel
 
 
+def tagg_liknar(a, b) -> bool:
+    """True if normalized names are equal, OR (same list of digit groups AND difflib ratio >= 0.85)."""
+    import difflib
+    import unicodedata
+
+    def normalize(s):
+        return "".join(c for c in unicodedata.normalize("NFD", s.lower()) if not unicodedata.combining(c))
+
+    na, nb = normalize(a), normalize(b)
+    if na == nb:
+        return True
+
+    # Compare digit groups: if they differ, tags are different
+    digits_a = re.findall(r"\d+", a)
+    digits_b = re.findall(r"\d+", b)
+    if digits_a != digits_b:
+        return False
+
+    # If same digits (or no digits), use difflib
+    ratio = difflib.SequenceMatcher(None, na, nb).ratio()
+    return ratio >= 0.85
+
 def tagg_lista(conn, facett=None):
     """Listar godkända taggar, filtrerade på facett om önskat."""
     if facett:
         rows = conn.execute(
-            "SELECT id, namn, facett, beskrivning FROM tagg WHERE godkand = 1 AND facett = ? ORDER BY namn",
+            "SELECT id, slug, namn, facett, beskrivning FROM tagg WHERE godkand = 1 AND facett = ? ORDER BY namn",
             (facett,)
         ).fetchall()
     else:
         rows = conn.execute(
-            "SELECT id, namn, facett, beskrivning FROM tagg WHERE godkand = 1 ORDER BY facett, namn"
+            "SELECT id, slug, namn, facett, beskrivning FROM tagg WHERE godkand = 1 ORDER BY facett, namn"
         ).fetchall()
     return [dict(r) for r in rows]
 
 
 def tagg_satt(conn, handling_id, taggar, aktor=("AI", None)):
-    """Sätt taggar på en handling. Endast godkända taggar tillåts."""
-    import difflib
-    
+    """Sätt taggar på en handling. Endast godkända taggar tillåts. Accepterar slug eller namn."""
     # Hämta alla godkända taggar
     alla_taggar = tagg_lista(conn)
+    godkanda_slugs = {t["slug"] for t in alla_taggar if t.get("slug")}
     godkanda_namn = {t["namn"] for t in alla_taggar}
-    
+
     # Validera att alla taggar är godkända
-    ogodkand = [t for t in taggar if t not in godkanda_namn]
+    ogodkand = [t for t in taggar if t not in godkanda_slugs and t not in godkanda_namn]
     if ogodkand:
         raise ValueError(f"ogodkända taggar: {', '.join(ogodkand)}")
-    
+
     with conn:
         # Radera gamla taggar
         conn.execute("DELETE FROM handling_tagg WHERE handling_id = ?", (handling_id,))
-        
+
         # Sätt nya taggar
-        for namn in taggar:
-            tagg_row = conn.execute("SELECT id FROM tagg WHERE namn = ?", (namn,)).fetchone()
+        for tagg_ref in taggar:
+            # Try slug first, then namn
+            tagg_row = conn.execute("SELECT id FROM tagg WHERE slug = ?", (tagg_ref,)).fetchone()
+            if not tagg_row:
+                tagg_row = conn.execute("SELECT id FROM tagg WHERE namn = ?", (tagg_ref,)).fetchone()
             if tagg_row:
                 conn.execute(
                     "INSERT OR IGNORE INTO handling_tagg (handling_id, tagg_id) VALUES (?, ?)",
                     (handling_id, tagg_row["id"])
                 )
-        
+
         logg(conn, aktor[0], "UPDATE", "handling", handling_id,
              efter=json.dumps({"taggar": taggar}),
              kanal="tagg_satt", aktor_id=aktor[1])
-
-
 def tagg_foresla(conn, namn, facett, motivering, aktor=("AI", None)):
     """Föreslå ny tagg. Skapas som ogodkänd."""
     import difflib
@@ -816,10 +838,16 @@ def tagg_foresla(conn, namn, facett, motivering, aktor=("AI", None)):
             return {"status": "near_duplicate", "tagg": existing}
     
     # Skapa ny ogodkänd tagg
+    import unicodedata
+    slug = namn.lower()
+    slug = slug.replace("å", "a").replace("ä", "a").replace("ö", "o")
+    slug = "".join(c if c.isalnum() or c == "-" else "-" for c in slug)
+    slug = "-".join(slug.split("-"))
+
     with conn:
         conn.execute(
-            "INSERT INTO tagg (namn, facett, beskrivning, skapad_av, godkand) VALUES (?, ?, ?, ?, 0)",
-            (namn, facett, motivering, aktor[1] if aktor else None)
+            "INSERT INTO tagg (slug, namn, facett, beskrivning, skapad_av, godkand) VALUES (?, ?, ?, ?, ?, 0)",
+            (slug, namn, facett, motivering, aktor[1] if aktor else None)
         )
         tagg_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
         logg(conn, aktor[0], "CREATE", "tagg", tagg_id,
