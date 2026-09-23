@@ -1,0 +1,61 @@
+# Handbok för beslutsfattare
+
+Den här handboken är för dig som har rollen BESLUTSFATTARE. Du prövar om handlingar får lämnas ut och fattar beslut med stöd av delegationsordningen. Ingen annan, och aldrig AI-stödet, får fatta de besluten.
+
+## Din uppgift
+- Pröva begäran om allmän handling när en handling kan innehålla sekretessbelagda uppgifter.
+- Fatta beslut om avslag eller delvis avslag, med skäl och besvärshänvisning.
+- Fatta beslut om gallring.
+- Fastställa beskrivningen enligt 29 kap. 16 e § skollagen, informationshanteringsplanen och versionen av AI-manualen, om delegationsordningen ger dig den rätten.
+
+Du får bara besluta inom din delegation. Hänvisningen till ditt delegationsbeslut sparas med varje beslut.
+
+## Pröva uppgift för uppgift
+Sekretess gäller uppgifter, inte hela handlingar. Gå igenom handlingen och fråga för varje uppgift:
+1. Finns det en sekretessbestämmelse som kan gälla? Använd sekretesskatalogen i systemet.
+2. Vilket skaderekvisit har bestämmelsen?
+3. Blir resultatet sekretess för just den här uppgiften?
+
+Det som inte omfattas av sekretess ska lämnas ut. Maska hellre en rad än en hel sida.
+
+## Rakt och omvänt skaderekvisit
+- **Rakt:** uppgiften är offentlig, **om det inte kan antas** att någon lider men om den lämnas ut. Utgångspunkten är offentlighet. Exempel: ärenden om tillrättaförande av elev (23 kap. 2 § andra stycket OSL), kontaktuppgifter vid risk för hot (21 kap. 3 § OSL).
+- **Omvänt:** uppgiften är hemlig, **om det inte står klart** att den kan lämnas ut utan men. Utgångspunkten är sekretess. Exempel: elevhälsans psykologiska, psykosociala och specialpedagogiska insatser (23 kap. 2 § OSL), förskolan (23 kap. 1 § OSL), elevhälsans medicinska insats (25 kap. 1 § OSL).
+- **Betydande men:** uppgifter om hälsa och sexualliv skyddas om det måste antas att den enskilde lider betydande men (21 kap. 1 § OSL).
+
+Du får fråga efter sökandens identitet eller syfte bara om det behövs för att pröva om handlingen kan lämnas ut (29 kap. 16 c § skollagen, från 2029 2 kap. 18 § TF). Sökanden behöver inte svara, men kan då få avslag om prövningen inte går att göra. Använd mallen `fraga_frivillig_for_provning`. Berättar sökanden något självmant får du ta hänsyn till det.
+
+## Maskning i Beslut-vyn
+1. Öppna **Beslut**. Du ser begäran, handlingarna och AI-stödets maskningsförslag.
+2. Varje förslag visar sida och lagrum. Ta bort förslag som inte behövs. Ett förslag är inte ett beslut.
+3. Varje maskerad ruta måste ha ett lagrum. Utan lagrum kan du inte fatta beslut.
+4. Kontrollera den maskerade versionen: texten under maskningen ska vara borta, inte bara överstruken.
+
+## Checklistan
+Knappen **Fatta beslut** går inte att trycka på förrän alla tre punkter är bockade:
+- **Andra system kontrollerade:** handlingarna kan finnas även i lärplattformen, elevhälsans journal eller ekonomisystemet.
+- **Varje ruta har lagrum:** ingen maskning utan stöd i lag.
+- **Resten lämnas ut:** allt som inte är maskat lämnas ut.
+
+## Bekräftelse (step-up)
+Innan beslutet sparas bekräftar du med din inloggningskod igen. Det visar att det är du, och ingen annan vid din dator, som fattar beslutet.
+
+## Beslut med besvärshänvisning
+Ett beslut om avslag eller delvis avslag ska innehålla skälen och en besvärshänvisning. Systemet lägger in mallen `besvarshanvisning` automatiskt:
+- Sökanden kan överklaga till kammarrätten (6 kap. 7–8 §§ OSL).
+- Överklagandet lämnas till oss inom tre veckor från att sökanden fick del av beslutet (6 kap. 11 § OSL och 44 § förvaltningslagen).
+- Vi kontrollerar att det kom in i tid och skickar det vidare till kammarrätten.
+
+Sökanden har rätt till ett skriftligt beslut också när svaret först lämnades muntligt.
+
+## Gallringsbeslut
+AI-stödet föreslår gallring. Du beslutar.
+- **2027–2028:** handlingar ska bevaras i minst sju år, eller får gallras tidigare om det gäller för motsvarande kommunal verksamhet (29 kap. 16 f § skollagen).
+- **Från 2029-01-01:** gallring får bara ske med stöd av arkivmyndighetens föreskrifter eller beslut. Arkivmyndighet är kommunen där verksamheten bedrivs. Systemet stoppar gallring utan hänvisning till ett gallringsbeslut.
+- Gallra aldrig handlingar som ingår i ett öppet ärende, en pågående begäran eller en GDPR-begäran.
+
+## Fastställa dokument
+När du fastställer beskrivningen enligt 29 kap. 16 e § skollagen, informationshanteringsplanen eller en ny version av AI-manualen: läs ändringarna, kontrollera att de har granskats av jurist om de rör sekretess eller lagrum, och fatta beslutet i diariet så att det blir en egen handling.
+
+## Om du är osäker
+Fatta inte beslut på en gissning. Begär mer tid genom att meddela sökanden, fråga en kollega med samma delegation eller en jurist. Tidsmålet är viktigt, men ett felaktigt utlämnande går inte att ta tillbaka.

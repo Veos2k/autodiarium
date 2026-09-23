@@ -1,0 +1,85 @@
+# Handbok för registrator och administratör
+
+Den här handboken är för dig som har rollen ADMIN. Du ser till att allt som kommer in blir registrerat eller ordnat, att begäran om handlingar hanteras i tid och att systemet fungerar.
+
+## Så fungerar flödet
+1. En handling kommer in via arkiv@, skannermappen eller uppladdning.
+2. Systemet sparar filen oförändrad och räknar ut en kontrollsumma.
+3. AI-stödet föreslår beskrivning, klassning, process, taggar och eventuellt lagrum för sekretess. Det kan också skicka larm.
+4. Du granskar förslaget. Först när du har godkänt det räknas uppgifterna som granskade.
+5. Beslut om att lämna ut eller inte lämna ut fattas av en beslutsfattare, aldrig av dig i den rollen och aldrig av AI-stödet.
+
+## Daglig rutin
+Börja dagen i vyn **Idag**.
+- **Att granska:** listan med AI-förslag. Läs beskrivningen och kontrollera att den inte innehåller namn, hälsouppgifter eller händelsedetaljer. Markera de som är rätt och klicka **Godkänn markerade**.
+- **Begäran:** alla öppna begäran om allmän handling med tidsmål. Ta de äldsta först.
+- Titta efter larm. Larm går till beslutsfattaren, men du ser dem också.
+
+Massgranskning är tillåten för enkla handlingar, till exempel fakturor och kallelser. Granska handlingar med sekretessförslag eller larm en och en.
+
+## Granska AI:ns förslag
+Kontrollera:
+- **Beskrivningen** följer mönstret i beskrivningsmallarna och avslöjar ingen sekretessbelagd uppgift.
+- **Allmän eller inte:** utkast, privata meddelanden och handlingar från före 2027 är inte allmänna.
+- **Process** enligt informationshanteringsplanen (till exempel 3.2 Växande och lärande).
+- **Sekretessförslaget** är bara en markering. Det blir aldrig ett beslut.
+
+Är något fel: öppna handlingen och använd rättelse (nästa avsnitt).
+
+## Rättelse
+Granskade uppgifter ändras aldrig i efterhand. Rätta i stället:
+1. Öppna ärendet och handlingen.
+2. Ange fält, nytt värde och orsak. Orsaken är obligatorisk.
+3. Klicka **Spara rättelse**. Rättelsen gäller först när en ADMIN har godkänt den.
+
+Det gamla värdet finns kvar i loggen. Själva filen ändras aldrig.
+
+## Taggar
+AI-stödet får föreslå nya taggar. De syns inte i listor förrän du har godkänt dem. Godkänn bara taggar som är allmänna ord och som inte pekar ut en person. Liknar förslaget en befintlig tagg: avslå det.
+I dag godkänns taggar via `POST /api/taggar/{id}/godkann`.
+
+## Begäran om allmän handling
+1. **Registrera direkt**, även när begäran kommer per telefon eller vid besök. Skriv en kort anteckning om vad som begärs. Ge personen ärendenumret.
+2. **Fråga inte** vem personen är eller varför (29 kap. 16 c § skollagen). En kontaktuppgift får du be om om vi ska skicka något, men det är frivilligt.
+3. **Leta fram handlingarna** med sökningen. Kontrollera också andra system där handlingarna kan finnas.
+4. **Lämna till beslutsfattaren** för sekretessprövning när handlingen kan innehålla sekretessbelagda uppgifter. Är handlingen offentlig kan den lämnas ut direkt.
+5. **Expediera** när beslutet är fattat: skicka handlingarna eller boka tid för läsning på plats. Använd svarsmallarna.
+
+**Tidsmål:** 2027–2028 ska vi svara inom rimlig tid (29 kap. 16 a § skollagen); systemet sätter tidsmålet till nästa dag. Från 2029-01-01 gäller skyndsamt: samma dag om det går.
+
+**Avgift:** läsa på plats är alltid gratis (29 kap. 16 b § skollagen). För kopior gäller den avgift som styrelsen har fastställt. Hitta aldrig på ett belopp.
+
+## Användare, roller och ersättare
+Roller: ADMIN, BESLUTSFATTARE och REVISOR. En beslutsfattare måste ha en hänvisning till delegationsbeslut. Ersättare vid semester och sjukdom utses i delegationsordningen och läggs in som egen användare med egen hänvisning. Dela aldrig inloggning.
+I dag skapas användare via `POST /api/anvandare`.
+
+## Inställningar
+Inställningar ändras via `PUT /api/installningar`. Varje ändring loggas.
+- `huvudman_storlek`: STOR för oss. Styr vilka regler som gäller. Ändra bara efter beslut av styrelsen.
+- Avgifter för kopior ska ligga här, inte i texter eller mallar.
+
+Från 2029-01-01 byter systemet själv till fulla regler: registrering, skyndsamhet och gallring bara med stöd av arkivmyndighetens beslut. En banderoll visas från 2028-07-01.
+
+## Intag
+- **arkiv@:** hämtas automatiskt. Kontrollera varje morgon att det har kommit in mejl det senaste dygnet. Kommer inget: se felsökning.
+- **Skannermappen:** skanna papper samma dag som de kommer in. Datumet på pappret är det som gäller, inte skanningsdatumet.
+- **Uppladdning:** för handlingar som kommer på andra sätt, till exempel via USB eller lärplattform.
+
+## Säkerhetskopiering och återläsning
+Checklista varje vecka:
+- [ ] Databasfilen och fillagret kopieras till en annan plats.
+- [ ] Kopian är krypterad.
+- [ ] Minst en gång per termin: läs tillbaka kopian på en testmaskin och kontrollera att sökningen och en slumpvis vald fil fungerar.
+- [ ] Verifiera loggkedjan efter återläsning (se revisorns handbok).
+
+Säkerhetskopior är inte allmänna handlingar (2 kap. 13 § TF), men de omfattas av dataskyddsreglerna.
+
+## Felsökning
+- **Inga nya mejl:** kontrollera inloggningen till arkiv@ och att tjänsten för intag är igång.
+- **AI-förslag saknas:** handlingen hamnar ändå i listan, utan förslag. Granska den manuellt.
+- **Konstiga förslag:** rätta, och skriv till systemadministratören om det upprepas.
+- **Tidsmål har passerat:** kontakta beslutsfattaren samma dag.
+
+## Vad AI-stödet får och inte får göra
+AI-stödet **får** föreslå beskrivning, klassning, taggar, lagrum och svar, och skicka larm.
+AI-stödet **får inte** fatta beslut, lämna ut handlingar, gallra, ändra granskade uppgifter, fråga efter sökandes identitet eller skicka något till en sökande utan att en människa har godkänt det.
