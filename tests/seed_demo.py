@@ -60,12 +60,12 @@ def create_pdf(text, filename="doc.pdf"):
     return stream.read()
 
 
-def main():
-    if len(sys.argv) < 2:
-        print("Usage: seed_demo.py <dir>")
-        sys.exit(1)
-    
-    output_dir = sys.argv[1]
+def main(output_dir=None):
+    if output_dir is None:
+        if len(sys.argv) < 2:
+            print("Usage: seed_demo.py <dir>")
+            sys.exit(1)
+        output_dir = sys.argv[1]
     os.makedirs(output_dir, exist_ok=True)
     
     db_path = os.path.join(output_dir, "d.db")
