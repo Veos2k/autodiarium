@@ -95,7 +95,7 @@ def test_granska_admin(client):
     """ADMIN ska kunna granska."""
     resp = client.post("/api/granska", headers=admin_headers(),
                        json={"handling_ids": []})
-    assert resp.status_code == 200
+    assert resp.status_code == 400  # tomt val granskar ingenting
 
 
 def test_rattelse_godkann_krav_orsak(client):

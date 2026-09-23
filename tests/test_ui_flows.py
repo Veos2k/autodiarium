@@ -53,9 +53,12 @@ def falt(el):
     return data
 
 
-def htmx_post(client, sida_html, el):
+def htmx_post(client, sida_html, el, kod=None):
+    """kod: det användaren skriver i fältet step_up (sin egen inloggningskod)."""
     soup = el if el.name == "form" else (el.find_parent("form") or el)
     data = falt(soup) if soup.name == "form" else []
+    if kod is not None:
+        data = [(n, kod if n == "step_up" else v) for n, v in data]
     inc = el.get("hx-include")
     if inc:
         target = BeautifulSoup(sida_html, "html.parser").select_one(inc)
@@ -131,7 +134,7 @@ def test_alla_hx_post_fungerar_for_ratt_roll(env):
         for sida_url in ("/", "/sok", "/beslut"):
             sida = client.get(sida_url, follow_redirects=False).text
             for el in hx_element(sida):
-                r = htmx_post(client, sida, el)
+                r = htmx_post(client, sida, el, kod=KOD[roll][1])
                 assert r.status_code < 400 or r.status_code == 409, (roll, sida_url, el["hx-post"], r.status_code, r.text[:200])
 
 
@@ -189,3 +192,46 @@ def test_json_med_charset_fungerar(env):
                                              "Content-Type": "application/json; charset=utf-8"},
                     content=json.dumps({"handling_ids": ids}))
     assert r.status_code == 200, r.text
+
+
+def test_step_up_utan_ratt_kod_nekas_i_formular(env):
+    """Ingen bakdörr: fyllnadstext eller tom kod ger 403."""
+    client, db = env
+    logga_in(client, "BESLUTSFATTARE")
+    sida = client.get("/beslut", follow_redirects=False).text
+    form = BeautifulSoup(sida, "html.parser").select_one("form.beslut")
+    for kod in ("Test av flöde", "", "admin-token"):
+        assert htmx_post(client, sida, form, kod=kod).status_code == 403, kod
+    assert rader(db, "SELECT COUNT(*) FROM beslut") == 0
+
+
+def test_granska_utan_val_gor_ingenting(env):
+    client, db = env
+    logga_in(client, "ADMIN")
+    fore = rader(db, "SELECT COUNT(*) FROM handling WHERE granskad_av IS NULL")
+    r = client.post("/api/granska", data={}, headers={"X-CSRF": client.cookies.get("csrf")})
+    assert r.status_code == 400
+    assert rader(db, "SELECT COUNT(*) FROM handling WHERE granskad_av IS NULL") == fore
+
+
+def test_admin_far_inte_besluta_delvis_avslag(env):
+    client, db = env
+    logga_in(client, "ADMIN")
+    r = client.post("/api/begaran/3/beslut", data={"typ": "DELVIS_AVSLAG", "maskning_ids": "1"},
+                    headers={"X-CSRF": client.cookies.get("csrf")})
+    assert r.status_code == 403
+
+
+def test_fil_med_svenskt_namn_och_fel_sida(env):
+    client, db = env
+    logga_in(client, "ADMIN")
+    import fitz
+    pdf = fitz.open(); pdf.new_page(); data = pdf.tobytes()
+    r = client.post("/api/upload", files={"file": ("Utredning åk 4B.pdf", data, "application/pdf")},
+                    headers={"X-CSRF": client.cookies.get("csrf")})
+    assert r.status_code < 400, r.text
+    fid = rader(db, "SELECT MAX(id) FROM fil")
+    r = client.get(f"/filer/{fid}", follow_redirects=False)
+    assert r.status_code == 200 and "filename*=UTF-8''" in r.headers["content-disposition"]
+    assert client.get(f"/filer/{fid}/sida/1.png", follow_redirects=False).status_code == 200
+    assert client.get(f"/filer/{fid}/sida/999.png", follow_redirects=False).status_code == 404

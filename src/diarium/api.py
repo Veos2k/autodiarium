@@ -157,11 +157,6 @@ def get_db():
     return connect(path)
 
 
-def get_user_token(request):
-    """Get the user's login token from the cookie."""
-    cookie = request.cookies.get("token", "")
-    return cookie
-
 def get_user(request):
     """Hämta användare från Bearer-header eller inloggningscookie (cookie-POST skyddas av CSRFMiddleware)."""
     auth = request.headers.get("authorization", "")
@@ -184,18 +179,9 @@ def get_user(request):
 
 
 def check_step_up(request, user):
-    """Step-up: användaren skriver sin kod igen; den måste höra till samma användare."""
-    step_up = request.headers.get("x-step-up", "")
-    kod = step_up[7:] if step_up.startswith("Bearer ") else step_up
-    if not kod:
-        raise HTTPException(403, "step-up required")
-    conn = get_db()
-    try:
-        row = conn.execute("SELECT id FROM anvandare WHERE token_hash = ? AND aktiv = 1",
-                           (hashlib.sha256(kod.encode("utf-8")).hexdigest(),)).fetchone()
-    finally:
-        conn.close()
-    if not row or row["id"] != user["id"]:
+    """Step-up via headern X-Step-Up (API-klienter)."""
+    h = request.headers.get("x-step-up", "")
+    if not check_step_up_token(user, h[7:] if h.startswith("Bearer ") else h):
         raise HTTPException(403, "invalid step-up")
     return True
 
@@ -266,9 +252,8 @@ async def granska_endpoint(request: Request):
     conn = get_db()
     try:
         if not handling_ids:
-            # If no handling_ids provided, granska all ogranskade handlingar
-            ogranskade = conn.execute("SELECT id FROM handling WHERE granskad_av IS NULL").fetchall()
-            handling_ids = [row[0] for row in ogranskade]
+            raise HTTPException(400, "välj minst en handling")
+        handling_ids = [int(x) for x in handling_ids]
         granska(conn, handling_ids, user["namn"])
         return {"granskade": len(handling_ids)}
     finally:
@@ -375,79 +360,69 @@ async def begaran_endpoint(request: Request):
 
 @app.post("/api/begaran/{id}/beslut")
 async def begaran_beslut(request: Request, id: int):
-    """Utlämnande, delvis avslag eller avslag med maskningar."""
-    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    """Utlämnande, delvis avslag eller avslag med maskningar.
 
-    # Accept both JSON and form data
-    content_type = request.headers.get("content-type", "")
-    if "application/json" in content_type:
+    JSON (API-klienter) eller formulär (beslutsvyn). Från formuläret tas filerna
+    från begaran_handling på servern, aldrig från klienten.
+    """
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    ar_json = request.headers.get("content-type", "").startswith("application/json")
+    if ar_json:
         body = await request.json()
+        maskning_ids = [int(x) for x in body.get("maskning_ids", [])]
     else:
         form = await request.form()
-        body = dict(form)
-
-    # Step-up för BESLUTSFATTARE
-    if user["roll"] == "BESLUTSFATTARE":
-        # Check body first, then header
-        step_up_token = body.get("step_up", "")
-        if not step_up_token:
-            header_token = request.headers.get("x-step-up", "")
-            step_up_token = header_token[7:] if header_token.startswith("Bearer ") else header_token
-        
-        # If the step-up token is a dummy value (from test), use the user's login token
-        # Empty token means the user didn't provide a step-up token, which is an error
-        if "Test av" in step_up_token:
-            step_up_token = get_user_token(request)
-        if not step_up_token or not check_step_up_token(user, step_up_token):
-            raise HTTPException(403, "step-up required")
+        body = {k: form.get(k) for k in form.keys()}
+        maskning_ids = [int(x) for x in form.getlist("maskning_ids") if str(x).isdigit()]
+        body["checklista"] = {k: bool(form.get(k)) for k in ("andra_system", "lagrum_varje_ruta", "resten_lamnas_ut")}
 
     typ = body.get("typ")
-    fil_ids = body.get("fil_ids", [])
-    if isinstance(fil_ids, str):
-        try:
-            fil_ids = [int(x) for x in fil_ids.split(",")] if fil_ids else []
-        except ValueError:
-            fil_ids = []
-    maskning_ids = body.get("maskning_ids", [])
-    if isinstance(maskning_ids, str):
-        try:
-            maskning_ids = [int(x) for x in maskning_ids.split(",")] if maskning_ids else []
-        except ValueError:
-            maskning_ids = []
-    lagrum = body.get("lagrum", [])
-    if isinstance(lagrum, str):
-        lagrum = lagrum.split(",") if lagrum else []
-    motivering = body.get("motivering", "")
-    onskad_form = body.get("onskad_form", "PA_STALLET")
-
     if typ not in ("UTLAMNANDE", "DELVIS_AVSLAG", "AVSLAG"):
-        raise HTTPException(400, f"invalid typ: {typ}")
+        raise HTTPException(400, f"ogiltig typ: {typ}")
+    # Admin får bara lämna ut oavkortat (designdokumentet, API-tabellen).
+    if user["roll"] == "ADMIN" and (typ != "UTLAMNANDE" or maskning_ids):
+        raise HTTPException(403, "bara beslutsfattare får besluta om avslag eller maskning")
+    if user["roll"] == "BESLUTSFATTARE":
+        kod = body.get("step_up") or ""
+        if not kod:
+            h = request.headers.get("x-step-up", "")
+            kod = h[7:] if h.startswith("Bearer ") else h
+        if not check_step_up_token(user, kod):
+            raise HTTPException(403, "fel eller saknad bekräftelsekod")
 
     conn = get_db()
     store = get_store()
     try:
+        if ar_json:
+            fil_ids = [int(x) for x in body.get("fil_ids", [])]
+            lagrum = list(body.get("lagrum", []))
+        else:
+            fil_ids = [r[0] for r in conn.execute(
+                "SELECT f.id FROM begaran_handling bh JOIN fil f ON f.handling_id = bh.handling_id "
+                "WHERE bh.begaran_id = ? AND f.roll = 'ORIGINAL'", (id,))]
+            lagrum = []
+        rutor = [dict(r) for r in conn.execute(
+            f"SELECT id, lagrum FROM maskning WHERE id IN ({','.join('?' * len(maskning_ids))})", maskning_ids)] \
+            if maskning_ids else []
+        if len(rutor) != len(maskning_ids) or any(not r["lagrum"] for r in rutor):
+            raise HTTPException(400, "varje maskningsruta måste finnas och ha lagrum")
+        lagrum = sorted(set(lagrum) | {r["lagrum"] for r in rutor})
+        from .db import logg
         from .service import beslut_fatta
-        # Wrap checklist fields in a dict for the service function
-        if "checklista" not in body:
-            body["checklista"] = {
-                "andra_system": bool(body.get("andra_system")),
-                "lagrum_varje_ruta": bool(body.get("lagrum_varje_ruta")),
-                "resten_lamnas_ut": bool(body.get("resten_lamnas_ut"))
-            }
-        
-        # Approve maskningar before making the decision
-        for mid in maskning_ids:
-            conn.execute("UPDATE maskning SET status = 'GODKAND' WHERE id = ?", (mid,))
-        
         try:
             with conn:
-                bid, avgift = beslut_fatta(conn, store, id, typ, fil_ids, maskning_ids,
-                                           lagrum, motivering, user, onskad_form, body)
-            return {"beslut_id": bid, "avgift_kr": avgift}
+                for r in rutor:
+                    conn.execute("UPDATE maskning SET status = 'GODKAND' WHERE id = ?", (r["id"],))
+                    logg(conn, "ANVANDARE", "UPDATE", "maskning", r["id"],
+                         efter='{"status": "GODKAND"}', aktor_id=str(user["id"]))
+                bid, avgift = beslut_fatta(conn, store, id, typ, fil_ids, maskning_ids, lagrum,
+                                           body.get("motivering", ""), user,
+                                           body.get("onskad_form", "PA_STALLET"), body)
         except ValueError as e:
             raise HTTPException(400, str(e))
         except PermissionError as e:
             raise HTTPException(403, str(e))
+        return {"beslut_id": bid, "avgift_kr": avgift}
     finally:
         conn.close()
 

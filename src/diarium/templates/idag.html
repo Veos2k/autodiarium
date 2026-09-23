@@ -4,6 +4,7 @@
 {% block content %}
 <h2>Att granska</h2>
 {% if ogranskade %}
+<form hx-post="/api/granska" hx-disabled-elt="button">
 <table id="att-granska">
     <thead>
         <tr>
@@ -24,7 +25,6 @@
     {% endfor %}
     </tbody>
 </table>
-<form hx-post="/api/granska" hx-disabled-elt="button">
     <button type="submit">Godkänn markerade</button>
 </form>
 {% else %}

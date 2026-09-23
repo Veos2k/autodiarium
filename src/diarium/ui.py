@@ -497,7 +497,9 @@ def register_ui_routes(app):
             # Determine mime type
             mime = fil["mime"] or "application/octet-stream"
             
-            return Response(data, media_type=mime, headers={"Content-Disposition": f"inline; filename={fil['ursprungsnamn'] or 'fil'}"})
+            from urllib.parse import quote
+            namn = quote(fil["ursprungsnamn"] or "fil")
+            return Response(data, media_type=mime, headers={"Content-Disposition": f"inline; filename*=UTF-8''{namn}"})
         finally:
             conn.close()
 
@@ -520,8 +522,13 @@ def register_ui_routes(app):
             
             # Render page as PNG using pymupdf
             import fitz
-            doc = fitz.open(stream=data)
-            page = doc[n-1]  # 1-indexed
+            try:
+                doc = fitz.open(stream=data)
+            except Exception:
+                raise HTTPException(404, "Filen är ingen PDF")
+            if not 1 <= n <= doc.page_count:
+                raise HTTPException(404, "Sidan finns inte")
+            page = doc[n - 1]
             mat = fitz.Matrix(100/72, 100/72)  # ~100 dpi
             pix = page.get_pixmap(matrix=mat)
             png_data = pix.tobytes("png")
