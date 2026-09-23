@@ -40,7 +40,10 @@ def falt(el):
         n = i.get("name")
         if not n or i.get("type") == "submit":
             continue
-        if i.get("type") in ("checkbox", "radio"):
+        if i.get("type") == "radio":
+            if i.has_attr("checked"):
+                data.append((n, i.get("value", "on")))
+        elif i.get("type") == "checkbox":
             data.append((n, i.get("value", "on")))
         elif i.name == "select":
             opt = i.find("option")
