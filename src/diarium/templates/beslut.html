@@ -13,6 +13,9 @@
        Mottagen {{ b.mottagen_at | datum }}. Tidsmål {{ b.tidsmal_at | datum }}.</p>
     <blockquote class="kort">{{ b.begaran_text }}</blockquote>
 
+    {% if not b.handlingar %}
+    <p class="kort">Inga handlingar är kopplade till begäran ännu. Registratorn tar fram handlingarna först.</p>
+    {% endif %}
     {% for h in b.handlingar %}
     <article class="handling">
         <h3><a href="/handlingar/{{ h.id }}">{{ h.beskrivning }}</a></h3>
@@ -25,7 +28,7 @@
         <div class="sidor">
             {% for s in h.sidor %}
             <figure class="sidram">
-                <img class="sida" src="/filer/{{ h.fil_id }}/sida/{{ s.nr }}.png" alt="Sida {{ s.nr }} av {{ h.beskrivning }}" loading="lazy">
+                <img class="sida" src="/filer/{{ h.fil_id }}/sida/{{ s.nr }}.png" alt="Sida {{ s.nr }} av {{ h.beskrivning }}">
                 {% for r in s.rutor %}
                 <div class="maskruta" data-lagrum="{{ r.lagrum }}" title="Föreslagen maskning: {{ r.lagrum }}"
                      style="left:{{ r.left }}%;top:{{ r.top }}%;width:{{ r.width }}%;height:{{ r.height }}%">{{ r.lagrum }}</div>
@@ -40,7 +43,8 @@
     {% endfor %}
 
     {% set bara_utlamnande = user.roll == "ADMIN" %}
-    {% if bara_utlamnande and (b.forslag != "UTLAMNANDE" or b.rutor) %}
+    {% if not b.handlingar %}
+    {% elif bara_utlamnande and (b.forslag != "UTLAMNANDE" or b.rutor) %}
     <p class="kort">Begäran gäller sekretessprövning. En beslutsfattare fattar beslutet.</p>
     {% else %}
     <form class="beslut kort" hx-post="/api/begaran/{{ b.id }}/beslut" hx-disabled-elt="button">
@@ -55,7 +59,7 @@
         <fieldset>
             <legend>Maskningar som ingår i beslutet</legend>
             {% for r in b.rutor %}
-            <label><input type="checkbox" name="maskning_ids" value="{{ r.id }}" checked> Ruta {{ loop.index }} på sida {{ r.sida or 1 }} – {{ r.lagrum }}</label>
+            <label><input type="checkbox" name="maskning_ids" value="{{ r.id }}" checked> Ruta {{ loop.index }} på sida {{ (r.sida or 0) + 1 }} – {{ r.lagrum }}</label>
             {% endfor %}
         </fieldset>
         {% endif %}

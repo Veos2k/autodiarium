@@ -10,7 +10,7 @@ När en begäran om allmän handling kommer in (mejl, brev, telefon, besök).
 1. `begaran_skapa` – skapa begäran, tidsmål startar
 2. `sok` – sök relevanta handlingar
 3. `begaran_foresla` – föreslå prövning per uppgift + maskning
-4. `maskning_foresla` – föreslå maskning för DELVIS
+4. `maskning_foresla` – föreslå maskning för DELVIS. Ange texten som ska döljas, till exempel `{"text": "Elsa Svensson", "lagrum": "OSL 23:2"}`. Servern hittar rutorna på alla sidor. Ange `sida` (räknas från 0) bara om texten ska döljas på en enda sida.
 5. `utkast_skapa` – skapa utkast till svar
 
 ## Regler

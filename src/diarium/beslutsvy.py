@@ -31,7 +31,7 @@ def _sidor(store, fil, rutor):
         w, h = doc[nr - 1].rect.width, doc[nr - 1].rect.height
         pa_sidan = []
         for r in rutor:
-            if (r["sida"] or 1) != nr or None in (r["x0"], r["y0"], r["x1"], r["y1"]):
+            if (r["sida"] or 0) + 1 != nr or None in (r["x0"], r["y0"], r["x1"], r["y1"]):
                 continue
             pa_sidan.append({
                 "id": r["id"], "lagrum": r["lagrum"] or "",

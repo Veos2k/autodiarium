@@ -8,13 +8,15 @@ Vid begäran om allmän handling (P2), för varje träff i sökningen.
 
 ## Verktyg i ordning
 1. `begaran_foresla` – föreslå prövning per uppgift
-2. `maskning_foresla` – föreslå maskning för DELVIS
+2. `maskning_foresla` – föreslå maskning för DELVIS. Ange texten som ska döljas, till exempel `{"text": "Elsa Svensson", "lagrum": "OSL 23:2"}`. Servern hittar rutorna på alla sidor. Ange `sida` (räknas från 0) bara om texten ska döljas på en enda sida.
 
 ## Regler
 - Prövning per uppgift, ej per handling.
 - OFFENTLIG: ingen lagrum/motivering krävs.
 - DELVIS/SEKRETESS: kräver lagrum + motivering.
 - Maskning: varje ruta MÅSTE ha lagrum.
+- Maska med exakt text från handlingen, inte med koordinater. Maska bara det som är sekretess, till exempel namnet – inte hela meningen.
+- Om servern svarar att texten inte hittades: kontrollera stavningen mot handlingen och försök igen en gång. Annars stoppa och eskalera.
 - Originalet rörs aldrig – arbeta på kopia.
 - AI:n föreslår, människan beslutar och signerar.
 
@@ -57,6 +59,8 @@ Sekretesstaggen visar vilket lagrum som kan vara aktuellt. Den är ett förslag 
 - **Fel:** OFFENTLIG med lagrum
 - **Rätt:** DELVIS med motivering
 - **Fel:** DELVIS utan motivering
+- **Rätt:** `{"text": "Elsa Svensson", "lagrum": "OSL 23:2"}`
+- **Fel:** `{"sida": 0, "x0": 50, "y0": 60, "x1": 400, "y1": 80}` – gissade koordinater missar namnet
 - **Rätt:** Maskning med lagrum per ruta
 - **Fel:** Maskning utan lagrum
 

@@ -4,12 +4,13 @@
 {% block content %}
 
 {% if tema_forhand %}
-<div class="notis">Förhandsvisning – temat är inte sparat.</div>
+<div class="notis" role="status">Förhandsvisning – temat är inte sparat.</div>
 {% endif %}
 
 <h2>Utseende</h2>
 <form hx-post="/api/installningar/tema">
-    <div class="temakortlista">
+    <p>Välj hur systemet ska se ut för alla användare. Alla teman uppfyller WCAG 2.1 AA för kontrast. Klicka på <em>Förhandsvisa</em> för att prova ett tema innan du sparar.</p>
+    <div class="temagrid">
     {% for tema in teman %}
     <label class="temakort">
         <input type="radio" name="tema" value="{{ tema.id }}"
@@ -27,6 +28,6 @@
     </label>
     {% endfor %}
     </div>
-    <button type="submit">Spara tema</button>
+    <div class="spara"><button type="submit">Spara tema</button></div>
 </form>
 {% endblock %}

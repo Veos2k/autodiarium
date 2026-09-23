@@ -146,8 +146,7 @@ def seed(katalog):
     ])
 
     utredning = conn.execute("SELECT id FROM fil WHERE ursprungsnamn = 'dokument_1.pdf'").fetchone()[0]
-    s.maskning_foresla(conn, utredning, [{"sida": 0, "x0": 50, "y0": 60, "x1": 400, "y1": 80,
-                                          "lagrum": "OSL 23:2"}])
+    s.maskning_foresla(conn, utredning, [{"text": "Elsa Svensson", "lagrum": "OSL 23:2"}], store=store)
     s.tagg_foresla(conn, "Simundervisning", "amne", "Flera handlingar om simskola saknar ämnestagg.")
     s.tagg_foresla(conn, "Läxhjälp", "amne", "Återkommande frågor om läxhjälp.")
     # Ärenden: anmälan + utredning, och frånvaron (för rättelseflödet på ärendesidan).

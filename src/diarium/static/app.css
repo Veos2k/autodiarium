@@ -133,3 +133,21 @@ img.sida { display: block; width: 100%; height: auto; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 @media print { .topp, .hoppa, button { display: none; } body { background: #fff; } }
+
+/* Tillägg efter granskning av skärmbilder */
+td.datum, .datum { white-space: nowrap; }
+#att-granska td:nth-child(2), #begaran td:nth-child(2), #begaran td:nth-child(3) { white-space: nowrap; }
+.notis { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); border: 1px solid var(--border-strong);
+         border-radius: var(--radie); padding: .75rem 1rem; margin: 0 0 1rem; font-weight: 600; }
+.spara { position: sticky; bottom: 0; padding: .75rem 0; background: linear-gradient(transparent, var(--bg) 35%); }
+.temakort strong { display: block; }
+.temakort p { margin: .25rem 0 .5rem; color: var(--muted); font-size: .9rem; }
+.begaran blockquote { margin: .5rem 0 1rem; font-style: italic; }
+.handling { margin: 1.25rem 0; }
+.beslut fieldset label { font-weight: 400; margin: .35rem 0; }
+.fel { color: var(--danger); font-weight: 600; }
+.maskruta { font-size: 0; padding: 0; overflow: visible; }
+.maskruta::after { content: attr(data-lagrum); position: absolute; left: -2px; bottom: 100%; margin-bottom: 2px;
+                   background: var(--danger); color: #fff; font-size: .7rem; font-weight: 700; line-height: 1.4;
+                   padding: 0 .35rem; border-radius: 3px; white-space: nowrap; text-shadow: none; }
+.begaran .sidor { grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr)); }
