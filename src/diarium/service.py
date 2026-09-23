@@ -618,16 +618,65 @@ def begaran_foresla(conn, begaran_id, provning, aktor=("AI", None),
 
 
 def maskning_foresla(conn, fil_id, rutor, aktor=("AI", None),
-                    modell=None, manual_version=None):
-    """Lägg in maskningsförslag. Status alltid FORSLAG."""
+                    modell=None, manual_version=None, store=None):
+    """Lägg in maskningsförslag. Status alltid FORSLAG.
+    
+    Varje ruta kan vara:
+    - {sida, x0, y0, x1, y1, lagrum} – koordinater (gammal form)
+    - {text, lagrum} – text att söka på alla sidor
+    - {text, lagrum, sida} – text att söka på angiven sida (0-indexerad)
+    """
+    # Validera alla rutor innan något sparas
     for ruta in rutor:
-        # Varje ruta behöver ett känt lagrum
         lagrum = ruta.get("lagrum")
         if not lagrum or lagrum not in LAGRUM:
             raise ValueError(f"okänt lagrum: {lagrum}")
-
+        if "text" in ruta:
+            if not store:
+                raise ValueError("store krävs för textbaserad maskning")
+    
+    # Översätt text-rutor till koordinater
+    all_rutor = []
+    for ruta in rutor:
+        if "text" in ruta:
+            # Hämta filen
+            fil = conn.execute("SELECT sha256 FROM fil WHERE id = ?", (fil_id,)).fetchone()
+            if not fil:
+                raise ValueError("fil hittades inte")
+            data = store.read(fil["sha256"])
+            doc = None
+            try:
+                import pymupdf
+                doc = pymupdf.open(stream=data)
+                
+                # Sök efter texten
+                sidor = [ruta.get("sida")] if ruta.get("sida") is not None else range(len(doc))
+                hittat = False
+                for sida in sidor:
+                    if sida >= len(doc):
+                        continue
+                    rects = doc[sida].search_for(ruta["text"])
+                    for rect in rects:
+                        all_rutor.append({
+                            "sida": sida,
+                            "x0": rect.x0,
+                            "y0": rect.y0,
+                            "x1": rect.x1,
+                            "y1": rect.y1,
+                            "lagrum": ruta["lagrum"]
+                        })
+                        hittat = True
+                if not hittat:
+                    raise ValueError(f"texten hittades inte: {ruta['text']}")
+            finally:
+                if doc:
+                    doc.close()
+        else:
+            # Koordinat-baserad ruta
+            all_rutor.append(ruta)
+    
     with conn:
-        for ruta in rutor:
+        for ruta in all_rutor:
             conn.execute("""
                 INSERT INTO maskning (fil_id, sida, x0, y0, x1, y1,
                     lagrum, kalla, status)
@@ -640,7 +689,7 @@ def maskning_foresla(conn, fil_id, rutor, aktor=("AI", None),
                 ruta.get("lagrum")
             ))
         logg(conn, aktor[0], "CREATE", "maskning", fil_id,
-             efter=json.dumps({"antal": len(rutor)}),
+             efter=json.dumps({"antal": len(all_rutor)}),
              aktor_id=aktor[1], modell=modell, manual_version=manual_version)
 
 

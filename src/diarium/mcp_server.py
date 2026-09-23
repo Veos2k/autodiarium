@@ -389,13 +389,15 @@ def tool_begaran_foresla(begaran_id: int, provning: list) -> dict:
 
 @mcp.tool(name="maskning_foresla")
 def tool_maskning_foresla(fil_id: int, rutor: list) -> dict:
-    """Lägg in maskningsförslag."""
+    """Föreslå maskning. Varje ruta: {text, lagrum} (servern hittar texten på alla sidor) eller {text, lagrum, sida} (sida räknas från 0). Koordinater {sida,x0,y0,x1,y1,lagrum} går också."""
     _check_rate()
+    from .store import get_store
+    store = get_store()
     conn = connect(_get_db_path())  # auth done in AuthMiddleware
     try:
         args = {"fil_id": fil_id, "rutor": rutor}
         _audit(conn, "maskning_foresla", args, "AI")
-        maskning_foresla(conn, fil_id, rutor, aktor=("AI", "AI"))
+        maskning_foresla(conn, fil_id, rutor, aktor=("AI", "AI"), store=store)
         return {"fil_id": fil_id}
     finally:
         conn.close()
