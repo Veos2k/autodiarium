@@ -176,6 +176,16 @@ WHERE h.allman_status != 'EJ_ALLMAN';
 """
 
 
+def connect(path):
+    """Create connection with row_factory and pragmas."""
+    conn = sqlite3.connect(path)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys=ON")
+    conn.execute("PRAGMA journal_mode=WAL")
+    init_db(conn)
+    return conn
+
+
 def init_db(conn):
     """Skapa schema, triggers och seeda process-tabellen."""
     conn.executescript(SCHEMA)
@@ -215,25 +225,23 @@ def init_db(conn):
         END;
     """)
 
-    # Trigger: fil UPDATE tillåten endast vid gallring (NULL:ing av extraherad_text)
+    # Trigger: fil UPDATE tillåten endast vid gallring (NULL:ing av personuppgifter)
     conn.execute("""
         CREATE TRIGGER IF NOT EXISTS tg_fil_no_update
         BEFORE UPDATE ON fil
         FOR EACH ROW
         WHEN NOT (
-            NEW.sha256 = OLD.sha256 AND
-            NEW.handling_id = OLD.handling_id AND
-            NEW.mime = OLD.mime AND
-            NEW.storlek = OLD.storlek AND
-            NEW.roll = OLD.roll AND
-            NEW.harledd_fran = OLD.harledd_fran AND
-            NEW.skapad_at = OLD.skapad_at AND
-            (
-                NEW.extraherad_text IS NULL OR
-                EXISTS (
-                    SELECT 1 FROM handling h
-                    WHERE h.id = OLD.handling_id AND h.gallrad_at IS NOT NULL
-                )
+            NEW.sha256 IS OLD.sha256 AND
+            NEW.handling_id IS OLD.handling_id AND
+            NEW.mime IS OLD.mime AND
+            NEW.storlek IS OLD.storlek AND
+            NEW.roll IS OLD.roll AND
+            NEW.harledd_fran IS OLD.harledd_fran AND
+            NEW.skapad_at IS OLD.skapad_at AND
+            NEW.ocr_konfidens IS OLD.ocr_konfidens AND
+            EXISTS (
+                SELECT 1 FROM handling h
+                WHERE h.id = OLD.handling_id AND h.gallrad_at IS NOT NULL
             )
         )
         BEGIN

@@ -412,3 +412,65 @@ def test_process_tabell_seeded(db):
     """Process-tabellen ska vara seedad."""
     row = db.execute("SELECT COUNT(*) FROM process").fetchone()
     assert row[0] > 0
+
+
+def test_klassa_transaction_file_db(tmp_path):
+    """Klassa ska commita atomiskt i en fil-databas."""
+    from diarium.db import connect
+    dbpath = str(tmp_path / "test.db")
+    conn = connect(dbpath)
+
+    # Skapa handling
+    conn.execute("INSERT INTO handling (inkom_at) VALUES ('2027-01-15T10:00:00')")
+    conn.commit()
+    hid = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+
+    # Klassa
+    klassa(conn, hid, "inkommen_handling", "ALLMAN", "3.1",
+           "INKOMMEN", "2027-01-15T10:00:00", "Test", "Rektor", "Test")
+
+    # Öppna ny anslutning och verifiera att både ändring och audit syns
+    conn2 = connect(dbpath)
+    row = conn2.execute("SELECT allman_status, process_kod FROM handling WHERE id = ?", (hid,)).fetchone()
+    assert row["allman_status"] == "ALLMAN"
+    assert row["process_kod"] == "3.1"
+
+    # Audit rad ska finnas
+    audit = conn2.execute("SELECT COUNT(*) FROM audit_logg WHERE atgard = 'UPDATE' AND tabell = 'handling'").fetchone()
+    assert audit[0] > 0
+
+    conn.close()
+    conn2.close()
+
+
+def test_klassa_failing_validation_no_audit(db):
+    """Misslyckad klassa ska inte skapa audit-rad."""
+    db.execute("INSERT INTO handling (inkom_at) VALUES ('2027-01-15T10:00:00')")
+    db.commit()
+    hid = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+
+    # Misslyckad klassning (felaktigt lagrum)
+    try:
+        klassa(db, hid, "inkommen_handling", "ALLMAN", "3.1",
+               "INKOMMEN", "2027-01-15T10:00:00", "", "",
+               "Test", ["FAKE 99:99"])
+    except ValueError:
+        pass
+
+    # Ingen audit rad ska finnas för denna handling
+    audit = db.execute("SELECT COUNT(*) FROM audit_logg WHERE tabell = 'handling' AND rad_id = ?", (str(hid),)).fetchone()
+    assert audit[0] == 0
+
+
+def test_fil_update_null_harledd_fran(db):
+    """UPDATE fil med NULL harledd_fran ska nekas."""
+    db.execute("INSERT INTO handling (inkom_at) VALUES ('2027-01-15T10:00:00')")
+    db.commit()
+    hid = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+
+    db.execute("INSERT INTO fil (handling_id, sha256, skapad_at) VALUES (?, 'abc', '2027-01-01')", (hid,))
+    db.commit()
+
+    # Försök att uppdatera mime (ska nekas)
+    with pytest.raises(sqlite3.IntegrityError, match="append-only"):
+        db.execute("UPDATE fil SET mime = 'x' WHERE id = 1")

@@ -139,36 +139,37 @@ def klassa(conn, handling_id, avsikt, allman_status, process_kod,
     except (ValueError, TypeError):
         bevaras_till = None
 
-    # Uppdatera handlingen
-    conn.execute("""
-        UPDATE handling SET
-            allman_status = ?,
-            process_kod = ?,
-            riktning = ?,
-            avsandare = ?,
-            mottagare = ?,
-            beskrivning = ?,
-            sekretess_lagrum = ?,
-            sekretess_falt = ?,
-            inkom_at = ?,
-            upprattad_at = ?,
-            bevaras_till = ?
-        WHERE id = ?
-    """, (
-        allman_status, process_kod, riktning, avsandare, mottagare,
-        beskrivning,
-        json.dumps(sekretess_lagrum) if sekretess_lagrum else None,
-        json.dumps(sekretess_falt) if sekretess_falt else None,
-        row["inkom_at"] or inkom_at,
-        None if row["inkom_at"] or inkom_at else datum,
-        bevaras_till,
-        handling_id
-    ))
+    with conn:
+        # Uppdatera handlingen
+        conn.execute("""
+            UPDATE handling SET
+                allman_status = ?,
+                process_kod = ?,
+                riktning = ?,
+                avsandare = ?,
+                mottagare = ?,
+                beskrivning = ?,
+                sekretess_lagrum = ?,
+                sekretess_falt = ?,
+                inkom_at = ?,
+                upprattad_at = ?,
+                bevaras_till = ?
+            WHERE id = ?
+        """, (
+            allman_status, process_kod, riktning, avsandare, mottagare,
+            beskrivning,
+            json.dumps(sekretess_lagrum) if sekretess_lagrum else None,
+            json.dumps(sekretess_falt) if sekretess_falt else None,
+            row["inkom_at"] or inkom_at,
+            None if row["inkom_at"] or inkom_at else datum,
+            bevaras_till,
+            handling_id
+        ))
 
-    # Logga
-    logg(conn, aktor[0], "UPDATE", "handling", handling_id,
-         efter=json.dumps({"status": allman_status, "process": process_kod}),
-         aktor_id=aktor[1], modell=modell, manual_version=manual_version)
+        # Logga
+        logg(conn, aktor[0], "UPDATE", "handling", handling_id,
+             efter=json.dumps({"status": allman_status, "process": process_kod}),
+             aktor_id=aktor[1], modell=modell, manual_version=manual_version)
     return handling_id
 
 
@@ -179,56 +180,59 @@ def arende_skapa(conn, rubrik, typ="ARENDE", process_kod=None,
     if fel:
         raise ValueError("rubrik ogiltig: " + "; ".join(fel))
 
-    # Sekventiellt nummer: YYYY-NNNN
-    year = stockholm_now().year
-    row = conn.execute(
-        "SELECT COALESCE(MAX(CAST(SUBSTR(arende_nr, 6) AS INTEGER)), 0) "
-        "FROM arende WHERE arende_nr LIKE ?",
-        (f"{year}-%",)
-    ).fetchone()
-    seq = row[0] + 1
-    arende_nr = f"{year}-{seq:04d}"
+    with conn:
+        # Sekventiellt nummer: YYYY-NNNN
+        year = stockholm_now().year
+        row = conn.execute(
+            "SELECT COALESCE(MAX(CAST(SUBSTR(arende_nr, 6) AS INTEGER)), 0) "
+            "FROM arende WHERE arende_nr LIKE ?",
+            (f"{year}-%",)
+        ).fetchone()
+        seq = row[0] + 1
+        arende_nr = f"{year}-{seq:04d}"
 
-    # Beräkna bevaras_till (7 år som minimum)
-    bevaras_till = (stockholm_now() + timedelta(days=365 * 7)).strftime("%Y-%m-%d")
+        # Beräkna bevaras_till (7 år som minimum)
+        bevaras_till = (stockholm_now() + timedelta(days=365 * 7)).strftime("%Y-%m-%d")
 
-    conn.execute("""
-        INSERT INTO arende (arende_nr, rubrik, typ, process_kod, oppnad_at,
-            bevaras_till)
-        VALUES (?, ?, ?, ?, ?, ?)
-    """, (
-        arende_nr, rubrik, typ, process_kod,
-        stockholm_now().isoformat(),
-        bevaras_till
-    ))
+        conn.execute("""
+            INSERT INTO arende (arende_nr, rubrik, typ, process_kod, oppnad_at,
+                bevaras_till)
+            VALUES (?, ?, ?, ?, ?, ?)
+        """, (
+            arende_nr, rubrik, typ, process_kod,
+            stockholm_now().isoformat(),
+            bevaras_till
+        ))
 
-    arende_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
-    logg(conn, aktor[0], "CREATE", "arende", arende_id,
-         efter=json.dumps({"nr": arende_nr, "typ": typ}),
-         aktor_id=aktor[1])
+        arende_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+        logg(conn, aktor[0], "CREATE", "arende", arende_id,
+             efter=json.dumps({"nr": arende_nr, "typ": typ}),
+             aktor_id=aktor[1])
     return arende_id
 
 
 def handling_koppla(conn, handling_id, arende_id, aktor=("SYSTEM", None)):
     """Koppla en handling till ett ärende."""
-    conn.execute(
-        "UPDATE handling SET arende_id = ? WHERE id = ?",
-        (arende_id, handling_id)
-    )
-    logg(conn, aktor[0], "UPDATE", "handling", handling_id,
-         efter=json.dumps({"arende_id": arende_id}),
-         aktor_id=aktor[1])
+    with conn:
+        conn.execute(
+            "UPDATE handling SET arende_id = ? WHERE id = ?",
+            (arende_id, handling_id)
+        )
+        logg(conn, aktor[0], "UPDATE", "handling", handling_id,
+             efter=json.dumps({"arende_id": arende_id}),
+             aktor_id=aktor[1])
 
 
 def arende_avsluta(conn, arende_id, motivering, aktor=("SYSTEM", None)):
     """Avsluta ett ärende."""
-    conn.execute("""
-        UPDATE arende SET status = 'AVSLUTAD', avslutad_at = ?
-        WHERE id = ?
-    """, (stockholm_now().isoformat(), arende_id))
-    logg(conn, aktor[0], "UPDATE", "arende", arende_id,
-         efter=json.dumps({"status": "AVSLUTAD", "motivering": motivering}),
-         aktor_id=aktor[1])
+    with conn:
+        conn.execute("""
+            UPDATE arende SET status = 'AVSLUTAD', avslutad_at = ?
+            WHERE id = ?
+        """, (stockholm_now().isoformat(), arende_id))
+        logg(conn, aktor[0], "UPDATE", "arende", arende_id,
+             efter=json.dumps({"status": "AVSLUTAD", "motivering": motivering}),
+             aktor_id=aktor[1])
 
 
 def begaran_skapa(conn, kalla_handling_id=None, text="", kanal="MEJL",
@@ -236,26 +240,27 @@ def begaran_skapa(conn, kalla_handling_id=None, text="", kanal="MEJL",
     """Skapa begäran med tidsmål."""
     now = stockholm_now()
 
-    # Bestäm tidsmål
-    lage_row = conn.execute(
-        "SELECT varde FROM installning WHERE nyckel = 'lage'"
-    ).fetchone()
-    lage = lage_row["varde"] if lage_row else "MINDRE"
+    with conn:
+        # Bestäm tidsmål
+        lage_row = conn.execute(
+            "SELECT varde FROM installning WHERE nyckel = 'lage'"
+        ).fetchone()
+        lage = lage_row["varde"] if lage_row else "MINDRE"
 
-    if lage == "FULL":
-        tidsmal = now
-    else:
-        tidsmal = now + timedelta(days=1)
+        if lage == "FULL":
+            tidsmal = now
+        else:
+            tidsmal = now + timedelta(days=1)
 
-    conn.execute("""
-        INSERT INTO begaran (mottagen_at, kanal, begaran_text, tidsmal_at)
-        VALUES (?, ?, ?, ?)
-    """, (now.isoformat(), kanal, text, tidsmal.isoformat()))
+        conn.execute("""
+            INSERT INTO begaran (mottagen_at, kanal, begaran_text, tidsmal_at)
+            VALUES (?, ?, ?, ?)
+        """, (now.isoformat(), kanal, text, tidsmal.isoformat()))
 
-    begaran_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
-    logg(conn, aktor[0], "CREATE", "begaran", begaran_id,
-         efter=json.dumps({"typ": typ, "kanal": kanal}),
-         aktor_id=aktor[1])
+        begaran_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+        logg(conn, aktor[0], "CREATE", "begaran", begaran_id,
+             efter=json.dumps({"typ": typ, "kanal": kanal}),
+             aktor_id=aktor[1])
     return begaran_id
 
 
@@ -305,32 +310,55 @@ def gallra(conn, handling_ids, beslut_id, store=None, aktor=("SYSTEM", None)):
             if (stockholm_now() - inkom_dt) < timedelta(days=365 * 7):
                 raise ValueError(f"handling {hid} kan inte gallras före 7 år")
 
-    # Markera som gallrad och radera personuppgifter
+    # Hämta filer och sha256 för store cleanup
+    filer_at_delete = []
     for hid in handling_ids:
-        conn.execute("""
-            UPDATE handling SET
-                gallrad_at = ?,
-                avsandare = NULL,
-                mottagare = NULL,
-                fts = NULL
-            WHERE id = ?
-        """, (stockholm_now().isoformat(), hid))
+        filer = conn.execute(
+            "SELECT id, sha256 FROM fil WHERE handling_id = ?", (hid,)
+        ).fetchall()
+        for f in filer:
+            filer_at_delete.append(f["sha256"])
 
-        # Radera objekt från store
-        if store is not None:
-            filer = conn.execute(
-                "SELECT sha256 FROM fil WHERE handling_id = ?", (hid,)
-            ).fetchall()
-            for f in filer:
-                p = store.path(f["sha256"])
+    with conn:
+        # Markera som gallrad och radera personuppgifter
+        for hid in handling_ids:
+            conn.execute("""
+                UPDATE handling SET
+                    gallrad_at = ?,
+                    avsandare = NULL,
+                    mottagare = NULL,
+                    fts = NULL
+                WHERE id = ?
+            """, (stockholm_now().isoformat(), hid))
+
+            # NULL:a personuppgifter i filer
+            conn.execute("""
+                UPDATE fil SET
+                    extraherad_text = NULL,
+                    ursprungsnamn = NULL
+                WHERE handling_id = ?
+            """, (hid,))
+
+        logg(conn, aktor[0], "DELETE", "handling", str(handling_ids),
+             orsak=f"beslut {beslut_id}", aktor_id=aktor[1])
+
+    # Radera objekt från store EFTER commit
+    # Men bara om sha256 inte refereras av annan icke-gallrad handling
+    if store is not None:
+        for sha in filer_at_delete:
+            # Kontrollera om sha fortfarande refereras
+            still_referenced = conn.execute("""
+                SELECT COUNT(*) FROM fil f
+                JOIN handling h ON f.handling_id = h.id
+                WHERE f.sha256 = ? AND h.gallrad_at IS NULL
+            """, (sha,)).fetchone()[0]
+            if still_referenced == 0:
+                p = store.path(sha)
                 try:
                     os.chmod(p, 0o644)
                     os.unlink(p)
                 except (OSError, FileNotFoundError):
-                    pass  # ponytail: ignorera om filen redan är borta
-
-    logg(conn, aktor[0], "DELETE", "handling", str(handling_ids),
-         orsak=f"beslut {beslut_id}", aktor_id=aktor[1])
+                    pass
 
 
 def rattelse_foresla(conn, handling_id, falt, nytt_varde, orsak,
@@ -344,10 +372,11 @@ def rattelse_foresla(conn, handling_id, falt, nytt_varde, orsak,
     if row["granskad_av"] is None:
         raise ValueError("rättelse kräver granskad handling")
 
-    logg(conn, aktor[0], "UPDATE", "handling", handling_id,
-         fore=json.dumps({}),
-         efter=json.dumps({falt: nytt_varde}),
-         orsak=orsak, aktor_id=aktor[1], modell=modell, manual_version=manual_version)
+    with conn:
+        logg(conn, aktor[0], "UPDATE", "handling", handling_id,
+             fore=json.dumps({}),
+             efter=json.dumps({falt: nytt_varde}),
+             orsak=orsak, aktor_id=aktor[1], modell=modell, manual_version=manual_version)
 
 
 def rattelse_godkann(conn, handling_id, falt, nytt_varde, orsak,
@@ -379,12 +408,12 @@ def rattelse_godkann(conn, handling_id, falt, nytt_varde, orsak,
         if fel:
             raise ValueError("beskrivning ogiltig: " + "; ".join(fel))
 
-    conn.execute(
-        f"UPDATE handling SET `{falt}` = ? WHERE id = ?",
-        (nytt_varde, handling_id)
-    )
-
-    logg(conn, aktor[0], "UPDATE", "handling", handling_id,
-         fore=json.dumps({falt: old_val}),
-         efter=json.dumps({falt: nytt_varde}),
-         orsak=orsak, aktor_id=aktor[1])
+    with conn:
+        conn.execute(
+            f"UPDATE handling SET `{falt}` = ? WHERE id = ?",
+            (nytt_varde, handling_id)
+        )
+        logg(conn, aktor[0], "UPDATE", "handling", handling_id,
+             fore=json.dumps({falt: old_val}),
+             efter=json.dumps({falt: nytt_varde}),
+             orsak=orsak, aktor_id=aktor[1])
