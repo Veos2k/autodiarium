@@ -1224,9 +1224,6 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
 
     mall = mallar.get(mall_id, {})
     mall_text = mall.get("text", "")
-    # Drop header before first ---
-    if "\n---\n" in mall_text:
-        mall_text = mall_text.split("\n---\n", 1)[1]
     
     # Hämta ärende
     arende = conn.execute("SELECT * FROM arende WHERE id = ?", (beg["arende_id"],)).fetchone()
@@ -1266,9 +1263,6 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
     
     # Bygg besvärshänvisning
     besvarshanvisning = mallar.get("besvarshanvisning", {}).get("text", "")
-    # Drop header before first ---
-    if "\n---\n" in besvarshanvisning:
-        besvarshanvisning = besvarshanvisning.split("\n---\n", 1)[1]
     besvarshanvisning = re.sub(r"^# ", "## ", besvarshanvisning.strip(), flags=re.M)  # underrubrik i beslutet
     besvarshanvisning = besvarshanvisning.replace("{{huvudman}}", huvudman_namn or "[uppgift saknas: huvudman – fyll i under Inställningar]")
     besvarshanvisning = besvarshanvisning.replace("{{postadress}}", huvudman_post or "[uppgift saknas: postadress – fyll i under Inställningar]")
