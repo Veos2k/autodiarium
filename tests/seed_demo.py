@@ -132,6 +132,18 @@ def seed(katalog):
     s.begaran_skapa(conn, kalla_handling_id=ids[5], text=HANDLINGAR[5][2], kanal="MEJL", typ="TF")
     s.begaran_skapa(conn, text="Jag vill ha ett registerutdrag med alla uppgifter ni har om mig.",
                     kanal="MEJL", typ="GDPR")
+    # AI:ns prövningsförslag: journalistens begäran (protokoll + kvalitetsrapport) och
+    # en begäran om utredningen, där elevens namn ska maskeras.
+    b1 = 1  # journalistens begäran (skapad först)
+    s.begaran_foresla(conn, b1, [
+        {"handling_id": ids[12], "status": "OFFENTLIG"},
+        {"handling_id": ids[14], "status": "OFFENTLIG"},
+    ])
+    b3, _ = s.begaran_skapa(conn, text="Jag begär att få ta del av utredningen om min dotter.", kanal="MEJL", typ="TF")
+    s.begaran_foresla(conn, b3, [
+        {"handling_id": ids[13], "status": "DELVIS", "lagrum": "OSL 23:2",
+         "motivering": "Elevens namn och uppgifter om andra elever kan skada eleven eller närstående om de lämnas ut."},
+    ])
 
     utredning = conn.execute("SELECT id FROM fil WHERE ursprungsnamn = 'dokument_1.pdf'").fetchone()[0]
     s.maskning_foresla(conn, utredning, [{"sida": 0, "x0": 50, "y0": 60, "x1": 400, "y1": 80,

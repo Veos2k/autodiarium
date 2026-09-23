@@ -1,0 +1,199 @@
+"""Gate (senior): de tre vyerna enligt designdokumentet (\"Tre vyer\", R12, WCAG-grunder).
+
+Bygger på seed_demo och htmx-emulatorn i test_ui_flows. Rör inte filen – ändra produkten.
+"""
+import re
+import sqlite3
+
+from bs4 import BeautifulSoup
+
+from test_ui_flows import env, htmx_post, logga_in, rader  # noqa: F401  (env är en fixture)
+
+ISO = re.compile(r"\d{4}-\d\d-\d\dT\d\d")
+RAA_ENUM = re.compile(r"\b(ALLMAN|OPPEN|BEGARAN_GDPR|BEGARAN_TF|FORSLAG_KLART|NY|EJ_ALLMAN|INKOMMEN|UPPRATTAD)\b")
+
+
+def text(html):
+    soup = BeautifulSoup(html, "html.parser")
+    for s in soup(["script", "style"]):
+        s.decompose()
+    return soup.get_text(" ", strip=True)
+
+
+def sida(client, url):
+    r = client.get(url, follow_redirects=False)
+    assert r.status_code == 200, (url, r.status_code)
+    return r.text
+
+
+# ---------- A: Idag, Sök, ärende, handling, meny, hjälp ----------
+
+def test_datum_visas_lasbart(env):
+    client, _ = env
+    logga_in(client, "ADMIN")
+    for url in ("/", "/sok?q=faktura", "/arenden/1"):
+        t = text(sida(client, url))
+        assert not ISO.search(t), (url, ISO.search(t).group(0))
+        assert not re.search(r"\d\d:\d\d:\d\d\.\d+", t), url
+
+
+def test_inga_raa_koder_i_vyerna(env):
+    client, _ = env
+    logga_in(client, "ADMIN")
+    for url in ("/", "/sok?q=faktura", "/arenden/1", "/arenden/2", "/beslut"):
+        t = text(sida(client, url))
+        assert not RAA_ENUM.search(t), (url, RAA_ENUM.search(t).group(0))
+
+
+def test_idag_tabell_ar_hel(env):
+    client, _ = env
+    logga_in(client, "ADMIN")
+    soup = BeautifulSoup(sida(client, "/"), "html.parser")
+    tabell = soup.select_one("#att-granska")
+    assert tabell is not None, "tabellen Att granska ska ha id=att-granska"
+    th = len(tabell.select("thead th, tr th"))
+    rader_ = tabell.select("tbody tr")
+    assert rader_, "inga rader att granska"
+    for tr in rader_:
+        assert len(tr.find_all("td")) == th, "varje rad ska ha lika många celler som rubriker"
+        cb = tr.select_one("input[type=checkbox][name=handling_ids]")
+        assert cb is not None and cb.get("value", "").isdigit()
+        assert tr.find("label") or cb.get("aria-label"), "kryssrutan behöver en etikett (WCAG)"
+
+
+def test_idag_begaran_har_typ_och_fargmarkering(env):
+    client, _ = env
+    logga_in(client, "ADMIN")
+    soup = BeautifulSoup(sida(client, "/"), "html.parser")
+    rader_ = soup.select("#begaran tbody tr")
+    assert len(rader_) >= 3
+    for tr in rader_:
+        klass = " ".join(tr.get("class", []) + [c for td in tr.find_all("td") for c in td.get("class", [])])
+        assert re.search(r"tidsmal-(gron|gul|rod)", klass), klass
+        # Färg får inte vara enda bäraren av information (WCAG 1.4.1): skriv ut läget i text.
+        assert re.search(r"(I tid|Snart|Försenad)", tr.get_text()), tr.get_text()
+    t = text(str(soup.select_one("#begaran")))
+    assert "GDPR" in t and "Allmän handling" in t
+
+
+def test_sok_visar_sekretessmarkering_och_lankar_till_handling(env):
+    client, _ = env
+    logga_in(client, "ADMIN")
+    soup = BeautifulSoup(sida(client, "/sok?q=kränkande"), "html.parser")
+    rad = [tr for tr in soup.select("tbody tr") if "Anmälan" in tr.get_text()]
+    assert rad, "sökträffen saknas"
+    assert "OSL 23:2" in rad[0].get_text(), "R12: sekretessmarkeringen ska synas i sökträffar"
+    href = rad[0].find("a")["href"]
+    assert re.fullmatch(r"/handlingar/\d+", href), href
+    t = text(sida(client, href))
+    for maste in ("Anmälan – kränkande behandling – åk 4B", "OSL 23:2", "Kränkande behandling – åk 4B"):
+        assert maste in t, maste  # beskrivning, lagrum, ärendets rubrik
+    taggar = BeautifulSoup(sida(client, href), "html.parser").select_one(".taggar")
+    assert taggar is not None and "Kränkande behandling" in taggar.get_text() and "Anmälan" in taggar.get_text()
+
+
+def test_handlingssida_har_fil_och_rattaknapp(env):
+    client, db = env
+    logga_in(client, "ADMIN")
+    html = sida(client, "/handlingar/14")
+    soup = BeautifulSoup(html, "html.parser")
+    fil = [a["href"] for a in soup.find_all("a", href=True) if a["href"].startswith("/filer/")]
+    assert fil, "länk till filen saknas"
+    r = client.get(fil[0], follow_redirects=False)
+    assert r.status_code == 200 and r.headers["content-type"].startswith("application/pdf")
+    rata = [f for f in soup.find_all(attrs={"hx-post": True}) if "rattelse" in f["hx-post"]]
+    assert rata, "knappen Rätta (med obligatorisk orsak) saknas"
+    orsak = rata[0].find(attrs={"name": "orsak"})
+    assert orsak is not None and orsak.has_attr("required")
+
+
+def test_revisor_far_inte_se_handling_eller_fil(env):
+    client, _ = env
+    logga_in(client, "REVISOR")
+    assert client.get("/handlingar/1", follow_redirects=False).status_code == 403
+    fil = rader(env[1], "SELECT id FROM fil LIMIT 1")
+    assert client.get(f"/filer/{fil}", follow_redirects=False).status_code == 403
+    nav = [a["href"] for a in BeautifulSoup(sida(client, "/"), "html.parser").select("nav a[href]")]
+    assert "/sok" not in nav and "/beslut" not in nav
+
+
+def test_hjalp_rubriker_pa_svenska(env):
+    client, _ = env
+    logga_in(client, "ADMIN")
+    soup = BeautifulSoup(sida(client, "/hjalp"), "html.parser")
+    assert len(soup.find_all("h1")) == 1
+    h2 = [h.get_text(strip=True) for h in soup.find_all("h2")]
+    assert h2 == ["Handböcker", "För allmänheten", "Dokumentmallar", "Introduktion"], h2
+
+
+# ---------- B: Beslut (Redaction Studio) ----------
+
+def test_beslutsvyn_visar_begaran_med_handlingar(env):
+    client, _ = env
+    logga_in(client, "BESLUTSFATTARE")
+    soup = BeautifulSoup(sida(client, "/beslut"), "html.parser")
+    kort = soup.select(".begaran")
+    assert len(kort) >= 3, "begäran med status Ny och Förslag klart ska visas"
+    t = text(str(soup))
+    assert "Protokoll – styrelsemöte januari" in t and "Utredning – kränkande behandling – åk 4B" in t
+    assert "AI-utkast" in t, "R15: AI:ns bedömning märks AI-utkast"
+
+
+def test_beslutsvyn_visar_sidbild_med_maskningsruta(env):
+    client, db = env
+    logga_in(client, "BESLUTSFATTARE")
+    soup = BeautifulSoup(sida(client, "/beslut"), "html.parser")
+    img = soup.select("img.sida")
+    assert img, "sidorna ska visas som bilder (img.sida)"
+    r = client.get(img[0]["src"], follow_redirects=False)
+    assert r.status_code == 200 and r.headers["content-type"] == "image/png"
+    assert img[0].get("alt"), "sidbilden behöver alt-text"
+    rutor = soup.select(".maskruta[data-lagrum]")
+    assert rutor and rutor[0]["data-lagrum"] == "OSL 23:2"
+    assert "OSL 23:2" in rutor[0].get_text()
+
+
+def _beslutsformular(soup, beg_nr_text):
+    for f in soup.select("form.beslut"):
+        if beg_nr_text in f.get_text():
+            return f
+    raise AssertionError("beslutsformuläret saknas")
+
+
+def test_beslut_delvis_avslag_fran_vyn(env):
+    """Hela vägen i webbläsaren: kryssa checklistan, välj delvis avslag, bekräfta med sin kod."""
+    client, db = env
+    logga_in(client, "BESLUTSFATTARE")
+    html = sida(client, "/beslut")
+    soup = BeautifulSoup(html, "html.parser")
+    form = _beslutsformular(soup, "Utredning – kränkande behandling")
+    assert form.get("hx-post", "").startswith("/api/begaran/")
+    for namn in ("typ", "maskning_ids", "andra_system", "lagrum_varje_ruta", "resten_lamnas_ut", "step_up", "motivering"):
+        assert form.find(attrs={"name": namn}) is not None, namn
+    # Välj DELVIS_AVSLAG och fyll i koden, som användaren gör.
+    for radio in form.select("input[name=typ]"):
+        if radio["value"] == "DELVIS_AVSLAG":
+            radio["checked"] = ""
+        else:
+            del radio["checked"]
+    form.find(attrs={"name": "step_up"})["value"] = "beslutsfattare-token"
+    typ = [r for r in form.select("input[name=typ]") if r.has_attr("checked")]
+    assert [r["value"] for r in typ] == ["DELVIS_AVSLAG"]
+    r = htmx_post(client, str(soup), form)
+    assert r.status_code == 200, r.text[:300]
+    assert rader(db, "SELECT COUNT(*) FROM beslut WHERE typ = 'DELVIS_AVSLAG'") == 1
+    assert rader(db, "SELECT status FROM maskning LIMIT 1") == "GODKAND"
+    bid = rader(db, "SELECT id FROM beslut LIMIT 1")
+    p = client.get(f"/api/beslut/{bid}/paket", follow_redirects=False)
+    assert p.status_code == 200
+
+
+def test_beslut_utan_ratt_kod_nekas(env):
+    client, db = env
+    logga_in(client, "BESLUTSFATTARE")
+    soup = BeautifulSoup(sida(client, "/beslut"), "html.parser")
+    form = _beslutsformular(soup, "Utredning – kränkande behandling")
+    form.find(attrs={"name": "step_up"})["value"] = "fel-kod"
+    r = htmx_post(client, str(soup), form)
+    assert r.status_code == 403
+    assert rader(db, "SELECT COUNT(*) FROM beslut") == 0
