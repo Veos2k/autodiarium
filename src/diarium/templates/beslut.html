@@ -84,4 +84,27 @@
     {% endif %}
 </section>
 {% endfor %}
+{% if senaste %}
+<section id="senaste" aria-labelledby="senaste-rubrik">
+    <h2 id="senaste-rubrik">Senaste beslut</h2>
+    <table>
+        <thead><tr><th scope="col">Datum</th><th scope="col">Ärende</th><th scope="col">Beslut</th>
+            <th scope="col">Beslutsfattare</th><th scope="col">Dokument</th></tr></thead>
+        <tbody>
+        {% for s in senaste %}
+        <tr data-beslut="{{ s.id }}">
+            <td class="datum">{{ s.beslutat_at | datum }}</td>
+            <td>{{ s.arende_nr or "–" }}</td>
+            <td>{{ koder.get(s.typ, s.typ) }}</td>
+            <td>{{ s.namn or "–" }}</td>
+            <td>
+                {% if s.dokument_fil_id %}<a href="/filer/{{ s.dokument_fil_id }}">Beslut (PDF)</a>{% endif %}
+                {% if s.beslutsfattare == user.id | string %} · <a href="/api/beslut/{{ s.id }}/paket">Paket att skicka (zip)</a>{% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</section>
+{% endif %}
 {% endblock %}

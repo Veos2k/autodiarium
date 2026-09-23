@@ -70,3 +70,12 @@ def beslut_data(conn, store):
         b["rutor"] = [r for h in handlingar for r in h["rutor"]]
         ut.append(b)
     return ut
+
+
+def senaste_beslut(conn, antal=20):
+    """De senaste besluten med ärendenummer och beslutsfattarens namn."""
+    return [dict(r) for r in conn.execute(
+        "SELECT b.id, b.typ, b.beslutat_at, b.dokument_fil_id, b.beslutsfattare, a.arende_nr, u.namn "
+        "FROM beslut b LEFT JOIN arende a ON a.id = b.arende_id "
+        "LEFT JOIN anvandare u ON CAST(u.id AS TEXT) = b.beslutsfattare "
+        "ORDER BY b.id DESC LIMIT ?", (antal,))]

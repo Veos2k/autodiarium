@@ -186,6 +186,23 @@ def test_beslut_delvis_avslag_fran_vyn(env):
     bid = rader(db, "SELECT id FROM beslut LIMIT 1")
     p = client.get(f"/api/beslut/{bid}/paket", follow_redirects=False)
     assert p.status_code == 200
+    # Beslutet syns i listan "Senaste beslut" med länk till PDF och paket.
+    s = BeautifulSoup(sida(client, "/beslut"), "html.parser")
+    lista = s.find(id="senaste")
+    assert lista is not None and lista.find(["h2"]).get_text(strip=True) == "Senaste beslut"
+    rad = lista.find("tr", attrs={"data-beslut": str(bid)})
+    assert rad is not None
+    t = rad.get_text(" ", strip=True)
+    assert "Delvis avslag" in t and "Bo Beslutsfattare" in t and "DELVIS_AVSLAG" not in t
+    assert re.search(r"\d{4}-\d{2}-\d{2}", t) and "T" not in re.findall(r"\d{4}-\d{2}-\d{2}\S*", t)[0][10:]
+    pdf = rad.find("a", string=re.compile("Beslut \\(PDF\\)"))
+    assert pdf and client.get(pdf["href"], follow_redirects=False).content[:4] == b"%PDF"
+    assert rad.find("a", href=f"/api/beslut/{bid}/paket") is not None
+    # Andra ser beslutet men inte paketlänken (bara den som beslutade får hämta paketet).
+    client.cookies.clear()
+    logga_in(client, "ADMIN")
+    rad = BeautifulSoup(sida(client, "/beslut"), "html.parser").find("tr", attrs={"data-beslut": str(bid)})
+    assert rad is not None and rad.find("a", href=f"/api/beslut/{bid}/paket") is None
 
 
 def test_beslut_utan_ratt_kod_nekas(env):

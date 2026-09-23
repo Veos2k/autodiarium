@@ -29,7 +29,7 @@ KODER = {
     "GDPR": "GDPR",
     "INKOMMEN": "Inkommen",
     "UPPRATTAD": "Upprättad",
-    "UTLAMNANDE": "Utlämning",
+    "UTLAMNANDE": "Utlämnande",
     "DELVIS_AVSLAG": "Delvis avslag",
     "AVSLAG": "Avslag",
 }
@@ -264,14 +264,16 @@ def register_ui_routes(app):
         user = require_user(request)
         if user["roll"] == "REVISOR":
             raise HTTPException(403, "REVISOR cannot view this page")
-        from .beslutsvy import beslut_data
+        from .beslutsvy import beslut_data, senaste_beslut
         from .store import Store
         conn = get_db()
         try:
             data = beslut_data(conn, Store(os.environ.get("DIARIUM_STORE", "obj")))
+            senaste = senaste_beslut(conn)
         finally:
             conn.close()
-        html = render_template("beslut.html", {"active": "beslut", "user": user, "begaraner": data, "koder": KODER})
+        html = render_template("beslut.html", {"active": "beslut", "user": user, "begaraner": data, "koder": KODER,
+                                               "senaste": senaste})
         return Response(html, media_type="text/html")
 
     @app.get("/inlogg")
