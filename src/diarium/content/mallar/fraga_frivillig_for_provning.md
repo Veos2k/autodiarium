@@ -18,8 +18,3 @@ Det är frivilligt att svara. Om du inte vill svara prövar vi begäran ändå, 
 Frågor? Kontakta {{kontaktperson}}.
 
 Stöd: 29 kap. 16 c § skollagen (2027–2028). Från 2029: 2 kap. 18 § tryckfrihetsförordningen.
-
-
-Vänligen svara på dessa frågor.
-
-Vänligen svara på dessa frågor. Det hjälper oss att besvara din begäran.

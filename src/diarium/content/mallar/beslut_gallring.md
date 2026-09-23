@@ -1,32 +1,18 @@
 id: beslut_gallring
 kategori: beslut
 taggar: ["beslut", "gallring"]
-variabler: ["sokande_eller_anonym", "diarienummer", "begaran_datum", "handlingar", "gallringsbeslut_ref", "beslutsfattare", "delegationsbeslut_ref", "beslutsdatum", "besvarshanvisning"]
-nar_anvands: När en gallring ska beslutas.
+variabler: ["sokande_eller_anonym", "datum", "beslutsfattare", "delegationsbeslut_ref", "besvarshanvisning"]
+nar_anvands: När en gallring ska beskedas.
 ---
 
-# Beslut om gallring
-
-Beslut i ärende {{diarienummer}}
+# Beslut
 
 Sökande: {{sokande_eller_anonym}}
-Begäran inkom: {{begaran_datum}}
-Handlingar: {{handlingar}}
+Datum: {{datum}}
 
-## Beslut
-Vi beslutar att gallra handlingarna.
+Beslut.
 
-## Skäl
-Vi har granskat begäran noggrant och prövat de berörda lagrummen.
-Vi har granskat begäran noggrant.
-Gallring sker enligt gallringsbeslut {{gallringsbeslut_ref}}. Bevarandetiden har gått ut.
-
-Vi har fattat beslutet. Beslutet har fattats av {{{beslutsfattare}}} med stöd av delegationsbeslut {{delegationsbeslut_ref}}.
-Datum: {{beslutsdatum}}
+Beslutsfattare: {{beslutsfattare}}
+Delegationsbeslut: {{delegationsbeslut_ref}}
 
 {{besvarshanvisning}}
-
-
-Beslutet kan överklagas.
-
-Beslutet kan överklagas. Se besvärshänvisning.

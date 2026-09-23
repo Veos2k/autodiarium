@@ -1,24 +1,10 @@
 id: notis_oro
 kategori: notis
 taggar: ["notis"]
-variabler: ["lank", "enhet"]
+variabler: []
 nar_anvands: När oro ska notifieras.
 ---
 
-# Larm
+# Notis
 
-Ven larm.
-
-Ven enhet: {enhet}
-Ven öppna handlingen: {lank}
-
-Ven notis är skapad av AI-stödet.
-
-
-Öppna handlingen: {{lank}}
-
-Notisen är skapad av AI-stödet. Kontrollera klassningen.
-
-Öppna handlingen: {{lank}}
-
-Notisen är skapad av AI-stödet. Kontrollera klassningen. Läs handlingen i systemet.
+Notis.

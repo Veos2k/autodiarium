@@ -1,33 +1,23 @@
 id: beslut_utlamnande
 kategori: beslut
 taggar: ["beslut", "utlamnande"]
-variabler: ["sokande_eller_anonym", "diarienummer", "begaran_datum", "begarda_handlingar", "handlingar", "beslutsfattare", "delegationsbeslut_ref", "beslutsdatum", "besvarshanvisning"]
+variabler: ["sokande_eller_anonym", "datum", "handlingar", "lagrum", "beslutsfattare", "delegationsbeslut_ref", "besvarshanvisning"]
 nar_anvands: När en begäran om allmän handling ska beskedas med utlämnande.
 ---
 
 # Beslut om utlämnande
 
-Beslut i ärende {diarienummer}
+Beslut om utlämnande av allmän handling
 
-Sökande: {sokande_eller_anonym}
-Begäran inkom: {begaran_datum}
-Begärda handlingar: {begarda_handlingar}
+Sökande: {{sokande_eller_anonym}}
+Datum: {{datum}}
 
-## Beslut
-Ven lämnar ut följande handlingar:
-{handlingar}
+Jag har prövat begäran och beslutar att lämna ut följande handlingar:
+{{handlingar}}
 
-## Skäl
-Vi har granskat begäran noggrant och prövat de berörda lagrummen.
-Vi har granskat begäran noggrant.
-Ven har prövat begäran och beslutat att lämna ut handlingarna.
+Lagrum: {{lagrum}}
 
-Ven beslut har fattats av {{beslutsfattare}} med stöd av delegationsbeslut {{delegationsbeslut_ref}} {delegationsbeslut_ref}.
-Datum: {beslutsdatum}
+Beslutsfattare: {{beslutsfattare}}
+Delegationsbeslut: {{delegationsbeslut_ref}}
 
-{besvarshanvisning}
-
-
-Beslutet kan överklagas.
-
-Beslutet kan överklagas. Se besvärshänvisning.
+{{besvarshanvisning}}

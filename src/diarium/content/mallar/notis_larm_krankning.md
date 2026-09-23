@@ -1,24 +1,10 @@
 id: notis_larm_krankning
 kategori: notis
-taggar: ["notis"]
-variabler: ["lank", "enhet"]
-nar_anvands: När kränkande behandling ska notifieras.
+taggar: ["notis", "larm"]
+variabler: ["enhet"]
+nar_anvands: När en kränkande-behandling-anmälan ska larmas.
 ---
 
-# Larm
+# Larm kränkning
 
-Ven larm.
-
-Ven enhet: {enhet}
-Ven öppna handlingen: {lank}
-
-Ven notis är skapad av AI-stödet.
-
-
-Öppna handlingen: {{lank}}
-
-Notisen är skapad av AI-stödet. Kontrollera klassningen.
-
-Öppna handlingen: {{lank}}
-
-Notisen är skapad av AI-stödet. Kontrollera klassningen. Läs handlingen i systemet.
+Anmälan om kränkande behandling i {{enhet}}. Kräver åtgärd enligt 6 kap. 10 § skollagen.

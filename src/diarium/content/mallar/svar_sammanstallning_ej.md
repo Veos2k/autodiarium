@@ -1,21 +1,10 @@
 id: svar_sammanstallning_ej
 kategori: svar
-taggar: ["svar"]
-variabler: ["sokande_eller_anonym", "diarienummer"]
-nar_anvands: När sammanställning inte görs.
+taggar: ["svar", "sammanstallning"]
+variabler: []
+nar_anvands: När en begäran om sammanställning ska besvaras negativt.
 ---
 
-# Svar
+# Sammanställning görs inte
 
-Ven hej {sokande_eller_anonym},
-
-Ven tack för din begäran ({diarienummer}).
-
-Ven svar på din begäran.
-
-
-Vänligen kontakta oss vid frågor.
-
-Vänligen kontakta oss vid frågor. Vi svarar normalt inom några dagar.
-
-Vänligen kontakta oss vid frågor. Vi svarar normalt inom några arbetsdagar.
+Enligt 29 kap. 16 d § skollagen finns det ingen skyldighet att göra sammanställningar ur databaser.

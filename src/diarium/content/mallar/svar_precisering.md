@@ -1,21 +1,13 @@
 id: svar_precisering
 kategori: svar
 taggar: ["svar"]
-variabler: ["sokande_eller_anonym", "diarienummer"]
+variabler: ["sokande_eller_anonym", "datum"]
 nar_anvands: När begäran är oklar.
 ---
 
 # Svar
 
-Ven hej {sokande_eller_anonym},
+Till: {{sokande_eller_anonym}}
+Datum: {{datum}}
 
-Ven tack för din begäran ({diarienummer}).
-
-Ven svar på din begäran.
-
-
-Vänligen kontakta oss vid frågor.
-
-Vänligen kontakta oss vid frågor. Vi svarar normalt inom några dagar.
-
-Vänligen kontakta oss vid frågor. Vi svarar normalt inom några arbetsdagar.
+Svar på din begäran.

@@ -1,24 +1,10 @@
 id: notis_larm_oro
 kategori: notis
-taggar: ["notis"]
-variabler: ["lank", "enhet"]
-nar_anvands: När oro ska notifieras.
+taggar: ["notis", "larm"]
+variabler: ["enhet"]
+nar_anvands: När en oro-anmälan ska larmas.
 ---
 
-# Larm
+# Larm oro
 
-Ven larm.
-
-Ven enhet: {enhet}
-Ven öppna handlingen: {lank}
-
-Ven notis är skapad av AI-stödet.
-
-
-Öppna handlingen: {{lank}}
-
-Notisen är skapad av AI-stödet. Kontrollera klassningen.
-
-Öppna handlingen: {{lank}}
-
-Notisen är skapad av AI-stödet. Kontrollera klassningen. Läs handlingen i systemet.
+Oro för ett barn i {{enhet}}. Kräver bedömning.

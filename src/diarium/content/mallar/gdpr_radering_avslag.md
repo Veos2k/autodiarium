@@ -1,7 +1,7 @@
 id: gdpr_radering_avslag
 kategori: gdpr
 taggar: ["gdpr", "radering", "avslag"]
-variabler: ["sokande_eller_anonym", "diarienummer", "kontaktperson_dso", "begaran_datum", "uppgifter", "arendenummer", "beslutsfattare", "beslutsdatum"]
+variabler: ["sokande_eller_anonym", "arendenummer", "begaran_datum", "uppgifter", "beslutsfattare", "beslutsdatum", "kontaktperson_dso"]
 nar_anvands: När en begäran om radering (art. 17 GDPR) inte kan bifallas för uppgifter i allmänna handlingar som ska bevaras.
 ---
 
@@ -20,8 +20,3 @@ Uppgifterna gallras när bevarandetiden har gått ut.
 Du har rätt att lämna klagomål till Integritetsskyddsmyndigheten (IMY). Frågor? Kontakta vårt dataskyddsombud: {{kontaktperson_dso}}.
 
 {{beslutsfattare}}, {{beslutsdatum}}
-
-
-Vänligen kontakta oss vid frågor.
-
-Vänligen kontakta oss vid frågor. Vi svarar normalt inom en månad.

@@ -1,21 +1,10 @@
 id: svar_ringa_betydelse
 kategori: svar
-taggar: ["svar"]
-variabler: ["sokande_eller_anonym", "diarienummer"]
-nar_anvands: När begäran avser ringa betydelse.
+taggar: ["svar", "ringa"]
+variabler: []
+nar_anvands: När en handling bedöms ha ringa betydelse.
 ---
 
-# Svar
+# Ringa betydelse
 
-Ven hej {sokande_eller_anonym},
-
-Ven tack för din begäran ({diarienummer}).
-
-Ven svar på din begäran.
-
-
-Vänligen kontakta oss vid frågor.
-
-Vänligen kontakta oss vid frågor. Vi svarar normalt inom några dagar.
-
-Vänligen kontakta oss vid frågor. Vi svarar normalt inom några arbetsdagar.
+Handlingen bedöms ha ringa betydelse och hålls ordnad men registreras inte.

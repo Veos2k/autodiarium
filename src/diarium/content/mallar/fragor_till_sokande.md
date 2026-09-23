@@ -1,19 +1,14 @@
 id: fragor_till_sokande
-kategori: fragor
+kategori: svar
 taggar: ["fragor"]
-variabler: ["sokande_eller_anonym", "diarienummer"]
-nar_anvands: När frågor behöver ställas till sökanden.
+variabler: ["namn", "fragor"]
+nar_anvands: När mer information behövs för att pröva en begäran.
 ---
 
-# Frågor till dig
+# Frågor till sökande
 
-Hej {{sokande_eller_anonym}},
+Frågor till dig
 
-Vi har mottagit din begäran ({{diarienummer}}). Vi har några frågor som kan hjälpa oss att besvara din begäran.
+För att kunna pröva din begäran behöver vi veta mer:
 
-Vänligen svara på dessa frågor. Det är frivilligt att svara.
-
-
-Vänligen svara på dessa frågor.
-
-Vänligen svara på dessa frågor. Det hjälper oss att besvara din begäran.
+{{fragor}}

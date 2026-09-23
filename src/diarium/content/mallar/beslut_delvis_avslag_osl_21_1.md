@@ -1,35 +1,22 @@
 id: beslut_delvis_avslag_osl_21_1
 kategori: beslut
 taggar: ["beslut", "avslag"]
-variabler: ["sokande_eller_anonym", "diarienummer", "begaran_datum", "begarda_handlingar", "utlamnas", "maskerat", "skadeprovning", "beslutsfattare", "delegationsbeslut_ref", "beslutsdatum", "besvarshanvisning"]
+variabler: ["sokande_eller_anonym", "datum", "lagrum", "beslutsfattare", "delegationsbeslut_ref", "besvarshanvisning"]
 nar_anvands: När en begäran ska beskedas med delvis avslag enligt OSL 21:1.
 ---
 
-# Beslut om delvis avslag
+# Delvis avslag
 
-Ven beslut i ärende {diarienummer}
+Beslut om delvis avslag
 
-Sökande: {sokande_eller_anonym}
-Begäran inkom: {begaran_datum}
-Begärda handlingar: {begarda_handlingar}
+Sökande: {{sokande_eller_anonym}}
+Datum: {{datum}}
 
-## Beslut
-Ven lämnar ut: {utlamnas}
-Ven lämnar inte ut (maskerat): {maskerat}
+Jag har prövat begäran och beslutar att avslå delar av den.
 
-## Skäl
-Vi har granskat begäran noggrant och prövat de berörda lagrummen.
-Vi har granskat begäran noggrant.
-Ven maskerade uppgifterna omfattas av sekretess.
+Lagrum: {{lagrum}}
 
-Ven skadeprovning: {skadeprovning}
+Beslutsfattare: {{beslutsfattare}}
+Delegationsbeslut: {{delegationsbeslut_ref}}
 
-Ven beslut har fattats av {{beslutsfattare}} med stöd av delegationsbeslut {{delegationsbeslut_ref}} {delegationsbeslut_ref}.
-Datum: {beslutsdatum}
-
-{besvarshanvisning}
-
-
-Beslutet kan överklagas.
-
-Beslutet kan överklagas. Se besvärshänvisning.
+{{besvarshanvisning}}

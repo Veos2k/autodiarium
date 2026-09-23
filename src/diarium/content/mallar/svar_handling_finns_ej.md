@@ -8,10 +8,3 @@ nar_anvands: När den begärda handlingen inte finns.
 # Handling finns ej
 
 Vi har sökt efter den begärda handlingen men den finns inte hos oss.
-
-
-Vänligen kontakta oss vid frågor.
-
-Vänligen kontakta oss vid frågor. Vi svarar normalt inom några dagar.
-
-Vänligen kontakta oss vid frågor. Vi svarar normalt inom några arbetsdagar.
