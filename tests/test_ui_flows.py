@@ -170,3 +170,19 @@ def test_inloggning_pa_svenska(env):
     client, _ = env
     html = client.get("/inlogg").text
     assert "Inloggningskod" in html and ">Token<" not in html
+
+
+def test_api_nekar_okand_roll(env):
+    client, _ = env
+    r = client.post("/api/anvandare", headers={"Authorization": "Bearer admin-token"},
+                    json={"namn": "X", "roll": "REGISTRATOR", "token": "x-kod"})
+    assert r.status_code == 400
+
+
+def test_json_med_charset_fungerar(env):
+    client, db = env
+    ids = [1, 3]
+    r = client.post("/api/granska", headers={"Authorization": "Bearer admin-token",
+                                             "Content-Type": "application/json; charset=utf-8"},
+                    content=json.dumps({"handling_ids": ids}))
+    assert r.status_code == 200, r.text

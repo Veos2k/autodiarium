@@ -238,7 +238,7 @@ async def granska_endpoint(request: Request):
     user = require_role(request, "ADMIN", "BESLUTSFATTARE")
     
     # Accept both JSON and form data
-    if request.headers.get("content-type") == "application/json":
+    if request.headers.get("content-type", "").startswith("application/json"):
         body = await request.json()
         handling_ids = body.get("handling_ids", [])
     else:
@@ -307,7 +307,7 @@ async def rattelse_godkann_endpoint(request: Request, id: int):
     user = require_role(request, "ADMIN")
     
     # Accept both JSON and form data
-    if request.headers.get("content-type") == "application/json":
+    if request.headers.get("content-type", "").startswith("application/json"):
         body = await request.json()
         orsak = body.get("orsak")
     else:
@@ -512,6 +512,8 @@ async def anvandare_skapa(request: Request):
     body = await request.json()
     namn = body.get("namn")
     roll = body.get("roll")
+    if roll not in ("ADMIN", "BESLUTSFATTARE", "REVISOR"):
+        raise HTTPException(400, "roll måste vara ADMIN, BESLUTSFATTARE eller REVISOR")
     token = body.get("token")
 
     # BESLUTSFATTARE kräver delegation_ref
