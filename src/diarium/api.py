@@ -400,6 +400,26 @@ async def beslut_paket(request: Request, id: int):
         conn.close()
 
 
+@app.get("/api/logg/verifiera")
+async def verifiera_kedja_api(request: Request):
+    """Verifiera hashkedjan i audit_logg. Kräver REVISOR."""
+    # Check auth - requires REVISOR role
+    user = get_user(request)
+    if not user:
+        raise HTTPException(401, "Ingen token")
+    if user["roll"] not in ("REVISOR",):
+        raise HTTPException(403, "Kräver REVISOR")
+    
+    conn = get_db()
+    try:
+        from .db import verifiera_kedja
+        ok, brott = verifiera_kedja(conn)
+        antal_rader = conn.execute("SELECT COUNT(*) FROM audit_logg").fetchone()[0]
+        return {"ok": ok, "antal_rader": antal_rader, "brott": brott}
+    finally:
+        conn.close()
+
+
 @app.get("/api/logg/export")
 async def logg_export(request: Request):
     """Exportera loggen som CSV. Bara REVISOR."""
