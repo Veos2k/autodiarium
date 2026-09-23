@@ -21,6 +21,9 @@ Vid varje inkommande handling via e-post, brev, skanning eller uppladdning i UI.
   - elevhälsans psykologiska, psykosociala eller specialpedagogiska insatser: `OSL 23:2`
   - skolsköterska eller skolläkare (medicinsk elevhälsa): `OSL 25:1`
   - förskola: `OSL 23:1`
+  - fritidshem: `OSL 23:3`
+  - en anställds sjukskrivning, rehabilitering, omplacering eller pensionering: `OSL 39:2`
+  - skyddad adress eller hot mot en person: `OSL 21:3`
 - Koppla till ärende (befintligt, nytt eller samlingsärende)
 
 ## Specialfall
@@ -71,5 +74,6 @@ Välj minst en tagg för dokumenttyp, ämne och verksamhet. Finns ingen passande
 
 ## Lagstöd
 - SL 29 kap. 16 a § (rimlig tid)
-- OSL 23:1 (förskola), 23:2 (elevhälsa och särskild elevstödjande verksamhet), 23:3 (fritidshem), 25:1 (elevhälsans medicinska insats)
+- OSL 23:1 (förskola), 23:2 (elevhälsa och särskild elevstödjande verksamhet), 23:3 (fritidshem), 25:1 (elevhälsans medicinska insats), 21:3 (skyddade adresser), 39:2 (personalens hälsa, omplacering)
+- Förklaring av varje lagrum: lagwikin, till exempel /wiki/osl-23#p2
 - Design: P1 Intag och ordning

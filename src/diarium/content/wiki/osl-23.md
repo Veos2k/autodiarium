@@ -1,0 +1,52 @@
+id: osl-23
+titel: Sekretess i skolan – 23 kap. OSL
+grupp: Sekretess
+lagrum: ["OSL 23:1", "OSL 23:2", "OSL 23:2 st.2", "OSL 23:3", "OSL 23:8"]
+kalla_fil: ["docs/lagkallor/utdrag/osl-23-kap.md"]
+kalla_url: https://data.riksdagen.se/dokument/sfs-2009-400.text
+senast_granskad: 
+relaterade: ["osl-25", "osl-21", "osl-13", "begrepp"]
+---
+
+# Sekretess i skolan – 23 kap. OSL
+
+> Den här sidan sammanfattar lagen för vårt arbete. Den är inte juridisk rådgivning. Lagtexten gäller alltid. Senast granskad av jurist: ej granskad.
+
+## Kort sagt
+23 kap. offentlighets- och sekretesslagen (OSL) skyddar uppgifter om elever och barn i förskola, skola och fritidshem. Paragraferna har olika starkt skydd. Titta alltid på vilken verksamhet uppgiften kommer från.
+
+## 23 kap. 1 § – förskola {#p1}
+**Vad lagen säger:** Sekretess gäller i förskolan för uppgift om en enskilds personliga förhållanden, om det inte står klart att uppgiften kan lämnas ut utan att den enskilde eller någon närstående lider men.
+
+**Vad det betyder för oss:** Det är ett *omvänt skaderekvisit*. Utgångspunkten är sekretess. Vi lämnar bara ut uppgiften om det står klart att ingen tar skada. Sekretessen gäller i högst sjuttio år.
+
+## 23 kap. 2 § – grundskola och gymnasieskola {#p2}
+Paragrafen har tre stycken med olika starkt skydd:
+
+- **Första stycket – elevhälsa:** uppgifter om en elevs personliga förhållanden i elevhälsans psykologiska, psykosociala eller specialpedagogiska insatser. Omvänt skaderekvisit: sekretess är huvudregeln. I systemet heter det `OSL 23:2`.
+- **Andra stycket – särskild elevstödjande verksamhet och disciplinärenden:** uppgifter i särskild elevstödjande verksamhet i övrigt, och i ärenden om tillrättaförande av en elev eller om att skilja en elev från vidare studier. Rakt skaderekvisit: uppgiften är offentlig, om det inte kan antas att någon lider men. **Sekretessen gäller inte beslut i ärendet.** I systemet heter det `OSL 23:2 st.2`.
+- **Tredje stycket – identitet och adress:** i andra fall skyddas en elevs identitet, adress och liknande uppgifter bara om det *av särskild anledning* kan antas att någon lider men.
+
+Från 2028-07-01 gäller en ny lydelse av 23 kap. 2 §. Förskoleklassen står då inte längre med i uppräkningen. Styckena är i övrigt lika. [kontrollera med jurist: vilken paragraf som gäller för förskoleklassen efter 2028-07-01.]
+
+## 23 kap. 3 § – fritidshem {#p3}
+- **Första stycket:** uppgifter i fritidshemmets särskilda elevstödjande verksamhet som avser psykologiska, psykosociala eller specialpedagogiska insatser. Omvänt skaderekvisit.
+- **Andra stycket:** andra uppgifter om personliga förhållanden i fritidshemmet. Rakt skaderekvisit.
+
+## 23 kap. 8 § – meddelarfrihet {#p8}
+Tystnadsplikten enligt 23 kap. 1 § och 2–5 a §§ går före meddelarfriheten. Det betyder att en anställd inte får lämna sådana uppgifter till en journalist. Det gäller dock inte uppgifter i ett ärende om tillrättaförande av en elev eller om att skilja en elev från vidare studier. Se [Meddelarskydd](/wiki/osl-13).
+
+## Hur systemet hjälper till
+- AI:n föreslår en sekretessmarkering med lagrum när en handling kommer in. Markeringen ersätter inte prövningen (R12).
+- Vid en begäran prövar vi varje uppgift för sig. Det som inte är sekretess lämnas ut (R9). Maskningen har alltid ett lagrum per ruta.
+- Ett delvis avslag ger ett skriftligt beslut med lagrum och besvärshänvisning (R10).
+
+## Vanliga frågor
+**Är en utredning om kränkande behandling sekretess enligt andra stycket?**
+Vi behandlar den som särskild elevstödjande verksamhet och använder `OSL 23:2 st.2`. Det betyder rakt skaderekvisit: vi maskar bara uppgifter som kan antas skada eleven. [kontrollera med jurist: att utredningar om kränkande behandling hör hit.]
+
+**Får vi lämna ut ett beslut i ett disciplinärende?**
+Ja, i regel. Enligt 23 kap. 2 § andra stycket gäller sekretessen inte beslut i ärendet. Uppgifter i beslutet kan ändå skyddas av andra regler, till exempel 21 kap. 3 § om skyddade adresser. [kontrollera]
+
+**Skolsköterskans anteckningar?**
+Elevhälsans medicinska insats är hälso- och sjukvård. Där gäller 25 kap. 1 § i stället. Se [Hälso- och sjukvård](/wiki/osl-25). [kontrollera]

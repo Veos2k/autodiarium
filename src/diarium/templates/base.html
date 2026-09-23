@@ -29,6 +29,7 @@
                 {% if user and user.roll == "ADMIN" %}
                 <a href="/installningar" class="{% if active == 'installningar' %}active{% endif %}"{% if active == 'installningar' %} aria-current="page"{% endif %}>Inställningar</a>
                 {% endif %}
+                <a href="/wiki" class="{% if active == 'wiki' %}active{% endif %}"{% if active == 'wiki' %} aria-current="page"{% endif %}>Lagwiki</a>
                 <a href="/hjalp" class="{% if active == 'hjalp' %}active{% endif %}"{% if active == 'hjalp' %} aria-current="page"{% endif %}>Hjälp</a>
                 {% if user %}<a href="/loggut" class="loggut">Logga ut</a>{% endif %}
             </nav>
