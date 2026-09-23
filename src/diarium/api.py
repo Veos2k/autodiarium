@@ -12,7 +12,7 @@ import zipfile
 from fastapi import FastAPI, Request, HTTPException, UploadFile, File, Form
 from fastapi.responses import Response
 
-from .db import connect
+from .db import connect, logg
 from .service import (
     inkorg_lista, granska, arende_sok, arende_skapa, handling_koppla,
     arende_avsluta, begaran_skapa, rattelse_godkann, gallra,
@@ -334,12 +334,12 @@ async def installningar_put(request: Request):
     body = await request.json()
     conn = get_db()
     try:
-        for k, v in body.items():
-            conn.execute("""
-                INSERT OR REPLACE INTO installning (nyckel, varde)
-                VALUES (?, ?)
-            """, (k, str(v)))
-        conn.commit()
+        with conn:  # varje ändring loggas
+            for k, v in body.items():
+                fore = conn.execute("SELECT varde FROM installning WHERE nyckel = ?", (k,)).fetchone()
+                conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES (?, ?)", (k, str(v)))
+                logg(conn, "ANVANDARE", "UPDATE", "installning", k, aktor_id=str(user["id"]),
+                     fore=fore["varde"] if fore else None, efter=str(v))
         return {"ok": True}
     finally:
         conn.close()
@@ -362,11 +362,13 @@ async def anvandare_skapa(request: Request):
     conn = get_db()
     try:
         token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
-        conn.execute("""
-            INSERT INTO anvandare (namn, roll, token_hash, delegation_ref)
-            VALUES (?, ?, ?, ?)
-        """, (namn, roll, token_hash, body.get("delegation_ref")))
-        conn.commit()
+        with conn:
+            cur = conn.execute("""
+                INSERT INTO anvandare (namn, roll, token_hash, delegation_ref)
+                VALUES (?, ?, ?, ?)
+            """, (namn, roll, token_hash, body.get("delegation_ref")))
+            logg(conn, "ANVANDARE", "CREATE", "anvandare", cur.lastrowid, aktor_id=str(user["id"]),
+                 efter=json.dumps({"namn": namn, "roll": roll}))
         return {"ok": True}
     finally:
         conn.close()

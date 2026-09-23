@@ -25,35 +25,25 @@ def apply_redactions(pdf_bytes, rutor):
         sida = ruta["sida"]
         rutor_per_sida.setdefault(sida, []).append(ruta)
 
-    # Spara originaltext för varje ruta för verifiering
-    original_text_per_ruta = []
-    for sida, rutor_list in rutor_per_sida.items():
-        page = doc[sida]
-        for ruta in rutor_list:
-            rect = pymupdf.Rect(ruta["x0"], ruta["y0"], ruta["x1"], ruta["y1"])
-            original_text_per_ruta.append(page.get_textbox(rect))
+    rects = {s: [pymupdf.Rect(r["x0"], r["y0"], r["x1"], r["y1"]) for r in rl]
+             for s, rl in rutor_per_sida.items()}
+    # Originaltext under varje ruta, för verifiering efter redaktion
+    orig = {s: [doc[s].get_textbox(rc).strip() for rc in rl] for s, rl in rects.items()}
 
-    # Applicera redaktioner per sida
-    for sida, rutor_list in rutor_per_sida.items():
-        page = doc[sida]
-        for ruta in rutor_list:
-            rect = pymupdf.Rect(ruta["x0"], ruta["y0"], ruta["x1"], ruta["y1"])
-            page.add_redact_annot(rect, text=ruta["lagrum"])
-        # Apply once per page after all annots
-        page.apply_redactions()
+    for s, rl in rutor_per_sida.items():
+        page = doc[s]
+        for ruta, rc in zip(rl, rects[s]):
+            page.add_redact_annot(rc, text=ruta["lagrum"])
+        page.apply_redactions()  # en gång per sida
 
-    # Verifiera: originaltext ska vara borta
-    for (sida, rutor_list), orig_texts in zip(rutor_per_sida.items(), original_text_per_ruta):
-        page = doc[sida]
-        for ruta, orig_text in zip(rutor_list, orig_texts):
-            rect = pymupdf.Rect(ruta["x0"], ruta["y0"], ruta["x1"], ruta["y1"])
-            # Text under rect ska vara tom efter redaktion
-            new_text = page.get_textbox(rect)
-            if orig_text.strip() and new_text.strip():
-                # Kontrollera att originalet inte finns kvar i sidans text
-                page_text = page.get_text()
-                if orig_text.strip() in page_text:
-                    raise ValueError(f"redacted text still present: {orig_text[:50]}")
+    # Verifiera före rastrering: inget kvar under rutorna, originaltexten borta från sidan
+    for s, rl in rects.items():
+        page_text = doc[s].get_text()
+        for rc, o in zip(rl, orig[s]):
+            if doc[s].get_textbox(rc).strip():
+                raise ValueError(f"text kvar under maskning sida {s}")
+            if o and o in page_text:
+                raise ValueError(f"maskerad text finns kvar sida {s}")
 
     # Rastrera varje sida till 200 dpi
     out = pymupdf.open()
