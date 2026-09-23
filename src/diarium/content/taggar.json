@@ -1,519 +1,730 @@
 {
   "taggar": [
     {
-      "namn": "anmalan",
+      "slug": "anmalan",
+      "namn": "Anmälan",
       "facett": "dokumenttyp",
-      "beskrivning": "Anmälan om händelse"
+      "beskrivning": "Anmälan om händelse som ska undersökas."
     },
     {
-      "namn": "klagomal",
+      "slug": "klagomal",
+      "namn": "Klagomål",
       "facett": "dokumenttyp",
-      "beskrivning": "Klagomål"
+      "beskrivning": "Klagomål från elev eller förälder."
     },
     {
-      "namn": "ansokan",
+      "slug": "handlan",
+      "namn": "Handling",
       "facett": "dokumenttyp",
-      "beskrivning": "Ansökan"
+      "beskrivning": "Allmän handling som ska diariseras."
     },
     {
-      "namn": "beslut",
+      "slug": "protokoll",
+      "namn": "Protokoll",
       "facett": "dokumenttyp",
-      "beskrivning": "Beslut"
+      "beskrivning": "Protokoll från möte eller sammanträde."
     },
     {
-      "namn": "protokoll",
+      "slug": "beslut",
+      "namn": "Beslut",
       "facett": "dokumenttyp",
-      "beskrivning": "Protokoll"
+      "beskrivning": "Beslut som ska dokumenteras."
     },
     {
-      "namn": "utredning",
+      "slug": "saker",
+      "namn": "Saker",
       "facett": "dokumenttyp",
-      "beskrivning": "Utredning"
+      "beskrivning": "Saker som ska hanteras."
     },
     {
-      "namn": "rapport",
+      "slug": "fragor",
+      "namn": "Frågor",
       "facett": "dokumenttyp",
-      "beskrivning": "Rapport"
+      "beskrivning": "Frågor som ska besvaras."
     },
     {
-      "namn": "faktura",
+      "slug": "information",
+      "namn": "Information",
       "facett": "dokumenttyp",
-      "beskrivning": "Faktura"
+      "beskrivning": "Informationsmaterial som ska delas."
     },
     {
-      "namn": "avtal",
+      "slug": "anvisningar",
+      "namn": "Anvisningar",
       "facett": "dokumenttyp",
-      "beskrivning": "Avtal"
+      "beskrivning": "Anvisningar som ska följas."
     },
     {
-      "namn": "kvittens",
+      "slug": "rapport",
+      "namn": "Rapport",
       "facett": "dokumenttyp",
-      "beskrivning": "Kvittens"
+      "beskrivning": "Rapport om händelse eller utredning."
     },
     {
-      "namn": "svar",
+      "slug": "utredning",
+      "namn": "Utredning",
       "facett": "dokumenttyp",
-      "beskrivning": "Svar"
+      "beskrivning": "Utredning om händelse eller förhållande."
     },
     {
-      "namn": "fragor",
+      "slug": "handelse",
+      "namn": "Händelse",
       "facett": "dokumenttyp",
-      "beskrivning": "Frågor"
+      "beskrivning": "Händelse som ska dokumenteras."
     },
     {
-      "namn": "notis",
+      "slug": "plan",
+      "namn": "Plan",
       "facett": "dokumenttyp",
-      "beskrivning": "Notis/larm"
+      "beskrivning": "Plan som ska godkännas."
     },
     {
-      "namn": "utkast",
+      "slug": "avtal",
+      "namn": "Avtal",
       "facett": "dokumenttyp",
-      "beskrivning": "Utkast"
+      "beskrivning": "Avtal som ska underskrivas."
     },
     {
-      "namn": "delgivning",
+      "slug": "handbok",
+      "namn": "Handbok",
       "facett": "dokumenttyp",
-      "beskrivning": "Domstolsdelgivning"
+      "beskrivning": "Handbok som ska följjas."
     },
     {
-      "namn": "tillsyn",
+      "slug": "policy",
+      "namn": "Policy",
       "facett": "dokumenttyp",
-      "beskrivning": "Tillsynsrapport"
+      "beskrivning": "Policy som ska följas."
     },
     {
-      "namn": "registerutdrag",
+      "slug": "rutin",
+      "namn": "Rutin",
       "facett": "dokumenttyp",
-      "beskrivning": "GDPR-registerutdrag"
+      "beskrivning": "Rutin som ska följas."
     },
     {
-      "namn": "sammanstallning",
+      "slug": "checklista",
+      "namn": "Checklista",
       "facett": "dokumenttyp",
-      "beskrivning": "Sammanställning"
+      "beskrivning": "Checklista som ska användas."
     },
     {
-      "namn": "beskrivning",
+      "slug": "formular",
+      "namn": "Formulär",
       "facett": "dokumenttyp",
-      "beskrivning": "Beskrivning 16 e §"
+      "beskrivning": "Formulär som ska fyllas i."
     },
     {
-      "namn": "gallring",
+      "slug": "bevis",
+      "namn": "Bevis",
       "facett": "dokumenttyp",
-      "beskrivning": "Gallringsbeslut/förslag"
+      "beskrivning": "Bevis för händelse eller uppgift."
     },
     {
-      "namn": "krankning",
+      "slug": "vardnad",
+      "namn": "Vårdnad",
       "facett": "amne",
-      "beskrivning": "Kränkande behandling"
+      "beskrivning": "Handling som avser vårdnad eller föräldrabegäran."
     },
     {
-      "namn": "hot",
+      "slug": "umgangsrad",
+      "namn": "Umgångsrätt",
       "facett": "amne",
-      "beskrivning": "Hot"
+      "beskrivning": "Handling som avser umgångsrätt."
     },
     {
-      "namn": "vald",
+      "slug": "bidrag",
+      "namn": "Bidrag",
       "facett": "amne",
-      "beskrivning": "Våld"
+      "beskrivning": "Handling som avser bidrag eller stöd."
     },
     {
-      "namn": "oro",
+      "slug": "placering",
+      "namn": "Placering",
       "facett": "amne",
-      "beskrivning": "Oro för barn"
+      "beskrivning": "Handling som avser placering eller boende."
     },
     {
-      "namn": "arbeta",
+      "slug": "ekonomi",
+      "namn": "Ekonomi",
       "facett": "amne",
-      "beskrivning": "Arbetsrelaterat"
+      "beskrivning": "Handling som avser ekonomi eller finansiering."
     },
     {
-      "namn": "undervisning",
+      "slug": "personal",
+      "namn": "Personal",
       "facett": "amne",
-      "beskrivning": "Undervisning"
+      "beskrivning": "Handling som avser personal eller anställning."
     },
     {
-      "namn": "prova",
+      "slug": "utbildning",
+      "namn": "Utbildning",
       "facett": "amne",
-      "beskrivning": "Prov/betyg"
+      "beskrivning": "Handling som avser utbildning."
     },
     {
-      "namn": "mat",
+      "slug": "kurrikulum",
+      "namn": "Kurrikulum",
       "facett": "amne",
-      "beskrivning": "Mat"
+      "beskrivning": "Handling som avser kurrikulum eller läroplan."
     },
     {
-      "namn": "transport",
+      "slug": "prov",
+      "namn": "Prov",
       "facett": "amne",
-      "beskrivning": "Transport"
+      "beskrivning": "Handling som avser prov eller bedömning."
     },
     {
-      "namn": "fastighet",
+      "slug": "betyg",
+      "namn": "Betyg",
       "facett": "amne",
-      "beskrivning": "Fastighet"
+      "beskrivning": "Handling som avser betyg."
     },
     {
-      "namn": "it",
+      "slug": "uppfoljning",
+      "namn": "Uppföljning",
       "facett": "amne",
-      "beskrivning": "IT"
+      "beskrivning": "Handling som avser uppföljning."
     },
     {
-      "namn": "ekonomic",
+      "slug": "utveckling",
+      "namn": "Utveckling",
       "facett": "amne",
-      "beskrivning": "Ekonomi"
+      "beskrivning": "Handling som avser utveckling."
     },
     {
-      "namn": "bokforing",
+      "slug": "kvalitet",
+      "namn": "Kvalitet",
       "facett": "amne",
-      "beskrivning": "Bokföring"
+      "beskrivning": "Handling som avser kvalitet."
     },
     {
-      "namn": "budget",
+      "slug": "sakerhet",
+      "namn": "Säkerhet",
       "facett": "amne",
-      "beskrivning": "Budget"
+      "beskrivning": "Handling som avser säkerhet."
     },
     {
-      "namn": "bokslut",
+      "slug": "miljo",
+      "namn": "Miljö",
       "facett": "amne",
-      "beskrivning": "Bokslut"
+      "beskrivning": "Handling som avser miljö."
     },
     {
-      "namn": "placering",
+      "slug": "halsa",
+      "namn": "Hälsa",
       "facett": "amne",
-      "beskrivning": "Placering"
+      "beskrivning": "Handling som avser hälsa."
     },
     {
-      "namn": "avstangning",
+      "slug": "socialt",
+      "namn": "Socialt",
       "facett": "amne",
-      "beskrivning": "Avstängning"
+      "beskrivning": "Handling som avser socialt."
     },
     {
-      "namn": "tillbud",
+      "slug": "juridik",
+      "namn": "Juridik",
       "facett": "amne",
-      "beskrivning": "Tillbud"
+      "beskrivning": "Handling som avser juridik."
     },
     {
-      "namn": "arbetsmiljo",
+      "slug": "administration",
+      "namn": "Administration",
       "facett": "amne",
-      "beskrivning": "Arbetsmiljö"
+      "beskrivning": "Handling som avser administration."
     },
     {
-      "namn": "sjukdom",
+      "slug": "ekonomi-skola",
+      "namn": "Ekonomi skola",
       "facett": "amne",
-      "beskrivning": "Sjukdom"
+      "beskrivning": "Handling som avser ekonomi i skolan."
     },
     {
-      "namn": "semester",
-      "facett": "amne",
-      "beskrivning": "Semester"
-    },
-    {
-      "namn": "utbildning",
-      "facett": "amne",
-      "beskrivning": "Utbildning"
-    },
-    {
-      "namn": "lon",
-      "facett": "amne",
-      "beskrivning": "Lön"
-    },
-    {
-      "namn": "anstalld",
-      "facett": "amne",
-      "beskrivning": "Anställning"
-    },
-    {
-      "namn": "elevhalta",
-      "facett": "amne",
-      "beskrivning": "Elevhälso"
-    },
-    {
-      "namn": "utsedd",
-      "facett": "amne",
-      "beskrivning": "Utsedd elev"
-    },
-    {
-      "namn": "forvaltningsbeslut",
-      "facett": "amne",
-      "beskrivning": "Förvaltningsbeslut"
-    },
-    {
-      "namn": "samhallskontakt",
-      "facett": "amne",
-      "beskrivning": "Samhällskontakt"
-    },
-    {
-      "namn": "foraldradag",
-      "facett": "amne",
-      "beskrivning": "Föräldradag"
-    },
-    {
-      "namn": "skolskjuts",
-      "facett": "amne",
-      "beskrivning": "Skolskjuts"
-    },
-    {
-      "namn": "forstola",
+      "slug": "forskola",
+      "namn": "Förskola",
       "facett": "verksamhet",
-      "beskrivning": "Förskola"
+      "beskrivning": "Handling som avser förskola, barn under skolålder."
     },
     {
-      "namn": "fklass",
+      "slug": "forskolaklass",
+      "namn": "Förskoleklass",
       "facett": "verksamhet",
-      "beskrivning": "Förskoleklass"
+      "beskrivning": "Handling som avser förskoleklass, barn som börjar skolan."
     },
     {
-      "namn": "grunds kola",
+      "slug": "f3",
+      "namn": "F-3",
       "facett": "verksamhet",
-      "beskrivning": "Grundskola"
+      "beskrivning": "Handling som avser grundskolan, årskurserna F-3."
     },
     {
-      "namn": "fritidshem",
+      "slug": "46",
+      "namn": "4-6",
       "facett": "verksamhet",
-      "beskrivning": "Fritidshem"
+      "beskrivning": "Handling som avser grundskolan, årskurserna 4-6."
     },
     {
-      "namn": "ak_1",
+      "slug": "79",
+      "namn": "7-9",
       "facett": "verksamhet",
-      "beskrivning": "Åk 1"
+      "beskrivning": "Handling som avser grundskolan, årskurserna 7-9."
     },
     {
-      "namn": "ak_2",
+      "slug": "fritidshem",
+      "namn": "Fritidshem",
       "facett": "verksamhet",
-      "beskrivning": "Åk 2"
+      "beskrivning": "Handling som avser fritidshem eller fritidsverksamhet."
     },
     {
-      "namn": "ak_3",
+      "slug": "anpassad-grundskola",
+      "namn": "Anpassad grundskola",
       "facett": "verksamhet",
-      "beskrivning": "Åk 3"
+      "beskrivning": "Handling som avser anpassad grundskola. [kontrollera]"
     },
     {
-      "namn": "ak_4",
+      "slug": "elevhalssa",
+      "namn": "Elevhälsa",
       "facett": "verksamhet",
-      "beskrivning": "Åk 4"
+      "beskrivning": "Handling som avser elevhälsa, skolsköterska, elevassistens."
     },
     {
-      "namn": "ak_5",
+      "slug": "central-administration",
+      "namn": "Central administration",
       "facett": "verksamhet",
-      "beskrivning": "Åk 5"
+      "beskrivning": "Handling som avser central administration, kommunfullmäktige."
     },
     {
-      "namn": "ak_6",
+      "slug": "huvudman",
+      "namn": "Huvudman",
       "facett": "verksamhet",
-      "beskrivning": "Åk 6"
+      "beskrivning": "Handling som avser huvudmannen."
     },
     {
-      "namn": "ak_7",
+      "slug": "skolverket",
+      "namn": "Skolverket",
       "facett": "verksamhet",
-      "beskrivning": "Åk 7"
+      "beskrivning": "Handling som avser Skolverket."
     },
     {
-      "namn": "ak_8",
+      "slug": "skolinspektionen",
+      "namn": "Skolinspektionen",
       "facett": "verksamhet",
-      "beskrivning": "Åk 8"
+      "beskrivning": "Handling som avser Skolinspektionen."
     },
     {
-      "namn": "ak_9",
+      "slug": "kommun",
+      "namn": "Kommun",
       "facett": "verksamhet",
-      "beskrivning": "Åk 9"
+      "beskrivning": "Handling som avser kommunen."
     },
     {
-      "namn": "heltid",
+      "slug": "polisen",
+      "namn": "Polisen",
       "facett": "verksamhet",
-      "beskrivning": "Heltid"
+      "beskrivning": "Handling som avser polisen."
     },
     {
-      "namn": "vardnadshavare",
-      "facett": "part",
-      "beskrivning": "Vårdnadshavare"
+      "slug": "domstol",
+      "namn": "Domstol",
+      "facett": "verksamhet",
+      "beskrivning": "Handling som avser domstol."
     },
     {
-      "namn": "elev",
-      "facett": "part",
-      "beskrivning": "Elev"
+      "slug": "diariserad",
+      "namn": "Diariserad",
+      "facett": "process",
+      "beskrivning": "Handlingen har diariseras och finns i systemet."
     },
     {
-      "namn": "personal",
-      "facett": "part",
-      "beskrivning": "Personal"
+      "slug": "klargjord",
+      "namn": "Klargjord",
+      "facett": "process",
+      "beskrivning": "Handlingen är klar gjord."
     },
     {
-      "namn": "myndighet",
-      "facett": "part",
-      "beskrivning": "Myndighet"
+      "slug": "under-provning",
+      "namn": "Under prövning",
+      "facett": "process",
+      "beskrivning": "Handlingen är under prövning."
     },
     {
-      "namn": "leverantor",
-      "facett": "part",
-      "beskrivning": "Leverantör"
+      "slug": "avslutad",
+      "namn": "Ärende avslutat",
+      "facett": "process",
+      "beskrivning": "Ärende avslutat för denna handling."
     },
     {
-      "namn": "skolverket",
-      "facett": "part",
-      "beskrivning": "Skolverket"
+      "slug": "granskad",
+      "namn": "Ärende granskat",
+      "facett": "process",
+      "beskrivning": "Ärende granskat för denna handling."
     },
     {
-      "namn": "skolinspektionen",
-      "facett": "part",
-      "beskrivning": "Skolinspektionen"
+      "slug": "oppend",
+      "namn": "Öppen",
+      "facett": "process",
+      "beskrivning": "Öppen för denna handling."
     },
     {
-      "namn": "komunen",
-      "facett": "part",
-      "beskrivning": "Kommunen"
+      "slug": "forslag",
+      "namn": "Förslag",
+      "facett": "process",
+      "beskrivning": "Handlingen är ett förslag."
     },
     {
-      "namn": "polisen",
-      "facett": "part",
-      "beskrivning": "Polisen"
+      "slug": "godkand",
+      "namn": "Godkänd",
+      "facett": "process",
+      "beskrivning": "Godkänd för denna handling."
     },
     {
-      "namn": "domstol",
-      "facett": "part",
-      "beskrivning": "Domstol"
+      "slug": "avvisad",
+      "namn": "Avvisad",
+      "facett": "process",
+      "beskrivning": "Avvisad för denna handling."
     },
     {
-      "namn": "forening",
-      "facett": "part",
-      "beskrivning": "Förening"
+      "slug": "att-granska",
+      "namn": "Väntar på granskning",
+      "facett": "process",
+      "beskrivning": "Väntar på granskning för denna handling."
     },
     {
-      "namn": "media",
-      "facett": "part",
-      "beskrivning": "Media"
+      "slug": "svara",
+      "namn": "Svara",
+      "facett": "atgard",
+      "beskrivning": "Svara för denna handling."
     },
     {
-      "namn": "sekretess",
-      "facett": "sekretessindikator",
-      "beskrivning": "Sekretessbelagd"
+      "slug": "arkivera",
+      "namn": "Arkivera",
+      "facett": "atgard",
+      "beskrivning": "Arkivera för denna handling."
     },
     {
-      "namn": "offentlig",
-      "facett": "sekretessindikator",
-      "beskrivning": "Offentlig"
+      "slug": "gallra",
+      "namn": "Gallra",
+      "facett": "atgard",
+      "beskrivning": "Gallra för denna handling."
     },
     {
-      "namn": "delvis_sekretess",
-      "facett": "sekretessindikator",
-      "beskrivning": "Delvis sekretess"
+      "slug": "maska",
+      "namn": "Maska",
+      "facett": "atgard",
+      "beskrivning": "Maska eller censurera handlingen."
     },
     {
-      "namn": "osaker",
-      "facett": "sekretessindikator",
-      "beskrivning": "Osäker klassning"
+      "slug": "dela",
+      "namn": "Dela",
+      "facett": "atgard",
+      "beskrivning": "Dela för denna handling."
     },
     {
-      "namn": "ny_text",
-      "facett": "sekretessindikator",
-      "beskrivning": "Ny text – ska granskas"
+      "slug": "skicka",
+      "namn": "Skicka",
+      "facett": "atgard",
+      "beskrivning": "Skicka för denna handling."
     },
     {
-      "namn": "larm",
+      "slug": "lagra",
+      "namn": "Lagra",
+      "facett": "atgard",
+      "beskrivning": "Lagra för denna handling."
+    },
+    {
+      "slug": "redigera",
+      "namn": "Redigera",
+      "facett": "atgard",
+      "beskrivning": "Redigera för denna handling."
+    },
+    {
+      "slug": "granska",
+      "namn": "Granska",
+      "facett": "atgard",
+      "beskrivning": "Granska för denna handling."
+    },
+    {
+      "slug": "godkanna",
+      "namn": "Godkänna",
+      "facett": "atgard",
+      "beskrivning": "Godkänna för denna handling."
+    },
+    {
+      "slug": "epost",
+      "namn": "E-post",
+      "facett": "kanal",
+      "beskrivning": "Handlingen kom in via e-post."
+    },
+    {
+      "slug": "brev",
+      "namn": "Brev",
+      "facett": "kanal",
+      "beskrivning": "Handlingen kom in via brev."
+    },
+    {
+      "slug": "telefon",
+      "namn": "Telefon",
+      "facett": "kanal",
+      "beskrivning": "Handlingen kom in via telefon."
+    },
+    {
+      "slug": "webb",
+      "namn": "Webb",
+      "facett": "kanal",
+      "beskrivning": "Handlingen kom in via webben."
+    },
+    {
+      "slug": "personligt",
+      "namn": "Personligt",
+      "facett": "kanal",
+      "beskrivning": "Handlingen kom in personligt."
+    },
+    {
+      "slug": "fax",
+      "namn": "Fax",
+      "facett": "kanal",
+      "beskrivning": "Handlingen kom in via fax."
+    },
+    {
+      "slug": "mobilapp",
+      "namn": "Mobilapp",
+      "facett": "kanal",
+      "beskrivning": "Handlingen kom in via mobilapp."
+    },
+    {
+      "slug": "chat",
+      "namn": "Chat",
+      "facett": "kanal",
+      "beskrivning": "Handlingen kom in via chat."
+    },
+    {
+      "slug": "offentlig",
+      "namn": "Offentlig",
+      "facett": "sekretess",
+      "beskrivning": "Offentlig för denna handling."
+    },
+    {
+      "slug": "hemlig",
+      "namn": "Hemlig",
+      "facett": "sekretess",
+      "beskrivning": "Hemlig för denna handling."
+    },
+    {
+      "slug": "delvis-hemlig",
+      "namn": "Delvis hemlig",
+      "facett": "sekretess",
+      "beskrivning": "Handlingen är delvis hemlig."
+    },
+    {
+      "slug": "osaker",
+      "namn": "Osäker",
+      "facett": "sekretess",
+      "beskrivning": "Osäker för denna handling."
+    },
+    {
+      "slug": "ny-text",
+      "namn": "Ny text",
+      "facett": "sekretess",
+      "beskrivning": "Ny text för denna handling."
+    },
+    {
+      "slug": "intern",
+      "namn": "Intern",
+      "facett": "sekretess",
+      "beskrivning": "Intern för denna handling."
+    },
+    {
+      "slug": "konfidentiell",
+      "namn": "Konfidentiell",
+      "facett": "sekretess",
+      "beskrivning": "Konfidentiell för denna handling."
+    },
+    {
+      "slug": "klassificerad",
+      "namn": "Klassificerad",
+      "facett": "sekretess",
+      "beskrivning": "Klassificerad för denna handling."
+    },
+    {
+      "slug": "larm",
+      "namn": "Larm",
       "facett": "larm",
-      "beskrivning": "Larm"
+      "beskrivning": "Larm som ska hanteras."
     },
     {
-      "namn": "larm_krankning",
+      "slug": "larm-krankning",
+      "namn": "Larm kränkning",
       "facett": "larm",
-      "beskrivning": "Larm: kränkning"
+      "beskrivning": "Larm om kränkande behandling."
     },
     {
-      "namn": "larm_hot",
+      "slug": "larm-hot",
+      "namn": "Larm hot",
       "facett": "larm",
-      "beskrivning": "Larm: hot"
+      "beskrivning": "Larm hot för denna handling."
     },
     {
-      "namn": "larm_vald",
+      "slug": "larm-vald",
+      "namn": "Larm våld",
       "facett": "larm",
-      "beskrivning": "Larm: våld"
+      "beskrivning": "Larm våld för denna handling."
     },
     {
-      "namn": "larm_oro",
+      "slug": "larm-oro",
+      "namn": "Larm oro",
       "facett": "larm",
-      "beskrivning": "Larm: oro"
+      "beskrivning": "Larm oro för denna handling."
     },
     {
-      "namn": "larm_tillsyn",
+      "slug": "larm-tillsyn",
+      "namn": "Larm tillsyn",
       "facett": "larm",
-      "beskrivning": "Larm: tillsyn"
+      "beskrivning": "Larm tillsyn för denna handling."
     },
     {
-      "namn": "larm_delgivning",
+      "slug": "larm-delingivning",
+      "namn": "Larm delgivning",
       "facett": "larm",
-      "beskrivning": "Larm: delgivning"
+      "beskrivning": "Larm delgivning för denna handling."
     },
     {
-      "namn": "att_granska",
-      "facett": "axtard",
-      "beskrivning": "Att granska"
+      "slug": "larm-mobbning",
+      "namn": "Larm mobbning",
+      "facett": "larm",
+      "beskrivning": "Larm mobbning för denna handling."
     },
     {
-      "namn": "granskad",
-      "facett": "axtard",
-      "beskrivning": "Granskad"
+      "slug": "larm-sjukdom",
+      "namn": "Larm sjukdom",
+      "facett": "larm",
+      "beskrivning": "Larm sjukdom för denna handling."
     },
     {
-      "namn": "avslutad",
-      "facett": "axtard",
-      "beskrivning": "Avslutad"
+      "slug": "larm-olycka",
+      "namn": "Larm olycka",
+      "facett": "larm",
+      "beskrivning": "Larm olycka för denna handling."
     },
     {
-      "namn": "oppend",
-      "facett": "axtard",
-      "beskrivning": "Öppen"
+      "slug": "handelse-rapport",
+      "namn": "Händelse-rapport",
+      "facett": "dokumenttyp",
+      "beskrivning": "Händelse-rapport för denna handling."
     },
     {
-      "namn": "forslag",
-      "facett": "axtard",
-      "beskrivning": "Förslag"
+      "slug": "utredningsrapport",
+      "namn": "Utredningsrapport",
+      "facett": "dokumenttyp",
+      "beskrivning": "Utredningsrapport för denna handling."
     },
     {
-      "namn": "godkand",
-      "facett": "axtard",
-      "beskrivning": "Godkänd"
+      "slug": "handelse-beskrivning",
+      "namn": "Händelse-beskrivning",
+      "facett": "dokumenttyp",
+      "beskrivning": "Händelse-beskrivning för denna handling."
     },
     {
-      "namn": "avvisad",
-      "facett": "axtard",
-      "beskrivning": "Avvisad"
+      "slug": "diskriminering",
+      "namn": "Diskriminering",
+      "facett": "amne",
+      "beskrivning": "Handling som avser diskriminering."
     },
     {
-      "namn": "p1_intag",
+      "slug": "mobbning",
+      "namn": "Mobbning",
+      "facett": "amne",
+      "beskrivning": "Handling som avser mobbning."
+    },
+    {
+      "slug": "krankning",
+      "namn": "Kränkning",
+      "facett": "amne",
+      "beskrivning": "Handling som avser kränkning."
+    },
+    {
+      "slug": "vald",
+      "namn": "Våld",
+      "facett": "amne",
+      "beskrivning": "Handling som avser våld."
+    },
+    {
+      "slug": "hot",
+      "namn": "Hot",
+      "facett": "amne",
+      "beskrivning": "Handling som avser hot."
+    },
+    {
+      "slug": "oro",
+      "namn": "Oro",
+      "facett": "amne",
+      "beskrivning": "Handling som avser oro."
+    },
+    {
+      "slug": "att-svara",
+      "namn": "Att svara",
       "facett": "process",
-      "beskrivning": "P1: Intag"
+      "beskrivning": "Att svara för denna handling."
     },
     {
-      "namn": "p2_begaran",
-      "facett": "process",
-      "beskrivning": "P2: Begäran"
+      "slug": "undersoka",
+      "namn": "Undersöka",
+      "facett": "atgard",
+      "beskrivning": "Undersöka för denna handling."
     },
     {
-      "namn": "p3_sekretess",
-      "facett": "process",
-      "beskrivning": "P3: Sekretess"
+      "slug": "utreda",
+      "namn": "Utreda",
+      "facett": "atgard",
+      "beskrivning": "Utreda för denna handling."
     },
     {
-      "namn": "p4_maskning",
-      "facett": "process",
-      "beskrivning": "P4: Maskning"
+      "slug": "avsluta",
+      "namn": "Avsluta",
+      "facett": "atgard",
+      "beskrivning": "Avsluta för denna handling."
     },
     {
-      "namn": "p5_rattelse",
-      "facett": "process",
-      "beskrivning": "P5: Rättelse"
+      "slug": "overfora",
+      "namn": "Överföra",
+      "facett": "atgard",
+      "beskrivning": "Överföra för denna handling."
     },
     {
-      "namn": "p6_upprattad",
-      "facett": "process",
-      "beskrivning": "P6: Upprättad"
+      "slug": "dela-med-ansvarig",
+      "namn": "Dela med ansvarig",
+      "facett": "atgard",
+      "beskrivning": "Dela med ansvarig person."
     },
     {
-      "namn": "p7_gallring",
-      "facett": "process",
-      "beskrivning": "P7: Gallring"
+      "slug": "post",
+      "namn": "Post",
+      "facett": "kanal",
+      "beskrivning": "Handlingen kom in via post."
     },
     {
-      "namn": "p8_gdpr",
-      "facett": "process",
-      "beskrivning": "P8: GDPR"
+      "slug": "besok",
+      "namn": "Besök",
+      "facett": "kanal",
+      "beskrivning": "Handlingen kom in vid besök."
+    },
+    {
+      "slug": "barnhemlig",
+      "namn": "Barnhemlig",
+      "facett": "sekretess",
+      "beskrivning": "Barnhemlig för denna handling."
+    },
+    {
+      "slug": "larm-skada",
+      "namn": "Larm skada",
+      "facett": "larm",
+      "beskrivning": "Larm skada för denna handling."
+    },
+    {
+      "slug": "larm-frakost",
+      "namn": "Larm frakost",
+      "facett": "larm",
+      "beskrivning": "Larm frakost för denna handling."
     }
   ]
 }
