@@ -1,7 +1,7 @@
 id: beslut_delvis_avslag
 kategori: beslut
 taggar: ["beslut", "avslag"]
-variabler: ["namn", "datum", "handlingar", "lagrum", "motiv"]
+variabler: ["sokande_eller_anonym", "datum", "handlingar", "lagrum", "motiv", "beslutsfattare", "delegationsbeslut_ref", "besvarshanvisning"]
 nar_anvands: När en begäran ska beskedas med delvis avslag.
 ---
 
@@ -9,7 +9,7 @@ nar_anvands: När en begäran ska beskedas med delvis avslag.
 
 Beslut om delvis avslag
 
-Sökande: {{namn}}
+Sökande: {{sokande_eller_anonym}}
 Datum: {{datum}}
 
 Jag har prövat begäran och beslutar att:
@@ -17,5 +17,8 @@ Jag har prövat begäran och beslutar att:
 - Avslår: De uppgifter som är sekretessbelagda enligt {{lagrum}}
 
 Motivering: {{motiv}}
+
+Beslutsfattare: {{beslutsfattare}}
+Delegationsbeslut: {{delegationsbeslut_ref}}
 
 {{besvarshanvisning}}

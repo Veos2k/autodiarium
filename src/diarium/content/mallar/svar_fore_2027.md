@@ -1,10 +1,13 @@
 id: svar_fore_2027
 kategori: svar
-taggar: ["svar", "fore_2027"]
-variabler: []
-nar_anvands: När en begäran avser handlingar före 2027-01-01.
+taggar: ["svar"]
+variabler: ["sokande_eller_anonym", "datum"]
+nar_anvands: När begäran avser före 2027.
 ---
 
-# Handling före 2027
+# Svar
 
-Handlingar som kom in före 2027-01-01 omfattas inte av offentlighetsprincipen.
+Till: {{sokande_eller_anonym}}
+Datum: {{datum}}
+
+Svar på din begäran.

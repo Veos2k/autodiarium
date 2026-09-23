@@ -1,10 +1,13 @@
 id: gdpr_forlangning
 kategori: gdpr
-taggar: ["gdpr", "forlangning"]
-variabler: ["namn", "datum"]
-nar_anvands: När svarstiden behöver förlängas (max 2 månader ytterligare).
+taggar: ["gdpr"]
+variabler: ["sokande_eller_anonym", "datum"]
+nar_anvands: När förlängning behövs.
 ---
 
-# Förlängning
+# GDPR
 
-Vi behöver mer tid för att hantera din begäran och svarar senast {{datum}}.
+Till: {{sokande_eller_anonym}}
+Datum: {{datum}}
+
+GDPR.

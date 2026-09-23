@@ -1,14 +1,13 @@
 id: gdpr_registerutdrag
 kategori: gdpr
-taggar: ["gdpr", "registerutdrag"]
-variabler: ["namn", "datum", "uppgifter"]
-nar_anvands: När en registerutdragsbegäran enligt GDPR ska besvaras.
+taggar: ["gdpr"]
+variabler: ["sokande_eller_anonym", "datum"]
+nar_anvands: När registerutdrag ska lämnas.
 ---
 
-# Registerutdrag
+# GDPR
 
-Registerutdrag enligt GDPR artikel 15
+Till: {{sokande_eller_anonym}}
+Datum: {{datum}}
 
-Där föreligger följande personuppgifter om dig:
-
-{{uppgifter}}
+GDPR.

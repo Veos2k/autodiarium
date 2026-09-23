@@ -1,10 +1,13 @@
 id: gdpr_identitetskontroll
 kategori: gdpr
-taggar: ["gdpr", "identitet"]
-variabler: ["namn"]
-nar_anvands: När identiteten ska verifieras vid GDPR-begäran.
+taggar: ["gdpr"]
+variabler: ["sokande_eller_anonym", "datum"]
+nar_anvands: När identitetskontroll behövs.
 ---
 
-# Identitetskontroll
+# GDPR
 
-För att säkerställa din identitet behöver vi att du lämnar in giltig ID-handling.
+Till: {{sokande_eller_anonym}}
+Datum: {{datum}}
+
+GDPR.

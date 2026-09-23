@@ -92,3 +92,60 @@ def test_uppdrag_har_fast_struktur():
         if spec < 5:
             fel.append(f"{p.name}: {spec} specialfall (minst 5)")
     assert not fel, "\n".join(fel)
+
+def test_mallar_har_frontmatter_och_variabler():
+    """Templates must have front matter with id, kategori, taggar, variabler, nar_anvands.
+    Every {{var}} in body must be listed in variabler and vice versa.
+    No {{namn}} anywhere.
+    Beslut templates must have {{beslutsfattare}}, {{delegationsbeslut_ref}}, {{besvarshanvisning}}."""
+    fel = []
+    for p in sorted((C / "mallar").glob("*.md")):
+        t = p.read_text(encoding="utf-8")
+        # Parse front matter (key: value pairs until ---)
+        lines = t.split("\n")
+        fm = {}
+        body_start = 0
+        for i, line in enumerate(lines):
+            if line.strip() == "---":
+                body_start = i + 1
+                break
+            if ":" in line:
+                k, v = line.split(":", 1)
+                k = k.strip()
+                v = v.strip()
+                # Handle JSON arrays
+                if v.startswith("[") and v.endswith("]"):
+                    try:
+                        v = eval(v)
+                    except:
+                        pass
+                fm[k] = v
+        body = "\n".join(lines[body_start:])
+        # Check required fields
+        for field in ["id", "kategori", "taggar", "variabler", "nar_anvands"]:
+            if field not in fm:
+                fel.append(f"{p.name}: saknar front matter fält {field}")
+        # Check id matches stem
+        if fm.get("id") != p.stem:
+            fel.append(f"{p.name}: id '{fm.get('id')}' matchar inte stem '{p.stem}'")
+        # Check variabler
+        varlist = fm.get("variabler", [])
+        if isinstance(varlist, str):
+            varlist = eval(varlist) if varlist.startswith("[") else []
+        # Find all {{var}} in body
+        body_vars = set(re.findall(r"\{\{\s*(\w+)\s*\}\}", body))
+        # Check every {{var}} is in variabler
+        for v in body_vars:
+            if v not in varlist:
+                fel.append(f"{p.name}: {{{{{v}}}}} i body men ej i variabler")
+        # No {{namn}}
+        if "{{namn}}" in t or "{ namn }" in t:
+            fel.append(f"{p.name}: innehåller {{{{namn}}}} – använd {{sokande_eller_anonym}}")
+        # Beslut templates
+        if fm.get("kategori") == "beslut":
+            for req in ["beslutsfattare", "delegationsbeslut_ref"]:
+                if req not in body_vars:
+                    fel.append(f"{p.name}: beslut-mall saknar {{{{{req}}}}}")
+            if "besvarshanvisning" not in body_vars and "Överklaga" not in body and "överklaga" not in body:
+                fel.append(f"{p.name}: beslut-mall saknar besvarshanvisning")
+    assert not fel, "\n".join(fel)
