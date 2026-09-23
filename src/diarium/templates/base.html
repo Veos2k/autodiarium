@@ -26,6 +26,9 @@
                 <a href="/sok" class="{% if active == 'sok' %}active{% endif %}"{% if active == 'sok' %} aria-current="page"{% endif %}>Sök</a>
                 <a href="/beslut" class="{% if active == 'beslut' %}active{% endif %}"{% if active == 'beslut' %} aria-current="page"{% endif %}>Beslut</a>
                 {% endif %}
+                {% if user and user.roll == "ADMIN" %}
+                <a href="/installningar" class="{% if active == 'installningar' %}active{% endif %}"{% if active == 'installningar' %} aria-current="page"{% endif %}>Inställningar</a>
+                {% endif %}
                 <a href="/hjalp" class="{% if active == 'hjalp' %}active{% endif %}"{% if active == 'hjalp' %} aria-current="page"{% endif %}>Hjälp</a>
                 {% if user %}<a href="/loggut" class="loggut">Logga ut</a>{% endif %}
             </nav>

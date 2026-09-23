@@ -544,6 +544,50 @@ async def installningar_put(request: Request):
         conn.close()
 
 
+
+@app.post("/api/installningar/tema")
+async def installningar_tema(request: Request):
+    """Spara valt tema."""
+    user = require_role(request, "ADMIN")
+    
+    # Accept both JSON and form data
+    content_type = request.headers.get("content-type", "")
+    if "application/json" in content_type:
+        body = await request.json()
+        tema_id = body.get("tema", "")
+    else:
+        form = await request.form()
+        tema_id = form.get("tema", "")
+    
+    # Validera att temat finns
+    import os
+    from .katalog import CONTENT_DIR
+    with open(os.path.join(CONTENT_DIR, "teman.json"), 'r') as fh:
+        teman = json.load(fh)
+    teman_dict = {t["id"]: t for t in teman["teman"]}
+    
+    if tema_id not in teman_dict:
+        raise HTTPException(400, f"Okänt tema: {tema_id}")
+    
+    # Spara temat
+    conn = get_db()
+    try:
+        with conn:
+            row = conn.execute("SELECT varde FROM installning WHERE nyckel = 'tema'").fetchone()
+            fore = row["varde"] if row else None
+            conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES (?, ?)", ("tema", tema_id))
+            from .db import logg
+            logg(conn, "ANVANDARE", "UPDATE", "installning", "tema", aktor_id=str(user["id"]),
+                 fore=fore, efter=tema_id)
+    finally:
+        conn.close()
+    
+    # Redirect back to installningar page
+    from fastapi.responses import Response
+    resp = Response(status_code=200, content="OK")
+    resp.headers["HX-Redirect"] = "/installningar"
+    return resp
+
 @app.post("/api/anvandare")
 async def anvandare_skapa(request: Request):
     """Skapa användare."""

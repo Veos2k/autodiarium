@@ -537,6 +537,87 @@ def register_ui_routes(app):
         finally:
             conn.close()
 
+    @app.get("/tema.css")
+    async def tema_css(request: Request):
+        """Generera CSS för valt tema. ?tema=id för förhandsvisning, annars sparat tema."""
+        import os
+        from .katalog import CONTENT_DIR
+        
+        # Läs teman.json
+        with open(os.path.join(CONTENT_DIR, "teman.json"), 'r') as fh:
+            teman = json.load(fh)
+        
+        standard_id = teman["standard"]
+        teman_dict = {t["id"]: t for t in teman["teman"]}
+        
+        # Bestäm vilket tema som ska användas
+        tema_id = request.query_params.get("tema", "")
+        if tema_id and tema_id in teman_dict:
+            # Förhandsvisning
+            pass
+        else:
+            # Använd sparat tema eller standard
+            conn = get_db()
+            try:
+                row = conn.execute("SELECT varde FROM installning WHERE nyckel = 'tema'").fetchone()
+                if row and row["varde"] in teman_dict:
+                    tema_id = row["varde"]
+                else:
+                    tema_id = standard_id
+            finally:
+                conn.close()
+        
+        tema = teman_dict[tema_id]
+        
+        # Generera CSS
+        farg_varde = ""
+        for k, v in tema["farger"].items():
+            farg_varde += f"--{k.replace('_', '-')}:{v};\n"
+        
+        css = ":root{color-scheme:" + ('dark' if tema['mork'] else 'light') + ";\n"
+        css += farg_varde
+        css += "--font:" + tema['font'] + ";\n"
+        css += "--font-rubrik:" + tema['font_rubrik'] + ";\n"
+        css += "--radie:" + tema['radie'] + ";\n"
+        css += "--skugga:" + tema['skugga'] + ";}\n"
+        
+        return Response(css, media_type="text/css", headers={"Cache-Control": "no-cache"})
+
+    @app.get("/installningar")
+    async def installningar_page(request: Request):
+        """Inställningssida för ADMIN."""
+        user = require_user(request)
+        if user["roll"] != "ADMIN":
+            raise HTTPException(403, "Endast ADMIN kan se inställningar")
+        
+        import os
+        from .katalog import CONTENT_DIR
+        
+        # Läs teman.json
+        with open(os.path.join(CONTENT_DIR, "teman.json"), 'r') as fh:
+            teman = json.load(fh)
+        
+        # Bestäm sparat tema
+        conn = get_db()
+        try:
+            row = conn.execute("SELECT varde FROM installning WHERE nyckel = 'tema'").fetchone()
+            sparad_tema = row["varde"] if row else None
+        finally:
+            conn.close()
+        
+        # Förhandsvisning?
+        tema_forhand = request.query_params.get("tema", "")
+        
+        html = render_template("installningar.html", {
+            "active": "installningar",
+            "user": user,
+            "teman": teman["teman"],
+            "standard_id": teman["standard"],
+            "sparad_tema": sparad_tema,
+            "tema_forhand": tema_forhand
+        })
+        return Response(html, media_type="text/html")
+
     # Help pages
     import re
     from .katalog import CONTENT_DIR

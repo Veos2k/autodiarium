@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Inställningar - Diarium{% endblock %}
+{% block heading %}Inställningar{% endblock %}
+{% block content %}
+
+{% if tema_forhand %}
+<div class="notis">Förhandsvisning – temat är inte sparat.</div>
+{% endif %}
+
+<h2>Utseende</h2>
+<form hx-post="/api/installningar/tema">
+    <div class="temakortlista">
+    {% for tema in teman %}
+    <label class="temakort">
+        <input type="radio" name="tema" value="{{ tema.id }}"
+        {% if tema_forhand and tema_forhand == tema.id %}checked{% elif not tema_forhand and tema.id == sparad_tema %}checked{% elif not tema_forhand and not sparad_tema and tema.id == standard_id %}checked{% endif %}>
+        <strong>{{ tema.namn }}</strong>
+        <p>{{ tema.beskrivning }}</p>
+        <div class="temaprov">
+            <span style="background:{{ tema.farger.bg }}"></span>
+            <span style="background:{{ tema.farger.surface }}"></span>
+            <span style="background:{{ tema.farger.surface_2 }}"></span>
+            <span style="background:{{ tema.farger.primary }}"></span>
+            <span style="background:{{ tema.farger.text }}"></span>
+        </div>
+        <a href="/installningar?tema={{ tema.id }}">Förhandsvisa</a>
+    </label>
+    {% endfor %}
+    </div>
+    <button type="submit">Spara tema</button>
+</form>
+{% endblock %}

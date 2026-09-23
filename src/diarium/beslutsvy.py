@@ -1,0 +1,71 @@
+"""Data för beslutsvyn ("Redaction Studio lite"): begäran, AI:ns prövning, sidor och maskningsrutor."""
+import json
+
+PROVNING = {
+    "OFFENTLIG": "Offentlig – kan lämnas ut",
+    "DELVIS": "Delvis sekretess – lämnas ut med maskning",
+    "SEKRETESS": "Sekretess – lämnas inte ut",
+}
+
+
+def _forslag(statusar):
+    """AI:ns förslag till beslutstyp utifrån prövningen av varje handling."""
+    if statusar and all(s == "SEKRETESS" for s in statusar):
+        return "AVSLAG"
+    if any(s in ("DELVIS", "SEKRETESS") for s in statusar):
+        return "DELVIS_AVSLAG"
+    return "UTLAMNANDE"
+
+
+def _sidor(store, fil, rutor):
+    """Sidor som [{nr, rutor:[{id, lagrum, left, top, width, height}]}] med procent av sidans mått."""
+    if not fil or fil["mime"] != "application/pdf":
+        return []
+    import fitz
+    try:
+        doc = fitz.open(stream=store.read(fil["sha256"]))
+    except Exception:
+        return []
+    sidor = []
+    for nr in range(1, doc.page_count + 1):
+        w, h = doc[nr - 1].rect.width, doc[nr - 1].rect.height
+        pa_sidan = []
+        for r in rutor:
+            if (r["sida"] or 1) != nr or None in (r["x0"], r["y0"], r["x1"], r["y1"]):
+                continue
+            pa_sidan.append({
+                "id": r["id"], "lagrum": r["lagrum"] or "",
+                "left": round(100 * r["x0"] / w, 2), "top": round(100 * r["y0"] / h, 2),
+                "width": round(100 * (r["x1"] - r["x0"]) / w, 2), "height": round(100 * (r["y1"] - r["y0"]) / h, 2),
+            })
+        sidor.append({"nr": nr, "rutor": pa_sidan})
+    return sidor
+
+
+def beslut_data(conn, store):
+    ut = []
+    for b in conn.execute(
+            "SELECT id, status, typ, mottagen_at, tidsmal_at, begaran_text FROM begaran "
+            "WHERE status IN ('NY', 'FORSLAG_KLART') ORDER BY tidsmal_at"):
+        b = dict(b)
+        handlingar = []
+        for h in conn.execute(
+                "SELECT h.id, h.beskrivning, bh.status, bh.lagrum, bh.motivering "
+                "FROM begaran_handling bh JOIN handling h ON h.id = bh.handling_id "
+                "WHERE bh.begaran_id = ? ORDER BY h.id", (b["id"],)):
+            h = dict(h)
+            h["provning"] = PROVNING.get(h["status"], h["status"])
+            fil = conn.execute("SELECT id, sha256, mime FROM fil WHERE handling_id = ? AND roll = 'ORIGINAL' "
+                               "ORDER BY id LIMIT 1", (h["id"],)).fetchone()
+            h["fil_id"] = fil["id"] if fil else None
+            rutor = [dict(r) for r in conn.execute(
+                "SELECT id, sida, x0, y0, x1, y1, lagrum FROM maskning WHERE fil_id = ? AND status = 'FORSLAG' "
+                "ORDER BY sida, y0", (h["fil_id"],))] if fil else []
+            h["rutor"] = rutor
+            h["sidor"] = _sidor(store, dict(fil) if fil else None, rutor)
+            handlingar.append(h)
+        b["handlingar"] = handlingar
+        b["forslag"] = _forslag([h["status"] for h in handlingar])
+        b["rutor"] = [r for h in handlingar for r in h["rutor"]]
+        ut.append(b)
+    return ut
