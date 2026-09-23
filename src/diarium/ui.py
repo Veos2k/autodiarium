@@ -32,7 +32,21 @@ def render_template(name, context):
     return template.render(**context)
 
 
+
+def render_markdown(text):
+    """Render Markdown to HTML with HTML sanitization."""
+    import markdown
+    import html
+    
+    # Escape raw HTML before rendering
+    escaped = html.escape(text, quote=False)
+    
+    md = markdown.Markdown(extensions=["tables", "fenced_code"])
+    return md.convert(escaped)
+
+
 def register_ui_routes(app):
+
     """Register UI routes on the FastAPI app."""
     # Static files
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
@@ -221,9 +235,7 @@ def register_ui_routes(app):
         resp.delete_cookie("token")
         return resp
 
-    # Help pages
-    import re
-    from .service import render_markdown
+
 
     @app.get("/hjalp")
     async def hjalp_index(request: Request):
@@ -237,7 +249,7 @@ def register_ui_routes(app):
             if os.path.exists(mapp_path):
                 files = sorted(os.listdir(mapp_path))
                 files = [f for f in files if f.endswith('.md')]
-                items = []
+                file_items = []
                 for f in files:
                     with open(os.path.join(mapp_path, f), 'r') as fh:
                         content = fh.read()
@@ -247,8 +259,8 @@ def register_ui_routes(app):
                         if line.startswith('# '):
                             heading = line[2:].strip()
                             break
-                    items.append({"namn": f, "heading": heading})
-                sections.append({"mapp": mapp, "titel": mapp.capitalize(), "items": items})
+                    file_items.append({"namn": f[:-3], "heading": heading})
+                sections.append({"mapp": mapp, "titel": mapp.capitalize(), "file_items": file_items})
         
         # Add onboarding
         onboarding_path = os.path.join(CONTENT_DIR, "onboarding.md")
@@ -260,7 +272,7 @@ def register_ui_routes(app):
                 if line.startswith('# '):
                     heading = line[2:].strip()
                     break
-            sections.append({"mapp": "onboarding", "titel": "Onboarding", "items": [{"namn": "onboarding.md", "heading": heading}]})
+            sections.append({"mapp": "onboarding", "titel": "Onboarding", "file_items": [{"namn": "onboarding", "heading": heading}]})
         
         html = render_template("hjalp.html", {
             "active": "hjalp",
@@ -268,29 +280,35 @@ def register_ui_routes(app):
         })
         return Response(html, media_type="text/html")
 
+
+    # Help pages
+    import re
+    from .katalog import CONTENT_DIR
+
+    ALLOWED_MAPPS = {"handbok", "externa", "dokument", "onboarding"}
+
     @app.get("/hjalp/{mapp}/{namn}")
     async def hjalp_page(request: Request, mapp: str, namn: str):
-        # Validate names
-        if not re.match(r'^[a-z0-9_]+$', mapp):
+        # Validate mapp
+        if mapp not in ALLOWED_MAPPS:
             raise HTTPException(404, "Not found")
+        
+        # Validate namn
         if not re.match(r'^[a-z0-9_]+$', namn):
             raise HTTPException(404, "Not found")
         
-        import os
-        from .katalog import CONTENT_DIR
-        
-        mapp_path = os.path.join(CONTENT_DIR, mapp)
-        full_path = os.path.join(mapp_path, namn)
-        
-        if not os.path.exists(full_path):
-            # Try onboarding
-            if mapp == "onboarding":
-                full_path = os.path.join(CONTENT_DIR, namn)
-            else:
-                raise HTTPException(404, "Not found")
+        # Determine file path
+        if mapp == "onboarding":
+            full_path = os.path.join(CONTENT_DIR, "onboarding.md")
+        else:
+            full_path = os.path.join(CONTENT_DIR, mapp, f"{namn}.md")
         
         if not os.path.exists(full_path):
             raise HTTPException(404, "Not found")
+        
+        # Require login except for externa
+        if mapp != "externa":
+            user = require_user(request)
         
         with open(full_path, 'r') as fh:
             md_content = fh.read()

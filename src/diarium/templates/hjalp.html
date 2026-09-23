@@ -6,7 +6,7 @@
 {% for section in sections %}
 <h2>{{ section.titel }}</h2>
 <ul>
-{% for item in section.items %}
+{% for item in section.file_items %}
 <li><a href="/hjalp/{{ section.mapp }}/{{ item.namn }}">{{ item.heading }}</a></li>
 {% endfor %}
 </ul>
