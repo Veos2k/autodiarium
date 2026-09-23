@@ -30,4 +30,23 @@
     </div>
     <div class="spara"><button type="submit">Spara tema</button></div>
 </form>
+
+<h2>Huvudman</h2>
+<form hx-post="/api/installningar/uppgifter">
+    <p>Dessa uppgifter visas på beslut som skapas i systemet.</p>
+    <div class="form-row">
+        <label for="huvudman_namn">Namn på huvudman</label>
+        <input type="text" id="huvudman_namn" name="huvudman_namn" value="{{ huvudman_namn }}">
+    </div>
+    <div class="form-row">
+        <label for="huvudman_postadress">Postadress</label>
+        <input type="text" id="huvudman_postadress" name="huvudman_postadress" value="{{ huvudman_postadress }}">
+    </div>
+    <div class="form-row">
+        <label for="huvudman_epost">E-post</label>
+        <input type="text" id="huvudman_epost" name="huvudman_epost" value="{{ huvudman_epost }}">
+    </div>
+    <button type="submit">Spara</button>
+</form>
+
 {% endblock %}

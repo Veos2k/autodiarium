@@ -178,6 +178,26 @@ def get_user(request):
         conn.close()
 
 
+@app.post("/api/installningar/uppgifter")
+async def installningar_uppgifter_post(request: Request):
+    """Spara huvudmannens uppgifter (endast ADMIN)."""
+    user = require_role(request, "ADMIN")
+    body = dict(await request.form())
+    conn = get_db()
+    try:
+        with conn:
+            for key in ("huvudman_namn", "huvudman_postadress", "huvudman_epost"):
+                val = body.get(key, "")
+                fore = conn.execute("SELECT varde FROM installning WHERE nyckel = ?", (key,)).fetchone()
+                conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES (?, ?)", (key, val))
+                from .db import logg
+                logg(conn, "ANVANDARE", "UPDATE", "installning", key, aktor_id=str(user["id"]),
+                     fore=fore["varde"] if fore else None, efter=val)
+        return {"ok": True}
+    finally:
+        conn.close()
+
+
 def check_step_up(request, user):
     """Step-up via headern X-Step-Up (API-klienter)."""
     h = request.headers.get("x-step-up", "")

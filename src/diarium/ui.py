@@ -546,11 +546,16 @@ def register_ui_routes(app):
         with open(os.path.join(CONTENT_DIR, "teman.json"), encoding="utf-8") as fh:
             teman = json.load(fh)
         
-        # Bestäm sparat tema
+        # Hämta inställningar
         conn = get_db()
         try:
-            row = conn.execute("SELECT varde FROM installning WHERE nyckel = 'tema'").fetchone()
-            sparad_tema = row["varde"] if row else None
+            settings = {}
+            for row in conn.execute("SELECT nyckel, varde FROM installning"):
+                settings[row["nyckel"]] = row["varde"]
+            sparad_tema = settings.get("tema")
+            huvudman_namn = settings.get("huvudman_namn", "")
+            huvudman_postadress = settings.get("huvudman_postadress", "")
+            huvudman_epost = settings.get("huvudman_epost", "")
         finally:
             conn.close()
         
@@ -565,8 +570,13 @@ def register_ui_routes(app):
             "teman": teman["teman"],
             "standard_id": teman["standard"],
             "sparad_tema": sparad_tema,
-            "tema_forhand": tema_forhand
+            "tema_forhand": tema_forhand,
+            "huvudman_namn": huvudman_namn,
+            "huvudman_postadress": huvudman_postadress,
+            "huvudman_epost": huvudman_epost
         })
+        import sys
+        print(f"DEBUG installningar html has form: {'hx-post="/api/installningar/uppgifter"' in html}", file=sys.stderr)
         return Response(html, media_type="text/html")
 
     # Help pages

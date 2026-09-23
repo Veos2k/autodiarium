@@ -1053,6 +1053,20 @@ def get_avgift(conn, sidor):
     
     return round(per_sida * (sidor - fri_sidor), 2)
 
+def lagrum_text(lagrum):
+    """Översätt lagrumskod till fullständig citat."""
+    import re
+    m = re.match(r"OSL (\d+):(\d+)( st\.(\d+))?", lagrum)
+    if not m:
+        return lagrum
+    kap, par, _, st = m.groups()
+    stycke = ""
+    if st:
+        stycke_map = {"1": "första stycket", "2": "andra stycket", "3": "tredje stycket"}
+        stycke = " " + stycke_map.get(st, f"{st} stycket")
+    return f"{kap} kap. {par} §{stycke} offentlighets- och sekretesslagen (2009:400)"
+
+
 def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
                  motivering, user, onskad_form="PA_STALLET", body=None):
     """Fatta beslut om begäran.
@@ -1151,20 +1165,149 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
     # Avgift: räknas på sidor i det som lämnas ut; saknas inställning anges inget belopp.
     avgift = 0.0 if onskad_form == "PA_STALLET" else get_avgift(conn, rakna_sidor(conn, store, omfattning_fil_ids))
 
-    # Skapa beslutsdokument
-    doc = pymupdf.open()
-    page = doc.new_page()
-    text = f"Beslut om {typ}\n\n"
-    text += f"Beslutsfattare: {user['namn']}\nDatum: {now.isoformat()}\n\n"
-    text += f"Motivering: {motivering}\n\n"
-    if lagrum:
-        text += f"Lagrum: {', '.join(lagrum)}\n\n"
-    text += "Avgift: " + ("ej fastställd" if avgift is None else f"{avgift:.2f} kr".replace(".", ",")) + "\n\n"
-    text += MALLAR.get("besvarshanvisning", "Besvärshänvisning: Överklaga till kammarrätten inom tre veckor.")
-    rect = pymupdf.Rect(50, 50, 500, 750)
-    page.insert_textbox(rect, text, fontsize=10)
-    pdf_bytes = doc.tobytes()
-    doc.close()
+    # Skapa beslutsdokument från mall
+    from .katalog import ladda_mallar
+    mallar = ladda_mallar()
+    
+    # Välj mall baserat på typ och lagrum
+    if typ == "UTLAMNANDE":
+        mall_id = "beslut_utlamnande_helt"
+    elif typ == "AVSLAG":
+        mall_id = "beslut_avslag_helt"
+    else:  # DELVIS_AVSLAG
+        if len(lagrum) == 1:
+            # Försök specifik lagrumsmall
+            l = lagrum[0]
+            if "OSL 23:2 st.2" in l or l == "OSL 23:2 st.2":
+                mall_id = "beslut_delvis_avslag_osl_23_2_st2"
+            elif "OSL 23:2" in l:
+                mall_id = "beslut_delvis_avslag_osl_23_2"
+            elif "OSL 23:1" in l:
+                mall_id = "beslut_delvis_avslag_osl_23_1"
+            elif "OSL 23:3" in l:
+                mall_id = "beslut_delvis_avslag_osl_23_3"
+            elif "OSL 25:1" in l:
+                mall_id = "beslut_delvis_avslag_osl_25_1"
+            elif "OSL 39" in l:
+                mall_id = "beslut_delvis_avslag_osl_39"
+            elif "OSL 21:1" in l:
+                mall_id = "beslut_delvis_avslag_osl_21_1"
+            elif "OSL 21:3" in l:
+                mall_id = "beslut_delvis_avslag_osl_21_3"
+            elif "OSL 19:1" in l:
+                mall_id = "beslut_delvis_avslag_osl_19_1"
+            else:
+                mall_id = "beslut_delvis_avslag"
+        else:
+            mall_id = "beslut_delvis_avslag"
+    
+    mall = mallar.get(mall_id, {})
+    mall_text = mall.get("text", "")
+    # Drop header before first ---
+    if "\n---\n" in mall_text:
+        mall_text = mall_text.split("\n---\n", 1)[1]
+    
+    # Hämta ärende
+    arende = conn.execute("SELECT * FROM arende WHERE id = ?", (beg["arende_id"],)).fetchone()
+    
+    # Fyll i variabler
+    sokande = "Sökanden är anonym" if not beg["sokande_kontakt"] else beg["sokande_kontakt"]
+    
+    # Hämta beskrivningar för filerna
+    utlamnas_parts = []
+    for fid in fil_ids:
+        f_row = conn.execute("SELECT h.beskrivning FROM fil f JOIN handling h ON f.handling_id = h.id WHERE f.id = ?", (fid,)).fetchone()
+        if f_row and f_row[0]:
+            utlamnas_parts.append(f_row[0])
+    utlamnas = ", ".join(utlamnas_parts) if utlamnas_parts else ""
+    
+    # Maskerade uppgifter
+    maskerat_parts = []
+    for mid in maskning_ids:
+        m = conn.execute("SELECT f.ursprungsnamn, m.sida, m.lagrum FROM maskning m JOIN fil f ON m.fil_id = f.id WHERE m.id = ?", (mid,)).fetchone()
+        if m:
+            beskr, sida, lagrum_m = m
+            maskerat_parts.append(f"{beskr or 'Handling'}, sida {sida+1}: {lagrum_m}")
+    maskerat = "; ".join(maskerat_parts) if maskerat_parts else ""
+    
+    # Hämta installningar för huvudman
+    huvudman_namn = conn.execute("SELECT varde FROM installning WHERE nyckel = 'huvudman_namn'").fetchone()
+    huvudman_namn = huvudman_namn["varde"] if huvudman_namn else None
+    huvudman_post = conn.execute("SELECT varde FROM installning WHERE nyckel = 'huvudman_postadress'").fetchone()
+    huvudman_post = huvudman_post["varde"] if huvudman_post else None
+    huvudman_epost = conn.execute("SELECT varde FROM installning WHERE nyckel = 'huvudman_epost'").fetchone()
+    huvudman_epost = huvudman_epost["varde"] if huvudman_epost else None
+    
+    # Delegationsbeslut
+    delegation = conn.execute("SELECT delegation_ref FROM anvandare WHERE id = ?", (user["id"],)).fetchone()
+    delegation_ref = delegation["delegation_ref"] if delegation and delegation["delegation_ref"] else None
+    
+    # Bygg besvärshänvisning
+    besvarshanvisning = mallar.get("besvarshanvisning", {}).get("text", "")
+    # Drop header before first ---
+    if "\n---\n" in besvarshanvisning:
+        besvarshanvisning = besvarshanvisning.split("\n---\n", 1)[1]
+    besvarshanvisning = besvarshanvisning.replace("{{huvudman}}", huvudman_namn or "[uppgift saknas: huvudman – fyll i under Inställningar]")
+    besvarshanvisning = besvarshanvisning.replace("{{postadress}}", huvudman_post or "[uppgift saknas: postadress – fyll i under Inställningar]")
+    besvarshanvisning = besvarshanvisning.replace("{{epost}}", huvudman_epost or "[uppgift saknas: epost – fyll i under Inställningar]")
+    
+    # Fyll i mallvariabler
+    ersattningar = {
+        "{{diarienummer}}": arende["arende_nr"] if arende else "[saknas]",
+        "{{sokande_eller_anonym}}": sokande,
+        "{{begaran_datum}}": beg["mottagen_at"][:10],
+        "{{begarda_handlingar}}": beg["begaran_text"] or "",
+        "{{utlamnas}}": utlamnas,
+        "{{maskerat}}": maskerat,
+        "{{skadeprovning}}": motivering or "",
+        "{{beslutsfattare}}": user["namn"],
+        "{{beslutsdatum}}": now.strftime("%Y-%m-%d"),
+        "{{lagrum}}": ", ".join(lagrum_text(l) for l in lagrum) if lagrum else "",
+        "{{besvarshanvisning}}": besvarshanvisning,
+        "{{utlamningssatt}}": {"PA_STALLET": "på plats", "PAPPER": "per post", "EPOST": "per e-post"}.get(onskad_form, "på plats"),
+    }
+    import sys
+    print(f"DEBUG lagrum_val={repr(ersattningar['{{lagrum}}'])}", file=sys.stderr)
+    
+    doc_text = mall_text
+    for var, val in ersattningar.items():
+        doc_text = doc_text.replace(var, val)
+    import sys
+    print(f"DEBUG has_23kap={'23 kap. 2' in doc_text}", file=sys.stderr)
+    print(f"DEBUG has_lagrum_var={'{{lagrum}}' in doc_text}", file=sys.stderr)
+    
+    # Hantera saknade uppgifter
+    if not delegation_ref:
+        doc_text = doc_text.replace("{{delegationsbeslut_ref}}", "[uppgift saknas: delegationsbeslut – fyll i under Inställningar]")
+    else:
+        doc_text = doc_text.replace("{{delegationsbeslut_ref}}", delegation_ref)
+    
+    # Avgift
+    if onskad_form != "PA_STALLET":
+        avgift_text = "Avgift: " + ("ej fastställd" if avgift is None else f"{avgift:.2f} kr".replace(".", ","))
+        doc_text = doc_text.replace("{{besvarshanvisning}}", avgift_text + "\n\n" + besvarshanvisning)
+    
+    # Rendera till PDF via HTML
+    import sys
+    from .ui import render_markdown
+    html_content = render_markdown(doc_text)
+    import sys
+    print(f"DEBUG html_has_23kap={'23 kap. 2' in html_content}", file=sys.stderr)
+    
+    # Generate PDF with weasyprint (no ligatures, supports all characters)
+    import weasyprint
+    pdf_bytes = weasyprint.HTML(string=html_content).write_pdf()
+    import sys
+    # Check PDF text
+    check_doc = pymupdf.open(stream=pdf_bytes)
+    pdf_text = "".join(p.get_text() for p in check_doc)
+    print(f"DEBUG pdf_has_23kap={'23 kap. 2' in pdf_text}", file=sys.stderr)
+    print(f"DEBUG pdf_text_len={len(pdf_text)}", file=sys.stderr)
+    # Find the lagrum text
+    idx = pdf_text.find("23 kap. 2")
+    if idx >= 0:
+        print(f"DEBUG pdf_lagrum={repr(pdf_text[idx:idx+80])}", file=sys.stderr)
+    check_doc.close()
     sha = store.write(pdf_bytes)
 
     # Skapa handling för beslutsdokumentet
