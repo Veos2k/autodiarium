@@ -18,8 +18,21 @@ def db_path(tmp_path):
     os.environ["DIARIUM_DB"] = path
     os.environ["DIARIUM_STORE"] = str(tmp_path / "objects")
     conn = connect(path)
+    # Seeda en admin-användare
+    import hashlib
+    token_hash = hashlib.sha256("testadmin".encode()).hexdigest()
+    conn.execute("INSERT INTO anvandare (namn, roll, token_hash) VALUES (?, ?, ?)",
+                 ("Test Admin", "ADMIN", token_hash))
+    conn.commit()
     conn.close()
     return path
+
+
+@pytest.fixture
+def client(db_path):
+    from fastapi.testclient import TestClient
+    from diarium.api import app
+    return TestClient(app)
 
 
 def test_folder_watcher(tmp_path, db_path):
@@ -60,7 +73,7 @@ def test_folder_watcher(tmp_path, db_path):
 def test_agent_fake_llm(db_path):
     """Test agent with fake LLM function."""
     import asyncio
-    from diarium.agent import process_inkorg
+    from diarium.agent import process_inkorg_once
 
     # Create a fake LLM function
     call_count = [0]
@@ -134,3 +147,52 @@ def test_mcp_token_required(db_path):
     row = conn.execute("SELECT varde FROM installning WHERE nyckel = 'mcp_token'").fetchone()
     assert row is None
     conn.close()
+
+
+def test_csrf_cookie_post_without_token(db_path):
+    """Cookie POST without X-CSRF should fail."""
+    from fastapi.testclient import TestClient
+    from diarium.api import app
+
+    client = TestClient(app)
+
+    # Set a token cookie
+    client.cookies.set("token", "testadmin")
+
+    # POST without CSRF
+    resp = client.post("/api/granska", headers={"Content-Type": "application/json"},
+                       json={"handling_ids": []})
+    # Should be 403 due to missing CSRF
+    assert resp.status_code == 403
+
+
+def test_csrf_bearer_exempt(db_path):
+    """Bearer header requests should be exempt from CSRF."""
+    from fastapi.testclient import TestClient
+    from diarium.api import app
+
+    client = TestClient(app)
+
+    resp = client.post("/api/granska",
+                       headers={"Content-Type": "application/json",
+                                "Authorization": "Bearer testadmin"},
+                       json={"handling_ids": []})
+    # Should be 200 (or other non-403)
+    assert resp.status_code != 403
+
+
+def test_beslut_checklist_required(client, db_path):
+    """Beslut without checklista should fail."""
+    # Create a begäran
+    resp = client.post("/api/begaran",
+                       headers={"Authorization": "Bearer testadmin"},
+                       json={"text": "Test", "kanal": "TELEFON"})
+    assert resp.status_code == 200
+    beg = resp.json()
+
+    # Try beslut without checklista
+    resp = client.post(f"/api/begaran/{beg['id']}/beslut",
+                       headers={"Authorization": "Bearer testadmin"},
+                       json={"typ": "UTLAMNANDE", "fil_ids": [], "maskning_ids": [],
+                              "lagrum": [], "motivering": "Test"})
+    assert resp.status_code == 400

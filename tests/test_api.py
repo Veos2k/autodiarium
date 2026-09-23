@@ -113,7 +113,8 @@ def test_begaran_beslut_admin_kan_inte_delvis(client):
 
     resp = client.post(f"/api/begaran/{beg['id']}/beslut", headers=admin_headers(),
                        json={"typ": "DELVIS_AVSLAG", "fil_ids": [], "maskning_ids": [],
-                              "lagrum": ["OSL 23:2"], "motivering": "Test"})
+                              "lagrum": ["OSL 23:2"], "motivering": "Test",
+                              "checklista": {"andra_system": True, "lagrum_varje_ruta": True, "resten_lamnas_ut": True}})
     assert resp.status_code == 403
 
 
@@ -126,7 +127,8 @@ def test_begaran_beslut_utlamnande_avgift_0(client):
     resp = client.post(f"/api/begaran/{beg['id']}/beslut", headers=admin_headers(),
                        json={"typ": "UTLAMNANDE", "fil_ids": [], "maskning_ids": [],
                               "lagrum": [], "motivering": "Allt offentligt",
-                              "onskad_form": "PA_STALLET"})
+                              "onskad_form": "PA_STALLET",
+                              "checklista": {"andra_system": True, "lagrum_varje_ruta": True, "resten_lamnas_ut": True}})
     assert resp.status_code == 200
     data = resp.json()
     assert data["avgift_kr"] == 0.0
@@ -195,7 +197,8 @@ def test_admin_kan_inte_utlamna_sekretess(client):
     # Försök att lämna ut
     resp = client.post(f"/api/begaran/{beg['id']}/beslut", headers=admin_headers(),
                        json={"typ": "UTLAMNANDE", "fil_ids": [fid], "maskning_ids": [],
-                              "lagrum": [], "motivering": "Allt offentligt"})
+                              "lagrum": [], "motivering": "Allt offentligt",
+                              "checklista": {"andra_system": True, "lagrum_varje_ruta": True, "resten_lamnas_ut": True}})
     assert resp.status_code == 403
 
     conn.close()
@@ -271,7 +274,8 @@ def test_full_flow_redaction(client, db_path, tmp_path):
     # Fatta beslut med maskning
     resp = client.post(f"/api/begaran/{beg['id']}/beslut", headers=besluts_stepup_headers(),
                        json={"typ": "DELVIS_AVSLAG", "fil_ids": [fid], "maskning_ids": [mid],
-                              "lagrum": ["OSL 23:2"], "motivering": "Sekretess"})
+                              "lagrum": ["OSL 23:2"], "motivering": "Sekretess",
+                              "checklista": {"andra_system": True, "lagrum_varje_ruta": True, "resten_lamnas_ut": True}})
     assert resp.status_code == 200
     beslut = resp.json()
     bid = beslut["beslut_id"]

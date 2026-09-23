@@ -707,7 +707,7 @@ def beslut_skapa(conn, arende_id, typ, fil_ids, maskning_ids, lagrum, motivering
 
 
 def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
-                 motivering, user, onskad_form="PA_STALLET"):
+                 motivering, user, onskad_form="PA_STALLET", body=None):
     """Fatta beslut om begäran.
 
     Args:
@@ -734,6 +734,15 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
 
     now = stockholm_now()
     user_id_str = str(user["id"])
+
+    # Validera checklista
+    checklista = body.get("checklista", {}) if body else {}
+    if not checklista.get("andra_system"):
+        raise ValueError("checklista: andra system måste kontrolleras")
+    if not checklista.get("lagrum_varje_ruta"):
+        raise ValueError("checklista: varje ruta måste ha lagrum")
+    if not checklista.get("resten_lamnas_ut"):
+        raise ValueError("checklista: resten måste lämnas ut")
 
     # Hämta begäran
     beg = conn.execute("SELECT * FROM begaran WHERE id = ?", (begaran_id,)).fetchone()

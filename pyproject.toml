@@ -17,10 +17,9 @@ dependencies = [
 ]
 
 [project.scripts]
-diarium = "diarium:main"
 diarium-mcp = "diarium.mcp_server:main"
 diarium-watch = "diarium.watch:main"
-diarium-agent = "diarium.agent:main"
+diarium-agent = "diarium.agent:run"
 diarium-init = "diarium.init:main"
 
 [build-system]

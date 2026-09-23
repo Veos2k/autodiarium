@@ -82,20 +82,28 @@ def register_ui_routes(app):
             # Calculate tidsmal color
             from .service import stockholm_now
             now = stockholm_now()
-            for b in begaraner:
+            for i, b in enumerate(begaraner):
+                b = dict(b)
+                begaraner[i] = b
                 try:
                     tidsmal = datetime.fromisoformat(b["tidsmal_at"])
+                    mottagen = datetime.fromisoformat(b["mottagen_at"])
                     if tidsmal.tzinfo is None:
                         from zoneinfo import ZoneInfo
                         tidsmal = tidsmal.replace(tzinfo=ZoneInfo("Europe/Stockholm"))
-                    diff = (tidsmal - now).total_seconds()
-                    if diff < 0:
+                        mottagen = mottagen.replace(tzinfo=ZoneInfo("Europe/Stockholm"))
+                    # Elapsed share of (mottagen -> tidsmal)
+                    total = (tidsmal - mottagen).total_seconds()
+                    elapsed = (now - mottagen).total_seconds()
+                    share = elapsed / total if total > 0 else 1.0
+                    if share >= 1.0:
                         b["tidsmal_klass"] = "tidsmal-rad"
-                    elif diff < 86400 * 2:
+                    elif share >= 0.5:
                         b["tidsmal_klass"] = "tidsmal-gul"
                     else:
                         b["tidsmal_klass"] = "tidsmal-gren"
-                except Exception:
+                except Exception as e:
+                    print(f"tidsmal error: {e}")
                     b["tidsmal_klass"] = ""
 
             html = render_template("idag.html", {
@@ -193,8 +201,10 @@ def register_ui_routes(app):
         finally:
             conn.close()
 
+        import secrets
         resp = Response(status_code=303, headers={"Location": "/"})
         resp.set_cookie("token", token, httponly=True, samesite="strict", secure=False)
+        resp.set_cookie("csrf", secrets.token_urlsafe(), httponly=False, samesite="strict", secure=False)
         return resp
 
     @app.get("/loggut")

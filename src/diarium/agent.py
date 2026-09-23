@@ -3,9 +3,10 @@ import os
 import json
 import time
 import asyncio
-import httpx
+import argparse
 
-from .db import connect, logg
+from mcp.client.streamable_http import streamablehttp_client
+from mcp import ClientSession
 
 
 def get_mcp_token():
@@ -18,8 +19,9 @@ def get_llm_url():
     return os.environ.get("LOCAL_LLM_URL", "http://127.0.0.1:8080")
 
 
-def ask_llm(prompt, system_prompt=None):
+async def ask_llm(prompt, system_prompt=None):
     """Ask the local LLM via OpenAI-compatible API."""
+    import httpx
     url = get_llm_url()
     headers = {"Content-Type": "application/json"}
 
@@ -35,86 +37,123 @@ def ask_llm(prompt, system_prompt=None):
         "response_format": {"type": "json_object"}
     }
 
-    with httpx.Client(timeout=30) as client:
-        resp = client.post(f"{url}/v1/chat/completions", headers=headers, json=body)
+    async with httpx.AsyncClient(timeout=300) as client:
+        resp = await client.post(f"{url}/v1/chat/completions", headers=headers, json=body)
         resp.raise_for_status()
         data = resp.json()
         content = data["choices"][0]["message"]["content"]
         return json.loads(content)
 
 
-async def mcp_tool_call(token, tool_name, args):
-    """Call an MCP tool via streamable HTTP."""
-    url = os.environ.get("MCP_SERVER_URL", "http://127.0.0.1:8765")
+async def process_inkorg_once(token, llm_func=None):
+    """Process all items in inkorg once."""
+    mcp_url = os.environ.get("MCP_SERVER_URL", "http://127.0.0.1:8765/mcp")
 
-    async with httpx.AsyncClient(timeout=30) as client:
-        resp = await client.post(
-            url,
-            headers={
-                "Authorization": f"Bearer {token}",
-                "Content-Type": "application/json",
-                "Accept": "text/event-stream"
-            },
-            json={
-                "jsonrpc": "2.0",
-                "id": 1,
-                "method": "tools/call",
-                "params": {
-                    "name": tool_name,
-                    "arguments": args
-                }
-            }
-        )
-        return resp
-
-
-async def process_inkorg(token, llm_func=None):
-    """Process all items in inkorg."""
     if llm_func is None:
         llm_func = ask_llm
 
-    try:
-        # Get inkorg
-        resp = await mcp_tool_call(token, "inkorg_lista", {})
-        data = resp.json()
-        inkorg = data.get("result", {}).get("content", [{}])[0].get("text", "[]")
-        items = json.loads(inkorg) if isinstance(inkorg, str) else inkorg
+    headers = {"Authorization": f"Bearer {token}"}
 
-        for item in items:
-            handling_id = item.get("id")
-            if not handling_id:
-                continue
+    async with streamablehttp_client(mcp_url, headers=headers) as (read, write, _):
+        async with ClientSession(read, write) as session:
+            await session.initialize()
 
-            # Get handling details
-            resp = await mcp_tool_call(token, "handling_hamta", {"id": handling_id})
-            data = resp.json()
-            content = data.get("result", {}).get("content", [{}])[0].get("text", "{}")
-            handling = json.loads(content) if isinstance(content, str) else content
-
-            # Ask LLM to classify
-            prompt = f"""Klassa denna handling:
-{json.dumps(handling, ensure_ascii=False, default=str)}
-
-Return JSON with: avsikt, allman_status, process_kod, riktning, datum, avsandare, mottagare, beskrivning, sekretess_lagrum, sekretess_falt, larm"""
-
+            # Read manual resources
             try:
-                klassa_result = llm_func(prompt)
+                handbok = await session.read_resource("manual://handbok")
+                handbok_text = handbok.contents[0].text if handbok.contents else ""
             except Exception as e:
-                print(f"LLM error for handling {handling_id}: {e}")
-                # Notify admin
-                try:
-                    await mcp_tool_call(token, "notifiera", {
-                        "roll": "ADMIN",
-                        "handling_id": handling_id,
-                        "skal": "klassning_misslyckades"
-                    })
-                except Exception:
-                    pass
-                continue
+                print(f"Failed to read handbok: {e}")
+                handbok_text = ""
 
-            # Call handling_klassa
             try:
-                resp = await mcp_tool_call(token, "handling_klassa", {
+                sekretess = await session.read_resource("manual://sekretesskatalog")
+                sekretess_text = sekretess.contents[0].text if sekretess.contents else ""
+            except Exception as e:
+                print(f"Failed to read sekretesskatalog: {e}")
+                sekretess_text = ""
+
+            try:
+                ihp = await session.read_resource("manual://ihp")
+                ihp_text = ihp.contents[0].text if ihp.contents else ""
+            except Exception as e:
+                print(f"Failed to read ihp: {e}")
+                ihp_text = ""
+
+            system_prompt = f"""# Diarium AI Agent
+
+Du är en AI-agent som klassar inkommande handlingar i ett svenskt diarium.
+
+## Manual (handbok)
+{handbok_text}
+
+## Sekretesskatalog
+{sekretess_text}
+
+## Informationshanteringsplan
+{ihp_text}
+
+## Svarsformat
+Returnera JSON med: avsikt, allman_status, process_kod, riktning, datum,
+avsandare, mottagare, beskrivning, sekretess_lagrum, sekretess_falt, larm.
+
+larm är null eller en av: krankning, hot, vald, oro, skyddad_identitet."""
+
+            # List inkorg
+            result = await session.call_tool("inkorg_lista", {})
+            if result.isError:
+                print(f"inkorg_lista error: {result.content[0].text}")
+                return
+
+            inkorg_text = result.content[0].text
+            try:
+                inkorg = json.loads(inkorg_text)
+            except json.JSONDecodeError:
+                import ast
+                inkorg = ast.literal_eval(inkorg_text)
+
+            # Handle single dict or list
+            if isinstance(inkorg, dict):
+                inkorg = [inkorg]
+
+            for item in inkorg:
+                handling_id = item.get("id")
+                if not handling_id:
+                    continue
+
+                # Get handling
+                result = await session.call_tool("handling_hamta", {"id": handling_id})
+                if result.isError:
+                    print(f"handling_hamta error: {result.content[0].text}")
+                    continue
+
+                handling_text = result.content[0].text
+                try:
+                    handling = json.loads(handling_text)
+                except json.JSONDecodeError:
+                    import ast
+                    handling = ast.literal_eval(handling_text)
+
+                # Ask LLM
+                prompt = f"""Klassa denna handling:
+{json.dumps(handling, ensure_ascii=False, default=str)}"""
+
+                try:
+                    klassa_result = await llm_func(prompt, system_prompt)
+                except Exception as e:
+                    print(f"LLM error for handling {handling_id}: {e}")
+                    try:
+                        await session.call_tool("notifiera", {
+                            "roll": "ADMIN",
+                            "handling_id": handling_id,
+                            "skal": "klassning_misslyckades"
+                        })
+                    except Exception:
+                        pass
+                    continue
+
+                # Call handling_klassa
+                args = {
                     "id": handling_id,
                     "avsikt": klassa_result.get("avsikt", "inkommen_handling"),
                     "allman_status": klassa_result.get("allman_status", "ALLMAN"),
@@ -126,75 +165,80 @@ Return JSON with: avsikt, allman_status, process_kod, riktning, datum, avsandare
                     "beskrivning": klassa_result.get("beskrivning", ""),
                     "sekretess_lagrum": klassa_result.get("sekretess_lagrum", []),
                     "sekretess_falt": klassa_result.get("sekretess_falt", [])
-                })
-                data = resp.json()
-                if resp.status_code != 200:
-                    raise ValueError(data.get("error", "unknown"))
-            except ValueError as e:
-                # Retry once with error message
-                print(f"Server error, retrying: {e}")
+                }
+
                 try:
-                    retry_prompt = prompt + f"\n\nServer error: {e}. Correct and retry."
-                    klassa_result = llm_func(retry_prompt)
-                    resp = await mcp_tool_call(token, "handling_klassa", {
-                        "id": handling_id,
-                        "avsikt": klassa_result.get("avsikt", "inkommen_handling"),
-                        "allman_status": klassa_result.get("allman_status", "ALLMAN"),
-                        "process_kod": klassa_result.get("process_kod", "9.9"),
-                        "riktning": klassa_result.get("riktning", "INKOMMEN"),
-                        "datum": klassa_result.get("datum", ""),
-                        "avsandare": klassa_result.get("avsandare", ""),
-                        "mottagare": klassa_result.get("mottagare", ""),
-                        "beskrivning": klassa_result.get("beskrivning", ""),
-                        "sekretess_lagrum": klassa_result.get("sekretess_lagrum", []),
-                        "sekretess_falt": klassa_result.get("sekretess_falt", [])
-                    })
-                except Exception as e2:
-                    print(f"Retry failed: {e2}")
+                    result = await session.call_tool("handling_klassa", args)
+                    if result.isError:
+                        raise ValueError(result.content[0].text)
+                except ValueError as e:
+                    # Retry once with error message
+                    print(f"Server error, retrying: {e}")
                     try:
-                        await mcp_tool_call(token, "notifiera", {
-                            "roll": "ADMIN",
+                        retry_prompt = prompt + f"\n\nServer error: {e}. Correct and retry."
+                        klassa_result = await llm_func(retry_prompt, system_prompt)
+                        args.update({
+                            "avsikt": klassa_result.get("avsikt", "inkommen_handling"),
+                            "allman_status": klassa_result.get("allman_status", "ALLMAN"),
+                            "process_kod": klassa_result.get("process_kod", "9.9"),
+                            "riktning": klassa_result.get("riktning", "INKOMMEN"),
+                            "datum": klassa_result.get("datum", ""),
+                            "avsandare": klassa_result.get("avsandare", ""),
+                            "mottagare": klassa_result.get("mottagare", ""),
+                            "beskrivning": klassa_result.get("beskrivning", ""),
+                            "sekretess_lagrum": klassa_result.get("sekretess_lagrum", []),
+                            "sekretess_falt": klassa_result.get("sekretess_falt", [])
+                        })
+                        result = await session.call_tool("handling_klassa", args)
+                        if result.isError:
+                            raise ValueError(result.content[0].text)
+                    except Exception as e2:
+                        print(f"Retry failed: {e2}")
+                        try:
+                            await session.call_tool("notifiera", {
+                                "roll": "ADMIN",
+                                "handling_id": handling_id,
+                                "skal": "klassning_misslyckades"
+                            })
+                        except Exception:
+                            pass
+                        continue
+
+                # Check for larm
+                larm = klassa_result.get("larm")
+                if larm:
+                    try:
+                        await session.call_tool("notifiera", {
+                            "roll": "BESLUTSFATTARE",
                             "handling_id": handling_id,
-                            "skal": "klassning_misslyckades"
+                            "skal": larm
                         })
                     except Exception:
                         pass
-                    continue
 
-            # Check for larm
-            larm = klassa_result.get("larm")
-            if larm:
-                try:
-                    await mcp_tool_call(token, "notifiera", {
-                        "roll": "BESLUTSFATTARE",
-                        "handling_id": handling_id,
-                        "skal": larm
-                    })
-                except Exception:
-                    pass
+                # Check if begäran
+                avsikt = klassa_result.get("avsikt", "")
+                if avsikt in ("tf_begaran", "gdpr_begaran"):
+                    typ = "GDPR" if avsikt == "gdpr_begaran" else "TF"
+                    try:
+                        await session.call_tool("begaran_skapa", {
+                            "kalla_handling_id": handling_id,
+                            "text": klassa_result.get("beskrivning", ""),
+                            "kanal": "AUTO",
+                            "typ": typ
+                        })
+                    except Exception as e:
+                        print(f"begaran_skapa error: {e}")
 
-            # Check if begäran
-            avsikt = klassa_result.get("avsikt", "")
-            if avsikt in ("tf_begaran", "gdpr_begaran"):
-                typ = "GDPR" if avsikt == "gdpr_begaran" else "TF"
-                try:
-                    await mcp_tool_call(token, "begaran_skapa", {
-                        "kalla_handling_id": handling_id,
-                        "text": klassa_result.get("beskrivning", ""),
-                        "kanal": "AUTO",
-                        "typ": typ
-                    })
-                except Exception as e:
-                    print(f"begaran_skapa error: {e}")
-
-            print(f"Classified handling {handling_id}")
-
-    except Exception as e:
-        print(f"process_inkorg error: {e}")
+                print(f"Classified handling {handling_id}")
 
 
 async def main():
     """Main agent loop."""
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--once", action="store_true", help="Process once and exit")
+    args = parser.parse_args()
+
     token = get_mcp_token()
     if not token:
         print("DIARIUM_MCP_TOKEN not set")
@@ -202,13 +246,22 @@ async def main():
 
     interval = int(os.environ.get("AGENT_INTERVAL", "60"))
 
+    if args.once:
+        await process_inkorg_once(token)
+        return
+
     while True:
         try:
-            await process_inkorg(token)
+            await process_inkorg_once(token)
         except Exception as e:
             print(f"Agent loop error: {e}")
         time.sleep(interval)
 
 
-if __name__ == "__main__":
+def run():
+    """Sync entry point for script."""
     asyncio.run(main())
+
+
+if __name__ == "__main__":
+    run()
