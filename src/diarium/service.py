@@ -634,6 +634,10 @@ def maskning_foresla(conn, fil_id, rutor, aktor=("AI", None),
         if "text" in ruta:
             if not store:
                 raise ValueError("store krävs för textbaserad maskning")
+            if not str(ruta["text"]).strip():
+                raise ValueError("tom text att maska")
+            if ruta.get("sida") is not None and (not isinstance(ruta["sida"], int) or ruta["sida"] < 0):
+                raise ValueError("sida måste vara ett heltal från 0")
     
     # Översätt text-rutor till koordinater
     all_rutor = []
