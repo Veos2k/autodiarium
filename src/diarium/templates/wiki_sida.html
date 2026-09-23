@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}{{ sida.titel }} - Lagwiki{% endblock %}
+{% block heading %}{% endblock %}
+{% set visar_rubrik = false %}
+{% block content %}
+
+{{ html_content | safe }}
+
+{% if sida.kalla_url %}
+<p><strong>Lagtext:</strong> <a href="{{ sida.kalla_url }}">{{ sida.kalla_url }}</a></p>
+{% endif %}
+
+{% if sida.relaterade %}
+<h2>Relaterade sidor</h2>
+<ul>
+{% for rel in sida.relaterade %}
+{% if rel in sidor %}
+<li><a href="/wiki/{{ rel }}">{{ sidor[rel].titel }}</a></li>
+{% endif %}
+{% endfor %}
+</ul>
+{% endif %}
+
+{% endblock %}

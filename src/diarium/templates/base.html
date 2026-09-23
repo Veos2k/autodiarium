@@ -38,7 +38,7 @@
     </header>
 
     <main id="innehall" class="container">
-        <h1>{% block heading %}Diarium{% endblock %}</h1>
+        {% if visar_rubrik|default(true) %}<h1>{% block heading %}Diarium{% endblock %}</h1>{% endif %}
         {% block content %}{% endblock %}
     </main>
 <script>
@@ -57,7 +57,7 @@ document.body.addEventListener('htmx:afterRequest', e => {
     let text = 'Något gick fel (' + x.status + ').';
     try { const d = JSON.parse(x.responseText).detail; if (d) text = typeof d === 'string' ? d : JSON.stringify(d); } catch (_) {}
     let ruta = el.querySelector(':scope > .fel');
-    if (!ruta) { ruta = document.createElement('p'); ruta.className = 'fel'; ruta.setAttribute('role', 'alert'); el.prepend(ruta); }
+    if (!ruta) { ruta = document.createElement('p'); ruta.className = 'fel'; ruta.setAttribute('role', 'status'); el.prepend(ruta); }
     ruta.textContent = text;
 });
 </script>

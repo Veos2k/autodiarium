@@ -617,3 +617,23 @@ def main():
     import uvicorn
     app = AuthMiddleware(mcp.streamable_http_app())
     uvicorn.run(app, host="127.0.0.1", port=8765)
+
+
+
+from .katalog import ladda_wiki, wiki_sok
+
+
+@mcp.tool()
+def tool_wiki_sok(fraga: str) -> list:
+    """Sök i lagwikin."""
+    traffar = wiki_sok(fraga)
+    return [{"id": t["id"], "titel": t["titel"], "utdrag": t["utdrag"], "lank": t["lank"]} for t in traffar]
+
+
+@mcp.resource("wiki://{id}")
+def wiki_resurs(id: str) -> str:
+    """Hämta en lagwikisida."""
+    sidor = ladda_wiki()
+    if id not in sidor:
+        return "wiki-sidan finns inte"
+    return sidor[id]["text"]

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Lagwiki - Diarium{% endblock %}
+{% block heading %}Lagwiki{% endblock %}
+{% block content %}
+
+<h1>Lagwiki</h1>
+
+<p>Sök i lagwikin:</p>
+<form hx-get="/wiki" hx-target="main" method="get">
+    <input type="text" name="q" placeholder="Sök i lagwikin..." value="{{ q if q else '' }}">
+    <button type="submit">Sök</button>
+</form>
+
+{% for grupp, sidor in grupper.items() %}
+<h2>{{ grupp }}</h2>
+<ul>
+{% for sida in sidor %}
+<li><a href="/wiki/{{ sida.id }}">{{ sida.titel }}</a></li>
+{% endfor %}
+</ul>
+{% endfor %}
+
+{% endblock %}

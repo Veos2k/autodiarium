@@ -5,6 +5,8 @@ behöver ändras utan code-deploy.
 """
 from pathlib import Path
 import os
+import json
+import re
 
 CONTENT_DIR = os.path.join(os.path.dirname(__file__), "content")
 
@@ -179,3 +181,96 @@ def ladda_uppdrag():
             content = f.read()
         uppdrag[fname[:-3]] = content
     return uppdrag
+
+
+# Lagwiki
+import os as _os
+
+WIKI_DIR = _os.path.join(CONTENT_DIR, "wiki")
+
+
+def ladda_wiki():
+    """Ladda alla wikisidor. Returnerar dict id -> sida."""
+    sidor = {}
+    if not _os.path.isdir(WIKI_DIR):
+        return sidor
+    for fn in _os.listdir(WIKI_DIR):
+        if not fn.endswith(".md"):
+            continue
+        path = _os.path.join(WIKI_DIR, fn)
+        with open(path, encoding="utf-8") as f:
+            content = f.read()
+        fm, text = las_frontmatter(content)
+        lagrum = json.loads(fm.get("lagrum", "[]"))
+        kalla_fil = json.loads(fm.get("kalla_fil", "[]"))
+        relaterade = json.loads(fm.get("relaterade", "[]"))
+        sidor[fm.get("id", fn[:-3])] = {
+            "id": fm.get("id", fn[:-3]),
+            "titel": fm.get("titel", fn[:-3]),
+            "grupp": fm.get("grupp", ""),
+            "lagrum": lagrum,
+            "kalla_fil": kalla_fil,
+            "kalla_url": fm.get("kalla_url", ""),
+            "senast_granskad": fm.get("senast_granskad", ""),
+            "relaterade": relaterade,
+            "text": text,
+        }
+    return sidor
+
+
+def lagrum_lank(s):
+    """Länk till wikisida för ett lagrum. None om inget träffar."""
+    if not s:
+        return None
+    # Ta bort " st.N"
+    s2 = re.sub(r" st\.\d+$", "", s.strip())
+    sidor = ladda_wiki()
+    for id_, sida in sidor.items():
+        if s2 in sida["lagrum"]:
+            # Ankarlänk: p + paragraf (mellanslag borttagna)
+            paragraf = s2.split(":")[-1]
+            paragraf = paragraf.replace(" ", "")
+            return f"/wiki/{id_}#p{paragraf}"
+    return None
+
+
+
+def wiki_sok(fraga, sidor=None):
+    """Sök i wikisidor. Returnerar list av {id, titel, utdrag, lank}."""
+    if sidor is None:
+        sidor = ladda_wiki()
+    q = fraga.strip().lower()
+    if not q:
+        return []
+    traffar = []
+    for id_, sida in sidor.items():
+        text = sida["text"].lower()
+        titel = sida["titel"].lower()
+        if q in titel or q in text:
+            # Hitta första matchen för utdrag
+            idx = text.find(q)
+            if idx < 0:
+                idx = 0
+            # Utdrag max 300 tecken
+            start = max(0, idx - 100)
+            end = min(len(sida["text"]), start + 300)
+            utdrag = sida["text"][start:end].strip()
+            # Räkna matchningar
+            antal = text.count(q)
+            if q in titel:
+                ranking = (0, antal)
+            else:
+                ranking = (1, antal)
+            traffar.append({
+                "id": id_,
+                "titel": sida["titel"],
+                "utdrag": utdrag,
+                "lank": f"/wiki/{id_}",
+                "_ranking": ranking,
+            })
+    # Sortera: titel-match först, sen flest matchningar
+    traffar.sort(key=lambda t: (t["_ranking"][0], -t["_ranking"][1]))
+    # Ta bort ranking
+    for t in traffar:
+        del t["_ranking"]
+    return traffar

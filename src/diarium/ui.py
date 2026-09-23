@@ -8,6 +8,7 @@ from datetime import datetime
 from fastapi import Request, HTTPException, Response
 from fastapi.staticfiles import StaticFiles
 import jinja2
+from .katalog import lagrum_lank, ladda_wiki, wiki_sok
 
 TEMPLATES_DIR = os.path.join(os.path.dirname(__file__), "templates")
 STATIC_DIR = os.path.join(os.path.dirname(__file__), "static")
@@ -39,6 +40,7 @@ jinja_env = jinja2.Environment(
     autoescape=True
 )
 
+
 def datum_filter(iso_str):
     """Format ISO datetime to Swedish readable format."""
     if not iso_str:
@@ -52,7 +54,7 @@ def datum_filter(iso_str):
     except Exception:
         return iso_str
 
-jinja_env.filters["datum"] = datum_filter
+
 
 def _now():
     return datetime.now(ZoneInfo("Europe/Stockholm")).strftime("%Y-%m-%d")
@@ -67,7 +69,7 @@ def render_template(name, context):
 
 
 
-def render_markdown(text):
+def render_markdown(text, attr_list=False):
     """Render Markdown to HTML with HTML sanitization."""
     import markdown
     import html
@@ -75,9 +77,20 @@ def render_markdown(text):
     # Escape raw HTML before rendering
     escaped = html.escape(text, quote=False)
     
-    md = markdown.Markdown(extensions=["tables", "fenced_code"])
-    return md.convert(escaped)
+    ext = ["tables", "fenced_code"]
+    if attr_list:
+        ext.append("attr_list")
+    raw = markdown.markdown(escaped, extensions=ext)
+    return raw
 
+jinja_env.filters["datum"] = datum_filter
+jinja_env.filters["markdown"] = render_markdown
+def lagrum_lank_filter(s):
+    """Jinja filter: lagrum -> wiki länk eller tom sträng."""
+    lank = lagrum_lank(s)
+    return lank if lank else ""
+
+jinja_env.filters["lagrum_lank"] = lagrum_lank_filter
 
 def register_ui_routes(app):
 
@@ -201,10 +214,19 @@ def register_ui_routes(app):
                 resultat = sok(conn, q)
             finally:
                 conn.close()
-        # Map codes to Swedish labels
+        # Map codes to Swedish labels and parse sekretess_lagrum
         for i, r in enumerate(resultat):
             r = dict(r)
             r["allman_status"] = KODER.get(r["allman_status"], r["allman_status"])
+            # Parse sekretess_lagrum JSON
+            lagrum_raw = r.get("sekretess_lagrum")
+            if lagrum_raw:
+                try:
+                    r["sekretess_lagrum"] = json.loads(lagrum_raw)
+                except Exception:
+                    r["sekretess_lagrum"] = [lagrum_raw]
+            else:
+                r["sekretess_lagrum"] = []
             resultat[i] = r
         
         html = render_template("sok.html", {
@@ -318,7 +340,7 @@ def register_ui_routes(app):
     async def hjalp_index(request: Request):
         # Publik sida: utan inloggning visas bara externa.
         import os
-        from .katalog import CONTENT_DIR
+        from .katalog import lagrum_lank, CONTENT_DIR
         user = get_user(request)
         inloggad = user is not None
 
@@ -488,11 +510,64 @@ def register_ui_routes(app):
         finally:
             conn.close()
 
+    
+
+    # Lagwiki
+    @app.get("/wiki")
+    async def wiki_page(request: Request):
+        """Lagwiki – lista sidor eller sökresultat."""
+        user = require_user(request)
+        q = request.query_params.get("q", "").strip()
+        sidor = ladda_wiki()
+        
+        if q:
+            # Sök
+            traffar = wiki_sok(q, sidor)
+            html = render_template("wiki_sok.html", {
+                "active": "wiki",
+                "user": user,
+                "q": q,
+                "traffar": traffar,
+            })
+        else:
+            # Lista alla sidor grupperade
+            grupper = {}
+            for s in sidor.values():
+                g = s.get("grupp", "Övrigt")
+                if g not in grupper:
+                    grupper[g] = []
+                grupper[g].append(s)
+            html = render_template("wiki.html", {
+                "active": "wiki",
+                "user": user,
+                "grupper": grupper,
+            })
+        return Response(html, media_type="text/html")
+
+    @app.get("/wiki/{id}")
+    async def wiki_sida(request: Request, id: str):
+        """Enstaka wikisida."""
+        user = require_user(request)
+        sidor = ladda_wiki()
+        if id not in sidor:
+            raise HTTPException(404, "Sidan finns inte")
+        sida = sidor[id]
+        # Rendera markdown med attr_list för ankarlänkar
+        html_content = render_markdown(sida["text"], attr_list=True)
+        html = render_template("wiki_sida.html", {
+            "active": "wiki",
+            "user": user,
+            "sida": sida,
+            "html_content": html_content,
+            "sidor": sidor,
+        })
+        return Response(html, media_type="text/html")
+
     @app.get("/tema.css")
     async def tema_css(request: Request):
         """Generera CSS för valt tema. ?tema=id för förhandsvisning, annars sparat tema."""
         import os
-        from .katalog import CONTENT_DIR
+        from .katalog import lagrum_lank, CONTENT_DIR
         
         # Läs teman.json
         with open(os.path.join(CONTENT_DIR, "teman.json"), encoding="utf-8") as fh:
@@ -542,7 +617,7 @@ def register_ui_routes(app):
             raise HTTPException(403, "Endast ADMIN kan se inställningar")
         
         import os
-        from .katalog import CONTENT_DIR
+        from .katalog import lagrum_lank, CONTENT_DIR
         
         # Läs teman.json
         with open(os.path.join(CONTENT_DIR, "teman.json"), encoding="utf-8") as fh:
@@ -582,7 +657,7 @@ def register_ui_routes(app):
 
     # Help pages
     import re
-    from .katalog import CONTENT_DIR
+    from .katalog import lagrum_lank, CONTENT_DIR
 
     ALLOWED_MAPPS = {"handbok", "externa", "dokument", "onboarding"}
 
