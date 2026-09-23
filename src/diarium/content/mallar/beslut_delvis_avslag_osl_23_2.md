@@ -1,22 +1,32 @@
 id: beslut_delvis_avslag_osl_23_2
 kategori: beslut
-taggar: ["beslut", "avslag"]
-variabler: ["sokande_eller_anonym", "datum", "lagrum", "beslutsfattare", "delegationsbeslut_ref", "besvarshanvisning"]
-nar_anvands: När en begäran ska beskedas med delvis avslag enligt OSL 23:2.
+taggar: ["beslut", "delvis-avslag", "osl-23-2"]
+variabler: ["sokande_eller_anonym", "diarienummer", "begaran_datum", "begarda_handlingar", "utlamnas", "maskerat", "skadeprovning", "beslutsfattare", "delegationsbeslut_ref", "beslutsdatum", "besvarshanvisning"]
+nar_anvands: När en begäran bifalls delvis och uppgifter maskas med stöd av 23 kap. 2 § OSL (elevhälsans psykologiska, psykosociala eller specialpedagogiska insatser).
 ---
 
-# Delvis avslag
+# Beslut om delvis utlämnande – 23 kap. 2 § OSL
 
-Beslut om delvis avslag
+Beslut i ärende {{diarienummer}}
 
 Sökande: {{sokande_eller_anonym}}
-Datum: {{datum}}
+Begäran inkom: {{begaran_datum}}
+Begärda handlingar: {{begarda_handlingar}}
 
-Jag har prövat begäran och beslutar att avslå delar av den.
+## Beslut
+Handlingarna lämnas ut med undantag av de uppgifter som har maskerats.
 
-Lagrum: {{lagrum}}
+Lämnas ut: {{utlamnas}}
+Lämnas inte ut (maskerat): {{maskerat}}
 
-Beslutsfattare: {{beslutsfattare}}
-Delegationsbeslut: {{delegationsbeslut_ref}}
+## Skäl
+De maskerade uppgifterna rör enskildas personliga förhållanden i elevhälsans psykologiska, psykosociala eller specialpedagogiska insatser. För sådana uppgifter gäller sekretess enligt 23 kap. 2 § första stycket offentlighets- och sekretesslagen, om det inte står klart att uppgiften kan röjas utan att den enskilde eller någon närstående lider men (omvänt skaderekvisit).
+
+{{skadeprovning}}
+
+Övriga uppgifter i handlingarna omfattas inte av sekretess och lämnas ut.
+
+Beslutet har fattats av {{beslutsfattare}} med stöd av delegationsbeslut {{delegationsbeslut_ref}}.
+Datum: {{beslutsdatum}}
 
 {{besvarshanvisning}}

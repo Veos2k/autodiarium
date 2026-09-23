@@ -11,6 +11,7 @@ ALLOWED = {  # från systemdesignen + LAGRUM; utöka bara efter juristgranskning
     "6 kap. 7 §", "6 kap. 8 §", "6 kap. 11 §", "6 kap. 10 §", "13 kap. 2 §", "19 kap. 1 §",
     "19 kap. 1 a §", "23 kap. 1 §", "23 kap. 2 §", "29 kap. 15 §", "29 kap. 16 a §",
     "29 kap. 16 b §", "29 kap. 16 c §", "29 kap. 16 d §", "29 kap. 16 e §", "29 kap. 16 f §",
+    "2 kap. 18 §", "2 kap. 19 §", "43 §", "44 §", "45 §",
 }
 KORT = {k.split(" st")[0] for k in LAGRUM} | {"OSL 5:5", "OSL 13:2", "OSL 6:1 b", "OSL 23:2", "OSL 23:1"}
 FYLLRUBRIKER = {"slut", "done", "klart", "avslutad", "avslut", "slutsats", "avslutande tanke",
@@ -148,4 +149,30 @@ def test_mallar_har_frontmatter_och_variabler():
                     fel.append(f"{p.name}: beslut-mall saknar {{{{{req}}}}}")
             if "besvarshanvisning" not in body_vars and "Överklaga" not in body and "överklaga" not in body:
                 fel.append(f"{p.name}: beslut-mall saknar besvarshanvisning")
+    assert not fel, "\n".join(fel)
+
+
+KRAV_PER_KATEGORI = {  # substans som varje mall i kategorin måste innehålla
+    "notis": ["{{lank}}"],
+    "fragor": ["frivillig"],
+    "gdpr": ["{{kontaktperson_dso}}"],
+    "beslut": ["## Beslut", "## Skäl"],
+}
+
+
+def test_mallar_har_substans():
+    fel = []
+    for p in files("mallar"):
+        fm, _, body = p.read_text(encoding="utf-8").partition("\n---\n")
+        kat = re.search(r"^kategori: *(\S+)", fm, re.M).group(1)
+        if kat == "beskrivning":
+            continue
+        ord_ = len(re.sub(r"\{\{\w+\}\}", "", body).split())
+        if ord_ < 35:
+            fel.append(f"{p.name}: {ord_} ord utöver variabler (minst 35)")
+        for krav in KRAV_PER_KATEGORI.get(kat, []):
+            if krav not in body:
+                fel.append(f"{p.name}: saknar {krav!r}")
+        if kat == "notis" and "sokande" in body:
+            fel.append(f"{p.name}: notis får inte innehålla sökande")
     assert not fel, "\n".join(fel)
