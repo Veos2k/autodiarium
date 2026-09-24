@@ -13,7 +13,7 @@ PER_SIDA = 50
 # Sorteringsnyckel -> SQL-uttryck (vitlista, användarens text hamnar aldrig i SQL).
 SORTERING = {
     "nr": "h.id",
-    "datum": "lokal(COALESCE(h.inkom_at, h.upprattad_at))",
+    "datum": "julianday(COALESCE(h.inkom_at, h.upprattad_at))",  # inbyggd och räknar med tidszonen
     "beskrivning": "ulower(COALESCE(h.beskrivning, ''))",
     "avsandare": "ulower(COALESCE(NULLIF(h.avsandare, ''), h.mottagare, ''))",
     "process": "COALESCE(h.process_kod, 'zz')",
@@ -91,14 +91,15 @@ def _term_sql(t):
         "EXISTS (SELECT 1 FROM fil f WHERE f.handling_id = h.id AND ulower(COALESCE(f.ursprungsnamn, '')) LIKE ? ESCAPE '\\')",
     ]
     param = [p] * len(delar)
+    # Billiga villkor först: SQLite slutar pröva när ett villkor i OR-listan är sant.
     fts = _fts(t)
     if fts:
-        delar.append("h.id IN (SELECT rowid FROM fts_handling WHERE fts_handling MATCH ?)")
-        param.append(fts)
+        delar.insert(0, "h.id IN (SELECT rowid FROM fts_handling WHERE fts_handling MATCH ?)")
+        param.insert(0, fts)
     nr = re.fullmatch(r"(?:handling\s*|h-?)?(\d+)", t)
     if nr:
-        delar.append("h.id = ?")
-        param.append(int(nr.group(1)))
+        delar.insert(0, "h.id = ?")
+        param.insert(0, int(nr.group(1)))
     return "(" + " OR ".join(delar) + ")", param
 
 
@@ -162,25 +163,26 @@ def sok_lista(conn, params, sida=1, per_sida=PER_SIDA):
             nr = re.fullmatch(r"(?:handling\s*|h-?)?(\d+)", forsta[0])
             order = ("CASE WHEN h.id = ? THEN 0 WHEN ulower(COALESCE(a.arende_nr, '')) = ? THEN 1 "
                      "WHEN ulower(COALESCE(h.beskrivning, '')) LIKE ? ESCAPE '\\' THEN 2 ELSE 3 END, "
-                     "lokal(COALESCE(h.inkom_at, h.upprattad_at)) DESC")
+                     "julianday(COALESCE(h.inkom_at, h.upprattad_at)) DESC")
             order_param = [int(nr.group(1)) if nr else -1, forsta[0], _like(forsta[0])]
         else:
-            order, order_param = "lokal(COALESCE(h.inkom_at, h.upprattad_at)) DESC", []
+            order, order_param = "julianday(COALESCE(h.inkom_at, h.upprattad_at)) DESC", []
     else:
         order = f"{SORTERING[sort]} {riktning}, h.id {riktning}"
         order_param = []
 
     fran = ("FROM handling h LEFT JOIN arende a ON a.id = h.arende_id "
             "LEFT JOIN process p ON p.kod = h.process_kod WHERE " + " AND ".join(villkor))
-    antal = conn.execute("SELECT COUNT(*) " + fran, param).fetchone()[0]
     sida = max(1, int(sida or 1))
+    # Ett enda varv genom tabellen: antalet träffar räknas i samma fråga som sidan hämtas.
     rader = [dict(r) for r in conn.execute(
         "SELECT h.id, h.beskrivning, h.avsandare, h.mottagare, h.riktning, h.allman_status, h.kanal, "
         "h.process_kod, p.namn AS process_namn, h.sekretess_lagrum, h.sekretess_falt, h.granskad_av, "
         "COALESCE(h.inkom_at, h.upprattad_at) AS datum, h.arende_id, a.arende_nr, a.rubrik AS arende_rubrik, "
-        "CASE WHEN h.allman_status = 'FORE_2027' THEN 1 ELSE 0 END AS fore_2027 "
+        "CASE WHEN h.allman_status = 'FORE_2027' THEN 1 ELSE 0 END AS fore_2027, COUNT(*) OVER () AS _antal "
         + fran + f" ORDER BY {order} LIMIT ? OFFSET ?",
         param + order_param + [per_sida, (sida - 1) * per_sida])]
+    antal = rader[0]["_antal"] if rader else conn.execute("SELECT COUNT(*) " + fran, param).fetchone()[0]
     for r in rader:
         r["taggar"] = [dict(t) for t in conn.execute(
             "SELECT tg.id, tg.namn FROM handling_tagg ht JOIN tagg tg ON tg.id = ht.tagg_id "
