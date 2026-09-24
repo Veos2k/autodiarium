@@ -69,6 +69,9 @@ UPPGIFTER = [
 ]
 
 
+VISAS_I_WEBBLASAREN = {"application/pdf", "image/png", "image/jpeg", "image/gif", "image/webp"}
+
+
 def avgift_text(s):
     """Avgiften för kopior i klarspråk, från inställningarna."""
     kr, fri = s.get("avgift_kopia_kr_per_sida"), s.get("avgift_fri_sidor")
@@ -847,8 +850,17 @@ def register_ui_routes(app):
                 html = render_template("epost.html", {"active": "sok", "user": user, "fil": fil,
                                                       "epost": las_epost(data), "bilagor": bilagor})
                 return Response(html, media_type="text/html")
-            dispo = "attachment" if original else "inline"
-            return Response(data, media_type=mime, headers={"Content-Disposition": f"{dispo}; filename*=UTF-8''{namn}"})
+            # Bara säkra filtyper visas i webbläsaren. Allt annat (html, svg, okänt) laddas ner,
+            # så att en fil från en avsändare aldrig kan köra skript i diariet.
+            if mime.startswith("text/"):
+                mime = "text/plain; charset=utf-8"
+            visas = mime in VISAS_I_WEBBLASAREN or mime.startswith("text/plain")
+            dispo = "inline" if visas and not original else "attachment"
+            svar_mime = mime if visas else "application/octet-stream"
+            huvud = {"Content-Disposition": f"{dispo}; filename*=UTF-8''{namn}"}
+            if mime != "application/pdf":
+                huvud["Content-Security-Policy"] = "sandbox; default-src 'none'; img-src 'self'"
+            return Response(data, media_type=svar_mime, headers=huvud)
         finally:
             conn.close()
 

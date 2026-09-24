@@ -145,8 +145,42 @@ class CSRFMiddleware:
 
 app = FastAPI(title="Diarium API")
 
+MAX_FIL = int(os.environ.get("DIARIUM_MAX_FIL", 50_000_000))  # byte per uppladdad fil
+
+# Sidor får bara köra skript från servern själv. Filer från avsändare kan aldrig köra skript här.
+CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+       "object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+
+
+class SakerhetsHuvuden:
+    """Säkerhetsrubriker på alla svar. CSP bara på HTML (webbläsarens PDF-visare ska fungera)."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        async def skicka(msg):
+            if msg["type"] == "http.response.start":
+                h = list(msg.get("headers", []))
+                namn = {k.lower() for k, _ in h}
+                extra = [(b"x-content-type-options", b"nosniff"), (b"x-frame-options", b"DENY"),
+                         (b"referrer-policy", b"same-origin")]
+                typ = dict(h).get(b"content-type", b"")
+                if typ.startswith(b"text/html"):
+                    extra.append((b"content-security-policy", CSP.encode()))
+                    extra.append((b"cache-control", b"no-store"))
+                msg["headers"] = h + [(k, v) for k, v in extra if k not in namn]
+            await send(msg)
+
+        await self.app(scope, receive, skicka)
+
 # Add CSRF middleware
 app.add_middleware(CSRFMiddleware)
+app.add_middleware(SakerhetsHuvuden)
 
 
 def get_db():
@@ -310,7 +344,11 @@ async def granska_endpoint(request: Request):
 async def upload(request: Request, file: UploadFile = File(...)):
     """Snabb uppladdning (drop)."""
     user = require_role(request, "ADMIN")
-    data = await file.read()
+    data = await file.read(MAX_FIL + 1)
+    if len(data) > MAX_FIL:
+        raise HTTPException(413, f"Filen är för stor. Största tillåtna storlek är {MAX_FIL // 1_000_000} MB.")
+    if not data:
+        raise HTTPException(400, "Filen är tom.")
 
     conn = get_db()
     try:

@@ -66,3 +66,82 @@
         });
     });
 })();
+
+// Alla htmx-anrop skickar CSRF-koden från cookien.
+document.body.addEventListener('htmx:configRequest', e => {
+    const m = document.cookie.match(/(?:^|; )csrf=([^;]+)/);
+    if (m) e.detail.headers['X-CSRF'] = m[1];
+});
+// Svaren från API:t är JSON. Klistra aldrig in dem i sidan:
+// vid lyckat anrop laddas sidan om (eller följer HX-Redirect), vid fel visas felet vid formuläret.
+document.body.addEventListener('htmx:beforeSwap', e => { e.detail.shouldSwap = false; });
+document.body.addEventListener('htmx:afterRequest', e => {
+    const x = e.detail.xhr, el = e.detail.elt;
+    if (!x) return;
+    if (x.status > 0 && x.status < 400) { if (!x.getResponseHeader('HX-Redirect')) location.reload(); return; }
+    let text = x.status === 0 ? 'Ingen kontakt med servern, eller filen gick inte att läsa. Försök igen.' : 'Något gick fel (' + x.status + ').';
+    try { const d = JSON.parse(x.responseText).detail; if (d) text = typeof d === 'string' ? d : JSON.stringify(d); } catch (_) {}
+    // En knapp kan inte innehålla felrutan: lägg den före knappraden (eller först i tabellcellen).
+    const rad = el.matches('button, a, input') ? (el.closest('.knapprad') || el) : null;
+    const inuti = !rad || rad.tagName === 'TD';
+    const bas = inuti ? (rad || el) : rad;
+    let ruta = inuti ? bas.querySelector(':scope > .fel') : (bas.previousElementSibling?.matches('.fel') ? bas.previousElementSibling : null);
+    if (!ruta) {
+        ruta = document.createElement('p'); ruta.className = 'fel'; ruta.setAttribute('role', 'alert');
+        inuti ? bas.prepend(ruta) : bas.before(ruta);
+    }
+    ruta.textContent = text;
+    ruta.scrollIntoView({block: 'nearest'});
+});
+// Hjälpchatten. Samtalet finns bara i fliken (sessionStorage) och sparas aldrig på servern.
+(() => {
+    const form = document.getElementById('chatt-form');
+    if (!form) return;
+    const logg = document.getElementById('chatt-logg'), KEY = 'diarium-chatt', knapp = form.querySelector('button[type=submit]');
+    const las = () => { try { return JSON.parse(sessionStorage.getItem(KEY)) || []; } catch (_) { return []; } };
+    const visa = () => {
+        logg.replaceChildren();
+        for (const t of las()) {
+            const d = document.createElement('div');
+            d.className = t.roll === 'user' ? 'chatt-fraga' : 'chatt-svar';
+            if (t.roll === 'user') d.textContent = t.text; else d.innerHTML = t.html;
+            logg.append(d);
+        }
+        logg.scrollTop = logg.scrollHeight;
+    };
+    const klar = () => { knapp.disabled = false; knapp.textContent = 'Fråga'; };
+    visa();
+    form.addEventListener('submit', async e => {
+        e.preventDefault();
+        const fraga = form.fraga.value.trim();
+        if (!fraga) return;
+        const hist = las(), fd = new FormData();
+        fd.append('fraga', fraga);
+        fd.append('historik', JSON.stringify(hist.map(t => ({roll: t.roll, text: t.text}))));
+        const m = document.cookie.match(/(?:^|; )csrf=([^;]+)/);
+        knapp.disabled = true; knapp.textContent = 'Tänker …';
+        try {
+            const r = await fetch('/api/chat', {method: 'POST', body: fd, headers: m ? {'X-CSRF': m[1]} : {}});
+            if (!r.ok) {
+                let d = 'Något gick fel (' + r.status + ').';
+                try { d = (await r.json()).detail || d; } catch (_) {}
+                throw new Error(d);
+            }
+            const html = await r.text(), tmp = document.createElement('div');
+            tmp.innerHTML = html;
+            tmp.querySelector('.ai-markering')?.remove();
+            hist.push({roll: 'user', text: fraga}, {roll: 'assistant', text: tmp.textContent.trim(), html});
+            sessionStorage.setItem(KEY, JSON.stringify(hist.slice(-20)));
+            form.fraga.value = '';
+            visa();
+        } catch (err) {
+            const p = document.createElement('p');
+            p.className = 'fel'; p.setAttribute('role', 'alert');
+            p.textContent = err instanceof TypeError ? 'Ingen kontakt med servern. Försök igen.' : err.message;
+            logg.append(p);
+        }
+        klar();
+    });
+    form.fraga.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } });
+    document.getElementById('chatt-rensa').addEventListener('click', () => { sessionStorage.removeItem(KEY); visa(); });
+})();

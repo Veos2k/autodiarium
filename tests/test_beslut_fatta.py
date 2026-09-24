@@ -94,5 +94,5 @@ def test_formular_med_csrf_falt_nar_appen(client, db_path):
 def test_htmx_skickar_csrf():
     from pathlib import Path
     import diarium
-    base = (Path(diarium.__file__).parent / "templates" / "base.html").read_text(encoding="utf-8")
+    base = (Path(diarium.__file__).parent / "static" / "app.js").read_text(encoding="utf-8")
     assert "htmx:configRequest" in base and "X-CSRF" in base
