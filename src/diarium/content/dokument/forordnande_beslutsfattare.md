@@ -4,7 +4,7 @@ variabler: ["namn", "galler_fran", "galler_till", "aterkallas_av", "ort", "datum
 nar_anvands: När någon utses till beslutsfattare.
 ---
 
-# Förordnande och uppdragsbeskrivning: Beslutsfattare (BESLUTSFATTARE)
+# Förordnande och uppdragsbeskrivning: Beslutsfattare
 
 > Mall. Granskas av jurist innan den används första gången.
 

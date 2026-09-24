@@ -79,6 +79,7 @@ Lägg till användare under **Inställningar → Användare**. Ge varje person e
 
 ![Sidan Inställningar med val av tema](/static/hjalp/admin_installningar.png)
 Under **Inställningar** väljer du tema och fyller i huvudmannens uppgifter, avgifter och användare. Varje ändring loggas.
+Huvudmannens uppgifter (till exempel telefon, besöksadress och öppettider) visas på besluten och på de externa sidorna under Hjälp. En uppgift som saknas syns där som "uppgift saknas".
 - `huvudman_storlek`: STOR för oss. Styr vilka regler som gäller. Ändra bara efter beslut av styrelsen.
 - Avgifter för kopior ska ligga här, inte i texter eller mallar.
 

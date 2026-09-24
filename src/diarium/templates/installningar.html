@@ -32,21 +32,19 @@
 </form>
 
 <h2>Huvudman</h2>
-<form hx-post="/api/installningar/uppgifter">
-    <p>Dessa uppgifter visas på beslut som skapas i systemet.</p>
+<form hx-post="/api/installningar/uppgifter" hx-disabled-elt="button">
+    <p>Uppgifterna visas på beslut och på de externa sidorna under Hjälp (till exempel beskrivningen enligt 29 kap. 16 e § skollagen). Det som saknas visas där som "uppgift saknas".</p>
+    {% for u in uppgifter %}
     <div class="form-row">
-        <label for="huvudman_namn">Namn på huvudman</label>
-        <input type="text" id="huvudman_namn" name="huvudman_namn" value="{{ huvudman_namn }}">
+        <label for="{{ u.nyckel }}">{{ u.etikett }}</label>
+        {% if u.nyckel in ("huvudman_enheter", "huvudman_utbyten") %}
+        <textarea id="{{ u.nyckel }}" name="{{ u.nyckel }}" rows="2">{{ u.varde }}</textarea>
+        {% else %}
+        <input type="text" id="{{ u.nyckel }}" name="{{ u.nyckel }}" value="{{ u.varde }}">
+        {% endif %}
     </div>
-    <div class="form-row">
-        <label for="huvudman_postadress">Postadress</label>
-        <input type="text" id="huvudman_postadress" name="huvudman_postadress" value="{{ huvudman_postadress }}">
-    </div>
-    <div class="form-row">
-        <label for="huvudman_epost">E-post</label>
-        <input type="text" id="huvudman_epost" name="huvudman_epost" value="{{ huvudman_epost }}">
-    </div>
-    <button type="submit">Spara</button>
+    {% endfor %}
+    <button type="submit">Spara uppgifterna</button>
 </form>
 
 <h2>Avgifter för kopior</h2>
@@ -64,12 +62,13 @@
 </form>
 <p><small>Huvudmannens storlek: <strong>{{ huvudman_storlek or "inte satt" }}</strong>. Den styr vilka regler som gäller och ändras bara efter beslut av styrelsen.</small></p>
 
+{% set ROLLNAMN = {"ADMIN": "Registrator (administratör)", "BESLUTSFATTARE": "Beslutsfattare", "REVISOR": "Revisor (läser loggen)"} %}
 <h2>Användare</h2>
 <table id="anvandare">
     <thead><tr><th scope="col">Namn</th><th scope="col">Roll</th><th scope="col">Delegation</th><th scope="col">Status</th></tr></thead>
     <tbody>
     {% for a in anvandare %}
-    <tr><td>{{ a.namn }}</td><td>{{ a.roll }}</td><td>{{ a.delegation_ref or "–" }}</td><td>{{ "Aktiv" if a.aktiv else "Inaktiv" }}</td></tr>
+    <tr><td>{{ a.namn }}</td><td>{{ ROLLNAMN.get(a.roll, a.roll) }}</td><td>{{ a.delegation_ref or "–" }}</td><td>{{ "Aktiv" if a.aktiv else "Inaktiv" }}</td></tr>
     {% endfor %}
     </tbody>
 </table>
@@ -84,9 +83,9 @@
     <div class="form-row">
         <label for="ny-roll">Roll</label>
         <select id="ny-roll" name="roll">
-            <option value="ADMIN">ADMIN (registrator)</option>
-            <option value="BESLUTSFATTARE">BESLUTSFATTARE</option>
-            <option value="REVISOR">REVISOR</option>
+            <option value="ADMIN">Registrator (administratör)</option>
+            <option value="BESLUTSFATTARE">Beslutsfattare</option>
+            <option value="REVISOR">Revisor (läser loggen)</option>
         </select>
     </div>
     <div class="form-row">

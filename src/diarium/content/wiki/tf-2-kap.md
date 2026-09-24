@@ -33,7 +33,7 @@ En handling är upprättad när den har skickats iväg (expedierats). Handlingar
 ## 2 kap. 12 § – minnesanteckningar och utkast {#p12}
 Minnesanteckningar som bara finns för att förbereda ett ärende blir inte allmänna, om de inte tillför ärendet någon sakuppgift. Utkast som inte har skickats iväg är inte heller allmänna. Men tas de om hand för arkivering, blir de allmänna.
 
-**I systemet:** AI:ns utkast är inte allmänna handlingar förrän en människa har skickat dem (R15).
+**I systemet:** AI:ns utkast är inte allmänna handlingar förrän en människa har skickat dem.
 
 ## 2 kap. 15 § – genast och utan avgift på plats {#p15}
 Den som begär en allmän handling som får lämnas ut ska genast eller så snart det är möjligt och utan avgift få läsa den på plats. Är en del hemlig, lämnas resten ut som kopia. Vi behöver inte visa handlingen på plats om det möter betydande hinder.

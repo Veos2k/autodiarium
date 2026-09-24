@@ -46,4 +46,4 @@ Vi ska skydda uppgifterna med lämpliga tekniska och organisatoriska åtgärder 
 **I systemet:** servern har ingen utgående trafik. AI-modellen körs lokalt. Loggen är skyddad mot ändringar.
 
 ## Artikel 35 – konsekvensbedömning {#a35}
-Om en behandling sannolikt leder till hög risk, särskilt med ny teknik, ska vi göra en konsekvensbedömning innan vi börjar. Diariet med AI-stöd behöver en sådan bedömning före driftstart (R14).
+Om en behandling sannolikt leder till hög risk, särskilt med ny teknik, ska vi göra en konsekvensbedömning innan vi börjar. Diariet med AI-stöd behöver en sådan bedömning före driftstart.

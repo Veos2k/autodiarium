@@ -28,11 +28,11 @@ relaterade: ["osl-23", "osl-25", "gdpr", "osl-13"]
 ## 21 kap. 7 § – risk för behandling i strid med dataskyddsreglerna {#p7}
 **Vad lagen säger:** Sekretess gäller för en personuppgift, om det kan antas att uppgiften efter ett utlämnande kommer att behandlas i strid med dataskyddsförordningen (GDPR) eller dataskyddslagen.
 
-**Vad det betyder för oss:** Vi får inte fråga varför någon vill ha en handling (R6). Men om det finns konkreta tecken på att uppgifterna ska användas på ett otillåtet sätt, kan paragrafen vara tillämplig. Fråga en jurist innan ni använder den. [kontrollera]
+**Vad det betyder för oss:** Vi får inte fråga varför någon vill ha en handling. Men om det finns konkreta tecken på att uppgifterna ska användas på ett otillåtet sätt, kan paragrafen vara tillämplig. Fråga en jurist innan ni använder den. [kontrollera]
 
 ## 21 kap. 8 § – meddelarfrihet {#p8}
 Tystnadsplikten enligt 21 kap. 1 och 3 §§ går före meddelarfriheten. Tystnadsplikten enligt 7 § gör det inte.
 
 ## Hur systemet hjälper till
 - Larmen `skyddad_identitet`, `hot` och `vald` gör att en beslutsfattare får en notis direkt.
-- Maskningen sker per uppgift, till exempel bara adressen, och resten lämnas ut (R9).
+- Maskningen sker per uppgift, till exempel bara adressen, och resten lämnas ut.

@@ -53,6 +53,55 @@ FACETT_NAMN = {"dokumenttyp": "Dokumenttyp", "amne": "Ämne", "verksamhet": "Ver
                "motpart": "Motpart", "kanal": "Kanal", "atgard": "Åtgärd", "sekretess": "Sekretess", "larm": "Larm"}
 
 
+# Huvudmannens uppgifter under Inställningar: (nyckel i installning, platshållare i texterna, etikett).
+UPPGIFTER = [
+    ("huvudman_namn", "huvudman", "Namn på huvudman"),
+    ("huvudman_orgnr", "orgnr", "Organisationsnummer"),
+    ("huvudman_postadress", "postadress", "Postadress"),
+    ("huvudman_besoksadress", "besoksadress", "Besöksadress"),
+    ("huvudman_oppettider", "oppettider", "Öppettider (till exempel 9–16)"),
+    ("huvudman_epost", "kontakt_epost", "E-post till registrator"),
+    ("huvudman_telefon", "kontakt_telefon", "Telefon"),
+    ("huvudman_dso", "kontaktperson_dso", "Dataskyddsombud (namn och kontakt)"),
+    ("huvudman_kommuner", "kommuner", "Kommuner där verksamheten finns"),
+    ("huvudman_enheter", "enheter", "Förskole- och skolenheter"),
+    ("huvudman_utbyten", "ovriga_utbyten", "Andra regelbundna utbyten av uppgifter"),
+]
+
+
+def avgift_text(s):
+    """Avgiften för kopior i klarspråk, från inställningarna."""
+    kr, fri = s.get("avgift_kopia_kr_per_sida"), s.get("avgift_fri_sidor")
+    if not kr:
+        return None
+    kr = kr.replace(".", ",")
+    return f"{kr} kr per sida" + (f". De första {fri} sidorna är gratis" if fri and fri != "0" else "")
+
+
+def fyll_uppgifter(html):
+    """Byt {{platshållare}} i hjälpsidor mot huvudmannens uppgifter. Saknas en uppgift syns det tydligt."""
+    import html as _h
+    from .api import get_db as _get_db
+    conn = _get_db()
+    try:
+        s = {r["nyckel"]: r["varde"] for r in conn.execute("SELECT nyckel, varde FROM installning")}
+    finally:
+        conn.close()
+    varden = {plats: s.get(nyckel) for nyckel, plats, _ in UPPGIFTER}
+    varden["avgift_text"] = avgift_text(s)
+    etikett = {plats: e for _, plats, e in UPPGIFTER}
+    etikett["avgift_text"] = "avgift för kopior"
+
+    def byt(m):
+        namn = m.group(1)
+        if varden.get(namn):
+            return _h.escape(varden[namn])
+        if namn in etikett:
+            return f'<span class="lucka" title="Fylls i under Inställningar">uppgift saknas: {_h.escape(etikett[namn].lower())}</span>'
+        return f'<span class="lucka" title="Fylls i när dokumentet används">[{_h.escape(namn.replace("_", " "))}]</span>'
+    return re.sub(r"\{\{\s*(\w+)\s*\}\}", byt, html)
+
+
 def tagg_grupper(conn, extra=()):
     """Godkända taggar grupperade per facett, i en fast ordning. extra: ej godkända taggar som redan sitter på handlingen."""
     grupper = {}
@@ -86,9 +135,15 @@ def las_epost(data):
         t = re.sub(r"(?is)<(script|style).*?</\1>", "", html_text)
         t = re.sub(r"(?i)<br\s*/?>|</p>|</div>|</li>|</tr>", "\n", t)
         text = _html.unescape(re.sub(r"<[^>]+>", "", t))
+    datum = str(msg.get("Date", ""))
+    try:
+        import email.utils
+        datum = datum_filter(email.utils.parsedate_to_datetime(datum).isoformat()) or datum
+    except Exception:
+        pass
     return {
         "fran": str(msg.get("From", "")), "till": str(msg.get("To", "")), "kopia": str(msg.get("Cc", "") or ""),
-        "datum": str(msg.get("Date", "")), "amne": str(msg.get("Subject", "")),
+        "datum": datum, "amne": str(msg.get("Subject", "")),
         "text": (text or "").strip(),
         "bilagor": [p.get_filename() or "bilaga" for p in msg.walk() if p.get_content_disposition() == "attachment"],
     }
@@ -107,6 +162,22 @@ def datum_filter(iso_str):
     except Exception:
         return iso_str
 
+
+
+def kort_adress(v):
+    """"Namn <adress>" visas som bara namnet, med adressen när man håller musen över."""
+    import email.utils
+    from markupsafe import Markup, escape
+    if not v:
+        return v
+    namn, adr = email.utils.parseaddr(v)
+    if namn and adr and "<" in v:
+        return Markup('<span title="{}">{}</span>').format(adr, namn)
+    return escape(v)
+
+
+jinja_env.filters["kort_adress"] = kort_adress
+jinja_env.globals["FACETT_NAMN"] = FACETT_NAMN
 
 
 def _now():
@@ -326,7 +397,7 @@ def register_ui_routes(app):
     async def sok_page(request: Request):
         user = require_user(request)
         if user["roll"] == "REVISOR":
-            raise HTTPException(403, "REVISOR cannot view this page")
+            raise HTTPException(403, "Revisorn har inte tillgång till den här sidan.")
         from urllib.parse import urlencode
         from .soklista import sok_lista, FILTER
         from .katalog import IHP, LAGRUM
@@ -385,7 +456,7 @@ def register_ui_routes(app):
         """Sökresultatet som CSV (samma sökning och filter som sidan). Exporten loggas."""
         user = require_user(request)
         if user["roll"] == "REVISOR":
-            raise HTTPException(403, "REVISOR cannot view this page")
+            raise HTTPException(403, "Revisorn har inte tillgång till den här sidan.")
         import csv
         import io
         from .soklista import sok_lista
@@ -417,7 +488,7 @@ def register_ui_routes(app):
     async def arende_page(request: Request, id: int):
         user = require_user(request)
         if user["roll"] == "REVISOR":
-            raise HTTPException(403, "REVISOR cannot view this page")
+            raise HTTPException(403, "Revisorn har inte tillgång till den här sidan.")
         conn = get_db()
         try:
             arende = conn.execute("SELECT * FROM arende WHERE id = ?", (id,)).fetchone()
@@ -492,7 +563,7 @@ def register_ui_routes(app):
     async def beslut_page(request: Request):
         user = require_user(request)
         if user["roll"] == "REVISOR":
-            raise HTTPException(403, "REVISOR cannot view this page")
+            raise HTTPException(403, "Revisorn har inte tillgång till den här sidan.")
         from .beslutsvy import beslut_data, senaste_beslut
         from .store import Store
         conn = get_db()
@@ -628,7 +699,7 @@ def register_ui_routes(app):
     async def handling_page(request: Request, id: int):
         user = require_user(request)
         if user["roll"] == "REVISOR":
-            raise HTTPException(403, "REVISOR cannot view this page")
+            raise HTTPException(403, "Revisorn har inte tillgång till den här sidan.")
         conn = get_db()
         try:
             handling = conn.execute("SELECT * FROM handling WHERE id = ?", (id,)).fetchone()
@@ -731,7 +802,7 @@ def register_ui_routes(app):
     async def fil_page(request: Request, fil_id: int):
         user = require_user(request)
         if user["roll"] == "REVISOR":
-            raise HTTPException(403, "REVISOR cannot view this page")
+            raise HTTPException(403, "Revisorn har inte tillgång till den här sidan.")
         conn = get_db()
         try:
             fil = conn.execute("SELECT * FROM fil WHERE id = ?", (fil_id,)).fetchone()
@@ -771,7 +842,7 @@ def register_ui_routes(app):
     async def fil_sida(request: Request, fil_id: int, n: int):
         user = require_user(request)
         if user["roll"] == "REVISOR":
-            raise HTTPException(403, "REVISOR cannot view this page")
+            raise HTTPException(403, "Revisorn har inte tillgång till den här sidan.")
         conn = get_db()
         try:
             fil = conn.execute("SELECT * FROM fil WHERE id = ?", (fil_id,)).fetchone()
@@ -793,7 +864,7 @@ def register_ui_routes(app):
             if not 1 <= n <= doc.page_count:
                 raise HTTPException(404, "Sidan finns inte")
             page = doc[n - 1]
-            mat = fitz.Matrix(100/72, 100/72)  # ~100 dpi
+            mat = fitz.Matrix(150/72, 150/72)  # 150 dpi: maskad text går att läsa
             pix = page.get_pixmap(matrix=mat)
             png_data = pix.tobytes("png")
             
@@ -940,9 +1011,7 @@ def register_ui_routes(app):
             "standard_id": teman["standard"],
             "sparad_tema": sparad_tema,
             "tema_forhand": tema_forhand,
-            "huvudman_namn": huvudman_namn,
-            "huvudman_postadress": huvudman_postadress,
-            "huvudman_epost": huvudman_epost,
+            "uppgifter": [{"nyckel": n, "etikett": e, "varde": settings.get(n, "")} for n, _, e in UPPGIFTER],
             "avgift_kopia_kr_per_sida": settings.get("avgift_kopia_kr_per_sida", ""),
             "avgift_fri_sidor": settings.get("avgift_fri_sidor", ""),
             "huvudman_storlek": settings.get("huvudman_storlek", ""),
@@ -960,11 +1029,11 @@ def register_ui_routes(app):
     async def hjalp_page(request: Request, mapp: str, namn: str):
         # Validate mapp
         if mapp not in ALLOWED_MAPPS:
-            raise HTTPException(404, "Not found")
+            raise HTTPException(404, "Sidan finns inte.")
         
         # Validate namn
         if not re.match(r'^[a-z0-9_]+$', namn):
-            raise HTTPException(404, "Not found")
+            raise HTTPException(404, "Sidan finns inte.")
         
         # Determine file path
         if mapp == "onboarding":
@@ -973,7 +1042,7 @@ def register_ui_routes(app):
             full_path = os.path.join(CONTENT_DIR, mapp, f"{namn}.md")
         
         if not os.path.exists(full_path):
-            raise HTTPException(404, "Not found")
+            raise HTTPException(404, "Sidan finns inte.")
         
         # Require login except for externa
         user = None
@@ -982,6 +1051,9 @@ def register_ui_routes(app):
         
         with open(full_path, 'r') as fh:
             md_content = fh.read()
+        # Mallarnas huvud (id, kategori, variabler …) före första "---" är data, inte text.
+        if re.match(r"[a-z_]+: ", md_content) and "\n---\n" in md_content:
+            md_content = md_content.split("\n---\n", 1)[1].lstrip()
         
         # Get heading
         heading = namn
@@ -991,7 +1063,7 @@ def register_ui_routes(app):
                 break
         
         # Rubriken visas som sidans enda h1; ta bort den ur brödtexten.
-        html_content = render_markdown(re.sub(r"(?m)\A\s*# .*\n", "", md_content, count=1))
+        html_content = fyll_uppgifter(render_markdown(re.sub(r"(?m)\A\s*# .*\n", "", md_content, count=1)))
 
         html = render_template("hjalp_sida.html", {
             "active": "hjalp",

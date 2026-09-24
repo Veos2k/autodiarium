@@ -37,9 +37,9 @@ Från 2028-07-01 gäller en ny lydelse av 23 kap. 2 §. Förskoleklassen står d
 Tystnadsplikten enligt 23 kap. 1 § och 2–5 a §§ går före meddelarfriheten. Det betyder att en anställd inte får lämna sådana uppgifter till en journalist. Det gäller dock inte uppgifter i ett ärende om tillrättaförande av en elev eller om att skilja en elev från vidare studier. Se [Meddelarskydd](/wiki/osl-13).
 
 ## Hur systemet hjälper till
-- AI:n föreslår en sekretessmarkering med lagrum när en handling kommer in. Markeringen ersätter inte prövningen (R12).
-- Vid en begäran prövar vi varje uppgift för sig. Det som inte är sekretess lämnas ut (R9). Maskningen har alltid ett lagrum per ruta.
-- Ett delvis avslag ger ett skriftligt beslut med lagrum och besvärshänvisning (R10).
+- AI:n föreslår en sekretessmarkering med lagrum när en handling kommer in. Markeringen ersätter inte prövningen.
+- Vid en begäran prövar vi varje uppgift för sig. Det som inte är sekretess lämnas ut. Maskningen har alltid ett lagrum per ruta.
+- Ett delvis avslag ger ett skriftligt beslut med lagrum och besvärshänvisning.
 
 ## Vanliga frågor
 **Får vi lämna ut namnet på en elev?**

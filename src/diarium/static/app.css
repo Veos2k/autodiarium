@@ -261,3 +261,33 @@ button.tagg-ta-bort:hover { border-color: var(--danger); color: var(--danger); }
 .epost-text { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 1rem; padding-top: 1rem;
               border-top: 1px solid var(--border); }
 table.traffar td:nth-child(3) { min-width: 16rem; }
+
+/* Visuell genomgång 2 */
+table.traffar .tagg, table.traffar .badge { white-space: normal; }
+table.traffar td:nth-child(7) { min-width: 9rem; }
+.sidvisning > summary { cursor: pointer; font-weight: 600; margin: .75rem 0 .25rem; }
+.begaran .sidor { grid-template-columns: 1fr; max-width: 800px; }
+.lucka { background: color-mix(in srgb, var(--warn) 12%, var(--surface)); border: 1px dashed var(--warn);
+         border-radius: 4px; padding: 0 .3rem; font-size: .9em; }
+.prosa:has(table) { max-width: 64rem; }
+.prosa table { display: block; overflow-x: auto; max-width: 100%; }
+.filval { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
+.filval-input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+.filval-input:focus-visible + .filval-knapp { outline: 3px solid var(--primary); outline-offset: 2px; }
+.filval-knapp { cursor: pointer; margin: 0; }
+.filval-namn { color: var(--muted); font-size: .9rem; overflow-wrap: anywhere; }
+.knapprad + .fel, .fel + .knapprad { margin-top: .5rem; }
+main { padding-bottom: 5rem; }
+@media (max-width: 640px) {
+  .topp-inre { flex-wrap: wrap; row-gap: .25rem; }
+  .nav { order: 3; flex: 1 0 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .nav a { white-space: nowrap; padding: .4rem .65rem; }
+  .nav a.loggut { margin-left: 0; }
+  .anvandare { margin-left: auto; }
+  main table:not(.fakta) { display: block; overflow-x: auto; }
+  table.fakta, table.fakta tbody, table.fakta tr, table.fakta th, table.fakta td { display: block; width: auto; }
+  table.fakta th { border-bottom: 0; padding-bottom: 0; }
+  table.fakta.redigera input[type=text], table.fakta.redigera select { max-width: 100%; }
+  .chatt > summary { padding: .55rem .8rem; font-size: .9rem; }
+  h1 { font-size: 1.6rem; }
+}

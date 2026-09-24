@@ -27,7 +27,7 @@ Det gäller inte verkställande direktör, vice verkställande direktör, styrel
 **Vad det betyder för oss:** Meddelarskyddet har gränser. Vissa tystnadsplikter går före, till exempel den för elevhälsan i 23 kap. Se [Sekretess i skolan](/wiki/osl-23#p8).
 
 ## Hur systemet hjälper till
-- Loggarna kan inte användas för att leta efter en källa. Beslutsfattaren kan inte söka i läsloggar per anställd (R13).
+- Loggarna kan inte användas för att leta efter en källa. Beslutsfattaren kan inte söka i läsloggar per anställd.
 - Bara revisorn kan exportera och kontrollera loggen.
 
 ## Vanliga frågor

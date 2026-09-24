@@ -4,10 +4,10 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}Diarium{% endblock %}</title>
-    <link rel="stylesheet" href="/static/app.css?v=16">
+    <link rel="stylesheet" href="/static/app.css?v=18">
     <link rel="stylesheet" href="/tema.css{% if tema_forhand %}?tema={{ tema_forhand }}{% endif %}">
     <script src="/static/htmx.min.js"></script>
-    <script src="/static/app.js?v=1" defer></script>
+    <script src="/static/app.js?v=2" defer></script>
 </head>
 <body>
     <a class="hoppa" href="#innehall">Hoppa till innehållet</a>
@@ -74,9 +74,17 @@ document.body.addEventListener('htmx:afterRequest', e => {
     if (x.status > 0 && x.status < 400) { if (!x.getResponseHeader('HX-Redirect')) location.reload(); return; }
     let text = x.status === 0 ? 'Ingen kontakt med servern, eller filen gick inte att läsa. Försök igen.' : 'Något gick fel (' + x.status + ').';
     try { const d = JSON.parse(x.responseText).detail; if (d) text = typeof d === 'string' ? d : JSON.stringify(d); } catch (_) {}
-    let ruta = el.querySelector(':scope > .fel');
-    if (!ruta) { ruta = document.createElement('p'); ruta.className = 'fel'; ruta.setAttribute('role', 'alert'); el.prepend(ruta); }
+    // En knapp kan inte innehålla felrutan: lägg den före knappraden (eller först i tabellcellen).
+    const rad = el.matches('button, a, input') ? (el.closest('.knapprad') || el) : null;
+    const inuti = !rad || rad.tagName === 'TD';
+    const bas = inuti ? (rad || el) : rad;
+    let ruta = inuti ? bas.querySelector(':scope > .fel') : (bas.previousElementSibling?.matches('.fel') ? bas.previousElementSibling : null);
+    if (!ruta) {
+        ruta = document.createElement('p'); ruta.className = 'fel'; ruta.setAttribute('role', 'alert');
+        inuti ? bas.prepend(ruta) : bas.before(ruta);
+    }
     ruta.textContent = text;
+    ruta.scrollIntoView({block: 'nearest'});
 });
 // Hjälpchatten. Samtalet finns bara i fliken (sessionStorage) och sparas aldrig på servern.
 (() => {

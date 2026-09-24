@@ -163,7 +163,7 @@ def get_user(request):
     auth = request.headers.get("authorization", "")
     token = auth[7:] if auth.startswith("Bearer ") else request.cookies.get("token")
     if not token:
-        raise HTTPException(401, "missing or invalid token")
+        raise HTTPException(401, "Du är inte inloggad.")
 
     conn = get_db()
     try:
@@ -173,7 +173,7 @@ def get_user(request):
             (token_hash,)
         ).fetchone()
         if not row:
-            raise HTTPException(401, "invalid token")
+            raise HTTPException(401, "Inloggningen gäller inte längre. Logga in igen.")
         return dict(row)
     finally:
         conn.close()
@@ -194,8 +194,8 @@ async def installningar_uppgifter_post(request: Request):
     conn = get_db()
     try:
         with conn:
-            for key in ("huvudman_namn", "huvudman_postadress", "huvudman_epost",
-                        "avgift_kopia_kr_per_sida", "avgift_fri_sidor"):
+            from .ui import UPPGIFTER
+            for key in [n for n, _, _ in UPPGIFTER] + ["avgift_kopia_kr_per_sida", "avgift_fri_sidor"]:
                 if key not in body:
                     continue
                 val = str(body[key]).strip().replace(",", ".") if key.startswith("avgift") else str(body[key]).strip()
@@ -230,7 +230,7 @@ def check_step_up(request, user):
     """Step-up via headern X-Step-Up (API-klienter)."""
     h = request.headers.get("x-step-up", "")
     if not check_step_up_token(user, h[7:] if h.startswith("Bearer ") else h):
-        raise HTTPException(403, "invalid step-up")
+        raise HTTPException(403, "Fel inloggningskod. Försök igen.")
     return True
 
 
@@ -334,7 +334,7 @@ async def sok_endpoint(request: Request):
     user = require_role(request, "ADMIN", "BESLUTSFATTARE")
     q = request.query_params.get("q", "")
     if not q:
-        raise HTTPException(400, "q required")
+        raise HTTPException(400, "Skriv något att söka på.")
 
     from .service import sok
     conn = get_db()

@@ -26,4 +26,4 @@ Registret ska visa datum, diarienummer, avsändare eller mottagare, och i korthe
 ## 5 kap. 5 § – sekretessmarkering {#p5}
 Om det kan antas att en uppgift inte får lämnas ut, får vi markera det i handlingen eller i systemet. Markeringen ska visa sekretessbestämmelsen, datum och vem som gjorde den.
 
-**Viktigt:** markeringen är ingen sekretessprövning. Varje gång någon begär handlingen ska den prövas på nytt (R12).
+**Viktigt:** markeringen är ingen sekretessprövning. Varje gång någon begär handlingen ska den prövas på nytt.

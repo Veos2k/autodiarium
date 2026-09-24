@@ -21,7 +21,7 @@ relaterade: ["osl-23", "osl-21"]
 **Vad det betyder för oss:** Det är ett omvänt skaderekvisit. Sekretess är huvudregeln. Sekretessen gäller i högst sjuttio år.
 
 ## Journaler hör inte hemma i diariet
-Skolsköterskans och skolläkarens journaler förs i ett eget journalsystem, enligt patientdatalagen [kontrollera]. Diariet ska inte innehålla journalanteckningar (R16). Kommer en sådan handling in till diariet: markera den med `OSL 25:1` och kontakta elevhälsan.
+Skolsköterskans och skolläkarens journaler förs i ett eget journalsystem, enligt patientdatalagen [kontrollera]. Diariet ska inte innehålla journalanteckningar. Kommer en sådan handling in till diariet: markera den med `OSL 25:1` och kontakta elevhälsan.
 
 ## Hur systemet hjälper till
 - AI:n väljer `OSL 25:1` när en handling rör skolsköterska eller skolläkare.

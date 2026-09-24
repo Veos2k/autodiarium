@@ -4,7 +4,7 @@ variabler: ["namn", "galler_fran", "galler_till", "aterkallas_av", "ort", "datum
 nar_anvands: När någon utses till registrator.
 ---
 
-# Förordnande och uppdragsbeskrivning: Registrator (ADMIN)
+# Förordnande och uppdragsbeskrivning: Registrator
 
 > Mall. Granskas av jurist innan den används första gången.
 

@@ -18,12 +18,12 @@ Vi använder AI för att klassa handlingar och föreslå text och maskning. AI-f
 ## Artikel 4 – AI-kunnighet {#a4}
 Den som använder AI-system ska se till att personalen som arbetar med dem har tillräcklig AI-kunnighet, med hänsyn till deras kunskaper och sammanhanget där systemet används.
 
-**För oss:** alla som arbetar i diariet ska gå igenom introduktionen i hjälpen innan de börjar (R15). Rutinen står i handboken. Artikeln gäller sedan 2025-02-02 (artikel 113).
+**För oss:** alla som arbetar i diariet ska gå igenom introduktionen i hjälpen innan de börjar. Rutinen står i handboken. Artikeln gäller sedan 2025-02-02 (artikel 113).
 
 ## Artikel 50 – öppenhet {#a50}
 Den som använder AI för att skapa text som publiceras för att informera allmänheten ska tala om att texten är AI-genererad. Det gäller inte om texten har granskats av en människa och någon har det redaktionella ansvaret.
 
-**I systemet:** AI:ns text märks "AI-utkast" tills en människa har granskat och skickat den (R15). Inget AI-utkast går ut automatiskt.
+**I systemet:** AI:ns text märks "AI-utkast" tills en människa har granskat och skickat den. Inget AI-utkast går ut automatiskt.
 
 ## Högrisk? Bilaga III punkt 3
 Bilaga III punkt 3 räknar upp AI-system inom utbildning som har hög risk: system för antagning, bedömning av läranderesultat, bedömning av utbildningsnivå och övervakning vid prov. Ett diariesystem finns inte med i uppräkningen. [kontrollera bedömningen med jurist]

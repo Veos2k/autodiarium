@@ -4,7 +4,7 @@ variabler: ["namn", "galler_fran", "galler_till", "aterkallas_av", "ort", "datum
 nar_anvands: När någon utses till revisor och dataskyddsombud.
 ---
 
-# Förordnande och uppdragsbeskrivning: Revisor och dataskyddsombud (REVISOR)
+# Förordnande och uppdragsbeskrivning: Revisor och dataskyddsombud
 
 > Mall. Granskas av jurist innan den används första gången.
 

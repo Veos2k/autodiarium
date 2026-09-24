@@ -21,7 +21,7 @@
     <tr>
         <td><input type="checkbox" name="handling_ids" value="{{ h.id }}" class="granska-check" aria-label="Välj {{ h.beskrivning or h.filnamn or ('handling ' ~ h.id) }}"></td>
         <td class="nowrap">{{ (h.inkom_at or h.upprattad_at or "") | datum }}</td>
-        <td>{{ h.avsandare or "" }}</td>
+        <td>{{ h.avsandare | kort_adress }}</td>
         <td><a href="/handlingar/{{ h.id }}">{% if h.beskrivning %}{{ h.beskrivning }}{% else %}{{ h.filnamn or ("Handling " ~ h.id) }} <span class="badge">inget AI-förslag ännu</span>{% endif %}</a></td>
         <td>{% for l in h.sekretess_lagrum | fran_json %}<span class="badge badge-varning" title="AI:ns förslag – inte ett beslut">{{ l }}</span> {% else %}–{% endfor %}</td>
     </tr>
@@ -53,7 +53,7 @@
     {% for t in taggforslag %}
     <tr>
         <td><strong>{{ t.namn }}</strong></td>
-        <td>{{ t.facett }}</td>
+        <td>{{ FACETT_NAMN.get(t.facett, t.facett) }}</td>
         <td>{{ t.beskrivning or "" }}</td>
         <td class="knapprad">
             <button type="button" hx-post="/api/taggar/{{ t.id }}/godkann" hx-disabled-elt="this">Godkänn</button>

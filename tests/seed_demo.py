@@ -47,7 +47,7 @@ HANDLINGAR = [
      ["lokaler", "arbetsmiljo", "endast-for-kannedom", "via-e-post"]),
     ("Lina Berg <lina.b@example.se>", "Klagomål på skolskjutsen",
      "Bussen har kommit 20 minuter för sent fyra gånger denna månad. Barnen står ute i kylan.",
-     "9.9", "Klagomål – skolskjuts", [], ["avsandare"],
+     "9.9", "Klagomål – skolskjuts", [], [],
      ["klagomal", "skolskjuts", "vardnadshavare", "svar-kravs", "via-e-post"]),
     ("Kommunen, socialtjänsten <soc@kommunen.example>", "Begäran om uppgifter",
      "Socialtjänsten utreder ett ärende och begär uppgifter om en elevs närvaro och skolsituation.",
@@ -107,6 +107,13 @@ def seed(katalog):
     init_db(conn)
     for nyckel, varde in (("huvudman_namn", "Exempelskolan AB"), ("huvudman_postadress", "Box 123, 123 45 Exempelstad"),
                           ("huvudman_epost", "registrator@skolan.example"),
+                          ("huvudman_orgnr", "556000-0000"), ("huvudman_telefon", "08-123 45 00"),
+                          ("huvudman_besoksadress", "Skolvägen 1, Exempelstad"),
+                          ("huvudman_oppettider", "vardagar 9–12 och 13–16"),
+                          ("huvudman_dso", "Dataskyddsombudet, dso@skolan.example"),
+                          ("huvudman_kommuner", "Exempelstad och Grannby kommun"),
+                          ("huvudman_enheter", "Förskolan Solen, Exempelskolan F–9"),
+                          ("huvudman_storlek", "STOR"),
                           ("kontaktperson", "registratorn Rita Registrator, registrator@skolan.example")):
         conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES (?, ?)", (nyckel, varde))
     conn.commit()

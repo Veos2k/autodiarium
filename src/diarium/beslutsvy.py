@@ -45,7 +45,7 @@ def _sidor(store, fil, rutor):
 def beslut_data(conn, store):
     ut = []
     for b in conn.execute(
-            "SELECT b.id, b.status, a.typ, b.mottagen_at, b.tidsmal_at, b.begaran_text FROM begaran b "
+            "SELECT b.id, b.status, a.typ, a.arende_nr, b.arende_id, b.mottagen_at, b.tidsmal_at, b.begaran_text FROM begaran b "
             "LEFT JOIN arende a ON a.id = b.arende_id "
             "WHERE b.status IN ('NY', 'FORSLAG_KLART') ORDER BY b.tidsmal_at"):
         b = dict(b)

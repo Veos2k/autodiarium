@@ -8,7 +8,7 @@
 {% endif %}
 {% for b in begaraner %}
 <section class="begaran" aria-labelledby="b{{ b.id }}">
-    <h2 id="b{{ b.id }}">Begäran {{ b.id }} – {{ koder.get(b.typ, b.typ) }}</h2>
+    <h2 id="b{{ b.id }}">{% if b.arende_nr %}<a href="/arenden/{{ b.arende_id }}">{{ b.arende_nr }}</a>{% else %}Begäran {{ b.id }}{% endif %} – {{ koder.get(b.typ, b.typ) }}</h2>
     <p><span class="status">{{ koder.get(b.status, b.status) }}</span>
        Mottagen {{ b.mottagen_at | datum }}. Tidsmål {{ b.tidsmal_at | datum }}.</p>
     <blockquote class="kort">{{ b.begaran_text }}</blockquote>
@@ -25,10 +25,12 @@
             {% if h.motivering %}<p>{{ h.motivering }}</p>{% endif %}
         </div>
         {% if h.sidor %}
+        <details class="sidvisning"{% if h.rutor %} open{% endif %}>
+            <summary>{% if h.rutor %}Föreslagen maskning ({{ h.rutor | length }} {{ "ruta" if h.rutor | length == 1 else "rutor" }}){% else %}Visa handlingen ({{ h.sidor | length }} {{ "sida" if h.sidor | length == 1 else "sidor" }}){% endif %}</summary>
         <div class="sidor">
             {% for s in h.sidor %}
             <figure class="sidram">
-                <img class="sida" src="/filer/{{ h.fil_id }}/sida/{{ s.nr }}.png" alt="Sida {{ s.nr }} av {{ h.beskrivning }}">
+                <img class="sida" src="/filer/{{ h.fil_id }}/sida/{{ s.nr }}.png" alt="Sida {{ s.nr }} av {{ h.beskrivning }}" loading="lazy">
                 {% for r in s.rutor %}
                 <div class="maskruta" data-lagrum="{{ r.lagrum }}" title="Föreslagen maskning: {{ r.lagrum }}"
                      style="left:{{ r.left }}%;top:{{ r.top }}%;width:{{ r.width }}%;height:{{ r.height }}%">{{ r.lagrum }}</div>
@@ -36,6 +38,7 @@
             </figure>
             {% endfor %}
         </div>
+        </details>
         {% elif h.fil_id %}
         <p><a href="/filer/{{ h.fil_id }}">Öppna filen</a></p>
         {% endif %}
@@ -66,8 +69,9 @@
         <fieldset>
             <legend>Kontrollera innan du beslutar</legend>
             <label><input type="checkbox" name="andra_system" value="1"> Jag har sökt i andra system (e-post, lärplattform, papper).</label>
-            <label><input type="checkbox" name="lagrum_varje_ruta" value="1"> Varje maskning har rätt lagrum.</label>
-            <label><input type="checkbox" name="resten_lamnas_ut" value="1"> Allt som inte maskas kan lämnas ut.</label>
+            {% if b.rutor %}<label><input type="checkbox" name="lagrum_varje_ruta" value="1"> Varje maskning har rätt lagrum.</label>
+            {% else %}<input type="hidden" name="lagrum_varje_ruta" value="1">{% endif %}
+            <label><input type="checkbox" name="resten_lamnas_ut" value="1"> {% if b.rutor %}Allt som inte maskas kan lämnas ut.{% else %}Jag har läst handlingarna och prövat om något omfattas av sekretess.{% endif %}</label>
         </fieldset>
         <div class="form-row">
             <label for="motivering{{ b.id }}">Motivering (visas i beslutet)</label>

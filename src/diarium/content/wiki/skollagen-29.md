@@ -24,7 +24,7 @@ Blir en huvudman större, gäller inte registreringskravet i 5 kap. 1 § OSL ell
 ## 29 kap. 16 a § – rimlig tid {#p16a}
 En begäran ska behandlas inom rimlig tid, med hänsyn till vad begäran omfattar, verksamhetens storlek och organisation och andra särskilda omständigheter.
 
-**I systemet:** varje begäran får ett tidsmål. Du får en påminnelse vid halva tiden och när tiden har gått ut (R4).
+**I systemet:** varje begäran får ett tidsmål. Du får en påminnelse vid halva tiden och när tiden har gått ut.
 
 ## 29 kap. 16 b § – läsa på plats utan avgift, kopia mot avgift {#p16b}
 - Den som begär en allmän handling som får lämnas ut har rätt att läsa den på plats utan avgift.
@@ -32,15 +32,15 @@ En begäran ska behandlas inom rimlig tid, med hänsyn till vad begäran omfatta
 - Vi behöver inte visa handlingen på plats om det möter svårigheter.
 - Den som vill har rätt att få en kopia mot en fastställd avgift, eller få den elektroniskt när det är lämpligt.
 
-**I systemet:** att läsa på plats kostar alltid 0 kr. Avgiften för kopior står i inställningarna (R5).
+**I systemet:** att läsa på plats kostar alltid 0 kr. Avgiften för kopior står i inställningarna.
 
 ## 29 kap. 16 c § – vi får inte fråga vem du är {#p16c}
 Vi får inte ta reda på vem sökanden är eller varför hen vill ha handlingen, mer än vad som behövs för att pröva om handlingen kan lämnas ut. Vi får fråga efter kontaktuppgifter om vi ska skicka handlingen.
 
-**I systemet:** sökandens kontaktuppgifter är frivilliga. En anonym begäran kan gå hela vägen till utlämnande (R6).
+**I systemet:** sökandens kontaktuppgifter är frivilliga. En anonym begäran kan gå hela vägen till utlämnande.
 
 ## 29 kap. 16 d § – sammanställningar {#p16d}
-En sammanställning ur en databas räknas inte som förvarad hos oss. Vi behöver alltså inte göra nya sammanställningar för att svara på en begäran (R7).
+En sammanställning ur en databas räknas inte som förvarad hos oss. Vi behöver alltså inte göra nya sammanställningar för att svara på en begäran.
 
 ## 29 kap. 16 e § – beskrivning och ordning {#p16e}
 Vi ska ha en beskrivning av:
@@ -54,7 +54,7 @@ Registreringsreglerna i 5 kap. 1 och 2 §§ OSL gäller inte. I stället ska all
 ## 29 kap. 16 f § – bevara i minst sju år {#p16f}
 Allmänna handlingar ska bevaras och vårdas i minst sju år. De får gallras tidigare i samma utsträckning som för motsvarande kommunal verksamhet i kommunen där verksamheten bedrivs.
 
-Enligt övergångsbestämmelsen (SFS 2026:716) gäller 16 f § under 2027 och 2028 också för större huvudmän (R8).
+Enligt övergångsbestämmelsen (SFS 2026:716) gäller 16 f § under 2027 och 2028 också för större huvudmän.
 
 ## Vanliga frågor
 **Måste vi diarieföra allt 2027?**

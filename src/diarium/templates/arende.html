@@ -39,9 +39,10 @@
     <caption class="visually-hidden">{% if sok_q %}Träffar{% else %}Senaste handlingarna{% endif %}</caption>
     <thead><tr><th scope="col"><span class="visually-hidden">Välj</span></th><th scope="col">Datum</th><th scope="col">Beskrivning</th><th scope="col">Sekretessmarkering</th></tr></thead>
     <tbody>
+    {% set kopplade = (begaran.handlingar or []) | map(attribute="id") | list %}
     {% for t in traffar %}
     <tr>
-        <td><input type="checkbox" name="handling_ids" value="{{ t.id }}" aria-label="Välj {{ t.beskrivning or ('handling ' ~ t.id) }}"></td>
+        <td>{% if t.id in kopplade %}<input type="checkbox" checked disabled aria-label="{{ t.beskrivning or ('handling ' ~ t.id) }} är redan kopplad"> <small>Kopplad</small>{% else %}<input type="checkbox" name="handling_ids" value="{{ t.id }}" aria-label="Välj {{ t.beskrivning or ('handling ' ~ t.id) }}">{% endif %}</td>
         <td class="nowrap">{{ (t.inkom_at or "") | datum }}</td>
         <td><a href="/handlingar/{{ t.id }}">{{ t.beskrivning or ("Handling " ~ t.id) }}</a></td>
         <td>{% for l in t.sekretess_lagrum | fran_json %}<span class="badge badge-varning">{{ l }}</span> {% else %}–{% endfor %}</td>

@@ -17,7 +17,7 @@ Vi är en **stor** huvudman: vi har fler än 450 elever. Det betyder två period
 
 | Tid | Vad gäller för oss |
 |---|---|
-| Före 2027-01-01 | Handlingarna är inte allmänna handlingar enligt de nya reglerna. Systemet märker dem `FORE_2027`. |
+| Före 2027-01-01 | Handlingarna är inte allmänna handlingar enligt de nya reglerna. Systemet märker dem "Före 2027". |
 | 2027-01-01 – 2028-12-31 | Offentlighetsprincipen gäller. Lättnadsreglerna i 29 kap. 16–16 e §§ skollagen gäller för alla enskilda huvudmän. 16 f § (bevara i minst sju år) gäller också för oss. |
 | Från 2029-01-01 | Tryckfrihetsförordningens 2 kap. gäller fullt ut, liksom registrering enligt 5 kap. 1–2 §§ OSL och arkivlagen. Kommunens arkivmyndighet har tillsyn. |
 

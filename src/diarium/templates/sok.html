@@ -64,7 +64,7 @@
             <td class="nowrap">{{ r.datum | datum }}<br><small>{{ r.riktning_text }}</small></td>
             <td><a href="/handlingar/{{ r.id }}">{{ r.beskrivning or ("Handling " ~ r.id) }}</a>{% if r.fore_2027 %} <span class="badge">före 2027</span>{% endif %}
                 {% if r.utdrag %}<p class="utdrag">{{ r.utdrag }}</p>{% endif %}</td>
-            <td>{% if r.riktning == "UPPRATTAD" %}{{ r.mottagare or "–" }}{% else %}{{ r.avsandare or "–" }}{% endif %}{% if ("mottagare" if r.riktning == "UPPRATTAD" else "avsandare") in r.dolda %} <span class="badge badge-varning" title="Visas inte i det offentliga diariet">dold</span>{% endif %}</td>
+            <td>{% if r.riktning == "UPPRATTAD" %}{{ (r.mottagare | kort_adress) or "–" }}{% else %}{{ (r.avsandare | kort_adress) or "–" }}{% endif %}{% if ("mottagare" if r.riktning == "UPPRATTAD" else "avsandare") in r.dolda %} <span class="badge badge-varning" title="Visas inte i det offentliga diariet">dold</span>{% endif %}</td>
             <td>{% if r.process_kod %}<span title="{{ r.process_namn }}">{{ r.process_kod }}</span>{% else %}–{% endif %}</td>
             <td>{% for l in r.lagrum %}{% set lank = l | lagrum_lank %}{% if lank %}<a class="badge badge-varning" href="{{ lank }}" title="Läs om {{ l }} i lagwikin">{{ l }}</a>{% else %}<span class="badge badge-varning">{{ l }}</span>{% endif %} {% else %}–{% endfor %}</td>
             <td><div class="taggar">{% for t in r.taggar[:4] %}<a class="tagg" href="{{ lank(tagg='', sida='') }}&amp;tagg={{ t.id }}">{{ t.namn }}</a> {% endfor %}{% if r.taggar | length > 4 %}<small>+{{ r.taggar | length - 4 }}</small>{% endif %}</div></td>

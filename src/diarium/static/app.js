@@ -47,3 +47,22 @@
     function alla() { document.querySelectorAll("[data-taggval]").forEach(init); }
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", alla); else alla();
 })();
+
+// Filväljare på svenska. Webbläsarens egen knapp har webbläsarens språk ("Choose File").
+(function () {
+    document.querySelectorAll("input[type=file]").forEach(function (inp) {
+        var knapp = document.createElement("label");
+        knapp.htmlFor = inp.id; knapp.className = "knapp sekundar filval-knapp";
+        knapp.textContent = inp.multiple ? "Välj filer" : "Välj fil";
+        var namn = document.createElement("span");
+        namn.className = "filval-namn"; namn.textContent = "Ingen fil vald";
+        var box = document.createElement("div");
+        box.className = "filval";
+        inp.classList.add("filval-input");
+        inp.after(box); box.append(inp, knapp, namn);
+        inp.addEventListener("change", function () {
+            var n = Array.prototype.map.call(inp.files, function (f) { return f.name; });
+            namn.textContent = n.length ? n.join(", ") : "Ingen fil vald";
+        });
+    });
+})();
