@@ -169,12 +169,13 @@ def datum_filter(iso_str):
 
 def kort_adress(v):
     """"Namn <adress>" visas som bara namnet, med adressen när man håller musen över."""
-    import email.utils
     from markupsafe import Markup, escape
     if not v:
         return v
-    namn, adr = email.utils.parseaddr(v)
-    if namn and adr and "<" in v:
+    # Egen tolkning: parseaddr klarar inte namn med kommatecken utan citattecken ("Kommunen, socialtjänsten <x@y>").
+    m = re.fullmatch(r'\s*"?(.*?)"?\s*<([^<>\s]+@[^<>\s]+)>\s*', v)
+    namn, adr = (m.group(1).strip(), m.group(2)) if m else ("", "")
+    if namn and adr:
         return Markup('<span title="{}">{}</span>').format(adr, namn)
     return escape(v)
 

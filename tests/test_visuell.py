@@ -115,3 +115,19 @@ def test_felrutan_laggs_aldrig_i_en_knapp():
     bas = open(os.path.join(os.path.dirname(__file__), "..", "src", "diarium", "static", "app.js"),
                encoding="utf-8").read()
     assert "el.matches('button, a, input')" in bas and "bas.before(ruta)" in bas
+
+
+def test_kort_adress_klarar_kommatecken_i_namnet():
+    from diarium.ui import kort_adress
+    assert str(kort_adress("Kommunen, socialtjänsten <soc@kommunen.example>")) == \
+        '<span title="soc@kommunen.example">Kommunen, socialtjänsten</span>'
+    assert str(kort_adress('"Lärare, Anna" <anna@skola.example>')).endswith(">Lärare, Anna</span>")
+    assert str(kort_adress("bara@adress.example")) == "bara@adress.example"
+    assert "&lt;script&gt;" in str(kort_adress("<script>x</script> <a@b.se>"))
+
+
+def test_idag_ar_kortlista_pa_mobil():
+    css = open(os.path.join(os.path.dirname(__file__), "..", "src", "diarium", "static", "app.css"), encoding="utf-8").read()
+    assert "table.kortlista" in css
+    idag = open(os.path.join(os.path.dirname(__file__), "..", "src", "diarium", "templates", "idag.html"), encoding="utf-8").read()
+    assert 'class="kortlista"' in idag and "k-rubrik" in idag

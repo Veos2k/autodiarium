@@ -294,3 +294,19 @@ main { padding-bottom: 5rem; }
 tr.inaktiv td { color: var(--muted); }
 details.ny-kod > summary { cursor: pointer; color: var(--primary); font-size: .9rem; }
 details.ny-kod form { display: grid; gap: .35rem; margin-top: .4rem; min-width: 14rem; }
+
+/* Idag på mobil: varje handling som ett kort i stället för en bred tabell */
+@media (max-width: 640px) {
+  main table.kortlista { display: block; overflow: visible; border: 0; }
+  table.kortlista thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  table.kortlista tbody { display: block; }
+  table.kortlista tr { display: grid; grid-template-columns: 2.2rem 1fr auto; column-gap: .4rem; align-items: start;
+    padding: .6rem .2rem; border-bottom: 1px solid var(--border); }
+  table.kortlista td { display: block; padding: 0; border: 0; min-width: 0; }
+  table.kortlista td:first-child { grid-row: 1 / span 3; padding-top: .15rem; }
+  table.kortlista .k-rubrik { grid-column: 2 / span 2; grid-row: 1; font-weight: 600; }
+  table.kortlista .k-fran { grid-column: 2; grid-row: 2; color: var(--muted); font-size: .9rem; overflow-wrap: anywhere; }
+  table.kortlista .k-datum { grid-column: 3; grid-row: 2; color: var(--muted); font-size: .9rem; }
+  table.kortlista .k-sekr { grid-column: 2 / span 2; grid-row: 3; }
+  table.kortlista .k-sekr:empty, table.kortlista .k-sekr:not(:has(.badge)) { display: none; }
+}
