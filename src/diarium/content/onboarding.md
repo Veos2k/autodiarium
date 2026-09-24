@@ -14,7 +14,7 @@ Den här introduktionen tar ungefär en timme. Gör den första dagen du ska arb
 ## Första inloggningen
 Du får en personlig inloggningskod av administratören. Koden är din och får aldrig delas eller skickas i mejl. Gå till startsidan, klistra in koden och logga in. Senare byts koden mot inloggning med passkey. Om du tror att någon annan känner till din kod: säg till administratören direkt, så spärras den.
 
-Du loggas ut automatiskt efter två timmar utan aktivitet, och alltid efter tolv timmar. Logga ut själv när du lämnar datorn. Efter fem felaktiga koder i rad spärras inloggningen från datorn i 15 minuter.
+Du loggas ut automatiskt efter två timmar utan aktivitet, och alltid efter tolv timmar. Logga ut själv när du lämnar datorn. Efter tio felaktiga koder inom 15 minuter spärras inloggningen från er adress i 15 minuter. Datorerna på skolans nät delar ofta adress, så spärren kan gälla fler än dig.
 
 ## De tre vyerna (30 minuter)
 1. **Idag (10 minuter):** listan med AI-förslag som ska granskas och öppna begäran med tidsmål. Öppna tre handlingar och jämför AI-stödets beskrivning med själva handlingen.

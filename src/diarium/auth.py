@@ -12,7 +12,7 @@ from datetime import datetime, timedelta, timezone
 
 INAKTIV_MINUTER = 120          # utloggning efter två timmar utan aktivitet
 MAX_TIMMAR = 12                # ny inloggning varje arbetsdag
-FORSOK = 5                     # misslyckade försök …
+FORSOK = 10                    # misslyckade försök … (flera på skolans nät delar ofta samma adress)
 FONSTER_S = 15 * 60            # … inom 15 minuter ger spärr
 SPARR_S = 15 * 60
 

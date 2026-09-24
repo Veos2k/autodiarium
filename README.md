@@ -25,6 +25,8 @@ DIARIUM_MCP_TOKEN=<token> uv run diarium-agent        # AI support (optional)
 ```
 
 Put a TLS-terminating reverse proxy in front of the web server and set `DIARIUM_HTTPS=1`.
+Start uvicorn with `--proxy-headers --forwarded-allow-ips=<proxy address>`. Otherwise every user seems to come
+from the proxy, and the login lockout (10 failures in 15 minutes per address) would lock everyone out.
 
 ## Operations
 
@@ -51,7 +53,7 @@ Never copy the database file directly while the server runs. Encrypt backups bef
 
 - Roles: registrator (`ADMIN`), beslutsfattare, revisor. The AI has no role in the web UI; it only
   uses the MCP tools, and it can never decide or release anything.
-- Server-side sessions (idle 2 h, max 12 h). 5 failed logins lock the IP for 15 minutes.
+- Server-side sessions (idle 2 h, max 12 h). 10 failed logins in 15 minutes lock that address for 15 minutes.
   The registrator can deactivate users and set new login codes; both log the user out at once.
 - CSRF token on every change, CSP without inline scripts, `nosniff`, `frame-ancestors 'none'`.
 - Files from senders are never shown as HTML or SVG: they are downloaded, sandboxed.

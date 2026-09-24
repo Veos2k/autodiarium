@@ -49,7 +49,8 @@ def test_session_gar_ut_efter_inaktivitet(env):
 
 def test_manga_felaktiga_koder_ger_sparr(env):
     client, db = env
-    for _ in range(5):
+    from diarium.auth import FORSOK
+    for _ in range(FORSOK):
         r = client.post("/inlogg", data={"token": "fel-kod-123"}, follow_redirects=False)
         assert r.status_code == 401
     r = client.post("/inlogg", data={"token": KOD["ADMIN"][1]}, follow_redirects=False)
