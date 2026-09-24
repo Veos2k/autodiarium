@@ -10,6 +10,8 @@ Den här handboken är för dig som har rollen ADMIN. Du ser till att allt som k
 5. Beslut om att lämna ut eller inte lämna ut fattas av en beslutsfattare, aldrig av dig i den rollen och aldrig av AI-stödet.
 
 ## Daglig rutin
+
+![Sidan Idag med listan Att granska och knappen Godkänn markerade](/static/hjalp/admin_idag.png)
 Börja dagen i vyn **Idag**.
 - **Att granska:** listan med AI-förslag. Läs beskrivningen och kontrollera att den inte innehåller namn, hälsouppgifter eller händelsedetaljer. Markera de som är rätt och klicka **Godkänn markerade**.
 - **Begäran:** alla öppna begäran om allmän handling med tidsmål. Ta de äldsta först.
@@ -18,6 +20,8 @@ Börja dagen i vyn **Idag**.
 Massgranskning är tillåten för enkla handlingar, till exempel fakturor och kallelser. Granska handlingar med sekretessförslag eller larm en och en.
 
 ## Granska AI:ns förslag
+
+![En handling med AI:ns förslag: beskrivning, sekretess med länk till lagrummet, taggar och formuläret Rätta](/static/hjalp/admin_handling.png)
 Kontrollera:
 - **Beskrivningen** följer mönstret i beskrivningsmallarna och avslöjar ingen sekretessbelagd uppgift.
 - **Allmän eller inte:** utkast, privata meddelanden och handlingar från före 2027 är inte allmänna.
@@ -54,6 +58,8 @@ Roller: ADMIN, BESLUTSFATTARE och REVISOR. En beslutsfattare måste ha en hänvi
 I dag skapas användare via `POST /api/anvandare`.
 
 ## Inställningar
+
+![Sidan Inställningar med val av tema](/static/hjalp/admin_installningar.png)
 Inställningar ändras via `PUT /api/installningar`. Varje ändring loggas.
 - `huvudman_storlek`: STOR för oss. Styr vilka regler som gäller. Ändra bara efter beslut av styrelsen.
 - Avgifter för kopior ska ligga här, inte i texter eller mallar.
@@ -83,3 +89,20 @@ Säkerhetskopior är inte allmänna handlingar (2 kap. 13 § TF), men de omfatta
 ## Vad AI-stödet får och inte får göra
 AI-stödet **får** föreslå beskrivning, klassning, taggar, lagrum och svar, och skicka larm.
 AI-stödet **får inte** fatta beslut, lämna ut handlingar, gallra, ändra granskade uppgifter, fråga efter sökandes identitet eller skicka något till en sökande utan att en människa har godkänt det.
+
+## Lagwikin och hjälpchatten
+I menyn finns **Lagwiki**. Där finns korta förklaringar av de lagar vi arbetar efter, med länk till lagtexten. Du kan söka i wikin. Varje lagrum i diariet är en länk till rätt paragraf i wikin.
+
+![Wikisidan om sekretess i skolan, med förklaring av 23 kap. 2 § OSL](/static/hjalp/wiki_sida.png)
+
+Nere till höger finns **Fråga AI-handläggaren**. Där kan du ställa frågor om reglerna och om hur Diariet fungerar. AI:n kan också söka bland diariets uppgifter, till exempel diarienummer och beskrivning, men inte i filerna.
+
+![Hjälpchatten med en fråga och ett svar med länk till lagwikin](/static/hjalp/chatt.png)
+
+Tänk på det här:
+- Svaret kommer från en AI och kan vara fel. Läs alltid källan som svaret länkar till.
+- AI:n kan bara läsa. Den kan inte ändra något, och den fattar inga beslut.
+- Skriv inga namn eller personnummer i frågan.
+- Frågan och svaret sparas inte på servern, bara i din webbläsare tills du stänger fliken. Loggen visar bara att du har använt chatten.
+- AI:n hjälper aldrig till att ta reda på vem som har begärt en handling eller vem som har lämnat uppgifter till medier.
+- Om AI:n inte svarar, läs i lagwikin eller i hjälpen.

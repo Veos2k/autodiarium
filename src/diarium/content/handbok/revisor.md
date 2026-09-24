@@ -3,6 +3,8 @@
 Den här handboken är för dig som har rollen REVISOR. Du granskar att systemet används rätt och att personuppgifter behandlas lagligt. Du kan läsa loggen men inte ändra något.
 
 ## Vad loggen innehåller
+
+![Startsidan för revisorn med länkarna Verifiera logg, Exportera logg och Hjälp](/static/hjalp/revisor_start.png)
 Varje händelse i systemet loggas: vem eller vad som gjorde något (människa, AI-stödet eller systemet), vad som ändrades, före och efter, och när. Det gäller också varje anrop som AI-stödet gör till systemet.
 
 Loggen går inte att ändra eller radera. Varje rad innehåller en kontrollsumma (hash) som bygger på föregående rad. Om någon ändrar en gammal rad går kedjan sönder, och det syns vid verifiering.
@@ -36,3 +38,20 @@ Allmänna handlingar får inte raderas bara för att någon begär radering enli
 
 ## Rapportera
 Skriv en kort rapport efter varje granskning: vad du kontrollerade, vad du hittade och vad som behöver åtgärdas. Rapporten diarieförs.
+
+## Lagwikin och hjälpchatten
+I menyn finns **Lagwiki**. Där finns korta förklaringar av de lagar vi arbetar efter, med länk till lagtexten. Du kan söka i wikin. Varje lagrum i diariet är en länk till rätt paragraf i wikin.
+
+![Wikisidan om sekretess i skolan, med förklaring av 23 kap. 2 § OSL](/static/hjalp/wiki_sida.png)
+
+Nere till höger finns **Fråga AI-handläggaren**. Där kan du ställa frågor om reglerna och om hur Diariet fungerar. AI:n kan inte söka i diariet åt dig.
+
+![Hjälpchatten med en fråga och ett svar med länk till lagwikin](/static/hjalp/chatt.png)
+
+Tänk på det här:
+- Svaret kommer från en AI och kan vara fel. Läs alltid källan som svaret länkar till.
+- AI:n kan bara läsa. Den kan inte ändra något, och den fattar inga beslut.
+- Skriv inga namn eller personnummer i frågan.
+- Frågan och svaret sparas inte på servern, bara i din webbläsare tills du stänger fliken. Loggen visar bara att du har använt chatten.
+- AI:n hjälper aldrig till att ta reda på vem som har begärt en handling eller vem som har lämnat uppgifter till medier.
+- Om AI:n inte svarar, läs i lagwikin eller i hjälpen.

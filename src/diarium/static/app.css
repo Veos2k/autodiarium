@@ -178,3 +178,11 @@ main h2[id], main h3[id] { scroll-margin-top: 5rem; }
 .chatt-knappar { display: flex; gap: .5rem; flex-wrap: wrap; }
 main.container { padding-bottom: 5rem; }
 @media print { .chatt { display: none; } }
+
+/* Skärmbilder i hjälpen */
+main img:not(.sida) { max-width: 100%; height: auto; border: 1px solid var(--border); border-radius: var(--radie); box-shadow: var(--skugga); margin: .5rem 0 1rem; }
+
+/* Felruta på inloggningssidan */
+.inlogg .fel { background: color-mix(in srgb, var(--danger) 10%, var(--surface)); border: 1px solid var(--danger);
+  border-left-width: 4px; border-radius: var(--radie); padding: .7rem 1rem; font-weight: 500; color: var(--text); }
+.inlogg .fel::before { content: "Inloggningen misslyckades"; display: block; font-weight: 700; color: var(--danger); margin-bottom: .2rem; }

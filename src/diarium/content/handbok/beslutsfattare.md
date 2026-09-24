@@ -26,12 +26,16 @@ Det som inte omfattas av sekretess ska lämnas ut. Maska hellre en rad än en he
 Du får fråga efter sökandens identitet eller syfte bara om det behövs för att pröva om handlingen kan lämnas ut (29 kap. 16 c § skollagen, från 2029 2 kap. 18 § TF). Sökanden behöver inte svara, men kan då få avslag om prövningen inte går att göra. Använd mallen `fraga_frivillig_for_provning`. Berättar sökanden något självmant får du ta hänsyn till det.
 
 ## Maskning i Beslut-vyn
+
+![Beslut-vyn med en begäran, AI:ns bedömning och en föreslagen maskningsruta på sidan](/static/hjalp/bf_beslut.png)
 1. Öppna **Beslut**. Du ser begäran, handlingarna och AI-stödets maskningsförslag.
 2. Varje förslag visar sida och lagrum. Ta bort förslag som inte behövs. Ett förslag är inte ett beslut.
 3. Varje maskerad ruta måste ha ett lagrum. Utan lagrum kan du inte fatta beslut.
 4. Kontrollera den maskerade versionen: texten under maskningen ska vara borta, inte bara överstruken.
 
 ## Checklistan
+
+![Beslutsformuläret med val av beslut, maskningar, checklistan, motivering och fältet för inloggningskod](/static/hjalp/bf_checklista.png)
 Knappen **Fatta beslut** går inte att trycka på förrän alla tre punkter är bockade:
 - **Andra system kontrollerade:** handlingarna kan finnas även i lärplattformen, elevhälsans journal eller ekonomisystemet.
 - **Varje ruta har lagrum:** ingen maskning utan stöd i lag.
@@ -59,3 +63,20 @@ När du fastställer beskrivningen enligt 29 kap. 16 e § skollagen, information
 
 ## Om du är osäker
 Fatta inte beslut på en gissning. Begär mer tid genom att meddela sökanden, fråga en kollega med samma delegation eller en jurist. Tidsmålet är viktigt, men ett felaktigt utlämnande går inte att ta tillbaka.
+
+## Lagwikin och hjälpchatten
+I menyn finns **Lagwiki**. Där finns korta förklaringar av de lagar vi arbetar efter, med länk till lagtexten. Du kan söka i wikin. Varje lagrum i diariet är en länk till rätt paragraf i wikin.
+
+![Wikisidan om sekretess i skolan, med förklaring av 23 kap. 2 § OSL](/static/hjalp/wiki_sida.png)
+
+Nere till höger finns **Fråga AI-handläggaren**. Där kan du ställa frågor om reglerna och om hur Diariet fungerar. AI:n kan också söka bland diariets uppgifter, till exempel diarienummer och beskrivning, men inte i filerna.
+
+![Hjälpchatten med en fråga och ett svar med länk till lagwikin](/static/hjalp/chatt.png)
+
+Tänk på det här:
+- Svaret kommer från en AI och kan vara fel. Läs alltid källan som svaret länkar till.
+- AI:n kan bara läsa. Den kan inte ändra något, och den fattar inga beslut.
+- Skriv inga namn eller personnummer i frågan.
+- Frågan och svaret sparas inte på servern, bara i din webbläsare tills du stänger fliken. Loggen visar bara att du har använt chatten.
+- AI:n hjälper aldrig till att ta reda på vem som har begärt en handling eller vem som har lämnat uppgifter till medier.
+- Om AI:n inte svarar, läs i lagwikin eller i hjälpen.

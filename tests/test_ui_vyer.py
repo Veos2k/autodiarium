@@ -2,6 +2,7 @@
 
 Bygger på seed_demo och htmx-emulatorn i test_ui_flows. Rör inte filen – ändra produkten.
 """
+import os
 import re
 import sqlite3
 
@@ -224,3 +225,43 @@ def test_lagrum_lankar_till_lagwikin(env):
         lank = [a for a in soup.find_all("a", href=True) if a["href"] == "/wiki/osl-23#p2"]
         assert lank and lank[0].get_text(strip=True).startswith("OSL 23:2"), url
         assert client.get("/wiki/osl-23", follow_redirects=False).status_code == 200
+
+
+def test_hjalpbilder_finns_och_har_alt_text(env):
+    import glob
+    import re as _re
+    client, _ = env
+    logga_in(client, "ADMIN")
+    bilder = []
+    for p in glob.glob(os.path.join(os.path.dirname(__file__), "..", "src", "diarium", "content", "**", "*.md"), recursive=True):
+        for alt, src in _re.findall(r"!\[([^\]]*)\]\(([^)]+)\)", open(p, encoding="utf-8").read()):
+            bilder.append((os.path.basename(p), alt, src))
+    assert len(bilder) >= 8
+    for fil, alt, src in bilder:
+        assert len(alt) >= 15, f"{fil}: bilden {src} behöver en beskrivande alt-text"
+        r = client.get(src, follow_redirects=False)
+        assert r.status_code == 200 and r.headers["content-type"] == "image/png", (fil, src)
+    soup = BeautifulSoup(sida(client, "/hjalp/handbok/admin"), "html.parser")
+    assert soup.select('main img[src="/static/hjalp/admin_idag.png"][alt]')
+
+
+def test_listor_direkt_efter_text_blir_listor(env):
+    from diarium.ui import render_markdown
+    html = render_markdown("Så här gör du:\n- ett\n- två\n\n```\ntext\n- inte lista\n```")
+    assert "<ul>" in html and "<li>ett</li>" in html and "- inte lista" in html
+    client, _ = env
+    logga_in(client, "ADMIN")
+    soup = BeautifulSoup(sida(client, "/hjalp/handbok/admin"), "html.parser")
+    h2 = next(h for h in soup.select("main h2") if h.get_text(strip=True) == "Daglig rutin")
+    assert h2.find_next("ul") and "Att granska" in h2.find_next("ul").get_text()
+
+
+def test_fel_inloggningskod_visar_inloggningssidan_med_felruta(env):
+    client, _ = env
+    r = client.post("/inlogg", data={"token": "ADMIN"}, follow_redirects=False)
+    assert r.status_code == 401 and r.headers["content-type"].startswith("text/html")
+    soup = BeautifulSoup(r.text, "html.parser")
+    assert "detail" not in r.text
+    assert soup.select_one('p.fel[role="alert"]') and "Koden stämmer inte" in soup.select_one("p.fel").get_text()
+    assert soup.select_one('input#token[name="token"]')
+    assert "token" not in r.cookies

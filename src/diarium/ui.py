@@ -69,6 +69,7 @@ def render_template(name, context):
 
 
 
+import re
 import markdown
 import markdown.extensions
 import markdown.treeprocessors
@@ -93,10 +94,26 @@ class _BaraInternaExt(markdown.extensions.Extension):
         md.treeprocessors.register(_BaraInternaLankar(md), "bara_interna_lankar", 0)
 
 
+_LISTRAD = re.compile(r"(?:[-*+]|\d+\.) ")
+
+
+def _lucka_fore_listor(text):
+    """En lista direkt efter en textrad blir annars löptext. Lägg in en tom rad före listan."""
+    ut, i_kod = [], False
+    for rad in text.split("\n"):
+        if rad.lstrip().startswith("```"):
+            i_kod = not i_kod
+        if (not i_kod and ut and _LISTRAD.match(rad) and ut[-1].strip() and not _LISTRAD.match(ut[-1])
+                and not ut[-1].startswith(("#", " ", "\t", "|", ">"))):
+            ut.append("")
+        ut.append(rad)
+    return "\n".join(ut)
+
+
 def render_markdown(text, attr_list=False, bara_interna_lankar=False):
     """Markdown till HTML. Rå HTML stoppas. bara_interna_lankar: för text från AI:n."""
     # Stoppa rå HTML men behåll ">" så att citatblock fungerar.
-    escaped = text.replace("&", "&amp;").replace("<", "&lt;")
+    escaped = _lucka_fore_listor(text.replace("&", "&amp;").replace("<", "&lt;"))
     ext = ["tables", "fenced_code"]
     if attr_list:
         ext.append("attr_list")
@@ -339,8 +356,13 @@ def register_ui_routes(app):
     async def inlogg_post(request: Request):
         form = await request.form()
         token = form.get("token", "")
+
+        def fel(text, status):
+            html = render_template("inlogg.html", {"fel": text})
+            return Response(html, status_code=status, media_type="text/html")
+
         if not token:
-            raise HTTPException(400, "Token krävs")
+            return fel("Skriv din inloggningskod.", 400)
 
         conn = get_db()
         try:
@@ -350,7 +372,8 @@ def register_ui_routes(app):
                 (token_hash,)
             ).fetchone()
             if not row:
-                raise HTTPException(401, "Fel token")
+                return fel("Koden stämmer inte. Kontrollera koden och försök igen. "
+                           "Har du glömt koden? Kontakta registratorn.", 401)
         finally:
             conn.close()
 
