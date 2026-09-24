@@ -4,9 +4,10 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}Diarium{% endblock %}</title>
-    <link rel="stylesheet" href="/static/app.css?v=14">
+    <link rel="stylesheet" href="/static/app.css?v=16">
     <link rel="stylesheet" href="/tema.css{% if tema_forhand %}?tema={{ tema_forhand }}{% endif %}">
     <script src="/static/htmx.min.js"></script>
+    <script src="/static/app.js?v=1" defer></script>
 </head>
 <body>
     <a class="hoppa" href="#innehall">Hoppa till innehållet</a>

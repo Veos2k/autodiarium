@@ -13,8 +13,8 @@ from bs4 import BeautifulSoup
 
 from test_ui_flows import KOD, env, htmx_post, hx_element, logga_in, rader  # noqa: F401
 
-FILTYPER = {"/filer/": ("application/pdf", "image/", "message/", "text/plain", "application/octet-stream"),
-            "/api/logg/export": ("text/csv",), "/api/beslut/": ("application/zip",)}
+FILTYPER = {"/filer/": ("application/pdf", "image/", "message/", "text/plain", "text/html", "application/octet-stream"),
+            "/api/logg/export": ("text/csv",), "/sok.csv": ("text/csv",), "/api/beslut/": ("application/zip",)}
 
 
 def kryp(client, start="/", max_sidor=200):
@@ -145,11 +145,12 @@ def test_alla_falt_redigeras_direkt_i_tabellen(env):
     form = BeautifulSoup(client.get(f"/handlingar/{hid}").text, "html.parser").find("form", id="uppgifter")
     namn = {i.get("name") for i in form.find_all(["input", "select"])}
     assert {"beskrivning", "datum", "riktning", "avsandare", "mottagare", "allman_status", "process_kod",
-            "sekretess_lagrum", "sekretess_falt", "taggar", "ny_tagg", "kanal"} <= namn
+            "sekretess_lagrum", "sekretess_falt", "taggar", "kanal"} <= namn
     tagg = rader(db, "SELECT namn FROM tagg WHERE godkand = 1 ORDER BY id LIMIT 1")
+    tagg_id = rader(db, "SELECT id FROM tagg WHERE godkand = 1 ORDER BY id LIMIT 1")
     r = _spara(client, hid, {"avsandare": "Skolverket", "riktning": "UPPRATTAD", "datum": "2027-03-01T09:30",
                              "process_kod": "3.1", "sekretess_lagrum": ["OSL 23:1"], "sekretess_falt": [],
-                             "kanal": "BREV", "taggar": [], "ny_tagg": tagg, "beskrivning": "Brev om skolskjuts"},
+                             "kanal": "BREV", "taggar": [str(tagg_id)], "beskrivning": "Brev om skolskjuts"},
                godkann=True)
     assert r.status_code == 200, r.text
     c = sqlite3.connect(db); c.row_factory = sqlite3.Row

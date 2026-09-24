@@ -3,7 +3,7 @@ import os
 import json
 import secrets
 import hashlib
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from fastapi import Request, HTTPException, Response
 from fastapi.staticfiles import StaticFiles
@@ -47,6 +47,51 @@ jinja_env = jinja2.Environment(
     loader=jinja2.FileSystemLoader(TEMPLATES_DIR),
     autoescape=True
 )
+
+
+FACETT_NAMN = {"dokumenttyp": "Dokumenttyp", "amne": "Ämne", "verksamhet": "Verksamhet", "process": "Process",
+               "motpart": "Motpart", "kanal": "Kanal", "atgard": "Åtgärd", "sekretess": "Sekretess", "larm": "Larm"}
+
+
+def tagg_grupper(conn, extra=()):
+    """Godkända taggar grupperade per facett, i en fast ordning. extra: ej godkända taggar som redan sitter på handlingen."""
+    grupper = {}
+    for t in conn.execute("SELECT id, namn, facett FROM tagg WHERE godkand = 1 ORDER BY namn"):
+        grupper.setdefault(t["facett"], []).append({"id": t["id"], "namn": t["namn"]})
+    ordning = list(FACETT_NAMN) + sorted(set(grupper) - set(FACETT_NAMN))
+    ut = [(FACETT_NAMN.get(f, f.capitalize()), grupper[f]) for f in ordning if f in grupper]
+    if extra:
+        ut.insert(0, ("Förslag (inte godkända än)", list(extra)))
+    return ut
+
+
+def las_epost(data):
+    """Avkoda ett e-postmeddelande för visning: rubriker, text (även quoted-printable) och bilagornas namn."""
+    import email
+    import email.policy
+    import html as _html
+    msg = email.message_from_bytes(data, policy=email.policy.default)
+    text, html_text = None, None
+    for part in msg.walk():
+        if part.get_content_disposition() == "attachment" or part.is_multipart():
+            continue
+        try:
+            if part.get_content_type() == "text/plain" and text is None:
+                text = part.get_content()
+            elif part.get_content_type() == "text/html" and html_text is None:
+                html_text = part.get_content()
+        except Exception:
+            continue
+    if text is None and html_text:
+        t = re.sub(r"(?is)<(script|style).*?</\1>", "", html_text)
+        t = re.sub(r"(?i)<br\s*/?>|</p>|</div>|</li>|</tr>", "\n", t)
+        text = _html.unescape(re.sub(r"<[^>]+>", "", t))
+    return {
+        "fran": str(msg.get("From", "")), "till": str(msg.get("To", "")), "kopia": str(msg.get("Cc", "") or ""),
+        "datum": str(msg.get("Date", "")), "amne": str(msg.get("Subject", "")),
+        "text": (text or "").strip(),
+        "bilagor": [p.get_filename() or "bilaga" for p in msg.walk() if p.get_content_disposition() == "attachment"],
+    }
 
 
 def datum_filter(iso_str):
@@ -270,46 +315,103 @@ def register_ui_routes(app):
         finally:
             conn.close()
 
+    def _sok_params(request):
+        qp = request.query_params
+        p = {k: qp.get(k, "") for k in ("q", "fran", "till", "riktning", "granskning", "allman", "process",
+                                         "sekretess", "kanal", "arende", "sort", "ordning")}
+        p["tagg"] = [t for t in qp.getlist("tagg") if t.isdigit()]
+        return p
+
     @app.get("/sok")
     async def sok_page(request: Request):
         user = require_user(request)
         if user["roll"] == "REVISOR":
             raise HTTPException(403, "REVISOR cannot view this page")
-        q = request.query_params.get("q", "")
-        resultat = []
+        from urllib.parse import urlencode
+        from .soklista import sok_lista, FILTER
+        from .katalog import IHP, LAGRUM
+        p = _sok_params(request)
+        try:
+            sida = max(1, int(request.query_params.get("sida", "1")))
+        except ValueError:
+            sida = 1
         conn = get_db()
         try:
-            if q:
-                from .service import sok
-                resultat = sok(conn, q)
-            else:
-                resultat = [dict(r) for r in conn.execute("""
-                    SELECT id, beskrivning, sekretess_lagrum, allman_status, COALESCE(inkom_at, upprattad_at) AS inkom_at
-                    FROM handling WHERE gallrad_at IS NULL ORDER BY COALESCE(inkom_at, upprattad_at) DESC LIMIT 25""")]
+            res = sok_lista(conn, p, sida=sida)
+            arenden = []
+            if p["q"]:
+                from .soklista import forbered
+                forbered(conn)
+                arenden = [dict(r) for r in conn.execute(
+                    "SELECT id, arende_nr, rubrik, status FROM arende WHERE ulower(arende_nr || ' ' || rubrik) LIKE ? "
+                    "ORDER BY arende_nr DESC LIMIT 10", ("%" + p["q"].lower() + "%",))]
+            grupper = tagg_grupper(conn)
         finally:
             conn.close()
-        # Map codes to Swedish labels and parse sekretess_lagrum
-        for i, r in enumerate(resultat):
-            r = dict(r)
-            r["allman_status"] = KODER.get(r["allman_status"], r["allman_status"])
-            # Parse sekretess_lagrum JSON
-            lagrum_raw = r.get("sekretess_lagrum")
-            if lagrum_raw:
-                try:
-                    r["sekretess_lagrum"] = json.loads(lagrum_raw)
-                except Exception:
-                    r["sekretess_lagrum"] = [lagrum_raw]
-            else:
-                r["sekretess_lagrum"] = []
-            resultat[i] = r
-        
+        for r in res["rader"]:
+            r["riktning_text"] = KODER.get(r["riktning"], r["riktning"])
+            r["allman_text"] = KODER.get(r["allman_status"], r["allman_status"])
+        bas = [(k, v) for k, v in p.items() if k not in ("sort", "ordning", "tagg") and v] + [("tagg", t) for t in p["tagg"]]
+
+        def lank(**andra):
+            par = dict(bas)
+            par.update({"sort": res["sort"], "ordning": res["ordning"]})
+            par.update(andra)
+            lista = [(k, v) for k, v in par.items() if k != "tagg" and v] + [("tagg", t) for t in p["tagg"]]
+            return "/sok?" + urlencode(lista)
+
+        def sortlank(kol):
+            ny = "stigande" if res["sort"] == kol and res["ordning"] == "fallande" else (
+                "fallande" if res["sort"] == kol else ("fallande" if kol in ("datum", "nr", "status", "sekretess") else "stigande"))
+            return lank(sort=kol, ordning=ny, sida="")
+
+        idag = datetime.now().date()
+        snabb = [("Att granska", "/sok?granskning=ogranskad"), ("Sekretessmarkerade", "/sok?sekretess=med"),
+                 ("Senaste 7 dagarna", "/sok?fran=" + (idag - timedelta(days=7)).isoformat()),
+                 ("I år", f"/sok?fran={idag.year}-01-01"), ("Utan ärende", "/sok?arende=utan")]
+        filter_aktiva = sum(1 for k in FILTER if p.get(k))
         html = render_template("sok.html", {
-            "active": "sok",
-            "user": user,
-            "q": q,
-            "resultat": resultat
+            "active": "sok", "user": user, "q": p["q"], "p": p, "res": res, "resultat": res["rader"],
+            "arenden": arenden, "tagg_grupper": grupper, "valda_taggar": {int(t) for t in p["tagg"]},
+            "processer": [{"kod": k, "namn": v["namn"]} for k, v in IHP.items()], "lagrum": LAGRUM,
+            "koder": KODER, "sortlank": sortlank, "lank": lank, "snabb": snabb, "filter_aktiva": filter_aktiva,
+            "csv": "/sok.csv?" + urlencode([(k, v) for k, v in bas]),
+            "kanaler": ["INTAKE", "MEJL", "BREV", "SKANNER", "UPLOAD", "TELEFON", "BESOK"],
         })
         return Response(html, media_type="text/html")
+
+    @app.get("/sok.csv")
+    async def sok_csv(request: Request):
+        """Sökresultatet som CSV (samma sökning och filter som sidan). Exporten loggas."""
+        user = require_user(request)
+        if user["roll"] == "REVISOR":
+            raise HTTPException(403, "REVISOR cannot view this page")
+        import csv
+        import io
+        from .soklista import sok_lista
+        from .db import logg
+        p = _sok_params(request)
+        conn = get_db()
+        try:
+            res = sok_lista(conn, p, per_sida=10000)
+            with conn:
+                logg(conn, "ANVANDARE", "EXPORT", "handling", None, kanal="sok.csv", aktor_id=str(user["id"]),
+                     efter=json.dumps({"antal": res["antal"], "filter": {k: v for k, v in p.items() if v}}, ensure_ascii=False))
+        finally:
+            conn.close()
+        ut = io.StringIO()
+        w = csv.writer(ut, delimiter=";")
+        w.writerow(["Nr", "Ärende", "Datum", "Riktning", "Beskrivning", "Avsändare", "Mottagare", "Process",
+                    "Sekretess", "Dolt i diariet", "Allmän handling", "Taggar", "Granskad av"])
+        for r in res["rader"]:
+            w.writerow([r["id"], r["arende_nr"] or "", datum_filter(r["datum"]), KODER.get(r["riktning"], r["riktning"] or ""),
+                        r["beskrivning"] or "", r["avsandare"] or "", r["mottagare"] or "",
+                        f'{r["process_kod"] or ""} {r["process_namn"] or ""}'.strip(), ", ".join(r["lagrum"]),
+                        ", ".join(r["dolda"]), KODER.get(r["allman_status"], r["allman_status"] or ""),
+                        ", ".join(t["namn"] for t in r["taggar"]), r["granskad_av"] or ""])
+        # BOM så att Excel läser å, ä och ö rätt.
+        return Response("\ufeff" + ut.getvalue(), media_type="text/csv; charset=utf-8",
+                        headers={"Content-Disposition": 'attachment; filename="sokresultat.csv"'})
 
     @app.get("/arenden/{id}")
     async def arende_page(request: Request, id: int):
@@ -583,7 +685,7 @@ def register_ui_routes(app):
                 handling["datum_lokal"] = ""
             handling["lagrum_lista"] = json.loads(handling["sekretess_lagrum"] or "[]")
             handling["dolda"] = json.loads(handling["sekretess_falt"] or "[]")
-            alla_taggar = conn.execute("SELECT id, namn, facett FROM tagg WHERE godkand = 1 ORDER BY namn").fetchall()
+
             andringar = []
             if handling["granskad_at"]:
                 namn = {str(r["id"]): r["namn"] for r in conn.execute("SELECT id, namn FROM anvandare")}
@@ -611,7 +713,8 @@ def register_ui_routes(app):
                 "tags": [dict(r) for r in tags],
                 "files": [dict(r) for r in files],
                 "rattelser": [dict(r) for r in rattelser],
-                "alla_taggar": [dict(r) for r in alla_taggar],
+                "tagg_grupper": tagg_grupper(conn, [{"id": t["id"], "namn": t["namn"]} for t in tags if not t["godkand"]]),
+                "valda_taggar": {t["id"] for t in tags},
                 "andringar": andringar,
                 "lagrum": LAGRUM,
                 "kanaler": [k for k in ("INTAKE", "MEJL", "BREV", "SKANNER", "UPLOAD", "TELEFON", "BESOK")]
@@ -648,13 +751,19 @@ def register_ui_routes(app):
             
             # Determine mime type
             mime = fil["mime"] or "application/octet-stream"
-            if mime in ("application/eml", "message/rfc822"):
-                # Visa e-post som text i webbläsaren i stället för att ladda ner den.
-                mime = "text/plain; charset=utf-8"
-            
             from urllib.parse import quote
             namn = quote(fil["ursprungsnamn"] or "fil")
-            return Response(data, media_type=mime, headers={"Content-Disposition": f"inline; filename*=UTF-8''{namn}"})
+            original = request.query_params.get("original") == "1"
+            if mime in ("application/eml", "message/rfc822") and not original:
+                # Visa e-posten läsbart: avkodade rubriker, text och bilagor. Originalet finns kvar orört.
+                bilagor = [dict(r) for r in conn.execute(
+                    "SELECT id, ursprungsnamn, mime, storlek FROM fil WHERE handling_id = ? AND id != ? ORDER BY id",
+                    (fil["handling_id"], fil_id))]
+                html = render_template("epost.html", {"active": "sok", "user": user, "fil": fil,
+                                                      "epost": las_epost(data), "bilagor": bilagor})
+                return Response(html, media_type="text/html")
+            dispo = "attachment" if original else "inline"
+            return Response(data, media_type=mime, headers={"Content-Disposition": f"{dispo}; filename*=UTF-8''{namn}"})
         finally:
             conn.close()
 

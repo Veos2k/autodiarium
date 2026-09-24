@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_taggval.html" import taggval %}
 {% block title %}Handling {{ handling.id }} - Diarium{% endblock %}
 {% block heading %}Handling {{ handling.id }}{% endblock %}
 {% block content %}
@@ -37,11 +38,7 @@
             {% for l, info in lagrum.items() %}<label title="{{ info.skyddar }}"><input type="checkbox" name="sekretess_lagrum" value="{{ l }}"{% if l in handling.lagrum_lista %} checked{% endif %}> {{ l }}</label>{% endfor %}
             </fieldset><small>Markering, inte ett beslut. Håll musen över ett lagrum för att se vad det skyddar.</small></td></tr>
     <tr><th scope="row">Taggar</th>
-        <td><div class="taggar">{% for tag in tags %}<label class="tagg"><input type="checkbox" name="taggar" value="{{ tag.id }}" checked> {{ tag.namn }}{% if not tag.godkand %} (förslag){% endif %}</label> {% endfor %}</div>
-            <label for="f-ny-tagg" class="visually-hidden">Lägg till tagg</label>
-            <input type="text" id="f-ny-tagg" name="ny_tagg" list="alla-taggar" placeholder="Lägg till tagg">
-            <datalist id="alla-taggar">{% for t in alla_taggar %}<option value="{{ t.namn }}">{% endfor %}</datalist>
-            <small>Bocka ur en tagg för att ta bort den.</small></td></tr>
+        <td>{{ taggval(tagg_grupper, valda_taggar, "taggar", "f-taggar") }}</td></tr>
     <tr><th scope="row"><label for="f-kanal">Kom in via</label></th>
         <td><select id="f-kanal" name="kanal">{% for k in kanaler %}<option value="{{ k }}"{% if handling.kanal_kod == k %} selected{% endif %}>{{ koder.get(k, k) }}</option>{% endfor %}</select></td></tr>
 </table>

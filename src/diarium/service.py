@@ -562,11 +562,7 @@ def handling_andra(conn, handling_id, nya, aktor=("ANVANDARE", None), godkann_av
                 conn.executemany("INSERT INTO handling_tagg (handling_id, tagg_id) VALUES (?, ?)",
                                  [(handling_id, t) for t in efter["taggar"]])
             if "beskrivning" in andrat:
-                text = " ".join(r[0] or "" for r in conn.execute(
-                    "SELECT extraherad_text FROM fil WHERE handling_id = ?", (handling_id,)))
-                conn.execute("DELETE FROM fts_handling WHERE rowid = ?", (handling_id,))
-                conn.execute("INSERT INTO fts_handling(rowid, beskrivning, extraherad_text) VALUES (?, ?, ?)",
-                             (handling_id, efter["beskrivning"], text))
+                fts_uppdatera(conn, handling_id, efter["beskrivning"])
             logg(conn, aktor[0], "UPDATE", "handling", handling_id,
                  fore=json.dumps({k: v[0] for k, v in andrat.items()}, ensure_ascii=False),
                  efter=json.dumps({k: v[1] for k, v in andrat.items()}, ensure_ascii=False),
@@ -686,23 +682,14 @@ def handling_hamta(conn, handling_id, aktor=("AI", None)):
 
 
 def sok(conn, fraga, filter=None):
-    """Fulltextsökning via FTS5."""
-    # Citera varje ord för att hantera specialtecken
-    query = " ".join(f'"{w.replace("\"", "\"\"")}"' for w in fraga.split())
-
-    rows = conn.execute("""
-        SELECT h.id, h.beskrivning, h.allman_status, h.inkom_at,
-               h.sekretess_lagrum,
-               CASE WHEN h.allman_status = 'FORE_2027' THEN 1 ELSE 0 END AS fore_2027,
-               rank
-        FROM fts_handling f
-        JOIN handling h ON h.id = f.rowid
-        WHERE fts_handling MATCH ? AND h.gallrad_at IS NULL
-        ORDER BY rank
-        LIMIT 20
-    """, (query,)).fetchall()
-
-    return [dict(r) for r in rows]
+    """Sök handlingar: fritext över alla uppgifter och dokumentets text (se soklista)."""
+    from .soklista import sok_lista
+    params = dict(filter) if isinstance(filter, dict) else {}
+    params["q"] = fraga
+    res = sok_lista(conn, params, per_sida=20)
+    return [{"id": r["id"], "beskrivning": r["beskrivning"], "allman_status": r["allman_status"],
+             "inkom_at": r["datum"], "sekretess_lagrum": r["sekretess_lagrum"], "fore_2027": r["fore_2027"]}
+            for r in res["rader"]]
 
 
 def arende_sok(conn, fraga):
@@ -864,13 +851,16 @@ def notifiera(conn, roll, handling_id, skal, aktor=("AI", None),
              aktor_id=aktor[1], modell=modell, manual_version=manual_version)
 
 
-def fts_uppdatera(conn, handling_id, beskrivning=""):
-    """Uppdatera FTS-rad för en handling."""
+def fts_uppdatera(conn, handling_id, beskrivning=None):
+    """Bygg om FTS-raden för en handling: beskrivningen och texten i alla dess filer."""
+    if beskrivning is None:
+        r = conn.execute("SELECT beskrivning FROM handling WHERE id = ?", (handling_id,)).fetchone()
+        beskrivning = (r[0] if r else "") or ""
+    from .intake import handling_text
+    text = handling_text(conn, handling_id)
     conn.execute("DELETE FROM fts_handling WHERE rowid = ?", (handling_id,))
-    conn.execute(
-        "INSERT INTO fts_handling(rowid, beskrivning, extraherad_text) VALUES (?, ?, ?)",
-        (handling_id, beskrivning, "")
-    )
+    conn.execute("INSERT INTO fts_handling(rowid, beskrivning, extraherad_text) VALUES (?, ?, ?)",
+                 (handling_id, beskrivning, text))
 
 
 def fts_radera(conn, handling_id):

@@ -249,6 +249,16 @@ def init_db(conn):
     if cols and "slug" not in cols:
         conn.execute("ALTER TABLE tagg ADD COLUMN slug TEXT")
     conn.executescript(SCHEMA)
+    # FTS v2: dokumentets text följer med även efter klassning (äldre versioner tappade den).
+    v = conn.execute("SELECT varde FROM installning WHERE nyckel = 'fts_version'").fetchone()
+    if not v or v[0] != "2":
+        from .intake import handling_text
+        with conn:
+            conn.execute("DELETE FROM fts_handling")
+            for h in conn.execute("SELECT id, beskrivning FROM handling WHERE gallrad_at IS NULL").fetchall():
+                conn.execute("INSERT INTO fts_handling(rowid, beskrivning, extraherad_text) VALUES (?, ?, ?)",
+                             (h[0], h[1] or "", handling_text(conn, h[0])))
+            conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('fts_version', '2')")
 
     # Seed process-tabellen från IHP
     from .katalog import IHP, ladda_taggar

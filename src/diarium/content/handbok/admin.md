@@ -42,8 +42,21 @@ Har AI-stödet föreslagit en ändring i en granskad handling syns förslaget un
 Själva filen ändras aldrig.
 
 ## Taggar
+Välj taggar i fältet **Taggar** på handlingen. Skriv några bokstäver i sökrutan, så visas bara taggar som innehåller just den texten. Mellanslag räknas. Klicka **Visa alla taggar** för att se alla taggar grupperade, till exempel Dokumenttyp, Ämne och Verksamhet. De valda taggarna syns överst. Klicka på × för att ta bort en tagg.
+
 AI-stödet får föreslå nya taggar. De syns inte i listor förrän du har godkänt dem. Godkänn bara taggar som är allmänna ord och som inte pekar ut en person. Liknar förslaget en befintlig tagg: avslå det.
 Förslagen finns under **Nya taggar att godkänna** på Idag, med knapparna **Godkänn** och **Avslå**.
+
+## Sök och listor
+Sidan **Sök** hittar handlingar på nästan allt: ord i beskrivningen eller i själva dokumentet, avsändare, handlingsnummer, ärendenummer, datum, tagg, lagrum och process. Alla ord måste finnas. Skriv en fras inom citattecken för att söka på exakt den frasen. Skriv ett minustecken före ett ord för att utesluta det.
+
+- **Snabbval** ger vanliga listor med ett klick, till exempel **Att granska** och **Sekretessmarkerade**.
+- **Filter** begränsar på datum, riktning, granskning, process, sekretess, kanal, ärende och taggar.
+- Klicka på en kolumnrubrik för att sortera. Klicka igen för att vända ordningen.
+- **Ladda ner listan (CSV)** ger samma träffar som en fil för Excel. Nedladdningen loggas.
+- Adressen till sidan sparar sökningen, så att du kan spara den som bokmärke.
+
+E-post visas läsbart, med avkodade tecken. Originalfilen sparas alltid oförändrad och kan laddas ner från samma sida.
 
 ## Begäran om allmän handling
 1. **Registrera direkt**, även när begäran kommer per telefon eller vid besök. Skriv en kort anteckning om vad som begärs. Ge personen ärendenumret.

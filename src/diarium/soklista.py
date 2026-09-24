@@ -1,0 +1,216 @@
+"""Sök och lista handlingar: fritext över alla uppgifter och dokumentets text, filter och sortering.
+
+Används av sidan /sok, CSV-exporten och verktyget sok (MCP och hjälpchatten).
+"""
+import json
+import re
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+STHLM = ZoneInfo("Europe/Stockholm")
+PER_SIDA = 50
+
+# Sorteringsnyckel -> SQL-uttryck (vitlista, användarens text hamnar aldrig i SQL).
+SORTERING = {
+    "nr": "h.id",
+    "datum": "lokal(COALESCE(h.inkom_at, h.upprattad_at))",
+    "beskrivning": "ulower(COALESCE(h.beskrivning, ''))",
+    "avsandare": "ulower(COALESCE(NULLIF(h.avsandare, ''), h.mottagare, ''))",
+    "process": "COALESCE(h.process_kod, 'zz')",
+    "sekretess": "COALESCE(h.sekretess_lagrum, '')",
+    "status": "(h.granskad_av IS NOT NULL)",
+    "arende": "COALESCE(a.arende_nr, '')",
+}
+FILTER = ("fran", "till", "riktning", "granskning", "allman", "process", "sekretess", "kanal", "arende", "tagg")
+
+
+def _lokal(iso):
+    """ISO-tid -> 'YYYY-MM-DD HH:MM' i svensk tid (för datumfilter, datumsökning och sortering)."""
+    if not iso:
+        return ""
+    try:
+        dt = datetime.fromisoformat(iso.replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=STHLM)
+        return dt.astimezone(STHLM).strftime("%Y-%m-%d %H:%M")
+    except ValueError:
+        return iso
+
+
+def forbered(conn):
+    """SQLite:s lower() och LIKE klarar bara ASCII. Registrera funktioner som klarar å, ä och ö."""
+    conn.create_function("ulower", 1, lambda s: s.lower() if isinstance(s, str) else s, deterministic=True)
+    conn.create_function("lokal", 1, _lokal, deterministic=True)
+
+
+def tolka(q):
+    """Dela upp sökfrågan i termer. "exakt fras" hålls ihop, -ord utesluter.
+
+    Returnerar [(text, utesluten)]. Texten är i gemener.
+    """
+    termer = []
+    for m in re.finditer(r'(-?)"([^"]+)"|(\S+)', q or ""):
+        if m.group(2) is not None:
+            t, ut = m.group(2), m.group(1) == "-"
+        else:
+            t = m.group(3)
+            ut = t.startswith("-") and len(t) > 1
+            t = t[1:] if ut else t
+        t = t.strip().lower()
+        if t:
+            termer.append((t, ut))
+    return termer
+
+
+def _like(t):
+    return "%" + t.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+
+
+def _fts(t):
+    """FTS5-uttryck: frasen citeras, sista ordet får prefixmatchning (gård -> gården)."""
+    ord_ = re.findall(r"\w+", t)
+    if not ord_:
+        return None
+    return '"' + " ".join(ord_) + '"*'
+
+
+def _term_sql(t):
+    """SQL-villkor för en term och dess parametrar. Termen kan träffa alla uppgifter om handlingen."""
+    p = _like(t)
+    delar = [
+        "ulower(COALESCE(h.beskrivning, '')) LIKE ? ESCAPE '\\'",
+        "ulower(COALESCE(h.avsandare, '')) LIKE ? ESCAPE '\\'",
+        "ulower(COALESCE(h.mottagare, '')) LIKE ? ESCAPE '\\'",
+        "ulower(COALESCE(h.sekretess_lagrum, '')) LIKE ? ESCAPE '\\'",
+        "ulower(COALESCE(a.arende_nr, '') || ' ' || COALESCE(a.rubrik, '')) LIKE ? ESCAPE '\\'",
+        "ulower(COALESCE(h.process_kod, '') || ' ' || COALESCE(p.namn, '')) LIKE ? ESCAPE '\\'",
+        "ulower(kodtext(h.riktning) || ' ' || kodtext(h.allman_status) || ' ' || kodtext(h.kanal)) LIKE ? ESCAPE '\\'",
+        "lokal(COALESCE(h.inkom_at, h.upprattad_at)) LIKE ? ESCAPE '\\'",
+        "EXISTS (SELECT 1 FROM handling_tagg ht JOIN tagg tg ON tg.id = ht.tagg_id "
+        "WHERE ht.handling_id = h.id AND ulower(tg.namn) LIKE ? ESCAPE '\\')",
+        "EXISTS (SELECT 1 FROM fil f WHERE f.handling_id = h.id AND ulower(COALESCE(f.ursprungsnamn, '')) LIKE ? ESCAPE '\\')",
+    ]
+    param = [p] * len(delar)
+    fts = _fts(t)
+    if fts:
+        delar.append("h.id IN (SELECT rowid FROM fts_handling WHERE fts_handling MATCH ?)")
+        param.append(fts)
+    nr = re.fullmatch(r"(?:handling\s*|h-?)?(\d+)", t)
+    if nr:
+        delar.append("h.id = ?")
+        param.append(int(nr.group(1)))
+    return "(" + " OR ".join(delar) + ")", param
+
+
+def sok_lista(conn, params, sida=1, per_sida=PER_SIDA):
+    """Sök handlingar. params: q, filter (se FILTER), sort, ordning. Returnerar dict med rader och antal."""
+    from .ui import KODER
+    forbered(conn)
+    conn.create_function("kodtext", 1, lambda k: KODER.get(k, k or "") if k else "", deterministic=True)
+    q = str(params.get("q") or "").strip()
+    termer = tolka(q)
+    villkor, param = ["h.gallrad_at IS NULL"], []
+    for t, ut in termer:
+        sql, p = _term_sql(t)
+        villkor.append(("NOT " if ut else "") + sql)
+        param += p
+    g = lambda k: str(params.get(k) or "").strip()
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", g("fran")):
+        villkor.append("lokal(COALESCE(h.inkom_at, h.upprattad_at)) >= ?"); param.append(g("fran"))
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", g("till")):
+        villkor.append("lokal(COALESCE(h.inkom_at, h.upprattad_at)) <= ?"); param.append(g("till") + " 23:59")
+    if g("riktning") in ("INKOMMEN", "UPPRATTAD"):
+        villkor.append("h.riktning = ?"); param.append(g("riktning"))
+    if g("granskning") == "ogranskad":
+        villkor.append("h.granskad_av IS NULL")
+    elif g("granskning") == "granskad":
+        villkor.append("h.granskad_av IS NOT NULL")
+    if g("allman") in ("ALLMAN", "RINGA_BETYDELSE", "EJ_ALLMAN", "FORE_2027"):
+        villkor.append("h.allman_status = ?"); param.append(g("allman"))
+    if g("process"):
+        villkor.append("h.process_kod = ?"); param.append(g("process"))
+    if g("sekretess") == "med":
+        villkor.append("COALESCE(h.sekretess_lagrum, '[]') != '[]'")
+    elif g("sekretess") == "utan":
+        villkor.append("COALESCE(h.sekretess_lagrum, '[]') = '[]'")
+    elif g("sekretess"):
+        villkor.append("EXISTS (SELECT 1 FROM json_each(COALESCE(h.sekretess_lagrum, '[]')) WHERE value = ?)")
+        param.append(g("sekretess"))
+    if g("kanal"):
+        villkor.append("h.kanal = ?"); param.append(g("kanal"))
+    if g("arende") == "med":
+        villkor.append("h.arende_id IS NOT NULL")
+    elif g("arende") == "utan":
+        villkor.append("h.arende_id IS NULL")
+    taggar = params.get("tagg") or []
+    if isinstance(taggar, (str, int)):
+        taggar = [taggar]
+    for tid in taggar:
+        if str(tid).isdigit():
+            villkor.append("EXISTS (SELECT 1 FROM handling_tagg WHERE handling_id = h.id AND tagg_id = ?)")
+            param.append(int(tid))
+
+    sort = g("sort") if g("sort") in SORTERING or (g("sort") == "relevans" and termer) else (
+        "relevans" if termer else "datum")
+    ordning = g("ordning") if g("ordning") in ("stigande", "fallande") else (
+        "stigande" if sort in ("beskrivning", "avsandare", "process", "arende") else "fallande")
+    riktning = "ASC" if ordning == "stigande" else "DESC"
+    if sort == "relevans":
+        forsta = [t for t, ut in termer if not ut][:1]
+        if forsta:
+            # Exakt handlingsnummer eller ärendenummer först, sedan träff i beskrivningen, sedan nyast.
+            nr = re.fullmatch(r"(?:handling\s*|h-?)?(\d+)", forsta[0])
+            order = ("CASE WHEN h.id = ? THEN 0 WHEN ulower(COALESCE(a.arende_nr, '')) = ? THEN 1 "
+                     "WHEN ulower(COALESCE(h.beskrivning, '')) LIKE ? ESCAPE '\\' THEN 2 ELSE 3 END, "
+                     "lokal(COALESCE(h.inkom_at, h.upprattad_at)) DESC")
+            order_param = [int(nr.group(1)) if nr else -1, forsta[0], _like(forsta[0])]
+        else:
+            order, order_param = "lokal(COALESCE(h.inkom_at, h.upprattad_at)) DESC", []
+    else:
+        order = f"{SORTERING[sort]} {riktning}, h.id {riktning}"
+        order_param = []
+
+    fran = ("FROM handling h LEFT JOIN arende a ON a.id = h.arende_id "
+            "LEFT JOIN process p ON p.kod = h.process_kod WHERE " + " AND ".join(villkor))
+    antal = conn.execute("SELECT COUNT(*) " + fran, param).fetchone()[0]
+    sida = max(1, int(sida or 1))
+    rader = [dict(r) for r in conn.execute(
+        "SELECT h.id, h.beskrivning, h.avsandare, h.mottagare, h.riktning, h.allman_status, h.kanal, "
+        "h.process_kod, p.namn AS process_namn, h.sekretess_lagrum, h.sekretess_falt, h.granskad_av, "
+        "COALESCE(h.inkom_at, h.upprattad_at) AS datum, h.arende_id, a.arende_nr, a.rubrik AS arende_rubrik, "
+        "CASE WHEN h.allman_status = 'FORE_2027' THEN 1 ELSE 0 END AS fore_2027 "
+        + fran + f" ORDER BY {order} LIMIT ? OFFSET ?",
+        param + order_param + [per_sida, (sida - 1) * per_sida])]
+    for r in rader:
+        r["taggar"] = [dict(t) for t in conn.execute(
+            "SELECT tg.id, tg.namn FROM handling_tagg ht JOIN tagg tg ON tg.id = ht.tagg_id "
+            "WHERE ht.handling_id = ? AND tg.godkand = 1 ORDER BY tg.namn", (r["id"],))]
+        r["lagrum"] = json.loads(r["sekretess_lagrum"] or "[]")
+        r["dolda"] = json.loads(r["sekretess_falt"] or "[]")
+        r["utdrag"] = _utdrag(conn, r["id"], [t for t, ut in termer if not ut]) if termer else None
+    return {"rader": rader, "antal": antal, "sida": sida, "sidor": max(1, -(-antal // per_sida)),
+            "sort": sort, "ordning": ordning, "termer": termer}
+
+
+def _utdrag(conn, handling_id, termer):
+    """Ett kort utdrag ur dokumentets text där första termen finns, med termerna markerade."""
+    from markupsafe import Markup, escape
+    from .intake import handling_text
+    text = re.sub(r"\s+", " ", handling_text(conn, handling_id))
+    text = re.sub(r"\s+", " ", text)
+    lag = text.lower()
+    for t in termer:
+        i = lag.find(t)
+        if i < 0:
+            continue
+        a, b = max(0, i - 70), min(len(text), i + len(t) + 110)
+        bit = text[a:b]
+        monster = re.compile("|".join(re.escape(x) for x in sorted(termer, key=len, reverse=True)), re.I)
+        ut, pos = [], 0
+        for m in monster.finditer(bit):
+            ut.append(escape(bit[pos:m.start()]))
+            ut.append(Markup("<mark>") + escape(m.group(0)) + Markup("</mark>"))
+            pos = m.end()
+        ut.append(escape(bit[pos:]))
+        return Markup(("…" if a > 0 else "")) + Markup("").join(ut) + Markup("…" if b < len(text) else "")
+    return None

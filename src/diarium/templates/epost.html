@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}E-post: {{ epost.amne or fil.ursprungsnamn }} - Diarium{% endblock %}
+{% block heading %}E-post{% endblock %}
+{% block content %}
+<p><a href="/handlingar/{{ fil.handling_id }}">← Till handlingen</a></p>
+<section class="kort">
+<table class="fakta">
+    <tr><th scope="row">Ämne</th><td>{{ epost.amne or "–" }}</td></tr>
+    <tr><th scope="row">Från</th><td>{{ epost.fran or "–" }}</td></tr>
+    <tr><th scope="row">Till</th><td>{{ epost.till or "–" }}</td></tr>
+    {% if epost.kopia %}<tr><th scope="row">Kopia</th><td>{{ epost.kopia }}</td></tr>{% endif %}
+    <tr><th scope="row">Skickat</th><td>{{ epost.datum or "–" }}</td></tr>
+</table>
+<div class="epost-text">{{ epost.text or "(Meddelandet har ingen text.)" }}</div>
+</section>
+{% if bilagor %}
+<h3>Bilagor</h3>
+<ul>{% for b in bilagor %}<li><a href="/filer/{{ b.id }}" target="_blank" rel="noopener">{{ b.ursprungsnamn or "bilaga" }}</a></li>{% endfor %}</ul>
+{% endif %}
+<p><a href="/filer/{{ fil.id }}?original=1">Ladda ner originalfilen ({{ fil.ursprungsnamn }})</a>. Originalet sparas alltid oförändrat.</p>
+{% endblock %}

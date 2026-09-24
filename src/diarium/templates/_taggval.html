@@ -1,0 +1,20 @@
+{# Taggväljare: alla taggar grupperade (megameny) och ett sökfält som filtrerar direkt.
+   grupper: [(rubrik, [{id, namn}])], valda: id-mängd, namn: fältnamn. Fungerar utan JavaScript (vanliga kryssrutor). #}
+{% macro taggval(grupper, valda, namn, id, rubrik="Taggar") %}
+<div class="taggval" data-taggval>
+    <div class="taggar taggval-valda" aria-live="polite">{% for g, taggar in grupper %}{% for t in taggar %}{% if t.id in valda %}<span class="tagg">{{ t.namn }}</span> {% endif %}{% endfor %}{% endfor %}</div>
+    <label for="{{ id }}-sok" class="visually-hidden">Sök {{ rubrik | lower }}</label>
+    <input type="search" id="{{ id }}-sok" class="taggval-sok" placeholder="Skriv för att söka tagg" autocomplete="off" aria-controls="{{ id }}-meny">
+    <details class="taggval-meny" id="{{ id }}-meny">
+        <summary>Visa alla taggar</summary>
+        <div class="taggval-grupper">
+        {% for g, taggar in grupper %}
+            <fieldset><legend>{{ g }}</legend>
+            {% for t in taggar %}<label><input type="checkbox" name="{{ namn }}" value="{{ t.id }}" data-namn="{{ t.namn }}"{% if t.id in valda %} checked{% endif %}> {{ t.namn }}</label>{% endfor %}
+            </fieldset>
+        {% endfor %}
+        </div>
+        <p class="taggval-inga" hidden>Ingen tagg innehåller den texten.</p>
+    </details>
+</div>
+{% endmacro %}

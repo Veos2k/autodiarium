@@ -12,6 +12,38 @@ from .db import logg
 from .store import Store
 
 
+def filtext(data, mime, namn=""):
+    """Sökbar text ur en uppladdad fil: PDF-text eller vanlig text. Bilder ger ingen text (ingen OCR här)."""
+    try:
+        if mime == "application/pdf" or namn.lower().endswith(".pdf"):
+            import pymupdf
+            with pymupdf.open(stream=data, filetype="pdf") as doc:
+                return "".join(page.get_text() for page in doc)
+        if (mime or "").startswith("text/") or namn.lower().endswith((".txt", ".csv")):
+            return data.decode("utf-8", errors="replace")
+    except Exception:
+        return ""
+    return ""
+
+
+def handling_text(conn, handling_id):
+    """All sökbar text i en handlings filer. Äldre uppladdningar saknar sparad text (fil är append-only),
+    så den läses då ur filen i lagret."""
+    import os
+    delar = []
+    for f in conn.execute("SELECT sha256, mime, ursprungsnamn, extraherad_text FROM fil WHERE handling_id = ? ORDER BY id",
+                          (handling_id,)):
+        text = f[3] or ""
+        if not text and f[0]:
+            try:
+                from .store import Store
+                text = filtext(Store(os.environ.get("DIARIUM_STORE", "obj")).read(f[0]), f[1], f[2] or "")
+            except Exception:
+                text = ""
+        delar.append(text)
+    return " ".join(d for d in delar if d)
+
+
 def ingest(conn, store, data, ursprungsnamn="handling.eml", mime="application/eml",
            aktor=("SYSTEM", None)):
     """Motta rådata, skapa filer och en oklassificerad handling.
@@ -22,7 +54,7 @@ def ingest(conn, store, data, ursprungsnamn="handling.eml", mime="application/em
 
     # Om det är .eml, parsea
     message_id = None
-    if mime == "application/eml" or ursprungsnamn.endswith(".eml"):
+    if mime == "application/eml" or ursprungsnamn.lower().endswith(".eml"):
         msg = email.message_from_bytes(data, policy=email.policy.default)
         message_id = msg.get("Message-ID")
 
@@ -62,7 +94,7 @@ def ingest(conn, store, data, ursprungsnamn="handling.eml", mime="application/em
         handling_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
 
         # Om det är .eml, parsea och spara bilagor
-        if mime == "application/eml" or ursprungsnamn.endswith(".eml"):
+        if mime == "application/eml" or ursprungsnamn.lower().endswith(".eml"):
             # Spara huvudfilen
             sha = store.write(data)
             # Extrahera text
@@ -74,6 +106,10 @@ def ingest(conn, store, data, ursprungsnamn="handling.eml", mime="application/em
                         break
                     except Exception:
                         pass
+            if not body_text:
+                # Mejl med bara HTML-text: gör den läsbar och sökbar.
+                from .ui import las_epost
+                body_text = las_epost(data)["text"]
 
             conn.execute("""
                 INSERT INTO fil (handling_id, sha256, mime, storlek, ursprungsnamn, roll, extraherad_text, skapad_at)
@@ -113,10 +149,11 @@ def ingest(conn, store, data, ursprungsnamn="handling.eml", mime="application/em
         else:
             # Enskild fil
             sha = store.write(data)
+            body_text = filtext(data, mime, ursprungsnamn)
             conn.execute("""
-                INSERT INTO fil (handling_id, sha256, mime, storlek, ursprungsnamn, roll, skapad_at)
-                VALUES (?, ?, ?, ?, ?, 'ORIGINAL', ?)
-            """, (handling_id, sha, mime, len(data), ursprungsnamn, inkom_at))
+                INSERT INTO fil (handling_id, sha256, mime, storlek, ursprungsnamn, roll, extraherad_text, skapad_at)
+                VALUES (?, ?, ?, ?, ?, 'ORIGINAL', ?, ?)
+            """, (handling_id, sha, mime, len(data), ursprungsnamn, body_text, inkom_at))
 
         logg(conn, aktor[0], "CREATE", "handling", handling_id,
              efter=json.dumps({"riktning": "INKOMMEN"}),

@@ -1,43 +1,88 @@
 {% extends "base.html" %}
-{% block title %}Sök - Diarium{% endblock %}
-{% block heading %}Sök och ärende{% endblock %}
+{% from "_taggval.html" import taggval %}
+{% block title %}Sök{% if q %}: {{ q }}{% endif %} - Diarium{% endblock %}
+{% block heading %}Sök handlingar{% endblock %}
 {% block content %}
-<form method="get" action="/sok" role="search">
+{% macro th(kol, text) %}<th scope="col"{% if res.sort == kol %} aria-sort="{{ 'ascending' if res.ordning == 'stigande' else 'descending' }}"{% endif %}><a class="sortera" href="{{ sortlank(kol) }}">{{ text }}{% if res.sort == kol %} <span aria-hidden="true">{{ "▲" if res.ordning == "stigande" else "▼" }}</span>{% endif %}</a></th>{% endmacro %}
+<form method="get" action="/sok" role="search" class="sokform">
     <div class="form-row">
-        <label for="sok-q">Sök bland handlingar (beskrivning, avsändare, diarienummer)</label>
+        <label for="sok-q">Sök på vad som helst</label>
         <div class="knapprad">
-            <input type="search" id="sok-q" name="q" value="{{ q or '' }}" autofocus>
+            <input type="search" id="sok-q" name="q" value="{{ q or '' }}" autofocus aria-describedby="sok-tips">
             <button type="submit">Sök</button>
         </div>
+        <small id="sok-tips">Ord i beskrivningen eller i själva dokumentet, avsändare, handlingsnummer (11), ärendenummer (2026-0004), datum (2027-02-11 eller 2027-02), tagg, lagrum (23:2) eller process. Alla ord måste finnas. <kbd>"exakt fras"</kbd> söker på frasen. <kbd>-ord</kbd> utesluter.</small>
     </div>
+    <p class="snabbval">Snabbval: {% for namn, url in snabb %}<a class="chip" href="{{ url }}">{{ namn }}</a> {% endfor %}</p>
+    <details class="filter kort"{% if filter_aktiva %} open{% endif %}>
+        <summary>Filter{% if filter_aktiva %} ({{ filter_aktiva }} valda){% endif %}</summary>
+        <div class="filtergrid">
+            <div class="form-row"><label for="f-fran">Datum från</label><input type="date" id="f-fran" name="fran" value="{{ p.fran }}"></div>
+            <div class="form-row"><label for="f-till">Datum till</label><input type="date" id="f-till" name="till" value="{{ p.till }}"></div>
+            <div class="form-row"><label for="f-riktning">Riktning</label>
+                <select id="f-riktning" name="riktning"><option value="">Alla</option>{% for k in ("INKOMMEN", "UPPRATTAD") %}<option value="{{ k }}"{% if p.riktning == k %} selected{% endif %}>{{ koder.get(k, k) }}</option>{% endfor %}</select></div>
+            <div class="form-row"><label for="f-granskning">Granskning</label>
+                <select id="f-granskning" name="granskning"><option value="">Alla</option><option value="ogranskad"{% if p.granskning == "ogranskad" %} selected{% endif %}>Inte granskade</option><option value="granskad"{% if p.granskning == "granskad" %} selected{% endif %}>Granskade</option></select></div>
+            <div class="form-row"><label for="f-allman">Allmän handling</label>
+                <select id="f-allman" name="allman"><option value="">Alla</option>{% for k in ("ALLMAN", "RINGA_BETYDELSE", "EJ_ALLMAN", "FORE_2027") %}<option value="{{ k }}"{% if p.allman == k %} selected{% endif %}>{{ koder.get(k, k) }}</option>{% endfor %}</select></div>
+            <div class="form-row"><label for="f-process">Process</label>
+                <select id="f-process" name="process"><option value="">Alla</option>{% for pr in processer %}<option value="{{ pr.kod }}"{% if p.process == pr.kod %} selected{% endif %}>{{ pr.kod }} {{ pr.namn }}</option>{% endfor %}</select></div>
+            <div class="form-row"><label for="f-sekretess">Sekretess</label>
+                <select id="f-sekretess" name="sekretess"><option value="">Alla</option><option value="med"{% if p.sekretess == "med" %} selected{% endif %}>Med sekretessmarkering</option><option value="utan"{% if p.sekretess == "utan" %} selected{% endif %}>Utan sekretessmarkering</option>{% for l in lagrum %}<option value="{{ l }}"{% if p.sekretess == l %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+            <div class="form-row"><label for="f-kanal">Kom in via</label>
+                <select id="f-kanal" name="kanal"><option value="">Alla</option>{% for k in kanaler %}<option value="{{ k }}"{% if p.kanal == k %} selected{% endif %}>{{ koder.get(k, k) }}</option>{% endfor %}</select></div>
+            <div class="form-row"><label for="f-arende">Ärende</label>
+                <select id="f-arende" name="arende"><option value="">Alla</option><option value="med"{% if p.arende == "med" %} selected{% endif %}>I ett ärende</option><option value="utan"{% if p.arende == "utan" %} selected{% endif %}>Utan ärende</option></select></div>
+        </div>
+        <div class="form-row"><span class="etikett">Taggar (handlingen ska ha alla valda)</span>{{ taggval(tagg_grupper, valda_taggar, "tagg", "f-tagg") }}</div>
+        {% if p.sort %}<input type="hidden" name="sort" value="{{ p.sort }}"><input type="hidden" name="ordning" value="{{ p.ordning }}">{% endif %}
+        <div class="knapprad"><button type="submit">Använd filter</button> <a class="knapp sekundar" href="/sok">Rensa allt</a></div>
+    </details>
 </form>
-{% if q and not resultat %}<p>Inga träffar på "{{ q }}".</p>{% endif %}
+
+{% if arenden %}
+<h2>Ärenden</h2>
+<ul class="lista">{% for a in arenden %}<li><a href="/arenden/{{ a.id }}">{{ a.arende_nr }} – {{ a.rubrik }}</a></li>{% endfor %}</ul>
+{% endif %}
 
 <div id="resultat">
-    {% if resultat %}
-    <h2>{% if q %}Träffar{% else %}Senaste handlingarna{% endif %}</h2>
-    <table>
-        <thead>
-        <tr><th scope="col">Datum</th><th scope="col">Beskrivning</th><th scope="col">Sekretess</th><th scope="col">Status</th></tr>
-        </thead>
+    <div class="resultathuvud">
+        <h2>{% if q or filter_aktiva %}{{ res.antal }} {{ "träff" if res.antal == 1 else "träffar" }}{% else %}Alla handlingar ({{ res.antal }}){% endif %}</h2>
+        {% if res.antal %}<a href="{{ csv }}">Ladda ner listan (CSV)</a>{% endif %}
+    </div>
+    {% if res.rader %}
+    <div class="tabellrull">
+    <table class="traffar">
+        <caption class="visually-hidden">Sökresultat. Klicka på en kolumnrubrik för att sortera.</caption>
+        <thead><tr>
+            {{ th("nr", "Nr") }}{{ th("datum", "Datum") }}{{ th("beskrivning", "Beskrivning") }}{{ th("avsandare", "Avsändare / mottagare") }}{{ th("process", "Process") }}{{ th("sekretess", "Sekretess") }}<th scope="col">Taggar</th>{{ th("status", "Status") }}
+        </tr></thead>
         <tbody>
-        {% for r in resultat %}
+        {% for r in res.rader %}
         <tr>
-            <td class="nowrap">{{ (r.inkom_at or "") | datum }}</td>
-            <td><a href="/handlingar/{{ r.id }}">{{ r.beskrivning or ("Handling " ~ r.id) }}</a>{% if r.fore_2027 %} <span class="sekretess">före 2027</span>{% endif %}</td>
-            <td>{% for l in r.sekretess_lagrum %}{% set lank = l | lagrum_lank %}{% if lank %}<a href="{{ lank }}" title="Läs om {{ l }} i lagwikin">{{ l }}</a>{% else %}{{ l }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</td>
-            <td>{{ r.allman_status }}</td>
+            <td class="nowrap"><a href="/handlingar/{{ r.id }}" aria-label="Handling {{ r.id }}">{{ r.id }}</a>{% if r.arende_nr %}<br><small><a href="/arenden/{{ r.arende_id }}" title="{{ r.arende_rubrik }}">{{ r.arende_nr }}</a></small>{% endif %}</td>
+            <td class="nowrap">{{ r.datum | datum }}<br><small>{{ r.riktning_text }}</small></td>
+            <td><a href="/handlingar/{{ r.id }}">{{ r.beskrivning or ("Handling " ~ r.id) }}</a>{% if r.fore_2027 %} <span class="badge">före 2027</span>{% endif %}
+                {% if r.utdrag %}<p class="utdrag">{{ r.utdrag }}</p>{% endif %}</td>
+            <td>{% if r.riktning == "UPPRATTAD" %}{{ r.mottagare or "–" }}{% else %}{{ r.avsandare or "–" }}{% endif %}{% if ("mottagare" if r.riktning == "UPPRATTAD" else "avsandare") in r.dolda %} <span class="badge badge-varning" title="Visas inte i det offentliga diariet">dold</span>{% endif %}</td>
+            <td>{% if r.process_kod %}<span title="{{ r.process_namn }}">{{ r.process_kod }}</span>{% else %}–{% endif %}</td>
+            <td>{% for l in r.lagrum %}{% set lank = l | lagrum_lank %}{% if lank %}<a class="badge badge-varning" href="{{ lank }}" title="Läs om {{ l }} i lagwikin">{{ l }}</a>{% else %}<span class="badge badge-varning">{{ l }}</span>{% endif %} {% else %}–{% endfor %}</td>
+            <td><div class="taggar">{% for t in r.taggar[:4] %}<a class="tagg" href="{{ lank(tagg='', sida='') }}&amp;tagg={{ t.id }}">{{ t.namn }}</a> {% endfor %}{% if r.taggar | length > 4 %}<small>+{{ r.taggar | length - 4 }}</small>{% endif %}</div></td>
+            <td>{% if r.granskad_av %}<span class="badge badge-ok">Granskad</span>{% else %}<span class="badge badge-varning">Att granska</span>{% endif %}<br><small>{{ r.allman_text }}</small></td>
         </tr>
         {% endfor %}
         </tbody>
     </table>
+    </div>
+    {% if res.sidor > 1 %}
+    <nav class="sidnav" aria-label="Sidor">
+        {% if res.sida > 1 %}<a href="{{ lank(sida=res.sida - 1) }}">← Föregående</a>{% endif %}
+        <span>Sida {{ res.sida }} av {{ res.sidor }}</span>
+        {% if res.sida < res.sidor %}<a href="{{ lank(sida=res.sida + 1) }}">Nästa →</a>{% endif %}
+    </nav>
+    {% endif %}
+    {% else %}
+    <p>Inga handlingar matchar. Pröva färre ord, ta bort ett filter eller <a href="/sok">rensa allt</a>.</p>
     {% endif %}
 </div>
-
-{% if arende %}
-<h2>Ärende {{ arende.arende_nr }}</h2>
-<p>{{ arende.rubrik }}</p>
-<p>Status: {{ arende.status }}</p>
-<p><a href="/arenden/{{ arende.id }}">Öppna ärendet</a> för att se och godkänna rättelser.</p>
-{% endif %}
 {% endblock %}
