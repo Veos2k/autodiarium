@@ -451,7 +451,7 @@ def register_ui_routes(app):
             raise HTTPException(403, "Revisorn har inte tillgång till den här sidan.")
         import csv
         import io
-        from .soklista import sok_lista
+        from .soklista import sok_lista, csv_cell
         from .db import logg
         p = _sok_params(request)
         conn = get_db()
@@ -467,11 +467,11 @@ def register_ui_routes(app):
         w.writerow(["Nr", "Ärende", "Datum", "Riktning", "Beskrivning", "Avsändare", "Mottagare", "Process",
                     "Sekretess", "Dolt i diariet", "Allmän handling", "Taggar", "Granskad av"])
         for r in res["rader"]:
-            w.writerow([r["id"], r["arende_nr"] or "", datum_filter(r["datum"]), KODER.get(r["riktning"], r["riktning"] or ""),
+            w.writerow([csv_cell(x) for x in [r["id"], r["arende_nr"] or "", datum_filter(r["datum"]), KODER.get(r["riktning"], r["riktning"] or ""),
                         r["beskrivning"] or "", r["avsandare"] or "", r["mottagare"] or "",
                         f'{r["process_kod"] or ""} {r["process_namn"] or ""}'.strip(), ", ".join(r["lagrum"]),
                         ", ".join(r["dolda"]), KODER.get(r["allman_status"], r["allman_status"] or ""),
-                        ", ".join(t["namn"] for t in r["taggar"]), r["granskad_av"] or ""])
+                        ", ".join(t["namn"] for t in r["taggar"]), r["granskad_av"] or ""]])
         # BOM så att Excel läser å, ä och ö rätt.
         return Response("\ufeff" + ut.getvalue(), media_type="text/csv; charset=utf-8",
                         headers={"Content-Disposition": 'attachment; filename="sokresultat.csv"'})

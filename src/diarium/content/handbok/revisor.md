@@ -12,6 +12,14 @@ Loggen går inte att ändra eller radera. Varje rad innehåller en kontrollsumma
 ## Exportera loggen
 Klicka **Ladda ner loggen (CSV)** på startsidan. Öppna den i ett kalkylprogram. Spara exporten på ett säkert ställe: loggen innehåller personuppgifter och kan innehålla uppgifter som omfattas av sekretess.
 
+### Kolumnerna i loggen
+- **ts:** tid (UTC). **aktor_typ:** ANVANDARE (en människa), AI (AI-stödet) eller SYSTEM. **aktor_id:** användarens nummer (se Inställningar hos registratorn).
+- **atgard:** vad som hände. CREATE = ny rad, UPDATE = ändring, DELETE = borttagen koppling, READ = läsning, DECIDE = beslut, EXPORT = export, CALL = AI-anrop, CHATT = hjälpchatten användes, INLOGG och UTLOGG = in- och utloggning, INLOGG_SPARRAD = för många felaktiga inloggningsförsök.
+- **tabell** och **rad_id:** vad händelsen gällde. **fore** och **efter:** värdet före och efter ändringen. **orsak:** frivillig förklaring.
+- **prev_hash** och **hash:** kontrollsummorna för kedjan.
+
+En cell som börjar med `=`, `+`, `-` eller `@` får en apostrof först i exporten. Det hindrar kalkylprogrammet från att tolka texten som en formel. Din export loggas också.
+
 ## Verifiera kedjan
 Klicka **Verifiera loggen nu** på startsidan. Svaret visar antal rader och om kedjan är hel. Systemadministratören kan också köra kommandot `diarium-verifiera`.
 - **Hel kedja:** inget har ändrats i efterhand.

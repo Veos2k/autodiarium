@@ -37,6 +37,15 @@ def _lokal(iso):
         return iso
 
 
+def csv_cell(v):
+    """Skydda kalkylprogrammet: en cell som börjar med = + - @ kan tolkas som en formel.
+    Sådana celler får en apostrof först (texten kan komma från en avsändare)."""
+    if v is None:
+        return ""
+    s = str(v)
+    return "'" + s if s[:1] in ("=", "+", "-", "@", "\t", "\r") else s
+
+
 def forbered(conn):
     """SQLite:s lower() och LIKE klarar bara ASCII. Registrera funktioner som klarar å, ä och ö."""
     conn.create_function("ulower", 1, lambda s: s.lower() if isinstance(s, str) else s, deterministic=True)

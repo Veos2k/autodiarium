@@ -640,20 +640,25 @@ async def logg_export(request: Request):
     """Exportera loggen som CSV. Bara REVISOR."""
     user = require_role(request, "REVISOR")
 
+    import csv
+    from .soklista import csv_cell
     conn = get_db()
     try:
         rows = conn.execute("SELECT * FROM audit_logg ORDER BY id").fetchall()
-        # CSV output
-        import csv
-        buf = io.StringIO()
-        writer = csv.DictWriter(buf, fieldnames=list(rows[0].keys()) if rows else [])
-        writer.writeheader()
-        for row in rows:
-            writer.writerow(dict(row))
-        return Response(content=buf.getvalue(), media_type="text/csv",
-                       headers={"Content-Disposition": "attachment; filename=audit_logg.csv"})
+        with conn:  # även exporten av loggen loggas
+            logg(conn, "ANVANDARE", "EXPORT", "audit_logg", None, kanal="logg.csv", aktor_id=str(user["id"]),
+                 efter=json.dumps({"antal": len(rows)}))
     finally:
         conn.close()
+    buf = io.StringIO()
+    writer = csv.writer(buf, delimiter=";")
+    if rows:
+        writer.writerow(rows[0].keys())
+    for row in rows:
+        writer.writerow([csv_cell(v) for v in row])
+    # BOM och semikolon: svenska Excel läser då å, ä, ö och kolumnerna rätt.
+    return Response(content="\ufeff" + buf.getvalue(), media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": 'attachment; filename="audit_logg.csv"'})
 
 
 @app.get("/api/installningar")
