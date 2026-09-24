@@ -92,10 +92,13 @@ Från 2029-01-01 byter systemet själv till fulla regler: registrering, skyndsam
 - **Uppladdning:** för handlingar som kommer på andra sätt, till exempel via USB eller lärplattform. Använd **Ladda upp handling** längst ner på Idag. Handlingen hamnar i Att granska. Har AI-stödet inte hunnit ge ett förslag står det "inget AI-förslag ännu": fyll då i uppgifterna direkt på handlingens sida.
 
 ## Säkerhetskopiering och återläsning
+Systemadministratören tar kopian med kommandot `diarium-sakerhetskopia /mapp/för/kopior`, till exempel varje natt. Kommandot gör en hel kopia av databasen och alla filer, även när systemet är igång, och kontrollerar kopian direkt. Resultatet står i filen `KONTROLL.json` i kopian. Kopiera aldrig databasfilen direkt medan systemet är igång: kopian kan bli trasig.
+
 Checklista varje vecka:
-- [ ] Databasfilen och fillagret kopieras till en annan plats.
+- [ ] Kopian har tagits, och `KONTROLL.json` visar `"ok": true`.
+- [ ] Kopian har flyttats till en annan plats.
 - [ ] Kopian är krypterad.
-- [ ] Minst en gång per termin: läs tillbaka kopian på en testmaskin och kontrollera att sökningen och en slumpvis vald fil fungerar.
+- [ ] Minst en gång per termin: läs tillbaka kopian på en testmaskin och kontrollera att sökningen och en slumpvis vald fil fungerar. Kommandot `diarium-sakerhetskopia --kontrollera /mapp/för/kopian` kontrollerar att databasen är hel, att loggkedjan är obruten och att varje fil finns med rätt innehåll.
 - [ ] Verifiera loggkedjan efter återläsning (se revisorns handbok).
 
 Säkerhetskopior är inte allmänna handlingar (2 kap. 13 § TF), men de omfattas av dataskyddsreglerna.

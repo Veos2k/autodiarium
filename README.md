@@ -1,66 +1,72 @@
 # Zero-Click Diarium
 
-MVP implementation of a zero-click diarium system for Swedish schools,
-implementing the "Offentlighetsprincipen med lättnadsregler för enskilda
-mindre huvudmän" (from 2027-01-01).
+A registry (diarium) for a Swedish independent school operator (enskild huvudman), built for the
+public-records rules that apply from 2027-01-01 (skollagen 29 kap. 16–16 f §§, OSL, TF).
+AI proposes registration details, secrecy and masking through a gated MCP interface.
+A human reviews every proposal, and only a human decides on release.
+
+The user interface, handbooks and law wiki are in Swedish. The design is in
+`Zero-Click Diarium – Systemdesign v2.md`.
 
 ## Install
 
 ```bash
 uv sync
-uv add fastapi pymupdf pytest httpx jinja2 python-multipart starlette
 ```
 
-## First run
+## Run
 
 ```bash
-# Initialize database and tokens
-uv run diarium-init
-
-# Start API server
-uv run uvicorn diarium.api:app --port 8000
-
-# Start MCP server (for AI agent)
-uv run diarium-mcp
-
-# Start intake watcher (optional)
-DIARIUM_SCAN_DIR=/path/to/scan uv run diarium-watch
-
-# Start AI agent (optional)
-DIARIUM_MCP_TOKEN=<token> uv run diarium-agent
+uv run diarium-init                                   # database, processes, first users
+uv run uvicorn diarium.api:app --host 127.0.0.1 --port 8000
+uv run diarium-mcp                                    # MCP server for the AI support
+DIARIUM_SCAN_DIR=/path/to/scan uv run diarium-watch   # intake from a scanner folder (optional)
+DIARIUM_MCP_TOKEN=<token> uv run diarium-agent        # AI support (optional)
 ```
+
+Put a TLS-terminating reverse proxy in front of the web server and set `DIARIUM_HTTPS=1`.
+
+## Operations
+
+```bash
+diarium-sakerhetskopia /backups                       # consistent copy of database + files, checked
+diarium-sakerhetskopia --kontrollera /backups/diarium-<time>
+diarium-verifiera                                     # verify the audit log hash chain
+```
+
+Never copy the database file directly while the server runs. Encrypt backups before they leave the machine.
 
 ## Environment variables
 
-- `DIARIUM_DB`: Path to SQLite database (default: data/diarium.db)
-- `DIARIUM_STORE`: Path to content store (default: data/objects)
-- `DIARIUM_SCAN_DIR`: Folder to watch for scanned documents
-- `DIARIUM_MCP_TOKEN`: Token for AI agent to authenticate to MCP server
-- `LOCAL_LLM_URL`: URL of local LLM (OpenAI-compatible)
-- `IMAP_HOST`, `IMAP_USER`, `IMAP_PASS`: IMAP server credentials
+- `DIARIUM_DB`: SQLite database (default `data/diarium.db`)
+- `DIARIUM_STORE`: content-addressed file store (default `data/objects`)
+- `DIARIUM_HTTPS=1`: session cookies get the `Secure` flag
+- `DIARIUM_MAX_FIL`: largest upload in bytes (default 50 000 000)
+- `DIARIUM_SCAN_DIR`: folder to watch for scanned documents
+- `DIARIUM_MCP_TOKEN`: token for the AI agent at the MCP server
+- `LOCAL_LLM_URL`: local OpenAI-compatible LLM (the AI support and the help chat)
+- `IMAP_HOST`, `IMAP_USER`, `IMAP_PASS`: mailbox for e-mail intake
 
-## API
+## Security
 
-- `/api/idag`: Ogranskade handlingar + öppna begäran
-- `/api/granska`: Godkänn AI-ordning
-- `/api/upload`: Upload file
-- `/api/sok?q=`: Search
-- `/api/arenden/{id}`: View arende
-- `/api/rattelser/{id}/godkann`: Approve correction
-- `/api/begaran`: Create begäran
-- `/api/begaran/{id}/beslut`: Make decision
-- `/api/beslut/{id}/paket`: Download decision package
-- `/api/logg/export`: Export audit log (REVISOR only)
-- `/api/installningar`: Get/set settings
+- Roles: registrator (`ADMIN`), beslutsfattare, revisor. The AI has no role in the web UI; it only
+  uses the MCP tools, and it can never decide or release anything.
+- Server-side sessions (idle 2 h, max 12 h). 5 failed logins lock the IP for 15 minutes.
+  The registrator can deactivate users and set new login codes; both log the user out at once.
+- CSRF token on every change, CSP without inline scripts, `nosniff`, `frame-ancestors 'none'`.
+- Files from senders are never shown as HTML or SVG: they are downloaded, sandboxed.
+- Every change is written to a hash-chained audit log that cannot be updated or deleted.
+- CSV exports protect against spreadsheet formulas.
 
-## MCP tools (for AI)
+## MCP tools (for the AI)
 
 inkorg_lista, handling_hamta, handling_klassa, sok, arende_sok, arende_skapa,
 handling_koppla, arende_avsluta, begaran_skapa, begaran_foresla,
 maskning_foresla, utkast_skapa, rattelse_foresla, gallring_foresla, notifiera
 
-## Testing
+## Tests
 
 ```bash
 uv run pytest -q
+uv run python tests/seed_demo.py /tmp/demo   # demo data (logins: admin-token, beslutsfattare-token, revisor-token)
 ```
