@@ -16,7 +16,7 @@ from fastapi.responses import Response
 from .db import connect, logg
 from .service import (
     inkorg_lista, granska, arende_sok, arende_skapa, handling_koppla,
-    arende_avsluta, begaran_skapa, rattelse_godkann, gallra,
+    arende_avsluta, begaran_skapa, rattelse_godkann, rattelse_foresla, gallra,
     handling_hamta, stockholm_now, fts_uppdatera
 )
 from .intake import ingest
@@ -179,6 +179,13 @@ def get_user(request):
         conn.close()
 
 
+async def las_data(request):
+    """JSON från API-klienter, formulärfält från webbsidan."""
+    if request.headers.get("content-type", "").startswith("application/json"):
+        return await request.json()
+    return dict(await request.form())
+
+
 @app.post("/api/installningar/uppgifter")
 async def installningar_uppgifter_post(request: Request):
     """Spara huvudmannens uppgifter (endast ADMIN)."""
@@ -187,10 +194,26 @@ async def installningar_uppgifter_post(request: Request):
     conn = get_db()
     try:
         with conn:
-            for key in ("huvudman_namn", "huvudman_postadress", "huvudman_epost"):
+            for key in ("huvudman_namn", "huvudman_postadress", "huvudman_epost",
+                        "avgift_kopia_kr_per_sida", "avgift_fri_sidor"):
                 if key not in body:
                     continue
-                val = str(body[key]).strip()
+                val = str(body[key]).strip().replace(",", ".") if key.startswith("avgift") else str(body[key]).strip()
+                if key.startswith("avgift") and val:
+                    try:
+                        if (int(val) if key == "avgift_fri_sidor" else float(val)) < 0:
+                            raise ValueError
+                    except ValueError:
+                        raise HTTPException(400, "Avgiften ska vara ett tal, till exempel 2 eller 2.50. "
+                                                 "Antal fria sidor ska vara ett heltal.")
+                fore = conn.execute("SELECT varde FROM installning WHERE nyckel = ?", (key,)).fetchone()
+                if key.startswith("avgift") and not val:
+                    if fore:
+                        conn.execute("DELETE FROM installning WHERE nyckel = ?", (key,))
+                        from .db import logg
+                        logg(conn, "ANVANDARE", "DELETE", "installning", key, aktor_id=str(user["id"]),
+                             fore=fore["varde"], efter=None)
+                    continue
                 fore = conn.execute("SELECT varde FROM installning WHERE nyckel = ?", (key,)).fetchone()
                 if fore and fore["varde"] == val:
                     continue
@@ -277,8 +300,11 @@ async def granska_endpoint(request: Request):
     conn = get_db()
     try:
         if not handling_ids:
-            raise HTTPException(400, "välj minst en handling")
-        handling_ids = [int(x) for x in handling_ids]
+            raise HTTPException(400, "Markera minst en handling.")
+        try:
+            handling_ids = [int(x) for x in handling_ids]
+        except ValueError:
+            raise HTTPException(400, "Ogiltig handling.")
         granska(conn, handling_ids, user["namn"])
         return {"granskade": len(handling_ids)}
     finally:
@@ -327,7 +353,7 @@ async def arende(request: Request, id: int):
     try:
         row = conn.execute("SELECT * FROM arende WHERE id = ?", (id,)).fetchone()
         if not row:
-            raise HTTPException(404, "arende not found")
+            raise HTTPException(404, "Ärendet finns inte.")
         return dict(row)
     finally:
         conn.close()
@@ -347,20 +373,79 @@ async def rattelse_godkann_endpoint(request: Request, id: int):
         orsak = form.get("orsak", "")
     
     if not orsak:
-        raise HTTPException(400, "orsak required")
+        raise HTTPException(400, "Skriv en orsak.")
 
     conn = get_db()
     try:
         # Hämta rättelseförslaget
         row = conn.execute("SELECT * FROM rattelse WHERE id = ?", (id,)).fetchone()
         if not row:
-            raise HTTPException(404, "rattelse not found")
+            raise HTTPException(404, "Rättelseförslaget finns inte.")
         if row["status"] != "FORSLAG":
-            raise HTTPException(400, "not a proposal")
+            raise HTTPException(400, "Rättelseförslaget är redan hanterat.")
 
-        rattelse_godkann(conn, row["handling_id"], row["falt"], row["nytt_varde"],
-                        orsak, user["namn"], aktor=("ANVANDARE", str(user["id"])))
+        try:
+            rattelse_godkann(conn, row["handling_id"], row["falt"], row["nytt_varde"],
+                             orsak, user["namn"], aktor=("ANVANDARE", str(user["id"])))
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        with conn:
+            conn.execute("UPDATE rattelse SET status = 'GODKAND' WHERE id = ?", (id,))
         return {"godkand": True}
+    finally:
+        conn.close()
+
+
+@app.post("/api/rattelser/{id}/avsla")
+async def rattelse_avsla(request: Request, id: int):
+    """Avslå ett rättelseförslag. Handlingen ändras inte."""
+    user = require_role(request, "ADMIN")
+    conn = get_db()
+    try:
+        row = conn.execute("SELECT status FROM rattelse WHERE id = ?", (id,)).fetchone()
+        if not row:
+            raise HTTPException(404, "Rättelseförslaget finns inte.")
+        if row["status"] != "FORSLAG":
+            raise HTTPException(409, "Rättelseförslaget är redan hanterat.")
+        with conn:
+            conn.execute("UPDATE rattelse SET status = 'AVSLAGEN' WHERE id = ?", (id,))
+            logg(conn, "ANVANDARE", "UPDATE", "rattelse", id, efter=json.dumps({"status": "AVSLAGEN"}),
+                 aktor_id=str(user["id"]))
+        return {"avslagen": True}
+    finally:
+        conn.close()
+
+
+@app.post("/api/handlingar/{id}/rattelse")
+async def handling_rattelse(request: Request, id: int):
+    """Rätta en handling från webbsidan.
+
+    Ogranskad handling: ändringen görs direkt, som en del av granskningen.
+    Granskad handling: ändringen blir ett rättelseförslag som en ADMIN godkänner.
+    """
+    user = require_role(request, "ADMIN")
+    body = await las_data(request)
+    falt = body.get("falt", "")
+    nytt = str(body.get("nytt_varde", "")).strip()
+    orsak = str(body.get("orsak", "")).strip()
+    if falt not in ("beskrivning", "avsandare", "mottagare", "process_kod"):
+        raise HTTPException(400, "Välj ett fält som går att rätta.")
+    if not nytt or not orsak:
+        raise HTTPException(400, "Fyll i både nytt värde och orsak.")
+    conn = get_db()
+    try:
+        h = conn.execute("SELECT granskad_av FROM handling WHERE id = ?", (id,)).fetchone()
+        if not h:
+            raise HTTPException(404, "Handlingen finns inte.")
+        aktor = ("ANVANDARE", str(user["id"]))
+        try:
+            if h["granskad_av"] is None:
+                rattelse_godkann(conn, id, falt, nytt, orsak, user["namn"], aktor=aktor)
+                return {"andrad": True}
+            rattelse_foresla(conn, id, falt, nytt, orsak, aktor=aktor)
+            return {"forslag": True}
+        except ValueError as e:
+            raise HTTPException(400, str(e))
     finally:
         conn.close()
 
@@ -369,10 +454,14 @@ async def rattelse_godkann_endpoint(request: Request, id: int):
 async def begaran_endpoint(request: Request):
     """Registrera en begäran per telefon eller besök."""
     user = require_role(request, "ADMIN")
-    body = await request.json()
-    text = body.get("text", "")
+    body = await las_data(request)
+    text = str(body.get("text", "")).strip()
     kanal = body.get("kanal", "TELEFON")
     typ = body.get("typ", "TF")
+    if not text:
+        raise HTTPException(400, "Skriv kort vad personen begär.")
+    if kanal not in ("TELEFON", "BESOK", "MEJL", "BREV") or typ not in ("TF", "GDPR"):
+        raise HTTPException(400, "Ogiltig kanal eller typ.")
 
     conn = get_db()
     try:
@@ -406,14 +495,14 @@ async def begaran_beslut(request: Request, id: int):
         raise HTTPException(400, f"ogiltig typ: {typ}")
     # Admin får bara lämna ut oavkortat (designdokumentet, API-tabellen).
     if user["roll"] == "ADMIN" and (typ != "UTLAMNANDE" or maskning_ids):
-        raise HTTPException(403, "bara beslutsfattare får besluta om avslag eller maskning")
+        raise HTTPException(403, "Bara en beslutsfattare får besluta om avslag eller maskning.")
     if user["roll"] == "BESLUTSFATTARE":
         kod = body.get("step_up") or ""
         if not kod:
             h = request.headers.get("x-step-up", "")
             kod = h[7:] if h.startswith("Bearer ") else h
         if not check_step_up_token(user, kod):
-            raise HTTPException(403, "fel eller saknad bekräftelsekod")
+            raise HTTPException(403, "Koden stämmer inte. Bekräfta beslutet med din egen inloggningskod.")
 
     conn = get_db()
     store = get_store()
@@ -430,7 +519,7 @@ async def begaran_beslut(request: Request, id: int):
             f"SELECT id, lagrum FROM maskning WHERE id IN ({','.join('?' * len(maskning_ids))})", maskning_ids)] \
             if maskning_ids else []
         if len(rutor) != len(maskning_ids) or any(not r["lagrum"] for r in rutor):
-            raise HTTPException(400, "varje maskningsruta måste finnas och ha lagrum")
+            raise HTTPException(400, "Varje maskningsruta måste ha ett lagrum.")
         lagrum = sorted(set(lagrum) | {r["lagrum"] for r in rutor})
         from .db import logg
         from .service import beslut_fatta
@@ -461,9 +550,9 @@ async def beslut_paket(request: Request, id: int):
     try:
         beslut = conn.execute("SELECT * FROM beslut WHERE id = ?", (id,)).fetchone()
         if not beslut:
-            raise HTTPException(404, "beslut not found")
+            raise HTTPException(404, "Beslutet finns inte.")
         if beslut["beslutsfattare"] != str(user["id"]):
-            raise HTTPException(403, "not your decision")
+            raise HTTPException(403, "Bara den som fattade beslutet kan hämta paketet.")
 
         # Hämta filer
         omfattning = json.loads(beslut["omfattning"])
@@ -617,12 +706,16 @@ async def installningar_tema(request: Request):
 async def anvandare_skapa(request: Request):
     """Skapa användare."""
     user = require_role(request, "ADMIN")
-    body = await request.json()
-    namn = body.get("namn")
+    body = await las_data(request)
+    namn = str(body.get("namn") or "").strip()
     roll = body.get("roll")
     if roll not in ("ADMIN", "BESLUTSFATTARE", "REVISOR"):
-        raise HTTPException(400, "roll måste vara ADMIN, BESLUTSFATTARE eller REVISOR")
-    token = body.get("token")
+        raise HTTPException(400, "Välj rollen ADMIN, BESLUTSFATTARE eller REVISOR.")
+    token = str(body.get("token") or "")
+    if not namn or len(token) < 8:
+        raise HTTPException(400, "Skriv ett namn och en inloggningskod med minst 8 tecken.")
+    if not body.get("delegation_ref"):
+        body["delegation_ref"] = None
 
     # BESLUTSFATTARE kräver delegation_ref
     if roll == "BESLUTSFATTARE":
@@ -632,6 +725,8 @@ async def anvandare_skapa(request: Request):
     conn = get_db()
     try:
         token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        if conn.execute("SELECT 1 FROM anvandare WHERE token_hash = ?", (token_hash,)).fetchone():
+            raise HTTPException(409, "Koden används redan. Välj en annan kod.")
         with conn:
             cur = conn.execute("""
                 INSERT INTO anvandare (namn, roll, token_hash, delegation_ref)
@@ -644,12 +739,59 @@ async def anvandare_skapa(request: Request):
         conn.close()
 
 
+@app.post("/api/begaran/{id}/handlingar")
+async def begaran_handlingar(request: Request, id: int):
+    """Registratorn kopplar handlingar till en begäran och lämnar den till beslutsfattaren.
+
+    Handlingar med sekretessmarkering läggs fram som DELVIS med markeringens lagrum, så att
+    beslutsfattaren prövar dem. Det är ett förslag, inget beslut.
+    """
+    user = require_role(request, "ADMIN")
+    form = await request.form()
+    try:
+        ids = [int(x) for x in form.getlist("handling_ids")]
+    except ValueError:
+        raise HTTPException(400, "Ogiltig handling.")
+    if not ids:
+        raise HTTPException(400, "Markera minst en handling.")
+    conn = get_db()
+    try:
+        b = conn.execute("SELECT status FROM begaran WHERE id = ?", (id,)).fetchone()
+        if not b:
+            raise HTTPException(404, "Begäran finns inte.")
+        if b["status"] not in ("NY", "FORSLAG_KLART"):
+            raise HTTPException(409, "Begäran är redan beslutad.")
+        from .katalog import LAGRUM
+        provning = []
+        for hid in ids:
+            h = conn.execute("SELECT sekretess_lagrum FROM handling WHERE id = ? AND gallrad_at IS NULL",
+                             (hid,)).fetchone()
+            if not h:
+                raise HTTPException(400, f"Handling {hid} finns inte.")
+            lagrum = [x for x in json.loads(h["sekretess_lagrum"] or "[]") if x in LAGRUM]
+            if lagrum:
+                provning.append({"handling_id": hid, "status": "DELVIS", "lagrum": lagrum[0],
+                                 "motivering": "Handlingen har en sekretessmarkering. Beslutsfattaren prövar."})
+            else:
+                provning.append({"handling_id": hid, "status": "OFFENTLIG"})
+        from .service import begaran_foresla
+        begaran_foresla(conn, id, provning, aktor=("ANVANDARE", str(user["id"])))
+        return {"kopplade": len(ids)}
+    finally:
+        conn.close()
+
+
 @app.post("/api/begaran/{id}/expediera")
 async def begaran_expediera(request: Request, id: int):
     """Expediera begäran."""
     user = require_role(request, "ADMIN")
     conn = get_db()
     try:
+        b = conn.execute("SELECT status FROM begaran WHERE id = ?", (id,)).fetchone()
+        if not b:
+            raise HTTPException(404, "Begäran finns inte.")
+        if b["status"] != "BESLUTAD":
+            raise HTTPException(409, "Begäran kan expedieras först när beslutet är fattat.")
         from .service import expediera
         expediera(conn, id, user)
         return {"expedierad": True}
@@ -675,6 +817,27 @@ async def taggar_godkann(id: int, request: Request):
                  kanal="taggar_godkann", aktor_id=str(user["id"]))
         
         return {"ok": True}
+    finally:
+        conn.close()
+
+
+@app.post("/api/taggar/{id}/avsla")
+async def taggar_avsla(id: int, request: Request):
+    """Avslå ett taggförslag (ADMIN). Bara ej godkända taggar kan tas bort."""
+    user = require_role(request, "ADMIN")
+    conn = get_db()
+    try:
+        row = conn.execute("SELECT namn, godkand FROM tagg WHERE id = ?", (id,)).fetchone()
+        if not row:
+            raise HTTPException(404, "Taggen finns inte.")
+        if row["godkand"]:
+            raise HTTPException(409, "Taggen är redan godkänd.")
+        with conn:
+            conn.execute("DELETE FROM handling_tagg WHERE tagg_id = ?", (id,))
+            conn.execute("DELETE FROM tagg WHERE id = ?", (id,))
+            logg(conn, "ANVANDARE", "DELETE", "tagg", id, fore=json.dumps({"namn": row["namn"]}),
+                 kanal="taggar_avsla", aktor_id=str(user["id"]))
+        return {"avslagen": True}
     finally:
         conn.close()
 
@@ -705,7 +868,7 @@ async def maskning_godkann(request: Request, id: int):
         from .katalog import LAGRUM
         m = conn.execute("SELECT lagrum, fil_id FROM maskning WHERE id = ?", (id,)).fetchone()
         if not m:
-            raise HTTPException(404, "maskning not found")
+            raise HTTPException(404, "Maskningen finns inte.")
         if not m["lagrum"] or m["lagrum"] not in LAGRUM:
             raise HTTPException(400, f"ogiltigt lagrum: {m['lagrum']}")
 
@@ -718,6 +881,26 @@ async def maskning_godkann(request: Request, id: int):
         return {"godkand": True}
     finally:
         conn.close()
+
+
+from fastapi.exception_handlers import http_exception_handler
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+
+@app.exception_handler(StarletteHTTPException)
+async def fel_som_sida(request: Request, exc: StarletteHTTPException):
+    """Webbsidor visar fel som en sida. API-anrop och htmx får JSON som förut."""
+    if (exc.status_code < 400 or request.url.path.startswith("/api/") or request.headers.get("hx-request")
+            or "text/html" not in request.headers.get("accept", "")):
+        return await http_exception_handler(request, exc)
+    from .ui import render_template
+    rubrik, text = {
+        401: ("Du är inte inloggad", "Logga in för att se sidan."),
+        403: ("Du har inte behörighet", "Din roll får inte se den här sidan. Kontakta registratorn om du behöver den."),
+        404: ("Sidan finns inte", "Kontrollera adressen, eller gå till startsidan."),
+    }.get(exc.status_code, ("Något gick fel", "Försök igen. Kontakta registratorn om felet finns kvar."))
+    return Response(render_template("fel.html", {"rubrik": rubrik, "text": text}), status_code=exc.status_code,
+                    media_type="text/html")
 
 
 # Mount UI routes

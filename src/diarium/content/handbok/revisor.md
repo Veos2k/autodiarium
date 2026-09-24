@@ -4,16 +4,16 @@ Den här handboken är för dig som har rollen REVISOR. Du granskar att systemet
 
 ## Vad loggen innehåller
 
-![Startsidan för revisorn med länkarna Verifiera logg, Exportera logg och Hjälp](/static/hjalp/revisor_start.png)
+![Startsidan för revisorn med knapparna Verifiera loggen nu och Ladda ner loggen](/static/hjalp/revisor_start.png)
 Varje händelse i systemet loggas: vem eller vad som gjorde något (människa, AI-stödet eller systemet), vad som ändrades, före och efter, och när. Det gäller också varje anrop som AI-stödet gör till systemet.
 
 Loggen går inte att ändra eller radera. Varje rad innehåller en kontrollsumma (hash) som bygger på föregående rad. Om någon ändrar en gammal rad går kedjan sönder, och det syns vid verifiering.
 
 ## Exportera loggen
-Hämta loggen som CSV via `GET /api/logg/export`. Öppna den i ett kalkylprogram. Spara exporten på ett säkert ställe: loggen innehåller personuppgifter och kan innehålla uppgifter som omfattas av sekretess.
+Klicka **Ladda ner loggen (CSV)** på startsidan. Öppna den i ett kalkylprogram. Spara exporten på ett säkert ställe: loggen innehåller personuppgifter och kan innehålla uppgifter som omfattas av sekretess.
 
 ## Verifiera kedjan
-Verifiera via `GET /api/logg/verifiera` eller kommandot `diarium-verifiera`. Svaret visar antal rader och om kedjan är hel.
+Klicka **Verifiera loggen nu** på startsidan. Svaret visar antal rader och om kedjan är hel. Systemadministratören kan också köra kommandot `diarium-verifiera`.
 - **Hel kedja:** inget har ändrats i efterhand.
 - **Bruten kedja:** skriv ned radnumret, kontakta systemadministratören och styrelsen samma dag. Behandla det som en möjlig säkerhetsincident.
 

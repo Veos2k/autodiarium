@@ -1,12 +1,32 @@
 {% extends "base.html" %}
-{% block title %}Diarium{% endblock %}
-{% block heading %}Diarium{% endblock %}
+{% block title %}Revisor - Diarium{% endblock %}
+{% block heading %}Revisor{% endblock %}
 {% block content %}
-<h2>Revisor</h2>
-<p>Du är inloggad som revisor. Här kan du verifiera loggen.</p>
-<ul>
-    <li><a href="/api/logg/verifiera">Verifiera logg</a></li>
-    <li><a href="/api/logg/export">Exportera logg</a></li>
-    <li><a href="/hjalp">Hjälp</a></li>
-</ul>
+<p>Du är inloggad som revisor. Du kan kontrollera att loggen är hel och exportera den. Du ser inte handlingarnas innehåll.</p>
+
+<div class="tvakol">
+<section class="kort">
+<h2>Verifiera loggen</h2>
+<p>Varje rad i loggen innehåller en kontrollsumma av raden före. Om någon har ändrat eller tagit bort en rad bryts kedjan.</p>
+<p><a class="knapp" href="/logg/verifiera">Verifiera loggen nu</a></p>
+{% if verifiering %}
+<div class="notis {{ 'granskad' if verifiering.ok else 'fel' }}" role="status">
+{% if verifiering.ok %}
+<p><strong>Loggen är hel.</strong> Kedjan är obruten för alla {{ verifiering.antal }} rader.</p>
+{% else %}
+<p><strong>Kedjan är bruten.</strong> {{ verifiering.brott | length }} rad(er) stämmer inte: {{ verifiering.brott | join(", ") }}. Rapportera enligt din handbok.</p>
+{% endif %}
+<p><small>Första raden {{ verifiering.forsta | datum }}, sista raden {{ verifiering.sista | datum }}.</small></p>
+</div>
+{% endif %}
+</section>
+
+<section class="kort">
+<h2>Exportera loggen</h2>
+<p>Hela loggen som en CSV-fil. Du kan öppna den i ett kalkylprogram.</p>
+<p><a class="knapp sekundar" href="/api/logg/export" download>Ladda ner loggen (CSV)</a></p>
+</section>
+</div>
+
+<p>Läs mer i <a href="/hjalp/handbok/revisor">handboken för revisorer</a>.</p>
 {% endblock %}

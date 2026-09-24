@@ -136,7 +136,7 @@ img.sida { display: block; width: 100%; height: auto; }
 
 /* Tillägg efter granskning av skärmbilder */
 td.datum, .datum { white-space: nowrap; }
-#att-granska td:nth-child(2), #begaran td:nth-child(2), #begaran td:nth-child(3) { white-space: nowrap; }
+#att-granska td:nth-child(2), .nowrap { white-space: nowrap; }
 .notis { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); border: 1px solid var(--border-strong);
          border-radius: var(--radie); padding: .75rem 1rem; margin: 0 0 1rem; font-weight: 600; }
 .spara { position: sticky; bottom: 0; padding: .75rem 0; background: linear-gradient(transparent, var(--bg) 35%); }
@@ -186,3 +186,24 @@ main img:not(.sida) { max-width: 100%; height: auto; border: 1px solid var(--bor
 .inlogg .fel { background: color-mix(in srgb, var(--danger) 10%, var(--surface)); border: 1px solid var(--danger);
   border-left-width: 4px; border-radius: var(--radie); padding: .7rem 1rem; font-weight: 500; color: var(--text); }
 .inlogg .fel::before { content: "Inloggningen misslyckades"; display: block; font-weight: 700; color: var(--danger); margin-bottom: .2rem; }
+
+/* Idag, handling och ärende: knappar, märken och två kolumner */
+.visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.badge { display: inline-block; font-size: .75rem; font-weight: 600; padding: .1rem .5rem; border-radius: 999px;
+  background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); white-space: nowrap; }
+.badge-varning { color: var(--warn); background: color-mix(in srgb, var(--warn) 10%, var(--surface)); border-color: color-mix(in srgb, var(--warn) 40%, var(--surface)); }
+.badge-ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 10%, var(--surface)); border-color: color-mix(in srgb, var(--ok) 40%, var(--surface)); }
+.knapprad { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+td.knapprad { display: table-cell; }
+td.knapprad button { margin: .15rem .25rem .15rem 0; }
+.tvakol { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); margin-top: 2rem; }
+.tvakol > .kort > h2:first-child, .kort > h2:first-child { margin-top: 0; }
+.lista { padding-left: 1.2rem; }
+.lista li { margin: .3rem 0; }
+.forslag { border-left: 4px solid var(--accent); }
+.granskad { border-left: 4px solid var(--ok); }
+dl.uppgifter { display: grid; grid-template-columns: max-content 1fr; gap: .4rem 1.25rem; margin: 0 0 1rem; }
+dl.uppgifter dt { font-weight: 600; color: var(--muted); }
+dl.uppgifter dd { margin: 0; }
+
+table.fakta th { text-transform: none; letter-spacing: normal; font-size: inherit; background: none; color: var(--muted); width: 14rem; }

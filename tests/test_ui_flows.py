@@ -51,7 +51,8 @@ def falt(el):
             opt = i.find("option")
             data.append((n, opt.get("value", opt.text) if opt else ""))
         else:
-            data.append((n, i.get("value") or i.text or "Test av flöde"))
+            prov = "2" if i.get("inputmode") in ("numeric", "decimal") else "Test av flöde"
+            data.append((n, i.get("value") or i.text or prov))
     return data
 
 
@@ -68,6 +69,12 @@ def htmx_post(client, sida_html, el, kod=None):
             data += falt(target) if target.name != "input" else [(target.get("name"), target.get("value") or "")]
     headers = json.loads(el.get("hx-headers") or "{}")
     headers.update({"HX-Request": "true", "X-CSRF": client.cookies.get("csrf")})
+    if soup.get("hx-encoding") == "multipart/form-data":
+        # Som webbläsaren: filfält skickas som fil, övriga fält som formulärdelar.
+        filnamn = {i.get("name") for i in soup.find_all("input", type="file")}
+        filer = {n: ("prov.txt", b"Provfil fran flodestestet", "text/plain") for n in filnamn}
+        return client.post(el["hx-post"], data={n: v for n, v in data if n not in filnamn}, files=filer,
+                           headers=headers, follow_redirects=False)
     headers.setdefault("Content-Type", "application/x-www-form-urlencoded")
     from urllib.parse import urlencode
     return client.post(el["hx-post"], content=urlencode(data), headers=headers, follow_redirects=False)

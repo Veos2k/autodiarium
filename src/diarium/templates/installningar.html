@@ -49,4 +49,56 @@
     <button type="submit">Spara</button>
 </form>
 
+<h2>Avgifter för kopior</h2>
+<form hx-post="/api/installningar/uppgifter" hx-disabled-elt="button">
+    <p>Fyll i den avgift som styrelsen har fastställt. Läsa på plats är alltid gratis (29 kap. 16 b § skollagen). Är fälten tomma skriver systemet "Avgift: ej fastställd" i beslutet.</p>
+    <div class="form-row">
+        <label for="avgift_kopia_kr_per_sida">Kronor per sida</label>
+        <input type="text" inputmode="decimal" id="avgift_kopia_kr_per_sida" name="avgift_kopia_kr_per_sida" value="{{ avgift_kopia_kr_per_sida }}">
+    </div>
+    <div class="form-row">
+        <label for="avgift_fri_sidor">Antal sidor utan avgift</label>
+        <input type="text" inputmode="numeric" id="avgift_fri_sidor" name="avgift_fri_sidor" value="{{ avgift_fri_sidor }}">
+    </div>
+    <button type="submit">Spara avgifter</button>
+</form>
+<p><small>Huvudmannens storlek: <strong>{{ huvudman_storlek or "inte satt" }}</strong>. Den styr vilka regler som gäller och ändras bara efter beslut av styrelsen.</small></p>
+
+<h2>Användare</h2>
+<table id="anvandare">
+    <thead><tr><th scope="col">Namn</th><th scope="col">Roll</th><th scope="col">Delegation</th><th scope="col">Status</th></tr></thead>
+    <tbody>
+    {% for a in anvandare %}
+    <tr><td>{{ a.namn }}</td><td>{{ a.roll }}</td><td>{{ a.delegation_ref or "–" }}</td><td>{{ "Aktiv" if a.aktiv else "Inaktiv" }}</td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+<section class="kort">
+<h3>Lägg till användare</h3>
+<p>Varje person får en egen inloggningskod. Dela aldrig inloggning. En beslutsfattare måste ha en hänvisning till delegationsbeslutet.</p>
+<form hx-post="/api/anvandare" hx-disabled-elt="button">
+    <div class="form-row">
+        <label for="ny-namn">Namn</label>
+        <input type="text" id="ny-namn" name="namn" required autocomplete="off">
+    </div>
+    <div class="form-row">
+        <label for="ny-roll">Roll</label>
+        <select id="ny-roll" name="roll">
+            <option value="ADMIN">ADMIN (registrator)</option>
+            <option value="BESLUTSFATTARE">BESLUTSFATTARE</option>
+            <option value="REVISOR">REVISOR</option>
+        </select>
+    </div>
+    <div class="form-row">
+        <label for="ny-delegation">Hänvisning till delegationsbeslut (krävs för beslutsfattare)</label>
+        <input type="text" id="ny-delegation" name="delegation_ref" placeholder="Till exempel: Delegationsordning 2027 p. 3">
+    </div>
+    <div class="form-row">
+        <label for="ny-kod">Inloggningskod (minst 8 tecken)</label>
+        <input type="password" id="ny-kod" name="token" required minlength="8" autocomplete="new-password">
+    </div>
+    <button type="submit">Lägg till användare</button>
+</form>
+</section>
+
 {% endblock %}

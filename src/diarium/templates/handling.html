@@ -2,52 +2,92 @@
 {% block title %}Handling {{ handling.id }} - Diarium{% endblock %}
 {% block heading %}Handling {{ handling.id }}{% endblock %}
 {% block content %}
-<h2>{{ handling.beskrivning }}</h2>
-<table>
-    <tr><th>Beskrivning</th><td>{{ handling.beskrivning }}</td></tr>
-    <tr><th>Datum</th><td>{{ (handling.inkom_at or handling.upprattad_at or "") | datum }}</td></tr>
-    <tr><th>Riktning</th><td>{{ handling.riktning }}</td></tr>
-    <tr><th>Avsändare</th><td>{{ handling.avsandare }}</td></tr>
-    <tr><th>Sekretess</th><td>{% for l in handling.sekretess_lagrum | fran_json %}{% set lank = l | lagrum_lank %}{% if lank %}<a href="{{ lank }}" title="Läs om {{ l }} i lagwikin">{{ l }}</a>{% else %}{{ l }}{% endif %}{% if not loop.last %}, {% endif %}{% else %}Ingen{% endfor %}</td></tr>
+<p><a href="/">← Till Idag</a>{% if arende %} · <a href="/arenden/{{ arende.id }}">Ärende {{ arende.arende_nr }}</a>{% endif %}</p>
+<h2>{{ handling.beskrivning or "Ingen beskrivning ännu" }}</h2>
+
+<section class="kort {{ 'granskad' if handling.granskad_av else 'forslag' }}">
+{% if handling.granskad_av %}
+<p><span class="badge badge-ok">Granskad</span> av {{ handling.granskad_av }} {{ handling.granskad_at | datum }}. Uppgifterna ändras bara genom rättelse.</p>
+{% else %}
+<p><span class="badge badge-varning">AI-förslag – inte granskat</span> Kontrollera uppgifterna mot filen. Är allt rätt: godkänn. Är något fel: rätta först (längre ner).</p>
+{% endif %}
+<table class="fakta">
+    <tr><th scope="row">Beskrivning</th><td>{{ handling.beskrivning or "–" }}</td></tr>
+    <tr><th scope="row">Datum</th><td>{{ (handling.inkom_at or handling.upprattad_at or "") | datum }}{% if handling.datum_osaker %} <span class="badge badge-varning">osäkert datum</span>{% endif %}</td></tr>
+    <tr><th scope="row">Riktning</th><td>{{ handling.riktning or "–" }}</td></tr>
+    <tr><th scope="row">Avsändare</th><td>{{ handling.avsandare or "–" }}</td></tr>
+    {% if handling.mottagare %}<tr><th scope="row">Mottagare</th><td>{{ handling.mottagare }}</td></tr>{% endif %}
+    <tr><th scope="row">Allmän handling</th><td>{{ handling.allman_status or "–" }}</td></tr>
+    <tr><th scope="row">Process</th><td>{% if handling.process_kod %}{{ handling.process_kod }} {{ handling.process_namn }}{% else %}–{% endif %}</td></tr>
+    <tr><th scope="row">Sekretess</th><td>{% for l in handling.sekretess_lagrum | fran_json %}{% set lank = l | lagrum_lank %}{% if lank %}<a href="{{ lank }}" title="Läs om {{ l }} i lagwikin">{{ l }}</a>{% else %}{{ l }}{% endif %}{% if not loop.last %}, {% endif %}{% else %}Ingen{% endfor %}{% if handling.sekretess_lagrum | fran_json %} <small>(markering, inte ett beslut)</small>{% endif %}</td></tr>
+    <tr><th scope="row">Taggar</th><td><div class="taggar">{% for tag in tags %}<span class="tagg">{{ tag.namn }}{% if not tag.godkand %} (förslag){% endif %}</span> {% else %}–{% endfor %}</div></td></tr>
+    <tr><th scope="row">Kom in via</th><td>{{ handling.kanal or "–" }}</td></tr>
 </table>
+{% if not handling.granskad_av %}
+<form hx-post="/api/granska" hx-disabled-elt="button">
+    <input type="hidden" name="handling_ids" value="{{ handling.id }}">
+    <button type="submit">Godkänn förslaget</button>
+</form>
+{% endif %}
+</section>
 
 {% if arende %}
 <h3>Ärende</h3>
-<p><a href="/arenden/{{ arende.id }}">{{ arende.rubrik }}</a></p>
+<p><a href="/arenden/{{ arende.id }}">{{ arende.arende_nr }} – {{ arende.rubrik }}</a></p>
 {% endif %}
-
-<h3>Taggar</h3>
-<div class="taggar">
-{% for tag in tags %}
-    <span class="tagg">{{ tag.namn }}</span>
-{% endfor %}
-</div>
 
 <h3>Filer</h3>
 <ul>
 {% for file in files %}
-    <li><a href="/filer/{{ file.id }}">{{ file.filename }}</a></li>
+    <li><a href="/filer/{{ file.id }}" target="_blank" rel="noopener">{{ file.filename }}</a> <small>(öppnas i en ny flik)</small></li>
+{% else %}
+    <li>Inga filer.</li>
 {% endfor %}
 </ul>
 
-<h3>Rätta</h3>
+<h3 id="rattelser">Rätta</h3>
+{% for r in rattelser %}
+<div class="kort">
+    <p><strong>{{ falt_namn.get(r.falt, r.falt) }}</strong> → {{ r.nytt_varde }}
+       <span class="badge{% if r.status == 'GODKAND' %} badge-ok{% elif r.status == 'FORSLAG' %} badge-varning{% endif %}">{{ {"FORSLAG": "Väntar på godkännande", "GODKAND": "Godkänd", "AVSLAGEN": "Avslagen"}.get(r.status, r.status) }}</span></p>
+    <p><small>Orsak: {{ r.orsak or "–" }}</small></p>
+    {% if r.status == "FORSLAG" and user.roll == "ADMIN" %}
+    <form hx-post="/api/rattelser/{{ r.id }}/godkann" hx-disabled-elt="button">
+        <div class="form-row">
+            <label for="orsak-{{ r.id }}">Orsak till att du godkänner (obligatorisk)</label>
+            <textarea id="orsak-{{ r.id }}" name="orsak" rows="2" required></textarea>
+        </div>
+        <div class="knapprad">
+            <button type="submit">Godkänn rättelsen</button>
+            <button type="button" class="sekundar" hx-post="/api/rattelser/{{ r.id }}/avsla" hx-disabled-elt="this">Avslå</button>
+        </div>
+    </form>
+    {% endif %}
+</div>
+{% endfor %}
+{% if user.roll == "ADMIN" %}
+<p>{% if handling.granskad_av %}Handlingen är granskad. Din ändring blir ett rättelseförslag som en ADMIN sedan godkänner. Det gamla värdet finns kvar i loggen.{% else %}Handlingen är inte granskad än. Din ändring sparas direkt och loggas med orsaken.{% endif %}</p>
 <form hx-post="/api/handlingar/{{ handling.id }}/rattelse" hx-disabled-elt="button">
     <div class="form-row">
-        <label>Fält</label>
-        <select name="falt">
+        <label for="ratta-falt">Fält</label>
+        <select id="ratta-falt" name="falt">
             <option value="beskrivning">Beskrivning</option>
             <option value="avsandare">Avsändare</option>
-            <option value="datum">Datum</option>
+            <option value="mottagare">Mottagare</option>
+            <option value="process_kod">Process</option>
         </select>
     </div>
     <div class="form-row">
-        <label>Nytt värde</label>
-        <input type="text" name="nytt_varde" required>
+        <label for="ratta-varde">Nytt värde</label>
+        <input type="text" id="ratta-varde" name="nytt_varde" list="processer" required aria-describedby="ratta-tips">
+        <small id="ratta-tips">För process: skriv koden, till exempel 3.2. Beskrivningen får inte innehålla namn eller känsliga uppgifter.</small>
+        <datalist id="processer">{% for p in processer %}<option value="{{ p.kod }}">{{ p.kod }} {{ p.namn }}</option>{% endfor %}</datalist>
     </div>
     <div class="form-row">
-        <label>Orsak (obligatorisk)</label>
-        <textarea name="orsak" required></textarea>
+        <label for="ratta-orsak">Orsak (obligatorisk)</label>
+        <textarea id="ratta-orsak" name="orsak" rows="2" required></textarea>
     </div>
-    <button type="submit">Skicka rättelseförslag</button>
+    <button type="submit">{% if handling.granskad_av %}Spara rättelseförslag{% else %}Spara ändringen{% endif %}</button>
 </form>
+{% endif %}
 {% endblock %}

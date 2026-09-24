@@ -28,39 +28,40 @@ Kontrollera:
 - **Process** enligt informationshanteringsplanen (till exempel 3.2 Växande och lärande).
 - **Sekretessförslaget** är bara en markering. Det blir aldrig ett beslut.
 
-Är något fel: öppna handlingen och använd rättelse (nästa avsnitt).
+Klicka på beskrivningen i listan för att öppna handlingen. Där ser du hela förslaget och kan öppna filen. Är allt rätt: klicka **Godkänn förslaget**. Är något fel: rätta först (nästa avsnitt).
 
 ## Rättelse
-Granskade uppgifter ändras aldrig i efterhand. Rätta i stället:
-1. Öppna ärendet och handlingen.
-2. Ange fält, nytt värde och orsak. Orsaken är obligatorisk.
-3. Klicka **Spara rättelse**. Rättelsen gäller först när en ADMIN har godkänt den.
+Öppna handlingen och gå till **Rätta**. Välj fält, skriv nytt värde och orsak. Orsaken är obligatorisk.
+- **Inte granskad än:** klicka **Spara ändringen**. Ändringen gäller direkt och loggas med orsaken.
+- **Redan granskad:** granskade uppgifter ändras aldrig direkt. Klicka **Spara rättelseförslag**. Förslaget syns under **Rättelser att godkänna** på Idag. Det gäller först när en ADMIN har godkänt det med en orsak. Ett felaktigt förslag kan du avslå.
 
 Det gamla värdet finns kvar i loggen. Själva filen ändras aldrig.
 
 ## Taggar
 AI-stödet får föreslå nya taggar. De syns inte i listor förrän du har godkänt dem. Godkänn bara taggar som är allmänna ord och som inte pekar ut en person. Liknar förslaget en befintlig tagg: avslå det.
-I dag godkänns taggar via `POST /api/taggar/{id}/godkann`.
+Förslagen finns under **Nya taggar att godkänna** på Idag, med knapparna **Godkänn** och **Avslå**.
 
 ## Begäran om allmän handling
 1. **Registrera direkt**, även när begäran kommer per telefon eller vid besök. Skriv en kort anteckning om vad som begärs. Ge personen ärendenumret.
 2. **Fråga inte** vem personen är eller varför (29 kap. 16 c § skollagen). En kontaktuppgift får du be om om vi ska skicka något, men det är frivilligt.
-3. **Leta fram handlingarna** med sökningen. Kontrollera också andra system där handlingarna kan finnas.
-4. **Lämna till beslutsfattaren** för sekretessprövning när handlingen kan innehålla sekretessbelagda uppgifter. Är handlingen offentlig kan den lämnas ut direkt.
-5. **Expediera** när beslutet är fattat: skicka handlingarna eller boka tid för läsning på plats. Använd svarsmallarna.
+3. **Ta fram handlingarna.** Klicka **Ta fram handlingarna** vid begäran på Idag. Sök, markera handlingarna och klicka **Koppla markerade och lämna till beslutsfattaren**. Kontrollera också andra system där handlingarna kan finnas. Har AI-stödet redan kopplat handlingar ser du dem på ärendesidan.
+4. **Beslutsfattaren prövar** i vyn Beslut. Handlingar med sekretessmarkering läggs fram för prövning. Det är beslutsfattaren som beslutar.
+5. **Expediera** när beslutet är fattat: skicka handlingarna eller boka tid för läsning på plats. Använd svarsmallarna. Klicka sedan **Markera som expedierad** på Idag.
+
+Registrera en begäran som kommer per telefon, vid besök eller med brev i formuläret **Registrera begäran** längst ner på Idag.
 
 **Tidsmål:** 2027–2028 ska vi svara inom rimlig tid (29 kap. 16 a § skollagen); systemet sätter tidsmålet till nästa dag. Från 2029-01-01 gäller skyndsamt: samma dag om det går.
 
-**Avgift:** läsa på plats är alltid gratis (29 kap. 16 b § skollagen). För kopior gäller den avgift som styrelsen har fastställt. Lägg in den via API under inställningarna `avgift_kopia_kr_per_sida` och `avgift_fri_sidor`. Saknas de skriver systemet "Avgift: ej fastställd" i beslutet. Hitta aldrig på ett belopp.
+**Avgift:** läsa på plats är alltid gratis (29 kap. 16 b § skollagen). För kopior gäller den avgift som styrelsen har fastställt. Fyll i den under **Inställningar → Avgifter för kopior**. Saknas de skriver systemet "Avgift: ej fastställd" i beslutet. Hitta aldrig på ett belopp.
 
 ## Användare, roller och ersättare
 Roller: ADMIN, BESLUTSFATTARE och REVISOR. En beslutsfattare måste ha en hänvisning till delegationsbeslut. Ersättare vid semester och sjukdom utses i delegationsordningen och läggs in som egen användare med egen hänvisning. Dela aldrig inloggning.
-I dag skapas användare via `POST /api/anvandare`.
+Lägg till användare under **Inställningar → Användare**. Ge varje person en egen kod och lämna den personligen.
 
 ## Inställningar
 
 ![Sidan Inställningar med val av tema](/static/hjalp/admin_installningar.png)
-Inställningar ändras via `PUT /api/installningar`. Varje ändring loggas.
+Under **Inställningar** väljer du tema och fyller i huvudmannens uppgifter, avgifter och användare. Varje ändring loggas.
 - `huvudman_storlek`: STOR för oss. Styr vilka regler som gäller. Ändra bara efter beslut av styrelsen.
 - Avgifter för kopior ska ligga här, inte i texter eller mallar.
 
@@ -69,7 +70,7 @@ Från 2029-01-01 byter systemet själv till fulla regler: registrering, skyndsam
 ## Intag
 - **arkiv@:** hämtas automatiskt. Kontrollera varje morgon att det har kommit in mejl det senaste dygnet. Kommer inget: se felsökning.
 - **Skannermappen:** skanna papper samma dag som de kommer in. Datumet på pappret är det som gäller, inte skanningsdatumet.
-- **Uppladdning:** för handlingar som kommer på andra sätt, till exempel via USB eller lärplattform.
+- **Uppladdning:** för handlingar som kommer på andra sätt, till exempel via USB eller lärplattform. Använd **Ladda upp handling** längst ner på Idag. Handlingen hamnar i Att granska. Har AI-stödet inte hunnit ge ett förslag står det "inget AI-förslag ännu": fyll då i uppgifterna med Rätta.
 
 ## Säkerhetskopiering och återläsning
 Checklista varje vecka:

@@ -2,25 +2,28 @@
 {% block title %}Idag - Diarium{% endblock %}
 {% block heading %}Idag{% endblock %}
 {% block content %}
-<h2>Att granska</h2>
+<h2 id="att-granska-rubrik">Att granska</h2>
 {% if ogranskade %}
+<p>AI-stödet har föreslagit uppgifter för de här handlingarna. Klicka på en beskrivning för att se förslaget, filen och rätta. Enkla handlingar kan du markera och godkänna flera på en gång.</p>
 <form hx-post="/api/granska" hx-disabled-elt="button">
-<table id="att-granska">
+<table id="att-granska" aria-labelledby="att-granska-rubrik">
     <thead>
         <tr>
-            <th></th>
-            <th>Datum</th>
-            <th>Avsändare</th>
-            <th>Beskrivning</th>
+            <th scope="col"><span class="visually-hidden">Välj</span></th>
+            <th scope="col">Datum</th>
+            <th scope="col">Avsändare</th>
+            <th scope="col">Beskrivning (AI-förslag)</th>
+            <th scope="col">Sekretess</th>
         </tr>
     </thead>
     <tbody>
     {% for h in ogranskade %}
     <tr>
-        <td><input type="checkbox" name="handling_ids" value="{{ h.id }}" class="granska-check" aria-label="Välj {{ h.beskrivning }}"></td>
-        <td>{{ (h.inkom_at or h.upprattad_at or "") | datum }}</td>
+        <td><input type="checkbox" name="handling_ids" value="{{ h.id }}" class="granska-check" aria-label="Välj {{ h.beskrivning or h.filnamn or ('handling ' ~ h.id) }}"></td>
+        <td class="nowrap">{{ (h.inkom_at or h.upprattad_at or "") | datum }}</td>
         <td>{{ h.avsandare or "" }}</td>
-        <td>{{ h.beskrivning or "" }}</td>
+        <td><a href="/handlingar/{{ h.id }}">{% if h.beskrivning %}{{ h.beskrivning }}{% else %}{{ h.filnamn or ("Handling " ~ h.id) }} <span class="badge">inget AI-förslag ännu</span>{% endif %}</a></td>
+        <td>{% for l in h.sekretess_lagrum | fran_json %}<span class="badge badge-varning" title="AI:ns förslag – inte ett beslut">{{ l }}</span> {% else %}–{% endfor %}</td>
     </tr>
     {% endfor %}
     </tbody>
@@ -28,34 +31,120 @@
     <button type="submit">Godkänn markerade</button>
 </form>
 {% else %}
-<p>Inga ogranskade handlingar.</p>
+<p>Inga handlingar att granska.</p>
 {% endif %}
 
-<h2>Begäran</h2>
+{% if rattelser %}
+<h2>Rättelser att godkänna</h2>
+<ul class="lista">
+{% for r in rattelser %}
+    <li><a href="/handlingar/{{ r.handling_id }}#rattelser">{{ r.beskrivning or ("Handling " ~ r.handling_id) }}</a>:
+        {{ falt_namn.get(r.falt, r.falt) }} → <strong>{{ r.nytt_varde }}</strong></li>
+{% endfor %}
+</ul>
+{% endif %}
+
+{% if taggforslag and user.roll == "ADMIN" %}
+<h2>Nya taggar att godkänna</h2>
+<p>Godkänn bara allmänna ord som inte pekar ut en person. Liknar förslaget en tagg som redan finns: avslå det.</p>
+<table id="taggforslag">
+    <thead><tr><th scope="col">Tagg</th><th scope="col">Grupp</th><th scope="col">AI:ns motivering</th><th scope="col">Åtgärd</th></tr></thead>
+    <tbody>
+    {% for t in taggforslag %}
+    <tr>
+        <td><strong>{{ t.namn }}</strong></td>
+        <td>{{ t.facett }}</td>
+        <td>{{ t.beskrivning or "" }}</td>
+        <td class="knapprad">
+            <button type="button" hx-post="/api/taggar/{{ t.id }}/godkann" hx-disabled-elt="this">Godkänn</button>
+            <button type="button" class="sekundar" hx-post="/api/taggar/{{ t.id }}/avsla" hx-disabled-elt="this" hx-confirm="Avslå taggen {{ t.namn }}?">Avslå</button>
+        </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% endif %}
+
+<h2 id="begaran-rubrik">Begäran om handlingar</h2>
 {% if begaraner %}
-<table id="begaran">
+<table id="begaran" aria-labelledby="begaran-rubrik">
     <thead>
         <tr>
-            <th>ID</th>
-            <th>Mottagen</th>
-            <th>Tidsmål</th>
-            <th>Typ</th>
-            <th>Status</th>
+            <th scope="col">Ärende</th>
+            <th scope="col">Vad som begärs</th>
+            <th scope="col">Mottagen</th>
+            <th scope="col">Tidsmål</th>
+            <th scope="col">Status</th>
+            <th scope="col">Nästa steg</th>
         </tr>
     </thead>
     <tbody>
     {% for b in begaraner %}
     <tr class="{{ b.tidsmal_klass }}">
-        <td>{{ b.id }}</td>
-        <td>{{ b.mottagen_at | datum }}</td>
-        <td>{{ b.tidsmal_at | datum }} ({{ b.tidsmal_text }})</td>
-        <td>{{ b.typ }}</td>
+        <td class="nowrap"><a href="/arenden/{{ b.arende_id }}">{{ b.arende_nr or ("Begäran " ~ b.id) }}</a><br><small>{{ b.typ }}</small></td>
+        <td>{{ (b.begaran_text or "")[:140] }}{% if (b.begaran_text or "")|length > 140 %} …{% endif %}</td>
+        <td class="nowrap">{{ b.mottagen_at | datum }}<br><small>{{ b.kanal_text }}</small></td>
+        <td class="nowrap">{{ b.tidsmal_at | datum }}<br><span class="status">{{ b.tidsmal_text }}</span></td>
         <td>{{ b.status }}</td>
+        <td>
+        {% if b.kod == "BESLUTAD" and user.roll == "ADMIN" %}
+            <button type="button" hx-post="/api/begaran/{{ b.id }}/expediera" hx-disabled-elt="this"
+                    hx-confirm="Har du skickat handlingarna eller bokat tid för läsning på plats?">Markera som expedierad</button>
+        {% elif b.kod == "FORSLAG_KLART" %}
+            {% if user.roll == "BESLUTSFATTARE" %}<a href="/beslut#begaran-{{ b.id }}">Pröva och besluta</a>{% else %}Väntar på beslutsfattaren{% endif %}
+        {% elif b.kod == "NY" %}
+            {% if user.roll == "ADMIN" %}<a href="/arenden/{{ b.arende_id }}#ta-fram">Ta fram handlingarna</a>{% else %}Registratorn tar fram handlingarna{% endif %}
+        {% endif %}
+        </td>
     </tr>
     {% endfor %}
     </tbody>
 </table>
 {% else %}
 <p>Inga öppna begäran.</p>
+{% endif %}
+
+{% if user.roll == "ADMIN" %}
+<div class="tvakol">
+<section class="kort">
+<h2>Registrera begäran</h2>
+<p>För begäran som kommer per telefon, vid besök eller med brev. Fråga inte vem personen är eller varför (29 kap. 16 c § skollagen).</p>
+<form hx-post="/api/begaran" hx-disabled-elt="button">
+    <div class="form-row">
+        <label for="ny-begaran-text">Vad begärs?</label>
+        <textarea id="ny-begaran-text" name="text" rows="3" required placeholder="Till exempel: protokollen från styrelsens möten i januari"></textarea>
+    </div>
+    <div class="form-row">
+        <label for="ny-begaran-kanal">Hur kom begäran in?</label>
+        <select id="ny-begaran-kanal" name="kanal">
+            <option value="TELEFON">Telefon</option>
+            <option value="BESOK">Besök</option>
+            <option value="BREV">Brev</option>
+            <option value="MEJL">E-post</option>
+        </select>
+    </div>
+    <div class="form-row">
+        <label for="ny-begaran-typ">Typ</label>
+        <select id="ny-begaran-typ" name="typ">
+            <option value="TF">Allmän handling (tryckfrihetsförordningen)</option>
+            <option value="GDPR">Registerutdrag (dataskyddsförordningen)</option>
+        </select>
+    </div>
+    <button type="submit">Registrera begäran</button>
+</form>
+</section>
+
+<section class="kort">
+<h2>Ladda upp handling</h2>
+<p>För handlingar som inte kommer via arkiv@ eller skannern, till exempel via USB. Filen sparas oförändrad.</p>
+<form hx-post="/api/upload" hx-encoding="multipart/form-data" hx-disabled-elt="button">
+    <div class="form-row">
+        <label for="uppladdning-fil">Fil (PDF, e-post eller bild)</label>
+        <input type="file" id="uppladdning-fil" name="file" required>
+    </div>
+    <button type="submit">Ladda upp</button>
+</form>
+</section>
+</div>
 {% endif %}
 {% endblock %}

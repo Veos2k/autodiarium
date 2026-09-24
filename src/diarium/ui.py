@@ -23,7 +23,7 @@ KODER = {
     "NY": "Ny",
     "FORSLAG_KLART": "Förslag klart",
     "OPPEN": "Öppen",
-    "BESLUTAD": "Besluten",
+    "BESLUTAD": "Beslutad",
     "BEGARAN_GDPR": "Begäran enligt GDPR",
     "BEGARAN_TF": "Allmän handling",
     "TF": "Allmän handling",
@@ -34,6 +34,13 @@ KODER = {
     "DELVIS_AVSLAG": "Delvis avslag",
     "AVSLAG": "Avslag",
 }
+
+FALT_NAMN = {"beskrivning": "Beskrivning", "avsandare": "Avsändare", "mottagare": "Mottagare",
+             "process_kod": "Process", "allman_status": "Allmän handling", "riktning": "Riktning",
+             "sekretess_lagrum": "Sekretess", "sekretess_falt": "Sekretessmarkerade fält"}
+KODER.update({"FORE_2027": "Från före 2027 (inte allmän)", "EXPEDIERAD": "Expedierad", "MEJL": "E-post",
+              "TELEFON": "Telefon", "BESOK": "Besök", "BREV": "Brev", "SKANNER": "Skanner",
+              "UPPLADDNING": "Uppladdning", "INTAKE": "Intag (e-post, skanner eller uppladdning)", "UPLOAD": "Uppladdning", "AVSLUTAD": "Avslutad", "ARENDE": "Ärende"})
 
 jinja_env = jinja2.Environment(
     loader=jinja2.FileSystemLoader(TEMPLATES_DIR),
@@ -192,14 +199,23 @@ def register_ui_routes(app):
                 })
                 return Response(html, media_type="text/html")
             ogranskade = conn.execute("""
-                SELECT h.id, h.inkom_at, h.upprattad_at, h.beskrivning, h.avsandare
+                SELECT h.id, h.inkom_at, h.upprattad_at, h.beskrivning, h.avsandare, h.sekretess_lagrum,
+                       (SELECT f.ursprungsnamn FROM fil f WHERE f.handling_id = h.id ORDER BY f.id LIMIT 1) AS filnamn
                 FROM handling h
-                WHERE h.granskad_av IS NULL AND h.allman_status != 'EJ_ALLMAN'
+                WHERE h.granskad_av IS NULL AND h.allman_status IS NOT 'EJ_ALLMAN'
                 ORDER BY h.inkom_at DESC
             """).fetchall()
+            rattelser = conn.execute("""
+                SELECT r.id, r.handling_id, r.falt, r.nytt_varde, r.orsak, h.beskrivning
+                FROM rattelse r JOIN handling h ON h.id = r.handling_id
+                WHERE r.status = 'FORSLAG' ORDER BY r.id
+            """).fetchall()
+            taggforslag = conn.execute(
+                "SELECT id, namn, facett, beskrivning FROM tagg WHERE godkand = 0 ORDER BY id").fetchall()
 
             begaraner = conn.execute("""
-                SELECT b.id, b.mottagen_at, b.tidsmal_at, b.status, a.typ
+                SELECT b.id, b.mottagen_at, b.tidsmal_at, b.status, b.status AS kod, b.kanal,
+                       b.begaran_text, b.arende_id, a.arende_nr, a.typ
                 FROM begaran b
                 LEFT JOIN arende a ON b.arende_id = a.id
                 WHERE b.status IN ('NY', 'FORSLAG_KLART', 'BESLUTAD')
@@ -213,6 +229,7 @@ def register_ui_routes(app):
                 b = dict(b)
                 # Map codes to Swedish labels
                 b["status"] = KODER.get(b["status"], b["status"])
+                b["kanal_text"] = KODER.get(b["kanal"], b["kanal"] or "")
                 b["typ"] = KODER.get(b["typ"], b["typ"])
                 begaraner[i] = b
                 try:
@@ -243,7 +260,10 @@ def register_ui_routes(app):
                 "active": "idag",
                 "user": user,
                 "ogranskade": [dict(r) for r in ogranskade],
-                "begaraner": [dict(r) for r in begaraner]
+                "rattelser": [dict(r) for r in rattelser],
+                "taggforslag": [dict(r) for r in taggforslag],
+                "begaraner": [dict(r) for r in begaraner],
+                "falt_namn": FALT_NAMN,
             })
             return Response(html, media_type="text/html")
         finally:
@@ -256,13 +276,17 @@ def register_ui_routes(app):
             raise HTTPException(403, "REVISOR cannot view this page")
         q = request.query_params.get("q", "")
         resultat = []
-        if q:
-            from .service import sok
-            conn = get_db()
-            try:
+        conn = get_db()
+        try:
+            if q:
+                from .service import sok
                 resultat = sok(conn, q)
-            finally:
-                conn.close()
+            else:
+                resultat = [dict(r) for r in conn.execute("""
+                    SELECT id, beskrivning, sekretess_lagrum, allman_status, COALESCE(inkom_at, upprattad_at) AS inkom_at
+                    FROM handling WHERE gallrad_at IS NULL ORDER BY COALESCE(inkom_at, upprattad_at) DESC LIMIT 25""")]
+        finally:
+            conn.close()
         # Map codes to Swedish labels and parse sekretess_lagrum
         for i, r in enumerate(resultat):
             r = dict(r)
@@ -303,11 +327,37 @@ def register_ui_routes(app):
                 ORDER BY h.inkom_at DESC
             """, (id,)).fetchall()
             rattelser = conn.execute("""
-                SELECT r.id, r.handling_id, r.falt, r.nytt_varde, r.orsak, r.status
+                SELECT r.id, r.handling_id, r.falt, r.nytt_varde, r.orsak, r.status, h.beskrivning
                 FROM rattelse r
                 JOIN handling h ON r.handling_id = h.id
-                WHERE h.arende_id = ?
+                WHERE h.arende_id = ? AND r.status = 'FORSLAG'
             """, (id,)).fetchall()
+            begaran = conn.execute("SELECT * FROM begaran WHERE arende_id = ? ORDER BY id DESC LIMIT 1",
+                                   (id,)).fetchone()
+            if begaran:
+                begaran = dict(begaran)
+                begaran["kod"] = begaran["status"]
+                begaran["status"] = KODER.get(begaran["status"], begaran["status"])
+                begaran["kanal"] = KODER.get(begaran["kanal"], begaran["kanal"])
+                begaran["handlingar"] = [dict(x) for x in conn.execute("""
+                    SELECT h.id, h.beskrivning, bh.status, bh.lagrum FROM begaran_handling bh
+                    JOIN handling h ON h.id = bh.handling_id WHERE bh.begaran_id = ?""", (begaran["id"],))]
+            sok_q = request.query_params.get("q", "").strip()
+            traffar = []
+            if begaran and begaran["kod"] in ("NY", "FORSLAG_KLART") and user["roll"] == "ADMIN":
+                kopplade = {h["id"] for h in begaran["handlingar"]}
+                if sok_q:
+                    from .service import sok
+                    traffar = [dict(x) for x in sok(conn, sok_q)]
+                else:
+                    traffar = [dict(x) for x in conn.execute(
+                        "SELECT id, beskrivning, sekretess_lagrum, COALESCE(inkom_at, upprattad_at) AS inkom_at "
+                        "FROM handling WHERE gallrad_at IS NULL ORDER BY COALESCE(inkom_at, upprattad_at) DESC LIMIT 15")]
+                traffar = [t for t in traffar if t["id"] not in kopplade]
+            beslut = [dict(x) for x in conn.execute(
+                "SELECT id, typ, beslutat_at, beslutsfattare FROM beslut WHERE arende_id = ? ORDER BY id", (id,))]
+            for x in beslut:
+                x["typ_text"] = KODER.get(x["typ"], x["typ"])
             # Map codes to Swedish labels
             arende_dict = dict(arende)
             arende_dict["status"] = KODER.get(arende_dict["status"], arende_dict["status"])
@@ -324,7 +374,12 @@ def register_ui_routes(app):
                 "user": user,
                 "arende": arende_dict,
                 "handlings": [dict(r) for r in handlings],
-                "rattelser": [dict(r) for r in rattelser]
+                "rattelser": [dict(r) for r in rattelser],
+                "begaran": begaran,
+                "beslut": beslut,
+                "sok_q": sok_q,
+                "traffar": traffar,
+                "falt_namn": FALT_NAMN,
             })
             return Response(html, media_type="text/html")
         finally:
@@ -345,6 +400,26 @@ def register_ui_routes(app):
             conn.close()
         html = render_template("beslut.html", {"active": "beslut", "user": user, "begaraner": data, "koder": KODER,
                                                "senaste": senaste})
+        return Response(html, media_type="text/html")
+
+    @app.get("/logg/verifiera")
+    async def logg_verifiera_sida(request: Request):
+        user = require_user(request)
+        if user["roll"] != "REVISOR":
+            raise HTTPException(403, "Bara revisorn kan verifiera loggen.")
+        conn = get_db()
+        try:
+            from .db import verifiera_kedja, logg
+            ok, brott = verifiera_kedja(conn)
+            antal = conn.execute("SELECT COUNT(*) FROM audit_logg").fetchone()[0]
+            forsta, sista = conn.execute("SELECT MIN(ts), MAX(ts) FROM audit_logg").fetchone()
+            logg(conn, "ANVANDARE", "READ", "audit_logg", None, kanal="WEBB", aktor_id=str(user["id"]),
+                 efter=json.dumps({"verifierad": ok}))
+            conn.commit()
+        finally:
+            conn.close()
+        html = render_template("revisor.html", {"active": "idag", "user": user, "verifiering": {
+            "ok": ok, "brott": brott, "antal": antal, "forsta": forsta, "sista": sista}})
         return Response(html, media_type="text/html")
 
     @app.get("/inlogg")
@@ -470,9 +545,17 @@ def register_ui_routes(app):
             else:
                 arende = None
             
+            rattelser = conn.execute(
+                "SELECT id, falt, nytt_varde, orsak, status FROM rattelse WHERE handling_id = ? ORDER BY id DESC",
+                (id,)).fetchall()
+            from .katalog import IHP
+            processer = [{"kod": k, "namn": v["namn"]} for k, v in IHP.items()]
+            handling["process_namn"] = IHP.get(handling["process_kod"] or "", {}).get("namn", "")
+            handling["kanal"] = KODER.get(handling["kanal"], handling["kanal"])
+
             # Get tags
             tags = conn.execute("""
-                SELECT t.namn, t.slug
+                SELECT t.namn, t.slug, t.godkand
                 FROM tagg t
                 JOIN handling_tagg ht ON t.id = ht.tagg_id
                 WHERE ht.handling_id = ?
@@ -494,7 +577,11 @@ def register_ui_routes(app):
                 "handling": handling,
                 "arende": arende,
                 "tags": [dict(r) for r in tags],
-                "files": [dict(r) for r in files]
+                "files": [dict(r) for r in files],
+                "rattelser": [dict(r) for r in rattelser],
+                "processer": processer,
+                "falt_namn": FALT_NAMN,
+                "koder": KODER,
             })
             return Response(html, media_type="text/html")
         finally:
@@ -524,6 +611,9 @@ def register_ui_routes(app):
             
             # Determine mime type
             mime = fil["mime"] or "application/octet-stream"
+            if mime in ("application/eml", "message/rfc822"):
+                # Visa e-post som text i webbläsaren i stället för att ladda ner den.
+                mime = "text/plain; charset=utf-8"
             
             from urllib.parse import quote
             namn = quote(fil["ursprungsnamn"] or "fil")
@@ -687,6 +777,8 @@ def register_ui_routes(app):
             huvudman_namn = settings.get("huvudman_namn", "")
             huvudman_postadress = settings.get("huvudman_postadress", "")
             huvudman_epost = settings.get("huvudman_epost", "")
+            anvandare = [dict(r) for r in conn.execute(
+                "SELECT namn, roll, delegation_ref, aktiv FROM anvandare ORDER BY roll, namn")]
         finally:
             conn.close()
         
@@ -704,9 +796,12 @@ def register_ui_routes(app):
             "tema_forhand": tema_forhand,
             "huvudman_namn": huvudman_namn,
             "huvudman_postadress": huvudman_postadress,
-            "huvudman_epost": huvudman_epost
+            "huvudman_epost": huvudman_epost,
+            "avgift_kopia_kr_per_sida": settings.get("avgift_kopia_kr_per_sida", ""),
+            "avgift_fri_sidor": settings.get("avgift_fri_sidor", ""),
+            "huvudman_storlek": settings.get("huvudman_storlek", ""),
+            "anvandare": anvandare,
         })
-        import sys
         return Response(html, media_type="text/html")
 
     # Help pages
