@@ -239,7 +239,7 @@ def test_admin_far_inte_besluta_delvis_avslag(env):
 def test_fil_med_svenskt_namn_och_fel_sida(env):
     client, db = env
     logga_in(client, "ADMIN")
-    import fitz
+    import pymupdf as fitz
     pdf = fitz.open(); pdf.new_page(); data = pdf.tobytes()
     r = client.post("/api/upload", files={"file": ("Utredning åk 4B.pdf", data, "application/pdf")},
                     headers={"X-CSRF": client.cookies.get("csrf")})

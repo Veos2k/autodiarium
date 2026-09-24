@@ -21,7 +21,7 @@ def _sidor(store, fil, rutor):
     """Sidor som [{nr, rutor:[{id, lagrum, left, top, width, height}]}] med procent av sidans mått."""
     if not fil or fil["mime"] != "application/pdf":
         return []
-    import fitz
+    import pymupdf as fitz
     try:
         doc = fitz.open(stream=store.read(fil["sha256"]))
     except Exception:

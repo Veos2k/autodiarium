@@ -887,7 +887,7 @@ def register_ui_routes(app):
             data = store.read(fil["sha256"])
             
             # Render page as PNG using pymupdf
-            import fitz
+            import pymupdf as fitz
             try:
                 doc = fitz.open(stream=data)
             except Exception:
