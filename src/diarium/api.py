@@ -767,7 +767,7 @@ async def chat_post(request: Request):
 
         # Rendera svar
         from .ui import render_markdown
-        html = render_markdown(svar_text)
+        html = render_markdown(svar_text, bara_interna_lankar=True)
         return Response(
             '<div class="chatt-svar-inre"><p class="ai-markering">AI-svar – kontrollera källan</p>' + html + '</div>',
             media_type="text/html"

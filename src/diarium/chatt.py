@@ -5,11 +5,13 @@ Frågor och svar sparas inte på servern (meddelarskydd) – bara metadata logga
 """
 import json
 import os
+import re
 
 import httpx
 
 from .katalog import wiki_sok, ladda_mallar, CONTENT_DIR
-from .service import sok
+from . import service
+from .agent import get_llm_url
 
 
 def verktyg_for(roll):
@@ -81,9 +83,12 @@ def systemprompt(conn):
     path = os.path.join(CONTENT_DIR, "chatt.md")
     with open(path, encoding="utf-8") as fh:
         text = fh.read()
+    return text.replace("{{kontaktperson}}", kontaktperson(conn))
+
+
+def kontaktperson(conn):
     row = conn.execute("SELECT varde FROM installning WHERE nyckel = 'kontaktperson'").fetchone()
-    kontaktperson = row["varde"] if row else "registratorn"
-    return text.replace("{{kontaktperson}}", kontaktperson)
+    return row["varde"] if row and row["varde"] else "registratorn"
 
 
 async def anropa_llm(messages, tools):
@@ -104,11 +109,6 @@ async def anropa_llm(messages, tools):
         return data["choices"][0]["message"]
 
 
-def get_llm_url():
-    """Returnera LLM-basurl från miljövariabel."""
-    return os.environ.get("LLM_BASE_URL", "http://localhost:8080")
-
-
 async def svara(conn, user, fraga, historik):
     """Svara på en fråga med verktygsloop. Max 5 verktygsrundor."""
     roll = user["roll"]
@@ -118,11 +118,11 @@ async def svara(conn, user, fraga, historik):
     messages = [{"role": "system", "content": systemprompt(conn)}]
     
     # Historik: max 10 senaste user/assistant-meddelanden
-    if historik:
-        senaste = [h for h in historik if h.get("roll") in ("user", "assistant")]
-        senaste = senaste[-10:]
+    if isinstance(historik, list):
+        senaste = [h for h in historik if isinstance(h, dict) and h.get("roll") in ("user", "assistant")
+                   and isinstance(h.get("text"), str)][-10:]
         for h in senaste:
-            messages.append({"role": h["roll"], "content": h["text"]})
+            messages.append({"role": h["roll"], "content": h["text"][:4000]})
     
     # Nuvarande fråga
     messages.append({"role": "user", "content": fraga})
@@ -134,12 +134,19 @@ async def svara(conn, user, fraga, historik):
         
         # Om modellen inte vill anropa verktyg
         if not svar.get("tool_calls"):
-            return svar["content"], verktygsanrop
-        
-        # Anropa varje begärt verktyg
+            return svar.get("content") or "", verktygsanrop
+
+        messages.append({"role": "assistant", "content": svar.get("content"), "tool_calls": svar["tool_calls"]})
         for tc in svar["tool_calls"]:
-            namn = tc["function"]["name"]
-            args = json.loads(tc["function"]["arguments"])
+            namn = tc.get("function", {}).get("name", "")
+            args = tc.get("function", {}).get("arguments") or {}
+            if isinstance(args, str):
+                try:
+                    args = json.loads(args)
+                except ValueError:
+                    args = {}
+            if not isinstance(args, dict):
+                args = {}
             
             if namn not in tillatna:
                 # Verktyget är inte tillåtet för denna roll
@@ -148,19 +155,17 @@ async def svara(conn, user, fraga, historik):
                 verktygsanrop += 1
                 result = run_verktyg(conn, namn, args)
             
-            # Lägg till assistant-meddelande och tool-resultat
-            messages.append({"role": "assistant", "content": None, "tool_calls": [tc]})
             messages.append({"role": "tool", "tool_call_id": tc["id"], "content": result})
     
     # För många verktygsanrop – ge upp
-    return "Jag vet inte – fråga registratorn.", verktygsanrop
+    return f"Jag vet inte – fråga {kontaktperson(conn)}.", verktygsanrop
 
 
 def run_verktyg(conn, namn, args):
     """Kör ett verktyg och returnera resultat som JSON-text."""
     try:
         if namn == "wiki_sok":
-            traffar = wiki_sok(args.get("fraga", ""))
+            traffar = flera_ord(wiki_sok, str(args.get("fraga", "")))
             return json.dumps([{"id": t["id"], "titel": t["titel"], "utdrag": t["utdrag"], "lank": t["lank"]} for t in traffar[:5]], ensure_ascii=False)
         
         elif namn == "hjalp_sok":
@@ -177,7 +182,7 @@ def run_verktyg(conn, namn, args):
             return json.dumps(traffar[:5], ensure_ascii=False)
         
         elif namn == "sok":
-            resultat = sok(conn, args.get("fraga", ""))
+            resultat = service.sok(conn, str(args.get("fraga", "")))
             # Bara metadata, aldrig filinnehåll
             meta = []
             for r in resultat[:10]:
@@ -199,50 +204,52 @@ def run_verktyg(conn, namn, args):
         return json.dumps({"fel": str(e)}, ensure_ascii=False)
 
 
+def ord_i(fraga):
+    """Sökord: ord med minst 4 tecken, annars hela frågan."""
+    ord_ = [w for w in re.findall(r"\w+", fraga.lower()) if len(w) >= 4]
+    return ord_ or [fraga.lower().strip()]
+
+
+def flera_ord(sokfn, fraga):
+    """Sök på hela frågan; utan träff, på varje ord. Flest träffade ord först."""
+    traffar = sokfn(fraga)
+    if traffar:
+        return traffar
+    poang, rad = {}, {}
+    for w in ord_i(fraga):
+        for t in sokfn(w):
+            poang[t["lank"]] = poang.get(t["lank"], 0) + 1
+            rad.setdefault(t["lank"], t)
+    return [rad[k] for k in sorted(poang, key=lambda k: -poang[k])]
+
+
+def _utdrag(text, ord_):
+    brod = " ".join(r for r in text.splitlines() if not r.startswith(("# ", ">")))
+    brod = " ".join(re.sub(r"\{#[^}]*\}|[#*`|]", "", brod).split())
+    idx = max(min([i for i in (brod.lower().find(w) for w in ord_) if i >= 0] or [0]) - 80, 0)
+    return brod[idx:idx + 300]
+
+
 def hjalp_sok(fraga):
-    """Sök i handbok, dokument, externa och onboarding."""
-    import os
+    """Sök i handbok, dokument, externa och introduktionen. Flest träffade ord först."""
+    ord_ = ord_i(fraga)
+    kallor = [(mapp, fn[:-3], os.path.join(CONTENT_DIR, mapp, fn))
+              for mapp in ("handbok", "dokument", "externa") if os.path.isdir(os.path.join(CONTENT_DIR, mapp))
+              for fn in sorted(os.listdir(os.path.join(CONTENT_DIR, mapp))) if fn.endswith(".md")]
+    kallor.append(("onboarding", "onboarding", os.path.join(CONTENT_DIR, "onboarding.md")))
     traffar = []
-    q = fraga.lower()
-    
-    # Sök i handbok, dokument, externa
-    for mapp in ("handbok", "dokument", "externa"):
-        path = os.path.join(CONTENT_DIR, mapp)
-        if not os.path.isdir(path):
+    for mapp, namn, fp in kallor:
+        if not os.path.exists(fp):
             continue
-        for fn in os.listdir(path):
-            if not fn.endswith(".md"):
-                continue
-            fp = os.path.join(path, fn)
-            with open(fp, encoding="utf-8") as fh:
-                content = fh.read()
-            # Ta bort frontmatter
-            if "\n---\n" in content:
-                content = content.split("\n---\n", 1)[1]
-            if q in content.lower():
-                # Hitta titel
-                titel = fn[:-3]
-                lines = content.strip().split("\n")
-                for line in lines:
-                    if line.startswith("# "):
-                        titel = line[2:].strip()
-                        break
-                traffar.append({
-                    "titel": titel,
-                    "lank": f"/hjalp/{mapp}/{fn[:-3]}",
-                    "utdrag": content.strip()[:200]
-                })
-    
-    # Sök i onboarding.md
-    onboarding_path = os.path.join(CONTENT_DIR, "onboarding.md")
-    if os.path.exists(onboarding_path):
-        with open(onboarding_path, encoding="utf-8") as fh:
-            content = fh.read()
-        if q in content.lower():
-            traffar.append({
-                "titel": "Onboarding",
-                "lank": "/hjalp/onboarding",
-                "utdrag": content.strip()[:200]
-            })
-    
-    return traffar[:5]
+        with open(fp, encoding="utf-8") as fh:
+            text = fh.read()
+        if text.startswith("---\n") and "\n---\n" in text[4:]:
+            text = text[4:].split("\n---\n", 1)[1]
+        lag = text.lower()
+        antal = sum(1 for w in ord_ if w in lag)
+        if not antal:
+            continue
+        rubrik = next((r[2:].strip() for r in text.splitlines() if r.startswith("# ")), namn)
+        traffar.append((antal, {"titel": rubrik, "lank": f"/hjalp/{mapp}/{namn}", "utdrag": _utdrag(text, ord_)}))
+    traffar.sort(key=lambda t: -t[0])
+    return [t for _, t in traffar[:5]]

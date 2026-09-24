@@ -248,3 +248,38 @@ def test_panelen_finns_pa_sidorna(env, roll):
 def test_panelen_finns_inte_utan_inloggning(env):
     client, _ = env
     assert not BeautifulSoup(client.get("/inlogg").text, "html.parser").select_one("#chatt-form")
+
+
+# --- granskningsfynd WP4 ------------------------------------------------------------------------
+
+def test_externa_lankar_finns_kvar_utanfor_chatten():
+    from diarium.ui import render_markdown
+    assert 'href="https://data.riksdagen.se/x"' in render_markdown("[OSL](https://data.riksdagen.se/x)")
+    fran_ai = render_markdown("[OSL](https://data.riksdagen.se/x) [x](/\\evil.example) ![b](/a.png)", bara_interna_lankar=True)
+    assert "href" not in fran_ai and "<img" not in fran_ai
+
+
+def test_chatten_anvander_samma_modelladress_som_agenten(monkeypatch):
+    monkeypatch.setenv("LOCAL_LLM_URL", "http://127.0.0.1:9")
+    assert chatt.get_llm_url() == "http://127.0.0.1:9"
+
+
+def test_hjalp_sok_med_flera_ord_och_fungerande_lankar(env):
+    client, _ = env
+    logga_in(client, "ADMIN")
+    traffar = chatt.hjalp_sok("hur maskar jag uppgifter i en handling")
+    assert traffar
+    for t in traffar + chatt.hjalp_sok("introduktion"):
+        assert client.get(t["lank"], follow_redirects=False).status_code == 200, t["lank"]
+    assert chatt.flera_ord(chatt.wiki_sok, "meddelarskydd för anställda")[0]["id"] == "osl-13"
+
+
+def test_trasig_historik_och_argument_ger_inte_serverfel(env, monkeypatch):
+    client, _ = env
+    modell = FalskModell({"role": "assistant", "content": None, "tool_calls": [
+        {"id": "c1", "type": "function", "function": {"name": "wiki_sok", "arguments": "{inte json"}}]}, svar("Ok."))
+    monkeypatch.setattr(chatt, "anropa_llm", modell)
+    logga_in(client, "ADMIN")
+    r = client.post("/api/chat", data={"fraga": "Hej", "historik": json.dumps(["x", {"roll": "user", "text": 5}, None])},
+                    headers={"X-CSRF": client.cookies.get("csrf")}, follow_redirects=False)
+    assert r.status_code == 200, r.text

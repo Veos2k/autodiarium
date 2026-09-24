@@ -70,57 +70,39 @@ def render_template(name, context):
 
 
 import markdown
+import markdown.extensions
+import markdown.treeprocessors
 
 
-class RenkaLankarTreeprocessor(markdown.treeprocessors.Treeprocessor):
-    """Ta bort farliga länkar och bilder. Behåll bara interna länkar (/...)."""
-    
+class _BaraInternaLankar(markdown.treeprocessors.Treeprocessor):
+    """Behåll bara interna länkar (/...). Andra länkar och bilder blir vanlig text."""
+
     def run(self, root):
-        import re
-        # Ta bort alla bilder
-        for img in root.iter("img"):
-            parent = img.getparent()
-            if parent is not None:
-                # Ersätt med text (inget)
-                parent.remove(img)
-        
-        # Kontrollera alla länkar
-        for a in root.iter("a"):
-            href = a.get("href", "")
-            # Behåll bara interna länkar som börjar med "/" men inte "//"
-            if href.startswith("//") or not href.startswith("/"):
-                # Gör till vanlig text – behåll länktexten
-                text = a.text or ""
-                parent = a.getparent()
-                if parent is not None:
-                    idx = parent.index(a)
-                    parent.insert(idx, markdown.Element("span", text=text))
-                    parent.remove(a)
+        for el in root.iter():
+            if el.tag == "img" or (el.tag == "a" and not _intern_lank(el.get("href", ""))):
+                el.tag = "span"
+                el.attrib.clear()
 
 
-def render_markdown(text, attr_list=False):
-    """Render Markdown to HTML with HTML sanitization."""
-    import markdown
-    import html
-    import re
+def _intern_lank(href):
+    return href.startswith("/") and not href.startswith(("//", "/\\"))
 
+
+class _BaraInternaExt(markdown.extensions.Extension):
+    def extendMarkdown(self, md):
+        md.treeprocessors.register(_BaraInternaLankar(md), "bara_interna_lankar", 0)
+
+
+def render_markdown(text, attr_list=False, bara_interna_lankar=False):
+    """Markdown till HTML. Rå HTML stoppas. bara_interna_lankar: för text från AI:n."""
     # Stoppa rå HTML men behåll ">" så att citatblock fungerar.
     escaped = text.replace("&", "&amp;").replace("<", "&lt;")
-
     ext = ["tables", "fenced_code"]
     if attr_list:
         ext.append("attr_list")
-    raw = markdown.markdown(escaped, extensions=ext)
-
-    # Clean dangerous links: only allow local links starting with /
-    raw = re.sub(r'<a href="(javascript:[^"]*)">([^<]*)</a>', r'\2', raw)
-    raw = re.sub(r'<a href="(https?://[^"]*)">([^<]*)</a>', r'\2', raw)
-    raw = re.sub(r'<a href="//[^"]*">([^<]*)</a>', r'\1', raw)
-
-    # Remove img tags
-    raw = re.sub(r'<img[^>]*>', '', raw)
-
-    return raw
+    if bara_interna_lankar:
+        ext.append(_BaraInternaExt())
+    return markdown.markdown(escaped, extensions=ext)
 jinja_env.filters["datum"] = datum_filter
 jinja_env.filters["markdown"] = render_markdown
 def lagrum_lank_filter(s):
