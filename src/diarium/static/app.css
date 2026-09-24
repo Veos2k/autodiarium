@@ -155,3 +155,26 @@ td.datum, .datum { white-space: nowrap; }
 /* Lagwiki: ankarlänkar hamnar under den fasta sidhuvudet */
 main h2[id], main h3[id] { scroll-margin-top: 5rem; }
 .traff h2 { font-size: 1.15rem; margin-bottom: .25rem; }
+
+/* Hjälpchatten: fast panel nere till höger */
+.chatt { position: fixed; right: 1rem; bottom: 1rem; z-index: 50; width: min(26rem, calc(100vw - 2rem));
+  background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radie);
+  box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+.chatt:not([open]) { width: auto; }
+.chatt > summary { cursor: pointer; padding: .7rem 1rem; font-weight: 600; background: var(--primary); color: var(--on-primary);
+  border-radius: calc(var(--radie) - 1px); list-style: none; }
+.chatt > summary::-webkit-details-marker { display: none; }
+.chatt[open] > summary { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.chatt-inre { padding: .75rem 1rem 1rem; display: grid; gap: .6rem; max-height: calc(100vh - 6rem); overflow-y: auto; }
+.chatt-info { font-size: .85rem; color: var(--muted); margin: 0; }
+#chatt-logg { max-height: 45vh; overflow-y: auto; display: grid; gap: .5rem; }
+#chatt-logg:empty { display: none; }
+.chatt-fraga { justify-self: end; max-width: 85%; background: var(--surface-2); padding: .5rem .75rem; border-radius: var(--radie); white-space: pre-wrap; }
+.chatt-svar { border-left: 3px solid var(--accent); padding: .25rem .75rem; }
+.chatt-svar p:first-child, .chatt-svar-inre > :first-child { margin-top: 0; }
+.ai-markering { font-size: .8rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; margin: 0 0 .3rem; }
+#chatt-form { display: grid; gap: .4rem; }
+#chatt-form textarea { width: 100%; resize: vertical; }
+.chatt-knappar { display: flex; gap: .5rem; flex-wrap: wrap; }
+main.container { padding-bottom: 5rem; }
+@media print { .chatt { display: none; } }
