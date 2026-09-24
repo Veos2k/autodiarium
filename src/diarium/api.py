@@ -9,6 +9,7 @@ import os
 import io
 import zipfile
 
+import httpx
 from fastapi import FastAPI, Request, HTTPException, UploadFile, File, Form
 from fastapi.responses import Response
 
@@ -730,3 +731,47 @@ try:
     conn.close()
 except Exception as e:
     print(f"Startup check error: {e}")
+
+@app.post("/api/chat")
+async def chat_post(request: Request):
+    """Hjälpchatt 'Fråga AI-handläggaren'."""
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE", "REVISOR")
+
+    # Validera fråga
+    form = dict(await request.form())
+    fraga = form.get("fraga", "").strip()
+    if not fraga or len(fraga) > 2000:
+        raise HTTPException(400, "Skriv en fråga (max 2000 tecken).")
+
+    # Historik
+    historik = []
+    if form.get("historik"):
+        try:
+            historik = json.loads(form["historik"])
+        except Exception:
+            historik = []
+
+    conn = get_db()
+    try:
+        from .chatt import svara
+        try:
+            svar_text, verktygsanrop = await svara(conn, user, fraga, historik)
+        except httpx.HTTPError:
+            raise HTTPException(503, "AI-handläggaren svarar inte just nu. Försök igen senare eller läs i hjälpen.")
+
+        # Logga metadata (inte fråga/svar)
+        from .db import logg
+        logg(conn, "ANVANDARE", "CHATT", aktor_id=str(user["id"]),
+             efter=json.dumps({"verktygsanrop": verktygsanrop}))
+        conn.commit()
+
+        # Rendera svar
+        from .ui import render_markdown
+        html = render_markdown(svar_text)
+        return Response(
+            '<div class="chatt-svar-inre"><p class="ai-markering">AI-svar – kontrollera källan</p>' + html + '</div>',
+            media_type="text/html"
+        )
+    finally:
+        conn.close()
+
