@@ -9,7 +9,7 @@ import re
 
 import httpx
 
-from .katalog import wiki_sok, ladda_mallar, CONTENT_DIR
+from .katalog import wiki_sok, ladda_mallar, ladda_wiki, CONTENT_DIR
 from . import service
 from .agent import get_llm_url
 
@@ -165,7 +165,7 @@ def run_verktyg(conn, namn, args):
     """Kör ett verktyg och returnera resultat som JSON-text."""
     try:
         if namn == "wiki_sok":
-            traffar = flera_ord(wiki_sok, str(args.get("fraga", "")))
+            traffar = wiki_traffar(str(args.get("fraga", "")))
             return json.dumps([{"id": t["id"], "titel": t["titel"], "utdrag": t["utdrag"], "lank": t["lank"]} for t in traffar[:5]], ensure_ascii=False)
         
         elif namn == "hjalp_sok":
@@ -205,9 +205,32 @@ def run_verktyg(conn, namn, args):
 
 
 def ord_i(fraga):
-    """Sökord: ord med minst 4 tecken, annars hela frågan."""
-    ord_ = [w for w in re.findall(r"\w+", fraga.lower()) if len(w) >= 4]
-    return ord_ or [fraga.lower().strip()]
+    """Sökord: ord med minst 4 tecken, grovt stammade (namnet -> namn), annars hela frågan."""
+    ord_ = [w[:max(4, len(w) - 3)] for w in re.findall(r"\w+", fraga.lower()) if len(w) >= 4]
+    return list(dict.fromkeys(ord_)) or [fraga.lower().strip()]
+
+
+def _rubriker(text):
+    """Rubriker och frågor i fetstil – där ord väger tyngst."""
+    return [r for r in text.splitlines() if r.startswith("#") or (r.startswith("**") and r.rstrip().endswith("?**"))]
+
+
+def poang(text, ord_):
+    """Tre poäng per ord i en rubrik eller fråga, ett poäng per ord i texten."""
+    lag, rub = text.lower(), " ".join(_rubriker(text)).lower()
+    return sum(3 if w in rub else 1 if w in lag else 0 for w in ord_)
+
+
+def wiki_traffar(fraga):
+    """Wikisidor efter poäng. Utdraget börjar vid den rubrik eller fråga som passar bäst."""
+    ord_ = ord_i(fraga)
+    traffar = []
+    for id_, s in ladda_wiki().items():
+        p = poang(s["titel"] + "\n# " + s["titel"] + "\n" + s["text"], ord_)
+        if p:
+            traffar.append((p, {"id": id_, "titel": s["titel"], "utdrag": _utdrag(s["text"], ord_), "lank": f"/wiki/{id_}"}))
+    traffar.sort(key=lambda t: -t[0])
+    return [t for _, t in traffar]
 
 
 def flera_ord(sokfn, fraga):
@@ -215,19 +238,27 @@ def flera_ord(sokfn, fraga):
     traffar = sokfn(fraga)
     if traffar:
         return traffar
-    poang, rad = {}, {}
+    poang_, rad = {}, {}
     for w in ord_i(fraga):
         for t in sokfn(w):
-            poang[t["lank"]] = poang.get(t["lank"], 0) + 1
+            poang_[t["lank"]] = poang_.get(t["lank"], 0) + 1
             rad.setdefault(t["lank"], t)
-    return [rad[k] for k in sorted(poang, key=lambda k: -poang[k])]
+    return [rad[k] for k in sorted(poang_, key=lambda k: -poang_[k])]
 
 
 def _utdrag(text, ord_):
-    brod = " ".join(r for r in text.splitlines() if not r.startswith(("# ", ">")))
+    """Cirka 400 tecken, från den rubrik eller fråga som har flest sökord."""
+    rader = [r for r in text.splitlines() if not r.startswith(("# ", ">"))]
+    bast, start = 0, 0
+    for i, r in enumerate(rader):
+        if r in _rubriker(text):
+            n = sum(1 for w in ord_ if w in r.lower())
+            if n > bast:
+                bast, start = n, i
+    brod = " ".join(rader[start:]) if bast else " ".join(rader)
     brod = " ".join(re.sub(r"\{#[^}]*\}|[#*`|]", "", brod).split())
-    idx = max(min([i for i in (brod.lower().find(w) for w in ord_) if i >= 0] or [0]) - 80, 0)
-    return brod[idx:idx + 300]
+    idx = 0 if bast else max(min([i for i in (brod.lower().find(w) for w in ord_) if i >= 0] or [0]) - 80, 0)
+    return brod[idx:idx + 400]
 
 
 def hjalp_sok(fraga):
@@ -246,7 +277,7 @@ def hjalp_sok(fraga):
         if text.startswith("---\n") and "\n---\n" in text[4:]:
             text = text[4:].split("\n---\n", 1)[1]
         lag = text.lower()
-        antal = sum(1 for w in ord_ if w in lag)
+        antal = poang(text, ord_)
         if not antal:
             continue
         rubrik = next((r[2:].strip() for r in text.splitlines() if r.startswith("# ")), namn)

@@ -2,7 +2,7 @@ id: osl-23
 titel: Sekretess i skolan – 23 kap. OSL
 grupp: Sekretess
 lagrum: ["OSL 23:1", "OSL 23:2", "OSL 23:2 st.2", "OSL 23:3", "OSL 23:8"]
-kalla_fil: ["docs/lagkallor/utdrag/osl-23-kap.md"]
+kalla_fil: ["docs/lagkallor/utdrag/osl-23-kap.md", "docs/lagkallor/utdrag/osl-21-kap.md"]
 kalla_url: https://data.riksdagen.se/dokument/sfs-2009-400.text
 senast_granskad: 
 relaterade: ["osl-25", "osl-21", "osl-13", "begrepp"]
@@ -42,6 +42,9 @@ Tystnadsplikten enligt 23 kap. 1 § och 2–5 a §§ går före meddelarfriheten
 - Ett delvis avslag ger ett skriftligt beslut med lagrum och besvärshänvisning (R10).
 
 ## Vanliga frågor
+**Får vi lämna ut namnet på en elev?**
+I regel ja. Enligt 23 kap. 2 § tredje stycket är en elevs identitet, till exempel namnet, bara sekretess om det *av särskild anledning* kan antas att eleven eller en närstående lider men om uppgiften lämnas ut. En särskild anledning kan vara att eleven har skyddade personuppgifter eller är hotad. Se också 21 kap. 3 § om adress och telefonnummer. Men om namnet står i en handling om elevhälsa, särskilt elevstöd eller ett disciplinärende, kan första eller andra stycket gälla. Då avslöjar namnet något om eleven. En beslutsfattare prövar varje begäran. [kontrollera med jurist]
+
 **Är en utredning om kränkande behandling sekretess enligt andra stycket?**
 Vi behandlar den som särskild elevstödjande verksamhet och använder `OSL 23:2 st.2`. Det betyder rakt skaderekvisit: vi maskar bara uppgifter som kan antas skada eleven. [kontrollera med jurist: att utredningar om kränkande behandling hör hit.]
 
