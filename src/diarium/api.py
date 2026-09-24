@@ -357,7 +357,10 @@ async def upload(request: Request, file: UploadFile = File(...)):
         store = get_store()
         hid = ingest(conn, store, data, file.filename or "upload", file.content_type or "application/octet-stream",
                      aktor=("ANVANDARE", str(user["id"])))
-        return {"handling_id": hid}
+        # Från webbsidan: gå direkt till den nya handlingen, så att registratorn kan fylla i uppgifterna.
+        from fastapi.responses import JSONResponse
+        return JSONResponse({"handling_id": hid},
+                            headers={"HX-Redirect": f"/handlingar/{hid}"} if request.headers.get("hx-request") else None)
     finally:
         conn.close()
 

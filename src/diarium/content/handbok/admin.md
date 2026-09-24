@@ -89,7 +89,7 @@ Från 2029-01-01 byter systemet själv till fulla regler: registrering, skyndsam
 ## Intag
 - **arkiv@:** hämtas automatiskt. Kontrollera varje morgon att det har kommit in mejl det senaste dygnet. Kommer inget: se felsökning.
 - **Skannermappen:** skanna papper samma dag som de kommer in. Datumet på pappret är det som gäller, inte skanningsdatumet.
-- **Uppladdning:** för handlingar som kommer på andra sätt, till exempel via USB eller lärplattform. Använd **Ladda upp handling** längst ner på Idag. Handlingen hamnar i Att granska. Har AI-stödet inte hunnit ge ett förslag står det "inget AI-förslag ännu": fyll då i uppgifterna direkt på handlingens sida.
+- **Uppladdning:** för handlingar som kommer på andra sätt, till exempel via USB eller lärplattform. Använd **Ladda upp handling** längst ner på Idag. Du kommer direkt till den nya handlingen, och den finns också i Att granska. Finns samma fil redan i en annan handling visas det överst på sidan. Har AI-stödet inte hunnit ge ett förslag står det "inget AI-förslag ännu": fyll då i uppgifterna direkt på handlingens sida.
 
 ## Säkerhetskopiering och återläsning
 Systemadministratören tar kopian med kommandot `diarium-sakerhetskopia /mapp/för/kopior`, till exempel varje natt. Kommandot gör en hel kopia av databasen och alla filer, även när systemet är igång, och kontrollerar kopian direkt. Resultatet står i filen `KONTROLL.json` i kopian. Kopiera aldrig databasfilen direkt medan systemet är igång: kopian kan bli trasig.

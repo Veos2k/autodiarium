@@ -805,6 +805,10 @@ def register_ui_routes(app):
                 "tagg_grupper": tagg_grupper(conn, [{"id": t["id"], "namn": t["namn"]} for t in tags if not t["godkand"]]),
                 "valda_taggar": {t["id"] for t in tags},
                 "andringar": andringar,
+                "dubbletter": [r[0] for r in conn.execute(
+                    "SELECT DISTINCT f2.handling_id FROM fil f JOIN fil f2 ON f2.sha256 = f.sha256 "
+                    "AND f2.handling_id != f.handling_id JOIN handling h2 ON h2.id = f2.handling_id "
+                    "WHERE f.handling_id = ? AND h2.gallrad_at IS NULL ORDER BY 1 LIMIT 10", (id,))],
                 "lagrum": LAGRUM,
                 "kanaler": [k for k in ("INTAKE", "MEJL", "BREV", "SKANNER", "UPLOAD", "TELEFON", "BESOK")]
                            + ([handling["kanal_kod"]] if handling["kanal_kod"] not in ("INTAKE", "MEJL", "BREV", "SKANNER", "UPLOAD", "TELEFON", "BESOK") and handling["kanal_kod"] else []),
