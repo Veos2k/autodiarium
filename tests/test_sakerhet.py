@@ -76,3 +76,24 @@ def test_for_stor_fil_nekas(env, monkeypatch):
     r = client.post("/api/upload", files={"file": ("tom.pdf", b"", "application/pdf")},
                     headers={"X-CSRF": client.cookies.get("csrf")})
     assert r.status_code == 400
+
+
+def test_fel_visas_pa_svenska_utan_detaljer(env, monkeypatch):
+    from fastapi.testclient import TestClient
+    from diarium.api import app
+    client, _ = env
+    logga_in(client, "ADMIN")
+    r = client.get("/handlingar/abc", headers={"Accept": "text/html"})
+    assert r.status_code == 422 and "fel form" in r.text and "<html" in r.text.lower()
+    r = client.get("/api/arenden/abc")
+    assert r.status_code == 422 and "fel form" in r.json()["detail"]
+
+    import diarium.soklista as sl
+    def boom(*a, **k):
+        raise RuntimeError("hemlig intern detalj")
+    monkeypatch.setattr(sl, "sok_lista", boom)
+    c2 = TestClient(app, raise_server_exceptions=False)
+    logga_in(c2, "ADMIN")
+    r = c2.get("/sok", headers={"Accept": "text/html"})
+    assert r.status_code == 500 and "Något gick fel" in r.text and "hemlig" not in r.text
+    assert r.headers.get("x-content-type-options") == "nosniff"

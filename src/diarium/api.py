@@ -997,6 +997,38 @@ async def fel_som_sida(request: Request, exc: StarletteHTTPException):
                     media_type="text/html")
 
 
+def _fel_svar(request, status, rubrik, text):
+    # Svar på oväntade fel skickas utanför SakerhetsHuvuden, så rubrikerna sätts här också.
+    huvud = {"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "same-origin"}
+    if request.url.path.startswith("/api/") or request.headers.get("hx-request") or \
+            "text/html" not in request.headers.get("accept", ""):
+        from fastapi.responses import JSONResponse
+        return JSONResponse({"detail": text}, status_code=status, headers=huvud)
+    from .ui import render_template
+    return Response(render_template("fel.html", {"rubrik": rubrik, "text": text}), status_code=status,
+                    media_type="text/html", headers={**huvud, "Content-Security-Policy": CSP, "Cache-Control": "no-store"})
+
+
+from fastapi.exceptions import RequestValidationError  # noqa: E402
+
+
+@app.exception_handler(RequestValidationError)
+async def ogiltig_fraga(request: Request, exc: RequestValidationError):
+    """Fel typ i adressen eller formuläret (till exempel /handlingar/abc)."""
+    falt = ", ".join(str(e.get("loc", ["?"])[-1]) for e in exc.errors())
+    return _fel_svar(request, 422, "Felaktig adress eller uppgift",
+                     f"Uppgiften har fel form ({falt}). Kontrollera adressen eller formuläret.")
+
+
+@app.exception_handler(Exception)
+async def ovantat_fel(request: Request, exc: Exception):
+    """Oväntat fel: visa ett begripligt svar. Detaljerna skrivs bara i serverns logg, aldrig till användaren."""
+    import logging
+    logging.getLogger("diarium").exception("Oväntat fel vid %s %s", request.method, request.url.path)
+    return _fel_svar(request, 500, "Något gick fel",
+                     "Något gick fel på servern. Försök igen. Kontakta registratorn om felet finns kvar.")
+
+
 # Mount UI routes
 from .ui import register_ui_routes
 register_ui_routes(app)
