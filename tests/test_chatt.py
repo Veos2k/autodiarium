@@ -45,7 +45,8 @@ class FalskModell:
 
     def verktygssvar(self):
         """Alla tool-meddelanden som modellen fick tillbaka, som text."""
-        return [m.get("content") or "" for s in self.sett for m in s["messages"] if m.get("role") == "tool"]
+        sista = self.sett[-1]["messages"] if self.sett else []  # hela samtalet finns i sista anropet
+        return [m.get("content") or "" for m in sista if m.get("role") == "tool"]
 
 
 def chatta(client, fraga, historik=None, csrf=True):
@@ -138,7 +139,8 @@ def test_for_manga_verktygsanrop_stoppas(env, monkeypatch):
 
 def test_systemprompt_har_reglerna(env):
     _, db = env
-    conn = sqlite3.connect(db)
+    from diarium.db import connect
+    conn = connect(db)
     try:
         p = chatt.systemprompt(conn)
     finally:
