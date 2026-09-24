@@ -52,7 +52,7 @@ def test_logg_verifiera_ok(client, db_path):
     assert resp.status_code == 200
     data = resp.json()
     assert data["ok"] is True
-    assert data["antal_rader"] == 2
+    assert data["antal_rader"] == 3  # två rader + inloggningen
     assert data["brott"] == []
 
 def test_logg_verifiera_requires_revisor(client, db_path):

@@ -129,7 +129,7 @@ def test_dokument_frontmatter():
 def test_hjalp_index_links_work(test_client):
     """Inloggad: varje länk på /hjalp ger 200 utan omdirigering."""
     import re
-    test_client.cookies.set("token", "testadmin")
+    assert test_client.post("/inlogg", data={"token": "testadmin"}, follow_redirects=False).status_code == 303
     resp = test_client.get("/hjalp", follow_redirects=False)
     assert resp.status_code == 200
     links = re.findall(r'href="(/hjalp/[^"]+)"', resp.text)
@@ -160,7 +160,7 @@ def test_hjalp_externa_public(test_client):
 
 
 def test_hjalp_invalid_mapp(test_client):
-    test_client.cookies.set("token", "testadmin")
+    assert test_client.post("/inlogg", data={"token": "testadmin"}, follow_redirects=False).status_code == 303
     assert test_client.get("/hjalp/invalid/admin", follow_redirects=False).status_code == 404
     assert test_client.get("/hjalp/handbok/..%2Fapi", follow_redirects=False).status_code == 404
 

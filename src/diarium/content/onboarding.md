@@ -14,6 +14,8 @@ Den här introduktionen tar ungefär en timme. Gör den första dagen du ska arb
 ## Första inloggningen
 Du får en personlig inloggningskod av administratören. Koden är din och får aldrig delas eller skickas i mejl. Gå till startsidan, klistra in koden och logga in. Senare byts koden mot inloggning med passkey. Om du tror att någon annan känner till din kod: säg till administratören direkt, så spärras den.
 
+Du loggas ut automatiskt efter två timmar utan aktivitet, och alltid efter tolv timmar. Logga ut själv när du lämnar datorn. Efter fem felaktiga koder i rad spärras inloggningen från datorn i 15 minuter.
+
 ## De tre vyerna (30 minuter)
 1. **Idag (10 minuter):** listan med AI-förslag som ska granskas och öppna begäran med tidsmål. Öppna tre handlingar och jämför AI-stödets beskrivning med själva handlingen.
 2. **Sök (10 minuter):** sök på ett ämne, till exempel "skolskjuts". Öppna ett ärende och se hur handlingarna hänger ihop. Öppna en handling och se att uppgifterna går att ändra direkt i tabellen, men spara inget.

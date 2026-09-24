@@ -277,23 +277,11 @@ def register_ui_routes(app):
         return api_get_db()
 
     def get_user(request):
-        """Get user from cookie or bearer header."""
-        token = request.cookies.get("token")
-        if not token:
-            auth = request.headers.get("authorization", "")
-            if auth.startswith("Bearer "):
-                token = auth[7:]
-        if not token:
-            return None
-
+        """Användaren från sessionscookie eller Bearer-header, annars None."""
+        from .auth import anvandare
         conn = get_db()
         try:
-            token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
-            row = conn.execute(
-                "SELECT id, namn, roll, aktiv FROM anvandare WHERE token_hash = ? AND aktiv = 1",
-                (token_hash,)
-            ).fetchone()
-            return dict(row) if row else None
+            return anvandare(conn, request)
         finally:
             conn.close()
 
@@ -613,29 +601,55 @@ def register_ui_routes(app):
         if not token:
             return fel("Skriv din inloggningskod.", 400)
 
+        from .auth import SPARR, fran_kod, skapa, avsluta
+        from .db import logg
+        adress = request.client.host if request.client else "okänd"
+        kvar = SPARR.spärrad(adress)
+        if kvar:
+            return fel(f"För många felaktiga försök. Vänta {max(1, kvar // 60)} minuter och försök igen. "
+                       "Har du glömt koden? Kontakta registratorn.", 429)
         conn = get_db()
         try:
-            token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
-            row = conn.execute(
-                "SELECT id, namn, roll, aktiv FROM anvandare WHERE token_hash = ? AND aktiv = 1",
-                (token_hash,)
-            ).fetchone()
+            row = fran_kod(conn, token)
             if not row:
+                if SPARR.misslyckad(adress):
+                    with conn:
+                        logg(conn, "SYSTEM", "INLOGG_SPARRAD", kanal="webb", efter=json.dumps({"adress": adress}))
                 return fel("Koden stämmer inte. Kontrollera koden och försök igen. "
                            "Har du glömt koden? Kontakta registratorn.", 401)
+            SPARR.lyckad(adress)
+            avsluta(conn, request.cookies.get("token"))
+            sid = skapa(conn, row["id"])
+            with conn:
+                logg(conn, "ANVANDARE", "INLOGG", tabell="anvandare", rad_id=row["id"], kanal="webb",
+                     aktor_id=str(row["id"]))
         finally:
             conn.close()
 
         import secrets
+        saker = os.environ.get("DIARIUM_HTTPS", "") == "1"
         resp = Response(status_code=303, headers={"Location": "/"})
-        resp.set_cookie("token", token, httponly=True, samesite="strict", secure=False)
-        resp.set_cookie("csrf", secrets.token_urlsafe(), httponly=False, samesite="strict", secure=False)
+        resp.set_cookie("token", sid, httponly=True, samesite="strict", secure=saker)
+        resp.set_cookie("csrf", secrets.token_urlsafe(), httponly=False, samesite="strict", secure=saker)
         return resp
 
     @app.get("/loggut")
     async def loggut(request: Request):
+        from .auth import avsluta
+        user = get_user(request)
+        conn = get_db()
+        try:
+            avsluta(conn, request.cookies.get("token"))
+            if user:
+                from .db import logg
+                with conn:
+                    logg(conn, "ANVANDARE", "UTLOGG", tabell="anvandare", rad_id=user["id"], kanal="webb",
+                         aktor_id=str(user["id"]))
+        finally:
+            conn.close()
         resp = Response(status_code=303, headers={"Location": "/inlogg"})
         resp.delete_cookie("token")
+        resp.delete_cookie("csrf")
         return resp
 
 

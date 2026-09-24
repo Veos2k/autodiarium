@@ -159,22 +159,17 @@ def get_db():
 
 
 def get_user(request):
-    """Hämta användare från Bearer-header eller inloggningscookie (cookie-POST skyddas av CSRFMiddleware)."""
+    """Hämta användare från Bearer-header eller sessionscookie (cookie-POST skyddas av CSRFMiddleware)."""
+    from .auth import anvandare
     auth = request.headers.get("authorization", "")
-    token = auth[7:] if auth.startswith("Bearer ") else request.cookies.get("token")
-    if not token:
+    if not auth.startswith("Bearer ") and not request.cookies.get("token"):
         raise HTTPException(401, "Du är inte inloggad.")
-
     conn = get_db()
     try:
-        token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
-        row = conn.execute(
-            "SELECT id, namn, roll, aktiv FROM anvandare WHERE token_hash = ? AND aktiv = 1",
-            (token_hash,)
-        ).fetchone()
-        if not row:
+        user = anvandare(conn, request)
+        if not user:
             raise HTTPException(401, "Inloggningen gäller inte längre. Logga in igen.")
-        return dict(row)
+        return user
     finally:
         conn.close()
 

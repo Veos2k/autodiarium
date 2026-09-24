@@ -128,6 +128,15 @@ CREATE TABLE IF NOT EXISTS anvandare (
     token_hash TEXT
 );
 
+-- Inloggade sessioner (bara hash av sessions-id; se auth.py)
+CREATE TABLE IF NOT EXISTS session (
+    id_hash TEXT PRIMARY KEY,
+    anvandare_id INTEGER NOT NULL REFERENCES anvandare(id),
+    skapad_at TEXT NOT NULL,
+    senast_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_session_anvandare ON session(anvandare_id);
+
 CREATE TABLE IF NOT EXISTS audit_logg (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     ts TEXT NOT NULL,
