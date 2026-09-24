@@ -79,6 +79,7 @@ Lägg till användare under **Inställningar → Användare**. Ge varje person e
 
 ![Sidan Inställningar med val av tema](/static/hjalp/admin_installningar.png)
 Under **Inställningar** väljer du tema och fyller i huvudmannens uppgifter, avgifter och användare. Varje ändring loggas.
+Under **Användare** lägger du till nya användare. En användare som slutar stängs av med **Stäng av**. Hen loggas ut direkt, och allt hen har gjort finns kvar i loggen. Du kan inte stänga av dig själv, och det måste alltid finnas minst en aktiv registrator. Har någon glömt sin kod, eller kan någon annan känna till den: öppna **Ny kod** och skriv en ny kod. Den gamla slutar gälla direkt.
 Huvudmannens uppgifter (till exempel telefon, besöksadress och öppettider) visas på besluten och på de externa sidorna under Hjälp. En uppgift som saknas syns där som "uppgift saknas".
 - `huvudman_storlek`: STOR för oss. Styr vilka regler som gäller. Ändra bara efter beslut av styrelsen.
 - Avgifter för kopior ska ligga här, inte i texter eller mallar.

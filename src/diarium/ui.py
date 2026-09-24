@@ -1021,7 +1021,7 @@ def register_ui_routes(app):
             huvudman_postadress = settings.get("huvudman_postadress", "")
             huvudman_epost = settings.get("huvudman_epost", "")
             anvandare = [dict(r) for r in conn.execute(
-                "SELECT namn, roll, delegation_ref, aktiv FROM anvandare ORDER BY roll, namn")]
+                "SELECT id, namn, roll, delegation_ref, aktiv FROM anvandare ORDER BY aktiv DESC, roll, namn")]
         finally:
             conn.close()
         

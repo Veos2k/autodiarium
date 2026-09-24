@@ -64,11 +64,32 @@
 
 {% set ROLLNAMN = {"ADMIN": "Registrator (administratör)", "BESLUTSFATTARE": "Beslutsfattare", "REVISOR": "Revisor (läser loggen)"} %}
 <h2>Användare</h2>
+<p>En användare som slutar eller byter tjänst stängs av. Hen loggas ut direkt. Allt hen har gjort finns kvar i loggen. Ge en ny kod om någon har glömt sin kod eller om någon annan kan känna till den.</p>
 <table id="anvandare">
-    <thead><tr><th scope="col">Namn</th><th scope="col">Roll</th><th scope="col">Delegation</th><th scope="col">Status</th></tr></thead>
+    <thead><tr><th scope="col">Namn</th><th scope="col">Roll</th><th scope="col">Delegation</th><th scope="col">Status</th><th scope="col">Åtgärd</th></tr></thead>
     <tbody>
     {% for a in anvandare %}
-    <tr><td>{{ a.namn }}</td><td>{{ ROLLNAMN.get(a.roll, a.roll) }}</td><td>{{ a.delegation_ref or "–" }}</td><td>{{ "Aktiv" if a.aktiv else "Inaktiv" }}</td></tr>
+    <tr{% if not a.aktiv %} class="inaktiv"{% endif %}><td>{{ a.namn }}{% if a.id == user.id %} <small>(du)</small>{% endif %}</td><td>{{ ROLLNAMN.get(a.roll, a.roll) }}</td><td>{{ a.delegation_ref or "–" }}</td>
+        <td>{% if a.aktiv %}<span class="badge badge-ok">Aktiv</span>{% else %}<span class="badge">Avstängd</span>{% endif %}</td>
+        <td class="knapprad">
+        {% if a.id != user.id %}
+            {% if a.aktiv %}
+            <button type="button" class="sekundar" hx-post="/api/anvandare/{{ a.id }}/inaktivera" hx-disabled-elt="this"
+                    hx-confirm="Stänga av {{ a.namn }}? Hen loggas ut direkt och kan inte logga in igen förrän du aktiverar hen.">Stäng av</button>
+            {% else %}
+            <button type="button" class="sekundar" hx-post="/api/anvandare/{{ a.id }}/aktivera" hx-disabled-elt="this">Aktivera</button>
+            {% endif %}
+        {% endif %}
+            <details class="ny-kod">
+                <summary>Ny kod</summary>
+                <form hx-post="/api/anvandare/{{ a.id }}/kod" hx-disabled-elt="button">
+                    <label for="kod-{{ a.id }}">Ny inloggningskod för {{ a.namn }} (minst 8 tecken)</label>
+                    <input type="password" id="kod-{{ a.id }}" name="token" required minlength="8" autocomplete="new-password">
+                    <button type="submit">Spara koden</button>
+                </form>
+            </details>
+        </td>
+    </tr>
     {% endfor %}
     </tbody>
 </table>

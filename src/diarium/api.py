@@ -76,7 +76,8 @@ class CSRFMiddleware:
             if k == b"cookie":
                 cookie_header = v.decode("utf-8")
 
-        if not cookie_header or "token=" not in cookie_header:
+        # Inloggningen kräver ingen CSRF-kod: en gammal sessionscookie får inte hindra ny inloggning.
+        if scope.get("path") == "/inlogg" or not cookie_header or "token=" not in cookie_header:
             # Not cookie-authenticated, let through
             await self.app(scope, receive, send)
             return
@@ -737,7 +738,7 @@ async def anvandare_skapa(request: Request):
     namn = str(body.get("namn") or "").strip()
     roll = body.get("roll")
     if roll not in ("ADMIN", "BESLUTSFATTARE", "REVISOR"):
-        raise HTTPException(400, "Välj rollen ADMIN, BESLUTSFATTARE eller REVISOR.")
+        raise HTTPException(400, "Välj en roll: registrator, beslutsfattare eller revisor.")
     token = str(body.get("token") or "")
     if not namn or len(token) < 8:
         raise HTTPException(400, "Skriv ett namn och en inloggningskod med minst 8 tecken.")
@@ -747,7 +748,7 @@ async def anvandare_skapa(request: Request):
     # BESLUTSFATTARE kräver delegation_ref
     if roll == "BESLUTSFATTARE":
         if not body.get("delegation_ref"):
-            raise HTTPException(400, "BESLUTSFATTARE requires delegation_ref")
+            raise HTTPException(400, "En beslutsfattare måste ha en hänvisning till delegationsbeslutet.")
 
     conn = get_db()
     try:
@@ -764,6 +765,67 @@ async def anvandare_skapa(request: Request):
         return {"ok": True}
     finally:
         conn.close()
+
+
+def _anvandare_andra(request, id, andring):
+    """Gemensamt för inaktivera, aktivera och ny kod. andring(conn, rad) returnerar (fore, efter)."""
+    user = require_role(request, "ADMIN")
+    conn = get_db()
+    try:
+        rad = conn.execute("SELECT id, namn, roll, aktiv FROM anvandare WHERE id = ?", (id,)).fetchone()
+        if not rad:
+            raise HTTPException(404, "Användaren finns inte.")
+        with conn:
+            fore, efter = andring(conn, dict(rad), user)
+            logg(conn, "ANVANDARE", "UPDATE", "anvandare", id, aktor_id=str(user["id"]),
+                 fore=json.dumps(fore, ensure_ascii=False), efter=json.dumps(efter, ensure_ascii=False))
+        return {"ok": True}
+    finally:
+        conn.close()
+
+
+@app.post("/api/anvandare/{id}/inaktivera")
+async def anvandare_inaktivera(request: Request, id: int):
+    """Stäng av en användare. Hen loggas ut direkt. Historiken i loggen finns kvar."""
+    from .auth import avsluta_alla
+
+    def andring(conn, rad, user):
+        if rad["id"] == user["id"]:
+            raise HTTPException(400, "Du kan inte stänga av dig själv. Be en annan registrator.")
+        if rad["roll"] == "ADMIN" and conn.execute(
+                "SELECT COUNT(*) FROM anvandare WHERE roll = 'ADMIN' AND aktiv = 1").fetchone()[0] <= 1:
+            raise HTTPException(400, "Det måste finnas minst en aktiv registrator.")
+        conn.execute("UPDATE anvandare SET aktiv = 0 WHERE id = ?", (rad["id"],))
+        avsluta_alla(conn, rad["id"])
+        return {"aktiv": rad["aktiv"]}, {"aktiv": 0}
+    return _anvandare_andra(request, id, andring)
+
+
+@app.post("/api/anvandare/{id}/aktivera")
+async def anvandare_aktivera(request: Request, id: int):
+    def andring(conn, rad, user):
+        conn.execute("UPDATE anvandare SET aktiv = 1 WHERE id = ?", (rad["id"],))
+        return {"aktiv": rad["aktiv"]}, {"aktiv": 1}
+    return _anvandare_andra(request, id, andring)
+
+
+@app.post("/api/anvandare/{id}/kod")
+async def anvandare_ny_kod(request: Request, id: int):
+    """Ge användaren en ny inloggningskod (glömd kod eller misstanke om att någon annan känner till den)."""
+    from .auth import avsluta_alla
+    body = await las_data(request)
+    kod = str(body.get("token") or "")
+    if len(kod) < 8:
+        raise HTTPException(400, "Den nya koden måste ha minst 8 tecken.")
+
+    def andring(conn, rad, user):
+        h = hashlib.sha256(kod.encode("utf-8")).hexdigest()
+        if conn.execute("SELECT 1 FROM anvandare WHERE token_hash = ? AND id != ?", (h, rad["id"])).fetchone():
+            raise HTTPException(409, "Koden används redan. Välj en annan kod.")
+        conn.execute("UPDATE anvandare SET token_hash = ? WHERE id = ?", (h, rad["id"]))
+        avsluta_alla(conn, rad["id"], utom=request.cookies.get("token"))
+        return {"kod": "byts"}, {"kod": "ny kod satt"}
+    return _anvandare_andra(request, id, andring)
 
 
 @app.post("/api/begaran/{id}/handlingar")

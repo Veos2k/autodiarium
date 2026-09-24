@@ -46,9 +46,10 @@ def avsluta(conn, sid):
         conn.execute("DELETE FROM session WHERE id_hash = ?", (_h(sid),))
 
 
-def avsluta_alla(conn, anvandare_id):
-    """Logga ut användaren överallt (vid inaktivering eller ny kod). Ingen commit."""
-    conn.execute("DELETE FROM session WHERE anvandare_id = ?", (anvandare_id,))
+def avsluta_alla(conn, anvandare_id, utom=None):
+    """Logga ut användaren överallt (vid inaktivering eller ny kod), utom sessionen `utom`. Ingen commit."""
+    conn.execute("DELETE FROM session WHERE anvandare_id = ? AND id_hash IS NOT ?",
+                 (anvandare_id, _h(utom) if utom else None))
 
 
 def fran_session(conn, sid):

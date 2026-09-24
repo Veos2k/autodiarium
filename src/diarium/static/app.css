@@ -291,3 +291,6 @@ main { padding-bottom: 5rem; }
   .chatt > summary { padding: .55rem .8rem; font-size: .9rem; }
   h1 { font-size: 1.6rem; }
 }
+tr.inaktiv td { color: var(--muted); }
+details.ny-kod > summary { cursor: pointer; color: var(--primary); font-size: .9rem; }
+details.ny-kod form { display: grid; gap: .35rem; margin-top: .4rem; min-width: 14rem; }
