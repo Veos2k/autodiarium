@@ -310,3 +310,15 @@ details.ny-kod form { display: grid; gap: .35rem; margin-top: .4rem; min-width: 
   table.kortlista .k-sekr { grid-column: 2 / span 2; grid-row: 3; }
   table.kortlista .k-sekr:empty, table.kortlista .k-sekr:not(:has(.badge)) { display: none; }
 }
+
+/* Staplade tabeller på mobil: varje rad blir ett kort, varje cell får sin rubrik */
+@media (max-width: 640px) {
+  main table.staplad { display: block; overflow: visible; }
+  table.staplad thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  table.staplad tbody, table.staplad tr, table.staplad td { display: block; }
+  table.staplad tr { padding: .6rem .8rem; border-bottom: 1px solid var(--border); }
+  table.staplad td { padding: .15rem 0; border: 0; }
+  table.staplad td.s-namn { font-weight: 600; }
+  table.staplad td[data-etikett]::before { content: attr(data-etikett) ": "; color: var(--muted); font-size: .85rem; }
+  table.staplad td.knapprad::before { content: none; }
+}
