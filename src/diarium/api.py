@@ -16,8 +16,8 @@ from fastapi.responses import Response
 from .db import connect, logg
 from .service import (
     inkorg_lista, granska, arende_sok, arende_skapa, handling_koppla,
-    arende_avsluta, begaran_skapa, rattelse_godkann, rattelse_foresla, gallra,
-    handling_hamta, stockholm_now, fts_uppdatera
+    arende_avsluta, begaran_skapa, rattelse_godkann, gallra,
+    handling_hamta, stockholm_now, fts_uppdatera, handling_andra
 )
 from .intake import ingest
 from .katalog import IHP
@@ -361,7 +361,7 @@ async def arende(request: Request, id: int):
 
 @app.post("/api/rattelser/{id}/godkann")
 async def rattelse_godkann_endpoint(request: Request, id: int):
-    """Godkänn en rättelse. orsak är obligatorisk."""
+    """Godkänn ett rättelseförslag. Orsak är frivillig."""
     user = require_role(request, "ADMIN")
     
     # Accept both JSON and form data
@@ -371,9 +371,6 @@ async def rattelse_godkann_endpoint(request: Request, id: int):
     else:
         form = await request.form()
         orsak = form.get("orsak", "")
-    
-    if not orsak:
-        raise HTTPException(400, "Skriv en orsak.")
 
     conn = get_db()
     try:
@@ -416,36 +413,33 @@ async def rattelse_avsla(request: Request, id: int):
         conn.close()
 
 
-@app.post("/api/handlingar/{id}/rattelse")
-async def handling_rattelse(request: Request, id: int):
-    """Rätta en handling från webbsidan.
+@app.post("/api/handlingar/{id}")
+async def handling_spara(request: Request, id: int):
+    """Spara uppgifterna i en handling från webbsidan (alla fält i ett formulär).
 
-    Ogranskad handling: ändringen görs direkt, som en del av granskningen.
-    Granskad handling: ändringen blir ett rättelseförslag som en ADMIN godkänner.
+    Före granskning är det en del av registreringen. Efter granskning loggas varje ändrat
+    fält med gammalt och nytt värde. Ingen orsak krävs. ?godkann=1 granskar samtidigt.
     """
     user = require_role(request, "ADMIN")
-    body = await las_data(request)
-    falt = body.get("falt", "")
-    nytt = str(body.get("nytt_varde", "")).strip()
-    orsak = str(body.get("orsak", "")).strip()
-    if falt not in ("beskrivning", "avsandare", "mottagare", "process_kod"):
-        raise HTTPException(400, "Välj ett fält som går att rätta.")
-    if not nytt or not orsak:
-        raise HTTPException(400, "Fyll i både nytt värde och orsak.")
+    form = await request.form()
+    nya = {k: form[k] for k in ("beskrivning", "datum", "riktning", "avsandare", "mottagare",
+                                "allman_status", "process_kod", "kanal") if k in form}
+    for k in ("sekretess_lagrum", "sekretess_falt", "taggar"):
+        nya[k] = form.getlist(k)
     conn = get_db()
     try:
-        h = conn.execute("SELECT granskad_av FROM handling WHERE id = ?", (id,)).fetchone()
-        if not h:
-            raise HTTPException(404, "Handlingen finns inte.")
-        aktor = ("ANVANDARE", str(user["id"]))
+        ny_tagg = [t.strip() for t in str(form.get("ny_tagg", "")).split(",") if t.strip()]
+        for namn in ny_tagg:
+            t = conn.execute("SELECT id FROM tagg WHERE godkand = 1 AND lower(namn) = lower(?)", (namn,)).fetchone()
+            if not t:
+                raise HTTPException(400, f"Taggen \"{namn}\" finns inte. Välj en tagg i listan.")
+            nya["taggar"].append(t["id"])
         try:
-            if h["granskad_av"] is None:
-                rattelse_godkann(conn, id, falt, nytt, orsak, user["namn"], aktor=aktor)
-                return {"andrad": True}
-            rattelse_foresla(conn, id, falt, nytt, orsak, aktor=aktor)
-            return {"forslag": True}
+            andrat = handling_andra(conn, id, nya, aktor=("ANVANDARE", str(user["id"])),
+                                    godkann_av=user["namn"] if request.query_params.get("godkann") == "1" else None)
         except ValueError as e:
             raise HTTPException(400, str(e))
+        return {"andrade_falt": sorted(andrat)}
     finally:
         conn.close()
 

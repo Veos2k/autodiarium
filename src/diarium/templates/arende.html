@@ -94,18 +94,12 @@
 <div class="rattelse kort">
     <p><a href="/handlingar/{{ r.handling_id }}">{{ r.beskrivning or ("Handling " ~ r.handling_id) }}</a>:
        {{ falt_namn.get(r.falt, r.falt) }} → <strong>{{ r.nytt_varde }}</strong></p>
-    {% if r.orsak %}<p><small>Orsak: {{ r.orsak }}</small></p>{% endif %}
+    {% if r.orsak %}<p><small>Skäl från förslaget: {{ r.orsak }}</small></p>{% endif %}
     {% if user.roll == "ADMIN" %}
-    <form hx-post="/api/rattelser/{{ r.id }}/godkann" hx-disabled-elt="button">
-        <div class="form-row">
-            <label for="a-orsak-{{ r.id }}">Orsak till att du godkänner (obligatorisk)</label>
-            <textarea id="a-orsak-{{ r.id }}" name="orsak" rows="2" required></textarea>
-        </div>
-        <div class="knapprad">
-            <button type="submit">Godkänn rättelsen</button>
-            <button type="button" class="sekundar" hx-post="/api/rattelser/{{ r.id }}/avsla" hx-disabled-elt="this">Avslå</button>
-        </div>
-    </form>
+    <div class="knapprad">
+        <button type="button" hx-post="/api/rattelser/{{ r.id }}/godkann" hx-disabled-elt="this">Godkänn förslaget</button>
+        <button type="button" class="sekundar" hx-post="/api/rattelser/{{ r.id }}/avsla" hx-disabled-elt="this">Avslå</button>
+    </div>
     {% endif %}
 </div>
 {% endfor %}

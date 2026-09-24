@@ -98,10 +98,10 @@ def test_granska_admin(client):
     assert resp.status_code == 400  # tomt val granskar ingenting
 
 
-def test_rattelse_godkann_krav_orsak(client):
-    """Rättelse godkännande ska kräva orsak."""
-    resp = client.post("/api/rattelser/1/godkann", headers=admin_headers(), json={})
-    assert resp.status_code == 400
+def test_rattelse_godkann_okant_forslag(client):
+    """Ett förslag som inte finns ger 404, inte 500."""
+    resp = client.post("/api/rattelser/999/godkann", headers=admin_headers(), json={})
+    assert resp.status_code == 404
 
 
 def test_begaran_beslut_admin_kan_inte_delvis(client):

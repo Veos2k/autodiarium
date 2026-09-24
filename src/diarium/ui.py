@@ -37,8 +37,9 @@ KODER = {
 
 FALT_NAMN = {"beskrivning": "Beskrivning", "avsandare": "Avsändare", "mottagare": "Mottagare",
              "process_kod": "Process", "allman_status": "Allmän handling", "riktning": "Riktning",
-             "sekretess_lagrum": "Sekretess", "sekretess_falt": "Sekretessmarkerade fält"}
-KODER.update({"FORE_2027": "Från före 2027 (inte allmän)", "EXPEDIERAD": "Expedierad", "MEJL": "E-post",
+             "sekretess_lagrum": "Sekretess", "sekretess_falt": "Dolt i diariet", "datum": "Datum",
+             "kanal": "Kom in via", "taggar": "Taggar"}
+KODER.update({"RINGA_BETYDELSE": "Allmän, av ringa betydelse", "FORE_2027": "Från före 2027 (inte allmän)", "EXPEDIERAD": "Expedierad", "MEJL": "E-post",
               "TELEFON": "Telefon", "BESOK": "Besök", "BREV": "Brev", "SKANNER": "Skanner",
               "UPPLADDNING": "Uppladdning", "INTAKE": "Intag (e-post, skanner eller uppladdning)", "UPLOAD": "Uppladdning", "AVSLUTAD": "Avslutad", "ARENDE": "Ärende"})
 
@@ -551,11 +552,12 @@ def register_ui_routes(app):
             from .katalog import IHP
             processer = [{"kod": k, "namn": v["namn"]} for k, v in IHP.items()]
             handling["process_namn"] = IHP.get(handling["process_kod"] or "", {}).get("namn", "")
+            handling["kanal_kod"] = handling["kanal"]
             handling["kanal"] = KODER.get(handling["kanal"], handling["kanal"])
 
             # Get tags
             tags = conn.execute("""
-                SELECT t.namn, t.slug, t.godkand
+                SELECT t.id, t.namn, t.slug, t.godkand
                 FROM tagg t
                 JOIN handling_tagg ht ON t.id = ht.tagg_id
                 WHERE ht.handling_id = ?
@@ -568,8 +570,38 @@ def register_ui_routes(app):
                 WHERE f.handling_id = ?
             """, (id,)).fetchall()
             
+            handling["riktning_kod"], handling["allman_kod"] = handling["riktning"], handling["allman_status"]
             handling["riktning"] = KODER.get(handling["riktning"], handling["riktning"])
             handling["allman_status"] = KODER.get(handling["allman_status"], handling["allman_status"])
+            from .katalog import LAGRUM
+            from zoneinfo import ZoneInfo
+            from datetime import datetime as _dt
+            d = handling["inkom_at"] or handling["upprattad_at"]
+            try:
+                handling["datum_lokal"] = _dt.fromisoformat(d).astimezone(ZoneInfo("Europe/Stockholm")).strftime("%Y-%m-%dT%H:%M")
+            except (TypeError, ValueError):
+                handling["datum_lokal"] = ""
+            handling["lagrum_lista"] = json.loads(handling["sekretess_lagrum"] or "[]")
+            handling["dolda"] = json.loads(handling["sekretess_falt"] or "[]")
+            alla_taggar = conn.execute("SELECT id, namn, facett FROM tagg WHERE godkand = 1 ORDER BY namn").fetchall()
+            andringar = []
+            if handling["granskad_at"]:
+                namn = {str(r["id"]): r["namn"] for r in conn.execute("SELECT id, namn FROM anvandare")}
+                tnamn = {r["id"]: r["namn"] for r in conn.execute("SELECT id, namn FROM tagg")}
+                for r in conn.execute("SELECT ts, aktor_typ, aktor_id, fore, efter FROM audit_logg WHERE tabell = 'handling' "
+                                      "AND rad_id = ? AND kanal IN ('andring efter granskning', 'rattelse godkand') ORDER BY id",
+                                      (str(id),)):
+                    try:
+                        f, e = json.loads(r["fore"] or "{}"), json.loads(r["efter"] or "{}")
+                    except ValueError:
+                        continue
+                    if not f:
+                        continue
+                    for falt, nytt in e.items():
+                        visa = lambda v: ", ".join(tnamn.get(x, str(x)) for x in v) if falt == "taggar" else (
+                            ", ".join(v) if isinstance(v, list) else (datum_filter(v) if falt == "datum" else KODER.get(v, v)))
+                        andringar.append({"ts": r["ts"], "vem": namn.get(r["aktor_id"] or "", "AI-stödet" if r["aktor_typ"] == "AI" else "System"),
+                                          "falt": FALT_NAMN.get(falt, falt), "fore": visa(f.get(falt)) or "–", "efter": visa(nytt) or "–"})
             
             html = render_template("handling.html", {
                 "active": "sok",
@@ -579,6 +611,11 @@ def register_ui_routes(app):
                 "tags": [dict(r) for r in tags],
                 "files": [dict(r) for r in files],
                 "rattelser": [dict(r) for r in rattelser],
+                "alla_taggar": [dict(r) for r in alla_taggar],
+                "andringar": andringar,
+                "lagrum": LAGRUM,
+                "kanaler": [k for k in ("INTAKE", "MEJL", "BREV", "SKANNER", "UPLOAD", "TELEFON", "BESOK")]
+                           + ([handling["kanal_kod"]] if handling["kanal_kod"] not in ("INTAKE", "MEJL", "BREV", "SKANNER", "UPLOAD", "TELEFON", "BESOK") and handling["kanal_kod"] else []),
                 "processer": processer,
                 "falt_namn": FALT_NAMN,
                 "koder": KODER,

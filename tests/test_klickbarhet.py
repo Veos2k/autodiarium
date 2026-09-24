@@ -3,6 +3,8 @@
 Varje länk som en roll ser ska ge en riktig sida (aldrig JSON eller fel), varje fält ska ha en
 etikett, och varje knapp ska fungera. Flödena testas i den ordning en människa klickar.
 """
+import json
+import sqlite3
 from collections import deque
 from urllib.parse import urldefrag
 
@@ -97,38 +99,126 @@ def test_granska_en_handling_fran_handlingssidan(env):
     client, db = env
     logga_in(client, "ADMIN")
     hid = rader(db, "SELECT id FROM handling WHERE granskad_av IS NULL ORDER BY id LIMIT 1")
-    html, el = _knapp(client, f"/handlingar/{hid}", "/api/granska")
-    assert htmx_post(client, html, el).status_code == 200
+    html, el = _knapp(client, f"/handlingar/{hid}", "?godkann=1")
+    assert "Spara och godkänn" in el.get_text()
+    r = client.post(el["hx-post"], data=som_webblasare(el.find_parent("form")), headers={"X-CSRF": client.cookies.get("csrf")})
+    assert r.status_code == 200, r.text
     assert rader(db, f"SELECT granskad_av FROM handling WHERE id = {hid}") == "Rita Registrator"
     assert rader(db, "SELECT COUNT(*) FROM handling WHERE granskad_av IS NULL") > 0, "bara en handling ska granskas"
 
 
-def test_rattelse_hela_vagen(env):
+def som_webblasare(form):
+    """Formulärets värden som webbläsaren skickar dem: bara ikryssade rutor, valt alternativ."""
+    data = {}
+    for i in form.find_all(["input", "select", "textarea"]):
+        n = i.get("name")
+        if not n or i.get("type") in ("submit", "button"):
+            continue
+        if i.get("type") in ("checkbox", "radio"):
+            if i.has_attr("checked"):
+                data.setdefault(n, []).append(i.get("value", "on"))
+            continue
+        if i.name == "select":
+            opt = i.find("option", selected=True) or i.find("option")
+            v = opt.get("value", opt.text) if opt else ""
+        else:
+            v = i.get("value") or i.text or ""
+        data.setdefault(n, []).append(v)
+    return data
+
+
+def _spara(client, hid, andra, godkann=False):
+    soup = BeautifulSoup(client.get(f"/handlingar/{hid}", follow_redirects=False).text, "html.parser")
+    form = soup.find("form", id="uppgifter")
+    assert form is not None, "handlingssidan ska ha fälten direkt i tabellen"
+    assert not form.find(attrs={"name": "orsak"}), "ingen orsak ska krävas"
+    data = som_webblasare(form)
+    data.update(andra)
+    url = f"/api/handlingar/{hid}" + ("?godkann=1" if godkann else "")
+    return client.post(url, data=data, headers={"X-CSRF": client.cookies.get("csrf")}, follow_redirects=False)
+
+
+def test_alla_falt_redigeras_direkt_i_tabellen(env):
     client, db = env
     logga_in(client, "ADMIN")
-    # Ogranskad: ändringen görs direkt.
     hid = rader(db, "SELECT id FROM handling WHERE granskad_av IS NULL ORDER BY id LIMIT 1")
-    html, el = _knapp(client, f"/handlingar/{hid}", "/rattelse")
-    data = BeautifulSoup(html, "html.parser").find(attrs={"hx-post": el["hx-post"]})
-    r = client.post(el["hx-post"], data={"falt": "avsandare", "nytt_varde": "Skolverket", "orsak": "Fel avsändare"},
-                    headers={"X-CSRF": client.cookies.get("csrf")}, follow_redirects=False)
-    assert r.status_code == 200 and data is not None
-    assert rader(db, f"SELECT avsandare FROM handling WHERE id = {hid}") == "Skolverket"
-    # Granskad: blir ett förslag, syns på Idag, godkänns och försvinner.
+    form = BeautifulSoup(client.get(f"/handlingar/{hid}").text, "html.parser").find("form", id="uppgifter")
+    namn = {i.get("name") for i in form.find_all(["input", "select"])}
+    assert {"beskrivning", "datum", "riktning", "avsandare", "mottagare", "allman_status", "process_kod",
+            "sekretess_lagrum", "sekretess_falt", "taggar", "ny_tagg", "kanal"} <= namn
+    tagg = rader(db, "SELECT namn FROM tagg WHERE godkand = 1 ORDER BY id LIMIT 1")
+    r = _spara(client, hid, {"avsandare": "Skolverket", "riktning": "UPPRATTAD", "datum": "2027-03-01T09:30",
+                             "process_kod": "3.1", "sekretess_lagrum": ["OSL 23:1"], "sekretess_falt": [],
+                             "kanal": "BREV", "taggar": [], "ny_tagg": tagg, "beskrivning": "Brev om skolskjuts"},
+               godkann=True)
+    assert r.status_code == 200, r.text
+    c = sqlite3.connect(db); c.row_factory = sqlite3.Row
+    h = c.execute("SELECT * FROM handling WHERE id = ?", (hid,)).fetchone()
+    assert (h["avsandare"], h["riktning"], h["process_kod"], h["kanal"], h["beskrivning"]) == (
+        "Skolverket", "UPPRATTAD", "3.1", "BREV", "Brev om skolskjuts")
+    assert (h["inkom_at"] or h["upprattad_at"]).startswith("2027-03-01T09:30")
+    assert h["sekretess_lagrum"] == '["OSL 23:1"]' and h["sekretess_falt"] is None
+    assert h["granskad_av"] == "Rita Registrator"
+    assert [r[0] for r in c.execute("SELECT t.namn FROM handling_tagg ht JOIN tagg t ON t.id = ht.tagg_id "
+                                    "WHERE ht.handling_id = ?", (hid,))] == [tagg]
+    assert "skolskjuts" in [r[0] for r in c.execute(
+        "SELECT beskrivning FROM fts_handling WHERE fts_handling MATCH 'skolskjuts'")][0]
+    c.close()
+
+
+def test_andring_efter_granskning_loggas_utan_orsak(env):
+    client, db = env
+    logga_in(client, "ADMIN")
     gid = rader(db, "SELECT id FROM handling WHERE granskad_av IS NOT NULL ORDER BY id LIMIT 1")
-    r = client.post(f"/api/handlingar/{gid}/rattelse", data={"falt": "avsandare", "nytt_varde": "Skolinspektionen",
-                    "orsak": "Stavfel"}, headers={"X-CSRF": client.cookies.get("csrf")}, follow_redirects=False)
-    assert r.status_code == 200
-    assert rader(db, f"SELECT avsandare FROM handling WHERE id = {gid}") != "Skolinspektionen"
-    assert "Skolinspektionen" in client.get("/", follow_redirects=False).text
-    html, el = _knapp(client, f"/handlingar/{gid}", "/godkann")
-    assert htmx_post(client, html, el).status_code == 200
+    gammal = rader(db, f"SELECT avsandare FROM handling WHERE id = {gid}")
+    antal = rader(db, "SELECT COUNT(*) FROM rattelse")
+    r = _spara(client, gid, {"avsandare": "Skolinspektionen"})
+    assert r.status_code == 200, r.text
     assert rader(db, f"SELECT avsandare FROM handling WHERE id = {gid}") == "Skolinspektionen"
-    assert "Skolinspektionen" not in BeautifulSoup(client.get("/").text, "html.parser").select_one("main").get_text()
-    # Ogiltigt fält ger ett begripligt fel, inte 500.
-    r = client.post(f"/api/handlingar/{gid}/rattelse", data={"falt": "id", "nytt_varde": "1", "orsak": "x"},
-                    headers={"X-CSRF": client.cookies.get("csrf")}, follow_redirects=False)
-    assert r.status_code == 400
+    assert rader(db, "SELECT COUNT(*) FROM rattelse") == antal, "ingen omväg via förslag"
+    c = sqlite3.connect(db)
+    fore, efter, kanal = c.execute("SELECT fore, efter, kanal FROM audit_logg WHERE tabell = 'handling' "
+                                   "AND rad_id = ? ORDER BY id DESC LIMIT 1", (str(gid),)).fetchone()
+    c.close()
+    assert json.loads(fore) == {"avsandare": gammal} and json.loads(efter) == {"avsandare": "Skolinspektionen"}
+    assert kanal == "andring efter granskning"
+    sida = BeautifulSoup(client.get(f"/handlingar/{gid}").text, "html.parser")
+    hist = sida.find(id="andringar")
+    assert hist is not None
+    assert "Skolinspektionen" in hist.find_next("table").get_text() and "Rita Registrator" in hist.find_next("table").get_text()
+    # Utan ändring: inget loggas.
+    n = rader(db, "SELECT COUNT(*) FROM audit_logg")
+    assert _spara(client, gid, {}).status_code == 200
+    assert rader(db, "SELECT COUNT(*) FROM audit_logg") == n
+
+
+def test_felaktiga_uppgifter_ger_begripligt_fel(env):
+    client, db = env
+    logga_in(client, "ADMIN")
+    hid = rader(db, "SELECT id FROM handling WHERE granskad_av IS NULL ORDER BY id LIMIT 1")
+    for andra, text in [({"beskrivning": "Elev 850101-1234"}, "personnummer"),
+                        ({"beskrivning": "x" * 81}, "80 tecken"),
+                        ({"datum": "igår"}, "datum"),
+                        ({"process_kod": "7.7"}, "process"),
+                        ({"ny_tagg": "Finns inte alls"}, "Taggen"),
+                        ({"sekretess_falt": ["avsandare"], "sekretess_lagrum": []}, "lagrum")]:
+        r = _spara(client, hid, andra)
+        assert r.status_code == 400 and text in r.json()["detail"], (andra, r.text)
+    # Ett datum före 2027 gör handlingen till FORE_2027.
+    assert _spara(client, hid, {"datum": "2026-12-30T10:00"}).status_code == 200
+    assert rader(db, f"SELECT allman_status FROM handling WHERE id = {hid}") == "FORE_2027"
+
+
+def test_rattelseforslag_godkanns_utan_orsak(env):
+    client, db = env
+    logga_in(client, "ADMIN")
+    rid, hid = [rader(db, f"SELECT {k} FROM rattelse WHERE status = 'FORSLAG' ORDER BY id LIMIT 1") for k in ("id", "handling_id")]
+    nytt = rader(db, f"SELECT nytt_varde FROM rattelse WHERE id = {rid}")
+    html, el = _knapp(client, f"/handlingar/{hid}", f"/api/rattelser/{rid}/godkann")
+    assert htmx_post(client, html, el).status_code == 200
+    assert rader(db, f"SELECT status FROM rattelse WHERE id = {rid}") == "GODKAND"
+    assert nytt in {rader(db, f"SELECT beskrivning FROM handling WHERE id = {hid}"),
+                    rader(db, f"SELECT avsandare FROM handling WHERE id = {hid}")}
 
 
 def test_taggforslag_godkann_och_avsla(env):

@@ -16,7 +16,7 @@ Du får en personlig inloggningskod av administratören. Koden är din och får 
 
 ## De tre vyerna (30 minuter)
 1. **Idag (10 minuter):** listan med AI-förslag som ska granskas och öppna begäran med tidsmål. Öppna tre handlingar och jämför AI-stödets beskrivning med själva handlingen.
-2. **Sök (10 minuter):** sök på ett ämne, till exempel "skolskjuts". Öppna ett ärende och se hur handlingarna hänger ihop. Titta på fältet för rättelse, men spara inget.
+2. **Sök (10 minuter):** sök på ett ämne, till exempel "skolskjuts". Öppna ett ärende och se hur handlingarna hänger ihop. Öppna en handling och se att uppgifterna går att ändra direkt i tabellen, men spara inget.
 3. **Beslut (10 minuter, bara beslutsfattare):** öppna en övningsbegäran. Titta på maskningsförslagen, checklistan och bekräftelsen. Fatta inte beslut i en riktig begäran under introduktionen.
 
 ## Övningsuppgifter
@@ -42,7 +42,7 @@ Alla som arbetar med systemet ska ha tillräcklig AI-kunnighet (artikel 4 AI-fö
 3. **Vad kostar det att läsa handlingar på plats?** Ingenting.
 4. **Vem beslutar om en handling ska lämnas ut med maskning?** En beslutsfattare med delegation. Aldrig AI-stödet.
 5. **Vad är skillnaden mellan rakt och omvänt skaderekvisit?** Rakt: offentligt om det inte kan antas att någon lider men. Omvänt: hemligt om det inte står klart att uppgiften kan lämnas ut utan men.
-6. **Får en granskad beskrivning ändras?** Nej, den rättas. Rättelsen kräver orsak och godkännande, och det gamla värdet finns kvar i loggen.
+6. **Får en granskad beskrivning ändras?** Ja, direkt på handlingens sida. Ingen orsak behövs. Systemet loggar vem som ändrade och när, och det gamla värdet finns kvar i loggen.
 7. **Vad gör du om du misstänker att ett barn far illa?** Anmäler själv genast till socialnämnden. Du väntar inte på diariet.
 8. **Gäller offentlighetsprincipen handlingar från 2026?** Nej, bara handlingar som kom in eller upprättades från 2027-01-01.
 9. **Vad ändras 2029-01-01 för oss?** Fulla regler: registrering, skyndsam handläggning, arkivlagen med kommunen som arkivmyndighet och gallring bara efter arkivmyndighetens beslut.

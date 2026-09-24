@@ -155,32 +155,9 @@ def klassa(conn, handling_id, avsikt, allman_status, process_kod,
             raise ValueError(f"okänt lagrum: {lr}")
 
     # Validera process_kod mot process-tabellen
-    p = conn.execute(
-        "SELECT bevarandetid_ar, gallringsbeslut_ref FROM process WHERE kod = ?",
-        (process_kod,)
-    ).fetchone()
-    if p is None:
+    if conn.execute("SELECT 1 FROM process WHERE kod = ?", (process_kod,)).fetchone() is None:
         raise ValueError(f"okänd process_kod: {process_kod}")
-    bevaras_ar = p["bevarandetid_ar"] if p["bevarandetid_ar"] else 7
-    gallringsbeslut_ref = p["gallringsbeslut_ref"]
-
-    # FULL-läge: bevaras_till = NULL (bevaras) om ingen gallringsbeslut_ref
-    # MINDRE-läge: bevaras_till = date + max(7, bevarandetid_ar) years
-    bevaras_till = None
-    if effektivt_lage(conn) == "MINDRE":
-        bevaras_ar = max(7, bevaras_ar)
-        try:
-            dt = datetime.fromisoformat(inkom_at)
-            bevaras_till = dt.replace(year=dt.year + bevaras_ar).strftime("%Y-%m-%d")
-        except (ValueError, TypeError):
-            bevaras_till = None
-    elif gallringsbeslut_ref:
-        # FULL men processen har gallringsbeslut från arkivmyndigheten
-        try:
-            dt = datetime.fromisoformat(inkom_at)
-            bevaras_till = dt.replace(year=dt.year + bevaras_ar).strftime("%Y-%m-%d")
-        except (ValueError, TypeError):
-            bevaras_till = None
+    bevaras_till = berakna_bevaras_till(conn, process_kod, inkom_at)
 
     with conn:
         # Uppdatera handlingen
@@ -444,6 +421,165 @@ def gallra(conn, handling_ids, beslut_id, store=None, aktor=("SYSTEM", None)):
                     pass
 
 
+def berakna_bevaras_till(conn, process_kod, datum):
+    """Bevara-till-datum enligt processen och läget.
+
+    MINDRE-läge: datum + max(7, bevarandetid_ar) år. FULL-läge: NULL (bevaras) om processen
+    saknar gallringsbeslut, annars datum + bevarandetid_ar.
+    """
+    p = conn.execute("SELECT bevarandetid_ar, gallringsbeslut_ref FROM process WHERE kod = ?",
+                     (process_kod,)).fetchone()
+    if p is None:
+        return None
+    ar = p["bevarandetid_ar"] or 7
+    if effektivt_lage(conn) == "MINDRE":
+        ar = max(7, ar)
+    elif not p["gallringsbeslut_ref"]:
+        return None
+    try:
+        dt = datetime.fromisoformat(datum)
+        return dt.replace(year=dt.year + ar).strftime("%Y-%m-%d")
+    except (ValueError, TypeError):
+        return None
+
+
+ANDRA_FALT = ("beskrivning", "datum", "riktning", "avsandare", "mottagare", "allman_status",
+              "process_kod", "sekretess_lagrum", "sekretess_falt", "kanal", "taggar")
+KANALER = ("INTAKE", "MEJL", "BREV", "SKANNER", "UPPLADDNING", "UPLOAD", "TELEFON", "BESOK")
+
+
+def handling_andra(conn, handling_id, nya, aktor=("ANVANDARE", None), godkann_av=None):
+    """En människa ändrar uppgifter i en handling direkt.
+
+    nya: dict med de fält i ANDRA_FALT som formuläret skickar. datum är lokal tid
+    (YYYY-MM-DDTHH:MM) eller ISO. sekretess_lagrum, sekretess_falt och taggar är listor
+    (taggar = tagg-id). Alla fält valideras tillsammans. Bara ändrade fält loggas, med gammalt
+    och nytt värde. Ingen orsak krävs. godkann_av: granska samtidigt (Spara och godkänn).
+    Returnerar en dict med ändrade fält {falt: (fore, efter)}.
+    """
+    from zoneinfo import ZoneInfo
+    row = conn.execute("SELECT * FROM handling WHERE id = ? AND gallrad_at IS NULL", (handling_id,)).fetchone()
+    if row is None:
+        raise ValueError("Handlingen finns inte.")
+    h = dict(row)
+    las = lambda s: json.loads(s) if s else []
+    fore = {
+        "beskrivning": h["beskrivning"] or "", "riktning": h["riktning"], "avsandare": h["avsandare"] or "",
+        "mottagare": h["mottagare"] or "", "allman_status": h["allman_status"], "process_kod": h["process_kod"],
+        "sekretess_lagrum": las(h["sekretess_lagrum"]), "sekretess_falt": las(h["sekretess_falt"]),
+        "kanal": h["kanal"], "datum": h["inkom_at"] or h["upprattad_at"],
+        "taggar": sorted(r[0] for r in conn.execute(
+            "SELECT tagg_id FROM handling_tagg WHERE handling_id = ?", (handling_id,))),
+    }
+    efter = dict(fore)
+    for k, v in nya.items():
+        if k not in ANDRA_FALT:
+            raise ValueError(f"Fältet {k} går inte att ändra.")
+        efter[k] = v.strip() if isinstance(v, str) else v
+
+    fel = []
+    if efter["riktning"] not in ALLOWED_RIKTNING:
+        fel.append("Välj riktning.")
+    if efter["allman_status"] not in ALLOWED_ALLMAN_STATUS:
+        fel.append("Välj om handlingen är allmän.")
+    if efter["kanal"] not in KANALER:
+        fel.append("Välj hur handlingen kom in.")
+    if efter["process_kod"] and conn.execute(
+            "SELECT 1 FROM process WHERE kod = ?", (efter["process_kod"],)).fetchone() is None:
+        fel.append("Välj en process i listan.")
+    efter["process_kod"] = efter["process_kod"] or None
+    efter["sekretess_lagrum"] = sorted(set(efter["sekretess_lagrum"]))
+    efter["sekretess_falt"] = sorted(set(efter["sekretess_falt"]))
+    if any(l not in LAGRUM for l in efter["sekretess_lagrum"]):
+        fel.append("Okänt lagrum.")
+    if any(f not in ALLOWED_SEKRETESS_FALT for f in efter["sekretess_falt"]):
+        fel.append("Okänt fält att dölja.")
+    try:
+        efter["taggar"] = sorted({int(t) for t in efter["taggar"]})
+    except (TypeError, ValueError):
+        fel.append("Ogiltig tagg.")
+        efter["taggar"] = fore["taggar"]
+    nya_taggar = set(efter["taggar"]) - set(fore["taggar"])
+    if nya_taggar and conn.execute(
+            f"SELECT COUNT(*) FROM tagg WHERE godkand = 1 AND id IN ({','.join('?' * len(nya_taggar))})",
+            tuple(nya_taggar)).fetchone()[0] != len(nya_taggar):
+        fel.append("Välj bara godkända taggar.")
+    if efter["datum"] != fore["datum"]:
+        try:
+            dt = datetime.fromisoformat(efter["datum"])
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=ZoneInfo("Europe/Stockholm"))
+            efter["datum"] = dt.isoformat()
+            if fore_2027(dt):
+                efter["allman_status"] = "FORE_2027"
+            elif efter["allman_status"] == "FORE_2027":
+                fel.append("Handlingen är daterad 2027 eller senare och kan inte vara från före 2027.")
+        except (TypeError, ValueError):
+            fel.append("Skriv datum och tid, till exempel 2027-02-11 08:20.")
+    if not efter["beskrivning"]:
+        fel.append("Skriv en beskrivning.")
+    else:
+        class _H:
+            pass
+        fh = _H()
+        fh.avsandare, fh.mottagare, fh.beskrivning = efter["avsandare"], efter["mottagare"], efter["beskrivning"]
+        fh.sekretess_falt = json.dumps(efter["sekretess_falt"])
+        text = {"beskrivning > 80 tecken": "Beskrivningen får vara högst 80 tecken.",
+                "beskrivning innehåller personnummer": "Beskrivningen får inte innehålla personnummer.",
+                "beskrivning innehåller e-postadress": "Beskrivningen får inte innehålla e-postadresser."}
+        for f in validate_beskrivning(efter["beskrivning"], fh):
+            dolt = {"avsandare": "avsändaren", "mottagare": "mottagaren"}.get(f.rsplit(" ", 1)[-1])
+            fel.append(text.get(f) or f"Beskrivningen innehåller ett ord från {dolt or 'ett dolt fält'}, som ska döljas i diariet. "
+                       "Skriv beskrivningen utan den uppgiften.")
+    if efter["sekretess_falt"] and not efter["sekretess_lagrum"]:
+        fel.append("Ange lagrum när du döljer uppgifter i diariet.")
+    if fel:
+        raise ValueError(" ".join(fel))
+
+    andrat = {k: (fore[k], efter[k]) for k in ANDRA_FALT if efter[k] != fore[k]}
+    with conn:
+        if andrat:
+            # Diariets datum är inkom_at om det finns (intaget sätter det), annars upprattad_at.
+            if h["inkom_at"] or (not h["upprattad_at"] and efter["riktning"] != "UPPRATTAD"):
+                inkom, uppr = efter["datum"], h["upprattad_at"]
+            else:
+                inkom, uppr = None, efter["datum"]
+            conn.execute("""
+                UPDATE handling SET beskrivning = ?, riktning = ?, avsandare = ?, mottagare = ?,
+                    allman_status = ?, process_kod = ?, sekretess_lagrum = ?, sekretess_falt = ?,
+                    kanal = ?, inkom_at = ?, upprattad_at = ?, bevaras_till = ?,
+                    datum_osaker = CASE WHEN ? THEN 0 ELSE datum_osaker END
+                WHERE id = ?
+            """, (efter["beskrivning"], efter["riktning"], efter["avsandare"] or None, efter["mottagare"] or None,
+                  efter["allman_status"], efter["process_kod"],
+                  json.dumps(efter["sekretess_lagrum"]) if efter["sekretess_lagrum"] else None,
+                  json.dumps(efter["sekretess_falt"]) if efter["sekretess_falt"] else None,
+                  efter["kanal"], inkom, uppr,
+                  berakna_bevaras_till(conn, efter["process_kod"], efter["datum"]) if efter["process_kod"] else h["bevaras_till"],
+                  "datum" in andrat, handling_id))
+            if "taggar" in andrat:
+                conn.execute("DELETE FROM handling_tagg WHERE handling_id = ?", (handling_id,))
+                conn.executemany("INSERT INTO handling_tagg (handling_id, tagg_id) VALUES (?, ?)",
+                                 [(handling_id, t) for t in efter["taggar"]])
+            if "beskrivning" in andrat:
+                text = " ".join(r[0] or "" for r in conn.execute(
+                    "SELECT extraherad_text FROM fil WHERE handling_id = ?", (handling_id,)))
+                conn.execute("DELETE FROM fts_handling WHERE rowid = ?", (handling_id,))
+                conn.execute("INSERT INTO fts_handling(rowid, beskrivning, extraherad_text) VALUES (?, ?, ?)",
+                             (handling_id, efter["beskrivning"], text))
+            logg(conn, aktor[0], "UPDATE", "handling", handling_id,
+                 fore=json.dumps({k: v[0] for k, v in andrat.items()}, ensure_ascii=False),
+                 efter=json.dumps({k: v[1] for k, v in andrat.items()}, ensure_ascii=False),
+                 kanal="andring efter granskning" if h["granskad_av"] else "granskning",
+                 aktor_id=aktor[1])
+        if godkann_av and not h["granskad_av"]:
+            conn.execute("UPDATE handling SET granskad_av = ?, granskad_at = ?, datum_osaker = 0 WHERE id = ?",
+                         (godkann_av, stockholm_now().isoformat(), handling_id))
+            logg(conn, aktor[0], "UPDATE", "handling", handling_id,
+                 efter=json.dumps({"granskad_av": godkann_av}, ensure_ascii=False), aktor_id=aktor[1])
+    return andrat
+
+
 def rattelse_foresla(conn, handling_id, falt, nytt_varde, orsak,
                     aktor=("SYSTEM", None), modell=None, manual_version=None):
     """Föreslå rättelse på en granskad rad."""
@@ -468,9 +604,7 @@ def rattelse_foresla(conn, handling_id, falt, nytt_varde, orsak,
 
 def rattelse_godkann(conn, handling_id, falt, nytt_varde, orsak,
                     godkannande_av, aktor=("SYSTEM", None)):
-    """Godkänn rättelse. Kräver obligatorisk orsak."""
-    if not orsak:
-        raise ValueError("orsak är obligatorisk för rättelse")
+    """Godkänn en rättelse (till exempel ett AI-förslag). Orsak är frivillig."""
     if falt not in RATTELSE_FALT:
         raise ValueError(f"ogiltigt fält: {falt}")
 
@@ -501,9 +635,9 @@ def rattelse_godkann(conn, handling_id, falt, nytt_varde, orsak,
             (nytt_varde, handling_id)
         )
         logg(conn, aktor[0], "UPDATE", "handling", handling_id,
-             fore=json.dumps({falt: old_val}),
-             efter=json.dumps({falt: nytt_varde}),
-             orsak=orsak, aktor_id=aktor[1])
+             fore=json.dumps({falt: old_val}, ensure_ascii=False),
+             efter=json.dumps({falt: nytt_varde}, ensure_ascii=False),
+             orsak=orsak or None, kanal="rattelse godkand", aktor_id=aktor[1])
 
         # Uppdatera FTS om beskrivning ändrades
         if falt == "beskrivning":

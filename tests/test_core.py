@@ -352,14 +352,14 @@ def test_beskrivning_validering():
     assert validate_beskrivning("Mail: a@b.com") != []
 
 
-def test_rattelse_krav_orsak(db):
-    """Rättelse ska kräva orsak."""
-    db.execute("INSERT INTO handling (inkom_at, granskad_av) VALUES ('2027-01-15T10:00:00', 'admin')")
+def test_rattelse_utan_orsak_gar_bra(db):
+    """Orsak är frivillig. Det gamla värdet finns kvar i loggen."""
+    db.execute("INSERT INTO handling (inkom_at, granskad_av, beskrivning) VALUES ('2027-01-15T10:00:00', 'admin', 'Gammal')")
     db.commit()
     hid = db.execute("SELECT last_insert_rowid()").fetchone()[0]
-
-    with pytest.raises(ValueError, match="orsak"):
-        rattelse_godkann(db, hid, "beskrivning", "Nytt", None, "admin")
+    rattelse_godkann(db, hid, "beskrivning", "Nytt", None, "admin")
+    assert db.execute("SELECT beskrivning FROM handling WHERE id = ?", (hid,)).fetchone()[0] == "Nytt"
+    assert '"Gammal"' in db.execute("SELECT fore FROM audit_logg ORDER BY id DESC LIMIT 1").fetchone()[0]
 
 
 def test_rattelse_falt_whitelist(db):

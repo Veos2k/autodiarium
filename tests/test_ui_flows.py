@@ -46,10 +46,15 @@ def falt(el):
             if i.has_attr("checked"):
                 data.append((n, i.get("value", "on")))
         elif i.get("type") == "checkbox":
-            data.append((n, i.get("value", "on")))
+            # "Dölj i diariet" ändras bara medvetet (kräver lagrum och att beskrivningen inte röjer uppgiften).
+            if n != "sekretess_falt" or i.has_attr("checked"):
+                data.append((n, i.get("value", "on")))
         elif i.name == "select":
             opt = i.find("option")
             data.append((n, opt.get("value", opt.text) if opt else ""))
+        elif i.get("list") and el.find("datalist", id=i["list"]) and el.find("datalist", id=i["list"]).find("option"):
+            # Fält med förslagslista: användaren väljer ett alternativ i listan.
+            data.append((n, el.find("datalist", id=i["list"]).find("option").get("value", "")))
         else:
             prov = "2" if i.get("inputmode") in ("numeric", "decimal") else "Test av flöde"
             data.append((n, i.get("value") or i.text or prov))

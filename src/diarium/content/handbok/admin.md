@@ -21,21 +21,25 @@ Massgranskning är tillåten för enkla handlingar, till exempel fakturor och ka
 
 ## Granska AI:ns förslag
 
-![En handling med AI:ns förslag: beskrivning, sekretess med länk till lagrummet, taggar och formuläret Rätta](/static/hjalp/admin_handling.png)
+![En handling med AI:ns förslag: beskrivning, sekretess med länk till lagrummet, taggar, där varje uppgift kan ändras direkt i tabellen](/static/hjalp/admin_handling.png)
 Kontrollera:
 - **Beskrivningen** följer mönstret i beskrivningsmallarna och avslöjar ingen sekretessbelagd uppgift.
 - **Allmän eller inte:** utkast, privata meddelanden och handlingar från före 2027 är inte allmänna.
 - **Process** enligt informationshanteringsplanen (till exempel 3.2 Växande och lärande).
 - **Sekretessförslaget** är bara en markering. Det blir aldrig ett beslut.
 
-Klicka på beskrivningen i listan för att öppna handlingen. Där ser du hela förslaget och kan öppna filen. Är allt rätt: klicka **Godkänn förslaget**. Är något fel: rätta först (nästa avsnitt).
+Klicka på beskrivningen i listan för att öppna handlingen. Där ser du hela förslaget och kan öppna filen. Ändra direkt i tabellen det som är fel (nästa avsnitt) och klicka **Spara och godkänn**.
 
-## Rättelse
-Öppna handlingen och gå till **Rätta**. Välj fält, skriv nytt värde och orsak. Orsaken är obligatorisk.
-- **Inte granskad än:** klicka **Spara ändringen**. Ändringen gäller direkt och loggas med orsaken.
-- **Redan granskad:** granskade uppgifter ändras aldrig direkt. Klicka **Spara rättelseförslag**. Förslaget syns under **Rättelser att godkänna** på Idag. Det gäller först när en ADMIN har godkänt det med en orsak. Ett felaktigt förslag kan du avslå.
+## Ändra uppgifter
+Alla uppgifter står i tabellen på handlingens sida, och du ändrar dem direkt där. Ingen orsak behövs.
+- **Inte granskad än:** ändra det som är fel och klicka **Spara och godkänn**. Det är en del av registreringen. **Spara utan att godkänna** sparar utan att godkänna, om du vill fortsätta senare.
+- **Redan granskad:** ändra och klicka **Spara ändringar**. Ändringen gäller direkt. Systemet loggar vem som ändrade, när, och det gamla och det nya värdet. Ändringarna syns under **Ändringar efter granskning** på handlingens sida.
 
-Det gamla värdet finns kvar i loggen. Själva filen ändras aldrig.
+**Dölj i diariet** döljer avsändare, mottagare eller beskrivning i det offentliga diariet. Ange då också lagrum under Sekretess. Beskrivningen får inte innehålla ord från ett dolt fält.
+
+Har AI-stödet föreslagit en ändring i en granskad handling syns förslaget under **Rättelser att godkänna** på Idag. Godkänn eller avslå det.
+
+Själva filen ändras aldrig.
 
 ## Taggar
 AI-stödet får föreslå nya taggar. De syns inte i listor förrän du har godkänt dem. Godkänn bara taggar som är allmänna ord och som inte pekar ut en person. Liknar förslaget en befintlig tagg: avslå det.
@@ -70,7 +74,7 @@ Från 2029-01-01 byter systemet själv till fulla regler: registrering, skyndsam
 ## Intag
 - **arkiv@:** hämtas automatiskt. Kontrollera varje morgon att det har kommit in mejl det senaste dygnet. Kommer inget: se felsökning.
 - **Skannermappen:** skanna papper samma dag som de kommer in. Datumet på pappret är det som gäller, inte skanningsdatumet.
-- **Uppladdning:** för handlingar som kommer på andra sätt, till exempel via USB eller lärplattform. Använd **Ladda upp handling** längst ner på Idag. Handlingen hamnar i Att granska. Har AI-stödet inte hunnit ge ett förslag står det "inget AI-förslag ännu": fyll då i uppgifterna med Rätta.
+- **Uppladdning:** för handlingar som kommer på andra sätt, till exempel via USB eller lärplattform. Använd **Ladda upp handling** längst ner på Idag. Handlingen hamnar i Att granska. Har AI-stödet inte hunnit ge ett förslag står det "inget AI-förslag ännu": fyll då i uppgifterna direkt på handlingens sida.
 
 ## Säkerhetskopiering och återläsning
 Checklista varje vecka:

@@ -102,10 +102,9 @@ def test_handlingssida_har_fil_och_rattaknapp(env):
     assert fil, "länk till filen saknas"
     r = client.get(fil[0], follow_redirects=False)
     assert r.status_code == 200 and r.headers["content-type"].startswith("application/pdf")
-    rata = [f for f in soup.find_all(attrs={"hx-post": True}) if "rattelse" in f["hx-post"]]
-    assert rata, "knappen Rätta (med obligatorisk orsak) saknas"
-    orsak = rata[0].find(attrs={"name": "orsak"})
-    assert orsak is not None and orsak.has_attr("required")
+    form = soup.find("form", id="uppgifter")
+    assert form is not None, "fälten ska gå att ändra direkt på handlingssidan"
+    assert form.find(attrs={"name": "orsak"}) is None, "ingen orsak ska krävas"
 
 
 def test_revisor_far_inte_se_handling_eller_fil(env):

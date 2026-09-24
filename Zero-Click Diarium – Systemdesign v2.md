@@ -98,7 +98,7 @@ AI:n gör allt som förbereder. Människan fattar varje beslut som har rättslig
 | Ordna och registrera, koppla till ärende, skapa ärende | Direkt | Granskar i efterhand |
 | Sekretessmarkera (lagrum per handling och per fält) | Direkt | Granskar i efterhand |
 | Avsluta ärende | Direkt | Kan återöppna |
-| Rätta en granskad uppgift | Föreslår | Godkänner med orsak |
+| Rätta en granskad uppgift | Föreslår | Ändrar direkt eller godkänner förslaget (loggas med gammalt och nytt värde) |
 | Söka fram handlingar vid begäran och föreslå sekretessprövning och maskning | Föreslår | Prövar och beslutar med signatur |
 | Lämna ut, avslå, maska | Nej | Ja, signerat |
 | Gallra | Föreslår | Beslutar med signatur |
@@ -166,7 +166,7 @@ erDiagram
 | Tabell | Kolumner (urval) | Regler |
 | --- | --- | --- |
 | `arende` | `id`, `arende_nr` (”2027-0001”), `rubrik`, `typ` (ARENDE, SAMLING, BEGARAN\_TF, BEGARAN\_GDPR), `process_kod`, `status` (OPPEN, AVSLUTAD), `oppnad_at`, `avslutad_at`, `sekretess_lagrum[]` | `rubrik` ska vara sekretessfri. Nummer återanvänds aldrig; luckor loggas |
-| `handling` | `id`, `arende_id`, `lopnr`, `riktning` (INKOMMEN, UPPRATTAD), `allman_status` (ALLMAN, RINGA\_BETYDELSE, EJ\_ALLMAN, FORE\_2027), `inkom_at` eller `upprattad_at`, `kanal`, `avsandare`, `mottagare`, `beskrivning`, `sekretess_lagrum[]`, `sekretess_falt[]`, `process_kod`, `kalla_ref` (Message-ID), `granskad_av`, `granskad_at`, `bevaras_till`, `gallrad_at`, `fts`, `embedding` | `beskrivning` har högst 80 tecken och får inte innehålla sekretessuppgifter. `sekretess_falt` anger vilka diariekolumner som döljs, till exempel `{avsandare}`. Efter granskning kan en rad bara ändras via rättelse |
+| `handling` | `id`, `arende_id`, `lopnr`, `riktning` (INKOMMEN, UPPRATTAD), `allman_status` (ALLMAN, RINGA\_BETYDELSE, EJ\_ALLMAN, FORE\_2027), `inkom_at` eller `upprattad_at`, `kanal`, `avsandare`, `mottagare`, `beskrivning`, `sekretess_lagrum[]`, `sekretess_falt[]`, `process_kod`, `kalla_ref` (Message-ID), `granskad_av`, `granskad_at`, `bevaras_till`, `gallrad_at`, `fts`, `embedding` | `beskrivning` har högst 80 tecken och får inte innehålla sekretessuppgifter. `sekretess_falt` anger vilka diariekolumner som döljs, till exempel `{avsandare}`. Efter granskning loggas varje ändring med gammalt och nytt värde |
 | `fil` | `id`, `handling_id`, `sha256` (unik), `mime`, `storlek`, `ursprungsnamn`, `roll` (ORIGINAL, BILAGA, ARKIVFORMAT, MASKERAD, BESLUT), `harledd_fran`, `extraherad_text`, `ocr_konfidens`, `skapad_at` | Appen har inte UPDATE eller DELETE. Gallring görs bara via en databasfunktion som kräver ett beslut-id |
 | `process` | `kod`, `namn`, `hantering` (REGISTRERAS, ORDNAS, RINGA\_BETYDELSE), `sekretess_standard[]`, `bevarandetid_ar` (null = bevaras), `forfattningskrav`, `gallringsbeslut_ref` | Detta är informationshanteringsplanen som data. `bevarandetid_ar` är minst 7 för allmänna handlingar |
 | `begaran` | `arende_id`, `mottagen_at`, `kanal`, `begaran_text`, `sokande_kontakt` (frivillig), `onskad_form` (PA\_STALLET, PAPPER, EPOST), `tidsmal_at`, `status` (NY, FORSLAG\_KLART, BESLUTAD, EXPEDIERAD), `expedierad_at`, `avgift_kr`, `identitet_verifierad` (bara GDPR) | `sokande_kontakt` får vara tom. TF-begäran kräver aldrig identitet |
@@ -257,7 +257,7 @@ Markeringen vid intaget är en varning och ingen prövning. Prövningen görs p�
 
 ### P5 Rättelse
 
-En uppgift i en granskad rad ändras bara via rättelse. AI:n eller Admin föreslår, och Admin godkänner med obligatorisk orsak. Det gamla värdet finns kvar i loggen. Filer rättas aldrig.
+Före granskning är ändringar en del av registreringen. Efter granskning ändrar Admin direkt i handlingens tabell; varje ändring loggas med vem, när, gammalt och nytt värde. Orsak krävs inte (beslut 2026-09-24: ingen regel kräver det, och loggen visar ändringen). AI:n kan bara föreslå en rättelse, som Admin godkänner eller avslår. Filer rättas aldrig.
 
 ### P6 Upprättade handlingar och ärendeavslut
 
@@ -357,7 +357,7 @@ En testsamling med minst 200 syntetiska handlingar körs innan modell eller manu
 | POST | `/api/upload` | Snabb uppladdning (drop) | Admin |
 | GET | `/api/sok?q=` | Söker i metadata och text | Admin, Beslutsfattare |
 | GET | `/api/arenden/{id}` | Visar ärendet med tidslinje | Admin, Beslutsfattare |
-| POST | `/api/rattelser/{id}/godkann` | Godkänner en rättelse; `orsak` är obligatorisk | Admin |
+| POST | `/api/rattelser/{id}/godkann` | Godkänner ett rättelseförslag; `orsak` är frivillig | Admin |
 | POST | `/api/begaran` | Registrerar en begäran som kommit per telefon eller vid besök | Admin |
 | POST | `/api/begaran/{id}/beslut` | Utlämnande, delvis avslag eller avslag med maskningar. Skapar beslut, maskerad kopia och beslutsdokument | Admin (bara oavkortat utlämnande) eller Beslutsfattare, med WebAuthn step-up |
 | GET | `/api/beslut/{id}/paket` | Hämtar det godkända paketet | Den som signerade |
@@ -371,7 +371,7 @@ Export går inte att göra utan ett signerat `beslut`. Det finns inget export-AP
 ### Tre vyer
 
 1. **Idag.** Två listor. ”Att granska” visar AI:ns ordning i delad skärm med originalet och har massgodkännande. ”Begäran” visar tidsmål med röd, gul eller grön markering.
-2. **Sök och ärende.** Ett sökfält och ärendets tidslinje. Knappen ”Rätta” öppnar en dialog med obligatorisk orsak.
+2. **Sök och ärende.** Ett sökfält och ärendets tidslinje. Handlingens uppgifter ändras direkt i tabellen, utan orsak.
 3. **Beslut (Redaction Studio).** PDF.js-visning. AI:ns förslag syns som halvgenomskinliga rutor med lagrum och kan slås av och på. Människan kan rita egna rutor. En checklista måste bockas av: andra system kontrollerade, varje ruta har lagrum, resten lämnas ut. Beslutet signeras med passkey.
 
 Inställningarna öppnas i en dialog. Tekniken är HTMX + Tailwind och PDF.js, med gränssnitt på svenska. Målet är WCAG 2.1 AA.

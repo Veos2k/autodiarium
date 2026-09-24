@@ -65,7 +65,7 @@ td:first-child:has(input[type=checkbox]) { width: 2.5rem; }
 .form-row { margin-bottom: 1rem; }
 label, .form-row label { display: block; font-size: .9rem; font-weight: 600; margin-bottom: .3rem; }
 input[type=text], input[type=password], input[type=email], input[type=search], input[type=date],
-textarea, select { width: 100%; max-width: 32rem; font: inherit; color: var(--text); background: var(--surface);
+input[type=datetime-local], input[type=number], textarea, select { width: 100%; max-width: 32rem; font: inherit; color: var(--text); background: var(--surface);
         border: 1px solid var(--border-strong); border-radius: calc(var(--radie) * .6); padding: .6rem .75rem; }
 textarea { min-height: 6rem; }
 input[type=checkbox], input[type=radio] { width: 1.15rem; height: 1.15rem; accent-color: var(--primary); vertical-align: -.2em; margin-right: .4rem; }
@@ -207,3 +207,14 @@ dl.uppgifter dt { font-weight: 600; color: var(--muted); }
 dl.uppgifter dd { margin: 0; }
 
 table.fakta th { text-transform: none; letter-spacing: normal; font-size: inherit; background: none; color: var(--muted); width: 14rem; }
+
+/* Redigerbar faktatabell på handlingssidan */
+table.fakta.redigera td { padding-top: .35rem; padding-bottom: .35rem; }
+table.fakta.redigera input[type=text], table.fakta.redigera input[type=datetime-local],
+table.fakta.redigera select { width: 100%; max-width: 36rem; margin: 0; }
+table.fakta.redigera small { display: block; color: var(--muted, #555); margin-top: .2rem; }
+table.fakta.redigera label.dolj { display: inline-flex; gap: .35rem; align-items: center; font-weight: normal; font-size: .875rem; margin-top: .25rem; }
+fieldset.lagrumval { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: .25rem .9rem; }
+fieldset.lagrumval label { display: inline-flex; gap: .3rem; align-items: center; font-weight: normal; white-space: nowrap; }
+table.fakta.redigera label.tagg { display: inline-flex; gap: .3rem; align-items: center; font-weight: normal; }
+table.fakta.redigera #f-ny-tagg { max-width: 18rem; margin-top: .4rem; }
