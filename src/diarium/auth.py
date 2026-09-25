@@ -81,7 +81,9 @@ def fran_session(conn, sid):
     delegation_ref = rad["delegation_ref"]
     kan_besluta = roll == "BESLUTSFATTARE" or (roll == "ADMIN" and far_besluta)
     return {"id": rad["id"], "namn": rad["namn"], "roll": roll, "aktiv": rad["aktiv"],
-            "far_besluta": far_besluta, "delegation_ref": delegation_ref, "kan_besluta": kan_besluta}
+            "far_besluta": far_besluta, "delegation_ref": delegation_ref, "kan_besluta": kan_besluta,
+            # Märke för den här inloggningen (hash av hashen): chatten i webbläsaren hör till en inloggning.
+            "inlogg": _h(rad["id_hash"])[:16]}
 
 
 def fran_kod(conn, kod):

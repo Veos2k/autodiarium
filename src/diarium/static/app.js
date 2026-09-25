@@ -93,12 +93,20 @@ document.body.addEventListener('htmx:afterRequest', e => {
     ruta.textContent = text;
     ruta.scrollIntoView({block: 'nearest'});
 });
-// Hjälpchatten. Samtalet finns bara i fliken (sessionStorage) och sparas aldrig på servern.
+// Hjälpchatten. Samtalet finns bara i webbläsaren och sparas aldrig på servern. Det gäller för en inloggning:
+// alla flikar delar det, och det tas bort vid utloggning eller när någon annan inloggning börjar.
 (() => {
+    const inlogg = document.body.dataset.inlogg || '', FORE = 'diarium-chatt-logg-';
+    const lager = inlogg ? localStorage : sessionStorage, LOGG = FORE + (inlogg || 'flik');
+    try {
+        for (const k of Object.keys(localStorage)) if (k.startsWith(FORE) && k !== LOGG) localStorage.removeItem(k);
+    } catch (_) {}
+    document.querySelector('a.loggut')?.addEventListener('click', () => { try { lager.removeItem(LOGG); } catch (_) {} });
     const form = document.getElementById('chatt-form');
     if (!form) return;
     const logg = document.getElementById('chatt-logg'), KEY = 'diarium-chatt', knapp = form.querySelector('button[type=submit]');
-    const las = () => { try { return JSON.parse(sessionStorage.getItem(KEY)) || []; } catch (_) { return []; } };
+    const las = () => { try { return JSON.parse(lager.getItem(LOGG)) || []; } catch (_) { return []; } };
+    const skriv = h => { try { lager.setItem(LOGG, JSON.stringify(h.slice(-40))); } catch (_) {} };
     const visa = () => {
         logg.replaceChildren();
         for (const t of las()) {
@@ -112,6 +120,8 @@ document.body.addEventListener('htmx:afterRequest', e => {
     };
     const klar = () => { knapp.disabled = false; knapp.textContent = 'Fråga'; };
     visa();
+    // En annan flik har skrivit i samtalet: visa det här också.
+    window.addEventListener('storage', e => { if (e.key === LOGG) visa(); });
     if (sessionStorage.getItem(KEY + '-oppen')) {
         sessionStorage.removeItem(KEY + '-oppen');
         document.getElementById('chatt').open = true;
@@ -138,7 +148,7 @@ document.body.addEventListener('htmx:afterRequest', e => {
             tmp.innerHTML = html;
             tmp.querySelector('.ai-markering')?.remove();
             hist.push({roll: 'user', text: fraga}, {roll: 'assistant', text: tmp.textContent.trim(), html});
-            sessionStorage.setItem(KEY, JSON.stringify(hist.slice(-20)));
+            skriv(hist);
             form.fraga.value = '';
             visa();
             // Chatten visar träffarna i sidans lista, inte i chatten. Chatten öppnas igen på den nya sidan.
@@ -166,7 +176,7 @@ document.body.addEventListener('htmx:afterRequest', e => {
         const div = svar.closest('.chatt-svar'), hist = las(), t = hist[+div.dataset.i];
         const p = document.createElement('p'); p.className = 'chatt-klar'; p.textContent = text;
         svar.replaceWith(p);
-        if (t) { t.html = div.innerHTML; sessionStorage.setItem(KEY, JSON.stringify(hist)); }
+        if (t) { t.html = div.innerHTML; skriv(hist); }
     };
     logg.addEventListener('click', e => {
         const nej = e.target.closest('.chatt-nej');
@@ -199,7 +209,7 @@ document.body.addEventListener('htmx:afterRequest', e => {
         }
     });
     form.fraga.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } });
-    document.getElementById('chatt-rensa').addEventListener('click', () => { sessionStorage.removeItem(KEY); visa(); });
+    document.getElementById('chatt-rensa').addEventListener('click', () => { lager.removeItem(LOGG); visa(); });
 })();
 
 // Beslut: rita en egen maskningsruta på en sida. Koordinaterna blir PDF-punkter och fylls i formuläret under sidorna.

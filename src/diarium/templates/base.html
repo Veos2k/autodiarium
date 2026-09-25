@@ -7,9 +7,9 @@
     <link rel="stylesheet" href="/static/app.css?v=26">
     <link rel="stylesheet" href="/tema.css{% if tema_forhand %}?tema={{ tema_forhand }}{% endif %}">
     <script src="/static/htmx.min.js"></script>
-    <script src="/static/app.js?v=7" defer></script>
+    <script src="/static/app.js?v=8" defer></script>
 </head>
-<body>
+<body{% if user and user.inlogg %} data-inlogg="{{ user.inlogg }}"{% endif %}>
     <a class="hoppa" href="#innehall">Hoppa till innehållet</a>
     {% set now = now() %}
     {% if now >= "2028-07-01" and now < "2029-01-01" %}
@@ -47,7 +47,7 @@
     <details class="chatt" id="chatt">
         <summary>Fråga AI-handläggaren</summary>
         <div class="chatt-inre">
-            <p class="chatt-info">Svaren kommer från en AI och kan vara fel. Kontrollera alltid källan. Skriv inga namn eller personnummer. Samtalet sparas bara i din webbläsare, tills du stänger fliken.</p>
+            <p class="chatt-info">Svaren kommer från en AI och kan vara fel. Kontrollera alltid källan. Skriv inga namn eller personnummer. Samtalet sparas bara i din webbläsare, tills du loggar ut. AI:n minns inget från tidigare inloggningar.</p>
             <div id="chatt-logg" aria-live="polite"></div>
             <form id="chatt-form" action="/api/chat" method="post">
                 <label for="chatt-fraga">Din fråga</label>

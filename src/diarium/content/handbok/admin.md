@@ -134,6 +134,8 @@ Tänk på det här:
 - Svaret kommer från en AI och kan vara fel. Läs alltid källan som svaret länkar till.
 - AI:n kan bara läsa. Den kan inte ändra något, och den fattar inga beslut.
 - Skriv inga namn eller personnummer i frågan.
-- Frågan och svaret sparas inte på servern, bara i din webbläsare tills du stänger fliken. Loggen visar bara att du har använt chatten.
+- Frågan och svaret sparas inte på servern, bara i din webbläsare tills du loggar ut. Alla flikar visar samma samtal. Loggen visar bara att du har använt chatten.
+- AI-handläggaren minns inget från tidigare inloggningar. Det som ska sparas skriver du i diariet, till exempel som en kommentar på en begäran.
+- AI-handläggaren kan göra upp till 40 uppslag för en fråga. En svår fråga kan därför ta en stund.
 - AI:n hjälper aldrig till att ta reda på vem som har begärt en handling eller vem som har lämnat uppgifter till medier.
 - Om AI:n inte svarar, läs i lagwikin eller i hjälpen.

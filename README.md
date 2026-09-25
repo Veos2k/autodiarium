@@ -73,7 +73,10 @@ in the chat; it opens pages and search lists instead. It knows which page the pe
 - Anything that cannot be undone is shown as a Ja/Nej question. Nothing happens until the person clicks Ja;
   the click calls the normal endpoint and the audit log marks it "via chatten".
 - The chat never decides a begäran. Release, masking and refusal are decided on the Beslut page.
-- Questions and answers are not stored on the server; only metadata is logged.
+- Questions and answers are not stored on the server; only metadata is logged. The conversation lives in the
+  browser for one login (shared by all tabs, removed at logout or when another login starts). The AI remembers
+  nothing between logins; case knowledge comes from the diarium itself (comments, decisions, history).
+- Up to 40 tool calls per question (the one local model is shared by everyone and serves one question at a time).
 
 ## Collaboration on a begäran
 

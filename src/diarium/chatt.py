@@ -214,8 +214,11 @@ async def anropa_llm(messages, tools):
         return data["choices"][0]["message"]
 
 
+MAX_UPPSLAG = 40  # verktygsanrop per fråga; servern delas av alla och tar en fråga i taget
+
+
 async def svara(conn, user, fraga, historik, sida=None):
-    """Svara på en fråga med verktygsloop. Max 5 verktygsrundor.
+    """Svara på en fråga med verktygsloop. Högst MAX_UPPSLAG verktygsanrop, sedan ett svar utan verktyg.
 
     Returnerar (svarstext, antal verktygsanrop, effekt). effekt: visa = sidan som ska visas (eller None),
     ladda_om = chatten har ändrat något, bekrafta = frågor med Ja och Nej som personen ska svara på.
@@ -226,7 +229,11 @@ async def svara(conn, user, fraga, historik, sida=None):
     # Systemmeddelande
     messages = [{"role": "system", "content": systemprompt(conn)}]
     namn_roll = {"ADMIN": "registrator", "BESLUTSFATTARE": "beslutsfattare", "REVISOR": "revisor"}.get(roll, roll)
-    messages[0]["content"] += f"\n\n## Personen du pratar med\n{user.get('namn') or ''}, {namn_roll}."
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    idag = datetime.now(ZoneInfo("Europe/Stockholm")).strftime("%Y-%m-%d %H:%M")
+    messages[0]["content"] += (f"\n\n## Personen du pratar med\n{user.get('namn') or ''}, {namn_roll}."
+                               f"\n\n## Just nu\nDatum och tid i Sverige: {idag}.")
     plats = sida_text(sida)
     if plats:
         messages[0]["content"] += f"\n\n## Sidan som personen tittar på nu\n{plats}"
@@ -239,22 +246,14 @@ async def svara(conn, user, fraga, historik, sida=None):
                                                  "AND status = 'FORSLAG'", (int(m.group(1)),))]
             if rf:
                 messages[0]["content"] += f"\nRättelseförslag som väntar: {json.dumps(rf, ensure_ascii=False)}"
-        mb = re.fullmatch(r"/begaran/(\d+)", sida.split("?")[0])
-        if mb and roll in ("ADMIN", "BESLUTSFATTARE"):
-            b = conn.execute("SELECT b.id, a.typ, b.status, b.tidsmal_at, a.arende_nr, "
-                             "(SELECT COUNT(*) FROM begaran_handling WHERE begaran_id = b.id) AS antal_handlingar "
-                             "FROM begaran b LEFT JOIN arende a ON a.id = b.arende_id WHERE b.id = ?",
-                             (int(mb.group(1)),)).fetchone()
-            if b:
-                messages[0]["content"] += (f"\nUppgifter om begäran (inte vad som begärs): "
-                                           f"{json.dumps(dict(b), ensure_ascii=False)}. "
-                                           f"Pröva och besluta görs på sidan /beslut#b{b['id']}.")
+        if roll in ("ADMIN", "BESLUTSFATTARE"):
+            messages[0]["content"] += sidans_sammanhang(conn, sida)
     effekt = {"visa": None, "ladda_om": False, "bekrafta": []}
     
-    # Historik: max 10 senaste user/assistant-meddelanden
+    # Historik: högst 20 senaste user/assistant-meddelanden (samtalet sedan inloggningen, från webbläsaren)
     if isinstance(historik, list):
         senaste = [h for h in historik if isinstance(h, dict) and h.get("roll") in ("user", "assistant")
-                   and isinstance(h.get("text"), str)][-10:]
+                   and isinstance(h.get("text"), str)][-20:]
         for h in senaste:
             messages.append({"role": h["roll"], "content": h["text"][:4000]})
     
@@ -263,7 +262,9 @@ async def svara(conn, user, fraga, historik, sida=None):
     
     verktygsanrop = 0
     
-    for runda in range(5):
+    for runda in range(MAX_UPPSLAG):
+        if verktygsanrop >= MAX_UPPSLAG:
+            break
         svar = await anropa_llm(messages, verktyg_for(roll))
         
         # Om modellen inte vill anropa verktyg
@@ -285,6 +286,8 @@ async def svara(conn, user, fraga, historik, sida=None):
             if namn not in tillatna:
                 # Verktyget är inte tillåtet för denna roll
                 result = json.dumps({"fel": "verktyget är inte tillåtet"}, ensure_ascii=False)
+            elif verktygsanrop >= MAX_UPPSLAG:
+                result = json.dumps({"fel": f"gränsen på {MAX_UPPSLAG} uppslag för en fråga är nådd"}, ensure_ascii=False)
             else:
                 verktygsanrop += 1
                 if namn == "andra_handling":
@@ -318,9 +321,10 @@ async def svara(conn, user, fraga, historik, sida=None):
             
             messages.append({"role": "tool", "tool_call_id": tc["id"], "content": result})
     
-    # Många verktygsanrop: be om ett svar med det modellen redan har, utan fler verktyg.
-    messages.append({"role": "user", "content": "Svara nu på min fråga med det du redan vet. Använd inga fler verktyg. "
-                                                "Säg tydligt vad du är osäker på."})
+    # Gränsen är nådd: be om ett svar med det modellen redan har, utan fler verktyg.
+    messages.append({"role": "user", "content": f"(Meddelande från Diariet, inte från personen.) Du har använt alla {MAX_UPPSLAG} uppslag för den här frågan. "
+                     "Svara nu med det du redan vet, utan fler verktyg. Säg vad du inte hann kontrollera, och förklara "
+                     "kort varför det finns en gräns (se \"Hur många uppslag du kan göra\")."})
     try:
         svar = await anropa_llm(messages, [])
         text = svar.get("content") if not svar.get("tool_calls") else None
@@ -570,6 +574,79 @@ DOLJ_FORKLARING = (
     "uppgifter i handlingen kan vara sekretess (5 kap. 5 § OSL). Den är inget beslut; handlingen prövas "
     "när någon begär den. ai_klassning visar vad AI:n föreslog vid intaget och varför."
 )
+
+
+def _namn(conn):
+    return {str(r["id"]): r["namn"] for r in conn.execute("SELECT id, namn FROM anvandare")}
+
+
+def _j(x):
+    return json.dumps(x, ensure_ascii=False)
+
+
+def handling_historik(conn, hid, namn=None):
+    """Vem som har gjort vad med handlingen, senast först. Bara fältnamn, aldrig värden."""
+    namn = namn or _namn(conn)
+    ut = []
+    for r in conn.execute("SELECT ts, aktor_typ, aktor_id, kanal, atgard, efter FROM audit_logg WHERE tabell = 'handling' "
+                          "AND rad_id = ? AND atgard != 'READ' ORDER BY id DESC LIMIT 12", (str(hid),)):
+        try:
+            falt = sorted(json.loads(r["efter"] or "{}"))
+        except (ValueError, TypeError):
+            falt = []
+        vem = namn.get(str(r["aktor_id"])) or {"AI": "AI:n", "SYSTEM": "systemet"}.get(r["aktor_typ"], r["aktor_typ"])
+        ut.append({"nar": r["ts"], "vem": vem, "atgard": r["atgard"], "kanal": r["kanal"], "falt": falt})
+    return ut
+
+
+def sidans_sammanhang(conn, sida):
+    """Det som finns i diariet om sidans handling, begäran eller ärende: kommentarer, beslut och historik.
+    Aldrig filinnehåll och aldrig vem som har begärt något."""
+    vag = sida.split("?")[0]
+    namn = _namn(conn)
+    ut = ""
+    m = re.fullmatch(r"/handlingar/(\d+)", vag)
+    if m:
+        hist = handling_historik(conn, int(m.group(1)), namn)
+        if hist:
+            ut += f"\nHandlingens historik (senast först, bara fältnamn): {_j(hist)}"
+    m = re.fullmatch(r"/begaran/(\d+)", vag)
+    if m:
+        bid = int(m.group(1))
+        b = conn.execute("SELECT b.id, a.typ, b.kanal AS kom_in_via, b.status, b.mottagen_at, b.tidsmal_at, "
+                         "b.expedierad_at, a.arende_nr, "
+                         "b.tilldelad_id, b.arende_id FROM begaran b LEFT JOIN arende a ON a.id = b.arende_id "
+                         "WHERE b.id = ?", (bid,)).fetchone()
+        if b:
+            d = {k: b[k] for k in b.keys() if k not in ("tilldelad_id", "arende_id")}
+            d["ansvarig"] = namn.get(str(b["tilldelad_id"])) or "ingen"
+            d["handlingar"] = [dict(r) for r in conn.execute(
+                "SELECT bh.handling_id, h.beskrivning, bh.status, bh.lagrum, bh.kalla AS foreslagen_av, bh.skal, bh.motivering "
+                "FROM begaran_handling bh JOIN handling h ON h.id = bh.handling_id WHERE bh.begaran_id = ?", (bid,))]
+            d["kommentarer"] = [{"nar": r["skapad_at"], "vem": namn.get(str(r["anvandare_id"]), "okänd"), "text": r["text"],
+                                 "tilldelade": namn.get(str(r["tilldelad_id"])) if r["tilldelad_id"] else None}
+                                for r in conn.execute("SELECT * FROM (SELECT * FROM begaran_kommentar WHERE begaran_id = ? "
+                                                      "ORDER BY id DESC LIMIT 10) ORDER BY id", (bid,))]
+            d["beslut"] = [dict(r) for r in conn.execute(
+                "SELECT typ, omfattning, lagrum, motivering, beslutsfattare, beslutat_at FROM beslut WHERE arende_id = ? "
+                "ORDER BY id", (b["arende_id"],))] if b["arende_id"] else []
+            ut += (f"\nUppgifter om begäran (inte vad som begärs, och aldrig vem som begär): {_j(d)}. "
+                   f"Pröva och besluta görs på sidan /beslut#b{bid}.")
+    m = re.fullmatch(r"/arenden/(\d+)", vag)
+    if m:
+        a = conn.execute("SELECT id, arende_nr, rubrik, typ, process_kod, status, oppnad_at, avslutad_at FROM arende "
+                         "WHERE id = ?", (int(m.group(1)),)).fetchone()
+        if a:
+            d = dict(a)
+            d["handlingar"] = [{"id": r["id"], "datum": r["datum"], "beskrivning": r["beskrivning"],
+                                "granskad": bool(r["granskad_av"])} for r in conn.execute(
+                "SELECT id, COALESCE(inkom_at, NULLIF(upprattad_at, '')) AS datum, beskrivning, granskad_av FROM handling "
+                "WHERE arende_id = ? AND gallrad_at IS NULL ORDER BY id LIMIT 30", (a["id"],))]
+            d["beslut"] = [dict(r) for r in conn.execute(
+                "SELECT typ, omfattning, lagrum, beslutsfattare, beslutat_at FROM beslut WHERE arende_id = ? ORDER BY id",
+                (a["id"],))]
+            ut += f"\nUppgifter om ärendet: {_j(d)}"
+    return ut
 
 
 SIDOR = [
