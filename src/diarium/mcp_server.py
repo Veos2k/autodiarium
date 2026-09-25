@@ -15,7 +15,8 @@ from .db import connect
 from .service import (
     inkorg_lista, handling_hamta, klassa, sok, arende_sok,
     arende_skapa, handling_koppla, arende_avsluta,
-    begaran_skapa, begaran_foresla, maskning_foresla,
+    begaran_skapa, begaran_foresla, begaran_vantande, begaran_ai_klar,
+    maskning_foresla,
     utkast_skapa, rattelse_foresla, gallra, notifiera,
     gallring_foresla, stockholm_now, klassa_kontrollera,
     tagg_lista, tagg_satt, tagg_foresla, prejudikat_sok
@@ -387,6 +388,37 @@ def tool_begaran_foresla(begaran_id: int, provning: list) -> dict:
         args = {"begaran_id": begaran_id, "provning": provning}
         _audit(conn, "begaran_foresla", args, "AI")
         begaran_foresla(conn, begaran_id, provning, aktor=("AI", "AI"))
+        return {"begaran_id": begaran_id}
+    finally:
+        conn.close()
+
+
+
+@mcp.tool(name="begaran_vantande")
+def tool_begaran_vantande() -> list:
+    """Listar begäran som väntar på AI-förslag."""
+    _check_rate()
+    conn = connect(_get_db_path())  # auth done in AuthMiddleware
+    try:
+        _audit(conn, "begaran_vantande", {}, "AI")
+        return begaran_vantande(conn)
+    finally:
+        conn.close()
+
+
+@mcp.tool(name="begaran_ai_klar")
+def tool_begaran_ai_klar(begaran_id: int, sokord: list = None, fel: str = None) -> dict:
+    """Markera att AI:n gått igenom begäran."""
+    _check_rate()
+    conn = connect(_get_db_path())  # auth done in AuthMiddleware
+    try:
+        args = {"begaran_id": begaran_id}
+        if sokord:
+            args["sokord"] = sokord
+        if fel:
+            args["fel"] = fel
+        _audit(conn, "begaran_ai_klar", args, "AI")
+        begaran_ai_klar(conn, begaran_id, sokord=sokord, fel=fel, aktor=("AI", "AI"))
         return {"begaran_id": begaran_id}
     finally:
         conn.close()

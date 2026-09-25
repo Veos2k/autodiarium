@@ -258,7 +258,8 @@ def test_mcp_tool_names():
     expected = {
         "inkorg_lista", "handling_hamta", "handling_klassa", "sok",
         "arende_sok", "arende_skapa", "handling_koppla", "arende_avsluta",
-        "begaran_skapa", "begaran_foresla", "maskning_foresla",
+        "begaran_skapa", "begaran_foresla", "begaran_vantande", "begaran_ai_klar",
+        "maskning_foresla",
         "utkast_skapa", "rattelse_foresla", "gallring_foresla", "notifiera",
         "mall_sok", "mall_hamta", "prejudikat_sok", "klassa_kontrollera",
         "tagg_lista", "tagg_satt", "tagg_foresla", "uppdrag_hamta", "wiki_sok"
@@ -420,7 +421,7 @@ def test_prejudikat_sok_bara_granskade(db):
 def test_mcp_tool_count():
     """MCP-servern ska ha rätt antal verktyg."""
     tools = mcp._tool_manager._tools
-    assert len(tools) >= 22  # 15 original + 7 nya (mall_sok, mall_hamta, prejudikat_sok, klassa_kontrollera, tagg_lista, tagg_satt, tagg_foresla)
+    assert len(tools) >= 24  # 15 original + 7 nya + 2 begäran-AI (begaran_vantande, begaran_ai_klar)
 
 
 def test_forbidden_tools():

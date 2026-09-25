@@ -96,7 +96,10 @@ CREATE TABLE IF NOT EXISTS begaran (
     lamnad_at TEXT,
     kontroll_notering TEXT,
     sokord TEXT,
-    kommentar TEXT
+    kommentar TEXT,
+    ai_forslag_at TEXT,
+    ai_sokord TEXT,
+    ai_fel TEXT
 );
 
 CREATE TABLE IF NOT EXISTS beslut (
@@ -281,7 +284,8 @@ def init_db(conn):
     beg_cols = [r[1] for r in conn.execute("PRAGMA table_info(begaran)")]
     if beg_cols:
         for col in ("kalla_handling_id INTEGER", "sokande TEXT", "lamnad_at TEXT",
-                    "kontroll_notering TEXT", "sokord TEXT", "kommentar TEXT"):
+                    "kontroll_notering TEXT", "sokord TEXT", "kommentar TEXT",
+                    "ai_forslag_at TEXT", "ai_sokord TEXT", "ai_fel TEXT"):
             if col.split()[0] not in beg_cols:
                 conn.execute(f"ALTER TABLE begaran ADD COLUMN {col}")
     bh_cols = [r[1] for r in conn.execute("PRAGMA table_info(begaran_handling)")]

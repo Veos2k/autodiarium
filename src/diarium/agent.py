@@ -1,4 +1,5 @@
 """Agent loop: connects to MCP server, classifies inkorg."""
+import logging
 import os
 import json
 import time
@@ -103,10 +104,242 @@ async def ask_llm(prompt, system_prompt=None, schema=None):
         return json.loads(content)
 
 
+
+BEGARAN_SYSTEM = """Du hjälper en registrator att hitta handlingar som svarar på en begäran om allmän handling.
+Sök efter de handlingar som begäran avser. Fråga aldrig vem som begär eller varför (29 kap. 16 c § skollagen).
+Du föreslår. En människa beslutar."""
+
+
+async def begaran_forslag_once(call_tool, llm):
+    """Gå igenom begäran som väntar och ge AI-förslag."""
+    from .katalog import LAGRUM
+    
+    vantande = await call_tool("begaran_vantande", {})
+    if not isinstance(vantande, list):
+        return
+    
+    for b in vantande:
+        bid = b["id"]
+        text = b["text"] or b["begaran_text"] or ""
+        fran = b.get("fran", "")
+        bakgrund = b.get("bakgrund", [])
+        kandidater = list(b.get("kandidater", []))
+        
+        try:
+            # a. Sökord från LLM
+            sok_schema = {
+                "type": "object",
+                "properties": {
+                    "sokord": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "maxItems": 5
+                    }
+                },
+                "required": ["sokord"]
+            }
+            
+            bakgrund_text = ""
+            if bakgrund:
+                for i, bg in enumerate(bakgrund):
+                    bakgrund_text += f"{i+1}. {bg.get('beskrivning', '')} ({bg.get('datum', '')})\n"
+            
+            sok_prompt = f"""Begäran: {text}
+Från: {fran}
+Tidigare kontakt:
+{bakgrund_text}
+
+Ge korta sökord som hittar de handlingar som begärs."""
+            
+            sok_sv = await llm(sok_prompt, BEGARAN_SYSTEM, sok_schema)
+            sokord = sok_sv.get("sokord", [])
+            
+            # b. Sök med varje sökord
+            for term in sokord:
+                try:
+                    traffar = await call_tool("sok", {"fraga": term})
+                    if isinstance(traffar, list):
+                        for t in traffar:
+                            if t.get("id") not in {k["id"] for k in kandidater} and t.get("id") != b.get("kalla_handling_id"):
+                                kandidater.append({
+                                    "id": t["id"],
+                                    "beskrivning": t.get("beskrivning", ""),
+                                    "datum": t.get("inkom_at", ""),
+                                    "sekretess_lagrum": t.get("sekretess_lagrum", []),
+                                })
+                except Exception:
+                    pass  # Ignorera sökfel
+            
+            if not kandidater:
+                # Inga kandidater – markera klar med sökord
+                await call_tool("begaran_ai_klar", {"begaran_id": bid, "sokord": sokord})
+                continue
+            
+            # c. LLM väljer bland kandidaterna
+            # Bygg val-schema med enum av kandidat-id
+            kandidate_ids = [k["id"] for k in kandidater]
+            lagrum_keys = sorted(LAGRUM.keys())
+            
+            val_item = {
+                "type": "object",
+                "properties": {
+                    "handling_id": {"type": "integer", "enum": kandidate_ids},
+                    "status": {"enum": ["OFFENTLIG", "DELVIS", "SEKRETESS"]},
+                    "lagrum": {"type": "string", "enum": [""] + lagrum_keys},
+                    "skal": {"type": "string"},
+                    "motivering": {"type": "string"}
+                },
+                "required": ["handling_id", "status", "lagrum", "skal", "motivering"]
+            }
+            
+            val_schema = {
+                "type": "object",
+                "properties": {
+                    "val": {
+                        "type": "array",
+                        "items": val_item
+                    }
+                },
+                "required": ["val"]
+            }
+            
+            # Numrerad lista av kandidater
+            kand_text = ""
+            for i, k in enumerate(kandidater):
+                mark = ", ".join(k.get("sekretess_lagrum") or []) or "ingen"
+                kand_text += f"{i+1}. [{k['id']}] {k.get('beskrivning', '')} ({k.get('datum', '')}). Sekretessmarkering: {mark}\n"
+            lagrum_text = "\n".join(f"- {n}: {v.get('skyddar', '')} (skaderekvisit: {v.get('skaderekvit', '')})"
+                                    for n, v in sorted(LAGRUM.items()))
+            
+            val_prompt = f"""Begäran: {text}
+
+Kandidat-handlingar:
+{kand_text}
+
+Lagrum som går att välja:
+{lagrum_text}
+
+Välj bara de handlingar som begäran gäller. För varje val: handling_id (id ur listan), status (OFFENTLIG/DELVIS/SEKRETESS), lagrum (tomt om offentlig), skal (varför den passar), motivering (varför inte helt offentlig).
+Utgå från handlingens sekretessmarkering när den finns. Välj det lagrum som passar verksamheten (skola, förskola, fritidshem, elevhälsa)."""
+            
+            val_sv = await llm(val_prompt, BEGARAN_SYSTEM, val_schema)
+            val = val_sv.get("val", [])
+            
+            # Kasta påhittade handling_id som inte finns bland kandidaterna
+            valid_ids = set(kandidate_ids)
+            val = [v for v in val if v.get("handling_id") in valid_ids]
+            
+            # Omvandla tom lagrum till None, rensa för OFFENTLIG
+            provning = []
+            delvis_entries = []
+            for v in val:
+                lagrum = v.get("lagrum", "")
+                if lagrum == "":
+                    lagrum = None
+                entry = {
+                    "handling_id": v["handling_id"],
+                    "status": v["status"],
+                    "lagrum": lagrum,
+                    "skal": v.get("skal", ""),
+                    "motivering": v.get("motivering", ""),
+                }
+                if v["status"] == "OFFENTLIG":
+                    entry = {
+                        "handling_id": v["handling_id"],
+                        "status": "OFFENTLIG",
+                        "skal": v.get("skal", ""),
+                    }
+                provning.append(entry)
+                if v["status"] == "DELVIS":
+                    delvis_entries.append((v["handling_id"], lagrum))
+            
+            # d. För DELVIS: föreslå maskning
+            for hid, lagrum in delvis_entries:
+                if not lagrum:
+                    continue  # Utan lagrum kan ingen maskning föreslås.
+                try:
+                    h = await call_tool("handling_hamta", {"id": hid})
+                    filer = h.get("filer", [])
+                    for f in filer:
+                        if f.get("mime") == "application/pdf" and f.get("extraherad_text"):
+                            doc_text = f["extraherad_text"][:8000]
+                            
+                            rutor_schema = {
+                                "type": "object",
+                                "properties": {
+                                    "rutor": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "object",
+                                            "properties": {
+                                                "text": {"type": "string"},
+                                                "lagrum": {"type": "string", "enum": [lagrum]}
+                                            },
+                                            "required": ["text", "lagrum"]
+                                        }
+                                    }
+                                },
+                                "required": ["rutor"]
+                            }
+                            
+                            rutor_prompt = f"""Dokumentet:
+{doc_text}
+
+Lagrum: {lagrum}
+
+Hitta exakta texter som ska maskeras (namn, personuppgifter). Ge bara exakta citat från dokumentet."""
+                            
+                            rutor_sv = await llm(rutor_prompt, BEGARAN_SYSTEM, rutor_schema)
+                            rutor = rutor_sv.get("rutor", [])
+                            
+                            # En ruta i taget
+                            for ruta in rutor:
+                                t = ruta.get("text", "").strip()
+                                if not t:
+                                    continue
+                                try:
+                                    await call_tool("maskning_foresla", {
+                                        "fil_id": f["id"],
+                                        "rutor": [{"text": t, "lagrum": lagrum}]
+                                    })
+                                except Exception:
+                                    pass  # Text hittades inte – ignorera
+                
+                except Exception:
+                    pass
+            
+            # Spara förslagen
+            if provning:
+                await call_tool("begaran_foresla", {"begaran_id": bid, "provning": provning})
+            
+            # e. Markera klar
+            await call_tool("begaran_ai_klar", {"begaran_id": bid, "sokord": sokord})
+            
+        except Exception as e:
+            # f. Felhantering
+            logging.getLogger(__name__).exception("AI-förslag för begäran %s misslyckades", bid)
+            try:
+                await call_tool("begaran_ai_klar", {
+                    "begaran_id": bid,
+                    "fel": f"{type(e).__name__}: {e}"[:500]
+                })
+            except Exception:
+                pass
+            try:
+                await call_tool("notifiera", {
+                    "roll": "ADMIN",
+                    "handling_id": b.get("kalla_handling_id", 0) or 0,
+                    "skal": "begaran_forslag_misslyckades"
+                })
+            except Exception:
+                pass
+            continue
+
 async def process_inkorg_once(token, llm_func=None):
     """Process all items in inkorg once."""
     mcp_url = os.environ.get("MCP_SERVER_URL", "http://127.0.0.1:8765/mcp")
 
+    riktig_modell = llm_func is None
     if llm_func is None:
         llm_func = ask_llm
 
@@ -330,6 +563,18 @@ async def process_inkorg_once(token, llm_func=None):
                         print(f"begaran_skapa error: {e}")
 
                 print(f"Classified handling {handling_id}")
+
+            # Begäran: AI-förslag på handlingar (bara med den riktiga modellen; testerna anropar steget själva).
+            if riktig_modell:
+                async def call_tool(namn, args):
+                    result = await session.call_tool(namn, args)
+                    if result.isError:
+                        raise RuntimeError(f"Verktyget {namn} misslyckades: {result.content}")
+                    delar = [json.loads(c.text) for c in result.content]
+                    return delar[0] if len(delar) == 1 and isinstance(delar[0], list) else (delar[0] if isinstance(delar[0], dict) else delar)
+                
+                await begaran_forslag_once(call_tool, ask_llm)
+            # Annars (test) görs begäran-steg utanpå.
 
 
 async def main():

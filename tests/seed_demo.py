@@ -152,6 +152,8 @@ def seed(katalog):
         {"handling_id": ids[14], "status": "OFFENTLIG"},
     ])
     s.begaran_lamna(conn, b1)
+    s.begaran_ai_klar(conn, b1, sokord=["styrelseprotokoll januari", "kvalitetsrapport"])
+    s.begaran_ai_klar(conn, 2, sokord=[])
     # Karin Svensson begär utredningen om sin dotter. Begäran kommer som ett vanligt mejl; AI:n sammanfattar det.
     karin = ingest(conn, store, _eml(20, HANDLINGAR[0][0], "Utredningen om Elsa",
                    "Hej!\n\nJag begär att få ta del av utredningen om min dotter Elsa i 4B. Det gäller utredningen "
@@ -169,6 +171,7 @@ def seed(katalog):
          "motivering": "Elevens namn och uppgifter om andra elever kan skada eleven eller närstående om de lämnas ut."},
     ])
     s.begaran_lamna(conn, b3)
+    s.begaran_ai_klar(conn, b3, sokord=["utredning kränkande behandling 4B", "Elsa"])
 
     utredning = conn.execute("SELECT id FROM fil WHERE ursprungsnamn = 'dokument_1.pdf'").fetchone()[0]
     s.maskning_foresla(conn, utredning, [{"text": "Elsa Svensson", "lagrum": "OSL 23:2 st.2"}], store=store)

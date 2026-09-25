@@ -992,6 +992,166 @@ def begaran_foresla(conn, begaran_id, provning, aktor=("AI", None),
              aktor_id=aktor[1], modell=modell, manual_version=manual_version)
 
 
+
+def begaran_vantande(conn):
+    """List begäran som väntar på AI-förslag: status NY och AI har inte gått igenom ännu."""
+    rows = conn.execute("""
+        SELECT b.id, b.kanal, b.begaran_text, b.kalla_handling_id, b.sokande_kontakt,
+               a.typ
+        FROM begaran b
+        JOIN arende a ON a.id = b.arende_id
+        WHERE b.status = 'NY' AND b.ai_forslag_at IS NULL
+        ORDER BY b.id
+    """).fetchall()
+    
+    import re as regex
+    results = []
+    for b in rows:
+        bid = b[0]
+        
+        # Bestäm text: hela kalla handlingen eller begäranstexten
+        kalla_id = b[3]
+        if kalla_id:
+            from .intake import handling_text
+            text = handling_text(conn, kalla_id)[:6000]
+            if not text:
+                text = b[2] or ""
+        else:
+            text = b[2] or ""
+        
+        # Bestäm "fran": avsändare till kalla handlingen
+        fran = ""
+        if kalla_id:
+            h = conn.execute("SELECT avsandare FROM handling WHERE id = ?", (kalla_id,)).fetchone()
+            if h:
+                fran = h[0] or ""
+        if not fran and b[4]:
+            fran = b[4]
+        
+        # Extrahera e-postadress ur fran
+        addr = ""
+        m = regex.search(r'[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}', fran)
+        if m:
+            addr = m.group(0)
+        
+        # Bakgrund: andra handlingar med samma avsändare/mottagare
+        bakgrund = []
+        if addr:
+            bakgrund = conn.execute("""
+                SELECT h.id, h.beskrivning, 
+                       COALESCE(NULLIF(h.upprattad_at,''), h.inkom_at) AS datum,
+                       h.arende_id
+                FROM handling h
+                WHERE h.id != ?
+                  AND h.gallrad_at IS NULL
+                  AND (h.avsandare LIKE ? OR h.mottagare LIKE ?)
+                ORDER BY h.id
+                LIMIT 20
+            """, (kalla_id or 0, f"%{addr}%", f"%{addr}%")).fetchall()
+        
+        # Kandidater: bakgrund + andra handlingar i samma ärenden som bakgrunden
+        kandidat_ids = set()
+        kandidat_ids.add(kalla_id or 0)  # exkludera kalla handlingen
+        kandidat_rows = []
+        
+        for bg in bakgrund:
+            kandidat_ids.add(bg[0])
+            kandidat_rows.append({
+                "id": bg[0],
+                "beskrivning": bg[1],
+                "datum": bg[2],
+            })
+        
+        # Hämta ärenden som bakgrunden hör till, sedan alla handlingar i dem
+        if bakgrund:
+            bg_ids = [bg[0] for bg in bakgrund]
+            arende_ids = set()
+            for hid in bg_ids:
+                row = conn.execute("SELECT arende_id FROM handling WHERE id = ?", (hid,)).fetchone()
+                if row and row[0]:
+                    arende_ids.add(row[0])
+            
+            if arende_ids:
+                placeholders = ",".join("?" * len(arende_ids))
+                same_arende = conn.execute(f"""
+                    SELECT h.id, h.beskrivning, 
+                           COALESCE(NULLIF(h.upprattad_at,''), h.inkom_at) AS datum
+                    FROM handling h
+                    WHERE h.arende_id IN ({placeholders})
+                      AND h.gallrad_at IS NULL
+                      AND h.allman_status != 'EJ_ALLMAN'
+                      AND h.id != ?
+                """, tuple(arende_ids) + (kalla_id or 0,)).fetchall()
+                for h in same_arende:
+                    if h[0] not in kandidat_ids:
+                        kandidat_ids.add(h[0])
+                        kandidat_rows.append({
+                            "id": h[0],
+                            "beskrivning": h[1],
+                            "datum": h[2],
+                        })
+        
+        # Lägg till sekretess_lagrum och arende_id för varje kandidat
+        kandidater = []
+        for c in kandidat_rows:
+            h = conn.execute("""
+                SELECT h.sekretess_lagrum, h.arende_id, h.gallrad_at, h.allman_status
+                FROM handling h WHERE h.id = ?
+            """, (c["id"],)).fetchone()
+            if not h or h[2] is not None or h[3] == "EJ_ALLMAN":
+                continue
+            lagrum = h[0]
+            try:
+                lagrum = json.loads(lagrum) if lagrum else []
+            except (json.JSONDecodeError, TypeError):
+                lagrum = []
+            c["sekretess_lagrum"] = lagrum
+            c["arende_id"] = h[1]
+            kandidater.append(c)
+        
+        results.append({
+            "id": bid,
+            "typ": b[5],
+            "kanal": b[1],
+            "begaran_text": b[2] or "",
+            "kalla_handling_id": kalla_id,
+            "text": text,
+            "fran": fran,
+            "bakgrund": [dict(r) for r in bakgrund],
+            "kandidater": kandidater,
+        })
+    
+    return results
+
+
+def begaran_ai_klar(conn, begaran_id, sokord=None, fel=None, aktor=("AI", None)):
+    """Markera att AI:n gått igenom begäran. Spara sökord och ev. felmeddelande."""
+    row = conn.execute("SELECT status FROM begaran WHERE id = ?", (begaran_id,)).fetchone()
+    if not row:
+        raise LookupError(f"Begäran {begaran_id} finns inte.")
+    
+    if sokord is not None:
+        # Max 10 sökord, max 100 tecken per ord
+        sokord = sokord[:10]
+        sokord = [str(s)[:100] for s in sokord]
+    
+    if fel is not None:
+        fel = str(fel)[:500]
+    
+    with conn:
+        conn.execute("""
+            UPDATE begaran SET ai_forslag_at = ?, ai_sokord = ?, ai_fel = ?
+            WHERE id = ?
+        """, (stockholm_now().isoformat(),
+              json.dumps(sokord, ensure_ascii=False) if sokord is not None else None,
+              fel,
+              begaran_id))
+        
+        logg(conn, aktor[0], "UPDATE", "begaran", begaran_id,
+             efter=json.dumps({"ai_klar": True, "sokord": sokord, "fel": fel}),
+             aktor_id=aktor[1])
+
+
 def maskning_foresla(conn, fil_id, rutor, aktor=("AI", None),
                     modell=None, manual_version=None, store=None):
     """Lägg in maskningsförslag. Status alltid FORSLAG.
