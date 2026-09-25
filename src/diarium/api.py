@@ -484,6 +484,74 @@ async def handling_spara(request: Request, id: int):
         conn.close()
 
 
+def _via_chatten(conn, form, user, tabell, rad_id):
+    """Personen klickade Ja i chatten. Loggas som en egen rad: gjort av personen, via chatten."""
+    if str(form.get("via", "")) == "chatten":
+        from .db import logg
+        logg(conn, "ANVANDARE", "VIA_CHATT", tabell, rad_id, aktor_id=str(user["id"]))
+        conn.commit()
+
+
+def _rubrik_fel(e):
+    text = str(e)
+    if "personnummer" in text:
+        return "Rubriken får inte innehålla personnummer."
+    if "e-post" in text:
+        return "Rubriken får inte innehålla e-postadresser."
+    if "80" in text:
+        return "Rubriken får vara högst 80 tecken."
+    return "Skriv en kort rubrik utan personuppgifter."
+
+
+@app.post("/api/arenden")
+async def arende_ny(request: Request):
+    """Skapa ett ärende. handling_id: koppla handlingen till det nya ärendet."""
+    user = require_role(request, "ADMIN")
+    form = await request.form()
+    rubrik = " ".join(str(form.get("rubrik", "")).split())
+    if not rubrik:
+        raise HTTPException(400, "Skriv en rubrik för ärendet.")
+    hid = str(form.get("handling_id", "")).strip()
+    conn = get_db()
+    try:
+        if hid and (not hid.isdigit() or not conn.execute(
+                "SELECT 1 FROM handling WHERE id = ? AND gallrad_at IS NULL", (int(hid),)).fetchone()):
+            raise HTTPException(400, "Handlingen finns inte.")
+        try:
+            aid = arende_skapa(conn, rubrik, aktor=("ANVANDARE", str(user["id"])))
+        except ValueError as e:
+            raise HTTPException(400, _rubrik_fel(e))
+        if hid:
+            handling_koppla(conn, int(hid), aid, aktor=("ANVANDARE", str(user["id"])))
+        _via_chatten(conn, form, user, "arende", aid)
+        nr = conn.execute("SELECT arende_nr FROM arende WHERE id = ?", (aid,)).fetchone()[0]
+        return JSONResponse({"id": aid, "arende_nr": nr}, headers={"HX-Redirect": f"/arenden/{aid}"})
+    finally:
+        conn.close()
+
+
+@app.post("/api/handlingar/{id}/arende")
+async def handling_till_arende(request: Request, id: int):
+    """Koppla en handling till ett befintligt ärende (ärendenummer, till exempel 2027-0003)."""
+    user = require_role(request, "ADMIN")
+    form = await request.form()
+    nr = str(form.get("arende_nr", "")).strip()
+    conn = get_db()
+    try:
+        if not conn.execute("SELECT 1 FROM handling WHERE id = ? AND gallrad_at IS NULL", (id,)).fetchone():
+            raise HTTPException(404, "Handlingen finns inte.")
+        a = conn.execute("SELECT id, status FROM arende WHERE arende_nr = ?", (nr,)).fetchone()
+        if not a:
+            raise HTTPException(400, f"Det finns inget ärende med numret {nr or '(tomt)'}. Skriv till exempel 2027-0003.")
+        if a["status"] == "AVSLUTAD":
+            raise HTTPException(409, "Ärendet är avslutat. Välj ett öppet ärende.")
+        handling_koppla(conn, id, a["id"], aktor=("ANVANDARE", str(user["id"])))
+        _via_chatten(conn, form, user, "handling", id)
+        return JSONResponse({"arende_id": a["id"]}, headers={"HX-Redirect": f"/handlingar/{id}"})
+    finally:
+        conn.close()
+
+
 @app.post("/api/begaran")
 async def begaran_endpoint(request: Request):
     """Registrera en begäran per telefon eller besök."""
@@ -1414,25 +1482,36 @@ async def chat_post(request: Request):
     try:
         from .chatt import svara
         try:
-            svar_text, verktygsanrop, lista, andrat = await svara(conn, user, fraga, historik, sida=form.get("sida"))
+            svar_text, verktygsanrop, effekt = await svara(conn, user, fraga, historik, sida=form.get("sida"))
         except httpx.HTTPError:
             raise HTTPException(503, "AI-handläggaren svarar inte just nu. Försök igen senare eller läs i hjälpen.")
 
         # Logga metadata (inte fråga/svar)
         from .db import logg
         logg(conn, "ANVANDARE", "CHATT", aktor_id=str(user["id"]),
-             efter=json.dumps({"verktygsanrop": verktygsanrop, "visade_lista": bool(lista), "andrade": andrat}))
+             efter=json.dumps({"verktygsanrop": verktygsanrop, "visade_lista": bool(effekt["visa"]),
+                               "andrade": effekt["ladda_om"], "fragor": len(effekt["bekrafta"])}))
         conn.commit()
 
-        # Rendera svar. Träfflistan visas på sidan, inte i chatten (data-visa läses av app.js).
+        # Rendera svar. Chatten visar sidor och listor på sidan, inte i chatten (data-visa läses av app.js).
+        # Frågor med Ja och Nej: inget görs förrän personen klickar Ja. Då skickas formuläret till den vanliga
+        # funktionen, med personens egna rättigheter.
         from html import escape
         from .ui import render_markdown
         html = render_markdown(svar_text, bara_interna_lankar=True)
+        for b in effekt["bekrafta"]:
+            falt = "".join(f'<input type="hidden" name="{escape(k)}" value="{escape(str(v))}">'
+                           for k, v in b["falt"].items())
+            html += (f'<form class="chatt-bekrafta" method="post" action="{escape(b["action"])}">{falt}'
+                     '<input type="hidden" name="via" value="chatten">'
+                     f'<p>{escape(b["fraga"])}</p><button type="submit">Ja</button> '
+                     '<button type="button" class="sekundar chatt-nej">Nej</button></form>')
         visa = ""
-        if lista:
-            html += f'<p class="chatt-lista"><a href="{escape(lista)}">Visa träfflistan</a></p>'
-            visa = f' data-visa="{escape(lista)}"'
-        elif andrat:
+        if effekt["visa"]:
+            text = "Visa träfflistan" if effekt["visa"].startswith("/sok?") else "Öppna sidan"
+            html += f'<p class="chatt-lista"><a href="{escape(effekt["visa"])}">{text}</a></p>'
+            visa = f' data-visa="{escape(effekt["visa"])}"'
+        elif effekt["ladda_om"]:
             visa = ' data-ladda-om="1"'
         return Response(
             f'<div class="chatt-svar-inre"{visa}><p class="ai-markering">AI-svar – kontrollera källan</p>' + html + '</div>',

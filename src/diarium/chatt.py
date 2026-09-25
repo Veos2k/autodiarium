@@ -81,7 +81,52 @@ def verktyg_for(roll):
                 }
             }
         })
+    bas.append({
+        "type": "function",
+        "function": {
+            "name": "visa_sida",
+            "description": ("Öppna en sida i Diariet åt personen, till exempel /handlingar/14, /arenden/3, "
+                            "/begaran/2, /begaran, /beslut eller /. Använd bara länkar som du har fått av verktygen."),
+            "parameters": {"type": "object", "properties": {"lank": {"type": "string"}}, "required": ["lank"]},
+        }
+    })
     if roll == "ADMIN":
+        bas.append({
+            "type": "function",
+            "function": {
+                "name": "skapa_arende",
+                "description": ("Föreslå ett nytt ärende. Personen får frågan Ja eller Nej i chatten. Står personen "
+                                "på en handling, kopplas handlingen till ärendet."),
+                "parameters": {"type": "object", "properties": {
+                    "rubrik": {"type": "string", "description": "Kort rubrik, högst 80 tecken, utan personuppgifter"}},
+                    "required": ["rubrik"]},
+            }
+        })
+        bas.append({
+            "type": "function",
+            "function": {
+                "name": "koppla_till_arende",
+                "description": ("Föreslå att handlingen som personen tittar på kopplas till ett ärende. "
+                                "Personen får frågan Ja eller Nej i chatten."),
+                "parameters": {"type": "object", "properties": {
+                    "arende_nr": {"type": "string", "description": "Ärendenummer, till exempel 2027-0003"}},
+                    "required": ["arende_nr"]},
+            }
+        })
+        bas.append({
+            "type": "function",
+            "function": {
+                "name": "registrera_begaran",
+                "description": ("Föreslå att en begäran som kom per telefon eller besök registreras. "
+                                "Personen får frågan Ja eller Nej i chatten."),
+                "parameters": {"type": "object", "properties": {
+                    "text": {"type": "string", "description": "Vad personen begär, kort. Aldrig vem den sökande är."},
+                    "kanal": {"type": "string", "enum": ["TELEFON", "BESOK"]},
+                    "typ": {"type": "string", "enum": ["TF", "GDPR"],
+                            "description": "TF = allmän handling, GDPR = egna personuppgifter"}},
+                    "required": ["text", "kanal", "typ"]},
+            }
+        })
         bas.append({
             "type": "function",
             "function": {
@@ -137,8 +182,8 @@ async def anropa_llm(messages, tools):
 async def svara(conn, user, fraga, historik, sida=None):
     """Svara på en fråga med verktygsloop. Max 5 verktygsrundor.
 
-    Returnerar (svarstext, antal verktygsanrop, lista, andrat). lista är söksidan som ska visas, eller None.
-    andrat är True om chatten har ändrat något, så att sidan laddas om.
+    Returnerar (svarstext, antal verktygsanrop, effekt). effekt: visa = sidan som ska visas (eller None),
+    ladda_om = chatten har ändrat något, bekrafta = frågor med Ja och Nej som personen ska svara på.
     """
     roll = user["roll"]
     tillatna = {t["function"]["name"] for t in verktyg_for(roll)}
@@ -153,7 +198,7 @@ async def svara(conn, user, fraga, historik, sida=None):
             uppg = handling_text(conn, int(m.group(1)))
             if uppg:
                 messages[0]["content"] += f"\nUppgifter i diariet: {uppg}"
-    lista, andrat = None, False
+    effekt = {"visa": None, "ladda_om": False, "bekrafta": []}
     
     # Historik: max 10 senaste user/assistant-meddelanden
     if isinstance(historik, list):
@@ -172,7 +217,7 @@ async def svara(conn, user, fraga, historik, sida=None):
         
         # Om modellen inte vill anropa verktyg
         if not svar.get("tool_calls"):
-            return svar.get("content") or "", verktygsanrop, lista, andrat
+            return svar.get("content") or "", verktygsanrop, effekt
 
         messages.append({"role": "assistant", "content": svar.get("content"), "tool_calls": svar["tool_calls"]})
         for tc in svar["tool_calls"]:
@@ -193,17 +238,29 @@ async def svara(conn, user, fraga, historik, sida=None):
                 verktygsanrop += 1
                 if namn == "andra_handling":
                     res = andra_handling(conn, user, sida, args)
-                    andrat = andrat or bool(res.get("andrat"))
+                    effekt["ladda_om"] = effekt["ladda_om"] or bool(res.get("andrat"))
+                    result = json.dumps(res, ensure_ascii=False)
+                elif namn in ("skapa_arende", "koppla_till_arende", "registrera_begaran"):
+                    res, fraga_ = bekrafta(conn, user, sida, namn, args)
+                    if fraga_:
+                        res = {"vantar_pa_svar": True, "fragan_som_visas": fraga_["fraga"],
+                               "obs": "Allt i frågan görs med ett enda Ja. Inget är gjort ännu."}
+                    if fraga_ and len(effekt["bekrafta"]) < 3:
+                        effekt["bekrafta"].append(fraga_)
+                    result = json.dumps(res, ensure_ascii=False)
+                elif namn == "visa_sida":
+                    res, lank = visa_sida(args.get("lank"))
+                    effekt["visa"] = lank or effekt["visa"]
                     result = json.dumps(res, ensure_ascii=False)
                 else:
                     result = run_verktyg(conn, namn, args)
                 if namn == "sok" and '"lista"' in result:
-                    lista = sok_lank(args)[1]
+                    effekt["visa"] = sok_lank(args)[1]
             
             messages.append({"role": "tool", "tool_call_id": tc["id"], "content": result})
     
     # För många verktygsanrop – ge upp
-    return f"Jag vet inte – fråga {kontaktperson(conn)}.", verktygsanrop, lista, andrat
+    return f"Jag vet inte – fråga {kontaktperson(conn)}.", verktygsanrop, effekt
 
 
 def run_verktyg(conn, namn, args):
@@ -260,6 +317,66 @@ def sok_lank(args):
         if args.get(k) in tillatna:
             p[k] = args[k]
     return p, "/sok?" + urlencode({k: v for k, v in p.items() if v})
+
+
+def _sidans_handling(sida):
+    from urllib.parse import urlsplit
+    m = re.fullmatch(r"/handlingar/(\d+)", urlsplit(sida).path) if isinstance(sida, str) else None
+    return int(m.group(1)) if m else None
+
+
+def bekrafta(conn, user, sida, namn, args):
+    """Bygg en fråga med Ja och Nej. Inget görs förrän personen klickar Ja; då körs den vanliga funktionen.
+
+    Returnerar (svar till modellen, bekräftelse eller None). Bekräftelsen: {action, falt, fraga}.
+    """
+    if user.get("roll") != "ADMIN":
+        return {"fel": "verktyget är inte tillåtet"}, None
+    hid = _sidans_handling(sida)
+    if namn == "skapa_arende":
+        rubrik = " ".join(str(args.get("rubrik") or "").split())
+        if not rubrik:
+            return {"fel": "Skriv en rubrik."}, None
+        fel = service.validate_beskrivning(rubrik)
+        if fel:
+            return {"fel": "Rubriken går inte: " + "; ".join(fel)}, None
+        falt = {"rubrik": rubrik}
+        fraga = f"Vill du skapa ärendet ”{rubrik}”"
+        if hid:
+            falt["handling_id"] = hid
+            fraga += f" och koppla handling {hid} till det"
+        return {"vantar_pa_svar": True}, {"action": "/api/arenden", "falt": falt, "fraga": fraga + "?"}
+    if namn == "koppla_till_arende":
+        if not hid:
+            return {"fel": "Öppna handlingen först. Du kan bara koppla den handling som personen tittar på."}, None
+        nr = str(args.get("arende_nr") or "").strip()
+        a = conn.execute("SELECT arende_nr, rubrik, status FROM arende WHERE arende_nr = ?", (nr,)).fetchone()
+        if not a:
+            return {"fel": f"Det finns inget ärende med numret {nr}."}, None
+        if a["status"] == "AVSLUTAD":
+            return {"fel": "Ärendet är avslutat."}, None
+        return {"vantar_pa_svar": True}, {"action": f"/api/handlingar/{hid}/arende", "falt": {"arende_nr": nr},
+                                          "fraga": f"Vill du koppla handling {hid} till ärende {nr} – {a['rubrik']}?"}
+    if namn == "registrera_begaran":
+        text = " ".join(str(args.get("text") or "").split())[:2000]
+        kanal = args.get("kanal") if args.get("kanal") in ("TELEFON", "BESOK") else None
+        typ = args.get("typ") if args.get("typ") in ("TF", "GDPR") else None
+        if not text or not kanal or not typ:
+            return {"fel": "Ange vad som begärs, om det kom per telefon eller besök, och om det gäller "
+                           "allmän handling (TF) eller egna personuppgifter (GDPR)."}, None
+        vad = {"TF": "allmän handling", "GDPR": "egna personuppgifter"}[typ]
+        hur = {"TELEFON": "telefon", "BESOK": "besök"}[kanal]
+        return {"vantar_pa_svar": True}, {"action": "/api/begaran", "falt": {"text": text, "kanal": kanal, "typ": typ},
+                                          "fraga": f"Vill du registrera en begäran om {vad} ({hur}): ”{text}”? "
+                                                   "Tidsmålet börjar räknas nu."}
+    return {"fel": "okänt verktyg"}, None
+
+
+def visa_sida(sida_lank):
+    lank = str(sida_lank or "").strip()
+    if not sida_text(lank):
+        return {"fel": "Den sidan finns inte. Använd en länk som du har fått av verktygen."}, None
+    return {"visas": lank}, lank
 
 
 CHATT_FALT = ("beskrivning", "datum", "avsandare", "mottagare", "process_kod")

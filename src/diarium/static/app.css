@@ -176,6 +176,9 @@ main h2[id], main h3[id] { scroll-margin-top: 5rem; }
 #chatt-form { display: grid; gap: .4rem; }
 #chatt-form textarea { width: 100%; resize: vertical; }
 .chatt-knappar { display: flex; gap: .5rem; flex-wrap: wrap; }
+.chatt-bekrafta { background: var(--surface-2); border-radius: var(--radie); padding: .6rem .75rem; margin: .5rem 0; }
+.chatt-bekrafta p { margin: 0 0 .5rem; font-weight: 600; }
+.chatt-klar { font-style: italic; color: var(--muted); }
 main.container { padding-bottom: 5rem; }
 @media print { .chatt { display: none; } }
 

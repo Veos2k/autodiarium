@@ -70,9 +70,29 @@
 {% endif %}
 </section>
 
+{% if arende or (user.roll == "ADMIN" and not handling.gallrad_at) %}
+<h3 id="arende">Ärende</h3>
 {% if arende %}
-<h3>Ärende</h3>
 <p><a href="/arenden/{{ arende.id }}">{{ arende.arende_nr }} – {{ arende.rubrik }}</a></p>
+{% else %}
+<p>Handlingen hör inte till något ärende.</p>
+{% endif %}
+{% if user.roll == "ADMIN" and not handling.gallrad_at %}
+<details class="starta-begaran">
+<summary>{% if arende %}Flytta till ett annat ärende{% else %}Koppla till ett ärende{% endif %}</summary>
+<form hx-post="/api/handlingar/{{ handling.id }}/arende" hx-disabled-elt="button" data-kraver-inmatning>
+    <label for="arende-nr">Ärendenummer</label>
+    <input id="arende-nr" name="arende_nr" required pattern="[0-9]{4}-[0-9]{4}" placeholder="Till exempel 2027-0003" autocomplete="off">
+    <button type="submit">Koppla till ärendet</button>
+</form>
+<form hx-post="/api/arenden" hx-disabled-elt="button">
+    <input type="hidden" name="handling_id" value="{{ handling.id }}">
+    <label for="arende-rubrik">Eller skapa ett nytt ärende. Rubrik (högst 80 tecken, inga personuppgifter)</label>
+    <input id="arende-rubrik" name="rubrik" required maxlength="80" value="{{ handling.beskrivning or '' }}">
+    <button type="submit" class="sekundar">Skapa ärende och koppla handlingen</button>
+</form>
+</details>
+{% endif %}
 {% endif %}
 
 {% if begaranden or user.roll == "ADMIN" %}

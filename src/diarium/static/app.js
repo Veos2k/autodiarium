@@ -105,6 +105,7 @@ document.body.addEventListener('htmx:afterRequest', e => {
             const d = document.createElement('div');
             d.className = t.roll === 'user' ? 'chatt-fraga' : 'chatt-svar';
             if (t.roll === 'user') d.textContent = t.text; else d.innerHTML = t.html;
+            d.dataset.i = logg.children.length;
             logg.append(d);
         }
         logg.scrollTop = logg.scrollHeight;
@@ -142,7 +143,7 @@ document.body.addEventListener('htmx:afterRequest', e => {
             visa();
             // Chatten visar träffarna i sidans lista, inte i chatten. Chatten öppnas igen på den nya sidan.
             const dit = tmp.querySelector('[data-visa]')?.dataset.visa;
-            if (dit && dit.startsWith('/sok?') && dit !== location.pathname + location.search) {
+            if (dit && dit.startsWith('/') && !dit.startsWith('//') && dit !== location.pathname + location.search) {
                 sessionStorage.setItem(KEY + '-oppen', '1');
                 location.assign(dit);
                 return;
@@ -159,6 +160,43 @@ document.body.addEventListener('htmx:afterRequest', e => {
             logg.append(p);
         }
         klar();
+    });
+    // Frågor med Ja och Nej från chatten. Inget görs förrän personen klickar Ja.
+    const spara = (svar, text) => {
+        const div = svar.closest('.chatt-svar'), hist = las(), t = hist[+div.dataset.i];
+        const p = document.createElement('p'); p.className = 'chatt-klar'; p.textContent = text;
+        svar.replaceWith(p);
+        if (t) { t.html = div.innerHTML; sessionStorage.setItem(KEY, JSON.stringify(hist)); }
+    };
+    logg.addEventListener('click', e => {
+        const nej = e.target.closest('.chatt-nej');
+        if (nej) spara(nej.closest('form'), 'Du svarade nej. Inget har ändrats.');
+    });
+    logg.addEventListener('submit', async e => {
+        const f = e.target.closest('form.chatt-bekrafta');
+        if (!f) return;
+        e.preventDefault();
+        f.querySelectorAll('button').forEach(b => { b.disabled = true; });
+        const m = document.cookie.match(/(?:^|; )csrf=([^;]+)/);
+        try {
+            const r = await fetch(f.getAttribute('action'), {method: 'POST', body: new FormData(f),
+                headers: Object.assign({'HX-Request': 'true'}, m ? {'X-CSRF': m[1]} : {})});
+            if (!r.ok) {
+                let d = 'Något gick fel (' + r.status + ').';
+                try { d = (await r.json()).detail || d; } catch (_) {}
+                throw new Error(d);
+            }
+            const dit = r.headers.get('HX-Redirect');
+            spara(f, 'Klart. Du svarade ja.');
+            sessionStorage.setItem(KEY + '-oppen', '1');
+            if (dit && dit.startsWith('/') && !dit.startsWith('//')) location.assign(dit); else location.reload();
+        } catch (err) {
+            f.querySelectorAll('button').forEach(b => { b.disabled = false; });
+            const p = document.createElement('p');
+            p.className = 'fel'; p.setAttribute('role', 'alert');
+            p.textContent = err instanceof TypeError ? 'Ingen kontakt med servern. Försök igen.' : err.message;
+            f.append(p);
+        }
     });
     form.fraga.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } });
     document.getElementById('chatt-rensa').addEventListener('click', () => { sessionStorage.removeItem(KEY); visa(); });

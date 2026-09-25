@@ -70,7 +70,9 @@ def test_verktyg_per_roll(roll, ska_ha_sok):
     assert ("sok" in namn) is ska_ha_sok
     assert not namn & SKRIVVERKTYG, "chatten får inte ha agentens skrivverktyg"
     assert ("andra_handling" in namn) is (roll == "ADMIN"), "bara registratorn ändrar uppgifter i diariet"
-    assert namn <= {"wiki_sok", "hjalp_sok", "mall_sok", "sok", "andra_handling"}
+    skriv = {"andra_handling", "skapa_arende", "koppla_till_arende", "registrera_begaran"}
+    assert (namn & skriv == skriv) is (roll == "ADMIN") and (not namn & skriv or roll == "ADMIN")
+    assert namn <= {"wiki_sok", "hjalp_sok", "mall_sok", "sok", "visa_sida"} | skriv
     for t in chatt.verktyg_for(roll):
         assert t["type"] == "function" and t["function"]["parameters"]["type"] == "object"
 
@@ -236,7 +238,7 @@ def test_ingen_chattext_sparas_bara_metadata_loggas(env, monkeypatch):
     finally:
         c.close()
     assert len(rad) == 1 and rad[0][0]
-    assert json.loads(rad[0][1]) == {"verktygsanrop": 1, "visade_lista": False, "andrade": False}
+    assert json.loads(rad[0][1]) == {"verktygsanrop": 1, "visade_lista": False, "andrade": False, "fragor": 0}
 
 
 def test_csrf_och_inloggning_kravs(env, monkeypatch):
@@ -387,3 +389,117 @@ def test_chatten_far_felet_om_andringen_inte_gar(env, monkeypatch):
     r = _chatta_pa(client, "Gör beskrivningen lång", "/handlingar/1")
     assert r.status_code == 200
     assert "högst 80 tecken" in json.loads(modell.verktygssvar()[0])["fel"]
+
+
+# --- steg 3.3: ärenden, begäran och sidor via chatten. Ja eller Nej innan något händer. -----------
+
+def _rakna(db, sql, *p):
+    c = sqlite3.connect(db)
+    try:
+        return c.execute(sql, p).fetchone()[0]
+    finally:
+        c.close()
+
+
+def _klicka_ja(client, svar_html):
+    """Gör som webbläsaren när personen klickar Ja: skicka formuläret i chatten."""
+    form = BeautifulSoup(svar_html, "html.parser").select_one("form.chatt-bekrafta")
+    assert form, "chatten ska fråga Ja eller Nej"
+    data = {i["name"]: i["value"] for i in form.select("input[type=hidden]")}
+    assert data.get("via") == "chatten"
+    return client.post(form["action"], data=data, follow_redirects=False,
+                       headers={"X-CSRF": client.cookies.get("csrf"), "HX-Request": "true"})
+
+
+def test_chatten_skapar_arende_forst_nar_personen_klickar_ja(env, monkeypatch):
+    client, db = env
+    logga_in(client, "ADMIN")
+    hid = _rakna(db, "SELECT MIN(id) FROM handling WHERE gallrad_at IS NULL")
+    fore = _rakna(db, "SELECT COUNT(*) FROM arende")
+    modell = FalskModell(anrop("skapa_arende", rubrik="Läromedel 2027"), svar("Vill du skapa ärendet?"))
+    monkeypatch.setattr(chatt, "anropa_llm", modell)
+    r = _chatta_pa(client, "Skapa ett ärende för läromedel", f"/handlingar/{hid}")
+    assert r.status_code == 200
+    assert _rakna(db, "SELECT COUNT(*) FROM arende") == fore, "inget får hända innan personen klickar Ja"
+    form = BeautifulSoup(r.text, "html.parser").select_one("form.chatt-bekrafta")
+    assert "Läromedel 2027" in form.get_text() and form.select_one("button.chatt-nej")
+    ja = _klicka_ja(client, r.text)
+    assert ja.status_code == 200, ja.text
+    aid = ja.json()["id"]
+    assert ja.headers["HX-Redirect"] == f"/arenden/{aid}"
+    assert _rakna(db, "SELECT arende_id FROM handling WHERE id = ?", hid) == aid
+    admin = _rakna(db, "SELECT id FROM anvandare WHERE roll = 'ADMIN' ORDER BY id LIMIT 1")
+    assert _rakna(db, "SELECT COUNT(*) FROM audit_logg WHERE atgard = 'VIA_CHATT' AND tabell = 'arende' "
+                      "AND rad_id = ? AND aktor_id = ?", str(aid), str(admin)) == 1
+
+
+def test_chatten_kopplar_handling_till_befintligt_arende(env, monkeypatch):
+    client, db = env
+    logga_in(client, "ADMIN")
+    nr = client.post("/api/arenden", data={"rubrik": "Styrelsen 2027"},
+                     headers={"X-CSRF": client.cookies.get("csrf")}).json()["arende_nr"]
+    hid = _rakna(db, "SELECT MAX(id) FROM handling WHERE gallrad_at IS NULL")
+    for sida, arende_nr, ok in (("/", nr, False), (f"/handlingar/{hid}", "1999-9999", False),
+                                (f"/handlingar/{hid}", nr, True)):
+        modell = FalskModell(anrop("koppla_till_arende", arende_nr=arende_nr), svar("Ok."))
+        monkeypatch.setattr(chatt, "anropa_llm", modell)
+        r = _chatta_pa(client, "Koppla till styrelseärendet", sida)
+        har_fraga = bool(BeautifulSoup(r.text, "html.parser").select_one("form.chatt-bekrafta"))
+        assert har_fraga is ok, (sida, arende_nr, modell.verktygssvar())
+    assert _klicka_ja(client, r.text).status_code == 200
+    assert _rakna(db, "SELECT a.arende_nr FROM handling h JOIN arende a ON a.id = h.arende_id WHERE h.id = ?", hid) == nr
+
+
+def test_chatten_registrerar_begaran_forst_efter_ja(env, monkeypatch):
+    client, db = env
+    logga_in(client, "ADMIN")
+    fore = _rakna(db, "SELECT COUNT(*) FROM begaran")
+    modell = FalskModell(anrop("registrera_begaran", text="Styrelseprotokollen från januari", kanal="TELEFON", typ="TF"),
+                         svar("Vill du registrera begäran?"))
+    monkeypatch.setattr(chatt, "anropa_llm", modell)
+    r = _chatta_pa(client, "Någon ringde och ville ha styrelseprotokollen från januari", "/")
+    assert "Tidsmålet börjar räknas nu" in r.text
+    assert _rakna(db, "SELECT COUNT(*) FROM begaran") == fore
+    ja = _klicka_ja(client, r.text)
+    assert ja.status_code == 200, ja.text
+    assert _rakna(db, "SELECT COUNT(*) FROM begaran") == fore + 1
+    assert _rakna(db, "SELECT kanal FROM begaran ORDER BY id DESC LIMIT 1") == "TELEFON"
+
+
+def test_beslutsfattaren_far_inte_skapa_via_chatten(env, monkeypatch):
+    client, db = env
+    logga_in(client, "BESLUTSFATTARE")
+    modell = FalskModell(anrop("skapa_arende", rubrik="Test"), anrop("registrera_begaran", text="x", kanal="TELEFON",
+                                                                     typ="TF"), svar("Ok."))
+    monkeypatch.setattr(chatt, "anropa_llm", modell)
+    r = _chatta_pa(client, "Skapa", "/")
+    assert not BeautifulSoup(r.text, "html.parser").select_one("form.chatt-bekrafta")
+    assert all("inte tillåtet" in t for t in modell.verktygssvar())
+    assert client.post("/api/arenden", data={"rubrik": "Test"},
+                       headers={"X-CSRF": client.cookies.get("csrf")}).status_code == 403
+
+
+def test_chatten_oppnar_bara_sidor_i_diariet(env, monkeypatch):
+    client, _ = env
+    logga_in(client, "ADMIN")
+    for lank, ok in (("/handlingar/1", True), ("/beslut", True), ("https://evil.example/", False),
+                     ("//evil.example/", False), ("/api/arenden", False), ("javascript:alert(1)", False)):
+        modell = FalskModell(anrop("visa_sida", lank=lank), svar("Ok."))
+        monkeypatch.setattr(chatt, "anropa_llm", modell)
+        el = BeautifulSoup(_chatta_pa(client, "Öppna", "/").text, "html.parser").select_one("[data-visa]")
+        assert (el is not None and el["data-visa"] == lank) is ok, lank
+
+
+def test_registratorn_kopplar_handling_pa_sidan(env):
+    client, db = env
+    logga_in(client, "ADMIN")
+    h = {"X-CSRF": client.cookies.get("csrf")}
+    hid = _rakna(db, "SELECT MIN(id) FROM handling WHERE gallrad_at IS NULL")
+    sida = BeautifulSoup(client.get(f"/handlingar/{hid}", headers={"Accept": "text/html"}).text, "html.parser")
+    assert sida.select_one(f"form[hx-post='/api/handlingar/{hid}/arende'] input[name=arende_nr]")
+    assert sida.select_one("form[hx-post='/api/arenden'] input[name=rubrik]")
+    ny = client.post("/api/arenden", data={"rubrik": "Ekonomi 2027"}, headers=h).json()
+    assert client.post(f"/api/handlingar/{hid}/arende", data={"arende_nr": ny["arende_nr"]}, headers=h).status_code == 200
+    assert _rakna(db, "SELECT arende_id FROM handling WHERE id = ?", hid) == ny["id"]
+    assert client.post(f"/api/handlingar/{hid}/arende", data={"arende_nr": "nej"}, headers=h).status_code == 400
+    assert client.post("/api/arenden", data={"rubrik": "Elev 20100101-1234"}, headers=h).status_code == 400
