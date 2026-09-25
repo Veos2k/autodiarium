@@ -327,3 +327,29 @@ details.ny-kod form { display: grid; gap: .35rem; margin-top: .4rem; min-width: 
 .tabellram { overflow-x: auto; margin: .5rem 0 1rem; }
 .tabellram > table { margin: 0; }
 table.traffar th, table.traffar td { padding-left: .6rem; padding-right: .6rem; }
+
+/* Begäran: steg, formulär i tabellrader, utfällbara delar */
+ol.steg { list-style: none; display: flex; flex-wrap: wrap; gap: .4rem; padding: 0; margin: 0 0 1rem; counter-reset: steg; }
+ol.steg li { counter-increment: steg; padding: .35rem .8rem; border: 1px solid var(--border); border-radius: 999px;
+    color: var(--muted); background: var(--surface); font-size: .9rem; }
+ol.steg li::before { content: counter(steg) ". "; }
+ol.steg li.klar { color: var(--text); border-color: var(--border-strong); }
+ol.steg li.klar::before { content: "✓ "; }
+ol.steg li.aktiv { background: var(--primary); color: var(--on-primary); border-color: var(--primary); font-weight: 600; }
+form.inline { display: inline; margin: 0; }
+form.inline button { padding: .3rem .7rem; font-size: .875rem; }
+details.sokande, details.starta-begaran { margin-top: 1rem; }
+details.sokande > summary, details.starta-begaran > summary, details.ny-begaran > summary { cursor: pointer; font-weight: 600; color: var(--primary); }
+details.ny-begaran[open] > summary { margin-bottom: .75rem; }
+details.ny-begaran > summary { font-size: 1.1rem; }
+small.utdrag { color: var(--muted); }
+
+/* Beslut: egna maskningsrutor */
+figure.ritbar { cursor: crosshair; touch-action: none; user-select: none; }
+.maskruta.ritad { border: 2px dashed var(--danger, #b91c1c); background: color-mix(in srgb, var(--danger, #b91c1c) 20%, transparent); }
+.maskruta.egen { outline: 2px solid var(--primary); }
+.maskning-verktyg { margin-top: 1rem; }
+.maskning-verktyg form.maska-text { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: end; }
+.maskning-verktyg form.maska-text .form-row { margin: 0; }
+ol.rutlista li { margin: .25rem 0; }
+.rita-form:not([hidden]) { border: 1px solid var(--border-strong); border-radius: var(--radie); padding: .75rem; margin-top: .5rem; }

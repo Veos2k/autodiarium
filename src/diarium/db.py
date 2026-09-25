@@ -84,13 +84,19 @@ CREATE TABLE IF NOT EXISTS begaran (
     mottagen_at TEXT NOT NULL,
     kanal TEXT,
     begaran_text TEXT,
+    kalla_handling_id INTEGER,
+    sokande TEXT,
     sokande_kontakt TEXT,
     onskad_form TEXT,
     tidsmal_at TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'NY',
     expedierad_at TEXT,
     avgift_kr REAL,
-    identitet_verifierad INTEGER DEFAULT 0
+    identitet_verifierad INTEGER DEFAULT 0,
+    lamnad_at TEXT,
+    kontroll_notering TEXT,
+    sokord TEXT,
+    kommentar TEXT
 );
 
 CREATE TABLE IF NOT EXISTS beslut (
@@ -208,6 +214,10 @@ CREATE TABLE IF NOT EXISTS begaran_handling (
     status TEXT NOT NULL DEFAULT 'OFFENTLIG',
     lagrum TEXT,
     motivering TEXT,
+    kalla TEXT NOT NULL DEFAULT 'AI',
+    skal TEXT,
+    tillagd_av TEXT,
+    tillagd_at TEXT,
     PRIMARY KEY (begaran_id, handling_id)
 );
 
@@ -267,6 +277,18 @@ def init_db(conn):
     cols = [r[1] for r in conn.execute("PRAGMA table_info(tagg)")]
     if cols and "slug" not in cols:
         conn.execute("ALTER TABLE tagg ADD COLUMN slug TEXT")
+    # Äldre databaser saknar nya begäran-kolumner.
+    beg_cols = [r[1] for r in conn.execute("PRAGMA table_info(begaran)")]
+    if beg_cols:
+        for col in ("kalla_handling_id INTEGER", "sokande TEXT", "lamnad_at TEXT",
+                    "kontroll_notering TEXT", "sokord TEXT", "kommentar TEXT"):
+            if col.split()[0] not in beg_cols:
+                conn.execute(f"ALTER TABLE begaran ADD COLUMN {col}")
+    bh_cols = [r[1] for r in conn.execute("PRAGMA table_info(begaran_handling)")]
+    if bh_cols:
+        for col in ("kalla TEXT NOT NULL DEFAULT 'AI'", "skal TEXT", "tillagd_av TEXT", "tillagd_at TEXT"):
+            if col.split()[0] not in bh_cols:
+                conn.execute(f"ALTER TABLE begaran_handling ADD COLUMN {col}")
     conn.executescript(SCHEMA)
     # FTS v2: dokumentets text följer med även efter klassning (äldre versioner tappade den).
     v = conn.execute("SELECT varde FROM installning WHERE nyckel = 'fts_version'").fetchone()

@@ -75,6 +75,38 @@
 <p><a href="/arenden/{{ arende.id }}">{{ arende.arende_nr }} – {{ arende.rubrik }}</a></p>
 {% endif %}
 
+{% if begaranden or user.roll == "ADMIN" %}
+<h3 id="begaran">Begäran</h3>
+{% if begaranden %}
+<ul class="lista">{% for b in begaranden %}<li><a href="/begaran/{{ b.id }}">{{ b.arende_nr or ("Begäran " ~ b.id) }}</a>: {% if b.ar_kalla %}den här handlingen är själva begäran{% else %}handlingen är med bland de begärda{% endif %}. <small>{{ begaran_status.get(b.status, b.status) }}</small></li>{% endfor %}</ul>
+{% endif %}
+{% if user.roll == "ADMIN" and not handling.gallrad_at %}
+<details class="starta-begaran">
+<summary>Starta begäran från den här handlingen</summary>
+<p><small>Använd det här om handlingen är en begäran om allmän handling eller ett registerutdrag, och AI:n inte har sett det. Handlingen visas i sin helhet på begäransidan.</small></p>
+<form hx-post="/api/begaran" hx-disabled-elt="button">
+    <input type="hidden" name="kalla_handling_id" value="{{ handling.id }}">
+    <div class="form-row">
+        <label for="sb-typ">Typ</label>
+        <select id="sb-typ" name="typ">
+            <option value="TF">Allmän handling (tryckfrihetsförordningen)</option>
+            <option value="GDPR">Registerutdrag (dataskyddsförordningen)</option>
+        </select>
+    </div>
+    <div class="form-row">
+        <label for="sb-kanal">Hur kom begäran in?</label>
+        <select id="sb-kanal" name="kanal">
+            {% for k, t in [("MEJL", "E-post"), ("BREV", "Brev"), ("BESOK", "Besök"), ("TELEFON", "Telefon")] %}
+            <option value="{{ k }}"{% if k == ("MEJL" if ar_epost else "BREV") %} selected{% endif %}>{{ t }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <button type="submit">Starta begäran</button>
+</form>
+</details>
+{% endif %}
+{% endif %}
+
 <h3>Filer</h3>
 <ul>
 {% for file in files %}

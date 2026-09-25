@@ -133,7 +133,8 @@ def test_beslutsvyn_visar_begaran_med_handlingar(env):
     logga_in(client, "BESLUTSFATTARE")
     soup = BeautifulSoup(sida(client, "/beslut"), "html.parser")
     kort = soup.select(".begaran")
-    assert len(kort) >= 3, "begäran med status Ny och Förslag klart ska visas"
+    assert len(kort) >= 2, "begäran som registratorn har lämnat ska visas"
+    assert not soup.find(string=lambda s: s and "registerutdrag" in s), "begäran som inte är lämnad ska inte visas"
     t = text(str(soup))
     assert "Protokoll – styrelsemöte januari" in t and "Utredning – kränkande behandling – åk 4B" in t
     assert "AI-utkast" in t, "R15: AI:ns bedömning märks AI-utkast"

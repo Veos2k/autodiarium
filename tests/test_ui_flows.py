@@ -148,8 +148,11 @@ def test_alla_hx_post_fungerar_for_ratt_roll(env):
         for sida_url in ("/", "/sok", "/beslut"):
             sida = client.get(sida_url, follow_redirects=False).text
             for el in hx_element(sida):
+                if el.has_attr("data-fylls-av-js"):
+                    continue  # en ritad maskningsruta: koordinaterna kommer från musen
                 r = htmx_post(client, sida, el, kod=KOD[roll][1])
-                assert r.status_code < 400 or r.status_code == 409, (roll, sida_url, el["hx-post"], r.status_code, r.text[:200])
+                ok = r.status_code < 400 or r.status_code == 409 or (r.status_code == 400 and el.has_attr("data-kraver-inmatning"))
+                assert ok, (roll, sida_url, el["hx-post"], r.status_code, r.text[:200])
 
 
 def test_revisor_ser_inget_handlingsinnehall(env):

@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Begäran - Diarium{% endblock %}
+{% block heading %}Begäran om handlingar{% endblock %}
+{% macro tabell(rader, id_, rubrik) -%}
+<div class="tabellram"><table id="{{ id_ }}">
+    <caption class="visually-hidden">{{ rubrik }}</caption>
+    <thead><tr><th scope="col">Ärende</th><th scope="col">Vad som begärs</th><th scope="col">Kom in</th><th scope="col">Tidsmål</th><th scope="col">Läge</th><th scope="col">Handlingar</th></tr></thead>
+    <tbody>
+    {% for b in rader %}
+    <tr class="{{ b.tidsmal_klass }}">
+        <td class="nowrap"><a href="/begaran/{{ b.id }}">{{ b.arende_nr or ("Begäran " ~ b.id) }}</a><br><small>{{ b.typ }}</small></td>
+        <td>{{ (b.begaran_text or "")[:140] }}{% if (b.begaran_text or "")|length > 140 %} …{% endif %}
+            {%- if b.sokande or b.kalla_avsandare %}<br><small>{{ b.sokande or (b.kalla_avsandare | kort_adress) }}</small>{% endif %}</td>
+        <td class="nowrap">{{ (b.mottagen_at | datum).split(" ")[0] }}<br><small>{{ b.kanal_text }}</small></td>
+        <td class="nowrap">{% if b.kod == "EXPEDIERAD" %}Klar {{ (b.expedierad_at | datum).split(" ")[0] }}{% else %}{{ b.tidsmal_at | datum }}<br><span class="status">{{ b.tidsmal_text }}</span>{% endif %}</td>
+        <td>{{ b.status }}</td>
+        <td>{{ b.antal }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+</table></div>
+{%- endmacro %}
+{% block content %}
+{% if user.roll == "ADMIN" %}
+<details class="kort ny-begaran" id="ny"{% if not oppna %} open{% endif %}>
+<summary>Registrera en ny begäran</summary>
+<p>För en begäran som kommer per telefon, vid besök eller med brev. Kom begäran med e-post eller brev som redan finns i diariet? Öppna den handlingen och välj <strong>Starta begäran</strong> där, så följer brevet med.</p>
+<p>Fråga inte vem personen är eller varför hen vill ha handlingarna (29 kap. 16 c § skollagen).</p>
+<form hx-post="/api/begaran" hx-disabled-elt="button">
+    <div class="form-row">
+        <label for="ny-begaran-text">Vad begärs?</label>
+        <textarea id="ny-begaran-text" name="text" rows="3" required placeholder="Till exempel: protokollen från styrelsens möten i januari"></textarea>
+    </div>
+    <div class="form-row">
+        <label for="ny-begaran-kanal">Hur kom begäran in?</label>
+        <select id="ny-begaran-kanal" name="kanal">
+            <option value="TELEFON">Telefon</option>
+            <option value="BESOK">Besök</option>
+            <option value="BREV">Brev</option>
+            <option value="MEJL">E-post</option>
+        </select>
+    </div>
+    <div class="form-row">
+        <label for="ny-begaran-typ">Typ</label>
+        <select id="ny-begaran-typ" name="typ">
+            <option value="TF">Allmän handling (tryckfrihetsförordningen)</option>
+            <option value="GDPR">Registerutdrag (dataskyddsförordningen)</option>
+        </select>
+    </div>
+    <div class="form-row">
+        <label for="ny-begaran-kontakt">Kontakt för svaret (frivilligt)</label>
+        <input type="text" id="ny-begaran-kontakt" name="kontakt" maxlength="200" placeholder="E-post, telefon eller adress, om personen vill lämna det">
+    </div>
+    <button type="submit">Registrera och börja samla handlingar</button>
+</form>
+</details>
+{% endif %}
+
+<h2>Pågående ({{ oppna | length }})</h2>
+{% if oppna %}{{ tabell(oppna, "begaran-oppna", "Pågående begäran") }}{% else %}<p>Inga pågående begäran.</p>{% endif %}
+
+<h2>Klara</h2>
+{% if klara %}{{ tabell(klara, "begaran-klara", "Klara begäran") }}{% else %}<p>Inga klara begäran ännu.</p>{% endif %}
+{% endblock %}

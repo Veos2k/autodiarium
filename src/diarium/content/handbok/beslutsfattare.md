@@ -28,10 +28,15 @@ Du får fråga efter sökandens identitet eller syfte bara om det behövs för a
 ## Maskning i Beslut-vyn
 
 ![Beslut-vyn med en begäran, AI:ns bedömning och en föreslagen maskningsruta på sidan](/static/hjalp/bf_beslut.png)
-1. Öppna **Beslut**. Du ser begäran, handlingarna och AI-stödets maskningsförslag.
-2. Varje förslag visar sida och lagrum. Ta bort förslag som inte behövs. Ett förslag är inte ett beslut.
-3. Varje maskerad ruta måste ha ett lagrum. Utan lagrum kan du inte fatta beslut.
-4. Kontrollera den maskerade versionen: texten under maskningen ska vara borta, inte bara överstruken.
+1. Öppna **Beslut**. Här finns bara begäran som registratorn har lämnat till dig. Överst ser du hela begäran, vad registratorn har sökt på och var mer hen har letat. Klicka på ärendenumret för att se begäransidan med bakgrunden.
+2. Under varje handling ser du AI-stödets bedömning och maskningsförslag. Ett förslag är inte ett beslut.
+3. **Ta bort** en ruta som inte behövs i listan **Maskningsrutor**.
+4. **Lägg till rutor** på två sätt:
+   - Skriv en text, till exempel ett namn, och välj lagrum. Systemet lägger en ruta överallt där texten finns i handlingen.
+   - Rita en ruta: håll ned musknappen på sidan och dra. Välj lagrum och klicka **Spara rutan**. Använd det för skannade sidor, där texten inte går att söka.
+5. Varje ruta måste ha ett lagrum. Utan lagrum kan du inte fatta beslut.
+6. Kontrollera den maskerade versionen: texten under maskningen ska vara borta, inte bara överstruken.
+7. Saknas en handling, eller är något med som inte ska vara det? Öppna begäransidan och klicka **Skicka tillbaka till registratorn**. Skriv vad som behöver göras.
 
 ## Checklistan
 

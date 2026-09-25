@@ -176,7 +176,7 @@ def test_begaran_foresla_krav(db):
 
     # Status ska vara FORSLAG_KLART
     row = db.execute("SELECT status FROM begaran WHERE id = ?", (bid,)).fetchone()
-    assert row["status"] == "FORSLAG_KLART"
+    assert row["status"] == "NY"
 
 
 def test_maskning_foresla_krav(db):

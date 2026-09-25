@@ -151,11 +151,24 @@ def seed(katalog):
         {"handling_id": ids[12], "status": "OFFENTLIG"},
         {"handling_id": ids[14], "status": "OFFENTLIG"},
     ])
-    b3, _ = s.begaran_skapa(conn, text="Jag begär att få ta del av utredningen om min dotter.", kanal="MEJL", typ="TF")
+    s.begaran_lamna(conn, b1)
+    # Karin Svensson begär utredningen om sin dotter. Begäran kommer som ett vanligt mejl; AI:n sammanfattar det.
+    karin = ingest(conn, store, _eml(20, HANDLINGAR[0][0], "Utredningen om Elsa",
+                   "Hej!\n\nJag begär att få ta del av utredningen om min dotter Elsa i 4B. Det gäller utredningen "
+                   "som skolan gjorde efter min anmälan i februari om att hon blev knuffad på rasterna.\n\n"
+                   "Skicka den gärna med e-post.\n\nVänliga hälsningar\nKarin Svensson"),
+                   "mejl_karin.eml", "application/eml")
+    s.klassa(conn, karin, "inkommen_handling", "ALLMAN", "9.9", "INKOMMEN", "", HANDLINGAR[0][0],
+             "arkiv@skolan.example", "Begäran om allmän handling – utredning kränkande behandling – åk 4B",
+             ["OSL 23:2 st.2"], ["avsandare", "beskrivning"], "Demo", aktor=("AI", None))
+    s.tagg_satt(conn, karin, ["begaran-om-allman-handling", "vardnadshavare", "svar-kravs", "via-e-post"])
+    b3, _ = s.begaran_skapa(conn, kalla_handling_id=karin, text="Begär att få ta del av utredningen om min dotter.", kanal="MEJL",
+                            typ="TF", aktor=("AI", None))
     s.begaran_foresla(conn, b3, [
         {"handling_id": ids[13], "status": "DELVIS", "lagrum": "OSL 23:2 st.2",
          "motivering": "Elevens namn och uppgifter om andra elever kan skada eleven eller närstående om de lämnas ut."},
     ])
+    s.begaran_lamna(conn, b3)
 
     utredning = conn.execute("SELECT id FROM fil WHERE ursprungsnamn = 'dokument_1.pdf'").fetchone()[0]
     s.maskning_foresla(conn, utredning, [{"text": "Elsa Svensson", "lagrum": "OSL 23:2 st.2"}], store=store)

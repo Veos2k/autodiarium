@@ -183,6 +183,73 @@ def kort_adress(v):
 jinja_env.filters["kort_adress"] = kort_adress
 
 
+BEGARAN_STATUS = {"NY": "Registratorn samlar handlingar", "FORSLAG_KLART": "Hos beslutsfattaren",
+                  "BESLUTAD": "Beslutad – ska skickas", "EXPEDIERAD": "Klar"}
+BEGARAN_STEG = {"NY": 2, "FORSLAG_KLART": 3, "BESLUTAD": 4, "EXPEDIERAD": 5}
+
+
+def begaran_rad(b, now):
+    """Begäran för listor: svenska texter och hur nära tidsmålet den är."""
+    b["kod"] = b["status"]
+    b["status"] = BEGARAN_STATUS.get(b["kod"], KODER.get(b["kod"], b["kod"]))
+    b["kanal_text"] = KODER.get(b.get("kanal"), b.get("kanal") or "")
+    if b.get("typ"):
+        b["typ"] = KODER.get(b["typ"], b["typ"])
+    b["tidsmal_klass"], b["tidsmal_text"] = "", ""
+    if b["kod"] == "EXPEDIERAD":
+        return b
+    try:
+        tidsmal = datetime.fromisoformat(b["tidsmal_at"])
+        mottagen = datetime.fromisoformat(b["mottagen_at"])
+        if tidsmal.tzinfo is None:
+            tidsmal = tidsmal.replace(tzinfo=ZoneInfo("Europe/Stockholm"))
+            mottagen = mottagen.replace(tzinfo=ZoneInfo("Europe/Stockholm"))
+        total = (tidsmal - mottagen).total_seconds()
+        share = (now - mottagen).total_seconds() / total if total > 0 else 1.0
+        if share >= 1.0:
+            b["tidsmal_klass"], b["tidsmal_text"] = "tidsmal-rod", "Försenad"
+        elif share >= 0.5:
+            b["tidsmal_klass"], b["tidsmal_text"] = "tidsmal-gul", "Snart"
+        else:
+            b["tidsmal_klass"], b["tidsmal_text"] = "tidsmal-gron", "I tid"
+    except (TypeError, ValueError):
+        pass
+    return b
+
+
+def epost_adress(v):
+    """Första e-postadressen i en text, i gemener. Används för att hitta andra handlingar från samma person."""
+    m = re.search(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", v or "")
+    return m.group(0).lower() if m else ""
+
+def las_kalla(conn, handling_id, user):
+    """Källhandlingen till en begäran: uppgifter, e-posten avkodad (eller texten) och bilagor. Läsningen loggas."""
+    from .intake import handling_text
+    from .store import Store
+    from .db import logg
+    h = conn.execute("SELECT id, avsandare, mottagare, beskrivning, inkom_at, upprattad_at, "
+                     "sekretess_lagrum FROM handling WHERE id = ?", (handling_id,)).fetchone() if handling_id else None
+    if not h:
+        return None
+    kalla = dict(h)
+    filer = [dict(f) for f in conn.execute(
+        "SELECT id, sha256, mime, ursprungsnamn, roll FROM fil WHERE handling_id = ? ORDER BY id", (h["id"],))]
+    huvud = next((f for f in filer if f["roll"] == "ORIGINAL"), filer[0] if filer else None)
+    kalla["fil"] = huvud
+    kalla["bilagor"] = [f for f in filer if f is not huvud]
+    kalla["epost"] = None
+    kalla["text"] = ""
+    if huvud and (huvud["mime"] in ("application/eml", "message/rfc822")
+                  or (huvud["ursprungsnamn"] or "").lower().endswith(".eml")):
+        kalla["epost"] = las_epost(Store(os.environ.get("DIARIUM_STORE", "obj")).read(huvud["sha256"]))
+    else:
+        kalla["text"] = handling_text(conn, h["id"])[:6000]
+    if huvud:
+        with conn:
+            logg(conn, "ANVANDARE", "READ", "fil", huvud["id"], kanal="WEBB", aktor_id=str(user["id"]))
+    return kalla
+
+
 def bara_namn(v):
     """"Namn <adress>" blir bara namnet, som ren text (för filer). Utan namn: värdet som det är."""
     m = re.fullmatch(r'\s*"?(.*?)"?\s*<([^<>\s]+@[^<>\s]+)>\s*', v or "")
@@ -337,39 +404,9 @@ def register_ui_routes(app):
                 ORDER BY b.tidsmal_at ASC
             """).fetchall()
 
-            # Calculate tidsmal color and text
             from .service import stockholm_now
             now = stockholm_now()
-            for i, b in enumerate(begaraner):
-                b = dict(b)
-                # Map codes to Swedish labels
-                b["status"] = KODER.get(b["status"], b["status"])
-                b["kanal_text"] = KODER.get(b["kanal"], b["kanal"] or "")
-                b["typ"] = KODER.get(b["typ"], b["typ"])
-                begaraner[i] = b
-                try:
-                    tidsmal = datetime.fromisoformat(b["tidsmal_at"])
-                    mottagen = datetime.fromisoformat(b["mottagen_at"])
-                    if tidsmal.tzinfo is None:
-                        from zoneinfo import ZoneInfo
-                        tidsmal = tidsmal.replace(tzinfo=ZoneInfo("Europe/Stockholm"))
-                        mottagen = mottagen.replace(tzinfo=ZoneInfo("Europe/Stockholm"))
-                    # Elapsed share of (mottagen -> tidsmal)
-                    total = (tidsmal - mottagen).total_seconds()
-                    elapsed = (now - mottagen).total_seconds()
-                    share = elapsed / total if total > 0 else 1.0
-                    if share >= 1.0:
-                        b["tidsmal_klass"] = "tidsmal-rod"
-                        b["tidsmal_text"] = "Försenad"
-                    elif share >= 0.5:
-                        b["tidsmal_klass"] = "tidsmal-gul"
-                        b["tidsmal_text"] = "Snart"
-                    else:
-                        b["tidsmal_klass"] = "tidsmal-gron"
-                        b["tidsmal_text"] = "I tid"
-                except (TypeError, ValueError):
-                    b["tidsmal_klass"] = ""
-                    b["tidsmal_text"] = ""
+            begaraner = [begaran_rad(dict(b), now) for b in begaraner]
 
             html = render_template("idag.html", {
                 "active": "idag",
@@ -545,23 +582,11 @@ def register_ui_routes(app):
             if begaran:
                 begaran = dict(begaran)
                 begaran["kod"] = begaran["status"]
-                begaran["status"] = KODER.get(begaran["status"], begaran["status"])
+                begaran["status"] = BEGARAN_STATUS.get(begaran["status"], begaran["status"])
                 begaran["kanal"] = KODER.get(begaran["kanal"], begaran["kanal"])
                 begaran["handlingar"] = [dict(x) for x in conn.execute("""
                     SELECT h.id, h.beskrivning, bh.status, bh.lagrum FROM begaran_handling bh
                     JOIN handling h ON h.id = bh.handling_id WHERE bh.begaran_id = ?""", (begaran["id"],))]
-            sok_q = request.query_params.get("q", "").strip()
-            traffar = []
-            if begaran and begaran["kod"] in ("NY", "FORSLAG_KLART") and user["roll"] == "ADMIN":
-                kopplade = {h["id"] for h in begaran["handlingar"]}
-                if sok_q:
-                    from .service import sok
-                    traffar = [dict(x) for x in sok(conn, sok_q)]
-                else:
-                    traffar = [dict(x) for x in conn.execute(
-                        "SELECT id, beskrivning, sekretess_lagrum, COALESCE(inkom_at, upprattad_at) AS inkom_at "
-                        "FROM handling WHERE gallrad_at IS NULL ORDER BY COALESCE(inkom_at, upprattad_at) DESC LIMIT 15")]
-                traffar = [t for t in traffar if t["id"] not in kopplade]
             beslut = [dict(x) for x in conn.execute(
                 "SELECT id, typ, beslutat_at, beslutsfattare FROM beslut WHERE arende_id = ? ORDER BY id", (id,))]
             for x in beslut:
@@ -585,13 +610,121 @@ def register_ui_routes(app):
                 "rattelser": [dict(r) for r in rattelser],
                 "begaran": begaran,
                 "beslut": beslut,
-                "sok_q": sok_q,
-                "traffar": traffar,
                 "falt_namn": FALT_NAMN,
             })
             return Response(html, media_type="text/html")
         finally:
             conn.close()
+
+    @app.get("/begaran")
+    async def begaran_lista(request: Request):
+        user = require_user(request)
+        if user["roll"] == "REVISOR":
+            raise HTTPException(403, "Revisorn har inte tillgång till den här sidan.")
+        from .service import stockholm_now
+        conn = get_db()
+        try:
+            rader = [dict(r) for r in conn.execute("""
+                SELECT b.id, b.mottagen_at, b.tidsmal_at, b.status, b.kanal, b.begaran_text, b.sokande,
+                       b.expedierad_at, b.arende_id, a.arende_nr, a.typ, h.avsandare AS kalla_avsandare,
+                       (SELECT COUNT(*) FROM begaran_handling bh WHERE bh.begaran_id = b.id) AS antal
+                FROM begaran b LEFT JOIN arende a ON a.id = b.arende_id
+                LEFT JOIN handling h ON h.id = b.kalla_handling_id
+                ORDER BY CASE WHEN b.status = 'EXPEDIERAD' THEN 1 ELSE 0 END, b.tidsmal_at, b.id DESC
+                LIMIT 300""")]
+        finally:
+            conn.close()
+        now = stockholm_now()
+        rader = [begaran_rad(r, now) for r in rader]
+        html = render_template("begaran_lista.html", {
+            "active": "begaran", "user": user,
+            "oppna": [r for r in rader if r["kod"] != "EXPEDIERAD"],
+            "klara": [r for r in rader if r["kod"] == "EXPEDIERAD"][:50],
+        })
+        return Response(html, media_type="text/html")
+
+    @app.get("/begaran/{id}")
+    async def begaran_sida(request: Request, id: int):
+        user = require_user(request)
+        if user["roll"] == "REVISOR":
+            raise HTTPException(403, "Revisorn har inte tillgång till den här sidan.")
+        from .service import stockholm_now, begaran_sokord
+        conn = get_db()
+        try:
+            rad = conn.execute("""SELECT b.*, a.arende_nr, a.typ AS arende_typ FROM begaran b
+                                  LEFT JOIN arende a ON a.id = b.arende_id WHERE b.id = ?""", (id,)).fetchone()
+            if not rad:
+                raise HTTPException(404, "Begäran finns inte.")
+            b = begaran_rad(dict(rad), stockholm_now())
+            b["typ"] = KODER.get(b["arende_typ"], b["arende_typ"] or "")
+            b["steg"] = BEGARAN_STEG.get(b["kod"], 1)
+            b["sokord"] = json.loads(b.get("sokord") or "[]")
+
+            # Själva begäran: källhandlingen i sin helhet (e-post avkodad), annars registratorns anteckning.
+            kalla = las_kalla(conn, b.get("kalla_handling_id"), user)
+            adress = epost_adress(kalla["avsandare"] if kalla else "") or epost_adress(b.get("sokande_kontakt"))
+
+            valda = [dict(r) for r in conn.execute("""
+                SELECT h.id, h.beskrivning, h.avsandare, h.mottagare, h.riktning, h.sekretess_lagrum, h.arende_id,
+                       COALESCE(NULLIF(h.upprattad_at, ''), h.inkom_at) AS datum, a.arende_nr, a.rubrik AS arende_rubrik,
+                       bh.status AS provning, bh.lagrum, bh.kalla, bh.skal, bh.tillagd_at, u.namn AS tillagd_namn
+                FROM begaran_handling bh JOIN handling h ON h.id = bh.handling_id
+                LEFT JOIN arende a ON a.id = h.arende_id
+                LEFT JOIN anvandare u ON CAST(u.id AS TEXT) = bh.tillagd_av
+                WHERE bh.begaran_id = ? ORDER BY datum""", (id,))]
+            valda_id = {v["id"] for v in valda}
+
+            # Bakgrund: annat från samma avsändare (eller till samma adress).
+            bakgrund = []
+            if adress:
+                bakgrund = [dict(r) for r in conn.execute("""
+                    SELECT h.id, h.beskrivning, h.riktning, COALESCE(NULLIF(h.upprattad_at, ''), h.inkom_at) AS datum,
+                           h.sekretess_lagrum, h.arende_id, a.arende_nr, a.rubrik AS arende_rubrik
+                    FROM handling h LEFT JOIN arende a ON a.id = h.arende_id
+                    WHERE h.gallrad_at IS NULL AND h.id != ? AND (lower(h.avsandare) LIKE ? OR lower(h.mottagare) LIKE ?)
+                    ORDER BY datum DESC LIMIT 25""", (b.get("kalla_handling_id") or 0, f"%{adress}%", f"%{adress}%"))]
+
+            # Fullständighet: andra handlingar i samma ärenden som de valda (och som bakgrunden pekar på).
+            arenden = {}
+            for v in valda + bakgrund:
+                if v["arende_id"] and v["arende_id"] != b["arende_id"]:
+                    arenden.setdefault(v["arende_id"], {"id": v["arende_id"], "arende_nr": v["arende_nr"],
+                                                        "rubrik": v["arende_rubrik"], "saknas": []})
+            for a in arenden.values():
+                a["saknas"] = [dict(r) for r in conn.execute("""
+                    SELECT id, beskrivning, riktning, COALESCE(NULLIF(upprattad_at, ''), inkom_at) AS datum, sekretess_lagrum
+                    FROM handling WHERE arende_id = ? AND gallrad_at IS NULL ORDER BY datum""", (a["id"],))
+                    if r["id"] not in valda_id]
+            arenden = [a for a in arenden.values() if a["saknas"]]
+
+            kan_samla = user["roll"] == "ADMIN" and b["kod"] == "NY"
+            sok = {k: request.query_params.get(k, "").strip() for k in ("q", "fran", "till")}
+            traffar, antal = [], 0
+            if kan_samla and any(sok.values()):
+                from .soklista import sok_lista
+                res = sok_lista(conn, sok, per_sida=30)
+                antal = res["antal"]
+                traffar = [r for r in res["rader"] if r["id"] not in valda_id]
+                if sok["q"]:
+                    begaran_sokord(conn, id, sok["q"])
+                    b["sokord"] = json.loads(conn.execute("SELECT sokord FROM begaran WHERE id = ?",
+                                                          (id,)).fetchone()[0] or "[]")
+            beslut = [dict(x) for x in conn.execute(
+                "SELECT id, typ, beslutat_at, beslutsfattare FROM beslut WHERE arende_id = ? ORDER BY id", (b["arende_id"],))]
+            for x in beslut:
+                x["typ_text"] = KODER.get(x["typ"], x["typ"])
+        finally:
+            conn.close()
+        for lista in (valda, bakgrund, traffar):
+            for r in lista:
+                r["riktning_text"] = KODER.get(r.get("riktning"), r.get("riktning") or "")
+        html = render_template("begaran.html", {
+            "active": "begaran", "user": user, "b": b, "kalla": kalla, "adress": adress,
+            "valda": valda, "bakgrund": bakgrund, "arenden": arenden, "kan_samla": kan_samla,
+            "sok": sok, "traffar": traffar, "antal": antal, "beslut": beslut,
+            "valda_id": valda_id, "provning": {"OFFENTLIG": "Offentlig", "DELVIS": "Pröva sekretess", "SEKRETESS": "Sekretess"},
+        })
+        return Response(html, media_type="text/html")
 
     @app.get("/beslut")
     async def beslut_page(request: Request):
@@ -600,14 +733,21 @@ def register_ui_routes(app):
             raise HTTPException(403, "Revisorn har inte tillgång till den här sidan.")
         from .beslutsvy import beslut_data, senaste_beslut
         from .store import Store
+        from .katalog import LAGRUM
         conn = get_db()
         try:
             data = beslut_data(conn, Store(os.environ.get("DIARIUM_STORE", "obj")))
+            for b in data:
+                extra = conn.execute("SELECT kalla_handling_id, kontroll_notering, sokord, sokande, sokande_kontakt, "
+                                     "onskad_form FROM begaran WHERE id = ?", (b["id"],)).fetchone()
+                b.update(dict(extra))
+                b["sokord"] = json.loads(b["sokord"] or "[]")
+                b["kalla"] = las_kalla(conn, b["kalla_handling_id"], user)
             senaste = senaste_beslut(conn)
         finally:
             conn.close()
         html = render_template("beslut.html", {"active": "beslut", "user": user, "begaraner": data, "koder": KODER,
-                                               "senaste": senaste})
+                                               "senaste": senaste, "lagrum_lista": sorted(LAGRUM)})
         return Response(html, media_type="text/html")
 
     @app.get("/logg/verifiera")
@@ -847,6 +987,13 @@ def register_ui_routes(app):
                 "tagg_grupper": tagg_grupper(conn, [{"id": t["id"], "namn": t["namn"]} for t in tags if not t["godkand"]]),
                 "valda_taggar": {t["id"] for t in tags},
                 "andringar": andringar,
+                "begaranden": [dict(r) for r in conn.execute(
+                    "SELECT b.id, b.status, a.arende_nr, CASE WHEN b.kalla_handling_id = ? THEN 1 ELSE 0 END AS ar_kalla "
+                    "FROM begaran b LEFT JOIN arende a ON a.id = b.arende_id WHERE b.kalla_handling_id = ? "
+                    "OR b.id IN (SELECT begaran_id FROM begaran_handling WHERE handling_id = ?) ORDER BY b.id",
+                    (id, id, id))],
+                "begaran_status": BEGARAN_STATUS,
+                "ar_epost": any((f["filename"] or "").lower().endswith(".eml") for f in files),
                 "dubbletter": [r[0] for r in conn.execute(
                     "SELECT DISTINCT f2.handling_id FROM fil f JOIN fil f2 ON f2.sha256 = f.sha256 "
                     "AND f2.handling_id != f.handling_id JOIN handling h2 ON h2.id = f2.handling_id "

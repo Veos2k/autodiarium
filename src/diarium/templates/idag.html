@@ -66,6 +66,7 @@
 {% endif %}
 
 <h2 id="begaran-rubrik">Begäran om handlingar</h2>
+<p><a href="/begaran">Alla begäran</a>{% if user.roll == "ADMIN" %} · <a href="/begaran#ny">Registrera en ny begäran</a>{% endif %}</p>
 {% if begaraner %}
 <table id="begaran" aria-labelledby="begaran-rubrik">
     <thead>
@@ -81,7 +82,7 @@
     <tbody>
     {% for b in begaraner %}
     <tr class="{{ b.tidsmal_klass }}">
-        <td class="nowrap"><a href="/arenden/{{ b.arende_id }}">{{ b.arende_nr or ("Begäran " ~ b.id) }}</a><br><small>{{ b.typ }}</small></td>
+        <td class="nowrap"><a href="/begaran/{{ b.id }}">{{ b.arende_nr or ("Begäran " ~ b.id) }}</a><br><small>{{ b.typ }}</small></td>
         <td>{{ (b.begaran_text or "")[:140] }}{% if (b.begaran_text or "")|length > 140 %} …{% endif %}</td>
         <td class="nowrap">{{ b.mottagen_at | datum }}<br><small>{{ b.kanal_text }}</small></td>
         <td class="nowrap">{{ b.tidsmal_at | datum }}<br><span class="status">{{ b.tidsmal_text }}</span></td>
@@ -91,9 +92,9 @@
             <button type="button" hx-post="/api/begaran/{{ b.id }}/expediera" hx-disabled-elt="this"
                     hx-confirm="Har du skickat handlingarna eller bokat tid för läsning på plats?">Markera som expedierad</button>
         {% elif b.kod == "FORSLAG_KLART" %}
-            {% if user.roll == "BESLUTSFATTARE" %}<a href="/beslut#begaran-{{ b.id }}">Pröva och besluta</a>{% else %}Väntar på beslutsfattaren{% endif %}
+            {% if user.roll == "BESLUTSFATTARE" %}<a href="/beslut#begaran-{{ b.id }}">Pröva och besluta</a>{% else %}<a href="/begaran/{{ b.id }}">Hos beslutsfattaren</a>{% endif %}
         {% elif b.kod == "NY" %}
-            {% if user.roll == "ADMIN" %}<a href="/arenden/{{ b.arende_id }}#ta-fram">Ta fram handlingarna</a>{% else %}Registratorn tar fram handlingarna{% endif %}
+            {% if user.roll == "ADMIN" %}<a href="/begaran/{{ b.id }}">Samla handlingarna</a>{% else %}Registratorn samlar handlingarna{% endif %}
         {% endif %}
         </td>
     </tr>
@@ -101,39 +102,11 @@
     </tbody>
 </table>
 {% else %}
-<p>Inga öppna begäran.</p>
+<p>Inga öppna begäran. <a href="/begaran">Registrera en ny begäran</a>.</p>
 {% endif %}
 
 {% if user.roll == "ADMIN" %}
 <div class="tvakol">
-<section class="kort">
-<h2>Registrera begäran</h2>
-<p>För begäran som kommer per telefon, vid besök eller med brev. Fråga inte vem personen är eller varför (29 kap. 16 c § skollagen).</p>
-<form hx-post="/api/begaran" hx-disabled-elt="button">
-    <div class="form-row">
-        <label for="ny-begaran-text">Vad begärs?</label>
-        <textarea id="ny-begaran-text" name="text" rows="3" required placeholder="Till exempel: protokollen från styrelsens möten i januari"></textarea>
-    </div>
-    <div class="form-row">
-        <label for="ny-begaran-kanal">Hur kom begäran in?</label>
-        <select id="ny-begaran-kanal" name="kanal">
-            <option value="TELEFON">Telefon</option>
-            <option value="BESOK">Besök</option>
-            <option value="BREV">Brev</option>
-            <option value="MEJL">E-post</option>
-        </select>
-    </div>
-    <div class="form-row">
-        <label for="ny-begaran-typ">Typ</label>
-        <select id="ny-begaran-typ" name="typ">
-            <option value="TF">Allmän handling (tryckfrihetsförordningen)</option>
-            <option value="GDPR">Registerutdrag (dataskyddsförordningen)</option>
-        </select>
-    </div>
-    <button type="submit">Registrera begäran</button>
-</form>
-</section>
-
 <section class="kort">
 <h2>Ladda upp handling</h2>
 <p>För handlingar som inte kommer via arkiv@ eller skannern, till exempel via USB. Filen sparas oförändrad.</p>

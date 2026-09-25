@@ -11,12 +11,14 @@ import zipfile
 
 import httpx
 from fastapi import FastAPI, Request, HTTPException, UploadFile, File, Form
-from fastapi.responses import Response
+from fastapi.responses import Response, JSONResponse
 
 from .db import connect, logg
 from .service import (
     inkorg_lista, granska, arende_sok, arende_skapa, handling_koppla,
-    arende_avsluta, begaran_skapa, rattelse_godkann, gallra,
+    arende_avsluta, begaran_skapa, begaran_lagg_till, begaran_ta_bort,
+    begaran_lamna, begaran_ta_tillbaka, begaran_uppgifter,
+    rattelse_godkann, gallra, BegaranLast,
     handling_hamta, stockholm_now, fts_uppdatera, handling_andra
 )
 from .intake import ingest
@@ -485,19 +487,59 @@ async def handling_spara(request: Request, id: int):
 async def begaran_endpoint(request: Request):
     """Registrera en begäran per telefon eller besök."""
     user = require_role(request, "ADMIN")
-    body = await las_data(request)
+    is_json = request.headers.get("content-type", "").startswith("application/json")
+    if is_json:
+        body = await request.json()
+        handling_ids = []
+        if isinstance(body.get("handling_ids"), list):
+            try:
+                handling_ids = [int(x) for x in body["handling_ids"]]
+            except (ValueError, TypeError):
+                raise HTTPException(400, "Ogiltig handling.")
+    else:
+        form = await request.form()
+        body = dict(form)
+        try:
+            handling_ids = [int(x) for x in form.getlist("handling_ids")]
+        except ValueError:
+            raise HTTPException(400, "Ogiltig handling.")
+
     text = str(body.get("text", "")).strip()
     kanal = body.get("kanal", "TELEFON")
     typ = body.get("typ", "TF")
-    if not text:
+    kalla_handling_id = body.get("kalla_handling_id")
+    sokande = body.get("sokande")
+    kontakt = body.get("kontakt")
+    onskad_form = body.get("onskad_form")
+
+    # Om källan anges, krävs den men texten får saknas.
+    if not text and not kalla_handling_id:
         raise HTTPException(400, "Skriv kort vad personen begär.")
     if kanal not in ("TELEFON", "BESOK", "MEJL", "BREV") or typ not in ("TF", "GDPR"):
         raise HTTPException(400, "Ogiltig kanal eller typ.")
 
     conn = get_db()
     try:
+        if kalla_handling_id:
+            kalla_handling_id = int(kalla_handling_id)
+            h = conn.execute("SELECT id FROM handling WHERE id = ? AND gallrad_at IS NULL",
+                            (kalla_handling_id,)).fetchone()
+            if not h:
+                raise HTTPException(400, "Källan finns inte eller är gallrad.")
+        else:
+            kalla_handling_id = None
+
         bid, aid = begaran_skapa(conn, text=text, kanal=kanal, typ=typ,
+                                 kalla_handling_id=kalla_handling_id,
+                                 sokande=sokande, kontakt=kontakt,
+                                 onskad_form=onskad_form,
+                                 handling_ids=handling_ids or None,
                                  aktor=("ANVANDARE", str(user["id"])))
+        if request.headers.get("HX-Request"):
+            resp = {"id": bid, "arende_id": aid}
+            return Response(content=json.dumps(resp), 
+                           headers={"HX-Redirect": f"/begaran/{bid}"},
+                           media_type="application/json")
         return {"id": bid, "arende_id": aid}
     finally:
         conn.close()
@@ -858,25 +900,214 @@ async def begaran_handlingar(request: Request, id: int):
             raise HTTPException(404, "Begäran finns inte.")
         if b["status"] not in ("NY", "FORSLAG_KLART"):
             raise HTTPException(409, "Begäran är redan beslutad.")
+        from .service import begaran_lagg_till, begaran_lamna
         from .katalog import LAGRUM
-        provning = []
-        for hid in ids:
-            h = conn.execute("SELECT sekretess_lagrum FROM handling WHERE id = ? AND gallrad_at IS NULL",
-                             (hid,)).fetchone()
-            if not h:
-                raise HTTPException(400, f"Handling {hid} finns inte.")
-            lagrum = [x for x in json.loads(h["sekretess_lagrum"] or "[]") if x in LAGRUM]
-            if lagrum:
-                provning.append({"handling_id": hid, "status": "DELVIS", "lagrum": lagrum[0],
-                                 "motivering": "Handlingen har en sekretessmarkering. Beslutsfattaren prövar."})
-            else:
-                provning.append({"handling_id": hid, "status": "OFFENTLIG"})
-        from .service import begaran_foresla
-        begaran_foresla(conn, id, provning, aktor=("ANVANDARE", str(user["id"])))
+        
+        # For FORSLAG_KLART status, we still add rows directly (as before)
+        if b["status"] == "FORSLAG_KLART":
+            now = stockholm_now().isoformat()
+            for hid in ids:
+                h = conn.execute("SELECT sekretess_lagrum FROM handling WHERE id = ? AND gallrad_at IS NULL",
+                                (hid,)).fetchone()
+                if not h:
+                    raise HTTPException(400, f"Handling {hid} finns inte.")
+                lagrum = [x for x in json.loads(h["sekretess_lagrum"] or "[]") if x in LAGRUM]
+                if lagrum:
+                    status = "DELVIS"
+                    lagrum_val = lagrum[0]
+                    motivering = "Handlingen har en sekretessmarkering. Beslutsfattaren prövar."
+                else:
+                    status = "OFFENTLIG"
+                    lagrum_val = None
+                    motivering = None
+                existing = conn.execute(
+                    "SELECT 1 FROM begaran_handling WHERE begaran_id = ? AND handling_id = ?",
+                    (id, hid)).fetchone()
+                if not existing:
+                    conn.execute("""
+                        INSERT INTO begaran_handling (begaran_id, handling_id, status, lagrum,
+                            motivering, kalla, skal, tillagd_av, tillagd_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """, (id, hid, status, lagrum_val, motivering, "ANVANDARE",
+                          None, str(user["id"]), now))
+        else:
+            # Status NY - use the new function
+            try:
+                begaran_lagg_till(conn, id, ids, aktor=("ANVANDARE", str(user["id"])))
+            except ValueError as e:
+                raise HTTPException(400, str(e))
+            # Then hand over
+            try:
+                begaran_lamna(conn, id, aktor=("ANVANDARE", str(user["id"])))
+            except ValueError as e:
+                raise HTTPException(400, str(e))
+        
         return {"kopplade": len(ids)}
     finally:
         conn.close()
 
+
+
+
+@app.post("/api/begaran/{id}/lagg-till")
+async def begaran_lagg_till_endpoint(request: Request, id: int):
+    """Lägg till handlingar till begäran (endast när den är NY)."""
+    user = require_role(request, "ADMIN")
+    form = await request.form()
+    try:
+        ids = [int(x) for x in form.getlist("handling_ids")]
+    except ValueError:
+        raise HTTPException(400, "Ogiltig handling.")
+    skal = form.get("skal")
+    if not ids:
+        raise HTTPException(400, "Markera minst en handling.")
+
+    conn = get_db()
+    try:
+        b = conn.execute("SELECT status FROM begaran WHERE id = ?", (id,)).fetchone()
+        if not b:
+            raise HTTPException(404, "Begäran finns inte.")
+        try:
+            from .service import begaran_lagg_till
+            begaran_lagg_till(conn, id, ids, skal=skal,
+                             aktor=("ANVANDARE", str(user["id"])))
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        except BegaranLast:
+            raise HTTPException(409, "Begäran är lämnad till beslutsfattaren. Ta tillbaka den först.")
+        if request.headers.get("HX-Request"):
+            resp = {"lagt_till": len(ids)}
+            return Response(content=json.dumps(resp), headers={"HX-Refresh": "true"},
+                            media_type="application/json")
+        return {"lagt_till": len(ids)}
+    finally:
+        conn.close()
+
+
+@app.post("/api/begaran/{id}/ta-bort")
+async def begaran_ta_bort_endpoint(request: Request, id: int):
+    """Ta bort en handling från begäran (endast när den är NY)."""
+    user = require_role(request, "ADMIN")
+    form = await request.form()
+    try:
+        handling_id = int(form.get("handling_id", 0))
+    except ValueError:
+        raise HTTPException(400, "Ogiltig handling.")
+    if not handling_id:
+        raise HTTPException(400, "Ogiltig handling.")
+
+    conn = get_db()
+    try:
+        b = conn.execute("SELECT status FROM begaran WHERE id = ?", (id,)).fetchone()
+        if not b:
+            raise HTTPException(404, "Begäran finns inte.")
+        try:
+            from .service import begaran_ta_bort
+            begaran_ta_bort(conn, id, handling_id,
+                           aktor=("ANVANDARE", str(user["id"])))
+        except LookupError:
+            raise HTTPException(404, "Handlingen finns inte i begäran.")
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        except BegaranLast:
+            raise HTTPException(409, "Begäran är lämnad till beslutsfattaren. Ta tillbaka den först.")
+        if request.headers.get("HX-Request"):
+            resp = {"tog_bort": handling_id}
+            return Response(content=json.dumps(resp), headers={"HX-Refresh": "true"},
+                            media_type="application/json")
+        return {"tog_bort": handling_id}
+    finally:
+        conn.close()
+
+
+@app.post("/api/begaran/{id}/lamna")
+async def begaran_lamna_endpoint(request: Request, id: int):
+    """Lämna begäran till beslutsfattaren."""
+    user = require_role(request, "ADMIN")
+    form = await request.form()
+    kontroll = form.get("kontroll")
+
+    conn = get_db()
+    try:
+        b = conn.execute("SELECT status FROM begaran WHERE id = ?", (id,)).fetchone()
+        if not b:
+            raise HTTPException(404, "Begäran finns inte.")
+        try:
+            from .service import begaran_lamna
+            begaran_lamna(conn, id, kontroll=kontroll,
+                         aktor=("ANVANDARE", str(user["id"])))
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        except BegaranLast:
+            raise HTTPException(409, "Begäran kan inte lämnas i det här läget.")
+        if request.headers.get("HX-Request"):
+            resp = {"status": "FORSLAG_KLART"}
+            return Response(content=json.dumps(resp), headers={"HX-Refresh": "true"},
+                            media_type="application/json")
+        return {"status": "FORSLAG_KLART"}
+    finally:
+        conn.close()
+
+
+@app.post("/api/begaran/{id}/ta-tillbaka")
+async def begaran_ta_tillbaka_endpoint(request: Request, id: int):
+    """Ta tillbaka begäran från beslutsfattaren."""
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    form = await request.form()
+    kommentar = form.get("kommentar")
+
+    conn = get_db()
+    try:
+        b = conn.execute("SELECT status FROM begaran WHERE id = ?", (id,)).fetchone()
+        if not b:
+            raise HTTPException(404, "Begäran finns inte.")
+        try:
+            from .service import begaran_ta_tillbaka
+            begaran_ta_tillbaka(conn, id, kommentar=kommentar,
+                               aktor=(user["roll"], str(user["id"])))
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        except BegaranLast:
+            raise HTTPException(409, "Begäran kan inte tas tillbaka i det här läget.")
+        if request.headers.get("HX-Request"):
+            resp = {"status": "NY"}
+            return Response(content=json.dumps(resp), headers={"HX-Refresh": "true"},
+                            media_type="application/json")
+        return {"status": "NY"}
+    finally:
+        conn.close()
+
+
+@app.post("/api/begaran/{id}/uppgifter")
+async def begaran_uppgifter_endpoint(request: Request, id: int):
+    """Uppdatera uppgifter om sökanden."""
+    user = require_role(request, "ADMIN")
+    form = await request.form()
+    sokande = form.get("sokande")
+    kontakt = form.get("kontakt")
+    onskad_form = form.get("onskad_form")
+
+    conn = get_db()
+    try:
+        b = conn.execute("SELECT status FROM begaran WHERE id = ?", (id,)).fetchone()
+        if not b:
+            raise HTTPException(404, "Begäran finns inte.")
+        try:
+            from .service import begaran_uppgifter
+            begaran_uppgifter(conn, id, sokande=sokande, kontakt=kontakt,
+                              onskad_form=onskad_form,
+                              aktor=("ANVANDARE", str(user["id"])))
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        except BegaranLast:
+            raise HTTPException(409, "Uppgifterna kan inte ändras när begäran är expedierad.")
+        if request.headers.get("HX-Request"):
+            resp = {"sparad": True}
+            return Response(content=json.dumps(resp), headers={"HX-Refresh": "true"},
+                            media_type="application/json")
+        return {"sparad": True}
+    finally:
+        conn.close()
 
 @app.post("/api/begaran/{id}/expediera")
 async def begaran_expediera(request: Request, id: int):
@@ -952,6 +1183,92 @@ async def taggar_list(request: Request):
         return [dict(r) for r in rows]
     finally:
         conn.close()
+
+
+@app.post("/api/maskning")
+async def maskning_lagg_till(request: Request):
+    """Beslutsfattaren lägger till egna maskningsrutor: en text (alla träffar i filen) eller en ritad ruta i PDF-punkter."""
+    import pymupdf as fitz
+    from .katalog import LAGRUM
+    from .db import logg as db_logg
+    user = require_role(request, "BESLUTSFATTARE")
+    form = await request.form()
+    fil_id = str(form.get("fil_id", ""))
+    if not fil_id.isdigit():
+        raise HTTPException(400, "Ogiltig fil.")
+    fil_id = int(fil_id)
+    lagrum = str(form.get("lagrum", "")).strip()
+    if not lagrum:
+        raise HTTPException(400, "Välj ett lagrum för maskningen.")
+    if lagrum not in LAGRUM:
+        raise HTTPException(400, f"Okänt lagrum: {lagrum}")
+    text = str(form.get("text", "")).strip()
+    conn = get_db()
+    try:
+        fil = conn.execute("SELECT sha256 FROM fil WHERE id = ?", (fil_id,)).fetchone()
+        if not fil:
+            raise HTTPException(404, "Filen finns inte.")
+        lamnad = conn.execute("""SELECT 1 FROM begaran_handling bh JOIN fil f ON f.handling_id = bh.handling_id
+            JOIN begaran b ON b.id = bh.begaran_id WHERE f.id = ? AND b.status = 'FORSLAG_KLART'""", (fil_id,)).fetchone()
+        if not lamnad:
+            raise HTTPException(409, "Du kan bara maska handlingar i en begäran som har lämnats till dig.")
+        try:
+            doc = fitz.open(stream=Store(os.environ.get("DIARIUM_STORE", "obj")).read(fil["sha256"]), filetype="pdf")
+        except Exception:
+            raise HTTPException(400, "Det går bara att maska PDF-filer.")
+        try:
+            rutor = []
+            if text:
+                for s in range(len(doc)):
+                    rutor += [(s, r.x0, r.y0, r.x1, r.y1) for r in doc[s].search_for(text)]
+                if not rutor:
+                    raise HTTPException(400, f"Texten ”{text}” finns inte i handlingen. En skannad sida kan du i stället rita på.")
+            else:
+                try:
+                    s = int(form.get("sida", ""))
+                    x0, y0, x1, y1 = (float(form.get(k, "")) for k in ("x0", "y0", "x1", "y1"))
+                except (ValueError, TypeError):
+                    raise HTTPException(400, "Rita en ruta på sidan först.")
+                if not 0 <= s < len(doc):
+                    raise HTTPException(400, "Sidan finns inte i handlingen.")
+                sid = doc[s].rect
+                if x1 - x0 < 1 or y1 - y0 < 1:
+                    raise HTTPException(400, "Rutan är för liten. Rita en större ruta.")
+                if x0 < 0 or y0 < 0 or x1 > sid.width + 1 or y1 > sid.height + 1:
+                    raise HTTPException(400, "Rutan är utanför sidan.")
+                rutor = [(s, x0, y0, x1, y1)]
+        finally:
+            doc.close()
+        with conn:
+            for s, x0, y0, x1, y1 in rutor:
+                conn.execute("INSERT INTO maskning (fil_id, sida, x0, y0, x1, y1, lagrum, kalla, status) "
+                             "VALUES (?, ?, ?, ?, ?, ?, ?, 'ANVANDARE', 'FORSLAG')", (fil_id, s, x0, y0, x1, y1, lagrum))
+            db_logg(conn, "ANVANDARE", "CREATE", "maskning", fil_id, kanal="WEBB", aktor_id=str(user["id"]),
+                    efter=json.dumps({"antal": len(rutor), "lagrum": lagrum, "text": bool(text)}))
+    finally:
+        conn.close()
+    return JSONResponse({"antal": len(rutor)}, headers={"HX-Refresh": "true"})
+
+
+@app.post("/api/maskning/{id}/ta-bort")
+async def maskning_ta_bort(request: Request, id: int):
+    """Ta bort ett maskningsförslag innan beslutet. Raden finns kvar med status BORTTAGEN."""
+    from .db import logg as db_logg
+    user = require_role(request, "BESLUTSFATTARE")
+    conn = get_db()
+    try:
+        m = conn.execute("SELECT status, lagrum FROM maskning WHERE id = ?", (id,)).fetchone()
+        if not m:
+            raise HTTPException(404, "Maskningen finns inte.")
+        if m["status"] != "FORSLAG":
+            raise HTTPException(409, "Rutan ingår redan i ett beslut eller är borttagen.")
+        with conn:
+            conn.execute("UPDATE maskning SET status = 'BORTTAGEN' WHERE id = ?", (id,))
+            db_logg(conn, "ANVANDARE", "UPDATE", "maskning", id, kanal="WEBB", aktor_id=str(user["id"]),
+                    fore=json.dumps({"status": m["status"], "lagrum": m["lagrum"]}), efter=json.dumps({"status": "BORTTAGEN"}))
+    finally:
+        conn.close()
+    return JSONResponse({"ok": True}, headers={"HX-Refresh": "true"})
 
 
 @app.post("/api/maskningar/{id}/godkann")

@@ -21,48 +21,10 @@
     <dt>Status</dt><dd>{{ begaran.status }}{% if begaran.expedierad_at %} {{ begaran.expedierad_at | datum }}{% endif %}</dd>
 </dl>
 {% if begaran.handlingar %}
-<p>Handlingar som är kopplade till begäran:</p>
+<p>Handlingar i begäran:</p>
 <ul class="lista">{% for h in begaran.handlingar %}<li><a href="/handlingar/{{ h.id }}">{{ h.beskrivning or ("Handling " ~ h.id) }}</a></li>{% endfor %}</ul>
 {% endif %}
-{% if begaran.kod in ("NY", "FORSLAG_KLART") and user.roll == "ADMIN" %}
-<h4 id="ta-fram">Ta fram handlingarna</h4>
-<p>Sök fram de handlingar som begäran gäller. Kontrollera också andra system där handlingar kan finnas. Markera dem och lämna begäran till beslutsfattaren.</p>
-<form method="get" action="/arenden/{{ arende.id }}#ta-fram" role="search">
-    <div class="form-row">
-        <label for="ta-fram-q">Sök handlingar</label>
-        <div class="knapprad"><input type="search" id="ta-fram-q" name="q" value="{{ sok_q }}"><button type="submit" class="sekundar">Sök</button></div>
-    </div>
-</form>
-{% if traffar %}
-<form hx-post="/api/begaran/{{ begaran.id }}/handlingar" hx-disabled-elt="button">
-<table id="ta-fram-traffar">
-    <caption class="visually-hidden">{% if sok_q %}Träffar{% else %}Senaste handlingarna{% endif %}</caption>
-    <thead><tr><th scope="col"><span class="visually-hidden">Välj</span></th><th scope="col">Datum</th><th scope="col">Beskrivning</th><th scope="col">Sekretessmarkering</th></tr></thead>
-    <tbody>
-    {% set kopplade = (begaran.handlingar or []) | map(attribute="id") | list %}
-    {% for t in traffar %}
-    <tr>
-        <td>{% if t.id in kopplade %}<input type="checkbox" checked disabled aria-label="{{ t.beskrivning or ('handling ' ~ t.id) }} är redan kopplad"> <small>Kopplad</small>{% else %}<input type="checkbox" name="handling_ids" value="{{ t.id }}" aria-label="Välj {{ t.beskrivning or ('handling ' ~ t.id) }}">{% endif %}</td>
-        <td class="nowrap">{{ (t.inkom_at or "") | datum }}</td>
-        <td><a href="/handlingar/{{ t.id }}">{{ t.beskrivning or ("Handling " ~ t.id) }}</a></td>
-        <td>{% for l in t.sekretess_lagrum | fran_json %}<span class="badge badge-varning">{{ l }}</span> {% else %}–{% endfor %}</td>
-    </tr>
-    {% endfor %}
-    </tbody>
-</table>
-<button type="submit">Koppla markerade och lämna till beslutsfattaren</button>
-</form>
-{% else %}
-<p>Inga träffar{% if sok_q %} på "{{ sok_q }}"{% endif %}.</p>
-{% endif %}
-{% endif %}
-{% if begaran.kod == "FORSLAG_KLART" %}
-<p>{% if user.roll == "BESLUTSFATTARE" %}<a class="knapp" href="/beslut">Pröva och besluta</a>{% else %}Förslaget ligger hos beslutsfattaren i vyn Beslut.{% endif %}</p>
-{% elif begaran.kod == "BESLUTAD" and user.roll == "ADMIN" %}
-<p>Beslutet är fattat. Skicka handlingarna eller boka tid för läsning på plats. Använd svarsmallarna. Markera sedan begäran som expedierad.</p>
-<button type="button" hx-post="/api/begaran/{{ begaran.id }}/expediera" hx-disabled-elt="this"
-        hx-confirm="Har du skickat handlingarna eller bokat tid för läsning på plats?">Markera som expedierad</button>
-{% endif %}
+<p><a class="knapp" href="/begaran/{{ begaran.id }}">Öppna begäran</a></p>
 </section>
 {% endif %}
 

@@ -14,6 +14,11 @@ from .db import logg, get_last_hash
 from .katalog import LAGRUM, IHP
 
 
+class BegaranLast(Exception):
+    """Begäran är i ett status där åtgärden inte är tillåten."""
+    pass
+
+
 def stockholm_now():
     """Nuvarande tid i Europe/Stockholm."""
     from zoneinfo import ZoneInfo
@@ -259,7 +264,9 @@ def arende_avsluta(conn, arende_id, motivering, aktor=("SYSTEM", None)):
 
 
 def begaran_skapa(conn, kalla_handling_id=None, text="", kanal="MEJL",
-                   typ="TF", aktor=("SYSTEM", None), now=None):
+                   typ="TF", aktor=("SYSTEM", None), now=None,
+                   sokande=None, kontakt=None, onskad_form=None,
+                   handling_ids=None):
     """Skapa begäran med tidsmål och ärende."""
     if now is None:
         now = stockholm_now()
@@ -298,15 +305,22 @@ def begaran_skapa(conn, kalla_handling_id=None, text="", kanal="MEJL",
                 tidsmal = now + timedelta(days=1)
 
         conn.execute("""
-            INSERT INTO begaran (arende_id, mottagen_at, kanal, begaran_text, tidsmal_at)
-            VALUES (?, ?, ?, ?, ?)
-        """, (aid, now.isoformat(), kanal, text, tidsmal.isoformat()))
+            INSERT INTO begaran (arende_id, mottagen_at, kanal, begaran_text,
+                kalla_handling_id, sokande, sokande_kontakt, onskad_form, tidsmal_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (aid, now.isoformat(), kanal, text, kalla_handling_id,
+              sokande or None, kontakt or None, onskad_form or None,
+              tidsmal.isoformat()))
 
         begaran_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
 
         # Koppla kalla handling
         if kalla_handling_id:
             handling_koppla(conn, kalla_handling_id, aid, aktor=aktor)
+
+        # Lägg till markerade handlingar
+        if handling_ids:
+            begaran_lagg_till(conn, begaran_id, handling_ids, aktor=aktor)
 
         logg(conn, aktor[0], "CREATE", "begaran", begaran_id,
              efter=json.dumps({"typ": typ, "kanal": kanal, "arende_id": aid}),
@@ -703,9 +717,224 @@ def arende_sok(conn, fraga):
     return [dict(r) for r in rows]
 
 
+
+
+def begaran_lagg_till(conn, begaran_id, handling_ids, skal=None, aktor=("SYSTEM", None)):
+    """Lägg till handlingar till begäran. Endast när status är NY."""
+    b = conn.execute("SELECT status FROM begaran WHERE id = ?", (begaran_id,)).fetchone()
+    if not b:
+        raise LookupError(f"Begäran {begaran_id} finns inte.")
+    if b["status"] != "NY":
+        raise BegaranLast(f"Begäran är i status {b['status']}, inte NY.")
+    
+    now = stockholm_now().isoformat()
+    lagt_till = []
+    
+    with conn:
+        for hid in handling_ids:
+            # Kontrollera att handlingen finns och inte är gallrad
+            h = conn.execute("SELECT sekretess_lagrum FROM handling WHERE id = ? AND gallrad_at IS NULL",
+                            (hid,)).fetchone()
+            if not h:
+                raise ValueError(f"Handling {hid} finns inte eller är gallrad.")
+            
+            # Kontrollera att den inte redan är länkad
+            existing = conn.execute(
+                "SELECT 1 FROM begaran_handling WHERE begaran_id = ? AND handling_id = ?",
+                (begaran_id, hid)).fetchone()
+            if existing:
+                continue  # Ignorera dubbletter
+            
+            # Bestäm status, lagrum, motivering
+            lagrum = [x for x in json.loads(h["sekretess_lagrum"] or "[]") if x in LAGRUM]
+            if lagrum:
+                status = "DELVIS"
+                lagrum_val = lagrum[0]
+                motivering = "Handlingen har en sekretessmarkering. Beslutsfattaren prövar."
+            else:
+                status = "OFFENTLIG"
+                lagrum_val = None
+                motivering = None
+            
+            kalla = "AI" if aktor[0] == "AI" else "ANVANDARE"
+            
+            conn.execute("""
+                INSERT INTO begaran_handling (begaran_id, handling_id, status, lagrum,
+                    motivering, kalla, skal, tillagd_av, tillagd_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (begaran_id, hid, status, lagrum_val, motivering, kalla,
+                  skal or None, aktor[1], now))
+            lagt_till.append(hid)
+        
+        logg(conn, aktor[0], "UPDATE", "begaran", begaran_id,
+             efter=json.dumps({"lagt_till": lagt_till}),
+             aktor_id=aktor[1])
+
+    return lagt_till
+
+
+def begaran_ta_bort(conn, begaran_id, handling_id, aktor=("SYSTEM", None)):
+    """Ta bort en handling från begäran. Endast när status är NY."""
+    b = conn.execute("SELECT status FROM begaran WHERE id = ?", (begaran_id,)).fetchone()
+    if not b:
+        raise LookupError(f"Begäran {begaran_id} finns inte.")
+    if b["status"] != "NY":
+        raise BegaranLast(f"Begäran är i status {b['status']}, inte NY.")
+    
+    row = conn.execute(
+        "SELECT * FROM begaran_handling WHERE begaran_id = ? AND handling_id = ?",
+        (begaran_id, handling_id)).fetchone()
+    if not row:
+        raise LookupError(f"Handling {handling_id} finns inte i begäran.")
+    
+    with conn:
+        conn.execute(
+            "DELETE FROM begaran_handling WHERE begaran_id = ? AND handling_id = ?",
+            (begaran_id, handling_id))
+        
+        logg(conn, aktor[0], "UPDATE", "begaran", begaran_id,
+             fore=json.dumps(dict(row), default=str),
+             efter=json.dumps({"tog_bort": handling_id}),
+             aktor_id=aktor[1])
+
+
+def begaran_lamna(conn, begaran_id, kontroll=None, aktor=("SYSTEM", None)):
+    """Lämna begäran till beslutsfattaren. NY -> FORSLAG_KLART."""
+    b = conn.execute("SELECT status FROM begaran WHERE id = ?", (begaran_id,)).fetchone()
+    if not b:
+        raise LookupError(f"Begäran {begaran_id} finns inte.")
+    if b["status"] != "NY":
+        raise BegaranLast(f"Begäran är i status {b['status']}, inte NY.")
+    
+    # Kontrollera att det finns minst en handling
+    cnt = conn.execute(
+        "SELECT COUNT(*) FROM begaran_handling WHERE begaran_id = ?",
+        (begaran_id,)).fetchone()[0]
+    if cnt == 0:
+        raise ValueError("Lägg till minst en handling innan du lämnar begäran till beslutsfattaren.")
+    
+    if kontroll:
+        kontroll = kontroll.strip()
+        if len(kontroll) > 2000:
+            raise ValueError("Kontrollnotering får vara högst 2000 tecken.")
+        if not kontroll:
+            kontroll = None
+    
+    with conn:
+        conn.execute("""
+            UPDATE begaran SET status = 'FORSLAG_KLART', lamnad_at = ?,
+                kontroll_notering = ?
+            WHERE id = ?
+        """, (stockholm_now().isoformat(), kontroll, begaran_id))
+        
+        logg(conn, aktor[0], "UPDATE", "begaran", begaran_id,
+             efter=json.dumps({"status": "FORSLAG_KLART", "kontroll_notering": kontroll}),
+             aktor_id=aktor[1])
+
+
+def begaran_ta_tillbaka(conn, begaran_id, kommentar=None, aktor=("SYSTEM", None)):
+    """Ta tillbaka begäran från beslutsfattaren. FORSLAG_KLART -> NY."""
+    b = conn.execute("SELECT status FROM begaran WHERE id = ?", (begaran_id,)).fetchone()
+    if not b:
+        raise LookupError(f"Begäran {begaran_id} finns inte.")
+    if b["status"] != "FORSLAG_KLART":
+        raise BegaranLast(f"Begäran är i status {b['status']}, inte FORSLAG_KLART.")
+    
+    if kommentar:
+        kommentar = kommentar.strip()
+        if len(kommentar) > 2000:
+            raise ValueError("Kommentar får vara högst 2000 tecken.")
+        if not kommentar:
+            kommentar = None
+    
+    with conn:
+        conn.execute("""
+            UPDATE begaran SET status = 'NY', kommentar = ?
+            WHERE id = ?
+        """, (kommentar, begaran_id))
+        
+        logg(conn, aktor[0], "UPDATE", "begaran", begaran_id,
+             efter=json.dumps({"status": "NY", "kommentar": kommentar}),
+             aktor_id=aktor[1])
+
+
+def begaran_uppgifter(conn, begaran_id, sokande=None, kontakt=None,
+                     onskad_form=None, aktor=("SYSTEM", None)):
+    """Uppdatera uppgifter om sökanden. Endast EXPEDIERAD förbjuden."""
+    b = conn.execute("SELECT status FROM begaran WHERE id = ?", (begaran_id,)).fetchone()
+    if not b:
+        raise LookupError(f"Begäran {begaran_id} finns inte.")
+    if b["status"] == "EXPEDIERAD":
+        raise BegaranLast("Kan inte ändra uppgifter när begäran är expedierad.")
+    
+    def clean(val):
+        if val is None:
+            return None
+        val = val.strip()
+        if len(val) > 200:
+            raise ValueError("Uppgiften får vara högst 200 tecken.")
+        return val or None
+    
+    sokande = clean(sokande)
+    kontakt = clean(kontakt)
+    onskad_form = clean(onskad_form)
+    
+    # Hämta nuvarande värden för loggning
+    cur = conn.execute("SELECT sokande, sokande_kontakt, onskad_form FROM begaran WHERE id = ?",
+                      (begaran_id,)).fetchone()
+    fore = {"sokande": cur[0], "sokande_kontakt": cur[1], "onskad_form": cur[2]}
+    
+    with conn:
+        conn.execute("""
+            UPDATE begaran SET sokande = ?, sokande_kontakt = ?, onskad_form = ?
+            WHERE id = ?
+        """, (sokande, kontakt, onskad_form, begaran_id))
+        
+        logg(conn, aktor[0], "UPDATE", "begaran", begaran_id,
+             fore=json.dumps(fore, default=str),
+             efter=json.dumps({"sokande": sokande, "sokande_kontakt": kontakt,
+                              "onskad_form": onskad_form}),
+             aktor_id=aktor[1])
+
+
+def begaran_sokord(conn, begaran_id, q):
+    """Lägg till sökord i begäran. Ingen audit logg."""
+    q = q.strip()
+    if not q:
+        return
+    
+    cur = conn.execute("SELECT sokord FROM begaran WHERE id = ?",
+                      (begaran_id,)).fetchone()
+    if cur and cur[0]:
+        try:
+            words = json.loads(cur[0])
+        except json.JSONDecodeError:
+            words = []
+    else:
+        words = []
+    
+    # Skip if already present (case-insensitive)
+    if any(w.lower() == q.lower() for w in words):
+        return
+    
+    words.append(q)
+    # Keep at most the last 50
+    words = words[-50:]
+    
+    with conn:
+        conn.execute("UPDATE begaran SET sokord = ? WHERE id = ?",
+                    (json.dumps(words, ensure_ascii=False), begaran_id))
+
+
 def begaran_foresla(conn, begaran_id, provning, aktor=("AI", None),
                    modell=None, manual_version=None):
-    """Registrera träffar och bedömning per handling."""
+    """Registrera träffar och bedömning per handling. Ändrar inte begäranens status."""
+    b = conn.execute("SELECT status FROM begaran WHERE id = ?", (begaran_id,)).fetchone()
+    if not b:
+        raise LookupError(f"Begäran {begaran_id} finns inte.")
+    if b["status"] != "NY":
+        raise BegaranLast(f"Begäran är i status {b['status']}, inte NY.")
+    
     valid_status = {"OFFENTLIG", "DELVIS", "SEKRETESS"}
     for post in provning:
         status = post.get("status")
@@ -720,20 +949,43 @@ def begaran_foresla(conn, begaran_id, provning, aktor=("AI", None),
                 raise ValueError("motivering krävs för ej offentlig bedömning")
 
     with conn:
-        # Uppdatera begäran status
-        conn.execute(
-            "UPDATE begaran SET status = 'FORSLAG_KLART' WHERE id = ?",
-            (begaran_id,)
-        )
+        kalla = "AI" if aktor[0] == "AI" else "ANVANDARE"
+        now = stockholm_now().isoformat()
         
         # Spara handling-ID:n
         for post in provning:
             handling_id = post.get("handling_id")
-            if handling_id:
+            if not handling_id:
+                continue
+            
+            # Check if row already exists
+            existing = conn.execute(
+                "SELECT 1 FROM begaran_handling WHERE begaran_id = ? AND handling_id = ?",
+                (begaran_id, handling_id)).fetchone()
+            
+            if existing:
+                # Update status/lagrum/motivering (and skal if given) but keep kalla/tillagd_av/tillagd_at
+                skal = post.get("skal")
+                if skal is not None:
+                    conn.execute("""
+                        UPDATE begaran_handling SET status = ?, lagrum = ?, motivering = ?, skal = ?
+                        WHERE begaran_id = ? AND handling_id = ?
+                    """, (post["status"], post.get("lagrum"), post.get("motivering"),
+                          skal, begaran_id, handling_id))
+                else:
+                    conn.execute("""
+                        UPDATE begaran_handling SET status = ?, lagrum = ?, motivering = ?
+                        WHERE begaran_id = ? AND handling_id = ?
+                    """, (post["status"], post.get("lagrum"), post.get("motivering"),
+                          begaran_id, handling_id))
+            else:
                 conn.execute("""
-                    INSERT OR REPLACE INTO begaran_handling (begaran_id, handling_id, status, lagrum, motivering)
-                    VALUES (?, ?, ?, ?, ?)
-                """, (begaran_id, handling_id, post["status"], post.get("lagrum"), post.get("motivering")))
+                    INSERT INTO begaran_handling (begaran_id, handling_id, status, lagrum,
+                        motivering, kalla, skal, tillagd_av, tillagd_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, (begaran_id, handling_id, post["status"], post.get("lagrum"),
+                      post.get("motivering"), kalla, post.get("skal"),
+                      aktor[1], now))
         
         logg(conn, aktor[0], "UPDATE", "begaran", begaran_id,
              efter=json.dumps({"provning": provning}),

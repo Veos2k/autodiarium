@@ -14,7 +14,7 @@ from bs4 import BeautifulSoup
 from test_ui_flows import KOD, env, htmx_post, hx_element, logga_in, rader  # noqa: F401
 
 FILTYPER = {"/filer/": ("application/pdf", "image/", "message/", "text/plain", "text/html", "application/octet-stream"),
-            "/api/logg/export": ("text/csv",), "/sok.csv": ("text/csv",), "/api/beslut/": ("application/zip",)}
+            "/api/logg/export": ("text/csv",), "/sok.csv": ("text/csv",), "/diarieutdrag.csv": ("text/csv",), "/api/beslut/": ("application/zip",)}
 
 
 def kryp(client, start="/", max_sidor=200):
@@ -71,9 +71,10 @@ def test_idag_rader_gar_att_oppna(env):
     rader_ = soup.select("#att-granska tbody tr")
     assert rader_ and all(r.find("a", href=lambda h: h and h.startswith("/handlingar/")) for r in rader_)
     beg = soup.select("#begaran tbody tr")
-    assert beg and all(r.find("a", href=lambda h: h and h.startswith("/arenden/")) for r in beg)
-    for form in ("/api/begaran", "/api/upload"):
-        assert soup.find(attrs={"hx-post": form}), f"formulär för {form} saknas på Idag"
+    assert beg and all(r.find("a", href=lambda h: h and h.startswith("/begaran/")) for r in beg)
+    assert soup.find(attrs={"hx-post": "/api/upload"}), "formulär för uppladdning saknas på Idag"
+    lista = BeautifulSoup(client.get("/begaran").text, "html.parser")
+    assert lista.find(attrs={"hx-post": "/api/begaran"}), "formulär för ny begäran saknas på Begäran"
 
 
 @pytest.mark.parametrize("roll", ["ADMIN", "BESLUTSFATTARE"])
@@ -84,8 +85,11 @@ def test_alla_knappar_pa_alla_sidor_fungerar(env, roll):
         if url.startswith(("/wiki", "/hjalp")):
             continue
         for el in hx_element(client.get(url, follow_redirects=False).text):
+            if el.has_attr("data-fylls-av-js"):
+                continue  # t.ex. en ritad maskningsruta: koordinaterna kommer från musen
             r = htmx_post(client, html, el, kod=KOD[roll][1])
-            assert r.status_code < 400 or r.status_code == 409, (roll, url, el["hx-post"], r.status_code, r.text[:200])
+            ok = r.status_code < 400 or r.status_code == 409 or (r.status_code == 400 and el.has_attr("data-kraver-inmatning"))
+            assert ok, (roll, url, el["hx-post"], r.status_code, r.text[:200])
 
 
 def _knapp(client, url, del_av_url):
@@ -237,7 +241,7 @@ def test_taggforslag_godkann_och_avsla(env):
 def test_begaran_registreras_beslutas_och_expedieras(env):
     client, db = env
     logga_in(client, "ADMIN")
-    html, el = _knapp(client, "/", "/api/begaran")
+    html, el = _knapp(client, "/begaran", "/api/begaran")
     assert htmx_post(client, html, el).status_code == 200
     assert rader(db, "SELECT COUNT(*) FROM begaran WHERE kanal = 'TELEFON'") == 1
     # Beslutsfattaren beslutar en begäran med förslag.
@@ -297,25 +301,68 @@ def test_revisor_verifierar_i_webbsidan(env):
 def test_registrator_tar_fram_handlingar_till_ny_begaran(env):
     client, db = env
     logga_in(client, "ADMIN")
-    html, el = _knapp(client, "/", "/api/begaran")
-    assert htmx_post(client, html, el).status_code == 200
-    bid, aid = rader(db, "SELECT MAX(id) FROM begaran"), rader(db, "SELECT arende_id FROM begaran ORDER BY id DESC LIMIT 1")
+    html, el = _knapp(client, "/begaran", "/api/begaran")
+    r = htmx_post(client, html, el)
+    assert r.status_code == 200
+    bid = rader(db, "SELECT MAX(id) FROM begaran")
+    assert r.headers.get("HX-Redirect") == f"/begaran/{bid}", "efter registreringen ska registratorn hamna i begäran"
     idag = BeautifulSoup(client.get("/").text, "html.parser")
-    assert idag.find("a", href=f"/arenden/{aid}#ta-fram"), "Idag ska leda till Ta fram handlingarna"
-    sida = client.get(f"/arenden/{aid}?q=kränkande", follow_redirects=False).text
-    soup = BeautifulSoup(sida, "html.parser")
-    form = soup.find("form", attrs={"hx-post": f"/api/begaran/{bid}/handlingar"})
-    assert form is not None
-    valda = [i["value"] for i in form.find_all("input", attrs={"name": "handling_ids"})]
-    assert valda
-    r = client.post(form["hx-post"], data={"handling_ids": valda[:1]}, headers={"X-CSRF": client.cookies.get("csrf")})
-    assert r.status_code == 200, r.text
-    assert rader(db, f"SELECT status FROM begaran WHERE id = {bid}") == "FORSLAG_KLART"
+    assert idag.find("a", href=f"/begaran/{bid}"), "Idag ska leda till begäran"
+    # Sök, lägg till en träff, ta bort den igen, lägg till och lämna.
+    html, el = _knapp(client, f"/begaran/{bid}?q=kränkande", "/lagg-till")
+    assert htmx_post(client, html, el).status_code == 200
     assert rader(db, f"SELECT COUNT(*) FROM begaran_handling WHERE begaran_id = {bid}") == 1
+    assert "kränkande" in rader(db, f"SELECT sokord FROM begaran WHERE id = {bid}")
+    html, el = _knapp(client, f"/begaran/{bid}", "/ta-bort")
+    assert htmx_post(client, html, el).status_code == 200
+    assert rader(db, f"SELECT COUNT(*) FROM begaran_handling WHERE begaran_id = {bid}") == 0
+    sida = BeautifulSoup(client.get(f"/begaran/{bid}").text, "html.parser")
+    assert not sida.find(attrs={"hx-post": f"/api/begaran/{bid}/lamna"}), "tom begäran kan inte lämnas"
+    html, el = _knapp(client, f"/begaran/{bid}?q=kränkande", "/lagg-till")
+    htmx_post(client, html, el)
+    html, el = _knapp(client, f"/begaran/{bid}", "/lamna")
+    assert htmx_post(client, html, el).status_code == 200
+    assert rader(db, f"SELECT status FROM begaran WHERE id = {bid}") == "FORSLAG_KLART"
     client.cookies.clear()
     logga_in(client, "BESLUTSFATTARE")
     beslut = BeautifulSoup(client.get("/beslut").text, "html.parser")
     assert beslut.find(attrs={"hx-post": f"/api/begaran/{bid}/beslut"}), "begäran ska gå att besluta"
+    # Beslutsfattaren kan skicka tillbaka med en kommentar.
+    html, el = _knapp(client, f"/begaran/{bid}", "/ta-tillbaka")
+    assert htmx_post(client, html, el).status_code == 200
+    assert rader(db, f"SELECT status FROM begaran WHERE id = {bid}") == "NY"
+    assert rader(db, f"SELECT kommentar FROM begaran WHERE id = {bid}")
+
+
+def test_begaransidan_visar_hela_begaran_och_bakgrund(env):
+    """Registratorn ser hela brevet, tidigare kontakt med samma person och ärenden som kan sakna handlingar."""
+    client, db = env
+    logga_in(client, "ADMIN")
+    bid = rader(db, "SELECT b.id FROM begaran b JOIN handling h ON h.id = b.kalla_handling_id "
+                    "WHERE h.avsandare LIKE '%karin.s@%' ORDER BY b.id LIMIT 1")
+    assert bid, "demon ska ha en begäran från Karin Svensson"
+    sida = BeautifulSoup(client.get(f"/begaran/{bid}").text, "html.parser")
+    text = sida.get_text(" ")
+    assert "karin.s@example.se" in text, "avsändaren ska synas"
+    assert "Elsa" in sida.select_one("#begaran-text").get_text(), "hela brevet ska synas, inte bara en sammanfattning"
+    bak = sida.select_one("#bakgrund")
+    assert bak and "kränkande behandling" in bak.get_text().lower(), "tidigare anmälan från samma adress ska synas"
+    assert sida.select_one("ol.steg li[aria-current=step]")
+
+
+def test_starta_begaran_fran_handlingssidan(env):
+    client, db = env
+    logga_in(client, "ADMIN")
+    hid = rader(db, "SELECT id FROM handling WHERE avsandare LIKE '%lina.b@%'")
+    html, el = _knapp(client, f"/handlingar/{hid}", "/api/begaran")
+    r = htmx_post(client, html, el)
+    assert r.status_code == 200, r.text
+    bid = rader(db, "SELECT MAX(id) FROM begaran")
+    assert rader(db, f"SELECT kalla_handling_id FROM begaran WHERE id = {bid}") == hid
+    assert rader(db, f"SELECT kanal FROM begaran WHERE id = {bid}") == "MEJL"
+    assert "Klagomål" in client.get(f"/begaran/{bid}").text or "Bussen" in client.get(f"/begaran/{bid}").text
+    handling = BeautifulSoup(client.get(f"/handlingar/{hid}").text, "html.parser")
+    assert handling.find("a", href=f"/begaran/{bid}")
 
 
 def test_fel_i_webblasaren_visas_som_sida_men_api_far_json(env):

@@ -1,0 +1,243 @@
+{% extends "base.html" %}
+{% block title %}Begäran {{ b.arende_nr or b.id }} - Diarium{% endblock %}
+{% block heading %}Begäran {{ b.arende_nr or b.id }}{% endblock %}
+{% macro rad_handling(t) -%}
+<a href="/handlingar/{{ t.id }}">{{ t.beskrivning or ("Handling " ~ t.id) }}</a>
+{%- if t.riktning == "UPPRATTAD" %}{% if t.mottagare %}<br><small>Till {{ t.mottagare | kort_adress }}</small>{% endif %}
+{%- elif t.avsandare %}<br><small>Från {{ t.avsandare | kort_adress }}</small>{% endif %}
+{%- endmacro %}
+{% macro lagg_till(t, skal) -%}
+{% if kan_samla and t.id not in valda_id %}
+<form hx-post="/api/begaran/{{ b.id }}/lagg-till" hx-disabled-elt="button" class="inline">
+    <input type="hidden" name="handling_ids" value="{{ t.id }}"><input type="hidden" name="skal" value="{{ skal }}">
+    <button type="submit" class="sekundar" aria-label="Lägg till {{ t.beskrivning or ('handling ' ~ t.id) }}">Lägg till</button>
+</form>
+{% elif t.id in valda_id %}<small>Med i begäran</small>{% endif %}
+{%- endmacro %}
+{% macro markering(t) -%}
+{% for l in t.sekretess_lagrum | fran_json %}<span class="badge badge-varning">{{ l }}</span> {% else %}–{% endfor %}
+{%- endmacro %}
+{% block content %}
+<p><a href="/begaran">← Alla begäran</a></p>
+
+<ol class="steg" aria-label="Var begäran är i processen">
+{% for nr, namn in [(1, "Ta emot"), (2, "Samla handlingar"), (3, "Pröva och besluta"), (4, "Skicka")] %}
+    <li class="{% if nr < b.steg %}klar{% elif nr == b.steg %}aktiv{% endif %}"{% if nr == b.steg %} aria-current="step"{% endif %}>{{ namn }}</li>
+{% endfor %}
+</ol>
+
+<dl class="uppgifter">
+    <dt>Typ</dt><dd>{{ b.typ }}</dd>
+    <dt>Kom in</dt><dd>{{ b.mottagen_at | datum }}, {{ b.kanal_text | lower }}</dd>
+    <dt>Tidsmål</dt><dd>{{ b.tidsmal_at | datum }}{% if b.tidsmal_text %} <span class="status {{ b.tidsmal_klass }}">{{ b.tidsmal_text }}</span>{% endif %}</dd>
+    <dt>Läge</dt><dd>{{ b.status }}</dd>
+    <dt>Ärende</dt><dd><a href="/arenden/{{ b.arende_id }}">{{ b.arende_nr }}</a></dd>
+</dl>
+
+{% if b.kod == "NY" and b.kommentar %}
+<div class="notis" role="status"><strong>Beslutsfattaren skickade tillbaka begäran:</strong> {{ b.kommentar }}</div>
+{% endif %}
+
+<section class="kort" id="begaran-text">
+<h2>Vad begär personen?</h2>
+{% if kalla %}
+    {% if kalla.epost %}
+    <table class="fakta">
+        <tr><th scope="row">Från</th><td>{{ kalla.epost.fran or "–" }}</td></tr>
+        <tr><th scope="row">Till</th><td>{{ kalla.epost.till or "–" }}</td></tr>
+        <tr><th scope="row">Skickat</th><td>{{ kalla.epost.datum or "–" }}</td></tr>
+        <tr><th scope="row">Ämne</th><td>{{ kalla.epost.amne or "–" }}</td></tr>
+    </table>
+    <div class="epost-text">{{ kalla.epost.text or "(Meddelandet har ingen text.)" }}</div>
+    {% else %}
+    <p>Från {{ kalla.avsandare | kort_adress or "–" }}, {{ (kalla.inkom_at or kalla.upprattad_at) | datum }}.</p>
+    <div class="epost-text">{{ kalla.text or "(Handlingen har ingen text som går att läsa här. Öppna filen.)" }}</div>
+    {% endif %}
+    {% if kalla.bilagor %}<p>Bilagor: {% for f in kalla.bilagor %}<a href="/filer/{{ f.id }}" target="_blank" rel="noopener">{{ f.ursprungsnamn or "bilaga" }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+    <p><small><a href="/handlingar/{{ kalla.id }}">Öppna handlingen</a>{% if kalla.fil %} · <a href="/filer/{{ kalla.fil.id }}?original=1">Ladda ner originalet</a>{% endif %}{% if b.begaran_text %} · AI:ns sammanfattning: {{ b.begaran_text }}{% endif %}</small></p>
+{% else %}
+    <blockquote>{{ b.begaran_text or "–" }}</blockquote>
+    <p><small>Registratorns anteckning om vad personen begär.</small></p>
+{% endif %}
+
+<details class="sokande"{% if b.sokande or b.sokande_kontakt or b.onskad_form %} open{% endif %}>
+<summary>Uppgifter om den som begär</summary>
+<p><small>Personen får vara anonym. Fråga inte vem hen är eller varför hen vill ha handlingarna. Fråga bara om det behövs för att pröva sekretessen eller för att kunna skicka svaret (29 kap. 16 c § skollagen). Fyll bara i det som personen själv har lämnat.</small></p>
+{% if user.roll == "ADMIN" and b.kod != "EXPEDIERAD" %}
+<form hx-post="/api/begaran/{{ b.id }}/uppgifter" hx-disabled-elt="button">
+    <div class="form-row"><label for="b-sokande">Namn</label><input type="text" id="b-sokande" name="sokande" maxlength="200" value="{{ b.sokande or '' }}"></div>
+    <div class="form-row"><label for="b-kontakt">Kontakt (e-post, telefon eller adress)</label><input type="text" id="b-kontakt" name="kontakt" maxlength="200" value="{{ b.sokande_kontakt or '' }}"></div>
+    <div class="form-row"><label for="b-form">Hur vill personen få handlingarna?</label><input type="text" id="b-form" name="onskad_form" maxlength="200" value="{{ b.onskad_form or '' }}" placeholder="Till exempel: kopia per e-post, läsa på plats"></div>
+    <button type="submit" class="sekundar">Spara uppgifterna</button>
+</form>
+{% else %}
+<dl class="uppgifter">
+    <dt>Namn</dt><dd>{{ b.sokande or "Inte angivet" }}</dd>
+    <dt>Kontakt</dt><dd>{{ b.sokande_kontakt or "Inte angivet" }}</dd>
+    <dt>Önskad form</dt><dd>{{ b.onskad_form or "Inte angivet" }}</dd>
+</dl>
+{% endif %}
+</details>
+</section>
+
+{% if bakgrund %}
+<section class="kort" id="bakgrund">
+<h2>Tidigare kontakt med {{ adress }}</h2>
+<p>Andra handlingar från eller till samma adress. De kan visa vem eller vad begäran gäller.</p>
+<div class="tabellram"><table>
+    <thead><tr><th scope="col">Datum</th><th scope="col">Handling</th><th scope="col">Ärende</th><th scope="col">Sekretessmarkering</th><th scope="col"><span class="visually-hidden">Åtgärd</span></th></tr></thead>
+    <tbody>
+    {% for t in bakgrund %}
+    <tr>
+        <td class="nowrap">{{ (t.datum | datum).split(" ")[0] }}</td>
+        <td><a href="/handlingar/{{ t.id }}">{{ t.beskrivning or ("Handling " ~ t.id) }}</a><br><small>{{ t.riktning_text }}</small></td>
+        <td>{% if t.arende_id %}<a href="/arenden/{{ t.arende_id }}">{{ t.arende_nr }}</a><br><small>{{ t.arende_rubrik }}</small>{% else %}–{% endif %}</td>
+        <td>{{ markering(t) }}</td>
+        <td>{{ lagg_till(t, "Tidigare kontakt med samma person") }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+</table></div>
+</section>
+{% endif %}
+
+<section class="kort" id="valda">
+<h2>Handlingar i begäran ({{ valda | length }})</h2>
+{% if valda %}
+<div class="tabellram"><table>
+    <thead><tr><th scope="col">Datum</th><th scope="col">Handling</th><th scope="col">Ärende</th><th scope="col">Sekretessmarkering</th><th scope="col">Varför med</th>{% if kan_samla %}<th scope="col"><span class="visually-hidden">Åtgärd</span></th>{% endif %}</tr></thead>
+    <tbody>
+    {% for t in valda %}
+    <tr>
+        <td class="nowrap">{{ (t.datum | datum).split(" ")[0] }}</td>
+        <td>{{ rad_handling(t) }}</td>
+        <td>{% if t.arende_id and t.arende_id != b.arende_id %}<a href="/arenden/{{ t.arende_id }}">{{ t.arende_nr }}</a><br><small>{{ t.arende_rubrik }}</small>{% else %}–{% endif %}</td>
+        <td>{{ markering(t) }}</td>
+        <td>{% if t.kalla == "AI" %}<span class="badge">Förslag från AI:n</span>{% else %}<span class="badge">{{ t.tillagd_namn or "Registratorn" }}</span>{% endif %}{% if t.skal %}<br><small>{{ t.skal }}</small>{% endif %}</td>
+        {% if kan_samla %}<td>
+            <form hx-post="/api/begaran/{{ b.id }}/ta-bort" hx-disabled-elt="button" class="inline">
+                <input type="hidden" name="handling_id" value="{{ t.id }}">
+                <button type="submit" class="sekundar" aria-label="Ta bort {{ t.beskrivning or ('handling ' ~ t.id) }} från begäran">Ta bort</button>
+            </form>
+        </td>{% endif %}
+    </tr>
+    {% endfor %}
+    </tbody>
+</table></div>
+{% else %}
+<p>Inga handlingar ännu.{% if kan_samla %} Sök fram dem nedan.{% endif %}</p>
+{% endif %}
+</section>
+
+{% if arenden and b.kod in ("NY", "FORSLAG_KLART") %}
+<section class="kort" id="kontroll">
+<h2>Finns allt med?</h2>
+<p>De här handlingarna ligger i samma ärende som en handling ovan, men de är inte med i begäran. Kontrollera om de ska vara med.</p>
+{% for a in arenden %}
+<h3><a href="/arenden/{{ a.id }}">{{ a.arende_nr }}</a> {{ a.rubrik }}</h3>
+<div class="tabellram"><table>
+    <thead><tr><th scope="col">Datum</th><th scope="col">Handling</th><th scope="col">Sekretessmarkering</th><th scope="col"><span class="visually-hidden">Åtgärd</span></th></tr></thead>
+    <tbody>
+    {% for t in a.saknas %}
+    <tr>
+        <td class="nowrap">{{ (t.datum | datum).split(" ")[0] }}</td>
+        <td><a href="/handlingar/{{ t.id }}">{{ t.beskrivning or ("Handling " ~ t.id) }}</a></td>
+        <td>{{ markering(t) }}</td>
+        <td>{{ lagg_till(t, "Samma ärende: " ~ a.arende_nr) }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+</table></div>
+{% endfor %}
+</section>
+{% endif %}
+
+{% if kan_samla %}
+<section class="kort" id="sok">
+<h2>Sök fler handlingar</h2>
+<form method="get" action="/begaran/{{ b.id }}#sok" role="search">
+    <div class="form-row">
+        <label for="b-q">Sökord</label>
+        <input type="search" id="b-q" name="q" value="{{ sok.q }}" placeholder="Till exempel: utredning 4B">
+    </div>
+    <div class="knapprad">
+        <div class="form-row"><label for="b-fran">Från datum</label><input type="date" id="b-fran" name="fran" value="{{ sok.fran }}"></div>
+        <div class="form-row"><label for="b-till">Till datum</label><input type="date" id="b-till" name="till" value="{{ sok.till }}"></div>
+    </div>
+    <button type="submit" class="sekundar">Sök</button>
+</form>
+{% if b.sokord %}<p><small>Sökord som har använts: {% for s in b.sokord %}<a href="/begaran/{{ b.id }}?q={{ s | urlencode }}#sok">{{ s }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</small></p>{% endif %}
+{% if sok.q or sok.fran or sok.till %}
+{% if traffar %}
+<div class="tabellram"><table>
+    <caption class="visually-hidden">Träffar</caption>
+    <thead><tr><th scope="col">Datum</th><th scope="col">Handling</th><th scope="col">Sekretessmarkering</th><th scope="col"><span class="visually-hidden">Åtgärd</span></th></tr></thead>
+    <tbody>
+    {% for t in traffar %}
+    <tr>
+        <td class="nowrap">{{ (t.datum | datum).split(" ")[0] }}</td>
+        <td>{{ rad_handling(t) }}{% if t.utdrag %}<br><small class="utdrag">{{ t.utdrag }}</small>{% endif %}</td>
+        <td>{% for l in t.lagrum %}<span class="badge badge-varning">{{ l }}</span> {% else %}–{% endfor %}</td>
+        <td>{{ lagg_till(t, ("Sökning: " ~ sok.q) if sok.q else "Sökning på datum") }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+</table></div>
+{% if antal > traffar | length + valda | length %}<p><small>Visar de första träffarna. Gör sökningen smalare för att se fler.</small></p>{% endif %}
+{% else %}
+<p>Inga fler träffar.</p>
+{% endif %}
+{% endif %}
+</section>
+
+<section class="kort" id="lamna">
+<h2>Lämna till beslutsfattaren</h2>
+{% if valda %}
+<form hx-post="/api/begaran/{{ b.id }}/lamna" hx-disabled-elt="button">
+    <div class="form-row">
+        <label for="b-kontroll">Andra ställen där du har letat (frivilligt)</label>
+        <textarea id="b-kontroll" name="kontroll" rows="3" maxlength="2000" placeholder="Till exempel: rektors e-post, pärmen i expeditionen, lärplattformen">{{ b.kontroll_notering or "" }}</textarea>
+    </div>
+    <p><small>Handlingar kan finnas utanför diariet, till exempel i någons e-post, i en pärm eller i ett annat system. Beslutsfattaren ser din anteckning.</small></p>
+    <button type="submit">Lämna till beslutsfattaren</button>
+</form>
+{% else %}
+<p>Lägg till minst en handling först. Om inga handlingar finns, skriv det i ärendet och svara personen med svarsmallen.</p>
+{% endif %}
+</section>
+{% endif %}
+
+{% if b.kod == "FORSLAG_KLART" %}
+<section class="kort" id="hos-beslutsfattaren">
+<h2>Hos beslutsfattaren</h2>
+<p>Registratorn lämnade begäran {{ b.lamnad_at | datum }}. Listan är låst medan beslutsfattaren prövar.</p>
+{% if b.kontroll_notering %}<p><strong>Registratorn har också letat här:</strong> {{ b.kontroll_notering }}</p>{% endif %}
+{% if user.roll == "BESLUTSFATTARE" %}<p><a class="knapp" href="/beslut#begaran-{{ b.id }}">Pröva och besluta</a></p>{% endif %}
+<form hx-post="/api/begaran/{{ b.id }}/ta-tillbaka" hx-disabled-elt="button">
+    {% if user.roll == "BESLUTSFATTARE" %}
+    <div class="form-row">
+        <label for="b-kommentar">Vad behöver registratorn göra? (frivilligt)</label>
+        <textarea id="b-kommentar" name="kommentar" rows="2" maxlength="2000" placeholder="Till exempel: protokollet från elevhälsomötet saknas"></textarea>
+    </div>
+    <button type="submit" class="sekundar">Skicka tillbaka till registratorn</button>
+    {% else %}
+    <button type="submit" class="sekundar">Ta tillbaka och ändra listan</button>
+    {% endif %}
+</form>
+</section>
+{% endif %}
+
+{% if beslut %}
+<section class="kort" id="beslut">
+<h2>Beslut</h2>
+<ul class="lista">{% for x in beslut %}<li>{{ x.typ_text }} {{ x.beslutat_at | datum }}{% if user.roll == "BESLUTSFATTARE" and x.beslutsfattare == user.id|string %} – <a href="/api/beslut/{{ x.id }}/paket">hämta beslut och handlingar (zip)</a>{% endif %}</li>{% endfor %}</ul>
+{% if b.kod == "BESLUTAD" and user.roll == "ADMIN" %}
+<p>Skicka handlingarna eller boka tid för läsning på plats. Använd svarsmallarna. Markera sedan begäran som expedierad.</p>
+<button type="button" hx-post="/api/begaran/{{ b.id }}/expediera" hx-disabled-elt="this"
+        hx-confirm="Har du skickat handlingarna eller bokat tid för läsning på plats?">Markera som expedierad</button>
+{% elif b.kod == "EXPEDIERAD" %}
+<p>Expedierad {{ b.expedierad_at | datum }}.</p>
+{% endif %}
+</section>
+{% endif %}
+{% endblock %}

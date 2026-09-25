@@ -60,13 +60,16 @@ Sidan **Sök** hittar handlingar på nästan allt: ord i beskrivningen eller i s
 E-post visas läsbart, med avkodade tecken. Originalfilen sparas alltid oförändrad och kan laddas ner från samma sida.
 
 ## Begäran om allmän handling
-1. **Registrera direkt**, även när begäran kommer per telefon eller vid besök. Skriv en kort anteckning om vad som begärs. Ge personen ärendenumret.
-2. **Fråga inte** vem personen är eller varför (29 kap. 16 c § skollagen). En kontaktuppgift får du be om om vi ska skicka något, men det är frivilligt.
-3. **Ta fram handlingarna.** Klicka **Ta fram handlingarna** vid begäran på Idag. Sök, markera handlingarna och klicka **Koppla markerade och lämna till beslutsfattaren**. Kontrollera också andra system där handlingarna kan finnas. Har AI-stödet redan kopplat handlingar ser du dem på ärendesidan.
-4. **Beslutsfattaren prövar** i vyn Beslut. Handlingar med sekretessmarkering läggs fram för prövning. Det är beslutsfattaren som beslutar.
-5. **Expediera** när beslutet är fattat: skicka handlingarna eller boka tid för läsning på plats. Använd svarsmallarna. Klicka sedan **Markera som expedierad** på Idag.
+Alla begäran finns under **Begäran** i menyn. Där ser du pågående och klara begäran och hur nära tidsmålet de är.
 
-Registrera en begäran som kommer per telefon, vid besök eller med brev i formuläret **Registrera begäran** längst ner på Idag.
+1. **Registrera direkt**, även när begäran kommer per telefon eller vid besök. Öppna **Begäran → Registrera en ny begäran** och skriv kort vad personen begär. Kom begäran med e-post eller brev som redan finns i diariet, men AI-stödet har inte sett att det är en begäran? Öppna handlingen och välj **Starta begäran från den här handlingen**. Då följer brevet med. Ge personen ärendenumret.
+2. **Fråga inte** vem personen är eller varför (29 kap. 16 c § skollagen). En kontaktuppgift får du be om om vi ska skicka något, men det är frivilligt. Fyll i det personen själv lämnar under **Uppgifter om den som begär**.
+3. **Förstå begäran.** Överst på begäransidan står hela brevet: vem som skrev, när och vad. Under **Tidigare kontakt** ser du andra handlingar från samma adress och vilka ärenden de hör till. Där ser du ofta vem eller vilket ärende begäran gäller, till exempel vems barn.
+4. **Samla handlingarna.** Under **Handlingar i begäran** ser du det som AI-stödet eller du har lagt till, och varför. Ta bort det som inte hör dit med **Ta bort**. Sök fram fler under **Sök fler handlingar** och klicka **Lägg till**. Dina sökord sparas, så att beslutsfattaren ser vad du har sökt på.
+5. **Finns allt med?** Om en handling i begäran hör till ett ärende, visar sidan de andra handlingarna i samma ärende som inte är med. Gå igenom dem.
+6. **Lämna till beslutsfattaren.** Skriv gärna var mer du har letat, till exempel någons e-post eller en pärm. Klicka **Lämna till beslutsfattaren**. Listan är sedan låst. Behöver du ändra något klickar du **Ta tillbaka och ändra listan**. Beslutsfattaren kan också skicka tillbaka begäran med en kommentar. Kommentaren står överst på begäransidan.
+7. **Beslutsfattaren prövar** i vyn Beslut. Handlingar med sekretessmarkering läggs fram för prövning. Det är beslutsfattaren som beslutar.
+8. **Expediera** när beslutet är fattat: skicka handlingarna eller boka tid för läsning på plats. Använd svarsmallarna. Klicka sedan **Markera som expedierad** på begäransidan eller på Idag.
 
 **Tidsmål:** 2027–2028 ska vi svara inom rimlig tid (29 kap. 16 a § skollagen); systemet sätter tidsmålet till nästa dag. Från 2029-01-01 gäller skyndsamt: samma dag om det går.
 

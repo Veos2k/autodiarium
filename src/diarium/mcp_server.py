@@ -376,7 +376,11 @@ def tool_begaran_skapa(kalla_handling_id: int = None,
 
 @mcp.tool(name="begaran_foresla")
 def tool_begaran_foresla(begaran_id: int, provning: list) -> dict:
-    """Registrera träffar och bedömning per handling."""
+    """Registrera träffar och bedömning per handling.
+
+    Varje post i provning kan ha "skal" (varför handlingen matchar).
+    Begäran blir inte FORSLAG_KLART – den förblir NY tills registratorn lämnar den vidare.
+    """
     _check_rate()
     conn = connect(_get_db_path())  # auth done in AuthMiddleware
     try:

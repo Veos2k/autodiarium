@@ -8,10 +8,24 @@
 {% endif %}
 {% for b in begaraner %}
 <section class="begaran" aria-labelledby="b{{ b.id }}">
-    <h2 id="b{{ b.id }}">{% if b.arende_nr %}<a href="/arenden/{{ b.arende_id }}">{{ b.arende_nr }}</a>{% else %}Begäran {{ b.id }}{% endif %} – {{ koder.get(b.typ, b.typ) }}</h2>
-    <p><span class="status">{{ koder.get(b.status, b.status) }}</span>
-       Mottagen {{ b.mottagen_at | datum }}. Tidsmål {{ b.tidsmal_at | datum }}.</p>
-    <blockquote class="kort">{{ b.begaran_text }}</blockquote>
+    <h2 id="b{{ b.id }}"><a href="/begaran/{{ b.id }}">{{ b.arende_nr or ("Begäran " ~ b.id) }}</a> – {{ koder.get(b.typ, b.typ) }}</h2>
+    <p>Mottagen {{ b.mottagen_at | datum }}. Tidsmål {{ b.tidsmal_at | datum }}.
+       <a href="/begaran/{{ b.id }}">Se hela begäran, bakgrunden och registratorns sökningar</a>.</p>
+    <details class="kort begaran-hel" open>
+        <summary>Vad personen begär</summary>
+        {% set k = b.kalla %}
+        {% if k and k.epost %}
+        <p><small>Från {{ k.epost.fran or "–" }}, {{ k.epost.datum }}. Ämne: {{ k.epost.amne or "–" }}</small></p>
+        <div class="epost-text">{{ k.epost.text or "(Meddelandet har ingen text.)" }}</div>
+        {% elif k %}
+        <div class="epost-text">{{ k.text or "(Ingen text. Öppna handlingen.)" }}</div>
+        {% else %}
+        <blockquote>{{ b.begaran_text }}</blockquote>
+        {% endif %}
+        {% if b.sokande or b.sokande_kontakt or b.onskad_form %}<p><small>Uppgifter som personen har lämnat: {{ [b.sokande, b.sokande_kontakt, b.onskad_form] | select | join(", ") }}</small></p>{% endif %}
+        <p><small>Registratorn har sökt på: {{ b.sokord | join(", ") if b.sokord else "–" }}.
+           {% if b.kontroll_notering %}Har också letat här: {{ b.kontroll_notering }}{% endif %}</small></p>
+    </details>
 
     {% if not b.handlingar %}
     <p class="kort">Inga handlingar är kopplade till begäran ännu. Registratorn tar fram handlingarna först.</p>
@@ -29,10 +43,10 @@
             <summary>{% if h.rutor %}Föreslagen maskning ({{ h.rutor | length }} {{ "ruta" if h.rutor | length == 1 else "rutor" }}){% else %}Visa handlingen ({{ h.sidor | length }} {{ "sida" if h.sidor | length == 1 else "sidor" }}){% endif %}</summary>
         <div class="sidor">
             {% for s in h.sidor %}
-            <figure class="sidram">
+            <figure class="sidram"{% if user.roll == "BESLUTSFATTARE" %} data-sida="{{ s.nr - 1 }}" data-w="{{ s.w }}" data-h="{{ s.h }}"{% endif %} style="aspect-ratio:{{ s.w }}/{{ s.h }}">
                 <img class="sida" src="/filer/{{ h.fil_id }}/sida/{{ s.nr }}.png" alt="Sida {{ s.nr }} av {{ h.beskrivning }}" loading="lazy">
                 {% for r in s.rutor %}
-                <div class="maskruta" data-lagrum="{{ r.lagrum }}" title="Föreslagen maskning: {{ r.lagrum }}"
+                <div class="maskruta{% if r.kalla != 'AI' %} egen{% endif %}" data-lagrum="{{ r.lagrum }}" title="Föreslagen maskning: {{ r.lagrum }}"
                      style="left:{{ r.left }}%;top:{{ r.top }}%;width:{{ r.width }}%;height:{{ r.height }}%">{{ r.lagrum }}</div>
                 {% endfor %}
             </figure>
@@ -40,7 +54,38 @@
         </div>
         </details>
         {% elif h.fil_id %}
-        <p><a href="/filer/{{ h.fil_id }}">Öppna filen</a></p>
+        <p><a href="/filer/{{ h.fil_id }}">Öppna filen</a>. Egna maskningsrutor går bara att lägga i PDF-filer.</p>
+        {% endif %}
+        {% if h.sidor and user.roll == "BESLUTSFATTARE" %}
+        <div class="maskning-verktyg">
+            {% if h.rutor %}
+            <p><strong>Maskningsrutor</strong></p>
+            <ol class="rutlista">
+            {% for r in h.rutor %}
+                <li>Sida {{ (r.sida or 0) + 1 }} – {{ r.lagrum }} <small>({{ "AI:n" if r.kalla == "AI" else "egen ruta" }})</small>
+                    <form hx-post="/api/maskning/{{ r.id }}/ta-bort" hx-disabled-elt="button" class="inline">
+                        <button type="submit" class="sekundar" aria-label="Ta bort ruta {{ loop.index }} på sida {{ (r.sida or 0) + 1 }}">Ta bort</button>
+                    </form></li>
+            {% endfor %}
+            </ol>
+            {% endif %}
+            <form class="maska-text" hx-post="/api/maskning" hx-disabled-elt="button" data-kraver-inmatning>
+                <input type="hidden" name="fil_id" value="{{ h.fil_id }}">
+                <div class="form-row"><label for="mt-text-{{ h.id }}">Maska en text överallt i handlingen</label>
+                    <input type="text" id="mt-text-{{ h.id }}" name="text" required placeholder="Till exempel ett namn"></div>
+                <div class="form-row"><label for="mt-lagrum-{{ h.id }}">Lagrum</label>
+                    <select id="mt-lagrum-{{ h.id }}" name="lagrum" required><option value="">Välj lagrum</option>{% for l in lagrum_lista %}<option{% if l == h.lagrum %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+                <button type="submit" class="sekundar">Lägg till rutor</button>
+            </form>
+            <p><small>Du kan också rita en ruta: håll ned musknappen på sidan och dra. Välj sedan lagrum.</small></p>
+            <form class="rita-form" hx-post="/api/maskning" hx-disabled-elt="button" data-fylls-av-js hidden>
+                <input type="hidden" name="fil_id" value="{{ h.fil_id }}">
+                {% for f in ("sida", "x0", "y0", "x1", "y1") %}<input type="hidden" name="{{ f }}" value="">{% endfor %}
+                <div class="form-row"><label for="rl-{{ h.id }}">Lagrum för den ritade rutan</label>
+                    <select id="rl-{{ h.id }}" name="lagrum" required><option value="">Välj lagrum</option>{% for l in lagrum_lista %}<option{% if l == h.lagrum %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+                <div class="knapprad"><button type="submit">Spara rutan</button> <button type="button" class="sekundar rita-avbryt">Avbryt</button></div>
+            </form>
+        </div>
         {% endif %}
     </article>
     {% endfor %}

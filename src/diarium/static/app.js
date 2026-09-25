@@ -145,3 +145,42 @@ document.body.addEventListener('htmx:afterRequest', e => {
     form.fraga.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } });
     document.getElementById('chatt-rensa').addEventListener('click', () => { sessionStorage.removeItem(KEY); visa(); });
 })();
+
+// Beslut: rita en egen maskningsruta på en sida. Koordinaterna blir PDF-punkter och fylls i formuläret under sidorna.
+(() => {
+    document.querySelectorAll('figure.sidram[data-w]').forEach(fig => {
+        const art = fig.closest('article'), form = art && art.querySelector('.rita-form');
+        if (!form) return;
+        fig.classList.add('ritbar');
+        fig.querySelector('img')?.setAttribute('draggable', 'false');
+        let start = null, ruta = null;
+        const pos = e => { const r = fig.getBoundingClientRect();
+            return {x: Math.min(100, Math.max(0, (e.clientX - r.left) / r.width * 100)),
+                    y: Math.min(100, Math.max(0, (e.clientY - r.top) / r.height * 100))}; };
+        const bort = () => { art.querySelectorAll('.maskruta.ritad').forEach(d => d.remove()); };
+        fig.addEventListener('pointerdown', e => {
+            if (e.button !== 0 || e.target.closest('.maskruta:not(.ritad)')) return;
+            e.preventDefault(); bort(); fig.setPointerCapture(e.pointerId);
+            start = pos(e); ruta = document.createElement('div'); ruta.className = 'maskruta ritad'; fig.append(ruta);
+        });
+        fig.addEventListener('pointermove', e => {
+            if (!start) return;
+            const p = pos(e);
+            Object.assign(ruta.style, {left: Math.min(start.x, p.x) + '%', top: Math.min(start.y, p.y) + '%',
+                width: Math.abs(p.x - start.x) + '%', height: Math.abs(p.y - start.y) + '%'});
+        });
+        fig.addEventListener('pointerup', e => {
+            if (!start) return;
+            const p = pos(e), x0 = Math.min(start.x, p.x), x1 = Math.max(start.x, p.x),
+                  y0 = Math.min(start.y, p.y), y1 = Math.max(start.y, p.y);
+            start = null;
+            if (x1 - x0 < 1 || y1 - y0 < 0.5) { bort(); return; }
+            const w = parseFloat(fig.dataset.w), h = parseFloat(fig.dataset.h), f = form.elements;
+            f.sida.value = fig.dataset.sida;
+            f.x0.value = (x0 * w / 100).toFixed(1); f.x1.value = (x1 * w / 100).toFixed(1);
+            f.y0.value = (y0 * h / 100).toFixed(1); f.y1.value = (y1 * h / 100).toFixed(1);
+            form.hidden = false; form.querySelector('select').focus();
+        });
+        form.querySelector('.rita-avbryt').addEventListener('click', () => { bort(); form.hidden = true; });
+    });
+})();

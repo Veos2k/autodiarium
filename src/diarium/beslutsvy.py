@@ -34,11 +34,11 @@ def _sidor(store, fil, rutor):
             if (r["sida"] or 0) + 1 != nr or None in (r["x0"], r["y0"], r["x1"], r["y1"]):
                 continue
             pa_sidan.append({
-                "id": r["id"], "lagrum": r["lagrum"] or "",
+                "id": r["id"], "lagrum": r["lagrum"] or "", "kalla": r.get("kalla"),
                 "left": round(100 * r["x0"] / w, 2), "top": round(100 * r["y0"] / h, 2),
                 "width": round(100 * (r["x1"] - r["x0"]) / w, 2), "height": round(100 * (r["y1"] - r["y0"]) / h, 2),
             })
-        sidor.append({"nr": nr, "rutor": pa_sidan})
+        sidor.append({"nr": nr, "rutor": pa_sidan, "w": round(w, 1), "h": round(h, 1)})
     return sidor
 
 
@@ -47,7 +47,7 @@ def beslut_data(conn, store):
     for b in conn.execute(
             "SELECT b.id, b.status, a.typ, a.arende_nr, b.arende_id, b.mottagen_at, b.tidsmal_at, b.begaran_text FROM begaran b "
             "LEFT JOIN arende a ON a.id = b.arende_id "
-            "WHERE b.status IN ('NY', 'FORSLAG_KLART') ORDER BY b.tidsmal_at"):
+            "WHERE b.status = 'FORSLAG_KLART' ORDER BY b.tidsmal_at"):
         b = dict(b)
         handlingar = []
         for h in conn.execute(
@@ -60,7 +60,7 @@ def beslut_data(conn, store):
                                "ORDER BY id LIMIT 1", (h["id"],)).fetchone()
             h["fil_id"] = fil["id"] if fil else None
             rutor = [dict(r) for r in conn.execute(
-                "SELECT id, sida, x0, y0, x1, y1, lagrum FROM maskning WHERE fil_id = ? AND status = 'FORSLAG' "
+                "SELECT id, sida, x0, y0, x1, y1, lagrum, kalla FROM maskning WHERE fil_id = ? AND status = 'FORSLAG' "
                 "ORDER BY sida, y0", (h["fil_id"],))] if fil else []
             h["rutor"] = rutor
             h["sidor"] = _sidor(store, dict(fil) if fil else None, rutor)

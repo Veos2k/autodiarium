@@ -4,10 +4,10 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}Diarium{% endblock %}</title>
-    <link rel="stylesheet" href="/static/app.css?v=23">
+    <link rel="stylesheet" href="/static/app.css?v=24">
     <link rel="stylesheet" href="/tema.css{% if tema_forhand %}?tema={{ tema_forhand }}{% endif %}">
     <script src="/static/htmx.min.js"></script>
-    <script src="/static/app.js?v=3" defer></script>
+    <script src="/static/app.js?v=4" defer></script>
 </head>
 <body>
     <a class="hoppa" href="#innehall">Hoppa till innehållet</a>
@@ -25,6 +25,7 @@
                 <a href="/" class="{% if active == 'idag' %}active{% endif %}"{% if active == 'idag' %} aria-current="page"{% endif %}>Idag</a>
                 {% if user and user.roll != "REVISOR" %}
                 <a href="/sok" class="{% if active == 'sok' %}active{% endif %}"{% if active == 'sok' %} aria-current="page"{% endif %}>Sök</a>
+                <a href="/begaran" class="{% if active == 'begaran' %}active{% endif %}"{% if active == 'begaran' %} aria-current="page"{% endif %}>Begäran</a>
                 <a href="/beslut" class="{% if active == 'beslut' %}active{% endif %}"{% if active == 'beslut' %} aria-current="page"{% endif %}>Beslut</a>
                 {% endif %}
                 {% if user and user.roll == "ADMIN" %}
