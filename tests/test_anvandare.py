@@ -59,3 +59,13 @@ def test_bara_registratorn_far_andra_anvandare(env):
     logga_in(client, "BESLUTSFATTARE")
     aid = rader(db, "SELECT id FROM anvandare WHERE roll = 'ADMIN'")
     assert _post(client, f"/api/anvandare/{aid}/inaktivera").status_code == 403
+
+
+def test_senast_inloggad_visas(env):
+    client, db = env
+    logga_in(client, "ADMIN")
+    soup = BeautifulSoup(client.get("/installningar").text, "html.parser")
+    rader_ = {tr.find("td").get_text(" ", strip=True): tr for tr in soup.select("#anvandare tbody tr")}
+    admin = next(v for k, v in rader_.items() if "(du)" in k)
+    assert "Aldrig" not in admin.select_one('[data-etikett="Senast inloggad"]').get_text()
+    assert any("Aldrig" in v.select_one('[data-etikett="Senast inloggad"]').get_text() for v in rader_.values())

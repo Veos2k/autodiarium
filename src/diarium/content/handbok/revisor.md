@@ -35,7 +35,7 @@ Gå igenom detta minst en gång per termin:
 - [ ] **Registerförteckningen** (artikel 30) stämmer med hur systemet faktiskt används.
 - [ ] **Konsekvensbedömningen** (artikel 35) är uppdaterad efter byte av AI-modell eller nya funktioner.
 - [ ] **GDPR-begäran** har besvarats inom en månad, eller förlängts med skäl (artikel 12.3).
-- [ ] **Behörigheter:** bara de som behöver en roll har den. Avslutade anställningar har tagits bort.
+- [ ] **Behörigheter:** bara de som behöver en roll har den. Avslutade anställningar är avstängda. Be registratorn visa användarlistan under Inställningar: kolumnen *Senast inloggad* visar konton som inte används.
 - [ ] **Personuppgiftsincidenter** har bedömts och vid behov anmälts till IMY inom 72 timmar (artikel 33).
 - [ ] **Gallring** har skett enligt beslut, och ingenting har gallrats utan beslut.
 - [ ] **AI-stödet** har inte fattat beslut eller lämnat ut något. Sök i loggen efter händelser där aktören är AI.

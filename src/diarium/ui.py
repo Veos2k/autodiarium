@@ -1026,7 +1026,9 @@ def register_ui_routes(app):
             huvudman_postadress = settings.get("huvudman_postadress", "")
             huvudman_epost = settings.get("huvudman_epost", "")
             anvandare = [dict(r) for r in conn.execute(
-                "SELECT id, namn, roll, delegation_ref, aktiv FROM anvandare ORDER BY aktiv DESC, roll, namn")]
+                "SELECT a.id, a.namn, a.roll, a.delegation_ref, a.aktiv, "
+                "(SELECT MAX(ts) FROM audit_logg l WHERE l.tabell = 'anvandare' AND l.rad_id = CAST(a.id AS TEXT) AND l.atgard = 'INLOGG') AS senast "
+                "FROM anvandare a ORDER BY a.aktiv DESC, a.roll, a.namn")]
         finally:
             conn.close()
         
