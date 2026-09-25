@@ -131,3 +131,13 @@ def test_idag_ar_kortlista_pa_mobil():
     assert "table.kortlista" in css
     idag = open(os.path.join(os.path.dirname(__file__), "..", "src", "diarium", "templates", "idag.html"), encoding="utf-8").read()
     assert 'class="kortlista"' in idag and "k-rubrik" in idag
+
+
+def test_soklistan_klipps_inte():
+    """Tabeller har overflow: hidden (runda hörn). Söklistan ligger i en rullande ram så att ingen kolumn klipps."""
+    bas = os.path.join(os.path.dirname(__file__), "..", "src", "diarium")
+    sok = open(os.path.join(bas, "templates", "sok.html"), encoding="utf-8").read()
+    assert '<div class="tabellram"><table class="traffar">' in sok
+    css = open(os.path.join(bas, "static", "app.css"), encoding="utf-8").read()
+    assert ".tabellram { overflow-x: auto;" in css
+    assert "a.sortera { color: inherit; text-decoration: none; white-space: nowrap; }" not in css

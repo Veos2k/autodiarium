@@ -236,7 +236,7 @@ details.filter[open] > summary { margin-bottom: 1rem; }
 .resultathuvud { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: .5rem; }
 .tabellrull { overflow-x: auto; }
 table.traffar td { vertical-align: top; }
-a.sortera { color: inherit; text-decoration: none; white-space: nowrap; }
+a.sortera { color: inherit; text-decoration: none; }
 a.sortera:hover, a.sortera:focus-visible { text-decoration: underline; }
 .utdrag { margin: .35rem 0 0; font-size: .88rem; color: var(--muted); }
 mark { background: #fde68a; color: #111827; padding: 0 .1em; border-radius: 2px; }
@@ -260,11 +260,11 @@ button.tagg-ta-bort:hover { border-color: var(--danger); color: var(--danger); }
 /* E-post visad läsbart */
 .epost-text { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 1rem; padding-top: 1rem;
               border-top: 1px solid var(--border); }
-table.traffar td:nth-child(3) { min-width: 16rem; }
+table.traffar td:nth-child(3) { min-width: 13rem; }
 
 /* Visuell genomgång 2 */
 table.traffar .tagg, table.traffar .badge { white-space: normal; }
-table.traffar td:nth-child(7) { min-width: 9rem; }
+table.traffar td:nth-child(7) { min-width: 7.5rem; }
 .sidvisning > summary { cursor: pointer; font-weight: 600; margin: .75rem 0 .25rem; }
 .begaran .sidor { grid-template-columns: 1fr; max-width: 800px; }
 .lucka { background: color-mix(in srgb, var(--warn) 12%, var(--surface)); border: 1px dashed var(--warn);
@@ -322,3 +322,8 @@ details.ny-kod form { display: grid; gap: .35rem; margin-top: .4rem; min-width: 
   table.staplad td[data-etikett]::before { content: attr(data-etikett) ": "; color: var(--muted); font-size: .85rem; }
   table.staplad td.knapprad::before { content: none; }
 }
+
+/* Breda tabeller: rulla i sin egen ram i stället för att klippa kolumner (tabellen har overflow: hidden för de runda hörnen) */
+.tabellram { overflow-x: auto; margin: .5rem 0 1rem; }
+.tabellram > table { margin: 0; }
+table.traffar th, table.traffar td { padding-left: .6rem; padding-right: .6rem; }

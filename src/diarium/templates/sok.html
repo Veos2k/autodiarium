@@ -52,7 +52,7 @@
     </div>
     {% if res.rader %}
     <div class="tabellrull">
-    <table class="traffar">
+    <div class="tabellram"><table class="traffar">
         <caption class="visually-hidden">Sökresultat. Klicka på en kolumnrubrik för att sortera.</caption>
         <thead><tr>
             {{ th("nr", "Nr") }}{{ th("datum", "Datum") }}{{ th("beskrivning", "Beskrivning") }}{{ th("avsandare", "Avsändare / mottagare") }}{{ th("process", "Process") }}{{ th("sekretess", "Sekretess") }}<th scope="col">Taggar</th>{{ th("status", "Status") }}
@@ -61,7 +61,7 @@
         {% for r in res.rader %}
         <tr>
             <td class="nowrap"><a href="/handlingar/{{ r.id }}" aria-label="Handling {{ r.id }}">{{ r.id }}</a>{% if r.arende_nr %}<br><small><a href="/arenden/{{ r.arende_id }}" title="{{ r.arende_rubrik }}">{{ r.arende_nr }}</a></small>{% endif %}</td>
-            <td class="nowrap">{{ r.datum | datum }}<br><small>{{ r.riktning_text }}</small></td>
+            {% set dt = (r.datum | datum).split(" ", 1) %}<td class="datumcell"><span class="nowrap">{{ dt[0] }}</span> <span class="nowrap">{{ dt[1] if dt | length > 1 else "" }}</span><br><small>{{ r.riktning_text }}</small></td>
             <td><a href="/handlingar/{{ r.id }}">{{ r.beskrivning or ("Handling " ~ r.id) }}</a>{% if r.fore_2027 %} <span class="badge">före 2027</span>{% endif %}
                 {% if r.utdrag %}<p class="utdrag">{{ r.utdrag }}</p>{% endif %}</td>
             <td>{% if r.riktning == "UPPRATTAD" %}{{ (r.mottagare | kort_adress) or "–" }}{% else %}{{ (r.avsandare | kort_adress) or "–" }}{% endif %}{% if ("mottagare" if r.riktning == "UPPRATTAD" else "avsandare") in r.dolda %} <span class="badge badge-varning" title="Visas inte i det offentliga diariet">dold</span>{% endif %}</td>
@@ -72,7 +72,7 @@
         </tr>
         {% endfor %}
         </tbody>
-    </table>
+    </table></div>
     </div>
     {% if res.sidor > 1 %}
     <nav class="sidnav" aria-label="Sidor">
