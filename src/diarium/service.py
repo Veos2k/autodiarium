@@ -265,6 +265,16 @@ def arende_avsluta(conn, arende_id, motivering, aktor=("SYSTEM", None)):
              aktor_id=aktor[1])
 
 
+# Hur personen vill få handlingarna. Koderna används också i beslutet (avgift och utlämningssätt).
+ONSKAD_FORMER = {"EPOST": "Kopia per e-post", "PAPPER": "Papperskopia per post", "PA_STALLET": "Läsa på plats"}
+
+
+def _epost_adress(text):
+    """E-postadressen i en avsändare som "Karin Svensson <karin.s@example.se>"."""
+    m = re.search(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", text or "")
+    return m.group(0) if m else None
+
+
 def begaran_skapa(conn, kalla_handling_id=None, text="", kanal="MEJL",
                    typ="TF", aktor=("SYSTEM", None), now=None,
                    sokande=None, kontakt=None, onskad_form=None,
@@ -306,6 +316,12 @@ def begaran_skapa(conn, kalla_handling_id=None, text="", kanal="MEJL",
             else:
                 tidsmal = now + timedelta(days=1)
 
+        # Kom begäran med e-post: svara till samma adress, som kopia per e-post. Går att ändra.
+        if kanal == "MEJL" and kalla_handling_id and not kontakt:
+            fran = conn.execute("SELECT avsandare FROM handling WHERE id = ?", (kalla_handling_id,)).fetchone()
+            kontakt = _epost_adress(fran[0] if fran else None)
+            if kontakt and not onskad_form:
+                onskad_form = "EPOST"
         conn.execute("""
             INSERT INTO begaran (arende_id, mottagen_at, kanal, begaran_text,
                 kalla_handling_id, sokande, sokande_kontakt, onskad_form, tidsmal_at)
@@ -822,6 +838,8 @@ def begaran_uppgifter(conn, begaran_id, sokande=None, kontakt=None,
     sokande = clean(sokande)
     kontakt = clean(kontakt)
     onskad_form = clean(onskad_form)
+    if onskad_form and onskad_form not in ONSKAD_FORMER:
+        raise ValueError("Välj hur personen vill få handlingarna i listan.")
     
     # Hämta nuvarande värden för loggning
     cur = conn.execute("SELECT sokande, sokande_kontakt, onskad_form FROM begaran WHERE id = ?",

@@ -134,7 +134,8 @@ CREATE TABLE IF NOT EXISTS anvandare (
     passkeys TEXT,
     aktiv INTEGER NOT NULL DEFAULT 1,
     delegation_ref TEXT,
-    token_hash TEXT
+    token_hash TEXT,
+    far_besluta INTEGER NOT NULL DEFAULT 0
 );
 
 -- Inloggade sessioner (bara hash av sessions-id; se auth.py)
@@ -180,6 +181,20 @@ CREATE TABLE IF NOT EXISTS notis (
     skal TEXT,
     lank TEXT,
     lest INTEGER DEFAULT 0
+);
+
+-- Delegationsbeslut: vem som får besluta om maskning och avslag (UTKAST, GALLER, UPPHORD, BORTTAGET)
+CREATE TABLE IF NOT EXISTS delegation (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    status TEXT NOT NULL DEFAULT 'UTKAST',
+    personer TEXT NOT NULL,
+    galler_fran TEXT,
+    skapad_av TEXT,
+    skapad_at TEXT NOT NULL,
+    utkast_sha TEXT,
+    handling_id INTEGER REFERENCES handling(id),
+    registrerad_av TEXT,
+    registrerad_at TEXT
 );
 
 -- Rättelse tabell

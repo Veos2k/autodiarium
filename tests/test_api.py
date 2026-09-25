@@ -28,7 +28,7 @@ def db_path(tmp_path):
                  ("Test Admin", "ADMIN", token_hash))
     # Seeda en beslutsfattare
     token_hash2 = hashlib.sha256("testbeslut".encode()).hexdigest()
-    conn.execute("INSERT INTO anvandare (namn, roll, token_hash, delegation_ref) VALUES (?, ?, ?, ?)",
+    conn.execute("INSERT INTO anvandare (namn, roll, token_hash, delegation_ref, far_besluta) VALUES (?, ?, ?, ?, 1)",
                  ("Test Beslutsfattare", "BESLUTSFATTARE", token_hash2, "del-1"))
     # Seeda en revisor
     token_hash3 = hashlib.sha256("testrevisor".encode()).hexdigest()
@@ -148,16 +148,13 @@ def test_logg_export_admin_403(client):
 
 
 def test_anvandare_beslutskrav(client):
-    """BESLUTSFATTARE ska kräva delegation_ref."""
+    """En ny beslutsfattare skapas utan beslutsrätt. Rätten kommer bara från ett registrerat delegationsbeslut."""
     resp = client.post("/api/anvandare", headers=admin_headers(),
-                       json={"namn": "New User", "roll": "BESLUTSFATTARE",
-                              "token": "newtoken"})
-    assert resp.status_code == 400
-
-    resp = client.post("/api/anvandare", headers=admin_headers(),
-                       json={"namn": "New User", "roll": "BESLUTSFATTARE",
-                              "token": "newtoken", "delegation_ref": "del-2"})
+                       json={"namn": "New User", "roll": "BESLUTSFATTARE", "token": "newtoken"})
     assert resp.status_code == 200
+    conn = connect(os.environ["DIARIUM_DB"])
+    assert conn.execute("SELECT far_besluta FROM anvandare WHERE namn = 'New User'").fetchone()[0] == 0
+    conn.close()
 
 
 def test_admin_kan_inte_utlamna_sekretess(client):

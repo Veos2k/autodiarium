@@ -19,7 +19,7 @@ def db_path(tmp_path):
                  ("Test Admin", "ADMIN", token_hash))
     # Seeda en beslutsfattare
     token_hash2 = hashlib.sha256("testbeslut".encode()).hexdigest()
-    conn.execute("INSERT INTO anvandare (namn, roll, token_hash, delegation_ref) VALUES (?, ?, ?, ?)",
+    conn.execute("INSERT INTO anvandare (namn, roll, token_hash, delegation_ref, far_besluta) VALUES (?, ?, ?, ?, 1)",
                  ("Test Beslutsfattare", "BESLUTSFATTARE", token_hash2, "del-1"))
     conn.commit()
     conn.close()

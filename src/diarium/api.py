@@ -681,13 +681,15 @@ async def begaran_beslut(request: Request, id: int):
                 if egna > 0:
                     raise HTTPException(403, "Fyra ögon: någon annan än du ska besluta om maskningar som du själv har lagt till.")
         # Begäran måste vara öppen
-        b = conn.execute("SELECT status FROM begaran WHERE id = ?", (id,)).fetchone()
+        b = conn.execute("SELECT status, onskad_form FROM begaran WHERE id = ?", (id,)).fetchone()
         if not b:
             raise HTTPException(404, "Begäran finns inte.")
         if b["status"] != "NY":
             raise HTTPException(409, "Begäran är inte öppen.")
         from .db import logg
-        from .service import beslut_fatta
+        from .service import beslut_fatta, ONSKAD_FORMER
+        if not body.get("onskad_form") and b["onskad_form"] in ONSKAD_FORMER:
+            body["onskad_form"] = b["onskad_form"]
         try:
             with conn:
                 for r in rutor:
@@ -887,10 +889,7 @@ async def anvandare_skapa(request: Request):
     if not body.get("delegation_ref"):
         body["delegation_ref"] = None
 
-    # BESLUTSFATTARE kräver delegation_ref
-    if roll == "BESLUTSFATTARE":
-        if not body.get("delegation_ref"):
-            raise HTTPException(400, "En beslutsfattare måste ha en hänvisning till delegationsbeslutet.")
+    # Rätten att besluta kommer från ett registrerat delegationsbeslut, inte från rollen (delegation.py).
 
     conn = get_db()
     try:
@@ -1185,8 +1184,9 @@ async def anvandare_behorighet_endpoint(request: Request, id: int):
             raise HTTPException(404, "Användaren finns inte.")
         if a["roll"] == "REVISOR":
             raise HTTPException(400, "En revisor kan inte besluta.")
-        if far_besluta and not delegation_ref:
-            raise HTTPException(400, "Skriv vilket delegationsbeslut som ger rätten att besluta.")
+        if far_besluta and not a["far_besluta"]:
+            raise HTTPException(400, "Rätten att besluta ges bara i ett underskrivet delegationsbeslut. "
+                                     "Gör ett nytt beslut under Vem får besluta.")
 
         with conn:
             fore = {"far_besluta": a["far_besluta"], "delegation_ref": a["delegation_ref"]}
@@ -1202,6 +1202,78 @@ async def anvandare_behorighet_endpoint(request: Request, id: int):
                                     "delegation_ref": delegation_ref or a["delegation_ref"]}),
                  aktor_id=str(user["id"]))
         return Response(status_code=200, headers={"HX-Refresh": "true"})
+    finally:
+        conn.close()
+
+
+@app.post("/api/delegation")
+async def delegation_utkast_endpoint(request: Request):
+    """Registratorn gör ett utkast till delegationsbeslut: vilka som ska få besluta om maskning och avslag."""
+    user = require_role(request, "ADMIN")
+    form = await request.form()
+    from . import delegation
+    conn = get_db()
+    try:
+        try:
+            did = delegation.skapa_utkast(conn, form.getlist("person_ids"), form.get("galler_fran"), user)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        return JSONResponse({"id": did}, headers={"HX-Refresh": "true"})
+    finally:
+        conn.close()
+
+
+@app.get("/api/delegation/{id}/pdf")
+async def delegation_pdf_endpoint(request: Request, id: int):
+    """Utkastet som PDF, för underskrift."""
+    require_role(request, "ADMIN")
+    from . import delegation
+    conn = get_db()
+    try:
+        try:
+            data = delegation.utkast_pdf(conn, id)
+        except LookupError as e:
+            raise HTTPException(404, str(e))
+        return Response(data, media_type="application/pdf",
+                        headers={"Content-Disposition": f'attachment; filename="delegationsbeslut-utkast-{id}.pdf"'})
+    finally:
+        conn.close()
+
+
+@app.post("/api/delegation/{id}/underskriven")
+async def delegation_registrera_endpoint(request: Request, id: int, file: UploadFile = File(None)):
+    """Registrera det skannade, underskrivna beslutet. Först då får personerna besluta."""
+    user = require_role(request, "ADMIN")
+    form = await request.form()
+    data = await file.read(MAX_FIL + 1) if file else b""
+    if len(data) > MAX_FIL:
+        raise HTTPException(413, f"Filen är för stor. Största tillåtna storlek är {MAX_FIL // 1_000_000} MB.")
+    from . import delegation
+    conn = get_db()
+    try:
+        try:
+            hid = delegation.registrera(conn, get_store(), id, data, file.filename if file else None,
+                                        (file.content_type if file else "") or "", user, form.get("bekraftar") == "1")
+        except LookupError as e:
+            raise HTTPException(404, str(e))
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        return JSONResponse({"handling_id": hid}, headers={"HX-Refresh": "true"})
+    finally:
+        conn.close()
+
+
+@app.post("/api/delegation/{id}/ta-bort")
+async def delegation_ta_bort_endpoint(request: Request, id: int):
+    user = require_role(request, "ADMIN")
+    from . import delegation
+    conn = get_db()
+    try:
+        try:
+            delegation.ta_bort_utkast(conn, id, user)
+        except LookupError as e:
+            raise HTTPException(404, str(e))
+        return JSONResponse({"ok": True}, headers={"HX-Refresh": "true"})
     finally:
         conn.close()
 
@@ -1293,9 +1365,8 @@ async def maskning_lagg_till(request: Request):
     import pymupdf as fitz
     from .katalog import LAGRUM
     from .db import logg as db_logg
-    user = get_user(request)
-    if not user.get("kan_besluta"):
-        raise HTTPException(403, "Du får inte besluta om maskning. Be en kollega med delegation.")
+    # Alla som arbetar med begäran får förbereda maskningen. Bara den med delegation beslutar om den.
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
     form = await request.form()
     fil_id = str(form.get("fil_id", ""))
     if not fil_id.isdigit():
@@ -1359,9 +1430,8 @@ async def maskning_lagg_till(request: Request):
 async def maskning_ta_bort(request: Request, id: int):
     """Ta bort ett maskningsförslag innan beslutet. Raden finns kvar med status BORTTAGEN."""
     from .db import logg as db_logg
-    user = get_user(request)
-    if not user.get("kan_besluta"):
-        raise HTTPException(403, "Du får inte besluta om maskning. Be en kollega med delegation.")
+    # Alla som arbetar med begäran får förbereda maskningen. Bara den med delegation beslutar om den.
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
     conn = get_db()
     try:
         m = conn.execute("SELECT status, lagrum FROM maskning WHERE id = ?", (id,)).fetchone()
@@ -1380,8 +1450,10 @@ async def maskning_ta_bort(request: Request, id: int):
 
 @app.post("/api/maskningar/{id}/godkann")
 async def maskning_godkann(request: Request, id: int):
-    """Godkänn maskning. Kräver step-up för BESLUTSFATTARE."""
-    user = require_role(request, "BESLUTSFATTARE")
+    """Godkänn maskning. Kräver delegation och step-up."""
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    if not user.get("kan_besluta"):
+        raise HTTPException(403, "Bara den som har delegation får besluta om maskning.")
     check_step_up(request, user)
 
     conn = get_db()

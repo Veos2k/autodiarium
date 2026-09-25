@@ -27,7 +27,7 @@ def test_avstangd_anvandare_loggas_ut_och_kan_inte_logga_in(env):
     assert _post(client, f"/api/anvandare/{bid}/aktivera").status_code == 200
     assert bo.post("/inlogg", data={"token": kod}, follow_redirects=False).status_code == 303
     assert rader(db, f"SELECT COUNT(*) FROM audit_logg WHERE tabell = 'anvandare' AND rad_id = '{bid}' "
-                     "AND atgard = 'UPDATE'") == 2
+                     "AND atgard = 'UPDATE' AND efter LIKE '%aktiv%'") == 2
 
 
 def test_kan_inte_stanga_av_sig_sjalv_eller_sista_registratorn(env):

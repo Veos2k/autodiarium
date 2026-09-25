@@ -8,7 +8,7 @@ Den här handboken är för dig som har rollen BESLUTSFATTARE. Du prövar om han
 - Fatta beslut om gallring.
 - Fastställa beskrivningen enligt 29 kap. 16 e § skollagen, informationshanteringsplanen och versionen av AI-manualen, om delegationsordningen ger dig den rätten.
 
-Du får bara besluta inom din delegation. Hänvisningen till ditt delegationsbeslut sparas med varje beslut.
+Du får bara besluta inom din delegation. Du får besluta om maskning och avslag först när du finns med i styrelsens underskrivna delegationsbeslut, som registratorn har registrerat i diariet. Hänvisningen till delegationsbeslutet sparas med varje beslut. Efter beslutet skickar du handlingarna (eller bokar tid för läsning på plats) och markerar begäran som expedierad. **Senaste beslut** visar vad som återstår.
 
 ## Pröva uppgift för uppgift
 Sekretess gäller uppgifter, inte hela handlingar. Gå igenom handlingen och fråga för varje uppgift:

@@ -170,7 +170,7 @@ def kort_adress(v):
     """"Namn <adress>" visas som bara namnet, med adressen när man håller musen över."""
     from markupsafe import Markup, escape
     if not v:
-        return v
+        return "–"
     # Egen tolkning: parseaddr klarar inte namn med kommatecken utan citattecken ("Kommunen, socialtjänsten <x@y>").
     m = re.fullmatch(r'\s*"?(.*?)"?\s*<([^<>\s]+@[^<>\s]+)>\s*', v)
     namn, adr = (m.group(1).strip(), m.group(2)) if m else ("", "")
@@ -254,6 +254,8 @@ def bara_namn(v):
     m = re.fullmatch(r'\s*"?(.*?)"?\s*<([^<>\s]+@[^<>\s]+)>\s*', v or "")
     return m.group(1).strip() if m and m.group(1).strip() else (v or "")
 jinja_env.globals["FACETT_NAMN"] = FACETT_NAMN
+from .service import ONSKAD_FORMER as _ONSKAD_FORMER  # noqa: E402
+jinja_env.globals["ONSKAD_FORMER"] = _ONSKAD_FORMER
 
 
 def _now():
@@ -686,7 +688,8 @@ def register_ui_routes(app):
             kollegor = []
             for kol in conn.execute("SELECT id, namn, roll, far_besluta FROM anvandare WHERE aktiv = 1 "
                                      "AND roll IN ('ADMIN', 'BESLUTSFATTARE') ORDER BY namn"):
-                kan_besluta = kol["roll"] == "BESLUTSFATTARE" or bool(kol["far_besluta"])
+                from .delegation import kan_besluta as _kan
+                kan_besluta = _kan(kol["roll"], kol["far_besluta"])
                 kollegor.append({"id": kol["id"], "namn": kol["namn"], "kan_besluta": kan_besluta})
 
             # Själva begäran: källhandlingen i sin helhet (e-post avkodad), annars registratorns anteckning.
@@ -776,10 +779,14 @@ def register_ui_routes(app):
                 b["sokord"] = json.loads(b["sokord"] or "[]")
                 b["kalla"] = las_kalla(conn, b["kalla_handling_id"], user)
             senaste = senaste_beslut(conn)
+            from .delegation import personer_med_ratt
+            med_ratt = personer_med_ratt(conn)
+            fyra_ogon = (conn.execute("SELECT varde FROM installning WHERE nyckel = 'fyra_ogon'").fetchone() or ["0"])[0] == "1"
         finally:
             conn.close()
         html = render_template("beslut.html", {"active": "beslut", "user": user, "begaraner": data, "koder": KODER,
-                                               "senaste": senaste, "lagrum_lista": sorted(LAGRUM)})
+                                               "senaste": senaste, "lagrum_lista": sorted(LAGRUM),
+                                               "med_ratt": med_ratt, "fyra_ogon": fyra_ogon})
         return Response(html, media_type="text/html")
 
     @app.get("/logg/verifiera")
@@ -1253,6 +1260,13 @@ def register_ui_routes(app):
                 "SELECT a.id, a.namn, a.roll, a.delegation_ref, a.aktiv, a.far_besluta, "
                 "(SELECT MAX(ts) FROM audit_logg l WHERE l.tabell = 'anvandare' AND l.rad_id = CAST(a.id AS TEXT) AND l.atgard = 'INLOGG') AS senast "
                 "FROM anvandare a ORDER BY a.aktiv DESC, a.roll, a.namn")]
+            from . import delegation
+            for a in anvandare:
+                a["kan_besluta"] = bool(a["aktiv"]) and delegation.kan_besluta(a["roll"], a["far_besluta"])
+            deleg, utkast = delegation.galler(conn), delegation.utkast(conn)
+            if utkast:
+                utkast["kod"] = delegation.kontrollkod(utkast)
+            med_ratt = delegation.personer_med_ratt(conn)
         finally:
             conn.close()
         
@@ -1273,7 +1287,7 @@ def register_ui_routes(app):
             "avgift_fri_sidor": settings.get("avgift_fri_sidor", ""),
             "huvudman_storlek": settings.get("huvudman_storlek", ""),
             "fyra_ogon": settings.get("fyra_ogon") == "1",
-            "anvandare": anvandare,
+            "anvandare": anvandare, "deleg": deleg, "utkast": utkast, "med_ratt": med_ratt,
         })
         return Response(html, media_type="text/html")
 

@@ -55,7 +55,7 @@ def test_delvis_avslag_23_2_st2_fran_mallen(env):
     for maste in ("Beslut om delvis utlämnande – 23 kap. 2 § andra stycket OSL", f"Beslut i ärende {nr}",
                   "Begäran inkom:", "utredningen om min dotter", "Utredning – kränkande behandling – åk 4B",
                   "rakt skaderekvisit", "Namnet på eleven kan skada eleven",
-                  "Bo Beslutsfattare", "Delegationsordning 2027 p. 3",
+                  "Bo Beslutsfattare", "med stöd av delegationsbeslut i ärende 20",
                   "Så överklagar du", "kammarrätten", "Exempelskolan AB", "Box 123, 123 45 Exempelstad",
                   "registrator@skolan.example"):
         assert maste in t, maste

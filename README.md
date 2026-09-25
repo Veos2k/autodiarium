@@ -81,9 +81,14 @@ in the chat; it opens pages and search lists instead. It knows which page the pe
 ## Collaboration on a begäran
 
 There is one shared queue: registrators and beslutsfattare both collect documents, comment and assign a
-begäran to a colleague. Masking and refusal need the right to decide: beslutsfattare, or a registrator who
-has been given that right with a reference to the delegation order. An optional "four eyes" setting stops
-the person who added a masking box from deciding on it. "Sedan sist" on Idag shows what happened since the
+begäran to a colleague. Anyone working on the begäran may prepare masking (add or remove boxes). Masking and refusal need the right
+to decide. Only the people named in the board's signed delegation decision have that right: the registrator
+drafts the decision under Inställningar → "Vem får besluta?", downloads it as PDF, the board and the named
+people sign it, and the scan is registered in the diarium (its own ärende, notices to all users). Registering
+it replaces the previous decision; the unsigned draft is rejected. The right can be removed at once but only
+granted by a new signed decision. An optional "four eyes" setting stops the person who added a masking box
+from deciding on it. "Senaste beslut" on the Beslut page links each decision to its begäran and shows the next
+step (send the package and mark it expedierad). "Sedan sist" on Idag shows what happened since the
 last login.
 
 ## MCP tools (for the AI)

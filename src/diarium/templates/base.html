@@ -4,10 +4,10 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}Diarium{% endblock %}</title>
-    <link rel="stylesheet" href="/static/app.css?v=26">
+    <link rel="stylesheet" href="/static/app.css?v=29">
     <link rel="stylesheet" href="/tema.css{% if tema_forhand %}?tema={{ tema_forhand }}{% endif %}">
     <script src="/static/htmx.min.js"></script>
-    <script src="/static/app.js?v=8" defer></script>
+    <script src="/static/app.js?v=10" defer></script>
 </head>
 <body{% if user and user.inlogg %} data-inlogg="{{ user.inlogg }}"{% endif %}>
     <a class="hoppa" href="#innehall">Hoppa till innehållet</a>

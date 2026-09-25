@@ -111,10 +111,12 @@ def test_uppgifter_om_sokanden_ar_frivilliga_och_loggas(env):
     logga_in(client, "ADMIN")
     bid = _ny(client, db)
     r = _post(client, f"/api/begaran/{bid}/uppgifter", {"sokande": "", "kontakt": "070-123 45 67",
-                                                        "onskad_form": "Kopia per e-post"})
+                                                        "onskad_form": "EPOST"})
     assert r.status_code == 200, r.text
     assert rader(db, f"SELECT sokande_kontakt FROM begaran WHERE id = {bid}") == "070-123 45 67"
-    assert rader(db, f"SELECT onskad_form FROM begaran WHERE id = {bid}") == "Kopia per e-post"
+    assert rader(db, f"SELECT onskad_form FROM begaran WHERE id = {bid}") == "EPOST"
+    # Bara valen i listan går att spara.
+    assert _post(client, f"/api/begaran/{bid}/uppgifter", {"onskad_form": "brevduva"}).status_code == 400
     assert rader(db, f"SELECT sokande FROM begaran WHERE id = {bid}") in (None, "")
     assert _post(client, f"/api/begaran/{bid}/uppgifter", {"kontakt": "x" * 201}).status_code == 400
     efter = rader(db, f"SELECT efter FROM audit_logg WHERE tabell = 'begaran' AND rad_id = '{bid}' "

@@ -9,8 +9,8 @@ import sys
 from email.message import EmailMessage
 
 ANVANDARE = [  # (namn, roll, kod, delegation_ref)
-    ("Rita Registrator", "ADMIN", "admin-token", "Delegationsordning 2027 p. 1"),  # ADMIN = registratorsrollen
-    ("Bo Beslutsfattare", "BESLUTSFATTARE", "beslutsfattare-token", "Delegationsordning 2027 p. 3"),
+    ("Rita Registrator", "ADMIN", "admin-token", "Delegationsordning 2027 p. 1"),  # lämnar ut utan sekretess  # ADMIN = registratorsrollen
+    ("Bo Beslutsfattare", "BESLUTSFATTARE", "beslutsfattare-token", None),
     ("Rut Revisor", "REVISOR", "revisor-token", None),
 ]
 
@@ -204,6 +204,14 @@ def seed(katalog):
     s.handling_koppla(conn, ids[3], a2)
     s.rattelse_foresla(conn, ids[3], "beskrivning", "Frånvaroanmälan – elev åk 8",
                        "Årskursen ska anges som elev åk 8 enligt mönstret.", aktor=("AI", None))
+    # Styrelsens delegationsbeslut: Bo får besluta om maskning och avslag. Rita får det inte (hon kan göra ett nytt beslut).
+    from diarium import delegation
+    did = delegation.skapa_utkast(conn, [bo], "2027-01-01", rita)
+    underskrivet = s.pdf_fran_markdown(delegation.utkast_text(conn, delegation.utkast(conn)) +
+                                       "\n\n(Skannad kopia. Underskriven 2026-12-01 av Anna Ordförande, Lars Ledamot och Bo Beslutsfattare.)")
+    delegation.registrera(conn, store, did, underskrivet, "delegationsbeslut_2026-12-01.pdf", "application/pdf",
+                          rita, bekraftar=True)
+    conn.execute("UPDATE notis SET lest = 1 WHERE handling_id = (SELECT handling_id FROM delegation WHERE id = ?)", (did,))
     conn.commit()
     conn.close()
     return db_path

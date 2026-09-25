@@ -66,10 +66,10 @@
 <h2>Användare</h2>
 <p>En användare som slutar eller byter tjänst stängs av. Hen loggas ut direkt. Allt hen har gjort finns kvar i loggen. Ge en ny kod om någon har glömt sin kod eller om någon annan kan känna till den.</p>
 <table id="anvandare" class="staplad">
-    <thead><tr><th scope="col">Namn</th><th scope="col">Roll</th><th scope="col">Delegation</th><th scope="col">Status</th><th scope="col">Senast inloggad</th><th scope="col">Åtgärd</th></tr></thead>
+    <thead><tr><th scope="col">Namn</th><th scope="col">Roll</th><th scope="col">Får besluta</th><th scope="col">Status</th><th scope="col">Senast inloggad</th><th scope="col">Åtgärd</th></tr></thead>
     <tbody>
     {% for a in anvandare %}
-    <tr{% if not a.aktiv %} class="inaktiv"{% endif %}><td class="s-namn">{{ a.namn }}{% if a.id == user.id %} <small>(du)</small>{% endif %}</td><td data-etikett="Roll">{{ ROLLNAMN.get(a.roll, a.roll) }}</td><td data-etikett="Delegation">{{ a.delegation_ref or "–" }}{% if a.roll == "BESLUTSFATTARE" or (a.roll == "ADMIN" and a.far_besluta) %}<br><small>Får besluta om maskning och avslag</small>{% endif %}</td>
+    <tr{% if not a.aktiv %} class="inaktiv"{% endif %}><td class="s-namn">{{ a.namn }}{% if a.id == user.id %} <small>(du)</small>{% endif %}</td><td data-etikett="Roll">{{ ROLLNAMN.get(a.roll, a.roll) }}</td><td data-etikett="Får besluta">{% if a.kan_besluta %}<span class="badge badge-ok">Får besluta om maskning och avslag</span><br><small>{% if (a.delegation_ref or "").startswith("i ärende") %}Delegationsbeslut {% endif %}{{ a.delegation_ref or "" }}</small>{% elif a.roll != "REVISOR" %}Nej{% else %}–{% endif %}</td>
         <td data-etikett="Status">{% if a.aktiv %}<span class="badge badge-ok">Aktiv</span>{% else %}<span class="badge">Avstängd</span>{% endif %}</td>
         <td data-etikett="Senast inloggad">{{ (a.senast | datum) if a.senast else "Aldrig" }}</td>
         <td class="knapprad" data-etikett="Åtgärd">
@@ -81,16 +81,11 @@
             <button type="button" class="sekundar" hx-post="/api/anvandare/{{ a.id }}/aktivera" hx-disabled-elt="this">Aktivera</button>
             {% endif %}
         {% endif %}
-            {% if a.roll == "ADMIN" %}
-            <details class="ny-kod">
-                <summary>Beslutsrätt</summary>
-                <form hx-post="/api/anvandare/{{ a.id }}/behorighet" hx-disabled-elt="button">
-                    <label><input type="checkbox" name="far_besluta" value="1"{% if a.far_besluta %} checked{% endif %}> {{ a.namn }} får besluta om maskning och avslag</label>
-                    <label for="del-{{ a.id }}">Delegationsbeslut (krävs för beslutsrätt)</label>
-                    <input type="text" id="del-{{ a.id }}" name="delegation_ref" maxlength="200" value="{{ a.delegation_ref or '' }}" placeholder="Till exempel: Styrelsen 2026-12-01 § 4">
-                    <button type="submit">Spara beslutsrätten</button>
-                </form>
-            </details>
+            {% if a.kan_besluta %}
+            <form hx-post="/api/anvandare/{{ a.id }}/behorighet" hx-disabled-elt="button" class="inline"
+                  hx-confirm="Ta bort rätten att besluta för {{ a.namn }} direkt? Hen får den bara tillbaka med ett nytt underskrivet delegationsbeslut.">
+                <input type="hidden" name="far_besluta" value="0"><button type="submit" class="sekundar">Ta bort rätten att besluta</button>
+            </form>
             {% endif %}
             <details class="ny-kod">
                 <summary>Ny kod</summary>
@@ -107,7 +102,48 @@
 </table>
 <section class="kort" id="beslutsratt">
 <h3>Vem får besluta?</h3>
-<p>Alla som arbetar med begäran kan samla handlingar och lämna ut handlingar utan sekretess. Ett beslut om maskning eller avslag kan överklagas. Det fattas bara av den som har rätt enligt delegationsordningen: beslutsfattare och registratorer med beslutsrätt ovan.</p>
+<p>Alla som arbetar med begäran kan samla handlingar, föreslå maskning och lämna ut handlingar utan sekretess. Ett beslut om maskning eller avslag kan överklagas. Därför får bara de besluta om det som finns med i styrelsens underskrivna delegationsbeslut.</p>
+{% if deleg %}
+<p><strong>Gäller nu:</strong> delegationsbeslutet som registrerades {{ deleg.registrerad_at | datum }}{% if deleg.galler_fran %} och gäller från {{ deleg.galler_fran }}{% endif %}. <a href="/handlingar/{{ deleg.handling_id }}">Öppna det underskrivna beslutet</a>.</p>
+<p>Får besluta om maskning och avslag nu: <strong>{{ med_ratt | map(attribute="namn") | join(", ") or "ingen" }}</strong>.</p>
+{% else %}
+<p class="notis" role="status">Inget delegationsbeslut är registrerat. Ingen får besluta om maskning och avslag.</p>
+{% endif %}
+{% if utkast %}
+<div class="delegation-utkast">
+<h4>Utkast som väntar på underskrift</h4>
+<p>Ska få besluta: <strong>{{ utkast.personer | map(attribute="namn") | join(", ") }}</strong>{% if utkast.galler_fran %}, från {{ utkast.galler_fran }}{% endif %}. Kontrollkod: <strong>{{ utkast.kod }}</strong>.</p>
+<ol>
+    <li><a href="/api/delegation/{{ utkast.id }}/pdf">Ladda ner beslutet (PDF)</a> och skriv ut det.</li>
+    <li>Styrelsen och personerna i beslutet skriver under.</li>
+    <li>Skanna beslutet och registrera det här.</li>
+</ol>
+<form hx-post="/api/delegation/{{ utkast.id }}/underskriven" hx-encoding="multipart/form-data" hx-disabled-elt="button" data-kraver-inmatning>
+    <div class="form-row"><label for="deleg-fil">Det skannade beslutet (PDF, JPG eller PNG)</label>
+        <input type="file" id="deleg-fil" name="file" accept=".pdf,.jpg,.jpeg,.png" required></div>
+    <label><input type="checkbox" name="bekraftar" value="1" required> Styrelsen och personerna har skrivit under, och kontrollkoden {{ utkast.kod }} står på beslutet.</label>
+    <div class="knapprad"><button type="submit">Registrera det underskrivna beslutet</button></div>
+</form>
+<form hx-post="/api/delegation/{{ utkast.id }}/ta-bort" hx-disabled-elt="button" hx-confirm="Ta bort utkastet?" class="inline">
+    <button type="submit" class="sekundar">Ta bort utkastet</button>
+</form>
+<p><small>När beslutet är registrerat får personerna i det besluta. Alla andra förlorar rätten. Det underskrivna beslutet sparas i diariet, och alla användare får en notis.</small></p>
+</div>
+{% endif %}
+<details class="sokande"{% if not deleg and not utkast %} open{% endif %}>
+<summary>{% if utkast %}Gör ett nytt utkast{% else %}Nytt delegationsbeslut{% endif %}</summary>
+<form hx-post="/api/delegation" hx-disabled-elt="button" data-kraver-inmatning>
+    <fieldset>
+        <legend>Vem ska få besluta om maskning och avslag?</legend>
+        {% for a in anvandare if a.aktiv and a.roll in ("ADMIN", "BESLUTSFATTARE") %}
+        <label><input type="checkbox" name="person_ids" value="{{ a.id }}"{% if a.kan_besluta %} checked{% endif %}> {{ a.namn }}, {{ ROLLNAMN.get(a.roll, a.roll) | lower }}</label>
+        {% endfor %}
+    </fieldset>
+    <div class="form-row"><label for="deleg-datum">Gäller från (frivilligt)</label><input type="date" id="deleg-datum" name="galler_fran"></div>
+    <button type="submit" class="sekundar">Gör utkast till beslut</button>
+</form>
+<p><small>Utkastet blir ett PDF-dokument att skriva under. Ingen får ny rätt förrän det underskrivna beslutet är registrerat.</small></p>
+</details>
 <form hx-post="/api/installningar/fyra-ogon" hx-disabled-elt="button">
     <label><input type="checkbox" name="pa" value="1"{% if fyra_ogon %} checked{% endif %}> Fyra ögon: den som har lagt till en maskning får inte själv besluta om den</label>
     <button type="submit" class="sekundar">Spara</button>
@@ -115,7 +151,7 @@
 </section>
 <section class="kort">
 <h3>Lägg till användare</h3>
-<p>Varje person får en egen inloggningskod. Dela aldrig inloggning. En beslutsfattare måste ha en hänvisning till delegationsbeslutet.</p>
+<p>Varje person får en egen inloggningskod. Dela aldrig inloggning. En ny person får besluta om maskning och avslag först när hen finns med i ett underskrivet delegationsbeslut (Vem får besluta, ovan).</p>
 <form hx-post="/api/anvandare" hx-disabled-elt="button">
     <div class="form-row">
         <label for="ny-namn">Namn</label>
@@ -128,10 +164,6 @@
             <option value="BESLUTSFATTARE">Beslutsfattare</option>
             <option value="REVISOR">Revisor (läser loggen)</option>
         </select>
-    </div>
-    <div class="form-row">
-        <label for="ny-delegation">Hänvisning till delegationsbeslut (krävs för beslutsfattare)</label>
-        <input type="text" id="ny-delegation" name="delegation_ref" placeholder="Till exempel: Delegationsordning 2027 p. 3">
     </div>
     <div class="form-row">
         <label for="ny-kod">Inloggningskod (minst 8 tecken)</label>

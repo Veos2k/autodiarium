@@ -118,7 +118,32 @@ document.body.addEventListener('htmx:afterRequest', e => {
         }
         logg.scrollTop = logg.scrollHeight;
     };
-    const klar = () => { knapp.disabled = false; knapp.textContent = 'Fråga'; };
+    // Medan AI:n tänker: frågan syns direkt och en rörlig "tänker"-bubbla visar att arbetet pågår.
+    let tanker = null, tid = null;
+    const borja = fraga => {
+        const f = document.createElement('div');
+        f.className = 'chatt-fraga'; f.textContent = fraga;
+        tanker = document.createElement('div');
+        tanker.className = 'chatt-svar chatt-tanker'; tanker.setAttribute('role', 'status');
+        const prickar = document.createElement('span');
+        prickar.className = 'prickar'; prickar.setAttribute('aria-hidden', 'true');
+        prickar.append(...[0, 1, 2].map(() => document.createElement('span')));
+        const text = document.createElement('span');
+        text.className = 'tanker-text'; text.textContent = 'Tänker';
+        tanker.append(prickar, text);
+        logg.append(f, tanker);
+        logg.scrollTop = logg.scrollHeight;
+        const start = Date.now();
+        tid = setInterval(() => {
+            const s = Math.round((Date.now() - start) / 1000);
+            if (s >= 8) text.textContent = 'Tänker och slår upp saker, ' + s + ' s. En svår fråga kan ta en stund.';
+        }, 1000);
+        knapp.disabled = true; knapp.classList.add('upptagen'); knapp.setAttribute('aria-busy', 'true');
+    };
+    const klar = () => {
+        clearInterval(tid); tanker?.remove(); tanker = null;
+        knapp.disabled = false; knapp.classList.remove('upptagen'); knapp.removeAttribute('aria-busy');
+    };
     visa();
     // En annan flik har skrivit i samtalet: visa det här också.
     window.addEventListener('storage', e => { if (e.key === LOGG) visa(); });
@@ -136,7 +161,8 @@ document.body.addEventListener('htmx:afterRequest', e => {
         fd.append('historik', JSON.stringify(hist.map(t => ({roll: t.roll, text: t.text}))));
         fd.append('sida', location.pathname + location.search);
         const m = document.cookie.match(/(?:^|; )csrf=([^;]+)/);
-        knapp.disabled = true; knapp.textContent = 'Tänker …';
+        borja(fraga);
+        form.fraga.value = '';
         try {
             const r = await fetch('/api/chat', {method: 'POST', body: fd, headers: m ? {'X-CSRF': m[1]} : {}});
             if (!r.ok) {
@@ -150,6 +176,7 @@ document.body.addEventListener('htmx:afterRequest', e => {
             hist.push({roll: 'user', text: fraga}, {roll: 'assistant', text: tmp.textContent.trim(), html});
             skriv(hist);
             form.fraga.value = '';
+            klar();
             visa();
             // Chatten visar träffarna i sidans lista, inte i chatten. Chatten öppnas igen på den nya sidan.
             const dit = tmp.querySelector('[data-visa]')?.dataset.visa;
@@ -167,6 +194,8 @@ document.body.addEventListener('htmx:afterRequest', e => {
             const p = document.createElement('p');
             p.className = 'fel'; p.setAttribute('role', 'alert');
             p.textContent = err instanceof TypeError ? 'Ingen kontakt med servern. Försök igen.' : err.message;
+            if (!form.fraga.value) form.fraga.value = fraga;
+            klar();
             logg.append(p);
         }
         klar();

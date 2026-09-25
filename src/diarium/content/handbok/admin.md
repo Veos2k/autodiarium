@@ -67,7 +67,7 @@ Alla begäran finns under **Begäran** i menyn. Där ser du pågående och klara
 3. **Förstå begäran.** Överst på begäransidan står hela brevet: vem som skrev, när och vad. Under **Tidigare kontakt** ser du andra handlingar från samma adress och vilka ärenden de hör till. Där ser du ofta vem eller vilket ärende begäran gäller, till exempel vems barn.
 4. **Samla handlingarna.** När en begäran kommer in söker AI-stödet efter handlingar som hör till den. Under **Handlingar i begäran** ser du det som AI-stödet eller någon av er har lagt till, och varför. Där står också vad AI-stödet sökte på. Ta bort det som inte hör dit med **Ta bort**. Sök fram fler under **Sök fler handlingar** och klicka **Lägg till**. Sökorden sparas, så att den som prövar ser vad ni har sökt på.
 5. **Finns allt med?** Om en handling i begäran hör till ett ärende, visar sidan de andra handlingarna i samma ärende som inte är med. Gå igenom dem. Har du letat på andra ställen, till exempel i någons e-post eller i en pärm? Skriv det i en kommentar.
-6. **Pröva.** En öppen begäran med minst en handling står i **Beslut**. Alla som arbetar med begäran ser den där. Är allt offentligt kan du lämna ut det själv. Finns det en sekretessmarkering, eller behövs maskning eller avslag, prövar någon med beslutsrätt: en beslutsfattare eller en registrator som har fått beslutsrätt i delegationsordningen. Be hen ta över under **Kommentarer**: välj namnet i **Be någon ta hand om begäran**. Hen får en notis. Du kan fortsätta att ändra listan medan begäran är öppen.
+6. **Pröva.** En öppen begäran med minst en handling står i **Beslut**. Alla som arbetar med begäran ser den där. Är allt offentligt kan du lämna ut det själv. Finns det en sekretessmarkering, eller behövs maskning eller avslag, prövar någon med beslutsrätt, det vill säga någon som finns med i styrelsens delegationsbeslut. Sidan **Beslut** visar vem det är. Du kan förbereda maskningen själv: lägga till och ta bort rutor. Klicka sedan **Be … pröva**, eller välj namnet i **Be någon ta hand om begäran** under **Kommentarer**. Hen får en notis. När beslutet är fattat skickar den som beslutade handlingarna och markerar begäran som expedierad. **Senaste beslut** visar nästa steg. Du kan fortsätta att ändra listan medan begäran är öppen.
 7. **Kommentarer** är till för er som arbetar med begäran. Skriv vad som återstår eller vad du har gjort. Skriv inte fler uppgifter om den som begär än vad som behövs. Allt som skrivs sparas i loggen.
 8. **Expediera** när beslutet är fattat: skicka handlingarna eller boka tid för läsning på plats. Använd svarsmallarna. Klicka sedan **Markera som expedierad** på begäransidan eller på Idag.
 
@@ -79,7 +79,13 @@ Alla begäran finns under **Begäran** i menyn. Där ser du pågående och klara
 Roller: ADMIN, BESLUTSFATTARE och REVISOR. En beslutsfattare måste ha en hänvisning till delegationsbeslut. Ersättare vid semester och sjukdom utses i delegationsordningen och läggs in som egen användare med egen hänvisning. Dela aldrig inloggning.
 Lägg till användare under **Inställningar → Användare**. Ge varje person en egen kod och lämna den personligen.
 
-**Beslutsrätt.** En beslutsfattare får alltid besluta om maskning och avslag. En registrator får det bara om delegationsordningen säger det. Öppna då **Beslutsrätt** vid personen, kryssa i rutan och skriv vilket delegationsbeslut det gäller. Utan delegationsbeslut går det inte att spara. Den som har beslutsrätt bekräftar varje beslut med sin inloggningskod.
+**Beslutsrätt.** Bara de som finns med i styrelsens underskrivna delegationsbeslut får besluta om maskning och avslag. Det gäller både beslutsfattare och registratorer. Så gör du, under **Inställningar**, **Vem får besluta?**:
+
+1. Öppna **Nytt delegationsbeslut**. Kryssa i personerna och välj gärna ett datum. Klicka **Gör utkast till beslut**.
+2. Ladda ner beslutet som PDF och skriv ut det. Styrelsen och personerna i beslutet skriver under.
+3. Skanna det underskrivna beslutet. Välj filen, bekräfta och klicka **Registrera det underskrivna beslutet**.
+
+Då gäller det nya beslutet. Personerna i det får besluta, och alla andra förlorar rätten. Det skannade beslutet sparas i diariet i ett eget ärende, och alla användare får en notis. Diariet tar inte emot utkastet utan underskrifter. Rätten kan tas bort direkt med **Ta bort rätten att besluta** vid personen, men den kan bara ges med ett nytt underskrivet beslut. Den som har beslutsrätt bekräftar varje beslut med sin inloggningskod.
 
 **Fyra ögon.** Under **Vem får besluta?** kan ni välja att den som har lagt till en maskning inte själv får besluta om den. Det är frivilligt. Lagen kräver det inte, men det ger en extra kontroll.
 

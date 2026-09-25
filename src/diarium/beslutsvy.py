@@ -33,8 +33,13 @@ def _sidor(store, fil, rutor):
         for r in rutor:
             if (r["sida"] or 0) + 1 != nr or None in (r["x0"], r["y0"], r["x1"], r["y1"]):
                 continue
+            # Texten under rutan, så att listan visar vad som maskas (ett namn över en radbrytning får två rutor).
+            try:
+                r["text"] = " ".join(doc[nr - 1].get_textbox(fitz.Rect(r["x0"], r["y0"], r["x1"], r["y1"])).split())[:80]
+            except Exception:
+                r["text"] = ""
             pa_sidan.append({
-                "id": r["id"], "lagrum": r["lagrum"] or "", "kalla": r.get("kalla"),
+                "id": r["id"], "nr": r.get("nr"), "lagrum": r["lagrum"] or "", "kalla": r.get("kalla"),
                 "left": round(100 * r["x0"] / w, 2), "top": round(100 * r["y0"] / h, 2),
                 "width": round(100 * (r["x1"] - r["x0"]) / w, 2), "height": round(100 * (r["y1"] - r["y0"]) / h, 2),
             })
@@ -74,7 +79,7 @@ def beslut_data(conn, store, user=None):
             kommentarer.append({"namn": k["namn"], "skapad_at": k["skapad_at"], "text": k["text"],
                                 "tilldelad_namn": t_namn})
         b["kommentarer"] = kommentarer[::-1]
-        handlingar = []
+        handlingar, nummer = [], 0
         for h in conn.execute(
                 "SELECT h.id, h.beskrivning, bh.status, bh.lagrum, bh.motivering "
                 "FROM begaran_handling bh JOIN handling h ON h.id = bh.handling_id "
@@ -85,8 +90,11 @@ def beslut_data(conn, store, user=None):
                                "ORDER BY id LIMIT 1", (h["id"],)).fetchone()
             h["fil_id"] = fil["id"] if fil else None
             rutor = [dict(r) for r in conn.execute(
-                "SELECT id, sida, x0, y0, x1, y1, lagrum, kalla FROM maskning WHERE fil_id = ? AND status = 'FORSLAG' "
+                "SELECT id, sida, x0, y0, x1, y1, lagrum, kalla, skapad_av FROM maskning WHERE fil_id = ? AND status = 'FORSLAG' "
                 "ORDER BY sida, y0", (h["fil_id"],))] if fil else []
+            for r in rutor:
+                nummer += 1
+                r["nr"] = nummer
             h["rutor"] = rutor
             h["sidor"] = _sidor(store, dict(fil) if fil else None, rutor)
             handlingar.append(h)
@@ -98,9 +106,11 @@ def beslut_data(conn, store, user=None):
 
 
 def senaste_beslut(conn, antal=20):
-    """De senaste besluten med ärendenummer och beslutsfattarens namn."""
+    """De senaste besluten med ärendenummer, beslutsfattarens namn och begäran (för nästa steg: skicka)."""
     return [dict(r) for r in conn.execute(
-        "SELECT b.id, b.typ, b.beslutat_at, b.dokument_fil_id, b.beslutsfattare, a.arende_nr, u.namn "
+        "SELECT b.id, b.typ, b.beslutat_at, b.dokument_fil_id, b.beslutsfattare, a.arende_nr, u.namn, "
+        "bg.id AS begaran_id, bg.status AS begaran_status, bg.expedierad_at "
         "FROM beslut b LEFT JOIN arende a ON a.id = b.arende_id "
         "LEFT JOIN anvandare u ON CAST(u.id AS TEXT) = b.beslutsfattare "
+        "LEFT JOIN begaran bg ON bg.arende_id = b.arende_id "
         "ORDER BY b.id DESC LIMIT ?", (antal,))]

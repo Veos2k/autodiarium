@@ -71,7 +71,8 @@ def test_ta_bort_ruta(env):
 def test_bara_beslutsfattaren_och_bara_for_lamnad_begaran(env):
     client, db = env
     fil = _utredning(db)
-    for roll in ("ADMIN", "REVISOR"):
+    # Revisorn får inte maska. Registratorn får förbereda maskningen (test_delegation.py), men inte besluta.
+    for roll in ("REVISOR",):
         c = TestClient(client.app)
         logga_in(c, roll)
         assert _post(c, "/api/maskning", {"fil_id": str(fil), "text": "Elsa", "lagrum": "OSL 23:2 st.2"}).status_code == 403

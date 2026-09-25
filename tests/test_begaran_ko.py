@@ -95,34 +95,6 @@ def test_sedan_sist_och_lasta_notiser(env):
     assert "Brådskande" not in (BeautifulSoup(rita.get("/").text, "html.parser").select_one("#sedan-sist") or "").__str__()
 
 
-def test_behorighet_att_besluta_for_registrator(env):
-    client, db = env
-    rita, bo = _klient(client, "ADMIN"), _klient(client, "BESLUTSFATTARE")
-    bid, rita_id, fil = _karins_begaran(db), _id(db, "ADMIN"), _utredning_fil(db)
-    mask = {"fil_id": str(fil), "text": "Elsa", "lagrum": "OSL 23:2 st.2"}
-    assert _post(rita, "/api/maskning", mask).status_code == 403
-    assert _beslut(rita, bid, "DELVIS_AVSLAG", [], "admin-token").status_code == 403
-    # Bara registratorn ger behörighet, och bara med ett delegationsbeslut.
-    url = f"/api/anvandare/{rita_id}/behorighet"
-    assert _post(bo, url, {"far_besluta": "1", "delegation_ref": "Styrelsen 2026-12-01 § 4"}).status_code == 403
-    assert _post(rita, url, {"far_besluta": "1"}).status_code == 400
-    assert _post(rita, f"/api/anvandare/{_id(db, 'REVISOR')}/behorighet",
-                 {"far_besluta": "1", "delegation_ref": "x"}).status_code == 400
-    r = _post(rita, url, {"far_besluta": "1", "delegation_ref": "Styrelsen 2026-12-01 § 4"})
-    assert r.status_code == 200, r.text
-    assert rader(db, f"SELECT far_besluta FROM anvandare WHERE id = {rita_id}") == 1
-    assert rader(db, f"SELECT delegation_ref FROM anvandare WHERE id = {rita_id}") == "Styrelsen 2026-12-01 § 4"
-    assert _post(rita, "/api/maskning", mask).status_code == 200
-    ids = [r[0] for r in __import__("sqlite3").connect(db).execute(
-        f"SELECT id FROM maskning WHERE fil_id = {fil} AND status = 'FORSLAG'")]
-    r = _beslut(rita, bid, "DELVIS_AVSLAG", ids, "admin-token")
-    assert r.status_code == 200, r.text
-    assert rader(db, f"SELECT status FROM begaran WHERE id = {bid}") == "BESLUTAD"
-    # Inställningssidan visar behörigheten.
-    inst = BeautifulSoup(rita.get("/installningar").text, "html.parser")
-    assert inst.find(attrs={"hx-post": url})
-
-
 def test_fyra_ogon(env):
     client, db = env
     rita, bo = _klient(client, "ADMIN"), _klient(client, "BESLUTSFATTARE")
