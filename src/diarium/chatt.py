@@ -81,6 +81,25 @@ def verktyg_for(roll):
                 }
             }
         })
+    if roll == "ADMIN":
+        bas.append({
+            "type": "function",
+            "function": {
+                "name": "andra_handling",
+                "description": ("Ändra uppgifter i den handling som personen tittar på nu. Ändringen sparas direkt "
+                                "i personens namn och loggas. Skicka bara de fält som ska ändras."),
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "beskrivning": {"type": "string", "description": "Högst 80 tecken, utan personnummer"},
+                        "datum": {"type": "string", "description": "ÅÅÅÅ-MM-DD TT:MM"},
+                        "avsandare": {"type": "string"},
+                        "mottagare": {"type": "string"},
+                        "process_kod": {"type": "string", "description": "Processkod, till exempel 3.5"},
+                    },
+                }
+            }
+        })
     return bas
 
 
@@ -118,7 +137,8 @@ async def anropa_llm(messages, tools):
 async def svara(conn, user, fraga, historik, sida=None):
     """Svara på en fråga med verktygsloop. Max 5 verktygsrundor.
 
-    Returnerar (svarstext, antal verktygsanrop, lista) där lista är söksidan som ska visas, eller None.
+    Returnerar (svarstext, antal verktygsanrop, lista, andrat). lista är söksidan som ska visas, eller None.
+    andrat är True om chatten har ändrat något, så att sidan laddas om.
     """
     roll = user["roll"]
     tillatna = {t["function"]["name"] for t in verktyg_for(roll)}
@@ -128,7 +148,12 @@ async def svara(conn, user, fraga, historik, sida=None):
     plats = sida_text(sida)
     if plats:
         messages[0]["content"] += f"\n\n## Sidan som personen tittar på nu\n{plats}"
-    lista = None
+        m = re.fullmatch(r"/handlingar/(\d+)", sida.split("?")[0])
+        if m and roll in ("ADMIN", "BESLUTSFATTARE"):
+            uppg = handling_text(conn, int(m.group(1)))
+            if uppg:
+                messages[0]["content"] += f"\nUppgifter i diariet: {uppg}"
+    lista, andrat = None, False
     
     # Historik: max 10 senaste user/assistant-meddelanden
     if isinstance(historik, list):
@@ -147,7 +172,7 @@ async def svara(conn, user, fraga, historik, sida=None):
         
         # Om modellen inte vill anropa verktyg
         if not svar.get("tool_calls"):
-            return svar.get("content") or "", verktygsanrop, lista
+            return svar.get("content") or "", verktygsanrop, lista, andrat
 
         messages.append({"role": "assistant", "content": svar.get("content"), "tool_calls": svar["tool_calls"]})
         for tc in svar["tool_calls"]:
@@ -166,14 +191,19 @@ async def svara(conn, user, fraga, historik, sida=None):
                 result = json.dumps({"fel": "verktyget är inte tillåtet"}, ensure_ascii=False)
             else:
                 verktygsanrop += 1
-                result = run_verktyg(conn, namn, args)
+                if namn == "andra_handling":
+                    res = andra_handling(conn, user, sida, args)
+                    andrat = andrat or bool(res.get("andrat"))
+                    result = json.dumps(res, ensure_ascii=False)
+                else:
+                    result = run_verktyg(conn, namn, args)
                 if namn == "sok" and '"lista"' in result:
                     lista = sok_lank(args)[1]
             
             messages.append({"role": "tool", "tool_call_id": tc["id"], "content": result})
     
     # För många verktygsanrop – ge upp
-    return f"Jag vet inte – fråga {kontaktperson(conn)}.", verktygsanrop, lista
+    return f"Jag vet inte – fråga {kontaktperson(conn)}.", verktygsanrop, lista, andrat
 
 
 def run_verktyg(conn, namn, args):
@@ -230,6 +260,39 @@ def sok_lank(args):
         if args.get(k) in tillatna:
             p[k] = args[k]
     return p, "/sok?" + urlencode({k: v for k, v in p.items() if v})
+
+
+CHATT_FALT = ("beskrivning", "datum", "avsandare", "mottagare", "process_kod")
+
+
+def andra_handling(conn, user, sida, args):
+    """Ändra handlingen på sidan som personen står på. Bara vissa fält; aldrig allmän/sekretess."""
+    from urllib.parse import urlsplit
+    m = re.fullmatch(r"/handlingar/(\d+)", urlsplit(sida).path) if isinstance(sida, str) else None
+    if user.get("roll") != "ADMIN":
+        return {"fel": "verktyget är inte tillåtet"}
+    if not m:
+        return {"fel": "Öppna handlingen först. Du kan bara ändra den handling som personen tittar på."}
+    nya = {k: str(args[k]) for k in CHATT_FALT if isinstance(args.get(k), (str, int, float))}
+    if not nya:
+        return {"fel": "Inga fält att ändra."}
+    if "datum" in nya:
+        nya["datum"] = nya["datum"].strip().replace(" ", "T", 1)
+    try:
+        andrat = service.handling_andra(conn, int(m.group(1)), nya, aktor=("ANVANDARE", str(user["id"])),
+                                        via="chatten")
+    except ValueError as e:
+        return {"fel": str(e)}
+    return {"andrat": {k: {"fore": v[0], "efter": v[1]} for k, v in andrat.items()}}
+
+
+def handling_text(conn, hid):
+    """Uppgifter ur diariet om en handling (aldrig filinnehåll)."""
+    h = conn.execute("SELECT h.id, h.beskrivning, COALESCE(h.inkom_at, NULLIF(h.upprattad_at, '')) AS datum, "
+                     "h.riktning, h.avsandare, h.mottagare, h.process_kod, h.granskad_av, a.arende_nr "
+                     "FROM handling h LEFT JOIN arende a ON a.id = h.arende_id "
+                     "WHERE h.id = ? AND h.gallrad_at IS NULL", (hid,)).fetchone()
+    return json.dumps({k: h[k] for k in h.keys()}, ensure_ascii=False) if h else None
 
 
 SIDOR = [

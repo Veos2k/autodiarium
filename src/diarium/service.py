@@ -462,7 +462,7 @@ ANDRA_FALT = ("beskrivning", "datum", "riktning", "avsandare", "mottagare", "all
 KANALER = ("INTAKE", "MEJL", "BREV", "SKANNER", "UPPLADDNING", "UPLOAD", "TELEFON", "BESOK")
 
 
-def handling_andra(conn, handling_id, nya, aktor=("ANVANDARE", None), godkann_av=None):
+def handling_andra(conn, handling_id, nya, aktor=("ANVANDARE", None), godkann_av=None, via=None):
     """En människa ändrar uppgifter i en handling direkt.
 
     nya: dict med de fält i ANDRA_FALT som formuläret skickar. datum är lokal tid
@@ -580,7 +580,8 @@ def handling_andra(conn, handling_id, nya, aktor=("ANVANDARE", None), godkann_av
             logg(conn, aktor[0], "UPDATE", "handling", handling_id,
                  fore=json.dumps({k: v[0] for k, v in andrat.items()}, ensure_ascii=False),
                  efter=json.dumps({k: v[1] for k, v in andrat.items()}, ensure_ascii=False),
-                 kanal="andring efter granskning" if h["granskad_av"] else "granskning",
+                 kanal=("andring efter granskning" if h["granskad_av"] else "granskning")
+                 + (f" via {via}" if via else ""),
                  aktor_id=aktor[1])
         if godkann_av and not h["granskad_av"]:
             conn.execute("UPDATE handling SET granskad_av = ?, granskad_at = ?, datum_osaker = 0 WHERE id = ?",

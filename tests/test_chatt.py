@@ -68,8 +68,9 @@ def test_verktyg_per_roll(roll, ska_ha_sok):
     namn = verktygsnamn(chatt.verktyg_for(roll))
     assert {"wiki_sok", "hjalp_sok", "mall_sok"} <= namn
     assert ("sok" in namn) is ska_ha_sok
-    assert not namn & SKRIVVERKTYG, "chatten får inte ha några skrivverktyg"
-    assert namn <= {"wiki_sok", "hjalp_sok", "mall_sok", "sok"}
+    assert not namn & SKRIVVERKTYG, "chatten får inte ha agentens skrivverktyg"
+    assert ("andra_handling" in namn) is (roll == "ADMIN"), "bara registratorn ändrar uppgifter i diariet"
+    assert namn <= {"wiki_sok", "hjalp_sok", "mall_sok", "sok", "andra_handling"}
     for t in chatt.verktyg_for(roll):
         assert t["type"] == "function" and t["function"]["parameters"]["type"] == "object"
 
@@ -235,7 +236,7 @@ def test_ingen_chattext_sparas_bara_metadata_loggas(env, monkeypatch):
     finally:
         c.close()
     assert len(rad) == 1 and rad[0][0]
-    assert json.loads(rad[0][1]) == {"verktygsanrop": 1, "visade_lista": False}
+    assert json.loads(rad[0][1]) == {"verktygsanrop": 1, "visade_lista": False, "andrade": False}
 
 
 def test_csrf_och_inloggning_kravs(env, monkeypatch):
@@ -319,3 +320,70 @@ def test_trasig_historik_och_argument_ger_inte_serverfel(env, monkeypatch):
     r = client.post("/api/chat", data={"fraga": "Hej", "historik": json.dumps(["x", {"roll": "user", "text": 5}, None])},
                     headers={"X-CSRF": client.cookies.get("csrf")}, follow_redirects=False)
     assert r.status_code == 200, r.text
+
+
+# --- steg 3.2: ändra uppgifter via chatten ----------------------------------------------------
+
+def _chatta_pa(client, fraga, sida):
+    return client.post("/api/chat", data={"fraga": fraga, "sida": sida},
+                       headers={"X-CSRF": client.cookies.get("csrf")}, follow_redirects=False)
+
+
+def test_chatten_andrar_handlingen_pa_sidan_och_loggar(env, monkeypatch):
+    client, db = env
+    logga_in(client, "ADMIN")
+    c = sqlite3.connect(db)
+    hid = c.execute("SELECT id FROM handling WHERE gallrad_at IS NULL ORDER BY id LIMIT 1").fetchone()[0]
+    fore = c.execute("SELECT allman_status, sekretess_lagrum FROM handling WHERE id = ?", (hid,)).fetchone()
+    c.close()
+    modell = FalskModell(anrop("andra_handling", beskrivning="Faktura – läromedel svenska",
+                               allman_status="EJ_ALLMAN", sekretess_lagrum=["OSL 23:1"]),
+                         svar("Jag har ändrat beskrivningen."))
+    monkeypatch.setattr(chatt, "anropa_llm", modell)
+    r = _chatta_pa(client, "Ändra beskrivningen till Faktura – läromedel svenska", f"/handlingar/{hid}")
+    assert r.status_code == 200, r.text
+    assert "Uppgifter i diariet" in modell.sett[0]["messages"][0]["content"], "chatten ska se uppgifterna i diariet"
+    assert "andrat" in json.loads(modell.verktygssvar()[0])
+    assert BeautifulSoup(r.text, "html.parser").select_one("[data-ladda-om]"), "sidan ska laddas om"
+    c = sqlite3.connect(db)
+    try:
+        h = c.execute("SELECT beskrivning, allman_status, sekretess_lagrum FROM handling WHERE id = ?", (hid,)).fetchone()
+        assert h[0] == "Faktura – läromedel svenska"
+        assert (h[1], h[2]) == tuple(fore), "chatten får aldrig ändra allmän handling eller sekretess"
+        rad = c.execute("SELECT aktor_typ, aktor_id, kanal FROM audit_logg WHERE tabell = 'handling' AND rad_id = ? "
+                        "AND atgard = 'UPDATE' ORDER BY id DESC LIMIT 1", (str(hid),)).fetchone()
+        admin = c.execute("SELECT id FROM anvandare WHERE roll = 'ADMIN' ORDER BY id LIMIT 1").fetchone()[0]
+    finally:
+        c.close()
+    assert rad[0] == "ANVANDARE" and rad[1] == str(admin), "ändringen görs i personens namn"
+    assert "via chatten" in rad[2], "loggen ska visa att ändringen gjordes via chatten"
+
+
+@pytest.mark.parametrize("roll,sida", [("ADMIN", "/"), ("ADMIN", "/sok?q=faktura"), ("BESLUTSFATTARE", "/handlingar/1")])
+def test_chatten_andrar_inte_utanfor_sidan_eller_utan_ratt(env, monkeypatch, roll, sida):
+    client, db = env
+    logga_in(client, roll)
+    c = sqlite3.connect(db)
+    fore = c.execute("SELECT id, beskrivning FROM handling ORDER BY id").fetchall()
+    c.close()
+    modell = FalskModell(anrop("andra_handling", beskrivning="Ändrad av chatten"), svar("Ok."))
+    monkeypatch.setattr(chatt, "anropa_llm", modell)
+    r = _chatta_pa(client, "Ändra beskrivningen", sida)
+    assert r.status_code == 200
+    assert "fel" in json.loads(modell.verktygssvar()[0])
+    c = sqlite3.connect(db)
+    try:
+        assert c.execute("SELECT id, beskrivning FROM handling ORDER BY id").fetchall() == fore
+    finally:
+        c.close()
+    assert not BeautifulSoup(r.text, "html.parser").select_one("[data-ladda-om]")
+
+
+def test_chatten_far_felet_om_andringen_inte_gar(env, monkeypatch):
+    client, db = env
+    logga_in(client, "ADMIN")
+    modell = FalskModell(anrop("andra_handling", beskrivning="x" * 90), svar("Det gick inte."))
+    monkeypatch.setattr(chatt, "anropa_llm", modell)
+    r = _chatta_pa(client, "Gör beskrivningen lång", "/handlingar/1")
+    assert r.status_code == 200
+    assert "högst 80 tecken" in json.loads(modell.verktygssvar()[0])["fel"]

@@ -147,6 +147,11 @@ document.body.addEventListener('htmx:afterRequest', e => {
                 location.assign(dit);
                 return;
             }
+            if (tmp.querySelector('[data-ladda-om]')) {
+                sessionStorage.setItem(KEY + '-oppen', '1');
+                location.reload();
+                return;
+            }
         } catch (err) {
             const p = document.createElement('p');
             p.className = 'fel'; p.setAttribute('role', 'alert');
