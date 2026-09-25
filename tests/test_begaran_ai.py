@@ -138,3 +138,34 @@ def test_verktygen_finns_och_tar_inga_hemligheter():
     from diarium.mcp_server import mcp
     namn = set(mcp._tool_manager._tools)
     assert {"begaran_vantande", "begaran_ai_klar"} <= namn
+
+
+def test_vardnadshavare_och_samma_lagrum_som_markeringen(demo):
+    """Karin begär utredningen om sin egen dotter: 12 kap. 3 § OSL ska finnas med när AI:n väljer och maskar.
+    Och AI:n ska inte välja 23:2 när handlingen är markerad med 23:2 st.2."""
+    from diarium.agent import begaran_forslag_once, samma_lagrum_som_markeringen
+    assert samma_lagrum_som_markeringen("OSL 23:2", ["OSL 23:2 st.2"]) == "OSL 23:2 st.2"
+    assert samma_lagrum_som_markeringen("OSL 25:1", ["OSL 23:2 st.2"]) == "OSL 25:1"
+    assert samma_lagrum_som_markeringen(None, ["OSL 23:2 st.2"]) is None
+    c = demo
+    bid, _ = _ny_begaran_fran_karin(c)
+    uid, fid = _utredning(c)
+    c.execute("DELETE FROM maskning WHERE fil_id = ?", (fid,))
+    c.commit()
+    logg = []
+    fake = _fake(uid, logg)
+
+    async def llm(prompt, system_prompt=None, schema=None):
+        sv = await fake(prompt, system_prompt, schema)
+        if "val" in schema["properties"]:
+            sv["val"][0]["lagrum"] = "OSL 23:2"
+        return sv
+    asyncio.run(begaran_forslag_once(call_tool, llm))
+    c.commit()
+    rad = c.execute("SELECT lagrum FROM begaran_handling WHERE begaran_id = ?", (bid,)).fetchone()
+    assert rad["lagrum"] == "OSL 23:2 st.2"
+    for nyckel in ("val", "rutor"):
+        prompt = next(p for p, s in logg if nyckel in s["properties"])
+        assert "12 kap. 3 § OSL" in prompt and "vårdnadshavare" in prompt
+    rutor_prompt = next(p for p, s in logg if "rutor" in s["properties"])
+    assert "Begäran:" in rutor_prompt, "AI:n måste se begäran för att veta vems barn det gäller"

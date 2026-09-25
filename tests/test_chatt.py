@@ -175,7 +175,18 @@ def test_for_manga_verktygsanrop_stoppas(env, monkeypatch):
     r = chatta(client, "Loop")
     assert r.status_code == 200
     assert len(modell.sett) <= 6, "högst 5 verktygsrundor, sedan ett svar"
-    assert "Jag vet inte" in BeautifulSoup(r.text, "html.parser").get_text()
+    assert not modell.sett[-1]["tools"], "sista anropet ska vara utan verktyg"
+    text = BeautifulSoup(r.text, "html.parser").get_text()
+    assert "Jag kunde inte ge ett säkert svar" in text and "Rita" not in text, "registratorn ska inte hänvisas till sig själv"
+
+
+def test_efter_manga_verktygsanrop_svarar_modellen_med_det_den_vet(env, monkeypatch):
+    client, _ = env
+    modell = FalskModell(*[anrop("wiki_sok", fraga="x")] * 5, svar("Enligt lagwikin döljs bara fältet."))
+    monkeypatch.setattr(chatt, "anropa_llm", modell)
+    logga_in(client, "ADMIN")
+    r = chatta(client, "Loop")
+    assert "Enligt lagwikin döljs bara fältet." in r.text
 
 
 # --- systemprompt ----------------------------------------------------------------------------
@@ -189,7 +200,7 @@ def test_systemprompt_har_reglerna(env):
     finally:
         conn.close()
     assert "{{" not in p
-    for krav in ("29 kap. 16 c §", "13 kap. 2 §", "Jag vet inte – fråga registratorn Rita Registrator",
+    for krav in ("29 kap. 16 c §", "13 kap. 2 §", "Hänvisa till registratorn Rita Registrator",
                  "slutligt beslut", "/wiki/", "AI-svar – kontrollera källan", "2029-01-01"):
         assert krav in p, krav
 
@@ -569,3 +580,34 @@ def test_vad_vantar_pa_mig_ger_bara_antal(env, monkeypatch):
     res = json.loads(modell.verktygssvar()[0])
     assert res["handlingar_att_granska"] >= 1 and all(isinstance(v, int) for k, v in res.items() if k != "sidan")
     assert BeautifulSoup(r.text, "html.parser").select_one("[data-visa]")["data-visa"] == "/"
+
+
+def test_chatten_ser_dolda_falt_och_ai_skalet_pa_handlingen(env, monkeypatch):
+    """Registratorn frågade varför AI:n ville dölja beskrivningen. Chatten måste se markeringen och skälet."""
+    client, db = env
+    c = sqlite3.connect(db)
+    hid = c.execute("SELECT id FROM handling WHERE beskrivning LIKE 'Begäran om allmän handling – utredning%'").fetchone()[0]
+    c.close()
+    logga_in(client, "ADMIN")
+    modell = FalskModell(svar("AI:n föreslog att dölja avsändaren."))
+    monkeypatch.setattr(chatt, "anropa_llm", modell)
+    _chatta_pa(client, "Varför ska den döljas?", f"/handlingar/{hid}")
+    system = modell.sett[0]["messages"][0]["content"]
+    uppg = json.loads(system.split("Uppgifter i diariet: ", 1)[1].split("\n", 1)[0])
+    assert uppg["dolda_i_diariet"] == ["avsandare"], "en neutral beskrivning ska inte döljas (5 kap. 2 § OSL)"
+    assert uppg["sekretessmarkering"] == ["OSL 23:2 st.2"]
+    assert "avsändaren döljs" in uppg["ai_klassning"]["motivering"]
+    assert "Handlingen finns ändå med i diariet" in system and "registrator" in system
+
+
+def test_sidan_forklarar_dolj_rutorna_och_visar_ai_skalet(env):
+    client, db = env
+    c = sqlite3.connect(db)
+    hid = c.execute("SELECT id FROM handling WHERE beskrivning LIKE 'Begäran om allmän handling – utredning%'").fetchone()[0]
+    c.close()
+    logga_in(client, "ADMIN")
+    s = BeautifulSoup(client.get(f"/handlingar/{hid}", headers={"Accept": "text/html"}).text, "html.parser")
+    etiketter = [l.get_text(" ", strip=True) for l in s.select("label.dolj")]
+    assert etiketter == ["Dölj beskrivningen i diariet", "Dölj avsändaren i diariet", "Dölj mottagaren i diariet"]
+    assert s.select_one('a[href="/wiki/osl-5#dolj"]') is not None
+    assert "avsändaren döljs" in s.select_one(".ai-skal").get_text()

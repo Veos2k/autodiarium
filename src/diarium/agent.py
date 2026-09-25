@@ -109,6 +109,21 @@ BEGARAN_SYSTEM = """Du hjälper en registrator att hitta handlingar som svarar p
 Sök efter de handlingar som begäran avser. Fråga aldrig vem som begär eller varför (29 kap. 16 c § skollagen).
 Du föreslår. En människa beslutar."""
 
+VARDNADSHAVARE = """Om den som begär själv skriver att hen är förälder eller vårdnadshavare och begär uppgifter om sitt eget barn:
+sekretess till skydd för barnet gäller i regel inte mot vårdnadshavaren (12 kap. 3 § OSL). Maska då inte uppgifter om
+barnet självt. Maska bara uppgifter om andra personer, till exempel andra elever. Undantag: om barnet kan lida betydande
+men av att vårdnadshavaren får veta uppgiften. Skriv i motiveringen att beslutsfattaren ska kontrollera att personen är
+vårdnadshavare och pröva undantaget. Fråga aldrig själv vem personen är."""
+
+
+def samma_lagrum_som_markeringen(lagrum, markering):
+    """Välj markeringens lagrum om AI:n valde samma paragraf med ett annat stycke (23:2 i stället för 23:2 st.2)."""
+    if not lagrum or lagrum in markering:
+        return lagrum
+    bas = lambda x: x.split(" st")[0]  # noqa: E731
+    lika = [m for m in markering if bas(m) == bas(lagrum)]
+    return lika[0] if len(lika) == 1 else lagrum
+
 
 async def begaran_forslag_once(call_tool, llm):
     """Gå igenom begäran som väntar och ge AI-förslag."""
@@ -220,10 +235,13 @@ Lagrum som går att välja:
 {lagrum_text}
 
 Välj bara de handlingar som begäran gäller. För varje val: handling_id (id ur listan), status (OFFENTLIG/DELVIS/SEKRETESS), lagrum (tomt om offentlig), skal (varför den passar), motivering (varför inte helt offentlig).
-Utgå från handlingens sekretessmarkering när den finns. Välj det lagrum som passar verksamheten (skola, förskola, fritidshem, elevhälsa)."""
+Utgå från handlingens sekretessmarkering när den finns. Välj det lagrum som passar verksamheten (skola, förskola, fritidshem, elevhälsa).
+
+{VARDNADSHAVARE}"""
             
             val_sv = await llm(val_prompt, BEGARAN_SYSTEM, val_schema)
             val = val_sv.get("val", [])
+            markering = {k["id"]: list(k.get("sekretess_lagrum") or []) for k in kandidater}
             
             # Kasta påhittade handling_id som inte finns bland kandidaterna
             valid_ids = set(kandidate_ids)
@@ -236,6 +254,7 @@ Utgå från handlingens sekretessmarkering när den finns. Välj det lagrum som 
                 lagrum = v.get("lagrum", "")
                 if lagrum == "":
                     lagrum = None
+                lagrum = samma_lagrum_som_markeringen(lagrum, markering.get(v["handling_id"], []))
                 entry = {
                     "handling_id": v["handling_id"],
                     "status": v["status"],
@@ -282,12 +301,16 @@ Utgå från handlingens sekretessmarkering när den finns. Välj det lagrum som 
                                 "required": ["rutor"]
                             }
                             
-                            rutor_prompt = f"""Dokumentet:
+                            rutor_prompt = f"""Begäran: {text}
+
+Dokumentet:
 {doc_text}
 
 Lagrum: {lagrum}
 
-Hitta exakta texter som ska maskeras (namn, personuppgifter). Ge bara exakta citat från dokumentet."""
+Hitta exakta texter som ska maskeras (namn, personuppgifter). Ge bara exakta citat från dokumentet.
+
+{VARDNADSHAVARE}"""
                             
                             rutor_sv = await llm(rutor_prompt, BEGARAN_SYSTEM, rutor_schema)
                             rutor = rutor_sv.get("rutor", [])

@@ -15,6 +15,8 @@ Vid varje inkommande handling via e-post, brev, skanning eller uppladdning i UI.
 - Status: allmän handling, ringa betydelse eller före 2027
 - Beskrivning: sekretessfri, max 80 tecken, inga namn eller hälsouppgifter
 - Sekretessmarkering med lagrum och fält som ska döljas
+- Fält som ska döljas (`sekretess_falt`): så få som möjligt (5 kap. 2 § OSL). Beskrivningen skriver du neutral, så att den kan synas. Dölj avsändaren om namnet tillsammans med beskrivningen visar något känsligt om en elev eller anställd. Dölj beskrivningen bara om den inte kan skrivas neutral. Dölj aldrig både avsändare och beskrivning bara för att filen är sekretessmarkerad.
+- Skriv i `motivering` varför du markerar och varför du döljer varje fält. Registratorn ser skälet.
 - Sätter du ett larm eller taggen `behover-sekretessprovning`, ange också minst ett lagrum i `sekretess_lagrum`. Markeringen är ingen sekretessprövning. Den visar att handlingen måste prövas om någon begär ut den.
 - Välj lagrum efter vad uppgiften gäller:
   - kränkande behandling, elevstöd eller disciplinära åtgärder mot en elev: `OSL 23:2 st.2`
@@ -59,6 +61,8 @@ Välj minst en tagg för dokumenttyp, ämne och verksamhet. Finns ingen passande
 - **Fel:** Larm `krankning` och taggen `behover-sekretessprovning`, men `sekretess_lagrum: []`
 - **Rätt:** Remiss till skolpsykologen: `sekretess_lagrum: ["OSL 23:2"]`
 - **Fel:** Sekretessmarkering utan lagrum
+- **Rätt:** Förälder begär utredningen om sitt barn: `sekretess_falt: ["avsandare"]`, beskrivningen "Begäran om allmän handling – utredning kränkande behandling" syns
+- **Fel:** Samma begäran med `sekretess_falt: ["avsandare", "beskrivning"]` fast beskrivningen är neutral
 - **Rätt:** "Svar till begäran 1234"
 - **Fel:** "Svar till Anna" (namn i beskrivning)
 - **Rätt:** "Protokoll styrelse 2025-03-15"

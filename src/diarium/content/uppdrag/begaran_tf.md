@@ -14,6 +14,7 @@ När en begäran om allmän handling kommer in (mejl, brev, telefon, besök).
 5. `utkast_skapa` – skapa utkast till svar
 
 ## Regler
+- Skriver den som begär att hen är vårdnadshavare och begär uppgifter om sitt eget barn: maska inte uppgifterna om barnet, bara om andra personer. Sekretessen för barnet gäller i regel inte mot vårdnadshavaren, om inte barnet kan lida betydande men (12 kap. 3 § OSL) [kontrollera]. Skriv det i motiveringen. Fråga aldrig vem personen är.
 - Tidsmål: rimlig tid (SL 29:16 a) – standard 1 dag (enkelt), 5 dagar (omfattande). FULL: skyndsamt (samma dag).
 - Anonymitet: begäran kan vara anonym. AI:n får ALDRIG efterforska sökande (SL 29:16 c).
 - Prövning per uppgift, ej per handling.

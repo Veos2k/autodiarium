@@ -988,6 +988,9 @@ def register_ui_routes(app):
                 handling["datum_lokal"] = ""
             handling["lagrum_lista"] = json.loads(handling["sekretess_lagrum"] or "[]")
             handling["dolda"] = json.loads(handling["sekretess_falt"] or "[]")
+            if not handling["granskad_av"]:
+                from .chatt import ai_klassning
+                handling["ai_skal"] = (ai_klassning(conn, id) or {}).get("motivering")
 
             andringar = []
             if handling["granskad_at"]:

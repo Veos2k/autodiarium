@@ -5,7 +5,7 @@ lagrum: ["OSL 23:1", "OSL 23:2", "OSL 23:2 st.2", "OSL 23:3", "OSL 23:8"]
 kalla_fil: ["docs/lagkallor/utdrag/osl-23-kap.md", "docs/lagkallor/utdrag/osl-21-kap.md"]
 kalla_url: https://data.riksdagen.se/dokument/sfs-2009-400.text
 senast_granskad: 
-relaterade: ["osl-25", "osl-21", "osl-13", "begrepp"]
+relaterade: ["osl-25", "osl-21", "osl-13", "osl-12", "begrepp"]
 ---
 
 # Sekretess i skolan – 23 kap. OSL
@@ -47,6 +47,9 @@ I regel ja. Enligt 23 kap. 2 § tredje stycket är en elevs identitet, till exem
 
 **Är en utredning om kränkande behandling sekretess enligt andra stycket?**
 Vi behandlar den som särskild elevstödjande verksamhet och använder `OSL 23:2 st.2`. Det betyder rakt skaderekvisit: vi maskar bara uppgifter som kan antas skada eleven. [kontrollera med jurist: att utredningar om kränkande behandling hör hit.]
+
+**En förälder begär utredningen om sitt eget barn. Ska barnets namn maskas?**
+I regel inte. Sekretessen för barnet gäller i regel inte mot vårdnadshavaren. Maska andra elevers namn. Se [Vårdnadshavare](/wiki/osl-12#p3).
 
 **Får vi lämna ut ett beslut i ett disciplinärende?**
 Ja, i regel. Enligt 23 kap. 2 § andra stycket gäller sekretessen inte beslut i ärendet. Uppgifter i beslutet kan ändå skyddas av andra regler, till exempel 21 kap. 3 § om skyddade adresser. [kontrollera]

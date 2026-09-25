@@ -35,7 +35,7 @@ Alla uppgifter står i tabellen på handlingens sida, och du ändrar dem direkt 
 - **Inte granskad än:** ändra det som är fel och klicka **Spara och godkänn**. Det är en del av registreringen. **Spara utan att godkänna** sparar utan att godkänna, om du vill fortsätta senare.
 - **Redan granskad:** ändra och klicka **Spara ändringar**. Ändringen gäller direkt. Systemet loggar vem som ändrade, när, och det gamla och det nya värdet. Ändringarna syns under **Ändringar efter granskning** på handlingens sida.
 
-**Dölj i diariet** döljer avsändare, mottagare eller beskrivning i det offentliga diariet. Ange då också lagrum under Sekretess. Beskrivningen får inte innehålla ord från ett dolt fält.
+**Dölj … i diariet** finns under beskrivning, avsändare och mottagare. Rutan döljer bara det fältet i det offentliga diariet. Handlingen syns ändå där, med datum och diarienummer. Dölj så lite som möjligt: är beskrivningen neutral räcker det ofta att dölja avsändaren. Se [Dölj i diariet](/wiki/osl-5#dolj). Ange också lagrum under Sekretess. Beskrivningen får inte innehålla ord från ett dolt fält. Om handlingen inte är granskad visar sidan AI:ns skäl för förslaget.
 
 Har AI-stödet föreslagit en ändring i en granskad handling syns förslaget under **Rättelser att godkänna** på Idag. Godkänn eller avslå det.
 

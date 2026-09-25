@@ -356,3 +356,6 @@ figure.ritbar { cursor: crosshair; touch-action: none; user-select: none; }
 .maskning-verktyg form.maska-text .form-row { margin: 0; }
 ol.rutlista li { margin: .25rem 0; }
 .rita-form:not([hidden]) { border: 1px solid var(--border-strong); border-radius: var(--radie); padding: .75rem; margin-top: .5rem; }
+
+.ai-skal { margin: .4rem 0 0; font-size: .9rem; max-width: 60ch; }
+.ai-skal .badge { margin-right: .3rem; }

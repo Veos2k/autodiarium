@@ -207,12 +207,7 @@ async def anropa_llm(messages, tools):
     async with httpx.AsyncClient(timeout=300) as client:
         r = await client.post(
             f"{url}/v1/chat/completions",
-            json={
-                "model": "local",
-                "temperature": 0,
-                "messages": messages,
-                "tools": tools,
-            }
+            json={"model": "local", "temperature": 0, "messages": messages, **({"tools": tools} if tools else {})}
         )
         r.raise_for_status()
         data = r.json()
@@ -230,6 +225,8 @@ async def svara(conn, user, fraga, historik, sida=None):
     
     # Systemmeddelande
     messages = [{"role": "system", "content": systemprompt(conn)}]
+    namn_roll = {"ADMIN": "registrator", "BESLUTSFATTARE": "beslutsfattare", "REVISOR": "revisor"}.get(roll, roll)
+    messages[0]["content"] += f"\n\n## Personen du pratar med\n{user.get('namn') or ''}, {namn_roll}."
     plats = sida_text(sida)
     if plats:
         messages[0]["content"] += f"\n\n## Sidan som personen tittar på nu\n{plats}"
@@ -237,7 +234,7 @@ async def svara(conn, user, fraga, historik, sida=None):
         if m and roll in ("ADMIN", "BESLUTSFATTARE"):
             uppg = handling_text(conn, int(m.group(1)))
             if uppg:
-                messages[0]["content"] += f"\nUppgifter i diariet: {uppg}"
+                messages[0]["content"] += f"\nUppgifter i diariet: {uppg}\n{DOLJ_FORKLARING}"
             rf = [dict(r) for r in conn.execute("SELECT id, falt, nytt_varde FROM rattelse WHERE handling_id = ? "
                                                  "AND status = 'FORSLAG'", (int(m.group(1)),))]
             if rf:
@@ -321,8 +318,18 @@ async def svara(conn, user, fraga, historik, sida=None):
             
             messages.append({"role": "tool", "tool_call_id": tc["id"], "content": result})
     
-    # För många verktygsanrop – ge upp
-    return f"Jag vet inte – fråga {kontaktperson(conn)}.", verktygsanrop, effekt
+    # Många verktygsanrop: be om ett svar med det modellen redan har, utan fler verktyg.
+    messages.append({"role": "user", "content": "Svara nu på min fråga med det du redan vet. Använd inga fler verktyg. "
+                                                "Säg tydligt vad du är osäker på."})
+    try:
+        svar = await anropa_llm(messages, [])
+        text = svar.get("content") if not svar.get("tool_calls") else None
+    except Exception:  # noqa: BLE001
+        text = None
+    if text:
+        return text, verktygsanrop, effekt
+    vem = ("fråga en jurist" if roll == "ADMIN" else f"fråga {kontaktperson(conn)}")
+    return f"Jag kunde inte ge ett säkert svar. Försök ställa frågan kortare, eller {vem}.", verktygsanrop, effekt
 
 
 def run_verktyg(conn, namn, args):
@@ -520,13 +527,49 @@ def andra_handling(conn, user, sida, args):
     return {"andrat": {k: {"fore": v[0], "efter": v[1]} for k, v in andrat.items()}}
 
 
+def ai_klassning(conn, hid):
+    """AI:ns senaste klassning av handlingen: markeringen den föreslog och varför (ur loggen)."""
+    for r in conn.execute("SELECT efter FROM audit_logg WHERE tabell = 'handling' AND rad_id = ? AND aktor_typ = 'AI' "
+                          "AND atgard = 'UPDATE' ORDER BY id DESC LIMIT 5", (str(hid),)):
+        try:
+            e = json.loads(r["efter"] or "{}")
+        except ValueError:
+            continue
+        if isinstance(e, dict) and "process" in e:
+            return {"foreslog_sekretess_lagrum": e.get("sekretess_lagrum"),
+                    "foreslog_dolda_falt": e.get("sekretess_falt"),
+                    "motivering": e.get("motivering") or "AI:n sparade ingen motivering."}
+    return None
+
+
 def handling_text(conn, hid):
     """Uppgifter ur diariet om en handling (aldrig filinnehåll)."""
     h = conn.execute("SELECT h.id, h.beskrivning, COALESCE(h.inkom_at, NULLIF(h.upprattad_at, '')) AS datum, "
-                     "h.riktning, h.avsandare, h.mottagare, h.process_kod, h.granskad_av, a.arende_nr "
+                     "h.riktning, h.avsandare, h.mottagare, h.process_kod, h.allman_status, h.sekretess_lagrum, "
+                     "h.sekretess_falt, h.granskad_av, a.arende_nr "
                      "FROM handling h LEFT JOIN arende a ON a.id = h.arende_id "
                      "WHERE h.id = ? AND h.gallrad_at IS NULL", (hid,)).fetchone()
-    return json.dumps({k: h[k] for k in h.keys()}, ensure_ascii=False) if h else None
+    if not h:
+        return None
+    d = {k: h[k] for k in h.keys() if k not in ("sekretess_lagrum", "sekretess_falt")}
+    d["sekretessmarkering"] = json.loads(h["sekretess_lagrum"] or "[]")
+    d["dolda_i_diariet"] = json.loads(h["sekretess_falt"] or "[]")
+    d["granskad"] = bool(h["granskad_av"])
+    if not h["granskad_av"]:
+        d["uppgifterna_ar"] = "AI:ns förslag. Registratorn har inte granskat dem."
+    ai = ai_klassning(conn, hid)
+    if ai:
+        d["ai_klassning"] = ai
+    return json.dumps(d, ensure_ascii=False)
+
+
+DOLJ_FORKLARING = (
+    "Så läser du uppgifterna: dolda_i_diariet är fälten där rutan \"Dölj i diariet\" är ikryssad. "
+    "Bara just de fälten visas som [sekretess] i det offentliga diariet. Handlingen finns ändå med i diariet, "
+    "med datum och diarienummer. sekretessmarkering är lagrummen i fältet Sekretess: en markering av att "
+    "uppgifter i handlingen kan vara sekretess (5 kap. 5 § OSL). Den är inget beslut; handlingen prövas "
+    "när någon begär den. ai_klassning visar vad AI:n föreslog vid intaget och varför."
+)
 
 
 SIDOR = [

@@ -19,7 +19,7 @@ ANVANDARE = [  # (namn, roll, kod, delegation_ref)
 HANDLINGAR = [
     ("Karin Svensson <karin.s@example.se>", "Anmälan om kränkande behandling",
      "Hej rektor. Min dotter i åk 4B har blivit knuffad och kallad fula saker på rasterna i tre veckor. Jag vill anmäla det som kränkande behandling.",
-     "3.2", "Anmälan – kränkande behandling – åk 4B", ["OSL 23:2 st.2"], ["avsandare", "beskrivning"],
+     "3.2", "Anmälan – kränkande behandling – åk 4B", ["OSL 23:2 st.2"], ["avsandare"],
      ["anmalan", "krankande-behandling", "larm-krankning", "vardnadshavare", "grundskola-4-6", "via-e-post"]),
     ("Skolinspektionen <registrator@skolinspektionen.example>", "Begäran om yttrande, dnr 2027:1234",
      "Skolinspektionen har tagit emot ett klagomål och begär att huvudmannen yttrar sig senast 2027-03-15.",
@@ -35,7 +35,7 @@ HANDLINGAR = [
      ["franvaro", "vardnadshavare", "grundskola-7-9", "via-e-post"]),
     ("Elevhälsan <elevhalsan@skolan.example>", "Remiss till BUP",
      "Skolsköterskan har efter samtal med eleven och vårdnadshavarna skickat remiss till BUP.",
-     "3.3", "Elevhälsa – remiss – åk 6", ["OSL 25:1"], ["beskrivning"],
+     "3.3", "Elevhälsa – remiss – åk 6", ["OSL 25:1"], [],
      ["elevhalsan", "ihp-3-3-elevhalsa", "sekretess-osl-25-1", "grundskola-4-6"]),
     ("Journalist <nyhet@lokaltidningen.example>", "Begäran om handlingar",
      "Jag begär att få ta del av skolans senaste kvalitetsrapport och protokollen från styrelsens möten i januari.",
@@ -51,7 +51,7 @@ HANDLINGAR = [
      ["klagomal", "skolskjuts", "vardnadshavare", "svar-kravs", "via-e-post"]),
     ("Kommunen, socialtjänsten <soc@kommunen.example>", "Begäran om uppgifter",
      "Socialtjänsten utreder ett ärende och begär uppgifter om en elevs närvaro och skolsituation.",
-     "3.3", "Begäran om uppgifter från socialtjänsten – elev", ["OSL 23:1"], ["beskrivning"],
+     "3.3", "Begäran om uppgifter från socialtjänsten – elev", ["OSL 23:1"], [],
      ["socialtjansten", "behover-sekretessprovning", "svar-kravs", "via-e-post"]),
     ("Facket <ombud@facket.example>", "MBL-förhandling",
      "Vi begär förhandling om den planerade omorganisationen av fritidshemmet.",
@@ -59,7 +59,7 @@ HANDLINGAR = [
      ["fackforbund", "personal-och-anstallning", "fritidshem", "ihp-3-4-personal", "svar-kravs"]),
     ("Förskolan Solen <solen@skolan.example>", "Tillbud på gården",
      "Ett barn klämde fingret i grinden till gården. Förälder informerad. Grinden behöver lagas.",
-     "3.2", "Tillbudsrapport – förskolegård", ["OSL 23:1"], ["beskrivning"],
+     "3.2", "Tillbudsrapport – förskolegård", ["OSL 23:1"], [],
      ["olycka-och-tillbud", "forskola", "arbetsmiljo", "rapport"]),
     ("Skolverket <info@skolverket.example>", "Nya kursplaner",
      "Information om ändrade kursplaner i grundskolan från hösten 2027.",
@@ -70,11 +70,21 @@ HANDLINGAR = [
 PDFER = [
     ("Protokoll styrelsemöte 2027-01-20", "Protokoll – styrelsemöte januari", "3.4",
      ["protokoll", "styrelsen", "styrelse-och-ledning"]),
-    ("Utredning kränkande behandling åk 4B. Elevens namn: Elsa Svensson. Åtgärder: samtal, rastvakt.",
+    ("Utredning kränkande behandling åk 4B. Elevens namn: Elsa Svensson. Den andra eleven: Noah Berg. Åtgärder: samtal, rastvakt.",
      "Utredning – kränkande behandling – åk 4B", "3.2", ["utredning", "krankande-behandling", "grundskola-4-6"]),
     ("Kvalitetsrapport 2026. Måluppfyllelse, trygghet och studiero.", "Kvalitetsrapport 2026", "3.1",
      ["kvalitet-och-uppfoljning", "rapport"]),
 ]
+
+
+def _motivering(lagrum, falt):
+    """AI:ns skäl i demon, som registratorn ser på sidan för handlingen."""
+    if not lagrum:
+        return "Inga känsliga uppgifter. Inget döljs i diariet."
+    t = f"Innehållet kan omfattas av {', '.join(lagrum)}. Markeringen är inget beslut."
+    if "avsandare" in falt:
+        t += " Avsändarens namn tillsammans med beskrivningen visar vem det gäller, så avsändaren döljs i diariet."
+    return t + (" Beskrivningen är neutral och kan synas." if "beskrivning" not in falt else "")
 
 
 def _eml(i, fran, amne, text):
@@ -127,14 +137,14 @@ def seed(katalog):
     for i, (fran, amne, text, proc, beskr, lagrum, falt, taggar) in enumerate(HANDLINGAR):
         hid = ingest(conn, store, _eml(i, fran, amne, text), f"mejl_{i}.eml", "application/eml")
         s.klassa(conn, hid, "inkommen_handling", "ALLMAN", proc, "INKOMMEN", "", fran,
-                 "arkiv@skolan.example", beskr, lagrum, falt, "Demo", aktor=("AI", None))
+                 "arkiv@skolan.example", beskr, lagrum, falt, _motivering(lagrum, falt), aktor=("AI", None))
         s.tagg_satt(conn, hid, taggar)
         ids.append(hid)
     for i, (text, beskr, proc, taggar) in enumerate(PDFER):
         hid = ingest(conn, store, _pdf(text), f"dokument_{i}.pdf", "application/pdf")
-        lagrum, falt = (["OSL 23:2"], ["beskrivning"]) if "Utredning" in beskr else ([], [])
+        lagrum, falt = (["OSL 23:2 st.2"], []) if "Utredning" in beskr else ([], [])
         s.klassa(conn, hid, "inkommen_handling", "ALLMAN", proc, "UPPRATTAD", "2027-02-10", "Skolan",
-                 "", beskr, lagrum, falt, "Demo", aktor=("AI", None))
+                 "", beskr, lagrum, falt, _motivering(lagrum, falt), aktor=("AI", None))
         s.tagg_satt(conn, hid, taggar)
         ids.append(hid)
 
@@ -145,7 +155,7 @@ def seed(katalog):
     s.begaran_skapa(conn, text="Jag vill ha ett registerutdrag med alla uppgifter ni har om mig.",
                     kanal="MEJL", typ="GDPR")
     # AI:ns prövningsförslag: journalistens begäran (protokoll + kvalitetsrapport) och
-    # en begäran om utredningen, där elevens namn ska maskeras.
+    # en begäran om utredningen, där den andra elevens namn ska maskeras.
     b1 = 1  # journalistens begäran (skapad först)
     s.begaran_foresla(conn, b1, [
         {"handling_id": ids[12], "status": "OFFENTLIG"},
@@ -161,23 +171,29 @@ def seed(katalog):
                    "mejl_karin.eml", "application/eml")
     s.klassa(conn, karin, "inkommen_handling", "ALLMAN", "9.9", "INKOMMEN", "", HANDLINGAR[0][0],
              "arkiv@skolan.example", "Begäran om allmän handling – utredning kränkande behandling – åk 4B",
-             ["OSL 23:2 st.2"], ["avsandare", "beskrivning"], "Demo", aktor=("AI", None))
+             ["OSL 23:2 st.2"], ["avsandare"],
+             "Brevet nämner elevens namn och att hon blev knuffad på rasterna, en uppgift ur utredningen om kränkande "
+             "behandling. Därför markeras brevet med OSL 23:2 st.2. Förälderns namn tillsammans med beskrivningen visar "
+             "vilket barn det gäller, så avsändaren döljs i diariet. Beskrivningen är neutral och kan synas.",
+             aktor=("AI", None))
     s.tagg_satt(conn, karin, ["begaran-om-allman-handling", "vardnadshavare", "svar-kravs", "via-e-post"])
     b3, _ = s.begaran_skapa(conn, kalla_handling_id=karin, text="Begär att få ta del av utredningen om min dotter.", kanal="MEJL",
                             typ="TF", aktor=("AI", None))
     s.begaran_foresla(conn, b3, [
         {"handling_id": ids[13], "status": "DELVIS", "lagrum": "OSL 23:2 st.2",
-         "motivering": "Elevens namn och uppgifter om andra elever kan skada eleven eller närstående om de lämnas ut."},
+         "motivering": "Den som begär skriver att hon är mamma till Elsa. Sekretessen för Elsa gäller i regel inte mot "
+                       "vårdnadshavaren (12 kap. 3 § OSL), så Elsas uppgifter maskas inte. Den andra elevens namn maskas. "
+                       "Beslutsfattaren kontrollerar att hon är vårdnadshavare och om Elsa kan lida betydande men."},
     ])
     s.begaran_ai_klar(conn, b3, sokord=["utredning kränkande behandling 4B", "Elsa"])
 
     utredning = conn.execute("SELECT id FROM fil WHERE ursprungsnamn = 'dokument_1.pdf'").fetchone()[0]
-    s.maskning_foresla(conn, utredning, [{"text": "Elsa Svensson", "lagrum": "OSL 23:2 st.2"}], store=store)
+    s.maskning_foresla(conn, utredning, [{"text": "Noah Berg", "lagrum": "OSL 23:2 st.2"}], store=store)
     # Registratorn ber beslutsfattaren pröva maskningen (kommentar och tilldelning).
     rita = dict(conn.execute("SELECT id, namn FROM anvandare WHERE roll = 'ADMIN' ORDER BY id LIMIT 1").fetchone())
     bo = conn.execute("SELECT id FROM anvandare WHERE roll = 'BESLUTSFATTARE' ORDER BY id LIMIT 1").fetchone()[0]
     s.begaran_kommentera(conn, b3, rita, text="Jag har också letat i rektors e-post. Där fanns inget mer. "
-                         "Utredningen har elevens namn. Kan du pröva maskningen?", tilldela=bo)
+                         "Utredningen har en annan elevs namn. Kan du pröva maskningen?", tilldela=bo)
     s.tagg_foresla(conn, "Simundervisning", "amne", "Flera handlingar om simskola saknar ämnestagg.")
     s.tagg_foresla(conn, "Läxhjälp", "amne", "Återkommande frågor om läxhjälp.")
     # Ärenden: anmälan + utredning, och frånvaron (för rättelseflödet på ärendesidan).

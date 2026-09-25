@@ -193,7 +193,9 @@ def klassa(conn, handling_id, avsikt, allman_status, process_kod,
 
         # Logga
         logg(conn, aktor[0], "UPDATE", "handling", handling_id,
-             efter=json.dumps({"status": allman_status, "process": process_kod}),
+             efter=json.dumps({"status": allman_status, "process": process_kod,
+                               "sekretess_lagrum": sekretess_lagrum or [], "sekretess_falt": sekretess_falt or [],
+                               "motivering": (motivering or "")[:600]}, ensure_ascii=False),
              aktor_id=aktor[1], modell=modell, manual_version=manual_version)
 
         # Uppdatera FTS
