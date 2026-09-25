@@ -60,11 +60,35 @@ Never copy the database file directly while the server runs. Encrypt backups bef
 - Every change is written to a hash-chained audit log that cannot be updated or deleted.
 - CSV exports protect against spreadsheet formulas.
 
+## The chat assistant ("Fråga AI-handläggaren")
+
+The chat acts as the logged-in person, with that person's rights. It never shows document content
+in the chat; it opens pages and search lists instead. It knows which page the person is on.
+
+- Everyone: questions about the rules (wiki, handbook, templates) and opening pages.
+- Registrator and beslutsfattare: searches (shown in the search list), what is waiting (counts only),
+  approving a handling and marking a begäran as expedited.
+- Registrator: editing the handling on the page (never public status or secrecy marking), creating a case,
+  linking the handling to a case, registering a begäran by phone or visit, and handling correction proposals.
+- Anything that cannot be undone is shown as a Ja/Nej question. Nothing happens until the person clicks Ja;
+  the click calls the normal endpoint and the audit log marks it "via chatten".
+- The chat never decides a begäran. Release, masking and refusal are decided on the Beslut page.
+- Questions and answers are not stored on the server; only metadata is logged.
+
+## Collaboration on a begäran
+
+There is one shared queue: registrators and beslutsfattare both collect documents, comment and assign a
+begäran to a colleague. Masking and refusal need the right to decide: beslutsfattare, or a registrator who
+has been given that right with a reference to the delegation order. An optional "four eyes" setting stops
+the person who added a masking box from deciding on it. "Sedan sist" on Idag shows what happened since the
+last login.
+
 ## MCP tools (for the AI)
 
 inkorg_lista, handling_hamta, handling_klassa, sok, arende_sok, arende_skapa,
 handling_koppla, arende_avsluta, begaran_skapa, begaran_foresla,
-maskning_foresla, utkast_skapa, rattelse_foresla, gallring_foresla, notifiera
+maskning_foresla, utkast_skapa, rattelse_foresla, gallring_foresla, notifiera,
+begaran_vantande, begaran_ai_klar
 
 ## Tests
 

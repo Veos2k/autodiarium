@@ -72,7 +72,11 @@ def test_verktyg_per_roll(roll, ska_ha_sok):
     assert ("andra_handling" in namn) is (roll == "ADMIN"), "bara registratorn ändrar uppgifter i diariet"
     skriv = {"andra_handling", "skapa_arende", "koppla_till_arende", "registrera_begaran"}
     assert (namn & skriv == skriv) is (roll == "ADMIN") and (not namn & skriv or roll == "ADMIN")
-    assert namn <= {"wiki_sok", "hjalp_sok", "mall_sok", "sok", "visa_sida"} | skriv
+    godkann = {"godkann_handling", "expediera_begaran", "vantar_pa_mig"}
+    assert (namn & godkann == godkann) is (roll != "REVISOR")
+    assert ("hantera_rattelse" in namn) is (roll == "ADMIN")
+    assert not namn & {"besluta", "maskning_godkann", "begaran_beslut"}, "chatten fattar aldrig beslut i en begäran"
+    assert namn <= {"wiki_sok", "hjalp_sok", "mall_sok", "sok", "visa_sida", "hantera_rattelse"} | skriv | godkann
     for t in chatt.verktyg_for(roll):
         assert t["type"] == "function" and t["function"]["parameters"]["type"] == "object"
 
@@ -503,3 +507,65 @@ def test_registratorn_kopplar_handling_pa_sidan(env):
     assert _rakna(db, "SELECT arende_id FROM handling WHERE id = ?", hid) == ny["id"]
     assert client.post(f"/api/handlingar/{hid}/arende", data={"arende_nr": "nej"}, headers=h).status_code == 400
     assert client.post("/api/arenden", data={"rubrik": "Elev 20100101-1234"}, headers=h).status_code == 400
+
+
+# --- steg 3.4: godkänna i chatten, med ett klick av personen ----------------------------------
+
+def test_godkann_handling_i_chatten(env, monkeypatch):
+    client, db = env
+    logga_in(client, "BESLUTSFATTARE")
+    hid = _rakna(db, "SELECT MIN(id) FROM handling WHERE granskad_av IS NULL AND gallrad_at IS NULL")
+    modell = FalskModell(anrop("godkann_handling"), svar("Klicka Ja om uppgifterna stämmer."))
+    monkeypatch.setattr(chatt, "anropa_llm", modell)
+    r = _chatta_pa(client, "Godkänn den här", f"/handlingar/{hid}")
+    assert _rakna(db, "SELECT granskad_av FROM handling WHERE id = ?", hid) is None
+    assert "kontrollerat uppgifterna mot filen" in r.text
+    assert _klicka_ja(client, r.text).status_code == 200
+    assert _rakna(db, "SELECT granskad_av FROM handling WHERE id = ?", hid) == "Bo Beslutsfattare"
+    assert _rakna(db, "SELECT COUNT(*) FROM audit_logg WHERE atgard = 'VIA_CHATT' AND rad_id = ?", str(hid)) == 1
+    modell = FalskModell(anrop("godkann_handling"), svar("Ok."))
+    monkeypatch.setattr(chatt, "anropa_llm", modell)
+    r = _chatta_pa(client, "Godkänn den här", f"/handlingar/{hid}")
+    assert "redan godkänd" in modell.verktygssvar()[0] and "chatt-bekrafta" not in r.text
+
+
+def test_rattelse_och_expediering_i_chatten(env, monkeypatch):
+    client, db = env
+    logga_in(client, "ADMIN")
+    c = sqlite3.connect(db)
+    hid = c.execute("SELECT MIN(id) FROM handling WHERE gallrad_at IS NULL").fetchone()[0]
+    rid = c.execute("INSERT INTO rattelse (handling_id, falt, nytt_varde, orsak) VALUES (?, 'avsandare', "
+                    "'Lärmedel AB', 'AI')", (hid,)).lastrowid
+    annan = c.execute("INSERT INTO rattelse (handling_id, falt, nytt_varde, orsak) VALUES (?, 'avsandare', "
+                      "'X', 'AI')", (hid + 1,)).lastrowid
+    c.commit()
+    c.close()
+    modell = FalskModell(anrop("hantera_rattelse", id=annan, beslut="godkann"),
+                         anrop("hantera_rattelse", id=rid, beslut="avsla"), svar("Ok."))
+    monkeypatch.setattr(chatt, "anropa_llm", modell)
+    r = _chatta_pa(client, "Avslå förslaget", f"/handlingar/{hid}")
+    assert "Rättelseförslag som väntar" in modell.sett[0]["messages"][0]["content"]
+    assert "hör inte till" in modell.verktygssvar()[0], "bara förslag för handlingen på sidan"
+    form = BeautifulSoup(r.text, "html.parser").select("form.chatt-bekrafta")
+    assert len(form) == 1 and form[0]["action"] == f"/api/rattelser/{rid}/avsla"
+    assert _klicka_ja(client, r.text).status_code == 200
+    assert _rakna(db, "SELECT status FROM rattelse WHERE id = ?", rid) == "AVSLAGEN"
+    # Expediera: bara när beslutet är fattat.
+    bid = _rakna(db, "SELECT MIN(id) FROM begaran")
+    modell = FalskModell(anrop("expediera_begaran"), svar("Ok."))
+    monkeypatch.setattr(chatt, "anropa_llm", modell)
+    r = _chatta_pa(client, "Expediera", f"/begaran/{bid}")
+    assert "Uppgifter om begäran" in modell.sett[0]["messages"][0]["content"]
+    if _rakna(db, "SELECT status FROM begaran WHERE id = ?", bid) != "BESLUTAD":
+        assert "beslutet är fattat" in modell.verktygssvar()[0] and "chatt-bekrafta" not in r.text
+
+
+def test_vad_vantar_pa_mig_ger_bara_antal(env, monkeypatch):
+    client, _ = env
+    logga_in(client, "BESLUTSFATTARE")
+    modell = FalskModell(anrop("vantar_pa_mig"), svar("Det väntar några saker. Idag är öppen."))
+    monkeypatch.setattr(chatt, "anropa_llm", modell)
+    r = _chatta_pa(client, "Vad väntar på mig?", "/sok")
+    res = json.loads(modell.verktygssvar()[0])
+    assert res["handlingar_att_granska"] >= 1 and all(isinstance(v, int) for k, v in res.items() if k != "sidan")
+    assert BeautifulSoup(r.text, "html.parser").select_one("[data-visa]")["data-visa"] == "/"

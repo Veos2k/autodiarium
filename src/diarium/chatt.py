@@ -90,7 +90,47 @@ def verktyg_for(roll):
             "parameters": {"type": "object", "properties": {"lank": {"type": "string"}}, "required": ["lank"]},
         }
     })
+    if roll in ("ADMIN", "BESLUTSFATTARE"):
+        bas.append({
+            "type": "function",
+            "function": {
+                "name": "vantar_pa_mig",
+                "description": "Hur mycket som väntar på personen: antal att granska, begäran, rättelser och notiser. "
+                               "Sidan Idag öppnas, där allt finns.",
+                "parameters": {"type": "object", "properties": {}},
+            }
+        })
+        bas.append({
+            "type": "function",
+            "function": {
+                "name": "godkann_handling",
+                "description": ("Föreslå att personen godkänner (granskar) uppgifterna i den handling som hen tittar på. "
+                                "Personen får frågan Ja eller Nej i chatten."),
+                "parameters": {"type": "object", "properties": {}},
+            }
+        })
+        bas.append({
+            "type": "function",
+            "function": {
+                "name": "expediera_begaran",
+                "description": ("Föreslå att den begäran som personen tittar på markeras som expedierad, när beslutet "
+                                "är fattat och handlingarna är skickade. Personen får frågan Ja eller Nej i chatten."),
+                "parameters": {"type": "object", "properties": {}},
+            }
+        })
     if roll == "ADMIN":
+        bas.append({
+            "type": "function",
+            "function": {
+                "name": "hantera_rattelse",
+                "description": ("Föreslå att personen godkänner eller avslår ett rättelseförslag för handlingen som hen "
+                                "tittar på. Personen får frågan Ja eller Nej i chatten."),
+                "parameters": {"type": "object", "properties": {
+                    "id": {"type": "integer", "description": "Rättelseförslagets id"},
+                    "beslut": {"type": "string", "enum": ["godkann", "avsla"]}},
+                    "required": ["id", "beslut"]},
+            }
+        })
         bas.append({
             "type": "function",
             "function": {
@@ -198,6 +238,20 @@ async def svara(conn, user, fraga, historik, sida=None):
             uppg = handling_text(conn, int(m.group(1)))
             if uppg:
                 messages[0]["content"] += f"\nUppgifter i diariet: {uppg}"
+            rf = [dict(r) for r in conn.execute("SELECT id, falt, nytt_varde FROM rattelse WHERE handling_id = ? "
+                                                 "AND status = 'FORSLAG'", (int(m.group(1)),))]
+            if rf:
+                messages[0]["content"] += f"\nRättelseförslag som väntar: {json.dumps(rf, ensure_ascii=False)}"
+        mb = re.fullmatch(r"/begaran/(\d+)", sida.split("?")[0])
+        if mb and roll in ("ADMIN", "BESLUTSFATTARE"):
+            b = conn.execute("SELECT b.id, a.typ, b.status, b.tidsmal_at, a.arende_nr, "
+                             "(SELECT COUNT(*) FROM begaran_handling WHERE begaran_id = b.id) AS antal_handlingar "
+                             "FROM begaran b LEFT JOIN arende a ON a.id = b.arende_id WHERE b.id = ?",
+                             (int(mb.group(1)),)).fetchone()
+            if b:
+                messages[0]["content"] += (f"\nUppgifter om begäran (inte vad som begärs): "
+                                           f"{json.dumps(dict(b), ensure_ascii=False)}. "
+                                           f"Pröva och besluta görs på sidan /beslut#b{b['id']}.")
     effekt = {"visa": None, "ladda_om": False, "bekrafta": []}
     
     # Historik: max 10 senaste user/assistant-meddelanden
@@ -240,13 +294,21 @@ async def svara(conn, user, fraga, historik, sida=None):
                     res = andra_handling(conn, user, sida, args)
                     effekt["ladda_om"] = effekt["ladda_om"] or bool(res.get("andrat"))
                     result = json.dumps(res, ensure_ascii=False)
-                elif namn in ("skapa_arende", "koppla_till_arende", "registrera_begaran"):
+                elif namn in ("skapa_arende", "koppla_till_arende", "registrera_begaran", "godkann_handling",
+                              "expediera_begaran", "hantera_rattelse"):
                     res, fraga_ = bekrafta(conn, user, sida, namn, args)
                     if fraga_:
                         res = {"vantar_pa_svar": True, "fragan_som_visas": fraga_["fraga"],
                                "obs": "Allt i frågan görs med ett enda Ja. Inget är gjort ännu."}
                     if fraga_ and len(effekt["bekrafta"]) < 3:
                         effekt["bekrafta"].append(fraga_)
+                    result = json.dumps(res, ensure_ascii=False)
+                elif namn == "vantar_pa_mig":
+                    try:
+                        res = vantar_pa_mig(conn, user)
+                        effekt["visa"] = "/"
+                    except Exception as e:  # noqa: BLE001
+                        res = {"fel": str(e)}
                     result = json.dumps(res, ensure_ascii=False)
                 elif namn == "visa_sida":
                     res, lank = visa_sida(args.get("lank"))
@@ -330,9 +392,49 @@ def bekrafta(conn, user, sida, namn, args):
 
     Returnerar (svar till modellen, bekräftelse eller None). Bekräftelsen: {action, falt, fraga}.
     """
+    hid = _sidans_handling(sida)
+    if namn == "godkann_handling":
+        if user.get("roll") not in ("ADMIN", "BESLUTSFATTARE"):
+            return {"fel": "verktyget är inte tillåtet"}, None
+        if not hid:
+            return {"fel": "Öppna handlingen först."}, None
+        h = conn.execute("SELECT beskrivning, granskad_av FROM handling WHERE id = ? AND gallrad_at IS NULL",
+                         (hid,)).fetchone()
+        if not h:
+            return {"fel": "Handlingen finns inte."}, None
+        if h["granskad_av"]:
+            return {"fel": f"Handlingen är redan godkänd av {h['granskad_av']}."}, None
+        return {}, {"action": "/api/granska", "falt": {"handling_ids": hid},
+                    "fraga": f"Har du kontrollerat uppgifterna mot filen? Vill du godkänna handling {hid} – "
+                             f"{h['beskrivning']}?"}
+    if namn == "expediera_begaran":
+        if user.get("roll") not in ("ADMIN", "BESLUTSFATTARE"):
+            return {"fel": "verktyget är inte tillåtet"}, None
+        m = re.fullmatch(r"/begaran/(\d+)", str(sida or "").split("?")[0])
+        if not m:
+            return {"fel": "Öppna begäran först."}, None
+        b = conn.execute("SELECT status FROM begaran WHERE id = ?", (int(m.group(1)),)).fetchone()
+        if not b or b["status"] != "BESLUTAD":
+            return {"fel": "Begäran kan expedieras först när beslutet är fattat."}, None
+        return {}, {"action": f"/api/begaran/{m.group(1)}/expediera", "falt": {},
+                    "fraga": "Har du skickat handlingarna eller bokat tid för läsning på plats? "
+                             "Vill du markera begäran som expedierad?"}
     if user.get("roll") != "ADMIN":
         return {"fel": "verktyget är inte tillåtet"}, None
-    hid = _sidans_handling(sida)
+    if namn == "hantera_rattelse":
+        try:
+            rid = int(args.get("id"))
+        except (TypeError, ValueError):
+            return {"fel": "Ange rättelseförslagets id."}, None
+        r = conn.execute("SELECT handling_id, falt, nytt_varde, status FROM rattelse WHERE id = ?", (rid,)).fetchone()
+        if not r or r["handling_id"] != hid:
+            return {"fel": "Rättelseförslaget hör inte till handlingen som personen tittar på."}, None
+        if r["status"] != "FORSLAG":
+            return {"fel": "Rättelseförslaget är redan hanterat."}, None
+        godkann = args.get("beslut") == "godkann"
+        return {}, {"action": f"/api/rattelser/{rid}/{'godkann' if godkann else 'avsla'}", "falt": {},
+                    "fraga": f"Vill du {'godkänna' if godkann else 'avslå'} förslaget att ändra {r['falt']} "
+                             f"till ”{r['nytt_varde']}”?"}
     if namn == "skapa_arende":
         rubrik = " ".join(str(args.get("rubrik") or "").split())
         if not rubrik:
@@ -370,6 +472,21 @@ def bekrafta(conn, user, sida, namn, args):
                                           "fraga": f"Vill du registrera en begäran om {vad} ({hur}): ”{text}”? "
                                                    "Tidsmålet börjar räknas nu."}
     return {"fel": "okänt verktyg"}, None
+
+
+def vantar_pa_mig(conn, user):
+    """Bara antal, aldrig innehåll."""
+    n = lambda sql, *p: conn.execute(sql, p).fetchone()[0]
+    return {
+        "handlingar_att_granska": n("SELECT COUNT(*) FROM handling WHERE granskad_av IS NULL AND gallrad_at IS NULL"),
+        "begaran_oppna": n("SELECT COUNT(*) FROM begaran WHERE status = 'NY'"),
+        "begaran_som_du_ansvarar_for": n("SELECT COUNT(*) FROM begaran WHERE status IN ('NY', 'BESLUTAD') "
+                                         "AND tilldelad_id = ?", user["id"]),
+        "begaran_att_expediera": n("SELECT COUNT(*) FROM begaran WHERE status = 'BESLUTAD'"),
+        "rattelseforslag": n("SELECT COUNT(*) FROM rattelse WHERE status = 'FORSLAG'"),
+        "olasta_notiser_till_dig": n("SELECT COUNT(*) FROM notis WHERE anvandare_id = ? AND lest = 0", user["id"]),
+        "sidan": "/",
+    }
 
 
 def visa_sida(sida_lank):

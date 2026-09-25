@@ -326,6 +326,7 @@ async def granska_endpoint(request: Request):
     if request.headers.get("content-type", "").startswith("application/json"):
         body = await request.json()
         handling_ids = body.get("handling_ids", [])
+        form = {}
     else:
         form = await request.form()
         handling_ids = form.getlist("handling_ids")
@@ -339,6 +340,8 @@ async def granska_endpoint(request: Request):
         except ValueError:
             raise HTTPException(400, "Ogiltig handling.")
         granska(conn, handling_ids, user["namn"])
+        for hid in handling_ids:
+            _via_chatten(conn, form, user, "handling", hid)
         return {"granskade": len(handling_ids)}
     finally:
         conn.close()
@@ -408,6 +411,7 @@ async def rattelse_godkann_endpoint(request: Request, id: int):
     if request.headers.get("content-type", "").startswith("application/json"):
         body = await request.json()
         orsak = body.get("orsak")
+        form = {}
     else:
         form = await request.form()
         orsak = form.get("orsak", "")
@@ -428,6 +432,7 @@ async def rattelse_godkann_endpoint(request: Request, id: int):
             raise HTTPException(400, str(e))
         with conn:
             conn.execute("UPDATE rattelse SET status = 'GODKAND' WHERE id = ?", (id,))
+        _via_chatten(conn, form, user, "rattelse", id)
         return {"godkand": True}
     finally:
         conn.close()
@@ -437,6 +442,7 @@ async def rattelse_godkann_endpoint(request: Request, id: int):
 async def rattelse_avsla(request: Request, id: int):
     """Avslå ett rättelseförslag. Handlingen ändras inte."""
     user = require_role(request, "ADMIN")
+    form = await request.form()
     conn = get_db()
     try:
         row = conn.execute("SELECT status FROM rattelse WHERE id = ?", (id,)).fetchone()
@@ -448,6 +454,7 @@ async def rattelse_avsla(request: Request, id: int):
             conn.execute("UPDATE rattelse SET status = 'AVSLAGEN' WHERE id = ?", (id,))
             logg(conn, "ANVANDARE", "UPDATE", "rattelse", id, efter=json.dumps({"status": "AVSLAGEN"}),
                  aktor_id=str(user["id"]))
+        _via_chatten(conn, form, user, "rattelse", id)
         return {"avslagen": True}
     finally:
         conn.close()
@@ -1109,6 +1116,7 @@ async def begaran_uppgifter_endpoint(request: Request, id: int):
 async def begaran_expediera(request: Request, id: int):
     """Expediera begäran."""
     user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    form = await request.form()
     conn = get_db()
     try:
         b = conn.execute("SELECT status FROM begaran WHERE id = ?", (id,)).fetchone()
@@ -1118,6 +1126,7 @@ async def begaran_expediera(request: Request, id: int):
             raise HTTPException(409, "Begäran kan expedieras först när beslutet är fattat.")
         from .service import expediera
         expediera(conn, id, user)
+        _via_chatten(conn, form, user, "begaran", id)
         return {"expedierad": True}
     finally:
         conn.close()
