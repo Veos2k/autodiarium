@@ -245,7 +245,8 @@ def test_begaran_registreras_beslutas_och_expedieras(env):
     assert htmx_post(client, html, el).status_code == 200
     assert rader(db, "SELECT COUNT(*) FROM begaran WHERE kanal = 'TELEFON'") == 1
     # Beslutsfattaren beslutar en begäran med förslag.
-    bid = rader(db, "SELECT id FROM begaran WHERE status = 'FORSLAG_KLART' ORDER BY id LIMIT 1")
+    bid = rader(db, "SELECT MIN(b.id) FROM begaran b WHERE b.status = 'NY' "
+                    "AND EXISTS (SELECT 1 FROM begaran_handling bh WHERE bh.begaran_id = b.id)")
     client.cookies.clear()
     logga_in(client, "BESLUTSFATTARE")
     html, el = _knapp(client, "/beslut", f"/api/begaran/{bid}/beslut")
@@ -317,21 +318,28 @@ def test_registrator_tar_fram_handlingar_till_ny_begaran(env):
     assert htmx_post(client, html, el).status_code == 200
     assert rader(db, f"SELECT COUNT(*) FROM begaran_handling WHERE begaran_id = {bid}") == 0
     sida = BeautifulSoup(client.get(f"/begaran/{bid}").text, "html.parser")
-    assert not sida.find(attrs={"hx-post": f"/api/begaran/{bid}/lamna"}), "tom begäran kan inte lämnas"
+    assert not sida.find("a", href=f"/beslut#b{bid}"), "en tom begäran har inget att pröva"
     html, el = _knapp(client, f"/begaran/{bid}?q=kränkande", "/lagg-till")
     htmx_post(client, html, el)
-    html, el = _knapp(client, f"/begaran/{bid}", "/lamna")
-    assert htmx_post(client, html, el).status_code == 200
-    assert rader(db, f"SELECT status FROM begaran WHERE id = {bid}") == "FORSLAG_KLART"
+    sida = BeautifulSoup(client.get(f"/begaran/{bid}").text, "html.parser")
+    assert sida.find("a", href=f"/beslut#b{bid}"), "med handlingar går begäran att pröva"
+    # Registratorn ber beslutsfattaren ta över, med en kommentar.
+    bo = rader(db, "SELECT id FROM anvandare WHERE roll = 'BESLUTSFATTARE' ORDER BY id LIMIT 1")
+    form = sida.find("form", attrs={"hx-post": f"/api/begaran/{bid}/kommentar"}, id=False)
+    val = [o["value"] for o in sida.select("#k-tilldela option")]
+    assert str(bo) in val
+    r = client.post(f"/api/begaran/{bid}/kommentar", data={"text": "Sekretessmarkerad, kan du pröva?", "tilldela": str(bo)},
+                    headers={"X-CSRF": client.cookies.get("csrf"), "HX-Request": "true"}, follow_redirects=False)
+    assert r.status_code == 200 and form is not None
     client.cookies.clear()
     logga_in(client, "BESLUTSFATTARE")
     beslut = BeautifulSoup(client.get("/beslut").text, "html.parser")
-    assert beslut.find(attrs={"hx-post": f"/api/begaran/{bid}/beslut"}), "begäran ska gå att besluta"
-    # Beslutsfattaren kan skicka tillbaka med en kommentar.
-    html, el = _knapp(client, f"/begaran/{bid}", "/ta-tillbaka")
-    assert htmx_post(client, html, el).status_code == 200
-    assert rader(db, f"SELECT status FROM begaran WHERE id = {bid}") == "NY"
-    assert rader(db, f"SELECT kommentar FROM begaran WHERE id = {bid}")
+    forsta = beslut.select_one(f"#b{bid}").find_parent("section")
+    assert "Ansvarig: du" in " ".join(forsta.get_text().split()), "det ska synas att begäran är min"
+    assert forsta.find(attrs={"hx-post": f"/api/begaran/{bid}/beslut"}), "begäran ska gå att besluta"
+    assert "Sekretessmarkerad, kan du pröva?" in forsta.get_text()
+    idag = BeautifulSoup(client.get("/").text, "html.parser")
+    assert idag.select_one("#sedan-sist").find("a", href=f"/begaran/{bid}")
 
 
 def test_begaransidan_visar_hela_begaran_och_bakgrund(env):

@@ -42,13 +42,38 @@ def _sidor(store, fil, rutor):
     return sidor
 
 
-def beslut_data(conn, store):
+def beslut_data(conn, store, user=None):
     ut = []
+    user_id = user["id"] if user else None
+    # Öppna begäran (status NY) med minst en handling, sorterade så att
+    # de som är tilldelade mig kommer först, sedan efter tidsmål.
     for b in conn.execute(
-            "SELECT b.id, b.status, a.typ, a.arende_nr, b.arende_id, b.mottagen_at, b.tidsmal_at, b.begaran_text FROM begaran b "
+            "SELECT b.id, b.status, a.typ, a.arende_nr, b.arende_id, b.mottagen_at, b.tidsmal_at, "
+            "b.begaran_text, b.tilldelad_id, b.ai_sokord FROM begaran b "
             "LEFT JOIN arende a ON a.id = b.arende_id "
-            "WHERE b.status = 'FORSLAG_KLART' ORDER BY b.tidsmal_at"):
+            "WHERE b.status = 'NY' AND EXISTS (SELECT 1 FROM begaran_handling bh WHERE bh.begaran_id = b.id) "
+            "ORDER BY CASE WHEN b.tilldelad_id = ? THEN 0 ELSE 1 END, b.tidsmal_at", (user_id,)):
         b = dict(b)
+        # Vem är begäran tilldelad?
+        if b["tilldelad_id"]:
+            u = conn.execute("SELECT namn FROM anvandare WHERE id = ?", (b["tilldelad_id"],)).fetchone()
+            b["tilldelad_namn"] = u["namn"] if u else ""
+        else:
+            b["tilldelad_namn"] = ""
+        # De tre senaste kommentarerna (gammla först)
+        kommentarer = []
+        for k in conn.execute(
+                "SELECT k.text, k.skapad_at, a.namn, k.tilldelad_id FROM begaran_kommentar k "
+                "LEFT JOIN anvandare a ON a.id = k.anvandare_id WHERE k.begaran_id = ? ORDER BY k.id DESC LIMIT 3",
+                (b["id"],)):
+            t = k["tilldelad_id"]
+            t_namn = ""
+            if t:
+                tu = conn.execute("SELECT namn FROM anvandare WHERE id = ?", (t,)).fetchone()
+                t_namn = tu["namn"] if tu else ""
+            kommentarer.append({"namn": k["namn"], "skapad_at": k["skapad_at"], "text": k["text"],
+                                "tilldelad_namn": t_namn})
+        b["kommentarer"] = kommentarer[::-1]
         handlingar = []
         for h in conn.execute(
                 "SELECT h.id, h.beskrivning, bh.status, bh.lagrum, bh.motivering "

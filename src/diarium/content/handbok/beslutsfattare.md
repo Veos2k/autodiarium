@@ -28,7 +28,7 @@ Du får fråga efter sökandens identitet eller syfte bara om det behövs för a
 ## Maskning i Beslut-vyn
 
 ![Beslut-vyn med en begäran, AI:ns bedömning och en föreslagen maskningsruta på sidan](/static/hjalp/bf_beslut.png)
-1. Öppna **Beslut**. Här finns bara begäran som registratorn har lämnat till dig. Överst ser du hela begäran, vad registratorn har sökt på och var mer hen har letat. Klicka på ärendenumret för att se begäransidan med bakgrunden.
+1. Öppna **Beslut**. Här finns alla öppna begäran som har minst en handling. Det som är tilldelat dig står först. Överst ser du hela begäran, sökorden och de senaste kommentarerna. Klicka på ärendenumret för att se begäransidan med bakgrunden.
 2. Under varje handling ser du AI-stödets bedömning och maskningsförslag. Ett förslag är inte ett beslut.
 3. **Ta bort** en ruta som inte behövs i listan **Maskningsrutor**.
 4. **Lägg till rutor** på två sätt:
@@ -36,7 +36,7 @@ Du får fråga efter sökandens identitet eller syfte bara om det behövs för a
    - Rita en ruta: håll ned musknappen på sidan och dra. Välj lagrum och klicka **Spara rutan**. Använd det för skannade sidor, där texten inte går att söka.
 5. Varje ruta måste ha ett lagrum. Utan lagrum kan du inte fatta beslut.
 6. Kontrollera den maskerade versionen: texten under maskningen ska vara borta, inte bara överstruken.
-7. Saknas en handling, eller är något med som inte ska vara det? Öppna begäransidan och klicka **Skicka tillbaka till registratorn**. Skriv vad som behöver göras.
+7. Saknas en handling, eller är något med som inte ska vara det? Öppna begäransidan och ändra listan själv, eller skriv en kommentar och be en kollega ta över. Du kan också ta en begäran själv med **Jag tar den**.
 
 ## Checklistan
 
@@ -48,6 +48,8 @@ Knappen **Fatta beslut** går inte att trycka på förrän alla tre punkter är 
 
 ## Bekräftelse (step-up)
 Innan beslutet sparas bekräftar du med din inloggningskod igen. Det visar att det är du, och ingen annan vid din dator, som fattar beslutet.
+
+Har registratorn slagit på **fyra ögon**, får du inte besluta om maskningar som du själv har lagt till. Be då en kollega med beslutsrätt att besluta.
 
 ## Beslut med besvärshänvisning
 Ett beslut om avslag eller delvis avslag ska innehålla skälen och en besvärshänvisning. Systemet lägger in mallen `besvarshanvisning` automatiskt:

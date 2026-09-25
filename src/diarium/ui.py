@@ -21,7 +21,6 @@ KODER = {
     "ALLMAN": "Allmän",
     "EJ_ALLMAN": "Ej allmän",
     "NY": "Ny",
-    "FORSLAG_KLART": "Förslag klart",
     "OPPEN": "Öppen",
     "BESLUTAD": "Beslutad",
     "BEGARAN_GDPR": "Begäran enligt GDPR",
@@ -183,9 +182,9 @@ def kort_adress(v):
 jinja_env.filters["kort_adress"] = kort_adress
 
 
-BEGARAN_STATUS = {"NY": "Registratorn samlar handlingar", "FORSLAG_KLART": "Hos beslutsfattaren",
-                  "BESLUTAD": "Beslutad – ska skickas", "EXPEDIERAD": "Klar"}
-BEGARAN_STEG = {"NY": 2, "FORSLAG_KLART": 3, "BESLUTAD": 4, "EXPEDIERAD": 5}
+BEGARAN_STATUS = {"NY": "Öppen – samlar handlingar och prövar", "BESLUTAD": "Beslutad – ska skickas",
+                  "EXPEDIERAD": "Klar"}
+BEGARAN_STEG = {"NY": 2, "BESLUTAD": 4, "EXPEDIERAD": 5}
 
 
 def begaran_rad(b, now):
@@ -400,7 +399,7 @@ def register_ui_routes(app):
                        b.begaran_text, b.arende_id, a.arende_nr, a.typ
                 FROM begaran b
                 LEFT JOIN arende a ON b.arende_id = a.id
-                WHERE b.status IN ('NY', 'FORSLAG_KLART', 'BESLUTAD')
+                WHERE b.status IN ('NY', 'BESLUTAD')
                 ORDER BY b.tidsmal_at ASC
             """).fetchall()
 
@@ -408,12 +407,14 @@ def register_ui_routes(app):
             now = stockholm_now()
             begaraner = [begaran_rad(dict(b), now) for b in begaraner]
 
+            from .service import notiser_sedan_sist
             html = render_template("idag.html", {
                 "active": "idag",
                 "user": user,
                 "ogranskade": [dict(r) for r in ogranskade],
                 "rattelser": [dict(r) for r in rattelser],
                 "taggforslag": [dict(r) for r in taggforslag],
+                "sedan_sist": notiser_sedan_sist(conn, user),
                 "begaraner": [dict(r) for r in begaraner],
                 "falt_namn": FALT_NAMN,
             })
@@ -659,6 +660,34 @@ def register_ui_routes(app):
             b["typ"] = KODER.get(b["arende_typ"], b["arende_typ"] or "")
             b["steg"] = BEGARAN_STEG.get(b["kod"], 1)
             b["sokord"] = json.loads(b.get("sokord") or "[]")
+            b["ai_sokord"] = json.loads(b.get("ai_sokord") or "[]")
+            # Tilldelad
+            if b.get("tilldelad_id"):
+                u = conn.execute("SELECT namn FROM anvandare WHERE id = ?", (b["tilldelad_id"],)).fetchone()
+                b["tilldelad_namn"] = u["namn"] if u else ""
+            else:
+                b["tilldelad_namn"] = ""
+            # Kommentarer (alla, äldsta först)
+            kommentarer = []
+            for k in conn.execute(
+                    "SELECT k.id, k.text, k.skapad_at, k.tilldelad_id, a.namn FROM begaran_kommentar k "
+                    "LEFT JOIN anvandare a ON a.id = k.anvandare_id WHERE k.begaran_id = ? ORDER BY k.id",
+                    (id,)):
+                t = k["tilldelad_id"]
+                t_namn = ""
+                if t:
+                    tu = conn.execute("SELECT namn FROM anvandare WHERE id = ?", (t,)).fetchone()
+                    t_namn = tu["namn"] if tu else ""
+                kommentarer.append({"id": k["id"], "namn": k["namn"], "skapad_at": k["skapad_at"],
+                                     "text": k["text"], "tilldelad_namn": t_namn})
+            # Kan användaren kommentera? (inte REVISOR)
+            kan_kommentera = user["roll"] != "REVISOR"
+            # Kollegor som kan ta en begäran (aktiva ADMIN/BESLUTSFATTARE)
+            kollegor = []
+            for kol in conn.execute("SELECT id, namn, roll, far_besluta FROM anvandare WHERE aktiv = 1 "
+                                     "AND roll IN ('ADMIN', 'BESLUTSFATTARE') ORDER BY namn"):
+                kan_besluta = kol["roll"] == "BESLUTSFATTARE" or bool(kol["far_besluta"])
+                kollegor.append({"id": kol["id"], "namn": kol["namn"], "kan_besluta": kan_besluta})
 
             # Själva begäran: källhandlingen i sin helhet (e-post avkodad), annars registratorns anteckning.
             kalla = las_kalla(conn, b.get("kalla_handling_id"), user)
@@ -673,6 +702,8 @@ def register_ui_routes(app):
                 LEFT JOIN anvandare u ON CAST(u.id AS TEXT) = bh.tillagd_av
                 WHERE bh.begaran_id = ? ORDER BY datum""", (id,))]
             valda_id = {v["id"] for v in valda}
+            if b["kod"] == "NY" and valda:
+                b["steg"] = 3
 
             # Bakgrund: annat från samma avsändare (eller till samma adress).
             bakgrund = []
@@ -697,7 +728,7 @@ def register_ui_routes(app):
                     if r["id"] not in valda_id]
             arenden = [a for a in arenden.values() if a["saknas"]]
 
-            kan_samla = user["roll"] == "ADMIN" and b["kod"] == "NY"
+            kan_samla = user["roll"] in ("ADMIN", "BESLUTSFATTARE") and b["kod"] == "NY"
             sok = {k: request.query_params.get(k, "").strip() for k in ("q", "fran", "till")}
             traffar, antal = [], 0
             if kan_samla and any(sok.values()):
@@ -722,6 +753,7 @@ def register_ui_routes(app):
             "active": "begaran", "user": user, "b": b, "kalla": kalla, "adress": adress,
             "valda": valda, "bakgrund": bakgrund, "arenden": arenden, "kan_samla": kan_samla,
             "sok": sok, "traffar": traffar, "antal": antal, "beslut": beslut,
+            "kommentarer": kommentarer, "kan_kommentera": kan_kommentera, "kollegor": kollegor,
             "valda_id": valda_id, "provning": {"OFFENTLIG": "Offentlig", "DELVIS": "Pröva sekretess", "SEKRETESS": "Sekretess"},
         })
         return Response(html, media_type="text/html")
@@ -729,14 +761,14 @@ def register_ui_routes(app):
     @app.get("/beslut")
     async def beslut_page(request: Request):
         user = require_user(request)
-        if user["roll"] == "REVISOR":
+        if user["roll"] not in ("ADMIN", "BESLUTSFATTARE"):
             raise HTTPException(403, "Revisorn har inte tillgång till den här sidan.")
         from .beslutsvy import beslut_data, senaste_beslut
         from .store import Store
         from .katalog import LAGRUM
         conn = get_db()
         try:
-            data = beslut_data(conn, Store(os.environ.get("DIARIUM_STORE", "obj")))
+            data = beslut_data(conn, Store(os.environ.get("DIARIUM_STORE", "obj")), user)
             for b in data:
                 extra = conn.execute("SELECT kalla_handling_id, kontroll_notering, sokord, sokande, sokande_kontakt, "
                                      "onskad_form FROM begaran WHERE id = ?", (b["id"],)).fetchone()
@@ -1215,7 +1247,7 @@ def register_ui_routes(app):
             huvudman_postadress = settings.get("huvudman_postadress", "")
             huvudman_epost = settings.get("huvudman_epost", "")
             anvandare = [dict(r) for r in conn.execute(
-                "SELECT a.id, a.namn, a.roll, a.delegation_ref, a.aktiv, "
+                "SELECT a.id, a.namn, a.roll, a.delegation_ref, a.aktiv, a.far_besluta, "
                 "(SELECT MAX(ts) FROM audit_logg l WHERE l.tabell = 'anvandare' AND l.rad_id = CAST(a.id AS TEXT) AND l.atgard = 'INLOGG') AS senast "
                 "FROM anvandare a ORDER BY a.aktiv DESC, a.roll, a.namn")]
         finally:
@@ -1237,6 +1269,7 @@ def register_ui_routes(app):
             "avgift_kopia_kr_per_sida": settings.get("avgift_kopia_kr_per_sida", ""),
             "avgift_fri_sidor": settings.get("avgift_fri_sidor", ""),
             "huvudman_storlek": settings.get("huvudman_storlek", ""),
+            "fyra_ogon": settings.get("fyra_ogon") == "1",
             "anvandare": anvandare,
         })
         return Response(html, media_type="text/html")

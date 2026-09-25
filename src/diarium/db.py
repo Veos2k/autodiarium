@@ -224,6 +224,15 @@ CREATE TABLE IF NOT EXISTS begaran_handling (
     PRIMARY KEY (begaran_id, handling_id)
 );
 
+CREATE TABLE IF NOT EXISTS begaran_kommentar (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    begaran_id INTEGER NOT NULL REFERENCES begaran(id),
+    anvandare_id INTEGER REFERENCES anvandare(id),
+    skapad_at TEXT NOT NULL,
+    text TEXT,
+    tilldelad_id INTEGER
+);
+
 -- v_diarium: maskar sekretessfält, exkluderar EJ_ALLMAN
 CREATE VIEW IF NOT EXISTS v_diarium AS
 SELECT
@@ -285,15 +294,30 @@ def init_db(conn):
     if beg_cols:
         for col in ("kalla_handling_id INTEGER", "sokande TEXT", "lamnad_at TEXT",
                     "kontroll_notering TEXT", "sokord TEXT", "kommentar TEXT",
-                    "ai_forslag_at TEXT", "ai_sokord TEXT", "ai_fel TEXT"):
+                    "ai_forslag_at TEXT", "ai_sokord TEXT", "ai_fel TEXT",
+                    "tilldelad_id INTEGER REFERENCES anvandare(id)"):
             if col.split()[0] not in beg_cols:
                 conn.execute(f"ALTER TABLE begaran ADD COLUMN {col}")
+    # nya kolumner för användare
+    anv_cols = [r[1] for r in conn.execute("PRAGMA table_info(anvandare)")]
+    if anv_cols and "far_besluta" not in anv_cols:
+        conn.execute("ALTER TABLE anvandare ADD COLUMN far_besluta INTEGER NOT NULL DEFAULT 0")
+    # nya kolumner för maskning
+    mask_cols = [r[1] for r in conn.execute("PRAGMA table_info(maskning)")]
+    if mask_cols and "skapad_av" not in mask_cols:
+        conn.execute("ALTER TABLE maskning ADD COLUMN skapad_av TEXT")
+    # nya kolumner för notis
+    notis_cols = [r[1] for r in conn.execute("PRAGMA table_info(notis)")]
+    if notis_cols and "anvandare_id" not in notis_cols:
+        conn.execute("ALTER TABLE notis ADD COLUMN anvandare_id INTEGER")
     bh_cols = [r[1] for r in conn.execute("PRAGMA table_info(begaran_handling)")]
     if bh_cols:
         for col in ("kalla TEXT NOT NULL DEFAULT 'AI'", "skal TEXT", "tillagd_av TEXT", "tillagd_at TEXT"):
             if col.split()[0] not in bh_cols:
                 conn.execute(f"ALTER TABLE begaran_handling ADD COLUMN {col}")
     conn.executescript(SCHEMA)
+    # Migrera gamla FORSLAG_KLART till NY (överlämningen är borttagen).
+    conn.execute("UPDATE begaran SET status = 'NY' WHERE status = 'FORSLAG_KLART'")
     # FTS v2: dokumentets text följer med även efter klassning (äldre versioner tappade den).
     v = conn.execute("SELECT varde FROM installning WHERE nyckel = 'fts_version'").fetchone()
     if not v or v[0] != "2":

@@ -4,13 +4,22 @@
 {% block content %}
 {% set TYPER = [("UTLAMNANDE", "Lämna ut allt"), ("DELVIS_AVSLAG", "Lämna ut med maskning (delvis avslag)"), ("AVSLAG", "Avslå helt")] %}
 {% if not begaraner %}
-<p class="kort">Det finns inga begäranden som väntar på beslut.</p>
+<p class="kort">Ingen begäran väntar på beslut. En begäran kommer hit när någon har lagt till minst en handling.</p>
 {% endif %}
 {% for b in begaraner %}
 <section class="begaran" aria-labelledby="b{{ b.id }}">
     <h2 id="b{{ b.id }}"><a href="/begaran/{{ b.id }}">{{ b.arende_nr or ("Begäran " ~ b.id) }}</a> – {{ koder.get(b.typ, b.typ) }}</h2>
     <p>Mottagen {{ b.mottagen_at | datum }}. Tidsmål {{ b.tidsmal_at | datum }}.
-       <a href="/begaran/{{ b.id }}">Se hela begäran, bakgrunden och registratorns sökningar</a>.</p>
+       Ansvarig: {% if b.tilldelad_id == user.id %}<strong>du</strong>{% else %}{{ b.tilldelad_namn or "ingen än" }}{% endif %}.
+       <a href="/begaran/{{ b.id }}">Se hela begäran, bakgrunden och sökningarna</a>.</p>
+    {% if b.kommentarer %}
+    <div class="kort kommentarer-kort">
+        <p><strong>Senaste kommentarer</strong> (<a href="/begaran/{{ b.id }}#kommentarer">skriv en kommentar</a>)</p>
+        {% for k in b.kommentarer %}
+        <p class="kommentar-text"><small>{{ k.namn or "Okänd" }}, {{ k.skapad_at | datum }}{% if k.tilldelad_namn %}, tilldelade {{ k.tilldelad_namn }}{% endif %}:</small> {{ k.text or "" }}</p>
+        {% endfor %}
+    </div>
+    {% endif %}
     <details class="kort begaran-hel" open>
         <summary>Vad personen begär</summary>
         {% set k = b.kalla %}
@@ -23,13 +32,10 @@
         <blockquote>{{ b.begaran_text }}</blockquote>
         {% endif %}
         {% if b.sokande or b.sokande_kontakt or b.onskad_form %}<p><small>Uppgifter som personen har lämnat: {{ [b.sokande, b.sokande_kontakt, b.onskad_form] | select | join(", ") }}</small></p>{% endif %}
-        <p><small>Registratorn har sökt på: {{ b.sokord | join(", ") if b.sokord else "–" }}.
+        <p><small>Sökord som har använts: {% set alla_sokord = (b.sokord or []) + (b.ai_sokord | fran_json) %}{{ alla_sokord | unique | join(", ") if alla_sokord else "–" }}.
            {% if b.kontroll_notering %}Har också letat här: {{ b.kontroll_notering }}{% endif %}</small></p>
     </details>
 
-    {% if not b.handlingar %}
-    <p class="kort">Inga handlingar är kopplade till begäran ännu. Registratorn tar fram handlingarna först.</p>
-    {% endif %}
     {% for h in b.handlingar %}
     <article class="handling">
         <h3><a href="/handlingar/{{ h.id }}">{{ h.beskrivning }}</a></h3>
@@ -43,7 +49,7 @@
             <summary>{% if h.rutor %}Föreslagen maskning ({{ h.rutor | length }} {{ "ruta" if h.rutor | length == 1 else "rutor" }}){% else %}Visa handlingen ({{ h.sidor | length }} {{ "sida" if h.sidor | length == 1 else "sidor" }}){% endif %}</summary>
         <div class="sidor">
             {% for s in h.sidor %}
-            <figure class="sidram"{% if user.roll == "BESLUTSFATTARE" %} data-sida="{{ s.nr - 1 }}" data-w="{{ s.w }}" data-h="{{ s.h }}"{% endif %} style="aspect-ratio:{{ s.w }}/{{ s.h }}">
+            <figure class="sidram"{% if user.kan_besluta %} data-sida="{{ s.nr - 1 }}" data-w="{{ s.w }}" data-h="{{ s.h }}"{% endif %} style="aspect-ratio:{{ s.w }}/{{ s.h }}">
                 <img class="sida" src="/filer/{{ h.fil_id }}/sida/{{ s.nr }}.png" alt="Sida {{ s.nr }} av {{ h.beskrivning }}" loading="lazy">
                 {% for r in s.rutor %}
                 <div class="maskruta{% if r.kalla != 'AI' %} egen{% endif %}" data-lagrum="{{ r.lagrum }}" title="Föreslagen maskning: {{ r.lagrum }}"
@@ -56,7 +62,7 @@
         {% elif h.fil_id %}
         <p><a href="/filer/{{ h.fil_id }}">Öppna filen</a>. Egna maskningsrutor går bara att lägga i PDF-filer.</p>
         {% endif %}
-        {% if h.sidor and user.roll == "BESLUTSFATTARE" %}
+        {% if h.sidor and user.kan_besluta %}
         <div class="maskning-verktyg">
             {% if h.rutor %}
             <p><strong>Maskningsrutor</strong></p>
@@ -90,10 +96,10 @@
     </article>
     {% endfor %}
 
-    {% set bara_utlamnande = user.roll == "ADMIN" %}
+    {% set bara_utlamnande = not user.kan_besluta %}
     {% if not b.handlingar %}
     {% elif bara_utlamnande and (b.forslag != "UTLAMNANDE" or b.rutor) %}
-    <p class="kort">Begäran gäller sekretessprövning. En beslutsfattare fattar beslutet.</p>
+    <p class="kort">Begäran gäller sekretessprövning. Den som får besluta om maskning och avslag fattar beslutet. <a href="/begaran/{{ b.id }}#kommentarer">Tilldela begäran till hen</a>.</p>
     {% else %}
     <form class="beslut kort" hx-post="/api/begaran/{{ b.id }}/beslut" hx-disabled-elt="button">
         <p>Beslutet gäller: {% for h in b.handlingar %}{{ h.beskrivning }}{% if not loop.last %}, {% endif %}{% endfor %}.</p>

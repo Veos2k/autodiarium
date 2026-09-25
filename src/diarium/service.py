@@ -798,65 +798,6 @@ def begaran_ta_bort(conn, begaran_id, handling_id, aktor=("SYSTEM", None)):
              aktor_id=aktor[1])
 
 
-def begaran_lamna(conn, begaran_id, kontroll=None, aktor=("SYSTEM", None)):
-    """Lämna begäran till beslutsfattaren. NY -> FORSLAG_KLART."""
-    b = conn.execute("SELECT status FROM begaran WHERE id = ?", (begaran_id,)).fetchone()
-    if not b:
-        raise LookupError(f"Begäran {begaran_id} finns inte.")
-    if b["status"] != "NY":
-        raise BegaranLast(f"Begäran är i status {b['status']}, inte NY.")
-    
-    # Kontrollera att det finns minst en handling
-    cnt = conn.execute(
-        "SELECT COUNT(*) FROM begaran_handling WHERE begaran_id = ?",
-        (begaran_id,)).fetchone()[0]
-    if cnt == 0:
-        raise ValueError("Lägg till minst en handling innan du lämnar begäran till beslutsfattaren.")
-    
-    if kontroll:
-        kontroll = kontroll.strip()
-        if len(kontroll) > 2000:
-            raise ValueError("Kontrollnotering får vara högst 2000 tecken.")
-        if not kontroll:
-            kontroll = None
-    
-    with conn:
-        conn.execute("""
-            UPDATE begaran SET status = 'FORSLAG_KLART', lamnad_at = ?,
-                kontroll_notering = ?
-            WHERE id = ?
-        """, (stockholm_now().isoformat(), kontroll, begaran_id))
-        
-        logg(conn, aktor[0], "UPDATE", "begaran", begaran_id,
-             efter=json.dumps({"status": "FORSLAG_KLART", "kontroll_notering": kontroll}),
-             aktor_id=aktor[1])
-
-
-def begaran_ta_tillbaka(conn, begaran_id, kommentar=None, aktor=("SYSTEM", None)):
-    """Ta tillbaka begäran från beslutsfattaren. FORSLAG_KLART -> NY."""
-    b = conn.execute("SELECT status FROM begaran WHERE id = ?", (begaran_id,)).fetchone()
-    if not b:
-        raise LookupError(f"Begäran {begaran_id} finns inte.")
-    if b["status"] != "FORSLAG_KLART":
-        raise BegaranLast(f"Begäran är i status {b['status']}, inte FORSLAG_KLART.")
-    
-    if kommentar:
-        kommentar = kommentar.strip()
-        if len(kommentar) > 2000:
-            raise ValueError("Kommentar får vara högst 2000 tecken.")
-        if not kommentar:
-            kommentar = None
-    
-    with conn:
-        conn.execute("""
-            UPDATE begaran SET status = 'NY', kommentar = ?
-            WHERE id = ?
-        """, (kommentar, begaran_id))
-        
-        logg(conn, aktor[0], "UPDATE", "begaran", begaran_id,
-             efter=json.dumps({"status": "NY", "kommentar": kommentar}),
-             aktor_id=aktor[1])
-
 
 def begaran_uppgifter(conn, begaran_id, sokande=None, kontakt=None,
                      onskad_form=None, aktor=("SYSTEM", None)):
@@ -924,6 +865,148 @@ def begaran_sokord(conn, begaran_id, q):
     with conn:
         conn.execute("UPDATE begaran SET sokord = ? WHERE id = ?",
                     (json.dumps(words, ensure_ascii=False), begaran_id))
+
+NOTIS_TEXT = {
+    "begaran_forslag_misslyckades": "AI-stödet kunde inte ta fram förslag till en begäran. Sök handlingar själv.",
+}
+
+
+def begaran_kommentera(conn, begaran_id, user, text=None, tilldela=None):
+    """Kommentera en begäran och/eller tilldela den till en kollega.
+    text: str eller None; tilldela: int (användare-id) eller None.
+    Minst ett av de två måste anges.
+    """
+    from .db import logg
+
+    if text is not None:
+        text = text.strip()
+        if len(text) > 2000:
+            raise ValueError("Kommentaren får vara högst 2000 tecken.")
+    else:
+        text = None
+
+    if tilldela is not None:
+        try:
+            tilldela = int(tilldela)
+        except (ValueError, TypeError):
+            raise ValueError("Välj en kollega som arbetar med begäran.")
+        kollega = conn.execute(
+            "SELECT id, roll, aktiv FROM anvandare WHERE id = ?", (tilldela,)
+        ).fetchone()
+        if not kollega or not kollega["aktiv"] or kollega["roll"] not in ("ADMIN", "BESLUTSFATTARE"):
+            raise ValueError("Välj en kollega som arbetar med begäran.")
+    else:
+        tilldela = None
+
+    if not text and tilldela is None:
+        raise ValueError("Skriv en kommentar eller välj vem som ska ta begäran.")
+
+    b = conn.execute("SELECT * FROM begaran WHERE id = ?", (begaran_id,)).fetchone()
+    if not b:
+        raise LookupError(f"Begäran {begaran_id} finns inte.")
+
+    arende = conn.execute("SELECT arende_nr FROM arende WHERE id = ?", (b["arende_id"],)).fetchone()
+    ref = arende["arende_nr"] if arende else f"nr {begaran_id}"
+
+    # Skapa notiser
+    def _notis(till_anvandare, skal):
+        conn.execute(
+            "INSERT INTO notis (ts, roll, anvandare_id, handling_id, skal, lank) "
+            "VALUES (?, '', ?, ?, ?, ?)",
+            (stockholm_now().isoformat(), till_anvandare, b["kalla_handling_id"],
+             skal, f"/begaran/{begaran_id}"))
+
+    namn = user["namn"].split()[0]  # Förnamn
+    if text:
+        kort = text[:200] + ("…" if len(text) > 200 else "")
+    else:
+        kort = ""
+
+    if tilldela is None and text and b["tilldelad_id"] and b["tilldelad_id"] != user["id"]:
+        _notis(b["tilldelad_id"], f"{namn} kommenterade begäran {ref}: {kort}")
+
+    if tilldela is not None:
+        # Notis till den som tilldelas
+        if tilldela != user["id"]:
+            if text:
+                skal = f"{namn} tilldelade dig begäran {ref}: {kort}"
+            else:
+                skal = f"{namn} tilldelade dig begäran {ref}."
+            _notis(tilldela, skal)
+        # Notis till tidigare tilldelade (om annan)
+        tidigare = b["tilldelad_id"]
+        if tidigare and tidigare != tilldela and tidigare != user["id"]:
+            _notis(tidigare, f"{namn} tog över begäran {ref}.")
+
+    with conn:
+        # Spara kommentar
+        conn.execute(
+            "INSERT INTO begaran_kommentar (begaran_id, anvandare_id, skapad_at, text, tilldelad_id) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (begaran_id, user["id"], stockholm_now().isoformat(), text, tilldela))
+        kommentar_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+
+        # Uppdatera tilldelning
+        if tilldela is not None and tilldela != b["tilldelad_id"]:
+            conn.execute("UPDATE begaran SET tilldelad_id = ? WHERE id = ?", (tilldela, begaran_id))
+            logg(conn, "ANVANDARE", "UPDATE", "begaran", begaran_id,
+                 fore=json.dumps({"tilldelad_id": b["tilldelad_id"]}),
+                 efter=json.dumps({"tilldelad_id": tilldela}),
+                 aktor_id=str(user["id"]))
+
+        # Logga kommentaren
+        logg(conn, "ANVANDARE", "CREATE", "begaran_kommentar", kommentar_id,
+             efter=json.dumps({"text": text, "tilldelad_id": tilldela}),
+             kanal="WEBB", aktor_id=str(user["id"]))
+
+    return kommentar_id
+
+
+def notiser_sedan_sist(conn, user):
+    """Ej lästa notiser för användaren: personliga + rollnotiser sedan senaste inloggning."""
+    # Personliga notiser (ej lästa)
+    egna = [dict(r) for r in conn.execute(
+        "SELECT id, ts, skal, lank, handling_id FROM notis "
+        "WHERE anvandare_id = ? AND lest = 0 ORDER BY ts DESC",
+        (user["id"],))]
+
+    # Senaste inloggningen (andra senaste INLOGG-raden för användaren)
+    inlogg = conn.execute(
+        "SELECT ts FROM audit_logg WHERE tabell = 'anvandare' AND rad_id = ? AND atgard = 'INLOGG' "
+        "ORDER BY ts DESC LIMIT 1 OFFSET 1",
+        (str(user["id"]),)).fetchone()
+    fran = inlogg["ts"] if inlogg else (stockholm_now() - timedelta(days=7)).isoformat()
+
+    # Rollnotiser sedan senaste inloggning
+    rollnotiser = [dict(r) for r in conn.execute(
+        "SELECT id, ts, skal, lank, handling_id FROM notis "
+        "WHERE anvandare_id IS NULL AND roll = ? AND ts > ? ORDER BY ts DESC",
+        (user["roll"], fran))]
+
+    # Översätt kända skal-koder
+    ut = []
+    for n in egna:
+        n["ts"] = n["ts"]
+        ut.append(n)
+    for n in rollnotiser:
+        skal = n["skal"]
+        if skal in NOTIS_TEXT:
+            n["skal"] = NOTIS_TEXT[skal]
+        if not n["lank"]:
+            if n["handling_id"]:
+                n["lank"] = f"/handlingar/{n['handling_id']}"
+            else:
+                n["lank"] = "/"
+        ut.append(n)
+
+    ut.sort(key=lambda n: n["ts"], reverse=True)
+    return ut[:30]
+
+
+def notiser_lasta(conn, user):
+    """Markera alla personliga notiser som lästa."""
+    with conn:
+        conn.execute("UPDATE notis SET lest = 1 WHERE anvandare_id = ?", (user["id"],))
 
 
 def begaran_foresla(conn, begaran_id, provning, aktor=("AI", None),
@@ -1685,17 +1768,16 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
     if not beg:
         raise ValueError("begaran not found")
 
-    # ADMIN kan bara UTLAMNANDE utan maskningar
-    if user["roll"] == "ADMIN":
-        if typ != "UTLAMNANDE":
-            raise PermissionError("ADMIN can only do UTLAMNANDE")
-        if maskning_ids:
-            raise PermissionError("ADMIN cannot approve maskningar")
-        # ADMIN kan inte lämna ut sekretessmarkerade handlingar
+    # Endast användare med kan_besluta får besluta om maskning/avslag
+    if typ != "UTLAMNANDE" or maskning_ids:
+        if not user.get("kan_besluta"):
+            raise PermissionError("Bara den som har delegation får besluta om maskning eller avslag.")
+    # Den som saknar beslutsrätt får inte lämna ut en handling med sekretessmarkering; den ska prövas.
+    if not user.get("kan_besluta"):
         for fid in fil_ids:
             f = conn.execute("SELECT h.sekretess_lagrum FROM fil f JOIN handling h ON f.handling_id = h.id WHERE f.id = ?", (fid,)).fetchone()
-            if f and f[0]:
-                raise PermissionError("ADMIN cannot release sekretess-marked handling")
+            if f and f[0] and f[0] != "[]":
+                raise PermissionError("En handling har en sekretessmarkering. Den som har beslutsrätt ska pröva den.")
 
     # Verifiera maskningar
     maskning_fil_map = {}

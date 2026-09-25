@@ -11,7 +11,7 @@ def _post(client, url, data=None):
 
 
 def _utredning(db):
-    """Filen med utredningen. Den ingår i en begäran som är lämnad till beslutsfattaren."""
+    """Filen med utredningen. Den ingår i en öppen begäran."""
     return rader(db, "SELECT id FROM fil WHERE ursprungsnamn = 'dokument_1.pdf'")
 
 
@@ -77,9 +77,13 @@ def test_bara_beslutsfattaren_och_bara_for_lamnad_begaran(env):
         assert _post(c, "/api/maskning", {"fil_id": str(fil), "text": "Elsa", "lagrum": "OSL 23:2 st.2"}).status_code == 403
         assert _post(c, "/api/maskning/1/ta-bort").status_code == 403
     _bo(client)
-    # När begäran är tillbaka hos registratorn går filen inte att maska.
-    bid = rader(db, f"SELECT bh.begaran_id FROM begaran_handling bh JOIN fil f ON f.handling_id = bh.handling_id "
-                    f"WHERE f.id = {fil}")
-    assert _post(client, f"/api/begaran/{bid}/ta-tillbaka").status_code == 200
-    r = _post(client, "/api/maskning", {"fil_id": str(fil), "text": "Elsa", "lagrum": "OSL 23:2 st.2"})
+    # En fil som inte ingår i någon öppen begäran går inte att maska.
+    annan = rader(db, "SELECT id FROM fil WHERE ursprungsnamn = 'dokument_0.pdf'")
+    import sqlite3
+    c = sqlite3.connect(db)
+    c.execute(f"UPDATE begaran SET status = 'BESLUTAD' WHERE id IN (SELECT begaran_id FROM begaran_handling bh "
+              f"JOIN fil f ON f.handling_id = bh.handling_id WHERE f.id = {annan})")
+    c.commit()
+    c.close()
+    r = _post(client, "/api/maskning", {"fil_id": str(annan), "text": "Protokoll", "lagrum": "OSL 23:2 st.2"})
     assert r.status_code == 409

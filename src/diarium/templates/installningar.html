@@ -69,7 +69,7 @@
     <thead><tr><th scope="col">Namn</th><th scope="col">Roll</th><th scope="col">Delegation</th><th scope="col">Status</th><th scope="col">Senast inloggad</th><th scope="col">Åtgärd</th></tr></thead>
     <tbody>
     {% for a in anvandare %}
-    <tr{% if not a.aktiv %} class="inaktiv"{% endif %}><td class="s-namn">{{ a.namn }}{% if a.id == user.id %} <small>(du)</small>{% endif %}</td><td data-etikett="Roll">{{ ROLLNAMN.get(a.roll, a.roll) }}</td><td data-etikett="Delegation">{{ a.delegation_ref or "–" }}</td>
+    <tr{% if not a.aktiv %} class="inaktiv"{% endif %}><td class="s-namn">{{ a.namn }}{% if a.id == user.id %} <small>(du)</small>{% endif %}</td><td data-etikett="Roll">{{ ROLLNAMN.get(a.roll, a.roll) }}</td><td data-etikett="Delegation">{{ a.delegation_ref or "–" }}{% if a.roll == "BESLUTSFATTARE" or (a.roll == "ADMIN" and a.far_besluta) %}<br><small>Får besluta om maskning och avslag</small>{% endif %}</td>
         <td data-etikett="Status">{% if a.aktiv %}<span class="badge badge-ok">Aktiv</span>{% else %}<span class="badge">Avstängd</span>{% endif %}</td>
         <td data-etikett="Senast inloggad">{{ (a.senast | datum) if a.senast else "Aldrig" }}</td>
         <td class="knapprad" data-etikett="Åtgärd">
@@ -81,6 +81,17 @@
             <button type="button" class="sekundar" hx-post="/api/anvandare/{{ a.id }}/aktivera" hx-disabled-elt="this">Aktivera</button>
             {% endif %}
         {% endif %}
+            {% if a.roll == "ADMIN" %}
+            <details class="ny-kod">
+                <summary>Beslutsrätt</summary>
+                <form hx-post="/api/anvandare/{{ a.id }}/behorighet" hx-disabled-elt="button">
+                    <label><input type="checkbox" name="far_besluta" value="1"{% if a.far_besluta %} checked{% endif %}> {{ a.namn }} får besluta om maskning och avslag</label>
+                    <label for="del-{{ a.id }}">Delegationsbeslut (krävs för beslutsrätt)</label>
+                    <input type="text" id="del-{{ a.id }}" name="delegation_ref" maxlength="200" value="{{ a.delegation_ref or '' }}" placeholder="Till exempel: Styrelsen 2026-12-01 § 4">
+                    <button type="submit">Spara beslutsrätten</button>
+                </form>
+            </details>
+            {% endif %}
             <details class="ny-kod">
                 <summary>Ny kod</summary>
                 <form hx-post="/api/anvandare/{{ a.id }}/kod" hx-disabled-elt="button">
@@ -94,6 +105,14 @@
     {% endfor %}
     </tbody>
 </table>
+<section class="kort" id="beslutsratt">
+<h3>Vem får besluta?</h3>
+<p>Alla som arbetar med begäran kan samla handlingar och lämna ut handlingar utan sekretess. Ett beslut om maskning eller avslag kan överklagas. Det fattas bara av den som har rätt enligt delegationsordningen: beslutsfattare och registratorer med beslutsrätt ovan.</p>
+<form hx-post="/api/installningar/fyra-ogon" hx-disabled-elt="button">
+    <label><input type="checkbox" name="pa" value="1"{% if fyra_ogon %} checked{% endif %}> Fyra ögon: den som har lagt till en maskning får inte själv besluta om den</label>
+    <button type="submit" class="sekundar">Spara</button>
+</form>
+</section>
 <section class="kort">
 <h3>Lägg till användare</h3>
 <p>Varje person får en egen inloggningskod. Dela aldrig inloggning. En beslutsfattare måste ha en hänvisning till delegationsbeslutet.</p>

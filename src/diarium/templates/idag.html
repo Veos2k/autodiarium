@@ -2,6 +2,15 @@
 {% block title %}Idag - Diarium{% endblock %}
 {% block heading %}Idag{% endblock %}
 {% block content %}
+{% if sedan_sist %}
+<section class="kort" id="sedan-sist" aria-labelledby="sedan-sist-rubrik">
+<h2 id="sedan-sist-rubrik">Sedan sist</h2>
+<ul class="lista">
+{% for n in sedan_sist %}<li><a href="{{ n.lank or '/' }}">{{ n.skal }}</a> <small>{{ n.ts | datum }}</small></li>{% endfor %}
+</ul>
+<button type="button" class="sekundar" hx-post="/api/notiser/lasta" hx-disabled-elt="this">Markera som lästa</button>
+</section>
+{% endif %}
 <h2 id="att-granska-rubrik">Att granska</h2>
 {% if ogranskade %}
 <p>AI-stödet har föreslagit uppgifter för de här handlingarna. Klicka på en beskrivning för att se förslaget, filen och rätta. Enkla handlingar kan du markera och godkänna flera på en gång.</p>
@@ -88,13 +97,11 @@
         <td class="nowrap">{{ b.tidsmal_at | datum }}<br><span class="status">{{ b.tidsmal_text }}</span></td>
         <td>{{ b.status }}</td>
         <td>
-        {% if b.kod == "BESLUTAD" and user.roll == "ADMIN" %}
+        {% if b.kod == "BESLUTAD" and user.roll in ("ADMIN", "BESLUTSFATTARE") %}
             <button type="button" hx-post="/api/begaran/{{ b.id }}/expediera" hx-disabled-elt="this"
                     hx-confirm="Har du skickat handlingarna eller bokat tid för läsning på plats?">Markera som expedierad</button>
-        {% elif b.kod == "FORSLAG_KLART" %}
-            {% if user.roll == "BESLUTSFATTARE" %}<a href="/beslut#begaran-{{ b.id }}">Pröva och besluta</a>{% else %}<a href="/begaran/{{ b.id }}">Hos beslutsfattaren</a>{% endif %}
         {% elif b.kod == "NY" %}
-            {% if user.roll == "ADMIN" %}<a href="/begaran/{{ b.id }}">Samla handlingarna</a>{% else %}Registratorn samlar handlingarna{% endif %}
+            <a href="/begaran/{{ b.id }}">Samla och pröva</a>
         {% endif %}
         </td>
     </tr>

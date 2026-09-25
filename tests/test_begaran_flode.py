@@ -1,5 +1,5 @@
-"""Gate (senior): begäran som arbetsflöde. Registratorn samlar handlingar (lägger till, tar bort),
-lämnar sedan begäran till beslutsfattaren och kan ta tillbaka den. AI:ns förslag lämnas aldrig vidare av sig självt.
+"""Gate (senior): begäran som arbetsflöde. Alla som arbetar med begäran samlar handlingar (lägger till, tar bort).
+Det finns ingen överlämning: en öppen begäran med handlingar står i Beslut-kön. AI:ns förslag beslutas aldrig av sig självt.
 Rör inte denna fil – gör koden rätt i stället.
 """
 import json
@@ -60,15 +60,13 @@ def test_starta_med_markerade_handlingar(env):
     assert rader(db, f"SELECT COUNT(*) FROM begaran_handling WHERE begaran_id = {bid} AND kalla = 'ANVANDARE'") == 2
 
 
-def test_lagg_till_ta_bort_lamna_ta_tillbaka(env):
+def test_lagg_till_och_ta_bort(env):
     client, db = env
     logga_in(client, "ADMIN")
     admin_id = rader(db, "SELECT id FROM anvandare WHERE roll = 'ADMIN'")
     bid = _ny(client, db)
     u, k = _utredning(db), _karin(db)
 
-    r = _post(client, f"/api/begaran/{bid}/lamna")
-    assert r.status_code == 400 and "minst en handling" in r.json()["detail"]
 
     r = _post(client, f"/api/begaran/{bid}/lagg-till", {"handling_ids": [str(u), str(k)], "skal": "Samma ärende"})
     assert r.status_code == 200, r.text
@@ -90,32 +88,21 @@ def test_lagg_till_ta_bort_lamna_ta_tillbaka(env):
     assert fore and str(k) in fore
     assert _post(client, f"/api/begaran/{bid}/ta-bort", {"handling_id": str(k)}).status_code == 404
 
-    r = _post(client, f"/api/begaran/{bid}/lamna", {"kontroll": "Mejlen och pärmen i expeditionen."})
-    assert r.status_code == 200, r.text
-    assert rader(db, f"SELECT status FROM begaran WHERE id = {bid}") == "FORSLAG_KLART"
-    assert rader(db, f"SELECT kontroll_notering FROM begaran WHERE id = {bid}") == "Mejlen och pärmen i expeditionen."
-    assert rader(db, f"SELECT lamnad_at FROM begaran WHERE id = {bid}")
-    # Lämnad: listan är låst tills någon tar tillbaka begäran.
-    assert _post(client, f"/api/begaran/{bid}/lagg-till", {"handling_ids": [str(k)]}).status_code == 409
-    assert _post(client, f"/api/begaran/{bid}/ta-bort", {"handling_id": str(u)}).status_code == 409
-
+    # Beslutsfattaren kan också lägga till och ta bort.
     from diarium.api import app
     bo = TestClient(app)
     logga_in(bo, "BESLUTSFATTARE")
-    r = _post(bo, f"/api/begaran/{bid}/ta-tillbaka", {"kommentar": "Protokollet från elevhälsan saknas."})
-    assert r.status_code == 200, r.text
-    assert rader(db, f"SELECT status FROM begaran WHERE id = {bid}") == "NY"
-    assert rader(db, f"SELECT kommentar FROM begaran WHERE id = {bid}") == "Protokollet från elevhälsan saknas."
-    assert _post(bo, f"/api/begaran/{bid}/ta-tillbaka").status_code == 409
-    # Beslutsfattaren samlar inte själv.
-    assert _post(bo, f"/api/begaran/{bid}/lagg-till", {"handling_ids": [str(k)]}).status_code == 403
+    assert _post(bo, f"/api/begaran/{bid}/lagg-till", {"handling_ids": [str(k)]}).status_code == 200
+    assert _post(bo, f"/api/begaran/{bid}/ta-bort", {"handling_id": str(k)}).status_code == 200
+    # De gamla stegen för överlämning finns inte längre.
+    assert _post(client, f"/api/begaran/{bid}/lamna").status_code in (404, 405)
 
 
 def test_revisorn_kommer_inte_at(env):
     client, db = env
     logga_in(client, "REVISOR")
-    for url in ("/api/begaran/1/lagg-till", "/api/begaran/1/ta-bort", "/api/begaran/1/lamna",
-                "/api/begaran/1/ta-tillbaka", "/api/begaran/1/uppgifter"):
+    for url in ("/api/begaran/1/lagg-till", "/api/begaran/1/ta-bort", "/api/begaran/1/kommentar",
+                "/api/begaran/1/uppgifter"):
         assert _post(client, url).status_code == 403, url
 
 
@@ -158,11 +145,10 @@ def test_ai_forslag_lamnas_inte_vidare_av_sig_sjalv(env):
     assert rader(db, f"SELECT kalla FROM begaran_handling WHERE begaran_id = {bid} AND handling_id = {_karin(db)}") == "ANVANDARE"
 
 
-def test_beslutsvyn_visar_bara_lamnade(env):
+def test_beslutsvyn_visar_oppna_begaran_med_handlingar(env):
     client, db = env
     logga_in(client, "ADMIN")
     bid = _ny(client, db)
-    _post(client, f"/api/begaran/{bid}/lagg-till", {"handling_ids": [str(_utredning(db))]})
     from diarium.beslutsvy import beslut_data
     from diarium.db import connect
     from diarium.store import Store
@@ -170,7 +156,7 @@ def test_beslutsvyn_visar_bara_lamnade(env):
     conn = connect(db)
     try:
         assert bid not in [b["id"] for b in beslut_data(conn, Store(os.environ["DIARIUM_STORE"]))]
-        _post(client, f"/api/begaran/{bid}/lamna")
+        _post(client, f"/api/begaran/{bid}/lagg-till", {"handling_ids": [str(_utredning(db))]})
         assert bid in [b["id"] for b in beslut_data(conn, Store(os.environ["DIARIUM_STORE"]))]
     finally:
         conn.close()
@@ -186,6 +172,7 @@ def test_aldre_databas_far_nya_kolumner(tmp_path):
         CREATE TABLE begaran_handling (begaran_id INTEGER NOT NULL, handling_id INTEGER NOT NULL,
             status TEXT NOT NULL DEFAULT 'OFFENTLIG', lagrum TEXT, motivering TEXT, PRIMARY KEY (begaran_id, handling_id));
         INSERT INTO begaran (mottagen_at, tidsmal_at) VALUES ('2027-01-01', '2027-01-02');
+        INSERT INTO begaran (mottagen_at, tidsmal_at, status) VALUES ('2027-01-01', '2027-01-02', 'FORSLAG_KLART');
         INSERT INTO begaran_handling (begaran_id, handling_id) VALUES (1, 1);
     """)
     c.commit()
@@ -200,6 +187,10 @@ def test_aldre_databas_far_nya_kolumner(tmp_path):
         for kol in ("kalla", "skal", "tillagd_av", "tillagd_at"):
             assert kol in bh, kol
         assert conn.execute("SELECT kalla FROM begaran_handling").fetchone()[0] == "AI"
+        # Överlämningen är borttagen: gamla "lämnade" begäran blir öppna igen.
+        assert conn.execute("SELECT COUNT(*) FROM begaran WHERE status = 'FORSLAG_KLART'").fetchone()[0] == 0
+        for kol in ("tilldelad_id",):
+            assert kol in [r[1] for r in conn.execute("PRAGMA table_info(begaran)")], kol
     finally:
         conn.close()
 

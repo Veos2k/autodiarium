@@ -65,10 +65,10 @@ Alla begäran finns under **Begäran** i menyn. Där ser du pågående och klara
 1. **Registrera direkt**, även när begäran kommer per telefon eller vid besök. Öppna **Begäran → Registrera en ny begäran** och skriv kort vad personen begär. Kom begäran med e-post eller brev som redan finns i diariet, men AI-stödet har inte sett att det är en begäran? Öppna handlingen och välj **Starta begäran från den här handlingen**. Då följer brevet med. Ge personen ärendenumret.
 2. **Fråga inte** vem personen är eller varför (29 kap. 16 c § skollagen). En kontaktuppgift får du be om om vi ska skicka något, men det är frivilligt. Fyll i det personen själv lämnar under **Uppgifter om den som begär**.
 3. **Förstå begäran.** Överst på begäransidan står hela brevet: vem som skrev, när och vad. Under **Tidigare kontakt** ser du andra handlingar från samma adress och vilka ärenden de hör till. Där ser du ofta vem eller vilket ärende begäran gäller, till exempel vems barn.
-4. **Samla handlingarna.** Under **Handlingar i begäran** ser du det som AI-stödet eller du har lagt till, och varför. Ta bort det som inte hör dit med **Ta bort**. Sök fram fler under **Sök fler handlingar** och klicka **Lägg till**. Dina sökord sparas, så att beslutsfattaren ser vad du har sökt på.
-5. **Finns allt med?** Om en handling i begäran hör till ett ärende, visar sidan de andra handlingarna i samma ärende som inte är med. Gå igenom dem.
-6. **Lämna till beslutsfattaren.** Skriv gärna var mer du har letat, till exempel någons e-post eller en pärm. Klicka **Lämna till beslutsfattaren**. Listan är sedan låst. Behöver du ändra något klickar du **Ta tillbaka och ändra listan**. Beslutsfattaren kan också skicka tillbaka begäran med en kommentar. Kommentaren står överst på begäransidan.
-7. **Beslutsfattaren prövar** i vyn Beslut. Handlingar med sekretessmarkering läggs fram för prövning. Det är beslutsfattaren som beslutar.
+4. **Samla handlingarna.** När en begäran kommer in söker AI-stödet efter handlingar som hör till den. Under **Handlingar i begäran** ser du det som AI-stödet eller någon av er har lagt till, och varför. Där står också vad AI-stödet sökte på. Ta bort det som inte hör dit med **Ta bort**. Sök fram fler under **Sök fler handlingar** och klicka **Lägg till**. Sökorden sparas, så att den som prövar ser vad ni har sökt på.
+5. **Finns allt med?** Om en handling i begäran hör till ett ärende, visar sidan de andra handlingarna i samma ärende som inte är med. Gå igenom dem. Har du letat på andra ställen, till exempel i någons e-post eller i en pärm? Skriv det i en kommentar.
+6. **Pröva.** En öppen begäran med minst en handling står i **Beslut**. Alla som arbetar med begäran ser den där. Är allt offentligt kan du lämna ut det själv. Finns det en sekretessmarkering, eller behövs maskning eller avslag, prövar någon med beslutsrätt: en beslutsfattare eller en registrator som har fått beslutsrätt i delegationsordningen. Be hen ta över under **Kommentarer**: välj namnet i **Be någon ta hand om begäran**. Hen får en notis. Du kan fortsätta att ändra listan medan begäran är öppen.
+7. **Kommentarer** är till för er som arbetar med begäran. Skriv vad som återstår eller vad du har gjort. Skriv inte fler uppgifter om den som begär än vad som behövs. Allt som skrivs sparas i loggen.
 8. **Expediera** när beslutet är fattat: skicka handlingarna eller boka tid för läsning på plats. Använd svarsmallarna. Klicka sedan **Markera som expedierad** på begäransidan eller på Idag.
 
 **Tidsmål:** 2027–2028 ska vi svara inom rimlig tid (29 kap. 16 a § skollagen); systemet sätter tidsmålet till nästa dag. Från 2029-01-01 gäller skyndsamt: samma dag om det går.
@@ -78,6 +78,10 @@ Alla begäran finns under **Begäran** i menyn. Där ser du pågående och klara
 ## Användare, roller och ersättare
 Roller: ADMIN, BESLUTSFATTARE och REVISOR. En beslutsfattare måste ha en hänvisning till delegationsbeslut. Ersättare vid semester och sjukdom utses i delegationsordningen och läggs in som egen användare med egen hänvisning. Dela aldrig inloggning.
 Lägg till användare under **Inställningar → Användare**. Ge varje person en egen kod och lämna den personligen.
+
+**Beslutsrätt.** En beslutsfattare får alltid besluta om maskning och avslag. En registrator får det bara om delegationsordningen säger det. Öppna då **Beslutsrätt** vid personen, kryssa i rutan och skriv vilket delegationsbeslut det gäller. Utan delegationsbeslut går det inte att spara. Den som har beslutsrätt bekräftar varje beslut med sin inloggningskod.
+
+**Fyra ögon.** Under **Vem får besluta?** kan ni välja att den som har lagt till en maskning inte själv får besluta om den. Det är frivilligt. Lagen kräver det inte, men det ger en extra kontroll.
 
 ## Inställningar
 

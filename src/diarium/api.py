@@ -17,7 +17,8 @@ from .db import connect, logg
 from .service import (
     inkorg_lista, granska, arende_sok, arende_skapa, handling_koppla,
     arende_avsluta, begaran_skapa, begaran_lagg_till, begaran_ta_bort,
-    begaran_lamna, begaran_ta_tillbaka, begaran_uppgifter,
+    begaran_kommentera, notiser_sedan_sist, notiser_lasta,
+    begaran_uppgifter,
     rattelse_godkann, gallra, BegaranLast,
     handling_hamta, stockholm_now, fts_uppdatera, handling_andra
 )
@@ -304,7 +305,7 @@ async def idag(request: Request):
             SELECT b.id, b.arende_id, b.mottagen_at, b.tidsmal_at, b.status,
                    b.begaran_text
             FROM begaran b
-            WHERE b.status IN ('NY', 'FORSLAG_KLART', 'BESLUTAD')
+            WHERE b.status IN ('NY', 'BESLUTAD')
             ORDER BY b.tidsmal_at ASC
         """).fetchall()
 
@@ -566,10 +567,11 @@ async def begaran_beslut(request: Request, id: int):
     typ = body.get("typ")
     if typ not in ("UTLAMNANDE", "DELVIS_AVSLAG", "AVSLAG"):
         raise HTTPException(400, f"ogiltig typ: {typ}")
-    # Admin får bara lämna ut oavkortat (designdokumentet, API-tabellen).
-    if user["roll"] == "ADMIN" and (typ != "UTLAMNANDE" or maskning_ids):
-        raise HTTPException(403, "Bara en beslutsfattare får besluta om avslag eller maskning.")
-    if user["roll"] == "BESLUTSFATTARE":
+    # Endast användare med kan_besluta får besluta om maskning/avslag.
+    if (typ != "UTLAMNANDE" or maskning_ids) and not user.get("kan_besluta"):
+        raise HTTPException(403, "Bara den som har delegation får besluta om maskning eller avslag.")
+    # Step-up krävs när användaren har kan_besluta (delegerad beslutsrätt).
+    if user.get("kan_besluta"):
         kod = body.get("step_up") or ""
         if not kod:
             h = request.headers.get("x-step-up", "")
@@ -594,6 +596,21 @@ async def begaran_beslut(request: Request, id: int):
         if len(rutor) != len(maskning_ids) or any(not r["lagrum"] for r in rutor):
             raise HTTPException(400, "Varje maskningsruta måste ha ett lagrum.")
         lagrum = sorted(set(lagrum) | {r["lagrum"] for r in rutor})
+        # Fyra ögon: någon annan än du ska besluta om maskningar som du själv har lagt till.
+        if maskning_ids:
+            fyra_row = conn.execute("SELECT varde FROM installning WHERE nyckel = 'fyra_ogon'").fetchone()
+            if fyra_row and fyra_row["varde"] == "1":
+                egna = conn.execute(
+                    "SELECT COUNT(*) FROM maskning WHERE id IN (" + ",".join("?" * len(maskning_ids)) + ") AND skapad_av = ?",
+                    maskning_ids + [str(user["id"])]).fetchone()[0]
+                if egna > 0:
+                    raise HTTPException(403, "Fyra ögon: någon annan än du ska besluta om maskningar som du själv har lagt till.")
+        # Begäran måste vara öppen
+        b = conn.execute("SELECT status FROM begaran WHERE id = ?", (id,)).fetchone()
+        if not b:
+            raise HTTPException(404, "Begäran finns inte.")
+        if b["status"] != "NY":
+            raise HTTPException(409, "Begäran är inte öppen.")
         from .db import logg
         from .service import beslut_fatta
         try:
@@ -880,12 +897,12 @@ async def anvandare_ny_kod(request: Request, id: int):
 
 @app.post("/api/begaran/{id}/handlingar")
 async def begaran_handlingar(request: Request, id: int):
-    """Registratorn kopplar handlingar till en begäran och lämnar den till beslutsfattaren.
+    """Registratorn kopplar handlingar till en begäran.
 
     Handlingar med sekretessmarkering läggs fram som DELVIS med markeringens lagrum, så att
     beslutsfattaren prövar dem. Det är ett förslag, inget beslut.
     """
-    user = require_role(request, "ADMIN")
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
     form = await request.form()
     try:
         ids = [int(x) for x in form.getlist("handling_ids")]
@@ -898,49 +915,12 @@ async def begaran_handlingar(request: Request, id: int):
         b = conn.execute("SELECT status FROM begaran WHERE id = ?", (id,)).fetchone()
         if not b:
             raise HTTPException(404, "Begäran finns inte.")
-        if b["status"] not in ("NY", "FORSLAG_KLART"):
-            raise HTTPException(409, "Begäran är redan beslutad.")
-        from .service import begaran_lagg_till, begaran_lamna
-        from .katalog import LAGRUM
-        
-        # For FORSLAG_KLART status, we still add rows directly (as before)
-        if b["status"] == "FORSLAG_KLART":
-            now = stockholm_now().isoformat()
-            for hid in ids:
-                h = conn.execute("SELECT sekretess_lagrum FROM handling WHERE id = ? AND gallrad_at IS NULL",
-                                (hid,)).fetchone()
-                if not h:
-                    raise HTTPException(400, f"Handling {hid} finns inte.")
-                lagrum = [x for x in json.loads(h["sekretess_lagrum"] or "[]") if x in LAGRUM]
-                if lagrum:
-                    status = "DELVIS"
-                    lagrum_val = lagrum[0]
-                    motivering = "Handlingen har en sekretessmarkering. Beslutsfattaren prövar."
-                else:
-                    status = "OFFENTLIG"
-                    lagrum_val = None
-                    motivering = None
-                existing = conn.execute(
-                    "SELECT 1 FROM begaran_handling WHERE begaran_id = ? AND handling_id = ?",
-                    (id, hid)).fetchone()
-                if not existing:
-                    conn.execute("""
-                        INSERT INTO begaran_handling (begaran_id, handling_id, status, lagrum,
-                            motivering, kalla, skal, tillagd_av, tillagd_at)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    """, (id, hid, status, lagrum_val, motivering, "ANVANDARE",
-                          None, str(user["id"]), now))
-        else:
-            # Status NY - use the new function
-            try:
-                begaran_lagg_till(conn, id, ids, aktor=("ANVANDARE", str(user["id"])))
-            except ValueError as e:
-                raise HTTPException(400, str(e))
-            # Then hand over
-            try:
-                begaran_lamna(conn, id, aktor=("ANVANDARE", str(user["id"])))
-            except ValueError as e:
-                raise HTTPException(400, str(e))
+        if b["status"] != "NY":
+            raise HTTPException(409, "Begäran är inte öppen.")
+        try:
+            begaran_lagg_till(conn, id, ids, aktor=("ANVANDARE", str(user["id"])))
+        except ValueError as e:
+            raise HTTPException(400, str(e))
         
         return {"kopplade": len(ids)}
     finally:
@@ -952,7 +932,7 @@ async def begaran_handlingar(request: Request, id: int):
 @app.post("/api/begaran/{id}/lagg-till")
 async def begaran_lagg_till_endpoint(request: Request, id: int):
     """Lägg till handlingar till begäran (endast när den är NY)."""
-    user = require_role(request, "ADMIN")
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
     form = await request.form()
     try:
         ids = [int(x) for x in form.getlist("handling_ids")]
@@ -987,7 +967,7 @@ async def begaran_lagg_till_endpoint(request: Request, id: int):
 @app.post("/api/begaran/{id}/ta-bort")
 async def begaran_ta_bort_endpoint(request: Request, id: int):
     """Ta bort en handling från begäran (endast när den är NY)."""
-    user = require_role(request, "ADMIN")
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
     form = await request.form()
     try:
         handling_id = int(form.get("handling_id", 0))
@@ -1020,68 +1000,16 @@ async def begaran_ta_bort_endpoint(request: Request, id: int):
         conn.close()
 
 
-@app.post("/api/begaran/{id}/lamna")
-async def begaran_lamna_endpoint(request: Request, id: int):
-    """Lämna begäran till beslutsfattaren."""
-    user = require_role(request, "ADMIN")
-    form = await request.form()
-    kontroll = form.get("kontroll")
-
-    conn = get_db()
-    try:
-        b = conn.execute("SELECT status FROM begaran WHERE id = ?", (id,)).fetchone()
-        if not b:
-            raise HTTPException(404, "Begäran finns inte.")
-        try:
-            from .service import begaran_lamna
-            begaran_lamna(conn, id, kontroll=kontroll,
-                         aktor=("ANVANDARE", str(user["id"])))
-        except ValueError as e:
-            raise HTTPException(400, str(e))
-        except BegaranLast:
-            raise HTTPException(409, "Begäran kan inte lämnas i det här läget.")
-        if request.headers.get("HX-Request"):
-            resp = {"status": "FORSLAG_KLART"}
-            return Response(content=json.dumps(resp), headers={"HX-Refresh": "true"},
-                            media_type="application/json")
-        return {"status": "FORSLAG_KLART"}
-    finally:
-        conn.close()
 
 
-@app.post("/api/begaran/{id}/ta-tillbaka")
-async def begaran_ta_tillbaka_endpoint(request: Request, id: int):
-    """Ta tillbaka begäran från beslutsfattaren."""
-    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
-    form = await request.form()
-    kommentar = form.get("kommentar")
 
-    conn = get_db()
-    try:
-        b = conn.execute("SELECT status FROM begaran WHERE id = ?", (id,)).fetchone()
-        if not b:
-            raise HTTPException(404, "Begäran finns inte.")
-        try:
-            from .service import begaran_ta_tillbaka
-            begaran_ta_tillbaka(conn, id, kommentar=kommentar,
-                               aktor=(user["roll"], str(user["id"])))
-        except ValueError as e:
-            raise HTTPException(400, str(e))
-        except BegaranLast:
-            raise HTTPException(409, "Begäran kan inte tas tillbaka i det här läget.")
-        if request.headers.get("HX-Request"):
-            resp = {"status": "NY"}
-            return Response(content=json.dumps(resp), headers={"HX-Refresh": "true"},
-                            media_type="application/json")
-        return {"status": "NY"}
-    finally:
-        conn.close()
+
 
 
 @app.post("/api/begaran/{id}/uppgifter")
 async def begaran_uppgifter_endpoint(request: Request, id: int):
     """Uppdatera uppgifter om sökanden."""
-    user = require_role(request, "ADMIN")
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
     form = await request.form()
     sokande = form.get("sokande")
     kontakt = form.get("kontakt")
@@ -1112,7 +1040,7 @@ async def begaran_uppgifter_endpoint(request: Request, id: int):
 @app.post("/api/begaran/{id}/expediera")
 async def begaran_expediera(request: Request, id: int):
     """Expediera begäran."""
-    user = require_role(request, "ADMIN")
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
     conn = get_db()
     try:
         b = conn.execute("SELECT status FROM begaran WHERE id = ?", (id,)).fetchone()
@@ -1125,6 +1053,103 @@ async def begaran_expediera(request: Request, id: int):
         return {"expedierad": True}
     finally:
         conn.close()
+
+@app.post("/api/begaran/{id}/kommentar")
+async def begaran_kommentera_endpoint(request: Request, id: int):
+    """Kommentera en begäran och/eller tilldela den till en kollega."""
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    form = await request.form()
+    text = form.get("text")
+    tilldela = str(form.get("tilldela") or "").strip() or None
+    if tilldela is not None:
+        if not tilldela.isdigit():
+            raise HTTPException(400, "Välj en kollega som arbetar med begäran.")
+        tilldela = int(tilldela)
+
+    conn = get_db()
+    try:
+        try:
+            cid = begaran_kommentera(conn, id, user, text=text, tilldela=tilldela)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        except LookupError:
+            raise HTTPException(404, "Begäran finns inte.")
+        return Response(content=json.dumps({"id": cid}),
+                        headers={"HX-Refresh": "true"}, media_type="application/json")
+    finally:
+        conn.close()
+
+
+@app.post("/api/notiser/lasta")
+async def notiser_lasta_endpoint(request: Request):
+    """Markera alla egna notiser som lästa."""
+    user = get_user(request)
+    conn = get_db()
+    try:
+        notiser_lasta(conn, user)
+        return Response(content=json.dumps({"ok": True}),
+                        headers={"HX-Refresh": "true"}, media_type="application/json")
+    finally:
+        conn.close()
+
+
+@app.post("/api/anvandare/{id}/behorighet")
+async def anvandare_behorighet_endpoint(request: Request, id: int):
+    """ADMIN ger en registrator behörighet att besluta (med delegationsbeslut)."""
+    user = require_role(request, "ADMIN")
+    form = await request.form()
+    far_besluta = form.get("far_besluta") == "1"
+    delegation_ref = form.get("delegation_ref")
+
+    conn = get_db()
+    try:
+        a = conn.execute("SELECT * FROM anvandare WHERE id = ?", (id,)).fetchone()
+        if not a:
+            raise HTTPException(404, "Användaren finns inte.")
+        if a["roll"] == "REVISOR":
+            raise HTTPException(400, "En revisor kan inte besluta.")
+        if far_besluta and not delegation_ref:
+            raise HTTPException(400, "Skriv vilket delegationsbeslut som ger rätten att besluta.")
+
+        with conn:
+            fore = {"far_besluta": a["far_besluta"], "delegation_ref": a["delegation_ref"]}
+            if delegation_ref:
+                delegation_ref = delegation_ref.strip()
+            conn.execute(
+                "UPDATE anvandare SET far_besluta = ?, delegation_ref = ? WHERE id = ?",
+                (far_besluta, delegation_ref or a["delegation_ref"], id))
+            from .db import logg
+            logg(conn, "ANVANDARE", "UPDATE", "anvandare", id,
+                 fore=json.dumps(fore),
+                 efter=json.dumps({"far_besluta": far_besluta,
+                                    "delegation_ref": delegation_ref or a["delegation_ref"]}),
+                 aktor_id=str(user["id"]))
+        return Response(status_code=200, headers={"HX-Refresh": "true"})
+    finally:
+        conn.close()
+
+
+@app.post("/api/installningar/fyra-ogon")
+async def fyra_ogon_endpoint(request: Request):
+    """ADMIN ställer in fyra ögon (krävs för att besluta om egen maskning)."""
+    user = require_role(request, "ADMIN")
+    form = await request.form()
+    pa = form.get("pa") == "1"
+    varde = "1" if pa else "0"
+
+    conn = get_db()
+    try:
+        with conn:
+            fore = conn.execute("SELECT varde FROM installning WHERE nyckel = 'fyra_ogon'").fetchone()
+            conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('fyra_ogon', ?)", (varde,))
+            from .db import logg
+            logg(conn, "ANVANDARE", "UPDATE", "installning", "fyra_ogon",
+                 fore=fore["varde"] if fore else None, efter=varde, aktor_id=str(user["id"]))
+        return Response(status_code=200, headers={"HX-Refresh": "true"})
+    finally:
+        conn.close()
+
+
 
 
 @app.post("/api/taggar/{id}/godkann")
@@ -1191,7 +1216,9 @@ async def maskning_lagg_till(request: Request):
     import pymupdf as fitz
     from .katalog import LAGRUM
     from .db import logg as db_logg
-    user = require_role(request, "BESLUTSFATTARE")
+    user = get_user(request)
+    if not user.get("kan_besluta"):
+        raise HTTPException(403, "Du får inte besluta om maskning. Be en kollega med delegation.")
     form = await request.form()
     fil_id = str(form.get("fil_id", ""))
     if not fil_id.isdigit():
@@ -1209,9 +1236,9 @@ async def maskning_lagg_till(request: Request):
         if not fil:
             raise HTTPException(404, "Filen finns inte.")
         lamnad = conn.execute("""SELECT 1 FROM begaran_handling bh JOIN fil f ON f.handling_id = bh.handling_id
-            JOIN begaran b ON b.id = bh.begaran_id WHERE f.id = ? AND b.status = 'FORSLAG_KLART'""", (fil_id,)).fetchone()
+            JOIN begaran b ON b.id = bh.begaran_id WHERE f.id = ? AND b.status = 'NY'""", (fil_id,)).fetchone()
         if not lamnad:
-            raise HTTPException(409, "Du kan bara maska handlingar i en begäran som har lämnats till dig.")
+            raise HTTPException(409, "Du kan bara maska handlingar som är med i en öppen begäran.")
         try:
             doc = fitz.open(stream=Store(os.environ.get("DIARIUM_STORE", "obj")).read(fil["sha256"]), filetype="pdf")
         except Exception:
@@ -1241,8 +1268,9 @@ async def maskning_lagg_till(request: Request):
             doc.close()
         with conn:
             for s, x0, y0, x1, y1 in rutor:
-                conn.execute("INSERT INTO maskning (fil_id, sida, x0, y0, x1, y1, lagrum, kalla, status) "
-                             "VALUES (?, ?, ?, ?, ?, ?, ?, 'ANVANDARE', 'FORSLAG')", (fil_id, s, x0, y0, x1, y1, lagrum))
+                conn.execute("INSERT INTO maskning (fil_id, sida, x0, y0, x1, y1, lagrum, kalla, status, skapad_av) "
+                             "VALUES (?, ?, ?, ?, ?, ?, ?, 'ANVANDARE', 'FORSLAG', ?)",
+                         (fil_id, s, x0, y0, x1, y1, lagrum, str(user["id"])))
             db_logg(conn, "ANVANDARE", "CREATE", "maskning", fil_id, kanal="WEBB", aktor_id=str(user["id"]),
                     efter=json.dumps({"antal": len(rutor), "lagrum": lagrum, "text": bool(text)}))
     finally:
@@ -1254,7 +1282,9 @@ async def maskning_lagg_till(request: Request):
 async def maskning_ta_bort(request: Request, id: int):
     """Ta bort ett maskningsförslag innan beslutet. Raden finns kvar med status BORTTAGEN."""
     from .db import logg as db_logg
-    user = require_role(request, "BESLUTSFATTARE")
+    user = get_user(request)
+    if not user.get("kan_besluta"):
+        raise HTTPException(403, "Du får inte besluta om maskning. Be en kollega med delegation.")
     conn = get_db()
     try:
         m = conn.execute("SELECT status, lagrum FROM maskning WHERE id = ?", (id,)).fetchone()

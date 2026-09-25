@@ -33,18 +33,24 @@ def apply_redactions(pdf_bytes, rutor):
     for s, rl in rutor_per_sida.items():
         page = doc[s]
         for ruta, rc in zip(rl, rects[s]):
-            page.add_redact_annot(rc, text=ruta["lagrum"])
+            page.add_redact_annot(rc, fill=(0, 0, 0))
         page.apply_redactions()  # en gång per sida
 
     # Verifiera före rastrering: inget kvar under rutorna, originaltexten borta från sidan
     for s, rl in rects.items():
         page_text = doc[s].get_text()
         for ruta, rc, o in zip(rutor_per_sida[s], rl, orig[s]):
-            # lagrumsetiketten ritas som text i rutan; allt annat är läckage
-            if doc[s].get_textbox(rc).replace(ruta["lagrum"], "").strip():
+            if doc[s].get_textbox(rc).strip():
                 raise ValueError(f"text kvar under maskning sida {s}")
             if o and o in page_text:
                 raise ValueError(f"maskerad text finns kvar sida {s}")
+
+    # Lagrumsetiketten skrivs i rutan först efter kontrollen, så att rutor som överlappar inte ger falskt larm.
+    for s, rl in rects.items():
+        for ruta, rc in zip(rutor_per_sida[s], rl):
+            if ruta.get("lagrum"):
+                doc[s].insert_textbox(rc, ruta["lagrum"], fontsize=min(9, max(4, rc.height * 0.6)),
+                                      color=(1, 1, 1), align=1)
 
     # Rastrera varje sida till 200 dpi
     out = pymupdf.open()

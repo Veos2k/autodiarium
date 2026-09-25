@@ -151,7 +151,6 @@ def seed(katalog):
         {"handling_id": ids[12], "status": "OFFENTLIG"},
         {"handling_id": ids[14], "status": "OFFENTLIG"},
     ])
-    s.begaran_lamna(conn, b1)
     s.begaran_ai_klar(conn, b1, sokord=["styrelseprotokoll januari", "kvalitetsrapport"])
     s.begaran_ai_klar(conn, 2, sokord=[])
     # Karin Svensson begär utredningen om sin dotter. Begäran kommer som ett vanligt mejl; AI:n sammanfattar det.
@@ -170,11 +169,15 @@ def seed(katalog):
         {"handling_id": ids[13], "status": "DELVIS", "lagrum": "OSL 23:2 st.2",
          "motivering": "Elevens namn och uppgifter om andra elever kan skada eleven eller närstående om de lämnas ut."},
     ])
-    s.begaran_lamna(conn, b3)
     s.begaran_ai_klar(conn, b3, sokord=["utredning kränkande behandling 4B", "Elsa"])
 
     utredning = conn.execute("SELECT id FROM fil WHERE ursprungsnamn = 'dokument_1.pdf'").fetchone()[0]
     s.maskning_foresla(conn, utredning, [{"text": "Elsa Svensson", "lagrum": "OSL 23:2 st.2"}], store=store)
+    # Registratorn ber beslutsfattaren pröva maskningen (kommentar och tilldelning).
+    rita = dict(conn.execute("SELECT id, namn FROM anvandare WHERE roll = 'ADMIN' ORDER BY id LIMIT 1").fetchone())
+    bo = conn.execute("SELECT id FROM anvandare WHERE roll = 'BESLUTSFATTARE' ORDER BY id LIMIT 1").fetchone()[0]
+    s.begaran_kommentera(conn, b3, rita, text="Jag har också letat i rektors e-post. Där fanns inget mer. "
+                         "Utredningen har elevens namn. Kan du pröva maskningen?", tilldela=bo)
     s.tagg_foresla(conn, "Simundervisning", "amne", "Flera handlingar om simskola saknar ämnestagg.")
     s.tagg_foresla(conn, "Läxhjälp", "amne", "Återkommande frågor om läxhjälp.")
     # Ärenden: anmälan + utredning, och frånvaron (för rättelseflödet på ärendesidan).

@@ -58,8 +58,10 @@ def fran_session(conn, sid):
         return None
     try:
         rad = conn.execute(
-            "SELECT s.id_hash, s.skapad_at, s.senast_at, a.id, a.namn, a.roll, a.aktiv FROM session s "
-            "JOIN anvandare a ON a.id = s.anvandare_id WHERE s.id_hash = ? AND a.aktiv = 1", (_h(sid),)).fetchone()
+            "SELECT s.id_hash, s.skapad_at, s.senast_at, a.id, a.namn, a.roll, a.aktiv, "
+            "a.far_besluta, a.delegation_ref FROM session s "
+            "JOIN anvandare a ON a.id = s.anvandare_id WHERE s.id_hash = ? AND a.aktiv = 1",
+            (_h(sid),)).fetchone()
     except Exception:
         return None
     if not rad:
@@ -74,16 +76,29 @@ def fran_session(conn, sid):
     if (nu - senast).total_seconds() > 60:
         with conn:
             conn.execute("UPDATE session SET senast_at = ? WHERE id_hash = ?", (_iso(nu), rad["id_hash"]))
-    return {"id": rad["id"], "namn": rad["namn"], "roll": rad["roll"], "aktiv": rad["aktiv"]}
+    roll = rad["roll"]
+    far_besluta = rad["far_besluta"]
+    delegation_ref = rad["delegation_ref"]
+    kan_besluta = roll == "BESLUTSFATTARE" or (roll == "ADMIN" and far_besluta)
+    return {"id": rad["id"], "namn": rad["namn"], "roll": roll, "aktiv": rad["aktiv"],
+            "far_besluta": far_besluta, "delegation_ref": delegation_ref, "kan_besluta": kan_besluta}
 
 
 def fran_kod(conn, kod):
     """Användaren för en inloggningskod (Bearer eller inloggningsformulär)."""
     if not kod:
         return None
-    rad = conn.execute("SELECT id, namn, roll, aktiv FROM anvandare WHERE token_hash = ? AND aktiv = 1",
+    rad = conn.execute("SELECT id, namn, roll, aktiv, far_besluta, delegation_ref "
+                       "FROM anvandare WHERE token_hash = ? AND aktiv = 1",
                        (_h(kod),)).fetchone()
-    return dict(rad) if rad else None
+    if not rad:
+        return None
+    rad = dict(rad)
+    roll = rad["roll"]
+    far_besluta = rad["far_besluta"]
+    kan_besluta = roll == "BESLUTSFATTARE" or (roll == "ADMIN" and far_besluta)
+    rad["kan_besluta"] = kan_besluta
+    return rad
 
 
 def anvandare(conn, request):
