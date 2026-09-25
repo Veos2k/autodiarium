@@ -111,6 +111,11 @@ document.body.addEventListener('htmx:afterRequest', e => {
     };
     const klar = () => { knapp.disabled = false; knapp.textContent = 'Fråga'; };
     visa();
+    if (sessionStorage.getItem(KEY + '-oppen')) {
+        sessionStorage.removeItem(KEY + '-oppen');
+        document.getElementById('chatt').open = true;
+        logg.scrollTop = logg.scrollHeight;
+    }
     form.addEventListener('submit', async e => {
         e.preventDefault();
         const fraga = form.fraga.value.trim();
@@ -118,6 +123,7 @@ document.body.addEventListener('htmx:afterRequest', e => {
         const hist = las(), fd = new FormData();
         fd.append('fraga', fraga);
         fd.append('historik', JSON.stringify(hist.map(t => ({roll: t.roll, text: t.text}))));
+        fd.append('sida', location.pathname + location.search);
         const m = document.cookie.match(/(?:^|; )csrf=([^;]+)/);
         knapp.disabled = true; knapp.textContent = 'Tänker …';
         try {
@@ -134,6 +140,13 @@ document.body.addEventListener('htmx:afterRequest', e => {
             sessionStorage.setItem(KEY, JSON.stringify(hist.slice(-20)));
             form.fraga.value = '';
             visa();
+            // Chatten visar träffarna i sidans lista, inte i chatten. Chatten öppnas igen på den nya sidan.
+            const dit = tmp.querySelector('[data-visa]')?.dataset.visa;
+            if (dit && dit.startsWith('/sok?') && dit !== location.pathname + location.search) {
+                sessionStorage.setItem(KEY + '-oppen', '1');
+                location.assign(dit);
+                return;
+            }
         } catch (err) {
             const p = document.createElement('p');
             p.className = 'fel'; p.setAttribute('role', 'alert');

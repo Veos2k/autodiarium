@@ -65,13 +65,19 @@ def verktyg_for(roll):
             "type": "function",
             "function": {
                 "name": "sok",
-                "description": "Sök i diarieförda handlingar.",
+                "description": ("Sök bland diarieförda handlingar. Träfflistan visas på sidan för personen. "
+                                "Du får antalet och uppgifter ur diariet, aldrig innehållet i filerna."),
                 "parameters": {
                     "type": "object",
                     "properties": {
-                        "fraga": {"type": "string", "description": "Sökfråga"}
+                        "fraga": {"type": "string", "description": "Sökord, till exempel protokoll eller 2027-0003"},
+                        "fran": {"type": "string", "description": "Från och med datum, ÅÅÅÅ-MM-DD"},
+                        "till": {"type": "string", "description": "Till och med datum, ÅÅÅÅ-MM-DD"},
+                        "riktning": {"type": "string", "enum": ["INKOMMEN", "UPPRATTAD"]},
+                        "granskning": {"type": "string", "enum": ["ogranskad", "granskad"]},
+                        "sekretess": {"type": "string", "enum": ["med", "utan"]},
+                        "arende": {"type": "string", "enum": ["med", "utan"]},
                     },
-                    "required": ["fraga"]
                 }
             }
         })
@@ -109,13 +115,20 @@ async def anropa_llm(messages, tools):
         return data["choices"][0]["message"]
 
 
-async def svara(conn, user, fraga, historik):
-    """Svara på en fråga med verktygsloop. Max 5 verktygsrundor."""
+async def svara(conn, user, fraga, historik, sida=None):
+    """Svara på en fråga med verktygsloop. Max 5 verktygsrundor.
+
+    Returnerar (svarstext, antal verktygsanrop, lista) där lista är söksidan som ska visas, eller None.
+    """
     roll = user["roll"]
     tillatna = {t["function"]["name"] for t in verktyg_for(roll)}
     
     # Systemmeddelande
     messages = [{"role": "system", "content": systemprompt(conn)}]
+    plats = sida_text(sida)
+    if plats:
+        messages[0]["content"] += f"\n\n## Sidan som personen tittar på nu\n{plats}"
+    lista = None
     
     # Historik: max 10 senaste user/assistant-meddelanden
     if isinstance(historik, list):
@@ -134,7 +147,7 @@ async def svara(conn, user, fraga, historik):
         
         # Om modellen inte vill anropa verktyg
         if not svar.get("tool_calls"):
-            return svar.get("content") or "", verktygsanrop
+            return svar.get("content") or "", verktygsanrop, lista
 
         messages.append({"role": "assistant", "content": svar.get("content"), "tool_calls": svar["tool_calls"]})
         for tc in svar["tool_calls"]:
@@ -154,11 +167,13 @@ async def svara(conn, user, fraga, historik):
             else:
                 verktygsanrop += 1
                 result = run_verktyg(conn, namn, args)
+                if namn == "sok" and '"lista"' in result:
+                    lista = sok_lank(args)[1]
             
             messages.append({"role": "tool", "tool_call_id": tc["id"], "content": result})
     
     # För många verktygsanrop – ge upp
-    return f"Jag vet inte – fråga {kontaktperson(conn)}.", verktygsanrop
+    return f"Jag vet inte – fråga {kontaktperson(conn)}.", verktygsanrop, lista
 
 
 def run_verktyg(conn, namn, args):
@@ -182,26 +197,71 @@ def run_verktyg(conn, namn, args):
             return json.dumps(traffar[:5], ensure_ascii=False)
         
         elif namn == "sok":
-            resultat = service.sok(conn, str(args.get("fraga", "")))
-            # Bara metadata, aldrig filinnehåll
-            meta = []
-            for r in resultat[:10]:
-                meta.append({
-                    "id": r["id"],
-                    "diarienummer": r.get("diarienummer"),
-                    "datum": r.get("inkom_at"),
-                    "beskrivning": r.get("beskrivning"),
-                    "typ": r.get("typ"),
-                    "sekretess_lagrum": r.get("sekretess_lagrum"),
-                    "lank": f"/handlingar/{r['id']}"
-                })
-            return json.dumps(meta, ensure_ascii=False)
-        
+            from .soklista import sok_lista
+            params, lank = sok_lank(args)
+            res = sok_lista(conn, params, per_sida=10)
+            # Bara uppgifter ur diariet, aldrig filinnehåll. Listan visas på sidan.
+            traffar = [{"id": r["id"], "diarienummer": r.get("arende_nr"), "datum": r.get("datum"),
+                        "beskrivning": r.get("beskrivning"), "sekretess_lagrum": r.get("lagrum"),
+                        "lank": f"/handlingar/{r['id']}"} for r in res["rader"]]
+            return json.dumps({"antal": res["antal"], "lista": lank, "visas_pa_sidan": True,
+                               "forsta": traffar}, ensure_ascii=False)
+
         else:
             return json.dumps({"fel": "okänt verktyg"}, ensure_ascii=False)
     
     except Exception as e:
         return json.dumps({"fel": str(e)}, ensure_ascii=False)
+
+
+SOK_VAL = {"riktning": ("INKOMMEN", "UPPRATTAD"), "granskning": ("ogranskad", "granskad"),
+           "sekretess": ("med", "utan"), "arende": ("med", "utan")}
+
+
+def sok_lank(args):
+    """Verktygsargument -> (parametrar för sok_lista, länk till söksidan). Okända värden tas bort."""
+    from urllib.parse import urlencode
+    p = {"q": " ".join(str(args.get("fraga") or "").split())[:200]}
+    for k in ("fran", "till"):
+        v = str(args.get(k) or "").strip()
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", v):
+            p[k] = v
+    for k, tillatna in SOK_VAL.items():
+        if args.get(k) in tillatna:
+            p[k] = args[k]
+    return p, "/sok?" + urlencode({k: v for k, v in p.items() if v})
+
+
+SIDOR = [
+    (r"/", "Idag (det som väntar på personen)"),
+    (r"/sok", "Sök (listan med handlingar)"),
+    (r"/begaran", "Begäran (listan med alla begäran)"),
+    (r"/begaran/(\d+)", "begäran {0}"),
+    (r"/beslut", "Beslut (begäran som ska prövas)"),
+    (r"/handlingar/(\d+)", "handling {0}"),
+    (r"/arenden/(\d+)", "ärende {0}"),
+    (r"/installningar", "Inställningar"),
+    (r"/wiki(?:/([\w-]+))?", "lagwikin {0}"),
+    (r"/hjalp(?:/.*)?", "hjälpen"),
+]
+
+
+def sida_text(sida):
+    """Beskriv sidan som personen står på, med sökningen om det är söksidan. Bara adressen används."""
+    from urllib.parse import urlsplit, parse_qsl
+    if not isinstance(sida, str) or not sida.startswith("/") or sida.startswith("//") or len(sida) > 500:
+        return None
+    u = urlsplit(sida)
+    for monster, text in SIDOR:
+        m = re.fullmatch(monster, u.path)
+        if m:
+            t = text.format(*(g or "" for g in m.groups())).strip()
+            if u.path == "/sok":
+                sokt = {k: v for k, v in parse_qsl(u.query) if k in ("q", "fran", "till", *SOK_VAL) and v}
+                if sokt:
+                    t += ", med sökningen " + json.dumps(sokt, ensure_ascii=False)
+            return t
+    return None
 
 
 def ord_i(fraga):

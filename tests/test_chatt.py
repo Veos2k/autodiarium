@@ -90,17 +90,53 @@ def test_otillatna_verktyg_kors_aldrig(env, monkeypatch):
     assert len(fel) == 2 and all("inte tillåtet" in f for f in fel), fel
 
 
-def test_sok_ger_bara_metadata(env, monkeypatch):
+def test_sok_ger_bara_metadata_och_visar_listan_pa_sidan(env, monkeypatch):
     client, _ = env
-    modell = FalskModell(anrop("sok", fraga="utredning"), svar("Det finns en utredning."))
+    modell = FalskModell(anrop("sok", fraga="utredning"), svar("Jag hittade en utredning. Den visas i listan."))
     monkeypatch.setattr(chatt, "anropa_llm", modell)
     logga_in(client, "BESLUTSFATTARE")
-    assert chatta(client, "Finns det någon utredning?").status_code == 200
+    r = chatta(client, "Finns det någon utredning?")
+    assert r.status_code == 200
     resultat = json.loads(modell.verktygssvar()[0])
-    assert resultat, "sökningen ska hitta handlingen om kränkande behandling"
-    for rad in resultat:
-        assert set(rad) <= {"id", "diarienummer", "datum", "beskrivning", "typ", "sekretess_lagrum", "lank"}, rad
+    assert resultat["antal"] >= 1 and resultat["forsta"], "sökningen ska hitta handlingen om kränkande behandling"
+    for rad in resultat["forsta"]:
+        assert set(rad) <= {"id", "diarienummer", "datum", "beskrivning", "sekretess_lagrum", "lank"}, rad
     assert "Elsa" not in json.dumps(resultat, ensure_ascii=False), "filens innehåll får inte skickas till chatten"
+    # Chatten styr sidans lista: svaret säger vilken lista webbläsaren ska visa.
+    svar_ = BeautifulSoup(r.text, "html.parser")
+    assert svar_.select_one("[data-visa]")["data-visa"] == "/sok?q=utredning"
+    assert svar_.find("a", href="/sok?q=utredning")
+    assert client.get("/sok?q=utredning", headers={"Accept": "text/html"}).status_code == 200
+
+
+def test_sok_med_filter_och_okanda_varden(env, monkeypatch):
+    client, _ = env
+    modell = FalskModell(anrop("sok", fraga="protokoll", granskning="ogranskad", sekretess="kanske",
+                               fran="2027-01-01", till="i morgon"), svar("Klart."))
+    monkeypatch.setattr(chatt, "anropa_llm", modell)
+    logga_in(client, "ADMIN")
+    r = chatta(client, "Visa ogranskade protokoll")
+    assert BeautifulSoup(r.text, "html.parser").select_one("[data-visa]")["data-visa"] == \
+        "/sok?q=protokoll&fran=2027-01-01&granskning=ogranskad"
+
+
+def test_chatten_vet_vilken_sida_personen_star_pa(env, monkeypatch):
+    client, _ = env
+    logga_in(client, "ADMIN")
+    for sida, vantat in (("/sok?q=protokoll&granskning=ogranskad", ['Sök', '"q": "protokoll"', '"granskning": "ogranskad"']),
+                         ("/begaran/3", ["begäran 3"]), ("/handlingar/14", ["handling 14"]), ("/", ["Idag"])):
+        modell = FalskModell(svar("Ok."))
+        monkeypatch.setattr(chatt, "anropa_llm", modell)
+        client.post("/api/chat", data={"fraga": "Var är jag?", "sida": sida},
+                    headers={"X-CSRF": client.cookies.get("csrf")})
+        system = modell.sett[0]["messages"][0]["content"]
+        assert all(v in system for v in vantat), (sida, system[-200:])
+    for konstig in ("//evil.example/x", "https://evil.example/", "/okand-sida", "/sok?" + "x" * 600):
+        modell = FalskModell(svar("Ok."))
+        monkeypatch.setattr(chatt, "anropa_llm", modell)
+        client.post("/api/chat", data={"fraga": "Var är jag?", "sida": konstig},
+                    headers={"X-CSRF": client.cookies.get("csrf")})
+        assert "## Sidan som personen tittar på" not in modell.sett[0]["messages"][0]["content"], konstig
 
 
 def test_verktygsloop_wiki_och_hjalp_med_kallor(env, monkeypatch):
@@ -199,7 +235,7 @@ def test_ingen_chattext_sparas_bara_metadata_loggas(env, monkeypatch):
     finally:
         c.close()
     assert len(rad) == 1 and rad[0][0]
-    assert json.loads(rad[0][1]) == {"verktygsanrop": 1}
+    assert json.loads(rad[0][1]) == {"verktygsanrop": 1, "visade_lista": False}
 
 
 def test_csrf_och_inloggning_kravs(env, monkeypatch):

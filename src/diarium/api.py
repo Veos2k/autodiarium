@@ -1414,21 +1414,26 @@ async def chat_post(request: Request):
     try:
         from .chatt import svara
         try:
-            svar_text, verktygsanrop = await svara(conn, user, fraga, historik)
+            svar_text, verktygsanrop, lista = await svara(conn, user, fraga, historik, sida=form.get("sida"))
         except httpx.HTTPError:
             raise HTTPException(503, "AI-handläggaren svarar inte just nu. Försök igen senare eller läs i hjälpen.")
 
         # Logga metadata (inte fråga/svar)
         from .db import logg
         logg(conn, "ANVANDARE", "CHATT", aktor_id=str(user["id"]),
-             efter=json.dumps({"verktygsanrop": verktygsanrop}))
+             efter=json.dumps({"verktygsanrop": verktygsanrop, "visade_lista": bool(lista)}))
         conn.commit()
 
-        # Rendera svar
+        # Rendera svar. Träfflistan visas på sidan, inte i chatten (data-visa läses av app.js).
+        from html import escape
         from .ui import render_markdown
         html = render_markdown(svar_text, bara_interna_lankar=True)
+        visa = ""
+        if lista:
+            html += f'<p class="chatt-lista"><a href="{escape(lista)}">Visa träfflistan</a></p>'
+            visa = f' data-visa="{escape(lista)}"'
         return Response(
-            '<div class="chatt-svar-inre"><p class="ai-markering">AI-svar – kontrollera källan</p>' + html + '</div>',
+            f'<div class="chatt-svar-inre"{visa}><p class="ai-markering">AI-svar – kontrollera källan</p>' + html + '</div>',
             media_type="text/html"
         )
     finally:
