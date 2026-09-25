@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Mitt konto - Diarium{% endblock %}
+{% block heading %}Mitt konto{% endblock %}
+{% block content %}
+
+<section class="kort">
+<h2>Utseende</h2>
+<p>Välj hur diariet ska se ut för dig. Valet sparas på ditt konto.</p>
+<form hx-post="/api/konto/tema" data-kraver-inmatning>
+    <label class="temakort">
+        <input type="radio" name="tema" value="" {% if not valt_tema %}checked{% endif %}>
+        <strong>Samma som för alla (standard)</strong>
+    </label>
+    <div class="temagrid">
+    {% for tema in teman %}
+    <label class="temakort">
+        <input type="radio" name="tema" value="{{ tema.id }}"
+        {% if valt_tema == tema.id %}checked{% endif %}>
+        <strong>{{ tema.namn }}</strong>
+        <p>{{ tema.beskrivning }}</p>
+        <div class="temaprov{% if tema.bild %} med-bild{% endif %}"{% if tema.bild %} style="background-color:{{ tema.farger.bg }};background-image:url(/static/teman/{{ tema.bild }})"{% endif %}>
+            <span style="background:{{ tema.farger.bg }}"></span>
+            <span style="background:{{ tema.farger.surface }}"></span>
+            <span style="background:{{ tema.farger.surface_2 }}"></span>
+            <span style="background:{{ tema.farger.primary }}"></span>
+            <span style="background:{{ tema.farger.text }}"></span>
+        </div>
+    </label>
+    {% endfor %}
+    </div>
+    <div class="spara"><button type="submit">Spara utseendet</button></div>
+</form>
+</section>
+
+<section class="kort">
+<h2>Datum</h2>
+<p>Välj hur datum visas och skrivs. Automatiskt följer språket och landet i din webbläsare.</p>
+<form hx-post="/api/konto/datumformat" data-kraver-inmatning>
+    <label class="temakort">
+        <input type="radio" name="datumformat" value="AUTO" {% if valt_datumformat == "AUTO" %}checked{% endif %}>
+        <strong>Automatiskt (efter din webbläsare)</strong>
+    </label>
+    <label class="temakort">
+        <input type="radio" name="datumformat" value="ISO" {% if valt_datumformat == "ISO" %}checked{% endif %}>
+        <strong>2026-09-25 (svenskt)</strong>
+    </label>
+    <label class="temakort">
+        <input type="radio" name="datumformat" value="EU_PUNKT" {% if valt_datumformat == "EU_PUNKT" %}checked{% endif %}>
+        <strong>25.09.2026</strong>
+    </label>
+    <label class="temakort">
+        <input type="radio" name="datumformat" value="EU_SNED" {% if valt_datumformat == "EU_SNED" %}checked{% endif %}>
+        <strong>25/09/2026</strong>
+    </label>
+    <label class="temakort">
+        <input type="radio" name="datumformat" value="US" {% if valt_datumformat == "US" %}checked{% endif %}>
+        <strong>09/25/2026 (USA)</strong>
+    </label>
+    <div class="spara"><button type="submit">Spara datumformatet</button></div>
+</form>
+</section>
+
+<section class="kort">
+<h2>Inloggningar</h2>
+<p>Har du loggat in på en annan dator och glömt att logga ut? Då kan du logga ut överallt.</p>
+<form hx-post="/api/konto/loggut-overallt">
+    <button type="submit">Logga ut på alla enheter</button>
+</form>
+</section>
+
+{% endblock %}

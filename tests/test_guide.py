@@ -21,16 +21,40 @@ def ingen_ai(monkeypatch):
     monkeypatch.setattr(chatt, "anropa_llm", fel)
 
 
-def test_guiden_ger_lista_och_sidtext(env, ingen_ai):
+def _att_gora(client, db, roll):
+    from diarium.guide import att_gora
+    c = sqlite3.connect(db)
+    c.row_factory = sqlite3.Row
+    user = dict(c.execute("SELECT id, namn, roll FROM anvandare WHERE roll = ? ORDER BY id LIMIT 1", (roll,)).fetchone())
+    return att_gora(c, user)
+
+
+def test_sidhjalp_ger_fast_text_utan_ai(env, ingen_ai):
     client, _ = env
     logga_in(client, "ADMIN")
-    g = client.get("/api/guide", params={"sida": "/"}).json()
-    assert g["namn"] == "Rita" and g["lage"] is None
-    assert g["att_gora"] and all({"id", "fas", "fas_namn", "text", "url"} <= set(p) for p in g["att_gora"])
-    assert g["sida"]["fas_namn"] == "Ta emot" and "Att granska" in g["sida"]["text"]
-    assert client.get("/api/guide", params={"sida": "/skapa"}).json()["sida"]["text"].startswith("Här lägger du in")
-    g = client.get("/api/guide", params={"sida": "/", "gjort": "/api/skapa/filer"}).json()
-    assert "registrerade" in g["gjort"]
+    s = client.get("/api/sidhjalp", params={"sida": "/"}).json()["sida"]
+    assert s["fas_namn"] == "Ta emot" and "Att granska" in s["text"]
+    assert client.get("/api/sidhjalp", params={"sida": "/skapa"}).json()["sida"]["text"].startswith("Här lägger du in")
+    html = client.get("/", follow_redirects=False).text
+    assert 'id="chatt-sidhjalp"' in html and "Hjälp med den här sidan" in html
+
+
+def test_guiden_ar_borttagen(env, monkeypatch):
+    """Guiden som hälsade och bockade av är borttagen. ”Guida mig” är en vanlig fråga till AI:n."""
+    client, _ = env
+    logga_in(client, "ADMIN")
+    assert client.get("/api/guide").status_code in (404, 405)
+    fragor = []
+
+    async def falsk(conn, user, fraga, historik, sida=None):
+        fragor.append(fraga)
+        return "<p>Svar</p>", 0, {"visa": None, "ladda_om": False, "bekrafta": []}
+    import diarium.chatt
+    monkeypatch.setattr(diarium.chatt, "svara", falsk)
+    r = client.post("/api/chat", data={"fraga": "guida mig", "historik": "[]", "sida": "/"}, headers=_h(client))
+    assert r.status_code == 200 and "data-guide" not in r.text and fragor == ["guida mig"]
+    js = open("src/diarium/static/app.js", encoding="utf-8").read()
+    assert "Ska jag guida dig" not in js and "/api/guide" not in js
 
 
 def test_begaran_sidan_ger_nasta_steg_efter_lage(env, ingen_ai):
@@ -41,65 +65,36 @@ def test_begaran_sidan_ger_nasta_steg_efter_lage(env, ingen_ai):
                     "WHERE bh.begaran_id = b.id) AND b.status = 'NY'").fetchone()[0]
     full = c.execute("SELECT b.id FROM begaran b WHERE EXISTS (SELECT 1 FROM begaran_handling bh "
                      "WHERE bh.begaran_id = b.id) AND b.status = 'NY'").fetchone()[0]
-    assert client.get("/api/guide", params={"sida": f"/begaran/{tom}"}).json()["sida"]["fas"] == "samla"
-    assert client.get("/api/guide", params={"sida": f"/begaran/{full}"}).json()["sida"]["fas"] == "prova"
+    assert client.get("/api/sidhjalp", params={"sida": f"/begaran/{tom}"}).json()["sida"]["fas"] == "samla"
+    assert client.get("/api/sidhjalp", params={"sida": f"/begaran/{full}"}).json()["sida"]["fas"] == "prova"
 
 
-def test_att_gora_per_roll(env):
-    client, _ = env
-    logga_in(client, "ADMIN")
-    admin = client.get("/api/guide").json()["att_gora"]
+def test_att_gora_per_roll_och_i_arbetets_ordning(env):
+    client, db = env
+    admin = _att_gora(client, db, "ADMIN")
     assert any(p["fas"] == "samla" for p in admin), "registratorn tar fram handlingar"
     assert not any(p["url"].startswith("/beslut") for p in admin), "Rita har ingen rätt att besluta i seeden"
-    client.cookies.clear()
-    logga_in(client, "BESLUTSFATTARE")
-    bo = client.get("/api/guide").json()["att_gora"]
+    ordning = ["in", "samla", "prova", "skicka"]
+    assert [ordning.index(p["fas"]) for p in admin] == sorted(ordning.index(p["fas"]) for p in admin)
+    bo = _att_gora(client, db, "BESLUTSFATTARE")
     assert any(p["fas"] == "prova" and p["url"].startswith("/beslut#b") for p in bo)
-    client.cookies.clear()
-    logga_in(client, "REVISOR")
-    assert client.get("/api/guide").json()["att_gora"] == []
+    assert not any(p["id"] == "granska" for p in bo), "bara registratorn granskar handlingar"
+    assert _att_gora(client, db, "REVISOR") == []
+    # Idag visar faserna numrerade i samma ordning som stegen på Begäran.
+    logga_in(client, "ADMIN")
+    soup = BeautifulSoup(client.get("/", follow_redirects=False).text, "html.parser")
+    rubriker = [h.get_text(" ", strip=True) for h in soup.select("#att-gora .att-gora-fas h3")]
+    assert rubriker == ["1 Ta emot", "2 Samla handlingar", "3 Pröva och besluta", "4 Skicka"]
 
 
-def test_forsenat_forst(env):
+def test_forsenat_forst_inom_fasen(env):
     client, db = env
     c = sqlite3.connect(db)
     bid = c.execute("SELECT MAX(id) FROM begaran WHERE status = 'NY'").fetchone()[0]
     c.execute("UPDATE begaran SET mottagen_at = '2020-01-01T09:00:00', tidsmal_at = '2020-01-02T09:00:00' WHERE id = ?", (bid,))
     c.commit()
-    logga_in(client, "BESLUTSFATTARE")  # Bo ska pröva den
-    forsta = client.get("/api/guide").json()["att_gora"][0]
+    forsta = [p for p in _att_gora(client, db, "BESLUTSFATTARE") if p["fas"] == "prova"][0]
     assert forsta["tid"] == "Försenad" and forsta["url"] == f"/beslut#b{bid}"
-
-
-def test_starta_och_stang_av_i_chatten_utan_ai_och_valet_sparas(env, ingen_ai):
-    client, db = env
-    logga_in(client, "ADMIN")
-    r = client.post("/api/chat", data={"fraga": "Kan du guida mig?", "historik": "[]", "sida": "/"}, headers=_h(client))
-    assert r.status_code == 200 and 'data-guide="PA"' in r.text and "minns" in r.text
-    # Nästa inloggning: guiden är fortfarande på.
-    client.cookies.clear()
-    logga_in(client, "ADMIN")
-    assert client.get("/api/guide").json()["lage"] == "PA"
-    r = client.post("/api/chat", data={"fraga": "sluta guida", "historik": "[]", "sida": "/"}, headers=_h(client))
-    assert 'data-guide="AV"' in r.text and "guida mig" in r.text
-    assert client.get("/api/guide").json()["lage"] == "AV"
-    # Knapparna i hälsningen gör samma sak.
-    r = client.post("/api/guide", data={"lage": "PA"}, headers=_h(client))
-    assert r.status_code == 200 and r.json()["lage"] == "PA"
-    assert client.post("/api/guide", data={"lage": "KANSKE"}, headers=_h(client)).status_code == 400
-    # Guiden gäller bara den som valde den.
-    client.cookies.clear()
-    logga_in(client, "BESLUTSFATTARE")
-    assert client.get("/api/guide").json()["lage"] is None
-
-
-def test_vanliga_fragor_gar_till_ai(env, monkeypatch):
-    from diarium.guide import lage_ur_fraga
-    for f in ("Hur registrerar jag en begäran?", "Vad betyder guideline i IHP?", "Vem är rektor?"):
-        assert lage_ur_fraga(f) is None, f
-    for f, lage in (("guida mig", "PA"), ("Starta guiden", "PA"), ("sluta guida", "AV"), ("stäng av guiden", "AV"),
-                    ("Pausa guiden", "AV"), ("jag vill inte bli guidad", "AV")):
-        assert lage_ur_fraga(f) == lage, f
 
 
 def test_idag_har_ingen_begaranlista_och_ingen_uppladdning(env):

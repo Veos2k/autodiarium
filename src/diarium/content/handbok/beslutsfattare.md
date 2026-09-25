@@ -89,3 +89,7 @@ Tänk på det här:
 - AI-handläggaren kan göra upp till 40 uppslag för en fråga. En svår fråga kan därför ta en stund.
 - AI:n hjälper aldrig till att ta reda på vem som har begärt en handling eller vem som har lämnat uppgifter till medier.
 - Om AI:n inte svarar, läs i lagwikin eller i hjälpen.
+
+## Mitt konto
+
+Klicka på ditt namn uppe till höger. Där väljer du tema och hur datum visas, och du kan logga ut på alla enheter. Valen sparas på ditt konto.

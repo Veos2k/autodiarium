@@ -1,4 +1,4 @@
-"""Gate (senior): de 20 temana i content/teman.json håller WCAG 2.1 AA-kontrast."""
+"""Gate (senior): de 26 temana i content/teman.json håller WCAG 2.1 AA-kontrast. Sex av dem har en bild."""
 import json
 import re
 from pathlib import Path
@@ -11,7 +11,7 @@ FARGER = {"bg", "surface", "surface_2", "text", "muted", "primary", "on_primary"
 # (förgrund, bakgrund, minsta kontrast). Text 4.5:1 (1.4.3), gränssnittsdelar och fokus 3:1 (1.4.11).
 PAR = [("text", "bg", 4.5), ("text", "surface", 4.5), ("text", "surface_2", 4.5), ("muted", "surface", 4.5),
        ("primary", "surface", 4.5), ("on_primary", "primary", 4.5), ("danger", "surface", 4.5),
-       ("warn", "surface", 4.5), ("ok", "surface", 4.5), ("nav_text", "nav_bg", 4.5),
+       ("warn", "surface", 4.5), ("ok", "surface", 4.5), ("muted", "bg", 4.5), ("primary", "bg", 4.5), ("nav_text", "nav_bg", 4.5),
        ("focus", "surface", 3), ("border_strong", "surface", 3)]
 
 
@@ -26,9 +26,9 @@ def kontrast(a, b):
     return (x + 0.05) / (y + 0.05)
 
 
-def test_tjugo_unika_teman_och_standard():
+def test_unika_teman_och_standard():
     ids = [t["id"] for t in TEMAN["teman"]]
-    assert len(ids) == 20 and len(set(ids)) == 20
+    assert len(ids) == 26 and len(set(ids)) == 26
     assert TEMAN["standard"] in ids
     assert all(re.fullmatch(r"[a-z]+", i) for i in ids)
     assert sum(t["mork"] for t in TEMAN["teman"]) >= 3, "minst tre mörka teman"
@@ -58,3 +58,20 @@ def test_hog_kontrast_ar_aaa():
     f = next(t for t in TEMAN["teman"] if t["id"] == "hogkontrast")["farger"]
     for a, b in (("text", "surface"), ("muted", "surface"), ("primary", "surface"), ("nav_text", "nav_bg")):
         assert kontrast(f[a], f[b]) >= 7, (a, b)
+
+
+BILDER = Path(diarium.__file__).parent / "static" / "teman"
+
+
+def test_bildteman_har_en_saker_bild():
+    """Bilden är en egen SVG utan skript och utan något som hämtas utifrån. Den tonar bort åt vänster och nedåt,
+    så att rubriken och texten alltid står på temats bakgrundsfärg."""
+    med_bild = [t for t in TEMAN["teman"] if t.get("bild")]
+    assert len(med_bild) >= 6 and sum(t["mork"] for t in med_bild) >= 3
+    assert TEMAN["standard"] in {t["id"] for t in med_bild}, "standardtemat ska vara ett av de nya"
+    for t in med_bild:
+        assert re.fullmatch(r"[a-z]+\.svg", t["bild"]), t["id"]
+        svg = (BILDER / t["bild"]).read_text(encoding="utf-8")
+        assert svg.startswith("<svg") and "<script" not in svg and "href" not in svg and "http:" not in svg.replace(
+            "http://www.w3.org/2000/svg", ""), t["id"]
+        assert 'mask="url(#mx)"' in svg and 'mask="url(#my)"' in svg, "bilden ska tona bort"

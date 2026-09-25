@@ -107,15 +107,39 @@ last login.
   the original is never changed. The handling page labels it as machine-read text that may contain errors.
   The audit log stores only the number of characters, never the text.
 
-## The guide and "Att göra nu"
+## The workflow, "Att göra nu" and page help
 
-- Idag shows **Att göra nu**: an ordered, role-specific list (late items first) with colour-coded phases:
-  Ta emot (blue), Samla (violet), Pröva och besluta (amber), Skicka (green), Klart (grey).
-  A colour always has its name next to it. **Så arbetar vi** (`/sa-arbetar-vi`) explains the three flows.
-- At login the chat greets the user with the list and asks "Ska jag guida dig?". When the guide is on, it
-  comments on each page, says what was just done, and ticks off finished items. All guide texts are fixed
-  (`src/diarium/guide.py`), with no AI call. Typing "guida mig" or "sluta guida" switches it on or off,
-  also without AI. The choice is stored per user (`anvandare.guide`), not the chat itself.
+- Idag shows **Att göra nu**, grouped by numbered phase in the order of the work: 1 Ta emot (blue),
+  2 Samla handlingar (violet), 3 Pröva och besluta (amber), 4 Skicka (green). Late items come first inside each
+  phase. A colour always has its name next to it. **Så arbetar vi** (`/sa-arbetar-vi`) explains the flows.
+- **The work moves on by itself.** Each begäran has a **Nästa steg** card under the step bar. After each action
+  the app goes to the next step, and after the last step to the next item in Att göra, with a short notice
+  (`?klart=<code>`; only whitelisted texts from `guide.KLART` are shown):
+  - Register a begäran → the begäran (Samla).
+  - "Listan är klar – skicka till prövning" (`POST /api/begaran/{id}/till-provning`) → the registrar picks a
+    decider, who gets it in Att göra; a decider goes straight to the decision.
+  - Decision → the begäran at step 4 Skicka (package and "Markera som expedierad").
+  - Expediera → the next item in Att göra.
+  - Skapa → Ordna → review the new handlingar one by one ("Spara och godkänn" → the next unreviewed handling
+    in the same ärende, then the oldest one).
+  - **Fortsätt senare** always goes back to Idag. Unfinished work stays in Att göra.
+- The chat has a fixed button **Hjälp med den här sidan** (`GET /api/sidhjalp`): what the page is for and which
+  step the user is in. No AI call. The chat prompt also gets the page and step, so typed questions are answered
+  for the current page.
+
+## My account, date formats and themes
+
+- **Mitt konto** (`/mitt-konto`, the user's name in the header) holds personal settings: theme, date format and
+  "Logga ut överallt". The settings are stored on the account (`anvandare.tema`, `anvandare.datumformat`), so they
+  survive logins and server restarts. The admin's theme in Inställningar is the default for users who have not
+  chosen one.
+- **Date format:** Automatiskt (default), 2026-09-25, 25.09.2026, 25/09/2026 or 09/25/2026, always with 24-hour
+  time. Automatiskt uses the browser's language, country and time zone; the browser tells the server in the
+  cookie `datumformat_auto` (fallback: `Accept-Language`). Date fields are text fields in the chosen format with a
+  calendar button. The server always gets ISO dates.
+- **Themes:** 26 themes that all meet WCAG 2.1 AA contrast (`content/teman.json`, tested). Six have their own
+  artwork (`static/teman/*.svg`, no scripts, nothing loaded from outside): Norrsken, Morgon i skärgården,
+  Fjällvidd (default), Storstad natt, Sommaräng and Neon. The artwork fades out towards the text.
 
 ## MCP tools (for the AI)
 

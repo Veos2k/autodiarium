@@ -3,12 +3,16 @@ import os
 import json
 import secrets
 import hashlib
+import contextvars
+
+_request_var = contextvars.ContextVar('request', default=None)
 from datetime import datetime, timedelta
 
 from fastapi import Request, HTTPException, Response
 from fastapi.staticfiles import StaticFiles
 import jinja2
 from .katalog import lagrum_lank, ladda_wiki, wiki_sok
+from . import datumformat as df
 
 TEMPLATES_DIR = os.path.join(os.path.dirname(__file__), "templates")
 STATIC_DIR = os.path.join(os.path.dirname(__file__), "static")
@@ -163,7 +167,9 @@ def datum_filter(iso_str):
     try:
         dt = datetime.fromisoformat(iso_str.replace("Z", "+00:00"))
         dt_stockholm = dt.astimezone(ZoneInfo("Europe/Stockholm"))
-        return dt_stockholm.strftime("%Y-%m-%d %H:%M")
+        # Bestäm format från kontextvariabeln
+        format = df.datumformat_var.get()
+        return df.formatera(dt_stockholm.isoformat(), format)
     except Exception:
         return iso_str
 
@@ -270,8 +276,19 @@ jinja_env.globals["now"] = _now
 
 def render_template(name, context):
     """Render a Jinja2 template."""
+    from .guide import KLART
+    from urllib.parse import parse_qs
+
+    ctx = dict(context)
+    if "klart_text" not in ctx:
+        scope = _request_var.get()
+        if scope is not None:
+            query = scope.get("query_string", b"").decode()
+            params = parse_qs(query)
+            kod = params.get("klart", [""])[0]
+            ctx["klart_text"] = KLART.get(kod)
     template = jinja_env.get_template(name)
-    return template.render(**context)
+    return template.render(**ctx)
 
 
 
@@ -348,6 +365,31 @@ def fran_json_filter(s):
 
 jinja_env.filters["fran_json"] = fran_json_filter
 
+
+def _aktiv_fran_referer(request, default="sok"):
+    """Bestäm aktiv meny-post från referer. Samma host krävs."""
+    from urllib.parse import urlparse
+    referer = request.headers.get("referer", "")
+    if not referer:
+        return default
+    try:
+        parsed = urlparse(referer)
+        # Kolla att det är samma host
+        if parsed.netloc != request.url.netloc:
+            return default
+        path = parsed.path
+        if not path or path == "/":
+            return "idag"
+        if path.startswith("/begaran"):
+            return "begaran"
+        if path.startswith("/beslut"):
+            return "beslut"
+        if path.startswith("/skapa"):
+            return "skapa"
+    except Exception:
+        pass
+    return default
+
 def register_ui_routes(app):
 
     """Register UI routes on the FastAPI app."""
@@ -359,11 +401,18 @@ def register_ui_routes(app):
         return api_get_db()
 
     def get_user(request):
-        """Användaren från sessionscookie eller Bearer-header, annars None."""
+        """Användaren från sessionscookie eller Bearer-header, annars None. Sätter datumformat-kontext."""
         from .auth import anvandare
         conn = get_db()
         try:
-            return anvandare(conn, request)
+            user = anvandare(conn, request)
+            if user:
+                row = conn.execute("SELECT datumformat FROM anvandare WHERE id = ?", (user["id"],)).fetchone()
+                user["datumformat"] = (row["datumformat"] if row and row["datumformat"] else "AUTO")
+                # Om användaren har ett eget val, skriv över kontextvariabeln
+                if user["datumformat"] != "AUTO":
+                    df.datumformat_var.set(user["datumformat"])
+            return user
         finally:
             conn.close()
 
@@ -597,8 +646,9 @@ def register_ui_routes(app):
                 h["riktning"] = KODER.get(h["riktning"], h["riktning"])
                 handlings[i] = h
             
+            aktiv = _aktiv_fran_referer(request)
             html = render_template("arende.html", {
-                "active": "sok",
+                "active": aktiv,
                 "user": user,
                 "arende": arende_dict,
                 "handlings": [dict(r) for r in handlings],
@@ -756,6 +806,48 @@ def register_ui_routes(app):
             arenden = [a for a in arenden.values() if a["saknas"]]
 
             kan_samla = user["roll"] in ("ADMIN", "BESLUTSFATTARE") and b["kod"] == "NY"
+
+            # Beräkna nuvarande steg (nu)
+            from .delegation import kan_besluta as _kan_besluta
+            far = conn.execute("SELECT far_besluta FROM anvandare WHERE id = ?", (user["id"],)).fetchone()
+            kan_besluta_jag = _kan_besluta(user["roll"], far[0] if far else 0)
+            if b["kod"] == "EXPEDIERAD":
+                b["nu"] = "klar"
+            elif b["kod"] == "BESLUTAD":
+                b["nu"] = "skicka"
+            elif b["kod"] == "NY" and not valda:
+                b["nu"] = "samla"
+            elif b["kod"] == "NY":
+                if kan_besluta_jag:
+                    b["nu"] = "prova"
+                elif b.get("tilldelad_id"):
+                    # Kontrollera om tilldelade kan besluta
+                    tilldelad = conn.execute("SELECT roll, far_besluta FROM anvandare WHERE id = ?",
+                                             (b["tilldelad_id"],)).fetchone()
+                    if tilldelad and _kan_besluta(tilldelad["roll"], tilldelad["far_besluta"]):
+                        b["nu"] = "prova"
+                    else:
+                        b["nu"] = "samla"
+                else:
+                    b["nu"] = "samla"
+            else:
+                b["nu"] = "samla"
+
+            # Beslutsfattare: aktiva användare som får besluta
+            beslutsfattare = conn.execute(
+                "SELECT id, namn FROM anvandare WHERE aktiv = 1 AND roll IN ('ADMIN', 'BESLUTSFATTARE') "
+                "AND far_besluta = 1 ORDER BY namn").fetchall()
+            beslutsfattare = [dict(r) for r in beslutsfattare]
+
+            # AI aktiv?
+            from datetime import datetime, timedelta
+            from zoneinfo import ZoneInfo
+            nu_tid = datetime.now(ZoneInfo("Europe/Stockholm"))
+            grans = nu_tid - timedelta(minutes=15)
+            ai_row = conn.execute(
+                "SELECT ts FROM audit_logg WHERE aktor_typ = 'AI' AND ts >= ? ORDER BY ts DESC LIMIT 1",
+                (grans.isoformat(),)).fetchone()
+            ai_aktiv = ai_row is not None
             sok = {k: request.query_params.get(k, "").strip() for k in ("q", "fran", "till")}
             traffar, antal = [], 0
             if kan_samla and any(sok.values()):
@@ -782,6 +874,7 @@ def register_ui_routes(app):
             "sok": sok, "traffar": traffar, "antal": antal, "beslut": beslut,
             "kommentarer": kommentarer, "kan_kommentera": kan_kommentera, "kollegor": kollegor,
             "valda_id": valda_id, "provning": {"OFFENTLIG": "Offentlig", "DELVIS": "Pröva sekretess", "SEKRETESS": "Sekretess"},
+            "beslutsfattare": beslutsfattare, "kan_besluta_jag": kan_besluta_jag, "ai_aktiv": ai_aktiv,
         })
         return Response(html, media_type="text/html")
 
@@ -902,6 +995,33 @@ def register_ui_routes(app):
         return resp
 
 
+
+
+    @app.get("/mitt-konto")
+    async def mitt_konto(request: Request):
+        """Användarens egna inställningar: tema, datumformat och logga ut överallt."""
+        user = require_user(request)
+        conn = get_db()
+        try:
+            import os
+            from .katalog import CONTENT_DIR
+            with open(os.path.join(CONTENT_DIR, "teman.json"), encoding="utf-8") as fh:
+                teman = json.load(fh)
+            # Hämta användarens spara val
+            row = conn.execute("SELECT tema, datumformat FROM anvandare WHERE id = ?", (user["id"],)).fetchone()
+            valt_tema = row["tema"] or ""
+            valt_datumformat = row["datumformat"] or "AUTO"
+        finally:
+            conn.close()
+        html = render_template("mitt_konto.html", {
+            "active": "konto",
+            "user": user,
+            "teman": teman["teman"],
+            "valt_tema": valt_tema,
+            "valt_datumformat": valt_datumformat,
+            "datumformater": df.FORMAT,
+        })
+        return Response(html, media_type="text/html")
 
     @app.get("/sa-arbetar-vi")
     async def sa_arbetar_vi(request: Request):
@@ -1050,8 +1170,9 @@ def register_ui_routes(app):
                         andringar.append({"ts": r["ts"], "vem": namn.get(r["aktor_id"] or "", "AI-stödet" if r["aktor_typ"] == "AI" else "System"),
                                           "falt": FALT_NAMN.get(falt, falt), "fore": visa(f.get(falt)) or "–", "efter": visa(nytt) or "–"})
             
+            aktiv = _aktiv_fran_referer(request)
             html = render_template("handling.html", {
-                "active": "sok",
+                "active": aktiv,
                 "user": user,
                 "handling": handling,
                 "arende": arende,
@@ -1220,7 +1341,7 @@ def register_ui_routes(app):
 
     @app.get("/tema.css")
     async def tema_css(request: Request):
-        """Generera CSS för valt tema. ?tema=id för förhandsvisning, annars sparat tema."""
+        """Generera CSS för valt tema. ?tema=id för förhandsvisning, annars användarens tema, annars standard."""
         import os
         from .katalog import CONTENT_DIR
         
@@ -1237,14 +1358,26 @@ def register_ui_routes(app):
             # Förhandsvisning
             pass
         else:
-            # Använd sparat tema eller standard
+            # Använd användarens spara tema, annars systemtemat
             conn = get_db()
             try:
-                row = conn.execute("SELECT varde FROM installning WHERE nyckel = 'tema'").fetchone()
-                if row and row["varde"] in teman_dict:
-                    tema_id = row["varde"]
+                user = get_user(request)
+                if user:
+                    row = conn.execute("SELECT tema FROM anvandare WHERE id = ?", (user["id"],)).fetchone()
+                    if row and row["tema"] and row["tema"] in teman_dict:
+                        tema_id = row["tema"]
+                    else:
+                        row = conn.execute("SELECT varde FROM installning WHERE nyckel = 'tema'").fetchone()
+                        if row and row["varde"] in teman_dict:
+                            tema_id = row["varde"]
+                        else:
+                            tema_id = standard_id
                 else:
-                    tema_id = standard_id
+                    row = conn.execute("SELECT varde FROM installning WHERE nyckel = 'tema'").fetchone()
+                    if row and row["varde"] in teman_dict:
+                        tema_id = row["varde"]
+                    else:
+                        tema_id = standard_id
             finally:
                 conn.close()
         
@@ -1257,6 +1390,13 @@ def register_ui_routes(app):
         
         css = ":root{color-scheme:" + ('dark' if tema['mork'] else 'light') + ";\n"
         css += farg_varde
+        if tema["mork"]:
+            # Fasfärgerna i ljusare toner, så att texten syns på mörk bakgrund (WCAG 1.4.3).
+            css += "--fas-in:#93c5fd;--fas-samla:#c4b5fd;--fas-prova:#fcd34d;--fas-skicka:#86efac;--fas-klar:#cbd5e1;\n"
+        if tema.get("bild"):
+            css += f"--bild:url(/static/teman/{tema['bild']});\n"
+        else:
+            css += "--bild:none;\n"
         css += "--font:" + tema['font'] + ";\n"
         css += "--font-rubrik:" + tema['font_rubrik'] + ";\n"
         css += "--radie:" + tema['radie'] + ";\n"

@@ -4,10 +4,59 @@ så guiden visar aldrig fel väg och ger aldrig juridiska råd. Modellen använd
 import re
 from datetime import datetime
 from zoneinfo import ZoneInfo
+from urllib.parse import urlsplit, urlunsplit, parse_qs, urlencode as _urlencode, parse_qsl as _parse_qsl
 
 # Arbetets faser. Samma färg och samma namn överallt (Idag, Skapa, Begäran, Beslut, Så arbetar vi, guiden).
 FASER = {"in": "Ta emot", "samla": "Samla", "prova": "Pröva och besluta", "skicka": "Skicka", "klar": "Klart"}
-LAGEN = ("PA", "AV")
+
+# Klart-meddelanden som visas efter att ett steg är klart.
+KLART = {
+    "till-provning": "Klart. Begäran väntar nu på beslut. Här är nästa sak att göra.",
+    "beslut": "Beslutet är fattat och sparat. Nästa steg: skicka beslutet och handlingarna, och markera begäran som expedierad.",
+    "expedierad": "Begäran är expedierad och klar. Här är nästa sak att göra.",
+    "granskad": "Handlingen är granskad. Här är nästa handling att granska.",
+    "granskad-alla": "Alla handlingar är granskade.",
+    "ordnad": "Handlingarna ligger nu i ärendet. Granska dem en i taget. Börja med den här.",
+}
+
+
+def _url_utan_hash_och_query(url):
+    """Jämför URL:er utan #hash och ?query."""
+    parts = urlsplit(url)
+    return parts.path
+
+
+def _add_query(url, param, value):
+    """Lägg till ett query-parameter till en URL (utan att ändra hash)."""
+    path, hash_part = url.rsplit("#", 1) if "#" in url else (url, None)
+    if "?" in path:
+        path = path + f"&{param}={value}"
+    else:
+        path = path + f"?{param}={value}"
+    return path + "#" + hash_part if hash_part is not None else path
+
+
+def nasta_ogranskad(conn, efter=None):
+    """Nästa handling att granska: först nästa i samma ärende som `efter` (så att en omgång granskas i följd),
+    annars den äldsta i hela listan. None när allt är granskat."""
+    villkor = "granskad_av IS NULL AND allman_status IS NOT 'EJ_ALLMAN' AND gallrad_at IS NULL"
+    if efter is not None:
+        r = conn.execute(f"SELECT MIN(h.id) FROM handling h WHERE {villkor} AND h.id != ? AND h.arende_id IS NOT NULL "
+                         "AND h.arende_id = (SELECT arende_id FROM handling WHERE id = ?)", (efter, efter)).fetchone()
+        if r and r[0] is not None:
+            return r[0]
+    r = conn.execute(f"SELECT MIN(id) FROM handling WHERE {villkor}" + (" AND id != ?" if efter is not None else ""),
+                     (efter,) if efter is not None else ()).fetchone()
+    return r[0] if r and r[0] is not None else None
+
+
+def nasta(conn, user, klart, utom=None):
+    """URL:en för nästa sak att göra (första punkten i Att göra som inte är `utom`)."""
+    items = att_gora(conn, user)
+    for item in items:
+        if utom is None or _url_utan_hash_och_query(item["url"]) != _url_utan_hash_och_query(utom):
+            return _add_query(item["url"], "klart", klart)
+    return f"/?klart={klart}"
 
 
 def _tid(b, now):
@@ -23,8 +72,8 @@ def _tid(b, now):
 
 
 def att_gora(conn, user, now=None):
-    """Det personen ska göra nu, i ordning: det som är försenat först. Varje punkt har ett id som guiden bockar av
-    när punkten försvinner ur listan, en fas, en text och en länk."""
+    """Det personen ska göra nu, i arbetets ordning (Ta emot, Samla, Pröva, Skicka), och inom varje fas det
+    försenade först. Varje punkt har ett id, en fas, en text och en länk."""
     from .service import stockholm_now
     from .delegation import kan_besluta
     now = now or stockholm_now()
@@ -58,11 +107,14 @@ def att_gora(conn, user, now=None):
             vem = namn.get(str(b["tilldelad_id"])) if b["tilldelad_id"] else None
             ut.append(("prova", f"{vad}: väntar på beslut" + (f" av {vem}" if vem else ". Be någon med rätt att besluta pröva den"),
                        f"/begaran/{b['id']}", tid, prio + 3, f"b{b['id']}-vantar"))
-    n = conn.execute("SELECT COUNT(*) FROM handling WHERE granskad_av IS NULL AND allman_status IS NOT 'EJ_ALLMAN' "
-                     "AND gallrad_at IS NULL").fetchone()[0]
-    if n:
+    # Granska: led direkt till den första granskningen
+    # Bara registratorn granskar. Beslutsfattaren ser handlingarna men ändrar inte uppgifterna.
+    first_ogranskad = nasta_ogranskad(conn) if roll == "ADMIN" else None
+    if first_ogranskad is not None:
+        n = conn.execute("SELECT COUNT(*) FROM handling WHERE granskad_av IS NULL AND allman_status IS NOT 'EJ_ALLMAN' "
+                         "AND gallrad_at IS NULL").fetchone()[0]
         ut.append(("in", f"Granska {n} {'ny handling' if n == 1 else 'nya handlingar'} som AI-stödet har föreslagit uppgifter för",
-                   "/#att-granska-rubrik", "", 3, "granska"))
+                   f"/handlingar/{first_ogranskad}", "", 3, "granska"))
     if roll == "ADMIN":
         n = conn.execute("SELECT COUNT(*) FROM rattelse WHERE status = 'FORSLAG'").fetchone()[0]
         if n:
@@ -70,9 +122,10 @@ def att_gora(conn, user, now=None):
         n = conn.execute("SELECT COUNT(*) FROM tagg WHERE godkand = 0").fetchone()[0]
         if n:
             ut.append(("in", f"Godkänn eller avslå {n} {'ny tagg' if n == 1 else 'nya taggar'}", "/#taggar", "", 4, "taggar"))
-    ut.sort(key=lambda x: x[4])
+    # Arbetets ordning: Ta emot, Samla, Pröva, Skicka. Inom varje fas kommer det försenade först.
+    ordning = list(FASER)
+    ut.sort(key=lambda x: (ordning.index(x[0]), x[4]))
     return [{"id": i, "fas": f, "fas_namn": FASER[f], "text": t, "url": u, "tid": tid} for f, t, u, tid, _, i in ut]
-
 
 # Guidens text för varje sida. (mönster, fas, text). Texten beskriver sidan och nästa steg, med knapparnas namn.
 _SIDOR = [
@@ -80,12 +133,15 @@ _SIDOR = [
                "Under Att granska ligger nya handlingar: öppna en, jämför AI-stödets förslag med filen, rätta det som är fel "
                "och klicka Godkänn."),
     (r"/skapa", "in", "Här lägger du in nya handlingar. Dra in filerna, välj om de kom in utifrån eller om skolan skrev dem, "
-                      "och klicka Registrera filerna. Ett samtal eller ett möte skriver du som en tjänsteanteckning."),
+                      "och klicka Registrera filerna. Ett brev på papper skannar du samma dag och drar in filen här. Skriv datumet "
+                      "på pappret, inte skanningsdatumet. Ett samtal eller ett möte skriver du som en tjänsteanteckning."),
     (r"/sok", "samla", "Här söker du i diariet. Skriv ett ord eller en fras, eller filtrera. Klicka på en rad för att öppna handlingen."),
     (r"/begaran", "in", "Här är alla begäran om handlingar. Den som ringer eller kommer på besök registrerar du med Registrera en begäran. "
                         "Klicka på en begäran för att ta fram handlingarna."),
     (r"/beslut", "prova", "Här prövar du begäran. Gå igenom varje handling: lämna ut, maska det som omfattas av sekretess, "
-                          "eller avslå. Du beslutar, inte AI-stödet. Beslutet blir en PDF som skickas med handlingarna."),
+                          "eller avslå. Innan du beslutar kryssar du i att du har sökt i andra system och prövat sekretessen, och "
+                          "bekräftar med din inloggningskod. Du beslutar, inte AI-stödet. Beslutet blir en PDF som skickas "
+                          "med handlingarna."),
     (r"/arenden/\d+", "samla", "Ett ärende samlar allt om en sak. Här ser du handlingarna och besluten i ordning. "
                                "Lägg till fler handlingar från Skapa eller från handlingens sida."),
     (r"/installningar", "klar", "Inställningar: användare, rätten att besluta, taggar och vägar in i diariet."),
@@ -121,10 +177,12 @@ def sidtext(conn, user, sida):
                                    "och klicka Markera som expedierad.")
         elif b and b["antal"] == 0:
             fas, text = "samla", ("Ta fram handlingarna som begärs: sök, och klicka Lägg till på varje handling som hör hit. "
-                                  "Fråga aldrig vem personen är eller varför hen vill ha handlingarna.")
+                                  "Fråga aldrig vem personen är eller varför hen vill ha handlingarna. När listan är klar går du vidare i "
+                                  "kortet Nästa steg överst på sidan.")
         elif b:
-            fas, text = "prova", ("Handlingarna är samlade. Nu ska någon med rätt att besluta pröva dem på sidan Beslut. "
-                                  "Välj vem som ska pröva, om det inte är du.")
+            fas, text = "prova", ("Handlingarna är samlade. Nu ska någon med rätt att besluta pröva dem. I kortet Nästa steg "
+                                  "överst på sidan väljer du vem som ska pröva och klickar Listan är klar – skicka till prövning. "
+                                  "Den som får besluta klickar Pröva nu och kommer till sidan Beslut.")
     if vag == "/skapa" and "nya=" in fraga:
         fas, text = "samla", ("Här ser du det som kom in. Kontrollera att allt kom med. Lägg sedan handlingarna i ett ärende, "
                               "eller låt dem vänta på Idag tills någon har granskat dem.")
@@ -136,52 +194,6 @@ def sidtext(conn, user, sida):
     if text is None:
         return None
     return {"fas": fas, "fas_namn": FASER[fas], "text": text}
-
-
-# Det personen just gjorde (adressen till formuläret som lyckades) och vad som händer sedan.
-_GJORT = [
-    (r"/api/skapa/filer", "Filerna är registrerade och sparade som de är. AI-stödet föreslår uppgifterna om en stund."),
-    (r"/api/skapa/anteckning", "Tjänsteanteckningen är sparad som en handling."),
-    (r"/api/skapa/ordna|/api/arenden|/api/handlingar/\d+/arende", "Handlingarna ligger nu i ärendet."),
-    (r"/api/handlingar/\d+/granska|/api/granska", "Bra, granskningen är sparad. Den försvann från listan Att granska."),
-    (r"/api/begaran", "Begäran är registrerad. Nästa steg är att ta fram handlingarna."),
-    (r"/api/begaran/\d+/beslut", "Beslutet är fattat och sparat som en PDF. Nästa steg är att skicka det."),
-    (r"/api/begaran/\d+/expediera", "Begäran är expedierad. Den är klar."),
-    (r"/api/rattelser/\d+/(godkann|avsla)", "Rättelsen är hanterad."),
-    (r"/api/taggar/\d+/(godkann|avsla)", "Taggen är hanterad."),
-]
-
-
-def gjort_text(gjort):
-    for monster, text in _GJORT:
-        if re.fullmatch(monster, (gjort or "").split("?")[0]):
-            return text
-    return None
-
-
-_AV = re.compile(r"\b(sluta|stäng|stanna|stoppa|pausa|avsluta|inaktivera|slå av|vill inte)\b.*\bguid|\bguid\w*\b.*\b(av|bort)\b|"
-                 r"\bingen guid", re.I)
-_PA = re.compile(r"\b(starta|börja|slå på|aktivera|sätt på|visa)\b.*\bguid|\bguida mig\b|\bguiden\b.*\bpå\b|"
-                 r"\bvill\b.*\bguidas?\b|\bguidad\b|\bguida\b", re.I)
-
-
-def lage_ur_fraga(fraga):
-    """Vill personen starta eller stänga av guiden? PA, AV eller None. Fasta regler, ingen AI."""
-    f = " ".join((fraga or "").split())
-    if len(f) > 120:
-        return None
-    if _AV.search(f):
-        return "AV"
-    if _PA.search(f):
-        return "PA"
-    return None
-
-
-def satt_lage(conn, user_id, lage):
-    if lage not in LAGEN:
-        raise ValueError("Ogiltigt läge.")
-    with conn:
-        conn.execute("UPDATE anvandare SET guide = ? WHERE id = ?", (lage, user_id))
 
 
 # Sidan Så arbetar vi: de tre flödena. Samma faser som ovan.

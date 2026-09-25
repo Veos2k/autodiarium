@@ -17,7 +17,7 @@
         {% if tema_forhand and tema_forhand == tema.id %}checked{% elif not tema_forhand and tema.id == sparad_tema %}checked{% elif not tema_forhand and not sparad_tema and tema.id == standard_id %}checked{% endif %}>
         <strong>{{ tema.namn }}</strong>
         <p>{{ tema.beskrivning }}</p>
-        <div class="temaprov">
+        <div class="temaprov{% if tema.bild %} med-bild{% endif %}"{% if tema.bild %} style="background-color:{{ tema.farger.bg }};background-image:url(/static/teman/{{ tema.bild }})"{% endif %}>
             <span style="background:{{ tema.farger.bg }}"></span>
             <span style="background:{{ tema.farger.surface }}"></span>
             <span style="background:{{ tema.farger.surface_2 }}"></span>

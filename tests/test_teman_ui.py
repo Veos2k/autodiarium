@@ -59,13 +59,13 @@ def test_installningssidan_bara_for_admin(env):
     assert 'href="/installningar"' in client.get("/", follow_redirects=False).text
 
 
-def test_sidan_visar_alla_tjugo_teman_med_provbild(env):
+def test_sidan_visar_alla_teman_med_provbild(env):
     client, _ = env
     logga_in(client, "ADMIN")
     s = BeautifulSoup(client.get("/installningar", follow_redirects=False).text, "html.parser")
     assert len(s.find_all("h1")) == 1
     kort = s.select(".temakort")
-    assert len(kort) == 20
+    assert len(kort) == len(TEMAN["teman"])
     valda = []
     for k in kort:
         radio = k.select_one("input[type=radio][name=tema]")
@@ -145,3 +145,12 @@ def test_forhandsvisning_med_trasigt_id_ekas_inte(env):
     logga_in(client, "ADMIN")
     t = client.get('/installningar?tema="><script>alert(1)</script>', follow_redirects=False).text
     assert "<script>alert" not in t and "Förhandsvisning" not in t
+
+
+def test_tema_css_har_bilden(env):
+    """Bildtemat ger --bild med temats egen SVG. Färgteman ger --bild:none."""
+    client, _ = env
+    t = css(client, "/tema.css?tema=norrsken").replace(" ", "")
+    assert "--bild:url(/static/teman/norrsken.svg)" in t
+    assert client.get("/static/teman/norrsken.svg").status_code == 200
+    assert "--bild:none" in css(client, "/tema.css?tema=papper").replace(" ", "")

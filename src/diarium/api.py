@@ -187,6 +187,43 @@ app.add_middleware(CSRFMiddleware)
 app.add_middleware(SakerhetsHuvuden)
 
 
+class DatumformatMiddleware:
+    """Sätt datumformatet för varje request, baserat på användarens val eller Accept-Language."""
+
+    def __init__(self, app):
+        self.app = app
+        from . import datumformat as df
+        self.df = df
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        # Sätt datumformatet baserat på Accept-Language
+        accept = ""
+        for k, v in scope.get("headers", []):
+            if k == b"accept-language":
+                accept = v.decode("utf-8")
+                break
+        # Webbläsaren vet bäst (språk, land och tidszon): app.js sparar sitt val i kakan datumformat_auto.
+        kaka = ""
+        for k, v in scope.get("headers", []):
+            if k == b"cookie":
+                for del_ in v.decode("latin-1").split(";"):
+                    namn, _, varde = del_.strip().partition("=")
+                    if namn == "datumformat_auto":
+                        kaka = varde
+        val = self.df.fran_webblasaren(kaka) or self.df.upplost("AUTO", accept)
+        token = self.df.datumformat_var.set(val)
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            self.df.datumformat_var.reset(token)
+
+
+app.add_middleware(DatumformatMiddleware)
+
+
 def get_db():
     path = os.environ.get("DIARIUM_DB", "data/diarium.db")
     if not os.path.isabs(path):
@@ -348,20 +385,25 @@ async def granska_endpoint(request: Request):
 
 
 @app.post("/api/upload")
-async def upload(request: Request, file: UploadFile = File(...)):
+async def upload(request: Request):
     """Snabb uppladdning (drop)."""
     user = require_role(request, "ADMIN")
+    form = await request.form()
+    file = form.get("file")
+    if not file or not hasattr(file, "read"):
+        raise HTTPException(400, "Välj en fil.")
     data = await file.read(MAX_FIL + 1)
     if len(data) > MAX_FIL:
         raise HTTPException(413, f"Filen är för stor. Största tillåtna storlek är {MAX_FIL // 1_000_000} MB.")
     if not data:
         raise HTTPException(400, "Filen är tom.")
+    filnamn = file.filename if file.filename else "fil-utan-namn"
 
     conn = get_db()
     try:
         from .store import Store
         store = get_store()
-        hid = ingest(conn, store, data, file.filename or "upload", file.content_type or "application/octet-stream",
+        hid = ingest(conn, store, data, filnamn, file.content_type or "application/octet-stream",
                      aktor=("ANVANDARE", str(user["id"])))
         # Från webbsidan: gå direkt till den nya handlingen, så att registratorn kan fylla i uppgifterna.
         from fastapi.responses import JSONResponse
@@ -395,9 +437,9 @@ async def skapa_filer(request: Request):
     from . import skapa
     user = require_role(request, "ADMIN")  # registratorn registrerar; beslutsfattaren beslutar
     form = await request.form()
-    filer = [f for f in form.getlist("filer") if hasattr(f, "read") and (f.filename or "")]
+    filer = [f for f in form.getlist("filer") if hasattr(f, "read") and (f.filename or "").strip()]
     if not filer:
-        raise HTTPException(400, "Välj eller dra in minst en fil.")
+        raise HTTPException(400, "Välj minst en fil.")
     if len(filer) > skapa.MAX_FILER:
         raise HTTPException(400, f"Högst {skapa.MAX_FILER} filer åt gången.")
     riktning = str(form.get("riktning", "")).strip()
@@ -473,7 +515,16 @@ async def skapa_ordna(request: Request):
                               str(form.get("ny_rubrik", "")))
         except ValueError as e:
             raise HTTPException(400, _rubrik_fel(e) if "rubrik ogiltig" in str(e) else str(e))
-        return JSONResponse({"arende_id": aid}, headers={"HX-Redirect": f"/arenden/{aid}"})
+        # Redirect to the first unreviewed handling, or to the arende if all are reviewed
+        from .guide import nasta_ogranskad
+        og = conn.execute("SELECT MIN(id) FROM handling WHERE id IN ({}) AND granskad_av IS NULL "
+                          "AND allman_status IS NOT 'EJ_ALLMAN' AND gallrad_at IS NULL".format(
+                              ",".join("?" * len(ids))), ids).fetchone()
+        if og and og[0] is not None:
+            redirect = f"/handlingar/{og[0]}?klart=ordnad"
+        else:
+            redirect = f"/arenden/{aid}"
+        return JSONResponse({"arende_id": aid}, headers={"HX-Redirect": redirect})
     finally:
         conn.close()
 
@@ -593,6 +644,16 @@ async def handling_spara(request: Request, id: int):
                                     godkann_av=user["namn"] if request.query_params.get("godkann") == "1" else None)
         except ValueError as e:
             raise HTTPException(400, str(e))
+        if request.query_params.get("godkann") == "1" and request.headers.get("HX-Request"):
+            from .guide import nasta_ogranskad
+            n = nasta_ogranskad(conn, efter=id)
+            if n is not None:
+                redirect = f"/handlingar/{n}?klart=granskad"
+            else:
+                redirect = "/?klart=granskad-alla"
+            return Response(content=json.dumps({"andrade_falt": sorted(andrat)}),
+                            headers={"HX-Redirect": redirect},
+                            media_type="application/json")
         return {"andrade_falt": sorted(andrat)}
     finally:
         conn.close()
@@ -698,7 +759,14 @@ async def begaran_endpoint(request: Request):
     # Om källan anges, krävs den men texten får saknas.
     if not text and not kalla_handling_id:
         raise HTTPException(400, "Skriv kort vad personen begär.")
-    if kanal not in ("TELEFON", "BESOK", "MEJL", "BREV") or typ not in ("TF", "GDPR"):
+    if not kanal:
+        # Webbsidan kräver ett val. API-anrop utan kanal får telefon som förr.
+        if request.headers.get("HX-Request"):
+            raise HTTPException(400, "Välj hur begäran kom in.")
+        kanal = "TELEFON"
+    if kanal not in ("TELEFON", "BESOK", "MEJL", "BREV"):
+        raise HTTPException(400, "Välj hur begäran kom in.")
+    if typ not in ("TF", "GDPR"):
         raise HTTPException(400, "Ogiltig kanal eller typ.")
 
     conn = get_db()
@@ -810,6 +878,10 @@ async def begaran_beslut(request: Request, id: int):
             raise HTTPException(400, str(e))
         except PermissionError as e:
             raise HTTPException(403, str(e))
+        if request.headers.get("HX-Request"):
+            return Response(content=json.dumps({"beslut_id": bid, "avgift_kr": avgift}),
+                            headers={"HX-Redirect": f"/begaran/{id}?klart=beslut#nu"},
+                            media_type="application/json")
         return {"beslut_id": bid, "avgift_kr": avgift}
     finally:
         conn.close()
@@ -980,6 +1052,86 @@ async def installningar_tema(request: Request):
     resp = Response(status_code=200, content="OK")
     resp.headers["HX-Redirect"] = "/installningar"
     return resp
+@app.post("/api/konto/tema")
+async def konto_tema(request: Request):
+    """Spara användarens egna tema ("" = följ systemtemat)."""
+    user = get_user(request)
+    form = await request.form()
+    tema_id = str(form.get("tema", "")).strip()
+    
+    import os
+    from .katalog import CONTENT_DIR
+    with open(os.path.join(CONTENT_DIR, "teman.json"), encoding="utf-8") as fh:
+        teman = json.load(fh)
+    teman_dict = {t["id"]: t for t in teman["teman"]}
+    
+    if tema_id and tema_id not in teman_dict:
+        raise HTTPException(400, "Okänt tema.")
+    
+    conn = get_db()
+    try:
+        with conn:
+            conn.execute("UPDATE anvandare SET tema = ? WHERE id = ?", (tema_id or None, user["id"]))
+            logg(conn, "ANVANDARE", "UPDATE", "anvandare", user["id"],
+                 kanal="konto/tema", aktor_id=str(user["id"]),
+                 efter=json.dumps({"tema": tema_id}))
+    finally:
+        conn.close()
+    
+    resp = Response(status_code=200)
+    resp.headers["HX-Refresh"] = "true"
+    return resp
+
+
+@app.post("/api/konto/datumformat")
+async def konto_datumformat(request: Request):
+    """Spara användarens datumformat."""
+    user = get_user(request)
+    form = await request.form()
+    format = str(form.get("datumformat", "")).strip()
+    
+    from .datumformat import FORMAT
+    if format not in FORMAT:
+        raise HTTPException(400, "Okänt datumformat.")
+    
+    conn = get_db()
+    try:
+        with conn:
+            conn.execute("UPDATE anvandare SET datumformat = ? WHERE id = ?", (format, user["id"]))
+            logg(conn, "ANVANDARE", "UPDATE", "anvandare", user["id"],
+                 kanal="konto/datumformat", aktor_id=str(user["id"]),
+                 efter=json.dumps({"datumformat": format}))
+    finally:
+        conn.close()
+    
+    resp = Response(status_code=200)
+    resp.headers["HX-Refresh"] = "true"
+    return resp
+
+
+@app.post("/api/konto/loggut-overallt")
+async def konto_loggut_overallt(request: Request):
+    """Logga ut användaren från alla enheter, inklusive denna."""
+    user = get_user(request)
+    from .auth import avsluta_alla
+    conn = get_db()
+    try:
+        with conn:
+            # Logga först, sedan avsluta alla sessioner
+            logg(conn, "ANVANDARE", "UTLOGG_ALLA", tabell="anvandare", rad_id=user["id"],
+                 kanal="konto/loggut-overallt", aktor_id=str(user["id"]))
+        # Avsluta alla sessioner inklusive denna (utan utom=)
+        avsluta_alla(conn, user["id"])
+        conn.commit()
+    finally:
+        conn.close()
+    
+    resp = Response(status_code=200)
+    resp.headers["HX-Redirect"] = "/inlogg"
+    resp.delete_cookie("token")
+    resp.delete_cookie("csrf")
+    return resp
+
 
 @app.post("/api/anvandare")
 async def anvandare_skapa(request: Request):
@@ -1231,11 +1383,65 @@ async def begaran_expediera(request: Request, id: int):
         if b["status"] != "BESLUTAD":
             raise HTTPException(409, "Begäran kan expedieras först när beslutet är fattat.")
         from .service import expediera
+        from .guide import nasta
         expediera(conn, id, user)
         _via_chatten(conn, form, user, "begaran", id)
+        if request.headers.get("HX-Request"):
+            return Response(content=json.dumps({"expedierad": True}),
+                            headers={"HX-Redirect": nasta(conn, user, "expedierad", utom=f"/begaran/{id}")},
+                            media_type="application/json")
         return {"expedierad": True}
     finally:
         conn.close()
+
+@app.post("/api/begaran/{id}/till-provning")
+async def begaran_till_provning(request: Request, id: int):
+    """Listan är klar – skicka begäran till prövning."""
+    from .delegation import kan_besluta
+    from .guide import nasta
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    form = await request.form()
+    conn = get_db()
+    try:
+        b = conn.execute("SELECT status FROM begaran WHERE id = ?", (id,)).fetchone()
+        if not b:
+            raise HTTPException(404, "Begäran finns inte.")
+        if b["status"] != "NY":
+            raise HTTPException(400, "Begäran är redan prövad.")
+        antal = conn.execute("SELECT COUNT(*) FROM begaran_handling WHERE begaran_id = ?", (id,)).fetchone()[0]
+        if antal == 0:
+            raise HTTPException(400, "Lägg till minst en handling först.")
+        beslutsfattare = str(form.get("beslutsfattare", "")).strip() or None
+        # Kan jag besluta själv?
+        far = conn.execute("SELECT far_besluta FROM anvandare WHERE id = ?", (user["id"],)).fetchone()
+        jag_far = kan_besluta(user["roll"], far[0] if far else 0)
+        if not beslutsfattare:
+            if not jag_far:
+                raise HTTPException(400, "Välj vem som ska pröva begäran.")
+            # Jag kan besluta själv – gå direkt till prövningen
+            return Response(content=json.dumps({"ok": True}),
+                            headers={"HX-Redirect": f"/beslut#b{id}"},
+                            media_type="application/json")
+        # Annars måste vi tilldela någon som får besluta
+        try:
+            bf_id = int(beslutsfattare)
+        except ValueError:
+            raise HTTPException(400, "Välj vem som ska pröva begäran.")
+        bf = conn.execute("SELECT roll, far_besluta FROM anvandare WHERE id = ? AND aktiv = 1", (bf_id,)).fetchone()
+        if not bf or not kan_besluta(bf["roll"], bf["far_besluta"]):
+            raise HTTPException(400, "Den personen får inte besluta om maskning och avslag.")
+        # Tilldela och kommentera
+        from .service import begaran_kommentera
+        try:
+            begaran_kommentera(conn, id, user, text="Listan är klar. Pröva begäran och besluta.", tilldela=bf_id)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        return Response(content=json.dumps({"ok": True}),
+                        headers={"HX-Redirect": nasta(conn, user, "till-provning", utom=f"/begaran/{id}")},
+                        media_type="application/json")
+    finally:
+        conn.close()
+
 
 @app.post("/api/begaran/{id}/kommentar")
 async def begaran_kommentera_endpoint(request: Request, id: int):
@@ -1636,6 +1842,26 @@ async def ovantat_fel(request: Request, exc: Exception):
 
 
 # Mount UI routes
+
+
+from .ui import _request_var
+
+class RequestCtxMiddleware:
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http":
+            token = _request_var.set(scope)
+            try:
+                await self.app(scope, receive, send)
+            finally:
+                _request_var.reset(token)
+        else:
+            await self.app(scope, receive, send)
+
+app.add_middleware(RequestCtxMiddleware)
+
 from .ui import register_ui_routes
 register_ui_routes(app)
 
@@ -1647,43 +1873,17 @@ try:
 except Exception as e:
     print(f"Startup check error: {e}")
 
-# ---------- Guiden i chatten (fasta texter, ingen AI) ----------
-
-GUIDE_PA = ("Jag guidar dig nu. På varje sida berättar jag vad du kan göra där, och jag bockar av det du har gjort. "
-            "Säg ”sluta guida” när du vill. Jag minns ditt val till nästa gång.")
-GUIDE_AV = ("Jag guidar inte längre. Säg ”guida mig” om du vill att jag börjar igen. Jag minns ditt val till nästa gång. "
-            "Du kan alltid fråga mig om något.")
+# ---------- Hjälp med den här sidan (fasta texter, ingen AI) ----------
 
 
-@app.get("/api/guide")
-async def guide_hamta(request: Request):
-    """Det guiden visar: läget (PA, AV eller null = fråga), listan Att göra, sidans text och vad personen just gjorde."""
+@app.get("/api/sidhjalp")
+async def sidhjalp(request: Request):
+    """Vad sidan är till för och vilket steg personen är i. Fast text, ingen AI."""
     from . import guide
     user = require_role(request, "ADMIN", "BESLUTSFATTARE", "REVISOR")
     conn = get_db()
     try:
-        r = conn.execute("SELECT guide FROM anvandare WHERE id = ?", (user["id"],)).fetchone()
-        return {"namn": user["namn"].split()[0], "lage": r["guide"] if r else None,
-                "att_gora": guide.att_gora(conn, user),
-                "sida": guide.sidtext(conn, user, request.query_params.get("sida", "/")),
-                "gjort": guide.gjort_text(request.query_params.get("gjort", ""))}
-    finally:
-        conn.close()
-
-
-@app.post("/api/guide")
-async def guide_lage(request: Request):
-    """Starta eller stäng av guiden (lage = PA eller AV). Valet sparas till nästa inloggning."""
-    from . import guide
-    user = require_role(request, "ADMIN", "BESLUTSFATTARE", "REVISOR")
-    form = await request.form()
-    conn = get_db()
-    try:
-        try:
-            guide.satt_lage(conn, user["id"], str(form.get("lage", "")))
-        except ValueError as e:
-            raise HTTPException(400, str(e))
-        return {"lage": form.get("lage"), "text": GUIDE_PA if form.get("lage") == "PA" else GUIDE_AV}
+        return {"sida": guide.sidtext(conn, user, request.query_params.get("sida", "/"))}
     finally:
         conn.close()
 
@@ -1709,14 +1909,6 @@ async def chat_post(request: Request):
 
     conn = get_db()
     try:
-        # "Guida mig" och "sluta guida": fasta regler, ingen AI. Valet sparas till nästa inloggning.
-        from .guide import lage_ur_fraga, satt_lage
-        lage = lage_ur_fraga(fraga)
-        if lage:
-            satt_lage(conn, user["id"], lage)
-            from html import escape
-            return Response(f'<p data-guide="{lage}">{escape(GUIDE_PA if lage == "PA" else GUIDE_AV)}</p>',
-                            media_type="text/html")
         from .chatt import svara
         try:
             svar_text, verktygsanrop, effekt = await svara(conn, user, fraga, historik, sida=form.get("sida"))

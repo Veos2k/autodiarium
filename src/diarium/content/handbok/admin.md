@@ -3,7 +3,7 @@
 Den här handboken är för dig som har rollen ADMIN. Du ser till att allt som kommer in blir registrerat eller ordnat, att begäran om handlingar hanteras i tid och att systemet fungerar.
 
 ## Så fungerar flödet
-1. En handling kommer in via arkiv@, skannermappen eller uppladdning.
+1. En handling kommer in via arkiv@, skannermappen eller sidan **Skapa**.
 2. Systemet sparar filen oförändrad och räknar ut en kontrollsumma.
 3. AI-stödet föreslår beskrivning, klassning, process, taggar och eventuellt lagrum för sekretess. Det kan också skicka larm.
 4. Du granskar förslaget. Först när du har godkänt det räknas uppgifterna som granskade.
@@ -67,7 +67,7 @@ Alla begäran finns under **Begäran** i menyn. Där ser du pågående och klara
 3. **Förstå begäran.** Överst på begäransidan står hela brevet: vem som skrev, när och vad. Under **Tidigare kontakt** ser du andra handlingar från samma adress och vilka ärenden de hör till. Där ser du ofta vem eller vilket ärende begäran gäller, till exempel vems barn.
 4. **Samla handlingarna.** När en begäran kommer in söker AI-stödet efter handlingar som hör till den. Under **Handlingar i begäran** ser du det som AI-stödet eller någon av er har lagt till, och varför. Där står också vad AI-stödet sökte på. Ta bort det som inte hör dit med **Ta bort**. Sök fram fler under **Sök fler handlingar** och klicka **Lägg till**. Sökorden sparas, så att den som prövar ser vad ni har sökt på.
 5. **Finns allt med?** Om en handling i begäran hör till ett ärende, visar sidan de andra handlingarna i samma ärende som inte är med. Gå igenom dem. Har du letat på andra ställen, till exempel i någons e-post eller i en pärm? Skriv det i en kommentar.
-6. **Pröva.** En öppen begäran med minst en handling står i **Beslut**. Alla som arbetar med begäran ser den där. Är allt offentligt kan du lämna ut det själv. Finns det en sekretessmarkering, eller behövs maskning eller avslag, prövar någon med beslutsrätt, det vill säga någon som finns med i styrelsens delegationsbeslut. Sidan **Beslut** visar vem det är. Du kan förbereda maskningen själv: lägga till och ta bort rutor. Klicka sedan **Be … pröva**, eller välj namnet i **Be någon ta hand om begäran** under **Kommentarer**. Hen får en notis. När beslutet är fattat skickar den som beslutade handlingarna och markerar begäran som expedierad. **Senaste beslut** visar nästa steg. Du kan fortsätta att ändra listan medan begäran är öppen.
+6. **Pröva.** En öppen begäran med minst en handling står i **Beslut**. Alla som arbetar med begäran ser den där. Är allt offentligt kan du lämna ut det själv. Finns det en sekretessmarkering, eller behövs maskning eller avslag, prövar någon med beslutsrätt, det vill säga någon som finns med i styrelsens delegationsbeslut. Sidan **Beslut** visar vem det är. Du kan förbereda maskningen själv: lägga till och ta bort rutor. När listan är klar väljer du vem som ska pröva i kortet **Nästa steg** överst på begäran och klickar **Listan är klar – skicka till prövning**. Hen får begäran i sin lista Att göra och en notis, och du kommer till nästa sak i din lista. Du kan också klicka **Be … pröva** på sidan Beslut. När beslutet är fattat skickar den som beslutade handlingarna och markerar begäran som expedierad. **Senaste beslut** visar nästa steg. Du kan fortsätta att ändra listan medan begäran är öppen.
 7. **Kommentarer** är till för er som arbetar med begäran. Skriv vad som återstår eller vad du har gjort. Skriv inte fler uppgifter om den som begär än vad som behövs. Allt som skrivs sparas i loggen.
 8. **Expediera** när beslutet är fattat: skicka handlingarna eller boka tid för läsning på plats. Använd svarsmallarna. Klicka sedan **Markera som expedierad** på begäransidan eller på Idag.
 
@@ -92,7 +92,9 @@ Då gäller det nya beslutet. Personerna i det får besluta, och alla andra för
 ## Inställningar
 
 ![Sidan Inställningar med val av tema](/static/hjalp/admin_installningar.png)
-Under **Inställningar** väljer du tema och fyller i huvudmannens uppgifter, avgifter och användare. Varje ändring loggas.
+Under **Inställningar** väljer du standardtemat för alla och fyller i huvudmannens uppgifter, avgifter och användare. Varje ändring loggas.
+
+**Mitt konto.** Klicka på ditt namn uppe till höger. Där väljer du ditt eget tema och hur datum visas, och du kan logga ut på alla enheter. Valen sparas på ditt konto.
 Under **Användare** lägger du till nya användare. En användare som slutar stängs av med **Stäng av**. Hen loggas ut direkt, och allt hen har gjort finns kvar i loggen. Du kan inte stänga av dig själv, och det måste alltid finnas minst en aktiv registrator. Har någon glömt sin kod, eller kan någon annan känna till den: öppna **Ny kod** och skriv en ny kod. Den gamla slutar gälla direkt.
 Huvudmannens uppgifter (till exempel telefon, besöksadress och öppettider) visas på besluten och på de externa sidorna under Hjälp. En uppgift som saknas syns där som "uppgift saknas".
 - `huvudman_storlek`: STOR för oss. Styr vilka regler som gäller. Ändra bara efter beslut av styrelsen.
@@ -103,7 +105,7 @@ Från 2029-01-01 byter systemet själv till fulla regler: registrering, skyndsam
 ## Intag
 - **arkiv@:** hämtas automatiskt. Kontrollera varje morgon att det har kommit in mejl det senaste dygnet. Kommer inget: se felsökning.
 - **Skannermappen:** skanna papper samma dag som de kommer in. Datumet på pappret är det som gäller, inte skanningsdatumet.
-- **Uppladdning:** för handlingar som kommer på andra sätt, till exempel via USB eller lärplattform. Använd **Ladda upp handling** längst ner på Idag. Du kommer direkt till den nya handlingen, och den finns också i Att granska. Finns samma fil redan i en annan handling visas det överst på sidan. Har AI-stödet inte hunnit ge ett förslag står det "inget AI-förslag ännu": fyll då i uppgifterna direkt på handlingens sida.
+- **Skapa:** för allt annat, till exempel papper som du har skannat, filer från USB eller lärplattform, och handlingar som skolan själv har skrivit. Klicka **Skapa** i menyn, dra in filerna och klicka **Registrera filerna**. Kontrollera sedan listan och lägg handlingarna i ett ärende. Du kommer direkt till den första handlingen att granska, och efter **Spara och godkänn** till nästa. Finns samma fil redan i en annan handling visas det överst på sidan. Har AI-stödet inte hunnit ge ett förslag står det "inget AI-förslag ännu": fyll då i uppgifterna direkt på handlingens sida. Ett samtal eller ett möte skriver du som en tjänsteanteckning på samma sida.
 
 ## Säkerhetskopiering och återläsning
 Systemadministratören tar kopian med kommandot `diarium-sakerhetskopia /mapp/för/kopior`, till exempel varje natt. Kommandot gör en hel kopia av databasen och alla filer, även när systemet är igång, och kontrollerar kopian direkt. Resultatet står i filen `KONTROLL.json` i kopian. Kopiera aldrig databasfilen direkt medan systemet är igång: kopian kan bli trasig.

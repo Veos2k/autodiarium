@@ -5,12 +5,20 @@
 <section class="kort" id="att-gora" aria-labelledby="att-gora-rubrik">
 <h2 id="att-gora-rubrik">Att göra nu</h2>
 {% if att_gora %}
-<ol class="att-gora">
-{% for p in att_gora %}
-    <li class="fas-ram fas-{{ p.fas }}"><span class="fas fas-{{ p.fas }}">{{ p.fas_namn }}</span>
-        <a href="{{ p.url }}">{{ p.text }}</a>{% if p.tid %} <span class="bricka {{ {'Försenad': 'fel', 'Snart': 'varning', 'I tid': 'ok'}[p.tid] }}">{{ p.tid }}</span>{% endif %}</li>
+{# I arbetets ordning, samma nummer som stegen på Begäran och i Skapa. #}
+{% for k, namn in [("in", "Ta emot"), ("samla", "Samla handlingar"), ("prova", "Pröva och besluta"), ("skicka", "Skicka")] %}
+{% set punkter = att_gora | selectattr("fas", "equalto", k) | list %}
+<div class="att-gora-fas fas-ram fas-{{ k }}{% if not punkter %} tom{% endif %}">
+    <h3><span class="fas-nr" aria-hidden="true">{{ loop.index }}</span> <span class="fas fas-{{ k }}">{{ namn }}</span></h3>
+    {% if punkter %}
+    <ul class="att-gora">
+    {% for p in punkter %}
+        <li><a href="{{ p.url }}">{{ p.text }}</a>{% if p.tid %} <span class="bricka {{ {'Försenad': 'fel', 'Snart': 'varning', 'I tid': 'ok'}[p.tid] }}">{{ p.tid }}</span>{% endif %}</li>
+    {% endfor %}
+    </ul>
+    {% else %}<p class="tom-text">Inget just nu.</p>{% endif %}
+</div>
 {% endfor %}
-</ol>
 {% else %}
 <p>Inget väntar på dig just nu.</p>
 {% endif %}

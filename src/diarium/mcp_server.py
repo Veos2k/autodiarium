@@ -13,6 +13,7 @@ from mcp.server.fastmcp import FastMCP
 
 from .db import connect
 from .service import (
+    BegaranLast,
     inkorg_lista, handling_hamta, klassa, sok, arende_sok,
     arende_skapa, handling_koppla, arende_avsluta,
     begaran_skapa, begaran_foresla, begaran_vantande, begaran_ai_klar,
@@ -389,6 +390,8 @@ def tool_begaran_foresla(begaran_id: int, provning: list) -> dict:
         _audit(conn, "begaran_foresla", args, "AI")
         begaran_foresla(conn, begaran_id, provning, aktor=("AI", "AI"))
         return {"begaran_id": begaran_id}
+    except (BegaranLast, ValueError, LookupError) as e:
+        return {"fel": str(e)}
     finally:
         conn.close()
 

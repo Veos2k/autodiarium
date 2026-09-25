@@ -26,14 +26,15 @@
 <summary>Registrera en ny begäran</summary>
 <p>För en begäran som kommer per telefon, vid besök eller med brev. Kom begäran med e-post eller brev som redan finns i diariet? Öppna den handlingen och välj <strong>Starta begäran</strong> där, så följer brevet med.</p>
 <p>Fråga inte vem personen är eller varför hen vill ha handlingarna (29 kap. 16 c § skollagen).</p>
-<form hx-post="/api/begaran" hx-disabled-elt="button">
+<form hx-post="/api/begaran" hx-disabled-elt="button" data-kraver-inmatning>
     <div class="form-row">
         <label for="ny-begaran-text">Vad begärs?</label>
         <textarea id="ny-begaran-text" name="text" rows="3" required placeholder="Till exempel: protokollen från styrelsens möten i januari"></textarea>
     </div>
     <div class="form-row">
         <label for="ny-begaran-kanal">Hur kom begäran in?</label>
-        <select id="ny-begaran-kanal" name="kanal">
+        <select id="ny-begaran-kanal" name="kanal" required>
+            <option value="" selected disabled>Välj hur den kom in</option>
             <option value="TELEFON">Telefon</option>
             <option value="BESOK">Besök</option>
             <option value="BREV">Brev</option>

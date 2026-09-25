@@ -53,6 +53,7 @@
 {% else %}
     <button type="submit" hx-post="/api/handlingar/{{ handling.id }}?godkann=1">Spara och godkänn</button>
     <button type="submit" class="sekundar">Spara utan att godkänna</button>
+    <a href="/">Fortsätt senare</a> <small>Handlingen står kvar i listan Att granska.</small>
 {% endif %}
 </div>
 </form>

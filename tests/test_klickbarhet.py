@@ -245,7 +245,13 @@ def test_begaran_registreras_beslutas_och_expedieras(env):
     client, db = env
     logga_in(client, "ADMIN")
     html, el = _knapp(client, "/begaran", "/api/begaran")
-    assert htmx_post(client, html, el).status_code == 200
+    from urllib.parse import urlencode
+    data = [("text", "Test av flöde"), ("kanal", "TELEFON"), ("typ", "TF")]
+    r = client.post("/api/begaran", content=urlencode(data),
+                    headers={"HX-Request": "true", "X-CSRF": client.cookies.get("csrf"),
+                             "Content-Type": "application/x-www-form-urlencoded"},
+                    follow_redirects=False)
+    assert r.status_code == 200, r.text
     assert rader(db, "SELECT COUNT(*) FROM begaran WHERE kanal = 'TELEFON'") == 1
     # Beslutsfattaren beslutar en begäran med förslag.
     bid = rader(db, "SELECT MIN(b.id) FROM begaran b WHERE b.status = 'NY' "
@@ -307,8 +313,12 @@ def test_revisor_verifierar_i_webbsidan(env):
 def test_registrator_tar_fram_handlingar_till_ny_begaran(env):
     client, db = env
     logga_in(client, "ADMIN")
-    html, el = _knapp(client, "/begaran", "/api/begaran")
-    r = htmx_post(client, html, el)
+    from urllib.parse import urlencode
+    data = [("text", "Test av flöde"), ("kanal", "TELEFON"), ("typ", "TF")]
+    r = client.post("/api/begaran", content=urlencode(data),
+                    headers={"HX-Request": "true", "X-CSRF": client.cookies.get("csrf"),
+                             "Content-Type": "application/x-www-form-urlencoded"},
+                    follow_redirects=False)
     assert r.status_code == 200
     bid = rader(db, "SELECT MAX(id) FROM begaran")
     assert r.headers.get("HX-Redirect") == f"/begaran/{bid}", "efter registreringen ska registratorn hamna i begäran"
@@ -327,7 +337,7 @@ def test_registrator_tar_fram_handlingar_till_ny_begaran(env):
     html, el = _knapp(client, f"/begaran/{bid}?q=kränkande", "/lagg-till")
     htmx_post(client, html, el)
     sida = BeautifulSoup(client.get(f"/begaran/{bid}").text, "html.parser")
-    assert sida.find("a", href=f"/beslut#b{bid}"), "med handlingar går begäran att pröva"
+    assert sida.find(attrs={"hx-post": f"/api/begaran/{bid}/till-provning"}), "med handlingar kan listan skickas till prövning"
     # Registratorn ber beslutsfattaren ta över, med en kommentar.
     bo = rader(db, "SELECT id FROM anvandare WHERE roll = 'BESLUTSFATTARE' ORDER BY id LIMIT 1")
     form = sida.find("form", attrs={"hx-post": f"/api/begaran/{bid}/kommentar"}, id=False)

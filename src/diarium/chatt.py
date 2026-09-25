@@ -251,10 +251,8 @@ async def svara(conn, user, fraga, historik, sida=None):
             from .guide import sidtext, att_gora
             steg = sidtext(conn, user, sida)
             if steg:
-                messages[0]["content"] += (f"\nGuidens fasta text för sidan (fas {steg['fas_namn']}): {steg['text']}"
+                messages[0]["content"] += (f"\nSidan och steget personen är i (fas {steg['fas_namn']}): {steg['text']}"
                                            f"\nPersonens lista Att göra: {_j([(p['text'], p['url']) for p in att_gora(conn, user)])}")
-    messages[0]["content"] += ("\nDet finns en guide som kommenterar varje sida. Personen startar den genom att skriva "
-                               "”guida mig” och stänger av den med ”sluta guida”. Valet sparas till nästa inloggning.")
     effekt = {"visa": None, "ladda_om": False, "bekrafta": []}
     
     # Historik: högst 20 senaste user/assistant-meddelanden (samtalet sedan inloggningen, från webbläsaren)

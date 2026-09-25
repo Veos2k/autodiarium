@@ -2,7 +2,7 @@
 {% block title %}Så arbetar vi – Diarium{% endblock %}
 {% block heading %}Så arbetar vi{% endblock %}
 {% block content %}
-<p class="ingress">Tre flöden täcker nästan allt arbete i diariet. Varje steg har en färg. Samma färg och samma namn finns på Idag, i Skapa, på Begäran och på Beslut, och i guiden i chatten.</p>
+<p class="ingress">Tre flöden täcker nästan allt arbete i diariet. Varje steg har en färg. Samma färg och samma namn finns på Idag, i Skapa, på Begäran och på Beslut. Efter varje steg kommer du automatiskt till nästa steg. Med <em>Fortsätt senare</em> kommer du tillbaka till Idag, och det som inte är klart står kvar i listan Att göra nu.</p>
 
 <ul class="fasnyckel" aria-label="Färgerna">
 {% for k, namn in faser.items() %}<li><span class="fas fas-{{ k }}">{{ namn }}</span></li>{% endfor %}

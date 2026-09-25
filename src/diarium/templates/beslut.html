@@ -137,10 +137,10 @@
         {% endif %}
         <fieldset>
             <legend>Kontrollera innan du beslutar</legend>
-            <label><input type="checkbox" name="andra_system" value="1"> Jag har sökt i andra system (e-post, lärplattform, papper).</label>
-            {% if b.rutor %}<label><input type="checkbox" name="lagrum_varje_ruta" value="1"> Varje maskning har rätt lagrum.</label>
+            <label><input type="checkbox" name="andra_system" value="1" required> Jag har sökt i andra system (e-post, lärplattform, papper).</label>
+            {% if b.rutor %}<label><input type="checkbox" name="lagrum_varje_ruta" value="1" required> Varje maskning har rätt lagrum.</label>
             {% else %}<input type="hidden" name="lagrum_varje_ruta" value="1">{% endif %}
-            <label><input type="checkbox" name="resten_lamnas_ut" value="1"> {% if b.rutor %}Allt som inte maskas kan lämnas ut.{% else %}Jag har läst handlingarna och prövat om något omfattas av sekretess.{% endif %}</label>
+            <label><input type="checkbox" name="resten_lamnas_ut" value="1" required> {% if b.rutor %}Allt som inte maskas kan lämnas ut.{% else %}Jag har läst handlingarna och prövat om något omfattas av sekretess.{% endif %}</label>
         </fieldset>
         <div class="form-row">
             <label for="motivering{{ b.id }}">Motivering (visas i beslutet)</label>

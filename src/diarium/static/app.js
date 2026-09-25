@@ -116,7 +116,10 @@ document.body.addEventListener('htmx:afterRequest', e => {
             d.dataset.i = logg.children.length;
             logg.append(d);
         }
-        logg.scrollTop = logg.scrollHeight;
+        // Visa början av det senaste svaret (med frågan ovanför), inte slutet. Långa svar läses uppifrån.
+        const svar = logg.lastElementChild, fraga = svar?.previousElementSibling;
+        const topp = fraga && fraga.classList.contains('chatt-fraga') ? fraga : svar;
+        if (topp) logg.scrollTop += topp.getBoundingClientRect().top - logg.getBoundingClientRect().top - 8;
     };
     // Medan AI:n tänker: frågan syns direkt och en rörlig "tänker"-bubbla visar att arbetet pågår.
     let tanker = null, tid = null;
@@ -158,7 +161,7 @@ document.body.addEventListener('htmx:afterRequest', e => {
         if (!fraga) return;
         const hist = las(), fd = new FormData();
         fd.append('fraga', fraga);
-        fd.append('historik', JSON.stringify(hist.filter(t => !t.guide).map(t => ({roll: t.roll, text: t.text}))));
+        fd.append('historik', JSON.stringify(hist.filter(t => !t.fast).map(t => ({roll: t.roll, text: t.text}))));
         fd.append('sida', location.pathname + location.search);
         const m = document.cookie.match(/(?:^|; )csrf=([^;]+)/);
         borja(fraga);
@@ -178,8 +181,6 @@ document.body.addEventListener('htmx:afterRequest', e => {
             form.fraga.value = '';
             klar();
             visa();
-            const nyttLage = tmp.querySelector('[data-guide]')?.dataset.guide;
-            if (nyttLage) { window.guideEfterSvar?.(nyttLage); return; }
             // Chatten visar träffarna i sidans lista, inte i chatten. Chatten öppnas igen på den nya sidan.
             const dit = tmp.querySelector('[data-visa]')?.dataset.visa;
             if (dit && dit.startsWith('/') && !dit.startsWith('//') && dit !== location.pathname + location.search) {
@@ -209,95 +210,6 @@ document.body.addEventListener('htmx:afterRequest', e => {
         svar.replaceWith(p);
         if (t) { t.html = div.innerHTML; skriv(hist); }
     };
-    // Guiden: fasta texter från /api/guide (ingen AI). Hälsar vid inloggningen med listan Att göra, frågar om den
-    // ska guida, och kommenterar sedan varje sida och bockar av det som är gjort. Valet sparas på servern.
-    const G = 'diarium-guide-', GL = G + 'lista-' + (inlogg || 'flik'), GH = G + 'halsad-' + (inlogg || 'flik'),
-          GS = G + 'sida-' + (inlogg || 'flik');
-    try {
-        for (const k of Object.keys(localStorage)) if (k.startsWith(G) && !k.endsWith('-' + (inlogg || 'flik'))) localStorage.removeItem(k);
-    } catch (_) {}
-    const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
-    const fas = (k, namn) => el('span', 'fas fas-' + k, namn);
-    const lagg = (div) => {
-        const hist = las();
-        hist.push({roll: 'assistant', text: div.textContent.trim(), html: div.innerHTML, guide: true});
-        skriv(hist); visa();
-        document.getElementById('chatt').open = true;
-    };
-    const lista = (g, bocka) => {
-        const forsta = (() => { try { return JSON.parse(lager.getItem(GL)) || []; } catch (_) { return []; } })();
-        const nu = new Set(g.att_gora.map(p => p.id)), ol = el('ol', 'guide-lista');
-        if (bocka) for (const p of forsta) if (!nu.has(p.id)) {
-            const li = el('li', 'gjord'); li.append(el('span', 'bock', '✓ '), el('s', '', p.text)); ol.append(li);
-        }
-        for (const p of g.att_gora.slice(0, 6)) {
-            const li = el('li'), a = el('a', '', p.text); a.href = p.url;
-            li.append(fas(p.fas, p.fas_namn), ' ', a); if (p.tid) li.append(' ', el('small', '', '(' + p.tid + ')'));
-            ol.append(li);
-        }
-        return ol;
-    };
-    const sidbubbla = (g) => {
-        const div = el('div'), sida = location.pathname + location.search;
-        if (g.gjort) div.append(el('p', 'guide-gjort', '✓ ' + g.gjort));
-        if (g.sida) { const p = el('p'); p.append(fas(g.sida.fas, g.sida.fas_namn), ' ', g.sida.text); div.append(p); }
-        // På Idag står listan redan på sidan. Visa bara det som är avbockat.
-        if (location.pathname !== '/' && (g.att_gora.length || JSON.parse(lager.getItem(GL) || '[]').length)) { div.append(el('p', '', 'Din lista:')); div.append(lista(g, true)); }
-        div.append(el('p', 'guide-tips', 'Fråga mig om du undrar något. Skriv ”sluta guida” för att stänga av guiden.'));
-        try { lager.setItem(GS, sida); } catch (_) {}
-        lagg(div);
-    };
-    const hamta = async (gjort) => {
-        const q = new URLSearchParams({sida: location.pathname + location.search, gjort: gjort || ''});
-        const r = await fetch('/api/guide?' + q); return r.ok ? r.json() : null;
-    };
-    const guida = async () => {
-        const gjort = sessionStorage.getItem(G + 'gjort'); sessionStorage.removeItem(G + 'gjort');
-        const g = await hamta(gjort);
-        if (!g) return;
-        if (!lager.getItem(GH)) {
-            const div = el('div');
-            div.append(el('p', '', 'Hej ' + g.namn + '! Jag är AI-handläggaren.'));
-            if (g.att_gora.length) { div.append(el('p', '', 'Det här väntar på dig, i ordning:')); div.append(lista(g, false)); }
-            else div.append(el('p', '', 'Inget väntar på dig just nu.'));
-            if (!g.lage) {
-                div.append(el('p', '', 'Ska jag guida dig? Då berättar jag på varje sida vad du kan göra där, och bockar av det du har gjort.'));
-                const val = el('p', 'knapprad guide-val');
-                const ja = el('button', '', 'Ja, guida mig'), nej = el('button', 'sekundar', 'Nej tack');
-                ja.type = nej.type = 'button'; ja.dataset.lage = 'PA'; nej.dataset.lage = 'AV';
-                val.append(ja, nej); div.append(val);
-                div.append(el('p', 'guide-tips', 'Du kan starta eller stänga av guiden när du vill, bara genom att skriva det till mig. Jag minns ditt val till nästa gång.'));
-            } else if (g.lage === 'PA') {
-                div.append(el('p', 'guide-tips', 'Guiden är på. Skriv ”sluta guida” när du vill stänga av den.'));
-            } else {
-                div.append(el('p', 'guide-tips', 'Skriv ”guida mig” om du vill att jag guidar dig. Jag minns ditt val till nästa gång.'));
-            }
-            div.append(el('p', 'guide-tips', 'Du kan alltid ställa en fråga här.'));
-            try { lager.setItem(GL, JSON.stringify(g.att_gora.map(p => ({id: p.id, text: p.text})))); lager.setItem(GH, '1'); } catch (_) {}
-            lagg(div);
-            if (g.lage === 'PA') sidbubbla(g);
-            return;
-        }
-        if (g.lage === 'PA' && (gjort || lager.getItem(GS) !== location.pathname + location.search)) sidbubbla(g);
-    };
-    // Kom ihåg vad personen just gjorde, så att guiden kan säga det på nästa sida.
-    document.body.addEventListener('htmx:afterRequest', e => {
-        const x = e.detail.xhr;
-        if (x && x.status > 0 && x.status < 400) sessionStorage.setItem(G + 'gjort', e.detail.pathInfo?.requestPath || '');
-    });
-    logg.addEventListener('click', async e => {
-        const b = e.target.closest('.guide-val button');
-        if (!b) return;
-        const fd = new FormData(); fd.append('lage', b.dataset.lage);
-        const m = document.cookie.match(/(?:^|; )csrf=([^;]+)/);
-        const r = await fetch('/api/guide', {method: 'POST', body: fd, headers: m ? {'X-CSRF': m[1]} : {}});
-        if (!r.ok) return;
-        const svar = await r.json();
-        spara(b.closest('.guide-val'), svar.text);
-        if (svar.lage === 'PA') { const g = await hamta(''); if (g) sidbubbla(g); }
-    });
-    window.guideEfterSvar = async (lage) => { if (lage === 'PA') { const g = await hamta(''); if (g) sidbubbla(g); } };
-    guida();
     logg.addEventListener('click', e => {
         const nej = e.target.closest('.chatt-nej');
         if (nej) spara(nej.closest('form'), 'Du svarade nej. Inget har ändrats.');
@@ -330,6 +242,22 @@ document.body.addEventListener('htmx:afterRequest', e => {
     });
     form.fraga.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } });
     document.getElementById('chatt-rensa').addEventListener('click', () => { lager.removeItem(LOGG); visa(); });
+    // Hjälp med den här sidan: fast text från servern, ingen AI. Följer inte med som historik till AI:n.
+    document.getElementById('chatt-sidhjalp').addEventListener('click', async () => {
+        const r = await fetch('/api/sidhjalp?' + new URLSearchParams({sida: location.pathname + location.search}));
+        if (!r.ok) return;
+        const s = (await r.json()).sida, div = document.createElement('div'), p = document.createElement('p');
+        const chip = document.createElement('span');
+        chip.className = 'fas fas-' + s.fas; chip.textContent = s.fas_namn;
+        p.append(chip, ' ', s.text);
+        const tips = document.createElement('p');
+        tips.className = 'chatt-tips'; tips.textContent = 'Skriv en fråga om du undrar något mer.';
+        div.append(p, tips);
+        const hist = las();
+        hist.push({roll: 'user', text: 'Hjälp med den här sidan', fast: true});
+        hist.push({roll: 'assistant', text: div.textContent, html: div.innerHTML, fast: true});
+        skriv(hist); visa();
+    });
 })();
 
 // Beslut: rita en egen maskningsruta på en sida. Koordinaterna blir PDF-punkter och fylls i formuläret under sidorna.
@@ -411,4 +339,110 @@ document.body.addEventListener('htmx:afterRequest', e => {
     }
     oppna();
     window.addEventListener("hashchange", oppna);
+})();
+
+// Datumfält i användarens format. Webbläsarens egna datumfält visar formatet efter webbläsarens språk (ofta USA:s),
+// så vi visar ett textfält i valt format och behåller det dolda riktiga fältet med ISO-värdet som skickas till servern.
+// Automatiskt = efter webbläsarens språk och land, och tidszonen när språket inte säger landet.
+(() => {
+    const FORMAT = {
+        ISO: {ex: 'ÅÅÅÅ-MM-DD', delar: ['y', 'm', 'd'], sep: '-'},
+        EU_PUNKT: {ex: 'DD.MM.ÅÅÅÅ', delar: ['d', 'm', 'y'], sep: '.'},
+        EU_SNED: {ex: 'DD/MM/ÅÅÅÅ', delar: ['d', 'm', 'y'], sep: '/'},
+        US: {ex: 'MM/DD/ÅÅÅÅ', delar: ['m', 'd', 'y'], sep: '/'},
+    };
+    const automatiskt = () => {
+        const sprak = (navigator.languages && navigator.languages[0]) || navigator.language || 'sv-SE';
+        const [l, land] = sprak.toLowerCase().split('-');
+        const tz = (Intl.DateTimeFormat().resolvedOptions().timeZone || '');
+        if (['sv', 'lt', 'hu', 'ja', 'zh', 'ko'].includes(l)) return 'ISO';
+        if (l === 'en' && !land) {
+            if (tz === 'Europe/Stockholm') return 'ISO';
+            if (tz.startsWith('Europe/')) return 'EU_SNED';
+            return 'US';
+        }
+        if (l === 'en') return land === 'us' ? 'US' : (land === 'ca' ? 'ISO' : 'EU_SNED');
+        if (['fr', 'es', 'it', 'pt', 'nl', 'el'].includes(l)) return land === 'ca' ? 'ISO' : 'EU_SNED';
+        if (['de', 'fi', 'nb', 'no', 'nn', 'da', 'pl', 'cs', 'sk', 'ru', 'tr', 'et', 'lv', 'uk'].includes(l)) return 'EU_PUNKT';
+        return 'ISO';
+    };
+    const sparat = document.documentElement.dataset.datumformat || 'AUTO';
+    const val = FORMAT[sparat] ? sparat : automatiskt();
+    // Servern använder samma val när formatet är Automatiskt.
+    if (sparat === 'AUTO') document.cookie = 'datumformat_auto=' + val + '; path=/; max-age=31536000; samesite=strict';
+    const f = FORMAT[val];
+    const tva = n => String(n).padStart(2, '0');
+    const visa = (iso, tid) => {
+        const m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/.exec(iso || '');
+        if (!m) return '';
+        const v = {y: m[1], m: m[2], d: m[3]};
+        return f.delar.map(k => v[k]).join(f.sep) + (tid && m[4] ? ' ' + m[4] + ':' + m[5] : '');
+    };
+    const tolka = (text, tid) => {
+        const t = text.trim();
+        if (!t) return '';
+        const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2})[:.](\d{2}))?$/.exec(t);
+        let y, mo, d, h, mi;
+        if (iso) [, y, mo, d, h, mi] = iso;
+        else {
+            const m = /^(\d{1,4})\D(\d{1,2})\D(\d{1,4})(?:[ ,T]+(\d{1,2})[:.](\d{2}))?$/.exec(t);
+            if (!m) return null;
+            const v = {};
+            f.delar.forEach((k, i) => { v[k] = m[i + 1]; });
+            [y, mo, d, h, mi] = [v.y, v.m, v.d, m[4], m[5]];
+        }
+        if (String(y).length === 2) y = '20' + y;
+        if (String(y).length !== 4) return null;
+        const dt = new Date(+y, +mo - 1, +d);
+        if (dt.getFullYear() !== +y || dt.getMonth() !== +mo - 1 || dt.getDate() !== +d) return null;
+        let ut = y + '-' + tva(mo) + '-' + tva(d);
+        if (tid) {
+            if (h === undefined) { h = '12'; mi = '00'; }
+            if (+h > 23 || +mi > 59) return null;
+            ut += 'T' + tva(h) + ':' + tva(mi);
+        }
+        return ut;
+    };
+    const bygg = (nat) => {
+        if (nat.dataset.datumKlar) return;
+        nat.dataset.datumKlar = '1';
+        const tid = nat.type === 'datetime-local';
+        const text = document.createElement('input');
+        text.type = 'text';
+        text.inputMode = 'numeric';
+        text.autocomplete = 'off';
+        text.className = 'datum-text';
+        text.placeholder = f.ex + (tid ? ' tt:mm' : '');
+        text.title = 'Skriv datumet som ' + f.ex + (tid ? ' och tiden som tt:mm' : '') + ', eller välj i kalendern.';
+        if (nat.id) { text.id = nat.id; nat.id = nat.id + '-iso'; }
+        if (nat.required) { text.required = true; nat.required = false; }
+        text.value = visa(nat.value, tid);
+        const knapp = document.createElement('button');
+        knapp.type = 'button';
+        knapp.className = 'sekundar datum-kalender';
+        knapp.textContent = '📅';
+        knapp.setAttribute('aria-label', 'Välj datum i kalendern');
+        const ram = document.createElement('span');
+        ram.className = 'datum-ram';
+        nat.replaceWith(ram);
+        nat.classList.add('datum-dold');
+        nat.tabIndex = -1;
+        nat.setAttribute('aria-hidden', 'true');
+        ram.append(text, knapp, nat);
+        const kontrollera = () => {
+            const iso = tolka(text.value, tid);
+            if (iso === null) { text.setCustomValidity('Skriv datumet som ' + f.ex + (tid ? ' tt:mm' : '') + '.'); return; }
+            if (iso && nat.min && iso < nat.min) { text.setCustomValidity('Datumet är för tidigt.'); return; }
+            if (iso && nat.max && iso.slice(0, nat.max.length) > nat.max) { text.setCustomValidity('Datumet får inte vara i framtiden.'); return; }
+            text.setCustomValidity('');
+            nat.value = iso;
+        };
+        text.addEventListener('input', kontrollera);
+        text.addEventListener('blur', () => { kontrollera(); if (!text.validationMessage && nat.value) text.value = visa(nat.value, tid); });
+        nat.addEventListener('change', () => { text.value = visa(nat.value, tid); text.setCustomValidity(''); nat.dispatchEvent(new Event('input', {bubbles: true})); });
+        knapp.addEventListener('click', () => { try { nat.showPicker(); } catch (_) { nat.focus(); } });
+    };
+    const alla = (rot) => rot.querySelectorAll('input[type=date], input[type=datetime-local]').forEach(bygg);
+    alla(document);
+    document.body.addEventListener('htmx:afterSettle', e => alla(e.target));
 })();

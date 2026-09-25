@@ -20,11 +20,50 @@
 {% block content %}
 <p><a href="/begaran">← Alla begäran</a></p>
 
+{% set steg_nu = {"samla": 2, "prova": 3, "skicka": 4, "klar": 5}.get(b.nu, b.steg) %}
 <ol class="steg" aria-label="Var begäran är i processen">
 {% for nr, namn in [(1, "Ta emot"), (2, "Samla handlingar"), (3, "Pröva och besluta"), (4, "Skicka")] %}
-    <li class="{% if nr < b.steg %}klar{% elif nr == b.steg %}aktiv{% endif %}"{% if nr == b.steg %} aria-current="step"{% endif %}>{{ namn }}</li>
+    <li class="{% if nr < steg_nu %}klar{% elif nr == steg_nu %}aktiv{% endif %}"{% if nr == steg_nu %} aria-current="step"{% endif %}>{{ namn }}{% if nr < steg_nu %}<span class="visually-hidden"> (klart)</span>{% endif %}</li>
 {% endfor %}
 </ol>
+
+<section class="kort nu fas-{{ b.nu }}" id="nu" data-steg="{{ b.nu }}">
+<h2>Nästa steg</h2>
+{% if b.nu == "klar" %}
+<p>Begäran är klar. Den expedierades {{ b.expedierad_at | datum }}.</p>
+{% elif b.nu == "skicka" %}
+<p>Skicka beslutet och handlingarna till personen, eller boka en tid för läsning på plats. Använd svarsmallarna.
+Markera sedan begäran som expedierad.</p>
+{% for x in beslut %}{% if x.beslutsfattare == user.id|string %}<p><a class="knapp sekundar" href="/api/beslut/{{ x.id }}/paket">Hämta beslut och handlingar att skicka (zip)</a></p>{% endif %}{% endfor %}
+{% if user.roll in ("ADMIN", "BESLUTSFATTARE") %}
+<button type="button" hx-post="/api/begaran/{{ b.id }}/expediera" hx-disabled-elt="this"
+        hx-confirm="Har du skickat handlingarna eller bokat tid för läsning på plats?">Markera som expedierad</button>
+{% endif %}
+{% elif b.nu == "prova" and kan_besluta_jag %}
+<p>Listan har {{ valda | length }} handlingar. Pröva dem och fatta beslut.</p>
+<a class="knapp" href="/beslut#b{{ b.id }}">Pröva nu</a>
+{% elif b.nu == "prova" %}
+<p>Begäran väntar på beslut av {{ b.tilldelad_namn }}. Du behöver inte göra något nu.</p>
+{% elif b.nu == "samla" and not valda %}
+<p>Lägg till de handlingar som begärs. Sök nedan, eller vänta på AI-stödets förslag. Finns inga handlingar?
+Skriv det i en kommentar och svara personen med svarsmallen.</p>
+{% elif b.nu == "samla" %}
+<p>Är listan klar? Välj vem som ska pröva begäran. Hen får den i sin lista Att göra.</p>
+<form hx-post="/api/begaran/{{ b.id }}/till-provning" hx-disabled-elt="button" data-kraver-inmatning>
+    <label for="nu-beslutsfattare">Vem ska pröva?</label>
+    <select id="nu-beslutsfattare" name="beslutsfattare" required>
+        <option value="" selected disabled>Välj</option>
+        {% for bf in beslutsfattare %}
+        <option value="{{ bf.id }}">{{ bf.namn }}</option>
+        {% endfor %}
+    </select>
+    <button type="submit">Listan är klar – skicka till prövning</button>
+</form>
+{% endif %}
+{% if b.nu != "klar" %}
+<p><a href="/">Fortsätt senare</a> <small>Begäran står kvar i din lista Att göra nu på Idag.</small></p>
+{% endif %}
+</section>
 
 <dl class="uppgifter">
     <dt>Typ</dt><dd>{{ b.typ }}</dd>
@@ -109,8 +148,10 @@
 <h2>Handlingar i begäran ({{ valda | length }})</h2>
 {% if b.kod == "NY" and b.ai_fel %}
 <p class="notis" role="status">AI-stödet kunde inte ta fram förslag den här gången. Sök själv nedan.</p>
-{% elif b.kod == "NY" and not b.ai_forslag_at %}
+{% elif b.kod == "NY" and not b.ai_forslag_at and ai_aktiv %}
 <p class="notis" role="status">AI-stödet letar efter handlingar som hör till begäran. Förslagen visas här när det är klart. Du kan börja söka själv under tiden.</p>
+{% elif b.kod == "NY" and not b.ai_forslag_at and not ai_aktiv %}
+<p class="notis" role="status">AI-stödet har inte gett några förslag. Sök själv nedan.</p>
 {% elif b.ai_sokord %}
 <p><small>AI-stödet sökte på: {% for s in b.ai_sokord %}{% if kan_samla %}<a href="/begaran/{{ b.id }}?q={{ s | urlencode }}#sok">{{ s }}</a>{% else %}{{ s }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}. Kontrollera förslagen. Ta bort det som inte hör hit.</small></p>
 {% endif %}
@@ -203,19 +244,6 @@
 
 
 
-{% if b.kod == "NY" %}
-<section class="kort" id="nasta">
-<h2>Pröva och besluta</h2>
-{% if valda %}
-<p>När listan är klar prövar du begäran i Beslut. Alla som arbetar med begäran ser den där.
-{% if not user.kan_besluta %}Handlingar med sekretessmarkering, maskning och avslag prövas av någon som får besluta om det. Tilldela begäran till hen nedan.{% endif %}</p>
-<p><a class="knapp" href="/beslut#b{{ b.id }}">Pröva och besluta</a></p>
-{% else %}
-<p>Lägg till minst en handling först. Finns inga handlingar? Skriv det i en kommentar och svara personen med svarsmallen.</p>
-{% endif %}
-</section>
-{% endif %}
-
 <section class="kort" id="kommentarer">
 <h2>Kommentarer</h2>
 {% for k in kommentarer %}
@@ -248,11 +276,7 @@
 <section class="kort" id="beslut">
 <h2>Beslut</h2>
 <ul class="lista">{% for x in beslut %}<li>{{ x.typ_text }} {{ x.beslutat_at | datum }}{% if x.beslutsfattare == user.id|string %} – <a href="/api/beslut/{{ x.id }}/paket">hämta beslut och handlingar (zip)</a>{% endif %}</li>{% endfor %}</ul>
-{% if b.kod == "BESLUTAD" and user.roll in ("ADMIN", "BESLUTSFATTARE") %}
-<p>Skicka handlingarna eller boka tid för läsning på plats. Använd svarsmallarna. Markera sedan begäran som expedierad.</p>
-<button type="button" hx-post="/api/begaran/{{ b.id }}/expediera" hx-disabled-elt="this"
-        hx-confirm="Har du skickat handlingarna eller bokat tid för läsning på plats?">Markera som expedierad</button>
-{% elif b.kod == "EXPEDIERAD" %}
+{% if b.kod == "EXPEDIERAD" %}
 <p>Expedierad {{ b.expedierad_at | datum }}.</p>
 {% endif %}
 </section>
