@@ -48,7 +48,8 @@
 <div id="resultat">
     <div class="resultathuvud">
         <h2>{% if q or filter_aktiva %}{{ res.antal }} {{ "träff" if res.antal == 1 else "träffar" }}{% else %}Alla handlingar ({{ res.antal }}){% endif %}</h2>
-        {% if res.antal %}<a href="{{ csv }}">Ladda ner listan (CSV)</a>{% endif %}
+        {% if res.antal %}<span class="knapprad"><a href="{{ csv }}">Ladda ner listan (CSV)</a>{% if user.roll == "ADMIN" %}
+        <a href="{{ utdrag }}" title="Dolda uppgifter ersätts med [sekretess]. Handlingar som inte är allmänna och interna kolumner tas bort.">Diarieutdrag för allmänheten (CSV)</a>{% endif %}</span>{% endif %}
     </div>
     {% if res.rader %}
     <div class="tabellrull">

@@ -53,7 +53,8 @@ Sidan **Sök** hittar handlingar på nästan allt: ord i beskrivningen eller i s
 - **Snabbval** ger vanliga listor med ett klick, till exempel **Att granska** och **Sekretessmarkerade**.
 - **Filter** begränsar på datum, riktning, granskning, process, sekretess, kanal, ärende och taggar.
 - Klicka på en kolumnrubrik för att sortera. Klicka igen för att vända ordningen.
-- **Ladda ner listan (CSV)** ger samma träffar som en fil för Excel. Nedladdningen loggas.
+- **Ladda ner listan (CSV)** ger samma träffar som en fil för Excel. Nedladdningen loggas. Filen är för internt bruk. Den visar också uppgifter som är dolda i diariet.
+- **Diarieutdrag för allmänheten (CSV)** använder du när någon begär att få se diariet, till exempel alla handlingar i mars. Filtrera fram rätt period först. I utdraget står det [sekretess] i stället för dolda uppgifter. Handlingar som inte är allmänna och interna kolumner som taggar är borttagna. Läs igenom filen innan du skickar den. Sök inte fram utdraget med ett namn eller en annan uppgift som är dold. Då kan själva urvalet avslöja uppgiften.
 - Adressen till sidan sparar sökningen, så att du kan spara den som bokmärke.
 
 E-post visas läsbart, med avkodade tecken. Originalfilen sparas alltid oförändrad och kan laddas ner från samma sida.

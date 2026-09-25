@@ -181,6 +181,12 @@ def kort_adress(v):
 
 
 jinja_env.filters["kort_adress"] = kort_adress
+
+
+def bara_namn(v):
+    """"Namn <adress>" blir bara namnet, som ren text (för filer). Utan namn: värdet som det är."""
+    m = re.fullmatch(r'\s*"?(.*?)"?\s*<([^<>\s]+@[^<>\s]+)>\s*', v or "")
+    return m.group(1).strip() if m and m.group(1).strip() else (v or "")
 jinja_env.globals["FACETT_NAMN"] = FACETT_NAMN
 
 
@@ -439,6 +445,7 @@ def register_ui_routes(app):
             "processer": [{"kod": k, "namn": v["namn"]} for k, v in IHP.items()], "lagrum": LAGRUM,
             "koder": KODER, "sortlank": sortlank, "lank": lank, "snabb": snabb, "filter_aktiva": filter_aktiva,
             "csv": "/sok.csv?" + urlencode([(k, v) for k, v in bas]),
+            "utdrag": "/diarieutdrag.csv?" + urlencode([(k, v) for k, v in bas]),
             "kanaler": ["INTAKE", "MEJL", "BREV", "SKANNER", "UPLOAD", "TELEFON", "BESOK"],
         })
         return Response(html, media_type="text/html")
@@ -475,6 +482,41 @@ def register_ui_routes(app):
         # BOM så att Excel läser å, ä och ö rätt.
         return Response("\ufeff" + ut.getvalue(), media_type="text/csv; charset=utf-8",
                         headers={"Content-Disposition": 'attachment; filename="sokresultat.csv"'})
+
+    @app.get("/diarieutdrag.csv")
+    async def diarieutdrag_csv(request: Request):
+        """Utdrag ur diariet för allmänheten (5 kap. 2 § OSL): samma sökning som sidan, men uppgifter
+        som är dolda i diariet ersätts med [sekretess], handlingar som inte är allmänna tas bort och
+        interna kolumner (taggar, granskning, process) följer inte med. Exporten loggas."""
+        user = require_user(request)
+        if user["roll"] != "ADMIN":
+            raise HTTPException(403, "Bara registratorn tar fram diarieutdrag.")
+        import csv
+        import io
+        from .soklista import sok_lista, csv_cell
+        from .db import logg
+        p = _sok_params(request)
+        conn = get_db()
+        try:
+            res = sok_lista(conn, p, per_sida=10000)
+            rader = [r for r in res["rader"] if r["allman_status"] != "EJ_ALLMAN"]
+            with conn:
+                logg(conn, "ANVANDARE", "EXPORT", "handling", None, kanal="diarieutdrag.csv", aktor_id=str(user["id"]),
+                     efter=json.dumps({"antal": len(rader), "filter": {k: v for k, v in p.items() if v}}, ensure_ascii=False))
+        finally:
+            conn.close()
+        ut = io.StringIO()
+        w = csv.writer(ut, delimiter=";")
+        w.writerow(["Nr", "Ärende", "Datum", "Riktning", "Avsändare", "Mottagare", "Beskrivning"])
+        for r in rader:
+            dolt = lambda falt, v: "[sekretess]" if falt in r["dolda"] else v  # noqa: E731
+            w.writerow([csv_cell(x) for x in [
+                r["id"], r["arende_nr"] or "", datum_filter(r["datum"]).split(" ")[0],
+                KODER.get(r["riktning"], r["riktning"] or ""),
+                dolt("avsandare", bara_namn(r["avsandare"])), dolt("mottagare", bara_namn(r["mottagare"])),
+                dolt("beskrivning", r["beskrivning"] or "")]])
+        return Response("\ufeff" + ut.getvalue(), media_type="text/csv; charset=utf-8",
+                        headers={"Content-Disposition": 'attachment; filename="diarieutdrag.csv"'})
 
     @app.get("/arenden/{id}")
     async def arende_page(request: Request, id: int):
