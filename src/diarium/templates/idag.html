@@ -2,6 +2,21 @@
 {% block title %}Idag - Diarium{% endblock %}
 {% block heading %}Idag{% endblock %}
 {% block content %}
+<section class="kort" id="att-gora" aria-labelledby="att-gora-rubrik">
+<h2 id="att-gora-rubrik">Att göra nu</h2>
+{% if att_gora %}
+<ol class="att-gora">
+{% for p in att_gora %}
+    <li class="fas-ram fas-{{ p.fas }}"><span class="fas fas-{{ p.fas }}">{{ p.fas_namn }}</span>
+        <a href="{{ p.url }}">{{ p.text }}</a>{% if p.tid %} <span class="bricka {{ {'Försenad': 'fel', 'Snart': 'varning', 'I tid': 'ok'}[p.tid] }}">{{ p.tid }}</span>{% endif %}</li>
+{% endfor %}
+</ol>
+{% else %}
+<p>Inget väntar på dig just nu.</p>
+{% endif %}
+<p class="knapprad"><small>Färgerna visar var i arbetet något är. Läs mer i <a href="/sa-arbetar-vi">Så arbetar vi</a>.</small>
+{% if user.roll == "ADMIN" %}<a class="knapp sekundar" href="/skapa">Skapa: lägg in nya handlingar</a>{% endif %}</p>
+</section>
 {% if sedan_sist %}
 <section class="kort" id="sedan-sist" aria-labelledby="sedan-sist-rubrik">
 <h2 id="sedan-sist-rubrik">Sedan sist</h2>
@@ -44,7 +59,7 @@
 {% endif %}
 
 {% if rattelser %}
-<h2>Rättelser att godkänna</h2>
+<h2 id="rattelser">Rättelser att godkänna</h2>
 <ul class="lista">
 {% for r in rattelser %}
     <li><a href="/handlingar/{{ r.handling_id }}#rattelser">{{ r.beskrivning or ("Handling " ~ r.handling_id) }}</a>:
@@ -54,7 +69,7 @@
 {% endif %}
 
 {% if taggforslag and user.roll == "ADMIN" %}
-<h2>Nya taggar att godkänna</h2>
+<h2 id="taggar">Nya taggar att godkänna</h2>
 <p>Godkänn bara allmänna ord som inte pekar ut en person. Liknar förslaget en tagg som redan finns: avslå det.</p>
 <table id="taggforslag">
     <thead><tr><th scope="col">Tagg</th><th scope="col">Grupp</th><th scope="col">AI:ns motivering</th><th scope="col">Åtgärd</th></tr></thead>
@@ -74,57 +89,4 @@
 </table>
 {% endif %}
 
-<h2 id="begaran-rubrik">Begäran om handlingar</h2>
-<p><a href="/begaran">Alla begäran</a>{% if user.roll == "ADMIN" %} · <a href="/begaran#ny">Registrera en ny begäran</a>{% endif %}</p>
-{% if begaraner %}
-<table id="begaran" aria-labelledby="begaran-rubrik">
-    <thead>
-        <tr>
-            <th scope="col">Ärende</th>
-            <th scope="col">Vad som begärs</th>
-            <th scope="col">Mottagen</th>
-            <th scope="col">Tidsmål</th>
-            <th scope="col">Status</th>
-            <th scope="col">Nästa steg</th>
-        </tr>
-    </thead>
-    <tbody>
-    {% for b in begaraner %}
-    <tr class="{{ b.tidsmal_klass }}">
-        <td class="nowrap"><a href="/begaran/{{ b.id }}">{{ b.arende_nr or ("Begäran " ~ b.id) }}</a><br><small>{{ b.typ }}</small></td>
-        <td>{{ (b.begaran_text or "")[:140] }}{% if (b.begaran_text or "")|length > 140 %} …{% endif %}</td>
-        <td class="nowrap">{{ b.mottagen_at | datum }}<br><small>{{ b.kanal_text }}</small></td>
-        <td class="nowrap">{{ b.tidsmal_at | datum }}<br><span class="status">{{ b.tidsmal_text }}</span></td>
-        <td>{{ b.status }}</td>
-        <td>
-        {% if b.kod == "BESLUTAD" and user.roll in ("ADMIN", "BESLUTSFATTARE") %}
-            <button type="button" hx-post="/api/begaran/{{ b.id }}/expediera" hx-disabled-elt="this"
-                    hx-confirm="Har du skickat handlingarna eller bokat tid för läsning på plats?">Markera som expedierad</button>
-        {% elif b.kod == "NY" %}
-            <a href="/begaran/{{ b.id }}">Samla och pröva</a>
-        {% endif %}
-        </td>
-    </tr>
-    {% endfor %}
-    </tbody>
-</table>
-{% else %}
-<p>Inga öppna begäran. <a href="/begaran">Registrera en ny begäran</a>.</p>
-{% endif %}
-
-{% if user.roll == "ADMIN" %}
-<div class="tvakol">
-<section class="kort">
-<h2>Ladda upp handling</h2>
-<p>För handlingar som inte kommer via arkiv@ eller skannern, till exempel via USB. Filen sparas oförändrad.</p>
-<form hx-post="/api/upload" hx-encoding="multipart/form-data" hx-disabled-elt="button">
-    <div class="form-row">
-        <label for="uppladdning-fil">Fil (PDF, e-post eller bild)</label>
-        <input type="file" id="uppladdning-fil" name="file" required>
-    </div>
-    <button type="submit">Ladda upp</button>
-</form>
-</section>
-</div>
-{% endif %}
 {% endblock %}

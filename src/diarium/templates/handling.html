@@ -103,7 +103,7 @@
 <ul class="lista">{% for b in begaranden %}<li><a href="/begaran/{{ b.id }}">{{ b.arende_nr or ("Begäran " ~ b.id) }}</a>: {% if b.ar_kalla %}den här handlingen är själva begäran{% else %}handlingen är med bland de begärda{% endif %}. <small>{{ begaran_status.get(b.status, b.status) }}</small></li>{% endfor %}</ul>
 {% endif %}
 {% if user.roll == "ADMIN" and not handling.gallrad_at %}
-<details class="starta-begaran">
+<details class="starta-begaran" id="starta-begaran">
 <summary>Starta begäran från den här handlingen</summary>
 <p><small>Använd det här om handlingen är en begäran om allmän handling eller ett registerutdrag, och AI:n inte har sett det. Handlingen visas i sin helhet på begäransidan.</small></p>
 <form hx-post="/api/begaran" hx-disabled-elt="button">
@@ -132,7 +132,11 @@
 <h3>Filer</h3>
 <ul>
 {% for file in files %}
+    {% if file.roll == "OCR" %}
+    <li><a href="/filer/{{ file.id }}" target="_blank" rel="noopener">Text som AI-stödet har läst ur bilden</a> <small>(maskinläst, kan innehålla fel. Filen ovan är originalet.)</small></li>
+    {% else %}
     <li><a href="/filer/{{ file.id }}" target="_blank" rel="noopener">{{ file.filename }}</a> <small>(öppnas i en ny flik)</small></li>
+    {% endif %}
 {% else %}
     <li>Inga filer.</li>
 {% endfor %}

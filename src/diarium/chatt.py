@@ -248,6 +248,13 @@ async def svara(conn, user, fraga, historik, sida=None):
                 messages[0]["content"] += f"\nRättelseförslag som väntar: {json.dumps(rf, ensure_ascii=False)}"
         if roll in ("ADMIN", "BESLUTSFATTARE"):
             messages[0]["content"] += sidans_sammanhang(conn, sida)
+            from .guide import sidtext, att_gora
+            steg = sidtext(conn, user, sida)
+            if steg:
+                messages[0]["content"] += (f"\nGuidens fasta text för sidan (fas {steg['fas_namn']}): {steg['text']}"
+                                           f"\nPersonens lista Att göra: {_j([(p['text'], p['url']) for p in att_gora(conn, user)])}")
+    messages[0]["content"] += ("\nDet finns en guide som kommenterar varje sida. Personen startar den genom att skriva "
+                               "”guida mig” och stänger av den med ”sluta guida”. Valet sparas till nästa inloggning.")
     effekt = {"visa": None, "ladda_om": False, "bekrafta": []}
     
     # Historik: högst 20 senaste user/assistant-meddelanden (samtalet sedan inloggningen, från webbläsaren)
@@ -620,9 +627,17 @@ def sidans_sammanhang(conn, sida):
         if b:
             d = {k: b[k] for k in b.keys() if k not in ("tilldelad_id", "arende_id")}
             d["ansvarig"] = namn.get(str(b["tilldelad_id"])) or "ingen"
-            d["handlingar"] = [dict(r) for r in conn.execute(
-                "SELECT bh.handling_id, h.beskrivning, bh.status, bh.lagrum, bh.kalla AS foreslagen_av, bh.skal, bh.motivering "
-                "FROM begaran_handling bh JOIN handling h ON h.id = bh.handling_id WHERE bh.begaran_id = ?", (bid,))]
+            d["handlingar"] = []
+            for r in conn.execute(
+                    "SELECT bh.handling_id, h.beskrivning, bh.status AS provning, bh.lagrum, bh.kalla, bh.tillagd_av, "
+                    "bh.skal, bh.motivering FROM begaran_handling bh JOIN handling h ON h.id = bh.handling_id "
+                    "WHERE bh.begaran_id = ?", (bid,)):
+                r = dict(r)
+                # Vem hittade handlingen? AI-stödet föreslår; en människa lägger till. Blanda inte ihop dem.
+                kalla, av = r.pop("kalla"), r.pop("tillagd_av")
+                r["hittad_av"] = ("AI-stödet (förslag som en människa ska kontrollera)" if kalla == "AI"
+                                  else namn.get(str(av)) or "en användare")
+                d["handlingar"].append(r)
             d["kommentarer"] = [{"nar": r["skapad_at"], "vem": namn.get(str(r["anvandare_id"]), "okänd"), "text": r["text"],
                                  "tilldelade": namn.get(str(r["tilldelad_id"])) if r["tilldelad_id"] else None}
                                 for r in conn.execute("SELECT * FROM (SELECT * FROM begaran_kommentar WHERE begaran_id = ? "
@@ -630,7 +645,8 @@ def sidans_sammanhang(conn, sida):
             d["beslut"] = [dict(r) for r in conn.execute(
                 "SELECT typ, omfattning, lagrum, motivering, beslutsfattare, beslutat_at FROM beslut WHERE arende_id = ? "
                 "ORDER BY id", (b["arende_id"],))] if b["arende_id"] else []
-            ut += (f"\nUppgifter om begäran (inte vad som begärs, och aldrig vem som begär): {_j(d)}. "
+            ut += (f"\nUppgifter om begäran (inte vad som begärs, och aldrig vem som begär). Fältet hittad_av säger vem "
+                   f"som hittade varje handling. En kommentar om att någon har letat betyder inte att hen hittade handlingen: {_j(d)}. "
                    f"Pröva och besluta görs på sidan /beslut#b{bid}.")
     m = re.fullmatch(r"/arenden/(\d+)", vag)
     if m:

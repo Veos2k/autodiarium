@@ -1,0 +1,185 @@
+"""Gate (senior): Skapa. Många filer på en gång, alla filtyper sparas, dubletter, upprättade handlingar,
+tjänsteanteckningar och att ordna handlingarna i ett ärende. Som webbläsaren: cookie, X-CSRF och inga omdirigeringar.
+Ändra inte den här filen. Gör koden rätt i stället.
+"""
+import sqlite3
+
+import pymupdf as fitz
+from bs4 import BeautifulSoup
+
+from test_ui_flows import env, logga_in  # noqa: F401
+
+
+def _h(client):
+    return {"HX-Request": "true", "X-CSRF": client.cookies.get("csrf")}
+
+
+def _pdf(text):
+    d = fitz.open()
+    d.new_page().insert_text((72, 72), text)
+    return d.tobytes()
+
+
+def _db(db):
+    c = sqlite3.connect(db)
+    c.row_factory = sqlite3.Row
+    return c
+
+
+def _ladda(client, filer, **falt):
+    data = {"riktning": "INKOMMEN", "kanal": "BREV", **falt}
+    return client.post("/api/skapa/filer", data=data, files=[("filer", f) for f in filer], headers=_h(client),
+                       follow_redirects=False)
+
+
+def test_skapa_bara_for_registratorn(env):
+    # Registratorn registrerar. Beslutsfattaren beslutar, och revisorn granskar i efterhand.
+    client, _ = env
+    logga_in(client, "ADMIN")
+    soup = BeautifulSoup(client.get("/", follow_redirects=False).text, "html.parser")
+    assert soup.select_one('nav a[href="/skapa"]')
+    sida = client.get("/skapa", follow_redirects=False)
+    assert sida.status_code == 200 and "Dra filerna hit" in sida.text
+    for roll in ("BESLUTSFATTARE", "REVISOR"):
+        client.cookies.clear()
+        logga_in(client, roll)
+        assert not BeautifulSoup(client.get("/", follow_redirects=False).text, "html.parser").select_one('nav a[href="/skapa"]')
+        assert client.get("/skapa", follow_redirects=False).status_code == 403
+        assert _ladda(client, [("a.txt", b"hej", "text/plain")]).status_code == 403
+
+
+def test_manga_filer_pa_en_gang_och_alla_sparas(env):
+    client, db = env
+    logga_in(client, "ADMIN")
+    r = _ladda(client, [("brev.pdf", _pdf("Klagomål på skolskjutsen"), "application/pdf"),
+                        ("anteckning.txt", "Mamma ringde om rastvakt".encode(), "text/plain"),
+                        ("program.exe", b"MZ\x90\x00binary", "application/octet-stream")], datum="2026-01-15")
+    assert r.status_code == 200, r.text
+    nya = r.json()["nya"]
+    assert len(nya) == 3
+    assert r.headers["HX-Redirect"].startswith("/skapa?nya=" + ",".join(map(str, nya)))
+    c = _db(db)
+    for hid in nya:
+        h = c.execute("SELECT riktning, kanal, inkom_at FROM handling WHERE id = ?", (hid,)).fetchone()
+        assert (h["riktning"], h["kanal"]) == ("INKOMMEN", "BREV") and h["inkom_at"].startswith("2026-01-15")
+    assert c.execute("SELECT rowid FROM fts_handling WHERE fts_handling MATCH 'skolskjutsen'").fetchone()[0] == nya[0]
+    # Steg 2: sidan visar vad som kom in, och säger ärligt när texten inte går att söka i.
+    soup = BeautifulSoup(client.get(r.headers["HX-Redirect"], follow_redirects=False).text, "html.parser")
+    rader = soup.select("#nya-handlingar tbody tr")
+    assert len(rader) == 3
+    exe = [tr for tr in rader if "program.exe" in tr.get_text()][0]
+    assert "Inte sökbar" in exe.get_text()
+    pdf = [tr for tr in rader if "brev.pdf" in tr.get_text()][0]
+    assert "Sökbar" in pdf.get_text() and "Inte sökbar" not in pdf.get_text()
+    assert soup.select_one('form[hx-post="/api/skapa/ordna"]')
+
+
+def test_samma_fil_tva_ganger_blir_en_handling(env):
+    client, db = env
+    logga_in(client, "ADMIN")
+    fil = ("protokoll.txt", "Protokoll elevrådet".encode(), "text/plain")
+    forsta = _ladda(client, [fil]).json()["nya"][0]
+    r = _ladda(client, [fil, ("annan.txt", b"Annat innehall", "text/plain")])
+    assert r.status_code == 200
+    assert r.json()["fanns"] == [forsta] and len(r.json()["nya"]) == 1
+    soup = BeautifulSoup(client.get(r.headers["HX-Redirect"], follow_redirects=False).text, "html.parser")
+    assert soup.find("a", href=f"/handlingar/{forsta}") and "fanns redan" in soup.get_text()
+
+
+def test_upprattad_handling(env):
+    client, db = env
+    logga_in(client, "ADMIN")
+    r = _ladda(client, [("kvalitetsrapport.txt", b"Kvalitetsrapport 2027", "text/plain")], riktning="UPPRATTAD",
+               datum="2026-02-01")
+    hid = r.json()["nya"][0]
+    h = _db(db).execute("SELECT riktning, upprattad_at, inkom_at, kanal FROM handling WHERE id = ?", (hid,)).fetchone()
+    assert h["riktning"] == "UPPRATTAD" and h["upprattad_at"].startswith("2026-02-01") and not h["inkom_at"]
+    assert h["kanal"] == "EGEN"
+
+
+def test_felaktiga_val_stoppas(env):
+    client, _ = env
+    logga_in(client, "ADMIN")
+    fil = [("a.txt", b"hej hej", "text/plain")]
+    assert _ladda(client, fil, riktning="").status_code == 400
+    assert _ladda(client, fil, kanal="FAX").status_code == 400
+    assert _ladda(client, fil, datum="2999-01-01").status_code == 400
+    assert _ladda(client, fil, datum="15/1").status_code == 400
+    assert _ladda(client, []).status_code == 400
+    assert _ladda(client, [("tom.txt", b"", "text/plain")]).status_code == 400
+
+
+def test_tjansteanteckning_blir_upprattad_och_sokbar(env):
+    client, db = env
+    logga_in(client, "ADMIN")
+    aid = _db(db).execute("SELECT MIN(id) FROM arende WHERE status != 'AVSLUTAD'").fetchone()[0]
+    r = client.post("/api/skapa/anteckning", data={
+        "typ": "TELEFON", "rubrik": "Samtal med vårdnadshavare om skolskjuts", "datum": "2026-03-02",
+        "med_vem": "vårdnadshavare", "text": "Bussen kommer för sent varje måndag.", "arende_id": str(aid)},
+        headers=_h(client), follow_redirects=False)
+    assert r.status_code == 200, r.text
+    hid = r.json()["handling_id"]
+    c = _db(db)
+    h = c.execute("SELECT riktning, beskrivning, arende_id, upprattad_at FROM handling WHERE id = ?", (hid,)).fetchone()
+    assert h["riktning"] == "UPPRATTAD" and h["arende_id"] == aid and h["upprattad_at"].startswith("2026-03-02")
+    assert h["beskrivning"] == "Samtal med vårdnadshavare om skolskjuts"
+    assert c.execute("SELECT rowid FROM fts_handling WHERE fts_handling MATCH 'måndag'").fetchone()[0] == hid
+    text = " ".join(c.execute("SELECT extraherad_text FROM fil WHERE handling_id = ?", (hid,)).fetchone()[0].split())
+    assert "Bussen kommer för sent" in text and "Rita" in text  # vem som antecknade
+    # Rubriken får inte avslöja personnummer.
+    r = client.post("/api/skapa/anteckning", data={"typ": "TELEFON", "rubrik": "Samtal 20150101-1234", "text": "x"},
+                    headers=_h(client), follow_redirects=False)
+    assert r.status_code == 400 and "personnummer" in r.json()["detail"]
+
+
+def test_ordna_i_nytt_och_befintligt_arende(env):
+    client, db = env
+    logga_in(client, "ADMIN")
+    nya = _ladda(client, [("a.txt", b"Anmalan del ett", "text/plain"), ("b.txt", b"Anmalan del tva", "text/plain")]).json()["nya"]
+    r = client.post("/api/skapa/ordna", data={"handling_ids": [str(h) for h in nya], "ny_rubrik": "Anmälan om skolskjuts"},
+                    headers=_h(client), follow_redirects=False)
+    assert r.status_code == 200, r.text
+    aid = r.json()["arende_id"]
+    assert r.headers["HX-Redirect"] == f"/arenden/{aid}"
+    c = _db(db)
+    assert {x[0] for x in c.execute("SELECT arende_id FROM handling WHERE id IN (?, ?)", nya)} == {aid}
+    tredje = _ladda(client, [("c.txt", b"Svar till familjen", "text/plain")]).json()["nya"]
+    r = client.post("/api/skapa/ordna", data={"handling_ids": [str(tredje[0])], "arende_id": str(aid)},
+                    headers=_h(client), follow_redirects=False)
+    assert r.status_code == 200 and _db(db).execute("SELECT arende_id FROM handling WHERE id = ?", tredje).fetchone()[0] == aid
+    # Inget valt: tydligt fel.
+    r = client.post("/api/skapa/ordna", data={"handling_ids": [str(tredje[0])]}, headers=_h(client), follow_redirects=False)
+    assert r.status_code == 400
+
+
+def test_kallor_visas_som_kommer_senare(env):
+    client, _ = env
+    logga_in(client, "ADMIN")
+    t = BeautifulSoup(client.get("/skapa", follow_redirects=False).text, "html.parser").select_one("#kallor").get_text()
+    for namn in ("Google Drive", "Google Chat", "InfoMentor", "Nextcloud", "E-post", "Skanner"):
+        assert namn in t, namn
+    assert "Kommer senare" in t and "Aktiv" in t
+
+
+def test_ocr_text_blir_sokbar_och_markeras(env):
+    """Text som AI-stödet har läst ur en skannad sida syns som maskinläst, och handlingen blir sökbar."""
+    import os
+    import pymupdf as fitz
+    from diarium import ocr
+    from diarium.store import Store
+    client, db = env
+    logga_in(client, "ADMIN")
+    pix = fitz.Pixmap(fitz.csRGB, fitz.IRect(0, 0, 60, 30), False)
+    r = client.post("/api/skapa/filer", files=[("filer", ("skanning.png", pix.tobytes("png"), "image/png"))],
+                    data={"riktning": "INKOMMEN", "kanal": "BREV"}, headers=_h(client), follow_redirects=False)
+    assert r.status_code == 200
+    hid = r.json()["nya"][0]
+    c = sqlite3.connect(db)
+    c.row_factory = sqlite3.Row
+    fil_id = c.execute("SELECT id FROM fil WHERE handling_id = ?", (hid,)).fetchone()[0]
+    assert "AI-stödet läser texten" in client.get(f"/skapa?nya={hid}").text
+    ocr.spara(c, Store(os.environ["DIARIUM_STORE"]), fil_id, "Anmälan om krossad ruta i gympasalen")
+    assert "Sökbar" in client.get(f"/skapa?nya={hid}").text
+    sida = client.get(f"/handlingar/{hid}").text
+    assert "maskinläst, kan innehålla fel" in sida and "skanning.png.txt" not in sida
+    assert f"/handlingar/{hid}" in client.get("/sok", params={"q": "gympasalen"}).text

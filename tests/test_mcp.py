@@ -262,7 +262,8 @@ def test_mcp_tool_names():
         "maskning_foresla",
         "utkast_skapa", "rattelse_foresla", "gallring_foresla", "notifiera",
         "mall_sok", "mall_hamta", "prejudikat_sok", "klassa_kontrollera",
-        "tagg_lista", "tagg_satt", "tagg_foresla", "uppdrag_hamta", "wiki_sok"
+        "tagg_lista", "tagg_satt", "tagg_foresla", "uppdrag_hamta", "wiki_sok",
+        "ocr_vantande", "ocr_spara"
     }
     assert tool_names == expected
 

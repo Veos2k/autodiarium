@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Så arbetar vi – Diarium{% endblock %}
+{% block heading %}Så arbetar vi{% endblock %}
+{% block content %}
+<p class="ingress">Tre flöden täcker nästan allt arbete i diariet. Varje steg har en färg. Samma färg och samma namn finns på Idag, i Skapa, på Begäran och på Beslut, och i guiden i chatten.</p>
+
+<ul class="fasnyckel" aria-label="Färgerna">
+{% for k, namn in faser.items() %}<li><span class="fas fas-{{ k }}">{{ namn }}</span></li>{% endfor %}
+</ul>
+
+{% for flode in floden %}
+<section class="kort flode" id="{{ flode.id }}">
+<h2>{{ loop.index }}. {{ flode.rubrik }}</h2>
+<p>{{ flode.ingress }}</p>
+<ol class="flodessteg">
+{% for s in flode.steg %}
+    <li class="fas-ram fas-{{ s.fas }}">
+        <span class="fas fas-{{ s.fas }}">{{ faser[s.fas] }}</span>
+        <strong>{{ s.rubrik }}</strong>
+        <p>{{ s.text }}</p>
+        <p class="vem"><small>Vem: {{ s.vem }}{% if s.lank and (user.roll == "ADMIN" or (user.roll == "BESLUTSFATTARE" and not s.lank.startswith("/skapa"))) %} · Var: <a href="{{ s.lank }}">{{ s.var }}</a>{% elif s.var %} · Var: {{ s.var }}{% endif %}</small></p>
+    </li>
+{% endfor %}
+</ol>
+</section>
+{% endfor %}
+
+<section class="kort">
+<h2>Vem gör vad</h2>
+<ul>
+    <li><strong>Registratorn</strong> tar emot, granskar och ordnar handlingar, tar fram handlingar till en begäran och skickar det som är beslutat.</li>
+    <li><strong>Den som har rätt att besluta</strong> (enligt ett registrerat delegationsbeslut) prövar begäran och beslutar om maskning och avslag.</li>
+    <li><strong>Revisorn</strong> granskar i efterhand att allt har gått rätt till.</li>
+    <li><strong>AI-stödet</strong> föreslår uppgifter och handlingar. Det beslutar aldrig, och en människa kontrollerar alltid förslagen.</li>
+</ul>
+<p>Undrar du något? Fråga AI-handläggaren i chatten, eller läs <a href="/hjalp">hjälpen</a>.</p>
+</section>
+{% endblock %}

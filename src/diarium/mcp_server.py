@@ -644,6 +644,41 @@ def tool_tagg_foresla(namn: str, facett: str, motivering: str) -> dict:
         conn.close()
 
 
+
+@mcp.tool(name="ocr_vantande")
+def tool_ocr_vantande() -> list:
+    """Returnerar filer som behöver OCR (bild eller skannad PDF utan text)."""
+    _check_rate()
+    from .store import get_store
+    from . import ocr
+    store = get_store()
+    conn = connect(_get_db_path())
+    try:
+        _audit(conn, "ocr_vantande", {}, "AI")
+        return ocr.vantande(conn, store, max_filer=1)
+    finally:
+        conn.close()
+
+
+@mcp.tool(name="ocr_spara")
+def tool_ocr_spara(fil_id: int, text: str) -> dict:
+    """Spara OCR-resultat som ny derivat-fil (roll OCR)."""
+    _check_rate()
+    from .store import get_store
+    from . import ocr
+    store = get_store()
+    conn = connect(_get_db_path())
+    try:
+        args = {"fil_id": fil_id, "tecken": len(text or "")}  # aldrig texten i loggen: den kan innehålla personuppgifter
+        _audit(conn, "ocr_spara", args, "AI")
+        ocr.spara(conn, store, fil_id, text)
+        return {"ok": True}
+    except ValueError as e:
+        return {"fel": str(e)}
+    finally:
+        conn.close()
+
+
 # ============================================================
 # Entrypoint
 # ============================================================

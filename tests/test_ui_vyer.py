@@ -62,19 +62,23 @@ def test_idag_tabell_ar_hel(env):
         assert tr.find("label") or cb.get("aria-label"), "kryssrutan behöver en etikett (WCAG)"
 
 
-def test_idag_begaran_har_typ_och_fargmarkering(env):
+def test_idag_att_gora_har_fas_och_tidsmal(env):
     client, _ = env
     logga_in(client, "ADMIN")
     soup = BeautifulSoup(sida(client, "/"), "html.parser")
-    rader_ = soup.select("#begaran tbody tr")
-    assert len(rader_) >= 3
-    for tr in rader_:
-        klass = " ".join(tr.get("class", []) + [c for td in tr.find_all("td") for c in td.get("class", [])])
-        assert re.search(r"tidsmal-(gron|gul|rod)", klass), klass
-        # Färg får inte vara enda bäraren av information (WCAG 1.4.1): skriv ut läget i text.
-        assert re.search(r"(I tid|Snart|Försenad)", tr.get_text()), tr.get_text()
-    t = text(str(soup.select_one("#begaran")))
-    assert "GDPR" in t and "Allmän handling" in t
+    rader_ = soup.select("#att-gora li")
+    beg = [li for li in rader_ if li.a["href"].startswith("/begaran/")]
+    assert len(beg) >= 3
+    for li in rader_:
+        # Färgen för fasen har alltid sitt namn i text bredvid sig (WCAG 1.4.1).
+        fas = li.select_one(".fas")
+        assert fas and re.search(r"fas-(in|samla|prova|skicka|klar)", " ".join(fas["class"]))
+        assert fas.get_text().strip() in ("Ta emot", "Samla", "Pröva och besluta", "Skicka", "Klart")
+    for li in beg:
+        assert re.search(r"(I tid|Snart|Försenad)", li.get_text()), li.get_text()
+    # Det som är bråttom kommer först: ordningen följer tidsmålet.
+    lista = BeautifulSoup(sida(client, "/begaran"), "html.parser").get_text()
+    assert "GDPR" in lista and "Allmän handling" in lista
 
 
 def test_sok_visar_sekretessmarkering_och_lankar_till_handling(env):

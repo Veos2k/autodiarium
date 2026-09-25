@@ -174,7 +174,7 @@ def registrera(conn, store, did, data, filnamn, mime, user, bekraftar):
     handling_koppla(conn, hid, aid, aktor=aktor)
     tidigare = galler(conn)
     with conn:
-        conn.execute("""UPDATE handling SET riktning = 'UPPRATTAD', allman_status = 'ALLMAN', kanal = 'WEBB',
+        conn.execute("""UPDATE handling SET riktning = 'UPPRATTAD', allman_status = 'ALLMAN', kanal = 'EGEN',
             inkom_at = NULL, upprattad_at = ?, avsandare = 'Styrelsen', beskrivning = ?, process_kod = '9.9',
             bevaras_till = ?, granskad_av = ?, granskad_at = ? WHERE id = ?""",
             (nu.isoformat(), beskrivning, berakna_bevaras_till(conn, "9.9", nu.isoformat()),

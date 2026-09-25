@@ -371,6 +371,113 @@ async def upload(request: Request, file: UploadFile = File(...)):
         conn.close()
 
 
+# ---------- Skapa: nya handlingar och ärenden ----------
+
+def _skapa_datum(varde):
+    """Ett datum från formuläret (ÅÅÅÅ-MM-DD), inte i framtiden. Tomt blir None (i dag)."""
+    from datetime import date
+    from .service import stockholm_now
+    varde = str(varde or "").strip()
+    if not varde:
+        return None
+    try:
+        d = date.fromisoformat(varde)
+    except ValueError:
+        raise HTTPException(400, "Skriv datumet som år-månad-dag, till exempel 2027-03-14.")
+    if d > stockholm_now().date():
+        raise HTTPException(400, "Datumet kan inte vara i framtiden.")
+    return d.isoformat()
+
+
+@app.post("/api/skapa/filer")
+async def skapa_filer(request: Request):
+    """Registrera en eller flera filer som nya handlingar. Alla filtyper sparas oförändrade."""
+    from . import skapa
+    user = require_role(request, "ADMIN")  # registratorn registrerar; beslutsfattaren beslutar
+    form = await request.form()
+    filer = [f for f in form.getlist("filer") if hasattr(f, "read") and (f.filename or "")]
+    if not filer:
+        raise HTTPException(400, "Välj eller dra in minst en fil.")
+    if len(filer) > skapa.MAX_FILER:
+        raise HTTPException(400, f"Högst {skapa.MAX_FILER} filer åt gången.")
+    riktning = str(form.get("riktning", "")).strip()
+    kanal = str(form.get("kanal", "") or "UPLOAD").strip()
+    datum = _skapa_datum(form.get("datum"))
+    innehall = []
+    for f in filer:
+        data = await f.read(MAX_FIL + 1)
+        if len(data) > MAX_FIL:
+            raise HTTPException(413, f"Filen {f.filename} är för stor. Största tillåtna storlek är {MAX_FIL // 1_000_000} MB.")
+        if not data:
+            raise HTTPException(400, f"Filen {f.filename} är tom.")
+        innehall.append((f.filename, data, f.content_type))
+    conn = get_db()
+    try:
+        nya, fanns = [], []
+        for namn, data, mime in innehall:
+            try:
+                hid, dubl = skapa.registrera_fil(conn, get_store(), data, namn, mime, user, riktning, datum, kanal)
+            except ValueError as e:
+                raise HTTPException(400, str(e))
+            if hid:
+                nya.append(hid)
+            elif dubl not in fanns:
+                fanns.append(dubl)
+        q = "nya=" + ",".join(map(str, nya)) + ("&fanns=" + ",".join(map(str, fanns)) if fanns else "")
+        return JSONResponse({"nya": nya, "fanns": fanns}, headers={"HX-Redirect": f"/skapa?{q}#steg2"})
+    finally:
+        conn.close()
+
+
+@app.post("/api/skapa/anteckning")
+async def skapa_anteckning(request: Request):
+    """Skriv en tjänsteanteckning (telefonsamtal, möte, besök). Den blir en upprättad handling."""
+    from . import skapa
+    user = require_role(request, "ADMIN")  # registratorn registrerar; beslutsfattaren beslutar
+    form = await request.form()
+    datum = _skapa_datum(form.get("datum"))
+    arende_id = str(form.get("arende_id", "")).strip()
+    if arende_id and not arende_id.isdigit():
+        raise HTTPException(400, "Välj ett ärende i listan.")
+    conn = get_db()
+    try:
+        if arende_id:
+            a = conn.execute("SELECT status FROM arende WHERE id = ?", (int(arende_id),)).fetchone()
+            if not a or a["status"] == "AVSLUTAD":
+                raise HTTPException(400, "Välj ett öppet ärende.")
+        try:
+            hid = skapa.anteckning(conn, get_store(), user, form.get("rubrik", ""), form.get("text", ""), datum,
+                                   str(form.get("typ", "")), str(form.get("med_vem", "")), arende_id or None)
+        except ValueError as e:
+            raise HTTPException(400, _rubrik_fel(e) if "rubrik ogiltig" in str(e) else str(e))
+        return JSONResponse({"handling_id": hid}, headers={"HX-Redirect": f"/skapa?nya={hid}#steg2"})
+    finally:
+        conn.close()
+
+
+@app.post("/api/skapa/ordna")
+async def skapa_ordna(request: Request):
+    """Lägg de nya handlingarna i ett befintligt ärende eller i ett nytt."""
+    from . import skapa
+    user = require_role(request, "ADMIN")  # registratorn registrerar; beslutsfattaren beslutar
+    form = await request.form()
+    try:
+        ids = [int(x) for x in form.getlist("handling_ids")]
+    except ValueError:
+        raise HTTPException(400, "Ogiltig handling.")
+    arende_id = str(form.get("arende_id", "")).strip()
+    conn = get_db()
+    try:
+        try:
+            aid = skapa.ordna(conn, user, ids, int(arende_id) if arende_id.isdigit() else None,
+                              str(form.get("ny_rubrik", "")))
+        except ValueError as e:
+            raise HTTPException(400, _rubrik_fel(e) if "rubrik ogiltig" in str(e) else str(e))
+        return JSONResponse({"arende_id": aid}, headers={"HX-Redirect": f"/arenden/{aid}"})
+    finally:
+        conn.close()
+
+
 @app.get("/api/sok")
 async def sok_endpoint(request: Request):
     """Sök i metadata och text."""
@@ -1540,6 +1647,47 @@ try:
 except Exception as e:
     print(f"Startup check error: {e}")
 
+# ---------- Guiden i chatten (fasta texter, ingen AI) ----------
+
+GUIDE_PA = ("Jag guidar dig nu. På varje sida berättar jag vad du kan göra där, och jag bockar av det du har gjort. "
+            "Säg ”sluta guida” när du vill. Jag minns ditt val till nästa gång.")
+GUIDE_AV = ("Jag guidar inte längre. Säg ”guida mig” om du vill att jag börjar igen. Jag minns ditt val till nästa gång. "
+            "Du kan alltid fråga mig om något.")
+
+
+@app.get("/api/guide")
+async def guide_hamta(request: Request):
+    """Det guiden visar: läget (PA, AV eller null = fråga), listan Att göra, sidans text och vad personen just gjorde."""
+    from . import guide
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE", "REVISOR")
+    conn = get_db()
+    try:
+        r = conn.execute("SELECT guide FROM anvandare WHERE id = ?", (user["id"],)).fetchone()
+        return {"namn": user["namn"].split()[0], "lage": r["guide"] if r else None,
+                "att_gora": guide.att_gora(conn, user),
+                "sida": guide.sidtext(conn, user, request.query_params.get("sida", "/")),
+                "gjort": guide.gjort_text(request.query_params.get("gjort", ""))}
+    finally:
+        conn.close()
+
+
+@app.post("/api/guide")
+async def guide_lage(request: Request):
+    """Starta eller stäng av guiden (lage = PA eller AV). Valet sparas till nästa inloggning."""
+    from . import guide
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE", "REVISOR")
+    form = await request.form()
+    conn = get_db()
+    try:
+        try:
+            guide.satt_lage(conn, user["id"], str(form.get("lage", "")))
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        return {"lage": form.get("lage"), "text": GUIDE_PA if form.get("lage") == "PA" else GUIDE_AV}
+    finally:
+        conn.close()
+
+
 @app.post("/api/chat")
 async def chat_post(request: Request):
     """Hjälpchatt 'Fråga AI-handläggaren'."""
@@ -1561,6 +1709,14 @@ async def chat_post(request: Request):
 
     conn = get_db()
     try:
+        # "Guida mig" och "sluta guida": fasta regler, ingen AI. Valet sparas till nästa inloggning.
+        from .guide import lage_ur_fraga, satt_lage
+        lage = lage_ur_fraga(fraga)
+        if lage:
+            satt_lage(conn, user["id"], lage)
+            from html import escape
+            return Response(f'<p data-guide="{lage}">{escape(GUIDE_PA if lage == "PA" else GUIDE_AV)}</p>',
+                            media_type="text/html")
         from .chatt import svara
         try:
             svar_text, verktygsanrop, effekt = await svara(conn, user, fraga, historik, sida=form.get("sida"))

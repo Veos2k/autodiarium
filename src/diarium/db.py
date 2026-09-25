@@ -135,7 +135,8 @@ CREATE TABLE IF NOT EXISTS anvandare (
     aktiv INTEGER NOT NULL DEFAULT 1,
     delegation_ref TEXT,
     token_hash TEXT,
-    far_besluta INTEGER NOT NULL DEFAULT 0
+    far_besluta INTEGER NOT NULL DEFAULT 0,
+    guide TEXT
 );
 
 -- Inloggade sessioner (bara hash av sessions-id; se auth.py)
@@ -317,6 +318,8 @@ def init_db(conn):
     anv_cols = [r[1] for r in conn.execute("PRAGMA table_info(anvandare)")]
     if anv_cols and "far_besluta" not in anv_cols:
         conn.execute("ALTER TABLE anvandare ADD COLUMN far_besluta INTEGER NOT NULL DEFAULT 0")
+    if anv_cols and "guide" not in anv_cols:
+        conn.execute("ALTER TABLE anvandare ADD COLUMN guide TEXT")  # PA, AV eller NULL (fråga)
     # nya kolumner för maskning
     mask_cols = [r[1] for r in conn.execute("PRAGMA table_info(maskning)")]
     if mask_cols and "skapad_av" not in mask_cols:

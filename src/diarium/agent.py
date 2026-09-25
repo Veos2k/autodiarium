@@ -105,6 +105,34 @@ async def ask_llm(prompt, system_prompt=None, schema=None):
 
 
 
+
+async def ask_vision(bild_b64, prompt):
+    """Ask the local vision model via OpenAI-compatible API."""
+    import httpx
+    url = get_llm_url()
+    headers = {"Content-Type": "application/json"}
+
+    messages = [{
+        "role": "user",
+        "content": [
+            {"type": "text", "text": prompt},
+            {"type": "image_url", "image_url": {"url": "data:image/png;base64," + bild_b64}}
+        ]
+    }]
+
+    body = {
+        "model": "local",
+        "messages": messages,
+        "temperature": 0,
+    }
+
+    async with httpx.AsyncClient(timeout=300) as client:
+        resp = await client.post(f"{url}/v1/chat/completions", headers=headers, json=body)
+        resp.raise_for_status()
+        data = resp.json()
+        return data["choices"][0]["message"]["content"].strip()
+
+
 BEGARAN_SYSTEM = """Du hjälper en registrator att hitta handlingar som svarar på en begäran om allmän handling.
 Sök efter de handlingar som begäran avser. Fråga aldrig vem som begär eller varför (29 kap. 16 c § skollagen).
 Du föreslår. En människa beslutar."""
@@ -357,6 +385,57 @@ Hitta exakta texter som ska maskeras (namn, personuppgifter). Ge bara exakta cit
             except Exception:
                 pass
             continue
+
+
+OCR_PROMPT = "Skriv av all text på bilden exakt som den står, rad för rad. Rätta inget och lägg inte till något. Svara bara med texten. Finns det ingen text, svara med ett tomt svar."
+
+
+async def skriv_av(sidor, vision_func):
+    """Transcribe each page using the vision model."""
+    svar = []
+    for bild_b64 in sidor:
+        text = await vision_func(bild_b64, OCR_PROMPT)
+        svar.append(text)
+    return "\n\n".join(svar)
+
+
+
+async def process_ocr_once(token, vision_func=None, max_filer=5):
+    """Läs text i upp till max_filer bilder eller skannade PDF:er. Allt går via MCP."""
+    mcp_url = os.environ.get("MCP_SERVER_URL", "http://127.0.0.1:8765/mcp")
+    if vision_func is None:
+        vision_func = ask_vision
+    headers = {"Authorization": f"Bearer {token}"}
+    async with streamablehttp_client(mcp_url, headers=headers) as (read, write, _):
+        async with ClientSession(read, write) as session:
+            await session.initialize()
+            for _ in range(max_filer):  # verktyget ger en fil i taget
+                result = await session.call_tool("ocr_vantande", {})
+                if result.isError:
+                    print(f"ocr_vantande error: {result.content[0].text}")
+                    return
+                if not result.content:
+                    return
+                try:
+                    item = json.loads(result.content[0].text)
+                except json.JSONDecodeError:
+                    return
+                if isinstance(item, list):
+                    if not item:
+                        return
+                    item = item[0]
+                fil_id, sidor = item.get("fil_id"), item.get("sidor") or []
+                try:
+                    text = await skriv_av(sidor, vision_func)
+                except Exception as e:
+                    print(f"OCR error for fil {fil_id}: {e}")
+                    return  # modellen svarar inte: försök igen nästa varv
+                result = await session.call_tool("ocr_spara", {"fil_id": fil_id, "text": text})
+                if result.isError:
+                    print(f"ocr_spara error for fil {fil_id}: {result.content[0].text}")
+                    return
+                print(f"OCR saved for fil {fil_id}")
+
 
 async def process_inkorg_once(token, llm_func=None):
     """Process all items in inkorg once."""
@@ -614,10 +693,18 @@ async def main():
     interval = int(os.environ.get("AGENT_INTERVAL", "60"))
 
     if args.once:
+        try:
+            await process_ocr_once(token)
+        except Exception as e:
+            print(f"OCR error: {e}")
         await process_inkorg_once(token)
         return
 
     while True:
+        try:
+            await process_ocr_once(token)
+        except Exception as e:
+            print(f"OCR error: {e}")
         try:
             await process_inkorg_once(token)
         except Exception as e:

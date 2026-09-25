@@ -40,7 +40,10 @@ FALT_NAMN = {"beskrivning": "Beskrivning", "avsandare": "Avsändare", "mottagare
              "kanal": "Kom in via", "taggar": "Taggar"}
 KODER.update({"RINGA_BETYDELSE": "Allmän, av ringa betydelse", "FORE_2027": "Från före 2027 (inte allmän)", "EXPEDIERAD": "Expedierad", "MEJL": "E-post",
               "TELEFON": "Telefon", "BESOK": "Besök", "BREV": "Brev", "SKANNER": "Skanner",
-              "UPPLADDNING": "Uppladdning", "INTAKE": "Intag (e-post, skanner eller uppladdning)", "UPLOAD": "Uppladdning", "AVSLUTAD": "Avslutad", "ARENDE": "Ärende"})
+              "UPPLADDNING": "Uppladdning", "INTAKE": "Intag (e-post, skanner eller uppladdning)", "UPLOAD": "Uppladdning", "AVSLUTAD": "Avslutad", "ARENDE": "Ärende",
+              "EGEN": "Skolan skrev den själv", "DIGITAL": "Lärplattform eller chatt", "USB": "USB-minne",
+              "GOOGLE_DRIVE": "Google Drive", "GOOGLE_CHAT": "Google Chat", "INFOMENTOR": "InfoMentor",
+              "NEXTCLOUD": "Nextcloud"})
 
 jinja_env = jinja2.Environment(
     loader=jinja2.FileSystemLoader(TEMPLATES_DIR),
@@ -232,7 +235,8 @@ def las_kalla(conn, handling_id, user):
         return None
     kalla = dict(h)
     filer = [dict(f) for f in conn.execute(
-        "SELECT id, sha256, mime, ursprungsnamn, roll FROM fil WHERE handling_id = ? ORDER BY id", (h["id"],))]
+        "SELECT id, sha256, mime, ursprungsnamn, roll FROM fil WHERE handling_id = ? AND roll != 'OCR' ORDER BY id",
+        (h["id"],))]
     huvud = next((f for f in filer if f["roll"] == "ORIGINAL"), filer[0] if filer else None)
     kalla["fil"] = huvud
     kalla["bilagor"] = [f for f in filer if f is not huvud]
@@ -396,19 +400,7 @@ def register_ui_routes(app):
             taggforslag = conn.execute(
                 "SELECT id, namn, facett, beskrivning FROM tagg WHERE godkand = 0 ORDER BY id").fetchall()
 
-            begaraner = conn.execute("""
-                SELECT b.id, b.mottagen_at, b.tidsmal_at, b.status, b.status AS kod, b.kanal,
-                       b.begaran_text, b.arende_id, a.arende_nr, a.typ
-                FROM begaran b
-                LEFT JOIN arende a ON b.arende_id = a.id
-                WHERE b.status IN ('NY', 'BESLUTAD')
-                ORDER BY b.tidsmal_at ASC
-            """).fetchall()
-
-            from .service import stockholm_now
-            now = stockholm_now()
-            begaraner = [begaran_rad(dict(b), now) for b in begaraner]
-
+            from .guide import att_gora
             from .service import notiser_sedan_sist
             html = render_template("idag.html", {
                 "active": "idag",
@@ -417,7 +409,7 @@ def register_ui_routes(app):
                 "rattelser": [dict(r) for r in rattelser],
                 "taggforslag": [dict(r) for r in taggforslag],
                 "sedan_sist": notiser_sedan_sist(conn, user),
-                "begaraner": [dict(r) for r in begaraner],
+                "att_gora": att_gora(conn, user),
                 "falt_namn": FALT_NAMN,
             })
             return Response(html, media_type="text/html")
@@ -486,7 +478,7 @@ def register_ui_routes(app):
             "koder": KODER, "sortlank": sortlank, "lank": lank, "snabb": snabb, "filter_aktiva": filter_aktiva,
             "csv": "/sok.csv?" + urlencode([(k, v) for k, v in bas]),
             "utdrag": "/diarieutdrag.csv?" + urlencode([(k, v) for k, v in bas]),
-            "kanaler": ["INTAKE", "MEJL", "BREV", "SKANNER", "UPLOAD", "TELEFON", "BESOK"],
+            "kanaler": ["INTAKE", "MEJL", "BREV", "SKANNER", "UPLOAD", "TELEFON", "BESOK", "EGEN", "DIGITAL", "USB"],
         })
         return Response(html, media_type="text/html")
 
@@ -618,6 +610,38 @@ def register_ui_routes(app):
             return Response(html, media_type="text/html")
         finally:
             conn.close()
+
+    @app.get("/skapa")
+    async def skapa_sida(request: Request):
+        from . import skapa, kallor
+        from .intake import FILTYPER
+        from .service import stockholm_now
+        user = require_user(request)
+        if user["roll"] != "ADMIN":
+            raise HTTPException(403, "Bara registratorn registrerar nya handlingar och ärenden.")
+
+        def idlista(namn):
+            return [int(x) for x in request.query_params.get(namn, "").split(",") if x.strip().isdigit()][:skapa.MAX_FILER]
+        conn = get_db()
+        try:
+            nya = skapa.batch(conn, idlista("nya"))
+            fanns = [dict(r) for r in conn.execute(
+                "SELECT id, beskrivning FROM handling WHERE id IN (%s)" % ",".join("?" * len(idlista("fanns"))),
+                idlista("fanns"))] if idlista("fanns") else []
+            arenden = [dict(r) for r in conn.execute(
+                "SELECT id, arende_nr, rubrik FROM arende WHERE status != 'AVSLUTAD' ORDER BY id DESC LIMIT 300")]
+        finally:
+            conn.close()
+        typer = {}
+        for ext, namn in FILTYPER.items():
+            typer.setdefault(namn, []).append(ext)
+        html = render_template("skapa.html", {
+            "active": "skapa", "user": user, "nya": nya, "fanns": fanns, "arenden": arenden,
+            "riktningar": skapa.RIKTNINGAR, "kanaler_in": skapa.KANALER_IN, "anteckningar": skapa.ANTECKNINGAR,
+            "filtyper": typer, "kallor": kallor.lista(), "idag": stockholm_now().strftime("%Y-%m-%d"),
+            "max_filer": skapa.MAX_FILER,
+        })
+        return Response(html, media_type="text/html")
 
     @app.get("/begaran")
     async def begaran_lista(request: Request):
@@ -879,6 +903,13 @@ def register_ui_routes(app):
 
 
 
+    @app.get("/sa-arbetar-vi")
+    async def sa_arbetar_vi(request: Request):
+        from .guide import FASER, FLODEN
+        user = require_user(request)
+        html = render_template("sa_arbetar_vi.html", {"active": "hjalp", "user": user, "faser": FASER, "floden": FLODEN})
+        return Response(html, media_type="text/html")
+
     @app.get("/hjalp")
     async def hjalp_index(request: Request):
         # Publik sida: utan inloggning visas bara externa.
@@ -977,9 +1008,10 @@ def register_ui_routes(app):
             
             # Get files
             files = conn.execute("""
-                SELECT f.id, f.ursprungsnamn as filename
+                SELECT f.id, f.ursprungsnamn as filename, f.roll
                 FROM fil f
                 WHERE f.handling_id = ?
+                ORDER BY f.id
             """, (id,)).fetchall()
             
             handling["riktning_kod"], handling["allman_kod"] = handling["riktning"], handling["allman_status"]
@@ -1041,7 +1073,7 @@ def register_ui_routes(app):
                     "AND f2.handling_id != f.handling_id JOIN handling h2 ON h2.id = f2.handling_id "
                     "WHERE f.handling_id = ? AND h2.gallrad_at IS NULL ORDER BY 1 LIMIT 10", (id,))],
                 "lagrum": LAGRUM,
-                "kanaler": [k for k in ("INTAKE", "MEJL", "BREV", "SKANNER", "UPLOAD", "TELEFON", "BESOK")]
+                "kanaler": [k for k in ("INTAKE", "MEJL", "BREV", "SKANNER", "UPLOAD", "TELEFON", "BESOK", "EGEN", "DIGITAL", "USB")]
                            + ([handling["kanal_kod"]] if handling["kanal_kod"] not in ("INTAKE", "MEJL", "BREV", "SKANNER", "UPLOAD", "TELEFON", "BESOK") and handling["kanal_kod"] else []),
                 "processer": processer,
                 "falt_namn": FALT_NAMN,
@@ -1081,7 +1113,7 @@ def register_ui_routes(app):
             if mime in ("application/eml", "message/rfc822") and not original:
                 # Visa e-posten läsbart: avkodade rubriker, text och bilagor. Originalet finns kvar orört.
                 bilagor = [dict(r) for r in conn.execute(
-                    "SELECT id, ursprungsnamn, mime, storlek FROM fil WHERE handling_id = ? AND id != ? ORDER BY id",
+                    "SELECT id, ursprungsnamn, mime, storlek FROM fil WHERE handling_id = ? AND id != ? AND roll != 'OCR' ORDER BY id",
                     (fil["handling_id"], fil_id))]
                 html = render_template("epost.html", {"active": "sok", "user": user, "fil": fil,
                                                       "epost": las_epost(data), "bilagor": bilagor})

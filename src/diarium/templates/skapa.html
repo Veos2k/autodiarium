@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% block title %}Skapa – Diarium{% endblock %}
+{% block heading %}Skapa{% endblock %}
+{% block content %}
+<p class="ingress">Här lägger du in nya handlingar och startar ärenden. Filerna sparas som de är. AI-stödet föreslår sedan uppgifterna, och en människa granskar dem på <a href="/">Idag</a>.</p>
+
+<ol class="steg" aria-label="Steg">
+    <li class="{{ 'klar' if nya else 'aktiv' }}"{% if not nya %} aria-current="step"{% endif %}>Lägg till</li>
+    <li class="{{ 'aktiv' if nya else '' }}"{% if nya %} aria-current="step"{% endif %}>Kontrollera</li>
+    <li>Ordna i ärende</li>
+</ol>
+
+{% if nya or fanns %}
+<form id="ordna" hx-post="/api/skapa/ordna" hx-disabled-elt="button" data-kraver-inmatning>
+<section class="kort fas-ram fas-in" id="steg2">
+<p class="fas fas-in">Ta emot</p>
+<h2>2. Kontrollera det som kom in</h2>
+{% if fanns %}
+<div class="notis varning" role="status">
+    <p><strong>{{ fanns|length }} {{ "fil fanns" if fanns|length == 1 else "filer fanns" }} redan i diariet.</strong> Samma fil registreras inte två gånger.</p>
+    <ul>{% for f in fanns %}<li><a href="/handlingar/{{ f.id }}">Handling {{ f.id }}</a>{% if f.beskrivning %} – {{ f.beskrivning }}{% endif %}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+{% if nya %}
+<p>{{ nya|length }} {{ "ny handling" if nya|length == 1 else "nya handlingar" }}. Bocka ur det som inte ska till samma ärende.</p>
+<table id="nya-handlingar">
+    <thead><tr><th scope="col">Välj</th><th scope="col">Handling</th><th scope="col">Filtyp</th><th scope="col">Text</th><th scope="col">Ärende</th><th scope="col">Annat</th></tr></thead>
+    <tbody>
+    {% for h in nya %}
+    <tr>
+        <td><input type="checkbox" name="handling_ids" value="{{ h.id }}" id="valj-{{ h.id }}" checked aria-label="Välj handling {{ h.id }}"></td>
+        <td><a href="/handlingar/{{ h.id }}">{{ h.ursprungsnamn or ("Handling " ~ h.id) }}</a><br><small>{{ "Skolan skrev den" if h.riktning == "UPPRATTAD" else "Kom in utifrån" }}</small></td>
+        <td>{{ h.filtyp }}</td>
+        <td>{% if h.text == "SOKBAR" %}<span class="bricka ok">Sökbar</span>
+            {% elif h.text == "LASES" %}<span class="bricka info">AI-stödet läser texten</span><br><small>Bilden eller den skannade sidan blir sökbar om en stund. Texten kan innehålla fel.</small>
+            {% else %}<span class="bricka varning">Inte sökbar</span><br><small>Filen är sparad, men diariet kan inte läsa texten. Skriv en tydlig beskrivning när du granskar.</small>{% endif %}</td>
+        <td>{% if h.arende_nr %}<a href="/arenden/{{ h.arende_id }}">{{ h.arende_nr }}</a>{% else %}–{% endif %}</td>
+        <td class="knapprad"><a href="/handlingar/{{ h.id }}">Granska</a>{% if h.riktning != "UPPRATTAD" %} · <a href="/handlingar/{{ h.id }}#starta-begaran">Det är en begäran</a>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% endif %}
+</section>
+
+{% if nya %}
+<section class="kort fas-ram fas-samla" id="steg3">
+<p class="fas fas-samla">Samla</p>
+<h2>3. Vad ska hända nu?</h2>
+<p>Handlingar som hör till samma sak ska ligga i samma ärende. Välj ett ärende, eller skriv en rubrik för ett nytt.</p>
+<div class="tvakol">
+    <div class="form-row">
+        <label for="ordna-arende">Lägg i ett öppet ärende</label>
+        <select id="ordna-arende" name="arende_id">
+            <option value="">Välj ärende …</option>
+            {% for a in arenden %}<option value="{{ a.id }}">{{ a.arende_nr }} – {{ a.rubrik }}</option>{% endfor %}
+        </select>
+    </div>
+    <div class="form-row">
+        <label for="ordna-rubrik">Eller starta ett nytt ärende. Rubrik (högst 80 tecken, inga namn)</label>
+        <input id="ordna-rubrik" name="ny_rubrik" maxlength="80" autocomplete="off" placeholder="Till exempel Kränkande behandling åk 4">
+    </div>
+</div>
+<p class="knapprad"><button type="submit">Lägg i ärendet</button>
+    <a class="knapp sekundar" href="/">Vänta, låt dem ligga kvar på Idag</a>
+    <a class="knapp sekundar" href="/skapa">Lägg till fler</a></p>
+<p><small>Om du väntar: handlingarna ligger under <em>Att granska</em> på Idag tills någon har kontrollerat dem.</small></p>
+</section>
+{% else %}
+<p><a class="knapp" href="/skapa">Lägg till andra filer</a></p>
+{% endif %}
+</form>
+
+{% else %}
+
+<section class="kort fas-ram fas-in" id="steg1">
+<p class="fas fas-in">Ta emot</p>
+<h2>1. Lägg till filer</h2>
+<form hx-post="/api/skapa/filer" hx-encoding="multipart/form-data" hx-disabled-elt="button" data-kraver-inmatning>
+    <label class="slapp" for="skapa-filer" id="slapp">
+        <strong>Dra filerna hit</strong> eller klicka och välj dem.<br>
+        <small>Du kan välja många filer på en gång (högst {{ max_filer }}). Alla filtyper sparas.</small>
+        <input type="file" id="skapa-filer" name="filer" multiple required>
+    </label>
+    <ul id="skapa-fillista" class="fillista" aria-live="polite"></ul>
+
+    <fieldset class="form-row">
+        <legend>Var kommer handlingarna ifrån?</legend>
+        {% for k, t in riktningar.items() %}
+        <label class="val"><input type="radio" name="riktning" value="{{ k }}"{% if loop.first %} checked{% endif %}> {{ t }}</label>
+        {% endfor %}
+        <small>Ett brev, ett mejl eller en anmälan har kommit in. Ett protokoll, en rapport eller ett beslut har skolan skrivit själv. En handling som skolan har skrivit blir allmän när den har skickats iväg, eller när ärendet är avslutat (TF 2 kap. 10 §).</small>
+    </fieldset>
+    <div class="tvakol">
+        <div class="form-row" id="skapa-kanal-rad">
+            <label for="skapa-kanal">Hur kom de in?</label>
+            <select id="skapa-kanal" name="kanal">
+                {% for k, t in kanaler_in.items() %}<option value="{{ k }}"{% if k == "UPLOAD" %} selected{% endif %}>{{ t }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="form-row">
+            <label for="skapa-datum">Datum (tomt = i dag)</label>
+            <input type="date" id="skapa-datum" name="datum" max="{{ idag }}">
+            <small>Det datum då handlingen kom in till skolan, eller då den skrevs. Ett brev som kom i fredags ska ha fredagens datum.</small>
+        </div>
+    </div>
+    <button type="submit">Registrera filerna</button>
+</form>
+<details class="filtyper">
+    <summary>Vilka filer blir sökbara?</summary>
+    <ul>{% for namn, ext in filtyper.items() %}<li>{{ namn }} <small>({{ ext|join(", ") }})</small></li>{% endfor %}</ul>
+    <p>Text i bilder och skannade sidor läses av AI-stödet på den här datorn. Den texten kan innehålla fel. Andra filer sparas också, men diariet kan inte läsa texten. Då är det viktigt att beskrivningen är tydlig.</p>
+</details>
+</section>
+
+<div class="tvakol">
+<section class="kort fas-ram fas-in" id="anteckning">
+<p class="fas fas-in">Ta emot</p>
+<h2>Skriv en tjänsteanteckning</h2>
+<p>Skriv ner det viktiga från ett samtal, ett möte eller ett besök. Anteckningen blir en handling som skolan har skrivit.</p>
+<form hx-post="/api/skapa/anteckning" hx-disabled-elt="button" data-kraver-inmatning>
+    <div class="form-row"><label for="ant-typ">Vad gäller det?</label>
+        <select id="ant-typ" name="typ">{% for k, t in anteckningar.items() %}<option value="{{ k }}">{{ t }}</option>{% endfor %}</select></div>
+    <div class="form-row"><label for="ant-rubrik">Rubrik (högst 80 tecken, inga namn)</label>
+        <input id="ant-rubrik" name="rubrik" maxlength="80" required autocomplete="off" placeholder="Till exempel Samtal med vårdnadshavare om skolskjuts"></div>
+    <div class="form-row"><label for="ant-datum">Datum (tomt = i dag)</label>
+        <input type="date" id="ant-datum" name="datum" max="{{ idag }}"></div>
+    <div class="form-row"><label for="ant-med">Med vem? (frivilligt)</label>
+        <input id="ant-med" name="med_vem" autocomplete="off" placeholder="Till exempel vårdnadshavare till elev i 4B"></div>
+    <div class="form-row"><label for="ant-text">Anteckning</label>
+        <textarea id="ant-text" name="text" rows="6" required></textarea></div>
+    <div class="form-row"><label for="ant-arende">Ärende (frivilligt)</label>
+        <select id="ant-arende" name="arende_id"><option value="">Inget ärende än</option>
+            {% for a in arenden %}<option value="{{ a.id }}">{{ a.arende_nr }} – {{ a.rubrik }}</option>{% endfor %}</select></div>
+    <button type="submit">Spara anteckningen</button>
+</form>
+</section>
+
+<div>
+<section class="kort fas-ram fas-samla" id="nytt-arende">
+<p class="fas fas-samla">Samla</p>
+<h2>Starta ett ärende</h2>
+<p>Ett ärende samlar allt som hör till en sak, till exempel en anmälan och det som sedan händer.</p>
+<form hx-post="/api/arenden" hx-disabled-elt="button" data-kraver-inmatning>
+    <div class="form-row"><label for="nytt-arende-rubrik">Rubrik (högst 80 tecken, inga namn)</label>
+        <input id="nytt-arende-rubrik" name="rubrik" maxlength="80" required autocomplete="off"></div>
+    <button type="submit">Starta ärendet</button>
+</form>
+</section>
+
+<section class="kort fas-ram fas-in" id="ny-begaran">
+<p class="fas fas-in">Ta emot</p>
+<h2>Någon vill ta del av handlingar</h2>
+<p>En begäran om allmän handling eller om egna personuppgifter (GDPR) registrerar du på sidan Begäran.</p>
+<p><a class="knapp sekundar" href="/begaran#ny">Registrera en begäran</a></p>
+</section>
+</div>
+</div>
+
+<section class="kort" id="kallor">
+<h2>Vägar in i diariet</h2>
+<p>Förutom här kan handlingar komma in av sig själva. De som är markerade <em>Kommer senare</em> går inte att använda än.</p>
+<table>
+    <thead><tr><th scope="col">Väg in</th><th scope="col">Vad</th><th scope="col">Läge</th></tr></thead>
+    <tbody>
+    {% for k in kallor %}
+    <tr class="{{ 'avstangd' if k.status == 'KOMMER' else '' }}"><td>{{ k.namn }}</td><td>{{ k.beskrivning }}</td>
+        <td><span class="bricka {{ 'ok' if k.status == 'AKTIV' else ('varning' if k.status == 'EJ_INSTALLD' else 'gra') }}">{{ k.status_text }}</span></td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+</section>
+{% endif %}
+{% endblock %}

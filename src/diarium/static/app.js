@@ -158,7 +158,7 @@ document.body.addEventListener('htmx:afterRequest', e => {
         if (!fraga) return;
         const hist = las(), fd = new FormData();
         fd.append('fraga', fraga);
-        fd.append('historik', JSON.stringify(hist.map(t => ({roll: t.roll, text: t.text}))));
+        fd.append('historik', JSON.stringify(hist.filter(t => !t.guide).map(t => ({roll: t.roll, text: t.text}))));
         fd.append('sida', location.pathname + location.search);
         const m = document.cookie.match(/(?:^|; )csrf=([^;]+)/);
         borja(fraga);
@@ -178,6 +178,8 @@ document.body.addEventListener('htmx:afterRequest', e => {
             form.fraga.value = '';
             klar();
             visa();
+            const nyttLage = tmp.querySelector('[data-guide]')?.dataset.guide;
+            if (nyttLage) { window.guideEfterSvar?.(nyttLage); return; }
             // Chatten visar träffarna i sidans lista, inte i chatten. Chatten öppnas igen på den nya sidan.
             const dit = tmp.querySelector('[data-visa]')?.dataset.visa;
             if (dit && dit.startsWith('/') && !dit.startsWith('//') && dit !== location.pathname + location.search) {
@@ -207,6 +209,95 @@ document.body.addEventListener('htmx:afterRequest', e => {
         svar.replaceWith(p);
         if (t) { t.html = div.innerHTML; skriv(hist); }
     };
+    // Guiden: fasta texter från /api/guide (ingen AI). Hälsar vid inloggningen med listan Att göra, frågar om den
+    // ska guida, och kommenterar sedan varje sida och bockar av det som är gjort. Valet sparas på servern.
+    const G = 'diarium-guide-', GL = G + 'lista-' + (inlogg || 'flik'), GH = G + 'halsad-' + (inlogg || 'flik'),
+          GS = G + 'sida-' + (inlogg || 'flik');
+    try {
+        for (const k of Object.keys(localStorage)) if (k.startsWith(G) && !k.endsWith('-' + (inlogg || 'flik'))) localStorage.removeItem(k);
+    } catch (_) {}
+    const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+    const fas = (k, namn) => el('span', 'fas fas-' + k, namn);
+    const lagg = (div) => {
+        const hist = las();
+        hist.push({roll: 'assistant', text: div.textContent.trim(), html: div.innerHTML, guide: true});
+        skriv(hist); visa();
+        document.getElementById('chatt').open = true;
+    };
+    const lista = (g, bocka) => {
+        const forsta = (() => { try { return JSON.parse(lager.getItem(GL)) || []; } catch (_) { return []; } })();
+        const nu = new Set(g.att_gora.map(p => p.id)), ol = el('ol', 'guide-lista');
+        if (bocka) for (const p of forsta) if (!nu.has(p.id)) {
+            const li = el('li', 'gjord'); li.append(el('span', 'bock', '✓ '), el('s', '', p.text)); ol.append(li);
+        }
+        for (const p of g.att_gora.slice(0, 6)) {
+            const li = el('li'), a = el('a', '', p.text); a.href = p.url;
+            li.append(fas(p.fas, p.fas_namn), ' ', a); if (p.tid) li.append(' ', el('small', '', '(' + p.tid + ')'));
+            ol.append(li);
+        }
+        return ol;
+    };
+    const sidbubbla = (g) => {
+        const div = el('div'), sida = location.pathname + location.search;
+        if (g.gjort) div.append(el('p', 'guide-gjort', '✓ ' + g.gjort));
+        if (g.sida) { const p = el('p'); p.append(fas(g.sida.fas, g.sida.fas_namn), ' ', g.sida.text); div.append(p); }
+        // På Idag står listan redan på sidan. Visa bara det som är avbockat.
+        if (location.pathname !== '/' && (g.att_gora.length || JSON.parse(lager.getItem(GL) || '[]').length)) { div.append(el('p', '', 'Din lista:')); div.append(lista(g, true)); }
+        div.append(el('p', 'guide-tips', 'Fråga mig om du undrar något. Skriv ”sluta guida” för att stänga av guiden.'));
+        try { lager.setItem(GS, sida); } catch (_) {}
+        lagg(div);
+    };
+    const hamta = async (gjort) => {
+        const q = new URLSearchParams({sida: location.pathname + location.search, gjort: gjort || ''});
+        const r = await fetch('/api/guide?' + q); return r.ok ? r.json() : null;
+    };
+    const guida = async () => {
+        const gjort = sessionStorage.getItem(G + 'gjort'); sessionStorage.removeItem(G + 'gjort');
+        const g = await hamta(gjort);
+        if (!g) return;
+        if (!lager.getItem(GH)) {
+            const div = el('div');
+            div.append(el('p', '', 'Hej ' + g.namn + '! Jag är AI-handläggaren.'));
+            if (g.att_gora.length) { div.append(el('p', '', 'Det här väntar på dig, i ordning:')); div.append(lista(g, false)); }
+            else div.append(el('p', '', 'Inget väntar på dig just nu.'));
+            if (!g.lage) {
+                div.append(el('p', '', 'Ska jag guida dig? Då berättar jag på varje sida vad du kan göra där, och bockar av det du har gjort.'));
+                const val = el('p', 'knapprad guide-val');
+                const ja = el('button', '', 'Ja, guida mig'), nej = el('button', 'sekundar', 'Nej tack');
+                ja.type = nej.type = 'button'; ja.dataset.lage = 'PA'; nej.dataset.lage = 'AV';
+                val.append(ja, nej); div.append(val);
+                div.append(el('p', 'guide-tips', 'Du kan starta eller stänga av guiden när du vill, bara genom att skriva det till mig. Jag minns ditt val till nästa gång.'));
+            } else if (g.lage === 'PA') {
+                div.append(el('p', 'guide-tips', 'Guiden är på. Skriv ”sluta guida” när du vill stänga av den.'));
+            } else {
+                div.append(el('p', 'guide-tips', 'Skriv ”guida mig” om du vill att jag guidar dig. Jag minns ditt val till nästa gång.'));
+            }
+            div.append(el('p', 'guide-tips', 'Du kan alltid ställa en fråga här.'));
+            try { lager.setItem(GL, JSON.stringify(g.att_gora.map(p => ({id: p.id, text: p.text})))); lager.setItem(GH, '1'); } catch (_) {}
+            lagg(div);
+            if (g.lage === 'PA') sidbubbla(g);
+            return;
+        }
+        if (g.lage === 'PA' && (gjort || lager.getItem(GS) !== location.pathname + location.search)) sidbubbla(g);
+    };
+    // Kom ihåg vad personen just gjorde, så att guiden kan säga det på nästa sida.
+    document.body.addEventListener('htmx:afterRequest', e => {
+        const x = e.detail.xhr;
+        if (x && x.status > 0 && x.status < 400) sessionStorage.setItem(G + 'gjort', e.detail.pathInfo?.requestPath || '');
+    });
+    logg.addEventListener('click', async e => {
+        const b = e.target.closest('.guide-val button');
+        if (!b) return;
+        const fd = new FormData(); fd.append('lage', b.dataset.lage);
+        const m = document.cookie.match(/(?:^|; )csrf=([^;]+)/);
+        const r = await fetch('/api/guide', {method: 'POST', body: fd, headers: m ? {'X-CSRF': m[1]} : {}});
+        if (!r.ok) return;
+        const svar = await r.json();
+        spara(b.closest('.guide-val'), svar.text);
+        if (svar.lage === 'PA') { const g = await hamta(''); if (g) sidbubbla(g); }
+    });
+    window.guideEfterSvar = async (lage) => { if (lage === 'PA') { const g = await hamta(''); if (g) sidbubbla(g); } };
+    guida();
     logg.addEventListener('click', e => {
         const nej = e.target.closest('.chatt-nej');
         if (nej) spara(nej.closest('form'), 'Du svarade nej. Inget har ändrats.');
@@ -278,4 +369,46 @@ document.body.addEventListener('htmx:afterRequest', e => {
         });
         form.querySelector('.rita-avbryt').addEventListener('click', () => { bort(); form.hidden = true; });
     });
+})();
+
+
+// Skapa: dra in filer, visa listan med valda filer, och göm "Hur kom de in?" för det skolan har skrivit.
+(function () {
+    var ruta = document.getElementById("slapp"), inp = document.getElementById("skapa-filer");
+    if (!ruta || !inp) return;
+    var lista = document.getElementById("skapa-fillista");
+    function visa() {
+        lista.textContent = "";
+        Array.prototype.forEach.call(inp.files, function (f) {
+            var li = document.createElement("li"), s = document.createElement("small");
+            li.textContent = f.name + " ";
+            s.textContent = "(" + (f.size < 1e6 ? Math.max(1, Math.round(f.size / 1e3)) + " kB" : (f.size / 1e6).toFixed(1).replace(".", ",") + " MB") + ")";
+            li.appendChild(s); lista.appendChild(li);
+        });
+    }
+    ["dragenter", "dragover"].forEach(function (t) {
+        ruta.addEventListener(t, function (e) { e.preventDefault(); ruta.classList.add("over"); });
+    });
+    ["dragleave", "drop"].forEach(function (t) {
+        ruta.addEventListener(t, function () { ruta.classList.remove("over"); });
+    });
+    ruta.addEventListener("drop", function (e) {
+        e.preventDefault();
+        if (e.dataTransfer && e.dataTransfer.files.length) { inp.files = e.dataTransfer.files; visa(); }
+    });
+    inp.addEventListener("change", visa);
+    var rad = document.getElementById("skapa-kanal-rad");
+    document.querySelectorAll("input[name=riktning]").forEach(function (r) {
+        r.addEventListener("change", function () { rad.hidden = r.value === "UPPRATTAD" && r.checked; });
+    });
+})();
+
+// Öppna en <details> som adressen pekar på, till exempel /handlingar/5#starta-begaran.
+(function () {
+    function oppna() {
+        var el = location.hash && document.getElementById(location.hash.slice(1));
+        if (el && el.tagName === "DETAILS") { el.open = true; el.scrollIntoView(); }
+    }
+    oppna();
+    window.addEventListener("hashchange", oppna);
 })();

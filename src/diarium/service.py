@@ -477,7 +477,8 @@ def berakna_bevaras_till(conn, process_kod, datum):
 
 ANDRA_FALT = ("beskrivning", "datum", "riktning", "avsandare", "mottagare", "allman_status",
               "process_kod", "sekretess_lagrum", "sekretess_falt", "kanal", "taggar")
-KANALER = ("INTAKE", "MEJL", "BREV", "SKANNER", "UPPLADDNING", "UPLOAD", "TELEFON", "BESOK")
+KANALER = ("INTAKE", "MEJL", "BREV", "SKANNER", "UPPLADDNING", "UPLOAD", "TELEFON", "BESOK", "EGEN", "DIGITAL", "USB",
+           "GOOGLE_DRIVE", "GOOGLE_CHAT", "INFOMENTOR", "NEXTCLOUD")
 
 
 def handling_andra(conn, handling_id, nya, aktor=("ANVANDARE", None), godkann_av=None, via=None):
@@ -1945,17 +1946,20 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
     # Skapa handling för beslutsdokumentet
     conn.execute("""
         INSERT INTO handling (riktning, allman_status, upprattad_at, beskrivning,
-            arende_id, process_kod, bevaras_till)
-        VALUES ('UPPRATTAD', 'ALLMAN', ?, 'Beslut – begäran om allmän handling', ?, ?, ?)
+            arende_id, process_kod, bevaras_till, avsandare, granskad_av, granskad_at)
+        VALUES ('UPPRATTAD', 'ALLMAN', ?, 'Beslut – begäran om allmän handling', ?, ?, ?, ?, ?, ?)
     """, (now.isoformat(), beg["arende_id"], "9.9",
-          (now.replace(year=now.year + 7)).strftime("%Y-%m-%d")))
+          (now.replace(year=now.year + 7)).strftime("%Y-%m-%d"),
+          # Skolan skrev beslutet själv, och beslutsfattaren har granskat det: det ska inte vänta i Att granska.
+          f"{huvudman_namn or 'Skolan'} ({user['namn']})", user_id_str, now.isoformat()))
     beslut_handling_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
 
     conn.execute("""
-        INSERT INTO fil (handling_id, sha256, mime, storlek, ursprungsnamn, roll, skapad_at)
-        VALUES (?, ?, 'application/pdf', ?, 'beslut.pdf', 'BESLUT', ?)
-    """, (beslut_handling_id, sha, len(pdf_bytes), now.isoformat()))
+        INSERT INTO fil (handling_id, sha256, mime, storlek, ursprungsnamn, roll, extraherad_text, skapad_at)
+        VALUES (?, ?, 'application/pdf', ?, 'beslut.pdf', 'BESLUT', ?, ?)
+    """, (beslut_handling_id, sha, len(pdf_bytes), doc_text, now.isoformat()))
     beslut_fil_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+    fts_uppdatera(conn, beslut_handling_id, "Beslut – begäran om allmän handling")
 
     # Skapa beslut
     conn.execute("""

@@ -91,12 +91,38 @@ from deciding on it. "Senaste beslut" on the Beslut page links each decision to 
 step (send the package and mark it expedierad). "Sedan sist" on Idag shows what happened since the
 last login.
 
+## Skapa, file formats and OCR
+
+- **Skapa** (`/skapa`, registrator only): drop many files at once (max 50), say whether they came in or were
+  written by the school, then check them (step 2) and put them in a new or open ärende (step 3). Also:
+  tjänsteanteckningar (saved as PDF), new ärende, new begäran. Duplicates (same SHA-256) are not saved twice.
+  Planned sources (Google Drive, Google Chat, InfoMentor, Nextcloud) are listed as "Kommer senare";
+  e-mail and scanner are active when `IMAP_*` or `DIARIUM_SCAN_DIR` is set.
+- **All files are saved.** Text is extracted with the standard library from docx/xlsx/pptx/odt/ods/rtf/html/
+  md/csv/json/xml/txt/eml, and with pymupdf from PDF. Other files (exe, zip, audio, ...) are saved unchanged and
+  shown as "Inte sökbar". Zip-based formats have a 50 MB uncompressed limit; text is capped at 2M characters.
+- **OCR:** images and scanned PDF pages (pages without a text layer) are read by the local vision model.
+  The agent gets them only through the MCP tools `ocr_vantande` (one file, pages as 150 dpi PNG) and
+  `ocr_spara`. The text is stored as a new derived `fil` row (`roll='OCR'`, `harledd_fran` = the original);
+  the original is never changed. The handling page labels it as machine-read text that may contain errors.
+  The audit log stores only the number of characters, never the text.
+
+## The guide and "Att göra nu"
+
+- Idag shows **Att göra nu**: an ordered, role-specific list (late items first) with colour-coded phases:
+  Ta emot (blue), Samla (violet), Pröva och besluta (amber), Skicka (green), Klart (grey).
+  A colour always has its name next to it. **Så arbetar vi** (`/sa-arbetar-vi`) explains the three flows.
+- At login the chat greets the user with the list and asks "Ska jag guida dig?". When the guide is on, it
+  comments on each page, says what was just done, and ticks off finished items. All guide texts are fixed
+  (`src/diarium/guide.py`), with no AI call. Typing "guida mig" or "sluta guida" switches it on or off,
+  also without AI. The choice is stored per user (`anvandare.guide`), not the chat itself.
+
 ## MCP tools (for the AI)
 
 inkorg_lista, handling_hamta, handling_klassa, sok, arende_sok, arende_skapa,
 handling_koppla, arende_avsluta, begaran_skapa, begaran_foresla,
 maskning_foresla, utkast_skapa, rattelse_foresla, gallring_foresla, notifiera,
-begaran_vantande, begaran_ai_klar
+begaran_vantande, begaran_ai_klar, ocr_vantande, ocr_spara
 
 ## Tests
 

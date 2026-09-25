@@ -70,9 +70,12 @@ def test_idag_rader_gar_att_oppna(env):
     soup = BeautifulSoup(client.get("/", follow_redirects=False).text, "html.parser")
     rader_ = soup.select("#att-granska tbody tr")
     assert rader_ and all(r.find("a", href=lambda h: h and h.startswith("/handlingar/")) for r in rader_)
-    beg = soup.select("#begaran tbody tr")
-    assert beg and all(r.find("a", href=lambda h: h and h.startswith("/begaran/")) for r in beg)
-    assert soup.find(attrs={"hx-post": "/api/upload"}), "formulär för uppladdning saknas på Idag"
+    # Begäran finns i listan Att göra nu (och på sidan Begäran). Nya filer läggs in på Skapa.
+    gora = soup.select("#att-gora li a")
+    assert any(a["href"].startswith("/begaran/") for a in gora), "Att göra nu ska leda till begäran"
+    assert soup.find("a", href="/skapa"), "Idag ska leda till Skapa"
+    skapa = BeautifulSoup(client.get("/skapa", follow_redirects=False).text, "html.parser")
+    assert skapa.find(attrs={"hx-post": "/api/skapa/filer"}), "formulär för nya filer saknas på Skapa"
     lista = BeautifulSoup(client.get("/begaran").text, "html.parser")
     assert lista.find(attrs={"hx-post": "/api/begaran"}), "formulär för ny begäran saknas på Begäran"
 
@@ -258,7 +261,9 @@ def test_begaran_registreras_beslutas_och_expedieras(env):
     # Registratorn expedierar från Idag.
     client.cookies.clear()
     logga_in(client, "ADMIN")
-    html, el = _knapp(client, "/", f"/api/begaran/{bid}/expediera")
+    idag = BeautifulSoup(client.get("/", follow_redirects=False).text, "html.parser")
+    assert idag.select_one(f'#att-gora a[href="/begaran/{bid}"]'), "Att göra nu ska säga att beslutet ska skickas"
+    html, el = _knapp(client, f"/begaran/{bid}", f"/api/begaran/{bid}/expediera")
     assert htmx_post(client, html, el).status_code == 200
     assert rader(db, f"SELECT status FROM begaran WHERE id = {bid}") == "EXPEDIERAD"
     # Expediera före beslut går inte.
@@ -308,7 +313,7 @@ def test_registrator_tar_fram_handlingar_till_ny_begaran(env):
     bid = rader(db, "SELECT MAX(id) FROM begaran")
     assert r.headers.get("HX-Redirect") == f"/begaran/{bid}", "efter registreringen ska registratorn hamna i begäran"
     idag = BeautifulSoup(client.get("/").text, "html.parser")
-    assert idag.find("a", href=f"/begaran/{bid}"), "Idag ska leda till begäran"
+    assert idag.select_one(f'#att-gora a[href="/begaran/{bid}"]'), "Idag ska leda till begäran"
     # Sök, lägg till en träff, ta bort den igen, lägg till och lämna.
     html, el = _knapp(client, f"/begaran/{bid}?q=kränkande", "/lagg-till")
     assert htmx_post(client, html, el).status_code == 200

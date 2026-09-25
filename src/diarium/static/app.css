@@ -390,3 +390,57 @@ details.sok-fler form { margin-top: .75rem; }
 .behover-ratt form.inline { margin-right: .5rem; }
 .delegation-utkast { border-top: 1px solid var(--border, #ddd); margin-top: 1rem; padding-top: .5rem; }
 #senaste td a.knapp { white-space: nowrap; padding: .3rem .7rem; font-size: .9rem; }
+
+/* Faser: samma färg överallt för samma steg i arbetet. Färgen har alltid en text bredvid sig (WCAG 1.4.1). */
+:root { --fas-in:#1d4ed8; --fas-samla:#7c3aed; --fas-prova:#b45309; --fas-skicka:#15803d; --fas-klar:#4b5563; }
+.fas { display: inline-flex; align-items: center; gap: .35rem; margin: 0 0 .25rem; font-size: .8rem; font-weight: 700;
+       letter-spacing: .04em; text-transform: uppercase; color: var(--fas-farg, var(--muted)); }
+.fas::before { content: ""; width: .7rem; height: .7rem; border-radius: 50%; background: var(--fas-farg, var(--muted)); }
+.fas-in { --fas-farg: var(--fas-in); } .fas-samla { --fas-farg: var(--fas-samla); } .fas-prova { --fas-farg: var(--fas-prova); }
+.fas-skicka { --fas-farg: var(--fas-skicka); } .fas-klar { --fas-farg: var(--fas-klar); }
+.fas-ram { border-left: 6px solid var(--fas-farg, var(--border-strong)); }
+
+/* Steg i en guide (Skapa): 1, 2, 3 */
+
+/* Släpp filer här */
+.slapp { display: block; border: 2px dashed var(--border-strong); border-radius: var(--radie); padding: 1.5rem;
+         text-align: center; background: var(--surface-2); cursor: pointer; margin-bottom: .75rem; }
+.slapp.over { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 8%, var(--surface)); }
+.slapp input[type=file] { display: block; margin: .75rem auto 0; max-width: 100%; }
+.fillista { margin: 0 0 1rem; padding-left: 1.2rem; }
+.fillista small { color: var(--muted); }
+fieldset.form-row { border: 0; padding: 0; margin: 0 0 1rem; }
+fieldset.form-row legend { font-weight: 600; margin-bottom: .25rem; }
+label.val { display: block; font-weight: 400; margin: .2rem 0; }
+
+/* Små etiketter för läge */
+.bricka { display: inline-block; padding: .05rem .5rem; border-radius: 999px; font-size: .85rem; font-weight: 600;
+          border: 1px solid currentColor; white-space: nowrap; }
+.bricka.ok { color: var(--ok); } .bricka.varning { color: var(--warn); } .bricka.info { color: var(--primary); }
+.bricka.gra { color: var(--muted); }
+tr.avstangd td { color: var(--muted); }
+.notis.varning { background: color-mix(in srgb, var(--warn) 10%, var(--surface)); font-weight: 400; }
+
+/* Idag: Att göra nu */
+ol.att-gora { list-style: none; padding: 0; margin: 0 0 .75rem; display: grid; gap: .5rem; }
+ol.att-gora li { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: .5rem .75rem; }
+ol.att-gora li .fas { display: flex; }
+.bricka.fel { color: var(--danger); }
+
+/* Så arbetar vi */
+.fasnyckel { display: flex; flex-wrap: wrap; gap: 1rem; list-style: none; padding: 0; margin: 0 0 1rem; }
+ol.flodessteg { list-style: none; padding: 0; margin: 0; display: grid; gap: .6rem;
+                grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); counter-reset: steg; }
+ol.flodessteg li { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: .6rem .8rem; }
+ol.flodessteg li strong::before { counter-increment: steg; content: counter(steg) ". "; }
+ol.flodessteg li p { margin: .3rem 0; }
+
+/* Guiden i chatten */
+.guide-lista { padding-left: 1.2rem; margin: .25rem 0 .5rem; }
+.guide-lista li { margin: .2rem 0; }
+.guide-lista li.gjord { color: var(--muted); }
+.guide-lista .bock, .guide-gjort { color: var(--ok); font-weight: 700; }
+.guide-tips { font-size: .9rem; color: var(--muted); }
+.guide-val { margin: .5rem 0; }
+
+.form-row > small { display: block; color: var(--muted); margin-top: .25rem; }
