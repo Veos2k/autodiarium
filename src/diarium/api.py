@@ -896,7 +896,7 @@ async def begaran_beslut(request: Request, id: int):
 
 @app.get("/api/beslut/{id}/paket")
 async def beslut_paket(request: Request, id: int):
-    """Hämta det godkända paketet. Bara den som signerade."""
+    """Hämta det godkända paketet. Den som signerade, och registratorn (ADMIN) som skickar det."""
     user = require_role(request, "ADMIN", "BESLUTSFATTARE")
 
     conn = get_db()
@@ -904,8 +904,8 @@ async def beslut_paket(request: Request, id: int):
         beslut = conn.execute("SELECT * FROM beslut WHERE id = ?", (id,)).fetchone()
         if not beslut:
             raise HTTPException(404, "Beslutet finns inte.")
-        if beslut["beslutsfattare"] != str(user["id"]):
-            raise HTTPException(403, "Bara den som fattade beslutet kan hämta paketet.")
+        if beslut["beslutsfattare"] != str(user["id"]) and user["roll"] != "ADMIN":
+            raise HTTPException(403, "Bara den som fattade beslutet och registratorn kan hämta paketet.")
 
         # Hämta filer
         omfattning = json.loads(beslut["omfattning"])

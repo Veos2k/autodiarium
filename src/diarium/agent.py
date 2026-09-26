@@ -499,16 +499,15 @@ async def process_inkorg_once(token, llm_func=None):
                 print(f"inkorg_lista error: {result.content[0].text}")
                 return
 
-            inkorg_text = result.content[0].text
-            try:
-                inkorg = json.loads(inkorg_text)
-            except json.JSONDecodeError:
-                import ast
-                inkorg = ast.literal_eval(inkorg_text)
-
-            # Handle single dict or list
-            if isinstance(inkorg, dict):
-                inkorg = [inkorg]
+            # FastMCP ger en lista som ett block per element (eller ett block med hela listan).
+            inkorg = []
+            for block in result.content:
+                try:
+                    del_ = json.loads(block.text)
+                except json.JSONDecodeError:
+                    import ast
+                    del_ = ast.literal_eval(block.text)
+                inkorg.extend(del_ if isinstance(del_, list) else [del_])
 
             for item in inkorg:
                 handling_id = item.get("id")
@@ -577,6 +576,11 @@ async def process_inkorg_once(token, llm_func=None):
                     "motivering": klassa_result.get("motivering", ""),
                     "larm": klassa_result.get("larm"),
                 }
+                # Mejlets From och To är fakta. Modellen kortar ibland ner dem till ett förnamn: behåll adressen.
+                for falt in ("avsandare", "mottagare"):
+                    fore = str(handling.get(falt) or "")
+                    if "@" in fore and "@" not in str(args[falt] or ""):
+                        args[falt] = fore
                 
                 # Torkörning först
                 try:
@@ -674,6 +678,8 @@ async def process_inkorg_once(token, llm_func=None):
                     if result.isError:
                         raise RuntimeError(f"Verktyget {namn} misslyckades: {result.content}")
                     delar = [json.loads(c.text) for c in result.content]
+                    if not delar:
+                        return []  # Verktyget gav en tom lista.
                     return delar[0] if len(delar) == 1 and isinstance(delar[0], list) else (delar[0] if isinstance(delar[0], dict) else delar)
                 
                 await begaran_forslag_once(call_tool, ask_llm)

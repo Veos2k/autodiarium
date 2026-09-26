@@ -203,11 +203,15 @@ def test_beslut_delvis_avslag_fran_vyn(env):
     pdf = rad.find("a", string=re.compile("Beslut \\(PDF\\)"))
     assert pdf and client.get(pdf["href"], follow_redirects=False).content[:4] == b"%PDF"
     assert rad.find("a", href=f"/api/beslut/{bid}/paket") is not None
-    # Andra ser beslutet men inte paketlänken (bara den som beslutade får hämta paketet).
+    # Registratorn (ADMIN) skickar handlingarna, så hen får också paketet. Andra får det inte.
     client.cookies.clear()
     logga_in(client, "ADMIN")
     rad = BeautifulSoup(sida(client, "/beslut"), "html.parser").find("tr", attrs={"data-beslut": str(bid)})
-    assert rad is not None and rad.find("a", href=f"/api/beslut/{bid}/paket") is None
+    assert rad is not None and rad.find("a", href=f"/api/beslut/{bid}/paket") is not None
+    assert client.get(f"/api/beslut/{bid}/paket", follow_redirects=False).status_code == 200
+    client.cookies.clear()
+    logga_in(client, "REVISOR")
+    assert client.get(f"/api/beslut/{bid}/paket", follow_redirects=False).status_code == 403
 
 
 def test_beslut_utan_ratt_kod_nekas(env):

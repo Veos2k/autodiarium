@@ -583,6 +583,15 @@ def handling_text(conn, handling_id):
     return " ".join(d for d in delar if d)
 
 
+def _rubrik(msg, namn):
+    """Ett huvud i mejlet som text, till exempel From: "Lisa Holm <lisa.holm@example.se>". None om det saknas."""
+    try:
+        v = msg.get(namn)
+        return (str(v).strip()[:300] or None) if v else None
+    except Exception:
+        return None
+
+
 def ingest(conn, store, data, ursprungsnamn="handling.eml", mime="application/eml",
            aktor=("SYSTEM", None), kanal=None):
     """Motta rådata, skapa filer och en oklassificerad handling.
@@ -596,6 +605,7 @@ def ingest(conn, store, data, ursprungsnamn="handling.eml", mime="application/em
 
     # Om det är .eml, parsea
     message_id = None
+    msg = None
     if mime == "application/eml" or ursprungsnamn.lower().endswith(".eml"):
         msg = email.message_from_bytes(data, policy=email.policy.default)
         message_id = msg.get("Message-ID")
@@ -630,9 +640,11 @@ def ingest(conn, store, data, ursprungsnamn="handling.eml", mime="application/em
         conn.execute("""
             INSERT INTO handling (
                 riktning, allman_status, kanal, inkom_at, beskrivning,
-                kalla_ref, datum_osaker
-            ) VALUES (?, 'ALLMAN', ?, ?, '', ?, ?)
-        """, ("INKOMMEN", kanal, inkom_at, message_id, datum_osaker))
+                kalla_ref, datum_osaker, avsandare, mottagare
+            ) VALUES (?, 'ALLMAN', ?, ?, '', ?, ?, ?, ?)
+        """, ("INKOMMEN", kanal, inkom_at, message_id, datum_osaker,
+              _rubrik(msg, "From") if msg is not None else None,
+              _rubrik(msg, "To") if msg is not None else None))
         handling_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
 
         # Om det är .eml, parsea och spara bilagor

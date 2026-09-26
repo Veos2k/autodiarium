@@ -262,9 +262,9 @@ def tool_handling_hamta(id: int) -> dict:
 def tool_handling_klassa(id: int, avsikt: str, allman_status: str,
                          process_kod: str, riktning: str, datum: str,
                          avsandare: str, mottagare: str, beskrivning: str,
-                         sekretess_lagrum: list = None,
-                         sekretess_falt: list = None,
-                         motivering: str = None, larm: str = None) -> dict:
+                         sekretess_lagrum: list | None = None,
+                         sekretess_falt: list | None = None,
+                         motivering: str | None = None, larm: str | None = None) -> dict:
     """Ordna en handling."""
     _check_rate()
     conn = connect(_get_db_path())  # auth done in AuthMiddleware
@@ -284,7 +284,7 @@ def tool_handling_klassa(id: int, avsikt: str, allman_status: str,
 
 
 @mcp.tool(name="sok")
-def tool_sok(fraga: str, filter: dict = None) -> list:
+def tool_sok(fraga: str, filter: dict | None = None) -> list:
     """Fulltext och semantisk sökning."""
     _check_rate()
     conn = connect(_get_db_path())  # auth done in AuthMiddleware
@@ -312,7 +312,7 @@ def tool_arende_sok(fraga: str) -> list:
 
 @mcp.tool(name="arende_skapa")
 def tool_arendeskapa(rubrik: str, typ: str = "ARENDE",
-                      process_kod: str = None) -> dict:
+                      process_kod: str | None = None) -> dict:
     """Skapa nytt ärende."""
     _check_rate()
     conn = connect(_get_db_path())  # auth done in AuthMiddleware
@@ -356,7 +356,7 @@ def tool_arendavsluta(id: int, motivering: str) -> dict:
 
 
 @mcp.tool(name="begaran_skapa")
-def tool_begaran_skapa(kalla_handling_id: int = None,
+def tool_begaran_skapa(kalla_handling_id: int | None = None,
                        text: str = "", kanal: str = "MEJL",
                        typ: str = "TF") -> dict:
     """Starta en TF- eller GDPR-begäran."""
@@ -410,7 +410,7 @@ def tool_begaran_vantande() -> list:
 
 
 @mcp.tool(name="begaran_ai_klar")
-def tool_begaran_ai_klar(begaran_id: int, sokord: list = None, fel: str = None) -> dict:
+def tool_begaran_ai_klar(begaran_id: int, sokord: list | None = None, fel: str | None = None) -> dict:
     """Markera att AI:n gått igenom begäran."""
     _check_rate()
     conn = connect(_get_db_path())  # auth done in AuthMiddleware
@@ -503,7 +503,7 @@ def tool_notifiera(roll: str, handling_id: int, skal: str) -> dict:
 
 
 @mcp.tool(name="mall_sok")
-def tool_mall_sok(fraga: str = None, kategori: str = None, tagg: str = None) -> list:
+def tool_mall_sok(fraga: str | None = None, kategori: str | None = None, tagg: str | None = None) -> list:
     """Sök mallar efter fråga, kategori eller tagg."""
     _check_rate()
     from .katalog import ladda_mallar
@@ -536,7 +536,7 @@ def tool_mall_sok(fraga: str = None, kategori: str = None, tagg: str = None) -> 
 
 
 @mcp.tool(name="mall_hamta")
-def tool_mall_hamta(id: str, variabler: dict = None) -> dict:
+def tool_mall_hamta(id: str, variabler: dict | None = None) -> dict:
     """Hämta en mall och fyll i variabler."""
     _check_rate()
     from .katalog import ladda_mallar
@@ -568,7 +568,7 @@ def tool_mall_hamta(id: str, variabler: dict = None) -> dict:
 
 
 @mcp.tool(name="prejudikat_sok")
-def tool_prejudikat_sok(handling_id: int = None, text: str = None) -> list:
+def tool_prejudikat_sok(handling_id: int | None = None, text: str | None = None) -> list:
     """Sök efter tidigare granskade handlingar som few-shot-exempel."""
     _check_rate()
     conn = connect(_get_db_path())  # auth done in AuthMiddleware
@@ -584,9 +584,9 @@ def tool_prejudikat_sok(handling_id: int = None, text: str = None) -> list:
 def tool_klassa_kontrollera(id: int, avsikt: str, allman_status: str,
                             process_kod: str, riktning: str, datum: str,
                             avsandare: str, mottagare: str, beskrivning: str,
-                            sekretess_lagrum: list = None,
-                            sekretess_falt: list = None,
-                            motivering: str = None, larm: str = None) -> dict:
+                            sekretess_lagrum: list | None = None,
+                            sekretess_falt: list | None = None,
+                            motivering: str | None = None, larm: str | None = None) -> dict:
     """Torkörning av klassa - returnerar fel utan att skriva."""
     _check_rate()
     conn = connect(_get_db_path())  # auth done in AuthMiddleware
@@ -607,7 +607,7 @@ def tool_klassa_kontrollera(id: int, avsikt: str, allman_status: str,
 
 
 @mcp.tool(name="tagg_lista")
-def tool_tagg_lista(facett: str = None) -> list:
+def tool_tagg_lista(facett: str | None = None) -> list:
     """Listar godkända taggar, filtrerade på facett om önskat."""
     _check_rate()
     conn = connect(_get_db_path())  # auth done in AuthMiddleware
@@ -690,7 +690,7 @@ def main():
     """Kör MCP-servern."""
     import uvicorn
     app = AuthMiddleware(mcp.streamable_http_app())
-    uvicorn.run(app, host="127.0.0.1", port=8765)
+    uvicorn.run(app, host="127.0.0.1", port=int(os.environ.get("DIARIUM_MCP_PORT", "8765")))
 
 
 

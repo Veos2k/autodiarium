@@ -1,0 +1,82 @@
+"""Gate (senior): agenten ordnar ALLA handlingar i inkorgen över riktig MCP (HTTP), även när larm är null.
+
+Fel som testet fångar: bara första handlingen i inkorgen togs (FastMCP ger ett block per listelement),
+och handling_klassa nekade larm = null.
+"""
+import asyncio
+import os
+import socket
+import sqlite3
+import sys
+import threading
+import time
+
+import pytest
+
+sys.path.insert(0, os.path.dirname(__file__))
+
+
+def _ledig_port():
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    port = s.getsockname()[1]
+    s.close()
+    return port
+
+
+@pytest.fixture
+def mcp_server(tmp_path, monkeypatch):
+    import seed_demo
+    db = seed_demo.seed(str(tmp_path / "demo"))
+    monkeypatch.setenv("DIARIUM_DB", db)
+    monkeypatch.setenv("DIARIUM_STORE", str(tmp_path / "demo" / "obj"))
+    import uvicorn
+    from diarium import mcp_server as m
+    monkeypatch.setattr(m, "_check_rate", lambda: None)
+    port = _ledig_port()
+    server = uvicorn.Server(uvicorn.Config(m.AuthMiddleware(m.mcp.streamable_http_app()), host="127.0.0.1",
+                                           port=port, log_level="warning"))
+    t = threading.Thread(target=server.run, daemon=True)
+    t.start()
+    for _ in range(100):
+        if server.started:
+            break
+        time.sleep(0.05)
+    monkeypatch.setenv("MCP_SERVER_URL", f"http://127.0.0.1:{port}/mcp")
+    yield db
+    server.should_exit = True
+    t.join(5)
+
+
+def test_agenten_ordnar_hela_inkorgen(mcp_server):
+    db = mcp_server
+    from diarium.agent import process_inkorg_once
+    from diarium.intake import ingest
+    from diarium.store import Store
+    c = sqlite3.connect(db)
+    c.row_factory = sqlite3.Row
+    store = Store(os.environ["DIARIUM_STORE"])
+    nya = [ingest(c, store, f"Protokoll nummer {i} från elevrådet.".encode(), f"protokoll_{i}.txt", "text/plain")
+           for i in range(3)]
+    mejl = ingest(c, store, b"From: Elevradet <elevradet@skolan.example>\r\nTo: arkiv@skolan.example\r\n"
+                           b"Subject: Protokoll\r\nDate: Thu, 24 Sep 2026 09:12:00 +0200\r\n\r\nProtokollet.\r\n",
+                  "protokoll.eml", "application/eml")
+    nya.append(mejl)
+    c.commit()
+
+    anrop = []
+
+    async def fake_llm(prompt, system_prompt=None):
+        anrop.append(prompt)
+        return {"avsikt": "inkommen_handling", "allman_status": "ALLMAN", "process_kod": "9.9",
+                "riktning": "INKOMMEN", "datum": "2026-09-10", "avsandare": "Elevrådet", "mottagare": "",
+                "beskrivning": "Protokoll från elevrådet", "sekretess_lagrum": [], "sekretess_falt": [],
+                "motivering": "Ett protokoll.", "larm": None, "taggar": []}
+
+    asyncio.run(process_inkorg_once("demo-mcp-token", llm_func=fake_llm))
+    for hid in nya:
+        rad = c.execute("SELECT beskrivning, process_kod FROM handling WHERE id = ?", (hid,)).fetchone()
+        assert rad["process_kod"] == "9.9" and rad["beskrivning"] == "Protokoll från elevrådet", (hid, dict(rad))
+    assert len(anrop) >= len(nya)
+    # Modellen svarar bara "Elevrådet". Adressen från mejlet ska stå kvar.
+    assert "elevradet@skolan.example" in c.execute("SELECT avsandare FROM handling WHERE id = ?", (mejl,)).fetchone()[0]

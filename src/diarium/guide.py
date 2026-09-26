@@ -91,7 +91,7 @@ def att_gora(conn, user, now=None):
             "FROM begaran b LEFT JOIN arende a ON a.id = b.arende_id WHERE b.status IN ('NY', 'BESLUTAD') "
             "ORDER BY b.tidsmal_at"):
         tid, prio = _tid(b, now)
-        vad = "Begäran " + (b["arende_nr"] or str(b["id"])) + (" (GDPR)" if b["typ"] == "GDPR" else "")
+        vad = "Begäran " + (b["arende_nr"] or str(b["id"])) + (" (GDPR)" if b["typ"] == "BEGARAN_GDPR" else "")
         mig = b["tilldelad_id"] == uid
         if b["status"] == "BESLUTAD":
             if roll == "ADMIN":

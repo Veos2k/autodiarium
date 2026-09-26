@@ -45,7 +45,7 @@ Markera sedan begäran som expedierad.</p>
 <p><button type="button" class="sekundar liten" data-kopiera="svar-skicka">Kopiera texten</button></p>
 </details>
 {% endif %}
-{% for x in beslut %}{% if x.beslutsfattare == user.id|string %}<p><a class="knapp sekundar" href="/api/beslut/{{ x.id }}/paket">{% if x.typ == "AVSLAG" %}Hämta beslutet att skicka (zip){% else %}Hämta beslut och handlingar att skicka (zip){% endif %}</a></p>{% endif %}{% endfor %}
+{% for x in beslut %}{% if x.beslutsfattare == user.id|string or user.roll == "ADMIN" %}<p><a class="knapp sekundar" href="/api/beslut/{{ x.id }}/paket">{% if x.typ == "AVSLAG" %}Hämta beslutet att skicka (zip){% else %}Hämta beslut och handlingar att skicka (zip){% endif %}</a></p>{% endif %}{% endfor %}
 {% if user.roll in ("ADMIN", "BESLUTSFATTARE") %}
 <button type="button" hx-post="/api/begaran/{{ b.id }}/expediera" hx-disabled-elt="this"
         hx-confirm="Har du skickat handlingarna eller bokat tid för läsning på plats?">Markera som expedierad</button>
@@ -347,7 +347,7 @@ Markera sedan begäran som expedierad.</p>
 {% if beslut %}
 <section class="kort" id="beslut">
 <h2>Beslut</h2>
-<ul class="lista">{% for x in beslut %}<li>{{ x.typ_text }} {{ x.beslutat_at | datum }}{% if x.beslutsfattare == user.id|string %} – <a href="/api/beslut/{{ x.id }}/paket">hämta beslut och handlingar (zip)</a>{% endif %}</li>{% endfor %}</ul>
+<ul class="lista">{% for x in beslut %}<li>{{ x.typ_text }} {{ x.beslutat_at | datum }}{% if x.beslutsfattare == user.id|string or user.roll == "ADMIN" %} – <a href="/api/beslut/{{ x.id }}/paket">hämta beslut och handlingar (zip)</a>{% endif %}</li>{% endfor %}</ul>
 {% if b.kod == "EXPEDIERAD" %}
 <p>Expedierad {{ b.expedierad_at | datum }}.</p>
 {% endif %}

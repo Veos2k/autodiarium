@@ -537,7 +537,7 @@ def register_ui_routes(app):
                 })
                 return Response(html, media_type="text/html")
             ogranskade = conn.execute("""
-                SELECT h.id, h.inkom_at, h.upprattad_at, h.beskrivning, h.avsandare, h.sekretess_lagrum,
+                SELECT h.id, h.inkom_at, h.upprattad_at, h.beskrivning, h.avsandare, h.sekretess_lagrum, h.process_kod,
                        (SELECT f.ursprungsnamn FROM fil f WHERE f.handling_id = h.id ORDER BY f.id LIMIT 1) AS filnamn
                 FROM handling h
                 WHERE h.granskad_av IS NULL AND h.allman_status IS NOT 'EJ_ALLMAN'
@@ -963,7 +963,7 @@ def register_ui_routes(app):
                         "{{maskningsinfo}}": ("Vissa uppgifter är maskade. Skälen står i beslutet."
                                               if beslut[-1]["typ"] == "DELVIS_AVSLAG" else ""),
                         "{{avgift}}": ("ingen" if not avg else f"{avg:.2f} kr".replace(".", ",")) if avg is not None
-                                      else "[avgift – se beslutet]",
+                                      else "[avgift – fyll i, eller skriv ingen]",
                     }).replace("\n\n\n\n", "\n\n"),
                 }
         finally:

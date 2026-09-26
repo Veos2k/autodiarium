@@ -275,6 +275,12 @@ def _epost_adress(text):
     return m.group(0) if m else None
 
 
+def _namn_i_avsandare(text):
+    """Namnet i en avsändare som "Karin Svensson <karin.s@example.se>". Tom text om det inte finns."""
+    namn = re.sub(r"<?[\w.+-]+@[\w-]+(?:\.[\w-]+)+>?", "", text or "").strip().strip('"').strip()
+    return namn[:200]
+
+
 def begaran_skapa(conn, kalla_handling_id=None, text="", kanal="MEJL",
                    typ="TF", aktor=("SYSTEM", None), now=None,
                    sokande=None, kontakt=None, onskad_form=None,
@@ -291,6 +297,20 @@ def begaran_skapa(conn, kalla_handling_id=None, text="", kanal="MEJL",
         else:
             rubrik = "Begäran om allmän handling"
             arende_typ = "BEGARAN_TF"
+
+        # AI-stödet skapar begäran från en handling: ta kanal och mottagningstid från handlingen.
+        # Tiden för att svara räknas från när begäran kom in, inte från när den registrerades.
+        if kalla_handling_id:
+            kalla = conn.execute("SELECT kanal, inkom_at FROM handling WHERE id = ?", (kalla_handling_id,)).fetchone()
+            if kalla and kanal == "AUTO" and kalla["kanal"]:
+                kanal = kalla["kanal"]
+            if kalla and kalla["inkom_at"]:
+                try:
+                    inkom = datetime.fromisoformat(kalla["inkom_at"])
+                    if inkom.tzinfo is not None and now - timedelta(days=60) < inkom < now:
+                        now = inkom.astimezone(now.tzinfo)
+                except (ValueError, TypeError):
+                    pass
 
         aid = arende_skapa(conn, rubrik, arende_typ, aktor=aktor)
         # arende_skapa does its own commit via `with conn:`, so we're fine
@@ -320,6 +340,8 @@ def begaran_skapa(conn, kalla_handling_id=None, text="", kanal="MEJL",
         if kanal == "MEJL" and kalla_handling_id and not kontakt:
             fran = conn.execute("SELECT avsandare FROM handling WHERE id = ?", (kalla_handling_id,)).fetchone()
             kontakt = _epost_adress(fran[0] if fran else None)
+            if kontakt and not sokande:
+                sokande = _namn_i_avsandare(fran[0]) or None
             if kontakt and not onskad_form:
                 onskad_form = "EPOST"
         conn.execute("""

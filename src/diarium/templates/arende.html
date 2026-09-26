@@ -63,7 +63,7 @@
 
 {% if beslut %}
 <h3>Beslut</h3>
-<ul class="lista">{% for b in beslut %}<li>{{ b.typ_text }} {{ b.beslutat_at | datum }}{% if b.beslutsfattare == user.id|string %} – <a href="/api/beslut/{{ b.id }}/paket">hämta beslut och handlingar (zip)</a>{% endif %}</li>{% endfor %}</ul>
+<ul class="lista">{% for b in beslut %}<li>{{ b.typ_text }} {{ b.beslutat_at | datum }}{% if b.beslutsfattare == user.id|string or user.roll == "ADMIN" %} – <a href="/api/beslut/{{ b.id }}/paket">hämta beslut och handlingar (zip)</a>{% endif %}</li>{% endfor %}</ul>
 {% endif %}
 
 <h3>Handlingar</h3>

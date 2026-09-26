@@ -35,7 +35,7 @@
 {% endif %}
 <h2 id="att-granska-rubrik">Att granska</h2>
 {% if ogranskade %}
-<p>AI-stödet har föreslagit uppgifter för de här handlingarna. Klicka på en beskrivning för att se förslaget, filen och rätta. Enkla handlingar kan du markera och godkänna flera på en gång.</p>
+<p>AI-stödet har föreslagit uppgifter för de här handlingarna. De enkla är redan markerade: de har beskrivning och process och ingen sekretess. Titta igenom listan och klicka <strong>Godkänn markerade</strong>. Handlingar med sekretess eller utan förslag öppnar du och kontrollerar en och en.</p>
 <form hx-post="/api/granska" hx-disabled-elt="button">
 <table id="att-granska" class="kortlista" aria-labelledby="att-granska-rubrik">
     <thead>
@@ -50,7 +50,8 @@
     <tbody>
     {% for h in ogranskade %}
     <tr>
-        <td><input type="checkbox" name="handling_ids" value="{{ h.id }}" class="granska-check" aria-label="Välj {{ h.beskrivning or h.filnamn or ('handling ' ~ h.id) }}"></td>
+        {% set enkel = h.beskrivning and h.process_kod and not (h.sekretess_lagrum | fran_json) %}
+        <td>{% if h.beskrivning %}<input type="checkbox" name="handling_ids" value="{{ h.id }}" class="granska-check"{% if enkel %} checked{% endif %} aria-label="Välj {{ h.beskrivning }}">{% endif %}</td>
         <td class="nowrap k-datum">{{ (h.inkom_at or h.upprattad_at or "") | datum }}</td>
         <td class="k-fran">{{ h.avsandare | kort_adress }}</td>
         <td class="k-rubrik"><a href="/handlingar/{{ h.id }}">{% if h.beskrivning %}{{ h.beskrivning }}{% else %}{{ h.filnamn or ("Handling " ~ h.id) }} <span class="badge">inget AI-förslag ännu</span>{% endif %}</a></td>

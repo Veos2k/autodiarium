@@ -124,7 +124,9 @@ def seed(katalog):
                           ("huvudman_kommuner", "Exempelstad och Grannby kommun"),
                           ("huvudman_enheter", "Förskolan Solen, Exempelskolan F–9"),
                           ("huvudman_storlek", "STOR"),
-                          ("kontaktperson", "registratorn Rita Registrator, registrator@skolan.example")):
+                          ("kontaktperson", "registratorn Rita Registrator, registrator@skolan.example"),
+                          # Demo: AI-agenten ansluter med koden demo-mcp-token (DIARIUM_MCP_TOKEN).
+                          ("mcp_token", hashlib.sha256(b"demo-mcp-token").hexdigest())):
         conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES (?, ?)", (nyckel, varde))
     conn.commit()
     store = Store(os.environ["DIARIUM_STORE"])
