@@ -250,6 +250,15 @@ async def svara(conn, user, fraga, historik, sida=None):
     idag = datetime.now(ZoneInfo("Europe/Stockholm")).strftime("%Y-%m-%d %H:%M")
     messages[0]["content"] += (f"\n\n## Personen du pratar med\n{user.get('namn') or ''}, {namn_roll}."
                                f"\n\n## Just nu\nDatum och tid i Sverige: {idag}.")
+    if roll == "REVISOR":
+        messages[0]["content"] += (
+            "\n\n## Vad revisorn kan göra\nRevisorn granskar att diariet sköts rätt, men har inte tillgång till innehållet "
+            "i diariet: inte sökningen, ärenden, handlingar, begäran eller beslut. Du kan inte heller söka eller öppna "
+            "sådant åt revisorn. Ber revisorn dig söka efter ärenden, handlingar, elever, personer eller begäran: säg "
+            "direkt och kort att revisorn inte har tillgång till det i Diariet. Sök inte i handboken i stället, och "
+            "erbjud aldrig att öppna ett ärende, en handling eller en begäran. Säg vad revisorn kan göra: verifiera "
+            "loggen på sidan [Verifiera loggen](/logg/verifiera), läsa [handboken för revisorn](/hjalp/handbok/revisor) "
+            "och lagwikin. Vill revisorn granska ett visst ärende, kan registratorn visa det.")
     plats = sida_text(sida)
     if plats:
         messages[0]["content"] += f"\n\n## Sidan som personen tittar på nu\n{plats}"
@@ -356,7 +365,7 @@ async def svara(conn, user, fraga, historik, sida=None):
                         res = {"fel": str(e)}
                     result = json.dumps(res, ensure_ascii=False)
                 elif namn == "visa_sida":
-                    res, lank = visa_sida(args.get("lank"))
+                    res, lank = visa_sida(args.get("lank"), conn, user)
                     effekt["visa"] = lank or effekt["visa"]
                     result = json.dumps(res, ensure_ascii=False)
                 elif namn == "las_sida":
@@ -549,10 +558,55 @@ def vantar_pa_mig(conn, user):
     }
 
 
-def visa_sida(sida_lank):
-    lank = str(sida_lank or "").strip()
+REVISOR_STANGT = ("/sok", "/arenden", "/handlingar", "/begaran", "/beslut", "/skapa", "/filer", "/installningar",
+                  "/diarieutdrag.csv", "/sok.csv")
+REVISOR_NEJ = ("Revisorn har inte tillgång till innehållet i diariet: inte sökningen, ärenden, handlingar, begäran "
+               "eller beslut. Säg det kort och vänligt till personen, och erbjud inte att öppna eller söka något sådant. "
+               "Revisorn kan verifiera loggen (/logg/verifiera) och läsa handboken och lagwikin.")
+
+
+def sida_hinder(conn, user, lank):
+    """Varför personen inte kan öppna sidan, som text till modellen. None om sidan finns och personen får se den."""
+    from urllib.parse import urlsplit
+    lank = str(lank or "").strip()
     if not sida_text(lank):
-        return {"fel": "Den sidan finns inte. Använd en länk som du har fått av verktygen."}, None
+        return "Den sidan finns inte. Använd bara länkar som du har fått av verktygen."
+    path = urlsplit(lank).path.rstrip("/") or "/"
+    roll = user.get("roll")
+    if roll == "REVISOR" and any(path == p or path.startswith(p + "/") for p in REVISOR_STANGT):
+        return REVISOR_NEJ
+    if path in ("/beslut", "/skapa") and roll not in ("ADMIN", "BESLUTSFATTARE"):
+        return "Personen har inte tillgång till den sidan."
+    if path == "/installningar" and roll != "ADMIN":
+        return "Bara registratorn kan öppna Inställningar."
+    if path == "/logg/verifiera" and roll != "REVISOR":
+        return "Bara revisorn kan verifiera loggen."
+    m = re.fullmatch(r"/(handlingar|arenden|begaran)/(\d+)", path)
+    if m:
+        tabell = {"handlingar": "handling", "arenden": "arende", "begaran": "begaran"}[m.group(1)]
+        if not conn.execute(f"SELECT 1 FROM {tabell} WHERE id = ?", (int(m.group(2)),)).fetchone():
+            return "Den sidan finns inte. Använd bara länkar som du har fått av verktygen."
+    m = re.fullmatch(r"/wiki/([\w-]+)", path)
+    if m and m.group(1) not in ladda_wiki():
+        return "Den sidan finns inte i lagwikin. Använd bara länkar som du har fått av wiki_sok."
+    m = re.fullmatch(r"/hjalp/([a-z]+)/([a-z0-9_]+)", path)
+    if path.startswith("/hjalp/"):
+        fil = None
+        if m and m.group(1) == "onboarding":
+            fil = os.path.join(CONTENT_DIR, "onboarding.md")
+        elif m and m.group(1) in ("handbok", "dokument", "externa"):
+            fil = os.path.join(CONTENT_DIR, m.group(1), m.group(2) + ".md")
+        if not fil or not os.path.exists(fil):
+            return "Den sidan finns inte i hjälpen. Använd bara länkar som du har fått av hjalp_sok."
+    return None
+
+
+def visa_sida(sida_lank, conn=None, user=None):
+    lank = str(sida_lank or "").strip()
+    hinder = sida_hinder(conn, user, lank) if conn is not None and user else (
+        None if sida_text(lank) else "Den sidan finns inte. Använd en länk som du har fått av verktygen.")
+    if hinder:
+        return {"fel": hinder}, None
     return {"visas": lank}, lank
 
 
@@ -762,6 +816,9 @@ def las_sida(conn, user, lank):
     beskrivning = sida_text(lank)
     if beskrivning is None:
         return {"fel": "Den sidan finns inte."}
+    hinder = sida_hinder(conn, user, lank)
+    if hinder:
+        return {"fel": hinder}
     ut = {"sida": path, "beskrivning": beskrivning, "sammanhang": sidans_sammanhang(conn, path)}
     m = re.fullmatch(r"/handlingar/(\d+)", path)
     if m:
@@ -880,6 +937,10 @@ SIDOR = [
     (r"/installningar", "Inställningar"),
     (r"/wiki(?:/([\w-]+))?", "lagwikin {0}"),
     (r"/hjalp(?:/.*)?", "hjälpen"),
+    (r"/logg/verifiera", "Verifiera loggen (revisorns kontroll av loggen)"),
+    (r"/skapa", "Skapa (registrera nya handlingar)"),
+    (r"/mitt-konto", "Mitt konto"),
+    (r"/sa-arbetar-vi", "Så arbetar vi"),
 ]
 
 

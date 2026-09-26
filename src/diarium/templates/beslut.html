@@ -150,6 +150,7 @@
         <div class="form-row">
             <label for="step_up{{ b.id }}">Bekräfta med din inloggningskod</label>
             <input type="password" id="step_up{{ b.id }}" name="step_up" autocomplete="current-password" required>
+            {% if demo_kod %}<small>Demo: koden är <code>{{ demo_kod }}</code>.</small>{% endif %}
         </div>
         {% endif %}
         <button type="submit">Fatta beslut</button>

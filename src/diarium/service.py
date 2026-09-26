@@ -1748,7 +1748,7 @@ def lagrum_text(lagrum):
 
 
 def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
-                 motivering, user, onskad_form="PA_STALLET", body=None):
+                 motivering, user, onskad_form="PA_STALLET", body=None, mall_id=None, extra=None):
     """Fatta beslut om begäran.
 
     Args:
@@ -1849,7 +1849,9 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
     mallar = ladda_mallar()
     
     # Välj mall: särskild mall för ett enda lagrum om den finns, annars den allmänna.
-    if typ == "UTLAMNANDE":
+    if mall_id:
+        pass
+    elif typ == "UTLAMNANDE":
         mall_id = "beslut_utlamnande_helt"
     elif typ == "AVSLAG":
         mall_id = "beslut_avslag_helt"
@@ -1922,6 +1924,7 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
         "{{lagrum}}": ", ".join(lagrum_text(l) for l in lagrum) if lagrum else "",
         "{{besvarshanvisning}}": besvarshanvisning,
         "{{utlamningssatt}}": {"PA_STALLET": "på plats", "PAPPER": "per post", "EPOST": "per e-post"}.get(onskad_form, "på plats"),
+        **(extra or {}),
     }
     
     doc_text = mall_text
@@ -1988,6 +1991,41 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
          aktor_id=user_id_str)
 
     return bid, avgift
+
+
+def begaran_inga_handlingar(conn, store, begaran_id, user, sokta="", beslut=False):
+    """Inga handlingar finns. Utan beslut: begäran avslutas (personen har fått svar). Med beslut: ett beslut om
+    avslag skrivs från mallen "handlingen finns inte", och begäran går till steget Skicka."""
+    beg = conn.execute("SELECT status, kontroll_notering FROM begaran WHERE id = ?", (begaran_id,)).fetchone()
+    if not beg:
+        raise ValueError("Begäran finns inte.")
+    if beg["status"] != "NY":
+        raise ValueError("Begäran är redan prövad.")
+    if conn.execute("SELECT 1 FROM begaran_handling WHERE begaran_id = ?", (begaran_id,)).fetchone():
+        raise ValueError("Listan har handlingar. Ta bort dem först, eller pröva dem.")
+    sokta = (sokta or "").strip()[:1000]
+    now = stockholm_now()
+    uid = str(user["id"])
+    with conn:
+        if sokta:
+            notering = "\n".join(x for x in (beg["kontroll_notering"], sokta) if x)
+            conn.execute("UPDATE begaran SET kontroll_notering = ? WHERE id = ?", (notering, begaran_id))
+        if beslut:
+            if not user.get("kan_besluta"):
+                raise PermissionError("Bara den som har delegation får besluta om avslag.")
+            text = sokta or beg["kontroll_notering"] or "[fyll i var ni har sökt]"
+            beslut_fatta(conn, store, begaran_id, "AVSLAG", [], [], [], "Handlingen finns inte hos oss.", user,
+                         body={"checklista": {"andra_system": True, "lagrum_varje_ruta": True, "resten_lamnas_ut": True}},
+                         mall_id="beslut_avslag_finns_ej", extra={"{{sokta_system}}": text})
+            kommentar = "Inga handlingar finns. Beslut om avslag är fattat."
+        else:
+            conn.execute("UPDATE begaran SET status = 'EXPEDIERAD', expedierad_at = ? WHERE id = ?",
+                         (now.isoformat(), begaran_id))
+            logg(conn, "ANVANDARE", "UPDATE", "begaran", begaran_id,
+                 efter=json.dumps({"status": "EXPEDIERAD", "inga_handlingar": True}), aktor_id=uid)
+            kommentar = "Inga handlingar finns. Personen har fått svar, och begäran är avslutad."
+        conn.execute("INSERT INTO begaran_kommentar (begaran_id, anvandare_id, text, skapad_at) VALUES (?, ?, ?, ?)",
+                     (begaran_id, user["id"], kommentar + (f" Har letat här: {sokta}" if sokta else ""), now.isoformat()))
 
 
 def expediera(conn, begaran_id, user):

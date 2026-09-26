@@ -547,3 +547,15 @@ document.body.addEventListener('htmx:afterRequest', e => {
         };
     });
 })();
+
+// Kopiera text ur en ruta, till exempel en svarsmall.
+document.addEventListener('click', (e) => {
+    const k = e.target.closest('[data-kopiera]');
+    if (!k) return;
+    const ruta = document.getElementById(k.dataset.kopiera);
+    if (!ruta) return;
+    const klart = () => { const t = k.textContent; k.textContent = 'Kopierat'; setTimeout(() => { k.textContent = t; }, 2000); };
+    if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(ruta.value || ruta.textContent).then(klart, () => { ruta.select(); document.execCommand('copy'); klart(); });
+    } else { ruta.select(); document.execCommand('copy'); klart(); }
+});

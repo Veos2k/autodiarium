@@ -26,7 +26,9 @@
 
 <section class="kort nu fas-{{ b.nu }}" id="nu" data-steg="{{ b.nu }}">
 <h2>Nästa steg</h2>
-{% if b.nu == "klar" %}
+{% if b.nu == "klar" and not valda and not beslut %}
+<p>Begäran är avslutad. Inga handlingar fanns. Den avslutades {{ b.expedierad_at | datum }}.</p>
+{% elif b.nu == "klar" %}
 <p>Begäran är klar. Den expedierades {{ b.expedierad_at | datum }}.</p>
 {% elif b.nu == "skicka" %}
 <p>Skicka beslutet och handlingarna till personen, eller boka en tid för läsning på plats. Använd svarsmallarna.
@@ -42,8 +44,45 @@ Markera sedan begäran som expedierad.</p>
 {% elif b.nu == "prova" %}
 <p>Begäran väntar på beslut av {{ b.tilldelad_namn }}. Du behöver inte göra något nu.</p>
 {% elif b.nu == "samla" and not valda %}
-<p>{% if b.ai_forslag_at %}AI-stödet har letat men hittade inga handlingar. Sök själv nedan efter det som begärs.{% elif ai_aktiv and not b.ai_fel %}AI-stödet letar efter handlingarna. Förslagen visas nedan. Du kan söka själv under tiden.{% else %}Sök nedan efter de handlingar som begärs, och klicka Lägg till.{% endif %}
-Finns inga handlingar? Skriv det i en kommentar och svara personen med svarsmallen.</p>
+<p>{% if b.ai_forslag_at %}AI-stödet har letat men hittade inga handlingar. Sök själv nedan efter det som begärs.{% elif ai_aktiv and not b.ai_fel %}AI-stödet letar efter handlingarna. Förslagen visas nedan. Du kan söka själv under tiden.{% else %}Sök nedan efter de handlingar som begärs, och klicka Lägg till.{% endif %}</p>
+{% if kan_samla %}
+<details class="inga-handlingar" id="inga-handlingar">
+<summary>Finns det inga handlingar?</summary>
+<p>Då svarar du personen att handlingen inte finns, och avslutar begäran. Personen kan be om ett skriftligt beslut, som går att överklaga.</p>
+<details class="svarsmall">
+<summary>Svarsmall: Vi hittar inte handlingen</summary>
+<p><small>Kopiera texten till ditt svar. Fyll i det som står inom [hakparentes].</small></p>
+<textarea id="svar-finns-ej" readonly rows="12" aria-label="Svarsmall: Vi hittar inte handlingen">{{ svar_finns_ej }}</textarea>
+<p><button type="button" class="sekundar liten" data-kopiera="svar-finns-ej">Kopiera texten</button></p>
+</details>
+<form hx-post="/api/begaran/{{ b.id }}/inga-handlingar" hx-disabled-elt="button"
+      hx-confirm="Har du svarat personen att handlingen inte finns? Begäran avslutas.">
+    <div class="form-row">
+        <label for="inga-sokta">Var har du letat? (frivilligt)</label>
+        <textarea id="inga-sokta" name="sokta" rows="2" maxlength="1000" placeholder="Till exempel: diariet, rektors e-post och pärmen i expeditionen.">{{ b.kontroll_notering or "" }}</textarea>
+    </div>
+    <button type="submit">Inga handlingar finns – avsluta begäran</button>
+</form>
+<h3>Vill personen ha ett beslut som går att överklaga?</h3>
+{% if kan_besluta_jag %}
+<form hx-post="/api/begaran/{{ b.id }}/inga-handlingar" hx-disabled-elt="button" data-kraver-inmatning>
+    <input type="hidden" name="beslut" value="1">
+    <div class="form-row">
+        <label for="inga-sokta-b">Var har ni letat? (står i beslutet)</label>
+        <textarea id="inga-sokta-b" name="sokta" rows="2" maxlength="1000" required>{{ b.kontroll_notering or "" }}</textarea>
+    </div>
+    <div class="form-row">
+        <label for="inga-step-up">Bekräfta med din inloggningskod</label>
+        <input type="password" id="inga-step-up" name="step_up" autocomplete="current-password" required>
+        {% if demo_kod %}<small>Demo: koden är <code>{{ demo_kod }}</code>.</small>{% endif %}
+    </div>
+    <button type="submit" class="sekundar">Fatta beslut om avslag: handlingen finns inte</button>
+</form>
+{% else %}
+<p>Bara den som får besluta om avslag kan fatta beslutet. Välj hen under <a href="#kommentarer">Kommentarer</a>, i rutan Be någon ta hand om begäran.</p>
+{% endif %}
+</details>
+{% endif %}
 {% elif b.nu == "samla" %}
 <p>Är listan klar? Pröva den direkt{% if not kan_besluta_jag %}: det som är offentligt kan du lämna ut själv{% endif %}.</p>
 <button type="button" hx-post="/api/begaran/{{ b.id }}/till-provning" hx-disabled-elt="this">Listan är klar – pröva nu</button>

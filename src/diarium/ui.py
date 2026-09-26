@@ -199,6 +199,35 @@ BEGARAN_STEG = {"NY": 2, "BESLUTAD": 4, "EXPEDIERAD": 5}
 
 
 
+DEMO_KODER = ("admin-token", "beslutsfattare-token", "revisor-token")
+
+
+def demo_kod(conn, user):
+    """I demoläget: personens inloggningskod, om det är en av demokoderna. Annars None."""
+    import hashlib
+    if os.environ.get("DIARIUM_DEMO") != "1" or not user:
+        return None
+    rad = conn.execute("SELECT token_hash FROM anvandare WHERE id = ?", (user["id"],)).fetchone()
+    return next((k for k in DEMO_KODER if rad and rad[0] == hashlib.sha256(k.encode()).hexdigest()), None)
+
+
+def svarsmall(conn, mall_id, arende_nr, b):
+    """En svarsmall ifylld med det diariet vet. Det som saknas står inom hakparentes, så att personen fyller i det."""
+    from .katalog import ladda_mallar
+    from .chatt import kontaktperson
+    text = ladda_mallar().get(mall_id, {}).get("text", "")
+    varden = {
+        "{{diarienummer}}": arende_nr or "[diarienummer]",
+        "{{sokande_eller_anonym}}": (b.get("sokande") or "").strip(),
+        "{{sokta_system}}": (b.get("kontroll_notering") or "").strip().replace("\n", ", ") or "[skriv var ni har sökt]",
+        "{{kontaktperson}}": kontaktperson(conn),
+    }
+    for k, v in varden.items():
+        text = text.replace(k, v)
+    text = re.sub(r"^Hej ,", "Hej,", text.strip(), flags=re.M)
+    return re.sub(r"^# ", "", text, count=1)
+
+
 def begaran_nu(conn, user, kod, har_valda, tilldelad_id):
     """Var en begäran är nu: samla, prova, skicka eller klar. Samma svar på begärans sida och i ärendet."""
     from .delegation import kan_besluta as _kan_besluta
@@ -912,6 +941,8 @@ def register_ui_routes(app):
                 "SELECT id, typ, beslutat_at, beslutsfattare FROM beslut WHERE arende_id = ? ORDER BY id", (b["arende_id"],))]
             for x in beslut:
                 x["typ_text"] = KODER.get(x["typ"], x["typ"])
+            svar_finns_ej = svarsmall(conn, "svar_handling_finns_ej", b.get("arende_nr"), b) if not valda else ""
+            demo_kod_ = demo_kod(conn, user)
         finally:
             conn.close()
         for lista in (valda, bakgrund, traffar):
@@ -924,6 +955,7 @@ def register_ui_routes(app):
             "kommentarer": kommentarer, "kan_kommentera": kan_kommentera, "kollegor": kollegor,
             "valda_id": valda_id, "provning": {"OFFENTLIG": "Offentlig", "DELVIS": "Pröva sekretess", "SEKRETESS": "Sekretess"},
             "beslutsfattare": beslutsfattare, "kan_besluta_jag": kan_besluta_jag, "ai_aktiv": ai_aktiv,
+            "svar_finns_ej": svar_finns_ej, "demo_kod": demo_kod_,
         })
         return Response(html, media_type="text/html")
 
@@ -948,11 +980,12 @@ def register_ui_routes(app):
             from .delegation import personer_med_ratt
             med_ratt = personer_med_ratt(conn)
             fyra_ogon = (conn.execute("SELECT varde FROM installning WHERE nyckel = 'fyra_ogon'").fetchone() or ["0"])[0] == "1"
+            demo_kod_ = demo_kod(conn, user)
         finally:
             conn.close()
         html = render_template("beslut.html", {"active": "beslut", "user": user, "begaraner": data, "koder": KODER,
                                                "senaste": senaste, "lagrum_lista": sorted(LAGRUM),
-                                               "med_ratt": med_ratt, "fyra_ogon": fyra_ogon})
+                                               "med_ratt": med_ratt, "fyra_ogon": fyra_ogon, "demo_kod": demo_kod_})
         return Response(html, media_type="text/html")
 
     @app.get("/logg/verifiera")

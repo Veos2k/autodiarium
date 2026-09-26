@@ -1401,6 +1401,33 @@ async def begaran_expediera(request: Request, id: int):
     finally:
         conn.close()
 
+@app.post("/api/begaran/{id}/inga-handlingar")
+async def begaran_inga_handlingar_endpoint(request: Request, id: int):
+    """Inga handlingar finns: avsluta begäran, eller fatta beslut om avslag om personen vill kunna överklaga."""
+    from .guide import nasta
+    from .service import begaran_inga_handlingar
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    form = await request.form()
+    med_beslut = str(form.get("beslut", "")) == "1"
+    if med_beslut:
+        if not user.get("kan_besluta"):
+            raise HTTPException(403, "Bara den som har delegation får besluta om avslag. Be någon som får besluta.")
+        if not check_step_up_token(user, str(form.get("step_up", ""))):
+            raise HTTPException(403, "Koden stämmer inte. Bekräfta beslutet med din egen inloggningskod.")
+    conn = get_db()
+    try:
+        try:
+            begaran_inga_handlingar(conn, get_store(), id, user, sokta=str(form.get("sokta", "")), beslut=med_beslut)
+        except PermissionError as e:
+            raise HTTPException(403, str(e))
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        mal = f"/begaran/{id}" if med_beslut else nasta(conn, user, "inga-handlingar", utom=f"/begaran/{id}")
+        return Response(content=json.dumps({"ok": True}), headers={"HX-Redirect": mal}, media_type="application/json")
+    finally:
+        conn.close()
+
+
 @app.post("/api/begaran/{id}/till-provning")
 async def begaran_till_provning(request: Request, id: int):
     """Listan är klar – skicka begäran till prövning."""

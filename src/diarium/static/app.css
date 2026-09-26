@@ -656,3 +656,9 @@ details.instruktion { width: auto; max-width: none; }
 #chatt[open] > summary { border-radius: calc(var(--radie) - 1px) calc(var(--radie) - 1px) 0 0; box-shadow: none; }
 #chatt.animerar { overflow: hidden; }
 #chatt.animerar > summary { white-space: nowrap; }
+
+/* Inga handlingar: svarsmall och avslut */
+details.inga-handlingar { margin-top: 1rem; }
+details.inga-handlingar textarea { width: 100%; box-sizing: border-box; }
+details.inga-handlingar details.svarsmall { margin: .5rem 0 1rem; }
+details.inga-handlingar h3 { margin-top: 1.25rem; font-size: 1rem; }
