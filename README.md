@@ -46,6 +46,8 @@ Never copy the database file directly while the server runs. Encrypt backups bef
 - `DIARIUM_MAX_FIL`: largest upload in bytes (default 50 000 000)
 - `DIARIUM_SCAN_DIR`: folder to watch for scanned documents
 - `DIARIUM_MCP_TOKEN`: token for the AI agent at the MCP server
+- `DIARIUM_PUBLIK_URL`: the public address in download links, for example `https://diarium.skolan.se` (default: the address of the request)
+- `DIARIUM_SMTP_HOST`, `DIARIUM_SMTP_PORT` (587), `DIARIUM_SMTP_USER`, `DIARIUM_SMTP_PASS`, `DIARIUM_SMTP_FROM`: send the reply e-mail. Without `DIARIUM_SMTP_HOST` nothing is sent, and the registrator sends the reply from their own mail program
 - `LOCAL_LLM_URL`: local OpenAI-compatible LLM (the AI support and the help chat)
 - `IMAP_HOST`, `IMAP_USER`, `IMAP_PASS`: mailbox for e-mail intake
 
@@ -79,6 +81,20 @@ in the chat; it opens pages and search lists instead. It knows which page the pe
   browser for one login (shared by all tabs, removed at logout or when another login starts). The AI remembers
   nothing between logins; case knowledge comes from the diarium itself (comments, decisions, history).
 - Up to 40 tool calls per question (the one local model is shared by everyone and serves one question at a time).
+
+## Sending the reply with a download link
+
+When a begäran is decided, step 4 (Skicka) shows a reply that the AI has written. The registrator (or the person who decided) can edit it. One click does all of this:
+
+1. It makes a personal link, `/hamta/<code>`. The link works 1, 2 or 3 times (you choose) and for 30 days.
+2. It saves the reply as an outgoing handling in the ärende. The saved copy does not contain the link, because the copy is a public document.
+3. It sends the reply by e-mail if the person wants e-mail and SMTP is set up. Otherwise the page shows the text with the link, a mail button and a letter to print.
+4. It marks the begäran as expedierad.
+5. It closes the ärende, unless "Håll ärendet öppet" is ticked or another begäran in the ärende is open.
+
+Opening the download page does not count. Only the "Ladda ner" button counts, so mail programs that pre-open links do not use up the link. Each download is logged, and the person who sent the link gets a notice. On the begäran page you can see how many times the link has been used, make a new link (this closes the old one), or close the link.
+
+The download page is the only page that must be reachable from the internet. In the reverse proxy, expose only `/hamta/` and `/static/`.
 
 ## Collaboration on a begäran
 

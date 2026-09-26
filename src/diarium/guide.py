@@ -12,8 +12,12 @@ FASER = {"in": "Ta emot", "samla": "Samla", "prova": "Pröva och besluta", "skic
 # Klart-meddelanden som visas efter att ett steg är klart.
 KLART = {
     "till-provning": "Klart. Begäran väntar nu på beslut. Här är nästa sak att göra.",
-    "beslut": "Beslutet är fattat och sparat. Nästa steg: skicka beslutet och handlingarna, och markera begäran som expedierad.",
+    "beslut": "Beslutet är fattat och sparat. Nästa steg: skicka svaret till personen.",
     "expedierad": "Begäran är expedierad och klar. Här är nästa sak att göra.",
+    "sparat": "Svaret är sparat i ärendet, och begäran är klar. Skicka nu svaret till personen. Texten och länken står nedan.",
+    "ny-lank": "Den nya länken är klar. Den gamla fungerar inte längre. Skicka den nya länken till personen.",
+    "stangd": "Länken är stängd. Ingen kan hämta handlingarna med den.",
+    "skickat": "Svaret är skickat med e-post, och begäran är klar. Här är nästa sak att göra.",
     "inga-handlingar": "Begäran är avslutad. Här är nästa sak att göra.",
     "granskad": "Handlingen är granskad. Här är nästa handling att granska.",
     "granskad-alla": "Alla handlingar är granskade.",

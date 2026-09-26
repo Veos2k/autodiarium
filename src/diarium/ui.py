@@ -959,21 +959,30 @@ def register_ui_routes(app):
             svar_finns_ej = svarsmall(conn, "gdpr_inga_uppgifter" if b.get("arende_typ") == "BEGARAN_GDPR"
                                      else "svar_handling_finns_ej", b.get("arende_nr"), b) if not valda else ""
             demo_kod_ = demo_kod(conn, user)
-            svar_skicka = None
-            if b["kod"] == "BESLUTAD" and beslut and beslut[-1]["typ"] != "AVSLAG":
-                pa_plats = (b.get("onskad_form") or "PA_STALLET") == "PA_STALLET"
-                avg = b.get("avgift_kr")
-                svar_skicka = {
-                    "titel": "Du kan läsa handlingen hos oss" if pa_plats else "Här är handlingarna du begärde",
-                    "text": svarsmall(conn, "svar_las_pa_stallet" if pa_plats else "svar_handlingar_bifogas",
-                                      b.get("arende_nr"), b, {
-                        "{{handlingar}}": ", ".join(v.get("beskrivning") or f"handling {v['id']}" for v in valda),
-                        "{{maskningsinfo}}": ("Vissa uppgifter är maskade. Skälen står i beslutet."
-                                              if beslut[-1]["typ"] == "DELVIS_AVSLAG" else ""),
-                        "{{avgift}}": ("ingen" if not avg else f"{avg:.2f} kr".replace(".", ",")) if avg is not None
-                                      else "[avgift – fyll i, eller skriv ingen]",
-                    }).replace("\n\n\n\n", "\n\n"),
-                }
+            from . import utlamning, epost
+            svar_skicka, skicka_sjalv, lankar_, far_skicka = None, None, [], False
+            if beslut:
+                senaste = utlamning.senaste_beslut(conn, id)
+                far_skicka = user["roll"] == "ADMIN" or senaste["beslutsfattare"] == str(user["id"])
+                if b["kod"] == "BESLUTAD":
+                    svar_skicka = utlamning.svar_utkast(conn, b, senaste, valda)
+                    svar_skicka["med_lank"] = utlamning.med_lank(b, senaste)
+                    svar_skicka["till"] = utlamning._epost_adress(b.get("sokande_kontakt") or "")
+                    svar_skicka["epost"] = bool(b.get("onskad_form") == "EPOST" and svar_skicka["till"]
+                                                and epost.installd())
+                elif b["kod"] == "EXPEDIERAD" and far_skicka:
+                    bas = utlamning.bas_url(str(request.base_url))
+                    lankar_ = utlamning.lankar(conn, id)
+                    for x in lankar_:
+                        x["url"] = utlamning.lank_url(bas, x["token"]) if x["status"] == "GILTIG" else None
+                        x.pop("token", None)
+                    skicka_sjalv = utlamning.svar_att_skicka_sjalv(conn, id)
+                    if skicka_sjalv:
+                        if skicka_sjalv["token"]:
+                            skicka_sjalv["text"] = skicka_sjalv["text"].replace(
+                                utlamning.DOLD_LANK, utlamning.lank_url(bas, skicka_sjalv["token"]))
+                        skicka_sjalv.pop("token", None)
+                        skicka_sjalv["amne"] = f"Svar på din begäran ({b.get('arende_nr')})"
         finally:
             conn.close()
         for lista in (valda, bakgrund, traffar):
@@ -987,6 +996,7 @@ def register_ui_routes(app):
             "valda_id": valda_id, "provning": {"OFFENTLIG": "Offentlig", "DELVIS": "Pröva sekretess", "SEKRETESS": "Sekretess"},
             "beslutsfattare": beslutsfattare, "kan_besluta_jag": kan_besluta_jag, "ai_aktiv": ai_aktiv,
             "svar_finns_ej": svar_finns_ej, "demo_kod": demo_kod_, "svar_skicka": svar_skicka,
+            "skicka_sjalv": skicka_sjalv, "lankar": lankar_, "far_skicka": far_skicka,
         })
         return Response(html, media_type="text/html")
 
@@ -1038,6 +1048,43 @@ def register_ui_routes(app):
         html = render_template("revisor.html", {"active": "idag", "user": user, "verifiering": {
             "ok": ok, "brott": brott, "antal": antal, "forsta": forsta, "sista": sista}})
         return Response(html, media_type="text/html")
+
+    def _hamta_sida(conn, token, info, status=200):
+        from .chatt import kontaktperson
+        hm = conn.execute("SELECT varde FROM installning WHERE nyckel = 'huvudman_namn'").fetchone()
+        html = render_template("hamta.html", {"info": info, "token": token, "huvudman": hm[0] if hm else "",
+                                              "kontakt": kontaktperson(conn)})
+        return Response(html, status_code=status, media_type="text/html",
+                        headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
+                                 "X-Robots-Tag": "noindex, nofollow"})
+
+    @app.get("/hamta/{token}")
+    async def hamta_sida(request: Request, token: str):
+        """Den öppna sidan där personen hämtar sina handlingar. Att öppna sidan räknas inte som hämtning,
+        så att e-postprogram som provöppnar länkar inte förbrukar den."""
+        from .utlamning import lank_info
+        conn = get_db()
+        try:
+            info = lank_info(conn, token)
+            return _hamta_sida(conn, token, info, 200 if info and info["status"] == "GILTIG" else 410)
+        finally:
+            conn.close()
+
+    @app.post("/hamta/{token}")
+    async def hamta_fil(request: Request, token: str):
+        from .utlamning import hamta, lank_info
+        from .store import get_store
+        conn = get_db()
+        try:
+            try:
+                data, namn = hamta(conn, get_store(), token)
+            except LookupError:
+                return _hamta_sida(conn, token, lank_info(conn, token), 410)
+            return Response(data, media_type="application/zip",
+                             headers={"Content-Disposition": f'attachment; filename="{namn}"',
+                                      "Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
+        finally:
+            conn.close()
 
     @app.get("/inlogg")
     async def inlogg(request: Request):

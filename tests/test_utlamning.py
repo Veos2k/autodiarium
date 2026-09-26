@@ -1,0 +1,170 @@
+"""Gate (senior): svaret skickas i ett steg med en personlig länk.
+
+Beslut av användaren 2026-09-26: personen får en unik länk som fungerar 1–3 gånger. Diariet vet när hen hämtade.
+Svaret sparas i ärendet, begäran blir klar och ärendet avslutas, om man inte kryssar i att hålla det öppet.
+"""
+import io
+import sqlite3
+import zipfile
+
+from bs4 import BeautifulSoup
+
+from test_ui_flows import KOD, env, htmx_post, logga_in, rader  # noqa: F401
+from test_flode import _id, _med_handlingar, _post, _soup
+
+
+def _beslutad(client, db):
+    bid = _med_handlingar(db)
+    logga_in(client, "BESLUTSFATTARE")
+    html = client.get("/beslut").text
+    el = BeautifulSoup(html, "html.parser").find(attrs={"hx-post": f"/api/begaran/{bid}/beslut"})
+    r = htmx_post(client, html, el, kod=KOD["BESLUTSFATTARE"][1])
+    assert r.status_code == 200, r.text
+    client.cookies.clear()
+    return bid
+
+
+def _satt(db, sql, *args):
+    c = sqlite3.connect(db)
+    c.execute(sql, args)
+    c.commit()
+    c.close()
+
+
+def test_svaret_med_lank_i_ett_steg(env):
+    client, db = env
+    bid = _beslutad(client, db)
+    _satt(db, "UPDATE begaran SET onskad_form = 'EPOST', sokande_kontakt = 'Lisa Holm <lisa@example.se>' WHERE id = ?", bid)
+    logga_in(client, "ADMIN")
+    nu = _soup(client, f"/begaran/{bid}").select_one("section#nu")
+    form = nu.find("form", attrs={"hx-post": f"/api/begaran/{bid}/skicka"})
+    assert form, "ett formulär skickar svaret"
+    text = form.find("textarea", attrs={"name": "text"}).get_text()
+    assert "[länken läggs in här]" in text and "{{" not in text
+    assert form.find("input", attrs={"name": "hall_oppet"}), "man kan hålla ärendet öppet"
+    assert nu.find(attrs={"hx-post": f"/api/begaran/{bid}/expediera"}), "annat sätt finns kvar"
+
+    r = _post(client, f"/api/begaran/{bid}/skicka", {"text": text, "max_antal": "2"})
+    assert r.status_code == 200, r.text
+    assert r.headers["HX-Redirect"] == f"/begaran/{bid}?klart=sparat#skicka-sjalv", "ingen e-post inställd: registratorn skickar själv"
+    lank = r.json()["lank"]
+    token = lank.rsplit("/", 1)[1]
+    assert "/hamta/" in lank and len(token) >= 40
+
+    assert rader(db, f"SELECT status FROM begaran WHERE id = {bid}") == "EXPEDIERAD"
+    aid = rader(db, f"SELECT arende_id FROM begaran WHERE id = {bid}")
+    assert rader(db, f"SELECT status FROM arende WHERE id = {aid}") == "AVSLUTAD", "ärendet avslutas"
+    hid = rader(db, f"SELECT svar_handling_id FROM begaran WHERE id = {bid}")
+    assert rader(db, f"SELECT arende_id FROM handling WHERE id = {hid}") == aid, "svaret ligger i ärendet"
+    kopia = rader(db, f"SELECT extraherad_text FROM fil WHERE handling_id = {hid}")
+    assert token not in kopia and "/hamta/" not in kopia, "diariets kopia är allmän: länken får inte stå där"
+    assert "fungerar två gånger" in kopia
+
+    s = _soup(client, f"/begaran/{bid}")
+    sjalv = s.select_one("#skicka-sjalv")
+    assert sjalv and lank in sjalv.select_one("textarea").get_text(), "registratorn ser svaret med länken"
+    assert sjalv.find("a", href=lambda h: h and h.startswith("mailto:lisa@example.se"))
+    assert "Hämtad 0 av 2" in s.select_one("#lankar").get_text(" ", strip=True)
+
+    # Personen hämtar, utan inloggning. Att öppna sidan räknas inte.
+    client.cookies.clear()
+    for _ in range(2):
+        assert client.get(f"/hamta/{token}").status_code == 200
+    assert rader(db, f"SELECT antal FROM utlamning_lank WHERE token = '{token}'") == 0
+    r = client.post(f"/hamta/{token}", follow_redirects=False)
+    assert r.status_code == 200 and r.headers["content-type"] == "application/zip"
+    namn = zipfile.ZipFile(io.BytesIO(r.content)).namelist()
+    assert "beslut.pdf" in namn
+    assert rader(db, f"SELECT antal FROM utlamning_lank WHERE token = '{token}'") == 1
+    assert rader(db, "SELECT anvandare_id FROM notis WHERE skal LIKE 'Personen har hämtat%'") == _id(db, "ADMIN"), \
+        "den som skickade länken får veta"
+    assert rader(db, "SELECT COUNT(*) FROM audit_logg WHERE atgard = 'HAMTNING'") == 1
+    assert client.post(f"/hamta/{token}").status_code == 200
+    r = client.post(f"/hamta/{token}")
+    assert r.status_code == 410 and "använts" in r.text, "högst två gånger"
+    assert client.get("/hamta/finns-inte").status_code == 410
+
+    logga_in(client, "ADMIN")
+    assert "Hämtad 2 av 2" in _soup(client, f"/begaran/{bid}").select_one("#lankar").get_text(" ", strip=True)
+
+
+def test_epost_skickas_och_arendet_kan_hallas_oppet(env, monkeypatch):
+    client, db = env
+    from diarium import epost
+    skickat = []
+    monkeypatch.setenv("DIARIUM_SMTP_HOST", "smtp.example.se")
+    monkeypatch.setattr(epost, "skicka", lambda till, amne, text: skickat.append((till, amne, text)))
+    bid = _beslutad(client, db)
+    _satt(db, "UPDATE begaran SET onskad_form = 'EPOST', sokande_kontakt = 'Lisa Holm <lisa@example.se>' WHERE id = ?", bid)
+    logga_in(client, "ADMIN")
+    form = _soup(client, f"/begaran/{bid}").find("form", attrs={"hx-post": f"/api/begaran/{bid}/skicka"})
+    assert "Skicka svaret" in form.find("button").get_text()
+    text = form.find("textarea").get_text()
+    r = _post(client, f"/api/begaran/{bid}/skicka", {"text": text, "hall_oppet": "1"})
+    assert r.status_code == 200, r.text
+    assert "klart=skickat" in r.headers["HX-Redirect"]
+    till, amne, brodtext = skickat[0]
+    assert till == "lisa@example.se" and r.json()["lank"] in brodtext
+    aid = rader(db, f"SELECT arende_id FROM begaran WHERE id = {bid}")
+    assert rader(db, f"SELECT status FROM arende WHERE id = {aid}") != "AVSLUTAD", "kryssat: ärendet är öppet"
+    assert not _soup(client, f"/begaran/{bid}").select_one("#skicka-sjalv"), "redan skickat"
+
+
+def test_epostfel_sparar_ingenting(env, monkeypatch):
+    client, db = env
+    from diarium import epost
+
+    def fel(*a):
+        raise OSError("servern svarar inte")
+    monkeypatch.setenv("DIARIUM_SMTP_HOST", "smtp.example.se")
+    monkeypatch.setattr(epost, "skicka", fel)
+    bid = _beslutad(client, db)
+    _satt(db, "UPDATE begaran SET onskad_form = 'EPOST', sokande_kontakt = 'lisa@example.se' WHERE id = ?", bid)
+    logga_in(client, "ADMIN")
+    r = _post(client, f"/api/begaran/{bid}/skicka", {"text": "Hej! [länken läggs in här]"})
+    assert r.status_code == 502 and "Inget är sparat" in r.json()["detail"]
+    assert rader(db, f"SELECT status FROM begaran WHERE id = {bid}") == "BESLUTAD"
+    assert rader(db, "SELECT COUNT(*) FROM utlamning_lank") == 0
+
+
+def test_ny_lank_och_stang_lanken(env):
+    client, db = env
+    bid = _beslutad(client, db)
+    logga_in(client, "ADMIN")
+    _satt(db, "UPDATE begaran SET onskad_form = 'PAPPER' WHERE id = ?", bid)
+    forsta = _post(client, f"/api/begaran/{bid}/skicka", {"text": "Hej! [länken läggs in här]"}).json()["lank"]
+    s = _soup(client, f"/begaran/{bid}")
+    assert s.select_one('#skicka-sjalv a[href$="/brev.pdf"]'), "brev att skriva ut"
+    assert client.get(f"/api/begaran/{bid}/brev.pdf").headers["content-type"] == "application/pdf"
+    r = _post(client, f"/api/begaran/{bid}/ny-lank", {"max_antal": "1"})
+    assert r.status_code == 200
+    andra = r.json()["lank"]
+    assert andra != forsta
+    client.cookies.clear()
+    assert client.get(forsta.replace("http://testserver", "")).status_code == 410, "den gamla länken är stängd"
+    assert client.get(andra.replace("http://testserver", "")).status_code == 200
+    logga_in(client, "ADMIN")
+    assert _post(client, f"/api/begaran/{bid}/aterkalla").status_code == 200
+    client.cookies.clear()
+    assert client.get(andra.replace("http://testserver", "")).status_code == 410
+
+
+def test_bara_registratorn_och_beslutsfattaren_skickar(env):
+    client, db = env
+    bid = _beslutad(client, db)
+    logga_in(client, "REVISOR")
+    assert _post(client, f"/api/begaran/{bid}/skicka", {"text": "x"}).status_code == 403
+    client.cookies.clear()
+    logga_in(client, "ADMIN")
+    assert _post(client, f"/api/begaran/{bid}/skicka", {"text": ""}).status_code == 400
+    assert _post(client, f"/api/begaran/{bid}/skicka", {"text": "x", "max_antal": "9"}).status_code == 400
+
+
+def test_inloggad_kan_ocksa_hamta(env):
+    """En inloggad webbläsare har cookies. Hämtningen är ingen ändring i sessionen och kräver ingen CSRF-kod."""
+    client, db = env
+    bid = _beslutad(client, db)
+    logga_in(client, "ADMIN")
+    _satt(db, "UPDATE begaran SET onskad_form = 'EPOST' WHERE id = ?", bid)
+    lank = _post(client, f"/api/begaran/{bid}/skicka", {"text": "[länken läggs in här]"}).json()["lank"]
+    assert client.post(lank.replace("http://testserver", "")).status_code == 200

@@ -100,7 +100,10 @@ def test_tom_lista_beslut_om_avslag_kraver_beslutsratt_och_kod(env):
     assert ".." not in text
     nu = BeautifulSoup(client.get(f"/begaran/{bid}").text, "html.parser").select_one("section#nu")
     assert nu["data-steg"] == "skicka"
-    assert "Hämta beslutet att skicka" in nu.get_text() and not nu.select_one("textarea#svar-skicka")
+    # Svaret med länk (användarens beslut 2026-09-26): personen hämtar beslutet, som talar om hur man överklagar.
+    svar = nu.select_one(f'form[hx-post="/api/begaran/{bid}/skicka"] textarea[name=text]').get_text()
+    assert "hur du överklagar" in svar and "[länken läggs in här]" in svar
+    assert "Hämta beslutet (zip)" in nu.get_text(), "annat sätt: beslutet som zip"
 
 
 def test_lista_med_handlingar_och_revisor_nekas(env):

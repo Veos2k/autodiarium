@@ -559,3 +559,11 @@ document.addEventListener('click', (e) => {
         navigator.clipboard.writeText(ruta.value || ruta.textContent).then(klart, () => { ruta.select(); document.execCommand('copy'); klart(); });
     } else { ruta.select(); document.execCommand('copy'); klart(); }
 });
+
+// Svaret med länk: texten följer valet av hur många gånger länken fungerar.
+document.addEventListener("change", function (e) {
+    if (!e.target.matches || !e.target.matches("#max-antal")) return;
+    var t = document.getElementById("svar-text");
+    var ord = {"1": "en gång", "2": "två gånger", "3": "tre gånger"}[e.target.value];
+    if (t && ord) t.value = t.value.replace(/fungerar (en gång|två gånger|tre gånger)/, "fungerar " + ord);
+});

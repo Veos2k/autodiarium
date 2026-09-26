@@ -29,27 +29,60 @@
 {% if b.nu == "klar" and not valda and not beslut %}
 <p>Begäran är avslutad. {{ "Inga personuppgifter fanns." if b.arende_typ == "BEGARAN_GDPR" else "Inga handlingar fanns." }} Den avslutades {{ b.expedierad_at | datum }}.</p>
 {% elif b.nu == "klar" %}
-<p>Begäran är klar. Den expedierades {{ b.expedierad_at | datum }}.</p>
-{% elif b.nu == "skicka" %}
-{% if beslut and beslut[-1].typ == "AVSLAG" %}
-<p>Skicka beslutet till personen, på det sätt hen vill. Beslutet talar om hur man överklagar. Markera sedan begäran som expedierad.</p>
-{% else %}
-<p>Skicka beslutet och handlingarna till personen, eller boka en tid för läsning på plats.
-Markera sedan begäran som expedierad.</p>
+<p>Begäran är klar. Den expedierades {{ b.expedierad_at | datum }}.{% if b.svar_epost_at %} Svaret skickades med e-post {{ b.svar_epost_at | datum }}.{% endif %}</p>
+{% if skicka_sjalv %}
+<section id="skicka-sjalv" class="svarsmall">
+<h3>Skicka svaret nu</h3>
+<p>Svaret är sparat i ärendet{% if lankar %} och länken fungerar{% endif %}. Diariet skickar inte e-post, så du skickar svaret själv{% if skicka_sjalv.papper %}. Personen vill ha brev: skriv ut svaret och skicka det{% endif %}.</p>
+<textarea id="svar-sjalv" readonly rows="12" aria-label="Svaret till personen">{{ skicka_sjalv.text }}</textarea>
+<p><button type="button" class="sekundar liten" data-kopiera="svar-sjalv">Kopiera texten</button>
+{% if skicka_sjalv.till %}<a class="knapp sekundar liten" href="mailto:{{ skicka_sjalv.till }}?subject={{ skicka_sjalv.amne | urlencode }}&amp;body={{ skicka_sjalv.text | urlencode }}">Öppna i e-postprogrammet</a>{% endif %}
+<a class="knapp sekundar liten" href="/api/begaran/{{ b.id }}/brev.pdf" target="_blank" rel="noopener">Skriv ut som brev (PDF)</a></p>
+</section>
 {% endif %}
-{% if svar_skicka %}
-<details class="svarsmall inga-handlingar">
-<summary>Svarsmall: {{ svar_skicka.titel }}</summary>
-<p><small>Kopiera texten till ditt svar. Fyll i det som står inom [hakparentes].</small></p>
-<textarea id="svar-skicka" readonly rows="12" aria-label="Svarsmall: {{ svar_skicka.titel }}">{{ svar_skicka.text }}</textarea>
-<p><button type="button" class="sekundar liten" data-kopiera="svar-skicka">Kopiera texten</button></p>
-</details>
+{% if lankar %}
+<section id="lankar">
+<h3>Länken till handlingarna</h3>
+<ul class="lista">
+{% for x in lankar %}<li>{% if x.status == "GILTIG" %}<strong>Gäller</strong>{% elif x.status == "SLUT" %}Använd{% elif x.status == "UTGANGEN" %}Har gått ut{% else %}Stängd{% endif %}.
+Hämtad {{ x.antal }} av {{ x.max_antal }} {{ "gång" if x.max_antal == 1 else "gånger" }}{% if x.senast_hamtad_at %}, senast {{ x.senast_hamtad_at | datum }}{% endif %}. Gäller till {{ (x.giltig_till | datum).split(" ")[0] }}.
+{% if x.url %}<br><input id="lank-{{ x.id }}" class="lank-falt" type="text" readonly value="{{ x.url }}" aria-label="Länken"> <button type="button" class="sekundar liten" data-kopiera="lank-{{ x.id }}">Kopiera länken</button>{% endif %}</li>
+{% endfor %}</ul>
+<form hx-post="/api/begaran/{{ b.id }}/ny-lank" hx-disabled-elt="button" class="inline">
+<label for="ny-max">Ny länk som fungerar</label>
+<select id="ny-max" name="max_antal"><option value="1">en gång</option><option value="2">två gånger</option><option value="3" selected>tre gånger</option></select>
+<button type="submit" class="sekundar">Gör en ny länk</button></form>
+{% if lankar[0].status == "GILTIG" %}<button type="button" class="sekundar liten" hx-post="/api/begaran/{{ b.id }}/aterkalla" hx-disabled-elt="this"
+ hx-confirm="Stänga länken? Personen kan inte hämta handlingarna med den längre.">Stäng länken</button>{% endif %}
+<p><small>En ny länk stänger den gamla. Skicka den nya länken till personen.</small></p>
+</section>
 {% endif %}
-{% for x in beslut %}{% if x.beslutsfattare == user.id|string or user.roll == "ADMIN" %}<p><a class="knapp sekundar" href="/api/beslut/{{ x.id }}/paket">{% if x.typ == "AVSLAG" %}Hämta beslutet att skicka (zip){% else %}Hämta beslut och handlingar att skicka (zip){% endif %}</a></p>{% endif %}{% endfor %}
-{% if user.roll in ("ADMIN", "BESLUTSFATTARE") %}
-<button type="button" hx-post="/api/begaran/{{ b.id }}/expediera" hx-disabled-elt="this"
+{% elif b.nu == "skicka" and svar_skicka and far_skicka %}
+<form hx-post="/api/begaran/{{ b.id }}/skicka" hx-disabled-elt="button" id="skicka-svar">
+<p>{% if svar_skicka.med_lank %}AI-stödet har skrivit svaret. Personen får en egen länk och hämtar {{ "beslutet" if beslut[-1].typ == "AVSLAG" else "beslutet och handlingarna" }} där.{% else %}Personen vill läsa handlingarna på plats. AI-stödet har skrivit svaret.{% endif %}
+Läs svaret och ändra det om du vill. Fyll i det som står inom [hakparentes].</p>
+<label for="svar-text">Svaret till {{ b.sokande or "personen" }}{% if svar_skicka.till %} ({{ svar_skicka.till }}){% endif %}</label>
+<textarea id="svar-text" name="text" rows="14">{{ svar_skicka.text }}</textarea>
+{% if svar_skicka.med_lank %}
+<div class="form-row"><label for="max-antal">Länken fungerar</label>
+<select id="max-antal" name="max_antal"><option value="1">en gång</option><option value="2">två gånger</option><option value="3" selected>tre gånger</option></select></div>
+{% endif %}
+<label><input type="checkbox" name="hall_oppet" value="1"> Håll ärendet öppet (till exempel om mer ska hända i ärendet)</label>
+<p><small>När du klickar {{ "Skicka svaret" if svar_skicka.epost else "Spara svaret" }}:
+{% if svar_skicka.med_lank %}personen får en egen länk,{% endif %}
+svaret sparas i ärendet (utan länken){% if svar_skicka.epost %}, svaret skickas med e-post{% endif %},
+begäran blir klar och ärendet avslutas.{% if not svar_skicka.epost %} Sedan skickar du svaret själv. Texten och länken visas här.{% endif %}</small></p>
+<button type="submit">{{ "Skicka svaret" if svar_skicka.epost else "Spara svaret" }}</button>
+</form>
+<details class="annat-satt">
+<summary>Annat sätt</summary>
+<p>Skicka beslutet och handlingarna på ett annat sätt, till exempel på ett USB-minne. Markera sedan begäran som expedierad.</p>
+{% for x in beslut %}{% if x.beslutsfattare == user.id|string or user.roll == "ADMIN" %}<p><a class="knapp sekundar" href="/api/beslut/{{ x.id }}/paket">{% if x.typ == "AVSLAG" %}Hämta beslutet (zip){% else %}Hämta beslut och handlingar (zip){% endif %}</a></p>{% endif %}{% endfor %}
+<button type="button" class="sekundar" hx-post="/api/begaran/{{ b.id }}/expediera" hx-disabled-elt="this"
         hx-confirm="Har du skickat handlingarna eller bokat tid för läsning på plats?">Markera som expedierad</button>
-{% endif %}
+</details>
+{% elif b.nu == "skicka" %}
+<p>Beslutet är fattat. Registratorn skickar svaret till personen. Du behöver inte göra något nu.</p>
 {% elif b.nu == "prova" and kan_besluta_jag %}
 <p>Listan har {{ valda | length }} {{ "handling" if valda | length == 1 else "handlingar" }}. Pröva {{ "den" if valda | length == 1 else "dem" }} och fatta beslut.</p>
 <a class="knapp" href="/beslut#b{{ b.id }}">Pröva nu</a>

@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="referrer" content="no-referrer">
+    <title>Hämta handlingar{% if huvudman %} – {{ huvudman }}{% endif %}</title>
+    <link rel="stylesheet" href="/static/app.css?v=42">
+</head>
+<body>
+    <main class="inlogg hamta">
+        <p class="marke">{{ huvudman or "Diarium" }}</p>
+        {% if info and info.status == "GILTIG" %}
+        <h1>{{ "Hämta beslutet" if info.beslut_typ == "AVSLAG" else "Hämta handlingarna" }}</h1>
+        <p>Ärende {{ info.arende_nr }}. Filerna kommer i en zip-fil. Spara den på din dator.</p>
+        <p>Du kan hämta {{ {1: "en gång till", 2: "två gånger till", 3: "tre gånger till"}.get(info.kvar, info.kvar ~ " gånger till") }}. Länken gäller till och med {{ info.giltig_till[:10] }}.</p>
+        <form method="post" action="/hamta/{{ token }}">
+            <button type="submit">Ladda ner (zip)</button>
+        </form>
+        {% else %}
+        <h1>Länken går inte att använda</h1>
+        <p role="alert">{% if info and info.status == "SLUT" %}Länken har redan använts så många gånger som den får.{% elif info and info.status == "UTGANGEN" %}Länken har gått ut.{% elif info %}Länken är stängd.{% else %}Länken finns inte. Kontrollera att du har kopierat hela länken.{% endif %}</p>
+        {% endif %}
+        <p>Frågor, eller behöver du en ny länk? Kontakta {{ kontakt }}.</p>
+    </main>
+</body>
+</html>

@@ -81,7 +81,8 @@ class CSRFMiddleware:
 
         # Inloggningen kräver ingen CSRF-kod: en gammal sessionscookie får inte hindra ny inloggning.
         path = scope.get("path")
-        if path == "/inlogg" or path == "/inlogg/demo" or not cookie_header or "token=" not in cookie_header:
+        # /hamta/ är den öppna sidan där personen hämtar sina handlingar. Den ändrar inget i en inloggad session.
+        if (path == "/inlogg" or path == "/inlogg/demo" or path.startswith("/hamta/") or not cookie_header or "token=" not in cookie_header):
             # Not cookie-authenticated, let through
             await self.app(scope, receive, send)
             return
@@ -907,35 +908,10 @@ async def beslut_paket(request: Request, id: int):
         if beslut["beslutsfattare"] != str(user["id"]) and user["roll"] != "ADMIN":
             raise HTTPException(403, "Bara den som fattade beslutet och registratorn kan hämta paketet.")
 
-        # Hämta filer
-        omfattning = json.loads(beslut["omfattning"])
-        fil_ids = omfattning.get("fil_ids", [])
-
-        store = get_store()
-        buf = io.BytesIO()
-        with zipfile.ZipFile(buf, "w") as zf:
-            for fid in fil_ids:
-                f = conn.execute("SELECT sha256, ursprungsnamn FROM fil WHERE id = ?", (fid,)).fetchone()
-                if f:
-                    try:
-                        data = store.read(f["sha256"])
-                        zf.writestr(f["ursprungsnamn"] or f"fil_{fid}", data)
-                    except FileNotFoundError:
-                        pass
-
-            # Inkludera beslutsdokument
-            if beslut["dokument_fil_id"]:
-                bf = conn.execute("SELECT sha256 FROM fil WHERE id = ?", (beslut["dokument_fil_id"],)).fetchone()
-                if bf:
-                    try:
-                        data = store.read(bf["sha256"])
-                        zf.writestr("beslut.pdf", data)
-                    except FileNotFoundError:
-                        pass
-
-        buf.seek(0)
-        return Response(content=buf.read(), media_type="application/zip",
-                       headers={"Content-Disposition": "attachment; filename=paket.zip"})
+        from .utlamning import paket_zip
+        data = paket_zip(conn, get_store(), beslut)
+        return Response(content=data, media_type="application/zip",
+                        headers={"Content-Disposition": "attachment; filename=paket.zip"})
     finally:
         conn.close()
 
@@ -1400,6 +1376,119 @@ async def begaran_expediera(request: Request, id: int):
         return {"expedierad": True}
     finally:
         conn.close()
+
+def _far_skicka(conn, user, begaran_id):
+    """Registratorn och den som fattade beslutet får skicka svaret och se länken."""
+    from .utlamning import senaste_beslut
+    beslut = senaste_beslut(conn, begaran_id)
+    return beslut is not None and (user["roll"] == "ADMIN" or beslut["beslutsfattare"] == str(user["id"]))
+
+
+@app.post("/api/begaran/{id}/skicka")
+async def begaran_skicka(request: Request, id: int):
+    """Skicka svaret i ett steg: länk, svar i diariet, e-post, expediera och avsluta ärendet."""
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    form = await request.form()
+    from . import utlamning
+    from .guide import nasta
+    conn = get_db()
+    try:
+        b = conn.execute("SELECT status FROM begaran WHERE id = ?", (id,)).fetchone()
+        if not b:
+            raise HTTPException(404, "Begäran finns inte.")
+        if b["status"] != "BESLUTAD":
+            raise HTTPException(409, "Begäran kan skickas först när beslutet är fattat.")
+        if not _far_skicka(conn, user, id):
+            raise HTTPException(403, "Bara registratorn och den som fattade beslutet kan skicka svaret.")
+        try:
+            max_antal = int(form.get("max_antal") or 3)
+        except ValueError:
+            max_antal = 0
+        try:
+            res = utlamning.skicka(conn, get_store(), id, user, str(form.get("text", "")),
+                                   utlamning.bas_url(str(request.base_url)), max_antal=max_antal,
+                                   hall_oppet=form.get("hall_oppet") == "1")
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        except OSError as e:
+            raise HTTPException(502, f"E-posten gick inte att skicka ({e}). Inget är sparat. Försök igen, "
+                                     "eller välj Annat sätt och skicka själv.")
+        _via_chatten(conn, form, user, "begaran", id)
+        if request.headers.get("HX-Request"):
+            vart = (nasta(conn, user, "skickat", utom=f"/begaran/{id}") if res["epost_skickad"]
+                    else f"/begaran/{id}?klart=sparat#skicka-sjalv")
+            return JSONResponse(res, headers={"HX-Redirect": vart})
+        return res
+    finally:
+        conn.close()
+
+
+@app.post("/api/begaran/{id}/ny-lank")
+async def begaran_ny_lank(request: Request, id: int):
+    """Ny länk till personen. Den gamla slutar gälla."""
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    form = await request.form()
+    from . import utlamning
+    conn = get_db()
+    try:
+        b = conn.execute("SELECT status FROM begaran WHERE id = ?", (id,)).fetchone()
+        if not b or b["status"] != "EXPEDIERAD":
+            raise HTTPException(409, "En ny länk går bara att göra när svaret är skickat.")
+        if not _far_skicka(conn, user, id):
+            raise HTTPException(403, "Bara registratorn och den som fattade beslutet kan göra en ny länk.")
+        try:
+            max_antal = int(form.get("max_antal") or 3)
+        except ValueError:
+            max_antal = 0
+        beslut = utlamning.senaste_beslut(conn, id)
+        try:
+            with conn:
+                token = utlamning.skapa_lank(conn, id, beslut["id"], user["id"], max_antal)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        url = utlamning.lank_url(utlamning.bas_url(str(request.base_url)), token)
+        return JSONResponse({"lank": url}, headers={"HX-Redirect": f"/begaran/{id}?klart=ny-lank#lankar"})
+    finally:
+        conn.close()
+
+
+@app.post("/api/begaran/{id}/aterkalla")
+async def begaran_aterkalla(request: Request, id: int):
+    """Stäng länken, till exempel om den kom till fel person."""
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    from . import utlamning
+    conn = get_db()
+    try:
+        if not _far_skicka(conn, user, id):
+            raise HTTPException(403, "Bara registratorn och den som fattade beslutet kan stänga länken.")
+        n = utlamning.aterkalla(conn, id, user["id"])
+        return JSONResponse({"stangda": n}, headers={"HX-Redirect": f"/begaran/{id}?klart=stangd#lankar"})
+    finally:
+        conn.close()
+
+
+@app.get("/api/begaran/{id}/brev.pdf")
+async def begaran_brev(request: Request, id: int):
+    """Svaret som brev att skriva ut och skicka per post, med länken."""
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    from . import utlamning
+    from .service import pdf_fran_markdown
+    conn = get_db()
+    try:
+        if not _far_skicka(conn, user, id):
+            raise HTTPException(403, "Bara registratorn och den som fattade beslutet kan skriva ut svaret.")
+        sj = utlamning.svar_att_skicka_sjalv(conn, id)
+        if not sj:
+            raise HTTPException(404, "Det finns inget svar att skriva ut.")
+        text = sj["text"]
+        if sj["token"]:
+            text = text.replace(utlamning.DOLD_LANK, utlamning.lank_url(utlamning.bas_url(str(request.base_url)), sj["token"]))
+        data = pdf_fran_markdown(text)
+        return Response(data, media_type="application/pdf",
+                        headers={"Content-Disposition": f'inline; filename="svar-{id}.pdf"'})
+    finally:
+        conn.close()
+
 
 @app.post("/api/arenden/{id}/avsluta")
 async def arende_avsluta_endpoint(request: Request, id: int):

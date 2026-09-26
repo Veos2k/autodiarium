@@ -102,6 +102,21 @@ CREATE TABLE IF NOT EXISTS begaran (
     ai_fel TEXT
 );
 
+-- Utlämning med länk: personen hämtar handlingarna på en egen sida, högst max_antal gånger.
+CREATE TABLE IF NOT EXISTS utlamning_lank (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    begaran_id INTEGER NOT NULL REFERENCES begaran(id),
+    beslut_id INTEGER NOT NULL REFERENCES beslut(id),
+    token TEXT NOT NULL UNIQUE,
+    max_antal INTEGER NOT NULL DEFAULT 3,
+    antal INTEGER NOT NULL DEFAULT 0,
+    skapad_at TEXT NOT NULL,
+    skapad_av TEXT,
+    giltig_till TEXT NOT NULL,
+    senast_hamtad_at TEXT,
+    aterkallad_at TEXT
+);
+
 CREATE TABLE IF NOT EXISTS beslut (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     arende_id INTEGER REFERENCES arende(id),
@@ -309,7 +324,8 @@ def _nya_kolumner(conn):
         for col in ("kalla_handling_id INTEGER", "sokande TEXT", "lamnad_at TEXT",
                     "kontroll_notering TEXT", "sokord TEXT", "kommentar TEXT",
                     "ai_forslag_at TEXT", "ai_sokord TEXT", "ai_fel TEXT",
-                    "tilldelad_id INTEGER REFERENCES anvandare(id)"):
+                    "tilldelad_id INTEGER REFERENCES anvandare(id)",
+                    "svar_handling_id INTEGER", "svar_epost_at TEXT"):
             if col.split()[0] not in beg_cols:
                 conn.execute(f"ALTER TABLE begaran ADD COLUMN {col}")
     # nya kolumner för användare

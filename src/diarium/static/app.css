@@ -662,3 +662,11 @@ details.inga-handlingar { margin-top: 1rem; }
 details.inga-handlingar textarea { width: 100%; max-width: none; box-sizing: border-box; }
 details.inga-handlingar details.svarsmall { margin: .5rem 0 1rem; }
 details.inga-handlingar h3 { margin-top: 1.25rem; font-size: 1rem; }
+
+/* Svaret med länk */
+#svar-text, #svar-sjalv { width: 100%; max-width: 48rem; }
+#lankar form.inline { display: flex; flex-wrap: wrap; gap: .5rem; align-items: flex-end; margin: .75rem 0 .5rem; }
+#lankar form.inline label { flex-basis: 100%; margin: 0; }
+#lankar select { width: auto; }
+#lankar .lank-falt { width: min(32rem, 100%); }
+.hamta form { margin: 1rem 0 1.25rem; }
