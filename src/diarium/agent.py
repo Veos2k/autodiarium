@@ -195,9 +195,10 @@ async def begaran_forslag_once(call_tool, llm):
                         "type": "array",
                         "items": {"type": "string"},
                         "maxItems": 5
-                    }
+                    },
+                    "onskad_form": {"enum": ["", "EPOST", "PAPPER", "PA_STALLET"]}
                 },
-                "required": ["sokord"]
+                "required": ["sokord", "onskad_form"]
             }
             
             bakgrund_text = ""
@@ -210,10 +211,14 @@ Från: {fran}
 Tidigare kontakt:
 {bakgrund_text}
 
-Ge korta sökord som hittar de handlingar som begärs."""
+Ge korta sökord som hittar de handlingar som begärs.
+onskad_form: hur personen skriver att hen vill få handlingarna. EPOST om hen ber om e-post, PAPPER om hen ber om
+papperskopior per post, PA_STALLET om hen vill läsa dem hos skolan. Skriver hen inget om det: tomt."""
             
             sok_sv = await llm(sok_prompt, BEGARAN_SYSTEM, sok_schema)
             sokord = sok_sv.get("sokord", [])
+            form = sok_sv.get("onskad_form") or None
+            klar = {"begaran_id": bid, "sokord": sokord, **({"onskad_form": form} if form else {})}
             
             # b. Sök med varje sökord
             for term in sokord:
@@ -235,7 +240,7 @@ Ge korta sökord som hittar de handlingar som begärs."""
             
             if not kandidater:
                 # Inga kandidater – markera klar med sökord
-                await call_tool("begaran_ai_klar", {"begaran_id": bid, "sokord": sokord})
+                await call_tool("begaran_ai_klar", klar)
                 continue
             
             # c. LLM väljer bland kandidaterna
@@ -384,7 +389,7 @@ Hitta exakta texter som ska maskeras (namn, personuppgifter). Ge bara exakta cit
                 await call_tool("begaran_foresla", {"begaran_id": bid, "provning": provning})
             
             # e. Markera klar
-            await call_tool("begaran_ai_klar", {"begaran_id": bid, "sokord": sokord})
+            await call_tool("begaran_ai_klar", klar)
             
         except Exception as e:
             # f. Felhantering

@@ -1257,8 +1257,19 @@ def begaran_vantande(conn):
     return results
 
 
-def begaran_ai_klar(conn, begaran_id, sokord=None, fel=None, aktor=("AI", None)):
-    """Markera att AI:n gått igenom begäran. Spara sökord och ev. felmeddelande."""
+def _manniska_valde_form(conn, begaran_id, status):
+    """Sant om begäran inte är ny längre, eller om en människa har ändrat sökandens uppgifter. Då rör AI:n inte formen."""
+    if status != "NY":
+        return True
+    return conn.execute(
+        "SELECT 1 FROM audit_logg WHERE tabell = 'begaran' AND rad_id = ? AND aktor_typ = 'ANVANDARE' "
+        "AND efter LIKE '%\"onskad_form\"%' AND efter NOT LIKE '%\"ai_klar\"%' LIMIT 1", (str(begaran_id),)).fetchone() is not None
+
+
+def begaran_ai_klar(conn, begaran_id, sokord=None, fel=None, aktor=("AI", None), onskad_form=None):
+    """Markera att AI:n gått igenom begäran. Spara sökord och ev. felmeddelande.
+
+    onskad_form: hur personen skriver att hen vill få handlingarna (EPOST, PAPPER, PA_STALLET). Annat värde ignoreras."""
     row = conn.execute("SELECT status FROM begaran WHERE id = ?", (begaran_id,)).fetchone()
     if not row:
         raise LookupError(f"Begäran {begaran_id} finns inte.")
@@ -1280,8 +1291,13 @@ def begaran_ai_klar(conn, begaran_id, sokord=None, fel=None, aktor=("AI", None))
               fel,
               begaran_id))
         
+        if onskad_form in ONSKAD_FORMER and not _manniska_valde_form(conn, begaran_id, row["status"]):
+            conn.execute("UPDATE begaran SET onskad_form = ? WHERE id = ?", (onskad_form, begaran_id))
+        else:
+            onskad_form = None
         logg(conn, aktor[0], "UPDATE", "begaran", begaran_id,
-             efter=json.dumps({"ai_klar": True, "sokord": sokord, "fel": fel}),
+             efter=json.dumps({"ai_klar": True, "sokord": sokord, "fel": fel,
+                               **({"onskad_form": onskad_form} if onskad_form in ONSKAD_FORMER else {})}),
              aktor_id=aktor[1])
 
 

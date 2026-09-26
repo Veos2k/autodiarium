@@ -181,9 +181,15 @@ def test_okand_roll_nekas(env):
     c.close()
 
 
-def test_beslutsfattare_granskar_ocksa(env):
+def test_bara_registratorn_granskar_pa_idag(env):
+    """Beslut av användaren 2026-09-26: bara registratorn ser Att granska på Idag."""
     client, db = env
     logga_in(client, "BESLUTSFATTARE")
+    sida = client.get("/", follow_redirects=False).text
+    assert not [e for e in hx_element(sida) if e["hx-post"] == "/api/granska"]
+    assert 'id="att-granska"' not in sida
+    client.cookies.clear()
+    logga_in(client, "ADMIN")
     sida = client.get("/", follow_redirects=False).text
     knapp = [e for e in hx_element(sida) if e["hx-post"] == "/api/granska"][0]
     assert htmx_post(client, sida, knapp).status_code == 200

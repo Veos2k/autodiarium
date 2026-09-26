@@ -33,6 +33,7 @@
 <button type="button" class="sekundar" hx-post="/api/notiser/lasta" hx-disabled-elt="this">Markera som lästa</button>
 </section>
 {% endif %}
+{% if user.roll == "ADMIN" %}
 <h2 id="att-granska-rubrik">Att granska</h2>
 {% if ogranskade %}
 <p>AI-stödet har föreslagit uppgifter för de här handlingarna. De enkla är redan markerade: de har beskrivning och process och ingen sekretess. Titta igenom listan och klicka <strong>Godkänn markerade</strong>. Handlingar med sekretess eller utan förslag öppnar du och kontrollerar en och en.</p>
@@ -64,6 +65,7 @@
 </form>
 {% else %}
 <p>Inga handlingar att granska.</p>
+{% endif %}
 {% endif %}
 
 {% if rattelser %}
