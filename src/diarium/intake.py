@@ -584,11 +584,14 @@ def handling_text(conn, handling_id):
 
 
 def ingest(conn, store, data, ursprungsnamn="handling.eml", mime="application/eml",
-           aktor=("SYSTEM", None)):
+           aktor=("SYSTEM", None), kanal=None):
     """Motta rådata, skapa filer och en oklassificerad handling.
 
+    kanal: hur handlingen kom in (MEJL, SKANNER, UPLOAD ...). Utan värde: MEJL för ett mejl, annars UPLOAD.
     Idempotent på Message-ID. Returnerar handling_id.
     """
+    if not kanal:
+        kanal = "MEJL" if (mime == "application/eml" or ursprungsnamn.lower().endswith(".eml")) else "UPLOAD"
     datum_osaker = 0
 
     # Om det är .eml, parsea
@@ -628,8 +631,8 @@ def ingest(conn, store, data, ursprungsnamn="handling.eml", mime="application/em
             INSERT INTO handling (
                 riktning, allman_status, kanal, inkom_at, beskrivning,
                 kalla_ref, datum_osaker
-            ) VALUES (?, 'ALLMAN', 'INTAKE', ?, '', ?, ?)
-        """, ("INKOMMEN", inkom_at, message_id, datum_osaker))
+            ) VALUES (?, 'ALLMAN', ?, ?, '', ?, ?)
+        """, ("INKOMMEN", kanal, inkom_at, message_id, datum_osaker))
         handling_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
 
         # Om det är .eml, parsea och spara bilagor

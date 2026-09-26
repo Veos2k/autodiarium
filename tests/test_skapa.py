@@ -32,20 +32,23 @@ def _ladda(client, filer, **falt):
                        follow_redirects=False)
 
 
-def test_skapa_bara_for_registratorn(env):
-    # Registratorn registrerar. Beslutsfattaren beslutar, och revisorn granskar i efterhand.
+def test_skapa_for_registrator_och_beslutsfattare(env):
+    # Registratorn och beslutsfattaren registrerar (en person gör ofta hela flödet). Revisorn granskar i efterhand.
     client, _ = env
     logga_in(client, "ADMIN")
     soup = BeautifulSoup(client.get("/", follow_redirects=False).text, "html.parser")
     assert soup.select_one('nav a[href="/skapa"]')
     sida = client.get("/skapa", follow_redirects=False)
     assert sida.status_code == 200 and "Dra filerna hit" in sida.text
-    for roll in ("BESLUTSFATTARE", "REVISOR"):
+    for roll in ("REVISOR",):
         client.cookies.clear()
         logga_in(client, roll)
         assert not BeautifulSoup(client.get("/", follow_redirects=False).text, "html.parser").select_one('nav a[href="/skapa"]')
-        assert client.get("/skapa", follow_redirects=False).status_code == 403
+        assert client.get("/skapa", follow_redirects=False).status_code in (303, 403)
         assert _ladda(client, [("a.txt", b"hej", "text/plain")]).status_code == 403
+    client.cookies.clear()
+    logga_in(client, "BESLUTSFATTARE")
+    assert client.get("/skapa", follow_redirects=False).status_code == 200
 
 
 def test_manga_filer_pa_en_gang_och_alla_sparas(env):

@@ -18,7 +18,7 @@
 {% for l in t.sekretess_lagrum | fran_json %}<span class="badge badge-varning">{{ l }}</span> {% else %}–{% endfor %}
 {%- endmacro %}
 {% block content %}
-<p><a href="/begaran">← Alla begäran</a></p>
+<p>{% set tb = tillbaka("/begaran", "Alla begäran") %}<a href="{{ tb[0] }}">← {{ tb[1] }}</a></p>
 
 {% set steg_nu = {"samla": 2, "prova": 3, "skicka": 4, "klar": 5}.get(b.nu, b.steg) %}
 <ol class="steg" aria-label="Var begäran är i processen">
@@ -45,10 +45,14 @@ Markera sedan begäran som expedierad.</p>
 {% elif b.nu == "prova" %}
 <p>Begäran väntar på beslut av {{ b.tilldelad_namn }}. Du behöver inte göra något nu.</p>
 {% elif b.nu == "samla" and not valda %}
-<p>Lägg till de handlingar som begärs. Sök nedan, eller vänta på AI-stödets förslag. Finns inga handlingar?
-Skriv det i en kommentar och svara personen med svarsmallen.</p>
+<p>{% if b.ai_forslag_at %}AI-stödet har letat men hittade inga handlingar. Sök själv nedan efter det som begärs.{% elif ai_aktiv and not b.ai_fel %}AI-stödet letar efter handlingarna. Förslagen visas nedan. Du kan söka själv under tiden.{% else %}Sök nedan efter de handlingar som begärs, och klicka Lägg till.{% endif %}
+Finns inga handlingar? Skriv det i en kommentar och svara personen med svarsmallen.</p>
 {% elif b.nu == "samla" %}
-<p>Är listan klar? Välj vem som ska pröva begäran. Hen får den i sin lista Att göra.</p>
+<p>Är listan klar? Pröva den direkt{% if not kan_besluta_jag %}: det som är offentligt kan du lämna ut själv{% endif %}.</p>
+<button type="button" hx-post="/api/begaran/{{ b.id }}/till-provning" hx-disabled-elt="this">Listan är klar – pröva nu</button>
+<details class="annan-provar"{% if not kan_besluta_jag and (valda | selectattr("sekretess_lagrum") | list or valda | selectattr("provning") | rejectattr("provning", "equalto", "OFFENTLIG") | list) %} open{% endif %}>
+<summary>Vill du att någon annan prövar{% if not kan_besluta_jag %}, till exempel om något kan behöva maskas{% endif %}?</summary>
+<p>Välj vem. Hen får begäran i sin lista Att göra, och du går vidare till nästa sak.</p>
 <form hx-post="/api/begaran/{{ b.id }}/till-provning" hx-disabled-elt="button" data-kraver-inmatning>
     <label for="nu-beslutsfattare">Vem ska pröva?</label>
     <select id="nu-beslutsfattare" name="beslutsfattare" required>
@@ -57,8 +61,9 @@ Skriv det i en kommentar och svara personen med svarsmallen.</p>
         <option value="{{ bf.id }}">{{ bf.namn }}</option>
         {% endfor %}
     </select>
-    <button type="submit">Listan är klar – skicka till prövning</button>
+    <button type="submit" class="sekundar">Skicka till prövning</button>
 </form>
+</details>
 {% endif %}
 {% if b.nu != "klar" %}
 <p><a href="/">Fortsätt senare</a> <small>Begäran står kvar i din lista Att göra nu på Idag.</small></p>

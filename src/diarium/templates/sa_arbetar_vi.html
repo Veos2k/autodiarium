@@ -18,7 +18,7 @@
         <span class="fas fas-{{ s.fas }}">{{ faser[s.fas] }}</span>
         <strong>{{ s.rubrik }}</strong>
         <p>{{ s.text }}</p>
-        <p class="vem"><small>Vem: {{ s.vem }}{% if s.lank and (user.roll == "ADMIN" or (user.roll == "BESLUTSFATTARE" and not s.lank.startswith("/skapa"))) %} · Var: <a href="{{ s.lank }}">{{ s.var }}</a>{% elif s.var %} · Var: {{ s.var }}{% endif %}</small></p>
+        <p class="vem"><small>Vem: {{ s.vem }}{% if s.lank and user.roll in ("ADMIN", "BESLUTSFATTARE") %} · Var: <a href="{{ s.lank }}">{{ s.var }}</a>{% elif s.var %} · Var: {{ s.var }}{% endif %}</small></p>
     </li>
 {% endfor %}
 </ol>

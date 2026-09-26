@@ -520,3 +520,32 @@ body:has(.inlogg) { background: var(--bild) no-repeat center bottom / cover, var
 /* Temaväljaren: bildteman visar bilden, med färgerna som en rad prickar */
 .temaprov.med-bild { height: 5.5rem; background-size: cover; background-position: right center; align-items: flex-end; gap: .25rem; padding: .4rem; }
 .temaprov.med-bild span { flex: 0 0 .9rem; height: .9rem; border-radius: 50%; box-shadow: 0 0 0 2px rgba(255,255,255,.7); }
+
+/* Inställningar: rubrikerna fälls ut. Ändringar sparas direkt. */
+details.installning { border: 1px solid var(--border); border-radius: var(--radie, 12px); background: var(--surface);
+  margin: 0 0 .75rem; box-shadow: var(--skugga, none); }
+details.installning > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: .6rem;
+  padding: .85rem 1.1rem; border-radius: inherit; }
+details.installning > summary::-webkit-details-marker { display: none; }
+details.installning > summary::before { content: ""; width: .55rem; height: .55rem; flex: none;
+  border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg);
+  transition: transform .15s ease; }
+details.installning[open] > summary::before { transform: rotate(45deg); }
+details.installning > summary:hover { background: var(--surface-2); }
+details.installning > summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+details.installning > summary h2 { margin: 0; font-size: 1.15rem; }
+details.installning > :not(summary) { margin-left: 1.1rem; margin-right: 1.1rem; }
+details.installning[open] { padding-bottom: .9rem; }
+.sparat { display: inline-block; min-height: 1.4em; margin-left: .5rem; color: var(--ok); font-weight: 600; font-size: .9rem; }
+.sparat:not(:empty)::before { content: ""; display: inline-block; width: .32em; height: .65em; margin: 0 .5em .1em .1em;
+  border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.htmx-request .sparat::after, .sparat.htmx-request::after { content: "Sparar …"; color: var(--muted); font-weight: 400; }
+
+/* Demoläge: logga in med ett klick. */
+.demo-inlogg-lista { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px dashed var(--border-strong); }
+.demo-inlogg-lista h2 { font-size: 1rem; margin: 0 0 .6rem; }
+form.demo-inlogg { margin: 0 0 .5rem; }
+form.demo-inlogg button { width: 100%; display: flex; justify-content: space-between; align-items: baseline; gap: 1rem;
+  background: var(--surface-2); color: var(--text); border: 1px solid var(--border-strong); }
+form.demo-inlogg button:hover { border-color: var(--primary); }
+form.demo-inlogg small { color: var(--muted); }

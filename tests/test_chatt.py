@@ -70,13 +70,14 @@ def test_verktyg_per_roll(roll, ska_ha_sok):
     assert ("sok" in namn) is ska_ha_sok
     assert not namn & SKRIVVERKTYG, "chatten får inte ha agentens skrivverktyg"
     assert ("andra_handling" in namn) is (roll == "ADMIN"), "bara registratorn ändrar uppgifter i diariet"
-    skriv = {"andra_handling", "skapa_arende", "koppla_till_arende", "registrera_begaran"}
-    assert (namn & skriv == skriv) is (roll == "ADMIN") and (not namn & skriv or roll == "ADMIN")
+    # Registratorn och beslutsfattaren registrerar. Revisorn läser bara.
+    skriv = {"skapa_arende", "koppla_till_arende", "registrera_begaran"}
+    assert (namn & skriv == skriv) is (roll != "REVISOR") and (not namn & skriv or roll != "REVISOR")
     godkann = {"godkann_handling", "expediera_begaran", "vantar_pa_mig"}
     assert (namn & godkann == godkann) is (roll != "REVISOR")
     assert ("hantera_rattelse" in namn) is (roll == "ADMIN")
     assert not namn & {"besluta", "maskning_godkann", "begaran_beslut"}, "chatten fattar aldrig beslut i en begäran"
-    assert namn <= {"wiki_sok", "hjalp_sok", "mall_sok", "sok", "visa_sida", "hantera_rattelse"} | skriv | godkann
+    assert namn <= {"wiki_sok", "hjalp_sok", "mall_sok", "sok", "visa_sida", "hantera_rattelse", "andra_handling"} | skriv | godkann
     for t in chatt.verktyg_for(roll):
         assert t["type"] == "function" and t["function"]["parameters"]["type"] == "object"
 
@@ -112,7 +113,8 @@ def test_sok_ger_bara_metadata_och_visar_listan_pa_sidan(env, monkeypatch):
     # Chatten styr sidans lista: svaret säger vilken lista webbläsaren ska visa.
     svar_ = BeautifulSoup(r.text, "html.parser")
     assert svar_.select_one("[data-visa]")["data-visa"] == "/sok?q=utredning"
-    assert svar_.find("a", href="/sok?q=utredning")
+    assert "visas nu i fönstret" in svar_.get_text() and not svar_.find("a", href="/sok?q=utredning"), \
+        "listan öppnas direkt; chatten visar ingen länk till samma sida"
     assert client.get("/sok?q=utredning", headers={"Accept": "text/html"}).status_code == 200
 
 
@@ -496,9 +498,9 @@ def test_chatten_registrerar_begaran_forst_efter_ja(env, monkeypatch):
     assert _rakna(db, "SELECT kanal FROM begaran ORDER BY id DESC LIMIT 1") == "TELEFON"
 
 
-def test_beslutsfattaren_far_inte_skapa_via_chatten(env, monkeypatch):
+def test_revisorn_far_inte_skapa_via_chatten(env, monkeypatch):
     client, db = env
-    logga_in(client, "BESLUTSFATTARE")
+    logga_in(client, "REVISOR")
     modell = FalskModell(anrop("skapa_arende", rubrik="Test"), anrop("registrera_begaran", text="x", kanal="TELEFON",
                                                                      typ="TF"), svar("Ok."))
     monkeypatch.setattr(chatt, "anropa_llm", modell)
@@ -507,6 +509,16 @@ def test_beslutsfattaren_far_inte_skapa_via_chatten(env, monkeypatch):
     assert all("inte tillåtet" in t for t in modell.verktygssvar())
     assert client.post("/api/arenden", data={"rubrik": "Test"},
                        headers={"X-CSRF": client.cookies.get("csrf")}).status_code == 403
+
+
+def test_beslutsfattaren_skapar_arende_via_chatten(env, monkeypatch):
+    client, db = env
+    logga_in(client, "BESLUTSFATTARE")
+    modell = FalskModell(anrop("skapa_arende", rubrik="Elevrådet hösten"), svar("Klicka Ja."))
+    monkeypatch.setattr(chatt, "anropa_llm", modell)
+    r = _chatta_pa(client, "Skapa ett ärende om elevrådet", "/")
+    assert BeautifulSoup(r.text, "html.parser").select_one("form.chatt-bekrafta"), r.text
+    assert not any("inte tillåtet" in t for t in modell.verktygssvar())
 
 
 def test_chatten_oppnar_bara_sidor_i_diariet(env, monkeypatch):
@@ -670,3 +682,13 @@ def test_samtalet_hor_till_en_inloggning(env):
     assert marken[0] != marken[1], "en ny inloggning ger ett nytt samtal"
     s = BeautifulSoup(client.get("/sok", headers={"Accept": "text/html"}).text, "html.parser")
     assert s.body.get("data-inlogg") == marken[0], "samma inloggning, samma samtal på alla sidor"
+
+
+def test_wikisok_hittar_lagrummet_i_fragan():
+    """En fråga om OSL 21:7 ger just den paragrafen först, med hela texten (tidigare: inget svar om 7 §)."""
+    from diarium.chatt import wiki_traffar, lagrum_i
+    assert lagrum_i("exempel på osl 21:7 under sekretess") == ["OSL 21:7"]
+    assert lagrum_i("21 kap. 7 § OSL") == ["OSL 21:7"]
+    forsta = wiki_traffar("ge exempel på vad som skulle kunna markeras med osl 21:7 under sekretess")[0]
+    assert forsta["lank"] == "/wiki/osl-21#p7" and forsta["lagrum"] == "OSL 21:7"
+    assert forsta["utdrag"].startswith("21 kap. 7 §")

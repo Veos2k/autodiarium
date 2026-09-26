@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}Diarium{% endblock %}</title>
     <link rel="stylesheet" href="/static/app.css?v=32">
-    <link rel="stylesheet" href="/tema.css{% if tema_forhand %}?tema={{ tema_forhand }}{% endif %}">
+    <link id="tema-css" rel="stylesheet" href="/tema.css{% if tema_forhand %}?tema={{ tema_forhand }}{% endif %}">
     <script src="/static/htmx.min.js"></script>
     <script src="/static/app.js?v=13" defer></script>
 </head>
@@ -24,7 +24,7 @@
             <nav class="nav" aria-label="Huvudmeny">
                 <a href="/" class="{% if active == 'idag' %}active{% endif %}"{% if active == 'idag' %} aria-current="page"{% endif %}>Idag</a>
                 {% if user and user.roll != "REVISOR" %}
-                {% if user.roll == "ADMIN" %}<a href="/skapa" class="{% if active == 'skapa' %}active{% endif %}"{% if active == 'skapa' %} aria-current="page"{% endif %}>Skapa</a>{% endif %}
+                {% if user.roll in ("ADMIN", "BESLUTSFATTARE") %}<a href="/skapa" class="{% if active == 'skapa' %}active{% endif %}"{% if active == 'skapa' %} aria-current="page"{% endif %}>Skapa</a>{% endif %}
                 <a href="/sok" class="{% if active == 'sok' %}active{% endif %}"{% if active == 'sok' %} aria-current="page"{% endif %}>Sök</a>
                 <a href="/begaran" class="{% if active == 'begaran' %}active{% endif %}"{% if active == 'begaran' %} aria-current="page"{% endif %}>Begäran</a>
                 <a href="/beslut" class="{% if active == 'beslut' %}active{% endif %}"{% if active == 'beslut' %} aria-current="page"{% endif %}>Beslut</a>

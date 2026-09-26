@@ -94,8 +94,9 @@
     <div class="tvakol">
         <div class="form-row" id="skapa-kanal-rad">
             <label for="skapa-kanal">Hur kom de in?</label>
-            <select id="skapa-kanal" name="kanal">
-                {% for k, t in kanaler_in.items() %}<option value="{{ k }}"{% if k == "UPLOAD" %} selected{% endif %}>{{ t }}</option>{% endfor %}
+            <select id="skapa-kanal" name="kanal" required>
+                <option value="" disabled selected>Klicka för att välja</option>
+                {% for k, t in kanaler_in.items() %}<option value="{{ k }}">{{ t }}</option>{% endfor %}
             </select>
         </div>
         <div class="form-row">
@@ -124,7 +125,7 @@
     <div class="form-row"><label for="ant-rubrik">Rubrik (högst 80 tecken, inga namn)</label>
         <input id="ant-rubrik" name="rubrik" maxlength="80" required autocomplete="off" placeholder="Till exempel Samtal med vårdnadshavare om skolskjuts"></div>
     <div class="form-row"><label for="ant-datum">Datum (tomt = i dag)</label>
-        <input type="date" id="ant-datum" name="datum" max="{{ idag }}"></div>
+        <input type="date" id="ant-datum" name="datum" value="{{ idag }}" max="{{ idag }}"></div>
     <div class="form-row"><label for="ant-med">Med vem? (frivilligt)</label>
         <input id="ant-med" name="med_vem" autocomplete="off" placeholder="Till exempel vårdnadshavare till elev i 4B"></div>
     <div class="form-row"><label for="ant-text">Anteckning</label>

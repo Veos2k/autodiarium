@@ -59,6 +59,7 @@ Never copy the database file directly while the server runs. Encrypt backups bef
 - Files from senders are never shown as HTML or SVG: they are downloaded, sandboxed.
 - Every change is written to a hash-chained audit log that cannot be updated or deleted.
 - CSV exports protect against spreadsheet formulas.
+- `DIARIUM_DEMO=1` shows one-click demo login buttons on the login page; never set it in production.
 
 ## The chat assistant ("Fråga AI-handläggaren")
 
@@ -67,9 +68,10 @@ in the chat; it opens pages and search lists instead. It knows which page the pe
 
 - Everyone: questions about the rules (wiki, handbook, templates) and opening pages.
 - Registrator and beslutsfattare: searches (shown in the search list), what is waiting (counts only),
-  approving a handling and marking a begäran as expedited.
-- Registrator: editing the handling on the page (never public status or secrecy marking), creating a case,
-  linking the handling to a case, registering a begäran by phone or visit, and handling correction proposals.
+  approving a handling, marking a begäran as expedited, creating a case, linking the handling to a case and
+  registering a begäran by phone or visit.
+- Registrator: editing the handling on the page (never public status or secrecy marking) and handling correction
+  proposals.
 - Anything that cannot be undone is shown as a Ja/Nej question. Nothing happens until the person clicks Ja;
   the click calls the normal endpoint and the audit log marks it "via chatten".
 - The chat never decides a begäran. Release, masking and refusal are decided on the Beslut page.
@@ -80,8 +82,10 @@ in the chat; it opens pages and search lists instead. It knows which page the pe
 
 ## Collaboration on a begäran
 
-There is one shared queue: registrators and beslutsfattare both collect documents, comment and assign a
-begäran to a colleague. Anyone working on the begäran may prepare masking (add or remove boxes). Masking and refusal need the right
+There is one shared queue: registrators and beslutsfattare both register, collect documents, comment and assign a
+begäran to a colleague. One person can do the whole flow alone (register → collect → "Listan är klar – pröva nu" →
+decide → send); the law has no four-eyes requirement. Asking another person to review is optional ("Vill du att
+någon annan prövar"). Anyone working on the begäran may prepare masking (add or remove boxes). Masking and refusal need the right
 to decide. Only the people named in the board's signed delegation decision have that right: the registrator
 drafts the decision under Inställningar → "Vem får besluta?", downloads it as PDF, the board and the named
 people sign it, and the scan is registered in the diarium (its own ärende, notices to all users). Registering
@@ -93,7 +97,7 @@ last login.
 
 ## Skapa, file formats and OCR
 
-- **Skapa** (`/skapa`, registrator only): drop many files at once (max 50), say whether they came in or were
+- **Skapa** (`/skapa`, registrator and beslutsfattare; the revisor only reads): drop many files at once (max 50), say whether they came in or were
   written by the school, then check them (step 2) and put them in a new or open ärende (step 3). Also:
   tjänsteanteckningar (saved as PDF), new ärende, new begäran. Duplicates (same SHA-256) are not saved twice.
   Planned sources (Google Drive, Google Chat, InfoMentor, Nextcloud) are listed as "Kommer senare";
@@ -137,9 +141,14 @@ last login.
   time. Automatiskt uses the browser's language, country and time zone; the browser tells the server in the
   cookie `datumformat_auto` (fallback: `Accept-Language`). Date fields are text fields in the chosen format with a
   calendar button. The server always gets ISO dates.
-- **Themes:** 26 themes that all meet WCAG 2.1 AA contrast (`content/teman.json`, tested). Six have their own
+- **Themes:** 22 themes that all meet WCAG 2.1 AA contrast (`content/teman.json`, tested). Twelve have their own
   artwork (`static/teman/*.svg`, no scripts, nothing loaded from outside): Norrsken, Morgon i skärgården,
-  Fjällvidd (default), Storstad natt, Sommaräng and Neon. The artwork fades out towards the text.
+  Fjällvidd (default), Storstad natt, Sommaräng, Neon, and six animated ones: Djuphavet (jellyfish), Galax,
+  Eldflugor, Körsbärsblom, Luftballonger and Vinterstuga. The animations are CSS inside the SVG and stop when the
+  user has chosen reduced motion (`prefers-reduced-motion`). The artwork fades out towards the text. Ten themes are
+  colours only. A theme is applied at once when you click it; there is no save button.
+- **Settings save themselves:** on Inställningar and Mitt konto every change is saved at once (text after a short
+  pause) and a "Sparat" note confirms it. The sections on Inställningar fold out when you click the heading.
 
 ## MCP tools (for the AI)
 

@@ -74,11 +74,20 @@ document.body.addEventListener('htmx:configRequest', e => {
 });
 // Svaren från API:t är JSON. Klistra aldrig in dem i sidan:
 // vid lyckat anrop laddas sidan om (eller följer HX-Redirect), vid fel visas felet vid formuläret.
-document.body.addEventListener('htmx:beforeSwap', e => { e.detail.shouldSwap = false; });
+// Undantag: formulär med data-autospara sparar direkt. Svaret är en kort text ("Sparat kl. 14.05.") som visas
+// i formulärets statusrad, och sidan laddas inte om.
+const autospara = el => el && el.closest && el.closest('form[data-autospara]');
+document.body.addEventListener('htmx:beforeSwap', e => {
+    e.detail.shouldSwap = !!autospara(e.detail.elt) && e.detail.xhr.status < 400;
+});
 document.body.addEventListener('htmx:afterRequest', e => {
     const x = e.detail.xhr, el = e.detail.elt;
     if (!x) return;
-    if (x.status > 0 && x.status < 400) { if (!x.getResponseHeader('HX-Redirect')) location.reload(); return; }
+    if (x.status > 0 && x.status < 400) {
+        if (autospara(el) && !x.getResponseHeader('HX-Refresh')) return;
+        if (!x.getResponseHeader('HX-Redirect')) location.reload();
+        return;
+    }
     let text = x.status === 0 ? 'Ingen kontakt med servern, eller filen gick inte att läsa. Försök igen.' : 'Något gick fel (' + x.status + ').';
     try { const d = JSON.parse(x.responseText).detail; if (d) text = typeof d === 'string' ? d : JSON.stringify(d); } catch (_) {}
     // En knapp kan inte innehålla felrutan: lägg den före knappraden (eller först i tabellcellen).
@@ -324,10 +333,23 @@ document.body.addEventListener('htmx:afterRequest', e => {
         e.preventDefault();
         if (e.dataTransfer && e.dataTransfer.files.length) { inp.files = e.dataTransfer.files; visa(); }
     });
-    inp.addEventListener("change", visa);
-    var rad = document.getElementById("skapa-kanal-rad");
+    var rad = document.getElementById("skapa-kanal-rad"), kanal = document.getElementById("skapa-kanal");
+    // Är alla filer mejl (.eml, .msg) väljer vi E-post. Annars väljer personen själv (fältet är obligatoriskt).
+    function gissaKanal() {
+        var f = Array.prototype.slice.call(inp.files || []);
+        if (kanal && !kanal.dataset.valdAv && f.length && f.every(function (x) { return /\.(eml|msg)$/i.test(x.name); })) {
+            kanal.value = "MEJL";
+        }
+    }
+    if (kanal) kanal.addEventListener("change", function () { kanal.dataset.valdAv = "person"; });
+    inp.addEventListener("change", function () { visa(); gissaKanal(); });
+    ruta.addEventListener("drop", gissaKanal);
     document.querySelectorAll("input[name=riktning]").forEach(function (r) {
-        r.addEventListener("change", function () { rad.hidden = r.value === "UPPRATTAD" && r.checked; });
+        r.addEventListener("change", function () {
+            var egen = r.value === "UPPRATTAD" && r.checked;
+            rad.hidden = egen;
+            if (kanal) kanal.required = !egen;
+        });
     });
 })();
 
@@ -445,4 +467,48 @@ document.body.addEventListener('htmx:afterRequest', e => {
     const alla = (rot) => rot.querySelectorAll('input[type=date], input[type=datetime-local]').forEach(bygg);
     alla(document);
     document.body.addEventListener('htmx:afterSettle', e => alla(e.target));
+})();
+
+
+// Byt tema direkt när man klickar på en temaradio.
+(() => {
+    // Den nya stilmallen laddas först och ersätter sedan den gamla, så att sidan inte blinkar.
+    function bytTema(href) {
+        const gammal = document.getElementById("tema-css");
+        if (!gammal) return;
+        const ny = gammal.cloneNode();
+        ny.href = href;
+        ny.addEventListener("load", () => { gammal.remove(); ny.id = "tema-css"; });
+        ny.removeAttribute("id");
+        gammal.after(ny);
+    }
+    document.querySelectorAll("form[hx-post]").forEach(form => {
+        const url = form.getAttribute("hx-post");
+        if (url !== "/api/installningar/tema" && url !== "/api/konto/tema") return;
+        form.addEventListener("change", e => {
+            if (!e.target || e.target.name !== "tema" || e.target.type !== "radio") return;
+            const v = e.target.value;
+            if (v === "" && url === "/api/konto/tema") {
+                // "Följ systemtemat": vänta tills valet är sparat, sedan ger /tema.css systemets tema.
+                form.addEventListener("htmx:afterRequest", () => bytTema("/tema.css?v=" + Date.now()), {once: true});
+            } else {
+                const eget = form.getAttribute("data-eget-tema");
+                if (url === "/api/installningar/tema" && eget === "1") return;
+                bytTema("/tema.css?tema=" + encodeURIComponent(v) + "&v=" + Date.now());
+            }
+        });
+    });
+})();
+
+// Öppna <details> som adressen pekar på (till exempel #beslutsratt).
+(() => {
+    function oppnaDetails() {
+        if (!location.hash) return;
+        const el = document.getElementById(location.hash.slice(1));
+        if (!el) return;
+        const det = el.closest ? el.closest("details") : null;
+        if (det && !det.open) det.open = true;
+    }
+    oppnaDetails();
+    window.addEventListener("hashchange", oppnaDetails);
 })();

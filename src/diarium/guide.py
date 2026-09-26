@@ -202,14 +202,14 @@ FLODEN = [
      "ingress": "Ett brev, ett mejl, en anmälan eller ett dokument som skolan själv har skrivit.",
      "steg": [
          {"fas": "in", "rubrik": "Registrera", "text": "Handlingen kommer in med e-post eller från skannern, eller så lägger du in den i Skapa. "
-          "Den sparas som den är och får datum och nummer.", "vem": "registratorn, eller automatiskt", "lank": "/skapa", "var": "Skapa"},
+          "Den sparas som den är och får datum och nummer.", "vem": "registratorn eller beslutsfattaren, eller automatiskt", "lank": "/skapa", "var": "Skapa"},
          {"fas": "in", "rubrik": "AI-stödet föreslår", "text": "AI-stödet läser handlingen och föreslår beskrivning, avsändare, "
           "process och sekretessmarkering. Texten i bilder och skannade sidor blir sökbar.", "vem": "AI-stödet (bara förslag)",
           "lank": None, "var": ""},
          {"fas": "in", "rubrik": "Granska", "text": "Jämför förslaget med filen. Rätta det som är fel och klicka Godkänn.",
           "vem": "registratorn", "lank": "/#att-granska-rubrik", "var": "Idag, Att granska"},
          {"fas": "samla", "rubrik": "Lägg i ett ärende", "text": "Hör handlingen till en sak, till exempel en anmälan? Lägg den i "
-          "ärendet, eller starta ett nytt.", "vem": "registratorn", "lank": "/skapa", "var": "Skapa, eller handlingens sida"},
+          "ärendet, eller starta ett nytt.", "vem": "registratorn eller beslutsfattaren", "lank": "/skapa", "var": "Skapa, eller handlingens sida"},
          {"fas": "klar", "rubrik": "Bevara eller gallra", "text": "Handlingen sparas så länge informationshanteringsplanen säger.",
           "vem": "systemet, med beslut om gallring", "lank": None, "var": ""},
      ]},
@@ -218,14 +218,14 @@ FLODEN = [
                 "Fråga aldrig vem personen är eller varför hen vill ha handlingarna.",
      "steg": [
          {"fas": "in", "rubrik": "Registrera begäran", "text": "En begäran per mejl kommer in av sig själv. Den som ringer eller "
-          "kommer på besök registrerar du. Tidsmålet börjar räknas.", "vem": "registratorn", "lank": "/begaran#ny", "var": "Begäran"},
+          "kommer på besök registrerar du. Tidsmålet börjar räknas.", "vem": "registratorn eller beslutsfattaren", "lank": "/begaran#ny", "var": "Begäran"},
          {"fas": "samla", "rubrik": "Ta fram handlingarna", "text": "Sök fram det som begärs och lägg till det. AI-stödet föreslår "
-          "handlingar, men du väljer.", "vem": "registratorn", "lank": "/begaran", "var": "Begäran"},
+          "handlingar, men du väljer. Har du själv rätt att besluta kan du pröva direkt.", "vem": "registratorn eller beslutsfattaren", "lank": "/begaran", "var": "Begäran"},
          {"fas": "prova", "rubrik": "Pröva och besluta", "text": "Varje handling prövas: lämna ut, maska det som omfattas av "
           "sekretess, eller avslå. Beslutet blir en PDF med besvärshänvisning.", "vem": "den som har rätt att besluta",
           "lank": "/beslut", "var": "Beslut"},
          {"fas": "skicka", "rubrik": "Skicka", "text": "Skicka beslutet och handlingarna på det sätt personen vill, och markera "
-          "begäran som expedierad.", "vem": "registratorn", "lank": "/begaran", "var": "begärans sida"},
+          "begäran som expedierad.", "vem": "den som har beslutat, eller registratorn", "lank": "/begaran", "var": "begärans sida"},
          {"fas": "klar", "rubrik": "Klart", "text": "Begäran är avslutad. Allt finns kvar i ärendet.", "vem": "–",
           "lank": None, "var": ""},
      ]},
@@ -233,9 +233,9 @@ FLODEN = [
      "ingress": "Till exempel en anmälan om kränkande behandling: allt som hör till saken samlas i ett ärende.",
      "steg": [
          {"fas": "in", "rubrik": "Det första kommer in", "text": "Anmälan, brevet eller mejlet registreras som en handling.",
-          "vem": "registratorn", "lank": "/skapa", "var": "Skapa"},
+          "vem": "registratorn eller beslutsfattaren", "lank": "/skapa", "var": "Skapa"},
          {"fas": "samla", "rubrik": "Starta ärendet och samla", "text": "Starta ett ärende. Lägg dit allt som hör till saken: mejl, "
-          "tjänsteanteckningar från samtal och möten, och dokument som skolan skriver.", "vem": "registratorn",
+          "tjänsteanteckningar från samtal och möten, och dokument som skolan skriver.", "vem": "registratorn eller beslutsfattaren",
           "lank": "/skapa", "var": "Skapa"},
          {"fas": "prova", "rubrik": "Besluta i saken", "text": "Beslutet fattas av den som har rätt enligt delegationsordningen, "
           "och läggs i ärendet som en handling.", "vem": "den som har rätt att besluta", "lank": None, "var": ""},

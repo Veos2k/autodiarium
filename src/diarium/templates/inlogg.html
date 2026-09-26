@@ -19,6 +19,18 @@
             </div>
             <button type="submit">Logga in</button>
         </form>
+        {% if demo_anvandare %}
+        <section class="demo-inlogg-lista" aria-labelledby="demo-rubrik">
+            <h2 id="demo-rubrik">Demo: logga in med ett klick</h2>
+            {% for anv in demo_anvandare %}
+            <form class="demo-inlogg" method="post" action="/inlogg/demo">
+                <input type="hidden" name="anvandare_id" value="{{ anv.id }}">
+                <button type="submit">{{ anv.namn }} <small>{% if anv.roll == "ADMIN" %}Registrator{% elif anv.roll == "BESLUTSFATTARE" %}Beslutsfattare{% elif anv.roll == "REVISOR" %}Revisor{% else %}{{ anv.roll }}{% endif %}</small></button>
+            </form>
+            {% endfor %}
+            <p><small>Bara i demoläget. Knapparna finns inte i ett riktigt diarium.</small></p>
+        </section>
+        {% endif %}
         <p><a href="/hjalp">Hjälp och information för allmänheten</a></p>
     </main>
 </body>

@@ -2,7 +2,7 @@
 {% block title %}Ärende {{ arende.arende_nr }} - Diarium{% endblock %}
 {% block heading %}Ärende {{ arende.arende_nr }}{% endblock %}
 {% block content %}
-<p><a href="/">← Till Idag</a></p>
+<p>{% set tb = tillbaka("/", "Till Idag") %}<a href="{{ tb[0] }}">← {{ tb[1] }}</a></p>
 <h2>{{ arende.rubrik }}</h2>
 <dl class="uppgifter">
     <dt>Typ</dt><dd>{{ arende.typ }}</dd>

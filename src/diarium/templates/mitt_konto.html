@@ -6,7 +6,8 @@
 <section class="kort">
 <h2>Utseende</h2>
 <p>Välj hur diariet ska se ut för dig. Valet sparas på ditt konto.</p>
-<form hx-post="/api/konto/tema" data-kraver-inmatning>
+<form data-autospara hx-post="/api/konto/tema" data-kraver-inmatning hx-trigger="change" hx-target="#sparat-konto-tema">
+    <span id="sparat-konto-tema" class="sparat" role="status" aria-live="polite"></span>
     <label class="temakort">
         <input type="radio" name="tema" value="" {% if not valt_tema %}checked{% endif %}>
         <strong>Samma som för alla (standard)</strong>
@@ -28,14 +29,14 @@
     </label>
     {% endfor %}
     </div>
-    <div class="spara"><button type="submit">Spara utseendet</button></div>
 </form>
 </section>
 
 <section class="kort">
 <h2>Datum</h2>
 <p>Välj hur datum visas och skrivs. Automatiskt följer språket och landet i din webbläsare.</p>
-<form hx-post="/api/konto/datumformat" data-kraver-inmatning>
+<form data-autospara hx-post="/api/konto/datumformat" data-kraver-inmatning hx-trigger="change" hx-target="#sparat-konto-datum">
+    <span id="sparat-konto-datum" class="sparat" role="status" aria-live="polite"></span>
     <label class="temakort">
         <input type="radio" name="datumformat" value="AUTO" {% if valt_datumformat == "AUTO" %}checked{% endif %}>
         <strong>Automatiskt (efter din webbläsare)</strong>
@@ -56,7 +57,6 @@
         <input type="radio" name="datumformat" value="US" {% if valt_datumformat == "US" %}checked{% endif %}>
         <strong>09/25/2026 (USA)</strong>
     </label>
-    <div class="spara"><button type="submit">Spara datumformatet</button></div>
 </form>
 </section>
 

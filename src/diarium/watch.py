@@ -29,7 +29,8 @@ def poll_folder(scan_dir):
                         data = f.read()
 
                     mime = "application/pdf" if filename.lower().endswith(".pdf") else "application/eml"
-                    ingest(conn, store, data, filename, mime, aktor=("SYSTEM", "watcher"))
+                    ingest(conn, store, data, filename, mime, aktor=("SYSTEM", "watcher"),
+                           kanal=None if mime == "application/eml" else "SKANNER")
 
                     # Move to done
                     shutil.move(filepath, os.path.join(done_dir, filename))

@@ -3,7 +3,7 @@
 {% block title %}Handling {{ handling.id }} - Diarium{% endblock %}
 {% block heading %}Handling {{ handling.id }}{% endblock %}
 {% block content %}
-<p><a href="/">← Till Idag</a>{% if arende %} · <a href="/arenden/{{ arende.id }}">Ärende {{ arende.arende_nr }}</a>{% endif %}</p>
+<p>{% set tb = tillbaka("/", "Till Idag") %}<a href="{{ tb[0] }}">← {{ tb[1] }}</a>{% if arende %} · <a href="/arenden/{{ arende.id }}">Ärende {{ arende.arende_nr }}</a>{% endif %}</p>
 <h2>{{ handling.beskrivning or "Ingen beskrivning ännu" }}</h2>
 
 {% if dubbletter %}
@@ -45,7 +45,7 @@
     <tr><th scope="row">Taggar</th>
         <td>{{ taggval(tagg_grupper, valda_taggar, "taggar", "f-taggar") }}</td></tr>
     <tr><th scope="row"><label for="f-kanal">Kom in via</label></th>
-        <td><select id="f-kanal" name="kanal">{% for k in kanaler %}<option value="{{ k }}"{% if handling.kanal_kod == k %} selected{% endif %}>{{ koder.get(k, k) }}</option>{% endfor %}</select></td></tr>
+        <td><select id="f-kanal" name="kanal" required>{% if handling.kanal_kod not in kanaler %}<option value="" disabled selected>Klicka för att välja</option>{% endif %}{% for k in kanaler %}<option value="{{ k }}"{% if handling.kanal_kod == k %} selected{% endif %}>{{ koder.get(k, k) }}</option>{% endfor %}</select></td></tr>
 </table>
 <div class="knapprad">
 {% if handling.granskad_av %}
@@ -73,14 +73,14 @@
 {% endif %}
 </section>
 
-{% if arende or (user.roll == "ADMIN" and not handling.gallrad_at) %}
+{% if arende or (user.roll in ("ADMIN", "BESLUTSFATTARE") and not handling.gallrad_at) %}
 <h3 id="arende">Ärende</h3>
 {% if arende %}
 <p><a href="/arenden/{{ arende.id }}">{{ arende.arende_nr }} – {{ arende.rubrik }}</a></p>
 {% else %}
 <p>Handlingen hör inte till något ärende.</p>
 {% endif %}
-{% if user.roll == "ADMIN" and not handling.gallrad_at %}
+{% if user.roll in ("ADMIN", "BESLUTSFATTARE") and not handling.gallrad_at %}
 <details class="starta-begaran">
 <summary>{% if arende %}Flytta till ett annat ärende{% else %}Koppla till ett ärende{% endif %}</summary>
 <form hx-post="/api/handlingar/{{ handling.id }}/arende" hx-disabled-elt="button" data-kraver-inmatning>
@@ -98,12 +98,12 @@
 {% endif %}
 {% endif %}
 
-{% if begaranden or user.roll == "ADMIN" %}
+{% if begaranden or user.roll in ("ADMIN", "BESLUTSFATTARE") %}
 <h3 id="begaran">Begäran</h3>
 {% if begaranden %}
 <ul class="lista">{% for b in begaranden %}<li><a href="/begaran/{{ b.id }}">{{ b.arende_nr or ("Begäran " ~ b.id) }}</a>: {% if b.ar_kalla %}den här handlingen är själva begäran{% else %}handlingen är med bland de begärda{% endif %}. <small>{{ begaran_status.get(b.status, b.status) }}</small></li>{% endfor %}</ul>
 {% endif %}
-{% if user.roll == "ADMIN" and not handling.gallrad_at %}
+{% if user.roll in ("ADMIN", "BESLUTSFATTARE") and not handling.gallrad_at %}
 <details class="starta-begaran" id="starta-begaran">
 <summary>Starta begäran från den här handlingen</summary>
 <p><small>Använd det här om handlingen är en begäran om allmän handling eller ett registerutdrag, och AI:n inte har sett det. Handlingen visas i sin helhet på begäransidan.</small></p>

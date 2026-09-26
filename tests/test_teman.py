@@ -1,4 +1,4 @@
-"""Gate (senior): de 26 temana i content/teman.json håller WCAG 2.1 AA-kontrast. Sex av dem har en bild."""
+"""Gate (senior): de 22 temana i content/teman.json håller WCAG 2.1 AA-kontrast. Tolv av dem har en bild, och bilderna får röra sig lugnt."""
 import json
 import re
 from pathlib import Path
@@ -28,7 +28,7 @@ def kontrast(a, b):
 
 def test_unika_teman_och_standard():
     ids = [t["id"] for t in TEMAN["teman"]]
-    assert len(ids) == 26 and len(set(ids)) == 26
+    assert len(ids) == 22 and len(set(ids)) == 22
     assert TEMAN["standard"] in ids
     assert all(re.fullmatch(r"[a-z]+", i) for i in ids)
     assert sum(t["mork"] for t in TEMAN["teman"]) >= 3, "minst tre mörka teman"
@@ -67,7 +67,7 @@ def test_bildteman_har_en_saker_bild():
     """Bilden är en egen SVG utan skript och utan något som hämtas utifrån. Den tonar bort åt vänster och nedåt,
     så att rubriken och texten alltid står på temats bakgrundsfärg."""
     med_bild = [t for t in TEMAN["teman"] if t.get("bild")]
-    assert len(med_bild) >= 6 and sum(t["mork"] for t in med_bild) >= 3
+    assert len(med_bild) >= 12 and sum(t["mork"] for t in med_bild) >= 3
     assert TEMAN["standard"] in {t["id"] for t in med_bild}, "standardtemat ska vara ett av de nya"
     for t in med_bild:
         assert re.fullmatch(r"[a-z]+\.svg", t["bild"]), t["id"]
@@ -75,3 +75,12 @@ def test_bildteman_har_en_saker_bild():
         assert svg.startswith("<svg") and "<script" not in svg and "href" not in svg and "http:" not in svg.replace(
             "http://www.w3.org/2000/svg", ""), t["id"]
         assert 'mask="url(#mx)"' in svg and 'mask="url(#my)"' in svg, "bilden ska tona bort"
+        if "@keyframes" in svg:
+            # Rörelse stängs av för den som har valt minskad rörelse (WCAG 2.3.3).
+            assert "prefers-reduced-motion" in svg, t["id"]
+            assert "@import" not in svg and "url(" not in re.sub(r"url\(#[a-z0-9]+\)", "", svg), t["id"]
+
+
+def test_minst_sex_bilder_ror_sig():
+    rorliga = [t["id"] for t in TEMAN["teman"] if t.get("bild") and "@keyframes" in (BILDER / t["bild"]).read_text(encoding="utf-8")]
+    assert len(rorliga) >= 6, rorliga

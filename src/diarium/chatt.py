@@ -131,6 +131,7 @@ def verktyg_for(roll):
                     "required": ["id", "beslut"]},
             }
         })
+    if roll in ("ADMIN", "BESLUTSFATTARE"):
         bas.append({
             "type": "function",
             "function": {
@@ -167,6 +168,7 @@ def verktyg_for(roll):
                     "required": ["text", "kanal", "typ"]},
             }
         })
+    if roll == "ADMIN":
         bas.append({
             "type": "function",
             "function": {
@@ -346,7 +348,7 @@ def run_verktyg(conn, namn, args):
     try:
         if namn == "wiki_sok":
             traffar = wiki_traffar(str(args.get("fraga", "")))
-            return json.dumps([{"id": t["id"], "titel": t["titel"], "utdrag": t["utdrag"], "lank": t["lank"]} for t in traffar[:5]], ensure_ascii=False)
+            return json.dumps([{k: t[k] for k in ("id", "titel", "lagrum", "utdrag", "lank") if k in t} for t in traffar[:5]], ensure_ascii=False)
         
         elif namn == "hjalp_sok":
             traffar = hjalp_sok(args.get("fraga", ""))
@@ -435,7 +437,8 @@ def bekrafta(conn, user, sida, namn, args):
         return {}, {"action": f"/api/begaran/{m.group(1)}/expediera", "falt": {},
                     "fraga": "Har du skickat handlingarna eller bokat tid för läsning på plats? "
                              "Vill du markera begäran som expedierad?"}
-    if user.get("roll") != "ADMIN":
+    # Registratorn och beslutsfattaren registrerar. Rättelser hanterar bara registratorn.
+    if user.get("roll") not in (("ADMIN",) if namn == "hantera_rattelse" else ("ADMIN", "BESLUTSFATTARE")):
         return {"fel": "verktyget är inte tillåtet"}, None
     if namn == "hantera_rattelse":
         try:
@@ -712,16 +715,55 @@ def poang(text, ord_):
     return sum(3 if w in rub else 1 if w in lag else 0 for w in ord_)
 
 
+_LAGAR = {"osl": "OSL", "offentlighets- och sekretesslagen": "OSL", "tf": "TF", "skollagen": "SkolL", "sl": "SkolL"}
+
+
+def lagrum_i(fraga):
+    """Lagrum i en fråga, i wikins form ("OSL 21:7"). Klarar "OSL 21:7", "21:7 OSL" och "21 kap. 7 § OSL"."""
+    q = fraga.lower()
+    lag = next((v for k, v in _LAGAR.items() if re.search(rf"(?<![\w-]){re.escape(k)}(?![\w-])", q)), "OSL")
+    ut = []
+    for m in re.finditer(r"(\d+)\s*(?::|\s*kap\.?\s*)(\d+(?:\s?[a-z](?![a-zåäö]))?)(?:\s*§)?", q):
+        ut.append(f"{lag} {m.group(1)}:{m.group(2).replace(' ', '')}")
+    return list(dict.fromkeys(ut))
+
+
+def _avsnitt(text, ankare):
+    """Texten under rubriken med {#ankare}, till nästa rubrik på samma nivå. Högst 1500 tecken."""
+    rader = text.splitlines()
+    for i, r in enumerate(rader):
+        if r.startswith("#") and "{#" + ankare + "}" in r:
+            niva = len(r) - len(r.lstrip("#"))
+            slut = next((j for j in range(i + 1, len(rader))
+                         if rader[j].startswith("#") and len(rader[j]) - len(rader[j].lstrip("#")) <= niva), len(rader))
+            brod = " ".join(rader[i:slut])
+            return " ".join(re.sub(r"\{#[^}]*\}|[#*`|]", "", brod).split())[:1500]
+    return None
+
+
 def wiki_traffar(fraga):
-    """Wikisidor efter poäng. Utdraget börjar vid den rubrik eller fråga som passar bäst."""
-    ord_ = ord_i(fraga)
+    """Wikisidor efter poäng. Utdraget börjar vid den rubrik eller fråga som passar bäst.
+    Nämner frågan ett lagrum som wikin har (till exempel OSL 21:7) kommer just det avsnittet först, med hela texten."""
+    from .katalog import lagrum_lank
+    forst = []
+    for lr in lagrum_i(fraga):
+        lank = lagrum_lank(lr)
+        if not lank or "#" not in lank:
+            continue
+        id_, ankare = lank[len("/wiki/"):].split("#", 1)
+        s = ladda_wiki().get(id_)
+        utdrag = _avsnitt(s["text"], ankare) if s else None
+        if utdrag:
+            forst.append({"id": id_, "titel": s["titel"], "lagrum": lr, "utdrag": utdrag, "lank": lank})
+    ord_ = [w for w in ord_i(fraga) if not re.fullmatch(r"[\w ]*\d+:\d+\w*", w)] or ord_i(fraga)
     traffar = []
     for id_, s in ladda_wiki().items():
         p = poang(s["titel"] + "\n# " + s["titel"] + "\n" + s["text"], ord_)
         if p:
             traffar.append((p, {"id": id_, "titel": s["titel"], "utdrag": _utdrag(s["text"], ord_), "lank": f"/wiki/{id_}"}))
     traffar.sort(key=lambda t: -t[0])
-    return [t for _, t in traffar]
+    sett = {t["id"] for t in forst}
+    return forst + [t for _, t in traffar if t["id"] not in sett]
 
 
 def flera_ord(sokfn, fraga):

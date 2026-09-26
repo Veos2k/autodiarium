@@ -38,8 +38,8 @@ def test_tema_css_ger_standardtemat_utan_inloggning(env):
 
 def test_forhandsvisning_sparar_inget(env):
     client, _ = env
-    assert har_tema(css(client, "/tema.css?tema=aurora"), "aurora")
-    assert "color-scheme:dark" in css(client, "/tema.css?tema=aurora").replace(" ", "")
+    assert har_tema(css(client, "/tema.css?tema=galax"), "galax")
+    assert "color-scheme:dark" in css(client, "/tema.css?tema=galax").replace(" ", "")
     assert har_tema(css(client), TEMAN["standard"])
     # Okänt tema i adressen: standardtemat, aldrig fritext i CSS:en.
     t = css(client, "/tema.css?tema=%7D%20body%7Bdisplay:none")
@@ -79,8 +79,8 @@ def test_sidan_visar_alla_teman_med_provbild(env):
         stil = " ".join(sp.get("style", "") for sp in prov.find_all("span")).lower()
         for nyckel in ("bg", "surface", "primary", "text"):
             assert t["farger"][nyckel] in stil, (t["id"], nyckel)
-        lank = k.select_one("a[href]")
-        assert lank is not None and lank["href"] == f"/installningar?tema={t['id']}"
+        # Temat byts direkt vid klick. Ingen särskild förhandsvisning behövs.
+        assert "Förhandsvisa" not in k.get_text()
         if radio.has_attr("checked"):
             valda.append(radio["value"])
     assert valda == [TEMAN["standard"]]

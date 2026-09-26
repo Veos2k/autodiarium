@@ -62,8 +62,9 @@ def test_nasta_steg_overst_pa_begaran(env):
     assert nu.find("a", href="/") and "Fortsätt senare" in nu.get_text()
     # Rita får inte besluta: hon väljer vem som ska pröva.
     nu = _soup(client, f"/begaran/{full}").select_one("section#nu")
-    form = nu.find(attrs={"hx-post": f"/api/begaran/{full}/till-provning"})
-    assert form and nu["data-steg"] == "samla"
+    assert nu.find("button", attrs={"hx-post": f"/api/begaran/{full}/till-provning"}), "en person kan göra hela flödet"
+    form = nu.find("form", attrs={"hx-post": f"/api/begaran/{full}/till-provning"})
+    assert form and nu["data-steg"] == "samla" and form.find_parent("details"), "någon annan prövar: ett val"
     val = [o.get("value") for o in form.select("select[name=beslutsfattare] option") if o.get("value")]
     assert str(_id(db, "BESLUTSFATTARE")) in val and str(_id(db, "ADMIN")) not in val
     # Bo får besluta: för honom är steget att pröva.
@@ -87,7 +88,9 @@ def test_listan_klar_till_provning(env):
     client.cookies.clear()
     logga_in(client, "ADMIN")
     assert _post(client, f"/api/begaran/{tom}/till-provning", {"beslutsfattare": bo}).status_code == 400
-    assert _post(client, f"/api/begaran/{full}/till-provning", {}).status_code == 400, "Rita måste välja vem"
+    r = _post(client, f"/api/begaran/{full}/till-provning", {})
+    assert r.status_code == 200 and r.headers["HX-Redirect"] == f"/beslut#b{full}", "Rita prövar själv (det offentliga)"
+    assert rader(db, f"SELECT tilldelad_id FROM begaran WHERE id = {full}") is None
     assert _post(client, f"/api/begaran/{full}/till-provning", {"beslutsfattare": _id(db, "ADMIN")}).status_code == 400
     r = _post(client, f"/api/begaran/{full}/till-provning", {"beslutsfattare": bo})
     assert r.status_code == 200, r.text
@@ -179,3 +182,17 @@ def test_granska_foljer_samma_arende_forst(env):
     el = BeautifulSoup(html, "html.parser").find(attrs={"hx-post": f"/api/handlingar/{kvar[-2]}?godkann=1"})
     r = htmx_post(client, html, el)
     assert r.headers["HX-Redirect"] == f"/handlingar/{kvar[-1]}?klart=granskad"
+
+
+def test_tillbaka_gar_till_sidan_man_kom_ifran(env):
+    """← går tillbaka dit personen kom ifrån (Idag), inte alltid till listan med alla begäran."""
+    client, db = env
+    logga_in(client, "ADMIN")
+    def pil(ref):
+        html = client.get("/begaran/2", headers={"Referer": ref} if ref else {}).text
+        a = [x for x in BeautifulSoup(html, "html.parser").select("main a") if x.get_text().startswith("←")][0]
+        return a["href"], a.get_text(" ", strip=True)
+    assert pil("http://testserver/") == ("/", "← Till Idag")
+    assert pil("http://testserver/sok?q=protokoll&klart=x") == ("/sok?q=protokoll", "← Till sökningen")
+    assert pil(None) == ("/begaran", "← Alla begäran")
+    assert pil("http://annan.example/") == ("/begaran", "← Alla begäran")

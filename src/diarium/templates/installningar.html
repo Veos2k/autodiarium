@@ -7,9 +7,11 @@
 <div class="notis" role="status">Förhandsvisning – temat är inte sparat.</div>
 {% endif %}
 
-<h2>Utseende</h2>
-<form hx-post="/api/installningar/tema">
-    <p>Välj hur systemet ska se ut för alla användare. Alla teman uppfyller WCAG 2.1 AA för kontrast. Klicka på <em>Förhandsvisa</em> för att prova ett tema innan du sparar.</p>
+<details class="installning" open>
+<summary><h2>Utseende</h2></summary>
+<form data-autospara hx-post="/api/installningar/tema" hx-trigger="change" hx-target="#sparat-tema"{% if eget_tema %} data-eget-tema="1"{% endif %}>
+    <span id="sparat-tema" class="sparat" role="status" aria-live="polite"></span>
+    <p>Välj hur systemet ska se ut för alla användare. Temat byts direkt när du klickar. Alla teman uppfyller WCAG 2.1 AA för kontrast.</p>
     <div class="temagrid">
     {% for tema in teman %}
     <label class="temakort">
@@ -24,15 +26,18 @@
             <span style="background:{{ tema.farger.primary }}"></span>
             <span style="background:{{ tema.farger.text }}"></span>
         </div>
-        <a href="/installningar?tema={{ tema.id }}">Förhandsvisa</a>
     </label>
     {% endfor %}
     </div>
-    <div class="spara"><button type="submit">Spara tema</button></div>
 </form>
+</details>
 
-<h2>Huvudman</h2>
-<form hx-post="/api/installningar/uppgifter" hx-disabled-elt="button">
+<details class="installning">
+<summary><h2>Huvudman</h2></summary>
+<form data-autospara hx-post="/api/installningar/uppgifter" hx-disabled-elt="button"
+      hx-trigger="input delay:800ms, change"
+      hx-target="#sparat-huvudman">
+    <span id="sparat-huvudman" class="sparat" role="status" aria-live="polite"></span>
     <p>Uppgifterna visas på beslut och på de externa sidorna under Hjälp (till exempel beskrivningen enligt 29 kap. 16 e § skollagen). Det som saknas visas där som "uppgift saknas".</p>
     {% for u in uppgifter %}
     <div class="form-row">
@@ -44,11 +49,15 @@
         {% endif %}
     </div>
     {% endfor %}
-    <button type="submit">Spara uppgifterna</button>
 </form>
+</details>
 
-<h2>Avgifter för kopior</h2>
-<form hx-post="/api/installningar/uppgifter" hx-disabled-elt="button">
+<details class="installning">
+<summary><h2>Avgifter för kopior</h2></summary>
+<form data-autospara hx-post="/api/installningar/uppgifter" hx-disabled-elt="button"
+      hx-trigger="input delay:800ms, change"
+      hx-target="#sparat-avgifter">
+    <span id="sparat-avgifter" class="sparat" role="status" aria-live="polite"></span>
     <p>Fyll i den avgift som styrelsen har fastställt. Läsa på plats är alltid gratis (29 kap. 16 b § skollagen). Är fälten tomma skriver systemet "Avgift: ej fastställd" i beslutet.</p>
     <div class="form-row">
         <label for="avgift_kopia_kr_per_sida">Kronor per sida</label>
@@ -58,12 +67,13 @@
         <label for="avgift_fri_sidor">Antal sidor utan avgift</label>
         <input type="text" inputmode="numeric" id="avgift_fri_sidor" name="avgift_fri_sidor" value="{{ avgift_fri_sidor }}">
     </div>
-    <button type="submit">Spara avgifter</button>
 </form>
+</details>
 <p><small>Huvudmannens storlek: <strong>{{ huvudman_storlek or "inte satt" }}</strong>. Den styr vilka regler som gäller och ändras bara efter beslut av styrelsen.</small></p>
 
 {% set ROLLNAMN = {"ADMIN": "Registrator (administratör)", "BESLUTSFATTARE": "Beslutsfattare", "REVISOR": "Revisor (läser loggen)"} %}
-<h2>Användare</h2>
+<details class="installning">
+<summary><h2>Användare</h2></summary>
 <p>En användare som slutar eller byter tjänst stängs av. Hen loggas ut direkt. Allt hen har gjort finns kvar i loggen. Ge en ny kod om någon har glömt sin kod eller om någon annan kan känna till den.</p>
 <table id="anvandare" class="staplad">
     <thead><tr><th scope="col">Namn</th><th scope="col">Roll</th><th scope="col">Får besluta</th><th scope="col">Status</th><th scope="col">Senast inloggad</th><th scope="col">Åtgärd</th></tr></thead>
@@ -92,7 +102,7 @@
                 <form hx-post="/api/anvandare/{{ a.id }}/kod" hx-disabled-elt="button">
                     <label for="kod-{{ a.id }}">Ny inloggningskod för {{ a.namn }} (minst 8 tecken)</label>
                     <input type="password" id="kod-{{ a.id }}" name="token" required minlength="8" autocomplete="new-password">
-                    <button type="submit">Spara koden</button>
+                    <button type="submit">Byt koden</button>
                 </form>
             </details>
         </td>
@@ -144,9 +154,9 @@
 </form>
 <p><small>Utkastet blir ett PDF-dokument att skriva under. Ingen får ny rätt förrän det underskrivna beslutet är registrerat.</small></p>
 </details>
-<form hx-post="/api/installningar/fyra-ogon" hx-disabled-elt="button">
+<form data-autospara hx-post="/api/installningar/fyra-ogon" hx-disabled-elt="button" hx-trigger="change" hx-target="#sparat-fyra">
+    <span id="sparat-fyra" class="sparat" role="status" aria-live="polite"></span>
     <label><input type="checkbox" name="pa" value="1"{% if fyra_ogon %} checked{% endif %}> Fyra ögon: den som har lagt till en maskning får inte själv besluta om den</label>
-    <button type="submit" class="sekundar">Spara</button>
 </form>
 </section>
 <section class="kort">
@@ -172,5 +182,6 @@
     <button type="submit">Lägg till användare</button>
 </form>
 </section>
+</details>
 
 {% endblock %}

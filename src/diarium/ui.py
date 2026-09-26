@@ -38,13 +38,15 @@ KODER = {
     "AVSLAG": "Avslag",
 }
 
+KANAL_VAL = ("MEJL", "BREV", "SKANNER", "UPLOAD", "TELEFON", "BESOK", "EGEN", "DIGITAL", "USB")
+
 FALT_NAMN = {"beskrivning": "Beskrivning", "avsandare": "Avsändare", "mottagare": "Mottagare",
              "process_kod": "Process", "allman_status": "Allmän handling", "riktning": "Riktning",
              "sekretess_lagrum": "Sekretess", "sekretess_falt": "Dolt i diariet", "datum": "Datum",
              "kanal": "Kom in via", "taggar": "Taggar"}
 KODER.update({"RINGA_BETYDELSE": "Allmän, av ringa betydelse", "FORE_2027": "Från före 2027 (inte allmän)", "EXPEDIERAD": "Expedierad", "MEJL": "E-post",
               "TELEFON": "Telefon", "BESOK": "Besök", "BREV": "Brev", "SKANNER": "Skanner",
-              "UPPLADDNING": "Uppladdning", "INTAKE": "Intag (e-post, skanner eller uppladdning)", "UPLOAD": "Uppladdning", "AVSLUTAD": "Avslutad", "ARENDE": "Ärende",
+              "UPPLADDNING": "Uppladdning", "INTAKE": "Okänt sätt", "UPLOAD": "Uppladdning", "AVSLUTAD": "Avslutad", "ARENDE": "Ärende",
               "EGEN": "Skolan skrev den själv", "DIGITAL": "Lärplattform eller chatt", "USB": "USB-minne",
               "GOOGLE_DRIVE": "Google Drive", "GOOGLE_CHAT": "Google Chat", "INFOMENTOR": "InfoMentor",
               "NEXTCLOUD": "Nextcloud"})
@@ -287,8 +289,33 @@ def render_template(name, context):
             params = parse_qs(query)
             kod = params.get("klart", [""])[0]
             ctx["klart_text"] = KLART.get(kod)
+    ctx.setdefault("tillbaka", _tillbaka)
     template = jinja_env.get_template(name)
     return template.render(**ctx)
+
+
+_TILLBAKA = [(r"/", "Till Idag"), (r"/begaran", "Alla begäran"), (r"/begaran/\d+", "Till begäran"),
+             (r"/beslut", "Till Beslut"), (r"/sok", "Till sökningen"), (r"/arenden/\d+", "Till ärendet"),
+             (r"/handlingar/\d+", "Till handlingen"), (r"/skapa", "Till Skapa"), (r"/wiki(/.*)?", "Till Lagwiki"),
+             (r"/hjalp(/.*)?", "Till hjälpen"), (r"/sa-arbetar-vi", "Till Så arbetar vi")]
+
+
+def _tillbaka(standard_url, standard_text):
+    """Länken "←" går tillbaka till sidan personen kom ifrån (Referer från samma webbplats, annan sida).
+    Annars till standard_url. Returnerar (url, text)."""
+    from urllib.parse import urlsplit
+    scope = _request_var.get()
+    if scope is None:
+        return standard_url, standard_text
+    h = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope.get("headers", [])}
+    ref = urlsplit(h.get("referer", ""))
+    if not ref.path or ref.netloc != h.get("host", "") or ref.path == scope.get("path"):
+        return standard_url, standard_text
+    for monster, text in _TILLBAKA:
+        if re.fullmatch(monster, ref.path):
+            fraga = "&".join(p for p in ref.query.split("&") if p and not p.startswith("klart="))
+            return ref.path + ("?" + fraga if fraga else ""), text
+    return standard_url, standard_text
 
 
 
@@ -667,8 +694,8 @@ def register_ui_routes(app):
         from .intake import FILTYPER
         from .service import stockholm_now
         user = require_user(request)
-        if user["roll"] != "ADMIN":
-            raise HTTPException(403, "Bara registratorn registrerar nya handlingar och ärenden.")
+        if user["roll"] not in ("ADMIN", "BESLUTSFATTARE"):
+            raise HTTPException(403, "Bara registratorn och beslutsfattaren registrerar nya handlingar och ärenden.")
 
         def idlista(namn):
             return [int(x) for x in request.query_params.get(namn, "").split(",") if x.strip().isdigit()][:skapa.MAX_FILER]
@@ -928,8 +955,27 @@ def register_ui_routes(app):
 
     @app.get("/inlogg")
     async def inlogg(request: Request):
-        html = render_template("inlogg.html", {})
+        demo_anvandare = []
+        if os.environ.get("DIARIUM_DEMO") == "1":
+            conn = get_db()
+            try:
+                demo_anvandare = [dict(r) for r in conn.execute(
+                    "SELECT id, namn, roll FROM anvandare WHERE aktiv = 1 ORDER BY id")]
+            finally:
+                conn.close()
+        html = render_template("inlogg.html", {"demo_anvandare": demo_anvandare})
         return Response(html, media_type="text/html")
+
+    def _inlogga_anvandare(conn, row, request):
+        """Gör inloggningen: avsluta gammal session, skapa ny, logga. Returnerar session-id."""
+        from .auth import skapa, avsluta
+        from .db import logg
+        avsluta(conn, request.cookies.get("token"))
+        sid = skapa(conn, row["id"])
+        with conn:
+            logg(conn, "ANVANDARE", "INLOGG", tabell="anvandare", rad_id=row["id"], kanal="webb",
+                 aktor_id=str(row["id"]))
+        return sid
 
     @app.post("/inlogg")
     async def inlogg_post(request: Request):
@@ -943,8 +989,7 @@ def register_ui_routes(app):
         if not token:
             return fel("Skriv din inloggningskod.", 400)
 
-        from .auth import SPARR, fran_kod, skapa, avsluta
-        from .db import logg
+        from .auth import SPARR, fran_kod
         adress = request.client.host if request.client else "okänd"
         kvar = SPARR.spärrad(adress)
         if kvar:
@@ -955,16 +1000,39 @@ def register_ui_routes(app):
             row = fran_kod(conn, token)
             if not row:
                 if SPARR.misslyckad(adress):
+                    from .db import logg
                     with conn:
                         logg(conn, "SYSTEM", "INLOGG_SPARRAD", kanal="webb", efter=json.dumps({"adress": adress}))
                 return fel("Koden stämmer inte. Kontrollera koden och försök igen. "
                            "Har du glömt koden? Kontakta registratorn.", 401)
             SPARR.lyckad(adress)
-            avsluta(conn, request.cookies.get("token"))
-            sid = skapa(conn, row["id"])
-            with conn:
-                logg(conn, "ANVANDARE", "INLOGG", tabell="anvandare", rad_id=row["id"], kanal="webb",
-                     aktor_id=str(row["id"]))
+            sid = _inlogga_anvandare(conn, row, request)
+        finally:
+            conn.close()
+
+        import secrets
+        saker = os.environ.get("DIARIUM_HTTPS", "") == "1"
+        resp = Response(status_code=303, headers={"Location": "/"})
+        resp.set_cookie("token", sid, httponly=True, samesite="strict", secure=saker)
+        resp.set_cookie("csrf", secrets.token_urlsafe(), httponly=False, samesite="strict", secure=saker)
+        return resp
+
+    @app.post("/inlogg/demo")
+    async def inlogg_demo(request: Request):
+        """Snabbinloggning i demoläge: logga in som vald användare med ett klick."""
+        if os.environ.get("DIARIUM_DEMO") != "1":
+            raise HTTPException(404)
+        form = await request.form()
+        anv_id = str(form.get("anvandare_id", "")).strip()
+        if not anv_id.isdigit():
+            raise HTTPException(400)
+        conn = get_db()
+        try:
+            rad = conn.execute("SELECT id, namn, roll, aktiv FROM anvandare WHERE id = ?", (int(anv_id),)).fetchone()
+            row = dict(rad) if rad else None
+            if not row or not row.get("aktiv"):
+                raise HTTPException(400)
+            sid = _inlogga_anvandare(conn, row, request)
         finally:
             conn.close()
 
@@ -1194,8 +1262,9 @@ def register_ui_routes(app):
                     "AND f2.handling_id != f.handling_id JOIN handling h2 ON h2.id = f2.handling_id "
                     "WHERE f.handling_id = ? AND h2.gallrad_at IS NULL ORDER BY 1 LIMIT 10", (id,))],
                 "lagrum": LAGRUM,
-                "kanaler": [k for k in ("INTAKE", "MEJL", "BREV", "SKANNER", "UPLOAD", "TELEFON", "BESOK", "EGEN", "DIGITAL", "USB")]
-                           + ([handling["kanal_kod"]] if handling["kanal_kod"] not in ("INTAKE", "MEJL", "BREV", "SKANNER", "UPLOAD", "TELEFON", "BESOK") and handling["kanal_kod"] else []),
+                # INTAKE ("kom in, okänt hur") är inget val: då får personen välja (fältet är obligatoriskt).
+                "kanaler": list(KANAL_VAL) + ([handling["kanal_kod"]] if handling["kanal_kod"]
+                                              and handling["kanal_kod"] not in KANAL_VAL + ("INTAKE",) else []),
                 "processer": processer,
                 "falt_namn": FALT_NAMN,
                 "koder": KODER,
@@ -1447,6 +1516,14 @@ def register_ui_routes(app):
         if tema_forhand not in {t["id"] for t in teman["teman"]}:
             tema_forhand = ""
         
+        # Kontrollera om användaren har ett eget tema
+        conn2 = get_db()
+        try:
+            row = conn2.execute("SELECT tema FROM anvandare WHERE id = ?", (user["id"],)).fetchone()
+            eget_tema = bool(row and row["tema"])
+        finally:
+            conn2.close()
+        
         html = render_template("installningar.html", {
             "active": "installningar",
             "user": user,
@@ -1454,6 +1531,7 @@ def register_ui_routes(app):
             "standard_id": teman["standard"],
             "sparad_tema": sparad_tema,
             "tema_forhand": tema_forhand,
+            "eget_tema": eget_tema,
             "uppgifter": [{"nyckel": n, "etikett": e, "varde": settings.get(n, "")} for n, _, e in UPPGIFTER],
             "avgift_kopia_kr_per_sida": settings.get("avgift_kopia_kr_per_sida", ""),
             "avgift_fri_sidor": settings.get("avgift_fri_sidor", ""),

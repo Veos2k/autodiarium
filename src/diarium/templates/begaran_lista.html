@@ -21,7 +21,7 @@
 </table></div>
 {%- endmacro %}
 {% block content %}
-{% if user.roll == "ADMIN" %}
+{% if user.roll in ("ADMIN", "BESLUTSFATTARE") %}
 <details class="kort ny-begaran" id="ny"{% if not oppna %} open{% endif %}>
 <summary>Registrera en ny begäran</summary>
 <p>För en begäran som kommer per telefon, vid besök eller med brev. Kom begäran med e-post eller brev som redan finns i diariet? Öppna den handlingen och välj <strong>Starta begäran</strong> där, så följer brevet med.</p>

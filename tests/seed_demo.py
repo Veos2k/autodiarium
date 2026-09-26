@@ -152,7 +152,15 @@ def seed(katalog):
     s.granska(conn, ids[1::2], "Rita Registrator")
 
     s.begaran_skapa(conn, kalla_handling_id=ids[5], text=HANDLINGAR[5][2], kanal="MEJL", typ="TF")
-    s.begaran_skapa(conn, text="Jag vill ha ett registerutdrag med alla uppgifter ni har om mig.",
+    # Registerutdraget kom som ett mejl. Begäran visar mejlet, så att det syns vad personen begär.
+    gdpr_mejl = ingest(conn, store, _eml(21, "Anders Berg <anders.berg@example.se>", "Registerutdrag",
+                       "Hej!\n\nJag vill ha ett registerutdrag med alla uppgifter ni har om mig. Jag var vikarie "
+                       "hos er hösten 2026. Skicka det gärna till den här adressen.\n\nMed vänlig hälsning\nAnders Berg"),
+                       "mejl_registerutdrag.eml", "application/eml")
+    s.klassa(conn, gdpr_mejl, "inkommen_handling", "ALLMAN", "9.9", "INKOMMEN", "", "Anders Berg <anders.berg@example.se>",
+             "arkiv@skolan.example", "Begäran om registerutdrag enligt GDPR", [], [], "Begäran om registerutdrag.",
+             aktor=("AI", None))
+    s.begaran_skapa(conn, kalla_handling_id=gdpr_mejl, text="Jag vill ha ett registerutdrag med alla uppgifter ni har om mig.",
                     kanal="MEJL", typ="GDPR")
     # AI:ns prövningsförslag: journalistens begäran (protokoll + kvalitetsrapport) och
     # en begäran om utredningen, där den andra elevens namn ska maskeras.

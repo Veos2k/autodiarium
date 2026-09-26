@@ -80,7 +80,8 @@ class CSRFMiddleware:
                 cookie_header = v.decode("utf-8")
 
         # Inloggningen kräver ingen CSRF-kod: en gammal sessionscookie får inte hindra ny inloggning.
-        if scope.get("path") == "/inlogg" or not cookie_header or "token=" not in cookie_header:
+        path = scope.get("path")
+        if path == "/inlogg" or path == "/inlogg/demo" or not cookie_header or "token=" not in cookie_header:
             # Not cookie-authenticated, let through
             await self.app(scope, receive, send)
             return
@@ -291,6 +292,12 @@ async def installningar_uppgifter_post(request: Request):
                 from .db import logg
                 logg(conn, "ANVANDARE", "UPDATE", "installning", key, aktor_id=str(user["id"]),
                      fore=fore["varde"] if fore else None, efter=val)
+        is_htmx = request.headers.get("hx-request") == "true"
+        if is_htmx:
+            from datetime import datetime
+            from fastapi.responses import HTMLResponse
+            tid = datetime.now().strftime("%H.%M")
+            return HTMLResponse(f"Sparat kl. {tid}.", status_code=200)
         return Response(status_code=204, headers={"HX-Redirect": "/installningar"})
     finally:
         conn.close()
@@ -387,7 +394,7 @@ async def granska_endpoint(request: Request):
 @app.post("/api/upload")
 async def upload(request: Request):
     """Snabb uppladdning (drop)."""
-    user = require_role(request, "ADMIN")
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")  # registratorn och beslutsfattaren registrerar
     form = await request.form()
     file = form.get("file")
     if not file or not hasattr(file, "read"):
@@ -435,7 +442,7 @@ def _skapa_datum(varde):
 async def skapa_filer(request: Request):
     """Registrera en eller flera filer som nya handlingar. Alla filtyper sparas oförändrade."""
     from . import skapa
-    user = require_role(request, "ADMIN")  # registratorn registrerar; beslutsfattaren beslutar
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")  # registratorn och beslutsfattaren registrerar
     form = await request.form()
     filer = [f for f in form.getlist("filer") if hasattr(f, "read") and (f.filename or "").strip()]
     if not filer:
@@ -475,7 +482,7 @@ async def skapa_filer(request: Request):
 async def skapa_anteckning(request: Request):
     """Skriv en tjänsteanteckning (telefonsamtal, möte, besök). Den blir en upprättad handling."""
     from . import skapa
-    user = require_role(request, "ADMIN")  # registratorn registrerar; beslutsfattaren beslutar
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")  # registratorn och beslutsfattaren registrerar
     form = await request.form()
     datum = _skapa_datum(form.get("datum"))
     arende_id = str(form.get("arende_id", "")).strip()
@@ -501,7 +508,7 @@ async def skapa_anteckning(request: Request):
 async def skapa_ordna(request: Request):
     """Lägg de nya handlingarna i ett befintligt ärende eller i ett nytt."""
     from . import skapa
-    user = require_role(request, "ADMIN")  # registratorn registrerar; beslutsfattaren beslutar
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")  # registratorn och beslutsfattaren registrerar
     form = await request.form()
     try:
         ids = [int(x) for x in form.getlist("handling_ids")]
@@ -681,7 +688,7 @@ def _rubrik_fel(e):
 @app.post("/api/arenden")
 async def arende_ny(request: Request):
     """Skapa ett ärende. handling_id: koppla handlingen till det nya ärendet."""
-    user = require_role(request, "ADMIN")
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")  # registratorn och beslutsfattaren registrerar
     form = await request.form()
     rubrik = " ".join(str(form.get("rubrik", "")).split())
     if not rubrik:
@@ -708,7 +715,7 @@ async def arende_ny(request: Request):
 @app.post("/api/handlingar/{id}/arende")
 async def handling_till_arende(request: Request, id: int):
     """Koppla en handling till ett befintligt ärende (ärendenummer, till exempel 2027-0003)."""
-    user = require_role(request, "ADMIN")
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")  # registratorn och beslutsfattaren registrerar
     form = await request.form()
     nr = str(form.get("arende_nr", "")).strip()
     conn = get_db()
@@ -730,7 +737,7 @@ async def handling_till_arende(request: Request, id: int):
 @app.post("/api/begaran")
 async def begaran_endpoint(request: Request):
     """Registrera en begäran per telefon eller besök."""
-    user = require_role(request, "ADMIN")
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")  # registratorn och beslutsfattaren registrerar
     is_json = request.headers.get("content-type", "").startswith("application/json")
     if is_json:
         body = await request.json()
@@ -1047,11 +1054,10 @@ async def installningar_tema(request: Request):
     finally:
         conn.close()
     
-    # Redirect back to installningar page
-    from fastapi.responses import Response
-    resp = Response(status_code=200, content="OK")
-    resp.headers["HX-Redirect"] = "/installningar"
-    return resp
+    from datetime import datetime
+    from fastapi.responses import HTMLResponse
+    tid = datetime.now().strftime("%H.%M")
+    return HTMLResponse(f"Sparat kl. {tid}.", status_code=200)
 @app.post("/api/konto/tema")
 async def konto_tema(request: Request):
     """Spara användarens egna tema ("" = följ systemtemat)."""
@@ -1078,9 +1084,10 @@ async def konto_tema(request: Request):
     finally:
         conn.close()
     
-    resp = Response(status_code=200)
-    resp.headers["HX-Refresh"] = "true"
-    return resp
+    from datetime import datetime
+    from fastapi.responses import HTMLResponse
+    tid = datetime.now().strftime("%H.%M")
+    return HTMLResponse(f"Sparat kl. {tid}.", status_code=200)
 
 
 @app.post("/api/konto/datumformat")
@@ -1412,13 +1419,9 @@ async def begaran_till_provning(request: Request, id: int):
         if antal == 0:
             raise HTTPException(400, "Lägg till minst en handling först.")
         beslutsfattare = str(form.get("beslutsfattare", "")).strip() or None
-        # Kan jag besluta själv?
-        far = conn.execute("SELECT far_besluta FROM anvandare WHERE id = ?", (user["id"],)).fetchone()
-        jag_far = kan_besluta(user["roll"], far[0] if far else 0)
         if not beslutsfattare:
-            if not jag_far:
-                raise HTTPException(400, "Välj vem som ska pröva begäran.")
-            # Jag kan besluta själv – gå direkt till prövningen
+            # Samma person gör hela flödet: gå direkt till prövningen. Den som inte får besluta om maskning och
+            # avslag kan ändå lämna ut det som är offentligt. Sidan Beslut visar då bara det valet, och "Be … pröva".
             return Response(content=json.dumps({"ok": True}),
                             headers={"HX-Redirect": f"/beslut#b{id}"},
                             media_type="application/json")
@@ -1607,7 +1610,10 @@ async def fyra_ogon_endpoint(request: Request):
             from .db import logg
             logg(conn, "ANVANDARE", "UPDATE", "installning", "fyra_ogon",
                  fore=fore["varde"] if fore else None, efter=varde, aktor_id=str(user["id"]))
-        return Response(status_code=200, headers={"HX-Refresh": "true"})
+        from datetime import datetime
+        from fastapi.responses import HTMLResponse
+        tid = datetime.now().strftime("%H.%M")
+        return HTMLResponse(f"Sparat kl. {tid}.", status_code=200)
     finally:
         conn.close()
 
@@ -1937,8 +1943,9 @@ async def chat_post(request: Request):
                      '<button type="button" class="sekundar chatt-nej">Nej</button></form>')
         visa = ""
         if effekt["visa"]:
-            text = "Visa träfflistan" if effekt["visa"].startswith("/sok?") else "Öppna sidan"
-            html += f'<p class="chatt-lista"><a href="{escape(effekt["visa"])}">{text}</a></p>'
+            # Sidan öppnas direkt (app.js läser data-visa). En länk till samma sida behövs inte i chatten.
+            text = "Träfflistan visas nu i fönstret." if effekt["visa"].startswith("/sok?") else "Sidan visas nu i fönstret."
+            html += f'<p class="chatt-lista"><small>{text}</small></p>'
             visa = f' data-visa="{escape(effekt["visa"])}"'
         elif effekt["ladda_om"]:
             visa = ' data-ladda-om="1"'

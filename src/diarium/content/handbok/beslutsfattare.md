@@ -8,6 +8,9 @@ Den här handboken är för dig som har rollen BESLUTSFATTARE. Du prövar om han
 - Fatta beslut om gallring.
 - Fastställa beskrivningen enligt 29 kap. 16 e § skollagen, informationshanteringsplanen och versionen av AI-manualen, om delegationsordningen ger dig den rätten.
 
+## Registrera och göra allt själv
+Du kan också registrera. Du har **Skapa** i menyn: lägg in filer och tjänsteanteckningar, starta ärenden och registrera en begäran som kommer in per telefon eller vid ett besök. På en liten skola gör ofta en person hela arbetet: tar emot begäran, tar fram handlingarna, prövar och skickar. Klicka då **Listan är klar – pröva nu** på begäran, så kommer du direkt till prövningen. Vill du att någon annan tittar på en svår fråga öppnar du **Vill du att någon annan prövar** och väljer den personen. Det finns inget krav på att två personer ska vara med.
+
 Du får bara besluta inom din delegation. Du får besluta om maskning och avslag först när du finns med i styrelsens underskrivna delegationsbeslut, som registratorn har registrerat i diariet. Hänvisningen till delegationsbeslutet sparas med varje beslut. Efter beslutet skickar du handlingarna (eller bokar tid för läsning på plats) och markerar begäran som expedierad. **Senaste beslut** visar vad som återstår.
 
 ## Pröva uppgift för uppgift
