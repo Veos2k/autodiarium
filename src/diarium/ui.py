@@ -988,6 +988,8 @@ def register_ui_routes(app):
         for lista in (valda, bakgrund, traffar):
             for r in lista:
                 r["riktning_text"] = KODER.get(r.get("riktning"), r.get("riktning") or "")
+        for r in valda:  # personen har redan det hen själv skickade
+            r["fran_personen"] = bool(adress) and r.get("riktning") != "UPPRATTAD" and adress.lower() in (r.get("avsandare") or "").lower()
         html = render_template("begaran.html", {
             "active": "begaran", "user": user, "b": b, "kalla": kalla, "adress": adress,
             "valda": valda, "bakgrund": bakgrund, "arenden": arenden, "kan_samla": kan_samla,
@@ -1673,6 +1675,7 @@ def register_ui_routes(app):
             "uppgifter": [{"nyckel": n, "etikett": e, "varde": settings.get(n, "")} for n, _, e in UPPGIFTER],
             "avgift_kopia_kr_per_sida": settings.get("avgift_kopia_kr_per_sida", ""),
             "avgift_fri_sidor": settings.get("avgift_fri_sidor", ""),
+            "swish_nummer": settings.get("swish_nummer", ""),
             "huvudman_storlek": settings.get("huvudman_storlek", ""),
             "fyra_ogon": settings.get("fyra_ogon") == "1",
             "anvandare": anvandare, "deleg": deleg, "utkast": utkast, "med_ratt": med_ratt,

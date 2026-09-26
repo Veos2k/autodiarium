@@ -8,14 +8,15 @@ Svaret registreras som en upprättad handling i ärendet. I diariets kopia står
 """
 import io
 import json
+import re
 import os
 import secrets
 import zipfile
 from datetime import timedelta
 
 from .db import logg
-from .service import (ONSKAD_FORMER, arende_avsluta, fts_uppdatera, pdf_fran_markdown, stockholm_now,
-                      _epost_adress)
+from .service import (ONSKAD_FORMER, arende_avsluta, avgift_rad, fts_uppdatera, get_avgift, pdf_fran_markdown,
+                      rakna_sidor, stockholm_now, _epost_adress)
 
 GILTIG_DAGAR = 30
 MAX_ANTAL = (1, 2, 3)
@@ -24,18 +25,40 @@ DOLD_LANK = "[personlig länk – visas inte i diariet]"
 ANTAL_TEXT = {1: "en gång", 2: "två gånger", 3: "tre gånger"}
 
 
+def _sakert_namn(namn):
+    """Filnamn utan kataloger och konstiga tecken, så att zip-filen inte kan packas upp utanför sin mapp."""
+    namn = os.path.basename(str(namn).replace("\\", "/")).strip().lstrip(".")
+    return "".join(c for c in namn if c.isalnum() or c in " ._-()åäöÅÄÖ")[:120] or "fil"
+
+
+def _unikt_namn(namn, upptagna):
+    bas, punkt, slut = namn.rpartition(".")
+    if not punkt:
+        bas, slut = namn, ""
+    kandidat, n = namn, 2
+    while kandidat in upptagna:
+        kandidat = f"{bas}-{n}{punkt}{slut}"
+        n += 1
+    upptagna.add(kandidat)
+    return kandidat
+
+
 def paket_zip(conn, store, beslut):
     """Beslutet och de handlingar som lämnas ut (maskade där beslutet säger det), som en zip-fil."""
     fil_ids = json.loads(beslut["omfattning"] or "{}").get("fil_ids", [])
     buf = io.BytesIO()
+    sedda, namn_ = set(), set()
     with zipfile.ZipFile(buf, "w") as zf:
         for fid in fil_ids:
-            f = conn.execute("SELECT sha256, ursprungsnamn FROM fil WHERE id = ?", (fid,)).fetchone()
-            if f:
-                try:
-                    zf.writestr(f["ursprungsnamn"] or f"fil_{fid}", store.read(f["sha256"]))
-                except FileNotFoundError:
-                    pass
+            f = conn.execute("SELECT sha256, ursprungsnamn, handling_id FROM fil WHERE id = ?", (fid,)).fetchone()
+            if not f or f["sha256"] in sedda:
+                continue  # samma innehåll en gång räcker
+            sedda.add(f["sha256"])
+            namn = _unikt_namn(f"{f['handling_id']}-{_sakert_namn(f['ursprungsnamn'] or f'fil_{fid}')}", namn_)
+            try:
+                zf.writestr(namn, store.read(f["sha256"]))
+            except FileNotFoundError:
+                pass
         if beslut["dokument_fil_id"]:
             bf = conn.execute("SELECT sha256 FROM fil WHERE id = ?", (beslut["dokument_fil_id"],)).fetchone()
             if bf:
@@ -73,13 +96,17 @@ def svar_utkast(conn, b, beslut, valda):
     """Titel och text till svaret. Länken står som LANK_HAR tills svaret skickas."""
     from .ui import svarsmall
     avg = b.get("avgift_kr")
+    if avg is None and beslut and b.get("onskad_form") in ("EPOST", "PAPPER"):
+        # Avgiften kan ha fastställts efter beslutet: räkna med dagens inställningar.
+        from .store import get_store
+        fil_ids = json.loads(beslut["omfattning"] or "{}").get("fil_ids", [])
+        avg = get_avgift(conn, rakna_sidor(conn, get_store(), fil_ids))
     giltig = (stockholm_now() + timedelta(days=GILTIG_DAGAR)).strftime("%Y-%m-%d")
     extra = {
         "{{handlingar}}": ", ".join(v.get("beskrivning") or f"handling {v['id']}" for v in valda) or "–",
-        "{{maskningsinfo}}": ("Vissa uppgifter är maskade. Skälen står i beslutet."
+        "{{maskningsinfo}}": ("Vissa uppgifter är maskade. Beslutet med skälen och hur du överklagar finns bland filerna."
                               if beslut and beslut["typ"] == "DELVIS_AVSLAG" else ""),
-        "{{avgift}}": ("ingen" if not avg else f"{avg:.2f} kr".replace(".", ",")) if avg is not None
-                      else "[avgift – fyll i, eller skriv ingen]",
+        "{{avgift}}": avgift_rad(conn, avg, b.get("arende_nr")),
         "{{lank}}": LANK_HAR,
         "{{antal_ganger}}": ANTAL_TEXT[3],
         "{{giltig_till}}": giltig,
@@ -91,6 +118,7 @@ def svar_utkast(conn, b, beslut, valda):
     else:
         mall, titel = "svar_las_pa_stallet", "Du kan läsa handlingen hos oss"
     text = svarsmall(conn, mall, b.get("arende_nr"), b, extra)
+    text = re.sub(r"\n{3,}", "\n\n", text)  # tom rad där en uppgift inte behövs
     while "\n\n\n" in text:
         text = text.replace("\n\n\n", "\n\n")
     # Rubriken i mallen blir ämnesraden. Brödtexten är resten.

@@ -38,6 +38,7 @@
       hx-trigger="input delay:800ms, change"
       hx-target="#sparat-huvudman">
     <span id="sparat-huvudman" class="sparat" role="status" aria-live="polite"></span>
+    <p><small>Huvudmannens storlek: <strong>{{ huvudman_storlek or "inte satt" }}</strong>. Den styr vilka regler som gäller och ändras bara efter beslut av styrelsen.</small></p>
     <p>Uppgifterna visas på beslut och på de externa sidorna under Hjälp (till exempel beskrivningen enligt 29 kap. 16 e § skollagen). Det som saknas visas där som "uppgift saknas".</p>
     {% for u in uppgifter %}
     <div class="form-row">
@@ -58,7 +59,7 @@
       hx-trigger="input delay:800ms, change"
       hx-target="#sparat-avgifter">
     <span id="sparat-avgifter" class="sparat" role="status" aria-live="polite"></span>
-    <p>Fyll i den avgift som styrelsen har fastställt. Läsa på plats är alltid gratis (29 kap. 16 b § skollagen). Är fälten tomma skriver systemet "Avgift: ej fastställd" i beslutet.</p>
+    <p>Fyll i den avgift som styrelsen har fastställt. Läsa på plats är alltid gratis (29 kap. 16 b § skollagen). Är fälten tomma tas ingen avgift ut, och beslutet och svaret säger det. Annars räknar systemet avgiften och skriver den i beslutet och svaret, med Swishnumret.</p>
     <div class="form-row">
         <label for="avgift_kopia_kr_per_sida">Kronor per sida</label>
         <input type="text" inputmode="decimal" id="avgift_kopia_kr_per_sida" name="avgift_kopia_kr_per_sida" value="{{ avgift_kopia_kr_per_sida }}">
@@ -67,9 +68,13 @@
         <label for="avgift_fri_sidor">Antal sidor utan avgift</label>
         <input type="text" inputmode="numeric" id="avgift_fri_sidor" name="avgift_fri_sidor" value="{{ avgift_fri_sidor }}">
     </div>
+    <div class="form-row">
+        <label for="swish_nummer">Swishnummer för avgifter</label>
+        <input type="text" inputmode="numeric" id="swish_nummer" name="swish_nummer" value="{{ swish_nummer }}" placeholder="123 456 78 90">
+        <small>Står i beslutet och i svaret när en avgift ska betalas.</small>
+    </div>
 </form>
 </details>
-<p><small>Huvudmannens storlek: <strong>{{ huvudman_storlek or "inte satt" }}</strong>. Den styr vilka regler som gäller och ändras bara efter beslut av styrelsen.</small></p>
 
 {% set ROLLNAMN = {"ADMIN": "Registrator (administratör)", "BESLUTSFATTARE": "Beslutsfattare", "REVISOR": "Revisor (läser loggen)"} %}
 <details class="installning">

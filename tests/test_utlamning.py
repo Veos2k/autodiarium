@@ -168,3 +168,47 @@ def test_inloggad_kan_ocksa_hamta(env):
     _satt(db, "UPDATE begaran SET onskad_form = 'EPOST' WHERE id = ?", bid)
     lank = _post(client, f"/api/begaran/{bid}/skicka", {"text": "[länken läggs in här]"}).json()["lank"]
     assert client.post(lank.replace("http://testserver", "")).status_code == 200
+
+
+def test_avgiften_och_swish_star_i_svaret(env):
+    """Beslut av användaren 2026-09-26: avgiften fylls i av sig själv, och den betalas med Swish."""
+    client, db = env
+    _satt(db, "INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('avgift_kopia_kr_per_sida', '5')")
+    _satt(db, "INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('avgift_fri_sidor', '0')")
+    _satt(db, "INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('swish_nummer', '123 456 78 90')")
+    bid = _beslutad(client, db)
+    _satt(db, "UPDATE begaran SET onskad_form = 'EPOST', avgift_kr = NULL WHERE id = ?", bid)
+    logga_in(client, "ADMIN")
+    text = _soup(client, f"/begaran/{bid}").select_one("#svar-text").get_text()
+    nr = rader(db, f"SELECT a.arende_nr FROM begaran b JOIN arende a ON a.id = b.arende_id WHERE b.id = {bid}")
+    assert "[avgift" not in text
+    assert "kr. Betala med Swish till 123 456 78 90" in text and nr in text.split("Swish")[1]
+    assert _post(client, "/api/installningar/uppgifter", {"swish_nummer": "<script>"}).status_code == 400
+    assert _post(client, "/api/installningar/uppgifter", {"swish_nummer": "123 45"}).status_code == 200
+
+
+def test_samma_fil_bara_en_gang(env):
+    """Samma fil registrerad som två handlingar ska inte lämnas ut två gånger."""
+    client, db = env
+    c = sqlite3.connect(db)
+    c.row_factory = sqlite3.Row
+    bid = _med_handlingar(db)
+    hid = c.execute("SELECT handling_id FROM begaran_handling WHERE begaran_id = ? LIMIT 1", (bid,)).fetchone()[0]
+    f = c.execute("SELECT * FROM fil WHERE handling_id = ? AND roll = 'ORIGINAL'", (hid,)).fetchone()
+    c.execute("INSERT INTO handling (riktning, allman_status, inkom_at, beskrivning, kanal) "
+              "VALUES ('INKOMMEN', 'ALLMAN', '2026-09-01T10:00:00+02:00', 'Kopia av samma fil', 'MEJL')")
+    kopia = c.execute("SELECT last_insert_rowid()").fetchone()[0]
+    c.execute("INSERT INTO fil (handling_id, sha256, mime, storlek, ursprungsnamn, roll, skapad_at) "
+              "VALUES (?, ?, ?, ?, ?, 'ORIGINAL', ?)", (kopia, f["sha256"], f["mime"], f["storlek"], f["ursprungsnamn"], f["skapad_at"]))
+    c.commit()
+    logga_in(client, "ADMIN")
+    r = _post(client, f"/api/begaran/{bid}/lagg-till", {"handling_ids": str(kopia)})
+    assert r.status_code == 400 and "Samma fil finns redan" in r.text
+
+
+def test_zip_har_unika_och_sakra_filnamn():
+    from diarium.utlamning import _sakert_namn, _unikt_namn
+    assert _sakert_namn("../../etc/passwd") == "passwd"
+    assert _sakert_namn("..\\..\\x.pdf") == "x.pdf"
+    upptagna = set()
+    assert [_unikt_namn("a.pdf", upptagna) for _ in range(3)] == ["a.pdf", "a-2.pdf", "a-3.pdf"]

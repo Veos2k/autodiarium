@@ -6,6 +6,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import io
 import zipfile
 
@@ -267,9 +268,11 @@ async def installningar_uppgifter_post(request: Request):
     try:
         with conn:
             from .ui import UPPGIFTER
-            for key in [n for n, _, _ in UPPGIFTER] + ["avgift_kopia_kr_per_sida", "avgift_fri_sidor"]:
+            for key in [n for n, _, _ in UPPGIFTER] + ["avgift_kopia_kr_per_sida", "avgift_fri_sidor", "swish_nummer"]:
                 if key not in body:
                     continue
+                if key == "swish_nummer" and not re.fullmatch(r"[0-9 \-]{0,20}", str(body[key]).strip()):
+                    raise HTTPException(400, "Swishnumret får bara ha siffror, till exempel 123 456 78 90.")
                 val = str(body[key]).strip().replace(",", ".") if key.startswith("avgift") else str(body[key]).strip()
                 if key.startswith("avgift") and val:
                     try:

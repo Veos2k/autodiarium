@@ -767,6 +767,17 @@ def arende_sok(conn, fraga):
 
 
 
+def samma_fil_i_listan(conn, begaran_id, handling_id):
+    """Id för en handling i listan som har exakt samma originalfil (samma innehåll), annars None.
+    Samma fil registrerad två gånger ska inte lämnas ut två gånger."""
+    r = conn.execute("""SELECT bh.handling_id FROM begaran_handling bh
+                        JOIN fil f1 ON f1.handling_id = bh.handling_id AND f1.roll = 'ORIGINAL'
+                        JOIN fil f2 ON f2.sha256 = f1.sha256 AND f2.roll = 'ORIGINAL' AND f2.handling_id = ?
+                        WHERE bh.begaran_id = ? AND bh.handling_id != ? LIMIT 1""",
+                     (handling_id, begaran_id, handling_id)).fetchone()
+    return r[0] if r else None
+
+
 def begaran_lagg_till(conn, begaran_id, handling_ids, skal=None, aktor=("SYSTEM", None)):
     """Lägg till handlingar till begäran. Endast när status är NY."""
     b = conn.execute("SELECT status FROM begaran WHERE id = ?", (begaran_id,)).fetchone()
@@ -792,6 +803,11 @@ def begaran_lagg_till(conn, begaran_id, handling_ids, skal=None, aktor=("SYSTEM"
                 (begaran_id, hid)).fetchone()
             if existing:
                 continue  # Ignorera dubbletter
+            dubblett = samma_fil_i_listan(conn, begaran_id, hid)
+            if dubblett:
+                if aktor[0] == "AI":
+                    continue
+                raise ValueError(f"Samma fil finns redan i listan (handling {dubblett}). Den behövs inte två gånger.")
             
             # Bestäm status, lagrum, motivering
             lagrum = [x for x in json.loads(h["sekretess_lagrum"] or "[]") if x in LAGRUM]
@@ -1096,6 +1112,8 @@ def begaran_foresla(conn, begaran_id, provning, aktor=("AI", None),
                 "SELECT 1 FROM begaran_handling WHERE begaran_id = ? AND handling_id = ?",
                 (begaran_id, handling_id)).fetchone()
             
+            if not existing and samma_fil_i_listan(conn, begaran_id, handling_id):
+                continue  # samma fil finns redan i listan
             if existing:
                 # Update status/lagrum/motivering (and skal if given) but keep kalla/tillagd_av/tillagd_at
                 skal = post.get("skal")
@@ -1722,6 +1740,20 @@ def rakna_sidor(conn, store, fil_ids):
     return sidor
 
 
+def avgift_rad(conn, avgift, arende_nr=None):
+    """Raden om avgift i beslut och svar. Med belopp: hur man betalar med Swish (nummer under Inställningar).
+    Utan fastställd avgift tas ingen avgift ut."""
+    if avgift is None:
+        return "Avgift: ingen. Styrelsen har inte fastställt någon avgift för kopior."
+    if avgift <= 0:
+        return "Avgift: ingen."
+    belopp = f"{avgift:.2f} kr".replace(".", ",")
+    r = conn.execute("SELECT varde FROM installning WHERE nyckel = 'swish_nummer'").fetchone()
+    swish = r["varde"] if r and r["varde"] else "[Swishnummer saknas – fyll i under Inställningar]"
+    meddelande = f" Skriv {arende_nr} i meddelandet." if arende_nr else " Skriv ärendenumret i meddelandet."
+    return f"Avgift: {belopp}. Betala med Swish till {swish}.{meddelande}"
+
+
 def get_avgift(conn, sidor):
     """Calculate fee from settings. Returns None if settings missing."""
     per_sida_row = conn.execute("SELECT varde FROM installning WHERE nyckel = 'avgift_kopia_kr_per_sida'").fetchone()
@@ -1983,7 +2015,7 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
     
     # Avgift
     if onskad_form != "PA_STALLET":
-        avgift_text = "Avgift: " + ("ej fastställd" if avgift is None else f"{avgift:.2f} kr".replace(".", ","))
+        avgift_text = avgift_rad(conn, avgift, arende["arende_nr"] if arende else None)
         doc_text = doc_text.replace("{{besvarshanvisning}}", avgift_text + "\n\n" + besvarshanvisning)
     
     

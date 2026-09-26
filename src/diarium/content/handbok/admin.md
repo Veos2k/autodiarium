@@ -74,7 +74,7 @@ Alla begäran finns under **Begäran** i menyn. Där ser du pågående och klara
 
 **Tidsmål:** 2027–2028 ska vi svara inom rimlig tid (29 kap. 16 a § skollagen); systemet sätter tidsmålet till nästa dag. Från 2029-01-01 gäller skyndsamt: samma dag om det går.
 
-**Avgift:** läsa på plats är alltid gratis (29 kap. 16 b § skollagen). För kopior gäller den avgift som styrelsen har fastställt. Fyll i den under **Inställningar → Avgifter för kopior**. Saknas de skriver systemet "Avgift: ej fastställd" i beslutet. Hitta aldrig på ett belopp.
+**Avgift:** läsa på plats är alltid gratis (29 kap. 16 b § skollagen). För kopior gäller den avgift som styrelsen har fastställt. Fyll i den under **Inställningar → Avgifter för kopior**. Fyll också i Swishnumret. Systemet räknar avgiften och skriver den, med Swishnumret, i beslutet och i svaret. Saknas avgiften tas ingen avgift ut, och beslutet och svaret säger det. Hitta aldrig på ett belopp.
 
 ## Användare, roller och ersättare
 Roller: ADMIN, BESLUTSFATTARE och REVISOR. En beslutsfattare måste ha en hänvisning till delegationsbeslut. Ersättare vid semester och sjukdom utses i delegationsordningen och läggs in som egen användare med egen hänvisning. Dela aldrig inloggning.

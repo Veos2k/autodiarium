@@ -18,8 +18,6 @@ Handlingarna: {{handlingar}}
 
 Länken fungerar {{antal_ganger}} och gäller till och med {{giltig_till}}. Spara filerna när du har hämtat dem. Behöver du en ny länk, kontakta oss.
 
-Om vi har maskat uppgifter finns ett beslut med skälen och information om hur du överklagar bland filerna.
-
-Avgift: {{avgift}}
+{{avgift}}
 
 Frågor? Kontakta {{kontaktperson}}.

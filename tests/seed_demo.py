@@ -124,6 +124,8 @@ def seed(katalog):
                           ("huvudman_kommuner", "Exempelstad och Grannby kommun"),
                           ("huvudman_enheter", "Förskolan Solen, Exempelskolan F–9"),
                           ("huvudman_storlek", "STOR"),
+                          # Demo: avgift per sida från första sidan, så att Swish syns i svaret.
+                          ("avgift_kopia_kr_per_sida", "5"), ("avgift_fri_sidor", "0"), ("swish_nummer", "123 456 78 90"),
                           ("kontaktperson", "registratorn Rita Registrator, registrator@skolan.example"),
                           # Demo: AI-agenten ansluter med koden demo-mcp-token (DIARIUM_MCP_TOKEN).
                           ("mcp_token", hashlib.sha256(b"demo-mcp-token").hexdigest())):

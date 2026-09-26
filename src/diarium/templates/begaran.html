@@ -35,9 +35,9 @@
 <h3>Skicka svaret nu</h3>
 <p>Svaret är sparat i ärendet{% if lankar %} och länken fungerar{% endif %}. Diariet skickar inte e-post, så du skickar svaret själv{% if skicka_sjalv.papper %}. Personen vill ha brev: skriv ut svaret och skicka det{% endif %}.</p>
 <textarea id="svar-sjalv" readonly rows="12" aria-label="Svaret till personen">{{ skicka_sjalv.text }}</textarea>
-<p><button type="button" class="sekundar liten" data-kopiera="svar-sjalv">Kopiera texten</button>
-{% if skicka_sjalv.till %}<a class="knapp sekundar liten" href="mailto:{{ skicka_sjalv.till }}?subject={{ skicka_sjalv.amne | urlencode }}&amp;body={{ skicka_sjalv.text | urlencode }}">Öppna i e-postprogrammet</a>{% endif %}
-<a class="knapp sekundar liten" href="/api/begaran/{{ b.id }}/brev.pdf" target="_blank" rel="noopener">Skriv ut som brev (PDF)</a></p>
+<p class="knapprad"><button type="button" class="sekundar" data-kopiera="svar-sjalv">Kopiera texten</button>
+{% if skicka_sjalv.till %}<a class="knapp sekundar" href="mailto:{{ skicka_sjalv.till }}?subject={{ skicka_sjalv.amne | urlencode }}&amp;body={{ skicka_sjalv.text | urlencode }}">Öppna i e-postprogrammet</a>{% endif %}
+<a class="knapp sekundar" href="/api/begaran/{{ b.id }}/brev.pdf" target="_blank" rel="noopener">Skriv ut som brev (PDF)</a></p>
 </section>
 {% endif %}
 {% if lankar %}
@@ -46,14 +46,15 @@
 <ul class="lista">
 {% for x in lankar %}<li>{% if x.status == "GILTIG" %}<strong>Gäller</strong>{% elif x.status == "SLUT" %}Använd{% elif x.status == "UTGANGEN" %}Har gått ut{% else %}Stängd{% endif %}.
 Hämtad {{ x.antal }} av {{ x.max_antal }} {{ "gång" if x.max_antal == 1 else "gånger" }}{% if x.senast_hamtad_at %}, senast {{ x.senast_hamtad_at | datum }}{% endif %}. Gäller till {{ (x.giltig_till | datum).split(" ")[0] }}.
-{% if x.url %}<br><input id="lank-{{ x.id }}" class="lank-falt" type="text" readonly value="{{ x.url }}" aria-label="Länken"> <button type="button" class="sekundar liten" data-kopiera="lank-{{ x.id }}">Kopiera länken</button>{% endif %}</li>
+{% if x.url %}<br><input id="lank-{{ x.id }}" class="lank-falt" type="text" readonly value="{{ x.url }}" aria-label="Länken"> <button type="button" class="sekundar" data-kopiera="lank-{{ x.id }}">Kopiera länken</button>{% endif %}</li>
 {% endfor %}</ul>
-<form hx-post="/api/begaran/{{ b.id }}/ny-lank" hx-disabled-elt="button" class="inline">
-<label for="ny-max">Ny länk som fungerar</label>
-<select id="ny-max" name="max_antal"><option value="1">en gång</option><option value="2">två gånger</option><option value="3" selected>tre gånger</option></select>
-<button type="submit" class="sekundar">Gör en ny länk</button></form>
-{% if lankar[0].status == "GILTIG" %}<button type="button" class="sekundar liten" hx-post="/api/begaran/{{ b.id }}/aterkalla" hx-disabled-elt="this"
- hx-confirm="Stänga länken? Personen kan inte hämta handlingarna med den längre.">Stäng länken</button>{% endif %}
+<form hx-post="/api/begaran/{{ b.id }}/ny-lank" hx-disabled-elt="button">
+<div class="form-row"><label for="ny-max">Ny länk som fungerar</label>
+<select id="ny-max" name="max_antal"><option value="1">en gång</option><option value="2">två gånger</option><option value="3" selected>tre gånger</option></select></div>
+<div class="knapprad"><button type="submit" class="sekundar">Gör en ny länk</button>
+{% if lankar[0].status == "GILTIG" %}<button type="button" class="sekundar" hx-post="/api/begaran/{{ b.id }}/aterkalla" hx-disabled-elt="this"
+ hx-confirm="Stänga länken? Personen kan inte hämta handlingarna med den längre.">Stäng länken</button>{% endif %}</div>
+</form>
 <p><small>En ny länk stänger den gamla. Skicka den nya länken till personen.</small></p>
 </section>
 {% endif %}
@@ -270,7 +271,7 @@ begäran blir klar och ärendet avslutas.{% if not svar_skicka.epost %} Sedan sk
         <td>{{ rad_handling(t) }}</td>
         <td>{% if t.arende_id and t.arende_id != b.arende_id %}<a href="/arenden/{{ t.arende_id }}">{{ t.arende_nr }}</a><br><small>{{ t.arende_rubrik }}</small>{% else %}–{% endif %}</td>
         <td>{{ markering(t) }}</td>
-        <td>{% if t.kalla == "AI" %}<span class="badge">Förslag från AI:n</span>{% else %}<span class="badge">{{ t.tillagd_namn or "Registratorn" }}</span>{% endif %}{% if t.skal %}<br><small>{{ t.skal }}</small>{% endif %}</td>
+        <td>{% if t.kalla == "AI" %}<span class="badge">Förslag från AI:n</span>{% else %}<span class="badge">{{ t.tillagd_namn or "Registratorn" }}</span>{% endif %}{% if t.skal %}<br><small>{{ t.skal }}</small>{% endif %}{% if t.fran_personen %}<br><span class="badge badge-varning">Personen skickade den själv</span><br><small>Behövs den i svaret?</small>{% endif %}</td>
         {% if kan_samla %}<td>
             <form hx-post="/api/begaran/{{ b.id }}/ta-bort" hx-disabled-elt="button" class="inline">
                 <input type="hidden" name="handling_id" value="{{ t.id }}">

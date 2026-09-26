@@ -88,9 +88,12 @@ When a begäran is decided, step 4 (Skicka) shows a reply that the AI has writte
 
 1. It makes a personal link, `/hamta/<code>`. The link works 1, 2 or 3 times (you choose) and for 30 days.
 2. It saves the reply as an outgoing handling in the ärende. The saved copy does not contain the link, because the copy is a public document.
-3. It sends the reply by e-mail if the person wants e-mail and SMTP is set up. Otherwise the page shows the text with the link, a mail button and a letter to print.
-4. It marks the begäran as expedierad.
-5. It closes the ärende, unless "Håll ärendet öppet" is ticked or another begäran in the ärende is open.
+3. It fills in the fee (from the settings for copies) and the Swish number set under Inställningar. With no fee set, the reply says that there is no fee.
+4. It sends the reply by e-mail if the person wants e-mail and SMTP is set up. Otherwise the page shows the text with the link, a mail button and a letter to print.
+5. It marks the begäran as expedierad.
+6. It closes the ärende, unless "Håll ärendet öppet" is ticked or another begäran in the ärende is open.
+
+The same file is never added twice to a begäran, and the zip file has each file once. A document that the person sent in themselves is marked "Personen skickade den själv" in the list.
 
 Opening the download page does not count. Only the "Ladda ner" button counts, so mail programs that pre-open links do not use up the link. Each download is logged, and the person who sent the link gets a notice. On the begäran page you can see how many times the link has been used, make a new link (this closes the old one), or close the link.
 
