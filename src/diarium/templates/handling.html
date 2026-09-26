@@ -147,7 +147,8 @@
 </ul>
 
 {% if rattelser %}
-<h3 id="rattelser">Rättelseförslag</h3>
+<section id="rattelser">
+<h3>Rättelseförslag</h3>
 {% for r in rattelser %}
 <div class="kort">
     <p><strong>{{ falt_namn.get(r.falt, r.falt) }}</strong> → {{ r.nytt_varde }}
@@ -161,6 +162,7 @@
     {% endif %}
 </div>
 {% endfor %}
+</section>
 {% endif %}
 
 {% if andringar %}

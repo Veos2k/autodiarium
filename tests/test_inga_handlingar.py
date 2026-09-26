@@ -17,6 +17,16 @@ def _tom(db):
                      "AND NOT EXISTS (SELECT 1 FROM begaran_handling bh WHERE bh.begaran_id = b.id) ORDER BY b.id").fetchone()
 
 
+def _tom_tf(db):
+    """Begäran 2026-0003 (TF) med tom lista: ta bort handlingen ur listan."""
+    c = sqlite3.connect(db)
+    bid = c.execute("SELECT b.id FROM begaran b JOIN arende a ON a.id = b.arende_id WHERE a.typ = 'BEGARAN_TF' "
+                    "AND b.status = 'NY' ORDER BY b.id DESC").fetchone()[0]
+    c.execute("DELETE FROM begaran_handling WHERE begaran_id = ?", (bid,))
+    c.commit()
+    return bid
+
+
 def _full(db):
     c = sqlite3.connect(db)
     return c.execute("SELECT b.id FROM begaran b WHERE b.status = 'NY' "
@@ -41,15 +51,30 @@ def test_tom_lista_kan_avslutas_utan_beslut(env):
     assert c.execute("SELECT COUNT(*) FROM begaran_kommentar WHERE begaran_id = ? AND text LIKE 'Inga handlingar%'",
                      (bid,)).fetchone()[0] == 1
     nu = BeautifulSoup(client.get(f"/begaran/{bid}").text, "html.parser").select_one("section#nu")
-    assert "Inga handlingar fanns" in nu.get_text()
+    assert "Inga personuppgifter fanns" in nu.get_text()
     # Två gånger går inte.
     r = client.post(f"/api/begaran/{bid}/inga-handlingar", data={}, headers=_h(client), follow_redirects=False)
     assert r.status_code == 400
 
 
+def test_gdpr_utan_uppgifter_har_egen_mall_och_inget_tf_beslut(env):
+    client, db = env
+    bid, nr = _tom(db)
+    c = sqlite3.connect(db)
+    assert c.execute("SELECT a.typ FROM begaran b JOIN arende a ON a.id = b.arende_id WHERE b.id = ?",
+                     (bid,)).fetchone()[0] == "BEGARAN_GDPR"
+    logga_in(client, "BESLUTSFATTARE")
+    s = BeautifulSoup(client.get(f"/begaran/{bid}").text, "html.parser")
+    assert "inga personuppgifter" in s.select_one("textarea#svar-finns-ej").get_text().lower()
+    assert not s.find("input", attrs={"name": "beslut", "value": "1"}), "GDPR får inget beslut enligt TF"
+    r = client.post(f"/api/begaran/{bid}/inga-handlingar", data={"beslut": "1", "step_up": "beslutsfattare-token"},
+                    headers=_h(client), follow_redirects=False)
+    assert r.status_code == 400
+
+
 def test_tom_lista_beslut_om_avslag_kraver_beslutsratt_och_kod(env):
     client, db = env
-    bid, _ = _tom(db)
+    bid = _tom_tf(db)
     logga_in(client, "ADMIN")
     r = client.post(f"/api/begaran/{bid}/inga-handlingar", data={"beslut": "1", "step_up": "admin-token"},
                     headers=_h(client), follow_redirects=False)
@@ -72,8 +97,10 @@ def test_tom_lista_beslut_om_avslag_kraver_beslutsratt_och_kod(env):
     typ, text = c.execute("SELECT b.typ, f.extraherad_text FROM beslut b JOIN fil f ON f.id = b.dokument_fil_id "
                           "ORDER BY b.id DESC LIMIT 1").fetchone()
     assert typ == "AVSLAG" and "Diariet och pärmen i expeditionen" in text and "{{" not in text
+    assert ".." not in text
     nu = BeautifulSoup(client.get(f"/begaran/{bid}").text, "html.parser").select_one("section#nu")
     assert nu["data-steg"] == "skicka"
+    assert "Hämta beslutet att skicka" in nu.get_text() and not nu.select_one("textarea#svar-skicka")
 
 
 def test_lista_med_handlingar_och_revisor_nekas(env):
@@ -104,3 +131,43 @@ def test_chatten_oppnar_bara_sidor_som_finns_och_som_personen_far_se(env):
         assert visa is None and "finns inte" in res["fel"], lank
     assert visa_sida("/arenden/1", c, rita)[1] == "/arenden/1"
     assert "fel" in las_sida(c, rita, "/arenden/99999")
+
+
+def test_arende_kan_avslutas_och_oppnas_igen(env):
+    client, db = env
+    logga_in(client, "ADMIN")
+    c = sqlite3.connect(db)
+    vanligt = c.execute("SELECT id FROM arende WHERE typ = 'ARENDE' AND status = 'OPPEN' ORDER BY id").fetchone()[0]
+    s = BeautifulSoup(client.get(f"/arenden/{vanligt}").text, "html.parser")
+    assert s.find("form", attrs={"hx-post": f"/api/arenden/{vanligt}/avsluta"})
+    r = client.post(f"/api/arenden/{vanligt}/avsluta", data={"anteckning": "Klart"}, headers=_h(client),
+                    follow_redirects=False)
+    assert r.status_code == 200, r.text
+    assert c.execute("SELECT status FROM arende WHERE id = ?", (vanligt,)).fetchone()[0] == "AVSLUTAD"
+    s = BeautifulSoup(client.get(f"/arenden/{vanligt}").text, "html.parser")
+    assert s.select_one('ol.steg li[aria-current="step"]') is None, "alla steg klara"
+    assert s.find(attrs={"hx-post": f"/api/arenden/{vanligt}/oppna"})
+    r = client.post(f"/api/arenden/{vanligt}/oppna", headers=_h(client), follow_redirects=False)
+    assert r.status_code == 200
+    assert c.execute("SELECT status FROM arende WHERE id = ?", (vanligt,)).fetchone()[0] == "OPPEN"
+    # En begäran som inte är klar stoppar avslutet.
+    bid, aid = c.execute("SELECT id, arende_id FROM begaran WHERE status = 'NY' ORDER BY id").fetchone()
+    s = BeautifulSoup(client.get(f"/arenden/{aid}").text, "html.parser")
+    assert not s.find("form", attrs={"hx-post": f"/api/arenden/{aid}/avsluta"})
+    r = client.post(f"/api/arenden/{aid}/avsluta", data={}, headers=_h(client), follow_redirects=False)
+    assert r.status_code == 409
+    client.cookies.clear()
+    logga_in(client, "REVISOR")
+    r = client.post(f"/api/arenden/{vanligt}/avsluta", data={}, headers=_h(client), follow_redirects=False)
+    assert r.status_code == 403
+
+
+def test_maskerad_pdf_ar_liten_och_utan_text():
+    import pymupdf
+    from diarium.redact import apply_redactions
+    d = pymupdf.open()
+    sida = d.new_page()
+    sida.insert_text((72, 72), "Noah Berg gick i 4B.")
+    ut = apply_redactions(d.tobytes(), [{"sida": 0, "x0": 70, "y0": 60, "x1": 140, "y1": 76, "lagrum": "OSL 23:2"}])
+    assert len(ut) < 500_000, "rastrerad sida ska komprimeras"
+    assert "Noah" not in pymupdf.open(stream=ut)[0].get_text()

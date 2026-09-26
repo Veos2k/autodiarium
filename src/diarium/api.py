@@ -1401,6 +1401,50 @@ async def begaran_expediera(request: Request, id: int):
     finally:
         conn.close()
 
+@app.post("/api/arenden/{id}/avsluta")
+async def arende_avsluta_endpoint(request: Request, id: int):
+    """Avsluta ett ärende när allt i det är klart."""
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    form = await request.form()
+    conn = get_db()
+    try:
+        a = conn.execute("SELECT status FROM arende WHERE id = ?", (id,)).fetchone()
+        if not a:
+            raise HTTPException(404, "Ärendet finns inte.")
+        if a["status"] == "AVSLUTAD":
+            raise HTTPException(409, "Ärendet är redan avslutat.")
+        if conn.execute("SELECT 1 FROM begaran WHERE arende_id = ? AND status != 'EXPEDIERAD'", (id,)).fetchone():
+            raise HTTPException(409, "Begäran i ärendet är inte klar. Gör klart begäran först.")
+        anteckning = str(form.get("anteckning", "")).strip()[:500]
+        arende_avsluta(conn, id, anteckning or None, aktor=("ANVANDARE", str(user["id"])))
+        return Response(content=json.dumps({"ok": True}), headers={"HX-Redirect": f"/arenden/{id}"},
+                        media_type="application/json")
+    finally:
+        conn.close()
+
+
+@app.post("/api/arenden/{id}/oppna")
+async def arende_oppna_endpoint(request: Request, id: int):
+    """Öppna ett avslutat ärende igen (bara registratorn)."""
+    from .db import logg
+    user = require_role(request, "ADMIN")
+    conn = get_db()
+    try:
+        a = conn.execute("SELECT status FROM arende WHERE id = ?", (id,)).fetchone()
+        if not a:
+            raise HTTPException(404, "Ärendet finns inte.")
+        if a["status"] != "AVSLUTAD":
+            raise HTTPException(409, "Ärendet är redan öppet.")
+        with conn:
+            conn.execute("UPDATE arende SET status = 'OPPEN', avslutad_at = NULL WHERE id = ?", (id,))
+            logg(conn, "ANVANDARE", "UPDATE", "arende", id, efter=json.dumps({"status": "OPPEN"}),
+                 aktor_id=str(user["id"]))
+        return Response(content=json.dumps({"ok": True}), headers={"HX-Redirect": f"/arenden/{id}"},
+                        media_type="application/json")
+    finally:
+        conn.close()
+
+
 @app.post("/api/begaran/{id}/inga-handlingar")
 async def begaran_inga_handlingar_endpoint(request: Request, id: int):
     """Inga handlingar finns: avsluta begäran, eller fatta beslut om avslag om personen vill kunna överklaga."""

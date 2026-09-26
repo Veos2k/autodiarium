@@ -211,7 +211,7 @@ def demo_kod(conn, user):
     return next((k for k in DEMO_KODER if rad and rad[0] == hashlib.sha256(k.encode()).hexdigest()), None)
 
 
-def svarsmall(conn, mall_id, arende_nr, b):
+def svarsmall(conn, mall_id, arende_nr, b, extra=None):
     """En svarsmall ifylld med det diariet vet. Det som saknas står inom hakparentes, så att personen fyller i det."""
     from .katalog import ladda_mallar
     from .chatt import kontaktperson
@@ -222,6 +222,12 @@ def svarsmall(conn, mall_id, arende_nr, b):
         "{{sokta_system}}": (b.get("kontroll_notering") or "").strip().replace("\n", ", ") or "[skriv var ni har sökt]",
         "{{kontaktperson}}": kontaktperson(conn),
     }
+    s = {r["nyckel"]: r["varde"] for r in conn.execute("SELECT nyckel, varde FROM installning")}
+    for nyckel, plats, etikett in UPPGIFTER:
+        varden["{{" + plats + "}}"] = s.get(nyckel) or f"[{etikett.lower()}]"
+    varden["{{plats}}"] = varden["{{besoksadress}}"]
+    varden["{{tider}}"] = varden["{{oppettider}}"]
+    varden.update(extra or {})
     for k, v in varden.items():
         text = text.replace(k, v)
     text = re.sub(r"^Hej ,", "Hej,", text.strip(), flags=re.M)
@@ -436,7 +442,8 @@ def render_markdown(text, attr_list=False, bara_interna_lankar=False):
     if attr_list:
         ext.append("attr_list")
     if bara_interna_lankar:
-        ext.append(_BaraInternaExt())
+        # AI:n skriver ofta en sak per rad utan tom rad emellan. Behåll radbrytningarna.
+        ext += [_BaraInternaExt(), "nl2br"]
     return markdown.markdown(escaped, extensions=ext)
 jinja_env.filters["datum"] = datum_filter
 jinja_env.filters["markdown"] = render_markdown
@@ -941,8 +948,24 @@ def register_ui_routes(app):
                 "SELECT id, typ, beslutat_at, beslutsfattare FROM beslut WHERE arende_id = ? ORDER BY id", (b["arende_id"],))]
             for x in beslut:
                 x["typ_text"] = KODER.get(x["typ"], x["typ"])
-            svar_finns_ej = svarsmall(conn, "svar_handling_finns_ej", b.get("arende_nr"), b) if not valda else ""
+            svar_finns_ej = svarsmall(conn, "gdpr_inga_uppgifter" if b.get("arende_typ") == "BEGARAN_GDPR"
+                                     else "svar_handling_finns_ej", b.get("arende_nr"), b) if not valda else ""
             demo_kod_ = demo_kod(conn, user)
+            svar_skicka = None
+            if b["kod"] == "BESLUTAD" and beslut and beslut[-1]["typ"] != "AVSLAG":
+                pa_plats = (b.get("onskad_form") or "PA_STALLET") == "PA_STALLET"
+                avg = b.get("avgift_kr")
+                svar_skicka = {
+                    "titel": "Du kan läsa handlingen hos oss" if pa_plats else "Här är handlingarna du begärde",
+                    "text": svarsmall(conn, "svar_las_pa_stallet" if pa_plats else "svar_handlingar_bifogas",
+                                      b.get("arende_nr"), b, {
+                        "{{handlingar}}": ", ".join(v.get("beskrivning") or f"handling {v['id']}" for v in valda),
+                        "{{maskningsinfo}}": ("Vissa uppgifter är maskade. Skälen står i beslutet."
+                                              if beslut[-1]["typ"] == "DELVIS_AVSLAG" else ""),
+                        "{{avgift}}": ("ingen" if not avg else f"{avg:.2f} kr".replace(".", ",")) if avg is not None
+                                      else "[avgift – se beslutet]",
+                    }).replace("\n\n\n\n", "\n\n"),
+                }
         finally:
             conn.close()
         for lista in (valda, bakgrund, traffar):
@@ -955,7 +978,7 @@ def register_ui_routes(app):
             "kommentarer": kommentarer, "kan_kommentera": kan_kommentera, "kollegor": kollegor,
             "valda_id": valda_id, "provning": {"OFFENTLIG": "Offentlig", "DELVIS": "Pröva sekretess", "SEKRETESS": "Sekretess"},
             "beslutsfattare": beslutsfattare, "kan_besluta_jag": kan_besluta_jag, "ai_aktiv": ai_aktiv,
-            "svar_finns_ej": svar_finns_ej, "demo_kod": demo_kod_,
+            "svar_finns_ej": svar_finns_ej, "demo_kod": demo_kod_, "svar_skicka": svar_skicka,
         })
         return Response(html, media_type="text/html")
 

@@ -15,7 +15,33 @@
     <dt>Typ</dt><dd>{{ arende.typ }}</dd>
     <dt>Status</dt><dd>{{ arende.status }}</dd>
     <dt>Öppnat</dt><dd>{{ arende.oppnad_at | datum }}</dd>
+    {% if arende.avslutad_at %}<dt>Avslutat</dt><dd>{{ arende.avslutad_at | datum }}</dd>{% endif %}
 </dl>
+
+{% if user.roll in ("ADMIN", "BESLUTSFATTARE") %}
+{% if arende.status_kod == "AVSLUTAD" %}
+<section class="kort" id="avsluta">
+<h3>Ärendet är avslutat</h3>
+<p>Ärendet avslutades {{ arende.avslutad_at | datum }}. Det går inte att lägga till fler handlingar i det.</p>
+{% if user.roll == "ADMIN" %}
+<button type="button" class="sekundar" hx-post="/api/arenden/{{ arende.id }}/oppna" hx-disabled-elt="this"
+        hx-confirm="Öppna ärendet igen?">Öppna ärendet igen</button>
+{% endif %}
+</section>
+{% elif not begaran or begaran.nu == "klar" %}
+<section class="kort" id="avsluta">
+<h3>Avsluta ärendet</h3>
+<p>{% if begaran %}Begäran är klar. Har du skickat ett svar eller ett beslut? Lägg in det i ärendet först, under <a href="/skapa">Skapa</a>. Avsluta sedan ärendet.{% else %}Är allt klart i ärendet? Avsluta det. Sedan går det inte att lägga till fler handlingar.{% endif %}</p>
+<form hx-post="/api/arenden/{{ arende.id }}/avsluta" hx-disabled-elt="button" hx-confirm="Avsluta ärendet {{ arende.arende_nr }}?">
+    <div class="form-row">
+        <label for="avsluta-anteckning">Anteckning (frivilligt)</label>
+        <input type="text" id="avsluta-anteckning" name="anteckning" maxlength="500" placeholder="Till exempel: svaret skickat per e-post.">
+    </div>
+    <button type="submit">Avsluta ärendet</button>
+</form>
+</section>
+{% endif %}
+{% endif %}
 
 {% if begaran %}
 <section class="kort">

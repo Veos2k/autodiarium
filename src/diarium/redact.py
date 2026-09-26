@@ -72,7 +72,8 @@ def apply_redactions(pdf_bytes, rutor):
     out.del_xml_metadata()
 
     # Exportera som PDF
-    result = out.tobytes()
+    # Komprimera bilderna: annars blir en sida över 10 MB.
+    result = out.tobytes(garbage=3, deflate=True, deflate_images=True)
     out.close()
 
     return result

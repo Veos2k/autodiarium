@@ -14,7 +14,7 @@ KLART = {
     "till-provning": "Klart. Begäran väntar nu på beslut. Här är nästa sak att göra.",
     "beslut": "Beslutet är fattat och sparat. Nästa steg: skicka beslutet och handlingarna, och markera begäran som expedierad.",
     "expedierad": "Begäran är expedierad och klar. Här är nästa sak att göra.",
-    "inga-handlingar": "Begäran är avslutad: inga handlingar fanns. Här är nästa sak att göra.",
+    "inga-handlingar": "Begäran är avslutad. Här är nästa sak att göra.",
     "granskad": "Handlingen är granskad. Här är nästa handling att granska.",
     "granskad-alla": "Alla handlingar är granskade.",
     "ordnad": "Handlingarna ligger nu i ärendet. Granska dem en i taget. Börja med den här.",

@@ -27,13 +27,25 @@
 <section class="kort nu fas-{{ b.nu }}" id="nu" data-steg="{{ b.nu }}">
 <h2>Nästa steg</h2>
 {% if b.nu == "klar" and not valda and not beslut %}
-<p>Begäran är avslutad. Inga handlingar fanns. Den avslutades {{ b.expedierad_at | datum }}.</p>
+<p>Begäran är avslutad. {{ "Inga personuppgifter fanns." if b.arende_typ == "BEGARAN_GDPR" else "Inga handlingar fanns." }} Den avslutades {{ b.expedierad_at | datum }}.</p>
 {% elif b.nu == "klar" %}
 <p>Begäran är klar. Den expedierades {{ b.expedierad_at | datum }}.</p>
 {% elif b.nu == "skicka" %}
-<p>Skicka beslutet och handlingarna till personen, eller boka en tid för läsning på plats. Använd svarsmallarna.
+{% if beslut and beslut[-1].typ == "AVSLAG" %}
+<p>Skicka beslutet till personen, på det sätt hen vill. Beslutet talar om hur man överklagar. Markera sedan begäran som expedierad.</p>
+{% else %}
+<p>Skicka beslutet och handlingarna till personen, eller boka en tid för läsning på plats.
 Markera sedan begäran som expedierad.</p>
-{% for x in beslut %}{% if x.beslutsfattare == user.id|string %}<p><a class="knapp sekundar" href="/api/beslut/{{ x.id }}/paket">Hämta beslut och handlingar att skicka (zip)</a></p>{% endif %}{% endfor %}
+{% endif %}
+{% if svar_skicka %}
+<details class="svarsmall inga-handlingar">
+<summary>Svarsmall: {{ svar_skicka.titel }}</summary>
+<p><small>Kopiera texten till ditt svar. Fyll i det som står inom [hakparentes].</small></p>
+<textarea id="svar-skicka" readonly rows="12" aria-label="Svarsmall: {{ svar_skicka.titel }}">{{ svar_skicka.text }}</textarea>
+<p><button type="button" class="sekundar liten" data-kopiera="svar-skicka">Kopiera texten</button></p>
+</details>
+{% endif %}
+{% for x in beslut %}{% if x.beslutsfattare == user.id|string %}<p><a class="knapp sekundar" href="/api/beslut/{{ x.id }}/paket">{% if x.typ == "AVSLAG" %}Hämta beslutet att skicka (zip){% else %}Hämta beslut och handlingar att skicka (zip){% endif %}</a></p>{% endif %}{% endfor %}
 {% if user.roll in ("ADMIN", "BESLUTSFATTARE") %}
 <button type="button" hx-post="/api/begaran/{{ b.id }}/expediera" hx-disabled-elt="this"
         hx-confirm="Har du skickat handlingarna eller bokat tid för läsning på plats?">Markera som expedierad</button>
@@ -45,7 +57,26 @@ Markera sedan begäran som expedierad.</p>
 <p>Begäran väntar på beslut av {{ b.tilldelad_namn }}. Du behöver inte göra något nu.</p>
 {% elif b.nu == "samla" and not valda %}
 <p>{% if b.ai_forslag_at %}AI-stödet har letat men hittade inga handlingar. Sök själv nedan efter det som begärs.{% elif ai_aktiv and not b.ai_fel %}AI-stödet letar efter handlingarna. Förslagen visas nedan. Du kan söka själv under tiden.{% else %}Sök nedan efter de handlingar som begärs, och klicka Lägg till.{% endif %}</p>
-{% if kan_samla %}
+{% if kan_samla and b.arende_typ == "BEGARAN_GDPR" %}
+<details class="inga-handlingar" id="inga-handlingar">
+<summary>Finns det inga personuppgifter om personen?</summary>
+<p>Då svarar du personen att ni inte har några personuppgifter om hen, och avslutar begäran. Ett nej enligt GDPR överklagas inte. Personen kan i stället klaga hos Integritetsskyddsmyndigheten (IMY).</p>
+<details class="svarsmall">
+<summary>Svarsmall: Vi har inga personuppgifter om dig</summary>
+<p><small>Kopiera texten till ditt svar. Fyll i det som står inom [hakparentes].</small></p>
+<textarea id="svar-finns-ej" readonly rows="12" aria-label="Svarsmall: Vi har inga personuppgifter om dig">{{ svar_finns_ej }}</textarea>
+<p><button type="button" class="sekundar liten" data-kopiera="svar-finns-ej">Kopiera texten</button></p>
+</details>
+<form hx-post="/api/begaran/{{ b.id }}/inga-handlingar" hx-disabled-elt="button"
+      hx-confirm="Har du svarat personen att ni inte har några personuppgifter om hen? Begäran avslutas.">
+    <div class="form-row">
+        <label for="inga-sokta">Var har du letat? (frivilligt)</label>
+        <textarea id="inga-sokta" name="sokta" rows="2" maxlength="1000" placeholder="Till exempel: diariet, elevregistret, lärplattformen och e-posten.">{{ b.kontroll_notering or "" }}</textarea>
+    </div>
+    <button type="submit">Inga personuppgifter finns – avsluta begäran</button>
+</form>
+</details>
+{% elif kan_samla %}
 <details class="inga-handlingar" id="inga-handlingar">
 <summary>Finns det inga handlingar?</summary>
 <p>Då svarar du personen att handlingen inte finns, och avslutar begäran. Personen kan be om ett skriftligt beslut, som går att överklaga.</p>

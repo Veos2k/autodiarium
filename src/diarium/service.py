@@ -2011,9 +2011,13 @@ def begaran_inga_handlingar(conn, store, begaran_id, user, sokta="", beslut=Fals
             notering = "\n".join(x for x in (beg["kontroll_notering"], sokta) if x)
             conn.execute("UPDATE begaran SET kontroll_notering = ? WHERE id = ?", (notering, begaran_id))
         if beslut:
+            typ = conn.execute("SELECT a.typ FROM begaran b JOIN arende a ON a.id = b.arende_id WHERE b.id = ?",
+                               (begaran_id,)).fetchone()
+            if typ and typ[0] == "BEGARAN_GDPR":
+                raise ValueError("En begäran enligt GDPR får inget beslut om avslag enligt tryckfrihetsförordningen.")
             if not user.get("kan_besluta"):
                 raise PermissionError("Bara den som har delegation får besluta om avslag.")
-            text = sokta or beg["kontroll_notering"] or "[fyll i var ni har sökt]"
+            text = (sokta or beg["kontroll_notering"] or "[fyll i var ni har sökt]").strip().rstrip(".")
             beslut_fatta(conn, store, begaran_id, "AVSLAG", [], [], [], "Handlingen finns inte hos oss.", user,
                          body={"checklista": {"andra_system": True, "lagrum_varje_ruta": True, "resten_lamnas_ut": True}},
                          mall_id="beslut_avslag_finns_ej", extra={"{{sokta_system}}": text})
