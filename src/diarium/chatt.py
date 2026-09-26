@@ -94,6 +94,14 @@ def verktyg_for(roll):
         bas.append({
             "type": "function",
             "function": {
+                "name": "las_sida",
+                "description": "Läs en annan sida i Diariet, till exempel /handlingar/14, /begaran/2 eller /arenden/3, för att svara på frågan. Verktyget öppnar inte sidan för personen. Använd visa_sida om personen vill se sidan.",
+                "parameters": {"type": "object", "properties": {"lank": {"type": "string"}}, "required": ["lank"]},
+            }
+        })
+        bas.append({
+            "type": "function",
+            "function": {
                 "name": "vantar_pa_mig",
                 "description": "Hur mycket som väntar på personen: antal att granska, begäran, rättelser och notiser. "
                                "Sidan Idag öppnas, där allt finns.",
@@ -350,6 +358,9 @@ async def svara(conn, user, fraga, historik, sida=None):
                 elif namn == "visa_sida":
                     res, lank = visa_sida(args.get("lank"))
                     effekt["visa"] = lank or effekt["visa"]
+                    result = json.dumps(res, ensure_ascii=False)
+                elif namn == "las_sida":
+                    res = las_sida(conn, user, args.get("lank"))
                     result = json.dumps(res, ensure_ascii=False)
                 else:
                     result = run_verktyg(conn, namn, args)
@@ -669,7 +680,7 @@ def ai_klassning(conn, hid):
 
 
 def handling_text(conn, hid):
-    """Uppgifter ur diariet om en handling, med början av texten i filen (högst 3000 tecken, som data).
+    """Uppgifter ur diariet om en handling, med början av texten i filen (högst 20000 tecken, som data).
 
     Bara för registrator och beslutsfattare, som ändå kan öppna filen."""
     h = conn.execute("SELECT h.id, h.beskrivning, COALESCE(h.inkom_at, NULLIF(h.upprattad_at, '')) AS datum, "
@@ -705,13 +716,18 @@ def handling_text(conn, hid):
         filer.append({"namn": f["namn"], "typ": f["typ"], "storlek": f["storlek"]})
     d["filer"] = filer
 
-    # Text ur filen (max 3000 tecken)
+    # Text ur filen (max 20000 tecken)
     texten = conn.execute("SELECT extraherad_text FROM fil WHERE handling_id = ? AND roll = 'ORIGINAL' "
                          "AND extraherad_text IS NOT NULL AND extraherad_text != '' LIMIT 1", (hid,)).fetchone()
     if not texten or not texten["extraherad_text"]:
         texten = conn.execute("SELECT extraherad_text FROM fil WHERE handling_id = ? "
                              "AND extraherad_text IS NOT NULL AND extraherad_text != '' LIMIT 1", (hid,)).fetchone()
-    d["text_ur_filen"] = texten["extraherad_text"][:3000] if texten and texten["extraherad_text"] else ""
+    fulltext = texten["extraherad_text"] if texten else ""
+    if len(fulltext) > 20000:
+        d["text_ur_filen"] = fulltext[:20000]
+        d["texten_ar_avkortad"] = True
+    else:
+        d["text_ur_filen"] = fulltext
 
     # Uppgifterna är...
     if h["granskad_av"]:
@@ -732,6 +748,34 @@ def handling_text(conn, hid):
     if ai:
         d["ai_klassning"] = ai
     return json.dumps(d, ensure_ascii=False)
+
+
+def las_sida(conn, user, lank):
+    """Läs en annan sida i Diariet, bara för registrator och beslutsfattare.
+
+    Aldrig för revisor (filernas text). Aldrig navigation: sätter inte effekt["visa"]."""
+    if user["roll"] not in ("ADMIN", "BESLUTSFATTARE"):
+        return {"fel": "verktyget är inte tillåtet"}
+    from urllib.parse import urlsplit
+    lank = str(lank or "").strip()
+    path = urlsplit(lank).path or lank
+    beskrivning = sida_text(lank)
+    if beskrivning is None:
+        return {"fel": "Den sidan finns inte."}
+    ut = {"sida": path, "beskrivning": beskrivning, "sammanhang": sidans_sammanhang(conn, path)}
+    m = re.fullmatch(r"/handlingar/(\d+)", path)
+    if m:
+        uppg = handling_text(conn, int(m.group(1)))
+        if not uppg:
+            return {"fel": "Handlingen finns inte."}
+        ut["uppgifter"] = json.loads(uppg)
+        return ut
+    m = re.fullmatch(r"/begaran/(\d+)", path) or re.fullmatch(r"/arenden/(\d+)", path)
+    if m:
+        if not ut["sammanhang"]:
+            return {"fel": "Sidan finns inte."}
+        return ut
+    return ut
 
 
 DOLJ_FORKLARING = (

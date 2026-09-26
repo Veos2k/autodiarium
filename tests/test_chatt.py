@@ -77,7 +77,7 @@ def test_verktyg_per_roll(roll, ska_ha_sok):
     assert (namn & godkann == godkann) is (roll != "REVISOR")
     assert ("hantera_rattelse" in namn) is (roll == "ADMIN")
     assert not namn & {"besluta", "maskning_godkann", "begaran_beslut"}, "chatten fattar aldrig beslut i en begäran"
-    assert namn <= {"wiki_sok", "hjalp_sok", "mall_sok", "sok", "visa_sida", "hantera_rattelse", "andra_handling"} | skriv | godkann
+    assert namn <= {"wiki_sok", "hjalp_sok", "mall_sok", "sok", "visa_sida", "las_sida", "hantera_rattelse", "andra_handling"} | skriv | godkann
     for t in chatt.verktyg_for(roll):
         assert t["type"] == "function" and t["function"]["parameters"]["type"] == "object"
 

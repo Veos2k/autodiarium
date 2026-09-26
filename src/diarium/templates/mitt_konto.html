@@ -4,7 +4,7 @@
 {% block content %}
 
 <details class="installning" id="utseende">
-<summary><h2><span class="ikon" aria-hidden="true">🎨</span>Utseende</h2></summary>
+<summary><h2>Utseende</h2></summary>
 <p>Välj hur diariet ska se ut för dig. Valet sparas på ditt konto.</p>
 <form data-autospara hx-post="/api/konto/tema" data-kraver-inmatning hx-trigger="change" hx-target="#sparat-konto-tema">
     <span id="sparat-konto-tema" class="sparat" role="status" aria-live="polite"></span>
@@ -33,7 +33,7 @@
 </details>
 
 <details class="installning" id="datum">
-<summary><h2><span class="ikon" aria-hidden="true">📅</span>Datum</h2></summary>
+<summary><h2>Datum</h2></summary>
 <p>Välj hur datum visas och skrivs. Automatiskt följer språket och landet i din webbläsare.</p>
 <form data-autospara hx-post="/api/konto/datumformat" data-kraver-inmatning hx-trigger="change" hx-target="#sparat-konto-datum">
     <span id="sparat-konto-datum" class="sparat" role="status" aria-live="polite"></span>
@@ -61,7 +61,7 @@
 </details>
 
 <details class="installning" id="inloggningar">
-<summary><h2><span class="ikon" aria-hidden="true">🔐</span>Inloggningar</h2></summary>
+<summary><h2>Inloggningar</h2></summary>
 <p>Har du loggat in på en annan dator och glömt att logga ut? Då kan du logga ut överallt.</p>
 <form hx-post="/api/konto/loggut-overallt">
     <button type="submit">Logga ut på alla enheter</button>

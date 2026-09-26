@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}Diarium{% endblock %}</title>
-    <link rel="stylesheet" href="/static/app.css?v=34">
+    <link rel="stylesheet" href="/static/app.css?v=37">
     <link id="tema-css" rel="stylesheet" href="/tema.css{% if tema_forhand %}?tema={{ tema_forhand }}{% endif %}">
     <script src="/static/htmx.min.js"></script>
     <script src="/static/app.js?v=14" defer></script>
@@ -22,19 +22,21 @@
         <div class="topp-inre">
             <a class="marke" href="/">Diarium</a>
             <nav class="nav" aria-label="Huvudmeny">
-                <a href="/" class="{% if active == 'idag' %}active{% endif %}"{% if active == 'idag' %} aria-current="page"{% endif %}><span class="ikon" aria-hidden="true">🏠</span>Idag</a>
+                <a href="/" class="{% if active == 'idag' %}active{% endif %}"{% if active == 'idag' %} aria-current="page"{% endif %}>Idag</a>
                 {% if user and user.roll != "REVISOR" %}
-                {% if user.roll in ("ADMIN", "BESLUTSFATTARE") %}<a href="/skapa" class="{% if active == 'skapa' %}active{% endif %}"{% if active == 'skapa' %} aria-current="page"{% endif %}><span class="ikon" aria-hidden="true">➕</span>Skapa</a>{% endif %}
-                <a href="/sok" class="{% if active == 'sok' %}active{% endif %}"{% if active == 'sok' %} aria-current="page"{% endif %}><span class="ikon" aria-hidden="true">🔍</span>Sök</a>
-                <a href="/begaran" class="{% if active == 'begaran' %}active{% endif %}"{% if active == 'begaran' %} aria-current="page"{% endif %}><span class="ikon" aria-hidden="true">📨</span>Begäran</a>
-                <a href="/beslut" class="{% if active == 'beslut' %}active{% endif %}"{% if active == 'beslut' %} aria-current="page"{% endif %}><span class="ikon" aria-hidden="true">⚖️</span>Beslut</a>
+                {% if user.roll in ("ADMIN", "BESLUTSFATTARE") %}<a href="/skapa" class="{% if active == 'skapa' %}active{% endif %}"{% if active == 'skapa' %} aria-current="page"{% endif %}>Skapa</a>{% endif %}
+                <a href="/sok" class="{% if active == 'sok' %}active{% endif %}"{% if active == 'sok' %} aria-current="page"{% endif %}>Sök</a>
+                <a href="/begaran" class="{% if active == 'begaran' %}active{% endif %}"{% if active == 'begaran' %} aria-current="page"{% endif %}>Begäran</a>
+                <a href="/beslut" class="{% if active == 'beslut' %}active{% endif %}"{% if active == 'beslut' %} aria-current="page"{% endif %}>Beslut</a>
                 {% endif %}
+                <a href="/wiki" class="{% if active == 'wiki' %}active{% endif %}"{% if active == 'wiki' %} aria-current="page"{% endif %}>Lagwiki</a>
+            </nav>
+            <nav class="nav ikoner" aria-label="Hjälp och konto">
+                <a href="/hjalp" class="ikonlank forsta-ikon{% if active == 'hjalp' %} active{% endif %}"{% if active == 'hjalp' %} aria-current="page"{% endif %} title="Hjälp"><span aria-hidden="true">❓</span><span class="dold">Hjälp</span></a>
                 {% if user and user.roll == "ADMIN" %}
-                <a href="/installningar" class="{% if active == 'installningar' %}active{% endif %}"{% if active == 'installningar' %} aria-current="page"{% endif %}><span class="ikon" aria-hidden="true">⚙️</span>Inställningar</a>
+                <a href="/installningar" class="ikonlank{% if active == 'installningar' %} active{% endif %}"{% if active == 'installningar' %} aria-current="page"{% endif %} title="Inställningar"><span aria-hidden="true">⚙️</span><span class="dold">Inställningar</span></a>
                 {% endif %}
-                <a href="/wiki" class="{% if active == 'wiki' %}active{% endif %}"{% if active == 'wiki' %} aria-current="page"{% endif %}><span class="ikon" aria-hidden="true">📚</span>Lagwiki</a>
-                <a href="/hjalp" class="{% if active == 'hjalp' %}active{% endif %}"{% if active == 'hjalp' %} aria-current="page"{% endif %}><span class="ikon" aria-hidden="true">❓</span>Hjälp</a>
-                {% if user %}<a href="/loggut" class="loggut">Logga ut</a>{% endif %}
+                {% if user %}<a href="/loggut" class="ikonlank loggut" title="Logga ut"><span aria-hidden="true">🚪</span><span class="dold">Logga ut</span></a>{% endif %}
             </nav>
             {% if user %}<a class="anvandare" href="/mitt-konto" data-initialer="{% for d in user.namn.split()[:2] %}{{ d[0] }}{% endfor %}" title="Mitt konto: tema, datumformat och inloggningar">{{ user.namn }}</a>{% endif %}
         </div>
@@ -42,15 +44,15 @@
 
     <main id="innehall" class="container">
         {% if klart_text %}<div class="notis klar" role="status">{{ klart_text }}</div>{% endif %}
-        {% if visar_rubrik|default(true) or instruktion %}<div class="sidhuvud">
         {% if visar_rubrik|default(true) %}<h1>{% block heading %}Diarium{% endblock %}</h1>{% endif %}
         {% if instruktion %}<details class="instruktion" id="instruktion">
-            <summary><span class="ikon" aria-hidden="true">💡</span>Instruktioner</summary>
+            <summary>Instruktioner</summary>
+            <div class="instruktion-text">
             {% if instruktion.text %}<p>{{ instruktion.text }}</p>{% endif %}
             {% if instruktion.steg %}<ol>{% for s in instruktion.steg %}<li>{{ s }}</li>{% endfor %}</ol>{% endif %}
             <p class="instruktion-mer"><a href="/hjalp">Mer i hjälpen</a> · <a href="/sa-arbetar-vi">Så arbetar vi</a></p>
+            </div>
         </details>{% endif %}
-        </div>{% endif %}
         {% block content %}{% endblock %}
     </main>
     {% if user %}

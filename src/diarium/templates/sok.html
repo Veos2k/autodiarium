@@ -41,7 +41,7 @@
 </form>
 
 {% if arenden %}
-<h2><span class="ikon" aria-hidden="true">🗂️</span>Ärenden</h2>
+<h2>Ärenden</h2>
 <ul class="lista">{% for a in arenden %}<li><a href="/arenden/{{ a.id }}">{{ a.arende_nr }} – {{ a.rubrik }}</a></li>{% endfor %}</ul>
 {% endif %}
 

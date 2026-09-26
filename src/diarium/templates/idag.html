@@ -3,7 +3,7 @@
 {% block heading %}Idag{% endblock %}
 {% block content %}
 <section class="kort" id="att-gora" aria-labelledby="att-gora-rubrik">
-<h2 id="att-gora-rubrik"><span class="ikon" aria-hidden="true">📋</span>Att göra nu</h2>
+<h2 id="att-gora-rubrik">Att göra nu</h2>
 {% if att_gora %}
 {# I arbetets ordning, samma nummer som stegen på Begäran och i Skapa. #}
 {% for k, namn in [("in", "Ta emot"), ("samla", "Samla handlingar"), ("prova", "Pröva och besluta"), ("skicka", "Skicka")] %}
@@ -27,14 +27,14 @@
 </section>
 {% if sedan_sist %}
 <section class="kort" id="sedan-sist" aria-labelledby="sedan-sist-rubrik">
-<h2 id="sedan-sist-rubrik"><span class="ikon" aria-hidden="true">🕘</span>Sedan sist</h2>
+<h2 id="sedan-sist-rubrik">Sedan sist</h2>
 <ul class="lista">
 {% for n in sedan_sist %}<li><a href="{{ n.lank or '/' }}">{{ n.skal }}</a> <small>{{ n.ts | datum }}</small></li>{% endfor %}
 </ul>
 <button type="button" class="sekundar" hx-post="/api/notiser/lasta" hx-disabled-elt="this">Markera som lästa</button>
 </section>
 {% endif %}
-<h2 id="att-granska-rubrik"><span class="ikon" aria-hidden="true">🔍</span>Att granska</h2>
+<h2 id="att-granska-rubrik">Att granska</h2>
 {% if ogranskade %}
 <p>AI-stödet har föreslagit uppgifter för de här handlingarna. Klicka på en beskrivning för att se förslaget, filen och rätta. Enkla handlingar kan du markera och godkänna flera på en gång.</p>
 <form hx-post="/api/granska" hx-disabled-elt="button">
@@ -67,7 +67,7 @@
 {% endif %}
 
 {% if rattelser %}
-<h2 id="rattelser"><span class="ikon" aria-hidden="true">✏️</span>Rättelser att godkänna</h2>
+<h2 id="rattelser">Rättelser att godkänna</h2>
 <ul class="lista">
 {% for r in rattelser %}
     <li><a href="/handlingar/{{ r.handling_id }}#rattelser">{{ r.beskrivning or ("Handling " ~ r.handling_id) }}</a>:
@@ -77,7 +77,7 @@
 {% endif %}
 
 {% if taggforslag and user.roll == "ADMIN" %}
-<h2 id="taggar"><span class="ikon" aria-hidden="true">🏷️</span>Nya taggar att godkänna</h2>
+<h2 id="taggar">Nya taggar att godkänna</h2>
 <p>Godkänn bara allmänna ord som inte pekar ut en person. Liknar förslaget en tagg som redan finns: avslå det.</p>
 <table id="taggforslag">
     <thead><tr><th scope="col">Tagg</th><th scope="col">Grupp</th><th scope="col">AI:ns motivering</th><th scope="col">Åtgärd</th></tr></thead>

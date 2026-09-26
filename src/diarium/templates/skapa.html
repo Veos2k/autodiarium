@@ -13,7 +13,7 @@
 <form id="ordna" hx-post="/api/skapa/ordna" hx-disabled-elt="button" data-kraver-inmatning>
 <section class="kort fas-ram fas-in" id="steg2">
 <p class="fas fas-in">Ta emot</p>
-<h2><span class="ikon" aria-hidden="true">🔍</span>2. Kontrollera det som kom in</h2>
+<h2>2. Kontrollera det som kom in</h2>
 {% if fanns %}
 <div class="notis varning" role="status">
     <p><strong>{{ fanns|length }} {{ "fil fanns" if fanns|length == 1 else "filer fanns" }} redan i diariet.</strong> Samma fil registreras inte två gånger.</p>
@@ -45,7 +45,7 @@
 {% if nya %}
 <section class="kort fas-ram fas-samla" id="steg3">
 <p class="fas fas-samla">Samla</p>
-<h2><span class="ikon" aria-hidden="true">👉</span>3. Vad ska hända nu?</h2>
+<h2>3. Vad ska hända nu?</h2>
 <p>Handlingar som hör till samma sak ska ligga i samma ärende. Välj ett ärende, eller skriv en rubrik för ett nytt.</p>
 <div class="tvakol">
     <div class="form-row">
@@ -57,7 +57,7 @@
     </div>
     <div class="form-row">
         <label for="ordna-rubrik">Eller starta ett nytt ärende. Rubrik (högst 80 tecken, inga namn)</label>
-        <input id="ordna-rubrik" name="ny_rubrik" maxlength="80" autocomplete="off" placeholder="Till exempel Kränkande behandling åk 4">
+        <input type="text" id="ordna-rubrik" name="ny_rubrik" maxlength="80" autocomplete="off" placeholder="Till exempel Kränkande behandling åk 4">
     </div>
 </div>
 <p class="knapprad"><button type="submit">Lägg i ärendet</button>
@@ -74,7 +74,7 @@
 
 <section class="kort fas-ram fas-in" id="steg1">
 <p class="fas fas-in">Ta emot</p>
-<h2><span class="ikon" aria-hidden="true">📂</span>1. Lägg till filer</h2>
+<h2>1. Lägg till filer</h2>
 <form hx-post="/api/skapa/filer" hx-encoding="multipart/form-data" hx-disabled-elt="button" data-kraver-inmatning>
     <label class="slapp" for="skapa-filer" id="slapp">
         <strong>Dra filerna hit</strong> eller klicka och välj dem.<br>
@@ -116,17 +116,17 @@
 <div class="tvakol">
 <section class="kort fas-ram fas-in" id="anteckning">
 <p class="fas fas-in">Ta emot</p>
-<h2><span class="ikon" aria-hidden="true">📝</span>Skriv en tjänsteanteckning</h2>
+<h2>Skriv en tjänsteanteckning</h2>
 <p>Skriv ner det viktiga från ett samtal, ett möte eller ett besök. Anteckningen blir en handling som skolan har skrivit.</p>
 <form hx-post="/api/skapa/anteckning" hx-disabled-elt="button" data-kraver-inmatning>
     <div class="form-row"><label for="ant-typ">Vad gäller det?</label>
         <select id="ant-typ" name="typ">{% for k, t in anteckningar.items() %}<option value="{{ k }}">{{ t }}</option>{% endfor %}</select></div>
     <div class="form-row"><label for="ant-rubrik">Rubrik (högst 80 tecken, inga namn)</label>
-        <input id="ant-rubrik" name="rubrik" maxlength="80" required autocomplete="off" placeholder="Till exempel Samtal med vårdnadshavare om skolskjuts"></div>
+        <input type="text" id="ant-rubrik" name="rubrik" maxlength="80" required autocomplete="off" placeholder="Till exempel Samtal med vårdnadshavare om skolskjuts"></div>
     <div class="form-row"><label for="ant-datum">Datum (tomt = i dag)</label>
         <input type="date" id="ant-datum" name="datum" value="{{ idag }}" max="{{ idag }}"></div>
     <div class="form-row"><label for="ant-med">Med vem? (frivilligt)</label>
-        <input id="ant-med" name="med_vem" autocomplete="off" placeholder="Till exempel vårdnadshavare till elev i 4B"></div>
+        <input type="text" id="ant-med" name="med_vem" autocomplete="off" placeholder="Till exempel vårdnadshavare till elev i 4B"></div>
     <div class="form-row"><label for="ant-text">Anteckning</label>
         <textarea id="ant-text" name="text" rows="6" required></textarea></div>
     <div class="form-row"><label for="ant-arende">Ärende (frivilligt)</label>
@@ -139,18 +139,18 @@
 <div>
 <section class="kort fas-ram fas-samla" id="nytt-arende">
 <p class="fas fas-samla">Samla</p>
-<h2><span class="ikon" aria-hidden="true">🗂️</span>Starta ett ärende</h2>
+<h2>Starta ett ärende</h2>
 <p>Ett ärende samlar allt som hör till en sak, till exempel en anmälan och det som sedan händer.</p>
 <form hx-post="/api/arenden" hx-disabled-elt="button" data-kraver-inmatning>
     <div class="form-row"><label for="nytt-arende-rubrik">Rubrik (högst 80 tecken, inga namn)</label>
-        <input id="nytt-arende-rubrik" name="rubrik" maxlength="80" required autocomplete="off"></div>
+        <input type="text" id="nytt-arende-rubrik" name="rubrik" maxlength="80" required autocomplete="off"></div>
     <button type="submit">Starta ärendet</button>
 </form>
 </section>
 
 <section class="kort fas-ram fas-in" id="ny-begaran">
 <p class="fas fas-in">Ta emot</p>
-<h2><span class="ikon" aria-hidden="true">📨</span>Någon vill ta del av handlingar</h2>
+<h2>Någon vill ta del av handlingar</h2>
 <p>En begäran om allmän handling eller om egna personuppgifter (GDPR) registrerar du på sidan Begäran.</p>
 <p><a class="knapp sekundar" href="/begaran#ny">Registrera en begäran</a></p>
 </section>
@@ -158,7 +158,7 @@
 </div>
 
 <section class="kort" id="kallor">
-<h2><span class="ikon" aria-hidden="true">🚪</span>Vägar in i diariet</h2>
+<h2>Vägar in i diariet</h2>
 <p>Förutom här kan handlingar komma in av sig själva. De som är markerade <em>Kommer senare</em> går inte att använda än.</p>
 <table>
     <thead><tr><th scope="col">Väg in</th><th scope="col">Vad</th><th scope="col">Läge</th></tr></thead>

@@ -550,62 +550,89 @@ form.demo-inlogg button { width: 100%; display: flex; justify-content: space-bet
 form.demo-inlogg button:hover { border-color: var(--primary); }
 form.demo-inlogg small { color: var(--muted); }
 
+/* ===== Utfällbara rader, instruktioner, ikoner i menyn och chattens knappar ===== */
+.dold { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
-/* ===== Instruktioner, ikoner och läsplatta över temats bild ===== */
-.ikon { display: inline-block; margin-right: .35em; line-height: 1; font-style: normal; }
-.nav a .ikon { margin-right: .3em; font-size: .95em; }
-/* Rubrik och instruktioner på en halvgenomskinlig platta, så att texten syns över bilder och rörelser. */
-.sidhuvud, .ingress {
-    background: color-mix(in srgb, var(--bg) 80%, transparent);
-    border: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
-    border-radius: var(--radie, .75rem);
-    box-shadow: 0 2px 14px color-mix(in srgb, var(--text) 8%, transparent);
-    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
-    width: fit-content; max-width: min(100%, 72ch);
-}
-.sidhuvud { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1.1rem; padding: .55rem 1rem; margin: 0 0 1rem; }
-.sidhuvud h1 { margin: 0; }
-.ingress { padding: .6rem 1rem; }
-main.container > p:first-child, main.container > .sidhuvud + p, main.container > h2 {
-    text-shadow: 0 0 6px var(--bg), 0 0 2px var(--bg);
-}
+/* Hjälp, Inställningar och Logga ut: bara ikoner, längst till höger bredvid namnet */
+.nav a.ikonlank { padding: .4rem .55rem; font-size: 1.05rem; line-height: 1.2; }
+.nav a.forsta-ikon { margin-left: auto; }
+.nav a.ikonlank.loggut { margin-left: 0; }
+@media (max-width: 720px) { .nav a.forsta-ikon { margin-left: 0; } }
+
+/* Alla små utfällbara rader: pilen står mitt för texten */
+details:not(.chatt):not(.installning) > summary { list-style: none; display: flex; align-items: center; gap: .55rem;
+  width: fit-content; max-width: 100%; cursor: pointer; }
+details:not(.chatt):not(.installning) > summary::-webkit-details-marker { display: none; }
+details:not(.chatt):not(.installning) > summary::before { content: ""; flex: none; width: .45rem; height: .45rem;
+  margin: 0 .1rem 0 .05rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg); transition: transform .15s ease; }
+details:not(.chatt):not(.installning)[open] > summary::before { transform: rotate(45deg); }
+details:not(.chatt):not(.installning) > summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px;
+  border-radius: calc(var(--radie) * .4); }
+details.filtyper { margin-top: 1rem; }
+details.filtyper > summary { font-weight: 600; color: var(--primary); }
+details.filtyper[open] > summary { margin-bottom: .5rem; }
+
+/* Instruktioner under rubriken: en lätt, genomskinlig platta */
+details.instruktion { width: fit-content; max-width: min(100%, 72ch); margin: -.35rem 0 1.25rem;
+  padding: .45rem .9rem; border-radius: var(--radie);
+  background: color-mix(in srgb, var(--surface) 50%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+details.instruktion > summary { font-weight: 600; color: var(--primary); }
+.instruktion-text { margin-top: .5rem; }
+.instruktion-text > p, .instruktion-text > ol { margin: 0 0 .55rem; }
+.instruktion-text > ol { padding-left: 1.4rem; }
+.instruktion-text li + li { margin-top: .25rem; }
+.instruktion-mer { font-size: .9rem; margin-bottom: .1rem !important; }
 @media (prefers-reduced-transparency: reduce) {
-    .sidhuvud, .ingress { background: var(--bg); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  details.instruktion { background: var(--surface); backdrop-filter: none; -webkit-backdrop-filter: none; }
 }
-details.instruktion { flex-basis: 100%; }
-details.instruktion > summary {
-    display: inline-flex; align-items: center; gap: .1rem; cursor: pointer; list-style: none;
-    padding: .25rem .8rem; border-radius: 999px; font-weight: 600; font-size: .95rem;
-    background: color-mix(in srgb, var(--primary) 12%, var(--surface)); color: var(--text);
-    border: 1px solid color-mix(in srgb, var(--primary) 35%, var(--surface));
-}
-details.instruktion > summary::-webkit-details-marker { display: none; }
-details.instruktion > summary::after { content: ""; width: .45rem; height: .45rem; margin-left: .55rem;
-    border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg) translateY(-2px);
-    transition: transform .15s; }
-details.instruktion[open] > summary::after { transform: rotate(-135deg) translateY(-1px); }
-details.instruktion > summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-details.instruktion > p, details.instruktion > ol { margin: .6rem 0 0; }
-details.instruktion > ol { padding-left: 1.4rem; }
-details.instruktion li + li { margin-top: .25rem; }
-.instruktion-mer { font-size: .9rem; }
 
-/* Chatten: Skicka och hjälpikonen med förklaring när man håller muspekaren över */
+/* Chatten: Skicka, hjälpikonen med förklaring och Rensa */
 .chatt-knappar { position: relative; align-items: center; }
-.ikonknapp { width: 2.3rem; height: 2.3rem; min-width: 2.3rem; padding: 0; border-radius: 50%; font-weight: 700; font-size: 1.05rem;
-    background: var(--surface-2); color: var(--text); border: 1px solid var(--border-strong, var(--border)); }
-.ikonknapp:hover { background: color-mix(in srgb, var(--primary) 14%, var(--surface)); }
+details.chatt > summary .ikon { margin-right: .45em; }
+button .ikon { display: inline-flex; line-height: 1; }
+button .ikon svg { width: 1em; height: 1em; }
+.ikonknapp { width: 2.4rem; height: 2.4rem; min-width: 2.4rem; padding: 0; border-radius: 50%; justify-content: center;
+  line-height: 1; gap: 0; font-weight: 700; font-size: 1.05rem; background: transparent; color: var(--primary);
+  border: 1px solid var(--border-strong, var(--border)); }
+.ikonknapp:hover { background: color-mix(in srgb, var(--primary) 12%, transparent); filter: none; }
 .tips { position: absolute; left: 0; bottom: calc(100% + .5rem); max-width: 19rem; z-index: 20;
-    background: var(--text); color: var(--bg); padding: .45rem .65rem; border-radius: .5rem; font-size: .85rem; line-height: 1.35;
-    box-shadow: 0 4px 14px rgba(0,0,0,.25); opacity: 0; visibility: hidden; transition: opacity .15s; pointer-events: none; }
+  background: var(--text); color: var(--bg); padding: .45rem .65rem; border-radius: calc(var(--radie) * .6);
+  font-size: .85rem; line-height: 1.35; box-shadow: 0 4px 14px rgba(0,0,0,.25);
+  opacity: 0; visibility: hidden; transition: opacity .15s; pointer-events: none; }
 #chatt-sidhjalp:hover + .tips, #chatt-sidhjalp:focus-visible + .tips { opacity: 1; visibility: visible; }
-details.chatt > summary .ikon { margin-right: .4em; }
-.badge .ikon, .badge span[aria-hidden] { font-style: normal; }
-.badge-info { color: var(--primary); background: color-mix(in srgb, var(--primary) 10%, var(--surface)); border-color: color-mix(in srgb, var(--primary) 35%, var(--surface)); }
+.badge-info { color: var(--primary); background: color-mix(in srgb, var(--primary) 10%, var(--surface));
+  border-color: color-mix(in srgb, var(--primary) 35%, var(--surface)); }
 
-@media (min-width: 721px) {
-  .nav { gap: .1rem; }
-  .nav a { padding: .45rem .58rem; }
+/* Temakort och datumval: rundknappen på samma rad som namnet */
+.temakort { display: grid; grid-template-columns: auto 1fr; column-gap: .5rem; align-items: center; align-content: start; }
+.temakort > input[type=radio] { margin: 0; }
+.temakort > :not(input):not(strong) { grid-column: 1 / -1; }
+.temakort + .temakort { margin-top: .6rem; }
+.temakort + .temagrid { margin-top: 1rem; }
+
+/* Inställningar: innehållet får luft på sidorna utan att tabeller sticker ut */
+details.installning { padding: 0 1.1rem; }
+details.installning > summary { margin: 0 -1.1rem; }
+details.installning > :not(summary) { margin-left: 0; margin-right: 0; }
+details.installning > summary + * { margin-top: .25rem; }
+details.installning .tabell-wrap, details.installning table { max-width: 100%; }
+
+/* Utfällda rader: luft mellan raden och innehållet */
+:where(details:not(.chatt):not(.installning))[open] > summary { margin-bottom: .6rem; }
+details.annan-provar { margin-top: 1rem; }
+.badge { white-space: nowrap; }
+
+/* Ikonmenyn (Hjälp, Inställningar, Logga ut) står bredvid namnet, även på mobil */
+.nav.ikoner { flex: 0 0 auto; gap: .1rem; flex-wrap: nowrap; }
+.nav.ikoner + .anvandare { margin-left: 0; }
+.topp-inre:has(.nav.ikoner) { gap: 1rem; }
+@media (max-width: 640px) {
+  .nav.ikoner { order: 2; margin-left: auto; flex: 0 0 auto; overflow: visible; }
+  .nav.ikoner .ikonlank { padding: .35rem .4rem; }
+  .topp-inre .anvandare { order: 2; margin-left: 0; }
+  .topp-inre .anvandare { font-size: 0; gap: 0; padding: .2rem; }
 }
-.ikonknapp { justify-content: center; line-height: 1; gap: 0; }
-button .ikon svg { width: 1em; height: 1em; vertical-align: -.12em; }

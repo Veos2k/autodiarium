@@ -28,7 +28,7 @@
 </ol>
 
 <section class="kort nu fas-{{ b.nu }}" id="nu" data-steg="{{ b.nu }}">
-<h2><span class="ikon" aria-hidden="true">👉</span>Nästa steg</h2>
+<h2>Nästa steg</h2>
 {% if b.nu == "klar" %}
 <p>Begäran är klar. Den expedierades {{ b.expedierad_at | datum }}.</p>
 {% elif b.nu == "skicka" %}
@@ -82,7 +82,7 @@ Finns inga handlingar? Skriv det i en kommentar och svara personen med svarsmall
 
 
 <section class="kort" id="begaran-text">
-<h2><span class="ikon" aria-hidden="true">📨</span>Vad begär personen?</h2>
+<h2>Vad begär personen?</h2>
 {% if kalla %}
     {% if kalla.epost %}
     <table class="fakta">
@@ -150,7 +150,7 @@ Finns inga handlingar? Skriv det i en kommentar och svara personen med svarsmall
 {% endif %}
 
 <section class="kort" id="valda">
-<h2><span class="ikon" aria-hidden="true">📎</span>Handlingar i begäran ({{ valda | length }})</h2>
+<h2>Handlingar i begäran ({{ valda | length }})</h2>
 {% if b.kod == "NY" and b.ai_fel %}
 <p class="notis" role="status">AI-stödet kunde inte ta fram förslag den här gången. Sök själv nedan.</p>
 {% elif b.kod == "NY" and not b.ai_forslag_at and ai_aktiv %}
@@ -226,7 +226,7 @@ Finns inga handlingar? Skriv det i en kommentar och svara personen med svarsmall
 
 {% if arenden and b.kod == "NY" %}
 <section class="kort" id="kontroll">
-<h2><span class="ikon" aria-hidden="true">✅</span>Finns allt med?</h2>
+<h2>Finns allt med?</h2>
 <p>De här handlingarna ligger i samma ärende som en handling ovan, men de är inte med i begäran. Kontrollera om de ska vara med.</p>
 {% for a in arenden %}
 <h3><a href="/arenden/{{ a.id }}">{{ a.arende_nr }}</a> {{ a.rubrik }}</h3>
@@ -250,7 +250,7 @@ Finns inga handlingar? Skriv det i en kommentar och svara personen med svarsmall
 
 
 <section class="kort" id="kommentarer">
-<h2><span class="ikon" aria-hidden="true">💬</span>Kommentarer</h2>
+<h2>Kommentarer</h2>
 {% for k in kommentarer %}
 <article class="kommentar">
     <p><strong>{{ k.namn or "Okänd" }}</strong> <small>{{ k.skapad_at | datum }}</small>{% if k.tilldelad_namn %} <span class="badge">Tilldelade {{ k.tilldelad_namn }}</span>{% endif %}</p>
@@ -279,7 +279,7 @@ Finns inga handlingar? Skriv det i en kommentar och svara personen med svarsmall
 
 {% if beslut %}
 <section class="kort" id="beslut">
-<h2><span class="ikon" aria-hidden="true">⚖️</span>Beslut</h2>
+<h2>Beslut</h2>
 <ul class="lista">{% for x in beslut %}<li>{{ x.typ_text }} {{ x.beslutat_at | datum }}{% if x.beslutsfattare == user.id|string %} – <a href="/api/beslut/{{ x.id }}/paket">hämta beslut och handlingar (zip)</a>{% endif %}</li>{% endfor %}</ul>
 {% if b.kod == "EXPEDIERAD" %}
 <p>Expedierad {{ b.expedierad_at | datum }}.</p>

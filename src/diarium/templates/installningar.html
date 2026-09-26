@@ -8,7 +8,7 @@
 {% endif %}
 
 <details class="installning" id="utseende">
-<summary><h2><span class="ikon" aria-hidden="true">🎨</span>Utseende</h2></summary>
+<summary><h2>Utseende</h2></summary>
 <form data-autospara hx-post="/api/installningar/tema" hx-trigger="change" hx-target="#sparat-tema"{% if eget_tema %} data-eget-tema="1"{% endif %}>
     <span id="sparat-tema" class="sparat" role="status" aria-live="polite"></span>
     <p>Välj hur systemet ska se ut för alla användare. Temat byts direkt när du klickar. Alla teman uppfyller WCAG 2.1 AA för kontrast.</p>
@@ -33,7 +33,7 @@
 </details>
 
 <details class="installning">
-<summary><h2><span class="ikon" aria-hidden="true">🏫</span>Huvudman</h2></summary>
+<summary><h2>Huvudman</h2></summary>
 <form data-autospara hx-post="/api/installningar/uppgifter" hx-disabled-elt="button"
       hx-trigger="input delay:800ms, change"
       hx-target="#sparat-huvudman">
@@ -53,7 +53,7 @@
 </details>
 
 <details class="installning">
-<summary><h2><span class="ikon" aria-hidden="true">💰</span>Avgifter för kopior</h2></summary>
+<summary><h2>Avgifter för kopior</h2></summary>
 <form data-autospara hx-post="/api/installningar/uppgifter" hx-disabled-elt="button"
       hx-trigger="input delay:800ms, change"
       hx-target="#sparat-avgifter">
@@ -73,7 +73,7 @@
 
 {% set ROLLNAMN = {"ADMIN": "Registrator (administratör)", "BESLUTSFATTARE": "Beslutsfattare", "REVISOR": "Revisor (läser loggen)"} %}
 <details class="installning">
-<summary><h2><span class="ikon" aria-hidden="true">👥</span>Användare</h2></summary>
+<summary><h2>Användare</h2></summary>
 <p>En användare som slutar eller byter tjänst stängs av. Hen loggas ut direkt. Allt hen har gjort finns kvar i loggen. Ge en ny kod om någon har glömt sin kod eller om någon annan kan känna till den.</p>
 <table id="anvandare" class="staplad">
     <thead><tr><th scope="col">Namn</th><th scope="col">Roll</th><th scope="col">Får besluta</th><th scope="col">Status</th><th scope="col">Senast inloggad</th><th scope="col">Åtgärd</th></tr></thead>
