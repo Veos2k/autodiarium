@@ -201,7 +201,7 @@ _STEG = [
     (r"/", ["Börja överst i Att göra nu. Det som är mest bråttom står först.",
             "Öppna en handling under Att granska. Jämför AI-stödets förslag med filen.",
             "Rätta det som är fel och klicka Spara och godkänn.",
-            "Är du osäker? Fråga AI-handläggaren längst ner till höger."]),
+            "Är du osäker? Klicka Fråga AI längst ner till höger."]),
     (r"/skapa", ["Dra in filerna i rutan, eller klicka och välj filer.",
                  "Välj hur de kom in. Mejl (.eml och .msg) blir E-post av sig själv.",
                  "Klicka Registrera filerna. Filerna sparas som de är.",
@@ -229,7 +229,7 @@ _STEG = [
     (r"/handlingar/\d+", ["Öppna filen och jämför med uppgifterna.",
                            "Ändra direkt i fälten det som är fel: beskrivning, datum, process och taggar.",
                            "Kryssa bara i Dölj i diariet om uppgiften avslöjar något känsligt.",
-                           "Klicka Spara och godkänn. Vill du ha en andra åsikt? Fråga AI-handläggaren om fälten."]),
+                           "Klicka Spara och godkänn. Vill du ha en andra åsikt? Klicka Fråga AI och fråga om fälten."]),
     (r"/installningar", ["Klicka på en rubrik för att öppna den.",
                          "Ändringar sparas direkt. Du ser Sparat kl. … när det är klart.",
                          "Knappar som Lägg till användare gör något nytt och behöver ett klick."]),
@@ -247,7 +247,7 @@ def instruktion(conn, user, sida):
     steg = next((s for monster, s in _STEG if re.fullmatch(monster, vag)), [])
     if re.fullmatch(r"/handlingar/\d+", vag) and (user or {}).get("roll") != "ADMIN":
         steg = ["Öppna filen och läs uppgifterna.", "Registratorn granskar och rättar uppgifterna.",
-                "Har du en fråga om handlingen? Fråga AI-handläggaren eller registratorn."]
+                "Har du en fråga om handlingen? Klicka Fråga AI, eller fråga registratorn."]
     bas = sidtext(conn, user, sida)
     if bas is None and not steg:
         return None

@@ -22,8 +22,7 @@
 {% else %}
 <p>Inget väntar på dig just nu.</p>
 {% endif %}
-<p class="knapprad"><small>Färgerna visar var i arbetet något är. Läs mer i <a href="/sa-arbetar-vi">Så arbetar vi</a>.</small>
-{% if user.roll in ("ADMIN", "BESLUTSFATTARE") %}<a class="knapp sekundar" href="/skapa">Skapa: lägg in nya handlingar</a>{% endif %}</p>
+<p class="knapprad"><small>Färgerna visar var i arbetet något är. Läs mer i <a href="/sa-arbetar-vi">Så arbetar vi</a>.</small></p>
 </section>
 {% if sedan_sist %}
 <section class="kort" id="sedan-sist" aria-labelledby="sedan-sist-rubrik">

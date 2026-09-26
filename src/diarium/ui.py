@@ -198,6 +198,25 @@ BEGARAN_STATUS = {"NY": "Öppen – samlar handlingar och prövar", "BESLUTAD": 
 BEGARAN_STEG = {"NY": 2, "BESLUTAD": 4, "EXPEDIERAD": 5}
 
 
+
+def begaran_nu(conn, user, kod, har_valda, tilldelad_id):
+    """Var en begäran är nu: samla, prova, skicka eller klar. Samma svar på begärans sida och i ärendet."""
+    from .delegation import kan_besluta as _kan_besluta
+    if kod == "EXPEDIERAD":
+        return "klar"
+    if kod == "BESLUTAD":
+        return "skicka"
+    if kod != "NY" or not har_valda:
+        return "samla"
+    far = conn.execute("SELECT far_besluta FROM anvandare WHERE id = ?", (user["id"],)).fetchone()
+    if _kan_besluta(user["roll"], far[0] if far else 0):
+        return "prova"
+    if tilldelad_id:
+        t = conn.execute("SELECT roll, far_besluta FROM anvandare WHERE id = ?", (tilldelad_id,)).fetchone()
+        if t and _kan_besluta(t["roll"], t["far_besluta"]):
+            return "prova"
+    return "samla"
+
 def begaran_rad(b, now):
     """Begäran för listor: svenska texter och hur nära tidsmålet den är."""
     b["kod"] = b["status"]
@@ -673,6 +692,8 @@ def register_ui_routes(app):
             if begaran:
                 begaran = dict(begaran)
                 begaran["kod"] = begaran["status"]
+                begaran["nu"] = begaran_nu(conn, user, begaran["kod"], bool(conn.execute(
+                    "SELECT 1 FROM begaran_handling WHERE begaran_id = ? LIMIT 1", (begaran["id"],)).fetchone()), begaran.get("tilldelad_id"))
                 begaran["status"] = BEGARAN_STATUS.get(begaran["status"], begaran["status"])
                 begaran["kanal"] = KODER.get(begaran["kanal"], begaran["kanal"])
                 begaran["handlingar"] = [dict(x) for x in conn.execute("""
@@ -684,6 +705,7 @@ def register_ui_routes(app):
                 x["typ_text"] = KODER.get(x["typ"], x["typ"])
             # Map codes to Swedish labels
             arende_dict = dict(arende)
+            arende_dict["status_kod"] = arende_dict["status"]
             arende_dict["status"] = KODER.get(arende_dict["status"], arende_dict["status"])
             arende_dict["typ"] = KODER.get(arende_dict["typ"], arende_dict["typ"])
             
@@ -858,27 +880,7 @@ def register_ui_routes(app):
             from .delegation import kan_besluta as _kan_besluta
             far = conn.execute("SELECT far_besluta FROM anvandare WHERE id = ?", (user["id"],)).fetchone()
             kan_besluta_jag = _kan_besluta(user["roll"], far[0] if far else 0)
-            if b["kod"] == "EXPEDIERAD":
-                b["nu"] = "klar"
-            elif b["kod"] == "BESLUTAD":
-                b["nu"] = "skicka"
-            elif b["kod"] == "NY" and not valda:
-                b["nu"] = "samla"
-            elif b["kod"] == "NY":
-                if kan_besluta_jag:
-                    b["nu"] = "prova"
-                elif b.get("tilldelad_id"):
-                    # Kontrollera om tilldelade kan besluta
-                    tilldelad = conn.execute("SELECT roll, far_besluta FROM anvandare WHERE id = ?",
-                                             (b["tilldelad_id"],)).fetchone()
-                    if tilldelad and _kan_besluta(tilldelad["roll"], tilldelad["far_besluta"]):
-                        b["nu"] = "prova"
-                    else:
-                        b["nu"] = "samla"
-                else:
-                    b["nu"] = "samla"
-            else:
-                b["nu"] = "samla"
+            b["nu"] = begaran_nu(conn, user, b["kod"], bool(valda), b.get("tilldelad_id"))
 
             # Beslutsfattare: aktiva användare som får besluta
             beslutsfattare = conn.execute(

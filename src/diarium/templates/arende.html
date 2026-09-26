@@ -1,8 +1,15 @@
 {% extends "base.html" %}
 {% block title %}Ärende {{ arende.arende_nr }} - Diarium{% endblock %}
 {% block heading %}Ärende {{ arende.arende_nr }}{% endblock %}
+{% from "_steg.html" import stegrad %}
 {% block content %}
 <p>{% set tb = tillbaka("/", "Till Idag") %}<a href="{{ tb[0] }}">← {{ tb[1] }}</a></p>
+{% if begaran %}
+{% set a_nu = {"samla": 2, "prova": 3, "skicka": 4, "klar": 5}.get(begaran.nu, 2) %}
+{{ stegrad(["Ta emot", "Samla handlingar", "Pröva och besluta", "Skicka"], a_nu, "Var begäran är i processen") }}
+{% else %}
+{{ stegrad(["Kommer in", "Samla och besluta", "Avsluta ärendet"], 4 if arende.status_kod == "AVSLUTAD" else 2, "Var ärendet är i processen") }}
+{% endif %}
 <h2>{{ arende.rubrik }}</h2>
 <dl class="uppgifter">
     <dt>Typ</dt><dd>{{ arende.typ }}</dd>

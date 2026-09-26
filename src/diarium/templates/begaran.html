@@ -17,15 +17,12 @@
 {% macro markering(t) -%}
 {% for l in t.sekretess_lagrum | fran_json %}<span class="badge badge-varning">{{ l }}</span> {% else %}–{% endfor %}
 {%- endmacro %}
+{% from "_steg.html" import stegrad %}
 {% block content %}
 <p>{% set tb = tillbaka("/begaran", "Alla begäran") %}<a href="{{ tb[0] }}">← {{ tb[1] }}</a></p>
 
 {% set steg_nu = {"samla": 2, "prova": 3, "skicka": 4, "klar": 5}.get(b.nu, b.steg) %}
-<ol class="steg" aria-label="Var begäran är i processen">
-{% for nr, namn in [(1, "Ta emot"), (2, "Samla handlingar"), (3, "Pröva och besluta"), (4, "Skicka")] %}
-    <li class="{% if nr < steg_nu %}klar{% elif nr == steg_nu %}aktiv{% endif %}"{% if nr == steg_nu %} aria-current="step"{% endif %}>{{ namn }}{% if nr < steg_nu %}<span class="visually-hidden"> (klart)</span>{% endif %}</li>
-{% endfor %}
-</ol>
+{{ stegrad(["Ta emot", "Samla handlingar", "Pröva och besluta", "Skicka"], steg_nu, "Var begäran är i processen") }}
 
 <section class="kort nu fas-{{ b.nu }}" id="nu" data-steg="{{ b.nu }}">
 <h2>Nästa steg</h2>

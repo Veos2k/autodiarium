@@ -442,7 +442,7 @@ document.body.addEventListener('htmx:afterRequest', e => {
         const knapp = document.createElement('button');
         knapp.type = 'button';
         knapp.className = 'sekundar datum-kalender';
-        knapp.textContent = '📅';
+        knapp.innerHTML = '<svg class="ikon-svg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17"/><path d="M8 3v4"/><path d="M16 3v4"/></svg>';
         knapp.setAttribute('aria-label', 'Välj datum i kalendern');
         const ram = document.createElement('span');
         ram.className = 'datum-ram';
@@ -511,4 +511,39 @@ document.body.addEventListener('htmx:afterRequest', e => {
     }
     oppnaDetails();
     window.addEventListener("hashchange", oppnaDetails);
+})();
+
+
+// Chatten fälls ut och ihop mjukt. Den som vill ha mindre rörelse får ingen animation.
+(() => {
+    const d = document.getElementById('chatt');
+    if (!d || !d.animate) return;
+    const s = d.querySelector(':scope > summary');
+    const lugn = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let pagar = false;
+    s.addEventListener('click', e => {
+        if (lugn.matches) return;
+        e.preventDefault();
+        if (pagar) return;
+        pagar = true;
+        const oppnas = !d.open;
+        const fore = d.getBoundingClientRect();
+        d.open = !d.open;
+        const efter = d.getBoundingClientRect();
+        if (!oppnas) d.open = true;   // håll panelen öppen tills den har krympt
+        d.classList.add('animerar');
+        const inre = d.querySelector('.chatt-inre');
+        const tid = 280, kurva = 'cubic-bezier(.2,.8,.2,1)';
+        const a = d.animate([
+            { width: fore.width + 'px', height: fore.height + 'px' },
+            { width: efter.width + 'px', height: efter.height + 'px' }
+        ], { duration: tid, easing: kurva });
+        if (inre) inre.animate([{ opacity: oppnas ? 0 : 1 }, { opacity: oppnas ? 1 : 0 }], { duration: tid, easing: 'ease' });
+        a.onfinish = () => {
+            d.classList.remove('animerar');
+            if (!oppnas) d.open = false;
+            pagar = false;
+            if (oppnas) { const t = document.getElementById('chatt-fraga'); if (t) t.focus({ preventScroll: true }); }
+        };
+    });
 })();

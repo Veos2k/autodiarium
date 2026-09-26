@@ -636,3 +636,23 @@ details.annan-provar { margin-top: 1rem; }
   .topp-inre .anvandare { order: 2; margin-left: 0; }
   .topp-inre .anvandare { font-size: 0; gap: 0; padding: .2rem; }
 }
+
+/* Instruktioner: lika bred som korten under */
+details.instruktion { width: auto; max-width: none; }
+
+/* Egna ikoner (linjer i textens färg) */
+.ikon-svg { width: 1.2em; height: 1.2em; flex: none; vertical-align: -.22em; }
+.nav a.ikonlank { display: inline-flex; align-items: center; justify-content: center; padding: .45rem; }
+.nav a.ikonlank .ikon-svg { width: 1.3rem; height: 1.3rem; }
+#chatt-form button[type=submit] { display: inline-flex; align-items: center; gap: .4rem; }
+#chatt-form button[type=submit] .ikon-svg { width: 1.05em; height: 1.05em; }
+.datum-kalender { display: inline-flex; align-items: center; justify-content: center; }
+.datum-kalender .ikon-svg { width: 1.15rem; height: 1.15rem; }
+
+/* Chatten: stängd = en rund knapp. Öppen = en panel där knappen blir panelens överkant. */
+#chatt > summary { display: flex; align-items: center; gap: .5rem; }
+#chatt > summary .ikon-svg { width: 1.25rem; height: 1.25rem; }
+#chatt:not([open]) { background: transparent; border-color: transparent; box-shadow: none; border-radius: 999px; }
+#chatt[open] > summary { border-radius: calc(var(--radie) - 1px) calc(var(--radie) - 1px) 0 0; box-shadow: none; }
+#chatt.animerar { overflow: hidden; }
+#chatt.animerar > summary { white-space: nowrap; }

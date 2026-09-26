@@ -134,7 +134,7 @@ I menyn finns **Lagwiki**. Där finns korta förklaringar av de lagar vi arbetar
 
 ![Wikisidan om sekretess i skolan, med förklaring av 23 kap. 2 § OSL](/static/hjalp/wiki_sida.png)
 
-Nere till höger finns **Fråga AI-handläggaren**. Där kan du ställa frågor om reglerna och om hur Diariet fungerar. AI:n kan också söka bland diariets uppgifter, till exempel diarienummer och beskrivning, men inte i filerna. När du har en handling öppen ser AI:n alla uppgifter på handlingen, också taggar och kanal, och texten i filen. En mycket lång fil blir avkortad. Då kan den ge synpunkter på uppgifterna innan du godkänner dem. AI:n läser sidan på nytt vid varje fråga. Den kan också läsa andra handlingar, ärenden och begäran för att svara, utan att öppna dem för dig. Revisorn får inte texten ur filen.
+Nere till höger finns **Fråga AI**. Där kan du ställa frågor om reglerna och om hur Diariet fungerar. AI:n kan också söka bland diariets uppgifter, till exempel diarienummer och beskrivning, men inte i filerna. När du har en handling öppen ser AI:n alla uppgifter på handlingen, också taggar och kanal, och texten i filen. En mycket lång fil blir avkortad. Då kan den ge synpunkter på uppgifterna innan du godkänner dem. AI:n läser sidan på nytt vid varje fråga. Den kan också läsa andra handlingar, ärenden och begäran för att svara, utan att öppna dem för dig. Revisorn får inte texten ur filen.
 
 ![Hjälpchatten med en fråga och ett svar med länk till lagwikin](/static/hjalp/chatt.png)
 
@@ -143,7 +143,7 @@ Tänk på det här:
 - AI:n kan bara läsa. Den kan inte ändra något, och den fattar inga beslut.
 - Skriv inga namn eller personnummer i frågan.
 - Frågan och svaret sparas inte på servern, bara i din webbläsare tills du loggar ut. Alla flikar visar samma samtal. Loggen visar bara att du har använt chatten.
-- AI-handläggaren minns inget från tidigare inloggningar. Det som ska sparas skriver du i diariet, till exempel som en kommentar på en begäran.
-- AI-handläggaren kan göra upp till 40 uppslag för en fråga. En svår fråga kan därför ta en stund.
+- AI:n minns inget från tidigare inloggningar. Det som ska sparas skriver du i diariet, till exempel som en kommentar på en begäran.
+- AI:n kan göra upp till 40 uppslag för en fråga. En svår fråga kan därför ta en stund.
 - AI:n hjälper aldrig till att ta reda på vem som har begärt en handling eller vem som har lämnat uppgifter till medier.
 - Om AI:n inte svarar, läs i lagwikin eller i hjälpen.
