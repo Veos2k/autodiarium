@@ -19,8 +19,8 @@ ANVANDARE = [  # (namn, roll, kod, delegation_ref)
 HANDLINGAR = [
     ("Karin Svensson <karin.s@example.se>", "Anmälan om kränkande behandling",
      "Hej rektor. Min dotter i åk 4B har blivit knuffad och kallad fula saker på rasterna i tre veckor. Jag vill anmäla det som kränkande behandling.",
-     "3.2", "Anmälan – kränkande behandling – åk 4B", ["OSL 23:2 st.2"], ["avsandare"],
-     ["anmalan", "krankande-behandling", "larm-krankning", "vardnadshavare", "grundskola-4-6", "via-e-post"]),
+     "3.3", "Anmälan – kränkande behandling – åk 4B", ["OSL 23:2 st.2"], ["avsandare"],
+     ["e-postmeddelande", "anmalan", "krankande-behandling", "larm-krankning", "vardnadshavare", "grundskola-4-6", "via-e-post"]),
     ("Skolinspektionen <registrator@skolinspektionen.example>", "Begäran om yttrande, dnr 2027:1234",
      "Skolinspektionen har tagit emot ett klagomål och begär att huvudmannen yttrar sig senast 2027-03-15.",
      "3.2", "Begäran om yttrande – klagomål – grundskola", [], [],
@@ -68,10 +68,10 @@ HANDLINGAR = [
 ]
 
 PDFER = [
-    ("Protokoll styrelsemöte 2027-01-20", "Protokoll – styrelsemöte januari", "3.4",
+    ("Protokoll styrelsemöte 2027-01-20", "Protokoll – styrelsemöte januari", "9.9",
      ["protokoll", "styrelsen", "styrelse-och-ledning"]),
     ("Utredning kränkande behandling åk 4B. Elevens namn: Elsa Svensson. Den andra eleven: Noah Berg. Åtgärder: samtal, rastvakt.",
-     "Utredning – kränkande behandling – åk 4B", "3.2", ["utredning", "krankande-behandling", "grundskola-4-6"]),
+     "Utredning – kränkande behandling – åk 4B", "3.3", ["utredning", "krankande-behandling", "grundskola-4-6"]),
     ("Kvalitetsrapport 2026. Måluppfyllelse, trygghet och studiero.", "Kvalitetsrapport 2026", "3.1",
      ["kvalitet-och-uppfoljning", "rapport"]),
 ]
@@ -138,7 +138,8 @@ def seed(katalog):
         hid = ingest(conn, store, _eml(i, fran, amne, text), f"mejl_{i}.eml", "application/eml")
         s.klassa(conn, hid, "inkommen_handling", "ALLMAN", proc, "INKOMMEN", "", fran,
                  "arkiv@skolan.example", beskr, lagrum, falt, _motivering(lagrum, falt), aktor=("AI", None))
-        s.tagg_satt(conn, hid, taggar)
+        # Ett mejl får alltid dokumenttypen e-postmeddelande, och dessutom vad det är (anmälan, faktura ...).
+        s.tagg_satt(conn, hid, list(dict.fromkeys(["e-postmeddelande", *taggar])))
         ids.append(hid)
     for i, (text, beskr, proc, taggar) in enumerate(PDFER):
         hid = ingest(conn, store, _pdf(text), f"dokument_{i}.pdf", "application/pdf")
@@ -160,6 +161,7 @@ def seed(katalog):
     s.klassa(conn, gdpr_mejl, "inkommen_handling", "ALLMAN", "9.9", "INKOMMEN", "", "Anders Berg <anders.berg@example.se>",
              "arkiv@skolan.example", "Begäran om registerutdrag enligt GDPR", [], [], "Begäran om registerutdrag.",
              aktor=("AI", None))
+    s.tagg_satt(conn, gdpr_mejl, ["e-postmeddelande", "dataskydd", "frist", "via-e-post"])
     s.begaran_skapa(conn, kalla_handling_id=gdpr_mejl, text="Jag vill ha ett registerutdrag med alla uppgifter ni har om mig.",
                     kanal="MEJL", typ="GDPR")
     # AI:ns prövningsförslag: journalistens begäran (protokoll + kvalitetsrapport) och
@@ -184,7 +186,7 @@ def seed(katalog):
              "behandling. Därför markeras brevet med OSL 23:2 st.2. Förälderns namn tillsammans med beskrivningen visar "
              "vilket barn det gäller, så avsändaren döljs i diariet. Beskrivningen är neutral och kan synas.",
              aktor=("AI", None))
-    s.tagg_satt(conn, karin, ["begaran-om-allman-handling", "vardnadshavare", "svar-kravs", "via-e-post"])
+    s.tagg_satt(conn, karin, ["e-postmeddelande", "begaran-om-allman-handling", "vardnadshavare", "svar-kravs", "via-e-post"])
     b3, _ = s.begaran_skapa(conn, kalla_handling_id=karin, text="Begär att få ta del av utredningen om min dotter.", kanal="MEJL",
                             typ="TF", aktor=("AI", None))
     s.begaran_foresla(conn, b3, [
@@ -205,7 +207,7 @@ def seed(katalog):
     s.tagg_foresla(conn, "Simundervisning", "amne", "Flera handlingar om simskola saknar ämnestagg.")
     s.tagg_foresla(conn, "Läxhjälp", "amne", "Återkommande frågor om läxhjälp.")
     # Ärenden: anmälan + utredning, och frånvaron (för rättelseflödet på ärendesidan).
-    a1 = s.arende_skapa(conn, "Kränkande behandling – åk 4B", process_kod="3.2")
+    a1 = s.arende_skapa(conn, "Kränkande behandling – åk 4B", process_kod="3.3")
     for hid in (ids[0], ids[13]):
         s.handling_koppla(conn, hid, a1)
     a2 = s.arende_skapa(conn, "Frånvaro – åk 8", process_kod="3.1")

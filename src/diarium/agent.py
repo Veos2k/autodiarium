@@ -31,7 +31,7 @@ Du är en AI-agent som klassar inkommande handlingar i ett svenskt diarium.
 ## Informationshanteringsplan
 {ihp_text}
 
-## Taggar (välj 1–6 slugs: dokumenttyp, ämne, verksamhet, gärna kanal)
+## Taggar (välj 1–8 slugs: dokumenttyp, ämne, verksamhet, gärna kanal. Ett mejl får alltid e-postmeddelande.)
 {tagg_text}
 
 ## Svarsformat
@@ -39,7 +39,7 @@ Returnera JSON med: avsikt, allman_status, process_kod, riktning, datum,
 avsandare, mottagare, beskrivning, sekretess_lagrum, sekretess_falt, larm.
 
 larm är null eller en av: krankning, hot, vald, oro, skyddad_identitet.
-taggar: 1–6 slugs ur listan Taggar ovan. Aldrig namn eller känsliga ord."""
+taggar: 1–8 slugs ur listan Taggar ovan. Aldrig namn eller känsliga ord."""
 
 
 def get_mcp_token():
@@ -70,7 +70,7 @@ def klassa_schema(lagrum, processer, taggar=()):
             "sekretess_falt": {"type": "array", "items": s("avsandare", "mottagare", "beskrivning")},
             "motivering": {"type": "string"},
             "larm": {"anyOf": [s("krankning", "hot", "vald", "oro", "skyddad_identitet"), {"type": "null"}]},
-            "taggar": {"type": "array", "items": s(*taggar), "maxItems": 6} if taggar else {"type": "array", "maxItems": 0},
+            "taggar": {"type": "array", "items": s(*taggar), "maxItems": 8} if taggar else {"type": "array", "maxItems": 0},
         },
         "required": ["avsikt", "allman_status", "process_kod", "riktning", "datum", "avsandare",
                      "mottagare", "beskrivning", "sekretess_lagrum", "sekretess_falt", "motivering", "larm", "taggar"],
@@ -483,7 +483,8 @@ async def process_inkorg_once(token, llm_func=None):
             if isinstance(tagg_rader, dict):
                 tagg_rader = tagg_rader.get("result", [])
             slugs = [t["slug"] for t in tagg_rader if t.get("slug")]
-            tagg_text = "\n".join(f"- {t['slug']}: {t['namn']} ({t['facett']})" for t in tagg_rader)
+            tagg_text = "\n".join(f"- {t['slug']}: {t['namn']} ({t['facett']})" + (f" – {t['beskrivning']}" if t.get("beskrivning") else "")
+                                  for t in tagg_rader)
 
             if llm_func is ask_llm:
                 import functools

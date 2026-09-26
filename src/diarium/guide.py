@@ -196,6 +196,66 @@ def sidtext(conn, user, sida):
     return {"fas": fas, "fas_namn": FASER[fas], "text": text}
 
 
+# Instruktioner: stegen som visas under "Instruktioner" överst på sidan, efter sidans text (sidtext).
+_STEG = [
+    (r"/", ["Börja överst i Att göra nu. Det som är mest bråttom står först.",
+            "Öppna en handling under Att granska. Jämför AI-stödets förslag med filen.",
+            "Rätta det som är fel och klicka Spara och godkänn.",
+            "Är du osäker? Fråga AI-handläggaren längst ner till höger."]),
+    (r"/skapa", ["Dra in filerna i rutan, eller klicka och välj filer.",
+                 "Välj hur de kom in. Mejl (.eml och .msg) blir E-post av sig själv.",
+                 "Klicka Registrera filerna. Filerna sparas som de är.",
+                 "Kontrollera det som kom in och lägg handlingarna i ett ärende, eller låt dem vänta på Idag.",
+                 "Ett samtal eller ett möte skriver du som en tjänsteanteckning längre ner på sidan."]),
+    (r"/sok", ["Skriv ett ord eller en fras och klicka Sök.",
+               "Begränsa med filtren, till exempel datum, process eller tagg.",
+               "Klicka på en rubrik i tabellen för att sortera.",
+               "Klicka på en rad för att öppna handlingen."]),
+    (r"/begaran", ["Kom begäran per telefon, besök eller brev? Klicka Registrera en ny begäran.",
+                   "Kom den med e-post? Öppna mejlet i diariet och välj Starta begäran där.",
+                   "Klicka på en begäran för att samla handlingarna.",
+                   "Fråga aldrig vem personen är eller varför hen vill ha handlingarna."]),
+    (r"/begaran/\d+", ["Sök fram handlingarna som begärs och klicka Lägg till på varje.",
+                        "När listan är klar: klicka Listan är klar – pröva nu.",
+                        "Vill du att någon annan prövar? Välj personen under Vill du att någon annan prövar.",
+                        "När beslutet är fattat: skicka handlingarna och klicka Markera som expedierad."]),
+    (r"/beslut", ["Gå igenom varje handling: lämna ut, maska eller avslå.",
+                  "Kryssa i att du har sökt i andra system och prövat sekretessen.",
+                  "Bekräfta med din inloggningskod. Beslutet blir en PDF.",
+                  "Du beslutar, inte AI-stödet."]),
+    (r"/arenden/\d+", ["Här ser du ärendets handlingar och beslut i ordning.",
+                        "Lägg till fler handlingar från Skapa eller från handlingens sida.",
+                        "Avsluta ärendet när saken är klar."]),
+    (r"/handlingar/\d+", ["Öppna filen och jämför med uppgifterna.",
+                           "Ändra direkt i fälten det som är fel: beskrivning, datum, process och taggar.",
+                           "Kryssa bara i Dölj i diariet om uppgiften avslöjar något känsligt.",
+                           "Klicka Spara och godkänn. Vill du ha en andra åsikt? Fråga AI-handläggaren om fälten."]),
+    (r"/installningar", ["Klicka på en rubrik för att öppna den.",
+                         "Ändringar sparas direkt. Du ser Sparat kl. … när det är klart.",
+                         "Knappar som Lägg till användare gör något nytt och behöver ett klick."]),
+    (r"/mitt-konto", ["Klicka på en rubrik för att öppna den.",
+                      "Tema och datumformat sparas direkt när du väljer.",
+                      "Byt din inloggningskod om någon annan kan ha sett den."]),
+    (r"/wiki.*", ["Sök på ett ord eller ett lagrum, till exempel 23 kap. 2 §.",
+                  "Varje sida har en länk till lagtexten. Sidorna är inte juridisk rådgivning."]),
+]
+
+
+def instruktion(conn, user, sida):
+    """Sidans instruktion: {fas, fas_namn, text, steg}. Samma text som Hjälp med den här sidan, plus stegen."""
+    vag = (sida or "/").split("?")[0].split("#")[0] or "/"
+    steg = next((s for monster, s in _STEG if re.fullmatch(monster, vag)), [])
+    if re.fullmatch(r"/handlingar/\d+", vag) and (user or {}).get("roll") != "ADMIN":
+        steg = ["Öppna filen och läs uppgifterna.", "Registratorn granskar och rättar uppgifterna.",
+                "Har du en fråga om handlingen? Fråga AI-handläggaren eller registratorn."]
+    bas = sidtext(conn, user, sida)
+    if bas is None and not steg:
+        return None
+    ut = dict(bas or {"fas": None, "fas_namn": "", "text": ""})
+    ut["steg"] = steg
+    return ut
+
+
 # Sidan Så arbetar vi: de tre flödena. Samma faser som ovan.
 FLODEN = [
     {"id": "handling", "rubrik": "En handling kommer in",

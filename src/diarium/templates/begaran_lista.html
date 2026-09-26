@@ -57,9 +57,9 @@
 </details>
 {% endif %}
 
-<h2>Pågående ({{ oppna | length }})</h2>
+<h2><span class="ikon" aria-hidden="true">⏳</span>Pågående ({{ oppna | length }})</h2>
 {% if oppna %}{{ tabell(oppna, "begaran-oppna", "Pågående begäran") }}{% else %}<p>Inga pågående begäran.</p>{% endif %}
 
-<h2>Klara</h2>
+<h2><span class="ikon" aria-hidden="true">✅</span>Klara</h2>
 {% if klara %}{{ tabell(klara, "begaran-klara", "Klara begäran") }}{% else %}<p>Inga klara begäran ännu.</p>{% endif %}
 {% endblock %}

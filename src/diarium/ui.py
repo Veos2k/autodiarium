@@ -290,8 +290,28 @@ def render_template(name, context):
             kod = params.get("klart", [""])[0]
             ctx["klart_text"] = KLART.get(kod)
     ctx.setdefault("tillbaka", _tillbaka)
+    if "instruktion" not in ctx:
+        ctx["instruktion"] = _instruktion(ctx.get("user"))
     template = jinja_env.get_template(name)
     return template.render(**ctx)
+
+
+def _instruktion(user):
+    """Instruktionen överst på sidan (guide.instruktion) för inloggade. Fel här får aldrig stoppa sidan."""
+    scope = _request_var.get()
+    if not user or scope is None or scope.get("method", "GET") != "GET":
+        return None
+    from .guide import instruktion
+    sida = scope.get("path", "/") + ("?" + scope["query_string"].decode() if scope.get("query_string") else "")
+    try:
+        from .api import get_db
+        conn = get_db()
+        try:
+            return instruktion(conn, user, sida)
+        finally:
+            conn.close()
+    except Exception:
+        return None
 
 
 _TILLBAKA = [(r"/", "Till Idag"), (r"/begaran", "Alla begäran"), (r"/begaran/\d+", "Till begäran"),
@@ -1185,6 +1205,11 @@ def register_ui_routes(app):
             handling["process_namn"] = IHP.get(handling["process_kod"] or "", {}).get("namn", "")
             handling["kanal_kod"] = handling["kanal"]
             handling["kanal"] = KODER.get(handling["kanal"], handling["kanal"])
+            # Sparat men inte godkänt: vilka människor har ändrat uppgifterna? (Visas i märket överst.)
+            handling["andrad_av"] = [r[0] for r in conn.execute(
+                "SELECT DISTINCT a.namn FROM audit_logg l JOIN anvandare a ON CAST(a.id AS TEXT) = l.aktor_id "
+                "WHERE l.tabell = 'handling' AND l.rad_id = ? AND l.aktor_typ = 'ANVANDARE' AND l.atgard = 'UPDATE' "
+                "AND l.efter NOT LIKE '%granskad_av%' ORDER BY a.namn", (str(id),))]
 
             # Get tags
             tags = conn.execute("""
@@ -1463,7 +1488,7 @@ def register_ui_routes(app):
             # Fasfärgerna i ljusare toner, så att texten syns på mörk bakgrund (WCAG 1.4.3).
             css += "--fas-in:#93c5fd;--fas-samla:#c4b5fd;--fas-prova:#fcd34d;--fas-skicka:#86efac;--fas-klar:#cbd5e1;\n"
         if tema.get("bild"):
-            css += f"--bild:url(/static/teman/{tema['bild']});\n"
+            css += f"--bild:url(/static/teman/{tema['bild']}?v=2);\n"
         else:
             css += "--bild:none;\n"
         css += "--font:" + tema['font'] + ";\n"

@@ -74,13 +74,45 @@ LAGRUM = {
 
 # Informationshanteringsplan: processer med bevarandetider (år)
 IHP = {
-    "3.1": {"namn": "Undervisning", "hantering": "REGISTRERAS", "bevarandetid_ar": 7},
-    "3.2": {"namn": "Växande och lärande", "hantering": "REGISTRERAS", "bevarandetid_ar": 7},
-    "3.3": {"namn": "Elevhälsa", "hantering": "REGISTRERAS", "bevarandetid_ar": 10},
-    "3.4": {"namn": "Personal", "hantering": "REGISTRERAS", "bevarandetid_ar": 7},
-    "3.5": {"namn": "Ekonomi", "hantering": "REGISTRERAS", "bevarandetid_ar": 10},
-    "9.9": {"namn": "Övrigt", "hantering": "ORDNAS", "bevarandetid_ar": 7},
+    "3.1": {"namn": "Undervisning", "hantering": "REGISTRERAS", "bevarandetid_ar": 7,
+            "beskrivning": "Undervisningen och elevernas studier: kursplaner, betyg och bedömning, prov, närvaro och "
+                           "frånvaro, läromedel i undervisningen, kvalitetsarbete om undervisningen.",
+            "exempel": ["frånvaroanmälan", "information om nya kursplaner", "kvalitetsrapport", "betygsfrågor"]},
+    "3.2": {"namn": "Växande och lärande", "hantering": "REGISTRERAS", "bevarandetid_ar": 7,
+            "beskrivning": "Barnens och elevernas vardag och miljö utanför lektionerna: förskola, fritidshem, raster, "
+                           "utflykter, tillbud och olyckor, klagomål på verksamheten och tillsyn av den.",
+            "exempel": ["tillbudsrapport från förskolegården", "klagomål som Skolinspektionen vill ha yttrande om",
+                        "information om fritidshemmet"]},
+    "3.3": {"namn": "Elevhälsa", "hantering": "REGISTRERAS", "bevarandetid_ar": 10,
+            "beskrivning": "Skydd och stöd för en enskild elev: kränkande behandling och trakasserier (6 kap. skollagen), "
+                           "elevhälsans insatser och journaler, remisser, särskilt stöd och åtgärdsprogram, oro för "
+                           "ett barn och kontakter med socialtjänsten om en elev.",
+            "exempel": ["anmälan om kränkande behandling", "utredning om kränkande behandling", "remiss till BUP",
+                        "begäran om uppgifter från socialtjänsten om en elev", "åtgärdsprogram"]},
+    "3.4": {"namn": "Personal", "hantering": "REGISTRERAS", "bevarandetid_ar": 7,
+            "beskrivning": "Anställda: rekrytering, anställning, lön, sjukfrånvaro och rehabilitering, arbetsmiljö för "
+                           "personalen och förhandlingar med facket (MBL).",
+            "exempel": ["begäran om MBL-förhandling", "ansökan till en tjänst", "anställningsavtal"]},
+    "3.5": {"namn": "Ekonomi", "hantering": "REGISTRERAS", "bevarandetid_ar": 10,
+            "beskrivning": "Pengar och avtal: fakturor, avtal med leverantörer, inköp och upphandling, budget, "
+                           "bokföring och skolpeng.",
+            "exempel": ["faktura för läromedel", "avtal med hyresvärd", "offert"]},
+    "9.9": {"namn": "Övrigt", "hantering": "ORDNAS", "bevarandetid_ar": 7,
+            "beskrivning": "Det som inte hör till någon annan process: ledning och styrelse, lokaler och fastighet, "
+                           "skolskjuts, begäran om allmän handling eller registerutdrag, information för kännedom.",
+            "exempel": ["styrelseprotokoll", "information om service i lokalerna", "klagomål på skolskjutsen",
+                        "begäran om allmän handling", "begäran om registerutdrag enligt GDPR"]},
 }
+
+# Så väljer AI:n och chatten process. Visas för AI-agenten (manual://ihp) och i chatten.
+PROCESS_REGLER = [
+    "Välj processen efter vad handlingen handlar om, inte efter vem som skickade den eller hur den kom in.",
+    "Kränkande behandling, trakasserier och oro för en enskild elev hör alltid till 3.3 Elevhälsa, "
+    "också anmälan, utredning och åtgärder.",
+    "En begäran om allmän handling hör till 9.9 Övrigt. Den begärda handlingen behåller sin egen process.",
+    "Passar två processer: välj den med längst bevarandetid, eller den som skyddar eleven bäst.",
+    "Bevarandetiderna följer er informationshanteringsplan. Justera dem där.",
+]
 
 # Mallar (manual://mallar)
 MALLAR = {

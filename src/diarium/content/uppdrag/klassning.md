@@ -27,6 +27,12 @@ Vid varje inkommande handling via e-post, brev, skanning eller uppladdning i UI.
   - en anställds sjukskrivning, rehabilitering, omplacering eller pensionering: `OSL 39:2`
   - skyddad adress eller hot mot en person: `OSL 21:3`
 - Koppla till ärende (befintligt, nytt eller samlingsärende)
+- Process: processerna finns i informationshanteringsplanen (`manual://ihp`), med en beskrivning och exempel för varje process.
+  - Välj processen efter vad handlingen handlar om, inte efter vem som skickade den eller hur den kom in.
+  - Kränkande behandling, trakasserier och oro för en enskild elev hör alltid till 3.3 Elevhälsa, också anmälan, utredning och åtgärder.
+  - En begäran om allmän handling hör till 9.9 Övrigt. Den begärda handlingen behåller sin egen process.
+  - Passar två processer: välj den med längst bevarandetid, eller den som skyddar eleven bäst.
+  - Skriv i `motivering` en mening om varför du valde processen.
 
 ## Specialfall
 - Larmkriterier (hot, våld, kränkande behandling, oro för barn): notifiera rektor direkt, aldrig detaljer i beskrivning
@@ -47,6 +53,9 @@ Beskrivningen skrivs efter ett mönster. Sök med `mall_sok(kategori="beskrivnin
 ## Taggar
 Använd bara godkända taggar och ange slug, till exempel `tagg_satt(handling_id, ["begaran-om-allman-handling"])`.
 Välj minst en tagg för dokumenttyp, ämne och verksamhet. Finns ingen passande tagg: föreslå en med `tagg_foresla`.
+- Dokumenttyp: välj både formen och vad handlingen är. Ett mejl får alltid `e-postmeddelande`, och dessutom till exempel `anmalan`, `faktura` eller `begaran-om-allman-handling`. Ett brev på papper får `brev`. En ifylld blankett får `blankett`.
+- Kanal: ett mejl får också `via-e-post`. Kanalen säger hur handlingen kom in, dokumenttypen säger vad den är.
+- Larm: sätt en larmtagg bara när larmkriteriet är uppfyllt, till exempel `larm-krankning` när en elev kan ha blivit kränkt.
 - facett `dokumenttyp`: hämta med `tagg_lista(facett="dokumenttyp")`
 - facett `amne`: hämta med `tagg_lista(facett="amne")`
 - facett `verksamhet`: hämta med `tagg_lista(facett="verksamhet")`
@@ -63,6 +72,9 @@ Välj minst en tagg för dokumenttyp, ämne och verksamhet. Finns ingen passande
 - **Fel:** Sekretessmarkering utan lagrum
 - **Rätt:** Förälder begär utredningen om sitt barn: `sekretess_falt: ["avsandare"]`, beskrivningen "Begäran om allmän handling – utredning kränkande behandling" syns
 - **Fel:** Samma begäran med `sekretess_falt: ["avsandare", "beskrivning"]` fast beskrivningen är neutral
+- **Rätt:** Mejl med en anmälan om kränkande behandling: process `3.3`, taggar `e-postmeddelande`, `anmalan`, `krankande-behandling`, `larm-krankning`, `vardnadshavare`, `via-e-post`
+- **Fel:** Samma mejl med process `3.2` och bara `anmalan` som dokumenttyp
+- **Rätt:** Faktura som kom med e-post: process `3.5`, taggar `e-postmeddelande`, `faktura`, `leverantor`, `via-e-post`
 - **Rätt:** "Svar till begäran 1234"
 - **Fel:** "Svar till Anna" (namn i beskrivning)
 - **Rätt:** "Protokoll styrelse 2025-03-15"

@@ -151,6 +151,6 @@ def test_tema_css_har_bilden(env):
     """Bildtemat ger --bild med temats egen SVG. Färgteman ger --bild:none."""
     client, _ = env
     t = css(client, "/tema.css?tema=norrsken").replace(" ", "")
-    assert "--bild:url(/static/teman/norrsken.svg)" in t
+    assert "--bild:url(/static/teman/norrsken.svg?v=2)" in t  # ?v= tvingar webbläsaren att hämta nya bilder
     assert client.get("/static/teman/norrsken.svg").status_code == 200
     assert "--bild:none" in css(client, "/tema.css?tema=papper").replace(" ", "")

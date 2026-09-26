@@ -3,8 +3,8 @@
 {% block heading %}Mitt konto{% endblock %}
 {% block content %}
 
-<section class="kort">
-<h2>Utseende</h2>
+<details class="installning" id="utseende">
+<summary><h2><span class="ikon" aria-hidden="true">🎨</span>Utseende</h2></summary>
 <p>Välj hur diariet ska se ut för dig. Valet sparas på ditt konto.</p>
 <form data-autospara hx-post="/api/konto/tema" data-kraver-inmatning hx-trigger="change" hx-target="#sparat-konto-tema">
     <span id="sparat-konto-tema" class="sparat" role="status" aria-live="polite"></span>
@@ -19,7 +19,7 @@
         {% if valt_tema == tema.id %}checked{% endif %}>
         <strong>{{ tema.namn }}</strong>
         <p>{{ tema.beskrivning }}</p>
-        <div class="temaprov{% if tema.bild %} med-bild{% endif %}"{% if tema.bild %} style="background-color:{{ tema.farger.bg }};background-image:url(/static/teman/{{ tema.bild }})"{% endif %}>
+        <div class="temaprov{% if tema.bild %} med-bild{% endif %}"{% if tema.bild %} style="background-color:{{ tema.farger.bg }};background-image:url(/static/teman/{{ tema.bild }}?v=2)"{% endif %}>
             <span style="background:{{ tema.farger.bg }}"></span>
             <span style="background:{{ tema.farger.surface }}"></span>
             <span style="background:{{ tema.farger.surface_2 }}"></span>
@@ -30,10 +30,10 @@
     {% endfor %}
     </div>
 </form>
-</section>
+</details>
 
-<section class="kort">
-<h2>Datum</h2>
+<details class="installning" id="datum">
+<summary><h2><span class="ikon" aria-hidden="true">📅</span>Datum</h2></summary>
 <p>Välj hur datum visas och skrivs. Automatiskt följer språket och landet i din webbläsare.</p>
 <form data-autospara hx-post="/api/konto/datumformat" data-kraver-inmatning hx-trigger="change" hx-target="#sparat-konto-datum">
     <span id="sparat-konto-datum" class="sparat" role="status" aria-live="polite"></span>
@@ -58,14 +58,14 @@
         <strong>09/25/2026 (USA)</strong>
     </label>
 </form>
-</section>
+</details>
 
-<section class="kort">
-<h2>Inloggningar</h2>
+<details class="installning" id="inloggningar">
+<summary><h2><span class="ikon" aria-hidden="true">🔐</span>Inloggningar</h2></summary>
 <p>Har du loggat in på en annan dator och glömt att logga ut? Då kan du logga ut överallt.</p>
 <form hx-post="/api/konto/loggut-overallt">
     <button type="submit">Logga ut på alla enheter</button>
 </form>
-</section>
+</details>
 
 {% endblock %}

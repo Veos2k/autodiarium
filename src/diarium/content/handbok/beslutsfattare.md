@@ -79,7 +79,7 @@ I menyn finns **Lagwiki**. Där finns korta förklaringar av de lagar vi arbetar
 
 ![Wikisidan om sekretess i skolan, med förklaring av 23 kap. 2 § OSL](/static/hjalp/wiki_sida.png)
 
-Nere till höger finns **Fråga AI-handläggaren**. Där kan du ställa frågor om reglerna och om hur Diariet fungerar. AI:n kan också söka bland diariets uppgifter, till exempel diarienummer och beskrivning, men inte i filerna.
+Nere till höger finns **Fråga AI-handläggaren**. Där kan du ställa frågor om reglerna och om hur Diariet fungerar. AI:n kan också söka bland diariets uppgifter, till exempel diarienummer och beskrivning, men inte i filerna. När du har en handling öppen ser AI:n alla uppgifter på handlingen, också taggar och kanal, och början av texten i filen (högst 3000 tecken). Då kan den ge synpunkter på uppgifterna innan du godkänner dem. Revisorn får inte texten ur filen.
 
 ![Hjälpchatten med en fråga och ett svar med länk till lagwikin](/static/hjalp/chatt.png)
 
