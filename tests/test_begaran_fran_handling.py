@@ -36,6 +36,22 @@ def test_ai_begaran_far_mejlets_uppgifter(tmp_path):
     assert b["sokande_kontakt"] == "lisa.holm@example.se" and b["sokande"] == "Lisa Holm"
     assert b["onskad_form"] == "EPOST"
     assert datetime.fromisoformat(b["tidsmal_at"]) < nu, "mejlet kom för två dagar sedan, så svaret är redan sent"
+    assert b["tilldelad_id"] is None, "ingen registrator finns, så ingen blir ansvarig"
+
+
+def test_ai_begaran_far_ensam_registrator_som_ansvarig(tmp_path):
+    import seed_demo
+    from diarium.db import connect
+    from diarium.service import begaran_skapa
+    c = connect(seed_demo.seed(str(tmp_path / "demo")))
+    c.row_factory = sqlite3.Row
+    rita = c.execute("SELECT id FROM anvandare WHERE roll = 'ADMIN'").fetchone()[0]
+    hid = c.execute("SELECT MAX(id) FROM handling").fetchone()[0]
+    bid, _ = begaran_skapa(c, kalla_handling_id=hid, text="Begäran", kanal="AUTO", typ="TF", aktor=("AI", "AI"))
+    assert c.execute("SELECT tilldelad_id FROM begaran WHERE id = ?", (bid,)).fetchone()[0] == rita
+    # En människa som registrerar väljer själv.
+    bid, _ = begaran_skapa(c, text="Begäran per telefon", kanal="TELEFON", typ="TF", aktor=("ANVANDARE", "2"))
+    assert c.execute("SELECT tilldelad_id FROM begaran WHERE id = ?", (bid,)).fetchone()[0] is None
 
 
 def test_idag_visar_gdpr(tmp_path):
@@ -47,3 +63,19 @@ def test_idag_visar_gdpr(tmp_path):
     rita = dict(c.execute("SELECT * FROM anvandare WHERE roll = 'ADMIN'").fetchone())
     texter = [p["text"] for p in att_gora(c, rita)]
     assert any("2026-0002 (GDPR)" in t for t in texter), texter
+
+
+def test_ansvarig_utan_ratt_att_besluta_ser_begaran(tmp_path):
+    """Rita lämnar över en begäran till Eva, som inte har rätt att besluta. Eva ska ändå se den på Idag."""
+    import seed_demo
+    from diarium.db import connect
+    from diarium.guide import att_gora
+    c = connect(seed_demo.seed(str(tmp_path / "demo")))
+    c.row_factory = sqlite3.Row
+    c.execute("INSERT INTO anvandare (namn, roll, token_hash, far_besluta) VALUES ('Eva Rektor', 'BESLUTSFATTARE', 'x', 0)")
+    eva = dict(c.execute("SELECT * FROM anvandare WHERE namn = 'Eva Rektor'").fetchone())
+    bid = c.execute("SELECT MIN(b.id) FROM begaran b WHERE b.status = 'NY' AND EXISTS "
+                    "(SELECT 1 FROM begaran_handling bh WHERE bh.begaran_id = b.id)").fetchone()[0]
+    c.execute("UPDATE begaran SET tilldelad_id = ? WHERE id = ?", (eva["id"], bid))
+    punkter = att_gora(c, eva)
+    assert any(p["url"].startswith(f"/begaran/{bid}") and "inte rätt att besluta" in p["text"] for p in punkter), punkter

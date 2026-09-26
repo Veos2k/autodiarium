@@ -23,6 +23,7 @@
 <section class="kort" id="avsluta">
 <h3>Ärendet är avslutat</h3>
 <p>Ärendet avslutades {{ arende.avslutad_at | datum }}. Det går inte att lägga till fler handlingar i det.</p>
+{% if arende.avslut_anteckning %}<p>Anteckning: {{ arende.avslut_anteckning }}</p>{% endif %}
 {% if user.roll == "ADMIN" %}
 <button type="button" class="sekundar" hx-post="/api/arenden/{{ arende.id }}/oppna" hx-disabled-elt="this"
         hx-confirm="Öppna ärendet igen?">Öppna ärendet igen</button>

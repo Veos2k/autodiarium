@@ -354,6 +354,12 @@ def begaran_skapa(conn, kalla_handling_id=None, text="", kanal="MEJL",
 
         begaran_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
 
+        # AI-stödet skapade begäran: finns det bara en registrator blir hen ansvarig direkt.
+        if aktor[0] == "AI":
+            reg = conn.execute("SELECT id FROM anvandare WHERE roll = 'ADMIN' AND aktiv = 1").fetchall()
+            if len(reg) == 1:
+                conn.execute("UPDATE begaran SET tilldelad_id = ? WHERE id = ?", (reg[0][0], begaran_id))
+
         # Koppla kalla handling
         if kalla_handling_id:
             handling_koppla(conn, kalla_handling_id, aid, aktor=aktor)

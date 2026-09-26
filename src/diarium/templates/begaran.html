@@ -51,7 +51,7 @@ Markera sedan begäran som expedierad.</p>
         hx-confirm="Har du skickat handlingarna eller bokat tid för läsning på plats?">Markera som expedierad</button>
 {% endif %}
 {% elif b.nu == "prova" and kan_besluta_jag %}
-<p>Listan har {{ valda | length }} handlingar. Pröva dem och fatta beslut.</p>
+<p>Listan har {{ valda | length }} {{ "handling" if valda | length == 1 else "handlingar" }}. Pröva {{ "den" if valda | length == 1 else "dem" }} och fatta beslut.</p>
 <a class="knapp" href="/beslut#b{{ b.id }}">Pröva nu</a>
 {% elif b.nu == "prova" %}
 <p>Begäran väntar på beslut av {{ b.tilldelad_namn }}. Du behöver inte göra något nu.</p>
@@ -142,7 +142,7 @@ Markera sedan begäran som expedierad.</p>
     <dt>Kom in</dt><dd>{{ b.mottagen_at | datum }}, {{ b.kanal_text | lower }}</dd>
     <dt>Tidsmål</dt><dd>{{ b.tidsmal_at | datum }}{% if b.tidsmal_text %} <span class="status {{ b.tidsmal_klass }}">{{ b.tidsmal_text }}</span>{% endif %}</dd>
     <dt>Läge</dt><dd>{{ b.status }}</dd>
-    <dt>Ansvarig</dt><dd id="tilldelad" class="med-knapp">{{ b.tilldelad_namn or "Ingen än" }}{% if b.kod == "NY" and b.tilldelad_id != user.id and kan_samla %}
+    <dt>Ansvarig</dt><dd id="tilldelad" class="med-knapp">{{ b.tilldelad_namn or ("Ingen än" if b.kod == "NY" else "–") }}{% if b.kod == "NY" and b.tilldelad_id != user.id and kan_samla %}
         <form hx-post="/api/begaran/{{ b.id }}/kommentar" hx-disabled-elt="button" class="inline"><input type="hidden" name="tilldela" value="{{ user.id }}"><button type="submit" class="sekundar liten">Jag tar den</button></form>{% endif %}</dd>
     <dt>Ärende</dt><dd><a href="/arenden/{{ b.arende_id }}">{{ b.arende_nr }}</a></dd>
 </dl>

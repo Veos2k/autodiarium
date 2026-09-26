@@ -153,11 +153,29 @@ def samma_lagrum_som_markeringen(lagrum, markering):
     return lika[0] if len(lika) == 1 else lagrum
 
 
+def mcp_call_tool(session):
+    """call_tool(namn, args) över en MCP-session. Svaret som Python-värde.
+
+    FastMCP ger en lista som ett block per element. En lista med ett element kommer därför som ett enda
+    block och går inte att skilja från en dict: den som väntar sig en lista får slå in en dict i en lista."""
+    async def call_tool(namn, args):
+        result = await session.call_tool(namn, args)
+        if result.isError:
+            raise RuntimeError(f"Verktyget {namn} misslyckades: {result.content}")
+        delar = [json.loads(c.text) for c in result.content]
+        if not delar:
+            return []  # Verktyget gav en tom lista.
+        return delar[0] if len(delar) == 1 else delar
+    return call_tool
+
+
 async def begaran_forslag_once(call_tool, llm):
     """Gå igenom begäran som väntar och ge AI-förslag."""
     from .katalog import LAGRUM
     
     vantande = await call_tool("begaran_vantande", {})
+    if isinstance(vantande, dict):
+        vantande = [vantande]  # FastMCP: en lista med ett element kommer som ett enda block.
     if not isinstance(vantande, list):
         return
     
@@ -201,6 +219,8 @@ Ge korta sökord som hittar de handlingar som begärs."""
             for term in sokord:
                 try:
                     traffar = await call_tool("sok", {"fraga": term})
+                    if isinstance(traffar, dict):
+                        traffar = [traffar]  # En enda träff kommer som ett block.
                     if isinstance(traffar, list):
                         for t in traffar:
                             if t.get("id") not in {k["id"] for k in kandidater} and t.get("id") != b.get("kalla_handling_id"):
@@ -673,16 +693,7 @@ async def process_inkorg_once(token, llm_func=None):
 
             # Begäran: AI-förslag på handlingar (bara med den riktiga modellen; testerna anropar steget själva).
             if riktig_modell:
-                async def call_tool(namn, args):
-                    result = await session.call_tool(namn, args)
-                    if result.isError:
-                        raise RuntimeError(f"Verktyget {namn} misslyckades: {result.content}")
-                    delar = [json.loads(c.text) for c in result.content]
-                    if not delar:
-                        return []  # Verktyget gav en tom lista.
-                    return delar[0] if len(delar) == 1 and isinstance(delar[0], list) else (delar[0] if isinstance(delar[0], dict) else delar)
-                
-                await begaran_forslag_once(call_tool, ask_llm)
+                await begaran_forslag_once(mcp_call_tool(session), ask_llm)
             # Annars (test) görs begäran-steg utanpå.
 
 

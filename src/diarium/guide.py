@@ -104,6 +104,9 @@ def att_gora(conn, user, now=None):
         elif beslutar and (mig or not b["tilldelad_id"] or roll == "BESLUTSFATTARE"):
             ut.append(("prova", f"{vad}: pröva handlingarna och besluta", f"/beslut#b{b['id']}", tid, prio,
                        f"b{b['id']}-prova"))
+        elif mig:
+            ut.append(("prova", f"{vad}: du är ansvarig men har inte rätt att besluta. Lämna över till någon som har det",
+                       f"/begaran/{b['id']}#kommentarer", tid, prio, f"b{b['id']}-lamna"))
         elif roll == "ADMIN":
             vem = namn.get(str(b["tilldelad_id"])) if b["tilldelad_id"] else None
             ut.append(("prova", f"{vad}: väntar på beslut" + (f" av {vem}" if vem else ". Be någon med rätt att besluta pröva den"),

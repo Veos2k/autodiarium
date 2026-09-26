@@ -147,6 +147,7 @@ def test_arende_kan_avslutas_och_oppnas_igen(env):
     s = BeautifulSoup(client.get(f"/arenden/{vanligt}").text, "html.parser")
     assert s.select_one('ol.steg li[aria-current="step"]') is None, "alla steg klara"
     assert s.find(attrs={"hx-post": f"/api/arenden/{vanligt}/oppna"})
+    assert "Anteckning: Klart" in s.find(id="avsluta").get_text(" ", strip=True), "anteckningen syns på det avslutade ärendet"
     r = client.post(f"/api/arenden/{vanligt}/oppna", headers=_h(client), follow_redirects=False)
     assert r.status_code == 200
     assert c.execute("SELECT status FROM arende WHERE id = ?", (vanligt,)).fetchone()[0] == "OPPEN"

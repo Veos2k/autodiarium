@@ -46,7 +46,7 @@ FALT_NAMN = {"beskrivning": "Beskrivning", "avsandare": "Avsändare", "mottagare
              "kanal": "Kom in via", "taggar": "Taggar"}
 KODER.update({"RINGA_BETYDELSE": "Allmän, av ringa betydelse", "FORE_2027": "Från före 2027 (inte allmän)", "EXPEDIERAD": "Expedierad", "MEJL": "E-post",
               "TELEFON": "Telefon", "BESOK": "Besök", "BREV": "Brev", "SKANNER": "Skanner",
-              "UPPLADDNING": "Uppladdning", "INTAKE": "Okänt sätt", "UPLOAD": "Uppladdning", "AVSLUTAD": "Avslutad", "ARENDE": "Ärende",
+              "UPPLADDNING": "Uppladdning", "INTAKE": "Okänt sätt", "AUTO": "Via AI-stödet", "UPLOAD": "Uppladdning", "AVSLUTAD": "Avslutad", "ARENDE": "Ärende",
               "EGEN": "Skolan skrev den själv", "DIGITAL": "Lärplattform eller chatt", "USB": "USB-minne",
               "GOOGLE_DRIVE": "Google Drive", "GOOGLE_CHAT": "Google Chat", "INFOMENTOR": "InfoMentor",
               "NEXTCLOUD": "Nextcloud"})
@@ -742,6 +742,14 @@ def register_ui_routes(app):
             # Map codes to Swedish labels
             arende_dict = dict(arende)
             arende_dict["status_kod"] = arende_dict["status"]
+            arende_dict["avslut_anteckning"] = ""
+            if arende_dict["status"] == "AVSLUTAD":
+                sista = conn.execute("SELECT efter FROM audit_logg WHERE tabell = 'arende' AND rad_id = ? "
+                                     "AND efter LIKE '%AVSLUTAD%' ORDER BY id DESC LIMIT 1", (str(id),)).fetchone()
+                try:
+                    arende_dict["avslut_anteckning"] = (json.loads(sista[0]).get("motivering") or "") if sista else ""
+                except (ValueError, TypeError, AttributeError):
+                    pass
             arende_dict["status"] = KODER.get(arende_dict["status"], arende_dict["status"])
             arende_dict["typ"] = KODER.get(arende_dict["typ"], arende_dict["typ"])
             

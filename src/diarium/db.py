@@ -301,12 +301,8 @@ def connect(path):
     return conn
 
 
-def init_db(conn):
-    """Skapa schema, triggers och seeda process-tabellen."""
-    # Äldre databaser saknar tagg.slug; lägg till kolumnen innan SCHEMA skapar index på den.
-    cols = [r[1] for r in conn.execute("PRAGMA table_info(tagg)")]
-    if cols and "slug" not in cols:
-        conn.execute("ALTER TABLE tagg ADD COLUMN slug TEXT")
+def _nya_kolumner(conn):
+    """Lägg till kolumner som äldre databaser saknar. Tabeller som inte finns hoppas över."""
     # Äldre databaser saknar nya begäran-kolumner.
     beg_cols = [r[1] for r in conn.execute("PRAGMA table_info(begaran)")]
     if beg_cols:
@@ -339,7 +335,18 @@ def init_db(conn):
         for col in ("kalla TEXT NOT NULL DEFAULT 'AI'", "skal TEXT", "tillagd_av TEXT", "tillagd_at TEXT"):
             if col.split()[0] not in bh_cols:
                 conn.execute(f"ALTER TABLE begaran_handling ADD COLUMN {col}")
+
+
+def init_db(conn):
+    """Skapa schema, triggers och seeda process-tabellen."""
+    # Äldre databaser saknar tagg.slug; lägg till kolumnen innan SCHEMA skapar index på den.
+    cols = [r[1] for r in conn.execute("PRAGMA table_info(tagg)")]
+    if cols and "slug" not in cols:
+        conn.execute("ALTER TABLE tagg ADD COLUMN slug TEXT")
+    _nya_kolumner(conn)
     conn.executescript(SCHEMA)
+    # En ny databas får tabellerna från SCHEMA. Lägg till kolumnerna som bara finns i migreringen.
+    _nya_kolumner(conn)
     # Migrera gamla FORSLAG_KLART till NY (överlämningen är borttagen).
     conn.execute("UPDATE begaran SET status = 'NY' WHERE status = 'FORSLAG_KLART'")
     # FTS v2: dokumentets text följer med även efter klassning (äldre versioner tappade den).
