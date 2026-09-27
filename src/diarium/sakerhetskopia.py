@@ -215,7 +215,9 @@ def rensa(mal, dagar=None, fjarr=None):
         bort.append(namn)
     fjarr = fjarr or os.environ.get("DIARIUM_BACKUP_FJARR")
     if fjarr:
-        _kor(["rclone", "delete", "--min-age", f"{dagar}d", fjarr])
+        # Google Drive lägger annars filerna i papperskorgen, och de finns kvar cirka 30 dagar till.
+        # Andra lagringstjänster bryr sig inte om flaggan.
+        _kor(["rclone", "delete", "--drive-use-trash=false", "--min-age", f"{dagar}d", fjarr])
     return bort
 
 

@@ -1,20 +1,10 @@
-# Recovery guide (how to put everything back)
+# Recovery guide for the development machine
 
-Written 2026-09-27 before the security test. Everything below has been tested once, on this machine.
+How to put the project, the demo databases and the servers back if something breaks on this machine.
+For the school's production backup, see the handbook (`src/diarium/content/handbok/admin.md`, section "Säkerhetskopiering och återläsning").
 
-## What is backed up, and where
-
-All copies are in `/home/villjam/backup/autodiarium/`:
-
-| File or folder | What it is | How it was made |
-|---|---|---|
-| `repo-<time>.bundle` | the whole git history, all branches, HEAD `a45aff2` | `git bundle create ... --all` |
-| `arbetskopia-<time>.tar.gz` | the working copy, 395 files, without `.venv` and `.git` | `tar -czf` |
-| `demo/diarium-<time>/` | the `:8099` demo database and its 23 files | `diarium-sakerhetskopia` |
-| `demo2/diarium-<time>/` | the `:8098` walkthrough database, 21 files | `diarium-sakerhetskopia` |
-| `pentest/diarium-<time>/` | the `:8095` attack target, 18 files | `diarium-sakerhetskopia` |
-
-The git tag `fore-pentest` points at the same commit as the bundle.
+History: this guide was first written on 2026-09-27 for a planned security test. The test was cancelled.
+The one-off backup folder `/home/villjam/backup/autodiarium/` and the git tag `fore-pentest` were deleted on the user's request.
 
 ## 1. The code is broken or files are missing
 
@@ -25,35 +15,36 @@ cd /home/villjam/projects/autodiarium
 git status --short          # what changed
 git diff                    # the changes themselves
 git checkout -- <file>      # throw away the changes in one file
-git reset --hard fore-pentest   # throw away ALL changes back to the safe commit
+git reset --hard HEAD          # throw away ALL uncommitted changes
 ```
 
 `git reset --hard` removes changes that were never committed. Look at `git status` first.
 
 ## 2. The whole project folder is gone or unusable
 
+There is no separate copy of the repository on this machine any more. Make one before risky work:
+
+```bash
+cd /home/villjam/projects/autodiarium
+git bundle create /tmp/autodiarium-$(date +%Y%m%dT%H%M).bundle --all
+```
+
+To get back from such a bundle:
+
 ```bash
 cd /home/villjam/projects
 mv autodiarium autodiarium-broken            # keep the old one until you are sure
-git clone /home/villjam/backup/autodiarium/repo-2026-09-27T075421.bundle autodiarium
+git clone /tmp/autodiarium-<time>.bundle autodiarium
 cd autodiarium
 uv sync                                      # build the environment again
-timeout 900 uv run pytest -q -p no:randomly  # must say 592 passed
-```
-
-If git itself will not work, unpack the tar instead:
-
-```bash
-mkdir -p /home/villjam/projects/autodiarium && cd $_
-tar -xzf /home/villjam/backup/autodiarium/arbetskopia-2026-09-27T075421.tar.gz
-uv sync
+timeout 900 uv run pytest -q -p no:randomly  # all tests must pass
 ```
 
 ## 3. A demo database is broken
 
 ```bash
 cd /home/villjam/projects/autodiarium
-uv run diarium-sakerhetskopia --aterlas /home/villjam/backup/autodiarium/demo/diarium-<time> \
+uv run diarium-sakerhetskopia --aterlas <kopia eller blob> \
     --db /tmp/demo/d.db --filer /tmp/demo/obj --skriv-over
 ```
 
@@ -77,10 +68,6 @@ DIARIUM_DB=/tmp/demo/d.db DIARIUM_STORE=/tmp/demo/obj DIARIUM_DEMO=1 \
 # :8098 the walkthrough
 DIARIUM_DB=/tmp/demo2/d.db DIARIUM_STORE=/tmp/demo2/obj DIARIUM_DEMO=1 LOCAL_LLM_URL=http://127.0.0.1:8080 \
   uv run uvicorn diarium.api:app --host 127.0.0.1 --port 8098 > /tmp/demo2_api.log 2>&1 &
-
-# :8095 the attack target for the security test
-DIARIUM_DB=/tmp/pentest/d.db DIARIUM_STORE=/tmp/pentest/obj \
-  uv run uvicorn diarium.api:app --host 127.0.0.1 --port 8095 > /tmp/pentest_api.log 2>&1 &
 
 # the AI parts for :8098
 DIARIUM_DB=/tmp/demo2/d.db DIARIUM_STORE=/tmp/demo2/obj DIARIUM_MCP_PORT=8764 uv run diarium-mcp &
@@ -112,13 +99,7 @@ The machine has 24 GB of video memory and can hold only this one model. Never st
 ```bash
 cd /home/villjam/projects/autodiarium
 git log --oneline -1                            # should be a45aff2 or later
-timeout 900 uv run pytest -q -p no:randomly     # 592 passed
+timeout 900 uv run pytest -q -p no:randomly     # all tests pass
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8099/inlogg   # 200
 uv run diarium-verifiera                        # the log hash chain is unbroken
 ```
-
-## Rules for the security test
-
-The test runs only against `:8095` with the throwaway database in `/tmp/pentest`. The junior that
-attacks the system must not touch the project folder, the other ports, the language model servers,
-or git. If `:8095` or `/tmp/pentest` is destroyed, that is fine: point 3 above rebuilds it in seconds.

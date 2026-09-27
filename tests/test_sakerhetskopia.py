@@ -135,3 +135,15 @@ def test_kopian_star_i_loggen(env, tmp_path):
     rad = c.execute("SELECT aktor_typ, atgard, efter FROM audit_logg WHERE kanal = 'sakerhetskopia'").fetchone()
     c.close()
     assert rad[0] == "SYSTEM" and rad[1] == "EXPORT" and json.loads(rad[2])["ok"] is True
+
+
+def test_rensa_i_molnet_hoppar_over_papperskorgen(env, tmp_path, monkeypatch):
+    """F1 (juridik_backup.md): Google Drive lägger borttagna filer i papperskorgen i cirka 30 dagar.
+    Då lever kopiorna i 120 dagar, inte 90 som registerförteckningen säger. Rensningen ska ta bort på riktigt."""
+    import diarium.sakerhetskopia as sk
+    anrop = []
+    monkeypatch.setattr(sk, "_kor", lambda argv, **kw: anrop.append(argv))
+    mal = tmp_path / "kopior"
+    mal.mkdir()
+    sk.rensa(str(mal), dagar=90, fjarr="gdrive:diarium")
+    assert anrop == [["rclone", "delete", "--drive-use-trash=false", "--min-age", "90d", "gdrive:diarium"]]
