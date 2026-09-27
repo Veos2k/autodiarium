@@ -94,7 +94,12 @@ The user approved levels 1 and 2 and asked for FGS Ärendehantering 2.0 support.
   - the original files, and a PDF/A-2b rendition of every PDF (Ghostscript)
   - the schemas themselves (sources in `src/diarium/content/earkiv/schemas/KALLOR.md`)
 
-  The tests validate every file against the official schemas and the ERMS schematron rules. The package is not yet checked with the E-ARK reference validator (commons-ip, needs Java) or veraPDF [kontrollera before the first real delivery].
+  The tests validate every file against the official schemas and the ERMS schematron rules.
+- **Official validation (2026-09-27).** Java 21, the E-ARK reference validator commons-ip 2.12.0 and veraPDF 1.30.2 are installed. Result on the demo package:
+  - It found two real errors, both fixed: `mets/@PROFILE` must be the versioned `https://earksip.dilcis.eu/profile/E-ARK-SIP-v2-1-0.xml` (the unversioned address is now only a redirect page; Riksarkivet's own IP_example_1 also fails this and one more MUST rule), and e-mail files had the non-registered MIME type `application/eml` (now `message/rfc822`).
+  - Remaining MUST finding: CSIP68 for `message/rfc822`. commons-ip's own MIME list lacks it, but IANA registers it (message.csv, RFC 2045/2046). It is reported as a known validator error.
+  - SHOULD warnings left open: no representation-level METS and metadata folder (CSIPSTR12/13, Riksarkivet's example has the same layout), no descriptive metadata (CSIPSTR7), and the validator does not accept `citserms_v2_1` as content type (CSIP4; it is in the CSIP 2.1.0 vocabulary).
+  - veraPDF: every PDF/A-2b rendition is compliant.
 - Mapping choices: ärenden are ERMS `caseFile`s; handlingar without an ärende go in a separate aggregation "Lösa handlingar utan ärende"; handlingar marked EJ_ALLMAN are left out; gallrade handlingar stay as metadata with status `obliterated` and a `destroyed` date, but without files.
 - **Level 3: still open.** It needs the kommun's answer on format, PDF/A level and delivery (in 2028).
 - Not built: importing an ERMS package from another system. Level 1 covers restore into autodiarium. An ERMS import would only matter for migrating from another registry system.
