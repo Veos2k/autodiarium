@@ -1,0 +1,34 @@
+{# Ett jobb på sidan Säkerhetskopia. Används både på sidan och när sidan frågar efter läget (var 2:a sekund). #}
+{% set pagar = j.status in ("VANTAR", "KOR") %}
+{% set r = j.resultat or {} %}
+<div class="jobb jobb-{{ j.status | lower }}" id="jobb-{{ j.id }}" role="status" aria-live="polite"{% if pagar %} hx-get="/sakerhetskopia/jobb/{{ j.id }}" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
+<h3>{{ j.namn }}</h3>
+{% if j.status == "VANTAR" %}<p>Väntar på sin tur.</p>
+{% elif j.status == "KOR" %}<p>Pågår{% if j.steg %}: {{ j.steg }}{% endif %} …</p>
+{% elif j.status == "FEL" %}<p class="fel">Det gick inte: {{ j.fel }}</p>
+{% else %}
+<p class="ok">Klart{% if j.klar_at %} {{ j.klar_at | datum }}{% endif %}.</p>
+{% if j.typ == "KOPIA" %}
+<p>Kopian heter {{ r.kopia }}.{% if r.skickad_till %} En krypterad kopia skickades till {{ r.skickad_till }}.{% endif %}{% if r.borttagna %} {{ r.borttagna | length }} gamla kopior togs bort.{% endif %}</p>
+{% if r.varning %}<p class="varning">{{ r.varning }}</p>{% endif %}
+{% elif j.typ == "PROVLAS" %}
+<p>Kopian {{ r.kalla }} gick att läsa tillbaka: {{ r.antal_handlingar }} handlingar och {{ r.antal_filer }} filer, loggen är hel.</p>
+{% elif j.typ == "EXPORT" %}
+<p>Exporten {{ r.namn }} finns under Exporter och arkivpaket.</p>
+{% elif j.typ == "EARKIV" %}
+<p>Arkivpaketet {{ r.namn }} finns under Exporter och arkivpaket.</p>
+{% set off = r.officiell or {} %}
+{% if off.eark %}
+{% if off.eark.ok %}<p class="ok">Godkänt av E-ARK:s validerare.</p>
+{% else %}<p class="fel">E-ARK:s validerare hittade fel:</p><ul>{% for f in off.eark.fel %}<li>{{ f }}</li>{% endfor %}</ul>{% endif %}
+{% else %}<p><small>E-ARK:s validerare finns inte på servern, så paketet är bara kontrollerat mot schemana.</small></p>{% endif %}
+{% if off.pdfa %}<p>{% if off.pdfa.ok %}Alla PDF/A-filer är godkända av veraPDF.{% else %}Några PDF/A-filer blev inte godkända av veraPDF.{% endif %}</p>{% endif %}
+{% elif j.typ == "RENSA" %}
+<p>{{ (r.borttagna or []) | length }} gamla kopior togs bort.</p>
+{% elif j.typ == "TESTA_MOLN" %}
+<p>{{ r.text }}</p>
+{% elif j.typ == "ATERSTALL" %}
+<p>Diariet är återställt från {{ r.kopia }}. Diariet som det var före återställningen finns i kopian {{ r.sakerhetskopia_fore }}.{% if r.gallrat_igen %} {{ r.gallrat_igen | length }} handlingar gallrades igen enligt gallringsjournalen.{% endif %}</p>
+{% endif %}
+{% endif %}
+</div>

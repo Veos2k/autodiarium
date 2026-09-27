@@ -1017,6 +1017,10 @@ def oversikt(conn, nu=None):
     else:
         schema_igang = False
 
+    # Uppladdningen: en varning räcker. Är den avstängd, eller saknas molntjänst och nyckel, säger nästa varning det.
+    if backup_skicka != "1" or not fjarr or not mottagare:
+        varningar = [v for v in varningar if "uppladdning" not in v.lower()]
+
     # Skickas ut?
     if backup_skicka == "1" and (not fjarr or not mottagare):
         varningar.append("Ingen kopia skickas utanför huset: välj molntjänst och nyckel.")

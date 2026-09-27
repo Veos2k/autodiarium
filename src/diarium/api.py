@@ -5,6 +5,7 @@ FastAPI app för människor. Auth: bearer token mot anvandare.token_hash.
 import hashlib
 import hmac
 import json
+import shutil
 import os
 import re
 import io
@@ -366,6 +367,154 @@ def require_role(request, *roles):
         raise HTTPException(403, f"requires one of {roles}")
     return user
 
+
+@app.post("/api/sakerhetskopia/installning")
+async def sakerhetskopia_installning_post(request: Request):
+    """Spara en eller flera säkerhetskopia-inställningar (endast ADMIN)."""
+    user = require_role(request, "ADMIN")
+    form = await request.form()
+    conn = get_db()
+    try:
+        from . import backup
+        for nyckel in backup.NYCKLAR:
+            if nyckel not in form:
+                continue
+            # For checkboxes: getlist returns ["0", "1"] if checked, ["0"] if unchecked
+            values = form.getlist(nyckel)
+            if not values:
+                continue
+            # Sista värdet gäller (en ikryssad ruta kommer efter det dolda "0").
+            varde = str(values[-1]).strip()
+            # Formuläret skickar alla fält. Bara det som har ändrats sparas och loggas, så att värden från
+            # serverns inställningsfil inte skrivs in i diariet i onödan.
+            if varde == backup.varde(conn, nyckel):
+                continue
+            try:
+                backup.spara(conn, nyckel, varde, user["id"])
+            except ValueError as e:
+                raise HTTPException(400, str(e))
+        is_htmx = request.headers.get("hx-request") == "true"
+        if is_htmx:
+            from datetime import datetime
+            from fastapi.responses import HTMLResponse
+            tid = datetime.now().strftime("%H.%M")
+            return HTMLResponse(f"Sparat kl. {tid}.", status_code=200)
+        return Response(status_code=204, headers={"HX-Redirect": "/sakerhetskopia"})
+    finally:
+        conn.close()
+
+
+@app.post("/api/sakerhetskopia/jobb")
+async def sakerhetskopia_jobb_post(request: Request):
+    """Starta ett backup-jobb (endast ADMIN)."""
+    user = require_role(request, "ADMIN")
+    form = await request.form()
+    typ = str(form.get("typ", "")).strip()
+    if typ not in backup.JOBBTYPER:
+        raise HTTPException(400, "Okänt jobb.")
+    
+    kopia = str(form.get("kopia", "")).strip()
+    krypterad = str(form.get("krypterad", "1")).strip()
+    ar_str = str(form.get("ar", "")).strip()
+    pdfa = str(form.get("pdfa", "1")).strip()
+    bekraftelse = str(form.get("bekraftelse", "")).strip()
+    via = str(form.get("via", "")).strip()
+    
+    # ATERSTALL validation
+    if typ == "ATERSTALL":
+        if via == "chatten":
+            raise HTTPException(400, "Återställningen görs på sidan Säkerhetskopia, inte i chatten.")
+        if bekraftelse != "ÅTERSTÄLL":
+            raise HTTPException(400, "Skriv ÅTERSTÄLL med stora bokstäver för att bekräfta.")
+    
+    # Build args
+    args = {}
+    if typ == "PROVLAS" and kopia:
+        args["kopia"] = kopia
+    elif typ == "EXPORT":
+        args["krypterad"] = krypterad == "1"
+    elif typ == "EARKIV":
+        args["ar"] = int(ar_str) if ar_str.isdigit() else None
+        args["pdfa"] = pdfa == "1"
+    elif typ == "ATERSTALL":
+        args["kopia"] = kopia
+    
+    # Resolve db_path like get_db() does
+    db_path = os.environ.get("DIARIUM_DB", "data/diarium.db")
+    if not os.path.isabs(db_path):
+        db_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), db_path)
+    store = os.environ.get("DIARIUM_STORE", "data/objects")
+    
+    conn = get_db()
+    try:
+        jid = backup.starta_jobb(db_path, store, typ, args, startad_av=str(user["id"]),
+                                vanta=os.environ.get("DIARIUM_JOBB_SYNKRONT") == "1")
+        _via_chatten(conn, form, user, "jobb", jid)
+        if request.headers.get("HX-Request"):
+            return Response(status_code=204, headers={"HX-Redirect": f"/sakerhetskopia?jobb={jid}#gor-nu"})
+        return {"jobb_id": jid}
+    finally:
+        conn.close()
+
+
+@app.post("/api/sakerhetskopia/nyckel")
+async def sakerhetskopia_nyckel_post(request: Request):
+    """Lägg till en publik GPG-nyckel (endast ADMIN)."""
+    user = require_role(request, "ADMIN")
+    form = await request.form()
+    text = str(form.get("text", "")).strip()
+    conn = get_db()
+    try:
+        from . import backup
+        try:
+            fp = backup.importera_nyckel(text)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        with conn:
+            from .db import logg
+            logg(conn, "ANVANDARE", "CREATE", "gpg_nyckel", fp, aktor_id=str(user["id"]))
+        return Response(status_code=204, headers={"HX-Redirect": "/sakerhetskopia#backup-installningar"})
+    finally:
+        conn.close()
+
+
+@app.post("/api/sakerhetskopia/ta-bort")
+async def sakerhetskopia_ta_bort_post(request: Request):
+    """Ta bort en export eller ett arkivpaket (endast ADMIN)."""
+    user = require_role(request, "ADMIN")
+    form = await request.form()
+    namn = str(form.get("namn", "")).strip()
+    conn = get_db()
+    try:
+        from . import backup
+        exporter = backup.exporter(conn)
+        exp = next((e for e in exporter if e["namn"] == namn), None)
+        if exp is None:
+            raise HTTPException(404, "Exporten finns inte.")
+        sokvag = exp["sokvag"]
+        # Make files writable before removing
+        if os.path.isdir(sokvag):
+            for root, dirs, files in os.walk(sokvag):
+                for f in files:
+                    fp = os.path.join(root, f)
+                    try:
+                        os.chmod(fp, 0o644)
+                    except OSError:
+                        pass
+            shutil.rmtree(sokvag)
+        else:
+            try:
+                os.chmod(sokvag, 0o644)
+            except OSError:
+                pass
+            os.unlink(sokvag)
+        with conn:
+            from .db import logg
+            logg(conn, "ANVANDARE", "DELETE", "backup", None, kanal="export",
+                 aktor_id=str(user["id"]), efter=json.dumps({"namn": namn}))
+        return Response(status_code=204, headers={"HX-Redirect": "/sakerhetskopia#exporter"})
+    finally:
+        conn.close()
 
 @app.get("/api/idag")
 async def idag(request: Request):
@@ -2063,6 +2212,7 @@ class RequestCtxMiddleware:
 app.add_middleware(RequestCtxMiddleware)
 
 from .ui import register_ui_routes
+from . import backup
 register_ui_routes(app)
 
 # Startup role check

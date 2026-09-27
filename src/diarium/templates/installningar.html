@@ -191,6 +191,7 @@
 
 <details class="installning"{% if backup and backup.varningar %} open{% endif %}>
 <summary><h2>Säkerhetskopia</h2></summary>
+<p><a class="knapp" href="/sakerhetskopia">Öppna Säkerhetskopia</a> – ta kopior, provläs, exportera och ändra var och när kopiorna tas.</p>
 <section class="kort" id="sakerhetskopia">
 {% if backup.kopia %}
 <p>Senaste säkerhetskopia: {{ backup.kopia.ts | datum }}

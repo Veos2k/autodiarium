@@ -668,3 +668,21 @@ details.inga-handlingar h3 { margin-top: 1.25rem; font-size: 1rem; }
 #lankar .lank-falt { width: min(32rem, 100%); margin: .25rem .5rem .25rem 0; }
 .hamta form { margin: 1rem 0 1.25rem; }
 #valda td form.inline button { white-space: nowrap; }
+
+/* Sidan Säkerhetskopia */
+.lage-ok { font-size: 1.15rem; font-weight: 700; color: var(--ok); }
+.lage-ok::before { content: "✓ "; }
+.lage-varning, .kom-igang { background: color-mix(in srgb, var(--warn) 10%, var(--surface)); border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--surface));
+  border-radius: var(--radie, 8px); padding: .6rem .9rem; margin: .5rem 0 1rem; }
+.kom-igang { background: color-mix(in srgb, var(--primary) 7%, var(--surface)); border-color: color-mix(in srgb, var(--primary) 35%, var(--surface)); }
+.lage-varning ul, .kom-igang ol { margin: .3rem 0 0; }
+.gor-nu form { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .8rem; padding: .55rem 0; border-top: 1px solid var(--border); }
+.gor-nu form:first-of-type { border-top: 0; }
+.gor-nu form small { flex: 1 1 18rem; color: var(--muted); }
+.gor-nu form label { display: inline-flex; align-items: center; gap: .3rem; margin: 0; }
+.gor-nu form input[type=number] { width: 7rem; }
+.jobb { border: 1px solid var(--border); border-left: 4px solid var(--primary); border-radius: var(--radie, 8px); padding: .5rem .9rem; margin-bottom: 1rem; }
+.jobb h3 { margin: 0 0 .2rem; font-size: 1rem; }
+.jobb-klar { border-left-color: var(--ok); } .jobb-fel { border-left-color: var(--danger); }
+#kopior details { display: inline-block; margin-left: .8rem; }
+#kopior td form { display: inline-flex; gap: .4rem; align-items: center; flex-wrap: wrap; }

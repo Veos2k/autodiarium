@@ -1689,6 +1689,98 @@ def register_ui_routes(app):
     import re
     from .katalog import CONTENT_DIR
 
+
+    @app.get("/sakerhetskopia")
+    async def sakerhetskopia_page(request: Request):
+        user = require_user(request)
+        if user["roll"] != "ADMIN":
+            raise HTTPException(403, "Endast ADMIN kan se säkerhetskopian")
+        conn = get_db()
+        try:
+            from . import backup
+            o = backup.oversikt(conn)
+            kopior = backup.kopior(conn)
+            exporter = backup.exporter(conn)
+            nycklar = backup.gpg_nycklar()
+            molnmal = backup.rclone_mal()
+            jobb_id = None
+            try:
+                jobb_id = int(request.query_params.get("jobb", ""))
+            except (ValueError, TypeError):
+                pass
+            html = render_template("sakerhetskopia.html", {
+                "active": "installningar",
+                "user": user,
+                "o": o,
+                "kopior": kopior,
+                "exporter": exporter,
+                "nycklar": nycklar,
+                "molnmal": molnmal,
+                "jobb_id": jobb_id,
+                # Jobbet man just startade (också om det redan är klart), annars det som pågår.
+                "visa_jobb": (backup.jobb(conn, jobb_id) if jobb_id else None) or o["aktivt_jobb"],
+            })
+            return Response(html, media_type="text/html")
+        finally:
+            conn.close()
+
+    @app.get("/sakerhetskopia/jobb/{id}")
+    async def sakerhetskopia_jobb(request: Request, id: int):
+        user = require_user(request)
+        if user["roll"] != "ADMIN":
+            raise HTTPException(403, "Endast ADMIN kan se säkerhetskopian")
+        conn = get_db()
+        try:
+            from . import backup
+            j = backup.jobb(conn, id)
+            if j is None:
+                raise HTTPException(404, "Jobbet finns inte.")
+            html = render_template("_jobb.html", {"j": j})
+            return Response(html, media_type="text/html")
+        finally:
+            conn.close()
+
+    @app.get("/sakerhetskopia/ladda-ner")
+    async def sakerhetskopia_ladda_ner(request: Request):
+        user = require_user(request)
+        if user["roll"] != "ADMIN":
+            raise HTTPException(403, "Endast ADMIN kan ladda ner")
+        from fastapi.responses import FileResponse
+        from starlette.background import BackgroundTask
+        conn = get_db()
+        try:
+            from . import backup
+            namn = request.query_params.get("namn", "")
+            exporter = backup.exporter(conn)
+            # Validate: name must be exactly in the exporter list
+            if not any(e["namn"] == namn for e in exporter):
+                raise HTTPException(404, "Exporten finns inte.")
+            # Find the entry
+            exp = next(e for e in exporter if e["namn"] == namn)
+            sokvag = exp["sokvag"]
+            typ = exp["typ"]
+            with conn:
+                from .db import logg
+                logg(conn, "ANVANDARE", "EXPORT", "backup", None, kanal="nedladdning",
+                     aktor_id=str(user["id"]), efter=json.dumps({"namn": namn}))
+            if typ == "EXPORT_KRYPTERAD":
+                return FileResponse(sokvag, media_type="application/pgp-encrypted",
+                                    headers={"Content-Disposition": f'attachment; filename="{namn}"'})
+            else:
+                # Make a tar.gz of the folder
+                import tarfile
+                import tempfile
+                import os
+                tmp = tempfile.NamedTemporaryFile(suffix=".tar.gz", delete=False)
+                tmp.close()
+                with tarfile.open(tmp.name, "w:gz") as tar:
+                    tar.add(sokvag, arcname=namn)
+                return FileResponse(tmp.name, media_type="application/gzip",
+                                    headers={"Content-Disposition": f'attachment; filename="{namn}.tar.gz"'},
+                                    background=BackgroundTask(os.unlink, tmp.name))
+        finally:
+            conn.close()
+
     ALLOWED_MAPPS = {"handbok", "externa", "dokument", "onboarding"}
 
     @app.get("/hjalp/{mapp}/{namn}")

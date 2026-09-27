@@ -1,0 +1,255 @@
+{% extends "base.html" %}
+{% block title %}Säkerhetskopia - Diarium{% endblock %}
+{% block heading %}Säkerhetskopia{% endblock %}
+{% block content %}
+
+<p>Här ser du om diariet är säkerhetskopierat, och här sköter du kopiorna.</p>
+
+<section class="kort" id="laget">
+<h2>Läget just nu</h2>
+{% set mapp = o.installningar.backup_mapp.varde %}
+{% if not mapp %}
+<div class="kom-igang">
+<p><strong>Kom igång i tre steg:</strong></p>
+<ol>
+<li>Välj var kopiorna ska sparas, under <a href="#backup-installningar">Inställningar</a> längst ned på sidan. Välj en mapp på en annan disk än diariet.</li>
+<li>Klicka <strong>Ta en kopia nu</strong>. Sedan tas en kopia varje natt av sig själv.</li>
+<li>Välj molntjänst och nyckel, så att en krypterad kopia också hamnar utanför huset. IT lägger upp molntjänsten en gång.</li>
+</ol>
+</div>
+{% elif not o.varningar %}
+<p class="lage-ok">Allt är i ordning.</p>
+{% else %}
+<div class="lage-varning">
+<p><strong>Det här behöver du göra:</strong></p>
+<ul class="varningar">
+{% for v in o.varningar %}
+<li>{{ v }}</li>
+{% endfor %}
+</ul>
+</div>
+{% endif %}
+<table class="staplad">
+<tbody>
+<tr><th scope="row">Senaste kopia</th><td>{% if o.kopia %}{{ o.kopia.ts | datum }}{% else %}Ingen ännu{% endif %}</td></tr>
+<tr><th scope="row">Senast skickad utanför huset</th><td>{% if o.uppladdning %}{{ o.uppladdning.ts | datum }}{% else %}Aldrig{% endif %}</td></tr>
+<tr><th scope="row">Senaste provläsning</th><td>{% if o.provlasning %}{{ o.provlasning.ts | datum }}{% if o.provlasning.manuell %} (gjord för hand){% endif %}{% else %}Ingen ännu{% endif %}</td></tr>
+<tr><th scope="row">Nästa kopia</th><td>{% if o.nasta.kopia %}{{ o.nasta.kopia.strftime("%Y-%m-%d") }} kl. {{ o.nasta.kopia.strftime("%H.%M") }}{% else %}Av{% endif %}</td></tr>
+<tr><th scope="row">Nästa provläsning</th><td>{% if o.nasta.provlas %}{{ o.nasta.provlas.strftime("%Y-%m-%d") }} kl. {{ o.nasta.provlas.strftime("%H.%M") }}{% else %}Av{% endif %}</td></tr>
+</tbody>
+</table>
+<p><a href="/hjalp/handbok/sakerhetskopia">Så fungerar säkerhetskopian</a></p>
+<p>Du kan också fråga AI-handläggaren, till exempel: Är diariet säkerhetskopierat?</p>
+</section>
+
+<section class="kort gor-nu" id="gor-nu">
+<h2>Gör nu</h2>
+{% if visa_jobb %}{% set j = visa_jobb %}{% include "_jobb.html" %}{% endif %}
+{% set jobbar_pa = o.aktivt_jobb is not none %}
+{% set utan_mapp = not o.installningar.backup_mapp.varde %}
+{% if utan_mapp %}<p class="lage-varning">Välj först var kopiorna ska sparas, under <a href="#backup-installningar">Inställningar</a>.</p>{% endif %}
+{% if jobbar_pa %}
+<p>Vänta tills jobbet ovan är klart.</p>
+{% endif %}
+<form hx-post="/api/sakerhetskopia/jobb" hx-disabled-elt="button"{% if jobbar_pa %} class="inaktiv"{% endif %}>
+<input type="hidden" name="typ" value="KOPIA">
+<button type="submit"{% if jobbar_pa or utan_mapp %} disabled{% endif %}>Ta en kopia nu</button>
+<small>Kopian sparas i {{ o.installningar.backup_mapp.varde or "mappen du väljer" }}. Den skickas också krypterad till molnet om det är valt.</small>
+</form>
+<form hx-post="/api/sakerhetskopia/jobb" hx-disabled-elt="button"{% if jobbar_pa %} class="inaktiv"{% endif %}>
+<input type="hidden" name="typ" value="PROVLAS">
+<button type="submit"{% if jobbar_pa or utan_mapp %} disabled{% endif %}>Provläs den senaste kopian</button>
+<small>Kopian läses tillbaka på en tillfällig plats och kontrolleras. Diariet ändras inte.</small>
+</form>
+<form hx-post="/api/sakerhetskopia/jobb" hx-disabled-elt="button"{% if jobbar_pa %} class="inaktiv"{% endif %}>
+<input type="hidden" name="typ" value="EXPORT">
+<input type="hidden" name="krypterad" value="0">
+<label for="krypterad"><input type="checkbox" id="krypterad" name="krypterad" value="1" checked> Krypterad export</label>
+<button type="submit"{% if jobbar_pa or utan_mapp %} disabled{% endif %}>Gör en export</button>
+<small>Allt i diariet i öppna format (JSON, CSV och filerna).</small>
+</form>
+<form hx-post="/api/sakerhetskopia/jobb" hx-disabled-elt="button"{% if jobbar_pa %} class="inaktiv"{% endif %}>
+<input type="hidden" name="typ" value="EARKIV">
+<label for="earkiv-ar">År (valfritt)</label>
+<input type="number" id="earkiv-ar" name="ar" min="1900" max="2100">
+<input type="hidden" name="pdfa" value="0">
+<label for="pdfa"><input type="checkbox" id="pdfa" name="pdfa" value="1" checked> PDF/A</label>
+<button type="submit"{% if jobbar_pa or utan_mapp %} disabled{% endif %}>Gör ett arkivpaket</button>
+<small>Ett E-ARK-paket enligt Riksarkivets FGS för leverans till ett e-arkiv.</small>
+</form>
+<form hx-post="/api/sakerhetskopia/jobb" hx-disabled-elt="button"{% if jobbar_pa %} class="inaktiv"{% endif %}>
+<input type="hidden" name="typ" value="TESTA_MOLN">
+<button type="submit"{% if jobbar_pa or utan_mapp %} disabled{% endif %}>Testa molntjänsten</button>
+</form>
+<form hx-post="/api/sakerhetskopia/jobb" hx-disabled-elt="button"{% if jobbar_pa %} class="inaktiv"{% endif %}>
+<input type="hidden" name="typ" value="RENSA">
+<button type="submit"{% if jobbar_pa or utan_mapp %} disabled{% endif %}>Ta bort gamla kopior nu</button>
+<small>Kopior som är äldre än {{ o.installningar.backup_dagar.varde }} dagar tas bort, här och i molnet.</small>
+</form>
+</section>
+
+<section class="kort" id="kopior">
+<h2>Kopior</h2>
+{% if kopior %}
+<table class="staplad">
+<thead><tr><th scope="col">Datum</th><th scope="col">Typ</th><th scope="col">Storlek</th><th scope="col">Kontrollerad</th></tr></thead>
+<tbody>
+{% for k in kopior %}
+<tr>
+<td>{{ k.tid | datum }}<br><small>{{ k.namn }}</small></td>
+<td>{% if k.typ == "KOPIA" %}Kopia i huset{% else %}Krypterad kopia{% endif %}</td>
+<td>{{ "%.1f"|format(k.storlek / 1048576) }} MB</td>
+<td>{% if k.ok is none %}–{% elif k.ok %}Hel{% else %}Inte hel{% endif %}</td>
+</tr>
+{% if k.typ == "KOPIA" %}
+<tr><td colspan="4">
+<form hx-post="/api/sakerhetskopia/jobb" hx-disabled-elt="button">
+<input type="hidden" name="typ" value="PROVLAS">
+<input type="hidden" name="kopia" value="{{ k.namn }}">
+<button type="submit">Provläs</button>
+</form>
+<details>
+<summary>Återställ diariet från den här kopian</summary>
+<p class="varning">Allt som har hänt i diariet efter kopian försvinner. Först tas en ny kopia av diariet som det är nu, så att det går att ångra. Alla som är inloggade får fortsätta, men de ser diariet som det var då.</p>
+<form hx-post="/api/sakerhetskopia/jobb" hx-disabled-elt="button">
+<input type="hidden" name="typ" value="ATERSTALL">
+<input type="hidden" name="kopia" value="{{ k.namn }}">
+<label for="bekraft-{{ k.namn }}">Skriv ÅTERSTÄLL för att bekräfta</label>
+<input id="bekraft-{{ k.namn }}" name="bekraftelse" required autocomplete="off">
+<button type="submit">Återställ</button>
+</form>
+</details>
+</td></tr>
+{% endif %}
+{% endfor %}
+</tbody>
+</table>
+{% else %}
+<p>Inga kopior ännu.</p>
+{% endif %}
+</section>
+
+<section class="kort" id="exporter">
+<h2>Exporter och arkivpaket</h2>
+{% if exporter %}
+<table class="staplad">
+<thead><tr><th scope="col">Datum</th><th scope="col">Typ</th><th scope="col">Storlek</th><th scope="col"></th></tr></thead>
+<tbody>
+{% for e in exporter %}
+<tr>
+<td>{{ e.tid | datum }}</td>
+<td>{% if e.typ == "EXPORT" %}Export{% elif e.typ == "EXPORT_KRYPTERAD" %}Krypterad export{% else %}Arkivpaket{% endif %}</td>
+<td>{{ "%.1f"|format(e.storlek / 1048576) }} MB</td>
+<td><a href="/sakerhetskopia/ladda-ner?namn={{ e.namn }}">Ladda ner</a>
+<form hx-post="/api/sakerhetskopia/ta-bort" hx-disabled-elt="button" class="inline" hx-confirm="Ta bort {{ e.namn }}?">
+<input type="hidden" name="namn" value="{{ e.namn }}">
+<button type="submit" class="sekundar">Ta bort</button>
+</form></td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+{% else %}
+<p>Inga exporter eller arkivpaket ännu.</p>
+{% endif %}
+<p><small>En export innehåller personuppgifter och sekretessuppgifter. Ladda bara ner den till en dator som är skyddad, och ta bort den när den inte behövs.</small></p>
+</section>
+
+<section class="kort" id="backup-installningar">
+<h2>Inställningar</h2>
+<form data-autospara hx-post="/api/sakerhetskopia/installning" hx-trigger="change, keyup delay:800ms from:input[type=text]" hx-target="#sparat-backup" hx-disabled-elt="button">
+<span id="sparat-backup" class="sparat" role="status" aria-live="polite"></span>
+<fieldset>
+<legend>Var</legend>
+<div class="form-row">
+<label for="backup_mapp">Kopior sparas i</label>
+<input type="text" id="backup_mapp" name="backup_mapp" value="{{ o.installningar.backup_mapp.varde }}" required>
+<small>Välj en mapp på en annan disk än diariet, till exempel /srv/diarium-kopior.</small>
+{% if o.installningar.backup_mapp.kalla == "miljo" %}<small>(från serverns inställningsfil)</small>{% endif %}
+</div>
+<div class="form-row">
+<label for="export_mapp">Exporter sparas i</label>
+<input type="text" id="export_mapp" name="export_mapp" value="{{ o.installningar.export_mapp.varde }}">
+<small>Tomt: en mapp som heter export bredvid kopiorna.</small>
+{% if o.installningar.export_mapp.kalla == "miljo" %}<small>(från serverns inställningsfil)</small>{% endif %}
+</div>
+</fieldset>
+<fieldset>
+<legend>När</legend>
+<div class="form-row">
+<input type="hidden" name="backup_pa" value="0">
+<input type="checkbox" name="backup_pa" value="1" id="backup_pa"{% if o.installningar.backup_pa.varde == "1" %} checked{% endif %}>
+<label for="backup_pa">Ta en kopia varje natt</label>
+</div>
+<div class="form-row">
+<label for="backup_tid">Klockslag</label>
+<input type="time" id="backup_tid" name="backup_tid" value="{{ o.installningar.backup_tid.varde }}">
+</div>
+<div class="form-row">
+<label for="backup_dagar">Spara i antal dagar</label>
+<input type="number" id="backup_dagar" name="backup_dagar" value="{{ o.installningar.backup_dagar.varde }}" min="7" max="3650">
+<small>Äldre kopior tas bort, så att gallring och radering får effekt även i kopiorna.</small>
+</div>
+<div class="form-row">
+<input type="hidden" name="provlas_pa" value="0">
+<input type="checkbox" name="provlas_pa" value="1" id="provlas_pa"{% if o.installningar.provlas_pa.varde == "1" %} checked{% endif %}>
+<label for="provlas_pa">Provläs den senaste kopian varje vecka</label>
+</div>
+<div class="form-row">
+<label for="provlas_dag">Veckodag</label>
+<select id="provlas_dag" name="provlas_dag">
+<option value="0"{% if o.installningar.provlas_dag.varde == "0" %} selected{% endif %}>Måndag</option>
+<option value="1"{% if o.installningar.provlas_dag.varde == "1" %} selected{% endif %}>Tisdag</option>
+<option value="2"{% if o.installningar.provlas_dag.varde == "2" %} selected{% endif %}>Onsdag</option>
+<option value="3"{% if o.installningar.provlas_dag.varde == "3" %} selected{% endif %}>Torsdag</option>
+<option value="4"{% if o.installningar.provlas_dag.varde == "4" %} selected{% endif %}>Fredag</option>
+<option value="5"{% if o.installningar.provlas_dag.varde == "5" %} selected{% endif %}>Lördag</option>
+<option value="6"{% if o.installningar.provlas_dag.varde == "6" %} selected{% endif %}>Söndag</option>
+</select>
+</div>
+<div class="form-row">
+<label for="provlas_tid">Klockslag</label>
+<input type="time" id="provlas_tid" name="provlas_tid" value="{{ o.installningar.provlas_tid.varde }}">
+</div>
+</fieldset>
+<fieldset>
+<legend>Utanför huset</legend>
+<div class="form-row">
+<input type="hidden" name="backup_skicka" value="0">
+<input type="checkbox" name="backup_skicka" value="1" id="backup_skicka"{% if o.installningar.backup_skicka.varde == "1" %} checked{% endif %}>
+<label for="backup_skicka">Skicka en krypterad kopia till molnet varje natt</label>
+</div>
+<div class="form-row">
+<label for="backup_fjarr">Molntjänst (rclone-mål)</label>
+<input type="text" id="backup_fjarr" name="backup_fjarr" value="{{ o.installningar.backup_fjarr.varde }}" list="molnmal">
+<small>Namnet på molntjänsten i rclone, till exempel gdrive-krypterad:diarium. IT lägger upp molntjänsten en gång, se hjälpen.</small>
+{% if o.installningar.backup_fjarr.kalla == "miljo" %}<small>(från serverns inställningsfil)</small>{% endif %}
+</div>
+{% if molnmal %}
+<datalist id="molnmal">
+{% for m in molnmal %}
+<option value="{{ m }}">
+{% endfor %}
+</datalist>
+{% endif %}
+<div class="form-row">
+<label for="backup_mottagare">Kryptera till nyckel</label>
+<select id="backup_mottagare" name="backup_mottagare">
+<option value="">Ingen nyckel vald</option>
+{% for n in nycklar %}
+<option value="{{ n.fingeravtryck }}"{% if o.installningar.backup_mottagare.varde == n.fingeravtryck %} selected{% endif %}>{{ n.namn }} ({{ n.fingeravtryck[-16:] }})</option>
+{% endfor %}
+</select>
+{% if o.installningar.backup_mottagare.kalla == "miljo" %}<small>(från serverns inställningsfil)</small>{% endif %}
+</div>
+</fieldset>
+</form>
+<form hx-post="/api/sakerhetskopia/nyckel" hx-disabled-elt="button">
+<h3>Lägg till en publik nyckel</h3>
+<label for="nyckel-text">Publik nyckel</label><textarea id="nyckel-text" name="text" rows="4" required></textarea>
+<button type="submit">Lägg till nyckeln</button>
+<small>Klistra in den publika nyckeln (den börjar med -----BEGIN PGP PUBLIC KEY BLOCK-----). Den hemliga nyckeln ska aldrig in här.</small>
+</form>
+</section>
+
+{% endblock %}
