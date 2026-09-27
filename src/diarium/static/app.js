@@ -80,16 +80,52 @@ const autospara = el => el && el.closest && el.closest('form[data-autospara]');
 document.body.addEventListener('htmx:beforeSwap', e => {
     e.detail.shouldSwap = !!autospara(e.detail.elt) && e.detail.xhr.status < 400;
 });
+// Ett formulär som sparar direkt: visa varför det inte sparades, och ta bort ett gammalt fel när det väl sparas.
+const autosparaStatus = form => form.querySelector('[role=status]') || document.querySelector(form.getAttribute('hx-target') || '#saknas');
+const autosparaFel = (form, text) => {
+    let ruta = form.querySelector(':scope > .fel');
+    if (!text) { if (ruta) ruta.remove(); return; }
+    const status = autosparaStatus(form);
+    if (status) status.textContent = '';  // ett gammalt "Sparat kl." får inte stå kvar när något inte sparades
+    if (!ruta) { ruta = document.createElement('p'); ruta.className = 'fel'; ruta.setAttribute('role', 'alert'); form.prepend(ruta); }
+    ruta.textContent = text;
+    ruta.scrollIntoView({block: 'nearest'});
+};
+// Webbläsarens egen kontroll (till exempel minsta antal dagar) stoppar anropet. Säg det, i stället för att tiga.
+document.body.addEventListener('htmx:validation:halted', e => {
+    const form = autospara(e.detail.elt);
+    if (!form) return;
+    const fel = [...form.elements].find(f => f.validationMessage);
+    const etikett = fel && fel.id ? (form.querySelector('label[for="' + fel.id + '"]')?.textContent || '').trim() : '';
+    autosparaFel(form, 'Inte sparat' + (etikett ? ' (' + etikett + ')' : '') + ': ' + (fel ? fel.validationMessage : 'kontrollera fälten.'));
+    if (fel) fel.focus();
+});
 document.body.addEventListener('htmx:afterRequest', e => {
     const x = e.detail.xhr, el = e.detail.elt;
     if (!x) return;
+    if (autospara(el)) {
+        if (x.status > 0 && x.status < 400) autosparaFel(autospara(el), '');
+        else { const s = autosparaStatus(autospara(el)); if (s) s.textContent = ''; }
+    }
     if (x.status > 0 && x.status < 400) {
+        // En GET (till exempel jobbet som frågar efter sitt läge var 2:a sekund) byter bara ut sin del av sidan.
+        // Sidan laddas om först när svaret ber om det (HX-Refresh), annars skulle den blinka och fälla ihop allt.
+        if ((e.detail.requestConfig || {}).verb === 'get' && !x.getResponseHeader('HX-Refresh')) return;
         if (autospara(el) && !x.getResponseHeader('HX-Refresh')) return;
-        if (!x.getResponseHeader('HX-Redirect')) location.reload();
+        const dit = x.getResponseHeader('HX-Redirect');
+        if (dit) {
+            // Samma sida med bara ett nytt #ankare laddas inte om av webbläsaren. Då blev sidan stående med
+            // gamla uppgifter (hittat i genomgången av sidan Säkerhetskopia): ladda om den.
+            const u = new URL(dit, location.href);
+            if (u.pathname === location.pathname && u.search === location.search) location.reload();
+            return;
+        }
+        location.reload();
         return;
     }
     let text = x.status === 0 ? 'Ingen kontakt med servern, eller filen gick inte att läsa. Försök igen.' : 'Något gick fel (' + x.status + ').';
     try { const d = JSON.parse(x.responseText).detail; if (d) text = typeof d === 'string' ? d : JSON.stringify(d); } catch (_) {}
+    if (autospara(el)) { autosparaFel(autospara(el), text); return; }
     // En knapp kan inte innehålla felrutan: lägg den före knappraden (eller först i tabellcellen).
     const rad = el.matches('button, a, input') ? (el.closest('.knapprad') || el) : null;
     const inuti = !rad || rad.tagName === 'TD';

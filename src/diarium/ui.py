@@ -1655,8 +1655,8 @@ def register_ui_routes(app):
             if utkast:
                 utkast["kod"] = delegation.kontrollkod(utkast)
             med_ratt = delegation.personer_med_ratt(conn)
-            from .sakerhetskopia import status as backup_status
-            backup = backup_status(conn)
+            from . import backup as backup_modul
+            backup = backup_modul.oversikt(conn)  # samma läge och varningar som på sidan Säkerhetskopia
         finally:
             conn.close()
         
@@ -1748,6 +1748,9 @@ def register_ui_routes(app):
             if j is None:
                 raise HTTPException(404, "Jobbet finns inte.")
             html = render_template("_jobb.html", {"j": j})
+            if j["status"] in ("KLAR", "FEL") and request.headers.get("HX-Request"):
+                # Jobbet är klart: ladda om sidan, så att listor, knappar och läget stämmer.
+                return Response(html, media_type="text/html", headers={"HX-Refresh": "true"})
             return Response(html, media_type="text/html")
         finally:
             conn.close()

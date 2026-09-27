@@ -212,11 +212,21 @@ def test_aterstall_diariet_fran_en_kopia(env, tmp_path):
     c = _conn(db)
     c.execute("INSERT INTO arende (arende_nr, rubrik, oppnad_at) VALUES ('2099-0001', 'Efter kopian', '2099-01-01')")
     c.commit()
+    backup.spara(c, "backup_dagar", "60", aktor_id="1")  # ändrad efter kopian
     c.close()
     j = _kor(db, "ATERSTALL", {"kopia": kopia})
     assert j["status"] == "KLAR", j
     assert j["resultat"]["sakerhetskopia_fore"].startswith("diarium-") and j["resultat"]["sakerhetskopia_fore"] != kopia
     assert rader(db, "SELECT COUNT(*) FROM arende WHERE arende_nr = '2099-0001'") == 0
+    # Hittat i den visuella genomgången: säkerhetskopians inställningar gällde systemet och backade med innehållet.
+    assert rader(db, "SELECT varde FROM installning WHERE nyckel = 'backup_dagar'") == "60"
+    # ... och läget visade den gamla kopians tider. Nu är den senaste kopian säkerhetskopian före återställningen.
+    c2 = _conn(db)
+    o = backup.oversikt(c2)
+    c2.close()
+    fore = j["resultat"]["sakerhetskopia_fore"]
+    tid = datetime.strptime(fore[len("diarium-"):], "%Y-%m-%dT%H%M%S").replace(tzinfo=timezone.utc)
+    assert abs((datetime.strptime(o["kopia"]["ts"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc) - tid).total_seconds()) < 5
     c = _conn(db)
     assert verifiera_kedja(c)[0]
     assert c.execute("SELECT kanal FROM audit_logg ORDER BY id DESC LIMIT 1").fetchone()[0] == "aterstallning"

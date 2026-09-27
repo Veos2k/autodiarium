@@ -189,28 +189,17 @@
 </section>
 </details>
 
-<details class="installning"{% if backup and backup.varningar %} open{% endif %}>
-<summary><h2>Säkerhetskopia</h2></summary>
-<p><a class="knapp" href="/sakerhetskopia">Öppna Säkerhetskopia</a> – ta kopior, provläs, exportera och ändra var och när kopiorna tas.</p>
-<section class="kort" id="sakerhetskopia">
+<details class="installning">
+<summary><h2>Säkerhetskopia</h2><span class="del-status">{% if not backup.installningar.backup_mapp.varde %}<span class="badge badge-varning">Inte igång</span>{% elif not backup.varningar %}<span class="badge badge-ok">Allt är i ordning</span>{% else %}<span class="badge badge-varning">{{ backup.varningar | length }} {{ "sak" if backup.varningar | length == 1 else "saker" }} att åtgärda</span>{% endif %}</span></summary>
+<section id="sakerhetskopia">
 {% if backup.kopia %}
-<p>Senaste säkerhetskopia: {{ backup.kopia.ts | datum }}
-{% if backup.kopia.ok %}<span class="badge badge-ok">Hel</span>{% else %}<span class="badge badge-varning">Inte hel</span>{% endif %}</p>
+<dl class="nyckeltal">
+<dt>Senaste säkerhetskopia</dt><dd>{{ backup.kopia.ts | datum }} {% if backup.kopia.ok %}<span class="badge badge-ok">Hel</span>{% else %}<span class="badge badge-varning">Inte hel</span>{% endif %}</dd>
+<dt>Senast skickad utanför huset</dt><dd>{% if backup.uppladdning %}{{ backup.uppladdning.ts | datum }}{% else %}Aldrig{% endif %}</dd>
+<dt>Senaste provläsning</dt><dd>{% if backup.provlasning %}{{ backup.provlasning.ts | datum }}{% if backup.provlasning.manuell %} (gjord för hand){% endif %} {% if backup.provlasning.ok %}<span class="badge badge-ok">Lyckades</span>{% else %}<span class="badge badge-varning">Misslyckades</span>{% endif %}{% else %}Ingen ännu{% endif %}</dd>
+</dl>
 {% else %}
 <p>Ingen säkerhetskopia har tagits.</p>
-{% endif %}
-{% if backup.uppladdning %}
-<p>Senast skickad utanför huset: {{ backup.uppladdning.ts | datum }}</p>
-{% else %}
-<p>Senast skickad utanför huset: Aldrig</p>
-{% endif %}
-{% if backup.provlasning %}
-<p>Senaste provläsning: {{ backup.provlasning.ts | datum }}
-{% if backup.provlasning.manuell %}(gjord för hand){% endif %}
-{% if backup.provlasning.ok %}<span class="badge badge-ok">Lyckades</span>{% else %}<span class="badge badge-varning">Misslyckades</span>{% endif %}
-{% if backup.provlasning.notering %} – {{ backup.provlasning.notering }}{% endif %}</p>
-{% else %}
-<p>Ingen provläsning är gjord.</p>
 {% endif %}
 {% if backup.varningar %}
 <ul class="varningar">
@@ -219,12 +208,7 @@
 {% endfor %}
 </ul>
 {% endif %}
-<p>Servern tar en kopia varje natt. Varje vecka testläser servern den senaste kopian. Den krypterade kopian ska en gång per termin läsas tillbaka för hand på en dator som har den hemliga nyckeln.</p>
-<form hx-post="/api/installningar/provlasning" hx-disabled-elt="button">
-<label for="provlas-notering">Vad läste du tillbaka, och var?</label>
-<input type="text" id="provlas-notering" name="notering" required maxlength="500">
-<button type="submit">Registrera provläsning</button>
-</form>
+<p><a class="knapp" href="/sakerhetskopia">Öppna Säkerhetskopia</a> – där ser du allt, tar kopior, provläser, exporterar och väljer var och när kopiorna tas.</p>
 </section>
 </details>
 

@@ -689,3 +689,27 @@ details.inga-handlingar h3 { margin-top: 1.25rem; font-size: 1rem; }
 
 details.backup-del > summary .del-status { margin-left: auto; font-size: .9rem; color: var(--muted); font-weight: 400; }
 details.backup-del .backup-inre { padding-top: .3rem; }
+
+.form-row.kryss { display: flex; align-items: center; gap: .55rem; }
+.form-row.kryss label { margin: 0; font-weight: 600; }
+.form-row.kryss input[type=checkbox] { width: 1.1rem; height: 1.1rem; margin: 0; }
+dl.nyckeltal { display: grid; grid-template-columns: max-content 1fr; gap: .45rem 1.5rem; margin: .8rem 0; }
+dl.nyckeltal dt { font-weight: 600; } dl.nyckeltal dd { margin: 0; }
+.godkannande { border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--surface)); border-left: 4px solid var(--warn);
+  border-radius: var(--radie, 8px); padding: .6rem .9rem; margin-bottom: .8rem; background: color-mix(in srgb, var(--warn) 5%, var(--surface)); }
+.godkannande p { margin: .25rem 0; } .godkannande .etikett { color: var(--muted); } .godk-meta { color: var(--muted); font-size: .9rem; }
+.godk-knappar { display: flex; flex-wrap: wrap; gap: .8rem 1.5rem; align-items: flex-end; margin-top: .5rem; }
+.godk-knappar form { display: flex; flex-wrap: wrap; gap: .4rem; align-items: flex-end; }
+.godk-knappar label { display: block; width: 100%; margin: 0; font-size: .9rem; }
+#backup-installningar textarea { width: 100%; max-width: 44rem; font-family: var(--font-mono, monospace); font-size: .85rem; }
+
+.kopialista { list-style: none; padding: 0; margin: 0 0 1rem; }
+.kopia { border: 1px solid var(--border); border-radius: var(--radie, 8px); padding: .55rem .8rem; margin-bottom: .5rem; }
+.kopia-rubrik { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem .8rem; }
+.kopia-rubrik small { flex-basis: 100%; color: var(--muted); }
+.kopia-knappar { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .5rem 1rem; margin-top: .4rem; }
+.kopia-knappar details.aterstall > summary { cursor: pointer; padding: .35rem 0; color: var(--danger); font-weight: 600; }
+.kopia-knappar details.aterstall form { display: flex; flex-wrap: wrap; gap: .4rem; align-items: flex-end; }
+.kopia-knappar details.aterstall label { width: 100%; margin: 0; }
+.kopia-not { color: var(--muted); margin: .3rem 0 0; font-size: .9rem; }
+.godk-etikett { color: var(--muted); font-weight: 600; }

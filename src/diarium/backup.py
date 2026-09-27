@@ -775,6 +775,20 @@ def _jobb_aterstall(db_path, store, jobb_id, args, startad_av):
             # (också beslutet att återställa, som annars skulle försvinna med den gamla databasen).
             godk_kol = [r[1] for r in levande_conn.execute("PRAGMA table_info(godkannande)")]
             godkannanden = levande_conn.execute("SELECT * FROM godkannande").fetchall() if godk_kol else []
+            # Säkerhetskopians egna inställningar (mapp, tider, molntjänst, nyckel) gäller systemet, inte innehållet.
+            # En återställning ska inte flytta kopiorna till en gammal mapp eller byta nyckel.
+            # Loggraderna som säger när kopian togs, skickades och provlästes finns bara i den levande loggen
+            # (kopian togs före dem). Utan dem skulle läget efter återställningen visa gamla tider.
+            senaste_loggar = []
+            for kanal in ("sakerhetskopia", "uppladdning", "provlasning"):
+                rad = levande_conn.execute(
+                    "SELECT ts, aktor_typ, aktor_id, atgard, tabell, rad_id, efter FROM audit_logg WHERE kanal = ? "
+                    "ORDER BY id DESC LIMIT 1", (kanal,)).fetchone()
+                if rad:
+                    senaste_loggar.append((kanal, tuple(rad)))
+            behall = list(NYCKLAR) + ["schema_senast"]
+            backup_inst = levande_conn.execute(
+                f"SELECT nyckel, varde FROM installning WHERE nyckel IN ({', '.join('?' * len(behall))})", behall).fetchall()
         finally:
             levande_conn.close()
 
@@ -800,6 +814,18 @@ def _jobb_aterstall(db_path, store, jobb_id, args, startad_av):
             for j in jobbar:
                 conn.execute("INSERT INTO jobb (id, typ, status, skapad_at, startad_at, klar_at, startad_av, args, steg, resultat, fel) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                             (j[0], j[1], j[2], j[3], j[4], j[5], j[6], j[7], j[8], j[9], j[10]))
+            for kanal, (ts, aktor_typ, aktor_id, atgard, tabell, rad_id, efter) in senaste_loggar:
+                try:
+                    uppg = json.loads(efter) if efter else {}
+                except ValueError:
+                    uppg = {}
+                uppg = {**uppg, "ursprunglig_ts": ts, "fore_aterstallning": True}
+                logg(conn, aktor_typ, atgard, tabell, rad_id, kanal=kanal, aktor_id=aktor_id,
+                     efter=json.dumps(uppg, ensure_ascii=False))
+            behall = list(NYCKLAR) + ["schema_senast"]
+            conn.execute(f"DELETE FROM installning WHERE nyckel IN ({', '.join('?' * len(behall))})", behall)
+            for rad in backup_inst:
+                conn.execute("INSERT INTO installning (nyckel, varde) VALUES (?, ?)", (rad[0], rad[1]))
             if godk_kol:
                 conn.execute("DELETE FROM godkannande")
                 for g in godkannanden:

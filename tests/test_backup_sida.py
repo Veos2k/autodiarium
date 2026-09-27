@@ -143,17 +143,22 @@ def test_knappar_startar_jobb_och_resultatet_visas(env, tmp_path):
     assert rader(db, f"SELECT startad_av FROM jobb WHERE id = {jid}") == str(rader(db, "SELECT MIN(id) FROM anvandare WHERE roll = 'ADMIN'"))
     frag = client.get(f"/sakerhetskopia/jobb/{jid}").text
     assert "Klart" in frag and "every" not in frag
+    # Hittat vid den visuella genomgången: sidan laddades om vid varje fråga om läget. Nu bara när jobbet är klart.
+    assert client.get(f"/sakerhetskopia/jobb/{jid}", headers={"HX-Request": "true"}).headers.get("HX-Refresh") == "true"
     kopior = _sida(client).find(id="kopior")
     assert "diarium-" in kopior.get_text()
-    assert {f.find("input", attrs={"name": "typ"})["value"] for f in kopior.find_all("form")} >= {"PROVLAS", "ATERSTALL"}
+    assert {f.find("input", attrs={"name": "typ"})["value"] for f in kopior.find_all("form")
+            if f.find("input", attrs={"name": "typ"})} >= {"PROVLAS", "ATERSTALL"}
+    # Provläsning gjord för hand registreras också här (flyttad från Inställningar vid den visuella genomgången).
+    assert kopior.find("form", attrs={"hx-post": "/api/installningar/provlasning"}) is not None
     # Ett jobb som pågår visas och sidan frågar igen efter en stund.
     c = sqlite3.connect(db)
     c.execute("INSERT INTO jobb (typ, status, skapad_at, startad_av, steg) VALUES ('EXPORT', 'KOR', '2026-01-01T00:00:00Z', '1', 'Packar filerna')")
     c.commit()
     pag = c.execute("SELECT MAX(id) FROM jobb").fetchone()[0]
     c.close()
-    frag = client.get(f"/sakerhetskopia/jobb/{pag}").text
-    assert "Packar filerna" in frag and "every 2s" in frag
+    frag = client.get(f"/sakerhetskopia/jobb/{pag}", headers={"HX-Request": "true"})
+    assert "Packar filerna" in frag.text and "every 2s" in frag.text and "HX-Refresh" not in frag.headers
     assert _post(client, "/api/sakerhetskopia/jobb", {"typ": "OKAND"}).status_code == 400
 
 

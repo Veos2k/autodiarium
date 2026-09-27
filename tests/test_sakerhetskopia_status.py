@@ -165,3 +165,20 @@ def test_systemd_filer():
     assert t["Install"]["WantedBy"] == "timers.target"
     for gammal in ("diarium-sakerhetskopia.timer", "diarium-provlasning.timer"):
         assert not os.path.exists(os.path.join(ROT, "deploy", "systemd", gammal))
+
+
+def test_provlasning_valjer_mappen_inte_blobben(tmp_path):
+    """Hittat vid den visuella genomgången 2026-09-27: med uppladdning påslagen ligger blobben bredvid kopian med
+    samma tid, och provläsningen valde blobben. Servern har bara den publika nyckeln, så provläsningen misslyckades
+    varje gång. Den nyaste mappen ska väljas."""
+    from diarium.sakerhetskopia import senaste_kopia
+    mal = tmp_path / "k"
+    mal.mkdir()
+    (mal / "diarium-2027-03-01T020000").mkdir()
+    (mal / "diarium-2027-03-01T020000.tar.gz.gpg").write_bytes(b"x")
+    (mal / "diarium-2027-03-02T020000.tar.gz.gpg").write_bytes(b"x")  # en nyare blob utan mapp
+    assert senaste_kopia(str(mal)).endswith("diarium-2027-03-01T020000")
+    only = tmp_path / "bara-blob"
+    only.mkdir()
+    (only / "diarium-2027-03-01T020000.tar.gz.gpg").write_bytes(b"x")
+    assert senaste_kopia(str(only)).endswith(".gpg")

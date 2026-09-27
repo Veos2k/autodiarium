@@ -255,15 +255,11 @@ def senaste_kopia(mal):
         kandidater.append((tid, namn))
     if not kandidater:
         return None
-    kandidater.sort(reverse=True)
-    # Om mapp och blob har samma tid, föredra mappen (servern har oftast bara den publika nyckeln)
-    for tid, namn in kandidater:
-        p = os.path.join(mal, namn)
-        if os.path.isdir(p):
-            return p
-        # Annars returnera den första (nyaste) vi hittar
-        return p
-    return None
+    # Servern har oftast bara den publika nyckeln och kan inte läsa en krypterad blob.
+    # Därför gäller den nyaste mappen. En blob tas bara om det inte finns någon mapp alls.
+    mappar = [(tid, namn) for tid, namn in kandidater if os.path.isdir(os.path.join(mal, namn))]
+    val = max(mappar or kandidater)
+    return os.path.join(mal, val[1])
 
 
 def provlas(kalla, db_path):
@@ -328,7 +324,8 @@ def status(conn, nu=None):
             efter = json.loads(rad[1]) if rad[1] else {}
         except (TypeError, ValueError):
             efter = {}
-        kopia = {"ts": rad[0], "ok": efter.get("ok", False), "antal_filer": efter.get("antal_filer")}
+        # Efter en återställning skrivs raden om, med den ursprungliga tiden i ursprunglig_ts.
+        kopia = {"ts": efter.get("ursprunglig_ts") or rad[0], "ok": efter.get("ok", False), "antal_filer": efter.get("antal_filer")}
     else:
         varningar.append("Ingen säkerhetskopia har tagits.")
 
@@ -339,7 +336,7 @@ def status(conn, nu=None):
             efter = json.loads(rad[1]) if rad[1] else {}
         except (TypeError, ValueError):
             efter = {}
-        uppladdning = {"ts": rad[0], "fjarr": efter.get("fjarr")}
+        uppladdning = {"ts": efter.get("ursprunglig_ts") or rad[0], "fjarr": efter.get("fjarr")}
 
     # Senaste provläsningen
     rad = conn.execute("SELECT ts, efter FROM audit_logg WHERE kanal = 'provlasning' ORDER BY id DESC LIMIT 1").fetchone()
@@ -348,7 +345,7 @@ def status(conn, nu=None):
             efter = json.loads(rad[1]) if rad[1] else {}
         except (TypeError, ValueError):
             efter = {}
-        provlasning = {"ts": rad[0], "ok": efter.get("ok"), "manuell": efter.get("manuell"),
+        provlasning = {"ts": efter.get("ursprunglig_ts") or rad[0], "ok": efter.get("ok"), "manuell": efter.get("manuell"),
                         "kalla": efter.get("kalla"), "notering": efter.get("notering")}
     else:
         varningar.append("Ingen provläsning är gjord.")

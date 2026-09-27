@@ -336,7 +336,7 @@ async def installningar_provlasning_post(request: Request):
                                    ensure_ascii=False))
     finally:
         conn.close()
-    return Response(status_code=204, headers={"HX-Redirect": "/installningar"})
+    return Response(status_code=204, headers={"HX-Redirect": "/sakerhetskopia#del-kopior"})
 
 
 def check_step_up(request, user):

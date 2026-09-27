@@ -11,22 +11,23 @@
 <section class="backup-inre" id="godkannanden">
 {% for g in godk_vantande %}
 <div class="godkannande">
-<p><strong>{{ g.beskrivning }}</strong></p>
-<p>AI:ns skäl: {{ g.skal }}</p>
-<p>Föreslaget {{ g.skapad_at | datum }}</p>
-<p>Inget görs förrän du godkänner.</p>
+<p class="godk-vad"><strong>{{ g.beskrivning }}</strong></p>
+<p><span class="godk-etikett">AI:ns skäl:</span> {{ g.skal }}</p>
+<p class="godk-meta">Föreslaget {{ g.skapad_at | datum }}. Inget görs förrän du godkänner.</p>
+<div class="godk-knappar">
 <form hx-post="/api/sakerhetskopia/godkannande/{{ g.id }}/godkann" hx-disabled-elt="button">
 {% if g.typ == "ATERSTALL" %}
-<label>Skriv ÅTERSTÄLL för att bekräfta</label>
-<input name="bekraftelse" required autocomplete="off">
+<label for="godk-bekraft-{{ g.id }}">Skriv ÅTERSTÄLL för att bekräfta</label>
+<input type="text" id="godk-bekraft-{{ g.id }}" name="bekraftelse" required autocomplete="off">
 {% endif %}
 <button type="submit">Godkänn</button>
 </form>
 <form hx-post="/api/sakerhetskopia/godkannande/{{ g.id }}/avsla" hx-disabled-elt="button">
-<label>Varför inte? (valfritt)</label>
-<input name="orsak" autocomplete="off">
+<label for="godk-orsak-{{ g.id }}">Varför inte? (valfritt)</label>
+<input type="text" id="godk-orsak-{{ g.id }}" name="orsak" autocomplete="off">
 <button type="submit" class="sekundar">Avslå</button>
 </form>
+</div>
 </div>
 {% endfor %}
 {% if godk_senaste %}
@@ -65,15 +66,13 @@
 </ul>
 </div>
 {% endif %}
-<table class="staplad">
-<tbody>
-<tr><th scope="row">Senaste kopia</th><td>{% if o.kopia %}{{ o.kopia.ts | datum }}{% else %}Ingen ännu{% endif %}</td></tr>
-<tr><th scope="row">Senast skickad utanför huset</th><td>{% if o.uppladdning %}{{ o.uppladdning.ts | datum }}{% else %}Aldrig{% endif %}</td></tr>
-<tr><th scope="row">Senaste provläsning</th><td>{% if o.provlasning %}{{ o.provlasning.ts | datum }}{% if o.provlasning.manuell %} (gjord för hand){% endif %}{% else %}Ingen ännu{% endif %}</td></tr>
-<tr><th scope="row">Nästa kopia</th><td>{% if o.nasta.kopia %}{{ o.nasta.kopia.strftime("%Y-%m-%d") }} kl. {{ o.nasta.kopia.strftime("%H.%M") }}{% else %}Av{% endif %}</td></tr>
-<tr><th scope="row">Nästa provläsning</th><td>{% if o.nasta.provlas %}{{ o.nasta.provlas.strftime("%Y-%m-%d") }} kl. {{ o.nasta.provlas.strftime("%H.%M") }}{% else %}Av{% endif %}</td></tr>
-</tbody>
-</table>
+<dl class="nyckeltal">
+<dt>Senaste kopia</dt><dd>{% if o.kopia %}{{ o.kopia.ts | datum }}{% else %}Ingen ännu{% endif %}</dd>
+<dt>Senast skickad utanför huset</dt><dd>{% if o.uppladdning %}{{ o.uppladdning.ts | datum }}{% else %}Aldrig{% endif %}</dd>
+<dt>Senaste provläsning</dt><dd>{% if o.provlasning %}{{ o.provlasning.ts | datum }}{% if o.provlasning.manuell %} (gjord för hand){% endif %}{% else %}Ingen ännu{% endif %}</dd>
+<dt>Nästa kopia</dt><dd>{% if o.nasta.kopia %}{{ o.nasta.kopia.strftime("%Y-%m-%d") }} kl. {{ o.nasta.kopia.strftime("%H.%M") }}{% else %}Av{% endif %}</dd>
+<dt>Nästa provläsning</dt><dd>{% if o.nasta.provlas %}{{ o.nasta.provlas.strftime("%Y-%m-%d") }} kl. {{ o.nasta.provlas.strftime("%H.%M") }}{% else %}Av{% endif %}</dd>
+</dl>
 <p><a href="/hjalp/handbok/sakerhetskopia">Så fungerar säkerhetskopian</a></p>
 <p>Du kan också fråga AI-handläggaren, till exempel: Är diariet säkerhetskopierat?</p>
 </section>
@@ -131,42 +130,52 @@
 <summary><h2>Kopior</h2><span class="del-status">{{ kopior | length }} {{ "kopia" if kopior | length == 1 else "kopior" }}{% if kopior %}, senast {{ kopior[0].tid | datum }}{% endif %}</span></summary>
 <section class="backup-inre" id="kopior">
 {% if kopior %}
-<table class="staplad">
-<thead><tr><th scope="col">Datum</th><th scope="col">Typ</th><th scope="col">Storlek</th><th scope="col">Kontrollerad</th></tr></thead>
-<tbody>
+<ul class="kopialista">
 {% for k in kopior %}
-<tr>
-<td>{{ k.tid | datum }}<br><small>{{ k.namn }}</small></td>
-<td>{% if k.typ == "KOPIA" %}Kopia i huset{% else %}Krypterad kopia{% endif %}</td>
-<td>{{ "%.1f"|format(k.storlek / 1048576) }} MB</td>
-<td>{% if k.ok is none %}–{% elif k.ok %}Hel{% else %}Inte hel{% endif %}</td>
-</tr>
+<li class="kopia">
+<div class="kopia-rubrik">
+<strong>{{ k.tid | datum }}</strong>
+<span>{% if k.typ == "KOPIA" %}Kopia i huset{% else %}Krypterad kopia{% endif %} · {{ "%.1f"|format(k.storlek / 1048576) }} MB</span>
+{% if k.ok is not none %}{% if k.ok %}<span class="badge badge-ok">Hel</span>{% else %}<span class="badge badge-varning">Inte hel</span>{% endif %}{% endif %}
+<small>{{ k.namn }}</small>
+</div>
 {% if k.typ == "KOPIA" %}
-<tr><td colspan="4">
+<div class="kopia-knappar">
 <form hx-post="/api/sakerhetskopia/jobb" hx-disabled-elt="button">
 <input type="hidden" name="typ" value="PROVLAS">
 <input type="hidden" name="kopia" value="{{ k.namn }}">
-<button type="submit">Provläs</button>
+<button type="submit" class="sekundar">Provläs</button>
 </form>
-<details>
+<details class="aterstall">
 <summary>Återställ diariet från den här kopian</summary>
-<p class="varning">Allt som har hänt i diariet efter kopian försvinner. Först tas en ny kopia av diariet som det är nu, så att det går att ångra. Alla som är inloggade får fortsätta, men de ser diariet som det var då.</p>
+<p class="varning">Allt som har hänt i diariet efter kopian försvinner. Först tas en ny kopia av diariet som det är nu, så att det går att ångra. Alla som är inloggade får fortsätta, men de ser diariet som det var då. Inställningarna för säkerhetskopian behålls.</p>
 <form hx-post="/api/sakerhetskopia/jobb" hx-disabled-elt="button">
 <input type="hidden" name="typ" value="ATERSTALL">
 <input type="hidden" name="kopia" value="{{ k.namn }}">
 <label for="bekraft-{{ k.namn }}">Skriv ÅTERSTÄLL för att bekräfta</label>
-<input id="bekraft-{{ k.namn }}" name="bekraftelse" required autocomplete="off">
+<input type="text" id="bekraft-{{ k.namn }}" name="bekraftelse" required autocomplete="off">
 <button type="submit">Återställ</button>
 </form>
 </details>
-</td></tr>
+</div>
+{% else %}
+<p class="kopia-not">Kan bara läsas på en dator som har den hemliga nyckeln.</p>
 {% endif %}
+</li>
 {% endfor %}
-</tbody>
-</table>
+</ul>
 {% else %}
 <p>Inga kopior ännu.</p>
 {% endif %}
+<h3>Provläsning gjord för hand</h3>
+<p>Den krypterade kopian kan bara läsas på en dator som har den hemliga nyckeln. Gör det en gång per termin (<code>diarium-sakerhetskopia --provlas &lt;fil&gt;</code>) och skriv sedan här vad du läste tillbaka.</p>
+<form hx-post="/api/installningar/provlasning" hx-disabled-elt="button">
+<div class="form-row">
+<label for="provlas-notering">Vad läste du tillbaka, och var?</label>
+<input type="text" id="provlas-notering" name="notering" required maxlength="500" placeholder="Till exempel: kopian från 1 mars, på registratorns dator">
+</div>
+<button type="submit">Registrera provläsning</button>
+</form>
 </section>
 </details>
 
@@ -220,7 +229,7 @@
 </fieldset>
 <fieldset>
 <legend>När</legend>
-<div class="form-row">
+<div class="form-row kryss">
 <input type="hidden" name="backup_pa" value="0">
 <input type="checkbox" name="backup_pa" value="1" id="backup_pa"{% if o.installningar.backup_pa.varde == "1" %} checked{% endif %}>
 <label for="backup_pa">Ta en kopia varje natt</label>
@@ -234,7 +243,7 @@
 <input type="number" id="backup_dagar" name="backup_dagar" value="{{ o.installningar.backup_dagar.varde }}" min="7" max="3650">
 <small>Äldre kopior tas bort, så att gallring och radering får effekt även i kopiorna.</small>
 </div>
-<div class="form-row">
+<div class="form-row kryss">
 <input type="hidden" name="provlas_pa" value="0">
 <input type="checkbox" name="provlas_pa" value="1" id="provlas_pa"{% if o.installningar.provlas_pa.varde == "1" %} checked{% endif %}>
 <label for="provlas_pa">Provläs den senaste kopian varje vecka</label>
@@ -258,7 +267,7 @@
 </fieldset>
 <fieldset>
 <legend>Utanför huset</legend>
-<div class="form-row">
+<div class="form-row kryss">
 <input type="hidden" name="backup_skicka" value="0">
 <input type="checkbox" name="backup_skicka" value="1" id="backup_skicka"{% if o.installningar.backup_skicka.varde == "1" %} checked{% endif %}>
 <label for="backup_skicka">Skicka en krypterad kopia till molnet varje natt</label>
@@ -290,9 +299,12 @@
 </form>
 <form hx-post="/api/sakerhetskopia/nyckel" hx-disabled-elt="button">
 <h3>Lägg till en publik nyckel</h3>
-<label for="nyckel-text">Publik nyckel</label><textarea id="nyckel-text" name="text" rows="4" required></textarea>
+<div class="form-row">
+<label for="nyckel-text">Publik nyckel</label>
+<textarea id="nyckel-text" name="text" rows="5" required placeholder="-----BEGIN PGP PUBLIC KEY BLOCK-----"></textarea>
+<small>Klistra in den publika nyckeln. Den börjar med <code>-----BEGIN PGP PUBLIC KEY BLOCK-----</code>. Den hemliga nyckeln ska aldrig in här.</small>
+</div>
 <button type="submit">Lägg till nyckeln</button>
-<small>Klistra in den publika nyckeln (den börjar med -----BEGIN PGP PUBLIC KEY BLOCK-----). Den hemliga nyckeln ska aldrig in här.</small>
 </form>
 </section>
 </details>

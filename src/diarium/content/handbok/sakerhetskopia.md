@@ -39,7 +39,7 @@ Gör så här om diariet har gått sönder eller om något stort blev fel:
 1. Öppna sidan Säkerhetskopia och gå till **Kopior**.
 2. Välj den senaste kopian som är hel, öppna "Återställ diariet från den här kopian" och skriv **ÅTERSTÄLL**.
 3. Först tas en ny kopia av diariet som det är nu. Det går alltså att ångra.
-4. Sedan läses den valda kopian in. Allt som hände i diariet efter kopian försvinner. Det som gallrades efter kopian gallras igen, med hjälp av gallringsjournalen.
+4. Sedan läses den valda kopian in. Allt som hände i diariet efter kopian försvinner. Inloggningarna, jobblistan, förslagen från AI och inställningarna för säkerhetskopian (mapp, tider, molntjänst och nyckel) behålls. Det som gallrades efter kopian gallras igen, med hjälp av gallringsjournalen.
 5. Skriv ner vad som hände efter kopians datum och registrera det igen, till exempel mejl som kom in samma dag.
 
 Återställningen görs bara på sidan, aldrig av AI:n. Har servern själv gått sönder, så att webbsidan inte fungerar, behöver IT läsa tillbaka kopian på en ny server. Hur det går till står i handboken för administratören.
