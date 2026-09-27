@@ -168,3 +168,19 @@ def test_hjalpsidan_visas(env):
     logga_in(client, "ADMIN")
     r = client.get("/hjalp/handbok/sakerhetskopia")
     assert r.status_code == 200 and "Säkerhetskopia" in r.text
+
+
+def test_tiderna_till_ai_ar_svensk_tid(env, tmp_path):
+    """AI:n fick tider i UTC och sa fel klockslag (13.35 i stället för 15.35). Allt till AI:n är svensk tid."""
+    _, db = env
+    _mapp(db, tmp_path)
+    from diarium import backup
+    from diarium.sakerhetskopia import ta_kopia
+    ta_kopia(db, os.environ["DIARIUM_STORE"], str(tmp_path / "kopior"))
+    c = _conn(db)
+    ts = c.execute("SELECT ts FROM audit_logg WHERE kanal = 'sakerhetskopia' ORDER BY id DESC LIMIT 1").fetchone()[0]
+    o = backup.oversikt_json(c)
+    c.close()
+    lokal = datetime.strptime(ts, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).astimezone(SE).strftime("%Y-%m-%d %H:%M")
+    assert o["kopia"]["ts"] == lokal
+    assert "Z" not in json.dumps(o)

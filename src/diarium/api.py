@@ -393,6 +393,7 @@ async def sakerhetskopia_installning_post(request: Request):
                 backup.spara(conn, nyckel, varde, user["id"])
             except ValueError as e:
                 raise HTTPException(400, str(e))
+        _via_chatten(conn, form, user, "installning", None)
         is_htmx = request.headers.get("hx-request") == "true"
         if is_htmx:
             from datetime import datetime

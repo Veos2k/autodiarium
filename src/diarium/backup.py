@@ -1065,14 +1065,17 @@ def oversikt_json(conn, nu=None):
     o = oversikt(conn, nu)
 
     def _tid(t):
-        if isinstance(t, datetime):
-            return t.strftime("%Y-%m-%d %H:%M")
-        return t
+        return t  # _rengor gör om tiderna till lokal tid
 
     def _rengor(obj):
-        """Gör en dict lista JSON-serialiserbar."""
+        """Gör en dict lista JSON-serialiserbar. Alla tider blir svensk lokal tid, så att AI:n inte räknar fel på tidszonen."""
         if isinstance(obj, datetime):
-            return obj.strftime("%Y-%m-%d %H:%M")
+            return (obj.astimezone(SE) if obj.tzinfo else obj).strftime("%Y-%m-%d %H:%M")
+        if isinstance(obj, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})", obj):
+            try:
+                return datetime.fromisoformat(obj.replace("Z", "+00:00")).astimezone(SE).strftime("%Y-%m-%d %H:%M")
+            except ValueError:
+                return obj
         if isinstance(obj, dict):
             return {k: _rengor(v) for k, v in obj.items()}
         if isinstance(obj, list):
