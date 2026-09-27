@@ -1,6 +1,13 @@
-"""Gate (senior): säkerhetskopian är hel, kan kontrolleras och upptäcker saknade eller ändrade filer."""
+"""Gate (senior): säkerhetskopian är hel, kan kontrolleras och upptäcker saknade eller ändrade filer.
+Beslut av användaren 2026-09-26: kopian i huset är okrypterad, kopian som lämnar huset är krypterad,
+och det ska gå att läsa tillbaka den. Bara krypterade filer får skickas till molnet."""
+import json
 import os
+import shutil
 import sqlite3
+import time
+
+import pytest
 
 from test_ui_flows import env, rader  # noqa: F401
 
@@ -35,3 +42,96 @@ def test_kopia_och_kontroll(env, tmp_path):
     assert not res["ok"] and res["antal_fel"] == 2
     assert main(["--kontrollera", mapp]) == 1
     assert main(["--kontrollera", mapp2]) == 0
+
+
+def _losen(tmp_path):
+    """gpg med lösenord: inget nyckelknippe behövs, och testet rör inte användarens ~/.gnupg."""
+    fil = tmp_path / "losen.txt"
+    fil.write_text("ett långt lösenord som bara systemadministratören har\n")
+    fil.chmod(0o600)
+    os.environ["GNUPGHOME"] = str(tmp_path / "gnupg")
+    os.makedirs(os.environ["GNUPGHOME"], mode=0o700, exist_ok=True)
+    os.environ["DIARIUM_BACKUP_LOSENFIL"] = str(fil)
+    os.environ.pop("DIARIUM_BACKUP_MOTTAGARE", None)
+    return str(fil)
+
+
+@pytest.mark.skipif(not shutil.which("gpg"), reason="gpg saknas")
+def test_krypterad_blob_och_aterlasning(env, tmp_path):
+    """Hela vägen: kopia -> krypterad blob -> tillbaka till en ny databas som går att läsa."""
+    _, db = env
+    from diarium.sakerhetskopia import aterlas, gor_blob, ta_kopia
+    store = os.environ["DIARIUM_STORE"]
+    _losen(tmp_path)
+    mapp, res = ta_kopia(db, store, str(tmp_path / "kopior"))
+    blob = gor_blob(mapp)
+
+    assert blob.endswith(".gpg") and os.path.getsize(blob) > 0
+    assert oct(os.stat(blob).st_mode)[-3:] == "600"
+    rått = open(blob, "rb").read()
+    assert b"Exempelskolan" not in rått and b"SQLite format" not in rått, "blobben får inte gå att läsa"
+
+    ny_db, nya_filer = str(tmp_path / "ny" / "diarium.db"), str(tmp_path / "ny" / "objects")
+    svar = aterlas(blob, ny_db, nya_filer)
+    assert svar["ok"] and svar["antal_filer"] == res["antal_filer"]
+    c = sqlite3.connect(ny_db)
+    assert c.execute("SELECT COUNT(*) FROM handling").fetchone()[0] == rader(db, "SELECT COUNT(*) FROM handling")
+    assert c.execute("SELECT COUNT(*) FROM audit_logg WHERE kanal = 'aterlasning'").fetchone()[0] == 1
+    c.close()
+    sha = rader(db, "SELECT sha256 FROM fil LIMIT 1")
+    assert os.path.exists(os.path.join(nya_filer, sha[:2], sha)), "filen finns med rätt namn"
+
+    # Skriver inte över en databas som finns, om man inte säger till.
+    with pytest.raises(OSError, match="finns redan"):
+        aterlas(blob, ny_db, nya_filer)
+    assert aterlas(blob, ny_db, nya_filer, skriv_over=True)["ok"]
+
+
+@pytest.mark.skipif(not shutil.which("gpg"), reason="gpg saknas")
+def test_trasig_blob_lases_inte_tillbaka(env, tmp_path):
+    """En kopia som någon har ändrat i ska inte gå att läsa tillbaka."""
+    _, db = env
+    from diarium.sakerhetskopia import aterlas, gor_blob, kontrollera, ta_kopia
+    _losen(tmp_path)
+    mapp, _ = ta_kopia(db, os.environ["DIARIUM_STORE"], str(tmp_path / "kopior"))
+    sha = rader(db, "SELECT sha256 FROM fil LIMIT 1")
+    p = os.path.join(mapp, "filer", sha[:2], sha)
+    os.chmod(p, 0o600)  # filerna är skrivskyddade
+    open(p, "wb").write("annat innehåll".encode())
+    assert not kontrollera(mapp)["ok"]
+    with pytest.raises(OSError, match="inte hel"):
+        aterlas(gor_blob(mapp), str(tmp_path / "x.db"), str(tmp_path / "xobj"))
+
+
+def test_bara_krypterat_far_lamna_huset(env, tmp_path):
+    """Okrypterade kopior får aldrig skickas till molnet."""
+    from diarium.sakerhetskopia import ladda_upp
+    with pytest.raises(OSError, match="Bara krypterade"):
+        ladda_upp(str(tmp_path / "kopia.tar.gz"), "gdrive:diarium")
+
+
+def test_gamla_kopior_rensas(env, tmp_path):
+    """Gallring och radering ska få effekt även i kopiorna: äldre än så här många dagar tas bort."""
+    from diarium.sakerhetskopia import rensa
+    mal = tmp_path / "kopior"
+    mal.mkdir()
+    (mal / "diarium-2020-01-01T020000").mkdir()
+    (mal / "diarium-2020-01-02T020000.tar.gz.gpg").write_bytes(b"x")
+    ny = mal / f"diarium-{time.strftime('%Y-%m-%dT%H%M%S')}"
+    ny.mkdir()
+    (mal / "annat").mkdir()
+    os.environ.pop("DIARIUM_BACKUP_FJARR", None)
+    bort = rensa(str(mal), dagar=90)
+    assert sorted(bort) == ["diarium-2020-01-01T020000", "diarium-2020-01-02T020000.tar.gz.gpg"]
+    assert ny.exists() and (mal / "annat").exists()
+
+
+def test_kopian_star_i_loggen(env, tmp_path):
+    """Varje säkerhetskopia loggas, så att revisorn kan se att de tas."""
+    _, db = env
+    from diarium.sakerhetskopia import ta_kopia
+    ta_kopia(db, os.environ["DIARIUM_STORE"], str(tmp_path / "kopior"))
+    c = sqlite3.connect(db)
+    rad = c.execute("SELECT aktor_typ, atgard, efter FROM audit_logg WHERE kanal = 'sakerhetskopia'").fetchone()
+    c.close()
+    assert rad[0] == "SYSTEM" and rad[1] == "EXPORT" and json.loads(rad[2])["ok"] is True

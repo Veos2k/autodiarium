@@ -31,12 +31,16 @@ from the proxy, and the login lockout (10 failures in 15 minutes per address) wo
 ## Operations
 
 ```bash
-diarium-sakerhetskopia /backups                       # consistent copy of database + files, checked
-diarium-sakerhetskopia --kontrollera /backups/diarium-<time>
+# nightly: copy to another disk on the LAN, encrypted blob to the cloud, delete copies older than 90 days
+DIARIUM_BACKUP_MOTTAGARE=<gpg key> DIARIUM_BACKUP_FJARR=gdrive:diarium \
+  diarium-sakerhetskopia /disk2/backups --blob --ladda-upp --rensa
+
+diarium-sakerhetskopia --kontrollera /disk2/backups/diarium-<time>
+diarium-sakerhetskopia --aterlas <copy or blob> --db /path/diarium.db --filer /path/objects
 diarium-verifiera                                     # verify the audit log hash chain
 ```
 
-Never copy the database file directly while the server runs. Encrypt backups before they leave the machine.
+The local copy is not encrypted and must stay on a disk that only the administrator can reach. The blob is encrypted with gpg (AES-256) and is meant for storage outside the building; only files ending in `.gpg` are uploaded. Generate the gpg key on another machine and import only the public key on the server, so a break-in on the server does not expose old backups. Restore always verifies the copy first, including the log hash chain, and refuses a copy that was changed. Never copy the database file directly while the server runs.
 
 ## Environment variables
 
@@ -46,6 +50,10 @@ Never copy the database file directly while the server runs. Encrypt backups bef
 - `DIARIUM_MAX_FIL`: largest upload in bytes (default 50 000 000)
 - `DIARIUM_SCAN_DIR`: folder to watch for scanned documents
 - `DIARIUM_MCP_TOKEN`: token for the AI agent at the MCP server
+- `DIARIUM_BACKUP_MOTTAGARE`: gpg key to encrypt the backup blob to. Generate the key on another machine and import only the public key here
+- `DIARIUM_BACKUP_LOSENFIL`: file with a passphrase, used only if there is no key (weaker: the secret is then on the server)
+- `DIARIUM_BACKUP_FJARR`: rclone target for the blob, for example `gdrive:diarium`
+- `DIARIUM_BACKUP_DAGAR`: how long copies are kept, default 90
 - `DIARIUM_PUBLIK_URL`: the public address in download links, for example `https://diarium.skolan.se` (default: the address of the request)
 - `DIARIUM_SMTP_HOST`, `DIARIUM_SMTP_PORT` (587), `DIARIUM_SMTP_USER`, `DIARIUM_SMTP_PASS`, `DIARIUM_SMTP_FROM`: send the reply e-mail. Without `DIARIUM_SMTP_HOST` nothing is sent, and the registrator sends the reply from their own mail program
 - `LOCAL_LLM_URL`: local OpenAI-compatible LLM (the AI support and the help chat)

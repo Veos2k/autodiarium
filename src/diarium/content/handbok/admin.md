@@ -109,16 +109,55 @@ Från 2029-01-01 byter systemet själv till fulla regler: registrering, skyndsam
 - **Skapa:** för allt annat, till exempel papper som du har skannat, filer från USB eller lärplattform, och handlingar som skolan själv har skrivit. Klicka **Skapa** i menyn, dra in filerna och klicka **Registrera filerna**. Kontrollera sedan listan och lägg handlingarna i ett ärende. Du kommer direkt till den första handlingen att granska, och efter **Spara och godkänn** till nästa. Finns samma fil redan i en annan handling visas det överst på sidan. Har AI-stödet inte hunnit ge ett förslag står det "inget AI-förslag ännu": fyll då i uppgifterna direkt på handlingens sida. Ett samtal eller ett möte skriver du som en tjänsteanteckning på samma sida.
 
 ## Säkerhetskopiering och återläsning
-Systemadministratören tar kopian med kommandot `diarium-sakerhetskopia /mapp/för/kopior`, till exempel varje natt. Kommandot gör en hel kopia av databasen och alla filer, även när systemet är igång, och kontrollerar kopian direkt. Resultatet står i filen `KONTROLL.json` i kopian. Kopiera aldrig databasfilen direkt medan systemet är igång: kopian kan bli trasig.
+Kopian görs med `diarium-sakerhetskopia`, till exempel varje natt. Kommandot gör en hel kopia av databasen och alla filer, även när systemet är igång, och kontrollerar kopian direkt. Resultatet står i filen `KONTROLL.json` i kopian. Kopiera aldrig databasfilen direkt medan systemet är igång: kopian kan bli trasig.
+
+Två kopior behövs, och de har olika syften:
+
+| Kopia | Var | Krypterad | Syfte |
+|---|---|---|---|
+| Kopian i huset | en annan disk i det egna nätet | nej | snabb återläsning efter ett haveri |
+| Blobben | hos en molntjänst | ja, alltid | räddar diariet om huset brinner |
+
+### Så här tas kopian varje natt
+```
+DIARIUM_DB=/sökväg/diarium.db DIARIUM_STORE=/sökväg/objects \
+DIARIUM_BACKUP_MOTTAGARE=<nyckelns fingeravtryck> \
+DIARIUM_BACKUP_FJARR=gdrive:diarium \
+diarium-sakerhetskopia /disk2/kopior --blob --ladda-upp --rensa
+```
+- `--blob` packar ihop kopian till en enda krypterad fil (gpg, AES-256).
+- `--ladda-upp` skickar den filen med rclone. Bara filer som slutar på `.gpg` skickas.
+- `--rensa` tar bort kopior som är äldre än 90 dagar, både här och i molnet. Det behövs för att gallring och radering ska få effekt även i kopiorna.
+
+### Nyckeln
+Gör nyckeln på en annan dator än servern, och för bara över den publika delen:
+```
+gpg --quick-generate-key "backup@skolan.example" rsa4096 encr never   # på administratörens dator
+gpg --export --armor backup@skolan.example > publik.asc               # denna fil till servern
+gpg --import publik.asc                                               # på servern
+```
+Då finns bara den publika nyckeln på servern. Den som tar sig in på servern kan inte läsa gamla kopior. Den hemliga nyckeln och dess lösenord ska ligga i ett kassaskåp eller i en lösenordstjänst, på två ställen. **Utan nyckeln är kopiorna värdelösa.**
+
+Går det inte att sköta en nyckel kan man i stället använda ett långt lösenord i en fil: `DIARIUM_BACKUP_LOSENFIL=/etc/diarium/backup.losen`. Filen får bara läsas av sin ägare (`chmod 600`). Det är sämre, eftersom lösenordet då finns på servern.
+
+### Återläsning
+```
+diarium-sakerhetskopia --aterlas /disk2/kopior/diarium-2027-03-01T020000.tar.gz.gpg \
+    --db /sökväg/diarium.db --filer /sökväg/objects
+```
+Kommandot läser upp filen, kontrollerar hela kopian och vägrar läsa tillbaka en kopia som någon har ändrat i. En databas som redan finns skrivs inte över utan `--skriv-over`. Återläsningen loggas.
 
 Checklista varje vecka:
 - [ ] Kopian har tagits, och `KONTROLL.json` visar `"ok": true`.
-- [ ] Kopian har flyttats till en annan plats.
-- [ ] Kopian är krypterad.
-- [ ] Minst en gång per termin: läs tillbaka kopian på en testmaskin och kontrollera att sökningen och en slumpvis vald fil fungerar. Kommandot `diarium-sakerhetskopia --kontrollera /mapp/för/kopian` kontrollerar att databasen är hel, att loggkedjan är obruten och att varje fil finns med rätt innehåll.
-- [ ] Verifiera loggkedjan efter återläsning (se revisorns handbok).
+- [ ] Blobben finns hos molntjänsten, med rätt datum och rimlig storlek.
+- [ ] Kopior som är äldre än 90 dagar är borta.
 
-Säkerhetskopior är inte allmänna handlingar (2 kap. 13 § TF), men de omfattas av dataskyddsreglerna.
+Checklista varje termin:
+- [ ] Läs tillbaka en kopia på en testmaskin, logga in, sök fram en handling och öppna en fil.
+- [ ] Verifiera loggkedjan efter återläsningen (se revisorns handbok).
+- [ ] Kontrollera att någon annan än systemadministratören kommer åt nyckeln.
+
+Säkerhetskopior är inte allmänna handlingar (2 kap. 13 § TF), men de innehåller personuppgifter och uppgifter som omfattas av sekretess. Därför: kryptering innan de lämnar huset, nyckeln kvar hos huvudmannen, biträdesavtal med den som lagrar dem, och en rad om kopiorna i registerförteckningen.
 
 ## Felsökning
 - **Inga nya mejl:** kontrollera inloggningen till arkiv@ och att tjänsten för intag är igång.
