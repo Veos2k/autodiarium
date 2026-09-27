@@ -53,16 +53,11 @@ def varde(conn, nyckel):
     return installningar(conn)[nyckel]["varde"]
 
 
-def spara(conn, nyckel, varde, aktor_id):
-    """Spara en inställning. Validerar, loggar och sparar."""
+def validera(nyckel, varde):
+    """Validera en inställningsvärde. Returnerar det normaliserade värdet."""
     if nyckel not in NYCKLAR:
         raise ValueError("Okänd inställning.")
     varde = str(varde).strip()
-    gammal = _tabell(conn, nyckel)
-    if gammal is not None and gammal.strip() == varde:
-        return varde
-
-    # Validera
     if nyckel in ("backup_tid", "provlas_tid"):
         if not KLOCKSLAG_RE.match(varde):
             raise ValueError("Skriv klockslaget som TT:MM, till exempel 02:00.")
@@ -80,6 +75,38 @@ def spara(conn, nyckel, varde, aktor_id):
             raise ValueError("Skriv en fullständig sökväg, till exempel /backup/kopior.")
         if ".." in os.path.normpath(varde).split(os.sep):
             raise ValueError("Sökvägen får inte innehålla ..")
+    elif nyckel == "export_mapp":
+        if varde and not os.path.isabs(varde):
+            raise ValueError("Skriv en fullständig sökväg, till exempel /backup/export.")
+        if varde and ".." in os.path.normpath(varde).split(os.sep):
+            raise ValueError("Sökvägen får inte innehålla ..")
+    elif nyckel == "gallringsjournal":
+        if varde and not os.path.isabs(varde):
+            raise ValueError("Skriv en fullständig sökväg till en fil.")
+        if varde and ".." in os.path.normpath(varde).split(os.sep):
+            raise ValueError("Sökvägen får inte innehålla ..")
+    elif nyckel == "backup_fjarr":
+        if varde and not re.fullmatch(r"^[A-Za-z0-9_.-]+:[^\s]*$", varde):
+            raise ValueError("Skriv molntjänsten som namn:mapp, till exempel gdrive-krypterad:diarium.")
+    elif nyckel == "backup_mottagare":
+        if varde:
+            # Bara formatet: tomt, 8-40 hex-tecken eller e-postliknande
+            om_hex = re.fullmatch(r"[0-9a-fA-F]{8,40}", varde)
+            om_mail = re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", varde)
+            if not (om_hex or om_mail):
+                raise ValueError("Skriv nyckelns fingeravtryck (hex) eller e-postadressen.")
+    return varde
+
+
+def spara(conn, nyckel, varde, aktor_id):
+    """Spara en inställning. Validerar, loggar och sparar."""
+    varde = validera(nyckel, varde)
+    gammal = _tabell(conn, nyckel)
+    if gammal is not None and gammal.strip() == varde:
+        return varde
+
+    # Filsystem- och GPG-kontroller
+    if nyckel == "backup_mapp":
         try:
             os.makedirs(varde, exist_ok=True)
         except PermissionError as e:
@@ -87,10 +114,6 @@ def spara(conn, nyckel, varde, aktor_id):
         if not os.access(varde, os.W_OK):
             raise ValueError(f"Servern kan inte skriva i {varde}. Välj en annan mapp eller be IT ge servern rätt att skriva där.")
     elif nyckel == "export_mapp":
-        if varde and not os.path.isabs(varde):
-            raise ValueError("Skriv en fullständig sökväg, till exempel /backup/export.")
-        if varde and ".." in os.path.normpath(varde).split(os.sep):
-            raise ValueError("Sökvägen får inte innehålla ..")
         if varde:
             try:
                 os.makedirs(varde, exist_ok=True)
@@ -99,10 +122,6 @@ def spara(conn, nyckel, varde, aktor_id):
             if not os.access(varde, os.W_OK):
                 raise ValueError(f"Servern kan inte skriva i {varde}. Välj en annan mapp eller be IT ge servern rätt att skriva där.")
     elif nyckel == "gallringsjournal":
-        if varde and not os.path.isabs(varde):
-            raise ValueError("Skriv en fullständig sökväg till en fil.")
-        if varde and ".." in os.path.normpath(varde).split(os.sep):
-            raise ValueError("Sökvägen får inte innehålla ..")
         if varde:
             mapp = os.path.dirname(varde)
             try:
@@ -111,9 +130,6 @@ def spara(conn, nyckel, varde, aktor_id):
                 raise ValueError(f"Servern kan inte skriva i {mapp}. Välj en annan mapp eller be IT ge servern rätt att skriva där.") from e
             if not os.access(mapp, os.W_OK):
                 raise ValueError(f"Servern kan inte skriva i {mapp}. Välj en annan mapp eller be IT ge servern rätt att skriva där.")
-    elif nyckel == "backup_fjarr":
-        if varde and not re.fullmatch(r"^[A-Za-z0-9_.-]+:[^\s]*$", varde):
-            raise ValueError("Skriv molntjänsten som namn:mapp, till exempel gdrive-krypterad:diarium.")
     elif nyckel == "backup_mottagare":
         if varde:
             # Kontrollera att nyckeln finns
@@ -1042,3 +1058,70 @@ def oversikt(conn, nu=None):
         "schema_igang": schema_igang,
         "schema_senast": schema_senast,
     }
+
+
+def oversikt_json(conn, nu=None):
+    """Oversikt som JSON-serialiserbar dict, för MCP och chatten."""
+    o = oversikt(conn, nu)
+
+    def _tid(t):
+        if isinstance(t, datetime):
+            return t.strftime("%Y-%m-%d %H:%M")
+        return t
+
+    def _rengor(obj):
+        """Gör en dict lista JSON-serialiserbar."""
+        if isinstance(obj, datetime):
+            return obj.strftime("%Y-%m-%d %H:%M")
+        if isinstance(obj, dict):
+            return {k: _rengor(v) for k, v in obj.items()}
+        if isinstance(obj, list):
+            return [_rengor(v) for v in obj]
+        return obj
+
+    # Skapa en kopia av varje dict i senaste_jobb med bara de fälten vi vill ha
+    jobb_ut = []
+    for j in o.get("senaste_jobb", [])[:5]:
+        res = j.get("resultat") or {}
+        if isinstance(res, dict):
+            # Kort version av resultatet
+            res_kort = {}
+            for k, v in res.items():
+                if isinstance(v, str) and len(v) > 200:
+                    res_kort[k] = v[:200]
+                else:
+                    res_kort[k] = v
+        else:
+            res_kort = res
+        jobb_ut.append({
+            "id": j.get("id"),
+            "namn": j.get("namn"),
+            "typ": j.get("typ"),
+            "status": j.get("status"),
+            "skapad_at": _tid(j.get("skapad_at")),
+            "klar_at": _tid(j.get("klar_at")),
+            "fel": j.get("fel"),
+            "resultat": res_kort,
+        })
+
+    # installningar: bara värdena
+    inst = {}
+    for k, v in o.get("installningar", {}).items():
+        if isinstance(v, dict):
+            inst[k] = v.get("varde", "")
+        else:
+            inst[k] = v
+
+    ut = {
+        "kopia": o.get("kopia"),
+        "uppladdning": o.get("uppladdning"),
+        "provlasning": o.get("provlasning"),
+        "varningar": o.get("varningar", []),
+        "nasta": o.get("nasta"),
+        "aktivt_jobb": o.get("aktivt_jobb"),
+        "senaste_jobb": jobb_ut,
+        "installningar": inst,
+        "sida": "/sakerhetskopia",
+        "hjalp": "/hjalp/handbok/sakerhetskopia",
+    }
+    return _rengor(ut)

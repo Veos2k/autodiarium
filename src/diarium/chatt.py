@@ -201,6 +201,51 @@ def verktyg_for(roll):
                 }
             }
         })
+        bas.append({
+            "type": "function",
+            "function": {
+                "name": "sakerhetskopia_status",
+                "description": ("Läget för säkerhetskopian: senaste kopia, uppladdning och provläsning, "
+                                "varningar, nästa kopia och pågående jobb."),
+                "parameters": {"type": "object", "properties": {}},
+            }
+        })
+        bas.append({
+            "type": "function",
+            "function": {
+                "name": "sakerhetskopia_starta",
+                "description": ("Föreslå att ett steg i säkerhetskopian körs nu. Personen får frågan "
+                                "Ja eller Nej i chatten."),
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "typ": {"type": "string", "enum": ["KOPIA", "PROVLAS", "EXPORT", "EARKIV", "RENSA", "TESTA_MOLN"]},
+                        "krypterad": {"type": "boolean"},
+                        "ar": {"type": "integer"},
+                    },
+                    "required": ["typ"],
+                }
+            }
+        })
+        bas.append({
+            "type": "function",
+            "function": {
+                "name": "sakerhetskopia_installning",
+                "description": ("Föreslå att en inställning för säkerhetskopian ändras. Personen får "
+                                "frågan Ja eller Nej."),
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "nyckel": {"type": "string", "enum": [
+                            "backup_mapp", "backup_pa", "backup_tid", "backup_dagar",
+                            "backup_skicka", "backup_fjarr", "backup_mottagare",
+                            "provlas_pa", "provlas_dag", "provlas_tid", "export_mapp"]},
+                        "varde": {"type": "string"},
+                    },
+                    "required": ["nyckel", "varde"],
+                }
+            }
+        })
     return bas
 
 
@@ -354,8 +399,11 @@ async def svara(conn, user, fraga, historik, sida=None):
                     res = andra_handling(conn, user, sida, args)
                     effekt["ladda_om"] = effekt["ladda_om"] or bool(res.get("andrat"))
                     result = json.dumps(res, ensure_ascii=False)
+                elif namn == "sakerhetskopia_status":
+                    result = run_verktyg(conn, namn, args)
                 elif namn in ("skapa_arende", "koppla_till_arende", "registrera_begaran", "godkann_handling",
-                              "expediera_begaran", "hantera_rattelse"):
+                              "expediera_begaran", "hantera_rattelse",
+                              "sakerhetskopia_starta", "sakerhetskopia_installning"):
                     res, fraga_ = bekrafta(conn, user, sida, namn, args)
                     if fraga_:
                         res = {"vantar_pa_svar": True, "fragan_som_visas": fraga_["fraga"],
@@ -429,6 +477,10 @@ def run_verktyg(conn, namn, args):
                         "lank": f"/handlingar/{r['id']}"} for r in res["rader"]]
             return json.dumps({"antal": res["antal"], "lista": lank, "visas_pa_sidan": True,
                                "forsta": traffar}, ensure_ascii=False)
+
+        elif namn == "sakerhetskopia_status":
+            from . import backup
+            return json.dumps(backup.oversikt_json(conn), ensure_ascii=False)
 
         else:
             return json.dumps({"fel": "okänt verktyg"}, ensure_ascii=False)
@@ -546,6 +598,74 @@ def bekrafta(conn, user, sida, namn, args):
         return {"vantar_pa_svar": True}, {"action": "/api/begaran", "falt": {"text": text, "kanal": kanal, "typ": typ},
                                           "fraga": f"Vill du registrera en begäran om {vad} ({hur}): ”{text}”? "
                                                    "Tidsmålet börjar räknas nu."}
+    if namn == "sakerhetskopia_starta":
+        from . import backup
+        if user.get("roll") != "ADMIN":
+            return {"fel": "verktyget är inte tillåtet"}, None
+        typ = str(args.get("typ") or "").upper()
+        if "ÅTERSTÄLL" in typ or "ATERSTALL" in typ:
+            return {"fel": "Återställningen görs på sidan /sakerhetskopia, inte i chatten. Öppna sidan åt personen om hen vill."}, None
+        tillatna = {"KOPIA", "PROVLAS", "EXPORT", "EARKIV", "RENSA", "TESTA_MOLN"}
+        if typ not in tillatna:
+            return {"fel": "Okänt jobb."}, None
+        falt = {"typ": typ}
+        if typ == "EXPORT":
+            krypterad = args.get("krypterad", True)
+            falt["krypterad"] = "1" if krypterad else "0"
+        elif typ == "EARKIV":
+            ar = args.get("ar")
+            if ar is not None:
+                falt["ar"] = str(ar)
+        # Bygg frågan
+        if typ == "KOPIA":
+            fraga = "Vill du att jag tar en kopia av diariet nu?"
+        elif typ == "PROVLAS":
+            fraga = "Vill du att jag provläser den senaste kopian nu? Diariet ändras inte."
+        elif typ == "EXPORT":
+            if falt.get("krypterad") == "1":
+                fraga = "Vill du att jag gör en krypterad export av hela diariet nu?"
+            else:
+                fraga = "Vill du att jag gör en okrypterad export av hela diariet nu? Den innehåller personuppgifter."
+        elif typ == "EARKIV":
+            if "ar" in falt:
+                fraga = f"Vill du att jag gör ett arkivpaket (E-ARK) för {falt['ar']} nu?"
+            else:
+                fraga = "Vill du att jag gör ett arkivpaket (E-ARK) för hela diariet nu?"
+        elif typ == "RENSA":
+            backup_dagar = backup.varde(conn, "backup_dagar")
+            fraga = f"Vill du att jag tar bort kopior som är äldre än {backup_dagar} dagar nu?"
+        elif typ == "TESTA_MOLN":
+            fjarr = backup.varde(conn, "backup_fjarr")
+            fraga = f"Vill du att jag testar kontakten med molntjänsten {fjarr}?"
+        else:
+            return {"fel": "Okänt jobb."}, None
+        return {"vantar_pa_svar": True}, {"action": "/api/sakerhetskopia/jobb", "falt": falt, "fraga": fraga}
+    if namn == "sakerhetskopia_installning":
+        from . import backup
+        if user.get("roll") != "ADMIN":
+            return {"fel": "verktyget är inte tillåtet"}, None
+        nyckel = str(args.get("nyckel") or "").strip()
+        varde = args.get("varde")
+        if nyckel not in backup.NYCKLAR or nyckel == "gallringsjournal":
+            return {"fel": "Den inställningen kan jag inte ändra."}, None
+        try:
+            ny = backup.validera(nyckel, str(varde))
+        except ValueError as e:
+            return {"fel": str(e)}, None
+        gammal = backup.varde(conn, nyckel)
+        if gammal == ny:
+            etikett = backup.NYCKLAR[nyckel][2]
+            return {"fel": f"{etikett} är redan {ny}."}, None
+        falt = {nyckel: ny}
+        etikett = backup.NYCKLAR[nyckel][2]
+        # För "0"/"1"-nycklar: skriv på/av i frågan
+        if nyckel in ("backup_pa", "backup_skicka", "provlas_pa"):
+            gammal_visat = "på" if gammal == "1" else "av"
+            ny_visat = "på" if ny == "1" else "av"
+            fraga = f"Vill du ändra {etikett.lower()} från {gammal_visat} till {ny_visat}?"
+        else:
+            fraga = f"Vill du ändra {etikett.lower()} från {gammal or 'inget'} till {ny}?"
+        return {"vantar_pa_svar": True}, {"action": "/api/sakerhetskopia/installning", "falt": falt, "fraga": fraga}
     return {"fel": "okänt verktyg"}, None
 
 
@@ -940,6 +1060,7 @@ SIDOR = [
     (r"/beslut", "Beslut (begäran som ska prövas)"),
     (r"/handlingar/(\d+)", "handling {0}"),
     (r"/arenden/(\d+)", "ärende {0}"),
+    (r"/sakerhetskopia", "Säkerhetskopia"),
     (r"/installningar", "Inställningar"),
     (r"/wiki(?:/([\w-]+))?", "lagwikin {0}"),
     (r"/hjalp(?:/.*)?", "hjälpen"),

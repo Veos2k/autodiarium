@@ -263,7 +263,9 @@ def test_mcp_tool_names():
         "utkast_skapa", "rattelse_foresla", "gallring_foresla", "notifiera",
         "mall_sok", "mall_hamta", "prejudikat_sok", "klassa_kontrollera",
         "tagg_lista", "tagg_satt", "tagg_foresla", "uppdrag_hamta", "wiki_sok",
-        "ocr_vantande", "ocr_spara"
+        "ocr_vantande", "ocr_spara",
+        # Säkerhetskopian (2026-09-27): läsa läget och starta jobb, aldrig inställningar eller återställning.
+        "sakerhetskopia_status", "sakerhetskopia_starta", "sakerhetskopia_jobb",
     }
     assert tool_names == expected
 

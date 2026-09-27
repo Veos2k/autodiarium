@@ -77,7 +77,11 @@ def test_verktyg_per_roll(roll, ska_ha_sok):
     assert (namn & godkann == godkann) is (roll != "REVISOR")
     assert ("hantera_rattelse" in namn) is (roll == "ADMIN")
     assert not namn & {"besluta", "maskning_godkann", "begaran_beslut"}, "chatten fattar aldrig beslut i en begäran"
-    assert namn <= {"wiki_sok", "hjalp_sok", "mall_sok", "sok", "visa_sida", "las_sida", "hantera_rattelse", "andra_handling"} | skriv | godkann
+    # Säkerhetskopian sköts av registratorn (beslut av användaren 2026-09-27). Återställning finns inte bland verktygen.
+    backup = {"sakerhetskopia_status", "sakerhetskopia_starta", "sakerhetskopia_installning"}
+    assert (namn & backup == backup) is (roll == "ADMIN") and (not namn & backup or roll == "ADMIN")
+    assert namn <= {"wiki_sok", "hjalp_sok", "mall_sok", "sok", "visa_sida", "las_sida", "hantera_rattelse",
+                    "andra_handling"} | skriv | godkann | backup
     for t in chatt.verktyg_for(roll):
         assert t["type"] == "function" and t["function"]["parameters"]["type"] == "object"
 

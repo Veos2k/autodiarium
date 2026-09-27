@@ -22,6 +22,7 @@ from .service import (
     gallring_foresla, stockholm_now, klassa_kontrollera,
     tagg_lista, tagg_satt, tagg_foresla, prejudikat_sok
 )
+from . import backup
 from .katalog import (
     MANUAL_TEXT, MANUAL_VERSION, LAGRUM, IHP, MALLAR, CONFIG
 )
@@ -698,6 +699,64 @@ def main():
 
 
 from .katalog import ladda_wiki, wiki_sok
+
+
+@mcp.tool(name="sakerhetskopia_status")
+def tool_sakerhetskopia_status() -> dict:
+    """Läget för säkerhetskopian: senaste kopia, uppladdning, provläsning, varningar, nästa kopia och pågående jobb."""
+    _check_rate()
+    conn = connect(_get_db_path())
+    try:
+        args = {}
+        _audit(conn, "sakerhetskopia_status", args, "AI")
+        return backup.oversikt_json(conn)
+    finally:
+        conn.close()
+
+
+@mcp.tool(name="sakerhetskopia_starta")
+def tool_sakerhetskopia_starta(typ: str, ar: int | None = None, krypterad: bool = True) -> dict:
+    """Starta ett jobb: kopia, provläsning, export, arkivpaket, rensning eller molntest."""
+    _check_rate()
+    tillatna = {"KOPIA", "PROVLAS", "EXPORT", "EARKIV", "RENSA", "TESTA_MOLN"}
+    if typ not in tillatna:
+        raise ValueError("Det jobbet får AI:n inte starta. Återställning och inställningar sköts på sidan Säkerhetskopia.")
+    conn = connect(_get_db_path())
+    try:
+        args = {"typ": typ, "krypterad": krypterad, "ar": ar}
+        _audit(conn, "sakerhetskopia_starta", args, "AI")
+        jobargs = {}
+        if typ == "EXPORT":
+            jobargs = {"krypterad": krypterad}
+        elif typ == "EARKIV":
+            jobargs = {"ar": ar, "pdfa": True}
+        jid = backup.starta_jobb(
+            _get_db_path(),
+            os.environ.get("DIARIUM_STORE", "data/objects"),
+            typ,
+            jobargs,
+            startad_av="AI",
+            vanta=os.environ.get("DIARIUM_JOBB_SYNKRONT") == "1")
+        job = backup.jobb(conn, jid)
+        return {"jobb_id": jid, "status": job["status"], "sida": "/sakerhetskopia"}
+    finally:
+        conn.close()
+
+
+@mcp.tool(name="sakerhetskopia_jobb")
+def tool_sakerhetskopia_jobb(id: int) -> dict:
+    """Hämta detaljer för ett jobb: status, när det startade, resultat eller fel."""
+    _check_rate()
+    conn = connect(_get_db_path())
+    try:
+        args = {"id": id}
+        _audit(conn, "sakerhetskopia_jobb", args, "AI")
+        job = backup.jobb(conn, id)
+        if job is None:
+            raise ValueError("Jobbet finns inte.")
+        return job
+    finally:
+        conn.close()
 
 
 @mcp.tool(name="wiki_sok")
