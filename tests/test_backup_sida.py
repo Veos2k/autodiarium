@@ -219,3 +219,23 @@ def test_export_laddas_ner(env, tmp_path):
     assert r.status_code in (200, 204)
     assert not (tmp_path / "kopior" / "export" / namn).exists()
     assert _post(client, "/api/sakerhetskopia/ta-bort", {"namn": "../../x"}).status_code == 404
+
+
+def test_delarna_ar_hopfallda_fran_borjan(env, tmp_path):
+    """Beslut av användaren 2026-09-27: delarna på sidan går att fälla ihop och är hopfällda från början.
+    Rubriken visar ändå det viktigaste, så att man ser läget utan att öppna."""
+    client, db = env
+    logga_in(client, "ADMIN")
+    s = _sida(client)
+    delar = s.select("main details.backup-del")
+    assert {d.find("section")["id"] for d in delar} >= {"laget", "gor-nu", "kopior", "exporter", "backup-installningar"}
+    for d in delar:
+        assert not d.has_attr("open"), d.get("id")
+        assert d.find("summary").find("h2") is not None
+    assert "Kom igång" in s.find(id="del-laget").find("summary").get_text()
+    _mapp(client, tmp_path)
+    r = _post(client, "/api/sakerhetskopia/jobb", {"typ": "KOPIA"})
+    jid = rader(db, "SELECT MAX(id) FROM jobb")
+    s = BeautifulSoup(client.get(f"/sakerhetskopia?jobb={jid}").text, "html.parser")
+    assert s.find(id="del-gor-nu").has_attr("open"), "jobbet man just startade syns direkt"
+    assert "1 kopia" in s.find(id="del-kopior").find("summary").get_text()

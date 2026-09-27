@@ -3,10 +3,11 @@
 {% block heading %}Säkerhetskopia{% endblock %}
 {% block content %}
 
-<p>Här ser du om diariet är säkerhetskopierat, och här sköter du kopiorna.</p>
+<p>Här ser du om diariet är säkerhetskopierat, och här sköter du kopiorna. Klicka på en rubrik för att öppna den.</p>
 
-<section class="kort" id="laget">
-<h2>Läget just nu</h2>
+<details class="installning backup-del" id="del-laget">
+<summary><h2>Läget just nu</h2><span class="del-status">{% if not o.installningar.backup_mapp.varde %}<span class="badge badge-varning">Kom igång</span>{% elif not o.varningar %}<span class="badge badge-ok">Allt är i ordning</span>{% else %}<span class="badge badge-varning">{{ o.varningar | length }} {{ "sak" if o.varningar | length == 1 else "saker" }} att åtgärda</span>{% endif %}</span></summary>
+<section class="backup-inre" id="laget">
 {% set mapp = o.installningar.backup_mapp.varde %}
 {% if not mapp %}
 <div class="kom-igang">
@@ -41,9 +42,11 @@
 <p><a href="/hjalp/handbok/sakerhetskopia">Så fungerar säkerhetskopian</a></p>
 <p>Du kan också fråga AI-handläggaren, till exempel: Är diariet säkerhetskopierat?</p>
 </section>
+</details>
 
-<section class="kort gor-nu" id="gor-nu">
-<h2>Gör nu</h2>
+<details class="installning backup-del" id="del-gor-nu"{% if visa_jobb %} open{% endif %}>
+<summary><h2>Gör nu</h2><span class="del-status">{% if o.aktivt_jobb %}<span class="badge">{{ o.aktivt_jobb.namn }} pågår</span>{% endif %}</span></summary>
+<section class="backup-inre gor-nu" id="gor-nu">
 {% if visa_jobb %}{% set j = visa_jobb %}{% include "_jobb.html" %}{% endif %}
 {% set jobbar_pa = o.aktivt_jobb is not none %}
 {% set utan_mapp = not o.installningar.backup_mapp.varde %}
@@ -87,9 +90,11 @@
 <small>Kopior som är äldre än {{ o.installningar.backup_dagar.varde }} dagar tas bort, här och i molnet.</small>
 </form>
 </section>
+</details>
 
-<section class="kort" id="kopior">
-<h2>Kopior</h2>
+<details class="installning backup-del" id="del-kopior">
+<summary><h2>Kopior</h2><span class="del-status">{{ kopior | length }} {{ "kopia" if kopior | length == 1 else "kopior" }}{% if kopior %}, senast {{ kopior[0].tid | datum }}{% endif %}</span></summary>
+<section class="backup-inre" id="kopior">
 {% if kopior %}
 <table class="staplad">
 <thead><tr><th scope="col">Datum</th><th scope="col">Typ</th><th scope="col">Storlek</th><th scope="col">Kontrollerad</th></tr></thead>
@@ -128,9 +133,11 @@
 <p>Inga kopior ännu.</p>
 {% endif %}
 </section>
+</details>
 
-<section class="kort" id="exporter">
-<h2>Exporter och arkivpaket</h2>
+<details class="installning backup-del" id="del-exporter">
+<summary><h2>Exporter och arkivpaket</h2><span class="del-status">{{ exporter | length }} st.</span></summary>
+<section class="backup-inre" id="exporter">
 {% if exporter %}
 <table class="staplad">
 <thead><tr><th scope="col">Datum</th><th scope="col">Typ</th><th scope="col">Storlek</th><th scope="col"></th></tr></thead>
@@ -154,9 +161,11 @@
 {% endif %}
 <p><small>En export innehåller personuppgifter och sekretessuppgifter. Ladda bara ner den till en dator som är skyddad, och ta bort den när den inte behövs.</small></p>
 </section>
+</details>
 
-<section class="kort" id="backup-installningar">
-<h2>Inställningar</h2>
+<details class="installning backup-del" id="del-backup-installningar">
+<summary><h2>Inställningar</h2></summary>
+<section class="backup-inre" id="backup-installningar">
 <form data-autospara hx-post="/api/sakerhetskopia/installning" hx-trigger="change, keyup delay:800ms from:input[type=text]" hx-target="#sparat-backup" hx-disabled-elt="button">
 <span id="sparat-backup" class="sparat" role="status" aria-live="polite"></span>
 <fieldset>
@@ -251,5 +260,6 @@
 <small>Klistra in den publika nyckeln (den börjar med -----BEGIN PGP PUBLIC KEY BLOCK-----). Den hemliga nyckeln ska aldrig in här.</small>
 </form>
 </section>
+</details>
 
 {% endblock %}

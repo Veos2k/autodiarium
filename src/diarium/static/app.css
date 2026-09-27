@@ -686,3 +686,6 @@ details.inga-handlingar h3 { margin-top: 1.25rem; font-size: 1rem; }
 .jobb-klar { border-left-color: var(--ok); } .jobb-fel { border-left-color: var(--danger); }
 #kopior details { display: inline-block; margin-left: .8rem; }
 #kopior td form { display: inline-flex; gap: .4rem; align-items: center; flex-wrap: wrap; }
+
+details.backup-del > summary .del-status { margin-left: auto; font-size: .9rem; color: var(--muted); font-weight: 400; }
+details.backup-del .backup-inre { padding-top: .3rem; }

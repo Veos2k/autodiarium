@@ -498,6 +498,13 @@ def register_ui_routes(app):
     # Static files
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
+    @app.get("/favicon.ico", include_in_schema=False)
+    async def favicon():
+        """Webbläsare hämtar ikonen här även utan länk i sidan (till exempel för PDF och nedladdningar)."""
+        from fastapi.responses import FileResponse
+        return FileResponse(os.path.join(STATIC_DIR, "favicon.ico"), media_type="image/x-icon",
+                            headers={"Cache-Control": "public, max-age=604800"})
+
     def get_db():
         from .api import get_db as api_get_db
         return api_get_db()
