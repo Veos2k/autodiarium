@@ -466,6 +466,10 @@ def lagrum_info_filter(code):
         "skyddar": info["skyddar"],
         "galler_inte": info["galler_inte"],
         "lank": lagrum_lank(code),
+        "skaderekvisit": "rakt" if info["skaderekvit"] == "rakt" else "omvänt",
+        "provning_kort": ("Rakt skaderekvisit: offentlig, om det inte kan antas att någon lider skada"
+                          if info["skaderekvit"] == "rakt"
+                          else "Omvänt skaderekvisit: hemlig, om det inte står klart att ingen lider men"),
         "provning": ("Rakt skaderekvisit: uppgiften är offentlig, om det inte kan antas att någon lider skada om den lämnas ut."
                      if info["skaderekvit"] == "rakt"
                      else "Omvänt skaderekvisit: uppgiften är hemlig, om det inte står klart att den kan lämnas ut utan att någon lider men.")

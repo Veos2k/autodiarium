@@ -1,19 +1,31 @@
-{% macro lagrumsguide(koder, rubrik, oppen=False) %}
+{# Lagrum på sidan Beslut (beslut av användaren 2026-09-27). En guide per plats, aldrig två bredvid varandra:
+   - lagrum_val: listan att välja i, med en rad under som förklarar det valda lagrummet (app.js byter texten).
+   - lagrumsguide: en kort jämförelse av flera lagrum (alla, eller dem som finns i beslutet). #}
+
+{% macro lagrum_alternativ(lista, vald) -%}
+<option value="">Välj lagrum</option>{% for l in lista %}{% set info = l | lagrum_info %}<option value="{{ l }}"{% if info %} title="{{ info.skyddar }}" data-skyddar="{{ info.skyddar }}" data-provning="{{ info.provning_kort }}" data-lank="{{ info.lank }}"{% endif %}{% if l == vald %} selected{% endif %}>{{ l }}</option>{% endfor %}
+{%- endmacro %}
+
+{% macro lagrum_forklaring(vald) -%}
+{% set info = vald | lagrum_info %}<p class="lagrum-forklaring" aria-live="polite">{% if info %}<strong>{{ info.kod }}</strong> skyddar: {{ info.skyddar }}. <span class="lagrum-provning">{{ info.provning_kort }}.</span>{% if info.lank %} <a href="{{ info.lank }}" target="_blank" rel="noopener">Läs mer i lagwikin</a>{% endif %}{% endif %}</p>
+{%- endmacro %}
+
+{% macro lagrumsguide(koder, rubrik, oppen=False, jamfor=True) %}
 <details class="lagrumsguide"{% if oppen %} open{% endif %}>
   <summary>{{ rubrik }}</summary>
-  <dl>
-    {% for kod in koder %}
-    {% set info = kod | lagrum_info %}
-    {% if info %}
-    {% if info.lank %}<dt><a href="{{ info.lank }}" title="Läs om {{ kod }} i lagwikin">{{ kod }}</a></dt>{% else %}<dt>{{ kod }}</dt>{% endif %}
-    <dd>
-        <p><strong>Skyddar:</strong> {{ info.skyddar }}</p>
-        <p><strong>Prövning:</strong> {{ info.provning }}</p>
-        <p><strong>När det gäller och inte:</strong> {{ info.galler_inte }}</p>
-    </dd>
-    {% endif %}
-    {% endfor %}
-  </dl>
-  <p><small>Lagtexten och fler exempel finns i <a href="/wiki">lagwikin</a>. Kontrollera alltid lagtexten om du är osäker.</small></p>
+  {% if jamfor %}<p class="lagrumsguide-intro"><small><strong>Rakt skaderekvisit:</strong> uppgiften är offentlig, om det inte kan antas att någon lider skada om den lämnas ut.
+     <strong>Omvänt skaderekvisit:</strong> uppgiften är hemlig, om det inte står klart att den kan lämnas ut utan att någon lider men.</small></p>{% endif %}
+  <ul class="lagrumslista{% if not jamfor %} lagrumslista-bred{% endif %}">
+    {% for kod in koder %}{% set info = kod | lagrum_info %}{% if info %}
+    <li>
+      <p class="lagrum-rubrik">{% if info.lank %}<a href="{{ info.lank }}" target="_blank" rel="noopener" title="Läs om {{ kod }} i lagwikin">{{ kod }}</a>{% else %}<strong>{{ kod }}</strong>{% endif %}
+         <span class="badge {{ 'badge-varning' if info.skaderekvisit == 'omvänt' else 'badge-info' }}">{{ "Omvänt" if info.skaderekvisit == "omvänt" else "Rakt" }} skaderekvisit</span></p>
+      <p class="lagrum-skyddar">{{ info.skyddar }}</p>
+      {% if not jamfor %}<p class="lagrum-provning"><small>{{ info.provning }}</small></p>{% endif %}
+      <p class="lagrum-inte"><small>{{ info.galler_inte }}</small></p>
+    </li>
+    {% endif %}{% endfor %}
+  </ul>
+  <p class="lagrumsguide-kalla"><small>Lagtexten och fler exempel finns i <a href="/wiki" target="_blank" rel="noopener">lagwikin</a>. Kontrollera alltid lagtexten om du är osäker.</small></p>
 </details>
 {% endmacro %}

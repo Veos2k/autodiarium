@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_lagrumsguide.html" import lagrumsguide %}
+{% from "_lagrumsguide.html" import lagrumsguide, lagrum_alternativ, lagrum_forklaring %}
 {% block title %}Beslut - Diarium{% endblock %}
 {% block heading %}Beslut{% endblock %}
 {% block content %}
@@ -42,7 +42,7 @@
         <h3><a href="/handlingar/{{ h.id }}">{{ h.beskrivning }}</a></h3>
         <div class="ai-utkast">
             <span class="ai-utkast-label">AI-utkast – du beslutar</span>
-            <p><strong>{{ h.provning }}</strong>{% if h.lagrum %} – {% set lank = h.lagrum | lagrum_lank %}{% if lank %}<a href="{{ lank }}" title="Läs om {{ h.lagrum }} i lagwikin">{{ h.lagrum }}</a>{% else %}{{ h.lagrum }}{% endif %}{% set info = h.lagrum | lagrum_info %}{% if info %}<br><small class="lagrum-kort">Skyddar: {{ info.skyddar }}</small>{% endif %}{% endif %}</p>
+            <p><strong>{{ h.provning }}</strong>{% if h.lagrum %} – {% set lank = h.lagrum | lagrum_lank %}{% if lank %}<a href="{{ lank }}" target="_blank" rel="noopener" title="Läs om {{ h.lagrum }} i lagwikin">{{ h.lagrum }}</a>{% else %}{{ h.lagrum }}{% endif %}{% set info = h.lagrum | lagrum_info %}{% if info %}<br><small class="lagrum-kort">Skyddar: {{ info.skyddar }}</small>{% endif %}{% endif %}</p>
             {% if h.motivering %}<p>{{ h.motivering }}</p>{% endif %}
         </div>
         {% if h.sidor %}
@@ -70,7 +70,7 @@
             <p><strong>Maskningsrutor</strong> <small>(ett ord över en radbrytning får en ruta per rad)</small></p>
             <ol class="rutlista">
             {% for r in h.rutor %}
-                <li value="{{ r.nr }}">{% if r.text %}”{{ r.text }}”, {% endif %}sida {{ (r.sida or 0) + 1 }} – {{ r.lagrum }} <small>({{ "AI:n" if r.kalla == "AI" else ("du" if r.skapad_av == user.id|string else "egen ruta") }})</small>
+                <li value="{{ r.nr }}">{% if r.text %}”{{ r.text }}”, {% endif %}sida {{ (r.sida or 0) + 1 }} – {% set lank = r.lagrum | lagrum_lank %}{% set info = r.lagrum | lagrum_info %}{% if lank %}<a href="{{ lank }}" target="_blank" rel="noopener" title="{% if info %}{{ info.skyddar }}{% endif %}">{{ r.lagrum }}</a>{% else %}{{ r.lagrum }}{% endif %} <small>({{ "AI:n" if r.kalla == "AI" else ("du" if r.skapad_av == user.id|string else "egen ruta") }})</small>
                     <form hx-post="/api/maskning/{{ r.id }}/ta-bort" hx-disabled-elt="button" class="inline">
                         <button type="submit" class="sekundar" aria-label="Ta bort ruta {{ r.nr }} på sida {{ (r.sida or 0) + 1 }}">Ta bort</button>
                     </form></li>
@@ -82,19 +82,20 @@
                 <div class="form-row"><label for="mt-text-{{ h.id }}">Maska en text överallt i handlingen</label>
                     <input type="text" id="mt-text-{{ h.id }}" name="text" required placeholder="Till exempel ett namn"></div>
                 <div class="form-row"><label for="mt-lagrum-{{ h.id }}">Lagrum</label>
-                    <select id="mt-lagrum-{{ h.id }}" name="lagrum" required><option value="">Välj lagrum</option>{% for l in lagrum_lista %}{% set info = l | lagrum_info %}<option title="{% if info %}{{ info.skyddar }}{% endif %}"{% if l == h.lagrum %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
-                {{ lagrumsguide(lagrum_lista, "Vilket lagrum ska jag välja?") }}
+                    <select id="mt-lagrum-{{ h.id }}" name="lagrum" required>{{ lagrum_alternativ(lagrum_lista, h.lagrum) }}</select></div>
                 <button type="submit" class="sekundar">Lägg till rutor</button>
+                {{ lagrum_forklaring(h.lagrum) }}
             </form>
             <p><small>Du kan också rita en ruta: håll ned musknappen på sidan och dra. Välj sedan lagrum.</small></p>
             <form class="rita-form" hx-post="/api/maskning" hx-disabled-elt="button" data-fylls-av-js hidden>
                 <input type="hidden" name="fil_id" value="{{ h.fil_id }}">
                 {% for f in ("sida", "x0", "y0", "x1", "y1") %}<input type="hidden" name="{{ f }}" value="">{% endfor %}
                 <div class="form-row"><label for="rl-{{ h.id }}">Lagrum för den ritade rutan</label>
-                    <select id="rl-{{ h.id }}" name="lagrum" required><option value="">Välj lagrum</option>{% for l in lagrum_lista %}{% set info = l | lagrum_info %}<option title="{% if info %}{{ info.skyddar }}{% endif %}"{% if l == h.lagrum %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
-                {{ lagrumsguide(lagrum_lista, "Vilket lagrum ska jag välja?") }}
+                    <select id="rl-{{ h.id }}" name="lagrum" required>{{ lagrum_alternativ(lagrum_lista, h.lagrum) }}</select></div>
+                {{ lagrum_forklaring(h.lagrum) }}
                 <div class="knapprad"><button type="submit">Spara rutan</button> <button type="button" class="sekundar rita-avbryt">Avbryt</button></div>
             </form>
+            {{ lagrumsguide(lagrum_lista, "Jämför alla lagrum: vilket ska jag välja?") }}
         </div>
         {% endif %}
     </article>
@@ -130,6 +131,14 @@
         {% if fyra_ogon and b.rutor | selectattr("skapad_av", "equalto", user.id | string) | list %}
         <p class="notis" role="status">Fyra ögon: du har själv lagt till en av rutorna. Någon annan som får besluta ska pröva den, eller så tar du bort den.</p>
         {% endif %}
+        {% if b.rutor %}
+        <fieldset>
+            <legend>Maskningar som ingår i beslutet</legend>
+            {% for r in b.rutor %}
+            <label><input type="checkbox" name="maskning_ids" value="{{ r.id }}" checked> Ruta {{ r.nr }}{% if r.text %} (”{{ r.text }}”){% endif %} på sida {{ (r.sida or 0) + 1 }} – {% set lank = r.lagrum | lagrum_lank %}{% set info = r.lagrum | lagrum_info %}{% if lank %}<a href="{{ lank }}" target="_blank" rel="noopener" title="{% if info %}{{ info.skyddar }}{% endif %}">{{ r.lagrum }}</a>{% else %}{{ r.lagrum }}{% endif %}</label>
+            {% endfor %}
+        </fieldset>
+        {% endif %}
         {% set koder = [] %}
         {% for r in b.rutor %}
         {% if r.lagrum and r.lagrum not in koder %}
@@ -145,15 +154,7 @@
         {% endfor %}
         {% set koder = koder | sort %}
         {% if koder %}
-        {{ lagrumsguide(koder, "Lagrummen i beslutet – kontrollera att de stämmer", oppen=True) }}
-        {% endif %}
-        {% if b.rutor %}
-        <fieldset>
-            <legend>Maskningar som ingår i beslutet</legend>
-            {% for r in b.rutor %}
-            <label><input type="checkbox" name="maskning_ids" value="{{ r.id }}" checked> Ruta {{ r.nr }}{% if r.text %} (”{{ r.text }}”){% endif %} på sida {{ (r.sida or 0) + 1 }} – {% set lank = r.lagrum | lagrum_lank %}{% set info = r.lagrum | lagrum_info %}{% if lank %}<a href="{{ lank }}" title="{% if info %}{{ info.skyddar }}{% endif %}">{{ r.lagrum }}</a>{% else %}{{ r.lagrum }}{% endif %}</label>
-            {% endfor %}
-        </fieldset>
+        {{ lagrumsguide(koder, "Kontrollera lagrummen i beslutet", oppen=True, jamfor=False) }}
         {% endif %}
         <fieldset>
             <legend>Kontrollera innan du beslutar</legend>

@@ -728,12 +728,24 @@ dl.nyckeltal dt { font-weight: 600; } dl.nyckeltal dd { margin: 0; }
 .meddelande .meddelande-stang { border: 0; font-size: 1.3rem; line-height: 1; padding: 0 .3rem; }
 @keyframes meddelande-in { from { opacity: 0; transform: translateY(-.4rem); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .meddelande { animation: none; } }
-[aria-invalid="true"] { border-color: var(--danger) !important; outline: 2px solid color-mix(in srgb, var(--danger) 35%, transparent); }
+[aria-invalid="true"], [aria-invalid="true"]:focus, [aria-invalid="true"]:focus-visible { border-color: var(--danger) !important; outline: 2px solid color-mix(in srgb, var(--danger) 45%, transparent) !important; box-shadow: none !important; }
 p.fel[data-vid-falt] { margin: .3rem 0 .6rem; }
 
-.lagrumsguide { border: 1px solid var(--border); border-radius: var(--radie, 8px); padding: .5rem .8rem; margin: .5rem 0; background: var(--surface); }
-.lagrumsguide dl { margin: .5rem 0; }
-.lagrumsguide dt { font-weight: 600; margin-top: .5rem; }
-.lagrumsguide dd { margin: 0 0 .5rem 0; }
-.lagrumsguide summary { cursor: pointer; font-weight: 600; }
+/* Lagrum på sidan Beslut: en förklaring under valet, och en kort jämförelse (aldrig två guider bredvid varandra). */
+.lagrumsguide { border: 1px solid var(--border); border-radius: var(--radie, 8px); padding: .6rem .9rem; margin: .75rem 0; background: var(--surface); }
+.lagrumsguide > summary { cursor: pointer; font-weight: 600; }
+.lagrumsguide-intro { margin: .5rem 0; color: var(--muted); }
+.lagrumslista { list-style: none; padding: 0; margin: .25rem 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr)); gap: .6rem 1.4rem; }
+.lagrumslista-bred { grid-template-columns: 1fr; max-width: 62rem; }
+.lagrumslista small { line-height: 1.45; }
+.lagrumslista li { border-top: 1px solid var(--border); padding-top: .5rem; }
+.lagrumslista p { margin: .15rem 0; }
+.lagrum-rubrik { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .5rem; font-weight: 600; }
+.lagrum-skyddar { font-size: .95rem; }
+.lagrum-inte, .lagrumsguide-kalla, .lagrumslista .lagrum-provning { color: var(--muted); }
+.lagrumsguide-kalla { margin: .5rem 0 0; }
 .lagrum-kort { color: var(--muted); }
+.lagrum-forklaring { flex-basis: 100%; margin: .4rem 0 0; font-size: .9rem; color: var(--muted); max-width: 62rem; }
+.lagrum-forklaring:empty { display: none; }
+.lagrum-forklaring strong { color: var(--text); }
+p.fel.fel-hel-rad { flex-basis: 100%; grid-column: 1 / -1; margin: .2rem 0 0; }

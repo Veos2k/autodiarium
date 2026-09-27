@@ -51,5 +51,5 @@ def test_fel_kod_vid_beslut_pekar_ut_faltet(env):
 def test_sidans_skript_visar_kvitton_och_fel():
     import os
     js = open(os.path.join(os.path.dirname(__file__), "..", "src", "diarium", "static", "app.js"), encoding="utf-8").read()
-    for bit in ("X-Fel-Falt", "lasKaka('klart')", "role', typ === 'ok' ? 'status' : 'alert'", "Visa var", "aria-invalid"):
+    for bit in ("X-Fel-Falt", "lasKaka('klart')", "role', typ === 'ok' ? 'status' : 'alert'", "aria-invalid", "fel-hel-rad", "glomMeddelanden()"):
         assert bit in js, bit

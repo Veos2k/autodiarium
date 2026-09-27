@@ -34,7 +34,7 @@ def test_guide_for_lagrummen_i_beslutet(env):
     assert LAGRUM["OSL 23:2 st.2"]["galler_inte"][:30] in text
     # Guiden kommer före kryssrutan "Varje maskning har rätt lagrum."
     html = str(form)
-    assert html.index("lagrumsguide") < html.index("lagrum_varje_ruta")
+    assert html.index("maskning_ids") < html.index("lagrumsguide") < html.index("lagrum_varje_ruta")
 
 
 def test_lagrumsvalen_forklarar_varje_lagrum(env):
@@ -47,13 +47,22 @@ def test_lagrumsvalen_forklarar_varje_lagrum(env):
     for opt in select.find_all("option"):
         if opt.get("value", opt.get_text()) in LAGRUM:
             assert opt.get("title"), opt
-    # Bredvid valet: en hopfälld guide med alla lagrum.
-    alla = select.find_parent("form").find(class_="lagrumsguide")
-    assert alla is not None and alla.name == "details" and not alla.has_attr("open")
-    text = alla.get_text(" ", strip=True)
+    # Under valet: en rad som förklarar det valda lagrummet (app.js byter den när man väljer ett annat).
+    form = select.find_parent("form")
+    assert form.find(class_="lagrum-forklaring") is not None
+    assert all(o.get("data-skyddar") for o in select.find_all("option") if o.get("value") in LAGRUM)
+    # En enda hopfälld jämförelse av alla lagrum per handling, utanför formulären (i en tidigare version fanns två
+    # likadana guider, en i varje formulär: rörigt, påpekat av användaren 2026-09-27).
+    assert form.find(class_="lagrumsguide") is None
+    verktyg = form.find_parent(class_="maskning-verktyg")
+    alla = verktyg.find_all(class_="lagrumsguide")
+    assert len(alla) == 1 and alla[0].name == "details" and not alla[0].has_attr("open")
+    assert alla[0].find_parent("form") is None
+    text = alla[0].get_text(" ", strip=True)
     for kod in LAGRUM:
         assert kod in text, kod
     assert "omvänt" in text.lower() and "rakt" in text.lower()
+    assert len(s.find_all(class_="lagrumsguide")) == len(s.find_all(class_="maskning-verktyg")) + 1
 
 
 def test_ai_utkastets_lagrum_forklaras(env):
