@@ -81,7 +81,25 @@ export-<time>/
 - Write the arkivbeskrivning and arkivförteckning (6 § arkivlagen). The system can generate most of the förteckning from the process codes.
 - Plan the first delivery with the kommun, including the fees under 16 a §.
 
-## What I need from you
+## Status (2026-09-27)
+
+The user approved levels 1 and 2 and asked for FGS Ärendehantering 2.0 support. Both are built:
+
+- **Level 1: done.** `diarium-export` / `diarium-import` (`src/diarium/export.py`). The export is also a valid restore path: `diarium-import` reads it back into an empty database after a crash. Tested on the demo data: 18 handlingar, the log chain was intact after import, and `sha256sum -c MANIFEST.sha256` passes.
+- **Level 2: done.** `diarium-earkiv` (`src/diarium/earkiv.py`) builds one E-ARK SIP per run, following Riksarkivet's `IP_example_1` layout:
+  - `METS.xml` (CSIP/SIP 2.1.0, profile E-ARK-SIP, content type `citserms_v2_1`)
+  - `representations/rep_1/data/ERMS.xml` (ERMS 2.1.2 = FGS Ärendehantering 2.0)
+  - `metadata/preservation/premis.xml` (PREMIS 3.0)
+  - `documentation/additionalPackageInfo.xml` (Riksarkivet)
+  - the original files, and a PDF/A-2b rendition of every PDF (Ghostscript)
+  - the schemas themselves (sources in `src/diarium/content/earkiv/schemas/KALLOR.md`)
+
+  The tests validate every file against the official schemas and the ERMS schematron rules. The package is not yet checked with the E-ARK reference validator (commons-ip, needs Java) or veraPDF [kontrollera before the first real delivery].
+- Mapping choices: ärenden are ERMS `caseFile`s; handlingar without an ärende go in a separate aggregation "Lösa handlingar utan ärende"; handlingar marked EJ_ALLMAN are left out; gallrade handlingar stay as metadata with status `obliterated` and a `destroyed` date, but without files.
+- **Level 3: still open.** It needs the kommun's answer on format, PDF/A level and delivery (in 2028).
+- Not built: importing an ERMS package from another system. Level 1 covers restore into autodiarium. An ERMS import would only matter for migrating from another registry system.
+
+## What I needed from you (answered)
 
 1. Should I build level 1 (`diarium-export`) now? It is small and it removes the lock-in objection.
 2. Levels 2 and 3: backlog for 2027, or earlier?

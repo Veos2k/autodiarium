@@ -108,56 +108,88 @@ Från 2029-01-01 byter systemet själv till fulla regler: registrering, skyndsam
 - **Skannermappen:** skanna papper samma dag som de kommer in. Datumet på pappret är det som gäller, inte skanningsdatumet.
 - **Skapa:** för allt annat, till exempel papper som du har skannat, filer från USB eller lärplattform, och handlingar som skolan själv har skrivit. Klicka **Skapa** i menyn, dra in filerna och klicka **Registrera filerna**. Kontrollera sedan listan och lägg handlingarna i ett ärende. Du kommer direkt till den första handlingen att granska, och efter **Spara och godkänn** till nästa. Finns samma fil redan i en annan handling visas det överst på sidan. Har AI-stödet inte hunnit ge ett förslag står det "inget AI-förslag ännu": fyll då i uppgifterna direkt på handlingens sida. Ett samtal eller ett möte skriver du som en tjänsteanteckning på samma sida.
 
-## Säkerhetskopiering och återläsning
-Kopian görs med `diarium-sakerhetskopia`, till exempel varje natt. Kommandot gör en hel kopia av databasen och alla filer, även när systemet är igång, och kontrollerar kopian direkt. Resultatet står i filen `KONTROLL.json` i kopian. Kopiera aldrig databasfilen direkt medan systemet är igång: kopian kan bli trasig.
+## Säkerhetskopia, export och arkivleverans
+Kopian görs med `diarium-sakerhetskopia`. Kommandot gör en hel kopia av databasen och alla filer, även när systemet är igång, och kontrollerar kopian direkt. Resultatet står i filen `KONTROLL.json` i kopian. Kopiera aldrig databasfilen direkt medan systemet är igång: kopian kan bli trasig.
 
 Två kopior behövs, och de har olika syften:
 
 | Kopia | Var | Krypterad | Syfte |
 |---|---|---|---|
 | Kopian i huset | en annan disk i det egna nätet | nej | snabb återläsning efter ett haveri |
-| Blobben | hos en molntjänst | ja, alltid | räddar diariet om huset brinner |
+| Blobben | hos en molntjänst | ja, alltid (två gånger, se nedan) | räddar diariet om huset brinner |
 
-### Så här tas kopian varje natt
+Kopiorna är till för att läsa tillbaka systemet efter ett haveri, inget annat. Sök aldrig i en kopia och använd den aldrig som arkiv. Arkivet är själva diariet, och arkivleveransen görs med `diarium-earkiv` (se nedan).
+
+### Varje natt och varje vecka, av sig själv
+Servern tar kopian varje natt kl. 02.00 och provläser den senaste kopian i huset varje söndag. Det styrs av två systemd-timrar. Filerna och hur de installeras står i `deploy/systemd/README.md` (där finns också raderna för cron). Kommandot som körs varje natt:
 ```
-DIARIUM_DB=/sökväg/diarium.db DIARIUM_STORE=/sökväg/objects \
-DIARIUM_BACKUP_MOTTAGARE=<nyckelns fingeravtryck> \
-DIARIUM_BACKUP_FJARR=gdrive:diarium \
-diarium-sakerhetskopia /disk2/kopior --blob --ladda-upp --rensa
+diarium-sakerhetskopia /srv/diarium-kopior --blob --ladda-upp --rensa
 ```
 - `--blob` packar ihop kopian till en enda krypterad fil (gpg, AES-256).
 - `--ladda-upp` skickar den filen med rclone. Bara filer som slutar på `.gpg` skickas.
-- `--rensa` tar bort kopior som är äldre än 90 dagar, både här och i molnet. Det behövs för att gallring och radering ska få effekt även i kopiorna.
+- `--rensa` tar bort kopior som är äldre än 90 dagar, både här och i molnet. I Google Drive tas de bort på riktigt, inte till papperskorgen. Det behövs för att gallring och radering ska få effekt även i kopiorna.
+
+Provläsningen (`--provlas-senaste /srv/diarium-kopior`) läser tillbaka kopian till en tillfällig plats, kontrollerar loggkedjan och varje fil, och tar sedan bort den tillfälliga platsen. Resultatet loggas.
+
+**Under Inställningar → Säkerhetskopia** ser du när den senaste kopian togs, när den skickades ut ur huset och när den senast provlästes. Där står också en varning om kopian är äldre än ett dygn, om en provläsning misslyckades, eller om det är mer än ett halvår sedan den senaste provläsningen.
+
+### Molntjänsten
+- Använd bara ett **Google Workspace-konto** där skolan har godkänt Googles villkor för personuppgiftsbiträden. Ett privat Gmail-konto får inte användas.
+- Använd ett **eget konto eller en egen delad enhet** bara för kopiorna. Då kan den som kommer åt rclone-inställningarna på servern inte nå andra filer.
+- Lägg rclone:s **crypt**-lager ovanpå Google Drive (`rclone config`, typ `crypt`, till exempel med namnet `gdrive-krypterad`) och sätt `DIARIUM_BACKUP_FJARR=gdrive-krypterad:diarium`. Blobben är då krypterad två gånger. Det skyddar också på lång sikt: sekretessen gäller i upp till 70 år, och krypteringen med den publika nyckeln kan i framtiden bli möjlig att knäcka. Spara crypt-lösenordet på samma säkra ställe som gpg-nyckeln.
+- Skriv in kopiorna i registerförteckningen: Google som personuppgiftsbiträde, lagring utanför EU/EES, och skyddet (kryptering, nyckeln kvar hos skolan).
+
+Varför detta är tillåtet, och vad en jurist bör kontrollera, står i `docs/research/juridik_backup.md`.
 
 ### Nyckeln
 Gör nyckeln på en annan dator än servern, och för bara över den publika delen:
 ```
 gpg --quick-generate-key "backup@skolan.example" rsa4096 encr never   # på administratörens dator
 gpg --export --armor backup@skolan.example > publik.asc               # denna fil till servern
-gpg --import publik.asc                                               # på servern
+gpg --import publik.asc                                               # på servern, som användaren diarium
 ```
-Då finns bara den publika nyckeln på servern. Den som tar sig in på servern kan inte läsa gamla kopior. Den hemliga nyckeln och dess lösenord ska ligga i ett kassaskåp eller i en lösenordstjänst, på två ställen. **Utan nyckeln är kopiorna värdelösa.**
+Då finns bara den publika nyckeln på servern. Den som tar sig in på servern kan inte läsa gamla kopior. Den hemliga nyckeln och dess lösenord ska ligga i ett kassaskåp eller i en lösenordstjänst, på två ställen. **Utan nyckeln är kopiorna värdelösa.** Lägg aldrig nyckeln eller lösenordet i Google Drive.
 
 Går det inte att sköta en nyckel kan man i stället använda ett långt lösenord i en fil: `DIARIUM_BACKUP_LOSENFIL=/etc/diarium/backup.losen`. Filen får bara läsas av sin ägare (`chmod 600`). Det är sämre, eftersom lösenordet då finns på servern.
 
-### Återläsning
+### Återläsning efter ett haveri
+Målet är att diariet är igång igen inom en arbetsdag. Stoppa webbservern först. Sedan:
 ```
-diarium-sakerhetskopia --aterlas /disk2/kopior/diarium-2027-03-01T020000.tar.gz.gpg \
-    --db /sökväg/diarium.db --filer /sökväg/objects
+diarium-sakerhetskopia --aterlas /srv/diarium-kopior/diarium-2027-03-01T020000 \
+    --db /sökväg/diarium.db --filer /sökväg/objects --skriv-over
 ```
-Kommandot läser upp filen, kontrollerar hela kopian och vägrar läsa tillbaka en kopia som någon har ändrat i. En databas som redan finns skrivs inte över utan `--skriv-over`. Återläsningen loggas.
+Kommandot läser upp kopian (en blob kräver den hemliga nyckeln), kontrollerar hela kopian och vägrar läsa tillbaka en kopia som någon har ändrat i. En databas som redan finns skrivs inte över utan `--skriv-over`. Återläsningen loggas.
 
-Checklista varje vecka:
-- [ ] Kopian har tagits, och `KONTROLL.json` visar `"ok": true`.
-- [ ] Blobben finns hos molntjänsten, med rätt datum och rimlig storlek.
-- [ ] Kopior som är äldre än 90 dagar är borta.
+**Gallring efter kopian görs om.** Varje gallring skrivs också i gallringsjournalen, en fil utanför databasen (`DIARIUM_GALLRINGSJOURNAL`, lägg den på samma disk som kopiorna). Vid återläsningen gallras allt i journalen som är nyare än kopian igen, och det loggas. Utan journal varnar kommandot: kontrollera då själv vilka gallringsbeslut som fattades efter kopians datum, och gallra de handlingarna igen.
 
-Checklista varje termin:
-- [ ] Läs tillbaka en kopia på en testmaskin, logga in, sök fram en handling och öppna en fil.
-- [ ] Verifiera loggkedjan efter återläsningen (se revisorns handbok).
+### Checklistor
+Varje vecka:
+- [ ] Inställningar → Säkerhetskopia visar ingen varning.
+
+Varje termin:
+- [ ] Läs tillbaka en **blob** på en dator som har den hemliga nyckeln: `diarium-sakerhetskopia --provlas <blob>`. Registrera det sedan under Inställningar → Säkerhetskopia → Registrera provläsning.
 - [ ] Kontrollera att någon annan än systemadministratören kommer åt nyckeln.
 
-Säkerhetskopior är inte allmänna handlingar (2 kap. 13 § TF), men de innehåller personuppgifter och uppgifter som omfattas av sekretess. Därför: kryptering innan de lämnar huset, nyckeln kvar hos huvudmannen, biträdesavtal med den som lagrar dem, och en rad om kopiorna i registerförteckningen.
+### Export: allt ur systemet i öppna format
+`diarium-export` gör en hel export: en JSON-fil per tabell, två CSV-filer för människor (`arenden.csv`, `handlingar.csv`), alla originalfiler och en `MANIFEST.sha256` med en kontrollsumma för varje fil. En `README.md` i exporten beskriver varje tabell och fält.
+```
+diarium-export /mapp                  # okrypterad, stannar i huset
+diarium-export /mapp --krypterad      # krypterad med samma nyckel som blobben
+diarium-export --kontrollera /mapp/export-2027-03-01T020000
+diarium-import /mapp/export-2027-03-01T020000 --db /ny/diarium.db --filer /ny/objects
+```
+Exporten kan läsas tillbaka i en tom databas med `diarium-import`, till exempel efter ett haveri eller vid flytt till en ny server. Importen kontrollerar MANIFEST och loggkedjan först, bygger om sökindexet, och användarna kan logga in som förut. Inloggningarna (sessionerna) följer aldrig med. Exporten innehåller personuppgifter, sekretessuppgifter och hemligheter (till exempel MCP-token): behandla den som ett lösenord.
+
+### Arkivleverans: E-ARK-paket
+`diarium-earkiv` gör ett paket för ett e-arkiv enligt Riksarkivets förvaltningsgemensamma specifikationer: **FGS Paketstruktur 2.0** (E-ARK CSIP och SIP 2.1.0) med ärenden och handlingar enligt **FGS Ärendehantering 2.0** (ERMS 2.1.2).
+```
+diarium-earkiv /mapp                  # alla ärenden och handlingar
+diarium-earkiv /mapp --ar 2027        # bara handlingar från 2027 och deras ärenden
+diarium-earkiv --kontrollera /mapp/autodiarium-2027-03-01T020000
+```
+Paketet innehåller `METS.xml` (innehållsförteckning med kontrollsummor), `ERMS.xml` (ärenden och handlingar, med sekretess, gallringsdatum, avsändare och mottagare), `premis.xml` (bevarandeuppgifter), Riksarkivets `additionalPackageInfo.xml`, originalfilerna, en PDF/A-2b bredvid varje PDF, och schemana. Handlingar som inte är allmänna följer inte med. Gallrade handlingar följer med som uppgifter, utan fil.
+
+Från 2029 bestämmer arkivmyndigheten i kommunen hur leveransen ska se ut. Fråga kommunen i god tid (under 2028) vilket format och vilken PDF/A-nivå den vill ha. PDF/A-filerna görs med Ghostscript och är inte kontrollerade med veraPDF.
 
 ## Felsökning
 - **Inga nya mejl:** kontrollera inloggningen till arkiv@ och att tjänsten för intag är igång.

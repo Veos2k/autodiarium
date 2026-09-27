@@ -1,7 +1,7 @@
 # Recovery guide for the development machine
 
 How to put the project, the demo databases and the servers back if something breaks on this machine.
-For the school's production backup, see the handbook (`src/diarium/content/handbok/admin.md`, section "Säkerhetskopiering och återläsning").
+For the school's production backup, see the handbook (`src/diarium/content/handbok/admin.md`, section "Säkerhetskopia, export och arkivleverans").
 
 History: this guide was first written on 2026-09-27 for a planned security test. The test was cancelled.
 The one-off backup folder `/home/villjam/backup/autodiarium/` and the git tag `fore-pentest` were deleted on the user's request.

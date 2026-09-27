@@ -32,15 +32,25 @@ from the proxy, and the login lockout (10 failures in 15 minutes per address) wo
 
 ```bash
 # nightly: copy to another disk on the LAN, encrypted blob to the cloud, delete copies older than 90 days
-DIARIUM_BACKUP_MOTTAGARE=<gpg key> DIARIUM_BACKUP_FJARR=gdrive:diarium \
+DIARIUM_BACKUP_MOTTAGARE=<gpg key> DIARIUM_BACKUP_FJARR=gdrive-krypterad:diarium \
   diarium-sakerhetskopia /disk2/backups --blob --ladda-upp --rensa
 
 diarium-sakerhetskopia --kontrollera /disk2/backups/diarium-<time>
-diarium-sakerhetskopia --aterlas <copy or blob> --db /path/diarium.db --filer /path/objects
+diarium-sakerhetskopia --provlas-senaste /disk2/backups          # restore test of the newest copy, logged
+diarium-sakerhetskopia --aterlas <copy or blob> --db /path/diarium.db --filer /path/objects [--journal <file>]
 diarium-verifiera                                     # verify the audit log hash chain
+
+diarium-export /path [--krypterad]                    # full export: JSON per table, CSV, files, MANIFEST.sha256
+diarium-import <export folder or blob> --db /new/diarium.db --filer /new/objects
+diarium-earkiv /path [--ar 2027] [--utan-pdfa]        # E-ARK SIP: FGS Paketstruktur 2.0 + FGS Ärendehantering 2.0 (ERMS)
 ```
 
-The local copy is not encrypted and must stay on a disk that only the administrator can reach. The blob is encrypted with gpg (AES-256) and is meant for storage outside the building; only files ending in `.gpg` are uploaded. Generate the gpg key on another machine and import only the public key on the server, so a break-in on the server does not expose old backups. Restore always verifies the copy first, including the log hash chain, and refuses a copy that was changed. Never copy the database file directly while the server runs.
+- **Backup.** The local copy is not encrypted and must stay on a disk that only the administrator can reach. The blob is encrypted with gpg (AES-256) and is meant for storage outside the building; only files ending in `.gpg` are uploaded. Put an rclone `crypt` remote on top of Google Drive, so the blob is encrypted twice. Generate the gpg key on another machine and import only the public key on the server, so a break-in on the server does not expose old backups. `--rensa` deletes old blobs permanently (not to the Google Drive trash). Restore always verifies the copy first, including the log hash chain, and refuses a copy that was changed. Never copy the database file directly while the server runs.
+- **Schedule.** `deploy/systemd/` has timers for the nightly backup (02:00) and a weekly restore test (Sunday 03:30), plus cron lines. The settings page (Inställningar → Säkerhetskopia) shows the last backup, upload and restore test, and warns when one is too old. A restore test of the encrypted blob, done by hand on a machine with the private key, is registered on the same page.
+- **Gallring journal.** Every gallring is also appended to a journal file outside the database (`DIARIUM_GALLRINGSJOURNAL`). A restore replays every entry that is newer than the copy, so a restored copy never brings back handlings that were gallrade after the copy was taken.
+- **Export and import.** `diarium-export` writes everything in open formats. `diarium-import` reads such an export back into an empty database (after a crash or a move to a new server): it checks the manifest and the log chain, rebuilds the search index, and the users can log in as before. Sessions are never exported.
+- **Archive delivery.** `diarium-earkiv` builds an E-ARK SIP in Riksarkivet's FGS formats: METS, ERMS 2.1.2, PREMIS 3.0, Riksarkivet's additionalPackageInfo, the original files, and a PDF/A-2b rendition of every PDF (Ghostscript). The tests validate every package against the official schemas that ship in the package.
+- Background and legal reasoning: `docs/research/juridik_backup.md` and `docs/research/standarder_export.md`.
 
 ## Environment variables
 
@@ -54,8 +64,9 @@ The local copy is not encrypted and must stay on a disk that only the administra
 - `DIARIUM_CHATT_TANKE`: how much the chat assistant thinks: `low`, `medium` (default), `xhigh`, or `av` for off
 - `DIARIUM_BACKUP_MOTTAGARE`: gpg key to encrypt the backup blob to. Generate the key on another machine and import only the public key here
 - `DIARIUM_BACKUP_LOSENFIL`: file with a passphrase, used only if there is no key (weaker: the secret is then on the server)
-- `DIARIUM_BACKUP_FJARR`: rclone target for the blob, for example `gdrive:diarium`
+- `DIARIUM_BACKUP_FJARR`: rclone target for the blob, for example `gdrive-krypterad:diarium` (an rclone crypt remote on top of Google Drive)
 - `DIARIUM_BACKUP_DAGAR`: how long copies are kept, default 90
+- `DIARIUM_GALLRINGSJOURNAL`: the gallring journal file (default `gallringsjournal.jsonl` next to the database; put it on the backup disk)
 - `DIARIUM_PUBLIK_URL`: the public address in download links, for example `https://diarium.skolan.se` (default: the address of the request)
 - `DIARIUM_SMTP_HOST`, `DIARIUM_SMTP_PORT` (587), `DIARIUM_SMTP_USER`, `DIARIUM_SMTP_PASS`, `DIARIUM_SMTP_FROM`: send the reply e-mail. Without `DIARIUM_SMTP_HOST` nothing is sent, and the registrator sends the reply from their own mail program
 - `LOCAL_LLM_URL`: local OpenAI-compatible LLM (the AI support and the help chat)

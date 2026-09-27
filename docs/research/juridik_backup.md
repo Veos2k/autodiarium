@@ -115,7 +115,7 @@ The law has been in force since 2026-01-15 [verified]. It applies to (1 kap. 3�
 
 A skolhuvudman for förskola, grundskola or gymnasium is **not** in these lists. The school is therefore probably **not** covered unless it runs something else that is listed [kontrollera with a lawyer]. The backup work is still a good fit with NIS2-style risk management.
 
-## 7. Findings: changes I recommend (not done; waiting for your go-ahead)
+## 7. Findings: changes I recommended
 
 | # | Finding | Why it matters legally | Proposed fix |
 |---|---|---|---|
@@ -123,6 +123,17 @@ A skolhuvudman for förskola, grundskola or gymnasium is **not** in these lists.
 | **F2** | `--aterlas` restores a copy exactly. Documents that were gallrade after the copy date come back. | Gallring is a final decision under the archive rules. Restored gallrad records are a compliance problem. | Write gallring events (handling id and beslut id) to a small append-only journal **outside** the database, next to the in-house copies. After a restore, re-apply every journal entry that is newer than the copy. Until this is built, add a line to the handbook: "after återläsning, run the gallring decisions again for the period since the copy". |
 | **F3** | The recipient-key mode wraps the AES key with RSA. Sekretess can last up to 70 years (EDPB condition 3, footnote 81). | A copy taken today could be decrypted in the future. | Make the rclone **crypt** remote the documented default (the code docstring already mentions `gdrive-krypterad:`). The blob is then encrypted twice: with gpg, and with rclone's symmetric crypt. The crypt key is on the server, but anyone with server access can already read the live data. Switch to post-quantum keys when the distribution ships GnuPG 2.5. The machine has 2.4.8, which has no Kyber (verified with `gpg --version`). |
 | F4 | Only documentation | Article 30 and the handbook | Registerförteckning entry, a Workspace-only rule, a dedicated account, and a restore-time target. Short handbook text. |
+
+### Status (2026-09-27, all four approved by the user and done)
+
+| # | Done |
+|---|---|
+| F1 | `rensa()` passes `--drive-use-trash=false`. Test: `test_rensa_i_molnet_hoppar_over_papperskorgen`. |
+| F2 | Every gallring is appended to a journal outside the database (`DIARIUM_GALLRINGSJOURNAL`, mode 600, fsync). `--aterlas` replays every entry that is newer than the copy and logs it. Without a journal, the restore prints a warning. Tests: `tests/test_gallringsjournal.py`. |
+| F3 | The handbook and README make the rclone crypt remote (`gdrive-krypterad:`) the documented default. The blob is then encrypted twice, the second time symmetrically. |
+| F4 | The handbook now says: Workspace with Google's processor terms only, never a private Gmail account; a dedicated account or shared drive; an entry in the registerförteckning; the key never in Drive; a restore target of one working day. |
+
+Also done because of section 1 (article 32.1 c and d): a nightly systemd timer, a weekly automatic restore test of the newest in-house copy, a status box under Inställningar that warns when a copy or a restore test is too old, and a button to register a restore test of the encrypted blob done by hand (`deploy/systemd/`).
 
 ## 8. What a lawyer should check
 
