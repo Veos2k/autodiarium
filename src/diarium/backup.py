@@ -1,5 +1,6 @@
 """Inställningar för säkerhetskopian, sparas i diariet så att de går att ändra på webbsidan."""
 import os
+import sys
 import re
 import shutil
 import subprocess
@@ -370,3 +371,670 @@ def exporter(conn):
                             "storlek": storlek, "ok": None})
     resultat.sort(key=lambda k: k["tid"], reverse=True)
     return resultat
+
+
+import json
+import threading
+import time
+import fcntl
+import tempfile
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+from . import db as db_mod
+from . import sakerhetskopia
+from . import export
+from . import earkiv
+
+JOBBTYPER = {"KOPIA": "Ta en kopia", "PROVLAS": "Provläs en kopia", "EXPORT": "Gör en export",
+             "EARKIV": "Gör ett arkivpaket", "RENSA": "Ta bort gamla kopior", "TESTA_MOLN": "Testa molntjänsten",
+             "ATERSTALL": "Återställ diariet från en kopia"}
+
+_kor_lock = threading.Lock()
+_schema_trad_startad = False
+
+
+def _uppdatera(db_path, jobb_id, **falt):
+    """Uppdatera ett jobb och spara."""
+    from .db import connect
+    conn = connect(db_path)
+    try:
+        uppsattningar = ", ".join(f"{k} = ?" for k in falt)
+        rad = tuple(falt[k] for k in falt) + (jobb_id,)
+        conn.execute(f"UPDATE jobb SET {uppsattningar} WHERE id = ?", rad)
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def starta_jobb(db_path, store, typ, args=None, startad_av="?", vanta=False, nu=None):
+    """Starta ett jobb. Om samma typ redan väntar eller körs returneras dess id."""
+    if typ not in JOBBTYPER:
+        raise ValueError("Okänt jobb.")
+    from .db import connect
+    conn = connect(db_path)
+    try:
+        # Kontrollera om samma typ redan körs eller väntar
+        rad = conn.execute("SELECT id FROM jobb WHERE typ = ? AND status IN ('VANTAR', 'KOR') ORDER BY id DESC LIMIT 1",
+                          (typ,)).fetchone()
+        if rad:
+            return rad[0]
+        # Skapa nytt jobb
+        if nu is not None:
+            skapad_at = nu.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        else:
+            skapad_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        args_json = json.dumps(args or {}, ensure_ascii=False)
+        conn.execute(
+            "INSERT INTO jobb (typ, status, skapad_at, startad_av, args) VALUES (?, 'VANTAR', ?, ?, ?)",
+            (typ, skapad_at, startad_av, args_json))
+        conn.commit()
+        jobb_id = conn.execute("SELECT MAX(id) FROM jobb").fetchone()[0]
+    finally:
+        conn.close()
+    if vanta:
+        _kor(db_path, store, jobb_id)
+    else:
+        t = threading.Thread(target=_kor, args=(db_path, store, jobb_id), daemon=True)
+        t.start()
+    return jobb_id
+
+
+def jobb(conn, jobb_id):
+    """Hämta ett jobb med id."""
+    r = conn.execute("SELECT * FROM jobb WHERE id = ?", (jobb_id,)).fetchone()
+    if r is None:
+        return None
+    ut = dict(r)
+    try:
+        ut["args"] = json.loads(ut["args"]) if ut["args"] else None
+    except (json.JSONDecodeError, TypeError):
+        ut["args"] = None
+    try:
+        ut["resultat"] = json.loads(ut["resultat"]) if ut["resultat"] else None
+    except (json.JSONDecodeError, TypeError):
+        ut["resultat"] = None
+    ut["namn"] = JOBBTYPER.get(ut["typ"], ut["typ"])
+    return ut
+
+
+def aktivt_jobb(conn):
+    """Senaste jobbet som väntar eller körs."""
+    r = conn.execute("SELECT * FROM jobb WHERE status IN ('VANTAR', 'KOR') ORDER BY id DESC LIMIT 1").fetchone()
+    if r is None:
+        return None
+    ut = dict(r)
+    try:
+        ut["args"] = json.loads(ut["args"]) if ut["args"] else None
+    except (json.JSONDecodeError, TypeError):
+        ut["args"] = None
+    try:
+        ut["resultat"] = json.loads(ut["resultat"]) if ut["resultat"] else None
+    except (json.JSONDecodeError, TypeError):
+        ut["resultat"] = None
+    ut["namn"] = JOBBTYPER.get(ut["typ"], ut["typ"])
+    return ut
+
+
+def senaste_jobb(conn, antal=10):
+    """Senaste jobben."""
+    rader = conn.execute("SELECT * FROM jobb ORDER BY id DESC LIMIT ?", (antal,)).fetchall()
+    ut = []
+    for r in rader:
+        d = dict(r)
+        try:
+            d["args"] = json.loads(d["args"]) if d["args"] else None
+        except (json.JSONDecodeError, TypeError):
+            d["args"] = None
+        try:
+            d["resultat"] = json.loads(d["resultat"]) if d["resultat"] else None
+        except (json.JSONDecodeError, TypeError):
+            d["resultat"] = None
+        d["namn"] = JOBBTYPER.get(d["typ"], d["typ"])
+        ut.append(d)
+    return ut
+
+
+def _kor(db_path, store, jobb_id):
+    """Kör ett jobb. Bara ett i taget, även mellan processer."""
+    global _kor_lock
+    lockfil = open(db_path + ".jobb.lock", "a")
+    try:
+        _kor_lock.acquire()
+        fcntl.flock(lockfil.fileno(), fcntl.LOCK_EX)
+        try:
+            _kor_innen(db_path, store, jobb_id)
+        except Exception as e:
+            _uppdatera(db_path, jobb_id, status="FEL", klar_at=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                        fel=str(e))
+    finally:
+        fcntl.flock(lockfil.fileno(), fcntl.LOCK_UN)
+        lockfil.close()
+        _kor_lock.release()
+
+
+def _kor_innen(db_path, store, jobb_id):
+    """Jobbets kropp, när låset är taget."""
+    from .db import connect
+    conn = connect(db_path)
+    try:
+        j = dict(conn.execute("SELECT * FROM jobb WHERE id = ?", (jobb_id,)).fetchone())
+        if j["status"] == "KOR":
+            return  # redan kört
+        typ = j["typ"]
+        args = json.loads(j["args"]) if j["args"] else {}
+        nu_str = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        conn.execute("UPDATE jobb SET status = 'KOR', startad_at = ? WHERE id = ?", (nu_str, jobb_id))
+        conn.commit()
+        # Kör jobbet
+        if typ == "KOPIA":
+            _jobb_kopia(db_path, store, jobb_id, args)
+        elif typ == "PROVLAS":
+            _jobb_provlas(db_path, store, jobb_id, args)
+        elif typ == "EXPORT":
+            _jobb_export(db_path, store, jobb_id, args)
+        elif typ == "EARKIV":
+            _jobb_earkiv(db_path, store, jobb_id, args)
+        elif typ == "RENSA":
+            _jobb_rensa(db_path, store, jobb_id, args)
+        elif typ == "TESTA_MOLN":
+            _jobb_testa_moln(db_path, store, jobb_id, args)
+        elif typ == "ATERSTALL":
+            _jobb_aterstall(db_path, store, jobb_id, args, j["startad_av"])
+        else:
+            raise ValueError("Okänd jobbtyp.")
+    finally:
+        conn.close()
+
+
+def _steg(db_path, jobb_id, text):
+    """Uppdatera stegfältet och spara."""
+    _uppdatera(db_path, jobb_id, steg=text)
+
+
+def _klar(db_path, jobb_id, resultat):
+    """Markera jobbet som klart."""
+    nu_str = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    _uppdatera(db_path, jobb_id, status="KLAR", klar_at=nu_str,
+                resultat=json.dumps(resultat, ensure_ascii=False))
+
+
+def _jobb_kopia(db_path, store, jobb_id, args):
+    """Ta en kopia av diariet."""
+    from .db import connect
+    conn = connect(db_path)
+    try:
+        mapp = varde(conn, "backup_mapp")
+        if not mapp:
+            raise ValueError("Välj först var kopiorna ska sparas (Säkerhetskopia → Inställningar).")
+        skicka = varde(conn, "backup_skicka")
+        fjarr = varde(conn, "backup_fjarr")
+        mottagare = varde(conn, "backup_mottagare")
+        dagar = varde(conn, "backup_dagar")
+    finally:
+        conn.close()
+
+    _steg(db_path, jobb_id, "Tar en kopia av databasen och filerna")
+    kopia, res = sakerhetskopia.ta_kopia(db_path, store, mapp)
+    if not res["ok"]:
+        raise OSError(f"Kopian blev inte hel: {'; '.join(res['fel'][:3])}")
+    resultat = {"kopia": os.path.basename(kopia), "ok": res["ok"], "antal_filer": res["antal_filer"]}
+
+    if skicka == "1" and fjarr and mottagare:
+        _steg(db_path, jobb_id, "Krypterar kopian")
+        blob = sakerhetskopia.gor_blob(kopia, mottagare=mottagare)
+        _steg(db_path, jobb_id, "Skickar till molnet")
+        sakerhetskopia.ladda_upp(blob, fjarr)
+        sakerhetskopia._logga_atgard(db_path, "EXPORT", "uppladdning", {"blob": os.path.basename(blob), "fjarr": fjarr})
+        resultat["blob"] = os.path.basename(blob)
+        resultat["skickad_till"] = fjarr
+    elif skicka == "1":
+        resultat["varning"] = "Kopian skickades inte utanför huset: välj molntjänst och nyckel."
+
+    _steg(db_path, jobb_id, "Tar bort gamla kopior")
+    borttagna = sakerhetskopia.rensa(mapp, int(dagar), fjarr or None)
+    sakerhetskopia._logga_atgard(db_path, "DELETE", "rensning", {"borttagna": borttagna, "dagar": dagar})
+    resultat["borttagna"] = borttagna
+    _klar(db_path, jobb_id, resultat)
+
+
+def _jobb_provlas(db_path, store, jobb_id, args):
+    """Provläs en kopia."""
+    from .db import connect
+    conn = connect(db_path)
+    try:
+        mapp = varde(conn, "backup_mapp")
+    finally:
+        conn.close()
+
+    kopia_namn = args.get("kopia")
+    if kopia_namn:
+        # Kontrollera att den finns i listan
+        conn = connect(db_path)
+        try:
+            if not any(k["namn"] == kopia_namn and k["typ"] == "KOPIA" for k in kopior(conn)):
+                raise ValueError("Kopian finns inte.")
+        finally:
+            conn.close()
+        kopia_path = os.path.join(mapp, kopia_namn)
+    else:
+        kopia_path = sakerhetskopia.senaste_kopia(mapp)
+        if kopia_path is None:
+            raise ValueError("Det finns ingen kopia att provläsa. Ta en kopia först.")
+
+    _steg(db_path, jobb_id, "Läser tillbaka kopian och kontrollerar den")
+    res = sakerhetskopia.provlas(kopia_path, db_path)
+    resultat = dict(res)
+    if not res["ok"]:
+        raise OSError("Provläsningen misslyckades: " + "; ".join(res["fel"][:3]))
+    _klar(db_path, jobb_id, resultat)
+
+
+def _jobb_export(db_path, store, jobb_id, args):
+    """Gör en export."""
+    from .db import connect
+    conn = connect(db_path)
+    try:
+        exp_mapp = export_mapp(conn)
+        if not exp_mapp:
+            raise ValueError("Välj först var exporterna ska sparas (Säkerhetskopia → Inställningar).")
+        mottagare = varde(conn, "backup_mottagare")
+    finally:
+        conn.close()
+
+    _steg(db_path, jobb_id, "Gör exporten")
+    path = export.exportera(db_path, store, exp_mapp,
+                            krypterad=bool(args.get("krypterad", True)),
+                            mottagare=mottagare or None)
+    resultat = {"sokvag": path, "namn": os.path.basename(path)}
+    _klar(db_path, jobb_id, resultat)
+
+
+def _jobb_earkiv(db_path, store, jobb_id, args):
+    """Gör ett arkivpaket."""
+    from .db import connect
+    conn = connect(db_path)
+    try:
+        exp_mapp = export_mapp(conn)
+        if not exp_mapp:
+            raise ValueError("Välj först var arkivpaketen ska sparas (Säkerhetskopia → Inställningar).")
+    finally:
+        conn.close()
+
+    _steg(db_path, jobb_id, "Bygger arkivpaketet")
+    path = earkiv.skapa_sip(db_path, store, exp_mapp,
+                           ar=args.get("ar"), pdfa=args.get("pdfa", True))
+    _steg(db_path, jobb_id, "Kontrollerar paketet med de officiella verktygen")
+    officiell = earkiv.officiell_validering(path)
+    resultat = {"sokvag": path, "namn": os.path.basename(path), "officiell": officiell}
+    _klar(db_path, jobb_id, resultat)
+
+
+def _jobb_rensa(db_path, store, jobb_id, args):
+    """Ta bort gamla kopior."""
+    from .db import connect
+    conn = connect(db_path)
+    try:
+        mapp = varde(conn, "backup_mapp")
+        fjarr = varde(conn, "backup_fjarr")
+        dagar = varde(conn, "backup_dagar")
+    finally:
+        conn.close()
+
+    _steg(db_path, jobb_id, "Tar bort gamla kopior")
+    borttagna = sakerhetskopia.rensa(mapp, int(dagar), fjarr or None)
+    resultat = {"borttagna": borttagna}
+    _klar(db_path, jobb_id, resultat)
+
+
+def _jobb_testa_moln(db_path, store, jobb_id, args):
+    """Testa molntjänsten."""
+    from .db import connect
+    conn = connect(db_path)
+    try:
+        fjarr = varde(conn, "backup_fjarr")
+    finally:
+        conn.close()
+
+    if not fjarr:
+        raise ValueError("Välj först en molntjänst.")
+    _steg(db_path, jobb_id, "Testar molntjänsten")
+    res = testa_molnet(fjarr)
+    if not res["ok"]:
+        raise OSError(res["text"])
+    _klar(db_path, jobb_id, res)
+
+
+def _jobb_aterstall(db_path, store, jobb_id, args, startad_av):
+    """Återställ diariet från en kopia."""
+    from .db import connect, logg
+    conn = connect(db_path)
+    try:
+        mapp = varde(conn, "backup_mapp")
+        if not mapp:
+            raise ValueError("Välj först var kopiorna ska sparas (Säkerhetskopia → Inställningar).")
+    finally:
+        conn.close()
+
+    kopia_namn = args.get("kopia")
+    if not kopia_namn:
+        raise ValueError("Välj en kopia i listan.")
+
+    # Kontrollera att kopian finns och är en KOPIA-mapp
+    conn = connect(db_path)
+    try:
+        kopior_lista = kopior(conn)
+    finally:
+        conn.close()
+    kopia = None
+    for k in kopior_lista:
+        if k["namn"] == kopia_namn and k["typ"] == "KOPIA":
+            kopia = k
+            break
+    if kopia is None:
+        raise ValueError("Välj en kopia i listan. En krypterad kopia kan bara läsas på en dator som har den hemliga nyckeln.")
+
+    # Steg 1: Ta en kopia av diariet som det är nu (för ångra)
+    _steg(db_path, jobb_id, "Tar en kopia av diariet som det är nu, så att det går att ångra")
+    nu_kopia, nu_res = sakerhetskopia.ta_kopia(db_path, store, mapp)
+    if not nu_res["ok"]:
+        raise OSError("Kunde inte ta en säkerhetskopia före återställningen.")
+    sakerhetskopia_fore = os.path.basename(nu_kopia)
+    resultat = {"sakerhetskopia_fore": sakerhetskopia_fore}
+
+    # Steg 2: Läs in den valda kopian
+    kopia_path = os.path.join(mapp, kopia_namn)
+    _steg(db_path, jobb_id, "Läser in den valda kopian")
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_db = os.path.join(tmp, "d.db")
+        aterlas_res = sakerhetskopia.aterlas(kopia_path, tmp_db, store)
+        resultat["gallrat_igen"] = aterlas_res.get("gallrat_igen", [])
+
+        # Steg 3: Spara session och jobb från den levande databasen
+        levande_conn = connect(db_path)
+        try:
+            sessioner = levande_conn.execute("SELECT * FROM session").fetchall()
+            jobbar = levande_conn.execute("SELECT * FROM jobb").fetchall()
+        finally:
+            levande_conn.close()
+
+        # Steg 4: Kopiera tillbaka till levande databasen
+        import sqlite3
+        src = sqlite3.connect(tmp_db)
+        dst = sqlite3.connect(db_path)
+        src.backup(dst)
+        src.close()
+        dst.close()
+
+    # Steg 5: Återställ session och jobb
+    try:
+        conn = connect(db_path)
+        with conn:
+            conn.execute("DELETE FROM session")
+            conn.execute("DELETE FROM jobb")
+            # Sätt tillbaka sessionerna
+            for s in sessioner:
+                conn.execute("INSERT INTO session (id_hash, anvandare_id, skapad_at, senast_at) VALUES (?, ?, ?, ?)",
+                            (s[0], s[1], s[2], s[3]))
+            # Sätt tillbaka jobben
+            for j in jobbar:
+                conn.execute("INSERT INTO jobb (id, typ, status, skapad_at, startad_at, klar_at, startad_av, args, steg, resultat, fel) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                            (j[0], j[1], j[2], j[3], j[4], j[5], j[6], j[7], j[8], j[9], j[10]))
+            # Alla andra VANTAR/KOR-jobb -> FEL (säkert)
+            conn.execute("UPDATE jobb SET status='FEL', fel='Avbröts av återställningen.' WHERE status IN ('VANTAR', 'KOR') AND id != ?",
+                        (jobb_id,))
+            # Logga återställningen
+            logg(conn, "ANVANDARE" if str(startad_av).isdigit() else "SYSTEM",
+                "UPDATE", "backup", None,
+                kanal="aterstallning", aktor_id=startad_av,
+                efter=json.dumps({"kopia": kopia_namn, "sakerhetskopia_fore": sakerhetskopia_fore,
+                                 "gallrat_igen": aterlas_res.get("gallrat_igen", [])},
+                                ensure_ascii=False))
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        raise
+    finally:
+        conn.close()
+
+    resultat["kopia"] = kopia_namn
+    _klar(db_path, jobb_id, resultat)
+
+
+# Schemat
+SE = ZoneInfo("Europe/Stockholm")
+
+
+def _senaste_tillfalle(nu, tid, veckodag=None):
+    """Senaste tidpunkt <= nu med klockslag tid (och veckodag om angivet)."""
+    h, m = map(int, tid.split(":"))
+    # Gör nu till lokal tid för att jämföra
+    nu_se = nu.astimezone(SE)
+    # Bygg ett datum med rätt klockslag samma dag
+    kandidat = nu_se.replace(hour=h, minute=m, second=0, microsecond=0)
+    # Om klockslaget är i framtiden idag, ta igår
+    if kandidat > nu_se:
+        kandidat = kandidat - timedelta(days=1)
+    if veckodag is not None:
+        # Gå bakåt tills rätt veckodag (0=måndag)
+        while kandidat.weekday() != veckodag:
+            kandidat = kandidat - timedelta(days=1)
+    return kandidat
+
+
+def nasta_tider(conn, nu=None):
+    """Nästa tidpunkt för kopia och provläsning."""
+    nu = nu or datetime.now(SE)
+    if nu.tzinfo is None:
+        nu = nu.replace(tzinfo=SE)
+
+    backup_pa = varde(conn, "backup_pa")
+    backup_tid = varde(conn, "backup_tid")
+    provlas_pa = varde(conn, "provlas_pa")
+    provlas_tid = varde(conn, "provlas_tid")
+    provlas_dag = varde(conn, "provlas_dag")
+    mapp = varde(conn, "backup_mapp")
+
+    ut = {"kopia": None, "provlas": None}
+
+    if backup_pa == "1" and mapp:
+        # Nästa kopia: nästa gång backup_tid sker
+        h, m = map(int, backup_tid.split(":"))
+        nu_se = nu.astimezone(SE)
+        kandidat = nu_se.replace(hour=h, minute=m, second=0, microsecond=0)
+        if kandidat <= nu_se:
+            kandidat = kandidat + timedelta(days=1)
+        ut["kopia"] = kandidat
+
+    if provlas_pa == "1" and mapp:
+        h, m = map(int, provlas_tid.split(":"))
+        veckodag = int(provlas_dag)
+        nu_se = nu.astimezone(SE)
+        kandidat = nu_se.replace(hour=h, minute=m, second=0, microsecond=0)
+        # Gå framåt tills rätt veckodag
+        while kandidat.weekday() != veckodag:
+            kandidat = kandidat + timedelta(days=1)
+        if kandidat <= nu_se:
+            kandidat = kandidat + timedelta(days=7)
+        ut["provlas"] = kandidat
+
+    return ut
+
+
+def schema_tick(db_path, store, nu=None, vanta=False):
+    """Kör schemat: börjar jobben som ska göras nu."""
+    if nu is None:
+        nu = datetime.now(SE)
+    if nu.tzinfo is None:
+        nu = nu.replace(tzinfo=SE)
+
+    startade = []
+
+    # Spara schema_senast
+    nu_str = nu.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    from .db import connect
+    conn = connect(db_path)
+    try:
+        with conn:
+            conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('schema_senast', ?)",
+                        (nu_str,))
+    finally:
+        conn.close()
+
+    # Kontrollera om kopia behövs
+    conn = connect(db_path)
+    try:
+        backup_pa = varde(conn, "backup_pa")
+        backup_tid = varde(conn, "backup_tid")
+        mapp = varde(conn, "backup_mapp")
+    finally:
+        conn.close()
+
+    if backup_pa == "1" and mapp:
+        slot = _senaste_tillfalle(nu, backup_tid)
+        slot_str = slot.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        conn = connect(db_path)
+        try:
+            # Finns det redan ett KOPIA-jobb som skapades efter slot?
+            r = conn.execute("SELECT id FROM jobb WHERE typ = 'KOPIA' AND skapad_at >= ? LIMIT 1",
+                            (slot_str,)).fetchone()
+            if r is None:
+                jid = starta_jobb(db_path, store, "KOPIA", {}, "SCHEMA", vanta=vanta, nu=nu)
+                startade.append(jid)
+        finally:
+            conn.close()
+
+    # Kontrollera om provläsning behövs
+    conn = connect(db_path)
+    try:
+        provlas_pa = varde(conn, "provlas_pa")
+        provlas_tid = varde(conn, "provlas_tid")
+        provlas_dag = varde(conn, "provlas_dag")
+        mapp2 = varde(conn, "backup_mapp")
+    finally:
+        conn.close()
+
+    if provlas_pa == "1" and mapp2:
+        slot = _senaste_tillfalle(nu, provlas_tid, int(provlas_dag))
+        slot_str = slot.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        conn = connect(db_path)
+        try:
+            r = conn.execute("SELECT id FROM jobb WHERE typ = 'PROVLAS' AND skapad_at >= ? LIMIT 1",
+                            (slot_str,)).fetchone()
+            if r is None:
+                jid = starta_jobb(db_path, store, "PROVLAS", {}, "SCHEMA", vanta=vanta, nu=nu)
+                startade.append(jid)
+        finally:
+            conn.close()
+
+    return startade
+
+
+def _schema_loop(db_path, store):
+    """Traden som kör schemat."""
+    # Markera gamla fastklossade jobb som FEL
+    from .db import connect
+    conn = connect(db_path)
+    try:
+        grans = (datetime.now(timezone.utc) - timedelta(hours=6)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        with conn:
+            conn.execute("UPDATE jobb SET status='FEL', fel='Avbröts: servern startades om.', klar_at=? WHERE status IN ('VANTAR', 'KOR') AND skapad_at < ?",
+                        (datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), grans))
+    finally:
+        conn.close()
+
+    while True:
+        try:
+            schema_tick(db_path, store)
+        except Exception as e:  # schemat får aldrig dö, men felet ska synas i serverns logg
+            print(f"schemat för säkerhetskopian: {e}", file=sys.stderr)
+        time.sleep(60)
+
+
+def starta_schema_trad(db_path, store):
+    """Starta schematraden. Returnerar False om DIARIUM_SCHEMA=0."""
+    global _schema_trad_startad
+    if os.environ.get("DIARIUM_SCHEMA") == "0":
+        return False
+    if _schema_trad_startad:
+        return True
+    _schema_trad_startad = True
+    t = threading.Thread(target=_schema_loop, args=(db_path, store), daemon=True)
+    t.start()
+    return True
+
+
+def oversikt(conn, nu=None):
+    """Allt som webbsidan behöver i ett anrop."""
+    from . import sakerhetskopia as sk
+
+    status = sk.status(conn, nu)
+
+    varningar = list(status["varningar"])
+
+    conn2 = conn
+    mapp = varde(conn2, "backup_mapp")
+    backup_pa = varde(conn2, "backup_pa")
+    provlas_pa = varde(conn2, "provlas_pa")
+    backup_skicka = varde(conn2, "backup_skicka")
+    fjarr = varde(conn2, "backup_fjarr")
+    mottagare = varde(conn2, "backup_mottagare")
+
+    # schema_senast
+    r = conn2.execute("SELECT varde FROM installning WHERE nyckel = 'schema_senast'").fetchone()
+    schema_senast = r[0] if r else None
+
+    # Extra varningar
+    if not mapp:
+        varningar.append("Välj var kopiorna ska sparas. Utan det tas ingen kopia.")
+    else:
+        # Samma disk?
+        db_path = os.environ.get("DIARIUM_DB", "data/diarium.db")
+        if not os.path.isabs(db_path):
+            db_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), db_path)
+        try:
+            if os.stat(db_path).st_dev == os.stat(mapp).st_dev:
+                varningar.append("Kopiorna ligger på samma disk som diariet. Går disken sönder förlorar du båda. Välj en mapp på en annan disk.")
+        except OSError:
+            pass
+
+    # Schemat körs?
+    if (backup_pa == "1" or provlas_pa == "1") and mapp:
+        schema_igang = True
+        if schema_senast is None:
+            schema_igang = False
+            varningar.append("Schemat körs inte: kopian tas inte av sig själv. Starta om webbservern, eller se hjälpen.")
+        else:
+            try:
+                senast = datetime.strptime(schema_senast, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+                nu_t = nu or datetime.now(timezone.utc)
+                if (nu_t - senast).total_seconds() > 300:
+                    schema_igang = False
+                    varningar.append("Schemat körs inte: kopian tas inte av sig själv. Starta om webbservern, eller se hjälpen.")
+            except ValueError:
+                schema_igang = False
+                varningar.append("Schemat körs inte: kopian tas inte av sig själv. Starta om webbservern, eller se hjälpen.")
+    else:
+        schema_igang = False
+
+    # Skickas ut?
+    if backup_skicka == "1" and (not fjarr or not mottagare):
+        varningar.append("Ingen kopia skickas utanför huset: välj molntjänst och nyckel.")
+
+    # Senaste jobbet misslyckades?
+    senaste = senaste_jobb(conn2, 1)
+    if senaste and senaste[0]["status"] == "FEL":
+        varningar.append(f"Det senaste jobbet misslyckades: {senaste[0]['namn']} – {senaste[0]['fel']}")
+
+    return {
+        "kopia": status["kopia"],
+        "uppladdning": status["uppladdning"],
+        "provlasning": status["provlasning"],
+        "varningar": varningar,
+        "nasta": nasta_tider(conn2, nu),
+        "aktivt_jobb": aktivt_jobb(conn2),
+        "senaste_jobb": senaste_jobb(conn2, 10),
+        "installningar": installningar(conn2),
+        "schema_igang": schema_igang,
+        "schema_senast": schema_senast,
+    }

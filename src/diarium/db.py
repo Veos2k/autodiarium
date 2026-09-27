@@ -303,6 +303,21 @@ CREATE INDEX IF NOT EXISTS idx_begaran_handling_h ON begaran_handling(handling_i
 CREATE INDEX IF NOT EXISTS idx_audit_rad ON audit_logg(tabell, rad_id);
 CREATE INDEX IF NOT EXISTS idx_maskning_fil ON maskning(fil_id);
 CREATE INDEX IF NOT EXISTS idx_rattelse_handling ON rattelse(handling_id);
+
+CREATE TABLE IF NOT EXISTS jobb (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    typ TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'VANTAR',
+    skapad_at TEXT NOT NULL,
+    startad_at TEXT,
+    klar_at TEXT,
+    startad_av TEXT,
+    args TEXT,
+    steg TEXT,
+    resultat TEXT,
+    fel TEXT
+);
+
 """
 
 

@@ -1,0 +1,11 @@
+[Unit]
+Description=Diarium: gör det som schemat för säkerhetskopian säger (bara om webbservern inte gör det)
+
+[Service]
+Type=oneshot
+User=diarium
+Group=diarium
+EnvironmentFile=/etc/diarium/diarium.env
+ExecStart=/opt/diarium/.venv/bin/diarium-sakerhetskopia --schema
+Nice=10
+IOSchedulingClass=idle

@@ -32,6 +32,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 from datetime import datetime, timedelta, timezone
 
 DAGAR = int(os.environ.get("DIARIUM_BACKUP_DAGAR", "90"))
@@ -106,8 +107,13 @@ def _logga(db_path, vad, uppgifter):
 
 def ta_kopia(db_path, store, mal):
     """Gör en ny kopia i en ny undermapp till `mal`. Returnerar (mapp, resultat av kontrollen)."""
-    tid = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H%M%S")
-    mapp = os.path.join(mal, f"diarium-{tid}")
+    # Namnet har sekunder. Två kopior samma sekund får vänta på nästa sekund i stället för att krocka.
+    while True:
+        tid = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H%M%S")
+        mapp = os.path.join(mal, f"diarium-{tid}")
+        if not os.path.exists(mapp):
+            break
+        time.sleep(0.2)
     os.makedirs(os.path.join(mapp, "filer"))
     kalla = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
     kopia = sqlite3.connect(os.path.join(mapp, "diarium.db"))
@@ -490,7 +496,16 @@ def main(argv=None):
     p.add_argument("--filer", help="filförråd att läsa tillbaka till")
     p.add_argument("--skriv-over", action="store_true", dest="skriv_over", help="ersätt en databas som finns")
     p.add_argument("--journal", help="sökväg till gallringsjournalen (standard bredvid databasen)")
+    p.add_argument("--schema", action="store_true", help="kör det som schemat för säkerhetskopian säger (enligt inställningarna i diariet)")
     a = p.parse_args(argv)
+
+    if a.schema:
+        db = os.environ.get("DIARIUM_DB", "data/diarium.db")
+        store = os.environ.get("DIARIUM_STORE", "data/objects")
+        from . import backup
+        startade = backup.schema_tick(db, store, vanta=True)
+        print(json.dumps({"startade": startade}, ensure_ascii=False))
+        return 0
 
     if a.provlas:
         db = os.environ.get("DIARIUM_DB", "data/diarium.db")
@@ -527,6 +542,16 @@ def main(argv=None):
 
     db = os.environ.get("DIARIUM_DB", "data/diarium.db")
     store = os.environ.get("DIARIUM_STORE", "data/objects")
+    if not a.mal:
+        # Försök läsa backup_mapp från databasen
+        try:
+            from .db import connect
+            from . import backup
+            conn = connect(db)
+            a.mal = backup.varde(conn, "backup_mapp")
+            conn.close()
+        except Exception:
+            pass
     if not a.mal or not os.path.exists(db):
         p.print_help()
         return 2

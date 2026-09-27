@@ -154,15 +154,14 @@ def _unit(namn):
 
 
 def test_systemd_filer():
-    s = _unit("diarium-sakerhetskopia.service")
-    assert s["Service"]["Type"] == "oneshot"
-    assert "EnvironmentFile" in s["Service"]
-    ex = s["Service"]["ExecStart"]
-    assert "diarium-sakerhetskopia" in ex and "--ladda-upp" in ex and "--rensa" in ex
-    t = _unit("diarium-sakerhetskopia.timer")
-    assert t["Timer"]["OnCalendar"] and t["Timer"]["Persistent"] == "true"
+    """Schemat styrs av inställningarna i diariet. Webbservern kör det själv. Timern är ett alternativ när
+    webbservern inte ska göra det (DIARIUM_SCHEMA=0): den kör --schema var 15:e minut, och --schema gör bara
+    det som enligt inställningarna ska göras."""
+    s = _unit("diarium-schema.service")
+    assert s["Service"]["Type"] == "oneshot" and "EnvironmentFile" in s["Service"]
+    assert s["Service"]["ExecStart"].endswith("diarium-sakerhetskopia --schema")
+    t = _unit("diarium-schema.timer")
+    assert t["Timer"]["OnCalendar"] == "*:0/15" and t["Timer"]["Persistent"] == "true"
     assert t["Install"]["WantedBy"] == "timers.target"
-    p = _unit("diarium-provlasning.service")
-    assert "--provlas-senaste" in p["Service"]["ExecStart"]
-    t = _unit("diarium-provlasning.timer")
-    assert t["Timer"]["OnCalendar"] and t["Timer"]["Persistent"] == "true"
+    for gammal in ("diarium-sakerhetskopia.timer", "diarium-provlasning.timer"):
+        assert not os.path.exists(os.path.join(ROT, "deploy", "systemd", gammal))

@@ -152,6 +152,16 @@ class CSRFMiddleware:
 
 app = FastAPI(title="Diarium API")
 
+@app.on_event("startup")
+def _starta_schema():
+    """Starta schematraden för säkerhetskopia."""
+    from . import backup
+    db_path = os.environ.get("DIARIUM_DB", "data/diarium.db")
+    if not os.path.isabs(db_path):
+        db_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), db_path)
+    store = os.environ.get("DIARIUM_STORE", "data/objects")
+    backup.starta_schema_trad(db_path, store)
+
 MAX_FIL = int(os.environ.get("DIARIUM_MAX_FIL", 50_000_000))  # byte per uppladdad fil
 
 # Sidor får bara köra skript från servern själv. Filer från avsändare kan aldrig köra skript här.
