@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<premis:premis xmlns:premis="http://www.loc.gov/premis/v3" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.loc.gov/premis/v3 ../../schemas/premis-v3-0.xsd" version="3.0">
+  <premis:object xsi:type="premis:file">
+    <premis:objectIdentifier>
+      <premis:objectIdentifierType>local</premis:objectIdentifierType>
+      <premis:objectIdentifierValue>representations/rep_1/data/filer/b1346bce.pdf</premis:objectIdentifierValue>
+    </premis:objectIdentifier>
+    <premis:objectCharacteristics>
+      <premis:compositionLevel>0</premis:compositionLevel>
+      <premis:fixity>
+        <premis:messageDigestAlgorithm>SHA-256</premis:messageDigestAlgorithm>
+        <premis:messageDigest>b1346bce64f603f8c8cb9882cc06a20aee2a7fc6e176fa336787b63188df45e4</premis:messageDigest>
+      </premis:fixity>
+      <premis:size>4412</premis:size>
+      <premis:format>
+        <premis:formatDesignation>
+          <premis:formatName>application/pdf</premis:formatName>
+        </premis:formatDesignation>
+      </premis:format>
+    </premis:objectCharacteristics>
+    <premis:originalName>dokument_0.pdf</premis:originalName>
+  </premis:object>
+  <premis:object xsi:type="premis:file">
+    <premis:objectIdentifier>
+      <premis:objectIdentifierType>local</premis:objectIdentifierType>
+      <premis:objectIdentifierValue>representations/rep_1/data/pdfa/b1346bce.pdf</premis:objectIdentifierValue>
+    </premis:objectIdentifier>
+    <premis:objectCharacteristics>
+      <premis:compositionLevel>0</premis:compositionLevel>
+      <premis:fixity>
+        <premis:messageDigestAlgorithm>SHA-256</premis:messageDigestAlgorithm>
+        <premis:messageDigest>0000000000000000000000000000000000000000000000000000000000000000</premis:messageDigest>
+      </premis:fixity>
+      <premis:size>4412</premis:size>
+      <premis:format>
+        <premis:formatDesignation>
+          <premis:formatName>PDF/A-2b</premis:formatName>
+        </premis:formatDesignation>
+      </premis:format>
+    </premis:objectCharacteristics>
+    <premis:relationship>
+      <premis:relationshipType>derivation</premis:relationshipType>
+      <premis:relationshipSubType>has source</premis:relationshipSubType>
+      <premis:relatedObjectIdentifier>
+        <premis:relatedObjectIdentifierType>local</premis:relatedObjectIdentifierType>
+        <premis:relatedObjectIdentifierValue>representations/rep_1/data/filer/b1346bce.pdf</premis:relatedObjectIdentifierValue>
+      </premis:relatedObjectIdentifier>
+    </premis:relationship>
+  </premis:object>
+  <premis:event>
+    <premis:eventIdentifier>
+      <premis:eventIdentifierType>UUID</premis:eventIdentifierType>
+      <premis:eventIdentifierValue>5f0c7d2e-0000-4000-8000-000000000002</premis:eventIdentifierValue>
+    </premis:eventIdentifier>
+    <premis:eventType>migration</premis:eventType>
+    <premis:eventDateTime>2027-03-01T02:00:00</premis:eventDateTime>
+    <premis:eventDetailInformation>
+      <premis:eventDetail>PDF/A-2b skapad med Ghostscript 10.06.0</premis:eventDetail>
+    </premis:eventDetailInformation>
+    <premis:linkingAgentIdentifier>
+      <premis:linkingAgentIdentifierType>local</premis:linkingAgentIdentifierType>
+      <premis:linkingAgentIdentifierValue>autodiarium</premis:linkingAgentIdentifierValue>
+    </premis:linkingAgentIdentifier>
+    <premis:linkingObjectIdentifier>
+      <premis:linkingObjectIdentifierType>local</premis:linkingObjectIdentifierType>
+      <premis:linkingObjectIdentifierValue>representations/rep_1/data/pdfa/b1346bce.pdf</premis:linkingObjectIdentifierValue>
+    </premis:linkingObjectIdentifier>
+  </premis:event>
+  <premis:agent>
+    <premis:agentIdentifier>
+      <premis:agentIdentifierType>local</premis:agentIdentifierType>
+      <premis:agentIdentifierValue>autodiarium</premis:agentIdentifierValue>
+    </premis:agentIdentifier>
+    <premis:agentName>autodiarium 0.1.0</premis:agentName>
+    <premis:agentType>software</premis:agentType>
+  </premis:agent>
+</premis:premis>

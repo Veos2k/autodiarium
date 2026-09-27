@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<erms xmlns="https://DILCIS.eu/XML/ERMS" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="https://DILCIS.eu/XML/ERMS ../../../schemas/ERMS.xsd">
+  <control>
+    <identification identificationType="UUID">5f0c7d2e-0000-4000-8000-000000000001</identification>
+    <maintenanceInformation>
+      <maintenanceStatus value="new"/>
+      <maintenanceAgency>
+        <agencyCode type="organization_number">5560000000</agencyCode>
+        <agencyName>Exempelskolan AB</agencyName>
+      </maintenanceAgency>
+      <maintenanceHistory>
+        <maintenanceEvent>
+          <eventType value="created"/>
+          <eventDateTime>2027-03-01T02:00:00</eventDateTime>
+          <agent agentType="creator">
+            <name>autodiarium 0.1.0</name>
+          </agent>
+        </maintenanceEvent>
+      </maintenanceHistory>
+    </maintenanceInformation>
+  </control>
+  <aggregations>
+    <aggregation systemIdentifier="autodiarium:diarium" aggregationType="own_aggregation_definition" otherAggregationType="serie">
+      <objectId>Diarium</objectId>
+      <title>Exempelskolan AB, diarium</title>
+      <aggregation systemIdentifier="autodiarium:arende:4" aggregationType="caseFile">
+        <objectId>2026-0004</objectId>
+        <classification classificationId="process" classificationCode="3.3">Elevhälsa</classification>
+        <parentAggregationId>Diarium</parentAggregationId>
+        <title>Kränkande behandling åk 4B</title>
+        <status value="open"/>
+        <restriction restrictionType="confidential">
+          <regulation>OSL 23:2 st.2</regulation>
+        </restriction>
+        <disposal disposable="true">
+          <dates>
+            <disposalDate dateType="disposal_date">2037-02-01T00:00:00</disposalDate>
+          </dates>
+        </disposal>
+        <dates>
+          <date dateType="opened">2026-09-27T09:06:35</date>
+        </dates>
+        <record systemIdentifier="autodiarium:handling:1" recordType="INKOMMEN" recordPhysicalOrDigital="digitial">
+          <objectId>2026-0004:1</objectId>
+          <classification classificationId="process" classificationCode="3.3">Elevhälsa</classification>
+          <parentAggregationId>2026-0004</parentAggregationId>
+          <title>Anmälan – kränkande behandling – åk 4B</title>
+          <status value="received"/>
+          <runningNumber>1</runningNumber>
+          <restriction restrictionType="confidential">
+            <regulation>OSL 23:2 st.2</regulation>
+          </restriction>
+          <disposal disposable="true">
+            <disposalPeriod>10 år</disposalPeriod>
+            <dates>
+              <disposalDate dateType="disposal_date">2037-02-01T00:00:00</disposalDate>
+            </dates>
+          </disposal>
+          <direction directionDefinition="incoming"/>
+          <agents>
+            <agent agentType="sender">
+              <name>Karin Svensson &lt;karin.s@example.se&gt;</name>
+            </agent>
+            <agent agentType="receiver">
+              <name>arkiv@skolan.example</name>
+            </agent>
+          </agents>
+          <dates>
+            <date dateType="received">2027-02-01T08:10:00</date>
+          </dates>
+          <notes>
+            <note noteType="kanal">MEJL</note>
+          </notes>
+          <additionalInformation>
+            <appendix name="mejl_0.eml" fileFormat="eml" path="data/filer/67684bb5c307215b18dc4c092484a15078d09337f62901fb691c24dc79c1fd0a.eml"/>
+          </additionalInformation>
+        </record>
+      </aggregation>
+    </aggregation>
+  </aggregations>
+</erms>
