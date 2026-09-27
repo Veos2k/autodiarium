@@ -1,0 +1,19 @@
+{% macro lagrumsguide(koder, rubrik, oppen=False) %}
+<details class="lagrumsguide"{% if oppen %} open{% endif %}>
+  <summary>{{ rubrik }}</summary>
+  <dl>
+    {% for kod in koder %}
+    {% set info = kod | lagrum_info %}
+    {% if info %}
+    {% if info.lank %}<dt><a href="{{ info.lank }}" title="Läs om {{ kod }} i lagwikin">{{ kod }}</a></dt>{% else %}<dt>{{ kod }}</dt>{% endif %}
+    <dd>
+        <p><strong>Skyddar:</strong> {{ info.skyddar }}</p>
+        <p><strong>Prövning:</strong> {{ info.provning }}</p>
+        <p><strong>När det gäller och inte:</strong> {{ info.galler_inte }}</p>
+    </dd>
+    {% endif %}
+    {% endfor %}
+  </dl>
+  <p><small>Lagtexten och fler exempel finns i <a href="/wiki">lagwikin</a>. Kontrollera alltid lagtexten om du är osäker.</small></p>
+</details>
+{% endmacro %}

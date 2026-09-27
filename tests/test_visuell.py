@@ -114,7 +114,8 @@ def test_epostens_datum_pa_svenska(env):
 def test_felrutan_laggs_aldrig_i_en_knapp():
     bas = open(os.path.join(os.path.dirname(__file__), "..", "src", "diarium", "static", "app.js"),
                encoding="utf-8").read()
-    assert "el.matches('button, a, input')" in bas and "bas.before(ruta)" in bas
+    # Sedan 2026-09-27 (visaFel): felet läggs vid fältet, eller före knappen/knappraden, aldrig i knappen.
+    assert "k.closest('.knapprad')" in bas and "rad.before(ruta)" in bas and "plats.after(ruta)" in bas
 
 
 def test_kort_adress_klarar_kommatecken_i_namnet():

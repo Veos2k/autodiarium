@@ -713,3 +713,27 @@ dl.nyckeltal dt { font-weight: 600; } dl.nyckeltal dd { margin: 0; }
 .kopia-knappar details.aterstall label { width: 100%; margin: 0; }
 .kopia-not { color: var(--muted); margin: .3rem 0 0; font-size: .9rem; }
 .godk-etikett { color: var(--muted); font-weight: 600; }
+
+/* Meddelanden överst på skärmen: kvitto efter en åtgärd, och fel som inte går att missa. */
+.meddelanden { position: fixed; top: 4.2rem; left: 50%; transform: translateX(-50%); z-index: 1000; width: min(42rem, calc(100vw - 1.5rem));
+  display: flex; flex-direction: column; gap: .5rem; pointer-events: none; }
+.meddelande { pointer-events: auto; display: flex; align-items: center; gap: .6rem; padding: .7rem .9rem; border-radius: var(--radie, 10px);
+  box-shadow: 0 8px 28px rgb(0 0 0 / .18); border: 1px solid; font-weight: 600; animation: meddelande-in .18s ease-out; }
+.meddelande p { margin: 0; flex: 1; }
+.ok-meddelande { background: color-mix(in srgb, var(--ok) 12%, var(--surface)); border-color: var(--ok); color: var(--text); }
+.ok-meddelande p::before { content: "✓ "; color: var(--ok); font-weight: 800; }
+.fel-meddelande { background: color-mix(in srgb, var(--danger) 10%, var(--surface)); border-color: var(--danger); color: var(--text); }
+.fel-meddelande p::before { content: "! "; color: var(--danger); font-weight: 800; }
+.meddelande button { background: transparent; color: inherit; border: 1px solid currentColor; padding: .2rem .6rem; min-height: 0; font-size: .9rem; box-shadow: none; }
+.meddelande .meddelande-stang { border: 0; font-size: 1.3rem; line-height: 1; padding: 0 .3rem; }
+@keyframes meddelande-in { from { opacity: 0; transform: translateY(-.4rem); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .meddelande { animation: none; } }
+[aria-invalid="true"] { border-color: var(--danger) !important; outline: 2px solid color-mix(in srgb, var(--danger) 35%, transparent); }
+p.fel[data-vid-falt] { margin: .3rem 0 .6rem; }
+
+.lagrumsguide { border: 1px solid var(--border); border-radius: var(--radie, 8px); padding: .5rem .8rem; margin: .5rem 0; background: var(--surface); }
+.lagrumsguide dl { margin: .5rem 0; }
+.lagrumsguide dt { font-weight: 600; margin-top: .5rem; }
+.lagrumsguide dd { margin: 0 0 .5rem 0; }
+.lagrumsguide summary { cursor: pointer; font-weight: 600; }
+.lagrum-kort { color: var(--muted); }

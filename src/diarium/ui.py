@@ -454,6 +454,25 @@ def lagrum_lank_filter(s):
 
 jinja_env.filters["lagrum_lank"] = lagrum_lank_filter
 
+from .katalog import LAGRUM as _LAGRUM
+
+def lagrum_info_filter(code):
+    """Jinja filter: return info dict for a lagrum code, or None."""
+    if not code or code not in _LAGRUM:
+        return None
+    info = _LAGRUM[code]
+    return {
+        "kod": code,
+        "skyddar": info["skyddar"],
+        "galler_inte": info["galler_inte"],
+        "lank": lagrum_lank(code),
+        "provning": ("Rakt skaderekvisit: uppgiften är offentlig, om det inte kan antas att någon lider skada om den lämnas ut."
+                     if info["skaderekvit"] == "rakt"
+                     else "Omvänt skaderekvisit: uppgiften är hemlig, om det inte står klart att den kan lämnas ut utan att någon lider men.")
+    }
+
+jinja_env.filters["lagrum_info"] = lagrum_info_filter
+
 
 def fran_json_filter(s):
     """Jinja filter: JSON-lista i databasen -> lista. Tom lista om värdet saknas."""

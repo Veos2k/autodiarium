@@ -313,3 +313,70 @@ FLODEN = [
           "ärendet är avslutat.", "vem": "registratorn", "lank": None, "var": ""},
      ]},
 ]
+
+
+# Kvitto efter en åtgärd (beslut av användaren 2026-09-27): varje lyckad ändring visar ett meddelande, så att ingen
+# behöver undra om det gick, eller skicka samma sak två gånger. KlartMiddleware (api.py) sätter texten i svaret;
+# app.js visar den, också efter att sidan har laddats om eller bytts. (metod, sökväg som reguljärt uttryck, text)
+KLART_API = [
+    ("POST", r"/api/granska", "Klart. Handlingen är granskad och godkänd."),
+    ("POST", r"/api/upload", "Klart. Filen är uppladdad och registrerad."),
+    ("POST", r"/api/skapa/filer", "Klart. Filerna är registrerade som handlingar."),
+    ("POST", r"/api/skapa/anteckning", "Klart. Tjänsteanteckningen är sparad."),
+    ("POST", r"/api/skapa/ordna", "Klart. Handlingarna ligger nu i ärendet."),
+    ("POST", r"/api/rattelser/\d+/godkann", "Klart. Rättelsen är godkänd och införd."),
+    ("POST", r"/api/rattelser/\d+/avsla", "Klart. Rättelseförslaget är avslaget."),
+    ("POST", r"/api/handlingar/\d+", "Klart. Ändringarna i handlingen är sparade."),
+    ("POST", r"/api/arenden", "Klart. Ärendet är skapat."),
+    ("POST", r"/api/handlingar/\d+/arende", "Klart. Handlingen är kopplad till ärendet."),
+    ("POST", r"/api/begaran", "Klart. Begäran är registrerad. Tidsmålet räknas från nu."),
+    ("POST", r"/api/begaran/\d+/beslut", "Klart. Beslutet är fattat och sparat."),
+    ("PUT", r"/api/installningar", "Klart. Inställningarna är sparade."),
+    ("POST", r"/api/installningar/uppgifter", "Klart. Uppgifterna är sparade."),
+    ("POST", r"/api/installningar/provlasning", "Klart. Provläsningen är registrerad."),
+    ("POST", r"/api/installningar/fyra-ogon", "Klart. Inställningen för fyra ögon är sparad."),
+    ("POST", r"/api/konto/datumformat", "Klart. Datumformatet är sparat."),
+    ("POST", r"/api/konto/loggut-overallt", "Klart. Du är utloggad på alla andra enheter."),
+    ("POST", r"/api/anvandare", "Klart. Användaren är tillagd."),
+    ("POST", r"/api/anvandare/\d+/inaktivera", "Klart. Användaren är avstängd och utloggad."),
+    ("POST", r"/api/anvandare/\d+/aktivera", "Klart. Användaren kan logga in igen."),
+    ("POST", r"/api/anvandare/\d+/kod", "Klart. Den nya inloggningskoden gäller från nu."),
+    ("POST", r"/api/anvandare/\d+/behorighet", "Klart. Behörigheten är ändrad."),
+    ("POST", r"/api/begaran/\d+/handlingar", "Klart. Handlingarna i begäran är sparade."),
+    ("POST", r"/api/begaran/\d+/lagg-till", "Klart. Handlingen är tillagd i begäran."),
+    ("POST", r"/api/begaran/\d+/ta-bort", "Klart. Handlingen är borttagen ur begäran."),
+    ("POST", r"/api/begaran/\d+/uppgifter", "Klart. Uppgifterna om begäran är sparade."),
+    ("POST", r"/api/begaran/\d+/expediera", "Klart. Begäran är expedierad."),
+    ("POST", r"/api/begaran/\d+/skicka", "Klart. Svaret är sparat och klart att skicka."),
+    ("POST", r"/api/begaran/\d+/ny-lank", "Klart. En ny länk är skapad. Den gamla fungerar inte längre."),
+    ("POST", r"/api/begaran/\d+/aterkalla", "Klart. Länken är stängd."),
+    ("POST", r"/api/arenden/\d+/avsluta", "Klart. Ärendet är avslutat."),
+    ("POST", r"/api/arenden/\d+/oppna", "Klart. Ärendet är öppnat igen."),
+    ("POST", r"/api/begaran/\d+/inga-handlingar", "Klart. Begäran är avslutad: det fanns inga handlingar."),
+    ("POST", r"/api/begaran/\d+/till-provning", "Klart. Begäran väntar nu på beslut."),
+    ("POST", r"/api/begaran/\d+/kommentar", "Klart. Kommentaren är sparad."),
+    ("POST", r"/api/notiser/lasta", "Klart. Notiserna är markerade som lästa."),
+    ("POST", r"/api/delegation", "Klart. Utkastet till delegationsbeslut är skapat."),
+    ("POST", r"/api/delegation/\d+/underskriven", "Klart. Det underskrivna delegationsbeslutet är registrerat och gäller."),
+    ("POST", r"/api/delegation/\d+/ta-bort", "Klart. Utkastet är borttaget."),
+    ("POST", r"/api/taggar/\d+/godkann", "Klart. Taggen är godkänd."),
+    ("POST", r"/api/taggar/\d+/avsla", "Klart. Taggförslaget är avslaget."),
+    ("POST", r"/api/maskning", "Klart. Maskningen är tillagd."),
+    ("POST", r"/api/maskning/\d+/ta-bort", "Klart. Maskningsrutan är borttagen."),
+    ("POST", r"/api/maskningar/\d+/godkann", "Klart. Maskningen är godkänd."),
+    ("POST", r"/api/sakerhetskopia/installning", "Klart. Inställningen är sparad."),
+    ("POST", r"/api/sakerhetskopia/jobb", "Jobbet är startat. Du ser hur det går under Gör nu."),
+    ("POST", r"/api/sakerhetskopia/nyckel", "Klart. Nyckeln är tillagd. Välj den under Inställningar."),
+    ("POST", r"/api/sakerhetskopia/ta-bort", "Klart. Paketet är borttaget."),
+    ("POST", r"/api/sakerhetskopia/godkannande/\d+/godkann", "Klart. Förslaget är godkänt och genomfört."),
+    ("POST", r"/api/sakerhetskopia/godkannande/\d+/avsla", "Klart. Förslaget är avslaget. Inget ändrades."),
+]
+
+
+def klart_text(metod, sokvag):
+    """Kvittot för en lyckad åtgärd, eller None (till exempel för chatten, inloggningen och byte av tema)."""
+    import re as _re
+    for m, monster, text in KLART_API:
+        if m == metod and _re.fullmatch(monster, sokvag):
+            return text
+    return None

@@ -80,6 +80,110 @@ const autospara = el => el && el.closest && el.closest('form[data-autospara]');
 document.body.addEventListener('htmx:beforeSwap', e => {
     e.detail.shouldSwap = !!autospara(e.detail.elt) && e.detail.xhr.status < 400;
 });
+
+// Meddelanden överst på skärmen (beslut av användaren 2026-09-27): ett kvitto efter varje lyckad åtgärd, och varje
+// fel direkt, där man ser det, med en knapp som visar fältet som behöver rättas.
+const meddelanden = (() => {
+    let ruta = null;
+    return () => {
+        if (!ruta) {
+            ruta = document.createElement('div');
+            ruta.className = 'meddelanden';
+            document.body.append(ruta);
+        }
+        return ruta;
+    };
+})();
+const meddela = (text, typ, falt) => {
+    const lista = meddelanden();
+    if (typ === 'ok') lista.querySelectorAll('.meddelande').forEach(m => m.remove());  // ett gammalt fel är inaktuellt
+    else lista.querySelectorAll('.meddelande.fel-meddelande').forEach(m => m.remove());
+    const m = document.createElement('div');
+    m.className = 'meddelande ' + (typ === 'ok' ? 'ok-meddelande' : 'fel-meddelande');
+    m.setAttribute('role', typ === 'ok' ? 'status' : 'alert');
+    const p = document.createElement('p');
+    p.textContent = text;
+    m.append(p);
+    if (falt) {
+        const visa = document.createElement('button');
+        visa.type = 'button'; visa.className = 'meddelande-visa'; visa.textContent = 'Visa var';
+        visa.addEventListener('click', () => { falt.scrollIntoView({block: 'center'}); falt.focus(); });
+        m.append(visa);
+    }
+    const stang = document.createElement('button');
+    stang.type = 'button'; stang.className = 'meddelande-stang'; stang.setAttribute('aria-label', 'Stäng meddelandet'); stang.textContent = '×';
+    stang.addEventListener('click', () => m.remove());
+    m.append(stang);
+    lista.append(m);
+    if (typ === 'ok') setTimeout(() => m.remove(), 8000);  // ett fel står kvar tills man stänger det eller rättar
+};
+const lasKaka = namn => { const k = document.cookie.match(new RegExp('(?:^|; )' + namn + '=([^;]*)')); return k ? k[1] : null; };
+const glomKvitto = () => { document.cookie = 'klart=; Max-Age=0; Path=/; SameSite=Strict'; };
+// Kvittot från förra åtgärden, när sidan har laddats om eller bytts. En sida som redan har ett eget kvitto
+// (rutan överst, till exempel "Beslutet är fattat …") visar inte ett till.
+(() => {
+    const k = lasKaka('klart');
+    if (k) glomKvitto();
+    // Sidans egen kvittoruta ("Beslutet är fattat …") kan hamna utanför skärmen när sidan hoppar till nästa steg.
+    // Visa den som meddelande överst i stället för det allmänna kvittot.
+    const egen = document.querySelector('.notis.klar');
+    if (egen) { meddela(egen.textContent.trim(), 'ok'); return; }
+    if (k) { try { meddela(decodeURIComponent(k), 'ok'); } catch (_) {} }
+})();
+
+// Fältet som felet gäller: servern säger det (X-Fel-Falt), eller så går det att förstå av texten.
+const FELORD = [[/kod|lösenord/i, 'input[type=password]'], [/rubrik/i, '[name=rubrik]'], [/lagrum/i, '[name=lagrum]'],
+                [/motivering/i, '[name=motivering]'], [/beskrivning/i, '[name=beskrivning]'], [/datum/i, '[name=datum], [type=date]'],
+                [/e-post|epost/i, '[type=email], [name*=epost]'], [/text/i, 'textarea, [name=text]']];
+const felFalt = (form, namn, text) => {
+    if (!form || !form.querySelector) return null;
+    if (namn) {
+        const f = form.querySelector('[name="' + CSS.escape(namn) + '"]');
+        if (f) return f.type === 'hidden' ? (f.closest('fieldset') || f.parentElement) : f;
+    }
+    for (const [ord, sel] of FELORD) {
+        if (!ord.test(text)) continue;
+        const f = [...form.querySelectorAll(sel)].find(x => x.type !== 'hidden' && !x.disabled);
+        if (f) return f;
+    }
+    return null;
+};
+const rensaFalt = f => {
+    f.removeAttribute('aria-invalid');
+    const id = f.dataset.felId;
+    if (id) { document.getElementById(id)?.remove(); delete f.dataset.felId; }
+};
+// Visa felet vid fältet (eller vid knappen som man klickade på) och ett meddelande överst som inte går att missa.
+const visaFel = (el, text, faltnamn, knapp) => {
+    const form = el.closest ? (el.closest('form') || el) : el;
+    const falt = felFalt(form, faltnamn, text);
+    form.querySelectorAll && form.querySelectorAll(':scope .fel[data-vid-falt], :scope > .fel').forEach(r => r.remove());
+    const ruta = document.createElement('p');
+    ruta.className = 'fel'; ruta.setAttribute('role', 'alert'); ruta.dataset.vidFalt = '1';
+    ruta.id = 'fel-' + Math.random().toString(36).slice(2);
+    ruta.textContent = text;
+    if (falt) {
+        const plats = falt.closest('.form-row, label, fieldset') || falt;
+        plats.after(ruta);
+        if (falt.matches && falt.matches('input, select, textarea')) {
+            falt.setAttribute('aria-invalid', 'true');
+            falt.setAttribute('aria-describedby', ruta.id);
+            falt.dataset.felId = ruta.id;
+            falt.addEventListener('input', () => rensaFalt(falt), {once: true});
+            falt.addEventListener('change', () => rensaFalt(falt), {once: true});
+        }
+    } else {
+        // Inget särskilt fält: lägg felet precis före knappen man klickade på (eller knappraden).
+        const k = knapp || (form.querySelector && form.querySelector('button[type=submit], button:not([type])')) || el;
+        const rad = k.closest ? (k.closest('.knapprad') || k) : k;
+        if (rad.tagName === 'TD' || rad === form) rad.prepend(ruta); else rad.before(ruta);
+    }
+    const mal = falt || ruta;
+    mal.scrollIntoView({block: 'center'});
+    if (falt && falt.focus) falt.focus({preventScroll: true});
+    meddela(text, 'fel', falt && falt.focus ? falt : ruta);
+};
+
 // Ett formulär som sparar direkt: visa varför det inte sparades, och ta bort ett gammalt fel när det väl sparas.
 const autosparaStatus = form => form.querySelector('[role=status]') || document.querySelector(form.getAttribute('hx-target') || '#saknas');
 const autosparaFel = (form, text) => {
@@ -91,19 +195,22 @@ const autosparaFel = (form, text) => {
     ruta.textContent = text;
     ruta.scrollIntoView({block: 'nearest'});
 };
-// Webbläsarens egen kontroll (till exempel minsta antal dagar) stoppar anropet. Säg det, i stället för att tiga.
+// Webbläsarens egen kontroll (ett fält som måste fyllas i, minsta antal dagar ...) stoppar anropet. Säg det,
+// vid fältet, i stället för att tiga.
 document.body.addEventListener('htmx:validation:halted', e => {
-    const form = autospara(e.detail.elt);
-    if (!form) return;
-    const fel = [...form.elements].find(f => f.validationMessage);
+    const form = e.detail.elt.closest ? (e.detail.elt.closest('form') || e.detail.elt) : e.detail.elt;
+    const fel = [...(form.elements || [])].find(f => f.validationMessage);
     const etikett = fel && fel.id ? (form.querySelector('label[for="' + fel.id + '"]')?.textContent || '').trim() : '';
-    autosparaFel(form, 'Inte sparat' + (etikett ? ' (' + etikett + ')' : '') + ': ' + (fel ? fel.validationMessage : 'kontrollera fälten.'));
-    if (fel) fel.focus();
+    const text = (autospara(form) ? 'Inte sparat' : 'Kontrollera fältet') + (etikett ? ' ”' + etikett + '”' : '') + ': ' +
+                 (fel ? fel.validationMessage : 'något fält är inte ifyllt.');
+    if (autospara(form)) { autosparaFel(form, text); if (fel) fel.focus(); return; }
+    visaFel(form, text, fel ? fel.name : null);
 });
 document.body.addEventListener('htmx:afterRequest', e => {
     const x = e.detail.xhr, el = e.detail.elt;
     if (!x) return;
     if (autospara(el)) {
+        glomKvitto();  // "Sparat kl." räcker som kvitto här
         if (x.status > 0 && x.status < 400) autosparaFel(autospara(el), '');
         else { const s = autosparaStatus(autospara(el)); if (s) s.textContent = ''; }
     }
@@ -125,18 +232,9 @@ document.body.addEventListener('htmx:afterRequest', e => {
     }
     let text = x.status === 0 ? 'Ingen kontakt med servern, eller filen gick inte att läsa. Försök igen.' : 'Något gick fel (' + x.status + ').';
     try { const d = JSON.parse(x.responseText).detail; if (d) text = typeof d === 'string' ? d : JSON.stringify(d); } catch (_) {}
-    if (autospara(el)) { autosparaFel(autospara(el), text); return; }
-    // En knapp kan inte innehålla felrutan: lägg den före knappraden (eller först i tabellcellen).
-    const rad = el.matches('button, a, input') ? (el.closest('.knapprad') || el) : null;
-    const inuti = !rad || rad.tagName === 'TD';
-    const bas = inuti ? (rad || el) : rad;
-    let ruta = inuti ? bas.querySelector(':scope > .fel') : (bas.previousElementSibling?.matches('.fel') ? bas.previousElementSibling : null);
-    if (!ruta) {
-        ruta = document.createElement('p'); ruta.className = 'fel'; ruta.setAttribute('role', 'alert');
-        inuti ? bas.prepend(ruta) : bas.before(ruta);
-    }
-    ruta.textContent = text;
-    ruta.scrollIntoView({block: 'nearest'});
+    if (autospara(el)) { autosparaFel(autospara(el), text); meddela(text, 'fel'); return; }
+    const knapp = (e.detail.requestConfig && e.detail.requestConfig.triggeringEvent && e.detail.requestConfig.triggeringEvent.submitter) || null;
+    visaFel(el, text, x.getResponseHeader('X-Fel-Falt'), knapp);
 });
 // Hjälpchatten. Samtalet finns bara i webbläsaren och sparas aldrig på servern. Det gäller för en inloggning:
 // alla flikar delar det, och det tas bort vid utloggning eller när någon annan inloggning börjar.

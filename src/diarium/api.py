@@ -238,6 +238,40 @@ class DatumformatMiddleware:
 app.add_middleware(DatumformatMiddleware)
 
 
+class KlartMiddleware:
+    """Lägger ett kvitto på varje lyckad ändring (se guide.KLART_API): rubriken X-Klart för sidans skript,
+    och en kort kaka (klart) så att kvittot syns också när sidan laddas om eller byts. Texten är URL-kodad."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope.get("method") not in ("POST", "PUT", "DELETE", "PATCH"):
+            await self.app(scope, receive, send)
+            return
+        from .guide import klart_text
+        text = klart_text(scope["method"], scope.get("path", ""))
+        if not text:
+            await self.app(scope, receive, send)
+            return
+        from urllib.parse import quote
+        varde = quote(text)
+
+        async def skicka(message):
+            if message["type"] == "http.response.start" and 200 <= message["status"] < 400:
+                headers = list(message.get("headers", []))
+                if not any(k.lower() == b"x-klart" for k, _ in headers):
+                    headers.append((b"x-klart", varde.encode("latin-1")))
+                    headers.append((b"set-cookie", f"klart={varde}; Path=/; Max-Age=60; SameSite=Strict".encode("latin-1")))
+                message = {**message, "headers": headers}
+            await send(message)
+
+        await self.app(scope, receive, skicka)
+
+
+app.add_middleware(KlartMiddleware)
+
+
 def get_db():
     path = os.environ.get("DIARIUM_DB", "data/diarium.db")
     if not os.path.isabs(path):
@@ -1047,7 +1081,8 @@ async def begaran_beslut(request: Request, id: int):
             h = request.headers.get("x-step-up", "")
             kod = h[7:] if h.startswith("Bearer ") else h
         if not check_step_up_token(user, kod):
-            raise HTTPException(403, "Koden stämmer inte. Bekräfta beslutet med din egen inloggningskod.")
+            raise HTTPException(403, "Koden stämmer inte. Bekräfta beslutet med din egen inloggningskod.",
+                                headers={"X-Fel-Falt": "step_up"})
 
     conn = get_db()
     store = get_store()
@@ -1064,7 +1099,7 @@ async def begaran_beslut(request: Request, id: int):
             f"SELECT id, lagrum FROM maskning WHERE id IN ({','.join('?' * len(maskning_ids))})", maskning_ids)] \
             if maskning_ids else []
         if len(rutor) != len(maskning_ids) or any(not r["lagrum"] for r in rutor):
-            raise HTTPException(400, "Varje maskningsruta måste ha ett lagrum.")
+            raise HTTPException(400, "Varje maskningsruta måste ha ett lagrum.", headers={"X-Fel-Falt": "maskning_ids"})
         lagrum = sorted(set(lagrum) | {r["lagrum"] for r in rutor})
         # Fyra ögon: någon annan än du ska besluta om maskningar som du själv har lagt till.
         if maskning_ids:
@@ -1758,7 +1793,8 @@ async def begaran_inga_handlingar_endpoint(request: Request, id: int):
         if not user.get("kan_besluta"):
             raise HTTPException(403, "Bara den som har delegation får besluta om avslag. Be någon som får besluta.")
         if not check_step_up_token(user, str(form.get("step_up", ""))):
-            raise HTTPException(403, "Koden stämmer inte. Bekräfta beslutet med din egen inloggningskod.")
+            raise HTTPException(403, "Koden stämmer inte. Bekräfta beslutet med din egen inloggningskod.",
+                                headers={"X-Fel-Falt": "step_up"})
     conn = get_db()
     try:
         try:
