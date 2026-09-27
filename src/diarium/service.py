@@ -6,6 +6,7 @@ import sqlite3
 import json
 import re
 import os
+import sys
 import time
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
@@ -374,6 +375,71 @@ def begaran_skapa(conn, kalla_handling_id=None, text="", kanal="MEJL",
     return begaran_id, aid
 
 
+def gallringsjournal_sokvag():
+    """Sökväg till gallringsjournalen. DIARIUM_GALLRINGSJOURNAL om satt, annars bredvid databasen."""
+    eg = os.environ.get("DIARIUM_GALLRINGSJOURNAL")
+    if eg:
+        return eg
+    db = os.environ.get("DIARIUM_DB", "data/diarium.db")
+    return os.path.join(os.path.dirname(os.path.abspath(db)), "gallringsjournal.jsonl")
+
+
+def _verkstall_gallring(conn, handling_ids, orsak, aktor, store=None):
+    """Verkställ gallring: radera personuppgifter i databasen och filer i storen."""
+    # Hämta filer och sha256 för store cleanup
+    filer_at_delete = []
+    for hid in handling_ids:
+        filer = conn.execute(
+            "SELECT id, sha256 FROM fil WHERE handling_id = ?", (hid,)
+        ).fetchall()
+        for f in filer:
+            filer_at_delete.append(f["sha256"])
+
+    with conn:
+        # Markera som gallrad och radera personuppgifter
+        for hid in handling_ids:
+            conn.execute("""
+                UPDATE handling SET
+                    gallrad_at = ?,
+                    avsandare = NULL,
+                    mottagare = NULL,
+                    fts = NULL
+                WHERE id = ?
+            """, (stockholm_now().isoformat(), hid))
+
+            # NULL:a personuppgifter i filer
+            conn.execute("""
+                UPDATE fil SET
+                    extraherad_text = NULL,
+                    ursprungsnamn = NULL
+                WHERE handling_id = ?
+            """, (hid,))
+
+            # Radera FTS-rad
+            fts_radera(conn, hid)
+
+        logg(conn, aktor[0], "DELETE", "handling", str(handling_ids),
+             orsak=orsak, aktor_id=aktor[1])
+
+    # Radera objekt från store EFTER commit
+    # Men bara om sha256 inte refereras av annan icke-gallrad handling
+    if store is not None:
+        for sha in filer_at_delete:
+            # Kontrollera om sha fortfarande refereras
+            still_referenced = conn.execute("""
+                SELECT COUNT(*) FROM fil f
+                JOIN handling h ON f.handling_id = h.id
+                WHERE f.sha256 = ? AND h.gallrad_at IS NULL
+            """, (sha,)).fetchone()[0]
+            if still_referenced == 0:
+                p = store.path(sha)
+                try:
+                    os.chmod(p, 0o644)
+                    os.unlink(p)
+                except (OSError, FileNotFoundError):
+                    pass
+
+
 def gallra(conn, handling_ids, beslut_id, store=None, aktor=("SYSTEM", None)):
     """Gallra handlingar. Kräver beslut_id. Refuserar om bevaras_till ej passerat."""
     if not beslut_id:
@@ -427,58 +493,38 @@ def gallra(conn, handling_ids, beslut_id, store=None, aktor=("SYSTEM", None)):
             if (stockholm_now() - inkom_dt) < timedelta(days=365 * 7):
                 raise ValueError(f"handling {hid} kan inte gallras före 7 år")
 
-    # Hämta filer och sha256 för store cleanup
-    filer_at_delete = []
-    for hid in handling_ids:
-        filer = conn.execute(
-            "SELECT id, sha256 FROM fil WHERE handling_id = ?", (hid,)
-        ).fetchall()
-        for f in filer:
-            filer_at_delete.append(f["sha256"])
+    # Verkställ gallringen
+    _verkstall_gallring(conn, handling_ids, f"beslut {beslut_id}", aktor, store)
 
-    with conn:
-        # Markera som gallrad och radera personuppgifter
-        for hid in handling_ids:
-            conn.execute("""
-                UPDATE handling SET
-                    gallrad_at = ?,
-                    avsandare = NULL,
-                    mottagare = NULL,
-                    fts = NULL
-                WHERE id = ?
-            """, (stockholm_now().isoformat(), hid))
-
-            # NULL:a personuppgifter i filer
-            conn.execute("""
-                UPDATE fil SET
-                    extraherad_text = NULL,
-                    ursprungsnamn = NULL
-                WHERE handling_id = ?
-            """, (hid,))
-
-            # Radera FTS-rad
-            fts_radera(conn, hid)
-
-        logg(conn, aktor[0], "DELETE", "handling", str(handling_ids),
-             orsak=f"beslut {beslut_id}", aktor_id=aktor[1])
-
-    # Radera objekt från store EFTER commit
-    # Men bara om sha256 inte refereras av annan icke-gallrad handling
-    if store is not None:
-        for sha in filer_at_delete:
-            # Kontrollera om sha fortfarande refereras
-            still_referenced = conn.execute("""
-                SELECT COUNT(*) FROM fil f
-                JOIN handling h ON f.handling_id = h.id
-                WHERE f.sha256 = ? AND h.gallrad_at IS NULL
-            """, (sha,)).fetchone()[0]
-            if still_referenced == 0:
-                p = store.path(sha)
-                try:
-                    os.chmod(p, 0o644)
-                    os.unlink(p)
-                except (OSError, FileNotFoundError):
-                    pass
+    # Skriv post till gallringsjournalen utanför databasen
+    journal = gallringsjournal_sokvag()
+    b = conn.execute(
+        "SELECT id, typ, beslutsfattare, beslutat_at, arende_id FROM beslut WHERE id = ?",
+        (beslut_id,)
+    ).fetchone()
+    post = {
+        "ts": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "handling_ids": list(handling_ids),
+        "beslut_id": beslut_id,
+        "beslut": dict(b) if b else {},
+        "aktor": list(aktor)
+    }
+    try:
+        os.makedirs(os.path.dirname(journal), exist_ok=True)
+        fd = os.open(journal, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+        try:
+            os.write(fd, (json.dumps(post, ensure_ascii=False) + "\n").encode("utf-8"))
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+        os.chmod(journal, 0o600)
+    except OSError as e:
+        print(f"varning: kunde inte skriva gallringsjournal: {e}", file=sys.stderr)
+        try:
+            with conn:
+                logg(conn, "SYSTEM", "FEL", "gallringsjournal", None, orsak=str(e))
+        except Exception:
+            pass
 
 
 def berakna_bevaras_till(conn, process_kod, datum):

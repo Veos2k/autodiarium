@@ -71,7 +71,10 @@ def kontrollera(mapp):
     kedja_ok, brott = verifiera_kedja(c)
     if not kedja_ok:
         fel.append(f"loggkedjan är bruten vid rad {brott}")
-    filer = [r[0] for r in c.execute("SELECT DISTINCT sha256 FROM fil")]
+    # Filer som bara hör till gallrade handlingar är borttagna ur förrådet, så de ska inte finnas i kopian.
+    filer = [r[0] for r in c.execute(
+        "SELECT DISTINCT f.sha256 FROM fil f LEFT JOIN handling h ON h.id = f.handling_id "
+        "WHERE h.id IS NULL OR h.gallrad_at IS NULL")]
     c.close()
     for sha in filer:
         p = os.path.join(mapp, "filer", sha[:2], sha)
@@ -374,11 +377,13 @@ def status(conn, nu=None):
             "varningar": varningar}
 
 
-def aterlas(kalla, db_mal, store_mal, skriv_over=False):
+def aterlas(kalla, db_mal, store_mal, skriv_over=False, journal=None):
     """Läs tillbaka en kopia eller en blob till en databas och ett filförråd.
-    Kontrollerar alltid kopian först. Skriver inte över något som finns, om du inte säger till."""
+    Kontrollerar alltid kopian först. Skriver inte över något som finns, om du inte säger till.
+    Gör om gallringar som skett efter att kopian togs (gallringsjournalen)."""
     if os.path.exists(db_mal) and not skriv_over:
         raise OSError(f"{db_mal} finns redan. Lägg till --skriv-over om den ska ersättas.")
+    kop_tid = None
     with tempfile.TemporaryDirectory() as tmp:
         mapp = kalla
         if os.path.isfile(kalla):
@@ -396,6 +401,13 @@ def aterlas(kalla, db_mal, store_mal, skriv_over=False):
         res = kontrollera(mapp)
         if not res["ok"]:
             raise OSError("Kopian är inte hel, den läses inte tillbaka: " + "; ".join(res["fel"][:5]))
+        # Läs koptid från KONTROLL.json, annars från mappnamnet
+        kont = os.path.join(mapp, "KONTROLL.json")
+        if os.path.exists(kont):
+            with open(kont, encoding="utf-8") as f:
+                kop_tid = json.load(f).get("tid")
+        if kop_tid is None:
+            kop_tid = os.path.basename(mapp)[len("diarium-"):]
         os.makedirs(os.path.dirname(os.path.abspath(db_mal)) or ".", exist_ok=True)
         os.makedirs(store_mal, exist_ok=True)
         shutil.copy2(os.path.join(mapp, "diarium.db"), db_mal)
@@ -405,8 +417,58 @@ def aterlas(kalla, db_mal, store_mal, skriv_over=False):
                 os.makedirs(os.path.dirname(ut), exist_ok=True)
                 if not os.path.exists(ut):
                     shutil.copy2(os.path.join(rot, namn), ut)
-    _logga(db_mal, "aterlasning", {"kalla": os.path.basename(kalla), "antal_filer": res["antal_filer"]})
-    return {"db": db_mal, "filer": store_mal, **res}
+    # Gör om gallringar som skett efter koptiden
+    from . import service
+    from .db import connect as db_connect
+    from .store import Store
+    gallrings_journal = journal if journal is not None else service.gallringsjournal_sokvag()
+    gallrat_igen = []
+    varning = None
+    kop_dt = datetime.strptime(kop_tid, "%Y-%m-%dT%H%M%S")
+    if not os.path.exists(gallrings_journal):
+        gallrat_igen = []
+        varning = f"Ingen gallringsjournal hittades ({gallrings_journal}). Kontrollera att inget har gallrats sedan kopian togs."
+    else:
+        trasiga = 0
+        conn = db_connect(db_mal)
+        try:
+            with open(gallrings_journal, encoding="utf-8") as f:
+                for rad in f:
+                    rad = rad.strip()
+                    if not rad:
+                        continue
+                    try:
+                        entry = json.loads(rad)
+                    except json.JSONDecodeError:
+                        trasiga += 1
+                        continue
+                    ts = entry.get("ts")
+                    if not ts:
+                        continue
+                    entry_dt = datetime.strptime(ts, "%Y-%m-%dT%H:%M:%SZ")
+                    # Samma sekund som kopian räknas som efter: att gallra igen skadar inte.
+                    if entry_dt < kop_dt:
+                        continue
+                    # Hitta handlingar som finns i dbn och inte är gallrade
+                    ids = []
+                    for hid in entry.get("handling_ids", []):
+                        h = conn.execute("SELECT gallrad_at FROM handling WHERE id = ?", (hid,)).fetchone()
+                        if h is not None and h["gallrad_at"] is None:
+                            ids.append(hid)
+                    if not ids:
+                        continue
+                    service._verkstall_gallring(conn, ids,
+                        f"gallring igen efter återläsning (journal {ts}, beslut {entry.get('beslut_id')})",
+                        ("SYSTEM", None), Store(store_mal))
+                    gallrat_igen.extend(ids)
+        finally:
+            conn.close()
+        gallrat_igen = sorted(gallrat_igen)
+        if trasiga:
+            varning = f"{trasiga} trasig(e) rad(er) i gallringsjournalen."
+    _logga(db_mal, "aterlasning", {"kalla": os.path.basename(kalla), "antal_filer": res["antal_filer"],
+                                  "gallrat_igen": gallrat_igen})
+    return {"db": db_mal, "filer": store_mal, "gallrat_igen": gallrat_igen, "varning": varning, **res}
 
 
 def main(argv=None):
@@ -424,6 +486,7 @@ def main(argv=None):
     p.add_argument("--db", help="databas att läsa tillbaka till")
     p.add_argument("--filer", help="filförråd att läsa tillbaka till")
     p.add_argument("--skriv-over", action="store_true", dest="skriv_over", help="ersätt en databas som finns")
+    p.add_argument("--journal", help="sökväg till gallringsjournalen (standard bredvid databasen)")
     a = p.parse_args(argv)
 
     if a.provlas:
@@ -452,7 +515,7 @@ def main(argv=None):
             print("Säg vart: --db /sökväg/diarium.db --filer /sökväg/objects", file=sys.stderr)
             return 2
         try:
-            res = aterlas(a.aterlas, a.db, a.filer, a.skriv_over)
+            res = aterlas(a.aterlas, a.db, a.filer, a.skriv_over, journal=a.journal)
         except OSError as e:
             print(str(e), file=sys.stderr)
             return 1
