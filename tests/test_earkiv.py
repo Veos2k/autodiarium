@@ -87,7 +87,7 @@ def test_mets_listar_alla_filer_med_ratt_kontrollsumma(env, tmp_path):
     _, db = env
     paket = _sip(db, tmp_path)
     mets = etree.parse(os.path.join(paket, "METS.xml")).getroot()
-    assert mets.get("PROFILE") == "https://earksip.dilcis.eu/profile/E-ARK-SIP.xml"
+    assert mets.get("PROFILE") == "https://earksip.dilcis.eu/profile/E-ARK-SIP-v2-1-0.xml"
     assert mets.get("{%s}CONTENTINFORMATIONTYPE" % NS["csip"]) == "citserms_v2_1"
     assert mets.get("OBJID") == os.path.basename(paket)
     assert mets.find("m:metsHdr", NS).get("{%s}OAISPACKAGETYPE" % NS["csip"]) == "SIP"
@@ -212,3 +212,28 @@ def test_kontroll_upptacker_andring_och_paketet_loggas(env, tmp_path):
     assert main(["--kontrollera", paket]) == 1
     assert main([str(tmp_path / "cli"), "--utan-pdfa"]) == 0
     assert len(os.listdir(tmp_path / "cli")) == 1
+
+
+def _verktyg():
+    from diarium.earkiv import _hitta_verktyg
+    return _hitta_verktyg()
+
+
+@pytest.mark.skipif(not shutil.which("java"), reason="Java saknas")
+def test_officiella_validerare_godkanner_paketet(env, tmp_path):
+    """E-ARK:s referensvaliderare (commons-ip, CSIP/SIP 2.1.0) och veraPDF (PDF/A-2b).
+    Installerade 2026-09-27: /opt/commons-ip/commons-ip2-cli-2.12.0.jar och /opt/verapdf (1.30.2)."""
+    jar, _, vera = _verktyg()
+    if not jar:
+        pytest.skip("commons-ip saknas")
+    _, db = env
+    from diarium.earkiv import officiell_validering, main
+    paket = _sip(db, tmp_path)
+    res = officiell_validering(paket)
+    assert res["eark"]["ok"], res["eark"]["fel"]
+    # Valideraren räknar ett känt fel i sig själv (message/rfc822 saknas i dess MIME-lista). Inga andra fel.
+    kanda = [v for v in res["eark"]["varningar"] if "känt fel i valideraren" in v]
+    assert res["eark"]["sammanfattning"]["errors"] == len(kanda) <= 1
+    if vera and shutil.which("gs"):
+        assert res["pdfa"]["ok"] and len(res["pdfa"]["filer"]) > 0, res["pdfa"]
+    assert main(["--kontrollera", paket, "--officiell"]) == 0

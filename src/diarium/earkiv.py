@@ -37,6 +37,7 @@ NS_CSIP = "https://DILCIS.eu/XML/METS/CSIPExtensionMETS"
 NS_SIP = "https://DILCIS.eu/XML/METS/SIPExtensionMETS"
 NS_APINFO = "http://xml.ra.se/e-arkiv/implementation-IP/version10/SNAadditionalPackageInfo"
 
+PROFIL = "https://earksip.dilcis.eu/profile/E-ARK-SIP-v2-1-0.xml"
 SCHEMAS = os.path.join(os.path.dirname(__file__), "content", "earkiv", "schemas")
 
 
@@ -69,6 +70,17 @@ def _lagrum(v):
     except json.JSONDecodeError:
         pass
     return [v]
+
+
+# Diariet sparar e-post som "application/eml". Det är inte en registrerad MIME-typ, och METS kräver en
+# registrerad typ (IANA). E-ARK:s validerare underkänner annars paketet (CSIP68).
+IANA_MIME = {"application/eml": "message/rfc822"}
+
+
+def _iana(mime):
+    """MIME-typ som får stå i METS och PREMIS."""
+    mime = mime or "application/octet-stream"
+    return IANA_MIME.get(mime, mime)
 
 
 def _filtyp(namn):
@@ -744,7 +756,7 @@ def _skriv_premis(mapp, premis_path, fil_filer, valda_shas, pdfa_filer, objid):
         ET.SubElement(oc, f"{{{NS_PREMIS}}}size").text = str(storlek)
         fmt = ET.SubElement(oc, f"{{{NS_PREMIS}}}format")
         fd = ET.SubElement(fmt, f"{{{NS_PREMIS}}}formatDesignation")
-        mime = valda_shas[sha]["mime"] or "application/octet-stream"
+        mime = _iana(valda_shas[sha]["mime"])
         ET.SubElement(fd, f"{{{NS_PREMIS}}}formatName").text = mime
         if valda_shas[sha]["ursprungsnamn"]:
             ET.SubElement(obj, f"{{{NS_PREMIS}}}originalName").text = (
@@ -848,7 +860,9 @@ def _skriv_mets(mapp, mets_path, objid, huvudman_namn, huvudman_orgnr, fil_filer
         f"OBJID": objid,
         f"LABEL": f"{huvudman_namn}, diarium",
         f"TYPE": "Datasets",
-        f"PROFILE": "https://earksip.dilcis.eu/profile/E-ARK-SIP.xml",
+        # Den versionsmärkta profilen för SIP 2.1.0. Den omärkta adressen (E-ARK-SIP.xml) är i dag bara en
+        # omdirigering, och E-ARK:s validerare (commons-ip) kräver den här (SIP2).
+        f"PROFILE": PROFIL,
         f"{{{NS_CSIP}}}CONTENTINFORMATIONTYPE": "citserms_v2_1",
         f"{{{NS_XSI}}}schemaLocation": (
             f"{NS_METS} schemas/mets.xsd "
@@ -982,7 +996,7 @@ def _skriv_mets(mapp, mets_path, objid, huvudman_namn, huvudman_orgnr, fil_filer
         rel = os.path.relpath(dst, mapp).replace(os.sep, "/")
         storlek, sha2 = _filinfo(dst)
         fid = f"uuid-{uuid.uuid4()}"
-        mime = valda_shas[sha]["mime"] or "application/octet-stream"
+        mime = _iana(valda_shas[sha]["mime"])
         attrs = {
             f"ID": fid,
             f"MIMETYPE": mime,
@@ -1057,6 +1071,68 @@ def kontrollera_sip(mapp):
     return _kontrollera_earkiv(mapp)
 
 
+
+def _hitta_verktyg():
+    """Var E-ARK:s validerare (commons-ip) och veraPDF finns. None om de saknas."""
+    jar = os.environ.get("DIARIUM_EARK_VALIDATOR") or (sorted(glob.glob("/opt/commons-ip/commons-ip2-cli-*.jar")) or [None])[-1]
+    java = shutil.which("java")
+    vera = os.environ.get("DIARIUM_VERAPDF") or shutil.which("verapdf") or (
+        "/opt/verapdf/verapdf" if os.path.exists("/opt/verapdf/verapdf") else None)
+    return (jar if jar and java and os.path.exists(jar) else None), java, vera
+
+
+def _kant_fel_i_valideraren(krav, fel):
+    """commons-ip 2.12.0 saknar message/rfc822 i sin lista över MIME-typer (controlledVocabularies/
+    IANA_MEDIA_TYPES.txt), fast typen står i IANA:s register (message.csv, RFC 2045/2046). Kontrollerat 2026-09-27.
+    Bara det felet räknas bort, och bara om det gäller message/rfc822 och inget annat."""
+    return krav == "CSIP68" and bool(fel) and all("message/rfc822" in f for f in fel)
+
+
+def officiell_validering(mapp):
+    """Kontrollera paketet med de officiella verktygen: E-ARK:s validerare (commons-ip, CSIP/SIP 2.1.0)
+    och veraPDF (PDF/A-filerna). Saknas ett verktyg står det None för det verktyget.
+
+    Returnerar {"eark": {"ok", "fel", "varningar", "sammanfattning"} | None,
+                "pdfa": {"ok", "filer": {namn: bool}} | None}."""
+    jar, java, vera = _hitta_verktyg()
+    svar = {"eark": None, "pdfa": None}
+    if jar:
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess.run([java, "-jar", jar, "validate", "-i", os.path.abspath(mapp), "-o", tmp,
+                            "--specification-version", "2.1.0"], cwd=tmp, capture_output=True, timeout=600)
+            rapporter = glob.glob(os.path.join(tmp, "*.json"))
+            if rapporter:
+                rapport = json.load(open(rapporter[0], encoding="utf-8"))
+                fel, varningar = [], []
+                for v in rapport.get("validation", []):
+                    t = v.get("testing", {})
+                    if t.get("outcome") != "FAILED":
+                        continue
+                    text = f'{v.get("id")}: ' + "; ".join(t.get("issues") or t.get("warnings") or [])
+                    if _kant_fel_i_valideraren(v.get("id"), t.get("issues") or []):
+                        varningar.append(text + " (känt fel i valideraren: typen finns i IANA:s register, RFC 2046)")
+                        continue
+                    (fel if v.get("level") == "MUST" and t.get("issues") else varningar).append(text)
+                svar["eark"] = {"ok": not fel, "fel": fel, "varningar": varningar,
+                                "sammanfattning": rapport.get("summary", {})}
+            else:
+                svar["eark"] = {"ok": False, "fel": ["E-ARK-valideraren gav ingen rapport"], "varningar": [],
+                                "sammanfattning": {}}
+    pdfa = sorted(glob.glob(os.path.join(mapp, "representations", "rep_1", "data", "pdfa", "*.pdf")))
+    if vera and pdfa:
+        r = subprocess.run([vera, "--format", "json", *pdfa], capture_output=True, timeout=600, text=True)
+        filer = {}
+        try:
+            jobb = json.loads(r.stdout)["report"]["jobs"]
+            for namn, j in zip(pdfa, jobb):
+                res = j.get("validationResult") or [{}]
+                res = res[0] if isinstance(res, list) else res
+                filer[os.path.basename(namn)] = bool(res.get("compliant"))
+        except (ValueError, KeyError, TypeError):
+            filer = {os.path.basename(n): False for n in pdfa}
+        svar["pdfa"] = {"ok": all(filer.values()) and bool(filer), "filer": filer}
+    return svar
+
 def main(argv=None):
     """CLI för diarium-earkiv."""
     argv = sys.argv[1:] if argv is None else argv
@@ -1080,10 +1156,17 @@ def main(argv=None):
                    help="skapa inte PDF/A-renditioner")
     p.add_argument("--kontrollera", metavar="MAPP",
                    help="kontrollera ett paket istället för att skapa ett")
+    p.add_argument("--officiell", action="store_true",
+                   help="kontrollera också med E-ARK:s validerare (commons-ip) och veraPDF, om de finns")
     a = p.parse_args(argv)
 
     if a.kontrollera:
         res = _kontrollera_earkiv(a.kontrollera)
+        if a.officiell:
+            res["officiell"] = officiell_validering(a.kontrollera)
+            for del_ in res["officiell"].values():
+                if del_ is not None and not del_["ok"]:
+                    res["ok"] = False
         print(json.dumps(res, ensure_ascii=False, indent=2))
         return 0 if res["ok"] else 1
 
