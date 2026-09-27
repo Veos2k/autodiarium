@@ -45,9 +45,9 @@ def tabeller(conn):
                    if not n.startswith(("sqlite_", "fts_")) and n not in HOPPA_OVER])
 
 
-def exportera(db_path, store, mal, krypterad=False):
+def exportera(db_path, store, mal, krypterad=False, mottagare=None):
     """Exportera hela diariet till en mapp. Returnerar sökvägen till mappen (eller .gpg-filen)."""
-    if krypterad and krypterar_med() is None:
+    if krypterad and krypterar_med(mottagare) is None:
         raise OSError("Ingen gpg-nyckel. Sätt DIARIUM_BACKUP_MOTTAGARE eller DIARIUM_BACKUP_LOSENFIL.")
 
     tid = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H%M%S")
@@ -134,7 +134,7 @@ def exportera(db_path, store, mal, krypterad=False):
             tar = os.path.join(tmp, "export.tar.gz")
             with tarfile.open(tar, "w:gz") as t:
                 t.add(mapp, arcname=os.path.basename(mapp))
-            blob = kryptera(tar, mapp + ".tar.gz.gpg")
+            blob = kryptera(tar, mapp + ".tar.gz.gpg", mottagare)
         shutil.rmtree(mapp)
         return blob
     return mapp

@@ -375,11 +375,25 @@ def begaran_skapa(conn, kalla_handling_id=None, text="", kanal="MEJL",
     return begaran_id, aid
 
 
-def gallringsjournal_sokvag():
-    """Sökväg till gallringsjournalen. DIARIUM_GALLRINGSJOURNAL om satt, annars bredvid databasen."""
-    eg = os.environ.get("DIARIUM_GALLRINGSJOURNAL")
-    if eg:
-        return eg
+def gallringsjournal_sokvag(conn=None):
+    """Sökväg till gallringsjournalen. Från inställningarna om satt, annars bredvid databasen."""
+    from . import backup
+    p = None
+    if conn is not None:
+        p = backup.journal_sokvag(conn)
+    else:
+        db = os.environ.get("DIARIUM_DB", "data/diarium.db")
+        if os.path.exists(db):
+            try:
+                import sqlite3
+                c = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+                c.row_factory = sqlite3.Row
+                p = backup.journal_sokvag(c)
+                c.close()
+            except Exception:
+                p = None
+    if p:
+        return p
     db = os.environ.get("DIARIUM_DB", "data/diarium.db")
     return os.path.join(os.path.dirname(os.path.abspath(db)), "gallringsjournal.jsonl")
 

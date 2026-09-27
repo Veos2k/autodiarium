@@ -139,8 +139,10 @@ def ta_kopia(db_path, store, mal):
     return mapp, res
 
 
-def krypterar_med():
+def krypterar_med(mottagare=None):
     """Hur blobben krypteras: mottagarnyckel, lösenord, eller ingenting (då görs ingen blob)."""
+    if mottagare:
+        return "MOTTAGARE"
     if os.environ.get("DIARIUM_BACKUP_MOTTAGARE"):
         return "MOTTAGARE"
     if os.environ.get("DIARIUM_BACKUP_LOSENFIL"):
@@ -148,12 +150,13 @@ def krypterar_med():
     return None
 
 
-def kryptera(kalla, ut):
+def kryptera(kalla, ut, mottagare=None):
     """Kryptera en fil med gpg (AES-256). Returnerar sökvägen till den krypterade filen."""
-    satt = krypterar_med()
+    satt = krypterar_med(mottagare)
     if satt == "MOTTAGARE":
+        mott = mottagare or os.environ["DIARIUM_BACKUP_MOTTAGARE"]
         _kor(["gpg", "--batch", "--yes", "--trust-model", "always", "--cipher-algo", "AES256",
-              "--recipient", os.environ["DIARIUM_BACKUP_MOTTAGARE"],
+              "--recipient", mott,
               "--output", ut, "--encrypt", kalla])
     elif satt == "LOSENORD":
         losen = os.environ["DIARIUM_BACKUP_LOSENFIL"]
@@ -180,14 +183,14 @@ def dekryptera(kalla, ut):
     return ut
 
 
-def gor_blob(mapp, ut=None):
+def gor_blob(mapp, ut=None, mottagare=None):
     """Packa ihop en kopia till en enda krypterad fil, gjord för lagring utanför huset."""
     ut = ut or mapp + ".tar.gz.gpg"
     with tempfile.TemporaryDirectory() as tmp:
         tar = os.path.join(tmp, "kopia.tar.gz")
         with tarfile.open(tar, "w:gz") as t:
             t.add(mapp, arcname=os.path.basename(mapp))
-        kryptera(tar, ut)
+        kryptera(tar, ut, mottagare)
     return ut
 
 
