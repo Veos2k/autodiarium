@@ -173,7 +173,7 @@ const visaFel = (el, text, faltnamn, knapp) => {
     ruta.id = 'fel-' + Math.random().toString(36).slice(2);
     ruta.textContent = text;
     if (falt) {
-        const plats = falt.closest('.form-row, label, fieldset') || falt;
+        const plats = (falt.type === 'radio' && falt.closest('fieldset')) || falt.closest('.form-row, label, fieldset') || falt;
         const foralder = plats.parentElement;
         if (foralder && /flex|grid/.test(getComputedStyle(foralder).display)) {
             // Fälten står på en rad (till exempel Maska en text): felet får en egen rad under, annars hoppar fälten.
@@ -197,7 +197,8 @@ const visaFel = (el, text, faltnamn, knapp) => {
     // Felet står vid fältet, och sidan visar det. Ett meddelande överst skulle bara säga samma sak en gång till.
     // Ett gammalt kvitto ("Klart ...") tas bort, så att det inte ser ut som om det gick.
     glomMeddelanden();
-    const mal = falt || ruta;
+    const synlig = el => el && el.offsetWidth > 2 && el.offsetHeight > 2 && getComputedStyle(el).opacity !== '0';
+    const mal = synlig(falt) ? falt : (falt && falt.closest('label, .form-row, fieldset')) || ruta;
     for (let d = mal.closest('details:not([open])'); d; d = d.parentElement && d.parentElement.closest('details:not([open])')) d.open = true;
     mal.scrollIntoView({block: 'center'});
     if (falt && falt.focus) falt.focus({preventScroll: true});
@@ -234,22 +235,44 @@ const autosparaFel = (form, text, faltnamn) => {
     // Vid fältet som inte sparades (hittat i genomgången 2026-09-27: felet hamnade överst i formuläret, utanför skärmen).
     visaFel(form, text, faltnamn);
 };
-// Webbläsarens egen kontroll (ett fält som måste fyllas i, minsta antal dagar ...) stoppar anropet. Säg det,
-// vid fältet, i stället för att tiga.
+// Webbläsarens egen kontroll (ett fält som måste fyllas i, minsta antal dagar ...) stoppar anropet. Säg det på
+// svenska, vid fältet, som alla andra fel. Webbläsarens egen pratbubbla visas inte: den är på webbläsarens språk och
+// hamnar fel när fältet är gömt (till exempel filväljaren på Skapa, hittat av användaren 2026-09-27).
+const valideringsText = (form, fel) => {
+    if (!fel) return (autospara(form) ? 'Inte sparat: ' : 'Kontrollera fälten: ') + 'något fält är inte ifyllt.';
+    const v = fel.validity;
+    if (fel.type === 'file' && v.valueMissing) return 'Välj filerna först: dra dem hit, eller klicka och välj dem.';
+    const orsak = v.valueMissing ? (fel.tagName === 'SELECT' || fel.type === 'radio' ? 'välj ett alternativ.' :
+                                    fel.type === 'checkbox' ? 'kryssa i rutan.' : 'fyll i fältet.') :
+                  v.rangeUnderflow ? 'minst ' + fel.min + '.' : v.rangeOverflow ? 'högst ' + fel.max + '.' :
+                  v.tooShort ? 'minst ' + fel.minLength + ' tecken.' : v.tooLong ? 'högst ' + fel.maxLength + ' tecken.' :
+                  v.typeMismatch || v.patternMismatch || v.badInput ? 'fel format.' :
+                  v.stepMismatch ? 'ange ett heltal.' : fel.validationMessage;
+    let etikett = fel.id ? (form.querySelector('label[for="' + fel.id + '"]')?.textContent || '') : '';
+    if (!etikett && fel.type === 'radio') etikett = fel.closest('fieldset')?.querySelector('legend')?.textContent || '';
+    if (!etikett && fel.type === 'checkbox') etikett = fel.closest('label')?.textContent || '';
+    etikett = etikett.trim().replace(/\s+/g, ' ');
+    if (etikett.length > 60) etikett = '';
+    return (autospara(form) ? 'Inte sparat' : 'Kontrollera fältet') + (etikett ? ' ”' + etikett + '”' : '') + ': ' + orsak;
+};
+const visaValideringsfel = (form, fel) => {
+    const text = valideringsText(form, fel);
+    if (autospara(form)) autosparaFel(form, text, fel ? fel.name : null);
+    else visaFel(form, text, fel ? fel.name : null);
+};
+document.addEventListener('invalid', e => {
+    const fel = e.target, form = fel.form;
+    if (!form) return;
+    e.preventDefault();
+    // Webbläsaren säger till om varje felaktigt fält. Visa det första, en gång per försök.
+    if (form._valideringsfel && performance.now() - form._valideringsfel < 300) return;
+    form._valideringsfel = performance.now();
+    visaValideringsfel(form, fel);
+}, true);
 document.body.addEventListener('htmx:validation:halted', e => {
     const form = e.detail.elt.closest ? (e.detail.elt.closest('form') || e.detail.elt) : e.detail.elt;
-    const fel = [...(form.elements || [])].find(f => f.validationMessage);
-    // På svenska, oavsett webbläsarens språk.
-    const v = fel && fel.validity;
-    const orsak = !v ? '' : v.valueMissing ? 'fyll i fältet.' : v.rangeUnderflow ? 'minst ' + fel.min + '.' :
-                  v.rangeOverflow ? 'högst ' + fel.max + '.' : v.tooShort ? 'minst ' + fel.minLength + ' tecken.' :
-                  v.tooLong ? 'högst ' + fel.maxLength + ' tecken.' : v.typeMismatch || v.patternMismatch || v.badInput ? 'fel format.' :
-                  v.stepMismatch ? 'ange ett heltal.' : fel.validationMessage;
-    const etikett = fel && fel.id ? (form.querySelector('label[for="' + fel.id + '"]')?.textContent || '').trim() : '';
-    const text = (autospara(form) ? 'Inte sparat' : 'Kontrollera fältet') + (etikett ? ' ”' + etikett + '”' : '') + ': ' +
-                 (fel ? orsak : 'något fält är inte ifyllt.');
-    if (autospara(form)) { autosparaFel(form, text, fel ? fel.name : null); return; }
-    visaFel(form, text, fel ? fel.name : null);
+    if (form._valideringsfel && performance.now() - form._valideringsfel < 300) return;  // redan visat
+    visaValideringsfel(form, [...(form.elements || [])].find(f => !f.validity.valid));
 });
 document.body.addEventListener('htmx:afterRequest', e => {
     const x = e.detail.xhr, el = e.detail.elt;
@@ -448,18 +471,25 @@ document.body.addEventListener('htmx:afterRequest', e => {
     });
 })();
 
-// Beslut: rita en egen maskningsruta på en sida. Koordinaterna blir PDF-punkter och fylls i formuläret under sidorna.
+// Beslut: rita en egen maskningsruta på en sida. Koordinaterna blir PDF-punkter i formuläret Maska mer, som
+// då visar "Ritad ruta på sida N" i stället för textfältet. Papperskorgen tar bort den ritade rutan.
 (() => {
     document.querySelectorAll('figure.sidram[data-w]').forEach(fig => {
-        const art = fig.closest('article'), form = art && art.querySelector('.rita-form');
+        const art = fig.closest('article'), form = art && art.querySelector('.maska-form');
         if (!form) return;
         fig.classList.add('ritbar');
         fig.querySelector('img')?.setAttribute('draggable', 'false');
+        const f = form.elements, text = f.text, ritad = form.querySelector('.maska-ritad');
         let start = null, ruta = null;
         const pos = e => { const r = fig.getBoundingClientRect();
             return {x: Math.min(100, Math.max(0, (e.clientX - r.left) / r.width * 100)),
                     y: Math.min(100, Math.max(0, (e.clientY - r.top) / r.height * 100))}; };
         const bort = () => { art.querySelectorAll('.maskruta.ritad').forEach(d => d.remove()); };
+        const textlage = () => {
+            bort();
+            ['sida', 'x0', 'y0', 'x1', 'y1'].forEach(n => { f[n].value = ''; });
+            ritad.hidden = true; text.hidden = false;
+        };
         fig.addEventListener('pointerdown', e => {
             if (e.button !== 0 || e.target.closest('.maskruta:not(.ritad)')) return;
             e.preventDefault(); bort(); fig.setPointerCapture(e.pointerId);
@@ -477,13 +507,19 @@ document.body.addEventListener('htmx:afterRequest', e => {
                   y0 = Math.min(start.y, p.y), y1 = Math.max(start.y, p.y);
             start = null;
             if (x1 - x0 < 1 || y1 - y0 < 0.5) { bort(); return; }
-            const w = parseFloat(fig.dataset.w), h = parseFloat(fig.dataset.h), f = form.elements;
+            const w = parseFloat(fig.dataset.w), h = parseFloat(fig.dataset.h);
             f.sida.value = fig.dataset.sida;
             f.x0.value = (x0 * w / 100).toFixed(1); f.x1.value = (x1 * w / 100).toFixed(1);
             f.y0.value = (y0 * h / 100).toFixed(1); f.y1.value = (y1 * h / 100).toFixed(1);
-            form.hidden = false; form.querySelector('select').focus();
+            text.value = ''; text.hidden = true;
+            if (text.dataset.felId) rensaFalt(text);
+            form.querySelectorAll('.fel[data-vid-falt]').forEach(r => r.remove());
+            ritad.querySelector('.maska-sida').textContent = parseInt(fig.dataset.sida, 10) + 1;
+            ritad.hidden = false;
+            form.scrollIntoView({block: 'nearest'});
+            f.lagrum.focus({preventScroll: true});
         });
-        form.querySelector('.rita-avbryt').addEventListener('click', () => { bort(); form.hidden = true; });
+        ritad.querySelector('button').addEventListener('click', () => { textlage(); text.focus(); });
     });
 })();
 

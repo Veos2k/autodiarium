@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_ikoner.html" import tabort_knapp %}
 {% block title %}Säkerhetskopia - Diarium{% endblock %}
 {% block heading %}Säkerhetskopia{% endblock %}
 {% block content %}
@@ -194,7 +195,7 @@
 <td><a href="/sakerhetskopia/ladda-ner?namn={{ e.namn }}">Ladda ner</a>
 <form hx-post="/api/sakerhetskopia/ta-bort" hx-disabled-elt="button" class="inline" hx-confirm="Ta bort {{ e.namn }}?">
 <input type="hidden" name="namn" value="{{ e.namn }}">
-<button type="submit" class="sekundar">Ta bort</button>
+{{ tabort_knapp("Ta bort " ~ e.namn) }}
 </form></td>
 </tr>
 {% endfor %}

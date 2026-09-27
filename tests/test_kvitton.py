@@ -53,3 +53,31 @@ def test_sidans_skript_visar_kvitton_och_fel():
     js = open(os.path.join(os.path.dirname(__file__), "..", "src", "diarium", "static", "app.js"), encoding="utf-8").read()
     for bit in ("X-Fel-Falt", "lasKaka('klart')", "role', typ === 'ok' ? 'status' : 'alert'", "aria-invalid", "fel-hel-rad", "glomMeddelanden()"):
         assert bit in js, bit
+
+
+def test_jag_tar_den_far_ratt_kvitto(env):
+    """Fel hittat av användaren 2026-09-27: "Jag tar den" använder samma åtgärd som Kommentera och visade
+    "Kommentaren är sparad". Kvittot ska säga vad som hände."""
+    client, db = env
+    logga_in(client, "ADMIN")
+    bid = rader(db, "SELECT MIN(id) FROM begaran")
+    uid = rader(db, "SELECT id FROM anvandare WHERE roll = 'ADMIN' ORDER BY id LIMIT 1")
+    h = {"X-CSRF": client.cookies.get("csrf"), "HX-Request": "true"}
+    r = client.post(f"/api/begaran/{bid}/kommentar", data={"tilldela": str(uid)}, headers=h)
+    assert r.status_code == 200, r.text
+    assert unquote(r.headers["X-Klart"]) == "Klart. Du är ansvarig för begäran nu."
+    assert "klart=" in r.headers.get("set-cookie", "")
+    r = client.post(f"/api/begaran/{bid}/kommentar", data={"text": "En kommentar"}, headers=h)
+    assert unquote(r.headers["X-Klart"]) == "Klart. Kommentaren är sparad."
+    assert r.headers.get_list("X-Klart") == [r.headers["X-Klart"]], "bara ett kvitto per svar"
+
+
+def test_ingen_kvitto_nar_inget_andras(env):
+    """"Listan är klar – pröva nu" öppnar bara sidan Beslut. Inget ändras, så inget kvitto."""
+    client, db = env
+    logga_in(client, "ADMIN")
+    bid = rader(db, "SELECT MIN(begaran_id) FROM begaran_handling b JOIN begaran g ON g.id = b.begaran_id WHERE g.status = 'NY'")
+    assert bid is not None, "testdatan ska ha en öppen begäran med handlingar"
+    r = client.post(f"/api/begaran/{bid}/till-provning", headers={"X-CSRF": client.cookies.get("csrf"), "HX-Request": "true"})
+    assert r.status_code == 200, r.text
+    assert "X-Klart" not in r.headers and "klart=" not in r.headers.get("set-cookie", "")

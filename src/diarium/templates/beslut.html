@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_lagrumsguide.html" import lagrumsguide, lagrum_alternativ, lagrum_forklaring %}
+{% from "_ikoner.html" import tabort_knapp %}
 {% block title %}Beslut - Diarium{% endblock %}
 {% block heading %}Beslut{% endblock %}
 {% block content %}
@@ -72,28 +73,29 @@
             {% for r in h.rutor %}
                 <li value="{{ r.nr }}">{% if r.text %}”{{ r.text }}”, {% endif %}sida {{ (r.sida or 0) + 1 }} – {% set lank = r.lagrum | lagrum_lank %}{% set info = r.lagrum | lagrum_info %}{% if lank %}<a href="{{ lank }}" target="_blank" rel="noopener" title="{% if info %}{{ info.skyddar }}{% endif %}">{{ r.lagrum }}</a>{% else %}{{ r.lagrum }}{% endif %} <small>({{ "AI:n" if r.kalla == "AI" else ("du" if r.skapad_av == user.id|string else "egen ruta") }})</small>
                     <form hx-post="/api/maskning/{{ r.id }}/ta-bort" hx-disabled-elt="button" class="inline">
-                        <button type="submit" class="sekundar" aria-label="Ta bort ruta {{ r.nr }} på sida {{ (r.sida or 0) + 1 }}">Ta bort</button>
+                        {{ tabort_knapp("Ta bort ruta " ~ r.nr ~ " på sida " ~ ((r.sida or 0) + 1)) }}
                     </form></li>
             {% endfor %}
             </ol>
             {% endif %}
-            <form class="maska-text" hx-post="/api/maskning" hx-disabled-elt="button" data-kraver-inmatning>
-                <input type="hidden" name="fil_id" value="{{ h.fil_id }}">
-                <div class="form-row"><label for="mt-text-{{ h.id }}">Maska en text överallt i handlingen</label>
-                    <input type="text" id="mt-text-{{ h.id }}" name="text" required placeholder="Till exempel ett namn"></div>
-                <div class="form-row"><label for="mt-lagrum-{{ h.id }}">Lagrum</label>
-                    <select id="mt-lagrum-{{ h.id }}" name="lagrum" required>{{ lagrum_alternativ(lagrum_lista, h.lagrum) }}</select></div>
-                <button type="submit" class="sekundar">Lägg till rutor</button>
-                {{ lagrum_forklaring(h.lagrum) }}
-            </form>
-            <p><small>Du kan också rita en ruta: håll ned musknappen på sidan och dra. Välj sedan lagrum.</small></p>
-            <form class="rita-form" hx-post="/api/maskning" hx-disabled-elt="button" data-fylls-av-js hidden>
+            {# En ruta för båda sätten att maska (beslut av användaren 2026-09-27): skriv en text, eller rita på sidan. #}
+            <form class="maska-form" hx-post="/api/maskning" hx-disabled-elt="button" data-kraver-inmatning>
                 <input type="hidden" name="fil_id" value="{{ h.fil_id }}">
                 {% for f in ("sida", "x0", "y0", "x1", "y1") %}<input type="hidden" name="{{ f }}" value="">{% endfor %}
-                <div class="form-row"><label for="rl-{{ h.id }}">Lagrum för den ritade rutan</label>
-                    <select id="rl-{{ h.id }}" name="lagrum" required>{{ lagrum_alternativ(lagrum_lista, h.lagrum) }}</select></div>
-                {{ lagrum_forklaring(h.lagrum) }}
-                <div class="knapprad"><button type="submit">Spara rutan</button> <button type="button" class="sekundar rita-avbryt">Avbryt</button></div>
+                <fieldset>
+                    <legend>Maska mer</legend>
+                    <p class="maska-hjalp"><small>Skriv en text, så maskas den överallt i handlingen. Eller rita en ruta på sidan: håll ned musknappen och dra.</small></p>
+                    <div class="maska-rad">
+                        <div class="form-row maska-vad"><label for="mt-text-{{ h.id }}">Vad ska maskas?</label>
+                            <input type="text" id="mt-text-{{ h.id }}" name="text" placeholder="Till exempel ett namn">
+                            <p class="maska-ritad" hidden><span>Ritad ruta på sida <span class="maska-sida"></span></span>
+                                {{ tabort_knapp("Ta bort den ritade rutan", typ="button") }}</p></div>
+                        <div class="form-row"><label for="mt-lagrum-{{ h.id }}">Lagrum</label>
+                            <select id="mt-lagrum-{{ h.id }}" name="lagrum" required>{{ lagrum_alternativ(lagrum_lista, h.lagrum) }}</select></div>
+                        <button type="submit">Spara</button>
+                    </div>
+                    {{ lagrum_forklaring(h.lagrum) }}
+                </fieldset>
             </form>
             {{ lagrumsguide(lagrum_lista, "Jämför alla lagrum: vilket ska jag välja?") }}
         </div>

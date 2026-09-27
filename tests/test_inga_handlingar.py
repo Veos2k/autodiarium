@@ -39,7 +39,7 @@ def test_tom_lista_kan_avslutas_utan_beslut(env):
     bid, nr = _tom(db)
     s = BeautifulSoup(client.get(f"/begaran/{bid}").text, "html.parser")
     form = s.find("form", attrs={"hx-post": f"/api/begaran/{bid}/inga-handlingar"})
-    assert form and "avsluta begäran" in form.get_text(), "knappen för tom lista saknas"
+    assert form and "avsluta begäran" in form.get_text().lower(), "knappen för tom lista saknas"
     mall = s.select_one("textarea#svar-finns-ej").get_text()
     assert nr in mall and "{{" not in mall, mall
     r = client.post(f"/api/begaran/{bid}/inga-handlingar", data={"sokta": "Rektors e-post"}, headers=_h(client),

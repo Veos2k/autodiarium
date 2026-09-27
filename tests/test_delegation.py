@@ -66,7 +66,7 @@ def test_registrator_forbereder_maskning_men_beslutar_inte(env):
     s = BeautifulSoup(rita.get("/beslut").text, "html.parser")
     ruta = s.find(class_="behover-ratt")
     assert ruta and "Bo Beslutsfattare" in ruta.get_text() and "Du får inte besluta" in ruta.get_text()
-    assert s.find("form", class_="maska-text"), "registratorn ska kunna förbereda maskningen"
+    assert s.find("form", class_="maska-form"), "registratorn ska kunna förbereda maskningen"
     assert "Noah" in s.get_text(), "rutlistan visar texten under rutan"
 
 

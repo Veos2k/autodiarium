@@ -11,8 +11,17 @@
 <path d="M5.5 4.5h13a2.5 2.5 0 0 1 2.5 2.5v8a2.5 2.5 0 0 1-2.5 2.5H12l-4.5 3.5v-3.5h-2A2.5 2.5 0 0 1 3 15V7a2.5 2.5 0 0 1 2.5-2.5z"/><path d="M8 9.5h8"/><path d="M8 13h5"/>
 {%- elif namn == "skicka" -%}
 <path d="M21 3 10.5 13.5"/><path d="M21 3l-6.5 18-4-7.5-7.5-4z"/>
+{%- elif namn == "papperskorg" -%}
+<path d="M4 7h16"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M6 7l1 12.2A2 2 0 0 0 9 21h6a2 2 0 0 0 2-1.8L18 7"/><path d="M9 7V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V7"/>
 {%- elif namn == "kalender" -%}
 <rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17"/><path d="M8 3v4"/><path d="M16 3v4"/>
 {%- endif -%}
 </svg>
+{%- endmacro %}
+
+
+{# Ta bort en rad i en lista: bara en papperskorg (beslut av användaren 2026-09-27). Texten finns för skärmläsare
+   och visas när man håller musen över knappen. #}
+{% macro tabort_knapp(etikett, typ="submit") -%}
+<button type="{{ typ }}" class="ikonknapp tabort" aria-label="{{ etikett }}" title="{{ etikett }}">{{ ikon("papperskorg") }}</button>
 {%- endmacro %}

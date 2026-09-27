@@ -259,10 +259,15 @@ class KlartMiddleware:
 
         async def skicka(message):
             if message["type"] == "http.response.start" and 200 <= message["status"] < 400:
-                headers = list(message.get("headers", []))
-                if not any(k.lower() == b"x-klart" for k, _ in headers):
-                    headers.append((b"x-klart", varde.encode("latin-1")))
-                    headers.append((b"set-cookie", f"klart={varde}; Path=/; Max-Age=60; SameSite=Strict".encode("latin-1")))
+                # En åtgärd som kan göra olika saker (till exempel Kommentera, som också används av "Jag tar den")
+                # sätter själv sitt kvitto med kvitto(). Då gäller det. Värdet "-" betyder: inget kvitto.
+                headers = [(k, v) for k, v in message.get("headers", [])]
+                egen = next((v for k, v in headers if k.lower() == b"x-klart"), None)
+                headers = [(k, v) for k, v in headers if k.lower() != b"x-klart"]
+                slutligt = egen.decode("latin-1") if egen is not None else varde
+                if slutligt != "-":
+                    headers.append((b"x-klart", slutligt.encode("latin-1")))
+                    headers.append((b"set-cookie", f"klart={slutligt}; Path=/; Max-Age=60; SameSite=Strict".encode("latin-1")))
                 message = {**message, "headers": headers}
             await send(message)
 
@@ -270,6 +275,12 @@ class KlartMiddleware:
 
 
 app.add_middleware(KlartMiddleware)
+
+
+def kvitto(text, **headers):
+    """Svarsrubriker med ett eget kvitto (se KlartMiddleware). kvitto(None) betyder: inget kvitto."""
+    from urllib.parse import quote
+    return {**headers, "X-Klart": quote(text) if text else "-"}
 
 
 def get_db():
@@ -486,7 +497,11 @@ async def sakerhetskopia_jobb_post(request: Request):
                                 vanta=os.environ.get("DIARIUM_JOBB_SYNKRONT") == "1")
         _via_chatten(conn, form, user, "jobb", jid)
         if request.headers.get("HX-Request"):
-            return Response(status_code=204, headers={"HX-Redirect": f"/sakerhetskopia?jobb={jid}#gor-nu"})
+            vad = {"KOPIA": "Kopian är startad", "PROVLAS": "Provläsningen är startad", "EXPORT": "Exporten är startad",
+                   "EARKIV": "Arkivpaketet görs nu", "RENSA": "Gamla kopior tas bort nu",
+                   "TESTA_MOLN": "Molntjänsten testas nu", "ATERSTALL": "Återställningen är startad"}.get(typ, "Jobbet är startat")
+            return Response(status_code=204, headers=kvitto(
+                f"{vad}. Du ser hur det går under Gör nu.", **{"HX-Redirect": f"/sakerhetskopia?jobb={jid}#gor-nu"}))
         return {"jobb_id": jid}
     finally:
         conn.close()
@@ -906,9 +921,11 @@ async def handling_spara(request: Request, id: int):
             else:
                 redirect = "/?klart=granskad-alla"
             return Response(content=json.dumps({"andrade_falt": sorted(andrat)}),
-                            headers={"HX-Redirect": redirect},
+                            headers=kvitto("Klart. Handlingen är granskad och godkänd.", **{"HX-Redirect": redirect}),
                             media_type="application/json")
-        return {"andrade_falt": sorted(andrat)}
+        return Response(content=json.dumps({"andrade_falt": sorted(andrat)}), media_type="application/json",
+                        headers=kvitto("Klart. Ändringarna i handlingen är sparade." if andrat
+                                       else "Inget ändrades. Uppgifterna var redan sparade."))
     finally:
         conn.close()
 
@@ -1804,7 +1821,10 @@ async def begaran_inga_handlingar_endpoint(request: Request, id: int):
         except ValueError as e:
             raise HTTPException(400, str(e))
         mal = f"/begaran/{id}" if med_beslut else nasta(conn, user, "inga-handlingar", utom=f"/begaran/{id}")
-        return Response(content=json.dumps({"ok": True}), headers={"HX-Redirect": mal}, media_type="application/json")
+        svar = ("Klart. Beslutet om avslag är fattat. Skicka det till personen." if med_beslut
+                else "Klart. Begäran är avslutad: det fanns inga handlingar.")
+        return Response(content=json.dumps({"ok": True}), headers=kvitto(svar, **{"HX-Redirect": mal}),
+                        media_type="application/json")
     finally:
         conn.close()
 
@@ -1831,7 +1851,7 @@ async def begaran_till_provning(request: Request, id: int):
             # Samma person gör hela flödet: gå direkt till prövningen. Den som inte får besluta om maskning och
             # avslag kan ändå lämna ut det som är offentligt. Sidan Beslut visar då bara det valet, och "Be … pröva".
             return Response(content=json.dumps({"ok": True}),
-                            headers={"HX-Redirect": f"/beslut#b{id}"},
+                            headers=kvitto(None, **{"HX-Redirect": f"/beslut#b{id}"}),  # inget ändrades: sidan Beslut öppnas
                             media_type="application/json")
         # Annars måste vi tilldela någon som får besluta
         try:
@@ -1847,8 +1867,10 @@ async def begaran_till_provning(request: Request, id: int):
             begaran_kommentera(conn, id, user, text="Listan är klar. Pröva begäran och besluta.", tilldela=bf_id)
         except ValueError as e:
             raise HTTPException(400, str(e))
+        namn = (conn.execute("SELECT namn FROM anvandare WHERE id = ?", (bf_id,)).fetchone() or {"namn": "Kollegan"})["namn"]
         return Response(content=json.dumps({"ok": True}),
-                        headers={"HX-Redirect": nasta(conn, user, "till-provning", utom=f"/begaran/{id}")},
+                        headers=kvitto(f"Klart. {namn} prövar begäran och har fått den i sin lista.",
+                                       **{"HX-Redirect": nasta(conn, user, "till-provning", utom=f"/begaran/{id}")}),
                         media_type="application/json")
     finally:
         conn.close()
@@ -1874,8 +1896,22 @@ async def begaran_kommentera_endpoint(request: Request, id: int):
             raise HTTPException(400, str(e))
         except LookupError:
             raise HTTPException(404, "Begäran finns inte.")
+        # Samma åtgärd kommenterar, tilldelar ("Jag tar den") eller både och. Kvittot säger vad som hände
+        # (fel hittat 2026-09-27: "Jag tar den" visade "Kommentaren är sparad").
+        har_text = bool(str(text or "").strip())
+        vem = None
+        if tilldela is not None:
+            vem = "Du" if tilldela == user["id"] else (conn.execute(
+                "SELECT namn FROM anvandare WHERE id = ?", (tilldela,)).fetchone() or {"namn": "Kollegan"})["namn"]
+        if vem and har_text:
+            svar = f"Klart. Kommentaren är sparad, och {vem.lower() if vem == 'Du' else vem} är ansvarig för begäran nu."
+        elif vem:
+            svar = ("Klart. Du är ansvarig för begäran nu." if vem == "Du"
+                    else f"Klart. {vem} är ansvarig för begäran nu och har fått den i sin lista.")
+        else:
+            svar = "Klart. Kommentaren är sparad."
         return Response(content=json.dumps({"id": cid}),
-                        headers={"HX-Refresh": "true"}, media_type="application/json")
+                        headers=kvitto(svar, **{"HX-Refresh": "true"}), media_type="application/json")
     finally:
         conn.close()
 
@@ -2130,7 +2166,8 @@ async def maskning_lagg_till(request: Request):
                     s = int(form.get("sida", ""))
                     x0, y0, x1, y1 = (float(form.get(k, "")) for k in ("x0", "y0", "x1", "y1"))
                 except (ValueError, TypeError):
-                    raise HTTPException(400, "Rita en ruta på sidan först.")
+                    raise HTTPException(400, "Skriv en text som ska maskas, eller rita en ruta på sidan.",
+                                        headers={"X-Fel-Falt": "text"})
                 if not 0 <= s < len(doc):
                     raise HTTPException(400, "Sidan finns inte i handlingen.")
                 sid = doc[s].rect

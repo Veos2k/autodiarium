@@ -652,11 +652,16 @@ def register_ui_routes(app):
                  ("Senaste 7 dagarna", "/sok?fran=" + (idag - timedelta(days=7)).isoformat()),
                  ("I år", f"/sok?fran={idag.year}-01-01"), ("Utan ärende", "/sok?arende=utan")]
         filter_aktiva = sum(1 for k in FILTER if p.get(k))
+        # Ett snabbval är valt när filtret är precis det (då visas knappen som vald, och en klick tar bort det).
+        from urllib.parse import parse_qsl, urlsplit
+        valda_nu = {(k, str(p.get(k))) for k in FILTER if p.get(k) and k != "tagg"} | {("tagg", str(t)) for t in p["tagg"]}
+        snabb = [(namn, url, set(parse_qsl(urlsplit(url).query)) == valda_nu) for namn, url in snabb]
+        snabb_aktiv = any(a for _, _, a in snabb)
         html = render_template("sok.html", {
             "active": "sok", "user": user, "q": p["q"], "p": p, "res": res, "resultat": res["rader"],
             "arenden": arenden, "tagg_grupper": grupper, "valda_taggar": {int(t) for t in p["tagg"]},
             "processer": [{"kod": k, "namn": v["namn"]} for k, v in IHP.items()], "lagrum": LAGRUM,
-            "koder": KODER, "sortlank": sortlank, "lank": lank, "snabb": snabb, "filter_aktiva": filter_aktiva,
+            "koder": KODER, "sortlank": sortlank, "lank": lank, "snabb": snabb, "snabb_aktiv": snabb_aktiv, "filter_aktiva": filter_aktiva,
             "csv": "/sok.csv?" + urlencode([(k, v) for k, v in bas]),
             "utdrag": "/diarieutdrag.csv?" + urlencode([(k, v) for k, v in bas]),
             "kanaler": ["INTAKE", "MEJL", "BREV", "SKANNER", "UPLOAD", "TELEFON", "BESOK", "EGEN", "DIGITAL", "USB"],

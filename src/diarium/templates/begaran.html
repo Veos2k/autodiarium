@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_ikoner.html" import tabort_knapp %}
 {% block title %}Begäran {{ b.arende_nr or b.id }} - Diarium{% endblock %}
 {% block heading %}Begäran {{ b.arende_nr or b.id }}{% endblock %}
 {% macro rad_handling(t) -%}
@@ -90,10 +91,15 @@ begäran blir klar och ärendet avslutas.{% if not svar_skicka.epost %} Sedan sk
 {% elif b.nu == "prova" %}
 <p>Begäran väntar på beslut av {{ b.tilldelad_namn }}. Du behöver inte göra något nu.</p>
 {% elif b.nu == "samla" and not valda %}
-<p>{% if b.ai_forslag_at %}AI-stödet har letat men hittade inga handlingar. Sök själv nedan efter det som begärs.{% elif ai_aktiv and not b.ai_fel %}AI-stödet letar efter handlingarna. Förslagen visas nedan. Du kan söka själv under tiden.{% else %}Sök nedan efter de handlingar som begärs, och klicka Lägg till.{% endif %}</p>
+{# Två vägar härifrån, båda synliga (hittat av användaren 2026-09-27: att avsluta en begäran utan handlingar
+   låg gömt, och begäran blev stående under Samla handlingar). #}
+<p>{% if b.ai_forslag_at %}AI-stödet har letat men hittade inga handlingar.{% elif ai_aktiv and not b.ai_fel %}AI-stödet letar efter handlingarna. Förslagen visas nedan.{% endif %}
+Sök efter {{ "personuppgifter om personen" if b.arende_typ == "BEGARAN_GDPR" else "det som begärs" }} och lägg till det du hittar.
+{% if kan_samla %}Finns det inget? Då avslutar du begäran.{% endif %}</p>
+<p class="knapprad"><a class="knapp{% if kan_samla %} sekundar{% endif %}" href="#sok">Sök efter handlingar</a></p>
 {% if kan_samla and b.arende_typ == "BEGARAN_GDPR" %}
 <details class="inga-handlingar" id="inga-handlingar">
-<summary>Finns det inga personuppgifter om personen?</summary>
+<summary class="knapp sekundar">Inga personuppgifter finns</summary>
 <p>Då svarar du personen att ni inte har några personuppgifter om hen, och avslutar begäran. Ett nej enligt GDPR överklagas inte. Personen kan i stället klaga hos Integritetsskyddsmyndigheten (IMY).</p>
 <details class="svarsmall">
 <summary>Svarsmall: Vi har inga personuppgifter om dig</summary>
@@ -107,12 +113,12 @@ begäran blir klar och ärendet avslutas.{% if not svar_skicka.epost %} Sedan sk
         <label for="inga-sokta">Var har du letat? (frivilligt)</label>
         <textarea id="inga-sokta" name="sokta" rows="2" maxlength="1000" placeholder="Till exempel: diariet, elevregistret, lärplattformen och e-posten.">{{ b.kontroll_notering or "" }}</textarea>
     </div>
-    <button type="submit">Inga personuppgifter finns – avsluta begäran</button>
+    <button type="submit">Avsluta begäran</button>
 </form>
 </details>
 {% elif kan_samla %}
 <details class="inga-handlingar" id="inga-handlingar">
-<summary>Finns det inga handlingar?</summary>
+<summary class="knapp sekundar">Inga handlingar finns</summary>
 <p>Då svarar du personen att handlingen inte finns, och avslutar begäran. Personen kan be om ett skriftligt beslut, som går att överklaga.</p>
 <details class="svarsmall">
 <summary>Svarsmall: Vi hittar inte handlingen</summary>
@@ -126,7 +132,7 @@ begäran blir klar och ärendet avslutas.{% if not svar_skicka.epost %} Sedan sk
         <label for="inga-sokta">Var har du letat? (frivilligt)</label>
         <textarea id="inga-sokta" name="sokta" rows="2" maxlength="1000" placeholder="Till exempel: diariet, rektors e-post och pärmen i expeditionen.">{{ b.kontroll_notering or "" }}</textarea>
     </div>
-    <button type="submit">Inga handlingar finns – avsluta begäran</button>
+    <button type="submit">Avsluta begäran</button>
 </form>
 <h3>Vill personen ha ett beslut som går att överklaga?</h3>
 {% if kan_besluta_jag %}
@@ -275,7 +281,7 @@ begäran blir klar och ärendet avslutas.{% if not svar_skicka.epost %} Sedan sk
         {% if kan_samla %}<td>
             <form hx-post="/api/begaran/{{ b.id }}/ta-bort" hx-disabled-elt="button" class="inline">
                 <input type="hidden" name="handling_id" value="{{ t.id }}">
-                <button type="submit" class="sekundar" aria-label="Ta bort {{ t.beskrivning or ('handling ' ~ t.id) }} från begäran">Ta bort</button>
+                {{ tabort_knapp("Ta bort " ~ (t.beskrivning or ("handling " ~ t.id)) ~ " från begäran") }}
             </form>
         </td>{% endif %}
     </tr>

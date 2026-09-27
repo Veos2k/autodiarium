@@ -13,8 +13,9 @@
         </div>
         <small id="sok-tips">Ord i beskrivningen eller i själva dokumentet, avsändare, handlingsnummer (11), ärendenummer (2026-0004), datum (2027-02-11 eller 2027-02), tagg, lagrum (23:2) eller process. Alla ord måste finnas. <kbd>"exakt fras"</kbd> söker på frasen. <kbd>-ord</kbd> utesluter.</small>
     </div>
-    <p class="snabbval">Snabbval: {% for namn, url in snabb %}<a class="chip" href="{{ url }}">{{ namn }}</a> {% endfor %}</p>
-    <details class="filter kort"{% if filter_aktiva %} open{% endif %}>
+    <p class="snabbval">Snabbval: {% for namn, url, aktiv in snabb %}{% if aktiv %}<a class="chip aktiv" href="/sok{% if q %}?q={{ q | urlencode }}{% endif %}" aria-current="true" title="Visa alla igen">{{ namn }} <span aria-hidden="true">×</span><span class="visually-hidden"> (valt, klicka för att visa alla)</span></a>{% else %}<a class="chip" href="{{ url }}">{{ namn }}</a>{% endif %} {% endfor %}</p>
+    {# Filtret öppnas bara av sig självt när man har valt något i det. Ett snabbval syns redan på sin knapp. #}
+    <details class="filter kort"{% if filter_aktiva and not snabb_aktiv %} open{% endif %}>
         <summary>Filter{% if filter_aktiva %} ({{ filter_aktiva }} valda){% endif %}</summary>
         <div class="filtergrid">
             <div class="form-row"><label for="f-fran">Datum från</label><input type="date" id="f-fran" name="fran" value="{{ p.fran }}"></div>
@@ -56,20 +57,21 @@
     <div class="tabellram"><table class="traffar">
         <caption class="visually-hidden">Sökresultat. Klicka på en kolumnrubrik för att sortera.</caption>
         <thead><tr>
-            {{ th("nr", "Nr") }}{{ th("datum", "Datum") }}{{ th("beskrivning", "Beskrivning") }}{{ th("avsandare", "Avsändare / mottagare") }}{{ th("process", "Process") }}{{ th("sekretess", "Sekretess") }}<th scope="col">Taggar</th>{{ th("status", "Status") }}
+            {{ th("nr", "Nr") }}{{ th("datum", "Datum") }}{{ th("beskrivning", "Beskrivning") }}{{ th("avsandare", "Avsändare / mottagare") }}{{ th("process", "Process") }}{{ th("sekretess", "Sekretess") }}{{ th("status", "Status") }}
         </tr></thead>
         <tbody>
         {% for r in res.rader %}
         <tr>
-            <td class="nowrap"><a href="/handlingar/{{ r.id }}" aria-label="Handling {{ r.id }}">{{ r.id }}</a>{% if r.arende_nr %}<br><small><a href="/arenden/{{ r.arende_id }}" title="{{ r.arende_rubrik }}">{{ r.arende_nr }}</a></small>{% endif %}</td>
+            <td class="nowrap nrcell"><a href="/handlingar/{{ r.id }}" aria-label="Handling {{ r.id }}">{{ r.id }}</a>{% if r.arende_nr %}<br><small><a href="/arenden/{{ r.arende_id }}" title="{{ r.arende_rubrik }}">{{ r.arende_nr }}</a></small>{% endif %}</td>
             {% set dt = (r.datum | datum).split(" ", 1) %}<td class="datumcell"><span class="nowrap">{{ dt[0] }}</span> <span class="nowrap">{{ dt[1] if dt | length > 1 else "" }}</span><br><small>{{ r.riktning_text }}</small></td>
-            <td><a href="/handlingar/{{ r.id }}">{{ r.beskrivning or ("Handling " ~ r.id) }}</a>{% if r.fore_2027 %} <span class="badge">före 2027</span>{% endif %}
-                {% if r.utdrag %}<p class="utdrag">{{ r.utdrag }}</p>{% endif %}</td>
-            <td>{% if r.riktning == "UPPRATTAD" %}{{ (r.mottagare | kort_adress) or "–" }}{% else %}{{ (r.avsandare | kort_adress) or "–" }}{% endif %}{% if ("mottagare" if r.riktning == "UPPRATTAD" else "avsandare") in r.dolda %} <span class="badge badge-varning" title="Visas inte i det offentliga diariet">dold</span>{% endif %}</td>
-            <td>{% if r.process_kod %}<span title="{{ r.process_namn }}">{{ r.process_kod }}</span>{% else %}–{% endif %}</td>
-            <td>{% for l in r.lagrum %}{% set lank = l | lagrum_lank %}{% if lank %}<a class="badge badge-varning" href="{{ lank }}" title="Läs om {{ l }} i lagwikin">{{ l }}</a>{% else %}<span class="badge badge-varning">{{ l }}</span>{% endif %} {% else %}–{% endfor %}</td>
-            <td><div class="taggar">{% for t in r.taggar[:4] %}<a class="tagg" href="{{ lank(tagg='', sida='') }}&amp;tagg={{ t.id }}">{{ t.namn }}</a> {% endfor %}{% if r.taggar | length > 4 %}<small>+{{ r.taggar | length - 4 }}</small>{% endif %}</div></td>
-            <td>{% if r.granskad_av %}<span class="badge badge-ok">Granskad</span>{% else %}<span class="badge badge-varning">Att granska</span>{% endif %}<br><small>{{ r.allman_text }}</small></td>
+            <td class="beskrcell"><a href="/handlingar/{{ r.id }}">{{ r.beskrivning or ("Handling " ~ r.id) }}</a>{% if r.fore_2027 %} <span class="badge">före 2027</span>{% endif %}
+                {% if r.utdrag %}<p class="utdrag">{{ r.utdrag }}</p>{% endif %}
+                {# Taggarna på en rad under beskrivningen (i en egen smal kolumn blev varje rad mycket hög). #}
+                {% if r.taggar %}<p class="rad-taggar">{% for t in r.taggar[:3] %}<a class="tagg" href="{{ lank(tagg='', sida='') }}&amp;tagg={{ t.id }}" title="Visa alla med taggen {{ t.namn }}">{{ t.namn }}</a> {% endfor %}{% if r.taggar | length > 3 %}<small title="{{ r.taggar[3:] | map(attribute='namn') | join(', ') }}">+{{ r.taggar | length - 3 }}</small>{% endif %}</p>{% endif %}</td>
+            <td class="partcell" data-etikett="{{ 'Till' if r.riktning == 'UPPRATTAD' else 'Från' }}">{% if r.riktning == "UPPRATTAD" %}{{ (r.mottagare | kort_adress) or "–" }}{% else %}{{ (r.avsandare | kort_adress) or "–" }}{% endif %}{% if ("mottagare" if r.riktning == "UPPRATTAD" else "avsandare") in r.dolda %} <span class="badge badge-varning" title="Visas inte i det offentliga diariet">dold</span>{% endif %}</td>
+            <td class="nowrap processcell" data-etikett="Process">{% if r.process_kod %}<span title="{{ r.process_namn }}">{{ r.process_kod }}</span>{% else %}–{% endif %}</td>
+            <td class="sekrcell">{% for l in r.lagrum %}{% set lank = l | lagrum_lank %}{% if lank %}<a class="badge badge-varning" href="{{ lank }}" title="Läs om {{ l }} i lagwikin">{{ l }}</a>{% else %}<span class="badge badge-varning">{{ l }}</span>{% endif %} {% else %}<span class="tom">–</span>{% endfor %}</td>
+            <td class="statuscell">{% if r.granskad_av %}<span class="badge badge-ok">Granskad</span>{% else %}<span class="badge badge-varning">Att granska</span>{% endif %}<br><small>{{ r.allman_text }}</small></td>
         </tr>
         {% endfor %}
         </tbody>

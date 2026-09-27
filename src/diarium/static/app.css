@@ -267,8 +267,16 @@ button.tagg-ta-bort:hover { border-color: var(--danger); color: var(--danger); }
 table.traffar td:nth-child(3) { min-width: 13rem; }
 
 /* Visuell genomgång 2 */
-table.traffar .tagg, table.traffar .badge { white-space: normal; }
-table.traffar td:nth-child(7) { min-width: 7.5rem; }
+/* Söklistan (genomgång 2026-09-27): taggarna står under beskrivningen, märkena bryts aldrig mitt i. */
+table.traffar .badge { white-space: nowrap; }
+table.traffar td.statuscell { min-width: 8.5rem; }
+table.traffar td.statuscell small { display: block; margin-top: .2rem; line-height: 1.3; }
+.rad-taggar { display: flex; flex-wrap: wrap; gap: .25rem; margin: .35rem 0 0; }
+.rad-taggar .tagg { font-size: .72rem; padding: .05rem .45rem; text-decoration: none; }
+.rad-taggar .tagg:hover { color: var(--primary); border-color: var(--primary); }
+.rad-taggar small { color: var(--muted); align-self: center; }
+.chip.aktiv { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+.chip.aktiv:hover { filter: brightness(1.08); background: var(--primary); }
 .sidvisning > summary { cursor: pointer; font-weight: 600; margin: .75rem 0 .25rem; }
 .begaran .sidor { grid-template-columns: 1fr; max-width: 800px; }
 .lucka { background: color-mix(in srgb, var(--warn) 12%, var(--surface)); border: 1px dashed var(--warn);
@@ -354,10 +362,25 @@ figure.ritbar { cursor: crosshair; touch-action: none; user-select: none; }
 .maskruta.ritad { border: 2px dashed var(--danger, #b91c1c); background: color-mix(in srgb, var(--danger, #b91c1c) 20%, transparent); }
 .maskruta.egen { outline: 2px solid var(--primary); }
 .maskning-verktyg { margin-top: 1rem; }
-.maskning-verktyg form.maska-text { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: end; }
-.maskning-verktyg form.maska-text .form-row { margin: 0; }
+/* Maska mer: en ruta för text och ritad ruta. Fälten står på en rad; den ritade rutan tar textfältets plats. */
+.maska-form fieldset { margin: .75rem 0 0; }
+.maska-hjalp { margin: 0 0 .5rem; color: var(--muted); }
+.maska-rad { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: end; }
+.maska-rad .form-row { margin: 0; }
+.maska-vad { flex: 1 1 16rem; max-width: 24rem; }
+.maska-vad input { width: 100%; }
+.maska-form [hidden] { display: none !important; }
+.maska-ritad { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin: 0; min-height: 2.75rem;
+  padding: .2rem .3rem .2rem .8rem; border: 2px dashed var(--danger); border-radius: var(--radie);
+  background: color-mix(in srgb, var(--danger) 8%, var(--surface)); font-weight: 600; }
 ol.rutlista li { margin: .25rem 0; }
-.rita-form:not([hidden]) { border: 1px solid var(--border-strong); border-radius: var(--radie); padding: .75rem; margin-top: .5rem; }
+ol.rutlista li form.inline { vertical-align: middle; margin-left: .25rem; }
+/* Ta bort en rad i en lista: en papperskorg. Dämpad tills man pekar på den. */
+.ikonknapp.tabort { width: 2.1rem; height: 2.1rem; min-width: 2.1rem; min-height: 0; color: var(--muted); border-color: transparent;
+  display: inline-flex; align-items: center; box-shadow: none; }
+.ikonknapp.tabort svg { width: 1.15rem; height: 1.15rem; }
+.ikonknapp.tabort:hover, .ikonknapp.tabort:focus-visible { color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent);
+  border-color: color-mix(in srgb, var(--danger) 40%, transparent); }
 
 .ai-skal { margin: .4rem 0 0; font-size: .9rem; max-width: 60ch; }
 .ai-skal .badge { margin-right: .3rem; }
@@ -658,7 +681,10 @@ details.instruktion { width: auto; max-width: none; }
 #chatt.animerar > summary { white-space: nowrap; }
 
 /* Inga handlingar: svarsmall och avslut */
-details.inga-handlingar { margin-top: 1rem; }
+details.inga-handlingar { margin-top: .5rem; }
+details.inga-handlingar > summary.knapp { display: inline-flex; list-style: none; cursor: pointer; }
+details.inga-handlingar > summary.knapp::-webkit-details-marker { display: none; }
+details.inga-handlingar[open] > summary.knapp { margin-bottom: .75rem; }
 details.inga-handlingar textarea { width: 100%; max-width: none; box-sizing: border-box; }
 details.inga-handlingar details.svarsmall { margin: .5rem 0 1rem; }
 details.inga-handlingar h3 { margin-top: 1.25rem; font-size: 1rem; }
@@ -749,3 +775,30 @@ p.fel[data-vid-falt] { margin: .3rem 0 .6rem; }
 .lagrum-forklaring:empty { display: none; }
 .lagrum-forklaring strong { color: var(--text); }
 p.fel.fel-hel-rad { flex-basis: 100%; grid-column: 1 / -1; margin: .2rem 0 0; }
+
+/* Filväljaren på Skapa: fältet är gömt i rutan, så rutan visar felet. */
+label.slapp:has([aria-invalid="true"]) { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 6%, var(--surface)); }
+
+/* Söklistan på mobil: ett kort per handling i stället för en bred tabell som måste rullas i sidled. */
+@media (max-width: 640px) {
+  table.traffar thead { display: none; }
+  table.traffar, table.traffar tbody { display: block; }
+  table.traffar tr { display: grid; grid-template-columns: 1fr auto; gap: .25rem .75rem; padding: .75rem .6rem;
+    border-bottom: 1px solid var(--border); }
+  table.traffar td { display: block; padding: 0 !important; border: 0; }
+  table.traffar td.nrcell { grid-column: 1; }
+  table.traffar td.datumcell { grid-column: 2; text-align: right; }
+  table.traffar td.beskrcell, table.traffar td.partcell { grid-column: 1 / -1; }
+  table.traffar td.partcell::before, table.traffar td.processcell::before { content: attr(data-etikett) ": "; color: var(--muted); font-size: .85rem; }
+  table.traffar td.processcell { grid-column: 1; }
+  table.traffar td.sekrcell { grid-column: 2; text-align: right; }
+  table.traffar td.statuscell { grid-column: 1 / -1; min-width: 0; display: flex; gap: .5rem; align-items: baseline; flex-wrap: wrap; }
+  table.traffar td.statuscell br { display: none; }
+  table.traffar td.statuscell small { display: inline; margin: 0; }
+  .tabellram:has(table.traffar) { overflow: visible; }
+  table.traffar td.sekrcell .tom { display: none; }
+}
+
+/* Sidhuvudet står kvar överst. Det som sidan rullar fram (ett #ankare, ett fel, ett fält) ska hamna under det. */
+html { scroll-padding-top: 5rem; }
+@media (max-width: 640px) { html { scroll-padding-top: 8rem; } }
