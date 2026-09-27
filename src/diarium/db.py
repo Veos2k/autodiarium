@@ -318,6 +318,23 @@ CREATE TABLE IF NOT EXISTS jobb (
     fel TEXT
 );
 
+
+CREATE TABLE IF NOT EXISTS godkannande (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    typ TEXT NOT NULL,
+    args TEXT,
+    beskrivning TEXT NOT NULL,
+    skal TEXT,
+    status TEXT NOT NULL DEFAULT 'VANTAR',
+    skapad_at TEXT NOT NULL,
+    skapad_av TEXT,
+    beslutad_at TEXT,
+    beslutad_av TEXT,
+    orsak TEXT,
+    resultat TEXT,
+    fel TEXT
+);
+
 """
 
 

@@ -771,6 +771,10 @@ def _jobb_aterstall(db_path, store, jobb_id, args, startad_av):
         try:
             sessioner = levande_conn.execute("SELECT * FROM session").fetchall()
             jobbar = levande_conn.execute("SELECT * FROM jobb").fetchall()
+            # Förslagen från AI och besluten om dem är inte handlingar, men de ska finnas kvar
+            # (också beslutet att återställa, som annars skulle försvinna med den gamla databasen).
+            godk_kol = [r[1] for r in levande_conn.execute("PRAGMA table_info(godkannande)")]
+            godkannanden = levande_conn.execute("SELECT * FROM godkannande").fetchall() if godk_kol else []
         finally:
             levande_conn.close()
 
@@ -796,6 +800,11 @@ def _jobb_aterstall(db_path, store, jobb_id, args, startad_av):
             for j in jobbar:
                 conn.execute("INSERT INTO jobb (id, typ, status, skapad_at, startad_at, klar_at, startad_av, args, steg, resultat, fel) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                             (j[0], j[1], j[2], j[3], j[4], j[5], j[6], j[7], j[8], j[9], j[10]))
+            if godk_kol:
+                conn.execute("DELETE FROM godkannande")
+                for g in godkannanden:
+                    conn.execute(f"INSERT INTO godkannande ({', '.join(godk_kol)}) VALUES ({', '.join('?' * len(godk_kol))})",
+                                 tuple(g))
             # Alla andra VANTAR/KOR-jobb -> FEL (säkert)
             conn.execute("UPDATE jobb SET status='FEL', fel='Avbröts av återställningen.' WHERE status IN ('VANTAR', 'KOR') AND id != ?",
                         (jobb_id,))
@@ -816,6 +825,35 @@ def _jobb_aterstall(db_path, store, jobb_id, args, startad_av):
     resultat["kopia"] = kopia_namn
     _klar(db_path, jobb_id, resultat)
 
+
+
+def ta_bort_paket(conn, namn, aktor_id):
+    """Ta bort ett export- eller arkivpaket. Loggas."""
+    paket_lista = exporter(conn)
+    exp = next((e for e in paket_lista if e["namn"] == namn), None)
+    if exp is None:
+        raise ValueError("Paketet finns inte.")
+    sokvag = exp["sokvag"]
+    # Gör filerna skrivbara innan borttagning.
+    if os.path.isdir(sokvag):
+        for root, dirs, files in os.walk(sokvag):
+            for f in files:
+                fp = os.path.join(root, f)
+                try:
+                    os.chmod(fp, 0o644)
+                except OSError:
+                    pass
+        shutil.rmtree(sokvag)
+    else:
+        try:
+            os.chmod(sokvag, 0o644)
+        except OSError:
+            pass
+        os.unlink(sokvag)
+    from .db import logg
+    with conn:
+        logg(conn, "ANVANDARE", "DELETE", "backup", None, kanal="export",
+             aktor_id=str(aktor_id), efter=json.dumps({"namn": namn}))
 
 # Schemat
 SE = ZoneInfo("Europe/Stockholm")
@@ -1127,4 +1165,11 @@ def oversikt_json(conn, nu=None):
         "sida": "/sakerhetskopia",
         "hjalp": "/hjalp/handbok/sakerhetskopia",
     }
+    # Förslag från AI-agenten som väntar på registratorns godkännande (godkänns bara på sidan).
+    try:
+        from . import godkannande
+        ut["forslag_fran_ai"] = [{"id": g["id"], "beskrivning": g["beskrivning"], "skal": g["skal"],
+                                  "skapad_at": g["skapad_at"]} for g in godkannande.vantande(conn)]
+    except Exception:  # tabellen saknas i mycket gamla databaser
+        ut["forslag_fran_ai"] = []
     return _rengor(ut)

@@ -129,6 +129,8 @@ Webbservern har ett eget schema. Det tar kopian varje natt (standard kl. 02.00) 
 - Provläsningen läser tillbaka kopian till en tillfällig plats, kontrollerar loggkedjan och varje fil, och tar sedan bort den tillfälliga platsen. Resultatet loggas.
 - Sidan varnar om kopian är äldre än ett dygn, om en provläsning misslyckades, om kopiorna ligger på samma disk som diariet, om schemat inte körs, eller om det är mer än ett halvår sedan den senaste provläsningen.
 
+**Förslag från AI.** AI-agenten kan ta kopior, provläsa, exportera och göra arkivpaket själv. Allt som ändrar något (inställningar, nycklar, borttagning, rensning, återställning) blir ett förslag överst på sidan Säkerhetskopia, och du får en notis. Läs AI:ns skäl och klicka Godkänn eller Avslå. Inget görs innan du har godkänt, och ett förslag går ut efter ett dygn.
+
 För IT: allt går också med kommandot `diarium-sakerhetskopia` (se README). Ska webbservern inte köra schemat (`DIARIUM_SCHEMA=0`, till exempel med flera servrar), finns en systemd-timer i `deploy/systemd/`.
 
 ### Molntjänsten

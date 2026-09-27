@@ -1705,6 +1705,7 @@ def register_ui_routes(app):
         conn = get_db()
         try:
             from . import backup
+            from .godkannande import vantande, lista
             o = backup.oversikt(conn)
             kopior = backup.kopior(conn)
             exporter = backup.exporter(conn)
@@ -1715,6 +1716,8 @@ def register_ui_routes(app):
                 jobb_id = int(request.query_params.get("jobb", ""))
             except (ValueError, TypeError):
                 pass
+            godk_vantande = vantande(conn)
+            godk_senaste = [g for g in lista(conn, 5) if g["status"] != "VANTAR"]
             html = render_template("sakerhetskopia.html", {
                 "active": "installningar",
                 "user": user,
@@ -1726,6 +1729,8 @@ def register_ui_routes(app):
                 "jobb_id": jobb_id,
                 # Jobbet man just startade (också om det redan är klart), annars det som pågår.
                 "visa_jobb": (backup.jobb(conn, jobb_id) if jobb_id else None) or o["aktivt_jobb"],
+                "godk_vantande": godk_vantande,
+                "godk_senaste": godk_senaste,
             })
             return Response(html, media_type="text/html")
         finally:

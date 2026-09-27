@@ -5,6 +5,41 @@
 
 <p>Här ser du om diariet är säkerhetskopierat, och här sköter du kopiorna. Klicka på en rubrik för att öppna den.</p>
 
+{% if godk_vantande or godk_senaste %}
+<details class="installning backup-del" id="del-godkannanden"{% if godk_vantande %} open{% endif %}>
+<summary><h2>Förslag från AI</h2><span class="del-status">{% if godk_vantande %}<span class="badge badge-varning">{{ godk_vantande | length }} väntar på ditt godkännande</span>{% else %}<span class="badge">Inga förslag</span>{% endif %}</span></summary>
+<section class="backup-inre" id="godkannanden">
+{% for g in godk_vantande %}
+<div class="godkannande">
+<p><strong>{{ g.beskrivning }}</strong></p>
+<p>AI:ns skäl: {{ g.skal }}</p>
+<p>Föreslaget {{ g.skapad_at | datum }}</p>
+<p>Inget görs förrän du godkänner.</p>
+<form hx-post="/api/sakerhetskopia/godkannande/{{ g.id }}/godkann" hx-disabled-elt="button">
+{% if g.typ == "ATERSTALL" %}
+<label>Skriv ÅTERSTÄLL för att bekräfta</label>
+<input name="bekraftelse" required autocomplete="off">
+{% endif %}
+<button type="submit">Godkänn</button>
+</form>
+<form hx-post="/api/sakerhetskopia/godkannande/{{ g.id }}/avsla" hx-disabled-elt="button">
+<label>Varför inte? (valfritt)</label>
+<input name="orsak" autocomplete="off">
+<button type="submit" class="sekundar">Avslå</button>
+</form>
+</div>
+{% endfor %}
+{% if godk_senaste %}
+<h3>Senast beslutade</h3>
+<ul>
+{% for g in godk_senaste %}
+<li>{{ g.beskrivning }} – {% if g.status == "UTFORD" or g.status == "GODKAND" %}Godkänd{% elif g.status == "AVSLAGEN" %}Avslagen{% elif g.status == "UTGANGEN" %}Gick ut{% else %}Fel{% endif %}, {{ g.beslutad_at | datum }}</li>
+{% endfor %}
+</ul>
+{% endif %}
+</section>
+</details>
+{% endif %}
 <details class="installning backup-del" id="del-laget">
 <summary><h2>Läget just nu</h2><span class="del-status">{% if not o.installningar.backup_mapp.varde %}<span class="badge badge-varning">Kom igång</span>{% elif not o.varningar %}<span class="badge badge-ok">Allt är i ordning</span>{% else %}<span class="badge badge-varning">{{ o.varningar | length }} {{ "sak" if o.varningar | length == 1 else "saker" }} att åtgärda</span>{% endif %}</span></summary>
 <section class="backup-inre" id="laget">

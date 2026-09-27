@@ -59,7 +59,19 @@ AI-handläggaren kan:
 - ta en kopia, provläsa, göra en export eller ett arkivpaket, testa molntjänsten och ta bort gamla kopior
 - ändra en inställning, till exempel klockslaget eller hur många dagar kopiorna sparas
 
-Allt som gör något får frågan **Ja eller Nej** i chatten. Inget händer förrän du klickar Ja. AI:n kan inte återställa diariet och inte lägga till nycklar. Det gör du på sidan.
+Allt som gör något får frågan **Ja eller Nej** i chatten. Inget händer förrän du klickar Ja. I chatten kan AI:n inte återställa diariet och inte lägga till nycklar. Det gör du på sidan.
+
+## Förslag från AI-agenten
+AI-agenten, som arbetar i bakgrunden, kan också sköta säkerhetskopian. Den kan läsa läget och ta en kopia, provläsa, göra en export eller ett arkivpaket och testa molntjänsten direkt. Allt som **ändrar** något blir i stället ett **förslag** som du måste godkänna:
+- ändra en inställning, till exempel mappen, klockslaget eller molntjänsten
+- lägga till en publik nyckel
+- ta bort en export eller ett arkivpaket
+- ta bort gamla kopior utanför schemat
+- återställa diariet från en kopia
+
+Förslagen visas överst på sidan Säkerhetskopia, under **Förslag från AI**, och du får en notis. Där står vad som händer om du godkänner och AI:ns skäl. Klicka **Godkänn** eller **Avslå**. Inget görs förrän du har godkänt, och ändringen görs då i ditt namn. En återställning kräver dessutom att du skriver ÅTERSTÄLL. Ett förslag som ingen har tagit ställning till inom ett dygn går ut. Förslag godkänns bara på sidan, aldrig i chatten.
+
+Varför så? En handling som kommer in kan innehålla text som försöker styra AI:n. Därför gör AI:n aldrig en ändring själv.
 
 ## Vanliga frågor
 **Det står att ingen kopia har tagits det senaste dygnet.** Klicka "Ta en kopia nu". Står det samtidigt att schemat inte körs, har webbservern inte startat sitt schema: be IT starta om den, eller läs i hjälpen för IT (deploy/systemd/README.md).

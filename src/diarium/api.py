@@ -488,34 +488,62 @@ async def sakerhetskopia_ta_bort_post(request: Request):
     conn = get_db()
     try:
         from . import backup
-        exporter = backup.exporter(conn)
-        exp = next((e for e in exporter if e["namn"] == namn), None)
-        if exp is None:
-            raise HTTPException(404, "Exporten finns inte.")
-        sokvag = exp["sokvag"]
-        # Make files writable before removing
-        if os.path.isdir(sokvag):
-            for root, dirs, files in os.walk(sokvag):
-                for f in files:
-                    fp = os.path.join(root, f)
-                    try:
-                        os.chmod(fp, 0o644)
-                    except OSError:
-                        pass
-            shutil.rmtree(sokvag)
-        else:
-            try:
-                os.chmod(sokvag, 0o644)
-            except OSError:
-                pass
-            os.unlink(sokvag)
-        with conn:
-            from .db import logg
-            logg(conn, "ANVANDARE", "DELETE", "backup", None, kanal="export",
-                 aktor_id=str(user["id"]), efter=json.dumps({"namn": namn}))
+        try:
+            backup.ta_bort_paket(conn, namn, user["id"])
+        except ValueError:
+            raise HTTPException(404, "Paketet finns inte.")
         return Response(status_code=204, headers={"HX-Redirect": "/sakerhetskopia#exporter"})
     finally:
         conn.close()
+
+
+@app.post("/api/sakerhetskopia/godkannande/{gid}/godkann")
+async def sakerhetskopia_godkannande_godkann(request: Request, gid: int):
+    """Registratorn godkänner ett AI-förslag."""
+    user = require_role(request, "ADMIN")
+    form = dict(await request.form())
+    via = str(form.get("via", "")).strip()
+    if via == "chatten":
+        raise HTTPException(400, "Förslag från AI godkänns på sidan Säkerhetskopia, inte i chatten.")
+    bekraftelse = str(form.get("bekraftelse", "")).strip()
+    db_path = os.environ.get("DIARIUM_DB", "data/diarium.db")
+    if not os.path.isabs(db_path):
+        db_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), db_path)
+    store = os.environ.get("DIARIUM_STORE", "data/objects")
+    try:
+        from .godkannande import godkann
+        godkann(db_path, store, gid, user, bekraftelse)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    if request.headers.get("HX-Request"):
+        return Response(status_code=204, headers={"HX-Redirect": "/sakerhetskopia#godkannanden"})
+    return {"ok": True}
+
+
+@app.post("/api/sakerhetskopia/godkannande/{gid}/avsla")
+async def sakerhetskopia_godkannande_avsla(request: Request, gid: int):
+    """Registratorn avslår ett AI-förslag."""
+    user = require_role(request, "ADMIN")
+    form = dict(await request.form())
+    via = str(form.get("via", "")).strip()
+    if via == "chatten":
+        raise HTTPException(400, "Förslag från AI godkänns på sidan Säkerhetskopia, inte i chatten.")
+    orsak = str(form.get("orsak", "")).strip()
+    db_path = os.environ.get("DIARIUM_DB", "data/diarium.db")
+    if not os.path.isabs(db_path):
+        db_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), db_path)
+    conn = get_db()
+    try:
+        from .godkannande import avsla
+        avsla(conn, gid, user, orsak)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    finally:
+        conn.close()
+    if request.headers.get("HX-Request"):
+        return Response(status_code=204, headers={"HX-Redirect": "/sakerhetskopia#godkannanden"})
+    return {"ok": True}
+
 
 @app.get("/api/idag")
 async def idag(request: Request):

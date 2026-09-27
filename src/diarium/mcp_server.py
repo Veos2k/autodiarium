@@ -716,15 +716,19 @@ def tool_sakerhetskopia_status() -> dict:
 
 @mcp.tool(name="sakerhetskopia_starta")
 def tool_sakerhetskopia_starta(typ: str, ar: int | None = None, krypterad: bool = True) -> dict:
-    """Starta ett jobb: kopia, provläsning, export, arkivpaket, rensning eller molntest."""
+    """Starta ett jobb: kopia, provläsning, export, arkivpaket eller molntest. Rensning och återställning kräver godkännande från en människa (se sakerhetskopia_aterstall)."""
     _check_rate()
-    tillatna = {"KOPIA", "PROVLAS", "EXPORT", "EARKIV", "RENSA", "TESTA_MOLN"}
-    if typ not in tillatna:
-        raise ValueError("Det jobbet får AI:n inte starta. Återställning och inställningar sköts på sidan Säkerhetskopia.")
+    tillatna = {"KOPIA", "PROVLAS", "EXPORT", "EARKIV", "TESTA_MOLN"}
+    if typ not in tillatna and typ != "RENSA":
+        raise ValueError("Det jobbet får AI:n inte starta. Återställning har ett eget verktyg: sakerhetskopia_aterstall.")
     conn = connect(_get_db_path())
     try:
         args = {"typ": typ, "krypterad": krypterad, "ar": ar}
         _audit(conn, "sakerhetskopia_starta", args, "AI")
+        if typ == "RENSA":
+            # Rensning kräver godkännande.
+            from .godkannande import begar
+            return begar(conn, "RENSA", {}, "Rensning enligt schemat för hur länge kopiorna sparas.")
         jobargs = {}
         if typ == "EXPORT":
             jobargs = {"krypterad": krypterad}
@@ -757,6 +761,115 @@ def tool_sakerhetskopia_jobb(id: int) -> dict:
         return job
     finally:
         conn.close()
+@mcp.tool(name="sakerhetskopia_lista")
+def tool_sakerhetskopia_lista() -> dict:
+    """Lista kopior, exporter, nycklar och inställningar. Använd för att välja vilken kopia som ska återställas eller vilket paket som ska bort."""
+    _check_rate()
+    conn = connect(_get_db_path())
+    try:
+        _audit(conn, "sakerhetskopia_lista", {}, "AI")
+        installningar = backup.installningar(conn)
+        installningar_ut = {}
+        for k, v in installningar.items():
+            installningar_ut[k] = {"varde": v["varde"], "kalla": v["kalla"], "etikett": backup.NYCKLAR[k][2]}
+        kopior = backup.kopior(conn)
+        kopior_ut = []
+        for k in kopior:
+            kopior_ut.append({"namn": k["namn"], "typ": k["typ"], "tid": k["tid"], "storlek": k["storlek"], "ok": k["ok"]})
+        exporter_ut = []
+        for e in backup.exporter(conn):
+            exporter_ut.append({"namn": e["namn"], "typ": e["typ"], "tid": e["tid"], "storlek": e["storlek"]})
+        return {
+            "kopior": kopior_ut,
+            "exporter": exporter_ut,
+            "nycklar": backup.gpg_nycklar(),
+            "molnmal": backup.rclone_mal(),
+            "installningar": installningar_ut
+        }
+    finally:
+        conn.close()
+
+
+@mcp.tool(name="sakerhetskopia_andra_installning")
+def tool_sakerhetskopia_andra_installning(nyckel: str, varde: str, skal: str) -> dict:
+    """Föreslå en ändring av en inställning. Ändringen görs först när registratorn godkänner den på sidan Säkerhetskopia. skal: varför ändringen behövs, så att registratorn kan pröva förslaget."""
+    _check_rate()
+    conn = connect(_get_db_path())
+    try:
+        args = {"nyckel": nyckel, "varde": varde, "skal": skal}
+        _audit(conn, "sakerhetskopia_andra_installning", args, "AI")
+        from .godkannande import begar
+        return begar(conn, "INSTALLNING", {"nyckel": nyckel, "varde": varde}, skal)
+    finally:
+        conn.close()
+
+
+@mcp.tool(name="sakerhetskopia_lagg_till_nyckel")
+def tool_sakerhetskopia_lagg_till_nyckel(text: str, skal: str) -> dict:
+    """Föreslå att en ny publik GPG-nyckel läggs till på servern. Nyckeln läggs till först när registratorn godkänner den på sidan Säkerhetskopia. skal: varför nyckeln behövs."""
+    _check_rate()
+    conn = connect(_get_db_path())
+    try:
+        args = {"text": text, "skal": skal}
+        _audit(conn, "sakerhetskopia_lagg_till_nyckel", {"skal": skal}, "AI")
+        from .godkannande import begar
+        return begar(conn, "NYCKEL", {"text": text}, skal)
+    finally:
+        conn.close()
+
+
+@mcp.tool(name="sakerhetskopia_aterstall")
+def tool_sakerhetskopia_aterstall(kopia: str, skal: str) -> dict:
+    """Föreslå att diariet återställs från en säkerhetskopia. Återställningen görs först när registratorn godkänner den på sidan Säkerhetskopia och skriver ÅTERSTÄLL. skal: varför återställning behövs."""
+    _check_rate()
+    conn = connect(_get_db_path())
+    try:
+        args = {"kopia": kopia, "skal": skal}
+        _audit(conn, "sakerhetskopia_aterstall", args, "AI")
+        from .godkannande import begar
+        return begar(conn, "ATERSTALL", {"kopia": kopia}, skal)
+    finally:
+        conn.close()
+
+
+@mcp.tool(name="sakerhetskopia_ta_bort_paket")
+def tool_sakerhetskopia_ta_bort_paket(namn: str, skal: str) -> dict:
+    """Föreslå att en export eller ett arkivpaket tas bort. Paketet tas bort först när registratorn godkänner det på sidan Säkerhetskopia. skal: varför paketet ska bort."""
+    _check_rate()
+    conn = connect(_get_db_path())
+    try:
+        args = {"namn": namn, "skal": skal}
+        _audit(conn, "sakerhetskopia_ta_bort_paket", args, "AI")
+        from .godkannande import begar
+        return begar(conn, "TA_BORT", {"namn": namn}, skal)
+    finally:
+        conn.close()
+
+
+@mcp.tool(name="sakerhetskopia_godkannande")
+def tool_sakerhetskopia_godkannande(id: int) -> dict:
+    """Hämta status för ett godkännande (VANTAR, UTFORD, AVSLAGEN, FEL)."""
+    _check_rate()
+    conn = connect(_get_db_path())
+    try:
+        _audit(conn, "sakerhetskopia_godkannande", {"id": id}, "AI")
+        from .godkannande import hamta
+        g = hamta(conn, id)
+        if g is None:
+            raise ValueError("Förslaget finns inte.")
+        # Ta bort nyckelmaterial ur svaret.
+        if g["args"] and "text" in g["args"]:
+            g["args"] = {k: v for k, v in g["args"].items() if k != "text"}
+        # Lägg till jobbstatus om det finns.
+        if g["resultat"] and "jobb_id" in g["resultat"]:
+            j = backup.jobb(conn, g["resultat"]["jobb_id"])
+            g["jobb"] = {"status": j["status"], "steg": j.get("steg")} if j else None
+        return g
+    finally:
+        conn.close()
+
+
+
 
 
 @mcp.tool(name="wiki_sok")

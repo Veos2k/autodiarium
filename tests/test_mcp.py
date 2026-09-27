@@ -266,6 +266,9 @@ def test_mcp_tool_names():
         "ocr_vantande", "ocr_spara",
         # Säkerhetskopian (2026-09-27): läsa läget och starta jobb, aldrig inställningar eller återställning.
         "sakerhetskopia_status", "sakerhetskopia_starta", "sakerhetskopia_jobb",
+        # Ändringar blir en begäran som en människa godkänner (2026-09-27).
+        "sakerhetskopia_lista", "sakerhetskopia_andra_installning", "sakerhetskopia_lagg_till_nyckel",
+        "sakerhetskopia_aterstall", "sakerhetskopia_ta_bort_paket", "sakerhetskopia_godkannande",
     }
     assert tool_names == expected
 

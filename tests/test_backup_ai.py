@@ -3,9 +3,10 @@ Beslut av användaren 2026-09-27: hjälpsidor och information för "Fråga AI", 
 
 - Chatten (registratorn): läser läget, startar jobb och ändrar inställningar. Allt som gör något får frågan Ja/Nej,
   och Ja skickas till samma funktion som knappen på sidan. Återställning görs bara på sidan.
-- MCP (AI-agenten): läser läget och startar kopia, provläsning, export, arkivpaket, rensning och molntest.
-  Agenten får inte ändra inställningar (till exempel vart kopiorna skickas) och inte återställa: en handling som kommer
-  in kan innehålla text som försöker styra AI:n, och då ska den inte kunna skicka diariet någon annanstans."""
+- MCP (AI-agenten): läser läget och startar kopia, provläsning, export, arkivpaket och molntest direkt. Ändringar
+  (inställningar, nycklar, borttagning, rensning) och återställning blir en begäran som registratorn godkänner först
+  (beslut av användaren 2026-09-27, se test_godkannande.py). En handling som kommer in kan innehålla text som försöker
+  styra AI:n; därför gör AI:n aldrig en ändring själv."""
 import json
 import os
 import shutil
@@ -62,11 +63,12 @@ def _mapp(db, tmp_path):
 
 # --- MCP -----------------------------------------------------------------------------------------
 
-def test_mcp_har_verktygen_men_inga_farliga(env):
+def test_mcp_har_verktygen(env):
+    """Sedan 2026-09-27 finns allt i MCP. Ändringar och återställning blir en begäran som en människa godkänner
+    (se test_godkannande.py)."""
     from diarium.mcp_server import mcp
     namn = {t.name for t in asyncio.run(mcp.list_tools())}
     assert {"sakerhetskopia_status", "sakerhetskopia_starta", "sakerhetskopia_jobb"} <= namn
-    assert not [n for n in namn if "installning" in n or "aterstall" in n or "nyckel" in n]
 
 
 def test_mcp_status_och_jobb(env, tmp_path, monkeypatch):
@@ -83,7 +85,7 @@ def test_mcp_status_och_jobb(env, tmp_path, monkeypatch):
     assert rader(db, "SELECT COUNT(*) FROM audit_logg WHERE kanal = 'mcp:sakerhetskopia_starta' AND aktor_typ = 'AI'") == 1
     j = mcp_server.tool_sakerhetskopia_jobb(res["jobb_id"])
     assert j["status"] == "KLAR" and j["resultat"]["kopia"].startswith("diarium-")
-    for farligt in ("ATERSTALL", "RADERA"):
+    for farligt in ("ATERSTALL", "RADERA"):  # återställning har ett eget verktyg med godkännande
         with pytest.raises(ValueError):
             mcp_server.tool_sakerhetskopia_starta(farligt)
 
