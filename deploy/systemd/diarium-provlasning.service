@@ -1,0 +1,10 @@
+[Unit]
+Description=Diarium: veckovis provläsning av den senaste kopian
+After=diarium-sakerhetskopia.service
+
+[Service]
+Type=oneshot
+User=diarium
+Group=diarium
+EnvironmentFile=/etc/diarium/diarium.env
+ExecStart=/opt/diarium/.venv/bin/diarium-sakerhetskopia --provlas-senaste /srv/diarium-kopior

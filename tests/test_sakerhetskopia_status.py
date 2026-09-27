@@ -1,0 +1,168 @@
+"""Gate (senior): nattlig säkerhetskopia med systemd-timer, provläsning och status under Inställningar.
+Beslut av användaren 2026-09-27 (fråga 3: ja). GDPR art. 32.1 c och d: återställning ska gå, och den ska testas regelbundet.
+Det ska synas att kopian tas och att den har lästs tillbaka."""
+import configparser
+import json
+import os
+import shutil
+import sqlite3
+import time
+from datetime import datetime, timedelta, timezone
+
+import pytest
+from bs4 import BeautifulSoup
+
+from test_ui_flows import env, logga_in, rader  # noqa: F401
+
+ROT = os.path.join(os.path.dirname(__file__), "..")
+
+
+def _logg(db, kanal):
+    c = sqlite3.connect(db)
+    r = c.execute("SELECT atgard, efter FROM audit_logg WHERE kanal = ? ORDER BY id DESC LIMIT 1", (kanal,)).fetchone()
+    c.close()
+    return r and (r[0], json.loads(r[1]) if r[1] else None)
+
+
+def test_provlasning_av_kopia_loggas(env, tmp_path):
+    _, db = env
+    from diarium.sakerhetskopia import ta_kopia, provlas
+    mapp, _ = ta_kopia(db, os.environ["DIARIUM_STORE"], str(tmp_path / "kopior"))
+    res = provlas(mapp, db)
+    assert res["ok"] is True and res["kedja_ok"] is True
+    assert res["antal_handlingar"] == rader(db, "SELECT COUNT(*) FROM handling")
+    assert res["antal_filer"] == rader(db, "SELECT COUNT(DISTINCT sha256) FROM fil")
+    atgard, efter = _logg(db, "provlasning")
+    assert atgard == "KONTROLL" and efter["ok"] is True and efter["kalla"] == os.path.basename(mapp)
+
+
+@pytest.mark.skipif(not shutil.which("gpg"), reason="gpg saknas")
+def test_provlasning_av_krypterad_blob(env, tmp_path):
+    _, db = env
+    from test_sakerhetskopia import _losen
+    _losen(tmp_path)
+    from diarium.sakerhetskopia import ta_kopia, gor_blob, provlas
+    mapp, _ = ta_kopia(db, os.environ["DIARIUM_STORE"], str(tmp_path / "kopior"))
+    assert provlas(gor_blob(mapp), db)["ok"] is True
+
+
+def test_trasig_kopia_ger_misslyckad_provlasning(env, tmp_path):
+    _, db = env
+    from diarium.sakerhetskopia import ta_kopia, provlas, main
+    mapp, _ = ta_kopia(db, os.environ["DIARIUM_STORE"], str(tmp_path / "kopior"))
+    fil = next(os.path.join(r, n) for r, _, f in os.walk(os.path.join(mapp, "filer")) for n in f)
+    os.chmod(fil, 0o600)
+    open(fil, "wb").write(b"trasig")
+    res = provlas(mapp, db)
+    assert res["ok"] is False and res["fel"]
+    assert _logg(db, "provlasning")[1]["ok"] is False
+    assert main(["--provlas", mapp]) == 1
+
+
+def test_provlasning_av_senaste_kopian(env, tmp_path):
+    _, db = env
+    from diarium.sakerhetskopia import ta_kopia, main
+    mal = tmp_path / "kopior"
+    ta_kopia(db, os.environ["DIARIUM_STORE"], str(mal))
+    time.sleep(1.1)
+    ny, _ = ta_kopia(db, os.environ["DIARIUM_STORE"], str(mal))
+    (mal / "annat").mkdir()
+    assert main(["--provlas-senaste", str(mal)]) == 0
+    assert _logg(db, "provlasning")[1]["kalla"] == os.path.basename(ny)
+    assert main(["--provlas-senaste", str(tmp_path / "tom")]) == 1
+
+
+def test_uppladdning_och_rensning_loggas(env, tmp_path, monkeypatch):
+    _, db = env
+    from test_sakerhetskopia import _losen
+    import diarium.sakerhetskopia as sk
+    if not shutil.which("gpg"):
+        pytest.skip("gpg saknas")
+    _losen(tmp_path)
+    monkeypatch.setattr(sk, "_kor", lambda argv, **kw: None if argv[0] == "rclone" else sk.subprocess.run(argv, check=True, capture_output=True))
+    monkeypatch.setenv("DIARIUM_BACKUP_FJARR", "gdrive:diarium")
+    mal = tmp_path / "kopior"
+    mal.mkdir()
+    (mal / "diarium-2020-01-01T020000").mkdir()
+    assert sk.main([str(mal), "--ladda-upp", "--rensa"]) == 0
+    atgard, efter = _logg(db, "uppladdning")
+    assert atgard == "EXPORT" and efter["fjarr"] == "gdrive:diarium" and efter["blob"].endswith(".gpg")
+    atgard, efter = _logg(db, "rensning")
+    assert "diarium-2020-01-01T020000" in efter["borttagna"]
+
+
+def test_status(env, tmp_path):
+    _, db = env
+    from diarium.sakerhetskopia import status, ta_kopia, provlas
+    c = sqlite3.connect(db)
+    c.row_factory = sqlite3.Row
+    s = status(c)
+    assert s["kopia"] is None and s["provlasning"] is None and s["varningar"]
+    c.close()
+    mapp, _ = ta_kopia(db, os.environ["DIARIUM_STORE"], str(tmp_path / "kopior"))
+    provlas(mapp, db)
+    c = sqlite3.connect(db)
+    c.row_factory = sqlite3.Row
+    s = status(c)
+    assert s["kopia"]["ok"] is True and s["provlasning"]["ok"] is True
+    assert s["varningar"] == [] or all("uppladd" in v.lower() for v in s["varningar"])
+    # Två dygn senare är kopian för gammal.
+    s = status(c, nu=datetime.now(timezone.utc) + timedelta(days=2))
+    assert any("dygn" in v for v in s["varningar"])
+    # Ett halvår senare behövs en ny provläsning.
+    s = status(c, nu=datetime.now(timezone.utc) + timedelta(days=200))
+    assert any("provläs" in v.lower() for v in s["varningar"])
+    c.close()
+
+
+def test_status_under_installningar(env, tmp_path):
+    client, db = env
+    logga_in(client, "ADMIN")
+    sida = BeautifulSoup(client.get("/installningar").text, "html.parser")
+    kort = sida.find(id="sakerhetskopia")
+    assert kort is not None and "Ingen säkerhetskopia" in kort.get_text()
+    from diarium.sakerhetskopia import ta_kopia, provlas
+    mapp, _ = ta_kopia(db, os.environ["DIARIUM_STORE"], str(tmp_path / "kopior"))
+    provlas(mapp, db)
+    kort = BeautifulSoup(client.get("/installningar").text, "html.parser").find(id="sakerhetskopia")
+    text = kort.get_text()
+    assert "Senaste säkerhetskopia" in text and "Senaste provläsning" in text and "Ingen säkerhetskopia" not in text
+
+
+def test_manuell_provlasning_kan_registreras(env):
+    """Blobben kan bara läsas upp på en dator med den hemliga nyckeln. Då registrerar administratören provläsningen här."""
+    client, db = env
+    logga_in(client, "ADMIN")
+    r = client.post("/api/installningar/provlasning", data={"notering": "Läste tillbaka blobben från 1 mars på testdatorn"},
+                    headers={"X-CSRF": client.cookies.get("csrf")}, follow_redirects=False)
+    assert r.status_code in (200, 204, 303), r.text
+    atgard, efter = _logg(db, "provlasning")
+    assert efter["manuell"] is True and efter["ok"] is True and "1 mars" in efter["notering"]
+    logga_in(client, "REVISOR")
+    r = client.post("/api/installningar/provlasning", data={"notering": "x"},
+                    headers={"X-CSRF": client.cookies.get("csrf")}, follow_redirects=False)
+    assert r.status_code == 403
+
+
+def _unit(namn):
+    p = os.path.join(ROT, "deploy", "systemd", namn)
+    assert os.path.exists(p), p
+    cp = configparser.ConfigParser(strict=False, interpolation=None)
+    cp.optionxform = str
+    cp.read(p, encoding="utf-8")
+    return cp
+
+
+def test_systemd_filer():
+    s = _unit("diarium-sakerhetskopia.service")
+    assert s["Service"]["Type"] == "oneshot"
+    assert "EnvironmentFile" in s["Service"]
+    ex = s["Service"]["ExecStart"]
+    assert "diarium-sakerhetskopia" in ex and "--ladda-upp" in ex and "--rensa" in ex
+    t = _unit("diarium-sakerhetskopia.timer")
+    assert t["Timer"]["OnCalendar"] and t["Timer"]["Persistent"] == "true"
+    assert t["Install"]["WantedBy"] == "timers.target"
+    p = _unit("diarium-provlasning.service")
+    assert "--provlas-senaste" in p["Service"]["ExecStart"]
+    t = _unit("diarium-provlasning.timer")
+    assert t["Timer"]["OnCalendar"] and t["Timer"]["Persistent"] == "true"

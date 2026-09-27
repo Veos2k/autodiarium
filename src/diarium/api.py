@@ -307,6 +307,27 @@ async def installningar_uppgifter_post(request: Request):
         conn.close()
 
 
+@app.post("/api/installningar/provlasning")
+async def installningar_provlasning_post(request: Request):
+    """Administratören registrerar en provläsning som gjorts för hand (utanför servern)."""
+    user = require_role(request, "ADMIN")
+    form = dict(await request.form())
+    notering = str(form.get("notering", "")).strip()[:500]
+    if not notering:
+        raise HTTPException(400, "Skriv vad du läste tillbaka.")
+    conn = get_db()
+    try:
+        with conn:
+            from .db import logg
+            logg(conn, "ANVANDARE", "KONTROLL", "backup", None, kanal="provlasning",
+                 aktor_id=str(user["id"]),
+                 efter=json.dumps({"ok": True, "manuell": True, "notering": notering, "kalla": None},
+                                   ensure_ascii=False))
+    finally:
+        conn.close()
+    return Response(status_code=204, headers={"HX-Redirect": "/installningar"})
+
+
 def check_step_up(request, user):
     """Step-up via headern X-Step-Up (API-klienter)."""
     h = request.headers.get("x-step-up", "")

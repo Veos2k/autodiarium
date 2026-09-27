@@ -82,18 +82,23 @@ def kontrollera(mapp):
     return {"ok": not fel, "antal_filer": len(filer), "fel": fel[:50], "antal_fel": len(fel)}
 
 
-def _logga(db_path, vad, uppgifter):
+def _logga_atgard(db_path, atgard, kanal, uppgifter):
     """Skriv en rad i diariets logg. Går det inte ska kopian ändå bli av."""
     try:
         from .db import logg
         c = sqlite3.connect(db_path)
         c.row_factory = sqlite3.Row
         with c:
-            logg(c, "SYSTEM", "EXPORT", "backup", None, kanal=vad,
+            logg(c, "SYSTEM", atgard, "backup", None, kanal=kanal,
                  efter=json.dumps(uppgifter, ensure_ascii=False))
         c.close()
     except Exception as e:  # loggen får inte stoppa säkerhetskopian
-        print(f"varning: kunde inte logga {vad}: {e}", file=sys.stderr)
+        print(f"varning: kunde inte logga {kanal}: {e}", file=sys.stderr)
+
+
+def _logga(db_path, vad, uppgifter):
+    """Skriv en rad i diariets logg. Går det inte ska kopian ändå bli av."""
+    _logga_atgard(db_path, "EXPORT", vad, uppgifter)
 
 
 def ta_kopia(db_path, store, mal):
@@ -221,6 +226,154 @@ def rensa(mal, dagar=None, fjarr=None):
     return bort
 
 
+def senaste_kopia(mal):
+    """Den senaste kopian i `mal`, mapp eller blob. Mapp föredras framför blob vid samma tid."""
+    if not os.path.exists(mal):
+        return None
+    kandidater = []
+    for namn in os.listdir(mal):
+        if not namn.startswith("diarium-"):
+            continue
+        stam = namn.split(".")[0]
+        tid_str = stam[len("diarium-"):]
+        try:
+            tid = datetime.strptime(tid_str, "%Y-%m-%dT%H%M%S").replace(tzinfo=timezone.utc)
+        except ValueError:
+            continue
+        kandidater.append((tid, namn))
+    if not kandidater:
+        return None
+    kandidater.sort(reverse=True)
+    # Om mapp och blob har samma tid, föredra mappen (servern har oftast bara den publika nyckeln)
+    for tid, namn in kandidater:
+        p = os.path.join(mal, namn)
+        if os.path.isdir(p):
+            return p
+        # Annars returnera den första (nyaste) vi hittar
+        return p
+    return None
+
+
+def provlas(kalla, db_path):
+    """Kontrollera en kopia eller blob: läs den tillbaka till en temporär plats och verifiera."""
+    from .db import verifiera_kedja
+    from .store import Store
+    uppgifter = {"kalla": os.path.basename(kalla.rstrip("/")), "ok": False, "kedja_ok": False,
+                 "antal_handlingar": 0, "antal_filer": 0, "fel": [], "manuell": False}
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            aterlas(kalla, os.path.join(tmp, "diarium.db"), os.path.join(tmp, "objects"))
+            conn = sqlite3.connect(os.path.join(tmp, "diarium.db"))
+            conn.row_factory = sqlite3.Row
+            kedja_ok, brott = verifiera_kedja(conn)
+            uppgifter["kedja_ok"] = kedja_ok
+            uppgifter["antal_handlingar"] = conn.execute("SELECT COUNT(*) FROM handling").fetchone()[0]
+            # Räkna filer som finns i kopian och läses tillbaka med rätt sha256
+            shas = [r[0] for r in conn.execute("SELECT DISTINCT sha256 FROM fil")]
+            # Gallrade handlingars filer är borttagna ur förrådet, så de saknas med rätta i kopian.
+            gallrade = {r[0] for r in conn.execute("SELECT id FROM handling WHERE gallrad_at IS NOT NULL")}
+            store = Store(os.path.join(tmp, "objects"))
+            antal_filer = 0
+            for sha in shas:
+                # Skippa filer som bara hör till gallrade handlingar
+                rows = conn.execute("SELECT handling_id FROM fil WHERE sha256 = ?", (sha,)).fetchall()
+                if rows and all(r[0] in gallrade for r in rows):
+                    continue
+                p = os.path.join(tmp, "objects", sha[:2], sha)
+                if not os.path.exists(p):
+                    uppgifter["fel"].append(f"fil saknas: {sha}")
+                    continue
+                try:
+                    store.read(sha)
+                    antal_filer += 1
+                except ValueError:
+                    uppgifter["fel"].append(f"fil har ändrats: {sha}")
+            uppgifter["antal_filer"] = antal_filer
+            uppgifter["ok"] = not uppgifter["fel"] and kedja_ok
+            conn.close()
+    except (OSError, ValueError) as e:
+        uppgifter["fel"].append(str(e))
+    uppgifter["fel"] = uppgifter["fel"][:5]
+    _logga_atgard(db_path, "KONTROLL", "provlasning", uppgifter)
+    return {"ok": uppgifter["ok"], "kedja_ok": uppgifter["kedja_ok"],
+            "antal_handlingar": uppgifter["antal_handlingar"],
+            "antal_filer": uppgifter["antal_filer"],
+            "fel": uppgifter["fel"], "kalla": os.path.basename(kalla.rstrip("/"))}
+
+
+def status(conn, nu=None):
+    """Status för inställningssidan: senaste kopian, uppladdning, provläsning och varningar."""
+    nu = nu or datetime.now(timezone.utc)
+    kopia = None
+    uppladdning = None
+    provlasning = None
+    varningar = []
+
+    # Senaste kopian
+    rad = conn.execute("SELECT ts, efter FROM audit_logg WHERE kanal = 'sakerhetskopia' ORDER BY id DESC LIMIT 1").fetchone()
+    if rad:
+        try:
+            efter = json.loads(rad[1]) if rad[1] else {}
+        except (TypeError, ValueError):
+            efter = {}
+        kopia = {"ts": rad[0], "ok": efter.get("ok", False), "antal_filer": efter.get("antal_filer")}
+    else:
+        varningar.append("Ingen säkerhetskopia har tagits.")
+
+    # Senaste uppladdningen
+    rad = conn.execute("SELECT ts, efter FROM audit_logg WHERE kanal = 'uppladdning' ORDER BY id DESC LIMIT 1").fetchone()
+    if rad:
+        try:
+            efter = json.loads(rad[1]) if rad[1] else {}
+        except (TypeError, ValueError):
+            efter = {}
+        uppladdning = {"ts": rad[0], "fjarr": efter.get("fjarr")}
+
+    # Senaste provläsningen
+    rad = conn.execute("SELECT ts, efter FROM audit_logg WHERE kanal = 'provlasning' ORDER BY id DESC LIMIT 1").fetchone()
+    if rad:
+        try:
+            efter = json.loads(rad[1]) if rad[1] else {}
+        except (TypeError, ValueError):
+            efter = {}
+        provlasning = {"ts": rad[0], "ok": efter.get("ok"), "manuell": efter.get("manuell"),
+                        "kalla": efter.get("kalla"), "notering": efter.get("notering")}
+    else:
+        varningar.append("Ingen provläsning är gjord.")
+
+    # Varningar
+    if kopia:
+        try:
+            ts = datetime.strptime(kopia["ts"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+            if (nu - ts).total_seconds() > 36 * 3600:
+                varningar.append("Den senaste säkerhetskopian är äldre än ett dygn.")
+            if not kopia["ok"]:
+                varningar.append("Den senaste säkerhetskopian är inte hel.")
+        except (ValueError, TypeError):
+            pass
+    else:
+        pass  # "Ingen kopia" varningen är redan lagd till
+
+    if provlasning:
+        try:
+            ts = datetime.strptime(provlasning["ts"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+            if (nu - ts).total_seconds() > 183 * 24 * 3600:
+                varningar.append("Det är mer än ett halvår sedan den senaste provläsningen.")
+            if provlasning["ok"] is False:
+                varningar.append("Den senaste provläsningen misslyckades.")
+        except (ValueError, TypeError):
+            pass
+    else:
+        pass  # "Ingen provläsning" varningen är redan lagd till
+
+    # Finns kopia men ingen uppladdning?
+    if kopia and uppladdning is None:
+        varningar.append("Ingen uppladdning är gjord.")
+
+    return {"kopia": kopia, "uppladdning": uppladdning, "provlasning": provlasning,
+            "varningar": varningar}
+
+
 def aterlas(kalla, db_mal, store_mal, skriv_over=False):
     """Läs tillbaka en kopia eller en blob till en databas och ett filförråd.
     Kontrollerar alltid kopian först. Skriver inte över något som finns, om du inte säger till."""
@@ -265,11 +418,29 @@ def main(argv=None):
     p.add_argument("--ladda-upp", action="store_true", dest="ladda_upp", help="skicka blobben med rclone")
     p.add_argument("--rensa", action="store_true", help="ta bort kopior som är äldre än --dagar")
     p.add_argument("--dagar", type=int, default=DAGAR, help=f"hur länge kopior sparas (standard {DAGAR})")
+    p.add_argument("--provlas", metavar="KALLA", help="kontrollera en kopia (läs tillbaka och verifiera)")
+    p.add_argument("--provlas-senaste", metavar="MAL", help="kontrollera den senaste kopian i en mapp")
     p.add_argument("--aterlas", metavar="KALLA", help="läs tillbaka en kopia eller en blob")
     p.add_argument("--db", help="databas att läsa tillbaka till")
     p.add_argument("--filer", help="filförråd att läsa tillbaka till")
     p.add_argument("--skriv-over", action="store_true", dest="skriv_over", help="ersätt en databas som finns")
     a = p.parse_args(argv)
+
+    if a.provlas:
+        db = os.environ.get("DIARIUM_DB", "data/diarium.db")
+        res = provlas(a.provlas, db)
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+        return 0 if res["ok"] else 1
+
+    if a.provlas_senaste:
+        db = os.environ.get("DIARIUM_DB", "data/diarium.db")
+        kopia = senaste_kopia(a.provlas_senaste)
+        if kopia is None:
+            print("Ingen kopia i MAL", file=sys.stderr)
+            return 1
+        res = provlas(kopia, db)
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+        return 0 if res["ok"] else 1
 
     if a.kontrollera:
         res = kontrollera(a.kontrollera)
@@ -301,8 +472,11 @@ def main(argv=None):
             svar["blob"] = gor_blob(mapp)
         if a.ladda_upp:
             svar["skickad_till"] = ladda_upp(svar["blob"])
+            _logga_atgard(db, "EXPORT", "uppladdning", {"blob": os.path.basename(svar["blob"]), "fjarr": svar["skickad_till"]})
         if a.rensa:
-            svar["borttagna"] = rensa(a.mal, a.dagar)
+            borttagna = rensa(a.mal, a.dagar)
+            svar["borttagna"] = borttagna
+            _logga_atgard(db, "DELETE", "rensning", {"borttagna": borttagna, "dagar": a.dagar})
     except OSError as e:
         svar["fel_efter_kopian"] = str(e)
         print(json.dumps(svar, ensure_ascii=False, indent=2))

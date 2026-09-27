@@ -1648,6 +1648,8 @@ def register_ui_routes(app):
             if utkast:
                 utkast["kod"] = delegation.kontrollkod(utkast)
             med_ratt = delegation.personer_med_ratt(conn)
+            from .sakerhetskopia import status as backup_status
+            backup = backup_status(conn)
         finally:
             conn.close()
         
@@ -1667,6 +1669,7 @@ def register_ui_routes(app):
         html = render_template("installningar.html", {
             "active": "installningar",
             "user": user,
+            "backup": backup,
             "teman": teman["teman"],
             "standard_id": teman["standard"],
             "sparad_tema": sparad_tema,
