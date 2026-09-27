@@ -1,0 +1,8 @@
+{# AI-stödets läge för en handling. Frågar var 3:e sekund medan AI-stödet arbetar (se /handlingar/{id}/ai-lage). #}
+{% if lage %}
+<div class="ai-lage ai-lage-{{ lage.kod }}{% if liten %} liten{% endif %}" id="ai-lage-{{ hid }}" role="status" aria-live="polite"
+     {% if lage.kod == "arbetar" %}hx-get="/handlingar/{{ hid }}/ai-lage{% if liten %}?liten=1{% endif %}" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
+{% if lage.kod == "arbetar" %}<span class="snurra" aria-hidden="true"></span>{% endif %}
+{% if liten %}<span>{{ {"arbetar": "AI-stödet läser …", "klar": "Förslag klara", "av": "Inga AI-förslag"}[lage.kod] }}</span>{% else %}<span>{{ lage.text }}</span>{% endif %}
+</div>
+{% endif %}

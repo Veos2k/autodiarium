@@ -22,6 +22,8 @@ Massgranskning är tillåten för enkla handlingar, till exempel fakturor och ka
 ## Granska AI:ns förslag
 
 ![En handling med AI:ns förslag: beskrivning, sekretess med länk till lagrummet, taggar, där varje uppgift kan ändras direkt i tabellen](/static/hjalp/admin_handling.png)
+AI-stödet läser varje ny handling av sig självt: filer, e-post och tjänsteanteckningar. Medan det läser står det **AI-stödet läser handlingen** överst, och fälten fylls i när det är klart (oftast inom en minut). Det du själv har fyllt i, till exempel riktning, datum och rubriken på en tjänsteanteckning, ändrar AI-stödet aldrig. Står det **AI-stödet är inte igång**, fyller du i uppgifterna själv.
+
 Kontrollera:
 - **Beskrivningen** följer mönstret i beskrivningsmallarna och avslöjar ingen sekretessbelagd uppgift.
 - **Allmän eller inte:** utkast, privata meddelanden och handlingar från före 2027 är inte allmänna.

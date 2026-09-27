@@ -380,3 +380,25 @@ def klart_text(metod, sokvag):
         if m == metod and _re.fullmatch(monster, sokvag):
             return text
     return None
+
+
+def ai_lage(conn, handling):
+    """Läget för AI-stödets förslag på en handling (visas på sidan och på Skapa). None när det inte behövs.
+
+    klar: förslagen finns (eller en människa har redan fyllt i processen). arbetar: AI-stödet är igång och läser
+    handlingen. av: AI-stödet är inte igång, så det kommer inga förslag."""
+    from datetime import datetime, timezone, timedelta
+    h = dict(handling)
+    if h.get("granskad_av") or h.get("gallrad_at"):
+        return None
+    if h.get("process_kod"):
+        return {"kod": "klar", "text": "AI-stödet har föreslagit uppgifterna. Kontrollera dem mot filen."}
+    rad = conn.execute("SELECT varde FROM installning WHERE nyckel = 'ai_puls'").fetchone()
+    try:
+        igang = rad and datetime.now(timezone.utc) - datetime.fromisoformat(rad[0]) < timedelta(seconds=90)
+    except ValueError:
+        igang = False
+    if igang:
+        return {"kod": "arbetar", "text": "AI-stödet läser handlingen och föreslår uppgifterna. Fälten fylls i när det "
+                                          "är klart, oftast inom en minut. Du kan vänta här eller göra något annat."}
+    return {"kod": "av", "text": "AI-stödet är inte igång just nu, så det kommer inga förslag. Fyll i uppgifterna själv."}

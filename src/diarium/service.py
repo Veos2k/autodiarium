@@ -105,6 +105,21 @@ def validate_beskrivning(beskrivning, handling=None):
     return fel
 
 
+def person_satta_falt(conn, handling_id):
+    """Fälten i en handling som en människa har fyllt i eller ändrat (enligt loggen). Nyckeln datum betyder
+    inkom_at eller upprattad_at."""
+    falt = set()
+    for (efter,) in conn.execute("SELECT efter FROM audit_logg WHERE tabell = 'handling' AND rad_id = ? "
+                                 "AND aktor_typ = 'ANVANDARE' AND atgard IN ('UPDATE', 'INSERT')", (str(handling_id),)):
+        try:
+            d = json.loads(efter or "{}")
+        except ValueError:
+            continue
+        if isinstance(d, dict):
+            falt |= set(d)
+    return falt
+
+
 def klassa(conn, handling_id, avsikt, allman_status, process_kod,
            riktning, datum, avsandare, mottagare, beskrivning,
            sekretess_lagrum=None, sekretess_falt=None,
@@ -132,6 +147,28 @@ def klassa(conn, handling_id, avsikt, allman_status, process_kod,
     for f in (sekretess_falt or []):
         if f not in ALLOWED_SEKRETESS_FALT:
             raise ValueError(f"ogiltigt sekretess_falt: {f}")
+
+    # Det som en människa redan har fyllt i (på Skapa, i en tjänsteanteckning eller i formuläret) skriver AI:n aldrig
+    # över: det är fakta, eller ett val som någon har gjort. AI:n föreslår bara resten (beslut av användaren 2026-09-27).
+    person = person_satta_falt(conn, handling_id)
+    if "riktning" in person:
+        riktning = row["riktning"]
+    if "avsandare" in person:
+        avsandare = row["avsandare"]
+    if "mottagare" in person:
+        mottagare = row["mottagare"]
+    if "beskrivning" in person and row["beskrivning"]:
+        beskrivning = row["beskrivning"]
+    if "process_kod" in person and row["process_kod"]:
+        process_kod = row["process_kod"]
+    if "sekretess_lagrum" in person:
+        sekretess_lagrum = json.loads(row["sekretess_lagrum"] or "[]")
+    if "sekretess_falt" in person:
+        sekretess_falt = json.loads(row["sekretess_falt"] or "[]")
+    if "allman_status" in person:
+        allman_status = row["allman_status"]
+    if "datum" in person:
+        datum = row["inkom_at"] or row["upprattad_at"] or datum
 
     # R1: FORE_2027 check på datum eller lagrat inkom_at
     inkom_at = row["inkom_at"] or datum
@@ -186,8 +223,10 @@ def klassa(conn, handling_id, avsikt, allman_status, process_kod,
             beskrivning,
             json.dumps(sekretess_lagrum) if sekretess_lagrum else None,
             json.dumps(sekretess_falt) if sekretess_falt else None,
-            row["inkom_at"] or inkom_at,
-            None if row["inkom_at"] or inkom_at else datum,
+            # En upprättad handling (till exempel en tjänsteanteckning) behåller sitt datum som upprättad, inte inkommen.
+            (None if riktning == "UPPRATTAD" and row["upprattad_at"] and not row["inkom_at"] else (row["inkom_at"] or inkom_at)),
+            (row["upprattad_at"] if riktning == "UPPRATTAD" and row["upprattad_at"] and not row["inkom_at"]
+             else (None if row["inkom_at"] or inkom_at else datum)),
             bevaras_till,
             handling_id
         ))
@@ -768,8 +807,8 @@ def inkorg_lista(conn):
     rows = conn.execute("""
         SELECT h.id, h.inkom_at, h.beskrivning, h.avsandare
         FROM handling h
-        WHERE h.process_kod IS NULL
-        ORDER BY h.inkom_at DESC
+        WHERE h.process_kod IS NULL AND h.granskad_av IS NULL AND h.gallrad_at IS NULL
+        ORDER BY h.id DESC
     """).fetchall()
     return [dict(r) for r in rows]
 
@@ -1637,8 +1676,9 @@ def tagg_satt(conn, handling_id, taggar, aktor=("AI", None)):
         raise ValueError(f"ogodkända taggar: {', '.join(ogodkand)}")
 
     with conn:
-        # Radera gamla taggar
-        conn.execute("DELETE FROM handling_tagg WHERE handling_id = ?", (handling_id,))
+        # Radera gamla taggar. AI:n lägger bara till: taggar som en människa har satt tas aldrig bort av AI:n.
+        if aktor[0] != "AI":
+            conn.execute("DELETE FROM handling_tagg WHERE handling_id = ?", (handling_id,))
 
         # Sätt nya taggar
         for tagg_ref in taggar:

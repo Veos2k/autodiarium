@@ -1323,6 +1323,32 @@ def register_ui_routes(app):
 
 
 
+    @app.get("/handlingar/{id}/ai-lage")
+    async def handling_ai_lage(request: Request, id: int):
+        """AI-stödets läge för en handling (sidan frågar medan AI-stödet arbetar). När förslagen är klara säger
+        svaret det (HX-Trigger: ai-klar), och sidan laddas om med förslagen, om man inte redan har börjat skriva."""
+        from urllib.parse import quote
+        from .guide import ai_lage
+        user = require_user(request)
+        if user["roll"] == "REVISOR":
+            raise HTTPException(403, "Revisorn har inte tillgång till den här sidan.")
+        conn = get_db()
+        try:
+            h = conn.execute("SELECT id, process_kod, granskad_av, gallrad_at FROM handling WHERE id = ?", (id,)).fetchone()
+            if not h:
+                raise HTTPException(404, "Handlingen finns inte.")
+            lage = ai_lage(conn, h)
+        finally:
+            conn.close()
+        liten = request.query_params.get("liten") == "1"
+        html = render_template("_ai_lage.html", {"lage": lage, "hid": id, "liten": liten})
+        headers = {}
+        if lage and lage["kod"] == "klar":
+            headers["HX-Trigger"] = "ai-klar"
+            if not liten:
+                headers["Set-Cookie"] = "klart=" + quote(lage["text"]) + "; Path=/; Max-Age=60; SameSite=Strict"
+        return Response(content=html, media_type="text/html", headers=headers)
+
     @app.get("/handlingar/{id}")
     async def handling_page(request: Request, id: int):
         user = require_user(request)
@@ -1414,10 +1440,13 @@ def register_ui_routes(app):
                                           "falt": FALT_NAMN.get(falt, falt), "fore": visa(f.get(falt)) or "–", "efter": visa(nytt) or "–"})
             
             aktiv = _aktiv_fran_referer(request)
+            from .guide import ai_lage
             html = render_template("handling.html", {
                 "active": aktiv,
                 "user": user,
                 "handling": handling,
+                # "Klart" visas bara i stunden (när sidan väntade på förslagen). Sedan säger märket samma sak.
+                "ai_lage": (lambda l: l if l and l["kod"] != "klar" else None)(ai_lage(conn, handling)),
                 "arende": arende,
                 "tags": [dict(r) for r in tags],
                 "files": [dict(r) for r in files],

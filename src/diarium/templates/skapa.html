@@ -28,7 +28,8 @@
     {% for h in nya %}
     <tr>
         <td><input type="checkbox" name="handling_ids" value="{{ h.id }}" id="valj-{{ h.id }}" checked aria-label="Välj handling {{ h.id }}"></td>
-        <td><a href="/handlingar/{{ h.id }}">{{ h.ursprungsnamn or ("Handling " ~ h.id) }}</a><br><small>{{ "Skolan skrev den" if h.riktning == "UPPRATTAD" else "Kom in utifrån" }}</small></td>
+        <td><a href="/handlingar/{{ h.id }}">{{ h.ursprungsnamn or ("Handling " ~ h.id) }}</a><br><small>{{ "Skolan skrev den" if h.riktning == "UPPRATTAD" else "Kom in utifrån" }}</small>
+            {% with lage = h.ai_lage, hid = h.id, liten = True %}{% include "_ai_lage.html" %}{% endwith %}</td>
         <td>{{ h.filtyp }}</td>
         <td>{% if h.text == "SOKBAR" %}<span class="bricka ok">Sökbar</span>
             {% elif h.text == "LASES" %}<span class="bricka info">AI-stödet läser texten</span><br><small>Bilden eller den skannade sidan blir sökbar om en stund. Texten kan innehålla fel.</small>

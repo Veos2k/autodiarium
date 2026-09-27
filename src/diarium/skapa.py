@@ -96,14 +96,21 @@ def anteckning(conn, store, user, rubrik, text, datum, typ="TELEFON", med_vem=""
     pdf = pdf_fran_markdown(md)
     hid = ingest(conn, store, pdf, f"tjansteanteckning_{datum}.pdf", "application/pdf",
                  aktor=("ANVANDARE", str(user["id"])))
+    # Skolan skrev anteckningen. Den man talade med står som mottagare. Det är fakta: AI-stödet ändrar dem inte.
+    hm = conn.execute("SELECT varde FROM installning WHERE nyckel = 'huvudman_namn'").fetchone()
+    avsandare = (hm[0] if hm and hm[0] else "Skolan")
+    mottagare = " ".join(med_vem.split()) or None
     with conn:
         conn.execute("UPDATE handling SET riktning = 'UPPRATTAD', upprattad_at = ?, inkom_at = NULL, kanal = ?, "
-                     "beskrivning = ?, datum_osaker = 0 WHERE id = ?",
+                     "beskrivning = ?, avsandare = ?, mottagare = COALESCE(?, mottagare), datum_osaker = 0 WHERE id = ?",
                      (datum + "T12:00:00", "TELEFON" if typ == "TELEFON" else ("BESOK" if typ == "BESOK" else "EGEN"),
-                      rubrik, hid))
+                      rubrik, avsandare, mottagare, hid))
         fts_uppdatera(conn, hid, rubrik)
+        fakta = {"riktning": "UPPRATTAD", "beskrivning": rubrik, "datum": datum, "avsandare": avsandare}
+        if mottagare:
+            fakta["mottagare"] = mottagare
         logg(conn, "ANVANDARE", "UPDATE", "handling", hid,
-             efter=json.dumps({"riktning": "UPPRATTAD", "beskrivning": rubrik, "datum": datum}, ensure_ascii=False),
+             efter=json.dumps(fakta, ensure_ascii=False),
              orsak="Tjänsteanteckning", aktor_id=str(user["id"]))
     if arende_id:
         handling_koppla(conn, hid, int(arende_id), aktor=("ANVANDARE", str(user["id"])))
@@ -140,7 +147,8 @@ def batch(conn, ids):
     """Handlingarna som just registrerades, för sidan: namn, filtyp, textstatus och ärende."""
     ut = []
     for hid in ids:
-        r = conn.execute("SELECT h.id, h.riktning, h.beskrivning, h.arende_id, a.arende_nr, f.ursprungsnamn, f.mime, f.storlek "
+        r = conn.execute("SELECT h.id, h.riktning, h.beskrivning, h.arende_id, a.arende_nr, f.ursprungsnamn, f.mime, f.storlek, "
+                         "h.process_kod, h.granskad_av, h.gallrad_at "
                          "FROM handling h LEFT JOIN arende a ON a.id = h.arende_id "
                          "LEFT JOIN fil f ON f.handling_id = h.id AND f.roll = 'ORIGINAL' WHERE h.id = ? "
                          "ORDER BY f.id LIMIT 1", (hid,)).fetchone()
@@ -151,5 +159,7 @@ def batch(conn, ids):
         ext = "." + namn.rsplit(".", 1)[-1] if "." in namn else ""
         d["filtyp"] = FILTYPER.get(ext, "Okänd filtyp")
         d["text"] = textstatus(conn, hid)
+        from .guide import ai_lage
+        d["ai_lage"] = ai_lage(conn, d)
         ut.append(d)
     return ut

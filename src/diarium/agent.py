@@ -521,6 +521,11 @@ async def process_ocr_once(token, vision_func=None, max_filer=5):
                 print(f"OCR saved for fil {fil_id}")
 
 
+# Handlingar som inte gick att klassa: id -> tidpunkt. Prövas igen efter OMFORSOK_EFTER sekunder.
+_MISSLYCKADE = {}
+OMFORSOK_EFTER = 600
+
+
 async def process_inkorg_once(token, llm_func=None):
     """Process all items in inkorg once."""
     mcp_url = os.environ.get("MCP_SERVER_URL", "http://127.0.0.1:8765/mcp")
@@ -534,6 +539,29 @@ async def process_inkorg_once(token, llm_func=None):
     async with streamablehttp_client(mcp_url, headers=headers) as (read, write, _):
         async with ClientSession(read, write) as session:
             await session.initialize()
+
+            # Först: finns det något att göra? Annars läses varken handbok eller taggar (agenten frågar ofta).
+            result = await session.call_tool("inkorg_lista", {})
+            if result.isError:
+                print(f"inkorg_lista error: {result.content[0].text}")
+                return
+
+            # FastMCP ger en lista som ett block per element (eller ett block med hela listan).
+            inkorg = []
+            for block in result.content:
+                try:
+                    del_ = json.loads(block.text)
+                except json.JSONDecodeError:
+                    import ast
+                    del_ = ast.literal_eval(block.text)
+                inkorg.extend(del_ if isinstance(del_, list) else [del_])
+
+            # Inget nytt, eller bara sådant som nyss misslyckades: bara begäran-steget.
+            if not [x for x in inkorg if time.time() - _MISSLYCKADE.get(x.get("id"), 0) >= OMFORSOK_EFTER]:
+                if riktig_modell:
+                    await begaran_forslag_once(mcp_call_tool(session), ask_llm)
+                return
+
 
             # Read manual resources
             try:
@@ -577,25 +605,13 @@ async def process_inkorg_once(token, llm_func=None):
 
             system_prompt = bygg_systemprompt(handbok_text, sekretess_text, ihp_text, tagg_text)
 
-            # List inkorg
-            result = await session.call_tool("inkorg_lista", {})
-            if result.isError:
-                print(f"inkorg_lista error: {result.content[0].text}")
-                return
-
-            # FastMCP ger en lista som ett block per element (eller ett block med hela listan).
-            inkorg = []
-            for block in result.content:
-                try:
-                    del_ = json.loads(block.text)
-                except json.JSONDecodeError:
-                    import ast
-                    del_ = ast.literal_eval(block.text)
-                inkorg.extend(del_ if isinstance(del_, list) else [del_])
-
             for item in inkorg:
                 handling_id = item.get("id")
                 if not handling_id:
+                    continue
+                # En handling som inte gick att klassa prövas igen först efter en stund, så att samma fel inte
+                # upprepas (och notifieras) var femte sekund.
+                if time.time() - _MISSLYCKADE.get(handling_id, 0) < OMFORSOK_EFTER:
                     continue
 
                 # Get handling
@@ -619,6 +635,7 @@ async def process_inkorg_once(token, llm_func=None):
                     klassa_result = await llm_func(prompt, system_prompt)
                 except Exception as e:
                     print(f"LLM error for handling {handling_id}: {e}")
+                    _MISSLYCKADE[handling_id] = time.time()
                     try:
                         await session.call_tool("notifiera", {
                             "roll": "ADMIN",
@@ -722,6 +739,7 @@ async def process_inkorg_once(token, llm_func=None):
                             raise ValueError(result.content[0].text)
                     except Exception as e2:
                         print(f"Retry failed: {e2}")
+                        _MISSLYCKADE[handling_id] = time.time()
                         try:
                             await session.call_tool("notifiera", {
                                 "roll": "ADMIN",
@@ -787,7 +805,9 @@ async def main():
         print("DIARIUM_MCP_TOKEN not set")
         return
 
-    interval = int(os.environ.get("AGENT_INTERVAL", "60"))
+    # Kort paus: en ny handling ska få förslag medan registratorn ännu tittar på den. Att fråga efter nya
+    # handlingar är billigt; språkmodellen används bara när det finns något att göra.
+    interval = int(os.environ.get("AGENT_INTERVAL", "5"))
 
     if args.once:
         try:

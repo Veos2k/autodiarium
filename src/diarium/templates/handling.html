@@ -16,7 +16,8 @@
 {% if handling.granskad_av %}
 <p><span class="badge badge-ok">Granskad och godkänd</span> av {{ handling.granskad_av }} {{ handling.granskad_at | datum }}. {% if user.roll == "ADMIN" %}Du kan fortfarande ändra uppgifterna. Varje ändring loggas med gammalt och nytt värde.{% endif %}</p>
 {% else %}
-<p>{% if handling.andrad_av %}<span class="badge badge-varning">Sparad av {{ handling.andrad_av | join(" och ") }} – inte godkänd än</span>{% else %}<span class="badge badge-varning">AI:ns förslag – ingen människa har godkänt än</span>{% endif %} {% if user.roll == "ADMIN" %}Kontrollera uppgifterna mot filen. Ändra direkt i fälten det som är fel och klicka <strong>Spara och godkänn</strong>.{% else %}Registratorn kontrollerar uppgifterna mot filen.{% endif %}</p>
+{% with lage = ai_lage, hid = handling.id, liten = False %}{% include "_ai_lage.html" %}{% endwith %}
+<p>{% if handling.andrad_av %}<span class="badge badge-varning">Sparad av {{ handling.andrad_av | join(" och ") }} – inte godkänd än</span>{% elif handling.process_kod %}<span class="badge badge-varning">AI:ns förslag – ingen människa har godkänt än</span>{% else %}<span class="badge badge-varning">Inte granskad än</span>{% endif %} {% if user.roll == "ADMIN" %}Kontrollera uppgifterna mot filen. Ändra direkt i fälten det som är fel och klicka <strong>Spara och godkänn</strong>.{% else %}Registratorn kontrollerar uppgifterna mot filen.{% endif %}</p>
 {% endif %}
 {% if user.roll == "ADMIN" and not handling.gallrad_at %}
 <form id="uppgifter" hx-post="/api/handlingar/{{ handling.id }}" hx-disabled-elt="button">

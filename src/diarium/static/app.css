@@ -819,3 +819,19 @@ button.fara, .knapp.fara { background: transparent; color: var(--danger); border
 button.fara:hover, .knapp.fara:hover { background: color-mix(in srgb, var(--danger) 9%, transparent); filter: none; }
 #chatt > summary { border-radius: var(--radie-kontroll); }
 .ikonknapp { border-radius: 50%; }
+
+/* AI-stödets läge för en handling: arbetar (snurra), klart, eller inte igång. */
+.ai-lage { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin: 0 0 1rem; padding: .7rem .9rem;
+  border: 1px solid color-mix(in srgb, var(--primary) 35%, var(--surface)); border-radius: var(--radie-kontroll);
+  background: color-mix(in srgb, var(--primary) 7%, var(--surface)); font-weight: 600; }
+.ai-lage > span:not(.snurra) { flex: 1 1 18rem; }
+.ai-lage.liten > span:not(.snurra) { flex: none; }
+.ai-lage p { flex-basis: 100%; margin: .3rem 0 0; font-weight: 400; }
+.ai-lage-av { border-color: var(--border); background: var(--surface-2); color: var(--muted); font-weight: 500; }
+.ai-lage-klar { border-color: color-mix(in srgb, var(--ok) 45%, var(--surface)); background: color-mix(in srgb, var(--ok) 9%, var(--surface)); }
+.ai-lage.liten { display: inline-flex; margin: .3rem 0 0; padding: .1rem .5rem; font-size: .78rem; border-radius: 999px; }
+.snurra { width: 1.1rem; height: 1.1rem; border-radius: 50%; flex: none;
+  border: 2.5px solid color-mix(in srgb, var(--primary) 25%, transparent); border-top-color: var(--primary); animation: snurra .9s linear infinite; }
+.ai-lage.liten .snurra { width: .8rem; height: .8rem; border-width: 2px; }
+@keyframes snurra { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .snurra { animation-duration: 3s; } }

@@ -61,6 +61,17 @@ def _get_llm_modell(conn):
     return row["varde"] if row else "okand"
 
 
+from datetime import datetime, timezone  # noqa: E402
+
+
+def _puls(conn):
+    """AI-stödet frågar ofta efter nytt arbete. Spara när det senast frågade (webbsidan visar då att AI-stödet
+    är igång och läser nya handlingar). Frågor utan svar loggas inte, så att loggen inte fylls av dem."""
+    with conn:
+        conn.execute("INSERT INTO installning (nyckel, varde) VALUES ('ai_puls', ?) "
+                     "ON CONFLICT(nyckel) DO UPDATE SET varde = excluded.varde", (datetime.now(timezone.utc).isoformat(),))
+
+
 def _audit(conn, tool, args, token_id):
     """Logga verktygsanrop i audit_logg."""
     from .db import logg
@@ -238,11 +249,14 @@ def config_lage():
 @mcp.tool(name="inkorg_lista")
 def tool_inkorg_lista() -> list:
     """Listar obearbetade intag."""
-    _check_rate()
     conn = connect(_get_db_path())  # auth done in AuthMiddleware
     try:
-        _audit(conn, "inkorg_lista", {}, "AI")
-        return inkorg_lista(conn)
+        _puls(conn)
+        rader = inkorg_lista(conn)
+        if rader:  # en tom lista är bara en fråga om nytt arbete: ingen rad i loggen, och den räknas inte i taket
+            _check_rate()
+            _audit(conn, "inkorg_lista", {}, "AI")
+        return rader
     finally:
         conn.close()
 
@@ -401,11 +415,13 @@ def tool_begaran_foresla(begaran_id: int, provning: list) -> dict:
 @mcp.tool(name="begaran_vantande")
 def tool_begaran_vantande() -> list:
     """Listar begäran som väntar på AI-förslag."""
-    _check_rate()
     conn = connect(_get_db_path())  # auth done in AuthMiddleware
     try:
-        _audit(conn, "begaran_vantande", {}, "AI")
-        return begaran_vantande(conn)
+        rader = begaran_vantande(conn)
+        if rader:
+            _check_rate()
+            _audit(conn, "begaran_vantande", {}, "AI")
+        return rader
     finally:
         conn.close()
 
@@ -655,14 +671,17 @@ def tool_tagg_foresla(namn: str, facett: str, motivering: str) -> dict:
 @mcp.tool(name="ocr_vantande")
 def tool_ocr_vantande() -> list:
     """Returnerar filer som behöver OCR (bild eller skannad PDF utan text)."""
-    _check_rate()
     from .store import get_store
     from . import ocr
     store = get_store()
     conn = connect(_get_db_path())
     try:
-        _audit(conn, "ocr_vantande", {}, "AI")
-        return ocr.vantande(conn, store, max_filer=1)
+        _puls(conn)
+        rader = ocr.vantande(conn, store, max_filer=1)
+        if rader:
+            _check_rate()
+            _audit(conn, "ocr_vantande", {}, "AI")
+        return rader
     finally:
         conn.close()
 

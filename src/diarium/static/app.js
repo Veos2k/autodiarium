@@ -78,7 +78,30 @@ document.body.addEventListener('htmx:configRequest', e => {
 // i formulärets statusrad, och sidan laddas inte om.
 const autospara = el => el && el.closest && el.closest('form[data-autospara]');
 document.body.addEventListener('htmx:beforeSwap', e => {
-    e.detail.shouldSwap = !!autospara(e.detail.elt) && e.detail.xhr.status < 400;
+    // En GET byter bara ut sin egen del av sidan (till exempel ett jobb eller AI-stödets läge som frågar om och om igen).
+    const get = (e.detail.requestConfig || {}).verb === 'get';
+    e.detail.shouldSwap = (!!autospara(e.detail.elt) || get) && e.detail.xhr.status < 400;
+});
+
+// AI-stödet har föreslagit uppgifterna i en handling (se _ai_lage.html). Visa dem direkt, om man inte redan har
+// börjat skriva i formuläret: då skulle det man har skrivit försvinna. Då får man välja själv.
+document.addEventListener('input', e => { const f = e.target.closest && e.target.closest('form#uppgifter'); if (f) f.dataset.andrad = '1'; });
+document.body.addEventListener('ai-klar', e => {
+    const ruta = e.target.closest ? e.target.closest('.ai-lage') : null;
+    if (!ruta || ruta.classList.contains('liten')) return;
+    const form = document.querySelector('form#uppgifter');
+    // Utan ?klart=… i adressen: sidans gamla kvittoruta (till exempel "Handlingarna ligger nu i ärendet") ska inte
+    // visas igen, utan kvittot om förslagen.
+    const utan = () => { const u = new URL(location.href); u.searchParams.delete('klart'); location.replace(u.toString()); };
+    if (!form || !form.dataset.andrad) { utan(); return; }
+    glomKvitto();
+    const knapp = document.createElement('button');
+    knapp.type = 'button'; knapp.className = 'sekundar'; knapp.textContent = 'Visa förslagen';
+    knapp.addEventListener('click', utan);
+    const p = document.createElement('p');
+    p.textContent = 'Du har ändrat i fälten. Spara först om du vill behålla det. Förslagen visas när sidan laddas om: ';
+    p.append(knapp);
+    ruta.append(p);
 });
 
 // Kvitto överst på skärmen efter varje lyckad åtgärd (beslut av användaren 2026-09-27). Ett fel visas i stället vid

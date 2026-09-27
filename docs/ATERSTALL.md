@@ -62,8 +62,13 @@ Check what is running: `ss -ltnp | grep 80`
 cd /home/villjam/projects/autodiarium
 
 # :8099 the demo for the user
-DIARIUM_DB=/tmp/demo/d.db DIARIUM_STORE=/tmp/demo/obj DIARIUM_DEMO=1 \
+DIARIUM_DB=/tmp/demo/d.db DIARIUM_STORE=/tmp/demo/obj DIARIUM_DEMO=1 LOCAL_LLM_URL=http://127.0.0.1:8080 \
   uv run uvicorn diarium.api:app --host 127.0.0.1 --port 8099 > /tmp/demo_api.log 2>&1 &
+
+# the AI parts for :8099 (without them, new documents get no suggestions and the page says "AI-stödet är inte igång")
+DIARIUM_DB=/tmp/demo/d.db DIARIUM_STORE=/tmp/demo/obj uv run diarium-mcp > /tmp/demo_mcp.log 2>&1 &
+DIARIUM_DB=/tmp/demo/d.db DIARIUM_STORE=/tmp/demo/obj DIARIUM_MCP_TOKEN=demo-mcp-token \
+  LOCAL_LLM_URL=http://127.0.0.1:8080 uv run diarium-agent > /tmp/demo_agent.log 2>&1 &
 
 # :8098 the walkthrough
 DIARIUM_DB=/tmp/demo2/d.db DIARIUM_STORE=/tmp/demo2/obj DIARIUM_DEMO=1 LOCAL_LLM_URL=http://127.0.0.1:8080 \
@@ -72,7 +77,7 @@ DIARIUM_DB=/tmp/demo2/d.db DIARIUM_STORE=/tmp/demo2/obj DIARIUM_DEMO=1 LOCAL_LLM
 # the AI parts for :8098
 DIARIUM_DB=/tmp/demo2/d.db DIARIUM_STORE=/tmp/demo2/obj DIARIUM_MCP_PORT=8764 uv run diarium-mcp &
 DIARIUM_MCP_TOKEN=demo-mcp-token MCP_SERVER_URL=http://127.0.0.1:8764/mcp \
-  LOCAL_LLM_URL=http://127.0.0.1:8080 AGENT_INTERVAL=10 uv run diarium-agent &
+  LOCAL_LLM_URL=http://127.0.0.1:8080 uv run diarium-agent &
 ```
 
 To kill a server that hangs on a port:
