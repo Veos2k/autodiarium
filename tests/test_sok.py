@@ -34,7 +34,8 @@ def test_sok_pa_nummer_arendenummer_datum_och_lagrum(env):
     c.close()
     ids, _ = traffar(client, "/sok?q=" + iso[:10])
     assert hid in ids, "datumet ska ge träff"
-    ids, _ = traffar(client, "/sok?q=23:2")
+    # "OSL 23:2", inte bara "23:2": klockslaget kan också innehålla 23:2 (testet föll mellan 23.20 och 23.29).
+    ids, _ = traffar(client, "/sok?q=OSL+23:2")
     assert ids and all("23:2" in (rader(db, f"SELECT sekretess_lagrum FROM handling WHERE id = {i}") or "") for i in ids)
 
 

@@ -37,7 +37,7 @@
         </div>
         <div class="form-row"><span class="etikett">Taggar (handlingen ska ha alla valda)</span>{{ taggval(tagg_grupper, valda_taggar, "tagg", "f-tagg") }}</div>
         {% if p.sort %}<input type="hidden" name="sort" value="{{ p.sort }}"><input type="hidden" name="ordning" value="{{ p.ordning }}">{% endif %}
-        <div class="knapprad"><button type="submit">Använd filter</button> <a class="knapp sekundar" href="/sok">Rensa allt</a></div>
+        <div class="knapprad"><button type="submit" class="sekundar">Använd filter</button> <a class="knapp sekundar" href="/sok">Rensa allt</a></div>
     </details>
 </form>
 

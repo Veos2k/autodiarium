@@ -90,7 +90,7 @@
         <td class="knapprad" data-etikett="Åtgärd">
         {% if a.id != user.id %}
             {% if a.aktiv %}
-            <button type="button" class="sekundar" hx-post="/api/anvandare/{{ a.id }}/inaktivera" hx-disabled-elt="this"
+            <button type="button" class="fara" hx-post="/api/anvandare/{{ a.id }}/inaktivera" hx-disabled-elt="this"
                     hx-confirm="Stänga av {{ a.namn }}? Hen loggas ut direkt och kan inte logga in igen förrän du aktiverar hen.">Stäng av</button>
             {% else %}
             <button type="button" class="sekundar" hx-post="/api/anvandare/{{ a.id }}/aktivera" hx-disabled-elt="this">Aktivera</button>
@@ -99,7 +99,7 @@
             {% if a.kan_besluta %}
             <form hx-post="/api/anvandare/{{ a.id }}/behorighet" hx-disabled-elt="button" class="inline"
                   hx-confirm="Ta bort rätten att besluta för {{ a.namn }} direkt? Hen får den bara tillbaka med ett nytt underskrivet delegationsbeslut.">
-                <input type="hidden" name="far_besluta" value="0"><button type="submit" class="sekundar">Ta bort rätten att besluta</button>
+                <input type="hidden" name="far_besluta" value="0"><button type="submit" class="fara">Ta bort rätten att besluta</button>
             </form>
             {% endif %}
             <details class="ny-kod">
@@ -140,7 +140,7 @@
     <div class="knapprad"><button type="submit">Registrera det underskrivna beslutet</button></div>
 </form>
 <form hx-post="/api/delegation/{{ utkast.id }}/ta-bort" hx-disabled-elt="button" hx-confirm="Ta bort utkastet?" class="inline">
-    <button type="submit" class="sekundar">Ta bort utkastet</button>
+    <button type="submit" class="fara">Ta bort utkastet</button>
 </form>
 <p><small>När beslutet är registrerat får personerna i det besluta. Alla andra förlorar rätten. Det underskrivna beslutet sparas i diariet, och alla användare får en notis.</small></p>
 </div>
@@ -155,7 +155,7 @@
         {% endfor %}
     </fieldset>
     <div class="form-row"><label for="deleg-datum">Gäller från (frivilligt)</label><input type="date" id="deleg-datum" name="galler_fran"></div>
-    <button type="submit" class="sekundar">Gör utkast till beslut</button>
+    <button type="submit">Gör utkast till beslut</button>
 </form>
 <p><small>Utkastet blir ett PDF-dokument att skriva under. Ingen får ny rätt förrän det underskrivna beslutet är registrerat.</small></p>
 </details>

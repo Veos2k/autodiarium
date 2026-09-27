@@ -802,3 +802,20 @@ label.slapp:has([aria-invalid="true"]) { border-color: var(--danger); background
 /* Sidhuvudet står kvar överst. Det som sidan rullar fram (ett #ankare, ett fel, ett fält) ska hamna under det. */
 html { scroll-padding-top: 5rem; }
 @media (max-width: 640px) { html { scroll-padding-top: 8rem; } }
+
+/* Knappar: ett system för hela webbplatsen (beslut 2026-09-27, efter att användaren såg att samma slags knapp
+   ibland var fylld och ibland vit).
+   - Fylld: huvudsteget på kortet, det man oftast gör härnäst (Spara, Registrera, Skicka, Fatta beslut). Högst en per kort.
+   - Vit med färgad text (sekundar): alla andra knappar: verktyg (Kopiera, Skriv ut), alternativ (Avbryt, Avslå) och
+     knappar på en rad i en lista.
+   - Vit med röd text (fara): tar bort, stänger eller skriver över något (Stäng länk, Återställ, Stäng av).
+   - Rund: bara en ikon (papperskorgen, hjälpen). Pillerform: taggar och snabbval, som man väljer, inte trycker på.
+   Alla knappar och fält har samma hörn och samma höjd, så att en knapp bredvid ett fält ser ut att höra ihop. */
+:root { --radie-kontroll: calc(var(--radie) * .6); }
+button, .knapp, input:not([type=checkbox]):not([type=radio]):not([type=file]), select, textarea { border-radius: var(--radie-kontroll); }
+button, .knapp { border: 1px solid var(--primary); }
+button:disabled { border-color: var(--border); }
+button.fara, .knapp.fara { background: transparent; color: var(--danger); border: 1px solid color-mix(in srgb, var(--danger) 55%, var(--surface)); box-shadow: none; }
+button.fara:hover, .knapp.fara:hover { background: color-mix(in srgb, var(--danger) 9%, transparent); filter: none; }
+#chatt > summary { border-radius: var(--radie-kontroll); }
+.ikonknapp { border-radius: 50%; }

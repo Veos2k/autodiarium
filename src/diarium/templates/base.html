@@ -7,10 +7,10 @@
     <link rel="icon" href="/static/favicon.svg?v=1" type="image/svg+xml">
     <link rel="icon" href="/static/favicon-32.png?v=1" sizes="32x32" type="image/png">
     <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=1">
-    <link rel="stylesheet" href="/static/app.css?v=58">
+    <link rel="stylesheet" href="/static/app.css?v=59">
     <link id="tema-css" rel="stylesheet" href="/tema.css{% if tema_forhand %}?tema={{ tema_forhand }}{% endif %}">
     <script src="/static/htmx.min.js"></script>
-    <script src="/static/app.js?v=29" defer></script>
+    <script src="/static/app.js?v=30" defer></script>
 </head>
 <body{% if user and user.inlogg %} data-inlogg="{{ user.inlogg }}"{% endif %}>
     <a class="hoppa" href="#innehall">Hoppa till innehållet</a>
@@ -71,7 +71,7 @@
                     <button type="submit">{{ ikon("skicka") }}Skicka</button>
                     <button type="button" id="chatt-sidhjalp" class="ikonknapp" aria-label="Hjälp med den här sidan" aria-describedby="sidhjalp-tips">?</button>
                     <span id="sidhjalp-tips" class="tips" role="tooltip">Hjälp med den här sidan: vad sidan är till för och vilket steg du är i. Ingen AI, bara fasta texter.</span>
-                    <button type="button" id="chatt-rensa" class="sekundar">Rensa samtalet</button>
+                    <button type="button" id="chatt-rensa" class="fara">Rensa samtalet</button>
                 </div>
             </form>
         </div>

@@ -769,7 +769,8 @@ document.addEventListener('click', (e) => {
     if (!k) return;
     const ruta = document.getElementById(k.dataset.kopiera);
     if (!ruta) return;
-    const klart = () => { const t = k.textContent; k.textContent = 'Kopierat'; setTimeout(() => { k.textContent = t; }, 2000); };
+    // Knappen står still (texten byts inte, så att den inte ändrar storlek). Ett kvitto överst säger att det gick.
+    const klart = () => meddela(k.dataset.kopierat || 'Klart. Texten är kopierad.', 'ok');
     if (navigator.clipboard && window.isSecureContext) {
         navigator.clipboard.writeText(ruta.value || ruta.textContent).then(klart, () => { ruta.select(); document.execCommand('copy'); klart(); });
     } else { ruta.select(); document.execCommand('copy'); klart(); }

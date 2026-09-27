@@ -96,14 +96,14 @@
 </form>
 <form hx-post="/api/sakerhetskopia/jobb" hx-disabled-elt="button"{% if jobbar_pa %} class="inaktiv"{% endif %}>
 <input type="hidden" name="typ" value="PROVLAS">
-<button type="submit"{% if jobbar_pa or utan_mapp %} disabled{% endif %}>Provläs den senaste kopian</button>
+<button type="submit" class="sekundar"{% if jobbar_pa or utan_mapp %} disabled{% endif %}>Provläs den senaste kopian</button>
 <small>Kopian läses tillbaka på en tillfällig plats och kontrolleras. Diariet ändras inte.</small>
 </form>
 <form hx-post="/api/sakerhetskopia/jobb" hx-disabled-elt="button"{% if jobbar_pa %} class="inaktiv"{% endif %}>
 <input type="hidden" name="typ" value="EXPORT">
 <input type="hidden" name="krypterad" value="0">
 <label for="krypterad"><input type="checkbox" id="krypterad" name="krypterad" value="1" checked> Krypterad export</label>
-<button type="submit"{% if jobbar_pa or utan_mapp %} disabled{% endif %}>Gör en export</button>
+<button type="submit" class="sekundar"{% if jobbar_pa or utan_mapp %} disabled{% endif %}>Gör en export</button>
 <small>Allt i diariet i öppna format (JSON, CSV och filerna).</small>
 </form>
 <form hx-post="/api/sakerhetskopia/jobb" hx-disabled-elt="button"{% if jobbar_pa %} class="inaktiv"{% endif %}>
@@ -112,16 +112,16 @@
 <input type="number" id="earkiv-ar" name="ar" min="1900" max="2100">
 <input type="hidden" name="pdfa" value="0">
 <label for="pdfa"><input type="checkbox" id="pdfa" name="pdfa" value="1" checked> PDF/A</label>
-<button type="submit"{% if jobbar_pa or utan_mapp %} disabled{% endif %}>Gör ett arkivpaket</button>
+<button type="submit" class="sekundar"{% if jobbar_pa or utan_mapp %} disabled{% endif %}>Gör ett arkivpaket</button>
 <small>Ett E-ARK-paket enligt Riksarkivets FGS för leverans till ett e-arkiv.</small>
 </form>
 <form hx-post="/api/sakerhetskopia/jobb" hx-disabled-elt="button"{% if jobbar_pa %} class="inaktiv"{% endif %}>
 <input type="hidden" name="typ" value="TESTA_MOLN">
-<button type="submit"{% if jobbar_pa or utan_mapp %} disabled{% endif %}>Testa molntjänsten</button>
+<button type="submit" class="sekundar"{% if jobbar_pa or utan_mapp %} disabled{% endif %}>Testa molntjänsten</button>
 </form>
 <form hx-post="/api/sakerhetskopia/jobb" hx-disabled-elt="button"{% if jobbar_pa %} class="inaktiv"{% endif %}>
 <input type="hidden" name="typ" value="RENSA">
-<button type="submit"{% if jobbar_pa or utan_mapp %} disabled{% endif %}>Ta bort gamla kopior nu</button>
+<button type="submit" class="fara"{% if jobbar_pa or utan_mapp %} disabled{% endif %}>Ta bort gamla kopior nu</button>
 <small>Kopior som är äldre än {{ o.installningar.backup_dagar.varde }} dagar tas bort, här och i molnet.</small>
 </form>
 </section>
@@ -155,7 +155,7 @@
 <input type="hidden" name="kopia" value="{{ k.namn }}">
 <label for="bekraft-{{ k.namn }}">Skriv ÅTERSTÄLL för att bekräfta</label>
 <input type="text" id="bekraft-{{ k.namn }}" name="bekraftelse" required autocomplete="off">
-<button type="submit">Återställ</button>
+<button type="submit" class="fara">Återställ</button>
 </form>
 </details>
 </div>

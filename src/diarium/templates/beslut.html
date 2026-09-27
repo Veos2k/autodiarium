@@ -116,7 +116,7 @@
         {% else %}
         <form hx-post="/api/begaran/{{ b.id }}/kommentar" hx-disabled-elt="button" class="inline">
             <input type="hidden" name="tilldela" value="{{ p.id }}"><input type="hidden" name="text" value="Kan du pröva begäran och besluta?">
-            <button type="submit">Be {{ p.namn.split()[0] }} pröva</button>
+            <button type="submit"{% if med_ratt | length > 1 %} class="sekundar"{% endif %}>Be {{ p.namn.split()[0] }} pröva</button>
         </form>
         {% endif %}
         {% endfor %}
