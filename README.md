@@ -50,6 +50,8 @@ The local copy is not encrypted and must stay on a disk that only the administra
 - `DIARIUM_MAX_FIL`: largest upload in bytes (default 50 000 000)
 - `DIARIUM_SCAN_DIR`: folder to watch for scanned documents
 - `DIARIUM_MCP_TOKEN`: token for the AI agent at the MCP server
+- `DIARIUM_AI_TANK=0`: turn off the model's reasoning in the agent. On by default: the model thinks before it classifies, which takes about 30 seconds per handling but picks the right paragraph far more often
+- `DIARIUM_CHATT_TANKE`: how much the chat assistant thinks: `low`, `medium` (default), `xhigh`, or `av` for off
 - `DIARIUM_BACKUP_MOTTAGARE`: gpg key to encrypt the backup blob to. Generate the key on another machine and import only the public key here
 - `DIARIUM_BACKUP_LOSENFIL`: file with a passphrase, used only if there is no key (weaker: the secret is then on the server)
 - `DIARIUM_BACKUP_FJARR`: rclone target for the blob, for example `gdrive:diarium`

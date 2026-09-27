@@ -139,3 +139,73 @@ def test_ai_laser_hur_personen_vill_fa_handlingarna(mcp_server):
     asyncio.run(kor())
     assert c.execute("SELECT onskad_form FROM begaran WHERE id = 1").fetchone()[0] == "PAPPER"
     assert c.execute("SELECT onskad_form FROM begaran WHERE id = 2").fetchone()[0] == "PA_STALLET", "människans val gäller"
+
+
+# --- Andra passet: AI:n prövar sin egen sekretessmarkering (beslut av användaren 2026-09-27) ---
+
+def _kontroll(svar):
+    """Fejkad LLM som svarar med ett givet ord."""
+    async def llm(prompt, system_prompt=None, schema=None):
+        assert "galler_inte" in prompt or "Sekretesskatalog" in prompt
+        assert schema["properties"]["battre_lagrum"]["enum"][0] == "INGET", "modellen ska välja ur katalogen"
+        return svar
+    return llm
+
+
+def test_ai_provar_sin_egen_sekretessmarkering():
+    """Handling 9 fick OSL 23:1 (förskola) fast mejlet gällde en elev i grundskolan.
+    Andra passet ska rätta grannparagrafen, och aldrig ta bort markeringen."""
+    import asyncio
+    from diarium.agent import kontrollera_lagrum
+    kor = lambda svar, lagrum="OSL 23:1": asyncio.run(  # noqa: E731
+        kontrollera_lagrum("katalog", "Mejl om en elevs närvaro", lagrum, "motivering", _kontroll(svar)))
+
+    # Passar: markeringen står kvar.
+    assert kor({"passar": "JA", "battre_lagrum": "INGET", "skal": "stämmer"}) == ("OSL 23:1", False, "stämmer")
+
+    # Fel grannparagraf: rättas till den som AI:n väljer ur katalogen.
+    assert kor({"passar": "NEJ", "battre_lagrum": "OSL 23:2 st.2", "skal": "gäller skola"}) == \
+        ("OSL 23:2 st.2", False, "gäller skola")
+
+    # Ingen paragraf passar, eller AI:n är osäker: markeringen står kvar, men flaggas.
+    for svar in ({"passar": "NEJ", "battre_lagrum": "INGET", "skal": "ingen passar"},
+                 {"passar": "OSAKER", "battre_lagrum": "INGET", "skal": "vet ej"}):
+        lagrum, osaker, _ = kor(svar)
+        assert (lagrum, osaker) == ("OSL 23:1", True), "markeringen tas aldrig bort av AI:n"
+
+    # Utan markering görs ingen kontroll, och ett fel i LLM:en flaggas som osäkert.
+    assert kontrollera_lagrum.__doc__ and asyncio.run(kontrollera_lagrum("k", "t", "", "m", _kontroll({}))) == ("", False, "")
+
+    async def trasig(*a, **kw):
+        raise RuntimeError("nere")
+    assert asyncio.run(kontrollera_lagrum("k", "t", "OSL 23:1", "m", trasig))[1] is True
+
+
+def test_ai_tanker_innan_den_svarar(monkeypatch):
+    """Användaren 2026-09-27: modellen ska resonera innan den klassar. Går att stänga av."""
+    import asyncio
+    import diarium.agent as agent
+    skickat = {}
+
+    class FejkSvar:
+        status_code = 200
+        def raise_for_status(self): pass
+        def json(self): return {"choices": [{"message": {"content": "{}"}}]}
+
+    class FejkKlient:
+        def __init__(self, **kw): skickat["timeout"] = kw.get("timeout")
+        async def __aenter__(self): return self
+        async def __aexit__(self, *a): return False
+        async def post(self, url, headers=None, json=None):
+            skickat["body"] = json
+            return FejkSvar()
+
+    import httpx
+    monkeypatch.setattr(httpx, "AsyncClient", FejkKlient)
+    asyncio.run(agent.ask_llm("fråga"))
+    assert skickat["body"]["chat_template_kwargs"] == {"enable_thinking": True}
+    assert skickat["timeout"] >= 900, "tänkandet tar längre tid"
+
+    monkeypatch.setenv("DIARIUM_AI_TANK", "0")
+    asyncio.run(agent.ask_llm("fråga"))
+    assert "chat_template_kwargs" not in skickat["body"]

@@ -55,21 +55,23 @@ syfte och kontakta externa.
 """
 
 # Sekretesskatalog – kontrollerad mot lagtext i docs/lagkallor/utdrag (hämtad 2026-09-23).
+# "galler_inte" säger när paragrafen INTE passar. Den texten finns med för att AI:n ska välja rätt
+# paragraf och inte ta en granne: 23:1 är förskola, 23:2 är elevhälsan, 25:1 är skolsköterskan.
 # Arbetsversion: ska granskas av jurist före drift. rakt = "om det kan antas att ... lider men",
 # omvänt = "om det inte står klart att ... kan röjas utan men".
 LAGRUM = {
-    "OSL 23:1": {"skyddar": "förskola: enskildas personliga förhållanden", "skaderekvit": "omvänt"},
-    "OSL 23:2": {"skyddar": "skola: elevhälsans psykologiska, psykosociala och specialpedagogiska insatser", "skaderekvit": "omvänt"},
-    "OSL 23:2 st.2": {"skyddar": "skola: särskild elevstödjande verksamhet i övrigt, ärenden om tillrättaförande eller skiljande av elev (inte beslut)", "skaderekvit": "rakt"},
-    "OSL 23:3": {"skyddar": "fritidshem: elevstödjande insatser (st. 1 omvänt) och andra personliga förhållanden (st. 2 rakt)", "skaderekvit": "omvänt"},
-    "OSL 25:1": {"skyddar": "elevhälsans medicinska insats (hälso- och sjukvård): hälsotillstånd och personliga förhållanden", "skaderekvit": "omvänt"},
-    "OSL 21:1": {"skyddar": "hälsa och sexualliv, om betydande men måste antas", "skaderekvit": "rakt"},
-    "OSL 21:3": {"skyddar": "adress, telefon, e-post m.m. när hot, våld eller allvarligt men kan antas (skyddade uppgifter)", "skaderekvit": "rakt"},
-    "OSL 21:7": {"skyddar": "personuppgift som efter utlämnande kan antas behandlas i strid med GDPR", "skaderekvit": "rakt"},
-    "OSL 39:1": {"skyddar": "personalsocial verksamhet: psykolog, personalkonsulent o.d.", "skaderekvit": "omvänt"},
-    "OSL 39:2": {"skyddar": "övrig personaladministration: anställds hälsotillstånd (t.ex. sjukskrivning, rehabilitering), omplacering, pensionering (inte anställning, disciplinansvar eller beslut)", "skaderekvit": "rakt"},
-    "OSL 39:3": {"skyddar": "personaladministration: personliga förhållanden vid risk för våld/allvarligt men; personalens adress, telefon m.m.", "skaderekvit": "rakt"},
-    "OSL 19:1": {"skyddar": "huvudmannens affärs- eller driftförhållanden (undantag enligt 19:1 a: antagning i avslutade ärenden, anställning, lön, antal elever, grupper, betyg/resultat, lärartäthet, enskilda elever/vårdnadshavare)", "skaderekvit": "rakt"},
+    "OSL 23:1": {"skyddar": "förskola: enskildas personliga förhållanden", "skaderekvit": "omvänt", "galler_inte": "Gäller BARA förskola (och pedagogisk omsorg). Använd den ALDRIG för grundskola, gymnasium eller fritidshem. Handlar texten om en elev, en klass, en årskurs eller undervisning är det inte 23:1."},
+    "OSL 23:2": {"skyddar": "skola: elevhälsans psykologiska, psykosociala och specialpedagogiska insatser", "skaderekvit": "omvänt", "galler_inte": "Gäller BARA elevhälsans psykologiska, psykosociala och specialpedagogiska insatser. Vanlig skolgång, närvaro, betyg eller kontakt med vårdnadshavare är inte 23:2. Elevhälsans medicinska del är 25:1. Annat elevstöd är 23:2 st.2."},
+    "OSL 23:2 st.2": {"skyddar": "skola: särskild elevstödjande verksamhet i övrigt, ärenden om tillrättaförande eller skiljande av elev (inte beslut)", "skaderekvit": "rakt", "galler_inte": "Gäller annat särskilt elevstöd och ärenden om tillrättaförande eller skiljande av elev. Gäller inte själva beslutet i ett sådant ärende: beslutet är offentligt."},
+    "OSL 23:3": {"skyddar": "fritidshem: elevstödjande insatser (st. 1 omvänt) och andra personliga förhållanden (st. 2 rakt)", "skaderekvit": "omvänt", "galler_inte": "Gäller BARA fritidshem. Inte förskola (23:1) och inte skola (23:2)."},
+    "OSL 25:1": {"skyddar": "elevhälsans medicinska insats (hälso- och sjukvård): hälsotillstånd och personliga förhållanden", "skaderekvit": "omvänt", "galler_inte": "Gäller BARA elevhälsans medicinska insats: skolsköterska, skolläkare, journaler. Skolpsykolog och kurator är 23:2."},
+    "OSL 21:1": {"skyddar": "hälsa och sexualliv, om betydande men måste antas", "skaderekvit": "rakt", "galler_inte": "Kräver att BETYDANDE men måste antas. Används sällan, och bara för hälsa eller sexualliv. Räcker inte som allmän markering."},
+    "OSL 21:3": {"skyddar": "adress, telefon, e-post m.m. när hot, våld eller allvarligt men kan antas (skyddade uppgifter)", "skaderekvit": "rakt", "galler_inte": "Gäller kontaktuppgifter när det finns hot, våld eller skyddade personuppgifter. Inte vanliga adresser utan hot."},
+    "OSL 21:7": {"skyddar": "personuppgift som efter utlämnande kan antas behandlas i strid med GDPR", "skaderekvit": "rakt", "galler_inte": "Gäller bara när mottagaren kan antas behandla uppgiften i strid med GDPR, till exempel massuttag av personuppgifter. Inte vanliga enstaka utlämnanden."},
+    "OSL 39:1": {"skyddar": "personalsocial verksamhet: psykolog, personalkonsulent o.d.", "skaderekvit": "omvänt", "galler_inte": "Gäller personalsocial verksamhet (företagshälsa, personalkonsulent). Inte vanliga personalärenden."},
+    "OSL 39:2": {"skyddar": "övrig personaladministration: anställds hälsotillstånd (t.ex. sjukskrivning, rehabilitering), omplacering, pensionering (inte anställning, disciplinansvar eller beslut)", "skaderekvit": "rakt", "galler_inte": "Gäller anställds hälsa, omplacering och pension. Inte anställning, lön, disciplinärende eller beslut."},
+    "OSL 39:3": {"skyddar": "personaladministration: personliga förhållanden vid risk för våld/allvarligt men; personalens adress, telefon m.m.", "skaderekvit": "rakt", "galler_inte": "Gäller personalens kontaktuppgifter vid risk för våld eller allvarligt men. Inte vanliga tjänstekontaktuppgifter."},
+    "OSL 19:1": {"skyddar": "huvudmannens affärs- eller driftförhållanden (undantag enligt 19:1 a: antagning i avslutade ärenden, anställning, lön, antal elever, grupper, betyg/resultat, lärartäthet, enskilda elever/vårdnadshavare)", "skaderekvit": "rakt", "galler_inte": "Gäller huvudmannens affärs- och driftförhållanden. Undantagen i 19:1 a är offentliga: antagning i avslutade ärenden, anställning, lön, antal elever, grupper, betyg och resultat, lärartäthet."},
 }
 
 # Informationshanteringsplan: processer med bevarandetider (år)

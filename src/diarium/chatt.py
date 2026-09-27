@@ -220,10 +220,16 @@ def kontaktperson(conn):
 async def anropa_llm(messages, tools):
     """Anropa lokal LLM via OpenAI-kompatibel API."""
     url = get_llm_url()
-    async with httpx.AsyncClient(timeout=300) as client:
+    # Modellen tänker först och svarar sedan. "medium" är en avvägning: svaret blir mer genomtänkt
+    # och tar några tiotals sekunder. Tanken kommer i reasoning_content och visas inte för personen.
+    tank = {"enable_thinking": True, "reasoning_effort": os.environ.get("DIARIUM_CHATT_TANKE", "medium")}
+    if os.environ.get("DIARIUM_CHATT_TANKE") == "av":
+        tank = {"enable_thinking": False}
+    async with httpx.AsyncClient(timeout=900) as client:
         r = await client.post(
             f"{url}/v1/chat/completions",
-            json={"model": "local", "temperature": 0, "messages": messages, **({"tools": tools} if tools else {})}
+            json={"model": "local", "temperature": 0, "messages": messages, "chat_template_kwargs": tank,
+                  **({"tools": tools} if tools else {})}
         )
         r.raise_for_status()
         data = r.json()

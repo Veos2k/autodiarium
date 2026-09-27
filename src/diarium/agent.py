@@ -77,7 +77,7 @@ def klassa_schema(lagrum, processer, taggar=()):
     }
 
 
-async def ask_llm(prompt, system_prompt=None, schema=None):
+async def ask_llm(prompt, system_prompt=None, schema=None, tank=None):
     """Ask the local LLM via OpenAI-compatible API."""
     import httpx
     url = get_llm_url()
@@ -96,7 +96,14 @@ async def ask_llm(prompt, system_prompt=None, schema=None):
                             if schema else {"type": "json_object"})
     }
 
-    async with httpx.AsyncClient(timeout=300) as client:
+    if tank is None:
+        tank = os.environ.get("DIARIUM_AI_TANK", "1") != "0"
+    if tank:
+        # Modellen tänker först och svarar sedan. Tanken kommer i reasoning_content och
+        # stör inte JSON-svaret. Det tar längre tid men ger rätt paragraf oftare.
+        body["chat_template_kwargs"] = {"enable_thinking": True}
+
+    async with httpx.AsyncClient(timeout=900) as client:
         resp = await client.post(f"{url}/v1/chat/completions", headers=headers, json=body)
         resp.raise_for_status()
         data = resp.json()
@@ -151,6 +158,58 @@ def samma_lagrum_som_markeringen(lagrum, markering):
     bas = lambda x: x.split(" st")[0]  # noqa: E731
     lika = [m for m in markering if bas(m) == bas(lagrum)]
     return lika[0] if len(lika) == 1 else lagrum
+
+
+KONTROLL_SYSTEM = """Du kontrollerar en sekretessmarkering i ett svenskt skoldiarium.
+Du får en handling, ett föreslaget lagrum och en sekretesskatalog. I katalogen står "galler_inte":
+när paragrafen INTE passar. Läs den noga. Grannparagrafer förväxlas lätt:
+23:1 är förskola, 23:2 är elevhälsans psykologiska och psykosociala insatser,
+23:2 st.2 är annat särskilt elevstöd, 23:3 är fritidshem, 25:1 är skolsköterskan och skolläkaren.
+Svara JA bara om paragrafen verkligen passar verksamheten och uppgiften.
+Svara NEJ om paragrafen inte passar, och välj då den paragraf i katalogen som passar bäst i
+battre_lagrum. Passar ingen alls: svara NEJ och välj INGET. Välj INGET när handlingen inte rör en enskild
+person eller ett annat skyddat intresse, till exempel en faktura, ett protokoll utan personuppgifter
+eller ett allmänt informationsmejl.
+Svara OSAKER om du inte kan avgöra. Hitta aldrig på en paragraf som inte står i katalogen."""
+
+def kontroll_schema(lagrum):
+    """Schema för andra passet. battre_lagrum är en lista att välja ur: modellen kan inte
+    skriva fritext som "inget passar", för då går rättelsen förlorad."""
+    return {
+        "type": "object",
+        "properties": {
+            "passar": {"type": "string", "enum": ["JA", "NEJ", "OSAKER"]},
+            "battre_lagrum": {"type": "string", "enum": ["INGET"] + list(lagrum)},
+            "skal": {"type": "string", "maxLength": 300},
+        },
+        "required": ["passar", "battre_lagrum", "skal"],
+    }
+
+
+async def kontrollera_lagrum(sekretess_text, handling_text, lagrum, motivering, llm=None):
+    """Andra passet: AI:n prövar sitt eget förslag mot katalogen innan det sparas.
+    Returnerar (lagrum, osaker, skal). Markeringen tas aldrig bort: en markering för mycket
+    rättar registratorn vid granskningen, en markering för lite kan röja en uppgift."""
+    if not lagrum:
+        return lagrum, False, ""
+    from .katalog import LAGRUM
+    llm = llm or ask_llm
+    prompt = (f"Sekretesskatalog:\n{sekretess_text}\n\n"
+              f"Handling:\n{handling_text[:2000]}\n\n"
+              f"Föreslaget lagrum: {lagrum}\nMotivering: {motivering}\n\n"
+              "Passar lagrummet?")
+    try:
+        svar = await llm(prompt, KONTROLL_SYSTEM, kontroll_schema(LAGRUM))
+    except Exception as e:
+        print(f"kontrollera_lagrum misslyckades: {e}")
+        return lagrum, True, "kontrollen kunde inte göras"
+    skal = (svar.get("skal") or "").strip()
+    battre = (svar.get("battre_lagrum") or "").strip()
+    if svar.get("passar") == "JA":
+        return lagrum, False, skal
+    if svar.get("passar") == "NEJ" and battre in LAGRUM and battre != lagrum:
+        return battre, False, skal
+    return lagrum, True, skal
 
 
 def mcp_call_tool(session):
@@ -606,6 +665,21 @@ async def process_inkorg_once(token, llm_func=None):
                     fore = str(handling.get(falt) or "")
                     if "@" in fore and "@" not in str(args[falt] or ""):
                         args[falt] = fore
+                
+                # Andra passet: pröva den föreslagna markeringen mot katalogen innan den sparas.
+                if args["sekretess_lagrum"]:
+                    forsta = args["sekretess_lagrum"][0]
+                    nytt, osaker, skal = await kontrollera_lagrum(
+                        sekretess_text, handling_text, forsta, args["motivering"])
+                    if nytt != forsta:
+                        args["sekretess_lagrum"] = [nytt] + [x for x in args["sekretess_lagrum"][1:] if x != nytt]
+                        args["motivering"] = (args["motivering"] + f" AI:n ändrade lagrummet till {nytt}: {skal}").strip()
+                    if osaker:
+                        args["motivering"] = (args["motivering"] + " AI:n är osäker på lagrummet"
+                                              + (f": {skal}" if skal else "")
+                                              + " Registratorn får pröva vid granskningen.").strip()
+                    if len(args["motivering"]) > 500:
+                        args["motivering"] = args["motivering"][:500]
                 
                 # Torkörning först
                 try:
