@@ -24,6 +24,8 @@ diarium-agent = "diarium.agent:run"
 diarium-init = "diarium.init:main"
 diarium-verifiera = "diarium.verifiera:main"
 diarium-sakerhetskopia = "diarium.sakerhetskopia:main"
+diarium-export = "diarium.export:main_export"
+diarium-import = "diarium.export:main_import"
 
 [build-system]
 requires = ["uv_build>=0.11.23,<0.12.0"]
