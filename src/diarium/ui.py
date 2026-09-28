@@ -1504,7 +1504,13 @@ def register_ui_routes(app):
             
             aktiv = _aktiv_fran_referer(request)
             from .guide import ai_lage
-            from .service import MAKULERA_SKAL
+            from .service import MAKULERA_SKAL, makulera_hinder
+            import time as _time
+            if handling.get("makulerad_at"):
+                # En makulerad registrering har en egen sida: vad som hände och vad som finns kvar.
+                return Response(render_template("makulerad.html", {"active": aktiv, "user": user, "handling": handling,
+                                                                   "arende": arende, "m": handling.get("makulering")}),
+                                media_type="text/html")
             html = render_template("handling.html", {
                 "active": aktiv,
                 "user": user,
@@ -1514,6 +1520,10 @@ def register_ui_routes(app):
                 # "Klart" visas bara i stunden (när sidan väntade på förslagen). Sedan säger märket samma sak.
                 "ai_lage": (lambda l: l if l and l["kod"] != "klar" else None)(ai_lage(conn, handling)),
                 "makulera_skal": MAKULERA_SKAL,
+                "makulera_hinder": makulera_hinder(conn, id),
+                # När sidan visades (samma form som loggen): ändrade AI-stödet något efter det, sparas bara det man
+                # själv ändrade, och inget godkänns blint (se api.handling_spara).
+                "laddad": _time.strftime("%Y-%m-%dT%H:%M:%SZ", _time.gmtime()),
                 "arende": arende,
                 "tags": [dict(r) for r in tags],
                 "files": [dict(r) for r in files],

@@ -909,6 +909,17 @@ async def handling_spara(request: Request, id: int):
         nya[k] = form.getlist(k)
     conn = get_db()
     try:
+        # AI-stödet kan ha fyllt i förslag efter att sidan visades. Då sparas bara det man själv ändrade (resten är
+        # AI-stödets förslag), och inget godkänns: man ska se förslagen först (fråga från användaren 2026-09-28).
+        laddad = str(form.get("laddad", ""))
+        ai_efter = bool(laddad) and conn.execute(
+            "SELECT 1 FROM audit_logg WHERE tabell = 'handling' AND rad_id = ? AND aktor_typ = 'AI' AND atgard = 'UPDATE' "
+            "AND ts > ?", (str(id), laddad)).fetchone() is not None
+        if ai_efter:
+            andrade = {x for x in str(form.get("andrade", "")).split(",") if x}
+            if "f-taggar" in andrade or "ny_tagg" in andrade:
+                andrade.add("taggar")
+            nya = {k: v for k, v in nya.items() if k in andrade}
         ny_tagg = [t.strip() for t in str(form.get("ny_tagg", "")).split(",") if t.strip()]
         for namn in ny_tagg:
             t = conn.execute("SELECT id FROM tagg WHERE godkand = 1 AND lower(namn) = lower(?)", (namn,)).fetchone()
@@ -917,9 +928,15 @@ async def handling_spara(request: Request, id: int):
             nya["taggar"].append(t["id"])
         try:
             andrat = handling_andra(conn, id, nya, aktor=("ANVANDARE", str(user["id"])),
-                                    godkann_av=user["namn"] if request.query_params.get("godkann") == "1" else None)
+                                    godkann_av=user["namn"] if request.query_params.get("godkann") == "1" and not ai_efter else None)
         except ValueError as e:
             raise HTTPException(400, str(e))
+        if ai_efter and request.headers.get("HX-Request"):
+            skapa = str(form.get("skapa", ""))
+            tillbaka = f"/handlingar/{id}" + (f"?skapa={skapa}" if re.fullmatch(r"\d+(,\d+)*", skapa) else "")
+            return Response(content=json.dumps({"andrade_falt": sorted(andrat), "godkand": False}), media_type="application/json",
+                            headers=kvitto("AI-stödet fyllde i förslag medan du arbetade. Det du själv ändrade är sparat. "
+                                           "Kontrollera förslagen och godkänn igen.", **{"HX-Redirect": tillbaka}))
         if request.query_params.get("godkann") == "1" and request.headers.get("HX-Request"):
             from .guide import nasta_ogranskad
             skapa = str(form.get("skapa", ""))
@@ -1004,8 +1021,11 @@ async def handling_makulera(request: Request, id: int):
         except LookupError:
             raise HTTPException(404, "Handlingen finns inte.")
         except ValueError as e:
-            falt = "ersatt_av" if "numret" in str(e) or "stå kvar" in str(e) else ("text" if "tecken" in str(e) else "skal")
-            raise HTTPException(400, str(e), headers={"X-Fel-Falt": falt})
+            # Pekar bara ut ett fält när felet gäller det fältet. Annars står felet vid knappen.
+            m = str(e)
+            falt = ("ersatt_av" if "numret" in m or "stå kvar" in m else "text" if "tecken" in m
+                    else "skal" if "Välj varför" in m else None)
+            raise HTTPException(400, m, headers={"X-Fel-Falt": falt} if falt else None)
         return Response(content=json.dumps({"ok": True}), media_type="application/json",
                         headers={"HX-Redirect": f"/handlingar/{id}"})
     finally:

@@ -2336,8 +2336,29 @@ def arende_andra(conn, arende_id, rubrik=None, process_kod=None, aktor=("SYSTEM"
 MAKULERA_SKAL = {
     "DUBBEL": "Samma handling är registrerad två gånger",
     "FEL_FIL": "Fel fil registrerades",
-    "INTE_HANDLING": "Det är inte en handling hos skolan",
+    "INTE_HANDLING": "Det är inte en handling hos skolan (till exempel ett privat meddelande)",
+    "UTKAST": "Ett utkast eller arbetsmaterial registrerades av misstag",
+    "TEST": "Provregistrering eller övning",
+    "ANNAT": "Annat skäl (beskriv nedan)",
 }
+
+
+def makulera_hinder(conn, handling_id):
+    """Varför handlingen inte går att makulera, eller None. Visas på sidan i stället för formuläret."""
+    h = conn.execute("SELECT gallrad_at, makulerad_at FROM handling WHERE id = ?", (handling_id,)).fetchone()
+    if not h:
+        return "Handlingen finns inte."
+    if h["makulerad_at"]:
+        return "Registreringen är redan makulerad."
+    if h["gallrad_at"]:
+        return "Handlingen är gallrad."
+    if conn.execute("SELECT 1 FROM begaran WHERE kalla_handling_id = ?", (handling_id,)).fetchone():
+        return ("Handlingen är själva begäran i ett ärende. Den går inte att makulera. Är begäran registrerad av misstag, "
+                "avsluta den på begäransidan och skriv varför.")
+    if conn.execute("SELECT 1 FROM begaran_handling bh JOIN begaran b ON b.id = bh.begaran_id "
+                    "WHERE bh.handling_id = ? AND b.status != 'NY'", (handling_id,)).fetchone():
+        return "Handlingen har prövats i en begäran. Den går inte att makulera."
+    return None
 
 
 def makulera(conn, handling_id, skal, text, ersatt_av=None, store=None, aktor=("ANVANDARE", None)):
@@ -2348,18 +2369,14 @@ def makulera(conn, handling_id, skal, text, ersatt_av=None, store=None, aktor=("
     h = conn.execute("SELECT id, gallrad_at FROM handling WHERE id = ?", (handling_id,)).fetchone()
     if not h:
         raise LookupError("handling")
-    if h["gallrad_at"]:
-        raise ValueError("Handlingen är redan makulerad eller gallrad.")
+    hinder = makulera_hinder(conn, handling_id)
+    if hinder:
+        raise ValueError(hinder)
     if skal not in MAKULERA_SKAL:
         raise ValueError("Välj varför registreringen ska makuleras.")
     text = " ".join((text or "").split())
     if len(text) < 10:
         raise ValueError("Skriv kort vad som blev fel (minst 10 tecken).")
-    if conn.execute("SELECT 1 FROM begaran WHERE kalla_handling_id = ?", (handling_id,)).fetchone():
-        raise ValueError("Handlingen är själva begäran i ett ärende. Den går inte att makulera.")
-    if conn.execute("SELECT 1 FROM begaran_handling bh JOIN begaran b ON b.id = bh.begaran_id "
-                    "WHERE bh.handling_id = ? AND b.status != 'NY'", (handling_id,)).fetchone():
-        raise ValueError("Handlingen har prövats i en begäran. Den går inte att makulera.")
     if skal == "DUBBEL":
         try:
             ersatt_av = int(ersatt_av)
@@ -2370,7 +2387,11 @@ def makulera(conn, handling_id, skal, text, ersatt_av=None, store=None, aktor=("
             raise ValueError("Handlingen som ska stå kvar finns inte, eller är samma handling.")
     else:
         ersatt_av = None
-    orsak = {"skal": skal, "skal_text": MAKULERA_SKAL[skal], "text": text, "ersatt_av": ersatt_av}
+    vem = None
+    if aktor[0] == "ANVANDARE" and aktor[1]:
+        r = conn.execute("SELECT namn FROM anvandare WHERE id = ?", (int(aktor[1]),)).fetchone()
+        vem = r["namn"] if r else None
+    orsak = {"skal": skal, "skal_text": MAKULERA_SKAL[skal], "text": text, "ersatt_av": ersatt_av, "av": vem}
     with conn:
         # Ta bort den ur en öppen begäran och ur AI-stödets köer först.
         conn.execute("DELETE FROM begaran_handling WHERE handling_id = ?", (handling_id,))

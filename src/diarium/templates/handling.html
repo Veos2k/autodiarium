@@ -34,6 +34,7 @@
 {% if user.roll == "ADMIN" and not handling.gallrad_at %}
 <form id="uppgifter" hx-post="/api/handlingar/{{ handling.id }}" hx-disabled-elt="button"{% if handling.granskad_av %} data-spara-vid-andring{% endif %}>
 {% if skapa_lista %}<input type="hidden" name="skapa" value="{{ skapa_lista }}">{% endif %}
+{% if not handling.granskad_av %}<input type="hidden" name="laddad" value="{{ laddad }}"><input type="hidden" name="andrade" value="">{% endif %}
 <table class="fakta redigera">
     <tr><th scope="row"><label for="f-beskrivning">Beskrivning</label></th>
         <td><input type="text" id="f-beskrivning" name="beskrivning" value="{{ handling.beskrivning or '' }}" maxlength="80" required aria-describedby="tips-beskrivning">
@@ -199,6 +200,9 @@
 <summary>Makulera felregistrering</summary>
 <p>Använd det här bara om registreringen blev fel: samma handling två gånger, fel fil, eller något som inte är en handling hos skolan (till exempel ett privat meddelande). En allmän handling som hör till skolan får inte tas bort. Den bevaras och gallras bara enligt informationshanteringsplanen.</p>
 <p>Numret står kvar i diariet, märkt makulerad, med skälet. Filen och personuppgifterna tas bort. Det går inte att ångra.</p>
+{% if makulera_hinder %}
+<p class="notis" role="status"><strong>Den här registreringen går inte att makulera.</strong> {{ makulera_hinder }}</p>
+{% else %}
 <form hx-post="/api/handlingar/{{ handling.id }}/makulera" hx-disabled-elt="find button" data-kraver-inmatning
       hx-confirm="Makulera registreringen av handling {{ handling.id }}? Filen tas bort, och det går inte att ångra.">
     <fieldset>
@@ -212,11 +216,12 @@
         <input type="number" id="mak-ersatt" name="ersatt_av" min="1" inputmode="numeric" placeholder="Till exempel {{ handling.id - 1 if handling.id > 1 else 2 }}">
     </div>
     <div class="form-row">
-        <label for="mak-text">Vad blev fel?</label>
+        <label for="mak-text">Vad blev fel? (krävs, också för skälen ovan)</label>
         <textarea id="mak-text" name="text" rows="2" maxlength="500" required minlength="10" placeholder="Till exempel: filen registrerades två gånger, en gång per e-post och en gång i Skapa."></textarea>
     </div>
     <button type="submit" class="fara">Makulera registreringen</button>
 </form>
+{% endif %}
 </details>
 {% endif %}
 {% endblock %}

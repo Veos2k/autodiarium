@@ -37,7 +37,7 @@ def test_makulera_dubbelregistrering(env, tmp_path, monkeypatch):
     b = _ny(client, "Protokoll ett, skannat igen").json()["nya"][0]
     s = BeautifulSoup(client.get(f"/handlingar/{b}").text, "html.parser")
     form = s.select_one("#makulera form")
-    assert form and form.select_one("button.fara") and len(form.select("input[name=skal]")) == 3
+    assert form and form.select_one("button.fara") and len(form.select("input[name=skal]")) == 6
     # Skäl och förklaring krävs, och vid dubbel: numret på den som står kvar.
     r = client.post(f"/api/handlingar/{b}/makulera", data={"skal": "DUBBEL", "text": "Skannades två gånger."}, headers=_h(client))
     assert r.status_code == 400 and r.headers.get("X-Fel-Falt") == "ersatt_av"
@@ -52,10 +52,16 @@ def test_makulera_dubbelregistrering(env, tmp_path, monkeypatch):
     assert rader(db, f"SELECT COUNT(*) FROM audit_logg WHERE tabell = 'handling' AND rad_id = '{b}' AND kanal = 'makulering'") == 1
     rad = json.loads(open(tmp_path / "j.jsonl").read().splitlines()[-1])
     assert rad["handling_ids"] == [b] and rad["makulering"]["skal"] == "DUBBEL"
-    # Sidan säger att den är makulerad och pekar på den som står kvar. Den kan inte makuleras igen.
+    # En egen sida: att den är makulerad, när och av vem, skälet, den som står kvar och vad som finns kvar.
+    # Inget formulär: den går inte att ändra eller makulera igen.
     s = BeautifulSoup(client.get(f"/handlingar/{b}").text, "html.parser")
-    assert "Registreringen är makulerad" in s.select_one("#makulerad").get_text() and s.select_one(f"#makulerad a[href='/handlingar/{a}']")
-    assert not s.select_one("#makulera")
+    text = s.get_text(" ", strip=True)
+    assert f"Handling {b} är makulerad" in text and "Samma handling är registrerad två gånger" in text
+    assert "Skannades två gånger." in text and "Vad finns kvar?" in text
+    assert s.select_one(f"a[href='/handlingar/{a}']")
+    assert not s.select_one("#makulera") and not s.select_one("form#uppgifter")
+    r = client.post(f"/api/handlingar/{b}/makulera", data={"skal": "TEST", "text": "Försöker igen här."}, headers=_h(client))
+    assert r.status_code == 400
     # Den försvinner ur sökningen och ur listan att granska. Den andra står kvar.
     ids = [int(x.get_text(strip=True)) for x in BeautifulSoup(client.get("/sok").text, "html.parser").select("table.traffar tbody td:first-child > a")]
     assert b not in ids and a in ids
@@ -67,7 +73,10 @@ def test_prövad_handling_och_begaran_makuleras_inte(env):
     kalla = rader(db, "SELECT MIN(kalla_handling_id) FROM begaran WHERE kalla_handling_id IS NOT NULL")
     assert kalla, "testdatan ska ha en begäran som kom in som en handling"
     r = client.post(f"/api/handlingar/{kalla}/makulera", data={"skal": "FEL_FIL", "text": "Fel fil registrerades."}, headers=_h(client))
-    assert r.status_code == 400 and "begäran" in r.json()["detail"]
+    assert r.status_code == 400 and "begäran" in r.json()["detail"] and "X-Fel-Falt" not in r.headers
+    # Sidan visar varför, i stället för ett formulär som inte går att använda (fel hittat av användaren 2026-09-28).
+    s = BeautifulSoup(client.get(f"/handlingar/{kalla}").text, "html.parser")
+    assert s.select_one("#makulera") and not s.select_one("#makulera form") and "går inte att makulera" in s.select_one("#makulera").get_text()
     provad = rader(db, "SELECT MIN(bh.handling_id) FROM begaran_handling bh JOIN begaran b ON b.id = bh.begaran_id WHERE b.status != 'NY'")
     if provad:
         r = client.post(f"/api/handlingar/{provad}/makulera", data={"skal": "FEL_FIL", "text": "Fel fil registrerades."}, headers=_h(client))

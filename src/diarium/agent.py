@@ -766,6 +766,10 @@ async def process_inkorg_once(token, llm_func=None):
                     if result.isError:
                         raise ValueError(result.content[0].text)
                 except ValueError as e:
+                    if "redan granskad" in str(e):
+                        # Registratorn hann granska och godkänna först. Det en människa har godkänt ändras inte.
+                        print(f"Handling {handling_id} är redan granskad: inget förslag sparas.")
+                        continue
                     # Retry once with error message
                     print(f"Server error, retrying: {e}")
                     try:

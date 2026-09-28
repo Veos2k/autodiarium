@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Handling {{ handling.id }} är makulerad - Diarium{% endblock %}
+{% block heading %}Handling {{ handling.id }} är makulerad{% endblock %}
+{% block content %}
+{# Sidan för en makulerad registrering (beslut av användaren 2026-09-28): tydligt att den är makulerad, när, av vem
+   och varför, och vad som finns kvar i diariet. #}
+<p><a href="/">← Till Idag</a></p>
+<section class="kort makulerad-sida" role="status">
+<p class="notis varning"><strong>Registreringen är makulerad.</strong> Numret står kvar i diariet med skälet. Filen och personuppgifterna är borttagna. Det går inte att ångra.</p>
+<dl class="uppgifter">
+    <dt>Handlingsnummer</dt><dd>{{ handling.id }}</dd>
+    {% if arende %}<dt>Ärende</dt><dd><a href="/arenden/{{ arende.id }}">{{ arende.arende_nr }}</a> {{ arende.rubrik }}</dd>{% endif %}
+    <dt>{{ "Upprättad" if handling.riktning_kod == "UPPRATTAD" else "Kom in" }}</dt><dd>{{ (handling.inkom_at or handling.upprattad_at) | datum }}</dd>
+    <dt>Beskrivning</dt><dd>{{ handling.beskrivning or "–" }}</dd>
+    <dt>Makulerad</dt><dd>{{ handling.makulerad_at | datum }}{% if m and m.av %}, av {{ m.av }}{% endif %}</dd>
+    <dt>Skäl</dt><dd>{{ m.skal_text if m else "Felregistrering" }}</dd>
+    {% if m and m.text %}<dt>Vad som blev fel</dt><dd>{{ m.text }}</dd>{% endif %}
+    {% if m and m.ersatt_av %}<dt>Handlingen finns som</dt><dd><a href="/handlingar/{{ m.ersatt_av }}">Handling {{ m.ersatt_av }}</a></dd>{% endif %}
+</dl>
+<h2>Vad finns kvar?</h2>
+<ul class="lista">
+    <li><strong>Kvar i diariet:</strong> numret, datumet, beskrivningen, ärendet och skälet till makuleringen. Så syns det att numret har använts, och varför det inte finns någon handling.</li>
+    <li><strong>Borttaget:</strong> filen, texten i den, och avsändare och mottagare.</li>
+    <li><strong>Loggen:</strong> vem som registrerade och makulerade, och när. Händelsen finns också i gallringsjournalen, så att makuleringen görs om om en säkerhetskopia läses tillbaka.</li>
+</ul>
+<p class="knapprad"><a class="knapp" href="/">Till Idag</a> <a class="knapp sekundar" href="/skapa">Registrera en ny handling</a></p>
+</section>
+{% endblock %}

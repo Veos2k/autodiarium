@@ -913,3 +913,16 @@ const lasKnappar = () => document.querySelectorAll('button[data-last]').forEach(
 document.body.addEventListener('htmx:afterRequest', () => setTimeout(lasKnappar, 0));
 document.body.addEventListener('htmx:afterSettle', () => setTimeout(lasKnappar, 0));
 function slappKnapp(b, las) { if (!b) return; b.disabled = las; if (las) b.dataset.last = '1'; else delete b.dataset.last; }
+
+
+// Handlingens formulär: kom ihåg vilka fält man själv har ändrat. Servern behöver veta det om AI-stödet fyller i
+// förslag medan man arbetar: då sparas bara det man ändrade, och inget godkänns utan att man har sett förslagen.
+(() => {
+    const form = document.querySelector('form#uppgifter');
+    const falt = form && form.querySelector('input[name=andrade]');
+    if (!falt) return;
+    const namn = new Set();
+    const markera = e => { if (e.target.name && e.target.name !== 'andrade') { namn.add(e.target.name); falt.value = [...namn].join(','); } };
+    form.addEventListener('input', markera);
+    form.addEventListener('change', markera);
+})();
