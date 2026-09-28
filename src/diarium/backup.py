@@ -1028,6 +1028,11 @@ def _schema_loop(db_path, store):
             schema_tick(db_path, store)
         except Exception as e:  # schemat får aldrig dö, men felet ska synas i serverns logg
             print(f"schemat för säkerhetskopian: {e}", file=sys.stderr)
+        try:
+            from . import lagkallor  # lagwikin kontrolleras mot lagtexten en eller två gånger per år
+            lagkallor.schema_tick(db_path)
+        except Exception as e:
+            print(f"schemat för lagwikin: {e}", file=sys.stderr)
         time.sleep(60)
 
 

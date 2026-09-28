@@ -1,0 +1,91 @@
+"""Gate (senior): lagwikin hålls aktuell (önskemål från användaren 2026-09-28).
+
+Lagtexten hämtas bara över HTTPS från riksdagen.se och EU:s publikationsbyrå. Ändras en paragraf som en sida bygger
+på, blir det ett förslag med AI-stödets utkast. Inget ändras i wikin förrän registratorn godkänner."""
+from datetime import datetime, timezone
+
+import pytest
+from bs4 import BeautifulSoup
+
+from test_ui_flows import env, logga_in, rader  # noqa: F401
+
+
+def _h(client):
+    return {"HX-Request": "true", "X-CSRF": client.cookies.get("csrf")}
+
+
+def test_paragrafer_och_skillnad():
+    from diarium import lagkallor as lk
+    al = lk.baslinje("arkivlag")
+    p = lk.paragrafer(al)
+    assert "6" in p and "2 a" in p and p["6"].startswith("6 §")
+    sl = lk.paragrafer(lk.baslinje("skollag"))
+    assert "29:16 f" in sl
+    ny = al.replace("Varje myndighet ska", "Varje myndighet och huvudman ska", 1)
+    andrat = [a["paragraf"] for a in lk.andrade_paragrafer(al, ny)]
+    assert andrat and all(k in p for k in andrat)
+
+
+def test_bara_https_fran_tillatna_vardar():
+    from diarium import lagkallor as lk
+    for url in ("http://data.riksdagen.se/dokument/sfs-1990-782.text", "https://example.com/lag.txt",
+                "https://data.riksdagen.se.example.com/x"):
+        with pytest.raises(ValueError):
+            lk._hamta_riktigt(url)
+
+
+def test_andring_blir_forslag_och_godkanns(env, monkeypatch):
+    client, db = env
+    logga_in(client, "ADMIN")
+    from diarium import lagkallor as lk
+    al = lk.baslinje("arkivlag")
+    sexan = lk.paragrafer(al)["6"]
+    ny_al = al.replace(sexan.splitlines()[0], sexan.splitlines()[0] + " Arkivet ska också vara digitalt.", 1)
+    riktig = lk.HAMTA
+    monkeypatch.setattr(lk, "HAMTA", lambda url: ny_al if "1990-782" in url else riktig(url))
+    r = client.post("/api/lagwiki/kontrollera", headers=_h(client))
+    assert r.status_code == 200
+    s = BeautifulSoup(client.get("/installningar/lagwiki").text, "html.parser")
+    assert "Ändrad" in s.select_one("#lage").get_text()
+    f = s.select_one("#forslag article")
+    assert f and "Arkivlagen" in f.get_text() and "Arkivet ska också vara digitalt." in f.get_text()
+    fid = int(f["id"][1:])
+    # Inget ändras förrän registratorn godkänner.
+    assert "Arkivet ska också vara digitalt" not in client.get("/wiki/arkivlagen").text
+    text = f.select_one("textarea").get_text() + "\n\nArkivet ska också vara digitalt (ny text)."
+    assert client.post(f"/api/lagwiki/forslag/{fid}/godkann", data={"text": text}, headers=_h(client)).status_code == 200
+    w = BeautifulSoup(client.get("/wiki/arkivlagen").text, "html.parser").get_text()
+    assert "Arkivet ska också vara digitalt (ny text)." in w and "uppdaterades efter en lagändring" in w
+    assert rader(db, "SELECT COUNT(*) FROM audit_logg WHERE kanal = 'lagwiki' AND tabell = 'wiki'") == 1
+    # Inställningarna visar läget.
+    s = BeautifulSoup(client.get("/installningar").text, "html.parser")
+    assert s.select_one("#lagwiki a[href='/installningar/lagwiki']")
+
+
+def test_oforandrad_lagtext_ger_inga_forslag(env):
+    client, db = env
+    logga_in(client, "ADMIN")
+    client.post("/api/lagwiki/kontrollera", headers=_h(client))
+    assert rader(db, "SELECT COUNT(*) FROM wiki_forslag") == 0
+    s = BeautifulSoup(client.get("/installningar/lagwiki").text, "html.parser")
+    assert "Oförändrad" in s.select_one("#lage").get_text() and "Inga sidor behöver uppdateras" in s.get_text()
+
+
+def test_schemat(env):
+    _, db = env
+    from diarium import lagkallor as lk
+    from diarium.db import connect
+    c = connect(db)
+    lk.forbered(c)
+    jan, mars = datetime(2028, 1, 10, tzinfo=timezone.utc), datetime(2028, 3, 10, tzinfo=timezone.utc)
+    assert lk.dags(c, jan) and not lk.dags(c, mars)
+    with c:
+        c.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('lagwiki_senast_koll', '2028-01-05T10:00:00Z')")
+    assert not lk.dags(c, jan), "en gång per år"
+    with c:
+        c.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('lagwiki_intervall', 'HALVAR')")
+    assert lk.dags(c, datetime(2028, 7, 3, tzinfo=timezone.utc))
+    with c:
+        c.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('lagwiki_intervall', 'AV')")
+    assert not lk.dags(c, datetime(2029, 1, 3, tzinfo=timezone.utc))
+    c.close()

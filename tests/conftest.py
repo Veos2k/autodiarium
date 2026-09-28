@@ -29,3 +29,16 @@ def _ingen_riktig_sprakmodell_for_planen(monkeypatch):
         return {"plan": plan, "andringar": "Inget ändrat.", "fragor": []}
     monkeypatch.setattr(ihp, "LLM", fejk)
     yield
+
+
+
+@pytest.fixture(autouse=True)
+def _ingen_riktig_lagtext(monkeypatch):
+    """Lagwikins kontroll hämtar lagtext från riksdagen.se och EU. I testerna hämtas inget från nätet: texten är
+    baslinjen (oförändrad) och språkmodellen är påhittad. Tester som vill något annat byter själva."""
+    from diarium import lagkallor
+    monkeypatch.setattr(lagkallor, "HAMTA", lambda url: next(
+        (lagkallor.baslinje(k) or "" for k, v in lagkallor.KALLOR.items() if v["url"] == url), ""))
+    monkeypatch.setattr(lagkallor, "LLM", lambda s, p: {"text": p.split("Sidan:\n", 1)[1].split("\n\nÄndrade paragrafer", 1)[0],
+                                                         "sammanfattning": "Inget ändrat."})
+    yield

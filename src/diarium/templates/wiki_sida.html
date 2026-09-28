@@ -9,6 +9,9 @@
 {% if sida.kalla_url %}
 <p><strong>Lagtext:</strong> <a href="{{ sida.kalla_url }}">{{ sida.kalla_url }}</a></p>
 {% endif %}
+{# När lagtexten senast jämfördes med källan, och om sidan har uppdaterats efter en lagändring. #}
+{% if kontroll %}<p><small>Lagtexten jämfördes senast med {{ kontroll.kalla_namn }} {{ (kontroll.hamtad_at | datum).split(" ")[0] }}{% if kontroll.andrad_tom %} (ändrad t.o.m. {{ kontroll.andrad_tom }}){% endif %}.</small></p>{% endif %}
+{% if sida.uppdaterad_at %}<p><small>Sidan uppdaterades efter en lagändring {{ (sida.uppdaterad_at | datum).split(" ")[0] }}, godkänd av {{ sida.uppdaterad_av }}.</small></p>{% endif %}
 
 {% if sida.relaterade %}
 <h2>Relaterade sidor</h2>

@@ -1214,6 +1214,65 @@ async def ihp_mall(request: Request):
         conn.close()
 
 
+@app.post("/api/lagwiki/kontrollera")
+async def lagwiki_kontrollera(request: Request):
+    """Hämta lagtexten nu och jämför med wikin (i bakgrunden)."""
+    from . import lagkallor
+    require_role(request, "ADMIN")
+    if not lagkallor.starta(_ihp_db_path()):
+        raise HTTPException(409, "En kontroll pågår redan. Vänta tills den är klar.")
+    return Response(content=json.dumps({"ok": True}), media_type="application/json", headers={"HX-Refresh": "true"})
+
+
+@app.post("/api/lagwiki/intervall")
+async def lagwiki_intervall(request: Request):
+    from . import lagkallor
+    user = require_role(request, "ADMIN")
+    form = await request.form()
+    v = str(form.get("intervall", ""))
+    if v not in lagkallor.INTERVALL:
+        raise HTTPException(400, "Välj hur ofta lagtexten ska kontrolleras.", headers={"X-Fel-Falt": "intervall"})
+    conn = get_db()
+    try:
+        with conn:
+            conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('lagwiki_intervall', ?)", (v,))
+            from .db import logg
+            logg(conn, "ANVANDARE", "UPDATE", "installning", "lagwiki_intervall", efter=v, aktor_id=str(user["id"]))
+    finally:
+        conn.close()
+    from datetime import datetime as _dt
+    from zoneinfo import ZoneInfo as _Zi
+    return Response(content=f"Sparat kl. {_dt.now(_Zi('Europe/Stockholm')).strftime('%H.%M')}.", media_type="text/html")
+
+
+@app.post("/api/lagwiki/forslag/{fid}/godkann")
+async def lagwiki_godkann(request: Request, fid: int):
+    from . import lagkallor
+    user = require_role(request, "ADMIN")
+    form = await request.form()
+    conn = get_db()
+    try:
+        try:
+            lagkallor.godkann(conn, user, fid, str(form.get("text", "")))
+        except ValueError as e:
+            raise HTTPException(400, str(e), headers={"X-Fel-Falt": "text"})
+        return Response(content=json.dumps({"ok": True}), media_type="application/json", headers={"HX-Refresh": "true"})
+    finally:
+        conn.close()
+
+
+@app.post("/api/lagwiki/forslag/{fid}/avsla")
+async def lagwiki_avsla(request: Request, fid: int):
+    from . import lagkallor
+    user = require_role(request, "ADMIN")
+    conn = get_db()
+    try:
+        lagkallor.avsla(conn, user, fid)
+        return Response(content=json.dumps({"ok": True}), media_type="application/json", headers={"HX-Refresh": "true"})
+    finally:
+        conn.close()
+
+
 @app.post("/api/arenden/{id}/uppgifter")
 async def arende_uppgifter(request: Request, id: int):
     """Ändra ärendets rubrik och process. Varje ändring loggas med gammalt och nytt värde."""

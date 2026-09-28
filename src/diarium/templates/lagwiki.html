@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Lagwikin hålls aktuell - Diarium{% endblock %}
+{% block heading %}Lagwikin hålls aktuell{% endblock %}
+{% block content %}
+<p><a href="/installningar">← Till Inställningar</a></p>
+<p>Diariet jämför lagwikin med lagtexten hos två officiella källor: <strong>data.riksdagen.se</strong> (Riksdagens öppna data med den konsoliderade texten ur Svensk författningssamling) och <strong>EU:s publikationsbyrå</strong> (samma texter som EUR-Lex). Har en paragraf som en sida bygger på ändrats, skriver AI-stödet ett utkast till en ny sida. Du läser, ändrar och godkänner. Inget ändras i wikin utan att du har godkänt det.</p>
+
+<section class="kort" id="lage">
+<h2>Läget</h2>
+<form data-autospara hx-post="/api/lagwiki/intervall" hx-trigger="change" hx-target="#sparat-lagwiki">
+    <div class="form-row"><label for="lw-intervall">Kontrollera lagtexten</label>
+        <select id="lw-intervall" name="intervall">{% for k, t in intervaller.items() %}<option value="{{ k }}"{% if k == intervall %} selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+        <small>Många lagändringar börjar gälla den 1 januari eller den 1 juli. Två gånger per år fångar båda.</small></div>
+    <span id="sparat-lagwiki" class="sparat" role="status" aria-live="polite"></span>
+</form>
+{% if pagar %}
+{% with lage = {"kod": "arbetar", "text": "Diariet hämtar lagtexten och jämför den med wikin. Det tar någon minut."}, hid = "lagwiki", liten = False, url = "/installningar/lagwiki/lage", form = "lagwiki-form" %}{% include "_ai_lage.html" %}{% endwith %}
+{% else %}
+<p>{% if senast %}Senast kontrollerad {{ senast.klar_at | datum }}.{% else %}Lagtexten har inte kontrollerats än.{% endif %}</p>
+{% endif %}
+{% if senast and senast.resultat %}
+<div class="tabellram"><table>
+    <thead><tr><th scope="col">Lag</th><th scope="col">Resultat</th><th scope="col">Ändrad t.o.m.</th></tr></thead>
+    <tbody>{% for kod, r in senast.resultat.items() %}
+    <tr><td>{{ kallor[kod].namn }}</td>
+        <td>{% if r.status == "OFORANDRAD" %}<span class="badge badge-ok">Oförändrad</span>{% elif r.status == "FORSTA" %}<span class="badge">Hämtad första gången</span>{% elif r.status == "ANDRAD" %}<span class="badge badge-varning">Ändrad</span> {{ r.sidor | length }} {{ "sida berörs" if r.sidor | length == 1 else "sidor berörs" }}{% else %}<span class="badge badge-varning">Gick inte att hämta</span> <small>{{ r.fel }}</small>{% endif %}</td>
+        <td>{{ r.andrad_tom or "–" }}</td></tr>
+    {% endfor %}</tbody>
+</table></div>
+{% endif %}
+<form hx-post="/api/lagwiki/kontrollera" hx-disabled-elt="find button"><button type="submit"{% if pagar %} disabled{% endif %}>Kontrollera nu</button></form>
+</section>
+
+{% if forslag %}
+<section class="kort" id="forslag">
+<h2>Sidor att uppdatera ({{ forslag | length }})</h2>
+{% for f in forslag %}
+<article class="wiki-forslag" id="f{{ f.id }}">
+<h3><a href="/wiki/{{ f.sida }}" target="_blank" rel="noopener">{{ f.titel }}</a> <small>– {{ kallor[f.kalla].namn }}</small></h3>
+{% if f.sammanfattning %}<div class="ai-utkast"><span class="ai-utkast-label">AI-stödets utkast – du bestämmer</span><p>{{ f.sammanfattning }}</p></div>{% endif %}
+<details><summary>Lagändringen ({{ f.andringar | length }} {{ "paragraf" if f.andringar | length == 1 else "paragrafer" }})</summary>
+{% for a in f.andringar %}
+<h4>{{ a.paragraf }}</h4>
+<div class="tvakol"><div><strong>Före</strong><pre class="lagtext">{{ a.fore or "(fanns inte)" }}</pre></div><div><strong>Efter</strong><pre class="lagtext">{{ a.efter or "(borttagen)" }}</pre></div></div>
+{% endfor %}
+</details>
+{% if f.andrar %}
+<details open><summary>Vad som ändras på sidan</summary>
+<pre class="skillnad">{% for typ, rad in f.skillnad %}{% if typ != " " %}<span class="{{ 'bort' if typ == '-' else 'till' }}">{{ typ }} {{ rad }}</span>
+{% endif %}{% endfor %}</pre>
+</details>
+{% else %}<p><small>AI-stödet föreslår ingen ändring av sidan.</small></p>{% endif %}
+{# Föreslår AI-stödet en ändring är huvudsteget att godkänna den. Annars är huvudsteget att bekräfta att sidan stämmer. #}
+{% if f.andrar %}
+<form hx-post="/api/lagwiki/forslag/{{ f.id }}/godkann" hx-disabled-elt="find button" data-kraver-inmatning>
+    <div class="form-row"><label for="lw-text-{{ f.id }}">Sidans nya text (du kan ändra den)</label>
+        <textarea id="lw-text-{{ f.id }}" name="text" rows="14" required>{{ f.ny_text }}</textarea></div>
+    <p class="knapprad"><button type="submit">Godkänn den nya sidan</button></p>
+</form>
+<form hx-post="/api/lagwiki/forslag/{{ f.id }}/avsla" hx-disabled-elt="find button" class="inline"><button type="submit" class="sekundar">Behåll sidan som den är</button></form>
+{% else %}
+<form hx-post="/api/lagwiki/forslag/{{ f.id }}/avsla" hx-disabled-elt="find button" class="inline"><button type="submit">Sidan stämmer, inget att ändra</button></form>
+<details><summary>Ändra sidan ändå</summary>
+<form hx-post="/api/lagwiki/forslag/{{ f.id }}/godkann" hx-disabled-elt="find button" data-kraver-inmatning>
+    <div class="form-row"><label for="lw-text-{{ f.id }}">Sidans text</label>
+        <textarea id="lw-text-{{ f.id }}" name="text" rows="14" required>{{ f.ny_text }}</textarea></div>
+    <p class="knapprad"><button type="submit" class="sekundar">Spara den ändrade sidan</button></p>
+</form>
+</details>
+{% endif %}
+</article>
+{% endfor %}
+</section>
+{% elif senast %}
+<p>Inga sidor behöver uppdateras.</p>
+{% endif %}
+{% endblock %}

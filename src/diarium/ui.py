@@ -1740,12 +1740,29 @@ def register_ui_routes(app):
         sida = sidor[id]
         # Rendera markdown med attr_list för ankarlänkar
         html_content = render_markdown(sida["text"], attr_list=True)
+        kontroll = None
+        try:
+            from . import lagkallor
+            conn = get_db()
+            try:
+                lagkallor.forbered(conn)
+                for kod, info in lagkallor.KALLOR.items():
+                    if info["url"].split("/")[-1].split(".")[0] in (sida.get("kalla_url") or "").replace("CELEX:", ""):
+                        r = conn.execute("SELECT hamtad_at, andrad_tom FROM lagkalla WHERE kalla = ?", (kod,)).fetchone()
+                        if r:
+                            kontroll = {"kalla_namn": "riksdagen.se" if "riksdagen" in info["url"] else "EU:s publikationsbyrå",
+                                        "hamtad_at": r["hamtad_at"], "andrad_tom": r["andrad_tom"]}
+            finally:
+                conn.close()
+        except Exception:
+            kontroll = None
         html = render_template("wiki_sida.html", {
             "active": "wiki",
             "user": user,
             "sida": sida,
             "html_content": html_content,
             "sidor": sidor,
+            "kontroll": kontroll,
         })
         return Response(html, media_type="text/html")
 
@@ -1882,6 +1899,54 @@ def register_ui_routes(app):
                                                  "url": f"/installningar/ihp/ai/{jid}", "form": "ihp-form"})
         return Response(content=html, media_type="text/html", headers=headers)
 
+    @app.get("/installningar/lagwiki")
+    async def lagwiki_sida(request: Request):
+        """Lagwikin hålls aktuell: läget, inställningen och förslagen att godkänna."""
+        from . import lagkallor
+        from .katalog import ladda_wiki
+        user = require_user(request)
+        if user["roll"] != "ADMIN":
+            raise HTTPException(403, "Bara registratorn hanterar lagwikins uppdateringar.")
+        conn = get_db()
+        try:
+            lagkallor.forbered(conn)
+            s = conn.execute("SELECT * FROM lagkalla_koll WHERE status = 'KLAR' ORDER BY id DESC LIMIT 1").fetchone()
+            senast = dict(s) if s else None
+            if senast:
+                senast["resultat"] = json.loads(senast["resultat_json"] or "{}")
+            rad = conn.execute("SELECT varde FROM installning WHERE nyckel = 'lagwiki_intervall'").fetchone()
+            intervall = rad[0] if rad else "AR"
+            sidor = ladda_wiki()
+            forslag = []
+            for f in conn.execute("SELECT * FROM wiki_forslag WHERE status = 'VANTAR' ORDER BY id"):
+                f = dict(f)
+                f["titel"] = sidor.get(f["sida"], {}).get("titel", f["sida"])
+                f["andringar"] = json.loads(f["andringar_json"])
+                f["ny_text"] = f["ny_text"] or f["gammal_text"]
+                f["skillnad"] = lagkallor.skillnad(f["gammal_text"], f["ny_text"])
+                f["andrar"] = f["ny_text"].strip() != f["gammal_text"].strip()
+                forslag.append(f)
+        finally:
+            conn.close()
+        html = render_template("lagwiki.html", {"active": "installningar", "user": user, "senast": senast, "intervall": intervall,
+                                                "intervaller": lagkallor.INTERVALL, "kallor": lagkallor.KALLOR,
+                                                "forslag": forslag, "pagar": lagkallor.pagar()})
+        return Response(html, media_type="text/html")
+
+    @app.get("/installningar/lagwiki/lage")
+    async def lagwiki_lage(request: Request):
+        from . import lagkallor
+        user = require_user(request)
+        if user["roll"] != "ADMIN":
+            raise HTTPException(403, "Bara registratorn hanterar lagwikins uppdateringar.")
+        if lagkallor.pagar():
+            lage, headers = {"kod": "arbetar", "text": "Diariet hämtar lagtexten och jämför den med wikin. Det tar någon minut."}, {}
+        else:
+            lage, headers = {"kod": "klar", "text": "Kontrollen är klar."}, {"HX-Trigger": "ai-klar"}
+        html = render_template("_ai_lage.html", {"lage": lage, "hid": "lagwiki", "liten": False,
+                                                 "url": "/installningar/lagwiki/lage", "form": "lagwiki-form"})
+        return Response(content=html, media_type="text/html", headers=headers)
+
     @app.get("/installningar")
     async def installningar_page(request: Request):
         """Inställningssida för ADMIN."""
@@ -1921,6 +1986,11 @@ def register_ui_routes(app):
             backup = backup_modul.oversikt(conn)  # samma läge och varningar som på sidan Säkerhetskopia
             from . import ihp as ihp_modul
             ihp_gallande = ihp_modul.gallande(conn)
+            from . import lagkallor as _lk
+            _lk.forbered(conn)
+            lagwiki_forslag = conn.execute("SELECT COUNT(*) FROM wiki_forslag WHERE status = 'VANTAR'").fetchone()[0]
+            _s = conn.execute("SELECT klar_at FROM lagkalla_koll WHERE status = 'KLAR' ORDER BY id DESC LIMIT 1").fetchone()
+            lagwiki_senast = _s[0] if _s else None
         finally:
             conn.close()
         
@@ -1942,6 +2012,7 @@ def register_ui_routes(app):
             "user": user,
             "backup": backup,
             "ihp_gallande": ihp_gallande,
+            "lagwiki_forslag": lagwiki_forslag, "lagwiki_senast": lagwiki_senast,
             "teman": teman["teman"],
             "standard_id": teman["standard"],
             "sparad_tema": sparad_tema,

@@ -113,6 +113,8 @@ Huvudmannens uppgifter (till exempel telefon, besöksadress och öppettider) vis
 Från 2029-01-01 byter systemet själv till fulla regler: registrering, skyndsamhet och gallring bara med stöd av arkivmyndighetens beslut. En banderoll visas från 2028-07-01.
 
 
+**Lagwikin hålls aktuell.** Under Inställningar, **Lagwikin**, ser du när lagtexten senast jämfördes med källorna: riksdagen.se (Riksdagens öppna data) för svensk lag och EU:s publikationsbyrå för EU-förordningarna. Välj om det ska ske en gång per år (i januari), två gånger per år (januari och juli) eller bara när du klickar **Kontrollera nu**. Har en paragraf som en wikisida bygger på ändrats, skriver AI-stödet ett utkast till en ny sida. Du ser lagändringen före och efter och vad som ändras på sidan. Du kan ändra texten, och klickar sedan **Godkänn den nya sidan** eller **Behåll sidan som den är**. Inget ändras i wikin utan att du har godkänt det.
+
 **Informationshanteringsplan.** Under Inställningar finns planen som beskriver skolans handlingar, hur de hanteras och hur länge de bevaras. Den gällande planen styr bevarandetiderna i diariet.
 1. Öppna **Informationshanteringsplan**. En ny skola får en mall. Har skolan redan en plan, välj **Vi har en egen plan och behåller den**, skriv var den finns, och ange bara bevarandetiderna.
 2. Fyll i det som står under **Det här behöver planen veta**, till exempel organisationsnummer och kommun. Ändra processerna och rutinerna om de inte stämmer, och klicka **Spara utkastet**.

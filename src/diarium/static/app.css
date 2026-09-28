@@ -889,3 +889,9 @@ tr.fler-rad.htmx-request button, tr.fler-rad button.htmx-request { opacity: .6; 
 .marke::before { content: none; display: none; }
 .marke { display: inline-flex; align-items: center; gap: .5rem; }
 .marke-logga { width: 1.75rem; height: 1.75rem; flex: none; border-radius: .45rem; box-shadow: 0 4px 14px color-mix(in srgb, var(--primary) 30%, transparent); }
+
+/* Lagwikins uppdateringar: lagtext före och efter, och vad som ändras på sidan. */
+pre.lagtext, pre.skillnad { white-space: pre-wrap; font-size: .85rem; background: var(--surface-2); padding: .6rem; border-radius: var(--radie-kontroll); max-height: 22rem; overflow: auto; }
+pre.skillnad .bort { display: block; background: color-mix(in srgb, var(--danger) 12%, transparent); }
+pre.skillnad .till { display: block; background: color-mix(in srgb, var(--ok) 14%, transparent); }
+article.wiki-forslag { border-top: 1px solid var(--border); padding-top: 1rem; margin-top: 1rem; }

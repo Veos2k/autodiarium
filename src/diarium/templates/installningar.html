@@ -198,6 +198,14 @@
 </details>
 
 <details class="installning">
+<summary><h2>Lagwikin</h2><span class="del-status">{% if lagwiki_forslag %}<span class="badge badge-varning">{{ lagwiki_forslag }} {{ "sida" if lagwiki_forslag == 1 else "sidor" }} att uppdatera</span>{% elif lagwiki_senast %}<span class="badge badge-ok">Kontrollerad {{ (lagwiki_senast | datum).split(" ")[0] }}</span>{% else %}<span class="badge">Inte kontrollerad än</span>{% endif %}</span></summary>
+<section id="lagwiki">
+<p>Diariet jämför lagwikin med lagtexten hos riksdagen.se och EU:s publikationsbyrå, en eller två gånger per år. Ändras en paragraf som en sida bygger på, skriver AI-stödet ett utkast, och du godkänner det.</p>
+<p><a class="knapp" href="/installningar/lagwiki">Öppna lagwikins uppdateringar</a></p>
+</section>
+</details>
+
+<details class="installning">
 <summary><h2>Säkerhetskopia</h2><span class="del-status">{% if not backup.installningar.backup_mapp.varde %}<span class="badge badge-varning">Inte igång</span>{% elif not backup.varningar %}<span class="badge badge-ok">Allt är i ordning</span>{% else %}<span class="badge badge-varning">{{ backup.varningar | length }} {{ "sak" if backup.varningar | length == 1 else "saker" }} att åtgärda</span>{% endif %}</span></summary>
 <section id="sakerhetskopia">
 {% if backup.kopia %}

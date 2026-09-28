@@ -249,7 +249,29 @@ def ladda_wiki():
             "relaterade": relaterade,
             "text": text,
         }
+    # Sidor som registratorn har uppdaterat efter en lagändring (se lagkallor.py) gäller före programmets sidor.
+    for id_, rad in _wiki_uppdateringar().items():
+        if id_ in sidor:
+            sidor[id_]["text"] = rad["text"]
+            sidor[id_]["uppdaterad_at"] = rad["godkand_at"]
+            sidor[id_]["uppdaterad_av"] = rad["godkand_av"]
     return sidor
+
+
+def _wiki_uppdateringar():
+    db = _os.environ.get("DIARIUM_DB")
+    if not db or not _os.path.exists(db):
+        return {}
+    import sqlite3
+    try:
+        c = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+        c.row_factory = sqlite3.Row
+        try:
+            return {r["sida"]: dict(r) for r in c.execute("SELECT sida, text, godkand_at, godkand_av FROM wiki_uppdatering")}
+        finally:
+            c.close()
+    except sqlite3.Error:
+        return {}
 
 
 def lagrum_lank(s):
