@@ -932,3 +932,21 @@ function slappKnapp(b, las) { if (!b) return; b.disabled = las; if (las) b.datas
     form.addEventListener('input', markera);
     form.addEventListener('change', markera);
 })();
+
+
+// Sökfältet: krysset i fältet tömmer det. Då visas hela listan direkt, som om man hade sökt på inget
+// (fel hittat av användaren 2026-09-28: ordet försvann men listan visade fortfarande träffarna).
+document.addEventListener('search', e => {
+    const f = e.target;
+    if (f.matches && f.matches('input[type=search]') && !f.value && f.form && f.form.method.toLowerCase() === 'get') f.form.requestSubmit();
+}, true);
+
+
+// Sökformulär (GET): tomma fält följer inte med, så att adressen blir kort och läsbar (…/sok i stället för
+// …/sok?q=&fran=&till=&…).
+document.addEventListener('submit', e => {
+    const f = e.target;
+    if (!f.method || f.method.toLowerCase() !== 'get') return;
+    [...f.elements].forEach(el => { if (el.name && !el.disabled && el.value === '' && el.type !== 'checkbox' && el.type !== 'radio') el.disabled = true; });
+    setTimeout(() => [...f.elements].forEach(el => { if (el.disabled && el.value === '') el.disabled = false; }), 0);
+});

@@ -884,3 +884,8 @@ tr.fler-rad td { text-align: center; padding: .8rem; }
 .fler-visar { color: var(--muted); margin-right: .75rem; }
 tr.fler-rad.htmx-request button, tr.fler-rad button.htmx-request { opacity: .6; }
 @media (max-width: 640px) { table.traffar tr.fler-rad { display: block; } }
+
+/* Loggan i menyn i stället för den färgade rutan. */
+.marke::before { content: none; display: none; }
+.marke { display: inline-flex; align-items: center; gap: .5rem; }
+.marke-logga { width: 1.75rem; height: 1.75rem; flex: none; border-radius: .45rem; box-shadow: 0 4px 14px color-mix(in srgb, var(--primary) 30%, transparent); }

@@ -7,10 +7,10 @@
     <link rel="icon" href="/static/favicon.svg?v=1" type="image/svg+xml">
     <link rel="icon" href="/static/favicon-32.png?v=1" sizes="32x32" type="image/png">
     <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=1">
-    <link rel="stylesheet" href="/static/app.css?v=69">
+    <link rel="stylesheet" href="/static/app.css?v=70">
     <link id="tema-css" rel="stylesheet" href="/tema.css{% if tema_forhand %}?tema={{ tema_forhand }}{% endif %}">
     <script src="/static/htmx.min.js"></script>
-    <script src="/static/app.js?v=42" defer></script>
+    <script src="/static/app.js?v=44" defer></script>
 </head>
 <body{% if user and user.inlogg %} data-inlogg="{{ user.inlogg }}"{% endif %}>
     <a class="hoppa" href="#innehall">Hoppa till innehållet</a>
@@ -23,7 +23,7 @@
 
     <header class="topp">
         <div class="topp-inre">
-            <a class="marke" href="/">Diarium</a>
+            <a class="marke" href="/"><img class="marke-logga" src="/static/favicon.svg" alt="" width="28" height="28">Diarium</a>
             <nav class="nav" aria-label="Huvudmeny">
                 <a href="/" class="{% if active == 'idag' %}active{% endif %}"{% if active == 'idag' %} aria-current="page"{% endif %}>Idag</a>
                 {% if user and user.roll != "REVISOR" %}
@@ -32,10 +32,10 @@
                 <a href="/begaran" class="{% if active == 'begaran' %}active{% endif %}"{% if active == 'begaran' %} aria-current="page"{% endif %}>Begäran</a>
                 <a href="/beslut" class="{% if active == 'beslut' %}active{% endif %}"{% if active == 'beslut' %} aria-current="page"{% endif %}>Beslut</a>
                 {% endif %}
-                <a href="/wiki" class="{% if active == 'wiki' %}active{% endif %}"{% if active == 'wiki' %} aria-current="page"{% endif %}>Lagwiki</a>
             </nav>
             <nav class="nav ikoner" aria-label="Hjälp och konto">
-                <a href="/hjalp" class="ikonlank forsta-ikon{% if active == 'hjalp' %} active{% endif %}"{% if active == 'hjalp' %} aria-current="page"{% endif %} title="Hjälp">{{ ikon("hjalp") }}<span class="dold">Hjälp</span></a>
+                <a href="/wiki" class="ikonlank forsta-ikon{% if active == 'wiki' %} active{% endif %}"{% if active == 'wiki' %} aria-current="page"{% endif %} title="Lagwiki">{{ ikon("lagbok") }}<span class="dold">Lagwiki</span></a>
+                <a href="/hjalp" class="ikonlank{% if active == 'hjalp' %} active{% endif %}"{% if active == 'hjalp' %} aria-current="page"{% endif %} title="Hjälp">{{ ikon("hjalp") }}<span class="dold">Hjälp</span></a>
                 {% if user and user.roll == "ADMIN" %}
                 <a href="/installningar" class="ikonlank{% if active == 'installningar' %} active{% endif %}"{% if active == 'installningar' %} aria-current="page"{% endif %} title="Inställningar">{{ ikon("installningar") }}<span class="dold">Inställningar</span></a>
                 {% endif %}
