@@ -2353,11 +2353,11 @@ def makulera_hinder(conn, handling_id):
     if h["gallrad_at"]:
         return "Handlingen är gallrad."
     if conn.execute("SELECT 1 FROM begaran WHERE kalla_handling_id = ?", (handling_id,)).fetchone():
-        return ("Handlingen är själva begäran i ett ärende. Den går inte att makulera. Är begäran registrerad av misstag, "
-                "avsluta den på begäransidan och skriv varför.")
+        return ("Handlingen är själva begäran i ett ärende. Är begäran registrerad av misstag, avsluta den på "
+                "begäransidan och skriv varför.")
     if conn.execute("SELECT 1 FROM begaran_handling bh JOIN begaran b ON b.id = bh.begaran_id "
                     "WHERE bh.handling_id = ? AND b.status != 'NY'", (handling_id,)).fetchone():
-        return "Handlingen har prövats i en begäran. Den går inte att makulera."
+        return "Handlingen har prövats i en begäran."
     return None
 
 
@@ -2371,7 +2371,7 @@ def makulera(conn, handling_id, skal, text, ersatt_av=None, store=None, aktor=("
         raise LookupError("handling")
     hinder = makulera_hinder(conn, handling_id)
     if hinder:
-        raise ValueError(hinder)
+        raise ValueError("Registreringen går inte att makulera. " + hinder)
     if skal not in MAKULERA_SKAL:
         raise ValueError("Välj varför registreringen ska makuleras.")
     text = " ".join((text or "").split())

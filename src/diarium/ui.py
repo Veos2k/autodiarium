@@ -1765,7 +1765,9 @@ def register_ui_routes(app):
         try:
             ihp.forbered(conn)
             g = ihp.gallande(conn)
-            u = ihp.utkast(conn, user=user)
+            # Finns en gällande plan och inget utkast, visas den gällande. Ett utkast skapas först när man sparar
+            # en ändring (annars stod det "Du arbetar i ett utkast" direkt efter Fastställ).
+            u = ihp.utkast(conn, skapa=not g, user=user) or g
             plan = json.loads(u["plan_json"])
             jobb = conn.execute("SELECT * FROM ihp_ai ORDER BY id DESC LIMIT 1").fetchone()
             jobb = dict(jobb) if jobb else None

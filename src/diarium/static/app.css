@@ -848,7 +848,7 @@ button.fara:hover, .knapp.fara:hover { background: color-mix(in srgb, var(--dang
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; }
 .nasta-bar-inre p { margin: 0; }
 body.med-nasta-bar main { padding-bottom: 5rem; }
-@media (max-width: 640px) { .nasta-bar-inre { padding-right: 1rem; } body.med-nasta-bar .chatt:not([open]) { bottom: 5.5rem; } }
+@media (max-width: 640px) { .nasta-bar-inre { padding-right: 1rem; } body.med-nasta-bar .chatt:not([open]) { bottom: calc(var(--nasta-bar-h, 6rem) + .5rem); } }
 
 .sparlage { color: var(--muted); font-size: .9rem; }
 
@@ -862,3 +862,12 @@ body.med-nasta-bar main { padding-bottom: 5rem; }
 /* Informationshanteringsplan: en process per ruta. */
 details.ihp-process { border: 1px solid var(--border); border-radius: var(--radie-kontroll); padding: .5rem .8rem; margin: .5rem 0; }
 details.ihp-process > summary { cursor: pointer; font-weight: 600; }
+
+/* Mobil: rubriken och läget i en hopfälld del får bryta rad (annars blev sidan bredare än skärmen). */
+@media (max-width: 640px) {
+  details.installning > summary, details.backup-del > summary { flex-wrap: wrap; }
+  details.installning > summary .del-status { flex-basis: 100%; }
+}
+
+/* Långa ord i rubriker (Informationshanteringsplan) bryts på en mobil i stället för att göra sidan bredare. */
+h1, h2 { overflow-wrap: break-word; hyphens: auto; }

@@ -879,6 +879,8 @@ document.addEventListener("change", function (e) {
     new IntersectionObserver(([e]) => {
         bar.hidden = e.isIntersecting;
         document.body.classList.toggle('med-nasta-bar', !e.isIntersecting);
+        // Fråga AI flyttas upp ovanför raden, så att de inte ligger på varandra.
+        if (!e.isIntersecting) document.body.style.setProperty('--nasta-bar-h', bar.offsetHeight + 'px');
     }).observe(kort);
 })();
 
@@ -893,9 +895,12 @@ document.addEventListener("change", function (e) {
         slappKnapp(knapp, !andrat);
         if (rad) rad.textContent = andrat ? 'Inte sparat än.' : 'Allt är sparat. Ändra något för att spara igen.';
     };
+    // Jämför med hur formuläret såg ut från början: skriver man tillbaka samma värde är inget ändrat.
+    const las = form => new URLSearchParams(new FormData(form)).toString();
     document.querySelectorAll('form[data-spara-vid-andring]').forEach(form => {
+        const start = las(form);
         lage(form, false);
-        const andrat = () => lage(form, true);
+        const andrat = () => lage(form, las(form) !== start);
         form.addEventListener('input', andrat);
         form.addEventListener('change', andrat);
     });
