@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_taggval.html" import taggval %}
+{% from "_sokfilter.html" import sokfilter %}
 {% block title %}Sök{% if q %}: {{ q }}{% endif %} - Diarium{% endblock %}
 {% block heading %}Sök handlingar{% endblock %}
 {% block content %}
@@ -15,30 +16,7 @@
     </div>
     <p class="snabbval">Snabbval: {% for namn, url, aktiv in snabb %}{% if aktiv %}<a class="chip aktiv" href="/sok{% if q %}?q={{ q | urlencode }}{% endif %}" aria-current="true" title="Visa alla igen">{{ namn }} <span aria-hidden="true">×</span><span class="visually-hidden"> (valt, klicka för att visa alla)</span></a>{% else %}<a class="chip" href="{{ url }}">{{ namn }}</a>{% endif %} {% endfor %}</p>
     {# Filtret öppnas bara av sig självt när man har valt något i det. Ett snabbval syns redan på sin knapp. #}
-    <details class="filter kort"{% if filter_aktiva and not snabb_aktiv %} open{% endif %}>
-        <summary>Filter{% if filter_aktiva %} ({{ filter_aktiva }} valda){% endif %}</summary>
-        <div class="filtergrid">
-            <div class="form-row"><label for="f-fran">Datum från</label><input type="date" id="f-fran" name="fran" value="{{ p.fran }}"></div>
-            <div class="form-row"><label for="f-till">Datum till</label><input type="date" id="f-till" name="till" value="{{ p.till }}"></div>
-            <div class="form-row"><label for="f-riktning">Riktning</label>
-                <select id="f-riktning" name="riktning"><option value="">Alla</option>{% for k in ("INKOMMEN", "UPPRATTAD") %}<option value="{{ k }}"{% if p.riktning == k %} selected{% endif %}>{{ koder.get(k, k) }}</option>{% endfor %}</select></div>
-            <div class="form-row"><label for="f-granskning">Granskning</label>
-                <select id="f-granskning" name="granskning"><option value="">Alla</option><option value="ogranskad"{% if p.granskning == "ogranskad" %} selected{% endif %}>Inte granskade</option><option value="granskad"{% if p.granskning == "granskad" %} selected{% endif %}>Granskade</option></select></div>
-            <div class="form-row"><label for="f-allman">Allmän handling</label>
-                <select id="f-allman" name="allman"><option value="">Alla</option>{% for k in ("ALLMAN", "RINGA_BETYDELSE", "EJ_ALLMAN", "FORE_2027") %}<option value="{{ k }}"{% if p.allman == k %} selected{% endif %}>{{ koder.get(k, k) }}</option>{% endfor %}</select></div>
-            <div class="form-row"><label for="f-process">Process</label>
-                <select id="f-process" name="process"><option value="">Alla</option>{% for pr in processer %}<option value="{{ pr.kod }}"{% if p.process == pr.kod %} selected{% endif %}>{{ pr.kod }} {{ pr.namn }}</option>{% endfor %}</select></div>
-            <div class="form-row"><label for="f-sekretess">Sekretess</label>
-                <select id="f-sekretess" name="sekretess"><option value="">Alla</option><option value="med"{% if p.sekretess == "med" %} selected{% endif %}>Med sekretessmarkering</option><option value="utan"{% if p.sekretess == "utan" %} selected{% endif %}>Utan sekretessmarkering</option>{% for l in lagrum %}<option value="{{ l }}"{% if p.sekretess == l %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
-            <div class="form-row"><label for="f-kanal">Kom in via</label>
-                <select id="f-kanal" name="kanal"><option value="">Alla</option>{% for k in kanaler %}<option value="{{ k }}"{% if p.kanal == k %} selected{% endif %}>{{ koder.get(k, k) }}</option>{% endfor %}</select></div>
-            <div class="form-row"><label for="f-arende">Ärende</label>
-                <select id="f-arende" name="arende"><option value="">Alla</option><option value="med"{% if p.arende == "med" %} selected{% endif %}>I ett ärende</option><option value="utan"{% if p.arende == "utan" %} selected{% endif %}>Utan ärende</option></select></div>
-        </div>
-        <div class="form-row"><span class="etikett">Taggar (handlingen ska ha alla valda)</span>{{ taggval(tagg_grupper, valda_taggar, "tagg", "f-tagg") }}</div>
-        {% if p.sort %}<input type="hidden" name="sort" value="{{ p.sort }}"><input type="hidden" name="ordning" value="{{ p.ordning }}">{% endif %}
-        <div class="knapprad"><button type="submit" class="sekundar">Använd filter</button> <a class="knapp sekundar" href="/sok">Rensa allt</a></div>
-    </details>
+    {{ sokfilter(p, processer, lagrum, kanaler, koder, tagg_grupper, valda_taggar, "/sok", filter_aktiva, oppen=(filter_aktiva and not snabb_aktiv)) }}
 </form>
 
 {% if arenden %}

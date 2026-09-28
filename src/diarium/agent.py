@@ -521,8 +521,54 @@ async def process_ocr_once(token, vision_func=None, max_filer=5):
                 print(f"OCR saved for fil {fil_id}")
 
 
+ARENDE_SYSTEM = """Du föreslår i vilket ärende en ny handling i en skolas diarium ska ligga. Ett ärende samlar de handlingar
+som hör till samma sak. Svara med JSON enligt schemat.
+Regler:
+- Ligger liknande handlingar i ett ÖPPET ärende som gäller samma sak (samma organ och serie, till exempel protokoll
+  från samma ledningsgrupp, eller samma elevärende), välj det ärendet (val: befintligt).
+- Annars föreslår du ett nytt ärende (val: nytt, arende_id: 0). Rubriken följer mönstret i de liknande ärendenas
+  rubriker (samma ordval, till exempel organ och år). Högst 80 tecken. Inga namn, personnummer eller känsliga uppgifter.
+- Organet och saken ska stämma med handlingens egen beskrivning. En ledningsgrupp är inte en styrelse. Gissa inte.
+- Motivera kort på svenska: vilka liknande handlingar eller ärenden du utgick från."""
+
+
+async def arende_forslag_once(call_tool, llm):
+    """Föreslå ärende för nya klassade handlingar utan ärende. Registratorn godkänner förslaget på Skapa."""
+    vantande = await call_tool("arende_vantande", {})
+    if isinstance(vantande, int):
+        vantande = [vantande]  # FastMCP: en lista med ett element kommer som ett enda block.
+    if not isinstance(vantande, list):
+        return
+    for hid in vantande:
+        if time.time() - _MISSLYCKADE_ARENDE.get(hid, 0) < OMFORSOK_EFTER:
+            continue
+        try:
+            u = await call_tool("arende_underlag", {"handling_id": hid})
+            oppna = u.get("oppna_arenden") or []
+            idn = [a["id"] for a in oppna]
+            schema = {"type": "object", "properties": {
+                "val": {"type": "string", "enum": ["befintligt", "nytt"] if idn else ["nytt"]},
+                "arende_id": {"type": "integer", "enum": idn + [0]},
+                "ny_rubrik": {"type": "string", "maxLength": 80},
+                "motivering": {"type": "string", "maxLength": 300}},
+                "required": ["val", "arende_id", "ny_rubrik", "motivering"]}
+            prompt = "Underlag:\n" + json.dumps(u, ensure_ascii=False, default=str)
+            svar = await llm(prompt, ARENDE_SYSTEM, schema=schema)
+            args = {"handling_id": hid, "motivering": str(svar.get("motivering", ""))[:400]}
+            if svar.get("val") == "befintligt" and svar.get("arende_id") in idn:
+                args["arende_id"] = int(svar["arende_id"])
+            else:
+                args["ny_rubrik"] = str(svar.get("ny_rubrik", ""))[:80]
+            await call_tool("arende_foresla", args)
+            print(f"Ärendeförslag för handling {hid}: {args.get('arende_id') or args.get('ny_rubrik')}")
+        except Exception as e:
+            print(f"Ärendeförslag misslyckades för handling {hid}: {e}")
+            _MISSLYCKADE_ARENDE[hid] = time.time()
+
+
 # Handlingar som inte gick att klassa: id -> tidpunkt. Prövas igen efter OMFORSOK_EFTER sekunder.
 _MISSLYCKADE = {}
+_MISSLYCKADE_ARENDE = {}
 OMFORSOK_EFTER = 600
 
 
@@ -560,6 +606,7 @@ async def process_inkorg_once(token, llm_func=None):
             if not [x for x in inkorg if time.time() - _MISSLYCKADE.get(x.get("id"), 0) >= OMFORSOK_EFTER]:
                 if riktig_modell:
                     await begaran_forslag_once(mcp_call_tool(session), ask_llm)
+                    await arende_forslag_once(mcp_call_tool(session), ask_llm)
                 return
 
 
@@ -791,7 +838,8 @@ async def process_inkorg_once(token, llm_func=None):
             # Begäran: AI-förslag på handlingar (bara med den riktiga modellen; testerna anropar steget själva).
             if riktig_modell:
                 await begaran_forslag_once(mcp_call_tool(session), ask_llm)
-            # Annars (test) görs begäran-steg utanpå.
+                await arende_forslag_once(mcp_call_tool(session), ask_llm)
+            # Annars (test) görs begäran- och ärendesteget utanpå.
 
 
 async def main():

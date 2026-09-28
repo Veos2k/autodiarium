@@ -1,0 +1,29 @@
+{# Filtret i Sök. Samma filter finns när man söker handlingar till en begäran (beslut av användaren 2026-09-27:
+   sökningen där var sämre än Sök). pf: prefix för fältens id, så att de är unika på sidan. #}
+{% from "_taggval.html" import taggval %}
+{% macro sokfilter(p, processer, lagrum, kanaler, koder, tagg_grupper, valda_taggar, rensa_url, filter_aktiva, oppen=False, pf="f") %}
+    <details class="filter kort"{% if oppen %} open{% endif %}>
+        <summary>Filter{% if filter_aktiva %} ({{ filter_aktiva }} valda){% endif %}</summary>
+        <div class="filtergrid">
+            <div class="form-row"><label for="{{ pf }}-fran">Datum från</label><input type="date" id="{{ pf }}-fran" name="fran" value="{{ p.fran }}"></div>
+            <div class="form-row"><label for="{{ pf }}-till">Datum till</label><input type="date" id="{{ pf }}-till" name="till" value="{{ p.till }}"></div>
+            <div class="form-row"><label for="{{ pf }}-riktning">Riktning</label>
+                <select id="{{ pf }}-riktning" name="riktning"><option value="">Alla</option>{% for k in ("INKOMMEN", "UPPRATTAD") %}<option value="{{ k }}"{% if p.riktning == k %} selected{% endif %}>{{ koder.get(k, k) }}</option>{% endfor %}</select></div>
+            <div class="form-row"><label for="{{ pf }}-granskning">Granskning</label>
+                <select id="{{ pf }}-granskning" name="granskning"><option value="">Alla</option><option value="ogranskad"{% if p.granskning == "ogranskad" %} selected{% endif %}>Inte granskade</option><option value="granskad"{% if p.granskning == "granskad" %} selected{% endif %}>Granskade</option></select></div>
+            <div class="form-row"><label for="{{ pf }}-allman">Allmän handling</label>
+                <select id="{{ pf }}-allman" name="allman"><option value="">Alla</option>{% for k in ("ALLMAN", "RINGA_BETYDELSE", "EJ_ALLMAN", "FORE_2027") %}<option value="{{ k }}"{% if p.allman == k %} selected{% endif %}>{{ koder.get(k, k) }}</option>{% endfor %}</select></div>
+            <div class="form-row"><label for="{{ pf }}-process">Process</label>
+                <select id="{{ pf }}-process" name="process"><option value="">Alla</option>{% for pr in processer %}<option value="{{ pr.kod }}"{% if p.process == pr.kod %} selected{% endif %}>{{ pr.kod }} {{ pr.namn }}</option>{% endfor %}</select></div>
+            <div class="form-row"><label for="{{ pf }}-sekretess">Sekretess</label>
+                <select id="{{ pf }}-sekretess" name="sekretess"><option value="">Alla</option><option value="med"{% if p.sekretess == "med" %} selected{% endif %}>Med sekretessmarkering</option><option value="utan"{% if p.sekretess == "utan" %} selected{% endif %}>Utan sekretessmarkering</option>{% for l in lagrum %}<option value="{{ l }}"{% if p.sekretess == l %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+            <div class="form-row"><label for="{{ pf }}-kanal">Kom in via</label>
+                <select id="{{ pf }}-kanal" name="kanal"><option value="">Alla</option>{% for k in kanaler %}<option value="{{ k }}"{% if p.kanal == k %} selected{% endif %}>{{ koder.get(k, k) }}</option>{% endfor %}</select></div>
+            <div class="form-row"><label for="{{ pf }}-arende">Ärende</label>
+                <select id="{{ pf }}-arende" name="arende"><option value="">Alla</option><option value="med"{% if p.arende == "med" %} selected{% endif %}>I ett ärende</option><option value="utan"{% if p.arende == "utan" %} selected{% endif %}>Utan ärende</option></select></div>
+        </div>
+        <div class="form-row"><span class="etikett">Taggar (handlingen ska ha alla valda)</span>{{ taggval(tagg_grupper, valda_taggar, "tagg", pf ~ "-tagg") }}</div>
+        {% if p.sort %}<input type="hidden" name="sort" value="{{ p.sort }}"><input type="hidden" name="ordning" value="{{ p.ordning }}">{% endif %}
+        <div class="knapprad"><button type="submit" class="sekundar">Använd filter</button> <a class="knapp sekundar" href="{{ rensa_url }}">Rensa allt</a></div>
+    </details>
+{% endmacro %}

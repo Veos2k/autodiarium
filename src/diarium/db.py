@@ -319,6 +319,14 @@ CREATE TABLE IF NOT EXISTS jobb (
 );
 
 
+CREATE TABLE IF NOT EXISTS arende_forslag (
+    handling_id INTEGER PRIMARY KEY REFERENCES handling(id),
+    arende_id INTEGER REFERENCES arende(id),
+    ny_rubrik TEXT,
+    motivering TEXT,
+    skapad_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS godkannande (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     typ TEXT NOT NULL,

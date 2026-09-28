@@ -4,7 +4,7 @@
 {% block title %}Handling {{ handling.id }} - Diarium{% endblock %}
 {% block heading %}Handling {{ handling.id }}{% endblock %}
 {% block content %}
-<p>{% set tb = tillbaka("/", "Till Idag") %}<a href="{{ tb[0] }}">← {{ tb[1] }}</a>{% if arende %} · <a href="/arenden/{{ arende.id }}">Ärende {{ arende.arende_nr }}</a>{% endif %}</p>
+<p>{% set tb = ("/skapa?nya=" ~ skapa_lista ~ "#steg2", "Till listan på Skapa") if skapa_lista else tillbaka("/", "Till Idag") %}<a href="{{ tb[0] }}">← {{ tb[1] }}</a>{% if arende %} · <a href="/arenden/{{ arende.id }}">Ärende {{ arende.arende_nr }}</a>{% endif %}</p>
 {% set h_nu = 2 if not handling.granskad_av else (3 if not arende else 4) %}
 {{ stegrad(["Lägg till", "Kontrollera", "Ordna i ärende"], h_nu, "Var handlingen är i processen") }}
 <h2>{{ handling.beskrivning or "Ingen beskrivning ännu" }}</h2>
@@ -21,6 +21,7 @@
 {% endif %}
 {% if user.roll == "ADMIN" and not handling.gallrad_at %}
 <form id="uppgifter" hx-post="/api/handlingar/{{ handling.id }}" hx-disabled-elt="button">
+{% if skapa_lista %}<input type="hidden" name="skapa" value="{{ skapa_lista }}">{% endif %}
 <table class="fakta redigera">
     <tr><th scope="row"><label for="f-beskrivning">Beskrivning</label></th>
         <td><input type="text" id="f-beskrivning" name="beskrivning" value="{{ handling.beskrivning or '' }}" maxlength="80" required aria-describedby="tips-beskrivning">
@@ -57,7 +58,8 @@
 {% else %}
     <button type="submit" hx-post="/api/handlingar/{{ handling.id }}?godkann=1">Spara och godkänn</button>
     <button type="submit" class="sekundar">Spara utan att godkänna</button>
-    <a href="/">Fortsätt senare</a> <small>Handlingen står kvar i listan Att granska.</small>
+    {% if skapa_lista %}<a href="/skapa?nya={{ skapa_lista }}#steg2">Tillbaka till listan</a> <small>Handlingen är inte godkänd än.</small>
+    {% else %}<a href="/">Fortsätt senare</a> <small>Handlingen står kvar i listan Att granska.</small>{% endif %}
 {% endif %}
 </div>
 </form>

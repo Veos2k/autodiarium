@@ -21,7 +21,13 @@
 </div>
 {% endif %}
 {% if nya %}
-<p>{{ nya|length }} {{ "ny handling" if nya|length == 1 else "nya handlingar" }}. Bocka ur det som inte ska till samma ärende.</p>
+{% set nya_ids = nya | map(attribute="id") | join(",") %}
+{% set ogranskade = nya | rejectattr("granskad_av") | list %}
+{% set forsta_ogranskad = (nya | map(attribute="granskad_av") | list).index(None) if ogranskade else -1 %}
+<p>{{ nya|length }} {{ "ny handling" if nya|length == 1 else "nya handlingar" }}.
+{% if ogranskade %}Granska {{ "den" if nya|length == 1 else "dem en i taget" }}: kontrollera AI-stödets förslag och godkänn. Du kommer tillbaka hit efteråt.
+{% else %}Alla är granskade och godkända. Lägg dem nu i ett ärende nedan.{% endif %}
+Bocka ur det som inte ska till samma ärende.</p>
 <table id="nya-handlingar">
     <thead><tr><th scope="col">Välj</th><th scope="col">Handling</th><th scope="col">Filtyp</th><th scope="col">Text</th><th scope="col">Ärende</th><th scope="col">Annat</th></tr></thead>
     <tbody>
@@ -35,7 +41,7 @@
             {% elif h.text == "LASES" %}<span class="bricka info">AI-stödet läser texten</span><br><small>Bilden eller den skannade sidan blir sökbar om en stund. Texten kan innehålla fel.</small>
             {% else %}<span class="bricka varning">Inte sökbar</span><br><small>Filen är sparad, men diariet kan inte läsa texten. Skriv en tydlig beskrivning när du granskar.</small>{% endif %}</td>
         <td>{% if h.arende_nr %}<a href="/arenden/{{ h.arende_id }}">{{ h.arende_nr }}</a>{% else %}–{% endif %}</td>
-        <td class="knapprad"><a href="/handlingar/{{ h.id }}">Granska</a>{% if h.riktning != "UPPRATTAD" %} · <a href="/handlingar/{{ h.id }}#starta-begaran">Det är en begäran</a>{% endif %}</td>
+        <td class="knapprad">{% if h.granskad_av %}<span class="badge badge-ok">Granskad och godkänd</span> <a href="/handlingar/{{ h.id }}?skapa={{ nya_ids }}">Visa</a>{% else %}<a class="knapp{{ '' if loop.index0 == forsta_ogranskad else ' sekundar' }}" href="/handlingar/{{ h.id }}?skapa={{ nya_ids }}">Granska</a>{% if h.riktning != "UPPRATTAD" %} <a href="/handlingar/{{ h.id }}?skapa={{ nya_ids }}#starta-begaran">Det är en begäran</a>{% endif %}{% endif %}</td>
     </tr>
     {% endfor %}
     </tbody>
@@ -48,17 +54,30 @@
 <p class="fas fas-samla">Samla</p>
 <h2>3. Vad ska hända nu?</h2>
 <p>Handlingar som hör till samma sak ska ligga i samma ärende. Välj ett ärende, eller skriv en rubrik för ett nytt.</p>
+{% set f = arende_ai.forslag %}
+{% if f %}
+{# AI-stödets förslag, ifyllt nedan. Registratorn godkänner det genom att klicka Lägg i ärendet (eller ändrar först). #}
+<div class="ai-utkast">
+    <span class="ai-utkast-label">AI-stödets förslag – du bestämmer</span>
+    <p><strong>{% if f.arende_id %}Lägg i ärende {{ f.arende_nr }} – {{ f.rubrik }}{% else %}Starta ett nytt ärende: ”{{ f.ny_rubrik }}”{% endif %}</strong>
+    {% if f.av > 1 %}<small>({{ f.antal }} av {{ f.av }} handlingar)</small>{% endif %}</p>
+    {% if f.motivering %}<p>{{ f.motivering }}</p>{% endif %}
+    <p><small>Förslaget är ifyllt nedan. Ändra det om det inte stämmer.</small></p>
+</div>
+{% elif arende_ai.lage %}
+{% with lage = arende_ai.lage, hid = "arende", liten = False, url = "/skapa/arende-lage?nya=" ~ nya_ids, form = "ordna" %}{% include "_ai_lage.html" %}{% endwith %}
+{% endif %}
 <div class="tvakol">
     <div class="form-row">
         <label for="ordna-arende">Lägg i ett öppet ärende</label>
         <select id="ordna-arende" name="arende_id">
             <option value="">Välj ärende …</option>
-            {% for a in arenden %}<option value="{{ a.id }}">{{ a.arende_nr }} – {{ a.rubrik }}</option>{% endfor %}
+            {% for a in arenden %}<option value="{{ a.id }}"{% if f and f.arende_id == a.id %} selected{% endif %}>{{ a.arende_nr }} – {{ a.rubrik }}</option>{% endfor %}
         </select>
     </div>
     <div class="form-row">
         <label for="ordna-rubrik">Eller starta ett nytt ärende. Rubrik (högst 80 tecken, inga namn)</label>
-        <input type="text" id="ordna-rubrik" name="ny_rubrik" maxlength="80" autocomplete="off" placeholder="Till exempel Kränkande behandling åk 4">
+        <input type="text" id="ordna-rubrik" name="ny_rubrik" maxlength="80" autocomplete="off" placeholder="Till exempel Kränkande behandling åk 4"{% if f and not f.arende_id %} value="{{ f.ny_rubrik }}"{% endif %}>
     </div>
 </div>
 <p class="knapprad"><button type="submit">Lägg i ärendet</button>

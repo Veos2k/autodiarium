@@ -412,6 +412,48 @@ def tool_begaran_foresla(begaran_id: int, provning: list) -> dict:
 
 
 
+@mcp.tool(name="arende_vantande")
+def tool_arende_vantande() -> list:
+    """Nya klassade handlingar utan ärende och utan förslag på ärende (högst 5)."""
+    conn = connect(_get_db_path())
+    try:
+        from .service import arende_vantande
+        rader = arende_vantande(conn)
+        if rader:
+            _check_rate()
+            _audit(conn, "arende_vantande", {}, "AI")
+        return rader
+    finally:
+        conn.close()
+
+
+@mcp.tool(name="arende_underlag")
+def tool_arende_underlag(handling_id: int) -> dict:
+    """Underlag för att föreslå ärende: handlingen, liknande handlingar i ärenden och de öppna ärendena."""
+    _check_rate()
+    conn = connect(_get_db_path())
+    try:
+        _audit(conn, "arende_underlag", {"handling_id": handling_id}, "AI")
+        from .service import arende_underlag
+        return arende_underlag(conn, handling_id)
+    finally:
+        conn.close()
+
+
+@mcp.tool(name="arende_foresla")
+def tool_arende_foresla(handling_id: int, arende_id: int = 0, ny_rubrik: str = "", motivering: str = "") -> dict:
+    """Föreslå ett öppet ärende (arende_id) eller en rubrik för ett nytt ärende (ny_rubrik). Registratorn godkänner."""
+    _check_rate()
+    conn = connect(_get_db_path())
+    try:
+        args = {"handling_id": handling_id, "arende_id": arende_id, "ny_rubrik": ny_rubrik}
+        _audit(conn, "arende_foresla", args, "AI")
+        from .service import arende_foresla
+        return arende_foresla(conn, handling_id, arende_id or None, ny_rubrik, motivering, aktor=("AI", "AI"))
+    finally:
+        conn.close()
+
+
 @mcp.tool(name="begaran_vantande")
 def tool_begaran_vantande() -> list:
     """Listar begäran som väntar på AI-förslag."""

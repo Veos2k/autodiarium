@@ -143,8 +143,9 @@ def test_ordna_i_nytt_och_befintligt_arende(env):
                     headers=_h(client), follow_redirects=False)
     assert r.status_code == 200, r.text
     aid = r.json()["arende_id"]
-    # Nästa steg: granska handlingarna, en i taget, med början i den första.
-    assert r.headers["HX-Redirect"] == f"/handlingar/{min(nya)}?klart=ordnad"
+    # Nästa steg: granska handlingarna, en i taget, med början i den första. Efter godkänn: tillbaka till listan
+    # på Skapa (skapa=…, beslut 2026-09-27).
+    assert r.headers["HX-Redirect"] == f"/handlingar/{min(nya)}?klart=ordnad&skapa=" + ",".join(map(str, nya))
     assert "ligger nu i ärendet" in BeautifulSoup(client.get(r.headers["HX-Redirect"]).text, "html.parser").select_one(".notis.klar").get_text()
     c = _db(db)
     assert {x[0] for x in c.execute("SELECT arende_id FROM handling WHERE id IN (?, ?)", nya)} == {aid}

@@ -85,11 +85,11 @@ document.body.addEventListener('htmx:beforeSwap', e => {
 
 // AI-stödet har föreslagit uppgifterna i en handling (se _ai_lage.html). Visa dem direkt, om man inte redan har
 // börjat skriva i formuläret: då skulle det man har skrivit försvinna. Då får man välja själv.
-document.addEventListener('input', e => { const f = e.target.closest && e.target.closest('form#uppgifter'); if (f) f.dataset.andrad = '1'; });
+document.addEventListener('input', e => { const f = e.target.closest && e.target.closest('form#uppgifter, form#ordna'); if (f) f.dataset.andrad = '1'; });
 document.body.addEventListener('ai-klar', e => {
     const ruta = e.target.closest ? e.target.closest('.ai-lage') : null;
     if (!ruta || ruta.classList.contains('liten')) return;
-    const form = document.querySelector('form#uppgifter');
+    const form = document.querySelector('form#' + (ruta.dataset.form || 'uppgifter'));
     // Utan ?klart=… i adressen: sidans gamla kvittoruta (till exempel "Handlingarna ligger nu i ärendet") ska inte
     // visas igen, utan kvittot om förslagen.
     const utan = () => { const u = new URL(location.href); u.searchParams.delete('klart'); location.replace(u.toString()); };
@@ -548,17 +548,44 @@ document.body.addEventListener('htmx:afterRequest', e => {
 
 
 // Skapa: dra in filer, visa listan med valda filer, och göm "Hur kom de in?" för det skolan har skrivit.
+// Listan kan ändras innan filerna registreras: nya filer läggs till, och papperskorgen tar bort en fil
+// (fel hittat av användaren 2026-09-27: två protokoll med olika datum gick inte att dela upp).
 (function () {
     var ruta = document.getElementById("slapp"), inp = document.getElementById("skapa-filer");
     if (!ruta || !inp) return;
     var lista = document.getElementById("skapa-fillista");
+    var valda = [];
+    var PAPPERSKORG = '<svg class="ikon-svg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" ' +
+        'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h16"/><path d="M10 11v6"/>' +
+        '<path d="M14 11v6"/><path d="M6 7l1 12.2A2 2 0 0 0 9 21h6a2 2 0 0 0 2-1.8L18 7"/><path d="M9 7V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V7"/></svg>';
+    function nyckel(f) { return f.name + "|" + f.size + "|" + f.lastModified; }
+    function satt() {
+        var dt = new DataTransfer();
+        valda.forEach(function (f) { dt.items.add(f); });
+        inp.files = dt.files;
+    }
+    function lagg(filer) {
+        var finns = {};
+        valda.forEach(function (f) { finns[nyckel(f)] = 1; });
+        Array.prototype.forEach.call(filer, function (f) { if (!finns[nyckel(f)]) { valda.push(f); finns[nyckel(f)] = 1; } });
+        satt(); visa();
+    }
     function visa() {
         lista.textContent = "";
-        Array.prototype.forEach.call(inp.files, function (f) {
-            var li = document.createElement("li"), s = document.createElement("small");
-            li.textContent = f.name + " ";
+        valda.forEach(function (f, i) {
+            var li = document.createElement("li"), s = document.createElement("small"), namn = document.createElement("span");
+            namn.textContent = f.name + " ";
             s.textContent = "(" + (f.size < 1e6 ? Math.max(1, Math.round(f.size / 1e3)) + " kB" : (f.size / 1e6).toFixed(1).replace(".", ",") + " MB") + ")";
-            li.appendChild(s); lista.appendChild(li);
+            namn.appendChild(s);
+            var bort = document.createElement("button");
+            bort.type = "button"; bort.className = "ikonknapp tabort";
+            bort.setAttribute("aria-label", "Ta bort " + f.name + " ur listan"); bort.title = "Ta bort " + f.name + " ur listan";
+            bort.innerHTML = PAPPERSKORG;
+            bort.addEventListener("click", function () {
+                valda.splice(i, 1); satt(); visa();
+                (lista.querySelector("button") || inp).focus();
+            });
+            li.appendChild(namn); li.appendChild(bort); lista.appendChild(li);
         });
     }
     ["dragenter", "dragover"].forEach(function (t) {
@@ -569,7 +596,7 @@ document.body.addEventListener('htmx:afterRequest', e => {
     });
     ruta.addEventListener("drop", function (e) {
         e.preventDefault();
-        if (e.dataTransfer && e.dataTransfer.files.length) { inp.files = e.dataTransfer.files; visa(); }
+        if (e.dataTransfer && e.dataTransfer.files.length) lagg(e.dataTransfer.files);
     });
     var rad = document.getElementById("skapa-kanal-rad"), kanal = document.getElementById("skapa-kanal");
     // Är alla filer mejl (.eml, .msg) väljer vi E-post. Annars väljer personen själv (fältet är obligatoriskt).
@@ -580,7 +607,12 @@ document.body.addEventListener('htmx:afterRequest', e => {
         }
     }
     if (kanal) kanal.addEventListener("change", function () { kanal.dataset.valdAv = "person"; });
-    inp.addEventListener("change", function () { visa(); gissaKanal(); });
+    // Filväljaren ger bara de filer man valde nu: lägg dem till dem som redan finns i listan.
+    inp.addEventListener("change", function () {
+        var nya = Array.prototype.slice.call(inp.files || []);
+        satt();  // återställ listan först, sedan läggs de nya till
+        lagg(nya); gissaKanal();
+    });
     ruta.addEventListener("drop", gissaKanal);
     document.querySelectorAll("input[name=riktning]").forEach(function (r) {
         r.addEventListener("change", function () {
@@ -590,6 +622,15 @@ document.body.addEventListener('htmx:afterRequest', e => {
         });
     });
 })();
+
+// Skapa, steg 3: ett öppet ärende eller ett nytt, inte båda. Väljer man ett ärende töms rubriken, och tvärtom
+// (annars vann rubriken tyst, till exempel när AI-stödet hade föreslagit ett nytt ärende).
+document.addEventListener('change', e => {
+    if (e.target.id === 'ordna-arende' && e.target.value) { const r = document.getElementById('ordna-rubrik'); if (r) r.value = ''; }
+});
+document.addEventListener('input', e => {
+    if (e.target.id === 'ordna-rubrik' && e.target.value.trim()) { const s = document.getElementById('ordna-arende'); if (s) s.value = ''; }
+});
 
 // Öppna en <details> som adressen pekar på, till exempel /handlingar/5#starta-begaran.
 (function () {
@@ -806,3 +847,14 @@ document.addEventListener("change", function (e) {
     var ord = {"1": "en gång", "2": "två gånger", "3": "tre gånger"}[e.target.value];
     if (t && ord) t.value = t.value.replace(/fungerar (en gång|två gånger|tre gånger)/, "fungerar " + ord);
 });
+
+
+// Begäran: raden Nästa steg längst ned syns när kortet Nästa steg inte syns på skärmen.
+(() => {
+    const bar = document.getElementById('nasta-bar'), kort = document.getElementById('nu');
+    if (!bar || !kort || !('IntersectionObserver' in window)) return;
+    new IntersectionObserver(([e]) => {
+        bar.hidden = e.isIntersecting;
+        document.body.classList.toggle('med-nasta-bar', !e.isIntersecting);
+    }).observe(kort);
+})();

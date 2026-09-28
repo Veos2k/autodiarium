@@ -2220,3 +2220,105 @@ def expediera(conn, begaran_id, user):
              efter=json.dumps({"status": "EXPEDIERAD"}),
              aktor_id=user_id_str)
 
+
+
+# ============================================================
+# Förslag på ärende för en ny handling (AI-stödet, beslut av användaren 2026-09-27)
+# ============================================================
+
+def arende_vantande(conn, max_antal=5):
+    """Nya handlingar utan ärende som AI-stödet har klassat, men som ännu inte har ett förslag på ärende."""
+    rader = conn.execute("""
+        SELECT h.id FROM handling h
+        WHERE h.arende_id IS NULL AND h.gallrad_at IS NULL AND h.process_kod IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM arende_forslag f WHERE f.handling_id = h.id)
+          AND NOT EXISTS (SELECT 1 FROM begaran b WHERE b.kalla_handling_id = h.id)
+        ORDER BY h.id DESC LIMIT ?""", (max_antal,)).fetchall()
+    return [r["id"] for r in rader]
+
+
+def arende_underlag(conn, handling_id):
+    """Underlaget för ett förslag: handlingen, liknande handlingar som redan ligger i ett ärende (och vilket),
+    och de öppna ärendena. Liknande = samma process, gemensamma taggar och gemensamma ord i beskrivningen."""
+    h = conn.execute("SELECT id, beskrivning, process_kod, riktning, avsandare, mottagare, "
+                     "COALESCE(inkom_at, upprattad_at) AS datum FROM handling WHERE id = ?", (handling_id,)).fetchone()
+    if not h:
+        raise ValueError(f"handling {handling_id} finns inte")
+    taggar = [r[0] for r in conn.execute(
+        "SELECT t.namn FROM handling_tagg ht JOIN tagg t ON t.id = ht.tagg_id WHERE ht.handling_id = ?", (handling_id,))]
+    ord_ = {w for w in re.findall(r"\w{4,}", (h["beskrivning"] or "").lower())}
+    kandidater = conn.execute("""
+        SELECT h.id, h.beskrivning, h.process_kod, a.id AS arende_id, a.arende_nr, a.rubrik, a.status,
+               (SELECT COUNT(*) FROM handling_tagg x JOIN handling_tagg y ON x.tagg_id = y.tagg_id
+                 WHERE x.handling_id = h.id AND y.handling_id = ?) AS gemensamma_taggar
+        FROM handling h JOIN arende a ON a.id = h.arende_id
+        WHERE h.id != ? AND h.gallrad_at IS NULL AND a.typ = 'ARENDE'""", (handling_id, handling_id)).fetchall()
+    liknande = []
+    for k in kandidater:
+        gemensamma_ord = len(ord_ & {w for w in re.findall(r"\w{4,}", (k["beskrivning"] or "").lower())})
+        poang = 2 * gemensamma_ord + k["gemensamma_taggar"] + (2 if k["process_kod"] == h["process_kod"] else 0)
+        if poang >= 3:
+            liknande.append({"beskrivning": k["beskrivning"], "arende_id": k["arende_id"], "arende_nr": k["arende_nr"],
+                             "arende_rubrik": k["rubrik"], "arende_oppet": k["status"] == "OPPEN", "poang": poang})
+    liknande.sort(key=lambda x: -x["poang"])
+    oppna = [dict(r) for r in conn.execute(
+        "SELECT id, arende_nr, rubrik FROM arende WHERE status = 'OPPEN' AND typ = 'ARENDE' ORDER BY id DESC LIMIT 40")]
+    return {"handling": {**dict(h), "taggar": taggar}, "liknande": liknande[:10], "oppna_arenden": oppna}
+
+
+def arende_foresla(conn, handling_id, arende_id=None, ny_rubrik=None, motivering="", aktor=("AI", None)):
+    """Spara AI-stödets förslag: ett öppet ärende, eller en rubrik för ett nytt. Registratorn godkänner på Skapa."""
+    if not conn.execute("SELECT 1 FROM handling WHERE id = ?", (handling_id,)).fetchone():
+        raise ValueError(f"handling {handling_id} finns inte")
+    if arende_id:
+        a = conn.execute("SELECT status, typ FROM arende WHERE id = ?", (int(arende_id),)).fetchone()
+        if not a or a["status"] != "OPPEN" or a["typ"] != "ARENDE":
+            raise ValueError("ärendet finns inte eller är inte öppet")
+        ny_rubrik = None
+    else:
+        ny_rubrik = " ".join((ny_rubrik or "").split())
+        if not ny_rubrik:
+            raise ValueError("ange ett öppet ärende eller en rubrik för ett nytt")
+        fel = validate_beskrivning(ny_rubrik)
+        if fel:
+            raise ValueError("rubrik ogiltig: " + "; ".join(fel))
+    motivering = " ".join((motivering or "").split())[:400]
+    with conn:
+        conn.execute("INSERT OR REPLACE INTO arende_forslag (handling_id, arende_id, ny_rubrik, motivering, skapad_at) "
+                     "VALUES (?, ?, ?, ?, ?)", (handling_id, int(arende_id) if arende_id else None, ny_rubrik, motivering,
+                                                 stockholm_now().isoformat()))
+        logg(conn, aktor[0], "UPDATE", "handling", handling_id,
+             efter=json.dumps({"arende_forslag": arende_id or ny_rubrik}, ensure_ascii=False),
+             kanal="arende_foresla", aktor_id=aktor[1])
+    return {"ok": True}
+
+
+def arende_andra(conn, arende_id, rubrik=None, process_kod=None, aktor=("SYSTEM", None)):
+    """Ändra ärendets rubrik och process (till exempel en rubrik som blev fel). Returnerar de ändrade fälten."""
+    a = conn.execute("SELECT * FROM arende WHERE id = ?", (arende_id,)).fetchone()
+    if not a:
+        raise LookupError("arende")
+    nya = {}
+    if rubrik is not None:
+        rubrik = " ".join(str(rubrik).split())
+        if not rubrik:
+            raise ValueError("Skriv en rubrik för ärendet.")
+        fel = validate_beskrivning(rubrik)
+        if fel:
+            raise ValueError("rubrik ogiltig: " + "; ".join(fel))
+        if rubrik != a["rubrik"]:
+            nya["rubrik"] = rubrik
+    if process_kod is not None:
+        process_kod = str(process_kod).strip() or None
+        if process_kod and not conn.execute("SELECT 1 FROM process WHERE kod = ?", (process_kod,)).fetchone():
+            raise ValueError("Välj en process i listan.")
+        if process_kod != a["process_kod"]:
+            nya["process_kod"] = process_kod
+    if not nya:
+        return {}
+    with conn:
+        conn.execute("UPDATE arende SET " + ", ".join(f"{k} = ?" for k in nya) + " WHERE id = ?", (*nya.values(), arende_id))
+        logg(conn, aktor[0], "UPDATE", "arende", arende_id,
+             fore=json.dumps({k: a[k] for k in nya}, ensure_ascii=False), efter=json.dumps(nya, ensure_ascii=False),
+             kanal="arende_andra", aktor_id=aktor[1])
+    return nya

@@ -163,3 +163,31 @@ def batch(conn, ids):
         d["ai_lage"] = ai_lage(conn, d)
         ut.append(d)
     return ut
+
+
+def arende_forslag_for(conn, handlingar):
+    """AI-stödets förslag på ärende för nya handlingar (se service.arende_foresla), sammanfattat för sidan Skapa.
+
+    Returnerar {"forslag": {...} eller None, "vantar": bool}. Förslaget är det som flest av handlingarna fick.
+    vantar: några handlingar utan ärende har inget förslag än (AI-stödet arbetar kanske med dem)."""
+    utan = [h["id"] for h in handlingar if not h.get("arende_id")]
+    if not utan:
+        return {"forslag": None, "vantar": False}
+    rader = conn.execute(
+        "SELECT f.handling_id, f.arende_id, f.ny_rubrik, f.motivering, a.arende_nr, a.rubrik, a.status "
+        "FROM arende_forslag f LEFT JOIN arende a ON a.id = f.arende_id WHERE f.handling_id IN (%s)" % ",".join("?" * len(utan)),
+        utan).fetchall()
+    grupper = {}
+    for r in rader:
+        if r["arende_id"] and r["status"] != "OPPEN":
+            continue  # ärendet har stängts sedan dess
+        nyckel = (r["arende_id"], r["ny_rubrik"])
+        grupper.setdefault(nyckel, []).append(dict(r))
+    forslag = None
+    if grupper:
+        nyckel, lista = max(grupper.items(), key=lambda kv: len(kv[1]))
+        forsta = lista[0]
+        forslag = {"arende_id": forsta["arende_id"], "arende_nr": forsta["arende_nr"], "rubrik": forsta["rubrik"],
+                   "ny_rubrik": forsta["ny_rubrik"], "motivering": forsta["motivering"],
+                   "antal": len(lista), "av": len(utan)}
+    return {"forslag": forslag, "vantar": len(rader) < len(utan)}

@@ -790,9 +790,9 @@ async def skapa_ordna(request: Request):
                           "AND allman_status IS NOT 'EJ_ALLMAN' AND gallrad_at IS NULL".format(
                               ",".join("?" * len(ids))), ids).fetchone()
         if og and og[0] is not None:
-            redirect = f"/handlingar/{og[0]}?klart=ordnad"
+            redirect = f"/handlingar/{og[0]}?klart=ordnad&skapa=" + ",".join(map(str, ids))
         else:
-            redirect = f"/arenden/{aid}"
+            redirect = f"/arenden/{aid}?klart=i-arendet#uppgifter"
         return JSONResponse({"arende_id": aid}, headers={"HX-Redirect": redirect})
     finally:
         conn.close()
@@ -915,8 +915,12 @@ async def handling_spara(request: Request, id: int):
             raise HTTPException(400, str(e))
         if request.query_params.get("godkann") == "1" and request.headers.get("HX-Request"):
             from .guide import nasta_ogranskad
+            skapa = str(form.get("skapa", ""))
             n = nasta_ogranskad(conn, efter=id)
-            if n is not None:
+            if re.fullmatch(r"\d+(,\d+)*", skapa):
+                # Från listan på Skapa: tillbaka dit, där nästa handling och ärendet väntar (beslut 2026-09-27).
+                redirect = f"/skapa?nya={skapa}&klart=granskad-skapa#steg2"
+            elif n is not None:
                 redirect = f"/handlingar/{n}?klart=granskad"
             else:
                 redirect = "/?klart=granskad-alla"
@@ -963,15 +967,41 @@ async def arende_ny(request: Request):
         if hid and (not hid.isdigit() or not conn.execute(
                 "SELECT 1 FROM handling WHERE id = ? AND gallrad_at IS NULL", (int(hid),)).fetchone()):
             raise HTTPException(400, "Handlingen finns inte.")
+        # Ärendet får handlingens process (den går att ändra på ärendesidan).
+        process = conn.execute("SELECT process_kod FROM handling WHERE id = ?", (int(hid),)).fetchone()[0] if hid else None
         try:
-            aid = arende_skapa(conn, rubrik, aktor=("ANVANDARE", str(user["id"])))
+            aid = arende_skapa(conn, rubrik, process_kod=process, aktor=("ANVANDARE", str(user["id"])))
         except ValueError as e:
             raise HTTPException(400, _rubrik_fel(e))
         if hid:
             handling_koppla(conn, int(hid), aid, aktor=("ANVANDARE", str(user["id"])))
         _via_chatten(conn, form, user, "arende", aid)
         nr = conn.execute("SELECT arende_nr FROM arende WHERE id = ?", (aid,)).fetchone()[0]
-        return JSONResponse({"id": aid, "arende_nr": nr}, headers={"HX-Redirect": f"/arenden/{aid}"})
+        # Till ärendet, där rubriken och processen går att kontrollera och ändra direkt.
+        return JSONResponse({"id": aid, "arende_nr": nr}, headers={"HX-Redirect": f"/arenden/{aid}?klart=ny-arende#uppgifter"})
+    finally:
+        conn.close()
+
+
+@app.post("/api/arenden/{id}/uppgifter")
+async def arende_uppgifter(request: Request, id: int):
+    """Ändra ärendets rubrik och process. Varje ändring loggas med gammalt och nytt värde."""
+    from .service import arende_andra
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    form = await request.form()
+    conn = get_db()
+    try:
+        try:
+            andrat = arende_andra(conn, id, rubrik=form.get("rubrik"), process_kod=form.get("process_kod"),
+                                  aktor=("ANVANDARE", str(user["id"])))
+        except LookupError:
+            raise HTTPException(404, "Ärendet finns inte.")
+        except ValueError as e:
+            raise HTTPException(400, _rubrik_fel(e) if "rubrik ogiltig" in str(e) else str(e),
+                                headers={"X-Fel-Falt": "rubrik" if "rubrik" in str(e) else "process_kod"})
+        return Response(content=json.dumps({"andrade_falt": sorted(andrat)}), media_type="application/json",
+                        headers=kvitto("Klart. Ärendets uppgifter är sparade." if andrat else "Inget ändrades.",
+                                       **{"HX-Refresh": "true"}))
     finally:
         conn.close()
 
@@ -1609,6 +1639,10 @@ async def begaran_uppgifter_endpoint(request: Request, id: int):
             raise HTTPException(400, str(e))
         except BegaranLast:
             raise HTTPException(409, "Uppgifterna kan inte ändras när begäran är expedierad.")
+        if form.get("autospara") == "1" and request.headers.get("HX-Request"):
+            from datetime import datetime as _dt
+            from zoneinfo import ZoneInfo as _Zi
+            return Response(content=f"Sparat kl. {_dt.now(_Zi('Europe/Stockholm')).strftime('%H.%M')}.", media_type="text/html")
         if request.headers.get("HX-Request"):
             resp = {"sparad": True}
             return Response(content=json.dumps(resp), headers={"HX-Refresh": "true"},

@@ -462,7 +462,8 @@ def test_chatten_skapar_arende_forst_nar_personen_klickar_ja(env, monkeypatch):
     ja = _klicka_ja(client, r.text)
     assert ja.status_code == 200, ja.text
     aid = ja.json()["id"]
-    assert ja.headers["HX-Redirect"] == f"/arenden/{aid}"
+    # Till ärendet, där rubriken och processen går att kontrollera och ändra (2026-09-27).
+    assert ja.headers["HX-Redirect"].startswith(f"/arenden/{aid}?")
     assert _rakna(db, "SELECT arende_id FROM handling WHERE id = ?", hid) == aid
     admin = _rakna(db, "SELECT id FROM anvandare WHERE roll = 'ADMIN' ORDER BY id LIMIT 1")
     assert _rakna(db, "SELECT COUNT(*) FROM audit_logg WHERE atgard = 'VIA_CHATT' AND tabell = 'arende' "

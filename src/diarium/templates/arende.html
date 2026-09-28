@@ -11,6 +11,25 @@
 {{ stegrad(["Kommer in", "Samla och besluta", "Avsluta ärendet"], 4 if arende.status_kod == "AVSLUTAD" else 2, "Var ärendet är i processen") }}
 {% endif %}
 <h2>{{ arende.rubrik }}</h2>
+{% if user.roll in ("ADMIN", "BESLUTSFATTARE") and arende.typ_kod == "ARENDE" %}
+{# Rubriken och processen går att ändra (fel hittat av användaren 2026-09-27: en rubrik som blev fel gick inte att rätta). #}
+<section class="kort" id="uppgifter">
+<h3>Ärendets uppgifter</h3>
+<form hx-post="/api/arenden/{{ arende.id }}/uppgifter" hx-disabled-elt="button" data-kraver-inmatning>
+    <div class="form-row">
+        <label for="a-rubrik">Rubrik</label>
+        <input type="text" id="a-rubrik" name="rubrik" value="{{ arende.rubrik }}" maxlength="80" required aria-describedby="a-rubrik-tips">
+        <small id="a-rubrik-tips">Högst 80 tecken. Rubriken syns i det offentliga diariet: inga namn eller känsliga uppgifter.</small>
+    </div>
+    <div class="form-row">
+        <label for="a-process">Process</label>
+        <select id="a-process" name="process_kod"><option value="">Ingen vald</option>{% for p in processer %}<option value="{{ p.kod }}"{% if arende.process_kod == p.kod %} selected{% endif %}>{{ p.kod }} {{ p.namn }}</option>{% endfor %}</select>
+        <small>Processen i informationshanteringsplanen. Den styr hur länge ärendet sparas.</small>
+    </div>
+    <button type="submit">Spara</button>
+</form>
+</section>
+{% endif %}
 <dl class="uppgifter">
     <dt>Typ</dt><dd>{{ arende.typ }}</dd>
     <dt>Status</dt><dd>{{ arende.status }}</dd>

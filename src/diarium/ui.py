@@ -777,6 +777,7 @@ def register_ui_routes(app):
             # Map codes to Swedish labels
             arende_dict = dict(arende)
             arende_dict["status_kod"] = arende_dict["status"]
+            arende_dict["typ_kod"] = arende_dict["typ"]
             arende_dict["avslut_anteckning"] = ""
             if arende_dict["status"] == "AVSLUTAD":
                 sista = conn.execute("SELECT efter FROM audit_logg WHERE tabell = 'arende' AND rad_id = ? "
@@ -795,6 +796,7 @@ def register_ui_routes(app):
                 handlings[i] = h
             
             aktiv = _aktiv_fran_referer(request)
+            from .katalog import IHP
             html = render_template("arende.html", {
                 "active": aktiv,
                 "user": user,
@@ -804,6 +806,7 @@ def register_ui_routes(app):
                 "begaran": begaran,
                 "beslut": beslut,
                 "falt_namn": FALT_NAMN,
+                "processer": [{"kod": k, "namn": v["namn"]} for k, v in IHP.items()],
             })
             return Response(html, media_type="text/html")
         finally:
@@ -828,6 +831,15 @@ def register_ui_routes(app):
                 idlista("fanns"))] if idlista("fanns") else []
             arenden = [dict(r) for r in conn.execute(
                 "SELECT id, arende_nr, rubrik FROM arende WHERE status != 'AVSLUTAD' ORDER BY id DESC LIMIT 300")]
+            arende_ai = skapa.arende_forslag_for(conn, nya)
+            from .guide import ai_lage
+            arende_ai["lage"] = None
+            if arende_ai["vantar"]:
+                lage = ai_lage(conn, {"process_kod": None})
+                if lage:
+                    lage = dict(lage, text=("AI-stödet letar efter ett passande ärende, bland liknande handlingar i diariet."
+                                            if lage["kod"] == "arbetar" else lage["text"].replace("inga förslag", "inget förslag på ärende")))
+                arende_ai["lage"] = lage
         finally:
             conn.close()
         typer = {}
@@ -837,9 +849,32 @@ def register_ui_routes(app):
             "active": "skapa", "user": user, "nya": nya, "fanns": fanns, "arenden": arenden,
             "riktningar": skapa.RIKTNINGAR, "kanaler_in": skapa.KANALER_IN, "anteckningar": skapa.ANTECKNINGAR,
             "filtyper": typer, "kallor": kallor.lista(), "idag": stockholm_now().strftime("%Y-%m-%d"),
-            "max_filer": skapa.MAX_FILER,
+            "max_filer": skapa.MAX_FILER, "arende_ai": arende_ai,
         })
         return Response(html, media_type="text/html")
+
+    @app.get("/skapa/arende-lage")
+    async def skapa_arende_lage(request: Request):
+        """Frågas medan AI-stödet letar efter ett ärende för nya handlingar. Säger till (ai-klar) när förslaget finns."""
+        from . import skapa
+        user = require_user(request)
+        if user["roll"] not in ("ADMIN", "BESLUTSFATTARE"):
+            raise HTTPException(403, "Bara registratorn och beslutsfattaren registrerar nya handlingar och ärenden.")
+        ids = [int(x) for x in request.query_params.get("nya", "").split(",") if x.strip().isdigit()][:skapa.MAX_FILER]
+        conn = get_db()
+        try:
+            from .guide import ai_lage
+            ai = skapa.arende_forslag_for(conn, skapa.batch(conn, ids))
+            lage = ai_lage(conn, {"process_kod": None}) if ai["vantar"] else None
+        finally:
+            conn.close()
+        if not ai["vantar"]:
+            lage = {"kod": "klar", "text": "AI-stödet har föreslagit ett ärende."}
+        elif lage and lage["kod"] == "arbetar":
+            lage = dict(lage, text="AI-stödet letar efter ett passande ärende, bland liknande handlingar i diariet.")
+        html = render_template("_ai_lage.html", {"lage": lage, "hid": "arende", "liten": False,
+                                                 "url": "/skapa/arende-lage?nya=" + ",".join(map(str, ids)), "form": "ordna"})
+        return Response(content=html, media_type="text/html", headers={"HX-Trigger": "ai-klar"} if not ai["vantar"] else {})
 
     @app.get("/begaran")
     async def begaran_lista(request: Request):
@@ -976,17 +1011,23 @@ def register_ui_routes(app):
                 "SELECT ts FROM audit_logg WHERE aktor_typ = 'AI' AND ts >= ? ORDER BY ts DESC LIMIT 1",
                 (grans.isoformat(),)).fetchone()
             ai_aktiv = ai_row is not None
-            sok = {k: request.query_params.get(k, "").strip() for k in ("q", "fran", "till")}
+            # Samma sökning och samma filter som på sidan Sök (beslut av användaren 2026-09-27).
+            from .soklista import FILTER as _SOKFILTER
+            sok = _sok_params(request)
+            sok_filter_aktiva = sum(1 for k in _SOKFILTER if sok.get(k))
             traffar, antal = [], 0
-            if kan_samla and any(sok.values()):
+            if kan_samla and (sok["q"] or sok_filter_aktiva):
                 from .soklista import sok_lista
                 res = sok_lista(conn, sok, per_sida=30)
                 antal = res["antal"]
                 traffar = [r for r in res["rader"] if r["id"] not in valda_id]
+                for r in traffar:
+                    r["riktning_text"] = KODER.get(r["riktning"], r["riktning"])
                 if sok["q"]:
                     begaran_sokord(conn, id, sok["q"])
                     b["sokord"] = json.loads(conn.execute("SELECT sokord FROM begaran WHERE id = ?",
                                                           (id,)).fetchone()[0] or "[]")
+            sok_tagg_grupper = tagg_grupper(conn) if kan_samla else []
             beslut = [dict(x) for x in conn.execute(
                 "SELECT id, typ, beslutat_at, beslutsfattare FROM beslut WHERE arende_id = ? ORDER BY id", (b["arende_id"],))]
             for x in beslut:
@@ -1025,6 +1066,7 @@ def register_ui_routes(app):
                 r["riktning_text"] = KODER.get(r.get("riktning"), r.get("riktning") or "")
         for r in valda:  # personen har redan det hen själv skickade
             r["fran_personen"] = bool(adress) and r.get("riktning") != "UPPRATTAD" and adress.lower() in (r.get("avsandare") or "").lower()
+        from .katalog import IHP as IHP_KAT, LAGRUM as LAGRUM_KAT
         html = render_template("begaran.html", {
             "active": "begaran", "user": user, "b": b, "kalla": kalla, "adress": adress,
             "valda": valda, "bakgrund": bakgrund, "arenden": arenden, "kan_samla": kan_samla,
@@ -1034,6 +1076,10 @@ def register_ui_routes(app):
             "beslutsfattare": beslutsfattare, "kan_besluta_jag": kan_besluta_jag, "ai_aktiv": ai_aktiv,
             "svar_finns_ej": svar_finns_ej, "demo_kod": demo_kod_, "svar_skicka": svar_skicka,
             "skicka_sjalv": skicka_sjalv, "lankar": lankar_, "far_skicka": far_skicka,
+            "sok_filter_aktiva": sok_filter_aktiva, "sok_tagg_grupper": sok_tagg_grupper,
+            "sok_valda_taggar": {int(t) for t in sok["tagg"]}, "koder": KODER, "lagrum": LAGRUM_KAT,
+            "processer": [{"kod": k, "namn": v["namn"]} for k, v in IHP_KAT.items()],
+            "kanaler": ["INTAKE", "MEJL", "BREV", "SKANNER", "UPLOAD", "TELEFON", "BESOK", "EGEN", "DIGITAL", "USB"],
         })
         return Response(html, media_type="text/html")
 
@@ -1445,6 +1491,8 @@ def register_ui_routes(app):
                 "active": aktiv,
                 "user": user,
                 "handling": handling,
+                # Kom man från listan på Skapa, leder godkänn och tillbaka-länken dit igen.
+                "skapa_lista": (lambda s: s if re.fullmatch(r"\d+(,\d+)*", s) else "")(request.query_params.get("skapa", "")),
                 # "Klart" visas bara i stunden (när sidan väntade på förslagen). Sedan säger märket samma sak.
                 "ai_lage": (lambda l: l if l and l["kod"] != "klar" else None)(ai_lage(conn, handling)),
                 "arende": arende,

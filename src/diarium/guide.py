@@ -22,6 +22,9 @@ KLART = {
     "granskad": "Handlingen är granskad. Här är nästa handling att granska.",
     "granskad-alla": "Alla handlingar är granskade.",
     "ordnad": "Handlingarna ligger nu i ärendet. Granska dem en i taget. Börja med den här.",
+    "ny-arende": "Ärendet är skapat, och handlingen ligger i det. Kontrollera rubriken och processen nedan. Ändra dem om de inte stämmer.",
+    "i-arendet": "Handlingarna ligger nu i ärendet. Kontrollera rubriken och processen nedan. Ändra dem om de inte stämmer.",
+    "granskad-skapa": "Handlingen är granskad och godkänd. Granska nästa, eller lägg dem i ett ärende nedan.",
 }
 
 
@@ -350,6 +353,7 @@ KLART_API = [
     ("POST", r"/api/begaran/\d+/skicka", "Klart. Svaret är sparat och klart att skicka."),
     ("POST", r"/api/begaran/\d+/ny-lank", "Klart. En ny länk är skapad. Den gamla fungerar inte längre."),
     ("POST", r"/api/begaran/\d+/aterkalla", "Klart. Länken är stängd."),
+    ("POST", r"/api/arenden/\d+/uppgifter", "Klart. Ärendets uppgifter är sparade."),
     ("POST", r"/api/arenden/\d+/avsluta", "Klart. Ärendet är avslutat."),
     ("POST", r"/api/arenden/\d+/oppna", "Klart. Ärendet är öppnat igen."),
     ("POST", r"/api/begaran/\d+/inga-handlingar", "Klart. Begäran är avslutad: det fanns inga handlingar."),

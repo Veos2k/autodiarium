@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_sokfilter.html" import sokfilter %}
 {% from "_ikoner.html" import tabort_knapp %}
 {% block title %}Begäran {{ b.arende_nr or b.id }} - Diarium{% endblock %}
 {% block heading %}Begäran {{ b.arende_nr or b.id }}{% endblock %}
@@ -179,6 +180,29 @@ Sök efter {{ "personuppgifter om personen" if b.arende_typ == "BEGARAN_GDPR" el
 {% endif %}
 </section>
 
+{# Nästa steg följer med längst ned när kortet Nästa steg inte syns (fel hittat av användaren 2026-09-27: efter att
+   ha lagt till handlingar längre ned visste man inte hur man skulle gå vidare). Samma steg som i kortet, inget nytt. #}
+{% set bar = none %}
+{% if b.nu == "samla" and valda and kan_samla %}{% set bar = "samla" %}
+{% elif b.nu == "samla" and kan_samla %}{% set bar = "tom" %}
+{% elif b.nu == "prova" and kan_besluta_jag %}{% set bar = "prova" %}
+{% elif b.nu == "skicka" and svar_skicka and far_skicka %}{% set bar = "skicka" %}{% endif %}
+{% if bar %}
+<div class="nasta-bar" id="nasta-bar" hidden>
+    <div class="nasta-bar-inre">
+        <p><strong>Nästa steg:</strong>
+        {% if bar == "samla" %}{{ valda | length }} {{ "handling" if valda | length == 1 else "handlingar" }} i begäran. Är listan klar?
+        {% elif bar == "tom" %}Sök efter det som begärs och lägg till det, eller avsluta begäran om inget finns.
+        {% elif bar == "prova" %}Pröva handlingarna och fatta beslut.
+        {% else %}Beslutet är fattat. Spara svaret till personen.{% endif %}</p>
+        {% if bar == "samla" %}<button type="button" hx-post="/api/begaran/{{ b.id }}/till-provning" hx-disabled-elt="this">Listan är klar – pröva nu</button>
+        {% elif bar == "prova" %}<a class="knapp" href="/beslut#b{{ b.id }}">Pröva nu</a>
+        {% elif bar == "skicka" %}<a class="knapp" href="#skicka-svar">Till svaret</a>
+        {% else %}<a class="knapp sekundar" href="#nu">Till Nästa steg</a>{% endif %}
+    </div>
+</div>
+{% endif %}
+
 <dl class="uppgifter">
     <dt>Typ</dt><dd>{{ b.typ }}</dd>
     <dt>Kom in</dt><dd>{{ b.mottagen_at | datum }}, {{ b.kanal_text | lower }}</dd>
@@ -216,7 +240,9 @@ Sök efter {{ "personuppgifter om personen" if b.arende_typ == "BEGARAN_GDPR" el
 <summary>Uppgifter om den som begär</summary>
 <p><small>Personen får vara anonym. Fråga inte vem hen är eller varför hen vill ha handlingarna. Fråga bara om det behövs för att pröva sekretessen eller för att kunna skicka svaret (29 kap. 16 c § skollagen). Fyll bara i det som personen själv har lämnat.</small></p>
 {% if kan_samla or (user.roll in ("ADMIN", "BESLUTSFATTARE") and b.kod != "EXPEDIERAD") %}
-<form hx-post="/api/begaran/{{ b.id }}/uppgifter" hx-disabled-elt="button">
+{# Sparas direkt (fel hittat av användaren 2026-09-27: knappen Spara uppgifterna såg ut som ett steg man måste ta). #}
+<form data-autospara hx-post="/api/begaran/{{ b.id }}/uppgifter" hx-trigger="input delay:800ms, change" hx-target="#sparat-sokande">
+    <input type="hidden" name="autospara" value="1">
     <div class="form-row"><label for="b-sokande">Namn</label><input type="text" id="b-sokande" name="sokande" maxlength="200" value="{{ b.sokande or '' }}"></div>
     <div class="form-row"><label for="b-kontakt">Kontakt (e-post, telefon eller adress)</label><input type="text" id="b-kontakt" name="kontakt" maxlength="200" value="{{ b.sokande_kontakt or '' }}"></div>
     <div class="form-row"><label for="b-form">Hur vill personen få handlingarna?</label>
@@ -225,7 +251,7 @@ Sök efter {{ "personuppgifter om personen" if b.arende_typ == "BEGARAN_GDPR" el
             {% for kod, text in ONSKAD_FORMER.items() %}<option value="{{ kod }}"{% if b.onskad_form == kod %} selected{% endif %}>{{ text }}</option>{% endfor %}
             {% if b.onskad_form and b.onskad_form not in ONSKAD_FORMER %}<option value="" selected>{{ b.onskad_form }} (välj i listan)</option>{% endif %}
         </select></div>
-    <button type="submit">Spara uppgifterna</button>
+    <p><small>Sparas direkt när du skriver.</small> <span id="sparat-sokande" class="sparat" role="status" aria-live="polite"></span></p>
 </form>
 {% else %}
 <dl class="uppgifter">
@@ -294,37 +320,42 @@ Sök efter {{ "personuppgifter om personen" if b.arende_typ == "BEGARAN_GDPR" el
 <p>Inga handlingar ännu.{% if kan_samla %} Sök fram dem nedan.{% endif %}</p>
 {% endif %}
 {% if kan_samla %}
-<details class="sokande sok-fler" id="sok"{% if sok.q or sok.fran or sok.till or not valda %} open{% endif %}>
+<details class="sokande sok-fler" id="sok"{% if sok.q or sok_filter_aktiva or not valda %} open{% endif %}>
 <summary>Sök fler handlingar</summary>
-<form method="get" action="/begaran/{{ b.id }}#sok" role="search">
+{# Samma sökning och filter som på sidan Sök. #}
+<form method="get" action="/begaran/{{ b.id }}#sok" role="search" class="sokform">
     <div class="form-row">
-        <label for="b-q">Sökord</label>
-        <input type="search" id="b-q" name="q" value="{{ sok.q }}" placeholder="Till exempel: utredning 4B">
+        <label for="b-q">Sök på vad som helst</label>
+        <div class="knapprad">
+            <input type="search" id="b-q" name="q" value="{{ sok.q }}" aria-describedby="b-q-tips" placeholder="Till exempel: utredning 4B">
+            <button type="submit">Sök</button>
+        </div>
+        <small id="b-q-tips">Ord i beskrivningen eller i själva dokumentet, avsändare, handlingsnummer, ärendenummer, datum, tagg, lagrum eller process. <kbd>"exakt fras"</kbd> söker på frasen. <kbd>-ord</kbd> utesluter.</small>
     </div>
-    <div class="knapprad">
-        <div class="form-row"><label for="b-fran">Från datum</label><input type="date" id="b-fran" name="fran" value="{{ sok.fran }}"></div>
-        <div class="form-row"><label for="b-till">Till datum</label><input type="date" id="b-till" name="till" value="{{ sok.till }}"></div>
-    </div>
-    <button type="submit">Sök</button>
+    {{ sokfilter(sok, processer, lagrum, kanaler, koder, sok_tagg_grupper, sok_valda_taggar, "/begaran/" ~ b.id ~ "#sok", sok_filter_aktiva, oppen=sok_filter_aktiva > 0, pf="bf") }}
 </form>
 {% if b.sokord %}<p><small>Sökord som har använts: {% for s in b.sokord %}<a href="/begaran/{{ b.id }}?q={{ s | urlencode }}#sok">{{ s }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</small></p>{% endif %}
-{% if sok.q or sok.fran or sok.till %}
+{% if sok.q or sok_filter_aktiva %}
 {% if traffar %}
-<div class="tabellram"><table>
+<p><strong>{{ antal }} {{ "träff" if antal == 1 else "träffar" }}</strong>{% if valda %} <small>(det som redan är med visas inte)</small>{% endif %}</p>
+<div class="tabellram"><table class="traffar">
     <caption class="visually-hidden">Träffar</caption>
-    <thead><tr><th scope="col">Datum</th><th scope="col">Handling</th><th scope="col">Sekretessmarkering</th><th scope="col"><span class="visually-hidden">Åtgärd</span></th></tr></thead>
+    <thead><tr><th scope="col">Nr</th><th scope="col">Datum</th><th scope="col">Beskrivning</th><th scope="col">Avsändare / mottagare</th><th scope="col">Sekretess</th><th scope="col"><span class="visually-hidden">Åtgärd</span></th></tr></thead>
     <tbody>
     {% for t in traffar %}
     <tr>
-        <td class="nowrap">{{ (t.datum | datum).split(" ")[0] }}</td>
-        <td>{{ rad_handling(t) }}{% if t.utdrag %}<br><small class="utdrag">{{ t.utdrag }}</small>{% endif %}</td>
-        <td>{% for l in t.lagrum %}<span class="badge badge-varning">{{ l }}</span> {% else %}–{% endfor %}</td>
-        <td>{{ lagg_till(t, ("Sökning: " ~ sok.q) if sok.q else "Sökning på datum") }}</td>
+        <td class="nowrap nrcell"><a href="/handlingar/{{ t.id }}" aria-label="Handling {{ t.id }}">{{ t.id }}</a>{% if t.arende_nr %}<br><small><a href="/arenden/{{ t.arende_id }}" title="{{ t.arende_rubrik }}">{{ t.arende_nr }}</a></small>{% endif %}</td>
+        {% set dt = (t.datum | datum).split(" ", 1) %}<td class="datumcell"><span class="nowrap">{{ dt[0] }}</span><br><small>{{ t.riktning_text }}</small></td>
+        <td class="beskrcell">{{ rad_handling(t) }}{% if t.utdrag %}<p class="utdrag">{{ t.utdrag }}</p>{% endif %}
+            {% if t.taggar %}<p class="rad-taggar">{% for tg in t.taggar[:3] %}<span class="tagg">{{ tg.namn }}</span> {% endfor %}{% if t.taggar | length > 3 %}<small>+{{ t.taggar | length - 3 }}</small>{% endif %}</p>{% endif %}</td>
+        <td class="partcell" data-etikett="{{ 'Till' if t.riktning == 'UPPRATTAD' else 'Från' }}">{% if t.riktning == "UPPRATTAD" %}{{ (t.mottagare | kort_adress) or "–" }}{% else %}{{ (t.avsandare | kort_adress) or "–" }}{% endif %}</td>
+        <td class="sekrcell">{% for l in t.lagrum %}<span class="badge badge-varning">{{ l }}</span> {% else %}<span class="tom">–</span>{% endfor %}</td>
+        <td class="statuscell">{{ lagg_till(t, ("Sökning: " ~ sok.q) if sok.q else "Sökning med filter") }}</td>
     </tr>
     {% endfor %}
     </tbody>
 </table></div>
-{% if antal > traffar | length + valda | length %}<p><small>Visar de första träffarna. Gör sökningen smalare för att se fler.</small></p>{% endif %}
+{% if antal > traffar | length + valda | length %}<p><small>Visar de första 30 träffarna. Gör sökningen smalare för att se fler.</small></p>{% endif %}
 {% else %}
 <p>Inga fler träffar.</p>
 {% endif %}
@@ -381,7 +412,7 @@ Sök efter {{ "personuppgifter om personen" if b.arende_typ == "BEGARAN_GDPR" el
             {% for a in kollegor %}<option value="{{ a.id }}">{{ a.namn }}{% if a.kan_besluta %} (får besluta om maskning och avslag){% endif %}</option>{% endfor %}
         </select>
     </div>
-    <button type="submit">Spara</button>
+    <button type="submit">Spara kommentaren</button>
 </form>
 {% endif %}
 </section>

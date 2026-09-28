@@ -835,3 +835,17 @@ button.fara:hover, .knapp.fara:hover { background: color-mix(in srgb, var(--dang
 .ai-lage.liten .snurra { width: .8rem; height: .8rem; border-width: 2px; }
 @keyframes snurra { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .snurra { animation-duration: 3s; } }
+
+/* Skapa: listan med valda filer, med en papperskorg på varje rad. */
+#skapa-fillista li { display: flex; align-items: center; justify-content: space-between; gap: .5rem; max-width: 36rem;
+  padding: .15rem .25rem .15rem .5rem; border-bottom: 1px solid var(--border); }
+
+/* Begäran: Nästa steg längst ned, när kortet högst upp inte syns. */
+.nasta-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; background: var(--surface);
+  border-top: 1px solid var(--border-strong); box-shadow: 0 -6px 24px rgb(0 0 0 / .12); }
+.nasta-bar[hidden] { display: none; }
+.nasta-bar-inre { max-width: var(--max); margin: 0 auto; padding: .7rem var(--mellan, 1rem); padding-right: 11rem;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; }
+.nasta-bar-inre p { margin: 0; }
+body.med-nasta-bar main { padding-bottom: 5rem; }
+@media (max-width: 640px) { .nasta-bar-inre { padding-right: 1rem; } body.med-nasta-bar .chatt:not([open]) { bottom: 5.5rem; } }
