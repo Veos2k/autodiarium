@@ -24,6 +24,7 @@ KLART = {
     "ordnad": "Handlingarna ligger nu i ärendet. Granska dem en i taget. Börja med den här.",
     "ny-arende": "Ärendet är skapat, och handlingen ligger i det. Kontrollera rubriken och processen nedan. Ändra dem om de inte stämmer.",
     "i-arendet": "Handlingarna ligger nu i ärendet. Kontrollera rubriken och processen nedan. Ändra dem om de inte stämmer.",
+    "granskad-arende": "Handlingen är granskad och godkänd. Granska nästa i listan, eller lägg till fler.",
     "granskad-skapa": "Handlingen är granskad och godkänd. Granska nästa, eller lägg dem i ett ärende nedan.",
 }
 

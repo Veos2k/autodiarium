@@ -760,11 +760,25 @@ def register_ui_routes(app):
             if not arende:
                 raise HTTPException(404, "Ärende hittades inte")
             handlings = conn.execute("""
-                SELECT h.id, h.inkom_at, h.upprattad_at, h.riktning, h.beskrivning
+                SELECT h.id, h.inkom_at, h.upprattad_at, h.riktning, h.beskrivning, h.granskad_av, h.gallrad_at,
+                       h.makulerad_at, h.process_kod, h.sekretess_lagrum
                 FROM handling h
                 WHERE h.arende_id = ?
-                ORDER BY h.inkom_at DESC
+                ORDER BY COALESCE(h.inkom_at, h.upprattad_at) DESC
             """, (id,)).fetchall()
+            # Lägg till i ärendet direkt från ärendet (önskemål från användaren 2026-09-28): nya filer, en
+            # tjänsteanteckning, eller handlingar som redan finns i diariet. Sökningen visar inte det som redan är med.
+            kan_lagga_till = user["roll"] in ("ADMIN", "BESLUTSFATTARE") and arende["status"] == "OPPEN"
+            lt_q = request.query_params.get("q", "").strip()
+            lt_utan = request.query_params.get("utan", "1" if not lt_q else "") == "1"
+            lt_traffar, lt_antal = [], 0
+            if kan_lagga_till and (lt_q or request.query_params.get("sok") == "1"):
+                from .soklista import sok_lista
+                res_lt = sok_lista(conn, {"q": lt_q, "arende": "utan" if lt_utan else "", "tagg": []}, per_sida=20)
+                lt_antal = res_lt["antal"]
+                lt_traffar = [r for r in res_lt["rader"] if r.get("arende_id") != id]
+                for r in lt_traffar:
+                    r["riktning_text"] = KODER.get(r["riktning"], r["riktning"])
             rattelser = conn.execute("""
                 SELECT r.id, r.handling_id, r.falt, r.nytt_varde, r.orsak, r.status, h.beskrivning
                 FROM rattelse r
@@ -810,6 +824,7 @@ def register_ui_routes(app):
             
             aktiv = _aktiv_fran_referer(request)
             from .katalog import IHP
+            from . import skapa as _skapa
             html = render_template("arende.html", {
                 "active": aktiv,
                 "user": user,
@@ -820,6 +835,11 @@ def register_ui_routes(app):
                 "beslut": beslut,
                 "falt_namn": FALT_NAMN,
                 "processer": [{"kod": k, "namn": v["namn"]} for k, v in IHP.items()],
+                "visa_uppgifter": request.query_params.get("klart") in ("ny-arende", "i-arendet"),
+                "kan_lagga_till": kan_lagga_till, "lt_q": lt_q, "lt_utan": lt_utan, "lt_traffar": lt_traffar,
+                "lt_antal": lt_antal, "lt_sokt": bool(lt_q or request.query_params.get("sok") == "1"),
+                "riktningar": _skapa.RIKTNINGAR, "kanaler_in": _skapa.KANALER_IN, "anteckningar": _skapa.ANTECKNINGAR,
+                "max_filer": _skapa.MAX_FILER, "idag": datetime.now(ZoneInfo("Europe/Stockholm")).strftime("%Y-%m-%d"),
             })
             return Response(html, media_type="text/html")
         finally:
@@ -1517,6 +1537,7 @@ def register_ui_routes(app):
                 "handling": handling,
                 # Kom man från listan på Skapa, leder godkänn och tillbaka-länken dit igen.
                 "skapa_lista": (lambda s: s if re.fullmatch(r"\d+(,\d+)*", s) else "")(request.query_params.get("skapa", "")),
+                "arende_tillbaka": (lambda s: int(s) if s.isdigit() else None)(request.query_params.get("arende", "")),
                 # "Klart" visas bara i stunden (när sidan väntade på förslagen). Sedan säger märket samma sak.
                 "ai_lage": (lambda l: l if l and l["kod"] != "klar" else None)(ai_lage(conn, handling)),
                 "makulera_skal": MAKULERA_SKAL,

@@ -11,10 +11,154 @@
 {{ stegrad(["Kommer in", "Samla och besluta", "Avsluta ärendet"], 4 if arende.status_kod == "AVSLUTAD" else 2, "Var ärendet är i processen") }}
 {% endif %}
 <h2>{{ arende.rubrik }}</h2>
+<dl class="uppgifter">
+    <dt>Typ</dt><dd>{{ arende.typ }}</dd>
+    <dt>Status</dt><dd>{{ arende.status }}</dd>
+    <dt>Öppnat</dt><dd>{{ arende.oppnad_at | datum }}</dd>
+    {% if arende.avslutad_at %}<dt>Avslutat</dt><dd>{{ arende.avslutad_at | datum }}</dd>{% endif %}
+</dl>
+
+
+{% if begaran %}
+<section class="kort">
+<h3>Begäran</h3>
+<blockquote>{{ begaran.begaran_text }}</blockquote>
+<dl class="uppgifter">
+    <dt>Kom in via</dt><dd>{{ begaran.kanal }}</dd>
+    <dt>Mottagen</dt><dd>{{ begaran.mottagen_at | datum }}</dd>
+    <dt>Tidsmål</dt><dd>{{ begaran.tidsmal_at | datum }}</dd>
+    <dt>Status</dt><dd>{{ begaran.status }}{% if begaran.expedierad_at %} {{ begaran.expedierad_at | datum }}{% endif %}</dd>
+</dl>
+{% if begaran.handlingar %}
+<p>Handlingar i begäran:</p>
+<ul class="lista">{% for h in begaran.handlingar %}<li><a href="/handlingar/{{ h.id }}">{{ h.beskrivning or ("Handling " ~ h.id) }}</a></li>{% endfor %}</ul>
+{% endif %}
+<p><a class="knapp" href="/begaran/{{ begaran.id }}">Öppna begäran</a></p>
+</section>
+{% endif %}
+
+{% if beslut %}
+<h3>Beslut</h3>
+<ul class="lista">{% for b in beslut %}<li>{{ b.typ_text }} {{ b.beslutat_at | datum }}{% if b.beslutsfattare == user.id|string or user.roll == "ADMIN" %} – <a href="/api/beslut/{{ b.id }}/paket">hämta beslut och handlingar (zip)</a>{% endif %}</li>{% endfor %}</ul>
+{% endif %}
+
+<h3 id="handlingar">Handlingar i ärendet ({{ handlings | length }})</h3>
+{% if handlings %}
+<div class="tabellram"><table>
+    <thead><tr><th scope="col">Nr</th><th scope="col">Datum</th><th scope="col">Riktning</th><th scope="col">Beskrivning</th><th scope="col">Status</th></tr></thead>
+    <tbody>
+    {% for h in handlings %}
+    <tr>
+        <td class="nowrap"><a href="/handlingar/{{ h.id }}?arende={{ arende.id }}">{{ h.id }}</a></td>
+        <td class="nowrap">{{ ((h.inkom_at or h.upprattad_at or "") | datum).split(" ")[0] }}</td>
+        <td>{{ h.riktning or "" }}</td>
+        <td><a href="/handlingar/{{ h.id }}?arende={{ arende.id }}">{{ h.beskrivning or ("Handling " ~ h.id) }}</a></td>
+        <td class="nowrap">{% if h.makulerad_at %}<span class="badge badge-varning">Makulerad</span>{% elif h.gallrad_at %}<span class="badge">Gallrad</span>{% elif h.granskad_av %}<span class="badge badge-ok">Granskad</span>{% elif user.roll == "ADMIN" %}<a class="knapp sekundar" href="/handlingar/{{ h.id }}?arende={{ arende.id }}">Granska</a>{% else %}<span class="badge badge-varning">Att granska</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+</table></div>
+{% else %}
+<p>{% if begaran %}Ärendet har inga egna handlingar. De begärda handlingarna finns under Begäran ovan.{% else %}Inga handlingar i ärendet.{% endif %}</p>
+{% endif %}
+
+{% if kan_lagga_till %}
+{# Lägg till i ärendet härifrån (önskemål från användaren 2026-09-28): man ser vad som redan finns, och lägger till
+   nya filer, en tjänsteanteckning eller handlingar som redan finns i diariet. #}
+<section class="kort" id="lagg-till">
+<h2>Lägg till i ärendet</h2>
+<p>Det som redan finns i ärendet står i listan ovan. Nya handlingar hamnar i listan med knappen Granska: AI-stödet föreslår uppgifterna, och du godkänner dem.</p>
+<details class="lagg-till-del"{% if not lt_sokt %} open{% endif %}>
+<summary>Nya filer</summary>
+<form hx-post="/api/skapa/filer" hx-encoding="multipart/form-data" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
+    <input type="hidden" name="arende_id" value="{{ arende.id }}">
+    <label class="slapp" for="skapa-filer" id="slapp">
+        <strong>Dra filerna hit</strong> eller klicka och välj dem.<br>
+        <small>Du kan välja många filer på en gång (högst {{ max_filer }}). Alla filtyper sparas.</small>
+        <input type="file" id="skapa-filer" name="filer" multiple required>
+    </label>
+    <ul id="skapa-fillista" class="fillista" aria-live="polite"></ul>
+
+    <fieldset class="form-row">
+        <legend>Var kommer handlingarna ifrån?</legend>
+        {% for k, t in riktningar.items() %}
+        <label class="val"><input type="radio" name="riktning" value="{{ k }}"{% if loop.first %} checked{% endif %}> {{ t }}</label>
+        {% endfor %}
+        <small>Ett brev, ett mejl eller en anmälan har kommit in. Ett protokoll, en rapport eller ett beslut har skolan skrivit själv. En handling som skolan har skrivit blir allmän när den har skickats iväg, eller när ärendet är avslutat (TF 2 kap. 10 §).</small>
+    </fieldset>
+    <div class="tvakol">
+        <div class="form-row" id="skapa-kanal-rad">
+            <label for="skapa-kanal">Hur kom de in?</label>
+            <select id="skapa-kanal" name="kanal" required>
+                <option value="" disabled selected>Klicka för att välja</option>
+                {% for k, t in kanaler_in.items() %}<option value="{{ k }}">{{ t }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="form-row">
+            <label for="skapa-datum">Datum (tomt = i dag)</label>
+            <input type="date" id="skapa-datum" name="datum" max="{{ idag }}">
+            <small>Det datum då handlingen kom in till skolan, eller då den skrevs. Ett brev som kom i fredags ska ha fredagens datum.</small>
+        </div>
+    </div>
+    <button type="submit">Registrera filerna i ärendet</button>
+</form>
+</details>
+<details class="lagg-till-del">
+<summary>Tjänsteanteckning (telefonsamtal, möte, besök)</summary>
+<form hx-post="/api/skapa/anteckning" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
+    <input type="hidden" name="arende_id" value="{{ arende.id }}">
+    <div class="form-row"><label for="ant-typ">Vad gäller det?</label>
+        <select id="ant-typ" name="typ">{% for k, t in anteckningar.items() %}<option value="{{ k }}">{{ t }}</option>{% endfor %}</select></div>
+    <div class="form-row"><label for="ant-rubrik">Rubrik (högst 80 tecken, inga namn)</label>
+        <input type="text" id="ant-rubrik" name="rubrik" maxlength="80" required autocomplete="off" placeholder="Till exempel Samtal med vårdnadshavare om skolskjuts"></div>
+    <div class="form-row"><label for="ant-datum">Datum (tomt = i dag)</label>
+        <input type="date" id="ant-datum" name="datum" value="{{ idag }}" max="{{ idag }}"></div>
+    <div class="form-row"><label for="ant-med">Med vem? (frivilligt)</label>
+        <input type="text" id="ant-med" name="med_vem" autocomplete="off" placeholder="Till exempel vårdnadshavare till elev i 4B"></div>
+    <div class="form-row"><label for="ant-text">Anteckning</label>
+        <textarea id="ant-text" name="text" rows="6" required></textarea></div>
+    <button type="submit">Spara anteckningen</button>
+</form>
+</details>
+<details class="lagg-till-del" id="finns"{% if lt_sokt %} open{% endif %}>
+<summary>Handlingar som redan finns i diariet</summary>
+<form method="get" action="/arenden/{{ arende.id }}#finns" role="search" class="sokform">
+    <input type="hidden" name="sok" value="1">
+    <div class="form-row"><label for="lt-q">Sök på vad som helst</label>
+        <div class="knapprad"><input type="search" id="lt-q" name="q" value="{{ lt_q }}" placeholder="Till exempel protokoll ledningsgrupp"><button type="submit">Sök</button></div></div>
+    <label><input type="checkbox" name="utan" value="1"{% if lt_utan %} checked{% endif %}> Bara handlingar som inte ligger i något ärende</label>
+</form>
+{% if lt_sokt %}
+{% if lt_traffar %}
+<p><strong>{{ lt_traffar | length }} {{ "träff" if lt_traffar | length == 1 else "träffar" }}</strong> <small>(det som redan ligger i ärendet visas inte)</small></p>
+<div class="tabellram"><table class="traffar">
+    <thead><tr><th scope="col">Nr</th><th scope="col">Datum</th><th scope="col">Beskrivning</th><th scope="col">Ärende nu</th><th scope="col"><span class="visually-hidden">Åtgärd</span></th></tr></thead>
+    <tbody>
+    {% for t in lt_traffar %}
+    <tr>
+        <td class="nowrap nrcell"><a href="/handlingar/{{ t.id }}">{{ t.id }}</a></td>
+        <td class="datumcell">{{ (t.datum | datum).split(" ")[0] }}<br><small>{{ t.riktning_text }}</small></td>
+        <td class="beskrcell"><a href="/handlingar/{{ t.id }}">{{ t.beskrivning or ("Handling " ~ t.id) }}</a>{% if t.utdrag %}<p class="utdrag">{{ t.utdrag }}</p>{% endif %}</td>
+        <td class="partcell">{% if t.arende_nr %}<a href="/arenden/{{ t.arende_id }}">{{ t.arende_nr }}</a>{% else %}–{% endif %}</td>
+        <td class="statuscell"><form hx-post="/api/handlingar/{{ t.id }}/arende" hx-disabled-elt="find button" class="inline"{% if t.arende_nr %} hx-confirm="Handlingen ligger i ärende {{ t.arende_nr }}. Flytta den hit?"{% endif %}>
+            <input type="hidden" name="arende_nr" value="{{ arende.arende_nr }}"><input type="hidden" name="tillbaka" value="arende">
+            <button type="submit" class="sekundar" aria-label="Lägg till {{ t.beskrivning or ('handling ' ~ t.id) }} i ärendet">{{ "Flytta hit" if t.arende_nr else "Lägg till" }}</button></form></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+</table></div>
+{% if lt_antal > lt_traffar | length %}<p><small>Visar de första träffarna. Gör sökningen smalare för att se fler.</small></p>{% endif %}
+{% else %}<p>Inga träffar{% if lt_utan %} bland handlingar utan ärende. Bocka ur rutan för att söka i alla{% endif %}.</p>{% endif %}
+{% endif %}
+</details>
+</section>
+{% endif %}
+
 {% if user.roll in ("ADMIN", "BESLUTSFATTARE") and arende.typ_kod == "ARENDE" %}
 {# Rubriken och processen går att ändra (fel hittat av användaren 2026-09-27: en rubrik som blev fel gick inte att rätta). #}
-<section class="kort" id="uppgifter">
-<h3>Ärendets uppgifter</h3>
+<details class="installning" id="uppgifter"{% if visa_uppgifter %} open{% endif %}>
+<summary><h2>Ändra rubrik och process</h2></summary>
+<section>
 <form hx-post="/api/arenden/{{ arende.id }}/uppgifter" hx-disabled-elt="button" data-kraver-inmatning data-spara-vid-andring>
     <div class="form-row">
         <label for="a-rubrik">Rubrik</label>
@@ -29,13 +173,8 @@
     <p class="knapprad"><button type="submit">Spara</button> <span class="sparlage" role="status" aria-live="polite"></span></p>
 </form>
 </section>
+</details>
 {% endif %}
-<dl class="uppgifter">
-    <dt>Typ</dt><dd>{{ arende.typ }}</dd>
-    <dt>Status</dt><dd>{{ arende.status }}</dd>
-    <dt>Öppnat</dt><dd>{{ arende.oppnad_at | datum }}</dd>
-    {% if arende.avslutad_at %}<dt>Avslutat</dt><dd>{{ arende.avslutad_at | datum }}</dd>{% endif %}
-</dl>
 
 {% if user.roll in ("ADMIN", "BESLUTSFATTARE") %}
 {% if arende.status_kod == "AVSLUTAD" %}
@@ -61,47 +200,6 @@
 </form>
 </section>
 {% endif %}
-{% endif %}
-
-{% if begaran %}
-<section class="kort">
-<h3>Begäran</h3>
-<blockquote>{{ begaran.begaran_text }}</blockquote>
-<dl class="uppgifter">
-    <dt>Kom in via</dt><dd>{{ begaran.kanal }}</dd>
-    <dt>Mottagen</dt><dd>{{ begaran.mottagen_at | datum }}</dd>
-    <dt>Tidsmål</dt><dd>{{ begaran.tidsmal_at | datum }}</dd>
-    <dt>Status</dt><dd>{{ begaran.status }}{% if begaran.expedierad_at %} {{ begaran.expedierad_at | datum }}{% endif %}</dd>
-</dl>
-{% if begaran.handlingar %}
-<p>Handlingar i begäran:</p>
-<ul class="lista">{% for h in begaran.handlingar %}<li><a href="/handlingar/{{ h.id }}">{{ h.beskrivning or ("Handling " ~ h.id) }}</a></li>{% endfor %}</ul>
-{% endif %}
-<p><a class="knapp" href="/begaran/{{ begaran.id }}">Öppna begäran</a></p>
-</section>
-{% endif %}
-
-{% if beslut %}
-<h3>Beslut</h3>
-<ul class="lista">{% for b in beslut %}<li>{{ b.typ_text }} {{ b.beslutat_at | datum }}{% if b.beslutsfattare == user.id|string or user.roll == "ADMIN" %} – <a href="/api/beslut/{{ b.id }}/paket">hämta beslut och handlingar (zip)</a>{% endif %}</li>{% endfor %}</ul>
-{% endif %}
-
-<h3>Handlingar</h3>
-{% if handlings %}
-<table>
-    <thead><tr><th scope="col">Datum</th><th scope="col">Riktning</th><th scope="col">Beskrivning</th></tr></thead>
-    <tbody>
-    {% for h in handlings %}
-    <tr>
-        <td class="nowrap">{{ (h.inkom_at or h.upprattad_at or "") | datum }}</td>
-        <td>{{ h.riktning or "" }}</td>
-        <td><a href="/handlingar/{{ h.id }}">{{ h.beskrivning or ("Handling " ~ h.id) }}</a></td>
-    </tr>
-    {% endfor %}
-    </tbody>
-</table>
-{% else %}
-<p>{% if begaran %}Ärendet har inga egna handlingar. De begärda handlingarna finns under Begäran ovan.{% else %}Inga handlingar i ärendet.{% endif %}</p>
 {% endif %}
 
 <h3>Rättelseförslag</h3>

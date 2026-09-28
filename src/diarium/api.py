@@ -714,6 +714,10 @@ async def skapa_filer(request: Request):
     riktning = str(form.get("riktning", "")).strip()
     kanal = str(form.get("kanal", "") or "UPLOAD").strip()
     datum = _skapa_datum(form.get("datum"))
+    # Från ärendesidan: filerna läggs direkt i det ärendet.
+    arende_id = str(form.get("arende_id", "")).strip()
+    if arende_id and not arende_id.isdigit():
+        raise HTTPException(400, "Ogiltigt ärende.")
     innehall = []
     for f in filer:
         data = await f.read(MAX_FIL + 1)
@@ -724,6 +728,10 @@ async def skapa_filer(request: Request):
         innehall.append((f.filename, data, f.content_type))
     conn = get_db()
     try:
+        if arende_id:
+            ar_ = conn.execute("SELECT status FROM arende WHERE id = ?", (int(arende_id),)).fetchone()
+            if not ar_ or ar_["status"] != "OPPEN":
+                raise HTTPException(409, "Ärendet är avslutat. Öppna det igen först, eller välj ett annat ärende.")
         nya, fanns = [], []
         for namn, data, mime in innehall:
             try:
@@ -734,6 +742,17 @@ async def skapa_filer(request: Request):
                 nya.append(hid)
             elif dubl not in fanns:
                 fanns.append(dubl)
+        if arende_id:
+            from .service import handling_koppla as _koppla
+            for hid in nya:
+                _koppla(conn, hid, int(arende_id), aktor=("ANVANDARE", str(user["id"])))
+            svar = (f"Klart. {len(nya)} {'handling ligger' if len(nya) == 1 else 'handlingar ligger'} nu i ärendet. Granska "
+                    f"{'den' if len(nya) == 1 else 'dem'} i listan." if nya else None)
+            if fanns:
+                svar = (svar + " " if svar else "") + f"{len(fanns)} {'fil fanns' if len(fanns) == 1 else 'filer fanns'} redan i diariet och registrerades inte igen."
+            return JSONResponse({"nya": nya, "fanns": fanns},
+                                headers=kvitto(svar or "Inget registrerades: filen fanns redan i diariet.",
+                                               **{"HX-Redirect": f"/arenden/{arende_id}#handlingar"}))
         q = "nya=" + ",".join(map(str, nya)) + ("&fanns=" + ",".join(map(str, fanns)) if fanns else "")
         # Kvittot säger vad som hände (fel hittat 2026-09-28: "Klart" fast filen redan fanns och inget registrerades).
         if nya and not fanns:
@@ -768,6 +787,10 @@ async def skapa_anteckning(request: Request):
                                    str(form.get("typ", "")), str(form.get("med_vem", "")), arende_id or None)
         except ValueError as e:
             raise HTTPException(400, _rubrik_fel(e) if "rubrik ogiltig" in str(e) else str(e))
+        if arende_id:
+            # Från ärendesidan: tillbaka dit, där anteckningen står i listan.
+            return JSONResponse({"handling_id": hid}, headers=kvitto(
+                "Klart. Anteckningen är sparad i ärendet. Granska den i listan.", **{"HX-Redirect": f"/arenden/{arende_id}#handlingar"}))
         return JSONResponse({"handling_id": hid}, headers={"HX-Redirect": f"/skapa?nya={hid}#steg2"})
     finally:
         conn.close()
@@ -933,15 +956,20 @@ async def handling_spara(request: Request, id: int):
             raise HTTPException(400, str(e))
         if ai_efter and request.headers.get("HX-Request"):
             skapa = str(form.get("skapa", ""))
-            tillbaka = f"/handlingar/{id}" + (f"?skapa={skapa}" if re.fullmatch(r"\d+(,\d+)*", skapa) else "")
+            fa = str(form.get("arende_tillbaka", ""))
+            tillbaka = f"/handlingar/{id}" + (f"?skapa={skapa}" if re.fullmatch(r"\d+(,\d+)*", skapa) else (f"?arende={fa}" if fa.isdigit() else ""))
             return Response(content=json.dumps({"andrade_falt": sorted(andrat), "godkand": False}), media_type="application/json",
                             headers=kvitto("AI-stödet fyllde i förslag medan du arbetade. Det du själv ändrade är sparat. "
                                            "Kontrollera förslagen och godkänn igen.", **{"HX-Redirect": tillbaka}))
         if request.query_params.get("godkann") == "1" and request.headers.get("HX-Request"):
             from .guide import nasta_ogranskad
             skapa = str(form.get("skapa", ""))
+            fran_arende = str(form.get("arende_tillbaka", ""))
             n = nasta_ogranskad(conn, efter=id)
-            if re.fullmatch(r"\d+(,\d+)*", skapa):
+            if fran_arende.isdigit():
+                # Från ärendesidan: tillbaka dit (beslut 2026-09-28).
+                redirect = f"/arenden/{fran_arende}?klart=granskad-arende#handlingar"
+            elif re.fullmatch(r"\d+(,\d+)*", skapa):
                 # Från listan på Skapa: tillbaka dit, där nästa handling och ärendet väntar (beslut 2026-09-27).
                 redirect = f"/skapa?nya={skapa}&klart=granskad-skapa#steg2"
             elif n is not None:
@@ -1226,6 +1254,10 @@ async def handling_till_arende(request: Request, id: int):
             raise HTTPException(409, "Ärendet är avslutat. Välj ett öppet ärende.")
         handling_koppla(conn, id, a["id"], aktor=("ANVANDARE", str(user["id"])))
         _via_chatten(conn, form, user, "handling", id)
+        if form.get("tillbaka") == "arende":
+            # Från ärendesidan: stanna där, så att man ser handlingen i listan och kan lägga till fler.
+            return JSONResponse({"arende_id": a["id"]}, headers=kvitto(
+                f"Klart. Handling {id} ligger nu i ärende {nr}.", **{"HX-Refresh": "true"}))
         return JSONResponse({"arende_id": a["id"]}, headers={"HX-Redirect": f"/handlingar/{id}"})
     finally:
         conn.close()

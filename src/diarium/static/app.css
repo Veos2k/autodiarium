@@ -871,3 +871,10 @@ details.ihp-process > summary { cursor: pointer; font-weight: 600; }
 
 /* Långa ord i rubriker (Informationshanteringsplan) bryts på en mobil i stället för att göra sidan bredare. */
 h1, h2 { overflow-wrap: break-word; hyphens: auto; }
+
+/* Ärendesidan: Lägg till i ärendet har tre delar, var och en med en tydlig rubrik. Ändra rubrik är hopfälld. */
+details.lagg-till-del { border-top: 1px solid var(--border); padding: .6rem 0; }
+details.lagg-till-del > summary { cursor: pointer; font-weight: 700; color: var(--primary); font-size: 1.05rem; }
+details.lagg-till-del[open] > summary { margin-bottom: .75rem; }
+details.installning#uppgifter { margin: 1rem 0; }
+table td .knapp { padding: .3rem .8rem; font-size: .9rem; }
