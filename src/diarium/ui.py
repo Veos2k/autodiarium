@@ -583,9 +583,11 @@ def register_ui_routes(app):
 
             from .guide import att_gora
             from .service import notiser_sedan_sist
+            oppna_arenden = conn.execute("SELECT COUNT(*) FROM arende WHERE status = 'OPPEN' AND typ = 'ARENDE'").fetchone()[0]
             html = render_template("idag.html", {
                 "active": "idag",
                 "user": user,
+                "oppna_arenden": oppna_arenden,
                 "ogranskade": [dict(r) for r in ogranskade],
                 "rattelser": [dict(r) for r in rattelser],
                 "taggforslag": [dict(r) for r in taggforslag],
@@ -621,12 +623,14 @@ def register_ui_routes(app):
         try:
             res = sok_lista(conn, p, sida=sida)
             arenden = []
-            if p["q"]:
-                from .soklista import forbered
-                forbered(conn)
-                arenden = [dict(r) for r in conn.execute(
-                    "SELECT id, arende_nr, rubrik, status FROM arende WHERE ulower(arende_nr || ' ' || rubrik) LIKE ? "
-                    "ORDER BY arende_nr DESC LIMIT 10", ("%" + p["q"].lower() + "%",))]
+            from .soklista import arende_lista
+            qp = request.query_params
+            visa = "arenden" if qp.get("visa") == "arenden" else "handlingar"
+            a_status, a_typ = qp.get("status", ""), qp.get("typ", "")
+            a_sort = qp.get("sort", "nr") if visa == "arenden" else "nr"
+            a_ordning = qp.get("ordning", "fallande") if visa == "arenden" else "fallande"
+            arenden_lista = arende_lista(conn, p["q"], a_status, p["process"] if visa == "arenden" else "", a_typ, a_sort, a_ordning)
+            arenden_antal = len(arende_lista(conn, p["q"])) if visa != "arenden" else len(arenden_lista)
             grupper = tagg_grupper(conn)
         finally:
             conn.close()
@@ -665,6 +669,15 @@ def register_ui_routes(app):
             "csv": "/sok.csv?" + urlencode([(k, v) for k, v in bas]),
             "utdrag": "/diarieutdrag.csv?" + urlencode([(k, v) for k, v in bas]),
             "kanaler": ["INTAKE", "MEJL", "BREV", "SKANNER", "UPLOAD", "TELEFON", "BESOK", "EGEN", "DIGITAL", "USB"],
+            "visa": visa, "arenden_lista": arenden_lista, "arenden_antal": arenden_antal, "a_status": a_status, "a_typ": a_typ,
+            "a_sort": a_sort, "a_ordning": a_ordning, "processnamn": {k: v["namn"] for k, v in IHP.items()},
+            "flik_handlingar": "/sok" + ("?" + urlencode({"q": p["q"]}) if p["q"] else ""),
+            "flik_arenden": "/sok?" + urlencode({"visa": "arenden", **({"q": p["q"]} if p["q"] else {})}),
+            "asortlank": lambda kol: "/sok?" + urlencode({"visa": "arenden", **({"q": p["q"]} if p["q"] else {}),
+                                                          **({"status": a_status} if a_status else {}), **({"typ": a_typ} if a_typ else {}),
+                                                          **({"process": p["process"]} if p["process"] else {}), "sort": kol,
+                                                          "ordning": "stigande" if a_sort == kol and a_ordning == "fallande" else
+                                                          ("fallande" if a_sort == kol or kol in ("nr", "oppnad", "antal") else "stigande")}),
         })
         return Response(html, media_type="text/html")
 

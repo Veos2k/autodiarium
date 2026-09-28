@@ -14,16 +14,54 @@
         </div>
         <small id="sok-tips">Ord i beskrivningen eller i själva dokumentet, avsändare, handlingsnummer (11), ärendenummer (2026-0004), datum (2027-02-11 eller 2027-02), tagg, lagrum (23:2) eller process. Alla ord måste finnas. <kbd>"exakt fras"</kbd> söker på frasen. <kbd>-ord</kbd> utesluter.</small>
     </div>
+    {% if visa == "arenden" %}<input type="hidden" name="visa" value="arenden">{% endif %}
+    {# Handlingar och ärenden är var sin lista (beslut av användaren 2026-09-28: ärendena syntes inte i Sök). #}
+    <nav class="flikar" aria-label="Vad som visas">
+        <a href="{{ flik_handlingar }}"{% if visa != "arenden" %} aria-current="page"{% endif %}>Handlingar <span class="antal">{{ res.antal }}</span></a>
+        <a href="{{ flik_arenden }}"{% if visa == "arenden" %} aria-current="page"{% endif %}>Ärenden <span class="antal">{{ arenden_antal }}</span></a>
+    </nav>
+    {% if visa != "arenden" %}
     <p class="snabbval">Snabbval: {% for namn, url, aktiv in snabb %}{% if aktiv %}<a class="chip aktiv" href="/sok{% if q %}?q={{ q | urlencode }}{% endif %}" aria-current="true" title="Visa alla igen">{{ namn }} <span aria-hidden="true">×</span><span class="visually-hidden"> (valt, klicka för att visa alla)</span></a>{% else %}<a class="chip" href="{{ url }}">{{ namn }}</a>{% endif %} {% endfor %}</p>
     {# Filtret öppnas bara av sig självt när man har valt något i det. Ett snabbval syns redan på sin knapp. #}
     {{ sokfilter(p, processer, lagrum, kanaler, koder, tagg_grupper, valda_taggar, "/sok", filter_aktiva, oppen=(filter_aktiva and not snabb_aktiv)) }}
+    {% else %}
+    <div class="filtergrid arendefilter">
+        <div class="form-row"><label for="a-status">Status</label>
+            <select id="a-status" name="status" data-skicka-direkt><option value="">Alla</option><option value="OPPEN"{% if a_status == "OPPEN" %} selected{% endif %}>Öppna</option><option value="AVSLUTAD"{% if a_status == "AVSLUTAD" %} selected{% endif %}>Avslutade</option></select></div>
+        <div class="form-row"><label for="a-typ">Typ</label>
+            <select id="a-typ" name="typ" data-skicka-direkt><option value="">Alla</option><option value="arende"{% if a_typ == "arende" %} selected{% endif %}>Ärenden</option><option value="begaran"{% if a_typ == "begaran" %} selected{% endif %}>Begäran</option></select></div>
+        <div class="form-row"><label for="a-process">Process</label>
+            <select id="a-process" name="process" data-skicka-direkt><option value="">Alla</option>{% for pr in processer %}<option value="{{ pr.kod }}"{% if p.process == pr.kod %} selected{% endif %}>{{ pr.kod }} {{ pr.namn }}</option>{% endfor %}</select></div>
+    </div>
+    {% endif %}
 </form>
 
-{% if arenden %}
-<h2>Ärenden</h2>
-<ul class="lista">{% for a in arenden %}<li><a href="/arenden/{{ a.id }}">{{ a.arende_nr }} – {{ a.rubrik }}</a></li>{% endfor %}</ul>
-{% endif %}
-
+{% if visa == "arenden" %}
+{% macro ath(kol, text) %}<th scope="col"{% if a_sort == kol %} aria-sort="{{ 'ascending' if a_ordning == 'stigande' else 'descending' }}"{% endif %}><a class="sortera" href="{{ asortlank(kol) }}">{{ text }}{% if a_sort == kol %} <span aria-hidden="true">{{ "▲" if a_ordning == "stigande" else "▼" }}</span>{% endif %}</a></th>{% endmacro %}
+<div id="resultat">
+    <div class="resultathuvud"><h2>{% if q or a_status or a_typ or p.process %}{{ arenden_lista | length }} {{ "ärende" if arenden_lista | length == 1 else "ärenden" }}{% else %}Alla ärenden ({{ arenden_lista | length }}){% endif %}</h2></div>
+    {% if arenden_lista %}
+    <div class="tabellram"><table class="traffar arenden">
+        <caption class="visually-hidden">Ärenden. Klicka på en kolumnrubrik för att sortera.</caption>
+        <thead><tr>{{ ath("nr", "Nr") }}{{ ath("rubrik", "Rubrik") }}{{ ath("process", "Process") }}{{ ath("oppnad", "Öppnat") }}{{ ath("antal", "Handlingar") }}{{ ath("status", "Status") }}</tr></thead>
+        <tbody>
+        {% for a in arenden_lista %}
+        <tr>
+            <td class="nowrap nrcell"><a href="/arenden/{{ a.id }}">{{ a.arende_nr }}</a></td>
+            <td class="beskrcell"><a href="/arenden/{{ a.id }}">{{ a.rubrik }}</a>{% if a.typ != "ARENDE" %} <span class="badge badge-info">{{ koder.get(a.typ, a.typ) }}</span>{% endif %}</td>
+            <td class="nowrap processcell" data-etikett="Process">{% if a.process_kod %}<span title="{{ processnamn.get(a.process_kod, '') }}">{{ a.process_kod }}</span>{% else %}–{% endif %}</td>
+            <td class="datumcell">{{ (a.oppnad_at | datum).split(" ")[0] }}</td>
+            <td class="sekrcell">{{ a.antal }}</td>
+            <td class="statuscell">{% if a.status == "OPPEN" %}<span class="badge badge-info">Öppet</span>{% else %}<span class="badge">Avslutat</span>{% if a.avslutad_at %}<br><small>{{ (a.avslutad_at | datum).split(" ")[0] }}</small>{% endif %}{% endif %}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table></div>
+    {% else %}
+    <p>Inga ärenden matchar. Pröva färre ord eller <a href="/sok?visa=arenden">visa alla ärenden</a>.</p>
+    {% endif %}
+</div>
+{% else %}
 <div id="resultat">
     <div class="resultathuvud">
         <h2>{% if q or filter_aktiva %}{{ res.antal }} {{ "träff" if res.antal == 1 else "träffar" }}{% else %}Alla handlingar ({{ res.antal }}){% endif %}</h2>
@@ -66,4 +104,5 @@
     <p>Inga handlingar matchar. Pröva färre ord, ta bort ett filter eller <a href="/sok">rensa allt</a>.</p>
     {% endif %}
 </div>
+{% endif %}
 {% endblock %}

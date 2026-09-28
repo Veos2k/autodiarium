@@ -849,3 +849,12 @@ button.fara:hover, .knapp.fara:hover { background: color-mix(in srgb, var(--dang
 .nasta-bar-inre p { margin: 0; }
 body.med-nasta-bar main { padding-bottom: 5rem; }
 @media (max-width: 640px) { .nasta-bar-inre { padding-right: 1rem; } body.med-nasta-bar .chatt:not([open]) { bottom: 5.5rem; } }
+
+.sparlage { color: var(--muted); font-size: .9rem; }
+
+/* Sök: flikar för handlingar och ärenden. */
+.flikar { display: flex; gap: .25rem; margin: .75rem 0 .5rem; border-bottom: 1px solid var(--border); }
+.flikar a { padding: .5rem .9rem; text-decoration: none; color: var(--muted); font-weight: 600; border-bottom: 3px solid transparent; margin-bottom: -1px; }
+.flikar a[aria-current="page"] { color: var(--primary); border-bottom-color: var(--primary); }
+.flikar .antal { font-size: .8rem; background: var(--surface-2); border-radius: 999px; padding: .05rem .45rem; margin-left: .25rem; color: var(--muted); }
+.arendefilter { margin: .5rem 0 1rem; }

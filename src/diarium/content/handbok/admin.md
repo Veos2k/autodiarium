@@ -7,7 +7,9 @@ Den här handboken är för dig som har rollen ADMIN. Du ser till att allt som k
 2. Systemet sparar filen oförändrad och räknar ut en kontrollsumma.
 3. AI-stödet föreslår beskrivning, klassning, process, taggar och eventuellt lagrum för sekretess. Det kan också skicka larm.
 4. Du granskar förslaget. Först när du har godkänt det räknas uppgifterna som granskade.
-5. Beslut om att lämna ut eller inte lämna ut fattas av en beslutsfattare, aldrig av dig i den rollen och aldrig av AI-stödet.
+5. På **Skapa** granskar du varje ny handling från listan och kommer tillbaka dit. När alla är godkända lägger du dem i ett ärende. AI-stödet föreslår ett öppet ärende eller en rubrik för ett nytt, utifrån liknande handlingar i diariet. Förslaget är ifyllt, och du ändrar det om det inte stämmer. Rubriken och processen går sedan att ändra på ärendesidan.
+6. En handling som skolan har skrivit och inte har skickat får ingen avsändare eller mottagare. Skickas den senare, fyller du i mottagaren då.
+7. Beslut om att lämna ut eller inte lämna ut fattas av en beslutsfattare, aldrig av dig i den rollen och aldrig av AI-stödet.
 
 ## Daglig rutin
 
@@ -54,6 +56,7 @@ Sidan **Sök** hittar handlingar på nästan allt: ord i beskrivningen eller i s
 
 - **Snabbval** ger vanliga listor med ett klick, till exempel **Att granska** och **Sekretessmarkerade**. Det valda snabbvalet är ifyllt och har ett ×. Klicka på det igen för att visa alla handlingar.
 - **Filter** begränsar på datum, riktning, granskning, process, sekretess, kanal, ärende och taggar.
+- Fliken **Ärenden** visar ärendena som en egen lista: nummer, rubrik, process, när de öppnades, antal handlingar och status. Välj öppna eller avslutade, ärenden eller begäran, och process. Idag visar hur många ärenden som är öppna.
 - Klicka på en kolumnrubrik för att sortera. Klicka igen för att vända ordningen.
 - **Ladda ner listan (CSV)** ger samma träffar som en fil för Excel. Nedladdningen loggas. Filen är för internt bruk. Den visar också uppgifter som är dolda i diariet.
 - **Diarieutdrag för allmänheten (CSV)** använder du när någon begär att få se diariet, till exempel alla handlingar i mars. Filtrera fram rätt period först. I utdraget står det [sekretess] i stället för dolda uppgifter. Handlingar som inte är allmänna och interna kolumner som taggar är borttagna. Läs igenom filen innan du skickar den. Sök inte fram utdraget med ett namn eller en annan uppgift som är dold. Då kan själva urvalet avslöja uppgiften.

@@ -33,7 +33,7 @@ Bocka ur det som inte ska till samma ärende.</p>
     <tbody>
     {% for h in nya %}
     <tr>
-        <td><input type="checkbox" name="handling_ids" value="{{ h.id }}" id="valj-{{ h.id }}" checked aria-label="Välj handling {{ h.id }}"></td>
+        <td><input type="checkbox" name="handling_ids" value="{{ h.id }}" id="valj-{{ h.id }}" checked aria-label="Välj handling {{ h.id }}"{% if h.granskad_av %} data-granskad="1"{% endif %}></td>
         <td><a href="/handlingar/{{ h.id }}">{{ h.ursprungsnamn or ("Handling " ~ h.id) }}</a><br><small>{{ "Skolan skrev den" if h.riktning == "UPPRATTAD" else "Kom in utifrån" }}</small>
             {% with lage = h.ai_lage, hid = h.id, liten = True %}{% include "_ai_lage.html" %}{% endwith %}</td>
         <td>{{ h.filtyp }}</td>
@@ -80,7 +80,9 @@ Bocka ur det som inte ska till samma ärende.</p>
         <input type="text" id="ordna-rubrik" name="ny_rubrik" maxlength="80" autocomplete="off" placeholder="Till exempel Kränkande behandling åk 4"{% if f and not f.arende_id %} value="{{ f.ny_rubrik }}"{% endif %}>
     </div>
 </div>
-<p class="knapprad"><button type="submit">Lägg i ärendet</button>
+{# En väg i taget (beslut av användaren 2026-09-28): först granska och godkänna, sedan lägga i ärendet. #}
+{% if ogranskade %}<p class="notis" id="ordna-vanta" role="status">Granska och godkänn {{ "handlingen" if nya|length == 1 else "handlingarna" }} i listan ovan först. Sedan lägger du {{ "den" if nya|length == 1 else "dem" }} i ärendet här.</p>{% endif %}
+<p class="knapprad"><button type="submit" id="ordna-knapp"{% if ogranskade %} disabled aria-describedby="ordna-vanta"{% endif %}>Lägg i ärendet</button>
     <a class="knapp sekundar" href="/">Vänta, låt dem ligga kvar på Idag</a>
     <a class="knapp sekundar" href="/skapa">Lägg till fler</a></p>
 <p><small>Om du väntar: handlingarna ligger under <em>Att granska</em> på Idag tills någon har kontrollerat dem.</small></p>

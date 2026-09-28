@@ -46,8 +46,8 @@ def test_granska_fran_listan_och_tillbaka_med_markering(env):
     assert r.headers["HX-Redirect"] == f"/skapa?nya={hid}&klart=granskad-skapa#steg2"
     s = BeautifulSoup(client.get(f"/skapa?nya={hid}").text, "html.parser")
     assert "Granskad och godkänd" in s.select_one("#nya-handlingar").get_text()
-    # Upprättad av skolan: skolan är avsändare.
-    assert rader(db, f"SELECT avsandare FROM handling WHERE id = {hid}")
+    # Upprättad av skolan och inte skickad: ingen avsändare eller mottagare (OSL 5 kap. 2 §).
+    assert not rader(db, f"SELECT avsandare FROM handling WHERE id = {hid}")
 
 
 def test_ai_forslaget_pa_arende_ar_ifyllt_och_nytt_arende_far_processen(env):

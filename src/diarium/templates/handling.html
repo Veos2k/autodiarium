@@ -20,7 +20,7 @@
 <p>{% if handling.andrad_av %}<span class="badge badge-varning">Sparad av {{ handling.andrad_av | join(" och ") }} – inte godkänd än</span>{% elif handling.process_kod %}<span class="badge badge-varning">AI:ns förslag – ingen människa har godkänt än</span>{% else %}<span class="badge badge-varning">Inte granskad än</span>{% endif %} {% if user.roll == "ADMIN" %}Kontrollera uppgifterna mot filen. Ändra direkt i fälten det som är fel och klicka <strong>Spara och godkänn</strong>.{% else %}Registratorn kontrollerar uppgifterna mot filen.{% endif %}</p>
 {% endif %}
 {% if user.roll == "ADMIN" and not handling.gallrad_at %}
-<form id="uppgifter" hx-post="/api/handlingar/{{ handling.id }}" hx-disabled-elt="button">
+<form id="uppgifter" hx-post="/api/handlingar/{{ handling.id }}" hx-disabled-elt="button"{% if handling.granskad_av %} data-spara-vid-andring{% endif %}>
 {% if skapa_lista %}<input type="hidden" name="skapa" value="{{ skapa_lista }}">{% endif %}
 <table class="fakta redigera">
     <tr><th scope="row"><label for="f-beskrivning">Beskrivning</label></th>
@@ -54,7 +54,7 @@
 </table>
 <div class="knapprad">
 {% if handling.granskad_av %}
-    <button type="submit">Spara ändringar</button>
+    <button type="submit">Spara ändringar</button> <span class="sparlage" role="status" aria-live="polite"></span>
 {% else %}
     <button type="submit" hx-post="/api/handlingar/{{ handling.id }}?godkann=1">Spara och godkänn</button>
     <button type="submit" class="sekundar">Spara utan att godkänna</button>

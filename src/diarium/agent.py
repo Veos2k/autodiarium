@@ -531,7 +531,8 @@ Regler:
   Följ mönstret i de liknande ärendenas rubriker (samma ordval), också när de ärendena är stängda: byt bara år eller
   det som skiljer. Högst 80 tecken. Inga namn, personnummer eller känsliga uppgifter.
 - Organet och saken ska stämma med handlingens egen beskrivning. En ledningsgrupp är inte en styrelse. Gissa inte.
-- Motivera kort på svenska: vilka liknande handlingar eller ärenden du utgick från."""
+- Motivera kort på svenska: vilka liknande handlingar eller ärenden du utgick från. Skriv ärendenumret
+  (arende_nr, till exempel 2026-0009), aldrig det interna id-numret."""
 
 
 async def arende_forslag_once(call_tool, llm):

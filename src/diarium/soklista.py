@@ -225,3 +225,34 @@ def _utdrag(conn, handling_id, termer):
         ut.append(escape(bit[pos:]))
         return Markup(("…" if a > 0 else "")) + Markup("").join(ut) + Markup("…" if b < len(text) else "")
     return None
+
+
+ARENDE_SORT = {"nr": "a.arende_nr", "rubrik": "ulower(a.rubrik)", "oppnad": "a.oppnad_at", "status": "a.status",
+               "antal": "antal", "process": "COALESCE(a.process_kod, '')"}
+
+
+def arende_lista(conn, q="", status="", process="", typ="", sort="nr", ordning="fallande"):
+    """Ärendena i diariet, som egna poster (beslut av användaren 2026-09-28). q: ord i ärendenumret eller rubriken,
+    eller i en handling i ärendet. Alla ord måste finnas."""
+    forbered(conn)
+    villkor, par = [], []
+    for t in [x for x in (q or "").split() if x.strip()]:
+        villkor.append("(ulower(a.arende_nr || ' ' || a.rubrik) LIKE ? ESCAPE '\\' OR EXISTS (SELECT 1 FROM handling h "
+                       "WHERE h.arende_id = a.id AND ulower(COALESCE(h.beskrivning, '')) LIKE ? ESCAPE '\\'))")
+        par += [_like(t.lower()), _like(t.lower())]
+    if status in ("OPPEN", "AVSLUTAD"):
+        villkor.append("a.status = ?"); par.append(status)
+    if process:
+        villkor.append("a.process_kod = ?"); par.append(process)
+    if typ == "begaran":
+        villkor.append("a.typ LIKE 'BEGARAN%'")
+    elif typ == "arende":
+        villkor.append("a.typ = 'ARENDE'")
+    kol = ARENDE_SORT.get(sort, ARENDE_SORT["nr"])
+    rikt = "ASC" if ordning == "stigande" else "DESC"
+    rader = conn.execute(
+        "SELECT a.id, a.arende_nr, a.rubrik, a.typ, a.status, a.process_kod, a.oppnad_at, a.avslutad_at, "
+        "(SELECT COUNT(*) FROM handling h WHERE h.arende_id = a.id AND h.gallrad_at IS NULL) AS antal "
+        "FROM arende a" + (" WHERE " + " AND ".join(villkor) if villkor else "") +
+        f" ORDER BY {kol} {rikt}, a.arende_nr DESC LIMIT 500", par).fetchall()
+    return [dict(r) for r in rader]

@@ -63,12 +63,12 @@ def registrera_fil(conn, store, data, namn, mime, user, riktning="INKOMMEN", dat
     nar = (datum or _nu().strftime("%Y-%m-%d")) + ("" if datum is None else "T12:00:00")
     with conn:
         if riktning == "UPPRATTAD":
-            # Skolan skrev den: skolan är avsändare (fakta, som AI-stödet inte ändrar).
-            hm = conn.execute("SELECT varde FROM installning WHERE nyckel = 'huvudman_namn'").fetchone()
-            avsandare = hm[0] if hm and hm[0] else "Skolan"
+            # Skolan skrev den och den har inte skickats: ingen avsändare eller mottagare (OSL 5 kap. 2 § kräver dem
+            # bara när en handling har kommit in eller skickats). Tomt är ett val som AI-stödet inte ändrar.
+            # Skickas handlingen senare, fyller man i mottagaren då.
             conn.execute("UPDATE handling SET riktning = 'UPPRATTAD', upprattad_at = ?, inkom_at = NULL, kanal = 'EGEN', "
-                         "avsandare = ?, datum_osaker = 0 WHERE id = ?", (datum or _nu().isoformat(), avsandare, hid))
-            efter = {"riktning": "UPPRATTAD", "datum": datum or "i dag", "kanal": "EGEN", "avsandare": avsandare}
+                         "avsandare = NULL, mottagare = NULL, datum_osaker = 0 WHERE id = ?", (datum or _nu().isoformat(), hid))
+            efter = {"riktning": "UPPRATTAD", "datum": datum or "i dag", "kanal": "EGEN", "avsandare": "", "mottagare": ""}
         else:
             if datum:  # personen vet när den kom in (till exempel ett brev som skannas dagen efter)
                 conn.execute("UPDATE handling SET inkom_at = ?, datum_osaker = 0 WHERE id = ?", (nar, hid))
@@ -99,19 +99,15 @@ def anteckning(conn, store, user, rubrik, text, datum, typ="TELEFON", med_vem=""
     pdf = pdf_fran_markdown(md)
     hid = ingest(conn, store, pdf, f"tjansteanteckning_{datum}.pdf", "application/pdf",
                  aktor=("ANVANDARE", str(user["id"])))
-    # Skolan skrev anteckningen. Den man talade med står som mottagare. Det är fakta: AI-stödet ändrar dem inte.
-    hm = conn.execute("SELECT varde FROM installning WHERE nyckel = 'huvudman_namn'").fetchone()
-    avsandare = (hm[0] if hm and hm[0] else "Skolan")
-    mottagare = " ".join(med_vem.split()) or None
+    # En anteckning skickas inte: ingen avsändare eller mottagare (OSL 5 kap. 2 §). Vem man talade med står i
+    # anteckningen. Tomt är ett val som AI-stödet inte ändrar.
     with conn:
         conn.execute("UPDATE handling SET riktning = 'UPPRATTAD', upprattad_at = ?, inkom_at = NULL, kanal = ?, "
-                     "beskrivning = ?, avsandare = ?, mottagare = COALESCE(?, mottagare), datum_osaker = 0 WHERE id = ?",
+                     "beskrivning = ?, avsandare = NULL, mottagare = NULL, datum_osaker = 0 WHERE id = ?",
                      (datum + "T12:00:00", "TELEFON" if typ == "TELEFON" else ("BESOK" if typ == "BESOK" else "EGEN"),
-                      rubrik, avsandare, mottagare, hid))
+                      rubrik, hid))
         fts_uppdatera(conn, hid, rubrik)
-        fakta = {"riktning": "UPPRATTAD", "beskrivning": rubrik, "datum": datum, "avsandare": avsandare}
-        if mottagare:
-            fakta["mottagare"] = mottagare
+        fakta = {"riktning": "UPPRATTAD", "beskrivning": rubrik, "datum": datum, "avsandare": "", "mottagare": ""}
         logg(conn, "ANVANDARE", "UPDATE", "handling", hid,
              efter=json.dumps(fakta, ensure_ascii=False),
              orsak="Tjänsteanteckning", aktor_id=str(user["id"]))

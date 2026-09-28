@@ -92,7 +92,12 @@ document.body.addEventListener('ai-klar', e => {
     const form = document.querySelector('form#' + (ruta.dataset.form || 'uppgifter'));
     // Utan ?klart=… i adressen: sidans gamla kvittoruta (till exempel "Handlingarna ligger nu i ärendet") ska inte
     // visas igen, utan kvittot om förslagen.
-    const utan = () => { const u = new URL(location.href); u.searchParams.delete('klart'); location.replace(u.toString()); };
+    // Samma adress (bara #ankaret kvar) laddas inte om av location.replace: då location.reload() (fel hittat
+    // 2026-09-28: förslaget på ärende på Skapa visades inte förrän man laddade om själv).
+    const utan = () => {
+        const u = new URL(location.href); u.searchParams.delete('klart');
+        if (u.pathname + u.search === location.pathname + location.search) location.reload(); else location.replace(u.toString());
+    };
     if (!form || !form.dataset.andrad) { utan(); return; }
     glomKvitto();
     const knapp = document.createElement('button');
@@ -629,6 +634,17 @@ document.body.addEventListener('htmx:afterRequest', e => {
     });
 })();
 
+// Skapa, steg 3: Lägg i ärendet går först när de valda handlingarna är granskade och godkända (en handling som
+// inte ska med går att bocka ur).
+document.addEventListener('change', e => {
+    if (!e.target.matches || !e.target.matches('#nya-handlingar input[name=handling_ids]')) return;
+    const valda = [...document.querySelectorAll('#nya-handlingar input[name=handling_ids]:checked')];
+    const knapp = document.getElementById('ordna-knapp'), vanta = document.getElementById('ordna-vanta');
+    const klar = valda.length > 0 && valda.every(v => v.dataset.granskad === '1');
+    if (knapp) knapp.disabled = !klar;
+    if (vanta) vanta.hidden = klar;
+});
+
 // Skapa, steg 3: ett öppet ärende eller ett nytt, inte båda. Väljer man ett ärende töms rubriken, och tvärtom
 // (annars vann rubriken tyst, till exempel när AI-stödet hade föreslagit ett nytt ärende).
 document.addEventListener('change', e => {
@@ -864,3 +880,26 @@ document.addEventListener("change", function (e) {
         document.body.classList.toggle('med-nasta-bar', !e.isIntersecting);
     }).observe(kort);
 })();
+
+
+// Formulär som redan är sparade (ärendets uppgifter, en granskad handling): Spara går att klicka först när man har
+// ändrat något, och raden bredvid säger om allt är sparat (fel hittat av användaren 2026-09-28: Spara utan ändring
+// gav "Inget ändrades", och det var oklart om något hade sparats).
+(() => {
+    const lage = (form, andrat) => {
+        const knapp = form.querySelector('button[type=submit]');
+        const rad = form.querySelector('.sparlage');
+        if (knapp) knapp.disabled = !andrat;
+        if (rad) rad.textContent = andrat ? 'Inte sparat än.' : 'Allt är sparat. Ändra något för att spara igen.';
+    };
+    document.querySelectorAll('form[data-spara-vid-andring]').forEach(form => {
+        lage(form, false);
+        const andrat = () => lage(form, true);
+        form.addEventListener('input', andrat);
+        form.addEventListener('change', andrat);
+    });
+})();
+
+
+// Ett val som visar listan direkt (till exempel Status bland ärendena på Sök).
+document.addEventListener('change', e => { if (e.target.matches && e.target.matches('[data-skicka-direkt]')) e.target.form.requestSubmit(); });

@@ -40,7 +40,8 @@ def test_anteckningen_vantar_pa_ai_och_ai_skriver_inte_over_fakta(env):
     h = c.execute("SELECT * FROM handling WHERE id = ?", (hid,)).fetchone()
     assert h["process_kod"] == "9.9", "AI-stödet föreslår det som inte är ifyllt"
     assert h["riktning"] == "UPPRATTAD" and h["beskrivning"] == "Samtal om skolskjuts"
-    assert h["mottagare"] == "vårdnadshavare till elev i 4B" and h["avsandare"] != "Fel avsändare"
+    # Anteckningen har inte skickats: ingen avsändare eller mottagare, och AI-stödet fyller inte i dem (2026-09-28).
+    assert not h["mottagare"] and not h["avsandare"]
     assert h["upprattad_at"].startswith("2026-03-02") and h["inkom_at"] is None, "datumet är fakta: upprättad, inte inkommen"
     assert hid not in [r["id"] for r in inkorg_lista(c)]
 
