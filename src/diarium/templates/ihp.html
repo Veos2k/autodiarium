@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+{% block title %}Informationshanteringsplan - Diarium{% endblock %}
+{% block heading %}Informationshanteringsplan{% endblock %}
+{% block content %}
+<p><a href="/installningar">← Till Inställningar</a></p>
+<p>Informationshanteringsplanen beskriver vilka handlingar skolan har, hur de hanteras och hur länge de bevaras. Den gällande planen styr bevarandetiderna i diariet. Mallen nedan är ett förslag för en ny skola. Har skolan redan en plan, kan ni behålla den och bara ange bevarandetiderna här. Läs om reglerna i <a href="/wiki/skollagen-29#p16f">29 kap. 16 f § skollagen</a> och <a href="/wiki/arkivlagen">arkivlagen</a>.</p>
+
+<section class="kort" id="lage">
+<h2>Läget</h2>
+{% if g %}
+<p><span class="badge badge-ok">Gällande plan</span> Version {{ g.id }}, fastställd {{ g.fastslagen_at | datum }} av {{ g.fastslagen_av or "–" }}.
+{% if g.granskning_accepterad %}<span class="badge badge-varning">Fastställd trots AI-stödets synpunkter</span>{% endif %}
+{% if g.handling_id %}Registrerad som <a href="/handlingar/{{ g.handling_id }}">handling {{ g.handling_id }}</a>.{% endif %}</p>
+{% if not g.handling_id %}
+<form hx-post="/api/ihp/handling" hx-disabled-elt="find button" class="inline">
+    <button type="submit" class="sekundar">Registrera den gällande planen som handling</button>
+</form>
+{% endif %}
+{% else %}
+<p>Ingen plan är fastställd än. Diariet använder bevarandetiderna i mallen nedan tills en plan är fastställd.</p>
+{% endif %}
+{% if u.id != (g.id if g else none) %}<p><small>Du arbetar i ett utkast{% if u.kalla == "AI" %} med AI-stödets ändringar{% endif %}. Det gäller först när du fastställer det.</small></p>{% endif %}
+</section>
+
+{% if jobb and jobb.status == "KOR" %}
+{% with lage = {"kod": "arbetar", "text": "AI-stödet " ~ ("granskar planen mot lagarna." if jobb.typ == "GRANSKA" else "ändrar planen enligt din instruktion.") ~ " Det kan ta några minuter. Du kan göra annat under tiden."}, hid = "ihp", liten = False, url = "/installningar/ihp/ai/" ~ jobb.id, form = "ihp-form" %}{% include "_ai_lage.html" %}{% endwith %}
+{% endif %}
+{% if jobb and jobb.status == "FEL" %}<p class="notis varning" role="status">AI-stödet kunde inte {{ "granska" if jobb.typ == "GRANSKA" else "ändra" }} planen: {{ jobb.fel }} Försök igen, eller fortsätt själv.</p>{% endif %}
+
+{% if forslag %}
+<section class="kort" id="ai-forslag">
+<h2>AI-stödets förslag på ändringar</h2>
+<p><strong>Din instruktion:</strong> {{ forslag.fraga }}</p>
+{% if forslag.res.andringar %}<p>{{ forslag.res.andringar }}</p>{% endif %}
+{% if forslag.skillnader %}
+<div class="tabellram"><table>
+    <thead><tr><th scope="col">Vad</th><th scope="col">Före</th><th scope="col">Efter</th></tr></thead>
+    <tbody>{% for vad, fore, efter in forslag.skillnader %}<tr><td>{{ vad }}</td><td>{{ fore }}</td><td>{{ efter }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% else %}<p>Förslaget ändrar inget i planen.</p>{% endif %}
+{% if forslag.res.fragor %}<p><strong>AI-stödet frågar:</strong></p><ul class="lista">{% for f in forslag.res.fragor %}<li>{{ f }}</li>{% endfor %}</ul>{% endif %}
+<div class="knapprad">
+    <form hx-post="/api/ihp/ai/{{ forslag.id }}/godkann" hx-disabled-elt="find button" class="inline"><button type="submit">Godkänn ändringarna</button></form>
+    <form hx-post="/api/ihp/ai/{{ forslag.id }}/avsla" hx-disabled-elt="find button" class="inline"><button type="submit" class="sekundar">Avslå</button></form>
+</div>
+<p><small>Godkänner du, blir ändringarna en del av utkastet. Planen gäller först när du fastställer den.</small></p>
+</section>
+{% endif %}
+
+{% if fragor %}
+<section class="kort" id="fragor">
+<h2>Det här behöver planen veta</h2>
+<ul class="lista">{% for falt, fraga in fragor %}<li><a href="#u-{{ falt }}">{{ fraga }}</a></li>{% endfor %}</ul>
+</section>
+{% endif %}
+
+{% if granskning %}
+<section class="kort" id="granskning">
+<h2>AI-stödets granskning</h2>
+{% if granskning.res.foljer_lagen %}
+<p><span class="badge badge-ok">Inga brister</span> AI-stödet hittade inget i planen som strider mot lagarna. Du kan fastställa den.</p>
+{% else %}
+<p><span class="badge badge-varning">{{ granskning.res.brister | length }} {{ "synpunkt" if granskning.res.brister | length == 1 else "synpunkter" }}</span> AI-stödet kan ha fel, eller så står det som saknas i ett annat dokument. Du får fastställa planen ändå.</p>
+<ul class="lista">{% for b in granskning.res.brister %}<li><strong>{{ b.avsnitt }}:</strong> {{ b.problem }}{% if b.lagrum %} <small>({{ b.lagrum }})</small>{% endif %}</li>{% endfor %}</ul>
+{% endif %}
+{% if granskning.res.fragor %}<p><strong>AI-stödet frågar också:</strong></p><ul class="lista">{% for f in granskning.res.fragor %}<li>{{ f.fraga }}</li>{% endfor %}</ul>{% endif %}
+</section>
+{% endif %}
+
+<section class="kort" id="fastsla">
+<h2>Fastställ planen</h2>
+{% if not granskning %}
+<p>Innan planen fastställs granskar AI-stödet den mot lagarna.</p>
+<form hx-post="/api/ihp/granska" hx-disabled-elt="find button"><button type="submit"{% if jobb and jobb.status == "KOR" %} disabled{% endif %}>Granska med AI-stödet</button></form>
+{% else %}
+<form hx-post="/api/ihp/fastsla" hx-disabled-elt="find button" data-kraver-inmatning
+      hx-confirm="Fastställa planen? Den styr sedan bevarandetiderna i diariet.">
+    {% if not granskning.res.foljer_lagen %}
+    <label><input type="checkbox" name="acceptera" value="1" required> Jag har läst AI-stödets synpunkter och vill fastställa planen ändå.</label>
+    {% endif %}
+    <button type="submit">Fastställ planen</button>
+</form>
+{% endif %}
+</section>
+
+<form id="ihp-form" hx-post="/api/ihp/utkast" hx-disabled-elt="find button" data-spara-vid-andring>
+<section class="kort">
+<h2>Vilken plan?</h2>
+<label><input type="radio" name="egen_plan" value="0"{% if not plan.egen_plan %} checked{% endif %}> Vi använder planen här (mallen, med våra ändringar)</label>
+<label><input type="radio" name="egen_plan" value="1"{% if plan.egen_plan %} checked{% endif %}> Vi har en egen plan och behåller den. Här anger vi bara bevarandetiderna som diariet använder.</label>
+<div class="form-row"><label for="u-egen_plan_ref">Var finns er egen plan? (handlingsnummer, eller dokumentets namn och datum)</label>
+    <input type="text" id="u-egen_plan_ref" name="egen_plan_ref" value="{{ plan.egen_plan_ref }}" maxlength="200"></div>
+</section>
+
+<section class="kort">
+<h2>Uppgifter om huvudmannen</h2>
+{% for k, namn, fraga in uppgifter %}
+<div class="form-row"><label for="u-{{ k }}">{{ namn }}</label>
+    {% if k in ("skolenheter", "system", "utbyte") %}<textarea id="u-{{ k }}" name="{{ k }}" rows="2" maxlength="1000">{{ plan.uppgifter[k] }}</textarea>
+    {% else %}<input type="text" id="u-{{ k }}" name="{{ k }}" value="{{ plan.uppgifter[k] }}" maxlength="200">{% endif %}
+    <small>{{ fraga }}</small></div>
+{% endfor %}
+</section>
+
+<section class="kort">
+<h2>Processer och bevarandetider</h2>
+<p><small>Tom bevarandetid: handlingarna bevaras för alltid. Minst sju år gäller (29 kap. 16 f § skollagen), om inte en kortare tid gäller för motsvarande kommunal verksamhet. Då anger du gallringsbeslutet.</small></p>
+{% for p in plan.processer %}
+<details class="ihp-process"{% if loop.first %} open{% endif %}>
+<summary>{{ p.kod }} {{ p.namn }} <small>– {{ (p.bevarandetid_ar ~ " år") if p.bevarandetid_ar is not none else "bevaras" }}, {{ "registreras" if p.hantering == "REGISTRERAS" else "hålls ordnade" }}</small></summary>
+<p><small>{{ p.beskrivning }}</small></p>
+<div class="tvakol">
+    <div class="form-row"><label for="p-{{ p.kod }}-tid">Bevarandetid (år)</label>
+        <input type="number" id="p-{{ p.kod }}-tid" name="p_{{ p.kod }}_bevarandetid" min="0" max="200" value="{{ p.bevarandetid_ar if p.bevarandetid_ar is not none else '' }}"></div>
+    <div class="form-row"><label for="p-{{ p.kod }}-hant">Hantering</label>
+        <select id="p-{{ p.kod }}-hant" name="p_{{ p.kod }}_hantering"><option value="REGISTRERAS"{% if p.hantering == "REGISTRERAS" %} selected{% endif %}>Registreras i diariet</option><option value="ORDNAS"{% if p.hantering == "ORDNAS" %} selected{% endif %}>Hålls ordnade</option></select></div>
+</div>
+<div class="form-row"><label for="p-{{ p.kod }}-gb">Gallringsbeslut (om tiden är kortare än sju år, eller om kommunen har beslutat)</label>
+    <input type="text" id="p-{{ p.kod }}-gb" name="p_{{ p.kod }}_gallringsbeslut_ref" value="{{ p.gallringsbeslut_ref }}" maxlength="200"></div>
+<div class="form-row"><label for="p-{{ p.kod }}-ht">Handlingar</label>
+    <textarea id="p-{{ p.kod }}-ht" name="p_{{ p.kod }}_handlingstyper" rows="2" maxlength="1000">{{ p.handlingstyper }}</textarea></div>
+<div class="form-row"><label for="p-{{ p.kod }}-sek">Vanlig sekretess</label>
+    <textarea id="p-{{ p.kod }}-sek" name="p_{{ p.kod }}_sekretess" rows="2" maxlength="1000">{{ p.sekretess }}</textarea></div>
+<div class="form-row"><label for="p-{{ p.kod }}-anm">Anmärkning</label>
+    <textarea id="p-{{ p.kod }}-anm" name="p_{{ p.kod }}_anmarkning" rows="2" maxlength="1000">{{ p.anmarkning }}</textarea></div>
+</details>
+{% endfor %}
+</section>
+
+<section class="kort">
+<h2>Rutiner</h2>
+{% for k, namn, _ in rutiner %}
+<div class="form-row"><label for="r-{{ k }}">{{ namn }}</label>
+    <textarea id="r-{{ k }}" name="r_{{ k }}" rows="3" maxlength="3000">{{ plan.rutiner[k] }}</textarea></div>
+{% endfor %}
+<p class="knapprad"><button type="submit">Spara utkastet</button> <span class="sparlage" role="status" aria-live="polite"></span></p>
+<p><small>Sparar du ändringar, granskar AI-stödet planen igen innan den kan fastställas.</small></p>
+</section>
+</form>
+
+<section class="kort" id="ai-andra">
+<h2>Be AI-stödet ändra planen</h2>
+<form hx-post="/api/ihp/andra" hx-disabled-elt="find button" data-kraver-inmatning>
+    <div class="form-row"><label for="ai-instruktion">Vad ska ändras?</label>
+        <textarea id="ai-instruktion" name="instruktion" rows="3" maxlength="2000" required placeholder="Till exempel: vi har ingen förskola, ta bort den ur handlingstyperna, och lägg till att lönesystemet heter Visma."></textarea></div>
+    <button type="submit"{% if jobb and jobb.status == "KOR" %} disabled{% endif %}>Be AI-stödet föreslå ändringar</button>
+</form>
+<p><small>AI-stödet föreslår. Du ser vad som ändras och godkänner eller avslår.</small></p>
+</section>
+
+<details class="kort" id="om-borjan">
+<summary>Börja om från mallen</summary>
+<p>Utkastet ersätts med mallen. Den gällande planen ändras inte.</p>
+<form hx-post="/api/ihp/mall" hx-disabled-elt="find button" hx-confirm="Ersätta utkastet med mallen?"><button type="submit" class="fara">Börja om från mallen</button></form>
+</details>
+{% endblock %}

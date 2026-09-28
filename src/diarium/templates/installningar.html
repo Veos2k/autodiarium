@@ -190,6 +190,14 @@
 </details>
 
 <details class="installning">
+<summary><h2>Informationshanteringsplan</h2><span class="del-status">{% if ihp_gallande %}<span class="badge badge-ok">Fastställd {{ (ihp_gallande.fastslagen_at | datum).split(" ")[0] }}</span>{% else %}<span class="badge badge-varning">Inte fastställd</span>{% endif %}</span></summary>
+<section id="ihp">
+<p>Planen beskriver vilka handlingar skolan har, hur de hanteras och hur länge de bevaras. Den gällande planen styr bevarandetiderna i diariet. Det finns en mall för en ny skola. Har ni redan en plan, behåller ni den och anger bara bevarandetiderna. AI-stödet kan föreslå ändringar och granskar planen mot lagarna innan den fastställs.</p>
+<p><a class="knapp" href="/installningar/ihp">Öppna informationshanteringsplanen</a></p>
+</section>
+</details>
+
+<details class="installning">
 <summary><h2>Säkerhetskopia</h2><span class="del-status">{% if not backup.installningar.backup_mapp.varde %}<span class="badge badge-varning">Inte igång</span>{% elif not backup.varningar %}<span class="badge badge-ok">Allt är i ordning</span>{% else %}<span class="badge badge-varning">{{ backup.varningar | length }} {{ "sak" if backup.varningar | length == 1 else "saker" }} att åtgärda</span>{% endif %}</span></summary>
 <section id="sakerhetskopia">
 {% if backup.kopia %}

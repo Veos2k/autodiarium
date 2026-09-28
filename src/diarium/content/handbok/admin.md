@@ -110,6 +110,14 @@ Huvudmannens uppgifter (till exempel telefon, besöksadress och öppettider) vis
 
 Från 2029-01-01 byter systemet själv till fulla regler: registrering, skyndsamhet och gallring bara med stöd av arkivmyndighetens beslut. En banderoll visas från 2028-07-01.
 
+
+**Informationshanteringsplan.** Under Inställningar finns planen som beskriver skolans handlingar, hur de hanteras och hur länge de bevaras. Den gällande planen styr bevarandetiderna i diariet.
+1. Öppna **Informationshanteringsplan**. En ny skola får en mall. Har skolan redan en plan, välj **Vi har en egen plan och behåller den**, skriv var den finns, och ange bara bevarandetiderna.
+2. Fyll i det som står under **Det här behöver planen veta**, till exempel organisationsnummer och kommun. Ändra processerna och rutinerna om de inte stämmer, och klicka **Spara utkastet**.
+3. Vill du att AI-stödet ändrar något, skriv det under **Be AI-stödet ändra planen**. Du ser vad som ändras och godkänner eller avslår.
+4. Klicka **Granska med AI-stödet**. AI-stödet granskar planen mot skollagen, offentlighets- och sekretesslagen och arkivlagen. Hittar det brister, visas de. AI-stödet kan ha fel, eller så står det som saknas i ett annat dokument: du får fastställa planen ändå, men du måste kryssa i att du har läst synpunkterna.
+5. Klicka **Fastställ planen**. Sedan kan du registrera den som en handling i diariet.
+
 ## Intag
 - **arkiv@:** hämtas automatiskt. Kontrollera varje morgon att det har kommit in mejl det senaste dygnet. Kommer inget: se felsökning.
 - **Skannermappen:** skanna papper samma dag som de kommer in. Datumet på pappret är det som gäller, inte skanningsdatumet.

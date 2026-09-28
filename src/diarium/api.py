@@ -1032,6 +1032,147 @@ async def handling_makulera(request: Request, id: int):
         conn.close()
 
 
+def _ihp_db_path():
+    db_path = os.environ.get("DIARIUM_DB", "data/diarium.db")
+    if not os.path.isabs(db_path):
+        db_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), db_path)
+    return db_path
+
+
+@app.post("/api/ihp/utkast")
+async def ihp_utkast(request: Request):
+    """Spara utkastet till informationshanteringsplanen (registratorn)."""
+    from . import ihp
+    user = require_role(request, "ADMIN")
+    form = await request.form()
+    conn = get_db()
+    try:
+        u = ihp.utkast(conn, user=user)
+        try:
+            plan = ihp.tolka_formular(form, json.loads(u["plan_json"]))
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        ihp.spara_utkast(conn, plan, user)
+        return Response(content=json.dumps({"ok": True}), media_type="application/json", headers={"HX-Refresh": "true"})
+    finally:
+        conn.close()
+
+
+@app.post("/api/ihp/granska")
+async def ihp_granska(request: Request):
+    """Låt AI-stödet granska utkastet mot lagarna (i bakgrunden)."""
+    from . import ihp
+    user = require_role(request, "ADMIN")
+    conn = get_db()
+    try:
+        u = ihp.utkast(conn, user=user)
+    finally:
+        conn.close()
+    try:
+        ihp.starta_ai(_ihp_db_path(), u["id"], "GRANSKA")
+    except ValueError as e:
+        raise HTTPException(409, str(e))
+    return Response(content=json.dumps({"ok": True}), media_type="application/json", headers={"HX-Refresh": "true"})
+
+
+@app.post("/api/ihp/andra")
+async def ihp_andra(request: Request):
+    """Be AI-stödet föreslå ändringar enligt en instruktion. Registratorn godkänner eller avslår sedan."""
+    from . import ihp
+    user = require_role(request, "ADMIN")
+    form = await request.form()
+    instruktion = " ".join(str(form.get("instruktion", "")).split())
+    if len(instruktion) < 5:
+        raise HTTPException(400, "Skriv vad som ska ändras.", headers={"X-Fel-Falt": "instruktion"})
+    conn = get_db()
+    try:
+        u = ihp.utkast(conn, user=user)
+    finally:
+        conn.close()
+    try:
+        ihp.starta_ai(_ihp_db_path(), u["id"], "ANDRA", instruktion[:2000])
+    except ValueError as e:
+        raise HTTPException(409, str(e))
+    return Response(content=json.dumps({"ok": True}), media_type="application/json", headers={"HX-Refresh": "true"})
+
+
+@app.post("/api/ihp/ai/{jid}/godkann")
+async def ihp_ai_godkann(request: Request, jid: int):
+    from . import ihp
+    user = require_role(request, "ADMIN")
+    conn = get_db()
+    try:
+        try:
+            ihp.godkann_ai_andring(conn, user, jid)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        return Response(content=json.dumps({"ok": True}), media_type="application/json", headers={"HX-Refresh": "true"})
+    finally:
+        conn.close()
+
+
+@app.post("/api/ihp/ai/{jid}/avsla")
+async def ihp_ai_avsla(request: Request, jid: int):
+    from . import ihp
+    user = require_role(request, "ADMIN")
+    conn = get_db()
+    try:
+        ihp.avsla_ai_andring(conn, user, jid)
+        return Response(content=json.dumps({"ok": True}), media_type="application/json", headers={"HX-Refresh": "true"})
+    finally:
+        conn.close()
+
+
+@app.post("/api/ihp/fastsla")
+async def ihp_fastsla(request: Request):
+    """Fastställ utkastet. Hittade AI-stödet brister, måste registratorn kryssa i att planen ska gälla ändå."""
+    from . import ihp
+    user = require_role(request, "ADMIN")
+    form = await request.form()
+    conn = get_db()
+    try:
+        try:
+            ihp.fastsla(conn, user, acceptera=form.get("acceptera") == "1")
+        except ValueError as e:
+            raise HTTPException(400, str(e), headers={"X-Fel-Falt": "acceptera"} if "kryssa" in str(e) else None)
+        return Response(content=json.dumps({"ok": True}), media_type="application/json", headers={"HX-Refresh": "true"})
+    finally:
+        conn.close()
+
+
+@app.post("/api/ihp/handling")
+async def ihp_handling(request: Request):
+    """Registrera den gällande planen som en upprättad handling."""
+    from . import ihp
+    user = require_role(request, "ADMIN")
+    conn = get_db()
+    try:
+        g = ihp.gallande(conn)
+        if not g:
+            raise HTTPException(400, "Fastställ planen först.")
+        try:
+            hid = ihp.registrera_som_handling(conn, get_store(), user, g["id"])
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        return Response(content=json.dumps({"handling_id": hid}), media_type="application/json",
+                        headers=kvitto(f"Klart. Planen är registrerad som handling {hid}.", **{"HX-Refresh": "true"}))
+    finally:
+        conn.close()
+
+
+@app.post("/api/ihp/mall")
+async def ihp_mall(request: Request):
+    """Ersätt utkastet med mallen."""
+    from . import ihp
+    user = require_role(request, "ADMIN")
+    conn = get_db()
+    try:
+        ihp.spara_utkast(conn, ihp.mall(conn), user)
+        return Response(content=json.dumps({"ok": True}), media_type="application/json", headers={"HX-Refresh": "true"})
+    finally:
+        conn.close()
+
+
 @app.post("/api/arenden/{id}/uppgifter")
 async def arende_uppgifter(request: Request, id: int):
     """Ändra ärendets rubrik och process. Varje ändring loggas med gammalt och nytt värde."""

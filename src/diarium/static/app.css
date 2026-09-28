@@ -858,3 +858,7 @@ body.med-nasta-bar main { padding-bottom: 5rem; }
 .flikar a[aria-current="page"] { color: var(--primary); border-bottom-color: var(--primary); }
 .flikar .antal { font-size: .8rem; background: var(--surface-2); border-radius: 999px; padding: .05rem .45rem; margin-left: .25rem; color: var(--muted); }
 .arendefilter { margin: .5rem 0 1rem; }
+
+/* Informationshanteringsplan: en process per ruta. */
+details.ihp-process { border: 1px solid var(--border); border-radius: var(--radie-kontroll); padding: .5rem .8rem; margin: .5rem 0; }
+details.ihp-process > summary { cursor: pointer; font-weight: 600; }

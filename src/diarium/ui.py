@@ -1754,6 +1754,72 @@ def register_ui_routes(app):
         
         return Response(css, media_type="text/css", headers={"Cache-Control": "no-cache"})
 
+    @app.get("/installningar/ihp")
+    async def ihp_sida(request: Request):
+        """Informationshanteringsplanen: mall, utkast, AI-stödets granskning och förslag, fastställd plan."""
+        from . import ihp
+        user = require_user(request)
+        if user["roll"] != "ADMIN":
+            raise HTTPException(403, "Bara registratorn arbetar med informationshanteringsplanen.")
+        conn = get_db()
+        try:
+            ihp.forbered(conn)
+            g = ihp.gallande(conn)
+            u = ihp.utkast(conn, user=user)
+            plan = json.loads(u["plan_json"])
+            jobb = conn.execute("SELECT * FROM ihp_ai ORDER BY id DESC LIMIT 1").fetchone()
+            jobb = dict(jobb) if jobb else None
+            if jobb and jobb["status"] == "FEL":
+                jobb["fel"] = json.loads(jobb["resultat_json"] or "{}").get("fel", "")
+            if jobb and jobb["status"] in ("GODKAND", "AVSLAGEN", "KLAR"):
+                jobb = jobb if jobb["status"] == "KLAR" and jobb["typ"] == "ANDRA" else None
+            forslag = None
+            f = conn.execute("SELECT * FROM ihp_ai WHERE typ = 'ANDRA' AND status = 'KLAR' AND version_id = ? ORDER BY id DESC LIMIT 1",
+                             (u["id"],)).fetchone()
+            if f:
+                res = json.loads(f["resultat_json"])
+                forslag = {"id": f["id"], "fraga": f["fraga"], "res": res, "skillnader": ihp.skillnader(plan, res["plan"])}
+            gr = ihp.senaste_granskning(conn, u["id"], plan)
+            granskning = {"res": json.loads(gr["resultat_json"])} if gr and gr["status"] == "KLAR" else None
+            if granskning:
+                # Frågor som sidan redan ställer under "Det här behöver planen veta" visas inte två gånger.
+                redan = {k for k, _ in ihp.saknas(plan)} | {n.lower() for k, n, _ in ihp.UPPGIFTER if k in {x for x, _ in ihp.saknas(plan)}}
+                granskning["res"]["fragor"] = [f for f in granskning["res"].get("fragor", [])
+                                               if str(f.get("falt", "")).lower() not in redan]
+        finally:
+            conn.close()
+        html = render_template("ihp.html", {
+            "active": "installningar", "user": user, "g": g, "u": u, "plan": plan, "jobb": jobb, "forslag": forslag,
+            "granskning": granskning, "fragor": ihp.saknas(plan), "uppgifter": ihp.UPPGIFTER, "rutiner": ihp.RUTINER,
+        })
+        return Response(html, media_type="text/html")
+
+    @app.get("/installningar/ihp/ai/{jid}")
+    async def ihp_ai_lage(request: Request, jid: int):
+        """Frågas medan AI-stödet granskar eller ändrar planen. Säger till (ai-klar) när det är klart."""
+        user = require_user(request)
+        if user["roll"] != "ADMIN":
+            raise HTTPException(403, "Bara registratorn arbetar med informationshanteringsplanen.")
+        conn = get_db()
+        try:
+            from . import ihp
+            ihp.forbered(conn)
+            j = conn.execute("SELECT typ, status FROM ihp_ai WHERE id = ?", (jid,)).fetchone()
+        finally:
+            conn.close()
+        if not j:
+            raise HTTPException(404, "Finns inte.")
+        if j["status"] == "KOR":
+            lage = {"kod": "arbetar", "text": "AI-stödet " + ("granskar planen mot lagarna." if j["typ"] == "GRANSKA"
+                                                              else "ändrar planen enligt din instruktion.") + " Det kan ta några minuter."}
+            headers = {}
+        else:
+            lage = {"kod": "klar", "text": "AI-stödet är klart."}
+            headers = {"HX-Trigger": "ai-klar"}
+        html = render_template("_ai_lage.html", {"lage": lage, "hid": "ihp", "liten": False,
+                                                 "url": f"/installningar/ihp/ai/{jid}", "form": "ihp-form"})
+        return Response(content=html, media_type="text/html", headers=headers)
+
     @app.get("/installningar")
     async def installningar_page(request: Request):
         """Inställningssida för ADMIN."""
@@ -1791,6 +1857,8 @@ def register_ui_routes(app):
             med_ratt = delegation.personer_med_ratt(conn)
             from . import backup as backup_modul
             backup = backup_modul.oversikt(conn)  # samma läge och varningar som på sidan Säkerhetskopia
+            from . import ihp as ihp_modul
+            ihp_gallande = ihp_modul.gallande(conn)
         finally:
             conn.close()
         
@@ -1811,6 +1879,7 @@ def register_ui_routes(app):
             "active": "installningar",
             "user": user,
             "backup": backup,
+            "ihp_gallande": ihp_gallande,
             "teman": teman["teman"],
             "standard_id": teman["standard"],
             "sparad_tema": sparad_tema,

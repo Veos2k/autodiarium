@@ -12,3 +12,20 @@ def _nollstall_inloggningssparr():
     from diarium.auth import SPARR
     SPARR._fel.clear()
     yield
+
+
+
+@pytest.fixture(autouse=True)
+def _ingen_riktig_sprakmodell_for_planen(monkeypatch):
+    """Informationshanteringsplanen frågar språkmodellen i bakgrunden. I testerna svarar en påhittad modell direkt,
+    så att ingen test väntar på eller belastar den riktiga. Tester som vill något annat byter själva ihp.LLM."""
+    from diarium import ihp
+
+    def fejk(system, prompt, schema):
+        if "foljer_lagen" in schema.get("properties", {}):
+            return {"foljer_lagen": True, "brister": [], "fragor": []}
+        import json
+        plan = json.loads(prompt.split("Planen:\n", 1)[1])
+        return {"plan": plan, "andringar": "Inget ändrat.", "fragor": []}
+    monkeypatch.setattr(ihp, "LLM", fejk)
+    yield
