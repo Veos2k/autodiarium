@@ -526,8 +526,10 @@ som hör till samma sak. Svara med JSON enligt schemat.
 Regler:
 - Ligger liknande handlingar i ett ÖPPET ärende som gäller samma sak (samma organ och serie, till exempel protokoll
   från samma ledningsgrupp, eller samma elevärende), välj det ärendet (val: befintligt).
-- Annars föreslår du ett nytt ärende (val: nytt, arende_id: 0). Rubriken följer mönstret i de liknande ärendenas
-  rubriker (samma ordval, till exempel organ och år). Högst 80 tecken. Inga namn, personnummer eller känsliga uppgifter.
+- Annars föreslår du ett nytt ärende (val: nytt, arende_id: 0). En ärenderubrik beskriver saken eller serien, inte
+  en enskild handling: skriv till exempel "Ledningsgruppens protokoll 2026", inte "Protokoll – ledningsgruppen – 2026-09-01".
+  Följ mönstret i de liknande ärendenas rubriker (samma ordval), också när de ärendena är stängda: byt bara år eller
+  det som skiljer. Högst 80 tecken. Inga namn, personnummer eller känsliga uppgifter.
 - Organet och saken ska stämma med handlingens egen beskrivning. En ledningsgrupp är inte en styrelse. Gissa inte.
 - Motivera kort på svenska: vilka liknande handlingar eller ärenden du utgick från."""
 

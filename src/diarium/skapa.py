@@ -63,9 +63,12 @@ def registrera_fil(conn, store, data, namn, mime, user, riktning="INKOMMEN", dat
     nar = (datum or _nu().strftime("%Y-%m-%d")) + ("" if datum is None else "T12:00:00")
     with conn:
         if riktning == "UPPRATTAD":
+            # Skolan skrev den: skolan är avsändare (fakta, som AI-stödet inte ändrar).
+            hm = conn.execute("SELECT varde FROM installning WHERE nyckel = 'huvudman_namn'").fetchone()
+            avsandare = hm[0] if hm and hm[0] else "Skolan"
             conn.execute("UPDATE handling SET riktning = 'UPPRATTAD', upprattad_at = ?, inkom_at = NULL, kanal = 'EGEN', "
-                         "datum_osaker = 0 WHERE id = ?", (datum or _nu().isoformat(), hid))
-            efter = {"riktning": "UPPRATTAD", "datum": datum or "i dag", "kanal": "EGEN"}
+                         "avsandare = ?, datum_osaker = 0 WHERE id = ?", (datum or _nu().isoformat(), avsandare, hid))
+            efter = {"riktning": "UPPRATTAD", "datum": datum or "i dag", "kanal": "EGEN", "avsandare": avsandare}
         else:
             if datum:  # personen vet när den kom in (till exempel ett brev som skannas dagen efter)
                 conn.execute("UPDATE handling SET inkom_at = ?, datum_osaker = 0 WHERE id = ?", (nar, hid))
@@ -128,7 +131,10 @@ def ordna(conn, user, handling_ids, arende_id=None, ny_rubrik=None):
         if not conn.execute("SELECT 1 FROM handling WHERE id = ? AND gallrad_at IS NULL", (h,)).fetchone():
             raise ValueError("En av handlingarna finns inte.")
     if ny_rubrik and ny_rubrik.strip():
-        aid = arende_skapa(conn, " ".join(ny_rubrik.split()), aktor=aktor)
+        # Det nya ärendet får den process som flest av handlingarna har (den går att ändra på ärendesidan).
+        pr = conn.execute("SELECT process_kod, COUNT(*) n FROM handling WHERE id IN (%s) AND process_kod IS NOT NULL "
+                          "GROUP BY process_kod ORDER BY n DESC LIMIT 1" % ",".join("?" * len(ids)), ids).fetchone()
+        aid = arende_skapa(conn, " ".join(ny_rubrik.split()), process_kod=pr[0] if pr else None, aktor=aktor)
     elif arende_id:
         a = conn.execute("SELECT id, status FROM arende WHERE id = ?", (int(arende_id),)).fetchone()
         if not a:

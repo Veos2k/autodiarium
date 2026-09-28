@@ -147,6 +147,12 @@ const glomKvitto = () => { document.cookie = 'klart=; Max-Age=0; Path=/; SameSit
 (() => {
     const k = lasKaka('klart');
     if (k) glomKvitto();
+    // ?klart=… har gjort sitt när sidan visar rutan. Ta bort det ur adressen, annars kommer samma ruta tillbaka
+    // när sidan laddas om efter nästa åtgärd (hittat 2026-09-28: "Handlingarna ligger nu i ärendet" efter Spara).
+    if (new URLSearchParams(location.search).has('klart')) {
+        const u = new URL(location.href); u.searchParams.delete('klart');
+        history.replaceState(history.state, '', u.toString());
+    }
     // Sidans egen kvittoruta ("Beslutet är fattat …") kan hamna utanför skärmen när sidan hoppar till nästa steg.
     // Visa den som meddelande överst i stället för det allmänna kvittot.
     // Bara om rutan inte syns: två likadana kvitton på skärmen är ett för mycket.
