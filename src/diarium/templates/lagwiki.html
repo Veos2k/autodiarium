@@ -3,7 +3,7 @@
 {% block heading %}Lagwikin hålls aktuell{% endblock %}
 {% block content %}
 <p><a href="/installningar">← Till Inställningar</a></p>
-<p>Diariet jämför lagwikin med lagtexten hos två officiella källor: <strong>data.riksdagen.se</strong> (Riksdagens öppna data med den konsoliderade texten ur Svensk författningssamling) och <strong>EU:s publikationsbyrå</strong> (samma texter som EUR-Lex). Har en paragraf som en sida bygger på ändrats, skriver AI-stödet ett utkast till en ny sida. Du läser, ändrar och godkänner. Inget ändras i wikin utan att du har godkänt det.</p>
+<p>Diariet jämför lagwikin med lagtexten hos två officiella källor: <strong>data.riksdagen.se</strong> (Riksdagens öppna data med den konsoliderade texten ur Svensk författningssamling) och <strong>EU:s publikationsbyrå</strong> (samma texter som EUR-Lex; för en EU-förordning den senaste konsoliderade versionen, med alla ändringar införda). Har en paragraf som en sida bygger på ändrats, skriver AI-stödet ett utkast till en ny sida. Du läser, ändrar och godkänner. Inget ändras i wikin utan att du har godkänt det.</p>
 
 <section class="kort" id="lage">
 <h2>Läget</h2>
@@ -20,7 +20,7 @@
 {% endif %}
 {% if senast and senast.resultat %}
 <div class="tabellram"><table>
-    <thead><tr><th scope="col">Lag</th><th scope="col">Resultat</th><th scope="col">Ändrad t.o.m.</th></tr></thead>
+    <thead><tr><th scope="col">Lag</th><th scope="col">Resultat</th><th scope="col">Version</th></tr></thead>
     <tbody>{% for kod, r in senast.resultat.items() %}
     <tr><td>{{ kallor[kod].namn }}</td>
         <td>{% if r.status == "OFORANDRAD" %}<span class="badge badge-ok">Oförändrad</span>{% elif r.status == "FORSTA" %}<span class="badge">Hämtad första gången</span>{% elif r.status == "ANDRAD" %}<span class="badge badge-varning">Ändrad</span> {{ r.sidor | length }} {{ "sida berörs" if r.sidor | length == 1 else "sidor berörs" }}{% else %}<span class="badge badge-varning">Gick inte att hämta</span> <small>{{ r.fel }}</small>{% endif %}</td>

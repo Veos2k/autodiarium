@@ -5,8 +5,11 @@ Diariet hämtar lagtexten från två officiella källor, en gång per år (eller
   Regeringskansliets rättsdatabas). Den konsoliderade texten är inte den officiella publiceringen, men den är den
   källa som myndigheter och Lagrummet använder.
 - publications.europa.eu (Cellar): EU:s publikationsbyrå, samma texter som EUR-Lex, med ett öppet gränssnitt.
+  För en EU-förordning hämtas den senaste konsoliderade versionen, där alla ändrande akter är införda. Vilken version
+  det är och vilka akter som har ändrat förordningen tas fram med publikationsbyråns öppna SPARQL-tjänst. EU skriver
+  att konsoliderade texter inte har rättslig verkan: det är de publicerade akterna i EUT som gäller.
 
-Säkerhet: bara HTTPS, bara de två värdarna, inga omdirigeringar till andra värdar, högst 8 MB och 60 sekunder per
+Säkerhet: bara HTTPS, bara de två värdarna, inga omdirigeringar till andra värdar, högst 8 MB och två minuter per
 hämtning. Texten är data: AI-stödet föreslår bara en ny wikitext, och en människa godkänner den. Allt loggas.
 
 Jämförelsen sker paragraf för paragraf. Har en paragraf som en wikisida bygger på ändrats, blir det ett förslag
@@ -106,7 +109,7 @@ def _hamta_riktigt(url, max_omdirigeringar=3):
         huvud = {"User-Agent": "diarium-lagwiki/1.0"}
         if delar.hostname == "publications.europa.eu":
             huvud.update({"Accept": "application/xhtml+xml", "Accept-Language": "swe"})
-        with httpx.Client(timeout=60, follow_redirects=False) as c:
+        with httpx.Client(timeout=httpx.Timeout(120, connect=20), follow_redirects=False) as c:
             with c.stream("GET", url, headers=huvud) as r:
                 if r.status_code in (301, 302, 303, 307, 308):
                     nasta = r.headers.get("location", "")
@@ -129,15 +132,81 @@ def _hamta_riktigt(url, max_omdirigeringar=3):
     raise ValueError("För många omdirigeringar.")
 
 
-HAMTA = _hamta_riktigt  # testerna byter ut den
+def _hamta_med_omforsok(url):
+    """EU:s tjänst svarar ibland långsamt: ett nytt försök efter en kort paus."""
+    try:
+        return _hamta_riktigt(url)
+    except Exception as e:
+        if "timed out" not in str(e) and "Timeout" not in type(e).__name__:
+            raise
+        time.sleep(5)
+        return _hamta_riktigt(url)
+
+
+HAMTA = _hamta_med_omforsok  # testerna byter ut den
+
+SPARQL = "https://publications.europa.eu/webapi/rdf/sparql"
+
+
+def _sparql_riktig(fraga):
+    """En fast fråga till EU:s publikationsbyrås öppna SPARQL-tjänst (samma värd som texterna)."""
+    import httpx
+    with httpx.Client(timeout=60, follow_redirects=False) as c:
+        r = c.get(SPARQL, params={"query": fraga, "format": "application/sparql-results+json"},
+                  headers={"User-Agent": "diarium-lagwiki/1.0"})
+        r.raise_for_status()
+        if len(r.content) > MAX_STORLEK:
+            raise ValueError("Svaret är för stort.")
+        return [{k: v["value"] for k, v in b.items()} for b in r.json()["results"]["bindings"]]
+
+
+FRAGA = _sparql_riktig  # testerna byter ut den
+
+
+def eu_senaste(celex, idag=None):
+    """Den senaste konsoliderade versionen av en EU-akt (med alla ändringar införda) och de akter som har ändrat den.
+    Returnerar (konsoliderad_celex, datum, [ändrande akter]) eller None om det inte finns någon."""
+    if not re.fullmatch(r"3\d{4}[A-Z]\d{4}", celex):
+        raise ValueError("Ogiltigt CELEX-nummer.")
+    idag = idag or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    kons = FRAGA("""PREFIX cdm: <http://publications.europa.eu/ontology/cdm#>
+        SELECT DISTINCT ?celex ?date WHERE {
+          ?base cdm:resource_legal_id_celex ?bc . FILTER(str(?bc) = "%s")
+          ?cons cdm:act_consolidated_consolidates_resource_legal ?base .
+          ?cons cdm:resource_legal_id_celex ?celex .
+          OPTIONAL { ?cons cdm:act_consolidated_date ?date }
+        } LIMIT 200""" % celex)
+    prefix = "0" + celex[1:] + "-"
+    versioner = sorted((str(k.get("date", ""))[:10], k["celex"]) for k in kons
+                       if k["celex"].startswith(prefix) and str(k.get("date", ""))[:10] <= idag)
+    if not versioner:
+        return None
+    datum, kc = versioner[-1]
+    try:
+        andrande = sorted({k["celex"] for k in FRAGA("""PREFIX cdm: <http://publications.europa.eu/ontology/cdm#>
+            SELECT DISTINCT ?celex WHERE {
+              ?base cdm:resource_legal_id_celex ?bc . FILTER(str(?bc) = "%s")
+              ?act cdm:resource_legal_amends_resource_legal ?base .
+              ?act cdm:resource_legal_id_celex ?celex .
+            } LIMIT 100""" % celex)})
+    except Exception:
+        andrande = []
+    return kc, datum, andrande
 
 
 def normalisera(text):
-    return "\n".join(" ".join(r.split()) for r in (text or "").splitlines() if r.strip())
+    # EU:s konsoliderade texter har markörer (▼B, ►M1, ◄) som visar var ändringarna kommer ifrån: de är inte lagtext.
+    text = re.sub(r"[▼►][A-Z]\d*", "", text or "").replace("◄", "")
+    return "\n".join(" ".join(r.split()) for r in text.splitlines() if r.strip())
+
+
+def _samma(a, b):
+    """Samma lagtext, oavsett hur raderna är brutna."""
+    return " ".join((a or "").split()) == " ".join((b or "").split())
 
 
 def _sha(text):
-    return hashlib.sha256(normalisera(text).encode()).hexdigest()
+    return hashlib.sha256(" ".join(normalisera(text).split()).encode()).hexdigest()
 
 
 def andrad_tom(text):
@@ -189,15 +258,18 @@ def andrade_paragrafer(gammal, ny, eu=False):
     a, b = paragrafer(gammal, eu), paragrafer(ny, eu)
     ut = []
     for k in sorted(set(a) | set(b), key=lambda k: [int(x) if x.isdigit() else x for x in re.split(r"(\d+)", k)]):
-        if a.get(k, "") != b.get(k, ""):
+        if not _samma(a.get(k, ""), b.get(k, "")):
             ut.append({"paragraf": k, "fore": a.get(k, ""), "efter": b.get(k, "")})
     return ut
 
 
 def _sidans_nycklar(sida, kalla):
-    """Paragraferna som en wikisida bygger på, i samma form som paragrafer()."""
+    """Paragraferna som en wikisida bygger på, i samma form som paragrafer(). För EU-akter: artiklarna som sidan
+    nämner (till exempel "artikel 17" eller "art. 4")."""
     prefix = KALLOR[kalla]["prefix"]
     ut = set()
+    if KALLOR[kalla].get("eu") and (KALLOR[kalla]["url"].split("/")[-1] in (sida.get("kalla_url") or "")):
+        ut |= {f"art {n}" for n in re.findall(r"\bart(?:ikel|\.)?\s*(\d+)", sida.get("text", ""), re.I)}
     for l in sida.get("lagrum", []):
         l = re.sub(r" st\.\d+$", "", l.strip())
         if not l.startswith(prefix + " "):
@@ -242,8 +314,19 @@ def kontrollera(conn, llm=None):
     sidor = ladda_wiki()
     resultat = {}
     for kalla, info in KALLOR.items():
+        version = ""
         try:
-            ny = HAMTA(info["url"])
+            url = info["url"]
+            if info.get("eu"):
+                # Den senaste konsoliderade versionen har alla ändringar införda. Finns ingen, används grundakten.
+                try:
+                    senaste = eu_senaste(url.split("/")[-1])
+                except Exception:
+                    senaste = None
+                if senaste:
+                    url = "https://publications.europa.eu/resource/celex/" + senaste[0]
+                    version = f"konsoliderad {senaste[1]}" + (f", ändrad genom {', '.join(senaste[2])}" if senaste[2] else "")
+            ny = HAMTA(url)
         except Exception as e:
             resultat[kalla] = {"status": "FEL", "fel": str(e)[:200]}
             continue
@@ -251,14 +334,15 @@ def kontrollera(conn, llm=None):
         gammal = forra["text"] if forra else None
         if gammal is None and not info.get("eu"):
             gammal = baslinje(kalla)  # svensk lag: samma format som wikin skrevs mot
+        vers = version or andrad_tom(ny)
         with conn:
             conn.execute("INSERT OR REPLACE INTO lagkalla (kalla, text, sha256, andrad_tom, hamtad_at) VALUES (?, ?, ?, ?, ?)",
-                         (kalla, ny, _sha(ny), andrad_tom(ny), _nu()))
+                         (kalla, ny, _sha(ny), vers, _nu()))
         if gammal is None:
-            resultat[kalla] = {"status": "FORSTA", "andrad_tom": andrad_tom(ny)}
+            resultat[kalla] = {"status": "FORSTA", "andrad_tom": vers}
             continue
         if _sha(gammal) == _sha(ny):
-            resultat[kalla] = {"status": "OFORANDRAD", "andrad_tom": andrad_tom(ny)}
+            resultat[kalla] = {"status": "OFORANDRAD", "andrad_tom": vers}
             continue
         andringar = andrade_paragrafer(gammal, ny, info.get("eu", False))
         berorda = berorda_sidor(sidor, kalla, andringar)
@@ -267,7 +351,7 @@ def kontrollera(conn, llm=None):
                 conn.execute("INSERT INTO wiki_forslag (koll_id, sida, kalla, andringar_json, gammal_text, status, skapad_at) "
                              "VALUES (?, ?, ?, ?, ?, 'VANTAR', ?)",
                              (kid, sid, kalla, json.dumps(rel, ensure_ascii=False), sidor[sid]["text"], _nu()))
-        resultat[kalla] = {"status": "ANDRAD", "andrad_tom": andrad_tom(ny), "fore": andrad_tom(gammal),
+        resultat[kalla] = {"status": "ANDRAD", "andrad_tom": vers, "fore": andrad_tom(gammal),
                            "paragrafer": [a["paragraf"] for a in andringar][:60], "sidor": sorted(berorda)}
     with conn:
         conn.execute("UPDATE lagkalla_koll SET status = 'KLAR', klar_at = ?, resultat_json = ? WHERE id = ?",

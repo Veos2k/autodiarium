@@ -89,3 +89,45 @@ def test_schemat(env):
         c.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('lagwiki_intervall', 'AV')")
     assert not lk.dags(c, datetime(2029, 1, 3, tzinfo=timezone.utc))
     c.close()
+
+
+
+def test_eu_senaste_konsoliderade_version(monkeypatch):
+    """EU-ändringar: den senaste konsoliderade versionen (med alla ändrande akter införda) hämtas, inte grundakten."""
+    from diarium import lagkallor as lk
+    svar = {"cons": [{"celex": "02024R1689-20240712", "date": "2024-07-12"}, {"celex": "02024R1689-20260727", "date": "2026-07-27"},
+                     {"celex": "02024R1689-20990101", "date": "2099-01-01"}, {"celex": "02016L0797-20260802", "date": "2026-08-02"}],
+            "amends": [{"celex": "32026R1744"}]}
+    monkeypatch.setattr(lk, "FRAGA", lambda q: svar["amends"] if "amends" in q else svar["cons"])
+    kc, datum, andrande = lk.eu_senaste("32024R1689", idag="2026-09-28")
+    assert kc == "02024R1689-20260727" and datum == "2026-07-27" and andrande == ["32026R1744"]
+    with pytest.raises(ValueError):
+        lk.eu_senaste('32024R1689") } DROP')
+    monkeypatch.setattr(lk, "FRAGA", lambda q: [])
+    assert lk.eu_senaste("32024R1689") is None
+
+
+def test_eu_andring_blir_forslag(env, monkeypatch):
+    client, db = env
+    logga_in(client, "ADMIN")
+    from diarium import lagkallor as lk
+    from diarium.db import connect
+    bas = lk.baslinje("aiakt")
+    c = connect(db)
+    lk.forbered(c)
+    with c:  # förra kontrollen: grundakten
+        c.execute("INSERT INTO lagkalla (kalla, text, sha256, andrad_tom, hamtad_at) VALUES ('aiakt', ?, ?, '', '2026-01-10T10:00:00Z')",
+                  (bas, lk._sha(bas)))
+    c.close()
+    art4 = lk.paragrafer(bas, True)["art 4"]
+    ny = bas.replace(art4.splitlines()[-1], art4.splitlines()[-1] + " Ändrad genom förordning 2026/1744.", 1)
+    monkeypatch.setattr(lk, "FRAGA", lambda q: [{"celex": "32026R1744"}] if "amends" in q else
+                        [{"celex": "02024R1689-20260727", "date": "2026-07-27"}])
+    riktig = lk.HAMTA
+    monkeypatch.setattr(lk, "HAMTA", lambda url: ny if url.endswith("02024R1689-20260727") else riktig(url))
+    client.post("/api/lagwiki/kontrollera", headers=_h(client))
+    s = BeautifulSoup(client.get("/installningar/lagwiki").text, "html.parser")
+    lage = s.select_one("#lage").get_text(" ", strip=True)
+    assert "konsoliderad 2026-07-27, ändrad genom 32026R1744" in lage
+    f = s.select_one("#forslag article")
+    assert f and "AI-förordningen" in f.get_text() and "art 4" in f.get_text()

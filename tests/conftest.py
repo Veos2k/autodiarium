@@ -39,6 +39,7 @@ def _ingen_riktig_lagtext(monkeypatch):
     from diarium import lagkallor
     monkeypatch.setattr(lagkallor, "HAMTA", lambda url: next(
         (lagkallor.baslinje(k) or "" for k, v in lagkallor.KALLOR.items() if v["url"] == url), ""))
+    monkeypatch.setattr(lagkallor, "FRAGA", lambda q: [])  # ingen konsoliderad version: grundakten
     monkeypatch.setattr(lagkallor, "LLM", lambda s, p: {"text": p.split("Sidan:\n", 1)[1].split("\n\nÄndrade paragrafer", 1)[0],
                                                          "sammanfattning": "Inget ändrat."})
     yield
