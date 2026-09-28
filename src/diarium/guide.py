@@ -355,6 +355,7 @@ KLART_API = [
     ("POST", r"/api/begaran/\d+/ny-lank", "Klart. En ny länk är skapad. Den gamla fungerar inte längre."),
     ("POST", r"/api/begaran/\d+/aterkalla", "Klart. Länken är stängd."),
     ("POST", r"/api/arenden/\d+/uppgifter", "Klart. Ärendets uppgifter är sparade."),
+    ("POST", r"/api/arenden/\d+/ta-bort-handling", "Klart. Handlingen är borttagen ur ärendet. Den finns kvar i diariet."),
     ("POST", r"/api/ihp/utkast", "Klart. Utkastet är sparat. AI-stödet granskar det nu."),
     ("POST", r"/api/ihp/granska", "AI-stödet granskar planen nu. Det kan ta några minuter."),
     ("POST", r"/api/ihp/andra", "AI-stödet arbetar med dina ändringar. Du ser förslaget när det är klart."),

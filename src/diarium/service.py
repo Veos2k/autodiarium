@@ -2407,3 +2407,38 @@ def makulera(conn, handling_id, skal, text, ersatt_av=None, store=None, aktor=("
         "ts": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "handling_ids": [handling_id],
         "beslut_id": None, "makulering": orsak, "aktor": list(aktor)})
     return orsak
+
+
+# ============================================================
+# Ta bort en handling ur ett ärende (beslut av användaren 2026-09-28)
+# ============================================================
+
+def ur_arende_hinder(conn, handling_id):
+    """Varför handlingen inte kan tas bort ur sitt ärende, eller None."""
+    h = conn.execute("SELECT h.arende_id, a.status FROM handling h LEFT JOIN arende a ON a.id = h.arende_id "
+                     "WHERE h.id = ?", (handling_id,)).fetchone()
+    if not h or not h["arende_id"]:
+        return "Handlingen ligger inte i något ärende."
+    if h["status"] == "AVSLUTAD":
+        return "Ärendet är avslutat. Öppna det igen först."
+    if conn.execute("SELECT 1 FROM begaran WHERE kalla_handling_id = ?", (handling_id,)).fetchone():
+        return "Handlingen är själva begäran i ärendet."
+    if conn.execute("SELECT 1 FROM begaran WHERE svar_handling_id = ?", (handling_id,)).fetchone():
+        return "Handlingen är svaret på begäran i ärendet."
+    if conn.execute("SELECT 1 FROM beslut b JOIN fil f ON f.id = b.dokument_fil_id WHERE f.handling_id = ?",
+                    (handling_id,)).fetchone():
+        return "Handlingen är ett beslut i ärendet."
+    return None
+
+
+def handling_ur_arende(conn, handling_id, aktor=("SYSTEM", None)):
+    """Ta bort handlingen ur sitt ärende. Handlingen finns kvar i diariet, utan ärende, och kan läggas i ett annat."""
+    hinder = ur_arende_hinder(conn, handling_id)
+    if hinder:
+        raise ValueError(hinder)
+    fore = conn.execute("SELECT arende_id FROM handling WHERE id = ?", (handling_id,)).fetchone()[0]
+    with conn:
+        conn.execute("UPDATE handling SET arende_id = NULL WHERE id = ?", (handling_id,))
+        logg(conn, aktor[0], "UPDATE", "handling", handling_id, fore=json.dumps({"arende_id": fore}),
+             efter=json.dumps({"arende_id": None}), kanal="ur_arende", aktor_id=aktor[1])
+    return fore

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_ikoner.html" import tabort_knapp %}
 {% block title %}Ärende {{ arende.arende_nr }} - Diarium{% endblock %}
 {% block heading %}Ärende {{ arende.arende_nr }}{% endblock %}
 {% from "_steg.html" import stegrad %}
@@ -45,7 +46,7 @@
 <h3 id="handlingar">Handlingar i ärendet ({{ handlings | length }})</h3>
 {% if handlings %}
 <div class="tabellram"><table>
-    <thead><tr><th scope="col">Nr</th><th scope="col">Datum</th><th scope="col">Riktning</th><th scope="col">Beskrivning</th><th scope="col">Status</th></tr></thead>
+    <thead><tr><th scope="col">Nr</th><th scope="col">Datum</th><th scope="col">Riktning</th><th scope="col">Beskrivning</th><th scope="col">Status</th>{% if kan_lagga_till %}<th scope="col"><span class="visually-hidden">Ta bort ur ärendet</span></th>{% endif %}</tr></thead>
     <tbody>
     {% for h in handlings %}
     <tr>
@@ -54,6 +55,13 @@
         <td>{{ h.riktning or "" }}</td>
         <td><a href="/handlingar/{{ h.id }}?arende={{ arende.id }}">{{ h.beskrivning or ("Handling " ~ h.id) }}</a></td>
         <td class="nowrap">{% if h.makulerad_at %}<span class="badge badge-varning">Makulerad</span>{% elif h.gallrad_at %}<span class="badge">Gallrad</span>{% elif h.granskad_av %}<span class="badge badge-ok">Granskad</span>{% elif user.roll == "ADMIN" %}<a class="knapp sekundar" href="/handlingar/{{ h.id }}?arende={{ arende.id }}">Granska</a>{% else %}<span class="badge badge-varning">Att granska</span>{% endif %}</td>
+        {% if kan_lagga_till %}<td>{% if not h.ur_hinder %}
+            {# Tar bort handlingen ur ärendet, inte ur diariet (beslut av användaren 2026-09-28). #}
+            <form hx-post="/api/arenden/{{ arende.id }}/ta-bort-handling" hx-disabled-elt="find button" class="inline"
+                  hx-confirm="Ta bort handling {{ h.id }} ur ärendet? Handlingen finns kvar i diariet, utan ärende, och kan läggas i ett annat. Vill du ta bort registreringen helt, använd Makulera felregistrering på handlingens sida.">
+                <input type="hidden" name="handling_id" value="{{ h.id }}">
+                {{ tabort_knapp("Ta bort " ~ (h.beskrivning or ("handling " ~ h.id)) ~ " ur ärendet") }}
+            </form>{% else %}<span class="visually-hidden">{{ h.ur_hinder }}</span>{% endif %}</td>{% endif %}
     </tr>
     {% endfor %}
     </tbody>

@@ -1237,6 +1237,30 @@ async def arende_uppgifter(request: Request, id: int):
         conn.close()
 
 
+@app.post("/api/arenden/{aid}/ta-bort-handling")
+async def arende_ta_bort_handling(request: Request, aid: int):
+    """Ta bort en handling ur ärendet. Handlingen finns kvar i diariet, utan ärende."""
+    from .service import handling_ur_arende
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    form = await request.form()
+    hid = str(form.get("handling_id", ""))
+    if not hid.isdigit():
+        raise HTTPException(400, "Ogiltig handling.")
+    conn = get_db()
+    try:
+        if not conn.execute("SELECT 1 FROM handling WHERE id = ? AND arende_id = ?", (int(hid), aid)).fetchone():
+            raise HTTPException(404, "Handlingen ligger inte i det här ärendet.")
+        try:
+            handling_ur_arende(conn, int(hid), aktor=("ANVANDARE", str(user["id"])))
+        except ValueError as e:
+            raise HTTPException(409, str(e))
+        return Response(content=json.dumps({"ok": True}), media_type="application/json",
+                        headers=kvitto(f"Klart. Handling {hid} är borttagen ur ärendet. Den finns kvar i diariet, utan ärende.",
+                                       **{"HX-Refresh": "true"}))
+    finally:
+        conn.close()
+
+
 @app.post("/api/handlingar/{id}/arende")
 async def handling_till_arende(request: Request, id: int):
     """Koppla en handling till ett befintligt ärende (ärendenummer, till exempel 2027-0003)."""

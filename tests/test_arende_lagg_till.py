@@ -84,3 +84,28 @@ def test_avslutat_arende_tar_inte_emot(env):
     r = client.post("/api/skapa/filer", data={"riktning": "UPPRATTAD", "arende_id": str(aid)},
                     files=[("filer", ("p.pdf", _pdf("Sent protokoll"), "application/pdf"))], headers=_h(client))
     assert r.status_code == 409
+
+
+
+def test_ta_bort_handling_ur_arendet(env):
+    """Papperskorgen tar bort handlingen ur ärendet, inte ur diariet. Begäran, beslut och svar ligger kvar."""
+    client, db = env
+    logga_in(client, "ADMIN")
+    aid = _nytt_arende(client)
+    r = client.post("/api/skapa/filer", data={"riktning": "UPPRATTAD", "arende_id": str(aid)},
+                    files=[("filer", ("p.pdf", _pdf("Fel protokoll i ärendet"), "application/pdf"))], headers=_h(client))
+    hid = r.json()["nya"][0]
+    s = BeautifulSoup(client.get(f"/arenden/{aid}").text, "html.parser")
+    form = s.select_one(f"form[hx-post='/api/arenden/{aid}/ta-bort-handling']")
+    assert form and form.select_one("button.tabort") and "finns kvar i diariet" in form["hx-confirm"]
+    r = client.post(f"/api/arenden/{aid}/ta-bort-handling", data={"handling_id": str(hid)}, headers=_h(client))
+    assert r.status_code == 200 and r.headers.get("HX-Refresh") == "true"
+    assert rader(db, f"SELECT arende_id IS NULL AND gallrad_at IS NULL FROM handling WHERE id = {hid}") == 1
+    assert rader(db, f"SELECT COUNT(*) FROM audit_logg WHERE tabell = 'handling' AND rad_id = '{hid}' AND kanal = 'ur_arende'") == 1
+    # Begäran i ett begäranärende har ingen papperskorg och går inte att ta bort.
+    kalla, baid = sqlite3.connect(db).execute("SELECT kalla_handling_id, arende_id FROM begaran WHERE kalla_handling_id IS NOT NULL "
+                                              "AND status = 'NY' LIMIT 1").fetchone() or (None, None)
+    if kalla:
+        s = BeautifulSoup(client.get(f"/arenden/{baid}").text, "html.parser")
+        assert not s.select_one(f"form[hx-post='/api/arenden/{baid}/ta-bort-handling'] input[value='{kalla}']")
+        assert client.post(f"/api/arenden/{baid}/ta-bort-handling", data={"handling_id": str(kalla)}, headers=_h(client)).status_code in (404, 409)

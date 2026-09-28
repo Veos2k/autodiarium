@@ -769,6 +769,10 @@ def register_ui_routes(app):
             # Lägg till i ärendet direkt från ärendet (önskemål från användaren 2026-09-28): nya filer, en
             # tjänsteanteckning, eller handlingar som redan finns i diariet. Sökningen visar inte det som redan är med.
             kan_lagga_till = user["roll"] in ("ADMIN", "BESLUTSFATTARE") and arende["status"] == "OPPEN"
+            from .service import ur_arende_hinder
+            handlings = [dict(h) for h in handlings]
+            for h in handlings:
+                h["ur_hinder"] = ur_arende_hinder(conn, h["id"]) if kan_lagga_till else "stängt"
             lt_q = request.query_params.get("q", "").strip()
             lt_utan = request.query_params.get("utan", "1" if not lt_q else "") == "1"
             lt_traffar, lt_antal = [], 0
@@ -829,7 +833,7 @@ def register_ui_routes(app):
                 "active": aktiv,
                 "user": user,
                 "arende": arende_dict,
-                "handlings": [dict(r) for r in handlings],
+                "handlings": handlings,
                 "rattelser": [dict(r) for r in rattelser],
                 "begaran": begaran,
                 "beslut": beslut,
