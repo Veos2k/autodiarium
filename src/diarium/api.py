@@ -1041,7 +1041,7 @@ def _ihp_db_path():
 
 @app.post("/api/ihp/utkast")
 async def ihp_utkast(request: Request):
-    """Spara utkastet till informationshanteringsplanen (registratorn)."""
+    """Spara utkastet till informationshanteringsplanen (registratorn). AI-stödet börjar granska det direkt."""
     from . import ihp
     user = require_role(request, "ADMIN")
     form = await request.form()
@@ -1052,10 +1052,18 @@ async def ihp_utkast(request: Request):
             plan = ihp.tolka_formular(form, json.loads(u["plan_json"]))
         except ValueError as e:
             raise HTTPException(400, str(e))
-        ihp.spara_utkast(conn, plan, user)
-        return Response(content=json.dumps({"ok": True}), media_type="application/json", headers={"HX-Refresh": "true"})
+        vid = ihp.spara_utkast(conn, plan, user)
     finally:
         conn.close()
+    # Nästa steg börjar av sig självt: AI-stödet granskar det sparade utkastet (fel hittat av användaren 2026-09-28:
+    # efter Spara hände inget, och Granska låg högst upp på sidan utan att något pekade dit).
+    try:
+        ihp.starta_ai(_ihp_db_path(), vid, "GRANSKA")
+        svar = "Klart. Utkastet är sparat. AI-stödet granskar det nu mot lagarna. Det tar några minuter."
+    except ValueError:
+        svar = "Klart. Utkastet är sparat. AI-stödet arbetar redan med planen. Granska igen när det är klart."
+    return Response(content=json.dumps({"ok": True}), media_type="application/json",
+                    headers=kvitto(svar, **{"HX-Refresh": "true"}))
 
 
 @app.post("/api/ihp/granska")
@@ -1106,9 +1114,14 @@ async def ihp_ai_godkann(request: Request, jid: int):
             ihp.godkann_ai_andring(conn, user, jid)
         except ValueError as e:
             raise HTTPException(400, str(e))
-        return Response(content=json.dumps({"ok": True}), media_type="application/json", headers={"HX-Refresh": "true"})
+        vid = conn.execute("SELECT version_id FROM ihp_ai WHERE id = ?", (jid,)).fetchone()[0]
     finally:
         conn.close()
+    try:
+        ihp.starta_ai(_ihp_db_path(), vid, "GRANSKA")  # det ändrade utkastet granskas direkt
+    except ValueError:
+        pass
+    return Response(content=json.dumps({"ok": True}), media_type="application/json", headers={"HX-Refresh": "true"})
 
 
 @app.post("/api/ihp/ai/{jid}/avsla")

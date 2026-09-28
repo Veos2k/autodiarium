@@ -5,6 +5,7 @@ Innan planen fastställs granskar AI-stödet den mot lagarna. Hittade AI-stödet
 planen ändå, men måste uttryckligen säga det. Den gällande planen styr bevarandetiderna och kan bli en handling.
 En skola kan behålla sin egen plan. Saknade uppgifter blir frågor."""
 import json
+from urllib.parse import unquote
 
 from bs4 import BeautifulSoup
 
@@ -39,10 +40,9 @@ def test_mall_fragor_och_eget_utkast(env):
 def test_granska_och_fastsla_styr_bevarandetiderna_och_blir_handling(env):
     client, db = env
     logga_in(client, "ADMIN")
-    client.post("/api/ihp/utkast", data={"p_3.5_bevarandetid": "12"}, headers=_h(client))
-    # Inte granskad: går inte att fastställa.
-    assert client.post("/api/ihp/fastsla", headers=_h(client)).status_code == 400
-    assert client.post("/api/ihp/granska", headers=_h(client)).status_code == 200
+    # Spara utkastet: AI-stödet granskar det direkt (beslut 2026-09-28: nästa steg börjar av sig självt).
+    r = client.post("/api/ihp/utkast", data={"p_3.5_bevarandetid": "12"}, headers=_h(client))
+    assert "granskar" in unquote(r.headers["X-Klart"])
     s = BeautifulSoup(client.get("/installningar/ihp").text, "html.parser")
     assert "Inga brister" in s.select_one("#granskning").get_text()
     assert client.post("/api/ihp/fastsla", headers=_h(client)).status_code == 200
@@ -54,9 +54,21 @@ def test_granska_och_fastsla_styr_bevarandetiderna_och_blir_handling(env):
     assert rader(db, f"SELECT beskrivning FROM handling WHERE id = {hid}").startswith("Informationshanteringsplan")
     assert rader(db, f"SELECT riktning FROM handling WHERE id = {hid}") == "UPPRATTAD"
     assert client.post("/api/ihp/handling", headers=_h(client)).status_code == 400, "bara en gång"
-    # Ändras utkastet, måste AI-stödet granska det nya innehållet.
-    client.post("/api/ihp/utkast", data={"p_3.5_bevarandetid": "11"}, headers=_h(client))
-    assert client.post("/api/ihp/fastsla", headers=_h(client)).status_code == 400
+    # Utan en lyckad granskning av just det här innehållet går planen inte att fastställa.
+    from diarium import ihp
+
+    def trasig(*a):
+        raise RuntimeError("modellen svarar inte")
+    import pytest
+    mp = pytest.MonkeyPatch()
+    mp.setattr(ihp, "LLM", trasig)
+    try:
+        client.post("/api/ihp/utkast", data={"p_3.5_bevarandetid": "11"}, headers=_h(client))
+        assert client.post("/api/ihp/fastsla", headers=_h(client)).status_code == 400
+        s = BeautifulSoup(client.get("/installningar/ihp").text, "html.parser")
+        assert "kunde inte granska" in s.select_one("#fastsla").get_text() and s.select_one("#fastsla form[hx-post='/api/ihp/granska']")
+    finally:
+        mp.undo()
 
 
 def test_brister_kan_accepteras_uttryckligen(env, monkeypatch):
@@ -66,7 +78,6 @@ def test_brister_kan_accepteras_uttryckligen(env, monkeypatch):
     monkeypatch.setattr(ihp, "LLM", lambda s, p, sch: {"foljer_lagen": False, "fragor": [],
                         "brister": [{"avsnitt": "3.5 Ekonomi", "problem": "Tre år är kortare än sju.", "lagrum": "29 kap. 16 f § SL"}]})
     client.post("/api/ihp/utkast", data={"p_3.5_bevarandetid": "3"}, headers=_h(client))
-    client.post("/api/ihp/granska", headers=_h(client))
     s = BeautifulSoup(client.get("/installningar/ihp").text, "html.parser")
     assert "Tre år är kortare än sju." in s.select_one("#granskning").get_text()
     assert s.select_one("#fastsla input[name=acceptera]")

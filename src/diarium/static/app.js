@@ -873,7 +873,8 @@ document.addEventListener("change", function (e) {
 
 // Begäran: raden Nästa steg längst ned syns när kortet Nästa steg inte syns på skärmen.
 (() => {
-    const bar = document.getElementById('nasta-bar'), kort = document.getElementById('nu');
+    const bar = document.getElementById('nasta-bar');
+    const kort = bar && document.getElementById(bar.dataset.kort || 'nu');
     if (!bar || !kort || !('IntersectionObserver' in window)) return;
     new IntersectionObserver(([e]) => {
         bar.hidden = e.isIntersecting;

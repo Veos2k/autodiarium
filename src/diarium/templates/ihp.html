@@ -22,10 +22,7 @@
 {% if u.id != (g.id if g else none) %}<p><small>Du arbetar i ett utkast{% if u.kalla == "AI" %} med AI-stödets ändringar{% endif %}. Det gäller först när du fastställer det.</small></p>{% endif %}
 </section>
 
-{% if jobb and jobb.status == "KOR" %}
-{% with lage = {"kod": "arbetar", "text": "AI-stödet " ~ ("granskar planen mot lagarna." if jobb.typ == "GRANSKA" else "ändrar planen enligt din instruktion.") ~ " Det kan ta några minuter. Du kan göra annat under tiden."}, hid = "ihp", liten = False, url = "/installningar/ihp/ai/" ~ jobb.id, form = "ihp-form" %}{% include "_ai_lage.html" %}{% endwith %}
-{% endif %}
-{% if jobb and jobb.status == "FEL" %}<p class="notis varning" role="status">AI-stödet kunde inte {{ "granska" if jobb.typ == "GRANSKA" else "ändra" }} planen: {{ jobb.fel }} Försök igen, eller fortsätt själv.</p>{% endif %}
+
 
 {% if forslag %}
 <section class="kort" id="ai-forslag">
@@ -54,34 +51,9 @@
 </section>
 {% endif %}
 
-{% if granskning %}
-<section class="kort" id="granskning">
-<h2>AI-stödets granskning</h2>
-{% if granskning.res.foljer_lagen %}
-<p><span class="badge badge-ok">Inga brister</span> AI-stödet hittade inget i planen som strider mot lagarna. Du kan fastställa den.</p>
-{% else %}
-<p><span class="badge badge-varning">{{ granskning.res.brister | length }} {{ "synpunkt" if granskning.res.brister | length == 1 else "synpunkter" }}</span> AI-stödet kan ha fel, eller så står det som saknas i ett annat dokument. Du får fastställa planen ändå.</p>
-<ul class="lista">{% for b in granskning.res.brister %}<li><strong>{{ b.avsnitt }}:</strong> {{ b.problem }}{% if b.lagrum %} <small>({{ b.lagrum }})</small>{% endif %}</li>{% endfor %}</ul>
-{% endif %}
-{% if granskning.res.fragor %}<p><strong>AI-stödet frågar också:</strong></p><ul class="lista">{% for f in granskning.res.fragor %}<li>{{ f.fraga }}</li>{% endfor %}</ul>{% endif %}
-</section>
-{% endif %}
 
-<section class="kort" id="fastsla">
-<h2>Fastställ planen</h2>
-{% if not granskning %}
-<p>Innan planen fastställs granskar AI-stödet den mot lagarna.</p>
-<form hx-post="/api/ihp/granska" hx-disabled-elt="find button"><button type="submit"{% if jobb and jobb.status == "KOR" %} disabled{% endif %}>Granska med AI-stödet</button></form>
-{% else %}
-<form hx-post="/api/ihp/fastsla" hx-disabled-elt="find button" data-kraver-inmatning
-      hx-confirm="Fastställa planen? Den styr sedan bevarandetiderna i diariet.">
-    {% if not granskning.res.foljer_lagen %}
-    <label><input type="checkbox" name="acceptera" value="1" required> Jag har läst AI-stödets synpunkter och vill fastställa planen ändå.</label>
-    {% endif %}
-    <button type="submit">Fastställ planen</button>
-</form>
-{% endif %}
-</section>
+
+
 
 <form id="ihp-form" hx-post="/api/ihp/utkast" hx-disabled-elt="find button" data-spara-vid-andring>
 <section class="kort">
@@ -134,12 +106,46 @@
     <textarea id="r-{{ k }}" name="r_{{ k }}" rows="3" maxlength="3000">{{ plan.rutiner[k] }}</textarea></div>
 {% endfor %}
 <p class="knapprad"><button type="submit">Spara utkastet</button> <span class="sparlage" role="status" aria-live="polite"></span></p>
-<p><small>Sparar du ändringar, granskar AI-stödet planen igen innan den kan fastställas.</small></p>
+<p><small>När du sparar granskar AI-stödet planen mot lagarna. Resultatet visas under Nästa steg, direkt nedanför.</small></p>
 </section>
 </form>
 
+<section class="kort" id="fastsla">
+<h2>Nästa steg: granska och fastställ</h2>
+{# Stegen i ordning, direkt efter Spara utkastet: AI-stödet granskar, sedan fastställer registratorn. #}
+{% if jobb and jobb.status == "KOR" and jobb.typ == "GRANSKA" %}
+{% with lage = {"kod": "arbetar", "text": "AI-stödet granskar planen mot lagarna. Det kan ta några minuter. Resultatet visas här."}, hid = "ihp", liten = False, url = "/installningar/ihp/ai/" ~ jobb.id, form = "ihp-form" %}{% include "_ai_lage.html" %}{% endwith %}
+{% elif granskning %}
+<div id="granskning">
+{% if granskning.res.foljer_lagen %}
+<p><span class="badge badge-ok">Inga brister</span> AI-stödet granskade planen och hittade inget som strider mot lagarna. Du kan fastställa den.</p>
+{% else %}
+<p><span class="badge badge-varning">{{ granskning.res.brister | length }} {{ "synpunkt" if granskning.res.brister | length == 1 else "synpunkter" }}</span> AI-stödet granskade planen. AI-stödet kan ha fel, eller så står det som saknas i ett annat dokument. Du får fastställa planen ändå.</p>
+<ul class="lista">{% for b in granskning.res.brister %}<li><strong>{{ b.avsnitt }}:</strong> {{ b.problem }}{% if b.lagrum %} <small>({{ b.lagrum }})</small>{% endif %}</li>{% endfor %}</ul>
+{% endif %}
+{% if granskning.res.fragor %}<p><strong>AI-stödet frågar också:</strong></p><ul class="lista">{% for f in granskning.res.fragor %}<li>{{ f.fraga }}</li>{% endfor %}</ul>{% endif %}
+</div>
+<form hx-post="/api/ihp/fastsla" hx-disabled-elt="find button" data-kraver-inmatning
+      hx-confirm="Fastställa planen? Den styr sedan bevarandetiderna i diariet.">
+    {% if not granskning.res.foljer_lagen %}
+    <label><input type="checkbox" name="acceptera" value="1" required> Jag har läst AI-stödets synpunkter och vill fastställa planen ändå.</label>
+    {% endif %}
+    <button type="submit">Fastställ planen</button>
+</form>
+{% else %}
+{% if jobb and jobb.status == "FEL" and jobb.typ == "GRANSKA" %}<p class="notis varning" role="status">AI-stödet kunde inte granska planen: {{ jobb.fel }} Försök igen.</p>{% endif %}
+<p>Innan planen fastställs granskar AI-stödet den mot lagarna. Det sker av sig självt när du sparar utkastet. Du kan också starta det här.</p>
+<form hx-post="/api/ihp/granska" hx-disabled-elt="find button"><button type="submit"{% if jobb and jobb.status == "KOR" %} disabled{% endif %}>Granska med AI-stödet</button></form>
+{% endif %}
+</section>
+
+
 <section class="kort" id="ai-andra">
 <h2>Be AI-stödet ändra planen</h2>
+{% if jobb and jobb.status == "KOR" and jobb.typ == "ANDRA" %}
+{% with lage = {"kod": "arbetar", "text": "AI-stödet ändrar planen enligt din instruktion. Förslaget visas överst när det är klart."}, hid = "ihp-andra", liten = False, url = "/installningar/ihp/ai/" ~ jobb.id, form = "ihp-form" %}{% include "_ai_lage.html" %}{% endwith %}
+{% endif %}
+{% if jobb and jobb.status == "FEL" and jobb.typ == "ANDRA" %}<p class="notis varning" role="status">AI-stödet kunde inte ändra planen: {{ jobb.fel }} Försök igen.</p>{% endif %}
 <form hx-post="/api/ihp/andra" hx-disabled-elt="find button" data-kraver-inmatning>
     <div class="form-row"><label for="ai-instruktion">Vad ska ändras?</label>
         <textarea id="ai-instruktion" name="instruktion" rows="3" maxlength="2000" required placeholder="Till exempel: vi har ingen förskola, ta bort den ur handlingstyperna, och lägg till att lönesystemet heter Visma."></textarea></div>
@@ -153,4 +159,16 @@
 <p>Utkastet ersätts med mallen. Den gällande planen ändras inte.</p>
 <form hx-post="/api/ihp/mall" hx-disabled-elt="find button" hx-confirm="Ersätta utkastet med mallen?"><button type="submit" class="fara">Börja om från mallen</button></form>
 </details>
+
+{# Nästa steg följer med längst ned när kortet inte syns (samma som på Begäran). #}
+<div class="nasta-bar" id="nasta-bar" data-kort="fastsla" hidden>
+    <div class="nasta-bar-inre">
+        <p><strong>Nästa steg:</strong>
+        {% if forslag %}Godkänn eller avslå AI-stödets förslag på ändringar.
+        {% elif jobb and jobb.status == "KOR" %}AI-stödet {{ "granskar planen" if jobb.typ == "GRANSKA" else "ändrar planen" }}. Vänta tills det är klart.
+        {% elif granskning %}{{ "AI-stödet hittade inga brister." if granskning.res.foljer_lagen else "Läs AI-stödets synpunkter." }} Fastställ planen.
+        {% else %}Spara utkastet. Sedan granskar AI-stödet planen.{% endif %}</p>
+        <a class="knapp{{ '' if not (jobb and jobb.status == 'KOR') else ' sekundar' }}" href="{{ '#ai-forslag' if forslag else '#fastsla' }}">{{ "Till förslaget" if forslag else ("Till granskningen" if (jobb and jobb.status == "KOR") or not granskning else "Till Fastställ") }}</a>
+    </div>
+</div>
 {% endblock %}
