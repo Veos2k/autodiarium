@@ -562,6 +562,11 @@ def gallra(conn, handling_ids, beslut_id, store=None, aktor=("SYSTEM", None)):
         "beslut": dict(b) if b else {},
         "aktor": list(aktor)
     }
+    _skriv_journal(conn, journal, post)
+
+
+def _skriv_journal(conn, journal, post):
+    """En rad i gallringsjournalen utanför databasen (görs om efter en återläsning av en säkerhetskopia)."""
     try:
         os.makedirs(os.path.dirname(journal), exist_ok=True)
         fd = os.open(journal, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
@@ -2322,3 +2327,62 @@ def arende_andra(conn, arende_id, rubrik=None, process_kod=None, aktor=("SYSTEM"
              fore=json.dumps({k: a[k] for k in nya}, ensure_ascii=False), efter=json.dumps(nya, ensure_ascii=False),
              kanal="arende_andra", aktor_id=aktor[1])
     return nya
+
+
+# ============================================================
+# Makulera en felregistrering (beslut av användaren 2026-09-28)
+# ============================================================
+
+MAKULERA_SKAL = {
+    "DUBBEL": "Samma handling är registrerad två gånger",
+    "FEL_FIL": "Fel fil registrerades",
+    "INTE_HANDLING": "Det är inte en handling hos skolan",
+}
+
+
+def makulera(conn, handling_id, skal, text, ersatt_av=None, store=None, aktor=("ANVANDARE", None)):
+    """Makulera en registrering som blev fel. Numret står kvar i diariet, märkt makulerad, med skälet.
+    Filen och personuppgifterna tas bort som vid gallring (_verkstall_gallring), och händelsen skrivs i
+    gallringsjournalen så att den görs om efter en återläsning. En allmän handling som hör till skolan
+    makuleras aldrig: den bevaras, och gallras bara enligt informationshanteringsplanen."""
+    h = conn.execute("SELECT id, gallrad_at FROM handling WHERE id = ?", (handling_id,)).fetchone()
+    if not h:
+        raise LookupError("handling")
+    if h["gallrad_at"]:
+        raise ValueError("Handlingen är redan makulerad eller gallrad.")
+    if skal not in MAKULERA_SKAL:
+        raise ValueError("Välj varför registreringen ska makuleras.")
+    text = " ".join((text or "").split())
+    if len(text) < 10:
+        raise ValueError("Skriv kort vad som blev fel (minst 10 tecken).")
+    if conn.execute("SELECT 1 FROM begaran WHERE kalla_handling_id = ?", (handling_id,)).fetchone():
+        raise ValueError("Handlingen är själva begäran i ett ärende. Den går inte att makulera.")
+    if conn.execute("SELECT 1 FROM begaran_handling bh JOIN begaran b ON b.id = bh.begaran_id "
+                    "WHERE bh.handling_id = ? AND b.status != 'NY'", (handling_id,)).fetchone():
+        raise ValueError("Handlingen har prövats i en begäran. Den går inte att makulera.")
+    if skal == "DUBBEL":
+        try:
+            ersatt_av = int(ersatt_av)
+        except (TypeError, ValueError):
+            raise ValueError("Skriv numret på handlingen som ska stå kvar.")
+        e = conn.execute("SELECT gallrad_at FROM handling WHERE id = ?", (ersatt_av,)).fetchone()
+        if ersatt_av == handling_id or not e or e["gallrad_at"]:
+            raise ValueError("Handlingen som ska stå kvar finns inte, eller är samma handling.")
+    else:
+        ersatt_av = None
+    orsak = {"skal": skal, "skal_text": MAKULERA_SKAL[skal], "text": text, "ersatt_av": ersatt_av}
+    with conn:
+        # Ta bort den ur en öppen begäran och ur AI-stödets köer först.
+        conn.execute("DELETE FROM begaran_handling WHERE handling_id = ?", (handling_id,))
+        conn.execute("DELETE FROM arende_forslag WHERE handling_id = ?", (handling_id,))
+    _verkstall_gallring(conn, [handling_id], "makulering: " + MAKULERA_SKAL[skal] + ": " + text, aktor, store)
+    nu = stockholm_now().isoformat()
+    with conn:
+        conn.execute("UPDATE handling SET makulerad_at = ?, makulerad_orsak = ? WHERE id = ?",
+                     (nu, json.dumps(orsak, ensure_ascii=False), handling_id))
+        logg(conn, aktor[0], "UPDATE", "handling", handling_id, efter=json.dumps({"makulerad": orsak}, ensure_ascii=False),
+             orsak="Makulerad felregistrering", kanal="makulering", aktor_id=aktor[1])
+    _skriv_journal(conn, gallringsjournal_sokvag(), {
+        "ts": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "handling_ids": [handling_id],
+        "beslut_id": None, "makulering": orsak, "aktor": list(aktor)})
+    return orsak

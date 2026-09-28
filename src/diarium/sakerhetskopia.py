@@ -464,8 +464,14 @@ def aterlas(kalla, db_mal, store_mal, skriv_over=False, journal=None):
                     if not ids:
                         continue
                     service._verkstall_gallring(conn, ids,
-                        f"gallring igen efter återläsning (journal {ts}, beslut {entry.get('beslut_id')})",
+                        f"{'makulering' if entry.get('makulering') else 'gallring'} igen efter återläsning "
+                        f"(journal {ts}, beslut {entry.get('beslut_id')})",
                         ("SYSTEM", None), Store(store_mal))
+                    if entry.get("makulering"):
+                        with conn:
+                            for hid in ids:
+                                conn.execute("UPDATE handling SET makulerad_at = ?, makulerad_orsak = ? WHERE id = ?",
+                                             (ts, json.dumps(entry["makulering"], ensure_ascii=False), hid))
                     gallrat_igen.extend(ids)
         finally:
             conn.close()

@@ -354,6 +354,7 @@ KLART_API = [
     ("POST", r"/api/begaran/\d+/ny-lank", "Klart. En ny länk är skapad. Den gamla fungerar inte längre."),
     ("POST", r"/api/begaran/\d+/aterkalla", "Klart. Länken är stängd."),
     ("POST", r"/api/arenden/\d+/uppgifter", "Klart. Ärendets uppgifter är sparade."),
+    ("POST", r"/api/handlingar/\d+/makulera", "Klart. Registreringen är makulerad. Numret står kvar i diariet med skälet."),
     ("POST", r"/api/arenden/\d+/avsluta", "Klart. Ärendet är avslutat."),
     ("POST", r"/api/arenden/\d+/oppna", "Klart. Ärendet är öppnat igen."),
     ("POST", r"/api/begaran/\d+/inga-handlingar", "Klart. Begäran är avslutad: det fanns inga handlingar."),

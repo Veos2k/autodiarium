@@ -570,7 +570,7 @@ def register_ui_routes(app):
                 SELECT h.id, h.inkom_at, h.upprattad_at, h.beskrivning, h.avsandare, h.sekretess_lagrum, h.process_kod,
                        (SELECT f.ursprungsnamn FROM fil f WHERE f.handling_id = h.id ORDER BY f.id LIMIT 1) AS filnamn
                 FROM handling h
-                WHERE h.granskad_av IS NULL AND h.allman_status IS NOT 'EJ_ALLMAN'
+                WHERE h.granskad_av IS NULL AND h.allman_status IS NOT 'EJ_ALLMAN' AND h.gallrad_at IS NULL
                 ORDER BY h.inkom_at DESC
             """).fetchall()
             rattelser = conn.execute("""
@@ -1474,6 +1474,10 @@ def register_ui_routes(app):
             except (TypeError, ValueError):
                 handling["datum_lokal"] = ""
             handling["lagrum_lista"] = json.loads(handling["sekretess_lagrum"] or "[]")
+            try:
+                handling["makulering"] = json.loads(handling.get("makulerad_orsak") or "null")
+            except ValueError:
+                handling["makulering"] = None
             handling["dolda"] = json.loads(handling["sekretess_falt"] or "[]")
             if not handling["granskad_av"]:
                 from .chatt import ai_klassning
@@ -1500,6 +1504,7 @@ def register_ui_routes(app):
             
             aktiv = _aktiv_fran_referer(request)
             from .guide import ai_lage
+            from .service import MAKULERA_SKAL
             html = render_template("handling.html", {
                 "active": aktiv,
                 "user": user,
@@ -1508,6 +1513,7 @@ def register_ui_routes(app):
                 "skapa_lista": (lambda s: s if re.fullmatch(r"\d+(,\d+)*", s) else "")(request.query_params.get("skapa", "")),
                 # "Klart" visas bara i stunden (när sidan väntade på förslagen). Sedan säger märket samma sak.
                 "ai_lage": (lambda l: l if l and l["kod"] != "klar" else None)(ai_lage(conn, handling)),
+                "makulera_skal": MAKULERA_SKAL,
                 "arende": arende,
                 "tags": [dict(r) for r in tags],
                 "files": [dict(r) for r in files],

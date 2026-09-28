@@ -22,8 +22,8 @@
 {% endif %}
 {% if nya %}
 {% set nya_ids = nya | map(attribute="id") | join(",") %}
-{% set ogranskade = nya | rejectattr("granskad_av") | list %}
-{% set forsta_ogranskad = (nya | map(attribute="granskad_av") | list).index(None) if ogranskade else -1 %}
+{% set ogranskade = nya | rejectattr("granskad_av") | rejectattr("gallrad_at") | list %}
+{% set forsta_ogranskad = nya.index(ogranskade[0]) if ogranskade else -1 %}
 <p>{{ nya|length }} {{ "ny handling" if nya|length == 1 else "nya handlingar" }}.
 {% if ogranskade %}Granska {{ "den" if nya|length == 1 else "dem en i taget" }}: kontrollera AI-stödets förslag och godkänn. Du kommer tillbaka hit efteråt.
 {% else %}Alla är granskade och godkända. Lägg dem nu i ett ärende nedan.{% endif %}
@@ -41,7 +41,7 @@ Bocka ur det som inte ska till samma ärende.</p>
             {% elif h.text == "LASES" %}<span class="bricka info">AI-stödet läser texten</span><br><small>Bilden eller den skannade sidan blir sökbar om en stund. Texten kan innehålla fel.</small>
             {% else %}<span class="bricka varning">Inte sökbar</span><br><small>Filen är sparad, men diariet kan inte läsa texten. Skriv en tydlig beskrivning när du granskar.</small>{% endif %}</td>
         <td>{% if h.arende_nr %}<a href="/arenden/{{ h.arende_id }}">{{ h.arende_nr }}</a>{% else %}–{% endif %}</td>
-        <td class="knapprad">{% if h.granskad_av %}<span class="badge badge-ok">Granskad och godkänd</span> <a href="/handlingar/{{ h.id }}?skapa={{ nya_ids }}">Visa</a>{% else %}<a class="knapp{{ '' if loop.index0 == forsta_ogranskad else ' sekundar' }}" href="/handlingar/{{ h.id }}?skapa={{ nya_ids }}">Granska</a>{% if h.riktning != "UPPRATTAD" %} <a href="/handlingar/{{ h.id }}?skapa={{ nya_ids }}#starta-begaran">Det är en begäran</a>{% endif %}{% endif %}</td>
+        <td class="knapprad">{% if h.gallrad_at %}<span class="badge badge-varning">Makulerad</span> <a href="/handlingar/{{ h.id }}">Visa</a>{% elif h.granskad_av %}<span class="badge badge-ok">Granskad och godkänd</span> <a href="/handlingar/{{ h.id }}?skapa={{ nya_ids }}">Visa</a>{% else %}<a class="knapp{{ '' if loop.index0 == forsta_ogranskad else ' sekundar' }}" href="/handlingar/{{ h.id }}?skapa={{ nya_ids }}">Granska</a>{% if h.riktning != "UPPRATTAD" %} <a href="/handlingar/{{ h.id }}?skapa={{ nya_ids }}#starta-begaran">Det är en begäran</a>{% endif %}{% endif %}</td>
     </tr>
     {% endfor %}
     </tbody>

@@ -378,6 +378,11 @@ def _nya_kolumner(conn):
         conn.execute("ALTER TABLE anvandare ADD COLUMN tema TEXT")  # sparat tema eller NULL (standard)
     if anv_cols and "datumformat" not in anv_cols:
         conn.execute("ALTER TABLE anvandare ADD COLUMN datumformat TEXT")  # AUTO, ISO, EU_PUNKT, EU_SNED, US
+    # makulerad felregistrering (2026-09-28)
+    h_cols = [r[1] for r in conn.execute("PRAGMA table_info(handling)")]
+    if h_cols and "makulerad_at" not in h_cols:
+        conn.execute("ALTER TABLE handling ADD COLUMN makulerad_at TEXT")
+        conn.execute("ALTER TABLE handling ADD COLUMN makulerad_orsak TEXT")
     # nya kolumner för maskning
     mask_cols = [r[1] for r in conn.execute("PRAGMA table_info(maskning)")]
     if mask_cols and "skapad_av" not in mask_cols:

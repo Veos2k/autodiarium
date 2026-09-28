@@ -51,3 +51,11 @@ def test_samma_horn_for_knappar_och_falt():
     assert "--radie-kontroll" in css
     sista = css[css.rindex("--radie-kontroll: "):]
     assert "button, .knapp, input" in sista and "border: 1px solid var(--primary)" in sista
+
+
+
+def test_gra_knapp_forblir_gra_efter_ett_anrop():
+    """htmx tar bort disabled från alla knappar efter ett anrop. Knappar som var grå från början ska förbli grå
+    (fel hittat 2026-09-28: Lägg i ärendet blev klickbar medan AI-stödet arbetade)."""
+    js = open(os.path.join(os.path.dirname(__file__), "..", "src", "diarium", "static", "app.js"), encoding="utf-8").read()
+    assert "b.dataset.last = '1'" in js and "htmx:afterRequest', () => setTimeout(lasKnappar" in js

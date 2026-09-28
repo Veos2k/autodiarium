@@ -603,7 +603,7 @@ async def idag(request: Request):
         ogranskade = conn.execute("""
             SELECT h.id, h.inkom_at, h.beskrivning, h.avsandare
             FROM handling h
-            WHERE h.granskad_av IS NULL AND h.allman_status != 'EJ_ALLMAN'
+            WHERE h.granskad_av IS NULL AND h.allman_status != 'EJ_ALLMAN' AND h.gallrad_at IS NULL
             ORDER BY h.inkom_at DESC
         """).fetchall()
 
@@ -735,7 +735,14 @@ async def skapa_filer(request: Request):
             elif dubl not in fanns:
                 fanns.append(dubl)
         q = "nya=" + ",".join(map(str, nya)) + ("&fanns=" + ",".join(map(str, fanns)) if fanns else "")
-        return JSONResponse({"nya": nya, "fanns": fanns}, headers={"HX-Redirect": f"/skapa?{q}#steg2"})
+        # Kvittot säger vad som hände (fel hittat 2026-09-28: "Klart" fast filen redan fanns och inget registrerades).
+        if nya and not fanns:
+            svar = f"Klart. {len(nya)} {'fil är registrerad' if len(nya) == 1 else 'filer är registrerade'} som {'ny handling' if len(nya) == 1 else 'nya handlingar'}."
+        elif nya:
+            svar = f"{len(nya)} {'fil är registrerad' if len(nya) == 1 else 'filer är registrerade'}. {len(fanns)} fanns redan och registrerades inte igen."
+        else:
+            svar = None  # sidan säger själv att filen redan fanns
+        return JSONResponse({"nya": nya, "fanns": fanns}, headers=kvitto(svar, **{"HX-Redirect": f"/skapa?{q}#steg2"}))
     finally:
         conn.close()
 
@@ -979,6 +986,28 @@ async def arende_ny(request: Request):
         nr = conn.execute("SELECT arende_nr FROM arende WHERE id = ?", (aid,)).fetchone()[0]
         # Till ärendet, där rubriken och processen går att kontrollera och ändra direkt.
         return JSONResponse({"id": aid, "arende_nr": nr}, headers={"HX-Redirect": f"/arenden/{aid}?klart=ny-arende#uppgifter"})
+    finally:
+        conn.close()
+
+
+@app.post("/api/handlingar/{id}/makulera")
+async def handling_makulera(request: Request, id: int):
+    """Makulera en felregistrering (registratorn). Numret står kvar i diariet, märkt makulerad, med skälet."""
+    from .service import makulera
+    user = require_role(request, "ADMIN")
+    form = await request.form()
+    conn = get_db()
+    try:
+        try:
+            makulera(conn, id, str(form.get("skal", "")), str(form.get("text", "")), form.get("ersatt_av"),
+                     store=get_store(), aktor=("ANVANDARE", str(user["id"])))
+        except LookupError:
+            raise HTTPException(404, "Handlingen finns inte.")
+        except ValueError as e:
+            falt = "ersatt_av" if "numret" in str(e) or "stå kvar" in str(e) else ("text" if "tecken" in str(e) else "skal")
+            raise HTTPException(400, str(e), headers={"X-Fel-Falt": falt})
+        return Response(content=json.dumps({"ok": True}), media_type="application/json",
+                        headers={"HX-Redirect": f"/handlingar/{id}"})
     finally:
         conn.close()
 

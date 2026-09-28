@@ -641,7 +641,7 @@ document.addEventListener('change', e => {
     const valda = [...document.querySelectorAll('#nya-handlingar input[name=handling_ids]:checked')];
     const knapp = document.getElementById('ordna-knapp'), vanta = document.getElementById('ordna-vanta');
     const klar = valda.length > 0 && valda.every(v => v.dataset.granskad === '1');
-    if (knapp) knapp.disabled = !klar;
+    slappKnapp(knapp, !klar);
     if (vanta) vanta.hidden = klar;
 });
 
@@ -889,7 +889,7 @@ document.addEventListener("change", function (e) {
     const lage = (form, andrat) => {
         const knapp = form.querySelector('button[type=submit]');
         const rad = form.querySelector('.sparlage');
-        if (knapp) knapp.disabled = !andrat;
+        slappKnapp(knapp, !andrat);
         if (rad) rad.textContent = andrat ? 'Inte sparat än.' : 'Allt är sparat. Ändra något för att spara igen.';
     };
     document.querySelectorAll('form[data-spara-vid-andring]').forEach(form => {
@@ -903,3 +903,13 @@ document.addEventListener("change", function (e) {
 
 // Ett val som visar listan direkt (till exempel Status bland ärendena på Sök).
 document.addEventListener('change', e => { if (e.target.matches && e.target.matches('[data-skicka-direkt]')) e.target.form.requestSubmit(); });
+
+
+// En knapp som ska vara grå förblir grå (fel hittat av användaren 2026-09-28: Lägg i ärendet blev klickbar medan
+// AI-stödet arbetade). htmx gör knappar grå under ett anrop och tar sedan bort disabled från dem, också från knappar
+// som var grå från början. data-last betyder: grå tills sidans skript själv släpper den.
+document.querySelectorAll('button[disabled]').forEach(b => { b.dataset.last = '1'; });
+const lasKnappar = () => document.querySelectorAll('button[data-last]').forEach(b => { b.disabled = true; });
+document.body.addEventListener('htmx:afterRequest', () => setTimeout(lasKnappar, 0));
+document.body.addEventListener('htmx:afterSettle', () => setTimeout(lasKnappar, 0));
+function slappKnapp(b, las) { if (!b) return; b.disabled = las; if (las) b.dataset.last = '1'; else delete b.dataset.last; }

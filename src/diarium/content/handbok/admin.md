@@ -26,6 +26,8 @@ Massgranskning är tillåten för enkla handlingar, till exempel fakturor och ka
 ![En handling med AI:ns förslag: beskrivning, sekretess med länk till lagrummet, taggar, där varje uppgift kan ändras direkt i tabellen](/static/hjalp/admin_handling.png)
 AI-stödet läser varje ny handling av sig självt: filer, e-post och tjänsteanteckningar. Medan det läser står det **AI-stödet läser handlingen** överst, och fälten fylls i när det är klart (oftast inom en minut). Det du själv har fyllt i, till exempel riktning, datum och rubriken på en tjänsteanteckning, ändrar AI-stödet aldrig. Står det **AI-stödet är inte igång**, fyller du i uppgifterna själv.
 
+**Blev registreringen fel?** Om samma handling har registrerats två gånger, om fel fil registrerades, eller om det inte är en handling hos skolan (till exempel ett privat meddelande), öppnar du **Makulera felregistrering** längst ned på handlingens sida. Välj skäl och skriv vad som blev fel. Numret står kvar i diariet, märkt makulerad, med skälet. Filen och personuppgifterna tas bort, och det går inte att ångra. En allmän handling som hör till skolan tar du aldrig bort: den bevaras och gallras bara enligt informationshanteringsplanen. En handling som är själva begäran, eller som har prövats i en begäran, går inte att makulera.
+
 Kontrollera:
 - **Beskrivningen** följer mönstret i beskrivningsmallarna och avslöjar ingen sekretessbelagd uppgift.
 - **Allmän eller inte:** utkast, privata meddelanden och handlingar från före 2027 är inte allmänna.

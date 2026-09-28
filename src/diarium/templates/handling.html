@@ -12,8 +12,20 @@
 {% if dubbletter %}
 <p class="notis" role="status">Samma fil finns också i {% for d in dubbletter %}<a href="/handlingar/{{ d }}">handling {{ d }}</a>{{ ", " if not loop.last }}{% endfor %}. Kontrollera om handlingen har registrerats två gånger. Om det är samma försändelse: koppla dem till samma ärende eller skriv det i beskrivningen.</p>
 {% endif %}
+{% if handling.makulerad_at %}
+<div class="notis varning" role="status" id="makulerad">
+    <p><strong>Registreringen är makulerad</strong> {{ handling.makulerad_at | datum }}: {{ handling.makulering.skal_text if handling.makulering else "felregistrering" }}.
+    {% if handling.makulering and handling.makulering.text %}{{ handling.makulering.text }}{% endif %}
+    {% if handling.makulering and handling.makulering.ersatt_av %}Handlingen finns i stället som <a href="/handlingar/{{ handling.makulering.ersatt_av }}">handling {{ handling.makulering.ersatt_av }}</a>.{% endif %}</p>
+    <p><small>Numret står kvar i diariet med skälet. Filen och personuppgifterna är borttagna.</small></p>
+</div>
+{% elif handling.gallrad_at %}
+<div class="notis" role="status"><p><strong>Handlingen är gallrad</strong> {{ handling.gallrad_at | datum }}, enligt informationshanteringsplanen. Filen och personuppgifterna är borttagna.</p></div>
+{% endif %}
 <section class="kort {{ 'granskad' if handling.granskad_av else 'forslag' }}">
-{% if handling.granskad_av %}
+{% if handling.gallrad_at %}
+{# Makulerad eller gallrad: inget att granska eller ändra. #}
+{% elif handling.granskad_av %}
 <p><span class="badge badge-ok">Granskad och godkänd</span> av {{ handling.granskad_av }} {{ handling.granskad_at | datum }}. {% if user.roll == "ADMIN" %}Du kan fortfarande ändra uppgifterna. Varje ändring loggas med gammalt och nytt värde.{% endif %}</p>
 {% else %}
 {% with lage = ai_lage, hid = handling.id, liten = False %}{% include "_ai_lage.html" %}{% endwith %}
@@ -138,6 +150,9 @@
 
 <h3>Filer</h3>
 <ul>
+{% if handling.gallrad_at %}
+    <li>Filen är borttagen ({{ "makulerad" if handling.makulerad_at else "gallrad" }}).</li>
+{% else %}
 {% for file in files %}
     {% if file.roll == "OCR" %}
     <li><a href="/filer/{{ file.id }}" target="_blank" rel="noopener">Text som AI-stödet har läst ur bilden</a> <small>(maskinläst, kan innehålla fel. Filen ovan är originalet.)</small></li>
@@ -147,6 +162,7 @@
 {% else %}
     <li>Inga filer.</li>
 {% endfor %}
+{% endif %}
 </ul>
 
 {% if rattelser %}
@@ -174,5 +190,33 @@
     <thead><tr><th scope="col">När</th><th scope="col">Vem</th><th scope="col">Fält</th><th scope="col">Före</th><th scope="col">Efter</th></tr></thead>
     <tbody>{% for a in andringar %}<tr><td class="nowrap">{{ a.ts | datum }}</td><td>{{ a.vem }}</td><td>{{ a.falt }}</td><td>{{ a.fore }}</td><td>{{ a.efter }}</td></tr>{% endfor %}</tbody>
 </table>
+{% endif %}
+
+{% if user.roll == "ADMIN" and not handling.gallrad_at %}
+{# Makulera en felregistrering (beslut av användaren 2026-09-28). Bara för fel i registreringen: en allmän handling
+   som hör till skolan bevaras och gallras bara enligt informationshanteringsplanen. #}
+<details class="kort makulera" id="makulera">
+<summary>Makulera felregistrering</summary>
+<p>Använd det här bara om registreringen blev fel: samma handling två gånger, fel fil, eller något som inte är en handling hos skolan (till exempel ett privat meddelande). En allmän handling som hör till skolan får inte tas bort. Den bevaras och gallras bara enligt informationshanteringsplanen.</p>
+<p>Numret står kvar i diariet, märkt makulerad, med skälet. Filen och personuppgifterna tas bort. Det går inte att ångra.</p>
+<form hx-post="/api/handlingar/{{ handling.id }}/makulera" hx-disabled-elt="find button" data-kraver-inmatning
+      hx-confirm="Makulera registreringen av handling {{ handling.id }}? Filen tas bort, och det går inte att ångra.">
+    <fieldset>
+        <legend>Varför blev registreringen fel?</legend>
+        {% for kod, text in makulera_skal.items() %}
+        <label><input type="radio" name="skal" value="{{ kod }}" required> {{ text }}</label>
+        {% endfor %}
+    </fieldset>
+    <div class="form-row">
+        <label for="mak-ersatt">Om samma handling finns två gånger: numret på den som ska stå kvar</label>
+        <input type="number" id="mak-ersatt" name="ersatt_av" min="1" inputmode="numeric" placeholder="Till exempel {{ handling.id - 1 if handling.id > 1 else 2 }}">
+    </div>
+    <div class="form-row">
+        <label for="mak-text">Vad blev fel?</label>
+        <textarea id="mak-text" name="text" rows="2" maxlength="500" required minlength="10" placeholder="Till exempel: filen registrerades två gånger, en gång per e-post och en gång i Skapa."></textarea>
+    </div>
+    <button type="submit" class="fara">Makulera registreringen</button>
+</form>
+</details>
 {% endif %}
 {% endblock %}
