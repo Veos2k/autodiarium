@@ -39,22 +39,13 @@
 {% if visa == "arenden" %}
 {% macro ath(kol, text) %}<th scope="col"{% if a_sort == kol %} aria-sort="{{ 'ascending' if a_ordning == 'stigande' else 'descending' }}"{% endif %}><a class="sortera" href="{{ asortlank(kol) }}">{{ text }}{% if a_sort == kol %} <span aria-hidden="true">{{ "▲" if a_ordning == "stigande" else "▼" }}</span>{% endif %}</a></th>{% endmacro %}
 <div id="resultat">
-    <div class="resultathuvud"><h2>{% if q or a_status or a_typ or p.process %}{{ arenden_lista | length }} {{ "ärende" if arenden_lista | length == 1 else "ärenden" }}{% else %}Alla ärenden ({{ arenden_lista | length }}){% endif %}</h2></div>
+    <div class="resultathuvud"><h2>{% if q or a_status or a_typ or p.process %}{{ arenden_antal }} {{ "ärende" if arenden_antal == 1 else "ärenden" }}{% else %}Alla ärenden ({{ arenden_antal }}){% endif %}</h2></div>
     {% if arenden_lista %}
     <div class="tabellram"><table class="traffar arenden">
         <caption class="visually-hidden">Ärenden. Klicka på en kolumnrubrik för att sortera.</caption>
         <thead><tr>{{ ath("nr", "Nr") }}{{ ath("rubrik", "Rubrik") }}{{ ath("process", "Process") }}{{ ath("oppnad", "Öppnat") }}{{ ath("antal", "Handlingar") }}{{ ath("status", "Status") }}</tr></thead>
         <tbody>
-        {% for a in arenden_lista %}
-        <tr>
-            <td class="nowrap nrcell"><a href="/arenden/{{ a.id }}">{{ a.arende_nr }}</a></td>
-            <td class="beskrcell"><a href="/arenden/{{ a.id }}">{{ a.rubrik }}</a>{% if a.typ != "ARENDE" %} <span class="badge badge-info">{{ koder.get(a.typ, a.typ) }}</span>{% endif %}</td>
-            <td class="nowrap processcell" data-etikett="Process">{% if a.process_kod %}<span title="{{ processnamn.get(a.process_kod, '') }}">{{ a.process_kod }}</span>{% else %}–{% endif %}</td>
-            <td class="datumcell">{{ (a.oppnad_at | datum).split(" ")[0] }}</td>
-            <td class="sekrcell">{{ a.antal }}</td>
-            <td class="statuscell">{% if a.status == "OPPEN" %}<span class="badge badge-info">Öppet</span>{% else %}<span class="badge">Avslutat</span>{% if a.avslutad_at %}<br><small>{{ (a.avslutad_at | datum).split(" ")[0] }}</small>{% endif %}{% endif %}</td>
-        </tr>
-        {% endfor %}
+        {% with kolumner = 6, antal_alla = arenden_antal %}{% include "_arende_rader.html" %}{% endwith %}
         </tbody>
     </table></div>
     {% else %}
@@ -76,30 +67,11 @@
             {{ th("nr", "Nr") }}{{ th("datum", "Datum") }}{{ th("beskrivning", "Beskrivning") }}{{ th("avsandare", "Avsändare / mottagare") }}{{ th("process", "Process") }}{{ th("sekretess", "Sekretess") }}{{ th("status", "Status") }}
         </tr></thead>
         <tbody>
-        {% for r in res.rader %}
-        <tr>
-            <td class="nowrap nrcell"><a href="/handlingar/{{ r.id }}" aria-label="Handling {{ r.id }}">{{ r.id }}</a>{% if r.arende_nr %}<br><small><a href="/arenden/{{ r.arende_id }}" title="{{ r.arende_rubrik }}">{{ r.arende_nr }}</a></small>{% endif %}</td>
-            {% set dt = (r.datum | datum).split(" ", 1) %}<td class="datumcell"><span class="nowrap">{{ dt[0] }}</span> <span class="nowrap">{{ dt[1] if dt | length > 1 else "" }}</span><br><small>{{ r.riktning_text }}</small></td>
-            <td class="beskrcell"><a href="/handlingar/{{ r.id }}">{{ r.beskrivning or ("Handling " ~ r.id) }}</a>{% if r.fore_2027 %} <span class="badge">före 2027</span>{% endif %}
-                {% if r.utdrag %}<p class="utdrag">{{ r.utdrag }}</p>{% endif %}
-                {# Taggarna på en rad under beskrivningen (i en egen smal kolumn blev varje rad mycket hög). #}
-                {% if r.taggar %}<p class="rad-taggar">{% for t in r.taggar[:3] %}<a class="tagg" href="{{ lank(tagg='', sida='') }}&amp;tagg={{ t.id }}" title="Visa alla med taggen {{ t.namn }}">{{ t.namn }}</a> {% endfor %}{% if r.taggar | length > 3 %}<small title="{{ r.taggar[3:] | map(attribute='namn') | join(', ') }}">+{{ r.taggar | length - 3 }}</small>{% endif %}</p>{% endif %}</td>
-            <td class="partcell" data-etikett="{{ 'Till' if r.riktning == 'UPPRATTAD' else 'Från' }}">{% if r.riktning == "UPPRATTAD" %}{{ (r.mottagare | kort_adress) or "–" }}{% else %}{{ (r.avsandare | kort_adress) or "–" }}{% endif %}{% if ("mottagare" if r.riktning == "UPPRATTAD" else "avsandare") in r.dolda %} <span class="badge badge-varning" title="Visas inte i det offentliga diariet">dold</span>{% endif %}</td>
-            <td class="nowrap processcell" data-etikett="Process">{% if r.process_kod %}<span title="{{ r.process_namn }}">{{ r.process_kod }}</span>{% else %}–{% endif %}</td>
-            <td class="sekrcell">{% for l in r.lagrum %}{% set lank = l | lagrum_lank %}{% if lank %}<a class="badge badge-varning" href="{{ lank }}" title="Läs om {{ l }} i lagwikin">{{ l }}</a>{% else %}<span class="badge badge-varning">{{ l }}</span>{% endif %} {% else %}<span class="tom">–</span>{% endfor %}</td>
-            <td class="statuscell">{% if r.granskad_av %}<span class="badge badge-ok">Granskad</span>{% else %}<span class="badge badge-varning">Att granska</span>{% endif %}<br><small>{{ r.allman_text }}</small></td>
-        </tr>
-        {% endfor %}
+        {% with kolumner = 7, antal_alla = res.antal %}{% include "_sok_rader.html" %}{% endwith %}
         </tbody>
     </table></div>
     </div>
-    {% if res.sidor > 1 %}
-    <nav class="sidnav" aria-label="Sidor">
-        {% if res.sida > 1 %}<a href="{{ lank(sida=res.sida - 1) }}">← Föregående</a>{% endif %}
-        <span>Sida {{ res.sida }} av {{ res.sidor }}</span>
-        {% if res.sida < res.sidor %}<a href="{{ lank(sida=res.sida + 1) }}">Nästa →</a>{% endif %}
-    </nav>
-    {% endif %}
+
     {% else %}
     <p>Inga handlingar matchar. Pröva färre ord, ta bort ett filter eller <a href="/sok">rensa allt</a>.</p>
     {% endif %}

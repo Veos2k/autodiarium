@@ -93,8 +93,15 @@ def _term_sql(t):
         "ulower(COALESCE(h.sekretess_lagrum, '')) LIKE ? ESCAPE '\\'",
         "ulower(COALESCE(a.arende_nr, '') || ' ' || COALESCE(a.rubrik, '')) LIKE ? ESCAPE '\\'",
         "ulower(COALESCE(h.process_kod, '') || ' ' || COALESCE(p.namn, '')) LIKE ? ESCAPE '\\'",
-        "ulower(kodtext(h.riktning) || ' ' || kodtext(h.allman_status) || ' ' || kodtext(h.kanal)) LIKE ? ESCAPE '\\'",
-        "lokal(COALESCE(h.inkom_at, h.upprattad_at)) LIKE ? ESCAPE '\\'",
+    ]
+    # Villkor som anropar Python för varje rad (kodtext, lokal tid) tar bara med när termen kan träffa dem:
+    # med 30 000 handlingar tog en sökning på två ord en halv sekund i onödan.
+    from .ui import KODER
+    if any(t in str(v).lower() for v in KODER.values()):
+        delar.append("ulower(kodtext(h.riktning) || ' ' || kodtext(h.allman_status) || ' ' || kodtext(h.kanal)) LIKE ? ESCAPE '\\'")
+    if re.search(r"\d", t):
+        delar.append("lokal(COALESCE(h.inkom_at, h.upprattad_at)) LIKE ? ESCAPE '\\'")
+    delar += [
         "EXISTS (SELECT 1 FROM handling_tagg ht JOIN tagg tg ON tg.id = ht.tagg_id "
         "WHERE ht.handling_id = h.id AND ulower(tg.namn) LIKE ? ESCAPE '\\')",
         "EXISTS (SELECT 1 FROM fil f WHERE f.handling_id = h.id AND ulower(COALESCE(f.ursprungsnamn, '')) LIKE ? ESCAPE '\\')",
@@ -231,10 +238,7 @@ ARENDE_SORT = {"nr": "a.arende_nr", "rubrik": "ulower(a.rubrik)", "oppnad": "a.o
                "antal": "antal", "process": "COALESCE(a.process_kod, '')"}
 
 
-def arende_lista(conn, q="", status="", process="", typ="", sort="nr", ordning="fallande"):
-    """Ärendena i diariet, som egna poster (beslut av användaren 2026-09-28). q: ord i ärendenumret eller rubriken,
-    eller i en handling i ärendet. Alla ord måste finnas."""
-    forbered(conn)
+def _arende_villkor(q="", status="", process="", typ=""):
     villkor, par = [], []
     for t in [x for x in (q or "").split() if x.strip()]:
         villkor.append("(ulower(a.arende_nr || ' ' || a.rubrik) LIKE ? ESCAPE '\\' OR EXISTS (SELECT 1 FROM handling h "
@@ -248,11 +252,26 @@ def arende_lista(conn, q="", status="", process="", typ="", sort="nr", ordning="
         villkor.append("a.typ LIKE 'BEGARAN%'")
     elif typ == "arende":
         villkor.append("a.typ = 'ARENDE'")
+    return (" WHERE " + " AND ".join(villkor) if villkor else ""), par
+
+
+def arende_antal(conn, q="", status="", process="", typ=""):
+    forbered(conn)
+    sql, par = _arende_villkor(q, status, process, typ)
+    return conn.execute("SELECT COUNT(*) FROM arende a" + sql, par).fetchone()[0]
+
+
+def arende_lista(conn, q="", status="", process="", typ="", sort="nr", ordning="fallande", per_sida=None, sida=1):
+    """Ärendena i diariet, som egna poster (beslut av användaren 2026-09-28). q: ord i ärendenumret eller rubriken,
+    eller i en handling i ärendet. Alla ord måste finnas. per_sida: en sida i taget (listan laddar mer när man
+    rullar ned). Utan per_sida: alla."""
+    forbered(conn)
+    sql, par = _arende_villkor(q, status, process, typ)
     kol = ARENDE_SORT.get(sort, ARENDE_SORT["nr"])
     rikt = "ASC" if ordning == "stigande" else "DESC"
+    grans = f" LIMIT {int(per_sida)} OFFSET {(max(1, int(sida)) - 1) * int(per_sida)}" if per_sida else ""
     rader = conn.execute(
         "SELECT a.id, a.arende_nr, a.rubrik, a.typ, a.status, a.process_kod, a.oppnad_at, a.avslutad_at, "
         "(SELECT COUNT(*) FROM handling h WHERE h.arende_id = a.id AND h.gallrad_at IS NULL) AS antal "
-        "FROM arende a" + (" WHERE " + " AND ".join(villkor) if villkor else "") +
-        f" ORDER BY {kol} {rikt}, a.arende_nr DESC LIMIT 500", par).fetchall()
+        "FROM arende a" + sql + f" ORDER BY {kol} {rikt}, a.arende_nr DESC" + grans, par).fetchall()
     return [dict(r) for r in rader]

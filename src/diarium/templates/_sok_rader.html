@@ -1,0 +1,24 @@
+{# Rader i söklistan. Sidan visar den första sidan; resten laddas när man rullar ned (se ui.sok_page). #}
+        {% for r in res.rader %}
+        <tr>
+            <td class="nowrap nrcell"><a href="/handlingar/{{ r.id }}" aria-label="Handling {{ r.id }}">{{ r.id }}</a>{% if r.arende_nr %}<br><small><a href="/arenden/{{ r.arende_id }}" title="{{ r.arende_rubrik }}">{{ r.arende_nr }}</a></small>{% endif %}</td>
+            {% set dt = (r.datum | datum).split(" ", 1) %}<td class="datumcell"><span class="nowrap">{{ dt[0] }}</span> <span class="nowrap">{{ dt[1] if dt | length > 1 else "" }}</span><br><small>{{ r.riktning_text }}</small></td>
+            <td class="beskrcell"><a href="/handlingar/{{ r.id }}">{{ r.beskrivning or ("Handling " ~ r.id) }}</a>{% if r.fore_2027 %} <span class="badge">före 2027</span>{% endif %}
+                {% if r.utdrag %}<p class="utdrag">{{ r.utdrag }}</p>{% endif %}
+                {# Taggarna på en rad under beskrivningen (i en egen smal kolumn blev varje rad mycket hög). #}
+                {% if r.taggar %}<p class="rad-taggar">{% for t in r.taggar[:3] %}<a class="tagg" href="{{ lank(tagg='', sida='') }}&amp;tagg={{ t.id }}" title="Visa alla med taggen {{ t.namn }}">{{ t.namn }}</a> {% endfor %}{% if r.taggar | length > 3 %}<small title="{{ r.taggar[3:] | map(attribute='namn') | join(', ') }}">+{{ r.taggar | length - 3 }}</small>{% endif %}</p>{% endif %}</td>
+            <td class="partcell" data-etikett="{{ 'Till' if r.riktning == 'UPPRATTAD' else 'Från' }}">{% if r.riktning == "UPPRATTAD" %}{{ (r.mottagare | kort_adress) or "–" }}{% else %}{{ (r.avsandare | kort_adress) or "–" }}{% endif %}{% if ("mottagare" if r.riktning == "UPPRATTAD" else "avsandare") in r.dolda %} <span class="badge badge-varning" title="Visas inte i det offentliga diariet">dold</span>{% endif %}</td>
+            <td class="nowrap processcell" data-etikett="Process">{% if r.process_kod %}<span title="{{ r.process_namn }}">{{ r.process_kod }}</span>{% else %}–{% endif %}</td>
+            <td class="sekrcell">{% for l in r.lagrum %}{% set lank = l | lagrum_lank %}{% if lank %}<a class="badge badge-varning" href="{{ lank }}" title="Läs om {{ l }} i lagwikin">{{ l }}</a>{% else %}<span class="badge badge-varning">{{ l }}</span>{% endif %} {% else %}<span class="tom">–</span>{% endfor %}</td>
+            <td class="statuscell">{% if r.granskad_av %}<span class="badge badge-ok">Granskad</span>{% else %}<span class="badge badge-varning">Att granska</span>{% endif %}<br><small>{{ r.allman_text }}</small></td>
+        </tr>
+        {% endfor %}
+{% if sida_nu < sidor %}
+{# Listan laddar nästa sida när raden syns (eller när man klickar), så att en lång lista går snabbt att öppna. #}
+<tr class="fler-rad"><td colspan="{{ kolumner }}">
+    <span class="fler-visar">Visar {{ visar }} av {{ antal_alla }}. <a href="#resultat">Till början av listan</a></span>
+    <button type="button" class="sekundar" hx-get="{{ fler_url }}" hx-target="closest tr" hx-swap="outerHTML" hx-trigger="click, revealed delay:200ms">Visa fler</button>
+</td></tr>
+{% elif sidor > 1 %}
+<tr class="fler-rad"><td colspan="{{ kolumner }}"><span class="fler-visar">Visar alla {{ antal_alla }}. <a href="#resultat">Till början av listan</a></span></td></tr>
+{% endif %}

@@ -878,3 +878,9 @@ details.lagg-till-del > summary { cursor: pointer; font-weight: 700; color: var(
 details.lagg-till-del[open] > summary { margin-bottom: .75rem; }
 details.installning#uppgifter { margin: 1rem 0; }
 table td .knapp { padding: .3rem .8rem; font-size: .9rem; }
+
+/* Lång lista: raden längst ned visar hur många som syns och hämtar fler. */
+tr.fler-rad td { text-align: center; padding: .8rem; }
+.fler-visar { color: var(--muted); margin-right: .75rem; }
+tr.fler-rad.htmx-request button, tr.fler-rad button.htmx-request { opacity: .6; }
+@media (max-width: 640px) { table.traffar tr.fler-rad { display: block; } }

@@ -619,21 +619,38 @@ def register_ui_routes(app):
             sida = max(1, int(request.query_params.get("sida", "1")))
         except ValueError:
             sida = 1
+        # En lång lista laddas en sida i taget: sidan visar de första, och nästa sida hämtas när man rullar ned
+        # (bara_rader=1 ger bara raderna). visade=N: så många rader visades, så att Tillbaka visar lika många igen.
+        from .soklista import PER_SIDA, arende_lista, arende_antal
+        qp = request.query_params
+        bara_rader = qp.get("bara_rader") == "1"
+        try:
+            visade = int(qp.get("visade", "0"))
+        except ValueError:
+            visade = 0
+        visade = min(500, visade - visade % PER_SIDA) if visade > PER_SIDA and not bara_rader else 0
         conn = get_db()
         try:
-            res = sok_lista(conn, p, sida=sida)
-            arenden = []
-            from .soklista import arende_lista
-            qp = request.query_params
             visa = "arenden" if qp.get("visa") == "arenden" else "handlingar"
+            if visa == "handlingar" or not bara_rader:
+                res = sok_lista(conn, p, sida=1, per_sida=visade) if visade and visa == "handlingar" else sok_lista(conn, p, sida=sida)
+            arenden = []
             a_status, a_typ = qp.get("status", ""), qp.get("typ", "")
             a_sort = qp.get("sort", "nr") if visa == "arenden" else "nr"
             a_ordning = qp.get("ordning", "fallande") if visa == "arenden" else "fallande"
-            arenden_lista = arende_lista(conn, p["q"], a_status, p["process"] if visa == "arenden" else "", a_typ, a_sort, a_ordning)
-            arenden_antal = len(arende_lista(conn, p["q"])) if visa != "arenden" else len(arenden_lista)
-            grupper = tagg_grupper(conn)
+            a_process = p["process"] if visa == "arenden" else ""
+            arenden_antal = arende_antal(conn, p["q"], a_status if visa == "arenden" else "", a_process, a_typ if visa == "arenden" else "")
+            arenden_lista = (arende_lista(conn, p["q"], a_status, a_process, a_typ, a_sort, a_ordning,
+                                          per_sida=visade or PER_SIDA, sida=1 if visade else sida) if visa == "arenden" else [])
+            grupper = tagg_grupper(conn) if not bara_rader else []
         finally:
             conn.close()
+        sida_nu = (visade // PER_SIDA) if visade else sida
+        antal_aktiv = arenden_antal if visa == "arenden" else res["antal"]
+        sidor = max(1, -(-antal_aktiv // PER_SIDA))
+        visar = min(sida_nu * PER_SIDA, antal_aktiv)
+        if visa == "arenden" and bara_rader:
+            res = {"rader": [], "antal": 0, "sort": "", "ordning": ""}
         for r in res["rader"]:
             r["riktning_text"] = KODER.get(r["riktning"], r["riktning"])
             r["allman_text"] = KODER.get(r["allman_status"], r["allman_status"])
@@ -661,6 +678,23 @@ def register_ui_routes(app):
         valda_nu = {(k, str(p.get(k))) for k in FILTER if p.get(k) and k != "tagg"} | {("tagg", str(t)) for t in p["tagg"]}
         snabb = [(namn, url, set(parse_qsl(urlsplit(url).query)) == valda_nu) for namn, url in snabb]
         snabb_aktiv = any(a for _, _, a in snabb)
+
+        def arende_url(**andra):
+            par = {"visa": "arenden", "q": p["q"], "status": a_status, "typ": a_typ, "process": a_process,
+                   "sort": a_sort, "ordning": a_ordning, **andra}
+            return "/sok?" + urlencode([(k, v) for k, v in par.items() if v])
+        if visa == "arenden":
+            fler_url = arende_url(sida=sida_nu + 1, bara_rader=1)
+        else:
+            fler_url = lank(sida=sida_nu + 1, bara_rader=1)
+        if bara_rader:
+            # Bara nästa sidas rader (och raden Visa fler). Adressen i webbläsaren säger hur många som visas.
+            mall = "_arende_rader.html" if visa == "arenden" else "_sok_rader.html"
+            html = render_template(mall, {"res": res, "arenden_lista": arenden_lista, "lank": lank, "user": user,
+                                          "koder": KODER, "processnamn": {k: v["namn"] for k, v in IHP.items()},
+                                          "sida_nu": sida_nu, "sidor": sidor, "visar": visar, "fler_url": fler_url,
+                                          "kolumner": 6 if visa == "arenden" else 7, "antal_alla": antal_aktiv})
+            return Response(html, media_type="text/html", headers={"HX-Replace-Url": arende_url(visade=min(500, sida_nu * PER_SIDA)) if visa == "arenden" else lank(visade=min(500, sida_nu * PER_SIDA), sida="")})
         html = render_template("sok.html", {
             "active": "sok", "user": user, "q": p["q"], "p": p, "res": res, "resultat": res["rader"],
             "arenden": arenden, "tagg_grupper": grupper, "valda_taggar": {int(t) for t in p["tagg"]},
@@ -669,6 +703,7 @@ def register_ui_routes(app):
             "csv": "/sok.csv?" + urlencode([(k, v) for k, v in bas]),
             "utdrag": "/diarieutdrag.csv?" + urlencode([(k, v) for k, v in bas]),
             "kanaler": ["INTAKE", "MEJL", "BREV", "SKANNER", "UPLOAD", "TELEFON", "BESOK", "EGEN", "DIGITAL", "USB"],
+            "sida_nu": sida_nu, "sidor": sidor, "visar": visar, "fler_url": fler_url,
             "visa": visa, "arenden_lista": arenden_lista, "arenden_antal": arenden_antal, "a_status": a_status, "a_typ": a_typ,
             "a_sort": a_sort, "a_ordning": a_ordning, "processnamn": {k: v["namn"] for k, v in IHP.items()},
             "flik_handlingar": "/sok" + ("?" + urlencode({"q": p["q"]}) if p["q"] else ""),

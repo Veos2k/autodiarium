@@ -1,0 +1,20 @@
+{# Rader i ärendelistan på Sök (fliken Ärenden). #}
+        {% for a in arenden_lista %}
+        <tr>
+            <td class="nowrap nrcell"><a href="/arenden/{{ a.id }}">{{ a.arende_nr }}</a></td>
+            <td class="beskrcell"><a href="/arenden/{{ a.id }}">{{ a.rubrik }}</a>{% if a.typ != "ARENDE" %} <span class="badge badge-info">{{ koder.get(a.typ, a.typ) }}</span>{% endif %}</td>
+            <td class="nowrap processcell" data-etikett="Process">{% if a.process_kod %}<span title="{{ processnamn.get(a.process_kod, '') }}">{{ a.process_kod }}</span>{% else %}–{% endif %}</td>
+            <td class="datumcell">{{ (a.oppnad_at | datum).split(" ")[0] }}</td>
+            <td class="sekrcell">{{ a.antal }}</td>
+            <td class="statuscell">{% if a.status == "OPPEN" %}<span class="badge badge-info">Öppet</span>{% else %}<span class="badge">Avslutat</span>{% if a.avslutad_at %}<br><small>{{ (a.avslutad_at | datum).split(" ")[0] }}</small>{% endif %}{% endif %}</td>
+        </tr>
+        {% endfor %}
+{% if sida_nu < sidor %}
+{# Listan laddar nästa sida när raden syns (eller när man klickar), så att en lång lista går snabbt att öppna. #}
+<tr class="fler-rad"><td colspan="{{ kolumner }}">
+    <span class="fler-visar">Visar {{ visar }} av {{ antal_alla }}. <a href="#resultat">Till början av listan</a></span>
+    <button type="button" class="sekundar" hx-get="{{ fler_url }}" hx-target="closest tr" hx-swap="outerHTML" hx-trigger="click, revealed delay:200ms">Visa fler</button>
+</td></tr>
+{% elif sidor > 1 %}
+<tr class="fler-rad"><td colspan="{{ kolumner }}"><span class="fler-visar">Visar alla {{ antal_alla }}. <a href="#resultat">Till början av listan</a></span></td></tr>
+{% endif %}

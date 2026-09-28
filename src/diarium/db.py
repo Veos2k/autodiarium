@@ -297,6 +297,8 @@ WHERE h.allman_status != 'EJ_ALLMAN';
 
 -- Index för listor och uppslag (diariet växer med åren)
 CREATE INDEX IF NOT EXISTS idx_handling_arende ON handling(arende_id);
+CREATE INDEX IF NOT EXISTS idx_handling_datum ON handling(julianday(COALESCE(inkom_at, upprattad_at))) WHERE gallrad_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_arende_status ON arende(status);
 CREATE INDEX IF NOT EXISTS idx_handling_ogranskad ON handling(inkom_at) WHERE granskad_av IS NULL;
 CREATE INDEX IF NOT EXISTS idx_handling_tagg_tagg ON handling_tagg(tagg_id);
 CREATE INDEX IF NOT EXISTS idx_begaran_handling_h ON begaran_handling(handling_id);
