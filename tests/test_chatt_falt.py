@@ -13,7 +13,7 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(__file__))
 from test_ui_flows import env, logga_in  # noqa: F401,E402
-from test_chatt import FalskModell, anrop, svar  # noqa: E402
+from test_chatt import FalskModell, _klicka_ja, anrop, svar  # noqa: E402
 
 from diarium import chatt, service  # noqa: E402
 from diarium.katalog import IHP  # noqa: E402
@@ -195,7 +195,9 @@ def test_chatten_lagger_till_och_tar_bort_taggar(env, monkeypatch):
     monkeypatch.setattr(chatt, "anropa_llm", modell)
     r = _chatta_pa(client, "Lägg till taggen GDPR-begäran", f"/handlingar/{hid}")
     assert r.status_code == 200, r.text
-    assert "andrat" in json.loads(modell.verktygssvar()[0]), modell.verktygssvar()
+    assert json.loads(modell.verktygssvar()[0]).get("vantar_pa_svar"), modell.verktygssvar()
+    assert _taggar(db, hid) == fore, "inget sparas innan personen klickar Ja"
+    assert _klicka_ja(client, r.text).status_code == 200
     assert _taggar(db, hid) == (fore | {"gdpr-begaran", "svar-kravs"}) - {"via-e-post"}
     c = sqlite3.connect(db)
     try:

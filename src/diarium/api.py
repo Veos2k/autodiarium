@@ -995,6 +995,42 @@ async def handling_spara(request: Request, id: int):
         conn.close()
 
 
+CHATT_ANDRING_FALT = {"beskrivning", "datum", "avsandare", "mottagare", "process_kod", "kanal", "taggar"}
+
+
+@app.post("/api/handlingar/{id}/chatt-andring")
+async def handling_chatt_andring(request: Request, id: int):
+    """Personen klickade Ja på en ändring som chatten föreslog. Först nu sparas den, i personens namn.
+
+    andringar: de nya värdena (JSON). fore: värdena när frågan visades. Har handlingen ändrats sedan dess, sparas
+    inget: frågan gäller inte längre. Bara fälten som chatten får föreslå (aldrig allmän handling eller sekretess)."""
+    user = require_role(request, "ADMIN")
+    form = await request.form()
+    try:
+        nya, fore = json.loads(str(form.get("andringar", ""))), json.loads(str(form.get("fore", "")))
+    except ValueError:
+        raise HTTPException(400, "Ändringen gick inte att läsa. Fråga chatten igen.")
+    if not isinstance(nya, dict) or not isinstance(fore, dict) or not nya or not set(nya) <= CHATT_ANDRING_FALT:
+        raise HTTPException(400, "Chatten kan inte ändra de uppgifterna.")
+    conn = get_db()
+    try:
+        try:
+            nu = handling_andra(conn, id, nya, spara=False)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        if json.dumps({k: v[0] for k, v in nu.items()}, sort_keys=True) != json.dumps(fore, sort_keys=True):
+            raise HTTPException(409, "Handlingen har ändrats sedan chatten frågade. Inget är sparat. Fråga chatten igen.")
+        try:
+            andrat = handling_andra(conn, id, nya, aktor=("ANVANDARE", str(user["id"])), via="chatten")
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        _via_chatten(conn, form, user, "handling", id)
+        return Response(content=json.dumps({"andrade_falt": sorted(andrat)}), media_type="application/json",
+                        headers=kvitto("Klart. Ändringen i handlingen är sparad."))
+    finally:
+        conn.close()
+
+
 def _via_chatten(conn, form, user, tabell, rad_id):
     """Personen klickade Ja i chatten. Loggas som en egen rad: gjort av personen, via chatten."""
     if str(form.get("via", "")) == "chatten":

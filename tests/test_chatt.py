@@ -381,8 +381,13 @@ def test_chatten_andrar_handlingen_pa_sidan_och_loggar(env, monkeypatch):
     r = _chatta_pa(client, "Ändra beskrivningen till Faktura – läromedel svenska", f"/handlingar/{hid}")
     assert r.status_code == 200, r.text
     assert "Uppgifter i diariet" in modell.sett[0]["messages"][0]["content"], "chatten ska se uppgifterna i diariet"
-    assert "andrat" in json.loads(modell.verktygssvar()[0])
-    assert BeautifulSoup(r.text, "html.parser").select_one("[data-ladda-om]"), "sidan ska laddas om"
+    assert json.loads(modell.verktygssvar()[0]).get("vantar_pa_svar")
+    assert _rakna(db, "SELECT beskrivning FROM handling WHERE id = ?", hid) != "Faktura – läromedel svenska", \
+        "chatten föreslår bara: inget sparas innan personen klickar Ja"
+    form = BeautifulSoup(r.text, "html.parser").select_one("form.chatt-bekrafta")
+    assert "till ”Faktura – läromedel svenska”" in form.get_text(), "frågan visar vad som ändras"
+    ja = _klicka_ja(client, r.text)
+    assert ja.status_code == 200, ja.text
     c = sqlite3.connect(db)
     try:
         h = c.execute("SELECT beskrivning, allman_status, sekretess_lagrum FROM handling WHERE id = ?", (hid,)).fetchone()

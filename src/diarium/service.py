@@ -613,14 +613,15 @@ KANALER = ("INTAKE", "MEJL", "BREV", "SKANNER", "UPPLADDNING", "UPLOAD", "TELEFO
            "GOOGLE_DRIVE", "GOOGLE_CHAT", "INFOMENTOR", "NEXTCLOUD")
 
 
-def handling_andra(conn, handling_id, nya, aktor=("ANVANDARE", None), godkann_av=None, via=None):
+def handling_andra(conn, handling_id, nya, aktor=("ANVANDARE", None), godkann_av=None, via=None, spara=True):
     """En människa ändrar uppgifter i en handling direkt.
 
     nya: dict med de fält i ANDRA_FALT som formuläret skickar. datum är lokal tid
     (YYYY-MM-DDTHH:MM) eller ISO. sekretess_lagrum, sekretess_falt och taggar är listor
     (taggar = tagg-id). Alla fält valideras tillsammans. Bara ändrade fält loggas, med gammalt
     och nytt värde. Ingen orsak krävs. godkann_av: granska samtidigt (Spara och godkänn).
-    Returnerar en dict med ändrade fält {falt: (fore, efter)}.
+    Returnerar en dict med ändrade fält {falt: (fore, efter)}. spara=False: bara kontrollen, inget sparas
+    (chatten visar ändringen och frågar Ja eller Nej först).
     """
     from zoneinfo import ZoneInfo
     row = conn.execute("SELECT * FROM handling WHERE id = ? AND gallrad_at IS NULL", (handling_id,)).fetchone()
@@ -702,6 +703,8 @@ def handling_andra(conn, handling_id, nya, aktor=("ANVANDARE", None), godkann_av
         raise ValueError(" ".join(fel))
 
     andrat = {k: (fore[k], efter[k]) for k in ANDRA_FALT if efter[k] != fore[k]}
+    if not spara:
+        return andrat
     with conn:
         if andrat:
             # Diariets datum är inkom_at om det finns (intaget sätter det), annars upprattad_at.

@@ -105,8 +105,9 @@ in the chat; it opens pages and search lists instead. It knows which page the pe
   registering a begäran by phone or visit.
 - Registrator: editing the handling on the page (never public status or secrecy marking) and handling correction
   proposals.
-- Anything that cannot be undone is shown as a Ja/Nej question. Nothing happens until the person clicks Ja;
-  the click calls the normal endpoint and the audit log marks it "via chatten".
+- Everything that changes something is shown as a Ja/Nej question, edits included (with the old and new values).
+  Nothing happens until the person clicks Ja; the click calls the endpoint in the person's name and the audit log
+  marks it "via chatten". An edit is not saved if the handling changed after the question was shown.
 - The chat never decides a begäran. Release, masking and refusal are decided on the Beslut page.
 - Questions and answers are not stored on the server; only metadata is logged. The conversation lives in the
   browser for one login (shared by all tabs, removed at logout or when another login starts). The AI remembers
