@@ -89,10 +89,13 @@ diarium-earkiv /path [--ar 2027] [--utan-pdfa]        # E-ARK SIP: FGS Paketstru
 - Files from senders are never shown as HTML or SVG: they are downloaded, sandboxed.
 - A full refusal (avslag) never releases the documents: the link gives only the decision.
 - Responses other than `/static/` are sent with `Cache-Control: no-store`; with `DIARIUM_HTTPS=1` also HSTS.
+- JSON responses get `Content-Security-Policy: default-src 'none'`; every response has `X-XSS-Protection: 0`
+  (the old browser filter is switched off, as OWASP recommends).
 - SMTP and IMAP always verify the server's TLS certificate. SMTP login is refused without TLS.
 - Every change is written to a hash-chained audit log that cannot be updated or deleted.
 - CSV exports protect against spreadsheet formulas.
-- `DIARIUM_DEMO=1` shows one-click demo login buttons on the login page; never set it in production.
+- `DIARIUM_DEMO=1` shows one-click demo login buttons on the login page (no code, so no lockout applies to them);
+  never set it in production. The server logs a warning at startup when it is set.
 
 ## The chat assistant ("Fråga AI-handläggaren")
 

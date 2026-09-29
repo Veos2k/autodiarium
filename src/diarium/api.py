@@ -153,6 +153,11 @@ app = FastAPI(title="Diarium API")
 @app.on_event("startup")
 def _starta_schema():
     """Starta schematraden för säkerhetskopia."""
+    if os.environ.get("DIARIUM_DEMO") == "1":
+        import logging
+        logging.getLogger("diarium").warning(
+            "DIARIUM_DEMO=1: inloggningssidan har knappar som loggar in som vilken användare som helst utan kod. "
+            "Bara för demo med påhittade uppgifter. Sätt aldrig DIARIUM_DEMO i drift.")
     from . import backup
     db_path = os.environ.get("DIARIUM_DB", "data/diarium.db")
     if not os.path.isabs(db_path):
@@ -182,11 +187,14 @@ class SakerhetsHuvuden:
             if msg["type"] == "http.response.start":
                 h = list(msg.get("headers", []))
                 namn = {k.lower() for k, _ in h}
+                # X-XSS-Protection: 0 stänger av webbläsarnas gamla XSS-filter, som själv gick att missbruka (OWASP).
                 extra = [(b"x-content-type-options", b"nosniff"), (b"x-frame-options", b"DENY"),
-                         (b"referrer-policy", b"same-origin")]
+                         (b"referrer-policy", b"same-origin"), (b"x-xss-protection", b"0")]
                 typ = dict(h).get(b"content-type", b"")
                 if typ.startswith(b"text/html"):
                     extra.append((b"content-security-policy", CSP.encode()))
+                elif typ.startswith(b"application/json"):
+                    extra.append((b"content-security-policy", b"default-src 'none'; frame-ancestors 'none'"))
                 if not scope.get("path", "").startswith("/static/"):
                     # Handlingar, exporter och sidor ska inte ligga kvar i webbläsarens cache (delade datorer).
                     extra.append((b"cache-control", b"no-store"))
@@ -2671,7 +2679,8 @@ async def fel_som_sida(request: Request, exc: StarletteHTTPException):
 
 def _fel_svar(request, status, rubrik, text):
     # Svar på oväntade fel skickas utanför SakerhetsHuvuden, så rubrikerna sätts här också.
-    huvud = {"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "same-origin"}
+    huvud = {"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "same-origin",
+             "X-XSS-Protection": "0"}
     if request.url.path.startswith("/api/") or request.headers.get("hx-request") or \
             "text/html" not in request.headers.get("accept", ""):
         from fastapi.responses import JSONResponse

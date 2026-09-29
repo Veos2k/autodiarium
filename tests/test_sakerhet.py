@@ -212,3 +212,28 @@ def test_epost_kontrollerar_certifikatet(monkeypatch):
     ctx = anrop["context"]
     assert ctx is not None and ctx.check_hostname and ctx.verify_mode == __import__("ssl").CERT_REQUIRED
     assert anrop["login"] and anrop["skickat"]
+
+
+def test_sokordet_kan_inte_bli_skript(env):
+    """Rapport från penetrationstest 2026-09-29: /sok?q=javascript:alert(1). Sökordet visas bara som text, som värde i
+    sökrutan och URL-kodat i länkar som börjar med /sok, så det kan aldrig köras. Testet håller det så."""
+    from bs4 import BeautifulSoup
+    client, _ = env
+    logga_in(client, "ADMIN")
+    for q in ("javascript:alert(1)", '"><img src=x onerror=alert(1)>', "' onmouseover='alert(1)"):
+        for url in ("/sok", "/sok?visa=arenden", "/wiki"):
+            r = client.get(url, params={"q": q})
+            s = BeautifulSoup(r.text, "html.parser")
+            assert not s.select("img[onerror]") and not s.select("[onmouseover]"), (url, q)
+            for el in s.select("[href], [src], [action]"):
+                v = el.get("href") or el.get("src") or el.get("action")
+                assert not v.strip().lower().startswith("javascript:"), (url, q, v)
+
+
+def test_rubriker_ocksa_pa_json(env):
+    client, _ = env
+    logga_in(client, "ADMIN")
+    r = client.get("/api/idag")
+    assert r.headers["content-type"].startswith("application/json")
+    assert r.headers.get("content-security-policy") == "default-src 'none'; frame-ancestors 'none'"
+    assert r.headers.get("x-xss-protection") == "0" and r.headers.get("x-content-type-options") == "nosniff"
