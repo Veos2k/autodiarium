@@ -59,7 +59,7 @@ class CSRFMiddleware:
             return
 
         method = scope.get("method", "")
-        if method not in ("POST", "PUT", "DELETE"):
+        if method not in ("POST", "PUT", "DELETE", "PATCH"):
             await self.app(scope, receive, send)
             return
 
@@ -75,11 +75,8 @@ class CSRFMiddleware:
             await self.app(scope, receive, send)
             return
 
-        # Check for cookie auth
-        cookie_header = None
-        for k, v in scope.get("headers", []):
-            if k == b"cookie":
-                cookie_header = v.decode("utf-8")
+        # Check for cookie auth. Alla Cookie-rubriker räknas (en klient kan skicka flera).
+        cookie_header = "; ".join(v.decode("latin-1") for k, v in scope.get("headers", []) if k == b"cookie") or None
 
         # Inloggningen kräver ingen CSRF-kod: en gammal sessionscookie får inte hindra ny inloggning.
         path = scope.get("path")
@@ -190,7 +187,11 @@ class SakerhetsHuvuden:
                 typ = dict(h).get(b"content-type", b"")
                 if typ.startswith(b"text/html"):
                     extra.append((b"content-security-policy", CSP.encode()))
+                if not scope.get("path", "").startswith("/static/"):
+                    # Handlingar, exporter och sidor ska inte ligga kvar i webbläsarens cache (delade datorer).
                     extra.append((b"cache-control", b"no-store"))
+                if os.environ.get("DIARIUM_HTTPS", "") == "1":
+                    extra.append((b"strict-transport-security", b"max-age=31536000"))
                 msg["headers"] = h + [(k, v) for k, v in extra if k not in namn]
             await send(msg)
 
@@ -393,8 +394,13 @@ def check_step_up(request, user):
 
 
 def check_step_up_token(user, kod):
-    """Verify step-up token against user."""
+    """Verify step-up token against user. Felaktiga koder räknas per användare, så att en övertagen
+    session inte kan gissa fram personens kod."""
+    from .auth import SPARR
     if not kod:
+        return False
+    nyckel = f"step-up:{user['id']}"
+    if SPARR.spärrad(nyckel):
         return False
     conn = get_db()
     try:
@@ -402,7 +408,10 @@ def check_step_up_token(user, kod):
                            (hashlib.sha256(kod.encode("utf-8")).hexdigest(),)).fetchone()
     finally:
         conn.close()
-    return row is not None and row["id"] == user["id"]
+    ok = row is not None and row["id"] == user["id"]
+    if not ok:
+        SPARR.misslyckad(nyckel)
+    return ok
 
 
 def require_role(request, *roles):
@@ -1591,6 +1600,18 @@ async def installningar_put(request: Request):
     """Spara inställningar."""
     user = require_role(request, "ADMIN")
     body = await request.json()
+    if not isinstance(body, dict):
+        raise HTTPException(400, "Skicka inställningarna som ett JSON-objekt.")
+    from . import backup
+    if "mcp_token" in body:
+        # AI-stödets nyckel byts bara med diarium-init på servern, aldrig via webben.
+        raise HTTPException(400, "Inställningen mcp_token kan inte ändras här.")
+    for k in body:
+        if k in backup.NYCKLAR:
+            try:
+                body[k] = backup.validera(k, body[k])  # samma kontroll som på sidan Säkerhetskopia
+            except ValueError as e:
+                raise HTTPException(400, str(e))
     conn = get_db()
     try:
         with conn:  # varje ändring loggas

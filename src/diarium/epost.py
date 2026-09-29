@@ -5,6 +5,7 @@ Utan DIARIUM_SMTP_HOST skickas ingenting. Då skickar registratorn svaret själv
 """
 import os
 import smtplib
+import ssl
 from email.message import EmailMessage
 
 
@@ -21,9 +22,22 @@ def skicka(till, amne, text):
     msg["To"] = till
     msg["Subject"] = amne
     msg.set_content(text)
-    with smtplib.SMTP(host, port, timeout=30) as s:
-        if port != 25:
-            s.starttls()
+    # Serverns certifikat kontrolleras alltid (utan context kontrollerar smtplib inte certifikatet).
+    tls = ssl.create_default_context()
+    if port == 465:
+        smtp, krypterad = smtplib.SMTP_SSL(host, port, timeout=30, context=tls), True
+    else:
+        smtp, krypterad = smtplib.SMTP(host, port, timeout=30), False
+    with smtp as s:
+        if not krypterad:
+            s.ehlo()
+            # Port 25 används ibland mot en intern server utan TLS; annars krävs STARTTLS.
+            if port != 25 or s.has_extn("starttls"):
+                s.starttls(context=tls)
+                s.ehlo()
+                krypterad = True
         if os.environ.get("DIARIUM_SMTP_USER"):
+            if not krypterad:
+                raise OSError("E-postservern erbjuder inte kryptering. Lösenordet skickas inte okrypterat.")
             s.login(os.environ["DIARIUM_SMTP_USER"], os.environ.get("DIARIUM_SMTP_PASS", ""))
         s.send_message(msg)

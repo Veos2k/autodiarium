@@ -146,4 +146,4 @@ def test_rensa_i_molnet_hoppar_over_papperskorgen(env, tmp_path, monkeypatch):
     mal = tmp_path / "kopior"
     mal.mkdir()
     sk.rensa(str(mal), dagar=90, fjarr="gdrive:diarium")
-    assert anrop == [["rclone", "delete", "--drive-use-trash=false", "--min-age", "90d", "gdrive:diarium"]]
+    assert anrop == [["rclone", "delete", "--drive-use-trash=false", "--min-age", "90d", "--", "gdrive:diarium"]]

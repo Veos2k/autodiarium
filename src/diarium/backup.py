@@ -86,13 +86,14 @@ def validera(nyckel, varde):
         if varde and ".." in os.path.normpath(varde).split(os.sep):
             raise ValueError("Sökvägen får inte innehålla ..")
     elif nyckel == "backup_fjarr":
-        if varde and not re.fullmatch(r"^[A-Za-z0-9_.-]+:[^\s]*$", varde):
+        # Får inte börja med "-": värdet ges till rclone som argument och ska aldrig kunna läsas som en flagga.
+        if varde and not re.fullmatch(r"^[A-Za-z0-9_.][A-Za-z0-9_.-]*:[^\s]*$", varde):
             raise ValueError("Skriv molntjänsten som namn:mapp, till exempel gdrive-krypterad:diarium.")
     elif nyckel == "backup_mottagare":
         if varde:
             # Bara formatet: tomt, 8-40 hex-tecken eller e-postliknande
             om_hex = re.fullmatch(r"[0-9a-fA-F]{8,40}", varde)
-            om_mail = re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", varde)
+            om_mail = re.fullmatch(r"[^\s@-][^\s@]*@[^\s@]+\.[^\s@]+", varde)
             if not (om_hex or om_mail):
                 raise ValueError("Skriv nyckelns fingeravtryck (hex) eller e-postadressen.")
     return varde
@@ -135,7 +136,7 @@ def spara(conn, nyckel, varde, aktor_id):
             # Kontrollera att nyckeln finns
             try:
                 r = subprocess.run(
-                    ["gpg", "--batch", "--list-keys", "--with-colons", varde],
+                    ["gpg", "--batch", "--list-keys", "--with-colons", "--", varde],
                     capture_output=True, text=True, timeout=30)
                 if r.returncode != 0:
                     raise ValueError("Nyckeln finns inte på servern. Lägg först till den publika nyckeln.")
@@ -263,7 +264,7 @@ def rclone_mal():
 
 def testa_molnet(fjarr):
     """Testa att man kan nå molnmålet."""
-    rc, text = _rclone(["lsf", "--max-depth", "1", fjarr])
+    rc, text = _rclone(["lsf", "--max-depth", "1", "--", fjarr])
     if rc == 0:
         return {"ok": True, "text": "Kontakt med molntjänsten."}
     return {"ok": False, "text": text[-500:] if text else "Molntjänsten svarade inte."}

@@ -267,6 +267,9 @@ def test_full_flow_redaction(client, db_path, tmp_path):
     resp = client.post("/api/begaran", headers=admin_headers(),
                        json={"text": "Test", "kanal": "TELEFON"})
     beg = resp.json()
+    resp = client.post(f"/api/begaran/{beg['id']}/handlingar", headers=admin_headers(),
+                       data={"handling_ids": [hid]})
+    assert resp.status_code == 200, resp.text
 
     # Fatta beslut med maskning
     resp = client.post(f"/api/begaran/{beg['id']}/beslut", headers=besluts_stepup_headers(),

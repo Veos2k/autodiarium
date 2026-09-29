@@ -82,9 +82,14 @@ diarium-earkiv /path [--ar 2027] [--utan-pdfa]        # E-ARK SIP: FGS Paketstru
 - Roles: registrator (`ADMIN`), beslutsfattare, revisor. The AI has no role in the web UI; it only
   uses the MCP tools, and it can never decide or release anything.
 - Server-side sessions (idle 2 h, max 12 h). 10 failed logins in 15 minutes lock that address for 15 minutes.
+  Wrong Bearer codes from API clients count toward the same lock, and a successful login does not reset it.
+  Wrong codes when confirming a decision (step-up) lock that user's confirmations for 15 minutes.
   The registrator can deactivate users and set new login codes; both log the user out at once.
 - CSRF token on every change, CSP without inline scripts, `nosniff`, `frame-ancestors 'none'`.
 - Files from senders are never shown as HTML or SVG: they are downloaded, sandboxed.
+- A full refusal (avslag) never releases the documents: the link gives only the decision.
+- Responses other than `/static/` are sent with `Cache-Control: no-store`; with `DIARIUM_HTTPS=1` also HSTS.
+- SMTP and IMAP always verify the server's TLS certificate. SMTP login is refused without TLS.
 - Every change is written to a hash-chained audit log that cannot be updated or deleted.
 - CSV exports protect against spreadsheet formulas.
 - `DIARIUM_DEMO=1` shows one-click demo login buttons on the login page; never set it in production.

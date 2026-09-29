@@ -410,12 +410,37 @@ class _BaraInternaLankar(markdown.treeprocessors.Treeprocessor):
 
 
 def _intern_lank(href):
+    # Webbläsaren tar bort tabbar och radbrytningar i adresser: "/\t/x.se" blir "//x.se". Sådana tecken stoppas.
+    if any(ord(c) <= 0x20 or c == "\x7f" for c in href):
+        return False
     return href.startswith("/") and not href.startswith(("//", "/\\"))
 
 
 class _BaraInternaExt(markdown.extensions.Extension):
     def extendMarkdown(self, md):
         md.treeprocessors.register(_BaraInternaLankar(md), "bara_interna_lankar", 0)
+
+
+_FARLIGA_SCHEMAN = ("javascript:", "vbscript:", "data:")
+
+
+class _SakraAttribut(markdown.treeprocessors.Treeprocessor):
+    """Inga händelseattribut (onclick …), inga style-attribut och inga länkar med javascript:, vbscript: eller data:.
+    attr_list kan annars sätta vilka attribut som helst."""
+
+    def run(self, root):
+        for el in root.iter():
+            for namn in list(el.attrib):
+                varde = el.attrib[namn]
+                ren = "".join(c for c in varde if ord(c) > 0x20).lower()
+                if (namn.lower().startswith("on") or namn.lower() in ("style", "srcdoc", "formaction")
+                        or (namn.lower() in ("href", "src", "action", "xlink:href") and ren.startswith(_FARLIGA_SCHEMAN))):
+                    del el.attrib[namn]
+
+
+class _SakraAttributExt(markdown.extensions.Extension):
+    def extendMarkdown(self, md):
+        md.treeprocessors.register(_SakraAttribut(md), "sakra_attribut", -1)
 
 
 _LISTRAD = re.compile(r"(?:[-*+]|\d+\.) ")
@@ -438,7 +463,7 @@ def render_markdown(text, attr_list=False, bara_interna_lankar=False):
     """Markdown till HTML. Rå HTML stoppas. bara_interna_lankar: för text från AI:n."""
     # Stoppa rå HTML men behåll ">" så att citatblock fungerar.
     escaped = _lucka_fore_listor(text.replace("&", "&amp;").replace("<", "&lt;"))
-    ext = ["tables", "fenced_code"]
+    ext = ["tables", "fenced_code", _SakraAttributExt()]
     if attr_list:
         ext.append("attr_list")
     if bara_interna_lankar:
@@ -1293,7 +1318,6 @@ def register_ui_routes(app):
                         logg(conn, "SYSTEM", "INLOGG_SPARRAD", kanal="webb", efter=json.dumps({"adress": adress}))
                 return fel("Koden stämmer inte. Kontrollera koden och försök igen. "
                            "Har du glömt koden? Kontakta registratorn.", 401)
-            SPARR.lyckad(adress)
             sid = _inlogga_anvandare(conn, row, request)
         finally:
             conn.close()
@@ -1689,7 +1713,9 @@ def register_ui_routes(app):
             if not 1 <= n <= doc.page_count:
                 raise HTTPException(404, "Sidan finns inte")
             page = doc[n - 1]
-            mat = fitz.Matrix(150/72, 150/72)  # 150 dpi: maskad text går att läsa
+            # 150 dpi: maskad text går att läsa. En fil från en avsändare kan ha en jättestor sida: högst 5000 px.
+            skala = min(150 / 72, 5000 / max(page.rect.width, page.rect.height, 1))
+            mat = fitz.Matrix(skala, skala)
             pix = page.get_pixmap(matrix=mat)
             png_data = pix.tobytes("png")
             

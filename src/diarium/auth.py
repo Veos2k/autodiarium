@@ -104,11 +104,24 @@ def fran_kod(conn, kod):
     return rad
 
 
+def adress(request):
+    """Klientens adress (spärren räknar per adress)."""
+    return request.client.host if request.client else "okänd"
+
+
 def anvandare(conn, request):
-    """Bearer-kod (API-klienter) eller sessionscookie (webbläsaren)."""
+    """Bearer-kod (API-klienter) eller sessionscookie (webbläsaren).
+
+    En felaktig Bearer-kod räknas i samma spärr som inloggningsformuläret, så att koder inte kan gissas via API:t."""
     auth = request.headers.get("authorization", "")
     if auth.startswith("Bearer "):
-        return fran_kod(conn, auth[7:])
+        nyckel = adress(request)
+        if SPARR.spärrad(nyckel):
+            return None
+        user = fran_kod(conn, auth[7:])
+        if user is None:
+            SPARR.misslyckad(nyckel)
+        return user
     return fran_session(conn, request.cookies.get("token"))
 
 
@@ -141,6 +154,7 @@ class Sparr:
             return len([t for t in self._fel[nyckel] if nu - t < FONSTER_S]) == FORSOK
 
     def lyckad(self, nyckel):
+        """Används inte vid inloggning: då kunde den som har en giltig kod nollställa spärren och gissa vidare."""
         with self._las:
             self._fel.pop(nyckel, None)
 

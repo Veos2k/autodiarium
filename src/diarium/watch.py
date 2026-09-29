@@ -5,6 +5,7 @@ import shutil
 import email
 import email.policy
 import imaplib
+import ssl
 import sys
 
 from .db import connect
@@ -54,7 +55,7 @@ def poll_imap():
     store = get_store()
 
     try:
-        imap = imaplib.IMAP4_SSL(host)
+        imap = imaplib.IMAP4_SSL(host, ssl_context=ssl.create_default_context())  # kontrollera certifikatet
         imap.login(user, password)
         imap.select("INBOX")
 
@@ -82,7 +83,7 @@ def poll_imap():
                 ingest(conn, store, raw.encode("utf-8"), f"imap-{message_id or 'unknown'}.eml",
                        "application/eml", aktor=("SYSTEM", "imap"))
                 # Mark as seen
-                imap.store(msg_id, "+FLAGS", "\Seen")
+                imap.store(msg_id, "+FLAGS", r"\Seen")
                 print(f"Ingested IMAP: {message_id or 'unknown'}")
             except Exception as e:
                 print(f"Error ingesting IMAP {message_id}: {e}")
