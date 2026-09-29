@@ -24,6 +24,8 @@ import re
 import threading
 import time
 from datetime import datetime, timezone
+from html.entities import html5
+from html.parser import HTMLParser
 from urllib.parse import urlsplit
 
 from .db import logg
@@ -126,10 +128,106 @@ def _hamta_riktigt(url, max_omdirigeringar=3):
                         raise ValueError("Texten är för stor.")
                 text = data.decode(r.encoding or "utf-8", errors="replace")
                 if "html" in r.headers.get("content-type", ""):
-                    from bs4 import BeautifulSoup
-                    text = BeautifulSoup(text, "html.parser").get_text("\n")
+                    text = html_till_text(text)
                 return text
     raise ValueError("För många omdirigeringar.")
+
+
+def _tecken(tal):
+    """Tecknet för en numerisk teckenreferens (HTML5: ogiltiga blir U+FFFD, 0x80–0x9F läses som Windows-1252)."""
+    if tal == 0 or tal > 0x10FFFF or 0xD800 <= tal <= 0xDFFF:
+        return "\ufffd"
+    if 0x80 <= tal <= 0x9F:
+        try:
+            return bytes([tal]).decode("cp1252")
+        except UnicodeDecodeError:
+            pass
+    return chr(tal)
+
+
+_TOMMA_TAGGAR = {"area", "base", "br", "col", "embed", "hr", "img", "input", "keygen", "link", "menuitem", "meta",
+                 "param", "source", "track", "wbr", "basefont", "bgsound", "command", "frame", "image", "isindex",
+                 "nextid", "spacer"}
+_INTE_TEXT = {"script", "style", "template", "rt", "rp"}
+_BEHALL_BLANKSTEG = {"pre", "textarea"}
+
+
+class _HtmlText(HTMLParser):
+    """Texten i en HTML- eller XHTML-sida, en textbit per rad.
+
+    Ger samma text som BeautifulSoup(html, "html.parser").get_text("\n"), som baslinjerna i docs/lagkallor gjordes
+    med: annars skulle radbrytningarna (och därmed jämförelsen paragraf för paragraf) ändras. En textbit är texten
+    mellan två taggar. En bit med bara blanksteg blir en radbrytning (eller ett mellanslag), utom i pre och textarea.
+    Skript, stilar, mallar, kommentarer och deklarationer hoppas över."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=False)
+        self.delar, self._bit, self._stack = [], [], []
+
+    def _slut(self, cdata=False):
+        if not self._bit:
+            return
+        bit, self._bit = "".join(self._bit), []
+        if not _BEHALL_BLANKSTEG.intersection(self._stack) and not bit.strip(" \n\t\f\r"):
+            bit = "\n" if "\n" in bit else " "
+        if cdata or not _INTE_TEXT.intersection(self._stack):
+            self.delar.append(bit)
+
+    def handle_starttag(self, tag, attrs):
+        self._slut()
+        if tag not in _TOMMA_TAGGAR:
+            self._stack.append(tag)
+
+    def handle_startendtag(self, tag, attrs):
+        self._slut()
+
+    def handle_endtag(self, tag):
+        self._slut()
+        if tag in self._stack:
+            while self._stack.pop() != tag:
+                pass
+
+    def handle_data(self, data):
+        self._bit.append(data)
+
+    def handle_charref(self, name):
+        # "&#65" utan semikolon: html.parser ger ibland siffrorna och texten efter som ett namn. Talet blir ett tecken,
+        # resten är vanlig text (som i BeautifulSoup).
+        bas, siffror, monster = (16, name[1:], r"^([0-9a-f]+)(.*)") if name[:1] in "xX" else (10, name, r"^([0-9]+)(.*)")
+        try:
+            tal, resten = int(siffror, bas), ""
+        except ValueError:
+            m = re.search(monster, siffror)
+            tal, resten = (int(m.group(1), bas), m.group(2)) if m else (None, name)
+        if tal is not None:
+            self._bit.append(_tecken(tal))
+        self._bit.append(resten)
+
+    def handle_entityref(self, name):
+        self._bit.append(html5.get(name + ";") or html5.get(name) or "&" + name)
+
+    def unknown_decl(self, data):
+        self._slut()
+        if data.upper().startswith("CDATA["):  # CDATA räknas som text
+            self._bit.append(data[len("CDATA["):])
+            self._slut(cdata=True)
+
+    def handle_comment(self, data):
+        self._slut()
+
+    def handle_decl(self, decl):
+        self._slut()
+
+    def handle_pi(self, data):
+        self._slut()
+
+
+def html_till_text(html):
+    p = _HtmlText()
+    p.feed(html)
+    p.close()
+    p._slut()
+    return "\n".join(p.delar)
 
 
 def _hamta_med_omforsok(url):
