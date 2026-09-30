@@ -592,13 +592,14 @@ def dags(conn, nu=None):
     return (nu - senast).days >= (300 if intervall == "AR" else 150)
 
 
-def schema_tick(db_path):
+def schema_tick(db_path, vanta=False):
+    """Starta en kontroll om det är dags. vanta=True: vänta tills den är klar (diarium-sakerhetskopia --schema)."""
     from .db import connect
     conn = connect(db_path)
     try:
         forbered(conn)
         if dags(conn):
-            starta(db_path)
+            starta(db_path, vanta=vanta)
     finally:
         conn.close()
 

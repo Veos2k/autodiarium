@@ -263,7 +263,11 @@ def rclone_mal():
 
 
 def testa_molnet(fjarr):
-    """Testa att man kan nå molnmålet."""
+    """Testa att man kan nå molnmålet. Mappen skapas först om den inte finns (förut misslyckades testet före den
+    första kopian, med "directory not found")."""
+    rc, text = _rclone(["mkdir", "--", fjarr])
+    if rc != 0:
+        return {"ok": False, "text": text[-500:] if text else "Molntjänsten svarade inte."}
     rc, text = _rclone(["lsf", "--max-depth", "1", "--", fjarr])
     if rc == 0:
         return {"ok": True, "text": "Kontakt med molntjänsten."}

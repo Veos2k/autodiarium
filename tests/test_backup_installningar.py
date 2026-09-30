@@ -146,6 +146,7 @@ def test_molnmal_listas_och_testas(env, monkeypatch):
     assert backup.rclone_mal() == ["gdrive:", "gdrive-krypterad:"]
     res = backup.testa_molnet("gdrive-krypterad:diarium")
     assert res["ok"] is True and anrop[-1][-1] == "gdrive-krypterad:diarium"
+    assert anrop[-2] == ["mkdir", "--", "gdrive-krypterad:diarium"], "mappen skapas, så att testet går före den första kopian"
     monkeypatch.setattr(backup, "_rclone", lambda args, timeout=60: (1, "Failed to create file system: didn't find section"))
     res = backup.testa_molnet("fel:diarium")
     assert res["ok"] is False and "section" in res["text"]

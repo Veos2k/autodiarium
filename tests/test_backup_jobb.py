@@ -247,5 +247,9 @@ def test_kommandot_schema(env, tmp_path, monkeypatch):
     from diarium.sakerhetskopia import main
     _mapp(db, tmp_path, backup_skicka="0")
     monkeypatch.setenv("DIARIUM_DB", db)
+    anrop = []
+    from diarium import lagkallor
+    monkeypatch.setattr(lagkallor, "schema_tick", lambda db_path, vanta=False: anrop.append(vanta))
     assert main(["--schema"]) == 0
     assert rader(db, "SELECT COUNT(*) FROM jobb WHERE typ = 'KOPIA' AND status = 'KLAR' AND startad_av = 'SCHEMA'") == 1
+    assert anrop == [True], "timern (DIARIUM_SCHEMA=0) kör också lagwikins kontroll, och väntar på den"

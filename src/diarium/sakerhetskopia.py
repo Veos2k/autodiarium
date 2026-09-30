@@ -499,14 +499,16 @@ def main(argv=None):
     p.add_argument("--filer", help="filförråd att läsa tillbaka till")
     p.add_argument("--skriv-over", action="store_true", dest="skriv_over", help="ersätt en databas som finns")
     p.add_argument("--journal", help="sökväg till gallringsjournalen (standard bredvid databasen)")
-    p.add_argument("--schema", action="store_true", help="kör det som schemat för säkerhetskopian säger (enligt inställningarna i diariet)")
+    p.add_argument("--schema", action="store_true", help="kör det som schemat säger (säkerhetskopian och lagwikins kontroll, enligt inställningarna i diariet)")
     a = p.parse_args(argv)
 
     if a.schema:
         db = os.environ.get("DIARIUM_DB", "data/diarium.db")
         store = os.environ.get("DIARIUM_STORE", "data/objects")
-        from . import backup
+        from . import backup, lagkallor
         startade = backup.schema_tick(db, store, vanta=True)
+        # Lagwikins kontroll mot lagtexten hör till samma schema (webbservern kör båda när DIARIUM_SCHEMA inte är 0)
+        lagkallor.schema_tick(db, vanta=True)
         print(json.dumps({"startade": startade}, ensure_ascii=False))
         return 0
 
