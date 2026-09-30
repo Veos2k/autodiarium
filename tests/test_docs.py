@@ -48,3 +48,9 @@ def test_alla_mcp_verktyg_star_i_mcp_tools():
     namn = re.findall(r'@mcp\.tool\(name="([a-z_]+)"\)', kod) + re.findall(r'@mcp\.resource\("([^"]+)"\)', kod)
     assert len(namn) > 40
     assert not [n for n in namn if f"`{n}`" not in doc and not any(f"`{n}`" in d for d in [doc])], [n for n in namn if f"`{n}`" not in doc]
+
+
+def test_alla_moduler_star_i_code_map():
+    doc = _doc("code-map.md")
+    moduler = [os.path.basename(f) for f in glob.glob(os.path.join(SRC, "*.py")) if not f.endswith("__init__.py")]
+    assert not [m for m in moduler if f"`{m}`" not in doc], [m for m in moduler if f"`{m}`" not in doc]

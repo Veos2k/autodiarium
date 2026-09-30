@@ -45,8 +45,8 @@ Swedish words are explained in the [glossary](reference/glossary.md).
 | [Web routes](reference/http-api.md) | Pages and API routes, methods and roles |
 | [AI tools (MCP)](reference/mcp-tools.md) | Every tool the AI assistant can call, and what needs a person's approval |
 | [Data model](reference/data-model.md) | Tables, the log and its hash chain, the file store |
-| [Code map](reference/code-map.md) *(being written)* | The modules and what each one owns |
-| [User interface conventions](reference/ui-conventions.md) *(being written)* | Buttons, messages, errors, and the Swedish writing style |
+| [Code map](reference/code-map.md) | The modules and what each one owns |
+| [User interface conventions](reference/ui-conventions.md) | Buttons, messages, errors, and the Swedish writing style |
 
 ## Explanation
 

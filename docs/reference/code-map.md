@@ -1,0 +1,109 @@
+# Code map
+
+Where things are in the repository, and which module owns what. Code, comments and user texts are in Swedish; the
+[glossary](glossary.md) helps with the names.
+
+## The repository
+
+```
+src/diarium/            the application (Python package)
+  templates/            Jinja2 page templates (Swedish)
+  static/               style sheet, scripts (htmx, app.js), icons, theme artwork
+  content/              texts that are data: handbooks, law wiki, templates, the AI's instructions, themes, tags
+tests/                  pytest tests, the demo data (seed_demo.py) and the end-to-end test with a real model
+docs/                   this documentation, the law sources the wiki is written from, research notes
+deploy/                 systemd units, example settings, Caddy example, the helper `diarium`
+pyproject.toml, uv.lock the package, its commands and the exact library versions
+```
+
+## The processes and their entry points
+
+| Program | Entry point | Modules it mostly uses |
+|---|---|---|
+| Web server | `diarium.api:app` | `api`, `ui`, `auth`, `service`, `guide`, `chatt`, `backup` (schedule), `lagkallor` |
+| MCP server | `diarium.mcp_server:main` | `mcp_server`, `service`, `katalog`, `godkannande`, `backup` |
+| AI agent | `diarium.agent:run` | `agent` (talks only to the MCP server and the model) |
+| Intake | `diarium.watch:main` | `watch`, `intake` |
+| Commands | see `[project.scripts]` in `pyproject.toml` | `init`, `verifiera`, `sakerhetskopia`, `export`, `earkiv` |
+
+## Modules
+
+### Web
+
+| Module | Owns |
+|---|---|
+| `api.py` | The FastAPI app, middleware (CSRF, security headers, receipts `X-Klart`, request context), the JSON and form API under `/api/`, the startup checks |
+| `ui.py` | The HTML pages (`register_ui_routes`), login and logout, file download, the public download page, help and wiki pages, `tema.css` |
+| `auth.py` | Sessions in the database, the lockout against guessing codes, reading the user from the cookie or the Bearer header |
+| `guide.py` | The fixed texts: the next step on each page, the *Att göra nu* list, the phases and flows, receipts (`KLART`, `KLART_API`), the AI's state for a document. No AI. |
+| `datumformat.py` | Date formats per user |
+| `soklista.py` | Search and lists: free text over all details and the documents' text, filters, sorting, paging, CSV cells |
+| `beslutsvy.py` | The data for the decision page: the request, the AI's assessment, pages and masking boxes |
+| `chatt.py` | **Fråga AI**: the prompt, the tools the chat may call with the person's rights, the Ja/Nej confirmations |
+
+### The diarium itself
+
+| Module | Owns |
+|---|---|
+| `db.py` | The schema, migrations, triggers, the audit log and its hash chain (`logg`, `verifiera_kedja`), `connect`, `db_sokvag` |
+| `store.py` | The content-addressed file store |
+| `service.py` | The business rules: classify and review documents, cases, requests, target times, decisions, masking, disposal and voiding, corrections, tags, the gallring journal, the rules that apply now (`effektivt_lage`) |
+| `intake.py` | Receiving bytes: e-mail parsing with attachments, text extraction from PDF and office formats, the unclassified document |
+| `skapa.py` | The **Skapa** page's actions: registering files and file notes, filing new documents in cases |
+| `kallor.py` | The list of intake sources and their state |
+| `watch.py` | The scanner folder and IMAP polling |
+| `ocr.py` | Page images for text recognition, and saving the recognised text as a derived file |
+| `redact.py` | Masking a PDF: black boxes, rasterising the page, checking that no text is left under a box |
+| `delegation.py` | Delegation decisions: draft, signed copy, who may decide |
+| `utlamning.py` | Releasing documents: the reply text, the download link, the fee, the zip package |
+| `epost.py` | Sending the reply by SMTP |
+| `ihp.py` | The information management plan: template, drafts, AI review and changes, adoption |
+| `katalog.py` | Loading the content folder: secrecy catalogue, plan, handbooks, templates, law wiki (with approved updates), themes |
+| `lagkallor.py` | Keeping the law wiki current: downloading law texts, comparing paragraphs, AI drafts, approval |
+
+### AI
+
+| Module | Owns |
+|---|---|
+| `mcp_server.py` | The MCP server: every tool and resource the AI may use, authentication, rate limit, audit |
+| `agent.py` | The AI agent's loop: OCR, proposals for documents, cases and requests, the prompts and JSON schemas |
+| `godkannande.py` | The AI's requests that the registrar approves (backups) |
+
+### Operation
+
+| Module | Owns |
+|---|---|
+| `init.py` | `diarium-init` |
+| `verifiera.py` | `diarium-verifiera` |
+| `backup.py` | Backup settings, jobs, the schedule thread, the page's data |
+| `sakerhetskopia.py` | Copies, checks, encryption, upload, cleanup, test restore and restore (also `diarium-sakerhetskopia`) |
+| `export.py` | Export and import in open formats |
+| `earkiv.py` | The E-ARK package, its checks, and the official validators |
+
+## Content (`src/diarium/content/`)
+
+| Folder or file | Content |
+|---|---|
+| `handbok/` | The handbooks for each role (registrar, decision-maker, auditor, employees), and the backup help page |
+| `externa/` | Public help pages (for example how to request documents) |
+| `dokument/` | Governance documents to adopt: appointments, delegation order, incident routine, impact assessment, the information management plan |
+| `mallar/` | Patterns for documents' public descriptions (for example `beskrivning_anmalan_krankning.md`) |
+| `wiki/` | The law wiki pages (front matter: id, title, group, legal provisions, source file, source URL, related pages) |
+| `uppdrag/` | The AI's instruction pages |
+| `onboarding.md` | The introduction for new users |
+| `chatt.md` | The chat's system prompt |
+| `earkiv/schemas/` | The XML schemas shipped in archive packages |
+| `teman.json`, `taggar.json` | The themes and the approved tags |
+
+## Tests
+
+`tests/` has one file per area (about 80 files, close to 800 tests). Useful ones to know:
+
+| File | Checks |
+|---|---|
+| `conftest.py` | Replaces the language model, the law text downloads and the SPARQL queries in all tests |
+| `seed_demo.py` | Not a test: makes the demo diarium |
+| `test_mcp.py` | The exact list of AI tools |
+| `test_docs.py` | That every route, command, environment variable and AI tool is in the reference documentation |
+| `test_klickbarhet.py`, `test_knappar.py` | The UI rules: every button works, one primary button per form |
+| `e2e_real_llm.py` | An end-to-end run with a real model (run by hand) |
