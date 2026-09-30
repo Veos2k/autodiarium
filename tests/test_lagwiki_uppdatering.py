@@ -34,6 +34,89 @@ def test_bara_https_fran_tillatna_vardar():
             lk._hamta_riktigt(url)
 
 
+# En EU-akt som publikationsbyrån skickar den (XHTML, konsoliderad version med ändringsmarkörer), förkortad.
+EU_XHTML = """<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" lang="sv"><head>
+<meta http-equiv="Content-Type" content="text/html; charset=UTF-8"/><title>02016R0679-20160504</title>
+<link rel="stylesheet" type="text/css" href="CONS_ELI.css"/>
+<script type="text/javascript">var a = "<p>Artikel 99</p>";</script><style>p.ti-art { font-weight: bold }</style>
+</head><body><div class="eli-container">
+<!-- Konsoliderad text -->
+<p class="modref"><a href="#M1">&#9660;B</a></p>
+<p class="title-doc-first">EUROPAPARLAMENTETS OCH R&Aring;DETS F&Ouml;RORDNING (EU) 2016/679</p>
+<p class="normal">med beaktande av Europeiska ekonomiska och sociala kommitt&eacute;ns yttrande
+<a id="ntc1" href="#ntr1"><span class="oj-super">1</span></a>,</p>
+<div class="eli-subdivision" id="art_16"><p class="ti-art" id="d1e1">Artikel 16</p>
+<p class="sti-art">R&auml;tt till r&auml;ttelse</p>
+<p class="norm">Den registrerade ska ha r&auml;tt att av den personuppgiftsansvarige utan on&ouml;digt dr&ouml;jsm&aring;l f&aring; felaktiga personuppgifter r&auml;ttade.</p></div>
+<div class="eli-subdivision" id="art_17"><p class="ti-art">Artikel 17</p>
+<p class="sti-art">R&auml;tt till radering (&#8221;r&auml;tten att bli bortgl&ouml;md&#8221;)</p>
+<div class="norm"><span class="no-parag">1.&#160;&#160;&#160;</span><div class="inline-element">
+<p class="norm">Den registrerade ska ha r&auml;tt att &mdash; utan on&ouml;digt dr&ouml;jsm&aring;l &mdash; f&aring; sina personuppgifter raderade:</p>
+<table width="100%"><tr><td valign="top"><p class="normal">a)</p></td><td><p class="normal">Personuppgifterna &auml;r inte l&auml;ngre n&ouml;dv&auml;ndiga &lt;se artikel 5&gt; &amp; liknande.</p></td></tr></table>
+<p class="modref"><a>&#9658;M1</a> <span class="boldface">Ny lydelse</span> <a>&#9668;</a></p>
+</div></div></div>
+<p class="note"><span class="oj-note-tag">(<a id="ntr1" href="#ntc1">1</a>)</span>&nbsp;EUT C 229, 31.7.2012, s. 90.</p>
+</div></body></html>"""
+
+
+def test_eu_xhtml_ger_samma_text_som_baslinjerna():
+    """Baslinjerna i docs/lagkallor gjordes med BeautifulSoup. Texten ur HTML måste bli exakt densamma, annars
+    ser alla artiklar ändrade ut vid nästa kontroll. Programmet använder inte BeautifulSoup (bara testerna gör det)."""
+    from diarium import lagkallor as lk
+    text = lk.html_till_text(EU_XHTML)
+    assert text == BeautifulSoup(EU_XHTML, "html.parser").get_text("\n")
+    assert "Artikel 99" not in text and "font-weight" not in text and "Konsoliderad text" not in text
+    art = lk.paragrafer(text, eu=True)
+    assert set(art) >= {"inledning", "art 16", "art 17"}
+    assert art["art 17"].startswith("Artikel 17\nRätt till radering (”rätten att bli bortglömd”)")
+    assert "<se artikel 5> & liknande." in art["art 17"] and "Ny lydelse" in art["art 17"]
+    assert "►" not in art["art 17"] and "◄" not in art["art 17"], "EU:s ändringsmarkörer är inte lagtext"
+
+
+def test_samma_text_som_beautifulsoup_for_blandad_html():
+    """Slumpade dokument med det som kan finnas i en sida: teckenreferenser (också trasiga), kommentarer, CDATA,
+    skript, pre och textarea, taggar som inte stängs och sluttaggar utan början."""
+    import random
+    from diarium import lagkallor as lk
+    delar = ["Artikel 17", " ", "\n", "  \n ", "&amp;", "&nbsp;", "&lt;x&gt;", "&okand;", "&copy", "&#169;", "&#x2014;",
+             "&#150;", "&#0;", "&#65Den", "&#x41g", "x < y", "<!-- k -->", "<![CDATA[ rå ]]>", "<!DOCTYPE html>",
+             "<?xml version='1.0'?>", "</p>", "</nosuch>", "<br>", "<br/>", "<img src='x'>", "<span/>"]
+    taggar = ["p", "div", "span", "pre", "textarea", "script", "style", "template", "rt", "title", "td", "b"]
+
+    def dok(r, djup=0):
+        ut = []
+        for _ in range(r.randint(1, 6)):
+            if r.random() < 0.6 or djup > 3:
+                ut.append(r.choice(delar))
+            else:
+                t = r.choice(taggar)
+                ut.append(f"<{t} class='a &amp; b'>{dok(r, djup + 1)}" + (f"</{t}>" if r.random() < 0.8 else ""))
+        return "".join(ut)
+
+    import warnings
+    warnings.filterwarnings("ignore")
+    for i in range(3000):
+        h = dok(random.Random(i))
+        assert lk.html_till_text(h) == BeautifulSoup(h, "html.parser").get_text("\n"), h
+
+
+def test_hamtad_xhtml_blir_text(monkeypatch):
+    """Hela vägen: ett HTTPS-svar med XHTML från publikationsbyrån blir text."""
+    import httpx
+    from diarium import lagkallor as lk
+    riktig = httpx.Client
+
+    def svar(request):
+        assert request.url.host == "publications.europa.eu"
+        return httpx.Response(200, headers={"content-type": "application/xhtml+xml;charset=UTF-8"},
+                              content=EU_XHTML.encode("utf-8"))
+    monkeypatch.setattr(httpx, "Client", lambda **kw: riktig(transport=httpx.MockTransport(svar), **kw))
+    text = lk._hamta_riktigt("https://publications.europa.eu/resource/celex/02016R0679-20160504")
+    assert text == lk.html_till_text(EU_XHTML) and "Artikel 17" in text and "<p" not in text
+
+
 def test_andring_blir_forslag_och_godkanns(env, monkeypatch):
     client, db = env
     logga_in(client, "ADMIN")

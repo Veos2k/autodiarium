@@ -46,6 +46,8 @@ def _unikt_namn(namn, upptagna):
 def paket_zip(conn, store, beslut):
     """Beslutet och de handlingar som lämnas ut (maskade där beslutet säger det), som en zip-fil."""
     fil_ids = json.loads(beslut["omfattning"] or "{}").get("fil_ids", [])
+    if beslut["typ"] == "AVSLAG":
+        fil_ids = []  # avslag: bara beslutet, aldrig handlingarna (också för beslut som sparades med filer)
     buf = io.BytesIO()
     sedda, namn_ = set(), set()
     with zipfile.ZipFile(buf, "w") as zf:

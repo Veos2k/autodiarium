@@ -59,7 +59,7 @@ class CSRFMiddleware:
             return
 
         method = scope.get("method", "")
-        if method not in ("POST", "PUT", "DELETE"):
+        if method not in ("POST", "PUT", "DELETE", "PATCH"):
             await self.app(scope, receive, send)
             return
 
@@ -75,11 +75,8 @@ class CSRFMiddleware:
             await self.app(scope, receive, send)
             return
 
-        # Check for cookie auth
-        cookie_header = None
-        for k, v in scope.get("headers", []):
-            if k == b"cookie":
-                cookie_header = v.decode("utf-8")
+        # Check for cookie auth. Alla Cookie-rubriker räknas (en klient kan skicka flera).
+        cookie_header = "; ".join(v.decode("latin-1") for k, v in scope.get("headers", []) if k == b"cookie") or None
 
         # Inloggningen kräver ingen CSRF-kod: en gammal sessionscookie får inte hindra ny inloggning.
         path = scope.get("path")
@@ -156,6 +153,11 @@ app = FastAPI(title="Diarium API")
 @app.on_event("startup")
 def _starta_schema():
     """Starta schematraden för säkerhetskopia."""
+    if os.environ.get("DIARIUM_DEMO") == "1":
+        import logging
+        logging.getLogger("diarium").warning(
+            "DIARIUM_DEMO=1: inloggningssidan har knappar som loggar in som vilken användare som helst utan kod. "
+            "Bara för demo med påhittade uppgifter. Sätt aldrig DIARIUM_DEMO i drift.")
     from . import backup
     db_path = os.environ.get("DIARIUM_DB", "data/diarium.db")
     if not os.path.isabs(db_path):
@@ -185,12 +187,19 @@ class SakerhetsHuvuden:
             if msg["type"] == "http.response.start":
                 h = list(msg.get("headers", []))
                 namn = {k.lower() for k, _ in h}
+                # X-XSS-Protection: 0 stänger av webbläsarnas gamla XSS-filter, som själv gick att missbruka (OWASP).
                 extra = [(b"x-content-type-options", b"nosniff"), (b"x-frame-options", b"DENY"),
-                         (b"referrer-policy", b"same-origin")]
+                         (b"referrer-policy", b"same-origin"), (b"x-xss-protection", b"0")]
                 typ = dict(h).get(b"content-type", b"")
                 if typ.startswith(b"text/html"):
                     extra.append((b"content-security-policy", CSP.encode()))
+                elif typ.startswith(b"application/json"):
+                    extra.append((b"content-security-policy", b"default-src 'none'; frame-ancestors 'none'"))
+                if not scope.get("path", "").startswith("/static/"):
+                    # Handlingar, exporter och sidor ska inte ligga kvar i webbläsarens cache (delade datorer).
                     extra.append((b"cache-control", b"no-store"))
+                if os.environ.get("DIARIUM_HTTPS", "") == "1":
+                    extra.append((b"strict-transport-security", b"max-age=31536000"))
                 msg["headers"] = h + [(k, v) for k, v in extra if k not in namn]
             await send(msg)
 
@@ -393,8 +402,13 @@ def check_step_up(request, user):
 
 
 def check_step_up_token(user, kod):
-    """Verify step-up token against user."""
+    """Verify step-up token against user. Felaktiga koder räknas per användare, så att en övertagen
+    session inte kan gissa fram personens kod."""
+    from .auth import SPARR
     if not kod:
+        return False
+    nyckel = f"step-up:{user['id']}"
+    if SPARR.spärrad(nyckel):
         return False
     conn = get_db()
     try:
@@ -402,7 +416,10 @@ def check_step_up_token(user, kod):
                            (hashlib.sha256(kod.encode("utf-8")).hexdigest(),)).fetchone()
     finally:
         conn.close()
-    return row is not None and row["id"] == user["id"]
+    ok = row is not None and row["id"] == user["id"]
+    if not ok:
+        SPARR.misslyckad(nyckel)
+    return ok
 
 
 def require_role(request, *roles):
@@ -982,6 +999,42 @@ async def handling_spara(request: Request, id: int):
         return Response(content=json.dumps({"andrade_falt": sorted(andrat)}), media_type="application/json",
                         headers=kvitto("Klart. Ändringarna i handlingen är sparade." if andrat
                                        else "Inget ändrades. Uppgifterna var redan sparade."))
+    finally:
+        conn.close()
+
+
+CHATT_ANDRING_FALT = {"beskrivning", "datum", "avsandare", "mottagare", "process_kod", "kanal", "taggar"}
+
+
+@app.post("/api/handlingar/{id}/chatt-andring")
+async def handling_chatt_andring(request: Request, id: int):
+    """Personen klickade Ja på en ändring som chatten föreslog. Först nu sparas den, i personens namn.
+
+    andringar: de nya värdena (JSON). fore: värdena när frågan visades. Har handlingen ändrats sedan dess, sparas
+    inget: frågan gäller inte längre. Bara fälten som chatten får föreslå (aldrig allmän handling eller sekretess)."""
+    user = require_role(request, "ADMIN")
+    form = await request.form()
+    try:
+        nya, fore = json.loads(str(form.get("andringar", ""))), json.loads(str(form.get("fore", "")))
+    except ValueError:
+        raise HTTPException(400, "Ändringen gick inte att läsa. Fråga chatten igen.")
+    if not isinstance(nya, dict) or not isinstance(fore, dict) or not nya or not set(nya) <= CHATT_ANDRING_FALT:
+        raise HTTPException(400, "Chatten kan inte ändra de uppgifterna.")
+    conn = get_db()
+    try:
+        try:
+            nu = handling_andra(conn, id, nya, spara=False)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        if json.dumps({k: v[0] for k, v in nu.items()}, sort_keys=True) != json.dumps(fore, sort_keys=True):
+            raise HTTPException(409, "Handlingen har ändrats sedan chatten frågade. Inget är sparat. Fråga chatten igen.")
+        try:
+            andrat = handling_andra(conn, id, nya, aktor=("ANVANDARE", str(user["id"])), via="chatten")
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        _via_chatten(conn, form, user, "handling", id)
+        return Response(content=json.dumps({"andrade_falt": sorted(andrat)}), media_type="application/json",
+                        headers=kvitto("Klart. Ändringen i handlingen är sparad."))
     finally:
         conn.close()
 
@@ -1591,6 +1644,18 @@ async def installningar_put(request: Request):
     """Spara inställningar."""
     user = require_role(request, "ADMIN")
     body = await request.json()
+    if not isinstance(body, dict):
+        raise HTTPException(400, "Skicka inställningarna som ett JSON-objekt.")
+    from . import backup
+    if "mcp_token" in body:
+        # AI-stödets nyckel byts bara med diarium-init på servern, aldrig via webben.
+        raise HTTPException(400, "Inställningen mcp_token kan inte ändras här.")
+    for k in body:
+        if k in backup.NYCKLAR:
+            try:
+                body[k] = backup.validera(k, body[k])  # samma kontroll som på sidan Säkerhetskopia
+            except ValueError as e:
+                raise HTTPException(400, str(e))
     conn = get_db()
     try:
         with conn:  # varje ändring loggas
@@ -2614,7 +2679,8 @@ async def fel_som_sida(request: Request, exc: StarletteHTTPException):
 
 def _fel_svar(request, status, rubrik, text):
     # Svar på oväntade fel skickas utanför SakerhetsHuvuden, så rubrikerna sätts här också.
-    huvud = {"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "same-origin"}
+    huvud = {"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "same-origin",
+             "X-XSS-Protection": "0"}
     if request.url.path.startswith("/api/") or request.headers.get("hx-request") or \
             "text/html" not in request.headers.get("accept", ""):
         from fastapi.responses import JSONResponse

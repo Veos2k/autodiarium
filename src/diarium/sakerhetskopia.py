@@ -207,7 +207,7 @@ def ladda_upp(fil, fjarr=None):
         raise OSError("Inget mål. Sätt DIARIUM_BACKUP_FJARR, till exempel gdrive:diarium.")
     if not fil.endswith(".gpg"):
         raise OSError("Bara krypterade filer (.gpg) får lämna huset.")
-    _kor(["rclone", "copy", "--no-traverse", fil, fjarr])
+    _kor(["rclone", "copy", "--no-traverse", "--", fil, fjarr])
     return fjarr
 
 
@@ -234,7 +234,7 @@ def rensa(mal, dagar=None, fjarr=None):
     if fjarr:
         # Google Drive lägger annars filerna i papperskorgen, och de finns kvar cirka 30 dagar till.
         # Andra lagringstjänster bryr sig inte om flaggan.
-        _kor(["rclone", "delete", "--drive-use-trash=false", "--min-age", f"{dagar}d", fjarr])
+        _kor(["rclone", "delete", "--drive-use-trash=false", "--min-age", f"{dagar}d", "--", fjarr])
     return bort
 
 

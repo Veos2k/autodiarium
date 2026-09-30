@@ -88,7 +88,7 @@ Nere till höger finns **Fråga AI**. Där kan du ställa frågor om reglerna oc
 
 Tänk på det här:
 - Svaret kommer från en AI och kan vara fel. Läs alltid källan som svaret länkar till.
-- AI:n kan bara läsa. Den kan inte ändra något, och den fattar inga beslut.
+- AI:n ändrar aldrig något själv, och den fattar inga beslut. Ber du den göra något, till exempel skapa ett ärende, frågar den Ja eller Nej. Inget händer förrän du klickar Ja.
 - Skriv inga namn eller personnummer i frågan.
 - Frågan och svaret sparas inte på servern, bara i din webbläsare tills du loggar ut. Alla flikar visar samma samtal. Loggen visar bara att du har använt chatten.
 - AI:n minns inget från tidigare inloggningar. Det som ska sparas skriver du i diariet, till exempel som en kommentar på en begäran.

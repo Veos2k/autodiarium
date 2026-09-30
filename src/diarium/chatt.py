@@ -181,9 +181,10 @@ def verktyg_for(roll):
             "type": "function",
             "function": {
                 "name": "andra_handling",
-                "description": ("Ändra uppgifter i den handling som personen tittar på nu. Ändringen sparas direkt "
-                                "i personens namn och loggas. Skicka bara de fält som ska ändras. "
-                                "Kan lägga till och ta bort taggar samt ändra kanal."),
+                "description": ("Föreslå en ändring av uppgifterna i den handling som personen tittar på nu. Personen "
+                                "får frågan Ja eller Nej i chatten, med vad som ändras. Inget sparas förrän hen klickar "
+                                "Ja; då sparas ändringen i personens namn och loggas. Skicka bara de fält som ska "
+                                "ändras. Kan lägga till och ta bort taggar samt ändra kanal."),
                 "parameters": {
                     "type": "object",
                     "properties": {
@@ -395,13 +396,9 @@ async def svara(conn, user, fraga, historik, sida=None):
                 result = json.dumps({"fel": f"gränsen på {MAX_UPPSLAG} uppslag för en fråga är nådd"}, ensure_ascii=False)
             else:
                 verktygsanrop += 1
-                if namn == "andra_handling":
-                    res = andra_handling(conn, user, sida, args)
-                    effekt["ladda_om"] = effekt["ladda_om"] or bool(res.get("andrat"))
-                    result = json.dumps(res, ensure_ascii=False)
-                elif namn == "sakerhetskopia_status":
+                if namn == "sakerhetskopia_status":
                     result = run_verktyg(conn, namn, args)
-                elif namn in ("skapa_arende", "koppla_till_arende", "registrera_begaran", "godkann_handling",
+                elif namn in ("andra_handling", "skapa_arende", "koppla_till_arende", "registrera_begaran", "godkann_handling",
                               "expediera_begaran", "hantera_rattelse",
                               "sakerhetskopia_starta", "sakerhetskopia_installning"):
                     res, fraga_ = bekrafta(conn, user, sida, namn, args)
@@ -519,6 +516,8 @@ def bekrafta(conn, user, sida, namn, args):
     Returnerar (svar till modellen, bekräftelse eller None). Bekräftelsen: {action, falt, fraga}.
     """
     hid = _sidans_handling(sida)
+    if namn == "andra_handling":
+        return andra_handling(conn, user, sida, args)
     if namn == "godkann_handling":
         if user.get("roll") not in ("ADMIN", "BESLUTSFATTARE"):
             return {"fel": "verktyget är inte tillåtet"}, None
@@ -740,93 +739,83 @@ CHATT_FALT = ("beskrivning", "datum", "avsandare", "mottagare", "process_kod")
 
 
 def andra_handling(conn, user, sida, args):
-    """Ändra handlingen på sidan som personen står på. Bara vissa fält; aldrig allmän/sekretess."""
+    """Föreslå en ändring i handlingen på sidan som personen står på. Bara vissa fält; aldrig allmän/sekretess.
+
+    Inget sparas här. Ändringen kontrolleras och visas som en fråga med Ja och Nej: först när personen klickar Ja
+    sparas den, i personens namn (api.handling_chatt_andring). Returnerar (svar till modellen, bekräftelse eller None).
+    """
     from urllib.parse import urlsplit
     m = re.fullmatch(r"/handlingar/(\d+)", urlsplit(sida).path) if isinstance(sida, str) else None
     if user.get("roll") != "ADMIN":
-        return {"fel": "verktyget är inte tillåtet"}
+        return {"fel": "verktyget är inte tillåtet"}, None
     if not m:
-        return {"fel": "Öppna handlingen först. Du kan bara ändra den handling som personen tittar på."}
+        return {"fel": "Öppna handlingen först. Du kan bara ändra den handling som personen tittar på."}, None
     hid = int(m.group(1))
     nya = {k: str(args[k]) for k in CHATT_FALT if isinstance(args.get(k), (str, int, float))}
     if "datum" in nya:
         nya["datum"] = nya["datum"].strip().replace(" ", "T", 1)
-    
-    # Hantera taggar
-    lagg_till = args.get("taggar_lagg_till")
-    ta_bort = args.get("taggar_ta_bort")
-    if isinstance(lagg_till, list):
-        lagg_till = [str(t) for t in lagg_till]
-    else:
-        lagg_till = []
-    if isinstance(ta_bort, list):
-        ta_bort = [str(t) for t in ta_bort]
-    else:
-        ta_bort = []
-    
-    # Hantera kanal
-    kanal = args.get("kanal")
-    if kanal is not None:
-        kanal = str(kanal)
-    
+
+    # Taggar anges med slug. Bara godkända taggar kan läggas till.
+    lagg_till = [str(t) for t in args.get("taggar_lagg_till")] if isinstance(args.get("taggar_lagg_till"), list) else []
+    ta_bort = [str(t) for t in args.get("taggar_ta_bort")] if isinstance(args.get("taggar_ta_bort"), list) else []
+    kanal = str(args["kanal"]) if args.get("kanal") is not None else None
     if not nya and not lagg_till and not ta_bort and kanal is None:
-        return {"fel": "Inga fält att ändra."}
-    
-    # Validera kanal
+        return {"fel": "Inga fält att ändra."}, None
     if kanal is not None and kanal not in service.KANALER:
-        return {"fel": f"Okänd kanal: {kanal}."}
-    
-    # Validera taggar och mappade till id
-    nuvarande_taggar = conn.execute("SELECT ht.tagg_id FROM handling_tagg ht WHERE ht.handling_id = ?", (hid,)).fetchall()
-    nuvarande_ids = {r[0] for r in nuvarande_taggar}
-    nuvarande_slugs = {r[0]: r[1] for r in conn.execute(
-        "SELECT t.slug, ht.tagg_id FROM handling_tagg ht JOIN tagg t ON t.id = ht.tagg_id WHERE ht.handling_id = ?", (hid,))}
-    
-    # Mappa slugs till ids (bara godkända)
-    nya_ids = set(nuvarande_ids)
+        return {"fel": f"Okänd kanal: {kanal}."}, None
+    nya_ids = {r[0] for r in conn.execute("SELECT tagg_id FROM handling_tagg WHERE handling_id = ?", (hid,))}
     for slug in lagg_till:
         rad = conn.execute("SELECT id FROM tagg WHERE slug = ? AND godkand = 1", (slug,)).fetchone()
         if not rad:
-            return {"fel": f"Okänd tagg: {slug}. Välj bland de godkända taggarna."}
+            return {"fel": f"Okänd tagg: {slug}. Välj bland de godkända taggarna."}, None
         nya_ids.add(rad[0])
     for slug in ta_bort:
-        # Hitta id för slug
         rad = conn.execute("SELECT ht.tagg_id FROM handling_tagg ht JOIN tagg t ON t.id = ht.tagg_id "
-                          "WHERE ht.handling_id = ? AND t.slug = ?", (hid, slug)).fetchone()
+                           "WHERE ht.handling_id = ? AND t.slug = ?", (hid, slug)).fetchone()
         if rad:
             nya_ids.discard(rad[0])
-        # Om sluset inte finns på handlingen, ta bort det ändå om det är godkänt
-        # (det är OK att ta bort något som inte finns)
-    
-    # Sätt taggar
     if lagg_till or ta_bort:
         nya["taggar"] = sorted(nya_ids)
-    
-    # Sätt kanal
     if kanal is not None:
         nya["kanal"] = kanal
-    
+
     try:
-        andrat = service.handling_andra(conn, hid, nya, aktor=("ANVANDARE", str(user["id"])),
-                                        via="chatten")
+        andrat = service.handling_andra(conn, hid, nya, spara=False)
     except ValueError as e:
-        return {"fel": str(e)}
-    
-    # Visa taggar som slugs i resultatet
-    result = {}
-    for k, v in andrat.items():
-        if k == "taggar":
-            # v är (fore, efter) med id-listor
-            fore_slugs = [nuvarande_slugs.get(tid) or tid for tid in v[0]]
-            # Mappa efter till slugs
-            after_slugs = []
-            for tid in v[1]:
-                slug_rad = conn.execute("SELECT slug FROM tagg WHERE id = ?", (tid,)).fetchone()
-                after_slugs.append(slug_rad[0] if slug_rad else tid)
-            result[k] = {"fore": fore_slugs, "efter": after_slugs}
-        else:
-            result[k] = {"fore": v[0], "efter": v[1]}
-    return {"andrat": result}
+        return {"fel": str(e)}, None
+    if not andrat:
+        return {"fel": "Uppgifterna är redan så. Det finns inget att ändra."}, None
+    delar = [_andring_text(conn, falt, fore, efter) for falt, (fore, efter) in andrat.items()]
+    granskad = conn.execute("SELECT granskad_av FROM handling WHERE id = ?", (hid,)).fetchone()["granskad_av"]
+    fraga = f"Vill du ändra handling {hid}: " + "; ".join(delar) + "?"
+    if granskad:
+        fraga += " Handlingen är redan godkänd. Ändringen syns i handlingens ändringshistorik."
+    falt = {"andringar": json.dumps({k: v[1] for k, v in andrat.items()}, ensure_ascii=False),
+            "fore": json.dumps({k: v[0] for k, v in andrat.items()}, ensure_ascii=False)}
+    return {"vantar_pa_svar": True}, {"action": f"/api/handlingar/{hid}/chatt-andring", "falt": falt, "fraga": fraga}
+
+
+def _andring_text(conn, falt, fore, efter):
+    """En ändring i klarspråk för frågan: "beskrivning från ”A” till ”B”", "taggar: lägg till X"."""
+    from .ui import FALT_NAMN, KODER, datum_filter
+    namn = FALT_NAMN.get(falt, falt).lower()
+    if falt == "taggar":
+        tnamn = {r["id"]: r["namn"] for r in conn.execute("SELECT id, namn FROM tagg")}
+        till = [tnamn.get(t, str(t)) for t in efter if t not in fore]
+        bort = [tnamn.get(t, str(t)) for t in fore if t not in efter]
+        return "taggar: " + ", ".join(([f"lägg till {', '.join(till)}"] if till else []) +
+                                      ([f"ta bort {', '.join(bort)}"] if bort else []))
+
+    def visa(v):
+        if not v:
+            return "–"
+        if falt == "datum":
+            return datum_filter(v)
+        if falt == "process_kod":
+            from .katalog import IHP
+            return f"{v} {IHP.get(v, {}).get('namn', '')}".strip()
+        return KODER.get(v, v) if falt == "kanal" else str(v)
+    return f"{namn} från ”{visa(fore)}” till ”{visa(efter)}”"
 
 
 def ai_klassning(conn, hid):

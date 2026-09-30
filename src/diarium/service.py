@@ -613,14 +613,15 @@ KANALER = ("INTAKE", "MEJL", "BREV", "SKANNER", "UPPLADDNING", "UPLOAD", "TELEFO
            "GOOGLE_DRIVE", "GOOGLE_CHAT", "INFOMENTOR", "NEXTCLOUD")
 
 
-def handling_andra(conn, handling_id, nya, aktor=("ANVANDARE", None), godkann_av=None, via=None):
+def handling_andra(conn, handling_id, nya, aktor=("ANVANDARE", None), godkann_av=None, via=None, spara=True):
     """En människa ändrar uppgifter i en handling direkt.
 
     nya: dict med de fält i ANDRA_FALT som formuläret skickar. datum är lokal tid
     (YYYY-MM-DDTHH:MM) eller ISO. sekretess_lagrum, sekretess_falt och taggar är listor
     (taggar = tagg-id). Alla fält valideras tillsammans. Bara ändrade fält loggas, med gammalt
     och nytt värde. Ingen orsak krävs. godkann_av: granska samtidigt (Spara och godkänn).
-    Returnerar en dict med ändrade fält {falt: (fore, efter)}.
+    Returnerar en dict med ändrade fält {falt: (fore, efter)}. spara=False: bara kontrollen, inget sparas
+    (chatten visar ändringen och frågar Ja eller Nej först).
     """
     from zoneinfo import ZoneInfo
     row = conn.execute("SELECT * FROM handling WHERE id = ? AND gallrad_at IS NULL", (handling_id,)).fetchone()
@@ -702,6 +703,8 @@ def handling_andra(conn, handling_id, nya, aktor=("ANVANDARE", None), godkann_av
         raise ValueError(" ".join(fel))
 
     andrat = {k: (fore[k], efter[k]) for k in ANDRA_FALT if efter[k] != fore[k]}
+    if not spara:
+        return andrat
     with conn:
         if andrat:
             # Diariets datum är inkom_at om det finns (intaget sätter det), annars upprattad_at.
@@ -1971,6 +1974,7 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
     if not beg:
         raise ValueError("begaran not found")
 
+
     # Endast användare med kan_besluta får besluta om maskning/avslag
     if typ != "UTLAMNANDE" or maskning_ids:
         if not user.get("kan_besluta"):
@@ -1981,6 +1985,18 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
             f = conn.execute("SELECT h.sekretess_lagrum FROM fil f JOIN handling h ON f.handling_id = h.id WHERE f.id = ?", (fid,)).fetchone()
             if f and f[0] and f[0] != "[]":
                 raise PermissionError("En handling har en sekretessmarkering. Den som har beslutsrätt ska pröva den.")
+
+    # Bara handlingar i begäran kan lämnas ut genom beslutet (också när fil_ids kommer från en API-klient).
+    fil_ids = [int(x) for x in fil_ids]
+    if fil_ids:
+        i_begaran = {r[0] for r in conn.execute(
+            "SELECT f.id FROM begaran_handling bh JOIN fil f ON f.handling_id = bh.handling_id WHERE bh.begaran_id = ?",
+            (begaran_id,))}
+        if any(fid not in i_begaran for fid in fil_ids):
+            raise ValueError("En fil hör inte till någon handling i begäran.")
+    # Avslag: inget lämnas ut. Handlingarna får aldrig följa med beslutet i länken, och ingen avgift tas ut.
+    if typ == "AVSLAG":
+        fil_ids, maskning_ids = [], []
 
     # Verifiera maskningar
     maskning_fil_map = {}

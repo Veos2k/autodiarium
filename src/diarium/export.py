@@ -346,6 +346,9 @@ def _importera_från_mapp(mapp, kalla, db_mal, store_mal):
             if t in HOPPA_OVER:
                 continue
             kolumner = info["tabeller"][t]
+            # Namnen kommer från exportens export.json och sätts in i SQL: bara tabeller som finns i schemat.
+            if not conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (t,)).fetchone():
+                raise OSError(f"okänd tabell i exporten: {t}")
 
             # Kontrollera att kolumnerna finns i det nya schemat
             info_rows = conn.execute(f"PRAGMA table_info({t})").fetchall()
