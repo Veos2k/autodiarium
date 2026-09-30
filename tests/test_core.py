@@ -197,7 +197,17 @@ def test_klassa_beskrivning_sekretessfalt(db):
     with pytest.raises(ValueError, match="sekretessfält"):
         klassa(db, hid, "inkommen_handling", "ALLMAN", "3.1",
                "INKOMMEN", "2027-01-15T10:00:00", "Sven Svensson", "Rektor",
-               "Gällande Sven Svensson", [], ["avsandare"])
+               "Gällande Sven Svensson", ["OSL 23:1"], ["avsandare"])
+
+
+def test_klassa_dolt_falt_kraver_lagrum(db):
+    """Ett fält döljs i diariet bara med ett lagrum (fel hittat 2026-09-30: avsändaren doldes utan markering)."""
+    db.execute("INSERT INTO handling (inkom_at) VALUES ('2027-01-15T10:00:00')")
+    db.commit()
+    hid = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+    with pytest.raises(ValueError, match="kräver sekretess_lagrum"):
+        klassa(db, hid, "inkommen_handling", "ALLMAN", "3.1", "INKOMMEN", "2027-01-15T10:00:00",
+               "Anna Lindström", "Registrator", "Begäran om allmän handling – elev åk 5", [], ["avsandare"])
 
 
 def test_arendenumerering_sekventiell(db):

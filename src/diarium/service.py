@@ -147,6 +147,10 @@ def klassa(conn, handling_id, avsikt, allman_status, process_kod,
     for f in (sekretess_falt or []):
         if f not in ALLOWED_SEKRETESS_FALT:
             raise ValueError(f"ogiltigt sekretess_falt: {f}")
+    if sekretess_falt and not sekretess_lagrum:
+        # Ett fält döljs i diariet bara när uppgiften omfattas av sekretess (5 kap. 2 § OSL): ange lagrummet.
+        # Samma regel som när en människa sparar (handling_andra). Fel hittat 2026-09-30: avsändaren doldes utan lagrum.
+        raise ValueError("sekretess_falt kräver sekretess_lagrum: ange lagrummet som gör att fältet döljs")
 
     # Det som en människa redan har fyllt i (på Skapa, i en tjänsteanteckning eller i formuläret) skriver AI:n aldrig
     # över: det är fakta, eller ett val som någon har gjort. AI:n föreslår bara resten (beslut av användaren 2026-09-27).
