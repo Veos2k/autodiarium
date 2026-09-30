@@ -13,7 +13,7 @@ Från den 1 januari 2027 har alla rätt att ta del av allmänna handlingar hos {
 - För kopior och utskrifter tar vi ut en avgift enligt vår fastställda avgift: {{avgift_text}}.
 
 ## Hur lång tid det tar
-Vi börjar direkt när begäran kommer in. Enkla begäran brukar vi besvara inom en eller ett par arbetsdagar. Om handlingarna måste sekretessprövas eller är många kan det ta längre tid. Du får alltid ett ärendenummer och besked om när du kan räkna med svar.
+Vi börjar direkt när begäran kommer in. En enkel begäran brukar vi besvara inom en eller ett par arbetsdagar. Om handlingarna måste sekretessprövas eller är många kan det ta längre tid. Du får alltid ett ärendenummer och besked om när du kan räkna med svar.
 
 ## Sekretess
 Vissa uppgifter är hemliga enligt offentlighets- och sekretesslagen, till exempel uppgifter om enskilda elevers hälsa och personliga förhållanden. Då lämnar vi ut handlingen med de uppgifterna maskerade, eller inte alls. Du får alltid ett skriftligt beslut med skälen om du vill.
