@@ -993,7 +993,8 @@ async def handling_spara(request: Request, id: int):
         conn.close()
 
 
-CHATT_ANDRING_FALT = {"beskrivning", "datum", "avsandare", "mottagare", "process_kod", "kanal", "taggar"}
+from .service import ANDRA_FALT  # noqa: E402
+CHATT_ANDRING_FALT = set(ANDRA_FALT)  # samma uppgifter som AI-stödet föreslår (beslut 2026-09-30)
 
 
 @app.post("/api/handlingar/{id}/chatt-andring")
@@ -1001,7 +1002,7 @@ async def handling_chatt_andring(request: Request, id: int):
     """Personen klickade Ja på en ändring som chatten föreslog. Först nu sparas den, i personens namn.
 
     andringar: de nya värdena (JSON). fore: värdena när frågan visades. Har handlingen ändrats sedan dess, sparas
-    inget: frågan gäller inte längre. Bara fälten som chatten får föreslå (aldrig allmän handling eller sekretess)."""
+    inget: frågan gäller inte längre. Bara uppgifter i handlingen (ANDRA_FALT), och bara registratorn."""
     user = require_role(request, "ADMIN")
     form = await request.form()
     try:

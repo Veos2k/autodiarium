@@ -9,7 +9,7 @@ import re
 
 import httpx
 
-from .katalog import wiki_sok, ladda_mallar, ladda_wiki, CONTENT_DIR
+from .katalog import wiki_sok, ladda_mallar, ladda_wiki, CONTENT_DIR, LAGRUM
 from . import service
 from .agent import get_llm_url
 
@@ -181,10 +181,11 @@ def verktyg_for(roll):
             "type": "function",
             "function": {
                 "name": "andra_handling",
-                "description": ("Föreslå en ändring av uppgifterna i den handling som personen tittar på nu. Personen "
-                                "får frågan Ja eller Nej i chatten, med vad som ändras. Inget sparas förrän hen klickar "
-                                "Ja; då sparas ändringen i personens namn och loggas. Skicka bara de fält som ska "
-                                "ändras. Kan lägga till och ta bort taggar samt ändra kanal."),
+                "description": ("Föreslå en ändring av uppgifterna i den handling som personen tittar på nu: samma "
+                                "uppgifter som AI-stödet föreslår när handlingen kommer in, också sekretessmarkering, "
+                                "vad som döljs i diariet och om handlingen är allmän. Personen får frågan Ja eller Nej i "
+                                "chatten, med vad som ändras. Inget sparas förrän hen klickar Ja; då sparas ändringen i "
+                                "personens namn och loggas. Skicka bara de fält som ska ändras."),
                 "parameters": {
                     "type": "object",
                     "properties": {
@@ -198,6 +199,19 @@ def verktyg_for(roll):
                         "taggar_ta_bort": {"type": "array", "items": {"type": "string"},
                                            "description": "Tagg-slugs att ta bort"},
                         "kanal": {"type": "string", "description": "Kanalkod, till exempel MEJL, BREV, SKANNER, UPLOAD, TELEFON, BESOK"},
+                        "riktning": {"type": "string", "enum": ["INKOMMEN", "UPPRATTAD"]},
+                        "allman_status": {"type": "string", "enum": sorted(service.ALLOWED_ALLMAN_STATUS),
+                                          "description": "ALLMAN, EJ_ALLMAN (inte allmän), RINGA_BETYDELSE, FORE_2027"},
+                        "sekretess_lagrum_lagg_till": {"type": "array", "items": {"type": "string", "enum": list(LAGRUM)},
+                                                       "description": "Lagrum att lägga till i sekretessmarkeringen"},
+                        "sekretess_lagrum_ta_bort": {"type": "array", "items": {"type": "string", "enum": list(LAGRUM)},
+                                                     "description": "Lagrum att ta bort ur sekretessmarkeringen"},
+                        "dolj_lagg_till": {"type": "array", "items": {"type": "string",
+                                                                      "enum": sorted(service.ALLOWED_SEKRETESS_FALT)},
+                                           "description": "Fält som ska döljas i diariet (kräver ett lagrum)"},
+                        "dolj_ta_bort": {"type": "array", "items": {"type": "string",
+                                                                    "enum": sorted(service.ALLOWED_SEKRETESS_FALT)},
+                                         "description": "Fält som inte längre ska döljas i diariet"},
                     },
                 }
             }
@@ -735,11 +749,18 @@ def visa_sida(sida_lank, conn=None, user=None):
     return {"visas": lank}, lank
 
 
-CHATT_FALT = ("beskrivning", "datum", "avsandare", "mottagare", "process_kod")
+CHATT_FALT = ("beskrivning", "datum", "avsandare", "mottagare", "process_kod", "riktning", "allman_status")
+# Ändringar som tar bort ett skydd. Frågan säger det tydligt, så att personen läser handlingen innan hen svarar Ja.
+SKYDD_BORT = "Obs: ändringen tar bort ett skydd. Kontrollera handlingen innan du svarar Ja."
+
+
+def _lista(args, namn):
+    return [str(v) for v in args.get(namn)] if isinstance(args.get(namn), list) else []
 
 
 def andra_handling(conn, user, sida, args):
-    """Föreslå en ändring i handlingen på sidan som personen står på. Bara vissa fält; aldrig allmän/sekretess.
+    """Föreslå en ändring i handlingen på sidan som personen står på: samma uppgifter som AI-stödet föreslår när
+    handlingen kommer in (beslut av användaren 2026-09-30; förut aldrig allmän handling eller sekretess).
 
     Inget sparas här. Ändringen kontrolleras och visas som en fråga med Ja och Nej: först när personen klickar Ja
     sparas den, i personens namn (api.handling_chatt_andring). Returnerar (svar till modellen, bekräftelse eller None).
@@ -759,8 +780,19 @@ def andra_handling(conn, user, sida, args):
     lagg_till = [str(t) for t in args.get("taggar_lagg_till")] if isinstance(args.get("taggar_lagg_till"), list) else []
     ta_bort = [str(t) for t in args.get("taggar_ta_bort")] if isinstance(args.get("taggar_ta_bort"), list) else []
     kanal = str(args["kanal"]) if args.get("kanal") is not None else None
-    if not nya and not lagg_till and not ta_bort and kanal is None:
+    lagrum_till, lagrum_bort = _lista(args, "sekretess_lagrum_lagg_till"), _lista(args, "sekretess_lagrum_ta_bort")
+    dolj_till, dolj_bort = _lista(args, "dolj_lagg_till"), _lista(args, "dolj_ta_bort")
+    if not nya and not lagg_till and not ta_bort and kanal is None and not (lagrum_till or lagrum_bort or dolj_till or dolj_bort):
         return {"fel": "Inga fält att ändra."}, None
+    rad = conn.execute("SELECT sekretess_lagrum, sekretess_falt FROM handling WHERE id = ?", (hid,)).fetchone()
+    if rad is None:
+        return {"fel": "Handlingen finns inte."}, None
+    if lagrum_till or lagrum_bort:
+        nu = set(json.loads(rad[0] or "[]"))
+        nya["sekretess_lagrum"] = sorted((nu | set(lagrum_till)) - set(lagrum_bort))
+    if dolj_till or dolj_bort:
+        nu = set(json.loads(rad[1] or "[]"))
+        nya["sekretess_falt"] = sorted((nu | set(dolj_till)) - set(dolj_bort))
     if kanal is not None and kanal not in service.KANALER:
         return {"fel": f"Okänd kanal: {kanal}."}, None
     nya_ids = {r[0] for r in conn.execute("SELECT tagg_id FROM handling_tagg WHERE handling_id = ?", (hid,))}
@@ -788,6 +820,14 @@ def andra_handling(conn, user, sida, args):
     delar = [_andring_text(conn, falt, fore, efter) for falt, (fore, efter) in andrat.items()]
     granskad = conn.execute("SELECT granskad_av FROM handling WHERE id = ?", (hid,)).fetchone()["granskad_av"]
     fraga = f"Vill du ändra handling {hid}: " + "; ".join(delar) + "?"
+    tar_bort_skydd = any(
+        (falt in ("sekretess_lagrum", "sekretess_falt") and set(fore) - set(efter)) or
+        (falt == "allman_status" and efter in ("EJ_ALLMAN", "RINGA_BETYDELSE"))
+        for falt, (fore, efter) in andrat.items())
+    if tar_bort_skydd:
+        fraga += " " + SKYDD_BORT
+    if "sekretess_lagrum" in andrat and andrat["sekretess_lagrum"][1]:
+        fraga += " En sekretessmarkering är inget beslut: varje begäran prövas när den kommer."
     if granskad:
         fraga += " Handlingen är redan godkänd. Ändringen syns i handlingens ändringshistorik."
     falt = {"andringar": json.dumps({k: v[1] for k, v in andrat.items()}, ensure_ascii=False),
@@ -809,12 +849,14 @@ def _andring_text(conn, falt, fore, efter):
     def visa(v):
         if not v:
             return "–"
+        if isinstance(v, list):  # sekretessmarkeringens lagrum, eller vad som döljs i diariet
+            return ", ".join(FALT_NAMN.get(x, x).lower() if falt == "sekretess_falt" else str(x) for x in v)
         if falt == "datum":
             return datum_filter(v)
         if falt == "process_kod":
             from .katalog import IHP
             return f"{v} {IHP.get(v, {}).get('namn', '')}".strip()
-        return KODER.get(v, v) if falt == "kanal" else str(v)
+        return KODER.get(v, v) if falt in ("kanal", "allman_status", "riktning") else str(v)
     return f"{namn} från ”{visa(fore)}” till ”{visa(efter)}”"
 
 

@@ -57,16 +57,44 @@ def test_inget_sparas_om_handlingen_har_andrats_sedan_fragan(env, monkeypatch):
     assert rader(db, f"SELECT beskrivning FROM handling WHERE id = {hid}") == "Någon annan ändrade den"
 
 
-def test_ja_kan_inte_andra_sekretess_eller_allman_handling(env):
+def test_chatten_foreslar_sekretessmarkering_och_dolt_falt(env, monkeypatch):
+    """Registratorn bad chatten markera en handling med sekretess (2026-09-30). Chatten kan föreslå samma uppgifter
+    som AI-stödet sätter vid intaget, också markeringen och vad som döljs i diariet. Inget sparas före Ja."""
+    client, db = env
+    hid = rader(db, "SELECT MIN(id) FROM handling WHERE gallrad_at IS NULL AND makulerad_at IS NULL "
+                    "AND (sekretess_lagrum IS NULL OR sekretess_lagrum = '[]') AND avsandare IS NOT NULL AND avsandare != ''")
+    logga_in(client, "ADMIN")
+    r = _fraga(client, monkeypatch, hid, sekretess_lagrum_lagg_till=["OSL 23:2 st.2"], dolj_lagg_till=["avsandare"])
+    text = BeautifulSoup(r.text, "html.parser").select_one("form.chatt-bekrafta").get_text(" ", strip=True)
+    assert "till ”OSL 23:2 st.2”" in text and "till ”avsändare”" in text and "inget beslut" in text
+    assert "tar bort ett skydd" not in text
+    assert rader(db, f"SELECT sekretess_lagrum FROM handling WHERE id = {hid}") in (None, "[]")
+    ja = _klicka_ja(client, r.text)
+    assert ja.status_code == 200, ja.text
+    assert json.loads(rader(db, f"SELECT sekretess_lagrum FROM handling WHERE id = {hid}")) == ["OSL 23:2 st.2"]
+    assert json.loads(rader(db, f"SELECT sekretess_falt FROM handling WHERE id = {hid}")) == ["avsandare"]
+    # Att ta bort markeringen igen säger tydligt att ett skydd tas bort.
+    r = _fraga(client, monkeypatch, hid, sekretess_lagrum_ta_bort=["OSL 23:2 st.2"], dolj_ta_bort=["avsandare"])
+    text = BeautifulSoup(r.text, "html.parser").select_one("form.chatt-bekrafta").get_text(" ", strip=True)
+    assert "tar bort ett skydd" in text
+
+
+def test_chatten_kan_inte_dolja_utan_lagrum_eller_hitta_pa_lagrum(env, monkeypatch):
     client, db = env
     hid = _godkand(db)
     logga_in(client, "ADMIN")
-    fore = rader(db, f"SELECT allman_status FROM handling WHERE id = {hid}")
-    for andring in ({"allman_status": "EJ_ALLMAN"}, {"sekretess_lagrum": ["OSL 23:1"]}, {"sekretess_falt": ["avsandare"]}):
-        r = client.post(f"/api/handlingar/{hid}/chatt-andring", headers={"X-CSRF": client.cookies.get("csrf")},
-                        data={"andringar": json.dumps(andring), "fore": "{}", "via": "chatten"})
-        assert r.status_code == 400, andring
-    assert rader(db, f"SELECT allman_status FROM handling WHERE id = {hid}") == fore
+    with client:
+        for args in ({"dolj_lagg_till": ["avsandare"], "sekretess_lagrum_ta_bort": ["OSL 23:1", "OSL 23:2", "OSL 23:2 st.2",
+                      "OSL 23:3", "OSL 25:1", "OSL 21:1", "OSL 21:3", "OSL 21:7", "OSL 39:1", "OSL 39:2", "OSL 39:3", "OSL 19:1"]},):
+            r = _fraga(client, monkeypatch, hid, **args)
+            assert BeautifulSoup(r.text, "html.parser").select_one("form.chatt-bekrafta") is None
+    # Ja-knappen kan bara ändra handlingens uppgifter, inget annat
+    r = client.post(f"/api/handlingar/{hid}/chatt-andring", headers={"X-CSRF": client.cookies.get("csrf")},
+                    data={"andringar": json.dumps({"gallrad_at": "2027-01-01"}), "fore": "{}", "via": "chatten"})
+    assert r.status_code == 400
+    r = client.post(f"/api/handlingar/{hid}/chatt-andring", headers={"X-CSRF": client.cookies.get("csrf")},
+                    data={"andringar": json.dumps({"sekretess_lagrum": ["OSL 99:9"]}), "fore": "{}", "via": "chatten"})
+    assert r.status_code == 400
 
 
 def test_bara_registratorn_kan_klicka_ja_pa_en_andring(env):

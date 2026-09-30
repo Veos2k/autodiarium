@@ -241,7 +241,10 @@ def test_verktyget_beskriver_taggar_och_kanal():
     props = t["function"]["parameters"]["properties"]
     assert props["taggar_lagg_till"]["type"] == "array" and props["taggar_ta_bort"]["type"] == "array"
     assert "kanal" in props
-    assert "sekretess_lagrum" not in props and "allman_status" not in props, "chatten ändrar aldrig sekretess eller allmän handling"
+    # Samma uppgifter som AI-stödet föreslår vid intaget (beslut 2026-09-30), med lagrum ur katalogen
+    assert props["allman_status"]["enum"] and props["riktning"]["enum"] == ["INKOMMEN", "UPPRATTAD"]
+    assert "OSL 23:2 st.2" in props["sekretess_lagrum_lagg_till"]["items"]["enum"]
+    assert set(props["dolj_lagg_till"]["items"]["enum"]) == {"avsandare", "mottagare", "beskrivning"}
 
 
 # --- chatten läser om sidan vid varje fråga och får läsa andra sidor ----------------------------

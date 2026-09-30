@@ -375,7 +375,7 @@ def test_chatten_andrar_handlingen_pa_sidan_och_loggar(env, monkeypatch):
     fore = c.execute("SELECT allman_status, sekretess_lagrum FROM handling WHERE id = ?", (hid,)).fetchone()
     c.close()
     modell = FalskModell(anrop("andra_handling", beskrivning="Faktura – läromedel svenska",
-                               allman_status="EJ_ALLMAN", sekretess_lagrum=["OSL 23:1"]),
+                               sekretess_lagrum=["OSL 23:1"], gallrad_at="2027-01-01"),
                          svar("Jag har ändrat beskrivningen."))
     monkeypatch.setattr(chatt, "anropa_llm", modell)
     r = _chatta_pa(client, "Ändra beskrivningen till Faktura – läromedel svenska", f"/handlingar/{hid}")
@@ -392,7 +392,7 @@ def test_chatten_andrar_handlingen_pa_sidan_och_loggar(env, monkeypatch):
     try:
         h = c.execute("SELECT beskrivning, allman_status, sekretess_lagrum FROM handling WHERE id = ?", (hid,)).fetchone()
         assert h[0] == "Faktura – läromedel svenska"
-        assert (h[1], h[2]) == tuple(fore), "chatten får aldrig ändra allmän handling eller sekretess"
+        assert (h[1], h[2]) == tuple(fore), "fält som verktyget inte har (sekretess_lagrum rått, gallrad_at) ignoreras"
         rad = c.execute("SELECT aktor_typ, aktor_id, kanal FROM audit_logg WHERE tabell = 'handling' AND rad_id = ? "
                         "AND atgard = 'UPDATE' ORDER BY id DESC LIMIT 1", (str(hid),)).fetchone()
         admin = c.execute("SELECT id FROM anvandare WHERE roll = 'ADMIN' ORDER BY id LIMIT 1").fetchone()[0]
