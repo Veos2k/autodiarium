@@ -751,8 +751,13 @@ def tool_ocr_spara(fil_id: int, text: str) -> dict:
 # Entrypoint
 # ============================================================
 
-def main():
+def main(argv=None):
     """Kör MCP-servern."""
+    import argparse
+    argparse.ArgumentParser(
+        prog="diarium-mcp",
+        description="MCP-servern för AI-stödet, på 127.0.0.1:DIARIUM_MCP_PORT (standard 8765). Kräver MCP-nyckeln "
+                    "från diarium-init (Authorization: Bearer). Databasen är DIARIUM_DB.").parse_args(argv)
     import uvicorn
     app = AuthMiddleware(mcp.streamable_http_app())
     uvicorn.run(app, host="127.0.0.1", port=int(os.environ.get("DIARIUM_MCP_PORT", "8765")))

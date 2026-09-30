@@ -94,8 +94,13 @@ def poll_imap():
         conn.close()
 
 
-def main():
+def main(argv=None):
     """Main watcher loop."""
+    import argparse
+    argparse.ArgumentParser(
+        prog="diarium-watch",
+        description="Hämta nya handlingar var 30:e sekund: filer i skannermappen (DIARIUM_SCAN_DIR) och olästa mejl "
+                    "(IMAP_HOST, IMAP_USER, IMAP_PASS). Databasen är DIARIUM_DB och filförrådet DIARIUM_STORE.").parse_args(argv)
     scan_dir = os.environ.get("DIARIUM_SCAN_DIR")
     if scan_dir and not os.path.isdir(scan_dir):
         os.makedirs(scan_dir, exist_ok=True)

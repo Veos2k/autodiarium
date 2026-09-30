@@ -851,8 +851,12 @@ async def process_inkorg_once(token, llm_func=None):
 
 async def main():
     """Main agent loop."""
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--once", action="store_true", help="Process once and exit")
+    parser = argparse.ArgumentParser(
+        prog="diarium-agent",
+        description="AI-stödet: läser nya handlingar och föreslår uppgifter, ärenden och handlingar till begäran, via "
+                    "MCP-servern (MCP_SERVER_URL, standard http://127.0.0.1:8765/mcp, nyckel DIARIUM_MCP_TOKEN) och den "
+                    "lokala språkmodellen (LOCAL_LLM_URL). Frågar efter nytt arbete var AGENT_INTERVAL sekund (standard 5).")
+    parser.add_argument("--once", action="store_true", help="gå igenom kön en gång och avsluta")
     args = parser.parse_args()
 
     token = get_mcp_token()
