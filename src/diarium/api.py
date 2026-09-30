@@ -1440,12 +1440,15 @@ async def begaran_endpoint(request: Request):
         else:
             kalla_handling_id = None
 
-        bid, aid = begaran_skapa(conn, text=text, kanal=kanal, typ=typ,
-                                 kalla_handling_id=kalla_handling_id,
-                                 sokande=sokande, kontakt=kontakt,
-                                 onskad_form=onskad_form,
-                                 handling_ids=handling_ids or None,
-                                 aktor=("ANVANDARE", str(user["id"])))
+        try:
+            bid, aid = begaran_skapa(conn, text=text, kanal=kanal, typ=typ,
+                                     kalla_handling_id=kalla_handling_id,
+                                     sokande=sokande, kontakt=kontakt,
+                                     onskad_form=onskad_form or None,
+                                     handling_ids=handling_ids or None,
+                                     aktor=("ANVANDARE", str(user["id"])))
+        except ValueError as e:
+            raise HTTPException(400, str(e))
         if request.headers.get("HX-Request"):
             resp = {"id": bid, "arende_id": aid}
             return Response(content=json.dumps(resp), 

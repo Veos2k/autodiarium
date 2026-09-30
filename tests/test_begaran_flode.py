@@ -47,6 +47,11 @@ def test_starta_fran_handling_utan_egen_text(env):
     # Källan måste finnas.
     r = _post(client, "/api/begaran", {"kanal": "MEJL", "typ": "TF", "kalla_handling_id": "999999"})
     assert r.status_code == 400
+    # Önskad form väljs i listan (förut sparades vilken text som helst, och sidan visade "välj i listan").
+    r = _post(client, "/api/begaran", {"kanal": "TELEFON", "typ": "TF", "text": "Protokollen", "onskad_form": "e-post"})
+    assert r.status_code == 400 and "listan" in r.text
+    r = _post(client, "/api/begaran", {"kanal": "TELEFON", "typ": "TF", "text": "Protokollen", "onskad_form": "PA_STALLET"})
+    assert r.status_code == 200
 
 
 def test_starta_med_markerade_handlingar(env):

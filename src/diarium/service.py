@@ -326,6 +326,9 @@ def begaran_skapa(conn, kalla_handling_id=None, text="", kanal="MEJL",
                    sokande=None, kontakt=None, onskad_form=None,
                    handling_ids=None):
     """Skapa begäran med tidsmål och ärende."""
+    if onskad_form and onskad_form not in ONSKAD_FORMER:
+        # Samma kontroll som när uppgifterna ändras (förut sparades vilken text som helst här)
+        raise ValueError("Välj hur personen vill få handlingarna i listan.")
     if now is None:
         now = stockholm_now()
 
@@ -347,7 +350,11 @@ def begaran_skapa(conn, kalla_handling_id=None, text="", kanal="MEJL",
             if kalla and kalla["inkom_at"]:
                 try:
                     inkom = datetime.fromisoformat(kalla["inkom_at"])
-                    if inkom.tzinfo is not None and now - timedelta(days=60) < inkom < now:
+                    if inkom.tzinfo is None:
+                        # Ett datum från Skapa (brevet kom in den dagen) sparas utan tidszon: svensk tid
+                        # (förut räknades tiden då från registreringen i stället).
+                        inkom = inkom.replace(tzinfo=now.tzinfo)
+                    if now - timedelta(days=60) < inkom < now:
                         now = inkom.astimezone(now.tzinfo)
                 except (ValueError, TypeError):
                     pass

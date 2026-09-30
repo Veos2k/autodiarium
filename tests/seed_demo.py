@@ -1,7 +1,8 @@
 """Fyll en demodatabas med syntetiska data (påhittade personer).
 
-Användning: uv run python tests/seed_demo.py <katalog>
+Användning: uv run python tests/seed_demo.py <katalog> [--tom]
 Skapar <katalog>/d.db och <katalog>/obj. Inga LLM-anrop.
+--tom: bara huvudmannens uppgifter och de tre användarna, inga handlingar (för att fylla på med egna testfiler).
 """
 import hashlib
 import os
@@ -103,7 +104,7 @@ def _pdf(text):
     return d.tobytes()
 
 
-def seed(katalog):
+def seed(katalog, tom=False):
     os.makedirs(katalog, exist_ok=True)
     db_path = os.path.join(katalog, "d.db")
     os.environ["DIARIUM_DB"] = db_path
@@ -136,6 +137,9 @@ def seed(katalog):
         conn.execute("INSERT INTO anvandare (namn, roll, token_hash, delegation_ref, aktiv) VALUES (?, ?, ?, ?, 1)",
                      (namn, roll, hashlib.sha256(kod.encode()).hexdigest(), ref))
     conn.commit()
+    if tom:
+        conn.close()
+        return db_path
 
     ids = []
     for i, (fran, amne, text, proc, beskr, lagrum, falt, taggar) in enumerate(HANDLINGAR):
@@ -232,11 +236,12 @@ def seed(katalog):
 
 
 def main(katalog=None):
-    katalog = katalog or (sys.argv[1] if len(sys.argv) > 1 else None)
+    argv = [a for a in sys.argv[1:] if a != "--tom"]
+    katalog = katalog or (argv[0] if argv else None)
     if not katalog:
-        print("Användning: seed_demo.py <katalog>")
+        print("Användning: seed_demo.py <katalog> [--tom]")
         return 1
-    print("Databas:", seed(katalog))
+    print("Databas:", seed(katalog, tom="--tom" in sys.argv[1:]))
     for namn, roll, kod, _ in ANVANDARE:
         print(f"  {roll}: namn={namn!r} kod={kod}")
     return 0

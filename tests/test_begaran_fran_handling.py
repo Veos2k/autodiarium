@@ -39,6 +39,22 @@ def test_ai_begaran_far_mejlets_uppgifter(tmp_path):
     assert b["tilldelad_id"] is None, "ingen registrator finns, så ingen blir ansvarig"
 
 
+def test_brev_med_datum_fran_skapa(tmp_path):
+    """Ett brev som registrerades i Skapa med datumet då det kom in (utan klockslag och tidszon): tiden för svaret
+    räknas från den dagen, inte från när begäran registrerades."""
+    from diarium.db import connect
+    from diarium.service import begaran_skapa
+    c = connect(str(tmp_path / "d.db"))
+    c.row_factory = sqlite3.Row
+    hid = c.execute("INSERT INTO handling (riktning, allman_status, kanal, inkom_at, beskrivning) "
+                    "VALUES ('INKOMMEN', 'ALLMAN', 'BREV', '2026-09-24T12:00:00', '')").lastrowid
+    nu = datetime.fromisoformat("2026-09-26T20:00:00+02:00")
+    bid, _ = begaran_skapa(c, kalla_handling_id=hid, text="Begäran", kanal="BREV", typ="TF", now=nu)
+    b = c.execute("SELECT mottagen_at, tidsmal_at FROM begaran WHERE id = ?", (bid,)).fetchone()
+    assert b["mottagen_at"].startswith("2026-09-24T12:00"), b["mottagen_at"]
+    assert datetime.fromisoformat(b["tidsmal_at"]) < nu
+
+
 def test_ai_begaran_far_ensam_registrator_som_ansvarig(tmp_path):
     import seed_demo
     from diarium.db import connect
