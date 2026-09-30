@@ -40,3 +40,11 @@ def test_alla_miljovariabler_star_i_configuration():
     namn -= {"HOME", "PATH"}
     saknas = sorted(n for n in namn if f"`{n}`" not in doc)
     assert not saknas, saknas
+
+
+def test_alla_mcp_verktyg_star_i_mcp_tools():
+    doc = _doc("mcp-tools.md")
+    kod = open(os.path.join(SRC, "mcp_server.py"), encoding="utf-8").read()
+    namn = re.findall(r'@mcp\.tool\(name="([a-z_]+)"\)', kod) + re.findall(r'@mcp\.resource\("([^"]+)"\)', kod)
+    assert len(namn) > 40
+    assert not [n for n in namn if f"`{n}`" not in doc and not any(f"`{n}`" in d for d in [doc])], [n for n in namn if f"`{n}`" not in doc]

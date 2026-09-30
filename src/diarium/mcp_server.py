@@ -323,49 +323,9 @@ def tool_arende_sok(fraga: str) -> list:
         conn.close()
 
 
-@mcp.tool(name="arende_skapa")
-def tool_arendeskapa(rubrik: str, typ: str = "ARENDE",
-                      process_kod: str | None = None) -> dict:
-    """Skapa nytt ärende."""
-    _check_rate()
-    conn = connect(_get_db_path())  # auth done in AuthMiddleware
-    try:
-        args = {"rubrik": rubrik, "typ": typ}
-        if process_kod:
-            args["process_kod"] = process_kod
-        _audit(conn, "arende_skapa", args, "AI")
-        aid = arende_skapa(conn, rubrik, typ, process_kod, aktor=("AI", "AI"))
-        return {"id": aid}
-    finally:
-        conn.close()
-
-
-@mcp.tool(name="handling_koppla")
-def tool_handling_koppla(handling_id: int, arende_id: int) -> dict:
-    """Koppla en handling till ett ärende."""
-    _check_rate()
-    conn = connect(_get_db_path())  # auth done in AuthMiddleware
-    try:
-        args = {"handling_id": handling_id, "arende_id": arende_id}
-        _audit(conn, "handling_koppla", args, "AI")
-        handling_koppla(conn, handling_id, arende_id, aktor=("AI", "AI"))
-        return {"handling_id": handling_id, "arende_id": arende_id}
-    finally:
-        conn.close()
-
-
-@mcp.tool(name="arende_avsluta")
-def tool_arendavsluta(id: int, motivering: str) -> dict:
-    """Avsluta ett ärende."""
-    _check_rate()
-    conn = connect(_get_db_path())  # auth done in AuthMiddleware
-    try:
-        args = {"id": id, "motivering": motivering}
-        _audit(conn, "arende_avsluta", args, "AI")
-        arende_avsluta(conn, id, motivering, aktor=("AI", "AI"))
-        return {"id": id}
-    finally:
-        conn.close()
+# Ärenden skapas, handlingar kopplas och ärenden avslutas bara av människor. AI-stödet föreslår ett ärende med
+# arende_foresla, och registratorn godkänner på Skapa. (Förut fanns arende_skapa, handling_koppla och arende_avsluta
+# här och ändrade direkt, utan kontroll: text i en inkommen handling hade kunnat få AI-stödet att avsluta ärenden.)
 
 
 @mcp.tool(name="begaran_skapa")

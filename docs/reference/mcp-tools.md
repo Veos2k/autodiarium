@@ -1,0 +1,107 @@
+# AI tools (MCP)
+
+The AI assistant (`diarium-agent`) reaches the diarium only through the MCP server (`diarium-mcp`). This page lists
+everything the server offers. Anything not listed, the AI cannot do. The test `tests/test_mcp.py` checks that the
+list of tools is exactly this one.
+
+**Connection.** Streamable HTTP at `http://127.0.0.1:8765/mcp` (the port is `DIARIUM_MCP_PORT`), with the header
+`Authorization: Bearer <MCP key>`. The server listens only on `127.0.0.1`.
+
+**Limits.** At most 60 tool calls per minute. Every tool call is written to the audit log with the actor `AI`, a hash
+of the arguments, the model name (setting `llm_modell`) and the version of the AI's instructions. Questions for new
+work that find nothing are not logged; they only update the heartbeat `ai_puls`.
+
+**The rule.** The AI reads, proposes and registers. It never decides, releases, approves, deletes or overwrites
+what a person has set. How that is enforced is explained in
+[People decide, the AI proposes](../explanation/human-in-the-loop.md).
+
+The *Effect* column says what a call does:
+
+- **Read**: nothing changes.
+- **Proposal**: stored as a proposal that a person accepts or rejects.
+- **Registers**: records something new, which a person then handles.
+- **Request**: a change that happens only when the registrar approves it on the page **Säkerhetskopia**.
+
+## Incoming documents
+
+| Tool | Effect | Does |
+|---|---|---|
+| `inkorg_lista` | Read | Lists new documents that have no proposal yet |
+| `handling_hamta` | Read | A document's details and text |
+| `handling_klassa` | Proposal | Proposes a document's details: public or not, process, direction, date, sender, recipient, description, secrecy marking with legal provisions and reasons, alarm. Fields that a person has set are not changed. A person reviews and approves. |
+| `klassa_kontrollera` | Read | Checks a proposal without saving it, and returns the errors |
+| `tagg_lista` | Read | The approved tags |
+| `tagg_satt` | Proposal | Adds approved tags to a document. Only adds; never removes a tag. |
+| `tagg_foresla` | Proposal | Proposes a new tag. It cannot be used until the registrar approves it. |
+| `rattelse_foresla` | Proposal | Proposes a correction to an approved document. The registrar accepts or rejects it. |
+| `prejudikat_sok` | Read | Earlier reviewed documents that look alike, as examples |
+| `ocr_vantande` | Read | Files that need text recognition, with their pages as images |
+| `ocr_spara` | Registers | Saves recognised text as a new file next to the original. The original is never changed. |
+| `notifiera` | Registers | Sends a notice to a role inside Diarium (for example a deadline, or a request that came in) |
+
+## Cases
+
+| Tool | Effect | Does |
+|---|---|---|
+| `arende_sok` | Read | Searches cases |
+| `arende_vantande` | Read | Reviewed documents without a case and without a case proposal (at most 5) |
+| `arende_underlag` | Read | What a case proposal needs: the document, similar documents in cases, the open cases |
+| `arende_foresla` | Proposal | Proposes an open case, or a heading for a new case. The registrar files the documents on **Skapa**. |
+
+The AI cannot create, change or close a case, or file a document in one.
+
+## Search and knowledge
+
+| Tool | Effect | Does |
+|---|---|---|
+| `sok` | Read | Full-text search in documents |
+| `wiki_sok` | Read | Searches the law wiki |
+| `mall_sok`, `mall_hamta` | Read | Finds and fills in a document template |
+| `uppdrag_hamta` | Read | One of the AI's instruction pages |
+| `utkast_skapa` | Registers | Stores a draft text in the audit log. It is never sent. |
+
+## Requests
+
+| Tool | Effect | Does |
+|---|---|---|
+| `begaran_skapa` | Registers | Registers a request for public documents or personal data from an incoming document (for example an e-mail that asks for documents), so that the time to answer starts from when it came in. A person handles the request. |
+| `begaran_vantande` | Read | Requests that wait for the AI's proposal |
+| `begaran_foresla` | Proposal | Proposes which documents answer a request, and an assessment for each (public, partly secret with a legal provision, secret) |
+| `maskning_foresla` | Proposal | Proposes masking boxes in a file: a text (found on every page) or an area on a page, with the legal provision. A decision-maker decides. |
+| `begaran_ai_klar` | Registers | Marks that the AI has gone through a request, with the search words it used, and how the person wants the documents if the letter says so |
+
+## Disposal
+
+| Tool | Effect | Does |
+|---|---|---|
+| `gallring_foresla` | Proposal | Proposes disposal of documents whose retention time has passed. Refused before the date in the information management plan, for documents kept forever, and (from 2029, for large operators) without the archive authority's decision. |
+
+## Backups
+
+| Tool | Effect | Does |
+|---|---|---|
+| `sakerhetskopia_status` | Read | The state: last copy, upload, test restore, warnings, next copy, running job |
+| `sakerhetskopia_lista` | Read | Copies, exports, keys and settings |
+| `sakerhetskopia_jobb` | Read | A job's state and result |
+| `sakerhetskopia_starta` | Registers | Starts a copy, a test restore, an export, an archive package or a cloud test |
+| `sakerhetskopia_andra_installning` | Request | A change of a backup setting |
+| `sakerhetskopia_lagg_till_nyckel` | Request | Adding a public gpg key |
+| `sakerhetskopia_ta_bort_paket` | Request | Deleting an export or archive package |
+| `sakerhetskopia_aterstall` | Request | Restoring the diarium from a copy. The registrar must also type ÅTERSTÄLL. |
+| `sakerhetskopia_godkannande` | Read | The state of a request: waiting, done, rejected or failed |
+
+A request carries the AI's reason (`skal`). It expires after 24 hours, and at most 10 can wait. The chat can never
+approve one.
+
+## Resources
+
+| URI | Content |
+|---|---|
+| `manual://handbok` | The registrar's handbook |
+| `manual://sekretesskatalog` | The secrecy catalogue: the legal provisions the AI may propose |
+| `manual://ihp` | The information management plan: processes and retention times |
+| `manual://mallar` | The document templates |
+| `manual://uppdrag/{namn}` | The AI's instruction pages |
+| `manual://hjalp/{mapp}/{namn}` | A help page |
+| `config://lage` | The rules that apply now (smaller operator or full rules) |
+| `wiki://{id}` | A law wiki page |

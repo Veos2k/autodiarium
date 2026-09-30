@@ -257,7 +257,7 @@ def test_mcp_tool_names():
 
     expected = {
         "inkorg_lista", "handling_hamta", "handling_klassa", "sok",
-        "arende_sok", "arende_skapa", "handling_koppla", "arende_avsluta",
+        "arende_sok",
         "begaran_skapa", "begaran_foresla", "begaran_vantande", "begaran_ai_klar",
         "maskning_foresla",
         "utkast_skapa", "rattelse_foresla", "gallring_foresla", "notifiera",
@@ -284,6 +284,8 @@ def test_mcp_no_forbidden_tools():
                  "email", "internet", "sok_internet", "ldap", "api"]
     for name in forbidden:
         assert not any(name in t for t in tool_names), f"förbjudet verktyg: {name}"
+    # Ärenden ändras bara av människor; AI-stödet föreslår (arende_foresla).
+    assert not {"arende_skapa", "handling_koppla", "arende_avsluta"} & tool_names
 
 
 def test_mcp_resources_count():
