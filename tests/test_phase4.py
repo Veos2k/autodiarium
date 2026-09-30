@@ -56,6 +56,11 @@ def test_folder_watcher(tmp_path, db_path):
     with open(test_file, "wb") as f:
         f.write(pdf_bytes)
 
+    # En fil som skannern skriver just nu lämnas till nästa varv
+    poll_folder(scan_dir)
+    assert os.path.exists(test_file)
+    os.utime(test_file, (time.time() - 60, time.time() - 60))
+
     # Poll folder
     poll_folder(scan_dir)
 
@@ -68,6 +73,36 @@ def test_folder_watcher(tmp_path, db_path):
     row = conn.execute("SELECT COUNT(*) FROM handling").fetchone()
     assert row[0] == 1
     conn.close()
+
+
+def test_imap_sparar_mejlet_byte_for_byte(db_path, monkeypatch):
+    """Ett mejl i latin-1 med en 8bit-bilaga sparas exakt som det kom (förut avkodades det som UTF-8 och förstördes)."""
+    from diarium import watch
+    raw = (b"From: a@example.se\r\nTo: arkiv@skolan.se\r\nSubject: =?iso-8859-1?q?F=F6rfr=E5gan?=\r\n"
+           b"Message-ID: <latin1@example.se>\r\nDate: Mon, 1 Mar 2027 10:00:00 +0100\r\nMIME-Version: 1.0\r\n"
+           b"Content-Type: text/plain; charset=iso-8859-1\r\nContent-Transfer-Encoding: 8bit\r\n\r\n"
+           b"H\xe4r \xe4r min fr\xe5ga om \xe5rets protokoll.\r\n")
+
+    class FakeImap:
+        sett = []
+        def __init__(self, host, ssl_context=None): assert ssl_context is not None
+        def login(self, u, p): pass
+        def select(self, box): pass
+        def search(self, *a): return "OK", [b"1"]
+        def fetch(self, i, what): return "OK", [(b"1 (RFC822 {n})", raw)]
+        def store(self, i, flag, val): FakeImap.sett.append(i)
+        def logout(self): pass
+
+    monkeypatch.setattr(watch.imaplib, "IMAP4_SSL", FakeImap)
+    monkeypatch.setenv("IMAP_HOST", "imap.example.se")
+    monkeypatch.setenv("IMAP_USER", "arkiv")
+    monkeypatch.setenv("IMAP_PASS", "x")
+    watch.poll_imap()
+    assert FakeImap.sett == [b"1"]
+    conn = connect(db_path)
+    sha = conn.execute("SELECT sha256 FROM fil WHERE roll = 'ORIGINAL' OR roll IS NULL ORDER BY id LIMIT 1").fetchone()[0]
+    conn.close()
+    assert get_store().read(sha) == raw
 
 
 def test_agent_fake_llm(db_path):

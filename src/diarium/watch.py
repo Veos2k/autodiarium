@@ -13,8 +13,11 @@ from .store import get_store
 from .intake import ingest
 
 
+VILA = 10  # sekunder: en fil som ändrats nyss kan skannern fortfarande skriva, den tas nästa varv
+
+
 def poll_folder(scan_dir):
-    """Poll scanner folder for new files."""
+    """Poll scanner folder for new files. Files that changed in the last VILA seconds are left for the next round."""
     done_dir = os.path.join(scan_dir, "done")
     os.makedirs(done_dir, exist_ok=True)
 
@@ -25,6 +28,8 @@ def poll_folder(scan_dir):
         for filename in os.listdir(scan_dir):
             filepath = os.path.join(scan_dir, filename)
             if os.path.isfile(filepath) and filename.lower().endswith((".eml", ".pdf")):
+                if time.time() - os.path.getmtime(filepath) < VILA:
+                    continue
                 try:
                     with open(filepath, "rb") as f:
                         data = f.read()
@@ -69,18 +74,15 @@ def poll_imap():
                 continue
 
             raw = msg_data[0][1]
-            # Decode
-            if isinstance(raw, bytes):
-                raw_str = raw.decode("utf-8", errors="replace")
-            else:
-                raw_str = raw
-
-            # Get message ID for dedup
-            msg = email.message_from_string(raw_str, policy=email.policy.default)
+            if isinstance(raw, str):
+                raw = raw.encode("utf-8")
+            # Mejlet sparas byte för byte som det kom (förut avkodades det som UTF-8, och då förstördes mejl i
+            # andra teckenkodningar och bilagor som inte var base64).
+            msg = email.message_from_bytes(raw, policy=email.policy.default)
             message_id = msg.get("Message-ID")
 
             try:
-                ingest(conn, store, raw.encode("utf-8"), f"imap-{message_id or 'unknown'}.eml",
+                ingest(conn, store, raw, f"imap-{message_id or 'unknown'}.eml",
                        "application/eml", aktor=("SYSTEM", "imap"))
                 # Mark as seen
                 imap.store(msg_id, "+FLAGS", r"\Seen")
