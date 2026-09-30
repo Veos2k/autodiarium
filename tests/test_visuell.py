@@ -142,3 +142,15 @@ def test_soklistan_klipps_inte():
     css = open(os.path.join(bas, "static", "app.css"), encoding="utf-8").read()
     assert ".tabellram { overflow-x: auto;" in css
     assert "a.sortera { color: inherit; text-decoration: none; white-space: nowrap; }" not in css
+
+
+
+def test_samma_css_version_pa_alla_sidor():
+    """Sidor med eget huvud (inloggning, fel, hämta) laddar samma version av app.css som resten (de hade en gammal)."""
+    import glob
+    import re
+    bas = os.path.join(os.path.dirname(__file__), "..", "src", "diarium", "templates")
+    v = re.search(r"app\.css\?v=(\d+)", open(os.path.join(bas, "base.html"), encoding="utf-8").read()).group(1)
+    for f in glob.glob(os.path.join(bas, "*.html")):
+        for m in re.findall(r"app\.css\?v=(\d+)", open(f, encoding="utf-8").read()):
+            assert m == v, (os.path.basename(f), m, v)
