@@ -448,8 +448,18 @@ def main_export(argv=None):
         p.print_help()
         return 2
 
+    mottagare = None
+    if a.krypterad and os.path.exists(a.db):
+        # Samma nyckel som sidan Säkerhetskopia (miljövariabeln gäller bara när sidan inte har någon)
+        try:
+            from . import backup
+            c = db_connect(a.db)
+            mottagare = backup.varde(c, "backup_mottagare") or None
+            c.close()
+        except Exception:
+            mottagare = None
     try:
-        mapp = exportera(a.db, a.filer, a.mal, a.krypterad)
+        mapp = exportera(a.db, a.filer, a.mal, a.krypterad, mottagare=mottagare)
     except OSError as e:
         print(str(e), file=sys.stderr)
         return 1

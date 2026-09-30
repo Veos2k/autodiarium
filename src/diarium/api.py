@@ -1641,6 +1641,12 @@ async def installningar_put(request: Request):
     if "mcp_token" in body:
         # AI-stödets nyckel byts bara med diarium-init på servern, aldrig via webben.
         raise HTTPException(400, "Inställningen mcp_token kan inte ändras här.")
+    for k in ("ai_puls", "schema_senast", "lagwiki_senast_koll", "fts_version"):
+        # Diariet sköter dessa själv (AI-stödets puls, schemat, sökindexet). Ändras de för hand visar sidorna fel läge.
+        if k in body:
+            raise HTTPException(400, f"Inställningen {k} sköts av diariet och kan inte ändras här.")
+    if "huvudman_storlek" in body and body["huvudman_storlek"] not in ("STOR", "MINDRE"):
+        raise HTTPException(400, "huvudman_storlek är STOR eller MINDRE.")
     for k in body:
         if k in backup.NYCKLAR:
             try:

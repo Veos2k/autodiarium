@@ -78,3 +78,21 @@ def test_sakerhetskopia_anvander_sidans_installningar(tmp_path, monkeypatch, cap
     assert sk.main(["--blob", "--ladda-upp", "--rensa"]) == 0
     assert anrop == {"mottagare": "ABCDEF0123456789", "fjarr": "moln:diarium",
                      "rensa": (str(tmp_path / "kopior"), 30, "moln:diarium")}
+
+
+def test_export_krypterad_anvander_sidans_nyckel(tmp_path, monkeypatch):
+    """diarium-export --krypterad tar nyckeln från sidan Säkerhetskopia (förut bara från miljövariabeln)."""
+    db = tmp_path / "d.db"
+    monkeypatch.setenv("DIARIUM_DB", str(db))
+    monkeypatch.delenv("DIARIUM_BACKUP_MOTTAGARE", raising=False)
+    from diarium.init import main as init
+    assert init([]) == 0
+    c = sqlite3.connect(db)
+    with c:
+        c.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('backup_mottagare', 'ABCDEF0123456789')")
+    from diarium import export
+    anrop = {}
+    monkeypatch.setattr(export, "exportera", lambda db, filer, mal, krypterad=False, mottagare=None:
+                        anrop.update(krypterad=krypterad, mottagare=mottagare) or str(tmp_path / "x.gpg"))
+    assert export.main_export([str(tmp_path / "ut"), "--db", str(db), "--krypterad"]) == 0
+    assert anrop == {"krypterad": True, "mottagare": "ABCDEF0123456789"}

@@ -181,6 +181,11 @@ def test_installningar_put_skyddar_nycklar(env):
     assert client.put("/api/installningar", json={"mcp_token": "0" * 64}, headers=h).status_code == 400
     assert client.put("/api/installningar", json={"backup_fjarr": "--config=x:y"}, headers=h).status_code == 400
     assert client.put("/api/installningar", json={"backup_mapp": "relativ"}, headers=h).status_code == 400
+    # Det diariet sköter själv (AI-stödets puls, schemat) kan inte skrivas över via API:t
+    assert client.put("/api/installningar", json={"ai_puls": "2099-01-01T00:00:00+00:00"}, headers=h).status_code == 400
+    assert client.put("/api/installningar", json={"schema_senast": "2099-01-01T00:00:00Z"}, headers=h).status_code == 400
+    assert client.put("/api/installningar", json={"huvudman_storlek": "mindre"}, headers=h).status_code == 400
+    assert client.put("/api/installningar", json={"huvudman_storlek": "MINDRE"}, headers=h).status_code == 200
 
 
 def test_filer_cachas_inte(env):

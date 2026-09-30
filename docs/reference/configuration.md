@@ -1,0 +1,122 @@
+# Configuration
+
+Diarium is configured in two places:
+
+- **Environment variables**, set by the operator in `/etc/diarium/diarium.env` (or the shell). They say where
+  things are: the database, the AI, the mail server. A change takes effect when the service restarts.
+- **Settings in the database** (table `installning`), changed by the registrar in the browser. They say how the
+  school works: its details, fees, backups. A change takes effect at once and is logged.
+
+## Environment variables
+
+The column *Read by* says which program needs the variable: **web** (`uvicorn diarium.api:app`), **mcp**
+(`diarium-mcp`), **agent** (`diarium-agent`), **watch** (`diarium-watch`), **cli** (the other commands).
+The simplest is to give all programs the same file.
+
+### Where the data is
+
+| Variable | Default | Read by | Meaning |
+|---|---|---|---|
+| `DIARIUM_DB` | `data/diarium.db` | all | The SQLite database. A relative path is relative to the working directory. |
+| `DIARIUM_STORE` | `data/objects` | all | The file store: every file, named by its SHA-256. |
+
+### The web server
+
+| Variable | Default | Read by | Meaning |
+|---|---|---|---|
+| `DIARIUM_HTTPS` | off | web | `1`: Diarium runs behind HTTPS. Cookies get the `Secure` flag, and responses get HSTS. Set it in production. |
+| `DIARIUM_PUBLIK_URL` | the request's address | web | The address used in download links for people outside the school, for example `https://diarium.skolan.se`. |
+| `DIARIUM_MAX_FIL` | `50000000` | web | The largest file in an upload, in bytes. |
+| `DIARIUM_SCHEMA` | on | web | `0`: the web server does not run the backup schedule and the law wiki check. Use `diarium-schema.timer` instead. |
+| `DIARIUM_DEMO` | off | web | `1`: the login page has buttons that log in as any user **without a code**. For demos with invented data only. Never in production. The server logs a warning when it is set. |
+| `DIARIUM_JOBB_SYNKRONT` | off | web, mcp | `1`: background jobs (backups, plan review, law wiki check) run while the request waits. For tests. |
+
+### The AI assistant
+
+| Variable | Default | Read by | Meaning |
+|---|---|---|---|
+| `LOCAL_LLM_URL` | `http://127.0.0.1:8080` | web, agent | The language model server (OpenAI-compatible API). |
+| `DIARIUM_MCP_TOKEN` | – | agent | The MCP key from `diarium-init`. Required by the agent. |
+| `MCP_SERVER_URL` | `http://127.0.0.1:8765/mcp` | agent | Where the agent finds the MCP server. |
+| `DIARIUM_MCP_PORT` | `8765` | mcp | The MCP server's port. It always listens on `127.0.0.1`. |
+| `AGENT_INTERVAL` | `5` | agent | Seconds between the agent's questions for new work. |
+| `DIARIUM_AI_TANK` | `1` | agent | `0`: the model answers without reasoning first. Faster, less precise. |
+| `DIARIUM_CHATT_TANKE` | `medium` | web | How much the chat reasons: `low`, `medium`, `xhigh`, or `av` (off). |
+
+### E-mail out
+
+The reply to a request can be sent by e-mail. Without `DIARIUM_SMTP_HOST`, Diarium sends nothing: the registrar gets
+the text and sends it from their own mail program.
+
+| Variable | Default | Read by | Meaning |
+|---|---|---|---|
+| `DIARIUM_SMTP_HOST` | – | web | The SMTP server, for example `smtp.gmail.com`. |
+| `DIARIUM_SMTP_PORT` | `587` | web | `587`: STARTTLS. `465`: TLS from the start. `25`: STARTTLS if the server offers it. |
+| `DIARIUM_SMTP_USER` | – | web | The login. Diarium refuses to log in without encryption. |
+| `DIARIUM_SMTP_PASS` | – | web | The password. For Gmail, an app password (see [Receive documents automatically](../how-to/intake.md#gmail-google-workspace)). |
+| `DIARIUM_SMTP_FROM` | `DIARIUM_SMTP_USER` | web | The sender address. |
+
+The server's certificate is always checked.
+
+### Intake
+
+| Variable | Default | Read by | Meaning |
+|---|---|---|---|
+| `DIARIUM_SCAN_DIR` | – | watch, web | The scanner folder. The web server reads it only to show the source as active. |
+| `IMAP_HOST` | – | watch, web | The mail server for incoming e-mail (IMAP over TLS, port 993). |
+| `IMAP_USER` | – | watch, web | The mailbox login. |
+| `IMAP_PASS` | – | watch, web | The password or app password. |
+
+### Backups and archive
+
+These are fallbacks. The registrar normally sets them on the page **Säkerhetskopia**, and the page's value wins.
+
+| Variable | Page setting | Meaning |
+|---|---|---|
+| `DIARIUM_BACKUP_MAPP` | `backup_mapp` | The folder for copies |
+| `DIARIUM_BACKUP_DAGAR` | `backup_dagar` | Days to keep copies (default 90) |
+| `DIARIUM_BACKUP_FJARR` | `backup_fjarr` | The rclone target, for example `gdrive-krypterad:diarium` |
+| `DIARIUM_BACKUP_MOTTAGARE` | `backup_mottagare` | The gpg key (fingerprint or e-mail) to encrypt to |
+| `DIARIUM_EXPORT_MAPP` | `export_mapp` | The folder for exports and archive packages (default: `export/` in the backup folder) |
+| `DIARIUM_GALLRINGSJOURNAL` | `gallringsjournal` | The gallring journal file (default: next to the copies) |
+| `DIARIUM_BACKUP_LOSENFIL` | – | A file (mode 600) with a passphrase, for symmetric encryption when there is no key. Weaker. |
+| `DIARIUM_EARK_VALIDATOR` | – | The commons-ip CLI jar (default: the newest `/opt/commons-ip/commons-ip2-cli-*.jar`) |
+| `DIARIUM_VERAPDF` | – | The veraPDF program (default: `verapdf` on the path, or `/opt/verapdf/verapdf`) |
+
+gpg and rclone use the home folder of the user that runs Diarium (`/var/lib/diarium` for the `diarium` user) for their
+keyring and configuration.
+
+## Settings in the database
+
+Changed in the browser by a registrar, unless the table says otherwise. Every change is logged.
+
+| Setting | Where | Meaning |
+|---|---|---|
+| `huvudman_namn`, `huvudman_orgnr`, `huvudman_postadress`, `huvudman_besoksadress`, `huvudman_oppettider`, `huvudman_epost`, `huvudman_telefon`, `huvudman_dso`, `huvudman_kommuner`, `huvudman_enheter`, `huvudman_utbyten` | Inställningar → Huvudman | The operator's details. Used in decisions, replies, the information management plan and the public help pages. |
+| `avgift_kopia_kr_per_sida`, `avgift_fri_sidor`, `swish_nummer` | Inställningar → Avgifter för kopior | The fee for copies set by the board. Empty: no fee. |
+| `fyra_ogon` | Inställningar → Vem får besluta? | `1`: the person who added a masking may not decide on it. |
+| `tema` | Inställningar → Utseende | The default theme for users who have not chosen one. |
+| `lagwiki_intervall` | Inställningar → Lagwikin | `AR` (January, default), `HALVAR` (January and July) or `AV`. |
+| `backup_*`, `provlas_*`, `export_mapp`, `gallringsjournal` | Säkerhetskopia → Inställningar | The backup settings in the table above, plus the times: `backup_pa`, `backup_tid` (`02:00`), `backup_skicka`, `provlas_pa`, `provlas_dag` (`6` = Sunday), `provlas_tid` (`03:30`). |
+| `huvudman_storlek` | API only | `STOR` (default) or `MINDRE`. See below. |
+| `llm_modell` | API only | The language model's name, written in the audit log for each AI action. Default `okand`. |
+| `kontaktperson` | API only | Who the chat names as the contact for questions. |
+| `mcp_token` | `diarium-init` only | The SHA-256 of the MCP key. Cannot be changed through the web. |
+
+Diarium manages these itself; they cannot be set through the API: `ai_puls` (when the agent last asked for work),
+`schema_senast` (when the schedule last ran), `lagwiki_senast_koll` and `fts_version`.
+
+### Operator size (`huvudman_storlek`)
+
+A *smaller* operator (at most 450 children and pupils, counted across a group of companies; at most 100 for an
+operator with only preschools) has simpler rules. Until 2028-12-31 the simpler rules apply to all independent
+operators; from 2029-01-01 only to smaller ones. Diarium uses this, for example, for the target time of a request.
+`diarium-init` sets `STOR`. Change it only after a decision by the board:
+
+```bash
+curl -X PUT https://diarium.skolan.se/api/installningar \
+  -H "Authorization: Bearer <a registrar's login code>" -H "Content-Type: application/json" \
+  -d '{"huvudman_storlek": "MINDRE"}'
+```
+
+The same request sets `llm_modell` and `kontaktperson`. The law wiki page *Skollagen 29 kap.* explains the rules.
