@@ -15,7 +15,7 @@ Innan något lämnas ut prövar en särskilt utsedd person om uppgifterna är he
 Har ditt barn eller familjen skyddade personuppgifter? Berätta det för rektorn så att vi kan skydda uppgifterna extra. Vi ser då till att adress och skola inte lämnas ut.
 
 ## Ditt barns uppgifter
-Du kan begära ut handlingar om ditt barn på samma sätt som andra. Som vårdnadshavare kan du ofta få ta del av mer än andra, eftersom sekretessen till skydd för ditt barn i regel inte gäller mot dig som vårdnadshavare (12 kap. 3 § offentlighets- och sekretesslagen). Vi måste ändå pröva varje uppgift. Vill du veta vilka personuppgifter vi behandlar om dig eller ditt barn kan du begära ett registerutdrag.
+Du kan begära ut handlingar om ditt barn på samma sätt som andra. Som vårdnadshavare kan du ofta få ta del av mer än andra, eftersom sekretessen till skydd för ditt barn i regel inte gäller mot dig som vårdnadshavare (enligt offentlighets- och sekretesslagen). Vi måste ändå pröva varje uppgift. Vill du veta vilka personuppgifter vi behandlar om dig eller ditt barn kan du begära ett registerutdrag.
 
 ## Klagomål och kränkningar
 Klagomål och anmälningar om kränkande behandling diarieförs. Beskrivningen i diariet innehåller aldrig namn eller vad som har hänt. Själva handlingarna skyddas av sekretess när de gäller enskilda barn.
