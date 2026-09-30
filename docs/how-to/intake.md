@@ -14,7 +14,8 @@ Staff can always upload files by hand under **Skapa**. This guide is only for th
 
 - Diarium runs as in [Deploy Diarium on a school server](deploy-production.md).
 - For the scanner: a folder that the scanner can write to, for example a Samba share.
-- For e-mail: a mailbox that only Diarium reads, with IMAP over TLS (port 993) and a password or app password.
+- For e-mail: a mailbox that only Diarium reads, with IMAP over TLS (port 993). For Gmail you also need an app
+  password; see [Gmail](#gmail-google-workspace).
 
 ## Set up the scanner folder
 
@@ -50,7 +51,8 @@ echo '0 3 * * * diarium find /srv/skanner/diarium/done -type f -mtime +30 -delet
 
 1. Create a mailbox for Diarium at the school's e-mail provider. Use an address that the public can write to, for
    example `registrator@skolan.se`, or forward that address to the mailbox.
-2. Turn on IMAP for the mailbox, and create an app password if the provider requires one.
+2. Turn on IMAP for the mailbox, and create an app password if the provider requires one. For Gmail, follow
+   [Gmail](#gmail-google-workspace) below.
 3. Add these lines to `/etc/diarium/diarium.env`:
 
    ```bash
@@ -68,12 +70,34 @@ attachments, and marks it as read. A message that is already in Diarium (same `M
 The date of receipt is the time when the school's e-mail server received the message. The date in the message
 itself comes from the sender's computer and can be wrong.
 
-About providers:
+### Gmail (Google Workspace)
 
-- **Google Workspace:** IMAP works with an app password. App passwords need 2-step verification on the account.
-- **Microsoft 365:** Exchange Online does not accept passwords over IMAP. Diarium cannot log in with a password there.
-  Forward the address to a mailbox at a provider that allows IMAP with a password, or fetch the messages another way
-  and save them as `.eml` files in the scanner folder.
+Google does not accept the normal password over IMAP (since 14 March 2025). Diarium logs in with an **app password**
+instead:
+
+1. Turn on 2-Step Verification for the mailbox's Google account. In Google Workspace, the administrator must allow
+   it (Admin console → **Security** → **Authentication** → **2-Step Verification**).
+2. Signed in as the mailbox, open <https://myaccount.google.com/apppasswords>, create an app password named
+   "Diarium", and copy the 16 characters.
+3. In `/etc/diarium/diarium.env`:
+
+   ```bash
+   IMAP_HOST=imap.gmail.com
+   IMAP_USER=registrator@skolan.se
+   IMAP_PASS=abcdefghijklmnop
+   ```
+
+   Write the app password without spaces.
+
+If the page for app passwords says that the setting is not available, the Workspace administrator has turned app
+passwords off, or the account uses only security keys for 2-Step Verification. Diarium cannot log in to Gmail
+without an app password: it does not support "Sign in with Google" (OAuth) yet.
+
+Google removes all app passwords when the account's password is changed. Then make a new app password and restart
+`diarium-watch` and the web server.
+
+Diarium only reads the inbox (`INBOX`). In Gmail that is every message with the label *Inbox*, also those in the tabs
+*Promotions* and *Social*. Messages that a Gmail filter moves past the inbox are not read.
 
 ## Start the intake
 
