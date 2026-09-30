@@ -66,7 +66,7 @@ def test_chatten_foreslar_sekretessmarkering_och_dolt_falt(env, monkeypatch):
     logga_in(client, "ADMIN")
     r = _fraga(client, monkeypatch, hid, sekretess_lagrum_lagg_till=["OSL 23:2 st.2"], dolj_lagg_till=["avsandare"])
     text = BeautifulSoup(r.text, "html.parser").select_one("form.chatt-bekrafta").get_text(" ", strip=True)
-    assert "till ”OSL 23:2 st.2”" in text and "till ”avsändare”" in text and "inget beslut" in text
+    assert "till ”OSL 23:2 st.2”" in text and "till ”avsändare”" in text
     assert "tar bort ett skydd" not in text
     assert rader(db, f"SELECT sekretess_lagrum FROM handling WHERE id = {hid}") in (None, "[]")
     ja = _klicka_ja(client, r.text)

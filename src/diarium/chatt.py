@@ -826,13 +826,13 @@ def andra_handling(conn, user, sida, args):
         for falt, (fore, efter) in andrat.items())
     if tar_bort_skydd:
         fraga += " " + SKYDD_BORT
-    if "sekretess_lagrum" in andrat and andrat["sekretess_lagrum"][1]:
-        fraga += " En sekretessmarkering är inget beslut: varje begäran prövas när den kommer."
     if granskad:
         fraga += " Handlingen är redan godkänd. Ändringen syns i handlingens ändringshistorik."
     falt = {"andringar": json.dumps({k: v[1] for k, v in andrat.items()}, ensure_ascii=False),
             "fore": json.dumps({k: v[0] for k, v in andrat.items()}, ensure_ascii=False)}
-    return {"vantar_pa_svar": True}, {"action": f"/api/handlingar/{hid}/chatt-andring", "falt": falt, "fraga": fraga}
+    # Modellen får se frågan, så att svaret inte upprepar det som frågan redan säger (en sak sägs på ett ställe)
+    return ({"vantar_pa_svar": True, "fragan_under_ditt_svar": fraga},
+            {"action": f"/api/handlingar/{hid}/chatt-andring", "falt": falt, "fraga": fraga})
 
 
 def _andring_text(conn, falt, fore, efter):
