@@ -1,6 +1,7 @@
 """Agent loop: connects to MCP server, classifies inkorg."""
 import logging
 import os
+import sys
 import json
 import time
 import asyncio
@@ -861,8 +862,8 @@ async def main():
 
     token = get_mcp_token()
     if not token:
-        print("DIARIUM_MCP_TOKEN not set")
-        return
+        # Slutkod 1, så att systemd visar felet (förut avslutades agenten tyst med 0)
+        sys.exit("DIARIUM_MCP_TOKEN saknas: sätt MCP-nyckeln från diarium-init (eller diarium-init --ny-mcp-nyckel).")
 
     # Kort paus: en ny handling ska få förslag medan registratorn ännu tittar på den. Att fråga efter nya
     # handlingar är billigt; språkmodellen används bara när det finns något att göra.

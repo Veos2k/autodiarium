@@ -593,10 +593,12 @@ def _rubrik(msg, namn):
 
 
 def ingest(conn, store, data, ursprungsnamn="handling.eml", mime="application/eml",
-           aktor=("SYSTEM", None), kanal=None):
+           aktor=("SYSTEM", None), kanal=None, inkom=None):
     """Motta rådata, skapa filer och en oklassificerad handling.
 
     kanal: hur handlingen kom in (MEJL, SKANNER, UPLOAD ...). Utan värde: MEJL för ett mejl, annars UPLOAD.
+    inkom: när handlingen kom in till skolan (ISO), om den är känd. För mejl från IMAP är det när skolans
+    e-postserver tog emot mejlet. Utan värde gäller mejlets Date-rubrik (avsändarens klocka), annars nu.
     Idempotent på Message-ID. Returnerar handling_id.
     """
     if not kanal:
@@ -633,6 +635,8 @@ def ingest(conn, store, data, ursprungsnamn="handling.eml", mime="application/em
     else:
         inkom_at = datetime.now(timezone.utc).isoformat()
         date_hdr = None
+    if inkom:
+        inkom_at, datum_osaker = inkom, 0
 
     body_text = ""
     with conn:

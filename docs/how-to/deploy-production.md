@@ -117,7 +117,7 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8000/inlogg
 The answer is `200`. The web server listens only on `127.0.0.1`: nobody can reach it before the next step.
 
 Start the AI assistant when the language model runs: see [Turn on the AI assistant](local-ai.md). Until then,
-Diarium works without AI proposals and says *AI-stödet är inte igång*.
+Diarium works without AI proposals, and a new document's page says *AI-stödet är inte igång just nu*.
 
 ## Step 7: Put HTTPS in front
 
@@ -230,8 +230,8 @@ lines; systemd and `sh` then read them the same way. Quote values that contain s
 is in the database, not in the journal. A user with the role revisor sees it on their start page and can download it as CSV. `sudo diarium verifiera` checks its hash chain.
 
 **Health check for monitoring.** `GET /inlogg` returns `200` when the web server runs and can read its templates.
-The AI assistant is alive when the page **Idag** does not say *AI-stödet är inte igång*: the MCP server records
-each time the agent asks for work, and Diarium counts the agent as stopped after 90 seconds of silence.
+The AI assistant is alive when the MCP server has heard from it in the last 90 seconds (the setting `ai_puls`,
+see [Turn on the AI assistant](local-ai.md)). Otherwise a new document's page says *AI-stödet är inte igång just nu*.
 
 **Without internet access.** If `/hamta/` shall not be public, leave out the `@publik` block. Released documents
 are then sent another way: the registrar downloads the package from the request and sends it, or prints it.

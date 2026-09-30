@@ -47,6 +47,28 @@ def poll_folder(scan_dir):
         conn.close()
 
 
+def mottagen(svarsrad):
+    """När skolans e-postserver tog emot mejlet (IMAP INTERNALDATE), som ISO-tid. None om det saknas.
+
+    Det är då mejlet kom in till skolan. Mejlets Date-rubrik är avsändarens klocka och kan vara fel."""
+    import re
+    from datetime import datetime
+    if isinstance(svarsrad, bytes):
+        svarsrad = svarsrad.decode("ascii", "replace")
+    m = re.search(r'INTERNALDATE "([^"]+)"', svarsrad or "")
+    if not m:
+        return None
+    manader = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    d = re.match(r"\s*(\d{1,2})-([A-Za-z]{3})-(\d{4}) (\d{2}):(\d{2}):(\d{2}) ([+-]\d{4})", m.group(1))
+    if not d or d.group(2).title() not in manader:
+        return None
+    try:
+        return datetime.strptime(f"{d.group(3)}-{manader.index(d.group(2).title()) + 1:02d}-{int(d.group(1)):02d} "
+                                 f"{d.group(4)}:{d.group(5)}:{d.group(6)} {d.group(7)}", "%Y-%m-%d %H:%M:%S %z").isoformat()
+    except ValueError:
+        return None
+
+
 def poll_imap():
     """Poll IMAP for unseen messages."""
     host = os.environ.get("IMAP_HOST")
@@ -69,10 +91,11 @@ def poll_imap():
             return
 
         for msg_id in messages[0].split():
-            status, msg_data = imap.fetch(msg_id, "(RFC822)")
+            status, msg_data = imap.fetch(msg_id, "(INTERNALDATE RFC822)")
             if status != "OK" or not msg_data or not msg_data[0]:
                 continue
 
+            inkom = mottagen(msg_data[0][0])
             raw = msg_data[0][1]
             if isinstance(raw, str):
                 raw = raw.encode("utf-8")
@@ -83,7 +106,7 @@ def poll_imap():
 
             try:
                 ingest(conn, store, raw, f"imap-{message_id or 'unknown'}.eml",
-                       "application/eml", aktor=("SYSTEM", "imap"))
+                       "application/eml", aktor=("SYSTEM", "imap"), inkom=inkom)
                 # Mark as seen
                 imap.store(msg_id, "+FLAGS", r"\Seen")
                 print(f"Ingested IMAP: {message_id or 'unknown'}")

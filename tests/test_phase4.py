@@ -89,7 +89,7 @@ def test_imap_sparar_mejlet_byte_for_byte(db_path, monkeypatch):
         def login(self, u, p): pass
         def select(self, box): pass
         def search(self, *a): return "OK", [b"1"]
-        def fetch(self, i, what): return "OK", [(b"1 (RFC822 {n})", raw)]
+        def fetch(self, i, what): return "OK", [(b'1 (INTERNALDATE " 2-Mar-2027 08:15:30 +0100" RFC822 {n}', raw)]
         def store(self, i, flag, val): FakeImap.sett.append(i)
         def logout(self): pass
 
@@ -103,6 +103,12 @@ def test_imap_sparar_mejlet_byte_for_byte(db_path, monkeypatch):
     sha = conn.execute("SELECT sha256 FROM fil WHERE roll = 'ORIGINAL' OR roll IS NULL ORDER BY id LIMIT 1").fetchone()[0]
     conn.close()
     assert get_store().read(sha) == raw
+    conn = connect(db_path)
+    # Kom in när skolans server tog emot det (INTERNALDATE), inte när avsändaren skrev det (Date)
+    assert conn.execute("SELECT inkom_at, datum_osaker FROM handling").fetchone()[:] == ("2027-03-02T08:15:30+01:00", 0)
+    conn.close()
+    assert watch.mottagen(b'5 (INTERNALDATE "17-Jul-1996 02:44:25 -0700" RFC822 {1})') == "1996-07-17T02:44:25-07:00"
+    assert watch.mottagen(b"5 (RFC822 {1})") is None
 
 
 def test_agent_fake_llm(db_path):
