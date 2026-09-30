@@ -15,13 +15,17 @@ def bygg_systemprompt(handbok_text, sekretess_text, ihp_text, tagg_text):
     from .katalog import ladda_uppdrag
     uppdrag = ladda_uppdrag()
     klassning = uppdrag["klassning"]
-    
+    sekretess = uppdrag.get("sekretess", "")
+
     return f"""# Diarium AI Agent
 
 Du är en AI-agent som klassar inkommande handlingar i ett svenskt diarium.
 
 ## Klassning (spelbok)
 {klassning}
+
+## Sekretessmarkering (spelbok)
+{sekretess}
 
 ## Manual (handbok)
 {handbok_text}
@@ -227,6 +231,94 @@ def mcp_call_tool(session):
             return []  # Verktyget gav en tom lista.
         return delar[0] if len(delar) == 1 else delar
     return call_tool
+
+
+
+# --- Tredje passet: letar efter känsliga uppgifter som första passet kan ha missat -----------------------------
+# Första passet gör mycket på en gång (process, beskrivning, taggar, sekretess) och missade ofta uppgifter om hälsa:
+# ett olycksfall, en diagnos i en ansökan om skolskjuts, en allergi (fel hittat av användaren 2026-09-30). Det här
+# passet gör bara en sak: går igenom listan med känsliga uppgifter. Det kan bara lägga till en markering, aldrig ta
+# bort en: en markering för mycket rättar registratorn, en för lite kan röja en uppgift.
+KANSLIGA_KATEGORIER = {
+    "KRANKNING_DISCIPLIN_ELEVSTOD": "OSL 23:2 st.2",
+    "SOCIALTJANST_ORO_FOR_BARN": "OSL 23:2 st.2",
+    "ELEVHALSA_KURATOR_PSYKOLOG_SPECIALPEDAGOG": "OSL 23:2",
+    "ELEVHALSA_SKOLSKOTERSKA_SKOLLAKARE": "OSL 25:1",
+    "HALSA": "OSL 21:1",
+    "FORSKOLEBARN_PERSONLIGT": "OSL 23:1",
+    "FRITIDSHEM_PERSONLIGT": "OSL 23:3",
+    "HOT_VALD_SKYDDADE_UPPGIFTER": "OSL 21:3",
+    "ANSTALLDS_HALSA_REHAB_OMPLACERING": "OSL 39:2",
+    "PERSONALSOCIAL_VERKSAMHET": "OSL 39:1",
+    "ANSTALLDS_KONTAKTUPPGIFTER_VID_RISK": "OSL 39:3",
+    "HUVUDMANNENS_AFFARER_PAGAENDE_UPPHANDLING": "OSL 19:1",
+}
+# HALSA är sista utväg: täcks uppgiften redan av en mer precis rad, läggs 21:1 inte till.
+_PRECISARE_AN_HALSA = {"KRANKNING_DISCIPLIN_ELEVSTOD", "SOCIALTJANST_ORO_FOR_BARN",
+                       "ELEVHALSA_KURATOR_PSYKOLOG_SPECIALPEDAGOG", "ELEVHALSA_SKOLSKOTERSKA_SKOLLAKARE",
+                       "FORSKOLEBARN_PERSONLIGT", "FRITIDSHEM_PERSONLIGT", "ANSTALLDS_HALSA_REHAB_OMPLACERING"}
+
+GRANSKNING_SYSTEM = """Du granskar en handling som har kommit in till en svensk fristående skola (förskola,
+grundskola F–9 och fritidshem). Din enda uppgift: hitta uppgifter som kan omfattas av sekretess.
+
+Gå igenom hela texten, också bilagor. Lista varje kategori som finns i handlingen:
+- KRANKNING_DISCIPLIN_ELEVSTOD: kränkande behandling, trakasserier, mobbning, disciplinära åtgärder mot en elev,
+  särskilt stöd, extra anpassningar, åtgärdsprogram, en elevs svårigheter eller behov i skolan.
+- SOCIALTJANST_ORO_FOR_BARN: socialtjänsten utreder ett barn, oro för att ett barn far illa, orosanmälan.
+- ELEVHALSA_KURATOR_PSYKOLOG_SPECIALPEDAGOG: kuratorns, skolpsykologens eller specialpedagogens insatser för en elev.
+- ELEVHALSA_SKOLSKOTERSKA_SKOLLAKARE: skolsköterskans eller skolläkarens journal eller insatser.
+- HALSA: en namngiven eller identifierbar persons hälsa: diagnos, sjukdom, skada, olycka med skada, allergi,
+  funktionsnedsättning, läkarintyg, operation, medicin. Också när det står i en ansökan, ett klagomål eller ett brev
+  från ett försäkringsbolag.
+- FORSKOLEBARN_PERSONLIGT: personliga förhållanden för ett barn i förskolan eller barnets familj.
+- FRITIDSHEM_PERSONLIGT: personliga förhållanden för ett barn i fritidshemmet.
+- HOT_VALD_SKYDDADE_UPPGIFTER: hot, våld, skyddade personuppgifter, en adress som ska hållas hemlig.
+- ANSTALLDS_HALSA_REHAB_OMPLACERING: en anställds sjukskrivning, hälsa, rehabilitering, omplacering, pension.
+- PERSONALSOCIAL_VERKSAMHET: företagshälsovård, personalkonsulent.
+- ANSTALLDS_KONTAKTUPPGIFTER_VID_RISK: en anställds adress eller telefon när det finns risk för våld.
+- HUVUDMANNENS_AFFARER_PAGAENDE_UPPHANDLING: kalkyler, förhandlingar eller anbud i en upphandling som pågår.
+
+Detta är INTE känsligt (lista det inte, om inget ovan också står där): betyg, provresultat och frågor om betyg,
+vilken klass en elev går i, en vanlig sjukanmälan utan diagnos ("sjuk i dag"), ledighet, vem som hämtar ett barn,
+modersmål och språk, klagomål på maten, skjutsen eller lokalerna utan uppgift om någons hälsa, fakturor, avtal,
+offerter, beslut om statsbidrag, protokoll, information från myndigheter, inbjudningar, namninsamlingar, en begäran
+om allmän handling eller registerutdrag som inte själv berättar något känsligt.
+
+En uppgift om en person som inte går att identifiera är i regel inte känslig. En elev går att identifiera genom
+namnet, eller genom klass och händelse, eller genom förälderns namn.
+Är du osäker om en uppgift hör till en kategori: lista den ändå, och säg varför i skal.
+Svara med tom lista om handlingen inte innehåller något känsligt."""
+
+
+def granskning_schema():
+    return {
+        "type": "object",
+        "properties": {
+            "kategorier": {"type": "array", "items": {"type": "string", "enum": list(KANSLIGA_KATEGORIER)}},
+            "skal": {"type": "string", "maxLength": 400},
+        },
+        "required": ["kategorier", "skal"],
+    }
+
+
+def lagrum_for_kategorier(kategorier):
+    """Kategorierna som lagrum. HALSA ger OSL 21:1 bara när ingen mer precis kategori täcker uppgiften."""
+    k = [x for x in dict.fromkeys(kategorier or []) if x in KANSLIGA_KATEGORIER]
+    if "HALSA" in k and set(k) & _PRECISARE_AN_HALSA:
+        k.remove("HALSA")
+    return list(dict.fromkeys(KANSLIGA_KATEGORIER[x] for x in k))
+
+
+async def granska_kanslighet(handling_text, llm=None):
+    """Tredje passet. Returnerar (lagrum som borde finnas med, skäl). Går det inte, ([], "")."""
+    llm = llm or ask_llm
+    try:
+        svar = await llm(f"Handling:\n{handling_text[:6000]}\n\nVilka känsliga uppgifter finns?", GRANSKNING_SYSTEM,
+                         granskning_schema())
+    except Exception as e:
+        print(f"granska_kanslighet misslyckades: {type(e).__name__}: {e}")
+        return [], ""
+    return lagrum_for_kategorier(svar.get("kategorier")), (svar.get("skal") or "").strip()
 
 
 async def begaran_forslag_once(call_tool, llm):
@@ -734,6 +826,18 @@ async def process_inkorg_once(token, llm_func=None):
                     if "@" in fore and "@" not in str(args[falt] or ""):
                         args[falt] = fore
                 
+                # Tredje passet (körs före kontrollen): leta efter känsliga uppgifter som första passet missade.
+                if True:
+                    extra, skal3 = await granska_kanslighet(handling_text, ask_llm if riktig_modell else llm_func)
+                    nya_lagrum = [x for x in extra if x not in args["sekretess_lagrum"]]
+                    if nya_lagrum:
+                        args["sekretess_lagrum"] = list(args["sekretess_lagrum"]) + nya_lagrum
+                        args["motivering"] = (args["motivering"] + f" Granskningen hittade fler känsliga uppgifter "
+                                              f"({', '.join(nya_lagrum)}): {skal3}").strip()
+                # Ett fält döljs bara med ett lagrum. Utan lagrum döljs inget (servern säger annars nej).
+                if args["sekretess_falt"] and not args["sekretess_lagrum"]:
+                    args["sekretess_falt"] = []
+
                 # Andra passet: pröva den föreslagna markeringen mot katalogen innan den sparas.
                 if args["sekretess_lagrum"]:
                     forsta = args["sekretess_lagrum"][0]

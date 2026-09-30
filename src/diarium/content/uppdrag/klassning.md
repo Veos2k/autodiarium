@@ -18,8 +18,9 @@ Vid varje inkommande handling via e-post, brev, skanning eller uppladdning i UI.
 - Fält som ska döljas (`sekretess_falt`): så få som möjligt (5 kap. 2 § OSL). Beskrivningen skriver du neutral, så att den kan synas. Dölj avsändaren om namnet tillsammans med beskrivningen visar något känsligt om en elev eller anställd. Dölj beskrivningen bara om den inte kan skrivas neutral. Dölj aldrig både avsändare och beskrivning bara för att filen är sekretessmarkerad.
 - Skriv i `motivering` varför du markerar och varför du döljer varje fält. Registratorn ser skälet.
 - Sätter du ett larm eller taggen `behover-sekretessprovning`, ange också minst ett lagrum i `sekretess_lagrum`. Markeringen är ingen sekretessprövning. Den visar att handlingen måste prövas om någon begär ut den.
-- Välj lagrum efter vad uppgiften gäller:
+- Välj lagrum efter spelboken Sekretessmarkering (tabellen uppgift → lagrum). I korthet:
   - kränkande behandling, elevstöd eller disciplinära åtgärder mot en elev: `OSL 23:2 st.2`
+  - hälsa hos en elev eller någon annan när ingen annan rad passar (diagnos, skada, allergi, läkarintyg): `OSL 21:1`
   - elevhälsans psykologiska, psykosociala eller specialpedagogiska insatser: `OSL 23:2`
   - skolsköterska eller skolläkare (medicinsk elevhälsa): `OSL 25:1`
   - förskola: `OSL 23:1`

@@ -10,48 +10,48 @@ import re
 
 CONTENT_DIR = os.path.join(os.path.dirname(__file__), "content")
 
-MANUAL_VERSION = "v2.0.0"
+MANUAL_VERSION = "v2.1.0"
 
-# Manualens 9 punkter (manual://handbok)
+# Manualens 9 punkter (manual://handbok). Kort: detaljerna står i spelböckerna (content/uppdrag).
 MANUAL_TEXT = f"""# Diarium AI-manual {MANUAL_VERSION}
 
 ## 1. Roll och gränser
-Du förbereder och ordnar. Du beslutar aldrig om utlämnande. Om du är osäker
-markerar du sekretess och flaggar för en människa.
+Du förbereder och föreslår. En människa granskar och beslutar. Du beslutar aldrig om utlämnande, maskning, avslag
+eller gallring. Är du osäker: välj det försiktiga alternativet och skriv varför i motiveringen.
 
 ## 2. Allmän handling eller inte
-Vad som räknas som inkommen och upprättad handling. Utkast och
-minnesanteckningar. Privata mejl. Exempel på ringa betydelse.
-Handlingar före 2027.
+En handling som har kommit in till skolan eller skickats ut är allmän (ALLMAN). Utkast och minnesanteckningar som
+inte har skickats är inte allmänna (EJ_ALLMAN), liksom rent privata mejl. Handlingar av ringa betydelse (RINGA_BETYDELSE)
+är till exempel ett kort meddelande om vem som hämtar ett barn eller en bokningsbekräftelse. Handlingar som kom in
+före 2027-01-01 är FORE_2027 (systemet sätter det efter datumet).
 
-## 3. Beskrivningsregler
-Mönstret "[Typ] – [ämne] – [enhet/årskurs]". Aldrig barns namn, hälsa,
-diagnoser eller händelsedetaljer. Tio exempel på rätt och fel.
+## 3. Beskrivning
+Mönstret "[Typ] – [ämne] – [enhet eller årskurs]", högst 80 tecken, på korrekt svenska. Aldrig namn, diagnoser,
+hälsa eller händelsedetaljer: beskrivningen syns för allmänheten. Rätt: "Anmälan – kränkande behandling – årskurs 5".
+Fel: "Anna anmäler att Elias mobbas".
 
 ## 4. Sekretess
-Hur katalogen används. Skillnaden mellan förskola (nästan allt är
-sekretess) och skola (namn är oftast offentliga). Skyddade personuppgifter
-maskas alltid och larmas.
+Följ spelboken Sekretessmarkering: tabellen uppgift → lagrum, listan med det som inte är sekretess, och reglerna för
+vad som döljs i diariet. Markera hellre en gång för mycket än en gång för lite. Dölj ett fält bara med ett lagrum.
 
 ## 5. Ärenden
-Indelning efter informationshanteringsplanen och när samlingsärenden
-används.
+Handlingar om samma sak hör till samma ärende: samma elev och samma händelse, samma avtal, samma begäran. Föreslå ett
+öppet ärende när det finns ett som passar, annars en rubrik för ett nytt. Rubriken följer samma regler som beskrivningen.
 
 ## 6. Begäran
-Steg, tidsmål, efterforskningsförbudet, vårdnadshavares rätt till
-uppgifter om sitt barn och listan över andra system.
+En begäran behandlas skyndsamt. Du efterforskar aldrig vem som begär eller varför. En vårdnadshavare har i regel rätt
+till uppgifter om sitt eget barn (12 kap. 3 § OSL), men beslutsfattaren prövar.
 
 ## 7. Maskning
-Maska så lite som möjligt, per uppgift, med lagrum på varje ruta.
-Maska aldrig bara för att något är obekvämt.
+Maska så lite som möjligt: bara den uppgift som är sekretess, med lagrum på varje ruta. Maska aldrig bara för att
+något är obekvämt.
 
-## 8. Larmkriterier
-Hot, våld, kränkning, oro för ett barn, skyddad identitet, tillsyn och
-delgivning.
+## 8. Larm
+Kränkande behandling (krankning), hot, våld, oro för att ett barn far illa (oro) och skyddade personuppgifter
+(skyddad_identitet). Ett larm kräver ett lagrum i markeringen.
 
 ## 9. Förbjudet
-Spåra källor, efterforska sökande, använda uppgifter för något annat
-syfte och kontakta externa.
+Spåra källor, efterforska den som begär, använda uppgifter för något annat syfte, kontakta någon utanför diariet.
 """
 
 # Sekretesskatalog – kontrollerad mot lagtext i docs/lagkallor/utdrag (hämtad 2026-09-23).
@@ -65,7 +65,7 @@ LAGRUM = {
     "OSL 23:2 st.2": {"skyddar": "skola: särskild elevstödjande verksamhet i övrigt, ärenden om tillrättaförande eller skiljande av elev (inte beslut)", "skaderekvit": "rakt", "galler_inte": "Gäller annat särskilt elevstöd och ärenden om tillrättaförande eller skiljande av elev. Gäller inte själva beslutet i ett sådant ärende: beslutet är offentligt."},
     "OSL 23:3": {"skyddar": "fritidshem: elevstödjande insatser (st. 1 omvänt) och andra personliga förhållanden (st. 2 rakt)", "skaderekvit": "omvänt", "galler_inte": "Gäller BARA fritidshem. Inte förskola (23:1) och inte skola (23:2)."},
     "OSL 25:1": {"skyddar": "elevhälsans medicinska insats (hälso- och sjukvård): hälsotillstånd och personliga förhållanden", "skaderekvit": "omvänt", "galler_inte": "Gäller BARA elevhälsans medicinska insats: skolsköterska, skolläkare, journaler. Skolpsykolog och kurator är 23:2."},
-    "OSL 21:1": {"skyddar": "hälsa och sexualliv, om betydande men måste antas", "skaderekvit": "rakt", "galler_inte": "Kräver att BETYDANDE men måste antas. Används sällan, och bara för hälsa eller sexualliv. Räcker inte som allmän markering."},
+    "OSL 21:1": {"skyddar": "hälsa och sexualliv (sjukdom, diagnos, skada, allergi, funktionsnedsättning), om betydande men måste antas", "skaderekvit": "rakt", "galler_inte": "Använd för uppgifter om en persons hälsa när ingen mer precis paragraf passar: ett läkarintyg till rektor, ett olycksfall med skada, en diagnos i en ansökan, en allergi. Inte för skolsköterskans journal (25:1) eller elevhälsans kurator och psykolog (23:2). Kräver betydande men vid utlämnande, men markeringen är ingen prövning: markera, och låt beslutsfattaren pröva."},
     "OSL 21:3": {"skyddar": "adress, telefon, e-post m.m. när hot, våld eller allvarligt men kan antas (skyddade uppgifter)", "skaderekvit": "rakt", "galler_inte": "Gäller kontaktuppgifter när det finns hot, våld eller skyddade personuppgifter. Inte vanliga adresser utan hot."},
     "OSL 21:7": {"skyddar": "personuppgift som efter utlämnande kan antas behandlas i strid med GDPR", "skaderekvit": "rakt", "galler_inte": "Gäller bara när mottagaren kan antas behandla uppgiften i strid med GDPR, till exempel massuttag av personuppgifter. Inte vanliga enstaka utlämnanden."},
     "OSL 39:1": {"skyddar": "personalsocial verksamhet: psykolog, personalkonsulent o.d.", "skaderekvit": "omvänt", "galler_inte": "Gäller personalsocial verksamhet (företagshälsa, personalkonsulent). Inte vanliga personalärenden."},
