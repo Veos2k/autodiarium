@@ -1,0 +1,22 @@
+[Unit]
+Description=Diarium: intake from the scanner folder and the e-mail box
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=diarium
+Group=diarium
+EnvironmentFile=/etc/diarium/diarium.env
+WorkingDirectory=/var/lib/diarium
+ExecStart=/opt/diarium/.venv/bin/diarium-watch
+Environment=PYTHONUNBUFFERED=1
+Restart=on-failure
+RestartSec=30
+UMask=0027
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

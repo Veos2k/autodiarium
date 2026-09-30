@@ -1,0 +1,22 @@
+[Unit]
+Description=Diarium: web server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=diarium
+Group=diarium
+EnvironmentFile=/etc/diarium/diarium.env
+WorkingDirectory=/var/lib/diarium
+# One process: the login lockout and the background jobs live in this process. Do not add --workers.
+ExecStart=/opt/diarium/.venv/bin/uvicorn diarium.api:app --host 127.0.0.1 --port 8000 --proxy-headers --forwarded-allow-ips=127.0.0.1
+Restart=on-failure
+RestartSec=5
+UMask=0027
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

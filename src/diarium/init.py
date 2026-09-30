@@ -5,18 +5,12 @@ en ny MCP-nyckel utan att märka det). Byt MCP-nyckeln med --ny-mcp-nyckel.
 """
 import argparse
 import hashlib
+import json
 import os
 import secrets
 import sys
 
-from .db import connect
-
-
-def _db_sokvag():
-    db_path = os.environ.get("DIARIUM_DB", "data/diarium.db")
-    if not os.path.isabs(db_path):
-        db_path = os.path.join(os.getcwd(), db_path)
-    return db_path
+from .db import connect, db_sokvag as _db_sokvag, logg
 
 
 def main(argv=None):
@@ -43,6 +37,8 @@ def main(argv=None):
             with conn:
                 conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('mcp_token', ?)",
                              (hashlib.sha256(mcp_token.encode()).hexdigest(),))
+                logg(conn, "SYSTEM", "UPDATE", "installning", "mcp_token", aktor_id="diarium-init",
+                     orsak="Ny MCP-nyckel (diarium-init --ny-mcp-nyckel)")
             print(f"Ny MCP-nyckel: {mcp_token}")
             print("Den gamla nyckeln gäller inte längre. Starta om AI-agenten med DIARIUM_MCP_TOKEN=<ny nyckel>.")
             return 0
@@ -53,13 +49,16 @@ def main(argv=None):
             return 1
         admin_token = secrets.token_hex(16)
         with conn:
-            conn.execute("INSERT INTO anvandare (namn, roll, token_hash) VALUES (?, 'ADMIN', ?)",
-                         (a.namn, hashlib.sha256(admin_token.encode()).hexdigest()))
+            aid = conn.execute("INSERT INTO anvandare (namn, roll, token_hash) VALUES (?, 'ADMIN', ?)",
+                               (a.namn, hashlib.sha256(admin_token.encode()).hexdigest())).lastrowid
+            logg(conn, "SYSTEM", "CREATE", "anvandare", aid, aktor_id="diarium-init",
+                 efter=json.dumps({"namn": a.namn, "roll": "ADMIN"}, ensure_ascii=False))
             conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('mcp_token', ?)",
                          (hashlib.sha256(mcp_token.encode()).hexdigest(),))
             # Huvudmannens storlek (STOR = fler än 450 barn och elever) och antal, för referens.
             conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('huvudman_storlek', 'STOR')")
             conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('antal_barn_elever', '0')")
+            logg(conn, "SYSTEM", "CREATE", "installning", "mcp_token", aktor_id="diarium-init")
     finally:
         conn.close()
 

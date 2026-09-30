@@ -1,0 +1,19 @@
+#!/bin/sh
+# Run a Diarium command as the diarium user, with the settings in /etc/diarium/diarium.env.
+# Install:  sudo install -m 755 deploy/diarium /usr/local/sbin/diarium
+# Use:      sudo diarium init --namn "Rita Registrator"
+#           sudo diarium verifiera
+#           sudo diarium sakerhetskopia --help
+set -e
+if [ -z "$1" ] || [ "$1" = "-h" ] || [ "$1" = "--help" ]; then
+    echo "Usage: sudo diarium <command> [options]"
+    echo "Commands: init verifiera sakerhetskopia export import earkiv mcp agent watch"
+    exit 0
+fi
+kommando="/opt/diarium/.venv/bin/diarium-$1"
+shift
+if [ ! -x "$kommando" ]; then
+    echo "No such command: $kommando" >&2
+    exit 2
+fi
+exec sudo -u diarium -- sh -c 'set -a; . /etc/diarium/diarium.env; set +a; cd /var/lib/diarium; exec "$0" "$@"' "$kommando" "$@"

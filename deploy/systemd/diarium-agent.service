@@ -1,0 +1,22 @@
+[Unit]
+Description=Diarium: AI assistant (proposes, never decides)
+After=diarium-mcp.service
+Wants=diarium-mcp.service
+
+[Service]
+User=diarium
+Group=diarium
+EnvironmentFile=/etc/diarium/diarium.env
+WorkingDirectory=/var/lib/diarium
+ExecStart=/opt/diarium/.venv/bin/diarium-agent
+# Print at once, so that journalctl shows what the agent does
+Environment=PYTHONUNBUFFERED=1
+Restart=on-failure
+RestartSec=30
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target
