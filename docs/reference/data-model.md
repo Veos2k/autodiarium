@@ -1,0 +1,255 @@
+# Data model
+
+Diarium keeps everything in one SQLite database (`DIARIUM_DB`) and one folder of files (`DIARIUM_STORE`). The schema
+is created and updated by `diarium.db.init_db()` and `diarium.db.connect()`; a few modules create their own tables when
+first used (`lagkallor.forbered()`, `ihp`). Names are Swedish; see the [glossary](glossary.md).
+
+## The file store
+
+Every file is stored once, named by the SHA-256 of its content:
+
+```
+<DIARIUM_STORE>/<first two hex characters>/<sha256>
+```
+
+Files are written to a temporary name, renamed, and made read-only (mode 444). Reading a file checks its hash. The
+same content registered twice is stored once. A file is never changed: derived content (recognised text, PDF/A,
+masked copies) is a new file. When a document is disposed of or voided, its files are removed from the store and
+the database keeps only the registry details.
+
+## The audit log
+
+`audit_logg` has one row per change and per AI tool call:
+
+| Column | Meaning |
+|---|---|
+| `ts` | UTC time, `YYYY-MM-DDTHH:MM:SSZ` |
+| `aktor_typ`, `aktor_id` | Who: `ANVANDARE` and the user id, `AI`, or `SYSTEM` (with for example `diarium-init`, `watcher`, `imap`) |
+| `atgard` | What: `CREATE`, `UPDATE`, `DELETE`, `CALL` (AI tool), `EXPORT`, `KONTROLL` and others |
+| `tabell`, `rad_id` | Which row |
+| `fore`, `efter` | Values before and after (JSON or text). Document text is never logged. |
+| `orsak`, `kanal` | The reason, and where it came from (for example `mcp:handling_klassa`, `via chatten`, `sakerhetskopia`) |
+| `modell`, `manual_version` | For AI rows: the model and the version of the AI's instructions |
+| `prev_hash`, `hash` | The chain |
+
+`hash` = SHA-256 of `prev_hash` followed by the row's fields as JSON (keys sorted, UTF-8, `ensure_ascii=False`),
+where `prev_hash` is the previous row's `hash`. Changing or deleting a row breaks the chain from that row on;
+`diarium-verifiera` finds it. SQLite triggers (`tg_audit_no_update`, `tg_audit_no_delete`) also refuse updates and
+deletes through SQL.
+
+The log contains personal data (names in `fore` and `efter`). It is kept like the diarium itself.
+
+## Search
+
+`fts_handling` is an SQLite FTS5 table with each document's description and the text of all its files. Diarium maintains it
+itself (`service.fts_uppdatera`); `diarium-import` rebuilds it.
+
+## Tables
+
+The important columns are explained; the others are named. Times are ISO 8601 strings.
+
+### `anvandare`
+
+Users. `token_hash` is the SHA-256 of the login code. `far_besluta = 1` when the person is in the delegation decision in force.
+
+All columns: `id`, `namn`, `epost`, `roll`, `passkeys`, `aktiv`, `delegation_ref`, `token_hash`, `far_besluta`, `guide`, `tema`, `datumformat`
+
+### `arende`
+
+A case. Requests have their own case.
+
+| Column | Meaning |
+|---|---|
+| `arende_nr` | The case number, `YYYY-NNNN` |
+| `typ` | `ARENDE`, `BEGARAN_TF` or `BEGARAN_GDPR` |
+| `status` | `OPPEN` or `AVSLUTAD` |
+
+All columns: `id`, `arende_nr`, `rubrik`, `typ`, `process_kod`, `status`, `oppnad_at`, `avslutad_at`, `sekretess_lagrum`, `bevaras_till`
+
+### `arende_forslag`
+
+The AI's case proposal for a reviewed document: an open case or a new heading.
+
+All columns: `handling_id`, `arende_id`, `ny_rubrik`, `motivering`, `skapad_at`
+
+### `audit_logg`
+
+The audit log. Append-only (triggers stop updates and deletes), and hash-chained. See below.
+
+All columns: `id`, `ts`, `aktor_typ`, `aktor_id`, `kanal`, `atgard`, `tabell`, `rad_id`, `fore`, `efter`, `orsak`, `modell`, `manual_version`, `prev_hash`, `hash`
+
+### `begaran`
+
+A request for official documents (TF) or personal data (GDPR).
+
+| Column | Meaning |
+|---|---|
+| `status` | `NY`, `BESLUTAD`, `EXPEDIERAD` (dispatched) and the steps between |
+| `tidsmal_at` | The target time for the answer |
+| `kalla_handling_id` | The document the request came in as, if any |
+| `onskad_form` | `EPOST`, `PAPPER` or `PA_STALLET` |
+| `tilldelad_id` | The person the request is assigned to |
+
+All columns: `id`, `arende_id`, `mottagen_at`, `kanal`, `begaran_text`, `kalla_handling_id`, `sokande`, `sokande_kontakt`, `onskad_form`, `tidsmal_at`, `status`, `expedierad_at`, `avgift_kr`, `identitet_verifierad`, `lamnad_at`, `kontroll_notering`, `sokord`, `kommentar`, `ai_forslag_at`, `ai_sokord`, `ai_fel`, `tilldelad_id`, `svar_handling_id`, `svar_epost_at`
+
+### `begaran_handling`
+
+The documents that answer a request, with the assessment for each (`status`, `lagrum`, `motivering`) and who proposed it (`kalla`: `AI` or `ANVANDARE`).
+
+All columns: `begaran_id`, `handling_id`, `status`, `lagrum`, `motivering`, `kalla`, `skal`, `tillagd_av`, `tillagd_at`
+
+### `begaran_kommentar`
+
+Comments on a request, and assignments to a colleague.
+
+All columns: `id`, `begaran_id`, `anvandare_id`, `skapad_at`, `text`, `tilldelad_id`
+
+### `beslut`
+
+A decision on a request: `typ` is `UTLAMNANDE`, `DELVIS_AVSLAG` or `AVSLAG`, with the legal provisions and the reasons. `dokument_fil_id` is the decision document.
+
+All columns: `id`, `arende_id`, `typ`, `omfattning`, `lagrum`, `motivering`, `beslutsfattare`, `webauthn_assertion`, `beslutat_at`, `dokument_fil_id`
+
+### `delegation`
+
+Delegation decisions: `UTKAST` (draft), `GALLER` (in force), `UPPHORD` (ended by a newer decision) or `BORTTAGET` (a deleted draft). `personer` is the JSON list of people; `handling_id` is the registered signed copy.
+
+All columns: `id`, `status`, `personer`, `galler_fran`, `skapad_av`, `skapad_at`, `utkast_sha`, `handling_id`, `registrerad_av`, `registrerad_at`
+
+### `fil`
+
+A file of a document. Append-only: a trigger stops deletes and changes, except that a disposed document's file rows lose their text and name.
+
+| Column | Meaning |
+|---|---|
+| `sha256` | The file's name in the file store |
+| `roll` | `ORIGINAL`, `BILAGA` (attachment), `OCR` (recognised text) and others |
+| `harledd_fran` | For derived files (for example OCR): the file it was made from |
+| `extraherad_text` | The text, for search |
+
+All columns: `id`, `handling_id`, `sha256`, `mime`, `storlek`, `ursprungsnamn`, `roll`, `harledd_fran`, `extraherad_text`, `ocr_konfidens`, `skapad_at`
+
+### `godkannande`
+
+The AI's requests about backups that the registrar approves or rejects: `VANTAR`, `UTFORD`, `AVSLAGEN`, `UTGANGEN` or `FEL`.
+
+All columns: `id`, `typ`, `args`, `beskrivning`, `skal`, `status`, `skapad_at`, `skapad_av`, `beslutad_at`, `beslutad_av`, `orsak`, `resultat`, `fel`
+
+### `handling`
+
+A document: one row per registered document. The number (`lopnr`/`id`) is never reused.
+
+| Column | Meaning |
+|---|---|
+| `riktning` | `INKOMMEN` (received) or `UPPRATTAD` (drawn up) |
+| `allman_status` | `ALLMAN` (official), `EJ_ALLMAN` (not official), `RINGA_BETYDELSE` (of little importance, need not be registered), `FORE_2027` (came in before the rules applied) |
+| `inkom_at` | When it came in (ISO time). A date set on Skapa is stored as `YYYY-MM-DDT12:00:00` without time zone. |
+| `upprattad_at` | When it was drawn up |
+| `kanal` | How it came in: `MEJL`, `BREV`, `SKANNER`, `UPLOAD`, `TELEFON`, `BESOK`, `DIGITAL`, `USB`, `EGEN` (drawn up), `INTAKE` |
+| `sekretess_lagrum` | JSON list of legal provisions in the secrecy marking (a marking, not a decision) |
+| `sekretess_falt` | JSON list of fields hidden in the public registry because of the marking (`avsandare`, `mottagare`, `beskrivning`) |
+| `process_kod` | The process in the information management plan; decides `bevaras_till` |
+| `kalla_ref` | The e-mail `Message-ID`, used to avoid registering the same e-mail twice |
+| `granskad_av` | Who approved the details; empty means *to review* |
+| `bevaras_till` | Earliest disposal date; empty means kept forever |
+| `gallrad_at` | When it was disposed of. The row stays; the files and personal data are removed. |
+| `makulerad_at` | When it was voided, with the reason in `makulerad_orsak` |
+| `datum_osaker` | `1` when the date of receipt is not known for sure |
+
+All columns: `id`, `arende_id`, `lopnr`, `riktning`, `allman_status`, `inkom_at`, `upprattad_at`, `kanal`, `avsandare`, `mottagare`, `beskrivning`, `sekretess_lagrum`, `sekretess_falt`, `process_kod`, `kalla_ref`, `granskad_av`, `granskad_at`, `bevaras_till`, `gallrad_at`, `fts`, `embedding`, `datum_osaker`, `makulerad_at`, `makulerad_orsak`
+
+### `handling_tagg`
+
+Which tags each document has.
+
+All columns: `handling_id`, `tagg_id`
+
+### `ihp_ai`
+
+The AI's reviews and change proposals for a plan version, bound to the plan's hash (`plan_hash`).
+
+All columns: `id`, `version_id`, `typ`, `status`, `fraga`, `plan_hash`, `resultat_json`, `skapad_at`, `klar_at`
+
+### `ihp_version`
+
+Versions of the information management plan: `UTKAST` (draft), `GALLER` (adopted, in force) or `ERSATT` (replaced), the plan as JSON, who adopted it, and whether findings of the AI review were accepted.
+
+All columns: `id`, `skapad_at`, `skapad_av`, `kalla`, `status`, `plan_json`, `handling_id`, `fastslagen_at`, `fastslagen_av`, `granskning_accepterad`
+
+### `installning`
+
+Settings as key and value. See [Configuration](configuration.md#settings-in-the-database).
+
+All columns: `nyckel`, `varde`
+
+### `jobb`
+
+Background jobs (copies, test restores, exports, archive packages, restore): `VANTAR`, `KOR`, `KLAR` or `FEL`, with steps and result.
+
+All columns: `id`, `typ`, `status`, `skapad_at`, `startad_at`, `klar_at`, `startad_av`, `args`, `steg`, `resultat`, `fel`
+
+### `lagkalla`
+
+The last downloaded text of each law source.
+
+All columns: `kalla`, `text`, `sha256`, `andrad_tom`, `hamtad_at`
+
+### `lagkalla_koll`
+
+Each check of the law texts, with the result.
+
+All columns: `id`, `startad_at`, `klar_at`, `status`, `resultat_json`
+
+### `maskning`
+
+A masking box on a page of a file (`x0`–`y1` in PDF points). `status`: `FORSLAG`, `GODKAND` or `BORTTAGEN`. `kalla`: `AI` or a person.
+
+All columns: `id`, `fil_id`, `sida`, `x0`, `y0`, `x1`, `y1`, `lagrum`, `kalla`, `status`, `beslut_id`, `skapad_av`
+
+### `notis`
+
+Notices to a role or a person, shown in the bell.
+
+All columns: `id`, `ts`, `roll`, `handling_id`, `skal`, `lank`, `lest`, `anvandare_id`
+
+### `process`
+
+The processes of the information management plan, with retention time (`bevarandetid_ar`) and the archive authority's disposal decision (`gallringsbeslut_ref`).
+
+All columns: `kod`, `namn`, `hantering`, `sekretess_standard`, `bevarandetid_ar`, `forfattningskrav`, `gallringsbeslut_ref`
+
+### `rattelse`
+
+A correction proposal for an approved document's field.
+
+All columns: `id`, `handling_id`, `falt`, `nytt_varde`, `orsak`, `status`
+
+### `session`
+
+Login sessions. `id_hash` is the SHA-256 of the cookie. Never exported.
+
+All columns: `id_hash`, `anvandare_id`, `skapad_at`, `senast_at`
+
+### `tagg`
+
+The tags. `godkand = 0` for a proposed tag.
+
+All columns: `id`, `slug`, `namn`, `facett`, `beskrivning`, `skapad_av`, `godkand`
+
+### `utlamning_lank`
+
+A personal download link for a decision: `token`, how many downloads are allowed and made, valid until, closed.
+
+All columns: `id`, `begaran_id`, `beslut_id`, `token`, `max_antal`, `antal`, `skapad_at`, `skapad_av`, `giltig_till`, `senast_hamtad_at`, `aterkallad_at`
+
+### `wiki_forslag`
+
+Proposed wiki page updates after a law change, with the AI's draft.
+
+All columns: `id`, `koll_id`, `sida`, `kalla`, `andringar_json`, `gammal_text`, `ny_text`, `sammanfattning`, `status`, `skapad_at`, `hanterad_at`, `hanterad_av`
+
+### `wiki_uppdatering`
+
+Approved wiki pages. They replace the shipped page with the same id.
+
+All columns: `sida`, `text`, `godkand_at`, `godkand_av`, `forslag_id`
