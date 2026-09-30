@@ -14,7 +14,7 @@ from html.parser import HTMLParser
 from html import unescape
 
 from .db import logg
-from .store import Store
+from .store import Store, get_store
 
 # Tillåtna filtyper med svenska display-namn (visas på Registrera-sidan)
 FILTYPER = {
@@ -576,7 +576,7 @@ def handling_text(conn, handling_id):
         if not text and f[0]:
             try:
                 from .store import Store
-                text = filtext(Store(os.environ.get("DIARIUM_STORE", "obj")).read(f[0]), f[1], f[2] or "")
+                text = filtext(get_store().read(f[0]), f[1], f[2] or "")
             except Exception:
                 text = ""
         delar.append(text)

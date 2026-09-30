@@ -3,6 +3,7 @@
 ponytail: sqlite via stdlib sqlite3. Flytta till PostgreSQL när >1
 simultan skribent eller >100k dokument.
 """
+import os
 import sqlite3
 import json
 import hashlib
@@ -347,6 +348,12 @@ CREATE TABLE IF NOT EXISTS godkannande (
 
 """
 
+
+
+def db_sokvag():
+    """Databasen: DIARIUM_DB, standard data/diarium.db. En relativ sökväg gäller från mappen där kommandot startas,
+    likadant för webbservern och alla kommandon (förut räknade webbservern från src/ och kommandona från mappen)."""
+    return os.path.abspath(os.environ.get("DIARIUM_DB", "data/diarium.db"))
 
 def connect(path):
     """Create connection with row_factory and pragmas."""

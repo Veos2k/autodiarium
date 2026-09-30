@@ -259,8 +259,9 @@ def ladda_wiki():
 
 
 def _wiki_uppdateringar():
-    db = _os.environ.get("DIARIUM_DB")
-    if not db or not _os.path.exists(db):
+    from .db import db_sokvag
+    db = db_sokvag()
+    if not _os.path.exists(db):
         return {}
     import sqlite3
     try:

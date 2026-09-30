@@ -11,8 +11,8 @@ def main(argv=None):
                                         "Databasen är DIARIUM_DB. Slutkod 0: kedjan är hel, 1: brott, 2: ingen databas."
                             ).parse_args(argv if argv is not None else
                                          (sys.argv[1:] if os.path.basename(sys.argv[0]).startswith("diarium-verifiera") else []))
-    db_path = os.environ.get("DIARIUM_DB")
-    if not db_path or not os.path.exists(db_path):
+    db_path = os.environ.get("DIARIUM_DB", "data/diarium.db")
+    if not os.path.exists(db_path):
         print("Ange databasen: DIARIUM_DB=/sökväg/diarium.db diarium-verifiera")
         return 2
     conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)

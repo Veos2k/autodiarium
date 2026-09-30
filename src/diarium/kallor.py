@@ -44,7 +44,7 @@ class Skanner(Kalla):
 
     @property
     def status(self):
-        return "AKTIV" if os.environ.get("SCAN_DIR") else "EJ_INSTALLD"
+        return "AKTIV" if os.environ.get("DIARIUM_SCAN_DIR") else "EJ_INSTALLD"
 
 
 class GoogleDrive(Kalla):

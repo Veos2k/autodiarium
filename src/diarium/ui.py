@@ -289,7 +289,7 @@ def epost_adress(v):
 def las_kalla(conn, handling_id, user):
     """Källhandlingen till en begäran: uppgifter, e-posten avkodad (eller texten) och bilagor. Läsningen loggas."""
     from .intake import handling_text
-    from .store import Store
+    from .store import get_store
     from .db import logg
     h = conn.execute("SELECT id, avsandare, mottagare, beskrivning, inkom_at, upprattad_at, "
                      "sekretess_lagrum FROM handling WHERE id = ?", (handling_id,)).fetchone() if handling_id else None
@@ -306,7 +306,7 @@ def las_kalla(conn, handling_id, user):
     kalla["text"] = ""
     if huvud and (huvud["mime"] in ("application/eml", "message/rfc822")
                   or (huvud["ursprungsnamn"] or "").lower().endswith(".eml")):
-        kalla["epost"] = las_epost(Store(os.environ.get("DIARIUM_STORE", "obj")).read(huvud["sha256"]))
+        kalla["epost"] = las_epost(get_store().read(huvud["sha256"]))
     else:
         kalla["text"] = handling_text(conn, h["id"])[:6000]
     if huvud:
@@ -1186,11 +1186,11 @@ def register_ui_routes(app):
         if user["roll"] not in ("ADMIN", "BESLUTSFATTARE"):
             raise HTTPException(403, "Revisorn har inte tillgång till den här sidan.")
         from .beslutsvy import beslut_data, senaste_beslut
-        from .store import Store
+        from .store import get_store
         from .katalog import LAGRUM
         conn = get_db()
         try:
-            data = beslut_data(conn, Store(os.environ.get("DIARIUM_STORE", "obj")), user)
+            data = beslut_data(conn, get_store(), user)
             for b in data:
                 extra = conn.execute("SELECT kalla_handling_id, kontroll_notering, sokord, sokande, sokande_kontakt, "
                                      "onskad_form FROM begaran WHERE id = ?", (b["id"],)).fetchone()
@@ -1651,8 +1651,8 @@ def register_ui_routes(app):
             fil = dict(fil)
             
             # Get the file content from the store
-            from .store import Store
-            store = Store(os.environ.get("DIARIUM_STORE", "obj"))
+            from .store import get_store
+            store = get_store()
             data = store.read(fil["sha256"])
             
             # Log the read
@@ -1700,8 +1700,8 @@ def register_ui_routes(app):
             fil = dict(fil)
             
             # Get the file content from the store
-            from .store import Store
-            store = Store(os.environ.get("DIARIUM_STORE", "obj"))
+            from .store import get_store
+            store = get_store()
             data = store.read(fil["sha256"])
             
             # Render page as PNG using pymupdf

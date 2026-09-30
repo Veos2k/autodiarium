@@ -15,7 +15,7 @@ import httpx
 from fastapi import FastAPI, Request, HTTPException, UploadFile, File, Form
 from fastapi.responses import Response, JSONResponse
 
-from .db import connect, logg
+from .db import connect, logg, db_sokvag
 from .service import (
     inkorg_lista, granska, arende_sok, arende_skapa, handling_koppla,
     arende_avsluta, begaran_skapa, begaran_lagg_till, begaran_ta_bort,
@@ -159,9 +159,7 @@ def _starta_schema():
             "DIARIUM_DEMO=1: inloggningssidan har knappar som loggar in som vilken användare som helst utan kod. "
             "Bara för demo med påhittade uppgifter. Sätt aldrig DIARIUM_DEMO i drift.")
     from . import backup
-    db_path = os.environ.get("DIARIUM_DB", "data/diarium.db")
-    if not os.path.isabs(db_path):
-        db_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), db_path)
+    db_path = db_sokvag()
     store = os.environ.get("DIARIUM_STORE", "data/objects")
     backup.starta_schema_trad(db_path, store)
 
@@ -293,9 +291,7 @@ def kvitto(text, **headers):
 
 
 def get_db():
-    path = os.environ.get("DIARIUM_DB", "data/diarium.db")
-    if not os.path.isabs(path):
-        path = os.path.join(os.path.dirname(os.path.dirname(__file__)), path)
+    path = db_sokvag()
     os.makedirs(os.path.dirname(path), exist_ok=True)
 
     return connect(path)
@@ -503,9 +499,7 @@ async def sakerhetskopia_jobb_post(request: Request):
         args["kopia"] = kopia
     
     # Resolve db_path like get_db() does
-    db_path = os.environ.get("DIARIUM_DB", "data/diarium.db")
-    if not os.path.isabs(db_path):
-        db_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), db_path)
+    db_path = db_sokvag()
     store = os.environ.get("DIARIUM_STORE", "data/objects")
     
     conn = get_db()
@@ -572,9 +566,7 @@ async def sakerhetskopia_godkannande_godkann(request: Request, gid: int):
     if via == "chatten":
         raise HTTPException(400, "Förslag från AI godkänns på sidan Säkerhetskopia, inte i chatten.")
     bekraftelse = str(form.get("bekraftelse", "")).strip()
-    db_path = os.environ.get("DIARIUM_DB", "data/diarium.db")
-    if not os.path.isabs(db_path):
-        db_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), db_path)
+    db_path = db_sokvag()
     store = os.environ.get("DIARIUM_STORE", "data/objects")
     try:
         from .godkannande import godkann
@@ -595,9 +587,7 @@ async def sakerhetskopia_godkannande_avsla(request: Request, gid: int):
     if via == "chatten":
         raise HTTPException(400, "Förslag från AI godkänns på sidan Säkerhetskopia, inte i chatten.")
     orsak = str(form.get("orsak", "")).strip()
-    db_path = os.environ.get("DIARIUM_DB", "data/diarium.db")
-    if not os.path.isabs(db_path):
-        db_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), db_path)
+    db_path = db_sokvag()
     conn = get_db()
     try:
         from .godkannande import avsla
@@ -1114,9 +1104,7 @@ async def handling_makulera(request: Request, id: int):
 
 
 def _ihp_db_path():
-    db_path = os.environ.get("DIARIUM_DB", "data/diarium.db")
-    if not os.path.isabs(db_path):
-        db_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), db_path)
+    db_path = db_sokvag()
     return db_path
 
 
@@ -2568,7 +2556,7 @@ async def maskning_lagg_till(request: Request):
         if not lamnad:
             raise HTTPException(409, "Du kan bara maska handlingar som är med i en öppen begäran.")
         try:
-            doc = fitz.open(stream=Store(os.environ.get("DIARIUM_STORE", "obj")).read(fil["sha256"]), filetype="pdf")
+            doc = fitz.open(stream=get_store().read(fil["sha256"]), filetype="pdf")
         except Exception:
             raise HTTPException(400, "Det går bara att maska PDF-filer.")
         try:

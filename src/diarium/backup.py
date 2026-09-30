@@ -1075,9 +1075,8 @@ def oversikt(conn, nu=None):
         varningar.append("Välj var kopiorna ska sparas. Utan det tas ingen kopia.")
     else:
         # Samma disk?
-        db_path = os.environ.get("DIARIUM_DB", "data/diarium.db")
-        if not os.path.isabs(db_path):
-            db_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), db_path)
+        from .db import db_sokvag
+        db_path = db_sokvag()
         try:
             if os.stat(db_path).st_dev == os.stat(mapp).st_dev:
                 varningar.append("Kopiorna ligger på samma disk som diariet. Går disken sönder förlorar du båda. Välj en mapp på en annan disk.")

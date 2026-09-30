@@ -11,7 +11,7 @@ import os
 
 from mcp.server.fastmcp import FastMCP
 
-from .db import connect
+from .db import connect, db_sokvag
 from .service import (
     BegaranLast,
     inkorg_lista, handling_hamta, klassa, sok, arende_sok,
@@ -48,9 +48,7 @@ def _check_rate():
 
 def _get_db_path():
     """Hämta DB-sökväg."""
-    path = os.environ.get("DIARIUM_DB", "data/diarium.db")
-    if not os.path.isabs(path):
-        path = os.path.join(os.path.dirname(os.path.dirname(__file__)), path)
+    path = db_sokvag()
     os.makedirs(os.path.dirname(path), exist_ok=True)
     return path
 
