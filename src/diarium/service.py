@@ -325,11 +325,27 @@ def _namn_i_avsandare(text):
     return namn[:200]
 
 
+class BegaranFinns(ValueError):
+    """Handlingen är redan en begäran. begaran_id: den som finns."""
+    def __init__(self, text, begaran_id):
+        super().__init__(text)
+        self.begaran_id = begaran_id
+
+
 def begaran_skapa(conn, kalla_handling_id=None, text="", kanal="MEJL",
                    typ="TF", aktor=("SYSTEM", None), now=None,
                    sokande=None, kontakt=None, onskad_form=None,
                    handling_ids=None):
     """Skapa begäran med tidsmål och ärende."""
+    if kalla_handling_id:
+        finns = conn.execute("SELECT id, arende_id FROM begaran WHERE kalla_handling_id = ? ORDER BY id LIMIT 1",
+                             (kalla_handling_id,)).fetchone()
+        if finns:
+            # Samma handling blir aldrig två begäranden (fel hittat 2026-09-30: AI-stödet skapade en begäran till av
+            # ett brev som registratorn redan hade registrerat). AI-stödet får den som finns; en människa får ett fel.
+            if aktor[0] == "AI":
+                return finns[0], finns[1]
+            raise BegaranFinns(f"Handlingen är redan registrerad som begäran {finns[0]}.", finns[0])
     if onskad_form and onskad_form not in ONSKAD_FORMER:
         # Samma kontroll som när uppgifterna ändras (förut sparades vilken text som helst här)
         raise ValueError("Välj hur personen vill få handlingarna i listan.")

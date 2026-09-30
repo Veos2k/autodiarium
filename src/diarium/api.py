@@ -1456,7 +1456,7 @@ async def begaran_endpoint(request: Request):
                                      handling_ids=handling_ids or None,
                                      aktor=("ANVANDARE", str(user["id"])))
         except ValueError as e:
-            raise HTTPException(400, str(e))
+            raise HTTPException(409 if hasattr(e, "begaran_id") else 400, str(e))
         if request.headers.get("HX-Request"):
             resp = {"id": bid, "arende_id": aid}
             return Response(content=json.dumps(resp), 

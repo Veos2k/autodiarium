@@ -47,6 +47,16 @@ def test_starta_fran_handling_utan_egen_text(env):
     # Källan måste finnas.
     r = _post(client, "/api/begaran", {"kanal": "MEJL", "typ": "TF", "kalla_handling_id": "999999"})
     assert r.status_code == 400
+    # Samma handling blir inte två begäranden (2026-09-30): en människa får ett fel, AI-stödet får den som finns
+    r = _post(client, "/api/begaran", {"kanal": "MEJL", "typ": "TF", "kalla_handling_id": str(_karin(db))})
+    assert r.status_code == 409 and "redan registrerad som begäran" in r.text
+    from diarium.service import begaran_skapa
+    c = sqlite3.connect(db)
+    c.row_factory = sqlite3.Row
+    fore = c.execute("SELECT COUNT(*) FROM begaran").fetchone()[0]
+    assert begaran_skapa(c, kalla_handling_id=_karin(db), text="x", aktor=("AI", "AI"))[0] == bid
+    assert c.execute("SELECT COUNT(*) FROM begaran").fetchone()[0] == fore
+    c.close()
     # Önskad form väljs i listan (förut sparades vilken text som helst, och sidan visade "välj i listan").
     r = _post(client, "/api/begaran", {"kanal": "TELEFON", "typ": "TF", "text": "Protokollen", "onskad_form": "e-post"})
     assert r.status_code == 400 and "listan" in r.text

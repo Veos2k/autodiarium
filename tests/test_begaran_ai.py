@@ -35,8 +35,18 @@ async def call_tool(namn, args):
 
 
 def _ny_begaran_fran_karin(c):
+    """Ett nytt mejl från Karin med en ny begäran. (Samma handling blir aldrig två begäranden: demons första
+    begäran från Karin finns redan, 2026-09-30.)"""
+    import seed_demo
     from diarium import service as s
-    karin = c.execute("SELECT id FROM handling WHERE beskrivning LIKE 'Begäran om allmän handling – utredning%'").fetchone()[0]
+    from diarium.intake import ingest
+    from diarium.store import get_store
+    karin = ingest(c, get_store(), seed_demo._eml(22, seed_demo.HANDLINGAR[0][0], "Utredningen om Elsa igen",
+                   "Hej! Jag begär på nytt att få ta del av utredningen om min dotter Elsa i 4B om kränkande behandling."),
+                   "mejl_karin_igen.eml", "application/eml")
+    with c:
+        c.execute("UPDATE handling SET beskrivning = 'Begäran om allmän handling – utredning kränkande behandling – 4B' "
+                  "WHERE id = ?", (karin,))
     bid, _ = s.begaran_skapa(c, kalla_handling_id=karin, text="Begär utredningen.", kanal="AUTO", typ="TF", aktor=("AI", "AI"))
     return bid, karin
 

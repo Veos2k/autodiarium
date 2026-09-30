@@ -145,9 +145,32 @@ async def ask_vision(bild_b64, prompt):
         return data["choices"][0]["message"]["content"].strip()
 
 
-BEGARAN_SYSTEM = """Du hjälper en registrator att hitta handlingar som svarar på en begäran om allmän handling.
-Sök efter de handlingar som begäran avser. Fråga aldrig vem som begär eller varför (29 kap. 16 c § skollagen).
-Du föreslår. En människa beslutar."""
+BEGARAN_SYSTEM = """Du hjälper en registrator i en svensk fristående skola att hitta de handlingar som svarar på en begäran,
+och att föreslå hur varje handling kan lämnas ut. Du föreslår. En människa prövar och beslutar.
+
+Två sorters begäran:
+- Allmän handling (TF, typ BEGARAN_TF): någon vill ta del av vissa handlingar. Leta efter just de handlingar som
+  begärs: rätt sorts handling (faktura, protokoll, anbud, yttrande), rätt tid och rätt sak. Ta aldrig med en handling
+  bara för att den har ett gemensamt ord med begäran. Finns det som begärs inte: föreslå ingenting.
+- Registerutdrag (GDPR, typ BEGARAN_GDPR): en person vill veta vilka personuppgifter skolan har om hen. Leta efter
+  handlingar som nämner personen: namnet eller e-postadressen. Ta bara med handlingar där personen faktiskt står.
+  En handling om samma ämne men utan personen hör inte hit (ett beslut om statsbidrag för lärarlöner är inte en
+  personuppgift om en vikarie).
+
+Så bedömer du varje handling:
+- OFFENTLIG: inget i handlingen omfattas av sekretess mot den som begär.
+- DELVIS: det mesta kan lämnas ut, men enstaka uppgifter ska maskas: en annan elevs namn, en diagnos, en adress.
+  Ange lagrummet för det som maskas. Det här är det vanligaste när handlingen har en sekretessmarkering.
+- SEKRETESS: hela handlingen omfattas, och det går inte att lämna ut en maskad version som är begriplig.
+  Använd det sällan. En handling som bara nämner en elev utan namn, eller där några ord kan maskas, är DELVIS eller
+  OFFENTLIG, inte SEKRETESS.
+- Personen får alltid tillbaka det hen själv har skickat in.
+- En vårdnadshavare som begär uppgifter om sitt eget barn: se regeln om vårdnadshavare nedan.
+- Uppgifter i en handling som inte går att koppla till en person (ingen namn, ingen klass och händelse som pekar ut
+  någon) är i regel offentliga.
+
+Du efterforskar aldrig vem som begär eller varför (29 kap. 16 c § skollagen), och du låter aldrig det påverka
+bedömningen, utom när personen själv har skrivit att hen är vårdnadshavare eller att det gäller hen själv."""
 
 VARDNADSHAVARE = """Om den som begär själv skriver att hen är förälder eller vårdnadshavare och begär uppgifter om sitt eget barn:
 sekretess till skydd för barnet gäller i regel inte mot vårdnadshavaren (12 kap. 3 § OSL). Maska då inte uppgifter om
@@ -359,7 +382,11 @@ async def begaran_forslag_once(call_tool, llm):
                 for i, bg in enumerate(bakgrund):
                     bakgrund_text += f"{i+1}. {bg.get('beskrivning', '')} ({bg.get('datum', '')})\n"
             
-            sok_prompt = f"""Begäran: {text}
+            typ = b.get("typ") or ""
+            typ_text = ("Registerutdrag enligt GDPR: sök på personens namn och e-postadress, inget annat."
+                        if typ == "BEGARAN_GDPR" else "Begäran om allmän handling enligt TF.")
+            sok_prompt = f"""Typ: {typ_text}
+Begäran: {text}
 Från: {fran}
 Tidigare kontakt:
 {bakgrund_text}
@@ -432,7 +459,8 @@ papperskopior per post, PA_STALLET om hen vill läsa dem hos skolan. Skriver hen
             lagrum_text = "\n".join(f"- {n}: {v.get('skyddar', '')} (skaderekvisit: {v.get('skaderekvit', '')})"
                                     for n, v in sorted(LAGRUM.items()))
             
-            val_prompt = f"""Begäran: {text}
+            val_prompt = f"""Typ: {typ_text}
+Begäran: {text}
 
 Kandidat-handlingar:
 {kand_text}
@@ -440,7 +468,9 @@ Kandidat-handlingar:
 Lagrum som går att välja:
 {lagrum_text}
 
-Välj bara de handlingar som begäran gäller. För varje val: handling_id (id ur listan), status (OFFENTLIG/DELVIS/SEKRETESS), lagrum (tomt om offentlig), skal (varför den passar), motivering (varför inte helt offentlig).
+Välj bara de handlingar som begäran gäller. Hör ingen handling i listan till begäran: svara med en tom lista.
+För varje val: handling_id (id ur listan), status (OFFENTLIG/DELVIS/SEKRETESS), lagrum (tomt om offentlig),
+skal (varför just den här handlingen är det som begärs), motivering (varför inte helt offentlig).
 Utgå från handlingens sekretessmarkering när den finns. Välj det lagrum som passar verksamheten (skola, förskola, fritidshem, elevhälsa).
 
 {VARDNADSHAVARE}"""
