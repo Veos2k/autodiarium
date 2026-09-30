@@ -64,6 +64,11 @@ def test_ai_forslaget_pa_arende_ar_ifyllt_och_nytt_arende_far_processen(env):
     assert u["handling"]["id"] == hid and isinstance(u["oppna_arenden"], list)
     arende_foresla(c, hid, ny_rubrik="Ledningsgruppens protokoll 2026", motivering="Inga liknande ärenden.", aktor=("AI", "AI"))
     assert hid not in arende_vantande(c)
+    # En annan ny handling om samma sak ser förslaget, så att AI-stödet kan föreslå samma rubrik (2026-09-30)
+    hid_b = _ny(client, "Protokoll ledningsgruppen oktober")
+    with c:
+        c.execute("UPDATE handling SET process_kod = '9.9' WHERE id = ?", (hid_b,))
+    assert "Ledningsgruppens protokoll 2026" in [v["foreslagen_rubrik"] for v in arende_underlag(c, hid_b)["vantande_forslag"]]
     s = BeautifulSoup(client.get(f"/skapa?nya={hid}").text, "html.parser")
     assert "Ledningsgruppens protokoll 2026" in s.select_one("#steg3 .ai-utkast").get_text()
     assert s.select_one("#ordna-rubrik")["value"] == "Ledningsgruppens protokoll 2026"

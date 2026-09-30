@@ -2334,7 +2334,20 @@ def arende_underlag(conn, handling_id):
     liknande.sort(key=lambda x: -x["poang"])
     oppna = [dict(r) for r in conn.execute(
         "SELECT id, arende_nr, rubrik FROM arende WHERE status = 'OPPEN' AND typ = 'ARENDE' ORDER BY id DESC LIMIT 40")]
-    return {"handling": {**dict(h), "taggar": taggar}, "liknande": liknande[:10], "oppna_arenden": oppna}
+    # Andra nya handlingar som redan har ett förslag på ett nytt ärende: hör de till samma sak, ska förslaget ha samma
+    # rubrik, så att handlingarna hamnar i ett ärende (fel hittat 2026-09-30: tre handlingar om samma kränkning fick
+    # tre olika förslag).
+    vantande = []
+    for r in conn.execute("SELECT f.handling_id, f.ny_rubrik, h.beskrivning, h.process_kod FROM arende_forslag f "
+                          "JOIN handling h ON h.id = f.handling_id WHERE f.handling_id != ? AND f.arende_id IS NULL "
+                          "AND f.ny_rubrik IS NOT NULL AND h.arende_id IS NULL AND h.gallrad_at IS NULL", (handling_id,)):
+        gemensamma = len(ord_ & {w for w in re.findall(r"\w{4,}", (r["beskrivning"] or "").lower())})
+        if gemensamma or r["process_kod"] == h["process_kod"]:
+            vantande.append({"beskrivning": r["beskrivning"], "foreslagen_rubrik": r["ny_rubrik"],
+                             "samma_process": r["process_kod"] == h["process_kod"], "gemensamma_ord": gemensamma})
+    vantande.sort(key=lambda x: (-x["gemensamma_ord"], not x["samma_process"]))
+    return {"handling": {**dict(h), "taggar": taggar}, "liknande": liknande[:10], "oppna_arenden": oppna,
+            "vantande_forslag": vantande[:10]}
 
 
 def arende_foresla(conn, handling_id, arende_id=None, ny_rubrik=None, motivering="", aktor=("AI", None)):

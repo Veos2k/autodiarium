@@ -169,7 +169,8 @@ KONTROLL_SYSTEM = """Du kontrollerar en sekretessmarkering i ett svenskt skoldia
 Du får en handling, ett föreslaget lagrum och en sekretesskatalog. I katalogen står "galler_inte":
 när paragrafen INTE passar. Läs den noga. Grannparagrafer förväxlas lätt:
 23:1 är förskola, 23:2 är elevhälsans psykologiska och psykosociala insatser,
-23:2 st.2 är annat särskilt elevstöd, 23:3 är fritidshem, 25:1 är skolsköterskan och skolläkaren.
+23:2 st.2 är annat särskilt elevstöd, kränkande behandling och disciplinärenden, 23:3 är fritidshem,
+25:1 är skolsköterskan och skolläkaren, 21:1 är hälsa (diagnos, skada, allergi, läkarintyg) när ingen av de andra passar.
 Svara JA bara om paragrafen verkligen passar verksamheten och uppgiften.
 Svara NEJ om paragrafen inte passar, och välj då den paragraf i katalogen som passar bäst i
 battre_lagrum. Passar ingen alls: svara NEJ och välj INGET. Välj INGET när handlingen inte rör en enskild
@@ -617,12 +618,21 @@ async def process_ocr_once(token, vision_func=None, max_filer=5):
 ARENDE_SYSTEM = """Du föreslår i vilket ärende en ny handling i en skolas diarium ska ligga. Ett ärende samlar de handlingar
 som hör till samma sak. Svara med JSON enligt schemat.
 Regler:
-- Ligger liknande handlingar i ett ÖPPET ärende som gäller samma sak (samma organ och serie, till exempel protokoll
-  från samma ledningsgrupp, eller samma elevärende), välj det ärendet (val: befintligt).
+- Samma sak betyder: samma elev och samma händelse (till exempel en anmälan om kränkande behandling, uppföljningen,
+  utredningen och yttrandet till Barn- och elevombudet eller Skolinspektionen), samma avtal eller upphandling, samma
+  organ och serie (protokoll från samma ledningsgrupp), eller samma tillsynsärende.
+- Ligger en handling om samma sak i ett ÖPPET ärende, välj det ärendet (val: befintligt).
+- Har en annan ny handling om samma sak redan ett förslag på ett nytt ärende (vantande_forslag i underlaget), föreslå
+  exakt samma rubrik, tecken för tecken. Då hamnar handlingarna i samma ärende.
 - Annars föreslår du ett nytt ärende (val: nytt, arende_id: 0). En ärenderubrik beskriver saken eller serien, inte
   en enskild handling: skriv till exempel "Ledningsgruppens protokoll 2026", inte "Protokoll – ledningsgruppen – 2026-09-01".
   Följ mönstret i de liknande ärendenas rubriker (samma ordval), också när de ärendena är stängda: byt bara år eller
-  det som skiljer. Högst 80 tecken. Inga namn, personnummer eller känsliga uppgifter.
+  det som skiljer. Högst 80 tecken. Inga namn, personnummer, diagnoser eller andra känsliga uppgifter: rubriken syns
+  för allmänheten.
+- Skriv rubriken på korrekt och vardaglig svenska, med de ord som en svensk skola använder: "Namninsamling om längre
+  lunchrast", inte "Petition om längre lunchrast"; "Klagomål på skolmåltiderna – årskurs 2", inte "Klagomål – skolmål";
+  "Yttrande till Skolinspektionen om särskilt stöd", inte "Yttrandebegäran Skolinspektionen"; "Ansökan om ledighet –
+  årskurs 3", inte "Elevledighetsansökningar". Kontrollera stavningen.
 - Organet och saken ska stämma med handlingens egen beskrivning. En ledningsgrupp är inte en styrelse. Gissa inte.
 - Motivera kort på svenska: vilka liknande handlingar eller ärenden du utgick från. Skriv ärendenumret
   (arende_nr, till exempel 2026-0009), aldrig det interna id-numret."""
