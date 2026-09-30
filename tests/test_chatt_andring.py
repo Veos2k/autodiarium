@@ -71,6 +71,11 @@ def test_chatten_foreslar_sekretessmarkering_och_dolt_falt(env, monkeypatch):
     assert rader(db, f"SELECT sekretess_lagrum FROM handling WHERE id = {hid}") in (None, "[]")
     ja = _klicka_ja(client, r.text)
     assert ja.status_code == 200, ja.text
+    from urllib.parse import unquote
+    kvitto = unquote(ja.headers.get("X-Klart", ""))
+    granskad = rader(db, f"SELECT granskad_av FROM handling WHERE id = {hid}")
+    # Att spara är inte att godkänna: kvittot säger det (användaren trodde att handlingen blev godkänd)
+    assert kvitto.startswith("Ändringen är sparad") and ("inte godkänd" in kvitto or granskad), kvitto
     assert json.loads(rader(db, f"SELECT sekretess_lagrum FROM handling WHERE id = {hid}")) == ["OSL 23:2 st.2"]
     assert json.loads(rader(db, f"SELECT sekretess_falt FROM handling WHERE id = {hid}")) == ["avsandare"]
     # Att ta bort markeringen igen säger tydligt att ett skydd tas bort.

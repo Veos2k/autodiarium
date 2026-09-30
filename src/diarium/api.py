@@ -987,8 +987,11 @@ async def handling_spara(request: Request, id: int):
                             headers=kvitto("Klart. Handlingen är granskad och godkänd.", **{"HX-Redirect": redirect}),
                             media_type="application/json")
         return Response(content=json.dumps({"andrade_falt": sorted(andrat)}), media_type="application/json",
-                        headers=kvitto("Klart. Ändringarna i handlingen är sparade." if andrat
-                                       else "Inget ändrades. Uppgifterna var redan sparade."))
+                        headers=kvitto(("Ändringarna är sparade. " + (
+                                           "Handlingen var redan godkänd och är det fortfarande." if conn.execute(
+                                               "SELECT granskad_av FROM handling WHERE id = ?", (id,)).fetchone()["granskad_av"]
+                                           else "Handlingen är inte godkänd än: klicka Spara och godkänn när uppgifterna stämmer."))
+                                       if andrat else "Inget ändrades. Uppgifterna var redan sparade."))
     finally:
         conn.close()
 
@@ -1024,8 +1027,12 @@ async def handling_chatt_andring(request: Request, id: int):
         except ValueError as e:
             raise HTTPException(400, str(e))
         _via_chatten(conn, form, user, "handling", id)
+        # Kvittot säger vad som hände, och vad som inte hände: att spara är inte att godkänna (användaren 2026-09-30)
+        granskad = conn.execute("SELECT granskad_av FROM handling WHERE id = ?", (id,)).fetchone()["granskad_av"]
+        text = ("Ändringen är sparad. Handlingen var redan godkänd och är det fortfarande." if granskad else
+                "Ändringen är sparad, men handlingen är inte godkänd än. Granska uppgifterna och klicka Spara och godkänn.")
         return Response(content=json.dumps({"andrade_falt": sorted(andrat)}), media_type="application/json",
-                        headers=kvitto("Klart. Ändringen i handlingen är sparad."))
+                        headers=kvitto(text))
     finally:
         conn.close()
 
