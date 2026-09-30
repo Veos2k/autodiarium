@@ -92,7 +92,7 @@
         {% for k, t in riktningar.items() %}
         <label class="val"><input type="radio" name="riktning" value="{{ k }}"{% if loop.first %} checked{% endif %}> {{ t }}</label>
         {% endfor %}
-        <small>Ett brev, ett mejl eller en anmälan har kommit in. Ett protokoll, en rapport eller ett beslut har skolan skrivit själv. En handling som skolan har skrivit blir allmän när den har skickats iväg, eller när ärendet är avslutat (TF 2 kap. 10 §).</small>
+        <small>Ett brev, ett mejl eller en anmälan har kommit in. Ett protokoll, en rapport eller ett beslut har skolan skrivit själv. En handling som skolan har skrivit blir allmän när den har skickats, eller när ärendet är avslutat (TF 2 kap. 10 §).</small>
     </fieldset>
     <div class="tvakol">
         <div class="form-row" id="skapa-kanal-rad">
@@ -155,8 +155,8 @@
     {% endfor %}
     </tbody>
 </table></div>
-{% if lt_antal > lt_traffar | length %}<p><small>Visar de första träffarna. Gör sökningen smalare för att se fler.</small></p>{% endif %}
-{% else %}<p>Inga träffar{% if lt_utan %} bland handlingar utan ärende. Bocka ur rutan för att söka i alla{% endif %}.</p>{% endif %}
+{% if lt_antal > lt_traffar | length %}<p><small>Visar de första träffarna. Hittar du inte det du söker? Gör sökningen smalare.</small></p>{% endif %}
+{% else %}<p>Inga träffar{% if lt_utan %} bland handlingar utan ärende. Kryssa ur rutan för att söka bland alla{% endif %}.</p>{% endif %}
 {% endif %}
 </details>
 </section>

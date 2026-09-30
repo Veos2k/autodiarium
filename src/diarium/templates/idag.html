@@ -23,7 +23,7 @@
 <p>Inget väntar på dig just nu.</p>
 {% endif %}
 {% if oppna_arenden %}<p><a href="/sok?visa=arenden&amp;status=OPPEN&amp;typ=arende">{{ oppna_arenden }} {{ "öppet ärende" if oppna_arenden == 1 else "öppna ärenden" }}</a> <small>Ett ärende står öppet tills du avslutar det. Du hittar alla ärenden under Sök, fliken Ärenden.</small></p>{% endif %}
-<p class="knapprad"><small>Färgerna visar var i arbetet något är. Läs mer i <a href="/sa-arbetar-vi">Så arbetar vi</a>.</small></p>
+<p class="knapprad"><small>Färgerna visar hur långt arbetet har kommit. Läs mer i <a href="/sa-arbetar-vi">Så arbetar vi</a>.</small></p>
 </section>
 {% if sedan_sist %}
 <section class="kort" id="sedan-sist" aria-labelledby="sedan-sist-rubrik">
@@ -56,7 +56,7 @@
         <td>{% if h.beskrivning %}<input type="checkbox" name="handling_ids" value="{{ h.id }}" class="granska-check"{% if enkel %} checked{% endif %} aria-label="Välj {{ h.beskrivning }}">{% endif %}</td>
         <td class="nowrap k-datum">{{ (h.inkom_at or h.upprattad_at or "") | datum }}</td>
         <td class="k-fran">{{ h.avsandare | kort_adress }}</td>
-        <td class="k-rubrik"><a href="/handlingar/{{ h.id }}">{% if h.beskrivning %}{{ h.beskrivning }}{% else %}{{ h.filnamn or ("Handling " ~ h.id) }} <span class="badge">inget AI-förslag ännu</span>{% endif %}</a></td>
+        <td class="k-rubrik"><a href="/handlingar/{{ h.id }}">{% if h.beskrivning %}{{ h.beskrivning }}{% else %}{{ h.filnamn or ("Handling " ~ h.id) }} <span class="badge">inget AI-förslag än</span>{% endif %}</a></td>
         <td class="k-sekr">{% for l in h.sekretess_lagrum | fran_json %}<span class="badge badge-varning" title="AI:ns förslag – inte ett beslut">{{ l }}</span> {% else %}–{% endfor %}</td>
     </tr>
     {% endfor %}

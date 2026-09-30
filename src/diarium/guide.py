@@ -148,7 +148,7 @@ _SIDOR = [
                       "och klicka Registrera filerna. Ett brev på papper skannar du samma dag och drar in filen här. Skriv datumet "
                       "på pappret, inte skanningsdatumet. Ett samtal eller ett möte skriver du som en tjänsteanteckning."),
     (r"/sok", "samla", "Här söker du i diariet. Skriv ett ord eller en fras, eller filtrera. Klicka på en rad för att öppna handlingen."),
-    (r"/begaran", "in", "Här är alla begäran om handlingar. Den som ringer eller kommer på besök registrerar du med Registrera en begäran. "
+    (r"/begaran", "in", "Här är alla begäranden om att få ta del av handlingar. Den som ringer eller kommer på besök registrerar du med Registrera en begäran. "
                         "Klicka på en begäran för att ta fram handlingarna."),
     (r"/beslut", "prova", "Här prövar du begäran. Gå igenom varje handling: lämna ut, maska det som omfattas av sekretess, "
                           "eller avslå. Innan du beslutar kryssar du i att du har sökt i andra system och prövat sekretessen, och "
@@ -244,10 +244,10 @@ _STEG = [
                            "Klicka Spara och godkänn. Vill du ha en andra åsikt? Klicka Fråga AI och fråga om fälten."]),
     (r"/installningar", ["Klicka på en rubrik för att öppna den.",
                          "Ändringar sparas direkt. Du ser Sparat kl. … när det är klart.",
-                         "Knappar som Lägg till användare gör något nytt och behöver ett klick."]),
+                         "En knapp som Lägg till användare sparar först när du klickar på den."]),
     (r"/mitt-konto", ["Klicka på en rubrik för att öppna den.",
                       "Tema och datumformat sparas direkt när du väljer.",
-                      "Byt din inloggningskod om någon annan kan ha sett den."]),
+                      "Kan någon annan ha sett din inloggningskod? Be registratorn om en ny."]),
     (r"/wiki.*", ["Sök på ett ord eller ett lagrum, till exempel 23 kap. 2 §.",
                   "Varje sida har en länk till lagtexten. Sidorna är inte juridisk rådgivning."]),
 ]
@@ -420,5 +420,5 @@ def ai_lage(conn, handling):
         igang = False
     if igang:
         return {"kod": "arbetar", "text": "AI-stödet läser handlingen och föreslår uppgifterna. Fälten fylls i när det "
-                                          "är klart, oftast inom en minut. Du kan vänta här eller göra något annat."}
+                                          "är klart, oftast inom ett par minuter. Du kan vänta här eller göra något annat."}
     return {"kod": "av", "text": "AI-stödet är inte igång just nu, så det kommer inga förslag. Fyll i uppgifterna själv."}

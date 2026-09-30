@@ -27,7 +27,7 @@
 <p>{{ nya|length }} {{ "ny handling" if nya|length == 1 else "nya handlingar" }}.
 {% if ogranskade %}Granska {{ "den" if nya|length == 1 else "dem en i taget" }}: kontrollera AI-stödets förslag och godkänn. Du kommer tillbaka hit efteråt.
 {% else %}Alla är granskade och godkända. Lägg dem nu i ett ärende nedan.{% endif %}
-Bocka ur det som inte ska till samma ärende.</p>
+Kryssa ur det som inte ska ligga i samma ärende.</p>
 <table id="nya-handlingar">
     <thead><tr><th scope="col">Välj</th><th scope="col">Handling</th><th scope="col">Filtyp</th><th scope="col">Text</th><th scope="col">Ärende</th><th scope="col">Annat</th></tr></thead>
     <tbody>
@@ -110,7 +110,7 @@ Bocka ur det som inte ska till samma ärende.</p>
         {% for k, t in riktningar.items() %}
         <label class="val"><input type="radio" name="riktning" value="{{ k }}"{% if loop.first %} checked{% endif %}> {{ t }}</label>
         {% endfor %}
-        <small>Ett brev, ett mejl eller en anmälan har kommit in. Ett protokoll, en rapport eller ett beslut har skolan skrivit själv. En handling som skolan har skrivit blir allmän när den har skickats iväg, eller när ärendet är avslutat (TF 2 kap. 10 §).</small>
+        <small>Ett brev, ett mejl eller en anmälan har kommit in. Ett protokoll, en rapport eller ett beslut har skolan skrivit själv. En handling som skolan har skrivit blir allmän när den har skickats, eller när ärendet är avslutat (TF 2 kap. 10 §).</small>
     </fieldset>
     <div class="tvakol">
         <div class="form-row" id="skapa-kanal-rad">

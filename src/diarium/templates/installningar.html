@@ -39,7 +39,7 @@
       hx-target="#sparat-huvudman">
     <span id="sparat-huvudman" class="sparat" role="status" aria-live="polite"></span>
     <p><small>Huvudmannens storlek: <strong>{{ huvudman_storlek or "inte satt" }}</strong>. Den styr vilka regler som gäller och ändras bara efter beslut av styrelsen.</small></p>
-    <p>Uppgifterna visas på beslut och på de externa sidorna under Hjälp (till exempel beskrivningen enligt 29 kap. 16 e § skollagen). Det som saknas visas där som "uppgift saknas".</p>
+    <p>Uppgifterna står i besluten och på de publika sidorna under Hjälp (till exempel beskrivningen enligt 29 kap. 16 e § skollagen). Det som saknas visas där som "uppgift saknas".</p>
     {% for u in uppgifter %}
     <div class="form-row">
         <label for="{{ u.nyckel }}">{{ u.etikett }}</label>

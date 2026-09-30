@@ -123,7 +123,7 @@
 {% if granskning.res.foljer_lagen %}
 <p><span class="badge badge-ok">Inga brister</span> AI-stödet granskade planen och hittade inget som strider mot lagarna. Du kan fastställa den.</p>
 {% else %}
-<p><span class="badge badge-varning">{{ granskning.res.brister | length }} {{ "synpunkt" if granskning.res.brister | length == 1 else "synpunkter" }}</span> AI-stödet granskade planen. AI-stödet kan ha fel, eller så står det som saknas i ett annat dokument. Du får fastställa planen ändå.</p>
+<p><span class="badge badge-varning">{{ granskning.res.brister | length }} {{ "synpunkt" if granskning.res.brister | length == 1 else "synpunkter" }}</span> AI-stödet granskade planen och tror att något saknas. AI-stödet kan ha fel, eller så finns det som saknas i ett annat dokument. Du får fastställa planen ändå.</p>
 <ul class="lista">{% for b in granskning.res.brister %}<li><strong>{{ b.avsnitt }}:</strong> {{ b.problem }}{% if b.lagrum %} <small>({{ b.lagrum }})</small>{% endif %}</li>{% endfor %}</ul>
 {% endif %}
 {% if granskning.res.fragor %}<p><strong>AI-stödet frågar också:</strong></p><ul class="lista">{% for f in granskning.res.fragor %}<li>{{ f.fraga }}</li>{% endfor %}</ul>{% endif %}

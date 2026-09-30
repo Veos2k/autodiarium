@@ -198,7 +198,7 @@ Sök efter {{ "personuppgifter om personen" if b.arende_typ == "BEGARAN_GDPR" el
         {% if bar == "samla" %}<button type="button" hx-post="/api/begaran/{{ b.id }}/till-provning" hx-disabled-elt="this">Listan är klar – pröva nu</button>
         {% elif bar == "prova" %}<a class="knapp" href="/beslut#b{{ b.id }}">Pröva nu</a>
         {% elif bar == "skicka" %}<a class="knapp" href="#skicka-svar">Till svaret</a>
-        {% else %}<a class="knapp sekundar" href="#nu">Till Nästa steg</a>{% endif %}
+        {% else %}<a class="knapp sekundar" href="#nu">Till nästa steg</a>{% endif %}
     </div>
 </div>
 {% endif %}
@@ -355,7 +355,7 @@ Sök efter {{ "personuppgifter om personen" if b.arende_typ == "BEGARAN_GDPR" el
     {% endfor %}
     </tbody>
 </table></div>
-{% if antal > traffar | length + valda | length %}<p><small>Visar de första 30 träffarna. Gör sökningen smalare för att se fler.</small></p>{% endif %}
+{% if antal > traffar | length + valda | length %}<p><small>Visar de första 30 träffarna. Hittar du inte det du söker? Gör sökningen smalare.</small></p>{% endif %}
 {% else %}
 <p>Inga fler träffar.</p>
 {% endif %}

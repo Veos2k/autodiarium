@@ -10,7 +10,7 @@
 <form data-autospara hx-post="/api/lagwiki/intervall" hx-trigger="change" hx-target="#sparat-lagwiki">
     <div class="form-row"><label for="lw-intervall">Kontrollera lagtexten</label>
         <select id="lw-intervall" name="intervall">{% for k, t in intervaller.items() %}<option value="{{ k }}"{% if k == intervall %} selected{% endif %}>{{ t }}</option>{% endfor %}</select>
-        <small>Många lagändringar börjar gälla den 1 januari eller den 1 juli. Två gånger per år fångar båda.</small></div>
+        <small>Många lagändringar börjar gälla den 1 januari eller den 1 juli. Kontrollerar du två gånger per år, kommer båda med.</small></div>
     <span id="sparat-lagwiki" class="sparat" role="status" aria-live="polite"></span>
 </form>
 {% if pagar %}
