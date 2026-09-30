@@ -246,7 +246,7 @@ def test_notifiera_interna_roller(db):
     # Notis ska ha skapats
     row = db.execute("SELECT * FROM notis WHERE roll = 'ADMIN'").fetchone()
     assert row is not None
-    assert row["lank"] == "/diarium/handling/1"
+    assert row["lank"] == "/handlingar/1"  # sidan för handlingen (förut /diarium/handling/1, som gav 404)
     assert row["skal"] == "test"
 
 

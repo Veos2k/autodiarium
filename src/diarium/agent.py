@@ -685,7 +685,7 @@ async def process_inkorg_once(token, llm_func=None):
                 try:
                     klassa_result = await llm_func(prompt, system_prompt)
                 except Exception as e:
-                    print(f"LLM error for handling {handling_id}: {e}")
+                    print(f"LLM error for handling {handling_id}: {type(e).__name__}: {e}")
                     _MISSLYCKADE[handling_id] = time.time()
                     try:
                         await session.call_tool("notifiera", {

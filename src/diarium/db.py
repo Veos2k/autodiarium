@@ -154,7 +154,8 @@ CREATE TABLE IF NOT EXISTS anvandare (
     far_besluta INTEGER NOT NULL DEFAULT 0,
     guide TEXT,
     tema TEXT,
-    datumformat TEXT
+    datumformat TEXT,
+    notiser_lasta_at TEXT
 );
 
 -- Inloggade sessioner (bara hash av sessions-id; se auth.py)
@@ -387,6 +388,9 @@ def _nya_kolumner(conn):
         conn.execute("ALTER TABLE anvandare ADD COLUMN tema TEXT")  # sparat tema eller NULL (standard)
     if anv_cols and "datumformat" not in anv_cols:
         conn.execute("ALTER TABLE anvandare ADD COLUMN datumformat TEXT")  # AUTO, ISO, EU_PUNKT, EU_SNED, US
+    if anv_cols and "notiser_lasta_at" not in anv_cols:
+        # När personen senast klickade Markera som lästa: rollens notiser före dess visas inte (2026-09-30)
+        conn.execute("ALTER TABLE anvandare ADD COLUMN notiser_lasta_at TEXT")
     # makulerad felregistrering (2026-09-28)
     h_cols = [r[1] for r in conn.execute("PRAGMA table_info(handling)")]
     if h_cols and "makulerad_at" not in h_cols:

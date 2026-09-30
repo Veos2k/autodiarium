@@ -1048,7 +1048,30 @@ def begaran_sokord(conn, begaran_id, q):
 
 NOTIS_TEXT = {
     "begaran_forslag_misslyckades": "AI-stödet kunde inte ta fram förslag till en begäran. Sök handlingar själv.",
+    "klassning_misslyckades": "AI-stödet kunde inte föreslå uppgifterna för en handling. Det försöker igen om en "
+                              "stund. Du kan också fylla i uppgifterna själv.",
 }
+
+
+def notis_text(skal):
+    """Texten som visas för en notis. Larmen (krankning, hot, oro ...) har rubriken från sin notismall
+    (content/mallar/notis_*.md), så att texten bara finns på ett ställe. Okända koder visas som de är."""
+    if skal in NOTIS_TEXT:
+        return NOTIS_TEXT[skal]
+    if skal and re.fullmatch(r"[a-z_]+", skal):
+        from .katalog import ladda_mallar
+        mall = ladda_mallar().get(f"notis_{skal}")
+        if mall and mall.get("titel"):
+            return mall["titel"]
+    return skal
+
+
+def notis_lank(n):
+    """Länken för en notis. Äldre notiser från AI-stödet hade /diarium/handling/<id>, en sida som inte finns."""
+    lank = n.get("lank") or ""
+    if (not lank or lank.startswith("/diarium/handling/")) and n.get("handling_id"):
+        return f"/handlingar/{n['handling_id']}"
+    return lank or "/"
 
 
 def begaran_kommentera(conn, begaran_id, user, text=None, tilldela=None):
@@ -1158,35 +1181,51 @@ def notiser_sedan_sist(conn, user):
     fran = inlogg["ts"] if inlogg else (stockholm_now() - timedelta(days=7)).isoformat()
 
     # Rollnotiser sedan senaste inloggning
+    # Har personen klickat Markera som lästa efter det, visas bara rollens notiser som kom efter klicket.
+    lasta = conn.execute("SELECT notiser_lasta_at FROM anvandare WHERE id = ?", (user["id"],)).fetchone()
+    fran = _utc(fran)
+    if lasta and lasta[0]:
+        fran = max(fran, _utc(lasta[0]))
+    # Tiderna jämförs som UTC (loggen skriver ...Z och notiserna svensk tid med +02:00: som text blev de fel).
     rollnotiser = [dict(r) for r in conn.execute(
         "SELECT id, ts, skal, lank, handling_id FROM notis "
-        "WHERE anvandare_id IS NULL AND roll = ? AND ts > ? ORDER BY ts DESC",
-        (user["roll"], fran))]
+        "WHERE anvandare_id IS NULL AND roll = ? ORDER BY id DESC LIMIT 500", (user["roll"],))
+        if _utc(r["ts"]) > fran]
 
-    # Översätt kända skal-koder
+    # Koderna blir text, och länkarna leder till en sida som finns (också för personliga notiser)
     ut = []
-    for n in egna:
-        n["ts"] = n["ts"]
-        ut.append(n)
-    for n in rollnotiser:
-        skal = n["skal"]
-        if skal in NOTIS_TEXT:
-            n["skal"] = NOTIS_TEXT[skal]
-        if not n["lank"]:
-            if n["handling_id"]:
-                n["lank"] = f"/handlingar/{n['handling_id']}"
-            else:
-                n["lank"] = "/"
+    for n in egna + rollnotiser:
+        if n["skal"] == "klassning_misslyckades" and n["handling_id"]:
+            # AI-stödet försöker igen. Har det lyckats sedan dess, finns inget kvar att göra.
+            h = conn.execute("SELECT beskrivning, granskad_av FROM handling WHERE id = ?", (n["handling_id"],)).fetchone()
+            if h and ((h[0] or "").strip() or h[1]):
+                continue
+        n["skal"] = notis_text(n["skal"])
+        n["lank"] = notis_lank(n)
         ut.append(n)
 
-    ut.sort(key=lambda n: n["ts"], reverse=True)
+    ut.sort(key=lambda n: _utc(n["ts"]), reverse=True)
     return ut[:30]
 
 
 def notiser_lasta(conn, user):
-    """Markera alla personliga notiser som lästa."""
+    """Markera alla notiser som lästa: de personliga, och rollens notiser fram till nu (för den här personen;
+    kollegorna med samma roll ser dem fortfarande). Förut försvann rollens notiser först vid nästa inloggning."""
     with conn:
         conn.execute("UPDATE notis SET lest = 1 WHERE anvandare_id = ?", (user["id"],))
+        conn.execute("UPDATE anvandare SET notiser_lasta_at = ? WHERE id = ?", (stockholm_now().isoformat(), user["id"]))
+
+
+def _utc(ts):
+    """En tid som text, som UTC-text som går att jämföra (loggen skriver ...Z, notiserna svensk tid med +02:00)."""
+    try:
+        t = datetime.fromisoformat(str(ts).replace("Z", "+00:00"))
+    except ValueError:
+        return str(ts)
+    if t.tzinfo is None:
+        from zoneinfo import ZoneInfo
+        t = t.replace(tzinfo=ZoneInfo("Europe/Stockholm"))
+    return t.astimezone(timezone.utc).isoformat()
 
 
 def begaran_foresla(conn, begaran_id, provning, aktor=("AI", None),
@@ -1531,7 +1570,7 @@ def notifiera(conn, roll, handling_id, skal, aktor=("AI", None),
     if roll not in interna_roller:
         raise ValueError(f"ogiltig roll: {roll}")
 
-    lank = f"/diarium/handling/{handling_id}"
+    lank = f"/handlingar/{handling_id}"  # förut /diarium/handling/<id>, som gav 404
 
     with conn:
         conn.execute("""
