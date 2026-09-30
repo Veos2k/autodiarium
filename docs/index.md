@@ -39,10 +39,10 @@ Swedish words are explained in the [glossary](reference/glossary.md).
 | Document | Describes |
 |---|---|
 | [Glossary](reference/glossary.md) | Swedish terms in English |
-| [Commands](reference/cli.md) *(being written)* | Every command and option |
-| [Configuration](reference/configuration.md) *(being written)* | Environment variables and settings |
-| [Roles and permissions](reference/roles.md) *(being written)* | What each role can see and do |
-| [Web routes](reference/http-api.md) *(being written)* | Pages and API routes, methods and roles |
+| [Commands](reference/cli.md) | Every command and option |
+| [Configuration](reference/configuration.md) | Environment variables and settings |
+| [Roles and permissions](reference/roles.md) | What each role can see and do |
+| [Web routes](reference/http-api.md) | Pages and API routes, methods and roles |
 | [AI tools (MCP)](reference/mcp-tools.md) *(being written)* | Every tool the AI assistant can call, and what needs a person's approval |
 | [Data model](reference/data-model.md) *(being written)* | Tables, the log and its hash chain, the file store |
 | [Code map](reference/code-map.md) *(being written)* | The modules and what each one owns |

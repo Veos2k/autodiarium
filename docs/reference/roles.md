@@ -1,0 +1,104 @@
+# Roles and permissions
+
+Every person who logs in has one role. The role decides which pages they see and what they may do. The right to
+**mask or refuse** does not come from the role alone: it comes from a signed delegation decision.
+
+| Role | Code | Swedish | Typical person |
+|---|---|---|---|
+| Registrar | `ADMIN` | Registrator | The person who keeps the diarium. Also manages settings and users. |
+| Decision-maker | `BESLUTSFATTARE` | Beslutsfattare | The principal (*rektor*) or the head of the operator |
+| Auditor | `REVISOR` | Revisor | Checks the log. Cannot see documents or change anything. |
+
+The AI assistant has **no role** in the web interface. It works only through the [MCP tools](mcp-tools.md), and it
+can never decide, release or approve anything. See [People decide, the AI proposes](../explanation/human-in-the-loop.md).
+
+## What each role can do
+
+✓ = yes. **D** = yes, if the person is named in the registered delegation decision (and confirms with their own
+login code). – = no.
+
+### Documents and cases
+
+| Action | Registrar | Decision-maker | Auditor |
+|---|---|---|---|
+| See **Idag**, **Sök**, documents, files and cases | ✓ | ✓ | – |
+| Register files, file notes, cases and requests (**Skapa**) | ✓ | ✓ | – |
+| Review and approve a document's details (*granska*) | ✓ | ✓ | – |
+| Edit a document's details on its page | ✓ | – | – |
+| File a document in a case, or take it out | ✓ | ✓ | – |
+| Change a case's heading and process, close a case | ✓ | ✓ | – |
+| Reopen a closed case | ✓ | – | – |
+| Void a registration (*makulera*) | ✓ | – | – |
+| Approve or reject correction proposals and new tags | ✓ | – | – |
+| Export the search result as CSV | ✓ | ✓ | – |
+| Make a registry extract for the public (`diarieutdrag.csv`) | ✓ | – | – |
+
+### Requests and decisions
+
+| Action | Registrar | Decision-maker | Auditor |
+|---|---|---|---|
+| Register a request, collect documents, comment, assign to a colleague | ✓ | ✓ | – |
+| Add or remove masking boxes before the decision | ✓ | ✓ | – |
+| Decide to release documents **in full** | ✓ | ✓ | – |
+| Decide to **mask** or **refuse** (in part or in full) | D | D | – |
+| Close a request because no documents exist | ✓ | ✓ | – |
+| … with a formal refusal that can be appealed | D | D | – |
+| Send the reply and the download link, mark as dispatched (*expediera*) | ✓ | ✓ | – |
+
+With the optional setting *fyra ögon* (four eyes), the person who added a masking box may not decide on it.
+
+### The log
+
+| Action | Registrar | Decision-maker | Auditor |
+|---|---|---|---|
+| Read the audit log and download it as CSV | – | – | ✓ |
+| Check the log's hash chain | – | – | ✓ |
+
+The auditor's start page is the log. Everyone's actions are in the log, including the registrar's.
+
+### Settings and operation
+
+| Action | Registrar | Decision-maker | Auditor |
+|---|---|---|---|
+| **Inställningar**: operator details, fees, users, themes | ✓ | – | – |
+| Draft the delegation decision and register the signed copy | ✓ | – | – |
+| The information management plan: edit, AI review, adopt | ✓ | – | – |
+| The law wiki: settings, check now, approve updates | ✓ | – | – |
+| **Säkerhetskopia**: copies, restore, exports, archive packages, settings, approve AI requests | ✓ | – | – |
+| Own account: theme, date format, log out everywhere | ✓ | ✓ | ✓ |
+
+### Help
+
+| Action | Registrar | Decision-maker | Auditor | Not logged in |
+|---|---|---|---|---|
+| Handbooks, templates, *Så arbetar vi* | ✓ | ✓ | ✓ | – |
+| Public help pages (*För allmänheten*) | ✓ | ✓ | ✓ | ✓ |
+| Law wiki | ✓ | ✓ | ✓ | – |
+| **Fråga AI** (the chat) | ✓ | ✓ | ✓ | – |
+
+The chat acts with the rights of the person who asks. It proposes changes as a Ja/Nej question and never makes a
+change by itself. It cannot decide on a request, approve an AI request about backups, or restore.
+
+## The right to decide (delegation)
+
+Refusing a request, or masking parts of a document, is a decision that can be appealed. Only people whom the board
+has named in a signed delegation decision may make it.
+
+1. The registrar drafts the decision under **Inställningar → Vem får besluta?**: who, from which date.
+2. Diarium makes a PDF. The board and the named people sign it.
+3. The registrar registers the scanned, signed decision. Only then do the named people get the right. The new
+   decision replaces the previous one.
+
+The right can be removed at once, but only given by a new signed decision. A person with the right must confirm each
+such decision with their own login code (*step-up*). Ten wrong codes in 15 minutes lock that person's confirmations
+for 15 minutes.
+
+## Accounts
+
+- Each person has their own login code, at least 8 characters. Codes are stored only as SHA-256 hashes.
+- The registrar adds users, gives new codes, and deactivates users under **Inställningar → Användare**. A new code
+  or a deactivation logs the person out everywhere. A deactivated user's history stays in the log.
+- Sessions end after 2 hours without activity, and after 12 hours at most.
+- Keep at least two active registrars and two decision-makers, so that the work continues when someone is away.
+  The web server logs a warning when there are fewer.
+- If the only registrar loses the code: `diarium-init --ny-kod "<name>"` on the server. See [Commands](cli.md#diarium-init).

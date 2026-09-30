@@ -1,0 +1,220 @@
+# Web routes
+
+This is every route of the web server (`diarium.api:app`): the pages people open, and the API that the pages and
+other clients call. The test `tests/test_docs.py` fails if a route is missing here.
+
+The Swedish words in the paths are explained in the [glossary](glossary.md). Who may do what is explained in
+[Roles and permissions](roles.md).
+
+## How to call the API
+
+**Authentication.** Two ways:
+
+- **The browser:** `POST /inlogg` with the form field `token` (the login code) gives a session cookie `token`
+  (HttpOnly, SameSite=Strict, `Secure` with `DIARIUM_HTTPS=1`) and a cookie `csrf`.
+- **API clients:** the header `Authorization: Bearer <login code>`. The client then acts as that user. Wrong codes
+  count toward the same lockout as the login page.
+
+**CSRF.** A request that changes something (`POST`, `PUT`, `PATCH`, `DELETE`) with the session cookie must send the
+value of the `csrf` cookie, in the header `X-CSRF` or the form field `csrf`. Requests with `Authorization: Bearer`,
+and the routes `/inlogg`, `/inlogg/demo` and `/hamta/…`, do not need it.
+
+**Step-up.** A decision to mask or refuse must be confirmed with the decider's own login code: the form field
+`step_up`, or the header `X-Step-Up`.
+
+**Bodies.** Most routes take form data (`application/x-www-form-urlencoded` or `multipart/form-data` for files).
+Some also take JSON. `PUT /api/installningar` takes a JSON object.
+
+**Responses.**
+
+- Errors are JSON: `{"detail": "<Swedish message>"}` with status `400` (wrong input), `401` (not logged in),
+  `403` (not allowed), `404`, `409` (conflict, for example the case is closed) or `413` (file too large).
+  The header `X-Fel-Falt` names the form field that is wrong, when there is one.
+- A successful change often has the header `X-Klart` with the receipt text (URL-encoded) that the page shows.
+- Routes called by the pages answer with htmx headers (`HX-Redirect`, `HX-Trigger`, `HX-Refresh`) or with an HTML
+  fragment when the request has the header `HX-Request`.
+- Pages are `text/html`. All responses except `/static/` have `Cache-Control: no-store`.
+
+**Example.** Search as an API client:
+
+```bash
+curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=protokoll"
+```
+
+**Public routes.** Without login: `/inlogg`, `/hamta/…`, `/hjalp`, `/hjalp/externa/…`, `/tema.css`, `/static/…`,
+`/favicon.ico`. Only `/hamta/…`, `/static/…`, `/tema.css` and the public help need to be reachable from the internet.
+
+**Static files** are served from `/static/` (style sheet, scripts, icons, theme artwork).
+
+## Pages
+
+| Method | Path | Who | Does |
+|---|---|---|---|
+| `GET` | `/` | logged in | Idag: to do now and documents to review (the auditor sees the log) |
+| `GET` | `/arenden/{id}` | ADMIN, BESLUTSFATTARE | A case |
+| `GET` | `/begaran` | ADMIN, BESLUTSFATTARE | All requests |
+| `GET` | `/begaran/{id}` | ADMIN, BESLUTSFATTARE | A request, with the next step |
+| `GET` | `/beslut` | ADMIN, BESLUTSFATTARE | Requests that wait for a decision, and recent decisions |
+| `GET` | `/diarieutdrag.csv` | ADMIN | Registry extract for the public, as CSV (secret fields left out) |
+| `GET` | `/favicon.ico` | public | The icon |
+| `GET` | `/filer/{fil_id}` | ADMIN, BESLUTSFATTARE | Download a file (files from senders are never shown inline as HTML or SVG) |
+| `GET` | `/filer/{fil_id}/sida/{n}.png` | ADMIN, BESLUTSFATTARE | A PDF page as an image (for masking) |
+| `GET` | `/hamta/{token}` | public (the link) | The public download page for a released decision (opening it does not count as a download) |
+| `POST` | `/hamta/{token}` | public (the link) | Download the released documents (counts as one use) |
+| `GET` | `/handlingar/{id}` | ADMIN, BESLUTSFATTARE | A document |
+| `GET` | `/handlingar/{id}/ai-lage` | ADMIN, BESLUTSFATTARE | The AI's state for a document (polled while it works) |
+| `GET` | `/hjalp` | public | Help: handbooks, templates, public pages |
+| `GET` | `/hjalp/{mapp}/{namn}` | public (externa), otherwise logged in | A help page |
+| `GET` | `/inlogg` | public | The login page |
+| `POST` | `/inlogg` | public | Log in with a login code |
+| `POST` | `/inlogg/demo` | public (demo mode only) | One-click login (only with DIARIUM_DEMO=1) |
+| `GET` | `/installningar` | ADMIN | Settings |
+| `GET` | `/installningar/ihp` | ADMIN | The information management plan |
+| `GET` | `/installningar/ihp/ai/{jid}` | ADMIN | The AI's state while it reviews or changes the plan |
+| `GET` | `/installningar/lagwiki` | ADMIN | Law wiki updates |
+| `GET` | `/installningar/lagwiki/lage` | ADMIN | The state of a running law text check |
+| `GET` | `/logg/verifiera` | REVISOR | Check the log (page) |
+| `GET` | `/loggut` | public | Log out |
+| `GET` | `/mitt-konto` | logged in | My account |
+| `GET` | `/sa-arbetar-vi` | logged in | How we work (the flows) |
+| `GET` | `/sakerhetskopia` | ADMIN | Backups |
+| `GET` | `/sakerhetskopia/jobb/{id}` | ADMIN | The state of a backup job |
+| `GET` | `/sakerhetskopia/ladda-ner` | ADMIN | Download an export or archive package |
+| `GET` | `/skapa` | ADMIN, BESLUTSFATTARE | Skapa: register new documents and file them |
+| `GET` | `/skapa/arende-lage` | ADMIN, BESLUTSFATTARE | The AI's case proposal for new documents (polled) |
+| `GET` | `/sok` | ADMIN, BESLUTSFATTARE | Search documents and cases |
+| `GET` | `/sok.csv` | ADMIN, BESLUTSFATTARE | The search result as CSV (logged) |
+| `GET` | `/tema.css` | public | The theme style sheet |
+| `GET` | `/wiki` | logged in | Law wiki: pages or search |
+| `GET` | `/wiki/{id}` | logged in | A law wiki page |
+
+## Documents, files and search
+
+| Method | Path | Who | Does |
+|---|---|---|---|
+| `POST` | `/api/granska` | ADMIN, BESLUTSFATTARE | Approve documents' details |
+| `POST` | `/api/handlingar/{id}` | ADMIN | Save a document's details |
+| `POST` | `/api/handlingar/{id}/arende` | ADMIN, BESLUTSFATTARE | File a document in an existing case |
+| `POST` | `/api/handlingar/{id}/chatt-andring` | ADMIN | Save a change that the chat proposed and the person accepted |
+| `POST` | `/api/handlingar/{id}/makulera` | ADMIN | Void a registration |
+| `GET` | `/api/idag` | ADMIN, BESLUTSFATTARE | Unreviewed documents and open requests with target times (JSON) |
+| `POST` | `/api/maskning` | ADMIN, BESLUTSFATTARE | Add masking boxes (a text, or a drawn box) |
+| `POST` | `/api/maskning/{id}/ta-bort` | ADMIN, BESLUTSFATTARE | Remove a masking box before the decision |
+| `POST` | `/api/maskningar/{id}/godkann` | ADMIN, BESLUTSFATTARE | Approve a masking (delegation and step-up) |
+| `POST` | `/api/rattelser/{id}/avsla` | ADMIN | Reject a correction proposal |
+| `POST` | `/api/rattelser/{id}/godkann` | ADMIN | Approve a correction proposal |
+| `POST` | `/api/skapa/anteckning` | ADMIN, BESLUTSFATTARE | Write a file note (becomes a drawn-up PDF document) |
+| `POST` | `/api/skapa/filer` | ADMIN, BESLUTSFATTARE | Register files (up to 50) as new documents |
+| `POST` | `/api/skapa/ordna` | ADMIN, BESLUTSFATTARE | File new documents in an existing or new case |
+| `GET` | `/api/sok` | ADMIN, BESLUTSFATTARE | Search documents (JSON) |
+| `GET` | `/api/taggar` | logged in | List tags |
+| `POST` | `/api/taggar/{id}/avsla` | ADMIN | Reject a proposed tag |
+| `POST` | `/api/taggar/{id}/godkann` | ADMIN | Approve a proposed tag |
+| `POST` | `/api/upload` | ADMIN, BESLUTSFATTARE | Upload one file (drag and drop) |
+
+## Cases
+
+| Method | Path | Who | Does |
+|---|---|---|---|
+| `POST` | `/api/arenden` | ADMIN, BESLUTSFATTARE | Create a case, optionally with a document |
+| `POST` | `/api/arenden/{aid}/ta-bort-handling` | ADMIN, BESLUTSFATTARE | Take a document out of a case |
+| `GET` | `/api/arenden/{id}` | ADMIN, BESLUTSFATTARE | A case with its timeline (JSON) |
+| `POST` | `/api/arenden/{id}/avsluta` | ADMIN, BESLUTSFATTARE | Close a case |
+| `POST` | `/api/arenden/{id}/oppna` | ADMIN | Reopen a closed case |
+| `POST` | `/api/arenden/{id}/uppgifter` | ADMIN, BESLUTSFATTARE | Change a case's heading and process |
+
+## Requests and decisions
+
+| Method | Path | Who | Does |
+|---|---|---|---|
+| `POST` | `/api/begaran` | ADMIN, BESLUTSFATTARE | Register a request (phone, visit, e-mail or letter) |
+| `POST` | `/api/begaran/{id}/aterkalla` | ADMIN, BESLUTSFATTARE | Close the download link |
+| `POST` | `/api/begaran/{id}/beslut` | ADMIN, BESLUTSFATTARE | Decide: release, partial refusal or refusal, with masking (step-up for masking and refusal) |
+| `GET` | `/api/begaran/{id}/brev.pdf` | ADMIN, BESLUTSFATTARE | The reply as a letter to print, with the link |
+| `POST` | `/api/begaran/{id}/expediera` | ADMIN, BESLUTSFATTARE | Mark the request as dispatched |
+| `POST` | `/api/begaran/{id}/handlingar` | ADMIN, BESLUTSFATTARE | Set the documents that answer the request |
+| `POST` | `/api/begaran/{id}/inga-handlingar` | ADMIN, BESLUTSFATTARE | No documents exist: close, or refuse formally (step-up) |
+| `POST` | `/api/begaran/{id}/kommentar` | ADMIN, BESLUTSFATTARE | Comment on a request and/or assign it to a colleague |
+| `POST` | `/api/begaran/{id}/lagg-till` | ADMIN, BESLUTSFATTARE | Add documents to the request (while it is new) |
+| `POST` | `/api/begaran/{id}/ny-lank` | ADMIN, BESLUTSFATTARE | Make a new download link; the old one stops working |
+| `POST` | `/api/begaran/{id}/skicka` | ADMIN, BESLUTSFATTARE | Send the reply: link, reply saved in the diarium, e-mail, dispatch and close the case |
+| `POST` | `/api/begaran/{id}/ta-bort` | ADMIN, BESLUTSFATTARE | Remove a document from the request (while it is new) |
+| `POST` | `/api/begaran/{id}/till-provning` | ADMIN, BESLUTSFATTARE | The list is complete: send the request for assessment |
+| `POST` | `/api/begaran/{id}/uppgifter` | ADMIN, BESLUTSFATTARE | Change the requester's name, contact and preferred form |
+| `GET` | `/api/beslut/{id}/paket` | ADMIN, BESLUTSFATTARE | Download the decision and the released documents (zip) |
+
+## Chat and help
+
+| Method | Path | Who | Does |
+|---|---|---|---|
+| `POST` | `/api/chat` | ADMIN, BESLUTSFATTARE, REVISOR | Ask the AI (the help chat) |
+| `GET` | `/api/sidhjalp` | ADMIN, BESLUTSFATTARE, REVISOR | Fixed help text for the current page and step (no AI) |
+
+## Users, account and delegation
+
+| Method | Path | Who | Does |
+|---|---|---|---|
+| `POST` | `/api/anvandare` | ADMIN | Add a user |
+| `POST` | `/api/anvandare/{id}/aktivera` | ADMIN | Reactivate a user |
+| `POST` | `/api/anvandare/{id}/behorighet` | ADMIN | Remove a user's right to decide (the right is only given by a delegation decision) |
+| `POST` | `/api/anvandare/{id}/inaktivera` | ADMIN | Deactivate a user and log them out |
+| `POST` | `/api/anvandare/{id}/kod` | ADMIN | Give a user a new login code and log them out elsewhere |
+| `POST` | `/api/delegation` | ADMIN | Draft a delegation decision |
+| `GET` | `/api/delegation/{id}/pdf` | ADMIN | The draft delegation decision as PDF |
+| `POST` | `/api/delegation/{id}/ta-bort` | ADMIN | Delete a draft delegation decision |
+| `POST` | `/api/delegation/{id}/underskriven` | ADMIN | Register the signed delegation decision; the named people get the right to decide |
+| `POST` | `/api/konto/datumformat` | logged in | Save my date format |
+| `POST` | `/api/konto/loggut-overallt` | logged in | Log me out everywhere |
+| `POST` | `/api/konto/tema` | logged in | Save my theme |
+| `POST` | `/api/notiser/lasta` | logged in | Mark my notices as read |
+
+## Settings
+
+| Method | Path | Who | Does |
+|---|---|---|---|
+| `GET` | `/api/installningar` | ADMIN | Read all settings (JSON) |
+| `PUT` | `/api/installningar` | ADMIN | Save settings (JSON object) |
+| `POST` | `/api/installningar/fyra-ogon` | ADMIN | Turn the four-eyes rule on or off |
+| `POST` | `/api/installningar/provlasning` | ADMIN | Register a test restore made by hand |
+| `POST` | `/api/installningar/tema` | ADMIN | Set the default theme |
+| `POST` | `/api/installningar/uppgifter` | ADMIN | Save the operator's details and fees |
+
+## Information management plan
+
+| Method | Path | Who | Does |
+|---|---|---|---|
+| `POST` | `/api/ihp/ai/{jid}/avsla` | ADMIN | Reject the AI's proposed plan change |
+| `POST` | `/api/ihp/ai/{jid}/godkann` | ADMIN | Accept the AI's proposed plan change |
+| `POST` | `/api/ihp/andra` | ADMIN | Ask the AI to change the plan draft according to an instruction |
+| `POST` | `/api/ihp/fastsla` | ADMIN | Adopt the plan draft (requires a review of the same draft) |
+| `POST` | `/api/ihp/granska` | ADMIN | Let the AI review the plan draft against the laws |
+| `POST` | `/api/ihp/handling` | ADMIN | Register the adopted plan as a document |
+| `POST` | `/api/ihp/mall` | ADMIN | Replace the draft with the template |
+| `POST` | `/api/ihp/utkast` | ADMIN | Save the plan draft (starts an AI review) |
+
+## Law wiki
+
+| Method | Path | Who | Does |
+|---|---|---|---|
+| `POST` | `/api/lagwiki/forslag/{fid}/avsla` | ADMIN | Keep a wiki page as it is |
+| `POST` | `/api/lagwiki/forslag/{fid}/godkann` | ADMIN | Approve a new wiki page text |
+| `POST` | `/api/lagwiki/intervall` | ADMIN | Set how often the law texts are checked |
+| `POST` | `/api/lagwiki/kontrollera` | ADMIN | Check the law texts now (in the background) |
+
+## Backups
+
+| Method | Path | Who | Does |
+|---|---|---|---|
+| `POST` | `/api/sakerhetskopia/godkannande/{gid}/avsla` | ADMIN | Reject an AI request about backups |
+| `POST` | `/api/sakerhetskopia/godkannande/{gid}/godkann` | ADMIN | Approve an AI request about backups |
+| `POST` | `/api/sakerhetskopia/installning` | ADMIN | Save backup settings |
+| `POST` | `/api/sakerhetskopia/jobb` | ADMIN | Start a backup job: copy, test restore, export, archive package, cloud test, cleanup or restore |
+| `POST` | `/api/sakerhetskopia/nyckel` | ADMIN | Add a public gpg key |
+| `POST` | `/api/sakerhetskopia/ta-bort` | ADMIN | Delete an export or archive package |
+
+## Log
+
+| Method | Path | Who | Does |
+|---|---|---|---|
+| `GET` | `/api/logg/export` | REVISOR | The audit log as CSV |
+| `GET` | `/api/logg/verifiera` | REVISOR | Check the audit log's hash chain (JSON) |
