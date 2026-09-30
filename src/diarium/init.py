@@ -21,6 +21,9 @@ def main(argv=None):
     p.add_argument("--namn", default="Admin", help="namnet på den första registratorn (standard Admin)")
     p.add_argument("--ny-mcp-nyckel", action="store_true",
                    help="byt bara MCP-nyckeln i ett diarium som redan finns (den gamla slutar gälla)")
+    p.add_argument("--ny-kod", metavar="NAMN",
+                   help="ge registratorn NAMN en ny inloggningskod, om ingen annan registrator kan göra det på sidan "
+                        "Inställningar (den gamla koden slutar gälla och personen loggas ut överallt)")
     a = p.parse_args(argv if argv is not None else
                      (sys.argv[1:] if os.path.basename(sys.argv[0]).startswith("diarium-init") else []))
 
@@ -30,6 +33,25 @@ def main(argv=None):
     try:
         finns = conn.execute("SELECT COUNT(*) FROM anvandare").fetchone()[0]
         mcp_token = secrets.token_hex(16)
+        if a.ny_kod:
+            rader = conn.execute("SELECT id FROM anvandare WHERE namn = ? AND roll = 'ADMIN' AND aktiv = 1",
+                                 (a.ny_kod,)).fetchall()
+            if len(rader) != 1:
+                print(f"Hittar ingen aktiv registrator med namnet {a.ny_kod!r}." if not rader else
+                      f"Flera aktiva registratorer heter {a.ny_kod!r}. Ge koden på sidan Inställningar i stället.",
+                      file=sys.stderr)
+                return 1
+            kod = secrets.token_hex(16)
+            from .auth import avsluta_alla
+            with conn:
+                conn.execute("UPDATE anvandare SET token_hash = ? WHERE id = ?",
+                             (hashlib.sha256(kod.encode()).hexdigest(), rader[0]["id"]))
+                avsluta_alla(conn, rader[0]["id"])
+                logg(conn, "SYSTEM", "UPDATE", "anvandare", rader[0]["id"], aktor_id="diarium-init",
+                     efter=json.dumps({"kod": "ny kod satt"}), orsak="Ny inloggningskod (diarium-init --ny-kod)")
+            print(f"Ny inloggningskod för {a.ny_kod}: {kod}")
+            print("Den gamla koden gäller inte längre.")
+            return 0
         if a.ny_mcp_nyckel:
             if not finns:
                 print("Diariet är inte startat. Kör diarium-init utan --ny-mcp-nyckel först.", file=sys.stderr)

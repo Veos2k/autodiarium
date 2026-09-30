@@ -31,6 +31,23 @@ def test_init_en_gang_och_ny_nyckel(tmp_path, monkeypatch, capsys):
     assert verifiera_kedja(c)[0]
 
 
+def test_ny_kod_for_registratorn(tmp_path, monkeypatch, capsys):
+    """Har den enda registratorn tappat sin kod, går det att ge en ny på servern."""
+    db = tmp_path / "d.db"
+    monkeypatch.setenv("DIARIUM_DB", str(db))
+    from diarium.init import main
+    assert main(["--namn", "Rita"]) == 0
+    capsys.readouterr()
+    c = sqlite3.connect(db)
+    with c:
+        c.execute("INSERT INTO session (id_hash, anvandare_id, skapad_at, senast_at) VALUES ('x', 1, '2027-01-01T00:00:00Z', '2027-01-01T00:00:00Z')")
+    assert main(["--ny-kod", "Okänd"]) == 1
+    assert main(["--ny-kod", "Rita"]) == 0
+    kod = capsys.readouterr().out.splitlines()[0].split(": ")[1]
+    assert c.execute("SELECT token_hash FROM anvandare WHERE namn = 'Rita'").fetchone()[0] == hashlib.sha256(kod.encode()).hexdigest()
+    assert c.execute("SELECT COUNT(*) FROM session").fetchone()[0] == 0, "utloggad överallt"
+
+
 @pytest.mark.parametrize("kommando", ["diarium-init", "diarium-verifiera", "diarium-watch", "diarium-mcp", "diarium-agent",
                                       "diarium-sakerhetskopia", "diarium-export", "diarium-import", "diarium-earkiv"])
 def test_help(kommando):

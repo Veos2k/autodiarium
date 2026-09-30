@@ -58,8 +58,19 @@ The `diarium` user cannot log in. It owns the data, and nothing else.
 
 ## Step 3: Get the code and install it
 
+The repository is private. Give the server read access with a *deploy key*:
+
 ```bash
-sudo git clone https://github.com/Veos2k/autodiarium.git /opt/diarium
+sudo install -d -m 700 /root/.ssh
+sudo ssh-keygen -t ed25519 -N "" -C "diarium server" -f /root/.ssh/id_ed25519
+sudo cat /root/.ssh/id_ed25519.pub
+```
+
+On GitHub, open the repository → **Settings** → **Deploy keys** → **Add deploy key**, paste the key, and leave
+*Allow write access* off. Then clone (answer `yes` when ssh asks about GitHub's host key):
+
+```bash
+sudo git clone git@github.com:Veos2k/autodiarium.git /opt/diarium
 cd /opt/diarium
 sudo env UV_PYTHON_INSTALL_DIR=/opt/diarium-python uv sync --no-dev --frozen
 ```

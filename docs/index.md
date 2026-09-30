@@ -25,14 +25,14 @@ Swedish words are explained in the [glossary](reference/glossary.md).
 
 | Document | Solves |
 |---|---|
-| [Deploy Diarium on a school server](how-to/deploy-production.md) *(being written)* | Run Diarium for real: server, HTTPS, automatic start, first users |
-| [Turn on the AI assistant](how-to/local-ai.md) *(being written)* | Connect the local language model so that new documents get proposals |
-| [Receive documents automatically](how-to/intake.md) *(being written)* | Scanner folder and e-mail intake |
-| [Back up and restore](how-to/backup-restore.md) *(being written)* | Nightly copies, encrypted cloud copies, test restores, full restore, move to a new server |
-| [Deliver to an archive](how-to/archive-delivery.md) *(being written)* | Build and validate an E-ARK package |
-| [Keep the law wiki up to date](how-to/lagwiki-updates.md) *(being written)* | Check the law texts and approve wiki updates |
-| [Upgrade Diarium](how-to/upgrade.md) *(being written)* | Install a new version safely |
-| [Troubleshooting](how-to/troubleshooting.md) *(being written)* | Common problems and their fixes |
+| [Deploy Diarium on a school server](how-to/deploy-production.md) | Run Diarium for real: server, HTTPS, automatic start, first users |
+| [Turn on the AI assistant](how-to/local-ai.md) | Connect the local language model so that new documents get proposals |
+| [Receive documents automatically](how-to/intake.md) | Scanner folder and e-mail intake |
+| [Back up and restore](how-to/backup-restore.md) | Nightly copies, encrypted cloud copies, test restores, full restore, move to a new server |
+| [Deliver to an archive](how-to/archive-delivery.md) | Build and validate an E-ARK package |
+| [Keep the law wiki up to date](how-to/lagwiki-updates.md) | Check the law texts and approve wiki updates |
+| [Upgrade Diarium](how-to/upgrade.md) | Install a new version safely |
+| [Troubleshooting](how-to/troubleshooting.md) | Common problems and their fixes |
 
 ## Reference
 
