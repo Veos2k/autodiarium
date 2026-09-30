@@ -1505,7 +1505,7 @@ def maskning_foresla(conn, fil_id, rutor, aktor=("AI", None),
             # Hämta filen
             fil = conn.execute("SELECT sha256 FROM fil WHERE id = ?", (fil_id,)).fetchone()
             if not fil:
-                raise ValueError("fil hittades inte")
+                raise ValueError("Filen finns inte.")
             data = store.read(fil["sha256"])
             doc = None
             try:
@@ -2022,7 +2022,7 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
     # Hämta begäran
     beg = conn.execute("SELECT * FROM begaran WHERE id = ?", (begaran_id,)).fetchone()
     if not beg:
-        raise ValueError("begaran not found")
+        raise ValueError("Begäran finns inte.")
 
 
     # Endast användare med kan_besluta får besluta om maskning/avslag
@@ -2053,7 +2053,7 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
     for mid in maskning_ids:
         m = conn.execute("SELECT * FROM maskning WHERE id = ?", (mid,)).fetchone()
         if not m:
-            raise ValueError(f"maskning {mid} not found")
+            raise ValueError(f"Maskningen {mid} finns inte.")
         if m["status"] != "GODKAND":
             raise ValueError(f"maskning {mid} är inte godkänd")
         if not m["lagrum"] or m["lagrum"] not in LAGRUM:
@@ -2068,7 +2068,7 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
     for fid in fil_ids:
         f = conn.execute("SELECT * FROM fil WHERE id = ?", (fid,)).fetchone()
         if not f:
-            raise ValueError(f"fil {fid} not found")
+            raise ValueError(f"Filen {fid} finns inte.")
 
         if fid in maskning_fil_map:
             # Redact

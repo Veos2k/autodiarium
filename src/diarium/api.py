@@ -422,7 +422,7 @@ def require_role(request, *roles):
     """Kontrollera att användaren har en av rollerna."""
     user = get_user(request)
     if user["roll"] not in roles:
-        raise HTTPException(403, f"requires one of {roles}")
+        raise HTTPException(403, "Du har inte behörighet till det här.")
     return user
 
 
@@ -1586,9 +1586,9 @@ async def verifiera_kedja_api(request: Request):
     # Check auth - requires REVISOR role
     user = get_user(request)
     if not user:
-        raise HTTPException(401, "Ingen token")
+        raise HTTPException(401, "Du är inte inloggad.")
     if user["roll"] not in ("REVISOR",):
-        raise HTTPException(403, "Kräver REVISOR")
+        raise HTTPException(403, "Bara revisorn kan kontrollera loggen.")
     
     conn = get_db()
     try:
@@ -2676,7 +2676,7 @@ async def fel_som_sida(request: Request, exc: StarletteHTTPException):
     rubrik, text = {
         401: ("Du är inte inloggad", "Logga in för att se sidan."),
         403: ("Du har inte behörighet", "Din roll får inte se den här sidan. Kontakta registratorn om du behöver den."),
-        404: ("Sidan finns inte", "Kontrollera adressen, eller gå till startsidan."),
+        404: ("Sidan finns inte.", "Kontrollera adressen, eller gå till startsidan."),
     }.get(exc.status_code, ("Något gick fel", "Försök igen. Kontakta registratorn om felet finns kvar."))
     return Response(render_template("fel.html", {"rubrik": rubrik, "text": text}), status_code=exc.status_code,
                     media_type="text/html")

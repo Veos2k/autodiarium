@@ -818,7 +818,7 @@ def register_ui_routes(app):
         try:
             arende = conn.execute("SELECT * FROM arende WHERE id = ?", (id,)).fetchone()
             if not arende:
-                raise HTTPException(404, "Ärende hittades inte")
+                raise HTTPException(404, "Ärendet finns inte.")
             handlings = conn.execute("""
                 SELECT h.id, h.inkom_at, h.upprattad_at, h.riktning, h.beskrivning, h.granskad_av, h.gallrad_at,
                        h.makulerad_at, h.process_kod, h.sekretess_lagrum
@@ -1500,7 +1500,7 @@ def register_ui_routes(app):
         try:
             handling = conn.execute("SELECT * FROM handling WHERE id = ?", (id,)).fetchone()
             if not handling:
-                raise HTTPException(404, "Handling hittades inte")
+                raise HTTPException(404, "Handlingen finns inte.")
             handling = dict(handling)
             
             # Get ärende
@@ -1647,7 +1647,7 @@ def register_ui_routes(app):
         try:
             fil = conn.execute("SELECT * FROM fil WHERE id = ?", (fil_id,)).fetchone()
             if not fil:
-                raise HTTPException(404, "Fil hittades inte")
+                raise HTTPException(404, "Filen finns inte.")
             fil = dict(fil)
             
             # Get the file content from the store
@@ -1696,7 +1696,7 @@ def register_ui_routes(app):
         try:
             fil = conn.execute("SELECT * FROM fil WHERE id = ?", (fil_id,)).fetchone()
             if not fil:
-                raise HTTPException(404, "Fil hittades inte")
+                raise HTTPException(404, "Filen finns inte.")
             fil = dict(fil)
             
             # Get the file content from the store
@@ -1709,9 +1709,9 @@ def register_ui_routes(app):
             try:
                 doc = fitz.open(stream=data)
             except Exception:
-                raise HTTPException(404, "Filen är ingen PDF")
+                raise HTTPException(404, "Filen är inte en PDF.")
             if not 1 <= n <= doc.page_count:
-                raise HTTPException(404, "Sidan finns inte")
+                raise HTTPException(404, "Sidan finns inte.")
             page = doc[n - 1]
             # 150 dpi: maskad text går att läsa. En fil från en avsändare kan ha en jättestor sida: högst 5000 px.
             skala = min(150 / 72, 5000 / max(page.rect.width, page.rect.height, 1))
@@ -1762,7 +1762,7 @@ def register_ui_routes(app):
         user = require_user(request)
         sidor = ladda_wiki()
         if id not in sidor:
-            raise HTTPException(404, "Sidan finns inte")
+            raise HTTPException(404, "Sidan finns inte.")
         sida = sidor[id]
         # Rendera markdown med attr_list för ankarlänkar
         html_content = render_markdown(sida["text"], attr_list=True)
@@ -1978,7 +1978,7 @@ def register_ui_routes(app):
         """Inställningssida för ADMIN."""
         user = require_user(request)
         if user["roll"] != "ADMIN":
-            raise HTTPException(403, "Endast ADMIN kan se inställningar")
+            raise HTTPException(403, "Bara registratorn kan öppna inställningarna.")
         
         import os
         from .katalog import CONTENT_DIR
@@ -2063,7 +2063,7 @@ def register_ui_routes(app):
     async def sakerhetskopia_page(request: Request):
         user = require_user(request)
         if user["roll"] != "ADMIN":
-            raise HTTPException(403, "Endast ADMIN kan se säkerhetskopian")
+            raise HTTPException(403, "Bara registratorn kan öppna säkerhetskopian.")
         conn = get_db()
         try:
             from . import backup
@@ -2102,7 +2102,7 @@ def register_ui_routes(app):
     async def sakerhetskopia_jobb(request: Request, id: int):
         user = require_user(request)
         if user["roll"] != "ADMIN":
-            raise HTTPException(403, "Endast ADMIN kan se säkerhetskopian")
+            raise HTTPException(403, "Bara registratorn kan öppna säkerhetskopian.")
         conn = get_db()
         try:
             from . import backup
@@ -2121,7 +2121,7 @@ def register_ui_routes(app):
     async def sakerhetskopia_ladda_ner(request: Request):
         user = require_user(request)
         if user["roll"] != "ADMIN":
-            raise HTTPException(403, "Endast ADMIN kan ladda ner")
+            raise HTTPException(403, "Bara registratorn kan ladda ner exporter och arkivpaket.")
         from fastapi.responses import FileResponse
         from starlette.background import BackgroundTask
         conn = get_db()
