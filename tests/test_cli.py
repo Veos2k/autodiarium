@@ -36,3 +36,28 @@ def test_init_en_gang_och_ny_nyckel(tmp_path, monkeypatch, capsys):
 def test_help(kommando):
     r = subprocess.run([kommando, "--help"], capture_output=True, text=True, timeout=60)
     assert r.returncode == 0 and "usage:" in r.stdout, (kommando, r.stdout, r.stderr)
+
+
+def test_sakerhetskopia_anvander_sidans_installningar(tmp_path, monkeypatch, capsys):
+    """diarium-sakerhetskopia utan argument tar samma mapp, nyckel, molntjänst och antal dagar som sidan
+    Säkerhetskopia (förut bara miljövariablerna, så --blob sa "Ingen nyckel" fast sidan hade en)."""
+    db = tmp_path / "d.db"
+    monkeypatch.setenv("DIARIUM_DB", str(db))
+    monkeypatch.setenv("DIARIUM_STORE", str(tmp_path / "obj"))
+    for k in ("DIARIUM_BACKUP_MOTTAGARE", "DIARIUM_BACKUP_FJARR", "DIARIUM_BACKUP_MAPP", "DIARIUM_BACKUP_DAGAR"):
+        monkeypatch.delenv(k, raising=False)
+    from diarium.init import main as init
+    assert init([]) == 0
+    c = sqlite3.connect(db)
+    with c:
+        for k, v in (("backup_mapp", str(tmp_path / "kopior")), ("backup_mottagare", "ABCDEF0123456789"),
+                     ("backup_fjarr", "moln:diarium"), ("backup_dagar", "30")):
+            c.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES (?, ?)", (k, v))
+    from diarium import sakerhetskopia as sk
+    anrop = {}
+    monkeypatch.setattr(sk, "gor_blob", lambda mapp, ut=None, mottagare=None: anrop.setdefault("mottagare", mottagare) and mapp + ".tar.gz.gpg")
+    monkeypatch.setattr(sk, "ladda_upp", lambda fil, fjarr=None: anrop.setdefault("fjarr", fjarr))
+    monkeypatch.setattr(sk, "rensa", lambda mal, dagar=None, fjarr=None: anrop.setdefault("rensa", (mal, dagar, fjarr)) and [])
+    assert sk.main(["--blob", "--ladda-upp", "--rensa"]) == 0
+    assert anrop == {"mottagare": "ABCDEF0123456789", "fjarr": "moln:diarium",
+                     "rensa": (str(tmp_path / "kopior"), 30, "moln:diarium")}

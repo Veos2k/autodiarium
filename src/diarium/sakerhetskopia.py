@@ -491,7 +491,8 @@ def main(argv=None):
     p.add_argument("--blob", action="store_true", help="packa ihop kopian till en krypterad fil")
     p.add_argument("--ladda-upp", action="store_true", dest="ladda_upp", help="skicka blobben med rclone")
     p.add_argument("--rensa", action="store_true", help="ta bort kopior som är äldre än --dagar")
-    p.add_argument("--dagar", type=int, default=DAGAR, help=f"hur länge kopior sparas (standard {DAGAR})")
+    p.add_argument("--dagar", type=int, default=None,
+                   help=f"hur länge kopior sparas (standard: inställningen på sidan Säkerhetskopia, annars {DAGAR})")
     p.add_argument("--provlas", metavar="KALLA", help="kontrollera en kopia (läs tillbaka och verifiera)")
     p.add_argument("--provlas-senaste", metavar="MAL", help="kontrollera den senaste kopian i en mapp")
     p.add_argument("--aterlas", metavar="KALLA", help="läs tillbaka en kopia eller en blob")
@@ -547,16 +548,23 @@ def main(argv=None):
 
     db = os.environ.get("DIARIUM_DB", "data/diarium.db")
     store = os.environ.get("DIARIUM_STORE", "data/objects")
-    if not a.mal:
-        # Försök läsa backup_mapp från databasen
+    # Samma inställningar som sidan Säkerhetskopia (miljövariablerna gäller bara när sidan inte har något värde)
+    mottagare = fjarr = None
+    if os.path.exists(db):
         try:
             from .db import connect
             from . import backup
             conn = connect(db)
-            a.mal = backup.varde(conn, "backup_mapp")
+            a.mal = a.mal or backup.varde(conn, "backup_mapp") or None
+            mottagare = backup.varde(conn, "backup_mottagare") or None
+            fjarr = backup.varde(conn, "backup_fjarr") or None
+            if a.dagar is None and str(backup.varde(conn, "backup_dagar")).isdigit():
+                a.dagar = int(backup.varde(conn, "backup_dagar"))
             conn.close()
         except Exception:
             pass
+    if a.dagar is None:
+        a.dagar = DAGAR
     if not a.mal or not os.path.exists(db):
         p.print_help()
         return 2
@@ -565,12 +573,12 @@ def main(argv=None):
     svar = {"kopia": mapp, **res}
     try:
         if a.blob or a.ladda_upp:
-            svar["blob"] = gor_blob(mapp)
+            svar["blob"] = gor_blob(mapp, mottagare=mottagare)
         if a.ladda_upp:
-            svar["skickad_till"] = ladda_upp(svar["blob"])
+            svar["skickad_till"] = ladda_upp(svar["blob"], fjarr)
             _logga_atgard(db, "EXPORT", "uppladdning", {"blob": os.path.basename(svar["blob"]), "fjarr": svar["skickad_till"]})
         if a.rensa:
-            borttagna = rensa(a.mal, a.dagar)
+            borttagna = rensa(a.mal, a.dagar, fjarr)
             svar["borttagna"] = borttagna
             _logga_atgard(db, "DELETE", "rensning", {"borttagna": borttagna, "dagar": a.dagar})
     except OSError as e:
