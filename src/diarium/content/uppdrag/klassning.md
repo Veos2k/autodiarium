@@ -32,6 +32,8 @@ Vid varje inkommande handling via e-post, brev, skanning eller uppladdning i UI.
   - Välj processen efter vad handlingen handlar om, inte efter vem som skickade den eller hur den kom in.
   - Kränkande behandling, trakasserier och oro för en enskild elev hör alltid till 3.3 Elevhälsa, också anmälan, utredning och åtgärder.
   - En begäran om allmän handling hör till 9.9 Övrigt. Den begärda handlingen behåller sin egen process.
+  - En myndighet (socialtjänsten, polisen, Försäkringskassan) som begär uppgifter om en enskild elev: 3.3 Elevhälsa.
+    Gäller det en anställd: 3.4 Personal.
   - Passar två processer: välj den med längst bevarandetid, eller den som skyddar eleven bäst.
   - Skriv i `motivering` en mening om varför du valde processen.
 

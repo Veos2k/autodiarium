@@ -26,7 +26,8 @@ inte har skickats är inte allmänna (EJ_ALLMAN), liksom rent privata mejl. Hand
 före 2027-01-01 är FORE_2027 (systemet sätter det efter datumet).
 
 ## 3. Beskrivning
-Mönstret "[Typ] – [ämne] – [enhet eller årskurs]", högst 80 tecken, på korrekt svenska. Aldrig namn, diagnoser,
+Mönstret "[Typ] – [ämne] – [enhet eller årskurs]", högst 80 tecken, på korrekt svenska. Sammansatta ord skrivs
+ihop och stavas rätt: skolmåltid, skolmåltider, skolmat, fritidshem, förskoleklass, vårdnadshavare, elevhälsa. Aldrig namn, diagnoser,
 hälsa eller händelsedetaljer: beskrivningen syns för allmänheten. Rätt: "Anmälan – kränkande behandling – årskurs 5".
 Fel: "Anna anmäler att Elias mobbas".
 

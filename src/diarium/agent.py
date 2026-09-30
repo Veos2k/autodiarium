@@ -82,6 +82,12 @@ def klassa_schema(lagrum, processer, taggar=()):
     }
 
 
+# Högsta antal token i ett svar, också tanken. En vanlig klassning använder ett par tusen. Utan tak kunde modellen
+# fastna och tänka tills tidsgränsen på 15 minuter gick ut (2026-09-30). Nu avbryts den efter några minuter, och
+# handlingen prövas igen senare.
+MAX_TOKENS = 8192
+
+
 async def ask_llm(prompt, system_prompt=None, schema=None, tank=None):
     """Ask the local LLM via OpenAI-compatible API."""
     import httpx
@@ -97,6 +103,7 @@ async def ask_llm(prompt, system_prompt=None, schema=None, tank=None):
         "model": "local",
         "messages": messages,
         "temperature": 0,
+        "max_tokens": MAX_TOKENS,
         "response_format": ({"type": "json_schema", "json_schema": {"name": "klassa", "schema": schema}}
                             if schema else {"type": "json_object"})
     }
@@ -326,8 +333,12 @@ def granskning_schema():
 
 
 def lagrum_for_kategorier(kategorier):
-    """Kategorierna som lagrum. HALSA ger OSL 21:1 bara när ingen mer precis kategori täcker uppgiften."""
+    """Kategorierna som lagrum. HALSA ger OSL 21:1 bara när ingen mer precis kategori täcker uppgiften.
+    I förskolan gäller 23:1 och i fritidshemmet 23:3 för allt om barnet: då läggs skolans 23:2 inte till."""
     k = [x for x in dict.fromkeys(kategorier or []) if x in KANSLIGA_KATEGORIER]
+    skolans = {"KRANKNING_DISCIPLIN_ELEVSTOD", "SOCIALTJANST_ORO_FOR_BARN", "ELEVHALSA_KURATOR_PSYKOLOG_SPECIALPEDAGOG"}
+    if "FORSKOLEBARN_PERSONLIGT" in k or "FRITIDSHEM_PERSONLIGT" in k:
+        k = [x for x in k if x not in skolans]
     if "HALSA" in k and set(k) & _PRECISARE_AN_HALSA:
         k.remove("HALSA")
     return list(dict.fromkeys(KANSLIGA_KATEGORIER[x] for x in k))
@@ -662,7 +673,8 @@ Regler:
 - Skriv rubriken på korrekt och vardaglig svenska, med de ord som en svensk skola använder: "Namninsamling om längre
   lunchrast", inte "Petition om längre lunchrast"; "Klagomål på skolmåltiderna – årskurs 2", inte "Klagomål – skolmål";
   "Yttrande till Skolinspektionen om särskilt stöd", inte "Yttrandebegäran Skolinspektionen"; "Ansökan om ledighet –
-  årskurs 3", inte "Elevledighetsansökningar". Kontrollera stavningen.
+  årskurs 3", inte "Elevledighetsansökningar". Kontrollera stavningen. Sammansatta ord skrivs ihop: skolmåltider,
+  inte "skolmål tid".
 - Organet och saken ska stämma med handlingens egen beskrivning. En ledningsgrupp är inte en styrelse. Gissa inte.
 - Motivera kort på svenska: vilka liknande handlingar eller ärenden du utgick från. Skriv ärendenumret
   (arende_nr, till exempel 2026-0009), aldrig det interna id-numret."""
