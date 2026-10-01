@@ -1,4 +1,5 @@
-"""Gate (senior): de 22 temana i content/teman.json håller WCAG 2.1 AA-kontrast. Tolv av dem har en bild, och bilderna får röra sig lugnt."""
+"""Gate (senior): temana i content/teman.json håller WCAG 2.1 AA-kontrast. De flesta har en bild, och bilderna får röra sig lugnt.
+Användaren tog bort Kontorsklassiker, Grafit, Hög kontrast och Papper och lade till 26 bildteman (2026-09-30)."""
 import json
 import re
 from pathlib import Path
@@ -28,7 +29,8 @@ def kontrast(a, b):
 
 def test_unika_teman_och_standard():
     ids = [t["id"] for t in TEMAN["teman"]]
-    assert len(ids) == 22 and len(set(ids)) == 22
+    assert len(ids) == 44 and len(set(ids)) == 44
+    assert not {"kontor", "grafit", "hogkontrast", "papper"} & set(ids), "borttagna 2026-09-30"
     assert TEMAN["standard"] in ids
     assert all(re.fullmatch(r"[a-z]+", i) for i in ids)
     assert sum(t["mork"] for t in TEMAN["teman"]) >= 3, "minst tre mörka teman"
@@ -54,10 +56,11 @@ def test_kontrast_aa():
     assert not fel, fel
 
 
-def test_hog_kontrast_ar_aaa():
-    f = next(t for t in TEMAN["teman"] if t["id"] == "hogkontrast")["farger"]
-    for a, b in (("text", "surface"), ("muted", "surface"), ("primary", "surface"), ("nav_text", "nav_bg")):
-        assert kontrast(f[a], f[b]) >= 7, (a, b)
+def test_text_har_hog_kontrast_i_alla_teman():
+    """Utan temat Hög kontrast: brödtexten har minst 7:1 (AAA) mot ytan i varje tema."""
+    for t in TEMAN["teman"]:
+        f = t["farger"]
+        assert kontrast(f["text"], f["surface"]) >= 7, t["id"]
 
 
 BILDER = Path(diarium.__file__).parent / "static" / "teman"
@@ -67,7 +70,7 @@ def test_bildteman_har_en_saker_bild():
     """Bilden är en egen SVG utan skript och utan något som hämtas utifrån. Den tonar bort åt vänster och nedåt,
     så att rubriken och texten alltid står på temats bakgrundsfärg."""
     med_bild = [t for t in TEMAN["teman"] if t.get("bild")]
-    assert len(med_bild) >= 12 and sum(t["mork"] for t in med_bild) >= 3
+    assert len(med_bild) >= 38 and sum(t["mork"] for t in med_bild) >= 10
     assert TEMAN["standard"] in {t["id"] for t in med_bild}, "standardtemat ska vara ett av de nya"
     for t in med_bild:
         assert re.fullmatch(r"[a-z]+\.svg", t["bild"]), t["id"]

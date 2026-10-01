@@ -91,10 +91,10 @@ def test_sidan_visar_alla_teman_med_provbild(env):
 def test_forhandsvisa_pa_installningssidan(env):
     client, _ = env
     logga_in(client, "ADMIN")
-    s = BeautifulSoup(client.get("/installningar?tema=papper", follow_redirects=False).text, "html.parser")
-    assert s.select_one('link[href="/tema.css?tema=papper"]') is not None
+    s = BeautifulSoup(client.get("/installningar?tema=lingon", follow_redirects=False).text, "html.parser")
+    assert s.select_one('link[href="/tema.css?tema=lingon"]') is not None
     assert "Förhandsvisning" in s.get_text()
-    assert s.select_one("input[name=tema][value=papper]").has_attr("checked")
+    assert s.select_one("input[name=tema][value=lingon]").has_attr("checked")
     # Förhandsvisningen ändrar inte det sparade temat.
     assert har_tema(css(client), TEMAN["standard"])
 
@@ -117,10 +117,10 @@ def test_fel_tema_och_fel_roll_nekas(env):
     client, _ = env
     logga_in(client, "ADMIN")
     assert client.post("/api/installningar/tema", data={"tema": "finnsinte"}, headers=csrf(client)).status_code == 400
-    assert client.post("/api/installningar/tema", data={"tema": "grafit"}).status_code == 403  # utan CSRF
+    assert client.post("/api/installningar/tema", data={"tema": "lavendel"}).status_code == 403  # utan CSRF
     client.cookies.clear()
     logga_in(client, "BESLUTSFATTARE")
-    assert client.post("/api/installningar/tema", data={"tema": "grafit"}, headers=csrf(client)).status_code == 403
+    assert client.post("/api/installningar/tema", data={"tema": "lavendel"}, headers=csrf(client)).status_code == 403
     assert har_tema(css(client), TEMAN["standard"])
 
 
@@ -153,4 +153,4 @@ def test_tema_css_har_bilden(env):
     t = css(client, "/tema.css?tema=norrsken").replace(" ", "")
     assert "--bild:url(/static/teman/norrsken.svg?v=2)" in t  # ?v= tvingar webbläsaren att hämta nya bilder
     assert client.get("/static/teman/norrsken.svg").status_code == 200
-    assert "--bild:none" in css(client, "/tema.css?tema=papper").replace(" ", "")
+    assert "--bild:none" in css(client, "/tema.css?tema=lingon").replace(" ", "")

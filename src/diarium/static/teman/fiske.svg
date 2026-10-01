@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 440" preserveAspectRatio="xMaxYMin slice">
+<defs>
+<style>.hopp{animation:hopp 4s ease-in-out infinite}@keyframes hopp{0%,60%,100%{transform:translate(0,30px) rotate(0)}75%{transform:translate(20px,-40px) rotate(-30deg)}90%{transform:translate(50px,20px) rotate(30deg)}}@media (prefers-reduced-motion: reduce){*{animation:none!important}}</style>
+<linearGradient id="fx" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".30" stop-color="#fff" stop-opacity="0"/><stop offset=".62" stop-color="#fff" stop-opacity="1"/></linearGradient>
+<linearGradient id="fy" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="1"/><stop offset=".55" stop-color="#fff" stop-opacity="1"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<mask id="mx"><rect width="1600" height="440" fill="url(#fx)"/></mask>
+<mask id="my"><rect width="1600" height="440" fill="url(#fy)"/></mask>
+<linearGradient id="bg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ffe3c4"/><stop offset="0.55" stop-color="#cfe6f2"/><stop offset="1" stop-color="#9cc7dd"/></linearGradient>
+</defs>
+<g mask="url(#my)"><g mask="url(#mx)" opacity="0.92">
+<rect width="1600" height="440" fill="url(#bg)"/>
+<circle cx="1300" cy="140" r="73.60000000000001" fill="#ffb54d" opacity=".25"/><circle cx="1300" cy="140" r="46" fill="#ffb54d"/><rect x="500" y="250" width="1100" height="190" fill="#5f9ab8"/><path d="M820 300 q20 -6 40 0" stroke="#e8f3f8" stroke-width="3" fill="none" opacity=".7"/><path d="M1000 340 q20 -6 40 0" stroke="#e8f3f8" stroke-width="3" fill="none" opacity=".7"/><path d="M1240 290 q20 -6 40 0" stroke="#e8f3f8" stroke-width="3" fill="none" opacity=".7"/><path d="M1450 330 q20 -6 40 0" stroke="#e8f3f8" stroke-width="3" fill="none" opacity=".7"/><path d="M700 380 q20 -6 40 0" stroke="#e8f3f8" stroke-width="3" fill="none" opacity=".7"/><path d="M980 250 L1220 250 L1190 280 L1010 280 Z" fill="#8a5a2b"/><circle cx="1100" cy="226" r="14" fill="#2b3a55"/><rect x="1092" y="238" width="16" height="16" fill="#c2410c"/><path d="M1105 240 L1260 150" stroke="#3b2f2f" stroke-width="3"/><path d="M1260 150 L1300 300" stroke="#3b2f2f" stroke-width="1" opacity=".7"/><g transform="translate(1420 270) scale(1)"><g class="hopp"><ellipse cx="0" cy="0" rx="28" ry="13" fill="#e07a1f"/><path d="M24 0 L44 -14 L44 14 Z" fill="#e07a1f"/><circle cx="-14" cy="-3" r="2.5" fill="#1f1f1f"/></g></g>
+</g></g>
+</svg>

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 440" preserveAspectRatio="xMaxYMin slice">
+<defs>
+<style>.damm{animation:da 1.2s ease-out infinite}@keyframes da{to{transform:translate(-40px,-10px);opacity:0}}@media (prefers-reduced-motion: reduce){*{animation:none!important}}</style>
+<linearGradient id="fx" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".30" stop-color="#fff" stop-opacity="0"/><stop offset=".62" stop-color="#fff" stop-opacity="1"/></linearGradient>
+<linearGradient id="fy" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="1"/><stop offset=".55" stop-color="#fff" stop-opacity="1"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<mask id="mx"><rect width="1600" height="440" fill="url(#fx)"/></mask>
+<mask id="my"><rect width="1600" height="440" fill="url(#fy)"/></mask>
+<linearGradient id="bg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ffe7cc"/><stop offset="1" stop-color="#fff6ec"/></linearGradient>
+</defs>
+<g mask="url(#my)"><g mask="url(#mx)" opacity="0.92">
+<rect width="1600" height="440" fill="url(#bg)"/>
+<path d="M520 160 L1600 440 L520 440 Z" fill="#c69a6b"/><path d="M520 200 L1600 440" stroke="#8a6a48" stroke-width="5" stroke-dasharray="20 14"/><g transform="translate(700 260) scale(1)"><rect x="-6" y="0" width="12" height="22" fill="#5b3b1e"/><polygon points="-68,0 68,0 0,-63" fill="#2f6b45"/><polygon points="-53,-42 53,-42 0,-105" fill="#2f6b45"/><polygon points="-38,-84 38,-84 0,-147" fill="#2f6b45"/></g><g transform="translate(1500 250) scale(1)"><rect x="-6" y="0" width="12" height="22" fill="#5b3b1e"/><polygon points="-68,0 68,0 0,-63" fill="#2f6b45"/><polygon points="-53,-42 53,-42 0,-105" fill="#2f6b45"/><polygon points="-38,-84 38,-84 0,-147" fill="#2f6b45"/></g><g transform="translate(1580 300) scale(1)"><rect x="-6" y="0" width="12" height="22" fill="#5b3b1e"/><polygon points="-68,0 68,0 0,-63" fill="#2f6b45"/><polygon points="-53,-42 53,-42 0,-105" fill="#2f6b45"/><polygon points="-38,-84 38,-84 0,-147" fill="#2f6b45"/></g><g transform="translate(1100 330) rotate(15)"><circle cx="-50" cy="30" r="28" fill="none" stroke="#1f2937" stroke-width="6"/><circle cx="50" cy="30" r="28" fill="none" stroke="#1f2937" stroke-width="6"/><path d="M-50 30 L-10 -10 L40 -10 L50 30 M-10 -10 L0 30 L-50 30 M40 -10 L34 -26" stroke="#e11d48" stroke-width="6" fill="none" stroke-linejoin="round"/><circle cx="20" cy="-70" r="14" fill="#facc15"/><path d="M14 -56 L-2 -18 L20 -6 M8 -46 L36 -28" stroke="#1f2937" stroke-width="10" stroke-linecap="round" fill="none"/></g><circle cx="980" cy="330" r="10" fill="#c69a6b" opacity=".6" class="damm"/><circle cx="950" cy="320" r="7" fill="#c69a6b" opacity=".6" class="damm"/><circle cx="925" cy="335" r="5" fill="#c69a6b" opacity=".6" class="damm"/>
+</g></g>
+</svg>

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 440" preserveAspectRatio="xMaxYMin slice">
+<defs>
+<style>.drake{animation:fl 4s ease-in-out infinite}@keyframes fl{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}@media (prefers-reduced-motion: reduce){*{animation:none!important}}</style>
+<linearGradient id="fx" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".30" stop-color="#fff" stop-opacity="0"/><stop offset=".62" stop-color="#fff" stop-opacity="1"/></linearGradient>
+<linearGradient id="fy" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="1"/><stop offset=".55" stop-color="#fff" stop-opacity="1"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<mask id="mx"><rect width="1600" height="440" fill="url(#fx)"/></mask>
+<mask id="my"><rect width="1600" height="440" fill="url(#fy)"/></mask>
+<linearGradient id="bg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff3c4"/><stop offset="1" stop-color="#fffbea"/></linearGradient>
+</defs>
+<g mask="url(#my)"><g mask="url(#mx)" opacity="0.92">
+<rect width="1600" height="440" fill="url(#bg)"/>
+<circle cx="1450" cy="110" r="80.0" fill="#fbbf24" opacity=".25"/><circle cx="1450" cy="110" r="50" fill="#fbbf24"/><polygon points="500,440 500,385 550,378 600,371 650,364 700,359 750,356 800,355 850,356 900,359 950,364 1000,370 1050,377 1100,385 1150,392 1200,398 1250,402 1300,404 1350,405 1400,403 1450,400 1500,394 1550,388 1600,380 1600,440" fill="#a3d977"/><g transform="translate(1000 355) rotate(0)"><rect x="-30" y="-30" width="60" height="60" rx="6" fill="#ef4444"/><text x="0" y="14" text-anchor="middle" font-family="Arial, sans-serif" font-size="40" font-weight="700" fill="#fff">A</text></g><g transform="translate(1065 355) rotate(0)"><rect x="-30" y="-30" width="60" height="60" rx="6" fill="#3b82f6"/><text x="0" y="14" text-anchor="middle" font-family="Arial, sans-serif" font-size="40" font-weight="700" fill="#fff">B</text></g><g transform="translate(1032 295) rotate(8)"><rect x="-30" y="-30" width="60" height="60" rx="6" fill="#22c55e"/><text x="0" y="14" text-anchor="middle" font-family="Arial, sans-serif" font-size="40" font-weight="700" fill="#fff">C</text></g><g class="drake"><polygon points="1250,120 1300,170 1250,240 1200,170" fill="#ec4899"/><path d="M1250 120 L1250 240 M1200 170 L1300 170" stroke="#fff" stroke-width="3"/><path d="M1250 240 Q1230 280 1260 310 Q1290 340 1260 380" stroke="#6b7280" stroke-width="2" fill="none"/></g>
+</g></g>
+</svg>
