@@ -44,6 +44,8 @@ Returnera JSON med: avsikt, allman_status, process_kod, riktning, datum,
 avsandare, mottagare, beskrivning, sekretess_lagrum, sekretess_falt, larm.
 
 larm är null eller en av: krankning, hot, vald, oro, skyddad_identitet.
+osakerheter: lista det du inte är helt säker på (SEKRETESS, ALLMAN_STATUS, PROCESS, AVSANDARE_MOTTAGARE, DATUM,
+BESKRIVNING). Var ärlig. Hellre en osäkerhet för mycket: registratorn granskar då den handlingen noggrannare.
 taggar: 1–8 slugs ur listan Taggar ovan. Aldrig namn eller känsliga ord."""
 
 
@@ -55,6 +57,18 @@ def get_mcp_token():
 def get_llm_url():
     """Get local LLM URL from env."""
     return os.environ.get("LOCAL_LLM_URL", "http://127.0.0.1:8080")
+
+
+# Det modellen själv säger att den är osäker på. Osäkerhet om sekretess eller om handlingen är allmän ger röd färg,
+# annat gul. Modellen kan bara göra färgen sämre, aldrig bättre (se service.ai_sakerhet).
+OSAKERHETER = {
+    "SEKRETESS": ("ROD", "AI-stödet är osäkert på sekretessmarkeringen."),
+    "ALLMAN_STATUS": ("ROD", "AI-stödet är osäkert på om handlingen är allmän."),
+    "PROCESS": ("GUL", "AI-stödet är osäkert på processen."),
+    "AVSANDARE_MOTTAGARE": ("GUL", "AI-stödet är osäkert på avsändare eller mottagare."),
+    "DATUM": ("GUL", "AI-stödet är osäkert på datumet."),
+    "BESKRIVNING": ("GUL", "AI-stödet är osäkert på beskrivningen."),
+}
 
 
 def klassa_schema(lagrum, processer, taggar=()):
@@ -76,9 +90,11 @@ def klassa_schema(lagrum, processer, taggar=()):
             "motivering": {"type": "string"},
             "larm": {"anyOf": [s("krankning", "hot", "vald", "oro", "skyddad_identitet"), {"type": "null"}]},
             "taggar": {"type": "array", "items": s(*taggar), "maxItems": 8} if taggar else {"type": "array", "maxItems": 0},
+            "osakerheter": {"type": "array", "items": s(*OSAKERHETER), "maxItems": len(OSAKERHETER)},
         },
         "required": ["avsikt", "allman_status", "process_kod", "riktning", "datum", "avsandare",
-                     "mottagare", "beskrivning", "sekretess_lagrum", "sekretess_falt", "motivering", "larm", "taggar"],
+                     "mottagare", "beskrivning", "sekretess_lagrum", "sekretess_falt", "motivering", "larm", "taggar",
+                     "osakerheter"],
     }
 
 
@@ -86,6 +102,7 @@ def klassa_schema(lagrum, processer, taggar=()):
 # fastna och tänka tills tidsgränsen på 15 minuter gick ut (2026-09-30). Nu avbryts den efter några minuter, och
 # handlingen prövas igen senare.
 MAX_TOKENS = 8192
+UTAN_TANKE = False  # sätts när ett svar fick tas fram utan tanke (agenten läser och nollställer den per handling)
 
 
 async def ask_llm(prompt, system_prompt=None, schema=None, tank=None):
@@ -122,6 +139,8 @@ async def ask_llm(prompt, system_prompt=None, schema=None, tank=None):
         content = data["choices"][0]["message"]["content"]
         if tank and not (content or "").strip() and data["choices"][0].get("finish_reason") == "length":
             # Modellen tänkte till taket utan att svara. Fråga en gång till utan tanke: då kommer ett svar direkt.
+            global UTAN_TANKE
+            UTAN_TANKE = True
             body["chat_template_kwargs"] = {"enable_thinking": False}
             resp = await client.post(f"{url}/v1/chat/completions", headers=headers, json=body)
             resp.raise_for_status()
@@ -828,6 +847,11 @@ async def process_inkorg_once(token, llm_func=None):
                     import ast
                     handling = ast.literal_eval(handling_text)
 
+                # Säkerheten för förslaget: skäl som gör att registratorn bör granska noggrannare (grön, gul, röd)
+                global UTAN_TANKE
+                UTAN_TANKE = False
+                oro = []  # (nivå, text)
+
                 # Ask LLM
                 prompt = f"""Klassa denna handling:
 {json.dumps(handling, ensure_ascii=False, default=str)}"""
@@ -846,6 +870,10 @@ async def process_inkorg_once(token, llm_func=None):
                     except Exception:
                         pass
                     continue
+
+                for o in klassa_result.get("osakerheter") or []:
+                    if o in OSAKERHETER:
+                        oro.append(OSAKERHETER[o])
 
                 # Sök mallar för beskrivning
                 doc_typ = klassa_result.get("beskrivning", "")[:20]
@@ -889,6 +917,8 @@ async def process_inkorg_once(token, llm_func=None):
                     extra, skal3 = await granska_kanslighet(handling_text, ask_llm if riktig_modell else llm_func)
                     nya_lagrum = [x for x in extra if x not in args["sekretess_lagrum"]]
                     if nya_lagrum:
+                        oro.append(("ROD", "Den första genomgången missade en känslig uppgift som den andra hittade ("
+                                    + ", ".join(nya_lagrum) + ")."))
                         args["sekretess_lagrum"] = list(args["sekretess_lagrum"]) + nya_lagrum
                         args["motivering"] = (args["motivering"] + f" Granskningen hittade fler känsliga uppgifter "
                                               f"({', '.join(nya_lagrum)}): {skal3}").strip()
@@ -902,15 +932,22 @@ async def process_inkorg_once(token, llm_func=None):
                     nytt, osaker, skal = await kontrollera_lagrum(
                         sekretess_text, handling_text, forsta, args["motivering"])
                     if nytt != forsta:
+                        oro.append(("ROD", f"Kontrollen bytte lagrum från {forsta} till {nytt}."))
                         args["sekretess_lagrum"] = [nytt] + [x for x in args["sekretess_lagrum"][1:] if x != nytt]
                         args["motivering"] = (args["motivering"] + f" AI:n ändrade lagrummet till {nytt}: {skal}").strip()
                     if osaker:
+                        oro.append(("ROD", "Kontrollen kunde inte avgöra om lagrummet passar."))
                         args["motivering"] = (args["motivering"] + " AI:n är osäker på lagrummet"
                                               + (f": {skal}" if skal else "")
                                               + " Registratorn får pröva vid granskningen.").strip()
                     if len(args["motivering"]) > 500:
                         args["motivering"] = args["motivering"][:500]
                 
+                if UTAN_TANKE:
+                    oro.append(("GUL", "Modellen tänkte för länge och fick svara utan att tänka igenom handlingen."))
+                niva = max([n for n, _ in oro], key=lambda n: {"GRON": 0, "GUL": 1, "ROD": 2}[n], default="GRON")
+                args["sakerhet"] = {"niva": niva, "skal": [t for _, t in oro]}
+
                 # Torkörning först
                 try:
                     check_result = await session.call_tool("klassa_kontrollera", args)
@@ -935,6 +972,8 @@ async def process_inkorg_once(token, llm_func=None):
                         continue
                     # Retry once with error message
                     print(f"Server error, retrying: {e}")
+                    args["sakerhet"] = {"niva": "GUL" if args["sakerhet"]["niva"] == "GRON" else args["sakerhet"]["niva"],
+                                        "skal": args["sakerhet"]["skal"] + ["Det första förslaget innehöll fel och fick rättas."]}
                     try:
                         retry_prompt = prompt + f"\n\nServer error: {e}. Correct and retry."
                         klassa_result = await llm_func(retry_prompt, system_prompt)

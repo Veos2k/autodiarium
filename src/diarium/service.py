@@ -124,8 +124,8 @@ def klassa(conn, handling_id, avsikt, allman_status, process_kod,
            riktning, datum, avsandare, mottagare, beskrivning,
            sekretess_lagrum=None, sekretess_falt=None,
            motivering=None, aktor=("SYSTEM", None), modell=None,
-           manual_version=None, larm=None):
-    """Klassa en handling. Server-side validering av allt."""
+           manual_version=None, larm=None, sakerhet=None):
+    """Klassa en handling. Server-side validering av allt. sakerhet: agentens bedömning {"niva", "skal"}."""
     if larm is not None and (not sekretess_lagrum):
         raise ValueError("larm kräver sekretess_lagrum")
     row = conn.execute(
@@ -235,16 +235,100 @@ def klassa(conn, handling_id, avsikt, allman_status, process_kod,
             handling_id
         ))
 
+        niva, skal = ai_sakerhet(conn, handling_id, allman_status, sekretess_lagrum or [], larm, sakerhet)
+        conn.execute("UPDATE handling SET ai_sakerhet = ?, ai_sakerhet_skal = ? WHERE id = ?",
+                     (niva, json.dumps(skal, ensure_ascii=False), handling_id))
         # Logga
         logg(conn, aktor[0], "UPDATE", "handling", handling_id,
              efter=json.dumps({"status": allman_status, "process": process_kod,
                                "sekretess_lagrum": sekretess_lagrum or [], "sekretess_falt": sekretess_falt or [],
-                               "motivering": (motivering or "")[:600]}, ensure_ascii=False),
+                               "motivering": (motivering or "")[:600], "sakerhet": niva}, ensure_ascii=False),
              aktor_id=aktor[1], modell=modell, manual_version=manual_version)
 
         # Uppdatera FTS
         fts_uppdatera(conn, handling_id, beskrivning)
     return handling_id
+
+
+# --- AI-stödets säkerhet (grön, gul, röd) -------------------------------------------------------------------------
+# Färgen bygger på sådant som går att kontrollera, inte på vad modellen säger om sig själv: om AI-stödets olika
+# genomgångar var överens, om handlingen har känsliga uppgifter, om texten är maskinläst och om förslaget behövde
+# rättas. Modellens egna osäkerheter räknas också, men kan bara göra färgen sämre, aldrig bättre.
+SAKERHET_ORDNING = {"GRON": 0, "GUL": 1, "ROD": 2}
+SAKERHET_TEXT = {"GRON": "Grön", "GUL": "Gul", "ROD": "Röd"}
+SAKERHET_FORKLARING = {"GRON": "AI-stödet var säkert. En snabb kontroll räcker.",
+                       "GUL": "Kontrollera det som står nedan.",
+                       "ROD": "Granska noga. AI-stödet var osäkert, eller handlingen är känslig."}
+
+
+def ai_sakerhet(conn, handling_id, allman_status, sekretess_lagrum, larm, fran_agenten=None):
+    """Färgen och skälen för AI-stödets förslag. fran_agenten: {"niva", "skal": [...]} från agentens genomgångar."""
+    niva, skal = "GRON", []
+
+    def hoj(ny, text):
+        nonlocal niva
+        if SAKERHET_ORDNING[ny] > SAKERHET_ORDNING[niva]:
+            niva = ny
+        if text not in skal:
+            skal.append(text)
+
+    agent = fran_agenten if isinstance(fran_agenten, dict) else {}
+    for text in (agent.get("skal") or [])[:8]:
+        hoj(agent.get("niva") if agent.get("niva") in SAKERHET_ORDNING else "GUL", str(text)[:300])
+    if larm:
+        hoj("ROD", f"Larm ({larm}): granska noga och se till att rätt person får veta.")
+    if sekretess_lagrum:
+        hoj("GUL", f"Handlingen har en sekretessmarkering ({', '.join(sekretess_lagrum)}). Kontrollera markeringen och "
+                   "vad som döljs i diariet.")
+    if allman_status in ("EJ_ALLMAN", "RINGA_BETYDELSE"):
+        hoj("GUL", "AI-stödet föreslår att handlingen " + ("inte är allmän." if allman_status == "EJ_ALLMAN"
+                                                            else "är av ringa betydelse."))
+    h = conn.execute("SELECT datum_osaker FROM handling WHERE id = ?", (handling_id,)).fetchone()
+    if h and h[0]:
+        hoj("GUL", "Datumet då handlingen kom in är osäkert.")
+    text = "".join(r[0] or "" for r in conn.execute(
+        "SELECT extraherad_text FROM fil WHERE handling_id = ? AND roll IN ('ORIGINAL', 'BILAGA')", (handling_id,)))
+    ocr = conn.execute("SELECT 1 FROM fil WHERE handling_id = ? AND roll = 'OCR' AND COALESCE(extraherad_text, '') != ''",
+                       (handling_id,)).fetchone()
+    if not text.strip() and ocr:
+        hoj("GUL", "Texten är maskinläst ur en bild eller en skannad sida och kan innehålla fel.")
+    elif not text.strip():
+        hoj("ROD", "AI-stödet kunde inte läsa någon text i filen. Förslaget bygger bara på filnamn och avsändare.")
+    if not skal:
+        skal.append("AI-stödet var säkert: ingen känslig uppgift, och alla kontroller kom fram till samma sak.")
+    return niva, skal
+
+
+def ai_traffsakerhet(conn):
+    """Hur ofta AI-stödets förslag godkändes utan ändring, per färg. Underlag för att lita mer på de gröna.
+
+    En handling räknas som ändrad om en människa ändrade någon uppgift efter AI-stödets förslag och innan den godkändes.
+    Returnerar {färg: {"granskade", "utan_andring", "andel", "falt": {fält: antal}}}."""
+    ut = {n: {"granskade": 0, "utan_andring": 0, "andel": None, "falt": {}} for n in SAKERHET_ORDNING}
+    for h in conn.execute("SELECT id, ai_sakerhet FROM handling WHERE ai_sakerhet IS NOT NULL AND granskad_av IS NOT NULL "
+                          "AND gallrad_at IS NULL"):
+        ai = conn.execute("SELECT MAX(id) FROM audit_logg WHERE tabell = 'handling' AND rad_id = ? AND aktor_typ = 'AI' "
+                          "AND atgard = 'UPDATE' AND efter LIKE '%\"sakerhet\"%'", (str(h[0]),)).fetchone()[0]
+        if ai is None:
+            continue
+        andrade = set()
+        for r in conn.execute("SELECT efter FROM audit_logg WHERE tabell = 'handling' AND rad_id = ? "
+                              "AND aktor_typ = 'ANVANDARE' AND atgard = 'UPDATE' AND id > ? AND kanal LIKE 'granskning%'",
+                              (str(h[0]), ai)):
+            try:
+                andrade |= set(json.loads(r[0] or "{}"))
+            except ValueError:
+                pass
+        s = ut[h[1]]
+        s["granskade"] += 1
+        if not andrade:
+            s["utan_andring"] += 1
+        for f in andrade:
+            s["falt"][f] = s["falt"].get(f, 0) + 1
+    for s in ut.values():
+        if s["granskade"]:
+            s["andel"] = round(100 * s["utan_andring"] / s["granskade"])
+    return ut
 
 
 def arende_skapa(conn, rubrik, typ="ARENDE", process_kod=None,

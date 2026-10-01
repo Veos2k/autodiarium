@@ -31,6 +31,12 @@
 {% with lage = ai_lage, hid = handling.id, liten = False %}{% include "_ai_lage.html" %}{% endwith %}
 <p>{% if handling.andrad_av %}<span class="badge badge-varning">Sparad av {{ handling.andrad_av | join(" och ") }} – inte godkänd än</span>{% elif handling.process_kod %}<span class="badge badge-varning">AI:ns förslag – ingen människa har godkänt än</span>{% else %}<span class="badge badge-varning">Inte granskad än</span>{% endif %} {% if user.roll == "ADMIN" %}Kontrollera uppgifterna mot filen. Ändra direkt i fälten det som är fel och klicka <strong>Spara och godkänn</strong>.{% else %}Registratorn kontrollerar uppgifterna mot filen.{% endif %}</p>
 {% endif %}
+{% if handling.ai_sakerhet and not handling.gallrad_at %}
+<div class="sakerhet-ruta sakerhet-ruta-{{ handling.ai_sakerhet }}">
+<p><span class="sakerhet sakerhet-{{ handling.ai_sakerhet }}">{{ sakerhet_text[handling.ai_sakerhet] }}</span> <strong>AI-stödets säkerhet vid intaget.</strong> {{ sakerhet_forklaring[handling.ai_sakerhet] }}</p>
+<ul>{% for s in handling.ai_sakerhet_skal | fran_json %}<li>{{ s }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
 {% if user.roll == "ADMIN" and not handling.gallrad_at %}
 <form id="uppgifter" hx-post="/api/handlingar/{{ handling.id }}" hx-disabled-elt="button"{% if handling.granskad_av %} data-spara-vid-andring{% endif %}>
 {% if skapa_lista %}<input type="hidden" name="skapa" value="{{ skapa_lista }}">{% endif %}

@@ -150,7 +150,7 @@ def batch(conn, ids):
     ut = []
     for hid in ids:
         r = conn.execute("SELECT h.id, h.riktning, h.beskrivning, h.arende_id, a.arende_nr, f.ursprungsnamn, f.mime, f.storlek, "
-                         "h.process_kod, h.granskad_av, h.gallrad_at "
+                         "h.process_kod, h.granskad_av, h.gallrad_at, h.ai_sakerhet, h.ai_sakerhet_skal "
                          "FROM handling h LEFT JOIN arende a ON a.id = h.arende_id "
                          "LEFT JOIN fil f ON f.handling_id = h.id AND f.roll = 'ORIGINAL' WHERE h.id = ? "
                          "ORDER BY f.id LIMIT 1", (hid,)).fetchone()

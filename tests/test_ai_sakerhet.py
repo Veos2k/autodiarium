@@ -1,0 +1,84 @@
+"""Gate (senior): AI-stödets säkerhet för varje förslag – grön, gul eller röd – och träffsäkerheten per färg
+(önskemål från användaren 2026-09-30). Färgen bygger på kontrollerbara signaler; modellen kan bara göra den sämre."""
+import json
+import sqlite3
+
+import pytest
+from bs4 import BeautifulSoup
+
+from test_ui_flows import env, logga_in, rader  # noqa: F401
+
+
+@pytest.fixture
+def conn(tmp_path, monkeypatch):
+    monkeypatch.setenv("DIARIUM_DB", str(tmp_path / "d.db"))
+    from diarium.db import connect, init_db
+    c = connect(str(tmp_path / "d.db"))
+    init_db(c)
+    c.row_factory = sqlite3.Row
+    return c
+
+
+def _ny(c, text="Faktura för läroböcker, 2 400 kr."):
+    hid = c.execute("INSERT INTO handling (riktning, allman_status, kanal, inkom_at, beskrivning) "
+                    "VALUES ('INKOMMEN', 'ALLMAN', 'MEJL', '2027-02-01T10:00:00+01:00', '')").lastrowid
+    c.execute("INSERT INTO fil (handling_id, sha256, mime, storlek, ursprungsnamn, roll, extraherad_text, skapad_at) "
+              "VALUES (?, ?, 'text/plain', 10, 'a.txt', 'ORIGINAL', ?, '2027-02-01')", (hid, "0" * 64, text))
+    c.commit()
+    return hid
+
+
+def _klassa(c, hid, lagrum=(), larm=None, sakerhet=None):
+    from diarium.service import klassa
+    klassa(c, hid, "inkommen_handling", "ALLMAN", "3.5", "INKOMMEN", "2027-02-01T10:00", "Leverantör AB", "Skolan",
+           "Faktura – läromedel", list(lagrum), [], "skäl", aktor=("AI", "AI"), larm=larm, sakerhet=sakerhet)
+    return c.execute("SELECT ai_sakerhet, ai_sakerhet_skal FROM handling WHERE id = ?", (hid,)).fetchone()
+
+
+def test_farg_fran_kontrollerbara_signaler(conn):
+    r = _klassa(conn, _ny(conn))
+    assert r[0] == "GRON" and "säkert" in json.loads(r[1])[0]
+    r = _klassa(conn, _ny(conn, "Adam bröt handleden."), lagrum=["OSL 21:1"])
+    assert r[0] == "GUL" and any("sekretessmarkering" in s for s in json.loads(r[1]))
+    r = _klassa(conn, _ny(conn, "Elias blir knuffad."), lagrum=["OSL 23:2 st.2"], larm="krankning")
+    assert r[0] == "ROD"
+    r = _klassa(conn, _ny(conn, ""))
+    assert r[0] == "ROD" and any("kunde inte läsa" in s for s in json.loads(r[1]))
+
+
+def test_agentens_skal_kan_bara_gora_fargen_samre(conn):
+    r = _klassa(conn, _ny(conn), sakerhet={"niva": "ROD", "skal": ["Kontrollen bytte lagrum från OSL 23:1 till OSL 23:2."]})
+    assert r[0] == "ROD" and "Kontrollen bytte lagrum" in r[1]
+    r = _klassa(conn, _ny(conn, "Adam bröt handleden."), lagrum=["OSL 21:1"], sakerhet={"niva": "GRON", "skal": []})
+    assert r[0] == "GUL", "en markering ger minst gul, vad agenten än säger"
+
+
+def test_traffsakerhet_per_farg(conn):
+    from diarium.service import ai_traffsakerhet, granska, handling_andra
+    a, b = _ny(conn), _ny(conn)
+    _klassa(conn, a), _klassa(conn, b)
+    granska(conn, [a], "Rita")
+    handling_andra(conn, b, {"beskrivning": "Faktura – läromedel svenska"}, aktor=("ANVANDARE", "1"), godkann_av="Rita")
+    s = ai_traffsakerhet(conn)["GRON"]
+    assert s["granskade"] == 2 and s["utan_andring"] == 1 and s["andel"] == 50 and s["falt"] == {"beskrivning": 1}
+
+
+def test_listan_visar_farg_och_bara_grona_ar_forvalda(env):
+    client, db = env
+    c = sqlite3.connect(db)
+    hid = c.execute("SELECT MIN(id) FROM handling WHERE granskad_av IS NULL AND beskrivning != '' AND process_kod IS NOT NULL").fetchone()[0]
+    andra = c.execute("SELECT MAX(id) FROM handling WHERE granskad_av IS NULL AND beskrivning != '' AND process_kod IS NOT NULL").fetchone()[0]
+    with c:
+        c.execute("UPDATE handling SET ai_sakerhet = 'GRON', ai_sakerhet_skal = ? WHERE id = ?", (json.dumps(["Säkert."]), hid))
+        c.execute("UPDATE handling SET ai_sakerhet = 'ROD', ai_sakerhet_skal = ? WHERE id = ?", (json.dumps(["Larm."]), andra))
+    c.close()
+    logga_in(client, "ADMIN")
+    s = BeautifulSoup(client.get("/").text, "html.parser")
+    rad = s.select_one(f"#att-granska input[value='{hid}']").find_parent("tr")
+    assert rad.select_one(".sakerhet-GRON").get_text(strip=True) == "Grön"
+    assert rad.select_one("input").has_attr("checked")
+    rad2 = s.select_one(f"#att-granska input[value='{andra}']").find_parent("tr")
+    assert rad2.select_one(".sakerhet-ROD") and not rad2.select_one("input").has_attr("checked"), "röda väljs aldrig i förväg"
+    sida = BeautifulSoup(client.get(f"/handlingar/{andra}").text, "html.parser")
+    assert "Larm." in sida.select_one(".sakerhet-ruta").get_text()
+    assert "AI-stödets träffsäkerhet" in client.get("/installningar").text

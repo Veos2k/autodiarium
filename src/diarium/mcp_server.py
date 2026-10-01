@@ -277,8 +277,9 @@ def tool_handling_klassa(id: int, avsikt: str, allman_status: str,
                          avsandare: str, mottagare: str, beskrivning: str,
                          sekretess_lagrum: list | None = None,
                          sekretess_falt: list | None = None,
-                         motivering: str | None = None, larm: str | None = None) -> dict:
-    """Ordna en handling."""
+                         motivering: str | None = None, larm: str | None = None,
+                         sakerhet: dict | None = None) -> dict:
+    """Ordna en handling. sakerhet: {"niva": GRON/GUL/ROD, "skal": [...]}, vad AI-stödets genomgångar kom fram till."""
     _check_rate()
     conn = connect(_get_db_path())  # auth done in AuthMiddleware
     try:
@@ -290,7 +291,7 @@ def tool_handling_klassa(id: int, avsikt: str, allman_status: str,
         klassa(conn, id, avsikt, allman_status, process_kod, riktning, datum,
                avsandare, mottagare, beskrivning,
                sekretess_lagrum or [], sekretess_falt or [],
-               motivering, aktor=("AI", "AI"), larm=larm)
+               motivering, aktor=("AI", "AI"), larm=larm, sakerhet=sakerhet)
         return {"id": id}
     finally:
         conn.close()
@@ -606,8 +607,9 @@ def tool_klassa_kontrollera(id: int, avsikt: str, allman_status: str,
                             avsandare: str, mottagare: str, beskrivning: str,
                             sekretess_lagrum: list | None = None,
                             sekretess_falt: list | None = None,
-                            motivering: str | None = None, larm: str | None = None) -> dict:
-    """Torkörning av klassa - returnerar fel utan att skriva."""
+                            motivering: str | None = None, larm: str | None = None,
+                            sakerhet: dict | None = None) -> dict:
+    """Torkörning av klassa - returnerar fel utan att skriva. (sakerhet tas emot men påverkar inte kontrollen.)"""
     _check_rate()
     conn = connect(_get_db_path())  # auth done in AuthMiddleware
     try:

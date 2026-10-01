@@ -328,6 +328,9 @@ def _now():
     return datetime.now(ZoneInfo("Europe/Stockholm")).strftime("%Y-%m-%d")
 
 jinja_env.globals["now"] = _now
+from .service import SAKERHET_TEXT as _SAKERHET_TEXT, SAKERHET_FORKLARING as _SAKERHET_FORKLARING  # noqa: E402
+jinja_env.globals["sakerhet_text"] = _SAKERHET_TEXT
+jinja_env.globals["sakerhet_forklaring"] = _SAKERHET_FORKLARING
 
 
 def render_template(name, context):
@@ -593,6 +596,7 @@ def register_ui_routes(app):
                 return Response(html, media_type="text/html")
             ogranskade = conn.execute("""
                 SELECT h.id, h.inkom_at, h.upprattad_at, h.beskrivning, h.avsandare, h.sekretess_lagrum, h.process_kod,
+                       h.ai_sakerhet, h.ai_sakerhet_skal,
                        (SELECT f.ursprungsnamn FROM fil f WHERE f.handling_id = h.id ORDER BY f.id LIMIT 1) AS filnamn
                 FROM handling h
                 WHERE h.granskad_av IS NULL AND h.allman_status IS NOT 'EJ_ALLMAN' AND h.gallrad_at IS NULL
@@ -2017,6 +2021,8 @@ def register_ui_routes(app):
             lagwiki_forslag = conn.execute("SELECT COUNT(*) FROM wiki_forslag WHERE status = 'VANTAR'").fetchone()[0]
             _s = conn.execute("SELECT klar_at FROM lagkalla_koll WHERE status = 'KLAR' ORDER BY id DESC LIMIT 1").fetchone()
             lagwiki_senast = _s[0] if _s else None
+            from .service import ai_traffsakerhet
+            traffsakerhet = ai_traffsakerhet(conn)
         finally:
             conn.close()
         
@@ -2051,6 +2057,7 @@ def register_ui_routes(app):
             "huvudman_storlek": settings.get("huvudman_storlek", ""),
             "fyra_ogon": settings.get("fyra_ogon") == "1",
             "anvandare": anvandare, "deleg": deleg, "utkast": utkast, "med_ratt": med_ratt,
+            "traffsakerhet": traffsakerhet, "falt_namn": FALT_NAMN,
         })
         return Response(html, media_type="text/html")
 

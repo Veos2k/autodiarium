@@ -388,6 +388,11 @@ def _nya_kolumner(conn):
         conn.execute("ALTER TABLE anvandare ADD COLUMN tema TEXT")  # sparat tema eller NULL (standard)
     if anv_cols and "datumformat" not in anv_cols:
         conn.execute("ALTER TABLE anvandare ADD COLUMN datumformat TEXT")  # AUTO, ISO, EU_PUNKT, EU_SNED, US
+    # AI-stödets säkerhet för ett förslag: GRON, GUL eller ROD, med skälen (önskemål från användaren 2026-09-30)
+    hs_cols = [r[1] for r in conn.execute("PRAGMA table_info(handling)")]
+    if hs_cols and "ai_sakerhet" not in hs_cols:
+        conn.execute("ALTER TABLE handling ADD COLUMN ai_sakerhet TEXT")
+        conn.execute("ALTER TABLE handling ADD COLUMN ai_sakerhet_skal TEXT")
     if anv_cols and "notiser_lasta_at" not in anv_cols:
         # När personen senast klickade Markera som lästa: rollens notiser före dess visas inte (2026-09-30)
         conn.execute("ALTER TABLE anvandare ADD COLUMN notiser_lasta_at TEXT")

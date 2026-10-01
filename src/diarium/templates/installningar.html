@@ -197,6 +197,27 @@
 </section>
 </details>
 
+<details class="installning" id="ai-traffsakerhet">
+<summary><h2>AI-stödets träffsäkerhet</h2></summary>
+<section>
+<p>Varje förslag från AI-stödet får en färg: grön, gul eller röd. Här ser du hur ofta förslagen godkändes utan att någon
+ändrade något, för varje färg. Godkänns nästan alla gröna förslag utan ändring under en längre tid, kan ni granska de
+gröna snabbare. Gula och röda ska alltid granskas noga.</p>
+<table>
+<thead><tr><th scope="col">Färg</th><th scope="col">Granskade</th><th scope="col">Godkända utan ändring</th><th scope="col">Oftast ändrat</th></tr></thead>
+<tbody>
+{% for niva in ("GRON", "GUL", "ROD") %}{% set s = traffsakerhet[niva] %}
+<tr><td><span class="sakerhet sakerhet-{{ niva }}">{{ sakerhet_text[niva] }}</span></td>
+    <td>{{ s.granskade }}</td>
+    <td>{% if s.andel is not none %}{{ s.utan_andring }} ({{ s.andel }} %){% else %}–{% endif %}</td>
+    <td>{% for f, n in s.falt | dictsort(by="value", reverse=true) %}{% if loop.index <= 3 %}{{ falt_namn.get(f, f) }} ({{ n }}){% if not loop.last and loop.index < 3 %}, {% endif %}{% endif %}{% else %}–{% endfor %}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+<p><small>Siffrorna gäller handlingar som har granskats och godkänts. En handling räknas som ändrad om någon ändrade en uppgift efter AI-stödets förslag och innan den godkändes.</small></p>
+</section>
+</details>
+
 <details class="installning">
 <summary><h2>Lagwikin</h2><span class="del-status">{% if lagwiki_forslag %}<span class="badge badge-varning">{{ lagwiki_forslag }} {{ "sida" if lagwiki_forslag == 1 else "sidor" }} att uppdatera</span>{% elif lagwiki_senast %}<span class="badge badge-ok">Kontrollerad {{ (lagwiki_senast | datum).split(" ")[0] }}</span>{% else %}<span class="badge">Inte kontrollerad än</span>{% endif %}</span></summary>
 <section id="lagwiki">
