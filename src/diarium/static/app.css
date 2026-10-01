@@ -897,17 +897,19 @@ pre.skillnad .till { display: block; background: color-mix(in srgb, var(--ok) 14
 article.wiki-forslag { border-top: 1px solid var(--border); padding-top: 1rem; margin-top: 1rem; }
 
 
-/* AI-stödets säkerhet för ett förslag (2026-09-30): färg och namn tillsammans, aldrig bara färgen (WCAG 1.4.1) */
-.sakerhet { display: inline-flex; align-items: center; gap: .35em; font-size: .85em; font-weight: 600; white-space: nowrap; }
-.sakerhet::before { content: ""; width: .8em; height: .8em; border-radius: 50%; flex: none;
-                    border: 1px solid color-mix(in srgb, currentColor 40%, transparent); }
-.sakerhet-GRON::before { background: var(--ok); }
-.sakerhet-GUL::before { background: var(--warn); }
-.sakerhet-ROD::before { background: var(--danger); }
-.sakerhet-ruta { border-left: 4px solid; border-radius: calc(var(--radie) * .5); padding: .6rem .9rem; margin: .6rem 0 1rem;
+/* AI-stödets säkerhet för ett förslag (2026-09-30): färg och namn tillsammans, aldrig bara färgen (WCAG 1.4.1).
+   Klara signalfärger som syns lika tydligt i ljusa och mörka teman (användaren: de mörka färgerna gick inte att skilja åt).
+   Texten står på en ljus platta, så den har god kontrast oavsett tema. */
+.sakerhet { display: inline-flex; align-items: center; gap: .4em; font-size: .85em; font-weight: 700; white-space: nowrap;
+            padding: .15em .6em .15em .3em; border-radius: 999px; color: #111827; border: 1px solid rgba(0,0,0,.18); }
+.sakerhet::before { content: ""; width: 1em; height: 1em; border-radius: 50%; flex: none; box-shadow: 0 0 0 2px rgba(0,0,0,.25) inset; }
+.sakerhet-GRON { background: #dcfce7; } .sakerhet-GRON::before { background: #16c35a; }
+.sakerhet-GUL { background: #fef3c7; }  .sakerhet-GUL::before { background: #ffd000; }
+.sakerhet-ROD { background: #fee2e2; }  .sakerhet-ROD::before { background: #ef2b2b; }
+.sakerhet-ruta { border-left: 8px solid; border-radius: calc(var(--radie) * .5); padding: .6rem .9rem; margin: .6rem 0 1rem;
                  background: var(--surface-2); }
 .sakerhet-ruta p { margin: 0 0 .3rem; }
 .sakerhet-ruta ul { margin: 0; padding-left: 1.2rem; }
-.sakerhet-ruta-GRON { border-left-color: var(--ok); }
-.sakerhet-ruta-GUL { border-left-color: var(--warn); }
-.sakerhet-ruta-ROD { border-left-color: var(--danger); }
+.sakerhet-ruta-GRON { border-left-color: #16c35a; }
+.sakerhet-ruta-GUL { border-left-color: #ffd000; }
+.sakerhet-ruta-ROD { border-left-color: #ef2b2b; }
