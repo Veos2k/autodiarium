@@ -43,8 +43,11 @@
     </details>
 
     {% for h in b.handlingar %}
-    <article class="handling">
-        <h3><a href="/handlingar/{{ h.id }}">{{ h.beskrivning }}</a></h3>
+    <details class="handling" id="h{{ b.id }}-{{ h.id }}"{% if loop.first and loop.last %} open{% endif %}>
+        <summary>
+            <h3>Handling {{ h.id }} – <a href="/handlingar/{{ h.id }}">{{ h.beskrivning }}</a></h3>
+            <span class="handling-meta">{{ h.provning }}{% if h.rutor %} · {{ h.rutor | length }} masknings{{ "ruta" if h.rutor | length == 1 else "rutor" }}{% endif %}</span>
+        </summary>
         <div class="ai-utkast">
             <span class="ai-utkast-label">AI-utkast – du beslutar</span>
             <p><strong>{{ h.provning }}</strong>{% if h.lagrum %} – {% set lank = h.lagrum | lagrum_lank %}{% if lank %}<a href="{{ lank }}" target="_blank" rel="noopener" title="Läs om {{ h.lagrum }} i lagwikin">{{ h.lagrum }}</a>{% else %}{{ h.lagrum }}{% endif %}{% set info = h.lagrum | lagrum_info %}{% if info %}<br><small class="lagrum-kort">Skyddar: {{ info.skyddar }}</small>{% endif %}{% endif %}</p>
@@ -105,7 +108,7 @@
             {{ lagrumsguide(lagrum_lista, "Jämför alla lagrum: vilket ska jag välja?") }}
         </div>
         {% endif %}
-    </article>
+    </details>
     {% endfor %}
 
     {% set bara_utlamnande = not user.kan_besluta %}

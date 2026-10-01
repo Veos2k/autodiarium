@@ -951,3 +951,37 @@ details.begaran > summary:hover {
 .begaran-lank {
     margin-top: .5rem;
 }
+details.handling {
+    border-top: 1px solid var(--border);
+    padding: .5rem 0;
+}
+details.handling > summary {
+    cursor: pointer;
+    list-style: none;
+}
+details.handling > summary h3 {
+    display: inline;
+    margin: 0;
+    font-size: 1rem;
+}
+details.handling > summary h3 a {
+    color: var(--text);
+}
+details.handling > summary h3 a:hover {
+    color: var(--primary);
+}
+.handling-meta {
+    font-size: .85rem;
+    color: var(--muted);
+}
+details.handling[open] > summary {
+    margin-bottom: .75rem;
+}
+
+/* Begäran- och handlingsraderna på Beslut (samma :not-kedja som den allmänna regeln, så att de här vinner): en textrad, så att pilen, rubriken och den lilla texten står på samma linje. */
+details.begaran:not(.chatt):not(.installning) > summary, details.handling:not(.chatt):not(.installning) > summary { display: block; width: auto;
+  padding-left: 1.25rem; text-indent: -1.25rem; }
+details.begaran:not(.chatt):not(.installning) > summary::before, details.handling:not(.chatt):not(.installning) > summary::before { display: inline-block; vertical-align: .2em;
+  margin-right: .6rem; }
+details.begaran:not(.chatt):not(.installning) > summary .begaran-meta { display: inline; margin: 0 0 0 .5rem; }
+details.handling:not(.chatt):not(.installning) > summary .handling-meta { margin-left: .5rem; }

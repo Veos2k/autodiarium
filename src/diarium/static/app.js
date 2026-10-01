@@ -986,3 +986,31 @@ document.addEventListener('submit', e => {
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", aterstall); else aterstall();
     document.addEventListener("htmx:afterSettle", aterstall);
 })();
+
+// Beslutssidan: var och en av handlingarna kan öppnas och stängas var för sig.
+// Vilka som är öppna sparas i sessionStorage så att de är öppna igen efter laddning.
+(function () {
+    var NYCKEL = "beslut-handlingar-oppna";
+    function alla() { return Array.from(document.querySelectorAll("details.handling")); }
+    function ladda() {
+        try { return JSON.parse(sessionStorage.getItem(NYCKEL)) || []; } catch (e) { return []; }
+    }
+    function spara() {
+        var oppna = [];
+        alla().forEach(function (h) { if (h.open) oppna.push(h.id); });
+        sessionStorage.setItem(NYCKEL, JSON.stringify(oppna));
+    }
+    document.addEventListener("toggle", function (e) {
+        if (e.target.tagName === "DETAILS" && e.target.classList.contains("handling")) spara();
+    }, true);
+    function aterstall() {
+        var oppna = ladda();
+        if (!oppna.length) return;
+        oppna.forEach(function (id) {
+            var h = document.getElementById(id);
+            if (h) h.open = true;
+        });
+    }
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", aterstall); else aterstall();
+    document.addEventListener("htmx:afterSettle", aterstall);
+})();
