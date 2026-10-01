@@ -1,4 +1,4 @@
-"""Gate (senior): klassningens spelbok når modellen, och larm kräver lagrum. Rör inte filen."""
+"""Gate (senior): klassningens handbok når modellen, och larm kräver lagrum. Rör inte filen."""
 import pytest
 
 from diarium import service as s
@@ -19,7 +19,7 @@ def conn(tmp_path):
     return c
 
 
-def test_systemprompten_innehaller_klassningens_spelbok():
+def test_systemprompten_innehaller_klassningens_handbok():
     from diarium.agent import bygg_systemprompt
     p = bygg_systemprompt(handbok_text="H", sekretess_text="{}", ihp_text="{}", tagg_text="- anmalan: Anmälan (dokumenttyp)")
     kl = ladda_uppdrag()["klassning"]

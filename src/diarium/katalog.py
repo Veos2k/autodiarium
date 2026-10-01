@@ -12,7 +12,7 @@ CONTENT_DIR = os.path.join(os.path.dirname(__file__), "content")
 
 MANUAL_VERSION = "v2.1.0"
 
-# Manualens 9 punkter (manual://handbok). Kort: detaljerna står i spelböckerna (content/uppdrag).
+# Manualens 9 punkter (manual://handbok). Kort: detaljerna står i handböckerna (content/uppdrag).
 MANUAL_TEXT = f"""# Diarium AI-manual {MANUAL_VERSION}
 
 ## 1. Roll och gränser
@@ -32,7 +32,7 @@ hälsa eller händelsedetaljer: beskrivningen syns för allmänheten. Rätt: "An
 Fel: "Anna anmäler att Elias mobbas".
 
 ## 4. Sekretess
-Följ spelboken Sekretessmarkering: tabellen uppgift → lagrum, listan med det som inte är sekretess, och reglerna för
+Följ handboken Sekretessmarkering: tabellen uppgift → lagrum, listan med det som inte är sekretess, och reglerna för
 vad som döljs i diariet. Markera hellre en gång för mycket än en gång för lite. Dölj ett fält bara med ett lagrum.
 
 ## 5. Ärenden

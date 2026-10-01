@@ -11,7 +11,7 @@ from mcp.client.streamable_http import streamablehttp_client
 from mcp import ClientSession
 
 def bygg_systemprompt(handbok_text, sekretess_text, ihp_text, tagg_text):
-    """Bygg systemprompt med spelboken för klassning."""
+    """Bygg systemprompt med handboken för klassning."""
     from .katalog import ladda_uppdrag
     uppdrag = ladda_uppdrag()
     klassning = uppdrag["klassning"]
@@ -21,10 +21,10 @@ def bygg_systemprompt(handbok_text, sekretess_text, ihp_text, tagg_text):
 
 Du är en AI-agent som klassar inkommande handlingar i ett svenskt diarium.
 
-## Klassning (spelbok)
+## Klassning (handbok)
 {klassning}
 
-## Sekretessmarkering (spelbok)
+## Sekretessmarkering (handbok)
 {sekretess}
 
 ## Manual (handbok)
