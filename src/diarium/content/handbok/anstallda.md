@@ -46,7 +46,7 @@ AI-stödet läser inkomna handlingar och föreslår beskrivning, klassning, tagg
 - Radera eller ändra inte mejl eller dokument som är allmänna handlingar.
 - Flytta inte arbetet till privata kanaler för att undvika offentlighet.
 - Lämna inte ut handlingar eller uppgifter på egen hand.
-- Skriv inte namn, hälsouppgifter eller detaljer om en händelse i ämnesraden. Ämnesraden kan hamna i det offentliga diariet.
+- Skriv inte namn, hälsouppgifter eller detaljer om en händelse i ämnesraden. Ämnesraden syns för alla som ser mejlet, också när innehållet maskas.
 - Klistra inte in personuppgifter i andra AI-tjänster än den som finns i diariet.
 
 ## Frågor
