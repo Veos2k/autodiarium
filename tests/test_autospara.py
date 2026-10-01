@@ -91,6 +91,12 @@ def test_uppgifter_och_fyra_ogon_sparas_med_kvitto(env):
     assert r.status_code == 200 and "Sparat" in r.text, r.text
     assert "HX-Refresh" not in r.headers and "HX-Redirect" not in r.headers
     assert rader(db, "SELECT varde FROM installning WHERE nyckel = 'avgift_fri_sidor'") == "9"
+    # Dataskyddsombudets e-post kontrolleras, och felet visas vid fältet (2026-10-01).
+    for fel in ("dso skolan.example", "dso@skolan", "a b@skolan.example"):
+        r = _post(client, "/api/installningar/uppgifter", {"huvudman_dso_epost": fel})
+        assert r.status_code == 400 and r.headers.get("X-Fel-Falt") == "huvudman_dso_epost", fel
+    r = _post(client, "/api/installningar/uppgifter", {"huvudman_dso": "Dana Ombud", "huvudman_dso_epost": "dso@skolan.example"})
+    assert r.status_code == 200 and rader(db, "SELECT varde FROM installning WHERE nyckel = 'huvudman_dso_epost'") == "dso@skolan.example"
     r = _post(client, "/api/installningar/fyra-ogon", {"pa": "1"})
     assert r.status_code == 200 and "Sparat" in r.text
     assert rader(db, "SELECT varde FROM installning WHERE nyckel = 'fyra_ogon'") == "1"

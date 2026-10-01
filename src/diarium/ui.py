@@ -70,7 +70,8 @@ UPPGIFTER = [
     ("huvudman_oppettider", "oppettider", "Öppettider (till exempel 9–16)"),
     ("huvudman_epost", "kontakt_epost", "E-post till registrator"),
     ("huvudman_telefon", "kontakt_telefon", "Telefon"),
-    ("huvudman_dso", "kontaktperson_dso", "Dataskyddsombud (namn och kontakt)"),
+    ("huvudman_dso", "dso_namn", "Dataskyddsombud, namn"),
+    ("huvudman_dso_epost", "dso_epost", "Dataskyddsombud, e-post"),
     ("huvudman_kommuner", "kommuner", "Kommuner där verksamheten finns"),
     ("huvudman_enheter", "enheter", "Förskole- och skolenheter"),
     ("huvudman_utbyten", "ovriga_utbyten", "Andra regelbundna utbyten av uppgifter"),
@@ -211,6 +212,84 @@ def demo_kod(conn, user):
     return next((k for k in DEMO_KODER if rad and rad[0] == hashlib.sha256(k.encode()).hexdigest()), None)
 
 
+def sokta_system_text(b, extra=None):
+    """Bygg en kort text på svenska som säger var diariet har sökt: alltid i diariet,
+    med sökord om de finns, i de system som är intygade, och i kontrollnoteringar."""
+    delar = ["diariet"]
+
+    # Sökord: från AI och användare, deduplicerat, AI först
+    sokord = []
+    for kol in ("ai_sokord", "sokord"):
+        raw = b[kol] if kol in b.keys() else None
+        if raw:
+            try:
+                lista = json.loads(raw)
+                if isinstance(lista, list):
+                    sokord.extend(str(w) for w in lista if w)
+            except (json.JSONDecodeError, TypeError):
+                pass
+    # Deduplicera, behåll första stavningsvarianten
+    sedda = set()
+    unika_sokord = []
+    for w in sokord:
+        nyckel = w.lower()
+        if nyckel in sedda:
+            continue
+        sedda.add(nyckel)
+        unika_sokord.append(w)
+    if unika_sokord:
+        delar[0] = "diariet (sökord: " + ", ".join(unika_sokord[:10]) + ")"
+
+    # Sökplatser från sökintyg
+    raw_platser = b["sokning_platser"] if "sokning_platser" in b.keys() else None
+    if raw_platser:
+        try:
+            platser = json.loads(raw_platser)
+            if isinstance(platser, list):
+                for p in platser:
+                    if not p or p == "Intygat vid beslutet":
+                        continue
+                    p_lower = p.lower()
+                    if p_lower in ("e-post", "lärplattform", "papper"):
+                        p = p_lower
+                    elif p_lower in ("epost", "larplattform"):
+                        p = {"epost": "e-post", "larplattform": "lärplattform"}.get(p_lower, p)
+                    delar.append(p)
+        except (json.JSONDecodeError, TypeError):
+            pass
+
+    # Kontrollnotering
+    kontroll = b["kontroll_notering"] if "kontroll_notering" in b.keys() else None
+    if kontroll:
+        for linje in str(kontroll).splitlines():
+            linje = linje.strip()
+            if linje:
+                delar.append(linje)
+
+    # Extra text
+    if extra:
+        for linje in str(extra).splitlines():
+            linje = linje.strip()
+            if linje:
+                delar.append(linje)
+
+    # Deduplicera hela listan
+    sedda = set()
+    unika = []
+    for d in delar:
+        nyckel = d.lower()
+        if nyckel in sedda:
+            continue
+        sedda.add(nyckel)
+        unika.append(d)
+
+    if not unika:
+        return ""
+    if len(unika) == 1:
+        return unika[0]
+    return ", ".join(unika[:-1]) + " och " + unika[-1]
+
+
 def svarsmall(conn, mall_id, arende_nr, b, extra=None):
     """En svarsmall ifylld med det diariet vet. Det som saknas står inom hakparentes, så att personen fyller i det."""
     from .katalog import ladda_mallar
@@ -219,12 +298,25 @@ def svarsmall(conn, mall_id, arende_nr, b, extra=None):
     varden = {
         "{{diarienummer}}": arende_nr or "[diarienummer]",
         "{{sokande_eller_anonym}}": (b.get("sokande") or "").strip(),
-        "{{sokta_system}}": (b.get("kontroll_notering") or "").strip().replace("\n", ", ") or "[skriv var ni har sökt]",
+        "{{sokta_system}}": sokta_system_text(b),
         "{{kontaktperson}}": kontaktperson(conn),
     }
     s = {r["nyckel"]: r["varde"] for r in conn.execute("SELECT nyckel, varde FROM installning")}
     for nyckel, plats, etikett in UPPGIFTER:
         varden["{{" + plats + "}}"] = s.get(nyckel) or f"[{etikett.lower()}]"
+
+    # kontaktperson_dso: sammanställ namn och e-post
+    dso_namn = s.get("huvudman_dso")
+    dso_epost = s.get("huvudman_dso_epost")
+    if dso_namn and "@" in dso_namn and not dso_epost:
+        # Gammal data: namnfältet innehåller e-post
+        varden["{{kontaktperson_dso}}"] = dso_namn
+    elif dso_namn and dso_epost:
+        varden["{{kontaktperson_dso}}"] = f"{dso_namn}, {dso_epost}"
+    elif dso_namn or dso_epost:
+        varden["{{kontaktperson_dso}}"] = dso_namn or dso_epost
+    else:
+        varden["{{kontaktperson_dso}}"] = "[dataskyddsombud, namn och e-post]"
     varden["{{plats}}"] = varden["{{besoksadress}}"]
     varden["{{tider}}"] = varden["{{oppettider}}"]
     varden.update(extra or {})

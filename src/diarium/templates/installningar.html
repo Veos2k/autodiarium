@@ -46,7 +46,7 @@
         {% if u.nyckel in ("huvudman_enheter", "huvudman_utbyten") %}
         <textarea id="{{ u.nyckel }}" name="{{ u.nyckel }}" rows="2">{{ u.varde }}</textarea>
         {% else %}
-        <input type="text" id="{{ u.nyckel }}" name="{{ u.nyckel }}" value="{{ u.varde }}">
+        <input type="{% if u.nyckel == "huvudman_dso_epost" %}email{% else %}text{% endif %}" id="{{ u.nyckel }}" name="{{ u.nyckel }}" value="{{ u.varde }}">
         {% endif %}
     </div>
     {% endfor %}

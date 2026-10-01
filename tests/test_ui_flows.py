@@ -56,7 +56,8 @@ def falt(el):
             # Fält med förslagslista: användaren väljer ett alternativ i listan.
             data.append((n, el.find("datalist", id=i["list"]).find("option").get("value", "")))
         else:
-            prov = "2" if i.get("inputmode") in ("numeric", "decimal") else "Test av flöde"
+            prov = ("2" if i.get("inputmode") in ("numeric", "decimal")
+                    else "test@example.se" if i.get("type") == "email" else "Test av flöde")
             data.append((n, i.get("value") or i.text or prov))
     return data
 

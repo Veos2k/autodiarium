@@ -334,6 +334,16 @@ async def installningar_uppgifter_post(request: Request):
                     continue
                 if key == "swish_nummer" and not re.fullmatch(r"[0-9 \-]{0,20}", str(body[key]).strip()):
                     raise HTTPException(400, "Swishnumret får bara ha siffror, till exempel 123 456 78 90.")
+                if key == "huvudman_dso_epost":
+                    val = str(body[key]).strip()
+                    if val:
+                        if " " in val or val.count("@") != 1:
+                            raise HTTPException(400, "E-postadressen ser inte rätt ut.",
+                                                headers={"X-Fel-Falt": "huvudman_dso_epost"})
+                        domän = val.split("@")[1]
+                        if "." not in domän:
+                            raise HTTPException(400, "E-postadressen ser inte rätt ut.",
+                                                headers={"X-Fel-Falt": "huvudman_dso_epost"})
                 val = str(body[key]).strip().replace(",", ".") if key.startswith("avgift") else str(body[key]).strip()
                 if key.startswith("avgift") and val:
                     try:

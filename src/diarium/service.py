@@ -2413,7 +2413,8 @@ def begaran_inga_handlingar(conn, store, begaran_id, user, sokta="", beslut=Fals
                 raise ValueError("En begäran enligt GDPR får inget beslut om avslag enligt tryckfrihetsförordningen.")
             if not user.get("kan_besluta"):
                 raise PermissionError("Bara den som har delegation får besluta om avslag.")
-            text = (sokta or beg["kontroll_notering"] or "[fyll i var ni har sökt]").strip().rstrip(".")
+            from .ui import sokta_system_text
+            text = sokta_system_text(beg, sokta)
             beslut_fatta(conn, store, begaran_id, "AVSLAG", [], [], [], "Handlingen finns inte hos oss.", user,
                          body={"checklista": {"andra_system": True, "lagrum_varje_ruta": True, "resten_lamnas_ut": True}},
                          mall_id="beslut_avslag_finns_ej", extra={"{{sokta_system}}": text})

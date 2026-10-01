@@ -1,0 +1,35 @@
+"""Gate (senior): svarsmallen säger var vi har sökt, och dataskyddsombudets namn och e-post (användaren 2026-10-01)."""
+import json
+import sqlite3
+
+
+def test_sokta_system_samlar_diariet_sokord_intyg_och_notering():
+    from diarium.ui import sokta_system_text
+    b = {"ai_sokord": json.dumps(["Mikael Andersson", "vikarie"]), "sokord": json.dumps(["Vikarie", "f-9"]),
+         "sokning_platser": json.dumps(["E-post", "Papper", "Unikum", "Intygat vid beslutet"]),
+         "kontroll_notering": "Frågade rektorn\n"}
+    assert sokta_system_text(b, "Arkivskåpet") == ("diariet (sökord: Mikael Andersson, vikarie, f-9), e-post, papper, "
+                                                  "Unikum, Frågade rektorn och Arkivskåpet")
+    assert sokta_system_text({}) == "diariet"
+    assert sokta_system_text({"sokord": "inte json", "sokning_platser": None}) == "diariet"
+
+
+def test_svarsmall_fyller_i_sokt_och_dso(tmp_path, monkeypatch):
+    monkeypatch.setenv("DIARIUM_DB", str(tmp_path / "d.db"))
+    from diarium.db import connect, init_db
+    from diarium.ui import svarsmall
+    c = connect(str(tmp_path / "d.db"))
+    init_db(c)
+    c.row_factory = sqlite3.Row
+    b = {"sokande": "Anna", "ai_sokord": json.dumps(["Anna Lindström"]), "sokning_platser": json.dumps(["Lärplattform"])}
+    text = svarsmall(c, "gdpr_inga_uppgifter", "2026-0009", b)
+    assert "diariet (sökord: Anna Lindström) och lärplattform" in text and "[skriv var" not in text
+    assert "[dataskyddsombud, namn och e-post]" in text
+    with c:
+        c.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('huvudman_dso', 'Dana Ombud')")
+        c.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('huvudman_dso_epost', 'dso@skolan.example')")
+    assert "Kontakta vårt dataskyddsombud: Dana Ombud, dso@skolan.example." in svarsmall(c, "gdpr_kvittens", "2026-0009", b)
+    with c:
+        c.execute("UPDATE installning SET varde = 'Ombudet, gammal@skolan.example' WHERE nyckel = 'huvudman_dso'")
+        c.execute("DELETE FROM installning WHERE nyckel = 'huvudman_dso_epost'")
+    assert "dataskyddsombud: Ombudet, gammal@skolan.example." in svarsmall(c, "gdpr_kvittens", "2026-0009", b), "gamla uppgifter fungerar"
