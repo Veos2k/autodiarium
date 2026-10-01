@@ -1,4 +1,5 @@
 import os
+import os
 
 os.environ["DIARIUM_SCHEMA"] = "0"  # schemat i webbservern startar aldrig i testerna
 os.environ["DIARIUM_JOBB_SYNKRONT"] = "1"  # jobb som startas från webbsidan körs klart innan svaret (bara i testerna)
@@ -43,3 +44,13 @@ def _ingen_riktig_lagtext(monkeypatch):
     monkeypatch.setattr(lagkallor, "LLM", lambda s, p: {"text": p.split("Sidan:\n", 1)[1].split("\n\nÄndrade paragrafer", 1)[0],
                                                          "sammanfattning": "Inget ändrat."})
     yield
+
+
+@pytest.fixture(autouse=True)
+def _ingen_libreoffice_i_testerna(monkeypatch):
+    """PDF-kopian av ett kontorsdokument görs med LibreOffice i drift. I testerna skrivs texten ut i stället (snabbt).
+    test_pdfkopia_libreoffice prövar LibreOffice på riktigt."""
+    from diarium import pdfkopia
+    if not hasattr(pdfkopia, "_kontor_riktig"):
+        pdfkopia._kontor_riktig = pdfkopia._kontor_till_pdf
+    monkeypatch.setattr(pdfkopia, "_kontor_till_pdf", lambda data, namn: None)

@@ -570,8 +570,9 @@ def handling_text(conn, handling_id):
     så den läses då ur filen i lagret."""
     import os
     delar = []
-    for f in conn.execute("SELECT sha256, mime, ursprungsnamn, extraherad_text FROM fil WHERE handling_id = ? ORDER BY id",
-                          (handling_id,)):
+    # PDF-kopian har samma text som originalet: den räknas inte två gånger.
+    for f in conn.execute("SELECT sha256, mime, ursprungsnamn, extraherad_text FROM fil WHERE handling_id = ? "
+                          "AND COALESCE(roll, '') != 'PDF' ORDER BY id", (handling_id,)):
         text = f[3] or ""
         if not text and f[0]:
             try:
@@ -720,6 +721,12 @@ def ingest(conn, store, data, ursprungsnamn="handling.eml", mime="application/em
             "INSERT INTO fts_handling(rowid, beskrivning, extraherad_text) VALUES (?, ?, ?)",
             (handling_id, "", body_text)
         )
+    # PDF-kopia av det som inte är PDF, så att handlingen kan maskas om den begärs ut. Originalet ändras aldrig.
+    try:
+        from .pdfkopia import pdf_kopior_for_handling
+        pdf_kopior_for_handling(conn, store, handling_id)
+    except Exception:
+        pass
     return handling_id
 
 

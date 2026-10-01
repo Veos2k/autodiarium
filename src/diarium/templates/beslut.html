@@ -47,6 +47,7 @@
             {% if h.motivering %}<p>{{ h.motivering }}</p>{% endif %}
         </div>
         {% if h.sidor %}
+        {% if h.pdf_kopia %}<p><small>Originalet är inte en PDF. Du ser och maskar en PDF-kopia av det. Originalet sparas oförändrat i diariet, och personen får den maskade kopian.</small></p>{% endif %}
         <details class="sidvisning"{% if h.rutor %} open{% endif %}>
             <summary>{% if h.rutor %}Föreslagen maskning ({{ h.rutor | length }} {{ "ruta" if h.rutor | length == 1 else "rutor" }}){% else %}Visa handlingen ({{ h.sidor | length }} {{ "sida" if h.sidor | length == 1 else "sidor" }}){% endif %}</summary>
         <div class="sidor">
@@ -62,7 +63,7 @@
         </div>
         </details>
         {% elif h.fil_id %}
-        <p><a href="/filer/{{ h.fil_id }}">Öppna filen</a>. Egna maskningsrutor går bara att lägga i PDF-filer.</p>
+        <p><a href="/filer/{{ h.fil_id }}">Öppna filen</a>. Filen går inte att göra om till PDF, så den kan inte maskas här. Lämna ut den hel, eller avslå.</p>
         {% endif %}
         {% if h.sidor %}
         <div class="maskning-verktyg">

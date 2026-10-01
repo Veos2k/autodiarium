@@ -88,6 +88,14 @@ def beslut_data(conn, store, user=None):
             h["provning"] = PROVNING.get(h["status"], h["status"])
             fil = conn.execute("SELECT id, sha256, mime FROM fil WHERE handling_id = ? AND roll = 'ORIGINAL' "
                                "ORDER BY id LIMIT 1", (h["id"],)).fetchone()
+            h["original_id"] = fil["id"] if fil else None
+            if fil and fil["mime"] != "application/pdf":
+                # Maskning görs i en PDF-kopia. Originalet ändras aldrig (se pdfkopia.py).
+                from .pdfkopia import pdf_kopia
+                kid = pdf_kopia(conn, store, fil["id"])
+                if kid:
+                    fil = conn.execute("SELECT id, sha256, mime FROM fil WHERE id = ?", (kid,)).fetchone()
+                    h["pdf_kopia"] = True
             h["fil_id"] = fil["id"] if fil else None
             rutor = [dict(r) for r in conn.execute(
                 "SELECT id, sida, x0, y0, x1, y1, lagrum, kalla, skapad_av FROM maskning WHERE fil_id = ? AND status = 'FORSLAG' "

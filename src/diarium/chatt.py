@@ -923,8 +923,10 @@ def handling_text(conn, hid):
 
     # Filer
     filer = []
-    for f in conn.execute("SELECT ursprungsnamn AS namn, mime AS typ, storlek FROM fil WHERE handling_id = ?", (hid,)):
-        filer.append({"namn": f["namn"], "typ": f["typ"], "storlek": f["storlek"]})
+    for f in conn.execute("SELECT ursprungsnamn AS namn, mime AS typ, storlek, roll FROM fil WHERE handling_id = ? "
+                          "AND roll IN ('ORIGINAL', 'BILAGA', 'PDF') ORDER BY id", (hid,)):
+        filer.append({"namn": f["namn"], "typ": f["typ"], "storlek": f["storlek"],
+                      **({"pdf_kopia": True} if f["roll"] == "PDF" else {})})
     d["filer"] = filer
 
     # Text ur filen (max 20000 tecken)

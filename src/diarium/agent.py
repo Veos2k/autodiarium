@@ -552,7 +552,7 @@ Utgå från handlingens sekretessmarkering när den finns. Välj det lagrum som 
                     h = await call_tool("handling_hamta", {"id": hid})
                     filer = h.get("filer", [])
                     for f in filer:
-                        if f.get("mime") == "application/pdf" and f.get("extraherad_text"):
+                        if f.get("mime") == "application/pdf" and f.get("extraherad_text") and f.get("roll") in ("ORIGINAL", "BILAGA", "PDF"):
                             doc_text = f["extraherad_text"][:8000]
                             
                             rutor_schema = {

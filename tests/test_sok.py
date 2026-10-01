@@ -148,7 +148,7 @@ def test_quoted_printable_avkodas_i_visning_och_sokning(env, tmp_path):
     assert hid in ids
     ids, _ = traffar(client, "/sok?q=informerad först")
     assert hid in ids
-    fid = rader(db, f"SELECT id FROM fil WHERE handling_id = {hid}")
+    fid = rader(db, f"SELECT id FROM fil WHERE handling_id = {hid} AND roll = 'ORIGINAL'")
     t = BeautifulSoup(client.get(f"/filer/{fid}").text, "html.parser")
     assert "klämde" in t.select_one(".epost-text").get_text() and "informerad först" in t.get_text()
     assert "Fråga" in t.get_text() and "=C3" not in t.get_text()
@@ -194,6 +194,6 @@ def test_mejl_med_bara_html_blir_lasbart_och_sokbart(env):
     conn.close()
     ids, _ = traffar(client, "/sok?q=läxhjälp")
     assert hid in ids
-    fid = rader(db, f"SELECT id FROM fil WHERE handling_id = {hid}")
+    fid = rader(db, f"SELECT id FROM fil WHERE handling_id = {hid} AND roll = 'ORIGINAL'")
     t = BeautifulSoup(client.get(f"/filer/{fid}").text, "html.parser").select_one(".epost-text").get_text()
     assert "Fråga om läxhjälp" in t and "<" not in t and "p{}" not in t

@@ -136,7 +136,7 @@ def test_ingest_sparar_text_och_mime(tmp_path, monkeypatch):
     conn = connect(str(tmp_path / "d.db"))
     store = Store(str(tmp_path / "obj"))
     hid = ingest(conn, store, DOCX, "protokoll.docx", "application/octet-stream")
-    f = conn.execute("SELECT mime, extraherad_text FROM fil WHERE handling_id = ?", (hid,)).fetchone()
+    f = conn.execute("SELECT mime, extraherad_text FROM fil WHERE handling_id = ? AND roll = 'ORIGINAL'", (hid,)).fetchone()
     assert f[0] == "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
     assert "elevrådet" in f[1]
     assert conn.execute("SELECT rowid FROM fts_handling WHERE fts_handling MATCH 'elevrådet'").fetchone()[0] == hid

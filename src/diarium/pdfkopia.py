@@ -1,0 +1,167 @@
+"""PDF-kopia av en handling, för utlämning och maskning (önskemål från användaren 2026-09-30).
+
+Originalfilen sparas alltid oförändrad: det är den allmänna handlingen, och den får inte bytas ut. Bredvid den sparas en
+PDF-kopia (fil med roll PDF, harledd_fran = originalet). Kopian är en utskrift av handlingen. Den används när handlingen
+ska maskas och lämnas ut: maskning görs i en kopia, aldrig i originalet (2 kap. 16 § TF: den som begär får en kopia).
+
+Kopian görs när handlingen kommer in. För äldre handlingar görs den när den behövs (beslutsvyn, AI-stödets förslag på
+maskning). Kontorsdokument konverteras med LibreOffice när det finns, annars skrivs texten ut. Bilder blir en PDF-sida
+med bilden. Mejl skrivs ut med avsändare, mottagare, datum, ämne och text. En PDF behöver ingen kopia.
+"""
+import html
+import io
+import os
+import shutil
+import subprocess
+import tempfile
+
+KONTOR = {".doc", ".docx", ".odt", ".rtf", ".xls", ".xlsx", ".ods", ".ppt", ".pptx", ".odp"}
+BILD = {".png", ".jpg", ".jpeg", ".gif", ".bmp", ".tif", ".tiff", ".webp"}
+TEXT = {".txt", ".csv", ".md", ".json", ".xml", ".html", ".htm"}
+
+
+def _ext(namn):
+    return os.path.splitext((namn or "").lower())[1]
+
+
+def kan_konverteras(mime, namn):
+    """Går filen att göra en PDF-kopia av? Inte för PDF (den maskas direkt) och inte för okända format."""
+    e = _ext(namn)
+    if mime == "application/pdf" or e == ".pdf":
+        return False
+    return (e in KONTOR | BILD | TEXT or e == ".eml" or mime == "application/eml"
+            or (mime or "").startswith(("image/", "text/")))
+
+
+def text_till_pdf(text, rubrik=""):
+    """Text som en sökbar PDF i A4, med svenska tecken och radbrytningar."""
+    import pymupdf
+    kropp = (f"<h3>{html.escape(rubrik)}</h3>" if rubrik else "") + (
+        "<p style='font-family:sans-serif;font-size:10pt;white-space:pre-wrap'>" + html.escape(text or "") + "</p>")
+    story = pymupdf.Story(html=kropp)
+    buf = io.BytesIO()
+    skrivare = pymupdf.DocumentWriter(buf)
+    sida = pymupdf.paper_rect("a4")
+    yta = sida + (50, 50, -50, -50)
+    mer = 1
+    while mer:
+        enhet = skrivare.begin_page(sida)
+        mer, _ = story.place(yta)
+        story.draw(enhet)
+        skrivare.end_page()
+    skrivare.close()
+    doc = pymupdf.open(stream=buf.getvalue(), filetype="pdf")
+    try:
+        doc.subset_fonts()  # bara de tecken som används: kopian blir några kB i stället för 100 kB
+    except Exception:
+        pass
+    return doc.tobytes(garbage=3, deflate=True)
+
+
+def _kontor_till_pdf(data, namn):
+    """LibreOffice gör om dokumentet med layouten kvar. None om det inte går."""
+    if not shutil.which("soffice"):
+        return None
+    with tempfile.TemporaryDirectory() as tmp:
+        kalla = os.path.join(tmp, "dokument" + _ext(namn))
+        with open(kalla, "wb") as f:
+            f.write(data)
+        profil = "file://" + os.path.join(tmp, "profil")  # en egen profil: flera konverteringar kan köras samtidigt
+        try:
+            subprocess.run(["soffice", f"-env:UserInstallation={profil}", "--headless", "--convert-to", "pdf",
+                            "--outdir", tmp, kalla], check=True, timeout=120, capture_output=True)
+        except Exception:
+            return None
+        pdf = os.path.join(tmp, "dokument.pdf")
+        return open(pdf, "rb").read() if os.path.exists(pdf) else None
+
+
+def _bild_till_pdf(data, namn):
+    import pymupdf
+    try:
+        bild = pymupdf.open(stream=data, filetype=_ext(namn).lstrip(".") or "png")
+        return bild.convert_to_pdf()
+    except Exception:
+        return None
+
+
+def skapa_pdf(data, mime, namn, text=""):
+    """PDF-bytes för filen, eller None om det inte går."""
+    e = _ext(namn)
+    if e == ".eml" or mime == "application/eml":
+        from .ui import las_epost
+        try:
+            m = las_epost(data)
+        except Exception:
+            m = {}
+        huvud = "\n".join(f"{etikett}: {m.get(k) or ''}" for etikett, k in
+                          (("Från", "fran"), ("Till", "till"), ("Datum", "datum"), ("Ämne", "amne")) if m.get(k))
+        bilagor = m.get("bilagor") or []
+        bil = ("\n\nBilagor: " + ", ".join(str(b.get("namn", b) if isinstance(b, dict) else b) for b in bilagor)) if bilagor else ""
+        return text_till_pdf(huvud + "\n\n" + (m.get("text") or text or "") + bil, m.get("amne") or namn)
+    if e in KONTOR:
+        return _kontor_till_pdf(data, namn) or (text_till_pdf(text, namn) if (text or "").strip() else None)
+    if e in BILD or (mime or "").startswith("image/"):
+        return _bild_till_pdf(data, namn)
+    if e in TEXT or (mime or "").startswith("text/"):
+        if not (text or "").strip():
+            try:
+                text = data.decode("utf-8")
+            except UnicodeDecodeError:
+                text = data.decode("latin-1", errors="replace")
+        return text_till_pdf(text, namn)
+    return None
+
+
+def pdf_kopia(conn, store, fil_id):
+    """Id för den fil som kan maskas: originalet om det är en PDF, annars PDF-kopian (som görs om den saknas).
+    None om filen inte går att göra om till PDF."""
+    from .service import stockholm_now
+    f = conn.execute("SELECT id, handling_id, sha256, mime, ursprungsnamn, extraherad_text, roll FROM fil WHERE id = ?",
+                     (fil_id,)).fetchone()
+    if not f:
+        return None
+    if f["mime"] == "application/pdf" or _ext(f["ursprungsnamn"]) == ".pdf" or f["roll"] == "PDF":
+        return f["id"]
+    finns = conn.execute("SELECT id FROM fil WHERE harledd_fran = ? AND roll = 'PDF' ORDER BY id LIMIT 1", (fil_id,)).fetchone()
+    if finns:
+        return finns[0]
+    if not kan_konverteras(f["mime"], f["ursprungsnamn"]):
+        return None
+    try:
+        data = store.read(f["sha256"])
+    except (FileNotFoundError, ValueError):
+        return None  # gallrad eller makulerad: filen finns inte längre
+    pdf = skapa_pdf(data, f["mime"], f["ursprungsnamn"], f["extraherad_text"] or "")
+    if not pdf:
+        return None
+    import pymupdf
+    try:
+        text = "".join(s.get_text() for s in pymupdf.open(stream=pdf, filetype="pdf"))
+    except Exception:
+        text = ""
+    sha = store.write(pdf)
+    namn = os.path.splitext(f["ursprungsnamn"] or "fil")[0] + " (PDF-kopia).pdf"
+    from .db import logg
+    with conn:
+        nytt = conn.execute(
+            "INSERT INTO fil (handling_id, sha256, mime, storlek, ursprungsnamn, roll, harledd_fran, extraherad_text, skapad_at) "
+            "VALUES (?, ?, 'application/pdf', ?, ?, 'PDF', ?, ?, ?)",
+            (f["handling_id"], sha, len(pdf), namn, f["id"], text, stockholm_now().isoformat())).lastrowid
+        logg(conn, "SYSTEM", "CREATE", "fil", nytt, kanal="pdf-kopia",
+             efter='{"roll": "PDF", "harledd_fran": %d}' % f["id"])
+    return nytt
+
+
+def pdf_kopior_for_handling(conn, store, handling_id):
+    """Gör PDF-kopior av handlingens original och bilagor som inte är PDF. Fel stoppar aldrig intaget."""
+    ut = []
+    for f in conn.execute("SELECT id FROM fil WHERE handling_id = ? AND roll IN ('ORIGINAL', 'BILAGA') ORDER BY id",
+                          (handling_id,)).fetchall():
+        try:
+            k = pdf_kopia(conn, store, f[0])
+        except Exception:
+            k = None
+        if k and k != f[0]:
+            ut.append(k)
+    return ut

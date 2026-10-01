@@ -940,6 +940,14 @@ def handling_hamta(conn, handling_id, aktor=("AI", None)):
     if row is None:
         raise ValueError(f"handling {handling_id} finns inte")
     row = dict(row)
+    if not row.get("gallrad_at"):
+        # Äldre handlingar saknar PDF-kopia: gör den nu, så att AI-stödet kan föreslå maskning i den.
+        try:
+            from .pdfkopia import pdf_kopior_for_handling
+            from .store import get_store as _gs
+            pdf_kopior_for_handling(conn, _gs(), handling_id)
+        except Exception:
+            pass
 
     # Rensa interna fält
     row.pop("embedding", None)
@@ -947,7 +955,7 @@ def handling_hamta(conn, handling_id, aktor=("AI", None)):
 
     # Hämta filer
     filer = conn.execute(
-        "SELECT id, roll, mime, extraherad_text FROM fil WHERE handling_id = ?",
+        "SELECT id, roll, mime, extraherad_text FROM fil WHERE handling_id = ? ORDER BY id",
         (handling_id,)
     ).fetchall()
     row["filer"] = [dict(f) for f in filer]
@@ -2148,6 +2156,13 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
     if typ == "AVSLAG":
         fil_ids, maskning_ids = [], []
 
+    # En maskning i en PDF-kopia hör till originalet: originalet lämnas då ut som maskad PDF-kopia.
+    kopia_av = {}
+    for fid in fil_ids:
+        k = conn.execute("SELECT id FROM fil WHERE harledd_fran = ? AND roll = 'PDF'", (fid,)).fetchone()
+        if k:
+            kopia_av[k[0]] = fid
+
     # Verifiera maskningar
     maskning_fil_map = {}
     for mid in maskning_ids:
@@ -2158,10 +2173,10 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
             raise ValueError(f"maskning {mid} är inte godkänd")
         if not m["lagrum"] or m["lagrum"] not in LAGRUM:
             raise ValueError(f"maskning {mid} har ogiltigt lagrum")
-        # Kontrollera att filen är i fil_ids
-        if m["fil_id"] not in fil_ids:
+        # Kontrollera att filen är i fil_ids (eller är PDF-kopian av en av dem)
+        if m["fil_id"] not in fil_ids and m["fil_id"] not in kopia_av:
             raise ValueError(f"maskning {mid} tillhör inte någon av filerna")
-        maskning_fil_map.setdefault(m["fil_id"], []).append(m)
+        maskning_fil_map.setdefault(kopia_av.get(m["fil_id"], m["fil_id"]), []).append(m)
 
     # Skapa maskerade versioner
     omfattning_fil_ids = []
@@ -2171,8 +2186,11 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
             raise ValueError(f"Filen {fid} finns inte.")
 
         if fid in maskning_fil_map:
-            # Redact
+            # Redact (i PDF-kopian när originalet inte är en PDF)
             from .redact import apply_redactions
+            kopia_id = next((k for k, o in kopia_av.items() if o == fid), None)
+            if kopia_id and any(m["fil_id"] == kopia_id for m in maskning_fil_map[fid]):
+                f = conn.execute("SELECT * FROM fil WHERE id = ?", (kopia_id,)).fetchone()
             original_bytes = store.read(f["sha256"])
             rutor = [{"sida": m["sida"] or 0, "x0": m["x0"] or 0, "y0": m["y0"] or 0,
                       "x1": m["x1"] or 600, "y1": m["y1"] or 800,

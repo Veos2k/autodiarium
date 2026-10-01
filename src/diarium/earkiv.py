@@ -419,7 +419,7 @@ def skapa_sip(db_path, store, mal, ar=None, pdfa=True):
             if h["gallrad_at"]:
                 continue
             for f in med_snapshot.execute(
-                "SELECT * FROM fil WHERE handling_id = ? ORDER BY id", (h["id"],)
+                "SELECT * FROM fil WHERE handling_id = ? AND COALESCE(roll, '') != 'PDF' ORDER BY id", (h["id"],)
             ):
                 f = dict(f)
                 sha = f["sha256"]
@@ -447,7 +447,7 @@ def skapa_sip(db_path, store, mal, ar=None, pdfa=True):
                 continue
             filer = []
             for f in med_snapshot.execute(
-                "SELECT * FROM fil WHERE handling_id = ? ORDER BY id", (h["id"],)
+                "SELECT * FROM fil WHERE handling_id = ? AND COALESCE(roll, '') != 'PDF' ORDER BY id", (h["id"],)
             ):
                 filer.append(dict(f))
             filer_per_handling[h["id"]] = filer

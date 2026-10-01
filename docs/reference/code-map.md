@@ -53,6 +53,7 @@ pyproject.toml, uv.lock the package, its commands and the exact library versions
 | `kallor.py` | The list of intake sources and their state |
 | `watch.py` | The scanner folder and IMAP polling |
 | `ocr.py` | Page images for text recognition, and saving the recognised text as a derived file |
+| `pdfkopia.py` | PDF copies of documents that are not PDF, for masking and release; the original is never changed |
 | `redact.py` | Masking a PDF: black boxes, rasterising the page, checking that no text is left under a box |
 | `delegation.py` | Delegation decisions: draft, signed copy, who may decide |
 | `utlamning.py` | Releasing documents: the reply text, the download link, the fee, the zip package |

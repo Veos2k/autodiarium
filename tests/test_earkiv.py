@@ -143,8 +143,8 @@ def test_erms_innehaller_arenden_och_handlingar(env, tmp_path):
             regler = [x.findtext("e:regulation", namespaces=NS) for x in r.iterfind("e:restriction[@restrictionType='confidential']", NS)]
             import json
             assert regler == json.loads(h["sekretess_lagrum"])
-        # varje originalfil finns i paketet och är samma fil
-        for f in c.execute("SELECT sha256 FROM fil WHERE handling_id = ?", (h["id"],)):
+        # varje originalfil finns i paketet och är samma fil (PDF-kopian för utlämning följer inte med)
+        for f in c.execute("SELECT sha256 FROM fil WHERE handling_id = ? AND roll != 'PDF'", (h["id"],)):
             vag = [a.get("path") for a in r.iterfind(".//e:appendix", NS) if f[0] in a.get("path") and "/pdfa/" not in a.get("path")]
             assert len(vag) == 1, (h["id"], vag)
             data = open(os.path.join(paket, "representations", "rep_1", vag[0]), "rb").read()
@@ -172,7 +172,7 @@ def test_pdf_far_en_pdfa_bredvid_originalet(env, tmp_path):
     _, db = env
     paket = _sip(db, tmp_path)
     antal_pdf = rader(db, "SELECT COUNT(DISTINCT f.sha256) FROM fil f JOIN handling h ON h.id = f.handling_id "
-                          "WHERE f.mime = 'application/pdf' AND h.allman_status != 'EJ_ALLMAN' AND h.gallrad_at IS NULL")
+                          "WHERE f.mime = 'application/pdf' AND f.roll != 'PDF' AND h.allman_status != 'EJ_ALLMAN' AND h.gallrad_at IS NULL")
     assert antal_pdf > 0
     pdfa = os.path.join(paket, "representations", "rep_1", "data", "pdfa")
     filer = os.listdir(pdfa)
