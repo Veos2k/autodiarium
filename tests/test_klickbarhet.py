@@ -349,7 +349,7 @@ def test_registrator_tar_fram_handlingar_till_ny_begaran(env):
     client.cookies.clear()
     logga_in(client, "BESLUTSFATTARE")
     beslut = BeautifulSoup(client.get("/beslut").text, "html.parser")
-    forsta = beslut.select_one(f"#b{bid}").find_parent("section")
+    forsta = beslut.select_one(f"details.begaran#b{bid}")  # varje begäran är ett hopfällt kort (2026-10-01)
     assert "Ansvarig: du" in " ".join(forsta.get_text().split()), "det ska synas att begäran är min"
     assert forsta.find(attrs={"hx-post": f"/api/begaran/{bid}/beslut"}), "begäran ska gå att besluta"
     assert "Sekretessmarkerad, kan du pröva?" in forsta.get_text()

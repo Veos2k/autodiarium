@@ -950,3 +950,39 @@ document.addEventListener('submit', e => {
     [...f.elements].forEach(el => { if (el.name && !el.disabled && el.value === '' && el.type !== 'checkbox' && el.type !== 'radio') el.disabled = true; });
     setTimeout(() => [...f.elements].forEach(el => { if (el.disabled && el.value === '') el.disabled = false; }), 0);
 });
+
+
+// Beslutssidan: varje begäran är ett hopfällt kort, och bara ett är öppet åt gången.
+// Det öppna kortet sparas i sessionStorage och i adressens #b<id>, så att det är öppet igen när sidan laddas om.
+(function () {
+    var NYCKEL = "beslut-oppen";
+    function kort() { return Array.from(document.querySelectorAll("details.begaran")); }
+    function spara(id) {
+        if (id) sessionStorage.setItem(NYCKEL, id); else sessionStorage.removeItem(NYCKEL);
+        history.replaceState(null, "", location.pathname + location.search + (id ? "#" + id : ""));
+    }
+    function oppna(k, rulla) {
+        kort().forEach(function (a) { if (a !== k) a.open = false; });
+        k.open = true;
+        spara(k.id);
+        var r = k.getBoundingClientRect();
+        if (rulla && (r.top < 0 || r.top > window.innerHeight)) k.scrollIntoView({ block: "start" });
+    }
+    // En lyssnare för hela sidan, så att den inte läggs till igen efter htmx-uppdateringar.
+    document.addEventListener("click", function (e) {
+        var s = e.target.closest("details.begaran > summary");
+        if (!s || e.target.closest("a")) return;  // länken i rubriken öppnar begäran som vanligt
+        e.preventDefault();
+        var k = s.parentElement;
+        if (k.open) { k.open = false; spara(null); } else { oppna(k, true); }
+    });
+    function aterstall() {
+        var alla = kort();
+        if (!alla.length || alla.some(function (k) { return k.open; })) return;
+        var id = location.hash.startsWith("#b") ? location.hash.slice(1) : sessionStorage.getItem(NYCKEL);
+        var k = (id && document.getElementById(id)) || (alla.length === 1 ? alla[0] : null);
+        if (k && alla.indexOf(k) >= 0) oppna(k, true);
+    }
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", aterstall); else aterstall();
+    document.addEventListener("htmx:afterSettle", aterstall);
+})();

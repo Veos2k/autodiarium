@@ -76,7 +76,7 @@ def test_kommentera_och_tilldela(env):
     assert "Bo" in sida.select_one("#tilldelad").get_text()
     beslut = BeautifulSoup(bo.get("/beslut").text, "html.parser")
     kort = beslut.select(".begaran")
-    assert kort and kort[0].select_one(f"#b{bid}"), "det som är tilldelat mig står först"
+    assert kort and kort[0].get("id") == f"b{bid}", "det som är tilldelat mig står först"
     assert "Kan du titta på maskningen?" in kort[0].get_text()
 
 

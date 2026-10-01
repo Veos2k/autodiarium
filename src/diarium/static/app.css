@@ -913,3 +913,41 @@ article.wiki-forslag { border-top: 1px solid var(--border); padding-top: 1rem; m
 .sakerhet-ruta-GRON { border-left-color: #16c35a; }
 .sakerhet-ruta-GUL { border-left-color: #ffd000; }
 .sakerhet-ruta-ROD { border-left-color: #ef2b2b; }
+
+
+/* Beslutssidan: uppvikbara kort (details/summary). */
+details.begaran > summary {
+    cursor: pointer;
+    list-style: none;
+    padding: .5rem 0;
+}
+details.begaran > summary::-webkit-details-marker { display: none; }
+details.begaran > summary h2 {
+    display: inline;
+    margin: 0;
+    font-size: 1.1rem;
+}
+details.begaran > summary h2 a {
+    color: var(--text);
+}
+details.begaran > summary h2 a:hover {
+    color: var(--primary);
+}
+.begaran-meta {
+    display: block;
+    font-size: .85rem;
+    color: var(--muted);
+    margin-top: .25rem;
+}
+details.begaran[open] > summary {
+    margin-bottom: 1rem;
+    border-bottom: 2px solid var(--primary);
+    padding-bottom: .5rem;
+}
+details.begaran > summary:hover {
+    background: color-mix(in srgb, var(--primary) 5%, transparent);
+    border-radius: 6px;
+}
+.begaran-lank {
+    margin-top: .5rem;
+}

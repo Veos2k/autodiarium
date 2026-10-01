@@ -9,11 +9,15 @@
 <p class="kort">Ingen begäran väntar på beslut. En begäran kommer hit när någon har lagt till minst en handling.</p>
 {% endif %}
 {% for b in begaraner %}
-<section class="begaran" aria-labelledby="b{{ b.id }}">
-    <h2 id="b{{ b.id }}"><a href="/begaran/{{ b.id }}">{{ b.arende_nr or ("Begäran " ~ b.id) }}</a> – {{ koder.get(b.typ, b.typ) }}</h2>
-    <p>Mottagen {{ b.mottagen_at | datum }}. Tidsmål {{ b.tidsmal_at | datum }}.
-       Ansvarig: {% if b.tilldelad_id == user.id %}<strong>du</strong>{% else %}{{ b.tilldelad_namn or "ingen än" }}{% endif %}.
-       <a href="/begaran/{{ b.id }}">Se hela begäran, bakgrunden och sökningarna</a>.</p>
+<details class="begaran" id="b{{ b.id }}">
+    <summary>
+        <h2><a href="/begaran/{{ b.id }}">{{ b.arende_nr or ("Begäran " ~ b.id) }}</a> – {{ koder.get(b.typ, b.typ) }}</h2>
+        <span class="begaran-meta">Mottagen {{ b.mottagen_at | datum }} · Tidsmål {{ b.tidsmal_at | datum }}
+        · Ansvarig: {% if b.tilldelad_id == user.id %}<strong>du</strong>{% else %}{{ b.tilldelad_namn or "ingen än" }}{% endif %}
+        · {{ b.handlingar | length }} {{ "handling" if b.handlingar | length == 1 else "handlingar" }}
+        {% if b.rutor %}· {{ b.rutor | length }} {{ "maskeringsruta" if b.rutor | length == 1 else "maskeringsrutor" }}{% endif %}</span>
+    </summary>
+    <p class="begaran-lank"><a href="/begaran/{{ b.id }}">Se hela begäran, bakgrunden och sökningarna</a></p>
     {% if b.kommentarer %}
     <div class="kort kommentarer-kort">
         <p><strong>Senaste kommentarer</strong> (<a href="/begaran/{{ b.id }}#kommentarer">skriv en kommentar</a>)</p>
@@ -180,7 +184,7 @@
         <button type="submit">Fatta beslut</button>
     </form>
     {% endif %}
-</section>
+</details>
 {% endfor %}
 {% if senaste %}
 <section id="senaste" aria-labelledby="senaste-rubrik">
