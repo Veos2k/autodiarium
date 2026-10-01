@@ -120,6 +120,12 @@ async def ask_llm(prompt, system_prompt=None, schema=None, tank=None):
         resp.raise_for_status()
         data = resp.json()
         content = data["choices"][0]["message"]["content"]
+        if tank and not (content or "").strip() and data["choices"][0].get("finish_reason") == "length":
+            # Modellen tänkte till taket utan att svara. Fråga en gång till utan tanke: då kommer ett svar direkt.
+            body["chat_template_kwargs"] = {"enable_thinking": False}
+            resp = await client.post(f"{url}/v1/chat/completions", headers=headers, json=body)
+            resp.raise_for_status()
+            content = resp.json()["choices"][0]["message"]["content"]
         return json.loads(content)
 
 

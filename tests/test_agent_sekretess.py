@@ -29,3 +29,35 @@ def test_granskningen_kan_bara_lagga_till():
 
 def test_svaret_har_ett_tak():
     assert 1000 < agent.MAX_TOKENS <= 16384
+
+
+def test_fastnar_modellen_i_tanken_fragar_agenten_utan_tanke(monkeypatch):
+    """Når modellen taket utan att svara (bara tanke), frågar agenten en gång till utan tanke (2026-09-30)."""
+    import httpx
+    anrop = []
+
+    class Svar:
+        def __init__(self, body):
+            self.body = body
+        def raise_for_status(self):
+            pass
+        def json(self):
+            if self.body.get("chat_template_kwargs", {}).get("enable_thinking"):
+                return {"choices": [{"message": {"content": ""}, "finish_reason": "length"}]}
+            return {"choices": [{"message": {"content": '{"ok": 1}'}, "finish_reason": "stop"}]}
+
+    class Klient:
+        def __init__(self, *a, **k):
+            pass
+        async def __aenter__(self):
+            return self
+        async def __aexit__(self, *a):
+            pass
+        async def post(self, url, headers=None, json=None):
+            anrop.append(dict(json))
+            return Svar(json)
+
+    monkeypatch.setattr(httpx, "AsyncClient", Klient)
+    assert asyncio.run(agent.ask_llm("fråga", "system", {"type": "object"}, tank=True)) == {"ok": 1}
+    assert [a["chat_template_kwargs"]["enable_thinking"] for a in anrop] == [True, False]
+    assert all(a["max_tokens"] == agent.MAX_TOKENS for a in anrop)
