@@ -73,3 +73,19 @@ def test_mcp_verktyget_beskriver_text():
     import inspect
     doc = inspect.getdoc(mcp_server.tool_maskning_foresla) or ""
     assert "text" in doc and "sida" in doc
+
+
+def test_ruta_som_nuddar_raden_ovanfor_ger_inget_falskt_larm():
+    """Användarens fel 2026-10-01: "text kvar under maskning sida 0" när en ruta nuddade raden ovanför eller nedanför.
+    Raderna runt rutan syns och ska synas. Bara det som ligger i rutan tas bort."""
+    import pymupdf
+    from diarium.redact import apply_redactions
+    d = pymupdf.open()
+    p = d.new_page()
+    for i, rad in enumerate(["Skolinspektionen har tagit emot", "ett klagomål om Elias Lindström", "Vårdnadshavaren anser att"]):
+        p.insert_text((60, 210 + i * 14), rad, fontsize=11)
+    namn = p.search_for("Elias Lindström")[0]
+    ruta = pymupdf.Rect(namn.x0, namn.y0 - 3, namn.x1, namn.y1 + 3)  # större än raden: nuddar raderna runt
+    assert "tagit" in p.get_textbox(ruta) or "anser" in p.get_textbox(ruta), "testet ska nudda en annan rad"
+    ut = apply_redactions(d.tobytes(), [{"sida": 0, "x0": ruta.x0, "y0": ruta.y0, "x1": ruta.x1, "y1": ruta.y1, "lagrum": "OSL 23:2 st.2"}])
+    assert ut.startswith(b"%PDF")

@@ -7,6 +7,23 @@ import io
 import pymupdf
 
 
+def _text_inuti(page, rc):
+    """Texten vars tecken har sin mittpunkt i rutan, med ett mellanslag mellan orden."""
+    tecken = []
+    for block in page.get_text("rawdict")["blocks"]:
+        for line in block.get("lines", []):
+            for span in line["spans"]:
+                for ch in span["chars"]:
+                    x0, y0, x1, y1 = ch["bbox"]
+                    if rc.contains(pymupdf.Point((x0 + x1) / 2, (y0 + y1) / 2)):
+                        tecken.append(ch["c"])
+                    elif tecken and tecken[-1] != " ":
+                        tecken.append(" ")
+            if tecken and tecken[-1] != " ":
+                tecken.append(" ")
+    return " ".join("".join(tecken).split())
+
+
 def apply_redactions(pdf_bytes, rutor):
     """Tillämpa redaktioner på PDF.
 
@@ -28,7 +45,7 @@ def apply_redactions(pdf_bytes, rutor):
     rects = {s: [pymupdf.Rect(r["x0"], r["y0"], r["x1"], r["y1"]) for r in rl]
              for s, rl in rutor_per_sida.items()}
     # Originaltext under varje ruta, för verifiering efter redaktion
-    orig = {s: [doc[s].get_textbox(rc).strip() for rc in rl] for s, rl in rects.items()}
+    orig = {s: [_text_inuti(doc[s], rc) for rc in rl] for s, rl in rects.items()}
 
     for s, rl in rutor_per_sida.items():
         page = doc[s]
@@ -37,10 +54,12 @@ def apply_redactions(pdf_bytes, rutor):
         page.apply_redactions()  # en gång per sida
 
     # Verifiera före rastrering: inget kvar under rutorna, originaltexten borta från sidan
+    # Ett tecken räknas som under rutan när dess mittpunkt ligger i rutan. Det är samma regel som redaktionen använder.
+    # Raden ovanför eller nedanför får nudda rutans kant: den syns och ska synas (falskt larm före 2026-10-01).
     for s, rl in rects.items():
-        page_text = doc[s].get_text()
+        page_text = " ".join(doc[s].get_text().split())
         for ruta, rc, o in zip(rutor_per_sida[s], rl, orig[s]):
-            if doc[s].get_textbox(rc).strip():
+            if _text_inuti(doc[s], rc):
                 raise ValueError(f"text kvar under maskning sida {s}")
             if o and o in page_text:
                 raise ValueError(f"maskerad text finns kvar sida {s}")
