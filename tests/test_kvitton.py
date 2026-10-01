@@ -73,11 +73,14 @@ def test_jag_tar_den_far_ratt_kvitto(env):
 
 
 def test_ingen_kvitto_nar_inget_andras(env):
-    """"Listan är klar – pröva nu" öppnar bara sidan Beslut. Inget ändras, så inget kvitto."""
+    """"Listan är klar – pröva nu" när sökningen redan är intygad öppnar bara sidan Beslut. Inget ändras, så inget kvitto."""
     client, db = env
     logga_in(client, "ADMIN")
     bid = rader(db, "SELECT MIN(begaran_id) FROM begaran_handling b JOIN begaran g ON g.id = b.begaran_id WHERE g.status = 'NY'")
     assert bid is not None, "testdatan ska ha en öppen begäran med handlingar"
+    import sqlite3 as _sq
+    with _sq.connect(db) as c:
+        c.execute("UPDATE begaran SET sokning_intygad_at = '2026-10-01T10:00:00+02:00', sokning_platser = '[\"E-post\"]' WHERE id = ?", (bid,))
     r = client.post(f"/api/begaran/{bid}/till-provning", headers={"X-CSRF": client.cookies.get("csrf"), "HX-Request": "true"})
     assert r.status_code == 200, r.text
     assert "X-Klart" not in r.headers and "klart=" not in r.headers.get("set-cookie", "")

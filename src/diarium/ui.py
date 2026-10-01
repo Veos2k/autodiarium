@@ -1027,6 +1027,17 @@ def register_ui_routes(app):
                 b["tilldelad_namn"] = u["namn"] if u else ""
             else:
                 b["tilldelad_namn"] = ""
+            # Sökintyg
+            if b.get("sokning_intygad_av"):
+                u = conn.execute("SELECT namn FROM anvandare WHERE id = ?", (b["sokning_intygad_av"],)).fetchone()
+                b["sokning_intygad_av_namn"] = u["namn"] if u else ""
+            else:
+                b["sokning_intygad_av_namn"] = ""
+            if b.get("sokning_platser"):
+                platser = json.loads(b["sokning_platser"])
+                b["sokning_platser_text"] = ", ".join(platser)
+            else:
+                b["sokning_platser_text"] = ""
             # Kommentarer (alla, äldsta först)
             kommentarer = []
             for k in conn.execute(
@@ -1169,7 +1180,7 @@ def register_ui_routes(app):
             r["fran_personen"] = bool(adress) and r.get("riktning") != "UPPRATTAD" and adress.lower() in (r.get("avsandare") or "").lower()
         from .katalog import IHP as IHP_KAT, LAGRUM as LAGRUM_KAT
         html = render_template("begaran.html", {
-            "active": "begaran", "user": user, "b": b, "kalla": kalla, "adress": adress,
+            "active": "begaran", "user": user, "b": b, "kalla": kalla, "adress": adress, "fran": request.query_params.get("fran"),
             "valda": valda, "bakgrund": bakgrund, "arenden": arenden, "kan_samla": kan_samla,
             "sok": sok, "traffar": traffar, "antal": antal, "beslut": beslut,
             "kommentarer": kommentarer, "kan_kommentera": kan_kommentera, "kollegor": kollegor,

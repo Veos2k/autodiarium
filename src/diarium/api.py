@@ -2254,13 +2254,15 @@ async def begaran_inga_handlingar_endpoint(request: Request, id: int):
 @app.post("/api/begaran/{id}/till-provning")
 async def begaran_till_provning(request: Request, id: int):
     """Listan är klar – skicka begäran till prövning."""
+    import json as json_mod
     from .delegation import kan_besluta
     from .guide import nasta
+    from .service import stockholm_now
     user = require_role(request, "ADMIN", "BESLUTSFATTARE")
     form = await request.form()
     conn = get_db()
     try:
-        b = conn.execute("SELECT status FROM begaran WHERE id = ?", (id,)).fetchone()
+        b = conn.execute("SELECT status, sokning_intygad_at FROM begaran WHERE id = ?", (id,)).fetchone()
         if not b:
             raise HTTPException(404, "Begäran finns inte.")
         if b["status"] != "NY":
@@ -2268,12 +2270,36 @@ async def begaran_till_provning(request: Request, id: int):
         antal = conn.execute("SELECT COUNT(*) FROM begaran_handling WHERE begaran_id = ?", (id,)).fetchone()[0]
         if antal == 0:
             raise HTTPException(400, "Lägg till minst en handling först.")
+        
+        # Sökintyg (användarens beslut 2026-10-01): den som samlade handlingarna intygar var hen har sökt.
+        # Beslutsfattaren ser intyget och behöver inte kryssa i det själv.
+        nytt_intyg = not b["sokning_intygad_at"]
+        if nytt_intyg:
+            platser = [p for p in form.getlist("sokt_i") if p in ("E-post", "Lärplattform", "Papper")]
+            annat = str(form.get("sokt_annat", "")).strip()[:200]
+            if annat:
+                platser.append(annat)
+            if not platser:
+                raise HTTPException(400, "Kryssa i var du har sökt, eller skriv vilket annat system.",
+                                    headers={"X-Fel-Falt": "sokt_i"})
+            if str(form.get("sokning_intyg", "")).strip() != "1":
+                raise HTTPException(400, "Kryssa i att du har sökt i diariet och på de ställen du har kryssat i.",
+                                    headers={"X-Fel-Falt": "sokning_intyg"})
+            nu_at = stockholm_now().isoformat()
+            with conn:
+                conn.execute("UPDATE begaran SET sokning_intygad_av = ?, sokning_intygad_at = ?, sokning_platser = ? "
+                             "WHERE id = ?", (user["id"], nu_at, json_mod.dumps(platser, ensure_ascii=False), id))
+                logg(conn, "ANVANDARE", "UPDATE", "begaran", id, aktor_id=str(user["id"]),
+                     efter=json_mod.dumps({"sokning_intygad_at": nu_at, "sokning_platser": platser}, ensure_ascii=False))
+
         beslutsfattare = str(form.get("beslutsfattare", "")).strip() or None
         if not beslutsfattare:
             # Samma person gör hela flödet: gå direkt till prövningen. Den som inte får besluta om maskning och
             # avslag kan ändå lämna ut det som är offentligt. Sidan Beslut visar då bara det valet, och "Be … pröva".
             return Response(content=json.dumps({"ok": True}),
-                            headers=kvitto(None, **{"HX-Redirect": f"/beslut#b{id}"}),  # inget ändrades: sidan Beslut öppnas
+                            headers=kvitto("Sökningen är intygad. Pröva begäran här." if nytt_intyg else None,
+                                           **{"HX-Redirect": f"/beslut#b{id}"}),  # sidan Beslut öppnas
+
                             media_type="application/json")
         # Annars måste vi tilldela någon som får besluta
         try:

@@ -2120,17 +2120,19 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
 
     # Validera checklista
     checklista = body.get("checklista", {}) if body else {}
+    # Hämta begäran för att se om sökningen redan är intygad
+    beg = conn.execute("SELECT * FROM begaran WHERE id = ?", (begaran_id,)).fetchone()
+    if not beg:
+        raise ValueError("Begäran finns inte.")
     if not checklista.get("andra_system"):
-        raise ValueError("Kryssa i att du har sökt i andra system (e-post, lärplattform, papper).")
+        if not beg["sokning_intygad_at"]:
+            raise ValueError("Kryssa i att du har sökt i andra system (e-post, lärplattform, papper).")
     if not checklista.get("lagrum_varje_ruta"):
         raise ValueError("Kryssa i att varje maskning har rätt lagrum.")
     if not checklista.get("resten_lamnas_ut"):
         raise ValueError("Kryssa i att du har prövat resten av handlingarna.")
 
-    # Hämta begäran
-    beg = conn.execute("SELECT * FROM begaran WHERE id = ?", (begaran_id,)).fetchone()
-    if not beg:
-        raise ValueError("Begäran finns inte.")
+
 
 
     # Endast användare med kan_besluta får besluta om maskning/avslag
@@ -2329,6 +2331,23 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
     beslut_fil_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
     fts_uppdatera(conn, beslut_handling_id, "Beslut – begäran om allmän handling")
 
+    # Räkna handlingar som lagts till efter sökningen
+    sokning_at = beg["sokning_intygad_at"] or now.isoformat()
+    tillagda_efter = 0
+    if beg["sokning_intygad_at"]:
+        tillagda_efter = conn.execute(
+            "SELECT COUNT(*) FROM begaran_handling WHERE begaran_id = ? AND tillagd_at > ?",
+            (begaran_id, beg["sokning_intygad_at"])).fetchone()[0]
+    
+    # Bygg sökintyg-info för beslutet
+    sokning_info = {"av": user["namn"], "at": beg["sokning_intygad_at"] or now.isoformat(), "platser": [], "tillagda_efter": tillagda_efter}
+    if beg["sokning_intygad_av"]:
+        anv = conn.execute("SELECT namn FROM anvandare WHERE id = ?", (beg["sokning_intygad_av"],)).fetchone()
+        if anv:
+            sokning_info["av"] = anv["namn"]
+    if beg["sokning_platser"]:
+        sokning_info["platser"] = json_mod.loads(beg["sokning_platser"])
+    
     # Skapa beslut
     conn.execute("""
         INSERT INTO beslut (arende_id, typ, omfattning, lagrum, motivering,
@@ -2336,7 +2355,7 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     """, (
         beg["arende_id"], typ,
-        json_mod.dumps({"fil_ids": omfattning_fil_ids, "maskning_ids": maskning_ids}),
+        json_mod.dumps({"fil_ids": omfattning_fil_ids, "maskning_ids": maskning_ids, "sokning": sokning_info}),
         json_mod.dumps(lagrum),
         motivering,
         user_id_str,
@@ -2345,6 +2364,18 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
     ))
     bid = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
 
+    # Spara sökintyg om det inte redan finns (beslutsfattaren intygade vid beslutet)
+    if not beg["sokning_intygad_at"]:
+        # Kontrollera att användaren finns i databasen (FK-kontroll)
+        anv = conn.execute("SELECT id FROM anvandare WHERE id = ?", (user["id"],)).fetchone()
+        if anv:
+            conn.execute("UPDATE begaran SET sokning_intygad_av = ?, sokning_intygad_at = ?, sokning_platser = ? WHERE id = ?",
+                         (user["id"], now.isoformat(), json_mod.dumps(["Intygat vid beslutet"]), begaran_id))
+        else:
+            # Användaren finns inte i databasen (t.ex. test) – spara bara tid och platser
+            conn.execute("UPDATE begaran SET sokning_intygad_at = ?, sokning_platser = ? WHERE id = ?",
+                         (now.isoformat(), json_mod.dumps(["Intygat vid beslutet"]), begaran_id))
+    
     # Uppdatera begäran
     conn.execute("UPDATE begaran SET status = 'BESLUTAD', avgift_kr = ? WHERE id = ?",
                  (avgift, begaran_id))

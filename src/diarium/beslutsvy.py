@@ -65,6 +65,23 @@ def beslut_data(conn, store, user=None):
             b["tilldelad_namn"] = u["namn"] if u else ""
         else:
             b["tilldelad_namn"] = ""
+        # Sökintyg
+        if b.get("sokning_intygad_av"):
+            u = conn.execute("SELECT namn FROM anvandare WHERE id = ?", (b["sokning_intygad_av"],)).fetchone()
+            b["sokning_intygad_av_namn"] = u["namn"] if u else ""
+        else:
+            b["sokning_intygad_av_namn"] = ""
+        if b.get("sokning_platser"):
+            b["sokning_platser_text"] = ", ".join(json.loads(b["sokning_platser"]))
+        else:
+            b["sokning_platser_text"] = ""
+        # Räkna handlingar lagda till efter sökningen
+        if b.get("sokning_intygad_at"):
+            b["tillagda_efter"] = conn.execute(
+                "SELECT COUNT(*) FROM begaran_handling WHERE begaran_id = ? AND tillagd_at > ?",
+                (b["id"], b["sokning_intygad_at"])).fetchone()[0]
+        else:
+            b["tillagda_efter"] = 0
         # De tre senaste kommentarerna (gammla först)
         kommentarer = []
         for k in conn.execute(

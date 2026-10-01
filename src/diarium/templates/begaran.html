@@ -22,6 +22,9 @@
 {% from "_steg.html" import stegrad %}
 {% block content %}
 <p>{% set tb = tillbaka("/begaran", "Alla begäran") %}<a href="{{ tb[0] }}">← {{ tb[1] }}</a></p>
+{% if fran == "beslut" %}
+<p><a href="/beslut#b{{ b.id }}">Tillbaka till beslutet</a></p>
+{% endif %}
 
 {% set steg_nu = {"samla": 2, "prova": 3, "skicka": 4, "klar": 5}.get(b.nu, b.steg) %}
 {{ stegrad(["Ta emot", "Samla handlingar", "Pröva och besluta", "Skicka"], steg_nu, "Var begäran är i processen") }}
@@ -159,11 +162,26 @@ Sök efter {{ "personuppgifter om personen" if b.arende_typ == "BEGARAN_GDPR" el
 {% endif %}
 {% elif b.nu == "samla" %}
 <p>Är listan klar? Pröva den direkt{% if not kan_besluta_jag %}: det som är offentligt kan du lämna ut själv{% endif %}.</p>
-<button type="button" hx-post="/api/begaran/{{ b.id }}/till-provning" hx-disabled-elt="this">Listan är klar – pröva nu</button>
+<form id="sok-intyg" hx-post="/api/begaran/{{ b.id }}/till-provning" hx-disabled-elt="button">
+{% if b.sokning_intygad_at %}
+<p>Sökningen intygades av {{ b.sokning_intygad_av_namn or "–" }} {{ b.sokning_intygad_at | datum }}: {{ b.sokning_platser_text }}.</p>
+{% else %}
+<fieldset>
+    <legend>Var har du sökt, förutom i diariet?</legend>
+    <label><input type="checkbox" name="sokt_i" value="E-post"> E-post</label>
+    <label><input type="checkbox" name="sokt_i" value="Lärplattform"> Lärplattform</label>
+    <label><input type="checkbox" name="sokt_i" value="Papper"> Papper</label>
+    <label for="sokt_annat">Annat system</label>
+    <input type="text" id="sokt_annat" name="sokt_annat" maxlength="200" placeholder="Till exempel elevhälsans journalsystem">
+    <label><input type="checkbox" name="sokning_intyg" value="1"> Jag har sökt i diariet och på de ställen jag har angett.</label>
+</fieldset>
+{% endif %}
+<button type="submit">Listan är klar – pröva nu</button>
+</form>
 <details class="annan-provar"{% if not kan_besluta_jag and (valda | selectattr("sekretess_lagrum") | list or valda | selectattr("provning") | rejectattr("provning", "equalto", "OFFENTLIG") | list) %} open{% endif %}>
 <summary>Vill du att någon annan prövar{% if not kan_besluta_jag %}, till exempel om något kan behöva maskas{% endif %}?</summary>
 <p>Välj vem. Hen får begäran i sin lista Att göra, och du går vidare till nästa sak.</p>
-<form hx-post="/api/begaran/{{ b.id }}/till-provning" hx-disabled-elt="button" data-kraver-inmatning>
+<form hx-post="/api/begaran/{{ b.id }}/till-provning" hx-disabled-elt="button" hx-include="#sok-intyg" data-kraver-inmatning>
     <label for="nu-beslutsfattare">Vem ska pröva?</label>
     <select id="nu-beslutsfattare" name="beslutsfattare" required>
         <option value="" selected disabled>Välj</option>

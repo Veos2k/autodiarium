@@ -375,7 +375,9 @@ def _nya_kolumner(conn):
                     "kontroll_notering TEXT", "sokord TEXT", "kommentar TEXT",
                     "ai_forslag_at TEXT", "ai_sokord TEXT", "ai_fel TEXT",
                     "tilldelad_id INTEGER REFERENCES anvandare(id)",
-                    "svar_handling_id INTEGER", "svar_epost_at TEXT"):
+                    "svar_handling_id INTEGER", "svar_epost_at TEXT",
+                    "sokning_intygad_av INTEGER REFERENCES anvandare(id)",
+                    "sokning_intygad_at TEXT", "sokning_platser TEXT"):
             if col.split()[0] not in beg_cols:
                 conn.execute(f"ALTER TABLE begaran ADD COLUMN {col}")
     # nya kolumner för användare

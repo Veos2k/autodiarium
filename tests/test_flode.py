@@ -62,8 +62,10 @@ def test_nasta_steg_overst_pa_begaran(env):
     assert nu.find("a", href="/") and "Fortsätt senare" in nu.get_text()
     # Rita får inte besluta: hon väljer vem som ska pröva.
     nu = _soup(client, f"/begaran/{full}").select_one("section#nu")
-    assert nu.find("button", attrs={"hx-post": f"/api/begaran/{full}/till-provning"}), "en person kan göra hela flödet"
-    form = nu.find("form", attrs={"hx-post": f"/api/begaran/{full}/till-provning"})
+    intyg = nu.select_one("form#sok-intyg")
+    assert intyg and intyg["hx-post"] == f"/api/begaran/{full}/till-provning" and intyg.find("button"), "en person kan göra hela flödet"
+    assert intyg.select("input[name=sokt_i]") and intyg.select_one("input[name=sokning_intyg]"), "den som samlade intygar sökningen"
+    form = nu.find("form", attrs={"hx-post": f"/api/begaran/{full}/till-provning", "hx-include": "#sok-intyg"})
     assert form and nu["data-steg"] == "samla" and form.find_parent("details"), "någon annan prövar: ett val"
     val = [o.get("value") for o in form.select("select[name=beslutsfattare] option") if o.get("value")]
     assert str(_id(db, "BESLUTSFATTARE")) in val and str(_id(db, "ADMIN")) not in val
@@ -88,8 +90,16 @@ def test_listan_klar_till_provning(env):
     client.cookies.clear()
     logga_in(client, "ADMIN")
     assert _post(client, f"/api/begaran/{tom}/till-provning", {"beslutsfattare": bo}).status_code == 400
+    # Sökintyget (2026-10-01): var har Rita sökt? Felet visas vid fältet.
     r = _post(client, f"/api/begaran/{full}/till-provning", {})
+    assert r.status_code == 400 and r.headers["X-Fel-Falt"] == "sokt_i"
+    r = _post(client, f"/api/begaran/{full}/till-provning", {"sokt_i": "E-post"})
+    assert r.status_code == 400 and r.headers["X-Fel-Falt"] == "sokning_intyg"
+    r = _post(client, f"/api/begaran/{full}/till-provning", {"sokt_i": ["E-post", "Papper", "Hittepå"], "sokt_annat": "Unikum", "sokning_intyg": "1"})
     assert r.status_code == 200 and r.headers["HX-Redirect"] == f"/beslut#b{full}", "Rita prövar själv (det offentliga)"
+    import json as _json
+    assert _json.loads(rader(db, f"SELECT sokning_platser FROM begaran WHERE id = {full}")) == ["E-post", "Papper", "Unikum"]
+    assert rader(db, f"SELECT sokning_intygad_av FROM begaran WHERE id = {full}") == _id(db, "ADMIN")
     assert rader(db, f"SELECT tilldelad_id FROM begaran WHERE id = {full}") is None
     assert _post(client, f"/api/begaran/{full}/till-provning", {"beslutsfattare": _id(db, "ADMIN")}).status_code == 400
     r = _post(client, f"/api/begaran/{full}/till-provning", {"beslutsfattare": bo})

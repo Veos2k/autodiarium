@@ -110,6 +110,7 @@
         {% endif %}
     </details>
     {% endfor %}
+    <p><a href="/begaran/{{ b.id }}?fran=beslut#sok">Sök och lägg till handlingar</a></p>
 
     {% set bara_utlamnande = not user.kan_besluta %}
     {% if not b.handlingar %}
@@ -168,7 +169,12 @@
         {% endif %}
         <fieldset>
             <legend>Kontrollera innan du beslutar</legend>
+            {% if b.sokning_intygad_at %}
+            <p>Sökningen gjordes av {{ b.sokning_intygad_av_namn or "–" }} {{ b.sokning_intygad_at | datum }}: {{ b.sokning_platser_text }}.
+            {% if b.tillagda_efter %}{{ b.tillagda_efter }} {{ "handling har" if b.tillagda_efter == 1 else "handlingar har" }} lagts till efter sökningen.{% endif %}</p>
+            {% else %}
             <label><input type="checkbox" name="andra_system" value="1" required> Jag har sökt i andra system (e-post, lärplattform, papper).</label>
+            {% endif %}
             {% if b.rutor %}<label><input type="checkbox" name="lagrum_varje_ruta" value="1" required> Varje maskning har rätt lagrum.</label>
             {% else %}<input type="hidden" name="lagrum_varje_ruta" value="1">{% endif %}
             <label><input type="checkbox" name="resten_lamnas_ut" value="1" required> {% if b.rutor %}Allt som inte maskas kan lämnas ut.{% else %}Jag har läst handlingarna och prövat om något omfattas av sekretess.{% endif %}</label>
