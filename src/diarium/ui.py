@@ -223,7 +223,8 @@ def sokta_system_text(b, extra=None):
         raw = b[kol] if kol in b.keys() else None
         if raw:
             try:
-                lista = json.loads(raw)
+                # Sidan har ofta redan gjort om JSON-texten till en lista.
+                lista = raw if isinstance(raw, list) else json.loads(raw)
                 if isinstance(lista, list):
                     sokord.extend(str(w) for w in lista if w)
             except (json.JSONDecodeError, TypeError):
@@ -244,7 +245,7 @@ def sokta_system_text(b, extra=None):
     raw_platser = b["sokning_platser"] if "sokning_platser" in b.keys() else None
     if raw_platser:
         try:
-            platser = json.loads(raw_platser)
+            platser = raw_platser if isinstance(raw_platser, list) else json.loads(raw_platser)
             if isinstance(platser, list):
                 for p in platser:
                     if not p or p == "Intygat vid beslutet":

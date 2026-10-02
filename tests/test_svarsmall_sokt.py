@@ -11,6 +11,9 @@ def test_sokta_system_samlar_diariet_sokord_intyg_och_notering():
     assert sokta_system_text(b, "Arkivskåpet") == ("diariet (sökord: Mikael Andersson, vikarie, f-9), e-post, papper, "
                                                   "Unikum, Frågade rektorn och Arkivskåpet")
     assert sokta_system_text({}) == "diariet"
+    # Begäransidan har redan gjort om sökorden till listor (nattestet 2026-10-02: texten blev bara "diariet").
+    assert sokta_system_text({"sokord": ["f-9"], "ai_sokord": ["Mikael Andersson"], "sokning_platser": ["Papper"]}) == \
+        "diariet (sökord: Mikael Andersson, f-9) och papper"
     assert sokta_system_text({"sokord": "inte json", "sokning_platser": None}) == "diariet"
 
 
