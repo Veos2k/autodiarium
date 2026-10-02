@@ -141,7 +141,7 @@ def att_gora(conn, user, now=None):
 
 # Guidens text för varje sida. (mönster, fas, text). Texten beskriver sidan och nästa steg, med knapparnas namn.
 _SIDOR = [
-    (r"/", "in", "Det här är Idag. Överst står det du ska göra, i ordning, med det mest bråttom först. "
+    (r"/", "in", "Det här är Idag. Överst står det du ska göra, i ordning, med det som är mest bråttom först. "
                "Under Att granska ligger nya handlingar: öppna en, jämför AI-stödets förslag med filen, rätta det som är fel "
                "och klicka Godkänn."),
     (r"/skapa", "in", "Här lägger du in nya handlingar. Dra in filerna, välj om de kom in utifrån eller om skolan skrev dem, "
