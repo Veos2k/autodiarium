@@ -2,7 +2,11 @@
 import contextvars
 
 # Kontextvariabel: vilket datumformat ska användas för denna request?
-datumformat_var = contextvars.ContextVar("datumformat", default="AUTO")
+datumformat_var = contextvars.ContextVar("datumformat", default="ISO")
+# Formatet som webbläsaren föreslår. Används bara när personen själv har valt "Automatiskt".
+webblasar_var = contextvars.ContextVar("datumformat_webblasare", default="ISO")
+# Standard är svenskt datum (ISO, 2026-09-25), för alla och även utan inloggning (användaren 2026-10-02).
+STANDARD = "ISO"
 
 FORMAT = ("AUTO", "ISO", "EU_PUNKT", "EU_SNED", "US")
 

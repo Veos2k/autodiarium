@@ -10,7 +10,7 @@
             <td class="partcell" data-etikett="{{ 'Till' if r.riktning == 'UPPRATTAD' else 'Från' }}">{% if r.riktning == "UPPRATTAD" %}{{ (r.mottagare | kort_adress) or "–" }}{% else %}{{ (r.avsandare | kort_adress) or "–" }}{% endif %}{% if ("mottagare" if r.riktning == "UPPRATTAD" else "avsandare") in r.dolda %} <span class="badge badge-varning" title="Visas inte i det offentliga diariet">dold</span>{% endif %}</td>
             <td class="nowrap processcell" data-etikett="Process">{% if r.process_kod %}<span title="{{ r.process_namn }}">{{ r.process_kod }}</span>{% else %}–{% endif %}</td>
             <td class="sekrcell">{% for l in r.lagrum %}{% set lank = l | lagrum_lank %}{% if lank %}<a class="badge badge-varning" href="{{ lank }}" title="Läs om {{ l }} i lagwikin">{{ l }}</a>{% else %}<span class="badge badge-varning">{{ l }}</span>{% endif %} {% else %}<span class="tom">–</span>{% endfor %}</td>
-            <td class="statuscell">{% if r.granskad_av %}<span class="badge badge-ok">Granskad</span>{% else %}<span class="badge badge-varning">Att granska</span>{% endif %}<br><small>{{ r.allman_text }}</small></td>
+            <td class="statuscell">{% if r.makulerad_at %}<span class="badge badge-varning" title="Felregistreringen är makulerad. Numret och skälet står kvar i diariet. Filen och dess text är borttagna.">Makulerad</span>{% elif r.granskad_av %}<span class="badge badge-ok">Granskad</span>{% else %}<span class="badge badge-varning">Att granska</span>{% endif %}<br><small>{{ r.allman_text }}</small></td>
         </tr>
         {% endfor %}
 {% if sida_nu < sidor %}

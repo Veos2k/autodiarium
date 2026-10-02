@@ -62,9 +62,9 @@ def test_makulera_dubbelregistrering(env, tmp_path, monkeypatch):
     assert not s.select_one("#makulera") and not s.select_one("form#uppgifter")
     r = client.post(f"/api/handlingar/{b}/makulera", data={"skal": "TEST", "text": "Försöker igen här."}, headers=_h(client))
     assert r.status_code == 400
-    # Den försvinner ur sökningen och ur listan att granska. Den andra står kvar.
+    # Den står kvar i sökningen, märkt Makulerad (användaren 2026-10-02: åtgärden ska synas i diariet).
     ids = [int(x.get_text(strip=True)) for x in BeautifulSoup(client.get("/sok").text, "html.parser").select("table.traffar tbody td:first-child > a")]
-    assert b not in ids and a in ids
+    assert b in ids and a in ids
 
 
 def test_prövad_handling_och_begaran_makuleras_inte(env):

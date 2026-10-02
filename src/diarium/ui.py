@@ -660,10 +660,9 @@ def register_ui_routes(app):
             user = anvandare(conn, request)
             if user:
                 row = conn.execute("SELECT datumformat FROM anvandare WHERE id = ?", (user["id"],)).fetchone()
-                user["datumformat"] = (row["datumformat"] if row and row["datumformat"] else "AUTO")
-                # Om användaren har ett eget val, skriv över kontextvariabeln
-                if user["datumformat"] != "AUTO":
-                    df.datumformat_var.set(user["datumformat"])
+                user["datumformat"] = (row["datumformat"] if row and row["datumformat"] else df.STANDARD)
+                # Personens eget val. Automatiskt = det format webbläsaren föreslår.
+                df.datumformat_var.set(df.webblasar_var.get() if user["datumformat"] == "AUTO" else user["datumformat"])
             return user
         finally:
             conn.close()
@@ -1497,7 +1496,7 @@ def register_ui_routes(app):
             # Hämta användarens spara val
             row = conn.execute("SELECT tema, datumformat FROM anvandare WHERE id = ?", (user["id"],)).fetchone()
             valt_tema = row["tema"] or ""
-            valt_datumformat = row["datumformat"] or "AUTO"
+            valt_datumformat = row["datumformat"] or df.STANDARD
         finally:
             conn.close()
         html = render_template("mitt_konto.html", {

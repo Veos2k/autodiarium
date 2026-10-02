@@ -63,8 +63,9 @@ def test_tema_per_anvandare_och_kvar_efter_ny_inloggning(env):
 def test_datumformat_sparas_och_syns(env):
     client, db = env
     logga_in(client, "ADMIN")
-    html = client.get("/", follow_redirects=False).text
-    assert 'data-datumformat="AUTO"' in html
+    html = client.get("/", headers={"Accept-Language": "en-US,en;q=0.9"}, follow_redirects=False).text
+    assert 'data-datumformat="ISO"' in html, "standard är svenskt datum (användaren 2026-10-02)"
+    assert re.search(r"\b20\d\d-\d\d-\d\d\b", html) and not re.search(r"\b\d\d/\d\d/20\d\d\b", html), "ISO även med engelsk webbläsare"
     assert client.post("/api/konto/datumformat", data={"datumformat": "XX"}, headers=_h(client)).status_code == 400
     assert client.post("/api/konto/datumformat", data={"datumformat": "US"}, headers=_h(client)).status_code == 200
     html = client.get("/", follow_redirects=False).text
@@ -84,9 +85,10 @@ def test_datumformat_sparas_och_syns(env):
     ("en-GB,en;q=0.9", r"\b\d\d/\d\d/20\d\d\b"),
 ])
 def test_automatiskt_datumformat_efter_webblasarens_sprak(env, sprak, monster):
-    """Automatiskt: formatet följer platsen, alltså webbläsarens språk och land."""
+    """Valet Automatiskt: formatet följer platsen, alltså webbläsarens språk och land."""
     client, _ = env
     logga_in(client, "ADMIN")
+    assert client.post("/api/konto/datumformat", data={"datumformat": "AUTO"}, headers=_h(client)).status_code == 200
     html = client.get("/", headers={"Accept-Language": sprak}, follow_redirects=False).text
     assert re.search(monster, html), sprak
 
@@ -148,6 +150,7 @@ def test_automatiskt_foljer_webblasarens_kaka(env):
     """app.js räknar fram formatet ur språk, land och tidszon och sparar det i kakan datumformat_auto."""
     client, db = env
     logga_in(client, "ADMIN")
+    client.post("/api/konto/datumformat", data={"datumformat": "AUTO"}, headers=_h(client))
     client.cookies.set("datumformat_auto", "EU_PUNKT")
     html = client.get("/", headers={"Accept-Language": "en-US"}).text
     import re

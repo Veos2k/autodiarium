@@ -126,7 +126,9 @@ def sok_lista(conn, params, sida=1, per_sida=PER_SIDA):
     conn.create_function("kodtext", 1, lambda k: KODER.get(k, k or "") if k else "", deterministic=True)
     q = str(params.get("q") or "").strip()
     termer = tolka(q)
-    villkor, param = ["h.gallrad_at IS NULL"], []
+    # Gallrade handlingar visas inte. En makulerad felregistrering visas: numret, datumet, beskrivningen och skälet
+    # står kvar i diariet, men filen och dess text är borttagna (användaren 2026-10-02).
+    villkor, param = ["(h.gallrad_at IS NULL OR h.makulerad_at IS NOT NULL)"], []
     for t, ut in termer:
         sql, p = _term_sql(t)
         villkor.append(("NOT " if ut else "") + sql)
@@ -195,7 +197,7 @@ def sok_lista(conn, params, sida=1, per_sida=PER_SIDA):
         "SELECT h.id, h.beskrivning, h.avsandare, h.mottagare, h.riktning, h.allman_status, h.kanal, "
         "h.process_kod, p.namn AS process_namn, h.sekretess_lagrum, h.sekretess_falt, h.granskad_av, "
         "COALESCE(h.inkom_at, h.upprattad_at) AS datum, h.arende_id, a.arende_nr, a.rubrik AS arende_rubrik, "
-        "CASE WHEN h.allman_status = 'FORE_2027' THEN 1 ELSE 0 END AS fore_2027, COUNT(*) OVER () AS _antal "
+        "CASE WHEN h.allman_status = 'FORE_2027' THEN 1 ELSE 0 END AS fore_2027, h.makulerad_at, COUNT(*) OVER () AS _antal "
         + fran + f" ORDER BY {order} LIMIT ? OFFSET ?",
         param + order_param + [per_sida, (sida - 1) * per_sida])]
     antal = rader[0]["_antal"] if rader else conn.execute("SELECT COUNT(*) " + fran, param).fetchone()[0]

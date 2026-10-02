@@ -234,12 +234,14 @@ class DatumformatMiddleware:
                     namn, _, varde = del_.strip().partition("=")
                     if namn == "datumformat_auto":
                         kaka = varde
-        val = self.df.fran_webblasaren(kaka) or self.df.upplost("AUTO", accept)
-        token = self.df.datumformat_var.set(val)
+        # Standard är svenskt datum. Webbläsarens förslag sparas och används bara om personen har valt Automatiskt.
+        token_w = self.df.webblasar_var.set(self.df.fran_webblasaren(kaka) or self.df.upplost("AUTO", accept))
+        token = self.df.datumformat_var.set(self.df.STANDARD)
         try:
             await self.app(scope, receive, send)
         finally:
             self.df.datumformat_var.reset(token)
+            self.df.webblasar_var.reset(token_w)
 
 
 app.add_middleware(DatumformatMiddleware)

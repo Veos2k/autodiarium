@@ -34,16 +34,12 @@
 
 <details class="installning" id="datum">
 <summary><h2>Datum</h2></summary>
-<p>Välj hur datum visas och skrivs. Automatiskt följer språket och landet i din webbläsare.</p>
+<p>Välj hur datum visas. Standard är svenskt datum, till exempel 2026-09-25. Datumfält som du fyller i visas ändå på webbläsarens språk.</p>
 <form data-autospara hx-post="/api/konto/datumformat" data-kraver-inmatning hx-trigger="change" hx-target="#sparat-konto-datum">
     <span id="sparat-konto-datum" class="sparat" role="status" aria-live="polite"></span>
     <label class="temakort">
-        <input type="radio" name="datumformat" value="AUTO" {% if valt_datumformat == "AUTO" %}checked{% endif %}>
-        <strong>Automatiskt (efter din webbläsare)</strong>
-    </label>
-    <label class="temakort">
         <input type="radio" name="datumformat" value="ISO" {% if valt_datumformat == "ISO" %}checked{% endif %}>
-        <strong>2026-09-25 (svenskt)</strong>
+        <strong>2026-09-25 (svenskt, standard)</strong>
     </label>
     <label class="temakort">
         <input type="radio" name="datumformat" value="EU_PUNKT" {% if valt_datumformat == "EU_PUNKT" %}checked{% endif %}>
@@ -56,6 +52,10 @@
     <label class="temakort">
         <input type="radio" name="datumformat" value="US" {% if valt_datumformat == "US" %}checked{% endif %}>
         <strong>09/25/2026 (USA)</strong>
+    </label>
+    <label class="temakort">
+        <input type="radio" name="datumformat" value="AUTO" {% if valt_datumformat == "AUTO" %}checked{% endif %}>
+        <strong>Efter språket i din webbläsare</strong>
     </label>
 </form>
 </details>
