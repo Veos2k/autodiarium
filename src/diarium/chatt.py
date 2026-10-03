@@ -348,10 +348,7 @@ async def svara(conn, user, fraga, historik, sida=None):
                 per_facett = {}
                 for t in taggrader:
                     per_facett.setdefault(t["facett"], []).append(f"{t['slug']} = {t['namn']}")
-                tagg_delar = []
-                for f, s in per_facett.items():
-                    tagg_delar.append(f"{f}: " + " ".join(s))
-                tagg_text = "; ".join(tagg_delar)
+                tagg_text = "; ".join(f"{f}: " + " ".join(s) for f, s in per_facett.items())
                 messages[0]["content"] += f"\nGodkända taggar att välja bland (facett: slug = namn): {tagg_text}\n"
                 messages[0]["content"] += (
                     "Dokumenttyp: ett mejl får alltid e-postmeddelande och dessutom vad det är, "
@@ -410,17 +407,15 @@ async def svara(conn, user, fraga, historik, sida=None):
                 result = json.dumps({"fel": f"gränsen på {MAX_UPPSLAG} uppslag för en fråga är nådd"}, ensure_ascii=False)
             else:
                 verktygsanrop += 1
-                if namn == "sakerhetskopia_status":
-                    result = run_verktyg(conn, namn, args)
-                elif namn in ("andra_handling", "skapa_arende", "koppla_till_arende", "registrera_begaran", "godkann_handling",
-                              "expediera_begaran", "hantera_rattelse",
-                              "sakerhetskopia_starta", "sakerhetskopia_installning"):
+                if namn in ("andra_handling", "skapa_arende", "koppla_till_arende", "registrera_begaran", "godkann_handling",
+                            "expediera_begaran", "hantera_rattelse",
+                            "sakerhetskopia_starta", "sakerhetskopia_installning"):
                     res, fraga_ = bekrafta(conn, user, sida, namn, args)
                     if fraga_:
                         res = {"vantar_pa_svar": True, "fragan_som_visas": fraga_["fraga"],
                                "obs": "Allt i frågan görs med ett enda Ja. Inget är gjort ännu."}
-                    if fraga_ and len(effekt["bekrafta"]) < 3:
-                        effekt["bekrafta"].append(fraga_)
+                        if len(effekt["bekrafta"]) < 3:
+                            effekt["bekrafta"].append(fraga_)
                     result = json.dumps(res, ensure_ascii=False)
                 elif namn == "vantar_pa_mig":
                     try:
@@ -1233,7 +1228,6 @@ def hjalp_sok(fraga):
             text = fh.read()
         if text.startswith("---\n") and "\n---\n" in text[4:]:
             text = text[4:].split("\n---\n", 1)[1]
-        lag = text.lower()
         antal = poang(text, ord_)
         if not antal:
             continue

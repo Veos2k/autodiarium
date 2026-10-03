@@ -1,7 +1,6 @@
 """UI: Jinja2 templates + HTMX, Swedish text."""
 import os
 import json
-import secrets
 import hashlib
 import contextvars
 
@@ -17,7 +16,6 @@ from . import datumformat as df
 TEMPLATES_DIR = os.path.join(os.path.dirname(__file__), "templates")
 STATIC_DIR = os.path.join(os.path.dirname(__file__), "static")
 
-from datetime import datetime
 from zoneinfo import ZoneInfo
 
 # Map codes to Swedish labels
@@ -205,7 +203,6 @@ DEMO_KODER = ("admin-token", "beslutsfattare-token", "revisor-token")
 
 def demo_kod(conn, user):
     """I demoläget: personens inloggningskod, om det är en av demokoderna. Annars None."""
-    import hashlib
     if os.environ.get("DIARIUM_DEMO") != "1" or not user:
         return None
     rad = conn.execute("SELECT token_hash FROM anvandare WHERE id = ?", (user["id"],)).fetchone()
