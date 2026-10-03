@@ -97,7 +97,7 @@ def _filinfo(path):
     return len(data), hashlib.sha256(data).hexdigest()
 
 
-def _kontrollera_earkiv(paket):
+def kontrollera_sip(paket):
     """Kontrollera att paketet stämmer överens med METS.xml."""
     fel = []
     mets_path = os.path.join(paket, "METS.xml")
@@ -1066,11 +1066,6 @@ def _skriv_mets(mapp, mets_path, objid, huvudman_namn, huvudman_orgnr, fil_filer
     ET.ElementTree(mets).write(mets_path, encoding="UTF-8", xml_declaration=True)
 
 
-def kontrollera_sip(mapp):
-    """Kontrollera att paketet stämmer överens med METS.xml. Returnerar {"ok": bool, "fel": [str]}."""
-    return _kontrollera_earkiv(mapp)
-
-
 
 def _hitta_verktyg():
     """Var E-ARK:s validerare (commons-ip) och veraPDF finns. None om de saknas."""
@@ -1161,7 +1156,7 @@ def main(argv=None):
     a = p.parse_args(argv)
 
     if a.kontrollera:
-        res = _kontrollera_earkiv(a.kontrollera)
+        res = kontrollera_sip(a.kontrollera)
         if a.officiell:
             res["officiell"] = officiell_validering(a.kontrollera)
             for del_ in res["officiell"].values():

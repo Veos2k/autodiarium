@@ -49,11 +49,6 @@ BESKRIVNING). Var ärlig. Hellre en osäkerhet för mycket: registratorn granska
 taggar: 1–8 slugs ur listan Taggar ovan. Aldrig namn eller känsliga ord."""
 
 
-def get_mcp_token():
-    """Get MCP token from env."""
-    return os.environ.get("DIARIUM_MCP_TOKEN", "")
-
-
 def get_llm_url():
     """Get local LLM URL from env."""
     return os.environ.get("LOCAL_LLM_URL", "http://127.0.0.1:8080")
@@ -233,20 +228,6 @@ person eller ett annat skyddat intresse, till exempel en faktura, ett protokoll 
 eller ett allmänt informationsmejl.
 Svara OSAKER om du inte kan avgöra. Hitta aldrig på en paragraf som inte står i katalogen."""
 
-def kontroll_schema(lagrum):
-    """Schema för andra passet. battre_lagrum är en lista att välja ur: modellen kan inte
-    skriva fritext som "inget passar", för då går rättelsen förlorad."""
-    return {
-        "type": "object",
-        "properties": {
-            "passar": {"type": "string", "enum": ["JA", "NEJ", "OSAKER"]},
-            "battre_lagrum": {"type": "string", "enum": ["INGET"] + list(lagrum)},
-            "skal": {"type": "string", "maxLength": 300},
-        },
-        "required": ["passar", "battre_lagrum", "skal"],
-    }
-
-
 async def kontrollera_lagrum(sekretess_text, handling_text, lagrum, motivering, llm=None):
     """Andra passet: AI:n prövar sitt eget förslag mot katalogen innan det sparas.
     Returnerar (lagrum, osaker, skal). Markeringen tas aldrig bort: en markering för mycket
@@ -255,12 +236,22 @@ async def kontrollera_lagrum(sekretess_text, handling_text, lagrum, motivering, 
         return lagrum, False, ""
     from .katalog import LAGRUM
     llm = llm or ask_llm
+    # battre_lagrum är en lista att välja ur: modellen kan inte skriva fritext som "inget passar".
+    schema = {
+        "type": "object",
+        "properties": {
+            "passar": {"type": "string", "enum": ["JA", "NEJ", "OSAKER"]},
+            "battre_lagrum": {"type": "string", "enum": ["INGET"] + list(LAGRUM)},
+            "skal": {"type": "string", "maxLength": 300},
+        },
+        "required": ["passar", "battre_lagrum", "skal"],
+    }
     prompt = (f"Sekretesskatalog:\n{sekretess_text}\n\n"
               f"Handling:\n{handling_text[:2000]}\n\n"
               f"Föreslaget lagrum: {lagrum}\nMotivering: {motivering}\n\n"
               "Passar lagrummet?")
     try:
-        svar = await llm(prompt, KONTROLL_SYSTEM, kontroll_schema(LAGRUM))
+        svar = await llm(prompt, KONTROLL_SYSTEM, schema)
     except Exception as e:
         print(f"kontrollera_lagrum misslyckades: {e}")
         return lagrum, True, "kontrollen kunde inte göras"
@@ -346,17 +337,6 @@ namnet, eller genom klass och händelse, eller genom förälderns namn.
 Svara med tom lista om handlingen inte innehåller något känsligt."""
 
 
-def granskning_schema():
-    return {
-        "type": "object",
-        "properties": {
-            "kategorier": {"type": "array", "items": {"type": "string", "enum": list(KANSLIGA_KATEGORIER)}},
-            "skal": {"type": "string", "maxLength": 400},
-        },
-        "required": ["kategorier", "skal"],
-    }
-
-
 def lagrum_for_kategorier(kategorier):
     """Kategorierna som lagrum. HALSA ger OSL 21:1 bara när ingen mer precis kategori täcker uppgiften.
     I förskolan gäller 23:1 och i fritidshemmet 23:3 för allt om barnet: då läggs skolans 23:2 inte till."""
@@ -372,9 +352,17 @@ def lagrum_for_kategorier(kategorier):
 async def granska_kanslighet(handling_text, llm=None):
     """Tredje passet. Returnerar (lagrum som borde finnas med, skäl). Går det inte, ([], "")."""
     llm = llm or ask_llm
+    schema = {
+        "type": "object",
+        "properties": {
+            "kategorier": {"type": "array", "items": {"type": "string", "enum": list(KANSLIGA_KATEGORIER)}},
+            "skal": {"type": "string", "maxLength": 400},
+        },
+        "required": ["kategorier", "skal"],
+    }
     try:
         svar = await llm(f"Handling:\n{handling_text[:6000]}\n\nVilka känsliga uppgifter finns?", GRANSKNING_SYSTEM,
-                         granskning_schema())
+                         schema)
     except Exception as e:
         print(f"granska_kanslighet misslyckades: {type(e).__name__}: {e}")
         return [], ""
@@ -913,15 +901,14 @@ async def process_inkorg_once(token, llm_func=None):
                         args[falt] = fore
                 
                 # Tredje passet (körs före kontrollen): leta efter känsliga uppgifter som första passet missade.
-                if True:
-                    extra, skal3 = await granska_kanslighet(handling_text, ask_llm if riktig_modell else llm_func)
-                    nya_lagrum = [x for x in extra if x not in args["sekretess_lagrum"]]
-                    if nya_lagrum:
-                        oro.append(("ROD", "Den första genomgången missade en känslig uppgift som den andra hittade ("
-                                    + ", ".join(nya_lagrum) + ")."))
-                        args["sekretess_lagrum"] = list(args["sekretess_lagrum"]) + nya_lagrum
-                        args["motivering"] = (args["motivering"] + f" Granskningen hittade fler känsliga uppgifter "
-                                              f"({', '.join(nya_lagrum)}): {skal3}").strip()
+                extra, skal3 = await granska_kanslighet(handling_text, ask_llm if riktig_modell else llm_func)
+                nya_lagrum = [x for x in extra if x not in args["sekretess_lagrum"]]
+                if nya_lagrum:
+                    oro.append(("ROD", "Den första genomgången missade en känslig uppgift som den andra hittade ("
+                                + ", ".join(nya_lagrum) + ")."))
+                    args["sekretess_lagrum"] = list(args["sekretess_lagrum"]) + nya_lagrum
+                    args["motivering"] = (args["motivering"] + f" Granskningen hittade fler känsliga uppgifter "
+                                          f"({', '.join(nya_lagrum)}): {skal3}").strip()
                 # Ett fält döljs bara med ett lagrum. Utan lagrum döljs inget (servern säger annars nej).
                 if args["sekretess_falt"] and not args["sekretess_lagrum"]:
                     args["sekretess_falt"] = []
@@ -1061,7 +1048,7 @@ async def main():
     parser.add_argument("--once", action="store_true", help="gå igenom kön en gång och avsluta")
     args = parser.parse_args()
 
-    token = get_mcp_token()
+    token = os.environ.get("DIARIUM_MCP_TOKEN", "")
     if not token:
         # Slutkod 1, så att systemd visar felet (förut avslutades agenten tyst med 0)
         sys.exit("DIARIUM_MCP_TOKEN saknas: sätt MCP-nyckeln från diarium-init (eller diarium-init --ny-mcp-nyckel).")
