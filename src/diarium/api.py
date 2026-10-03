@@ -362,7 +362,6 @@ async def installningar_uppgifter_post(request: Request):
                 if key.startswith("avgift") and not val:
                     if fore:
                         conn.execute("DELETE FROM installning WHERE nyckel = ?", (key,))
-                        from .db import logg
                         logg(conn, "ANVANDARE", "DELETE", "installning", key, aktor_id=str(user["id"]),
                              fore=fore["varde"], efter=None)
                     continue
@@ -370,7 +369,6 @@ async def installningar_uppgifter_post(request: Request):
                 if fore and fore["varde"] == val:
                     continue
                 conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES (?, ?)", (key, val))
-                from .db import logg
                 logg(conn, "ANVANDARE", "UPDATE", "installning", key, aktor_id=str(user["id"]),
                      fore=fore["varde"] if fore else None, efter=val)
         is_htmx = request.headers.get("hx-request") == "true"
@@ -395,7 +393,6 @@ async def installningar_provlasning_post(request: Request):
     conn = get_db()
     try:
         with conn:
-            from .db import logg
             logg(conn, "ANVANDARE", "KONTROLL", "backup", None, kanal="provlasning",
                  aktor_id=str(user["id"]),
                  efter=json.dumps({"ok": True, "manuell": True, "notering": notering, "kalla": None},
@@ -548,7 +545,6 @@ async def sakerhetskopia_nyckel_post(request: Request):
         except ValueError as e:
             raise HTTPException(400, str(e))
         with conn:
-            from .db import logg
             logg(conn, "ANVANDARE", "CREATE", "gpg_nyckel", fp, aktor_id=str(user["id"]))
         return Response(status_code=204, headers={"HX-Redirect": "/sakerhetskopia#backup-installningar"})
     finally:
@@ -1056,7 +1052,6 @@ async def handling_chatt_andring(request: Request, id: int):
 def _via_chatten(conn, form, user, tabell, rad_id):
     """Personen klickade Ja i chatten. Loggas som en egen rad: gjort av personen, via chatten."""
     if str(form.get("via", "")) == "chatten":
-        from .db import logg
         logg(conn, "ANVANDARE", "VIA_CHATT", tabell, rad_id, aktor_id=str(user["id"]))
         conn.commit()
 
@@ -1127,11 +1122,6 @@ async def handling_makulera(request: Request, id: int):
         conn.close()
 
 
-def _ihp_db_path():
-    db_path = db_sokvag()
-    return db_path
-
-
 @app.post("/api/ihp/utkast")
 async def ihp_utkast(request: Request):
     """Spara utkastet till informationshanteringsplanen (registratorn). AI-stödet börjar granska det direkt."""
@@ -1151,7 +1141,7 @@ async def ihp_utkast(request: Request):
     # Nästa steg börjar av sig självt: AI-stödet granskar det sparade utkastet (fel hittat av användaren 2026-09-28:
     # efter Spara hände inget, och Granska låg högst upp på sidan utan att något pekade dit).
     try:
-        ihp.starta_ai(_ihp_db_path(), vid, "GRANSKA")
+        ihp.starta_ai(db_sokvag(), vid, "GRANSKA")
         svar = "Klart. Utkastet är sparat. AI-stödet granskar det nu mot lagarna. Det tar några minuter."
     except ValueError:
         svar = "Klart. Utkastet är sparat. AI-stödet arbetar redan med planen. Granska igen när det är klart."
@@ -1170,7 +1160,7 @@ async def ihp_granska(request: Request):
     finally:
         conn.close()
     try:
-        ihp.starta_ai(_ihp_db_path(), u["id"], "GRANSKA")
+        ihp.starta_ai(db_sokvag(), u["id"], "GRANSKA")
     except ValueError as e:
         raise HTTPException(409, str(e))
     return Response(content=json.dumps({"ok": True}), media_type="application/json", headers={"HX-Refresh": "true"})
@@ -1191,7 +1181,7 @@ async def ihp_andra(request: Request):
     finally:
         conn.close()
     try:
-        ihp.starta_ai(_ihp_db_path(), u["id"], "ANDRA", instruktion[:2000])
+        ihp.starta_ai(db_sokvag(), u["id"], "ANDRA", instruktion[:2000])
     except ValueError as e:
         raise HTTPException(409, str(e))
     return Response(content=json.dumps({"ok": True}), media_type="application/json", headers={"HX-Refresh": "true"})
@@ -1211,7 +1201,7 @@ async def ihp_ai_godkann(request: Request, jid: int):
     finally:
         conn.close()
     try:
-        ihp.starta_ai(_ihp_db_path(), vid, "GRANSKA")  # det ändrade utkastet granskas direkt
+        ihp.starta_ai(db_sokvag(), vid, "GRANSKA")  # det ändrade utkastet granskas direkt
     except ValueError:
         pass
     return Response(content=json.dumps({"ok": True}), media_type="application/json", headers={"HX-Refresh": "true"})
@@ -1284,7 +1274,7 @@ async def lagwiki_kontrollera(request: Request):
     """Hämta lagtexten nu och jämför med wikin (i bakgrunden)."""
     from . import lagkallor
     require_role(request, "ADMIN")
-    if not lagkallor.starta(_ihp_db_path()):
+    if not lagkallor.starta(db_sokvag()):
         raise HTTPException(409, "En kontroll pågår redan. Vänta tills den är klar.")
     return Response(content=json.dumps({"ok": True}), media_type="application/json", headers={"HX-Refresh": "true"})
 
@@ -1301,7 +1291,6 @@ async def lagwiki_intervall(request: Request):
     try:
         with conn:
             conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('lagwiki_intervall', ?)", (v,))
-            from .db import logg
             logg(conn, "ANVANDARE", "UPDATE", "installning", "lagwiki_intervall", efter=v, aktor_id=str(user["id"]))
     finally:
         conn.close()
