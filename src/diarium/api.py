@@ -335,7 +335,8 @@ async def installningar_uppgifter_post(request: Request):
                 if key not in body:
                     continue
                 if key == "swish_nummer" and not re.fullmatch(r"[0-9 \-]{0,20}", str(body[key]).strip()):
-                    raise HTTPException(400, "Swishnumret får bara ha siffror, till exempel 123 456 78 90.")
+                    raise HTTPException(400, "Swishnumret får bara ha siffror, till exempel 123 456 78 90.",
+                                        headers={"X-Fel-Falt": "swish_nummer"})
                 if key == "huvudman_dso_epost":
                     val = str(body[key]).strip()
                     if val:
@@ -352,8 +353,11 @@ async def installningar_uppgifter_post(request: Request):
                         if (int(val) if key == "avgift_fri_sidor" else float(val)) < 0:
                             raise ValueError
                     except ValueError:
-                        raise HTTPException(400, "Avgiften ska vara ett tal, till exempel 2 eller 2.50. "
-                                                 "Antal fria sidor ska vara ett heltal.")
+                        # Felet visas vid fältet (nattestet 2026-10-03).
+                        raise HTTPException(400, "Antal fria sidor ska vara ett heltal, till exempel 5."
+                                            if key == "avgift_fri_sidor" else
+                                            "Avgiften ska vara ett tal, till exempel 2 eller 2.50.",
+                                            headers={"X-Fel-Falt": key})
                 fore = conn.execute("SELECT varde FROM installning WHERE nyckel = ?", (key,)).fetchone()
                 if key.startswith("avgift") and not val:
                     if fore:
