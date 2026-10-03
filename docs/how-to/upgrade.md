@@ -25,7 +25,7 @@ Run `git` with `sudo`: the code belongs to root, and git refuses to work in anot
 
 ## Step 2: Take a backup
 
-As registrar: **Säkerhetskopia** → **Gör nu** → **Ta en kopia nu**, and wait until it is done. Or on the server:
+As system administrator: **Säkerhetskopia** → **Gör nu** → **Ta en kopia nu**, and wait until it is done. Or on the server:
 
 ```bash
 sudo diarium sakerhetskopia

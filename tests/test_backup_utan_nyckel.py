@@ -9,7 +9,7 @@ def test_utan_nyckel_ingen_kryssruta(env, monkeypatch):
     monkeypatch.delenv("DIARIUM_BACKUP_MOTTAGARE", raising=False)
     monkeypatch.delenv("DIARIUM_BACKUP_LOSENFIL", raising=False)
     client, _db = env
-    logga_in(client, "ADMIN")
+    logga_in(client, "SYSADMIN")
     s = BeautifulSoup(client.get("/sakerhetskopia").text, "html.parser")
     assert s.select_one("input#krypterad") is None
     assert "ingen krypteringsnyckel är inställd" in s.get_text()
@@ -18,7 +18,7 @@ def test_utan_nyckel_ingen_kryssruta(env, monkeypatch):
 def test_med_nyckel_kryssruta(env, monkeypatch):
     monkeypatch.setenv("DIARIUM_BACKUP_LOSENFIL", "/finns/inte")
     client, _db = env
-    logga_in(client, "ADMIN")
+    logga_in(client, "SYSADMIN")
     s = BeautifulSoup(client.get("/sakerhetskopia").text, "html.parser")
     assert s.select_one("input#krypterad[checked]") is not None
 

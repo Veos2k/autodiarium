@@ -13,9 +13,9 @@ def test_init_en_gang_och_ny_nyckel(tmp_path, monkeypatch, capsys):
     from diarium.init import main
     assert main(["--namn", "Rita"]) == 0
     ut = capsys.readouterr().out
-    token = [r.split(": ")[1] for r in ut.splitlines() if r.startswith("ADMIN token")][0]
+    token = [r.split(": ")[1] for r in ut.splitlines() if r.startswith("SYSADMIN token")][0]
     c = sqlite3.connect(db)
-    assert c.execute("SELECT namn, roll, token_hash FROM anvandare").fetchall() == [("Rita", "ADMIN", hashlib.sha256(token.encode()).hexdigest())]
+    assert c.execute("SELECT namn, roll, token_hash FROM anvandare").fetchall() == [("Rita", "SYSADMIN", hashlib.sha256(token.encode()).hexdigest())]
     nyckel = c.execute("SELECT varde FROM installning WHERE nyckel = 'mcp_token'").fetchone()[0]
     logg = c.execute("SELECT tabell, atgard, aktor_id FROM audit_logg ORDER BY id").fetchall()
     assert ("anvandare", "CREATE", "diarium-init") in logg and ("installning", "CREATE", "diarium-init") in logg

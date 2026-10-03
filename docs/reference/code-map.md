@@ -68,7 +68,7 @@ pyproject.toml, uv.lock the package, its commands and the exact library versions
 |---|---|
 | `mcp_server.py` | The MCP server: every tool and resource the AI may use, authentication, rate limit, audit |
 | `agent.py` | The AI agent's loop: OCR, proposals for documents, cases and requests, the prompts and JSON schemas |
-| `godkannande.py` | The AI's requests that the registrar approves (backups) |
+| `godkannande.py` | The AI's requests that the system administrator approves (backups) |
 
 ### Operation
 

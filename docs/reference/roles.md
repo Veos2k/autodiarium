@@ -5,7 +5,8 @@ Every person who logs in has one role. The role decides which pages they see and
 
 | Role | Code | Swedish | Typical person |
 |---|---|---|---|
-| Registrar | `ADMIN` | Registrator | The person who keeps the diarium. Also manages settings and users. |
+| System administrator | `SYSADMIN` | Systemadministratör | Everything the registrar can do, plus users and roles, backups and the default theme |
+| Registrar | `ADMIN` | Registrator | The person who keeps the diarium: registration, requests, operator details, fees, delegation, plan, law wiki |
 | Decision-maker | `BESLUTSFATTARE` | Beslutsfattare | The principal (*rektor*) or the head of the operator |
 | Auditor | `REVISOR` | Revisor | Checks the log. Cannot see documents or change anything. |
 
@@ -13,6 +14,9 @@ The AI assistant has **no role** in the web interface. It works only through the
 can never decide, release or approve anything. See [People decide, the AI proposes](../explanation/human-in-the-loop.md).
 
 ## What each role can do
+
+The system administrator can do everything in the Registrar column, so the tables below show the registrar.
+Only the **Settings and operation** table has a separate column.
 
 ✓ = yes. **D** = yes, if the person is named in the registered delegation decision (and confirms with their own
 login code). – = no.
@@ -58,14 +62,20 @@ The auditor's start page is the log. Everyone's actions are in the log, includin
 
 ### Settings and operation
 
-| Action | Registrar | Decision-maker | Auditor |
-|---|---|---|---|
-| **Inställningar**: operator details, fees, users, themes | ✓ | – | – |
-| Draft the delegation decision and register the signed copy | ✓ | – | – |
-| The information management plan: edit, AI review, adopt | ✓ | – | – |
-| The law wiki: settings, check now, approve updates | ✓ | – | – |
-| **Säkerhetskopia**: copies, restore, exports, archive packages, settings, approve AI requests | ✓ | – | – |
-| Own account: theme, date format, log out everywhere | ✓ | ✓ | ✓ |
+| Action | System administrator | Registrar | Decision-maker | Auditor |
+|---|---|---|---|---|
+| **Inställningar**: operator details, fees, four eyes | ✓ | ✓ | – | – |
+| Draft the delegation decision, register the signed copy, remove the right to decide | ✓ | ✓ | – | – |
+| The information management plan: edit, AI review, adopt | ✓ | ✓ | – | – |
+| The law wiki: settings, check now, approve updates | ✓ | ✓ | – | – |
+| Users: add, deactivate, new login code, **change role** (logged with before and after) | ✓ | – | – | – |
+| The default theme for everyone | ✓ | – | – | – |
+| **Säkerhetskopia**: copies, restore, exports, archive packages, settings, approve AI requests | ✓ | – | – | – |
+| Own account: theme, date format, log out everywhere | ✓ | ✓ | ✓ | ✓ |
+
+There must always be at least one active system administrator: the last one cannot be deactivated or given another
+role, and nobody can change their own role. A database from before the role existed is upgraded on start: the first
+active registrar becomes system administrator, and the change is written to the log.
 
 ### Help
 

@@ -76,15 +76,10 @@ def fran_session(conn, sid):
     if (nu - senast).total_seconds() > 60:
         with conn:
             conn.execute("UPDATE session SET senast_at = ? WHERE id_hash = ?", (_iso(nu), rad["id_hash"]))
-    roll = rad["roll"]
-    far_besluta = rad["far_besluta"]
-    delegation_ref = rad["delegation_ref"]
-    from .delegation import kan_besluta as _kan
-    kan_besluta = _kan(roll, far_besluta)
-    return {"id": rad["id"], "namn": rad["namn"], "roll": roll, "aktiv": rad["aktiv"],
-            "far_besluta": far_besluta, "delegation_ref": delegation_ref, "kan_besluta": kan_besluta,
-            # Märke för den här inloggningen (hash av hashen): chatten i webbläsaren hör till en inloggning.
-            "inlogg": _h(rad["id_hash"])[:16]}
+    return _med_roll({"id": rad["id"], "namn": rad["namn"], "roll": rad["roll"], "aktiv": rad["aktiv"],
+                      "far_besluta": rad["far_besluta"], "delegation_ref": rad["delegation_ref"],
+                      # Märke för den här inloggningen (hash av hashen): chatten i webbläsaren hör till en inloggning.
+                      "inlogg": _h(rad["id_hash"])[:16]})
 
 
 def fran_kod(conn, kod):
@@ -96,12 +91,20 @@ def fran_kod(conn, kod):
                        (_h(kod),)).fetchone()
     if not rad:
         return None
-    rad = dict(rad)
-    roll = rad["roll"]
-    far_besluta = rad["far_besluta"]
-    from .delegation import kan_besluta as _kan
-    rad["kan_besluta"] = _kan(roll, far_besluta)
-    return rad
+    return _med_roll(dict(rad))
+
+
+def _med_roll(user):
+    """Systemadministratören gör allt som registratorn gör (roll ADMIN) och dessutom det som gäller hela systemet:
+    användare och roller, säkerhetskopior och systemets tema (användarens beslut 2026-10-03).
+    rollkod är rollen i databasen. sysadmin är sant bara för systemadministratören."""
+    from .delegation import kan_besluta
+    user["rollkod"] = user["roll"]
+    user["sysadmin"] = user["roll"] == "SYSADMIN"
+    if user["sysadmin"]:
+        user["roll"] = "ADMIN"
+    user["kan_besluta"] = kan_besluta(user["roll"], user["far_besluta"])
+    return user
 
 
 def adress(request):

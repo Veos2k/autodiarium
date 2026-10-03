@@ -17,10 +17,10 @@ and a disk can break at any time.
   checks the database, the log and every file.
 - Copies older than **90 days** are deleted, on the disk and in the cloud. That is needed so that documents that
   are disposed of (*gallrade*) also disappear from the copies.
-- Everything is logged, and the registrar sees the state on the page **Säkerhetskopia**.
+- Everything is logged, and the system administrator sees the state on the page **Säkerhetskopia**.
 
-The registrar manages the backup on that page. This guide covers the parts that need the server: the disk, the
-key and the cloud service. The registrar's side is in the Swedish help page *Säkerhetskopia – så fungerar den*.
+The system administrator manages the backup on that page. This guide covers the parts that need the server: the disk, the
+key and the cloud service. The system administrator's side is in the Swedish help page *Säkerhetskopia – så fungerar den*.
 
 ## Before you start
 
@@ -89,7 +89,7 @@ No error means that it works.
 
 ## Step 4: Choose the settings in Diarium
 
-Log in as registrar, open **Inställningar**, and click **Öppna Säkerhetskopia**. Open **Inställningar** at the bottom:
+Log in as system administrator, open **Inställningar**, and click **Öppna Säkerhetskopia**. Open **Inställningar** at the bottom:
 
 1. Under **Lägg till en publik nyckel**, paste the whole content of `diarium-backup-public.asc` and click
    **Lägg till nyckeln**.
@@ -133,7 +133,7 @@ If you test the copy somewhere else, register it on the page under **Provläsnin
 
 ### A mistake in the diarium, but the server works
 
-The registrar restores from a copy on the page **Säkerhetskopia**, under **Kopior**. Diarium first takes a copy
+The system administrator restores from a copy on the page **Säkerhetskopia**, under **Kopior**. Diarium first takes a copy
 of the diarium as it is, so the restore can be undone. See the Swedish help page for the steps.
 
 ### The server is lost
@@ -156,14 +156,14 @@ its values, and the MCP key.
    is not whole is refused.
 4. Read the result. `gallrat_igen` lists the documents that were disposed of after the copy was taken and are now
    disposed of again, from the gallring journal on the backup disk. If `varning` says that no journal was found,
-   check with the registrar that nothing was disposed of after the copy's date.
+   check with the system administrator that nothing was disposed of after the copy's date.
 5. Start Diarium (step 6 of the deploy guide, and `diarium-agent`), and check the log:
 
    ```bash
    sudo diarium verifiera
    ```
 
-6. Tell the registrar what date the copy is from. Everything after it must be registered again, for example e-mail
+6. Tell the system administrator what date the copy is from. Everything after it must be registered again, for example e-mail
    that came in that day.
 
 Users log in with their old codes. The backup settings, the AI key and the users are in the copy.
@@ -203,7 +203,7 @@ outside the web server, set `DIARIUM_SCHEMA=0` and use `deploy/systemd/diarium-s
 started more than 6 hours earlier and never finished are marked as failed (*Avbröts: servern startades om*).
 
 **The AI and backups.** The AI assistant can start copies, test restores, exports and cloud tests. Everything that
-changes something (settings, keys, deleting, restore) becomes a request that the registrar must approve on the
+changes something (settings, keys, deleting, restore) becomes a request that the system administrator must approve on the
 page. See [People decide, the AI proposes](../explanation/human-in-the-loop.md).
 
 **Commands:** `diarium-sakerhetskopia --help`, and the [command reference](../reference/cli.md).

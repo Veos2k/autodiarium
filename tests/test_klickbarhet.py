@@ -280,7 +280,7 @@ def test_begaran_registreras_beslutas_och_expedieras(env):
 
 def test_anvandare_och_avgift_fran_installningar(env):
     client, db = env
-    logga_in(client, "ADMIN")
+    logga_in(client, "SYSADMIN")
     csrf = {"X-CSRF": client.cookies.get("csrf")}
     r = client.post("/api/anvandare", data={"namn": "Ella Ersättare", "roll": "BESLUTSFATTARE", "token": "ella-kod-123",
                     "delegation_ref": "Delegationsordning 2027 p. 3"}, headers=csrf)

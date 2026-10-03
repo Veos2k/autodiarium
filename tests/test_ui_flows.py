@@ -204,7 +204,7 @@ def test_inloggning_pa_svenska(env):
 
 def test_api_nekar_okand_roll(env):
     client, _ = env
-    r = client.post("/api/anvandare", headers={"Authorization": "Bearer admin-token"},
+    r = client.post("/api/anvandare", headers={"Authorization": "Bearer sysadmin-token"},
                     json={"namn": "X", "roll": "REGISTRATOR", "token": "x-kod"})
     assert r.status_code == 400
 

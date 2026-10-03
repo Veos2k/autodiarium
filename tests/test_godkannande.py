@@ -101,10 +101,10 @@ def test_installning_andras_forst_nar_manniskan_godkanner(mcp_db):
     assert svar["status"] == "VANTAR" and svar["godkannande_id"] and "02:00" in svar["beskrivning"] and "03:00" in svar["beskrivning"]
     assert _varde(db, "backup_tid") == "02:00", "inget ändras innan en människa har godkänt"
     gid = svar["godkannande_id"]
-    assert rader(db, "SELECT COUNT(*) FROM notis WHERE roll = 'ADMIN' AND lank LIKE '/sakerhetskopia%'") == 1
+    assert rader(db, "SELECT COUNT(*) FROM notis WHERE roll = 'SYSADMIN' AND lank LIKE '/sakerhetskopia%'") == 1
     assert rader(db, "SELECT COUNT(*) FROM audit_logg WHERE aktor_typ = 'AI' AND kanal = 'mcp:sakerhetskopia_andra_installning'") == 1
-    # Registratorn ser begäran och AI:ns skäl.
-    logga_in(client, "ADMIN")
+    # Systemadministratören ser begäran och AI:ns skäl.
+    logga_in(client, "SYSADMIN")
     s = BeautifulSoup(client.get("/sakerhetskopia").text, "html.parser")
     del_ = s.find(id="del-godkannanden")
     assert del_ is not None and del_.has_attr("open"), "det som väntar på godkännande syns direkt"
@@ -114,7 +114,7 @@ def test_installning_andras_forst_nar_manniskan_godkanner(mcp_db):
     assert r.status_code in (200, 204), r.text
     assert _varde(db, "backup_tid") == "03:00"
     assert m.tool_sakerhetskopia_godkannande(gid)["status"] == "UTFORD"
-    admin = str(rader(db, "SELECT MIN(id) FROM anvandare WHERE roll = 'ADMIN'"))
+    admin = str(rader(db, "SELECT MIN(id) FROM anvandare WHERE roll = 'SYSADMIN'"))
     assert rader(db, "SELECT aktor_id FROM audit_logg WHERE tabell = 'installning' AND rad_id = 'backup_tid' ORDER BY id DESC LIMIT 1") == admin
     assert rader(db, f"SELECT COUNT(*) FROM audit_logg WHERE atgard = 'GODKANN' AND tabell = 'godkannande' AND rad_id = '{gid}'") == 1
     # Två gånger går inte.
@@ -124,7 +124,7 @@ def test_installning_andras_forst_nar_manniskan_godkanner(mcp_db):
 def test_avslag_andrar_ingenting(mcp_db):
     client, db, m = mcp_db
     gid = m.tool_sakerhetskopia_andra_installning("backup_dagar", "30", "Spara mindre.")["godkannande_id"]
-    logga_in(client, "ADMIN")
+    logga_in(client, "SYSADMIN")
     assert _post(client, f"/api/sakerhetskopia/godkannande/{gid}/avsla", {"orsak": "Vi behåller 90 dagar."}).status_code in (200, 204)
     assert _varde(db, "backup_dagar") == "90"
     g = m.tool_sakerhetskopia_godkannande(gid)
@@ -137,7 +137,7 @@ def test_bara_registratorn_och_aldrig_via_chatten(mcp_db):
     for roll in ("BESLUTSFATTARE", "REVISOR"):
         logga_in(client, roll)
         assert _post(client, f"/api/sakerhetskopia/godkannande/{gid}/godkann").status_code == 403
-    logga_in(client, "ADMIN")
+    logga_in(client, "SYSADMIN")
     assert _post(client, f"/api/sakerhetskopia/godkannande/{gid}/godkann", {"via": "chatten"}).status_code == 400
     assert _varde(db, "backup_tid") == "02:00"
 
@@ -164,7 +164,7 @@ def test_aterstallning_kraver_godkannande_och_ordet(mcp_db):
     svar = m.tool_sakerhetskopia_aterstall(kopia, "Handlingar försvann efter en felaktig massändring i dag.")
     gid = svar["godkannande_id"]
     assert svar["status"] == "VANTAR" and rader(db, "SELECT COUNT(*) FROM jobb WHERE typ = 'ATERSTALL'") == 0
-    logga_in(client, "ADMIN")
+    logga_in(client, "SYSADMIN")
     s = BeautifulSoup(client.get("/sakerhetskopia").text, "html.parser")
     form = s.find(id="del-godkannanden").find("form", attrs={"hx-post": f"/api/sakerhetskopia/godkannande/{gid}/godkann"})
     assert form.find("input", attrs={"name": "bekraftelse"}) is not None
@@ -189,7 +189,7 @@ def test_rensning_och_borttagning_kraver_godkannande(mcp_db):
     sokvag = next(e["sokvag"] for e in backup.exporter(c) if e["namn"] == namn)
     c.close()
     assert os.path.exists(sokvag)
-    logga_in(client, "ADMIN")
+    logga_in(client, "SYSADMIN")
     assert _post(client, f"/api/sakerhetskopia/godkannande/{gid}/godkann").status_code in (200, 204)
     assert not os.path.exists(sokvag)
 
@@ -204,7 +204,7 @@ def test_nyckel_laggs_in_forst_efter_godkannande(mcp_db, tmp_path):
     svar = m.tool_sakerhetskopia_lagg_till_nyckel(publik, "Skolans nya nyckel för kopiorna.")
     assert fp[-16:] in svar["beskrivning"]
     assert backup.gpg_nycklar() == []
-    logga_in(client, "ADMIN")
+    logga_in(client, "SYSADMIN")
     assert _post(client, f"/api/sakerhetskopia/godkannande/{svar['godkannande_id']}/godkann").status_code in (200, 204)
     assert [n["fingeravtryck"] for n in backup.gpg_nycklar()] == [fp]
 
@@ -216,7 +216,7 @@ def test_gamla_forslag_gar_ut_och_det_finns_ett_tak(mcp_db):
     c.execute("UPDATE godkannande SET skapad_at = '2020-01-01T00:00:00Z' WHERE id = ?", (gid,))
     c.commit()
     c.close()
-    logga_in(client, "ADMIN")
+    logga_in(client, "SYSADMIN")
     r = _post(client, f"/api/sakerhetskopia/godkannande/{gid}/godkann")
     assert r.status_code in (400, 409) and "gått ut" in r.text
     assert m.tool_sakerhetskopia_godkannande(gid)["status"] == "UTGANGEN"
@@ -230,7 +230,7 @@ def test_gamla_forslag_gar_ut_och_det_finns_ett_tak(mcp_db):
 def test_ai_skal_visas_som_text(mcp_db):
     client, db, m = mcp_db
     m.tool_sakerhetskopia_andra_installning("backup_tid", "03:00", "<script>alert(1)</script>")
-    logga_in(client, "ADMIN")
+    logga_in(client, "SYSADMIN")
     html = client.get("/sakerhetskopia").text
     assert "<script>alert(1)</script>" not in html and "&lt;script&gt;" in html
 
@@ -245,7 +245,7 @@ def test_beslutet_finns_kvar_efter_aterstallningen_aven_nar_jobbet_kor_senare(mc
     from diarium import backup
     startade = []
     monkeypatch.setattr(backup, "starta_jobb", lambda *a, **k: startade.append((a, k)) or 999)
-    logga_in(client, "ADMIN")
+    logga_in(client, "SYSADMIN")
     assert _post(client, f"/api/sakerhetskopia/godkannande/{gid}/godkann", {"bekraftelse": "ÅTERSTÄLL"}).status_code in (200, 204)
     monkeypatch.undo()
     monkeypatch.setenv("DIARIUM_DB", db)

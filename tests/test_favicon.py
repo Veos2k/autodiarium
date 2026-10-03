@@ -18,7 +18,7 @@ def test_varje_sida_lankar_till_ikonen(env):
     client, _ = env
     sida = BeautifulSoup(client.get("/inlogg").text, "html.parser")
     assert sida.find("link", rel="icon", href=lambda h: h and "favicon.svg" in h)
-    logga_in(client, "ADMIN")
+    logga_in(client, "SYSADMIN")
     for url in ("/", "/sakerhetskopia", "/installningar", "/hjalp"):
         sida = BeautifulSoup(client.get(url).text, "html.parser")
         assert sida.find("link", rel="icon", href=lambda h: h and "favicon.svg" in h), url

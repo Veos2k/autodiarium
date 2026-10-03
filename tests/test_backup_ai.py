@@ -105,7 +105,7 @@ def test_chatten_foreslar_jobb_med_ja_och_nej(env, tmp_path):
     _, db = env
     _mapp(db, tmp_path)
     c = _conn(db)
-    user = {"id": 1, "roll": "ADMIN", "namn": "Rita Registrator"}
+    user = {"id": 4, "roll": "ADMIN", "rollkod": "SYSADMIN", "sysadmin": True, "namn": "Sam Systemadministratör"}
     res, fraga = chatt.bekrafta(c, user, "/", "sakerhetskopia_starta", {"typ": "KOPIA"})
     assert fraga["action"] == "/api/sakerhetskopia/jobb" and fraga["falt"] == {"typ": "KOPIA"} and "kopia" in fraga["fraga"].lower()
     res, fraga = chatt.bekrafta(c, user, "/", "sakerhetskopia_starta", {"typ": "EXPORT", "krypterad": False})
@@ -123,7 +123,7 @@ def test_chatten_andrar_installningar_med_ja_och_nej(env, tmp_path):
     _, db = env
     _mapp(db, tmp_path)
     c = _conn(db)
-    user = {"id": 1, "roll": "ADMIN", "namn": "Rita Registrator"}
+    user = {"id": 4, "roll": "ADMIN", "rollkod": "SYSADMIN", "sysadmin": True, "namn": "Sam Systemadministratör"}
     res, fraga = chatt.bekrafta(c, user, "/", "sakerhetskopia_installning", {"nyckel": "backup_tid", "varde": "03:00"})
     assert fraga["action"] == "/api/sakerhetskopia/installning" and fraga["falt"] == {"backup_tid": "03:00"}
     assert "02:00" in fraga["fraga"] and "03:00" in fraga["fraga"]
@@ -138,7 +138,7 @@ def test_hela_vagen_genom_chatten(env, tmp_path, monkeypatch):
     """Registratorn ber chatten ta en kopia. Chatten visar Ja/Nej. Ja skickas till samma funktion som knappen."""
     client, db = env
     _mapp(db, tmp_path)
-    logga_in(client, "ADMIN")
+    logga_in(client, "SYSADMIN")
     modell = FalskModell(anrop("sakerhetskopia_starta", typ="KOPIA"), svar("Klicka Ja så tar jag en kopia."))
     monkeypatch.setattr(chatt, "anropa_llm", modell)
     r = client.post("/api/chat", data={"fraga": "Ta en säkerhetskopia nu", "sida": "/sakerhetskopia"},
@@ -167,7 +167,7 @@ def test_hjalpsidan_finns_och_hittas():
 
 def test_hjalpsidan_visas(env):
     client, _ = env
-    logga_in(client, "ADMIN")
+    logga_in(client, "SYSADMIN")
     r = client.get("/hjalp/handbok/sakerhetskopia")
     assert r.status_code == 200 and "Säkerhetskopia" in r.text
 

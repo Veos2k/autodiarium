@@ -72,7 +72,7 @@ in [Configuration](../reference/configuration.md).
 
 ## Step 2: Make the package
 
-The registrar can do it in the browser: **Säkerhetskopia** → **Gör nu** → **Gör ett arkivpaket**, with a year or
+The system administrator can do it in the browser: **Säkerhetskopia** → **Gör nu** → **Gör ett arkivpaket**, with a year or
 all years. When the job is done, the page shows the result of the checks, and the package is listed under
 **Exporter och arkivpaket**, where it can be downloaded as a `.tar.gz` file.
 

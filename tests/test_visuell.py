@@ -59,11 +59,11 @@ def test_dokumentmallar_utan_mallhuvud_och_med_en_rubrik(env):
 
 def test_inga_roa_koder_for_anvandaren(env):
     client, _ = env
-    logga_in(client, "ADMIN")
+    logga_in(client, "SYSADMIN")
     soup, _ = text(client, "/installningar")
     anv = soup.find("table", id="anvandare").get_text(" ")
     val = soup.find("select", id="ny-roll").get_text(" ")
-    for kod in ("ADMIN", "BESLUTSFATTARE", "REVISOR"):
+    for kod in ("SYSADMIN", "ADMIN", "BESLUTSFATTARE", "REVISOR"):
         assert kod not in anv and kod not in val, kod
     _, t = text(client, "/hjalp")
     assert not re.search(r"\((ADMIN|BESLUTSFATTARE|REVISOR)\)", t)

@@ -183,7 +183,7 @@ def test_markdown_utan_skriptlankar_och_handelseattribut():
 def test_installningar_put_skyddar_nycklar(env):
     from test_ui_flows import KOD
     client, db = env
-    h = {"Authorization": "Bearer " + KOD["ADMIN"][1]}
+    h = {"Authorization": "Bearer " + KOD["SYSADMIN"][1]}
     assert client.put("/api/installningar", json={"mcp_token": "0" * 64}, headers=h).status_code == 400
     assert client.put("/api/installningar", json={"backup_fjarr": "--config=x:y"}, headers=h).status_code == 400
     assert client.put("/api/installningar", json={"backup_mapp": "relativ"}, headers=h).status_code == 400

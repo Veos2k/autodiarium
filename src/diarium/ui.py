@@ -198,7 +198,7 @@ BEGARAN_STEG = {"NY": 2, "BESLUTAD": 4, "EXPEDIERAD": 5}
 
 
 
-DEMO_KODER = ("admin-token", "beslutsfattare-token", "revisor-token")
+DEMO_KODER = ("admin-token", "beslutsfattare-token", "revisor-token", "sysadmin-token")
 
 
 def demo_kod(conn, user):
@@ -1145,7 +1145,7 @@ def register_ui_routes(app):
             # Kollegor som kan ta en begäran (aktiva ADMIN/BESLUTSFATTARE)
             kollegor = []
             for kol in conn.execute("SELECT id, namn, roll, far_besluta FROM anvandare WHERE aktiv = 1 "
-                                     "AND roll IN ('ADMIN', 'BESLUTSFATTARE') ORDER BY namn"):
+                                     "AND roll IN ('SYSADMIN', 'ADMIN', 'BESLUTSFATTARE') ORDER BY namn"):
                 from .delegation import kan_besluta as _kan
                 kan_besluta = _kan(kol["roll"], kol["far_besluta"])
                 kollegor.append({"id": kol["id"], "namn": kol["namn"], "kan_besluta": kan_besluta})
@@ -1199,7 +1199,7 @@ def register_ui_routes(app):
 
             # Beslutsfattare: aktiva användare som får besluta
             beslutsfattare = conn.execute(
-                "SELECT id, namn FROM anvandare WHERE aktiv = 1 AND roll IN ('ADMIN', 'BESLUTSFATTARE') "
+                "SELECT id, namn FROM anvandare WHERE aktiv = 1 AND roll IN ('SYSADMIN', 'ADMIN', 'BESLUTSFATTARE') "
                 "AND far_besluta = 1 ORDER BY namn").fetchall()
             beslutsfattare = [dict(r) for r in beslutsfattare]
 
@@ -2169,8 +2169,8 @@ def register_ui_routes(app):
     @app.get("/sakerhetskopia")
     async def sakerhetskopia_page(request: Request):
         user = require_user(request)
-        if user["roll"] != "ADMIN":
-            raise HTTPException(403, "Bara registratorn kan öppna säkerhetskopian.")
+        if not user.get("sysadmin"):
+            raise HTTPException(403, "Bara systemadministratören kan öppna säkerhetskopian.")
         conn = get_db()
         try:
             from . import backup
@@ -2211,8 +2211,8 @@ def register_ui_routes(app):
     @app.get("/sakerhetskopia/jobb/{id}")
     async def sakerhetskopia_jobb(request: Request, id: int):
         user = require_user(request)
-        if user["roll"] != "ADMIN":
-            raise HTTPException(403, "Bara registratorn kan öppna säkerhetskopian.")
+        if not user.get("sysadmin"):
+            raise HTTPException(403, "Bara systemadministratören kan öppna säkerhetskopian.")
         conn = get_db()
         try:
             from . import backup
@@ -2230,8 +2230,8 @@ def register_ui_routes(app):
     @app.get("/sakerhetskopia/ladda-ner")
     async def sakerhetskopia_ladda_ner(request: Request):
         user = require_user(request)
-        if user["roll"] != "ADMIN":
-            raise HTTPException(403, "Bara registratorn kan ladda ner exporter och arkivpaket.")
+        if not user.get("sysadmin"):
+            raise HTTPException(403, "Bara systemadministratören kan öppna säkerhetskopian.")
         from fastapi.responses import FileResponse
         from starlette.background import BackgroundTask
         conn = get_db()

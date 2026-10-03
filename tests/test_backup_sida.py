@@ -78,7 +78,7 @@ def test_bara_registratorn(env):
 
 def test_sidan_visar_laget_och_vad_man_ska_gora(env):
     client, _ = env
-    logga_in(client, "ADMIN")
+    logga_in(client, "SYSADMIN")
     s = _sida(client)
     for id_ in ("laget", "gor-nu", "kopior", "exporter", "backup-installningar"):
         assert s.find(id=id_) is not None, id_
@@ -92,7 +92,7 @@ def test_sidan_visar_laget_och_vad_man_ska_gora(env):
 
 def test_installningarna_sparas_direkt(env, tmp_path):
     client, db = env
-    logga_in(client, "ADMIN")
+    logga_in(client, "SYSADMIN")
     s = _sida(client)
     form = s.find("form", attrs={"hx-post": "/api/sakerhetskopia/installning"})
     assert form is not None and form.has_attr("data-autospara") and "change" in form.get("hx-trigger", "")
@@ -131,7 +131,7 @@ def test_installningarna_sparas_direkt(env, tmp_path):
 
 def test_knappar_startar_jobb_och_resultatet_visas(env, tmp_path):
     client, db = env
-    logga_in(client, "ADMIN")
+    logga_in(client, "SYSADMIN")
     _mapp(client, tmp_path)
     s = _sida(client)
     typer = {f.find("input", attrs={"name": "typ"})["value"] for f in s.find(id="gor-nu").find_all("form")}
@@ -140,7 +140,7 @@ def test_knappar_startar_jobb_och_resultatet_visas(env, tmp_path):
     assert r.status_code in (200, 204) and r.headers.get("HX-Redirect", "").startswith("/sakerhetskopia")
     jid = rader(db, "SELECT MAX(id) FROM jobb")
     assert rader(db, f"SELECT status FROM jobb WHERE id = {jid}") == "KLAR"
-    assert rader(db, f"SELECT startad_av FROM jobb WHERE id = {jid}") == str(rader(db, "SELECT MIN(id) FROM anvandare WHERE roll = 'ADMIN'"))
+    assert rader(db, f"SELECT startad_av FROM jobb WHERE id = {jid}") == str(rader(db, "SELECT MIN(id) FROM anvandare WHERE roll = 'SYSADMIN'"))
     frag = client.get(f"/sakerhetskopia/jobb/{jid}").text
     assert "Klart" in frag and "every" not in frag
     # Hittat vid den visuella genomgången: sidan laddades om vid varje fråga om läget. Nu bara när jobbet är klart.
@@ -164,7 +164,7 @@ def test_knappar_startar_jobb_och_resultatet_visas(env, tmp_path):
 
 def test_via_chatten_loggas(env, tmp_path):
     client, db = env
-    logga_in(client, "ADMIN")
+    logga_in(client, "SYSADMIN")
     _mapp(client, tmp_path)
     r = _post(client, "/api/sakerhetskopia/jobb", {"typ": "KOPIA", "via": "chatten"})
     assert r.status_code in (200, 204)
@@ -173,7 +173,7 @@ def test_via_chatten_loggas(env, tmp_path):
 
 def test_aterstallning_kraver_att_man_skriver_ordet(env, tmp_path):
     client, db = env
-    logga_in(client, "ADMIN")
+    logga_in(client, "SYSADMIN")
     _mapp(client, tmp_path)
     _post(client, "/api/sakerhetskopia/jobb", {"typ": "KOPIA"})
     kopia = rader(db, "SELECT json_extract(resultat, '$.kopia') FROM jobb WHERE typ = 'KOPIA'")
@@ -194,7 +194,7 @@ def test_nyckel_laggs_till_pa_sidan(env, tmp_path):
     fp = _nyckel(tmp_path)
     publik = subprocess.run(["gpg", "--armor", "--export", fp], check=True, capture_output=True, text=True).stdout
     _gpg_hem(tmp_path, "server")
-    logga_in(client, "ADMIN")
+    logga_in(client, "SYSADMIN")
     r = _post(client, "/api/sakerhetskopia/nyckel", {"text": publik})
     assert r.status_code in (200, 204), r.text
     s = _sida(client)
@@ -205,7 +205,7 @@ def test_nyckel_laggs_till_pa_sidan(env, tmp_path):
 
 def test_export_laddas_ner(env, tmp_path):
     client, db = env
-    logga_in(client, "ADMIN")
+    logga_in(client, "SYSADMIN")
     _mapp(client, tmp_path)
     _post(client, "/api/sakerhetskopia/jobb", {"typ": "EXPORT", "krypterad": "0"})
     namn = rader(db, "SELECT json_extract(resultat, '$.namn') FROM jobb WHERE typ = 'EXPORT'")
@@ -230,7 +230,7 @@ def test_delarna_ar_hopfallda_fran_borjan(env, tmp_path):
     """Beslut av användaren 2026-09-27: delarna på sidan går att fälla ihop och är hopfällda från början.
     Rubriken visar ändå det viktigaste, så att man ser läget utan att öppna."""
     client, db = env
-    logga_in(client, "ADMIN")
+    logga_in(client, "SYSADMIN")
     s = _sida(client)
     delar = s.select("main details.backup-del")
     assert {d.find("section")["id"] for d in delar} >= {"laget", "gor-nu", "kopior", "exporter", "backup-installningar"}

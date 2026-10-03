@@ -15,7 +15,7 @@ def test_avstangd_anvandare_loggas_ut_och_kan_inte_logga_in(env):
     bo = TestClient(app)
     logga_in(bo, "BESLUTSFATTARE")
     assert bo.get("/beslut", follow_redirects=False).status_code == 200
-    logga_in(client, "ADMIN")
+    logga_in(client, "SYSADMIN")
     bid = rader(db, "SELECT id FROM anvandare WHERE roll = 'BESLUTSFATTARE'")
     soup = BeautifulSoup(client.get("/installningar").text, "html.parser")
     knapp = soup.find(attrs={"hx-post": f"/api/anvandare/{bid}/inaktivera"})
@@ -30,12 +30,15 @@ def test_avstangd_anvandare_loggas_ut_och_kan_inte_logga_in(env):
                      "AND atgard = 'UPDATE' AND efter LIKE '%aktiv%'") == 2
 
 
-def test_kan_inte_stanga_av_sig_sjalv_eller_sista_registratorn(env):
+def test_kan_inte_stanga_av_sig_sjalv_eller_sista_systemadministratoren(env):
     client, db = env
-    logga_in(client, "ADMIN")
-    aid = rader(db, "SELECT id FROM anvandare WHERE roll = 'ADMIN'")
-    r = _post(client, f"/api/anvandare/{aid}/inaktivera")
+    logga_in(client, "SYSADMIN")
+    sid = rader(db, "SELECT id FROM anvandare WHERE roll = 'SYSADMIN'")
+    r = _post(client, f"/api/anvandare/{sid}/inaktivera")
     assert r.status_code == 400 and "dig själv" in r.json()["detail"]
+    # En registrator kan stängas av; det finns ju en systemadministratör kvar (2026-10-03).
+    aid = rader(db, "SELECT id FROM anvandare WHERE roll = 'ADMIN'")
+    assert _post(client, f"/api/anvandare/{aid}/inaktivera").status_code == 200
 
 
 def test_ny_kod_galler_och_gamla_slutar_galla(env):
@@ -43,7 +46,7 @@ def test_ny_kod_galler_och_gamla_slutar_galla(env):
     from diarium.api import app
     bo = TestClient(app)
     logga_in(bo, "BESLUTSFATTARE")
-    logga_in(client, "ADMIN")
+    logga_in(client, "SYSADMIN")
     bid = rader(db, "SELECT id FROM anvandare WHERE roll = 'BESLUTSFATTARE'")
     assert _post(client, f"/api/anvandare/{bid}/kod", {"token": "kort"}).status_code == 400
     assert _post(client, f"/api/anvandare/{bid}/kod", {"token": KOD["ADMIN"][1]}).status_code == 409
@@ -63,7 +66,7 @@ def test_bara_registratorn_far_andra_anvandare(env):
 
 def test_senast_inloggad_visas(env):
     client, db = env
-    logga_in(client, "ADMIN")
+    logga_in(client, "SYSADMIN")
     soup = BeautifulSoup(client.get("/installningar").text, "html.parser")
     rader_ = {tr.find("td").get_text(" ", strip=True): tr for tr in soup.select("#anvandare tbody tr")}
     admin = next(v for k, v in rader_.items() if "(du)" in k)

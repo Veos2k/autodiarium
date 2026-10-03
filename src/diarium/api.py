@@ -30,9 +30,9 @@ from .store import Store, get_store
 
 
 def check_roles(conn):
-    """Check that there are at least 2 ADMIN and 2 BESLUTSFATTARE."""
+    """Check that there are at least 2 ADMIN (or SYSADMIN, who can do the same) and 2 BESLUTSFATTARE."""
     admin_count = conn.execute(
-        "SELECT COUNT(*) FROM anvandare WHERE roll = 'ADMIN' AND aktiv = 1"
+        "SELECT COUNT(*) FROM anvandare WHERE roll IN ('SYSADMIN', 'ADMIN') AND aktiv = 1"
     ).fetchone()[0]
     besluts_count = conn.execute(
         "SELECT COUNT(*) FROM anvandare WHERE roll = 'BESLUTSFATTARE' AND aktiv = 1"
@@ -384,8 +384,8 @@ async def installningar_uppgifter_post(request: Request):
 
 @app.post("/api/installningar/provlasning")
 async def installningar_provlasning_post(request: Request):
-    """Administratören registrerar en provläsning som gjorts för hand (utanför servern)."""
-    user = require_role(request, "ADMIN")
+    """Systemadministratören registrerar en provläsning som gjorts för hand (utanför servern)."""
+    user = require_sysadmin(request)
     form = dict(await request.form())
     notering = str(form.get("notering", "")).strip()[:500]
     if not notering:
@@ -439,10 +439,18 @@ def require_role(request, *roles):
     return user
 
 
+def require_sysadmin(request):
+    """Det som gäller hela systemet: användare och roller, säkerhetskopior, systemets tema (2026-10-03)."""
+    user = get_user(request)
+    if not user.get("sysadmin"):
+        raise HTTPException(403, "Bara systemadministratören får göra det här.")
+    return user
+
+
 @app.post("/api/sakerhetskopia/installning")
 async def sakerhetskopia_installning_post(request: Request):
-    """Spara en eller flera säkerhetskopia-inställningar (endast ADMIN)."""
-    user = require_role(request, "ADMIN")
+    """Spara en eller flera säkerhetskopia-inställningar (bara systemadministratören)."""
+    user = require_sysadmin(request)
     form = await request.form()
     conn = get_db()
     try:
@@ -478,8 +486,8 @@ async def sakerhetskopia_installning_post(request: Request):
 
 @app.post("/api/sakerhetskopia/jobb")
 async def sakerhetskopia_jobb_post(request: Request):
-    """Starta ett backup-jobb (endast ADMIN)."""
-    user = require_role(request, "ADMIN")
+    """Starta ett backup-jobb (bara systemadministratören)."""
+    user = require_sysadmin(request)
     form = await request.form()
     typ = str(form.get("typ", "")).strip()
     if typ not in backup.JOBBTYPER:
@@ -533,8 +541,8 @@ async def sakerhetskopia_jobb_post(request: Request):
 
 @app.post("/api/sakerhetskopia/nyckel")
 async def sakerhetskopia_nyckel_post(request: Request):
-    """Lägg till en publik GPG-nyckel (endast ADMIN)."""
-    user = require_role(request, "ADMIN")
+    """Lägg till en publik GPG-nyckel (bara systemadministratören)."""
+    user = require_sysadmin(request)
     form = await request.form()
     text = str(form.get("text", "")).strip()
     conn = get_db()
@@ -553,8 +561,8 @@ async def sakerhetskopia_nyckel_post(request: Request):
 
 @app.post("/api/sakerhetskopia/ta-bort")
 async def sakerhetskopia_ta_bort_post(request: Request):
-    """Ta bort en export eller ett arkivpaket (endast ADMIN)."""
-    user = require_role(request, "ADMIN")
+    """Ta bort en export eller ett arkivpaket (bara systemadministratören)."""
+    user = require_sysadmin(request)
     form = await request.form()
     namn = str(form.get("namn", "")).strip()
     conn = get_db()
@@ -571,8 +579,8 @@ async def sakerhetskopia_ta_bort_post(request: Request):
 
 @app.post("/api/sakerhetskopia/godkannande/{gid}/godkann")
 async def sakerhetskopia_godkannande_godkann(request: Request, gid: int):
-    """Registratorn godkänner ett AI-förslag."""
-    user = require_role(request, "ADMIN")
+    """Systemadministratören godkänner ett AI-förslag."""
+    user = require_sysadmin(request)
     form = dict(await request.form())
     via = str(form.get("via", "")).strip()
     if via == "chatten":
@@ -592,8 +600,8 @@ async def sakerhetskopia_godkannande_godkann(request: Request, gid: int):
 
 @app.post("/api/sakerhetskopia/godkannande/{gid}/avsla")
 async def sakerhetskopia_godkannande_avsla(request: Request, gid: int):
-    """Registratorn avslår ett AI-förslag."""
-    user = require_role(request, "ADMIN")
+    """Systemadministratören avslår ett AI-förslag."""
+    user = require_sysadmin(request)
     form = dict(await request.form())
     via = str(form.get("via", "")).strip()
     if via == "chatten":
@@ -1655,7 +1663,7 @@ def tema_dict():
 @app.get("/api/installningar")
 async def installningar_get(request: Request):
     """Läs inställningar."""
-    user = require_role(request, "ADMIN")
+    user = require_sysadmin(request)
     conn = get_db()
     try:
         rows = conn.execute("SELECT * FROM installning").fetchall()
@@ -1667,7 +1675,7 @@ async def installningar_get(request: Request):
 @app.put("/api/installningar")
 async def installningar_put(request: Request):
     """Spara inställningar."""
-    user = require_role(request, "ADMIN")
+    user = require_sysadmin(request)
     body = await request.json()
     if not isinstance(body, dict):
         raise HTTPException(400, "Skicka inställningarna som ett JSON-objekt.")
@@ -1704,7 +1712,7 @@ async def installningar_put(request: Request):
 @app.post("/api/installningar/tema")
 async def installningar_tema(request: Request):
     """Spara valt tema."""
-    user = require_role(request, "ADMIN")
+    user = require_sysadmin(request)
     
     # Accept both JSON and form data
     content_type = request.headers.get("content-type", "")
@@ -1818,12 +1826,12 @@ async def konto_loggut_overallt(request: Request):
 @app.post("/api/anvandare")
 async def anvandare_skapa(request: Request):
     """Skapa användare."""
-    user = require_role(request, "ADMIN")
+    user = require_sysadmin(request)
     body = await las_data(request)
     namn = str(body.get("namn") or "").strip()
     roll = body.get("roll")
-    if roll not in ("ADMIN", "BESLUTSFATTARE", "REVISOR"):
-        raise HTTPException(400, "Välj en roll: registrator, beslutsfattare eller revisor.")
+    if roll not in ROLLER:
+        raise HTTPException(400, "Välj en roll: systemadministratör, registrator, beslutsfattare eller revisor.")
     token = str(body.get("token") or "")
     if not namn or len(token) < 8:
         raise HTTPException(400, "Skriv ett namn och en inloggningskod med minst 8 tecken.")
@@ -1853,9 +1861,20 @@ async def anvandare_skapa(request: Request):
         conn.close()
 
 
+ROLLER = ("SYSADMIN", "ADMIN", "BESLUTSFATTARE", "REVISOR")
+ROLLNAMN = {"SYSADMIN": "systemadministratör", "ADMIN": "registrator", "BESLUTSFATTARE": "beslutsfattare",
+            "REVISOR": "revisor"}
+
+
+def _sista_sysadmin(conn, rad):
+    """Sant om rad är den enda aktiva systemadministratören. Utan hen kan ingen sköta användarna."""
+    return rad["roll"] == "SYSADMIN" and rad["aktiv"] and conn.execute(
+        "SELECT COUNT(*) FROM anvandare WHERE roll = 'SYSADMIN' AND aktiv = 1").fetchone()[0] <= 1
+
+
 def _anvandare_andra(request, id, andring):
-    """Gemensamt för inaktivera, aktivera och ny kod. andring(conn, rad) returnerar (fore, efter)."""
-    user = require_role(request, "ADMIN")
+    """Gemensamt för inaktivera, aktivera, ny kod och ny roll. andring(conn, rad) returnerar (fore, efter)."""
+    user = require_sysadmin(request)
     conn = get_db()
     try:
         rad = conn.execute("SELECT id, namn, roll, aktiv FROM anvandare WHERE id = ?", (id,)).fetchone()
@@ -1877,10 +1896,9 @@ async def anvandare_inaktivera(request: Request, id: int):
 
     def andring(conn, rad, user):
         if rad["id"] == user["id"]:
-            raise HTTPException(400, "Du kan inte stänga av dig själv. Be en annan registrator.")
-        if rad["roll"] == "ADMIN" and conn.execute(
-                "SELECT COUNT(*) FROM anvandare WHERE roll = 'ADMIN' AND aktiv = 1").fetchone()[0] <= 1:
-            raise HTTPException(400, "Det måste finnas minst en aktiv registrator.")
+            raise HTTPException(400, "Du kan inte stänga av dig själv. Be en annan systemadministratör.")
+        if _sista_sysadmin(conn, rad):
+            raise HTTPException(400, "Det måste finnas minst en aktiv systemadministratör.")
         conn.execute("UPDATE anvandare SET aktiv = 0 WHERE id = ?", (rad["id"],))
         avsluta_alla(conn, rad["id"])
         return {"aktiv": rad["aktiv"]}, {"aktiv": 0}
@@ -1892,6 +1910,30 @@ async def anvandare_aktivera(request: Request, id: int):
     def andring(conn, rad, user):
         conn.execute("UPDATE anvandare SET aktiv = 1 WHERE id = ?", (rad["id"],))
         return {"aktiv": rad["aktiv"]}, {"aktiv": 1}
+    return _anvandare_andra(request, id, andring)
+
+
+@app.post("/api/anvandare/{id}/roll")
+async def anvandare_roll(request: Request, id: int):
+    """Byt roll (bara systemadministratören, användarens beslut 2026-10-03). Bytet loggas med före och efter.
+    En roll utan beslutsrätt (revisor) tar bort rätten att besluta. Ändringen gäller från nästa sidvisning."""
+    form = await las_data(request)
+    ny = str(form.get("roll") or "")
+    if ny not in ROLLER:
+        raise HTTPException(400, "Välj en roll.", headers={"X-Fel-Falt": "roll"})
+
+    def andring(conn, rad, user):
+        if rad["id"] == user["id"]:
+            raise HTTPException(400, "Du kan inte byta din egen roll. Be en annan systemadministratör.")
+        if rad["roll"] == ny:
+            raise HTTPException(400, f"{rad['namn']} är redan {ROLLNAMN[ny]}.", headers={"X-Fel-Falt": "roll"})
+        if _sista_sysadmin(conn, rad):
+            raise HTTPException(400, "Det måste finnas minst en aktiv systemadministratör.")
+        from .delegation import ROLLER_MED_BESLUTSRATT
+        far = conn.execute("SELECT far_besluta FROM anvandare WHERE id = ?", (rad["id"],)).fetchone()[0]
+        far_ny = far if ny in ROLLER_MED_BESLUTSRATT else 0
+        conn.execute("UPDATE anvandare SET roll = ?, far_besluta = ? WHERE id = ?", (ny, far_ny, rad["id"]))
+        return {"roll": rad["roll"], "far_besluta": far}, {"roll": ny, "far_besluta": far_ny}
     return _anvandare_andra(request, id, andring)
 
 

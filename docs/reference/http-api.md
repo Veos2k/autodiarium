@@ -77,9 +77,9 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `GET` | `/loggut` | public | Log out |
 | `GET` | `/mitt-konto` | logged in | My account |
 | `GET` | `/sa-arbetar-vi` | logged in | How we work (the flows) |
-| `GET` | `/sakerhetskopia` | ADMIN | Backups |
-| `GET` | `/sakerhetskopia/jobb/{id}` | ADMIN | The state of a backup job |
-| `GET` | `/sakerhetskopia/ladda-ner` | ADMIN | Download an export or archive package |
+| `GET` | `/sakerhetskopia` | SYSADMIN | Backups |
+| `GET` | `/sakerhetskopia/jobb/{id}` | SYSADMIN | The state of a backup job |
+| `GET` | `/sakerhetskopia/ladda-ner` | SYSADMIN | Download an export or archive package |
 | `GET` | `/skapa` | ADMIN, BESLUTSFATTARE | Skapa: register new documents and file them |
 | `GET` | `/skapa/arende-lage` | ADMIN, BESLUTSFATTARE | The AI's case proposal for new documents (polled) |
 | `GET` | `/sok` | ADMIN, BESLUTSFATTARE | Search documents and cases |
@@ -154,11 +154,12 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 
 | Method | Path | Who | Does |
 |---|---|---|---|
-| `POST` | `/api/anvandare` | ADMIN | Add a user |
-| `POST` | `/api/anvandare/{id}/aktivera` | ADMIN | Reactivate a user |
+| `POST` | `/api/anvandare` | SYSADMIN | Add a user |
+| `POST` | `/api/anvandare/{id}/aktivera` | SYSADMIN | Reactivate a user |
 | `POST` | `/api/anvandare/{id}/behorighet` | ADMIN | Remove a user's right to decide (the right is only given by a delegation decision) |
-| `POST` | `/api/anvandare/{id}/inaktivera` | ADMIN | Deactivate a user and log them out |
-| `POST` | `/api/anvandare/{id}/kod` | ADMIN | Give a user a new login code and log them out elsewhere |
+| `POST` | `/api/anvandare/{id}/inaktivera` | SYSADMIN | Deactivate a user and log them out |
+| `POST` | `/api/anvandare/{id}/kod` | SYSADMIN | Give a user a new login code and log them out elsewhere |
+| `POST` | `/api/anvandare/{id}/roll` | SYSADMIN | Change a user's role (logged with before and after) |
 | `POST` | `/api/delegation` | ADMIN | Draft a delegation decision |
 | `GET` | `/api/delegation/{id}/pdf` | ADMIN | The draft delegation decision as PDF |
 | `POST` | `/api/delegation/{id}/ta-bort` | ADMIN | Delete a draft delegation decision |
@@ -172,11 +173,11 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 
 | Method | Path | Who | Does |
 |---|---|---|---|
-| `GET` | `/api/installningar` | ADMIN | Read all settings (JSON) |
-| `PUT` | `/api/installningar` | ADMIN | Save settings (JSON object) |
+| `GET` | `/api/installningar` | SYSADMIN | Read all settings (JSON) |
+| `PUT` | `/api/installningar` | SYSADMIN | Save settings (JSON object) |
 | `POST` | `/api/installningar/fyra-ogon` | ADMIN | Turn the four-eyes rule on or off |
-| `POST` | `/api/installningar/provlasning` | ADMIN | Register a test restore made by hand |
-| `POST` | `/api/installningar/tema` | ADMIN | Set the default theme |
+| `POST` | `/api/installningar/provlasning` | SYSADMIN | Register a test restore made by hand |
+| `POST` | `/api/installningar/tema` | SYSADMIN | Set the default theme |
 | `POST` | `/api/installningar/uppgifter` | ADMIN | Save the operator's details and fees |
 
 ## Information management plan
@@ -205,12 +206,12 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 
 | Method | Path | Who | Does |
 |---|---|---|---|
-| `POST` | `/api/sakerhetskopia/godkannande/{gid}/avsla` | ADMIN | Reject an AI request about backups |
-| `POST` | `/api/sakerhetskopia/godkannande/{gid}/godkann` | ADMIN | Approve an AI request about backups |
-| `POST` | `/api/sakerhetskopia/installning` | ADMIN | Save backup settings |
-| `POST` | `/api/sakerhetskopia/jobb` | ADMIN | Start a backup job: copy, test restore, export, archive package, cloud test, cleanup or restore |
-| `POST` | `/api/sakerhetskopia/nyckel` | ADMIN | Add a public gpg key |
-| `POST` | `/api/sakerhetskopia/ta-bort` | ADMIN | Delete an export or archive package |
+| `POST` | `/api/sakerhetskopia/godkannande/{gid}/avsla` | SYSADMIN | Reject an AI request about backups |
+| `POST` | `/api/sakerhetskopia/godkannande/{gid}/godkann` | SYSADMIN | Approve an AI request about backups |
+| `POST` | `/api/sakerhetskopia/installning` | SYSADMIN | Save backup settings |
+| `POST` | `/api/sakerhetskopia/jobb` | SYSADMIN | Start a backup job: copy, test restore, export, archive package, cloud test, cleanup or restore |
+| `POST` | `/api/sakerhetskopia/nyckel` | SYSADMIN | Add a public gpg key |
+| `POST` | `/api/sakerhetskopia/ta-bort` | SYSADMIN | Delete an export or archive package |
 
 ## Log
 

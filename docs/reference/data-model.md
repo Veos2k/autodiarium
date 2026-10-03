@@ -131,7 +131,7 @@ All columns: `id`, `handling_id`, `sha256`, `mime`, `storlek`, `ursprungsnamn`, 
 
 ### `godkannande`
 
-The AI's requests about backups that the registrar approves or rejects: `VANTAR`, `UTFORD`, `AVSLAGEN`, `UTGANGEN` or `FEL`.
+The AI's requests about backups that the system administrator approves or rejects: `VANTAR`, `UTFORD`, `AVSLAGEN`, `UTGANGEN` or `FEL`.
 
 All columns: `id`, `typ`, `args`, `beskrivning`, `skal`, `status`, `skapad_at`, `skapad_av`, `beslutad_at`, `beslutad_av`, `orsak`, `resultat`, `fel`
 

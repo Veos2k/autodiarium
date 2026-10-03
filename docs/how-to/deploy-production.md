@@ -104,8 +104,8 @@ All settings are described in [Configuration](../reference/configuration.md).
 sudo diarium init --namn "Rita Registrator"
 ```
 
-Use the name of the person who will be the registrar. The command prints the registrar's login code
-(`ADMIN token`) and the key for the AI assistant (`MCP token`).
+Use the name of the person who will manage the system. They become the system administrator (`SYSADMIN`), who can
+also do everything a registrar does. The command prints their login code (`SYSADMIN token`) and the key for the AI assistant (`MCP token`).
 
 1. Save both in the school's password manager.
 2. Open the settings again (`sudo nano /etc/diarium/diarium.env`) and paste the MCP token after `DIARIUM_MCP_TOKEN=`.

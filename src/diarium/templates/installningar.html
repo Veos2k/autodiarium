@@ -7,6 +7,7 @@
 <div class="notis" role="status">Förhandsvisning – temat är inte sparat.</div>
 {% endif %}
 
+{% if user.sysadmin %}
 <details class="installning" id="utseende">
 <summary><h2>Utseende</h2></summary>
 <form data-autospara hx-post="/api/installningar/tema" hx-trigger="change" hx-target="#sparat-tema"{% if eget_tema %} data-eget-tema="1"{% endif %}>
@@ -31,6 +32,7 @@
     </div>
 </form>
 </details>
+{% endif %}
 
 <details class="installning">
 <summary><h2>Huvudman</h2></summary>
@@ -76,10 +78,11 @@
 </form>
 </details>
 
-{% set ROLLNAMN = {"ADMIN": "Registrator (administratör)", "BESLUTSFATTARE": "Beslutsfattare", "REVISOR": "Revisor (läser loggen)"} %}
-<details class="installning">
+{% set ROLLNAMN = {"SYSADMIN": "Systemadministratör", "ADMIN": "Registrator", "BESLUTSFATTARE": "Beslutsfattare", "REVISOR": "Revisor (läser loggen)"} %}
+{% if user.sysadmin %}
+<details class="installning" id="anvandare-sektion">
 <summary><h2>Användare</h2></summary>
-<p>En användare som slutar eller byter tjänst stängs av. Hen loggas ut direkt. Allt hen har gjort finns kvar i loggen. Ge en ny kod om någon har glömt sin kod eller om någon annan kan känna till den.</p>
+<p>En användare som slutar eller byter tjänst stängs av. Hen loggas ut direkt. Allt hen har gjort finns kvar i loggen. Ge en ny kod om någon har glömt sin kod eller om någon annan kan känna till den. Bara systemadministratören ser den här delen. Varje ändring står i loggen.</p>
 <table id="anvandare" class="staplad">
     <thead><tr><th scope="col">Namn</th><th scope="col">Roll</th><th scope="col">Får besluta</th><th scope="col">Status</th><th scope="col">Senast inloggad</th><th scope="col">Åtgärd</th></tr></thead>
     <tbody>
@@ -96,11 +99,18 @@
             <button type="button" class="sekundar" hx-post="/api/anvandare/{{ a.id }}/aktivera" hx-disabled-elt="this">Aktivera</button>
             {% endif %}
         {% endif %}
-            {% if a.kan_besluta %}
-            <form hx-post="/api/anvandare/{{ a.id }}/behorighet" hx-disabled-elt="button" class="inline"
-                  hx-confirm="Ta bort rätten att besluta för {{ a.namn }} direkt? Hen får den bara tillbaka med ett nytt underskrivet delegationsbeslut.">
-                <input type="hidden" name="far_besluta" value="0"><button type="submit" class="fara">Ta bort rätten att besluta</button>
-            </form>
+            {% if a.id != user.id %}
+            <details class="ny-kod">
+                <summary>Byt roll</summary>
+                <form hx-post="/api/anvandare/{{ a.id }}/roll" hx-disabled-elt="button"
+                      hx-confirm="Byta roll för {{ a.namn }}? Den nya rollen gäller direkt, och bytet står i loggen.">
+                    <label for="roll-{{ a.id }}">Ny roll för {{ a.namn }}</label>
+                    <select id="roll-{{ a.id }}" name="roll">
+                    {% for k, v in ROLLNAMN.items() %}<option value="{{ k }}"{% if k == a.roll %} selected{% endif %}>{{ v }}</option>{% endfor %}
+                    </select>
+                    <button type="submit">Byt roll</button>
+                </form>
+            </details>
             {% endif %}
             <details class="ny-kod">
                 <summary>Ny kod</summary>
@@ -115,12 +125,44 @@
     {% endfor %}
     </tbody>
 </table>
-<section class="kort" id="beslutsratt">
-<h3>Vem får besluta?</h3>
+<section class="kort">
+<h3>Lägg till användare</h3>
+<p>Varje person får en egen inloggningskod. Dela aldrig inloggning. En ny person får besluta om maskning och avslag först när hen finns med i ett underskrivet delegationsbeslut (Vem får besluta, ovan).</p>
+<form hx-post="/api/anvandare" hx-disabled-elt="button">
+    <div class="form-row">
+        <label for="ny-namn">Namn</label>
+        <input type="text" id="ny-namn" name="namn" required autocomplete="off">
+    </div>
+    <div class="form-row">
+        <label for="ny-roll">Roll</label>
+        <select id="ny-roll" name="roll">
+            {% for k, v in ROLLNAMN.items() %}<option value="{{ k }}"{% if k == "ADMIN" %} selected{% endif %}>{{ v }}</option>{% endfor %}
+        </select>
+    </div>
+    <div class="form-row">
+        <label for="ny-kod">Inloggningskod (minst 8 tecken)</label>
+        <input type="password" id="ny-kod" name="token" required minlength="8" autocomplete="new-password">
+    </div>
+    <button type="submit">Lägg till användare</button>
+</form>
+</section>
+</details>
+{% endif %}
+
+<details class="installning" id="vem-far-besluta">
+<summary><h2>Vem får besluta?</h2></summary>
+<section id="beslutsratt">
 <p>Alla som arbetar med begäran kan samla handlingar, föreslå maskning och lämna ut handlingar utan sekretess. Ett beslut om maskning eller avslag kan överklagas. Därför får bara de besluta om det som finns med i styrelsens underskrivna delegationsbeslut.</p>
 {% if deleg %}
 <p><strong>Gäller nu:</strong> delegationsbeslutet som registrerades {{ deleg.registrerad_at | datum }}{% if deleg.galler_fran %} och gäller från {{ deleg.galler_fran }}{% endif %}. <a href="/handlingar/{{ deleg.handling_id }}">Öppna det underskrivna beslutet</a>.</p>
-<p>Får besluta om maskning och avslag nu: <strong>{{ med_ratt | map(attribute="namn") | join(", ") or "ingen" }}</strong>.</p>
+<p>Får besluta om maskning och avslag nu:{% if not med_ratt %} <strong>ingen</strong>.{% endif %}</p>
+{% if med_ratt %}<ul class="med-ratt">
+{% for p in med_ratt %}<li><strong>{{ p.namn }}</strong>, {{ ROLLNAMN.get(p.roll, p.roll) | lower }}
+    <form hx-post="/api/anvandare/{{ p.id }}/behorighet" hx-disabled-elt="button" class="inline"
+          hx-confirm="Ta bort rätten att besluta för {{ p.namn }} direkt? Hen får den bara tillbaka med ett nytt underskrivet delegationsbeslut.">
+        <input type="hidden" name="far_besluta" value="0"><button type="submit" class="fara">Ta bort rätten att besluta</button>
+    </form></li>{% endfor %}
+</ul>{% endif %}
 {% else %}
 <p class="notis" role="status">Inget delegationsbeslut är registrerat. Ingen får besluta om maskning och avslag.</p>
 {% endif %}
@@ -150,7 +192,7 @@
 <form hx-post="/api/delegation" hx-disabled-elt="button" data-kraver-inmatning>
     <fieldset>
         <legend>Vem ska få besluta om maskning och avslag?</legend>
-        {% for a in anvandare if a.aktiv and a.roll in ("ADMIN", "BESLUTSFATTARE") %}
+        {% for a in anvandare if a.aktiv and a.roll in ("SYSADMIN", "ADMIN", "BESLUTSFATTARE") %}
         <label><input type="checkbox" name="person_ids" value="{{ a.id }}"{% if a.kan_besluta %} checked{% endif %}> {{ a.namn }}, {{ ROLLNAMN.get(a.roll, a.roll) | lower }}</label>
         {% endfor %}
     </fieldset>
@@ -162,29 +204,6 @@
 <form data-autospara hx-post="/api/installningar/fyra-ogon" hx-disabled-elt="button" hx-trigger="change" hx-target="#sparat-fyra">
     <span id="sparat-fyra" class="sparat" role="status" aria-live="polite"></span>
     <label><input type="checkbox" name="pa" value="1"{% if fyra_ogon %} checked{% endif %}> Fyra ögon: den som har lagt till en maskning får inte själv besluta om den</label>
-</form>
-</section>
-<section class="kort">
-<h3>Lägg till användare</h3>
-<p>Varje person får en egen inloggningskod. Dela aldrig inloggning. En ny person får besluta om maskning och avslag först när hen finns med i ett underskrivet delegationsbeslut (Vem får besluta, ovan).</p>
-<form hx-post="/api/anvandare" hx-disabled-elt="button">
-    <div class="form-row">
-        <label for="ny-namn">Namn</label>
-        <input type="text" id="ny-namn" name="namn" required autocomplete="off">
-    </div>
-    <div class="form-row">
-        <label for="ny-roll">Roll</label>
-        <select id="ny-roll" name="roll">
-            <option value="ADMIN">Registrator (administratör)</option>
-            <option value="BESLUTSFATTARE">Beslutsfattare</option>
-            <option value="REVISOR">Revisor (läser loggen)</option>
-        </select>
-    </div>
-    <div class="form-row">
-        <label for="ny-kod">Inloggningskod (minst 8 tecken)</label>
-        <input type="password" id="ny-kod" name="token" required minlength="8" autocomplete="new-password">
-    </div>
-    <button type="submit">Lägg till användare</button>
 </form>
 </section>
 </details>
@@ -226,6 +245,7 @@ gröna snabbare. Gula och röda ska alltid granskas noga.</p>
 </section>
 </details>
 
+{% if user.sysadmin %}
 <details class="installning">
 <summary><h2>Säkerhetskopia</h2><span class="del-status">{% if not backup.installningar.backup_mapp.varde %}<span class="badge badge-varning">Inte igång</span>{% elif not backup.varningar %}<span class="badge badge-ok">Allt är i ordning</span>{% else %}<span class="badge badge-varning">{{ backup.varningar | length }} {{ "sak" if backup.varningar | length == 1 else "saker" }} att åtgärda</span>{% endif %}</span></summary>
 <section id="sakerhetskopia">
@@ -248,5 +268,6 @@ gröna snabbare. Gula och röda ska alltid granskas noga.</p>
 <p><a class="knapp" href="/sakerhetskopia">Öppna Säkerhetskopia</a> – där ser du allt, tar kopior, provläser, exporterar och väljer var och när kopiorna tas.</p>
 </section>
 </details>
+{% endif %}
 
 {% endblock %}

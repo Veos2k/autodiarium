@@ -53,7 +53,7 @@ The demo is a diarium with invented documents, cases and requests. It is the qui
    uv run python tests/seed_demo.py /tmp/diarium-demo
    ```
 
-   The command prints three demo users: Rita Registrator (registrar), Bo Beslutsfattare (decision-maker) and Rut Revisor (auditor).
+   The command prints four demo users: Sam Systemadministratör (system administrator), Rita Registrator (registrar), Bo Beslutsfattare (decision-maker) and Rut Revisor (auditor).
 
 2. Start Diarium with the demo data:
 
@@ -80,20 +80,22 @@ The demo is a diarium with invented documents, cases and requests. It is the qui
 
 ## Step 4: Create your own diarium
 
-A real diarium starts empty, with one registrar. Choose a folder for the data. In this tutorial it is `~/diarium-data`.
+A real diarium starts empty, with one system administrator. Choose a folder for the data. In this tutorial it is `~/diarium-data`.
 
 ```bash
 DIARIUM_DB=~/diarium-data/diarium.db uv run diarium-init --namn "Rita Registrator"
 ```
 
-Use the registrar's real name instead of Rita Registrator. The command prints two codes:
+Use the real name of the person who will manage the system instead of Rita Registrator. That person becomes the
+**system administrator** (`SYSADMIN`): they can do everything a registrar can, and they also manage users, roles and
+backups. The command prints two codes:
 
 ```
-ADMIN token: 9ab4…
+SYSADMIN token: 9ab4…
 MCP token: 2add…
 ```
 
-- The **ADMIN token** is the registrar's login code.
+- The **SYSADMIN token** is the system administrator's login code.
 - The **MCP token** is the key for the AI assistant. You need it in [Turn on the AI assistant](../how-to/local-ai.md).
 
 Save both in a password manager now. They are shown only once. If you run `diarium-init` again, nothing changes:
@@ -109,7 +111,7 @@ DIARIUM_DB=~/diarium-data/diarium.db DIARIUM_STORE=~/diarium-data/objekt \
 - `DIARIUM_DB` is the database.
 - `DIARIUM_STORE` is the folder where the files of all documents are kept. Diarium creates it.
 
-Open <http://127.0.0.1:8000>. Type the ADMIN token in **Inloggningskod** and click **Logga in**. You see **Idag**, empty.
+Open <http://127.0.0.1:8000>. Type the SYSADMIN token in **Inloggningskod** and click **Logga in**. You see **Idag**, empty.
 
 ## Step 6: Fill in the school's details
 

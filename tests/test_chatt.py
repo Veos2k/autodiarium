@@ -63,9 +63,12 @@ def verktygsnamn(tools):
 
 # --- rättigheter och verktyg -------------------------------------------------------------
 
-@pytest.mark.parametrize("roll,ska_ha_sok", [("ADMIN", True), ("BESLUTSFATTARE", True), ("REVISOR", False)])
+@pytest.mark.parametrize("roll,ska_ha_sok", [("SYSADMIN", True), ("ADMIN", True), ("BESLUTSFATTARE", True),
+                                              ("REVISOR", False)])
 def test_verktyg_per_roll(roll, ska_ha_sok):
     namn = verktygsnamn(chatt.verktyg_for(roll))
+    sys_ = roll == "SYSADMIN"
+    roll = "ADMIN" if sys_ else roll  # systemadministratören får allt registratorn får
     assert {"wiki_sok", "hjalp_sok", "mall_sok"} <= namn
     assert ("sok" in namn) is ska_ha_sok
     assert not namn & SKRIVVERKTYG, "chatten får inte ha agentens skrivverktyg"
@@ -77,9 +80,9 @@ def test_verktyg_per_roll(roll, ska_ha_sok):
     assert (namn & godkann == godkann) is (roll != "REVISOR")
     assert ("hantera_rattelse" in namn) is (roll == "ADMIN")
     assert not namn & {"besluta", "maskning_godkann", "begaran_beslut"}, "chatten fattar aldrig beslut i en begäran"
-    # Säkerhetskopian sköts av registratorn (beslut av användaren 2026-09-27). Återställning finns inte bland verktygen.
+    # Säkerhetskopian sköts av systemadministratören (användarens beslut 2026-10-03). Återställning finns inte bland verktygen.
     backup = {"sakerhetskopia_status", "sakerhetskopia_starta", "sakerhetskopia_installning"}
-    assert (namn & backup == backup) is (roll == "ADMIN") and (not namn & backup or roll == "ADMIN")
+    assert (namn & backup == backup) is sys_ and (not namn & backup or sys_)
     assert namn <= {"wiki_sok", "hjalp_sok", "mall_sok", "sok", "visa_sida", "las_sida", "hantera_rattelse",
                     "andra_handling"} | skriv | godkann | backup
     for t in chatt.verktyg_for(roll):

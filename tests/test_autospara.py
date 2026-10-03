@@ -34,7 +34,7 @@ def _knapptext(soup):
 
 def test_inga_spara_knappar(env):
     client, _ = env
-    logga_in(client, "ADMIN")
+    logga_in(client, "SYSADMIN")
     for url in ("/installningar", "/mitt-konto"):
         soup = _soup(client, url)
         spara = [t for t in _knapptext(soup) if t.lower().startswith("spara")]
@@ -70,7 +70,7 @@ def test_rubrikerna_falls_ut(env):
 
 def test_tema_byts_direkt_utan_omladdning(env):
     client, db = env
-    logga_in(client, "ADMIN")
+    logga_in(client, "SYSADMIN")
     sida = _soup(client, "/installningar")
     assert sida.select_one("link#tema-css[rel=stylesheet]") is not None
     r = _post(client, "/api/installningar/tema", {"tema": "galax"})
@@ -111,7 +111,7 @@ def test_uppgifter_och_fyra_ogon_sparas_med_kvitto(env):
 
 def test_formularen_fungerar_som_i_webblasaren(env):
     client, db = env
-    logga_in(client, "ADMIN")
+    logga_in(client, "SYSADMIN")
     sida = client.get("/installningar", follow_redirects=False).text
     soup = BeautifulSoup(sida, "html.parser")
     for url in ("/api/installningar/uppgifter", "/api/installningar/fyra-ogon", "/api/installningar/tema"):

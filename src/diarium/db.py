@@ -146,7 +146,7 @@ CREATE TABLE IF NOT EXISTS anvandare (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     namn TEXT NOT NULL,
     epost TEXT,
-    roll TEXT NOT NULL CHECK(roll IN ('ADMIN','BESLUTSFATTARE','REVISOR')),
+    roll TEXT NOT NULL CHECK(roll IN ('SYSADMIN','ADMIN','BESLUTSFATTARE','REVISOR')),
     passkeys TEXT,
     aktiv INTEGER NOT NULL DEFAULT 1,
     delegation_ref TEXT,
@@ -418,6 +418,37 @@ def _nya_kolumner(conn):
                 conn.execute(f"ALTER TABLE begaran_handling ADD COLUMN {col}")
 
 
+def _roll_sysadmin(conn):
+    """Rollen SYSADMIN (systemadministratör, 2026-10-03). Äldre databaser har en CHECK utan den: bygg om tabellen
+    anvandare (SQLite kan inte ändra en CHECK). Den första aktiva registratorn blir systemadministratör,
+    så att någon kan sköta användarna och säkerhetskopiorna. Det loggas."""
+    rad = conn.execute("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'anvandare'").fetchone()
+    if not rad or "SYSADMIN" in rad[0]:
+        return
+    import re
+    ny = re.sub(r"CHECK\s*\(\s*roll IN \([^)]*\)\s*\)",
+                "CHECK(roll IN ('SYSADMIN','ADMIN','BESLUTSFATTARE','REVISOR'))", rad[0], count=1)
+    ny = re.sub(r"^CREATE TABLE (IF NOT EXISTS )?\"?anvandare\"?", "CREATE TABLE anvandare_ny", ny, count=1)
+    kol = ", ".join(r[1] for r in conn.execute("PRAGMA table_info(anvandare)"))
+    conn.commit()
+    conn.execute("PRAGMA foreign_keys=OFF")  # gäller bara utanför en transaktion
+    try:
+        with conn:
+            conn.execute(ny)
+            conn.execute(f"INSERT INTO anvandare_ny ({kol}) SELECT {kol} FROM anvandare")
+            conn.execute("DROP TABLE anvandare")
+            conn.execute("ALTER TABLE anvandare_ny RENAME TO anvandare")
+            forsta = conn.execute("SELECT MIN(id) FROM anvandare WHERE roll = 'ADMIN' AND aktiv = 1").fetchone()[0]
+            if forsta and conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'audit_logg'").fetchone():
+                conn.execute("UPDATE anvandare SET roll = 'SYSADMIN' WHERE id = ?", (forsta,))
+                logg(conn, "SYSTEM", "UPDATE", "anvandare", forsta, fore=json.dumps({"roll": "ADMIN"}),
+                     efter=json.dumps({"roll": "SYSADMIN"}), orsak="Ny roll systemadministratör (uppgradering)")
+            if conn.execute("PRAGMA foreign_key_check").fetchall():
+                raise sqlite3.IntegrityError("anvandare: främmande nycklar stämmer inte efter ombyggnaden")
+    finally:
+        conn.execute("PRAGMA foreign_keys=ON")
+
+
 def init_db(conn):
     """Skapa schema, triggers och seeda process-tabellen."""
     # Äldre databaser saknar tagg.slug; lägg till kolumnen innan SCHEMA skapar index på den.
@@ -428,6 +459,7 @@ def init_db(conn):
     conn.executescript(SCHEMA)
     # En ny databas får tabellerna från SCHEMA. Lägg till kolumnerna som bara finns i migreringen.
     _nya_kolumner(conn)
+    _roll_sysadmin(conn)
     # Migrera gamla FORSLAG_KLART till NY (överlämningen är borttagen).
     conn.execute("UPDATE begaran SET status = 'NY' WHERE status = 'FORSLAG_KLART'")
     # FTS v2: dokumentets text följer med även efter klassning (äldre versioner tappade den).

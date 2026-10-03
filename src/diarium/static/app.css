@@ -180,7 +180,9 @@ main h2[id], main h3[id] { scroll-margin-top: 5rem; }
 .chatt-bekrafta { background: var(--surface-2); border-radius: var(--radie); padding: .6rem .75rem; margin: .5rem 0; }
 .chatt-bekrafta p { margin: 0 0 .5rem; font-weight: 600; }
 .chatt-klar { font-style: italic; color: var(--muted); }
-main.container { padding-bottom: 5rem; }
+/* Fråga AI ligger över sidan längst ned. Alla sidor får så mycket plats under innehållet att knappen aldrig
+   täcker något när man har skrollat ända ned: knappens höjd (cirka 3 rem) och avståndet till kanten, och lite luft. */
+main.container { padding-bottom: 6.5rem; }
 @media print { .chatt { display: none; } }
 
 /* Skärmbilder i hjälpen */
@@ -289,7 +291,6 @@ table.traffar td.statuscell small { display: block; margin-top: .2rem; line-heig
 .filval-knapp { cursor: pointer; margin: 0; }
 .filval-namn { color: var(--muted); font-size: .9rem; overflow-wrap: anywhere; }
 .knapprad + .fel, .fel + .knapprad { margin-top: .5rem; }
-main { padding-bottom: 5rem; }
 @media (max-width: 640px) {
   .topp-inre { flex-wrap: wrap; row-gap: .25rem; }
   .nav { order: 3; flex: 1 0 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
@@ -847,8 +848,10 @@ button.fara:hover, .knapp.fara:hover { background: color-mix(in srgb, var(--dang
 .nasta-bar-inre { max-width: var(--max); margin: 0 auto; padding: .7rem var(--mellan, 1rem); padding-right: 11rem;
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; }
 .nasta-bar-inre p { margin: 0; }
-body.med-nasta-bar main { padding-bottom: 5rem; }
-@media (max-width: 640px) { .nasta-bar-inre { padding-right: 1rem; } body.med-nasta-bar .chatt:not([open]) { bottom: calc(var(--nasta-bar-h, 6rem) + .5rem); } }
+/* Med raden Nästa steg: plats för raden. På smal skärm ligger Fråga AI ovanför raden, så då behövs plats för båda. */
+body.med-nasta-bar main.container { padding-bottom: calc(var(--nasta-bar-h, 6rem) + 2rem); }
+@media (max-width: 640px) { .nasta-bar-inre { padding-right: 1rem; } body.med-nasta-bar .chatt:not([open]) { bottom: calc(var(--nasta-bar-h, 6rem) + .5rem); }
+  body.med-nasta-bar main.container { padding-bottom: calc(var(--nasta-bar-h, 6rem) + 5.5rem); } }
 
 .sparlage { color: var(--muted); font-size: .9rem; }
 
@@ -985,3 +988,7 @@ details.begaran:not(.chatt):not(.installning) > summary::before, details.handlin
   margin-right: .6rem; }
 details.begaran:not(.chatt):not(.installning) > summary .begaran-meta { display: inline; margin: 0 0 0 .5rem; }
 details.handling:not(.chatt):not(.installning) > summary .handling-meta { margin-left: .5rem; }
+
+/* Inställningar, Vem får besluta: namnet och knappen Ta bort rätten på samma rad. */
+.med-ratt li { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem .75rem; margin-bottom: .4rem; }
+.med-ratt form { margin: 0; }

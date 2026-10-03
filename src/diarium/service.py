@@ -1296,7 +1296,8 @@ def notiser_sedan_sist(conn, user):
     # Tiderna jämförs som UTC (loggen skriver ...Z och notiserna svensk tid med +02:00: som text blev de fel).
     rollnotiser = [dict(r) for r in conn.execute(
         "SELECT id, ts, skal, lank, handling_id FROM notis "
-        "WHERE anvandare_id IS NULL AND roll = ? ORDER BY id DESC LIMIT 500", (user["roll"],))
+        "WHERE anvandare_id IS NULL AND roll IN (?, ?) ORDER BY id DESC LIMIT 500",
+        (user["roll"], user.get("rollkod", user["roll"])))
         if _utc(r["ts"]) > fran]
 
     # Koderna blir text, och länkarna leder till en sida som finns (också för personliga notiser)

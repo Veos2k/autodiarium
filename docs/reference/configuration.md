@@ -69,7 +69,7 @@ The server's certificate is always checked.
 
 ### Backups and archive
 
-These are fallbacks. The registrar normally sets them on the page **Säkerhetskopia**, and the page's value wins.
+These are fallbacks. The system administrator normally sets them on the page **Säkerhetskopia**, and the page's value wins.
 
 | Variable | Page setting | Meaning |
 |---|---|---|

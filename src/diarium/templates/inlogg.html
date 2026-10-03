@@ -7,7 +7,7 @@
     <link rel="icon" href="/static/favicon.svg?v=1" type="image/svg+xml">
     <link rel="icon" href="/static/favicon-32.png?v=1" sizes="32x32" type="image/png">
     <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=1">
-    <link rel="stylesheet" href="/static/app.css?v=78">
+    <link rel="stylesheet" href="/static/app.css?v=79">
     <link rel="stylesheet" href="/tema.css">
 </head>
 <body>
@@ -28,7 +28,7 @@
             {% for anv in demo_anvandare %}
             <form class="demo-inlogg" method="post" action="/inlogg/demo">
                 <input type="hidden" name="anvandare_id" value="{{ anv.id }}">
-                <button type="submit">{{ anv.namn }} <small>{% if anv.roll == "ADMIN" %}Registrator{% elif anv.roll == "BESLUTSFATTARE" %}Beslutsfattare{% elif anv.roll == "REVISOR" %}Revisor{% else %}{{ anv.roll }}{% endif %}</small></button>
+                <button type="submit">{{ anv.namn }} <small>{% if anv.roll == "SYSADMIN" %}Systemadministratör{% elif anv.roll == "ADMIN" %}Registrator{% elif anv.roll == "BESLUTSFATTARE" %}Beslutsfattare{% elif anv.roll == "REVISOR" %}Revisor{% else %}{{ anv.roll }}{% endif %}</small></button>
             </form>
             {% endfor %}
             <p><small>Bara i demoläget. Knapparna finns inte i ett riktigt diarium.</small></p>

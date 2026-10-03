@@ -15,7 +15,11 @@ from .agent import get_llm_url
 
 
 def verktyg_for(roll):
-    """Returnera tillåtna verktyg i OpenAI-format per roll."""
+    """Returnera tillåtna verktyg i OpenAI-format per roll (rollkoden: SYSADMIN, ADMIN, BESLUTSFATTARE, REVISOR).
+    Systemadministratören får registratorns verktyg och verktygen för säkerhetskopian."""
+    sysadmin = roll == "SYSADMIN"
+    if sysadmin:
+        roll = "ADMIN"
     bas = [
         {
             "type": "function",
@@ -261,6 +265,8 @@ def verktyg_for(roll):
                 }
             }
         })
+    if not sysadmin:  # säkerhetskopian är systemadministratörens (2026-10-03)
+        bas = [t for t in bas if not t["function"]["name"].startswith("sakerhetskopia_")]
     return bas
 
 
@@ -306,11 +312,13 @@ async def svara(conn, user, fraga, historik, sida=None):
     ladda_om = chatten har ändrat något, bekrafta = frågor med Ja och Nej som personen ska svara på.
     """
     roll = user["roll"]
-    tillatna = {t["function"]["name"] for t in verktyg_for(roll)}
+    verktyg = verktyg_for(user.get("rollkod", roll))
+    tillatna = {t["function"]["name"] for t in verktyg}
     
     # Systemmeddelande
     messages = [{"role": "system", "content": systemprompt(conn)}]
-    namn_roll = {"ADMIN": "registrator", "BESLUTSFATTARE": "beslutsfattare", "REVISOR": "revisor"}.get(roll, roll)
+    namn_roll = {"SYSADMIN": "systemadministratör", "ADMIN": "registrator", "BESLUTSFATTARE": "beslutsfattare",
+                 "REVISOR": "revisor"}.get(user.get("rollkod", roll), roll)
     from datetime import datetime
     from zoneinfo import ZoneInfo
     idag = datetime.now(ZoneInfo("Europe/Stockholm")).strftime("%Y-%m-%d %H:%M")
@@ -382,7 +390,7 @@ async def svara(conn, user, fraga, historik, sida=None):
     for runda in range(MAX_UPPSLAG):
         if verktygsanrop >= MAX_UPPSLAG:
             break
-        svar = await anropa_llm(messages, verktyg_for(roll))
+        svar = await anropa_llm(messages, verktyg)
         
         # Om modellen inte vill anropa verktyg
         if not svar.get("tool_calls"):
@@ -608,7 +616,7 @@ def bekrafta(conn, user, sida, namn, args):
                                                    "Tidsmålet börjar räknas nu."}
     if namn == "sakerhetskopia_starta":
         from . import backup
-        if user.get("roll") != "ADMIN":
+        if not user.get("sysadmin"):
             return {"fel": "verktyget är inte tillåtet"}, None
         typ = str(args.get("typ") or "").upper()
         if "ÅTERSTÄLL" in typ or "ATERSTALL" in typ:
@@ -650,7 +658,7 @@ def bekrafta(conn, user, sida, namn, args):
         return {"vantar_pa_svar": True}, {"action": "/api/sakerhetskopia/jobb", "falt": falt, "fraga": fraga}
     if namn == "sakerhetskopia_installning":
         from . import backup
-        if user.get("roll") != "ADMIN":
+        if not user.get("sysadmin"):
             return {"fel": "verktyget är inte tillåtet"}, None
         nyckel = str(args.get("nyckel") or "").strip()
         varde = args.get("varde")

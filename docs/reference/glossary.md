@@ -56,7 +56,8 @@ The words are grouped by topic. Code names (roles, statuses, table names) are in
 |---|---|---|---|
 | huvudman, enskild huvudman | school operator, independent school operator | | The company, association or foundation that runs the school. |
 | mindre huvudman | smaller school operator | `MINDRE` | An operator with at most 450 children or pupils. Simpler rules apply. |
-| registrator | registrar | `ADMIN` | Registers and reviews documents, handles requests, manages settings and users. |
+| registrator | registrar | `ADMIN` | Registers and reviews documents, handles requests, manages the operator details, fees and delegation. |
+| systemadministratör | system administrator | `SYSADMIN` | Everything a registrar does, plus users and roles, backups and the default theme. |
 | beslutsfattare | decision-maker | `BESLUTSFATTARE` | Assesses requests and decides. Needs a delegation to refuse or mask. |
 | revisor | auditor | `REVISOR` | Reads the log and checks that it has not been changed. Cannot change anything. |
 | arkivmyndighet | archive authority | | From 2029, the archive authority of the municipality supervises the school's archive. |

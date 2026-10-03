@@ -55,13 +55,13 @@ def test_installningssidan_bara_for_admin(env):
         assert "/installningar" not in client.get("/hjalp", follow_redirects=False).text
     client.cookies.clear()
     assert client.get("/installningar", follow_redirects=False).status_code in (302, 303, 401)
-    logga_in(client, "ADMIN")
+    logga_in(client, "SYSADMIN")
     assert 'href="/installningar"' in client.get("/", follow_redirects=False).text
 
 
 def test_sidan_visar_alla_teman_med_provbild(env):
     client, _ = env
-    logga_in(client, "ADMIN")
+    logga_in(client, "SYSADMIN")
     s = BeautifulSoup(client.get("/installningar", follow_redirects=False).text, "html.parser")
     assert len(s.find_all("h1")) == 1
     kort = s.select(".temakort")
@@ -90,7 +90,7 @@ def test_sidan_visar_alla_teman_med_provbild(env):
 
 def test_forhandsvisa_pa_installningssidan(env):
     client, _ = env
-    logga_in(client, "ADMIN")
+    logga_in(client, "SYSADMIN")
     s = BeautifulSoup(client.get("/installningar?tema=lingon", follow_redirects=False).text, "html.parser")
     assert s.select_one('link[href="/tema.css?tema=lingon"]') is not None
     assert "Förhandsvisning" in s.get_text()
@@ -101,7 +101,7 @@ def test_forhandsvisa_pa_installningssidan(env):
 
 def test_admin_byter_tema_via_formularet(env):
     client, db = env
-    logga_in(client, "ADMIN")
+    logga_in(client, "SYSADMIN")
     sida = client.get("/installningar?tema=midnatt", follow_redirects=False).text
     form = BeautifulSoup(sida, "html.parser").select_one("form[hx-post='/api/installningar/tema']")
     fore = rader(db, "SELECT COUNT(*) FROM audit_logg")
@@ -115,7 +115,7 @@ def test_admin_byter_tema_via_formularet(env):
 
 def test_fel_tema_och_fel_roll_nekas(env):
     client, _ = env
-    logga_in(client, "ADMIN")
+    logga_in(client, "SYSADMIN")
     assert client.post("/api/installningar/tema", data={"tema": "finnsinte"}, headers=csrf(client)).status_code == 400
     assert client.post("/api/installningar/tema", data={"tema": "lavendel"}).status_code == 403  # utan CSRF
     client.cookies.clear()
@@ -126,7 +126,7 @@ def test_fel_tema_och_fel_roll_nekas(env):
 
 def test_trasigt_varde_i_installningar_ger_standardtema(env):
     client, _ = env
-    logga_in(client, "ADMIN")
+    logga_in(client, "SYSADMIN")
     client.put("/api/installningar", json={"tema": "x;}body{display:none"}, headers=csrf(client))
     t = css(client)
     assert har_tema(t, TEMAN["standard"]) and "display:none" not in t
@@ -142,7 +142,7 @@ def test_alla_teman_kan_hamtas(env):
 
 def test_forhandsvisning_med_trasigt_id_ekas_inte(env):
     client, _ = env
-    logga_in(client, "ADMIN")
+    logga_in(client, "SYSADMIN")
     t = client.get('/installningar?tema="><script>alert(1)</script>', follow_redirects=False).text
     assert "<script>alert" not in t and "Förhandsvisning" not in t
 

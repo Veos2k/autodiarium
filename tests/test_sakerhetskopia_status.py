@@ -117,7 +117,7 @@ def test_status(env, tmp_path):
 
 def test_status_under_installningar(env, tmp_path):
     client, db = env
-    logga_in(client, "ADMIN")
+    logga_in(client, "SYSADMIN")
     sida = BeautifulSoup(client.get("/installningar").text, "html.parser")
     kort = sida.find(id="sakerhetskopia")
     assert kort is not None and "Ingen säkerhetskopia" in kort.get_text()
@@ -132,7 +132,7 @@ def test_status_under_installningar(env, tmp_path):
 def test_manuell_provlasning_kan_registreras(env):
     """Blobben kan bara läsas upp på en dator med den hemliga nyckeln. Då registrerar administratören provläsningen här."""
     client, db = env
-    logga_in(client, "ADMIN")
+    logga_in(client, "SYSADMIN")
     r = client.post("/api/installningar/provlasning", data={"notering": "Läste tillbaka blobben från 1 mars på testdatorn"},
                     headers={"X-CSRF": client.cookies.get("csrf")}, follow_redirects=False)
     assert r.status_code in (200, 204, 303), r.text

@@ -33,15 +33,15 @@ All commands find the database in `DIARIUM_DB` (default `data/diarium.db`) and t
 diarium-init [--namn NAMN] [--ny-mcp-nyckel] [--ny-kod NAMN]
 ```
 
-Without options: creates the database with its tables, the first registrar (role `ADMIN`) and the key for the MCP
-server. Prints the registrar's login code (`ADMIN token`) and the MCP key (`MCP token`). They are shown only this once.
+Without options: creates the database with its tables, the first user, a system administrator (role `SYSADMIN`), and the key
+for the MCP server. Prints their login code (`SYSADMIN token`) and the MCP key (`MCP token`). They are shown only this once.
 Runs only on a database without users; otherwise it changes nothing and exits with 1.
 
 | Option | Effect |
 |---|---|
-| `--namn NAMN` | The first registrar's name. Default `Admin`. |
+| `--namn NAMN` | The first user's name (the system administrator). Default `Admin`. |
 | `--ny-mcp-nyckel` | Only makes a new MCP key in an existing diarium, and prints it. The old key stops working at once. |
-| `--ny-kod NAMN` | Gives the active registrar named `NAMN` a new random login code, and prints it. The old code stops working, and the person is logged out everywhere. For when no other registrar can do it under **Inställningar**. |
+| `--ny-kod NAMN` | Gives the active system administrator or registrar named `NAMN` a new random login code, and prints it. The old code stops working, and the person is logged out everywhere. For when no other registrar can do it under **Inställningar**. |
 
 Every change is written to the audit log with the actor `diarium-init`.
 
@@ -220,8 +220,8 @@ the backup schedule and the law wiki check, unless `DIARIUM_SCHEMA=0`. Behind a 
 uv sync                                         # with the development tools
 uv run pytest -q                                # the test suite
 uv run python tests/seed_demo.py /tmp/demo      # a demo diarium with invented data
-uv run python tests/seed_demo.py /tmp/demo --tom   # a demo diarium with only the three demo users
+uv run python tests/seed_demo.py /tmp/demo --tom   # a demo diarium with only the four demo users
 ```
 
-The demo users log in with the codes `admin-token`, `beslutsfattare-token` and `revisor-token`, or with one click
+The demo users log in with the codes `sysadmin-token`, `admin-token`, `beslutsfattare-token` and `revisor-token`, or with one click
 when the web server runs with `DIARIUM_DEMO=1`. The demo's MCP key is `demo-mcp-token`.

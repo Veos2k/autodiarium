@@ -1,4 +1,4 @@
-"""Starta ett nytt diarium: databasen, den första registratorn och nyckeln för AI-stödets MCP-server.
+"""Starta ett nytt diarium: databasen, den första systemadministratören och nyckeln för AI-stödets MCP-server.
 
 Körs en gång. Finns det redan användare i databasen, ändras ingenting (annars fick man en andra registrator och
 en ny MCP-nyckel utan att märka det). Byt MCP-nyckeln med --ny-mcp-nyckel.
@@ -16,9 +16,9 @@ from .db import connect, db_sokvag as _db_sokvag, logg
 def main(argv=None):
     p = argparse.ArgumentParser(
         prog="diarium-init",
-        description="Skapa databasen, den första registratorn (rollen ADMIN) och MCP-nyckeln. "
+        description="Skapa databasen, den första systemadministratören (rollen SYSADMIN, får göra allt) och MCP-nyckeln. "
                     "Databasen är DIARIUM_DB (standard data/diarium.db).")
-    p.add_argument("--namn", default="Admin", help="namnet på den första registratorn (standard Admin)")
+    p.add_argument("--namn", default="Admin", help="namnet på den första systemadministratören (standard Admin)")
     p.add_argument("--ny-mcp-nyckel", action="store_true",
                    help="byt bara MCP-nyckeln i ett diarium som redan finns (den gamla slutar gälla)")
     p.add_argument("--ny-kod", metavar="NAMN",
@@ -34,7 +34,7 @@ def main(argv=None):
         finns = conn.execute("SELECT COUNT(*) FROM anvandare").fetchone()[0]
         mcp_token = secrets.token_hex(16)
         if a.ny_kod:
-            rader = conn.execute("SELECT id FROM anvandare WHERE namn = ? AND roll = 'ADMIN' AND aktiv = 1",
+            rader = conn.execute("SELECT id FROM anvandare WHERE namn = ? AND roll IN ('SYSADMIN', 'ADMIN') AND aktiv = 1",
                                  (a.ny_kod,)).fetchall()
             if len(rader) != 1:
                 print(f"Hittar ingen aktiv registrator med namnet {a.ny_kod!r}." if not rader else
@@ -71,10 +71,10 @@ def main(argv=None):
             return 1
         admin_token = secrets.token_hex(16)
         with conn:
-            aid = conn.execute("INSERT INTO anvandare (namn, roll, token_hash) VALUES (?, 'ADMIN', ?)",
+            aid = conn.execute("INSERT INTO anvandare (namn, roll, token_hash) VALUES (?, 'SYSADMIN', ?)",
                                (a.namn, hashlib.sha256(admin_token.encode()).hexdigest())).lastrowid
             logg(conn, "SYSTEM", "CREATE", "anvandare", aid, aktor_id="diarium-init",
-                 efter=json.dumps({"namn": a.namn, "roll": "ADMIN"}, ensure_ascii=False))
+                 efter=json.dumps({"namn": a.namn, "roll": "SYSADMIN"}, ensure_ascii=False))
             conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('mcp_token', ?)",
                          (hashlib.sha256(mcp_token.encode()).hexdigest(),))
             # Huvudmannens storlek (STOR = fler än 450 barn och elever) och antal, för referens.
@@ -85,8 +85,8 @@ def main(argv=None):
         conn.close()
 
     print(f"Database initialized: {db_path}")
-    print(f"ADMIN name: {a.namn}")
-    print(f"ADMIN token: {admin_token}")
+    print(f"SYSADMIN name: {a.namn}")
+    print(f"SYSADMIN token: {admin_token}")
     print(f"MCP token: {mcp_token}")
     print("")
     print("Save these tokens! They will not be shown again.")

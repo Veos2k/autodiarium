@@ -20,7 +20,7 @@ The *Effect* column says what a call does:
 - **Read**: nothing changes.
 - **Proposal**: stored as a proposal that a person accepts or rejects.
 - **Registers**: records something new, which a person then handles.
-- **Request**: a change that happens only when the registrar approves it on the page **Säkerhetskopia**.
+- **Request**: a change that happens only when the system administrator approves it on the page **Säkerhetskopia**.
 
 ## Incoming documents
 

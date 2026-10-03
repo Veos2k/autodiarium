@@ -11,8 +11,8 @@ from .db import logg
 from .service import (stockholm_now, arende_skapa, handling_koppla, berakna_bevaras_till,
                       fts_uppdatera, pdf_fran_markdown)
 
-ROLLER_MED_BESLUTSRATT = ("ADMIN", "BESLUTSFATTARE")
-ROLLNAMN = {"ADMIN": "registrator", "BESLUTSFATTARE": "beslutsfattare"}
+ROLLER_MED_BESLUTSRATT = ("SYSADMIN", "ADMIN", "BESLUTSFATTARE")
+ROLLNAMN = {"SYSADMIN": "systemadministratör", "ADMIN": "registrator", "BESLUTSFATTARE": "beslutsfattare"}
 FILTYPER = {"application/pdf", "image/jpeg", "image/png"}
 
 
@@ -43,7 +43,7 @@ def personer_med_ratt(conn):
     """Aktiva användare som får besluta nu (namn och roll)."""
     return [dict(r) for r in conn.execute(
         "SELECT id, namn, roll FROM anvandare WHERE aktiv = 1 AND far_besluta = 1 "
-        "AND roll IN ('ADMIN', 'BESLUTSFATTARE') ORDER BY namn")]
+        "AND roll IN ('SYSADMIN', 'ADMIN', 'BESLUTSFATTARE') ORDER BY namn")]
 
 
 def skapa_utkast(conn, person_ids, galler_fran, user):
@@ -190,7 +190,7 @@ def registrera(conn, store, did, data, filnamn, mime, user, bekraftar):
         fore = {r["id"]: r["far_besluta"] for r in conn.execute("SELECT id, far_besluta FROM anvandare")}
         conn.execute("UPDATE anvandare SET far_besluta = 0 WHERE far_besluta = 1")
         conn.execute(f"UPDATE anvandare SET far_besluta = 1, delegation_ref = ? WHERE id IN ({','.join('?' * len(ids))}) "
-                     "AND roll IN ('ADMIN', 'BESLUTSFATTARE') AND aktiv = 1", [ref] + ids)
+                     "AND roll IN ('SYSADMIN', 'ADMIN', 'BESLUTSFATTARE') AND aktiv = 1", [ref] + ids)
         logg(conn, "ANVANDARE", "UPDATE", "delegation", did, aktor_id=str(user["id"]),
              efter=json.dumps({"status": "GALLER", "handling_id": hid, "personer": [p["namn"] for p in d["personer"]],
                                "ersatter": tidigare["id"] if tidigare else None}, ensure_ascii=False))

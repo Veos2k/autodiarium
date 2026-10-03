@@ -1,6 +1,6 @@
-# Handbok för registrator och administratör
+# Handbok för registrator och systemadministratör
 
-Den här handboken är för dig som har rollen ADMIN. Du ser till att allt som kommer in blir registrerat eller ordnat, att begäran om handlingar hanteras i tid och att systemet fungerar.
+Den här handboken är för dig som är registrator eller systemadministratör. Du ser till att allt som kommer in blir registrerat eller ordnat, att begäran om handlingar hanteras i tid och att systemet fungerar.
 
 ## Så fungerar flödet
 1. En handling kommer in via arkiv@, skannermappen eller sidan **Skapa**.
@@ -86,8 +86,14 @@ Alla begäran finns under **Begäran** i menyn. Där ser du pågående och klara
 **Avgift:** läsa på plats är alltid gratis (29 kap. 16 b § skollagen). För kopior gäller den avgift som styrelsen har fastställt. Fyll i den under **Inställningar → Avgifter för kopior**. Fyll också i Swishnumret. Systemet räknar avgiften och skriver den, med Swishnumret, i beslutet och i svaret. Saknas avgiften tas ingen avgift ut, och beslutet och svaret säger det. Hitta aldrig på ett belopp.
 
 ## Användare, roller och ersättare
-Roller: ADMIN, BESLUTSFATTARE och REVISOR. En beslutsfattare måste ha en hänvisning till delegationsbeslut. Ersättare vid semester och sjukdom utses i delegationsordningen och läggs in som egen användare med egen hänvisning. Dela aldrig inloggning.
-Lägg till användare under **Inställningar → Användare**. Ge varje person en egen kod och lämna den personligen.
+Det finns fyra roller:
+- **Systemadministratör:** gör allt som registratorn gör. Sköter dessutom användare och roller, säkerhetskopian och standardtemat för alla.
+- **Registrator:** registrerar, hanterar begäran om handlingar och sköter huvudmannens uppgifter, avgifter, delegationen, informationshanteringsplanen och lagwikin.
+- **Beslutsfattare:** registrerar och hanterar begäran. Beslutar om maskning och avslag om hen finns med i delegationsbeslutet.
+- **Revisor:** läser och kontrollerar loggen. Ser inga handlingar och ändrar ingenting.
+
+En beslutsfattare måste ha en hänvisning till delegationsbeslut. Ersättare vid semester och sjukdom utses i delegationsordningen och läggs in som egen användare med egen hänvisning. Dela aldrig inloggning.
+Systemadministratören lägger till användare under **Inställningar → Användare**. Ge varje person en egen kod och lämna den personligen.
 
 **Beslutsrätt.** Bara de som finns med i styrelsens underskrivna delegationsbeslut får besluta om maskning och avslag. Det gäller både beslutsfattare och registratorer. Så gör du, under **Inställningar**, **Vem får besluta?**:
 
@@ -102,10 +108,11 @@ Då gäller det nya beslutet. Personerna i det får besluta, och alla andra för
 ## Inställningar
 
 ![Sidan Inställningar med val av tema](/static/hjalp/admin_installningar.png)
-Under **Inställningar** väljer du standardtemat för alla och fyller i huvudmannens uppgifter, avgifter och användare. Varje ändring loggas.
+Under **Inställningar** fyller du i huvudmannens uppgifter och avgifter. Systemadministratören ser också delarna Utseende (standardtemat för alla), Användare och Säkerhetskopia. Varje ändring loggas.
 
 **Mitt konto.** Klicka på ditt namn uppe till höger. Där väljer du ditt eget tema och hur datum visas, och du kan logga ut på alla enheter. Valen sparas på ditt konto.
-Under **Användare** lägger du till nya användare. En användare som slutar stängs av med **Stäng av**. Hen loggas ut direkt, och allt hen har gjort finns kvar i loggen. Du kan inte stänga av dig själv, och det måste alltid finnas minst en aktiv registrator. Har någon glömt sin kod, eller kan någon annan känna till den: öppna **Ny kod** och skriv en ny kod. Den gamla slutar gälla direkt.
+Under **Användare** lägger systemadministratören till nya användare. En användare som slutar stängs av med **Stäng av**. Hen loggas ut direkt, och allt hen har gjort finns kvar i loggen. Du kan inte stänga av dig själv, och det måste alltid finnas minst en aktiv systemadministratör.
+**Byt roll** vid personen byter roll. Den nya rollen gäller direkt, och loggen visar rollen före och efter. Du kan inte byta din egen roll, och den sista aktiva systemadministratören kan inte få en annan roll. Får personen en roll utan beslutsrätt (revisor) tas rätten att besluta bort. Har någon glömt sin kod, eller kan någon annan känna till den: öppna **Ny kod** och skriv en ny kod. Den gamla slutar gälla direkt.
 Huvudmannens uppgifter (till exempel telefon, besöksadress och öppettider) visas på besluten och på de externa sidorna under Hjälp. En uppgift som saknas syns där som "uppgift saknas".
 - `huvudman_storlek`: STOR för oss. Styr vilka regler som gäller. Ändra bara efter beslut av styrelsen.
 - Avgifter för kopior ska ligga här, inte i texter eller mallar.
@@ -128,7 +135,7 @@ Från 2029-01-01 byter systemet själv till fulla regler: registrering, skyndsam
 - **Skapa:** för allt annat, till exempel papper som du har skannat, filer från USB eller lärplattform, och handlingar som skolan själv har skrivit. Klicka **Skapa** i menyn, dra in filerna och klicka **Registrera filerna**. Kontrollera sedan listan och lägg handlingarna i ett ärende. Du kommer direkt till den första handlingen att granska, och efter **Spara och godkänn** till nästa. Finns samma fil redan i en annan handling visas det överst på sidan. Har AI-stödet inte hunnit ge ett förslag står det "inget AI-förslag ännu": fyll då i uppgifterna direkt på handlingens sida. Ett samtal eller ett möte skriver du som en tjänsteanteckning på samma sida.
 
 ## Säkerhetskopia, export och arkivleverans
-Allt om säkerhetskopian sköter du på sidan **Säkerhetskopia** (Inställningar → Öppna Säkerhetskopia). Där ser du läget, tar kopior, provläser, gör exporter och arkivpaket, återställer diariet och väljer var och när kopiorna tas. Förklaringen steg för steg står i [Säkerhetskopia – så fungerar den](/hjalp/handbok/sakerhetskopia). Du kan också be AI-handläggaren, till exempel "Ta en kopia nu".
+Allt om säkerhetskopian sköter systemadministratören på sidan **Säkerhetskopia** (Inställningar → Öppna Säkerhetskopia). Där ser du läget, tar kopior, provläser, gör exporter och arkivpaket, återställer diariet och väljer var och när kopiorna tas. Förklaringen steg för steg står i [Säkerhetskopia – så fungerar den](/hjalp/handbok/sakerhetskopia). Du kan också be AI-handläggaren, till exempel "Ta en kopia nu".
 
 Varje kopia är en hel kopia av databasen och alla filer, tagen medan systemet är igång, och den kontrolleras direkt. Resultatet står i filen `KONTROLL.json` i kopian. Kopiera aldrig databasfilen direkt medan systemet är igång: kopian kan bli trasig.
 
