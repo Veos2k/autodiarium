@@ -288,6 +288,10 @@ def test_anvandare_och_avgift_fran_installningar(env):
     assert "Ella Ersättare" in client.get("/installningar").text
     assert client.post("/api/anvandare", data={"namn": "Kopia", "roll": "REVISOR", "token": "ella-kod-123"},
                        headers=csrf).status_code == 409
+    # Samma namn som en aktiv användare nekas, med felet vid namnfältet (nattestet 2026-10-03).
+    r = client.post("/api/anvandare", data={"namn": "ella ersättare", "roll": "REVISOR", "token": "annan-kod-456"},
+                    headers=csrf)
+    assert r.status_code == 409 and r.headers.get("X-Fel-Falt") == "namn"
     r = client.post("/api/installningar/uppgifter", data={"avgift_kopia_kr_per_sida": "2,50", "avgift_fri_sidor": "9"},
                     headers=csrf)
     assert r.status_code in (200, 204)

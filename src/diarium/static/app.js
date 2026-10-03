@@ -1016,3 +1016,17 @@ document.addEventListener('submit', e => {
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", aterstall); else aterstall();
     document.addEventListener("htmx:afterSettle", aterstall);
 })();
+
+// Inställningar: de sektioner som var öppna är öppna igen när sidan laddas om efter en åtgärd (nattestet 2026-10-03).
+(() => {
+    const sektioner = [...document.querySelectorAll('details.installning')];
+    if (!sektioner.length) return;
+    const NYCKEL = 'oppna-sektioner:' + location.pathname;
+    const namn = d => d.querySelector('summary')?.textContent.trim() || '';
+    const sparade = JSON.parse(sessionStorage.getItem(NYCKEL) || '[]');
+    sektioner.forEach(d => {
+        if (sparade.includes(namn(d))) d.open = true;
+        d.addEventListener('toggle', () => sessionStorage.setItem(NYCKEL,
+            JSON.stringify(sektioner.filter(x => x.open).map(namn))));
+    });
+})();

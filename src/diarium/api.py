@@ -1850,6 +1850,10 @@ async def anvandare_skapa(request: Request):
         token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
         if conn.execute("SELECT 1 FROM anvandare WHERE token_hash = ?", (token_hash,)).fetchone():
             raise HTTPException(409, "Koden används redan. Välj en annan kod.")
+        # Två aktiva användare med samma namn går inte att skilja åt i loggen och i listorna (nattestet 2026-10-03).
+        if conn.execute("SELECT 1 FROM anvandare WHERE lower(namn) = lower(?) AND aktiv = 1", (namn,)).fetchone():
+            raise HTTPException(409, "Det finns redan en användare med det namnet. Skriv till exempel med efternamnets "
+                                     "initial eller en titel, så att ni kan skilja dem åt.", headers={"X-Fel-Falt": "namn"})
         with conn:
             cur = conn.execute("""
                 INSERT INTO anvandare (namn, roll, token_hash, delegation_ref)
