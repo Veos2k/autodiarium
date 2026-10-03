@@ -1523,13 +1523,27 @@ async def begaran_beslut(request: Request, id: int):
             fil_ids = [r[0] for r in conn.execute(
                 "SELECT f.id FROM begaran_handling bh JOIN fil f ON f.handling_id = bh.handling_id "
                 "WHERE bh.begaran_id = ? AND f.roll = 'ORIGINAL'", (id,))]
-            lagrum = []
+            # Lagrummen från prövningen av varje handling (sekretess eller delvis sekretess).
+            lagrum = [r[0] for r in conn.execute(
+                "SELECT DISTINCT lagrum FROM begaran_handling WHERE begaran_id = ? AND status IN ('DELVIS', 'SEKRETESS') "
+                "AND lagrum IS NOT NULL AND lagrum != ''", (id,))]
+            if typ != "UTLAMNANDE" and not lagrum:
+                # Annars sekretessmarkeringen på handlingarna.
+                from .katalog import LAGRUM as _kanda
+                for (m,) in conn.execute("SELECT h.sekretess_lagrum FROM begaran_handling bh JOIN handling h "
+                                         "ON h.id = bh.handling_id WHERE bh.begaran_id = ?", (id,)):
+                    lagrum += [x for x in json.loads(m or "[]") if x in _kanda and x not in lagrum]
         rutor = [dict(r) for r in conn.execute(
             f"SELECT id, lagrum FROM maskning WHERE id IN ({','.join('?' * len(maskning_ids))})", maskning_ids)] \
             if maskning_ids else []
         if len(rutor) != len(maskning_ids) or any(not r["lagrum"] for r in rutor):
             raise HTTPException(400, "Varje maskningsruta måste ha ett lagrum.", headers={"X-Fel-Falt": "maskning_ids"})
         lagrum = sorted(set(lagrum) | {r["lagrum"] for r in rutor})
+        # Ett avslag ska ange lagrum (nattestet 2026-10-03: beslutet skrev "sekretess enligt ." utan lagrum).
+        if typ != "UTLAMNANDE" and not lagrum:
+            raise HTTPException(400, "Beslutet ska ange vilket lagrum som gäller för det som inte lämnas ut. "
+                                     "Maska uppgifterna med lagrum, eller markera handlingen som sekretess med lagrum.",
+                                headers={"X-Fel-Falt": "typ"})
         # Fyra ögon: någon annan än du ska besluta om maskningar som du själv har lagt till.
         if maskning_ids:
             fyra_row = conn.execute("SELECT varde FROM installning WHERE nyckel = 'fyra_ogon'").fetchone()

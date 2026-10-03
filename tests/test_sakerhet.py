@@ -107,6 +107,12 @@ def test_avslag_lamnar_aldrig_ut_handlingarna(env):
     from test_flode import _med_handlingar, _post
     client, db = env
     bid = _med_handlingar(db)
+    # Ett avslag ska ange lagrum (2026-10-03): här kommer det från sekretessmarkeringen på handlingarna.
+    c = sqlite3.connect(db)
+    with c:
+        c.execute("UPDATE handling SET sekretess_lagrum = '[\"OSL 23:2 st.2\"]' WHERE id IN "
+                  "(SELECT handling_id FROM begaran_handling WHERE begaran_id = ?)", (bid,))
+    c.close()
     logga_in(client, "BESLUTSFATTARE")
     r = _post(client, f"/api/begaran/{bid}/beslut", {
         "typ": "AVSLAG", "motivering": "Sekretess.", "andra_system": "1", "lagrum_varje_ruta": "1",

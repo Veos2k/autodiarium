@@ -5,16 +5,16 @@ variabler: ["sokande_eller_anonym", "diarienummer", "plats", "tider", "kontaktpe
 nar_anvands: När sökanden kan läsa handlingen på plats. Kostar inget.
 ---
 
-# Du kan läsa handlingen hos oss
+# Du kan läsa det du begärde hos oss
 
 Hej {{sokande_eller_anonym}},
 
-Handlingen du begärde ({{diarienummer}}) finns att läsa hos oss. Det kostar ingenting att läsa den på plats.
+Det du begärde ({{diarienummer}}) finns att läsa hos oss. Det kostar ingenting att läsa på plats.
 
 Plats: {{plats}}
 Tider: {{tider}}
 
-Du behöver inte visa legitimation eller berätta vem du är. Du får skriva av handlingen eller fotografera den.
+Du behöver inte visa legitimation eller berätta vem du är. Du får skriva av eller fotografera det du läser.
 
 Vill du hellre ha en kopia? Då tar vi ut en avgift enligt vår fastställda avgift.
 

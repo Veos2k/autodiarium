@@ -286,7 +286,8 @@ const valideringsText = (form, fel) => {
     if (!etikett && fel.type === 'radio') etikett = fel.closest('fieldset')?.querySelector('legend')?.textContent || '';
     if (!etikett && fel.type === 'checkbox') etikett = fel.closest('label')?.textContent || '';
     etikett = etikett.trim().replace(/\s+/g, ' ');
-    if (etikett.length > 60) etikett = '';
+    // En lång etikett kortas vid ett ord, så att felet ändå säger vilket fält det gäller (nattestet 2026-10-03).
+    if (etikett.length > 60) etikett = etikett.slice(0, 57).replace(/\s+\S*$/, '') + ' …';
     return (autospara(form) ? 'Inte sparat' : 'Kontrollera fältet') + (etikett ? ' ”' + etikett + '”' : '') + ': ' + orsak;
 };
 const visaValideringsfel = (form, fel) => {
@@ -509,7 +510,8 @@ document.body.addEventListener('htmx:afterRequest', e => {
 // då visar "Ritad ruta på sida N" i stället för textfältet. Papperskorgen tar bort den ritade rutan.
 (() => {
     document.querySelectorAll('figure.sidram[data-w]').forEach(fig => {
-        const art = fig.closest('article'), form = art && art.querySelector('.maska-form');
+        // Varje handling är en egen hopfällbar sektion (tidigare en article).
+        const art = fig.closest('details.handling, article'), form = art && art.querySelector('.maska-form');
         if (!form) return;
         fig.classList.add('ritbar');
         fig.querySelector('img')?.setAttribute('draggable', 'false');

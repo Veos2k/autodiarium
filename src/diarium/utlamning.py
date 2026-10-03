@@ -118,7 +118,7 @@ def svar_utkast(conn, b, beslut, valda):
     elif med_lank(b, beslut):
         mall, titel = "svar_lank", "Här är handlingarna du begärde"
     else:
-        mall, titel = "svar_las_pa_stallet", "Du kan läsa handlingen hos oss"
+        mall, titel = "svar_las_pa_stallet", "Du kan läsa det du begärde hos oss"
     text = svarsmall(conn, mall, b.get("arende_nr"), b, extra)
     text = re.sub(r"\n{3,}", "\n\n", text)  # tom rad där en uppgift inte behövs
     while "\n\n\n" in text:
