@@ -165,13 +165,11 @@ CONFIG = {
 
 def _content_path(name):
     """Sökväg till content-fil."""
-    import os
     return os.path.join(os.path.dirname(__file__), "content", name)
 
 
 def ladda_taggar():
     """Ladda taggar från JSON-fil."""
-    import json
     with open(_content_path("taggar.json"), "r") as f:
         return json.load(f)["taggar"]
 
@@ -187,7 +185,6 @@ def las_frontmatter(content):
 
 def ladda_mallar():
     """Ladda alla mallar från content/mallar/*.md."""
-    import json
     mallar = {}
     for p in sorted(Path(_content_path("mallar")).glob("*.md")):
         fm, text = las_frontmatter(p.read_text(encoding="utf-8"))
@@ -206,7 +203,6 @@ def ladda_mallar():
 
 def ladda_uppdrag():
     """Ladda alla uppdrag från filer."""
-    import os
     uppdrag_dir = _content_path("uppdrag")
     uppdrag = {}
     for fname in os.listdir(uppdrag_dir):
@@ -219,20 +215,18 @@ def ladda_uppdrag():
 
 
 # Lagwiki
-import os as _os
-
-WIKI_DIR = _os.path.join(CONTENT_DIR, "wiki")
+WIKI_DIR = os.path.join(CONTENT_DIR, "wiki")
 
 
 def ladda_wiki():
     """Ladda alla wikisidor. Returnerar dict id -> sida."""
     sidor = {}
-    if not _os.path.isdir(WIKI_DIR):
+    if not os.path.isdir(WIKI_DIR):
         return sidor
-    for fn in _os.listdir(WIKI_DIR):
+    for fn in os.listdir(WIKI_DIR):
         if not fn.endswith(".md"):
             continue
-        path = _os.path.join(WIKI_DIR, fn)
+        path = os.path.join(WIKI_DIR, fn)
         with open(path, encoding="utf-8") as f:
             content = f.read()
         fm, text = las_frontmatter(content)
@@ -262,7 +256,7 @@ def ladda_wiki():
 def _wiki_uppdateringar():
     from .db import db_sokvag
     db = db_sokvag()
-    if not _os.path.exists(db):
+    if not os.path.exists(db):
         return {}
     import sqlite3
     try:

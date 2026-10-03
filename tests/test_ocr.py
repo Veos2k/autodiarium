@@ -104,7 +104,8 @@ def test_ingen_text_eller_samma_text_tva_ganger(env):
 def test_spara_vagrar_fel_fil(env):
     conn, store = env
     ingest(conn, store, b"vanlig text", "a.txt", "text/plain")
-    fid = conn.execute("SELECT id FROM fil").fetchone()[0]
+    # Själva textfilen. En PDF-kopia kan också finnas, och den får OCR (testet var förut slumpvis rött).
+    fid = conn.execute("SELECT id FROM fil WHERE mime = 'text/plain'").fetchone()[0]
     with pytest.raises(ValueError):
         ocr.spara(conn, store, fid, "x")
     with pytest.raises(ValueError):
