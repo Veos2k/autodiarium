@@ -22,7 +22,6 @@ class BegaranLast(Exception):
 
 def stockholm_now():
     """Nuvarande tid i Europe/Stockholm."""
-    from zoneinfo import ZoneInfo
     return datetime.now(ZoneInfo("Europe/Stockholm"))
 
 
@@ -35,7 +34,6 @@ def effektivt_lage(conn, tidpunkt=None):
     MINDRE: tidpunkt < 2029-01-01 eller huvudman_storlek = MINDRE
     FULL: tidpunkt >= 2029-01-01 och huvudman_storlek = STOR
     """
-    from zoneinfo import ZoneInfo
     if tidpunkt is None:
         tidpunkt = stockholm_now()
     if tidpunkt.tzinfo is None:
@@ -55,7 +53,6 @@ def effektivt_lage(conn, tidpunkt=None):
 
 def fore_2027(t):
     """R1: Är tiden före 2027-01-01 00:00 Stockholm?"""
-    from zoneinfo import ZoneInfo
     stock = datetime(2027, 1, 1, 0, 0, 0, tzinfo=ZoneInfo("Europe/Stockholm"))
     if t.tzinfo is None:
         t = t.replace(tzinfo=ZoneInfo("Europe/Stockholm"))
@@ -338,9 +335,10 @@ def arende_skapa(conn, rubrik, typ="ARENDE", process_kod=None,
     if fel:
         raise ValueError("rubrik ogiltig: " + "; ".join(fel))
 
+    nu = stockholm_now()
     with conn:
         # Sekventiellt nummer: YYYY-NNNN
-        year = stockholm_now().year
+        year = nu.year
         row = conn.execute(
             "SELECT COALESCE(MAX(CAST(SUBSTR(arende_nr, 6) AS INTEGER)), 0) "
             "FROM arende WHERE arende_nr LIKE ?",
@@ -350,7 +348,7 @@ def arende_skapa(conn, rubrik, typ="ARENDE", process_kod=None,
         arende_nr = f"{year}-{seq:04d}"
 
         # Beräkna bevaras_till (7 år som minimum)
-        bevaras_till = (stockholm_now() + timedelta(days=365 * 7)).strftime("%Y-%m-%d")
+        bevaras_till = (nu + timedelta(days=365 * 7)).strftime("%Y-%m-%d")
 
         conn.execute("""
             INSERT INTO arende (arende_nr, rubrik, typ, process_kod, oppnad_at,
@@ -358,7 +356,7 @@ def arende_skapa(conn, rubrik, typ="ARENDE", process_kod=None,
             VALUES (?, ?, ?, ?, ?, ?)
         """, (
             arende_nr, rubrik, typ, process_kod,
-            stockholm_now().isoformat(),
+            nu.isoformat(),
             bevaras_till
         ))
 
@@ -639,7 +637,6 @@ def gallra(conn, handling_ids, beslut_id, store=None, aktor=("SYSTEM", None)):
             raise ValueError(f"handling {hid} bevaras för evigt (bevaras_till NULL)")
         dt = datetime.fromisoformat(bevaras_till)
         if dt.tzinfo is None:
-            from zoneinfo import ZoneInfo
             dt = dt.replace(tzinfo=ZoneInfo("Europe/Stockholm"))
         if stockholm_now() < dt:
             raise ValueError(
@@ -652,7 +649,6 @@ def gallra(conn, handling_ids, beslut_id, store=None, aktor=("SYSTEM", None)):
         if row2 and row2["inkom_at"]:
             inkom_dt = datetime.fromisoformat(row2["inkom_at"])
             if inkom_dt.tzinfo is None:
-                from zoneinfo import ZoneInfo
                 inkom_dt = inkom_dt.replace(tzinfo=ZoneInfo("Europe/Stockholm"))
             if (stockholm_now() - inkom_dt) < timedelta(days=365 * 7):
                 raise ValueError(f"handling {hid} kan inte gallras före 7 år")
@@ -734,7 +730,6 @@ def handling_andra(conn, handling_id, nya, aktor=("ANVANDARE", None), godkann_av
     Returnerar en dict med ändrade fält {falt: (fore, efter)}. spara=False: bara kontrollen, inget sparas
     (chatten visar ändringen och frågar Ja eller Nej först).
     """
-    from zoneinfo import ZoneInfo
     row = conn.execute("SELECT * FROM handling WHERE id = ? AND gallrad_at IS NULL", (handling_id,)).fetchone()
     if row is None:
         raise ValueError("Handlingen finns inte.")
@@ -1335,7 +1330,6 @@ def _utc(ts):
     except ValueError:
         return str(ts)
     if t.tzinfo is None:
-        from zoneinfo import ZoneInfo
         t = t.replace(tzinfo=ZoneInfo("Europe/Stockholm"))
     return t.astimezone(timezone.utc).isoformat()
 
@@ -1734,7 +1728,6 @@ def gallring_foresla(conn, handling_ids, aktor=("AI", None),
             raise ValueError(f"handling {hid} bevaras för evigt (bevaras_till NULL)")
         dt = datetime.fromisoformat(row["bevaras_till"])
         if dt.tzinfo is None:
-            from zoneinfo import ZoneInfo
             dt = dt.replace(tzinfo=ZoneInfo("Europe/Stockholm"))
         if stockholm_now() < dt:
             raise ValueError(f"handling {hid} kan inte gallras före {row['bevaras_till']}")
