@@ -1552,7 +1552,6 @@ async def begaran_beslut(request: Request, id: int):
             raise HTTPException(404, "Begäran finns inte.")
         if b["status"] != "NY":
             raise HTTPException(409, "Begäran är inte öppen.")
-        from .db import logg
         from .service import beslut_fatta, ONSKAD_FORMER
         if not body.get("onskad_form") and b["onskad_form"] in ONSKAD_FORMER:
             body["onskad_form"] = b["onskad_form"]
@@ -1645,6 +1644,14 @@ async def logg_export(request: Request):
                     headers={"Content-Disposition": 'attachment; filename="audit_logg.csv"'})
 
 
+def tema_dict():
+    """Alla teman i teman.json, med tema-id som nyckel."""
+    from .katalog import CONTENT_DIR
+    with open(os.path.join(CONTENT_DIR, "teman.json"), encoding="utf-8") as fh:
+        teman = json.load(fh)
+    return {t["id"]: t for t in teman["teman"]}
+
+
 @app.get("/api/installningar")
 async def installningar_get(request: Request):
     """Läs inställningar."""
@@ -1709,11 +1716,7 @@ async def installningar_tema(request: Request):
         tema_id = form.get("tema", "")
     
     # Validera att temat finns
-    import os
-    from .katalog import CONTENT_DIR
-    with open(os.path.join(CONTENT_DIR, "teman.json"), encoding="utf-8") as fh:
-        teman = json.load(fh)
-    teman_dict = {t["id"]: t for t in teman["teman"]}
+    teman_dict = tema_dict()
     
     if tema_id not in teman_dict:
         raise HTTPException(400, f"Okänt tema: {tema_id}")
@@ -1725,7 +1728,6 @@ async def installningar_tema(request: Request):
             row = conn.execute("SELECT varde FROM installning WHERE nyckel = 'tema'").fetchone()
             fore = row["varde"] if row else None
             conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES (?, ?)", ("tema", tema_id))
-            from .db import logg
             logg(conn, "ANVANDARE", "UPDATE", "installning", "tema", aktor_id=str(user["id"]),
                  fore=fore, efter=tema_id)
     finally:
@@ -1742,11 +1744,7 @@ async def konto_tema(request: Request):
     form = await request.form()
     tema_id = str(form.get("tema", "")).strip()
     
-    import os
-    from .katalog import CONTENT_DIR
-    with open(os.path.join(CONTENT_DIR, "teman.json"), encoding="utf-8") as fh:
-        teman = json.load(fh)
-    teman_dict = {t["id"]: t for t in teman["teman"]}
+    teman_dict = tema_dict()
     
     if tema_id and tema_id not in teman_dict:
         raise HTTPException(400, "Okänt tema.")
@@ -2224,7 +2222,6 @@ async def arende_avsluta_endpoint(request: Request, id: int):
 @app.post("/api/arenden/{id}/oppna")
 async def arende_oppna_endpoint(request: Request, id: int):
     """Öppna ett avslutat ärende igen (bara registratorn)."""
-    from .db import logg
     user = require_role(request, "ADMIN")
     conn = get_db()
     try:
@@ -2426,7 +2423,6 @@ async def anvandare_behorighet_endpoint(request: Request, id: int):
             conn.execute(
                 "UPDATE anvandare SET far_besluta = ?, delegation_ref = ? WHERE id = ?",
                 (far_besluta, delegation_ref or a["delegation_ref"], id))
-            from .db import logg
             logg(conn, "ANVANDARE", "UPDATE", "anvandare", id,
                  fore=json.dumps(fore),
                  efter=json.dumps({"far_besluta": far_besluta,
@@ -2522,7 +2518,6 @@ async def fyra_ogon_endpoint(request: Request):
         with conn:
             fore = conn.execute("SELECT varde FROM installning WHERE nyckel = 'fyra_ogon'").fetchone()
             conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('fyra_ogon', ?)", (varde,))
-            from .db import logg
             logg(conn, "ANVANDARE", "UPDATE", "installning", "fyra_ogon",
                  fore=fore["varde"] if fore else None, efter=varde, aktor_id=str(user["id"]))
         from datetime import datetime
@@ -2598,7 +2593,6 @@ async def maskning_lagg_till(request: Request):
     """Beslutsfattaren lägger till egna maskningsrutor: en text (alla träffar i filen) eller en ritad ruta i PDF-punkter."""
     import pymupdf as fitz
     from .katalog import LAGRUM
-    from .db import logg as db_logg
     # Alla som arbetar med begäran får förbereda maskningen. Bara den med delegation beslutar om den.
     user = require_role(request, "ADMIN", "BESLUTSFATTARE")
     form = await request.form()
@@ -2654,8 +2648,8 @@ async def maskning_lagg_till(request: Request):
                 conn.execute("INSERT INTO maskning (fil_id, sida, x0, y0, x1, y1, lagrum, kalla, status, skapad_av) "
                              "VALUES (?, ?, ?, ?, ?, ?, ?, 'ANVANDARE', 'FORSLAG', ?)",
                          (fil_id, s, x0, y0, x1, y1, lagrum, str(user["id"])))
-            db_logg(conn, "ANVANDARE", "CREATE", "maskning", fil_id, kanal="WEBB", aktor_id=str(user["id"]),
-                    efter=json.dumps({"antal": len(rutor), "lagrum": lagrum, "text": bool(text)}))
+            logg(conn, "ANVANDARE", "CREATE", "maskning", fil_id, kanal="WEBB", aktor_id=str(user["id"]),
+                 efter=json.dumps({"antal": len(rutor), "lagrum": lagrum, "text": bool(text)}))
     finally:
         conn.close()
     return JSONResponse({"antal": len(rutor)}, headers={"HX-Refresh": "true"})
@@ -2664,7 +2658,6 @@ async def maskning_lagg_till(request: Request):
 @app.post("/api/maskning/{id}/ta-bort")
 async def maskning_ta_bort(request: Request, id: int):
     """Ta bort ett maskningsförslag innan beslutet. Raden finns kvar med status BORTTAGEN."""
-    from .db import logg as db_logg
     # Alla som arbetar med begäran får förbereda maskningen. Bara den med delegation beslutar om den.
     user = require_role(request, "ADMIN", "BESLUTSFATTARE")
     conn = get_db()
@@ -2676,8 +2669,8 @@ async def maskning_ta_bort(request: Request, id: int):
             raise HTTPException(409, "Rutan ingår redan i ett beslut eller är borttagen.")
         with conn:
             conn.execute("UPDATE maskning SET status = 'BORTTAGEN' WHERE id = ?", (id,))
-            db_logg(conn, "ANVANDARE", "UPDATE", "maskning", id, kanal="WEBB", aktor_id=str(user["id"]),
-                    fore=json.dumps({"status": m["status"], "lagrum": m["lagrum"]}), efter=json.dumps({"status": "BORTTAGEN"}))
+            logg(conn, "ANVANDARE", "UPDATE", "maskning", id, kanal="WEBB", aktor_id=str(user["id"]),
+                 fore=json.dumps({"status": m["status"], "lagrum": m["lagrum"]}), efter=json.dumps({"status": "BORTTAGEN"}))
     finally:
         conn.close()
     return JSONResponse({"ok": True}, headers={"HX-Refresh": "true"})
@@ -2702,7 +2695,6 @@ async def maskning_godkann(request: Request, id: int):
 
         with conn:
             conn.execute("UPDATE maskning SET status = 'GODKAND' WHERE id = ?", (id,))
-            from .db import logg
             logg(conn, "ANVANDARE", "UPDATE", "maskning", id,
                  efter=json.dumps({"status": "GODKAND"}),
                  aktor_id=str(user["id"]))
@@ -2840,7 +2832,6 @@ async def chat_post(request: Request):
             raise HTTPException(503, "AI-handläggaren svarar inte just nu. Försök igen senare eller läs i hjälpen.")
 
         # Logga metadata (inte fråga/svar)
-        from .db import logg
         logg(conn, "ANVANDARE", "CHATT", aktor_id=str(user["id"]),
              efter=json.dumps({"verktygsanrop": verktygsanrop, "visade_lista": bool(effekt["visa"]),
                                "andrade": effekt["ladda_om"], "fragor": len(effekt["bekrafta"])}))
