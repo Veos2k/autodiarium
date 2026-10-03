@@ -1,12 +1,12 @@
 """Intake watcher: polls scanner folder and IMAP."""
 import os
+import re
 import time
 import shutil
 import email
 import email.policy
 import imaplib
 import ssl
-import sys
 
 from .db import connect
 from .store import get_store
@@ -51,7 +51,6 @@ def mottagen(svarsrad):
     """När skolans e-postserver tog emot mejlet (IMAP INTERNALDATE), som ISO-tid. None om det saknas.
 
     Det är då mejlet kom in till skolan. Mejlets Date-rubrik är avsändarens klocka och kan vara fel."""
-    import re
     from datetime import datetime
     if isinstance(svarsrad, bytes):
         svarsrad = svarsrad.decode("ascii", "replace")

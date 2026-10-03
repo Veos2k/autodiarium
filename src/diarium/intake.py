@@ -3,9 +3,7 @@ import email
 import email.utils
 import email.policy
 import io
-import os
 import re
-import sqlite3
 import json
 import zipfile
 import xml.etree.ElementTree as ET
@@ -14,7 +12,7 @@ from html.parser import HTMLParser
 from html import unescape
 
 from .db import logg
-from .store import Store, get_store
+from .store import get_store
 
 # Tillåtna filtyper med svenska display-namn (visas på Registrera-sidan)
 FILTYPER = {
@@ -41,6 +39,33 @@ FILTYPER = {
     ".tiff": "Skannad bild (TIFF)",
     ".gif": "Bild (GIF)",
     ".bmp": "Bild (BMP)",
+}
+
+# Filändelse -> MIME-typ (för gissa_mime)
+MIME_FRA_ANDELSA = {
+    ".pdf": "application/pdf",
+    ".eml": "application/eml",
+    ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    ".odt": "application/vnd.oasis.opendocument.text",
+    ".ods": "application/vnd.oasis.opendocument.spreadsheet",
+    ".odp": "application/vnd.oasis.opendocument.presentation",
+    ".rtf": "application/rtf",
+    ".txt": "text/plain",
+    ".md": "text/markdown",
+    ".csv": "text/csv",
+    ".html": "text/html",
+    ".htm": "text/html",
+    ".json": "application/json",
+    ".xml": "application/xml",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".png": "image/png",
+    ".tif": "image/tiff",
+    ".tiff": "image/tiff",
+    ".gif": "image/gif",
+    ".bmp": "image/bmp",
 }
 
 # Max 50 MB totalt okomprimerat innehåll från zip-filer (zipbomb-skydd)
@@ -75,35 +100,8 @@ def gissa_mime(namn, data):
     Browsers skickar ofta application/octet-stream; här bestämmer vi rätt typ.
     """
     ext = _extension(namn)
-    if ext:
-        # Bekanta ändelser -> direkt MIME
-        mime_map = {
-            ".pdf": "application/pdf",
-            ".eml": "application/eml",
-            ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-            ".odt": "application/vnd.oasis.opendocument.text",
-            ".ods": "application/vnd.oasis.opendocument.spreadsheet",
-            ".odp": "application/vnd.oasis.opendocument.presentation",
-            ".rtf": "application/rtf",
-            ".txt": "text/plain",
-            ".md": "text/markdown",
-            ".csv": "text/csv",
-            ".html": "text/html",
-            ".htm": "text/html",
-            ".json": "application/json",
-            ".xml": "application/xml",
-            ".jpg": "image/jpeg",
-            ".jpeg": "image/jpeg",
-            ".png": "image/png",
-            ".tif": "image/tiff",
-            ".tiff": "image/tiff",
-            ".gif": "image/gif",
-            ".bmp": "image/bmp",
-        }
-        if ext in mime_map:
-            return mime_map[ext]
+    if ext and ext in MIME_FRA_ANDELSA:
+        return MIME_FRA_ANDELSA[ext]
 
     # Ingen/känd ändelse -> titta på magiska bytes
     if not data:
@@ -471,7 +469,6 @@ def _rtf_text(data):
     
     text = "".join(result)
     # Sammanfogar flera nya rader
-    import re
     text = re.sub("\n{3,}", "\n\n", text)
     return text.strip()
 def _html_text(data):
@@ -568,7 +565,6 @@ def filtext(data, mime, namn=""):
 def handling_text(conn, handling_id):
     """All sökbar text i en handlings filer. Äldre uppladdningar saknar sparad text (fil är append-only),
     så den läses då ur filen i lagret."""
-    import os
     delar = []
     # PDF-kopian har samma text som originalet: den räknas inte två gånger.
     for f in conn.execute("SELECT sha256, mime, ursprungsnamn, extraherad_text FROM fil WHERE handling_id = ? "
@@ -576,7 +572,6 @@ def handling_text(conn, handling_id):
         text = f[3] or ""
         if not text and f[0]:
             try:
-                from .store import Store
                 text = filtext(get_store().read(f[0]), f[1], f[2] or "")
             except Exception:
                 text = ""
@@ -639,7 +634,6 @@ def ingest(conn, store, data, ursprungsnamn="handling.eml", mime="application/em
     if inkom:
         inkom_at, datum_osaker = inkom, 0
 
-    body_text = ""
     with conn:
         # Skapa oklassificerad handling i inkorg (process_kod NULL)
         conn.execute("""

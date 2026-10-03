@@ -5,14 +5,10 @@ Results are stored as a new, derived fil row (roll OCR). The original fil row is
 """
 import base64
 import json
-import hashlib
-import os
-import time
 from datetime import datetime, timezone
 
 import pymupdf as fitz
 
-from .store import Store
 
 
 def _render_bild(data):
