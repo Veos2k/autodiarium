@@ -31,6 +31,15 @@ from .soklista import csv_cell
 from .db import connect as db_connect, logg, verifiera_kedja
 from .intake import handling_text
 
+
+def _sha256_fil(path):
+    """Beräkna SHA-256 för en fil."""
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for b in iter(lambda: f.read(1 << 20), b""):
+            h.update(b)
+    return h.hexdigest()
+
 FORMAT = "autodiarium-export"
 VERSION = 1
 HOPPA_OVER = {"session"}
@@ -79,8 +88,7 @@ def exportera(db_path, store, mal, krypterad=False, mottagare=None):
             with open(os.path.join(mapp, "tabeller", f"{t}.json"), "w", encoding="utf-8") as f:
                 json.dump(rader, f, ensure_ascii=False, indent=1)
             antal[t] = len(rader)
-            tabell_kolumner[t] = list(med_snapshot.execute(f"PRAGMA table_info({t})"))
-            tabell_kolumner[t] = [r[1] for r in tabell_kolumner[t]]
+            tabell_kolumner[t] = [r[1] for r in med_snapshot.execute(f"PRAGMA table_info({t})")]
 
         # Kopiera filerna
         os.makedirs(os.path.join(mapp, "filer"))
@@ -93,11 +101,7 @@ def exportera(db_path, store, mal, krypterad=False, mottagare=None):
                 os.makedirs(os.path.dirname(dst), exist_ok=True)
                 shutil.copyfile(src, dst)
                 # Kontrollera att kopian stämmer
-                h = hashlib.sha256()
-                with open(dst, "rb") as f:
-                    for b in iter(lambda: f.read(1 << 20), b""):
-                        h.update(b)
-                if h.hexdigest() != sha:
+                if _sha256_fil(dst) != sha:
                     raise OSError(f"fil stämmer inte efter kopia: {sha}")
             else:
                 saknade.append(sha)
@@ -142,21 +146,25 @@ def exportera(db_path, store, mal, krypterad=False, mottagare=None):
     return mapp
 
 
+def _skriv_csv_fil(conn, mapp, filnamn, kol, query):
+    """Skriv en CSV-fil med UTF-8 BOM, semikolon som avgränsare."""
+    with open(os.path.join(mapp, "csv", filnamn), "w", encoding="utf-8", newline="") as f:
+        f.write("\ufeff")
+        writer = csv.writer(f, delimiter=";")
+        writer.writerow(kol)
+        for rad in conn.execute(query):
+            writer.writerow([csv_cell(v) for v in rad])
+
+
 def _skriv_csv(conn, mapp):
     """Skriv arenden.csv och handlingar.csv (delimitrat med ;, för Excel)."""
     # Arenden
     kol = ["arende_nr", "rubrik", "typ", "process_kod", "status",
            "oppnad_at", "avslutad_at", "sekretess_lagrum", "bevaras_till"]
-    rows = conn.execute(f"SELECT {', '.join(kol)} FROM arende ORDER BY id")
-    with open(os.path.join(mapp, "csv", "arenden.csv"), "w", encoding="utf-8", newline="") as f:
-        f.write("\ufeff")
-        writer = csv.writer(f, delimiter=";")
-        writer.writerow(kol)
-        for rad in rows:
-            writer.writerow([csv_cell(v) for v in rad])
+    _skriv_csv_fil(conn, mapp, "arenden.csv", kol, f"SELECT {', '.join(kol)} FROM arende ORDER BY id")
 
     # Handlingar (med arende_nr via join och filer som lista av sha256)
-    rows = conn.execute("""
+    query = """
         SELECT h.id, a.arende_nr, h.lopnr, h.riktning, h.allman_status,
                h.inkom_at, h.upprattad_at, h.kanal, h.avsandare, h.mottagare,
                h.beskrivning, h.sekretess_lagrum, h.sekretess_falt, h.process_kod,
@@ -167,17 +175,12 @@ def _skriv_csv(conn, mapp):
         LEFT JOIN fil f ON f.handling_id = h.id
         GROUP BY h.id
         ORDER BY h.id
-    """)
+    """
     kol = ["id", "arende_nr", "lopnr", "riktning", "allman_status",
            "inkom_at", "upprattad_at", "kanal", "avsandare", "mottagare",
            "beskrivning", "sekretess_lagrum", "sekretess_falt", "process_kod",
            "granskad_av", "granskad_at", "bevaras_till", "gallrad_at", "filer"]
-    with open(os.path.join(mapp, "csv", "handlingar.csv"), "w", encoding="utf-8", newline="") as f:
-        f.write("\ufeff")
-        writer = csv.writer(f, delimiter=";")
-        writer.writerow(kol)
-        for rad in rows:
-            writer.writerow([csv_cell(v) for v in rad])
+    _skriv_csv_fil(conn, mapp, "handlingar.csv", kol, query)
 
 
 def _skriv_readme(mapp, info):
@@ -220,11 +223,7 @@ def _skriv_manifest(mapp):
                 continue
             path = os.path.join(rot, namn)
             rel = os.path.relpath(path, mapp).replace(os.sep, "/")
-            h = hashlib.sha256()
-            with open(path, "rb") as f:
-                for b in iter(lambda: f.read(1 << 20), b""):
-                    h.update(b)
-            rader.append(f"{h.hexdigest()}  {rel}")
+            rader.append(f"{_sha256_fil(path)}  {rel}")
     rader.sort()
     with open(os.path.join(mapp, "MANIFEST.sha256"), "w", encoding="utf-8") as f:
         f.write("\n".join(rader) + "\n")
@@ -245,11 +244,7 @@ def kontrollera_export(mapp):
         if not os.path.exists(path):
             fel.append(f"saknas: {rel}")
             continue
-        h = hashlib.sha256()
-        with open(path, "rb") as f:
-            for b in iter(lambda: f.read(1 << 20), b""):
-                h.update(b)
-        if h.hexdigest() != sha:
+        if _sha256_fil(path) != sha:
             fel.append(f"ändrad: {rel}")
         sett.add(rel)
 
@@ -335,11 +330,7 @@ def _importera_från_mapp(mapp, kalla, db_mal, store_mal):
                     os.makedirs(os.path.dirname(dst), exist_ok=True)
                     shutil.copyfile(src, dst)
                     # Kontrollera
-                    h = hashlib.sha256()
-                    with open(dst, "rb") as f:
-                        for b in iter(lambda: f.read(1 << 20), b""):
-                            h.update(b)
-                    if h.hexdigest() != namn:
+                    if _sha256_fil(dst) != namn:
                         raise OSError(f"fil stämmer inte vid import: {namn}")
                     os.chmod(dst, 0o444)
 

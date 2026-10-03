@@ -57,6 +57,14 @@ def _kor(argv, **kw):
     return r
 
 
+def _parse_efter(rad):
+    """Läs ut efter-fältet från en loggrad."""
+    try:
+        return json.loads(rad[1]) if rad[1] else {}
+    except (TypeError, ValueError):
+        return {}
+
+
 def kontrollera(mapp):
     """Kontrollera en kopia: databasen är hel, loggkedjan är obruten och varje fil finns med rätt innehåll."""
     from .db import verifiera_kedja
@@ -320,10 +328,7 @@ def status(conn, nu=None):
     # Senaste kopian
     rad = conn.execute("SELECT ts, efter FROM audit_logg WHERE kanal = 'sakerhetskopia' ORDER BY id DESC LIMIT 1").fetchone()
     if rad:
-        try:
-            efter = json.loads(rad[1]) if rad[1] else {}
-        except (TypeError, ValueError):
-            efter = {}
+        efter = _parse_efter(rad)
         # Efter en återställning skrivs raden om, med den ursprungliga tiden i ursprunglig_ts.
         kopia = {"ts": efter.get("ursprunglig_ts") or rad[0], "ok": efter.get("ok", False), "antal_filer": efter.get("antal_filer")}
     else:
@@ -332,19 +337,13 @@ def status(conn, nu=None):
     # Senaste uppladdningen
     rad = conn.execute("SELECT ts, efter FROM audit_logg WHERE kanal = 'uppladdning' ORDER BY id DESC LIMIT 1").fetchone()
     if rad:
-        try:
-            efter = json.loads(rad[1]) if rad[1] else {}
-        except (TypeError, ValueError):
-            efter = {}
+        efter = _parse_efter(rad)
         uppladdning = {"ts": efter.get("ursprunglig_ts") or rad[0], "fjarr": efter.get("fjarr")}
 
     # Senaste provläsningen
     rad = conn.execute("SELECT ts, efter FROM audit_logg WHERE kanal = 'provlasning' ORDER BY id DESC LIMIT 1").fetchone()
     if rad:
-        try:
-            efter = json.loads(rad[1]) if rad[1] else {}
-        except (TypeError, ValueError):
-            efter = {}
+        efter = _parse_efter(rad)
         provlasning = {"ts": efter.get("ursprunglig_ts") or rad[0], "ok": efter.get("ok"), "manuell": efter.get("manuell"),
                         "kalla": efter.get("kalla"), "notering": efter.get("notering")}
     else:
