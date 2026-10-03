@@ -1904,12 +1904,10 @@ def prejudikat_sok(conn, handling_id=None, text=None, limit=5):
     else:
         return []
     
-    # Citera ord för FTS5
     words = search_text.split()
     if not words:
         return []
-    query = " ".join(f'"{w.replace(chr(34), chr(34)*2)}"' for w in words[:5])
-    
+
     rows = conn.execute("""
         SELECT id, beskrivning, allman_status, process_kod, riktning,
                sekretess_lagrum, sekretess_falt, granskad_av, granskad_at
@@ -2101,10 +2099,7 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
     Returns:
         (beslut_id, avgift_kr)
     """
-    import hashlib
-    import io
     import json as json_mod
-    import pymupdf
 
     from .katalog import MALLAR, LAGRUM
 
