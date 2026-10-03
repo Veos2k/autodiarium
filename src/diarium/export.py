@@ -48,7 +48,9 @@ def tabeller(conn):
 def exportera(db_path, store, mal, krypterad=False, mottagare=None):
     """Exportera hela diariet till en mapp. Returnerar sökvägen till mappen (eller .gpg-filen)."""
     if krypterad and krypterar_med(mottagare) is None:
-        raise OSError("Ingen gpg-nyckel. Sätt DIARIUM_BACKUP_MOTTAGARE eller DIARIUM_BACKUP_LOSENFIL.")
+        # Den som sköter servern sätter DIARIUM_BACKUP_MOTTAGARE eller DIARIUM_BACKUP_LOSENFIL (se docs).
+        raise OSError("Ingen krypteringsnyckel är inställd. Be den som sköter servern att lägga in en, "
+                      "eller gör exporten utan kryptering.")
 
     tid = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H%M%S")
     mapp = os.path.join(mal, f"export-{tid}")

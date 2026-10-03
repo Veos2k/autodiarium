@@ -102,7 +102,8 @@
 <form hx-post="/api/sakerhetskopia/jobb" hx-disabled-elt="button"{% if jobbar_pa %} class="inaktiv"{% endif %}>
 <input type="hidden" name="typ" value="EXPORT">
 <input type="hidden" name="krypterad" value="0">
-<label for="krypterad"><input type="checkbox" id="krypterad" name="krypterad" value="1" checked> Krypterad export</label>
+{% if kan_kryptera %}<label for="krypterad"><input type="checkbox" id="krypterad" name="krypterad" value="1" checked> Krypterad export</label>
+{% else %}<p class="hint">Exporten blir inte krypterad: ingen krypteringsnyckel är inställd. Välj en nyckel under <a href="#backup_mottagare">Kryptera till nyckel</a> längre ner, och förvara exporten säkert så länge.</p>{% endif %}
 <button type="submit" class="sekundar"{% if jobbar_pa or utan_mapp %} disabled{% endif %}>Gör en export</button>
 <small>Allt i diariet i öppna format (JSON, CSV och filerna).</small>
 </form>

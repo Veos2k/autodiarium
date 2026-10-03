@@ -2190,8 +2190,11 @@ def register_ui_routes(app):
                 pass
             godk_vantande = vantande(conn)
             godk_senaste = [g for g in lista(conn, 5) if g["status"] != "VANTAR"]
+            from .sakerhetskopia import krypterar_med
             html = render_template("sakerhetskopia.html", {
                 "active": "installningar",
+                # En nyckel kan stå i inställningarna (Säkerhetskopia) eller i miljön.
+                "kan_kryptera": krypterar_med(backup.varde(conn, "backup_mottagare")) is not None,
                 "user": user,
                 "o": o,
                 "kopior": kopior,
