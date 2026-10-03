@@ -4,7 +4,7 @@ så guiden visar aldrig fel väg och ger aldrig juridiska råd. Modellen använd
 import re
 from datetime import datetime
 from zoneinfo import ZoneInfo
-from urllib.parse import urlsplit, urlunsplit, parse_qs, urlencode as _urlencode, parse_qsl as _parse_qsl
+from urllib.parse import urlsplit
 
 # Arbetets faser. Samma färg och samma namn överallt (Idag, Skapa, Begäran, Beslut, Så arbetar vi, guiden).
 FASER = {"in": "Ta emot", "samla": "Samla", "prova": "Pröva och besluta", "skicka": "Skicka", "klar": "Klart"}
@@ -396,9 +396,8 @@ KLART_API = [
 
 def klart_text(metod, sokvag):
     """Kvittot för en lyckad åtgärd, eller None (till exempel för chatten, inloggningen och byte av tema)."""
-    import re as _re
     for m, monster, text in KLART_API:
-        if m == metod and _re.fullmatch(monster, sokvag):
+        if m == metod and re.fullmatch(monster, sokvag):
             return text
     return None
 
@@ -408,7 +407,7 @@ def ai_lage(conn, handling):
 
     klar: förslagen finns (eller en människa har redan fyllt i processen). arbetar: AI-stödet är igång och läser
     handlingen. av: AI-stödet är inte igång, så det kommer inga förslag."""
-    from datetime import datetime, timezone, timedelta
+    from datetime import timezone, timedelta
     h = dict(handling)
     if h.get("granskad_av") or h.get("gallrad_at"):
         return None
