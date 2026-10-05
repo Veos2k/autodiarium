@@ -101,7 +101,7 @@ Systemadministratören lägger till användare under **Inställningar → Använ
 2. Ladda ner beslutet som PDF och skriv ut det. Styrelsen och personerna i beslutet skriver under.
 3. Skanna det underskrivna beslutet. Välj filen, bekräfta och klicka **Registrera det underskrivna beslutet**.
 
-Då gäller det nya beslutet. Personerna i det får besluta, och alla andra förlorar rätten. Det skannade beslutet sparas i diariet i ett eget ärende, och alla användare får en notis. Diariet tar inte emot utkastet utan underskrifter. Den som har beslutsrätt bekräftar varje beslut med sin inloggningskod.
+Då gäller det nya beslutet. Personerna i det får besluta, och alla andra förlorar rätten. De som får besluta nu är redan ikryssade i formuläret, så lägg bara till de nya. Kontrollkoden står på varje sida i PDF:en. Det skannade beslutet sparas i diariet i ett eget ärende, och alla användare får en notis. Diariet tar inte emot utkastet utan underskrifter. Den som har beslutsrätt bekräftar varje beslut med sin inloggningskod.
 
 **Ta bort rätten att besluta.** Rätten tas bort med ett beslut av styrelsen, på samma sätt som den ges. Under **Vem får besluta?**:
 
@@ -110,6 +110,8 @@ Då gäller det nya beslutet. Personerna i det får besluta, och alla andra för
 3. Skanna det underskrivna beslutet. Välj filen, bekräfta och klicka **Registrera det underskrivna beslutet**.
 
 Då förlorar personerna i beslutet rätten att besluta. Alla andra behåller den. Det skannade beslutet sparas i diariet i ett eget ärende, och alla användare får en notis. Diariet tar inte emot utkastet utan underskrifter. Du kan ta bort utkastet med **Ta bort utkastet**. Då behåller alla sin rätt. Rätten ges bara med ett nytt delegationsbeslut.
+
+**Utkast som blir inaktuella.** När ett beslut registreras, delegation eller återkallelse, tar Diariet bort alla andra utkast som väntar på underskrift. De är gjorda mot ett läge som inte längre gäller. Under **Vem får besluta?** står det vilket utkast som togs bort och i vilket ärende det nya beslutet finns, och den som gjorde utkastet får en notis. Gör ett nytt utkast om det behövs.
 
 **Fyra ögon.** Under **Vem får besluta?** kan ni välja att den som har lagt till en maskning inte själv får besluta om den. Det är frivilligt. Lagen kräver det inte, men det ger en extra kontroll.
 

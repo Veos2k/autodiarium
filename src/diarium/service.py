@@ -2058,13 +2058,16 @@ def get_avgift(conn, sidor):
     
     return round(per_sida * (sidor - fri_sidor), 2)
 
-def pdf_fran_markdown(text):
+def pdf_fran_markdown(text, sidfot=None):
     """Enkel A4-PDF av mallens markdown: # och ## blir rubriker, tomrad skiljer stycken.
-    TextWriter används i stället för HTML-motorn, som gör ligaturer (ﬀ) som förstör sökning och kopiering."""
+    TextWriter används i stället för HTML-motorn, som gör ligaturer (ﬀ) som förstör sökning och kopiering.
+    sidfot (t.ex. "Delegationsbeslut · Kontrollkod D5-A1B2C3") skrivs med "· Sida X av Y" längst ned på varje sida, i liten grå
+    text. Platsen för den dras av från sidans kapacitet, så brödtexten når aldrig fram till den."""
     import pymupdf
     vanlig, fet = pymupdf.Font("helv"), pymupdf.Font("hebo")
     doc = pymupdf.open()
     marg, bredd, hojd = 60, *pymupdf.paper_size("a4")
+    botten = hojd - marg - (10 if sidfot else 0)  # nederkant för brödtexten
     block = []
     for b in re.split(r"\n\s*\n", text.replace("**", "")):
         rad1, _, rest = b.strip().partition("\n")
@@ -2082,10 +2085,10 @@ def pdf_fran_markdown(text):
     def prova(blk, y, fore):
         """Mät blocket på en skrapsida: (y efter blocket, ryms hela blocket mellan y och sidans nederkant)."""
         font, storlek, _, text = blk
-        if y + fore + storlek * 1.5 > hojd - marg:
+        if y + fore + storlek * 1.5 > botten:
             return y, False
         t = pymupdf.TextWriter(pymupdf.Rect(0, 0, bredd, hojd))
-        over = t.fill_textbox(pymupdf.Rect(marg, y + fore, bredd - marg, hojd - marg), text,
+        over = t.fill_textbox(pymupdf.Rect(marg, y + fore, bredd - marg, botten), text,
                               font=font, fontsize=storlek, lineheight=1.35)
         return t.last_point.y + storlek * 0.6, not over
 
@@ -2110,7 +2113,7 @@ def pdf_fran_markdown(text):
             return True
         if prova(forsta, marg, 0)[1]:  # ryms på en ny sida: då flyttas det, och rubriken med
             return False
-        return y1 + forsta[2] + forsta[1] * 1.5 <= hojd - marg
+        return y1 + forsta[2] + forsta[1] * 1.5 <= botten
 
     # Avsnitt: en rubrik med de block som följer fram till nästa rubrik (rubrik utan text hänger ihop med nästa).
     avsnitt = []
@@ -2142,10 +2145,10 @@ def pdf_fran_markdown(text):
                 ny_sida()  # ett block som ryms på en ny sida delas inte
             fore = 0 if y <= marg else fore
             while rest:
-                if sida is None or y + fore + storlek * 1.5 > hojd - marg:
+                if sida is None or y + fore + storlek * 1.5 > botten:
                     ny_sida()
                     fore = 0
-                over = tw.fill_textbox(pymupdf.Rect(marg, y + fore, bredd - marg, hojd - marg), rest,
+                over = tw.fill_textbox(pymupdf.Rect(marg, y + fore, bredd - marg, botten), rest,
                                        font=font, fontsize=storlek, lineheight=1.35)
                 y = tw.last_point.y + storlek * 0.6
                 rest = "\n".join(t for t, _ in over)
@@ -2153,7 +2156,13 @@ def pdf_fran_markdown(text):
                     y = hojd
     if tw:
         tw.write_text(sida)
-    return doc.tobytes()
+    if sidfot:
+        grå = (0.4, 0.4, 0.4)
+        for i, sd in enumerate(doc, 1):
+            t = pymupdf.TextWriter(sd.rect, color=grå)
+            t.append((marg, hojd - 36), f"{sidfot} · Sida {i} av {len(doc)}", font=vanlig, fontsize=8)
+            t.write_text(sd)
+    return doc.tobytes(no_new_id=True)  # samma text ger samma bytes (kontrollsumman för utkast i delegation.py)
 
 
 def lagrum_text(lagrum):

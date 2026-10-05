@@ -2113,6 +2113,7 @@ def register_ui_routes(app):
                 utkast["kod"] = delegation.kontrollkod(utkast)
             med_ratt = delegation.personer_med_ratt(conn)
             aterk = delegation.aterkallelse_utkast(conn)
+            avbrutna = delegation.avbrutna_utkast(conn)
             if aterk:
                 aterk["kod"] = delegation.kontrollkod(aterk)
                 aterk["ids"] = [p["id"] for p in aterk["personer"]]
@@ -2160,7 +2161,7 @@ def register_ui_routes(app):
             "swish_nummer": settings.get("swish_nummer", ""),
             "huvudman_storlek": settings.get("huvudman_storlek", ""),
             "fyra_ogon": settings.get("fyra_ogon") == "1",
-            "anvandare": anvandare, "deleg": deleg, "utkast": utkast, "med_ratt": med_ratt, "aterk": aterk,
+            "anvandare": anvandare, "deleg": deleg, "utkast": utkast, "med_ratt": med_ratt, "aterk": aterk, "avbrutna": avbrutna,
             "traffsakerhet": traffsakerhet, "falt_namn": FALT_NAMN,
         })
         return Response(html, media_type="text/html")

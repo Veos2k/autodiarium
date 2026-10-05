@@ -216,7 +216,9 @@ CREATE TABLE IF NOT EXISTS delegation (
     utkast_sha TEXT,
     handling_id INTEGER REFERENCES handling(id),
     registrerad_av TEXT,
-    registrerad_at TEXT
+    registrerad_at TEXT,
+    borttagen_at TEXT,
+    ersatt_i_arende TEXT  -- ärendenumret för beslutet som gjorde ett utkast inaktuellt (utkastet togs bort av diariet)
 );
 
 -- Rättelse tabell
@@ -422,6 +424,10 @@ def _nya_kolumner(conn):
     d_cols = [r[1] for r in conn.execute("PRAGMA table_info(delegation)")]
     if d_cols and "typ" not in d_cols:
         conn.execute("ALTER TABLE delegation ADD COLUMN typ TEXT NOT NULL DEFAULT 'DELEGATION'")
+    # utkast som tas bort av diariet när ett nytt beslut registreras (2026-10-05)
+    if d_cols and "ersatt_i_arende" not in d_cols:
+        conn.execute("ALTER TABLE delegation ADD COLUMN borttagen_at TEXT")
+        conn.execute("ALTER TABLE delegation ADD COLUMN ersatt_i_arende TEXT")
 
 
 def _roll_sysadmin(conn):

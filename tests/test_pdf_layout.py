@@ -38,7 +38,8 @@ def _kolla_underskrift(sidor):
 
 def _inga_rubriker_sist(sidor, rubriker=RUBRIKER):
     for t in sidor:
-        assert [r for r in t.strip().split("\n") if r][-1] not in rubriker
+        rader = [r for r in t.strip().split("\n") if r and "Kontrollkod " not in r]  # sidfoten räknas inte
+        assert rader[-1] not in rubriker
 
 
 def _text(antal):
@@ -117,3 +118,26 @@ def test_aterkallelsebeslutet_har_underskriften_ihop(env):
     pdf = rita.get(f"/api/delegation/aterkallelse/{did}/pdf")
     assert pdf.status_code == 200
     _sida_kontroll(pdf.content)
+
+
+def test_sidfot_pa_varje_sida_och_aldrig_over_brodtexten():
+    fot = "Beslutet · Kontrollkod D7-ABC123"
+    for antal in (0, 5, 30, 60, 90):
+        pdf = pdf_fran_markdown(_text(antal), sidfot=fot)
+        doc = fitz.open(stream=pdf)
+        for i, sida in enumerate(doc, 1):
+            assert f"{fot} · Sida {i} av {len(doc)}" in " ".join(sida.get_text().split())
+            ord_ = sida.get_text("words")
+            nere = [w for w in ord_ if w[1] > 790]
+            kropp = [w for w in ord_ if w[1] <= 790]
+            assert nere and kropp and max(w[3] for w in kropp) < min(w[1] for w in nere)
+        sidor = _sidor(pdf)
+        _kolla_underskrift(sidor)
+        _inga_rubriker_sist(sidor)
+    assert len(doc) > 1
+
+
+def test_utan_sidfot_ar_allt_som_forut():
+    text = _text(30)
+    assert all("Sida" not in t and "Kontrollkod" not in t for t in _sidor(pdf_fran_markdown(text)))
+    assert pdf_fran_markdown(text) == pdf_fran_markdown(text), "samma text ger samma bytes"

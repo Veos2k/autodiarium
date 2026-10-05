@@ -169,6 +169,9 @@
 {% else %}
 <p class="notis" role="status">Inget delegationsbeslut är registrerat. Ingen får besluta om maskning och avslag.</p>
 {% endif %}
+{% for av in avbrutna %}
+<p class="notis" role="status">Utkastet till {{ av.typnamn }} för {{ av.personer | map(attribute="namn") | join(", ") }} (kontrollkod {{ av.kod }}) togs bort eftersom ett nytt beslut registrerades i ärende {{ av.ersatt_i_arende }}. Gör ett nytt om det behövs.</p>
+{% endfor %}
 {% if aterk %}
 <div class="delegation-utkast">
 <h4>Utkast till beslut om återkallelse som väntar på underskrift</h4>
@@ -216,6 +219,7 @@
 <form hx-post="/api/delegation" hx-disabled-elt="button" data-kraver-inmatning>
     <fieldset>
         <legend>Vem ska få besluta om maskning och avslag?</legend>
+        <p><small>De som får besluta nu är redan ikryssade. Det nya beslutet ersätter det gamla, så alla som ska få besluta måste vara ikryssade.</small></p>
         {% for a in anvandare if a.aktiv and a.roll in ("SYSADMIN", "ADMIN", "BESLUTSFATTARE") %}
         <label><input type="checkbox" name="person_ids" value="{{ a.id }}"{% if a.kan_besluta %} checked{% endif %}> {{ a.namn }}, {{ ROLLNAMN.get(a.roll, a.roll) | lower }}</label>
         {% endfor %}
