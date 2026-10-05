@@ -41,7 +41,7 @@ Alla uppgifter står i tabellen på handlingens sida, och du ändrar dem direkt 
 - **Inte granskad än:** ändra det som är fel och klicka **Spara och godkänn**. Det är en del av registreringen. **Spara utan att godkänna** sparar utan att godkänna, om du vill fortsätta senare.
 - **Redan granskad:** ändra och klicka **Spara ändringar**. Ändringen gäller direkt. Systemet loggar vem som ändrade, när, och det gamla och det nya värdet. Ändringarna syns under **Ändringar efter granskning** på handlingens sida.
 
-**Dölj … i diariet** finns under beskrivning, avsändare och mottagare. Rutan döljer bara det fältet i det offentliga diariet. Handlingen syns ändå där, med datum och diarienummer. Dölj så lite som möjligt: är beskrivningen neutral räcker det ofta att dölja avsändaren. Se [Dölj i diariet](/wiki/osl-5#dolj). Ange också lagrum under Sekretess. Beskrivningen får inte innehålla ord från ett dolt fält. Om handlingen inte är granskad visar sidan AI:ns skäl för förslaget.
+**Dölj … i diariet** finns under avsändare och mottagare. Rutan döljer bara det fältet i det offentliga diariet. Handlingen syns ändå där, med datum och diarienummer. Dölj så lite som möjligt. Beskrivningen kan inte döljas och visas alltid, så skriv den utan namn och utan känsliga uppgifter. Se [Dölj i diariet](/wiki/osl-5#dolj). Ange också lagrum under Sekretess. Beskrivningen får inte innehålla ord från ett dolt fält. Om handlingen inte är granskad visar sidan AI:ns skäl för förslaget.
 
 Har AI-stödet föreslagit en ändring i en granskad handling syns förslaget under **Rättelser att godkänna** på Idag. Godkänn eller avslå det.
 
@@ -109,7 +109,7 @@ Då gäller det nya beslutet. Personerna i det får besluta, och alla andra för
 2. Ladda ner beslutet som PDF och skriv ut det. Styrelsen skriver under. Beslutet gäller med styrelsens underskrifter. Personerna behöver inte skriva under.
 3. Skanna det underskrivna beslutet. Välj filen, bekräfta och klicka **Registrera det underskrivna beslutet**.
 
-Då förlorar personerna i beslutet rätten att besluta. Alla andra behåller den. Det skannade beslutet sparas i diariet i ett eget ärende, och alla användare får en notis. Diariet tar inte emot utkastet utan underskrifter. Du kan ta bort utkastet med **Ta bort utkastet**. Då behåller alla sin rätt. Rätten ges bara med ett nytt delegationsbeslut.
+Då förlorar personerna i beslutet rätten att besluta. Alla andra behåller den. Det skannade beslutet sparas i diariet i ett eget ärende, och alla användare får en notis. Diariet tar inte emot utkastet utan underskrifter. Du kan ta bort utkastet med **Ta bort utkastet**. Då behåller alla sin rätt. Rätten ges bara med ett nytt delegationsbeslut. Stänger du av en användare upphör hens rätt att besluta direkt, och den kommer inte tillbaka när du aktiverar hen.
 
 **Utkast som blir inaktuella.** När ett beslut registreras, delegation eller återkallelse, tar Diariet bort alla andra utkast som väntar på underskrift. De är gjorda mot ett läge som inte längre gäller. Under **Vem får besluta?** står det vilket utkast som togs bort och i vilket ärende det nya beslutet finns, och den som gjorde utkastet får en notis. Gör ett nytt utkast om det behövs.
 

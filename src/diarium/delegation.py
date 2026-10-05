@@ -372,6 +372,25 @@ def aterkallelse_lagg_till(conn, person_id, user):
     return did
 
 
+def aterkallelse_ta_bort_person(conn, person_id, user):
+    """En avstängd person har ingen rätt kvar att återkalla. Personen tas ur utkastet till återkallelse (kontrollkoden
+    ändras och PDF:en måste hämtas på nytt). Blir utkastet tomt tas det bort. Anropas i samma transaktion som avstängningen."""
+    d = aterkallelse_utkast(conn)
+    if not d or not any(p["id"] == person_id for p in d["personer"]):
+        return
+    personer = [p for p in d["personer"] if p["id"] != person_id]
+    if personer:
+        conn.execute("UPDATE delegation SET personer = ?, utkast_sha = NULL WHERE id = ?",
+                     (json.dumps(personer, ensure_ascii=False), d["id"]))
+        efter = {"typ": "ATERKALLELSE", "personer": [p["namn"] for p in personer]}
+    else:
+        conn.execute("UPDATE delegation SET status = 'BORTTAGET', utkast_sha = NULL WHERE id = ?", (d["id"],))
+        efter = {"typ": "ATERKALLELSE", "status": "BORTTAGET"}
+    logg(conn, "ANVANDARE", "UPDATE", "delegation", d["id"], aktor_id=str(user["id"]),
+         fore=json.dumps({"typ": "ATERKALLELSE", "personer": [p["namn"] for p in d["personer"]]}, ensure_ascii=False),
+         efter=json.dumps(efter, ensure_ascii=False), orsak="personen är avstängd")
+
+
 def registrera_aterkallelse(conn, store, did, data, filnamn, mime, user, bekraftar):
     """Registrera det underskrivna beslutet om återkallelse. Personerna i beslutet förlorar rätten att besluta,
     alla andra behåller den. Returnerar handlingens id."""

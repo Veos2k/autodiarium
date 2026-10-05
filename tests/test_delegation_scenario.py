@@ -385,13 +385,20 @@ def test_delegation_over_flera_ar(env, monkeypatch):
     assert s.effektiva() == {PERSONER[n] for n in "BCEF"}
 
     # g. E stängs av medan E ligger i ett utkast till återkallelse (E och B). Ett utkast till delegation väntar också.
+    #    Avstängningen tar bort rätten direkt och E ur utkastet (kontrollkoden ändras). B ligger kvar i utkastet.
     klocka.satt(2030, 8, 1)
     d10 = s.avreg("E", klient=s.rolf)
     assert s.avreg("B", klient=s.rolf) == d10
     d11 = s.grant_draft("CF")
+    kod10 = s._kod(d10)
+    s.pdf(d10, "ATERKALLELSE")
+    assert s._q("SELECT utkast_sha FROM delegation WHERE id = ?", d10)[0][0]
     assert _post(s.sam, f"/api/anvandare/{s.id[PERSONER['E']]}/inaktivera").status_code == 200
     s.aktiv.discard(PERSONER["E"])
-    s.kolla("g: E avstängd, utkasten väntar")
+    s.raw.discard(PERSONER["E"])  # avstängningen tar bort rätten direkt
+    s.pers[d10] = [PERSONER["B"]]
+    assert s._kod(d10) != kod10 and s._q("SELECT utkast_sha FROM delegation WHERE id = ?", d10)[0][0] is None
+    s.kolla("g: E avstängd och borta ur utkastet, utkasten väntar")
     assert s.effektiva() == {PERSONER[n] for n in "BCF"}, "avstängda får inte besluta"
     s.registrera(d10, klient=s.rolf)
     s.kolla("g")
@@ -451,7 +458,7 @@ def test_delegation_over_flera_ar(env, monkeypatch):
 
 
 def test_avregistrera_pa_den_som_tappat_sin_roll_eller_blivit_avstangd(env):
-    """Utkastet går att registrera även om en person i det inte längre går att nå, och Avregistrera nekas för den som saknar rätt."""
+    """Avregistrera nekas för den som saknar rätt, även en avstängd. Den som stängs av tas ur utkastet till återkallelse."""
     client, db = env
     rita, sam = _klient(client, "ADMIN"), _klient(client, "SYSADMIN")
     bo = _klient(client, "BESLUTSFATTARE")
@@ -460,10 +467,7 @@ def test_avregistrera_pa_den_som_tappat_sin_roll_eller_blivit_avstangd(env):
     assert _post(sam, f"/api/anvandare/{bo_id}/inaktivera").status_code == 200
     assert bo.get("/beslut", follow_redirects=False).status_code == 303
     assert _avregistrera(rita, bo_id).status_code == 400, "avstängd: ingen rätt att återkalla"
-    assert rita.get(f"/api/delegation/aterkallelse/{did}/pdf").status_code == 200
-    pdf = rita.get(f"/api/delegation/aterkallelse/{did}/pdf").content
-    r = rita.post(f"/api/delegation/aterkallelse/{did}/underskriven", files={"file": ("u.pdf", _signerad(pdf), "application/pdf")},
-                  data={"bekraftar": "1"}, headers={"X-CSRF": rita.cookies.get("csrf")})
-    assert r.status_code == 200, r.text
+    assert rita.get(f"/api/delegation/aterkallelse/{did}/pdf").status_code == 404, "utkastet blev tomt och är borttaget"
     c = sqlite3.connect(db)
     assert c.execute("SELECT far_besluta FROM anvandare WHERE id = ?", (bo_id,)).fetchone()[0] == 0
+    assert c.execute("SELECT status FROM delegation WHERE id = ?", (did,)).fetchone()[0] == "BORTTAGET"

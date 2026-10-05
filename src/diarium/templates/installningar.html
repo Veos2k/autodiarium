@@ -95,7 +95,7 @@
         {% if a.id != user.id %}
             {% if a.aktiv %}
             <button type="button" class="fara" hx-post="/api/anvandare/{{ a.id }}/inaktivera" hx-disabled-elt="this"
-                    hx-confirm="Stänga av {{ a.namn }}? Hen loggas ut direkt och kan inte logga in igen förrän du aktiverar hen.">Stäng av</button>
+                    hx-confirm="Stänga av {{ a.namn }}? Hen loggas ut direkt och kan inte logga in igen förrän du aktiverar hen.{% if a.kan_besluta %} Hen förlorar rätten att besluta, och den kommer inte tillbaka om hen aktiveras.{% endif %}">Stäng av</button>
             {% else %}
             <button type="button" class="sekundar" hx-post="/api/anvandare/{{ a.id }}/aktivera" hx-disabled-elt="this">Aktivera</button>
             {% endif %}

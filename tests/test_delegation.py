@@ -286,3 +286,63 @@ def test_aterkallelse_loggar_inget_om_rattan_redan_ar_borta(env):
     assert rita.post(f"/api/delegation/aterkallelse/{did}/underskriven", files={"file": ("a.pdf", _signerad(pdf), "application/pdf")},
                      data={"bekraftar": "1"}, headers={"X-CSRF": rita.cookies.get("csrf")}).status_code == 200
     assert rader(db, f"SELECT COUNT(*) FROM audit_logg WHERE tabell = 'anvandare' AND rad_id = '{bo_id}' AND efter LIKE '%aterkallelse%'") == 0
+
+
+def test_avstangning_tar_bort_rattan_och_aktivera_ger_inte_tillbaka_den(env):
+    client, db = env
+    sam, bo_id = _klient(client, "SYSADMIN"), _id(db, "BESLUTSFATTARE")
+    assert rader(db, f"SELECT far_besluta FROM anvandare WHERE id = {bo_id}") == 1
+    assert _post(sam, f"/api/anvandare/{bo_id}/inaktivera").status_code == 200
+    assert rader(db, f"SELECT aktiv || far_besluta FROM anvandare WHERE id = {bo_id}") == "00"
+    fore, efter = [json.loads(x) for x in sqlite3.connect(db).execute(
+        f"SELECT fore, efter FROM audit_logg WHERE tabell = 'anvandare' AND rad_id = '{bo_id}' ORDER BY id DESC LIMIT 1").fetchone()]
+    assert fore == {"aktiv": 1, "far_besluta": 1} and efter == {"aktiv": 0, "far_besluta": 0}
+    assert _post(sam, f"/api/anvandare/{bo_id}/aktivera").status_code == 200
+    assert rader(db, f"SELECT aktiv || far_besluta FROM anvandare WHERE id = {bo_id}") == "10", "rätten kommer inte tillbaka"
+    assert not kan_besluta_i_db(db, bo_id)
+    # Bara ett nytt registrerat delegationsbeslut ger rätten.
+    rita = _klient(client, "ADMIN")
+    did = _utkast(rita, [bo_id]).json()["id"]
+    assert _ladda_upp(rita, did, _signerad(rita.get(f"/api/delegation/{did}/pdf").content)).status_code == 200
+    assert rader(db, f"SELECT far_besluta FROM anvandare WHERE id = {bo_id}") == 1
+
+
+def kan_besluta_i_db(db, uid):
+    from diarium.delegation import kan_besluta
+    roll, far = sqlite3.connect(db).execute("SELECT roll, far_besluta FROM anvandare WHERE id = ?", (uid,)).fetchone()
+    return kan_besluta(roll, far)
+
+
+def test_avstangd_tas_ur_utkast_till_aterkallelse(env):
+    client, db = env
+    rita, (rita_id, bo_id) = _ge_ratt(db, client, "ADMIN", "BESLUTSFATTARE")
+    sam = _klient(client, "SYSADMIN")
+    did = _avregistrera(rita, bo_id).json()["id"]
+    assert _avregistrera(rita, rita_id).json()["id"] == did
+    rita.get(f"/api/delegation/aterkallelse/{did}/pdf")
+    assert rader(db, f"SELECT utkast_sha FROM delegation WHERE id = {did}")
+    kod = rader(db, f"SELECT personer FROM delegation WHERE id = {did}")
+    assert _post(sam, f"/api/anvandare/{bo_id}/inaktivera").status_code == 200
+    # Bo är borta ur utkastet, sha nollställd (ny PDF och ny kontrollkod), utkastet lever kvar för Rita.
+    assert [p["namn"] for p in json.loads(rader(db, f"SELECT personer FROM delegation WHERE id = {did}"))] == ["Rita Registrator"]
+    assert json.loads(kod) != json.loads(rader(db, f"SELECT personer FROM delegation WHERE id = {did}"))
+    assert rader(db, f"SELECT utkast_sha FROM delegation WHERE id = {did}") is None
+    assert rader(db, f"SELECT status FROM delegation WHERE id = {did}") == "UTKAST"
+    assert "Bo Beslutsfattare" not in _pdf_text(rita.get(f"/api/delegation/aterkallelse/{did}/pdf").content)
+    assert rader(db, f"SELECT COUNT(*) FROM audit_logg WHERE tabell = 'delegation' AND rad_id = '{did}' AND orsak = 'personen är avstängd'") == 1
+    # Stängs även den sista av blir utkastet tomt och tas bort, med en logg.
+    assert _post(sam, f"/api/anvandare/{rita_id}/inaktivera").status_code == 200
+    assert rader(db, f"SELECT status FROM delegation WHERE id = {did}") == "BORTTAGET"
+    assert rader(db, "SELECT COUNT(*) FROM delegation WHERE typ = 'ATERKALLELSE' AND status = 'UTKAST'") == 0
+    efter = [json.loads(x[0]) for x in sqlite3.connect(db).execute(
+        f"SELECT efter FROM audit_logg WHERE tabell = 'delegation' AND rad_id = '{did}' ORDER BY id")]
+    assert efter[-1] == {"typ": "ATERKALLELSE", "status": "BORTTAGET"}
+
+
+def test_avstangning_lamnar_utkast_till_delegation_ifred(env):
+    client, db = env
+    rita, bo_id, sam = _klient(client, "ADMIN"), _id(db, "BESLUTSFATTARE"), _klient(client, "SYSADMIN")
+    did = _utkast(rita, [bo_id]).json()["id"]
+    assert _post(sam, f"/api/anvandare/{bo_id}/inaktivera").status_code == 200
+    assert rader(db, f"SELECT status FROM delegation WHERE id = {did}") == "UTKAST"
+    assert [p["id"] for p in json.loads(rader(db, f"SELECT personer FROM delegation WHERE id = {did}"))] == [bo_id]

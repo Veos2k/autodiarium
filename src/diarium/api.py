@@ -1895,7 +1895,8 @@ def _anvandare_andra(request, id, andring):
 
 @app.post("/api/anvandare/{id}/inaktivera")
 async def anvandare_inaktivera(request: Request, id: int):
-    """Stäng av en användare. Hen loggas ut direkt. Historiken i loggen finns kvar."""
+    """Stäng av en användare. Hen loggas ut direkt och förlorar rätten att besluta (den kommer inte tillbaka vid aktivera).
+    Historiken i loggen finns kvar."""
     from .auth import avsluta_alla
 
     def andring(conn, rad, user):
@@ -1903,9 +1904,13 @@ async def anvandare_inaktivera(request: Request, id: int):
             raise HTTPException(400, "Du kan inte stänga av dig själv. Be en annan systemadministratör.")
         if _sista_sysadmin(conn, rad):
             raise HTTPException(400, "Det måste finnas minst en aktiv systemadministratör.")
-        conn.execute("UPDATE anvandare SET aktiv = 0 WHERE id = ?", (rad["id"],))
+        from .delegation import aterkallelse_ta_bort_person
+        far = conn.execute("SELECT far_besluta FROM anvandare WHERE id = ?", (rad["id"],)).fetchone()[0]
+        # Beslutsrätten upphör med avstängningen och kommer inte tillbaka vid aktivera, bara med ett nytt delegationsbeslut.
+        conn.execute("UPDATE anvandare SET aktiv = 0, far_besluta = 0 WHERE id = ?", (rad["id"],))
         avsluta_alla(conn, rad["id"])
-        return {"aktiv": rad["aktiv"]}, {"aktiv": 0}
+        aterkallelse_ta_bort_person(conn, rad["id"], user)
+        return {"aktiv": rad["aktiv"], "far_besluta": far}, {"aktiv": 0, "far_besluta": 0}
     return _anvandare_andra(request, id, andring)
 
 
