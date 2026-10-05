@@ -83,13 +83,14 @@
 <details class="installning" id="anvandare-sektion">
 <summary><h2>Användare</h2></summary>
 <p>En användare som slutar eller byter tjänst stängs av. Hen loggas ut direkt. Allt hen har gjort finns kvar i loggen. Ge en ny kod om någon har glömt sin kod eller om någon annan kan känna till den. Bara systemadministratören ser den här delen. Varje ändring står i loggen.</p>
+<div class="tabellram">
 <table id="anvandare" class="staplad">
     <thead><tr><th scope="col">Namn</th><th scope="col">Roll</th><th scope="col">Får besluta</th><th scope="col">Status</th><th scope="col">Senast inloggad</th><th scope="col">Åtgärd</th></tr></thead>
     <tbody>
     {% for a in anvandare %}
     <tr{% if not a.aktiv %} class="inaktiv"{% endif %}><td class="s-namn">{{ a.namn }}{% if a.id == user.id %} <small>(du)</small>{% endif %}</td><td data-etikett="Roll">{{ ROLLNAMN.get(a.roll, a.roll) }}</td><td data-etikett="Får besluta">{% if a.kan_besluta %}<span class="badge badge-ok">Får besluta om maskning och avslag</span><br><small>{% if (a.delegation_ref or "").startswith("i ärende") %}Delegationsbeslut {% endif %}{{ a.delegation_ref or "" }}</small>{% elif a.roll != "REVISOR" %}Nej{% else %}–{% endif %}</td>
         <td data-etikett="Status">{% if a.aktiv %}<span class="badge badge-ok">Aktiv</span>{% else %}<span class="badge">Avstängd</span>{% endif %}</td>
-        <td data-etikett="Senast inloggad">{{ (a.senast | datum) if a.senast else "Aldrig" }}</td>
+        <td class="datum" data-etikett="Senast inloggad">{{ (a.senast | datum) if a.senast else "Aldrig" }}</td>
         <td class="knapprad" data-etikett="Åtgärd">
         {% if a.id != user.id %}
             {% if a.aktiv %}
@@ -125,6 +126,7 @@
     {% endfor %}
     </tbody>
 </table>
+</div>
 <section class="kort">
 <h3>Lägg till användare</h3>
 <p>Varje person får en egen inloggningskod. Dela aldrig inloggning. En ny person får besluta om maskning och avslag först när hen finns med i ett underskrivet delegationsbeslut (Vem får besluta, ovan).</p>
