@@ -2112,6 +2112,10 @@ def register_ui_routes(app):
             if utkast:
                 utkast["kod"] = delegation.kontrollkod(utkast)
             med_ratt = delegation.personer_med_ratt(conn)
+            aterk = delegation.aterkallelse_utkast(conn)
+            if aterk:
+                aterk["kod"] = delegation.kontrollkod(aterk)
+                aterk["ids"] = [p["id"] for p in aterk["personer"]]
             from . import backup as backup_modul
             backup = backup_modul.oversikt(conn)  # samma läge och varningar som på sidan Säkerhetskopia
             from . import ihp as ihp_modul
@@ -2156,7 +2160,7 @@ def register_ui_routes(app):
             "swish_nummer": settings.get("swish_nummer", ""),
             "huvudman_storlek": settings.get("huvudman_storlek", ""),
             "fyra_ogon": settings.get("fyra_ogon") == "1",
-            "anvandare": anvandare, "deleg": deleg, "utkast": utkast, "med_ratt": med_ratt,
+            "anvandare": anvandare, "deleg": deleg, "utkast": utkast, "med_ratt": med_ratt, "aterk": aterk,
             "traffsakerhet": traffsakerhet, "falt_namn": FALT_NAMN,
         })
         return Response(html, media_type="text/html")

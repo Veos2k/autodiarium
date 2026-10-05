@@ -160,13 +160,35 @@
 <p>Får besluta om maskning och avslag nu:{% if not med_ratt %} <strong>ingen</strong>.{% endif %}</p>
 {% if med_ratt %}<ul class="med-ratt">
 {% for p in med_ratt %}<li><span><strong>{{ p.namn }}</strong>, {{ ROLLNAMN.get(p.roll, p.roll) | lower }}</span>
-    <form hx-post="/api/anvandare/{{ p.id }}/behorighet" hx-disabled-elt="button" class="inline"
-          hx-confirm="Ta bort rätten att besluta för {{ p.namn }} direkt? Hen får den bara tillbaka med ett nytt underskrivet delegationsbeslut.">
-        <input type="hidden" name="far_besluta" value="0"><button type="submit" class="fara">Ta bort rätten att besluta</button>
-    </form></li>{% endfor %}
+    {% if aterk and p.id in aterk.ids %}<span class="badge badge-varning">Återkallelse väntar på underskrift</span>
+    {% else %}<form hx-post="/api/delegation/aterkallelse" hx-disabled-elt="button" class="inline"
+          hx-confirm="Göra ett utkast till beslut om att återkalla rätten att besluta för {{ p.namn }}? Hen får besluta tills styrelsens underskrivna beslut är registrerat.">
+        <input type="hidden" name="person_id" value="{{ p.id }}"><button type="submit" class="fara">Avregistrera</button>
+    </form>{% endif %}</li>{% endfor %}
 </ul>{% endif %}
 {% else %}
 <p class="notis" role="status">Inget delegationsbeslut är registrerat. Ingen får besluta om maskning och avslag.</p>
+{% endif %}
+{% if aterk %}
+<div class="delegation-utkast">
+<h4>Utkast till beslut om återkallelse som väntar på underskrift</h4>
+<p>Ska förlora rätten att besluta: <strong>{{ aterk.personer | map(attribute="namn") | join(", ") }}</strong>. Kontrollkod: <strong>{{ aterk.kod }}</strong>. De får besluta tills det underskrivna beslutet är registrerat.</p>
+<ol>
+    <li><a href="/api/delegation/aterkallelse/{{ aterk.id }}/pdf">Ladda ner beslutet (PDF)</a> och skriv ut det.</li>
+    <li>Styrelsen skriver under.</li>
+    <li>Skanna beslutet och registrera det här.</li>
+</ol>
+<form hx-post="/api/delegation/aterkallelse/{{ aterk.id }}/underskriven" hx-encoding="multipart/form-data" hx-disabled-elt="button" data-kraver-inmatning>
+    <div class="form-row"><label for="aterk-fil">Det skannade beslutet (PDF, JPG eller PNG)</label>
+        <input type="file" id="aterk-fil" name="file" accept=".pdf,.jpg,.jpeg,.png" required></div>
+    <label><input type="checkbox" name="bekraftar" value="1" required> Styrelsen har skrivit under, och kontrollkoden {{ aterk.kod }} står på beslutet.</label>
+    <div class="knapprad"><button type="submit">Registrera det underskrivna beslutet</button></div>
+</form>
+<form hx-post="/api/delegation/aterkallelse/{{ aterk.id }}/ta-bort" hx-disabled-elt="button" hx-confirm="Ta bort utkastet?" class="inline">
+    <button type="submit" class="fara">Ta bort utkastet</button>
+</form>
+<p><small>När beslutet är registrerat får personerna i det inte längre besluta. Alla andra behåller rätten. Det underskrivna beslutet sparas i diariet i ett eget ärende, och alla användare får en notis. Lägger du till fler personer med Avregistrera ändras kontrollkoden, och beslutet ska laddas ner på nytt.</small></p>
+</div>
 {% endif %}
 {% if utkast %}
 <div class="delegation-utkast">

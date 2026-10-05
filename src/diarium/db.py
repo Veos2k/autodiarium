@@ -203,9 +203,11 @@ CREATE TABLE IF NOT EXISTS notis (
     lest INTEGER DEFAULT 0
 );
 
--- Delegationsbeslut: vem som får besluta om maskning och avslag (UTKAST, GALLER, UPPHORD, BORTTAGET)
+-- Delegationsbeslut: vem som får besluta om maskning och avslag (UTKAST, GALLER, UPPHORD, BORTTAGET).
+-- typ ATERKALLELSE är ett beslut om att ta bort rätten för vissa personer (UTKAST, REGISTRERAD, BORTTAGET)
 CREATE TABLE IF NOT EXISTS delegation (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
+    typ TEXT NOT NULL DEFAULT 'DELEGATION',
     status TEXT NOT NULL DEFAULT 'UTKAST',
     personer TEXT NOT NULL,
     galler_fran TEXT,
@@ -416,6 +418,10 @@ def _nya_kolumner(conn):
         for col in ("kalla TEXT NOT NULL DEFAULT 'AI'", "skal TEXT", "tillagd_av TEXT", "tillagd_at TEXT"):
             if col.split()[0] not in bh_cols:
                 conn.execute(f"ALTER TABLE begaran_handling ADD COLUMN {col}")
+    # beslut om återkallelse av delegation (2026-10-05)
+    d_cols = [r[1] for r in conn.execute("PRAGMA table_info(delegation)")]
+    if d_cols and "typ" not in d_cols:
+        conn.execute("ALTER TABLE delegation ADD COLUMN typ TEXT NOT NULL DEFAULT 'DELEGATION'")
 
 
 def _roll_sysadmin(conn):

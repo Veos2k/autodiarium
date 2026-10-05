@@ -2547,6 +2547,78 @@ async def delegation_ta_bort_endpoint(request: Request, id: int):
         conn.close()
 
 
+@app.post("/api/delegation/aterkallelse")
+async def delegation_aterkallelse_endpoint(request: Request):
+    """Avregistrera: lägg personen i utkastet till beslut om återkallelse. Rätten ligger kvar tills beslutet är registrerat."""
+    user = require_role(request, "ADMIN")
+    form = await request.form()
+    from . import delegation
+    conn = get_db()
+    try:
+        try:
+            did = delegation.aterkallelse_lagg_till(conn, int(form.get("person_id") or 0), user)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        return JSONResponse({"id": did}, headers={"HX-Refresh": "true"})
+    finally:
+        conn.close()
+
+
+@app.get("/api/delegation/aterkallelse/{id}/pdf")
+async def delegation_aterkallelse_pdf_endpoint(request: Request, id: int):
+    """Utkastet till återkallelse som PDF, för underskrift."""
+    require_role(request, "ADMIN")
+    from . import delegation
+    conn = get_db()
+    try:
+        try:
+            data = delegation.utkast_pdf(conn, id, "ATERKALLELSE")
+        except LookupError as e:
+            raise HTTPException(404, str(e))
+        return Response(data, media_type="application/pdf",
+                        headers={"Content-Disposition": f'attachment; filename="aterkallelse-utkast-{id}.pdf"'})
+    finally:
+        conn.close()
+
+
+@app.post("/api/delegation/aterkallelse/{id}/underskriven")
+async def delegation_aterkallelse_registrera_endpoint(request: Request, id: int, file: UploadFile = File(None)):
+    """Registrera det skannade, underskrivna beslutet om återkallelse. Först då förlorar personerna rätten."""
+    user = require_role(request, "ADMIN")
+    form = await request.form()
+    data = await file.read(MAX_FIL + 1) if file else b""
+    if len(data) > MAX_FIL:
+        raise HTTPException(413, f"Filen är för stor. Största tillåtna storlek är {MAX_FIL // 1_000_000} MB.")
+    from . import delegation
+    conn = get_db()
+    try:
+        try:
+            hid = delegation.registrera_aterkallelse(conn, get_store(), id, data, file.filename if file else None,
+                                                     (file.content_type if file else "") or "", user, form.get("bekraftar") == "1")
+        except LookupError as e:
+            raise HTTPException(404, str(e))
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        return JSONResponse({"handling_id": hid}, headers={"HX-Refresh": "true"})
+    finally:
+        conn.close()
+
+
+@app.post("/api/delegation/aterkallelse/{id}/ta-bort")
+async def delegation_aterkallelse_ta_bort_endpoint(request: Request, id: int):
+    user = require_role(request, "ADMIN")
+    from . import delegation
+    conn = get_db()
+    try:
+        try:
+            delegation.ta_bort_utkast(conn, id, user, "ATERKALLELSE")
+        except LookupError as e:
+            raise HTTPException(404, str(e))
+        return JSONResponse({"ok": True}, headers={"HX-Refresh": "true"})
+    finally:
+        conn.close()
+
+
 @app.post("/api/installningar/fyra-ogon")
 async def fyra_ogon_endpoint(request: Request):
     """ADMIN ställer in fyra ögon (krävs för att besluta om egen maskning)."""

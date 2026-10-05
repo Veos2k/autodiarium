@@ -101,7 +101,15 @@ Systemadministratören lägger till användare under **Inställningar → Använ
 2. Ladda ner beslutet som PDF och skriv ut det. Styrelsen och personerna i beslutet skriver under.
 3. Skanna det underskrivna beslutet. Välj filen, bekräfta och klicka **Registrera det underskrivna beslutet**.
 
-Då gäller det nya beslutet. Personerna i det får besluta, och alla andra förlorar rätten. Det skannade beslutet sparas i diariet i ett eget ärende, och alla användare får en notis. Diariet tar inte emot utkastet utan underskrifter. Rätten kan tas bort direkt med **Ta bort rätten att besluta** vid personen, men den kan bara ges med ett nytt underskrivet beslut. Den som har beslutsrätt bekräftar varje beslut med sin inloggningskod.
+Då gäller det nya beslutet. Personerna i det får besluta, och alla andra förlorar rätten. Det skannade beslutet sparas i diariet i ett eget ärende, och alla användare får en notis. Diariet tar inte emot utkastet utan underskrifter. Den som har beslutsrätt bekräftar varje beslut med sin inloggningskod.
+
+**Ta bort rätten att besluta.** Rätten tas bort med ett beslut av styrelsen, på samma sätt som den ges. Under **Vem får besluta?**:
+
+1. Klicka **Avregistrera** vid personen. Du får ett utkast till beslut om återkallelse. Klicka **Avregistrera** vid fler personer om de ska med i samma beslut. Personerna får besluta tills beslutet är registrerat.
+2. Ladda ner beslutet som PDF och skriv ut det. Styrelsen skriver under. Beslutet gäller med styrelsens underskrifter. Personerna behöver inte skriva under.
+3. Skanna det underskrivna beslutet. Välj filen, bekräfta och klicka **Registrera det underskrivna beslutet**.
+
+Då förlorar personerna i beslutet rätten att besluta. Alla andra behåller den. Det skannade beslutet sparas i diariet i ett eget ärende, och alla användare får en notis. Diariet tar inte emot utkastet utan underskrifter. Du kan ta bort utkastet med **Ta bort utkastet**. Då behåller alla sin rätt. Rätten ges bara med ett nytt delegationsbeslut.
 
 **Fyra ögon.** Under **Vem får besluta?** kan ni välja att den som har lagt till en maskning inte själv får besluta om den. Det är frivilligt. Lagen kräver det inte, men det ger en extra kontroll.
 

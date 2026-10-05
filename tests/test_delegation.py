@@ -2,6 +2,7 @@
 Utkast i Inställningar, PDF för underskrift, skannat beslut registreras i diariet. Registratorn förbereder maskning.
 """
 import io
+import json
 import sqlite3
 
 import pymupdf as fitz
@@ -49,7 +50,7 @@ def test_ratten_ges_inte_med_en_kryssruta(env):
     url = f"/api/anvandare/{_id(db, 'ADMIN')}/behorighet"
     assert _post(rita, url, {"far_besluta": "1", "delegation_ref": "Styrelsen § 4"}).status_code == 400
     assert rader(db, f"SELECT far_besluta FROM anvandare WHERE id = {_id(db, 'ADMIN')}") == 0
-    # Att ta bort rätten går direkt.
+    # API:t kan fortfarande ta bort rätten direkt. Sidan använder det inte längre (se Avregistrera).
     bo_id = _id(db, "BESLUTSFATTARE")
     assert _post(rita, f"/api/anvandare/{bo_id}/behorighet", {"far_besluta": "0"}).status_code == 200
     assert rader(db, f"SELECT far_besluta FROM anvandare WHERE id = {bo_id}") == 0
@@ -78,16 +79,17 @@ def test_hela_flodet_utkast_underskrift_registrering(env):
     assert _utkast(bo, [bo_id]).status_code == 403
     assert _utkast(rita, [rut_id]).status_code == 400
     assert _utkast(rita, []).status_code == 400
-    r = _utkast(rita, [rita_id, bo_id], "2027-01-01")
+    r = _utkast(rita, [rita_id, bo_id], "2027-02-01")
     assert r.status_code == 200, r.text
     did = r.json()["id"]
     assert rader(db, f"SELECT far_besluta FROM anvandare WHERE id = {rita_id}") == 0, "utkastet ger ingen rätt"
     pdf = rita.get(f"/api/delegation/{did}/pdf")
     assert pdf.status_code == 200 and pdf.headers["content-type"] == "application/pdf"
     text = "".join(p.get_text() for p in fitz.open(stream=pdf.content))
-    for maste in ("Delegationsbeslut om allmänna handlingar", "Rita Registrator", "Bo Beslutsfattare",
+    for maste in ("Delegationsbeslut", "2 kap. 3 a §", "Offentlighetsprincipen", "Rita Registrator", "Bo Beslutsfattare",
                   "Kontrollkod: D", "Ordförande", "Exempelskolan AB", "AI-stödet", "[kontrollera med jurist]"):
         assert maste in text, maste
+    assert "Delegationsbeslut om allmänna handlingar" not in text and "2027-01-01" not in text.replace("-\n", "-")
     assert _klient(client, "REVISOR").get(f"/api/delegation/{did}/pdf").status_code == 403
     # Utkastet utan underskrift, utan bekräftelse eller fel filtyp går inte att registrera.
     assert _ladda_upp(rita, did, pdf.content).status_code == 400
@@ -145,3 +147,142 @@ def test_onskad_form_forvals_fran_mejlet(env):
     assert s.find(id="b-kontakt")["value"] == "karin.s@example.se"
     # Sök fler handlingar ligger under Handlingar i begäran, som en utfällbar rad.
     assert s.find(id="valda").find("details", id="sok")
+
+
+def _pdf_text(pdf):
+    return "".join(p.get_text() for p in fitz.open(stream=pdf))
+
+
+def _avregistrera(c, person_id):
+    return _post(c, "/api/delegation/aterkallelse", {"person_id": str(person_id)})
+
+
+def _ge_ratt(env_db, client, *roller):
+    """Ge fler personer rätten med ett registrerat delegationsbeslut. Returnerar deras id."""
+    rita = _klient(client, "ADMIN")
+    ids = [_id(env_db, r) for r in roller]
+    did = _utkast(rita, ids).json()["id"]
+    assert _ladda_upp(rita, did, _signerad(rita.get(f"/api/delegation/{did}/pdf").content)).status_code == 200
+    return rita, ids
+
+
+def test_avregistrera_gor_utkast_utan_att_ta_bort_ratten(env):
+    client, db = env
+    rita, bo = _klient(client, "ADMIN"), _klient(client, "BESLUTSFATTARE")
+    rita_id, bo_id, rut_id = _id(db, "ADMIN"), _id(db, "BESLUTSFATTARE"), _id(db, "REVISOR")
+    assert _avregistrera(bo, bo_id).status_code == 403
+    assert _avregistrera(rita, rita_id).status_code == 400, "Rita har ingen rätt att återkalla"
+    assert _avregistrera(rita, rut_id).status_code == 400
+    assert _avregistrera(rita, 9999).status_code == 400
+    r = _avregistrera(rita, bo_id)
+    assert r.status_code == 200 and r.headers["HX-Refresh"] == "true"
+    did = r.json()["id"]
+    assert rader(db, f"SELECT typ || status FROM delegation WHERE id = {did}") == "ATERKALLELSEUTKAST"
+    assert rader(db, f"SELECT far_besluta FROM anvandare WHERE id = {bo_id}") == 1, "rätten ligger kvar tills beslutet är registrerat"
+    assert _avregistrera(rita, bo_id).json()["id"] == did, "samma person läggs inte till två gånger"
+    # Det gällande delegationsbeslutet påverkas inte av utkastet.
+    assert rader(db, "SELECT COUNT(*) FROM delegation WHERE typ = 'DELEGATION' AND status = 'GALLER'") == 1
+    s = BeautifulSoup(rita.get("/installningar").text, "html.parser").find(id="beslutsratt")
+    assert "Utkast till beslut om återkallelse" in s.get_text() and "Återkallelse väntar på underskrift" in s.get_text()
+    assert s.find("a", href=f"/api/delegation/aterkallelse/{did}/pdf")
+    assert s.find("form", attrs={"hx-post": f"/api/delegation/aterkallelse/{did}/underskriven"})
+    assert not s.find("form", attrs={"hx-post": f"/api/anvandare/{bo_id}/behorighet"})
+    assert "Ta bort rätten att besluta" not in s.get_text()
+
+
+def test_avregistrera_laggs_till_i_utkastet_och_kan_tas_bort(env):
+    client, db = env
+    rita, (rita_id, bo_id) = _ge_ratt(db, client, "ADMIN", "BESLUTSFATTARE")
+    d1 = _avregistrera(rita, bo_id).json()["id"]
+    d2 = _avregistrera(rita, rita_id).json()["id"]
+    assert d1 == d2 and rader(db, "SELECT COUNT(*) FROM delegation WHERE typ = 'ATERKALLELSE' AND status = 'UTKAST'") == 1
+    assert sorted(p["namn"] for p in json.loads(rader(db, f"SELECT personer FROM delegation WHERE id = {d1}"))) \
+        == ["Bo Beslutsfattare", "Rita Registrator"]
+    # Ett nytt delegationsbeslut tar inte bort utkastet till återkallelse, och tvärtom.
+    assert _post(rita, "/api/delegation", {"person_ids": [str(rita_id)]}).status_code == 200
+    assert rader(db, f"SELECT status FROM delegation WHERE id = {d1}") == "UTKAST"
+    assert _post(rita, f"/api/delegation/{d1}/ta-bort").status_code == 404, "grundflödets ta-bort rör inte återkallelser"
+    assert _post(rita, f"/api/delegation/aterkallelse/{d1}/ta-bort").status_code == 200
+    assert rader(db, f"SELECT status FROM delegation WHERE id = {d1}") == "BORTTAGET"
+    assert _post(rita, f"/api/delegation/aterkallelse/{d1}/ta-bort").status_code == 404
+    assert rader(db, "SELECT COUNT(*) FROM anvandare WHERE far_besluta = 1") == 2
+
+
+def test_aterkallelse_pdf_text(env):
+    client, db = env
+    rita, bo_id = _klient(client, "ADMIN"), _id(db, "BESLUTSFATTARE")
+    did = _avregistrera(rita, bo_id).json()["id"]
+    pdf = rita.get(f"/api/delegation/aterkallelse/{did}/pdf")
+    assert pdf.status_code == 200 and pdf.headers["content-type"] == "application/pdf"
+    text = _pdf_text(pdf.content)
+    arende = rader(db, "SELECT a.arende_nr FROM delegation d JOIN handling h ON h.id = d.handling_id JOIN arende a ON a.id = h.arende_id "
+                       "WHERE d.status = 'GALLER'")
+    for maste in ("Beslut om återkallelse av delegation", "Exempelskolan AB", "Kontrollkod: A", "Bo Beslutsfattare", "Beslutet gäller från den dag",
+                  "Ordförande", "Ledamot", "Ort och datum", "Så registreras beslutet", "2 kap. 3 a §", "6 kap.", "23 kap.", "29 kap.",
+                  "[kontrollera med jurist]", f"ärende {arende}"):
+        assert maste in text, maste
+    assert "2027-01-01" not in text.replace("-\n", "-") and "Delegationsbeslut om allmänna handlingar" not in text
+    # Samma lagstöd som i delegationsbeslutet.
+    assert "Offentlighetsprincipen betyder" in text and "Skollagen (2010:800) 29 kap. 16–16 f §§" in text.replace("\n", " ")
+    assert _klient(client, "REVISOR").get(f"/api/delegation/aterkallelse/{did}/pdf").status_code == 403
+    assert rita.get(f"/api/delegation/{did}/pdf").status_code == 404, "grundflödets PDF är bara för delegationsbeslut"
+
+
+def test_registrera_aterkallelse(env):
+    client, db = env
+    rita, (rita_id, bo_id) = _ge_ratt(db, client, "ADMIN", "BESLUTSFATTARE")
+    bo = _klient(client, "BESLUTSFATTARE")
+    rut_id = _id(db, "REVISOR")
+    gallande = rader(db, "SELECT id FROM delegation WHERE status = 'GALLER'")
+    did = _avregistrera(rita, bo_id).json()["id"]
+    pdf = rita.get(f"/api/delegation/aterkallelse/{did}/pdf").content
+    signerad = _signerad(pdf)
+    up = lambda *a, **k: rita.post(f"/api/delegation/aterkallelse/{did}/underskriven", files={"file": ("a.pdf", a[0], k.get("mime", "application/pdf"))},
+                                   data={"bekraftar": "1"} if k.get("bekraftar", True) else {},
+                                   headers={"X-CSRF": rita.cookies.get("csrf"), "HX-Request": "true"})
+    assert up(pdf).status_code == 400, "utkastet utan underskrift"
+    assert up(signerad, bekraftar=False).status_code == 400
+    assert up(b"hej", mime="text/plain").status_code == 400
+    assert bo.post(f"/api/delegation/aterkallelse/{did}/underskriven", files={"file": ("a.pdf", signerad, "application/pdf")},
+                   data={"bekraftar": "1"}, headers={"X-CSRF": bo.cookies.get("csrf")}).status_code == 403
+    assert rader(db, f"SELECT far_besluta FROM anvandare WHERE id = {bo_id}") == 1
+    r = up(signerad)
+    assert r.status_code == 200, r.text
+    hid = r.json()["handling_id"]
+    # Bara Bo förlorar rätten. Rita behåller den.
+    assert rader(db, f"SELECT far_besluta FROM anvandare WHERE id = {bo_id}") == 0
+    assert rader(db, f"SELECT far_besluta FROM anvandare WHERE id = {rita_id}") == 1
+    # Beslutet blir aldrig det gällande delegationsbeslutet.
+    assert rader(db, f"SELECT status FROM delegation WHERE id = {did}") == "REGISTRERAD"
+    assert rader(db, "SELECT COUNT(*) FROM delegation WHERE typ = 'DELEGATION' AND status = 'GALLER'") == 1
+    assert rader(db, "SELECT id FROM delegation WHERE typ = 'DELEGATION' AND status = 'GALLER'") == gallande
+    # Handling och nytt ärende.
+    assert rader(db, f"SELECT riktning || avsandare || process_kod FROM handling WHERE id = {hid}") == "UPPRATTADStyrelsen9.9"
+    assert rader(db, f"SELECT beskrivning FROM handling WHERE id = {hid}") == "Beslut om återkallelse av delegation – maskning och avslag"
+    rubrik = rader(db, f"SELECT a.rubrik FROM handling h JOIN arende a ON a.id = h.arende_id WHERE h.id = {hid}")
+    assert rubrik == "Återkallelse av delegation – Bo Beslutsfattare"
+    assert rader(db, f"SELECT COUNT(DISTINCT arende_id) FROM handling WHERE id IN (SELECT handling_id FROM delegation WHERE id IN ({did}, {gallande}))") == 2
+    # Loggen och notiserna.
+    assert rader(db, f"SELECT COUNT(*) FROM audit_logg WHERE tabell = 'delegation' AND rad_id = '{did}'") >= 2
+    rad = sqlite3.connect(db).execute(f"SELECT fore, efter FROM audit_logg WHERE tabell = 'anvandare' AND rad_id = '{bo_id}' "
+                                      "AND atgard = 'UPDATE' ORDER BY id DESC LIMIT 1").fetchone()
+    assert '"far_besluta": 1' in rad[0] and '"far_besluta": 0' in rad[1]
+    assert rader(db, f"SELECT COUNT(*) FROM audit_logg WHERE tabell = 'anvandare' AND rad_id = '{rita_id}' AND efter LIKE '%aterkallelse%'") == 0
+    assert rader(db, f"SELECT COUNT(*) FROM notis WHERE anvandare_id = {bo_id} AND handling_id = {hid}") == 1
+    assert rader(db, f"SELECT COUNT(*) FROM notis WHERE anvandare_id = {rut_id} AND handling_id = {hid}") == 1
+    assert rader(db, f"SELECT COUNT(*) FROM notis WHERE anvandare_id = {rita_id} AND handling_id = {hid}") == 0
+    # Utkastet är förbrukat.
+    assert up(signerad).status_code == 404
+
+
+def test_aterkallelse_loggar_inget_om_rattan_redan_ar_borta(env):
+    client, db = env
+    rita, bo_id = _klient(client, "ADMIN"), _id(db, "BESLUTSFATTARE")
+    # Har rätten tagits bort medan utkastet väntar, påverkar registreringen ingen annan.
+    did = _avregistrera(rita, bo_id).json()["id"]
+    sqlite3.connect(db).execute(f"UPDATE anvandare SET far_besluta = 0 WHERE id = {bo_id}").connection.commit()
+    pdf = rita.get(f"/api/delegation/aterkallelse/{did}/pdf").content
+    assert _ladda_upp(rita, did, _signerad(pdf)).status_code == 404, "grundflödet registrerar inga återkallelser"
+    assert rita.post(f"/api/delegation/aterkallelse/{did}/underskriven", files={"file": ("a.pdf", _signerad(pdf), "application/pdf")},
+                     data={"bekraftar": "1"}, headers={"X-CSRF": rita.cookies.get("csrf")}).status_code == 200
+    assert rader(db, f"SELECT COUNT(*) FROM audit_logg WHERE tabell = 'anvandare' AND rad_id = '{bo_id}' AND efter LIKE '%aterkallelse%'") == 0
