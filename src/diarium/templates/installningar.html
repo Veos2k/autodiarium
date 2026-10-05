@@ -157,7 +157,7 @@
 <p><strong>Gäller nu:</strong> delegationsbeslutet som registrerades {{ deleg.registrerad_at | datum }}{% if deleg.galler_fran %} och gäller från {{ deleg.galler_fran }}{% endif %}. <a href="/handlingar/{{ deleg.handling_id }}">Öppna det underskrivna beslutet</a>.</p>
 <p>Får besluta om maskning och avslag nu:{% if not med_ratt %} <strong>ingen</strong>.{% endif %}</p>
 {% if med_ratt %}<ul class="med-ratt">
-{% for p in med_ratt %}<li><strong>{{ p.namn }}</strong>, {{ ROLLNAMN.get(p.roll, p.roll) | lower }}
+{% for p in med_ratt %}<li><span><strong>{{ p.namn }}</strong>, {{ ROLLNAMN.get(p.roll, p.roll) | lower }}</span>
     <form hx-post="/api/anvandare/{{ p.id }}/behorighet" hx-disabled-elt="button" class="inline"
           hx-confirm="Ta bort rätten att besluta för {{ p.namn }} direkt? Hen får den bara tillbaka med ett nytt underskrivet delegationsbeslut.">
         <input type="hidden" name="far_besluta" value="0"><button type="submit" class="fara">Ta bort rätten att besluta</button>
