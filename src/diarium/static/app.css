@@ -479,6 +479,7 @@ label.val { display: block; font-weight: 400; margin: .2rem 0; }
 .bricka.gra { color: var(--muted); }
 tr.avstangd td { color: var(--muted); }
 .notis.varning { background: color-mix(in srgb, var(--warn) 10%, var(--surface)); font-weight: 400; }
+#dold-beskrivning { margin: .5rem 0 0; padding: .5rem .75rem; font-size: .9rem; max-width: 60ch; }
 
 /* Idag: Att göra nu */
 .att-gora-fas { margin: 0 0 .6rem; padding: .5rem .75rem; border-radius: 8px; background: var(--surface); }

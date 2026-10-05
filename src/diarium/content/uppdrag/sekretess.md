@@ -66,14 +66,14 @@ Men: nämner en sådan handling något från tabellen, till exempel att eleven h
 
 ### Dölja i diariet (`sekretess_falt`)
 - Diariet visas för allmänheten. Dölj bara det som behövs, och bara när du har ett lagrum.
-- Skriv beskrivningen neutral, så att den kan synas: aldrig namn, diagnoser eller händelser.
+- Skriv beskrivningen alltid neutral, så att den kan synas: aldrig namn, diagnoser eller händelser. Den kan inte döljas.
 - Dölj avsändaren när avsändarens namn tillsammans med beskrivningen pekar ut en elev och något känsligt. En förälders
   namn pekar ut förälderns barn, till exempel genom efternamnet. Exempel: mamman anmäler kränkande behandling av sin
   son → dölj avsändaren.
 - Dölj inte avsändaren när det är en myndighet, ett företag eller en tjänsteperson (socialsekreterare, läkare,
   försäkringsbolag). Deras namn pekar inte ut eleven.
 - Dölj mottagaren på samma sätt, när du skickar något till en förälder.
-- Dölj beskrivningen bara om den inte kan skrivas neutral.
+- Går det inte att skriva beskrivningen neutral, skriv en mer allmän beskrivning, till exempel "Utredning enligt skollagen – elevärende". Beskrivningen döljs aldrig.
 
 ## Specialfall
 - Ett läkarintyg som en vårdnadshavare skickar till rektor: `OSL 21:1`, inte 25:1 (det kommer inte till skolsköterskan).

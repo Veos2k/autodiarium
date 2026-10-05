@@ -957,6 +957,8 @@ async def handling_spara(request: Request, id: int):
                                 "allman_status", "process_kod", "kanal") if k in form}
     for k in ("sekretess_lagrum", "sekretess_falt", "taggar"):
         nya[k] = form.getlist(k)
+    # Beskrivningen kan inte döljas (rutan finns inte längre): ett inskickat värde ignoreras.
+    nya["sekretess_falt"] = [f for f in nya["sekretess_falt"] if f != "beskrivning"]
     conn = get_db()
     try:
         # AI-stödet kan ha fyllt i förslag efter att sidan visades. Då sparas bara det man själv ändrade (resten är
@@ -977,7 +979,9 @@ async def handling_spara(request: Request, id: int):
                 raise HTTPException(400, f"Taggen \"{namn}\" finns inte. Välj en tagg i listan.")
             nya["taggar"].append(t["id"])
         try:
+            # Sparas beskrivningen här tas en äldre markering "dold beskrivning" bort (registratorn har sett varningen).
             andrat = handling_andra(conn, id, nya, aktor=("ANVANDARE", str(user["id"])),
+                                    rensa_dold_beskrivning="beskrivning" in nya,
                                     godkann_av=user["namn"] if request.query_params.get("godkann") == "1" and not ai_efter else None)
         except ValueError as e:
             raise HTTPException(400, str(e))

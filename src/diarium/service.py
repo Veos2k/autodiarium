@@ -63,7 +63,11 @@ PERSONNUMMER_RE = re.compile(r"\b(\d{2})?\d{6}[-+]\d{4}\b")
 EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 
 
-ALLOWED_SEKRETESS_FALT = {"avsandare", "mottagare", "beskrivning"}
+# Beskrivningen kan inte döljas: den skrivs alltid neutral, utan namn och känsliga uppgifter (beslut 2026-10-05,
+# 5 kap. 2 § OSL). Äldre handlingar kan ha "beskrivning" i sekretess_falt: det värdet bevaras tills registratorn sparar
+# formuläret (se handling_andra och klassa), annars skulle något som var dolt bli offentligt.
+ALLOWED_SEKRETESS_FALT = {"avsandare", "mottagare"}
+DOLD_BESKRIVNING_TEXT = "Beskrivningen kan inte döljas i diariet. Skriv den neutralt, utan namn och känsliga uppgifter."
 ALLOWED_ALLMAN_STATUS = {"ALLMAN", "RINGA_BETYDELSE", "EJ_ALLMAN", "FORE_2027"}
 ALLOWED_RIKTNING = {"INKOMMEN", "UPPRATTAD"}
 RATTELSE_FALT = {"avsandare", "mottagare", "beskrivning", "process_kod",
@@ -143,7 +147,7 @@ def klassa(conn, handling_id, avsikt, allman_status, process_kod,
         raise ValueError(f"ogiltig riktning: {riktning}")
     for f in (sekretess_falt or []):
         if f not in ALLOWED_SEKRETESS_FALT:
-            raise ValueError(f"ogiltigt sekretess_falt: {f}")
+            raise ValueError(f"ogiltigt sekretess_falt: {f}" + (". " + DOLD_BESKRIVNING_TEXT if f == "beskrivning" else ""))
     if sekretess_falt and not sekretess_lagrum:
         # Ett fält döljs i diariet bara när uppgiften omfattas av sekretess (5 kap. 2 § OSL): ange lagrummet.
         # Samma regel som när en människa sparar (handling_andra). Fel hittat 2026-09-30: avsändaren doldes utan lagrum.
@@ -170,6 +174,9 @@ def klassa(conn, handling_id, avsikt, allman_status, process_kod,
         allman_status = row["allman_status"]
     if "datum" in person:
         datum = row["inkom_at"] or row["upprattad_at"] or datum
+    # En beskrivning som döljs sedan tidigare ska fortsätta döljas tills registratorn skriver om den (ej AI:n).
+    if "beskrivning" in json.loads(row["sekretess_falt"] or "[]"):
+        sekretess_falt = sorted(set(sekretess_falt or []) | {"beskrivning"})
 
     # R1: FORE_2027 check på datum eller lagrat inkom_at
     inkom_at = row["inkom_at"] or datum
@@ -720,7 +727,8 @@ KANALER = ("INTAKE", "MEJL", "BREV", "SKANNER", "UPPLADDNING", "UPLOAD", "TELEFO
            "GOOGLE_DRIVE", "GOOGLE_CHAT", "INFOMENTOR", "NEXTCLOUD")
 
 
-def handling_andra(conn, handling_id, nya, aktor=("ANVANDARE", None), godkann_av=None, via=None, spara=True):
+def handling_andra(conn, handling_id, nya, aktor=("ANVANDARE", None), godkann_av=None, via=None, spara=True,
+                   rensa_dold_beskrivning=False):
     """En människa ändrar uppgifter i en handling direkt.
 
     nya: dict med de fält i ANDRA_FALT som formuläret skickar. datum är lokal tid
@@ -728,7 +736,9 @@ def handling_andra(conn, handling_id, nya, aktor=("ANVANDARE", None), godkann_av
     (taggar = tagg-id). Alla fält valideras tillsammans. Bara ändrade fält loggas, med gammalt
     och nytt värde. Ingen orsak krävs. godkann_av: granska samtidigt (Spara och godkänn).
     Returnerar en dict med ändrade fält {falt: (fore, efter)}. spara=False: bara kontrollen, inget sparas
-    (chatten visar ändringen och frågar Ja eller Nej först).
+    (chatten visar ändringen och frågar Ja eller Nej först). En beskrivning som döljs sedan tidigare ("beskrivning" i
+    sekretess_falt) förblir dold, och beskrivningen kan inte döljas på nytt. Bara formuläret anger
+    rensa_dold_beskrivning=True: då tas den gamla markeringen bort (registratorn har skrivit om beskrivningen).
     """
     row = conn.execute("SELECT * FROM handling WHERE id = ? AND gallrad_at IS NULL", (handling_id,)).fetchone()
     if row is None:
@@ -762,10 +772,17 @@ def handling_andra(conn, handling_id, nya, aktor=("ANVANDARE", None), godkann_av
     efter["process_kod"] = efter["process_kod"] or None
     efter["sekretess_lagrum"] = sorted(set(efter["sekretess_lagrum"]))
     efter["sekretess_falt"] = sorted(set(efter["sekretess_falt"]))
+    dold_fore = "beskrivning" in fore["sekretess_falt"]
+    if "beskrivning" in efter["sekretess_falt"] and not dold_fore:
+        fel.append(DOLD_BESKRIVNING_TEXT)
+    efter["sekretess_falt"] = [f for f in efter["sekretess_falt"] if f != "beskrivning"]
+    dold_kvar = ["beskrivning"] if dold_fore and not rensa_dold_beskrivning else []
     if any(l not in LAGRUM for l in efter["sekretess_lagrum"]):
         fel.append("Okänt lagrum.")
     if any(f not in ALLOWED_SEKRETESS_FALT for f in efter["sekretess_falt"]):
         fel.append("Okänt fält att dölja.")
+    ny_dolda = list(efter["sekretess_falt"])
+    efter["sekretess_falt"] = sorted(ny_dolda + dold_kvar)
     try:
         efter["taggar"] = sorted({int(t) for t in efter["taggar"]})
     except (TypeError, ValueError):
@@ -803,7 +820,7 @@ def handling_andra(conn, handling_id, nya, aktor=("ANVANDARE", None), godkann_av
             dolt = {"avsandare": "avsändaren", "mottagare": "mottagaren"}.get(f.rsplit(" ", 1)[-1])
             fel.append(text.get(f) or f"Beskrivningen innehåller ett ord från {dolt or 'ett dolt fält'}, som ska döljas i diariet. "
                        "Skriv beskrivningen utan den uppgiften.")
-    if efter["sekretess_falt"] and not efter["sekretess_lagrum"]:
+    if ny_dolda and not efter["sekretess_lagrum"]:
         fel.append("Ange lagrum när du döljer uppgifter i diariet.")
     if fel:
         raise ValueError(" ".join(fel))
@@ -886,6 +903,19 @@ def rattelse_godkann(conn, handling_id, falt, nytt_varde, orsak,
     if old_row is None:
         raise ValueError(f"handling {handling_id} finns inte")
     old_val = old_row[falt]
+
+    if falt == "sekretess_falt":  # beskrivningen kan inte döljas på nytt, och en äldre markering försvinner inte här
+        try:
+            nytt = {str(x) for x in json.loads(nytt_varde or "[]")}
+        except (TypeError, ValueError):
+            raise ValueError("sekretess_falt måste vara en JSON-lista")
+        dold = "beskrivning" in json.loads(old_val or "[]")
+        if "beskrivning" in nytt and not dold:
+            raise ValueError(DOLD_BESKRIVNING_TEXT)
+        nytt = (nytt - {"beskrivning"}) | ({"beskrivning"} if dold else set())
+        if nytt - ALLOWED_SEKRETESS_FALT - {"beskrivning"}:
+            raise ValueError("ogiltigt sekretess_falt")
+        nytt_varde = json.dumps(sorted(nytt)) if nytt else None
 
     # Om beskrivning, validera
     if falt == "beskrivning":
@@ -1762,7 +1792,7 @@ def klassa_kontrollera(conn, handling_id, avsikt, allman_status, process_kod,
         fel.append(f"ogiltig riktning: {riktning}")
     for f in (sekretess_falt or []):
         if f not in ALLOWED_SEKRETESS_FALT:
-            fel.append(f"ogiltigt sekretess_falt: {f}")
+            fel.append(f"ogiltigt sekretess_falt: {f}" + (". " + DOLD_BESKRIVNING_TEXT if f == "beskrivning" else ""))
     
     # Validera beskrivning
     class FakeHandling:

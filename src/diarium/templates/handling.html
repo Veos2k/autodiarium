@@ -46,7 +46,7 @@
     <tr><th scope="row"><label for="f-beskrivning">Beskrivning</label></th>
         <td><input type="text" id="f-beskrivning" name="beskrivning" value="{{ handling.beskrivning or '' }}" maxlength="80" required aria-describedby="tips-beskrivning">
             <small id="tips-beskrivning">Högst 80 tecken. Inga namn, personnummer eller känsliga uppgifter.</small>
-            <label class="dolj"><input type="checkbox" name="sekretess_falt" value="beskrivning"{% if "beskrivning" in handling.dolda %} checked{% endif %}> Dölj beskrivningen i diariet</label></td></tr>
+            {% if "beskrivning" in handling.dolda %}<p class="notis varning" id="dold-beskrivning" role="note"><strong>Beskrivningen är dold i diariet sedan tidigare.</strong> Skriv om den så att den inte innehåller namn eller känsliga uppgifter. När du sparar visas den i diariet.</p>{% endif %}</td></tr>
     <tr><th scope="row"><label for="f-datum">Datum</label></th>
         <td><input type="datetime-local" id="f-datum" name="datum" value="{{ handling.datum_lokal }}" required>{% if handling.datum_osaker %} <span class="badge badge-varning">osäkert datum – kontrollera</span>{% endif %}</td></tr>
     <tr><th scope="row"><label for="f-riktning">Riktning</label></th>
@@ -65,7 +65,7 @@
         <td><fieldset class="lagrumval"><legend class="visually-hidden">Sekretessmarkering (lagrum)</legend>
             {% for l, info in lagrum.items() %}<label title="{{ info.skyddar }}"><input type="checkbox" name="sekretess_lagrum" value="{{ l }}"{% if l in handling.lagrum_lista %} checked{% endif %}> {{ l }}</label>{% endfor %}
             </fieldset><small>Markering, inte ett beslut. Håll musen över ett lagrum för att se vad det skyddar.
-            Rutorna Dölj döljer bara fältet de står under i det offentliga diariet. Handlingen syns ändå där. <a href="/wiki/osl-5#dolj">Vad ska döljas?</a></small>
+            Rutorna Dölj under avsändare och mottagare döljer bara det fältet i det offentliga diariet. Handlingen syns ändå där. Beskrivningen visas alltid: skriv den utan namn och känsliga uppgifter. <a href="/wiki/osl-5#dolj">Vad ska döljas?</a></small>
             {% if handling.ai_skal %}<p class="ai-skal"><span class="badge badge-info">AI:ns skäl vid intaget</span> {{ handling.ai_skal }}</p>{% endif %}</td></tr>
     <tr><th scope="row">Taggar</th>
         <td>{{ taggval(tagg_grupper, valda_taggar, "taggar", "f-taggar") }}</td></tr>

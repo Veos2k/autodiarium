@@ -244,7 +244,7 @@ def test_verktyget_beskriver_taggar_och_kanal():
     # Samma uppgifter som AI-stödet föreslår vid intaget (beslut 2026-09-30), med lagrum ur katalogen
     assert props["allman_status"]["enum"] and props["riktning"]["enum"] == ["INKOMMEN", "UPPRATTAD"]
     assert "OSL 23:2 st.2" in props["sekretess_lagrum_lagg_till"]["items"]["enum"]
-    assert set(props["dolj_lagg_till"]["items"]["enum"]) == {"avsandare", "mottagare", "beskrivning"}
+    assert set(props["dolj_lagg_till"]["items"]["enum"]) == {"avsandare", "mottagare"}
 
 
 # --- chatten läser om sidan vid varje fråga och får läsa andra sidor ----------------------------

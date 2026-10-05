@@ -240,7 +240,7 @@ _STEG = [
                         "Avsluta ärendet när saken är klar."]),
     (r"/handlingar/\d+", ["Öppna filen och jämför med uppgifterna.",
                            "Ändra direkt i fälten det som är fel: beskrivning, datum, process och taggar.",
-                           "Kryssa bara i Dölj i diariet om uppgiften avslöjar något känsligt.",
+                           "Kryssa bara i Dölj i diariet under avsändare eller mottagare om namnet avslöjar något känsligt.",
                            "Klicka Spara och godkänn. Vill du ha en andra åsikt? Klicka Fråga AI och fråga om fälten."]),
     (r"/installningar", ["Klicka på en rubrik för att öppna den.",
                          "Ändringar sparas direkt. Du ser Sparat kl. … när det är klart.",
