@@ -1030,3 +1030,25 @@ document.addEventListener('submit', e => {
             JSON.stringify(sektioner.filter(x => x.open).map(namn))));
     });
 })();
+
+// Fråga AI på mobil: knappen glider undan medan sidan rullas och kommer tillbaka ~0,7 s efter att rullningen har stannat, eller direkt
+// längst ned. Aldrig när chatten är öppen eller har fokus. Själva rörelsen (och prefers-reduced-motion) finns i app.css (#chatt.gomd).
+(() => {
+    const d = document.getElementById('chatt');
+    if (!d) return;
+    const smal = window.matchMedia('(max-width: 640px)');
+    let tid = 0, ram = 0;
+    const visa = () => { clearTimeout(tid); tid = 0; d.classList.remove('gomd'); };
+    const kolla = () => {
+        ram = 0;
+        if (!smal.matches || d.open || d.contains(document.activeElement)) return visa();
+        const de = document.documentElement;
+        if (window.scrollY + window.innerHeight >= de.scrollHeight - 2) return visa();   // längst ned: tillbaka direkt
+        d.classList.add('gomd');
+        clearTimeout(tid); tid = setTimeout(visa, 700);
+    };
+    window.addEventListener('scroll', () => { if (!ram && smal.matches) ram = requestAnimationFrame(kolla); }, { passive: true });
+    d.addEventListener('toggle', visa);
+    d.addEventListener('focusin', visa);
+    smal.addEventListener('change', visa);
+})();

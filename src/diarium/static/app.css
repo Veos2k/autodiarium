@@ -895,6 +895,13 @@ body.med-nasta-bar main.container { padding-bottom: calc(var(--nasta-bar-h, 6rem
 @media (max-width: 640px) { .nasta-bar-inre { padding-right: 1rem; } body.med-nasta-bar .chatt:not([open]) { bottom: calc(var(--nasta-bar-h, 6rem) + .5rem); }
   body.med-nasta-bar main.container { padding-bottom: calc(var(--nasta-bar-h, 6rem) + 5.5rem); } }
 @media (max-width: 640px) { main.container { padding-right: var(--mellan); } }
+/* Fråga AI glider undan medan sidan rullas på mobil (app.js sätter .gomd) och kommer tillbaka när rullningen har slutat. Aldrig när chatten är öppen eller har fokus. */
+@media (max-width: 640px) {
+  #chatt { transition: opacity .2s ease, transform .2s ease, visibility 0s; }
+  #chatt.gomd:not([open]):not(:focus-within) { opacity: 0; transform: translateY(.75rem); visibility: hidden; pointer-events: none;
+    transition: opacity .2s ease, transform .2s ease, visibility 0s linear .2s; }
+}
+@media (max-width: 640px) and (prefers-reduced-motion: reduce) { #chatt.gomd:not([open]):not(:focus-within) { transform: none; } }
 
 .sparlage { color: var(--muted); font-size: .9rem; }
 
@@ -935,6 +942,8 @@ tr.fler-rad.htmx-request button, tr.fler-rad button.htmx-request { opacity: .6; 
 .marke::before { content: none; display: none; }
 .marke { display: inline-flex; align-items: center; gap: .5rem; }
 .marke-logga { width: 1.75rem; height: 1.75rem; flex: none; border-radius: .45rem; box-shadow: 0 4px 14px color-mix(in srgb, var(--primary) 30%, transparent); }
+/* Märket på inloggnings-, fel- och hämtasidorna ligger på kortet (--surface), inte på menyn, så texten använder --text (--nav-text är gjord för den mörka menyn). */
+.inlogg .marke { color: var(--text); }
 
 /* Lagwikins uppdateringar: lagtext före och efter, och vad som ändras på sidan. */
 pre.lagtext, pre.skillnad { white-space: pre-wrap; font-size: .85rem; background: var(--surface-2); padding: .6rem; border-radius: var(--radie-kontroll); max-height: 22rem; overflow: auto; }
