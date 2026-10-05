@@ -119,6 +119,22 @@ img.sida { display: block; width: 100%; height: auto; }
 /* Inloggning */
 .inlogg { max-width: 26rem; margin: 12vh auto; background: var(--surface); border: 1px solid var(--border);
           border-radius: var(--radie); box-shadow: var(--skugga); padding: 2rem; }
+/* Inloggningskod: visa/dölj */
+.inlogg-kod-rad { display: flex; align-items: center; }
+.inlogg-kod-rad input { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.inlogg-visa-knapp {
+    padding: 0.5rem;
+    background: var(--granna);
+    border: 1px solid var(--granna);
+    border-left: none;
+    border-top-right-radius: 4px;
+    border-bottom-right-radius: 4px;
+    cursor: pointer;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+}
+
 
 /* Temaväljaren */
 .temagrid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }

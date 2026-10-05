@@ -5,7 +5,6 @@ chmod 0o444 (read-only) efter skriv för write-once.
 """
 import os
 import hashlib
-import shutil
 
 
 class Store:
@@ -16,7 +15,7 @@ class Store:
     def path(self, sha256):
         return os.path.join(self.root, sha256[:2], sha256)
 
-    def write(self, data, ursprungsnamn=None):
+    def write(self, data):
         """Skriv bytes, returnera sha256. Fel om filen redan finns."""
         sha = hashlib.sha256(data).hexdigest()
         p = self.path(sha)
@@ -53,9 +52,6 @@ class Store:
         return os.path.exists(self.path(sha256))
 
 
-
-
-import os
 
 def get_store():
     """Hämta Store med rätt root-path."""

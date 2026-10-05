@@ -8,6 +8,7 @@ import hashlib
 import hmac
 import time
 import os
+import re
 
 from mcp.server.fastmcp import FastMCP
 
@@ -15,12 +16,10 @@ from .db import connect, db_sokvag
 from .service import (
     BegaranLast,
     inkorg_lista, handling_hamta, klassa, sok, arende_sok,
-    arende_skapa, handling_koppla, arende_avsluta,
     begaran_skapa, begaran_foresla, begaran_vantande, begaran_ai_klar,
     maskning_foresla,
-    utkast_skapa, rattelse_foresla, gallra, notifiera,
-    gallring_foresla, stockholm_now, klassa_kontrollera,
-    tagg_lista, tagg_satt, tagg_foresla, prejudikat_sok
+    utkast_skapa, rattelse_foresla, notifiera,
+    gallring_foresla,
 )
 from . import backup
 from .katalog import (
@@ -193,8 +192,6 @@ def manual_uppdrag(namn: str):
 @mcp.resource("manual://hjalp/{mapp}/{namn}")
 def manual_hjalp(mapp: str, namn: str):
     """Hämta en hjälp-sida (raw Markdown)."""
-    import re
-    import os
     from .katalog import CONTENT_DIR
     
     if not re.match(r'^[a-z0-9_]+$', mapp):
@@ -575,7 +572,6 @@ def tool_mall_hamta(id: str, variabler: dict | None = None) -> dict:
         text = text.replace(f"{{{{{var}}}}}", str(val))
     
     # Kontrollera om det finns ofyllda variabler
-    import re
     remaining = re.findall(r"\{\{(\w+)\}\}", text)
     if remaining:
         missing = list(set(remaining))
