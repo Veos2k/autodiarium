@@ -2042,26 +2042,85 @@ def pdf_fran_markdown(text):
             block += [rad1, rest.strip()]
         elif b.strip():
             block.append(b.strip())
-    sida, tw, y = None, None, hojd
-    for b in block:
-        font, storlek, fore = vanlig, 11, 6
+    def stil(b):  # (typsnitt, storlek, avstånd före, text)
         if b.startswith("## "):
-            font, storlek, fore, b = fet, 13, 12, b[3:]
-        elif b.startswith("# "):
-            font, storlek, fore, b = fet, 16, 0, b[2:]
-        rest = b
-        while rest:
-            if sida is None or y + fore + storlek * 1.5 > hojd - marg:
-                if tw:
-                    tw.write_text(sida)
-                sida = doc.new_page(width=bredd, height=hojd)
-                tw, y, fore = pymupdf.TextWriter(sida.rect), marg, 0
-            over = tw.fill_textbox(pymupdf.Rect(marg, y + fore, bredd - marg, hojd - marg), rest,
-                                   font=font, fontsize=storlek, lineheight=1.35)
-            y = tw.last_point.y + storlek * 0.6
-            rest = "\n".join(t for t, _ in over)
-            if rest:
-                y = hojd
+            return fet, 13, 12, b[3:]
+        if b.startswith("# "):
+            return fet, 16, 0, b[2:]
+        return vanlig, 11, 6, b
+
+    def prova(blk, y, fore):
+        """Mät blocket på en skrapsida: (y efter blocket, ryms hela blocket mellan y och sidans nederkant)."""
+        font, storlek, _, text = blk
+        if y + fore + storlek * 1.5 > hojd - marg:
+            return y, False
+        t = pymupdf.TextWriter(pymupdf.Rect(0, 0, bredd, hojd))
+        over = t.fill_textbox(pymupdf.Rect(marg, y + fore, bredd - marg, hojd - marg), text,
+                              font=font, fontsize=storlek, lineheight=1.35)
+        return t.last_point.y + storlek * 0.6, not over
+
+    def ryms(sek, y, forsta_fore=None):
+        for i, blk in enumerate(sek):
+            y, ok = prova(blk, y, forsta_fore if i == 0 and forsta_fore is not None else blk[2])
+            if not ok:
+                return False
+        return True
+
+    def borjan_ok(sek, y):
+        """Rubriken får inte ensam hamna sist på sidan: första blocket efter den ska också få plats
+        (eller, om det är längre än en sida, minst en rad)."""
+        rub = sek[0]
+        if len(sek) == 1:
+            return ryms(sek, y)
+        y1, ok = prova(rub, y, rub[2])
+        if not ok:
+            return False
+        forsta = sek[1]
+        if prova(forsta, y1, forsta[2])[1]:
+            return True
+        if prova(forsta, marg, 0)[1]:  # ryms på en ny sida: då flyttas det, och rubriken med
+            return False
+        return y1 + forsta[2] + forsta[1] * 1.5 <= hojd - marg
+
+    # Avsnitt: en rubrik med de block som följer fram till nästa rubrik (rubrik utan text hänger ihop med nästa).
+    avsnitt = []
+    for b in block:
+        if b.startswith(("# ", "## ")) and (not avsnitt or any(not x.startswith(("# ", "## ")) for x in avsnitt[-1])):
+            avsnitt.append([])
+        elif not avsnitt:
+            avsnitt.append([])
+        avsnitt[-1].append(b)
+    sida, tw, y = None, None, hojd
+
+    def ny_sida():
+        nonlocal sida, tw, y
+        if tw:
+            tw.write_text(sida)
+        sida = doc.new_page(width=bredd, height=hojd)
+        tw, y = pymupdf.TextWriter(sida.rect), marg
+
+    for sek in avsnitt:
+        sek = [stil(b) for b in sek]
+        if sida is not None and y > marg and not ryms(sek, y):
+            # Avsnittet ryms inte på resten av sidan: hela avsnittet på en ny sida om det ryms där,
+            # annars åtminstone rubriken tillsammans med sitt första block.
+            if ryms(sek, marg, 0) or not borjan_ok(sek, y):
+                ny_sida()
+        for font, storlek, fore, rest in sek:
+            if sida is not None and y > marg and not prova((font, storlek, fore, rest), y, fore)[1] \
+                    and prova((font, storlek, 0, rest), marg, 0)[1]:
+                ny_sida()  # ett block som ryms på en ny sida delas inte
+            fore = 0 if y <= marg else fore
+            while rest:
+                if sida is None or y + fore + storlek * 1.5 > hojd - marg:
+                    ny_sida()
+                    fore = 0
+                over = tw.fill_textbox(pymupdf.Rect(marg, y + fore, bredd - marg, hojd - marg), rest,
+                                       font=font, fontsize=storlek, lineheight=1.35)
+                y = tw.last_point.y + storlek * 0.6
+                rest = "\n".join(t for t, _ in over)
+                if rest:
+                    y = hojd
     if tw:
         tw.write_text(sida)
     return doc.tobytes()
