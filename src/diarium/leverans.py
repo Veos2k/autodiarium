@@ -19,6 +19,9 @@ from .service import BegaranLast, ONSKAD_FORMER, arende_avsluta, fts_uppdatera, 
 # Så här får sekretessbelagda uppgifter lämnas ut. Läsa på plats kräver legitimationskontroll när uppgifterna är sekretessbelagda.
 SAKRA_FORMER = ("REKOMMENDERAT", "HAMTAS", "PA_STALLET")
 PERSONNR = re.compile(r"\b(\d{6}|\d{8})[-+ ]?\d{4}\b")
+EPOST = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+# Bokstäver (svenska inräknade) före postnumret och en ort efter det: "Storgatan 1, 123 45 Stad", "Box 5, 12345 Stad".
+POSTADRESS = re.compile(r"[A-Za-zÅÄÖåäöÉé]{2,}.*(?<!\d)\d{3} ?\d{2}(?!\d)[ ,]*[A-Za-zÅÄÖåäöÉé]{2,}", re.S)
 
 FULLMAKT_SAKNAS = ("Begäran kommer via ombud och fullmakten är inte kontrollerad. Kontrollera fullmakten under "
                    "Uppgifter om den som begär först. Då kan du fatta beslut och lämna ut.")
@@ -36,6 +39,44 @@ def _ren(text, max_tecken=200):
     if len(text) > max_tecken:
         raise ValueError(f"Uppgiften får vara högst {max_tecken} tecken.")
     return text
+
+
+def ar_postadress(text):
+    """Ser texten ut som en postadress ett brev kan skickas till? Enkel tumregel, ingen adresskontroll: efter att
+    e-postadresser tagits bort ska texten ha bokstäver (gata eller namn), ett svenskt postnummer med fem siffror
+    ("123 45" eller "12345") och en ort efter postnumret. Bara en e-postadress, ett telefonnummer eller en gata
+    utan postnummer räknas inte. Registratorn kontrollerar ändå adressen själv innan brevet skickas."""
+    return bool(POSTADRESS.search(EPOST.sub(" ", text or "")))
+
+
+def postadress(b):
+    """Postadressen som brevet skickas till: den sparade "Postadress för brevet", annars sökandens kontakt när den
+    är en postadress. None om ingen postadress finns. b är en rad ur begaran."""
+    for kalla in (b["postadress"], b["sokande_kontakt"]):
+        if ar_postadress(kalla):
+            return kalla.strip()
+    return None
+
+
+def postadress_spara(conn, begaran_id, text, user):
+    """Spara "Postadress för brevet" på begäran och logga ändringen. Bara när personen har valt rekommenderat brev:
+    annars frågar diariet aldrig efter en adress, så att personen får vara anonym. Fria rader, högst 4 och 200 tecken."""
+    b = _begaran(conn, begaran_id)
+    if b["status"] == "EXPEDIERAD":
+        raise BegaranLast("Begäran är klar. Postadressen kan inte ändras.")
+    if b["onskad_form"] != "REKOMMENDERAT":
+        raise ValueError("Personen har inte valt rekommenderat brev, så en postadress behövs inte.")
+    rader = [_ren(r) for r in (text or "").splitlines() if r.strip()]
+    if len(rader) > 4:
+        raise ValueError("Postadressen får vara högst 4 rader.")
+    adress = "\n".join(rader)
+    if not ar_postadress(adress):
+        raise ValueError("Skriv en postadress med postnummer och ort, till exempel Storgatan 1, 123 45 Staden.")
+    with conn:
+        conn.execute("UPDATE begaran SET postadress = ? WHERE id = ?", (adress, begaran_id))
+        logg(conn, "ANVANDARE", "UPDATE", "begaran", begaran_id, aktor_id=str(user["id"]),
+             fore=json.dumps({"postadress": b["postadress"]}, ensure_ascii=False),
+             efter=json.dumps({"postadress": adress}, ensure_ascii=False))
 
 
 def _ar_ja(v):
@@ -304,9 +345,9 @@ def vy(conn, begaran_id):
         namn = u["namn"] if u else None
     return {"kanslig": kanslig, "forklaring": forklaring(kanslig) if kanslig else "",
             "steg": leveranssteg(b["onskad_form"], kanslig), "svar_sparat": bool(b["svar_handling_id"]),
-            "kort": KORT_FORKLARING, "adress": b["sokande_kontakt"],
+            "kort": KORT_FORKLARING, "adress": b["sokande_kontakt"], "postadress": postadress(b),
             "adress_bara_epost": bool(b["sokande_kontakt"]) and not re.sub(
-                r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+|[\s,;<>]", "", b["sokande_kontakt"]), "adress_kontrollerad_at": b["adress_kontrollerad_at"],
+                EPOST.pattern + r"|[\s,;<>]", "", b["sokande_kontakt"]), "adress_kontrollerad_at": b["adress_kontrollerad_at"],
             "skickad_at": b["leverans_skickad_at"], "bevis_at": b["mottagningsbevis_at"],
             "bevis_handling_id": b["mottagningsbevis_handling_id"], "legitimation_at": b["legitimation_kontrollerad_at"],
             "legitimation_av": namn, "idag": stockholm_now().date().isoformat()}
@@ -338,8 +379,11 @@ def rekommenderat_skickat(conn, begaran_id, user, adress_kontrollerad, skickat_d
     kontrollera_fullmakt(conn, begaran_id)
     if not b["svar_handling_id"]:
         raise ValueError("Spara brevet först.")
-    if not (b["sokande_kontakt"] or "").strip():
-        raise ValueError("Adressen saknas. Skriv den under Uppgifter om den som begär.")
+    if not postadress(b):
+        if not (b["sokande_kontakt"] or "").strip():
+            raise ValueError("Adressen saknas. Skriv den under Uppgifter om den som begär, eller som Postadress för brevet.")
+        raise ValueError("Postadressen saknas. Det finns ingen postadress med postnummer och ort. "
+                         "Skriv den som Postadress för brevet.")
     if not _ar_ja(adress_kontrollerad):
         raise ValueError("Kryssa i att adressen är kontrollerad.")
     datum = _datum(skickat_datum, "Datumet när brevet skickades")

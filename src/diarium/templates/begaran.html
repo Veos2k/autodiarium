@@ -43,13 +43,22 @@
 <h3>Brevet är skickat</h3>
 <p>Skicka brevet med rekommenderat brev och begär mottagningsbevis. Kryssa sedan i här. Beslutet och handlingarna finns i paketet:
 {% for x in beslut %}{% if loop.last %}<a href="/api/beslut/{{ x.id }}/paket">hämta beslut och handlingar (zip)</a>{% endif %}{% endfor %}.</p>
+{% if not lev.postadress %}
+{# Bara när personen har valt rekommenderat brev frågar vi efter en postadress. Utan den går brevet inte att skicka. #}
+<form hx-post="/api/begaran/{{ b.id }}/postadress" hx-disabled-elt="button" id="postadress-form">
+    <p>Adress: {{ lev.adress or "saknas." }}{% if lev.adress_bara_epost %}<br><small>Det här är bara en e-postadress. Ett rekommenderat brev behöver en postadress.</small>{% endif %}</p>
+    <div class="form-row"><label for="postadress">Postadress för brevet</label>
+        <textarea id="postadress" name="postadress" rows="3" maxlength="800" placeholder="Namn, gata, postnummer och ort" required></textarea></div>
+    <button type="submit" class="sekundar">Spara postadressen</button>
+</form>
+{% endif %}
 <form hx-post="/api/begaran/{{ b.id }}/leverans" hx-disabled-elt="button" data-kraver-inmatning>
-    <p>Adress: {{ lev.adress or "saknas. Skriv den under Uppgifter om den som begär." }}{% if lev.adress_bara_epost %}<br><small>Det här är bara en e-postadress. Ett rekommenderat brev behöver en postadress. Skriv den under Uppgifter om den som begär.</small>{% endif %}</p>
+    {% if lev.postadress %}<p>Adress: {{ lev.postadress }}</p>{% else %}<p><small>Spara postadressen först. Då kan du registrera att brevet är skickat.</small></p>{% endif %}
     <label><input type="checkbox" name="adress_kontrollerad" value="1" required> Adressen är kontrollerad</label>
     <div class="form-row"><label for="skickat-datum">Brevet skickades</label>
         <input type="date" id="skickat-datum" name="skickat_datum" value="{{ lev.idag }}" max="{{ lev.idag }}"></div>
     <label><input type="checkbox" name="hall_oppet" value="1"> Håll ärendet öppet</label>
-    <button type="submit">Brevet är skickat</button>
+    <button type="submit"{% if not lev.postadress %} disabled title="Spara postadressen först"{% endif %}>Brevet är skickat</button>
 </form>
 {% else %}
 <h3>När personen hämtar eller läser</h3>

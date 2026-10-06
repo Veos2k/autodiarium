@@ -17,6 +17,7 @@ from test_flode import _id, _post, _soup
 JOURNALIST = 1  # offentliga handlingar, kontakt per e-post
 IDAG = stockholm_now().date().isoformat()
 KARIN = 3  # utredningen om Elsa: handlingen har sekretessmarkering och en föreslagen maskning
+POSTADRESS = "Karin Svensson\nStorgatan 1\n123 45 Staden"
 
 
 def _pdf(text):
@@ -347,6 +348,7 @@ def _kanslig_beslutad(client, db, form):
 def test_rekommenderat_brev_ar_klart_forst_nar_leveransen_ar_registrerad(env):
     client, db = env
     bid = _kanslig_beslutad(client, db, "REKOMMENDERAT")
+    _sql(db, "UPDATE begaran SET postadress = ? WHERE id = ?", POSTADRESS, bid)
     s = _soup(client, f"/begaran/{bid}")
     nu = s.select_one("#nu")
     assert "får inte skickas med e-post, länk eller vanligt brev" in nu.get_text()
@@ -410,6 +412,7 @@ def test_mottagningsbevis_utan_fil_och_bara_efter_rekommenderat(env):
     assert _post(client, f"/api/begaran/{JOURNALIST}/mottagningsbevis", {}).status_code == 400
     # Rekommenderat utan fil går bra.
     bid = _kanslig_beslutad(client, db, "REKOMMENDERAT")
+    _sql(db, "UPDATE begaran SET postadress = ? WHERE id = ?", POSTADRESS, bid)
     assert _post(client, f"/api/begaran/{bid}/mottagningsbevis", {}).status_code == 400, "brevet är inte skickat än"
     text = _soup(client, f"/begaran/{bid}").select_one("#skicka-svar textarea").get_text()
     assert _post(client, f"/api/begaran/{bid}/skicka", {"text": text}).status_code == 200
@@ -430,6 +433,75 @@ def test_adress_kravs_for_rekommenderat_brev(env):
     assert "Adress: saknas" in s.select_one("#leverans").get_text()
     r = _post(client, f"/api/begaran/{bid}/leverans", {"adress_kontrollerad": "1"})
     assert r.status_code == 400 and "Adressen saknas" in r.json()["detail"]
+
+
+def test_postadress_tumregeln():
+    from diarium.leverans import ar_postadress
+    for ok in ("Storgatan 1, 123 45 Staden", "Karin Svensson\nBox 5\n12345 Staden", "karin@example.se, Vägen 2, 111 22 Ort"):
+        assert ar_postadress(ok), ok
+    for nej in ("karin.s@example.se", "070-123 45 67", "Karin 070 123 45 67", "Storgatan 1", "12345", "123 45", "", None,
+                "karin12345@example.se"):
+        assert not ar_postadress(nej), nej
+
+
+def test_brevet_skickat_blockeras_utan_postadress_och_tillats_efter_den(env):
+    client, db = env
+    bid = _kanslig_beslutad(client, db, "REKOMMENDERAT")
+    assert rader(db, f"SELECT sokande_kontakt FROM begaran WHERE id = {bid}") == "karin.s@example.se"
+    text = _soup(client, f"/begaran/{bid}").select_one("#skicka-svar textarea").get_text()
+    assert _post(client, f"/api/begaran/{bid}/skicka", {"text": text}).status_code == 200
+    # Bara en e-postadress: ett litet fält för postadressen visas och knappen är spärrad.
+    lev = _soup(client, f"/begaran/{bid}").select_one("#leverans")
+    assert "bara en e-postadress" in lev.get_text()
+    assert lev.select_one("form#postadress-form textarea[name=postadress]")
+    assert lev.select_one("label[for=postadress]").get_text(strip=True) == "Postadress för brevet"
+    assert lev.select_one("form[hx-post$='/leverans'] button[type=submit]").has_attr("disabled")
+    # Servern spärrar också.
+    r = _post(client, f"/api/begaran/{bid}/leverans", {"adress_kontrollerad": "1"})
+    assert r.status_code == 400 and "Postadressen saknas" in r.json()["detail"]
+    assert _rad(db, bid)["status"] == "BESLUTAD"
+    # En e-postadress eller en adress utan postnummer duger inte som postadress.
+    for dum in ("karin.s@example.se", "Storgatan 1", ""):
+        r = _post(client, f"/api/begaran/{bid}/postadress", {"postadress": dum})
+        assert r.status_code == 400 and r.headers["X-Fel-Falt"] == "postadress", dum
+    assert _rad(db, bid)["postadress"] is None
+    # Efter att postadressen är sparad (och loggad) går det att skicka. Kontakten ändras inte.
+    r = _post(client, f"/api/begaran/{bid}/postadress", {"postadress": POSTADRESS})
+    assert r.status_code == 200, r.text
+    assert _rad(db, bid)["postadress"] == POSTADRESS
+    assert rader(db, f"SELECT sokande_kontakt FROM begaran WHERE id = {bid}") == "karin.s@example.se"
+    logg = rader(db, f"SELECT efter FROM audit_logg WHERE tabell = 'begaran' AND rad_id = '{bid}' AND efter LIKE '%postadress%'")
+    assert logg and "Storgatan 1" in logg
+    lev = _soup(client, f"/begaran/{bid}").select_one("#leverans")
+    assert not lev.select_one("#postadress-form") and "Storgatan 1" in lev.get_text()
+    assert not lev.select_one("form[hx-post$='/leverans'] button[type=submit]").has_attr("disabled")
+    # Adressen står överst i det utskrivna brevet.
+    pdf = client.get(f"/api/begaran/{bid}/brev.pdf")
+    assert pdf.status_code == 200
+    with fitz.open(stream=pdf.content, filetype="pdf") as d:
+        assert "Storgatan 1" in d[0].get_text() and "123 45 Staden" in d[0].get_text()
+    r = _post(client, f"/api/begaran/{bid}/leverans", {"adress_kontrollerad": "1", "skickat_datum": IDAG})
+    assert r.status_code == 200, r.text
+    assert _rad(db, bid)["status"] == "EXPEDIERAD"
+    assert _post(client, f"/api/begaran/{bid}/postadress", {"postadress": POSTADRESS}).status_code == 409
+
+
+def test_postadress_i_kontakten_racker_och_fragas_inte_efter_utan_rekommenderat(env):
+    client, db = env
+    bid = _kanslig_beslutad(client, db, "REKOMMENDERAT")
+    _sql(db, "UPDATE begaran SET sokande_kontakt = ? WHERE id = ?", "karin.s@example.se, Storgatan 1, 123 45 Staden", bid)
+    text = _soup(client, f"/begaran/{bid}").select_one("#skicka-svar textarea").get_text()
+    assert _post(client, f"/api/begaran/{bid}/skicka", {"text": text}).status_code == 200
+    lev = _soup(client, f"/begaran/{bid}").select_one("#leverans")
+    assert not lev.select_one("#postadress-form") and not lev.select_one("button[disabled]")
+    assert _post(client, f"/api/begaran/{bid}/leverans", {"adress_kontrollerad": "1"}).status_code == 200
+    # Valde personen inte rekommenderat brev frågar diariet aldrig efter en postadress.
+    _roll(client, "BESLUTSFATTARE")
+    assert _besluta(client, JOURNALIST, onskad_form="EPOST").status_code == 200
+    _roll(client, "ADMIN")
+    r = _post(client, f"/api/begaran/{JOURNALIST}/postadress", {"postadress": POSTADRESS})
+    assert r.status_code == 400 and "behövs inte" in r.json()["detail"]
+    assert "Postadress för brevet" not in client.get(f"/begaran/{JOURNALIST}").text
 
 
 def test_hamtas_mot_legitimation_ar_klart_forst_nar_legitimationen_ar_kontrollerad(env):

@@ -2281,6 +2281,28 @@ async def begaran_leverans(request: Request, id: int):
         conn.close()
 
 
+@app.post("/api/begaran/{id}/postadress")
+async def begaran_postadress(request: Request, id: int):
+    """Spara Postadress för brevet när sökandens kontakt bara är en e-postadress. Bara vid rekommenderat brev."""
+    from . import leverans
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    form = await request.form()
+    conn = get_db()
+    try:
+        _begaran_fanns(conn, id)
+        if not _far_skicka(conn, user, id):
+            raise HTTPException(403, "Bara registratorn och den som fattade beslutet kan skriva postadressen.")
+        try:
+            leverans.postadress_spara(conn, id, form.get("postadress"), user)
+        except BegaranLast as e:
+            raise HTTPException(409, str(e))
+        except ValueError as e:
+            raise HTTPException(400, str(e), headers={"X-Fel-Falt": "postadress"})
+        return _uppdatera_sidan()
+    finally:
+        conn.close()
+
+
 @app.post("/api/begaran/{id}/mottagningsbevis")
 async def begaran_mottagningsbevis(request: Request, id: int):
     """Mottagningsbeviset har kommit tillbaka: datum och, om man vill, en fil som sparas som handling i ärendet."""
@@ -2419,6 +2441,12 @@ async def begaran_brev(request: Request, id: int):
         text = sj["text"]
         if sj["token"]:
             text = text.replace(utlamning.DOLD_LANK, utlamning.lank_url(utlamning.bas_url(str(request.base_url)), sj["token"]))
+        b = conn.execute("SELECT * FROM begaran WHERE id = ?", (id,)).fetchone()
+        if b["onskad_form"] == "REKOMMENDERAT":  # mottagarens adress överst i brevet
+            from . import leverans
+            adress = leverans.postadress(b)
+            if adress:
+                text = adress.replace("\n", "  \n") + "\n\n" + text
         data = pdf_fran_markdown(text)
         return Response(data, media_type="application/pdf",
                         headers={"Content-Disposition": f'inline; filename="svar-{id}.pdf"'})

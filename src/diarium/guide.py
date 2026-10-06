@@ -362,6 +362,7 @@ KLART_API = [
     ("POST", r"/api/begaran/\d+/ombud", "Klart. Ombudet är sparat. Ladda upp fullmakten och kontrollera den."),
     ("POST", r"/api/begaran/\d+/fullmakt", "Klart. Fullmakten ligger som handling i ärendet. Kontrollera den nu."),
     ("POST", r"/api/begaran/\d+/fullmakt-kontroll", "Klart. Fullmakten är kontrollerad. Kontrollen är loggad."),
+    ("POST", r"/api/begaran/\d+/postadress", "Klart. Postadressen är sparad."),
     ("POST", r"/api/begaran/\d+/leverans", "Klart. Leveransen är registrerad, och begäran är klar."),
     ("POST", r"/api/begaran/\d+/mottagningsbevis", "Klart. Mottagningsbeviset är registrerat."),
     ("POST", r"/api/arenden/\d+/uppgifter", "Klart. Ärendets uppgifter är sparade."),

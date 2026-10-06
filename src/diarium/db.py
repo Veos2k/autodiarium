@@ -432,7 +432,7 @@ def _nya_kolumner(conn):
                     # säker leverans: adress, rekommenderat brev, mottagningsbevis och legitimation (2026-10-06)
                     "adress_kontrollerad_at TEXT", "leverans_skickad_at TEXT", "mottagningsbevis_at TEXT",
                     "mottagningsbevis_handling_id INTEGER", "legitimation_kontrollerad_av INTEGER",
-                    "legitimation_kontrollerad_at TEXT"):
+                    "legitimation_kontrollerad_at TEXT", "postadress TEXT"):
             if col.split()[0] not in beg_cols:
                 conn.execute(f"ALTER TABLE begaran ADD COLUMN {col}")
     # nya kolumner för användare

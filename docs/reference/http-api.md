@@ -138,6 +138,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/begaran/{id}/inga-handlingar` | ADMIN, BESLUTSFATTARE | No documents exist: close, or refuse formally (step-up) |
 | `POST` | `/api/begaran/{id}/kommentar` | ADMIN, BESLUTSFATTARE | Comment on a request and/or assign it to a colleague |
 | `POST` | `/api/begaran/{id}/lagg-till` | ADMIN, BESLUTSFATTARE | Add documents to the request (while it is new) |
+| `POST` | `/api/begaran/{id}/postadress` | ADMIN, BESLUTSFATTARE | Save "Postadress för brevet" (form field `postadress`) when the contact is only an e-mail address. Only for registered letters; logged. The letter cannot be marked as sent without a postal address |
 | `POST` | `/api/begaran/{id}/leverans` | ADMIN, BESLUTSFATTARE | Record the delivery step: registered letter sent with the address checked, or ID checked when secret documents are collected or read. The request is done then |
 | `POST` | `/api/begaran/{id}/mottagningsbevis` | ADMIN, BESLUTSFATTARE | Record that the receipt for a registered letter is back (date, optional file saved as a document) |
 | `POST` | `/api/begaran/{id}/ny-lank` | ADMIN, BESLUTSFATTARE | Make a new download link; the old one stops working |
