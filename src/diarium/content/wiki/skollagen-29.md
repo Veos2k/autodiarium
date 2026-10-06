@@ -24,7 +24,7 @@ Blir en huvudman större, gäller inte registreringskravet i 5 kap. 1 § OSL ell
 ## 29 kap. 16 a § – rimlig tid {#p16a}
 En begäran ska behandlas inom rimlig tid, med hänsyn till vad begäran omfattar, verksamhetens storlek och organisation och andra särskilda omständigheter.
 
-**I systemet:** varje begäran får ett tidsmål. Du får en påminnelse vid halva tiden och när tiden har gått ut.
+**I systemet:** varje begäran får ett tidsmål i arbetsdagar. Det är skolans eget mål och en ambition, inte lagkravet. Utan sekretessprövning är målet som standard samma arbetsdag, med sekretessprövning två arbetsdagar. Målen ställs in under Inställningar. Du får en påminnelse vid halva tiden och när tiden har gått ut.
 
 ## 29 kap. 16 b § – läsa på plats utan avgift, kopia mot avgift {#p16b}
 - Den som begär en allmän handling som får lämnas ut har rätt att läsa den på plats utan avgift.

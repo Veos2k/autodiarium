@@ -1,0 +1,154 @@
+{# Överklagandets ärende: status, rättidsprövning och nästa steg (overklagande.py). #}
+{% set o = overk %}
+<section class="kort" id="overklagande">
+<h2>Överklagande <span class="badge {{ o.status_klass }}">{{ o.status_text }}</span></h2>
+<p>Sökanden har överklagat beslutet i ärende <a href="/begaran/{{ o.begaran.id }}#overklagande">{{ o.begaran.arende_nr }}</a>
+({{ o.beslut.typ_text | lower }} {{ o.beslut.datum }}{% if o.beslut.av %}, beslutat av {{ o.beslut.av }}{% endif %}).
+Överklagandet finns som <a href="/handlingar/{{ o.handling_id }}">handling {{ o.handling_id }}</a>.</p>
+
+<h3>Rättidsprövning</h3>
+<p>Ett överklagande ska ha kommit in inom tre veckor från den dag då sökanden fick del av beslutet (44 § förvaltningslagen). Diariet räknar dagen.</p>
+<dl class="uppgifter">
+    <dt>Sökanden fick beslutet</dt><dd>{{ o.fick_del_at | dag }}</dd>
+    <dt>Sista dag att överklaga</dt><dd>{{ o.rp.sista_dag | dag }}{% if o.rp.flytt %}<br><small>{{ o.rp.flytt }}</small>{% endif %}</dd>
+    <dt>Överklagandet kom in</dt><dd>{{ o.inkom_at | dag }}</dd>
+    <dt>Resultat</dt><dd><span class="bricka {{ 'ok' if o.rp.i_tid else 'fel' }}">{{ o.rp.text }}</span></dd>
+    <dt>Besvärshänvisningen</dt><dd>{% if o.rp.hanvisning_fel %}<span class="bricka varning">Var fel eller saknades</span>{% else %}Var rätt{% endif %}</dd>
+</dl>
+{% if o.rp.hanvisning_fel and not o.rp.i_tid %}
+<p class="notis varning" role="status">Överklagandet kom in för sent, men besvärshänvisningen i beslutet var fel eller saknades. Då får det inte avvisas (45 § förvaltningslagen). Behandla det som om det kom in i tid.</p>
+{% endif %}
+{% if o.kan_andra %}
+<form hx-post="/api/overklaganden/{{ o.id }}/rattidsprovning" hx-disabled-elt="button" data-kraver-inmatning class="rattidsform">
+    <div class="form-row">
+        <label for="ov-fick-del">Dag då sökanden fick del av beslutet</label>
+        <input type="date" id="ov-fick-del" name="fick_del" value="{{ o.fick_del_at }}" max="{{ o.inkom_at }}" required>
+    </div>
+    <label><input type="checkbox" name="hanvisning_fel" value="1"{% if o.hanvisning_fel %} checked{% endif %}> Besvärshänvisningen var fel eller saknades</label>
+    <p><small>Kryssa i om beslutet hade en felaktig besvärshänvisning eller ingen alls. Då avvisas inte ett överklagande som kom in för sent.</small></p>
+    <button type="submit" class="sekundar">Spara</button>
+</form>
+{% endif %}
+
+<h3 id="nasta-steg">{% if o.status in ("OVERKLAGAD", "OVERLAMNAD") %}Nästa steg{% else %}Så gick det{% endif %}</h3>
+
+{% if o.status == "OVERKLAGAD" and o.rp.skickas_vidare %}
+{% if o.kan_besluta %}
+<ol class="steg-lista">
+<li><strong>Skriv skolans yttrande.</strong> Det följer med till kammarrätten.</li>
+<li><strong>Skapa paketet</strong> och skicka det skyndsamt.</li>
+</ol>
+<form id="yttrande" hx-post="/api/overklaganden/{{ o.id }}/yttrande" hx-disabled-elt="button">
+    <div class="form-row">
+        <label for="y-beslutet">Vad beslutet gick ut på</label>
+        <textarea id="y-beslutet" name="beslutet" rows="6" maxlength="10000">{{ o.yttrande.beslutet }}</textarea>
+        <small>Diariet har skrivit ett förslag. Ändra det om något är fel.</small>
+    </div>
+    <div class="form-row">
+        <label for="y-asikt">Skolans uppfattning</label>
+        <textarea id="y-asikt" name="asikt" rows="3" maxlength="10000">{{ o.yttrande.asikt }}</textarea>
+    </div>
+    <div class="form-row">
+        <label for="y-skal">Skälen</label>
+        <textarea id="y-skal" name="skal" rows="6" maxlength="10000" placeholder="Vilken bestämmelse gäller, vilka uppgifter den skyddar och vilken skada som kan uppstå om uppgifterna lämnas ut.">{{ o.yttrande.skal }}</textarea>
+        <small>Yttrandet blir en allmän handling. Skriv inte de uppgifter som är sekretessbelagda.</small>
+    </div>
+    <div class="knapprad">
+        <button type="submit">Spara yttrandet</button>
+        <a class="knapp sekundar" href="/api/overklaganden/{{ o.id }}/yttrande.pdf" target="_blank" rel="noopener">Läs utkastet som PDF</a>
+    </div>
+</form>
+<form id="paket" hx-post="/api/overklaganden/{{ o.id }}/paket" hx-disabled-elt="button" data-kraver-inmatning>
+    <h4>Paket till kammarrätten</h4>
+    <p>Paketet blir en PDF med:</p>
+    <ol>
+        <li>Följebrev till kammarrätten</li>
+        <li>Överklagandet</li>
+        <li>Skolans yttrande</li>
+        <li>Beslutet</li>
+        {% for m in o.med %}<li>{{ m.titel }}</li>{% endfor %}
+    </ol>
+    {% if o.ej_med %}
+    <p class="notis" role="status">Det här följer inte med: {{ o.ej_med | join("; ") }}. Original med sekretess skickas aldrig med. Handlingar som är maskade eller offentliga följer med.</p>
+    {% endif %}
+    {% if o.yttrande.klart %}
+    <div class="form-row">
+        <label for="p-kammarratt">Vilken kammarrätt?</label>
+        <input type="text" id="p-kammarratt" name="kammarratt" value="{{ o.kammarratt_forslag }}" maxlength="100" required>
+        <small>Skolans kammarrätt beror på var huvudmannen har sitt säte [kontrollera med jurist].</small>
+    </div>
+    <button type="submit">Skapa paketet</button>
+    <p><small>Paketet sparas i det här ärendet, och överklagandet blir Överlämnat till kammarrätten. Diariet skickar inget själv. Du skickar paketet.</small></p>
+    {% else %}
+    <p>Spara yttrandet först. Alla tre rutorna ska vara ifyllda.</p>
+    {% endif %}
+</form>
+{% else %}
+<p>Överklagandet kom in i tid. Nästa steg görs av någon som får besluta: skriva yttrandet och skapa paketet till kammarrätten.
+{% if o.personer_med_ratt %}Det får {{ o.personer_med_ratt | join(", ") }}.{% else %}Just nu får ingen besluta. Styrelsen behöver ett nytt delegationsbeslut (Inställningar, Vem får besluta).{% endif %}</p>
+{% endif %}
+
+{% elif o.status == "OVERKLAGAD" %}
+{% if o.kan_besluta %}
+<p>Överklagandet kom in för sent, och besvärshänvisningen i beslutet var rätt. Då ska skolan avvisa det (45 § förvaltningslagen). Avvisningen är ett beslut. Det sparas i det här ärendet och kan själv överklagas.</p>
+<form id="avvisa" hx-post="/api/overklaganden/{{ o.id }}/avvisa" hx-disabled-elt="button" data-kraver-inmatning
+      hx-confirm="Avvisa överklagandet? Beslutet sparas i ärendet.">
+    <div class="form-row">
+        <label for="a-step-up">Bekräfta med din inloggningskod</label>
+        <input type="password" id="a-step-up" name="step_up" autocomplete="current-password" required>
+        {% if demo_kod %}<small>Demo: koden är <code>{{ demo_kod }}</code>.</small>{% endif %}
+    </div>
+    <button type="submit" class="fara">Avvisa överklagandet</button>
+</form>
+<p><small>Tror du att sökanden fick beslutet en annan dag, eller att besvärshänvisningen var fel? Ändra det ovan först.</small></p>
+{% else %}
+<p>Överklagandet kom in för sent och ska avvisas. Det beslutet fattas av någon som får besluta.
+{% if o.personer_med_ratt %}Det får {{ o.personer_med_ratt | join(", ") }}.{% else %}Just nu får ingen besluta. Styrelsen behöver ett nytt delegationsbeslut (Inställningar, Vem får besluta).{% endif %}</p>
+{% endif %}
+
+{% elif o.status == "OVERLAMNAD" %}
+<ul class="checklist">
+    <li>Paketet gjordes {{ o.overlamnad_at | dag }} till {{ o.kammarratt }}.</li>
+    <li><strong>Skicka paketet skyndsamt till kammarrätten</strong> (46 § förvaltningslagen). Diariet skickar inget själv.
+        {% if o.paket_fil_id %}<a class="knapp" href="/filer/{{ o.paket_fil_id }}" target="_blank" rel="noopener">Öppna paketet (PDF)</a>{% endif %}</li>
+    <li>Skolans yttrande finns som <a href="/handlingar/{{ o.yttrande_handling_id }}">handling {{ o.yttrande_handling_id }}</a>.</li>
+</ul>
+{% if o.kan_dom %}
+<form id="dom" hx-post="/api/overklaganden/{{ o.id }}/dom" hx-encoding="multipart/form-data" hx-disabled-elt="button" data-kraver-inmatning>
+    <h4>När kammarrätten har dömt</h4>
+    <div class="form-row">
+        <label for="d-fil">Domen (PDF, JPG, PNG eller e-post)</label>
+        <input type="file" id="d-fil" name="fil" accept=".pdf,.jpg,.jpeg,.png,.eml" required>
+    </div>
+    <div class="tvakol">
+        <div class="form-row">
+            <label for="d-utfall">Hur dömde kammarrätten?</label>
+            <select id="d-utfall" name="utfall" required>
+                <option value="" disabled selected>Välj</option>
+                <option value="AVSLOGS">Avslogs</option>
+                <option value="BIFOLLS">Bifölls helt</option>
+                <option value="BIFOLLS_DELVIS">Bifölls delvis</option>
+                <option value="ATERFORVISADES">Återförvisades</option>
+            </select>
+        </div>
+        <div class="form-row">
+            <label for="d-datum">Dag då domen kom</label>
+            <input type="date" id="d-datum" name="datum" value="{{ idag }}" max="{{ idag }}" required>
+        </div>
+    </div>
+    <p><small>Avslogs: kammarrätten avslog överklagandet, och beslutet står kvar. Bifölls: kammarrätten ändrade beslutet. Återförvisades: skolan ska pröva begäran på nytt.</small></p>
+    <button type="submit">Registrera domen</button>
+</form>
+{% endif %}
+
+{% elif o.status == "AVVISAD" %}
+<p>Överklagandet avvisades {{ o.avvisad_at | dag }} eftersom det kom in för sent.
+Beslutet är <a href="/handlingar/{{ o.avvisning_handling_id }}">handling {{ o.avvisning_handling_id }}</a>.
+Skicka beslutet till den som överklagade. Det går att överklaga, och besvärshänvisningen följer med i beslutet.</p>
+
+{% else %}
+<p>Kammarrätten dömde {{ o.dom_at | dag }}: <strong>{{ o.utfall_text | lower }}</strong>. Domen är <a href="/handlingar/{{ o.dom_handling_id }}">handling {{ o.dom_handling_id }}</a>.</p>
+{% if o.nasta_steg %}<p class="notis varning" role="status">{{ o.nasta_steg }} Se <a href="/begaran/{{ o.begaran.id }}#overklagande">den ursprungliga begäran</a>.</p>{% endif %}
+{% if o.paket_handling_id %}<p><small>Paketet till kammarrätten: <a href="/handlingar/{{ o.paket_handling_id }}">handling {{ o.paket_handling_id }}</a>.</small></p>{% endif %}
+{% endif %}
+</section>

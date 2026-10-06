@@ -65,6 +65,26 @@ Ett beslut om avslag eller delvis avslag ska innehålla skälen och en besvärsh
 
 Sökanden har rätt till ett skriftligt beslut också när svaret först lämnades muntligt.
 
+## Om beslutet överklagas
+Sökanden kan överklaga ett avslag, ett delvis avslag eller en maskning till kammarrätten (6 kap. 7 och 8 §§ OSL). Överklagandet skickas till oss, inte direkt till domstolen. Så här går det till i Diariet:
+1. Registratorn klickar **Registrera överklagande** på begäran, laddar upp överklagandet och skriver när det kom in. Det blir ett nytt ärende, som hör ihop med ärendet med beslutet. Du som fattade beslutet får en notis.
+2. Diariet räknar sista dag: tre veckor efter dagen då sökanden fick del av beslutet. Är den dagen en lördag, söndag eller helgdag blir sista dag nästa arbetsdag. Ärendet visar **Kom in i tid** eller **Kom in för sent**, och på Idag står en rad om överklagandet.
+3. Kontrollera besvärshänvisningen i beslutet. Var den fel eller saknades, kryssa i **Besvärshänvisningen var fel eller saknades**. Då får överklagandet inte avvisas, också om det kom in för sent (45 § förvaltningslagen).
+
+Du behöver inte pröva beslutet på nytt för att skicka vidare ett överklagande.
+
+**Kom in i tid** (eller kom in för sent på grund av fel besvärshänvisning):
+4. Skriv skolans yttrande: vad beslutet gick ut på, skolans uppfattning och skälen. Diariet har skrivit ett förslag till första rutan. Yttrandet blir en allmän handling, så skriv inte de uppgifter som är sekretessbelagda. Mallen heter `yttrande_overklagande`.
+5. Klicka **Skapa paketet**. Du får en PDF med följebrev till kammarrätten, överklagandet, yttrandet, beslutet och de maskade handlingarna. Original med sekretess följer aldrig med. Sidan visar vad som följer med och vad som inte gör det.
+6. Skicka paketet **skyndsamt** till kammarrätten (46 § förvaltningslagen). Diariet skickar ingenting själv. Överklagandet står som **Överlämnad till kammarrätten**.
+
+**Kom in för sent** och besvärshänvisningen var rätt:
+4. Klicka **Avvisa överklagandet** och bekräfta med din inloggningskod. Beslutet skrivs från mallen `beslut_avvisning_overklagande` och sparas i ärendet. Det hänvisar till 45 § förvaltningslagen och 6 kap. 11 § OSL. Skicka det till den som överklagade. En avvisning kan själv överklagas, och mallen har en besvärshänvisning [kontrollera med jurist].
+
+**När kammarrätten har dömt** registrerar registratorn domen: filen, hur kammarrätten dömde (Avslogs, Bifölls helt, Bifölls delvis eller Återförvisades) och dagen. Har domstolen ändrat beslutet, visar den ursprungliga begäran **Kammarrätten har ändrat beslutet: lämna ut enligt domen**. Registratorerna får en notis, och en rad står på Idag tills skolan har gjort det domen kräver.
+
+Skolan kan i vissa fall ändra sitt beslut själv när det har överklagats. Det finns inget steg för det i Diariet [kontrollera med jurist].
+
 ## Gallringsbeslut
 AI-stödet föreslår gallring. Du beslutar.
 - **2027–2028:** handlingar ska bevaras i minst sju år, eller får gallras tidigare om det gäller för motsvarande kommunal verksamhet (29 kap. 16 f § skollagen).

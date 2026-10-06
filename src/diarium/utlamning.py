@@ -14,6 +14,7 @@ import secrets
 import zipfile
 from datetime import timedelta
 
+from . import leverans
 from .db import logg
 from .service import (ONSKAD_FORMER, arende_avsluta, avgift_rad, fts_uppdatera, get_avgift, pdf_fran_markdown,
                       rakna_sidor, stockholm_now, _epost_adress)
@@ -88,17 +89,21 @@ def senaste_beslut(conn, begaran_id):
 
 
 def med_lank(b, beslut):
-    """Skickas svaret med länk? Ja, utom när personen läser handlingarna på plats. Ett avslag skickas alltid."""
+    """Skickas svaret med länk? Ja, utom när personen läser eller hämtar handlingarna eller får dem med rekommenderat
+    brev. Ett avslag skickas alltid med länk, utom med rekommenderat brev."""
+    form = b.get("onskad_form") or "PA_STALLET"
+    if form == "REKOMMENDERAT":
+        return False
     if beslut and beslut["typ"] == "AVSLAG":
         return True
-    return (b.get("onskad_form") or "PA_STALLET") != "PA_STALLET"
+    return form not in ("PA_STALLET", "HAMTAS")
 
 
 def svar_utkast(conn, b, beslut, valda):
     """Titel och text till svaret. Länken står som LANK_HAR tills svaret skickas."""
     from .ui import svarsmall
     avg = b.get("avgift_kr")
-    if avg is None and beslut and b.get("onskad_form") in ("EPOST", "PAPPER"):
+    if avg is None and beslut and b.get("onskad_form") in ("EPOST", "PAPPER", "REKOMMENDERAT", "HAMTAS"):
         # Avgiften kan ha fastställts efter beslutet: räkna med dagens inställningar.
         from .store import get_store
         fil_ids = json.loads(beslut["omfattning"] or "{}").get("fil_ids", [])
@@ -106,14 +111,20 @@ def svar_utkast(conn, b, beslut, valda):
     giltig = (stockholm_now() + timedelta(days=GILTIG_DAGAR)).strftime("%Y-%m-%d")
     extra = {
         "{{handlingar}}": ", ".join(v.get("beskrivning") or f"handling {v['id']}" for v in valda) or "–",
-        "{{maskningsinfo}}": ("Vissa uppgifter är maskade. Beslutet med skälen och hur du överklagar finns bland filerna."
+        "{{maskningsinfo}}": ("Vissa uppgifter är maskade. Beslutet med skälen och hur du överklagar finns "
+                              + ("bland filerna." if med_lank(b, beslut) else "bland handlingarna.")
                               if beslut and beslut["typ"] == "DELVIS_AVSLAG" else ""),
         "{{avgift}}": avgift_rad(conn, avg, b.get("arende_nr")),
         "{{lank}}": LANK_HAR,
         "{{antal_ganger}}": ANTAL_TEXT[3],
         "{{giltig_till}}": giltig,
     }
-    if beslut and beslut["typ"] == "AVSLAG":
+    steg = leverans.leveranssteg(b.get("onskad_form"), leverans.beslut_ar_kanslig(conn, b["id"], beslut))
+    if b.get("onskad_form") == "REKOMMENDERAT":
+        mall, titel = "svar_rekommenderat", "Beslutet och handlingarna skickas med rekommenderat brev"
+    elif steg == "LEGITIMATION":
+        mall, titel = "svar_hamtas", "Du kan hämta det du begärde hos oss"
+    elif beslut and beslut["typ"] == "AVSLAG":
         mall, titel = "svar_beslut_lank", "Beslut om din begäran"
     elif med_lank(b, beslut):
         mall, titel = "svar_lank", "Här är handlingarna du begärde"
@@ -258,6 +269,14 @@ def skicka(conn, store, begaran_id, user, text, bas, max_antal=3, hall_oppet=Fal
         raise ValueError("Begäran kan skickas först när beslutet är fattat.")
     beslut = senaste_beslut(conn, begaran_id)
     b = dict(b)
+    leverans.kontrollera_fullmakt(conn, begaran_id)
+    kanslig = leverans.beslut_ar_kanslig(conn, begaran_id, beslut)
+    leverans.kontrollera_form(b.get("onskad_form"), kanslig)  # sekretess: inte e-post eller länk
+    # Rekommenderat brev och legitimationskontroll: svaret sparas nu, och begäran blir klar först när leveransen
+    # är registrerad (leverans.rekommenderat_skickat, leverans.legitimation_kontrollerad).
+    forbered = leverans.leveranssteg(b.get("onskad_form"), kanslig) is not None
+    if forbered and b.get("svar_handling_id"):
+        raise ValueError("Svaret är redan sparat. Registrera leveransen under Nästa steg.")
     nu = stockholm_now()
     user_id = str(user["id"])
     url = None
@@ -281,7 +300,7 @@ def skicka(conn, store, begaran_id, user, text, bas, max_antal=3, hall_oppet=Fal
                         VALUES ('UPPRATTAD', 'ALLMAN', ?, ?, ?, '9.9', ?, ?, ?, ?, ?)""",
                      (nu.isoformat(), beskrivning, b["arende_id"], nu.replace(year=nu.year + 7).strftime("%Y-%m-%d"),
                       b.get("sokande_kontakt") or b.get("sokande") or None,
-                      "MEJL" if b.get("onskad_form") == "EPOST" else ("BREV" if b.get("onskad_form") == "PAPPER" else "EGEN"),
+                      "MEJL" if b.get("onskad_form") == "EPOST" else ("BREV" if b.get("onskad_form") in ("PAPPER", "REKOMMENDERAT") else "EGEN"),
                       user_id, nu.isoformat()))
         hid = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
         conn.execute("""INSERT INTO fil (handling_id, sha256, mime, storlek, ursprungsnamn, roll, extraherad_text, skapad_at)
@@ -290,10 +309,15 @@ def skicka(conn, store, begaran_id, user, text, bas, max_antal=3, hall_oppet=Fal
         fts_uppdatera(conn, hid, beskrivning)
         logg(conn, "ANVANDARE", "CREATE", "handling", hid, aktor_id=user_id,
              efter=json.dumps({"svar_pa_begaran": begaran_id, "med_lank": bool(url)}))
-        conn.execute("UPDATE begaran SET status = 'EXPEDIERAD', expedierad_at = ?, svar_handling_id = ? WHERE id = ?",
-                     (nu.isoformat(), hid, begaran_id))
-        logg(conn, "ANVANDARE", "UPDATE", "begaran", begaran_id, aktor_id=user_id,
-             efter=json.dumps({"status": "EXPEDIERAD", "svar_handling_id": hid}))
+        if forbered:
+            conn.execute("UPDATE begaran SET svar_handling_id = ? WHERE id = ?", (hid, begaran_id))
+            logg(conn, "ANVANDARE", "UPDATE", "begaran", begaran_id, aktor_id=user_id,
+                 efter=json.dumps({"svar_handling_id": hid, "status": "BESLUTAD"}))
+        else:
+            conn.execute("UPDATE begaran SET status = 'EXPEDIERAD', expedierad_at = ?, svar_handling_id = ? WHERE id = ?",
+                         (nu.isoformat(), hid, begaran_id))
+            logg(conn, "ANVANDARE", "UPDATE", "begaran", begaran_id, aktor_id=user_id,
+                 efter=json.dumps({"status": "EXPEDIERAD", "svar_handling_id": hid}))
         epost_skickad = False
         if ska_mejla:
             epost(till, amne, text)  # fel här: inget sparas, registratorn ser felet och kan försöka igen
@@ -304,12 +328,13 @@ def skicka(conn, store, begaran_id, user, text, bas, max_antal=3, hall_oppet=Fal
         conn.rollback()
         raise
     avslutat = False
-    if not hall_oppet and b["arende_id"] and b["arende_status"] != "AVSLUTAD" and not conn.execute(
+    if not forbered and not hall_oppet and b["arende_id"] and b["arende_status"] != "AVSLUTAD" and not conn.execute(
             "SELECT 1 FROM begaran WHERE arende_id = ? AND status != 'EXPEDIERAD'", (b["arende_id"],)).fetchone():
         arende_avsluta(conn, b["arende_id"], "Svaret skickades. Ärendet avslutades automatiskt.",
                        aktor=("ANVANDARE", user_id))
         avslutat = True
-    return {"lank": url, "epost_skickad": epost_skickad, "handling_id": hid, "arende_avslutat": avslutat}
+    return {"lank": url, "epost_skickad": epost_skickad, "handling_id": hid, "arende_avslutat": avslutat,
+            "forberett": forbered}
 
 
 def svar_att_skicka_sjalv(conn, begaran_id):
@@ -327,4 +352,4 @@ def svar_att_skicka_sjalv(conn, begaran_id):
     if DOLD_LANK in text and not lank:
         return None
     return {"text": text, "token": lank["token"] if lank else None, "till": _epost_adress(b["sokande_kontakt"] or ""),
-            "papper": b["onskad_form"] == "PAPPER"}
+            "papper": b["onskad_form"] in ("PAPPER", "REKOMMENDERAT")}

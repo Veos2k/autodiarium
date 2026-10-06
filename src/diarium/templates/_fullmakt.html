@@ -1,0 +1,27 @@
+{# Ombud och fullmakt. Kontrollen av fullmakten visas både under Uppgifter om den som begär, i Nästa steg och i Beslut. #}
+{% macro kontrollruta(b, ombud, p="f") -%}
+{% if ombud.handling_id %}
+<form hx-post="/api/begaran/{{ b.id }}/fullmakt-kontroll" hx-disabled-elt="button" class="fullmakt-kontroll">
+    <label><input type="checkbox" name="kontrollerad" value="1" required id="{{ p }}-kontrollerad"> Fullmakten är kontrollerad: den är underskriven, gäller den här begäran och har inte gått ut</label>
+    <button type="submit">Spara kontrollen</button>
+</form>
+{% else %}
+<p>Ladda först upp fullmakten under <a href="/begaran/{{ b.id }}#fullmakt">Begäran via ombud</a>. Då kan du kontrollera den.</p>
+{% endif %}
+{%- endmacro %}
+
+{# Varningen som står tills fullmakten är kontrollerad: i Nästa steg och i Beslut. #}
+{% macro varning(b, ombud, p="f") -%}
+<div class="notis varning fullmakt-varning" role="alert">
+    <p><strong>Begäran kommer via ombud ({{ ombud.namn }}). Fullmakten är inte kontrollerad.</strong>
+    Du kan inte fatta beslut eller lämna ut något förrän den är kontrollerad.</p>
+    {{ kontrollruta(b, ombud, p) }}
+</div>
+{%- endmacro %}
+
+{# Vad beslutsfattaren behöver veta om ombudet när sekretessen prövas. #}
+{% macro ombudsrad(ombud) -%}
+<p class="ombudsrad"><strong>Begäran via ombud:</strong> {{ ombud.namn }} företräder {{ ombud.foretrader }}.
+{% if ombud.kontrollerad %}Fullmakten är kontrollerad av {{ ombud.kontrollerad_av or "–" }} {{ ombud.kontrollerad_at | datum }}.{% else %}<strong>Fullmakten är inte kontrollerad.</strong>{% endif %}
+<br><small>Det kan ha betydelse när du prövar sekretessen, till exempel när ombudet företräder en vårdnadshavare (12 kap. 3 § OSL).</small></p>
+{%- endmacro %}

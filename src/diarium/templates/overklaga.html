@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Registrera överklagande - Diarium{% endblock %}
+{% block heading %}Registrera överklagande{% endblock %}
+{% block content %}
+<p><a href="/begaran/{{ b.id }}">← Till begäran {{ b.arende_nr }}</a></p>
+{% if not beslut %}
+<p class="notis varning" role="status">{{ orsak }}</p>
+<p><a href="/begaran/{{ b.id }}#overklagande">Till överklagandet</a></p>
+{% else %}
+<p>Sökanden har överklagat beslutet i ärende {{ b.arende_nr }} ({{ beslut.typ_text | lower }}, {{ beslut.beslutat_at | dag }}). Registrera överklagandet här. Det blir ett nytt ärende som hör ihop med det här, och diariet kontrollerar om det kom in i tid.</p>
+<form class="kort" hx-post="/api/begaran/{{ b.id }}/overklagande" hx-encoding="multipart/form-data" hx-disabled-elt="button" data-kraver-inmatning>
+    <div class="form-row">
+        <label for="ov-fil">Överklagandet (PDF, JPG, PNG eller e-post)</label>
+        <input type="file" id="ov-fil" name="fil" accept=".pdf,.jpg,.jpeg,.png,.eml" required>
+        <small>Skanna ett brev, eller spara e-postmeddelandet som en fil (.eml). Filen sparas oförändrad i det nya ärendet.</small>
+    </div>
+    <div class="tvakol">
+        <div class="form-row">
+            <label for="ov-kom-in">Dag då överklagandet kom in</label>
+            <input type="date" id="ov-kom-in" name="kom_in" value="{{ idag }}" max="{{ idag }}" required>
+        </div>
+        <div class="form-row">
+            <label for="ov-kanal">Hur kom det in?</label>
+            <select id="ov-kanal" name="kanal">
+                {% for k, t in kanaler.items() %}<option value="{{ k }}"{% if k == "BREV" %} selected{% endif %}>{{ t }}</option>{% endfor %}
+            </select>
+            <small>Ett e-postmeddelande (.eml) sparas som e-post.</small>
+        </div>
+    </div>
+    <div class="form-row">
+        <label for="ov-fick-del">Dag då sökanden fick del av beslutet</label>
+        <input type="date" id="ov-fick-del" name="fick_del" value="{{ fick_del }}" max="{{ idag }}" required>
+        <small>Tiden för att överklaga räknas från den dagen: tre veckor. {% if fick_del %}Dagen är förifylld från när begäran expedierades. Ändra den om sökanden fick beslutet en annan dag.{% else %}Det finns ingen expedieringsdag i begäran. Skriv dagen själv.{% endif %}</small>
+    </div>
+    <div class="knapprad"><button type="submit">Registrera överklagandet</button> <a class="knapp sekundar" href="/begaran/{{ b.id }}">Avbryt</a></div>
+</form>
+{% endif %}
+{% endblock %}

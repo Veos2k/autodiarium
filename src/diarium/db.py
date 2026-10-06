@@ -221,6 +221,50 @@ CREATE TABLE IF NOT EXISTS delegation (
     ersatt_i_arende TEXT  -- ärendenumret för beslutet som gjorde ett utkast inaktuellt (utkastet togs bort av diariet)
 );
 
+-- Korshänvisning mellan ärenden (overklagande.py). typ OVERKLAGANDE_AV: från_id är överklagandets ärende och till_id
+-- ärendet med beslutet. typ RELATERAT: gäller åt båda hållen.
+CREATE TABLE IF NOT EXISTS arende_lank (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    from_id INTEGER NOT NULL REFERENCES arende(id),
+    till_id INTEGER NOT NULL REFERENCES arende(id),
+    typ TEXT NOT NULL,
+    skapad_at TEXT NOT NULL,
+    skapad_av TEXT,
+    UNIQUE(from_id, till_id, typ)
+);
+CREATE INDEX IF NOT EXISTS idx_arende_lank_till ON arende_lank(till_id);
+
+-- Överklagande av ett beslut om avslag eller maskning (overklagande.py). status: OVERKLAGAD (rättidsprövas, yttrande
+-- och paket), OVERLAMNAD (till kammarrätten), AVVISAD eller AVGJORD (kammarrätten har dömt). Datum är ÅÅÅÅ-MM-DD.
+CREATE TABLE IF NOT EXISTS overklagande (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    begaran_id INTEGER NOT NULL REFERENCES begaran(id),
+    beslut_id INTEGER NOT NULL REFERENCES beslut(id),
+    arende_id INTEGER NOT NULL REFERENCES arende(id),
+    handling_id INTEGER REFERENCES handling(id),
+    inkom_at TEXT NOT NULL,
+    fick_del_at TEXT NOT NULL,
+    hanvisning_fel INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'OVERKLAGAD',
+    yttrande_beslutet TEXT,
+    yttrande_asikt TEXT,
+    yttrande_skal TEXT,
+    yttrande_handling_id INTEGER REFERENCES handling(id),
+    paket_handling_id INTEGER REFERENCES handling(id),
+    kammarratt TEXT,
+    overlamnad_at TEXT,
+    avvisning_handling_id INTEGER REFERENCES handling(id),
+    avvisad_at TEXT,
+    dom_handling_id INTEGER REFERENCES handling(id),
+    dom_utfall TEXT,
+    dom_at TEXT,
+    dom_atgardad_at TEXT,
+    skapad_at TEXT NOT NULL,
+    skapad_av TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_overklagande_begaran ON overklagande(begaran_id);
+CREATE INDEX IF NOT EXISTS idx_overklagande_arende ON overklagande(arende_id);
+
 -- Rättelse tabell
 CREATE TABLE IF NOT EXISTS rattelse (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -381,7 +425,14 @@ def _nya_kolumner(conn):
                     "tilldelad_id INTEGER REFERENCES anvandare(id)",
                     "svar_handling_id INTEGER", "svar_epost_at TEXT",
                     "sokning_intygad_av INTEGER REFERENCES anvandare(id)",
-                    "sokning_intygad_at TEXT", "sokning_platser TEXT"):
+                    "sokning_intygad_at TEXT", "sokning_platser TEXT",
+                    # ombud och fullmakt (2026-10-06): ombudet är frivilligt, inget personnummer sparas
+                    "ombud_namn TEXT", "ombud_foretrader TEXT", "fullmakt_handling_id INTEGER",
+                    "fullmakt_kontrollerad_av INTEGER", "fullmakt_kontrollerad_at TEXT",
+                    # säker leverans: adress, rekommenderat brev, mottagningsbevis och legitimation (2026-10-06)
+                    "adress_kontrollerad_at TEXT", "leverans_skickad_at TEXT", "mottagningsbevis_at TEXT",
+                    "mottagningsbevis_handling_id INTEGER", "legitimation_kontrollerad_av INTEGER",
+                    "legitimation_kontrollerad_at TEXT"):
             if col.split()[0] not in beg_cols:
                 conn.execute(f"ALTER TABLE begaran ADD COLUMN {col}")
     # nya kolumner för användare

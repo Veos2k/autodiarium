@@ -551,7 +551,7 @@ def test_effektivt_lage_default_stor(db):
 
 
 def test_begaran_tidsmal_mindre(db):
-    """MINDRE: begäran har +1 dag tidsmål."""
+    """2028: skolans mål gäller (standard samma arbetsdag), inte längre nästa dag."""
     from diarium.service import begaran_skapa, effektivt_lage
 
     # Sätt tid till 2028 (MINDRE)
@@ -565,7 +565,7 @@ def test_begaran_tidsmal_mindre(db):
         bid, aid = begaran_skapa(db, text="Test", kanal="MEJL", typ="TF")
         row = db.execute("SELECT tidsmal_at FROM begaran WHERE id = ?", (bid,)).fetchone()
         tidsmal = datetime.fromisoformat(row["tidsmal_at"])
-        assert tidsmal.day == 16  # +1 dag
+        assert tidsmal.day == 15  # samma arbetsdag (torsdag)
     finally:
         svc.stockholm_now = orig_now
 

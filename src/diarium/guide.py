@@ -15,6 +15,7 @@ KLART = {
     "beslut": "Beslutet är fattat och sparat. Nästa steg: skicka svaret till personen.",
     "expedierad": "Begäran är expedierad och klar. Här är nästa sak att göra.",
     "sparat": "Svaret är sparat i ärendet, och begäran är klar. Skicka nu svaret till personen. Texten och länken står nedan.",
+    "forberett": "Svaret är sparat i ärendet. Skicka det till personen. Begäran blir klar när du har registrerat leveransen.",
     "ny-lank": "Den nya länken är klar. Den gamla fungerar inte längre. Skicka den nya länken till personen.",
     "stangd": "Länken är stängd. Ingen kan hämta handlingarna med den.",
     "skickat": "Svaret är skickat med e-post, och begäran är klar. Här är nästa sak att göra.",
@@ -71,10 +72,8 @@ def nasta(conn, user, klart, utom=None):
 def _tid(b, now):
     """Försenad, Snart eller I tid, för en begäran."""
     try:
-        tm, mt = datetime.fromisoformat(b["tidsmal_at"]), datetime.fromisoformat(b["mottagen_at"])
-        if tm.tzinfo is None:
-            tm, mt = tm.replace(tzinfo=ZoneInfo("Europe/Stockholm")), mt.replace(tzinfo=ZoneInfo("Europe/Stockholm"))
-        andel = (now - mt).total_seconds() / max((tm - mt).total_seconds(), 1)
+        from .service import tidsandel  # räknar i arbetsdagar: helger och helgdagar räknas inte
+        andel = tidsandel(datetime.fromisoformat(b["mottagen_at"]), datetime.fromisoformat(b["tidsmal_at"]), now)
     except (TypeError, ValueError):
         return "", 1
     return ("Försenad", 0) if andel >= 1 else (("Snart", 1) if andel >= .5 else ("I tid", 2))
@@ -134,6 +133,8 @@ def att_gora(conn, user, now=None):
         n = conn.execute("SELECT COUNT(*) FROM tagg WHERE godkand = 0").fetchone()[0]
         if n:
             ut.append(("in", f"Godkänn eller avslå {n} {'ny tagg' if n == 1 else 'nya taggar'}", "/#taggar", "", 4, "taggar"))
+    from .overklagande import att_gora_punkter  # överklaganden som väntar på skolan
+    ut += att_gora_punkter(conn, user)
     # Arbetets ordning: Ta emot, Samla, Pröva, Skicka. Inom varje fas kommer det försenade först.
     ordning = list(FASER)
     ut.sort(key=lambda x: (ordning.index(x[0]), x[4]))
@@ -265,6 +266,8 @@ def instruktion(conn, user, sida):
         return None
     ut = dict(bas or {"fas": None, "fas_namn": "", "text": ""})
     ut["steg"] = steg
+    # Rutinen för begäran: länk på sidorna där en begäran tas emot, samlas och prövas.
+    ut["rutin"] = bool(re.fullmatch(r"/(begaran(/\d+)?|beslut)", vag))
     return ut
 
 
@@ -356,7 +359,21 @@ KLART_API = [
     ("POST", r"/api/begaran/\d+/skicka", "Klart. Svaret är sparat och klart att skicka."),
     ("POST", r"/api/begaran/\d+/ny-lank", "Klart. En ny länk är skapad. Den gamla fungerar inte längre."),
     ("POST", r"/api/begaran/\d+/aterkalla", "Klart. Länken är stängd."),
+    ("POST", r"/api/begaran/\d+/ombud", "Klart. Ombudet är sparat. Ladda upp fullmakten och kontrollera den."),
+    ("POST", r"/api/begaran/\d+/fullmakt", "Klart. Fullmakten ligger som handling i ärendet. Kontrollera den nu."),
+    ("POST", r"/api/begaran/\d+/fullmakt-kontroll", "Klart. Fullmakten är kontrollerad. Kontrollen är loggad."),
+    ("POST", r"/api/begaran/\d+/leverans", "Klart. Leveransen är registrerad, och begäran är klar."),
+    ("POST", r"/api/begaran/\d+/mottagningsbevis", "Klart. Mottagningsbeviset är registrerat."),
     ("POST", r"/api/arenden/\d+/uppgifter", "Klart. Ärendets uppgifter är sparade."),
+    ("POST", r"/api/begaran/\d+/overklagande", "Klart. Överklagandet är registrerat i ett nytt ärende."),
+    ("POST", r"/api/overklaganden/\d+/rattidsprovning", "Klart. Rättidsprövningen är uppdaterad."),
+    ("POST", r"/api/overklaganden/\d+/yttrande", "Klart. Utkastet till yttrande är sparat."),
+    ("POST", r"/api/overklaganden/\d+/paket", "Klart. Paketet till kammarrätten är klart. Skicka det skyndsamt."),
+    ("POST", r"/api/overklaganden/\d+/avvisa", "Klart. Överklagandet är avvisat."),
+    ("POST", r"/api/overklaganden/\d+/dom", "Klart. Domen är registrerad."),
+    ("POST", r"/api/overklaganden/\d+/dom-atgardad", "Klart. Det är markerat att domen är följd."),
+    ("POST", r"/api/arenden/\d+/lank", "Klart. Ärendena hör nu ihop."),
+    ("POST", r"/api/arenden/\d+/lank/\d+/ta-bort", "Klart. Kopplingen är borttagen."),
     ("POST", r"/api/arenden/\d+/ta-bort-handling", "Klart. Handlingen är borttagen ur ärendet. Den finns kvar i diariet."),
     ("POST", r"/api/lagwiki/kontrollera", "Diariet hämtar lagtexten nu och jämför den med wikin. Det tar någon minut."),
     ("POST", r"/api/lagwiki/intervall", "Klart. Inställningen är sparad."),

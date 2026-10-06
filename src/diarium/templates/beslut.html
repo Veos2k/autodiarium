@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_lagrumsguide.html" import lagrumsguide, lagrum_alternativ, lagrum_forklaring %}
 {% from "_ikoner.html" import tabort_knapp %}
+{% from "_fullmakt.html" import varning as fullmakt_varning, ombudsrad %}
 {% block title %}Beslut - Diarium{% endblock %}
 {% block heading %}Beslut{% endblock %}
 {% block content %}
@@ -12,12 +13,23 @@
 <details class="begaran" id="b{{ b.id }}">
     <summary>
         <h2><a href="/begaran/{{ b.id }}">{{ b.arende_nr or ("Begäran " ~ b.id) }}</a> – {{ koder.get(b.typ, b.typ) }}</h2>
-        <span class="begaran-meta">Mottagen {{ b.mottagen_at | datum }} · Tidsmål {{ b.tidsmal_at | datum }}
+        <span class="begaran-meta">Mottagen {{ b.mottagen_at | datum }} · Tidsmål {{ b.tidsmal_at | dag }}
         · Ansvarig: {% if b.tilldelad_id == user.id %}<strong>du</strong>{% else %}{{ b.tilldelad_namn or "ingen än" }}{% endif %}
         · {{ b.handlingar | length }} {{ "handling" if b.handlingar | length == 1 else "handlingar" }}
         {% if b.rutor %}· {{ b.rutor | length }} {{ "maskeringsruta" if b.rutor | length == 1 else "maskeringsrutor" }}{% endif %}</span>
     </summary>
     <p class="begaran-lank"><a href="/begaran/{{ b.id }}">Se hela begäran, bakgrunden och sökningarna</a></p>
+    {% if b.anonym_prov %}
+    <div class="notis varning anonym-prov" role="note">
+        <p>Sökanden är anonym. Pröva sekretessen som om uppgifterna lämnas till vem som helst. Om prövningen kräver det kan du fråga om sökanden frivilligt vill berätta vem hen är (mallen Fråga frivilligt inför prövning).</p>
+        <details class="svarsmall">
+            <summary>Visa mallen Fråga frivilligt inför prövning</summary>
+            <p><small>Kopiera texten till ditt svar. Fyll i det som står inom [hakparentes]. Det är frivilligt för sökanden att svara.</small></p>
+            <textarea id="fraga-prov-{{ b.id }}" readonly rows="12" aria-label="Mall: Fråga frivilligt inför prövning">{{ b.fraga_mall }}</textarea>
+            <p><button type="button" class="sekundar" data-kopiera="fraga-prov-{{ b.id }}" data-kopierat="Texten är kopierad. Klistra in den i ditt svar.">Kopiera</button></p>
+        </details>
+    </div>
+    {% endif %}
     {% if b.kommentarer %}
     <div class="kort kommentarer-kort">
         <p><strong>Senaste kommentarer</strong> (<a href="/begaran/{{ b.id }}#kommentarer">skriv en kommentar</a>)</p>
@@ -38,6 +50,7 @@
         <blockquote>{{ b.begaran_text }}</blockquote>
         {% endif %}
         {% if b.sokande or b.sokande_kontakt or b.onskad_form %}<p><small>Uppgifter som personen har lämnat: {{ [b.sokande, b.sokande_kontakt, ONSKAD_FORMER.get(b.onskad_form, b.onskad_form)] | select | join(", ") }}</small></p>{% endif %}
+        {% if b.ombud %}{{ ombudsrad(b.ombud) }}{% endif %}
         <p><small>Sökord som har använts: {% set alla_sokord = (b.sokord or []) + (b.ai_sokord | fran_json) %}{{ alla_sokord | unique | join(", ") if alla_sokord else "–" }}.
            {% if b.kontroll_notering %}Har också letat här: {{ b.kontroll_notering }}{% endif %}</small></p>
     </details>
@@ -114,6 +127,8 @@
 
     {% set bara_utlamnande = not user.kan_besluta %}
     {% if not b.handlingar %}
+    {% elif b.ombud and not b.ombud.kontrollerad %}
+    {{ fullmakt_varning(b, b.ombud, "b" ~ b.id) }}
     {% elif bara_utlamnande and (b.forslag != "UTLAMNANDE" or b.rutor) %}
     <div class="kort behover-ratt" role="status">
         <p><strong>Du får inte besluta om maskning och avslag.</strong>
@@ -179,9 +194,26 @@
             {% else %}<input type="hidden" name="lagrum_varje_ruta" value="1">{% endif %}
             <label><input type="checkbox" name="resten_lamnas_ut" value="1" required> {% if b.rutor %}Allt som inte maskas kan lämnas ut.{% else %}Jag har läst handlingarna och prövat om något omfattas av sekretess.{% endif %}</label>
         </fieldset>
+        {% if b.kanslig_mojlig %}
+        <fieldset class="utlamning">
+            <legend>Hur lämnas det ut?</legend>
+            <p><small>Lämnar du ut uppgifter som omfattas av sekretess, till exempel till en vårdnadshavare (12 kap. 3 § OSL), skickas de inte med e-post eller länk. Välj då rekommenderat brev med mottagningsbevis, hämtas personligen mot legitimation eller läsa på plats.</small></p>
+            <div class="form-row"><label for="utlamning-sekretess{{ b.id }}">Lämnar du ut uppgifter som omfattas av sekretess?</label>
+                <select id="utlamning-sekretess{{ b.id }}" name="sekretess_utlamnas">
+                    <option value="" selected>Nej, bara det som är offentligt eller maskat</option>
+                    <option value="1">Ja, till exempel till en vårdnadshavare</option>
+                </select></div>
+            <div class="form-row"><label for="utlamning-form{{ b.id }}">Hur får personen handlingarna?</label>
+                <select id="utlamning-form{{ b.id }}" name="onskad_form">
+                    <option value=""{% if not b.onskad_form %} selected{% endif %}>Som begäran säger</option>
+                    {% for kod, text in ONSKAD_FORMER.items() %}<option value="{{ kod }}"{% if b.onskad_form == kod %} selected{% endif %}>{{ text }}</option>{% endfor %}
+                </select></div>
+        </fieldset>
+        {% endif %}
         <div class="form-row">
-            <label for="motivering{{ b.id }}">Motivering (visas i beslutet)</label>
-            <textarea id="motivering{{ b.id }}" name="motivering"></textarea>
+            <label for="motivering{{ b.id }}">Skolans överväganden (visas i beslutet vid avslag och maskning)</label>
+            <textarea id="motivering{{ b.id }}" name="motivering" aria-describedby="motivering-hjalp{{ b.id }}"></textarea>
+            <small id="motivering-hjalp{{ b.id }}">Skriv varför uppgifterna inte lämnas ut: vilken skada som kan uppstå om de röjs, och varför maskning eller delvis utlämnande inte räcker. Lagrummen står under Skäl i beslutet.</small>
         </div>
         {% if not bara_utlamnande %}
         <div class="form-row">
@@ -218,7 +250,10 @@
             <td>{% if s.begaran_status == "EXPEDIERAD" %}Klar, expedierad {{ (s.expedierad_at | datum).split(" ")[0] }}
                 {% elif s.begaran_status == "BESLUTAD" and skickar %}<a class="knapp sekundar" href="/begaran/{{ s.begaran_id }}#beslut">Skicka och expediera</a>
                 {% elif s.begaran_status == "BESLUTAD" %}Registratorn skickar handlingarna
-                {% else %}–{% endif %}</td>
+                {% else %}–{% endif %}
+                {% set ok = overk_beslut.get(s.id) if overk_beslut else none %}
+                {% if ok and ok.overklagande %}<br><span class="badge {{ ok.overklagande.status_klass }}">{{ ok.overklagande.status_text }}</span> <a href="/arenden/{{ ok.overklagande.arende_id }}#overklagande">Se överklagandet</a>{% endif %}
+                {% if ok and ok.kan and user.roll == "ADMIN" %}<br><a class="knapp sekundar" href="/begaran/{{ ok.begaran_id }}/overklaga">Registrera överklagande</a>{% endif %}</td>
         </tr>
         {% endfor %}
         </tbody>

@@ -1,0 +1,27 @@
+{# Överklagande av beslutet i den här begäran: status, länk till överklagandets ärende och knappen Registrera överklagande (overklagande.py). #}
+{% if overk and (overk.lista or overk.finns_beslut) %}
+<section class="kort" id="overklagande">
+<h2>Överklagande</h2>
+{% for o in overk.lista %}
+<p><span class="badge {{ o.status_klass }}">{{ o.status_text }}</span>
+    Beslutet överklagades: <a href="/arenden/{{ o.arende_id }}#overklagande">ärende {{ o.arende_nr }}</a>.
+    {% if o.status == "OVERKLAGAD" %}Överklagandet {{ "kom in i tid" if o.rp.i_tid else "kom in för sent" }}. Skolan prövar det.
+    {% elif o.status == "OVERLAMNAD" %}Skickat till {{ o.kammarratt }} {{ o.overlamnad_at | dag }}. Skolan väntar på domen.
+    {% elif o.status == "AVVISAD" %}Avvisades {{ o.avvisad_at | dag }} eftersom det kom in för sent.
+    {% else %}Kammarrätten dömde {{ o.dom_at | dag }}: {{ o.utfall_text | lower }}.{% endif %}</p>
+{% endfor %}
+{% if overk.dom_notis and overk.kan_atgarda %}
+<form hx-post="/api/overklaganden/{{ overk.dom_notis.id }}/dom-atgardad" hx-disabled-elt="button" hx-confirm="Har skolan gjort det domen kräver?">
+    <button type="submit" class="sekundar">Skolan har gjort det domen kräver</button>
+</form>
+{% endif %}
+{% if overk.kan_registrera %}
+<p><a class="knapp{{ ' sekundar' if overk.lista }}" href="/begaran/{{ b.id }}/overklaga">Registrera överklagande</a></p>
+<p><small>Har sökanden överklagat beslutet? Ladda upp överklagandet och skriv när det kom in.</small></p>
+{% elif overk.lista and overk.orsak and user.roll == "ADMIN" %}
+<p><small>{{ overk.orsak }}</small></p>
+{% elif not overk.lista %}
+<p><small>Om sökanden överklagar beslutet registrerar registratorn överklagandet här.</small></p>
+{% endif %}
+</section>
+{% endif %}

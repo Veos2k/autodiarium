@@ -42,9 +42,14 @@ När ett beslut av en huvudman enligt 2 kap. 3 a § överklagas, gäller 43–47
 - **45 § FL:** vi prövar om överklagandet kom in i tid. Kom det in för sent, avvisar vi det. Vi avvisar inte om förseningen beror på att vår besvärshänvisning var fel.
 - **46 § FL:** om vi inte avvisar, skickar vi skyndsamt överklagandet och handlingarna i ärendet till kammarrätten.
 
+**I systemet (45 §):** registratorn registrerar överklagandet. Det blir ett nytt ärende som hör ihop med ärendet med beslutet. Diariet räknar sista dag: tre veckor efter dagen då sökanden fick del av beslutet, och nästa arbetsdag om dagen är en helg eller helgdag. Kom överklagandet in för sent och var besvärshänvisningen rätt, avvisar den som får besluta det med ett beslut från mallen `beslut_avvisning_overklagande`. Var besvärshänvisningen fel eller saknades kryssar hen i det, och då erbjuder Diariet ingen avvisning. Ett beslut om avvisning kan själv överklagas [kontrollera med jurist].
+
+**I systemet (46 §):** kom överklagandet in i tid, skriver den som får besluta skolans yttrande (mallen `yttrande_overklagande`) och gör ett paket: följebrev, överklagandet, yttrandet, beslutet och de maskade handlingarna. Original med sekretess följer aldrig med. Paketet sparas i överklagandets ärende, och ärendet visar Överlämnad till kammarrätten. Skolan skickar paketet skyndsamt. Diariet skickar inget själv. När kammarrätten har dömt registreras domen i samma ärende.
+
 ## Hur systemet hjälper till
 - Varje beslut om avslag eller delvis avslag får en besvärshänvisning från mallen `besvarshanvisning`, med huvudmannens namn och adress från inställningarna.
 - Beslutet sparas som allmän handling i ärendet.
+- Ett överklagande registreras som ett nytt ärende med korshänvisning till ärendet med beslutet. Ärendena visar varandra under Hör ihop med.
 
 ## Vanliga frågor
 **Sökanden anonym – hur får hen beslutet?**

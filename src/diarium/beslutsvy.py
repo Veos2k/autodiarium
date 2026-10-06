@@ -98,7 +98,7 @@ def beslut_data(conn, store, user=None):
         b["kommentarer"] = kommentarer[::-1]
         handlingar, nummer = [], 0
         for h in conn.execute(
-                "SELECT h.id, h.beskrivning, bh.status, bh.lagrum, bh.motivering "
+                "SELECT h.id, h.beskrivning, bh.status, bh.lagrum, bh.motivering, h.sekretess_lagrum "
                 "FROM begaran_handling bh JOIN handling h ON h.id = bh.handling_id "
                 "WHERE bh.begaran_id = ? ORDER BY h.id", (b["id"],)):
             h = dict(h)
@@ -125,6 +125,11 @@ def beslut_data(conn, store, user=None):
             handlingar.append(h)
         b["handlingar"] = handlingar
         b["forslag"] = _forslag([h["status"] for h in handlingar])
+        # Ombud (kan ha betydelse för sekretessprövningen) och om något kan komma att lämnas ut trots sekretess:
+        # då visas valet av hur det lämnas ut. Servern avgör sedan (leverans.kanslig_utlamning).
+        from .leverans import ombud_info
+        b["ombud"] = ombud_info(conn, b["id"])
+        b["kanslig_mojlig"] = any(h["status"] != "OFFENTLIG" or json.loads(h["sekretess_lagrum"] or "[]") for h in handlingar)
         b["rutor"] = [r for h in handlingar for r in h["rutor"]]
         ut.append(b)
     return ut

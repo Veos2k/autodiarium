@@ -87,10 +87,15 @@ A request for official documents (TF) or personal data (GDPR).
 | `status` | `NY`, `BESLUTAD`, `EXPEDIERAD` (dispatched) and the steps between |
 | `tidsmal_at` | The target time for the answer |
 | `kalla_handling_id` | The document the request came in as, if any |
-| `onskad_form` | `EPOST`, `PAPPER` or `PA_STALLET` |
+| `onskad_form` | `EPOST`, `PAPPER`, `PA_STALLET`, `REKOMMENDERAT` (registered letter with receipt) or `HAMTAS` (collected in person against ID) |
+| `ombud_namn`, `ombud_foretrader` | The representative and who they represent (free text, no personal identity number). Optional |
+| `fullmakt_handling_id`, `fullmakt_kontrollerad_av`, `fullmakt_kontrollerad_at` | The power of attorney (an incoming document in the case) and who checked it and when. A decision or release needs it checked when there is a representative |
+| `adress_kontrollerad_at`, `leverans_skickad_at` | Registered letter: address checked, and the date the letter was sent |
+| `mottagningsbevis_at`, `mottagningsbevis_handling_id` | The date the receipt came back, and the receipt as a document if uploaded |
+| `legitimation_kontrollerad_av`, `legitimation_kontrollerad_at` | ID checked when secret documents are collected or read on site: who and when, never the ID number |
 | `tilldelad_id` | The person the request is assigned to |
 
-All columns: `id`, `arende_id`, `mottagen_at`, `kanal`, `begaran_text`, `kalla_handling_id`, `sokande`, `sokande_kontakt`, `onskad_form`, `tidsmal_at`, `status`, `expedierad_at`, `avgift_kr`, `identitet_verifierad`, `lamnad_at`, `kontroll_notering`, `sokord`, `kommentar`, `ai_forslag_at`, `ai_sokord`, `ai_fel`, `tilldelad_id`, `svar_handling_id`, `svar_epost_at`
+All columns: `id`, `arende_id`, `mottagen_at`, `kanal`, `begaran_text`, `kalla_handling_id`, `sokande`, `sokande_kontakt`, `onskad_form`, `tidsmal_at`, `status`, `expedierad_at`, `avgift_kr`, `identitet_verifierad`, `lamnad_at`, `kontroll_notering`, `sokord`, `kommentar`, `ai_forslag_at`, `ai_sokord`, `ai_fel`, `tilldelad_id`, `svar_handling_id`, `svar_epost_at`, `ombud_namn`, `ombud_foretrader`, `fullmakt_handling_id`, `fullmakt_kontrollerad_av`, `fullmakt_kontrollerad_at`, `adress_kontrollerad_at`, `leverans_skickad_at`, `mottagningsbevis_at`, `mottagningsbevis_handling_id`, `legitimation_kontrollerad_av`, `legitimation_kontrollerad_at`
 
 ### `begaran_handling`
 
