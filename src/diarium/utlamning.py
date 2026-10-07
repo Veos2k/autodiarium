@@ -219,7 +219,7 @@ def hamta(conn, store, token):
         logg(conn, "EXTERN", "HAMTNING", "utlamning_lank", info["id"], kanal="lank",
              efter=json.dumps({"begaran_id": info["begaran_id"], "antal": antal, "max_antal": info["max_antal"]}))
         b = conn.execute("SELECT kalla_handling_id FROM begaran WHERE id = ?", (info["begaran_id"],)).fetchone()
-        skapare = int(info["skapad_av"]) if (info["skapad_av"] or "").isdigit() else None
+        skapare = int(info["skapad_av"]) if (info["skapad_av"] or "").isdecimal() else None
         text = (f"Personen har hämtat handlingarna i {info['arende_nr'] or 'begäran'} "
                 f"({antal} av {info['max_antal']} {'gång' if info['max_antal'] == 1 else 'gånger'}).")
         if skapare:  # den som skickade länken

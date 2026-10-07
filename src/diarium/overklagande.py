@@ -173,7 +173,7 @@ def lank_ta_bort(conn, arende_id, lank_id, user):
 # ---------------------------------------------------------------------------------------------------------------------
 
 def _namn(conn, anv_id):
-    r = conn.execute("SELECT namn FROM anvandare WHERE id = ?", (anv_id,)).fetchone() if str(anv_id or "").isdigit() else None
+    r = conn.execute("SELECT namn FROM anvandare WHERE id = ?", (anv_id,)).fetchone() if str(anv_id or "").isdecimal() else None
     return r["namn"] if r else ""
 
 
@@ -199,7 +199,7 @@ def _notis(conn, roll, anv_id, handling_id, text, lank):
 def _notisera_beslutsfattare(conn, beslut, user, handling_id, text, lank):
     """Notis till den som fattade beslutet (eller, om hen inte längre är aktiv, till dem som får besluta nu)."""
     mottagare = [r for r in conn.execute("SELECT id, roll FROM anvandare WHERE id = ? AND aktiv = 1",
-                                         (beslut["beslutsfattare"],))] if str(beslut["beslutsfattare"]).isdigit() else []
+                                         (beslut["beslutsfattare"],))] if str(beslut["beslutsfattare"]).isdecimal() else []
     if not mottagare:
         mottagare = list(conn.execute("SELECT id, roll FROM anvandare WHERE aktiv = 1 AND far_besluta = 1 "
                                       "AND roll IN ('SYSADMIN', 'ADMIN', 'BESLUTSFATTARE')"))

@@ -355,7 +355,7 @@ def spara(ut, nyckel, rader):
 def andrade_paragrafer(gammal, ny, eu=False):
     a, b = paragrafer(gammal, eu), paragrafer(ny, eu)
     ut = []
-    for k in sorted(set(a) | set(b), key=lambda k: [int(x) if x.isdigit() else x for x in re.split(r"(\d+)", k)]):
+    for k in sorted(set(a) | set(b), key=lambda k: [int(x) if x.isdecimal() else x for x in re.split(r"(\d+)", k)]):
         if not _samma(a.get(k, ""), b.get(k, "")):
             ut.append({"paragraf": k, "fore": a.get(k, ""), "efter": b.get(k, "")})
     return ut

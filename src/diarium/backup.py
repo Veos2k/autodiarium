@@ -62,7 +62,7 @@ def validera(nyckel, varde):
         if not KLOCKSLAG_RE.match(varde):
             raise ValueError("Skriv klockslaget som TT:MM, till exempel 02:00.")
     elif nyckel == "backup_dagar":
-        if not varde.isdigit() or not (7 <= int(varde) <= 3650):
+        if not varde.isdecimal() or not (7 <= int(varde) <= 3650):
             raise ValueError("Välj mellan 7 och 3650 dagar.")
     elif nyckel == "provlas_dag":
         if varde not in ("0", "1", "2", "3", "4", "5", "6"):
@@ -840,7 +840,7 @@ def _jobb_aterstall(db_path, store, jobb_id, args, startad_av):
             conn.execute("UPDATE jobb SET status='FEL', fel='Avbröts av återställningen.' WHERE status IN ('VANTAR', 'KOR') AND id != ?",
                         (jobb_id,))
             # Logga återställningen
-            logg(conn, "ANVANDARE" if str(startad_av).isdigit() else "SYSTEM",
+            logg(conn, "ANVANDARE" if str(startad_av).isdecimal() else "SYSTEM",
                 "UPDATE", "backup", None,
                 kanal="aterstallning", aktor_id=startad_av,
                 efter=json.dumps({"kopia": kopia_namn, "sakerhetskopia_fore": sakerhetskopia_fore,

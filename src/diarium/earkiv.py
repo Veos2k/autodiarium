@@ -239,7 +239,7 @@ def _erms_handling(h, arende_nr, processer, handling_filer, pdfa_filer):
     ET.SubElement(r, f"{{{NS_ERMS}}}status", {f"value": status_val})
 
     # runningNumber
-    if h["lopnr"] is not None and str(h["lopnr"]).isdigit():
+    if h["lopnr"] is not None and str(h["lopnr"]).isdecimal():
         ET.SubElement(r, f"{{{NS_ERMS}}}runningNumber").text = str(h["lopnr"])
 
     # restriction
@@ -356,7 +356,7 @@ def skapa_sip(db_path, store, mal, ar=None, pdfa=True):
         ).fetchone()
         huvudman_orgnr = row[0] if row else "0"
         # Håll bara siffror
-        huvudman_orgnr = "".join(c for c in huvudman_orgnr if c.isdigit()) or "0"
+        huvudman_orgnr = "".join(c for c in huvudman_orgnr if c.isdecimal()) or "0"
 
         # Processnamn
         processer = {}

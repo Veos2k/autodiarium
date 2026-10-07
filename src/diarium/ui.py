@@ -708,11 +708,14 @@ def register_ui_routes(app):
 
             from .guide import att_gora
             from .service import notiser_sedan_sist
+            # Varje begäran är också ett ärende (eget ärendenummer). Idag räknar dem var för sig, så att orden stämmer med Sök.
             oppna_arenden = conn.execute("SELECT COUNT(*) FROM arende WHERE status = 'OPPEN' AND typ = 'ARENDE'").fetchone()[0]
+            oppna_begaran = conn.execute("SELECT COUNT(*) FROM arende WHERE status = 'OPPEN' AND typ LIKE 'BEGARAN%'").fetchone()[0]
             html = render_template("idag.html", {
                 "active": "idag",
                 "user": user,
                 "oppna_arenden": oppna_arenden,
+                "oppna_begaran": oppna_begaran,
                 "ogranskade": [dict(r) for r in ogranskade],
                 "rattelser": [dict(r) for r in rattelser],
                 "taggforslag": [dict(r) for r in taggforslag],
@@ -728,7 +731,7 @@ def register_ui_routes(app):
         qp = request.query_params
         p = {k: qp.get(k, "") for k in ("q", "fran", "till", "riktning", "granskning", "allman", "process",
                                          "sekretess", "kanal", "arende", "sort", "ordning")}
-        p["tagg"] = [t for t in qp.getlist("tagg") if t.isdigit()]
+        p["tagg"] = [t for t in qp.getlist("tagg") if t.isdecimal()]
         return p
 
     @app.get("/sok")
@@ -765,6 +768,9 @@ def register_ui_routes(app):
             a_ordning = qp.get("ordning", "fallande") if visa == "arenden" else "fallande"
             a_process = p["process"] if visa == "arenden" else ""
             arenden_antal = arende_antal(conn, p["q"], a_status if visa == "arenden" else "", a_process, a_typ if visa == "arenden" else "")
+            # Begäran är också ärenden. Knapparna Alla, Ärenden och Begäran visar hur många av varje det finns med de andra valen.
+            typ_antal = ({t: arende_antal(conn, p["q"], a_status, a_process, t) for t in ("", "arende", "begaran")}
+                         if visa == "arenden" and not bara_rader else {})
             arenden_lista = (arende_lista(conn, p["q"], a_status, a_process, a_typ, a_sort, a_ordning,
                                           per_sida=visade or PER_SIDA, sida=1 if visade else sida) if visa == "arenden" else [])
             grupper = tagg_grupper(conn) if not bara_rader else []
@@ -830,6 +836,7 @@ def register_ui_routes(app):
             "kanaler": ["INTAKE", "MEJL", "BREV", "SKANNER", "UPLOAD", "TELEFON", "BESOK", "EGEN", "DIGITAL", "USB"],
             "sida_nu": sida_nu, "sidor": sidor, "visar": visar, "fler_url": fler_url,
             "visa": visa, "arenden_lista": arenden_lista, "arenden_antal": arenden_antal, "a_status": a_status, "a_typ": a_typ,
+            "typ_antal": typ_antal, "typlank": lambda t: arende_url(typ=t),
             "a_sort": a_sort, "a_ordning": a_ordning, "processnamn": {k: v["namn"] for k, v in IHP.items()},
             "flik_handlingar": "/sok" + ("?" + urlencode({"q": p["q"]}) if p["q"] else ""),
             "flik_arenden": "/sok?" + urlencode({"visa": "arenden", **({"q": p["q"]} if p["q"] else {})}),
@@ -1022,7 +1029,7 @@ def register_ui_routes(app):
             raise HTTPException(403, "Bara registratorn och beslutsfattaren registrerar nya handlingar och ärenden.")
 
         def idlista(namn):
-            return [int(x) for x in request.query_params.get(namn, "").split(",") if x.strip().isdigit()][:skapa.MAX_FILER]
+            return [int(x) for x in request.query_params.get(namn, "").split(",") if x.strip().isdecimal()][:skapa.MAX_FILER]
         conn = get_db()
         try:
             nya = skapa.batch(conn, idlista("nya"))
@@ -1060,7 +1067,7 @@ def register_ui_routes(app):
         user = require_user(request)
         if user["roll"] not in ("ADMIN", "BESLUTSFATTARE"):
             raise HTTPException(403, "Bara registratorn och beslutsfattaren registrerar nya handlingar och ärenden.")
-        ids = [int(x) for x in request.query_params.get("nya", "").split(",") if x.strip().isdigit()][:skapa.MAX_FILER]
+        ids = [int(x) for x in request.query_params.get("nya", "").split(",") if x.strip().isdecimal()][:skapa.MAX_FILER]
         conn = get_db()
         try:
             from .guide import ai_lage
@@ -1469,7 +1476,7 @@ def register_ui_routes(app):
             raise HTTPException(404)
         form = await request.form()
         anv_id = str(form.get("anvandare_id", "")).strip()
-        if not anv_id.isdigit():
+        if not anv_id.isdecimal():
             raise HTTPException(400)
         conn = get_db()
         try:
@@ -1733,7 +1740,7 @@ def register_ui_routes(app):
                 "handling": handling,
                 # Kom man från listan på Skapa, leder godkänn och tillbaka-länken dit igen.
                 "skapa_lista": (lambda s: s if re.fullmatch(r"\d+(,\d+)*", s) else "")(request.query_params.get("skapa", "")),
-                "arende_tillbaka": (lambda s: int(s) if s.isdigit() else None)(request.query_params.get("arende", "")),
+                "arende_tillbaka": (lambda s: int(s) if s.isdecimal() else None)(request.query_params.get("arende", "")),
                 # "Klart" visas bara i stunden (när sidan väntade på förslagen). Sedan säger märket samma sak.
                 "ai_lage": (lambda l: l if l and l["kod"] != "klar" else None)(ai_lage(conn, handling)),
                 "makulera_skal": MAKULERA_SKAL,

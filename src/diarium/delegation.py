@@ -274,7 +274,7 @@ def _ta_bort_inaktuella(conn, did, arende_nr, hid, user, nu):
         logg(conn, "ANVANDARE", "UPDATE", "delegation", d["id"], aktor_id=str(user["id"]),
              fore=json.dumps({"status": "UTKAST"}), efter=json.dumps({"status": "BORTTAGET", "typ": d["typ"]}), orsak=orsak)
         skapare = conn.execute("SELECT id, roll FROM anvandare WHERE id = ? AND aktiv = 1", (d["skapad_av"],)).fetchone() \
-            if str(d["skapad_av"] or "").isdigit() else None
+            if str(d["skapad_av"] or "").isdecimal() else None
         if skapare:
             conn.execute("INSERT INTO notis (ts, roll, anvandare_id, handling_id, skal, lank) VALUES (?, ?, ?, ?, ?, ?)",
                          (nu.isoformat(), skapare["roll"], skapare["id"], hid,

@@ -553,7 +553,7 @@ async def sakerhetskopia_jobb_post(request: Request):
     elif typ == "EXPORT":
         args["krypterad"] = krypterad == "1"
     elif typ == "EARKIV":
-        args["ar"] = int(ar_str) if ar_str.isdigit() else None
+        args["ar"] = int(ar_str) if ar_str.isdecimal() else None
         args["pdfa"] = pdfa == "1"
     elif typ == "ATERSTALL":
         args["kopia"] = kopia
@@ -782,7 +782,7 @@ async def skapa_filer(request: Request):
     datum = _skapa_datum(form.get("datum"))
     # Från ärendesidan: filerna läggs direkt i det ärendet.
     arende_id = str(form.get("arende_id", "")).strip()
-    if arende_id and not arende_id.isdigit():
+    if arende_id and not arende_id.isdecimal():
         raise HTTPException(400, "Ogiltigt ärende.")
     innehall = []
     for f in filer:
@@ -840,7 +840,7 @@ async def skapa_anteckning(request: Request):
     form = await request.form()
     datum = _skapa_datum(form.get("datum"))
     arende_id = str(form.get("arende_id", "")).strip()
-    if arende_id and not arende_id.isdigit():
+    if arende_id and not arende_id.isdecimal():
         raise HTTPException(400, "Välj ett ärende i listan.")
     conn = get_db()
     try:
@@ -876,7 +876,7 @@ async def skapa_ordna(request: Request):
     conn = get_db()
     try:
         try:
-            aid = skapa.ordna(conn, user, ids, int(arende_id) if arende_id.isdigit() else None,
+            aid = skapa.ordna(conn, user, ids, int(arende_id) if arende_id.isdecimal() else None,
                               str(form.get("ny_rubrik", "")))
         except ValueError as e:
             raise HTTPException(400, _rubrik_fel(e) if "rubrik ogiltig" in str(e) else str(e))
@@ -1027,7 +1027,7 @@ async def handling_spara(request: Request, id: int):
         if ai_efter and request.headers.get("HX-Request"):
             skapa = str(form.get("skapa", ""))
             fa = str(form.get("arende_tillbaka", ""))
-            tillbaka = f"/handlingar/{id}" + (f"?skapa={skapa}" if re.fullmatch(r"\d+(,\d+)*", skapa) else (f"?arende={fa}" if fa.isdigit() else ""))
+            tillbaka = f"/handlingar/{id}" + (f"?skapa={skapa}" if re.fullmatch(r"\d+(,\d+)*", skapa) else (f"?arende={fa}" if fa.isdecimal() else ""))
             return Response(content=json.dumps({"andrade_falt": sorted(andrat), "godkand": False}), media_type="application/json",
                             headers=kvitto("AI-stödet fyllde i förslag medan du arbetade. Det du själv ändrade är sparat. "
                                            "Kontrollera förslagen och godkänn igen.", **{"HX-Redirect": tillbaka}))
@@ -1036,7 +1036,7 @@ async def handling_spara(request: Request, id: int):
             skapa = str(form.get("skapa", ""))
             fran_arende = str(form.get("arende_tillbaka", ""))
             n = nasta_ogranskad(conn, efter=id)
-            if fran_arende.isdigit():
+            if fran_arende.isdecimal():
                 # Från ärendesidan: tillbaka dit (beslut 2026-09-28).
                 redirect = f"/arenden/{fran_arende}?klart=granskad-arende#handlingar"
             elif re.fullmatch(r"\d+(,\d+)*", skapa):
@@ -1129,7 +1129,7 @@ async def arende_ny(request: Request):
     hid = str(form.get("handling_id", "")).strip()
     conn = get_db()
     try:
-        if hid and (not hid.isdigit() or not conn.execute(
+        if hid and (not hid.isdecimal() or not conn.execute(
                 "SELECT 1 FROM handling WHERE id = ? AND gallrad_at IS NULL", (int(hid),)).fetchone()):
             raise HTTPException(400, "Handlingen finns inte.")
         # Ärendet får handlingens process (den går att ändra på ärendesidan).
@@ -1408,7 +1408,7 @@ async def arende_ta_bort_handling(request: Request, aid: int):
     user = require_role(request, "ADMIN", "BESLUTSFATTARE")
     form = await request.form()
     hid = str(form.get("handling_id", ""))
-    if not hid.isdigit():
+    if not hid.isdecimal():
         raise HTTPException(400, "Ogiltig handling.")
     conn = get_db()
     try:
@@ -1538,7 +1538,7 @@ async def begaran_beslut(request: Request, id: int):
     else:
         form = await request.form()
         body = {k: form.get(k) for k in form.keys()}
-        maskning_ids = [int(x) for x in form.getlist("maskning_ids") if str(x).isdigit()]
+        maskning_ids = [int(x) for x in form.getlist("maskning_ids") if str(x).isdecimal()]
         body["checklista"] = {k: bool(form.get(k)) for k in ("andra_system", "lagrum_varje_ruta", "resten_lamnas_ut")}
 
     typ = body.get("typ")
@@ -2648,7 +2648,7 @@ async def begaran_kommentera_endpoint(request: Request, id: int):
     text = form.get("text")
     tilldela = str(form.get("tilldela") or "").strip() or None
     if tilldela is not None:
-        if not tilldela.isdigit():
+        if not tilldela.isdecimal():
             raise HTTPException(400, "Välj en kollega som arbetar med begäran.")
         tilldela = int(tilldela)
 
@@ -2929,7 +2929,7 @@ async def maskning_lagg_till(request: Request):
     user = require_role(request, "ADMIN", "BESLUTSFATTARE")
     form = await request.form()
     fil_id = str(form.get("fil_id", ""))
-    if not fil_id.isdigit():
+    if not fil_id.isdecimal():
         raise HTTPException(400, "Ogiltig fil.")
     fil_id = int(fil_id)
     lagrum = str(form.get("lagrum", "")).strip()

@@ -25,11 +25,13 @@
     {# Filtret öppnas bara av sig självt när man har valt något i det. Ett snabbval syns redan på sin knapp. #}
     {{ sokfilter(p, processer, lagrum, kanaler, koder, tagg_grupper, valda_taggar, "/sok", filter_aktiva, oppen=(filter_aktiva and not snabb_aktiv)) }}
     {% else %}
+    {# Varje begäran är också ett ärende. Knapparna visar vad listan innehåller (beslut av användaren 2026-10-07). #}
+    <p class="snabbval typval">Visa: {% for t, namn in (("", "Alla"), ("arende", "Ärenden"), ("begaran", "Begäran")) %}<a class="chip{% if a_typ == t %} aktiv{% endif %}" href="{{ typlank(t) }}"{% if a_typ == t %} aria-current="true"{% endif %}>{{ namn }} <span class="antal">{{ typ_antal.get(t, 0) }}</span></a> {% endfor %}
+        <small>Varje begäran om allmän handling eller enligt GDPR är också ett ärende med eget nummer.</small></p>
+    {% if a_typ %}<input type="hidden" name="typ" value="{{ a_typ }}">{% endif %}
     <div class="filtergrid arendefilter">
         <div class="form-row"><label for="a-status">Status</label>
             <select id="a-status" name="status" data-skicka-direkt><option value="">Alla</option><option value="OPPEN"{% if a_status == "OPPEN" %} selected{% endif %}>Öppna</option><option value="AVSLUTAD"{% if a_status == "AVSLUTAD" %} selected{% endif %}>Avslutade</option></select></div>
-        <div class="form-row"><label for="a-typ">Typ</label>
-            <select id="a-typ" name="typ" data-skicka-direkt><option value="">Alla</option><option value="arende"{% if a_typ == "arende" %} selected{% endif %}>Ärenden</option><option value="begaran"{% if a_typ == "begaran" %} selected{% endif %}>Begäran</option></select></div>
         <div class="form-row"><label for="a-process">Process</label>
             <select id="a-process" name="process" data-skicka-direkt><option value="">Alla</option>{% for pr in processer %}<option value="{{ pr.kod }}"{% if p.process == pr.kod %} selected{% endif %}>{{ pr.kod }} {{ pr.namn }}</option>{% endfor %}</select></div>
     </div>
@@ -39,7 +41,7 @@
 {% if visa == "arenden" %}
 {% macro ath(kol, text) %}<th scope="col"{% if a_sort == kol %} aria-sort="{{ 'ascending' if a_ordning == 'stigande' else 'descending' }}"{% endif %}><a class="sortera" href="{{ asortlank(kol) }}">{{ text }}{% if a_sort == kol %} <span aria-hidden="true">{{ "▲" if a_ordning == "stigande" else "▼" }}</span>{% endif %}</a></th>{% endmacro %}
 <div id="resultat">
-    <div class="resultathuvud"><h2>{% if q or a_status or a_typ or p.process %}{{ arenden_antal }} {{ "ärende" if arenden_antal == 1 else "ärenden" }}{% else %}Alla ärenden ({{ arenden_antal }}){% endif %}</h2></div>
+    <div class="resultathuvud"><h2>{% if a_typ == "begaran" %}{% if q or a_status or p.process %}{{ arenden_antal }} begäran{% else %}Alla begäran ({{ arenden_antal }}){% endif %}{% elif q or a_status or a_typ or p.process %}{{ arenden_antal }} {{ "ärende" if arenden_antal == 1 else "ärenden" }}{% if not a_typ and typ_antal.get("begaran") %}, varav {{ typ_antal.begaran }} begäran{% endif %}{% else %}Alla ärenden ({{ arenden_antal }}){% if typ_antal.get("begaran") %}, varav {{ typ_antal.begaran }} begäran{% endif %}{% endif %}</h2></div>
     {% if arenden_lista %}
     <div class="tabellram"><table class="traffar arenden">
         <caption class="visually-hidden">Ärenden. Klicka på en kolumnrubrik för att sortera.</caption>
