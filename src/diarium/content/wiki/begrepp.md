@@ -70,10 +70,16 @@ Ett bevis från posten att en rekommenderad försändelse har lämnats till mott
 Skolans skriftliga förklaring till kammarrätten när ett beslut har överklagats. Det skickas tillsammans med överklagandet, beslutet och kopior av de maskerade och prövade handlingarna. [kontrollera med jurist: vad yttrandet ska innehålla]
 
 ## Rättidsprövning {#rattidsprovning}
-Vår kontroll av att ett överklagande har kommit in i tid, det vill säga inom tre veckor från den dag sökanden fick del av beslutet (44 och 45 §§ förvaltningslagen). Se [Utlämnande och överklagande](/wiki/osl-6).
+Vår kontroll av att ett överklagande har kommit in i tid, det vill säga inom tre veckor från den dag sökanden fick del av beslutet (44 och 45 §§ förvaltningslagen). Sista dagen räknas enligt [Tidsfrist](#tidsfrist). Se [Utlämnande och överklagande](/wiki/osl-6).
 
 ## Avvisning {#avvisning}
-Att vi inte går vidare med ett överklagande för att det kom in för sent (45 § förvaltningslagen). Vi avvisar inte om förseningen beror på att vår besvärshänvisning var fel.
+Att vi inte går vidare med ett överklagande för att det kom in för sent (45 § förvaltningslagen). Vi avvisar inte om förseningen beror på att vår besvärshänvisning var fel eller saknades, eller om överklagandet kom in till kammarrätten inom tre veckor (45 § andra stycket). Själva avvisningen kan överklagas till kammarrätten, och domstolen prövar då bara om överklagandet kom in i tid.
+
+## Omprövning {#omprovning}
+Att skolan själv prövar ett överklagat beslut på nytt och ändrar det. Skolan får alltid ändra till sökandens fördel (lämna ut mer), aldrig till hens nackdel. Lämnas allt ut förfaller överklagandet. Lämnas en del ut går det vidare med det nya beslutet. Omprövningen får inte fördröja överlämnandet till kammarrätten (46 § förvaltningslagen). Se [Utlämnande och överklagande](/wiki/osl-6).
+
+## Tidsfrist {#tidsfrist}
+En frist som räknas i veckor eller dagar och tar slut på en lördag, söndag, allmän helgdag, midsommarafton, julafton eller nyårsafton flyttas till nästa vardag som inte är en sådan dag (lagen (1930:173) om beräkning av lagstadgad tid, 2 §). Aftnarna är inga allmänna helgdagar enligt lagen (1989:253) om allmänna helgdagar, men lagen om tidsberäkning behandlar dem på samma sätt. Diariet räknar så för överklagandetiden: tre veckor enligt 44 § förvaltningslagen.
 
 ## Korshänvisning {#korshanvisning}
 En hänvisning mellan två ärenden som hör ihop. Ett överklagande registreras som ett nytt ärende med korshänvisning till begäran det gäller, och tvärtom.

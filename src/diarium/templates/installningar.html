@@ -98,6 +98,21 @@
 </form>
 </details>
 
+<details class="installning" id="kammarratt">
+<summary><h2>Kammarrätt för överklaganden</h2></summary>
+<form data-autospara hx-post="/api/installningar/uppgifter" hx-disabled-elt="button"
+      hx-trigger="input delay:800ms, change"
+      hx-target="#sparat-kammarratt">
+    <span id="sparat-kammarratt" class="sparat" role="status" aria-live="polite"></span>
+    <p>Sökanden kan överklaga ett beslut om avslag eller maskning till kammarrätten (6 kap. 8 § OSL). Skolan ligger i Ekerö kommun, Stockholms län. Den hör till Förvaltningsrätten i Stockholms domkrets, och den hör till Kammarrätten i Stockholm (förordningen (1977:937) om allmänna förvaltningsdomstolars domkretsar).</p>
+    <div class="form-row">
+        <label for="kammarratt_namn">Kammarrätt för överklaganden</label>
+        <input type="text" id="kammarratt_namn" name="kammarratt" value="{{ kammarratt }}" maxlength="100" placeholder="{{ standard_kammarratt }}">
+        <small>Namnet står i besvärshänvisningen i varje beslut, i avvisningsbeslutet och i följebrevet till domstolen. Är rutan tom används {{ standard_kammarratt }}. Ändra bara om skolans domkrets ändras.</small>
+    </div>
+</form>
+</details>
+
 {% set ROLLNAMN = {"SYSADMIN": "Systemadministratör", "ADMIN": "Registrator", "BESLUTSFATTARE": "Beslutsfattare", "REVISOR": "Revisor (läser loggen)"} %}
 {% if user.sysadmin %}
 <details class="installning" id="anvandare-sektion">

@@ -100,11 +100,13 @@ def fyll_uppgifter(html):
     conn = _get_db()
     try:
         s = {r["nyckel"]: r["varde"] for r in conn.execute("SELECT nyckel, varde FROM installning")}
-        from .service import mal_dagar
+        from .service import mal_dagar, kammarratt
         mal = mal_dagar(conn)
+        domstol = kammarratt(conn)
     finally:
         conn.close()
     varden = {plats: s.get(nyckel) for nyckel, plats, _ in UPPGIFTER}
+    varden["kammarratt"] = domstol
     varden["avgift_text"] = avgift_text(s)
     varden["mal_utan"], varden["mal_med"] = mal_text(mal["utan"]), mal_text(mal["med"])
     etikett = {plats: e for _, plats, e in UPPGIFTER}
@@ -2143,7 +2145,7 @@ def register_ui_routes(app):
             if aterk:
                 aterk["kod"] = delegation.kontrollkod(aterk)
                 aterk["ids"] = [p["id"] for p in aterk["personer"]]
-            from .service import mal_dagar
+            from .service import mal_dagar, STANDARD_KAMMARRATT
             mal = mal_dagar(conn)
             from . import backup as backup_modul
             backup = backup_modul.oversikt(conn)  # samma läge och varningar som på sidan Säkerhetskopia
@@ -2188,6 +2190,7 @@ def register_ui_routes(app):
             "avgift_fri_sidor": settings.get("avgift_fri_sidor", ""),
             "swish_nummer": settings.get("swish_nummer", ""),
             "mal_utan": mal["utan"], "mal_med": mal["med"],
+            "kammarratt": settings.get("kammarratt", ""), "standard_kammarratt": STANDARD_KAMMARRATT,
             "huvudman_storlek": settings.get("huvudman_storlek", ""),
             "fyra_ogon": settings.get("fyra_ogon") == "1",
             "anvandare": anvandare, "deleg": deleg, "utkast": utkast, "med_ratt": med_ratt, "aterk": aterk, "avbrutna": avbrutna,

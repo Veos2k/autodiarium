@@ -1,5 +1,57 @@
 {# Överklagandets ärende: status, rättidsprövning och nästa steg (overklagande.py). #}
 {% set o = overk %}
+{# Ompröva beslutet och påminnelsen till kammarrätten (overklagande.py) #}
+{% macro omprovning_ruta(o) -%}
+{% if o.omprovning_pagar %}
+<div class="notis varning" role="status" id="omprovning">
+    <p><strong>Omprövningen pågår.</strong> Fatta det nya beslutet på sidan Beslut. Det ska lämna ut mer än förut. Omprövningen får inte fördröja överlämnandet till kammarrätten: det ska ske skyndsamt (46 § förvaltningslagen).</p>
+    <div class="knapprad">
+        <a class="knapp" href="/beslut#b{{ o.begaran.id }}">Till beslutet</a>
+        <form hx-post="/api/overklaganden/{{ o.id }}/omprovning/avbryt" hx-disabled-elt="button" hx-confirm="Avbryta omprövningen? Beslutet är som förut." class="inline">
+            <button type="submit" class="sekundar">Avbryt omprövningen</button>
+        </form>
+    </div>
+</div>
+{% elif o.kan_omprova %}
+<div class="kort" id="omprovning">
+    <h4>Ompröva beslutet</h4>
+    <p>Kan skolan lämna ut mer? Ett beslut att lämna ut kan inte överklagas, och sökanden kan alltid begära handlingarna igen. Därför får skolan ändra beslutet så att mer lämnas ut, aldrig så att mindre lämnas ut.</p>
+    <ul>
+        <li>Lämnar skolan ut <strong>allt</strong> som begärdes förfaller överklagandet. Sökanden får ett brev, och ärendet avslutas.</li>
+        <li>Lämnar skolan ut <strong>en del</strong> går överklagandet vidare med det nya beslutet. Paketet och följebrevet tar med det.</li>
+    </ul>
+    <p class="notis" role="status"><small>Omprövningen får inte fördröja överlämnandet. Överklagandet ska skickas skyndsamt till kammarrätten (46 § förvaltningslagen).</small></p>
+    <form hx-post="/api/overklaganden/{{ o.id }}/omprovning" hx-disabled-elt="button">
+        <button type="submit" class="sekundar">Ompröva beslutet</button>
+    </form>
+</div>
+{% endif %}
+{%- endmacro %}
+{% macro nytt_beslut_ruta(o) -%}
+{% if o.nytt_beslut %}
+<p id="nytt-beslut"><strong>Det nya beslutet efter omprövning:</strong> {{ o.nytt_beslut.typ_text | lower }} {{ o.nytt_beslut.datum }}{% if o.nytt_beslut.av %}, beslutat av {{ o.nytt_beslut.av }}{% endif %}.
+{% if o.nytt_beslut.fil_id %}<a href="/filer/{{ o.nytt_beslut.fil_id }}" target="_blank" rel="noopener">Öppna beslutet (PDF)</a>.{% endif %}
+Överklagandet gäller nu det nya beslutet (46 § andra stycket förvaltningslagen).</p>
+{% endif %}
+{%- endmacro %}
+{% macro kr_paminnelse(o) -%}
+{% if o.kr_underrattelse %}
+<div class="notis varning" role="status" id="underratta-kammarratt">
+    <p><strong>Underrätta {{ o.kammarratt }}.</strong> Överklagandet är redan skickat dit, och skolan har nu ändrat beslutet. {% if o.status == "FORFALLEN" %}Berätta för domstolen att skolan lämnade ut allt och att överklagandet har förfallit.{% else %}Skicka det nya beslutet till domstolen.{% endif %} Diariet skickar inget själv.</p>
+    <details class="svarsmall">
+        <summary>Visa texten till kammarrätten (mallen underrattelse_kammarratten_omprovning)</summary>
+        <p><small>Kopiera texten och skriv ditt namn på sista raden.</small></p>
+        <textarea id="kr-text-{{ o.id }}" readonly rows="14" aria-label="Text till kammarrätten">{{ o.kr_underrattelse }}</textarea>
+        <p><button type="button" class="sekundar" data-kopiera="kr-text-{{ o.id }}" data-kopierat="Texten är kopierad.">Kopiera</button></p>
+    </details>
+    {% if o.kan_underratta %}
+    <form hx-post="/api/overklaganden/{{ o.id }}/kammarratt-underrattad" hx-disabled-elt="button">
+        <button type="submit" class="sekundar">Kammarrätten är underrättad</button>
+    </form>
+    {% endif %}
+</div>
+{% endif %}
+{%- endmacro %}
 <section class="kort" id="overklagande">
 <h2>Överklagande <span class="badge {{ o.status_klass }}">{{ o.status_text }}</span></h2>
 <p>Sökanden har överklagat beslutet i ärende <a href="/begaran/{{ o.begaran.id }}#overklagande">{{ o.begaran.arende_nr }}</a>
@@ -7,16 +59,19 @@
 Överklagandet finns som <a href="/handlingar/{{ o.handling_id }}">handling {{ o.handling_id }}</a>.</p>
 
 <h3>Rättidsprövning</h3>
-<p>Ett överklagande ska ha kommit in inom tre veckor från den dag då sökanden fick del av beslutet (44 § förvaltningslagen). Diariet räknar dagen.</p>
+<p>Ett överklagande ska ha kommit in inom tre veckor från den dag då sökanden fick del av beslutet (44 § förvaltningslagen). Diariet räknar dagen. Är sista dagen en lördag, söndag, helgdag, midsommarafton, julafton eller nyårsafton flyttas den till nästa vardag (lagen (1930:173) om beräkning av lagstadgad tid, 2 §).</p>
 <dl class="uppgifter">
     <dt>Sökanden fick beslutet</dt><dd>{{ o.fick_del_at | dag }}</dd>
     <dt>Sista dag att överklaga</dt><dd>{{ o.rp.sista_dag | dag }}{% if o.rp.flytt %}<br><small>{{ o.rp.flytt }}</small>{% endif %}</dd>
     <dt>Överklagandet kom in</dt><dd>{{ o.inkom_at | dag }}</dd>
     <dt>Resultat</dt><dd><span class="bricka {{ 'ok' if o.rp.i_tid else 'fel' }}">{{ o.rp.text }}</span></dd>
     <dt>Besvärshänvisningen</dt><dd>{% if o.rp.hanvisning_fel %}<span class="bricka varning">Var fel eller saknades</span>{% else %}Var rätt{% endif %}</dd>
+    <dt>Kom in till kammarrätten</dt><dd>{% if o.rp.kr_inkom %}<span class="bricka varning">Inom tre veckor{% if o.rp.kr_inkom_at %} ({{ o.rp.kr_inkom_at | dag }}){% endif %}</span>{% else %}Nej, eller inte känt{% endif %}</dd>
 </dl>
-{% if o.rp.hanvisning_fel and not o.rp.i_tid %}
-<p class="notis varning" role="status">Överklagandet kom in för sent, men besvärshänvisningen i beslutet var fel eller saknades. Då får det inte avvisas (45 § förvaltningslagen). Behandla det som om det kom in i tid.</p>
+{% if o.rp.undantag and not o.rp.i_tid %}
+<p class="notis varning" role="status" id="rattid-undantag">Överklagandet kom in för sent, men det får inte avvisas. {% for u in o.rp.undantag %}{{ u.text }} ({{ u.lag }}).{% if not loop.last %} {% endif %}{% endfor %} Behandla det som om det kom in i tid (45 § andra stycket förvaltningslagen).</p>
+{% elif o.rp.undantag %}
+<p class="notis" role="status" id="rattid-undantag"><small>Överklagandet kom in i tid. {% for u in o.rp.undantag %}{{ u.text }} ({{ u.lag }}).{% if not loop.last %} {% endif %}{% endfor %}</small></p>
 {% endif %}
 {% if o.kan_andra %}
 <form hx-post="/api/overklaganden/{{ o.id }}/rattidsprovning" hx-disabled-elt="button" data-kraver-inmatning class="rattidsform">
@@ -24,8 +79,18 @@
         <label for="ov-fick-del">Dag då sökanden fick del av beslutet</label>
         <input type="date" id="ov-fick-del" name="fick_del" value="{{ o.fick_del_at }}" max="{{ o.inkom_at }}" required>
     </div>
-    <label><input type="checkbox" name="hanvisning_fel" value="1"{% if o.hanvisning_fel %} checked{% endif %}> Besvärshänvisningen var fel eller saknades</label>
-    <p><small>Kryssa i om beslutet hade en felaktig besvärshänvisning eller ingen alls. Då avvisas inte ett överklagande som kom in för sent.</small></p>
+    <fieldset>
+        <legend>Undantag när ett överklagande kom in för sent (45 § andra stycket förvaltningslagen)</legend>
+        <label><input type="checkbox" name="hanvisning_fel" value="1"{% if o.hanvisning_fel %} checked{% endif %}> Besvärshänvisningen var fel eller saknades</label>
+        <small>Kryssa i om beslutet hade en felaktig besvärshänvisning eller ingen alls och det är därför överklagandet kom för sent.</small>
+        <label><input type="checkbox" name="kr_inkom" value="1"{% if o.kr_inkom %} checked{% endif %}> Överklagandet kom in till kammarrätten inom tre veckor</label>
+        <small>Kryssa i om sökanden skickade överklagandet till kammarrätten i stället för till oss, och det kom fram där inom tiden.</small>
+        <div class="form-row">
+            <label for="ov-kr-inkom-at">Dag då det kom in till kammarrätten (valfritt)</label>
+            <input type="date" id="ov-kr-inkom-at" name="kr_inkom_at" value="{{ o.kr_inkom_at or '' }}" max="{{ o.rp.sista_dag }}">
+        </div>
+    </fieldset>
+    <p><small>Är något av undantagen ikryssat avvisas inte överklagandet, och det går vidare till kammarrätten.</small></p>
     <button type="submit" class="sekundar">Spara</button>
 </form>
 {% endif %}
@@ -34,10 +99,14 @@
 
 {% if o.status == "OVERKLAGAD" and o.rp.skickas_vidare %}
 {% if o.kan_besluta %}
+{{ nytt_beslut_ruta(o) }}
 <ol class="steg-lista">
+<li><strong>Ompröva beslutet</strong>, om skolan kan lämna ut mer. Det är valfritt.</li>
 <li><strong>Skriv skolans yttrande.</strong> Det följer med till kammarrätten.</li>
 <li><strong>Skapa paketet</strong> och skicka det skyndsamt.</li>
 </ol>
+{{ omprovning_ruta(o) }}
+{% if not o.omprovning_pagar %}
 <form id="yttrande" hx-post="/api/overklaganden/{{ o.id }}/yttrande" hx-disabled-elt="button">
     <div class="form-row">
         <label for="y-beslutet">Vad beslutet gick ut på</label>
@@ -66,23 +135,24 @@
         <li>Överklagandet</li>
         <li>Skolans yttrande</li>
         <li>Beslutet</li>
+        {% if o.nytt_beslut %}<li>Det nya beslutet efter omprövning</li>{% endif %}
         {% for m in o.med %}<li>{{ m.titel }}</li>{% endfor %}
     </ol>
     {% if o.ej_med %}
     <p class="notis" role="status">Det här följer inte med: {{ o.ej_med | join("; ") }}. Original med sekretess skickas aldrig med. Handlingar som är maskade eller offentliga följer med.</p>
     {% endif %}
     {% if o.yttrande.klart %}
-    <div class="form-row">
-        <label for="p-kammarratt">Vilken kammarrätt?</label>
-        <input type="text" id="p-kammarratt" name="kammarratt" value="{{ o.kammarratt_forslag }}" maxlength="100" required>
-        <small>Skolans kammarrätt beror på var huvudmannen har sitt säte [kontrollera med jurist].</small>
-    </div>
+    <dl class="uppgifter">
+        <dt>Kammarrätt</dt>
+        <dd>{{ o.domstol }} <small>(Skolan hör till Förvaltningsrätten i Stockholms domkrets, och den hör till Kammarrätten i Stockholm. Ändra under <a href="/installningar#kammarratt">Inställningar</a>.)</small></dd>
+    </dl>
     <button type="submit">Skapa paketet</button>
     <p><small>Paketet sparas i det här ärendet, och överklagandet blir Överlämnat till kammarrätten. Diariet skickar inget själv. Du skickar paketet.</small></p>
     {% else %}
     <p>Spara yttrandet först. Alla tre rutorna ska vara ifyllda.</p>
     {% endif %}
 </form>
+{% endif %}
 {% else %}
 <p>Överklagandet kom in i tid. Nästa steg görs av någon som får besluta: skriva yttrandet och skapa paketet till kammarrätten.
 {% if o.personer_med_ratt %}Det får {{ o.personer_med_ratt | join(", ") }}.{% else %}Just nu får ingen besluta. Styrelsen behöver ett nytt delegationsbeslut (Inställningar, Vem får besluta).{% endif %}</p>
@@ -90,7 +160,7 @@
 
 {% elif o.status == "OVERKLAGAD" %}
 {% if o.kan_besluta %}
-<p>Överklagandet kom in för sent, och besvärshänvisningen i beslutet var rätt. Då ska skolan avvisa det (45 § förvaltningslagen). Avvisningen är ett beslut. Det sparas i det här ärendet och kan själv överklagas.</p>
+<p>Överklagandet kom in för sent. Besvärshänvisningen i beslutet var rätt, och överklagandet kom inte in till kammarrätten i tid. Då ska skolan avvisa det (45 § förvaltningslagen). Avvisningen är ett beslut. Det sparas i det här ärendet och kan själv överklagas till {{ o.domstol }} inom tre veckor. Besvärshänvisningen står i beslutet.</p>
 <form id="avvisa" hx-post="/api/overklaganden/{{ o.id }}/avvisa" hx-disabled-elt="button" data-kraver-inmatning
       hx-confirm="Avvisa överklagandet? Beslutet sparas i ärendet.">
     <div class="form-row">
@@ -100,19 +170,22 @@
     </div>
     <button type="submit" class="fara">Avvisa överklagandet</button>
 </form>
-<p><small>Tror du att sökanden fick beslutet en annan dag, eller att besvärshänvisningen var fel? Ändra det ovan först.</small></p>
+<p><small>Tror du att sökanden fick beslutet en annan dag, att besvärshänvisningen var fel eller att överklagandet kom in till kammarrätten i tid? Ändra det ovan först. Då får överklagandet inte avvisas.</small></p>
 {% else %}
 <p>Överklagandet kom in för sent och ska avvisas. Det beslutet fattas av någon som får besluta.
 {% if o.personer_med_ratt %}Det får {{ o.personer_med_ratt | join(", ") }}.{% else %}Just nu får ingen besluta. Styrelsen behöver ett nytt delegationsbeslut (Inställningar, Vem får besluta).{% endif %}</p>
 {% endif %}
 
 {% elif o.status == "OVERLAMNAD" %}
+{{ nytt_beslut_ruta(o) }}
+{{ kr_paminnelse(o) }}
 <ul class="checklist">
     <li>Paketet gjordes {{ o.overlamnad_at | dag }} till {{ o.kammarratt }}.</li>
     <li><strong>Skicka paketet skyndsamt till kammarrätten</strong> (46 § förvaltningslagen). Diariet skickar inget själv.
         {% if o.paket_fil_id %}<a class="knapp" href="/filer/{{ o.paket_fil_id }}" target="_blank" rel="noopener">Öppna paketet (PDF)</a>{% endif %}</li>
     <li>Skolans yttrande finns som <a href="/handlingar/{{ o.yttrande_handling_id }}">handling {{ o.yttrande_handling_id }}</a>.</li>
 </ul>
+{{ omprovning_ruta(o) }}
 {% if o.kan_dom %}
 <form id="dom" hx-post="/api/overklaganden/{{ o.id }}/dom" hx-encoding="multipart/form-data" hx-disabled-elt="button" data-kraver-inmatning>
     <h4>När kammarrätten har dömt</h4>
@@ -144,11 +217,22 @@
 {% elif o.status == "AVVISAD" %}
 <p>Överklagandet avvisades {{ o.avvisad_at | dag }} eftersom det kom in för sent.
 Beslutet är <a href="/handlingar/{{ o.avvisning_handling_id }}">handling {{ o.avvisning_handling_id }}</a>.
-Skicka beslutet till den som överklagade. Det går att överklaga, och besvärshänvisningen följer med i beslutet.</p>
+Skicka beslutet till den som överklagade. Det går att överklaga till {{ o.domstol }} inom tre veckor från att hen fick beslutet, och besvärshänvisningen följer med i beslutet. Domstolen prövar bara om överklagandet kom in i tid.</p>
+
+{% elif o.status == "FORFALLEN" %}
+<p id="forfallen"><strong>Förföll {{ o.forfallen_at | dag }}: skolan lämnade ut allt.</strong> Skolan prövade beslutet på nytt och lämnade ut allt som begärdes, så överklagandet har inget kvar att pröva.
+Ärendet är avslutat.</p>
+<ul class="checklist">
+    <li>Brevet till den som överklagade är <a href="/handlingar/{{ o.forfallen_handling_id }}">handling {{ o.forfallen_handling_id }}</a>{% if o.forfallen_fil_id %} (<a href="/filer/{{ o.forfallen_fil_id }}" target="_blank" rel="noopener">öppna PDF</a>){% endif %}. Skicka det tillsammans med det nya beslutet och handlingarna. Diariet skickar inget själv.</li>
+    <li>Det nya beslutet är fattat i <a href="/begaran/{{ o.begaran.id }}#nu">den ursprungliga begäran</a>, som ska skickas på nytt.</li>
+</ul>
+{{ nytt_beslut_ruta(o) }}
+{{ kr_paminnelse(o) }}
 
 {% else %}
 <p>Kammarrätten dömde {{ o.dom_at | dag }}: <strong>{{ o.utfall_text | lower }}</strong>. Domen är <a href="/handlingar/{{ o.dom_handling_id }}">handling {{ o.dom_handling_id }}</a>.</p>
 {% if o.nasta_steg %}<p class="notis varning" role="status">{{ o.nasta_steg }} Se <a href="/begaran/{{ o.begaran.id }}#overklagande">den ursprungliga begäran</a>.</p>{% endif %}
 {% if o.paket_handling_id %}<p><small>Paketet till kammarrätten: <a href="/handlingar/{{ o.paket_handling_id }}">handling {{ o.paket_handling_id }}</a>.</small></p>{% endif %}
+{{ nytt_beslut_ruta(o) }}
 {% endif %}
 </section>

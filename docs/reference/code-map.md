@@ -56,7 +56,7 @@ pyproject.toml, uv.lock the package, its commands and the exact library versions
 | `pdfkopia.py` | PDF copies of documents that are not PDF, for masking and release; the original is never changed |
 | `redact.py` | Masking a PDF: black boxes, rasterising the page, checking that no text is left under a box |
 | `delegation.py` | Delegation decisions: draft, signed copy, who may decide |
-| `overklagande.py` | Appeals of decisions: register, deadline check, statement, package for the court, dismissal, ruling; links between cases |
+| `overklagande.py` | Appeals of decisions: register, deadline check (with the two exceptions in 45 § 2 FL), reconsideration ("Ompröva beslutet"), statement, package for the court, dismissal, ruling; links between cases |
 | `overklagande_rutter.py` | Pages and API routes for appeals and case links |
 | `utlamning.py` | Releasing documents: the reply text, the download link, the fee, the zip package |
 | `leverans.py` | Representatives and powers of attorney, the rule for when secret documents are released (`kanslig_utlamning`), and the secure delivery steps: registered letter, receipt, ID check |

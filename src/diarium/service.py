@@ -61,7 +61,9 @@ def fore_2027(t):
 
 # --- Arbetsdagar --------------------------------------------------------------------------------------------------
 # Hjälpare för andra moduler (till exempel överklagandet, där tiden räknas i veckor eller arbetsdagar):
-#   ar_arbetsdag(datum)          sant om dagen inte är lördag, söndag eller svensk helgdag
+#   ar_arbetsdag(datum)          sant om dagen inte är lördag, söndag, allmän helgdag, midsommarafton, julafton eller
+#                                nyårsafton (lag (1930:173) om beräkning av lagstadgad tid, 2 §: de tre aftnarna är inga
+#                                allmänna helgdagar, men räknas som sådana när en frist tar slut)
 #   arbetsdagar_fram(datum, n)   datumet n arbetsdagar efter datum (n = 0: samma dag, eller nästa arbetsdag
 #                                om datum själv inte är en arbetsdag)
 #   svenska_helgdagar(ar)        {datum: namn} för årets helgdagar
@@ -88,7 +90,9 @@ def _forsta_vardag_fran(start, vardag):
 
 
 def svenska_helgdagar(ar):
-    """Allmänna helgdagar i Sverige ett år (utöver vanliga söndagar): {datum: namn}."""
+    """Lediga dagar i Sverige ett år (utöver vanliga söndagar): {datum: namn}. Det är de allmänna helgdagarna (lagen
+    (1989:253) om allmänna helgdagar) och dessutom midsommarafton, julafton och nyårsafton, som lagen (1930:173) om
+    beräkning av lagstadgad tid, 2 §, behandlar på samma sätt."""
     pask = pask_dag(ar)
     h = {
         date(ar, 1, 1): "Nyårsdagen",
@@ -112,7 +116,8 @@ def svenska_helgdagar(ar):
 
 
 def ar_arbetsdag(d):
-    """Är dagen en arbetsdag? Lördag, söndag och svenska helgdagar (inklusive midsommar-, jul- och nyårsafton) är det inte."""
+    """Är dagen en arbetsdag? Lördag, söndag, allmänna helgdagar och midsommar-, jul- och nyårsafton är det inte
+    (lag (1930:173) om beräkning av lagstadgad tid, 2 §)."""
     d = d.date() if isinstance(d, datetime) else d
     return d.weekday() < 5 and d not in svenska_helgdagar(d.year)
 
@@ -129,6 +134,19 @@ def arbetsdagar_fram(datum, n=0):
         if ar_arbetsdag(d):
             kvar -= 1
     return d
+
+
+# --- Kammarrätten för överklaganden --------------------------------------------------------------------------------
+# Skolan (Ekerö kommun, Stockholms län) hör till Förvaltningsrätten i Stockholms domkrets, och den hör till Kammarrätten i
+# Stockholm (förordningen (1977:937) om allmänna förvaltningsdomstolars domkretsar, 6 kap. 8 § OSL). Registratorn kan ändra
+# domstolen under Inställningar (nyckeln kammarratt). Besvärshänvisningar, beslut och följebrev hämtar namnet därifrån.
+STANDARD_KAMMARRATT = "Kammarrätten i Stockholm"
+
+
+def kammarratt(conn):
+    """Namnet på kammarrätten för överklaganden, ur inställningarna (standard Kammarrätten i Stockholm)."""
+    r = conn.execute("SELECT varde FROM installning WHERE nyckel = 'kammarratt'").fetchone()
+    return " ".join((r["varde"] if r else "").split()) or STANDARD_KAMMARRATT
 
 
 # --- Tidsmål för begäran ------------------------------------------------------------------------------------------
@@ -2582,6 +2600,7 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
     besvarshanvisning = besvarshanvisning.replace("{{huvudman}}", huvudman_namn or "[uppgift saknas: huvudman – fyll i under Inställningar]")
     besvarshanvisning = besvarshanvisning.replace("{{postadress}}", huvudman_post or "[uppgift saknas: postadress – fyll i under Inställningar]")
     besvarshanvisning = besvarshanvisning.replace("{{epost}}", huvudman_epost or "[uppgift saknas: epost – fyll i under Inställningar]")
+    besvarshanvisning = besvarshanvisning.replace("{{kammarratt}}", kammarratt(conn))
     
     # Fyll i mallvariabler
     ersattningar = {

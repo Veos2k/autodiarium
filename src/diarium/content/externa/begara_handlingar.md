@@ -19,7 +19,7 @@ Vi börjar direkt när begäran kommer in. En enkel begäran brukar vi besvara i
 Vissa uppgifter är hemliga enligt offentlighets- och sekretesslagen, till exempel uppgifter om enskilda elevers hälsa och personliga förhållanden. Då lämnar vi ut handlingen med de uppgifterna maskerade, eller inte alls. Du får alltid ett skriftligt beslut med skälen om du vill.
 
 ## Om du inte är nöjd
-Om vi helt eller delvis säger nej kan du överklaga beslutet till kammarrätten. Skicka överklagandet till oss inom tre veckor från att du fick beslutet. Hur du gör står i beslutet.
+Om vi helt eller delvis säger nej kan du överklaga beslutet till {{kammarratt}}. Skicka överklagandet till oss inom tre veckor från att du fick beslutet. Hur du gör står i beslutet.
 
 ## Vad som inte går att få ut
 - Handlingar från före 2027-01-01.

@@ -47,6 +47,18 @@ def _sidor(store, fil, rutor):
     return sidor
 
 
+def _omprovning(conn, begaran_id):
+    """Om skolan prövar begärans beslut på nytt efter ett överklagande: det som sidan Beslut visar om det, annars None."""
+    from . import overklagande as ov
+    o = ov.omprovning_pagar(conn, begaran_id)
+    if not o:
+        return None
+    gammalt = ov._gallande_beslut(conn, o)
+    return {"id": o["id"], "arende_id": o["arende_id"], "arende_nr": ov._arendenr(conn, o["arende_id"]),
+            "overlamnad": o["status"] == "OVERLAMNAD", "kammarratt": o["kammarratt"] or ov.kammarratt(conn),
+            "beslut_typ": ov.BESLUT_TYPNAMN.get(gammalt["typ"], gammalt["typ"]), "beslut_datum": gammalt["beslutat_at"][:10]}
+
+
 def beslut_data(conn, store, user=None):
     ut = []
     user_id = user["id"] if user else None
@@ -56,9 +68,12 @@ def beslut_data(conn, store, user=None):
             "SELECT b.id, b.status, a.typ, a.arende_nr, b.arende_id, b.mottagen_at, b.tidsmal_at, "
             "b.begaran_text, b.tilldelad_id, b.ai_sokord FROM begaran b "
             "LEFT JOIN arende a ON a.id = b.arende_id "
-            "WHERE b.status = 'NY' AND EXISTS (SELECT 1 FROM begaran_handling bh WHERE bh.begaran_id = b.id) "
+            "WHERE (b.status = 'NY' OR EXISTS (SELECT 1 FROM overklagande o WHERE o.begaran_id = b.id AND o.omprovning_pagar = 1 "
+            "AND o.status IN ('OVERKLAGAD', 'OVERLAMNAD'))) "
+            "AND EXISTS (SELECT 1 FROM begaran_handling bh WHERE bh.begaran_id = b.id) "
             "ORDER BY CASE WHEN b.tilldelad_id = ? THEN 0 ELSE 1 END, b.tidsmal_at", (user_id,)):
         b = dict(b)
+        b["omprovning"] = _omprovning(conn, b["id"])
         # Vem är begäran tilldelad?
         if b["tilldelad_id"]:
             u = conn.execute("SELECT namn FROM anvandare WHERE id = ?", (b["tilldelad_id"],)).fetchone()

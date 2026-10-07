@@ -1,11 +1,11 @@
 id: yttrande_overklagande
 kategori: yttrande
 taggar: ["yttrande", "overklagande"]
-variabler: ["huvudman", "diarienummer", "overklagande_nr", "beslutet", "skolans_uppfattning", "skal", "beslutsfattare", "datum"]
+variabler: ["huvudman", "kammarratt", "diarienummer", "overklagande_nr", "beslutet", "skolans_uppfattning", "skal", "beslutsfattare", "datum"]
 nar_anvands: När ett överklagande har kommit in i tid och skolan skickar det till kammarrätten. Yttrandet följer med överklagandet.
 ---
 
-# Yttrande till kammarrätten
+# Yttrande till {{kammarratt}}
 
 {{huvudman}} yttrar sig i ärende {{overklagande_nr}}. Överklagandet gäller beslutet i ärende {{diarienummer}}.
 

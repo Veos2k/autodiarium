@@ -333,8 +333,24 @@ async def installningar_uppgifter_post(request: Request):
             from .ui import UPPGIFTER
             mal_andrat = False
             for key in [n for n, _, _ in UPPGIFTER] + ["avgift_kopia_kr_per_sida", "avgift_fri_sidor", "swish_nummer",
-                                                       "mal_utan_sekretess_dagar", "mal_med_sekretess_dagar"]:
+                                                       "mal_utan_sekretess_dagar", "mal_med_sekretess_dagar", "kammarratt"]:
                 if key not in body:
+                    continue
+                if key == "kammarratt":
+                    # Kammarrätten för överklaganden: tomt = standardvärdet (Kammarrätten i Stockholm).
+                    val = " ".join(str(body[key]).split())
+                    if len(val) > 100 or (val and not re.fullmatch(r"[\w .,\-–()åäöÅÄÖéÉ]+", val)):
+                        raise HTTPException(400, "Skriv namnet på en kammarrätt, till exempel Kammarrätten i Stockholm.",
+                                            headers={"X-Fel-Falt": "kammarratt"})
+                    fore = conn.execute("SELECT varde FROM installning WHERE nyckel = 'kammarratt'").fetchone()
+                    if (fore["varde"] if fore else "") == val:
+                        continue
+                    if val:
+                        conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('kammarratt', ?)", (val,))
+                    else:
+                        conn.execute("DELETE FROM installning WHERE nyckel = 'kammarratt'")
+                    logg(conn, "ANVANDARE", "UPDATE" if val else "DELETE", "installning", "kammarratt", aktor_id=str(user["id"]),
+                         fore=fore["varde"] if fore else None, efter=val or None)
                     continue
                 if key.startswith("mal_"):
                     # Skolans tidsmål i arbetsdagar: 0 = samma arbetsdag. Tomt = standardvärdet.
@@ -1585,12 +1601,22 @@ async def begaran_beslut(request: Request, id: int):
                     maskning_ids + [str(user["id"])]).fetchone()[0]
                 if egna > 0:
                     raise HTTPException(403, "Fyra ögon: någon annan än du ska besluta om maskningar som du själv har lagt till.")
-        # Begäran måste vara öppen
+        # Begäran måste vara öppen, eller beslutet prövas på nytt efter ett överklagande (omprövning)
         b = conn.execute("SELECT status, onskad_form FROM begaran WHERE id = ?", (id,)).fetchone()
         if not b:
             raise HTTPException(404, "Begäran finns inte.")
-        if b["status"] != "NY":
+        from . import overklagande as _ov
+        omprovning = _ov.omprovning_pagar(conn, id)
+        if b["status"] != "NY" and not omprovning:
             raise HTTPException(409, "Begäran är inte öppen.")
+        if omprovning:
+            if not user.get("kan_besluta"):
+                raise HTTPException(403, "Bara den som har delegation får fatta ett nytt beslut efter ett överklagande.")
+            # Omprövningen får aldrig lämna ut mindre än det beslut som överklagades.
+            try:
+                _ov.kontrollera_omprovning(conn, omprovning, typ, fil_ids, maskning_ids)
+            except ValueError as e:
+                raise HTTPException(400, str(e), headers={"X-Fel-Falt": "typ"})
         from .service import beslut_fatta, ONSKAD_FORMER
         vald_form = body.get("onskad_form") or None  # beslutsfattaren valde i beslutsvyn
         if vald_form and vald_form not in ONSKAD_FORMER:
@@ -1611,10 +1637,19 @@ async def begaran_beslut(request: Request, id: int):
                     conn.execute("UPDATE begaran SET onskad_form = ? WHERE id = ?", (vald_form, id))
                     logg(conn, "ANVANDARE", "UPDATE", "begaran", id, aktor_id=str(user["id"]),
                          fore=json.dumps({"onskad_form": b["onskad_form"]}), efter=json.dumps({"onskad_form": vald_form}))
+                utfall = _ov.efter_omprovning(conn, store, omprovning, user, bid) if omprovning else None
         except ValueError as e:
             raise HTTPException(400, str(e))
         except PermissionError as e:
             raise HTTPException(403, str(e))
+        if omprovning and request.headers.get("HX-Request"):
+            text = ("Klart. Det nya beslutet är fattat. Skolan lämnade ut allt, så överklagandet förföll. Skicka beslutet och handlingarna."
+                    if utfall == "FORFALLEN" else
+                    "Klart. Det nya beslutet är fattat. Överklagandet gäller nu det nya beslutet. Skicka beslutet och handlingarna, "
+                    "och skicka överklagandet skyndsamt vidare.")
+            return Response(content=json.dumps({"beslut_id": bid, "avgift_kr": avgift, "omprovning": utfall}),
+                            headers=kvitto(text, **{"HX-Redirect": f"/begaran/{id}?klart=beslut#nu"}),
+                            media_type="application/json")
         if request.headers.get("HX-Request"):
             return Response(content=json.dumps({"beslut_id": bid, "avgift_kr": avgift}),
                             headers={"HX-Redirect": f"/begaran/{id}?klart=beslut#nu"},

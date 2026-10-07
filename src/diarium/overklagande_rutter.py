@@ -99,7 +99,8 @@ def registrera_rutter(app):
         conn = get_db()
         try:
             try:
-                ov.spara_rattidsprovning(conn, id, user, form.get("fick_del"), form.get("hanvisning_fel") == "1")
+                ov.spara_rattidsprovning(conn, id, user, form.get("fick_del"), form.get("hanvisning_fel") == "1",
+                                         form.get("kr_inkom") == "1", form.get("kr_inkom_at"))
             except (ValueError, LookupError, PermissionError) as e:
                 raise fel(e)
             return till_arendet(id, conn, "Klart. Rättidsprövningen är uppdaterad.")
@@ -142,11 +143,10 @@ def registrera_rutter(app):
     @app.post("/api/overklaganden/{id}/paket")
     async def overklagande_paket(request: Request, id: int):
         user = get_user(request)
-        form = await request.form()
         conn = get_db()
         try:
             try:
-                ov.skapa_paket(conn, get_store(), id, user, form.get("kammarratt"))
+                ov.skapa_paket(conn, get_store(), id, user)
             except (ValueError, LookupError, PermissionError) as e:
                 raise fel(e)
             return till_arendet(id, conn, "Klart. Paketet till kammarrätten är klart. Skicka det skyndsamt.", "paket")
@@ -174,6 +174,51 @@ def registrera_rutter(app):
             except (ValueError, LookupError, PermissionError) as e:
                 raise fel(e)
             return till_arendet(id, conn, "Klart. Överklagandet är avvisat. Skicka beslutet till den som överklagade.")
+        finally:
+            conn.close()
+
+    # ---- Ompröva beslutet ----
+
+    @app.post("/api/overklaganden/{id}/omprovning")
+    async def overklagande_omprovning_starta(request: Request, id: int):
+        """Börja pröva beslutet på nytt: beslutet fattas på sidan Beslut."""
+        user = get_user(request)
+        conn = get_db()
+        try:
+            try:
+                ov.starta_omprovning(conn, id, user)
+                begaran_id = ov.hamta(conn, id)["begaran_id"]
+            except (ValueError, LookupError, PermissionError) as e:
+                raise fel(e)
+            return JSONResponse({"ok": True}, headers=kvitto(
+                "Klart. Omprövningen är påbörjad. Fatta det nya beslutet här. Det får inte fördröja överlämnandet.",
+                **{"HX-Redirect": f"/beslut#b{begaran_id}"}))
+        finally:
+            conn.close()
+
+    @app.post("/api/overklaganden/{id}/omprovning/avbryt")
+    async def overklagande_omprovning_avbryt(request: Request, id: int):
+        user = get_user(request)
+        conn = get_db()
+        try:
+            try:
+                ov.avbryt_omprovning(conn, id, user)
+            except (ValueError, LookupError, PermissionError) as e:
+                raise fel(e)
+            return till_arendet(id, conn, "Klart. Omprövningen är avbruten. Beslutet är som förut.")
+        finally:
+            conn.close()
+
+    @app.post("/api/overklaganden/{id}/kammarratt-underrattad")
+    async def overklagande_kammarratt_underrattad(request: Request, id: int):
+        user = get_user(request)
+        conn = get_db()
+        try:
+            try:
+                ov.kammarratt_underrattad(conn, id, user)
+            except (ValueError, LookupError, PermissionError) as e:
+                raise fel(e)
+            return till_arendet(id, conn, "Klart. Det är markerat att kammarrätten är underrättad.")
         finally:
             conn.close()
 

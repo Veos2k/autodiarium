@@ -311,7 +311,7 @@ def test_beslut_har_skal_och_skolans_overvaganden(env):
     assert t.index("Skäl") < t.index("Skolans överväganden") < t.index("Så överklagar du")
     assert "Vi har vägt elevens skydd mot allmänhetens insyn" in t.split("Skolans överväganden", 1)[1]
     assert "Vi har vägt elevens skydd" not in t.split("Skolans överväganden", 1)[0], "överväganden hör inte till skälen"
-    assert "kammarrätten" in t
+    assert "Kammarrätten i Stockholm" in t
     c = sqlite3.connect(db)
     try:
         assert "Vi har vägt" in c.execute("SELECT motivering FROM beslut WHERE id = ?", (bid,)).fetchone()[0]

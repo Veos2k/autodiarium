@@ -129,7 +129,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 |---|---|---|---|
 | `POST` | `/api/begaran` | ADMIN, BESLUTSFATTARE | Register a request (phone, visit, e-mail or letter) |
 | `POST` | `/api/begaran/{id}/aterkalla` | ADMIN, BESLUTSFATTARE | Close the download link |
-| `POST` | `/api/begaran/{id}/beslut` | ADMIN, BESLUTSFATTARE | Decide: release, partial refusal or refusal, with masking (step-up for masking and refusal) |
+| `POST` | `/api/begaran/{id}/beslut` | ADMIN, BESLUTSFATTARE | Decide: release, partial refusal or refusal, with masking (step-up for masking and refusal). Also used for a reconsideration of an appealed decision: then the request need not be open, only decision right is accepted, and the decision is refused (400, `X-Fel-Falt: typ`) if it does not release more than the appealed one or if it refuses or masks anything that was released. Releasing everything makes the appeal `FORFALLEN` |
 | `GET` | `/api/begaran/{id}/brev.pdf` | ADMIN, BESLUTSFATTARE | The reply as a letter to print, with the link |
 | `POST` | `/api/begaran/{id}/expediera` | ADMIN, BESLUTSFATTARE | Mark the request as dispatched |
 | `POST` | `/api/begaran/{id}/fullmakt` | ADMIN, BESLUTSFATTARE | Upload the power of attorney; it is stored as an incoming document in the case |
@@ -176,11 +176,14 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/delegation/aterkallelse/{id}/underskriven` | ADMIN | Register the signed revocation decision; the named people lose the right to decide |
 | `GET` | `/begaran/{id}/overklaga` | ADMIN | Form to register an appeal of a decision (`overklagande_rutter.py`) |
 | `POST` | `/api/begaran/{id}/overklagande` | ADMIN | Register an appeal: new case, the appeal as incoming document, cross-reference, notices |
-| `POST` | `/api/overklaganden/{id}/rattidsprovning` | ADMIN, BESLUTSFATTARE | Correct the day the requester got the decision, and whether the appeal instruction was wrong |
+| `POST` | `/api/overklaganden/{id}/rattidsprovning` | ADMIN, BESLUTSFATTARE | Correct the day the requester got the decision and the two exceptions in 45 § 2 FL: the appeal instruction was wrong or missing (`hanvisning_fel`), and the appeal reached the court of appeal in time (`kr_inkom`, optional `kr_inkom_at`). Logged |
 | `POST` | `/api/overklaganden/{id}/yttrande` | decision right | Save the draft of the school's statement |
 | `GET` | `/api/overklaganden/{id}/yttrande.pdf` | decision right | The draft statement as PDF |
-| `POST` | `/api/overklaganden/{id}/paket` | decision right | Make the package for the administrative court of appeal (cover letter, appeal, statement, decision, masked documents) |
-| `POST` | `/api/overklaganden/{id}/avvisa` | decision right | Dismiss an appeal that came too late (step-up) |
+| `POST` | `/api/overklaganden/{id}/paket` | decision right | Make the package for the administrative court of appeal (cover letter, appeal, statement, decision, the new decision after reconsideration, masked documents). The court is the setting `kammarratt`; no form field. Refused while a reconsideration is under way |
+| `POST` | `/api/overklaganden/{id}/avvisa` | decision right | Dismiss an appeal that came too late (step-up). Refused when either exception in 45 § 2 FL applies. The decision has its own appeal instruction |
+| `POST` | `/api/overklaganden/{id}/omprovning` | decision right | Start reconsideration ("Ompröva beslutet") of an appealed decision: the masking boxes of the decision become proposals again, and the decision is made on the Beslut page |
+| `POST` | `/api/overklaganden/{id}/omprovning/avbryt` | decision right | Cancel the reconsideration; the decision stays as it was |
+| `POST` | `/api/overklaganden/{id}/kammarratt-underrattad` | ADMIN, decision right | Mark that the court of appeal has been told about the new decision (removes the reminder) |
 | `POST` | `/api/overklaganden/{id}/dom` | ADMIN, decision right | Register the court's ruling and outcome |
 | `POST` | `/api/overklaganden/{id}/dom-atgardad` | ADMIN, decision right | Mark that the school has done what the ruling requires |
 | `POST` | `/api/arenden/{id}/lank` | ADMIN | Link a case to another case (related) |
@@ -199,7 +202,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/installningar/fyra-ogon` | ADMIN | Turn the four-eyes rule on or off |
 | `POST` | `/api/installningar/provlasning` | SYSADMIN | Register a test restore made by hand |
 | `POST` | `/api/installningar/tema` | SYSADMIN | Set the default theme |
-| `POST` | `/api/installningar/uppgifter` | ADMIN | Save the operator's details and fees |
+| `POST` | `/api/installningar/uppgifter` | ADMIN | Save the operator's details, fees, target times and the court of appeal (`kammarratt`) |
 
 ## Information management plan
 

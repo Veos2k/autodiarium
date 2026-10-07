@@ -235,7 +235,9 @@ CREATE TABLE IF NOT EXISTS arende_lank (
 CREATE INDEX IF NOT EXISTS idx_arende_lank_till ON arende_lank(till_id);
 
 -- Överklagande av ett beslut om avslag eller maskning (overklagande.py). status: OVERKLAGAD (rättidsprövas, yttrande
--- och paket), OVERLAMNAD (till kammarrätten), AVVISAD eller AVGJORD (kammarrätten har dömt). Datum är ÅÅÅÅ-MM-DD.
+-- och paket), OVERLAMNAD (till kammarrätten), AVVISAD, FORFALLEN (skolan ändrade beslutet och lämnade ut allt) eller
+-- AVGJORD (kammarrätten har dömt). Datum är ÅÅÅÅ-MM-DD. hanvisning_fel och kr_inkom är de två undantagen i 45 § andra
+-- stycket FL: då avvisas inte ett överklagande som kom in för sent. omprovning_pagar: skolan prövar beslutet på nytt.
 CREATE TABLE IF NOT EXISTS overklagande (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     begaran_id INTEGER NOT NULL REFERENCES begaran(id),
@@ -260,7 +262,16 @@ CREATE TABLE IF NOT EXISTS overklagande (
     dom_at TEXT,
     dom_atgardad_at TEXT,
     skapad_at TEXT NOT NULL,
-    skapad_av TEXT
+    skapad_av TEXT,
+    kr_inkom INTEGER NOT NULL DEFAULT 0,
+    kr_inkom_at TEXT,
+    omprovning_pagar INTEGER NOT NULL DEFAULT 0,
+    omprovning_beslut_id INTEGER,
+    omprovning_at TEXT,
+    forfallen_at TEXT,
+    forfallen_handling_id INTEGER,
+    kr_ska_underrattas INTEGER NOT NULL DEFAULT 0,
+    kr_underrattad_at TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_overklagande_begaran ON overklagande(begaran_id);
 CREATE INDEX IF NOT EXISTS idx_overklagande_arende ON overklagande(arende_id);
@@ -435,6 +446,15 @@ def _nya_kolumner(conn):
                     "legitimation_kontrollerad_at TEXT", "postadress TEXT"):
             if col.split()[0] not in beg_cols:
                 conn.execute(f"ALTER TABLE begaran ADD COLUMN {col}")
+    # överklagande: andra undantaget i 45 § FL och omprövning (2026-10-06)
+    ov_cols = [r[1] for r in conn.execute("PRAGMA table_info(overklagande)")]
+    if ov_cols:
+        for col in ("kr_inkom INTEGER NOT NULL DEFAULT 0", "kr_inkom_at TEXT", "omprovning_pagar INTEGER NOT NULL DEFAULT 0",
+                    "omprovning_beslut_id INTEGER", "omprovning_at TEXT", "forfallen_at TEXT",
+                    "forfallen_handling_id INTEGER", "kr_ska_underrattas INTEGER NOT NULL DEFAULT 0",
+                    "kr_underrattad_at TEXT"):
+            if col.split()[0] not in ov_cols:
+                conn.execute(f"ALTER TABLE overklagande ADD COLUMN {col}")
     # nya kolumner för användare
     anv_cols = [r[1] for r in conn.execute("PRAGMA table_info(anvandare)")]
     if anv_cols and "far_besluta" not in anv_cols:

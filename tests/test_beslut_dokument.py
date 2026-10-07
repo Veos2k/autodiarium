@@ -56,7 +56,7 @@ def test_delvis_avslag_23_2_st2_fran_mallen(env):
                   "Begäran inkom:", "utredningen om min dotter", "Utredning – kränkande behandling – åk 4B",
                   "rakt skaderekvisit", "Namnet på eleven kan skada eleven",
                   "Bo Beslutsfattare", "med stöd av delegationsbeslut i ärende 20",
-                  "Så överklagar du", "kammarrätten", "Exempelskolan AB", "Box 123, 123 45 Exempelstad",
+                  "Så överklagar du", "Kammarrätten i Stockholm", "Exempelskolan AB", "Box 123, 123 45 Exempelstad",
                   "registrator@skolan.example"):
         assert maste in t, maste
     assert re.search(r"Lämnas inte ut \(maskerat\): .*sida 1.*OSL 23:2 st\.2|Lämnas inte ut \(maskerat\): .*OSL 23:2 st\.2.*sida 1", t)

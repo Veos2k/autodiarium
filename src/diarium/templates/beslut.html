@@ -10,15 +10,30 @@
 <p class="kort">Ingen begäran väntar på beslut. En begäran kommer hit när någon har lagt till minst en handling.</p>
 {% endif %}
 {% for b in begaraner %}
-<details class="begaran" id="b{{ b.id }}">
+<details class="begaran" id="b{{ b.id }}"{% if b.omprovning %} open{% endif %}>
     <summary>
-        <h2><a href="/begaran/{{ b.id }}">{{ b.arende_nr or ("Begäran " ~ b.id) }}</a> – {{ koder.get(b.typ, b.typ) }}</h2>
+        <h2><a href="/begaran/{{ b.id }}">{{ b.arende_nr or ("Begäran " ~ b.id) }}</a> – {{ koder.get(b.typ, b.typ) }}{% if b.omprovning %} <span class="badge badge-varning">Omprövning</span>{% endif %}</h2>
         <span class="begaran-meta">Mottagen {{ b.mottagen_at | datum }} · Tidsmål {{ b.tidsmal_at | dag }}
         · Ansvarig: {% if b.tilldelad_id == user.id %}<strong>du</strong>{% else %}{{ b.tilldelad_namn or "ingen än" }}{% endif %}
         · {{ b.handlingar | length }} {{ "handling" if b.handlingar | length == 1 else "handlingar" }}
         {% if b.rutor %}· {{ b.rutor | length }} {{ "maskeringsruta" if b.rutor | length == 1 else "maskeringsrutor" }}{% endif %}</span>
     </summary>
     <p class="begaran-lank"><a href="/begaran/{{ b.id }}">Se hela begäran, bakgrunden och sökningarna</a></p>
+    {% if b.omprovning %}
+    <div class="notis varning omprovning" role="note" id="omprovning-{{ b.id }}">
+        <p><strong>Ompröva beslutet efter överklagande.</strong> Beslutet ({{ b.omprovning.beslut_typ | lower }} {{ b.omprovning.beslut_datum }}) har överklagats
+        (<a href="/arenden/{{ b.omprovning.arende_id }}#overklagande">ärende {{ b.omprovning.arende_nr }}</a>). Fatta ett nytt beslut som lämnar ut <em>mer</em> än förut:
+        ta bort maskningsrutor eller lämna ut en handling hel. Du får inte avslå eller maska något som det första beslutet lämnade ut.</p>
+        <p>Lämnar du ut allt som begärdes förfaller överklagandet. Lämnar du ut en del går överklagandet vidare med det nya beslutet.
+        Omprövningen får inte fördröja överlämnandet till kammarrätten: det ska ske skyndsamt (46 § förvaltningslagen).
+        {% if b.omprovning.overlamnad %}Överklagandet är redan skickat till {{ b.omprovning.kammarratt }}. Skolan ska då också underrätta domstolen.{% endif %}</p>
+        {% if user.kan_besluta %}
+        <form hx-post="/api/overklaganden/{{ b.omprovning.id }}/omprovning/avbryt" hx-disabled-elt="button" hx-confirm="Avbryta omprövningen? Beslutet är som förut.">
+            <button type="submit" class="sekundar">Avbryt omprövningen</button>
+        </form>
+        {% endif %}
+    </div>
+    {% endif %}
     {% if b.anonym_prov %}
     <div class="notis varning anonym-prov" role="note">
         <p>Sökanden är anonym. Pröva sekretessen som om uppgifterna lämnas till vem som helst. Om prövningen kräver det kan du fråga om sökanden frivilligt vill berätta vem hen är (mallen Fråga frivilligt inför prövning).</p>
@@ -100,6 +115,7 @@
             </ol>
             {% endif %}
             {# En ruta för båda sätten att maska (beslut av användaren 2026-09-27): skriv en text, eller rita på sidan. #}
+            {% if not b.omprovning %}
             <form class="maska-form" hx-post="/api/maskning" hx-disabled-elt="button" data-kraver-inmatning>
                 <input type="hidden" name="fil_id" value="{{ h.fil_id }}">
                 {% for f in ("sida", "x0", "y0", "x1", "y1") %}<input type="hidden" name="{{ f }}" value="">{% endfor %}
@@ -119,6 +135,7 @@
                 </fieldset>
             </form>
             {{ lagrumsguide(lagrum_lista, "Jämför alla lagrum: vilket ska jag välja?") }}
+            {% else %}<p><small>Du kan bara ta bort rutor vid en omprövning. Du kan inte maska mer.</small></p>{% endif %}
         </div>
         {% endif %}
     </details>
