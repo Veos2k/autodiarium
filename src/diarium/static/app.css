@@ -677,6 +677,14 @@ details.annan-provar { margin-top: 1rem; }
   .topp-inre .anvandare { font-size: 0; gap: 0; padding: .2rem; }
 }
 
+/* Toppmenyn: menyvalen delas aldrig på två rader. Ryms inte allt på en rad, sätter app.js klassen tva-rader:
+   märket, ikonerna och namnet står överst och alla menyval på en egen rad under. */
+.topp-inre > .nav:not(.ikoner) { flex-wrap: nowrap; }
+.topp-inre.tva-rader { flex-wrap: wrap; row-gap: .25rem; }
+.topp-inre.tva-rader > .nav:not(.ikoner) { order: 3; flex: 1 0 100%; overflow-x: auto; scrollbar-width: none; }
+.topp-inre.tva-rader > .nav.ikoner { order: 2; margin-left: auto; }
+.topp-inre.tva-rader > .anvandare { order: 2; margin-left: 0; }
+
 /* Instruktioner: lika bred som korten under */
 details.instruktion { width: auto; max-width: none; }
 

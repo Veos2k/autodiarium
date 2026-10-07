@@ -1030,3 +1030,16 @@ document.addEventListener('submit', e => {
             JSON.stringify(sektioner.filter(x => x.open).map(namn))));
     });
 })();
+
+// Toppmenyn: ryms inte allt på en rad, får menyvalen en egen rad under märket i stället för att delas på flera rader.
+(() => {
+    const topp = document.querySelector('.topp-inre');
+    if (!topp) return;
+    const anpassa = () => {
+        topp.classList.remove('tva-rader');
+        topp.classList.toggle('tva-rader', topp.scrollWidth > topp.clientWidth);
+    };
+    anpassa();
+    addEventListener('resize', anpassa);
+    document.fonts?.ready.then(anpassa);
+})();
