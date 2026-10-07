@@ -58,8 +58,8 @@
 {% endif %}
 
 <h2>Pågående ({{ oppna | length }})</h2>
-{% if oppna %}{{ tabell(oppna, "begaran-oppna", "Pågående begäran") }}{% else %}<p>Inga pågående begäran.</p>{% endif %}
+{% if oppna %}{{ tabell(oppna, "begaran-oppna", "Pågående begäranden") }}{% else %}<p>Inga pågående begäranden.</p>{% endif %}
 
 <h2>Klara</h2>
-{% if klara %}{{ tabell(klara, "begaran-klara", "Klara begäran") }}{% else %}<p>Inga klara begäran ännu.</p>{% endif %}
+{% if klara %}{{ tabell(klara, "begaran-klara", "Klara begäranden") }}{% else %}<p>Inga klara begäranden ännu.</p>{% endif %}
 {% endblock %}

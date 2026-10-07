@@ -1,5 +1,5 @@
 """Varje begäran är också ett ärende. Idag och Sök ska säga samma sak med samma ord (beslut av användaren 2026-10-07):
-Idag räknar öppna ärenden och öppna begäran var för sig, och fliken Ärenden i Sök visar med knappar vad listan innehåller."""
+Idag listar öppna ärenden och öppna begäranden var för sig, och fliken Ärenden i Sök visar med knappar vad listan innehåller."""
 import sqlite3
 
 from bs4 import BeautifulSoup
@@ -15,21 +15,47 @@ def _antal(db, villkor):
         c.close()
 
 
-def test_idag_raknar_arenden_och_begaran_var_for_sig(env):
+def test_idag_pagaende_processer_listar_oppna_begaranden_och_arenden(env):
+    """Pågående processer på Idag (användaren 2026-10-07): egna grupper med antal, en rad per öppen begäran och
+    ett öppet ärende med länk, och förklaringen i ett eget stycke (stod förut på samma rad som antalen)."""
     client, db = env
     logga_in(client, "ADMIN")
     arenden = _antal(db, "status = 'OPPEN' AND typ = 'ARENDE'")
-    begaran = _antal(db, "status = 'OPPEN' AND typ LIKE 'BEGARAN%'")
-    assert arenden and begaran
+    c = sqlite3.connect(db)
+    begaranden = c.execute("SELECT COUNT(*) FROM begaran WHERE status IN ('NY', 'BESLUTAD')").fetchone()[0]
+    c.close()
+    assert arenden and begaranden
     s = BeautifulSoup(client.get("/", headers={"Accept": "text/html"}).text, "html.parser")
-    a = s.select_one('a[href="/sok?visa=arenden&status=OPPEN&typ=arende"]')
-    b = s.select_one('a[href="/sok?visa=arenden&status=OPPEN&typ=begaran"]')
-    assert a and a.get_text(strip=True).startswith(f"{arenden} ")
-    assert b and b.get_text(strip=True).startswith(f"{begaran} ") and "begäran" in b.get_text()
-    # Länkarna ger listor med lika många rader som siffran säger.
-    for lank, n in ((a["href"], arenden), (b["href"], begaran)):
-        sida = BeautifulSoup(client.get(lank, headers={"Accept": "text/html"}).text, "html.parser")
-        assert len(sida.select("table.arenden tbody tr")) == n, lank
+    sek = s.select_one("#pagaende")
+    rubriker = [h.get_text(strip=True) for h in sek.select("h3")]
+    assert rubriker == [f"Begäranden ({begaranden})", f"Ärenden ({arenden})"]
+    listor = sek.select("ul.pagaende-lista")
+    assert len(listor[0].select("li")) == min(begaranden, 10) and len(listor[1].select("li")) == min(arenden, 10)
+    assert all(li.select_one("a[href^='/begaran/']") and li.select_one(".fas") for li in listor[0].select("li"))
+    assert all(li.select_one("a[href^='/arenden/']") for li in listor[1].select("li"))
+    assert "Varje begäran är också ett ärende" in sek.select_one("p.ledtext").get_text()
+    # Ordningen: Att göra nu, Pågående processer, sedan Sedan sist.
+    ids = [x["id"] for x in s.select("section.kort[id]")]
+    assert ids.index("att-gora") < ids.index("pagaende")
+    for lank in ("/sok?visa=arenden&status=OPPEN&typ=arende", "/sok?visa=arenden&status=OPPEN&typ=begaran"):
+        assert client.get(lank, headers={"Accept": "text/html"}).status_code == 200
+
+
+def test_pagaende_processer_hogst_tio_med_visa_alla(env):
+    client, db = env
+    c = sqlite3.connect(db)
+    for i in range(12):
+        c.execute("INSERT INTO arende (arende_nr, rubrik, typ, status, oppnad_at) VALUES (?, ?, 'ARENDE', 'OPPEN', ?)",
+                  (f"2099-{i:04d}", f"Testärende {i}", f"2026-01-{i + 1:02d}T10:00:00+01:00"))
+    c.commit()
+    arenden = c.execute("SELECT COUNT(*) FROM arende WHERE status = 'OPPEN' AND typ = 'ARENDE'").fetchone()[0]
+    c.close()
+    logga_in(client, "ADMIN")
+    s = BeautifulSoup(client.get("/", headers={"Accept": "text/html"}).text, "html.parser")
+    listor = s.select("#pagaende ul.pagaende-lista")
+    assert len(listor[-1].select("li")) == 10
+    visa = s.select_one('#pagaende a[href="/sok?visa=arenden&status=OPPEN&typ=arende"]')
+    assert visa and visa.get_text(strip=True) == f"Visa alla {arenden} ärenden"
 
 
 def test_fliken_arenden_visar_knappar_med_antal_och_rubriken_foljer_valet(env):
@@ -41,9 +67,9 @@ def test_fliken_arenden_visar_knappar_med_antal_och_rubriken_foljer_valet(env):
     knappar = {k.get_text(" ", strip=True).rsplit(" ", 1)[0]: int(k.select_one(".antal").get_text()) for k in s.select(".typval a.chip")}
     assert knappar == {"Alla": alla, "Ärenden": arenden, "Begäran": begaran}
     assert s.select_one(".typval a.aktiv").get_text(" ", strip=True).startswith("Alla")
-    assert s.select_one("#resultat h2").get_text(strip=True) == f"Alla ärenden ({alla}), varav {begaran} begäran"
+    assert s.select_one("#resultat h2").get_text(strip=True) == f"Alla ärenden ({alla}), varav {begaran} {'begäran' if begaran == 1 else 'begäranden'}"
     s = BeautifulSoup(client.get("/sok?visa=arenden&typ=begaran", headers={"Accept": "text/html"}).text, "html.parser")
-    assert s.select_one("#resultat h2").get_text(strip=True) == f"Alla begäran ({begaran})"
+    assert s.select_one("#resultat h2").get_text(strip=True) == f"Alla begäranden ({begaran})"
     assert s.select_one('input[type=hidden][name=typ]')["value"] == "begaran", "status och process ska behålla valet"
     s = BeautifulSoup(client.get("/sok?visa=arenden&typ=arende", headers={"Accept": "text/html"}).text, "html.parser")
     assert s.select_one("#resultat h2").get_text(strip=True) == f"{arenden} ärenden"

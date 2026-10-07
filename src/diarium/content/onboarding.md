@@ -17,7 +17,7 @@ Du får en personlig inloggningskod av administratören. Koden är din och får 
 Du loggas ut automatiskt efter två timmar utan aktivitet, och alltid efter tolv timmar. Logga ut själv när du lämnar datorn. Efter tio felaktiga koder inom 15 minuter spärras inloggningen från er adress i 15 minuter. Datorerna på skolans nät delar ofta adress, så spärren kan gälla fler än dig.
 
 ## De tre vyerna (30 minuter)
-1. **Idag (10 minuter):** listan med AI-förslag som ska granskas och öppna begäran med tidsmål. Öppna tre handlingar och jämför AI-stödets beskrivning med själva handlingen.
+1. **Idag (10 minuter):** listan med AI-förslag som ska granskas och öppna begäranden med tidsmål. Öppna tre handlingar och jämför AI-stödets beskrivning med själva handlingen.
 2. **Sök (10 minuter):** sök på ett ämne, till exempel "skolskjuts". Öppna ett ärende och se hur handlingarna hänger ihop. Öppna en handling och se att uppgifterna går att ändra direkt i tabellen, men spara inget.
 3. **Beslut (10 minuter, bara beslutsfattare):** öppna en övningsbegäran. Titta på maskningsförslagen, checklistan och bekräftelsen. Fatta inte beslut i en riktig begäran under introduktionen.
 

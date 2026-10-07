@@ -412,7 +412,7 @@ def tool_arende_foresla(handling_id: int, arende_id: int = 0, ny_rubrik: str = "
 
 @mcp.tool(name="begaran_vantande")
 def tool_begaran_vantande() -> list:
-    """Listar begäran som väntar på AI-förslag."""
+    """Listar begäranden som väntar på AI-förslag."""
     conn = connect(_get_db_path())  # auth done in AuthMiddleware
     try:
         rader = begaran_vantande(conn)

@@ -35,6 +35,8 @@ pyproject.toml, uv.lock the package, its commands and the exact library versions
 | `api.py` | The FastAPI app, middleware (CSRF, security headers, receipts `X-Klart`, request context), the JSON and form API under `/api/`, the startup checks |
 | `ui.py` | The HTML pages (`register_ui_routes`), login and logout, file download, the public download page, help and wiki pages, `tema.css` |
 | `auth.py` | Sessions in the database, the lockout against guessing codes, reading the user from the cookie or the Bearer header |
+| `handelser.py` | *Sedan sist*: what other users have done since your previous login, read from the log. Shows only some actions; never the AI's, logins, reads or chat. |
+| `idag.py` | *Pågående processer* on Idag: open requests (phase, time status) and open cases, at most 10 of each. |
 | `guide.py` | The fixed texts: the next step on each page, the *Att göra nu* list, the phases and flows, receipts (`KLART`, `KLART_API`), the AI's state for a document. No AI. |
 | `datumformat.py` | Date formats per user |
 | `soklista.py` | Search and lists: free text over all details and the documents' text, filters, sorting, paging, CSV cells |

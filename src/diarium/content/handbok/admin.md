@@ -16,7 +16,7 @@ Den här handboken är för dig som är registrator eller systemadministratör. 
 ![Sidan Idag med listan Att granska och knappen Godkänn markerade](/static/hjalp/admin_idag.png)
 Börja dagen i vyn **Idag**.
 - **Att granska:** listan med AI-förslag. Läs beskrivningen och kontrollera att den inte innehåller namn, hälsouppgifter eller händelsedetaljer. Markera de som är rätt och klicka **Godkänn markerade**.
-- **Begäran:** alla öppna begäran om allmän handling med tidsmål. Ta de äldsta först.
+- **Begäran:** alla öppna begäranden om allmän handling med tidsmål. Ta de äldsta först.
 - Titta efter larm. Larm går till beslutsfattaren, men du ser dem också.
 
 Massgranskning är tillåten för enkla handlingar, till exempel fakturor och kallelser. Granska handlingar med sekretessförslag eller larm en och en.
@@ -69,7 +69,7 @@ Sidan **Sök** hittar handlingar på nästan allt: ord i beskrivningen eller i s
 E-post visas läsbart, med avkodade tecken. Originalfilen sparas alltid oförändrad och kan laddas ner från samma sida.
 
 ## Begäran om allmän handling
-Alla begäran finns under **Begäran** i menyn. Där ser du pågående och klara begäran och hur nära tidsmålet de är.
+Alla begäranden finns under **Begäran** i menyn. Där ser du pågående och klara begäranden och hur nära tidsmålet de är.
 
 1. **Registrera direkt**, även när begäran kommer per telefon eller vid besök. Öppna **Begäran → Registrera en ny begäran** och skriv kort vad personen begär. Kom begäran med e-post eller brev som redan finns i diariet, men AI-stödet har inte sett att det är en begäran? Öppna handlingen och välj **Starta begäran från den här handlingen**. Då följer brevet med. Ge personen ärendenumret.
 2. **Fråga inte** vem personen är eller varför (29 kap. 16 c § skollagen). En kontaktuppgift får du be om om vi ska skicka något, men det är frivilligt. Fyll i det personen själv lämnar under **Uppgifter om den som begär**.
@@ -113,8 +113,8 @@ Riktlinjen säger att sekretessbelagda uppgifter inte får skickas med vanlig e-
 ## Användare, roller och ersättare
 Det finns fyra roller:
 - **Systemadministratör:** gör allt som registratorn gör. Sköter dessutom användare och roller, säkerhetskopian och standardtemat för alla.
-- **Registrator:** registrerar, hanterar begäran om handlingar och sköter huvudmannens uppgifter, avgifter, delegationen, informationshanteringsplanen och lagwikin.
-- **Beslutsfattare:** registrerar och hanterar begäran. Beslutar om maskning och avslag om hen finns med i delegationsbeslutet.
+- **Registrator:** registrerar, hanterar begäranden om handlingar och sköter huvudmannens uppgifter, avgifter, delegationen, informationshanteringsplanen och lagwikin.
+- **Beslutsfattare:** registrerar och hanterar begäranden. Beslutar om maskning och avslag om hen finns med i delegationsbeslutet.
 - **Revisor:** läser och kontrollerar loggen. Ser inga handlingar och ändrar ingenting.
 
 En beslutsfattare måste ha en hänvisning till delegationsbeslut. Ersättare vid semester och sjukdom utses i delegationsordningen och läggs in som egen användare med egen hänvisning. Dela aldrig inloggning.

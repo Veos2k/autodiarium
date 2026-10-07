@@ -31,7 +31,7 @@ Du får fråga efter sökandens identitet eller syfte bara om det behövs för a
 ## Maskning i Beslut-vyn
 
 ![Beslut-vyn med en begäran, AI:ns bedömning och en föreslagen maskningsruta på sidan](/static/hjalp/bf_beslut.png)
-1. Öppna **Beslut**. Här finns alla öppna begäran som har minst en handling. Det som är tilldelat dig står först. Överst ser du hela begäran, sökorden och de senaste kommentarerna. Klicka på ärendenumret för att se begäransidan med bakgrunden.
+1. Öppna **Beslut**. Här finns alla öppna begäranden som har minst en handling. Det som är tilldelat dig står först. Överst ser du hela begäran, sökorden och de senaste kommentarerna. Klicka på ärendenumret för att se begäransidan med bakgrunden.
 2. Under varje handling ser du AI-stödets bedömning och maskningsförslag. Ett förslag är inte ett beslut.
 3. Ta bort en ruta som inte behövs i listan **Maskningsrutor**: klicka på papperskorgen på raden.
 4. Lägg till en maskning i rutan **Maska mer**. Den har två sätt:

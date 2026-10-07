@@ -1061,3 +1061,13 @@ details.handling:not(.chatt):not(.installning) > summary .handling-meta { margin
   .med-ratt { grid-template-columns: minmax(0, 1fr); width: auto; }
   .med-ratt li { grid-template-columns: minmax(0, 1fr); row-gap: .4rem; justify-items: start; }
 }
+
+
+/* Idag: Pågående processer och Sedan sist. En rad per post, inga punkter, datum och status i grått. */
+.ledtext { color: var(--muted); font-size: .9rem; margin: -.25rem 0 .75rem; }
+.pagaende-lista, .handelser { list-style: none; padding: 0; margin: .25rem 0 1rem; }
+.pagaende-lista li, .handelser li { padding: .5rem 0; border-bottom: 1px solid var(--border); }
+.pagaende-lista li { display: flex; flex-wrap: wrap; gap: .5rem; align-items: baseline; }
+.pagaende-lista li:last-child, .handelser li:last-child { border-bottom: 0; }
+.pagaende-lista small, .handelse-tid { color: var(--muted); }
+.handelse-tid { display: block; font-size: .8rem; margin-top: .15rem; }

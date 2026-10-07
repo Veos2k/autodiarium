@@ -107,7 +107,7 @@ def verktyg_for(roll):
             "type": "function",
             "function": {
                 "name": "vantar_pa_mig",
-                "description": "Hur mycket som väntar på personen: antal att granska, begäran, rättelser och notiser. "
+                "description": "Hur mycket som väntar på personen: antal att granska, begäranden, rättelser och notiser. "
                                "Sidan Idag öppnas, där allt finns.",
                 "parameters": {"type": "object", "properties": {}},
             }
@@ -327,8 +327,8 @@ async def svara(conn, user, fraga, historik, sida=None):
     if roll == "REVISOR":
         messages[0]["content"] += (
             "\n\n## Vad revisorn kan göra\nRevisorn granskar att diariet sköts rätt, men har inte tillgång till innehållet "
-            "i diariet: inte sökningen, ärenden, handlingar, begäran eller beslut. Du kan inte heller söka eller öppna "
-            "sådant åt revisorn. Ber revisorn dig söka efter ärenden, handlingar, elever, personer eller begäran: säg "
+            "i diariet: inte sökningen, ärenden, handlingar, begäranden eller beslut. Du kan inte heller söka eller öppna "
+            "sådant åt revisorn. Ber revisorn dig söka efter ärenden, handlingar, elever, personer eller begäranden: säg "
             "direkt och kort att revisorn inte har tillgång till det i Diariet. Sök inte i handboken i stället, och "
             "erbjud aldrig att öppna ett ärende, en handling eller en begäran. Säg vad revisorn kan göra: verifiera "
             "loggen på sidan [Verifiera loggen](/logg/verifiera), läsa [handboken för revisorn](/hjalp/handbok/revisor) "
@@ -702,7 +702,7 @@ def vantar_pa_mig(conn, user):
 
 REVISOR_STANGT = ("/sok", "/arenden", "/handlingar", "/begaran", "/beslut", "/skapa", "/filer", "/installningar",
                   "/diarieutdrag.csv", "/sok.csv")
-REVISOR_NEJ = ("Revisorn har inte tillgång till innehållet i diariet: inte sökningen, ärenden, handlingar, begäran "
+REVISOR_NEJ = ("Revisorn har inte tillgång till innehållet i diariet: inte sökningen, ärenden, handlingar, begäranden "
                "eller beslut. Säg det kort och vänligt till personen, och erbjud inte att öppna eller söka något sådant. "
                "Revisorn kan verifiera loggen (/logg/verifiera) och läsa handboken och lagwikin.")
 
@@ -1091,9 +1091,9 @@ def sidans_sammanhang(conn, sida):
 SIDOR = [
     (r"/", "Idag (det som väntar på personen)"),
     (r"/sok", "Sök (listan med handlingar)"),
-    (r"/begaran", "Begäran (listan med alla begäran)"),
+    (r"/begaran", "Begäran (listan med alla begäranden)"),
     (r"/begaran/(\d+)", "begäran {0}"),
-    (r"/beslut", "Beslut (begäran som ska prövas)"),
+    (r"/beslut", "Beslut (begäranden som ska prövas)"),
     (r"/handlingar/(\d+)", "handling {0}"),
     (r"/arenden/(\d+)", "ärende {0}"),
     (r"/sakerhetskopia", "Säkerhetskopia"),

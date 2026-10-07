@@ -1,0 +1,14 @@
+{% if sedan_sist %}
+<section class="kort" id="sedan-sist" aria-labelledby="sedan-sist-rubrik">
+<h2 id="sedan-sist-rubrik">Sedan sist</h2>
+<ul class="handelser">
+{% for n in sedan_sist[:10] %}
+<li>{% if n.lank %}<a href="{{ n.lank }}">{{ n.skal }}</a>{% else %}{{ n.skal }}{% endif %}<small class="handelse-tid">{{ n.ts | datum }}</small></li>
+{% endfor %}
+</ul>
+{% if sedan_sist | length > 10 %}
+<p><a href="/sedan-sist">Visa alla {{ sedan_sist | length }} händelser</a></p>
+{% endif %}
+<button type="button" class="sekundar" hx-post="/api/notiser/lasta" hx-disabled-elt="this">Markera som lästa</button>
+</section>
+{% endif %}

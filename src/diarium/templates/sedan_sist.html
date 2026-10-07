@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Sedan sist - Autodiarium{% endblock %}
+{% block heading %}Sedan sist{% endblock %}
+{% block content %}
+
+{% if sedan_sist %}
+<ul class="handelser">
+{% for n in sedan_sist %}
+<li>{% if n.lank %}<a href="{{ n.lank }}">{{ n.skal }}</a>{% else %}{{ n.skal }}{% endif %}<small class="handelse-tid">{{ n.ts | datum }}</small></li>
+{% endfor %}
+</ul>
+<button type="button" class="sekundar" hx-post="/api/notiser/lasta" hx-disabled-elt="this">Markera som lästa</button>
+{% else %}
+<p>Inget nytt sedan sist.</p>
+{% endif %}
+
+{% endblock %}

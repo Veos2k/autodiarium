@@ -708,20 +708,32 @@ def register_ui_routes(app):
 
             from .guide import att_gora
             from .service import notiser_sedan_sist
-            # Varje begäran är också ett ärende (eget ärendenummer). Idag räknar dem var för sig, så att orden stämmer med Sök.
-            oppna_arenden = conn.execute("SELECT COUNT(*) FROM arende WHERE status = 'OPPEN' AND typ = 'ARENDE'").fetchone()[0]
-            oppna_begaran = conn.execute("SELECT COUNT(*) FROM arende WHERE status = 'OPPEN' AND typ LIKE 'BEGARAN%'").fetchone()[0]
+            from .idag import pagaende_processer
             html = render_template("idag.html", {
                 "active": "idag",
                 "user": user,
-                "oppna_arenden": oppna_arenden,
-                "oppna_begaran": oppna_begaran,
+                "pagaende": pagaende_processer(conn),
                 "ogranskade": [dict(r) for r in ogranskade],
                 "rattelser": [dict(r) for r in rattelser],
                 "taggforslag": [dict(r) for r in taggforslag],
                 "sedan_sist": notiser_sedan_sist(conn, user),
                 "att_gora": att_gora(conn, user),
                 "falt_namn": FALT_NAMN,
+            })
+            return Response(html, media_type="text/html")
+        finally:
+            conn.close()
+
+    @app.get("/sedan-sist")
+    async def sedan_sist_page(request: Request):
+        user = require_user(request)
+        conn = get_db()
+        try:
+            from .service import notiser_sedan_sist
+            html = render_template("sedan_sist.html", {
+                "active": "idag",
+                "user": user,
+                "sedan_sist": notiser_sedan_sist(conn, user),
             })
             return Response(html, media_type="text/html")
         finally:

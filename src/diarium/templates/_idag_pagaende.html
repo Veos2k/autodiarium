@@ -1,0 +1,36 @@
+{% if pagaende.antal_begaranden > 0 or pagaende.antal_arenden > 0 %}
+<section class="kort" id="pagaende" aria-labelledby="pagaende-rubrik">
+<h2 id="pagaende-rubrik">Pågående processer</h2>
+<p class="ledtext">Varje begäran är också ett ärende med eget nummer. Ett ärende står öppet tills du avslutar det.</p>
+{% if pagaende.begaranden %}
+<h3>Begäranden ({{ pagaende.antal_begaranden }})</h3>
+<ul class="pagaende-lista">
+{% for b in pagaende.begaranden %}
+    <li>
+        <a href="{{ b.url }}">{{ b.nr }} {{ b.rubrik }}{% if b.gdpr %} (GDPR){% endif %}</a>
+        <span class="fas fas-{{ b.fas }}">{{ b.fas_namn }}</span>
+        {% if b.tid %}<span class="bricka {{ {'Försenad': 'fel', 'Snart': 'varning', 'I tid': 'ok'}[b.tid] }}">{{ b.tid }}</span>{% endif %}
+        <small>Mottagen {{ b.oppnad | datum }}</small>
+    </li>
+{% endfor %}
+</ul>
+{% if pagaende.antal_begaranden > 10 %}
+<p><a href="/sok?visa=arenden&amp;status=OPPEN&amp;typ=begaran">Visa alla {{ pagaende.antal_begaranden }} begäranden</a></p>
+{% endif %}
+{% endif %}
+{% if pagaende.arenden %}
+<h3>Ärenden ({{ pagaende.antal_arenden }})</h3>
+<ul class="pagaende-lista">
+{% for a in pagaende.arenden %}
+    <li>
+        <a href="{{ a.url }}">{{ a.nr }} {{ a.rubrik }}</a>
+        <small>Öppnat {{ a.oppnad | datum }}</small>
+    </li>
+{% endfor %}
+</ul>
+{% if pagaende.antal_arenden > 10 %}
+<p><a href="/sok?visa=arenden&amp;status=OPPEN&amp;typ=arende">Visa alla {{ pagaende.antal_arenden }} ärenden</a></p>
+{% endif %}
+{% endif %}
+</section>
+{% endif %}

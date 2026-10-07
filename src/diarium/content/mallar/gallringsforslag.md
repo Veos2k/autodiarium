@@ -17,7 +17,7 @@ Process: {{process}}
 Bevarandetid: {{bevarandetid}}
 Stöd för gallring: {{stod}}
 
-Kontrollerat: handlingarna ingår inte i öppna ärenden, pågående begäran eller GDPR-begäran.
+Kontrollerat: handlingarna ingår inte i öppna ärenden, pågående begäranden eller GDPR-begäranden.
 Från 2029-01-01 får gallring bara ske med stöd av arkivmyndighetens föreskrifter eller beslut. Saknas gallringsbeslut_ref ska förslaget inte beslutas.
 
 Granska listan och fatta beslut i Beslut-vyn: {{lank}}

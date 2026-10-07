@@ -662,7 +662,7 @@ async def sakerhetskopia_godkannande_avsla(request: Request, gid: int):
 
 @app.get("/api/idag")
 async def idag(request: Request):
-    """Ogranskade handlingar och öppna begäran med tidsmål."""
+    """Ogranskade handlingar och öppna begäranden med tidsmål."""
     user = require_role(request, "ADMIN", "BESLUTSFATTARE")
     conn = get_db()
     try:

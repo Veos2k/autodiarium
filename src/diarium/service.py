@@ -208,7 +208,7 @@ def begaran_anonym_sekretess(conn, begaran_id):
 
 def begaran_tidsmal_uppdatera(conn, begaran_id, aktor=("SYSTEM", None)):
     """Räkna om tidsmålet för en öppen begäran (status NY) efter skolans mål och om den behöver sekretessprövning.
-    Klara och beslutade begäran och GDPR-begäran (en månad) ändras inte. Ändringen loggas. Returnerar True om den ändrades."""
+    Klara och beslutade begäranden och GDPR-begäranden (en månad) ändras inte. Ändringen loggas. Returnerar True om den ändrades."""
     b = conn.execute("SELECT b.mottagen_at, b.tidsmal_at, b.status, a.typ FROM begaran b "
                      "LEFT JOIN arende a ON a.id = b.arende_id WHERE b.id = ?", (begaran_id,)).fetchone()
     if not b or b["status"] != "NY" or b["typ"] == "BEGARAN_GDPR":
@@ -224,20 +224,20 @@ def begaran_tidsmal_uppdatera(conn, begaran_id, aktor=("SYSTEM", None)):
 
 
 def begaran_tidsmal_uppdatera_for_handling(conn, handling_id, aktor=("SYSTEM", None)):
-    """Räkna om tidsmålet för öppna begäran som innehåller handlingen (när dess sekretessmarkering ändras)."""
+    """Räkna om tidsmålet för öppna begäranden som innehåller handlingen (när dess sekretessmarkering ändras)."""
     for r in conn.execute("SELECT begaran_id FROM begaran_handling WHERE handling_id = ?", (handling_id,)).fetchall():
         begaran_tidsmal_uppdatera(conn, r[0], aktor)
 
 
 def begaran_tidsmal_uppdatera_for_fil(conn, fil_id, aktor=("SYSTEM", None)):
-    """Räkna om tidsmålet för öppna begäran som innehåller filens handling (när en maskning läggs till eller tas bort)."""
+    """Räkna om tidsmålet för öppna begäranden som innehåller filens handling (när en maskning läggs till eller tas bort)."""
     r = conn.execute("SELECT handling_id FROM fil WHERE id = ?", (fil_id,)).fetchone()
     if r and r[0]:
         begaran_tidsmal_uppdatera_for_handling(conn, r[0], aktor)
 
 
 def tidsmal_uppdatera_alla_oppna(conn, aktor=("SYSTEM", None)):
-    """Räkna om tidsmålet för alla öppna begäran, när skolans mål har ändrats."""
+    """Räkna om tidsmålet för alla öppna begäranden, när skolans mål har ändrats."""
     for r in conn.execute("SELECT id FROM begaran WHERE status = 'NY'").fetchall():
         begaran_tidsmal_uppdatera(conn, r[0], aktor)
 
@@ -1524,33 +1524,37 @@ def begaran_kommentera(conn, begaran_id, user, text=None, tilldela=None):
     return kommentar_id
 
 
-def notiser_sedan_sist(conn, user):
-    """Ej lästa notiser för användaren: personliga + rollnotiser sedan senaste inloggning."""
-    # Personliga notiser (ej lästa)
-    egna = [dict(r) for r in conn.execute(
-        "SELECT id, ts, skal, lank, handling_id FROM notis "
-        "WHERE anvandare_id = ? AND lest = 0 ORDER BY ts DESC",
-        (user["id"],))]
-
-    # Senaste inloggningen (andra senaste INLOGG-raden för användaren)
+def sedan_sist_fran(conn, user):
+    """Senaste tidpunkt att visa sedan: max(andra senaste INLOGG, notiser_lasta_at) som UTC-text."""
     inlogg = conn.execute(
         "SELECT ts FROM audit_logg WHERE tabell = 'anvandare' AND rad_id = ? AND atgard = 'INLOGG' "
         "ORDER BY ts DESC LIMIT 1 OFFSET 1",
         (str(user["id"]),)).fetchone()
     fran = inlogg["ts"] if inlogg else (stockholm_now() - timedelta(days=7)).isoformat()
-
-    # Rollnotiser sedan senaste inloggning
-    # Har personen klickat Markera som lästa efter det, visas bara rollens notiser som kom efter klicket.
-    lasta = conn.execute("SELECT notiser_lasta_at FROM anvandare WHERE id = ?", (user["id"],)).fetchone()
     fran = _utc(fran)
+    lasta = conn.execute("SELECT notiser_lasta_at FROM anvandare WHERE id = ?", (user["id"],)).fetchone()
     if lasta and lasta[0]:
         fran = max(fran, _utc(lasta[0]))
-    # Tiderna jämförs som UTC (loggen skriver ...Z och notiserna svensk tid med +02:00: som text blev de fel).
+    return fran
+
+
+def notiser_sedan_sist(conn, user):
+    """Ej lästa notiser för användaren: personliga + rollnotiser + andras handlingar sedan senaste inloggning."""
+    fran = sedan_sist_fran(conn, user)
+    # Personliga notiser (ej lästa)
+    egna = [dict(r) for r in conn.execute(
+        "SELECT id, ts, skal, lank, handling_id FROM notis "
+        "WHERE anvandare_id = ? AND lest = 0 ORDER BY ts DESC",
+        (user["id"],))]
+    # Rollnotiser sedan senaste inloggning
     rollnotiser = [dict(r) for r in conn.execute(
         "SELECT id, ts, skal, lank, handling_id FROM notis "
         "WHERE anvandare_id IS NULL AND roll IN (?, ?) ORDER BY id DESC LIMIT 500",
         (user["roll"], user.get("rollkod", user["roll"])))
-        if _utc(r["ts"]) > fran]
+        if _utc(r["ts"]) > fran]  # tiderna jämförs som UTC (loggen skriver ...Z, notiserna +02:00)
+    # Andras handlingar sedan sist
+    from .handelser import andras_handelser
+    andras = andras_handelser(conn, user, fran)
 
     # Koderna blir text, och länkarna leder till en sida som finns (också för personliga notiser)
     ut = []
@@ -1563,9 +1567,10 @@ def notiser_sedan_sist(conn, user):
         n["skal"] = notis_text(n["skal"])
         n["lank"] = notis_lank(n)
         ut.append(n)
+    ut.extend(andras)
 
     ut.sort(key=lambda n: _utc(n["ts"]), reverse=True)
-    return ut[:30]
+    return ut[:200]
 
 
 def notiser_lasta(conn, user):
@@ -1658,7 +1663,7 @@ def begaran_foresla(conn, begaran_id, provning, aktor=("AI", None),
 
 
 def begaran_vantande(conn):
-    """List begäran som väntar på AI-förslag: status NY och AI har inte gått igenom ännu."""
+    """List begäranden som väntar på AI-förslag: status NY och AI har inte gått igenom ännu."""
     rows = conn.execute("""
         SELECT b.id, b.kanal, b.begaran_text, b.kalla_handling_id, b.sokande_kontakt,
                a.typ

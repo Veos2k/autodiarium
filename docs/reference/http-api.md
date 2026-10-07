@@ -50,7 +50,8 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 
 | Method | Path | Who | Does |
 |---|---|---|---|
-| `GET` | `/` | logged in | Idag: to do now and documents to review (the auditor sees the log) |
+| `GET` | `/` | logged in | Idag: to do now, ongoing processes, since last time, and documents to review (the auditor sees the log) |
+| `GET` | `/sedan-sist` | logged in | Since last time: all notices and what other users have done since your previous login |
 | `GET` | `/arenden/{id}` | ADMIN, BESLUTSFATTARE | A case |
 | `GET` | `/begaran` | ADMIN, BESLUTSFATTARE | All requests |
 | `GET` | `/begaran/{id}` | ADMIN, BESLUTSFATTARE | A request, with the next step |
