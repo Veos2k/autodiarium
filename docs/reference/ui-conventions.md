@@ -1,6 +1,6 @@
 # User interface conventions
 
-The rules that every page in Diarium follows. They come from the school staff's reviews, and several are checked by
+The rules that every page in Autodiarium follows. They come from the school staff's reviews, and several are checked by
 tests. Follow them when you change or add a page. The user interface is in Swedish.
 
 ## Writing

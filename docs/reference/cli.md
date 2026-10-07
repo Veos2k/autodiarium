@@ -1,6 +1,6 @@
 # Commands
 
-Diarium installs these commands in `.venv/bin/`. Their own help (`--help`) is in Swedish; this page describes them
+Autodiarium installs these commands in `.venv/bin/`. Their own help (`--help`) is in Swedish; this page describes them
 in English. On a server set up with [the deploy guide](../how-to/deploy-production.md), run them through the
 helper, which uses the `diarium` user and the settings file:
 
@@ -136,7 +136,7 @@ Exports everything in open formats to a new folder `export-<UTC time>` in `MAL`,
 
 `--kontrollera MAPP` checks an export against its `MANIFEST.sha256`.
 
-An export is for moving Diarium or keeping an open copy. For an archive, use [`diarium-earkiv`](#diarium-earkiv).
+An export is for moving Autodiarium or keeping an open copy. For an archive, use [`diarium-earkiv`](#diarium-earkiv).
 
 Exit codes: `0` ok, `1` failed or the check found errors, `2` no target folder.
 
@@ -210,9 +210,9 @@ e-mail in the inbox at `IMAP_HOST` with `IMAP_USER` and `IMAP_PASS`. Runs until 
 uvicorn diarium.api:app --host 127.0.0.1 --port 8000 [--proxy-headers --forwarded-allow-ips=127.0.0.1]
 ```
 
-Diarium's web application is the ASGI app `diarium.api:app`. Run it with one process (no `--workers`). It also runs
+Autodiarium's web application is the ASGI app `diarium.api:app`. Run it with one process (no `--workers`). It also runs
 the backup schedule and the law wiki check, unless `DIARIUM_SCHEMA=0`. Behind a reverse proxy, use
-`--proxy-headers` and `--forwarded-allow-ips`. See [Deploy Diarium on a school server](../how-to/deploy-production.md).
+`--proxy-headers` and `--forwarded-allow-ips`. See [Deploy Autodiarium on a school server](../how-to/deploy-production.md).
 
 ## Development
 

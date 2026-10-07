@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{% block title %}Diarium{% endblock %}</title>
+    <title>{% block title %}Autodiarium{% endblock %}</title>
     <link rel="icon" href="/static/favicon.svg?v=1" type="image/svg+xml">
     <link rel="icon" href="/static/favicon-32.png?v=1" sizes="32x32" type="image/png">
     <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=1">
@@ -47,7 +47,7 @@
 
     <main id="innehall" class="container">
         {% if klart_text %}<div class="notis klar" role="status">{{ klart_text }}</div>{% endif %}
-        {% if visar_rubrik|default(true) %}<h1>{% block heading %}Diarium{% endblock %}</h1>{% endif %}
+        {% if visar_rubrik|default(true) %}<h1>{% block heading %}Autodiarium{% endblock %}</h1>{% endif %}
         {% if instruktion %}<details class="instruktion" id="instruktion">
             <summary>Instruktioner</summary>
             <div class="instruktion-text">

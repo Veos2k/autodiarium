@@ -8,7 +8,7 @@ journalctl -u diarium-mcp -u diarium-agent --since "1 hour ago"
 journalctl -u diarium-watch --since "1 hour ago"
 ```
 
-## Diarium does not answer
+## Autodiarium does not answer
 
 **The browser says that the site cannot be reached, or Caddy answers 502.**
 
@@ -24,12 +24,12 @@ journalctl -u diarium-watch --since "1 hour ago"
 
 **The login page comes back after a correct code, without an error.**
 The browser did not store the login cookie. With `DIARIUM_HTTPS=1` the cookie is only sent over HTTPS. Open
-Diarium with `https://`, not `http://`.
+Autodiarium with `https://`, not `http://`.
 
 **"För många felaktiga försök. Vänta … minuter"**
 After 10 wrong codes in 15 minutes from one address, that address is locked for 15 minutes.
 
-- If **everyone** is locked out at the same time, Diarium does not see the users' real addresses: all requests seem
+- If **everyone** is locked out at the same time, Autodiarium does not see the users' real addresses: all requests seem
   to come from the proxy. Check that uvicorn runs with `--proxy-headers --forwarded-allow-ips=<proxy address>` and
   that the proxy sends `X-Forwarded-For`. See [Other reverse proxies](deploy-production.md#other-reverse-proxies).
 - To lift a lock at once, restart the web server: `sudo systemctl restart diarium-web`. The lock is kept in memory.
@@ -41,7 +41,7 @@ A registrar gives a new code: **Inställningar** → **Användare**. If the only
 sudo diarium init --ny-kod "Rita Registrator"
 ```
 
-Use the registrar's name exactly as in Diarium. The command prints a new code. The old code stops working, and the
+Use the registrar's name exactly as in Autodiarium. The command prints a new code. The old code stops working, and the
 person is logged out everywhere. The change is logged.
 
 **The web server log says `WARNING: Only 1 active ADMIN users (need 2)`.**
@@ -112,7 +112,7 @@ the error.
 ## The log
 
 **`sudo diarium verifiera` says `"ok": false`.**
-The audit log's hash chain is broken: a row in the log was changed or deleted outside Diarium. Diarium itself
+The audit log's hash chain is broken: a row in the log was changed or deleted outside Autodiarium. Autodiarium itself
 cannot change or delete log rows.
 
 1. Do not change anything. Take a copy of the database file and keep it as evidence.
@@ -124,7 +124,7 @@ cannot change or delete log rows.
 
 **`database is locked` in the log.**
 Another process holds the database for a long time. Check that the database is on a local disk (not NFS or SMB),
-and that no one opens it with other tools while Diarium runs.
+and that no one opens it with other tools while Autodiarium runs.
 
 **The public download link does not work from outside the school.**
 - Check the link's host: it comes from `DIARIUM_PUBLIK_URL`.

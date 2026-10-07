@@ -1,5 +1,5 @@
 [Unit]
-Description=Diarium: MCP server (the only way in for the AI assistant)
+Description=Autodiarium: MCP server (the only way in for the AI assistant)
 After=network-online.target
 
 [Service]

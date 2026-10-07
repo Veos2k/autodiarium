@@ -1,5 +1,5 @@
 #!/bin/sh
-# Run a Diarium command as the diarium user, with the settings in /etc/diarium/diarium.env.
+# Run an Autodiarium command as the diarium user, with the settings in /etc/diarium/diarium.env.
 # Install:  sudo install -m 755 deploy/diarium /usr/local/sbin/diarium
 # Use:      sudo diarium init --namn "Rita Registrator"
 #           sudo diarium verifiera

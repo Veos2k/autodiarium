@@ -1,7 +1,7 @@
-# Diarium
+# Autodiarium
 
-Diarium is a registry (*diarium*) for a Swedish independent school operator (*enskild huvudman*). From 2027-01-01 the
-principle of public access to official documents (*offentlighetsprincipen*) applies to independent schools. Diarium
+Autodiarium is a registry (*diarium*) for a Swedish independent school operator (*enskild huvudman*). From 2027-01-01 the
+principle of public access to official documents (*offentlighetsprincipen*) applies to independent schools. Autodiarium
 helps the school register incoming and created documents, answer requests for public documents on time, mask secret
 information, and keep and archive everything as the law requires.
 
@@ -27,7 +27,7 @@ DIARIUM_DB=/tmp/diarium-demo/d.db DIARIUM_STORE=/tmp/diarium-demo/obj DIARIUM_DE
 Open <http://127.0.0.1:8000> and click **Rita Registrator** to log in as the registrar. The demo data is invented.
 Never use `DIARIUM_DEMO=1` for real data: it shows login buttons that need no code.
 
-The tutorial [Your first Diarium](docs/tutorials/first-run.md) continues from here and sets up a real installation.
+The tutorial [Your first Autodiarium](docs/tutorials/first-run.md) continues from here and sets up a real installation.
 
 ## Documentation
 
@@ -35,14 +35,14 @@ Start at the [documentation index](docs/index.md). In short:
 
 | You want to … | Read |
 |---|---|
-| Try Diarium and set up your first installation | [Tutorial: Your first Diarium](docs/tutorials/first-run.md) |
-| Run Diarium at a school (install, AI, backups, upgrades) | [How-to guides](docs/index.md#how-to-guides) |
+| Try Autodiarium and set up your first installation | [Tutorial: Your first Autodiarium](docs/tutorials/first-run.md) |
+| Run Autodiarium at a school (install, AI, backups, upgrades) | [How-to guides](docs/index.md#how-to-guides) |
 | Look up a command, a setting or a role | [Reference](docs/index.md#reference) |
-| Understand how and why Diarium works as it does | [Explanation](docs/index.md#explanation) |
+| Understand how and why Autodiarium works as it does | [Explanation](docs/index.md#explanation) |
 | Understand a Swedish term | [Glossary](docs/reference/glossary.md) |
-| Do the daily work (staff) | The handbooks inside Diarium: **Hjälp** (the question mark in the menu) |
+| Do the daily work (staff) | The handbooks inside Autodiarium: **Hjälp** (the question mark in the menu) |
 
 ## Status
 
-Diarium is developed for one school operator and is not yet published. There is no licence yet: all rights are
+Autodiarium is developed for one school operator and is not yet published. There is no licence yet: all rights are
 reserved. The law summaries in the wiki are not legal advice.

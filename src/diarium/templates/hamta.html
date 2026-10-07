@@ -13,7 +13,7 @@
 </head>
 <body>
     <main class="inlogg hamta">
-        <p class="marke">{{ huvudman or "Diarium" }}</p>
+        <p class="marke">{{ huvudman or "Autodiarium" }}</p>
         {% if info and info.status == "GILTIG" %}
         <h1>{{ "Hämta beslutet" if info.beslut_typ == "AVSLAG" else "Hämta handlingarna" }}</h1>
         <p>Ärende {{ info.arende_nr }}. Filerna kommer i en zip-fil. Spara den på din dator.</p>

@@ -37,7 +37,7 @@ The *Effect* column says what a call does:
 | `prejudikat_sok` | Read | Earlier reviewed documents that look alike, as examples |
 | `ocr_vantande` | Read | Files that need text recognition, with their pages as images |
 | `ocr_spara` | Registers | Saves recognised text as a new file next to the original. The original is never changed. |
-| `notifiera` | Registers | Sends a notice to a role inside Diarium (for example a deadline, or a request that came in) |
+| `notifiera` | Registers | Sends a notice to a role inside Autodiarium (for example a deadline, or a request that came in) |
 
 ## Cases
 

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_taggval.html" import taggval %}
 {% from "_sokfilter.html" import sokfilter %}
-{% block title %}Sök{% if q %}: {{ q }}{% endif %} - Diarium{% endblock %}
+{% block title %}Sök{% if q %}: {{ q }}{% endif %} - Autodiarium{% endblock %}
 {% block heading %}{{ "Sök ärenden" if visa == "arenden" else "Sök handlingar" }}{% endblock %}
 {% block content %}
 {% macro th(kol, text) %}<th scope="col"{% if res.sort == kol %} aria-sort="{{ 'ascending' if res.ordning == 'stigande' else 'descending' }}"{% endif %}><a class="sortera" href="{{ sortlank(kol) }}">{{ text }}{% if res.sort == kol %} <span aria-hidden="true">{{ "▲" if res.ordning == "stigande" else "▼" }}</span>{% endif %}</a></th>{% endmacro %}

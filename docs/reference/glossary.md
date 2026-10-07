@@ -1,13 +1,13 @@
 # Glossary
 
-Diarium uses Swedish words in its user interface and in its code. This glossary explains them in English, for the
-operator and the developer. The Swedish law wiki inside Diarium (**Lagwiki**) explains the legal terms in more depth.
+Autodiarium uses Swedish words in its user interface and in its code. This glossary explains them in English, for the
+operator and the developer. The Swedish law wiki inside Autodiarium (**Lagwiki**) explains the legal terms in more depth.
 
 The words are grouped by topic. Code names (roles, statuses, table names) are in `code` style.
 
 ## Documents and cases
 
-| Swedish | English | What it means in Diarium |
+| Swedish | English | What it means in Autodiarium |
 |---|---|---|
 | diarium | registry | The register of the school's documents and cases. Also the name of the system. |
 | handling | document | One document: a letter, an e-mail, a protocol, a file. A handling can have several files (for example attachments). |
@@ -32,7 +32,7 @@ The words are grouped by topic. Code names (roles, statuses, table names) are in
 
 ## Requests and decisions
 
-| Swedish | English | What it means in Diarium |
+| Swedish | English | What it means in Autodiarium |
 |---|---|---|
 | begäran | request | A request from anyone to read or get copies of official documents. Also a request for one's own personal data (GDPR). |
 | registerutdrag | subject access request | A person's request to see their own personal data (GDPR article 15). |
@@ -52,7 +52,7 @@ The words are grouped by topic. Code names (roles, statuses, table names) are in
 
 ## Organisation and roles
 
-| Swedish | English | Code | What it means in Diarium |
+| Swedish | English | Code | What it means in Autodiarium |
 |---|---|---|---|
 | huvudman, enskild huvudman | school operator, independent school operator | | The company, association or foundation that runs the school. |
 | mindre huvudman | smaller school operator | `MINDRE` | An operator with at most 450 children or pupils. Simpler rules apply. |

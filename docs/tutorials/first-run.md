@@ -1,20 +1,20 @@
-# Tutorial: Your first Diarium
+# Tutorial: Your first Autodiarium
 
-In this tutorial you install Diarium on one computer, look around in the demo, and then create a real, empty
+In this tutorial you install Autodiarium on one computer, look around in the demo, and then create a real, empty
 diarium. You log in as the registrar, add a colleague, and register and file your first document.
 
 You do not need to know Python. You need to be comfortable typing commands in a Linux terminal.
 
 **Time:** about 30 minutes.
 
-**What you get:** a working Diarium on your own computer, which only you can reach. It is not yet ready for the
-school's real documents. That needs a server, HTTPS and backups: see [Deploy Diarium on a school server](../how-to/deploy-production.md) when you are done here.
+**What you get:** a working Autodiarium on your own computer, which only you can reach. It is not yet ready for the
+school's real documents. That needs a server, HTTPS and backups: see [Deploy Autodiarium on a school server](../how-to/deploy-production.md) when you are done here.
 
 ## Before you start
 
 You need:
 
-- A computer with Linux. Diarium is developed and tested on Ubuntu 26.04 LTS. Other recent Linux distributions work too.
+- A computer with Linux. Autodiarium is developed and tested on Ubuntu 26.04 LTS. Other recent Linux distributions work too.
 - `git`. On Ubuntu: `sudo apt install git`.
 - `uv`, the Python package manager. Install it with the official installer:
 
@@ -24,7 +24,7 @@ You need:
 
   Close the terminal and open a new one, so that the `uv` command is found. You do not need to install Python
   yourself: uv downloads Python 3.13 or later when it is needed.
-- Access to the Diarium repository on GitHub.
+- Access to the Autodiarium repository on GitHub.
 
 ## Step 1: Get the code
 
@@ -41,11 +41,11 @@ All commands in this tutorial are run from the `autodiarium` folder.
 uv sync --no-dev
 ```
 
-uv creates a folder `.venv` with Python and all the libraries Diarium needs. It takes a minute the first time.
+uv creates a folder `.venv` with Python and all the libraries Autodiarium needs. It takes a minute the first time.
 
 ## Step 3: Look around in the demo
 
-The demo is a diarium with invented documents, cases and requests. It is the quickest way to see what Diarium does.
+The demo is a diarium with invented documents, cases and requests. It is the quickest way to see what Autodiarium does.
 
 1. Create the demo data in a folder outside the code:
 
@@ -55,14 +55,14 @@ The demo is a diarium with invented documents, cases and requests. It is the qui
 
    The command prints four demo users: Sam Systemadministratör (system administrator), Rita Registrator (registrar), Bo Beslutsfattare (decision-maker) and Rut Revisor (auditor).
 
-2. Start Diarium with the demo data:
+2. Start Autodiarium with the demo data:
 
    ```bash
    DIARIUM_DB=/tmp/diarium-demo/d.db DIARIUM_STORE=/tmp/diarium-demo/obj DIARIUM_DEMO=1 \
      uv run uvicorn diarium.api:app --host 127.0.0.1 --port 8000
    ```
 
-   Leave the terminal open. Diarium runs as long as the command runs.
+   Leave the terminal open. Autodiarium runs as long as the command runs.
 
 3. Open <http://127.0.0.1:8000> in a web browser. The login page has one button per demo user. Click **Rita Registrator**.
 
@@ -109,7 +109,7 @@ DIARIUM_DB=~/diarium-data/diarium.db DIARIUM_STORE=~/diarium-data/objekt \
 ```
 
 - `DIARIUM_DB` is the database.
-- `DIARIUM_STORE` is the folder where the files of all documents are kept. Diarium creates it.
+- `DIARIUM_STORE` is the folder where the files of all documents are kept. Autodiarium creates it.
 
 Open <http://127.0.0.1:8000>. Type the SYSADMIN token in **Inloggningskod** and click **Logga in**. You see **Idag**, empty.
 
@@ -142,7 +142,7 @@ under **Vem får besluta**. You do not need that for this tutorial.
    - **Skolan har skrivit den själv** for something the school wrote, for example a protocol.
 4. Set the **Datum** if it is not today, and click **Registrera filerna**.
 
-Diarium saves the file unchanged and shows it in the list under **2. Kontrollera det som kom in**. The AI assistant
+Autodiarium saves the file unchanged and shows it in the list under **2. Kontrollera det som kom in**. The AI assistant
 is not running yet, so the document is marked *Inga AI-förslag*: you fill in the details yourself.
 
 5. Click **Granska** on the document.
@@ -158,7 +158,7 @@ You are now on the case page. It shows the case's details and its documents, and
 
 ## What you did
 
-- Installed Diarium with uv.
+- Installed Autodiarium with uv.
 - Tried the demo, and learned that demo mode must never hold real data.
 - Created an empty diarium with `diarium-init` and saved the registrar's login code and the AI key.
 - Filled in the school's details and added a decision-maker.
@@ -167,16 +167,16 @@ You are now on the case page. It shows the case's details and its documents, and
 ## Next steps
 
 - [Turn on the AI assistant](../how-to/local-ai.md), so that it proposes the details of new documents.
-- [Deploy Diarium on a school server](../how-to/deploy-production.md), with HTTPS and automatic start.
+- [Deploy Autodiarium on a school server](../how-to/deploy-production.md), with HTTPS and automatic start.
 - [Set up backups](../how-to/backup-restore.md) before the first real document is registered.
-- Read [How Diarium is built](../explanation/architecture.md) to understand the parts.
+- Read [How Autodiarium is built](../explanation/architecture.md) to understand the parts.
 
 <details>
 <summary><strong>Notes for experienced administrators</strong></summary>
 
 - The web application is a FastAPI app, `diarium.api:app`, served by uvicorn. It binds to `127.0.0.1` in this tutorial on purpose. In production it runs behind a TLS-terminating reverse proxy; see the deploy guide.
 - `DIARIUM_DB` defaults to `data/diarium.db` and `DIARIUM_STORE` to `data/objects`, relative to the working directory. Use absolute paths in services.
-- The database is SQLite in WAL mode. Do not copy the database file while Diarium runs; use `diarium-sakerhetskopia`.
+- The database is SQLite in WAL mode. Do not copy the database file while Autodiarium runs; use `diarium-sakerhetskopia`.
 - The file store is content-addressed (SHA-256). Files are stored once and never changed.
 - `diarium-init` refuses to run on a database that already has users. Rotate the AI key with `diarium-init --ny-mcp-nyckel`.
 - `uv sync --no-dev` installs only what production needs. Use `uv sync` (with the development tools) to run the tests: `uv run pytest -q`.

@@ -1,10 +1,10 @@
 # Turn on the AI assistant
 
-This guide connects Diarium to a language model that runs on the school's own hardware. After it, new documents
+This guide connects Autodiarium to a language model that runs on the school's own hardware. After it, new documents
 get proposed details within a minute, scanned pages become searchable, cases and requests get proposals, and
 staff can use **Fråga AI**.
 
-Diarium works without the AI assistant. Then people fill in all details themselves, and the document page says
+Autodiarium works without the AI assistant. Then people fill in all details themselves, and the document page says
 *AI-stödet är inte igång just nu*.
 
 ## How the parts fit together
@@ -17,7 +17,7 @@ Diarium works without the AI assistant. Then people fill in all details themselv
                      (LOCAL_LLM_URL)              (proposals, OCR)    (MCP key)
 ```
 
-- The **language model server** answers questions. It knows nothing about Diarium and stores nothing.
+- The **language model server** answers questions. It knows nothing about Autodiarium and stores nothing.
 - **diarium-agent** asks the MCP server for new work, asks the model, and sends the proposals back through the
   MCP server. It cannot reach the database in any other way. See [People decide, the AI proposes](../explanation/human-in-the-loop.md).
 - The **web server** also asks the model directly, for the chat, the review of the information management plan,
@@ -25,7 +25,7 @@ Diarium works without the AI assistant. Then people fill in all details themselv
 
 ## What the language model server must do
 
-Diarium talks to any server with an OpenAI-compatible API at `LOCAL_LLM_URL`. The server must support:
+Autodiarium talks to any server with an OpenAI-compatible API at `LOCAL_LLM_URL`. The server must support:
 
 | Feature | Used for |
 |---|---|
@@ -35,7 +35,7 @@ Diarium talks to any server with an OpenAI-compatible API at `LOCAL_LLM_URL`. Th
 | Images in messages (`image_url`) | Reading scanned pages and images (OCR) |
 | `chat_template_kwargs: {"enable_thinking": true}` | Letting the model reason before it answers. Ignored by servers without it. |
 
-Diarium sends the model name `local`, and no API key.
+Autodiarium sends the model name `local`, and no API key.
 
 **Tested setup:** [llama.cpp](https://github.com/ggml-org/llama.cpp) `llama-server` with Qwen3.8 27B (a 3-bit GGUF
 quantisation) and its vision projector (`mmproj`), on one graphics card with 24 GB memory, context 262 144 tokens,
@@ -54,7 +54,7 @@ llama-server -m /models/model.gguf --mmproj /models/mmproj.gguf \
 
 - `--jinja` is needed for tool calls and for `enable_thinking`.
 - `--mmproj` is needed for OCR. Without it, scanned pages are not read, and the agent tries again every round.
-- `--parallel 1` is enough. Diarium's agent works on one document at a time, and the model is shared by everyone.
+- `--parallel 1` is enough. Autodiarium's agent works on one document at a time, and the model is shared by everyone.
 
 Check that it answers:
 
@@ -65,10 +65,10 @@ curl -s http://127.0.0.1:8080/health
 The answer is `{"status":"ok"}`.
 
 **If the model runs on another computer,** use `--host` with that computer's address on the school's network, and
-let the firewall accept port 8080 only from the Diarium server. The model server has no login, and the text of
+let the firewall accept port 8080 only from the Autodiarium server. The model server has no login, and the text of
 the documents travels to it unencrypted. Never put it on the internet.
 
-## Step 2: Tell Diarium where the model is
+## Step 2: Tell Autodiarium where the model is
 
 In `/etc/diarium/diarium.env`:
 
@@ -139,7 +139,7 @@ calls the model only when there is work.
 `ai_puls`. The web server shows *AI-stödet är inte igång* when that time is older than 90 seconds. Empty
 rounds are not written to the audit log.
 
-**Timeouts.** Diarium waits up to 900 seconds for an answer from the model (300 for OCR of one page). A slow model
+**Timeouts.** Autodiarium waits up to 900 seconds for an answer from the model (300 for OCR of one page). A slow model
 delays proposals but does not break anything.
 
 **Load.** The model serves one request at a time. The agent, the chat and the plan review then wait for each

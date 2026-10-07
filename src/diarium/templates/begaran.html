@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_sokfilter.html" import sokfilter %}
 {% from "_ikoner.html" import tabort_knapp %}
-{% block title %}Begäran {{ b.arende_nr or b.id }} - Diarium{% endblock %}
+{% block title %}Begäran {{ b.arende_nr or b.id }} - Autodiarium{% endblock %}
 {% block heading %}Begäran {{ b.arende_nr or b.id }}{% endblock %}
 {% macro rad_handling(t) -%}
 <a href="/handlingar/{{ t.id }}">{{ t.beskrivning or ("Handling " ~ t.id) }}</a>

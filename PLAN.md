@@ -1,4 +1,4 @@
-# Build plan (from "Zero-Click Diarium – Systemdesign v2.md")
+# Build plan
 
 Style: ponytail (full). Read /home/villjam/node_modules/@dietrichgebert/ponytail/skills/ponytail/SKILL.md first and follow it.
 Stdlib first, fewest files, no speculative abstractions, one small test file per phase.

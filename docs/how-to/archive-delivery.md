@@ -9,9 +9,9 @@ e-archive can take it in.
 From 2029-01-01 the Archives Act applies to the school operator, except to smaller operators (at most 450 children
 and pupils). The archive authority of the municipality then supervises the school's archive, and may take over
 archives. Ask the municipality in good time how and when it wants deliveries. See the law wiki page
-*Arkivlagen – från 2029* inside Diarium.
+*Arkivlagen – från 2029* inside Autodiarium.
 
-Until then, and for smaller operators, the documents are kept in Diarium for at least seven years
+Until then, and for smaller operators, the documents are kept in Autodiarium for at least seven years
 (29 kap. 16 f § skollagen), and the package is a way to keep a copy in an open, documented format.
 
 ## What the package contains
@@ -32,14 +32,14 @@ The package holds personal data and secret information. Store and move it like t
 
 ## Before you start
 
-- Diarium runs as in [Deploy Diarium on a school server](deploy-production.md).
+- Autodiarium runs as in [Deploy Autodiarium on a school server](deploy-production.md).
 - `ghostscript` is installed (step 1 of the deploy guide). It makes the PDF/A copies.
 - A folder for exports is set, or a backup folder (exports then go to its subfolder `export/`).
   See [Back up and restore](backup-restore.md).
 
 ## Step 1: Install the official validators
 
-Diarium checks every package with its own checks. With these tools it also runs the official validators. They are
+Autodiarium checks every package with its own checks. With these tools it also runs the official validators. They are
 optional, but the archive will use them, so it is good to run them first.
 
 1. Java 21:
@@ -58,7 +58,7 @@ optional, but the archive will use them, so it is good to run them first.
 
 3. veraPDF, which checks the PDF/A copies. Download the installer from
    [software.verapdf.org](https://software.verapdf.org/releases/verapdf-installer.zip), unpack it, and install it
-   without questions with the answer file in Diarium's `deploy/` folder:
+   without questions with the answer file in Autodiarium's `deploy/` folder:
 
    ```bash
    unzip verapdf-installer.zip
@@ -67,7 +67,7 @@ optional, but the archive will use them, so it is good to run them first.
    /opt/verapdf/verapdf --version
    ```
 
-Diarium finds the tools in these places by itself. Other places: see `DIARIUM_EARK_VALIDATOR` and `DIARIUM_VERAPDF`
+Autodiarium finds the tools in these places by itself. Other places: see `DIARIUM_EARK_VALIDATOR` and `DIARIUM_VERAPDF`
 in [Configuration](../reference/configuration.md).
 
 ## Step 2: Make the package
@@ -92,7 +92,7 @@ sudo diarium earkiv --kontrollera /srv/diarium-backup/export/autodiarium-<time> 
 
 The result is JSON:
 
-- `"ok": true` at the top: Diarium's own check passed. Every file in the package is listed in `METS.xml`, and
+- `"ok": true` at the top: Autodiarium's own check passed. Every file in the package is listed in `METS.xml`, and
   every listed file is there with the right size and SHA-256 checksum.
 - `officiell.eark.sammanfattning.result`: `VALID` from the E-ARK validator. Warnings (`varningar`) about
   recommendations (SHOULD and MAY) are normal.
@@ -103,10 +103,10 @@ A tool that is not installed gives `null`.
 ## Step 4: Hand it over
 
 Deliver the package as the archive says, for example as the `.tar.gz` file from the page, on an encrypted disk.
-Keep a record of what was delivered: the job on the page, and the download, are logged in Diarium's log.
+Keep a record of what was delivered: the job on the page, and the download, are logged in Autodiarium's log.
 
-Delivering a copy does not remove anything from Diarium. Disposal (*gallring*) is a separate decision, made by the
-registrar in Diarium according to the information management plan.
+Delivering a copy does not remove anything from Autodiarium. Disposal (*gallring*) is a separate decision, made by the
+registrar in Autodiarium according to the information management plan.
 
 <details>
 <summary><strong>Notes for experienced administrators</strong></summary>
@@ -114,10 +114,10 @@ registrar in Diarium according to the information management plan.
 - The package is a SIP (submission information package), not an AIP. The archive builds its own AIP from it.
 - `--utan-pdfa` leaves out the PDF/A copies, for example when Ghostscript is missing.
 - A known false error: commons-ip 2.12.0 does not list `message/rfc822` (e-mail) among its MIME types, although
-  IANA registers it (RFC 2046). Diarium reports that single finding as a warning, marked as a known validator error.
+  IANA registers it (RFC 2046). Autodiarium reports that single finding as a warning, marked as a known validator error.
 - The tests in `tests/` validate every package against the official schemas (METS, ERMS with its Schematron rules,
   PREMIS, additionalPackageInfo), with the schemas that are shipped in the package.
 - A full export in open formats (JSON per table, CSV, files, `MANIFEST.sha256`) is another thing: it is for moving
-  Diarium, not for an archive. See `diarium-export` in the [command reference](../reference/cli.md).
+  Autodiarium, not for an archive. See `diarium-export` in the [command reference](../reference/cli.md).
 
 </details>

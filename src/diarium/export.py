@@ -186,7 +186,7 @@ def _skriv_csv(conn, mapp):
 def _skriv_readme(mapp, info):
     """Skriv en README.md som beskriver exporten."""
     with open(os.path.join(mapp, "README.md"), "w", encoding="utf-8") as f:
-        f.write("# Diarium-export\n\n")
+        f.write("# Autodiarium-export\n\n")
         f.write(f"Exportad {info['skapad']} från diarium.\n\n")
         f.write(f"Format: {info['format']} v{info['version']}\n\n")
         f.write("## Mappstruktur\n\n")

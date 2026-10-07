@@ -8,8 +8,7 @@ public-records rules that apply from 2027-01-01 (skollagen 29 kap. 16–16 f §�
 AI proposes registration details, secrecy and masking through a gated MCP interface.
 A human reviews every proposal, and only a human decides on release.
 
-The user interface, handbooks and law wiki are in Swedish. The design is in
-`Zero-Click Diarium – Systemdesign v2.md`.
+The user interface, handbooks and law wiki are in Swedish.
 
 ## Install
 

@@ -1,6 +1,6 @@
 # Receive documents automatically
 
-Diarium can fetch new documents by itself from two places:
+Autodiarium can fetch new documents by itself from two places:
 
 - a **scanner folder**, where the school's scanner saves PDF files, and
 - an **e-mail box**, for example `registrator@skolan.se`, over IMAP.
@@ -12,9 +12,9 @@ Staff can always upload files by hand under **Skapa**. This guide is only for th
 
 ## Before you start
 
-- Diarium runs as in [Deploy Diarium on a school server](deploy-production.md).
+- Autodiarium runs as in [Deploy Autodiarium on a school server](deploy-production.md).
 - For the scanner: a folder that the scanner can write to, for example a Samba share.
-- For e-mail: a mailbox that only Diarium reads, with IMAP over TLS (port 993). For Gmail you also need an app
+- For e-mail: a mailbox that only Autodiarium reads, with IMAP over TLS (port 993). For Gmail you also need an app
   password; see [Gmail](#gmail-google-workspace).
 
 ## Set up the scanner folder
@@ -36,11 +36,11 @@ Staff can always upload files by hand under **Skapa**. This guide is only for th
    DIARIUM_SCAN_DIR=/srv/skanner/diarium
    ```
 
-Diarium takes files that end in `.pdf` or `.eml`. Other files stay in the folder and are not registered.
+Autodiarium takes files that end in `.pdf` or `.eml`. Other files stay in the folder and are not registered.
 A file is taken when it has not changed for 10 seconds, so a scan that is still being written waits for the next
 round. After a file is registered, it is moved to the subfolder `done/`.
 
-The files in `done/` are copies of what is already in Diarium. Delete them regularly, because they can hold
+The files in `done/` are copies of what is already in Autodiarium. Delete them regularly, because they can hold
 personal data. For example, delete files older than 30 days every night:
 
 ```bash
@@ -49,7 +49,7 @@ echo '0 3 * * * diarium find /srv/skanner/diarium/done -type f -mtime +30 -delet
 
 ## Set up the e-mail box
 
-1. Create a mailbox for Diarium at the school's e-mail provider. Use an address that the public can write to, for
+1. Create a mailbox for Autodiarium at the school's e-mail provider. Use an address that the public can write to, for
    example `registrator@skolan.se`, or forward that address to the mailbox.
 2. Turn on IMAP for the mailbox, and create an app password if the provider requires one. For Gmail, follow
    [Gmail](#gmail-google-workspace) below.
@@ -61,10 +61,10 @@ echo '0 3 * * * diarium find /srv/skanner/diarium/done -type f -mtime +30 -delet
    IMAP_PASS=the-password
    ```
 
-Diarium reads the **unread** messages in the inbox. It saves each message as it came, byte for byte, with its
-attachments, and marks it as read. A message that is already in Diarium (same `Message-ID`) is not registered again.
+Autodiarium reads the **unread** messages in the inbox. It saves each message as it came, byte for byte, with its
+attachments, and marks it as read. A message that is already in Autodiarium (same `Message-ID`) is not registered again.
 
-> **Do not read the mailbox in a mail program.** A message that someone opens is marked as read, and Diarium then
+> **Do not read the mailbox in a mail program.** A message that someone opens is marked as read, and Autodiarium then
 > skips it. If you must look, mark the message as unread again.
 
 The date of receipt is the time when the school's e-mail server received the message. The date in the message
@@ -72,13 +72,13 @@ itself comes from the sender's computer and can be wrong.
 
 ### Gmail (Google Workspace)
 
-Google does not accept the normal password over IMAP (since 14 March 2025). Diarium logs in with an **app password**
+Google does not accept the normal password over IMAP (since 14 March 2025). Autodiarium logs in with an **app password**
 instead:
 
 1. Turn on 2-Step Verification for the mailbox's Google account. In Google Workspace, the administrator must allow
    it (Admin console → **Security** → **Authentication** → **2-Step Verification**).
 2. Signed in as the mailbox, open <https://myaccount.google.com/apppasswords>, create an app password named
-   "Diarium", and copy the 16 characters.
+   "Autodiarium", and copy the 16 characters.
 3. In `/etc/diarium/diarium.env`:
 
    ```bash
@@ -90,13 +90,13 @@ instead:
    Write the app password without spaces.
 
 If the page for app passwords says that the setting is not available, the Workspace administrator has turned app
-passwords off, or the account uses only security keys for 2-Step Verification. Diarium cannot log in to Gmail
+passwords off, or the account uses only security keys for 2-Step Verification. Autodiarium cannot log in to Gmail
 without an app password: it does not support "Sign in with Google" (OAuth) yet.
 
 Google removes all app passwords when the account's password is changed. Then make a new app password and restart
 `diarium-watch` and the web server.
 
-Diarium only reads the inbox (`INBOX`). In Gmail that is every message with the label *Inbox*, also those in the tabs
+Autodiarium only reads the inbox (`INBOX`). In Gmail that is every message with the label *Inbox*, also those in the tabs
 *Promotions* and *Social*. Messages that a Gmail filter moves past the inbox are not read.
 
 ## Start the intake

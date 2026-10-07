@@ -1,7 +1,7 @@
 # Back up and restore
 
-This guide sets up nightly backups of Diarium, with one copy on a second disk in the building and one encrypted
-copy in a cloud service. It also shows how to test a copy, and how to restore Diarium on a new server.
+This guide sets up nightly backups of Autodiarium, with one copy on a second disk in the building and one encrypted
+copy in a cloud service. It also shows how to test a copy, and how to restore Autodiarium on a new server.
 
 Set this up before the first real document is registered. The law requires the school to keep official documents,
 and a disk can break at any time.
@@ -24,7 +24,7 @@ key and the cloud service. The system administrator's side is in the Swedish hel
 
 ## Before you start
 
-- Diarium runs as in [Deploy Diarium on a school server](deploy-production.md).
+- Autodiarium runs as in [Deploy Autodiarium on a school server](deploy-production.md).
 - A second disk in the server, or a network share on another machine in the building.
 - A computer other than the server, for the secret key. It can be the IT person's laptop.
 - For the cloud copy: an account at a cloud service that [rclone](https://rclone.org/) supports. For Google Drive,
@@ -52,14 +52,14 @@ Do not use a folder under `/home`. The services cannot write there (`ProtectHome
 On the other computer, with GnuPG installed:
 
 ```bash
-gpg --quick-generate-key "Diarium backup <it@skolan.se>" rsa4096 encr never
+gpg --quick-generate-key "Autodiarium backup <it@skolan.se>" rsa4096 encr never
 gpg --armor --export it@skolan.se > diarium-backup-public.asc
 gpg --armor --export-secret-keys it@skolan.se > diarium-backup-SECRET.asc
 ```
 
 gpg asks for a passphrase for the secret key. Choose a long one.
 
-- `diarium-backup-public.asc` goes to Diarium in step 4. It can only encrypt.
+- `diarium-backup-public.asc` goes to Autodiarium in step 4. It can only encrypt.
 - `diarium-backup-SECRET.asc` and its passphrase are needed to read the cloud copies. Store them in **two safe
   places**, for example on a USB stick in the school's safe and in the password manager. Never on the server, and
   never in the cloud service. Then delete the file from the computer.
@@ -87,7 +87,7 @@ sudo -u diarium -H rclone lsf gdrive-krypterad:
 
 No error means that it works.
 
-## Step 4: Choose the settings in Diarium
+## Step 4: Choose the settings in Autodiarium
 
 Log in as system administrator, open **Inställningar**, and click **Öppna Säkerhetskopia**. Open **Inställningar** at the bottom:
 
@@ -123,7 +123,7 @@ cloud copy:
    sudo diarium sakerhetskopia --provlas /srv/diarium-backup/test/diarium-<time>.tar.gz
    ```
 
-   The answer ends with `"ok": true`, and the test is logged in Diarium.
+   The answer ends with `"ok": true`, and the test is logged in Autodiarium.
 
 3. Delete both files, on the server and on the computer: they are unencrypted.
 
@@ -133,7 +133,7 @@ If you test the copy somewhere else, register it on the page under **Provläsnin
 
 ### A mistake in the diarium, but the server works
 
-The system administrator restores from a copy on the page **Säkerhetskopia**, under **Kopior**. Diarium first takes a copy
+The system administrator restores from a copy on the page **Säkerhetskopia**, under **Kopior**. Autodiarium first takes a copy
 of the diarium as it is, so the restore can be undone. See the Swedish help page for the steps.
 
 ### The server is lost
@@ -141,7 +141,7 @@ of the diarium as it is, so the restore can be undone. See the Swedish help page
 You need: a copy (on the backup disk, or in the cloud with the secret key and `rclone.conf`), the settings file or
 its values, and the MCP key.
 
-1. Set up a new server with steps 1–4 of [Deploy Diarium on a school server](deploy-production.md).
+1. Set up a new server with steps 1–4 of [Deploy Autodiarium on a school server](deploy-production.md).
    **Do not** run `diarium init`.
 2. Mount the backup disk at the same place as before (`/srv/diarium-backup`), if it survived.
    Otherwise fetch and decrypt the newest cloud copy as in step 5 above, and copy the `.tar.gz` file to the server.
@@ -157,7 +157,7 @@ its values, and the MCP key.
 4. Read the result. `gallrat_igen` lists the documents that were disposed of after the copy was taken and are now
    disposed of again, from the gallring journal on the backup disk. If `varning` says that no journal was found,
    check with the system administrator that nothing was disposed of after the copy's date.
-5. Start Diarium (step 6 of the deploy guide, and `diarium-agent`), and check the log:
+5. Start Autodiarium (step 6 of the deploy guide, and `diarium-agent`), and check the log:
 
    ```bash
    sudo diarium verifiera
@@ -178,9 +178,9 @@ diarium-agent`), and restore that copy on the new server as above. Or use an exp
 <summary><strong>Notes for experienced administrators</strong></summary>
 
 **What a copy is.** A folder `diarium-<UTC time>` with `diarium.db` (made with SQLite's online backup API, so it is
-consistent while Diarium runs), `filer/<xx>/<sha256>` (every file, hard-linked to the previous copy when possible,
+consistent while Autodiarium runs), `filer/<xx>/<sha256>` (every file, hard-linked to the previous copy when possible,
 so a nightly copy costs little space), and `KONTROLL.json` (the result of the check). Never copy `diarium.db`
-with `cp` while Diarium runs: the copy can be broken.
+with `cp` while Autodiarium runs: the copy can be broken.
 
 **The cloud file** is `diarium-<time>.tar.gz.gpg`: the copy folder as tar.gz, encrypted by gpg to the public key
 with AES-256. It is also kept next to the copy on the disk. Only files that end in `.gpg` are uploaded.

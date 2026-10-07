@@ -148,7 +148,7 @@ class CSRFMiddleware:
 
         await self.app(scope, replay, send)
 
-app = FastAPI(title="Diarium API")
+app = FastAPI(title="Autodiarium API")
 
 @app.on_event("startup")
 def _starta_schema():

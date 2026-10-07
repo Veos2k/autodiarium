@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_taggval.html" import taggval %}
 {% from "_steg.html" import stegrad %}
-{% block title %}Handling {{ handling.id }} - Diarium{% endblock %}
+{% block title %}Handling {{ handling.id }} - Autodiarium{% endblock %}
 {% block heading %}Handling {{ handling.id }}{% endblock %}
 {% block content %}
 <p>{% set tb = ("/skapa?nya=" ~ skapa_lista ~ "#steg2", "Till listan på Skapa") if skapa_lista else (("/arenden/" ~ arende_tillbaka ~ "#handlingar", "Till ärendet") if arende_tillbaka else tillbaka("/", "Till Idag")) %}<a href="{{ tb[0] }}">← {{ tb[1] }}</a>{% if arende %} · <a href="/arenden/{{ arende.id }}">Ärende {{ arende.arende_nr }}</a>{% endif %}</p>

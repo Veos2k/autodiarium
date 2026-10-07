@@ -1,5 +1,5 @@
 [Unit]
-Description=Diarium: AI assistant (proposes, never decides)
+Description=Autodiarium: AI assistant (proposes, never decides)
 After=diarium-mcp.service
 Wants=diarium-mcp.service
 

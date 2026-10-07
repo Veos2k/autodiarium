@@ -1,13 +1,13 @@
 # Keep the law wiki up to date
 
-The law wiki (**Lagwiki**, the book icon) explains the laws that Diarium follows, in plain Swedish, with links to
-the paragraphs. Laws change. Diarium therefore compares the wiki with the current law text once or twice a year,
+The law wiki (**Lagwiki**, the book icon) explains the laws that Autodiarium follows, in plain Swedish, with links to
+the paragraphs. Laws change. Autodiarium therefore compares the wiki with the current law text once or twice a year,
 and proposes updates. The registrar approves each update. This guide is for the IT person who makes sure that the
 check can run, and for the registrar who approves.
 
 ## How it works
 
-1. Diarium downloads the current text of eight laws from two official sources:
+1. Autodiarium downloads the current text of eight laws from two official sources:
    - **data.riksdagen.se** (the Swedish Parliament's open data): TF, OSL, the Education Act, the Archives Act, the
      Data Protection Act and the Administrative Procedure Act, consolidated with all amendments.
    - **publications.europa.eu** (the EU Publications Office): the GDPR and the AI Act, in the newest consolidated
@@ -19,12 +19,12 @@ check can run, and for the registrar who approves.
    of the new page.
 4. The registrar reads the change in the law, edits the draft, and approves it, or keeps the page as it is.
 
-An approved page is saved in the database and replaces the page that came with Diarium. Nothing changes in the wiki
+An approved page is saved in the database and replaces the page that came with Autodiarium. Nothing changes in the wiki
 without a person's approval. Every check, approval and rejection is logged.
 
 ## What the server needs
 
-- Outgoing HTTPS (port 443) to `data.riksdagen.se` and `publications.europa.eu`. Diarium connects to no other hosts
+- Outgoing HTTPS (port 443) to `data.riksdagen.se` and `publications.europa.eu`. Autodiarium connects to no other hosts
   for this, and follows redirects only on the same host.
 - The web server running. The check runs in the web server's schedule, or in `diarium-sakerhetskopia --schema` if
   the web server runs with `DIARIUM_SCHEMA=0`.

@@ -13,7 +13,7 @@ CONTENT_DIR = os.path.join(os.path.dirname(__file__), "content")
 MANUAL_VERSION = "v2.1.0"
 
 # Manualens 9 punkter (manual://handbok). Kort: detaljerna står i handböckerna (content/uppdrag).
-MANUAL_TEXT = f"""# Diarium AI-manual {MANUAL_VERSION}
+MANUAL_TEXT = f"""# Autodiarium AI-manual {MANUAL_VERSION}
 
 ## 1. Roll och gränser
 Du förbereder och föreslår. En människa granskar och beslutar. Du beslutar aldrig om utlämnande, maskning, avslag

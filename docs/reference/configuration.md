@@ -1,6 +1,6 @@
 # Configuration
 
-Diarium is configured in two places:
+Autodiarium is configured in two places:
 
 - **Environment variables**, set by the operator in `/etc/diarium/diarium.env` (or the shell). They say where
   things are: the database, the AI, the mail server. A change takes effect when the service restarts.
@@ -24,7 +24,7 @@ The simplest is to give all programs the same file.
 
 | Variable | Default | Read by | Meaning |
 |---|---|---|---|
-| `DIARIUM_HTTPS` | off | web | `1`: Diarium runs behind HTTPS. Cookies get the `Secure` flag, and responses get HSTS. Set it in production. |
+| `DIARIUM_HTTPS` | off | web | `1`: Autodiarium runs behind HTTPS. Cookies get the `Secure` flag, and responses get HSTS. Set it in production. |
 | `DIARIUM_PUBLIK_URL` | the request's address | web | The address used in download links for people outside the school, for example `https://diarium.skolan.se`. |
 | `DIARIUM_MAX_FIL` | `50000000` | web | The largest file in an upload, in bytes. |
 | `DIARIUM_SCHEMA` | on | web | `0`: the web server does not run the backup schedule and the law wiki check. Use `diarium-schema.timer` instead. |
@@ -45,14 +45,14 @@ The simplest is to give all programs the same file.
 
 ### E-mail out
 
-The reply to a request can be sent by e-mail. Without `DIARIUM_SMTP_HOST`, Diarium sends nothing: the registrar gets
+The reply to a request can be sent by e-mail. Without `DIARIUM_SMTP_HOST`, Autodiarium sends nothing: the registrar gets
 the text and sends it from their own mail program.
 
 | Variable | Default | Read by | Meaning |
 |---|---|---|---|
 | `DIARIUM_SMTP_HOST` | – | web | The SMTP server, for example `smtp.gmail.com`. |
 | `DIARIUM_SMTP_PORT` | `587` | web | `587`: STARTTLS. `465`: TLS from the start. `25`: STARTTLS if the server offers it. |
-| `DIARIUM_SMTP_USER` | – | web | The login. Diarium refuses to log in without encryption. |
+| `DIARIUM_SMTP_USER` | – | web | The login. Autodiarium refuses to log in without encryption. |
 | `DIARIUM_SMTP_PASS` | – | web | The password. For Gmail, an app password (see [Receive documents automatically](../how-to/intake.md#gmail-google-workspace)). |
 | `DIARIUM_SMTP_FROM` | `DIARIUM_SMTP_USER` | web | The sender address. |
 
@@ -83,7 +83,7 @@ These are fallbacks. The system administrator normally sets them on the page **S
 | `DIARIUM_EARK_VALIDATOR` | – | The commons-ip CLI jar (default: the newest `/opt/commons-ip/commons-ip2-cli-*.jar`) |
 | `DIARIUM_VERAPDF` | – | The veraPDF program (default: `verapdf` on the path, or `/opt/verapdf/verapdf`) |
 
-gpg and rclone use the home folder of the user that runs Diarium (`/var/lib/diarium` for the `diarium` user) for their
+gpg and rclone use the home folder of the user that runs Autodiarium (`/var/lib/diarium` for the `diarium` user) for their
 keyring and configuration.
 
 ## Settings in the database
@@ -104,14 +104,14 @@ Changed in the browser by a registrar, unless the table says otherwise. Every ch
 | `kontaktperson` | API only | Who the chat names as the contact for questions. |
 | `mcp_token` | `diarium-init` only | The SHA-256 of the MCP key. Cannot be changed through the web. |
 
-Diarium manages these itself; they cannot be set through the API: `ai_puls` (when the agent last asked for work),
+Autodiarium manages these itself; they cannot be set through the API: `ai_puls` (when the agent last asked for work),
 `schema_senast` (when the schedule last ran), `lagwiki_senast_koll` and `fts_version`.
 
 ### Operator size (`huvudman_storlek`)
 
 A *smaller* operator (at most 450 children and pupils, counted across a group of companies; at most 100 for an
 operator with only preschools) has simpler rules. Until 2028-12-31 the simpler rules apply to all independent
-operators; from 2029-01-01 only to smaller ones. Diarium uses this, for example, for the target time of a request.
+operators; from 2029-01-01 only to smaller ones. Autodiarium uses this, for example, for the target time of a request.
 `diarium-init` sets `STOR`. Change it only after a decision by the board:
 
 ```bash

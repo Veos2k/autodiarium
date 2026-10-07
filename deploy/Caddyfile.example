@@ -1,4 +1,4 @@
-# Caddy in front of Diarium. Copy to /etc/caddy/Caddyfile and change the host name and the school's networks.
+# Caddy in front of Autodiarium. Copy to /etc/caddy/Caddyfile and change the host name and the school's networks.
 # Caddy gets and renews the HTTPS certificate by itself (the name must point to this server in public DNS,
 # and ports 80 and 443 must be open from the internet).
 
@@ -7,7 +7,7 @@ diarium.example.se {
 	# the style sheets and icons, and the public help pages.
 	@publik path /hamta/* /static/* /tema.css /hjalp /hjalp/externa/*
 
-	# The school's own networks (change these). Staff reach all of Diarium from here, or through the VPN.
+	# The school's own networks (change these). Staff reach all of Autodiarium from here, or through the VPN.
 	@skolan remote_ip 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16
 
 	handle @publik {

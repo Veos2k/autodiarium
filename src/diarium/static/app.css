@@ -1,4 +1,4 @@
-/* Diarium – grundstil. Alla färger, typsnitt, radier och skuggor kommer från temat (/tema.css). */
+/* Autodiarium – grundstil. Alla färger, typsnitt, radier och skuggor kommer från temat (/tema.css). */
 :root {
   --bg:#f5f7fa; --surface:#fff; --surface-2:#eef2f7; --text:#111827; --muted:#4b5563;
   --primary:#1d4ed8; --on-primary:#fff; --accent:#0ea5e9; --border:#e5e7eb; --border-strong:#8a94a6;

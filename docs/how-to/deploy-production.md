@@ -1,17 +1,17 @@
-# Deploy Diarium on a school server
+# Deploy Autodiarium on a school server
 
-This guide sets up Diarium for real use on one Linux server: the web server behind HTTPS, the AI assistant, and
+This guide sets up Autodiarium for real use on one Linux server: the web server behind HTTPS, the AI assistant, and
 automatic start. At the end, staff log in from the school's network, and people outside the school can download
 the documents that the school releases to them.
 
-Do this after the tutorial [Your first Diarium](../tutorials/first-run.md), so that you know what the parts are.
+Do this after the tutorial [Your first Autodiarium](../tutorials/first-run.md), so that you know what the parts are.
 
 ## What you need
 
-- A server with Ubuntu Server 24.04 LTS or 26.04 LTS. Diarium is tested on 26.04.
-  2 CPU cores, 4 GB RAM and 50 GB disk is enough for Diarium itself. The disk need grows with the documents.
+- A server with Ubuntu Server 24.04 LTS or 26.04 LTS. Autodiarium is tested on 26.04.
+  2 CPU cores, 4 GB RAM and 50 GB disk is enough for Autodiarium itself. The disk need grows with the documents.
 - A **second disk** (or a network share on another machine) for backups. See [Back up and restore](backup-restore.md).
-- A host name for Diarium in the school's DNS, for example `diarium.skolan.se`, that points to the server.
+- A host name for Autodiarium in the school's DNS, for example `diarium.skolan.se`, that points to the server.
   The name must also resolve on the internet if people outside the school shall download released documents.
 - A way for staff to reach the server: the school's network, or a VPN.
 - For the AI assistant: a computer with a graphics card that runs the language model. It can be the same server.
@@ -23,7 +23,7 @@ The commands below use these names. Change them if your school uses others.
 | Name | Used for |
 |---|---|
 | `diarium.skolan.se` | The host name |
-| `diarium` | The system user that runs Diarium |
+| `diarium` | The system user that runs Autodiarium |
 | `/opt/diarium` | The code |
 | `/var/lib/diarium` | The database and the files |
 | `/etc/diarium/diarium.env` | The settings |
@@ -37,7 +37,7 @@ sudo apt install git curl ca-certificates gnupg rclone ghostscript caddy
 
 - `gnupg` and `rclone` are for encrypted backups outside the building.
 - `ghostscript` makes the PDF/A copies in archive packages.
-- `caddy` is the web server in front of Diarium. It gets the HTTPS certificate by itself.
+- `caddy` is the web server in front of Autodiarium. It gets the HTTPS certificate by itself.
   You can use another reverse proxy; see [Other reverse proxies](#other-reverse-proxies).
 
 Install uv for all users:
@@ -76,11 +76,11 @@ sudo env UV_PYTHON_INSTALL_DIR=/opt/diarium-python uv sync --no-dev --frozen
 ```
 
 - The code belongs to `root`. The `diarium` user can read it but not change it.
-- `--frozen` installs exactly the library versions that Diarium is tested with (from `uv.lock`).
+- `--frozen` installs exactly the library versions that Autodiarium is tested with (from `uv.lock`).
 - uv uses the system's Python if it is 3.13 or later (Ubuntu 26.04 has 3.14). Otherwise it downloads Python into
   `/opt/diarium-python`, where the `diarium` user can read it.
 
-Install the helper command `diarium`. It runs Diarium's commands as the `diarium` user with the right settings:
+Install the helper command `diarium`. It runs Autodiarium's commands as the `diarium` user with the right settings:
 
 ```bash
 sudo install -m 755 /opt/diarium/deploy/diarium /usr/local/sbin/diarium
@@ -110,7 +110,7 @@ also do everything a registrar does. The command prints their login code (`SYSAD
 1. Save both in the school's password manager.
 2. Open the settings again (`sudo nano /etc/diarium/diarium.env`) and paste the MCP token after `DIARIUM_MCP_TOKEN=`.
 
-## Step 6: Start Diarium
+## Step 6: Start Autodiarium
 
 ```bash
 sudo cp /opt/diarium/deploy/systemd/diarium-web.service /opt/diarium/deploy/systemd/diarium-mcp.service \
@@ -128,7 +128,7 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8000/inlogg
 The answer is `200`. The web server listens only on `127.0.0.1`: nobody can reach it before the next step.
 
 Start the AI assistant when the language model runs: see [Turn on the AI assistant](local-ai.md). Until then,
-Diarium works without AI proposals, and a new document's page says *AI-stödet är inte igång just nu*.
+Autodiarium works without AI proposals, and a new document's page says *AI-stödet är inte igång just nu*.
 
 ## Step 7: Put HTTPS in front
 
@@ -151,7 +151,7 @@ The configuration lets two groups in:
 | Who | Reaches | Why |
 |---|---|---|
 | Anyone on the internet | `/hamta/…`, `/static/…`, `/tema.css`, `/hjalp`, `/hjalp/externa/…` | The personal download link for released documents, and the public help pages |
-| The school's networks | Everything | Staff work in Diarium |
+| The school's networks | Everything | Staff work in Autodiarium |
 
 Everything else gets `404` from outside the school. The login page is not on the internet.
 
@@ -195,7 +195,7 @@ Any reverse proxy works if it does these things:
 
 - Terminates TLS, and sets `DIARIUM_HTTPS=1` in the settings (it is on in the example file).
 - Sends the client's address in `X-Forwarded-For`, and overwrites any such header from the client.
-  Diarium counts failed logins per address. Without the real address, all users share one count, and ten wrong
+  Autodiarium counts failed logins per address. Without the real address, all users share one count, and ten wrong
   codes lock out everyone for 15 minutes.
 - Lets large uploads through. One file can be 50 MB (`DIARIUM_MAX_FIL`), and **Skapa** sends up to 50 files in
   one request. In nginx: `client_max_body_size 0;` or a large value.
@@ -209,7 +209,7 @@ If the proxy runs on another machine, start uvicorn with `--forwarded-allow-ips=
 <details>
 <summary><strong>Notes for experienced administrators</strong></summary>
 
-**Processes.** Diarium is four programs. Each is a systemd service in `deploy/systemd/`:
+**Processes.** Autodiarium is four programs. Each is a systemd service in `deploy/systemd/`:
 
 | Service | Program | Listens on | Needs |
 |---|---|---|---|
@@ -226,9 +226,9 @@ backup jobs run as threads in it. Several workers would each have their own lock
 and `/etc` read-only; `/var/lib/diarium` and backup mounts such as `/mnt` or `/srv` stay writable.
 `UMask=0027` makes the files readable only by the `diarium` group.
 
-**Where Diarium writes.** Only in `DIARIUM_DB` (with its `-wal` and `-shm` files next to it), `DIARIUM_STORE`, the
+**Where Autodiarium writes.** Only in `DIARIUM_DB` (with its `-wal` and `-shm` files next to it), `DIARIUM_STORE`, the
 backup and export folders set on the backup page, and the gallring journal. The code folder can be read-only.
-Diarium is tested with `/opt/diarium` read-only.
+Autodiarium is tested with `/opt/diarium` read-only.
 
 **SQLite.** The database runs in WAL mode, which allows reading while one process writes. The web server,
 the MCP server and `diarium-watch` open the same file. Keep it on a local disk, not on NFS or SMB.

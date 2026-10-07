@@ -95,7 +95,7 @@ Refusing a request, or masking parts of a document, is a decision that can be ap
 has named in a signed delegation decision may make it.
 
 1. The registrar drafts the decision under **Inställningar → Vem får besluta?**: who, from which date.
-2. Diarium makes a PDF. The board and the named people sign it.
+2. Autodiarium makes a PDF. The board and the named people sign it.
 3. The registrar registers the scanned, signed decision. Only then do the named people get the right. The new
    decision replaces the previous one.
 

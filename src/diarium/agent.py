@@ -17,7 +17,7 @@ def bygg_systemprompt(handbok_text, sekretess_text, ihp_text, tagg_text):
     klassning = uppdrag["klassning"]
     sekretess = uppdrag.get("sekretess", "")
 
-    return f"""# Diarium AI Agent
+    return f"""# Autodiarium AI Agent
 
 Du är en AI-agent som klassar inkommande handlingar i ett svenskt diarium.
 

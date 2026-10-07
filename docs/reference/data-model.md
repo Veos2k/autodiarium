@@ -1,6 +1,6 @@
 # Data model
 
-Diarium keeps everything in one SQLite database (`DIARIUM_DB`) and one folder of files (`DIARIUM_STORE`). The schema
+Autodiarium keeps everything in one SQLite database (`DIARIUM_DB`) and one folder of files (`DIARIUM_STORE`). The schema
 is created and updated by `diarium.db.init_db()` and `diarium.db.connect()`; a few modules create their own tables when
 first used (`lagkallor.forbered()`, `ihp`). Names are Swedish; see the [glossary](glossary.md).
 
@@ -41,7 +41,7 @@ The log contains personal data (names in `fore` and `efter`). It is kept like th
 
 ## Search
 
-`fts_handling` is an SQLite FTS5 table with each document's description and the text of all its files. Diarium maintains it
+`fts_handling` is an SQLite FTS5 table with each document's description and the text of all its files. Autodiarium maintains it
 itself (`service.fts_uppdatera`); `diarium-import` rebuilds it.
 
 ## Tables

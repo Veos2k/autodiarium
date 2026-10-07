@@ -1,7 +1,7 @@
-# Upgrade Diarium
+# Upgrade Autodiarium
 
-This guide installs a new version of Diarium on a server that was set up with
-[Deploy Diarium on a school server](deploy-production.md). An upgrade takes a few minutes. Diarium is unavailable
+This guide installs a new version of Autodiarium on a server that was set up with
+[Deploy Autodiarium on a school server](deploy-production.md). An upgrade takes a few minutes. Autodiarium is unavailable
 while the services restart, for a few seconds.
 
 Upgrade outside working hours, and not while a backup job runs (by default at 02:00 and on Sundays at 03:30).
@@ -100,7 +100,7 @@ To go back to the newest version later: `sudo git checkout master` and continue 
   `ALTER TABLE … ADD COLUMN` when a column is missing. There is no version number and no down-migration.
 - **Browser cache:** the style sheet and scripts are loaded with a version parameter (`app.css?v=N`). Pages are
   sent with `Cache-Control: no-store`. A normal reload is usually enough.
-- **The Python version** comes from uv. If a new version of Diarium needs a newer Python, `uv sync` downloads it
+- **The Python version** comes from uv. If a new version of Autodiarium needs a newer Python, `uv sync` downloads it
   to `UV_PYTHON_INSTALL_DIR`.
 - **Test first:** you can run the new version against a copy before you upgrade. Restore a copy to a temporary
   folder with `diarium-sakerhetskopia --aterlas <copy> --db /tmp/test/diarium.db --filer /tmp/test/objekt`, and

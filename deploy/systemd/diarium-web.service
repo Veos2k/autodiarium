@@ -1,5 +1,5 @@
 [Unit]
-Description=Diarium: web server
+Description=Autodiarium: web server
 After=network-online.target
 Wants=network-online.target
 

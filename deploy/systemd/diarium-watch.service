@@ -1,5 +1,5 @@
 [Unit]
-Description=Diarium: intake from the scanner folder and the e-mail box
+Description=Autodiarium: intake from the scanner folder and the e-mail box
 After=network-online.target
 Wants=network-online.target
 

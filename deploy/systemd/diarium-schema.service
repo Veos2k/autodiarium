@@ -1,5 +1,5 @@
 [Unit]
-Description=Diarium: backup schedule and law wiki check (only if the web server runs with DIARIUM_SCHEMA=0)
+Description=Autodiarium: backup schedule and law wiki check (only if the web server runs with DIARIUM_SCHEMA=0)
 
 [Service]
 Type=oneshot

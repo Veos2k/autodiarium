@@ -1,7 +1,7 @@
 [project]
 name = "diarium"
 version = "0.1.0"
-description = "Diarium: diarium och allmänna handlingar för en enskild huvudman inom skolväsendet, med AI-stöd där en människa alltid beslutar"
+description = "Autodiarium: diarium och allmänna handlingar för en enskild huvudman inom skolväsendet, med AI-stöd där en människa alltid beslutar"
 readme = "README.md"
 authors = [
     { name = "villjam", email = "villjam@localhost" }
