@@ -126,10 +126,11 @@
 <section id="lankar">
 <h3>Länken till handlingarna</h3>
 <ul class="lista">
-{% for x in lankar %}<li>{% if x.status == "GILTIG" %}<strong>Gäller</strong>{% elif x.status == "SLUT" %}Använd{% elif x.status == "UTGANGEN" %}Har gått ut{% else %}Stängd{% endif %}.
+{% for x in lankar %}<li>{% if x.status == "GILTIG" %}<strong>Gäller</strong>{% elif x.status == "SLUT" %}Använd{% elif x.status == "UTGANGEN" %}Har gått ut{% elif x.status == "SPARRAD" %}Spärrad{% else %}Stängd{% endif %}.
 Hämtad {{ x.antal }} av {{ x.max_antal }} {{ "gång" if x.max_antal == 1 else "gånger" }}{% if x.senast_hamtad_at %}, senast {{ x.senast_hamtad_at | datum }}{% endif %}. Gäller till {{ (x.giltig_till | datum).split(" ")[0] }}.
 {% if x.url %}<br><input id="lank-{{ x.id }}" class="lank-falt" type="text" readonly value="{{ x.url }}" aria-label="Länken"> <button type="button" class="sekundar" data-kopiera="lank-{{ x.id }}" data-kopierat="Länken är kopierad.">Kopiera</button>{% endif %}</li>
 {% endfor %}</ul>
+{% if ny_lank_hinder %}<p>{{ ny_lank_hinder }}</p>{% else %}
 <form hx-post="/api/begaran/{{ b.id }}/ny-lank" hx-disabled-elt="button">
 <div class="form-row"><label for="ny-max">Ny länk som fungerar</label>
 <select id="ny-max" name="max_antal"><option value="1">en gång</option><option value="2">två gånger</option><option value="3" selected>tre gånger</option></select></div>
@@ -138,6 +139,7 @@ Hämtad {{ x.antal }} av {{ x.max_antal }} {{ "gång" if x.max_antal == 1 else "
  hx-confirm="Stänga länken? Personen kan inte hämta handlingarna med den längre.">Stäng länk</button>{% endif %}</div>
 </form>
 <p><small>En ny länk stänger den gamla. Skicka den nya länken till personen.</small></p>
+{% endif %}
 </section>
 {% endif %}
 {% elif b.nu == "skicka" and ombud and not ombud.kontrollerad %}
@@ -169,7 +171,7 @@ begäran blir klar och ärendet avslutas.{% if not svar_skicka.epost %} Sedan sk
 <button type="submit">{{ "Skicka svaret" if svar_skicka.epost else "Spara svaret" }}</button>
 {% endif %}
 </form>
-{% if lev.steg == "LEGITIMATION" %}{{ leverans_form() }}{% elif not lev.steg %}
+{% if lev.steg == "LEGITIMATION" %}{{ leverans_form() }}{% elif not lev.steg and not lev.kanslig %}
 <details class="annat-satt">
 <summary>Annat sätt</summary>
 <p>Skicka beslutet och handlingarna på ett annat sätt, till exempel på ett USB-minne. Markera sedan begäran som expedierad.</p>

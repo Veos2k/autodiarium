@@ -198,7 +198,7 @@
     {% if aterk and p.id in aterk.ids %}<span class="badge badge-varning">Återkallelse väntar på underskrift</span>
     {% else %}<form hx-post="/api/delegation/aterkallelse" hx-disabled-elt="button" class="inline"
           hx-confirm="Göra ett utkast till beslut om att återkalla rätten att besluta för {{ p.namn }}? Hen får besluta tills styrelsens underskrivna beslut är registrerat.">
-        <input type="hidden" name="person_id" value="{{ p.id }}"><button type="submit" class="fara">Avregistrera</button>
+        <input type="hidden" name="person_id" value="{{ p.id }}"><button type="submit" class="fara" aria-label="Avregistrera {{ p.namn }}">Avregistrera</button>
     </form>{% endif %}</li>{% endfor %}
 </ul>{% endif %}
 {% else %}

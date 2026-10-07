@@ -355,7 +355,7 @@ async def installningar_uppgifter_post(request: Request):
                 if key.startswith("mal_"):
                     # Skolans tidsmål i arbetsdagar: 0 = samma arbetsdag. Tomt = standardvärdet.
                     val = str(body[key]).strip()
-                    if val and not (val.isdigit() and int(val) <= 30):
+                    if val and not (re.fullmatch(r"[0-9]{1,2}", val) and int(val) <= 30):
                         raise HTTPException(400, "Skriv ett antal arbetsdagar mellan 0 och 30. 0 betyder samma arbetsdag.",
                                             headers={"X-Fel-Falt": key})
                     fore = conn.execute("SELECT varde FROM installning WHERE nyckel = ?", (key,)).fetchone()
@@ -2434,6 +2434,9 @@ async def begaran_ny_lank(request: Request, id: int):
         except ValueError:
             max_antal = 0
         beslut = utlamning.senaste_beslut(conn, id)
+        hinder = utlamning.lank_hinder(conn, id, beslut)
+        if hinder:  # sekretess: ingen nedladdningslänk
+            raise HTTPException(409, hinder)
         try:
             with conn:
                 token = utlamning.skapa_lank(conn, id, beslut["id"], user["id"], max_antal)
@@ -2466,6 +2469,7 @@ async def begaran_brev(request: Request, id: int):
     user = require_role(request, "ADMIN", "BESLUTSFATTARE")
     from . import utlamning
     from .service import pdf_fran_markdown
+    from starlette.concurrency import run_in_threadpool
     conn = get_db()
     try:
         if not _far_skicka(conn, user, id):
@@ -2482,7 +2486,7 @@ async def begaran_brev(request: Request, id: int):
             adress = leverans.postadress(b)
             if adress:
                 text = adress.replace("\n", "  \n") + "\n\n" + text
-        data = pdf_fran_markdown(text)
+        data = await run_in_threadpool(pdf_fran_markdown, text)  # ett långt svar tar sekunder: blockera inte servern
         return Response(data, media_type="application/pdf",
                         headers={"Content-Disposition": f'inline; filename="svar-{id}.pdf"'})
     finally:
@@ -2685,42 +2689,6 @@ async def notiser_lasta_endpoint(request: Request):
         notiser_lasta(conn, user)
         return Response(content=json.dumps({"ok": True}),
                         headers={"HX-Refresh": "true"}, media_type="application/json")
-    finally:
-        conn.close()
-
-
-@app.post("/api/anvandare/{id}/behorighet")
-async def anvandare_behorighet_endpoint(request: Request, id: int):
-    """ADMIN ger en registrator behörighet att besluta (med delegationsbeslut)."""
-    user = require_role(request, "ADMIN")
-    form = await request.form()
-    far_besluta = form.get("far_besluta") == "1"
-    delegation_ref = form.get("delegation_ref")
-
-    conn = get_db()
-    try:
-        a = conn.execute("SELECT * FROM anvandare WHERE id = ?", (id,)).fetchone()
-        if not a:
-            raise HTTPException(404, "Användaren finns inte.")
-        if a["roll"] == "REVISOR":
-            raise HTTPException(400, "En revisor kan inte besluta.")
-        if far_besluta and not a["far_besluta"]:
-            raise HTTPException(400, "Rätten att besluta ges bara i ett underskrivet delegationsbeslut. "
-                                     "Gör ett nytt beslut under Vem får besluta.")
-
-        with conn:
-            fore = {"far_besluta": a["far_besluta"], "delegation_ref": a["delegation_ref"]}
-            if delegation_ref:
-                delegation_ref = delegation_ref.strip()
-            conn.execute(
-                "UPDATE anvandare SET far_besluta = ?, delegation_ref = ? WHERE id = ?",
-                (far_besluta, delegation_ref or a["delegation_ref"], id))
-            logg(conn, "ANVANDARE", "UPDATE", "anvandare", id,
-                 fore=json.dumps(fore),
-                 efter=json.dumps({"far_besluta": far_besluta,
-                                    "delegation_ref": delegation_ref or a["delegation_ref"]}),
-                 aktor_id=str(user["id"]))
-        return Response(status_code=200, headers={"HX-Refresh": "true"})
     finally:
         conn.close()
 

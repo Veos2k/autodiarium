@@ -1247,7 +1247,7 @@ def register_ui_routes(app):
                                      else "svar_handling_finns_ej", b.get("arende_nr"), b) if not valda else ""
             demo_kod_ = demo_kod(conn, user)
             from . import utlamning, epost
-            svar_skicka, skicka_sjalv, lankar_, far_skicka = None, None, [], False
+            svar_skicka, skicka_sjalv, lankar_, far_skicka, ny_lank_hinder = None, None, [], False, None
             from . import leverans as leverans_mod
             ombud = leverans_mod.ombud_info(conn, id)
             lev = leverans_mod.vy(conn, id) if beslut else None
@@ -1267,6 +1267,7 @@ def register_ui_routes(app):
                 if far_skicka and (b["kod"] == "EXPEDIERAD" or (b["kod"] == "BESLUTAD" and lev["steg"] and lev["svar_sparat"])):
                     bas = utlamning.bas_url(str(request.base_url))
                     lankar_ = utlamning.lankar(conn, id)
+                    ny_lank_hinder = utlamning.lank_hinder(conn, id, senaste)
                     for x in lankar_:
                         x["url"] = utlamning.lank_url(bas, x["token"]) if x["status"] == "GILTIG" else None
                         x.pop("token", None)
@@ -1295,7 +1296,7 @@ def register_ui_routes(app):
             "valda_id": valda_id, "provning": {"OFFENTLIG": "Offentlig", "DELVIS": "Pröva sekretess", "SEKRETESS": "Sekretess"},
             "beslutsfattare": beslutsfattare, "kan_besluta_jag": kan_besluta_jag, "ai_aktiv": ai_aktiv,
             "svar_finns_ej": svar_finns_ej, "demo_kod": demo_kod_, "svar_skicka": svar_skicka,
-            "skicka_sjalv": skicka_sjalv, "lankar": lankar_, "far_skicka": far_skicka, "ombud": ombud, "lev": lev,
+            "skicka_sjalv": skicka_sjalv, "lankar": lankar_, "ny_lank_hinder": ny_lank_hinder, "far_skicka": far_skicka, "ombud": ombud, "lev": lev,
             "overk": overk_b,
             "sok_filter_aktiva": sok_filter_aktiva, "sok_tagg_grupper": sok_tagg_grupper,
             "sok_valda_taggar": {int(t) for t in sok["tagg"]}, "koder": KODER, "lagrum": LAGRUM_KAT,

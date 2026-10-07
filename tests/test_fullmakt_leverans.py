@@ -645,3 +645,60 @@ def test_svaret_till_den_som_hamtar_nar_sekretessen_inte_finns(env):
     _roll(client, "ADMIN")
     nu = _soup(client, f"/begaran/{JOURNALIST}").select_one("#nu")
     assert not nu.select_one("#leverans") and not nu.select_one("input[name=legitimation]")
+
+
+def test_ny_lank_efter_sekretessleverans_nekas(env):
+    """Efter legitimationsleveransen får ingen nedladdningslänk till de sekretessbelagda uppgifterna göras."""
+    client, db = env
+    _roll(client, "BESLUTSFATTARE")
+    assert _besluta(client, KARIN).status_code == 200  # hela utredningen utan maskning: sekretess, byts till HAMTAS
+    assert _rad(db, KARIN)["onskad_form"] == "HAMTAS"
+    _roll(client, "ADMIN")
+    assert _post(client, f"/api/begaran/{KARIN}/leverans", {"legitimation": "1"}).status_code == 200
+    assert _rad(db, KARIN)["status"] == "EXPEDIERAD"
+    r = _post(client, f"/api/begaran/{KARIN}/ny-lank", {"max_antal": "3"})
+    assert r.status_code == 409 and "sekretess" in r.json()["detail"]
+    assert rader(db, f"SELECT COUNT(*) FROM utlamning_lank WHERE begaran_id = {KARIN}") == 0
+    assert not _soup(client, f"/begaran/{KARIN}").select_one("form[hx-post$='/ny-lank']")
+
+
+def test_nytt_ombud_nollstaller_den_gamla_fullmakten(env):
+    """Byts ombudet får den gamla fullmakten inte kunna kontrolleras för det nya ombudet."""
+    client, db = env
+    _roll(client, "ADMIN")
+    _ombud(client, JOURNALIST, "Olof Ombudsson", "vårdnadshavare för elev A")
+    assert _upload(client, f"/api/begaran/{JOURNALIST}/fullmakt", {}, "fm-olof.pdf").status_code == 200
+    gammal = _rad(db, JOURNALIST)["fullmakt_handling_id"]
+    assert gammal
+    _ombud(client, JOURNALIST, "Pelle Annan", "vårdnadshavare för elev B")
+    b = _rad(db, JOURNALIST)
+    assert b["fullmakt_handling_id"] is None and b["fullmakt_kontrollerad_at"] is None
+    r = _post(client, f"/api/begaran/{JOURNALIST}/fullmakt-kontroll", {"kontrollerad": "1"})
+    assert r.status_code == 400 and "Ladda upp fullmakten" in r.json()["detail"]
+    logg = rader(db, "SELECT fore || ' ' || efter FROM audit_logg WHERE tabell = 'begaran' AND atgard = 'UPDATE' "
+                     f"AND rad_id = '{JOURNALIST}' AND efter LIKE '%Pelle%' ORDER BY id DESC LIMIT 1")
+    assert f'"fullmakt_handling_id": {gammal}' in logg and '"fullmakt_handling_id": null' in logg, "återställningen loggas"
+    # Samma ombud igen rör inte en ny fullmakt.
+    assert _upload(client, f"/api/begaran/{JOURNALIST}/fullmakt", {}, "fm-pelle.pdf").status_code == 200
+    ny = _rad(db, JOURNALIST)["fullmakt_handling_id"]
+    _ombud(client, JOURNALIST, "Pelle Annan", "vårdnadshavare för elev B")
+    assert _rad(db, JOURNALIST)["fullmakt_handling_id"] == ny
+
+
+def test_fullmakt_uppladdning_och_kontroll_loggar_fore_och_efter(env):
+    client, db = env
+    _roll(client, "ADMIN")
+    _ombud(client, JOURNALIST)
+
+    def senaste():
+        f, e = sqlite3.connect(db).execute("SELECT fore, efter FROM audit_logg WHERE tabell = 'begaran' "
+                                           f"AND rad_id = '{JOURNALIST}' ORDER BY id DESC LIMIT 1").fetchone()
+        return json.loads(f), json.loads(e)
+    assert _upload(client, f"/api/begaran/{JOURNALIST}/fullmakt", {}, "a.pdf").status_code == 200
+    fore, efter = senaste()
+    assert fore == {"fullmakt_handling_id": None, "fullmakt_kontrollerad": False} and efter["fullmakt_handling_id"]
+    assert _post(client, f"/api/begaran/{JOURNALIST}/fullmakt-kontroll", {"kontrollerad": "1"}).status_code == 200
+    fore, efter = senaste()
+    assert fore == {"fullmakt_kontrollerad": False} and efter["fullmakt_kontrollerad"] is True
+    assert _upload(client, f"/api/begaran/{JOURNALIST}/fullmakt", {}, "b.pdf").status_code == 200
+    assert senaste()[0]["fullmakt_kontrollerad"] is True, "den gamla kontrollen syns i fore när en ny fullmakt ersätter den"

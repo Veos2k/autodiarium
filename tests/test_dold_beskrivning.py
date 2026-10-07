@@ -137,7 +137,7 @@ def test_dold_beskrivning_sedan_tidigare_visas_varning_och_forblir_dold_i_diarie
     notis = _sida(client, hid).select_one("#dold-beskrivning")
     assert notis is not None
     assert "Beskrivningen är dold i diariet sedan tidigare." in notis.get_text()
-    assert "När du sparar visas den i diariet." in notis.get_text()
+    assert "När du sparar en ny beskrivning visas den i diariet." in notis.get_text()
     assert "Zebra" not in _utdrag(client), "den dolda beskrivningen ska inte bli offentlig"
     assert rader(db, f"SELECT beskrivning FROM v_diarium WHERE id = {hid}") == "[sekretess]"
 
@@ -202,3 +202,26 @@ def test_registratorn_sparar_och_beskrivningen_blir_synlig_och_loggas(env):
     ny = json.loads(rader(db, "SELECT efter FROM audit_logg WHERE tabell = 'handling' AND atgard = 'UPDATE' "
                               f"AND rad_id = '{hid}' ORDER BY id DESC LIMIT 1"))
     assert ny["sekretess_falt"] == [] and "elevärende" in ny["beskrivning"]
+
+
+def test_spara_formularet_med_oforandrad_beskrivning_lamnar_den_dold(env):
+    """Formuläret skickar alltid med beskrivningen. Är den oförändrad ska den äldre markeringen ligga kvar."""
+    client, db = env
+    hid = _hid(db)
+    _satt(db, hid, beskr="Unik beskrivning Zebra")
+    logga_in(client, "ADMIN")
+    r = _spara(client, hid)
+    assert r.status_code == 200, r.text
+    assert _falt(db, hid) == ["beskrivning"]
+    assert "Zebra" not in _utdrag(client)
+    assert rader(db, f"SELECT beskrivning FROM v_diarium WHERE id = {hid}") == "[sekretess]"
+    assert _sida(client, hid).select_one("#dold-beskrivning") is not None
+    # bara blanksteg runt texten är inte en ändring
+    html = client.get(f"/handlingar/{hid}", headers={"Accept": "text/html"}).text
+    form = BeautifulSoup(html, "html.parser").select_one("form#uppgifter")
+    data = [(n, "  Unik beskrivning Zebra  " if n == "beskrivning" else v) for n, v in falt(form)]
+    r = client.post(form["hx-post"], content=urlencode(data), follow_redirects=False,
+                    headers={"HX-Request": "true", "X-CSRF": client.cookies.get("csrf"),
+                             "Content-Type": "application/x-www-form-urlencoded"})
+    assert r.status_code == 200, r.text
+    assert _falt(db, hid) == ["beskrivning"]

@@ -23,7 +23,7 @@
         </form>
         {% else %}
         <h1>Länken går inte att använda</h1>
-        <p role="alert">{% if info and info.status == "SLUT" %}Länken har redan använts så många gånger som den får.{% elif info and info.status == "UTGANGEN" %}Länken har gått ut.{% elif info %}Länken är stängd.{% else %}Länken finns inte. Kontrollera att du har kopierat hela länken.{% endif %}</p>
+        <p role="alert">{% if info and info.status == "SLUT" %}Länken har redan använts så många gånger som den får.{% elif info and info.status == "UTGANGEN" %}Länken har gått ut.{% elif info and info.status == "SPARRAD" %}Länken går inte längre att använda. Kontakta oss, så får du handlingarna på ett annat sätt.{% elif info %}Länken är stängd.{% else %}Länken finns inte. Kontrollera att du har kopierat hela länken.{% endif %}</p>
         {% endif %}
         <p>Frågor, eller behöver du en ny länk? Kontakta {{ kontakt }}.</p>
     </main>

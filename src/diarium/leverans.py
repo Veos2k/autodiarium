@@ -124,7 +124,7 @@ def kontrollera_fullmakt(conn, begaran_id):
 
 def ombud_spara(conn, begaran_id, namn, foretrader, user):
     """Registrera ombudet: namn och vem ombudet företräder (fri text, till exempel "vårdnadshavare för elev").
-    Ändras ombudet eller vem det företräder måste fullmakten kontrolleras på nytt."""
+    Ändras ombudet eller vem det företräder nollställs fullmakten (ny uppladdning och ny kontroll krävs)."""
     b = _begaran(conn, begaran_id)
     if b["status"] == "EXPEDIERAD":
         raise BegaranLast("Begäran är klar. Ombudet kan inte ändras.")
@@ -136,15 +136,19 @@ def ombud_spara(conn, begaran_id, namn, foretrader, user):
     if PERSONNR.search(namn) or PERSONNR.search(foretrader):
         raise ValueError("Skriv inget personnummer. Det behövs inte.")
     ny = (b["ombud_namn"] or "").lower() != namn.lower() or (b["ombud_foretrader"] or "").lower() != foretrader.lower()
+    nollad = bool(ny and (b["fullmakt_handling_id"] or b["fullmakt_kontrollerad_at"]))
     with conn:
         conn.execute("UPDATE begaran SET ombud_namn = ?, ombud_foretrader = ? WHERE id = ?", (namn, foretrader, begaran_id))
-        if ny and b["fullmakt_kontrollerad_at"]:
-            conn.execute("UPDATE begaran SET fullmakt_kontrollerad_av = NULL, fullmakt_kontrollerad_at = NULL WHERE id = ?",
-                         (begaran_id,))
+        if nollad:  # den gamla fullmakten gäller inte det nya ombudet: ladda upp en ny och kontrollera den
+            conn.execute("""UPDATE begaran SET fullmakt_handling_id = NULL, fullmakt_kontrollerad_av = NULL,
+                            fullmakt_kontrollerad_at = NULL WHERE id = ?""", (begaran_id,))
         logg(conn, "ANVANDARE", "UPDATE", "begaran", begaran_id, aktor_id=str(user["id"]),
-             fore=json.dumps({"ombud_namn": b["ombud_namn"], "ombud_foretrader": b["ombud_foretrader"]}, ensure_ascii=False),
+             fore=json.dumps({"ombud_namn": b["ombud_namn"], "ombud_foretrader": b["ombud_foretrader"],
+                              "fullmakt_handling_id": b["fullmakt_handling_id"],
+                              "fullmakt_kontrollerad": bool(b["fullmakt_kontrollerad_at"])}, ensure_ascii=False),
              efter=json.dumps({"ombud_namn": namn, "ombud_foretrader": foretrader,
-                               "fullmakt_ogiltig": bool(ny and b["fullmakt_kontrollerad_at"])}, ensure_ascii=False))
+                               "fullmakt_handling_id": None if nollad else b["fullmakt_handling_id"],
+                               "fullmakt_ogiltig": nollad}, ensure_ascii=False))
 
 
 def ombud_ta_bort(conn, begaran_id, user):
@@ -191,6 +195,8 @@ def fullmakt_ladda_upp(conn, store, begaran_id, data, namn, mime, user):
         conn.execute("""UPDATE begaran SET fullmakt_handling_id = ?, fullmakt_kontrollerad_av = NULL,
                         fullmakt_kontrollerad_at = NULL WHERE id = ?""", (hid, begaran_id))
         logg(conn, "ANVANDARE", "UPDATE", "begaran", begaran_id, aktor_id=str(user["id"]),
+             fore=json.dumps({"fullmakt_handling_id": b["fullmakt_handling_id"],
+                              "fullmakt_kontrollerad": bool(b["fullmakt_kontrollerad_at"])}),
              efter=json.dumps({"fullmakt_handling_id": hid}))
     return hid
 
@@ -211,6 +217,7 @@ def fullmakt_kontrollera(conn, begaran_id, user, bekraftad):
         conn.execute("UPDATE begaran SET fullmakt_kontrollerad_av = ?, fullmakt_kontrollerad_at = ? WHERE id = ?",
                      (user["id"], nu, begaran_id))
         logg(conn, "ANVANDARE", "UPDATE", "begaran", begaran_id, aktor_id=str(user["id"]),
+             fore=json.dumps({"fullmakt_kontrollerad": bool(b["fullmakt_kontrollerad_at"])}),
              efter=json.dumps({"fullmakt_kontrollerad": True, "fullmakt_handling_id": b["fullmakt_handling_id"],
                                "ombud_namn": b["ombud_namn"]}, ensure_ascii=False))
 
@@ -328,7 +335,9 @@ def leveranssteg(form, kanslig):
 def kontrollera_leverans(conn, begaran_id):
     """Spärr före expediering: leveransen för begärans form ska vara registrerad (ValueError)."""
     b = _begaran(conn, begaran_id)
-    steg = leveranssteg(b["onskad_form"], begaran_kanslig(conn, begaran_id))
+    kanslig = begaran_kanslig(conn, begaran_id)
+    kontrollera_form(b["onskad_form"], kanslig)  # känsligt: inte e-post eller papper, även om leveranssteget är None
+    steg = leveranssteg(b["onskad_form"], kanslig)
     if steg == "REKOMMENDERAT" and not (b["leverans_skickad_at"] and b["adress_kontrollerad_at"]):
         raise ValueError("Registrera först att adressen är kontrollerad och att brevet är skickat, under Nästa steg.")
     if steg == "LEGITIMATION" and not b["legitimation_kontrollerad_at"]:

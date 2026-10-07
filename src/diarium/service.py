@@ -950,7 +950,8 @@ def handling_andra(conn, handling_id, nya, aktor=("ANVANDARE", None), godkann_av
     Returnerar en dict med ändrade fält {falt: (fore, efter)}. spara=False: bara kontrollen, inget sparas
     (chatten visar ändringen och frågar Ja eller Nej först). En beskrivning som döljs sedan tidigare ("beskrivning" i
     sekretess_falt) förblir dold, och beskrivningen kan inte döljas på nytt. Bara formuläret anger
-    rensa_dold_beskrivning=True: då tas den gamla markeringen bort (registratorn har skrivit om beskrivningen).
+    rensa_dold_beskrivning=True: då tas den gamla markeringen bort, men bara när beskrivningen verkligen har skrivits om
+    (annan text än den sparade): formuläret skickar alltid med beskrivningen, och en oförändrad text förblir dold.
     """
     row = conn.execute("SELECT * FROM handling WHERE id = ? AND gallrad_at IS NULL", (handling_id,)).fetchone()
     if row is None:
@@ -988,7 +989,8 @@ def handling_andra(conn, handling_id, nya, aktor=("ANVANDARE", None), godkann_av
     if "beskrivning" in efter["sekretess_falt"] and not dold_fore:
         fel.append(DOLD_BESKRIVNING_TEXT)
     efter["sekretess_falt"] = [f for f in efter["sekretess_falt"] if f != "beskrivning"]
-    dold_kvar = ["beskrivning"] if dold_fore and not rensa_dold_beskrivning else []
+    omskriven = efter["beskrivning"] != (fore["beskrivning"] or "").strip()
+    dold_kvar = ["beskrivning"] if dold_fore and not (rensa_dold_beskrivning and omskriven) else []
     if any(l not in LAGRUM for l in efter["sekretess_lagrum"]):
         fel.append("Okänt lagrum.")
     if any(f not in ALLOWED_SEKRETESS_FALT for f in efter["sekretess_falt"]):
@@ -2280,6 +2282,9 @@ def get_avgift(conn, sidor):
     
     return round(per_sida * (sidor - fri_sidor), 2)
 
+LUCKA = re.compile(r"\s")
+
+
 def pdf_fran_markdown(text, sidfot=None):
     """Enkel A4-PDF av mallens markdown: # och ## blir rubriker, tomrad skiljer stycken.
     TextWriter används i stället för HTML-motorn, som gör ligaturer (ﬀ) som förstör sökning och kopiering.
@@ -2304,15 +2309,51 @@ def pdf_fran_markdown(text, sidfot=None):
             return fet, 16, 0, b[2:]
         return vanlig, 11, 6, b
 
+    def fyll(rect, text, font, storlek, skriv=None):
+        """Lägg ut text i rutan: (texten som inte fick plats, y för sista raden). Med skriv skrivs den dit, annars mäts den
+        bara på en skrapsida. fill_textbox bryter rader i en tid som växer snabbt med textens längd (ett stycke på 20 000
+        tecken tog 12 s), så en lång text ges bara så mycket som kan få plats. Det som blir över följer med som rest, och
+        radbrytningen blir densamma som för hela texten, eftersom bara den sista raden hänger ihop med resten."""
+        rest = sep = ""
+        klar = None  # skrapsidan och det som blev över när en avkortad text redan har lagts ut där
+        if len(text) > 1500:
+            prov = text[:3000]
+            tecken_per_rad = (rect.width - 2) / max(font.text_length(prov, fontsize=storlek) / len(prov), 0.1)
+            n = int((rect.height / (storlek * 1.35) + 3) * tecken_per_rad * 1.1) + 50
+            while n < len(text):
+                m = LUCKA.search(text, n)
+                if not m:
+                    break
+                t = pymupdf.TextWriter(pymupdf.Rect(0, 0, bredd, hojd))
+                over = t.fill_textbox(rect, text[:m.start()], font=font, fontsize=storlek, lineheight=1.35)
+                if over:  # rutan är full: resten behövs inte nu
+                    rest, sep, text, klar = text[m.end():], m.group(), text[:m.start()], (t, over)
+                    break
+                n = int(n * 1.5)
+        if klar and not skriv:
+            t, over = klar
+        else:
+            t = skriv or pymupdf.TextWriter(pymupdf.Rect(0, 0, bredd, hojd))
+            over = t.fill_textbox(rect, text, font=font, fontsize=storlek, lineheight=1.35)
+        kvar = "\n".join(x for x, _ in over)
+        return (kvar + sep + rest if over and rest else kvar), t.last_point.y
+
+    minne = {}
+
     def prova(blk, y, fore):
-        """Mät blocket på en skrapsida: (y efter blocket, ryms hela blocket mellan y och sidans nederkant)."""
+        """Mät blocket på en skrapsida: (y efter blocket, ryms hela blocket mellan y och sidans nederkant).
+        Ett block som inte ens ryms överst på en ny sida ryms inte heller längre ned, så det mäts bara en gång."""
         font, storlek, _, text = blk
         if y + fore + storlek * 1.5 > botten:
             return y, False
-        t = pymupdf.TextWriter(pymupdf.Rect(0, 0, bredd, hojd))
-        over = t.fill_textbox(pymupdf.Rect(marg, y + fore, bredd - marg, botten), text,
-                              font=font, fontsize=storlek, lineheight=1.35)
-        return t.last_point.y + storlek * 0.6, not over
+        nyckel = (storlek, text, y, fore)
+        if nyckel not in minne:
+            if (y, fore) != (marg, 0) and not prova(blk, marg, 0)[1]:
+                minne[nyckel] = (y, False)
+            else:
+                rest, slut = fyll(pymupdf.Rect(marg, y + fore, bredd - marg, botten), text, font, storlek)
+                minne[nyckel] = (slut + storlek * 0.6, not rest)
+        return minne[nyckel]
 
     def ryms(sek, y, forsta_fore=None):
         for i, blk in enumerate(sek):
@@ -2370,10 +2411,8 @@ def pdf_fran_markdown(text, sidfot=None):
                 if sida is None or y + fore + storlek * 1.5 > botten:
                     ny_sida()
                     fore = 0
-                over = tw.fill_textbox(pymupdf.Rect(marg, y + fore, bredd - marg, botten), rest,
-                                       font=font, fontsize=storlek, lineheight=1.35)
-                y = tw.last_point.y + storlek * 0.6
-                rest = "\n".join(t for t, _ in over)
+                rest, slut = fyll(pymupdf.Rect(marg, y + fore, bredd - marg, botten), rest, font, storlek, tw)
+                y = slut + storlek * 0.6
                 if rest:
                     y = hojd
     if tw:

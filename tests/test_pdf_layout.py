@@ -141,3 +141,20 @@ def test_utan_sidfot_ar_allt_som_forut():
     text = _text(30)
     assert all("Sida" not in t and "Kontrollkod" not in t for t in _sidor(pdf_fran_markdown(text)))
     assert pdf_fran_markdown(text) == pdf_fran_markdown(text), "samma text ger samma bytes"
+
+
+def test_langt_stycke_tar_inte_orimligt_lang_tid_och_ingen_text_tappas():
+    """fill_textbox bryter rader i en tid som växer snabbt med textens längd. Ett stycke på 10 000 tecken tog 1,4 s (och 4 s
+    när varje block också mättes för att hållas ihop); ett på 20 000 tecken 12 s. Nu mäts och läggs bara så mycket ut som
+    ryms på en sida åt gången. Gränsen är generös, så testet bara fångar att tiden växer snabbt igen."""
+    import time
+    text = "# Svar\n\n" + ("lorem ipsum dolor sit amet " * 400)[:10000]
+    t = time.perf_counter()
+    pdf = pdf_fran_markdown(text, sidfot="Svar · Kontrollkod D1-ABCDEF")
+    forlopp = time.perf_counter() - t
+    sidor = _sidor(pdf)
+    assert forlopp < 3, f"{forlopp:.1f} s för 10 000 tecken"
+    assert len(sidor) >= 3 and all(t.strip() for t in sidor)
+    assert sum(t.count("lorem") for t in sidor) == text.count("lorem"), "ingen text tappas mellan sidorna"
+    for p in fitz.open(stream=pdf):
+        assert max(b[3] for b in p.get_text("blocks") if "Sida" not in b[4]) <= 842 - 60 - 10 + 8, "brödtexten når inte sidfoten"

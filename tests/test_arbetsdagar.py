@@ -224,7 +224,7 @@ def test_tidsmal_i_installningar_sparas_och_loggas(env):
     soup = BeautifulSoup(client.get("/installningar").text, "html.parser")
     assert soup.find("input", id="mal_utan_sekretess_dagar")["value"] == "1"
     # Fel värde: felet visas vid fältet och inget sparas.
-    for fel in ("abc", "-1", "31", "1.5"):
+    for fel in ("abc", "-1", "31", "1.5", "²", "٣", "9" * 5000):  # också andra "siffror" som isdigit() godtar (inte 500)
         r = _post(client, "/api/installningar/uppgifter", {"mal_utan_sekretess_dagar": fel})
         assert r.status_code == 400 and r.headers.get("X-Fel-Falt") == "mal_utan_sekretess_dagar", fel
     assert rader(db, "SELECT varde FROM installning WHERE nyckel = 'mal_utan_sekretess_dagar'") == "1"
@@ -351,6 +351,7 @@ def test_rutinen_och_ordlistan_visas(env):
                  "som om uppgifterna lämnas till vem som helst", "samma arbetsdag", "2 arbetsdagar",
                  "6 kap. 7–8 §§ OSL", "[kontrollera med jurist"):
         assert text in r.text, text
+    assert "säker länk" not in r.text and "läsa dem på plats efter legitimationskontroll" in r.text, "sekretess skickas aldrig med länk"
     assert "Tjänstemannaprövning" not in r.text.split("Steg", 1)[1].split("Om beslutet överklagas")[0], "ingen tjänstemannaprövning i stegen"
     # Målen i rutinen följer inställningarna.
     _post(client, "/api/installningar/uppgifter", {"mal_utan_sekretess_dagar": "1", "mal_med_sekretess_dagar": "3"})

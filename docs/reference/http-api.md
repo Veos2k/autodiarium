@@ -60,7 +60,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `GET` | `/filer/{fil_id}` | ADMIN, BESLUTSFATTARE | Download a file (files from senders are never shown inline as HTML or SVG) |
 | `GET` | `/filer/{fil_id}/sida/{n}.png` | ADMIN, BESLUTSFATTARE | A PDF page as an image (for masking) |
 | `GET` | `/hamta/{token}` | public (the link) | The public download page for a released decision (opening it does not count as a download) |
-| `POST` | `/hamta/{token}` | public (the link) | Download the released documents (counts as one use) |
+| `POST` | `/hamta/{token}` | public (the link) | Download the released documents (counts as one use); refused (410) if the request has become sensitive since the link was made |
 | `GET` | `/handlingar/{id}` | ADMIN, BESLUTSFATTARE | A document |
 | `GET` | `/handlingar/{id}/ai-lage` | ADMIN, BESLUTSFATTARE | The AI's state for a document (polled while it works) |
 | `GET` | `/hjalp` | public | Help: handbooks, templates, public pages |
@@ -131,7 +131,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/begaran/{id}/aterkalla` | ADMIN, BESLUTSFATTARE | Close the download link |
 | `POST` | `/api/begaran/{id}/beslut` | ADMIN, BESLUTSFATTARE | Decide: release, partial refusal or refusal, with masking (step-up for masking and refusal). Also used for a reconsideration of an appealed decision: then the request need not be open, only decision right is accepted, and the decision is refused (400, `X-Fel-Falt: typ`) if it does not release more than the appealed one or if it refuses or masks anything that was released. Releasing everything makes the appeal `FORFALLEN` |
 | `GET` | `/api/begaran/{id}/brev.pdf` | ADMIN, BESLUTSFATTARE | The reply as a letter to print, with the link |
-| `POST` | `/api/begaran/{id}/expediera` | ADMIN, BESLUTSFATTARE | Mark the request as dispatched |
+| `POST` | `/api/begaran/{id}/expediera` | ADMIN, BESLUTSFATTARE | Mark the request as dispatched (409 without the delivery step for sensitive material, and never by e-mail or ordinary post) |
 | `POST` | `/api/begaran/{id}/fullmakt` | ADMIN, BESLUTSFATTARE | Upload the power of attorney; it is stored as an incoming document in the case |
 | `POST` | `/api/begaran/{id}/fullmakt-kontroll` | ADMIN, BESLUTSFATTARE | Confirm that the power of attorney is checked (who and when are logged). Needed before a decision or release when there is a representative |
 | `POST` | `/api/begaran/{id}/handlingar` | ADMIN, BESLUTSFATTARE | Set the documents that answer the request |
@@ -141,7 +141,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/begaran/{id}/postadress` | ADMIN, BESLUTSFATTARE | Save "Postadress för brevet" (form field `postadress`) when the contact is only an e-mail address. Only for registered letters; logged. The letter cannot be marked as sent without a postal address |
 | `POST` | `/api/begaran/{id}/leverans` | ADMIN, BESLUTSFATTARE | Record the delivery step: registered letter sent with the address checked, or ID checked when secret documents are collected or read. The request is done then |
 | `POST` | `/api/begaran/{id}/mottagningsbevis` | ADMIN, BESLUTSFATTARE | Record that the receipt for a registered letter is back (date, optional file saved as a document) |
-| `POST` | `/api/begaran/{id}/ny-lank` | ADMIN, BESLUTSFATTARE | Make a new download link; the old one stops working |
+| `POST` | `/api/begaran/{id}/ny-lank` | ADMIN, BESLUTSFATTARE | Make a new download link; the old one stops working (409 for sensitive material and for registered letter, pick-up and reading on site) |
 | `POST` | `/api/begaran/{id}/ombud` | ADMIN, BESLUTSFATTARE | Save the representative (name and who they represent), or remove them with `ta_bort=1` |
 | `POST` | `/api/begaran/{id}/skicka` | ADMIN, BESLUTSFATTARE | Send the reply: link, reply saved in the diarium, e-mail, dispatch and close the case |
 | `POST` | `/api/begaran/{id}/ta-bort` | ADMIN, BESLUTSFATTARE | Remove a document from the request (while it is new) |
@@ -162,7 +162,6 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 |---|---|---|---|
 | `POST` | `/api/anvandare` | SYSADMIN | Add a user |
 | `POST` | `/api/anvandare/{id}/aktivera` | SYSADMIN | Reactivate a user |
-| `POST` | `/api/anvandare/{id}/behorighet` | ADMIN | Remove a user's right to decide (the right is only given by a delegation decision) |
 | `POST` | `/api/anvandare/{id}/inaktivera` | SYSADMIN | Deactivate a user and log them out |
 | `POST` | `/api/anvandare/{id}/kod` | SYSADMIN | Give a user a new login code and log them out elsewhere |
 | `POST` | `/api/anvandare/{id}/roll` | SYSADMIN | Change a user's role (logged with before and after) |

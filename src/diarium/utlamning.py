@@ -158,6 +158,23 @@ def skapa_lank(conn, begaran_id, beslut_id, user_id, max_antal=3):
     return token
 
 
+def lank_hinder(conn, begaran_id, beslut=None):
+    """Varför en länk inte får göras eller användas: en text, eller None när länk går bra. Sekretessbelagda uppgifter
+    får aldrig lämnas ut med länk, och personen får bara länk när svaret skickas med länk (inte rekommenderat brev,
+    hämtas eller läsa på plats). Bedömningen görs på nytt varje gång, så en länk spärras om begäran har blivit känslig."""
+    b = conn.execute("SELECT * FROM begaran WHERE id = ?", (begaran_id,)).fetchone()
+    if not b:
+        return "Begäran finns inte."
+    beslut = beslut or senaste_beslut(conn, begaran_id)
+    kanslig = leverans.beslut_ar_kanslig(conn, begaran_id, beslut)
+    if kanslig:
+        return leverans.forklaring(kanslig)
+    if not med_lank(dict(b), beslut):
+        return ("Personen ska få svaret med rekommenderat brev, hämta det eller läsa på plats. "
+                "Då görs ingen länk.")
+    return None
+
+
 def _status(r, nu=None):
     nu = nu or stockholm_now()
     if r["aterkallad_at"]:
@@ -180,6 +197,9 @@ def lank_info(conn, token):
         return None
     d = dict(r)
     d["status"] = _status(r)
+    if d["status"] == "GILTIG" and lank_hinder(conn, r["begaran_id"], conn.execute(
+            "SELECT * FROM beslut WHERE id = ?", (r["beslut_id"],)).fetchone()):
+        d["status"] = "SPARRAD"  # begäran har blivit känslig efter att länken gjordes
     d["kvar"] = max(0, r["max_antal"] - r["antal"])
     return d
 
@@ -219,6 +239,8 @@ def lankar(conn, begaran_id):
     for r in conn.execute("SELECT * FROM utlamning_lank WHERE begaran_id = ? ORDER BY id DESC", (begaran_id,)):
         d = dict(r)
         d["status"] = _status(r)
+        if d["status"] == "GILTIG" and lank_hinder(conn, begaran_id):
+            d["status"] = "SPARRAD"
         ut.append(d)
     return ut
 

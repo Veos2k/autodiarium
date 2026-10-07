@@ -44,16 +44,19 @@ def test_demo_bo_har_delegation_och_rita_inte(env):
     assert "Bo Beslutsfattare" in s.get_text() and s.find("a", href=f"/handlingar/{hid}")
 
 
-def test_ratten_ges_inte_med_en_kryssruta(env):
+def test_ratten_ges_och_tas_bort_inte_utan_beslut(env):
+    """Rätten ges och tas bort bara med registrerade styrelsebeslut (delegation, återkallelse). Det finns ingen genväg
+    som en registrator kan använda: inte för att ge rätten, inte för att ta bort den eller skriva om delegation_ref."""
     client, db = env
     rita = _klient(client, "ADMIN")
-    url = f"/api/anvandare/{_id(db, 'ADMIN')}/behorighet"
-    assert _post(rita, url, {"far_besluta": "1", "delegation_ref": "Styrelsen § 4"}).status_code == 400
-    assert rader(db, f"SELECT far_besluta FROM anvandare WHERE id = {_id(db, 'ADMIN')}") == 0
-    # API:t kan fortfarande ta bort rätten direkt. Sidan använder det inte längre (se Avregistrera).
     bo_id = _id(db, "BESLUTSFATTARE")
-    assert _post(rita, f"/api/anvandare/{bo_id}/behorighet", {"far_besluta": "0"}).status_code == 200
-    assert rader(db, f"SELECT far_besluta FROM anvandare WHERE id = {bo_id}") == 0
+    ref = rader(db, f"SELECT delegation_ref FROM anvandare WHERE id = {bo_id}")
+    for id_, data in ((_id(db, "ADMIN"), {"far_besluta": "1", "delegation_ref": "Styrelsen § 4"}),
+                      (bo_id, {"far_besluta": "0", "delegation_ref": "bluff 123"})):
+        assert _post(rita, f"/api/anvandare/{id_}/behorighet", data).status_code in (404, 405)
+    assert rader(db, f"SELECT far_besluta FROM anvandare WHERE id = {_id(db, 'ADMIN')}") == 0
+    assert rader(db, f"SELECT far_besluta FROM anvandare WHERE id = {bo_id}") == 1
+    assert rader(db, f"SELECT delegation_ref FROM anvandare WHERE id = {bo_id}") == ref
 
 
 def test_registrator_forbereder_maskning_men_beslutar_inte(env):
@@ -346,3 +349,96 @@ def test_avstangning_lamnar_utkast_till_delegation_ifred(env):
     assert _post(sam, f"/api/anvandare/{bo_id}/inaktivera").status_code == 200
     assert rader(db, f"SELECT status FROM delegation WHERE id = {did}") == "UTKAST"
     assert [p["id"] for p in json.loads(rader(db, f"SELECT personer FROM delegation WHERE id = {did}"))] == [bo_id]
+
+
+def _anv(db, roll):
+    c = sqlite3.connect(db)
+    c.row_factory = sqlite3.Row
+    r = dict(c.execute("SELECT * FROM anvandare WHERE roll = ?", (roll,)).fetchone())
+    c.close()
+    return r
+
+
+def _sql(db, sql, *args):
+    c = sqlite3.connect(db)
+    c.execute(sql, args)
+    c.commit()
+    c.close()
+
+
+def test_utkast_kraver_ett_riktigt_datum_och_riktiga_siffror(env):
+    client, db = env
+    rita, bo_id = _klient(client, "ADMIN"), _id(db, "BESLUTSFATTARE")
+    for fel in ("i morse!!!", "2027-13-45", "2027-02-30", "20270101", "2027-1-15 x", "²⁰²⁷-⁰¹-¹⁵", "٢٠٢٧-٠١-١٥"):
+        r = _utkast(rita, [bo_id], fel)
+        assert r.status_code == 400 and "ÅÅÅÅ-MM-DD" in r.json()["detail"], fel
+    # "²" är en siffra för isdigit() men inget id: ett fel i stället för ett krasch.
+    for fel in ("²", "٣"):
+        r = _post(rita, "/api/delegation", {"person_ids": [fel], "galler_fran": ""})
+        assert r.status_code == 400 and "minst en person" in r.json()["detail"], fel
+    assert rader(db, "SELECT COUNT(*) FROM delegation WHERE status = 'UTKAST'") == 0
+    r = _utkast(rita, [bo_id], "2027-02-01")
+    assert r.status_code == 200, r.text
+    assert rader(db, f"SELECT galler_fran FROM delegation WHERE id = {r.json()['id']}") == "2027-02-01"
+
+
+def test_utkast_loggar_fore_nar_det_ersatts_eller_tas_bort(env):
+    client, db = env
+    rita, bo_id = _klient(client, "ADMIN"), _id(db, "BESLUTSFATTARE")
+    forsta = _utkast(rita, [bo_id]).json()["id"]
+    andra = _utkast(rita, [bo_id]).json()["id"]
+    assert _post(rita, f"/api/delegation/{andra}/ta-bort").status_code == 200
+    for did in (forsta, andra):
+        fore, efter = sqlite3.connect(db).execute(
+            f"SELECT fore, efter FROM audit_logg WHERE tabell = 'delegation' AND rad_id = '{did}' ORDER BY id DESC LIMIT 1").fetchone()
+        assert json.loads(fore) == {"status": "UTKAST"} and json.loads(efter) == {"status": "BORTTAGET"}
+
+
+def test_registrera_loggar_det_som_faktiskt_hande_med_rattan(env):
+    """Utkastet innehåller Bo, men Bo stängdes av före registreringen: loggen får inte säga att Bo fick rätten."""
+    client, db = env
+    rita, rita_id, bo_id = _klient(client, "ADMIN"), _id(db, "ADMIN"), _id(db, "BESLUTSFATTARE")
+    did = _utkast(rita, [rita_id, bo_id]).json()["id"]
+    signerad = _signerad(rita.get(f"/api/delegation/{did}/pdf").content)
+    _sql(db, "UPDATE anvandare SET aktiv = 0 WHERE id = ?", bo_id)  # rätten ligger kvar tills beslutet registreras
+    assert _ladda_upp(rita, did, signerad).status_code == 200
+    assert rader(db, f"SELECT far_besluta FROM anvandare WHERE id = {bo_id}") == 0
+    assert rader(db, f"SELECT far_besluta FROM anvandare WHERE id = {rita_id}") == 1
+
+    def logg(uid):
+        fore, efter = sqlite3.connect(db).execute(
+            f"SELECT fore, efter FROM audit_logg WHERE tabell = 'anvandare' AND rad_id = '{uid}' ORDER BY id DESC LIMIT 1").fetchone()
+        return json.loads(fore)["far_besluta"], json.loads(efter)["far_besluta"]
+    assert logg(bo_id) == (1, 0), "Bo förlorade rätten: loggen säger det, inte att hen fick den"
+    assert logg(rita_id) == (0, 1)
+    fick_inte = json.loads(rader(db, f"SELECT efter FROM audit_logg WHERE tabell = 'delegation' AND rad_id = '{did}' "
+                                     "AND efter LIKE '%GALLER%' ORDER BY id DESC LIMIT 1"))["fick_inte_ratt"]
+    assert fick_inte == ["Bo Beslutsfattare"]
+
+
+def test_registrera_nekas_nar_ingen_i_beslutet_kan_fa_rattan(env):
+    client, db = env
+    rita, bo_id = _klient(client, "ADMIN"), _id(db, "BESLUTSFATTARE")
+    sam = _klient(client, "SYSADMIN")
+    gallande = rader(db, "SELECT id FROM delegation WHERE status = 'GALLER'")
+    handlingar = rader(db, "SELECT COUNT(*) FROM handling")
+    did = _utkast(rita, [bo_id]).json()["id"]
+    signerad = _signerad(rita.get(f"/api/delegation/{did}/pdf").content)
+    assert _post(sam, f"/api/anvandare/{bo_id}/inaktivera").status_code == 200
+    _sql(db, "UPDATE anvandare SET far_besluta = 1 WHERE roll = 'ADMIN'")  # någon annan har rätten kvar
+    r = _ladda_upp(rita, did, signerad)
+    assert r.status_code == 400
+    assert r.json()["detail"] == "Ingen i beslutet kan få rätten att besluta: Bo Beslutsfattare. Gör ett nytt utkast."
+    # Inget har ändrats: utkastet väntar, det gamla beslutet gäller, ingen handling registrerades.
+    assert rader(db, f"SELECT status FROM delegation WHERE id = {did}") == "UTKAST"
+    assert rader(db, "SELECT id FROM delegation WHERE status = 'GALLER'") == gallande
+    assert rader(db, "SELECT COUNT(*) FROM handling") == handlingar
+    assert rader(db, "SELECT COUNT(*) FROM anvandare WHERE far_besluta = 1") == 1
+
+
+def test_avregistrera_knappen_har_personens_namn_som_tillganglig_namn(env):
+    client, db = env
+    rita, _ = _ge_ratt(db, _klient(client, "ADMIN"), "ADMIN", "BESLUTSFATTARE")
+    s = BeautifulSoup(rita.get("/installningar").text, "html.parser").find(id="beslutsratt")
+    knappar = [b for b in s.find_all("button") if b.get_text(strip=True) == "Avregistrera"]
+    assert sorted(b["aria-label"] for b in knappar) == ["Avregistrera Bo Beslutsfattare", "Avregistrera Rita Registrator"]

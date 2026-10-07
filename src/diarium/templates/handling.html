@@ -46,7 +46,7 @@
     <tr><th scope="row"><label for="f-beskrivning">Beskrivning</label></th>
         <td><input type="text" id="f-beskrivning" name="beskrivning" value="{{ handling.beskrivning or '' }}" maxlength="80" required aria-describedby="tips-beskrivning">
             <small id="tips-beskrivning">Högst 80 tecken. Inga namn, personnummer eller känsliga uppgifter.</small>
-            {% if "beskrivning" in handling.dolda %}<p class="notis varning" id="dold-beskrivning" role="note"><strong>Beskrivningen är dold i diariet sedan tidigare.</strong> Skriv om den så att den inte innehåller namn eller känsliga uppgifter. När du sparar visas den i diariet.</p>{% endif %}</td></tr>
+            {% if "beskrivning" in handling.dolda %}<p class="notis varning" id="dold-beskrivning" role="note"><strong>Beskrivningen är dold i diariet sedan tidigare.</strong> Skriv om den så att den inte innehåller namn eller känsliga uppgifter. När du sparar en ny beskrivning visas den i diariet. Sparar du utan att ändra den förblir den dold.</p>{% endif %}</td></tr>
     <tr><th scope="row"><label for="f-datum">Datum</label></th>
         <td><input type="datetime-local" id="f-datum" name="datum" value="{{ handling.datum_lokal }}" required>{% if handling.datum_osaker %} <span class="badge badge-varning">osäkert datum – kontrollera</span>{% endif %}</td></tr>
     <tr><th scope="row"><label for="f-riktning">Riktning</label></th>

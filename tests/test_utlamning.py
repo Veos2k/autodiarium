@@ -212,3 +212,46 @@ def test_zip_har_unika_och_sakra_filnamn():
     assert _sakert_namn("..\\..\\x.pdf") == "x.pdf"
     upptagna = set()
     assert [_unikt_namn("a.pdf", upptagna) for _ in range(3)] == ["a.pdf", "a-2.pdf", "a-3.pdf"]
+
+
+def _gor_kanslig(db, bid):
+    """Handlingarna i begäran får en sekretessmarkering efter beslutet (utan maskning i det som lämnas ut)."""
+    _satt(db, "UPDATE handling SET sekretess_lagrum = '[\"OSL 23:2 st.2\"]' WHERE id IN "
+              "(SELECT handling_id FROM begaran_handling WHERE begaran_id = ?)", bid)
+
+
+def test_lank_spars_och_ny_lank_nekas_nar_begaran_blivit_kanslig(env):
+    """En länk som gjordes när allt var offentligt får inte ge sekretessbelagda uppgifter om begäran blir känslig."""
+    client, db = env
+    bid = _beslutad(client, db)
+    logga_in(client, "ADMIN")
+    _satt(db, "UPDATE begaran SET onskad_form = 'EPOST' WHERE id = ?", bid)
+    lank = _post(client, f"/api/begaran/{bid}/skicka", {"text": "Hej! [länken läggs in här]"}).json()["lank"]
+    sida = lank.replace("http://testserver", "")
+    assert "Ny länk" in _soup(client, f"/begaran/{bid}").select_one("#lankar").get_text()
+    _gor_kanslig(db, bid)
+    s = _soup(client, f"/begaran/{bid}").select_one("#lankar")
+    assert not s.select_one(f"form[hx-post='/api/begaran/{bid}/ny-lank']"), "knappen Ny länk visas inte"
+    assert "sekretess" in s.get_text() and "Spärrad" in s.get_text()
+    r = _post(client, f"/api/begaran/{bid}/ny-lank", {"max_antal": "3"})
+    assert r.status_code == 409 and "sekretess" in r.json()["detail"]
+    assert rader(db, "SELECT COUNT(*) FROM utlamning_lank") == 1
+    client.cookies.clear()
+    assert client.get(sida).status_code == 410
+    r = client.post(sida)
+    assert r.status_code == 410 and r.headers["content-type"].startswith("text/html")
+    assert rader(db, "SELECT antal FROM utlamning_lank") == 0, "ingen hämtning räknades"
+
+
+def test_generell_expediering_stoppas_for_kanslig_begaran_med_epost(env):
+    """Leveranssteget är None för e-post, men en känslig begäran får ändå inte expedieras utan en säker form."""
+    client, db = env
+    bid = _beslutad(client, db)
+    logga_in(client, "ADMIN")
+    _satt(db, "UPDATE begaran SET onskad_form = 'EPOST' WHERE id = ?", bid)
+    assert "Markera som expedierad" in _soup(client, f"/begaran/{bid}").select_one("#nu").get_text()
+    _gor_kanslig(db, bid)
+    assert "Markera som expedierad" not in _soup(client, f"/begaran/{bid}").select_one("#nu").get_text()
+    r = _post(client, f"/api/begaran/{bid}/expediera")
+    assert r.status_code == 409 and "e-post går inte" in r.json()["detail"].lower()
+    assert rader(db, f"SELECT status FROM begaran WHERE id = {bid}") == "BESLUTAD"

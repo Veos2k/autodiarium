@@ -9,7 +9,8 @@ personen, laddar ner beslutet, Styrelsen skriver under och beslutet registreras.
 """
 import hashlib
 import json
-from datetime import datetime
+import re
+from datetime import date, datetime
 
 from .db import logg
 from .service import (stockholm_now, arende_skapa, handling_koppla, berakna_bevaras_till,
@@ -66,7 +67,7 @@ def personer_med_ratt(conn):
 
 def skapa_utkast(conn, person_ids, galler_fran, user):
     """Nytt utkast. Ersätter ett tidigare utkast som inte har registrerats. Returnerar id."""
-    ids = sorted({int(x) for x in person_ids if str(x).isdigit()})
+    ids = sorted({int(x) for x in person_ids if re.fullmatch(r"[0-9]{1,9}", str(x))})
     if not ids:
         raise ValueError("Välj minst en person som ska få besluta.")
     rader = conn.execute(
@@ -76,14 +77,19 @@ def skapa_utkast(conn, person_ids, galler_fran, user):
     if any(r["roll"] not in ROLLER_MED_BESLUTSRATT for r in rader):
         raise ValueError("En revisor kan inte få rätt att besluta.")
     galler_fran = (galler_fran or "").strip() or None
-    if galler_fran and len(galler_fran) != 10:
-        raise ValueError("Skriv datumet som ÅÅÅÅ-MM-DD.")
+    if galler_fran:
+        try:
+            if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", galler_fran):
+                raise ValueError
+            galler_fran = date.fromisoformat(galler_fran).isoformat()
+        except ValueError:
+            raise ValueError("Skriv datumet som ÅÅÅÅ-MM-DD, till exempel 2027-01-15. Datumet måste finnas i kalendern.")
     personer = [{"id": r["id"], "namn": r["namn"], "roll": r["roll"]} for r in rader]
     with conn:
         for gammalt in conn.execute("SELECT id FROM delegation WHERE typ = 'DELEGATION' AND status = 'UTKAST'").fetchall():
             conn.execute("UPDATE delegation SET status = 'BORTTAGET' WHERE id = ?", (gammalt["id"],))
             logg(conn, "ANVANDARE", "UPDATE", "delegation", gammalt["id"], aktor_id=str(user["id"]),
-                 efter='{"status": "BORTTAGET"}', orsak="ersatt av nytt utkast")
+                 fore='{"status": "UTKAST"}', efter='{"status": "BORTTAGET"}', orsak="ersatt av nytt utkast")
         cur = conn.execute(
             "INSERT INTO delegation (status, personer, galler_fran, skapad_av, skapad_at) VALUES ('UTKAST', ?, ?, ?, ?)",
             (json.dumps(personer, ensure_ascii=False), galler_fran, str(user["id"]), stockholm_now().isoformat()))
@@ -99,7 +105,8 @@ def ta_bort_utkast(conn, did, user, typ="DELEGATION"):
                          (did, typ)).rowcount
         if not n:
             raise LookupError("Utkastet finns inte.")
-        logg(conn, "ANVANDARE", "UPDATE", "delegation", did, aktor_id=str(user["id"]), efter='{"status": "BORTTAGET"}')
+        logg(conn, "ANVANDARE", "UPDATE", "delegation", did, aktor_id=str(user["id"]),
+             fore='{"status": "UTKAST"}', efter='{"status": "BORTTAGET"}')
 
 
 def kontrollkod(d):
@@ -300,6 +307,15 @@ def registrera(conn, store, did, data, filnamn, mime, user, bekraftar):
     d = _rad(conn.execute("SELECT * FROM delegation WHERE id = ? AND typ = 'DELEGATION' AND status = 'UTKAST'", (did,)).fetchone())
     if not d:
         raise LookupError("Utkastet finns inte.")
+    ids = [p["id"] for p in d["personer"]]
+    # Personer som har bytt roll eller stängts av sedan utkastet gjordes får ingen rätt. Får ingen i beslutet rätten
+    # skulle ett beslut som "gäller" lämna ingen kvar som får besluta: då registreras inget.
+    kan = {r["id"] for r in conn.execute(
+        f"SELECT id FROM anvandare WHERE aktiv = 1 AND roll IN ('SYSADMIN', 'ADMIN', 'BESLUTSFATTARE') "
+        f"AND id IN ({','.join('?' * len(ids))})", ids)}
+    if not kan:
+        raise ValueError(f"Ingen i beslutet kan få rätten att besluta: {', '.join(p['namn'] for p in d['personer'])}. "
+                         "Gör ett nytt utkast.")
     hid, aid, nu = _ta_emot(conn, store, d, data, filnamn, mime, user, bekraftar,
                             "Delegationsbeslut – beslut om maskning och avslag", "Delegationsbeslut om allmänna handlingar",
                             "delegationsbeslut.pdf")
@@ -311,7 +327,6 @@ def registrera(conn, store, did, data, filnamn, mime, user, bekraftar):
         ref = f"i ärende {arende_nr}"
         conn.execute("UPDATE delegation SET status = 'GALLER', handling_id = ?, registrerad_av = ?, registrerad_at = ? "
                      "WHERE id = ?", (hid, str(user["id"]), nu.isoformat(), did))
-        ids = [p["id"] for p in d["personer"]]
         fore = {r["id"]: r["far_besluta"] for r in conn.execute("SELECT id, far_besluta FROM anvandare")}
         conn.execute("UPDATE anvandare SET far_besluta = 0 WHERE far_besluta = 1")
         conn.execute(f"UPDATE anvandare SET far_besluta = 1, delegation_ref = ? WHERE id IN ({','.join('?' * len(ids))}) "
@@ -326,10 +341,10 @@ def registrera(conn, store, did, data, filnamn, mime, user, bekraftar):
                                "ersatter": tidigare["id"] if tidigare else None}, ensure_ascii=False))
         _ta_bort_inaktuella(conn, did, arende_nr, hid, user, nu)
         for aid_, var in fore.items():
-            ny = 1 if aid_ in ids else 0
+            ny = 1 if aid_ in far else 0  # det som faktiskt blev av: UPDATE ovan hoppar över avstängda och bytta roller
             if var != ny:
                 logg(conn, "ANVANDARE", "UPDATE", "anvandare", aid_, aktor_id=str(user["id"]),
-                     fore=json.dumps({"far_besluta": var}), efter=json.dumps({"far_besluta": ny, "delegation_ref": ref}))
+                     fore=json.dumps({"far_besluta": var}), efter=json.dumps({"far_besluta": ny, **({"delegation_ref": ref} if ny else {})}))
         # Alla andra som arbetar med diariet får veta att beslutsrätten har ändrats.
         for r in conn.execute("SELECT id, roll FROM anvandare WHERE aktiv = 1 AND id != ?", (user["id"],)).fetchall():
             conn.execute("INSERT INTO notis (ts, roll, anvandare_id, handling_id, skal, lank) VALUES (?, ?, ?, ?, ?, ?)",
