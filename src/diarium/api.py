@@ -331,8 +331,44 @@ async def installningar_uppgifter_post(request: Request):
     try:
         with conn:
             from .ui import UPPGIFTER
-            for key in [n for n, _, _ in UPPGIFTER] + ["avgift_kopia_kr_per_sida", "avgift_fri_sidor", "swish_nummer"]:
+            mal_andrat = False
+            for key in [n for n, _, _ in UPPGIFTER] + ["avgift_kopia_kr_per_sida", "avgift_fri_sidor", "swish_nummer",
+                                                       "mal_utan_sekretess_dagar", "mal_med_sekretess_dagar", "kammarratt"]:
                 if key not in body:
+                    continue
+                if key == "kammarratt":
+                    # Kammarrätten för överklaganden: tomt = standardvärdet (Kammarrätten i Stockholm).
+                    val = " ".join(str(body[key]).split())
+                    if len(val) > 100 or (val and not re.fullmatch(r"[\w .,\-–()åäöÅÄÖéÉ]+", val)):
+                        raise HTTPException(400, "Skriv namnet på en kammarrätt, till exempel Kammarrätten i Stockholm.",
+                                            headers={"X-Fel-Falt": "kammarratt"})
+                    fore = conn.execute("SELECT varde FROM installning WHERE nyckel = 'kammarratt'").fetchone()
+                    if (fore["varde"] if fore else "") == val:
+                        continue
+                    if val:
+                        conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('kammarratt', ?)", (val,))
+                    else:
+                        conn.execute("DELETE FROM installning WHERE nyckel = 'kammarratt'")
+                    logg(conn, "ANVANDARE", "UPDATE" if val else "DELETE", "installning", "kammarratt", aktor_id=str(user["id"]),
+                         fore=fore["varde"] if fore else None, efter=val or None)
+                    continue
+                if key.startswith("mal_"):
+                    # Skolans tidsmål i arbetsdagar: 0 = samma arbetsdag. Tomt = standardvärdet.
+                    val = str(body[key]).strip()
+                    if val and not (re.fullmatch(r"[0-9]{1,2}", val) and int(val) <= 30):
+                        raise HTTPException(400, "Skriv ett antal arbetsdagar mellan 0 och 30. 0 betyder samma arbetsdag.",
+                                            headers={"X-Fel-Falt": key})
+                    fore = conn.execute("SELECT varde FROM installning WHERE nyckel = ?", (key,)).fetchone()
+                    val = str(int(val)) if val else None
+                    if (fore["varde"] if fore else None) == val:
+                        continue
+                    if val is None:
+                        conn.execute("DELETE FROM installning WHERE nyckel = ?", (key,))
+                    else:
+                        conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES (?, ?)", (key, val))
+                    logg(conn, "ANVANDARE", "UPDATE" if val else "DELETE", "installning", key, aktor_id=str(user["id"]),
+                         fore=fore["varde"] if fore else None, efter=val)
+                    mal_andrat = True
                     continue
                 if key == "swish_nummer" and not re.fullmatch(r"[0-9 \-]{0,20}", str(body[key]).strip()):
                     raise HTTPException(400, "Swishnumret får bara ha siffror, till exempel 123 456 78 90.",
@@ -371,6 +407,9 @@ async def installningar_uppgifter_post(request: Request):
                 conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES (?, ?)", (key, val))
                 logg(conn, "ANVANDARE", "UPDATE", "installning", key, aktor_id=str(user["id"]),
                      fore=fore["varde"] if fore else None, efter=val)
+            if mal_andrat:
+                from .service import tidsmal_uppdatera_alla_oppna
+                tidsmal_uppdatera_alla_oppna(conn, ("ANVANDARE", str(user["id"])))
         is_htmx = request.headers.get("hx-request") == "true"
         if is_htmx:
             from datetime import datetime
@@ -514,7 +553,7 @@ async def sakerhetskopia_jobb_post(request: Request):
     elif typ == "EXPORT":
         args["krypterad"] = krypterad == "1"
     elif typ == "EARKIV":
-        args["ar"] = int(ar_str) if ar_str.isdigit() else None
+        args["ar"] = int(ar_str) if ar_str.isdecimal() else None
         args["pdfa"] = pdfa == "1"
     elif typ == "ATERSTALL":
         args["kopia"] = kopia
@@ -743,7 +782,7 @@ async def skapa_filer(request: Request):
     datum = _skapa_datum(form.get("datum"))
     # Från ärendesidan: filerna läggs direkt i det ärendet.
     arende_id = str(form.get("arende_id", "")).strip()
-    if arende_id and not arende_id.isdigit():
+    if arende_id and not arende_id.isdecimal():
         raise HTTPException(400, "Ogiltigt ärende.")
     innehall = []
     for f in filer:
@@ -801,7 +840,7 @@ async def skapa_anteckning(request: Request):
     form = await request.form()
     datum = _skapa_datum(form.get("datum"))
     arende_id = str(form.get("arende_id", "")).strip()
-    if arende_id and not arende_id.isdigit():
+    if arende_id and not arende_id.isdecimal():
         raise HTTPException(400, "Välj ett ärende i listan.")
     conn = get_db()
     try:
@@ -837,7 +876,7 @@ async def skapa_ordna(request: Request):
     conn = get_db()
     try:
         try:
-            aid = skapa.ordna(conn, user, ids, int(arende_id) if arende_id.isdigit() else None,
+            aid = skapa.ordna(conn, user, ids, int(arende_id) if arende_id.isdecimal() else None,
                               str(form.get("ny_rubrik", "")))
         except ValueError as e:
             raise HTTPException(400, _rubrik_fel(e) if "rubrik ogiltig" in str(e) else str(e))
@@ -957,6 +996,8 @@ async def handling_spara(request: Request, id: int):
                                 "allman_status", "process_kod", "kanal") if k in form}
     for k in ("sekretess_lagrum", "sekretess_falt", "taggar"):
         nya[k] = form.getlist(k)
+    # Beskrivningen kan inte döljas (rutan finns inte längre): ett inskickat värde ignoreras.
+    nya["sekretess_falt"] = [f for f in nya["sekretess_falt"] if f != "beskrivning"]
     conn = get_db()
     try:
         # AI-stödet kan ha fyllt i förslag efter att sidan visades. Då sparas bara det man själv ändrade (resten är
@@ -977,14 +1018,16 @@ async def handling_spara(request: Request, id: int):
                 raise HTTPException(400, f"Taggen \"{namn}\" finns inte. Välj en tagg i listan.")
             nya["taggar"].append(t["id"])
         try:
+            # Sparas beskrivningen här tas en äldre markering "dold beskrivning" bort (registratorn har sett varningen).
             andrat = handling_andra(conn, id, nya, aktor=("ANVANDARE", str(user["id"])),
+                                    rensa_dold_beskrivning="beskrivning" in nya,
                                     godkann_av=user["namn"] if request.query_params.get("godkann") == "1" and not ai_efter else None)
         except ValueError as e:
             raise HTTPException(400, str(e))
         if ai_efter and request.headers.get("HX-Request"):
             skapa = str(form.get("skapa", ""))
             fa = str(form.get("arende_tillbaka", ""))
-            tillbaka = f"/handlingar/{id}" + (f"?skapa={skapa}" if re.fullmatch(r"\d+(,\d+)*", skapa) else (f"?arende={fa}" if fa.isdigit() else ""))
+            tillbaka = f"/handlingar/{id}" + (f"?skapa={skapa}" if re.fullmatch(r"\d+(,\d+)*", skapa) else (f"?arende={fa}" if fa.isdecimal() else ""))
             return Response(content=json.dumps({"andrade_falt": sorted(andrat), "godkand": False}), media_type="application/json",
                             headers=kvitto("AI-stödet fyllde i förslag medan du arbetade. Det du själv ändrade är sparat. "
                                            "Kontrollera förslagen och godkänn igen.", **{"HX-Redirect": tillbaka}))
@@ -993,7 +1036,7 @@ async def handling_spara(request: Request, id: int):
             skapa = str(form.get("skapa", ""))
             fran_arende = str(form.get("arende_tillbaka", ""))
             n = nasta_ogranskad(conn, efter=id)
-            if fran_arende.isdigit():
+            if fran_arende.isdecimal():
                 # Från ärendesidan: tillbaka dit (beslut 2026-09-28).
                 redirect = f"/arenden/{fran_arende}?klart=granskad-arende#handlingar"
             elif re.fullmatch(r"\d+(,\d+)*", skapa):
@@ -1086,7 +1129,7 @@ async def arende_ny(request: Request):
     hid = str(form.get("handling_id", "")).strip()
     conn = get_db()
     try:
-        if hid and (not hid.isdigit() or not conn.execute(
+        if hid and (not hid.isdecimal() or not conn.execute(
                 "SELECT 1 FROM handling WHERE id = ? AND gallrad_at IS NULL", (int(hid),)).fetchone()):
             raise HTTPException(400, "Handlingen finns inte.")
         # Ärendet får handlingens process (den går att ändra på ärendesidan).
@@ -1365,7 +1408,7 @@ async def arende_ta_bort_handling(request: Request, aid: int):
     user = require_role(request, "ADMIN", "BESLUTSFATTARE")
     form = await request.form()
     hid = str(form.get("handling_id", ""))
-    if not hid.isdigit():
+    if not hid.isdecimal():
         raise HTTPException(400, "Ogiltig handling.")
     conn = get_db()
     try:
@@ -1495,7 +1538,7 @@ async def begaran_beslut(request: Request, id: int):
     else:
         form = await request.form()
         body = {k: form.get(k) for k in form.keys()}
-        maskning_ids = [int(x) for x in form.getlist("maskning_ids") if str(x).isdigit()]
+        maskning_ids = [int(x) for x in form.getlist("maskning_ids") if str(x).isdecimal()]
         body["checklista"] = {k: bool(form.get(k)) for k in ("andra_system", "lagrum_varje_ruta", "resten_lamnas_ut")}
 
     typ = body.get("typ")
@@ -1545,6 +1588,10 @@ async def begaran_beslut(request: Request, id: int):
             raise HTTPException(400, "Beslutet ska ange vilket lagrum som gäller för det som inte lämnas ut. "
                                      "Maska uppgifterna med lagrum, eller markera handlingen som sekretess med lagrum.",
                                 headers={"X-Fel-Falt": "typ"})
+        # Skolans överväganden ska stå i varje avslag och delvis avslag (riktlinjen, 5.1).
+        if typ != "UTLAMNANDE" and not str(body.get("motivering") or "").strip():
+            raise HTTPException(400, "Skriv skolans överväganden. De visas i beslutet vid avslag och maskning.",
+                                headers={"X-Fel-Falt": "motivering"})
         # Fyra ögon: någon annan än du ska besluta om maskningar som du själv har lagt till.
         if maskning_ids:
             fyra_row = conn.execute("SELECT varde FROM installning WHERE nyckel = 'fyra_ogon'").fetchone()
@@ -1554,13 +1601,27 @@ async def begaran_beslut(request: Request, id: int):
                     maskning_ids + [str(user["id"])]).fetchone()[0]
                 if egna > 0:
                     raise HTTPException(403, "Fyra ögon: någon annan än du ska besluta om maskningar som du själv har lagt till.")
-        # Begäran måste vara öppen
+        # Begäran måste vara öppen, eller beslutet prövas på nytt efter ett överklagande (omprövning)
         b = conn.execute("SELECT status, onskad_form FROM begaran WHERE id = ?", (id,)).fetchone()
         if not b:
             raise HTTPException(404, "Begäran finns inte.")
-        if b["status"] != "NY":
+        from . import overklagande as _ov
+        omprovning = _ov.omprovning_pagar(conn, id)
+        if b["status"] != "NY" and not omprovning:
             raise HTTPException(409, "Begäran är inte öppen.")
+        if omprovning:
+            if not user.get("kan_besluta"):
+                raise HTTPException(403, "Bara den som har delegation får fatta ett nytt beslut efter ett överklagande.")
+            # Omprövningen får aldrig lämna ut mindre än det beslut som överklagades.
+            try:
+                _ov.kontrollera_omprovning(conn, omprovning, typ, fil_ids, maskning_ids)
+            except ValueError as e:
+                raise HTTPException(400, str(e), headers={"X-Fel-Falt": "typ"})
         from .service import beslut_fatta, ONSKAD_FORMER
+        vald_form = body.get("onskad_form") or None  # beslutsfattaren valde i beslutsvyn
+        if vald_form and vald_form not in ONSKAD_FORMER:
+            raise HTTPException(400, "Välj hur handlingarna ska lämnas ut i listan.", headers={"X-Fel-Falt": "onskad_form"})
+        body["onskad_form_vald"] = bool(vald_form)
         if not body.get("onskad_form") and b["onskad_form"] in ONSKAD_FORMER:
             body["onskad_form"] = b["onskad_form"]
         try:
@@ -1572,10 +1633,23 @@ async def begaran_beslut(request: Request, id: int):
                 bid, avgift = beslut_fatta(conn, store, id, typ, fil_ids, maskning_ids, lagrum,
                                            body.get("motivering", ""), user,
                                            body.get("onskad_form", "PA_STALLET"), body)
+                if vald_form and vald_form != b["onskad_form"]:  # beslutet gäller den form som valdes: spara den på begäran
+                    conn.execute("UPDATE begaran SET onskad_form = ? WHERE id = ?", (vald_form, id))
+                    logg(conn, "ANVANDARE", "UPDATE", "begaran", id, aktor_id=str(user["id"]),
+                         fore=json.dumps({"onskad_form": b["onskad_form"]}), efter=json.dumps({"onskad_form": vald_form}))
+                utfall = _ov.efter_omprovning(conn, store, omprovning, user, bid) if omprovning else None
         except ValueError as e:
             raise HTTPException(400, str(e))
         except PermissionError as e:
             raise HTTPException(403, str(e))
+        if omprovning and request.headers.get("HX-Request"):
+            text = ("Klart. Det nya beslutet är fattat. Skolan lämnade ut allt, så överklagandet förföll. Skicka beslutet och handlingarna."
+                    if utfall == "FORFALLEN" else
+                    "Klart. Det nya beslutet är fattat. Överklagandet gäller nu det nya beslutet. Skicka beslutet och handlingarna, "
+                    "och skicka överklagandet skyndsamt vidare.")
+            return Response(content=json.dumps({"beslut_id": bid, "avgift_kr": avgift, "omprovning": utfall}),
+                            headers=kvitto(text, **{"HX-Redirect": f"/begaran/{id}?klart=beslut#nu"}),
+                            media_type="application/json")
         if request.headers.get("HX-Request"):
             return Response(content=json.dumps({"beslut_id": bid, "avgift_kr": avgift}),
                             headers={"HX-Redirect": f"/begaran/{id}?klart=beslut#nu"},
@@ -1891,7 +1965,8 @@ def _anvandare_andra(request, id, andring):
 
 @app.post("/api/anvandare/{id}/inaktivera")
 async def anvandare_inaktivera(request: Request, id: int):
-    """Stäng av en användare. Hen loggas ut direkt. Historiken i loggen finns kvar."""
+    """Stäng av en användare. Hen loggas ut direkt och förlorar rätten att besluta (den kommer inte tillbaka vid aktivera).
+    Historiken i loggen finns kvar."""
     from .auth import avsluta_alla
 
     def andring(conn, rad, user):
@@ -1899,9 +1974,13 @@ async def anvandare_inaktivera(request: Request, id: int):
             raise HTTPException(400, "Du kan inte stänga av dig själv. Be en annan systemadministratör.")
         if _sista_sysadmin(conn, rad):
             raise HTTPException(400, "Det måste finnas minst en aktiv systemadministratör.")
-        conn.execute("UPDATE anvandare SET aktiv = 0 WHERE id = ?", (rad["id"],))
+        from .delegation import aterkallelse_ta_bort_person
+        far = conn.execute("SELECT far_besluta FROM anvandare WHERE id = ?", (rad["id"],)).fetchone()[0]
+        # Beslutsrätten upphör med avstängningen och kommer inte tillbaka vid aktivera, bara med ett nytt delegationsbeslut.
+        conn.execute("UPDATE anvandare SET aktiv = 0, far_besluta = 0 WHERE id = ?", (rad["id"],))
         avsluta_alla(conn, rad["id"])
-        return {"aktiv": rad["aktiv"]}, {"aktiv": 0}
+        aterkallelse_ta_bort_person(conn, rad["id"], user)
+        return {"aktiv": rad["aktiv"], "far_besluta": far}, {"aktiv": 0, "far_besluta": 0}
     return _anvandare_andra(request, id, andring)
 
 
@@ -2116,7 +2195,10 @@ async def begaran_expediera(request: Request, id: int):
             raise HTTPException(409, "Begäran kan expedieras först när beslutet är fattat.")
         from .service import expediera
         from .guide import nasta
-        expediera(conn, id, user)
+        try:
+            expediera(conn, id, user)
+        except ValueError as e:  # ombud utan kontrollerad fullmakt, eller leveransen är inte registrerad
+            raise HTTPException(409, str(e))
         _via_chatten(conn, form, user, "begaran", id)
         if request.headers.get("HX-Request"):
             return Response(content=json.dumps({"expedierad": True}),
@@ -2125,6 +2207,165 @@ async def begaran_expediera(request: Request, id: int):
         return {"expedierad": True}
     finally:
         conn.close()
+
+def _begaran_fanns(conn, id):
+    if not conn.execute("SELECT 1 FROM begaran WHERE id = ?", (id,)).fetchone():
+        raise HTTPException(404, "Begäran finns inte.")
+
+
+def _uppdatera_sidan(res=None, **rubriker):
+    """Sidan laddas om så att den visar det nya läget."""
+    return JSONResponse(res or {"ok": True}, headers={**rubriker, "HX-Refresh": "true"})
+
+
+@app.post("/api/begaran/{id}/ombud")
+async def begaran_ombud(request: Request, id: int):
+    """Spara ombudet (namn och vem ombudet företräder), eller ta bort det med ta_bort=1. Ombud är frivilligt."""
+    from . import leverans
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    form = await request.form()
+    conn = get_db()
+    try:
+        _begaran_fanns(conn, id)
+        try:
+            if form.get("ta_bort") == "1":
+                leverans.ombud_ta_bort(conn, id, user)
+                return _uppdatera_sidan(**kvitto("Klart. Ombudet är borttaget."))
+            leverans.ombud_spara(conn, id, form.get("ombud_namn"), form.get("ombud_foretrader"), user)
+        except BegaranLast as e:
+            raise HTTPException(409, str(e))
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        return _uppdatera_sidan()
+    finally:
+        conn.close()
+
+
+@app.post("/api/begaran/{id}/fullmakt")
+async def begaran_fullmakt(request: Request, id: int):
+    """Ladda upp fullmakten. Den sparas som inkommen handling i begärans ärende."""
+    from . import leverans
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    form = await request.form()
+    fil = form.get("fil")
+    if not fil or not hasattr(fil, "read") or not (fil.filename or "").strip():
+        raise HTTPException(400, "Välj filen med fullmakten.")
+    data = await fil.read(MAX_FIL + 1)
+    if len(data) > MAX_FIL:
+        raise HTTPException(413, f"Filen är för stor. Största tillåtna storlek är {MAX_FIL // 1_000_000} MB.")
+    if not data:
+        raise HTTPException(400, "Filen är tom.")
+    conn = get_db()
+    try:
+        _begaran_fanns(conn, id)
+        try:
+            hid = leverans.fullmakt_ladda_upp(conn, get_store(), id, data, fil.filename, fil.content_type, user)
+        except BegaranLast as e:
+            raise HTTPException(409, str(e))
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        return _uppdatera_sidan({"handling_id": hid})
+    finally:
+        conn.close()
+
+
+@app.post("/api/begaran/{id}/fullmakt-kontroll")
+async def begaran_fullmakt_kontroll(request: Request, id: int):
+    """Registratorn bekräftar att fullmakten är kontrollerad. Vem och när loggas."""
+    from . import leverans
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    form = await request.form()
+    conn = get_db()
+    try:
+        _begaran_fanns(conn, id)
+        try:
+            leverans.fullmakt_kontrollera(conn, id, user, form.get("kontrollerad"))
+        except BegaranLast as e:
+            raise HTTPException(409, str(e))
+        except ValueError as e:
+            raise HTTPException(400, str(e), headers={"X-Fel-Falt": "kontrollerad"})
+        return _uppdatera_sidan()
+    finally:
+        conn.close()
+
+
+@app.post("/api/begaran/{id}/leverans")
+async def begaran_leverans(request: Request, id: int):
+    """Registrera leveransen när uppgifterna är sekretessbelagda eller ska skickas rekommenderat: brevet är skickat
+    (adressen kontrollerad), eller legitimationen är kontrollerad. Begäran blir klar."""
+    from . import leverans
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    form = await request.form()
+    conn = get_db()
+    try:
+        _begaran_fanns(conn, id)
+        if not _far_skicka(conn, user, id):
+            raise HTTPException(403, "Bara registratorn och den som fattade beslutet kan registrera leveransen.")
+        b = conn.execute("SELECT onskad_form FROM begaran WHERE id = ?", (id,)).fetchone()
+        try:
+            if b["onskad_form"] == "REKOMMENDERAT":
+                res = leverans.rekommenderat_skickat(conn, id, user, form.get("adress_kontrollerad"),
+                                                     form.get("skickat_datum"), form.get("hall_oppet") == "1")
+            else:
+                res = leverans.legitimation_kontrollerad(conn, id, user, form.get("legitimation"),
+                                                         form.get("hall_oppet") == "1")
+        except ValueError as e:
+            raise HTTPException(400, str(e), headers={"X-Fel-Falt": "adress_kontrollerad" if b["onskad_form"] == "REKOMMENDERAT" else "legitimation"})
+        return _uppdatera_sidan(res)
+    finally:
+        conn.close()
+
+
+@app.post("/api/begaran/{id}/postadress")
+async def begaran_postadress(request: Request, id: int):
+    """Spara Postadress för brevet när sökandens kontakt bara är en e-postadress. Bara vid rekommenderat brev."""
+    from . import leverans
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    form = await request.form()
+    conn = get_db()
+    try:
+        _begaran_fanns(conn, id)
+        if not _far_skicka(conn, user, id):
+            raise HTTPException(403, "Bara registratorn och den som fattade beslutet kan skriva postadressen.")
+        try:
+            leverans.postadress_spara(conn, id, form.get("postadress"), user)
+        except BegaranLast as e:
+            raise HTTPException(409, str(e))
+        except ValueError as e:
+            raise HTTPException(400, str(e), headers={"X-Fel-Falt": "postadress"})
+        return _uppdatera_sidan()
+    finally:
+        conn.close()
+
+
+@app.post("/api/begaran/{id}/mottagningsbevis")
+async def begaran_mottagningsbevis(request: Request, id: int):
+    """Mottagningsbeviset har kommit tillbaka: datum och, om man vill, en fil som sparas som handling i ärendet."""
+    from . import leverans
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    form = await request.form()
+    fil = form.get("fil")
+    uppladdad = None
+    if fil and hasattr(fil, "read") and (fil.filename or "").strip():
+        data = await fil.read(MAX_FIL + 1)
+        if len(data) > MAX_FIL:
+            raise HTTPException(413, f"Filen är för stor. Största tillåtna storlek är {MAX_FIL // 1_000_000} MB.")
+        if not data:
+            raise HTTPException(400, "Filen är tom.")
+        uppladdad = (data, fil.filename, fil.content_type)
+    conn = get_db()
+    try:
+        _begaran_fanns(conn, id)
+        if not _far_skicka(conn, user, id):
+            raise HTTPException(403, "Bara registratorn och den som fattade beslutet kan registrera mottagningsbeviset.")
+        try:
+            hid = leverans.mottagningsbevis_registrera(conn, get_store(), id, user, form.get("datum"), uppladdad)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        return _uppdatera_sidan({"handling_id": hid})
+    finally:
+        conn.close()
+
 
 def _far_skicka(conn, user, begaran_id):
     """Registratorn och den som fattade beslutet får skicka svaret och se länken."""
@@ -2164,6 +2405,9 @@ async def begaran_skicka(request: Request, id: int):
                                      "eller välj Annat sätt och skicka själv.")
         _via_chatten(conn, form, user, "begaran", id)
         if request.headers.get("HX-Request"):
+            if res.get("forberett"):  # rekommenderat brev eller legitimation: begäran är inte klar än
+                return JSONResponse(res, headers=kvitto("Klart. Svaret är sparat i ärendet. Skicka det och registrera sedan leveransen.",
+                                                        **{"HX-Redirect": f"/begaran/{id}?klart=forberett#nu"}))
             vart = (nasta(conn, user, "skickat", utom=f"/begaran/{id}") if res["epost_skickad"]
                     else f"/begaran/{id}?klart=sparat#skicka-sjalv")
             return JSONResponse(res, headers={"HX-Redirect": vart})
@@ -2190,6 +2434,9 @@ async def begaran_ny_lank(request: Request, id: int):
         except ValueError:
             max_antal = 0
         beslut = utlamning.senaste_beslut(conn, id)
+        hinder = utlamning.lank_hinder(conn, id, beslut)
+        if hinder:  # sekretess: ingen nedladdningslänk
+            raise HTTPException(409, hinder)
         try:
             with conn:
                 token = utlamning.skapa_lank(conn, id, beslut["id"], user["id"], max_antal)
@@ -2222,6 +2469,7 @@ async def begaran_brev(request: Request, id: int):
     user = require_role(request, "ADMIN", "BESLUTSFATTARE")
     from . import utlamning
     from .service import pdf_fran_markdown
+    from starlette.concurrency import run_in_threadpool
     conn = get_db()
     try:
         if not _far_skicka(conn, user, id):
@@ -2232,7 +2480,13 @@ async def begaran_brev(request: Request, id: int):
         text = sj["text"]
         if sj["token"]:
             text = text.replace(utlamning.DOLD_LANK, utlamning.lank_url(utlamning.bas_url(str(request.base_url)), sj["token"]))
-        data = pdf_fran_markdown(text)
+        b = conn.execute("SELECT * FROM begaran WHERE id = ?", (id,)).fetchone()
+        if b["onskad_form"] == "REKOMMENDERAT":  # mottagarens adress överst i brevet
+            from . import leverans
+            adress = leverans.postadress(b)
+            if adress:
+                text = adress.replace("\n", "  \n") + "\n\n" + text
+        data = await run_in_threadpool(pdf_fran_markdown, text)  # ett långt svar tar sekunder: blockera inte servern
         return Response(data, media_type="application/pdf",
                         headers={"Content-Disposition": f'inline; filename="svar-{id}.pdf"'})
     finally:
@@ -2394,7 +2648,7 @@ async def begaran_kommentera_endpoint(request: Request, id: int):
     text = form.get("text")
     tilldela = str(form.get("tilldela") or "").strip() or None
     if tilldela is not None:
-        if not tilldela.isdigit():
+        if not tilldela.isdecimal():
             raise HTTPException(400, "Välj en kollega som arbetar med begäran.")
         tilldela = int(tilldela)
 
@@ -2435,42 +2689,6 @@ async def notiser_lasta_endpoint(request: Request):
         notiser_lasta(conn, user)
         return Response(content=json.dumps({"ok": True}),
                         headers={"HX-Refresh": "true"}, media_type="application/json")
-    finally:
-        conn.close()
-
-
-@app.post("/api/anvandare/{id}/behorighet")
-async def anvandare_behorighet_endpoint(request: Request, id: int):
-    """ADMIN ger en registrator behörighet att besluta (med delegationsbeslut)."""
-    user = require_role(request, "ADMIN")
-    form = await request.form()
-    far_besluta = form.get("far_besluta") == "1"
-    delegation_ref = form.get("delegation_ref")
-
-    conn = get_db()
-    try:
-        a = conn.execute("SELECT * FROM anvandare WHERE id = ?", (id,)).fetchone()
-        if not a:
-            raise HTTPException(404, "Användaren finns inte.")
-        if a["roll"] == "REVISOR":
-            raise HTTPException(400, "En revisor kan inte besluta.")
-        if far_besluta and not a["far_besluta"]:
-            raise HTTPException(400, "Rätten att besluta ges bara i ett underskrivet delegationsbeslut. "
-                                     "Gör ett nytt beslut under Vem får besluta.")
-
-        with conn:
-            fore = {"far_besluta": a["far_besluta"], "delegation_ref": a["delegation_ref"]}
-            if delegation_ref:
-                delegation_ref = delegation_ref.strip()
-            conn.execute(
-                "UPDATE anvandare SET far_besluta = ?, delegation_ref = ? WHERE id = ?",
-                (far_besluta, delegation_ref or a["delegation_ref"], id))
-            logg(conn, "ANVANDARE", "UPDATE", "anvandare", id,
-                 fore=json.dumps(fore),
-                 efter=json.dumps({"far_besluta": far_besluta,
-                                    "delegation_ref": delegation_ref or a["delegation_ref"]}),
-                 aktor_id=str(user["id"]))
-        return Response(status_code=200, headers={"HX-Refresh": "true"})
     finally:
         conn.close()
 
@@ -2540,6 +2758,78 @@ async def delegation_ta_bort_endpoint(request: Request, id: int):
     try:
         try:
             delegation.ta_bort_utkast(conn, id, user)
+        except LookupError as e:
+            raise HTTPException(404, str(e))
+        return JSONResponse({"ok": True}, headers={"HX-Refresh": "true"})
+    finally:
+        conn.close()
+
+
+@app.post("/api/delegation/aterkallelse")
+async def delegation_aterkallelse_endpoint(request: Request):
+    """Avregistrera: lägg personen i utkastet till beslut om återkallelse. Rätten ligger kvar tills beslutet är registrerat."""
+    user = require_role(request, "ADMIN")
+    form = await request.form()
+    from . import delegation
+    conn = get_db()
+    try:
+        try:
+            did = delegation.aterkallelse_lagg_till(conn, int(form.get("person_id") or 0), user)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        return JSONResponse({"id": did}, headers={"HX-Refresh": "true"})
+    finally:
+        conn.close()
+
+
+@app.get("/api/delegation/aterkallelse/{id}/pdf")
+async def delegation_aterkallelse_pdf_endpoint(request: Request, id: int):
+    """Utkastet till återkallelse som PDF, för underskrift."""
+    require_role(request, "ADMIN")
+    from . import delegation
+    conn = get_db()
+    try:
+        try:
+            data = delegation.utkast_pdf(conn, id, "ATERKALLELSE")
+        except LookupError as e:
+            raise HTTPException(404, str(e))
+        return Response(data, media_type="application/pdf",
+                        headers={"Content-Disposition": f'attachment; filename="aterkallelse-utkast-{id}.pdf"'})
+    finally:
+        conn.close()
+
+
+@app.post("/api/delegation/aterkallelse/{id}/underskriven")
+async def delegation_aterkallelse_registrera_endpoint(request: Request, id: int, file: UploadFile = File(None)):
+    """Registrera det skannade, underskrivna beslutet om återkallelse. Först då förlorar personerna rätten."""
+    user = require_role(request, "ADMIN")
+    form = await request.form()
+    data = await file.read(MAX_FIL + 1) if file else b""
+    if len(data) > MAX_FIL:
+        raise HTTPException(413, f"Filen är för stor. Största tillåtna storlek är {MAX_FIL // 1_000_000} MB.")
+    from . import delegation
+    conn = get_db()
+    try:
+        try:
+            hid = delegation.registrera_aterkallelse(conn, get_store(), id, data, file.filename if file else None,
+                                                     (file.content_type if file else "") or "", user, form.get("bekraftar") == "1")
+        except LookupError as e:
+            raise HTTPException(404, str(e))
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        return JSONResponse({"handling_id": hid}, headers={"HX-Refresh": "true"})
+    finally:
+        conn.close()
+
+
+@app.post("/api/delegation/aterkallelse/{id}/ta-bort")
+async def delegation_aterkallelse_ta_bort_endpoint(request: Request, id: int):
+    user = require_role(request, "ADMIN")
+    from . import delegation
+    conn = get_db()
+    try:
+        try:
+            delegation.ta_bort_utkast(conn, id, user, "ATERKALLELSE")
         except LookupError as e:
             raise HTTPException(404, str(e))
         return JSONResponse({"ok": True}, headers={"HX-Refresh": "true"})
@@ -2639,7 +2929,7 @@ async def maskning_lagg_till(request: Request):
     user = require_role(request, "ADMIN", "BESLUTSFATTARE")
     form = await request.form()
     fil_id = str(form.get("fil_id", ""))
-    if not fil_id.isdigit():
+    if not fil_id.isdecimal():
         raise HTTPException(400, "Ogiltig fil.")
     fil_id = int(fil_id)
     lagrum = str(form.get("lagrum", "")).strip()
@@ -2692,6 +2982,8 @@ async def maskning_lagg_till(request: Request):
                          (fil_id, s, x0, y0, x1, y1, lagrum, str(user["id"])))
             logg(conn, "ANVANDARE", "CREATE", "maskning", fil_id, kanal="WEBB", aktor_id=str(user["id"]),
                  efter=json.dumps({"antal": len(rutor), "lagrum": lagrum, "text": bool(text)}))
+            from .service import begaran_tidsmal_uppdatera_for_fil
+            begaran_tidsmal_uppdatera_for_fil(conn, fil_id, ("ANVANDARE", str(user["id"])))
     finally:
         conn.close()
     return JSONResponse({"antal": len(rutor)}, headers={"HX-Refresh": "true"})
@@ -2704,7 +2996,7 @@ async def maskning_ta_bort(request: Request, id: int):
     user = require_role(request, "ADMIN", "BESLUTSFATTARE")
     conn = get_db()
     try:
-        m = conn.execute("SELECT status, lagrum FROM maskning WHERE id = ?", (id,)).fetchone()
+        m = conn.execute("SELECT status, lagrum, fil_id FROM maskning WHERE id = ?", (id,)).fetchone()
         if not m:
             raise HTTPException(404, "Maskningen finns inte.")
         if m["status"] != "FORSLAG":
@@ -2713,6 +3005,8 @@ async def maskning_ta_bort(request: Request, id: int):
             conn.execute("UPDATE maskning SET status = 'BORTTAGEN' WHERE id = ?", (id,))
             logg(conn, "ANVANDARE", "UPDATE", "maskning", id, kanal="WEBB", aktor_id=str(user["id"]),
                  fore=json.dumps({"status": m["status"], "lagrum": m["lagrum"]}), efter=json.dumps({"status": "BORTTAGEN"}))
+            from .service import begaran_tidsmal_uppdatera_for_fil
+            begaran_tidsmal_uppdatera_for_fil(conn, m["fil_id"], ("ANVANDARE", str(user["id"])))
     finally:
         conn.close()
     return JSONResponse({"ok": True}, headers={"HX-Refresh": "true"})
@@ -2822,6 +3116,8 @@ app.add_middleware(RequestCtxMiddleware)
 from .ui import register_ui_routes
 from . import backup
 register_ui_routes(app)
+from .overklagande_rutter import registrera_rutter as _overklagande_rutter  # överklagande och korshänvisningar
+_overklagande_rutter(app)
 
 # Startup role check
 try:

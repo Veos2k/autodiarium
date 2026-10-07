@@ -165,7 +165,7 @@ def sok_lista(conn, params, sida=1, per_sida=PER_SIDA):
     if isinstance(taggar, (str, int)):
         taggar = [taggar]
     for tid in taggar:
-        if str(tid).isdigit():
+        if str(tid).isdecimal():
             villkor.append("EXISTS (SELECT 1 FROM handling_tagg WHERE handling_id = h.id AND tagg_id = ?)")
             param.append(int(tid))
 

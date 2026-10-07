@@ -60,7 +60,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `GET` | `/filer/{fil_id}` | ADMIN, BESLUTSFATTARE | Download a file (files from senders are never shown inline as HTML or SVG) |
 | `GET` | `/filer/{fil_id}/sida/{n}.png` | ADMIN, BESLUTSFATTARE | A PDF page as an image (for masking) |
 | `GET` | `/hamta/{token}` | public (the link) | The public download page for a released decision (opening it does not count as a download) |
-| `POST` | `/hamta/{token}` | public (the link) | Download the released documents (counts as one use) |
+| `POST` | `/hamta/{token}` | public (the link) | Download the released documents (counts as one use); refused (410) if the request has become sensitive since the link was made |
 | `GET` | `/handlingar/{id}` | ADMIN, BESLUTSFATTARE | A document |
 | `GET` | `/handlingar/{id}/ai-lage` | ADMIN, BESLUTSFATTARE | The AI's state for a document (polled while it works) |
 | `GET` | `/hjalp` | public | Help: handbooks, templates, public pages |
@@ -129,14 +129,20 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 |---|---|---|---|
 | `POST` | `/api/begaran` | ADMIN, BESLUTSFATTARE | Register a request (phone, visit, e-mail or letter) |
 | `POST` | `/api/begaran/{id}/aterkalla` | ADMIN, BESLUTSFATTARE | Close the download link |
-| `POST` | `/api/begaran/{id}/beslut` | ADMIN, BESLUTSFATTARE | Decide: release, partial refusal or refusal, with masking (step-up for masking and refusal) |
+| `POST` | `/api/begaran/{id}/beslut` | ADMIN, BESLUTSFATTARE | Decide: release, partial refusal or refusal, with masking (step-up for masking and refusal). Also used for a reconsideration of an appealed decision: then the request need not be open, only decision right is accepted, and the decision is refused (400, `X-Fel-Falt: typ`) if it does not release more than the appealed one or if it refuses or masks anything that was released. Releasing everything makes the appeal `FORFALLEN` |
 | `GET` | `/api/begaran/{id}/brev.pdf` | ADMIN, BESLUTSFATTARE | The reply as a letter to print, with the link |
-| `POST` | `/api/begaran/{id}/expediera` | ADMIN, BESLUTSFATTARE | Mark the request as dispatched |
+| `POST` | `/api/begaran/{id}/expediera` | ADMIN, BESLUTSFATTARE | Mark the request as dispatched (409 without the delivery step for sensitive material, and never by e-mail or ordinary post) |
+| `POST` | `/api/begaran/{id}/fullmakt` | ADMIN, BESLUTSFATTARE | Upload the power of attorney; it is stored as an incoming document in the case |
+| `POST` | `/api/begaran/{id}/fullmakt-kontroll` | ADMIN, BESLUTSFATTARE | Confirm that the power of attorney is checked (who and when are logged). Needed before a decision or release when there is a representative |
 | `POST` | `/api/begaran/{id}/handlingar` | ADMIN, BESLUTSFATTARE | Set the documents that answer the request |
 | `POST` | `/api/begaran/{id}/inga-handlingar` | ADMIN, BESLUTSFATTARE | No documents exist: close, or refuse formally (step-up) |
 | `POST` | `/api/begaran/{id}/kommentar` | ADMIN, BESLUTSFATTARE | Comment on a request and/or assign it to a colleague |
 | `POST` | `/api/begaran/{id}/lagg-till` | ADMIN, BESLUTSFATTARE | Add documents to the request (while it is new) |
-| `POST` | `/api/begaran/{id}/ny-lank` | ADMIN, BESLUTSFATTARE | Make a new download link; the old one stops working |
+| `POST` | `/api/begaran/{id}/postadress` | ADMIN, BESLUTSFATTARE | Save "Postadress för brevet" (form field `postadress`) when the contact is only an e-mail address. Only for registered letters; logged. The letter cannot be marked as sent without a postal address |
+| `POST` | `/api/begaran/{id}/leverans` | ADMIN, BESLUTSFATTARE | Record the delivery step: registered letter sent with the address checked, or ID checked when secret documents are collected or read. The request is done then |
+| `POST` | `/api/begaran/{id}/mottagningsbevis` | ADMIN, BESLUTSFATTARE | Record that the receipt for a registered letter is back (date, optional file saved as a document) |
+| `POST` | `/api/begaran/{id}/ny-lank` | ADMIN, BESLUTSFATTARE | Make a new download link; the old one stops working (409 for sensitive material and for registered letter, pick-up and reading on site) |
+| `POST` | `/api/begaran/{id}/ombud` | ADMIN, BESLUTSFATTARE | Save the representative (name and who they represent), or remove them with `ta_bort=1` |
 | `POST` | `/api/begaran/{id}/skicka` | ADMIN, BESLUTSFATTARE | Send the reply: link, reply saved in the diarium, e-mail, dispatch and close the case |
 | `POST` | `/api/begaran/{id}/ta-bort` | ADMIN, BESLUTSFATTARE | Remove a document from the request (while it is new) |
 | `POST` | `/api/begaran/{id}/till-provning` | ADMIN, BESLUTSFATTARE | The list is complete: send the request for assessment |
@@ -156,7 +162,6 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 |---|---|---|---|
 | `POST` | `/api/anvandare` | SYSADMIN | Add a user |
 | `POST` | `/api/anvandare/{id}/aktivera` | SYSADMIN | Reactivate a user |
-| `POST` | `/api/anvandare/{id}/behorighet` | ADMIN | Remove a user's right to decide (the right is only given by a delegation decision) |
 | `POST` | `/api/anvandare/{id}/inaktivera` | SYSADMIN | Deactivate a user and log them out |
 | `POST` | `/api/anvandare/{id}/kod` | SYSADMIN | Give a user a new login code and log them out elsewhere |
 | `POST` | `/api/anvandare/{id}/roll` | SYSADMIN | Change a user's role (logged with before and after) |
@@ -164,6 +169,24 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `GET` | `/api/delegation/{id}/pdf` | ADMIN | The draft delegation decision as PDF |
 | `POST` | `/api/delegation/{id}/ta-bort` | ADMIN | Delete a draft delegation decision |
 | `POST` | `/api/delegation/{id}/underskriven` | ADMIN | Register the signed delegation decision; the named people get the right to decide |
+| `POST` | `/api/delegation/aterkallelse` | ADMIN | Add a person to the draft decision that revokes the right to decide |
+| `GET` | `/api/delegation/aterkallelse/{id}/pdf` | ADMIN | The draft revocation decision as PDF |
+| `POST` | `/api/delegation/aterkallelse/{id}/ta-bort` | ADMIN | Delete a draft revocation decision |
+| `POST` | `/api/delegation/aterkallelse/{id}/underskriven` | ADMIN | Register the signed revocation decision; the named people lose the right to decide |
+| `GET` | `/begaran/{id}/overklaga` | ADMIN | Form to register an appeal of a decision (`overklagande_rutter.py`) |
+| `POST` | `/api/begaran/{id}/overklagande` | ADMIN | Register an appeal: new case, the appeal as incoming document, cross-reference, notices |
+| `POST` | `/api/overklaganden/{id}/rattidsprovning` | ADMIN, BESLUTSFATTARE | Correct the day the requester got the decision and the two exceptions in 45 § 2 FL: the appeal instruction was wrong or missing (`hanvisning_fel`), and the appeal reached the court of appeal in time (`kr_inkom`, optional `kr_inkom_at`). Logged |
+| `POST` | `/api/overklaganden/{id}/yttrande` | decision right | Save the draft of the school's statement |
+| `GET` | `/api/overklaganden/{id}/yttrande.pdf` | decision right | The draft statement as PDF |
+| `POST` | `/api/overklaganden/{id}/paket` | decision right | Make the package for the administrative court of appeal (cover letter, appeal, statement, decision, the new decision after reconsideration, masked documents). The court is the setting `kammarratt`; no form field. Refused while a reconsideration is under way |
+| `POST` | `/api/overklaganden/{id}/avvisa` | decision right | Dismiss an appeal that came too late (step-up). Refused when either exception in 45 § 2 FL applies. The decision has its own appeal instruction |
+| `POST` | `/api/overklaganden/{id}/omprovning` | decision right | Start reconsideration ("Ompröva beslutet") of an appealed decision: the masking boxes of the decision become proposals again, and the decision is made on the Beslut page |
+| `POST` | `/api/overklaganden/{id}/omprovning/avbryt` | decision right | Cancel the reconsideration; the decision stays as it was |
+| `POST` | `/api/overklaganden/{id}/kammarratt-underrattad` | ADMIN, decision right | Mark that the court of appeal has been told about the new decision (removes the reminder) |
+| `POST` | `/api/overklaganden/{id}/dom` | ADMIN, decision right | Register the court's ruling and outcome |
+| `POST` | `/api/overklaganden/{id}/dom-atgardad` | ADMIN, decision right | Mark that the school has done what the ruling requires |
+| `POST` | `/api/arenden/{id}/lank` | ADMIN | Link a case to another case (related) |
+| `POST` | `/api/arenden/{id}/lank/{lank_id}/ta-bort` | ADMIN | Remove a related link |
 | `POST` | `/api/konto/datumformat` | logged in | Save my date format |
 | `POST` | `/api/konto/loggut-overallt` | logged in | Log me out everywhere |
 | `POST` | `/api/konto/tema` | logged in | Save my theme |
@@ -178,7 +201,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/installningar/fyra-ogon` | ADMIN | Turn the four-eyes rule on or off |
 | `POST` | `/api/installningar/provlasning` | SYSADMIN | Register a test restore made by hand |
 | `POST` | `/api/installningar/tema` | SYSADMIN | Set the default theme |
-| `POST` | `/api/installningar/uppgifter` | ADMIN | Save the operator's details and fees |
+| `POST` | `/api/installningar/uppgifter` | ADMIN | Save the operator's details, fees, target times and the court of appeal (`kammarratt`) |
 
 ## Information management plan
 

@@ -94,6 +94,7 @@ Changed in the browser by a registrar, unless the table says otherwise. Every ch
 |---|---|---|
 | `huvudman_namn`, `huvudman_orgnr`, `huvudman_postadress`, `huvudman_besoksadress`, `huvudman_oppettider`, `huvudman_epost`, `huvudman_telefon`, `huvudman_dso`, `huvudman_kommuner`, `huvudman_enheter`, `huvudman_utbyten` | Inställningar → Huvudman | The operator's details. Used in decisions, replies, the information management plan and the public help pages. |
 | `avgift_kopia_kr_per_sida`, `avgift_fri_sidor`, `swish_nummer` | Inställningar → Avgifter för kopior | The fee for copies set by the board. Empty: no fee. |
+| `kammarratt` | Inställningar → Kammarrätt för överklaganden | The court of appeal named in appeal instructions, the dismissal decision, the cover letter and the public help. Default (empty) `Kammarrätten i Stockholm`: the school is in Ekerö kommun, Stockholms län, within the district of Förvaltningsrätten i Stockholm (förordningen (1977:937)). Up to 100 characters. |
 | `fyra_ogon` | Inställningar → Vem får besluta? | `1`: the person who added a masking may not decide on it. |
 | `tema` | Inställningar → Utseende | The default theme for users who have not chosen one. |
 | `lagwiki_intervall` | Inställningar → Lagwikin | `AR` (January, default), `HALVAR` (January and July) or `AV`. |

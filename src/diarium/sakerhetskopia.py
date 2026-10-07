@@ -557,7 +557,7 @@ def main(argv=None):
             a.mal = a.mal or backup.varde(conn, "backup_mapp") or None
             mottagare = backup.varde(conn, "backup_mottagare") or None
             fjarr = backup.varde(conn, "backup_fjarr") or None
-            if a.dagar is None and str(backup.varde(conn, "backup_dagar")).isdigit():
+            if a.dagar is None and str(backup.varde(conn, "backup_dagar")).isdecimal():
                 a.dagar = int(backup.varde(conn, "backup_dagar"))
             conn.close()
         except Exception:

@@ -24,16 +24,16 @@ Registret ska visa datum, diarienummer, avsändare eller mottagare, och i korthe
 **I systemet:** AI:n skriver en beskrivning utan namn och känsliga uppgifter. Då kan diariet visas för alla, också när handlingen är hemlig.
 
 ## Dölj i diariet – vad ska döljas? {#dolj}
-På sidan för en handling finns rutan **Dölj i diariet** under beskrivning, avsändare och mottagare. Rutan döljer bara det fältet. I det offentliga diariet står då [sekretess] i stället. Handlingen finns ändå med i diariet, med datum och diarienummer.
+På sidan för en handling finns rutan **Dölj i diariet** under avsändare och mottagare. Rutan döljer bara det fältet. Beskrivningen kan inte döljas: den skrivs alltid neutral, så att den kan synas. I det offentliga diariet står då [sekretess] i stället. Handlingen finns ändå med i diariet, med datum och diarienummer.
 
-Lagen säger: dölj avsändare, mottagare eller beskrivning **om det behövs** för att resten av diariet ska kunna visas (5 kap. 2 § andra stycket). Dölj alltså så lite som möjligt.
+Lagen säger: dölj avsändare, mottagare eller beskrivning **om det behövs** för att resten av diariet ska kunna visas (5 kap. 2 § andra stycket). Här skriver vi alltid beskrivningen så att den kan synas, och döljer bara avsändare eller mottagare. Dölj alltså så lite som möjligt.
 
 Så tänker du:
-1. **Titta på beskrivningen ensam.** Har den inga namn och inga känsliga detaljer? Då kan den i regel synas.
+1. **Titta på beskrivningen ensam.** Den ska inte ha några namn eller känsliga detaljer. Har den det, skriv om den mer allmänt, till exempel "Utredning enligt skollagen – elevärende". Beskrivningen döljs aldrig.
 2. **Titta på avsändaren och beskrivningen tillsammans.** Kan de tillsammans visa något känsligt om en elev? Exempel: en förälders namn och "utredning kränkande behandling – åk 4B" visar att förälderns barn är inblandat. Då räcker det i regel att dölja avsändaren. Beskrivningen kan synas.
 3. **Filen är en annan sak.** Om brevet innehåller känsliga uppgifter markerar du det med lagrum under Sekretess. Om filen får lämnas ut prövas först när någon begär den. Diariet och filen bedöms var för sig.
 
-Om du är osäker: dölj avsändaren och låt en neutral beskrivning synas. [kontrollera med jurist]
+Om du är osäker: dölj avsändaren och skriv en neutral beskrivning. [kontrollera med jurist]
 
 ## 5 kap. 5 § – sekretessmarkering {#p5}
 Om det kan antas att en uppgift inte får lämnas ut, får vi markera det i handlingen eller i systemet. Markeringen ska visa sekretessbestämmelsen, datum och vem som gjorde den.

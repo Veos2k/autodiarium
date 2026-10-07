@@ -47,6 +47,18 @@ def _sidor(store, fil, rutor):
     return sidor
 
 
+def _omprovning(conn, begaran_id):
+    """Om skolan prövar begärans beslut på nytt efter ett överklagande: det som sidan Beslut visar om det, annars None."""
+    from . import overklagande as ov
+    o = ov.omprovning_pagar(conn, begaran_id)
+    if not o:
+        return None
+    gammalt = ov._gallande_beslut(conn, o)
+    return {"id": o["id"], "arende_id": o["arende_id"], "arende_nr": ov._arendenr(conn, o["arende_id"]),
+            "overlamnad": o["status"] == "OVERLAMNAD", "kammarratt": o["kammarratt"] or ov.kammarratt(conn),
+            "beslut_typ": ov.BESLUT_TYPNAMN.get(gammalt["typ"], gammalt["typ"]), "beslut_datum": gammalt["beslutat_at"][:10]}
+
+
 def beslut_data(conn, store, user=None):
     ut = []
     user_id = user["id"] if user else None
@@ -56,9 +68,12 @@ def beslut_data(conn, store, user=None):
             "SELECT b.id, b.status, a.typ, a.arende_nr, b.arende_id, b.mottagen_at, b.tidsmal_at, "
             "b.begaran_text, b.tilldelad_id, b.ai_sokord FROM begaran b "
             "LEFT JOIN arende a ON a.id = b.arende_id "
-            "WHERE b.status = 'NY' AND EXISTS (SELECT 1 FROM begaran_handling bh WHERE bh.begaran_id = b.id) "
+            "WHERE (b.status = 'NY' OR EXISTS (SELECT 1 FROM overklagande o WHERE o.begaran_id = b.id AND o.omprovning_pagar = 1 "
+            "AND o.status IN ('OVERKLAGAD', 'OVERLAMNAD'))) "
+            "AND EXISTS (SELECT 1 FROM begaran_handling bh WHERE bh.begaran_id = b.id) "
             "ORDER BY CASE WHEN b.tilldelad_id = ? THEN 0 ELSE 1 END, b.tidsmal_at", (user_id,)):
         b = dict(b)
+        b["omprovning"] = _omprovning(conn, b["id"])
         # Vem är begäran tilldelad?
         if b["tilldelad_id"]:
             u = conn.execute("SELECT namn FROM anvandare WHERE id = ?", (b["tilldelad_id"],)).fetchone()
@@ -98,7 +113,7 @@ def beslut_data(conn, store, user=None):
         b["kommentarer"] = kommentarer[::-1]
         handlingar, nummer = [], 0
         for h in conn.execute(
-                "SELECT h.id, h.beskrivning, bh.status, bh.lagrum, bh.motivering "
+                "SELECT h.id, h.beskrivning, bh.status, bh.lagrum, bh.motivering, h.sekretess_lagrum "
                 "FROM begaran_handling bh JOIN handling h ON h.id = bh.handling_id "
                 "WHERE bh.begaran_id = ? ORDER BY h.id", (b["id"],)):
             h = dict(h)
@@ -125,6 +140,11 @@ def beslut_data(conn, store, user=None):
             handlingar.append(h)
         b["handlingar"] = handlingar
         b["forslag"] = _forslag([h["status"] for h in handlingar])
+        # Ombud (kan ha betydelse för sekretessprövningen) och om något kan komma att lämnas ut trots sekretess:
+        # då visas valet av hur det lämnas ut. Servern avgör sedan (leverans.kanslig_utlamning).
+        from .leverans import ombud_info
+        b["ombud"] = ombud_info(conn, b["id"])
+        b["kanslig_mojlig"] = any(h["status"] != "OFFENTLIG" or json.loads(h["sekretess_lagrum"] or "[]") for h in handlingar)
         b["rutor"] = [r for h in handlingar for r in h["rutor"]]
         ut.append(b)
     return ut

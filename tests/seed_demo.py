@@ -86,7 +86,7 @@ def _motivering(lagrum, falt):
     t = f"Innehållet kan omfattas av {', '.join(lagrum)}. Markeringen är inget beslut."
     if "avsandare" in falt:
         t += " Avsändarens namn tillsammans med beskrivningen visar vem det gäller, så avsändaren döljs i diariet."
-    return t + (" Beskrivningen är neutral och kan synas." if "beskrivning" not in falt else "")
+    return t + " Beskrivningen är neutral och kan synas."
 
 
 def _eml(i, fran, amne, text):

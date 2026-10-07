@@ -8,7 +8,7 @@ import re
 import os
 import sys
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from .db import logg, get_last_hash
@@ -59,11 +59,227 @@ def fore_2027(t):
     return t.astimezone(ZoneInfo("Europe/Stockholm")) < stock
 
 
+# --- Arbetsdagar --------------------------------------------------------------------------------------------------
+# Hjälpare för andra moduler (till exempel överklagandet, där tiden räknas i veckor eller arbetsdagar):
+#   ar_arbetsdag(datum)          sant om dagen inte är lördag, söndag, allmän helgdag, midsommarafton, julafton eller
+#                                nyårsafton (lag (1930:173) om beräkning av lagstadgad tid, 2 §: de tre aftnarna är inga
+#                                allmänna helgdagar, men räknas som sådana när en frist tar slut)
+#   arbetsdagar_fram(datum, n)   datumet n arbetsdagar efter datum (n = 0: samma dag, eller nästa arbetsdag
+#                                om datum själv inte är en arbetsdag)
+#   svenska_helgdagar(ar)        {datum: namn} för årets helgdagar
+# Allt tar date eller datetime och räknar utan externa bibliotek.
+
+def pask_dag(ar):
+    """Påskdagen (gregorianska kalendern, den anonyma algoritmen)."""
+    a, b, c = ar % 19, ar // 100, ar % 100
+    d, e = b // 4, b % 4
+    f = (b + 8) // 25
+    g = (b - f + 1) // 3
+    h = (19 * a + b - d - g + 15) % 30
+    i, k = c // 4, c % 4
+    el = (32 + 2 * e + 2 * i - h - k) % 7
+    m = (a + 11 * h + 22 * el) // 451
+    manad = (h + el - 7 * m + 114) // 31
+    dag = (h + el - 7 * m + 114) % 31 + 1
+    return date(ar, manad, dag)
+
+
+def _forsta_vardag_fran(start, vardag):
+    """Första datumet från och med start som är en viss veckodag (0 = måndag ... 5 = lördag)."""
+    return start + timedelta(days=(vardag - start.weekday()) % 7)
+
+
+def svenska_helgdagar(ar):
+    """Lediga dagar i Sverige ett år (utöver vanliga söndagar): {datum: namn}. Det är de allmänna helgdagarna (lagen
+    (1989:253) om allmänna helgdagar) och dessutom midsommarafton, julafton och nyårsafton, som lagen (1930:173) om
+    beräkning av lagstadgad tid, 2 §, behandlar på samma sätt."""
+    pask = pask_dag(ar)
+    h = {
+        date(ar, 1, 1): "Nyårsdagen",
+        date(ar, 1, 6): "Trettondedag jul",
+        pask - timedelta(days=2): "Långfredagen",
+        pask: "Påskdagen",
+        pask + timedelta(days=1): "Annandag påsk",
+        date(ar, 5, 1): "Första maj",
+        pask + timedelta(days=39): "Kristi himmelsfärdsdag",
+        pask + timedelta(days=49): "Pingstdagen",
+        date(ar, 6, 6): "Sveriges nationaldag",
+        _forsta_vardag_fran(date(ar, 6, 19), 4): "Midsommarafton",
+        _forsta_vardag_fran(date(ar, 6, 20), 5): "Midsommardagen",
+        _forsta_vardag_fran(date(ar, 10, 31), 5): "Alla helgons dag",
+        date(ar, 12, 24): "Julafton",
+        date(ar, 12, 25): "Juldagen",
+        date(ar, 12, 26): "Annandag jul",
+        date(ar, 12, 31): "Nyårsafton",
+    }
+    return h
+
+
+def ar_arbetsdag(d):
+    """Är dagen en arbetsdag? Lördag, söndag, allmänna helgdagar och midsommar-, jul- och nyårsafton är det inte
+    (lag (1930:173) om beräkning av lagstadgad tid, 2 §)."""
+    d = d.date() if isinstance(d, datetime) else d
+    return d.weekday() < 5 and d not in svenska_helgdagar(d.year)
+
+
+def arbetsdagar_fram(datum, n=0):
+    """Datumet n arbetsdagar efter datum. Börjar datum på en ledig dag räknas den som mottagen nästa arbetsdag, så
+    n = 0 ger nästa arbetsdag och n = 1 ger arbetsdagen efter den."""
+    d = datum.date() if isinstance(datum, datetime) else datum
+    while not ar_arbetsdag(d):
+        d += timedelta(days=1)
+    kvar = n
+    while kvar > 0:
+        d += timedelta(days=1)
+        if ar_arbetsdag(d):
+            kvar -= 1
+    return d
+
+
+# --- Kammarrätten för överklaganden --------------------------------------------------------------------------------
+# Skolan (Ekerö kommun, Stockholms län) hör till Förvaltningsrätten i Stockholms domkrets, och den hör till Kammarrätten i
+# Stockholm (förordningen (1977:937) om allmänna förvaltningsdomstolars domkretsar, 6 kap. 8 § OSL). Registratorn kan ändra
+# domstolen under Inställningar (nyckeln kammarratt). Besvärshänvisningar, beslut och följebrev hämtar namnet därifrån.
+STANDARD_KAMMARRATT = "Kammarrätten i Stockholm"
+
+
+def kammarratt(conn):
+    """Namnet på kammarrätten för överklaganden, ur inställningarna (standard Kammarrätten i Stockholm)."""
+    r = conn.execute("SELECT varde FROM installning WHERE nyckel = 'kammarratt'").fetchone()
+    return " ".join((r["varde"] if r else "").split()) or STANDARD_KAMMARRATT
+
+
+# --- Tidsmål för begäran ------------------------------------------------------------------------------------------
+# Lagen säger "inom rimlig tid" (29 kap. 16 a § skollagen, 2027-2028) och från 2029 "genast"/"skyndsamt"
+# (2 kap. 15-16 §§ TF). Skolans egna mål är en ambition och räknas i arbetsdagar. De ställs in under Inställningar.
+MAL_NYCKEL = {"utan": "mal_utan_sekretess_dagar", "med": "mal_med_sekretess_dagar"}
+MAL_STANDARD = {"utan": 0, "med": 2}  # 0 = samma arbetsdag
+
+
+def mal_dagar(conn):
+    """Skolans mål i arbetsdagar: {"utan": .., "med": ..}. 0 betyder samma arbetsdag."""
+    ut = {}
+    for k, nyckel in MAL_NYCKEL.items():
+        r = conn.execute("SELECT varde FROM installning WHERE nyckel = ?", (nyckel,)).fetchone()
+        try:
+            v = int(r["varde"]) if r and str(r["varde"]).strip() != "" else MAL_STANDARD[k]
+        except (ValueError, TypeError):
+            v = MAL_STANDARD[k]
+        ut[k] = v if 0 <= v <= 30 else MAL_STANDARD[k]
+    return ut
+
+
+def tidsmal_for(conn, mottagen, med_sekretessprovning):
+    """Tidsmålet: slutet av den arbetsdag som målet pekar ut, räknat från när begäran kom in."""
+    sthlm = ZoneInfo("Europe/Stockholm")
+    mottagen = mottagen.astimezone(sthlm) if mottagen.tzinfo else mottagen.replace(tzinfo=sthlm)
+    dagar = mal_dagar(conn)["med" if med_sekretessprovning else "utan"]
+    dag = arbetsdagar_fram(mottagen.date(), dagar)
+    return datetime.combine(dag, datetime.max.time().replace(microsecond=0), tzinfo=sthlm)
+
+
+def begaran_behover_sekretessprovning(conn, begaran_id):
+    """Behöver begäran en sekretessprövning? Då gäller skolans längre mål (med sekretessprövning).
+
+    Regeln är sann så fort någon av begärans handlingar uppfyller något av detta:
+    - handlingen har en sekretessmarkering (handling.sekretess_lagrum är inte tomt),
+    - bedömningen av handlingen i begäran är DELVIS eller SEKRETESS (begaran_handling.status),
+    - det finns en maskning av handlingens filer som är förslag eller godkänd (borttagna rutor räknas inte).
+    Tas markeringen eller rutorna bort igen blir målet det kortare."""
+    r = conn.execute("""
+        SELECT 1 FROM begaran_handling bh JOIN handling h ON h.id = bh.handling_id
+        WHERE bh.begaran_id = ? AND (bh.status IN ('DELVIS', 'SEKRETESS')
+              OR COALESCE(h.sekretess_lagrum, '') NOT IN ('', '[]', 'null'))
+        UNION ALL
+        SELECT 1 FROM begaran_handling bh JOIN fil f ON f.handling_id = bh.handling_id
+        JOIN maskning m ON m.fil_id = f.id
+        WHERE bh.begaran_id = ? AND m.status IN ('FORSLAG', 'GODKAND') LIMIT 1
+    """, (begaran_id, begaran_id)).fetchone()
+    return bool(r)
+
+
+def begaran_anonym_sekretess(conn, begaran_id):
+    """Är sökanden anonym (varken namn eller kontaktuppgift) medan begäran behöver sekretessprövning?
+    Då visas påminnelsen om att pröva som om uppgifterna lämnas till vem som helst (se Beslut)."""
+    r = conn.execute("SELECT sokande, sokande_kontakt FROM begaran WHERE id = ?", (begaran_id,)).fetchone()
+    return bool(r and not (r["sokande"] or "").strip() and not (r["sokande_kontakt"] or "").strip()
+                and begaran_behover_sekretessprovning(conn, begaran_id))
+
+
+def begaran_tidsmal_uppdatera(conn, begaran_id, aktor=("SYSTEM", None)):
+    """Räkna om tidsmålet för en öppen begäran (status NY) efter skolans mål och om den behöver sekretessprövning.
+    Klara och beslutade begäran och GDPR-begäran (en månad) ändras inte. Ändringen loggas. Returnerar True om den ändrades."""
+    b = conn.execute("SELECT b.mottagen_at, b.tidsmal_at, b.status, a.typ FROM begaran b "
+                     "LEFT JOIN arende a ON a.id = b.arende_id WHERE b.id = ?", (begaran_id,)).fetchone()
+    if not b or b["status"] != "NY" or b["typ"] == "BEGARAN_GDPR":
+        return False
+    ny = tidsmal_for(conn, datetime.fromisoformat(b["mottagen_at"]), begaran_behover_sekretessprovning(conn, begaran_id))
+    if ny.isoformat() == b["tidsmal_at"]:
+        return False
+    with conn:
+        conn.execute("UPDATE begaran SET tidsmal_at = ? WHERE id = ?", (ny.isoformat(), begaran_id))
+        logg(conn, aktor[0], "UPDATE", "begaran", begaran_id, aktor_id=aktor[1],
+             fore=json.dumps({"tidsmal_at": b["tidsmal_at"]}), efter=json.dumps({"tidsmal_at": ny.isoformat()}))
+    return True
+
+
+def begaran_tidsmal_uppdatera_for_handling(conn, handling_id, aktor=("SYSTEM", None)):
+    """Räkna om tidsmålet för öppna begäran som innehåller handlingen (när dess sekretessmarkering ändras)."""
+    for r in conn.execute("SELECT begaran_id FROM begaran_handling WHERE handling_id = ?", (handling_id,)).fetchall():
+        begaran_tidsmal_uppdatera(conn, r[0], aktor)
+
+
+def begaran_tidsmal_uppdatera_for_fil(conn, fil_id, aktor=("SYSTEM", None)):
+    """Räkna om tidsmålet för öppna begäran som innehåller filens handling (när en maskning läggs till eller tas bort)."""
+    r = conn.execute("SELECT handling_id FROM fil WHERE id = ?", (fil_id,)).fetchone()
+    if r and r[0]:
+        begaran_tidsmal_uppdatera_for_handling(conn, r[0], aktor)
+
+
+def tidsmal_uppdatera_alla_oppna(conn, aktor=("SYSTEM", None)):
+    """Räkna om tidsmålet för alla öppna begäran, när skolans mål har ändrats."""
+    for r in conn.execute("SELECT id FROM begaran WHERE status = 'NY'").fetchall():
+        begaran_tidsmal_uppdatera(conn, r[0], aktor)
+
+
+def _arbetssekunder(a, b):
+    """Sekunder mellan a och b som infaller på arbetsdagar."""
+    sthlm = ZoneInfo("Europe/Stockholm")
+    a, b = a.astimezone(sthlm), b.astimezone(sthlm)
+    tot, dag = 0.0, a.date()
+    while dag <= b.date():
+        if ar_arbetsdag(dag):
+            start = max(a, datetime.combine(dag, datetime.min.time(), tzinfo=sthlm))
+            slut = min(b, datetime.combine(dag + timedelta(days=1), datetime.min.time(), tzinfo=sthlm))
+            tot += max((slut - start).total_seconds(), 0)
+        dag += timedelta(days=1)
+    return tot
+
+
+def tidsandel(mottagen, tidsmal, nu):
+    """Hur stor del av tiden till tidsmålet som har gått (0 = nyss mottagen, 0,5 = halva tiden, 1 = tiden är ute).
+    Natt, helger och helgdagar räknas inte med, eftersom tidsmålet räknas i arbetsdagar."""
+    sthlm = ZoneInfo("Europe/Stockholm")
+    mottagen, tidsmal, nu = (t if t.tzinfo else t.replace(tzinfo=sthlm) for t in (mottagen, tidsmal, nu))
+    if nu >= tidsmal:
+        return 1.0
+    total = _arbetssekunder(mottagen, tidsmal)
+    if total <= 0:  # tidsmål på en ledig dag (till exempel GDPR): räkna hela tiden
+        total, gatt = (tidsmal - mottagen).total_seconds(), (nu - mottagen).total_seconds()
+    else:
+        gatt = _arbetssekunder(mottagen, nu)
+    return gatt / total if total > 0 else 1.0
+
+
 PERSONNUMMER_RE = re.compile(r"\b(\d{2})?\d{6}[-+]\d{4}\b")
 EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 
 
-ALLOWED_SEKRETESS_FALT = {"avsandare", "mottagare", "beskrivning"}
+# Beskrivningen kan inte döljas: den skrivs alltid neutral, utan namn och känsliga uppgifter (beslut 2026-10-05,
+# 5 kap. 2 § OSL). Äldre handlingar kan ha "beskrivning" i sekretess_falt: det värdet bevaras tills registratorn sparar
+# formuläret (se handling_andra och klassa), annars skulle något som var dolt bli offentligt.
+ALLOWED_SEKRETESS_FALT = {"avsandare", "mottagare"}
+DOLD_BESKRIVNING_TEXT = "Beskrivningen kan inte döljas i diariet. Skriv den neutralt, utan namn och känsliga uppgifter."
 ALLOWED_ALLMAN_STATUS = {"ALLMAN", "RINGA_BETYDELSE", "EJ_ALLMAN", "FORE_2027"}
 ALLOWED_RIKTNING = {"INKOMMEN", "UPPRATTAD"}
 RATTELSE_FALT = {"avsandare", "mottagare", "beskrivning", "process_kod",
@@ -143,7 +359,7 @@ def klassa(conn, handling_id, avsikt, allman_status, process_kod,
         raise ValueError(f"ogiltig riktning: {riktning}")
     for f in (sekretess_falt or []):
         if f not in ALLOWED_SEKRETESS_FALT:
-            raise ValueError(f"ogiltigt sekretess_falt: {f}")
+            raise ValueError(f"ogiltigt sekretess_falt: {f}" + (". " + DOLD_BESKRIVNING_TEXT if f == "beskrivning" else ""))
     if sekretess_falt and not sekretess_lagrum:
         # Ett fält döljs i diariet bara när uppgiften omfattas av sekretess (5 kap. 2 § OSL): ange lagrummet.
         # Samma regel som när en människa sparar (handling_andra). Fel hittat 2026-09-30: avsändaren doldes utan lagrum.
@@ -170,6 +386,9 @@ def klassa(conn, handling_id, avsikt, allman_status, process_kod,
         allman_status = row["allman_status"]
     if "datum" in person:
         datum = row["inkom_at"] or row["upprattad_at"] or datum
+    # En beskrivning som döljs sedan tidigare ska fortsätta döljas tills registratorn skriver om den (ej AI:n).
+    if "beskrivning" in json.loads(row["sekretess_falt"] or "[]"):
+        sekretess_falt = sorted(set(sekretess_falt or []) | {"beskrivning"})
 
     # R1: FORE_2027 check på datum eller lagrat inkom_at
     inkom_at = row["inkom_at"] or datum
@@ -244,6 +463,7 @@ def klassa(conn, handling_id, avsikt, allman_status, process_kod,
 
         # Uppdatera FTS
         fts_uppdatera(conn, handling_id, beskrivning)
+        begaran_tidsmal_uppdatera_for_handling(conn, handling_id, aktor)
     return handling_id
 
 
@@ -392,7 +612,8 @@ def arende_avsluta(conn, arende_id, motivering, aktor=("SYSTEM", None)):
 
 
 # Hur personen vill få handlingarna. Koderna används också i beslutet (avgift och utlämningssätt).
-ONSKAD_FORMER = {"EPOST": "Kopia per e-post", "PAPPER": "Papperskopia per post", "PA_STALLET": "Läsa på plats"}
+ONSKAD_FORMER = {"EPOST": "Kopia per e-post", "PAPPER": "Papperskopia per post", "PA_STALLET": "Läsa på plats",
+                 "REKOMMENDERAT": "Rekommenderat brev med mottagningsbevis", "HAMTAS": "Hämtas personligen mot legitimation"}
 
 
 def _epost_adress(text):
@@ -479,11 +700,8 @@ def begaran_skapa(conn, kalla_handling_id=None, text="", kanal="MEJL",
             day = min(now.day, last_day)
             tidsmal = now.replace(year=year, month=month, day=day)
         else:
-            # Skyndsamt (FULL) = samma arbetsdag, annars +1 dag
-            if effektivt_lage(conn, now) == "FULL":
-                tidsmal = now
-            else:
-                tidsmal = now + timedelta(days=1)
+            # Skolans mål i arbetsdagar (Inställningar). Längre mål räknas om när begäran behöver sekretessprövning.
+            tidsmal = tidsmal_for(conn, now, False)
 
         # Kom begäran med e-post: svara till samma adress, som kopia per e-post. Går att ändra.
         if kanal == "MEJL" and kalla_handling_id and not kontakt:
@@ -516,6 +734,7 @@ def begaran_skapa(conn, kalla_handling_id=None, text="", kanal="MEJL",
         # Lägg till markerade handlingar
         if handling_ids:
             begaran_lagg_till(conn, begaran_id, handling_ids, aktor=aktor)
+        begaran_tidsmal_uppdatera(conn, begaran_id, aktor)
 
         logg(conn, aktor[0], "CREATE", "begaran", begaran_id,
              efter=json.dumps({"typ": typ, "kanal": kanal, "arende_id": aid}),
@@ -720,7 +939,8 @@ KANALER = ("INTAKE", "MEJL", "BREV", "SKANNER", "UPPLADDNING", "UPLOAD", "TELEFO
            "GOOGLE_DRIVE", "GOOGLE_CHAT", "INFOMENTOR", "NEXTCLOUD")
 
 
-def handling_andra(conn, handling_id, nya, aktor=("ANVANDARE", None), godkann_av=None, via=None, spara=True):
+def handling_andra(conn, handling_id, nya, aktor=("ANVANDARE", None), godkann_av=None, via=None, spara=True,
+                   rensa_dold_beskrivning=False):
     """En människa ändrar uppgifter i en handling direkt.
 
     nya: dict med de fält i ANDRA_FALT som formuläret skickar. datum är lokal tid
@@ -728,7 +948,10 @@ def handling_andra(conn, handling_id, nya, aktor=("ANVANDARE", None), godkann_av
     (taggar = tagg-id). Alla fält valideras tillsammans. Bara ändrade fält loggas, med gammalt
     och nytt värde. Ingen orsak krävs. godkann_av: granska samtidigt (Spara och godkänn).
     Returnerar en dict med ändrade fält {falt: (fore, efter)}. spara=False: bara kontrollen, inget sparas
-    (chatten visar ändringen och frågar Ja eller Nej först).
+    (chatten visar ändringen och frågar Ja eller Nej först). En beskrivning som döljs sedan tidigare ("beskrivning" i
+    sekretess_falt) förblir dold, och beskrivningen kan inte döljas på nytt. Bara formuläret anger
+    rensa_dold_beskrivning=True: då tas den gamla markeringen bort, men bara när beskrivningen verkligen har skrivits om
+    (annan text än den sparade): formuläret skickar alltid med beskrivningen, och en oförändrad text förblir dold.
     """
     row = conn.execute("SELECT * FROM handling WHERE id = ? AND gallrad_at IS NULL", (handling_id,)).fetchone()
     if row is None:
@@ -762,10 +985,18 @@ def handling_andra(conn, handling_id, nya, aktor=("ANVANDARE", None), godkann_av
     efter["process_kod"] = efter["process_kod"] or None
     efter["sekretess_lagrum"] = sorted(set(efter["sekretess_lagrum"]))
     efter["sekretess_falt"] = sorted(set(efter["sekretess_falt"]))
+    dold_fore = "beskrivning" in fore["sekretess_falt"]
+    if "beskrivning" in efter["sekretess_falt"] and not dold_fore:
+        fel.append(DOLD_BESKRIVNING_TEXT)
+    efter["sekretess_falt"] = [f for f in efter["sekretess_falt"] if f != "beskrivning"]
+    omskriven = efter["beskrivning"] != (fore["beskrivning"] or "").strip()
+    dold_kvar = ["beskrivning"] if dold_fore and not (rensa_dold_beskrivning and omskriven) else []
     if any(l not in LAGRUM for l in efter["sekretess_lagrum"]):
         fel.append("Okänt lagrum.")
     if any(f not in ALLOWED_SEKRETESS_FALT for f in efter["sekretess_falt"]):
         fel.append("Okänt fält att dölja.")
+    ny_dolda = list(efter["sekretess_falt"])
+    efter["sekretess_falt"] = sorted(ny_dolda + dold_kvar)
     try:
         efter["taggar"] = sorted({int(t) for t in efter["taggar"]})
     except (TypeError, ValueError):
@@ -803,7 +1034,7 @@ def handling_andra(conn, handling_id, nya, aktor=("ANVANDARE", None), godkann_av
             dolt = {"avsandare": "avsändaren", "mottagare": "mottagaren"}.get(f.rsplit(" ", 1)[-1])
             fel.append(text.get(f) or f"Beskrivningen innehåller ett ord från {dolt or 'ett dolt fält'}, som ska döljas i diariet. "
                        "Skriv beskrivningen utan den uppgiften.")
-    if efter["sekretess_falt"] and not efter["sekretess_lagrum"]:
+    if ny_dolda and not efter["sekretess_lagrum"]:
         fel.append("Ange lagrum när du döljer uppgifter i diariet.")
     if fel:
         raise ValueError(" ".join(fel))
@@ -843,6 +1074,8 @@ def handling_andra(conn, handling_id, nya, aktor=("ANVANDARE", None), godkann_av
                  kanal=("andring efter granskning" if h["granskad_av"] else "granskning")
                  + (f" via {via}" if via else ""),
                  aktor_id=aktor[1])
+            if "sekretess_lagrum" in andrat:
+                begaran_tidsmal_uppdatera_for_handling(conn, handling_id, aktor)
         if godkann_av and not h["granskad_av"]:
             conn.execute("UPDATE handling SET granskad_av = ?, granskad_at = ?, datum_osaker = 0 WHERE id = ?",
                          (godkann_av, stockholm_now().isoformat(), handling_id))
@@ -887,6 +1120,19 @@ def rattelse_godkann(conn, handling_id, falt, nytt_varde, orsak,
         raise ValueError(f"handling {handling_id} finns inte")
     old_val = old_row[falt]
 
+    if falt == "sekretess_falt":  # beskrivningen kan inte döljas på nytt, och en äldre markering försvinner inte här
+        try:
+            nytt = {str(x) for x in json.loads(nytt_varde or "[]")}
+        except (TypeError, ValueError):
+            raise ValueError("sekretess_falt måste vara en JSON-lista")
+        dold = "beskrivning" in json.loads(old_val or "[]")
+        if "beskrivning" in nytt and not dold:
+            raise ValueError(DOLD_BESKRIVNING_TEXT)
+        nytt = (nytt - {"beskrivning"}) | ({"beskrivning"} if dold else set())
+        if nytt - ALLOWED_SEKRETESS_FALT - {"beskrivning"}:
+            raise ValueError("ogiltigt sekretess_falt")
+        nytt_varde = json.dumps(sorted(nytt)) if nytt else None
+
     # Om beskrivning, validera
     if falt == "beskrivning":
         class FakeHandling:
@@ -913,6 +1159,8 @@ def rattelse_godkann(conn, handling_id, falt, nytt_varde, orsak,
         # Uppdatera FTS om beskrivning ändrades
         if falt == "beskrivning":
             fts_uppdatera(conn, handling_id, nytt_varde)
+        if falt == "sekretess_lagrum":
+            begaran_tidsmal_uppdatera_for_handling(conn, handling_id, aktor)
 
 
 
@@ -1054,6 +1302,7 @@ def begaran_lagg_till(conn, begaran_id, handling_ids, skal=None, aktor=("SYSTEM"
         logg(conn, aktor[0], "UPDATE", "begaran", begaran_id,
              efter=json.dumps({"lagt_till": lagt_till}),
              aktor_id=aktor[1])
+        begaran_tidsmal_uppdatera(conn, begaran_id, aktor)
 
     return lagt_till
 
@@ -1081,6 +1330,7 @@ def begaran_ta_bort(conn, begaran_id, handling_id, aktor=("SYSTEM", None)):
              fore=json.dumps(dict(row), default=str),
              efter=json.dumps({"tog_bort": handling_id}),
              aktor_id=aktor[1])
+        begaran_tidsmal_uppdatera(conn, begaran_id, aktor)
 
 
 
@@ -1106,6 +1356,8 @@ def begaran_uppgifter(conn, begaran_id, sokande=None, kontakt=None,
     onskad_form = clean(onskad_form)
     if onskad_form and onskad_form not in ONSKAD_FORMER:
         raise ValueError("Välj hur personen vill få handlingarna i listan.")
+    from . import leverans
+    leverans.kontrollera_form_i_begaran(conn, begaran_id, onskad_form)  # efter beslutet: inte e-post eller länk vid sekretess
     
     # Hämta nuvarande värden för loggning
     cur = conn.execute("SELECT sokande, sokande_kontakt, onskad_form FROM begaran WHERE id = ?",
@@ -1401,6 +1653,7 @@ def begaran_foresla(conn, begaran_id, provning, aktor=("AI", None),
         logg(conn, aktor[0], "UPDATE", "begaran", begaran_id,
              efter=json.dumps({"provning": provning}),
              aktor_id=aktor[1], modell=modell, manual_version=manual_version)
+        begaran_tidsmal_uppdatera(conn, begaran_id, aktor)
 
 
 
@@ -1657,6 +1910,7 @@ def maskning_foresla(conn, fil_id, rutor, aktor=("AI", None),
         logg(conn, aktor[0], "CREATE", "maskning", fil_id,
              efter=json.dumps({"antal": len(all_rutor)}),
              aktor_id=aktor[1], modell=modell, manual_version=manual_version)
+        begaran_tidsmal_uppdatera_for_fil(conn, fil_id, aktor)
 
 
 def utkast_skapa(conn, typ, arende_id, text, aktor=("AI", None),
@@ -1762,7 +2016,7 @@ def klassa_kontrollera(conn, handling_id, avsikt, allman_status, process_kod,
         fel.append(f"ogiltig riktning: {riktning}")
     for f in (sekretess_falt or []):
         if f not in ALLOWED_SEKRETESS_FALT:
-            fel.append(f"ogiltigt sekretess_falt: {f}")
+            fel.append(f"ogiltigt sekretess_falt: {f}" + (". " + DOLD_BESKRIVNING_TEXT if f == "beskrivning" else ""))
     
     # Validera beskrivning
     class FakeHandling:
@@ -2028,13 +2282,19 @@ def get_avgift(conn, sidor):
     
     return round(per_sida * (sidor - fri_sidor), 2)
 
-def pdf_fran_markdown(text):
+LUCKA = re.compile(r"\s")
+
+
+def pdf_fran_markdown(text, sidfot=None):
     """Enkel A4-PDF av mallens markdown: # och ## blir rubriker, tomrad skiljer stycken.
-    TextWriter används i stället för HTML-motorn, som gör ligaturer (ﬀ) som förstör sökning och kopiering."""
+    TextWriter används i stället för HTML-motorn, som gör ligaturer (ﬀ) som förstör sökning och kopiering.
+    sidfot (t.ex. "Delegationsbeslut · Kontrollkod D5-A1B2C3") skrivs med "· Sida X av Y" längst ned på varje sida, i liten grå
+    text. Platsen för den dras av från sidans kapacitet, så brödtexten når aldrig fram till den."""
     import pymupdf
     vanlig, fet = pymupdf.Font("helv"), pymupdf.Font("hebo")
     doc = pymupdf.open()
     marg, bredd, hojd = 60, *pymupdf.paper_size("a4")
+    botten = hojd - marg - (10 if sidfot else 0)  # nederkant för brödtexten
     block = []
     for b in re.split(r"\n\s*\n", text.replace("**", "")):
         rad1, _, rest = b.strip().partition("\n")
@@ -2042,29 +2302,128 @@ def pdf_fran_markdown(text):
             block += [rad1, rest.strip()]
         elif b.strip():
             block.append(b.strip())
-    sida, tw, y = None, None, hojd
-    for b in block:
-        font, storlek, fore = vanlig, 11, 6
+    def stil(b):  # (typsnitt, storlek, avstånd före, text)
         if b.startswith("## "):
-            font, storlek, fore, b = fet, 13, 12, b[3:]
-        elif b.startswith("# "):
-            font, storlek, fore, b = fet, 16, 0, b[2:]
-        rest = b
-        while rest:
-            if sida is None or y + fore + storlek * 1.5 > hojd - marg:
-                if tw:
-                    tw.write_text(sida)
-                sida = doc.new_page(width=bredd, height=hojd)
-                tw, y, fore = pymupdf.TextWriter(sida.rect), marg, 0
-            over = tw.fill_textbox(pymupdf.Rect(marg, y + fore, bredd - marg, hojd - marg), rest,
-                                   font=font, fontsize=storlek, lineheight=1.35)
-            y = tw.last_point.y + storlek * 0.6
-            rest = "\n".join(t for t, _ in over)
-            if rest:
-                y = hojd
+            return fet, 13, 12, b[3:]
+        if b.startswith("# "):
+            return fet, 16, 0, b[2:]
+        return vanlig, 11, 6, b
+
+    def fyll(rect, text, font, storlek, skriv=None):
+        """Lägg ut text i rutan: (texten som inte fick plats, y för sista raden). Med skriv skrivs den dit, annars mäts den
+        bara på en skrapsida. fill_textbox bryter rader i en tid som växer snabbt med textens längd (ett stycke på 20 000
+        tecken tog 12 s), så en lång text ges bara så mycket som kan få plats. Det som blir över följer med som rest, och
+        radbrytningen blir densamma som för hela texten, eftersom bara den sista raden hänger ihop med resten."""
+        rest = sep = ""
+        klar = None  # skrapsidan och det som blev över när en avkortad text redan har lagts ut där
+        if len(text) > 1500:
+            prov = text[:3000]
+            tecken_per_rad = (rect.width - 2) / max(font.text_length(prov, fontsize=storlek) / len(prov), 0.1)
+            n = int((rect.height / (storlek * 1.35) + 3) * tecken_per_rad * 1.1) + 50
+            while n < len(text):
+                m = LUCKA.search(text, n)
+                if not m:
+                    break
+                t = pymupdf.TextWriter(pymupdf.Rect(0, 0, bredd, hojd))
+                over = t.fill_textbox(rect, text[:m.start()], font=font, fontsize=storlek, lineheight=1.35)
+                if over:  # rutan är full: resten behövs inte nu
+                    rest, sep, text, klar = text[m.end():], m.group(), text[:m.start()], (t, over)
+                    break
+                n = int(n * 1.5)
+        if klar and not skriv:
+            t, over = klar
+        else:
+            t = skriv or pymupdf.TextWriter(pymupdf.Rect(0, 0, bredd, hojd))
+            over = t.fill_textbox(rect, text, font=font, fontsize=storlek, lineheight=1.35)
+        kvar = "\n".join(x for x, _ in over)
+        return (kvar + sep + rest if over and rest else kvar), t.last_point.y
+
+    minne = {}
+
+    def prova(blk, y, fore):
+        """Mät blocket på en skrapsida: (y efter blocket, ryms hela blocket mellan y och sidans nederkant).
+        Ett block som inte ens ryms överst på en ny sida ryms inte heller längre ned, så det mäts bara en gång."""
+        font, storlek, _, text = blk
+        if y + fore + storlek * 1.5 > botten:
+            return y, False
+        nyckel = (storlek, text, y, fore)
+        if nyckel not in minne:
+            if (y, fore) != (marg, 0) and not prova(blk, marg, 0)[1]:
+                minne[nyckel] = (y, False)
+            else:
+                rest, slut = fyll(pymupdf.Rect(marg, y + fore, bredd - marg, botten), text, font, storlek)
+                minne[nyckel] = (slut + storlek * 0.6, not rest)
+        return minne[nyckel]
+
+    def ryms(sek, y, forsta_fore=None):
+        for i, blk in enumerate(sek):
+            y, ok = prova(blk, y, forsta_fore if i == 0 and forsta_fore is not None else blk[2])
+            if not ok:
+                return False
+        return True
+
+    def borjan_ok(sek, y):
+        """Rubriken får inte ensam hamna sist på sidan: första blocket efter den ska också få plats
+        (eller, om det är längre än en sida, minst en rad)."""
+        rub = sek[0]
+        if len(sek) == 1:
+            return ryms(sek, y)
+        y1, ok = prova(rub, y, rub[2])
+        if not ok:
+            return False
+        forsta = sek[1]
+        if prova(forsta, y1, forsta[2])[1]:
+            return True
+        if prova(forsta, marg, 0)[1]:  # ryms på en ny sida: då flyttas det, och rubriken med
+            return False
+        return y1 + forsta[2] + forsta[1] * 1.5 <= botten
+
+    # Avsnitt: en rubrik med de block som följer fram till nästa rubrik (rubrik utan text hänger ihop med nästa).
+    avsnitt = []
+    for b in block:
+        if b.startswith(("# ", "## ")) and (not avsnitt or any(not x.startswith(("# ", "## ")) for x in avsnitt[-1])):
+            avsnitt.append([])
+        elif not avsnitt:
+            avsnitt.append([])
+        avsnitt[-1].append(b)
+    sida, tw, y = None, None, hojd
+
+    def ny_sida():
+        nonlocal sida, tw, y
+        if tw:
+            tw.write_text(sida)
+        sida = doc.new_page(width=bredd, height=hojd)
+        tw, y = pymupdf.TextWriter(sida.rect), marg
+
+    for sek in avsnitt:
+        sek = [stil(b) for b in sek]
+        if sida is not None and y > marg and not ryms(sek, y):
+            # Avsnittet ryms inte på resten av sidan: hela avsnittet på en ny sida om det ryms där,
+            # annars åtminstone rubriken tillsammans med sitt första block.
+            if ryms(sek, marg, 0) or not borjan_ok(sek, y):
+                ny_sida()
+        for font, storlek, fore, rest in sek:
+            if sida is not None and y > marg and not prova((font, storlek, fore, rest), y, fore)[1] \
+                    and prova((font, storlek, 0, rest), marg, 0)[1]:
+                ny_sida()  # ett block som ryms på en ny sida delas inte
+            fore = 0 if y <= marg else fore
+            while rest:
+                if sida is None or y + fore + storlek * 1.5 > botten:
+                    ny_sida()
+                    fore = 0
+                rest, slut = fyll(pymupdf.Rect(marg, y + fore, bredd - marg, botten), rest, font, storlek, tw)
+                y = slut + storlek * 0.6
+                if rest:
+                    y = hojd
     if tw:
         tw.write_text(sida)
-    return doc.tobytes()
+    if sidfot:
+        grå = (0.4, 0.4, 0.4)
+        for i, sd in enumerate(doc, 1):
+            t = pymupdf.TextWriter(sd.rect, color=grå)
+            t.append((marg, hojd - 36), f"{sidfot} · Sida {i} av {len(doc)}", font=vanlig, fontsize=8)
+            t.write_text(sd)
+    return doc.tobytes(no_new_id=True)  # samma text ger samma bytes (kontrollsumman för utkast i delegation.py)
 
 
 def lagrum_text(lagrum):
@@ -2095,7 +2454,7 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
         lagrum: list av lagrum
         motivering: text
         user: dict med 'id', 'namn', 'roll'
-        onskad_form: PA_STALLET, PAPPER, EPOST
+        onskad_form: PA_STALLET, PAPPER, EPOST, REKOMMENDERAT, HAMTAS (se ONSKAD_FORMER)
 
     Returns:
         (beslut_id, avgift_kr)
@@ -2113,6 +2472,8 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
     beg = conn.execute("SELECT * FROM begaran WHERE id = ?", (begaran_id,)).fetchone()
     if not beg:
         raise ValueError("Begäran finns inte.")
+    from . import leverans
+    leverans.kontrollera_fullmakt(conn, begaran_id)  # ombud: fullmakten ska vara kontrollerad före beslutet
     if not checklista.get("andra_system"):
         if not beg["sokning_intygad_at"]:
             raise ValueError("Kryssa i att du har sökt i andra system (e-post, lärplattform, papper).")
@@ -2168,6 +2529,19 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
         if m["fil_id"] not in fil_ids and m["fil_id"] not in kopia_av:
             raise ValueError(f"maskning {mid} tillhör inte någon av filerna")
         maskning_fil_map.setdefault(kopia_av.get(m["fil_id"], m["fil_id"]), []).append(m)
+
+    # Sekretessbelagda uppgifter får inte skickas med e-post, länk eller vanligt brev (se leverans.kanslig_utlamning).
+    sekretess_utlamnas = leverans._ar_ja((body or {}).get("sekretess_utlamnas"))
+    kanslig = leverans.kanslig_utlamning(conn, begaran_id, typ, fil_ids, maskning_ids, sekretess_utlamnas)
+    if kanslig and onskad_form not in leverans.SAKRA_FORMER and not (body or {}).get("onskad_form_vald"):
+        # Formen kommer från begäran (till exempel e-post, som personen bad om), inte från ett val i beslutet: byt till den
+        # säkra formen utan adress. Registratorn kan välja rekommenderat brev i stället.
+        conn.execute("UPDATE begaran SET onskad_form = 'HAMTAS' WHERE id = ?", (begaran_id,))
+        logg(conn, "ANVANDARE", "UPDATE", "begaran", begaran_id, aktor_id=user_id_str,
+             fore=json.dumps({"onskad_form": onskad_form}), efter=json.dumps({"onskad_form": "HAMTAS"}),
+             orsak="Sekretessbelagda uppgifter får inte skickas med e-post eller länk.")
+        onskad_form = "HAMTAS"
+    leverans.kontrollera_form(onskad_form, kanslig)
 
     # Skapa maskerade versioner
     omfattning_fil_ids = []
@@ -2265,6 +2639,7 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
     besvarshanvisning = besvarshanvisning.replace("{{huvudman}}", huvudman_namn or "[uppgift saknas: huvudman – fyll i under Inställningar]")
     besvarshanvisning = besvarshanvisning.replace("{{postadress}}", huvudman_post or "[uppgift saknas: postadress – fyll i under Inställningar]")
     besvarshanvisning = besvarshanvisning.replace("{{epost}}", huvudman_epost or "[uppgift saknas: epost – fyll i under Inställningar]")
+    besvarshanvisning = besvarshanvisning.replace("{{kammarratt}}", kammarratt(conn))
     
     # Fyll i mallvariabler
     ersattningar = {
@@ -2274,12 +2649,16 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
         "{{begarda_handlingar}}": beg["begaran_text"] or "",
         "{{utlamnas}}": utlamnas,
         "{{maskerat}}": maskerat,
+        # Skolans överväganden skrivs av beslutsfattaren i beslutsformuläret och sparas i beslut.motivering.
+        "{{skolans_overvaganden}}": (motivering or "").strip(),
         "{{skadeprovning}}": motivering or "",
         "{{beslutsfattare}}": user["namn"],
         "{{beslutsdatum}}": now.strftime("%Y-%m-%d"),
         "{{lagrum}}": ", ".join(lagrum_text(l) for l in lagrum) if lagrum else "",
         "{{besvarshanvisning}}": besvarshanvisning,
-        "{{utlamningssatt}}": {"PA_STALLET": "på plats", "PAPPER": "per post", "EPOST": "per e-post"}.get(onskad_form, "på plats"),
+        "{{utlamningssatt}}": {"PA_STALLET": "på plats", "PAPPER": "per post", "EPOST": "per e-post",
+                              "REKOMMENDERAT": "med rekommenderat brev", "HAMTAS": "genom att du hämtar dem personligen"
+                              }.get(onskad_form, "på plats"),
         **(extra or {}),
     }
     
@@ -2344,7 +2723,8 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     """, (
         beg["arende_id"], typ,
-        json_mod.dumps({"fil_ids": omfattning_fil_ids, "maskning_ids": maskning_ids, "sokning": sokning_info}),
+        json_mod.dumps({"fil_ids": omfattning_fil_ids, "maskning_ids": maskning_ids, "sokning": sokning_info,
+                        "sekretess_utlamnas": sekretess_utlamnas}),
         json_mod.dumps(lagrum),
         motivering,
         user_id_str,
@@ -2419,7 +2799,11 @@ def begaran_inga_handlingar(conn, store, begaran_id, user, sokta="", beslut=Fals
 
 
 def expediera(conn, begaran_id, user):
-    """Expediera begäran."""
+    """Expediera begäran. Med ombud ska fullmakten vara kontrollerad, och leveransen för personens form ska vara registrerad
+    (rekommenderat brev eller legitimationskontroll): ValueError annars."""
+    from . import leverans
+    leverans.kontrollera_fullmakt(conn, begaran_id)
+    leverans.kontrollera_leverans(conn, begaran_id)
     now = stockholm_now()
     user_id_str = str(user["id"])
 

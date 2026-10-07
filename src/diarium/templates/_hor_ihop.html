@@ -1,0 +1,34 @@
+{# Korshänvisningar: ärenden som hör ihop med det här, åt båda hållen (overklagande.py). Registratorn lägger till och tar bort vanliga kopplingar. #}
+{% if hor_ihop or user.roll == "ADMIN" %}
+<section class="kort" id="hor-ihop">
+<h3>Hör ihop med</h3>
+{% if hor_ihop %}
+<ul class="lista">
+{% for l in hor_ihop %}
+    <li><a href="/arenden/{{ l.arende_id }}">{{ l.text }}</a> <small>{{ l.rubrik }}</small>
+    {% if l.kan_ta_bort and user.roll == "ADMIN" %}
+        <form hx-post="/api/arenden/{{ arende.id }}/lank/{{ l.id }}/ta-bort" hx-disabled-elt="button" class="inline"
+              hx-confirm="Ta bort kopplingen till ärende {{ l.arende_nr }}? Ärendena finns kvar.">
+            <button type="submit" class="sekundar liten">Ta bort kopplingen</button>
+        </form>
+    {% endif %}</li>
+{% endfor %}
+</ul>
+{% else %}
+<p>Inget annat ärende hör ihop med det här.</p>
+{% endif %}
+{% if user.roll == "ADMIN" %}
+<details class="sokande">
+<summary>Koppla till ett annat ärende</summary>
+<form hx-post="/api/arenden/{{ arende.id }}/lank" hx-disabled-elt="button" data-kraver-inmatning>
+    <div class="form-row">
+        <label for="lank-nr">Numret på det andra ärendet</label>
+        <input type="text" id="lank-nr" name="arende_nr" placeholder="Till exempel 2027-0012" maxlength="20" required>
+        <small>Ärendena visar då varandra. Kopplingen ändrar inget annat.</small>
+    </div>
+    <button type="submit">Koppla</button>
+</form>
+</details>
+{% endif %}
+</section>
+{% endif %}

@@ -42,7 +42,7 @@ FALT_NAMN = {"beskrivning": "Beskrivning", "avsandare": "Avsändare", "mottagare
              "process_kod": "Process", "allman_status": "Allmän handling", "riktning": "Riktning",
              "sekretess_lagrum": "Sekretess", "sekretess_falt": "Dolt i diariet", "datum": "Datum",
              "kanal": "Kom in via", "taggar": "Taggar"}
-KODER.update({"RINGA_BETYDELSE": "Allmän, av ringa betydelse", "FORE_2027": "Från före 2027 (inte allmän)", "EXPEDIERAD": "Expedierad", "MEJL": "E-post",
+KODER.update({"RINGA_BETYDELSE": "Allmän, av ringa betydelse", "FORE_2027": "Från före 2027 (inte allmän)", "EXPEDIERAD": "Expedierad", "AVVISNING": "Avvisning av överklagande", "MEJL": "E-post",
               "TELEFON": "Telefon", "BESOK": "Besök", "BREV": "Brev", "SKANNER": "Skanner",
               "UPPLADDNING": "Uppladdning", "INTAKE": "Okänt sätt", "AUTO": "Via AI-stödet", "UPLOAD": "Uppladdning", "AVSLUTAD": "Avslutad", "ARENDE": "Ärende",
               "EGEN": "Skolan skrev den själv", "DIGITAL": "Lärplattform eller chatt", "USB": "USB-minne",
@@ -79,6 +79,11 @@ UPPGIFTER = [
 VISAS_I_WEBBLASAREN = {"application/pdf", "image/png", "image/jpeg", "image/gif", "image/webp"}
 
 
+def mal_text(dagar):
+    """Skolans tidsmål i klarspråk: 0 är samma arbetsdag."""
+    return "samma arbetsdag" if dagar == 0 else f"{dagar} arbetsdag" + ("" if dagar == 1 else "ar")
+
+
 def avgift_text(s):
     """Avgiften för kopior i klarspråk, från inställningarna."""
     kr, fri = s.get("avgift_kopia_kr_per_sida"), s.get("avgift_fri_sidor")
@@ -95,10 +100,15 @@ def fyll_uppgifter(html):
     conn = _get_db()
     try:
         s = {r["nyckel"]: r["varde"] for r in conn.execute("SELECT nyckel, varde FROM installning")}
+        from .service import mal_dagar, kammarratt
+        mal = mal_dagar(conn)
+        domstol = kammarratt(conn)
     finally:
         conn.close()
     varden = {plats: s.get(nyckel) for nyckel, plats, _ in UPPGIFTER}
+    varden["kammarratt"] = domstol
     varden["avgift_text"] = avgift_text(s)
+    varden["mal_utan"], varden["mal_med"] = mal_text(mal["utan"]), mal_text(mal["med"])
     etikett = {plats: e for _, plats, e in UPPGIFTER}
     etikett["avgift_text"] = "avgift för kopior"
 
@@ -353,13 +363,8 @@ def begaran_rad(b, now):
     if b["kod"] == "EXPEDIERAD":
         return b
     try:
-        tidsmal = datetime.fromisoformat(b["tidsmal_at"])
-        mottagen = datetime.fromisoformat(b["mottagen_at"])
-        if tidsmal.tzinfo is None:
-            tidsmal = tidsmal.replace(tzinfo=ZoneInfo("Europe/Stockholm"))
-            mottagen = mottagen.replace(tzinfo=ZoneInfo("Europe/Stockholm"))
-        total = (tidsmal - mottagen).total_seconds()
-        share = (now - mottagen).total_seconds() / total if total > 0 else 1.0
+        from .service import tidsandel  # räknar i arbetsdagar: helger och helgdagar räknas inte
+        share = tidsandel(datetime.fromisoformat(b["mottagen_at"]), datetime.fromisoformat(b["tidsmal_at"]), now)
         if share >= 1.0:
             b["tidsmal_klass"], b["tidsmal_text"] = "tidsmal-rod", "Försenad"
         elif share >= 0.5:
@@ -564,6 +569,8 @@ def render_markdown(text, attr_list=False, bara_interna_lankar=False):
         ext += [_BaraInternaExt(), "nl2br"]
     return markdown.markdown(escaped, extensions=ext)
 jinja_env.filters["datum"] = datum_filter
+# Bara datumet, utan klockslag: tidsmålet är slutet av en arbetsdag.
+jinja_env.filters["dag"] = lambda v: (datum_filter(v) or "").split(" ")[0]
 jinja_env.filters["markdown"] = render_markdown
 def lagrum_lank_filter(s):
     """Jinja filter: lagrum -> wiki länk eller tom sträng."""
@@ -701,11 +708,14 @@ def register_ui_routes(app):
 
             from .guide import att_gora
             from .service import notiser_sedan_sist
+            # Varje begäran är också ett ärende (eget ärendenummer). Idag räknar dem var för sig, så att orden stämmer med Sök.
             oppna_arenden = conn.execute("SELECT COUNT(*) FROM arende WHERE status = 'OPPEN' AND typ = 'ARENDE'").fetchone()[0]
+            oppna_begaran = conn.execute("SELECT COUNT(*) FROM arende WHERE status = 'OPPEN' AND typ LIKE 'BEGARAN%'").fetchone()[0]
             html = render_template("idag.html", {
                 "active": "idag",
                 "user": user,
                 "oppna_arenden": oppna_arenden,
+                "oppna_begaran": oppna_begaran,
                 "ogranskade": [dict(r) for r in ogranskade],
                 "rattelser": [dict(r) for r in rattelser],
                 "taggforslag": [dict(r) for r in taggforslag],
@@ -721,7 +731,7 @@ def register_ui_routes(app):
         qp = request.query_params
         p = {k: qp.get(k, "") for k in ("q", "fran", "till", "riktning", "granskning", "allman", "process",
                                          "sekretess", "kanal", "arende", "sort", "ordning")}
-        p["tagg"] = [t for t in qp.getlist("tagg") if t.isdigit()]
+        p["tagg"] = [t for t in qp.getlist("tagg") if t.isdecimal()]
         return p
 
     @app.get("/sok")
@@ -758,6 +768,9 @@ def register_ui_routes(app):
             a_ordning = qp.get("ordning", "fallande") if visa == "arenden" else "fallande"
             a_process = p["process"] if visa == "arenden" else ""
             arenden_antal = arende_antal(conn, p["q"], a_status if visa == "arenden" else "", a_process, a_typ if visa == "arenden" else "")
+            # Begäran är också ärenden. Knapparna Alla, Ärenden och Begäran visar hur många av varje det finns med de andra valen.
+            typ_antal = ({t: arende_antal(conn, p["q"], a_status, a_process, t) for t in ("", "arende", "begaran")}
+                         if visa == "arenden" and not bara_rader else {})
             arenden_lista = (arende_lista(conn, p["q"], a_status, a_process, a_typ, a_sort, a_ordning,
                                           per_sida=visade or PER_SIDA, sida=1 if visade else sida) if visa == "arenden" else [])
             grupper = tagg_grupper(conn) if not bara_rader else []
@@ -823,6 +836,7 @@ def register_ui_routes(app):
             "kanaler": ["INTAKE", "MEJL", "BREV", "SKANNER", "UPLOAD", "TELEFON", "BESOK", "EGEN", "DIGITAL", "USB"],
             "sida_nu": sida_nu, "sidor": sidor, "visar": visar, "fler_url": fler_url,
             "visa": visa, "arenden_lista": arenden_lista, "arenden_antal": arenden_antal, "a_status": a_status, "a_typ": a_typ,
+            "typ_antal": typ_antal, "typlank": lambda t: arende_url(typ=t),
             "a_sort": a_sort, "a_ordning": a_ordning, "processnamn": {k: v["namn"] for k, v in IHP.items()},
             "flik_handlingar": "/sok" + ("?" + urlencode({"q": p["q"]}) if p["q"] else ""),
             "flik_arenden": "/sok?" + urlencode({"visa": "arenden", **({"q": p["q"]} if p["q"] else {})}),
@@ -982,6 +996,7 @@ def register_ui_routes(app):
             aktiv = _aktiv_fran_referer(request)
             from .katalog import IHP
             from . import skapa as _skapa
+            from . import overklagande as _overk  # överklagande och korshänvisningar (overklagande.py)
             html = render_template("arende.html", {
                 "active": aktiv,
                 "user": user,
@@ -991,6 +1006,8 @@ def register_ui_routes(app):
                 "begaran": begaran,
                 "beslut": beslut,
                 "falt_namn": FALT_NAMN,
+                "overk": _overk.arende_vy(conn, user, id), "hor_ihop": _overk.lankar_for(conn, id),
+                "demo_kod": demo_kod(conn, user),
                 "processer": [{"kod": k, "namn": v["namn"]} for k, v in IHP.items()],
                 "visa_uppgifter": request.query_params.get("klart") in ("ny-arende", "i-arendet"),
                 "kan_lagga_till": kan_lagga_till, "lt_q": lt_q, "lt_utan": lt_utan, "lt_traffar": lt_traffar,
@@ -1012,7 +1029,7 @@ def register_ui_routes(app):
             raise HTTPException(403, "Bara registratorn och beslutsfattaren registrerar nya handlingar och ärenden.")
 
         def idlista(namn):
-            return [int(x) for x in request.query_params.get(namn, "").split(",") if x.strip().isdigit()][:skapa.MAX_FILER]
+            return [int(x) for x in request.query_params.get(namn, "").split(",") if x.strip().isdecimal()][:skapa.MAX_FILER]
         conn = get_db()
         try:
             nya = skapa.batch(conn, idlista("nya"))
@@ -1050,7 +1067,7 @@ def register_ui_routes(app):
         user = require_user(request)
         if user["roll"] not in ("ADMIN", "BESLUTSFATTARE"):
             raise HTTPException(403, "Bara registratorn och beslutsfattaren registrerar nya handlingar och ärenden.")
-        ids = [int(x) for x in request.query_params.get("nya", "").split(",") if x.strip().isdigit()][:skapa.MAX_FILER]
+        ids = [int(x) for x in request.query_params.get("nya", "").split(",") if x.strip().isdecimal()][:skapa.MAX_FILER]
         conn = get_db()
         try:
             from .guide import ai_lage
@@ -1237,7 +1254,14 @@ def register_ui_routes(app):
                                      else "svar_handling_finns_ej", b.get("arende_nr"), b) if not valda else ""
             demo_kod_ = demo_kod(conn, user)
             from . import utlamning, epost
-            svar_skicka, skicka_sjalv, lankar_, far_skicka = None, None, [], False
+            svar_skicka, skicka_sjalv, lankar_, far_skicka, ny_lank_hinder = None, None, [], False, None
+            from . import leverans as leverans_mod
+            ombud = leverans_mod.ombud_info(conn, id)
+            lev = leverans_mod.vy(conn, id) if beslut else None
+            if lev and lev["steg"] == "LEGITIMATION" and b["kod"] == "BESLUTAD":
+                lev["kvitto"] = svarsmall(conn, "kvittens_hamtat", b.get("arende_nr"), b, {
+                    "{{handlingar}}": ", ".join(v.get("beskrivning") or f"handling {v['id']}" for v in valda) or "–",
+                    "{{datum}}": lev["idag"], "{{kontrollerad_av}}": user["namn"]})
             if beslut:
                 senaste = utlamning.senaste_beslut(conn, id)
                 far_skicka = user["roll"] == "ADMIN" or senaste["beslutsfattare"] == str(user["id"])
@@ -1247,9 +1271,10 @@ def register_ui_routes(app):
                     svar_skicka["till"] = utlamning._epost_adress(b.get("sokande_kontakt") or "")
                     svar_skicka["epost"] = bool(b.get("onskad_form") == "EPOST" and svar_skicka["till"]
                                                 and epost.installd())
-                elif b["kod"] == "EXPEDIERAD" and far_skicka:
+                if far_skicka and (b["kod"] == "EXPEDIERAD" or (b["kod"] == "BESLUTAD" and lev["steg"] and lev["svar_sparat"])):
                     bas = utlamning.bas_url(str(request.base_url))
                     lankar_ = utlamning.lankar(conn, id)
+                    ny_lank_hinder = utlamning.lank_hinder(conn, id, senaste)
                     for x in lankar_:
                         x["url"] = utlamning.lank_url(bas, x["token"]) if x["status"] == "GILTIG" else None
                         x.pop("token", None)
@@ -1260,6 +1285,8 @@ def register_ui_routes(app):
                                 utlamning.DOLD_LANK, utlamning.lank_url(bas, skicka_sjalv["token"]))
                         skicka_sjalv.pop("token", None)
                         skicka_sjalv["amne"] = f"Svar på din begäran ({b.get('arende_nr')})"
+            from . import overklagande as _overk  # överklagande och korshänvisningar (overklagande.py)
+            overk_b = _overk.begaran_vy(conn, user, id)
         finally:
             conn.close()
         for lista in (valda, bakgrund, traffar):
@@ -1276,7 +1303,8 @@ def register_ui_routes(app):
             "valda_id": valda_id, "provning": {"OFFENTLIG": "Offentlig", "DELVIS": "Pröva sekretess", "SEKRETESS": "Sekretess"},
             "beslutsfattare": beslutsfattare, "kan_besluta_jag": kan_besluta_jag, "ai_aktiv": ai_aktiv,
             "svar_finns_ej": svar_finns_ej, "demo_kod": demo_kod_, "svar_skicka": svar_skicka,
-            "skicka_sjalv": skicka_sjalv, "lankar": lankar_, "far_skicka": far_skicka,
+            "skicka_sjalv": skicka_sjalv, "lankar": lankar_, "ny_lank_hinder": ny_lank_hinder, "far_skicka": far_skicka, "ombud": ombud, "lev": lev,
+            "overk": overk_b,
             "sok_filter_aktiva": sok_filter_aktiva, "sok_tagg_grupper": sok_tagg_grupper,
             "sok_valda_taggar": {int(t) for t in sok["tagg"]}, "koder": KODER, "lagrum": LAGRUM_KAT,
             "processer": [{"kod": k, "namn": v["namn"]} for k, v in IHP_KAT.items()],
@@ -1301,16 +1329,24 @@ def register_ui_routes(app):
                 b.update(dict(extra))
                 b["sokord"] = json.loads(b["sokord"] or "[]")
                 b["kalla"] = las_kalla(conn, b["kalla_handling_id"], user)
+                from .service import begaran_anonym_sekretess
+                b["anonym_prov"] = begaran_anonym_sekretess(conn, b["id"])
+                if b["anonym_prov"]:
+                    b["fraga_mall"] = svarsmall(conn, "fraga_frivillig_for_provning", b.get("arende_nr"), b,
+                                                {"{{skal_till_fragan}}": "[skriv varför du frågar]"})
             senaste = senaste_beslut(conn)
             from .delegation import personer_med_ratt
             med_ratt = personer_med_ratt(conn)
             fyra_ogon = (conn.execute("SELECT varde FROM installning WHERE nyckel = 'fyra_ogon'").fetchone() or ["0"])[0] == "1"
             demo_kod_ = demo_kod(conn, user)
+            from . import overklagande as _overk  # överklagande och korshänvisningar (overklagande.py)
+            overk_beslut = _overk.beslut_rader(conn, [s["id"] for s in senaste])
         finally:
             conn.close()
         html = render_template("beslut.html", {"active": "beslut", "user": user, "begaraner": data, "koder": KODER,
                                                "senaste": senaste, "lagrum_lista": sorted(LAGRUM),
-                                               "med_ratt": med_ratt, "fyra_ogon": fyra_ogon, "demo_kod": demo_kod_})
+                                               "med_ratt": med_ratt, "fyra_ogon": fyra_ogon, "demo_kod": demo_kod_,
+                                               "overk_beslut": overk_beslut})
         return Response(html, media_type="text/html")
 
     @app.get("/logg/verifiera")
@@ -1440,7 +1476,7 @@ def register_ui_routes(app):
             raise HTTPException(404)
         form = await request.form()
         anv_id = str(form.get("anvandare_id", "")).strip()
-        if not anv_id.isdigit():
+        if not anv_id.isdecimal():
             raise HTTPException(400)
         conn = get_db()
         try:
@@ -1704,7 +1740,7 @@ def register_ui_routes(app):
                 "handling": handling,
                 # Kom man från listan på Skapa, leder godkänn och tillbaka-länken dit igen.
                 "skapa_lista": (lambda s: s if re.fullmatch(r"\d+(,\d+)*", s) else "")(request.query_params.get("skapa", "")),
-                "arende_tillbaka": (lambda s: int(s) if s.isdigit() else None)(request.query_params.get("arende", "")),
+                "arende_tillbaka": (lambda s: int(s) if s.isdecimal() else None)(request.query_params.get("arende", "")),
                 # "Klart" visas bara i stunden (när sidan väntade på förslagen). Sedan säger märket samma sak.
                 "ai_lage": (lambda l: l if l and l["kod"] != "klar" else None)(ai_lage(conn, handling)),
                 "makulera_skal": MAKULERA_SKAL,
@@ -2112,6 +2148,13 @@ def register_ui_routes(app):
             if utkast:
                 utkast["kod"] = delegation.kontrollkod(utkast)
             med_ratt = delegation.personer_med_ratt(conn)
+            aterk = delegation.aterkallelse_utkast(conn)
+            avbrutna = delegation.avbrutna_utkast(conn)
+            if aterk:
+                aterk["kod"] = delegation.kontrollkod(aterk)
+                aterk["ids"] = [p["id"] for p in aterk["personer"]]
+            from .service import mal_dagar, STANDARD_KAMMARRATT
+            mal = mal_dagar(conn)
             from . import backup as backup_modul
             backup = backup_modul.oversikt(conn)  # samma läge och varningar som på sidan Säkerhetskopia
             from . import ihp as ihp_modul
@@ -2154,9 +2197,11 @@ def register_ui_routes(app):
             "avgift_kopia_kr_per_sida": settings.get("avgift_kopia_kr_per_sida", ""),
             "avgift_fri_sidor": settings.get("avgift_fri_sidor", ""),
             "swish_nummer": settings.get("swish_nummer", ""),
+            "mal_utan": mal["utan"], "mal_med": mal["med"],
+            "kammarratt": settings.get("kammarratt", ""), "standard_kammarratt": STANDARD_KAMMARRATT,
             "huvudman_storlek": settings.get("huvudman_storlek", ""),
             "fyra_ogon": settings.get("fyra_ogon") == "1",
-            "anvandare": anvandare, "deleg": deleg, "utkast": utkast, "med_ratt": med_ratt,
+            "anvandare": anvandare, "deleg": deleg, "utkast": utkast, "med_ratt": med_ratt, "aterk": aterk, "avbrutna": avbrutna,
             "traffsakerhet": traffsakerhet, "falt_namn": FALT_NAMN,
         })
         return Response(html, media_type="text/html")

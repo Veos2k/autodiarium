@@ -203,9 +203,11 @@ CREATE TABLE IF NOT EXISTS notis (
     lest INTEGER DEFAULT 0
 );
 
--- Delegationsbeslut: vem som får besluta om maskning och avslag (UTKAST, GALLER, UPPHORD, BORTTAGET)
+-- Delegationsbeslut: vem som får besluta om maskning och avslag (UTKAST, GALLER, UPPHORD, BORTTAGET).
+-- typ ATERKALLELSE är ett beslut om att ta bort rätten för vissa personer (UTKAST, REGISTRERAD, BORTTAGET)
 CREATE TABLE IF NOT EXISTS delegation (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
+    typ TEXT NOT NULL DEFAULT 'DELEGATION',
     status TEXT NOT NULL DEFAULT 'UTKAST',
     personer TEXT NOT NULL,
     galler_fran TEXT,
@@ -214,8 +216,65 @@ CREATE TABLE IF NOT EXISTS delegation (
     utkast_sha TEXT,
     handling_id INTEGER REFERENCES handling(id),
     registrerad_av TEXT,
-    registrerad_at TEXT
+    registrerad_at TEXT,
+    borttagen_at TEXT,
+    ersatt_i_arende TEXT  -- ärendenumret för beslutet som gjorde ett utkast inaktuellt (utkastet togs bort av diariet)
 );
+
+-- Korshänvisning mellan ärenden (overklagande.py). typ OVERKLAGANDE_AV: från_id är överklagandets ärende och till_id
+-- ärendet med beslutet. typ RELATERAT: gäller åt båda hållen.
+CREATE TABLE IF NOT EXISTS arende_lank (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    from_id INTEGER NOT NULL REFERENCES arende(id),
+    till_id INTEGER NOT NULL REFERENCES arende(id),
+    typ TEXT NOT NULL,
+    skapad_at TEXT NOT NULL,
+    skapad_av TEXT,
+    UNIQUE(from_id, till_id, typ)
+);
+CREATE INDEX IF NOT EXISTS idx_arende_lank_till ON arende_lank(till_id);
+
+-- Överklagande av ett beslut om avslag eller maskning (overklagande.py). status: OVERKLAGAD (rättidsprövas, yttrande
+-- och paket), OVERLAMNAD (till kammarrätten), AVVISAD, FORFALLEN (skolan ändrade beslutet och lämnade ut allt) eller
+-- AVGJORD (kammarrätten har dömt). Datum är ÅÅÅÅ-MM-DD. hanvisning_fel och kr_inkom är de två undantagen i 45 § andra
+-- stycket FL: då avvisas inte ett överklagande som kom in för sent. omprovning_pagar: skolan prövar beslutet på nytt.
+CREATE TABLE IF NOT EXISTS overklagande (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    begaran_id INTEGER NOT NULL REFERENCES begaran(id),
+    beslut_id INTEGER NOT NULL REFERENCES beslut(id),
+    arende_id INTEGER NOT NULL REFERENCES arende(id),
+    handling_id INTEGER REFERENCES handling(id),
+    inkom_at TEXT NOT NULL,
+    fick_del_at TEXT NOT NULL,
+    hanvisning_fel INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'OVERKLAGAD',
+    yttrande_beslutet TEXT,
+    yttrande_asikt TEXT,
+    yttrande_skal TEXT,
+    yttrande_handling_id INTEGER REFERENCES handling(id),
+    paket_handling_id INTEGER REFERENCES handling(id),
+    kammarratt TEXT,
+    overlamnad_at TEXT,
+    avvisning_handling_id INTEGER REFERENCES handling(id),
+    avvisad_at TEXT,
+    dom_handling_id INTEGER REFERENCES handling(id),
+    dom_utfall TEXT,
+    dom_at TEXT,
+    dom_atgardad_at TEXT,
+    skapad_at TEXT NOT NULL,
+    skapad_av TEXT,
+    kr_inkom INTEGER NOT NULL DEFAULT 0,
+    kr_inkom_at TEXT,
+    omprovning_pagar INTEGER NOT NULL DEFAULT 0,
+    omprovning_beslut_id INTEGER,
+    omprovning_at TEXT,
+    forfallen_at TEXT,
+    forfallen_handling_id INTEGER,
+    kr_ska_underrattas INTEGER NOT NULL DEFAULT 0,
+    kr_underrattad_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_overklagande_begaran ON overklagande(begaran_id);
+CREATE INDEX IF NOT EXISTS idx_overklagande_arende ON overklagande(arende_id);
 
 -- Rättelse tabell
 CREATE TABLE IF NOT EXISTS rattelse (
@@ -377,9 +436,25 @@ def _nya_kolumner(conn):
                     "tilldelad_id INTEGER REFERENCES anvandare(id)",
                     "svar_handling_id INTEGER", "svar_epost_at TEXT",
                     "sokning_intygad_av INTEGER REFERENCES anvandare(id)",
-                    "sokning_intygad_at TEXT", "sokning_platser TEXT"):
+                    "sokning_intygad_at TEXT", "sokning_platser TEXT",
+                    # ombud och fullmakt (2026-10-06): ombudet är frivilligt, inget personnummer sparas
+                    "ombud_namn TEXT", "ombud_foretrader TEXT", "fullmakt_handling_id INTEGER",
+                    "fullmakt_kontrollerad_av INTEGER", "fullmakt_kontrollerad_at TEXT",
+                    # säker leverans: adress, rekommenderat brev, mottagningsbevis och legitimation (2026-10-06)
+                    "adress_kontrollerad_at TEXT", "leverans_skickad_at TEXT", "mottagningsbevis_at TEXT",
+                    "mottagningsbevis_handling_id INTEGER", "legitimation_kontrollerad_av INTEGER",
+                    "legitimation_kontrollerad_at TEXT", "postadress TEXT"):
             if col.split()[0] not in beg_cols:
                 conn.execute(f"ALTER TABLE begaran ADD COLUMN {col}")
+    # överklagande: andra undantaget i 45 § FL och omprövning (2026-10-06)
+    ov_cols = [r[1] for r in conn.execute("PRAGMA table_info(overklagande)")]
+    if ov_cols:
+        for col in ("kr_inkom INTEGER NOT NULL DEFAULT 0", "kr_inkom_at TEXT", "omprovning_pagar INTEGER NOT NULL DEFAULT 0",
+                    "omprovning_beslut_id INTEGER", "omprovning_at TEXT", "forfallen_at TEXT",
+                    "forfallen_handling_id INTEGER", "kr_ska_underrattas INTEGER NOT NULL DEFAULT 0",
+                    "kr_underrattad_at TEXT"):
+            if col.split()[0] not in ov_cols:
+                conn.execute(f"ALTER TABLE overklagande ADD COLUMN {col}")
     # nya kolumner för användare
     anv_cols = [r[1] for r in conn.execute("PRAGMA table_info(anvandare)")]
     if anv_cols and "far_besluta" not in anv_cols:
@@ -416,6 +491,14 @@ def _nya_kolumner(conn):
         for col in ("kalla TEXT NOT NULL DEFAULT 'AI'", "skal TEXT", "tillagd_av TEXT", "tillagd_at TEXT"):
             if col.split()[0] not in bh_cols:
                 conn.execute(f"ALTER TABLE begaran_handling ADD COLUMN {col}")
+    # beslut om återkallelse av delegation (2026-10-05)
+    d_cols = [r[1] for r in conn.execute("PRAGMA table_info(delegation)")]
+    if d_cols and "typ" not in d_cols:
+        conn.execute("ALTER TABLE delegation ADD COLUMN typ TEXT NOT NULL DEFAULT 'DELEGATION'")
+    # utkast som tas bort av diariet när ett nytt beslut registreras (2026-10-05)
+    if d_cols and "ersatt_i_arende" not in d_cols:
+        conn.execute("ALTER TABLE delegation ADD COLUMN borttagen_at TEXT")
+        conn.execute("ALTER TABLE delegation ADD COLUMN ersatt_i_arende TEXT")
 
 
 def _roll_sysadmin(conn):

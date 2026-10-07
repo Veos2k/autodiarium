@@ -178,7 +178,7 @@ def tolka_formular(form, gammal):
         kod = p["kod"]
         tid = str(form.get(f"p_{kod}_bevarandetid", "")).strip()
         if f"p_{kod}_bevarandetid" in form:
-            if tid and not (tid.isdigit() and 0 <= int(tid) <= 200):
+            if tid and not (tid.isdecimal() and 0 <= int(tid) <= 200):
                 raise ValueError(f"Bevarandetiden för {kod} ska vara ett antal år, eller tom för att bevara för alltid.")
             p["bevarandetid_ar"] = int(tid) if tid else None
         for falt in ("hantering", "gallringsbeslut_ref", "sekretess", "handlingstyper", "anmarkning"):

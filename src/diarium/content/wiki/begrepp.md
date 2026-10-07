@@ -54,6 +54,39 @@ Ett beslut att lämna ut en handling men maska vissa uppgifter. Sökanden kan ö
 ## Besvärshänvisning {#besvarshanvisning}
 Information till sökanden om hur hen överklagar ett beslut: skriftligt, till oss, inom tre veckor från att hen fick del av beslutet (44 § förvaltningslagen).
 
+## Ärende {#arende}
+En sak som skolan handlägger, med ett eget ärendenummer (till exempel 2027-0004). Handlingarna som hör till saken samlas i ärendet. I Diarium är varje begäran också ett ärende. Därför visar Sök, fliken Ärenden, både vanliga ärenden och begäran. Knapparna Alla, Ärenden och Begäran visar vad listan innehåller. Idag räknar dem var för sig.
+
+## Utlämnandeärende {#utlamnandearende}
+Ett ärende där någon har begärt att få ta del av en allmän handling och där vi prövar om den kan lämnas ut. I Diarium heter det **begäran**. Det har ett eget ärendenummer som andra ärenden.
+
+## Tjänstemannaprövning {#tjanstemannaprovning}
+Att en tjänsteman först svarar på en begäran, och säger nej eller lämnar ut med förbehåll. Sökanden kan sedan begära att huvudmannen prövar saken och fattar ett skriftligt beslut som går att överklaga (6 kap. 3 § OSL). Hos oss finns inget sådant mellansteg. En beslutsfattare med delegation beslutar direkt, och beslutet går att överklaga. Se [Utlämnande och överklagande](/wiki/osl-6). [kontrollera med jurist]
+
+## Ombud och fullmakt {#ombud}
+Ett ombud begär handlingar för någon annans räkning. Fullmakten är den skriftliga behörigheten. Vi kontrollerar alltid att fullmakten gäller. Vi får fråga efter kontaktuppgifter om vi ska skicka handlingarna (29 kap. 16 c § skollagen).
+
+## Mottagningsbevis {#mottagningsbevis}
+Ett bevis från posten att en rekommenderad försändelse har lämnats till mottagaren. Vi skickar sekretessbelagda eller känsliga uppgifter som rekommenderat brev med mottagningsbevis, eller lämnar ut dem personligen mot legitimation. Skilj det från vår bekräftelse till sökanden att vi har tagit emot begäran.
+
+## Yttrande {#yttrande}
+Skolans skriftliga förklaring till kammarrätten när ett beslut har överklagats. Det skickas tillsammans med överklagandet, beslutet och kopior av de maskerade och prövade handlingarna. [kontrollera med jurist: vad yttrandet ska innehålla]
+
+## Rättidsprövning {#rattidsprovning}
+Vår kontroll av att ett överklagande har kommit in i tid, det vill säga inom tre veckor från den dag sökanden fick del av beslutet (44 och 45 §§ förvaltningslagen). Sista dagen räknas enligt [Tidsfrist](#tidsfrist). Se [Utlämnande och överklagande](/wiki/osl-6).
+
+## Avvisning {#avvisning}
+Att vi inte går vidare med ett överklagande för att det kom in för sent (45 § förvaltningslagen). Vi avvisar inte om förseningen beror på att vår besvärshänvisning var fel eller saknades, eller om överklagandet kom in till kammarrätten inom tre veckor (45 § andra stycket). Själva avvisningen kan överklagas till kammarrätten, och domstolen prövar då bara om överklagandet kom in i tid.
+
+## Omprövning {#omprovning}
+Att skolan själv prövar ett överklagat beslut på nytt och ändrar det. Skolan får alltid ändra till sökandens fördel (lämna ut mer), aldrig till hens nackdel. Lämnas allt ut förfaller överklagandet. Lämnas en del ut går det vidare med det nya beslutet. Omprövningen får inte fördröja överlämnandet till kammarrätten (46 § förvaltningslagen). Se [Utlämnande och överklagande](/wiki/osl-6).
+
+## Tidsfrist {#tidsfrist}
+En frist som räknas i veckor eller dagar och tar slut på en lördag, söndag, allmän helgdag, midsommarafton, julafton eller nyårsafton flyttas till nästa vardag som inte är en sådan dag (lagen (1930:173) om beräkning av lagstadgad tid, 2 §). Aftnarna är inga allmänna helgdagar enligt lagen (1989:253) om allmänna helgdagar, men lagen om tidsberäkning behandlar dem på samma sätt. Diariet räknar så för överklagandetiden: tre veckor enligt 44 § förvaltningslagen.
+
+## Korshänvisning {#korshanvisning}
+En hänvisning mellan två ärenden som hör ihop. Ett överklagande registreras som ett nytt ärende med korshänvisning till begäran det gäller, och tvärtom.
+
 ## Delegation {#delegation}
 Ett beslut av styrelsen om vem som får fatta vissa beslut för huvudmannens räkning. I systemet får bara en beslutsfattare med delegation besluta om maskning och avslag. Delegationen står i beslutet.
 

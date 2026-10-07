@@ -119,22 +119,18 @@ img.sida { display: block; width: 100%; height: auto; }
 /* Inloggning */
 .inlogg { max-width: 26rem; margin: 12vh auto; background: var(--surface); border: 1px solid var(--border);
           border-radius: var(--radie); box-shadow: var(--skugga); padding: 2rem; }
-/* Inloggningskod: visa/dölj */
-.inlogg-kod-rad { display: flex; align-items: center; }
-.inlogg-kod-rad input { border-top-right-radius: 0; border-bottom-right-radius: 0; }
-.inlogg-visa-knapp {
-    padding: 0.5rem;
-    background: var(--granna);
-    border: 1px solid var(--granna);
-    border-left: none;
-    border-top-right-radius: 4px;
-    border-bottom-right-radius: 4px;
-    cursor: pointer;
-    color: var(--text);
-    display: flex;
-    align-items: center;
-}
-
+/* Inloggningskod: visa/dölj (ögat sitter inuti fältet, längst till höger; skript i /static/visa-kod.js) */
+.kod-falt { position: relative; max-width: 32rem; }
+.kod-falt input { padding-right: 2.9rem; }
+.inlogg .kod-visa { position: absolute; top: 50%; right: .25rem; transform: translateY(-50%);
+    width: 2.25rem; height: 2.25rem; min-width: 24px; min-height: 24px; padding: 0; margin: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: transparent; border: 0; border-radius: calc(var(--radie-kontroll, 8px) - 2px); box-shadow: none; filter: none;
+    color: var(--muted); cursor: pointer; transition: color .12s ease; }
+.inlogg .kod-visa:hover, .inlogg .kod-visa:active { color: var(--text); background: transparent; filter: none; transform: translateY(-50%); }
+.inlogg .kod-visa:focus-visible { outline: 3px solid var(--focus); outline-offset: 0; }
+.kod-visa svg { width: 1.25rem; height: 1.25rem; display: block; pointer-events: none; }
+.kod-visa [hidden] { display: none; }
 
 /* Temaväljaren */
 .temagrid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
@@ -323,6 +319,27 @@ table.traffar td.statuscell small { display: block; margin-top: .2rem; line-heig
 tr.inaktiv td { color: var(--muted); }
 details.ny-kod > summary { cursor: pointer; color: var(--primary); font-size: .9rem; }
 details.ny-kod form { display: grid; gap: .35rem; margin-top: .4rem; min-width: 14rem; }
+/* Användare: åtgärdskolumnen bryts inte (Stäng av på en rad), och formuläret i Byt roll och Ny kod får sin fulla bredd. */
+/* När en panel är öppen får märket bryta rad, så att formuläret får plats utan att tabellen blir bredare än sidan. */
+#anvandare:has(details[open]) .badge { white-space: normal; border-radius: .9rem; }
+@media (min-width: 1050px) { #anvandare th, #anvandare td { padding-left: .7rem; padding-right: .7rem; } }
+@media (min-width: 1050px) and (max-width: 1279px) { #anvandare .badge { white-space: normal; border-radius: .9rem; } }
+/* Sex kolumner ryms inte under cirka 1050 px (och Åtgärd skulle gömmas vid sidan): då blir varje rad ett kort, som på mobil. */
+@media (min-width: 641px) and (max-width: 1049px) {
+  #anvandare-sektion .tabellram { overflow: visible; }
+  table#anvandare { display: block; overflow: visible; }
+  table#anvandare thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  table#anvandare tbody, table#anvandare tr, table#anvandare td { display: block; }
+  table#anvandare tr { padding: .6rem .8rem; border-bottom: 1px solid var(--border); }
+  table#anvandare td { padding: .15rem 0; border: 0; }
+  table#anvandare td.s-namn { font-weight: 600; }
+  table#anvandare td[data-etikett]::before { content: attr(data-etikett) ": "; color: var(--muted); font-size: .85rem; }
+  table#anvandare td.knapprad::before { content: none; }
+}
+#anvandare td.knapprad { min-width: 8rem; white-space: nowrap; }
+#anvandare td.knapprad button { margin: 0 0 .35rem; }
+#anvandare td.knapprad details + details { margin-top: .15rem; }
+#anvandare td.knapprad details form { white-space: normal; }
 
 /* Idag på mobil: varje handling som ett kort i stället för en bred tabell */
 @media (max-width: 640px) {
@@ -462,6 +479,7 @@ label.val { display: block; font-weight: 400; margin: .2rem 0; }
 .bricka.gra { color: var(--muted); }
 tr.avstangd td { color: var(--muted); }
 .notis.varning { background: color-mix(in srgb, var(--warn) 10%, var(--surface)); font-weight: 400; }
+#dold-beskrivning { margin: .5rem 0 0; padding: .5rem .75rem; font-size: .9rem; max-width: 60ch; }
 
 /* Idag: Att göra nu */
 .att-gora-fas { margin: 0 0 .6rem; padding: .5rem .75rem; border-radius: 8px; background: var(--surface); }
@@ -874,8 +892,25 @@ button.fara:hover, .knapp.fara:hover { background: color-mix(in srgb, var(--dang
 .nasta-bar-inre p { margin: 0; }
 /* Med raden Nästa steg: plats för raden. På smal skärm ligger Fråga AI ovanför raden, så då behövs plats för båda. */
 body.med-nasta-bar main.container { padding-bottom: calc(var(--nasta-bar-h, 6rem) + 2rem); }
+/* Fråga AI: bredvid innehållet finns plats för knappen med text först när fönstret är bredare än cirka 1500 px. Under det blir den en rund
+   ikonknapp (namnet finns kvar för skärmläsare), och sidans högermarginal växer så att innehållet aldrig hamnar under knappen. */
+@media (max-width: 1499px) {
+  #chatt:not([open]) > summary { width: 2.9rem; height: 2.9rem; padding: 0; justify-content: center; border-radius: 50%; }
+  #chatt:not([open]) > summary > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  #chatt:not([open]) > summary .ikon-svg { width: 1.4rem; height: 1.4rem; }
+  main.container { padding-right: max(var(--mellan), calc(4.75rem - max(0px, (100vw - var(--max)) / 2))); }
+  .nasta-bar-inre { padding-right: 5rem; }
+}
 @media (max-width: 640px) { .nasta-bar-inre { padding-right: 1rem; } body.med-nasta-bar .chatt:not([open]) { bottom: calc(var(--nasta-bar-h, 6rem) + .5rem); }
   body.med-nasta-bar main.container { padding-bottom: calc(var(--nasta-bar-h, 6rem) + 5.5rem); } }
+@media (max-width: 640px) { main.container { padding-right: var(--mellan); } }
+/* Fråga AI glider undan medan sidan rullas på mobil (app.js sätter .gomd) och kommer tillbaka när rullningen har slutat. Aldrig när chatten är öppen eller har fokus. */
+@media (max-width: 640px) {
+  #chatt { transition: opacity .2s ease, transform .2s ease, visibility 0s; }
+  #chatt.gomd:not([open]):not(:focus-within) { opacity: 0; transform: translateY(.75rem); visibility: hidden; pointer-events: none;
+    transition: opacity .2s ease, transform .2s ease, visibility 0s linear .2s; }
+}
+@media (max-width: 640px) and (prefers-reduced-motion: reduce) { #chatt.gomd:not([open]):not(:focus-within) { transform: none; } }
 
 .sparlage { color: var(--muted); font-size: .9rem; }
 
@@ -916,6 +951,8 @@ tr.fler-rad.htmx-request button, tr.fler-rad button.htmx-request { opacity: .6; 
 .marke::before { content: none; display: none; }
 .marke { display: inline-flex; align-items: center; gap: .5rem; }
 .marke-logga { width: 1.75rem; height: 1.75rem; flex: none; border-radius: .45rem; box-shadow: 0 4px 14px color-mix(in srgb, var(--primary) 30%, transparent); }
+/* Märket på inloggnings-, fel- och hämtasidorna ligger på kortet (--surface), inte på menyn, så texten använder --text (--nav-text är gjord för den mörka menyn). */
+.inlogg .marke { color: var(--text); }
 
 /* Lagwikins uppdateringar: lagtext före och efter, och vad som ändras på sidan. */
 pre.lagtext, pre.skillnad { white-space: pre-wrap; font-size: .85rem; background: var(--surface-2); padding: .6rem; border-radius: var(--radie-kontroll); max-height: 22rem; overflow: auto; }
@@ -1014,5 +1051,13 @@ details.begaran:not(.chatt):not(.installning) > summary .begaran-meta { display:
 details.handling:not(.chatt):not(.installning) > summary .handling-meta { margin-left: .5rem; }
 
 /* Inställningar, Vem får besluta: namnet och knappen Ta bort rätten på samma rad. */
-.med-ratt li { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem .75rem; margin-bottom: .4rem; }
+.med-ratt { list-style: none; margin: .5rem 0 1rem; padding: 0; display: grid; grid-template-columns: auto auto; column-gap: 2rem;
+  width: fit-content; max-width: 100%; }
+.med-ratt li { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; margin: 0; padding: .45rem 0;
+  border-bottom: 1px solid var(--border); }
+.med-ratt li:first-child { border-top: 1px solid var(--border); }
 .med-ratt form { margin: 0; }
+@media (max-width: 640px) {
+  .med-ratt { grid-template-columns: minmax(0, 1fr); width: auto; }
+  .med-ratt li { grid-template-columns: minmax(0, 1fr); row-gap: .4rem; justify-items: start; }
+}

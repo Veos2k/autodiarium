@@ -411,7 +411,7 @@ def _rtf_text(data):
                 k = j + 1
                 if k < n and raw[k] == "-":
                     k += 1
-                while k < n and raw[k].isdigit():
+                while k < n and raw[k].isdecimal():
                     k += 1
                 try:
                     num_str = raw[j+1:k]

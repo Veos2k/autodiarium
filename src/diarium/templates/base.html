@@ -7,10 +7,10 @@
     <link rel="icon" href="/static/favicon.svg?v=1" type="image/svg+xml">
     <link rel="icon" href="/static/favicon-32.png?v=1" sizes="32x32" type="image/png">
     <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=1">
-    <link rel="stylesheet" href="/static/app.css?v=81">
+    <link rel="stylesheet" href="/static/app.css?v=83">
     <link id="tema-css" rel="stylesheet" href="/tema.css{% if tema_forhand %}?tema={{ tema_forhand }}{% endif %}">
     <script src="/static/htmx.min.js"></script>
-    <script src="/static/app.js?v=49" defer></script>
+    <script src="/static/app.js?v=50" defer></script>
 </head>
 <body{% if user and user.inlogg %} data-inlogg="{{ user.inlogg }}"{% endif %}>
     <a class="hoppa" href="#innehall">Hoppa till innehållet</a>
@@ -53,14 +53,14 @@
             <div class="instruktion-text">
             {% if instruktion.text %}<p>{{ instruktion.text }}</p>{% endif %}
             {% if instruktion.steg %}<ol>{% for s in instruktion.steg %}<li>{{ s }}</li>{% endfor %}</ol>{% endif %}
-            <p class="instruktion-mer"><a href="/hjalp">Mer i hjälpen</a> · <a href="/sa-arbetar-vi">Så arbetar vi</a></p>
+            <p class="instruktion-mer"><a href="/hjalp">Mer i hjälpen</a> · <a href="/sa-arbetar-vi">Så arbetar vi</a>{% if instruktion.rutin %} · <a href="/hjalp/dokument/rutin_begaran">Läs rutinen för begäran</a>{% endif %}</p>
             </div>
         </details>{% endif %}
         {% block content %}{% endblock %}
     </main>
     {% if user %}
     <details class="chatt" id="chatt">
-        <summary>{{ ikon("chatt") }}<span>Fråga AI</span></summary>
+        <summary title="Fråga AI">{{ ikon("chatt") }}<span>Fråga AI</span></summary>
         <div class="chatt-inre">
             <p class="chatt-info">Svaren kommer från en AI och kan vara fel. Kontrollera alltid källan. Skriv inga namn eller personnummer. Samtalet sparas bara i din webbläsare tills du loggar ut. AI:n minns inget från tidigare inloggningar.</p>
             <div id="chatt-logg" aria-live="polite"></div>

@@ -43,10 +43,18 @@ Du är en AI-agent som klassar inkommande handlingar i ett svenskt diarium.
 Returnera JSON med: avsikt, allman_status, process_kod, riktning, datum,
 avsandare, mottagare, beskrivning, sekretess_lagrum, sekretess_falt, larm.
 
+sekretess_falt får bara innehålla avsandare och mottagare. Beskrivningen döljs aldrig: skriv den alltid neutral, utan
+namn och känsliga uppgifter. Går det inte, skriv en mer allmän beskrivning.
+
 larm är null eller en av: krankning, hot, vald, oro, skyddad_identitet.
 osakerheter: lista det du inte är helt säker på (SEKRETESS, ALLMAN_STATUS, PROCESS, AVSANDARE_MOTTAGARE, DATUM,
 BESKRIVNING). Var ärlig. Hellre en osäkerhet för mycket: registratorn granskar då den handlingen noggrannare.
 taggar: 1–8 slugs ur listan Taggar ovan. Aldrig namn eller känsliga ord."""
+
+
+def _dolda_falt(falt):
+    """Det AI:n får dölja i diariet: bara avsändaren och mottagaren. Beskrivningen döljs aldrig."""
+    return [f for f in (falt or []) if f in ("avsandare", "mottagare")]
 
 
 def get_llm_url():
@@ -81,7 +89,7 @@ def klassa_schema(lagrum, processer, taggar=()):
             "mottagare": {"type": "string"},
             "beskrivning": {"type": "string", "maxLength": 80},
             "sekretess_lagrum": {"type": "array", "items": s(*lagrum)},
-            "sekretess_falt": {"type": "array", "items": s("avsandare", "mottagare", "beskrivning")},
+            "sekretess_falt": {"type": "array", "items": s("avsandare", "mottagare")},
             "motivering": {"type": "string"},
             "larm": {"anyOf": [s("krankning", "hot", "vald", "oro", "skyddad_identitet"), {"type": "null"}]},
             "taggar": {"type": "array", "items": s(*taggar), "maxItems": 8} if taggar else {"type": "array", "maxItems": 0},
@@ -890,7 +898,7 @@ async def process_inkorg_once(token, llm_func=None):
                     "mottagare": klassa_result.get("mottagare", ""),
                     "beskrivning": klassa_result.get("beskrivning", ""),
                     "sekretess_lagrum": klassa_result.get("sekretess_lagrum", []),
-                    "sekretess_falt": klassa_result.get("sekretess_falt", []),
+                    "sekretess_falt": _dolda_falt(klassa_result.get("sekretess_falt")),
                     "motivering": klassa_result.get("motivering", ""),
                     "larm": klassa_result.get("larm"),
                 }
@@ -974,7 +982,7 @@ async def process_inkorg_once(token, llm_func=None):
                             "mottagare": klassa_result.get("mottagare", ""),
                             "beskrivning": klassa_result.get("beskrivning", ""),
                             "sekretess_lagrum": klassa_result.get("sekretess_lagrum", []),
-                            "sekretess_falt": klassa_result.get("sekretess_falt", []),
+                            "sekretess_falt": _dolda_falt(klassa_result.get("sekretess_falt")),
                             "larm": klassa_result.get("larm")
                         })
                         result = await session.call_tool("handling_klassa", args)

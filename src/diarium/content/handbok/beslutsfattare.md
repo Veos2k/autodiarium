@@ -59,11 +59,43 @@ Har registratorn slagit på **fyra ögon**, får du inte besluta om maskningar s
 
 ## Beslut med besvärshänvisning
 Ett beslut om avslag eller delvis avslag ska innehålla skälen och en besvärshänvisning. Systemet lägger in mallen `besvarshanvisning` automatiskt:
-- Sökanden kan överklaga till kammarrätten (6 kap. 7–8 §§ OSL).
+- Sökanden kan överklaga till kammarrätten (6 kap. 7–8 §§ OSL). Besvärshänvisningen nämner kammarrätten från inställningen **Kammarrätt för överklaganden**. Som standard är det Kammarrätten i Stockholm, för skolan hör till Förvaltningsrätten i Stockholms domkrets (förordningen (1977:937)).
 - Överklagandet lämnas till oss inom tre veckor från att sökanden fick del av beslutet (6 kap. 11 § OSL och 44 § förvaltningslagen).
 - Vi kontrollerar att det kom in i tid och skickar det vidare till kammarrätten.
 
 Sökanden har rätt till ett skriftligt beslut också när svaret först lämnades muntligt.
+
+## Om beslutet överklagas
+Sökanden kan överklaga ett avslag, ett delvis avslag eller en maskning till kammarrätten (6 kap. 7 och 8 §§ OSL). Överklagandet skickas till oss, inte direkt till domstolen. Så här går det till i Diariet:
+1. Registratorn klickar **Registrera överklagande** på begäran, laddar upp överklagandet och skriver när det kom in. Det blir ett nytt ärende, som hör ihop med ärendet med beslutet. Du som fattade beslutet får en notis.
+2. Diariet räknar sista dag: tre veckor efter dagen då sökanden fick del av beslutet. Är den dagen en lördag, söndag, helgdag, midsommarafton, julafton eller nyårsafton blir sista dag nästa vardag som inte är en sådan dag (lagen (1930:173) om beräkning av lagstadgad tid, 2 §). Ärendet visar **Kom in i tid** eller **Kom in för sent**, och på Idag står en rad om överklagandet.
+3. Kom överklagandet in för sent? Då finns två undantag (45 § andra stycket förvaltningslagen). Kryssa i det som gäller, så får överklagandet inte avvisas:
+   - **Besvärshänvisningen var fel eller saknades**, och det är därför det kom för sent.
+   - **Överklagandet kom in till kammarrätten inom tre veckor.** Du kan skriva dagen, men det är valfritt.
+   Sidan säger vilket undantag som gäller. Ändringarna står i loggen.
+
+Du behöver inte pröva beslutet på nytt för att skicka vidare ett överklagande. Vill du ändå ändra det, se **Ompröva beslutet** nedan.
+
+**Kom in i tid** (eller får inte avvisas på grund av ett av undantagen):
+4. Skriv skolans yttrande: vad beslutet gick ut på, skolans uppfattning och skälen. Diariet har skrivit ett förslag till första rutan. Yttrandet blir en allmän handling, så skriv inte de uppgifter som är sekretessbelagda. Mallen heter `yttrande_overklagande`.
+5. Klicka **Skapa paketet**. Du får en PDF med följebrev till kammarrätten, överklagandet, yttrandet, beslutet och de maskade handlingarna. Har skolan omprövat beslutet följer också det nya beslutet med. Original med sekretess följer aldrig med. Sidan visar vad som följer med och vad som inte gör det. Kammarrätten kommer från inställningen och går inte att ändra per överklagande.
+6. Skicka paketet **skyndsamt** till kammarrätten (46 § förvaltningslagen). Diariet skickar ingenting själv. Överklagandet står som **Överlämnad till kammarrätten**.
+
+**Kom in för sent**, besvärshänvisningen var rätt och överklagandet kom inte in till kammarrätten i tid:
+4. Klicka **Avvisa överklagandet** och bekräfta med din inloggningskod. Beslutet skrivs från mallen `beslut_avvisning_overklagande` och sparas i ärendet. Det hänvisar till 45 § förvaltningslagen och 6 kap. 11 § OSL. Skicka det till den som överklagade. En avvisning kan själv överklagas till kammarrätten inom tre veckor från att sökanden fick avvisningen. Överklagandet lämnas till skolan, och domstolen prövar bara om det första överklagandet kom in i tid. Det står i besvärshänvisningen i beslutet.
+
+**När kammarrätten har dömt** registrerar registratorn domen: filen, hur kammarrätten dömde (Avslogs, Bifölls helt, Bifölls delvis eller Återförvisades) och dagen. Har domstolen ändrat beslutet, visar den ursprungliga begäran **Kammarrätten har ändrat beslutet: lämna ut enligt domen**. Registratorerna får en notis, och en rad står på Idag tills skolan har gjort det domen kräver.
+
+### Ompröva beslutet
+Ett beslut att lämna ut kan sökanden inte överklaga (6 kap. 7 § OSL), och sökanden kan alltid begära handlingarna igen. Därför får skolan alltid ändra sitt beslut så att **mer** lämnas ut, men aldrig så att mindre lämnas ut. Förvaltningslagens regler om att ändra ett beslut (37–39 §§) gäller troligen inte direkt för en enskild huvudman, eftersom 6 kap. 11 § OSL bara nämner 43–47 §§ [kontrollera mot slutlig lydelse av SFS 2026:714]. Rutinen i Diariet är ändå den här:
+1. Kom överklagandet in i tid (eller får det inte avvisas) och är det inte avgjort, klickar du **Ompröva beslutet** i överklagandets ärende. Bara den som får besluta ser knappen.
+2. Du kommer till sidan Beslut. Samma formulär som vanligt: ta bort maskningsrutor eller lämna ut en handling hel, och bekräfta med din inloggningskod. Du kan inte avslå eller maska mer än det första beslutet gjorde. Då nekar Diariet beslutet med en förklaring. Beslutet måste också lämna ut mer än förut. Du kan avbryta omprövningen.
+3. **Lämnar du ut allt som begärdes** förfaller överklagandet. Status blir **Förföll – skolan lämnade ut**, ärendet avslutas och ett brev till den som överklagade sparas (mallen `svar_overklagande_forfallet`). Skicka brevet, det nya beslutet och handlingarna. Hade överklagandet redan skickats till kammarrätten visar ärendet en påminnelse att underrätta domstolen, med en text att kopiera (mallen `underrattelse_kammarratten_omprovning`).
+4. **Lämnar du ut en del** går överklagandet vidare. Paketet tar med det nya beslutet som **Det nya beslutet efter omprövning**, och följebrevet nämner det. Överklagandet anses omfatta det nya beslutet (46 § andra stycket förvaltningslagen). Hade paketet redan skickats, skickar du det nya beslutet till kammarrätten.
+
+Omprövningen får inte fördröja överlämnandet. Överklagandet ska skickas skyndsamt till kammarrätten (46 § förvaltningslagen och 2 kap. 19 § TF). Vänta inte med paketet för att ompröva.
+
+Det nya beslutet ska skickas till sökanden på nytt. Det som registrerades för det första beslutet (till exempel rekommenderat brev och mottagningsbevis) nollställs, och det står i loggen.
 
 ## Gallringsbeslut
 AI-stödet föreslår gallring. Du beslutar.

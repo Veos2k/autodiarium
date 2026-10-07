@@ -87,10 +87,34 @@ A request for official documents (TF) or personal data (GDPR).
 | `status` | `NY`, `BESLUTAD`, `EXPEDIERAD` (dispatched) and the steps between |
 | `tidsmal_at` | The target time for the answer |
 | `kalla_handling_id` | The document the request came in as, if any |
-| `onskad_form` | `EPOST`, `PAPPER` or `PA_STALLET` |
+| `onskad_form` | `EPOST`, `PAPPER`, `PA_STALLET`, `REKOMMENDERAT` (registered letter with receipt) or `HAMTAS` (collected in person against ID) |
+| `ombud_namn`, `ombud_foretrader` | The representative and who they represent (free text, no personal identity number). Optional |
+| `fullmakt_handling_id`, `fullmakt_kontrollerad_av`, `fullmakt_kontrollerad_at` | The power of attorney (an incoming document in the case) and who checked it and when. A decision or release needs it checked when there is a representative |
+| `adress_kontrollerad_at`, `leverans_skickad_at` | Registered letter: address checked, and the date the letter was sent |
+| `mottagningsbevis_at`, `mottagningsbevis_handling_id` | The date the receipt came back, and the receipt as a document if uploaded |
+| `legitimation_kontrollerad_av`, `legitimation_kontrollerad_at` | ID checked when secret documents are collected or read on site: who and when, never the ID number |
 | `tilldelad_id` | The person the request is assigned to |
 
-All columns: `id`, `arende_id`, `mottagen_at`, `kanal`, `begaran_text`, `kalla_handling_id`, `sokande`, `sokande_kontakt`, `onskad_form`, `tidsmal_at`, `status`, `expedierad_at`, `avgift_kr`, `identitet_verifierad`, `lamnad_at`, `kontroll_notering`, `sokord`, `kommentar`, `ai_forslag_at`, `ai_sokord`, `ai_fel`, `tilldelad_id`, `svar_handling_id`, `svar_epost_at`
+All columns: `id`, `arende_id`, `mottagen_at`, `kanal`, `begaran_text`, `kalla_handling_id`, `sokande`, `sokande_kontakt`, `onskad_form`, `tidsmal_at`, `status`, `expedierad_at`, `avgift_kr`, `identitet_verifierad`, `lamnad_at`, `kontroll_notering`, `sokord`, `kommentar`, `ai_forslag_at`, `ai_sokord`, `ai_fel`, `tilldelad_id`, `svar_handling_id`, `svar_epost_at`, `ombud_namn`, `ombud_foretrader`, `fullmakt_handling_id`, `fullmakt_kontrollerad_av`, `fullmakt_kontrollerad_at`, `adress_kontrollerad_at`, `leverans_skickad_at`, `mottagningsbevis_at`, `mottagningsbevis_handling_id`, `legitimation_kontrollerad_av`, `legitimation_kontrollerad_at`
+
+### `overklagande`
+
+An appeal of a decision to refuse or mask (`overklagande.py`). One row per appeal.
+
+| Column | Meaning |
+|---|---|
+| `begaran_id`, `beslut_id`, `arende_id`, `handling_id` | The request, the appealed decision, the appeal's own case, and the appeal as an incoming document |
+| `inkom_at`, `fick_del_at` | The day the appeal arrived, and the day the requester got the decision (`YYYY-MM-DD`). The last day is three weeks later, moved to the next weekday if it is a Saturday, Sunday, public holiday, midsummer eve, Christmas eve or New Year's eve (lag (1930:173) 2 §) |
+| `hanvisning_fel` | `1`: the appeal instruction was wrong or missing. The appeal is not dismissed (45 § 2 st. 1 FL) |
+| `kr_inkom`, `kr_inkom_at` | `1`: the appeal reached the court of appeal within three weeks, with an optional day. The appeal is not dismissed (45 § 2 st. 2 FL) |
+| `status` | `OVERKLAGAD` (deadline check, reconsideration, statement, package), `OVERLAMNAD` (sent to the court), `AVVISAD` (dismissed), `FORFALLEN` (the school released everything, so the appeal lapsed) or `AVGJORD` (the court ruled) |
+| `yttrande_*`, `yttrande_handling_id`, `paket_handling_id`, `kammarratt`, `overlamnad_at` | The statement draft, the finished statement and package, the court the package went to (from the setting at that time) and the day |
+| `avvisning_handling_id`, `avvisad_at` | The dismissal decision and the day |
+| `omprovning_pagar` | `1` while the school reconsiders the decision (the decision is made on the Beslut page) |
+| `omprovning_beslut_id`, `omprovning_at` | The new decision after reconsideration and when. The appeal then covers the new decision |
+| `forfallen_at`, `forfallen_handling_id` | The day the appeal lapsed and the letter to the requester |
+| `kr_ska_underrattas`, `kr_underrattad_at` | The school changed the decision after the appeal was sent to the court: it must tell the court (reminder), and when that was done |
+| `dom_handling_id`, `dom_utfall`, `dom_at`, `dom_atgardad_at` | The ruling, its outcome, the day, and when the school did what it requires |
 
 ### `begaran_handling`
 

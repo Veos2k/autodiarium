@@ -648,7 +648,7 @@ def test_sidan_forklarar_dolj_rutorna_och_visar_ai_skalet(env):
     logga_in(client, "ADMIN")
     s = BeautifulSoup(client.get(f"/handlingar/{hid}", headers={"Accept": "text/html"}).text, "html.parser")
     etiketter = [l.get_text(" ", strip=True) for l in s.select("label.dolj")]
-    assert etiketter == ["Dölj beskrivningen i diariet", "Dölj avsändaren i diariet", "Dölj mottagaren i diariet"]
+    assert etiketter == ["Dölj avsändaren i diariet", "Dölj mottagaren i diariet"], "beskrivningen kan inte döljas"
     assert s.select_one('a[href="/wiki/osl-5#dolj"]') is not None
     assert "avsändaren döljs" in s.select_one(".ai-skal").get_text()
 

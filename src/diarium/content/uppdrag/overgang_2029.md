@@ -15,7 +15,7 @@ Från 2029-01-01 gäller fulla regler för oss, eftersom vi inte är mindre huvu
 
 ## Regler
 - **Registrering:** allmänna handlingar ska registreras när de har kommit in eller upprättats (5 kap. 1 § OSL). Att bara hålla dem ordnade räcker inte längre. Handlingar av ringa betydelse kan vara undantagna [kontrollera].
-- **Skyndsamt:** den som begär en handling ska få ta del av den genast eller så snart det är möjligt (2 kap. 15 § TF) [kontrollera]. Systemets tidsmål blir samma dag.
+- **Skyndsamt:** den som begär en handling ska få ta del av den genast eller så snart det är möjligt (2 kap. 15 § TF) [kontrollera]. Skolans tidsmål i arbetsdagar gäller hela tiden och ändras inte av övergången.
 - **Sammanställningar:** undantaget i 29 kap. 16 d § skollagen gäller inte längre. En sammanställning som kan tas fram med rutinbetonade åtgärder kan räknas som förvarad hos oss (2 kap. 6 § TF) [kontrollera].
 - **Anonymitet och syfte:** skyddet följer av 2 kap. 18 § TF i stället för 29 kap. 16 c § skollagen. I praktiken samma sak.
 - **Arkiv:** arkivlagen gäller. Arkivmyndighet är kommunen där verksamheten bedrivs. Har vi enheter i flera kommuner: den kommun där enhetens arkiv bildas.
@@ -41,8 +41,8 @@ Använd bara godkända taggar och ange slug, till exempel `tagg_satt(handling_id
 - `offentlighet-och-sekretess`
 
 ## Rätt och fel
-- **Rätt:** En begäran kommer in 2029-01-08. Tidsmålet sätts till samma dag, och begäran lämnas till beslutsfattaren direkt.
-- **Fel:** Samma begäran får tidsmålet nästa vecka "som förra året".
+- **Rätt:** En begäran kommer in 2029-01-08. Tidsmålet sätts efter skolans mål i arbetsdagar, och begäran lämnas till beslutsfattaren direkt.
+- **Fel:** Samma begäran får ett eget tidsmål som inte följer skolans mål.
 - **Rätt:** Gallringsförslag 2029 innehåller `gallringsbeslut_ref` från kommunens beslut.
 - **Fel:** Gallringsförslag 2029 hänvisar bara till sjuårsregeln i skollagen.
 - **Rätt:** En begäran 2029 om en lista ur elevregistret skickas till beslutsfattaren för bedömning.
