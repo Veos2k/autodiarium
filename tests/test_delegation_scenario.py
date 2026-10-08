@@ -88,9 +88,8 @@ class Scen:
         return BeautifulSoup(r.text, "html.parser").find(id="beslutsratt")
 
     def aterk_nr(self):
-        """Ärendenumret för delegationsbeslutet som gäller nu."""
-        r = self._q("SELECT a.arende_nr FROM delegation d JOIN handling h ON h.id = d.handling_id JOIN arende a ON a.id = h.arende_id "
-                    "WHERE d.typ = 'DELEGATION' AND d.status = 'GALLER'")
+        """Handlingsnumret för delegationsbeslutet som gäller nu (beslutet är en fri handling, 2026-10-08)."""
+        r = self._q("SELECT handling_id FROM delegation WHERE typ = 'DELEGATION' AND status = 'GALLER'")
         return r[0][0] if r else None
 
     # --- handlingar som användaren gör ---
@@ -136,10 +135,10 @@ class Scen:
             assert namn in alla, namn
         if typ == "ATERKALLELSE":
             nr = self.aterk_nr()
-            assert (f"i ärende {nr}" in alla) == bool(nr)
-            for gammal in (r[0] for r in self._q("SELECT a.arende_nr FROM delegation d JOIN handling h ON h.id = d.handling_id "
-                                                 "JOIN arende a ON a.id = h.arende_id WHERE d.status != 'GALLER' AND d.typ = 'DELEGATION'")):
-                assert f"i ärende {gammal}" not in alla, "hänvisar till ett beslut som inte längre gäller"
+            assert (f"delegationsbeslutet, handling {nr}." in alla) == bool(nr)
+            for gammal in (r[0] for r in self._q("SELECT handling_id FROM delegation WHERE status != 'GALLER' AND typ = 'DELEGATION' "
+                                                 "AND handling_id IS NOT NULL")):
+                assert f"handling {gammal}." not in alla, "hänvisar till ett beslut som inte längre gäller"
         for i, text in enumerate(sidor, 1):
             assert f"{TITEL[typ]} · Kontrollkod {kod} · Sida {i} av {len(sidor)}" in text, (i, text[-120:])
         for sida in fitz.open(stream=pdf):
@@ -172,8 +171,8 @@ class Scen:
                         headers={"X-CSRF": klient.cookies.get("csrf"), "HX-Request": "true"})
         assert r.status_code == 200, r.text
         hid = r.json()["handling_id"]
-        aid, nr = self._q("SELECT a.id, a.arende_nr FROM handling h JOIN arende a ON a.id = h.arende_id WHERE h.id = ?", hid)[0]
-        assert nr.startswith(f"{self.klocka.nu.year}-"), nr
+        # Beslutet är en fri handling utan ärende (användaren 2026-10-08). Hänvisningen är handlingsnumret.
+        aid, nr = None, hid
         # modellen
         utkastade = [i for i, (_, st) in self.rows.items() if st == "UTKAST" and i != did]
         if typ == "DELEGATION":
@@ -194,9 +193,9 @@ class Scen:
         assert len(logg) == 1 and json.loads(logg[0][0])["handling_id"] == hid
         for i in utkastade:
             rad = self._q("SELECT orsak, efter, aktor_id FROM audit_logg WHERE tabell = 'delegation' AND rad_id = ? AND orsak IS NOT NULL", str(i))
-            assert [x[0] for x in rad] == [f"ersatt av beslut i ärende {nr}"], rad
+            assert [x[0] for x in rad] == [f"ersatt av beslut, handling {nr}"], rad
             assert json.loads(rad[0][1])["status"] == "BORTTAGET"
-            assert self._q("SELECT ersatt_i_arende FROM delegation WHERE id = ?", i)[0][0] == nr
+            assert self._q("SELECT ersatt_i_arende FROM delegation WHERE id = ?", i)[0][0] == f"handling {nr}"
         # notiser: alla aktiva utom den som registrerar får en, den som gjorde ett borttaget utkast får en till
         kl_namn = RITA if klient is self.rita else ROLF
         vantat = {self.id[n]: 1 for n in self.aktiv if n != kl_namn}
@@ -207,11 +206,11 @@ class Scen:
         assert faktiskt == vantat, (faktiskt, vantat)
         for i in utkastade:
             n = self._q("SELECT skal FROM notis WHERE handling_id = ? AND anvandare_id = ? AND skal LIKE 'Ditt utkast%'", hid, self.id[self.skapare[i]])
-            assert len(n) == 1 and f"i ärende {nr}" in n[0][0] and "Gör ett nytt" in n[0][0]
+            assert len(n) == 1 and f"(handling {nr})" in n[0][0] and "Gör ett nytt" in n[0][0]
         return hid, nr
 
     def _ogonblick(self, hid, aid):
-        return (self._q("SELECT * FROM handling WHERE id = ?", hid), self._q("SELECT * FROM arende WHERE id = ?", aid),
+        return (self._q("SELECT * FROM handling WHERE id = ?", hid),
                 self._q("SELECT COUNT(*) FROM fil WHERE handling_id = ?", hid))
 
     # --- full kontroll ---
@@ -226,15 +225,14 @@ class Scen:
         assert ratt == self.effektiva(), (steg, ratt, self.effektiva())
         assert {r[0] for r in self._q("SELECT namn FROM anvandare WHERE far_besluta = 1")} == self.raw, steg
         assert not self._q("SELECT 1 FROM anvandare WHERE far_besluta = 1 AND roll = 'REVISOR'"), "en revisor har aldrig rätten"
-        # varje registrerat beslut har ett eget ärende och en handling, och de är orörda
-        assert len({a for _, _, a, _, _ in self.reg}) == len(self.reg)
+        # varje registrerat beslut är en egen fri handling (inget ärende), och den är orörd
+        assert len({h for _, h, _, _, _ in self.reg}) == len(self.reg)
         for did, hid, aid, nr, bild in self.reg:
-            assert self._ogonblick(hid, aid) == bild, f"{steg}: ärende {nr} har ändrats"
+            assert self._ogonblick(hid, aid) == bild, f"{steg}: handling {nr} har ändrats"
             assert self._q("SELECT handling_id FROM delegation WHERE id = ?", did)[0][0] == hid
-            assert self._q("SELECT riktning, arende_id, avsandare FROM handling WHERE id = ?", hid) == [("UPPRATTAD", aid, "Styrelsen")]
-            assert self._q("SELECT arende_nr FROM arende WHERE id = ?", aid)[0][0] == nr
+            assert self._q("SELECT riktning, arende_id, avsandare FROM handling WHERE id = ?", hid) == [("UPPRATTAD", None, "Styrelsen")]
         assert self._q("SELECT COUNT(*) FROM arende WHERE rubrik LIKE 'Delegationsbeslut%' OR rubrik LIKE 'Återkallelse%'"
-                       )[0][0] == len(self.reg) + 1  # +1: demons eget beslut
+                       )[0][0] == 0  # inga ärenden för beslut (2026-10-08)
         # sidan visar samma sak
         s = self.sida()
         assert {li.find("strong").get_text() for li in s.select("ul.med-ratt li")} == self.effektiva(), steg
@@ -288,7 +286,7 @@ def test_delegation_over_flera_ar(env, monkeypatch):
     s.kolla("b: utkast")
     assert s.effektiva() == {PERSONER[n] for n in "ABC"}, "rätten ligger kvar tills beslutet är registrerat"
     pdf_b = s.pdf(d2, "ATERKALLELSE")
-    assert f"i ärende {nr_a}" in " ".join(_text(pdf_b)), "återkallelsen hänvisar till beslutet som gäller"
+    assert f"delegationsbeslutet, handling {nr_a}." in " ".join(_text(pdf_b)), "återkallelsen hänvisar till beslutet som gäller"
     s.registrera(d2, klient=s.rolf)
     s.kolla("b")
     assert s.effektiva() == {PERSONER["A"], PERSONER["C"]}
@@ -324,7 +322,7 @@ def test_delegation_over_flera_ar(env, monkeypatch):
     pdf_ad = s.pdf(d4, "ATERKALLELSE")
     assert pdf_ad != pdf_a and PERSONER["D"] in " ".join(_text(pdf_ad)) and PERSONER["D"] not in " ".join(_text(pdf_a))
     sidor_ad = s.kolla_pdf(pdf_ad, d4)
-    assert f"i ärende {nr_c}" in " ".join(sidor_ad) and f"i ärende {nr_a}" not in " ".join(sidor_ad), "gäller beslutet från c, inte a"
+    assert f"handling {nr_c}." in " ".join(sidor_ad) and f"handling {nr_a}." not in " ".join(sidor_ad), "gäller beslutet från c, inte a"
     s.kolla("d: utkast")
     s.registrera(d4)
     s.kolla("d")
@@ -347,7 +345,7 @@ def test_delegation_over_flera_ar(env, monkeypatch):
     # Beskedet i Inställningar. Det gamla utkastet går inte att hämta eller registrera.
     notis = s.notis_text()
     assert f"Utkastet till beslut om återkallelse för {PERSONER['C']}" in notis, notis
-    assert f"togs bort eftersom ett nytt beslut registrerades i ärende {nr_e}. Gör ett nytt om det behövs." in notis
+    assert f"togs bort eftersom ett nytt beslut registrerades (handling {nr_e}). Gör ett nytt om det behövs." in notis
     assert notis.count("togs bort") == 1, "bara återkallelsen togs bort"
     assert s.rita.get(f"/api/delegation/aterkallelse/{d5}/pdf").status_code == 404
     up = s.rolf.post(f"/api/delegation/aterkallelse/{d5}/underskriven", files={"file": ("u.pdf", _signerad(pdf_gammal), "application/pdf")},
@@ -451,8 +449,8 @@ def test_delegation_over_flera_ar(env, monkeypatch):
     s.kolla("i")
     assert s.effektiva() == {PERSONER[n] for n in "CDEF"}
 
-    # Slutläge: sex gällande beslut i följd, åtta registrerade, och alla ärenden har sitt år.
-    assert [r[3][:4] for r in s.reg] == ["2027", "2028", "2028", "2029", "2029", "2030", "2030", "2031", "2031"]
+    # Slutläge: sex gällande beslut i följd, åtta registrerade, och alla handlingar har sitt år.
+    assert [s._q("SELECT upprattad_at FROM handling WHERE id = ?", r[1])[0][0][:4] for r in s.reg] == ["2027", "2028", "2028", "2029", "2029", "2030", "2030", "2031", "2031"]
     assert len(s.reg) == 9
     assert s._q("SELECT COUNT(*) FROM delegation WHERE typ = 'DELEGATION' AND status = 'UPPHORD'") == [(6,)]  # demons beslut och fem av de sex nya
 

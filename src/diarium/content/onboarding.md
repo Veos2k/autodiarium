@@ -26,12 +26,12 @@ Gör uppgifterna i testmiljön, inte i det riktiga diariet.
 1. Ett mejl från en vårdnadshavare om skolskjuts har kommit in. Granska AI-förslaget. Står det något i beskrivningen som inte borde stå där?
 2. En person ringer och vill ha protokollen från styrelsens senaste möte. Registrera begäran. Vad frågar du, och vad frågar du inte?
 3. En kollega skickar ett utkast till ett yttrande för synpunkter. Är det en allmän handling?
-4. Hitta en handling där AI-stödet har föreslagit sekretess. Vilket lagrum anges, och vilket skaderekvisit har det?
+4. Öppna en begäran där AI-stödet har föreslagit sekretess. Vilket lagrum anges, och vilket skaderekvisit har det?
 5. Beslutsfattare: en begäran gäller ett mejl där en elevs hälsa nämns i en mening. Vilka delar lämnas ut?
 
 ## AI-modulen
 Alla som arbetar med systemet ska ha tillräcklig AI-kunnighet (artikel 4 AI-förordningen). Det här behöver du veta:
-- **Vad AI-stödet gör:** läser inkomna handlingar och föreslår beskrivning, klassning, taggar, sekretess och svar. Det kan skicka larm.
+- **Vad AI-stödet gör:** läser inkomna handlingar och föreslår beskrivning, klassning och taggar. När en handling ska lämnas ut föreslår det sekretess, maskning och svar. Det kan skicka larm.
 - **Vad det inte gör:** fattar inga beslut, lämnar inte ut något, gallrar inte och ändrar inte granskade uppgifter.
 - **Det kan ha fel.** En AI-modell kan missa sekretess, välja fel process, eller skriva en beskrivning som avslöjar för mycket. Den kan också låta säker när den har fel. Granska därför alltid, särskilt handlingar om barn, hälsa och personal.
 - **Den kör hos oss.** Inga handlingar skickas till externa AI-tjänster. Klistra aldrig in handlingar i andra AI-tjänster.

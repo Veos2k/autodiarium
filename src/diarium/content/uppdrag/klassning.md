@@ -14,19 +14,9 @@ Vid varje inkommande handling via e-post, brev, skanning eller uppladdning i UI.
 - Avsikt: inkommen handling, TF-begäran (→ P2), GDPR-begäran (→ P8) eller ej allmän handling
 - Status: allmän handling, ringa betydelse eller före 2027
 - Beskrivning: sekretessfri, max 80 tecken, inga namn eller hälsouppgifter
-- Sekretessmarkering med lagrum och fält som ska döljas
-- Fält som ska döljas (`sekretess_falt`): bara `avsandare` och `mottagare`, och så få som möjligt (5 kap. 2 § OSL). Beskrivningen döljs aldrig: du skriver den alltid neutral, utan namn och känsliga uppgifter, så att den kan synas. Går det inte, skriv en mer allmän beskrivning, till exempel "Utredning enligt skollagen – elevärende". Dölj avsändaren om namnet tillsammans med beskrivningen visar något känsligt om en elev eller anställd. Dölj inte fält bara för att filen är sekretessmarkerad.
-- Skriv i `motivering` varför du markerar och varför du döljer varje fält. Registratorn ser skälet.
-- Sätter du ett larm eller taggen `behover-sekretessprovning`, ange också minst ett lagrum i `sekretess_lagrum`. Markeringen är ingen sekretessprövning. Den visar att handlingen måste prövas om någon begär ut den.
-- Välj lagrum efter handboken Sekretessmarkering (tabellen uppgift → lagrum). I korthet:
-  - kränkande behandling, elevstöd eller disciplinära åtgärder mot en elev: `OSL 23:2 st.2`
-  - hälsa hos en elev eller någon annan när ingen annan rad passar (diagnos, skada, allergi, läkarintyg): `OSL 21:1`
-  - elevhälsans psykologiska, psykosociala eller specialpedagogiska insatser: `OSL 23:2`
-  - skolsköterska eller skolläkare (medicinsk elevhälsa): `OSL 25:1`
-  - förskola: `OSL 23:1`
-  - fritidshem: `OSL 23:3`
-  - en anställds sjukskrivning, rehabilitering, omplacering eller pensionering: `OSL 39:2`
-  - skyddad adress eller hot mot en person: `OSL 21:3`
+- Ingen sekretessprövning vid registreringen (användarens beslut 2026-10-08). Du sätter inget lagrum och döljer inga fält. De flesta handlingar lämnas aldrig ut. Sekretessen prövas när handlingen läggs till i en begäran.
+- Därför ska beskrivningen alltid kunna synas för vem som helst: neutral, utan namn och känsliga uppgifter (5 kap. 2 § OSL). Går det inte, skriv en mer allmän beskrivning, till exempel "Utredning enligt skollagen – elevärende".
+- Ett larm (hot, våld, kränkande behandling, oro för barn, skyddad identitet) sätter du ändå. Larmet är till för att rektor ska agera, inte en sekretessmarkering.
 - Koppla till ärende (befintligt, nytt eller samlingsärende)
 - Process: processerna finns i informationshanteringsplanen (`manual://ihp`), med en beskrivning och exempel för varje process.
   - Välj processen efter vad handlingen handlar om, inte efter vem som skickade den eller hur den kom in.
@@ -69,12 +59,9 @@ Välj minst en tagg för dokumenttyp, ämne och verksamhet. Finns ingen passande
 - **Fel:** "Mejl från Anna om elevens sjukdom" (innehåller namn + hälsa)
 - **Rätt:** "Anmälan enligt 6 kap. 10 § skollagen"
 - **Fel:** "Anna anmäler att elev X mobbas av elev Y" (detaljer i beskrivning)
-- **Rätt:** Anmälan om kränkande behandling av en namngiven elev: larm `krankning` och `sekretess_lagrum: ["OSL 23:2 st.2"]`
-- **Fel:** Larm `krankning` och taggen `behover-sekretessprovning`, men `sekretess_lagrum: []`
-- **Rätt:** Remiss till skolpsykologen: `sekretess_lagrum: ["OSL 23:2"]`
-- **Fel:** Sekretessmarkering utan lagrum
-- **Rätt:** Förälder begär utredningen om sitt barn: `sekretess_falt: ["avsandare"]`, beskrivningen "Begäran om allmän handling – utredning kränkande behandling" syns
-- **Fel:** Samma begäran med `sekretess_falt: ["avsandare", "beskrivning"]`: beskrivningen kan inte döljas, servern säger nej
+- **Rätt:** Anmälan om kränkande behandling av en namngiven elev: larm `krankning`, beskrivningen "Anmälan – kränkande behandling – åk 4B"
+- **Fel:** Samma anmälan med elevens namn i beskrivningen
+- **Rätt:** Förälder begär utredningen om sitt barn: beskrivningen "Begäran om allmän handling – utredning kränkande behandling"
 - **Rätt:** Mejl med en anmälan om kränkande behandling: process `3.3`, taggar `e-postmeddelande`, `anmalan`, `krankande-behandling`, `larm-krankning`, `vardnadshavare`, `via-e-post`
 - **Fel:** Samma mejl med process `3.2` och bara `anmalan` som dokumenttyp
 - **Rätt:** Faktura som kom med e-post: process `3.5`, taggar `e-postmeddelande`, `faktura`, `leverantor`, `via-e-post`
@@ -93,6 +80,6 @@ Välj minst en tagg för dokumenttyp, ämne och verksamhet. Finns ingen passande
 
 ## Lagstöd
 - SL 29 kap. 16 a § (rimlig tid)
-- OSL 23:1 (förskola), 23:2 (elevhälsa och särskild elevstödjande verksamhet), 23:3 (fritidshem), 25:1 (elevhälsans medicinska insats), 21:3 (skyddade adresser), 39:2 (personalens hälsa, omplacering)
-- Förklaring av varje lagrum: lagwikin, till exempel /wiki/osl-23#p2
+- 5 kap. 1–2 §§ OSL (registrering och vad diariet visar), förklaring i lagwikin: /wiki/osl-5#p2
+- Sekretess prövas vid en begäran, se uppdraget Prövning och maskning
 - Design: P1 Intag och ordning

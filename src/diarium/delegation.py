@@ -13,8 +13,7 @@ import re
 from datetime import date, datetime
 
 from .db import logg
-from .service import (stockholm_now, arende_skapa, handling_koppla, berakna_bevaras_till,
-                      fts_uppdatera, pdf_fran_markdown)
+from .service import stockholm_now, berakna_bevaras_till, fts_uppdatera, pdf_fran_markdown
 
 ROLLER_MED_BESLUTSRATT = ("SYSADMIN", "ADMIN", "BESLUTSFATTARE")
 ROLLNAMN = {"SYSADMIN": "systemadmin", "ADMIN": "registrator", "BESLUTSFATTARE": "beslutsfattare"}
@@ -173,12 +172,10 @@ Skanna det underskrivna beslutet. Registrera det i Diariet under Inställningar,
 """
 
 
-def _arendenr_gallande(conn):
-    """Ärendenumret för delegationsbeslutet som gäller nu, eller None."""
+def _handlingsnr_gallande(conn):
+    """Handlingsnumret för delegationsbeslutet som gäller nu, eller None."""
     g = galler(conn)
-    r = g and g["handling_id"] and conn.execute(
-        "SELECT a.arende_nr FROM handling h JOIN arende a ON a.id = h.arende_id WHERE h.id = ?", (g["handling_id"],)).fetchone()
-    return r[0] if r else None
+    return g["handling_id"] if g and g["handling_id"] else None
 
 
 def aterkallelse_text(conn, d):
@@ -187,8 +184,8 @@ def aterkallelse_text(conn, d):
     huvudman = s.get("huvudman_namn") or "Huvudmannen"
     orgnr = f" (org.nr {s['huvudman_orgnr']})" if s.get("huvudman_orgnr") else ""
     personer = "\n".join(f"- {p['namn']}, {ROLLNAMN.get(p['roll'], p['roll'])}" for p in d["personer"])
-    nr = _arendenr_gallande(conn)
-    tidigare = f" Beslutet ändrar delegationsbeslutet i ärende {nr}." if nr else ""
+    nr = _handlingsnr_gallande(conn)
+    tidigare = f" Beslutet ändrar delegationsbeslutet, handling {nr}." if nr else ""
     return f"""# Beslut om återkallelse av delegation
 
 {huvudman}{orgnr}
@@ -235,9 +232,9 @@ def utkast_pdf(conn, did, typ="DELEGATION"):
     return data
 
 
-def _ta_emot(conn, store, d, data, filnamn, mime, user, bekraftar, beskrivning, arende_rubrik, standardnamn):
-    """Kontrollerna är lika för delegation och återkallelse. Sparar skanningen som en upprättad handling i ett nytt
-    ärende. Returnerar (handling-id, ärende-id, tidpunkt)."""
+def _ta_emot(conn, store, d, data, filnamn, mime, user, bekraftar, beskrivning, standardnamn):
+    """Kontrollerna är lika för delegation och återkallelse. Sparar skanningen som en upprättad, fri handling.
+    Returnerar (handling-id, tidpunkt)."""
     from .intake import ingest
     if not bekraftar:
         raise ValueError("Bekräfta att beslutet är underskrivet." if d["typ"] == "ATERKALLELSE" else
@@ -251,8 +248,6 @@ def _ta_emot(conn, store, d, data, filnamn, mime, user, bekraftar, beskrivning, 
     nu = stockholm_now()
     aktor = ("ANVANDARE", str(user["id"]))
     hid = ingest(conn, store, data, filnamn or standardnamn, mime, aktor=aktor)
-    aid = arende_skapa(conn, arende_rubrik, aktor=aktor)
-    handling_koppla(conn, hid, aid, aktor=aktor)
     with conn:
         conn.execute("""UPDATE handling SET riktning = 'UPPRATTAD', allman_status = 'ALLMAN', kanal = 'EGEN',
             inkom_at = NULL, upprattad_at = ?, avsandare = 'Styrelsen', beskrivning = ?, process_kod = '9.9',
@@ -260,17 +255,18 @@ def _ta_emot(conn, store, d, data, filnamn, mime, user, bekraftar, beskrivning, 
             (nu.isoformat(), beskrivning, berakna_bevaras_till(conn, "9.9", nu.isoformat()),
              str(user["id"]), nu.isoformat(), hid))
         fts_uppdatera(conn, hid, beskrivning)
-    return hid, aid, nu
+    return hid, nu
 
 
-def _ta_bort_inaktuella(conn, did, arende_nr, hid, user, nu):
+def _ta_bort_inaktuella(conn, did, hid, user, nu):
     """Ett beslut har registrerats: alla andra väntande utkast (båda typerna) är gjorda mot ett läge som inte längre gäller.
     De tas bort, loggas och den som gjorde utkastet får en notis. Anropas i samma transaktion som registreringen."""
-    orsak = f"ersatt av beslut i ärende {arende_nr}"
+    orsak = f"ersatt av beslut, handling {hid}"
+    ref = f"handling {hid}"
     for d in conn.execute("SELECT * FROM delegation WHERE status = 'UTKAST' AND id != ? ORDER BY id", (did,)).fetchall():
         d = _rad(d)
         conn.execute("UPDATE delegation SET status = 'BORTTAGET', borttagen_at = ?, ersatt_i_arende = ? WHERE id = ?",
-                     (nu.isoformat(), arende_nr, d["id"]))
+                     (nu.isoformat(), ref, d["id"]))
         logg(conn, "ANVANDARE", "UPDATE", "delegation", d["id"], aktor_id=str(user["id"]),
              fore=json.dumps({"status": "UTKAST"}), efter=json.dumps({"status": "BORTTAGET", "typ": d["typ"]}), orsak=orsak)
         skapare = conn.execute("SELECT id, roll FROM anvandare WHERE id = ? AND aktiv = 1", (d["skapad_av"],)).fetchone() \
@@ -279,7 +275,7 @@ def _ta_bort_inaktuella(conn, did, arende_nr, hid, user, nu):
             conn.execute("INSERT INTO notis (ts, roll, anvandare_id, handling_id, skal, lank) VALUES (?, ?, ?, ?, ?, ?)",
                          (nu.isoformat(), skapare["roll"], skapare["id"], hid,
                           f"Ditt utkast till {TYPNAMN[d['typ']]} ({kontrollkod(d)}) togs bort eftersom ett nytt beslut registrerades "
-                          f"i ärende {arende_nr}. Gör ett nytt om det behövs.", "/installningar#beslutsratt"))
+                          f"({ref}). Gör ett nytt om det behövs.", "/installningar#beslutsratt"))
 
 
 def avbrutna_utkast(conn):
@@ -297,6 +293,13 @@ def avbrutna_utkast(conn):
         if not gammalt:
             d["kod"] = kontrollkod(d)
             d["typnamn"] = TYPNAMN[typ]
+            ref = d.get("ersatt_i_arende", "")
+            if ref and re.fullmatch(r"[0-9]{4}-[0-9]{4}", ref):
+                d["ref_text"] = f"i ärende {ref}"
+            elif ref:
+                d["ref_text"] = f"({ref})"
+            else:
+                d["ref_text"] = ""
             ut.append(d)
     return ut
 
@@ -316,15 +319,14 @@ def registrera(conn, store, did, data, filnamn, mime, user, bekraftar):
     if not kan:
         raise ValueError(f"Ingen i beslutet kan få rätten att besluta: {', '.join(p['namn'] for p in d['personer'])}. "
                          "Gör ett nytt utkast.")
-    hid, aid, nu = _ta_emot(conn, store, d, data, filnamn, mime, user, bekraftar,
-                            "Delegationsbeslut – beslut om maskning och avslag", "Delegationsbeslut om allmänna handlingar",
-                            "delegationsbeslut.pdf")
+    hid, nu = _ta_emot(conn, store, d, data, filnamn, mime, user, bekraftar,
+                       "Delegationsbeslut – beslut om maskning och avslag",
+                       "delegationsbeslut.pdf")
     tidigare = galler(conn)
+    ref = f"(handling {hid})"  # i besluten: "med stöd av delegationsbeslut (handling 19)"
     with conn:
         if tidigare:
             conn.execute("UPDATE delegation SET status = 'UPPHORD' WHERE id = ?", (tidigare["id"],))
-        arende_nr = conn.execute("SELECT arende_nr FROM arende WHERE id = ?", (aid,)).fetchone()[0]
-        ref = f"i ärende {arende_nr}"
         conn.execute("UPDATE delegation SET status = 'GALLER', handling_id = ?, registrerad_av = ?, registrerad_at = ? "
                      "WHERE id = ?", (hid, str(user["id"]), nu.isoformat(), did))
         fore = {r["id"]: r["far_besluta"] for r in conn.execute("SELECT id, far_besluta FROM anvandare")}
@@ -336,10 +338,10 @@ def registrera(conn, store, did, data, filnamn, mime, user, bekraftar):
         utan = [p["namn"] for p in d["personer"] if p["id"] not in far]
         namn = ", ".join(p["namn"] for p in d["personer"] if p["id"] in far) or "ingen"
         logg(conn, "ANVANDARE", "UPDATE", "delegation", did, aktor_id=str(user["id"]),
-             efter=json.dumps({"status": "GALLER", "handling_id": hid, "arende": arende_nr,
+             efter=json.dumps({"status": "GALLER", "handling_id": hid,
                                "personer": [p["namn"] for p in d["personer"]], "fick_inte_ratt": utan,
                                "ersatter": tidigare["id"] if tidigare else None}, ensure_ascii=False))
-        _ta_bort_inaktuella(conn, did, arende_nr, hid, user, nu)
+        _ta_bort_inaktuella(conn, did, hid, user, nu)
         for aid_, var in fore.items():
             ny = 1 if aid_ in far else 0  # det som faktiskt blev av: UPDATE ovan hoppar över avstängda och bytta roller
             if var != ny:
@@ -413,26 +415,23 @@ def registrera_aterkallelse(conn, store, did, data, filnamn, mime, user, bekraft
     if not d:
         raise LookupError("Utkastet finns inte.")
     namn = ", ".join(p["namn"] for p in d["personer"])
-    rubrik = f"Återkallelse av delegation – {namn}"
-    if len(rubrik) > 80:
-        rubrik = f"Återkallelse av delegation – {len(d['personer'])} personer"
-    hid, aid, nu = _ta_emot(conn, store, d, data, filnamn, mime, user, bekraftar,
-                            "Beslut om återkallelse av delegation – maskning och avslag", rubrik, "aterkallelse.pdf")
+    hid, nu = _ta_emot(conn, store, d, data, filnamn, mime, user, bekraftar,
+                       "Beslut om återkallelse av delegation – maskning och avslag", "aterkallelse.pdf")
     ids = [p["id"] for p in d["personer"]]
+    ref = f"handling {hid}"
     with conn:
-        arende_nr = conn.execute("SELECT arende_nr FROM arende WHERE id = ?", (aid,)).fetchone()[0]
         conn.execute("UPDATE delegation SET status = 'REGISTRERAD', handling_id = ?, registrerad_av = ?, registrerad_at = ? "
                      "WHERE id = ?", (hid, str(user["id"]), nu.isoformat(), did))
         logg(conn, "ANVANDARE", "UPDATE", "delegation", did, aktor_id=str(user["id"]),
-             efter=json.dumps({"typ": "ATERKALLELSE", "status": "REGISTRERAD", "handling_id": hid, "arende": arende_nr,
+             efter=json.dumps({"typ": "ATERKALLELSE", "status": "REGISTRERAD", "handling_id": hid,
                                "personer": [p["namn"] for p in d["personer"]]}, ensure_ascii=False))
-        _ta_bort_inaktuella(conn, did, arende_nr, hid, user, nu)
+        _ta_bort_inaktuella(conn, did, hid, user, nu)
         for r in conn.execute(f"SELECT id, far_besluta, delegation_ref FROM anvandare WHERE id IN ({','.join('?' * len(ids))})", ids).fetchall():
             if r["far_besluta"]:
                 conn.execute("UPDATE anvandare SET far_besluta = 0 WHERE id = ?", (r["id"],))
                 logg(conn, "ANVANDARE", "UPDATE", "anvandare", r["id"], aktor_id=str(user["id"]),
                      fore=json.dumps({"far_besluta": 1, "delegation_ref": r["delegation_ref"]}),
-                     efter=json.dumps({"far_besluta": 0, "delegation_ref": r["delegation_ref"], "aterkallelse": f"i ärende {arende_nr}"}))
+                     efter=json.dumps({"far_besluta": 0, "delegation_ref": r["delegation_ref"], "aterkallelse": ref}))
         for r in conn.execute("SELECT id, roll FROM anvandare WHERE aktiv = 1 AND id != ?", (user["id"],)).fetchall():
             conn.execute("INSERT INTO notis (ts, roll, anvandare_id, handling_id, skal, lank) VALUES (?, ?, ?, ?, ?, ?)",
                          (nu.isoformat(), r["roll"], r["id"], hid,

@@ -10,12 +10,11 @@ import argparse
 from mcp.client.streamable_http import streamablehttp_client
 from mcp import ClientSession
 
-def bygg_systemprompt(handbok_text, sekretess_text, ihp_text, tagg_text):
+def bygg_systemprompt(handbok_text, ihp_text, tagg_text):
     """Bygg systemprompt med handboken för klassning."""
     from .katalog import ladda_uppdrag
     uppdrag = ladda_uppdrag()
     klassning = uppdrag["klassning"]
-    sekretess = uppdrag.get("sekretess", "")
 
     return f"""# Autodiarium AI Agent
 
@@ -24,14 +23,8 @@ Du är en AI-agent som klassar inkommande handlingar i ett svenskt diarium.
 ## Klassning (handbok)
 {klassning}
 
-## Sekretessmarkering (handbok)
-{sekretess}
-
 ## Manual (handbok)
 {handbok_text}
-
-## Sekretesskatalog
-{sekretess_text}
 
 ## Informationshanteringsplan
 {ihp_text}
@@ -41,13 +34,12 @@ Du är en AI-agent som klassar inkommande handlingar i ett svenskt diarium.
 
 ## Svarsformat
 Returnera JSON med: avsikt, allman_status, process_kod, riktning, datum,
-avsandare, mottagare, beskrivning, sekretess_lagrum, sekretess_falt, larm.
+avsandare, mottagare, beskrivning, larm.
 
-sekretess_falt får bara innehålla avsandare och mottagare. Beskrivningen döljs aldrig: skriv den alltid neutral, utan
-namn och känsliga uppgifter. Går det inte, skriv en mer allmän beskrivning.
+Beskrivningen döljs aldrig: skriv den alltid neutral, utan namn och känsliga uppgifter. Går det inte, skriv en mer allmän beskrivning.
 
 larm är null eller en av: krankning, hot, vald, oro, skyddad_identitet.
-osakerheter: lista det du inte är helt säker på (SEKRETESS, ALLMAN_STATUS, PROCESS, AVSANDARE_MOTTAGARE, DATUM,
+osakerheter: lista det du inte är helt säker på (ALLMAN_STATUS, PROCESS, AVSANDARE_MOTTAGARE, DATUM,
 BESKRIVNING). Var ärlig. Hellre en osäkerhet för mycket: registratorn granskar då den handlingen noggrannare.
 taggar: 1–8 slugs ur listan Taggar ovan. Aldrig namn eller känsliga ord."""
 
@@ -65,7 +57,6 @@ def get_llm_url():
 # Det modellen själv säger att den är osäker på. Osäkerhet om sekretess eller om handlingen är allmän ger röd färg,
 # annat gul. Modellen kan bara göra färgen sämre, aldrig bättre (se service.ai_sakerhet).
 OSAKERHETER = {
-    "SEKRETESS": ("ROD", "AI-stödet är osäkert på sekretessmarkeringen."),
     "ALLMAN_STATUS": ("ROD", "AI-stödet är osäkert på om handlingen är allmän."),
     "PROCESS": ("GUL", "AI-stödet är osäkert på processen."),
     "AVSANDARE_MOTTAGARE": ("GUL", "AI-stödet är osäkert på avsändare eller mottagare."),
@@ -74,7 +65,7 @@ OSAKERHETER = {
 }
 
 
-def klassa_schema(lagrum, processer, taggar=()):
+def klassa_schema(processer, taggar=()):
     """JSON-schema med enums från serverns resurser; llama.cpp tvingar formen via grammatik."""
     s = lambda *v: {"type": "string", "enum": list(v)}
     return {
@@ -88,16 +79,13 @@ def klassa_schema(lagrum, processer, taggar=()):
             "avsandare": {"type": "string"},
             "mottagare": {"type": "string"},
             "beskrivning": {"type": "string", "maxLength": 80},
-            "sekretess_lagrum": {"type": "array", "items": s(*lagrum)},
-            "sekretess_falt": {"type": "array", "items": s("avsandare", "mottagare")},
             "motivering": {"type": "string"},
             "larm": {"anyOf": [s("krankning", "hot", "vald", "oro", "skyddad_identitet"), {"type": "null"}]},
             "taggar": {"type": "array", "items": s(*taggar), "maxItems": 8} if taggar else {"type": "array", "maxItems": 0},
             "osakerheter": {"type": "array", "items": s(*OSAKERHETER), "maxItems": len(OSAKERHETER)},
         },
         "required": ["avsikt", "allman_status", "process_kod", "riktning", "datum", "avsandare",
-                     "mottagare", "beskrivning", "sekretess_lagrum", "sekretess_falt", "motivering", "larm", "taggar",
-                     "osakerheter"],
+                     "mottagare", "beskrivning", "motivering", "larm", "taggar", "osakerheter"],
     }
 
 
@@ -377,7 +365,7 @@ async def granska_kanslighet(handling_text, llm=None):
     return lagrum_for_kategorier(svar.get("kategorier")), (svar.get("skal") or "").strip()
 
 
-async def begaran_forslag_once(call_tool, llm):
+async def begaran_forslag_once(call_tool, llm, sekretess_text=""):
     """Gå igenom begäran som väntar och ge AI-förslag."""
     from .katalog import LAGRUM
     
@@ -514,6 +502,61 @@ Utgå från handlingens sekretessmarkering när den finns. Välj det lagrum som 
             # Kasta påhittade handling_id som inte finns bland kandidaterna
             valid_ids = set(kandidate_ids)
             val = [v for v in val if v.get("handling_id") in valid_ids]
+            
+            # Pröva känslighet: granska dokumentet innan status fastställs.
+            # Registreringen gör inte sekretessprövning, så den görs här när handlingar väljs till begäran.
+            doc_texts = {}
+            for v in val:
+                hid = v.get("handling_id")
+                try:
+                    h = await call_tool("handling_hamta", {"id": hid})
+                    doc_texts[hid] = json.dumps(h, ensure_ascii=False, default=str)
+                except Exception as e:
+                    logging.getLogger(__name__).warning("handling_hamta för %s misslyckades: %s", hid, e)
+            
+            # Granska känslighet.
+            for v in val:
+                hid = v.get("handling_id")
+                doc_text = doc_texts.get(hid)
+                if not doc_text:
+                    continue
+                try:
+                    lagrum_funna, skal3 = await granska_kanslighet(doc_text, llm)
+                    if lagrum_funna:
+                        if v.get("status") == "OFFENTLIG":
+                            v["status"] = "DELVIS"
+                            v["lagrum"] = lagrum_funna[0]
+                            v["motivering"] = (v.get("motivering", "") +
+                                f" AI-granskningen hittade känslig uppgift ({lagrum_funna[0]}): {skal3}").strip()
+                        elif not v.get("lagrum"):
+                            v["lagrum"] = lagrum_funna[0]
+                            v["motivering"] = (v.get("motivering", "") +
+                                f" AI-granskningen hittade ({lagrum_funna[0]}): {skal3}").strip()
+                except Exception as e:
+                    logging.getLogger(__name__).warning("granska_kanslighet för handling %s misslyckades: %s", hid, e)
+            
+            # Kontrollera lagrum för varje vald handling som har ett.
+            for v in val:
+                lagrum = v.get("lagrum")
+                if not lagrum:
+                    continue
+                hid = v.get("handling_id")
+                doc_text = doc_texts.get(hid)
+                if not doc_text:
+                    continue
+                try:
+                    nytt, osaker, skal = await kontrollera_lagrum(
+                        sekretess_text, doc_text, lagrum, v.get("motivering", ""), llm=llm)
+                    if nytt != lagrum:
+                        v["lagrum"] = nytt
+                        v["motivering"] = (v.get("motivering", "") +
+                            f" AI:n ändrade lagrummet till {nytt}: {skal}").strip()
+                    if osaker:
+                        v["motivering"] = (v.get("motivering", "") +
+                            " AI:n är osäker på lagrummet" + (f": {skal}" if skal else "") +
+                            " Beslutsfattaren prövar.").strip()
+                except Exception as e:
+                    logging.getLogger(__name__).warning("kontrollera_lagrum för handling %s misslyckades: %s", hid, e)
             
             # Omvandla tom lagrum till None, rensa för OFFENTLIG
             provning = []
@@ -771,10 +814,18 @@ async def process_inkorg_once(token, llm_func=None):
                     del_ = ast.literal_eval(block.text)
                 inkorg.extend(del_ if isinstance(del_, list) else [del_])
 
+            # Sekretesskatalogen behövs för begäranbehandlingen (kontroll av lagrum).
+            sekretess_text = ""
+            try:
+                sekretess = await session.read_resource("manual://sekretesskatalog")
+                sekretess_text = sekretess.contents[0].text if sekretess.contents else ""
+            except Exception as e:
+                print(f"Failed to read sekretesskatalog: {e}")
+
             # Inget nytt, eller bara sådant som nyss misslyckades: bara begäran-steget.
             if not [x for x in inkorg if time.time() - _MISSLYCKADE.get(x.get("id"), 0) >= OMFORSOK_EFTER]:
                 if riktig_modell:
-                    await begaran_forslag_once(mcp_call_tool(session), ask_llm)
+                    await begaran_forslag_once(mcp_call_tool(session), ask_llm, sekretess_text)
                     await arende_forslag_once(mcp_call_tool(session), ask_llm)
                 return
 
@@ -786,13 +837,6 @@ async def process_inkorg_once(token, llm_func=None):
             except Exception as e:
                 print(f"Failed to read handbok: {e}")
                 handbok_text = ""
-
-            try:
-                sekretess = await session.read_resource("manual://sekretesskatalog")
-                sekretess_text = sekretess.contents[0].text if sekretess.contents else ""
-            except Exception as e:
-                print(f"Failed to read sekretesskatalog: {e}")
-                sekretess_text = ""
 
             try:
                 ihp = await session.read_resource("manual://ihp")
@@ -817,9 +861,9 @@ async def process_inkorg_once(token, llm_func=None):
             if llm_func is ask_llm:
                 import functools
                 llm_func = functools.partial(ask_llm, schema=klassa_schema(
-                    list(json.loads(sekretess_text or "{}")), list(json.loads(ihp_text or "{}")), slugs))
+                    list(json.loads(ihp_text or "{}")), slugs))
 
-            system_prompt = bygg_systemprompt(handbok_text, sekretess_text, ihp_text, tagg_text)
+            system_prompt = bygg_systemprompt(handbok_text, ihp_text, tagg_text)
 
             for item in inkorg:
                 handling_id = item.get("id")
@@ -897,8 +941,6 @@ async def process_inkorg_once(token, llm_func=None):
                     "avsandare": klassa_result.get("avsandare", ""),
                     "mottagare": klassa_result.get("mottagare", ""),
                     "beskrivning": klassa_result.get("beskrivning", ""),
-                    "sekretess_lagrum": klassa_result.get("sekretess_lagrum", []),
-                    "sekretess_falt": _dolda_falt(klassa_result.get("sekretess_falt")),
                     "motivering": klassa_result.get("motivering", ""),
                     "larm": klassa_result.get("larm"),
                 }
@@ -907,36 +949,6 @@ async def process_inkorg_once(token, llm_func=None):
                     fore = str(handling.get(falt) or "")
                     if "@" in fore and "@" not in str(args[falt] or ""):
                         args[falt] = fore
-                
-                # Tredje passet (körs före kontrollen): leta efter känsliga uppgifter som första passet missade.
-                extra, skal3 = await granska_kanslighet(handling_text, ask_llm if riktig_modell else llm_func)
-                nya_lagrum = [x for x in extra if x not in args["sekretess_lagrum"]]
-                if nya_lagrum:
-                    oro.append(("ROD", "Den första genomgången missade en känslig uppgift som den andra hittade ("
-                                + ", ".join(nya_lagrum) + ")."))
-                    args["sekretess_lagrum"] = list(args["sekretess_lagrum"]) + nya_lagrum
-                    args["motivering"] = (args["motivering"] + f" Granskningen hittade fler känsliga uppgifter "
-                                          f"({', '.join(nya_lagrum)}): {skal3}").strip()
-                # Ett fält döljs bara med ett lagrum. Utan lagrum döljs inget (servern säger annars nej).
-                if args["sekretess_falt"] and not args["sekretess_lagrum"]:
-                    args["sekretess_falt"] = []
-
-                # Andra passet: pröva den föreslagna markeringen mot katalogen innan den sparas.
-                if args["sekretess_lagrum"]:
-                    forsta = args["sekretess_lagrum"][0]
-                    nytt, osaker, skal = await kontrollera_lagrum(
-                        sekretess_text, handling_text, forsta, args["motivering"])
-                    if nytt != forsta:
-                        oro.append(("ROD", f"Kontrollen bytte lagrum från {forsta} till {nytt}."))
-                        args["sekretess_lagrum"] = [nytt] + [x for x in args["sekretess_lagrum"][1:] if x != nytt]
-                        args["motivering"] = (args["motivering"] + f" AI:n ändrade lagrummet till {nytt}: {skal}").strip()
-                    if osaker:
-                        oro.append(("ROD", "Kontrollen kunde inte avgöra om lagrummet passar."))
-                        args["motivering"] = (args["motivering"] + " AI:n är osäker på lagrummet"
-                                              + (f": {skal}" if skal else "")
-                                              + " Registratorn får pröva vid granskningen.").strip()
-                    if len(args["motivering"]) > 500:
-                        args["motivering"] = args["motivering"][:500]
                 
                 if UTAN_TANKE:
                     oro.append(("GUL", "Modellen tänkte för länge och fick svara utan att tänka igenom handlingen."))
@@ -981,8 +993,6 @@ async def process_inkorg_once(token, llm_func=None):
                             "avsandare": klassa_result.get("avsandare", ""),
                             "mottagare": klassa_result.get("mottagare", ""),
                             "beskrivning": klassa_result.get("beskrivning", ""),
-                            "sekretess_lagrum": klassa_result.get("sekretess_lagrum", []),
-                            "sekretess_falt": _dolda_falt(klassa_result.get("sekretess_falt")),
                             "larm": klassa_result.get("larm")
                         })
                         result = await session.call_tool("handling_klassa", args)
@@ -1041,7 +1051,7 @@ async def process_inkorg_once(token, llm_func=None):
 
             # Begäran: AI-förslag på handlingar (bara med den riktiga modellen; testerna anropar steget själva).
             if riktig_modell:
-                await begaran_forslag_once(mcp_call_tool(session), ask_llm)
+                await begaran_forslag_once(mcp_call_tool(session), ask_llm, sekretess_text)
                 await arende_forslag_once(mcp_call_tool(session), ask_llm)
             # Annars (test) görs begäran- och ärendesteget utanpå.
 

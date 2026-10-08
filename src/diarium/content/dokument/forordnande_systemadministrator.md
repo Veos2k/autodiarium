@@ -1,21 +1,21 @@
 id: forordnande_systemadministrator
 kategori: dokument
 variabler: ["namn", "galler_fran", "galler_till", "aterkallas_av", "ort", "datum", "underskrift_namn", "version", "faststalld_datum", "faststalld_av", "tidigare_version"]
-nar_anvands: När någon utses till systemadmin.
+nar_anvands: När någon utses till systemadministratör.
 ---
 
-# Förordnande och uppdragsbeskrivning: Systemadmin
+# Förordnande och uppdragsbeskrivning: Systemadministratör
 
 > Mall. Granskas av jurist innan den används första gången.
 
 ## Syfte
-Utser en person till systemadmin och beskriver uppdraget.
+Utser en person till systemadministratör och beskriver uppdraget.
 
 ## Lagstöd
 Delegationsordningen för allmänna handlingar. Offentlighets- och sekretesslagen och skollagen enligt uppdragsbeskrivningen.
 
 ## Förordnande
-{{namn}} förordnas som systemadmin från {{galler_fran}} till {{galler_till}}.
+{{namn}} förordnas som systemadministratör från {{galler_fran}} till {{galler_till}}. I Autodiarium har uppdraget rollen Systemadmin.
 
 ## Uppdraget
 - sköta drift, säkerhetskopior och återläsningstester

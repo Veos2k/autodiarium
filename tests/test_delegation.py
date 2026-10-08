@@ -107,9 +107,9 @@ def test_hela_flodet_utkast_underskrift_registrering(env):
     assert rader(db, "SELECT COUNT(*) FROM delegation WHERE status = 'GALLER'") == 1
     assert rader(db, "SELECT COUNT(*) FROM delegation WHERE status = 'UPPHORD'") == 1
     assert rader(db, f"SELECT far_besluta FROM anvandare WHERE id = {rita_id}") == 1
-    assert rader(db, f"SELECT delegation_ref FROM anvandare WHERE id = {rita_id}").startswith("i ärende ")
+    assert rader(db, f"SELECT delegation_ref FROM anvandare WHERE id = {rita_id}")== f"(handling {hid})"
     assert rader(db, f"SELECT riktning FROM handling WHERE id = {hid}") == "UPPRATTAD"
-    assert rader(db, f"SELECT arende_id FROM handling WHERE id = {hid}")
+    assert rader(db, f"SELECT arende_id FROM handling WHERE id = {hid}") is None  # fri handling, inget ärende (2026-10-08)
     assert rader(db, f"SELECT COUNT(*) FROM notis WHERE anvandare_id = {bo_id} AND handling_id = {hid}") == 1
     assert rader(db, f"SELECT COUNT(*) FROM notis WHERE anvandare_id = {rut_id} AND handling_id = {hid}") == 1
     assert rader(db, f"SELECT COUNT(*) FROM audit_logg WHERE tabell = 'delegation' AND rad_id = '{did}'") >= 2
@@ -218,11 +218,10 @@ def test_aterkallelse_pdf_text(env):
     pdf = rita.get(f"/api/delegation/aterkallelse/{did}/pdf")
     assert pdf.status_code == 200 and pdf.headers["content-type"] == "application/pdf"
     text = _pdf_text(pdf.content)
-    arende = rader(db, "SELECT a.arende_nr FROM delegation d JOIN handling h ON h.id = d.handling_id JOIN arende a ON a.id = h.arende_id "
-                       "WHERE d.status = 'GALLER'")
+    nr = rader(db, "SELECT handling_id FROM delegation WHERE status = 'GALLER'")
     for maste in ("Beslut om återkallelse av delegation", "Exempelskolan AB", "Kontrollkod: A", "Bo Beslutsfattare", "Beslutet gäller från den dag",
                   "Ordförande", "Ledamot", "Ort och datum", "Så registreras beslutet", "2 kap. 3 a §", "6 kap.", "23 kap.", "29 kap.",
-                  "[kontrollera med jurist]", f"ärende {arende}"):
+                  "[kontrollera med jurist]", f"delegationsbeslutet, handling {nr}."):
         assert maste in text, maste
     assert "2027-01-01" not in text.replace("-\n", "-") and "Delegationsbeslut om allmänna handlingar" not in text
     # Samma lagstöd som i delegationsbeslutet.
@@ -259,12 +258,10 @@ def test_registrera_aterkallelse(env):
     assert rader(db, f"SELECT status FROM delegation WHERE id = {did}") == "REGISTRERAD"
     assert rader(db, "SELECT COUNT(*) FROM delegation WHERE typ = 'DELEGATION' AND status = 'GALLER'") == 1
     assert rader(db, "SELECT id FROM delegation WHERE typ = 'DELEGATION' AND status = 'GALLER'") == gallande
-    # Handling och nytt ärende.
+    # En fri handling, inget ärende (användaren 2026-10-08).
     assert rader(db, f"SELECT riktning || avsandare || process_kod FROM handling WHERE id = {hid}") == "UPPRATTADStyrelsen9.9"
     assert rader(db, f"SELECT beskrivning FROM handling WHERE id = {hid}") == "Beslut om återkallelse av delegation – maskning och avslag"
-    rubrik = rader(db, f"SELECT a.rubrik FROM handling h JOIN arende a ON a.id = h.arende_id WHERE h.id = {hid}")
-    assert rubrik == "Återkallelse av delegation – Bo Beslutsfattare"
-    assert rader(db, f"SELECT COUNT(DISTINCT arende_id) FROM handling WHERE id IN (SELECT handling_id FROM delegation WHERE id IN ({did}, {gallande}))") == 2
+    assert rader(db, f"SELECT arende_id FROM handling WHERE id = {hid}") is None
     # Loggen och notiserna.
     assert rader(db, f"SELECT COUNT(*) FROM audit_logg WHERE tabell = 'delegation' AND rad_id = '{did}'") >= 2
     rad = sqlite3.connect(db).execute(f"SELECT fore, efter FROM audit_logg WHERE tabell = 'anvandare' AND rad_id = '{bo_id}' "

@@ -21,20 +21,21 @@ def conn(tmp_path):
 
 def test_systemprompten_innehaller_klassningens_handbok():
     from diarium.agent import bygg_systemprompt
-    p = bygg_systemprompt(handbok_text="H", sekretess_text="{}", ihp_text="{}", tagg_text="- anmalan: Anmälan (dokumenttyp)")
+    p = bygg_systemprompt(handbok_text="H", ihp_text="{}", tagg_text="- anmalan: Anmälan (dokumenttyp)")
     kl = ladda_uppdrag()["klassning"]
-    for rad in ("Sätter du ett larm", "OSL 23:2 st.2", "Rätt och fel"):
+    for rad in ("Ingen sekretessprövning vid registreringen", "Ett larm", "Rätt och fel"):
         assert rad in kl and rad in p, rad
     assert "{handbok_text}" not in p and "- anmalan: Anmälan" in p
-    assert "sekretess_lagrum" in p and "larm" in p
+    # Registreringen sätter inget lagrum och döljer inget (användaren 2026-10-08).
+    assert "sekretess_lagrum" not in p and "sekretess_falt" not in p and "larm" in p
 
 
-def test_larm_utan_lagrum_nekas(conn):
-    with pytest.raises(ValueError, match="larm kräver sekretess_lagrum"):
-        s.klassa(conn, 1, **ARGS, sekretess_lagrum=[], larm="krankning")
+def test_larm_utan_lagrum_godtas(conn):
+    """Sekretess prövas vid en begäran, inte vid registreringen: ett larm behöver inget lagrum (användaren 2026-10-08)."""
+    s.klassa(conn, 1, **ARGS, sekretess_lagrum=[], larm="krankning")
+    assert conn.execute("SELECT process_kod FROM handling WHERE id = 1").fetchone()[0] is not None
     fel = s.klassa_kontrollera(conn, 1, **ARGS, sekretess_lagrum=[], larm="krankning")
-    assert any("larm kräver sekretess_lagrum" in f for f in (fel.get("fel") if isinstance(fel, dict) else fel))
-    assert conn.execute("SELECT process_kod FROM handling WHERE id = 1").fetchone()[0] is None
+    assert not any("larm" in f for f in (fel.get("fel") if isinstance(fel, dict) else fel) or [])
 
 
 def test_larm_med_lagrum_och_utan_larm_fungerar(conn):

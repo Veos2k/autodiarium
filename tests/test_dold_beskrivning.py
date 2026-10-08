@@ -79,8 +79,9 @@ def test_inskickat_beskrivning_i_sekretess_falt_doljer_inget(env):
 # --- AI, MCP och chatt --------------------------------------------------------------------------------------------
 
 def test_ai_schemat_och_agenten_tillater_inte_beskrivning():
-    s = klassa_schema([LAGRUM], ["3.1"])
-    assert s["properties"]["sekretess_falt"]["items"]["enum"] == ["avsandare", "mottagare"]
+    # Registreringen döljer inga fält längre (användaren 2026-10-08). Gamla svar filtreras ändå.
+    s = klassa_schema(["3.1"])
+    assert "sekretess_falt" not in s["properties"] and "sekretess_lagrum" not in s["properties"]
     assert _dolda_falt(["avsandare", "beskrivning", "mottagare"]) == ["avsandare", "mottagare"]
     assert _dolda_falt(None) == []
 

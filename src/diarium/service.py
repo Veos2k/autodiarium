@@ -339,8 +339,7 @@ def klassa(conn, handling_id, avsikt, allman_status, process_kod,
            motivering=None, aktor=("SYSTEM", None), modell=None,
            manual_version=None, larm=None, sakerhet=None):
     """Klassa en handling. Server-side validering av allt. sakerhet: agentens bedömning {"niva", "skal"}."""
-    if larm is not None and (not sekretess_lagrum):
-        raise ValueError("larm kräver sekretess_lagrum")
+    # Larm utan lagrum är tillåtet: sekretess prövas vid en begäran, inte vid registreringen (användaren 2026-10-08).
     row = conn.execute(
         "SELECT * FROM handling WHERE id = ?",
         (handling_id,)
@@ -2004,9 +2003,6 @@ def klassa_kontrollera(conn, handling_id, avsikt, allman_status, process_kod,
                        motivering=None, larm=None):
     """Torkörning av klassa - returnerar fel utan att skriva."""
     fel = []
-    if larm is not None and (not sekretess_lagrum):
-        fel.append("larm kräver sekretess_lagrum")
-    
     # Kontrollera att handlingen finns
     row = conn.execute("SELECT * FROM handling WHERE id = ?", (handling_id,)).fetchone()
     if row is None:
