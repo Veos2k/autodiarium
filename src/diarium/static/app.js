@@ -1067,3 +1067,45 @@ document.addEventListener('submit', e => {
     d.addEventListener('focusin', visa);
     smal.addEventListener('change', visa);
 })();
+
+// Sekretessen ändras av en människa: skriv varför, AI-stödet kontrollerar, sedan sparar man (användaren 2026-10-08).
+(() => {
+    const form = document.querySelector('form#uppgifter');
+    const rad = document.getElementById('sekretess-kontroll-rad');
+    if (!form || !rad) return;
+    const svar = document.getElementById('sekretess-kontroll-svar');
+    const knapp = document.getElementById('btn-sekretess-kontroll');
+    const skal = document.getElementById('f-sekretess-skal');
+    const las = () => [...form.querySelectorAll('[name=sekretess_lagrum]:checked, [name=sekretess_falt]:checked')]
+        .map(b => b.name + '=' + b.value).sort().join();
+    const start = las();
+    form.addEventListener('change', e => {
+        if (!/^sekretess_(lagrum|falt)$/.test(e.target.name || '')) return;
+        rad.hidden = las() === start;
+        // En kontroll gäller bara exakt de värden som kontrollerades.
+        svar.hidden = true; svar.innerHTML = ''; knapp.hidden = false; knapp.disabled = false;
+    });
+    knapp.addEventListener('click', async () => {
+        if (!skal.value.trim()) { skal.focus(); return; }
+        knapp.disabled = true;
+        svar.hidden = false;
+        svar.innerHTML = '<p role="status">AI-stödet kontrollerar ändringen …</p>';
+        const m = document.cookie.match(/(?:^|; )csrf=([^;]+)/);
+        try {
+            const r = await fetch(form.getAttribute('hx-post') + '/sekretess-kontroll', {method: 'POST', body: new FormData(form),
+                headers: Object.assign({'HX-Request': 'true'}, m ? {'X-CSRF': m[1]} : {})});
+            if (!r.ok) {
+                let d = 'Något gick fel (' + r.status + ').';
+                try { d = (await r.json()).detail || d; } catch (_) {}
+                throw new Error(d);
+            }
+            svar.innerHTML = await r.text();
+            knapp.hidden = true;
+        } catch (err) {
+            svar.innerHTML = '';
+            const p = document.createElement('p'); p.className = 'fel'; p.textContent = err.message || 'Något gick fel. Försök igen.';
+            svar.appendChild(p);
+            knapp.disabled = false;
+        }
+    });
+})();

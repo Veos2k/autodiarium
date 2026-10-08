@@ -233,6 +233,7 @@ def verktyg_for(roll):
                         "dolj_ta_bort": {"type": "array", "items": {"type": "string",
                                                                     "enum": sorted(service.ALLOWED_SEKRETESS_FALT)},
                                          "description": "Fält som inte längre ska döljas i diariet"},
+                        "skal": {"type": "string", "description": "Personens skäl, krävs när sekretessen ändras"},
                     },
                 }
             }
@@ -867,6 +868,28 @@ def andra_handling(conn, user, sida, args):
         return {"fel": str(e)}, None
     if not andrat:
         return {"fel": "Uppgifterna är redan så. Det finns inget att ändra."}, None
+    # Sekretessändring kräver skäl och AI-kontroll
+    sekretess_kontroll_id = None
+    if any(f in ("sekretess_lagrum", "sekretess_falt") for f in andrat):
+        skal = str(args.get("skal", "")).strip()
+        if not skal:
+            return {"fel": "Säg varför du vill ändra sekretessen. AI-stödet kontrollerar ändringen först."}, None
+        # AI-stödet kontrollerar ändringen innan frågan visas. Chatten körs i en händelseloop: kontrollen i en egen tråd.
+        import asyncio
+        from concurrent.futures import ThreadPoolExecutor
+        from .agent import granska_sekretessandring
+        from .katalog import LAGRUM
+        h = conn.execute("SELECT beskrivning, avsandare, mottagare, sekretess_lagrum, sekretess_falt FROM handling WHERE id = ?",
+                         (hid,)).fetchone()
+        handling_text = f"Beskrivning: {h['beskrivning']}\nAvsändare: {h['avsandare'] or '–'}\nMottagare: {h['mottagare'] or '–'}"
+        fore_data = {"sekretess_lagrum": json.loads(h["sekretess_lagrum"] or "[]"), "sekretess_falt": json.loads(h["sekretess_falt"] or "[]")}
+        efter_data = {k: (andrat[k][1] if k in andrat else fore_data[k]) for k in fore_data}
+        katalog_text = "\n".join(f"- {k}: {v['skyddar']}" for k, v in LAGRUM.items())
+        with ThreadPoolExecutor(1) as ex:
+            svar = ex.submit(asyncio.run, granska_sekretessandring(handling_text, fore_data, efter_data, skal, katalog_text)).result()
+        rad = service.sekretess_kontroll_skapa(conn, hid, str(user["id"]), efter_data["sekretess_lagrum"],
+                                               efter_data["sekretess_falt"], skal, svar)
+        sekretess_kontroll_id = rad["id"]
     delar = [_andring_text(conn, falt, fore, efter) for falt, (fore, efter) in andrat.items()]
     granskad = conn.execute("SELECT granskad_av FROM handling WHERE id = ?", (hid,)).fetchone()["granskad_av"]
     fraga = f"Vill du ändra handling {hid}: " + "; ".join(delar) + "?"
@@ -881,8 +904,14 @@ def andra_handling(conn, user, sida, args):
     falt = {"andringar": json.dumps({k: v[1] for k, v in andrat.items()}, ensure_ascii=False),
             "fore": json.dumps({k: v[0] for k, v in andrat.items()}, ensure_ascii=False)}
     # Modellen får se frågan, så att svaret inte upprepar det som frågan redan säger (en sak sägs på ett ställe)
+    if sekretess_kontroll_id:
+        falt["sekretess_kontroll_id"] = str(sekretess_kontroll_id)
+        fraga += f" AI-stödet {_AI_SVAR[svar['instammer']]}: {svar['kommentar']}"
     return ({"vantar_pa_svar": True, "fragan_under_ditt_svar": fraga},
             {"action": f"/api/handlingar/{hid}/chatt-andring", "falt": falt, "fraga": fraga})
+
+
+_AI_SVAR = {True: "instämmer", False: "har en invändning", None: "kunde inte kontrollera ändringen"}
 
 
 def _andring_text(conn, falt, fore, efter):

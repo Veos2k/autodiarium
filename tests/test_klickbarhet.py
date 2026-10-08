@@ -11,7 +11,7 @@ from urllib.parse import urldefrag
 import pytest
 from bs4 import BeautifulSoup
 
-from test_ui_flows import KOD, env, htmx_post, hx_element, logga_in, rader  # noqa: F401
+from test_ui_flows import KOD, env, htmx_post, hx_element, logga_in, rader, sekretess_kontroll# noqa: F401
 
 FILTYPER = {"/filer/": ("application/pdf", "image/", "message/", "text/plain", "text/html", "application/octet-stream"),
             "/api/logg/export": ("text/csv",), "/sok.csv": ("text/csv",), "/diarieutdrag.csv": ("text/csv",), "/api/beslut/": ("application/zip",)}
@@ -155,8 +155,9 @@ def test_alla_falt_redigeras_direkt_i_tabellen(env):
             "sekretess_lagrum", "sekretess_falt", "taggar", "kanal"} <= namn
     tagg = rader(db, "SELECT namn FROM tagg WHERE godkand = 1 ORDER BY id LIMIT 1")
     tagg_id = rader(db, "SELECT id FROM tagg WHERE godkand = 1 ORDER BY id LIMIT 1")
+    kid = sekretess_kontroll(client, hid, ["OSL 23:1"])
     r = _spara(client, hid, {"avsandare": "Skolverket", "riktning": "UPPRATTAD", "datum": "2027-03-01T09:30",
-                             "process_kod": "3.1", "sekretess_lagrum": ["OSL 23:1"], "sekretess_falt": [],
+                             "process_kod": "3.1", "sekretess_lagrum": ["OSL 23:1"], "sekretess_falt": [], "sekretess_kontroll_id": kid,
                              "kanal": "BREV", "taggar": [str(tagg_id)], "beskrivning": "Brev om skolskjuts"},
                godkann=True)
     assert r.status_code == 200, r.text

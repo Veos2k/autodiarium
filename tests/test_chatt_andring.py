@@ -64,7 +64,8 @@ def test_chatten_foreslar_sekretessmarkering_och_dolt_falt(env, monkeypatch):
     hid = rader(db, "SELECT MIN(id) FROM handling WHERE gallrad_at IS NULL AND makulerad_at IS NULL "
                     "AND (sekretess_lagrum IS NULL OR sekretess_lagrum = '[]') AND avsandare IS NOT NULL AND avsandare != ''")
     logga_in(client, "ADMIN")
-    r = _fraga(client, monkeypatch, hid, sekretess_lagrum_lagg_till=["OSL 23:2 st.2"], dolj_lagg_till=["avsandare"])
+    r = _fraga(client, monkeypatch, hid, sekretess_lagrum_lagg_till=["OSL 23:2 st.2"], dolj_lagg_till=["avsandare"],
+               skal="Handlingen rör en elevs hälsa.")
     text = BeautifulSoup(r.text, "html.parser").select_one("form.chatt-bekrafta").get_text(" ", strip=True)
     assert "till ”OSL 23:2 st.2”" in text and "till ”avsändare”" in text
     assert "tar bort ett skydd" not in text
@@ -79,9 +80,14 @@ def test_chatten_foreslar_sekretessmarkering_och_dolt_falt(env, monkeypatch):
     assert json.loads(rader(db, f"SELECT sekretess_lagrum FROM handling WHERE id = {hid}")) == ["OSL 23:2 st.2"]
     assert json.loads(rader(db, f"SELECT sekretess_falt FROM handling WHERE id = {hid}")) == ["avsandare"]
     # Att ta bort markeringen igen säger tydligt att ett skydd tas bort.
+    # Utan skäl frågar chatten inget: en människas sekretessändring kontrolleras först av AI-stödet (2026-10-08).
     r = _fraga(client, monkeypatch, hid, sekretess_lagrum_ta_bort=["OSL 23:2 st.2"], dolj_ta_bort=["avsandare"])
+    assert BeautifulSoup(r.text, "html.parser").select_one("form.chatt-bekrafta") is None
+    r = _fraga(client, monkeypatch, hid, sekretess_lagrum_ta_bort=["OSL 23:2 st.2"], dolj_ta_bort=["avsandare"],
+               skal="Fel handling markerades.")
     text = BeautifulSoup(r.text, "html.parser").select_one("form.chatt-bekrafta").get_text(" ", strip=True)
-    assert "tar bort ett skydd" in text
+    assert "tar bort ett skydd" in text and "AI-stödet instämmer" in text
+    assert rader(db, "SELECT skal FROM sekretess_kontroll ORDER BY id DESC LIMIT 1") == "Fel handling markerades."
 
 
 def test_chatten_kan_inte_dolja_utan_lagrum_eller_hitta_pa_lagrum(env, monkeypatch):

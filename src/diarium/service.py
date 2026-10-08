@@ -1101,7 +1101,7 @@ KANALER = ("INTAKE", "MEJL", "BREV", "SKANNER", "UPPLADDNING", "UPLOAD", "TELEFO
 
 
 def handling_andra(conn, handling_id, nya, aktor=("ANVANDARE", None), godkann_av=None, via=None, spara=True,
-                   rensa_dold_beskrivning=False):
+                   rensa_dold_beskrivning=False, sekretess_kontroll_id=None):
     """En människa ändrar uppgifter i en handling direkt.
 
     nya: dict med de fält i ANDRA_FALT som formuläret skickar. datum är lokal tid
@@ -1199,6 +1199,26 @@ def handling_andra(conn, handling_id, nya, aktor=("ANVANDARE", None), godkann_av
         fel.append("Ange lagrum när du döljer uppgifter i diariet.")
     if fel:
         raise ValueError(" ".join(fel))
+    # En människa som ändrar sekretessen skriver varför, och AI-stödet kontrollerar först (användaren 2026-10-08).
+    # Kontrollen gäller exakt de nya värdena, samma person och handling, en gång och högst en timme.
+    kontroll = None
+    # "beskrivning" tas bort av systemet när registratorn sparar en ny beskrivning (rensa_dold_beskrivning): ingen kontroll.
+    utan_beskr = lambda falt: sorted(set(falt) - {"beskrivning"})  # noqa: E731
+    if spara and aktor[0] == "ANVANDARE" and (sorted(fore["sekretess_lagrum"]) != sorted(efter["sekretess_lagrum"])
+                                              or utan_beskr(fore["sekretess_falt"]) != utan_beskr(efter["sekretess_falt"])):
+        kontroll = conn.execute("SELECT * FROM sekretess_kontroll WHERE id = ?",
+                                (sekretess_kontroll_id,)).fetchone() if sekretess_kontroll_id else None
+        if kontroll is None:
+            raise ValueError("Skriv varför du ändrar sekretessen. AI-stödet kontrollerar ändringen först.")
+        k_efter = json.loads(kontroll["efter"])
+        if (kontroll["handling_id"] != handling_id or str(kontroll["anvandare_id"]) != str(aktor[1])
+                or sorted(k_efter["sekretess_lagrum"]) != sorted(efter["sekretess_lagrum"])
+                or utan_beskr(k_efter["sekretess_falt"]) != utan_beskr(efter["sekretess_falt"])):
+            raise ValueError("AI-stödet kontrollerade en annan ändring. Låt det kontrollera igen.")
+        if kontroll["anvand_at"]:
+            raise ValueError("Kontrollen är redan använd. Låt AI-stödet kontrollera igen.")
+        if (stockholm_now() - datetime.fromisoformat(kontroll["skapad_at"])).total_seconds() > 3600:
+            raise ValueError("Kontrollen är äldre än en timme. Låt AI-stödet kontrollera igen.")
 
     andrat = {k: (fore[k], efter[k]) for k in ANDRA_FALT if efter[k] != fore[k]}
     if not spara:
@@ -1229,11 +1249,15 @@ def handling_andra(conn, handling_id, nya, aktor=("ANVANDARE", None), godkann_av
                                  [(handling_id, t) for t in efter["taggar"]])
             if "beskrivning" in andrat:
                 fts_uppdatera(conn, handling_id, efter["beskrivning"])
+            kanal = ("andring efter granskning" if h["granskad_av"] else "granskning") + (f" via {via}" if via else "")
+            orsak = None
+            if kontroll:
+                orsak = f"Skäl: {kontroll['skal']} AI-stödet {_AI_KONTROLL[kontroll['ai_instammer']]}: {kontroll['ai_kommentar'] or ''}".strip()
+                conn.execute("UPDATE sekretess_kontroll SET anvand_at = ? WHERE id = ?", (stockholm_now().isoformat(), kontroll["id"]))
             logg(conn, aktor[0], "UPDATE", "handling", handling_id,
                  fore=json.dumps({k: v[0] for k, v in andrat.items()}, ensure_ascii=False),
                  efter=json.dumps({k: v[1] for k, v in andrat.items()}, ensure_ascii=False),
-                 kanal=("andring efter granskning" if h["granskad_av"] else "granskning")
-                 + (f" via {via}" if via else ""),
+                 kanal=kanal, orsak=orsak,
                  aktor_id=aktor[1])
             if "sekretess_lagrum" in andrat:
                 begaran_tidsmal_uppdatera_for_handling(conn, handling_id, aktor)
@@ -1243,6 +1267,32 @@ def handling_andra(conn, handling_id, nya, aktor=("ANVANDARE", None), godkann_av
             logg(conn, aktor[0], "UPDATE", "handling", handling_id,
                  efter=json.dumps({"granskad_av": godkann_av}, ensure_ascii=False), aktor_id=aktor[1])
     return andrat
+
+
+_AI_KONTROLL = {1: "instämde", 0: "hade en invändning", None: "kunde inte kontrollera"}
+
+
+def sekretess_kontroll_skapa(conn, handling_id, user_id, nya_lagrum, nya_falt, skal, svar):
+    """Spara AI-stödets kontroll av en människas sekretessändring. svar = {"instammer": bool|None, "kommentar": str}.
+    handling_andra kräver raden för att spara ändringen. Returnerar raden som dict."""
+    row = conn.execute("SELECT sekretess_lagrum, sekretess_falt FROM handling WHERE id = ?", (handling_id,)).fetchone()
+    if row is None:
+        raise LookupError("Handlingen finns inte.")
+    fore = {"sekretess_lagrum": json.loads(row["sekretess_lagrum"] or "[]"), "sekretess_falt": json.loads(row["sekretess_falt"] or "[]")}
+    efter = {"sekretess_lagrum": sorted(nya_lagrum), "sekretess_falt": sorted(nya_falt)}
+    instammer = None if svar.get("instammer") is None else int(bool(svar["instammer"]))
+    nu = stockholm_now().isoformat()
+    with conn:
+        kid = conn.execute(
+            "INSERT INTO sekretess_kontroll (handling_id, anvandare_id, fore, efter, skal, ai_instammer, ai_kommentar, skapad_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (handling_id, user_id, json.dumps(fore, ensure_ascii=False), json.dumps(efter, ensure_ascii=False),
+             skal, instammer, svar.get("kommentar"), nu)).lastrowid
+        logg(conn, "ANVANDARE", "CREATE", "sekretess_kontroll", kid, aktor_id=user_id,
+             efter=json.dumps({"handling_id": handling_id, **efter, "skal": skal, "ai_instammer": instammer,
+                               "ai_kommentar": svar.get("kommentar")}, ensure_ascii=False))
+    return {"id": kid, "handling_id": handling_id, "fore": fore, "efter": efter, "skal": skal,
+            "ai_instammer": instammer, "ai_kommentar": svar.get("kommentar"), "skapad_at": nu}
 
 
 def rattelse_foresla(conn, handling_id, falt, nytt_varde, orsak,
@@ -1489,6 +1539,85 @@ def begaran_ta_bort(conn, begaran_id, handling_id, aktor=("SYSTEM", None)):
              aktor_id=aktor[1])
         begaran_tidsmal_uppdatera(conn, begaran_id, aktor)
 
+
+
+
+
+def diarieutdrag_bygg(conn, fran=None, till=None):
+    """Utdrag ur diariet för allmänheten med samma regler som /diarieutdrag.csv: dolda uppgifter blir [sekretess],
+    handlingar som inte är allmänna följer inte med. fran och till är ÅÅÅÅ-MM-DD eller None.
+    Returnerar (CSV-text med BOM, handlingarnas id)."""
+    import csv
+    import io
+    from .soklista import sok_lista, csv_cell, FILTER
+    from .ui import KODER, bara_namn
+    p = {k: "" for k in FILTER}
+    p.update({k: v for k, v in (("fran", fran), ("till", till)) if v})
+    rader = [r for r in sok_lista(conn, p, per_sida=100000)["rader"] if r["allman_status"] != "EJ_ALLMAN"]
+    ut = io.StringIO()
+    w = csv.writer(ut, delimiter=";")
+    w.writerow(["Nr", "Ärende", "Datum", "Riktning", "Avsändare", "Mottagare", "Beskrivning"])
+    for r in rader:
+        dolt = lambda f, v: "[sekretess]" if f in r["dolda"] else v  # noqa: E731
+        w.writerow([csv_cell(x) for x in [
+            r["id"], r["arende_nr"] or "", (r["datum"] or "")[:10], KODER.get(r["riktning"], r["riktning"] or ""),
+            dolt("avsandare", bara_namn(r["avsandare"])), dolt("mottagare", bara_namn(r["mottagare"])),
+            dolt("beskrivning", r["beskrivning"] or "")]])
+    return "\ufeff" + ut.getvalue(), [r["id"] for r in rader]
+
+
+DIARIEUTDRAG = "Diarieutdrag"  # början på beskrivningen: så känns utdraget igen i begäran
+
+
+def diarieutdrag_for_begaran(conn, begaran_id, fran=None, till=None, user=None):
+    """Personen vill ha hela diariet (eller en period). Utdraget sparas som en upprättad handling i begärans ärende
+    och läggs i begäran. Ett tidigare utdrag i begäran tas bort ur den. Handlingar i utdraget som AI-stödet inte
+    har prövat för sekretess prövas nu (sekretess_begar). Utdraget lämnas alltid ut som till vem som helst
+    (användarens beslut 2026-10-08). Returnerar (handlingens id, antal handlingar som AI-stödet nu prövar)."""
+    from .overklagande import _upprattad
+    from .store import get_store
+    b = conn.execute("SELECT status, arende_id, sokande FROM begaran WHERE id = ?", (begaran_id,)).fetchone()
+    if not b:
+        raise LookupError("Begäran finns inte.")
+    if b["status"] != "NY":
+        raise BegaranLast("Diarieutdraget läggs till innan handlingarna prövas.")
+    aktor = ("ANVANDARE", str(user["id"]))
+    text, ids = diarieutdrag_bygg(conn, fran, till)
+    period = f" {fran or 'från början'} – {till or 'i dag'}" if fran or till else ""
+    hid = _upprattad(conn, get_store(), user, b["arende_id"], text.encode("utf-8"),
+                     f"diarieutdrag_{stockholm_now():%Y%m%d}.csv", f"{DIARIEUTDRAG}{period}, för allmänheten",
+                     mottagare=b["sokande"], mime="text/csv")
+    for (gammal,) in conn.execute("SELECT bh.handling_id FROM begaran_handling bh JOIN handling h ON h.id = bh.handling_id "
+                                  "WHERE bh.begaran_id = ? AND h.beskrivning LIKE ? AND h.id != ?",
+                                  (begaran_id, DIARIEUTDRAG + "%", hid)).fetchall():
+        begaran_ta_bort(conn, begaran_id, gammal, aktor=aktor)
+    begaran_lagg_till(conn, begaran_id, [hid], skal="Diarieutdrag. Uppgifter som är dolda i diariet står som [sekretess].",
+                      aktor=aktor)
+    oprovade = [r[0] for r in conn.execute(
+        f"SELECT id FROM handling WHERE sekretess_ai_at IS NULL AND id IN ({','.join('?' * len(ids))})", ids)] if ids else []
+    return hid, sekretess_begar(conn, oprovade, aktor) if oprovade else 0
+
+
+def begaran_barn_skapa(conn, forsta_id, user):
+    """En vårdnadshavare som begär hela diariet vill också ha handlingar om sitt barn. Det blir en egen begäran
+    (ett eget ärende) som hänvisar till den första. Där prövas sekretessen mot vårdnadshavaren, och känsliga
+    handlingar lämnas bara ut efter kontroll av legitimation eller med rekommenderat brev (leverans.py).
+    Returnerar den nya begärans id."""
+    forsta = conn.execute("SELECT b.sokande, b.sokande_kontakt, b.arende_id, a.arende_nr FROM begaran b "
+                          "JOIN arende a ON a.id = b.arende_id WHERE b.id = ?", (forsta_id,)).fetchone()
+    if not forsta:
+        raise LookupError("Begäran finns inte.")
+    uid = str(user["id"])
+    barn_id, barn_arende = begaran_skapa(
+        conn, typ="TF", kanal="EGEN", sokande=forsta["sokande"], kontakt=forsta["sokande_kontakt"],
+        text=f"Vårdnadshavaren begär handlingar om sitt barn (hör ihop med begäran {forsta['arende_nr']}).",
+        aktor=("ANVANDARE", uid))
+    with conn:
+        lid = conn.execute("INSERT INTO arende_lank (from_id, till_id, typ, skapad_at, skapad_av) VALUES (?, ?, 'RELATERAT', ?, ?)",
+                           (barn_arende, forsta["arende_id"], stockholm_now().isoformat(), uid)).lastrowid
+        logg(conn, "ANVANDARE", "CREATE", "arende_lank", lid, aktor_id=uid,
+             efter=json.dumps({"from_id": barn_arende, "till_id": forsta["arende_id"], "typ": "RELATERAT"}))
+    return barn_id
 
 
 def begaran_uppgifter(conn, begaran_id, sokande=None, kontakt=None,

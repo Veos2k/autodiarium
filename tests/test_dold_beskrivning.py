@@ -9,7 +9,7 @@ from urllib.parse import urlencode
 import pytest
 from bs4 import BeautifulSoup
 
-from test_ui_flows import env, falt, logga_in, rader  # noqa: F401
+from test_ui_flows import env, falt, logga_in, rader, sekretess_kontroll# noqa: F401
 from test_chatt import FalskModell, _chatta_pa, _klicka_ja, anrop, svar
 
 from diarium import chatt, service
@@ -71,7 +71,8 @@ def test_inskickat_beskrivning_i_sekretess_falt_doljer_inget(env):
     client, db = env
     hid = _hid(db)
     logga_in(client, "ADMIN")
-    r = _spara(client, hid, [("sekretess_falt", "beskrivning"), ("sekretess_lagrum", LAGRUM)])
+    kid = sekretess_kontroll(client, hid, [LAGRUM])
+    r = _spara(client, hid, [("sekretess_falt", "beskrivning"), ("sekretess_lagrum", LAGRUM), ("sekretess_kontroll_id", kid)])
     assert r.status_code == 200, r.text
     assert "beskrivning" not in _falt(db, hid)
 
@@ -143,6 +144,9 @@ def test_dold_beskrivning_sedan_tidigare_visas_varning_och_forblir_dold_i_diarie
     assert rader(db, f"SELECT beskrivning FROM v_diarium WHERE id = {hid}") == "[sekretess]"
 
 
+SYS = ("SYSTEM", None)  # tjänsten utan människa: sekretesskontrollen (2026-10-08) gäller inte
+
+
 def test_annat_an_formularet_tar_inte_bort_markeringen(env, monkeypatch):
     client, db = env
     hid = _hid(db)
@@ -150,11 +154,11 @@ def test_annat_an_formularet_tar_inte_bort_markeringen(env, monkeypatch):
     c = sqlite3.connect(db)
     c.row_factory = sqlite3.Row
     # Annan sparning i tjänsten (till exempel en ändring av avsändaren eller att dölja avsändaren)
-    service.handling_andra(c, hid, {"avsandare": "Någon AB", "sekretess_falt": ["avsandare"]})
+    service.handling_andra(c, hid, {"avsandare": "Någon AB", "sekretess_falt": ["avsandare"]}, aktor=SYS)
     assert _falt(db, hid) == ["avsandare", "beskrivning"]
-    service.handling_andra(c, hid, {"sekretess_falt": []})
+    service.handling_andra(c, hid, {"sekretess_falt": []}, aktor=SYS)
     assert _falt(db, hid) == ["beskrivning"], "att sluta dölja avsändaren rör inte beskrivningen"
-    service.handling_andra(c, hid, {"sekretess_falt": [], "sekretess_lagrum": []})
+    service.handling_andra(c, hid, {"sekretess_falt": [], "sekretess_lagrum": []}, aktor=SYS)
     assert _falt(db, hid) == ["beskrivning"], "inte heller när lagrummet tas bort"
     # rättelse
     service.rattelse_godkann(c, hid, "sekretess_falt", '["mottagare"]', None, "admin")
@@ -163,7 +167,7 @@ def test_annat_an_formularet_tar_inte_bort_markeringen(env, monkeypatch):
     # chatten: Ja på en ändring av annat, och dolj_ta_bort av beskrivning
     logga_in(client, "ADMIN")
     monkeypatch.setattr(chatt, "anropa_llm", FalskModell(
-        anrop("andra_handling", dolj_ta_bort=["mottagare", "beskrivning"], kanal="MEJL"), svar("Vill du?")))
+        anrop("andra_handling", dolj_ta_bort=["mottagare", "beskrivning"], kanal="MEJL", skal="Mottagaren är en myndighet."), svar("Vill du?")))
     r = _chatta_pa(client, "Ändra", f"/handlingar/{hid}")
     _klicka_ja(client, r.text)
     assert "beskrivning" in _falt(db, hid) and "mottagare" not in _falt(db, hid)

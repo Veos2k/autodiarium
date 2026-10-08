@@ -398,6 +398,8 @@ KLART_API = [
     ("POST", r"/api/begaran/\d+/inga-handlingar", "Klart. Begäran är avslutad: det fanns inga handlingar."),
     ("POST", r"/api/begaran/\d+/till-provning", "Klart. Begäran väntar nu på beslut."),
     ("POST", r"/api/begaran/\d+/kommentar", "Klart. Kommentaren är sparad."),
+    ("POST", r"/api/begaran/\d+/diarieutdrag", "Klart. Diarieutdraget ligger i begäran."),
+    ("POST", r"/api/begaran/\d+/vardnadshavare", "Klart. Begäran om handlingar om barnet är registrerad."),
     ("POST", r"/api/notiser/lasta", "Klart. Notiserna är markerade som lästa."),
     ("POST", r"/api/delegation", "Klart. Utkastet till delegationsbeslut är skapat."),
     ("POST", r"/api/delegation/\d+/underskriven", "Klart. Det underskrivna delegationsbeslutet är registrerat och gäller."),

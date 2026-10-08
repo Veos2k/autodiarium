@@ -35,6 +35,17 @@ def logga_in(client, roll):
     return client
 
 
+def sekretess_kontroll(client, hid, lagrum=(), dolda=(), skal="Uppgiften rör en elevs hälsa."):
+    """Som knappen Låt AI-stödet kontrollera: returnerar kontrollens id, som formuläret sedan skickar med."""
+    data = [("skal", skal)] + [("sekretess_lagrum", l) for l in lagrum] + [("sekretess_falt", f) for f in dolda]
+    from urllib.parse import urlencode
+    r = client.post(f"/api/handlingar/{hid}/sekretess-kontroll", content=urlencode(data),
+                    headers={"HX-Request": "true", "X-CSRF": client.cookies.get("csrf"),
+                             "Content-Type": "application/x-www-form-urlencoded"})
+    assert r.status_code == 200, r.text
+    return BeautifulSoup(r.text, "html.parser").find("button", attrs={"name": "sekretess_kontroll_id"})["value"]
+
+
 def falt(el):
     """Namn/värde för inputs i el, som en användare fyllt i: alla rutor ikryssade, tomma textfält ifyllda."""
     data = []
@@ -46,8 +57,9 @@ def falt(el):
             if i.has_attr("checked"):
                 data.append((n, i.get("value", "on")))
         elif i.get("type") == "checkbox":
-            # "Dölj i diariet" ändras bara medvetet (kräver lagrum och att beskrivningen inte röjer uppgiften).
-            if n != "sekretess_falt" or i.has_attr("checked"):
+            # Sekretessen ändras bara medvetet: "Dölj i diariet" kräver lagrum och att beskrivningen inte röjer uppgiften,
+            # och en människas ändring av sekretessen kontrolleras först av AI-stödet (användaren 2026-10-08).
+            if n not in ("sekretess_falt", "sekretess_lagrum") or i.has_attr("checked"):
                 data.append((n, i.get("value", "on")))
         elif i.name == "select":
             opt = i.find("option")

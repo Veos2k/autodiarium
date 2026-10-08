@@ -405,6 +405,19 @@ CREATE TABLE IF NOT EXISTS godkannande (
     resultat TEXT,
     fel TEXT
 );
+CREATE TABLE IF NOT EXISTS sekretess_kontroll (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    handling_id INTEGER NOT NULL,
+    anvandare_id INTEGER NOT NULL,
+    fore TEXT,
+    efter TEXT,
+    skal TEXT NOT NULL,
+    ai_instammer INTEGER,
+    ai_kommentar TEXT,
+    skapad_at TEXT NOT NULL,
+    anvand_at TEXT
+);
+
 
 """
 

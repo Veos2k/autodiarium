@@ -1036,9 +1036,11 @@ async def handling_spara(request: Request, id: int):
             nya["taggar"].append(t["id"])
         try:
             # Sparas beskrivningen här tas en äldre markering "dold beskrivning" bort (registratorn har sett varningen).
+            sekretess_kontroll_id = str(form.get("sekretess_kontroll_id", "")).strip() or None
             andrat = handling_andra(conn, id, nya, aktor=("ANVANDARE", str(user["id"])),
                                     rensa_dold_beskrivning="beskrivning" in nya,
-                                    godkann_av=user["namn"] if request.query_params.get("godkann") == "1" and not ai_efter else None)
+                                    godkann_av=user["namn"] if request.query_params.get("godkann") == "1" and not ai_efter else None,
+                                    sekretess_kontroll_id=int(sekretess_kontroll_id) if sekretess_kontroll_id else None)
         except ValueError as e:
             raise HTTPException(400, str(e))
         if ai_efter and request.headers.get("HX-Request"):
@@ -1077,6 +1079,43 @@ async def handling_spara(request: Request, id: int):
 
 
 from .service import ANDRA_FALT  # noqa: E402
+
+@app.post("/api/handlingar/{id}/sekretess-kontroll")
+async def handling_sekretess_kontroll(request: Request, id: int):
+    """Personen anger varför hen ändrar sekretessen. AI:n kontrollerar. Returnerar fragment med svar."""
+    user = require_role(request, "ADMIN")
+    form = await request.form()
+    skal = str(form.get("skal", "")).strip()
+    if not skal:
+        raise HTTPException(400, "Skriv varför du ändrar sekretessen.")
+    nya_lagrum = form.getlist("sekretess_lagrum")
+    nya_falt = form.getlist("sekretess_falt")
+    conn = get_db()
+    try:
+        # Hämta handlingstext och sekretesskatalog
+        from .agent import granska_sekretessandring
+        h = conn.execute("SELECT beskrivning, avsandare, mottagare FROM handling WHERE id = ?", (id,)).fetchone()
+        if h is None:
+            raise HTTPException(404, "Handlingen finns inte.")
+        handling_text = "Beskrivning: " + str(h["beskrivning"]) + "\nAvsändare: " + str(h["avsandare"] or "–") + "\nMottagare: " + str(h["mottagare"] or "–")
+        fore_row = conn.execute("SELECT sekretess_lagrum, sekretess_falt FROM handling WHERE id = ?", (id,)).fetchone()
+        fore = {"sekretess_lagrum": json.loads(fore_row["sekretess_lagrum"] or "[]"),
+                "sekretess_falt": json.loads(fore_row["sekretess_falt"] or "[]")}
+        efter = {"sekretess_lagrum": sorted(nya_lagrum), "sekretess_falt": sorted(nya_falt)}
+        # Hämta sekretesskatalogen
+        from .katalog import LAGRUM
+        katalog_text = "\n".join("- " + k + ": " + v["skyddar"] for k, v in LAGRUM.items())
+        svar = await granska_sekretessandring(handling_text, fore, efter, skal, katalog_text)
+        from .service import sekretess_kontroll_skapa
+        rad = sekretess_kontroll_skapa(conn, id, str(user["id"]), nya_lagrum, nya_falt, skal, svar)
+        from html import escape
+        rubrik = {True: "AI-stödet instämmer", False: "AI-stödet har en invändning", None: "AI-stödet kunde inte kontrollera"}[svar["instammer"]]
+        html = (f'<p><strong>{rubrik}.</strong> {escape(svar["kommentar"] or "")}</p>'
+                '<p>Du bestämmer. Spara ändringen om du vill, eller ändra markeringen och kontrollera igen.</p>'
+                f'<button type="submit" name="sekretess_kontroll_id" value="{rad["id"]}">Spara ändringen</button>')
+        return Response(content=html, media_type="text/html")
+    finally:
+        conn.close()
 CHATT_ANDRING_FALT = set(ANDRA_FALT)  # samma uppgifter som AI-stödet föreslår (beslut 2026-09-30)
 
 
@@ -1102,8 +1141,10 @@ async def handling_chatt_andring(request: Request, id: int):
             raise HTTPException(400, str(e))
         if json.dumps({k: v[0] for k, v in nu.items()}, sort_keys=True) != json.dumps(fore, sort_keys=True):
             raise HTTPException(409, "Handlingen har ändrats sedan chatten frågade. Inget är sparat. Fråga chatten igen.")
+        sekretess_kontroll_id = str(form.get("sekretess_kontroll_id", "")).strip() or None
         try:
-            andrat = handling_andra(conn, id, nya, aktor=("ANVANDARE", str(user["id"])), via="chatten")
+            andrat = handling_andra(conn, id, nya, aktor=("ANVANDARE", str(user["id"])), via="chatten",
+                                    sekretess_kontroll_id=int(sekretess_kontroll_id) if sekretess_kontroll_id else None)
         except ValueError as e:
             raise HTTPException(400, str(e))
         _via_chatten(conn, form, user, "handling", id)
@@ -2725,6 +2766,57 @@ async def begaran_kommentera_endpoint(request: Request, id: int):
                         headers=kvitto(svar, **{"HX-Refresh": "true"}), media_type="application/json")
     finally:
         conn.close()
+
+
+@app.post("/api/begaran/{id}/diarieutdrag")
+async def begaran_diarieutdrag_endpoint(request: Request, id: int):
+    """Lägg till ett diarieutdrag till begäran."""
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    form = await request.form()
+    fran = form.get("fran")
+    till = form.get("till")
+
+    conn = get_db()
+    try:
+        from .service import diarieutdrag_for_begaran
+        handling_id, oklar = diarieutdrag_for_begaran(conn, id, fran, till, user)
+    except LookupError as e:
+        raise HTTPException(404, str(e))
+    except BegaranLast as e:
+        raise HTTPException(409, str(e))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    finally:
+        conn.close()
+
+    resp = {"ok": True, "handling_id": handling_id, "oklar": oklar}
+    if request.headers.get("HX-Request"):
+        return Response(content=json.dumps(resp), headers={"HX-Refresh": "true"},
+                        media_type="application/json")
+    return resp
+
+
+@app.post("/api/begaran/{id}/vardnadshavare")
+async def begaran_vardnadshavare_endpoint(request: Request, id: int):
+    """Registrera en begäran om handlingar om vårdnadshavarens barn."""
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+
+    conn = get_db()
+    try:
+        from .service import begaran_barn_skapa
+        barn_id = begaran_barn_skapa(conn, id, user)
+    except LookupError as e:
+        raise HTTPException(404, str(e))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    finally:
+        conn.close()
+
+    resp = {"ok": True, "barn_id": barn_id}
+    if request.headers.get("HX-Request"):
+        return Response(content=json.dumps(resp), headers={"HX-Refresh": "true"},
+                        media_type="application/json")
+    return resp
 
 
 @app.post("/api/notiser/lasta")

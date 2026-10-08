@@ -345,6 +345,41 @@ def lagrum_for_kategorier(kategorier):
     return list(dict.fromkeys(KANSLIGA_KATEGORIER[x] for x in k))
 
 
+async def granska_sekretessandring(handling_text, fore, efter, skal, sekretess_text, llm=None):
+    """Kontrollera en människas ändring av en sekretessmarkering.
+    Returnerar {"instammer": bool, "kommentar": str}.
+    Fel/timeout -> {"instammer": None, "kommentar": "AI-stödet kunde inte kontrollera ändringen just nu."}."""
+    from .katalog import LAGRUM
+    llm = llm or ask_llm
+    schema = {
+        "type": "object",
+        "properties": {
+            "instammer": {"type": ["boolean", "null"]},
+            "kommentar": {"type": "string", "maxLength": 500},
+        },
+        "required": ["instammer", "kommentar"],
+    }
+    fore_lagrum = fore.get("sekretess_lagrum", [])
+    fore_falt = fore.get("sekretess_falt", [])
+    efter_lagrum = efter.get("sekretess_lagrum", [])
+    efter_falt = efter.get("sekretess_falt", [])
+    delar = ["Sekretesskatalog:", sekretess_text, "",
+             "Handling:", handling_text[:2000], "",
+             "Före: lagrum=" + str(fore_lagrum) + ", dolda fält=" + str(fore_falt),
+             "Efter: lagrum=" + str(efter_lagrum) + ", dolda fält=" + str(efter_falt),
+             "Personens skäl: " + skal, "",
+             "Kontrollera ändringen mot katalogen och 5 kap. 2 § OSL. "
+             "Instämmer du? Säg kort varför, eller förklara kort vad som verkar fel. Du beslutar inget."]
+    prompt = "\n".join(delar)
+    try:
+        svar = await llm(prompt, KONTROLL_SYSTEM, schema)
+        instammer = svar.get("instammer")
+        if instammer is not None:
+            instammer = bool(instammer)
+        return {"instammer": instammer, "kommentar": (svar.get("kommentar") or "").strip()}
+    except Exception as e:
+        print("granska_sekretessandring misslyckades: " + str(e))
+        return {"instammer": None, "kommentar": "AI-stödet kunde inte kontrollera ändringen just nu."}
 async def granska_kanslighet(handling_text, llm=None):
     """Tredje passet. Returnerar (lagrum som borde finnas med, skäl). Går det inte, ([], "")."""
     llm = llm or ask_llm

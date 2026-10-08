@@ -84,6 +84,14 @@
     <tr><th scope="row"><label for="f-kanal">Kom in via</label></th>
         <td><select id="f-kanal" name="kanal" required>{% if handling.kanal_kod not in kanaler %}<option value="" disabled selected>Klicka för att välja</option>{% endif %}{% for k in kanaler %}<option value="{{ k }}"{% if handling.kanal_kod == k %} selected{% endif %}>{{ koder.get(k, k) }}</option>{% endfor %}</select></td></tr>
 </table>
+<div id="sekretess-kontroll-rad" hidden class="notis info">
+    <h3>Varför ändrar du sekretessen?</h3>
+    <p>AI-stödet kontrollerar ändringen innan du sparar. Du bestämmer.</p>
+    <label for="f-sekretess-skal">Skäl</label>
+    <textarea id="f-sekretess-skal" name="skal" rows="3" maxlength="500"></textarea>
+    <button type="button" id="btn-sekretess-kontroll" class="sekundar">Låt AI-stödet kontrollera</button>
+</div>
+<div id="sekretess-kontroll-svar" class="notis info" hidden aria-live="polite"></div>
 <div class="knapprad">
 {% if handling.granskad_av %}
     <button type="submit">Spara ändringar</button> <span class="sparlage" role="status" aria-live="polite"></span>

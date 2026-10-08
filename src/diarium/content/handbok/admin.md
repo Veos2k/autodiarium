@@ -43,6 +43,8 @@ Alla uppgifter står i tabellen på handlingens sida, och du ändrar dem direkt 
 
 **Dölj … i diariet** finns under avsändare och mottagare. Rutan döljer bara det fältet i det offentliga diariet. Handlingen syns ändå där, med datum och diarienummer. Dölj så lite som möjligt. Beskrivningen kan inte döljas och visas alltid, så skriv den utan namn och utan känsliga uppgifter. Se [Dölj i diariet](/wiki/osl-5#dolj). Ange också lagrum under Sekretess. Beskrivningen får inte innehålla ord från ett dolt fält. Om handlingen inte är granskad visar sidan AI:ns skäl för förslaget.
 
+**Ändrar du sekretessen** (lagrum eller Dölj … i diariet) visas rutan **Varför ändrar du sekretessen?** Skriv skälet och klicka **Låt AI-stödet kontrollera**. AI-stödet jämför ändringen med sekretesskatalogen och svarar om det instämmer eller har en invändning. Du bestämmer. Klicka **Spara ändringen** om du vill spara. Ditt skäl och AI-stödets svar sparas i loggen. Kontrollen gäller bara just den ändringen, en gång och i högst en timme. Ändrar du markeringen igen kontrollerar AI-stödet på nytt. Svarar AI-stödet inte kan du ändå spara. Godkänner eller avslår du AI-stödets eget förslag behövs ingen kontroll. Samma sak gäller i chatten: säg varför, så kontrollerar AI-stödet innan frågan visas.
+
 Har AI-stödet föreslagit en ändring i en granskad handling syns förslaget under **Rättelser att godkänna** på Idag. Godkänn eller avslå det.
 
 Själva filen ändras aldrig.
@@ -82,6 +84,10 @@ Alla begäranden finns under **Begäran** i menyn. Där ser du pågående och kl
 9. **Expediera** när beslutet är fattat: skicka handlingarna eller boka tid för läsning på plats. Använd svarsmallarna. Klicka sedan **Markera som expedierad** på begäransidan eller på Idag. Innehåller handlingarna sekretess gäller särskilda regler: se Ombud, fullmakt och säker leverans nedan.
 
 **Tidsmål:** lagen säger att vi ska svara inom rimlig tid 2027–2028 (29 kap. 16 a § skollagen) och genast eller skyndsamt från 2029-01-01 (2 kap. 15–16 §§ TF). Skolans egna mål räknas i arbetsdagar, utan helger och helgdagar. Som standard är målet samma arbetsdag, och två arbetsdagar när begäran behöver sekretessprövning. Begäran får det längre målet så fort en handling i den har en sekretessmarkering eller maskning har påbörjats. Du ställer in målen under **Inställningar → Tidsmål för begäran**. Rutinen står under Hjälp, Dokumentmallar: Rutin för begäran om allmän handling.
+
+**Hela diariet:** vill personen ha hela diariet, eller diariet för en period, klicka **Lägg till diarieutdraget** under **Vill personen ha hela diariet?** på begäran. Välj datum om personen vill ha en viss period. Utdraget blir en upprättad handling (en tabell) i begärans ärende. Det lämnas alltid ut som till vem som helst. Uppgifter som är dolda i diariet står som [sekretess], och handlingar som inte är allmänna är inte med. Har AI-stödet inte prövat sekretessen i alla handlingar gör det det nu, också utanför sin arbetstid. Sidan säger hur många som är kvar. Gör om utdraget när de är klara. Det nya utdraget ersätter det gamla i begäran.
+
+**Vårdnadshavare:** vill en vårdnadshavare också ha handlingar om sitt barn, klicka **Registrera en begäran om handlingar om barnet**. Det blir en egen begäran i ett eget ärende, som hänvisar till den första. Där prövas sekretessen mot vårdnadshavaren. Känsliga handlingar lämnas bara ut mot legitimation eller med rekommenderat brev.
 
 **Avgift:** läsa på plats är alltid gratis (29 kap. 16 b § skollagen). För kopior gäller den avgift som styrelsen har fastställt. Fyll i den under **Inställningar → Avgifter för kopior**. Fyll också i Swishnumret. Systemet räknar avgiften och skriver den, med Swishnumret, i beslutet och i svaret. Saknas avgiften tas ingen avgift ut, och beslutet och svaret säger det. Hitta aldrig på ett belopp.
 

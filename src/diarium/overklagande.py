@@ -219,12 +219,12 @@ def _kontrollera_fil(data, filnamn, mime):
     return ext
 
 
-def _upprattad(conn, store, user, arende_id, pdf, filnamn, beskrivning, mottagare=None):
-    """Spara en PDF som skolan har skrivit som en upprättad handling i ärendet. Returnerar handlingens id."""
+def _upprattad(conn, store, user, arende_id, pdf, filnamn, beskrivning, mottagare=None, mime="application/pdf"):
+    """Spara en fil (oftast PDF) som skolan har skrivit som en upprättad handling i ärendet. Returnerar handlingens id."""
     from .intake import ingest
     nu = stockholm_now()
     aktor = ("ANVANDARE", str(user["id"]))
-    hid = ingest(conn, store, pdf, filnamn, "application/pdf", aktor=aktor)
+    hid = ingest(conn, store, pdf, filnamn, mime, aktor=aktor)
     handling_koppla(conn, hid, arende_id, aktor=aktor)
     with conn:
         conn.execute("""UPDATE handling SET riktning = 'UPPRATTAD', allman_status = 'ALLMAN', kanal = 'EGEN', inkom_at = NULL,

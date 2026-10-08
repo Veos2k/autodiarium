@@ -502,6 +502,28 @@ Sök efter {{ "personuppgifter om personen" if b.arende_typ == "BEGARAN_GDPR" el
 {% endif %}
 </section>
 
+
+{% if b.kod == "NY" and kan_samla and b.arende_typ != "BEGARAN_GDPR" %}
+<section class="kort" id="diarieutdrag">
+<h2>Vill personen ha hela diariet?</h2>
+<p>Lägg till ett diarieutdrag. Det lämnas ut som till vem som helst. Uppgifter som är dolda i diariet står som [sekretess].
+Välj datum om personen vill ha en viss period.</p>
+<form hx-post="/api/begaran/{{ b.id }}/diarieutdrag" hx-disabled-elt="button" id="diarieutdrag-form">
+    <label for="di-fran">Från (valfritt)</label> <input type="date" id="di-fran" name="fran">
+    <label for="di-till">Till (valfritt)</label> <input type="date" id="di-till" name="till">
+    <button type="submit" class="sekundar">Lägg till diarieutdraget</button>
+</form>
+{% if diarieutdrag_oklar %}
+<p class="notis" role="status">AI-stödet prövar nu sekretessen i {{ diarieutdrag_oklar }} handlingar. Gör om utdraget när det är klart.</p>
+{% endif %}
+<p>Är personen vårdnadshavare och vill ha handlingar om sitt barn? Det blir en egen begäran. Där prövas sekretessen mot
+vårdnadshavaren, och känsliga handlingar lämnas bara ut mot legitimation eller med rekommenderat brev.</p>
+<form hx-post="/api/begaran/{{ b.id }}/vardnadshavare" hx-disabled-elt="button">
+    <button type="submit" class="sekundar">Registrera en begäran om handlingar om barnet</button>
+</form>
+</section>
+{% endif %}
+
 {% if arenden and b.kod == "NY" %}
 <section class="kort" id="kontroll">
 <h2>Finns allt med?</h2>

@@ -54,3 +54,13 @@ def _ingen_libreoffice_i_testerna(monkeypatch):
     if not hasattr(pdfkopia, "_kontor_riktig"):
         pdfkopia._kontor_riktig = pdfkopia._kontor_till_pdf
     monkeypatch.setattr(pdfkopia, "_kontor_till_pdf", lambda data, namn: None)
+
+
+@pytest.fixture(autouse=True)
+def _ingen_riktig_sekretesskontroll(monkeypatch):
+    """AI-stödets kontroll av en människas sekretessändring (2026-10-08) anropar aldrig den riktiga modellen i testerna."""
+    from diarium import agent
+
+    async def fejk(handling_text, fore, efter, skal, sekretess_text, llm=None):
+        return {"instammer": True, "kommentar": "Ändringen stämmer med sekretesskatalogen."}
+    monkeypatch.setattr(agent, "granska_sekretessandring", fejk)

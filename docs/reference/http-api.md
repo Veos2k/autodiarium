@@ -98,8 +98,9 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/handlingar/{id}/arende` | ADMIN, BESLUTSFATTARE | File a document in an existing case |
 | `POST` | `/api/handlingar/{id}/chatt-andring` | ADMIN | Save a change that the chat proposed and the person accepted |
 | `POST` | `/api/handlingar/{id}/makulera` | ADMIN | Void a registration |
-| `POST` | `/api/handlingar/{id}/sekretess-forslag` | Be AI-stödet föreslå sekretess för en handling (ADMIN/SYSADMIN/BESLUTSFATTARE) |
-| `POST` | `/api/arenden/{id}/sekretess-forslag` | Be AI-stödet föreslå sekretess för ärendets handlingar (ADMIN/SYSADMIN/BESLUTSFATTARE) |
+| `POST` | `/api/handlingar/{id}/sekretess-forslag` | ADMIN, BESLUTSFATTARE | Ask the AI to propose confidentiality for the document now, also outside its working hours |
+| `POST` | `/api/arenden/{id}/sekretess-forslag` | ADMIN, BESLUTSFATTARE | Ask the AI to propose confidentiality for all documents in the case now |
+| `POST` | `/api/handlingar/{id}/sekretess-kontroll` | ADMIN | A person changes the confidentiality: fields `skal` (reason), `sekretess_lagrum`, `sekretess_falt`. The AI checks the change and returns an HTML fragment with its answer and a save button. Saving the document then needs `sekretess_kontroll_id` (same values, same person, unused, at most 60 minutes old) |
 | `GET` | `/api/idag` | ADMIN, BESLUTSFATTARE | Unreviewed documents and open requests with target times (JSON) |
 | `POST` | `/api/maskning` | ADMIN, BESLUTSFATTARE | Add masking boxes (a text, or a drawn box) |
 | `POST` | `/api/maskning/{id}/ta-bort` | ADMIN, BESLUTSFATTARE | Remove a masking box before the decision |
@@ -140,6 +141,8 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/begaran/{id}/handlingar` | ADMIN, BESLUTSFATTARE | Set the documents that answer the request |
 | `POST` | `/api/begaran/{id}/inga-handlingar` | ADMIN, BESLUTSFATTARE | No documents exist: close, or refuse formally (step-up) |
 | `POST` | `/api/begaran/{id}/kommentar` | ADMIN, BESLUTSFATTARE | Comment on a request and/or assign it to a colleague |
+| `POST` | `/api/begaran/{id}/diarieutdrag` | ADMIN, BESLUTSFATTARE | The person wants the whole diary: adds a public diary extract (CSV, optional `fran`/`till`) as a drawn-up document in the request, replacing an earlier one. Documents the AI has not checked for confidentiality are queued for it |
+| `POST` | `/api/begaran/{id}/vardnadshavare` | ADMIN, BESLUTSFATTARE | A guardian also wants documents about their child: registers a separate linked request |
 | `POST` | `/api/begaran/{id}/lagg-till` | ADMIN, BESLUTSFATTARE | Add documents to the request (while it is new) |
 | `POST` | `/api/begaran/{id}/postadress` | ADMIN, BESLUTSFATTARE | Save "Postadress för brevet" (form field `postadress`) when the contact is only an e-mail address. Only for registered letters; logged. The letter cannot be marked as sent without a postal address |
 | `POST` | `/api/begaran/{id}/leverans` | ADMIN, BESLUTSFATTARE | Record the delivery step: registered letter sent with the address checked, or ID checked when secret documents are collected or read. The request is done then |
