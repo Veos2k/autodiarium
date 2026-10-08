@@ -368,23 +368,31 @@ document.body.addEventListener('htmx:afterRequest', e => {
         if (topp) logg.scrollTop += topp.getBoundingClientRect().top - logg.getBoundingClientRect().top - 8;
     };
     // Medan AI:n tänker: frågan syns direkt och ett smalt visir med en glidande ljuspunkt visar att arbetet pågår (2026-10-08).
-    let tanker = null;
+    let tanker = null, tid = null;
     const borja = fraga => {
         const f = document.createElement('div');
         f.className = 'chatt-fraga'; f.textContent = fraga;
         tanker = document.createElement('div');
         tanker.className = 'chatt-tanker'; tanker.setAttribute('role', 'status');
+        // Visiret går över hela rutan: en punkt med glöd och ett blekande spår (som KITT).
         const visir = document.createElement('span');
         visir.className = 'visir'; visir.setAttribute('aria-hidden', 'true');
+        visir.append(document.createElement('span'));
         const text = document.createElement('span');
         text.className = 'visually-hidden'; text.textContent = 'Tänker';
         tanker.append(visir, text);
         logg.append(f, tanker);
         logg.scrollTop = logg.scrollHeight;
+        // Efter 10 s: en kort förklaring. Den försvinner med visiret när svaret kommer.
+        tid = setTimeout(() => {
+            text.className = 'tanker-text';
+            text.textContent = 'AI:n letar i diariet och i lagtexterna. En svår fråga kan ta en stund.';
+            logg.scrollTop = logg.scrollHeight;
+        }, 10000);
         knapp.disabled = true; knapp.classList.add('upptagen'); knapp.setAttribute('aria-busy', 'true');
     };
     const klar = () => {
-        tanker?.remove(); tanker = null;
+        clearTimeout(tid); tanker?.remove(); tanker = null;
         knapp.disabled = false; knapp.classList.remove('upptagen'); knapp.removeAttribute('aria-busy');
     };
     visa();
