@@ -70,13 +70,13 @@ def nasta(conn, user, klart, utom=None):
 
 
 def _tid(b, now):
-    """Försenad, Snart eller I tid, för en begäran."""
+    """Hur lång tid som är kvar till tidsmålet, för en begäran: (text, prio, nivå). Se service.tid_kvar."""
     try:
-        from .service import tidsandel  # räknar i arbetsdagar: helger och helgdagar räknas inte
-        andel = tidsandel(datetime.fromisoformat(b["mottagen_at"]), datetime.fromisoformat(b["tidsmal_at"]), now)
+        from .service import tid_kvar  # räknar i arbetsdagar: helger och helgdagar räknas inte
+        text, niva, prio = tid_kvar(b["tidsmal_at"], now)
     except (TypeError, ValueError):
-        return "", 1
-    return ("Försenad", 0) if andel >= 1 else (("Snart", 1) if andel >= .5 else ("I tid", 2))
+        return "", 1, ""
+    return text, prio, niva
 
 
 def att_gora(conn, user, now=None):
@@ -97,7 +97,7 @@ def att_gora(conn, user, now=None):
             "(SELECT COUNT(*) FROM begaran_handling bh WHERE bh.begaran_id = b.id) AS antal "
             "FROM begaran b LEFT JOIN arende a ON a.id = b.arende_id WHERE b.status IN ('NY', 'BESLUTAD') "
             "ORDER BY b.tidsmal_at"):
-        tid, prio = _tid(b, now)
+        tid, prio, niva = _tid(b, now)
         vad = "Begäran " + (b["arende_nr"] or str(b["id"])) + (" (GDPR)" if b["typ"] == "BEGARAN_GDPR" else "")
         mig = b["tilldelad_id"] == uid
         if b["status"] == "BESLUTAD":

@@ -13,7 +13,7 @@
 <details class="begaran" id="b{{ b.id }}"{% if b.omprovning %} open{% endif %}>
     <summary>
         <h2><a href="/begaran/{{ b.id }}">{{ b.arende_nr or ("Begäran " ~ b.id) }}</a> – {{ koder.get(b.typ, b.typ) }}{% if b.omprovning %} <span class="badge badge-varning">Omprövning</span>{% endif %}</h2>
-        <span class="begaran-meta">Mottagen {{ b.mottagen_at | datum }} · Tidsmål {{ b.tidsmal_at | dag }}
+        <span class="begaran-meta">Mottagen {{ b.mottagen_at | datum }} · Klart senast {{ b.tidsmal_at | dag }}{% set k = b.tidsmal_at | tid_kvar %}{% if k %} <span class="bricka {{ k.niva }}">{{ k.text }}</span>{% endif %}
         · Ansvarig: {% if b.tilldelad_id == user.id %}<strong>du</strong>{% else %}{{ b.tilldelad_namn or "ingen än" }}{% endif %}
         · {{ b.handlingar | length }} {{ "handling" if b.handlingar | length == 1 else "handlingar" }}
         {% if b.rutor %}· {{ b.rutor | length }} {{ "maskeringsruta" if b.rutor | length == 1 else "maskeringsrutor" }}{% endif %}</span>

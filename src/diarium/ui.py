@@ -363,14 +363,10 @@ def begaran_rad(b, now):
     if b["kod"] == "EXPEDIERAD":
         return b
     try:
-        from .service import tidsandel  # räknar i arbetsdagar: helger och helgdagar räknas inte
-        share = tidsandel(datetime.fromisoformat(b["mottagen_at"]), datetime.fromisoformat(b["tidsmal_at"]), now)
-        if share >= 1.0:
-            b["tidsmal_klass"], b["tidsmal_text"] = "tidsmal-rod", "Försenad"
-        elif share >= 0.5:
-            b["tidsmal_klass"], b["tidsmal_text"] = "tidsmal-gul", "Snart"
-        else:
-            b["tidsmal_klass"], b["tidsmal_text"] = "tidsmal-gron", "I tid"
+        from .service import tid_kvar  # räknar i arbetsdagar: helger och helgdagar räknas inte
+        text, niva, _ = tid_kvar(b["tidsmal_at"], now)
+        b["tidsmal_klass"] = {"fel": "tidsmal-rod", "varning": "tidsmal-gul", "ok": "tidsmal-gron"}[niva]
+        b["tidsmal_text"] = text
     except (TypeError, ValueError):
         pass
     return b
@@ -570,6 +566,22 @@ def render_markdown(text, attr_list=False, bara_interna_lankar=False):
     return markdown.markdown(escaped, extensions=ext)
 jinja_env.filters["datum"] = datum_filter
 # Bara datumet, utan klockslag: tidsmålet är slutet av en arbetsdag.
+def _tid_kvar_filter(v):
+    """{{ b.tidsmal_at | tid_kvar }}: {"text": "3 arbetsdagar kvar", "niva": "ok"} eller None."""
+    from .service import tid_kvar, stockholm_now
+    try:
+        text, niva, _ = tid_kvar(v, stockholm_now())
+    except (TypeError, ValueError):
+        return None
+    return {"text": text, "niva": niva}
+
+
+jinja_env.filters["tid_kvar"] = _tid_kvar_filter
+
+
+def svc_mal_dagar(conn):
+    from .service import mal_dagar
+    return mal_dagar(conn)
 jinja_env.filters["dag"] = lambda v: (datum_filter(v) or "").split(" ")[0]
 jinja_env.filters["markdown"] = render_markdown
 def lagrum_lank_filter(s):
@@ -1010,7 +1022,7 @@ def register_ui_routes(app):
             from . import skapa as _skapa
             from . import overklagande as _overk  # överklagande och korshänvisningar (overklagande.py)
             html = render_template("arende.html", {
-                "active": aktiv,
+                "active": aktiv, "mal": svc_mal_dagar(conn),
                 "user": user,
                 "arende": arende_dict,
                 "handlings": handlings,
@@ -1314,6 +1326,7 @@ def register_ui_routes(app):
                     "andrat": bool(conn.execute(
                         "SELECT 1 FROM audit_logg WHERE tabell = 'handling' AND atgard = 'UPDATE' AND ts >= ? "
                         "AND efter LIKE '%sekretess_falt%' LIMIT 1", (datetime.fromisoformat(du[0]).astimezone(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),)).fetchone())}
+            mal = svc_mal_dagar(conn)
         finally:
             conn.close()
         for lista in (valda, bakgrund, traffar):
@@ -1323,7 +1336,7 @@ def register_ui_routes(app):
             r["fran_personen"] = bool(adress) and r.get("riktning") != "UPPRATTAD" and adress.lower() in (r.get("avsandare") or "").lower()
         from .katalog import IHP as IHP_KAT, LAGRUM as LAGRUM_KAT
         html = render_template("begaran.html", {
-            "active": "begaran", "user": user, "b": b, "kalla": kalla, "adress": adress, "fran": request.query_params.get("fran"),
+            "active": "begaran", "mal": mal, "user": user, "b": b, "kalla": kalla, "adress": adress, "fran": request.query_params.get("fran"),
             "valda": valda, "bakgrund": bakgrund, "arenden": arenden, "kan_samla": kan_samla,
             "sok": sok, "traffar": traffar, "antal": antal, "beslut": beslut,
             "kommentarer": kommentarer, "kan_kommentera": kan_kommentera, "kollegor": kollegor,

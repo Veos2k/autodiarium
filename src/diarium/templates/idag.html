@@ -13,7 +13,7 @@
     {% if punkter %}
     <ul class="att-gora">
     {% for p in punkter %}
-        <li><a href="{{ p.url }}">{{ p.text }}</a>{% if p.tid %} <span class="bricka {{ {'Försenad': 'fel', 'Snart': 'varning', 'I tid': 'ok'}[p.tid] }}">{{ p.tid }}</span>{% endif %}</li>
+        <li><a href="{{ p.url }}">{{ p.text }}</a>{% if p.tid %} <span class="bricka {{ 'fel' if p.tid.startswith('Försenad') else ('varning' if p.tid == 'Senast i dag' else 'ok') }}">{{ p.tid }}</span>{% endif %}</li>
     {% endfor %}
     </ul>
     {% else %}<p class="tom-text">Inget just nu.</p>{% endif %}

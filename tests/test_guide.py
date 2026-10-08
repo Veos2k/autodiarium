@@ -94,7 +94,7 @@ def test_forsenat_forst_inom_fasen(env):
     c.execute("UPDATE begaran SET mottagen_at = '2020-01-01T09:00:00', tidsmal_at = '2020-01-02T09:00:00' WHERE id = ?", (bid,))
     c.commit()
     forsta = [p for p in _att_gora(client, db, "BESLUTSFATTARE") if p["fas"] == "prova"][0]
-    assert forsta["tid"] == "Försenad" and forsta["url"] == f"/beslut#b{bid}"
+    assert forsta["tid"].startswith("Försenad") and forsta["url"] == f"/beslut#b{bid}"
 
 
 def test_idag_har_ingen_begaranlista_och_ingen_uppladdning(env):

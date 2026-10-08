@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_sokfilter.html" import sokfilter %}
 {% from "_ikoner.html" import tabort_knapp %}
+{% from "_hjalp.html" import hjalp %}
 {% block title %}Begäran {{ b.arende_nr or b.id }} - Autodiarium{% endblock %}
 {% block heading %}Begäran {{ b.arende_nr or b.id }}{% endblock %}
 {% macro rad_handling(t) -%}
@@ -315,7 +316,7 @@ Sök efter {{ "personuppgifter om personen" if b.arende_typ == "BEGARAN_GDPR" el
 <dl class="uppgifter">
     <dt>Typ</dt><dd>{{ b.typ }}</dd>
     <dt>Kom in</dt><dd>{{ b.mottagen_at | datum }}, {{ b.kanal_text | lower }}</dd>
-    <dt>Tidsmål</dt><dd>{{ b.tidsmal_at | dag }}{% if b.tidsmal_text %} <span class="status {{ b.tidsmal_klass }}">{{ b.tidsmal_text }}</span>{% endif %}</dd>
+    <dt>Klart senast</dt><dd>{{ b.tidsmal_at | dag }}{% if b.tidsmal_text and b.kod != "EXPEDIERAD" %} <span class="bricka {{ {"tidsmal-rod": "fel", "tidsmal-gul": "varning"}.get(b.tidsmal_klass, "ok") }}">{{ b.tidsmal_text }}</span>{% endif %} {% call hjalp() %}Skolans eget mål för när begäran ska vara klar: utan sekretessprövning {{ "samma arbetsdag" if mal.utan == 0 else mal.utan ~ " arbetsdagar" }}, med sekretessprövning {{ "samma arbetsdag" if mal.med == 0 else mal.med ~ " arbetsdagar" }}. Lagen säger att det ska gå skyndsamt. Helger räknas inte. Målen ställs in under Inställningar.{% endcall %}</dd>
     <dt>Läge</dt><dd>{{ b.status }}</dd>
     {% if overk and overk.lista %}<dt>Överklagande</dt><dd><span class="badge {{ overk.lista[0].status_klass }}">{{ overk.lista[0].status_text }}</span> <a href="#overklagande">Se överklagandet</a></dd>{% endif %}
     <dt>Ansvarig</dt><dd id="tilldelad" class="med-knapp">{{ b.tilldelad_namn or ("Ingen än" if b.kod == "NY" else "–") }}{% if b.kod == "NY" and b.tilldelad_id != user.id and kan_samla %}

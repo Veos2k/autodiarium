@@ -4,7 +4,7 @@
 {% macro tabell(rader, id_, rubrik) -%}
 <div class="tabellram"><table id="{{ id_ }}" class="staplad">
     <caption class="visually-hidden">{{ rubrik }}</caption>
-    <thead><tr><th scope="col">Ärende</th><th scope="col">Vad som begärs</th><th scope="col">Kom in</th><th scope="col">Tidsmål</th><th scope="col">Läge</th><th scope="col">Handlingar</th></tr></thead>
+    <thead><tr><th scope="col">Ärende</th><th scope="col">Vad som begärs</th><th scope="col">Kom in</th><th scope="col">Klart senast</th><th scope="col">Läge</th><th scope="col">Handlingar</th></tr></thead>
     <tbody>
     {% for b in rader %}
     <tr class="{{ b.tidsmal_klass }}">
@@ -12,7 +12,7 @@
         <td data-etikett="Vad som begärs">{{ (b.begaran_text or "")[:140] }}{% if (b.begaran_text or "")|length > 140 %} …{% endif %}
             {%- if b.sokande or b.kalla_avsandare %}<br><small>{{ b.sokande or (b.kalla_avsandare | kort_adress) }}</small>{% endif %}</td>
         <td class="nowrap" data-etikett="Kom in">{{ (b.mottagen_at | datum).split(" ")[0] }}<br><small>{{ b.kanal_text }}</small></td>
-        <td class="nowrap" data-etikett="Tidsmål">{% if b.kod == "EXPEDIERAD" %}Klar {{ (b.expedierad_at | datum).split(" ")[0] }}{% else %}{{ b.tidsmal_at | dag }}<br><span class="status">{{ b.tidsmal_text }}</span>{% endif %}</td>
+        <td class="nowrap" data-etikett="Klart senast">{% if b.kod == "EXPEDIERAD" %}Klar {{ (b.expedierad_at | datum).split(" ")[0] }}{% else %}{{ b.tidsmal_at | dag }}<br><span class="status">{{ b.tidsmal_text }}</span>{% endif %}</td>
         <td data-etikett="Läge">{{ b.status }}</td>
         <td data-etikett="Handlingar">{{ b.antal }}</td>
     </tr>

@@ -965,10 +965,11 @@ document.addEventListener('submit', e => {
         if (id) sessionStorage.setItem(NYCKEL, id); else sessionStorage.removeItem(NYCKEL);
         history.replaceState(null, "", location.pathname + location.search + (id ? "#" + id : ""));
     }
-    function oppna(k, rulla) {
+    function oppna(k, rulla, tyst) {
         kort().forEach(function (a) { if (a !== k) a.open = false; });
         k.open = true;
-        spara(k.id);
+        // tyst: ändra inte adressen. Chrome rullar till #b<id> när sidan laddats klart om adressen fick den under laddningen.
+        if (tyst) sessionStorage.setItem(NYCKEL, k.id); else spara(k.id);
         var r = k.getBoundingClientRect();
         if (rulla && (r.top < 0 || r.top > window.innerHeight)) k.scrollIntoView({ block: "start" });
     }
@@ -985,8 +986,12 @@ document.addEventListener('submit', e => {
         if (!alla.length || alla.some(function (k) { return k.open; })) return;
         var id = location.hash.startsWith("#b") ? location.hash.slice(1) : sessionStorage.getItem(NYCKEL);
         var k = (id && document.getElementById(id)) || (alla.length === 1 ? alla[0] : null);
-        if (k && alla.indexOf(k) >= 0) oppna(k, true);
+        // Rulla bara när adressen pekar på kortet (till exempel från Idag). Från menyn ska rubriken synas (användaren 2026-10-08).
+        var fran_adress = location.hash === "#" + (k && k.id);
+        if (k && alla.indexOf(k) >= 0) oppna(k, fran_adress && !aterstalld, !fran_adress);
+        aterstalld = true;
     }
+    var aterstalld = false;
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", aterstall); else aterstall();
     document.addEventListener("htmx:afterSettle", aterstall);
 })();
@@ -1128,6 +1133,26 @@ document.addEventListener('submit', e => {
         if (e.target.name === 'sekretess_lagrum') ingen.checked = !lagrum().some(b => b.checked);
     });
 })();
+
+// En ?-förklaring läggs där den får plats i fönstret. Den ligger fast i fönstret, så att en ruta med
+// overflow (till exempel formuläret under Ändra uppgifter) inte klipper texten (användaren 2026-10-08).
+function hjalpPlacera(d) {
+    const t = d.querySelector('.hjalp-text'), s = d.querySelector('summary');
+    if (!t || !s) return;
+    const r = s.getBoundingClientRect();
+    t.style.position = 'fixed'; t.style.left = '0px'; t.style.top = '0px';
+    const w = t.offsetWidth, h = t.offsetHeight, kant = 8;
+    const x = Math.max(kant, Math.min(r.left, window.innerWidth - w - kant));
+    let y = r.bottom + 5;
+    if (y + h > window.innerHeight - kant && r.top - h - 5 > kant) y = r.top - h - 5;
+    t.style.left = x + 'px'; t.style.top = y + 'px';
+}
+document.addEventListener('toggle', e => {
+    if (e.target.matches && e.target.matches('details.hjalp') && e.target.open) hjalpPlacera(e.target);
+}, true);
+['scroll', 'resize'].forEach(h => window.addEventListener(h, () => {
+    document.querySelectorAll('details.hjalp[open]').forEach(hjalpPlacera);
+}, {passive: true, capture: true}));
 
 // En ?-förklaring stängs när man klickar någon annanstans eller trycker Esc.
 document.addEventListener('click', e => {

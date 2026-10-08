@@ -271,6 +271,7 @@ Från 2029 bestämmer arkivmyndigheten i kommunen hur leveransen ska se ut. Frå
 - **Inga nya mejl:** kontrollera inloggningen till arkiv@ och att tjänsten för intag är igång.
 - **AI-förslag saknas:** handlingen hamnar ändå i listan, utan förslag. Granska den manuellt.
 - **Konstiga förslag:** rätta, och skriv till systemadminen om det upprepas.
+- **Klart senast:** dagen då begäran ska vara klar enligt skolans tidsmål. Brickan bredvid visar hur många arbetsdagar som är kvar, *Senast i dag* (gul) eller *Försenad* (röd).
 - **Tidsmål har passerat:** kontakta beslutsfattaren samma dag.
 
 ## Vad AI-stödet får och inte får göra

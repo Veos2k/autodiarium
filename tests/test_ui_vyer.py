@@ -75,7 +75,7 @@ def test_idag_att_gora_har_fas_och_tidsmal(env):
         assert fas and re.search(r"fas-(in|samla|prova|skicka|klar)", " ".join(fas["class"]))
         assert fas.get_text().strip() in ("Ta emot", "Samla handlingar", "Pröva och besluta", "Skicka")
     for li in beg:
-        assert re.search(r"(I tid|Snart|Försenad)", li.get_text()), li.get_text()
+        assert re.search(r"(arbetsdagar? kvar|Senast i dag|Försenad)", li.get_text()), li.get_text()
     # Det som är bråttom kommer först: ordningen följer tidsmålet.
     lista = BeautifulSoup(sida(client, "/begaran"), "html.parser").get_text()
     assert "GDPR" in lista and "Allmän handling" in lista

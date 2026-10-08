@@ -1112,7 +1112,7 @@ details.hjalp > summary .ikon-svg { width: 1.2rem; height: 1.2rem; }
 details.hjalp[open] > summary, details.hjalp > summary:hover { color: var(--primary); }
 details.hjalp:not(.chatt):not(.installning) > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
 .hjalp-text { position: absolute; left: 0; top: calc(100% + .3rem); z-index: 30; width: max-content;
-  max-width: min(24rem, calc(100vw - 4rem)); background: var(--surface); color: var(--text); font-size: .88rem;
+  max-width: min(24rem, calc(100vw - 1rem)); background: var(--surface); color: var(--text); font-size: .88rem;
   font-weight: 400; line-height: 1.4; padding: .55rem .75rem; border: 1px solid var(--border-strong, var(--border));
   border-radius: calc(var(--radie) * .6); box-shadow: 0 4px 14px rgba(0,0,0,.15); white-space: normal; }
 .statusrad { margin: 0 0 .75rem; display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
@@ -1156,3 +1156,6 @@ details.andra-uppgifter[open] > summary { margin-bottom: .75rem; }
 .lagrumval label.foreslas small { color: var(--primary); font-weight: 600; }
 .foreslas-text { margin: .35rem 0 0; font-size: .92rem; }
 .flikpanel hr { margin: 1rem 0; border: 0; border-top: 1px solid var(--border); }
+
+/* Brickan med tid kvar i beslutskortets rad (användaren 2026-10-08) */
+details.begaran > summary .begaran-meta .bricka { margin: 0 .3rem; text-indent: 0; } /* summary har hängande indrag, som ärvs in i inline-block */

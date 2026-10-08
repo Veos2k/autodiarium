@@ -175,28 +175,33 @@ def test_tidsandel_raknar_bara_arbetsdagar():
 
 
 def test_paminnelser_foljer_arbetsdagarna():
+    # Brickan säger hur lång tid som är kvar i arbetsdagar, inte bara "I tid" (användaren 2026-10-08).
     from diarium.guide import _tid
     from diarium.ui import begaran_rad
     b = {"mottagen_at": "2027-06-04T08:00:00+02:00", "tidsmal_at": "2027-06-04T23:59:59+02:00"}  # fredag, samma dag
-    for nu, ratt in (("2027-06-04T09:00:00", "I tid"), ("2027-06-04T21:00:00", "Snart"), ("2027-06-07T00:00:01", "Försenad")):
+    for nu, ratt, klass in (("2027-06-04T09:00:00", "Senast i dag", "tidsmal-gul"),
+                            ("2027-06-04T21:00:00", "Senast i dag", "tidsmal-gul"),
+                            ("2027-06-07T00:00:01", "Försenad 1 arbetsdag", "tidsmal-rod")):  # helgen räknas inte
         assert _tid(dict(b), tid(nu))[0] == ratt, nu
         r = begaran_rad({**b, "status": "NY"}, tid(nu))
-        assert r["tidsmal_text"] == ratt and r["tidsmal_klass"].startswith("tidsmal-")
-    # Halva tiden över en helg: fredag 15.00 med mål tisdag. Måndag lunch är fortfarande "I tid".
+        assert r["tidsmal_text"] == ratt and r["tidsmal_klass"] == klass
+    # Fredag 15.00 med mål tisdag: på fredagen är det 2 arbetsdagar kvar, måndag 1, tisdag sista dagen.
     b2 = {"mottagen_at": "2027-06-04T15:00:00+02:00", "tidsmal_at": "2027-06-08T23:59:59+02:00"}
-    assert _tid(dict(b2), tid("2027-06-07T12:00:00"))[0] == "I tid"
-    assert _tid(dict(b2), tid("2027-06-08T12:00:00"))[0] == "Snart"
-    # Äldre begäran med klockslag som tidsmål (utan arbetsdagar) fungerar som förut.
+    assert _tid(dict(b2), tid("2027-06-04T16:00:00"))[:3] == ("2 arbetsdagar kvar", 2, "ok")
+    assert _tid(dict(b2), tid("2027-06-07T12:00:00"))[0] == "1 arbetsdag kvar"
+    assert _tid(dict(b2), tid("2027-06-08T12:00:00"))[:3] == ("Senast i dag", 1, "varning")
+    assert _tid(dict(b2), tid("2027-06-10T12:00:00"))[:3] == ("Försenad 2 arbetsdagar", 0, "fel")
+    # Äldre begäran med klockslag som tidsmål fungerar som förut.
     gammal = {"mottagen_at": "2027-06-02T10:00:00+02:00", "tidsmal_at": "2027-06-03T10:00:00+02:00"}
-    assert _tid(dict(gammal), tid("2027-06-02T11:00:00"))[0] == "I tid"
+    assert _tid(dict(gammal), tid("2027-06-02T11:00:00"))[0] == "1 arbetsdag kvar"
     assert _tid(dict(gammal), tid("2027-06-03T11:00:00"))[0] == "Försenad"
 
 
 def test_aldre_tidsmal_utan_tidszon_fungerar():
     from diarium.guide import _tid
     b = {"mottagen_at": "2027-01-01", "tidsmal_at": "2027-01-02"}
-    assert _tid(b, tid("2020-01-01T00:00:00"))[0] == "I tid"
-    assert _tid(b, tid("2027-02-01T00:00:00"))[0] == "Försenad"
+    assert _tid(b, tid("2020-01-01T00:00:00"))[0].endswith("arbetsdagar kvar")
+    assert _tid(b, tid("2027-02-01T00:00:00"))[0].startswith("Försenad")
 
 
 # --- Inställningar -------------------------------------------------------------------------------------------------
@@ -261,7 +266,7 @@ def test_sidor_visar_tidsmalet_som_datum(env):
     for url in ("/begaran", "/begaran/1", "/beslut"):
         html = client.get(url).text
         assert "23:59" not in html, url
-    assert "Tidsmål" in client.get("/begaran/1").text
+    assert "Klart senast" in client.get("/begaran/1").text
 
 
 # --- Påminnelse till anonym sökande --------------------------------------------------------------------------------

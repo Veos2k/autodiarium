@@ -256,6 +256,25 @@ def _arbetssekunder(a, b):
     return tot
 
 
+def tid_kvar(tidsmal, nu):
+    """Hur lång tid som är kvar till tidsmålet, för en bricka: (text, nivå, prio).
+    Nivå är "ok", "varning" eller "fel". Prio sorterar: 0 försenad, 1 senast i dag, 2 senare.
+    Räknas i arbetsdagar, som tidsmålet. "I tid" sa inget om hur bråttom det är (användaren 2026-10-08)."""
+    sthlm = ZoneInfo("Europe/Stockholm")
+    if isinstance(tidsmal, str):
+        tidsmal = datetime.fromisoformat(tidsmal)
+    tidsmal, nu = (t.astimezone(sthlm) if t.tzinfo else t.replace(tzinfo=sthlm) for t in (tidsmal, nu))
+    def arbetsdagar_mellan(a, b):  # arbetsdagar efter a till och med b
+        return sum(1 for i in range(1, (b - a).days + 1) if ar_arbetsdag(a + timedelta(days=i)))
+    if nu > tidsmal:
+        n = arbetsdagar_mellan(tidsmal.date(), nu.date())
+        return ("Försenad" + (f" {n} {'arbetsdag' if n == 1 else 'arbetsdagar'}" if n else ""), "fel", 0)
+    n = arbetsdagar_mellan(nu.date(), tidsmal.date())
+    if n == 0:
+        return ("Senast i dag", "varning", 1)
+    return (f"{n} {'arbetsdag' if n == 1 else 'arbetsdagar'} kvar", "ok", 2)
+
+
 def tidsandel(mottagen, tidsmal, nu):
     """Hur stor del av tiden till tidsmålet som har gått (0 = nyss mottagen, 0,5 = halva tiden, 1 = tiden är ute).
     Natt, helger och helgdagar räknas inte med, eftersom tidsmålet räknas i arbetsdagar."""
