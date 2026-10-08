@@ -261,6 +261,7 @@ def test_mcp_tool_names():
         "begaran_skapa", "begaran_foresla", "begaran_vantande", "begaran_ai_klar",
         "maskning_foresla",
         "utkast_skapa", "rattelse_foresla", "gallring_foresla", "notifiera",
+        "sekretess_att_prova", "sekretess_forslag_spara",
         "mall_sok", "mall_hamta", "prejudikat_sok", "klassa_kontrollera",
         "tagg_lista", "tagg_satt", "tagg_foresla", "uppdrag_hamta", "wiki_sok",
         "ocr_vantande", "ocr_spara",

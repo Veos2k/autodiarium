@@ -466,6 +466,168 @@ def klassa(conn, handling_id, avsikt, allman_status, process_kod,
     return handling_id
 
 
+
+# --- AI:s nattliga sekretessprövning ---------------------------------------------------------------------------
+# AI:n prövar sekretess under arbetstid (standard: natten) eller när någon ber om det.
+# Registreringen sätter inget lagrum; AI:n föreslår och registratorn godkänner.
+
+
+def ai_arbetstid(conn) -> tuple:
+    """AI:s arbetstid från inställningar. Saknas nycklarna: 22:00–06:00."""
+    fran_row = conn.execute("SELECT varde FROM installning WHERE nyckel = 'ai_arbetstid_fran'").fetchone()
+    till_row = conn.execute("SELECT varde FROM installning WHERE nyckel = 'ai_arbetstid_till'").fetchone()
+    fran = fran_row["varde"] if fran_row else "22:00"
+    till = till_row["varde"] if till_row else "06:00"
+    return fran, till
+
+
+def i_ai_arbetstid(conn, nu=None) -> bool:
+    """Är vi nu i AI:s arbetstid? fran > till går över midnatt. fran == till betyder dygnet runt."""
+    if nu is None:
+        nu = stockholm_now()
+    fran, till = ai_arbetstid(conn)
+    fran_h, fran_m = map(int, fran.split(":"))
+    till_h, till_m = map(int, till.split(":"))
+    fran_min = fran_h * 60 + fran_m
+    till_min = till_h * 60 + till_m
+    nu_min = nu.hour * 60 + nu.minute
+    if fran_min == till_min:
+        return True  # dygnet runt
+    if fran_min < till_min:
+        return fran_min <= nu_min < till_min
+    # Går över midnatt: efter fran OCH innan till
+    return nu_min >= fran_min or nu_min < till_min
+
+
+def sekretess_begar(conn, handling_ids, aktor) -> int:
+    """Någon ber AI:n pröva sekretess nu. Sätter sekretess_ai_begard_at på handlingar som kan prövas."""
+    nu = stockholm_now().isoformat()
+    ant = 0
+    with conn:
+        for hid in handling_ids:
+            row = conn.execute(
+                "SELECT gallrad_at, makulerad_at FROM handling WHERE id = ?", (hid,)
+            ).fetchone()
+            if row is None or row["gallrad_at"] or row["makulerad_at"]:
+                continue
+            # Utan text finns inget att pröva (då skulle den vänta för evigt).
+            if not conn.execute("SELECT 1 FROM fil WHERE handling_id = ? AND roll IN ('ORIGINAL', 'BILAGA') "
+                                "AND COALESCE(extraherad_text, '') != ''", (hid,)).fetchone():
+                continue
+            conn.execute(
+                "UPDATE handling SET sekretess_ai_begard_at = ? WHERE id = ?", (nu, hid)
+            )
+            ant += 1
+        if ant:
+            logg(conn, aktor[0], "UPDATE", "handling", None,
+                 efter=json.dumps({"begar_sekretess": list(handling_ids)}, ensure_ascii=False),
+                 orsak="någon bad AI:n pröva sekretess nu", kanal="sekretess_begar",
+                 aktor_id=aktor[1])
+    return ant
+
+
+def sekretess_att_prova(conn, nu=None, max_antal=10) -> list:
+    """Vilka handlingar ska AI:n pröva? Först begärda, sedan – i arbetstid – omarkerade.
+    Exkluderar gallrade, makulerade och utan text."""
+    if nu is None:
+        nu = stockholm_now()
+    # Begärda går först (äldst först)
+    ids = [r[0] for r in conn.execute(
+        "SELECT h.id FROM handling h WHERE h.sekretess_ai_begard_at IS NOT NULL "
+        "AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL "
+        "AND EXISTS (SELECT 1 FROM fil f WHERE f.handling_id = h.id "
+        "AND f.roll IN ('ORIGINAL', 'BILAGA') AND COALESCE(f.extraherad_text, '') != '') "
+        "ORDER BY h.sekretess_ai_begard_at ASC LIMIT ?", (max_antal,)).fetchall()]
+    # I arbetstid: även omarkerade (äldst först)
+    if i_ai_arbetstid(conn, nu) and len(ids) < max_antal:
+        mer = conn.execute(
+            "SELECT h.id FROM handling h WHERE h.sekretess_ai_at IS NULL "
+            "AND h.sekretess_ai_begard_at IS NULL "
+            "AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL "
+            "AND EXISTS (SELECT 1 FROM fil f WHERE f.handling_id = h.id "
+            "AND f.roll IN ('ORIGINAL', 'BILAGA') AND COALESCE(f.extraherad_text, '') != '') "
+            "ORDER BY h.id ASC LIMIT ?", (max_antal - len(ids),)).fetchall()
+        ids.extend(r[0] for r in mer)
+    return ids
+
+
+def sekretess_forslag_spara(conn, handling_id, lagrum, falt, motivering, aktor, modell=None):
+    """Spara AI:s sekretessförslag. Ogranskad: spara direkt. Granskad: föreslå rättelse.
+    Returnerar 'satt', 'rattelse', 'oforandrad' eller 'inget'."""
+    row = conn.execute("SELECT * FROM handling WHERE id = ?", (handling_id,)).fetchone()
+    if row is None:
+        raise ValueError(f"handling {handling_id} finns inte")
+    nu = stockholm_now().isoformat()
+    granskad = row["granskad_av"] is not None
+
+    with conn:
+        if not lagrum:
+            # Inget lagrum hittat: bara uppdatera tidsstämplarna
+            conn.execute(
+                "UPDATE handling SET sekretess_ai_at = ?, sekretess_ai_begard_at = NULL WHERE id = ?",
+                (nu, handling_id))
+            logg(conn, aktor[0], "UPDATE", "handling", handling_id,
+                 efter=json.dumps({"sekretess_ai_at": nu}, ensure_ascii=False),
+                 orsak="AI:n hittade inget lagrum", kanal="sekretess_natt",
+                 aktor_id=aktor[1], modell=modell)
+            return "inget"
+
+        # Validera lagrum mot katalogen (samma som klassa)
+        for lr in lagrum:
+            if lr not in LAGRUM:
+                raise ValueError(f"okänt lagrum: {lr}")
+        # Validera falt
+        for f in (falt or []):
+            if f not in ALLOWED_SEKRETESS_FALT:
+                raise ValueError(f"ogiltigt sekretess_falt: {f}")
+        if falt and not lagrum:
+            raise ValueError("sekretess_falt kräver sekretess_lagrum")
+
+        nytt_lagrum = json.dumps(lagrum, ensure_ascii=False)
+        nytt_falt = json.dumps(sorted(falt), ensure_ascii=False) if falt else None
+
+        # Jämför med nuvarande värde
+        gammalt_lagrum = row["sekretess_lagrum"]
+        gammalt_falt = row["sekretess_falt"]
+        lagrum_samma = json.loads(gammalt_lagrum or "[]") == lagrum
+        falt_samma = json.loads(gammalt_falt or "[]") == sorted(falt or [])
+
+        if not granskad:
+            # Ogranskad: spara direkt som AI-förslag
+            # Bevara beskrivnings-doldning som fanns innan (samma regel som klassa)
+            if "beskrivning" in json.loads(row["sekretess_falt"] or "[]"):
+                falt = sorted(set(falt or []) | {"beskrivning"})
+                nytt_falt = json.dumps(falt, ensure_ascii=False)
+            conn.execute(
+                "UPDATE handling SET sekretess_lagrum = ?, sekretess_falt = ?, "
+                "sekretess_ai_at = ?, sekretess_ai_begard_at = NULL WHERE id = ?",
+                (nytt_lagrum, nytt_falt, nu, handling_id))
+            logg(conn, aktor[0], "UPDATE", "handling", handling_id,
+                 efter=json.dumps({"sekretess_lagrum": lagrum, "sekretess_falt": falt or [],
+                                    "motivering": (motivering or "")[:600]}, ensure_ascii=False),
+                 orsak="AI:s nattliga prövning", kanal="sekretess_natt",
+                 aktor_id=aktor[1], modell=modell)
+            return "satt"
+        else:
+            # Granskad: föreslå rättelse om skillnad
+            if lagrum_samma and falt_samma:
+                conn.execute(
+                    "UPDATE handling SET sekretess_ai_at = ?, sekretess_ai_begard_at = NULL WHERE id = ?",
+                    (nu, handling_id))
+                return "oforandrad"
+            if not lagrum_samma:
+                rattelse_foresla(conn, handling_id, "sekretess_lagrum", nytt_lagrum,
+                                motivering or "AI:s nattliga prövning",
+                                aktor=aktor, modell=modell)
+            if not falt_samma:
+                rattelse_foresla(conn, handling_id, "sekretess_falt", nytt_falt or "[]",
+                                motivering or "AI:s nattliga prövning",
+                                aktor=aktor, modell=modell)
+            conn.execute(
+                "UPDATE handling SET sekretess_ai_at = ?, sekretess_ai_begard_at = NULL WHERE id = ?",
+                (nu, handling_id))
+            return "rattelse"
+
 # --- AI-stödets säkerhet (grön, gul, röd) -------------------------------------------------------------------------
 # Färgen bygger på sådant som går att kontrollera, inte på vad modellen säger om sig själv: om AI-stödets olika
 # genomgångar var överens, om handlingen har känsliga uppgifter, om texten är maskinläst och om förslaget behövde

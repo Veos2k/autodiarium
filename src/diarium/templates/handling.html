@@ -7,6 +7,18 @@
 <p>{% set tb = ("/skapa?nya=" ~ skapa_lista ~ "#steg2", "Till listan på Skapa") if skapa_lista else (("/arenden/" ~ arende_tillbaka ~ "#handlingar", "Till ärendet") if arende_tillbaka else tillbaka("/", "Till Idag")) %}<a href="{{ tb[0] }}">← {{ tb[1] }}</a>{% if arende %} · <a href="/arenden/{{ arende.id }}">Ärende {{ arende.arende_nr }}</a>{% endif %}</p>
 {% set h_nu = 2 if not handling.granskad_av else (3 if not arende else 4) %}
 {{ stegrad(["Lägg till", "Kontrollera", "Ordna i ärende"], h_nu, "Var handlingen är i processen") }}
+{% if user.roll in ("ADMIN", "SYSADMIN", "BESLUTSFATTARE") and not handling.gallrad_at and not handling.makulerad_at %}
+<p class="ai-sekretess">
+    <button type="button" hx-post="/api/handlingar/{{ handling.id }}/sekretess-forslag" hx-disabled-elt="this">Låt AI-stödet föreslå sekretess nu</button>
+    {% if handling.sekretess_ai_begard_at %}
+    <span class="badge badge-varning">Väntar på AI-stödet</span>
+    {% elif handling.sekretess_ai_at %}
+    <span class="badge badge-ok">AI-stödet föreslog sekretess {{ handling.sekretess_ai_at | datum }}</span>
+    {% else %}
+    <span class="badge">AI-stödet går igenom handlingen under sin arbetstid ({{ ai_arbetstid_fran }}–{{ ai_arbetstid_till }}).</span>
+    {% endif %}
+</p>
+{% endif %}
 <h2>{{ handling.beskrivning or "Ingen beskrivning ännu" }}</h2>
 
 {% if dubbletter %}

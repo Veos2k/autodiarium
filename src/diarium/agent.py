@@ -506,17 +506,26 @@ Utgå från handlingens sekretessmarkering när den finns. Välj det lagrum som 
             # Pröva känslighet: granska dokumentet innan status fastställs.
             # Registreringen gör inte sekretessprövning, så den görs här när handlingar väljs till begäran.
             doc_texts = {}
+            handlingar = {}
             for v in val:
                 hid = v.get("handling_id")
                 try:
                     h = await call_tool("handling_hamta", {"id": hid})
+                    handlingar[hid] = h
                     doc_texts[hid] = json.dumps(h, ensure_ascii=False, default=str)
                 except Exception as e:
                     logging.getLogger(__name__).warning("handling_hamta för %s misslyckades: %s", hid, e)
             
-            # Granska känslighet.
+            # Granska känslighet. Skipa handlingar som redan har ett AI-förslag
+            # (sekretess_ai_at satt) – de har redan prövats.
             for v in val:
                 hid = v.get("handling_id")
+                h = handlingar.get(hid)
+                if h is None:
+                    continue
+                if h.get("sekretess_ai_at"):
+                    # Redan prövad av AI:n – använd den markeringen
+                    continue
                 doc_text = doc_texts.get(hid)
                 if not doc_text:
                     continue
@@ -541,6 +550,10 @@ Utgå från handlingens sekretessmarkering när den finns. Välj det lagrum som 
                 if not lagrum:
                     continue
                 hid = v.get("handling_id")
+                h = handlingar.get(hid)
+                if h is not None and h.get("sekretess_ai_at"):
+                    # Redan prövad av AI:n
+                    continue
                 doc_text = doc_texts.get(hid)
                 if not doc_text:
                     continue
@@ -670,6 +683,97 @@ Hitta exakta texter som ska maskeras (namn, personuppgifter). Ge bara exakta cit
             continue
 
 
+
+# --- Nattlig sekretessprövning -----------------------------------------------------------------------------------
+# AI:n går igenom handlingar och föreslår sekretessmarkeringar under arbetstid eller när någon ber om det.
+
+
+async def sekretess_natt_once(call_tool, llm, sekretess_text=""):
+    """Gå igenom handlingar som ska prövas för sekretess och spara förslag."""
+    try:
+        att_prova = await call_tool("sekretess_att_prova", {"max_antal": 10 + len(_SEKR_MISSLYCKADE)})
+    except Exception as e:
+        logging.getLogger(__name__).warning("sekretess_att_prova misslyckades: %s", e)
+        return
+    if not isinstance(att_prova, list):
+        return
+
+    for hid in att_prova:
+        # En handling som nyss misslyckades prövas igen först efter en stund (annars stoppar den kön).
+        if time.time() - _SEKR_MISSLYCKADE.get(hid, 0) < OMFORSOK_EFTER:
+            continue
+        try:
+            # Hämta handlingens text
+            h = await call_tool("handling_hamta", {"id": hid})
+            filer = h.get("filer", [])
+            text = ""
+            for f in filer:
+                if f.get("roll") in ("ORIGINAL", "BILAGA") and f.get("extraherad_text"):
+                    text += f["extraherad_text"]
+            if not text:
+                text = json.dumps(h, ensure_ascii=False, default=str)
+
+            # Pröva känslighet
+            lagrum_funna, skal = await granska_kanslighet(text[:6000], llm)
+            if not lagrum_funna:
+                # Inget lagrum – spara bara tidsstämplarna (inget förslag)
+                await call_tool("sekretess_forslag_spara", {
+                    "id": hid, "lagrum": [], "falt": [], "motivering": "Ingen känslig uppgift hittad."
+                })
+                continue
+
+            # Kontrollera det första lagrummet
+            lagrum = lagrum_funna[0]
+            nytt, osaker, kontroll_skal = await kontrollera_lagrum(
+                sekretess_text, text[:2000], lagrum, skal, llm=llm)
+            if nytt != lagrum:
+                skal = f"Kontrollen föreslog {nytt}: {kontroll_skal}"
+                lagrum = nytt
+            if osaker:
+                skal = f"AI:n är osäker: {skal}. Kontrollen sa: {kontroll_skal}"
+
+            # Fält att dölja: bara avsändaren, och bara om den tillsammans med beskrivningen visar något känsligt.
+            # Modellen avgör (myndighet, företag och skolans egen adress döljs inte).
+            valt_falt = []
+            if (h.get("avsandare") or "").strip():
+                try:
+                    dolj_schema = {
+                        "type": "object",
+                        "properties": {
+                            "dolj_avsandare": {"type": "boolean"},
+                            "skal": {"type": "string", "maxLength": 200}
+                        },
+                        "required": ["dolj_avsandare", "skal"]
+                    }
+                    avsandare = h.get("avsandare", "")
+                    dolj_prompt = f"""Avsändare: {avsandare}
+Lagrum: {lagrum}
+Text (kort): {text[:1500]}
+
+Beskrivning: {h.get("beskrivning", "")}
+
+Ska avsändaren döljas i diariet? Dölj bara om avsändaren tillsammans med beskrivningen
+visar något känsligt (OSL 5 kap. 2 §). En myndighet, ett företag eller skolans egen
+adress döljs inte."""
+                    dolj_sv = await llm(dolj_prompt, KONTROLL_SYSTEM, dolj_schema)
+                    if dolj_sv.get("dolj_avsandare"):
+                        valt_falt.append("avsandare")
+                except Exception:
+                    pass  # Fel vid dolj-kontroll – dölj inte
+
+            # Spara förslaget
+            motivering = skal[:500]
+            await call_tool("sekretess_forslag_spara", {
+                "id": hid,
+                "lagrum": [lagrum] if lagrum else [],
+                "falt": valt_falt,
+                "motivering": motivering
+            })
+        except Exception as e:
+            _SEKR_MISSLYCKADE[hid] = time.time()
+            logging.getLogger(__name__).warning("sekretess_natt för handling %s misslyckades: %s", hid, e)
+            # Fel på en handling stoppar inte de andra – fortsätt
+
 OCR_PROMPT = "Skriv av all text på bilden exakt som den står, rad för rad. Rätta inget och lägg inte till något. Svara bara med texten. Finns det ingen text, svara med ett tomt svar."
 
 
@@ -782,6 +886,7 @@ async def arende_forslag_once(call_tool, llm):
 _MISSLYCKADE = {}
 _MISSLYCKADE_ARENDE = {}
 OMFORSOK_EFTER = 600
+_SEKR_MISSLYCKADE = {}  # handling-id -> tid då sekretessförslaget misslyckades
 
 
 async def process_inkorg_once(token, llm_func=None):
@@ -1092,6 +1197,22 @@ async def main():
             await process_inkorg_once(token)
         except Exception as e:
             print(f"Agent loop error: {e}")
+        # Nattlig sekretessprövning: går alltid, även utan ny handling i inkorgen.
+        try:
+            mcp_url = os.environ.get("MCP_SERVER_URL", "http://127.0.0.1:8765/mcp")
+            headers = {"Authorization": f"Bearer {token}"}
+            async with streamablehttp_client(mcp_url, headers=headers) as (read, write, _):
+                async with ClientSession(read, write) as session:
+                    await session.initialize()
+                    sekretess_text = ""
+                    try:
+                        sekretess = await session.read_resource("manual://sekretesskatalog")
+                        sekretess_text = sekretess.contents[0].text if sekretess.contents else ""
+                    except Exception:
+                        pass
+                    await sekretess_natt_once(mcp_call_tool(session), ask_llm, sekretess_text)
+        except Exception as e:
+            print(f"sekretess_natt error: {e}")
         time.sleep(interval)
 
 

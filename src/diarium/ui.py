@@ -1746,10 +1746,15 @@ def register_ui_routes(app):
                 return Response(render_template("makulerad.html", {"active": aktiv, "user": user, "handling": handling,
                                                                    "arende": arende, "m": handling.get("makulering")}),
                                 media_type="text/html")
+            # AI-stödets arbetstid för statusraden
+            ai_fran = conn.execute("SELECT varde FROM installning WHERE nyckel = 'ai_arbetstid_fran'").fetchone()
+            ai_till = conn.execute("SELECT varde FROM installning WHERE nyckel = 'ai_arbetstid_till'").fetchone()
             html = render_template("handling.html", {
                 "active": aktiv,
                 "user": user,
                 "handling": handling,
+                "ai_arbetstid_fran": ai_fran["varde"] if ai_fran else "22:00",
+                "ai_arbetstid_till": ai_till["varde"] if ai_till else "06:00",
                 # Kom man från listan på Skapa, leder godkänn och tillbaka-länken dit igen.
                 "skapa_lista": (lambda s: s if re.fullmatch(r"\d+(,\d+)*", s) else "")(request.query_params.get("skapa", "")),
                 "arende_tillbaka": (lambda s: int(s) if s.isdecimal() else None)(request.query_params.get("arende", "")),
@@ -2210,6 +2215,8 @@ def register_ui_routes(app):
             "avgift_fri_sidor": settings.get("avgift_fri_sidor", ""),
             "swish_nummer": settings.get("swish_nummer", ""),
             "mal_utan": mal["utan"], "mal_med": mal["med"],
+            "ai_arbetstid_fran": settings.get("ai_arbetstid_fran", "22:00"),
+            "ai_arbetstid_till": settings.get("ai_arbetstid_till", "06:00"),
             "kammarratt": settings.get("kammarratt", ""), "standard_kammarratt": STANDARD_KAMMARRATT,
             "huvudman_storlek": settings.get("huvudman_storlek", ""),
             "fyra_ogon": settings.get("fyra_ogon") == "1",

@@ -390,6 +390,8 @@ KLART_API = [
     ("POST", r"/api/ihp/fastsla", "Klart. Planen är fastställd och styr nu bevarandetiderna i diariet."),
     ("POST", r"/api/ihp/handling", "Klart. Planen är registrerad som handling."),
     ("POST", r"/api/ihp/mall", "Klart. Utkastet är ersatt med mallen."),
+    ("POST", r"/api/handlingar/\d+/sekretess-forslag", "Klart. AI-stödet föreslår sekretess så snart det kan."),
+    ("POST", r"/api/arenden/\d+/sekretess-forslag", "Klart. AI-stödet föreslår sekretess så snart det kan."),
     ("POST", r"/api/handlingar/\d+/makulera", "Klart. Registreringen är makulerad. Numret står kvar i diariet med skälet."),
     ("POST", r"/api/arenden/\d+/avsluta", "Klart. Ärendet är avslutat."),
     ("POST", r"/api/arenden/\d+/oppna", "Klart. Ärendet är öppnat igen."),

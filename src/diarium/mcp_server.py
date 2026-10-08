@@ -20,6 +20,7 @@ from .service import (
     maskning_foresla,
     utkast_skapa, rattelse_foresla, notifiera,
     gallring_foresla,
+    ai_arbetstid, i_ai_arbetstid, sekretess_begar, sekretess_att_prova, sekretess_forslag_spara,
 )
 from . import backup
 from .katalog import (
@@ -491,6 +492,37 @@ def tool_rattelse_foresla(handling_id: int, falt: str,
     finally:
         conn.close()
 
+
+
+@mcp.tool(name="sekretess_att_prova")
+def tool_sekretess_att_prova(max_antal: int = 10) -> list:
+    """Listar handlingar som AI:n bör pröva för sekretess."""
+    conn = connect(_get_db_path())
+    try:
+        ids = sekretess_att_prova(conn, max_antal=max_antal)
+        if ids:
+            _check_rate()
+            _audit(conn, "sekretess_att_prova", {"max_antal": max_antal}, "AI")
+        return ids
+    finally:
+        conn.close()
+
+
+@mcp.tool(name="sekretess_forslag_spara")
+def tool_sekretess_forslag_spara(id: int, lagrum: list, falt: list,
+                                motivering: str) -> dict:
+    """Spara AI:s sekretessförslag för en handling."""
+    _check_rate()
+    conn = connect(_get_db_path())
+    try:
+        args = {"id": id, "lagrum": lagrum, "falt": falt,
+                "motivering": motivering}
+        _audit(conn, "sekretess_forslag_spara", args, "AI")
+        resultat = sekretess_forslag_spara(conn, id, lagrum, falt,
+                                           motivering, aktor=("AI", "AI"))
+        return {"id": id, "resultat": resultat}
+    finally:
+        conn.close()
 
 @mcp.tool(name="gallring_foresla")
 def tool_gallring_foresla(handling_ids: list) -> dict:

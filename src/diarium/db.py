@@ -478,6 +478,11 @@ def _nya_kolumner(conn):
     if h_cols and "makulerad_at" not in h_cols:
         conn.execute("ALTER TABLE handling ADD COLUMN makulerad_at TEXT")
         conn.execute("ALTER TABLE handling ADD COLUMN makulerad_orsak TEXT")
+    # AI:ns sekretessförslag görs i AI:ns arbetstid (natten) eller direkt när någon ber om det (användaren 2026-10-08).
+    # sekretess_ai_at: när AI:n föreslog sekretess (NULL = inte ännu). sekretess_ai_begard_at: någon bad om det nu.
+    if h_cols and "sekretess_ai_at" not in h_cols:
+        conn.execute("ALTER TABLE handling ADD COLUMN sekretess_ai_at TEXT")
+        conn.execute("ALTER TABLE handling ADD COLUMN sekretess_ai_begard_at TEXT")
     # nya kolumner för maskning
     mask_cols = [r[1] for r in conn.execute("PRAGMA table_info(maskning)")]
     if mask_cols and "skapad_av" not in mask_cols:

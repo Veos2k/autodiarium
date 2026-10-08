@@ -87,6 +87,21 @@ def verktyg_for(roll):
                 }
             }
         })
+        bas.append({
+            "type": "function",
+            "function": {
+                "name": "sekretess_foresla",
+                "description": ("Be AI-stödet föreslå sekretessmarkering för handlingar. Ange antingen "
+                                "handling_ids (lista med handlings-id:n) eller arende_nr (ärendenummer som sträng)."),
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "handling_ids": {"type": "array", "items": {"type": "integer"}, "description": "List av handlings-id:n (max 50)"},
+                        "arende_nr": {"type": "string", "description": "Ärendenummer, till exempel 2027-0003"},
+                    },
+                }
+            }
+        })
     bas.append({
         "type": "function",
         "function": {
@@ -438,6 +453,9 @@ async def svara(conn, user, fraga, historik, sida=None):
                     res, lank = visa_sida(args.get("lank"), conn, user)
                     effekt["visa"] = lank or effekt["visa"]
                     result = json.dumps(res, ensure_ascii=False)
+                elif namn == "sekretess_foresla":
+                    # Aktören är personen som chattar, aldrig ett argument från modellen.
+                    result = run_verktyg(conn, namn, {**args, "aktor_id": str(user["id"])})
                 elif namn == "las_sida":
                     res = las_sida(conn, user, args.get("lank"))
                     result = json.dumps(res, ensure_ascii=False)
@@ -497,6 +515,33 @@ def run_verktyg(conn, namn, args):
         elif namn == "sakerhetskopia_status":
             from . import backup
             return json.dumps(backup.oversikt_json(conn), ensure_ascii=False)
+
+        elif namn == "sekretess_foresla":
+            from .service import sekretess_begar
+            handling_ids = args.get("handling_ids")
+            arende_nr = args.get("arende_nr")
+            if not handling_ids and not arende_nr:
+                return json.dumps({"fel": "Ange antingen handling_ids eller arende_nr."}, ensure_ascii=False)
+            if arende_nr:
+                # Hämta handlingar i ärendet
+                arende = conn.execute("SELECT id FROM arende WHERE arende_nr = ?", (arende_nr,)).fetchone()
+                if not arende:
+                    return json.dumps({"fel": f"Ärende {arende_nr} finns inte."}, ensure_ascii=False)
+                handling_ids = [r["id"] for r in conn.execute(
+                    "SELECT id FROM handling WHERE arende_id = ? AND gallrad_at IS NULL", (arende["id"],))]
+            if not handling_ids:
+                return json.dumps({"fel": "Inga handlingar att arbeta med."}, ensure_ascii=False)
+            if len(handling_ids) > 50:
+                return json.dumps({"fel": "Max 50 handlingar i taget."}, ensure_ascii=False)
+            # Aktor: användaren som chattar (finns i args från chattflödet)
+            aktor_id = str(args.get("aktor_id") or "")
+            if not aktor_id.isdecimal():
+                return json.dumps({"fel": "okänd användare"}, ensure_ascii=False)
+            antal = sekretess_begar(conn, handling_ids, ("ANVANDARE", aktor_id))
+            return json.dumps({
+                "antal": antal,
+                "text": "AI-stödet går igenom dem nu. Förslagen syns på handlingarna."
+            }, ensure_ascii=False)
 
         else:
             return json.dumps({"fel": "okänt verktyg"}, ensure_ascii=False)

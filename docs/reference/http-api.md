@@ -98,6 +98,8 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/handlingar/{id}/arende` | ADMIN, BESLUTSFATTARE | File a document in an existing case |
 | `POST` | `/api/handlingar/{id}/chatt-andring` | ADMIN | Save a change that the chat proposed and the person accepted |
 | `POST` | `/api/handlingar/{id}/makulera` | ADMIN | Void a registration |
+| `POST` | `/api/handlingar/{id}/sekretess-forslag` | Be AI-stödet föreslå sekretess för en handling (ADMIN/SYSADMIN/BESLUTSFATTARE) |
+| `POST` | `/api/arenden/{id}/sekretess-forslag` | Be AI-stödet föreslå sekretess för ärendets handlingar (ADMIN/SYSADMIN/BESLUTSFATTARE) |
 | `GET` | `/api/idag` | ADMIN, BESLUTSFATTARE | Unreviewed documents and open requests with target times (JSON) |
 | `POST` | `/api/maskning` | ADMIN, BESLUTSFATTARE | Add masking boxes (a text, or a drawn box) |
 | `POST` | `/api/maskning/{id}/ta-bort` | ADMIN, BESLUTSFATTARE | Remove a masking box before the decision |

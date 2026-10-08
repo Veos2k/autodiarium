@@ -333,7 +333,8 @@ async def installningar_uppgifter_post(request: Request):
             from .ui import UPPGIFTER
             mal_andrat = False
             for key in [n for n, _, _ in UPPGIFTER] + ["avgift_kopia_kr_per_sida", "avgift_fri_sidor", "swish_nummer",
-                                                       "mal_utan_sekretess_dagar", "mal_med_sekretess_dagar", "kammarratt"]:
+                                                       "mal_utan_sekretess_dagar", "mal_med_sekretess_dagar", "kammarratt",
+                                                       "ai_arbetstid_fran", "ai_arbetstid_till"]:
                 if key not in body:
                     continue
                 if key == "kammarratt":
@@ -369,6 +370,22 @@ async def installningar_uppgifter_post(request: Request):
                     logg(conn, "ANVANDARE", "UPDATE" if val else "DELETE", "installning", key, aktor_id=str(user["id"]),
                          fore=fore["varde"] if fore else None, efter=val)
                     mal_andrat = True
+                    continue
+                if key.startswith("ai_arbetstid"):
+                    # AI-stödets arbetstid: HH:MM, svensk tid. Fran > till = går över midnatt. Fran == till = dygnet runt.
+                    val = str(body[key]).strip()
+                    if val and not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", val):
+                        raise HTTPException(400, "Skriv tiden som timme och minut, till exempel 22:00.",
+                                            headers={"X-Fel-Falt": key})
+                    fore = conn.execute("SELECT varde FROM installning WHERE nyckel = ?", (key,)).fetchone()
+                    if (fore["varde"] if fore else None) == val:
+                        continue
+                    if val:
+                        conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES (?, ?)", (key, val))
+                    else:
+                        conn.execute("DELETE FROM installning WHERE nyckel = ?", (key,))
+                    logg(conn, "ANVANDARE", "UPDATE" if val else "DELETE", "installning", key, aktor_id=str(user["id"]),
+                         fore=fore["varde"] if fore else None, efter=val or None)
                     continue
                 if key == "swish_nummer" and not re.fullmatch(r"[0-9 \-]{0,20}", str(body[key]).strip()):
                     raise HTTPException(400, "Swishnumret får bara ha siffror, till exempel 123 456 78 90.",
@@ -1169,6 +1186,19 @@ async def handling_makulera(request: Request, id: int):
             raise HTTPException(400, m, headers={"X-Fel-Falt": falt} if falt else None)
         return Response(content=json.dumps({"ok": True}), media_type="application/json",
                         headers={"HX-Redirect": f"/handlingar/{id}"})
+    finally:
+        conn.close()
+
+
+@app.post("/api/handlingar/{id}/sekretess-forslag")
+async def handling_sekretess_forslag(request: Request, id: int):
+    """Be AI-stödet föreslå sekretess för en handling."""
+    user = require_role(request, "ADMIN", "SYSADMIN", "BESLUTSFATTARE")
+    from .service import sekretess_begar
+    conn = get_db()
+    try:
+        antal = sekretess_begar(conn, [id], ("ANVANDARE", str(user["id"])))
+        return Response(status_code=204, headers={"HX-Refresh": "true"})
     finally:
         conn.close()
 
@@ -2532,6 +2562,23 @@ async def arende_oppna_endpoint(request: Request, id: int):
                  aktor_id=str(user["id"]))
         return Response(content=json.dumps({"ok": True}), headers={"HX-Redirect": f"/arenden/{id}"},
                         media_type="application/json")
+    finally:
+        conn.close()
+
+
+@app.post("/api/arenden/{id}/sekretess-forslag")
+async def arende_sekretess_forslag(request: Request, id: int):
+    """Be AI-stödet föreslå sekretess för alla handlingar i ärendet."""
+    user = require_role(request, "ADMIN", "SYSADMIN", "BESLUTSFATTARE")
+    from .service import sekretess_begar
+    conn = get_db()
+    try:
+        # Hämta alla handlingar i ärendet
+        handlingar = [r["id"] for r in conn.execute("SELECT id FROM handling WHERE arende_id = ? AND gallrad_at IS NULL", (id,))]
+        if not handlingar:
+            raise HTTPException(400, "Ärendet har inga handlingar.")
+        sekretess_begar(conn, handlingar, ("ANVANDARE", str(user["id"])))
+        return Response(status_code=204, headers={"HX-Refresh": "true"})
     finally:
         conn.close()
 

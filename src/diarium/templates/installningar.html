@@ -98,6 +98,24 @@
 </form>
 </details>
 
+<details class="installning" id="ai-arbetstid">
+<summary><h2>AI-stödets arbetstid</h2></summary>
+<form data-autospara hx-post="/api/installningar/uppgifter" hx-disabled-elt="button"
+      hx-trigger="input delay:800ms, change"
+      hx-target="#sparat-ai-arbetstid">
+    <span id="sparat-ai-arbetstid" class="sparat" role="status" aria-live="polite"></span>
+    <p>Under den här tiden går AI-stödet igenom nya handlingar och föreslår sekretess och lagrum. Välj en tid då få använder systemet, till exempel natten. Registrering, begäranden och chatten fungerar alltid. Samma tid i båda fälten betyder dygnet runt.</p>
+    <div class="form-row">
+        <label for="ai_arbetstid_fran">Från</label>
+        <input type="time" id="ai_arbetstid_fran" name="ai_arbetstid_fran" value="{{ ai_arbetstid_fran }}" required>
+    </div>
+    <div class="form-row">
+        <label for="ai_arbetstid_till">Till</label>
+        <input type="time" id="ai_arbetstid_till" name="ai_arbetstid_till" value="{{ ai_arbetstid_till }}" required>
+    </div>
+</form>
+</details>
+
 <details class="installning" id="kammarratt">
 <summary><h2>Kammarrätt för överklaganden</h2></summary>
 <form data-autospara hx-post="/api/installningar/uppgifter" hx-disabled-elt="button"

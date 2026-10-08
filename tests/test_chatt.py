@@ -83,8 +83,10 @@ def test_verktyg_per_roll(roll, ska_ha_sok):
     # Säkerhetskopian sköts av systemadminen (användarens beslut 2026-10-03). Återställning finns inte bland verktygen.
     backup = {"sakerhetskopia_status", "sakerhetskopia_starta", "sakerhetskopia_installning"}
     assert (namn & backup == backup) is sys_ and (not namn & backup or sys_)
+    # AI-stödet kan be om sekretessförslag nu (användaren 2026-10-08), samma roller som sökningen.
+    assert ("sekretess_foresla" in namn) is ska_ha_sok
     assert namn <= {"wiki_sok", "hjalp_sok", "mall_sok", "sok", "visa_sida", "las_sida", "hantera_rattelse",
-                    "andra_handling"} | skriv | godkann | backup
+                    "andra_handling", "sekretess_foresla"} | skriv | godkann | backup
     for t in chatt.verktyg_for(roll):
         assert t["type"] == "function" and t["function"]["parameters"]["type"] == "object"
 
