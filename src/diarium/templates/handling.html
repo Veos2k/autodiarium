@@ -158,10 +158,13 @@
     <input type="hidden" name="kalla_handling_id" value="{{ handling.id }}">
     <div class="form-row">
         <label for="sb-typ">Typ</label>
-        <select id="sb-typ" name="typ">
+        <select id="sb-typ" name="typ" aria-describedby="sb-typ-tips">
             <option value="TF">Allmän handling (tryckfrihetsförordningen)</option>
             <option value="GDPR">Registerutdrag (dataskyddsförordningen)</option>
         </select>
+        <p id="sb-typ-tips"><small><strong>Allmän handling:</strong> vem som helst vill läsa eller få kopior av handlingar hos skolan. Personen behöver inte säga vem hen är eller varför. Svaret ska komma snabbt. Sekretessen prövas för varje handling.<br>
+<strong>Registerutdrag:</strong> en person vill veta vilka personuppgifter skolan har om just hen (artikel 15 i dataskyddsförordningen). Kontrollera vem personen är innan du lämnar ut något. Svaret ska komma inom en månad.<br>
+Vill personen ha handlingar och inte en lista över sina uppgifter, välj Allmän handling.</small></p>
     </div>
     <div class="form-row">
         <label for="sb-kanal">Hur kom begäran in?</label>
