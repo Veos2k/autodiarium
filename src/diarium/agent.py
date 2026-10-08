@@ -453,7 +453,7 @@ papperskopior per post, PA_STALLET om hen vill läsa dem hos skolan. Skriver hen
             sok_sv = await llm(sok_prompt, BEGARAN_SYSTEM, sok_schema)
             sokord = sok_sv.get("sokord", [])
             form = sok_sv.get("onskad_form") or None
-            klar = {"begaran_id": bid, "sokord": sokord, **({"onskad_form": form} if form else {})}
+            klar = {"begaran_id": bid, "sokord": sokord, "ai_sokplatser": "diariets uppgifter och i dokumentens text", **({"onskad_form": form} if form else {})}
             
             # b. Sök med varje sökord
             for term in sokord:

@@ -2108,8 +2108,8 @@ def _manniska_valde_form(conn, begaran_id, status):
         "AND efter LIKE '%\"onskad_form\"%' AND efter NOT LIKE '%\"ai_klar\"%' LIMIT 1", (str(begaran_id),)).fetchone() is not None
 
 
-def begaran_ai_klar(conn, begaran_id, sokord=None, fel=None, aktor=("AI", None), onskad_form=None):
-    """Markera att AI:n gått igenom begäran. Spara sökord och ev. felmeddelande.
+def begaran_ai_klar(conn, begaran_id, sokord=None, fel=None, ai_sokplatser=None, aktor=("AI", None), onskad_form=None):
+    """Markera att AI:n gått igenom begäran. Spara sökord, var den sökte och ev. felmeddelande.
 
     onskad_form: hur personen skriver att hen vill få handlingarna (EPOST, PAPPER, PA_STALLET). Annat värde ignoreras."""
     row = conn.execute("SELECT status FROM begaran WHERE id = ?", (begaran_id,)).fetchone()
@@ -2124,13 +2124,17 @@ def begaran_ai_klar(conn, begaran_id, sokord=None, fel=None, aktor=("AI", None),
     if fel is not None:
         fel = str(fel)[:500]
     
+    if ai_sokplatser is not None:
+        ai_sokplatser = str(ai_sokplatser)[:500]
+    
     with conn:
         conn.execute("""
-            UPDATE begaran SET ai_forslag_at = ?, ai_sokord = ?, ai_fel = ?
+            UPDATE begaran SET ai_forslag_at = ?, ai_sokord = ?, ai_fel = ?, ai_sokplatser = ?
             WHERE id = ?
         """, (stockholm_now().isoformat(),
               json.dumps(sokord, ensure_ascii=False) if sokord is not None else None,
               fel,
+              ai_sokplatser,
               begaran_id))
         
         if onskad_form in ONSKAD_FORMER and not _manniska_valde_form(conn, begaran_id, row["status"]):
@@ -2138,7 +2142,7 @@ def begaran_ai_klar(conn, begaran_id, sokord=None, fel=None, aktor=("AI", None),
         else:
             onskad_form = None
         logg(conn, aktor[0], "UPDATE", "begaran", begaran_id,
-             efter=json.dumps({"ai_klar": True, "sokord": sokord, "fel": fel,
+             efter=json.dumps({"ai_klar": True, "sokord": sokord, "fel": fel, "ai_sokplatser": ai_sokplatser,
                                **({"onskad_form": onskad_form} if onskad_form in ONSKAD_FORMER else {})}),
              aktor_id=aktor[1])
 

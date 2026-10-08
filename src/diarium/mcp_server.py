@@ -427,6 +427,7 @@ def tool_begaran_vantande() -> list:
 
 @mcp.tool(name="begaran_ai_klar")
 def tool_begaran_ai_klar(begaran_id: int, sokord: list | None = None, fel: str | None = None,
+                         ai_sokplatser: str | None = None,
                          onskad_form: str | None = None) -> dict:
     """Markera att AI:n gått igenom begäran. onskad_form: EPOST, PAPPER eller PA_STALLET om brevet säger hur personen vill få handlingarna."""
     _check_rate()
@@ -437,10 +438,12 @@ def tool_begaran_ai_klar(begaran_id: int, sokord: list | None = None, fel: str |
             args["sokord"] = sokord
         if fel:
             args["fel"] = fel
+        if ai_sokplatser:
+            args["ai_sokplatser"] = ai_sokplatser
         if onskad_form:
             args["onskad_form"] = onskad_form
         _audit(conn, "begaran_ai_klar", args, "AI")
-        begaran_ai_klar(conn, begaran_id, sokord=sokord, fel=fel, aktor=("AI", "AI"), onskad_form=onskad_form)
+        begaran_ai_klar(conn, begaran_id, sokord=sokord, fel=fel, ai_sokplatser=ai_sokplatser, aktor=("AI", "AI"), onskad_form=onskad_form)
         return {"begaran_id": begaran_id}
     finally:
         conn.close()

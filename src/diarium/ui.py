@@ -220,9 +220,9 @@ def demo_kod(conn, user):
 
 
 def sokta_system_text(b, extra=None):
-    """Bygg en kort text på svenska som säger var diariet har sökt: alltid i diariet,
+    """Bygg en kort text på svenska som säger var diariet har sökt: alltid i diariets uppgifter och dokumentens text,
     med sökord om de finns, i de system som är intygade, och i kontrollnoteringar."""
-    delar = ["diariet"]
+    delar = ["diariet, både uppgifterna och dokumentens text"]
 
     # Sökord: från AI och användare, deduplicerat, AI först
     sokord = []
@@ -246,7 +246,7 @@ def sokta_system_text(b, extra=None):
         sedda.add(nyckel)
         unika_sokord.append(w)
     if unika_sokord:
-        delar[0] = "diariet (sökord: " + ", ".join(unika_sokord[:10]) + ")"
+        delar[0] = "diariet, både uppgifterna och dokumentens text (sökord: " + ", ".join(unika_sokord[:10]) + ")"
 
     # Sökplatser från sökintyg
     raw_platser = b["sokning_platser"] if "sokning_platser" in b.keys() else None
@@ -1289,7 +1289,12 @@ def register_ui_routes(app):
             ai_row = conn.execute(
                 "SELECT ts FROM audit_logg WHERE aktor_typ = 'AI' AND ts >= ? ORDER BY ts DESC LIMIT 1",
                 (grans.isoformat(),)).fetchone()
-            ai_aktiv = ai_row is not None
+            puls = conn.execute("SELECT varde FROM installning WHERE nyckel = 'ai_puls'").fetchone()
+            try:  # AI-stödet frågar efter arbete (puls) eller har gjort något nyligen
+                puls_ok = bool(puls) and datetime.now(timezone.utc) - datetime.fromisoformat(puls[0]) < timedelta(seconds=90)
+            except (ValueError, TypeError):
+                puls_ok = False
+            ai_aktiv = ai_row is not None or puls_ok
             # Samma sökning och samma filter som på sidan Sök (beslut av användaren 2026-09-27).
             from .soklista import FILTER as _SOKFILTER
             sok = _sok_params(request)
@@ -1389,6 +1394,26 @@ def register_ui_routes(app):
             "kanaler": ["INTAKE", "MEJL", "BREV", "SKANNER", "UPLOAD", "TELEFON", "BESOK", "EGEN", "DIGITAL", "USB"],
         })
         return Response(html, media_type="text/html")
+
+    @app.get("/begaran/{id}/ai-lage")
+    async def begaran_ai_lage(request: Request, id: int):
+        """AI-stödets läge för en begäran. Sidan frågar var 5:e sekund medan AI:n söker.
+        När AI:n är klar (ai_forslag_at eller ai_fel satt) svarar med HX-Refresh: true."""
+        user = require_user(request)
+        conn = get_db()
+        try:
+            b = conn.execute("SELECT id, status, ai_forslag_at, ai_fel FROM begaran WHERE id = ?", (id,)).fetchone()
+            if not b:
+                raise HTTPException(404, "Begäran finns inte.")
+            b = dict(b)
+            # AI:n är klar när ai_forslag_at eller ai_fel är satt
+            if b["ai_forslag_at"] or b["ai_fel"]:
+                headers = {"HX-Refresh": "true"}
+                return Response("", headers=headers)
+            # AI:n arbetar fortfarande – 204 (ingen ändring)
+            return Response(None, status_code=204)
+        finally:
+            conn.close()
 
     @app.get("/beslut")
     async def beslut_page(request: Request):

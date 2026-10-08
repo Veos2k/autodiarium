@@ -100,7 +100,8 @@ CREATE TABLE IF NOT EXISTS begaran (
     kommentar TEXT,
     ai_forslag_at TEXT,
     ai_sokord TEXT,
-    ai_fel TEXT
+    ai_fel TEXT,
+    ai_sokplatser TEXT
 );
 
 -- Utlämning med länk: personen hämtar handlingarna på en egen sida, högst max_antal gånger.
@@ -445,7 +446,7 @@ def _nya_kolumner(conn):
     if beg_cols:
         for col in ("kalla_handling_id INTEGER", "sokande TEXT", "lamnad_at TEXT",
                     "kontroll_notering TEXT", "sokord TEXT", "kommentar TEXT",
-                    "ai_forslag_at TEXT", "ai_sokord TEXT", "ai_fel TEXT",
+                    "ai_forslag_at TEXT", "ai_sokord TEXT", "ai_fel TEXT", "ai_sokplatser TEXT",
                     "tilldelad_id INTEGER REFERENCES anvandare(id)",
                     "svar_handling_id INTEGER", "svar_epost_at TEXT",
                     "sokning_intygad_av INTEGER REFERENCES anvandare(id)",

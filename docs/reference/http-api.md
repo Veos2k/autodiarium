@@ -64,6 +64,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/hamta/{token}` | public (the link) | Download the released documents (counts as one use); refused (410) if the request has become sensitive since the link was made |
 | `GET` | `/handlingar/{id}` | ADMIN, BESLUTSFATTARE | A document |
 | `GET` | `/handlingar/{id}/ai-lage` | ADMIN, BESLUTSFATTARE | The AI's state for a document (polled while it works) |
+| `GET` | `/begaran/{id}/ai-lage` | Logged in | Whether the AI has finished searching for a request (polled every 5 s; `HX-Refresh` when done, else 204) |
 | `GET` | `/hjalp` | public | Help: handbooks, templates, public pages |
 | `GET` | `/hjalp/{mapp}/{namn}` | public (externa), otherwise logged in | A help page |
 | `GET` | `/inlogg` | public | The login page |

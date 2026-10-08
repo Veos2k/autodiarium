@@ -1159,3 +1159,11 @@ details.andra-uppgifter[open] > summary { margin-bottom: .75rem; }
 
 /* Brickan med tid kvar i beslutskortets rad (användaren 2026-10-08) */
 details.begaran > summary .begaran-meta .bricka { margin: 0 .3rem; text-indent: 0; } /* summary har hängande indrag, som ärvs in i inline-block */
+
+/* AI-stödet arbetar – notis med snurrande symbol (begäran-sidan). */
+.notis.ai-arbetar { display: flex; align-items: center; gap: .5rem; }
+.notis.ai-arbetar .snurra { flex: none; }
+.notis.ai-arbetar span:not(.snurra) { flex: 1; }
+@media (prefers-reduced-motion: reduce) {
+    .notis.ai-arbetar .snurra { animation-duration: 3s; }
+}

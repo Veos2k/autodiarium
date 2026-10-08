@@ -8,13 +8,13 @@ def test_sokta_system_samlar_diariet_sokord_intyg_och_notering():
     b = {"ai_sokord": json.dumps(["Mikael Andersson", "vikarie"]), "sokord": json.dumps(["Vikarie", "f-9"]),
          "sokning_platser": json.dumps(["E-post", "Papper", "Unikum", "Intygat vid beslutet"]),
          "kontroll_notering": "Frågade rektorn\n"}
-    assert sokta_system_text(b, "Arkivskåpet") == ("diariet (sökord: Mikael Andersson, vikarie, f-9), e-post, papper, "
+    assert sokta_system_text(b, "Arkivskåpet") == ("diariet, både uppgifterna och dokumentens text (sökord: Mikael Andersson, vikarie, f-9), e-post, papper, "
                                                   "Unikum, Frågade rektorn och Arkivskåpet")
-    assert sokta_system_text({}) == "diariet"
+    assert sokta_system_text({}) == "diariet, både uppgifterna och dokumentens text"
     # Begäransidan har redan gjort om sökorden till listor (nattestet 2026-10-02: texten blev bara "diariet").
     assert sokta_system_text({"sokord": ["f-9"], "ai_sokord": ["Mikael Andersson"], "sokning_platser": ["Papper"]}) == \
-        "diariet (sökord: Mikael Andersson, f-9) och papper"
-    assert sokta_system_text({"sokord": "inte json", "sokning_platser": None}) == "diariet"
+        "diariet, både uppgifterna och dokumentens text (sökord: Mikael Andersson, f-9) och papper"
+    assert sokta_system_text({"sokord": "inte json", "sokning_platser": None}) == "diariet, både uppgifterna och dokumentens text"
 
 
 def test_svarsmall_fyller_i_sokt_och_dso(tmp_path, monkeypatch):
@@ -26,7 +26,7 @@ def test_svarsmall_fyller_i_sokt_och_dso(tmp_path, monkeypatch):
     c.row_factory = sqlite3.Row
     b = {"sokande": "Anna", "ai_sokord": json.dumps(["Anna Lindström"]), "sokning_platser": json.dumps(["Lärplattform"])}
     text = svarsmall(c, "gdpr_inga_uppgifter", "2026-0009", b)
-    assert "diariet (sökord: Anna Lindström) och lärplattform" in text and "[skriv var" not in text
+    assert "diariet, både uppgifterna och dokumentens text (sökord: Anna Lindström) och lärplattform" in text and "[skriv var" not in text
     assert "[dataskyddsombud, namn och e-post]" in text
     with c:
         c.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('huvudman_dso', 'Dana Ombud')")

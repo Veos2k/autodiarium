@@ -191,7 +191,14 @@ begäran blir klar och ärendet avslutas.{% if not svar_skicka.epost %} Sedan sk
 {% elif b.nu == "samla" and not valda %}
 {# Två vägar härifrån, båda synliga (hittat av användaren 2026-09-27: att avsluta en begäran utan handlingar
    låg gömt, och begäran blev stående under Samla handlingar). #}
-<p>{% if b.ai_forslag_at %}AI-stödet har letat men hittade inga handlingar.{% elif ai_aktiv and not b.ai_fel %}AI-stödet letar efter handlingarna. Förslagen visas nedan.{% endif %}
+{% if ai_aktiv and not b.ai_forslag_at and not b.ai_fel %}
+<p class="notis ai-arbetar" role="status" hx-get="/begaran/{{ b.id }}/ai-lage" hx-trigger="every 5s" hx-swap="none">
+<span class="snurra" aria-hidden="true"></span>
+AI-stödet söker efter handlingar som hör till begäran. Det kan ta några minuter.
+Du kan lämna sidan och komma tillbaka senare.
+Sidan uppdateras själv när AI-stödet är klart.</p>
+{% endif %}
+<p>{% if b.ai_forslag_at %}AI-stödet har letat men hittade inga handlingar.{% endif %}
 Sök efter {{ "personuppgifter om personen" if b.arende_typ == "BEGARAN_GDPR" else "det som begärs" }} och lägg till det du hittar.
 {% if kan_samla %}Finns det inget? Då avslutar du begäran.{% endif %}</p>
 <p class="knapprad"><a class="knapp{% if kan_samla %} sekundar{% endif %}" href="#sok">Sök efter handlingar</a></p>
@@ -427,12 +434,18 @@ Sök efter {{ "personuppgifter om personen" if b.arende_typ == "BEGARAN_GDPR" el
 <h2>Handlingar i begäran ({{ valda | length }})</h2>
 {% if b.kod == "NY" and b.ai_fel %}
 <p class="notis" role="status">AI-stödet kunde inte ta fram förslag den här gången. Sök själv nedan.</p>
-{% elif b.kod == "NY" and not b.ai_forslag_at and ai_aktiv %}
-<p class="notis" role="status">AI-stödet letar efter handlingar som hör till begäran. Förslagen visas här när det är klart. Du kan börja söka själv under tiden.</p>
 {% elif b.kod == "NY" and not b.ai_forslag_at and not ai_aktiv %}
 <p class="notis" role="status">AI-stödet har inte gett några förslag. Sök själv nedan.</p>
-{% elif b.ai_sokord %}
-<p><small>AI-stödet sökte på: {% for s in b.ai_sokord %}{% if kan_samla %}<a href="/begaran/{{ b.id }}?q={{ s | urlencode }}#sok">{{ s }}</a>{% else %}{{ s }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}. Kontrollera förslagen. Ta bort det som inte hör hit.</small></p>
+{% elif b.kod == "NY" and not b.ai_forslag_at and ai_aktiv and valda %}
+<p class="notis ai-arbetar" role="status" hx-get="/begaran/{{ b.id }}/ai-lage" hx-trigger="every 5s" hx-swap="none">
+<span class="snurra" aria-hidden="true"></span>
+AI-stödet söker efter fler handlingar. Du kan lämna sidan och komma tillbaka senare. Sidan uppdateras själv när AI-stödet är klart.</p>
+{% elif b.ai_forslag_at %}
+{% set ai_valda = valda | selectattr("kalla", "equalto", "AI") | list %}
+<p><small>AI-stödet sökte{% if b.ai_sokord %} på {% for s in b.ai_sokord %}{% if kan_samla %}<a href="/begaran/{{ b.id }}?q={{ s | urlencode }}#sok">{{ s }}</a>{% else %}{{ s }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}
+i {{ b.ai_sokplatser or "diariets uppgifter och i dokumentens text" }}.
+{% if ai_valda %}Det föreslog {{ ai_valda | length }} {{ "handling" if ai_valda | length == 1 else "handlingar" }}. Kontrollera förslagen. Ta bort det som inte hör hit.{% else %}Det hittade inga handlingar.{% if b.ai_sokord and kan_samla %} Klicka på ett sökord för att se träffarna själv.{% endif %}{% endif %}
+Sökningarna kommer med i svaret till personen.</small></p>
 {% endif %}
 {% if valda %}
 <div class="tabellram"><table>
