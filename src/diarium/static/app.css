@@ -1071,3 +1071,12 @@ details.handling:not(.chatt):not(.installning) > summary .handling-meta { margin
 .pagaende-lista li:last-child, .handelser li:last-child { border-bottom: 0; }
 .pagaende-lista small, .handelse-tid { color: var(--muted); }
 .handelse-tid { display: block; font-size: .8rem; margin-top: .15rem; }
+
+/* Mobil: inget får bli bredare än skärmen (nattest 2026-10-07) */
+.prosa pre { overflow-x: auto; max-width: 100%; }
+.prosa :not(pre) > code { overflow-wrap: anywhere; }
+dl.uppgifter dd, dl.nyckeltal dd { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  dl.uppgifter, dl.nyckeltal { grid-template-columns: minmax(0, 1fr); row-gap: .15rem; }
+  dl.uppgifter dd, dl.nyckeltal dd { margin-bottom: .5rem; }
+}

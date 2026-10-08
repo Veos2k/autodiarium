@@ -104,7 +104,7 @@ AI-stödet föreslår gallring. Du beslutar.
 - Gallra aldrig handlingar som ingår i ett öppet ärende, en pågående begäran eller en GDPR-begäran.
 
 ## Fastställa dokument
-När du fastställer beskrivningen enligt 29 kap. 16 e § skollagen, informationshanteringsplanen eller en ny version av AI-manualen: läs ändringarna, kontrollera att de har granskats av jurist om de rör sekretess eller lagrum, och fatta beslutet i diariet så att det blir en egen handling.
+Det gäller beskrivningen enligt 29 kap. 16 e § skollagen, informationshanteringsplanen och nya versioner av AI-manualen. Läs ändringarna. Kontrollera att en jurist har granskat dem om de rör sekretess eller lagrum. Fatta sedan beslutet i diariet, så att det blir en egen handling.
 
 ## Om du är osäker
 Fatta inte beslut på en gissning. Begär mer tid genom att meddela sökanden, fråga en kollega med samma delegation eller en jurist. Tidsmålet är viktigt, men ett felaktigt utlämnande går inte att ta tillbaka.
