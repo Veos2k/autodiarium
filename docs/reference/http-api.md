@@ -142,7 +142,6 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/begaran/{id}/inga-handlingar` | ADMIN, BESLUTSFATTARE | No documents exist: close, or refuse formally (step-up) |
 | `POST` | `/api/begaran/{id}/kommentar` | ADMIN, BESLUTSFATTARE | Comment on a request and/or assign it to a colleague |
 | `POST` | `/api/begaran/{id}/diarieutdrag` | ADMIN, BESLUTSFATTARE | The person wants the whole diary: adds a public diary extract (CSV, optional `fran`/`till`) as a drawn-up document in the request, replacing an earlier one. Documents the AI has not checked for confidentiality are queued for it |
-| `POST` | `/api/begaran/{id}/vardnadshavare` | ADMIN, BESLUTSFATTARE | A guardian also wants documents about their child: registers a separate linked request |
 | `POST` | `/api/begaran/{id}/lagg-till` | ADMIN, BESLUTSFATTARE | Add documents to the request (while it is new) |
 | `POST` | `/api/begaran/{id}/postadress` | ADMIN, BESLUTSFATTARE | Save "Postadress för brevet" (form field `postadress`) when the contact is only an e-mail address. Only for registered letters; logged. The letter cannot be marked as sent without a postal address |
 | `POST` | `/api/begaran/{id}/leverans` | ADMIN, BESLUTSFATTARE | Record the delivery step: registered letter sent with the address checked, or ID checked when secret documents are collected or read. The request is done then |

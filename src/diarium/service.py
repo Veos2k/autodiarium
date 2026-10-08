@@ -1598,28 +1598,6 @@ def diarieutdrag_for_begaran(conn, begaran_id, fran=None, till=None, user=None):
     return hid, sekretess_begar(conn, oprovade, aktor) if oprovade else 0
 
 
-def begaran_barn_skapa(conn, forsta_id, user):
-    """En vårdnadshavare som begär hela diariet vill också ha handlingar om sitt barn. Det blir en egen begäran
-    (ett eget ärende) som hänvisar till den första. Där prövas sekretessen mot vårdnadshavaren, och känsliga
-    handlingar lämnas bara ut efter kontroll av legitimation eller med rekommenderat brev (leverans.py).
-    Returnerar den nya begärans id."""
-    forsta = conn.execute("SELECT b.sokande, b.sokande_kontakt, b.arende_id, a.arende_nr FROM begaran b "
-                          "JOIN arende a ON a.id = b.arende_id WHERE b.id = ?", (forsta_id,)).fetchone()
-    if not forsta:
-        raise LookupError("Begäran finns inte.")
-    uid = str(user["id"])
-    barn_id, barn_arende = begaran_skapa(
-        conn, typ="TF", kanal="EGEN", sokande=forsta["sokande"], kontakt=forsta["sokande_kontakt"],
-        text=f"Vårdnadshavaren begär handlingar om sitt barn (hör ihop med begäran {forsta['arende_nr']}).",
-        aktor=("ANVANDARE", uid))
-    with conn:
-        lid = conn.execute("INSERT INTO arende_lank (from_id, till_id, typ, skapad_at, skapad_av) VALUES (?, ?, 'RELATERAT', ?, ?)",
-                           (barn_arende, forsta["arende_id"], stockholm_now().isoformat(), uid)).lastrowid
-        logg(conn, "ANVANDARE", "CREATE", "arende_lank", lid, aktor_id=uid,
-             efter=json.dumps({"from_id": barn_arende, "till_id": forsta["arende_id"], "typ": "RELATERAT"}))
-    return barn_id
-
-
 def begaran_uppgifter(conn, begaran_id, sokande=None, kontakt=None,
                      onskad_form=None, aktor=("SYSTEM", None)):
     """Uppdatera uppgifter om sökanden. Endast EXPEDIERAD förbjuden."""

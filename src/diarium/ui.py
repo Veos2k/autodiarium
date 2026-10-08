@@ -5,7 +5,7 @@ import hashlib
 import contextvars
 
 _request_var = contextvars.ContextVar('request', default=None)
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from fastapi import Request, HTTPException, Response
 from fastapi.staticfiles import StaticFiles
@@ -1300,12 +1300,20 @@ def register_ui_routes(app):
             from . import overklagande as _overk  # överklagande och korshänvisningar (overklagande.py)
             overk_b = _overk.begaran_vy(conn, user, id)
 
-            # Diarieutdrag i begäran: hur många handlingar AI-stödet ännu inte har prövat för sekretess.
-            diarieutdrag_oklar = None
-            if conn.execute("SELECT 1 FROM begaran_handling bh JOIN handling h ON h.id = bh.handling_id "
-                            "WHERE bh.begaran_id = ? AND h.beskrivning LIKE 'Diarieutdrag%'", (id,)).fetchone():
-                diarieutdrag_oklar = conn.execute("SELECT COUNT(*) FROM handling WHERE sekretess_ai_begard_at IS NOT NULL "
-                                                  "AND gallrad_at IS NULL").fetchone()[0]
+            # Diarieutdrag i begäran: väntar det på AI-stödets sekretessprövning, på rättelser att godkänna,
+            # eller har något dolts sedan det gjordes (då ska det uppdateras)?
+            diarieutdrag = None
+            du = conn.execute("SELECT h.upprattad_at FROM begaran_handling bh JOIN handling h ON h.id = bh.handling_id "
+                              "WHERE bh.begaran_id = ? AND h.beskrivning LIKE 'Diarieutdrag%'", (id,)).fetchone()
+            if du:
+                diarieutdrag = {
+                    "vantar": conn.execute("SELECT COUNT(*) FROM handling WHERE sekretess_ai_begard_at IS NOT NULL "
+                                           "AND gallrad_at IS NULL").fetchone()[0],
+                    "rattelser": conn.execute("SELECT COUNT(DISTINCT handling_id) FROM rattelse WHERE status = 'FORSLAG' "
+                                              "AND falt IN ('sekretess_lagrum', 'sekretess_falt')").fetchone()[0],
+                    "andrat": bool(conn.execute(
+                        "SELECT 1 FROM audit_logg WHERE tabell = 'handling' AND atgard = 'UPDATE' AND ts >= ? "
+                        "AND efter LIKE '%sekretess_falt%' LIMIT 1", (datetime.fromisoformat(du[0]).astimezone(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),)).fetchone())}
         finally:
             conn.close()
         for lista in (valda, bakgrund, traffar):
@@ -1327,7 +1335,7 @@ def register_ui_routes(app):
             "sok_filter_aktiva": sok_filter_aktiva, "sok_tagg_grupper": sok_tagg_grupper,
             "sok_valda_taggar": {int(t) for t in sok["tagg"]}, "koder": KODER, "lagrum": LAGRUM_KAT,
             "processer": [{"kod": k, "namn": v["namn"]} for k, v in IHP_KAT.items()],
-            "diarieutdrag_oklar": diarieutdrag_oklar,
+            "diarieutdrag": diarieutdrag,
             "kanaler": ["INTAKE", "MEJL", "BREV", "SKANNER", "UPLOAD", "TELEFON", "BESOK", "EGEN", "DIGITAL", "USB"],
         })
         return Response(html, media_type="text/html")

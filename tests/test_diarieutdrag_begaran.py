@@ -1,7 +1,6 @@
-"""Begäran om hela diariet (användaren 2026-10-08): utdraget lämnas ut som till vem som helst.
-En vårdnadshavare som vill ha handlingar om sitt barn får en egen begäran som hänvisar till den första."""
-import csv
-import io
+"""Begäran om hela diariet (användaren 2026-10-08): utdraget lämnas ut som till vem som helst. Handlingar utan
+maskning (till exempel till socialtjänsten) läggs till genom Sök fler handlingar."""
+import sqlite3
 
 from test_ui_flows import env, logga_in, rader  # noqa: F401
 
@@ -32,19 +31,19 @@ def test_diarieutdrag_i_begaran(env):
     assert r.status_code == 200, r.text
     assert rader(db, f"SELECT COUNT(*) FROM begaran_handling bh JOIN handling h ON h.id = bh.handling_id "
                      f"WHERE bh.begaran_id = {bid} AND h.beskrivning LIKE 'Diarieutdrag%'") == 1
-    # Handlingar som AI-stödet inte har prövat köas för prövning.
-    assert r.json()["oklar"] == rader(db, "SELECT COUNT(*) FROM handling WHERE sekretess_ai_begard_at IS NOT NULL")
-
-
-def test_vardnadshavarens_begaran_om_barnet(env):
-    client, db = env
-    logga_in(client, "ADMIN")
-    bid = rader(db, "SELECT MIN(b.id) FROM begaran b JOIN arende a ON a.id = b.arende_id WHERE b.status = 'NY' AND a.typ != 'BEGARAN_GDPR'")
-    r = _post(client, f"/api/begaran/{bid}/vardnadshavare")
-    assert r.status_code == 200, r.text
-    ny = r.json()["barn_id"]
-    forsta_arende = rader(db, f"SELECT arende_id FROM begaran WHERE id = {bid}")
-    nytt_arende = rader(db, f"SELECT arende_id FROM begaran WHERE id = {ny}")
-    assert nytt_arende != forsta_arende
-    assert rader(db, f"SELECT COUNT(*) FROM arende_lank WHERE from_id = {nytt_arende} AND till_id = {forsta_arende}") == 1
-    assert rader(db, f"SELECT sokande FROM begaran WHERE id = {ny}") == rader(db, f"SELECT sokande FROM begaran WHERE id = {bid}")
+    # Handlingar som AI-stödet inte har prövat köas för prövning, och sidan säger vad man gör.
+    vantar = rader(db, "SELECT COUNT(*) FROM handling WHERE sekretess_ai_begard_at IS NOT NULL")
+    assert r.json()["oklar"] == vantar
+    sida = client.get(f"/begaran/{bid}").text
+    assert "Uppdatera diarieutdraget" in sida and "handlingar om barnet" not in sida
+    if vantar:
+        assert f"kontrollerar om fler uppgifter ska döljas i {vantar} handlingar" in sida
+    # När AI-stödet är klart och har dolt något: uppdatera.
+    from diarium.db import logg
+    c = sqlite3.connect(db)
+    c.execute("UPDATE handling SET sekretess_ai_begard_at = NULL")
+    logg(c, "AI", "UPDATE", "handling", 1, efter='{"sekretess_falt": ["avsandare"]}')
+    c.commit(); c.close()
+    sida = client.get(f"/begaran/{bid}").text
+    i = sida.index('id="diarieutdrag"')
+    assert "AI-stödet är klart. Klicka" in sida, sida[i:i + 800]

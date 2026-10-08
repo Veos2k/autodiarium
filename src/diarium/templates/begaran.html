@@ -506,21 +506,28 @@ Sök efter {{ "personuppgifter om personen" if b.arende_typ == "BEGARAN_GDPR" el
 {% if b.kod == "NY" and kan_samla and b.arende_typ != "BEGARAN_GDPR" %}
 <section class="kort" id="diarieutdrag">
 <h2>Vill personen ha hela diariet?</h2>
+{% set du = diarieutdrag %}
+{% if not du %}
 <p>Lägg till ett diarieutdrag. Det lämnas ut som till vem som helst. Uppgifter som är dolda i diariet står som [sekretess].
-Välj datum om personen vill ha en viss period.</p>
-<form hx-post="/api/begaran/{{ b.id }}/diarieutdrag" hx-disabled-elt="button" id="diarieutdrag-form">
-    <label for="di-fran">Från (valfritt)</label> <input type="date" id="di-fran" name="fran">
-    <label for="di-till">Till (valfritt)</label> <input type="date" id="di-till" name="till">
-    <button type="submit" class="sekundar">Lägg till diarieutdraget</button>
-</form>
-{% if diarieutdrag_oklar %}
-<p class="notis" role="status">AI-stödet prövar nu sekretessen i {{ diarieutdrag_oklar }} handlingar. Gör om utdraget när det är klart.</p>
+Välj datum om personen bara vill ha en viss period.</p>
+{% elif du.vantar %}
+<p class="notis" role="status">AI-stödet kontrollerar om fler uppgifter ska döljas i {{ du.vantar }} handlingar.
+Vänta med att lämna ut diarieutdraget. När AI-stödet är klart står det här, och du klickar <strong>Uppdatera diarieutdraget</strong>.</p>
+{% elif du.rattelser %}
+<p class="notis" role="status">AI-stödet föreslår att fler uppgifter döljs i {{ du.rattelser }} handlingar.
+Godkänn eller avslå förslagen under <a href="/#att-gora">Rättelser att godkänna</a>. Klicka sedan <strong>Uppdatera diarieutdraget</strong>.</p>
+{% elif du.andrat %}
+<p class="notis" role="status">AI-stödet är klart. Klicka <strong>Uppdatera diarieutdraget</strong>, så kommer det som har dolts med.</p>
+{% else %}
+<p>Diarieutdraget i begäran är aktuellt. Vill personen ha en annan period, välj datum och uppdatera.</p>
 {% endif %}
-<p>Är personen vårdnadshavare och vill ha handlingar om sitt barn? Det blir en egen begäran. Där prövas sekretessen mot
-vårdnadshavaren, och känsliga handlingar lämnas bara ut mot legitimation eller med rekommenderat brev.</p>
-<form hx-post="/api/begaran/{{ b.id }}/vardnadshavare" hx-disabled-elt="button">
-    <button type="submit" class="sekundar">Registrera en begäran om handlingar om barnet</button>
+<form hx-post="/api/begaran/{{ b.id }}/diarieutdrag" hx-disabled-elt="button">
+    <div class="form-row"><label for="di-fran">Från (valfritt)</label> <input type="date" id="di-fran" name="fran"></div>
+    <div class="form-row"><label for="di-till">Till (valfritt)</label> <input type="date" id="di-till" name="till"></div>
+    <button type="submit" class="sekundar">{{ "Uppdatera diarieutdraget" if du else "Lägg till diarieutdraget" }}</button>
 </form>
+<p>Begärs även handlingar utan maskning, till exempel av socialtjänsten eller polisen? Lägg till dem genom
+<a href="#sok">Sök fler handlingar</a>. Sekretessen prövas då mot den som begär.</p>
 </section>
 {% endif %}
 

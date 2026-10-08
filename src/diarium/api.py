@@ -2796,29 +2796,6 @@ async def begaran_diarieutdrag_endpoint(request: Request, id: int):
     return resp
 
 
-@app.post("/api/begaran/{id}/vardnadshavare")
-async def begaran_vardnadshavare_endpoint(request: Request, id: int):
-    """Registrera en begäran om handlingar om vårdnadshavarens barn."""
-    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
-
-    conn = get_db()
-    try:
-        from .service import begaran_barn_skapa
-        barn_id = begaran_barn_skapa(conn, id, user)
-    except LookupError as e:
-        raise HTTPException(404, str(e))
-    except ValueError as e:
-        raise HTTPException(400, str(e))
-    finally:
-        conn.close()
-
-    resp = {"ok": True, "barn_id": barn_id}
-    if request.headers.get("HX-Request"):
-        return Response(content=json.dumps(resp), headers={"HX-Refresh": "true"},
-                        media_type="application/json")
-    return resp
-
-
 @app.post("/api/notiser/lasta")
 async def notiser_lasta_endpoint(request: Request):
     """Markera alla egna notiser som lästa."""

@@ -1098,3 +1098,5 @@ dl.uppgifter dd, dl.nyckeltal dd { min-width: 0; overflow-wrap: anywhere; }
 #chatt > summary:hover .chatt-minimera, #chatt > summary:focus-visible .chatt-minimera { background: color-mix(in srgb, var(--on-primary) 18%, transparent); }
 #chatt > summary .chatt-minimera .ikon-svg { width: 1.1rem; height: 1.1rem; }
 #chatt:not([open]) .chatt-minimera { display: none; }
+
+#diarieutdrag form { margin-bottom: 1rem; }
