@@ -1136,3 +1136,17 @@ document.addEventListener('click', e => {
 document.addEventListener('keydown', e => {
     if (e.key === 'Escape') document.querySelectorAll('details.hjalp[open]').forEach(d => { d.open = false; });
 });
+
+// Flikar (handlingens Ärende, Begäran, Makulera): knapparna står still, en panel i taget fälls ut under raden.
+document.querySelectorAll('[data-flikar]').forEach(rad => {
+    const knappar = [...rad.querySelectorAll('[aria-controls]')];
+    const panel = k => document.getElementById(k.getAttribute('aria-controls'));
+    const visa = (k, oppen) => { k.setAttribute('aria-expanded', String(oppen)); const p = panel(k); if (p) p.hidden = !oppen; };
+    knappar.forEach(k => k.addEventListener('click', () => {
+        const oppna = k.getAttribute('aria-expanded') !== 'true';
+        knappar.forEach(x => visa(x, false));
+        if (oppna) visa(k, true);
+    }));
+    const fran_lank = knappar.find(k => '#' + k.getAttribute('aria-controls') === location.hash);
+    if (fran_lank) visa(fran_lank, true);
+});

@@ -1713,6 +1713,27 @@ def register_ui_routes(app):
                 ORDER BY f.id
             """, (id,)).fetchall()
             
+            # Förhandsvisning av filen på en godkänd handling: PDF som bilder av sidorna, en bild som den är,
+            # annars texten. Ingen inbäddning (X-Frame-Options DENY), så filen kan aldrig köra något i sidan.
+            forhand = None
+            if not handling["gallrad_at"] and user["roll"] != "REVISOR":
+                fl = [dict(r) for r in conn.execute("SELECT id, mime, sha256, extraherad_text FROM fil WHERE handling_id = ? "
+                                                    "AND roll != 'OCR' ORDER BY id", (id,))]
+                pdf = next((f for f in fl if f["mime"] == "application/pdf"), None)
+                bild = next((f for f in fl if f["mime"] in VISAS_I_WEBBLASAREN and f["mime"].startswith("image/")), None)
+                text = next((f["extraherad_text"] for f in fl if (f["extraherad_text"] or "").strip()), None)
+                if pdf:
+                    try:
+                        import pymupdf
+                        from .store import get_store
+                        sidor = pymupdf.open(stream=get_store().read(pdf["sha256"])).page_count
+                        forhand = {"typ": "pdf", "id": pdf["id"], "sidor": min(sidor, 10), "totalt": sidor}
+                    except Exception:  # noqa: BLE001  en trasig PDF visas som text eller inte alls
+                        forhand = None
+                if not forhand and bild:
+                    forhand = {"typ": "bild", "id": bild["id"]}
+                if not forhand and text:
+                    forhand = {"typ": "text", "text": text[:30000]}
             handling["riktning_kod"], handling["allman_kod"] = handling["riktning"], handling["allman_status"]
             handling["riktning"] = KODER.get(handling["riktning"], handling["riktning"])
             handling["allman_status"] = KODER.get(handling["allman_status"], handling["allman_status"])
@@ -1788,6 +1809,7 @@ def register_ui_routes(app):
                 "tagg_grupper": tagg_grupper(conn, [{"id": t["id"], "namn": t["namn"]} for t in tags if not t["godkand"]]),
                 "valda_taggar": {t["id"] for t in tags},
                 "andringar": andringar,
+                "forhand": forhand,
                 "begaranden": [dict(r) for r in conn.execute(
                     "SELECT b.id, b.status, a.arende_nr, CASE WHEN b.kalla_handling_id = ? THEN 1 ELSE 0 END AS ar_kalla "
                     "FROM begaran b LEFT JOIN arende a ON a.id = b.arende_id WHERE b.kalla_handling_id = ? "

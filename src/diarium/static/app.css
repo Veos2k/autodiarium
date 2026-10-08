@@ -1101,14 +1101,17 @@ dl.uppgifter dd, dl.nyckeltal dd { min-width: 0; overflow-wrap: anywhere; }
 
 #diarieutdrag form { margin-bottom: 1rem; }
 
-/* ?-ikonen: förklaringen visas när man klickar (_hjalp.html, användaren 2026-10-08) */
-details.hjalp { display: inline-block; position: relative; vertical-align: middle; margin: 0 .2rem; }
+/* ?-ikonen: samma ikon som Hjälp i menyn. Förklaringen visas när man klickar (_hjalp.html, användaren 2026-10-08).
+   Ikonen står still: ingen ram, ingen rörelse, bara färgen ändras. */
+details.hjalp { display: inline-block; position: relative; vertical-align: middle; margin: 0 .15rem; line-height: 0; }
 details.hjalp:not(.chatt):not(.installning) > summary { display: inline-flex; align-items: center; justify-content: center;
-  width: 1.45rem; height: 1.45rem; border-radius: 50%; border: 1px solid var(--border-strong, var(--border));
-  color: var(--primary); font-weight: 700; font-size: .85rem; cursor: pointer; gap: 0; line-height: 1; }
+  width: 1.6rem; height: 1.6rem; padding: 0; margin: 0; border: 0; border-radius: 50%; color: var(--muted, var(--primary));
+  cursor: pointer; gap: 0; line-height: 0; transition: color .12s; }
 details.hjalp:not(.chatt):not(.installning) > summary::before { display: none; }
-details.hjalp[open] > summary, details.hjalp > summary:hover { background: color-mix(in srgb, var(--primary) 12%, transparent); }
-.hjalp-text { position: absolute; left: 0; top: calc(100% + .35rem); z-index: 30; width: max-content;
+details.hjalp > summary .ikon-svg { width: 1.2rem; height: 1.2rem; }
+details.hjalp[open] > summary, details.hjalp > summary:hover { color: var(--primary); }
+details.hjalp:not(.chatt):not(.installning) > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
+.hjalp-text { position: absolute; left: 0; top: calc(100% + .3rem); z-index: 30; width: max-content;
   max-width: min(24rem, calc(100vw - 4rem)); background: var(--surface); color: var(--text); font-size: .88rem;
   font-weight: 400; line-height: 1.4; padding: .55rem .75rem; border: 1px solid var(--border-strong, var(--border));
   border-radius: calc(var(--radie) * .6); box-shadow: 0 4px 14px rgba(0,0,0,.15); white-space: normal; }
@@ -1126,7 +1129,24 @@ details.ai-skal { margin-top: .35rem; font-size: .92rem; }
 details.ai-skal > summary { cursor: pointer; color: var(--primary); }
 details.ai-skal p { margin: .3rem 0 0; }
 .handling-mer { margin-top: 1.5rem; }
-.mer-rad { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; align-items: flex-start; }
-.mer-rad > details { margin: 0; padding: 0; }
-.mer-rad > details[open] { flex-basis: 100%; }
-.mer-rad > details > summary { font-weight: 600; color: var(--primary); cursor: pointer; }
+/* Flikar: knapparna står still, innehållet fälls ut under raden. Den öppna fliken är ifylld. */
+.flikrad { display: flex; flex-wrap: wrap; gap: .5rem; margin: .5rem 0 0; }
+button.flik { background: transparent; color: var(--primary); border: 1px solid var(--border-strong); display: inline-flex;
+  align-items: center; gap: .45rem; transform: none; }
+button.flik::after { content: ""; width: .4rem; height: .4rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+  transform: translateY(-2px) rotate(45deg); transition: transform .15s; }
+button.flik[aria-expanded="true"] { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+button.flik[aria-expanded="true"]::after { transform: translateY(2px) rotate(-135deg); }
+button.flik:active { transform: none; }
+.flikpanel { margin-top: .75rem; padding: 1rem; border: 1px solid var(--border-strong); border-radius: var(--radie); }
+/* Godkänd handling: uppgifterna och filen bredvid varandra. Ändra fälls ut vid behov. */
+.handling-vy.med-fil { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 1.25rem; align-items: start; }
+@media (max-width: 900px) { .handling-vy.med-fil { grid-template-columns: 1fr; } }
+.forhand { margin: 0; max-height: 80vh; overflow: auto; border: 1px solid var(--border-strong); border-radius: var(--radie);
+  background: var(--surface-2, var(--surface)); padding: .5rem; }
+.forhand img { display: block; width: 100%; height: auto; margin: 0 0 .5rem; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+.forhand figcaption { font-size: .9rem; padding: .25rem; }
+.forhand .filtext { white-space: pre-wrap; margin: 0; font-size: .9rem; }
+details.andra-uppgifter { margin-top: 1rem; }
+details.andra-uppgifter:not(.chatt):not(.installning) > summary { font-weight: 600; color: var(--primary); }
+details.andra-uppgifter[open] > summary { margin-bottom: .75rem; }

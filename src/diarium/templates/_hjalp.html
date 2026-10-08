@@ -1,3 +1,4 @@
-{# En ?-ikon som visar en förklaring när man klickar (användaren 2026-10-08: mindre text på sidorna).
+{# En ?-ikon (samma som Hjälp i menyn) som visar en förklaring när man klickar (användaren 2026-10-08: mindre text).
    Fungerar utan skript, med tangentbord och på mobilen. id: om ett fält pekar på texten med aria-describedby. #}
-{% macro hjalp(id=None, etikett="Förklaring") %}<details class="hjalp"><summary aria-label="{{ etikett }}" title="{{ etikett }}">?</summary><div class="hjalp-text"{% if id %} id="{{ id }}"{% endif %}>{{ caller() }}</div></details>{% endmacro %}
+{% from "_ikoner.html" import ikon %}
+{% macro hjalp(id=None, etikett="Förklaring") %}<details class="hjalp"><summary aria-label="{{ etikett }}" title="{{ etikett }}">{{ ikon("hjalp") }}</summary><div class="hjalp-text"{% if id %} id="{{ id }}"{% endif %}>{{ caller() }}</div></details>{% endmacro %}
