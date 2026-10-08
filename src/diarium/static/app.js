@@ -367,30 +367,24 @@ document.body.addEventListener('htmx:afterRequest', e => {
         const topp = fraga && fraga.classList.contains('chatt-fraga') ? fraga : svar;
         if (topp) logg.scrollTop += topp.getBoundingClientRect().top - logg.getBoundingClientRect().top - 8;
     };
-    // Medan AI:n tänker: frågan syns direkt och en rörlig "tänker"-bubbla visar att arbetet pågår.
-    let tanker = null, tid = null;
+    // Medan AI:n tänker: frågan syns direkt och ett smalt visir med en glidande ljuspunkt visar att arbetet pågår (2026-10-08).
+    let tanker = null;
     const borja = fraga => {
         const f = document.createElement('div');
         f.className = 'chatt-fraga'; f.textContent = fraga;
         tanker = document.createElement('div');
-        tanker.className = 'chatt-svar chatt-tanker'; tanker.setAttribute('role', 'status');
-        const prickar = document.createElement('span');
-        prickar.className = 'prickar'; prickar.setAttribute('aria-hidden', 'true');
-        prickar.append(...[0, 1, 2].map(() => document.createElement('span')));
+        tanker.className = 'chatt-tanker'; tanker.setAttribute('role', 'status');
+        const visir = document.createElement('span');
+        visir.className = 'visir'; visir.setAttribute('aria-hidden', 'true');
         const text = document.createElement('span');
-        text.className = 'tanker-text'; text.textContent = 'Tänker';
-        tanker.append(prickar, text);
+        text.className = 'visually-hidden'; text.textContent = 'Tänker';
+        tanker.append(visir, text);
         logg.append(f, tanker);
         logg.scrollTop = logg.scrollHeight;
-        const start = Date.now();
-        tid = setInterval(() => {
-            const s = Math.round((Date.now() - start) / 1000);
-            if (s >= 8) text.textContent = 'Tänker och slår upp saker, ' + s + ' s. En svår fråga kan ta en stund.';
-        }, 1000);
         knapp.disabled = true; knapp.classList.add('upptagen'); knapp.setAttribute('aria-busy', 'true');
     };
     const klar = () => {
-        clearInterval(tid); tanker?.remove(); tanker = null;
+        tanker?.remove(); tanker = null;
         knapp.disabled = false; knapp.classList.remove('upptagen'); knapp.removeAttribute('aria-busy');
     };
     visa();

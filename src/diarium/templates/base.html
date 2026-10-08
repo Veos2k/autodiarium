@@ -7,10 +7,10 @@
     <link rel="icon" href="/static/favicon.svg?v=1" type="image/svg+xml">
     <link rel="icon" href="/static/favicon-32.png?v=1" sizes="32x32" type="image/png">
     <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=1">
-    <link rel="stylesheet" href="/static/app.css?v=84">
+    <link rel="stylesheet" href="/static/app.css?v=85">
     <link id="tema-css" rel="stylesheet" href="/tema.css{% if tema_forhand %}?tema={{ tema_forhand }}{% endif %}">
     <script src="/static/htmx.min.js"></script>
-    <script src="/static/app.js?v=50" defer></script>
+    <script src="/static/app.js?v=51" defer></script>
 </head>
 <body{% if user and user.inlogg %} data-inlogg="{{ user.inlogg }}"{% endif %}>
     <a class="hoppa" href="#innehall">Hoppa till innehållet</a>
@@ -60,7 +60,7 @@
     </main>
     {% if user %}
     <details class="chatt" id="chatt">
-        <summary title="Fråga AI">{{ ikon("chatt") }}<span>Fråga AI</span></summary>
+        <summary title="Fråga AI">{{ ikon("chatt") }}<span>Fråga AI</span><span class="chatt-minimera" title="Minimera chatten" aria-hidden="true">{{ ikon("minimera") }}</span></summary>
         <div class="chatt-inre">
             <p class="chatt-info">Svaren kommer från en AI och kan vara fel. Kontrollera alltid källan. Skriv inga namn eller personnummer. Samtalet sparas bara i din webbläsare tills du loggar ut. AI:n minns inget från tidigare inloggningar.</p>
             <div id="chatt-logg" aria-live="polite"></div>
