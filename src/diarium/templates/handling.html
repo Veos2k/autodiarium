@@ -1,25 +1,15 @@
 {% extends "base.html" %}
 {% from "_taggval.html" import taggval %}
 {% from "_steg.html" import stegrad %}
+{% from "_hjalp.html" import hjalp %}
 {% block title %}Handling {{ handling.id }} - Autodiarium{% endblock %}
 {% block heading %}Handling {{ handling.id }}{% endblock %}
 {% block content %}
 <p>{% set tb = ("/skapa?nya=" ~ skapa_lista ~ "#steg2", "Till listan på Skapa") if skapa_lista else (("/arenden/" ~ arende_tillbaka ~ "#handlingar", "Till ärendet") if arende_tillbaka else tillbaka("/", "Till Idag")) %}<a href="{{ tb[0] }}">← {{ tb[1] }}</a>{% if arende %} · <a href="/arenden/{{ arende.id }}">Ärende {{ arende.arende_nr }}</a>{% endif %}</p>
 {% set h_nu = 2 if not handling.granskad_av else (3 if not arende else 4) %}
 {{ stegrad(["Lägg till", "Kontrollera", "Ordna i ärende"], h_nu, "Var handlingen är i processen") }}
-{% if user.roll in ("ADMIN", "SYSADMIN", "BESLUTSFATTARE") and not handling.gallrad_at and not handling.makulerad_at %}
-<p class="ai-sekretess">
-    <button type="button" hx-post="/api/handlingar/{{ handling.id }}/sekretess-forslag" hx-disabled-elt="this">Låt AI-stödet föreslå sekretess nu</button>
-    {% if handling.sekretess_ai_begard_at %}
-    <span class="badge badge-varning">Väntar på AI-stödet</span>
-    {% elif handling.sekretess_ai_at %}
-    <span class="badge badge-ok">AI-stödet föreslog sekretess {{ handling.sekretess_ai_at | datum }}</span>
-    {% else %}
-    <span class="badge">AI-stödet går igenom handlingen under sin arbetstid ({{ ai_arbetstid_fran }}–{{ ai_arbetstid_till }}).</span>
-    {% endif %}
-</p>
-{% endif %}
 <h2>{{ handling.beskrivning or "Ingen beskrivning ännu" }}</h2>
+<p class="filrad" id="filer">{% if handling.gallrad_at %}Filen är borttagen ({{ "makulerad" if handling.makulerad_at else "gallrad" }}).{% else %}{% for file in files %}{% if file.roll == "OCR" %}<a href="/filer/{{ file.id }}" target="_blank" rel="noopener">Text som AI-stödet har läst ur bilden</a> <small>(maskinläst, kan innehålla fel)</small>{% else %}Fil: <a href="/filer/{{ file.id }}" target="_blank" rel="noopener">{{ file.filename }}</a> <small>(öppnas i en ny flik)</small>{% endif %}{{ " · " if not loop.last }}{% else %}Inga filer.{% endfor %}{% endif %}</p>
 
 {% if dubbletter %}
 <p class="notis" role="status">Samma fil finns också i {% for d in dubbletter %}<a href="/handlingar/{{ d }}">handling {{ d }}</a>{{ ", " if not loop.last }}{% endfor %}. Kontrollera om handlingen har registrerats två gånger. Om det är samma försändelse: koppla dem till samma ärende eller skriv det i beskrivningen.</p>
@@ -29,7 +19,7 @@
     <p><strong>Registreringen är makulerad</strong> {{ handling.makulerad_at | datum }}: {{ handling.makulering.skal_text if handling.makulering else "felregistrering" }}.
     {% if handling.makulering and handling.makulering.text %}{{ handling.makulering.text }}{% endif %}
     {% if handling.makulering and handling.makulering.ersatt_av %}Handlingen finns i stället som <a href="/handlingar/{{ handling.makulering.ersatt_av }}">handling {{ handling.makulering.ersatt_av }}</a>.{% endif %}</p>
-    <p><small>Numret står kvar i diariet med skälet. Filen och personuppgifterna är borttagna.</small></p>
+    <p><small>Numret står kvar i diariet med anledningen. Filen och personuppgifterna är borttagna.</small></p>
 </div>
 {% elif handling.gallrad_at %}
 <div class="notis" role="status"><p><strong>Handlingen är gallrad</strong> {{ handling.gallrad_at | datum }}, enligt informationshanteringsplanen. Filen och personuppgifterna är borttagna.</p></div>
@@ -38,15 +28,28 @@
 {% if handling.gallrad_at %}
 {# Makulerad eller gallrad: inget att granska eller ändra. #}
 {% elif handling.granskad_av %}
-<p><span class="badge badge-ok">Granskad och godkänd</span> av {{ handling.granskad_av }} {{ handling.granskad_at | datum }}. {% if user.roll == "ADMIN" %}Du kan fortfarande ändra uppgifterna. Varje ändring loggas med gammalt och nytt värde.{% endif %}</p>
+<div class="statusrad"><span class="badge badge-ok">Granskad och godkänd</span> av {{ handling.granskad_av }} {{ handling.granskad_at | datum }}.{% if user.roll == "ADMIN" %} {% call hjalp() %}Du kan fortfarande ändra uppgifterna. Varje ändring loggas med gammalt och nytt värde.{% endcall %}{% endif %}</div>
 {% else %}
 {% with lage = ai_lage, hid = handling.id, liten = False %}{% include "_ai_lage.html" %}{% endwith %}
-<p>{% if handling.andrad_av %}<span class="badge badge-varning">Sparad av {{ handling.andrad_av | join(" och ") }} – inte godkänd än</span>{% elif handling.process_kod %}<span class="badge badge-varning">AI:ns förslag – ingen människa har godkänt än</span>{% else %}<span class="badge badge-varning">Inte granskad än</span>{% endif %} {% if user.roll == "ADMIN" %}Kontrollera uppgifterna mot filen. Ändra direkt i fälten det som är fel och klicka <strong>Spara och godkänn</strong>.{% else %}Registratorn kontrollerar uppgifterna mot filen.{% endif %}</p>
+<div class="statusrad">{% if handling.andrad_av %}<span class="badge badge-varning">Sparad av {{ handling.andrad_av | join(" och ") }} – inte godkänd än</span>{% elif handling.process_kod %}<span class="badge badge-varning">AI:ns förslag – ingen människa har godkänt än</span>{% else %}<span class="badge badge-varning">Inte granskad än</span>{% endif %} {% call hjalp() %}{% if user.roll == "ADMIN" %}Kontrollera uppgifterna mot filen. Ändra direkt i fälten det som är fel och klicka <strong>Spara och godkänn</strong>.{% else %}Registratorn kontrollerar uppgifterna mot filen.{% endif %}{% endcall %}</div>
 {% endif %}
-{% if handling.ai_sakerhet and not handling.gallrad_at %}
-<div class="sakerhet-ruta sakerhet-ruta-{{ handling.ai_sakerhet }}">
+{% set sekr_forslag = (rattelser or []) | selectattr("status", "equalto", "FORSLAG") | selectattr("falt", "in", ["sekretess_lagrum", "sekretess_falt"]) | list %}
+{% set visa_sekretess = user.roll in ("ADMIN", "SYSADMIN", "BESLUTSFATTARE") and not handling.gallrad_at and not handling.makulerad_at %}
+{% if (handling.ai_sakerhet or visa_sekretess) and not handling.gallrad_at %}
+<div class="sakerhet-ruta sakerhet-ruta-{{ handling.ai_sakerhet or 'INGEN' }}">
+{% if handling.ai_sakerhet %}
 <p><span class="sakerhet sakerhet-{{ handling.ai_sakerhet }}">{{ sakerhet_text[handling.ai_sakerhet] }}</span> <strong>AI-stödets säkerhet vid intaget.</strong> {{ sakerhet_forklaring[handling.ai_sakerhet] }}</p>
 <ul>{% for s in handling.ai_sakerhet_skal | fran_json %}<li>{{ s }}</li>{% endfor %}</ul>
+{% endif %}
+{% if visa_sekretess %}
+<p class="ai-sekretess" id="ai-sekretess"><strong>Sekretess:</strong>
+{% if sekr_forslag %}AI-stödet föreslår {% for r in sekr_forslag %}{% if r.falt == "sekretess_lagrum" %}{{ (r.nytt_varde | fran_json | join(", ")) or "ingen sekretess" }}{% else %}att dölja {{ (r.nytt_varde | fran_json | join(", ")) or "inget" }}{% endif %}{{ " och " if not loop.last }}{% endfor %}. <a href="#rattelser">Godkänn eller avslå förslaget</a>.
+{% elif handling.sekretess_ai_begard_at %}AI-stödet prövar handlingen så snart det kan.
+{% elif handling.sekretess_ai_at %}{% if handling.lagrum_lista %}AI-stödet prövade sekretessen {{ handling.sekretess_ai_at | datum }}. Markeringen står under Sekretess.{% else %}AI-stödet hittade ingen sekretess ({{ handling.sekretess_ai_at | datum }}).{% endif %}
+{% else %}AI-stödet prövar handlingen under sin arbetstid ({{ ai_arbetstid_fran }}–{{ ai_arbetstid_till }}).{% endif %}
+{% if not handling.sekretess_ai_begard_at and not sekr_forslag %}<button type="button" class="lankknapp" hx-post="/api/handlingar/{{ handling.id }}/sekretess-forslag" hx-disabled-elt="this">{{ "Pröva igen" if handling.sekretess_ai_at else "Pröva nu" }}</button>{% endif %}
+</p>
+{% endif %}
 </div>
 {% endif %}
 {% if user.roll == "ADMIN" and not handling.gallrad_at %}
@@ -57,7 +60,7 @@
 <table class="fakta redigera">
     <tr><th scope="row"><label for="f-beskrivning">Beskrivning</label></th>
         <td><input type="text" id="f-beskrivning" name="beskrivning" value="{{ handling.beskrivning or '' }}" maxlength="80" required aria-describedby="tips-beskrivning">
-            <small id="tips-beskrivning">Högst 80 tecken. Inga namn, personnummer eller känsliga uppgifter.</small>
+            {% call hjalp("tips-beskrivning") %}Högst 80 tecken. Inga namn, personnummer eller känsliga uppgifter. Beskrivningen visas alltid i diariet.{% endcall %}
             {% if "beskrivning" in handling.dolda %}<p class="notis varning" id="dold-beskrivning" role="note"><strong>Beskrivningen är dold i diariet sedan tidigare.</strong> Skriv om den så att den inte innehåller namn eller känsliga uppgifter. När du sparar en ny beskrivning visas den i diariet. Sparar du utan att ändra den förblir den dold.</p>{% endif %}</td></tr>
     <tr><th scope="row"><label for="f-datum">Datum</label></th>
         <td><input type="datetime-local" id="f-datum" name="datum" value="{{ handling.datum_lokal }}" required>{% if handling.datum_osaker %} <span class="badge badge-varning">osäkert datum – kontrollera</span>{% endif %}</td></tr>
@@ -75,10 +78,12 @@
         <td><select id="f-process" name="process_kod"><option value="">Välj process</option>{% for p in processer %}<option value="{{ p.kod }}"{% if handling.process_kod == p.kod %} selected{% endif %}>{{ p.kod }} {{ p.namn }}</option>{% endfor %}</select></td></tr>
     <tr><th scope="row">Sekretess</th>
         <td><fieldset class="lagrumval"><legend class="visually-hidden">Sekretessmarkering (lagrum)</legend>
+            <label class="ingen-sekretess"><input type="checkbox" id="ingen-sekretess"{% if not handling.lagrum_lista and not sekr_forslag and (handling.sekretess_ai_at or handling.granskad_av) %} checked{% endif %}> Ingen sekretess</label>
             {% for l, info in lagrum.items() %}<label title="{{ info.skyddar }}"><input type="checkbox" name="sekretess_lagrum" value="{{ l }}"{% if l in handling.lagrum_lista %} checked{% endif %}> {{ l }}</label>{% endfor %}
-            </fieldset><small>Markering, inte ett beslut. Håll musen över ett lagrum för att se vad det skyddar.
-            Rutorna Dölj under avsändare och mottagare döljer bara det fältet i det offentliga diariet. Handlingen syns ändå där. Beskrivningen visas alltid: skriv den utan namn och känsliga uppgifter. <a href="/wiki/osl-5#dolj">Vad ska döljas?</a></small>
-            {% if handling.ai_skal %}<p class="ai-skal"><span class="badge badge-info">AI:ns skäl vid intaget</span> {{ handling.ai_skal }}</p>{% endif %}</td></tr>
+            </fieldset>
+            <div class="sekretess-under">{% if not handling.lagrum_lista and not handling.sekretess_ai_at and not handling.granskad_av %}<small>Inte prövad än.</small> {% endif %}{% call hjalp(etikett="Om sekretessmarkeringen") %}Markering, inte ett beslut. Håll musen över ett lagrum för att se vad det skyddar.
+            Rutorna Dölj under avsändare och mottagare döljer bara det fältet i det offentliga diariet. Handlingen syns ändå där. Beskrivningen visas alltid: skriv den utan namn och känsliga uppgifter. <a href="/wiki/osl-5#dolj">Vad ska döljas?</a>{% endcall %}</div>
+            {% if handling.ai_skal %}<details class="ai-skal"><summary>Visa AI:ns anledning</summary><p>{{ handling.ai_skal }}</p></details>{% endif %}</td></tr>
     <tr><th scope="row">Taggar</th>
         <td>{{ taggval(tagg_grupper, valda_taggar, "taggar", "f-taggar") }}</td></tr>
     <tr><th scope="row"><label for="f-kanal">Kom in via</label></th>
@@ -87,7 +92,7 @@
 <div id="sekretess-kontroll-rad" hidden class="notis info">
     <h3>Varför ändrar du sekretessen?</h3>
     <p>AI-stödet kontrollerar ändringen innan du sparar. Du bestämmer.</p>
-    <label for="f-sekretess-skal">Skäl</label>
+    <label for="f-sekretess-skal">Anledning</label>
     <textarea id="f-sekretess-skal" name="skal" rows="3" maxlength="500"></textarea>
     <button type="button" id="btn-sekretess-kontroll" class="sekundar">Låt AI-stödet kontrollera</button>
 </div>
@@ -98,9 +103,10 @@
 {% else %}
     <button type="submit" hx-post="/api/handlingar/{{ handling.id }}?godkann=1">Spara och godkänn</button>
     <button type="submit" class="sekundar">Spara utan att godkänna</button>
-    {% if skapa_lista %}<a href="/skapa?nya={{ skapa_lista }}#steg2">Tillbaka till listan</a> <small>Handlingen är inte godkänd än.</small>
-    {% elif arende_tillbaka %}<a href="/arenden/{{ arende_tillbaka }}#handlingar">Tillbaka till ärendet</a> <small>Handlingen är inte godkänd än.</small>
-    {% else %}<a href="/">Fortsätt senare</a> <small>Handlingen står kvar i listan Att granska.</small>{% endif %}
+    {% if skapa_lista %}<a href="/skapa?nya={{ skapa_lista }}#steg2">Tillbaka till listan</a>
+    {% elif arende_tillbaka %}<a href="/arenden/{{ arende_tillbaka }}#handlingar">Tillbaka till ärendet</a>
+    {% else %}<a href="/">Fortsätt senare</a>{% endif %}
+    {% call hjalp() %}{% if skapa_lista or arende_tillbaka %}Handlingen är inte godkänd än om du går tillbaka utan att godkänna.{% else %}Fortsätt senare: handlingen står kvar i listan Att granska.{% endif %}{% endcall %}
 {% endif %}
 </div>
 </form>
@@ -120,14 +126,14 @@
 {% endif %}
 </section>
 
-{% if arende or (user.roll in ("ADMIN", "BESLUTSFATTARE") and not handling.gallrad_at) %}
-<h3 id="arende">Ärende</h3>
-{% if arende %}
-<p><a href="/arenden/{{ arende.id }}">{{ arende.arende_nr }} – {{ arende.rubrik }}</a></p>
-{% else %}
-<p>Handlingen hör inte till något ärende.</p>
-{% endif %}
-{% if user.roll in ("ADMIN", "BESLUTSFATTARE") and not handling.gallrad_at %}
+{% set kan_koppla = user.roll in ("ADMIN", "BESLUTSFATTARE") and not handling.gallrad_at %}
+<section class="handling-mer">
+<p id="arende"><strong>Ärende:</strong> {% if arende %}<a href="/arenden/{{ arende.id }}">{{ arende.arende_nr }} – {{ arende.rubrik }}</a>{% else %}Handlingen hör inte till något ärende.{% endif %}</p>
+{% if begaranden %}<div id="begaran"><strong>Begäran:</strong>
+<ul class="lista">{% for b in begaranden %}<li><a href="/begaran/{{ b.id }}">{{ b.arende_nr or ("Begäran " ~ b.id) }}</a>: {% if b.ar_kalla %}den här handlingen är själva begäran{% else %}handlingen är med bland de begärda{% endif %}. <small>{{ begaran_status.get(b.status, b.status) }}</small></li>{% endfor %}</ul></div>{% endif %}
+{% if kan_koppla or (user.roll == "ADMIN" and not handling.gallrad_at) %}
+<div class="mer-rad">
+{% if kan_koppla %}
 <details class="starta-begaran">
 <summary>{% if arende %}Flytta till ett annat ärende{% else %}Koppla till ett ärende{% endif %}</summary>
 <form hx-post="/api/handlingar/{{ handling.id }}/arende" hx-disabled-elt="button" data-kraver-inmatning>
@@ -142,18 +148,9 @@
     <button type="submit" class="sekundar">Skapa ärende och koppla handlingen</button>
 </form>
 </details>
-{% endif %}
-{% endif %}
-
-{% if begaranden or user.roll in ("ADMIN", "BESLUTSFATTARE") %}
-<h3 id="begaran">Begäran</h3>
-{% if begaranden %}
-<ul class="lista">{% for b in begaranden %}<li><a href="/begaran/{{ b.id }}">{{ b.arende_nr or ("Begäran " ~ b.id) }}</a>: {% if b.ar_kalla %}den här handlingen är själva begäran{% else %}handlingen är med bland de begärda{% endif %}. <small>{{ begaran_status.get(b.status, b.status) }}</small></li>{% endfor %}</ul>
-{% endif %}
-{% if user.roll in ("ADMIN", "BESLUTSFATTARE") and not handling.gallrad_at %}
 <details class="starta-begaran" id="starta-begaran">
 <summary>Starta begäran från den här handlingen</summary>
-<p><small>Använd det här om handlingen är en begäran om allmän handling eller ett registerutdrag, och AI-stödet inte har upptäckt det. Handlingen visas i sin helhet på begäransidan.</small></p>
+<p><small>Om handlingen är en begäran och AI-stödet inte har upptäckt det.</small> {% call hjalp() %}Använd det här om handlingen är en begäran om allmän handling eller ett registerutdrag, och AI-stödet inte har upptäckt det. Handlingen visas i sin helhet på begäransidan.{% endcall %}</p>
 <form hx-post="/api/begaran" hx-disabled-elt="button">
     <input type="hidden" name="kalla_handling_id" value="{{ handling.id }}">
     <div class="form-row">
@@ -162,9 +159,9 @@
             <option value="TF">Allmän handling (tryckfrihetsförordningen)</option>
             <option value="GDPR">Registerutdrag (dataskyddsförordningen)</option>
         </select>
-        <p id="sb-typ-tips"><small><strong>Allmän handling:</strong> vem som helst vill läsa eller få kopior av handlingar hos skolan. Personen behöver inte säga vem hen är eller varför. Svaret ska komma snabbt. Sekretessen prövas för varje handling.<br>
+        {% call hjalp("sb-typ-tips", "Vad är skillnaden?") %}<strong>Allmän handling:</strong> vem som helst vill läsa eller få kopior av handlingar hos skolan. Personen behöver inte säga vem hen är eller varför. Svaret ska komma snabbt. Sekretessen prövas för varje handling.<br>
 <strong>Registerutdrag:</strong> en person vill veta vilka personuppgifter skolan har om just hen (artikel 15 i dataskyddsförordningen). Kontrollera vem personen är innan du lämnar ut något. Svaret ska komma inom en månad.<br>
-Vill personen ha handlingar och inte en lista över sina uppgifter, välj Allmän handling.</small></p>
+Vill personen ha handlingar och inte en lista över sina uppgifter, välj Allmän handling.{% endcall %}
     </div>
     <div class="form-row">
         <label for="sb-kanal">Hur kom begäran in?</label>
@@ -178,24 +175,40 @@ Vill personen ha handlingar och inte en lista över sina uppgifter, välj Allmä
 </form>
 </details>
 {% endif %}
-{% endif %}
-
-<h3>Filer</h3>
-<ul>
-{% if handling.gallrad_at %}
-    <li>Filen är borttagen ({{ "makulerad" if handling.makulerad_at else "gallrad" }}).</li>
+{% if user.roll == "ADMIN" and not handling.gallrad_at %}
+{# Makulera en felregistrering (beslut av användaren 2026-09-28). Bara för fel i registreringen: en allmän handling
+   som hör till skolan bevaras och gallras bara enligt informationshanteringsplanen. #}
+<details class="makulera" id="makulera">
+<summary>Makulera felregistrering</summary>
+<p>Använd det här bara om registreringen blev fel: samma handling två gånger, fel fil, eller något som inte är en handling hos skolan (till exempel ett privat meddelande). En allmän handling som hör till skolan får inte tas bort. Den bevaras och gallras bara enligt informationshanteringsplanen.</p>
+<p>Numret står kvar i diariet, märkt makulerad, med anledningen. Filen och personuppgifterna tas bort. Det går inte att ångra.</p>
+{% if makulera_hinder %}
+<p class="notis" role="status"><strong>Den här registreringen går inte att makulera.</strong> {{ makulera_hinder }}</p>
 {% else %}
-{% for file in files %}
-    {% if file.roll == "OCR" %}
-    <li><a href="/filer/{{ file.id }}" target="_blank" rel="noopener">Text som AI-stödet har läst ur bilden</a> <small>(maskinläst, kan innehålla fel. Filen ovan är originalet.)</small></li>
-    {% else %}
-    <li><a href="/filer/{{ file.id }}" target="_blank" rel="noopener">{{ file.filename }}</a> <small>(öppnas i en ny flik)</small></li>
-    {% endif %}
-{% else %}
-    <li>Inga filer.</li>
-{% endfor %}
+<form hx-post="/api/handlingar/{{ handling.id }}/makulera" hx-disabled-elt="find button" data-kraver-inmatning
+      hx-confirm="Makulera registreringen av handling {{ handling.id }}? Filen tas bort, och det går inte att ångra.">
+    <fieldset>
+        <legend>Varför blev registreringen fel?</legend>
+        {% for kod, text in makulera_skal.items() %}
+        <label><input type="radio" name="skal" value="{{ kod }}" required> {{ text }}</label>
+        {% endfor %}
+    </fieldset>
+    <div class="form-row">
+        <label for="mak-ersatt">Om samma handling finns två gånger: numret på den som ska stå kvar</label>
+        <input type="number" id="mak-ersatt" name="ersatt_av" min="1" inputmode="numeric" placeholder="Till exempel {{ handling.id - 1 if handling.id > 1 else 2 }}">
+    </div>
+    <div class="form-row">
+        <label for="mak-text">Vad blev fel? (krävs, också för anledningarna ovan)</label>
+        <textarea id="mak-text" name="text" rows="2" maxlength="500" required minlength="10" placeholder="Till exempel: filen registrerades två gånger, en gång per e-post och en gång i Skapa."></textarea>
+    </div>
+    <button type="submit" class="fara">Makulera registreringen</button>
+</form>
 {% endif %}
-</ul>
+</details>
+{% endif %}
+</div>
+{% endif %}
+</section>
 
 {% if rattelser %}
 <section id="rattelser">
@@ -204,7 +217,7 @@ Vill personen ha handlingar och inte en lista över sina uppgifter, välj Allmä
 <div class="kort">
     <p><strong>{{ falt_namn.get(r.falt, r.falt) }}</strong> → {{ r.nytt_varde }}
        <span class="badge{% if r.status == 'GODKAND' %} badge-ok{% elif r.status == 'FORSLAG' %} badge-varning{% endif %}">{{ {"FORSLAG": "Väntar på godkännande", "GODKAND": "Godkänd", "AVSLAGEN": "Avslagen"}.get(r.status, r.status) }}</span></p>
-    {% if r.orsak %}<p><small>Skäl från förslaget: {{ r.orsak }}</small></p>{% endif %}
+    {% if r.orsak %}<p><small>Anledning: {{ r.orsak }}</small></p>{% endif %}
     {% if r.status == "FORSLAG" and user.roll == "ADMIN" %}
     <div class="knapprad">
         <button type="button" hx-post="/api/rattelser/{{ r.id }}/godkann" hx-disabled-elt="this">Godkänn förslaget</button>
@@ -224,35 +237,4 @@ Vill personen ha handlingar och inte en lista över sina uppgifter, välj Allmä
 </table>
 {% endif %}
 
-{% if user.roll == "ADMIN" and not handling.gallrad_at %}
-{# Makulera en felregistrering (beslut av användaren 2026-09-28). Bara för fel i registreringen: en allmän handling
-   som hör till skolan bevaras och gallras bara enligt informationshanteringsplanen. #}
-<details class="kort makulera" id="makulera">
-<summary>Makulera felregistrering</summary>
-<p>Använd det här bara om registreringen blev fel: samma handling två gånger, fel fil, eller något som inte är en handling hos skolan (till exempel ett privat meddelande). En allmän handling som hör till skolan får inte tas bort. Den bevaras och gallras bara enligt informationshanteringsplanen.</p>
-<p>Numret står kvar i diariet, märkt makulerad, med skälet. Filen och personuppgifterna tas bort. Det går inte att ångra.</p>
-{% if makulera_hinder %}
-<p class="notis" role="status"><strong>Den här registreringen går inte att makulera.</strong> {{ makulera_hinder }}</p>
-{% else %}
-<form hx-post="/api/handlingar/{{ handling.id }}/makulera" hx-disabled-elt="find button" data-kraver-inmatning
-      hx-confirm="Makulera registreringen av handling {{ handling.id }}? Filen tas bort, och det går inte att ångra.">
-    <fieldset>
-        <legend>Varför blev registreringen fel?</legend>
-        {% for kod, text in makulera_skal.items() %}
-        <label><input type="radio" name="skal" value="{{ kod }}" required> {{ text }}</label>
-        {% endfor %}
-    </fieldset>
-    <div class="form-row">
-        <label for="mak-ersatt">Om samma handling finns två gånger: numret på den som ska stå kvar</label>
-        <input type="number" id="mak-ersatt" name="ersatt_av" min="1" inputmode="numeric" placeholder="Till exempel {{ handling.id - 1 if handling.id > 1 else 2 }}">
-    </div>
-    <div class="form-row">
-        <label for="mak-text">Vad blev fel? (krävs, också för skälen ovan)</label>
-        <textarea id="mak-text" name="text" rows="2" maxlength="500" required minlength="10" placeholder="Till exempel: filen registrerades två gånger, en gång per e-post och en gång i Skapa."></textarea>
-    </div>
-    <button type="submit" class="fara">Makulera registreringen</button>
-</form>
-{% endif %}
-</details>
-{% endif %}
 {% endblock %}

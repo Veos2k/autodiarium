@@ -1252,7 +1252,7 @@ def handling_andra(conn, handling_id, nya, aktor=("ANVANDARE", None), godkann_av
             kanal = ("andring efter granskning" if h["granskad_av"] else "granskning") + (f" via {via}" if via else "")
             orsak = None
             if kontroll:
-                orsak = f"Skäl: {kontroll['skal']} AI-stödet {_AI_KONTROLL[kontroll['ai_instammer']]}: {kontroll['ai_kommentar'] or ''}".strip()
+                orsak = f"Anledning: {kontroll['skal']} AI-stödet {_AI_KONTROLL[kontroll['ai_instammer']]}: {kontroll['ai_kommentar'] or ''}".strip()
                 conn.execute("UPDATE sekretess_kontroll SET anvand_at = ? WHERE id = ?", (stockholm_now().isoformat(), kontroll["id"]))
             logg(conn, aktor[0], "UPDATE", "handling", handling_id,
                  fore=json.dumps({k: v[0] for k, v in andrat.items()}, ensure_ascii=False),

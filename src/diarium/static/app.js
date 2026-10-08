@@ -1109,3 +1109,30 @@ document.addEventListener('submit', e => {
         }
     });
 })();
+
+// Ingen sekretess: en ruta som visar att handlingen är prövad och inte har sekretess. Den skickas inte: inget lagrum
+// valt betyder ingen sekretess. Kryssar man i den tas lagrum och Dölj bort, väljer man ett lagrum försvinner krysset.
+(() => {
+    const ingen = document.getElementById('ingen-sekretess');
+    const form = ingen && ingen.form;
+    if (!form) return;
+    const lagrum = () => [...form.querySelectorAll('[name=sekretess_lagrum]')];
+    ingen.addEventListener('change', () => {
+        if (!ingen.checked) { if (!lagrum().some(b => b.checked)) ingen.checked = true; return; }
+        form.querySelectorAll('[name=sekretess_lagrum]:checked, [name=sekretess_falt]:checked').forEach(b => {
+            b.checked = false;
+            b.dispatchEvent(new Event('change', {bubbles: true}));
+        });
+    });
+    form.addEventListener('change', e => {
+        if (e.target.name === 'sekretess_lagrum') ingen.checked = !lagrum().some(b => b.checked);
+    });
+})();
+
+// En ?-förklaring stängs när man klickar någon annanstans eller trycker Esc.
+document.addEventListener('click', e => {
+    document.querySelectorAll('details.hjalp[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; });
+});
+document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') document.querySelectorAll('details.hjalp[open]').forEach(d => { d.open = false; });
+});
