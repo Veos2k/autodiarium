@@ -34,10 +34,13 @@
 <div class="statusrad">{% if handling.andrad_av %}<span class="badge badge-varning">Sparad av {{ handling.andrad_av | join(" och ") }} – inte godkänd än</span>{% elif handling.process_kod %}<span class="badge badge-varning">AI:ns förslag – ingen människa har godkänt än</span>{% else %}<span class="badge badge-varning">Inte granskad än</span>{% endif %} {% call hjalp() %}{% if user.roll == "ADMIN" %}Kontrollera uppgifterna mot filen. Ändra direkt i fälten det som är fel och klicka <strong>Spara och godkänn</strong>.{% else %}Registratorn kontrollerar uppgifterna mot filen.{% endif %}{% endcall %}</div>
 {% endif %}
 {% set sekr_forslag = (rattelser or []) | selectattr("status", "equalto", "FORSLAG") | selectattr("falt", "in", ["sekretess_lagrum", "sekretess_falt"]) | list %}
+{% set ns = namespace(foreslagna=[]) %}{% for r in sekr_forslag if r.falt == "sekretess_lagrum" %}{% set ns.foreslagna = ns.foreslagna + (r.nytt_varde | fran_json) %}{% endfor %}
 {% set visa_sekretess = user.roll in ("ADMIN", "SYSADMIN", "BESLUTSFATTARE") and not handling.gallrad_at and not handling.makulerad_at %}
-{% if (handling.ai_sakerhet or visa_sekretess) and not handling.gallrad_at %}
-<div class="sakerhet-ruta sakerhet-ruta-{{ handling.ai_sakerhet or 'INGEN' }}">
-{% if handling.ai_sakerhet %}
+{# Färgmarkeringen gäller bedömningen vid intaget. När handlingen är godkänd visas den inte (användaren 2026-10-08). #}
+{% set visa_farg = handling.ai_sakerhet and not handling.granskad_av %}
+{% if (visa_farg or visa_sekretess) and not handling.gallrad_at %}
+<div class="sakerhet-ruta sakerhet-ruta-{{ handling.ai_sakerhet if visa_farg else 'INGEN' }}">
+{% if visa_farg %}
 <p><span class="sakerhet sakerhet-{{ handling.ai_sakerhet }}">{{ sakerhet_text[handling.ai_sakerhet] }}</span> <strong>AI-stödets säkerhet vid intaget.</strong> {{ sakerhet_forklaring[handling.ai_sakerhet] }}</p>
 <ul>{% for s in handling.ai_sakerhet_skal | fran_json %}<li>{{ s }}</li>{% endfor %}</ul>
 {% endif %}
@@ -79,8 +82,9 @@
     <tr><th scope="row">Sekretess</th>
         <td><fieldset class="lagrumval"><legend class="visually-hidden">Sekretessmarkering (lagrum)</legend>
             <label class="ingen-sekretess"><input type="checkbox" id="ingen-sekretess"{% if not handling.lagrum_lista and not sekr_forslag and (handling.sekretess_ai_at or handling.granskad_av) %} checked{% endif %}> Ingen sekretess</label>
-            {% for l, info in lagrum.items() %}<label title="{{ info.skyddar }}"><input type="checkbox" name="sekretess_lagrum" value="{{ l }}"{% if l in handling.lagrum_lista %} checked{% endif %}> {{ l }}</label>{% endfor %}
+            {% for l, info in lagrum.items() %}<label title="{{ info.skyddar }}"{% if l in ns.foreslagna %} class="foreslas"{% endif %}><input type="checkbox" name="sekretess_lagrum" value="{{ l }}"{% if l in handling.lagrum_lista %} checked{% endif %}> {{ l }}{% if l in ns.foreslagna %} <small>föreslås</small>{% endif %}</label>{% endfor %}
             </fieldset>
+            {% if sekr_forslag %}<p class="foreslas-text">AI-stödet föreslår en ändring av sekretessen som väntar på ditt beslut. <a href="#rattelser">Godkänn eller avslå förslaget</a>. Tills dess gäller markeringen som är ikryssad.</p>{% endif %}
             <div class="sekretess-under">{% if not handling.lagrum_lista and not handling.sekretess_ai_at and not handling.granskad_av %}<small>Inte prövad än.</small> {% endif %}{% call hjalp(etikett="Om sekretessmarkeringen") %}Markering, inte ett beslut. Håll musen över ett lagrum för att se vad det skyddar.
             Rutorna Dölj under avsändare och mottagare döljer bara det fältet i det offentliga diariet. Handlingen syns ändå där. Beskrivningen visas alltid: skriv den utan namn och känsliga uppgifter. <a href="/wiki/osl-5#dolj">Vad ska döljas?</a>{% endcall %}</div>
             {% if handling.ai_skal %}<details class="ai-skal"><summary>Visa AI:ns anledning</summary><p>{{ handling.ai_skal }}</p></details>{% endif %}</td></tr>
@@ -123,7 +127,7 @@
     {% if handling.mottagare %}<tr><th scope="row">Mottagare</th><td>{{ handling.mottagare }}{% if "mottagare" in handling.dolda %} <span class="badge badge-info">dold i diariet</span>{% endif %}</td></tr>{% endif %}
     <tr><th scope="row">Allmän handling</th><td>{{ handling.allman_status or "–" }}</td></tr>
     <tr><th scope="row">Process</th><td>{% if handling.process_kod %}{{ handling.process_kod }} {{ handling.process_namn }}{% else %}–{% endif %}</td></tr>
-    <tr><th scope="row">Sekretess</th><td>{% for l in handling.sekretess_lagrum | fran_json %}{% set lank = l | lagrum_lank %}{% if lank %}<a href="{{ lank }}" title="Läs om {{ l }} i lagwikin">{{ l }}</a>{% else %}{{ l }}{% endif %}{% if not loop.last %}, {% endif %}{% else %}Ingen{% endfor %}{% if handling.sekretess_lagrum | fran_json %} <small>(markering, inte ett beslut)</small>{% endif %}</td></tr>
+    <tr><th scope="row">Sekretess</th><td>{% for l in handling.sekretess_lagrum | fran_json %}{% set lank = l | lagrum_lank %}{% if lank %}<a href="{{ lank }}" title="Läs om {{ l }} i lagwikin">{{ l }}</a>{% else %}{{ l }}{% endif %}{% if not loop.last %}, {% endif %}{% else %}Ingen{% endfor %}{% if handling.sekretess_lagrum | fran_json %} <small>(markering, inte ett beslut)</small>{% endif %}{% if ns.foreslagna %} <a href="#rattelser" class="badge badge-varning">AI-stödet föreslår {{ ns.foreslagna | join(", ") }}</a>{% endif %}</td></tr>
     <tr><th scope="row">Taggar</th><td><div class="taggar">{% for tag in tags %}<span class="tagg">{{ tag.namn }}{% if not tag.godkand %} (förslag){% endif %}</span> {% else %}–{% endfor %}</div></td></tr>
     <tr><th scope="row">Kom in via</th><td>{{ handling.kanal or "–" }}</td></tr>
 </table>
@@ -161,14 +165,20 @@
 </div>
 {% if kan_koppla %}<div class="flikpanel" id="koppla-arende" hidden>
 <form hx-post="/api/handlingar/{{ handling.id }}/arende" hx-disabled-elt="button" data-kraver-inmatning>
-    <label for="arende-nr">Ärendenummer</label>
-    <input type="text" id="arende-nr" name="arende_nr" required pattern="[0-9]{4}-[0-9]{4}" placeholder="Till exempel 2027-0003" autocomplete="off">
+    <div class="form-row">
+        <label for="arende-nr">Koppla till ett befintligt ärende: ärendenummer</label>
+        <input type="text" id="arende-nr" name="arende_nr" required pattern="[0-9]{4}-[0-9]{4}" placeholder="Till exempel 2027-0003" autocomplete="off">
+    </div>
     <button type="submit">Koppla till ärendet</button>
 </form>
+<hr>
 <form hx-post="/api/arenden" hx-disabled-elt="button">
     <input type="hidden" name="handling_id" value="{{ handling.id }}">
-    <label for="arende-rubrik">Eller skapa ett nytt ärende. Rubrik (högst 80 tecken, inga personuppgifter)</label>
-    <input type="text" id="arende-rubrik" name="rubrik" required maxlength="80" value="{{ handling.beskrivning or '' }}">
+    <div class="form-row">
+        <label for="arende-rubrik">Eller skapa ett nytt ärende: rubrik</label>
+        <input type="text" id="arende-rubrik" name="rubrik" required maxlength="80" value="{{ handling.beskrivning or '' }}" aria-describedby="arende-rubrik-tips">
+        {% call hjalp("arende-rubrik-tips") %}Högst 80 tecken. Rubriken syns i det offentliga diariet: inga namn eller känsliga uppgifter.{% endcall %}
+    </div>
     <button type="submit" class="sekundar">Skapa ärende och koppla handlingen</button>
 </form>
 </div>

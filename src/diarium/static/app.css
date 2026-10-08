@@ -1150,3 +1150,9 @@ button.flik:active { transform: none; }
 details.andra-uppgifter { margin-top: 1rem; }
 details.andra-uppgifter:not(.chatt):not(.installning) > summary { font-weight: 600; color: var(--primary); }
 details.andra-uppgifter[open] > summary { margin-bottom: .75rem; }
+
+/* Ett lagrum som AI-stödet föreslår men som ingen har godkänt än: streckad ram (användaren 2026-10-08) */
+.lagrumval label.foreslas { outline: 2px dashed var(--primary); outline-offset: 2px; border-radius: 4px; }
+.lagrumval label.foreslas small { color: var(--primary); font-weight: 600; }
+.foreslas-text { margin: .35rem 0 0; font-size: .92rem; }
+.flikpanel hr { margin: 1rem 0; border: 0; border-top: 1px solid var(--border); }
