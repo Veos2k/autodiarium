@@ -53,7 +53,7 @@ The demo is a diarium with invented documents, cases and requests. It is the qui
    uv run python tests/seed_demo.py /tmp/diarium-demo
    ```
 
-   The command prints four demo users: Sam Systemadministratör (system administrator), Rita Registrator (registrar), Bo Beslutsfattare (decision-maker) and Rut Revisor (auditor).
+   The command prints four demo users: Sam Systemadmin (system administrator), Rita Registrator (registrar), Bo Beslutsfattare (decision-maker) and Rut Revisor (auditor).
 
 2. Start Autodiarium with the demo data:
 

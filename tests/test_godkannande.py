@@ -103,7 +103,7 @@ def test_installning_andras_forst_nar_manniskan_godkanner(mcp_db):
     gid = svar["godkannande_id"]
     assert rader(db, "SELECT COUNT(*) FROM notis WHERE roll = 'SYSADMIN' AND lank LIKE '/sakerhetskopia%'") == 1
     assert rader(db, "SELECT COUNT(*) FROM audit_logg WHERE aktor_typ = 'AI' AND kanal = 'mcp:sakerhetskopia_andra_installning'") == 1
-    # Systemadministratören ser begäran och AI:ns skäl.
+    # Systemadminen ser begäran och AI:ns skäl.
     logga_in(client, "SYSADMIN")
     s = BeautifulSoup(client.get("/sakerhetskopia").text, "html.parser")
     del_ = s.find(id="del-godkannanden")

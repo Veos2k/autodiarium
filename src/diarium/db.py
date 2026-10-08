@@ -502,8 +502,8 @@ def _nya_kolumner(conn):
 
 
 def _roll_sysadmin(conn):
-    """Rollen SYSADMIN (systemadministratör, 2026-10-03). Äldre databaser har en CHECK utan den: bygg om tabellen
-    anvandare (SQLite kan inte ändra en CHECK). Den första aktiva registratorn blir systemadministratör,
+    """Rollen SYSADMIN (systemadmin, 2026-10-03). Äldre databaser har en CHECK utan den: bygg om tabellen
+    anvandare (SQLite kan inte ändra en CHECK). Den första aktiva registratorn blir systemadmin,
     så att någon kan sköta användarna och säkerhetskopiorna. Det loggas."""
     rad = conn.execute("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'anvandare'").fetchone()
     if not rad or "SYSADMIN" in rad[0]:
@@ -525,7 +525,7 @@ def _roll_sysadmin(conn):
             if forsta and conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'audit_logg'").fetchone():
                 conn.execute("UPDATE anvandare SET roll = 'SYSADMIN' WHERE id = ?", (forsta,))
                 logg(conn, "SYSTEM", "UPDATE", "anvandare", forsta, fore=json.dumps({"roll": "ADMIN"}),
-                     efter=json.dumps({"roll": "SYSADMIN"}), orsak="Ny roll systemadministratör (uppgradering)")
+                     efter=json.dumps({"roll": "SYSADMIN"}), orsak="Ny roll systemadmin (uppgradering)")
             if conn.execute("PRAGMA foreign_key_check").fetchall():
                 raise sqlite3.IntegrityError("anvandare: främmande nycklar stämmer inte efter ombyggnaden")
     finally:

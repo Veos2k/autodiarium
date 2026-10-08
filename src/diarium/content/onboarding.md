@@ -36,7 +36,7 @@ Alla som arbetar med systemet ska ha tillräcklig AI-kunnighet (artikel 4 AI-fö
 - **Det kan ha fel.** En AI-modell kan missa sekretess, välja fel process, eller skriva en beskrivning som avslöjar för mycket. Den kan också låta säker när den har fel. Granska därför alltid, särskilt handlingar om barn, hälsa och personal.
 - **Den kör hos oss.** Inga handlingar skickas till externa AI-tjänster. Klistra aldrig in handlingar i andra AI-tjänster.
 - **Allt loggas.** Varje steg som AI-stödet gör syns i loggen.
-- **Säg till.** Ser du samma fel flera gånger: rätta, och meddela systemadministratören.
+- **Säg till.** Ser du samma fel flera gånger: rätta, och meddela systemadminen.
 
 ## Kunskapsfrågor
 1. **Är ett mejl från en vårdnadshavare till en lärare en allmän handling?** Ja, om det rör verksamheten och kom in 2027 eller senare. Det ska vidarebefordras till arkiv@.
@@ -51,7 +51,7 @@ Alla som arbetar med systemet ska ha tillräcklig AI-kunnighet (artikel 4 AI-fö
 10. **Får huvudmannen ta reda på vem som har tipsat en journalist?** Nej. Det är förbjudet att efterforska meddelare.
 
 ## Vem du frågar
-- Om systemet och inloggning: systemadministratören.
+- Om systemet och inloggning: systemadminen.
 - Om registrering och begäran: registratorn.
 - Om sekretess och beslut: din beslutsfattare eller rektor.
 - Om personuppgifter: dataskyddsombudet.

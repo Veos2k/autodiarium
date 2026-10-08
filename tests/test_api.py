@@ -26,7 +26,7 @@ def db_path(tmp_path):
     token_hash = hashlib.sha256("testadmin".encode()).hexdigest()
     conn.execute("INSERT INTO anvandare (namn, roll, token_hash) VALUES (?, ?, ?)",
                  ("Test Admin", "ADMIN", token_hash))
-    # Seeda en systemadministratör (användare och roller, 2026-10-03)
+    # Seeda en systemadmin (användare och roller, 2026-10-03)
     conn.execute("INSERT INTO anvandare (namn, roll, token_hash) VALUES (?, ?, ?)",
                  ("Test Sysadmin", "SYSADMIN", hashlib.sha256("testsysadmin".encode()).hexdigest()))
     # Seeda en beslutsfattare

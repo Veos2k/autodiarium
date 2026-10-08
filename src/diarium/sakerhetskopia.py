@@ -11,7 +11,7 @@ Databasen kopieras med SQLite:s backup-funktion. Det ger en hel kopia även när
 (att kopiera filen direkt kan ge en trasig kopia). Filerna är skrivskyddade och heter efter sin
 kontrollsumma, så de kopieras bara en gång och kan kontrolleras efteråt.
 
-Kopian i huset är okrypterad och ska ligga på en disk som bara systemadministratören når.
+Kopian i huset är okrypterad och ska ligga på en disk som bara systemadminen når.
 Blobben är krypterad med gpg (AES-256) och är gjord för att läggas hos en molntjänst.
 Använd helst en mottagarnyckel (DIARIUM_BACKUP_MOTTAGARE): då finns bara den publika nyckeln
 på servern, och den som tar sig in på servern kan inte läsa gamla kopior.

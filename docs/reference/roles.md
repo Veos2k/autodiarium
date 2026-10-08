@@ -5,7 +5,7 @@ Every person who logs in has one role. The role decides which pages they see and
 
 | Role | Code | Swedish | Typical person |
 |---|---|---|---|
-| System administrator | `SYSADMIN` | Systemadministratör | Everything the registrar can do, plus users and roles, backups and the default theme |
+| System administrator | `SYSADMIN` | Systemadmin | Everything the registrar can do, plus users and roles, backups and the default theme |
 | Registrar | `ADMIN` | Registrator | The person who keeps the diarium: registration, requests, operator details, fees, delegation, plan, law wiki |
 | Decision-maker | `BESLUTSFATTARE` | Beslutsfattare | The principal (*rektor*) or the head of the operator |
 | Auditor | `REVISOR` | Revisor | Checks the log. Cannot see documents or change anything. |

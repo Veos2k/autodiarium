@@ -113,11 +113,11 @@
 </form>
 </details>
 
-{% set ROLLNAMN = {"SYSADMIN": "Systemadministratör", "ADMIN": "Registrator", "BESLUTSFATTARE": "Beslutsfattare", "REVISOR": "Revisor (läser loggen)"} %}
+{% set ROLLNAMN = {"SYSADMIN": "Systemadmin", "ADMIN": "Registrator", "BESLUTSFATTARE": "Beslutsfattare", "REVISOR": "Revisor (läser loggen)"} %}
 {% if user.sysadmin %}
 <details class="installning" id="anvandare-sektion">
 <summary><h2>Användare</h2></summary>
-<p>En användare som slutar eller byter tjänst stängs av. Hen loggas ut direkt. Allt hen har gjort finns kvar i loggen. Ge en ny kod om någon har glömt sin kod eller om någon annan kan känna till den. Bara systemadministratören ser den här delen. Varje ändring står i loggen.</p>
+<p>En användare som slutar eller byter tjänst stängs av. Hen loggas ut direkt. Allt hen har gjort finns kvar i loggen. Ge en ny kod om någon har glömt sin kod eller om någon annan kan känna till den. Bara systemadminen ser den här delen. Varje ändring står i loggen.</p>
 <div class="tabellram">
 <table id="anvandare" class="staplad">
     <thead><tr><th scope="col">Namn</th><th scope="col">Roll</th><th scope="col">Får besluta</th><th scope="col">Status</th><th scope="col">Senast inloggad</th><th scope="col">Åtgärd</th></tr></thead>

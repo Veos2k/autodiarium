@@ -1,4 +1,4 @@
-"""Starta ett nytt diarium: databasen, den första systemadministratören och nyckeln för AI-stödets MCP-server.
+"""Starta ett nytt diarium: databasen, den första systemadminen och nyckeln för AI-stödets MCP-server.
 
 Körs en gång. Finns det redan användare i databasen, ändras ingenting (annars fick man en andra registrator och
 en ny MCP-nyckel utan att märka det). Byt MCP-nyckeln med --ny-mcp-nyckel.
@@ -16,9 +16,9 @@ from .db import connect, db_sokvag as _db_sokvag, logg
 def main(argv=None):
     p = argparse.ArgumentParser(
         prog="diarium-init",
-        description="Skapa databasen, den första systemadministratören (rollen SYSADMIN, får göra allt) och MCP-nyckeln. "
+        description="Skapa databasen, den första systemadminen (rollen SYSADMIN, får göra allt) och MCP-nyckeln. "
                     "Databasen är DIARIUM_DB (standard data/diarium.db).")
-    p.add_argument("--namn", default="Admin", help="namnet på den första systemadministratören (standard Admin)")
+    p.add_argument("--namn", default="Admin", help="namnet på den första systemadminen (standard Admin)")
     p.add_argument("--ny-mcp-nyckel", action="store_true",
                    help="byt bara MCP-nyckeln i ett diarium som redan finns (den gamla slutar gälla)")
     p.add_argument("--ny-kod", metavar="NAMN",

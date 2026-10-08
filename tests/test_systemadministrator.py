@@ -1,7 +1,7 @@
-"""Rollen systemadministratör (användarens beslut 2026-10-03).
+"""Rollen systemadmin (användarens beslut 2026-10-03).
 
-Systemadministratören gör allt som registratorn gör, och dessutom det som gäller hela systemet: användare och roller,
-säkerhetskopior och systemets tema. Bara systemadministratören byter roll, och varje byte loggas.
+Systemadminen gör allt som registratorn gör, och dessutom det som gäller hela systemet: användare och roller,
+säkerhetskopior och systemets tema. Bara systemadminen byter roll, och varje byte loggas.
 """
 import json
 
@@ -69,7 +69,7 @@ def test_egen_roll_och_sista_systemadministratoren(env):
     logga_in(client, "SYSADMIN")
     r = _post(client, f"/api/anvandare/{sam}/roll", {"roll": "ADMIN"})
     assert r.status_code == 400 and "egen roll" in r.json()["detail"]
-    # Med en till systemadministratör: hen kan inte heller göra Sam till något annat förrän det finns två.
+    # Med en till systemadmin: hen kan inte heller göra Sam till något annat förrän det finns två.
     rita = rader(db, "SELECT id FROM anvandare WHERE roll = 'ADMIN'")
     assert _post(client, f"/api/anvandare/{rita}/roll", {"roll": "SYSADMIN"}).status_code == 200
     import sqlite3
@@ -78,7 +78,7 @@ def test_egen_roll_och_sista_systemadministratoren(env):
         c.execute("UPDATE anvandare SET aktiv = 0 WHERE id = ?", (rita,))
     c.close()
     r = _post(client, f"/api/anvandare/{rita}/roll", {"roll": "ADMIN"})
-    assert r.status_code == 200, "en avstängd systemadministratör räknas inte som den sista"
+    assert r.status_code == 200, "en avstängd systemadmin räknas inte som den sista"
 
 
 def test_systemadministratoren_gor_allt_som_registratorn_gor(env):

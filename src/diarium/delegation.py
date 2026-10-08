@@ -17,7 +17,7 @@ from .service import (stockholm_now, arende_skapa, handling_koppla, berakna_beva
                       fts_uppdatera, pdf_fran_markdown)
 
 ROLLER_MED_BESLUTSRATT = ("SYSADMIN", "ADMIN", "BESLUTSFATTARE")
-ROLLNAMN = {"SYSADMIN": "systemadministratör", "ADMIN": "registrator", "BESLUTSFATTARE": "beslutsfattare"}
+ROLLNAMN = {"SYSADMIN": "systemadmin", "ADMIN": "registrator", "BESLUTSFATTARE": "beslutsfattare"}
 TYPNAMN = {"DELEGATION": "delegationsbeslut", "ATERKALLELSE": "beslut om återkallelse"}
 TITEL = {"DELEGATION": "Delegationsbeslut", "ATERKALLELSE": "Beslut om återkallelse av delegation"}
 NOTIS_DAGAR = 90  # så länge visas beskedet om ett borttaget utkast i Inställningar

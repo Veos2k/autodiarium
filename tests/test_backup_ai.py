@@ -105,7 +105,7 @@ def test_chatten_foreslar_jobb_med_ja_och_nej(env, tmp_path):
     _, db = env
     _mapp(db, tmp_path)
     c = _conn(db)
-    user = {"id": 4, "roll": "ADMIN", "rollkod": "SYSADMIN", "sysadmin": True, "namn": "Sam Systemadministratör"}
+    user = {"id": 4, "roll": "ADMIN", "rollkod": "SYSADMIN", "sysadmin": True, "namn": "Sam Systemadmin"}
     res, fraga = chatt.bekrafta(c, user, "/", "sakerhetskopia_starta", {"typ": "KOPIA"})
     assert fraga["action"] == "/api/sakerhetskopia/jobb" and fraga["falt"] == {"typ": "KOPIA"} and "kopia" in fraga["fraga"].lower()
     res, fraga = chatt.bekrafta(c, user, "/", "sakerhetskopia_starta", {"typ": "EXPORT", "krypterad": False})
@@ -123,7 +123,7 @@ def test_chatten_andrar_installningar_med_ja_och_nej(env, tmp_path):
     _, db = env
     _mapp(db, tmp_path)
     c = _conn(db)
-    user = {"id": 4, "roll": "ADMIN", "rollkod": "SYSADMIN", "sysadmin": True, "namn": "Sam Systemadministratör"}
+    user = {"id": 4, "roll": "ADMIN", "rollkod": "SYSADMIN", "sysadmin": True, "namn": "Sam Systemadmin"}
     res, fraga = chatt.bekrafta(c, user, "/", "sakerhetskopia_installning", {"nyckel": "backup_tid", "varde": "03:00"})
     assert fraga["action"] == "/api/sakerhetskopia/installning" and fraga["falt"] == {"backup_tid": "03:00"}
     assert "02:00" in fraga["fraga"] and "03:00" in fraga["fraga"]

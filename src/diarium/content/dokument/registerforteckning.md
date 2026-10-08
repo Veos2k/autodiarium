@@ -27,7 +27,7 @@ Dokumenterar behandlingen av personuppgifter i diariet.
 
 ## Behandling: säkerhetskopior
 - **Ändamål:** kunna återställa diariet efter ett haveri. Kopiorna används inte för något annat och är inte allmänna handlingar.
-- **Var:** en kopia på en annan disk i huset (okrypterad, bara systemadministratören når den) och, om det är valt, en krypterad kopia hos en molntjänst.
+- **Var:** en kopia på en annan disk i huset (okrypterad, bara systemadminen når den) och, om det är valt, en krypterad kopia hos en molntjänst.
 - **Personuppgiftsbiträde:** molntjänsten (till exempel Google, med Google Workspace och Googles villkor för personuppgiftsbiträden). Aldrig ett privat konto.
 - **Överföring till tredje land:** kopian hos molntjänsten kan nås från ett land utanför EU/EES. Skyddet är kryptering innan kopian lämnar huset, med en nyckel som bara huvudmannen har (EDPB:s rekommendationer 01/2020, användningsfall 1).
 - **Lagringstid:** kopior tas bort efter det antal dagar som är valt på sidan Säkerhetskopia (standard 90 dagar), både i huset och hos molntjänsten.

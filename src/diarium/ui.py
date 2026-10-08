@@ -2227,7 +2227,7 @@ def register_ui_routes(app):
     async def sakerhetskopia_page(request: Request):
         user = require_user(request)
         if not user.get("sysadmin"):
-            raise HTTPException(403, "Bara systemadministratören kan öppna säkerhetskopian.")
+            raise HTTPException(403, "Bara systemadminen kan öppna säkerhetskopian.")
         conn = get_db()
         try:
             from . import backup
@@ -2269,7 +2269,7 @@ def register_ui_routes(app):
     async def sakerhetskopia_jobb(request: Request, id: int):
         user = require_user(request)
         if not user.get("sysadmin"):
-            raise HTTPException(403, "Bara systemadministratören kan öppna säkerhetskopian.")
+            raise HTTPException(403, "Bara systemadminen kan öppna säkerhetskopian.")
         conn = get_db()
         try:
             from . import backup
@@ -2288,7 +2288,7 @@ def register_ui_routes(app):
     async def sakerhetskopia_ladda_ner(request: Request):
         user = require_user(request)
         if not user.get("sysadmin"):
-            raise HTTPException(403, "Bara systemadministratören kan öppna säkerhetskopian.")
+            raise HTTPException(403, "Bara systemadminen kan öppna säkerhetskopian.")
         from fastapi.responses import FileResponse
         from starlette.background import BackgroundTask
         conn = get_db()

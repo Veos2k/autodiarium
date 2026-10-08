@@ -814,7 +814,7 @@ def tool_sakerhetskopia_lista() -> dict:
 
 @mcp.tool(name="sakerhetskopia_andra_installning")
 def tool_sakerhetskopia_andra_installning(nyckel: str, varde: str, skal: str) -> dict:
-    """Föreslå en ändring av en inställning. Ändringen görs först när systemadministratören godkänner den på sidan Säkerhetskopia. skal: varför ändringen behövs, så att systemadministratören kan pröva förslaget."""
+    """Föreslå en ändring av en inställning. Ändringen görs först när systemadminen godkänner den på sidan Säkerhetskopia. skal: varför ändringen behövs, så att systemadminen kan pröva förslaget."""
     _check_rate()
     conn = connect(_get_db_path())
     try:
@@ -828,7 +828,7 @@ def tool_sakerhetskopia_andra_installning(nyckel: str, varde: str, skal: str) ->
 
 @mcp.tool(name="sakerhetskopia_lagg_till_nyckel")
 def tool_sakerhetskopia_lagg_till_nyckel(text: str, skal: str) -> dict:
-    """Föreslå att en ny publik GPG-nyckel läggs till på servern. Nyckeln läggs till först när systemadministratören godkänner den på sidan Säkerhetskopia. skal: varför nyckeln behövs."""
+    """Föreslå att en ny publik GPG-nyckel läggs till på servern. Nyckeln läggs till först när systemadminen godkänner den på sidan Säkerhetskopia. skal: varför nyckeln behövs."""
     _check_rate()
     conn = connect(_get_db_path())
     try:
@@ -842,7 +842,7 @@ def tool_sakerhetskopia_lagg_till_nyckel(text: str, skal: str) -> dict:
 
 @mcp.tool(name="sakerhetskopia_aterstall")
 def tool_sakerhetskopia_aterstall(kopia: str, skal: str) -> dict:
-    """Föreslå att diariet återställs från en säkerhetskopia. Återställningen görs först när systemadministratören godkänner den på sidan Säkerhetskopia och skriver ÅTERSTÄLL. skal: varför återställning behövs."""
+    """Föreslå att diariet återställs från en säkerhetskopia. Återställningen görs först när systemadminen godkänner den på sidan Säkerhetskopia och skriver ÅTERSTÄLL. skal: varför återställning behövs."""
     _check_rate()
     conn = connect(_get_db_path())
     try:
@@ -856,7 +856,7 @@ def tool_sakerhetskopia_aterstall(kopia: str, skal: str) -> dict:
 
 @mcp.tool(name="sakerhetskopia_ta_bort_paket")
 def tool_sakerhetskopia_ta_bort_paket(namn: str, skal: str) -> dict:
-    """Föreslå att en export eller ett arkivpaket tas bort. Paketet tas bort först när systemadministratören godkänner det på sidan Säkerhetskopia. skal: varför paketet ska bort."""
+    """Föreslå att en export eller ett arkivpaket tas bort. Paketet tas bort först när systemadminen godkänner det på sidan Säkerhetskopia. skal: varför paketet ska bort."""
     _check_rate()
     conn = connect(_get_db_path())
     try:

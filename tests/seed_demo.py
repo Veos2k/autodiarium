@@ -13,7 +13,7 @@ ANVANDARE = [  # (namn, roll, kod, delegation_ref)
     ("Rita Registrator", "ADMIN", "admin-token", "Delegationsordning 2027 p. 1"),  # lämnar ut utan sekretess  # ADMIN = registratorsrollen
     ("Bo Beslutsfattare", "BESLUTSFATTARE", "beslutsfattare-token", None),
     ("Rut Revisor", "REVISOR", "revisor-token", None),
-    ("Sam Systemadministratör", "SYSADMIN", "sysadmin-token", None),  # användare, roller, säkerhetskopior (2026-10-03)
+    ("Sam Systemadmin", "SYSADMIN", "sysadmin-token", None),  # användare, roller, säkerhetskopior (2026-10-03)
 ]
 
 # Syntetiska handlingar (påhittade personer och händelser). Senior skriver texterna.

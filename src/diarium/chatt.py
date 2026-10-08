@@ -16,7 +16,7 @@ from .agent import get_llm_url
 
 def verktyg_for(roll):
     """Returnera tillåtna verktyg i OpenAI-format per roll (rollkoden: SYSADMIN, ADMIN, BESLUTSFATTARE, REVISOR).
-    Systemadministratören får registratorns verktyg och verktygen för säkerhetskopian."""
+    Systemadminen får registratorns verktyg och verktygen för säkerhetskopian."""
     sysadmin = roll == "SYSADMIN"
     if sysadmin:
         roll = "ADMIN"
@@ -265,7 +265,7 @@ def verktyg_for(roll):
                 }
             }
         })
-    if not sysadmin:  # säkerhetskopian är systemadministratörens (2026-10-03)
+    if not sysadmin:  # säkerhetskopian är systemadminens (2026-10-03)
         bas = [t for t in bas if not t["function"]["name"].startswith("sakerhetskopia_")]
     return bas
 
@@ -317,7 +317,7 @@ async def svara(conn, user, fraga, historik, sida=None):
     
     # Systemmeddelande
     messages = [{"role": "system", "content": systemprompt(conn)}]
-    namn_roll = {"SYSADMIN": "systemadministratör", "ADMIN": "registrator", "BESLUTSFATTARE": "beslutsfattare",
+    namn_roll = {"SYSADMIN": "systemadmin", "ADMIN": "registrator", "BESLUTSFATTARE": "beslutsfattare",
                  "REVISOR": "revisor"}.get(user.get("rollkod", roll), roll)
     from datetime import datetime
     from zoneinfo import ZoneInfo

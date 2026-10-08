@@ -68,7 +68,7 @@ def verktygsnamn(tools):
 def test_verktyg_per_roll(roll, ska_ha_sok):
     namn = verktygsnamn(chatt.verktyg_for(roll))
     sys_ = roll == "SYSADMIN"
-    roll = "ADMIN" if sys_ else roll  # systemadministratören får allt registratorn får
+    roll = "ADMIN" if sys_ else roll  # systemadminen får allt registratorn får
     assert {"wiki_sok", "hjalp_sok", "mall_sok"} <= namn
     assert ("sok" in namn) is ska_ha_sok
     assert not namn & SKRIVVERKTYG, "chatten får inte ha agentens skrivverktyg"
@@ -80,7 +80,7 @@ def test_verktyg_per_roll(roll, ska_ha_sok):
     assert (namn & godkann == godkann) is (roll != "REVISOR")
     assert ("hantera_rattelse" in namn) is (roll == "ADMIN")
     assert not namn & {"besluta", "maskning_godkann", "begaran_beslut"}, "chatten fattar aldrig beslut i en begäran"
-    # Säkerhetskopian sköts av systemadministratören (användarens beslut 2026-10-03). Återställning finns inte bland verktygen.
+    # Säkerhetskopian sköts av systemadminen (användarens beslut 2026-10-03). Återställning finns inte bland verktygen.
     backup = {"sakerhetskopia_status", "sakerhetskopia_starta", "sakerhetskopia_installning"}
     assert (namn & backup == backup) is sys_ and (not namn & backup or sys_)
     assert namn <= {"wiki_sok", "hjalp_sok", "mall_sok", "sok", "visa_sida", "las_sida", "hantera_rattelse",

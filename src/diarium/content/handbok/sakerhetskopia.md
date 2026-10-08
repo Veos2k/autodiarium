@@ -1,6 +1,6 @@
 # Säkerhetskopia – så fungerar den
 
-Den här sidan förklarar säkerhetskopian för dig som är systemadministratör. Allt sköts på sidan **Säkerhetskopia** (Inställningar → Öppna Säkerhetskopia). Bara systemadministratören kan öppna sidan. Du kan också fråga AI-handläggaren, till exempel "Är diariet säkerhetskopierat?" eller "Ta en kopia nu".
+Den här sidan förklarar säkerhetskopian för dig som är systemadmin. Allt sköts på sidan **Säkerhetskopia** (Inställningar → Öppna Säkerhetskopia). Bara systemadminen kan öppna sidan. Du kan också fråga AI-handläggaren, till exempel "Är diariet säkerhetskopierat?" eller "Ta en kopia nu".
 
 ## Kort sagt
 - Varje natt tar servern en **kopia** av hela diariet: databasen och alla filer.

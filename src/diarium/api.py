@@ -423,7 +423,7 @@ async def installningar_uppgifter_post(request: Request):
 
 @app.post("/api/installningar/provlasning")
 async def installningar_provlasning_post(request: Request):
-    """Systemadministratören registrerar en provläsning som gjorts för hand (utanför servern)."""
+    """Systemadminen registrerar en provläsning som gjorts för hand (utanför servern)."""
     user = require_sysadmin(request)
     form = dict(await request.form())
     notering = str(form.get("notering", "")).strip()[:500]
@@ -482,13 +482,13 @@ def require_sysadmin(request):
     """Det som gäller hela systemet: användare och roller, säkerhetskopior, systemets tema (2026-10-03)."""
     user = get_user(request)
     if not user.get("sysadmin"):
-        raise HTTPException(403, "Bara systemadministratören får göra det här.")
+        raise HTTPException(403, "Bara systemadminen får göra det här.")
     return user
 
 
 @app.post("/api/sakerhetskopia/installning")
 async def sakerhetskopia_installning_post(request: Request):
-    """Spara en eller flera säkerhetskopia-inställningar (bara systemadministratören)."""
+    """Spara en eller flera säkerhetskopia-inställningar (bara systemadminen)."""
     user = require_sysadmin(request)
     form = await request.form()
     conn = get_db()
@@ -525,7 +525,7 @@ async def sakerhetskopia_installning_post(request: Request):
 
 @app.post("/api/sakerhetskopia/jobb")
 async def sakerhetskopia_jobb_post(request: Request):
-    """Starta ett backup-jobb (bara systemadministratören)."""
+    """Starta ett backup-jobb (bara systemadminen)."""
     user = require_sysadmin(request)
     form = await request.form()
     typ = str(form.get("typ", "")).strip()
@@ -580,7 +580,7 @@ async def sakerhetskopia_jobb_post(request: Request):
 
 @app.post("/api/sakerhetskopia/nyckel")
 async def sakerhetskopia_nyckel_post(request: Request):
-    """Lägg till en publik GPG-nyckel (bara systemadministratören)."""
+    """Lägg till en publik GPG-nyckel (bara systemadminen)."""
     user = require_sysadmin(request)
     form = await request.form()
     text = str(form.get("text", "")).strip()
@@ -600,7 +600,7 @@ async def sakerhetskopia_nyckel_post(request: Request):
 
 @app.post("/api/sakerhetskopia/ta-bort")
 async def sakerhetskopia_ta_bort_post(request: Request):
-    """Ta bort en export eller ett arkivpaket (bara systemadministratören)."""
+    """Ta bort en export eller ett arkivpaket (bara systemadminen)."""
     user = require_sysadmin(request)
     form = await request.form()
     namn = str(form.get("namn", "")).strip()
@@ -618,7 +618,7 @@ async def sakerhetskopia_ta_bort_post(request: Request):
 
 @app.post("/api/sakerhetskopia/godkannande/{gid}/godkann")
 async def sakerhetskopia_godkannande_godkann(request: Request, gid: int):
-    """Systemadministratören godkänner ett AI-förslag."""
+    """Systemadminen godkänner ett AI-förslag."""
     user = require_sysadmin(request)
     form = dict(await request.form())
     via = str(form.get("via", "")).strip()
@@ -639,7 +639,7 @@ async def sakerhetskopia_godkannande_godkann(request: Request, gid: int):
 
 @app.post("/api/sakerhetskopia/godkannande/{gid}/avsla")
 async def sakerhetskopia_godkannande_avsla(request: Request, gid: int):
-    """Systemadministratören avslår ett AI-förslag."""
+    """Systemadminen avslår ett AI-förslag."""
     user = require_sysadmin(request)
     form = dict(await request.form())
     via = str(form.get("via", "")).strip()
@@ -1905,7 +1905,7 @@ async def anvandare_skapa(request: Request):
     namn = str(body.get("namn") or "").strip()
     roll = body.get("roll")
     if roll not in ROLLER:
-        raise HTTPException(400, "Välj en roll: systemadministratör, registrator, beslutsfattare eller revisor.")
+        raise HTTPException(400, "Välj en roll: systemadmin, registrator, beslutsfattare eller revisor.")
     token = str(body.get("token") or "")
     if not namn or len(token) < 8:
         raise HTTPException(400, "Skriv ett namn och en inloggningskod med minst 8 tecken.")
@@ -1936,12 +1936,12 @@ async def anvandare_skapa(request: Request):
 
 
 ROLLER = ("SYSADMIN", "ADMIN", "BESLUTSFATTARE", "REVISOR")
-ROLLNAMN = {"SYSADMIN": "systemadministratör", "ADMIN": "registrator", "BESLUTSFATTARE": "beslutsfattare",
+ROLLNAMN = {"SYSADMIN": "systemadmin", "ADMIN": "registrator", "BESLUTSFATTARE": "beslutsfattare",
             "REVISOR": "revisor"}
 
 
 def _sista_sysadmin(conn, rad):
-    """Sant om rad är den enda aktiva systemadministratören. Utan hen kan ingen sköta användarna."""
+    """Sant om rad är den enda aktiva systemadminen. Utan hen kan ingen sköta användarna."""
     return rad["roll"] == "SYSADMIN" and rad["aktiv"] and conn.execute(
         "SELECT COUNT(*) FROM anvandare WHERE roll = 'SYSADMIN' AND aktiv = 1").fetchone()[0] <= 1
 
@@ -1971,9 +1971,9 @@ async def anvandare_inaktivera(request: Request, id: int):
 
     def andring(conn, rad, user):
         if rad["id"] == user["id"]:
-            raise HTTPException(400, "Du kan inte stänga av dig själv. Be en annan systemadministratör.")
+            raise HTTPException(400, "Du kan inte stänga av dig själv. Be en annan systemadmin.")
         if _sista_sysadmin(conn, rad):
-            raise HTTPException(400, "Det måste finnas minst en aktiv systemadministratör.")
+            raise HTTPException(400, "Det måste finnas minst en aktiv systemadmin.")
         from .delegation import aterkallelse_ta_bort_person
         far = conn.execute("SELECT far_besluta FROM anvandare WHERE id = ?", (rad["id"],)).fetchone()[0]
         # Beslutsrätten upphör med avstängningen och kommer inte tillbaka vid aktivera, bara med ett nytt delegationsbeslut.
@@ -1994,7 +1994,7 @@ async def anvandare_aktivera(request: Request, id: int):
 
 @app.post("/api/anvandare/{id}/roll")
 async def anvandare_roll(request: Request, id: int):
-    """Byt roll (bara systemadministratören, användarens beslut 2026-10-03). Bytet loggas med före och efter.
+    """Byt roll (bara systemadminen, användarens beslut 2026-10-03). Bytet loggas med före och efter.
     En roll utan beslutsrätt (revisor) tar bort rätten att besluta. Ändringen gäller från nästa sidvisning."""
     form = await las_data(request)
     ny = str(form.get("roll") or "")
@@ -2003,11 +2003,11 @@ async def anvandare_roll(request: Request, id: int):
 
     def andring(conn, rad, user):
         if rad["id"] == user["id"]:
-            raise HTTPException(400, "Du kan inte byta din egen roll. Be en annan systemadministratör.")
+            raise HTTPException(400, "Du kan inte byta din egen roll. Be en annan systemadmin.")
         if rad["roll"] == ny:
             raise HTTPException(400, f"{rad['namn']} är redan {ROLLNAMN[ny]}.", headers={"X-Fel-Falt": "roll"})
         if _sista_sysadmin(conn, rad):
-            raise HTTPException(400, "Det måste finnas minst en aktiv systemadministratör.")
+            raise HTTPException(400, "Det måste finnas minst en aktiv systemadmin.")
         from .delegation import ROLLER_MED_BESLUTSRATT
         far = conn.execute("SELECT far_besluta FROM anvandare WHERE id = ?", (rad["id"],)).fetchone()[0]
         far_ny = far if ny in ROLLER_MED_BESLUTSRATT else 0

@@ -95,9 +95,9 @@ def fran_kod(conn, kod):
 
 
 def _med_roll(user):
-    """Systemadministratören gör allt som registratorn gör (roll ADMIN) och dessutom det som gäller hela systemet:
+    """Systemadminen gör allt som registratorn gör (roll ADMIN) och dessutom det som gäller hela systemet:
     användare och roller, säkerhetskopior och systemets tema (användarens beslut 2026-10-03).
-    rollkod är rollen i databasen. sysadmin är sant bara för systemadministratören."""
+    rollkod är rollen i databasen. sysadmin är sant bara för systemadminen."""
     from .delegation import kan_besluta
     user["rollkod"] = user["roll"]
     user["sysadmin"] = user["roll"] == "SYSADMIN"

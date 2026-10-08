@@ -36,7 +36,7 @@ def test_kan_inte_stanga_av_sig_sjalv_eller_sista_systemadministratoren(env):
     sid = rader(db, "SELECT id FROM anvandare WHERE roll = 'SYSADMIN'")
     r = _post(client, f"/api/anvandare/{sid}/inaktivera")
     assert r.status_code == 400 and "dig själv" in r.json()["detail"]
-    # En registrator kan stängas av; det finns ju en systemadministratör kvar (2026-10-03).
+    # En registrator kan stängas av; det finns ju en systemadmin kvar (2026-10-03).
     aid = rader(db, "SELECT id FROM anvandare WHERE roll = 'ADMIN'")
     assert _post(client, f"/api/anvandare/{aid}/inaktivera").status_code == 200
 

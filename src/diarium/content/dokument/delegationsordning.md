@@ -23,7 +23,7 @@ Se styrelsebeslut om delegationsordning. Lagrum per ärendetyp i tabellen.
 | Avgift för kopior | Registrator | Beslutsfattare | 6 kap. 1 b § OSL |
 | Prövning av att överklagande kommit in i tid | Beslutsfattare | Ersättande beslutsfattare | 45 § förvaltningslagen |
 | Gallring | Beslutsfattare | Styrelsens ordförande | 29 kap. 16 f § skollagen / arkivlagen |
-| Godkännande av rättelse i diariet | Registrator | Systemadministratör | – |
+| Godkännande av rättelse i diariet | Registrator | Systemadmin | – |
 | Fastställande av beskrivning (16 e §) | Styrelsen | – | 29 kap. 16 e § skollagen |
 | Fastställande av informationshanteringsplan | Styrelsen | – | 29 kap. 16 f § skollagen |
 | Fastställande av AI-manualens version | Beslutsfattare | Styrelsen | – |

@@ -21,9 +21,9 @@ Klicka **Ladda ner loggen (CSV)** på startsidan. Öppna den i ett kalkylprogram
 En cell som börjar med `=`, `+`, `-` eller `@` får en apostrof först i exporten. Det hindrar kalkylprogrammet från att tolka texten som en formel. Din export loggas också.
 
 ## Verifiera kedjan
-Klicka **Verifiera loggen nu** på startsidan. Svaret visar antal rader och om kedjan är hel. Systemadministratören kan också köra kommandot `diarium-verifiera`.
+Klicka **Verifiera loggen nu** på startsidan. Svaret visar antal rader och om kedjan är hel. Systemadminen kan också köra kommandot `diarium-verifiera`.
 - **Hel kedja:** inget har ändrats i efterhand.
-- **Bruten kedja:** skriv ned radnumret, kontakta systemadministratören och styrelsen samma dag. Behandla det som en möjlig säkerhetsincident.
+- **Bruten kedja:** skriv ned radnumret, kontakta systemadminen och styrelsen samma dag. Behandla det som en möjlig säkerhetsincident.
 
 Verifiera minst en gång i månaden och alltid efter återläsning av säkerhetskopia.
 

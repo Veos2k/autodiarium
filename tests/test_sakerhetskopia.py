@@ -47,7 +47,7 @@ def test_kopia_och_kontroll(env, tmp_path):
 def _losen(tmp_path):
     """gpg med lösenord: inget nyckelknippe behövs, och testet rör inte användarens ~/.gnupg."""
     fil = tmp_path / "losen.txt"
-    fil.write_text("ett långt lösenord som bara systemadministratören har\n")
+    fil.write_text("ett långt lösenord som bara systemadminen har\n")
     fil.chmod(0o600)
     os.environ["GNUPGHOME"] = str(tmp_path / "gnupg")
     os.makedirs(os.environ["GNUPGHOME"], mode=0o700, exist_ok=True)

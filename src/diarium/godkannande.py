@@ -1,7 +1,7 @@
 """Godkännanden: AI:n föreslår, en människa godkänner eller avslår.
 
 Beslut av användaren 2026-09-27: AI:n gör aldrig en ändring själv. Den skapar
-en begäran som systemadministratören ser på sidan Säkerhetskopia och beslutar över.
+en begäran som systemadminen ser på sidan Säkerhetskopia och beslutar över.
 """
 import json
 import subprocess
@@ -17,12 +17,12 @@ def begar(conn, typ, args, skal, skapad_av="AI"):
 
     # Skäl är obligatoriskt.
     if not skal or not skal.strip():
-        raise ValueError("Skriv varför, så att systemadministratören kan pröva förslaget.")
+        raise ValueError("Skriv varför, så att systemadminen kan pröva förslaget.")
     skal = skal.strip()[:1000]
 
     # Tak på hur många som får vänta.
     if len(vantande(conn)) >= MAX_VANTANDE:
-        raise ValueError("Det väntar redan 10 förslag på godkännande. Vänta tills systemadministratören har tagit ställning.")
+        raise ValueError("Det väntar redan 10 förslag på godkännande. Vänta tills systemadminen har tagit ställning.")
 
     # Validera och bygga beskrivning.
     args = args or {}
@@ -110,7 +110,7 @@ def begar(conn, typ, args, skal, skapad_av="AI"):
             "INSERT INTO godkannande (typ, args, beskrivning, skal, status, skapad_at, skapad_av) VALUES (?, ?, ?, ?, 'VANTAR', ?, ?)",
             (typ, args_json, beskrivning, skal, nu, skapad_av))
         gid = cur.lastrowid
-        # Notis till systemadministratören (säkerhetskopian är hens, 2026-10-03).
+        # Notis till systemadminen (säkerhetskopian är hens, 2026-10-03).
         from .service import stockholm_now
         conn.execute(
             "INSERT INTO notis (ts, roll, handling_id, skal, lank) VALUES (?, 'SYSADMIN', NULL, ?, '/sakerhetskopia#godkannanden')",
@@ -123,7 +123,7 @@ def begar(conn, typ, args, skal, skapad_av="AI"):
         "status": "VANTAR",
         "beskrivning": beskrivning,
         "sida": "/sakerhetskopia",
-        "obs": "Inget är gjort ännu. Systemadministratören måste godkänna förslaget på sidan Säkerhetskopia."
+        "obs": "Inget är gjort ännu. Systemadminen måste godkänna förslaget på sidan Säkerhetskopia."
     }
 
 
@@ -174,7 +174,7 @@ def _row_to_dict(r):
 
 
 def godkann(db_path, store, gid, user, bekraftelse=""):
-    """Systemadministratören godkänner ett förslag. Gör ändringen i hens namn."""
+    """Systemadminen godkänner ett förslag. Gör ändringen i hens namn."""
     from . import backup
     from .db import connect, logg
 
@@ -271,7 +271,7 @@ def godkann(db_path, store, gid, user, bekraftelse=""):
 
 
 def avsla(conn, gid, user, orsak=""):
-    """Systemadministratören avslår ett förslag."""
+    """Systemadminen avslår ett förslag."""
     from .db import logg
 
     utga(conn)
