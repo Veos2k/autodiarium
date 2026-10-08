@@ -446,7 +446,8 @@ Från: {fran}
 Tidigare kontakt:
 {bakgrund_text}
 
-Ge korta sökord som hittar de handlingar som begärs.
+Ge korta sökord som hittar de handlingar som begärs. Ett sökord får använda sökspråket: flera ord betyder
+något av orden, OCH kräver båda, "fras" söker hela frasen, -ord utesluter. Till exempel: protokoll OCH styrelse.
 onskad_form: hur personen skriver att hen vill få handlingarna. EPOST om hen ber om e-post, PAPPER om hen ber om
 papperskopior per post, PA_STALLET om hen vill läsa dem hos skolan. Skriver hen inget om det: tomt."""
             

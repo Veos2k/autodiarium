@@ -72,7 +72,11 @@ def verktyg_for(roll):
                 "description": ("Sök bland diarieförda handlingar. Sökningen träffar beskrivning, avsändare/mottagare, "
                                 "dokumentens text (även tjänsteanteckningar och skannade papper), ärende, "
                                 "taggar och filnamn. Träfflistan visas på sidan för personen. Du får "
-                                "antalet och uppgifter ur diariet, aldrig innehållet i filerna."),
+                                "antalet och uppgifter ur diariet, aldrig innehållet i filerna. "
+                                "Syntax för q: flera ord = något av orden (ELLER), flest träffar först. +ord = måste finnas. "
+                                "-ord = får inte finnas. \"exakt fras\" = hela frasen. OCH binder hårdare än ELLER. "
+                                "Parenteser grupperar. Exempel: kränkning OCH (4B ELLER 5A) -utkast. "
+                                "Gör om personens fråga till en sådan sökning: synonymer med ELLER, krav med OCH."),
                 "parameters": {
                     "type": "object",
                     "properties": {

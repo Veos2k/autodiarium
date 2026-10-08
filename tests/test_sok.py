@@ -56,15 +56,25 @@ def test_sok_i_dokumentets_text_med_avkodade_bokstaver(env):
     assert soup.select_one("p.utdrag mark"), "träffen ska visa ett utdrag med ordet markerat"
 
 
-def test_alla_ord_maste_finnas_och_fras_och_uteslutning(env):
+def test_sokstandard_eller_plus_minus_fras_och_parenteser(env):
+    # Sökstandard (användaren 2026-10-08): flera ord = något av dem, flest träffar först. +ord måste finnas,
+    # -ord får inte finnas, "fras", OCH/ELLER och parenteser.
     client, db = env
     logga_in(client, "ADMIN")
     alla, _ = traffar(client, "/sok?q=kränkande")
     assert len(alla) >= 2
-    ids, _ = traffar(client, "/sok?q=kränkande anmälan")
-    assert ids and set(ids) < set(alla)
+    anm, _ = traffar(client, "/sok?q=anmälan")
+    eller, _ = traffar(client, "/sok?q=kränkande anmälan")
+    assert set(eller) == set(alla) | set(anm)
+    bada, _ = traffar(client, "/sok?q=kränkande OCH anmälan")
+    assert bada and set(bada) < set(alla) and set(bada) <= set(anm)
+    assert eller[:len(bada)] == bada or set(eller[:len(bada)]) == set(bada), "de som har båda orden kommer först"
+    assert set(traffar(client, "/sok?q=%2Bkränkande %2Banmälan")[0]) == set(bada)
+    assert set(traffar(client, "/sok?q=%2Bkränkande anmälan")[0]) == set(alla), "+ord krävs, andra ord bara ordnar"
     ids2, _ = traffar(client, "/sok?q=kränkande -anmälan")
-    assert ids2 and not set(ids) & set(ids2)
+    assert ids2 and not set(bada) & set(ids2) and set(ids2) | set(bada) == set(alla)
+    assert set(traffar(client, "/sok?q=kränkande OCH (anmälan ELLER xyzzy)")[0]) == set(bada)
+    assert set(traffar(client, "/sok?q=(kränkande")[0]) == set(alla), "en ensam parentes ger inget fel"
     ids3, _ = traffar(client, '/sok?q="behandling kränkande"')
     assert ids3 == [], "en fras ska sökas i den ordningen"
 
@@ -199,3 +209,11 @@ def test_mejl_med_bara_html_blir_lasbart_och_sokbart(env):
     fid = rader(db, f"SELECT id FROM fil WHERE handling_id = {hid} AND roll = 'ORIGINAL'")
     t = BeautifulSoup(client.get(f"/filer/{fid}").text, "html.parser").select_one(".epost-text").get_text()
     assert "Fråga om läxhjälp" in t and "<" not in t and "p{}" not in t
+
+
+def test_tolkningen_av_sokfragan():
+    from diarium.soklista import parse, positiva_termer
+    assert positiva_termer(parse("kränkning OCH (4B ELLER 5A) -utkast")) == ["kränkning", "4b", "5a"]
+    assert parse("OSL 23:2") == {"term": "osl 23:2"}, "ett lagrum är en term"
+    assert parse('"abc') == {"term": "abc"} and parse("a)") == {"term": "a"} and parse("") is None
+    assert parse("+a b -c") == {"grupp": [("+", {"term": "a"}), ("", {"term": "b"}), ("-", {"term": "c"})]}

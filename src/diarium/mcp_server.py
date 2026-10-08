@@ -297,7 +297,8 @@ def tool_handling_klassa(id: int, avsikt: str, allman_status: str,
 
 @mcp.tool(name="sok")
 def tool_sok(fraga: str, filter: dict | None = None) -> list:
-    """Fulltext och semantisk sökning."""
+    """Sök bland diarieförda handlingar. Flera ord = någon av orden. +ord = måste finnas.
+    -ord = utesluts. "exakt fras" = hela frasen. OCH/ELLER och () kan kombineras."""
     _check_rate()
     conn = connect(_get_db_path())  # auth done in AuthMiddleware
     try:

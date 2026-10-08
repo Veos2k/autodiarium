@@ -52,23 +52,152 @@ def forbered(conn):
     conn.create_function("lokal", 1, _lokal, deterministic=True)
 
 
-def tolka(q):
-    """Dela upp sökfrågan i termer. "exakt fras" hålls ihop, -ord utesluter.
+# --- Sökfrågan ---------------------------------------------------------------------------------------------------
+# Sökstandard (användaren 2026-10-08), som i Google och Lucene:
+#   ord1 ord2        någon av orden (ELLER). Flest träffade ord kommer först.
+#   +ord             måste finnas. Finns ett +ord är de andra orden i samma grupp bara för ordningen.
+#   -ord             får inte finnas.
+#   "exakt fras"     frasen som en term. Går att kombinera: +"fras", -"fras".
+#   a OCH b          båda (AND fungerar också). OCH binder hårdare än ELLER (OR).
+#   ( ... )          grupp. +( ... ) och -( ... ) går också.
+# Fel syntax ger aldrig ett fel: en ensam parentes eller ett ensamt citattecken hoppas över.
+_TOKEN = re.compile(r'[()]|[+-]?"[^"]*"|[+-](?=[("])|[+-]?[^\s()"]+')
+_OCH, _ELLER = ("OCH", "AND"), ("ELLER", "OR")
 
-    Returnerar [(text, utesluten)]. Texten är i gemener.
-    """
-    termer = []
-    for m in re.finditer(r'(-?)"([^"]+)"|(\S+)', q or ""):
-        if m.group(2) is not None:
-            t, ut = m.group(2), m.group(1) == "-"
-        else:
-            t = m.group(3)
-            ut = t.startswith("-") and len(t) > 1
-            t = t[1:] if ut else t
-        t = t.strip().lower()
-        if t:
-            termer.append((t, ut))
-    return termer
+
+def parse(q):
+    """Sökfrågan som ett träd: {"term": text} eller {"grupp": [(mod, nod)]} (ELLER-grupp, mod "+", "-" eller "")
+    eller {"och": [(mod, nod)]}. Tom fråga ger None."""
+    q = q or ""
+    # "OSL 23:2" är ett lagrum, inte två ord: håll ihop det.
+    q = re.sub(r'(?<!")\b(osl)\s+(\d+\s*:\s*\d+(?:\s*st\.?\s*\d+)?)', r'"\1 \2"', q, flags=re.I)
+    if q.count('"') % 2:  # ett ensamt citattecken räknas inte
+        i = q.rindex('"')
+        q = q[:i] + " " + q[i + 1:]
+    tok = _TOKEN.findall(q)
+    pos = [0]
+
+    def titta():
+        return tok[pos[0]] if pos[0] < len(tok) else None
+
+    def unar():
+        t = titta()
+        if t is None or t == ")":
+            return None
+        pos[0] += 1
+        mod = ""
+        if t in ("+", "-"):  # +( eller -( : modifieraren gäller gruppen
+            mod, t = t, titta()
+            if t != "(":
+                return None
+            pos[0] += 1
+        elif t[0] in "+-" and len(t) > 1:
+            mod, t = t[0], t[1:]
+        if t == "(":
+            nod = grupp()
+            if titta() == ")":
+                pos[0] += 1
+            return (mod, nod) if nod else None
+        text = t.strip('"').strip().lower()
+        return (mod, {"term": text}) if text else None
+
+    def och():
+        delar = []
+        while True:
+            u = unar()
+            if u:
+                delar.append(u)
+            if titta() is not None and titta().upper() in _OCH:
+                pos[0] += 1
+                continue
+            break
+        if not delar:
+            return None
+        return delar[0] if len(delar) == 1 else ("", {"och": delar})
+
+    def grupp():
+        delar = []
+        while titta() is not None and titta() != ")":
+            if titta().upper() in _ELLER + _OCH:  # ELLER mellan delar, eller ett OCH utan något före
+                pos[0] += 1
+                continue
+            start = pos[0]
+            d = och()
+            if d:
+                delar.append(d)
+            if pos[0] == start:  # inget gick att läsa: hoppa över tecknet
+                pos[0] += 1
+        if not delar:
+            return None
+        if len(delar) == 1 and not delar[0][0]:
+            return delar[0][1]
+        return {"grupp": delar}
+
+    trad = grupp()
+    while pos[0] < len(tok):  # en ensam ")" i mitten: läs resten också
+        pos[0] += 1
+        rest = grupp()
+        if rest:
+            trad = {"grupp": [("", trad), ("", rest)]} if trad else rest
+    return trad
+
+
+def _trad_sql(nod):
+    """SQL-villkor och parametrar för ett träd. None betyder 'alla handlingar' (bara -ord i gruppen)."""
+    if "term" in nod:
+        return _term_sql(nod["term"])
+    if "och" in nod:
+        delar, par = [], []
+        for mod, n in nod["och"]:
+            s, p = _trad_sql(n)
+            if s is None:
+                continue
+            delar.append(("NOT " if mod == "-" else "") + s)
+            par += p
+        return ("(" + " AND ".join(delar) + ")", par) if delar else (None, [])
+    maste, inte, kanske = [], [], []
+    for mod, n in nod["grupp"]:
+        s, p = _trad_sql(n)
+        if s is not None:
+            {"+": maste, "-": inte}.get(mod, kanske).append((s, p))
+    delar, par = [], []
+    for s, p in maste:
+        delar.append(s); par += p
+    if kanske and not maste:
+        delar.append("(" + " OR ".join(s for s, _ in kanske) + ")")
+        par += [x for _, p in kanske for x in p]
+    for s, p in inte:
+        delar.append("NOT " + s); par += p
+    return ("(" + " AND ".join(delar) + ")", par) if delar else (None, [])
+
+
+def positiva_termer(nod, neg=False):
+    """Termerna som inte är uteslutna, i ordning: för markering, utdrag och ordning efter relevans."""
+    if not nod:
+        return []
+    if "term" in nod:
+        return [] if neg else [nod["term"]]
+    ut = []
+    for mod, n in nod.get("och") or nod.get("grupp"):
+        ut += positiva_termer(n, neg or mod == "-")
+    return list(dict.fromkeys(ut))
+
+
+def tolka(q):
+    """Äldre gränssnitt: [(text, utesluten)] för termerna i frågan."""
+    trad = parse(q)
+    pos = positiva_termer(trad)
+    alla = []
+
+    def samla(n, neg=False):
+        if "term" in n:
+            alla.append((n["term"], neg))
+            return
+        for mod, d in n.get("och") or n.get("grupp"):
+            samla(d, neg or mod == "-")
+    if trad:
+        samla(trad)
+    return [(t, ut) for t, ut in alla if ut or t in pos]
 
 
 def _like(t):
@@ -133,14 +262,18 @@ def sok_lista(conn, params, sida=1, per_sida=PER_SIDA):
     forbered(conn)
     conn.create_function("kodtext", 1, lambda k: KODER.get(k, k or "") if k else "", deterministic=True)
     q = str(params.get("q") or "").strip()
-    termer = tolka(q)
+    trad = parse(q)
+    alla_pos_term = positiva_termer(trad)
+
     # Gallrade handlingar visas inte. En makulerad felregistrering visas: numret, datumet, beskrivningen och skälet
     # står kvar i diariet, men filen och dess text är borttagna (användaren 2026-10-02).
     villkor, param = ["(h.gallrad_at IS NULL OR h.makulerad_at IS NOT NULL)"], []
-    for t, ut in termer:
-        sql, p = _term_sql(t)
-        villkor.append(("NOT " if ut else "") + sql)
-        param += p
+    if trad:
+        sql, p = _trad_sql(trad)
+        if sql:
+            villkor.append(sql)
+            param += p
+
     g = lambda k: str(params.get(k) or "").strip()
     if re.fullmatch(r"\d{4}-\d{2}-\d{2}", g("fran")):
         villkor.append("lokal(COALESCE(h.inkom_at, h.upprattad_at)) >= ?"); param.append(g("fran"))
@@ -177,21 +310,32 @@ def sok_lista(conn, params, sida=1, per_sida=PER_SIDA):
             villkor.append("EXISTS (SELECT 1 FROM handling_tagg WHERE handling_id = h.id AND tagg_id = ?)")
             param.append(int(tid))
 
-    sort = g("sort") if g("sort") in SORTERING or (g("sort") == "relevans" and termer) else (
-        "relevans" if termer else "datum")
+    har_term = bool(trad)
+    sort = g("sort") if g("sort") in SORTERING or (g("sort") == "relevans" and har_term) else (
+        "relevans" if har_term else "datum")
     ordning = g("ordning") if g("ordning") in ("stigande", "fallande") else (
         "stigande" if sort in ("beskrivning", "avsandare", "process", "arende") else "fallande")
     riktning = "ASC" if ordning == "stigande" else "DESC"
     if sort == "relevans":
-        forsta = [t for t, ut in termer if not ut][:1]
+        forsta = alla_pos_term[:1]
         if forsta:
             # Exakt handlingsnummer eller ärendenummer först, sedan träff i beskrivningen, sedan nyast.
             nr = re.fullmatch(r"(?:handling\s*|h-?)?(\d+)", forsta[0])
             dnr = re.fullmatch(DIARIENR, forsta[0])
-            order = ("CASE WHEN CAST(substr(h.lopnr, 6) AS INTEGER) = ? THEN 0 WHEN h.id = ? THEN 0 WHEN ulower(COALESCE(a.arende_nr, '')) = ? THEN 1 "
-                     "WHEN ulower(COALESCE(h.beskrivning, '')) LIKE ? ESCAPE '\\' THEN 2 ELSE 3 END, "
+            # Exakt diarienummer, handlingsnummer eller ärendenummer först. Sedan de som träffar flest av orden
+            # (ord1 ord2 betyder ELLER), sedan träff i beskrivningen, sedan nyast.
+            antal_sql, antal_par = "0", []
+            if 1 < len(alla_pos_term) <= 8:
+                delar = [_term_sql(t) for t in alla_pos_term]
+                antal_sql = " + ".join(f"(CASE WHEN {s} THEN 1 ELSE 0 END)" for s, _ in delar)
+                antal_par = [x for _, p in delar for x in p]
+            order = ("CASE WHEN CAST(substr(h.lopnr, 6) AS INTEGER) = ? THEN 0 WHEN h.id = ? THEN 0 "
+                     "WHEN ulower(COALESCE(a.arende_nr, '')) = ? THEN 1 ELSE 2 END, "
+                     + (f"({antal_sql}) DESC, " if antal_par else "") +
+                     "CASE WHEN ulower(COALESCE(h.beskrivning, '')) LIKE ? ESCAPE '\\' THEN 0 ELSE 1 END, "
                      "julianday(COALESCE(h.inkom_at, h.upprattad_at)) DESC")
-            order_param = [int(dnr.group(1)) if dnr else -1, int(nr.group(1)) if nr else -1, forsta[0], _like(forsta[0])]
+            order_param = [int(dnr.group(1)) if dnr else -1, int(nr.group(1)) if nr else -1, forsta[0],
+                           *antal_par, _like(forsta[0])]
         else:
             order, order_param = "julianday(COALESCE(h.inkom_at, h.upprattad_at)) DESC", []
     else:
@@ -216,11 +360,11 @@ def sok_lista(conn, params, sida=1, per_sida=PER_SIDA):
             "WHERE ht.handling_id = ? AND tg.godkand = 1 ORDER BY tg.namn", (r["id"],))]
         r["lagrum"] = json.loads(r["sekretess_lagrum"] or "[]")
         r["dolda"] = json.loads(r["sekretess_falt"] or "[]")
-        r["utdrag"] = _utdrag(conn, r["id"], [t for t, ut in termer if not ut]) if termer else None
-    if termer and rader:
-        _traff_i_for_rader(conn, rader, [t for t, ut in termer if not ut])
+        r["utdrag"] = _utdrag(conn, r["id"], alla_pos_term) if alla_pos_term else None
+    if alla_pos_term and rader:
+        _traff_i_for_rader(conn, rader, alla_pos_term)
     return {"rader": rader, "antal": antal, "sida": sida, "sidor": max(1, -(-antal // per_sida)),
-            "sort": sort, "ordning": ordning, "termer": termer}
+            "sort": sort, "ordning": ordning, "termer": [(t, False) for t in alla_pos_term]}
 
 
 def _traff_i_for_rader(conn, rader, termer):
