@@ -208,8 +208,56 @@ def sok_lista(conn, params, sida=1, per_sida=PER_SIDA):
         r["lagrum"] = json.loads(r["sekretess_lagrum"] or "[]")
         r["dolda"] = json.loads(r["sekretess_falt"] or "[]")
         r["utdrag"] = _utdrag(conn, r["id"], [t for t, ut in termer if not ut]) if termer else None
+    if termer and rader:
+        _traff_i_for_rader(conn, rader, [t for t, ut in termer if not ut])
     return {"rader": rader, "antal": antal, "sida": sida, "sidor": max(1, -(-antal // per_sida)),
             "sort": sort, "ordning": ordning, "termer": termer}
+
+
+def _traff_i_for_rader(conn, rader, termer):
+    """För varje rad: i vilka fält träffade söktermerna? Beräknas i Python, billigt."""
+    # Samla alla ids för FTS-fråga
+    ids = [r["id"] for r in rader]
+    # Kolla FTS per term: vilka handlingar träffade i dokumentets text?
+    # Använda kolumnfilter: extraherad_text : <term>
+    fts_traff = {}  # handling_id -> set av termer som träffade i texten
+    for t in termer:
+        expr = _fts(t)
+        if not expr:
+            continue
+        try:
+            rows = conn.execute(
+                f"SELECT rowid FROM fts_handling WHERE extraherad_text MATCH ? AND rowid IN ({','.join('?' for _ in ids)})",
+                [expr] + ids).fetchall()
+            for row in rows:
+                if row[0] not in fts_traff:
+                    fts_traff[row[0]] = set()
+                fts_traff[row[0]].add(t)
+        except Exception:
+            pass  # FTS-fråga misslyckades: hoppa över dokumentets_text
+
+    # För varje rad: alla fält där varje term finns (inte bara det första). Inget av dem: "ovrigt"
+    # (lagrum, process, koder, datum eller handlingsnummer).
+    for r in rader:
+        traff_i = set()
+        for t in termer:
+            falt = set()
+            if t in (r.get("beskrivning") or "").lower():
+                falt.add("beskrivning")
+            if t in (r.get("avsandare") or "").lower() or t in (r.get("mottagare") or "").lower():
+                falt.add("avsandare_mottagare")
+            if t in fts_traff.get(r["id"], ()):
+                falt.add("dokumentets_text")
+            if t in ((r.get("arende_nr") or "") + " " + (r.get("arende_rubrik") or "")).lower():
+                falt.add("arende")
+            if any(t in (tagg.get("namn") or "").lower() for tagg in r.get("taggar", [])):
+                falt.add("tagg")
+            if conn.execute(
+                "SELECT 1 FROM fil WHERE handling_id = ? AND ulower(COALESCE(ursprungsnamn, '')) LIKE ? ESCAPE '\\'",
+                (r["id"], _like(t))).fetchone():
+                falt.add("filnamn")
+            traff_i |= falt or {"ovrigt"}
+        r["traff_i"] = sorted(traff_i)
 
 
 def _utdrag(conn, handling_id, termer):
@@ -243,9 +291,12 @@ ARENDE_SORT = {"nr": "a.arende_nr", "rubrik": "ulower(a.rubrik)", "oppnad": "a.o
 def _arende_villkor(q="", status="", process="", typ=""):
     villkor, par = [], []
     for t in [x for x in (q or "").split() if x.strip()]:
+        # Ärendets nummer och rubrik, eller en handling i ärendet: beskrivningen eller dokumentets text (2026-10-08).
+        fts = _fts(t.lower())
         villkor.append("(ulower(a.arende_nr || ' ' || a.rubrik) LIKE ? ESCAPE '\\' OR EXISTS (SELECT 1 FROM handling h "
-                       "WHERE h.arende_id = a.id AND ulower(COALESCE(h.beskrivning, '')) LIKE ? ESCAPE '\\'))")
-        par += [_like(t.lower()), _like(t.lower())]
+                       "WHERE h.arende_id = a.id AND (ulower(COALESCE(h.beskrivning, '')) LIKE ? ESCAPE '\\'"
+                       + (" OR h.id IN (SELECT rowid FROM fts_handling WHERE fts_handling MATCH ?)" if fts else "") + ")))")
+        par += [_like(t.lower()), _like(t.lower())] + ([fts] if fts else [])
     if status in ("OPPEN", "AVSLUTAD"):
         villkor.append("a.status = ?"); par.append(status)
     if process:

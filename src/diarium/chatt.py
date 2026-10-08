@@ -69,8 +69,10 @@ def verktyg_for(roll):
             "type": "function",
             "function": {
                 "name": "sok",
-                "description": ("Sök bland diarieförda handlingar. Träfflistan visas på sidan för personen. "
-                                "Du får antalet och uppgifter ur diariet, aldrig innehållet i filerna."),
+                "description": ("Sök bland diarieförda handlingar. Sökningen träffar beskrivning, avsändare/mottagare, "
+                                "dokumentens text (även tjänsteanteckningar och skannade papper), ärende, "
+                                "taggar och filnamn. Träfflistan visas på sidan för personen. Du får "
+                                "antalet och uppgifter ur diariet, aldrig innehållet i filerna."),
                 "parameters": {
                     "type": "object",
                     "properties": {
@@ -488,7 +490,7 @@ def run_verktyg(conn, namn, args):
             # Bara uppgifter ur diariet, aldrig filinnehåll. Listan visas på sidan.
             traffar = [{"id": r["id"], "diarienummer": r.get("arende_nr"), "datum": r.get("datum"),
                         "beskrivning": r.get("beskrivning"), "sekretess_lagrum": r.get("lagrum"),
-                        "lank": f"/handlingar/{r['id']}"} for r in res["rader"]]
+                        "traff_i": r.get("traff_i"), "lank": f"/handlingar/{r['id']}"} for r in res["rader"]]
             return json.dumps({"antal": res["antal"], "lista": lank, "visas_pa_sidan": True,
                                "forsta": traffar}, ensure_ascii=False)
 

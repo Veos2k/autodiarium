@@ -115,7 +115,7 @@ def test_sok_ger_bara_metadata_och_visar_listan_pa_sidan(env, monkeypatch):
     resultat = json.loads(modell.verktygssvar()[0])
     assert resultat["antal"] >= 1 and resultat["forsta"], "sökningen ska hitta handlingen om kränkande behandling"
     for rad in resultat["forsta"]:
-        assert set(rad) <= {"id", "diarienummer", "datum", "beskrivning", "sekretess_lagrum", "lank"}, rad
+        assert set(rad) <= {"id", "diarienummer", "datum", "beskrivning", "sekretess_lagrum", "traff_i", "lank"}, rad
     assert "Elsa" not in json.dumps(resultat, ensure_ascii=False), "filens innehåll får inte skickas till chatten"
     # Chatten styr sidans lista: svaret säger vilken lista webbläsaren ska visa.
     svar_ = BeautifulSoup(r.text, "html.parser")

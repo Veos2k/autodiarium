@@ -1218,19 +1218,15 @@ def sok(conn, fraga, filter=None):
     params["q"] = fraga
     res = sok_lista(conn, params, per_sida=20)
     return [{"id": r["id"], "beskrivning": r["beskrivning"], "allman_status": r["allman_status"],
-             "inkom_at": r["datum"], "sekretess_lagrum": r["sekretess_lagrum"], "fore_2027": r["fore_2027"]}
+             "inkom_at": r["datum"], "sekretess_lagrum": r["sekretess_lagrum"], "fore_2027": r["fore_2027"],
+             "traff_i": r.get("traff_i")}
             for r in res["rader"]]
 
 
 def arende_sok(conn, fraga):
     """Sök ärenden."""
-    rows = conn.execute("""
-        SELECT id, arende_nr, rubrik, typ, status
-        FROM arende
-        WHERE rubrik LIKE ?
-        LIMIT 20
-    """, (f"%{fraga}%",)).fetchall()
-    return [dict(r) for r in rows]
+    from .soklista import arende_lista
+    return arende_lista(conn, q=fraga, per_sida=20)
 
 
 

@@ -12,7 +12,7 @@
             <input type="search" id="sok-q" name="q" value="{{ q or '' }}" autofocus aria-describedby="sok-tips">
             <button type="submit">Sök</button>
         </div>
-        <small id="sok-tips">Ord i beskrivningen eller i själva dokumentet, avsändare, handlingsnummer (11), ärendenummer (2026-0004), datum (2027-02-11 eller 2027-02), tagg, lagrum (23:2) eller process. Alla ord måste finnas. <kbd>"exakt fras"</kbd> söker på frasen. <kbd>-ord</kbd> utesluter.</small>
+        <small id="sok-tips">Ord i beskrivningen eller i själva dokumentet (även tjänsteanteckningar och skannade papper), avsändare, handlingsnummer (11), ärendenummer (2026-0004), datum (2027-02-11 eller 2027-02), tagg, lagrum (23:2) eller process. Alla ord måste finnas. <kbd>"exakt fras"</kbd> söker på frasen. <kbd>-ord</kbd> utesluter.</small>
     </div>
     {% if visa == "arenden" %}<input type="hidden" name="visa" value="arenden">{% endif %}
     {# Handlingar och ärenden är var sin lista (beslut av användaren 2026-09-28: ärendena syntes inte i Sök). #}
