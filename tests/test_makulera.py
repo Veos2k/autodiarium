@@ -56,14 +56,15 @@ def test_makulera_dubbelregistrering(env, tmp_path, monkeypatch):
     # Inget formulär: den går inte att ändra eller makulera igen.
     s = BeautifulSoup(client.get(f"/handlingar/{b}").text, "html.parser")
     text = s.get_text(" ", strip=True)
-    assert f"Handling {b} är makulerad" in text and "Samma handling är registrerad två gånger" in text
+    dnr = rader(db, f"SELECT lopnr FROM handling WHERE id = {b}")
+    assert f"Handling {dnr[:4]}-0000-{dnr[5:]} är makulerad" in text and "Samma handling är registrerad två gånger" in text
     assert "Skannades två gånger." in text and "Vad finns kvar?" in text
     assert s.select_one(f"a[href='/handlingar/{a}']")
     assert not s.select_one("#makulera") and not s.select_one("form#uppgifter")
     r = client.post(f"/api/handlingar/{b}/makulera", data={"skal": "TEST", "text": "Försöker igen här."}, headers=_h(client))
     assert r.status_code == 400
     # Den står kvar i sökningen, märkt Makulerad (användaren 2026-10-02: åtgärden ska synas i diariet).
-    ids = [int(x.get_text(strip=True)) for x in BeautifulSoup(client.get("/sok").text, "html.parser").select("table.traffar tbody td:first-child > a")]
+    ids = [int(x["href"].rsplit("/", 1)[1]) for x in BeautifulSoup(client.get("/sok").text, "html.parser").select("table.traffar tbody td:first-child > a")]
     assert b in ids and a in ids
 
 

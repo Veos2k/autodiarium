@@ -73,7 +73,7 @@
     {% for h in b.handlingar %}
     <details class="handling" id="h{{ b.id }}-{{ h.id }}"{% if loop.first and loop.last %} open{% endif %}>
         <summary>
-            <h3>Handling {{ h.id }} – <a href="/handlingar/{{ h.id }}">{{ h.beskrivning }}</a></h3>
+            <h3>Handling {{ h | diarienr }} – <a href="/handlingar/{{ h.id }}">{{ h.beskrivning }}</a></h3>
             <span class="handling-meta">{{ h.provning }}{% if h.rutor %} · {{ h.rutor | length }} masknings{{ "ruta" if h.rutor | length == 1 else "rutor" }}{% endif %}</span>
         </summary>
         <div class="ai-utkast">

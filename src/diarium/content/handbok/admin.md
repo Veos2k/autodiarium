@@ -58,7 +58,9 @@ AI-stödet får föreslå nya taggar. De syns inte i listor förrän du har godk
 Förslagen finns under **Nya taggar att godkänna** på Idag, med knapparna **Godkänn** och **Avslå**.
 
 ## Sök och listor
-Sidan **Sök** hittar handlingar på nästan allt: ord i beskrivningen eller i själva dokumentet, avsändare, handlingsnummer, ärendenummer, datum, tagg, lagrum och process. Alla ord måste finnas. Skriv en fras inom citattecken för att söka på exakt den frasen. Skriv ett minustecken före ett ord för att utesluta det.
+Sidan **Sök** hittar handlingar på nästan allt: ord i beskrivningen eller i själva dokumentet, avsändare, diarienummer (till exempel 2026-0004-00017 eller bara 00017), ärendenummer, datum, tagg, lagrum och process.
+
+**Diarienummer.** Varje handling får ett diarienummer när den registreras, till exempel 2026-0004-00017. Den första delen är ärendets nummer, 2026-0004. En handling som inte hör till något ärende har 0000 i stället för ärendets löpnummer, till exempel 2026-0000-00017, där 2026 är året då handlingen registrerades. De fem sista siffrorna är handlingens löpnummer. Det ändras aldrig och delas inte med någon annan handling, inte ens ett annat år. Kopplar du handlingen till ett ärende byter den första delen till ärendets nummer, men löpnumret är detsamma. Därför hittar du alltid handlingen på löpnumret. Alla ord måste finnas. Skriv en fras inom citattecken för att söka på exakt den frasen. Skriv ett minustecken före ett ord för att utesluta det.
 
 - **Snabbval** ger vanliga listor med ett klick, till exempel **Att granska** och **Sekretessmarkerade**. Det valda snabbvalet är ifyllt och har ett ×. Klicka på det igen för att visa alla handlingar.
 - **Filter** begränsar på datum, riktning, granskning, process, sekretess, kanal, ärende och taggar.

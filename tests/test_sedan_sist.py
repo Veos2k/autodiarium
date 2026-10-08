@@ -14,6 +14,14 @@ from test_ui_flows import env, logga_in  # noqa: F401
 FORR = "2000-01-01T00:00:00+00:00"
 
 
+def _dnr(conn, hid=1):
+    """Handlingens diarienummer, som Sedan sist visar (2026-0000-00001)."""
+    from diarium.service import diarienummer
+    r = conn.execute("SELECT h.lopnr, a.arende_nr FROM handling h LEFT JOIN arende a ON a.id = h.arende_id "
+                     "WHERE h.id = ?", (hid,)).fetchone()
+    return diarienummer(r[0], r[1])
+
+
 def test_andras_handelser_visar_bara_andra_personers_atgarder(conn):
     rita, rolf = _anv(conn, "Rita"), _anv(conn, "Rolf")
     conn.execute("UPDATE handling SET beskrivning = 'Faktura – läromedel' WHERE id = 1")
@@ -24,7 +32,7 @@ def test_andras_handelser_visar_bara_andra_personers_atgarder(conn):
     logg(conn, "ANVANDARE", "READ", "fil", 1, aktor_id=str(rolf["id"]))
     conn.commit()
     h = andras_handelser(conn, rita, FORR)
-    assert [(x["skal"], x["lank"]) for x in h] == [("Rolf ändrade handling 1: Faktura – läromedel", "/handlingar/1")]
+    assert [(x["skal"], x["lank"]) for x in h] == [(f"Rolf ändrade handling {_dnr(conn)}: Faktura – läromedel", "/handlingar/1")]
     # Bara det som hänt efter förra inloggningen.
     assert andras_handelser(conn, rita, "2999-01-01T00:00:00+00:00") == []
 
@@ -35,7 +43,7 @@ def test_dold_beskrivning_visas_inte(conn):
                  (json.dumps(["OSL 23:2"]), json.dumps(["beskrivning"])))
     logg(conn, "ANVANDARE", "CREATE", "handling", 1, aktor_id=str(rolf["id"]))
     conn.commit()
-    assert [x["skal"] for x in andras_handelser(conn, rita, FORR)] == ["Rolf registrerade handling 1"]
+    assert [x["skal"] for x in andras_handelser(conn, rita, FORR)] == [f"Rolf registrerade handling {_dnr(conn)}"]
 
 
 def test_samma_atgard_pa_samma_rad_visas_en_gang(conn):

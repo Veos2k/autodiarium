@@ -1,7 +1,7 @@
 """Sedan sist: vad andra användare har gjort sedan personens förra inloggning (ur loggen)."""
 import json
 
-from .service import _utc
+from .service import _utc, diarienummer
 
 
 def _klipp(text, langd=80):
@@ -10,12 +10,13 @@ def _klipp(text, langd=80):
 
 
 def _handling(conn, hid):
-    h = conn.execute("SELECT id, beskrivning, sekretess_falt FROM handling WHERE id = ?", (hid,)).fetchone()
+    h = conn.execute("SELECT h.id, h.beskrivning, h.sekretess_falt, h.lopnr, a.arende_nr FROM handling h "
+                     "LEFT JOIN arende a ON a.id = h.arende_id WHERE h.id = ?", (hid,)).fetchone()
     if not h:
         return None
     # Beskrivningen är alltid neutral. Bara äldre handlingar kan ha den dold: då visas bara numret.
     dold = "beskrivning" in json.loads(h["sekretess_falt"] or "[]") or not (h["beskrivning"] or "").strip()
-    return f"handling {h['id']}" + ("" if dold else f": {_klipp(h['beskrivning'])}"), f"/handlingar/{h['id']}"
+    return f"handling {diarienummer(h['lopnr'], h['arende_nr']) or h['id']}" + ("" if dold else f": {_klipp(h['beskrivning'])}"), f"/handlingar/{h['id']}"
 
 
 def _arende(conn, aid):

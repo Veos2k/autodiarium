@@ -17,7 +17,7 @@
 {% if fanns %}
 <div class="notis varning" role="status">
     <p><strong>{{ fanns|length }} {{ "fil fanns" if fanns|length == 1 else "filer fanns" }} redan i diariet.</strong> Samma fil registreras inte två gånger.</p>
-    <ul>{% for f in fanns %}<li><a href="/handlingar/{{ f.id }}">Handling {{ f.id }}</a>{% if f.beskrivning %} – {{ f.beskrivning }}{% endif %}</li>{% endfor %}</ul>
+    <ul>{% for f in fanns %}<li><a href="/handlingar/{{ f.id }}">Handling {{ f | diarienr }}</a>{% if f.beskrivning %} – {{ f.beskrivning }}{% endif %}</li>{% endfor %}</ul>
 </div>
 {% endif %}
 {% if nya %}
@@ -33,7 +33,7 @@ Kryssa ur det som inte ska ligga i samma ärende.</p>
     <tbody>
     {% for h in nya %}
     <tr>
-        <td><input type="checkbox" name="handling_ids" value="{{ h.id }}" id="valj-{{ h.id }}" checked aria-label="Välj handling {{ h.id }}"{% if h.granskad_av %} data-granskad="1"{% endif %}></td>
+        <td><input type="checkbox" name="handling_ids" value="{{ h.id }}" id="valj-{{ h.id }}" checked aria-label="Välj handling {{ h | diarienr }}"{% if h.granskad_av %} data-granskad="1"{% endif %}></td>
         <td><a href="/handlingar/{{ h.id }}">{{ h.ursprungsnamn or ("Handling " ~ h.id) }}</a><br><small>{{ "Skolan skrev den" if h.riktning == "UPPRATTAD" else "Kom in utifrån" }}</small>
             {% with lage = h.ai_lage, hid = h.id, liten = True %}{% include "_ai_lage.html" %}{% endwith %}
             {% if h.ai_sakerhet and not h.granskad_av %}<span class="sakerhet sakerhet-{{ h.ai_sakerhet }}" title="{{ (h.ai_sakerhet_skal | fran_json) | join(' ') }}">{{ sakerhet_text[h.ai_sakerhet] }}</span>{% endif %}</td>

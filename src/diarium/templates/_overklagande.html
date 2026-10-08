@@ -56,7 +56,7 @@
 <h2>Överklagande <span class="badge {{ o.status_klass }}">{{ o.status_text }}</span></h2>
 <p>Sökanden har överklagat beslutet i ärende <a href="/begaran/{{ o.begaran.id }}#overklagande">{{ o.begaran.arende_nr }}</a>
 ({{ o.beslut.typ_text | lower }} {{ o.beslut.datum }}{% if o.beslut.av %}, beslutat av {{ o.beslut.av }}{% endif %}).
-Överklagandet finns som <a href="/handlingar/{{ o.handling_id }}">handling {{ o.handling_id }}</a>.</p>
+Överklagandet finns som <a href="/handlingar/{{ o.handling_id }}">handling {{ o.handling_id | diarienr }}</a>.</p>
 
 <h3>Rättidsprövning</h3>
 <p>Ett överklagande ska ha kommit in inom tre veckor från den dag då sökanden fick del av beslutet (44 § förvaltningslagen). Diariet räknar dagen. Är sista dagen en lördag, söndag, helgdag, midsommarafton, julafton eller nyårsafton flyttas den till nästa vardag (lagen (1930:173) om beräkning av lagstadgad tid, 2 §).</p>
@@ -183,7 +183,7 @@
     <li>Paketet gjordes {{ o.overlamnad_at | dag }} till {{ o.kammarratt }}.</li>
     <li><strong>Skicka paketet skyndsamt till kammarrätten</strong> (46 § förvaltningslagen). Diariet skickar inget själv.
         {% if o.paket_fil_id %}<a class="knapp" href="/filer/{{ o.paket_fil_id }}" target="_blank" rel="noopener">Öppna paketet (PDF)</a>{% endif %}</li>
-    <li>Skolans yttrande finns som <a href="/handlingar/{{ o.yttrande_handling_id }}">handling {{ o.yttrande_handling_id }}</a>.</li>
+    <li>Skolans yttrande finns som <a href="/handlingar/{{ o.yttrande_handling_id }}">handling {{ o.yttrande_handling_id | diarienr }}</a>.</li>
 </ul>
 {{ omprovning_ruta(o) }}
 {% if o.kan_dom %}
@@ -216,23 +216,23 @@
 
 {% elif o.status == "AVVISAD" %}
 <p>Överklagandet avvisades {{ o.avvisad_at | dag }} eftersom det kom in för sent.
-Beslutet är <a href="/handlingar/{{ o.avvisning_handling_id }}">handling {{ o.avvisning_handling_id }}</a>.
+Beslutet är <a href="/handlingar/{{ o.avvisning_handling_id }}">handling {{ o.avvisning_handling_id | diarienr }}</a>.
 Skicka beslutet till den som överklagade. Det går att överklaga till {{ o.domstol }} inom tre veckor från att hen fick beslutet, och besvärshänvisningen följer med i beslutet. Domstolen prövar bara om överklagandet kom in i tid.</p>
 
 {% elif o.status == "FORFALLEN" %}
 <p id="forfallen"><strong>Förföll {{ o.forfallen_at | dag }}: skolan lämnade ut allt.</strong> Skolan prövade beslutet på nytt och lämnade ut allt som begärdes, så överklagandet har inget kvar att pröva.
 Ärendet är avslutat.</p>
 <ul class="checklist">
-    <li>Brevet till den som överklagade är <a href="/handlingar/{{ o.forfallen_handling_id }}">handling {{ o.forfallen_handling_id }}</a>{% if o.forfallen_fil_id %} (<a href="/filer/{{ o.forfallen_fil_id }}" target="_blank" rel="noopener">öppna PDF</a>){% endif %}. Skicka det tillsammans med det nya beslutet och handlingarna. Diariet skickar inget själv.</li>
+    <li>Brevet till den som överklagade är <a href="/handlingar/{{ o.forfallen_handling_id }}">handling {{ o.forfallen_handling_id | diarienr }}</a>{% if o.forfallen_fil_id %} (<a href="/filer/{{ o.forfallen_fil_id }}" target="_blank" rel="noopener">öppna PDF</a>){% endif %}. Skicka det tillsammans med det nya beslutet och handlingarna. Diariet skickar inget själv.</li>
     <li>Det nya beslutet är fattat i <a href="/begaran/{{ o.begaran.id }}#nu">den ursprungliga begäran</a>, som ska skickas på nytt.</li>
 </ul>
 {{ nytt_beslut_ruta(o) }}
 {{ kr_paminnelse(o) }}
 
 {% else %}
-<p>Kammarrätten dömde {{ o.dom_at | dag }}: <strong>{{ o.utfall_text | lower }}</strong>. Domen är <a href="/handlingar/{{ o.dom_handling_id }}">handling {{ o.dom_handling_id }}</a>.</p>
+<p>Kammarrätten dömde {{ o.dom_at | dag }}: <strong>{{ o.utfall_text | lower }}</strong>. Domen är <a href="/handlingar/{{ o.dom_handling_id }}">handling {{ o.dom_handling_id | diarienr }}</a>.</p>
 {% if o.nasta_steg %}<p class="notis varning" role="status">{{ o.nasta_steg }} Se <a href="/begaran/{{ o.begaran.id }}#overklagande">den ursprungliga begäran</a>.</p>{% endif %}
-{% if o.paket_handling_id %}<p><small>Paketet till kammarrätten: <a href="/handlingar/{{ o.paket_handling_id }}">handling {{ o.paket_handling_id }}</a>.</small></p>{% endif %}
+{% if o.paket_handling_id %}<p><small>Paketet till kammarrätten: <a href="/handlingar/{{ o.paket_handling_id }}">handling {{ o.paket_handling_id | diarienr }}</a>.</small></p>{% endif %}
 {{ nytt_beslut_ruta(o) }}
 {% endif %}
 </section>

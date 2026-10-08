@@ -504,10 +504,12 @@ def run_verktyg(conn, namn, args):
         
         elif namn == "sok":
             from .soklista import sok_lista
+            from .service import diarienummer
             params, lank = sok_lank(args)
             res = sok_lista(conn, params, per_sida=10)
             # Bara uppgifter ur diariet, aldrig filinnehåll. Listan visas på sidan.
-            traffar = [{"id": r["id"], "diarienummer": r.get("arende_nr"), "datum": r.get("datum"),
+            traffar = [{"id": r["id"], "diarienummer": diarienummer(r.get("lopnr"), r.get("arende_nr")),
+                        "arende_nr": r.get("arende_nr"), "datum": r.get("datum"),
                         "beskrivning": r.get("beskrivning"), "sekretess_lagrum": r.get("lagrum"),
                         "traff_i": r.get("traff_i"), "lank": f"/handlingar/{r['id']}"} for r in res["rader"]]
             return json.dumps({"antal": res["antal"], "lista": lank, "visas_pa_sidan": True,

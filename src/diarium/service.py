@@ -256,6 +256,29 @@ def _arbetssekunder(a, b):
     return tot
 
 
+def diarienummer(lopnr, arende_nr=None):
+    """Handlingens diarienummer: ärendets nummer (eller ÅÅÅÅ-0000 utan ärende) och löpnumret, till exempel
+    2026-0004-00017. Löpnumret (de fem sista siffrorna) ändras aldrig och är unikt för alla år, så en handling
+    hittas på det även om den flyttas till ett annat ärende (användaren 2026-10-08)."""
+    if not lopnr:
+        return ""
+    ar, _, nr = str(lopnr).partition("-")
+    return f"{arende_nr or ar + '-0000'}-{nr}"
+
+
+DIARIENUMMER_RE = re.compile(r"^\s*(?:\d{4}-\d{4}-)?(\d{5,})\s*$")
+
+
+def handling_for_diarienummer(conn, text):
+    """Handlingens id för ett diarienummer (2026-0004-00017) eller bara löpnumret (00017). None om inget passar."""
+    m = DIARIENUMMER_RE.match(text or "")
+    if not m:
+        return None
+    r = conn.execute("SELECT id FROM handling WHERE lopnr IS NOT NULL AND CAST(substr(lopnr, 6) AS INTEGER) = ?",
+                     (int(m.group(1)),)).fetchone()
+    return r[0] if r else None
+
+
 def tid_kvar(tidsmal, nu):
     """Hur lång tid som är kvar till tidsmålet, för en bricka: (text, nivå, prio).
     Nivå är "ok", "varning" eller "fel". Prio sorterar: 0 försenad, 1 senast i dag, 2 senare.
@@ -1575,11 +1598,11 @@ def diarieutdrag_bygg(conn, fran=None, till=None):
     rader = [r for r in sok_lista(conn, p, per_sida=100000)["rader"] if r["allman_status"] != "EJ_ALLMAN"]
     ut = io.StringIO()
     w = csv.writer(ut, delimiter=";")
-    w.writerow(["Nr", "Ärende", "Datum", "Riktning", "Avsändare", "Mottagare", "Beskrivning"])
+    w.writerow(["Diarienummer", "Ärende", "Datum", "Riktning", "Avsändare", "Mottagare", "Beskrivning"])
     for r in rader:
         dolt = lambda f, v: "[sekretess]" if f in r["dolda"] else v  # noqa: E731
         w.writerow([csv_cell(x) for x in [
-            r["id"], r["arende_nr"] or "", (r["datum"] or "")[:10], KODER.get(r["riktning"], r["riktning"] or ""),
+            diarienummer(r["lopnr"], r["arende_nr"]), r["arende_nr"] or "", (r["datum"] or "")[:10], KODER.get(r["riktning"], r["riktning"] or ""),
             dolt("avsandare", bara_namn(r["avsandare"])), dolt("mottagare", bara_namn(r["mottagare"])),
             dolt("beskrivning", r["beskrivning"] or "")]])
     return "\ufeff" + ut.getvalue(), [r["id"] for r in rader]

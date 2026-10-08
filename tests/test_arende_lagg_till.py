@@ -63,7 +63,7 @@ def test_lagg_till_handling_som_redan_finns(env):
     aid = _nytt_arende(client)
     utan = rader(db, "SELECT MIN(id) FROM handling WHERE arende_id IS NULL AND gallrad_at IS NULL")
     s = BeautifulSoup(client.get(f"/arenden/{aid}?sok=1&utan=1#finns").text, "html.parser")
-    ids = [int(a.get_text(strip=True)) for a in s.select("#finns table tbody td:first-child a")]
+    ids = [int(a["href"].rsplit("/", 1)[1].split("?")[0]) for a in s.select("#finns table tbody td:first-child a")]
     assert utan in ids and all(rader(db, f"SELECT arende_id IS NULL FROM handling WHERE id = {i}") for i in ids)
     form = s.select_one(f"#finns form[hx-post='/api/handlingar/{utan}/arende']")
     assert form.select_one("input[name=tillbaka][value=arende]")
@@ -72,7 +72,7 @@ def test_lagg_till_handling_som_redan_finns(env):
     assert r.status_code == 200 and r.headers.get("HX-Refresh") == "true"
     assert rader(db, f"SELECT arende_id FROM handling WHERE id = {utan}") == aid
     s = BeautifulSoup(client.get(f"/arenden/{aid}?sok=1&utan=1#finns").text, "html.parser")
-    assert utan not in [int(a.get_text(strip=True)) for a in s.select("#finns table tbody td:first-child a")]
+    assert utan not in [int(a["href"].rsplit("/", 1)[1].split("?")[0]) for a in s.select("#finns table tbody td:first-child a")]
 
 
 def test_avslutat_arende_tar_inte_emot(env):

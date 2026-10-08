@@ -483,7 +483,7 @@ Sök efter {{ "personuppgifter om personen" if b.arende_typ == "BEGARAN_GDPR" el
     <tbody>
     {% for t in traffar %}
     <tr>
-        <td class="nowrap nrcell"><a href="/handlingar/{{ t.id }}" aria-label="Handling {{ t.id }}">{{ t.id }}</a>{% if t.arende_nr %}<br><small><a href="/arenden/{{ t.arende_id }}" title="{{ t.arende_rubrik }}">{{ t.arende_nr }}</a></small>{% endif %}</td>
+        <td class="nowrap nrcell"><a href="/handlingar/{{ t.id }}" aria-label="Handling {{ t | diarienr }}">{{ t | diarienr }}</a>{% if t.arende_nr %}<br><small><a href="/arenden/{{ t.arende_id }}" title="{{ t.arende_rubrik }}">{{ t.arende_nr }}</a></small>{% endif %}</td>
         {% set dt = (t.datum | datum).split(" ", 1) %}<td class="datumcell"><span class="nowrap">{{ dt[0] }}</span><br><small>{{ t.riktning_text }}</small></td>
         <td class="beskrcell">{{ rad_handling(t) }}{% if t.utdrag %}<p class="utdrag">{{ t.utdrag }}</p>{% endif %}
             {% if t.taggar %}<p class="rad-taggar">{% for tg in t.taggar[:3] %}<span class="tagg">{{ tg.namn }}</span> {% endfor %}{% if t.taggar | length > 3 %}<small>+{{ t.taggar | length - 3 }}</small>{% endif %}</p>{% endif %}</td>

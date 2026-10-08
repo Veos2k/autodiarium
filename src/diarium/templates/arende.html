@@ -58,7 +58,7 @@
     <tbody>
     {% for h in handlings %}
     <tr>
-        <td class="nowrap"><a href="/handlingar/{{ h.id }}?arende={{ arende.id }}">{{ h.id }}</a></td>
+        <td class="nowrap"><a href="/handlingar/{{ h.id }}?arende={{ arende.id }}">{{ h | diarienr }}</a></td>
         <td class="nowrap">{{ ((h.inkom_at or h.upprattad_at or "") | datum).split(" ")[0] }}</td>
         <td>{{ h.riktning or "" }}</td>
         <td><a href="/handlingar/{{ h.id }}?arende={{ arende.id }}">{{ h.beskrivning or ("Handling " ~ h.id) }}</a></td>
@@ -66,7 +66,7 @@
         {% if kan_lagga_till %}<td>{% if not h.ur_hinder %}
             {# Tar bort handlingen ur ärendet, inte ur diariet (beslut av användaren 2026-09-28). #}
             <form hx-post="/api/arenden/{{ arende.id }}/ta-bort-handling" hx-disabled-elt="find button" class="inline"
-                  hx-confirm="Ta bort handling {{ h.id }} ur ärendet? Handlingen finns kvar i diariet, utan ärende, och kan läggas i ett annat. Vill du ta bort registreringen helt, använd Makulera felregistrering på handlingens sida.">
+                  hx-confirm="Ta bort handling {{ h | diarienr }} ur ärendet? Handlingen finns kvar i diariet, utan ärende, och kan läggas i ett annat. Vill du ta bort registreringen helt, använd Makulera felregistrering på handlingens sida.">
                 <input type="hidden" name="handling_id" value="{{ h.id }}">
                 {{ tabort_knapp("Ta bort " ~ (h.beskrivning or ("handling " ~ h.id)) ~ " ur ärendet") }}
             </form>{% else %}<span class="visually-hidden">{{ h.ur_hinder }}</span>{% endif %}</td>{% endif %}
@@ -152,7 +152,7 @@
     <tbody>
     {% for t in lt_traffar %}
     <tr>
-        <td class="nowrap nrcell"><a href="/handlingar/{{ t.id }}">{{ t.id }}</a></td>
+        <td class="nowrap nrcell"><a href="/handlingar/{{ t.id }}">{{ t | diarienr }}</a></td>
         <td class="datumcell">{{ (t.datum | datum).split(" ")[0] }}<br><small>{{ t.riktning_text }}</small></td>
         <td class="beskrcell"><a href="/handlingar/{{ t.id }}">{{ t.beskrivning or ("Handling " ~ t.id) }}</a>{% if t.utdrag %}<p class="utdrag">{{ t.utdrag }}</p>{% endif %}</td>
         <td class="partcell">{% if t.arende_nr %}<a href="/arenden/{{ t.arende_id }}">{{ t.arende_nr }}</a>{% else %}–{% endif %}</td>

@@ -16,7 +16,8 @@ def traffar(client, url):
     r = client.get(url, follow_redirects=False)
     assert r.status_code == 200, (url, r.status_code, r.text[:300])
     soup = BeautifulSoup(r.text, "html.parser")
-    return [int(a.get_text(strip=True)) for a in soup.select("table.traffar tbody tr td:first-child > a")], soup
+    # Numret i listan är diarienumret (2026-0000-00017). Id:t står i länken.
+    return [int(a["href"].rsplit("/", 1)[1].split("?")[0]) for a in soup.select("table.traffar tbody tr td:first-child > a")], soup
 
 
 def test_sok_pa_nummer_arendenummer_datum_och_lagrum(env):
@@ -96,7 +97,8 @@ def test_csv_export_har_samma_traffar(env):
     r = client.get(href)
     assert r.status_code == 200 and r.headers["content-type"].startswith("text/csv")
     rad = list(csv.reader(io.StringIO(r.text.lstrip("\ufeff")), delimiter=";"))
-    assert rad[0][0] == "Nr" and sorted(int(x[0]) for x in rad[1:]) == sorted(ids)
+    assert rad[0][0] == "Diarienummer" and sorted(int(x[0][-5:]) for x in rad[1:]) == sorted(
+        rader(db, f"SELECT CAST(substr(lopnr, 6) AS INTEGER) FROM handling WHERE id = {i}") for i in ids)
     assert rader(db, "SELECT COUNT(*) FROM audit_logg WHERE atgard = 'EXPORT' AND kanal = 'sok.csv'") == 1
 
 

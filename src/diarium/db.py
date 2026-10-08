@@ -550,6 +550,36 @@ def _roll_sysadmin(conn):
         conn.execute("PRAGMA foreign_keys=ON")
 
 
+def _handling_lopnr(conn):
+    """Ge varje handling ett löpnummer: triggern för nya, och en gång för äldre handlingar i id-ordning."""
+    conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_handling_lopnr ON handling(CAST(substr(lopnr, 6) AS INTEGER)) "
+                 "WHERE lopnr IS NOT NULL")
+    conn.execute("""
+        CREATE TRIGGER IF NOT EXISTS tg_handling_lopnr
+        AFTER INSERT ON handling
+        FOR EACH ROW WHEN NEW.lopnr IS NULL
+        BEGIN
+            UPDATE handling SET lopnr = strftime('%Y', 'now', 'localtime') || '-' || printf('%05d',
+                COALESCE((SELECT MAX(CAST(substr(lopnr, 6) AS INTEGER)) FROM handling WHERE lopnr IS NOT NULL), 0) + 1)
+            WHERE id = NEW.id;
+        END;
+    """)
+    utan = conn.execute("SELECT id, COALESCE(inkom_at, upprattad_at) FROM handling WHERE lopnr IS NULL ORDER BY id").fetchall()
+    if not utan:
+        return
+    nasta = conn.execute("SELECT COALESCE(MAX(CAST(substr(lopnr, 6) AS INTEGER)), 0) FROM handling "
+                         "WHERE lopnr IS NOT NULL").fetchone()[0]
+    # Registreringsåret: när handlingen lades in i diariet (audit_logg), annars handlingens datum.
+    inlagd = dict(conn.execute("SELECT rad_id, MIN(ts) FROM audit_logg WHERE tabell = 'handling' AND atgard = 'INSERT' "
+                               "GROUP BY rad_id").fetchall())
+    i_ar = conn.execute("SELECT strftime('%Y', 'now', 'localtime')").fetchone()[0]
+    for hid, datum in utan:
+        ar = (inlagd.get(str(hid)) or datum or "")[:4]
+        nasta += 1
+        conn.execute("UPDATE handling SET lopnr = ? WHERE id = ?",
+                     (f"{ar if ar.isdecimal() and len(ar) == 4 else i_ar}-{nasta:05d}", hid))
+
+
 def init_db(conn):
     """Skapa schema, triggers och seeda process-tabellen."""
     # Äldre databaser saknar tagg.slug; lägg till kolumnen innan SCHEMA skapar index på den.
@@ -594,6 +624,11 @@ def init_db(conn):
             "UPDATE tagg SET namn = ?, facett = ?, beskrivning = ? WHERE slug = ?",
             (tagg["namn"], tagg["facett"], tagg["beskrivning"], tagg["slug"]),
         )
+
+    # Diarienummer för handlingar (användaren 2026-10-08). lopnr = "ÅÅÅÅ-NNNNN": registreringsåret och ett löpnummer
+    # som aldrig börjar om och aldrig ändras. Det visade numret är ärendets nummer (eller ÅÅÅÅ-0000 för en handling
+    # utan ärende) följt av löpnumret, till exempel 2026-0004-00017. Se service.diarienummer.
+    _handling_lopnr(conn)
 
     # Trigger: förbjuda UPDATE på audit_logg
     conn.execute("""

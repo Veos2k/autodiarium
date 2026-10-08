@@ -83,6 +83,10 @@ def _fts(t):
     return '"' + " ".join(ord_) + '"*'
 
 
+# Handlingens diarienummer (2026-0004-00017) eller bara löpnumret (00017, fem siffror eller fler).
+DIARIENR = r"(?:\d{4}-\d{4}-)?(\d{5,})"
+
+
 def _term_sql(t):
     """SQL-villkor för en term och dess parametrar. Termen kan träffa alla uppgifter om handlingen."""
     p = _like(t)
@@ -116,6 +120,10 @@ def _term_sql(t):
     if nr:
         delar.insert(0, "h.id = ?")
         param.insert(0, int(nr.group(1)))
+    dnr = re.fullmatch(DIARIENR, t)
+    if dnr:  # diarienumret 2026-0004-00017 eller löpnumret 00017 (index på löpnumret)
+        delar.insert(0, "CAST(substr(h.lopnr, 6) AS INTEGER) = ?")
+        param.insert(0, int(dnr.group(1)))
     return "(" + " OR ".join(delar) + ")", param
 
 
@@ -179,10 +187,11 @@ def sok_lista(conn, params, sida=1, per_sida=PER_SIDA):
         if forsta:
             # Exakt handlingsnummer eller ärendenummer först, sedan träff i beskrivningen, sedan nyast.
             nr = re.fullmatch(r"(?:handling\s*|h-?)?(\d+)", forsta[0])
-            order = ("CASE WHEN h.id = ? THEN 0 WHEN ulower(COALESCE(a.arende_nr, '')) = ? THEN 1 "
+            dnr = re.fullmatch(DIARIENR, forsta[0])
+            order = ("CASE WHEN CAST(substr(h.lopnr, 6) AS INTEGER) = ? THEN 0 WHEN h.id = ? THEN 0 WHEN ulower(COALESCE(a.arende_nr, '')) = ? THEN 1 "
                      "WHEN ulower(COALESCE(h.beskrivning, '')) LIKE ? ESCAPE '\\' THEN 2 ELSE 3 END, "
                      "julianday(COALESCE(h.inkom_at, h.upprattad_at)) DESC")
-            order_param = [int(nr.group(1)) if nr else -1, forsta[0], _like(forsta[0])]
+            order_param = [int(dnr.group(1)) if dnr else -1, int(nr.group(1)) if nr else -1, forsta[0], _like(forsta[0])]
         else:
             order, order_param = "julianday(COALESCE(h.inkom_at, h.upprattad_at)) DESC", []
     else:
@@ -194,7 +203,7 @@ def sok_lista(conn, params, sida=1, per_sida=PER_SIDA):
     sida = max(1, int(sida or 1))
     # Ett enda varv genom tabellen: antalet träffar räknas i samma fråga som sidan hämtas.
     rader = [dict(r) for r in conn.execute(
-        "SELECT h.id, h.beskrivning, h.avsandare, h.mottagare, h.riktning, h.allman_status, h.kanal, "
+        "SELECT h.id, h.lopnr, h.beskrivning, h.avsandare, h.mottagare, h.riktning, h.allman_status, h.kanal, "
         "h.process_kod, p.namn AS process_namn, h.sekretess_lagrum, h.sekretess_falt, h.granskad_av, "
         "COALESCE(h.inkom_at, h.upprattad_at) AS datum, h.arende_id, a.arende_nr, a.rubrik AS arende_rubrik, "
         "CASE WHEN h.allman_status = 'FORE_2027' THEN 1 ELSE 0 END AS fore_2027, h.makulerad_at, COUNT(*) OVER () AS _antal "

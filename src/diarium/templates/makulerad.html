@@ -1,6 +1,6 @@
 {% extends "base.html" %}
-{% block title %}Handling {{ handling.id }} är makulerad - Autodiarium{% endblock %}
-{% block heading %}Handling {{ handling.id }} är makulerad{% endblock %}
+{% block title %}Handling {{ handling | diarienr }} är makulerad - Autodiarium{% endblock %}
+{% block heading %}Handling {{ handling | diarienr }} är makulerad{% endblock %}
 {% block content %}
 {# Sidan för en makulerad registrering (beslut av användaren 2026-09-28): tydligt att den är makulerad, när, av vem
    och varför, och vad som finns kvar i diariet. #}
@@ -15,7 +15,7 @@
     <dt>Makulerad</dt><dd>{{ handling.makulerad_at | datum }}{% if m and m.av %}, av {{ m.av }}{% endif %}</dd>
     <dt>Skäl</dt><dd>{{ m.skal_text if m else "Felregistrering" }}</dd>
     {% if m and m.text %}<dt>Vad som blev fel</dt><dd>{{ m.text }}</dd>{% endif %}
-    {% if m and m.ersatt_av %}<dt>Handlingen finns som</dt><dd><a href="/handlingar/{{ m.ersatt_av }}">Handling {{ m.ersatt_av }}</a></dd>{% endif %}
+    {% if m and m.ersatt_av %}<dt>Handlingen finns som</dt><dd><a href="/handlingar/{{ m.ersatt_av }}">Handling {{ m.ersatt_av | diarienr }}</a></dd>{% endif %}
 </dl>
 <h2>Vad finns kvar?</h2>
 <ul class="lista">

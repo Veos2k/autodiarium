@@ -579,6 +579,43 @@ def _tid_kvar_filter(v):
 jinja_env.filters["tid_kvar"] = _tid_kvar_filter
 
 
+def _dnr(lopnr, arende_nr):
+    from .service import diarienummer
+    return diarienummer(lopnr, arende_nr)
+
+
+def _diarienr_filter(h):
+    """{{ h | diarienr }}: handlingens diarienummer, till exempel 2026-0004-00017.
+    h är en handling (dict) eller ett id. Saknar raden lopnr eller ärendenumret hämtas de."""
+    from .service import diarienummer
+    if h is None:
+        return ""
+    if not isinstance(h, (int, str)):
+        try:
+            keys = h.keys()
+        except AttributeError:
+            return ""
+        utan_arende = "arende_id" in keys and not h["arende_id"]
+        if "lopnr" in keys and h["lopnr"] and ("arende_nr" in keys or utan_arende):
+            return diarienummer(h["lopnr"], None if utan_arende else h["arende_nr"])
+        h = h["id"] if "id" in keys else None
+        if h is None:
+            return ""
+    from .api import get_db
+    conn = get_db()
+    try:
+        r = conn.execute("SELECT h.lopnr, a.arende_nr FROM handling h LEFT JOIN arende a ON a.id = h.arende_id "
+                         "WHERE h.id = ?", (int(h),)).fetchone()
+    except (ValueError, TypeError):
+        return ""
+    finally:
+        conn.close()
+    return diarienummer(r[0], r[1]) if r else ""
+
+
+jinja_env.filters["diarienr"] = _diarienr_filter
+
+
 def svc_mal_dagar(conn):
     from .service import mal_dagar
     return mal_dagar(conn)
@@ -893,10 +930,10 @@ def register_ui_routes(app):
             conn.close()
         ut = io.StringIO()
         w = csv.writer(ut, delimiter=";")
-        w.writerow(["Nr", "Ärende", "Datum", "Riktning", "Beskrivning", "Avsändare", "Mottagare", "Process",
+        w.writerow(["Diarienummer", "Ärende", "Datum", "Riktning", "Beskrivning", "Avsändare", "Mottagare", "Process",
                     "Sekretess", "Dolt i diariet", "Allmän handling", "Taggar", "Granskad av"])
         for r in res["rader"]:
-            w.writerow([csv_cell(x) for x in [r["id"], r["arende_nr"] or "", datum_filter(r["datum"]), KODER.get(r["riktning"], r["riktning"] or ""),
+            w.writerow([csv_cell(x) for x in [_dnr(r["lopnr"], r["arende_nr"]), r["arende_nr"] or "", datum_filter(r["datum"]), KODER.get(r["riktning"], r["riktning"] or ""),
                         r["beskrivning"] or "", r["avsandare"] or "", r["mottagare"] or "",
                         f'{r["process_kod"] or ""} {r["process_namn"] or ""}'.strip(), ", ".join(r["lagrum"]),
                         ", ".join(r["dolda"]), KODER.get(r["allman_status"], r["allman_status"] or ""),
@@ -929,11 +966,11 @@ def register_ui_routes(app):
             conn.close()
         ut = io.StringIO()
         w = csv.writer(ut, delimiter=";")
-        w.writerow(["Nr", "Ärende", "Datum", "Riktning", "Avsändare", "Mottagare", "Beskrivning"])
+        w.writerow(["Diarienummer", "Ärende", "Datum", "Riktning", "Avsändare", "Mottagare", "Beskrivning"])
         for r in rader:
             dolt = lambda falt, v: "[sekretess]" if falt in r["dolda"] else v  # noqa: E731
             w.writerow([csv_cell(x) for x in [
-                r["id"], r["arende_nr"] or "", datum_filter(r["datum"]).split(" ")[0],
+                _dnr(r["lopnr"], r["arende_nr"]), r["arende_nr"] or "", datum_filter(r["datum"]).split(" ")[0],
                 KODER.get(r["riktning"], r["riktning"] or ""),
                 dolt("avsandare", bara_namn(r["avsandare"])), dolt("mottagare", bara_namn(r["mottagare"])),
                 dolt("beskrivning", r["beskrivning"] or "")]])

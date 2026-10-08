@@ -2,8 +2,8 @@
 {% from "_taggval.html" import taggval %}
 {% from "_steg.html" import stegrad %}
 {% from "_hjalp.html" import hjalp %}
-{% block title %}Handling {{ handling.id }} - Autodiarium{% endblock %}
-{% block heading %}Handling {{ handling.id }}{% endblock %}
+{% block title %}Handling {{ handling | diarienr }} - Autodiarium{% endblock %}
+{% block heading %}Handling {{ handling | diarienr }}{% endblock %}
 {% block content %}
 {% if skapa_lista %}<p><a href="/skapa?nya={{ skapa_lista }}#steg2">← Till listan på Skapa</a></p>{% elif arende_tillbaka %}<p><a href="/arenden/{{ arende_tillbaka }}#handlingar">← Till ärendet</a></p>{% endif %}
 {% set h_nu = 2 if not handling.granskad_av else (3 if not arende else 4) %}
@@ -12,13 +12,13 @@
 <p class="filrad" id="filer">{% if handling.gallrad_at %}Filen är borttagen ({{ "makulerad" if handling.makulerad_at else "gallrad" }}).{% else %}{% for file in files %}{% if file.roll == "OCR" %}<a href="/filer/{{ file.id }}" target="_blank" rel="noopener">Text som AI-stödet har läst ur bilden</a> <small>(maskinläst, kan innehålla fel)</small>{% else %}Fil: <a href="/filer/{{ file.id }}" target="_blank" rel="noopener">{{ file.filename }}</a> <small>(öppnas i en ny flik)</small>{% endif %}{{ " · " if not loop.last }}{% else %}Inga filer.{% endfor %}{% endif %}</p>
 
 {% if dubbletter %}
-<p class="notis" role="status">Samma fil finns också i {% for d in dubbletter %}<a href="/handlingar/{{ d }}">handling {{ d }}</a>{{ ", " if not loop.last }}{% endfor %}. Kontrollera om handlingen har registrerats två gånger. Om det är samma försändelse: koppla dem till samma ärende eller skriv det i beskrivningen.</p>
+<p class="notis" role="status">Samma fil finns också i {% for d in dubbletter %}<a href="/handlingar/{{ d }}">handling {{ d | diarienr }}</a>{{ ", " if not loop.last }}{% endfor %}. Kontrollera om handlingen har registrerats två gånger. Om det är samma försändelse: koppla dem till samma ärende eller skriv det i beskrivningen.</p>
 {% endif %}
 {% if handling.makulerad_at %}
 <div class="notis varning" role="status" id="makulerad">
     <p><strong>Registreringen är makulerad</strong> {{ handling.makulerad_at | datum }}: {{ handling.makulering.skal_text if handling.makulering else "felregistrering" }}.
     {% if handling.makulering and handling.makulering.text %}{{ handling.makulering.text }}{% endif %}
-    {% if handling.makulering and handling.makulering.ersatt_av %}Handlingen finns i stället som <a href="/handlingar/{{ handling.makulering.ersatt_av }}">handling {{ handling.makulering.ersatt_av }}</a>.{% endif %}</p>
+    {% if handling.makulering and handling.makulering.ersatt_av %}Handlingen finns i stället som <a href="/handlingar/{{ handling.makulering.ersatt_av }}">handling {{ handling.makulering.ersatt_av | diarienr }}</a>.{% endif %}</p>
     <p><small>Numret står kvar i diariet med anledningen. Filen och personuppgifterna är borttagna.</small></p>
 </div>
 {% elif handling.gallrad_at %}
@@ -217,7 +217,7 @@ Vill personen ha handlingar och inte en lista över sina uppgifter, välj Allmä
 <p class="notis" role="status"><strong>Den här registreringen går inte att makulera.</strong> {{ makulera_hinder }}</p>
 {% else %}
 <form hx-post="/api/handlingar/{{ handling.id }}/makulera" hx-disabled-elt="find button" data-kraver-inmatning
-      hx-confirm="Makulera registreringen av handling {{ handling.id }}? Filen tas bort, och det går inte att ångra.">
+      hx-confirm="Makulera registreringen av handling {{ handling | diarienr }}? Filen tas bort, och det går inte att ångra.">
     <fieldset>
         <legend>Varför blev registreringen fel?</legend>
         {% for kod, text in makulera_skal.items() %}

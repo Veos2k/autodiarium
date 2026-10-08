@@ -10,7 +10,7 @@
 {% if g %}
 <p><span class="badge badge-ok">Gällande plan</span> Version {{ g.id }}, fastställd {{ g.fastslagen_at | datum }} av {{ g.fastslagen_av or "–" }}.
 {% if g.granskning_accepterad %}<span class="badge badge-varning">Fastställd trots AI-stödets synpunkter</span>{% endif %}
-{% if g.handling_id %}Registrerad som <a href="/handlingar/{{ g.handling_id }}">handling {{ g.handling_id }}</a>.{% endif %}</p>
+{% if g.handling_id %}Registrerad som <a href="/handlingar/{{ g.handling_id }}">handling {{ g.handling_id | diarienr }}</a>.{% endif %}</p>
 {% if not g.handling_id %}
 <form hx-post="/api/ihp/handling" hx-disabled-elt="find button" class="inline">
     <button type="submit" class="sekundar">Registrera den gällande planen som handling</button>

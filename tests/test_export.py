@@ -48,7 +48,7 @@ def test_diarieutdrag_doljer_uppgifter(env):
     r = client.get("/diarieutdrag.csv")
     assert r.status_code == 200
     text = r.content.decode("utf-8-sig")
-    assert text.splitlines()[0] == "Nr;Ärende;Datum;Riktning;Avsändare;Mottagare;Beskrivning"
+    assert text.splitlines()[0] == "Diarienummer;Ärende;Datum;Riktning;Avsändare;Mottagare;Beskrivning"
     assert "Karin" not in text and "karin.s@" not in text
     assert "[sekretess]" in text
     assert "Faktura" not in text, "EJ_ALLMAN ska inte med"
