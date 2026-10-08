@@ -2252,6 +2252,54 @@ async def begaran_uppgifter_endpoint(request: Request, id: int):
     finally:
         conn.close()
 
+@app.post("/api/begaran/{id}/registrering")
+async def begaran_registrering_endpoint(request: Request, id: int):
+    """Steg 1 igen: ändra vad som begärs, hur och när begäran kom in, och typ (användaren 2026-10-08)."""
+    from .service import begaran_andra_registrering
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    form = await request.form()
+    conn = get_db()
+    try:
+        try:
+            soker_igen = begaran_andra_registrering(
+                conn, id, text=str(form.get("text", "")), kanal=str(form.get("kanal", "")),
+                typ=str(form.get("typ", "")), mottagen_at=str(form.get("mottagen_at", "")),
+                aktor=("ANVANDARE", str(user["id"])))
+        except LookupError as e:
+            raise HTTPException(404, str(e))
+        except BegaranLast as e:
+            raise HTTPException(409, str(e))
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        text = ("Klart. Registreringen är ändrad. AI-stödet söker efter handlingar igen." if soker_igen
+                else "Klart. Registreringen är ändrad.")
+        return Response(content=json.dumps({"ok": True}), headers=kvitto(text, **{"HX-Refresh": "true"}),
+                        media_type="application/json")
+    finally:
+        conn.close()
+
+
+@app.post("/api/begaran/{id}/tillbaka")
+async def begaran_tillbaka_endpoint(request: Request, id: int):
+    """Från Pröva tillbaka till Samla handlingar. Sökintyget och vem som ska pröva tas bort."""
+    from .service import begaran_tillbaka_samla
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    conn = get_db()
+    try:
+        try:
+            begaran_tillbaka_samla(conn, id, aktor=("ANVANDARE", str(user["id"])))
+        except LookupError as e:
+            raise HTTPException(404, str(e))
+        except BegaranLast as e:
+            raise HTTPException(409, str(e))
+        return Response(content=json.dumps({"ok": True}),
+                        headers=kvitto("Klart. Begäran är tillbaka i Samla handlingar. Ändra listan och intyga sökningen igen.",
+                                       **{"HX-Redirect": f"/begaran/{id}#nu"}),
+                        media_type="application/json")
+    finally:
+        conn.close()
+
+
 @app.post("/api/begaran/{id}/expediera")
 async def begaran_expediera(request: Request, id: int):
     """Expediera begäran."""

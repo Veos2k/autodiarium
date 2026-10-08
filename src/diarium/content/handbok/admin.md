@@ -60,7 +60,7 @@ Förslagen finns under **Nya taggar att godkänna** på Idag, med knapparna **Go
 ## Sök och listor
 Sidan **Sök** hittar handlingar på nästan allt: ord i beskrivningen eller i själva dokumentet, avsändare, diarienummer (till exempel 2026-0004-00017 eller bara 00017), ärendenummer, datum, tagg, lagrum och process.
 
-**Diarienummer.** Varje handling får ett diarienummer när den registreras, till exempel 2026-0004-00017. Den första delen är ärendets nummer, 2026-0004. En handling som inte hör till något ärende har 0000 i stället för ärendets löpnummer, till exempel 2026-0000-00017, där 2026 är året då handlingen registrerades. De fem sista siffrorna är handlingens löpnummer. Det ändras aldrig och delas inte med någon annan handling, inte ens ett annat år. Kopplar du handlingen till ett ärende byter den första delen till ärendets nummer, men löpnumret är detsamma. Därför hittar du alltid handlingen på löpnumret. Alla ord måste finnas. Skriv en fras inom citattecken för att söka på exakt den frasen. Skriv ett minustecken före ett ord för att utesluta det.
+**Diarienummer.** Varje handling får ett diarienummer när den registreras, till exempel 2026-0004-00017. Den första delen är ärendets nummer, 2026-0004. En handling som inte hör till något ärende har 0000 i stället för ärendets löpnummer, till exempel 2026-0000-00017, där 2026 är året då handlingen registrerades. De fem sista siffrorna är handlingens löpnummer. Det ändras aldrig och delas inte med någon annan handling, inte ens ett annat år. Kopplar du handlingen till ett ärende byter den första delen till ärendets nummer, men löpnumret är detsamma. Därför hittar du alltid handlingen på löpnumret. Skriver du flera ord visas handlingar med något av orden. De som har flest av orden kommer först. Skriv **+** före ett ord som måste finnas och **-** före ett ord som inte får finnas. En fras inom citattecken söks som hela frasen. Med **OCH**, **ELLER** och parenteser kan du kombinera, till exempel *kränkning OCH (4B ELLER 5A) -utkast*. Ett lagrum som *OSL 23:2* söks som ett ord. AI:n i chatten kan också söka så.
 
 - **Snabbval** ger vanliga listor med ett klick, till exempel **Att granska** och **Sekretessmarkerade**. Det valda snabbvalet är ifyllt och har ett ×. Klicka på det igen för att visa alla handlingar.
 - **Filter** begränsar på datum, riktning, granskning, process, sekretess, kanal, ärende och taggar.
@@ -273,6 +273,7 @@ Från 2029 bestämmer arkivmyndigheten i kommunen hur leveransen ska se ut. Frå
 - **Inga nya mejl:** kontrollera inloggningen till arkiv@ och att tjänsten för intag är igång.
 - **AI-förslag saknas:** handlingen hamnar ändå i listan, utan förslag. Granska den manuellt.
 - **Konstiga förslag:** rätta, och skriv till systemadminen om det upprepas.
+- **Gå tillbaka ett steg:** under stegraden på begäran finns *Tillbaka till Samla handlingar* (sökintyget och vem som ska pröva tas bort) och *Tillbaka till Ta emot: ändra registreringen* (vad som begärs, hur och när den kom in och typ). Ändrar du vad som begärs söker AI-stödet igen. Efter beslutet går det inte: då görs en omprövning.
 - **Klart senast:** dagen då begäran ska vara klar enligt skolans tidsmål. Brickan bredvid visar hur många arbetsdagar som är kvar, *Senast i dag* (gul) eller *Försenad* (röd).
 - **Tidsmål har passerat:** kontakta beslutsfattaren samma dag.
 

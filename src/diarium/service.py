@@ -838,6 +838,79 @@ class BegaranFinns(ValueError):
         self.begaran_id = begaran_id
 
 
+def gdpr_tidsmal(mottagen):
+    """GDPR: en kalendermånad från mottagandet (artikel 12.3). Samma dag i nästa månad, eller månadens sista dag."""
+    import calendar
+    year, month = mottagen.year, mottagen.month + 1
+    if month > 12:
+        month, year = 1, year + 1
+    return mottagen.replace(year=year, month=month, day=min(mottagen.day, calendar.monthrange(year, month)[1]))
+
+
+def begaran_andra_registrering(conn, begaran_id, text, kanal, typ, mottagen_at, aktor=("SYSTEM", None)):
+    """Gå tillbaka till steg 1 och ändra registreringen (användaren 2026-10-08): vad som begärs, hur den kom in,
+    typ och när den kom in. Bara innan beslutet (status NY). Tidsmålet räknas om från den nya tiden. Ändras texten
+    söker AI-stödet efter handlingar igen; handlingarna som redan finns i begäran står kvar."""
+    b = conn.execute("SELECT b.*, a.typ AS arende_typ FROM begaran b LEFT JOIN arende a ON a.id = b.arende_id "
+                     "WHERE b.id = ?", (begaran_id,)).fetchone()
+    if not b:
+        raise LookupError("Begäran finns inte.")
+    if b["status"] != "NY":
+        raise BegaranLast("Registreringen kan bara ändras innan beslutet är fattat.")
+    text = (text or "").strip()
+    if not text and not b["kalla_handling_id"]:
+        raise ValueError("Skriv kort vad personen begär.")
+    if kanal not in ("TELEFON", "BESOK", "MEJL", "BREV"):
+        raise ValueError("Välj hur begäran kom in.")
+    if typ not in ("TF", "GDPR"):
+        raise ValueError("Välj typ.")
+    sthlm = ZoneInfo("Europe/Stockholm")
+    try:
+        mottagen = datetime.fromisoformat(str(mottagen_at).strip())
+    except ValueError:
+        raise ValueError("Skriv datum och tid då begäran kom in, till exempel 2026-10-08 09:30.")
+    mottagen = mottagen.astimezone(sthlm) if mottagen.tzinfo else mottagen.replace(tzinfo=sthlm)
+    if mottagen > stockholm_now() + timedelta(minutes=5):
+        raise ValueError("Begäran kan inte ha kommit in i framtiden.")
+    arende_typ = "BEGARAN_GDPR" if typ == "GDPR" else "BEGARAN_TF"
+    tidsmal = gdpr_tidsmal(mottagen) if typ == "GDPR" else tidsmal_for(
+        conn, mottagen, begaran_behover_sekretessprovning(conn, begaran_id))
+    ny_text = text != (b["begaran_text"] or "")
+    fore = {"begaran_text": b["begaran_text"], "kanal": b["kanal"], "typ": b["arende_typ"],
+            "mottagen_at": b["mottagen_at"], "tidsmal_at": b["tidsmal_at"]}
+    efter = {"begaran_text": text, "kanal": kanal, "typ": arende_typ, "mottagen_at": mottagen.isoformat(),
+             "tidsmal_at": tidsmal.isoformat(), **({"ai_soker_igen": True} if ny_text else {})}
+    with conn:
+        conn.execute("UPDATE begaran SET begaran_text = ?, kanal = ?, mottagen_at = ?, tidsmal_at = ? WHERE id = ?",
+                     (text, kanal, mottagen.isoformat(), tidsmal.isoformat(), begaran_id))
+        if ny_text:
+            conn.execute("UPDATE begaran SET ai_forslag_at = NULL, ai_sokord = NULL, ai_fel = NULL, "
+                         "ai_sokplatser = NULL WHERE id = ?", (begaran_id,))
+        if arende_typ != b["arende_typ"]:
+            conn.execute("UPDATE arende SET typ = ?, rubrik = ? WHERE id = ?",
+                         (arende_typ, "Begäran enligt GDPR" if typ == "GDPR" else "Begäran om allmän handling",
+                          b["arende_id"]))
+        logg(conn, aktor[0], "UPDATE", "begaran", begaran_id, aktor_id=aktor[1], orsak="Registreringen ändrad",
+             fore=json.dumps(fore, ensure_ascii=False), efter=json.dumps(efter, ensure_ascii=False))
+    return ny_text
+
+
+def begaran_tillbaka_samla(conn, begaran_id, aktor=("SYSTEM", None)):
+    """Från Pröva tillbaka till Samla handlingar: sökintyget och vem som ska pröva tas bort, så att listan kan
+    ändras och intygas igen. Bara innan beslutet."""
+    b = conn.execute("SELECT status, sokning_intygad_at, sokning_intygad_av, sokning_platser, tilldelad_id "
+                     "FROM begaran WHERE id = ?", (begaran_id,)).fetchone()
+    if not b:
+        raise LookupError("Begäran finns inte.")
+    if b["status"] != "NY":
+        raise BegaranLast("Beslutet är fattat. Det går inte att gå tillbaka.")
+    with conn:
+        conn.execute("UPDATE begaran SET sokning_intygad_at = NULL, sokning_intygad_av = NULL, sokning_platser = NULL, "
+                     "tilldelad_id = NULL WHERE id = ?", (begaran_id,))
+        logg(conn, aktor[0], "UPDATE", "begaran", begaran_id, aktor_id=aktor[1], orsak="Tillbaka till Samla handlingar",
+             fore=json.dumps(dict(b), ensure_ascii=False), efter=json.dumps({"sokning_intygad_at": None, "tilldelad_id": None}))
+
+
 def begaran_skapa(conn, kalla_handling_id=None, text="", kanal="MEJL",
                    typ="TF", aktor=("SYSTEM", None), now=None,
                    sokande=None, kontakt=None, onskad_form=None,
@@ -890,18 +963,7 @@ def begaran_skapa(conn, kalla_handling_id=None, text="", kanal="MEJL",
 
         # Bestäm tidsmål
         if typ == "GDPR":
-            # +1 månad (kalendermånad), sista dagen i nästa månad
-            import calendar
-            year = now.year
-            month = now.month + 1
-            if month > 12:
-                month = 1
-                year += 1
-            # Sista dagen i månad
-            last_day = calendar.monthrange(year, month)[1]
-            # Använd minsta av nuvarande dag och sista dagen
-            day = min(now.day, last_day)
-            tidsmal = now.replace(year=year, month=month, day=day)
+            tidsmal = gdpr_tidsmal(now)
         else:
             # Skolans mål i arbetsdagar (Inställningar). Längre mål räknas om när begäran behöver sekretessprövning.
             tidsmal = tidsmal_for(conn, now, False)

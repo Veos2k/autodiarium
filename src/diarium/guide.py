@@ -397,6 +397,8 @@ KLART_API = [
     ("POST", r"/api/arenden/\d+/oppna", "Klart. Ärendet är öppnat igen."),
     ("POST", r"/api/begaran/\d+/inga-handlingar", "Klart. Begäran är avslutad: det fanns inga handlingar."),
     ("POST", r"/api/begaran/\d+/till-provning", "Klart. Begäran väntar nu på beslut."),
+    ("POST", r"/api/begaran/\d+/registrering", "Klart. Registreringen är ändrad."),
+    ("POST", r"/api/begaran/\d+/tillbaka", "Klart. Begäran är tillbaka i Samla handlingar."),
     ("POST", r"/api/begaran/\d+/kommentar", "Klart. Kommentaren är sparad."),
     ("POST", r"/api/begaran/\d+/diarieutdrag", "Klart. Diarieutdraget ligger i begäran."),
     ("POST", r"/api/notiser/lasta", "Klart. Notiserna är markerade som lästa."),

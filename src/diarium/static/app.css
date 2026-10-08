@@ -1167,3 +1167,9 @@ details.begaran > summary .begaran-meta .bricka { margin: 0 .3rem; text-indent: 
 @media (prefers-reduced-motion: reduce) {
     .notis.ai-arbetar .snurra { animation-duration: 3s; }
 }
+
+/* Gå tillbaka ett steg i begäran (användaren 2026-10-08) */
+.tillbaka-rad { margin: -.25rem 0 1rem; }
+.tillbaka-rad details.registrering > summary { cursor: pointer; color: var(--primary); font-weight: 600; text-decoration: underline; }
+.tillbaka-rad details.registrering[open] { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radie, 12px); padding: .9rem 1.1rem; }
+.tillbaka-rad details.registrering form { margin-top: .75rem; }

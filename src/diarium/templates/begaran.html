@@ -92,6 +92,47 @@
 
 {% set steg_nu = {"samla": 2, "prova": 3, "skicka": 4, "klar": 5}.get(b.nu, b.steg) %}
 {{ stegrad(["Ta emot", "Samla handlingar", "Pröva och besluta", "Skicka"], steg_nu, "Var begäran är i processen") }}
+{# Gå tillbaka ett steg (användaren 2026-10-08): Pröva -> Samla handlingar -> Ta emot. Efter beslutet: omprövning. #}
+{% if user.roll in ("ADMIN", "BESLUTSFATTARE") and b.kod == "NY" %}
+<div class="tillbaka-rad">
+{% if b.sokning_intygad_at or b.tilldelad_id %}
+<button type="button" class="lankknapp" hx-post="/api/begaran/{{ b.id }}/tillbaka" hx-disabled-elt="this"
+        hx-confirm="Gå tillbaka till Samla handlingar? Sökintyget och vem som ska pröva tas bort. Du kan ändra listan och intyga sökningen igen.">← Tillbaka till Samla handlingar</button>
+{% else %}
+<details class="registrering" id="registrering">
+<summary>← Tillbaka till Ta emot: ändra registreringen</summary>
+<form hx-post="/api/begaran/{{ b.id }}/registrering" hx-disabled-elt="button" data-kraver-inmatning>
+    <div class="form-row">
+        <label for="reg-text">Vad begärs?</label>
+        <textarea id="reg-text" name="text" rows="3"{% if not b.kalla_handling_id %} required{% endif %}>{{ b.begaran_text or "" }}</textarea>
+    </div>
+    <div class="form-row">
+        <label for="reg-kanal">Hur kom begäran in?</label>
+        <select id="reg-kanal" name="kanal" required>
+            {% for k, t in (("TELEFON", "Telefon"), ("BESOK", "Besök"), ("BREV", "Brev"), ("MEJL", "E-post")) %}
+            <option value="{{ k }}"{% if b.kanal == k %} selected{% endif %}>{{ t }}</option>{% endfor %}
+        </select>
+    </div>
+    <div class="form-row">
+        <label for="reg-mottagen">När kom begäran in?</label>
+        <input type="datetime-local" id="reg-mottagen" name="mottagen_at" required value="{{ b.mottagen_lokal }}">
+    </div>
+    <div class="form-row">
+        <label for="reg-typ">Typ</label>
+        <select id="reg-typ" name="typ" aria-describedby="reg-typ-tips">
+            <option value="TF"{% if b.arende_typ != "BEGARAN_GDPR" %} selected{% endif %}>Allmän handling (tryckfrihetsförordningen)</option>
+            <option value="GDPR"{% if b.arende_typ == "BEGARAN_GDPR" %} selected{% endif %}>Registerutdrag (dataskyddsförordningen)</option>
+        </select>
+        {% call hjalp("reg-typ-tips") %}Tiden för svaret räknas om från när begäran kom in. Ändrar du vad som begärs söker AI-stödet efter handlingar igen. Handlingarna som redan finns i begäran står kvar. Ändringen loggas.{% endcall %}
+    </div>
+    <button type="submit">Spara registreringen</button>
+</form>
+</details>
+{% endif %}
+</div>
+{% elif b.kod == "BESLUTAD" %}
+<p class="tillbaka-rad"><small>Beslutet är fattat och kan inte ändras här. Ska det ändras görs en omprövning.</small></p>
+{% endif %}
 
 <section class="kort nu fas-{{ b.nu }}" id="nu" data-steg="{{ b.nu }}">
 <h2>Nästa steg</h2>
@@ -482,11 +523,15 @@ Sökningarna kommer med i svaret till personen.</small></p>
             <input type="search" id="b-q" name="q" value="{{ sok.q }}" aria-describedby="b-q-tips" placeholder="Till exempel: utredning 4B">
             <button type="submit">Sök</button>
         </div>
-        <small id="b-q-tips">Ord i beskrivningen eller i själva dokumentet, avsändare, handlingsnummer, ärendenummer, datum, tagg, lagrum eller process. <kbd>"exakt fras"</kbd> söker på frasen. <kbd>-ord</kbd> utesluter.</small>
+        {% call hjalp("b-q-tips", "Hur söker jag?") %}
+            Söker i beskrivning, dokumenttext (även skannade papper), avsändare, diarienummer (2026-0004-00017 eller 00017), ärendenummer (2026-0004), datum (2027-02-11), tagg, lagrum (23:2) och process.
+            <br><kbd>ord1 ord2</kbd> = något av orden, flest träffar först. <kbd>+ord</kbd> = måste finnas. <kbd>-ord</kbd> = får inte finnas. <kbd>"exakt fras"</kbd> = hela frasen.
+            <br><kbd>OCH</kbd>, <kbd>ELLER</kbd> och <kbd>( ... )</kbd> kan kombineras: <kbd>kränkning OCH (4B ELLER 5A) -utkast</kbd>.
+        {% endcall %}
     </div>
     {{ sokfilter(sok, processer, lagrum, kanaler, koder, sok_tagg_grupper, sok_valda_taggar, "/begaran/" ~ b.id ~ "#sok", sok_filter_aktiva, oppen=sok_filter_aktiva > 0, pf="bf") }}
 </form>
-{% if b.sokord %}<p><small>Sökord som har använts: {% for s in b.sokord %}<a href="/begaran/{{ b.id }}?q={{ s | urlencode }}#sok">{{ s }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</small></p>{% endif %}
+{% if b.sokord %}<p><small>Sökord som har använts (de kommer med i svaret till personen): {% for s in b.sokord %}<a href="/begaran/{{ b.id }}?q={{ s | urlencode }}#sok">{{ s }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</small></p>{% endif %}
 {% if sok.q or sok_filter_aktiva %}
 {% if traffar %}
 <p><strong>{{ antal }} {{ "träff" if antal == 1 else "träffar" }}</strong>{% if valda %} <small>(det som redan är med visas inte)</small>{% endif %}</p>

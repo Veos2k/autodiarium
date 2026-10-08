@@ -152,6 +152,8 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/begaran/{id}/skicka` | ADMIN, BESLUTSFATTARE | Send the reply: link, reply saved in the diarium, e-mail, dispatch and close the case |
 | `POST` | `/api/begaran/{id}/ta-bort` | ADMIN, BESLUTSFATTARE | Remove a document from the request (while it is new) |
 | `POST` | `/api/begaran/{id}/till-provning` | ADMIN, BESLUTSFATTARE | The list is complete: send the request for assessment |
+| `POST` | `/api/begaran/{id}/registrering` | ADMIN, BESLUTSFATTARE | Go back to step 1: change text, channel, type and received time (status NY only; a new text makes the AI search again) |
+| `POST` | `/api/begaran/{id}/tillbaka` | ADMIN, BESLUTSFATTARE | Go back from assessment to collecting: clears the search attestation and the assignee (status NY only) |
 | `POST` | `/api/begaran/{id}/uppgifter` | ADMIN, BESLUTSFATTARE | Change the requester's name, contact and preferred form |
 | `GET` | `/api/beslut/{id}/paket` | ADMIN, BESLUTSFATTARE | Download the decision and the released documents (zip) |
 
