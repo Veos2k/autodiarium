@@ -15,7 +15,7 @@ När en begäran om allmän handling kommer in (mejl, brev, telefon, besök).
 
 ## Regler
 - Skriver den som begär att hen är vårdnadshavare och begär uppgifter om sitt eget barn: maska inte uppgifterna om barnet, bara om andra personer. Sekretessen för barnet gäller i regel inte mot vårdnadshavaren, om inte barnet kan lida betydande men (12 kap. 3 § OSL) [kontrollera]. Skriv det i motiveringen. Fråga aldrig vem personen är.
-- Tidsmål: skolans eget mål i arbetsdagar (Inställningar). Standard: samma arbetsdag utan sekretessprövning, 2 arbetsdagar med. Lagen säger rimlig tid 2027–2028 (SL 29:16 a) och skyndsamt från 2029. Systemet sätter och byter målet själv.
+- Tidsmål: skolans eget mål i arbetsdagar (Inställningar). Standard: 2 arbetsdagar, både med och utan sekretessprövning. Målet är ändå att lämna ut samma arbetsdag. Lagen säger rimlig tid 2027–2028 (SL 29:16 a) och skyndsamt från 2029. Systemet sätter och byter målet själv.
 - Anonymitet: begäran kan vara anonym. AI:n får ALDRIG efterforska sökande (SL 29:16 c).
 - Prövning per uppgift, ej per handling.
 - AI:n föreslår, människan beslutar och signerar.

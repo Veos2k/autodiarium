@@ -27,7 +27,9 @@ Lagen säger att vi ska svara inom rimlig tid 2027–2028 (29 kap. 16 a § skoll
 - Utan sekretessprövning: {{mal_utan}}.
 - Med sekretessprövning: {{mal_med}}. Systemet byter till det här målet så fort en handling i begäran har en sekretessmarkering eller maskning har påbörjats.
 
-Tidsmålet räknas från den dag begäran kom in. Lördagar, söndagar och helgdagar räknas inte.
+Vårt mål är ändå att lämna ut samma arbetsdag. Gränsen är till för en stor mängd handlingar eller en svår sekretessprövning. Tar det längre tid, säg till personen.
+
+Tiden räknas från den dag begäran kom in. Lördagar, söndagar och helgdagar räknas inte.
 
 ## Steg
 1. **Ta emot och bekräfta.** Alla anställda kan ta emot en begäran. Fråga inte vem personen är eller varför. Skicka begäran till diariet samma dag: {{kontakt_epost}}. Registratorn registrerar den direkt och bekräftar att den har kommit in, med ärendenummer och tidsmål (mallarna Vi har tagit emot din begäran, Bekräftelse på din begäran och Kvitto på muntlig begäran). Är begäran otydlig ställer registratorn följdfrågor, så att vi vet exakt vilka handlingar som efterfrågas (mallen Kan du beskriva vad du söker?).

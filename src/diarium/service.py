@@ -153,7 +153,7 @@ def kammarratt(conn):
 # Lagen säger "inom rimlig tid" (29 kap. 16 a § skollagen, 2027-2028) och från 2029 "genast"/"skyndsamt"
 # (2 kap. 15-16 §§ TF). Skolans egna mål är en ambition och räknas i arbetsdagar. De ställs in under Inställningar.
 MAL_NYCKEL = {"utan": "mal_utan_sekretess_dagar", "med": "mal_med_sekretess_dagar"}
-MAL_STANDARD = {"utan": 0, "med": 2}  # 0 = samma arbetsdag
+MAL_STANDARD = {"utan": 2, "med": 2}  # 0 = samma arbetsdag. Gränsen är 2 arbetsdagar, målet samma dag (användaren 2026-10-08)
 
 
 def mal_dagar(conn):

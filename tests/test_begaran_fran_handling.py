@@ -28,14 +28,14 @@ def test_ai_begaran_far_mejlets_uppgifter(tmp_path):
     assert "lisa.holm@example.se" in h["avsandare"] and "arkiv@skolan.example" in h["mottagare"]
     # AI-stödet skriver om avsändaren till bara förnamnet. Adressen ska ändå hittas.
     c.execute("UPDATE handling SET avsandare = 'Lisa Holm <lisa.holm@example.se>' WHERE id = ?", (hid,))
-    nu = datetime.fromisoformat("2026-09-26T20:00:00+02:00")
+    nu = datetime.fromisoformat("2026-09-29T20:00:00+02:00")  # tisdag: gränsen 2 arbetsdagar har gått ut
     bid, _ = begaran_skapa(c, kalla_handling_id=hid, text="Begäran", kanal="AUTO", typ="TF", aktor=("AI", "AI"), now=nu)
     b = c.execute("SELECT * FROM begaran WHERE id = ?", (bid,)).fetchone()
     assert b["mottagen_at"].startswith("2026-09-24T09:12"), b["mottagen_at"]
     assert b["kanal"] == "MEJL"
     assert b["sokande_kontakt"] == "lisa.holm@example.se" and b["sokande"] == "Lisa Holm"
     assert b["onskad_form"] == "EPOST"
-    assert datetime.fromisoformat(b["tidsmal_at"]) < nu, "mejlet kom för två dagar sedan, så svaret är redan sent"
+    assert datetime.fromisoformat(b["tidsmal_at"]) < nu, "mejlet kom för tre arbetsdagar sedan, så svaret är redan sent"
     assert b["tilldelad_id"] is None, "ingen registrator finns, så ingen blir ansvarig"
 
 
@@ -48,7 +48,7 @@ def test_brev_med_datum_fran_skapa(tmp_path):
     c.row_factory = sqlite3.Row
     hid = c.execute("INSERT INTO handling (riktning, allman_status, kanal, inkom_at, beskrivning) "
                     "VALUES ('INKOMMEN', 'ALLMAN', 'BREV', '2026-09-24T12:00:00', '')").lastrowid
-    nu = datetime.fromisoformat("2026-09-26T20:00:00+02:00")
+    nu = datetime.fromisoformat("2026-09-29T20:00:00+02:00")  # tisdag: gränsen 2 arbetsdagar har gått ut
     bid, _ = begaran_skapa(c, kalla_handling_id=hid, text="Begäran", kanal="BREV", typ="TF", now=nu)
     b = c.execute("SELECT mottagen_at, tidsmal_at FROM begaran WHERE id = ?", (bid,)).fetchone()
     assert b["mottagen_at"].startswith("2026-09-24T12:00"), b["mottagen_at"]

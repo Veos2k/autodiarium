@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_hjalp.html" import hjalp %}
 {% block title %}Begäran - Autodiarium{% endblock %}
 {% block heading %}Begäran om handlingar{% endblock %}
 {% macro tabell(rader, id_, rubrik) -%}
@@ -24,8 +25,6 @@
 {% if user.roll in ("ADMIN", "BESLUTSFATTARE") %}
 <details class="kort ny-begaran" id="ny"{% if not oppna %} open{% endif %}>
 <summary>Registrera en ny begäran</summary>
-<p>För en begäran som kommer per telefon, vid besök eller med brev. Kom begäran med e-post eller brev som redan finns i diariet? Öppna den handlingen och välj <strong>Starta begäran</strong> där, så följer brevet med.</p>
-<p>Fråga inte vem personen är eller varför hen vill ha handlingarna (29 kap. 16 c § skollagen).</p>
 <form hx-post="/api/begaran" hx-disabled-elt="button" data-kraver-inmatning>
     <div class="form-row">
         <label for="ny-begaran-text">Vad begärs?</label>
@@ -47,9 +46,9 @@
             <option value="TF">Allmän handling (tryckfrihetsförordningen)</option>
             <option value="GDPR">Registerutdrag (dataskyddsförordningen)</option>
         </select>
-        <p id="ny-begaran-typ-tips"><small><strong>Allmän handling:</strong> vem som helst vill läsa eller få kopior av handlingar hos skolan. Personen behöver inte säga vem hen är eller varför. Svaret ska komma snabbt. Sekretessen prövas för varje handling.<br>
+        {% call hjalp("ny-begaran-typ-tips", "Vad är skillnaden?") %}<strong>Allmän handling:</strong> vem som helst vill läsa eller få kopior av handlingar hos skolan. Personen behöver inte säga vem hen är eller varför. Svaret ska komma snabbt. Sekretessen prövas för varje handling.<br>
 <strong>Registerutdrag:</strong> en person vill veta vilka personuppgifter skolan har om just hen (artikel 15 i dataskyddsförordningen). Kontrollera vem personen är innan du lämnar ut något. Svaret ska komma inom en månad.<br>
-Vill personen ha handlingar och inte en lista över sina uppgifter, välj Allmän handling.</small></p>
+Vill personen ha handlingar och inte en lista över sina uppgifter, välj Allmän handling.{% endcall %}
     </div>
     <div class="form-row">
         <label for="ny-begaran-kontakt">Kontakt för svaret (frivilligt)</label>

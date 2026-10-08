@@ -35,7 +35,7 @@
 <dl class="uppgifter">
     <dt>Kom in via</dt><dd>{{ begaran.kanal }}</dd>
     <dt>Mottagen</dt><dd>{{ begaran.mottagen_at | datum }}</dd>
-    <dt>Klart senast</dt><dd>{% if begaran.expedierad_at %}{{ begaran.tidsmal_at | dag }}{% else %}{{ begaran.tidsmal_at | dag }}{% set k = begaran.tidsmal_at | tid_kvar %}{% if k %} <span class="bricka {{ k.niva }}">{{ k.text }}</span>{% endif %} {% call hjalp() %}Skolans eget mål för när begäran ska vara klar: utan sekretessprövning {{ "samma arbetsdag" if mal.utan == 0 else mal.utan ~ " arbetsdagar" }}, med sekretessprövning {{ "samma arbetsdag" if mal.med == 0 else mal.med ~ " arbetsdagar" }}. Lagen säger att det ska gå skyndsamt. Helger räknas inte. Målen ställs in under Inställningar.{% endcall %}{% endif %}</dd>
+    <dt>Klart senast</dt><dd>{% if begaran.expedierad_at %}{{ begaran.tidsmal_at | dag }}{% else %}{{ begaran.tidsmal_at | dag }}{% set k = begaran.tidsmal_at | tid_kvar %}{% if k %} <span class="bricka {{ k.niva }}">{{ k.text }}</span>{% endif %} {% call hjalp() %}Skolans gräns för när begäran ska vara klar: utan sekretessprövning {{ "samma arbetsdag" if mal.utan == 0 else mal.utan ~ " arbetsdagar" }}, med sekretessprövning {{ "samma arbetsdag" if mal.med == 0 else mal.med ~ " arbetsdagar" }}. Vårt mål är ändå att lämna ut samma arbetsdag. Lagen säger att det ska gå skyndsamt. Är det många handlingar eller en svår sekretessprövning kan det ta någon dag till: säg då till personen. Helger räknas inte. Gränserna ställs in under Inställningar.{% endcall %}{% endif %}</dd>
     <dt>Status</dt><dd>{{ begaran.status }}{% if begaran.expedierad_at %} {{ begaran.expedierad_at | datum }}{% endif %}</dd>
 </dl>
 {% if begaran.handlingar %}

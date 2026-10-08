@@ -80,6 +80,9 @@ def test_arbetsdagar_fram():
 def c(tmp_path):
     conn = connect(str(tmp_path / "d.db"))
     conn.row_factory = sqlite3.Row
+    # Testerna nedan prövar bytet mellan ett kort och ett långt mål: samma arbetsdag och 2 arbetsdagar.
+    # Standard är 2 arbetsdagar för båda (användaren 2026-10-08), se test_standard_ar_tva_arbetsdagar.
+    conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('mal_utan_sekretess_dagar', '0')")
     return conn
 
 
@@ -91,6 +94,11 @@ def handling(c, sekretess=None):
 
 def tidsmal(c, bid):
     return c.execute("SELECT tidsmal_at FROM begaran WHERE id = ?", (bid,)).fetchone()[0]
+
+
+def test_standard_ar_tva_arbetsdagar(c):
+    c.execute("DELETE FROM installning WHERE nyckel = 'mal_utan_sekretess_dagar'")
+    assert svc.mal_dagar(c) == {"utan": 2, "med": 2}
 
 
 def test_standardmal_utan_och_med_sekretessprovning(c):
@@ -152,7 +160,7 @@ def test_klar_och_gdpr_begaran_andras_inte(c):
     gdpr, _ = svc.begaran_skapa(c, text="Utdrag", kanal="MEJL", typ="GDPR", now=nu)
     fore = {b: tidsmal(c, b) for b in (klar, gdpr)}
     c.execute("UPDATE begaran SET status = 'EXPEDIERAD' WHERE id = ?", (klar,))
-    c.execute("INSERT INTO installning (nyckel, varde) VALUES ('mal_utan_sekretess_dagar', '3')")
+    c.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('mal_utan_sekretess_dagar', '3')")
     svc.tidsmal_uppdatera_alla_oppna(c)
     assert tidsmal(c, klar) == fore[klar], "en klar begäran behåller sitt tidsmål"
     assert tidsmal(c, gdpr) == fore[gdpr], "GDPR har en månad"
@@ -161,9 +169,9 @@ def test_klar_och_gdpr_begaran_andras_inte(c):
 
 
 def test_ogiltigt_mal_i_installningarna_ger_standard(c):
-    c.execute("INSERT INTO installning (nyckel, varde) VALUES ('mal_utan_sekretess_dagar', 'abc')")
+    c.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('mal_utan_sekretess_dagar', 'abc')")
     c.execute("INSERT INTO installning (nyckel, varde) VALUES ('mal_med_sekretess_dagar', '99')")
-    assert svc.mal_dagar(c) == {"utan": 0, "med": 2}
+    assert svc.mal_dagar(c) == {"utan": 2, "med": 2}
 
 
 def test_tidsandel_raknar_bara_arbetsdagar():
@@ -214,7 +222,7 @@ def test_tidsmal_i_installningar_sparas_och_loggas(env):
                  "29 kap. 16 a § skollagen", "2 kap. 15–16 §§ tryckfrihetsförordningen", "skolans egna mål"):
         assert text in html, text
     soup = BeautifulSoup(html, "html.parser")
-    assert soup.find("input", id="mal_utan_sekretess_dagar")["value"] == "0"
+    assert soup.find("input", id="mal_utan_sekretess_dagar")["value"] == "2"
     assert soup.find("input", id="mal_med_sekretess_dagar")["value"] == "2"
     r = _post(client, "/api/installningar/uppgifter", {"mal_utan_sekretess_dagar": "1", "mal_med_sekretess_dagar": "4"})
     assert r.status_code == 200 and "Sparat" in r.text, r.text
