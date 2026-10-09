@@ -77,7 +77,7 @@
     <details class="handling" id="h{{ b.id }}-{{ h.id }}"{% if loop.first and loop.last %} open{% endif %}>
         <summary>
             <h3>Handling {{ h | diarienr }} – <a href="/handlingar/{{ h.id }}">{{ h.beskrivning }}</a></h3>
-            <span class="handling-meta">{{ h.provning }}{% if h.rutor %} · {{ h.rutor | length }} masknings{{ "ruta" if h.rutor | length == 1 else "rutor" }}{% endif %}</span>
+            <span class="handling-meta">{{ h.provning }}{% if h.rutor %} · {{ h.rutor | length }} masknings{{ "ruta" if h.rutor | length == 1 else "rutor" }}{% elif h.status == "DELVIS" %} · <span class="badge badge-varning">Inget maskat än</span>{% endif %}</span>
         </summary>
         <div class="ai-utkast">
             <span class="ai-utkast-label">AI-utkast – du beslutar</span>
@@ -99,7 +99,9 @@
         {% endif %}
         {% if h.sidor %}
         {% if h.pdf_kopia %}<p><small>Originalet är inte en PDF. Du ser och maskar en PDF-kopia av det. Originalet sparas oförändrat i diariet, och personen får den maskade kopian.</small></p>{% endif %}
-        <details class="sidvisning"{% if h.rutor %} open{% endif %}>
+        {# Delvis sekretess utan rutor lämnar ut allt (fel hittat av användaren 2026-10-09). #}
+        {% if h.status == "DELVIS" and not h.rutor %}<p class="notis varning inget-maskat" role="status"><strong>Inget är maskat.</strong> Bedömningen är delvis sekretess, men handlingen har inga maskningsrutor. Lämnas den ut så här syns allt. Lägg till rutor över det som ska döljas, eller ändra bedömningen.</p>{% endif %}
+        <details class="sidvisning"{% if h.rutor or h.status == "DELVIS" %} open{% endif %}>
             <summary>{% if h.rutor %}Föreslagen maskning ({{ h.rutor | length }} {{ "ruta" if h.rutor | length == 1 else "rutor" }}){% else %}Visa handlingen ({{ h.sidor | length }} {{ "sida" if h.sidor | length == 1 else "sidor" }}){% endif %}</summary>
         <div class="sidor">
             {% for s in h.sidor %}

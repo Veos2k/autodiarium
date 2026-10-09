@@ -401,9 +401,18 @@ async def granska_kanslighet(handling_text, llm=None):
     return lagrum_for_kategorier(svar.get("kategorier")), (svar.get("skal") or "").strip()
 
 
-async def foresla_maskning(call_tool, llm, text, hid, lagrum):
+def _norm(s):
+    return " ".join((s or "").split())
+
+
+async def foresla_maskning(call_tool, llm, text, hid, lagrum, sokande="", skal_ut=None):
     """Be språkmodellen hitta exakta texter att maska i handlingens PDF:er och föreslå dem en ruta i taget.
-    text: det som begärs. Fel (text som inte finns, modellen svarar inte) hoppas över. Svarar med antalet rutor."""
+    text: det som begärs. sokande: den som begär (tomt = okänd). Citat som inte finns i dokumentet hoppas över.
+    skal_ut: en lista som får modellens skäl när den inte hittar något att maska. Svarar med antalet rutor.
+
+    Fel hittat av användaren 2026-10-09: dokumentet var en förälders eget mejl om sin dotter. Modellen trodde att det
+    var föräldern som begärde handlingen nu, maskade inget och skrev sitt skäl som en ruta. Därför skiljer prompten
+    på den som skrev dokumentet och den som begär, och skälet har ett eget fält."""
     antal = 0
     try:
         h = await call_tool("handling_hamta", {"id": hid})
@@ -414,35 +423,49 @@ async def foresla_maskning(call_tool, llm, text, hid, lagrum):
             doc_text = f["extraherad_text"][:8000]
             rutor_schema = {
                 "type": "object",
-                "properties": {"rutor": {"type": "array", "items": {
-                    "type": "object",
-                    "properties": {"text": {"type": "string"}, "lagrum": {"type": "string", "enum": [lagrum]}},
-                    "required": ["text", "lagrum"]}}},
-                "required": ["rutor"]
+                "properties": {
+                    "rutor": {"type": "array", "items": {
+                        "type": "object",
+                        "properties": {"text": {"type": "string", "maxLength": 150},
+                                       "lagrum": {"type": "string", "enum": [lagrum]}},
+                        "required": ["text", "lagrum"]}},
+                    "skal": {"type": "string", "maxLength": 400}},
+                "required": ["rutor", "skal"]
             }
-            rutor_prompt = f"""Begäran: {text}
+            rutor_prompt = f"""Den som begär handlingen nu: {sokande or "okänd (personen får vara anonym)"}
+Begäran: {text}
+
+Dokumentet nedan är en handling i skolans diarium. Den som skrev dokumentet är INTE den som begär nu, om inte
+uppgifterna ovan säger det. Ett mejl där en förälder skriver om sitt barn betyder inte att föräldern begär nu.
 
 Dokumentet:
 {doc_text}
 
 Lagrum: {lagrum}
 
-Hitta exakta texter som ska maskeras (namn, personuppgifter). Ge bara exakta citat från dokumentet.
+Hitta texterna som ska maskeras när dokumentet lämnas ut till den som begär: namn på elever, vårdnadshavare och andra
+privatpersoner, deras e-postadresser och telefonnummer, klass eller årskurs tillsammans med en händelse, och andra
+uppgifter som pekar ut en enskild person. Varje ruta är ett exakt citat ur dokumentet, ett namn eller en kort fras,
+aldrig en förklaring. Samma namn behöver bara stå en gång. Ska inget maskeras: rutor = []. skal: en kort mening om
+varför (eller varför inte).
 
-{VARDNADSHAVARE}"""
+{VARDNADSHAVARE} Det gäller bara när begäran ovan säger att den som begär är vårdnadshavare till barnet."""
             rutor_sv = await llm(rutor_prompt, BEGARAN_SYSTEM, rutor_schema)
-            # En ruta i taget
+            if skal_ut is not None and (rutor_sv.get("skal") or "").strip():
+                skal_ut.append(rutor_sv["skal"].strip())
+            sedda = set()
             for ruta in rutor_sv.get("rutor", []):
-                t = ruta.get("text", "").strip()
-                if not t:
-                    continue
+                t = (ruta.get("text") or "").strip()
+                if not t or _norm(t).lower() in sedda or _norm(t) not in _norm(doc_text):
+                    continue  # tomt, redan föreslaget, eller inget exakt citat
+                sedda.add(_norm(t).lower())
                 try:
                     await call_tool("maskning_foresla", {"fil_id": f["id"], "rutor": [{"text": t, "lagrum": lagrum}]})
                     antal += 1
-                except Exception:
-                    pass  # Text hittades inte – ignorera
-    except Exception:
-        pass
+                except Exception as e:
+                    logging.getLogger(__name__).info("maskning_foresla: %s hittades inte i fil %s: %s", t, f["id"], e)
+    except Exception as e:
+        logging.getLogger(__name__).warning("foresla_maskning för handling %s misslyckades: %s", hid, e)
     return antal
 
 
@@ -489,9 +512,14 @@ inte går att avgöra. skal: en kort mening till personen om varför.""", BEGARA
                     lagrum = nytt_lagrum = funna[0]
                     motivering = f"AI-granskningen hittade känsliga uppgifter ({nytt_lagrum}): {skal3}".strip()
             if lagrum and not g.get("har_maskning"):
-                antal = await foresla_maskning(call_tool, llm, g.get("text") or "", hid, lagrum)
+                skal_m = []
+                antal = await foresla_maskning(call_tool, llm, g.get("text") or "", hid, lagrum,
+                                               sokande=g.get("sokande") or "", skal_ut=skal_m)
                 if antal:
                     kommentar += f" AI-stödet föreslår {antal} {'ruta' if antal == 1 else 'rutor'} att maska ({lagrum})."
+                else:
+                    kommentar += (" AI-stödet föreslår ingen maskning" + (f": {skal_m[0]}" if skal_m else ".")
+                                  + " Kontrollera handlingen själv.")
             await call_tool("begaran_handling_granskad", {
                 "begaran_id": bid, "handling_id": hid, "passar": passar, "kommentar": kommentar.strip(),
                 **({"lagrum": nytt_lagrum, "motivering": motivering} if nytt_lagrum else {})})

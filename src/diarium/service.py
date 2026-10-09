@@ -2088,7 +2088,7 @@ def begaran_att_granska(conn, max_antal=10):
     ut = []
     for r in conn.execute("""
             SELECT bh.begaran_id, bh.handling_id, bh.status, bh.lagrum, h.beskrivning, h.sekretess_lagrum,
-                   h.sekretess_ai_at, b.begaran_text, b.kalla_handling_id, a.typ
+                   h.sekretess_ai_at, b.begaran_text, b.kalla_handling_id, a.typ, b.sokande
             FROM begaran_handling bh JOIN begaran b ON b.id = bh.begaran_id
             JOIN handling h ON h.id = bh.handling_id LEFT JOIN arende a ON a.id = b.arende_id
             WHERE b.status = 'NY' AND bh.kalla != 'AI' AND bh.ai_granskad_at IS NULL

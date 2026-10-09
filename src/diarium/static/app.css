@@ -1249,3 +1249,6 @@ details.rattelse[open] { background: var(--surface); border: 1px solid var(--bor
 .formulera-falt.arbetar .formulera-vaxla { visibility: hidden; }
 .formulera-notis { display: block; color: var(--muted); margin-top: .2rem; }
 .formulera-notis:empty { display: none; }
+
+/* "Det här är ingen begäran" tar bort något: samma röda färg som knappen (användaren 2026-10-09). */
+details.ingen-begaran > summary { color: var(--danger); }

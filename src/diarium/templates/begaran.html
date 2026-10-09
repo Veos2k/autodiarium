@@ -149,7 +149,7 @@
 </details>
 {% endif %}
 {# AI-stödet (eller någon) tog en handling för en begäran. Då makuleras begäran här (användaren 2026-10-09). #}
-<details class="registrering" id="ingen-begaran">
+<details class="registrering ingen-begaran" id="ingen-begaran">
 <summary>Det här är ingen begäran</summary>
 <form hx-post="/api/begaran/{{ b.id }}/ingen-begaran" hx-disabled-elt="button" data-kraver-inmatning
       hx-confirm="Makulera begäran som felregistrering och avsluta ärendet?">
