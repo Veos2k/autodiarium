@@ -1196,7 +1196,7 @@ document.querySelectorAll('[data-flikar]').forEach(rad => {
             const knapp = document.createElement('button');
             knapp.type = 'button'; knapp.className = 'formulera-vaxla'; knapp.hidden = true;
             knapp.setAttribute('aria-controls', f.id);
-            knapp.addEventListener('click', () => visa(f, f.dataset.lage === 'ai' ? 'egen' : 'ai'));
+            knapp.addEventListener('click', () => vaxla(f));
             ram.appendChild(knapp);
             const notis = document.createElement('small');
             notis.className = 'formulera-notis'; notis.setAttribute('role', 'status'); notis.setAttribute('aria-live', 'polite');
@@ -1224,13 +1224,32 @@ document.querySelectorAll('[data-flikar]').forEach(rad => {
         const {knapp, notis} = delar(f);
         f.dataset.lage = lage;
         satt(f, lage === 'ai' ? f.dataset.aiText : f.dataset.egenText);
-        knapp.hidden = false;
+        knapp.hidden = false; knapp.classList.remove('nytt');
         knapp.innerHTML = PIL;  // bara pilen; vänd när din egen text visas (användaren 2026-10-09)
         const etikett = lage === 'ai' ? 'Byt tillbaka till din egen text' : 'Använd AI-stödets formulering';
         knapp.setAttribute('aria-label', etikett); knapp.title = etikett;
         knapp.setAttribute('aria-pressed', lage === 'egen' ? 'true' : 'false');
         notis.textContent = lage === 'ai' ? 'AI-stödet har formulerat om din text. Pilen i fältet tar tillbaka din egen.'
                                           : 'Din egen text. Pilen i fältet visar AI-stödets formulering igen.';
+    }
+
+    // Pilen (användaren 2026-10-09): orörd AI-text -> din egen text, orörd egen text -> AI-texten igen.
+    // Har du ändrat texten formulerar AI-stödet om det du har skrivit.
+    function andrad(f) { return f.value !== (f.dataset.lage === 'ai' ? f.dataset.aiText : f.dataset.egenText); }
+    function vaxla(f) {
+        if (f.dataset.arbetar) return;
+        if (andrad(f)) return formulera(f, f.value, true);
+        visa(f, f.dataset.lage === 'ai' ? 'egen' : 'ai');
+    }
+    function markera(f) {
+        const {knapp, notis} = delar(f);
+        const nytt = andrad(f);
+        const etikett = nytt ? 'Låt AI-stödet formulera om det du har skrivit'
+            : f.dataset.lage === 'ai' ? 'Byt tillbaka till din egen text' : 'Använd AI-stödets formulering';
+        knapp.setAttribute('aria-label', etikett); knapp.title = etikett;
+        knapp.classList.toggle('nytt', nytt);
+        if (nytt) notis.textContent = 'Du har ändrat texten. Pilen i fältet låter AI-stödet formulera om den.';
+        else visa(f, f.dataset.lage);
     }
 
     function glom(f) {
@@ -1240,9 +1259,10 @@ document.querySelectorAll('[data-flikar]').forEach(rad => {
         knapp.hidden = true; notis.textContent = ''; las(f, ram, false);
     }
 
-    async function formulera(f, egen) {
+    async function formulera(f, egen, tvinga) {
         egen = (egen || '').trim();
-        if (egen.length < 3) return;
+        if (egen.length < 3) { if (tvinga && f.dataset.lage) { f.dataset.egenText = f.value; visa(f, 'egen'); } return; }
+        const start = f.value;
         const {ram, notis} = delar(f);
         const nr = (Number(f.dataset.arbetar) || 0) + 1;
         f.dataset.arbetar = nr;
@@ -1260,9 +1280,12 @@ document.querySelectorAll('[data-flikar]').forEach(rad => {
         if (String(f.dataset.arbetar) !== String(nr)) return;  // ett nyare anrop gäller
         delete f.dataset.arbetar;
         las(f, ram, false);
-        const nu = f.dataset.lage === 'ai' ? f.dataset.egenText : f.value.trim();
-        if (nu !== egen || f.dataset.lage === 'egen') { if (!f.dataset.lage) notis.textContent = ''; return; }  // personen har skrivit vidare
-        if (!ny) { if (!f.dataset.lage) notis.textContent = ''; return; }
+        if (f.value !== start) { if (!f.dataset.lage) notis.textContent = ''; return; }  // texten har bytts under tiden
+        if (!ny) {
+            if (f.dataset.lage) { f.dataset.egenText = start; visa(f, 'egen'); notis.textContent = 'AI-stödet kunde inte formulera om texten. Din text står kvar.'; }
+            else notis.textContent = '';
+            return;
+        }
         f.dataset.egenText = egen; f.dataset.aiText = ny;
         visa(f, 'ai');
     }
@@ -1292,18 +1315,19 @@ document.querySelectorAll('[data-flikar]').forEach(rad => {
     document.addEventListener('change', e => {
         const f = e.target.closest && e.target.closest('[data-formulera]');
         if (!f || f.dataset.aiSatter) return;
-        if (f.dataset.lage === 'egen' && f.value === f.dataset.egenText) return;  // personen har valt sin egen text
-        formulera(f, f.value);
-        // En rubrik som bygger på den här texten (anteckningens rubrik) formuleras om med den nya texten.
+        // Första gången formulerar AI-stödet av sig självt. Sedan gör pilen det, när personen vill.
+        if (!f.dataset.lage) formulera(f, f.value);
+        // En rubrik som bygger på den här texten (anteckningens rubrik) formuleras om med den nya texten,
+        // om ingen har rört rubriken.
         if (f.id) document.querySelectorAll(`[data-sammanhang="#${f.id}"]`).forEach(r => {
-            if (r.dataset.lage !== 'egen' && (r.dataset.egenText || r.value).trim()) formulera(r, r.dataset.egenText || r.value);
+            if (r.dataset.lage === 'ai' && !andrad(r) && (r.dataset.egenText || '').trim()) formulera(r, r.dataset.egenText);
         });
     });
-    // Skriver personen själv i fältet gäller den texten: ikonen försvinner.
+    // Skriver personen i fältet står texten kvar, och pilen visar att den nu formulerar om.
     document.addEventListener('input', e => {
         const f = e.target.closest && e.target.closest('[data-formulera]');
         if (!f || f.dataset.aiSatter || !f.dataset.lage) return;
-        if (f.value !== f.dataset.aiText && f.value !== f.dataset.egenText) glom(f);
+        markera(f);
     });
     // Ett formulär som töms efter att det har sparats (till exempel en ny anteckning).
     document.addEventListener('reset', e => e.target.querySelectorAll && e.target.querySelectorAll('[data-formulera]').forEach(f => setTimeout(() => { if (!f.value) glom(f); })));
