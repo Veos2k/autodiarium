@@ -105,9 +105,18 @@
 {# Gå tillbaka ett steg (användaren 2026-10-08): Pröva -> Samla handlingar -> Ta emot. Efter beslutet: omprövning. #}
 {% if user.roll in ("ADMIN", "BESLUTSFATTARE") and b.kod == "NY" %}
 <div class="tillbaka-rad">
-{% if b.sokning_intygad_at or b.tilldelad_id %}
-<button type="button" class="lankknapp" hx-post="/api/begaran/{{ b.id }}/tillbaka" hx-disabled-elt="this"
-        hx-confirm="Gå tillbaka till Samla handlingar? Sökintyget och vem som ska pröva tas bort. Du kan ändra listan och intyga sökningen igen.">← Tillbaka till Samla handlingar</button>
+{% if b.sokning_intygad_at or (b.tilldelad_id and not b.tillbaka_at) %}
+<details class="registrering" id="tillbaka">
+<summary>← Stämmer något inte? Tillbaka till Samla handlingar</summary>
+<form hx-post="/api/begaran/{{ b.id }}/tillbaka" hx-disabled-elt="button">
+    <p><small>Sökintyget och vem som ska pröva tas bort. Listan kan ändras: ta bort, lägg till eller maska om. Sedan intygas sökningen igen.</small></p>
+    <div class="form-row">
+        <label for="tb-skal">Vad stämmer inte? (frivilligt)</label>
+        <textarea id="tb-skal" name="skal" rows="2" placeholder="Till exempel: utredningen hör inte till begäran"></textarea>
+    </div>
+    <button type="submit">Skicka tillbaka till Samla handlingar</button>
+</form>
+</details>
 {% else %}
 <details class="registrering" id="registrering">
 <summary>← Tillbaka till Ta emot: ändra registreringen</summary>
@@ -241,6 +250,13 @@ AI-stödet granskar {{ "handlingen" if b.ogranskade | length == 1 else "handling
 </details>
 {% endif %}
 </section>{% endset %}
+{% if b.kod == "NY" and b.tillbaka_at and not b.sokning_intygad_at %}
+<div class="kort tillbaka-notis" role="status" id="tillbaka-notis">
+<p><strong>Skickad tillbaka från prövningen</strong> av {{ b.tillbaka_namn or "–" }} {{ b.tillbaka_at | datum }}.
+{% if b.tillbaka_skal %}Det här stämmer inte:</p><blockquote>{{ b.tillbaka_skal }}</blockquote><p>{% endif %}
+Ändra listan nedan: ta bort det som inte ska med, lägg till det som saknas. Maskningen ändrar du vid varje handling på sidan Beslut. Intyga sedan sökningen igen.</p>
+</div>
+{% endif %}
 {% if valda_forst %}{{ valda_html }}{% endif %}
 
 <section class="kort nu fas-{{ b.nu }}" id="nu" data-steg="{{ b.nu }}">

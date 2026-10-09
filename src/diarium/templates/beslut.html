@@ -19,6 +19,23 @@
         {% if b.rutor %}· {{ b.rutor | length }} {{ "maskeringsruta" if b.rutor | length == 1 else "maskeringsrutor" }}{% endif %}</span>
     </summary>
     <p class="begaran-lank"><a href="/begaran/{{ b.id }}">Se hela begäran, bakgrunden och sökningarna</a></p>
+    {# Tre steg, tydligt markerade: vad som begärs, handlingarna, beslutet (användaren 2026-10-09). #}
+    <details class="kort begaran-hel" open>
+        <summary><h3>1. Vad personen begär</h3></summary>
+        {% set k = b.kalla %}
+        {% if k and k.epost %}
+        <p><small>Från {{ k.epost.fran or "–" }}, {{ k.epost.datum }}. Ämne: {{ k.epost.amne or "–" }}</small></p>
+        <div class="epost-text">{{ k.epost.text or "(Meddelandet har ingen text.)" }}</div>
+        {% elif k %}
+        <div class="epost-text">{{ k.text or "(Ingen text. Öppna handlingen.)" }}</div>
+        {% else %}
+        <blockquote>{{ b.begaran_text }}</blockquote>
+        {% endif %}
+        {% if b.sokande or b.sokande_kontakt or b.onskad_form %}<p><small>Uppgifter som personen har lämnat: {{ [b.sokande, b.sokande_kontakt, ONSKAD_FORMER.get(b.onskad_form, b.onskad_form)] | select | join(", ") }}</small></p>{% endif %}
+        {% if b.ombud %}{{ ombudsrad(b.ombud) }}{% endif %}
+        <p><small>Sökord som har använts: {% set alla_sokord = (b.sokord or []) + (b.ai_sokord | fran_json) %}{{ alla_sokord | unique | join(", ") if alla_sokord else "–" }}.
+           {% if b.kontroll_notering %}Har också letat här: {{ b.kontroll_notering }}{% endif %}</small></p>
+    </details>
     {% if b.omprovning %}
     <div class="notis varning omprovning" role="note" id="omprovning-{{ b.id }}">
         <p><strong>Ompröva beslutet efter överklagande.</strong> Beslutet ({{ b.omprovning.beslut_typ | lower }} {{ b.omprovning.beslut_datum }}) har överklagats
@@ -53,23 +70,11 @@
         {% endfor %}
     </div>
     {% endif %}
-    <details class="kort begaran-hel" open>
-        <summary>Vad personen begär</summary>
-        {% set k = b.kalla %}
-        {% if k and k.epost %}
-        <p><small>Från {{ k.epost.fran or "–" }}, {{ k.epost.datum }}. Ämne: {{ k.epost.amne or "–" }}</small></p>
-        <div class="epost-text">{{ k.epost.text or "(Meddelandet har ingen text.)" }}</div>
-        {% elif k %}
-        <div class="epost-text">{{ k.text or "(Ingen text. Öppna handlingen.)" }}</div>
-        {% else %}
-        <blockquote>{{ b.begaran_text }}</blockquote>
-        {% endif %}
-        {% if b.sokande or b.sokande_kontakt or b.onskad_form %}<p><small>Uppgifter som personen har lämnat: {{ [b.sokande, b.sokande_kontakt, ONSKAD_FORMER.get(b.onskad_form, b.onskad_form)] | select | join(", ") }}</small></p>{% endif %}
-        {% if b.ombud %}{{ ombudsrad(b.ombud) }}{% endif %}
-        <p><small>Sökord som har använts: {% set alla_sokord = (b.sokord or []) + (b.ai_sokord | fran_json) %}{{ alla_sokord | unique | join(", ") if alla_sokord else "–" }}.
-           {% if b.kontroll_notering %}Har också letat här: {{ b.kontroll_notering }}{% endif %}</small></p>
-    </details>
 
+    <h3 class="beslut-steg">2. Pröva handlingarna</h3>
+    {% if b.status == "NY" %}
+    <p class="andra-info"><small>Stämmer något inte i förslaget? Vid varje handling kan du ändra maskningen eller ta bort handlingen från begäran. Du kan också lägga till fler handlingar, eller skicka tillbaka begäran till Samla handlingar (längst ned).</small></p>
+    {% endif %}
     {% for h in b.handlingar %}
     <details class="handling" id="h{{ b.id }}-{{ h.id }}"{% if loop.first and loop.last %} open{% endif %}>
         <summary>
@@ -87,6 +92,13 @@
             {% else %}<p class="ai-invandning" role="note">En person lade till handlingen. AI-stödet har inte granskat den ännu: varken om den hör till begäran eller om något ska maskas.</p>{% endif %}
             {% endif %}
         </div>
+        {% if b.status == "NY" %}
+        <form hx-post="/api/begaran/{{ b.id }}/ta-bort" hx-disabled-elt="button" class="inline ta-bort-handling"
+              hx-confirm="Ta bort {{ h.beskrivning }} från begäran? Handlingen finns kvar i diariet.">
+            <input type="hidden" name="handling_id" value="{{ h.id }}">
+            <button type="submit" class="fara">Ta bort från begäran</button>
+        </form>
+        {% endif %}
         {% if h.sidor %}
         {% if h.pdf_kopia %}<p><small>Originalet är inte en PDF. Du ser och maskar en PDF-kopia av det. Originalet sparas oförändrat i diariet, och personen får den maskade kopian.</small></p>{% endif %}
         <details class="sidvisning"{% if h.rutor %} open{% endif %}>
@@ -146,8 +158,21 @@
         {% endif %}
     </details>
     {% endfor %}
-    <p><a href="/begaran/{{ b.id }}?fran=beslut#sok">Sök och lägg till handlingar</a></p>
+    <p><a href="/begaran/{{ b.id }}?fran_sida=beslut#sok">Lägg till fler handlingar</a></p>
 
+    {% if b.status == "NY" %}
+    <details class="registrering tillbaka-beslut" id="tillbaka-{{ b.id }}">
+    <summary>← Stämmer inte förslaget? Skicka tillbaka till Samla handlingar</summary>
+    <form hx-post="/api/begaran/{{ b.id }}/tillbaka" hx-disabled-elt="button">
+        <p><small>Begäran går tillbaka till Samla handlingar.{% if b.sokning_intygad_av_namn %} {{ b.sokning_intygad_av_namn }} samlade listan och får den tillbaka, med en notis.{% endif %} Skälet står överst på begäran tills listan intygas igen.</small></p>
+        <div class="form-row">
+            <label for="tb-skal-{{ b.id }}">Vad stämmer inte?</label>
+            <textarea id="tb-skal-{{ b.id }}" name="skal" rows="2" placeholder="Till exempel: utredningen om kränkning hör inte till begäran"></textarea>
+        </div>
+        <button type="submit">Skicka tillbaka</button>
+    </form>
+    </details>
+    {% endif %}
     {% set bara_utlamnande = not user.kan_besluta %}
     {% if not b.handlingar %}
     {% elif b.ombud and not b.ombud.kontrollerad %}
@@ -173,6 +198,7 @@
     {% set ai_fraga = (ai_kontroll | trim ~ " Besluta ändå?") if (b.invandningar or b.ogranskade) else "" %}
     <form class="beslut kort" hx-post="/api/begaran/{{ b.id }}/beslut" hx-disabled-elt="button"{% if ai_fraga %} hx-confirm="{{ ai_fraga }}"{% endif %}>
         {% if b.invandningar or b.ogranskade %}<p class="ai-invandning" role="note"><strong>Kontrollera först:</strong> {{ ai_kontroll | trim }} Läs AI-stödets kommentar vid handlingen ovan.</p>{% endif %}
+        <h3>3. Fatta beslut</h3>
         <p>Beslutet gäller: {% for h in b.handlingar %}{{ h.beskrivning }}{% if not loop.last %}, {% endif %}{% endfor %}.</p>
         <fieldset>
             <legend>Beslut</legend>

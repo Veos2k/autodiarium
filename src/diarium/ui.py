@@ -795,6 +795,10 @@ def register_ui_routes(app):
         p = {k: qp.get(k, "") for k in ("q", "fran", "till", "riktning", "granskning", "allman", "process",
                                          "sekretess", "kanal", "arende", "sort", "ordning")}
         p["tagg"] = [t for t in qp.getlist("tagg") if t.isdecimal()]
+        # Datumfiltren tar bara datum. Annat (som ?fran=beslut förut) ska inte bli ett filter som visar hela diariet.
+        for k in ("fran", "till"):
+            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", p[k]):
+                p[k] = ""
         return p
 
     @app.get("/sok")
@@ -1281,6 +1285,9 @@ def register_ui_routes(app):
             far = conn.execute("SELECT far_besluta FROM anvandare WHERE id = ?", (user["id"],)).fetchone()
             kan_besluta_jag = _kan_besluta(user["roll"], far[0] if far else 0)
             b["nu"] = begaran_nu(conn, user, b["kod"], bool(valda), b.get("tilldelad_id"), bool(b.get("sokning_intygad_at")))
+            if b.get("tillbaka_at"):  # skickad tillbaka från prövningen (användaren 2026-10-09)
+                tb = conn.execute("SELECT namn FROM anvandare WHERE id = ?", (b.get("tillbaka_av") or 0,)).fetchone()
+                b["tillbaka_namn"] = tb["namn"] if tb else ""
             try:  # för formuläret Ändra registreringen (datetime-local, svensk tid)
                 from datetime import datetime as _dt
                 from zoneinfo import ZoneInfo as _Zi
@@ -1392,7 +1399,7 @@ def register_ui_routes(app):
             r["fran_personen"] = bool(adress) and r.get("riktning") != "UPPRATTAD" and adress.lower() in (r.get("avsandare") or "").lower()
         from .katalog import IHP as IHP_KAT, LAGRUM as LAGRUM_KAT
         html = render_template("begaran.html", {
-            "active": "begaran", "mal": mal, "user": user, "b": b, "kalla": kalla, "adress": adress, "fran": request.query_params.get("fran"),
+            "active": "begaran", "mal": mal, "user": user, "b": b, "kalla": kalla, "adress": adress, "fran": request.query_params.get("fran_sida"),
             "valda": valda, "bakgrund": bakgrund, "arenden": arenden, "kan_samla": kan_samla,
             "sok": sok, "traffar": traffar, "antal": antal, "beslut": beslut,
             "kommentarer": kommentarer, "kan_kommentera": kan_kommentera, "kollegor": kollegor,

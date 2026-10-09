@@ -1178,3 +1178,25 @@ details.begaran > summary .begaran-meta .bricka { margin: 0 .3rem; text-indent: 
 .ai-invandning { margin: .4rem 0 0; padding: .45rem .65rem; border-left: 3px solid var(--primary);
   background: color-mix(in srgb, var(--primary) 8%, transparent); border-radius: 6px; font-size: .9rem; }
 .ai-granskar .snurra { display: inline-block; width: .8em; height: .8em; vertical-align: -.1em; }
+
+/* Skickad tillbaka från prövningen, och ändra i ett förslag på Beslut (användaren 2026-10-09). Blått, inte hotfullt. */
+.tillbaka-notis { border-left: 4px solid var(--primary); background: color-mix(in srgb, var(--primary) 7%, var(--surface)); }
+.tillbaka-notis blockquote { margin: .4rem 0 .6rem; padding: .4rem .8rem; border-left: 3px solid var(--border); }
+form.ta-bort-handling { margin: .5rem 0 .75rem; }
+details.tillbaka-beslut { margin: 1rem 0; }
+details.tillbaka-beslut > summary { cursor: pointer; color: var(--primary); font-weight: 600; text-decoration: underline; }
+details.tillbaka-beslut[open] { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radie, 12px); padding: .9rem 1.1rem; }
+.andra-info { margin: .25rem 0 .75rem; }
+
+/* Beslut: tre tydliga steg. Vad personen begär och Fatta beslut tar fokus med en blå ram och ton
+   (användaren 2026-10-09). */
+details.begaran-hel, form.beslut.kort {
+  background: color-mix(in srgb, var(--primary) 7%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--primary) 35%, var(--border));
+  border-left: 6px solid var(--primary);
+}
+details.begaran-hel > summary h3, form.beslut.kort > h3, h3.beslut-steg { display: inline; margin: 0; font-size: 1.15rem; color: var(--primary); }
+form.beslut.kort > h3 { display: block; margin-bottom: .5rem; }
+h3.beslut-steg { display: block; margin: 1.5rem 0 .25rem; }
+details.begaran-hel blockquote, details.begaran-hel .epost-text { font-size: 1.05rem; background: var(--surface);
+  border-radius: 8px; padding: .6rem .9rem; margin: .5rem 0; }

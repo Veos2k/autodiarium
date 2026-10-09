@@ -898,20 +898,33 @@ def begaran_andra_registrering(conn, begaran_id, text, kanal, typ, mottagen_at, 
     return ny_text
 
 
-def begaran_tillbaka_samla(conn, begaran_id, aktor=("SYSTEM", None)):
+def begaran_tillbaka_samla(conn, begaran_id, aktor=("SYSTEM", None), skal=None, user=None):
     """Från Pröva tillbaka till Samla handlingar: sökintyget och vem som ska pröva tas bort, så att listan kan
-    ändras och intygas igen. Bara innan beslutet."""
+    ändras och intygas igen. Bara innan beslutet.
+    skal: vad som inte stämmer (användaren 2026-10-09). Det sparas på begäran och visas tydligt tills listan intygas
+    igen. Den som intygade listan får begäran tillbaka i sin lista, med en notis och skälet som kommentar."""
     b = conn.execute("SELECT status, sokning_intygad_at, sokning_intygad_av, sokning_platser, tilldelad_id "
                      "FROM begaran WHERE id = ?", (begaran_id,)).fetchone()
     if not b:
         raise LookupError("Begäran finns inte.")
     if b["status"] != "NY":
         raise BegaranLast("Beslutet är fattat. Det går inte att gå tillbaka.")
+    skal = (skal or "").strip()[:2000] or None
     with conn:
         conn.execute("UPDATE begaran SET sokning_intygad_at = NULL, sokning_intygad_av = NULL, sokning_platser = NULL, "
-                     "tilldelad_id = NULL WHERE id = ?", (begaran_id,))
+                     "tilldelad_id = NULL, tillbaka_at = ?, tillbaka_av = ?, tillbaka_skal = ? WHERE id = ?",
+                     (stockholm_now().isoformat(), int(aktor[1]) if str(aktor[1] or "").isdecimal() else None, skal,
+                      begaran_id))
         logg(conn, aktor[0], "UPDATE", "begaran", begaran_id, aktor_id=aktor[1], orsak="Tillbaka till Samla handlingar",
-             fore=json.dumps(dict(b), ensure_ascii=False), efter=json.dumps({"sokning_intygad_at": None, "tilldelad_id": None}))
+             fore=json.dumps(dict(b), ensure_ascii=False),
+             efter=json.dumps({"sokning_intygad_at": None, "tilldelad_id": None, "skal": skal}, ensure_ascii=False))
+    # Den som samlade listan får tillbaka den (om det är någon annan), och skälet står bland kommentarerna.
+    if user is not None:
+        ater = b["sokning_intygad_av"] if b["sokning_intygad_av"] and b["sokning_intygad_av"] != user["id"] else None
+        if skal or ater:
+            text = "Skickade tillbaka till Samla handlingar" + (f": {skal}" if skal else ".")
+            begaran_kommentera(conn, begaran_id, user, text=text, tilldela=ater)
+            conn.commit()
 
 
 def begaran_skapa(conn, kalla_handling_id=None, text="", kanal="MEJL",

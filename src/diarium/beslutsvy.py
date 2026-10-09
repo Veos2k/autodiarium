@@ -66,7 +66,8 @@ def beslut_data(conn, store, user=None):
     # de som är tilldelade mig kommer först, sedan efter tidsmål.
     for b in conn.execute(
             "SELECT b.id, b.status, a.typ, a.arende_nr, b.arende_id, b.mottagen_at, b.tidsmal_at, "
-            "b.begaran_text, b.tilldelad_id, b.ai_sokord FROM begaran b "
+            "b.begaran_text, b.tilldelad_id, b.ai_sokord, b.sokning_intygad_av, b.sokning_intygad_at, b.sokning_platser "
+            "FROM begaran b "
             "LEFT JOIN arende a ON a.id = b.arende_id "
             "WHERE (b.status = 'NY' OR EXISTS (SELECT 1 FROM overklagande o WHERE o.begaran_id = b.id AND o.omprovning_pagar = 1 "
             "AND o.status IN ('OVERKLAGAD', 'OVERLAMNAD'))) "

@@ -454,6 +454,8 @@ def _nya_kolumner(conn):
                     "svar_handling_id INTEGER", "svar_epost_at TEXT",
                     "sokning_intygad_av INTEGER REFERENCES anvandare(id)",
                     "sokning_intygad_at TEXT", "sokning_platser TEXT",
+                    # Skickad tillbaka till Samla handlingar från prövningen, med skälet (användaren 2026-10-09)
+                    "tillbaka_at TEXT", "tillbaka_av INTEGER", "tillbaka_skal TEXT",
                     # ombud och fullmakt (2026-10-06): ombudet är frivilligt, inget personnummer sparas
                     "ombud_namn TEXT", "ombud_foretrader TEXT", "fullmakt_handling_id INTEGER",
                     "fullmakt_kontrollerad_av INTEGER", "fullmakt_kontrollerad_at TEXT",

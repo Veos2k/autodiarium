@@ -66,7 +66,7 @@ def test_tillbaka_fran_prova_till_samla(env):
         c.execute("UPDATE begaran SET sokning_intygad_at = '2026-10-08T10:00:00+02:00', sokning_platser = '[\"Papper\"]' "
                   "WHERE id = ?", (bid,))
     s = BeautifulSoup(client.get(f"/begaran/{bid}").text, "html.parser")
-    knapp = s.select_one(f".tillbaka-rad button[hx-post='/api/begaran/{bid}/tillbaka']")
+    knapp = s.select_one(f".tillbaka-rad form[hx-post='/api/begaran/{bid}/tillbaka']")
     assert knapp and not s.select_one("details#registrering"), "ett steg i taget"
     r = _post(client, f"/api/begaran/{bid}/tillbaka", {})
     assert r.status_code == 200 and r.headers.get("HX-Redirect") == f"/begaran/{bid}#nu"
@@ -74,3 +74,49 @@ def test_tillbaka_fran_prova_till_samla(env):
     s = BeautifulSoup(client.get(f"/begaran/{bid}").text, "html.parser")
     assert s.select_one("section#nu")["data-steg"] == "samla" and s.select_one("details#registrering")
     c.close()
+
+
+def test_beslutsfattaren_skickar_tillbaka_med_skal(env):
+    """Rektorn ser på Beslut att förslaget inte stämmer och skickar tillbaka det med ett skäl. Registratorn som
+    samlade listan får begäran tillbaka, med en notis, och skälet står överst på begäran (användaren 2026-10-09)."""
+    client, db = env
+    c = sqlite3.connect(db)
+    logga_in(client, "ADMIN")
+    rita = c.execute("SELECT id FROM anvandare WHERE roll = 'ADMIN' ORDER BY id LIMIT 1").fetchone()[0]
+    bid = rader(db, "SELECT b.id FROM begaran b WHERE b.status = 'NY' AND EXISTS "
+                    "(SELECT 1 FROM begaran_handling bh WHERE bh.begaran_id = b.id) LIMIT 1")
+    with c:
+        c.execute("UPDATE begaran SET sokning_intygad_at = '2026-10-08T10:00:00+02:00', sokning_intygad_av = ?, "
+                  "sokning_platser = '[\"Papper\"]' WHERE id = ?", (rita, bid))
+    logga_in(client, "BESLUTSFATTARE")
+    s = BeautifulSoup(client.get("/beslut").text, "html.parser")
+    # Tydligt att handlingar kan tas bort och att begäran kan skickas tillbaka.
+    assert s.select_one(f"form.ta-bort-handling[hx-post='/api/begaran/{bid}/ta-bort']")
+    assert s.select_one(f"#tillbaka-{bid} form[hx-post='/api/begaran/{bid}/tillbaka'] textarea[name=skal]")
+    assert "samlade listan" in s.select_one(f"#tillbaka-{bid}").get_text()
+    lank = s.select_one(f"a[href^='/begaran/{bid}?fran_sida=beslut']")
+    assert lank, "länken till begäran"
+    r = _post(client, f"/api/begaran/{bid}/tillbaka", {"skal": "Utredningen hör inte till begäran."})
+    assert r.status_code == 200, r.text
+    assert c.execute("SELECT tilldelad_id, tillbaka_skal FROM begaran WHERE id = ?", (bid,)).fetchone() == \
+        (rita, "Utredningen hör inte till begäran.")
+    assert c.execute("SELECT COUNT(*) FROM notis WHERE anvandare_id = ? AND skal LIKE '%Utredningen hör inte%'",
+                     (rita,)).fetchone()[0] == 1
+    logga_in(client, "ADMIN")
+    s = BeautifulSoup(client.get(f"/begaran/{bid}").text, "html.parser")
+    assert "Utredningen hör inte till begäran." in s.select_one("#tillbaka-notis").get_text()
+    assert s.select_one("section#nu")["data-steg"] == "samla"
+    c.close()
+
+
+def test_fran_beslut_listar_inte_hela_diariet(env):
+    """Länken från Beslut till begäran gav förut ?fran=beslut, som söklistan läste som ett datumfilter: hela
+    diariet listades (användaren 2026-10-09)."""
+    client, db = env
+    logga_in(client, "ADMIN")
+    bid = rader(db, "SELECT id FROM begaran WHERE status = 'NY' LIMIT 1")
+    for url in (f"/begaran/{bid}?fran=beslut#sok", f"/begaran/{bid}?fran_sida=beslut#sok"):
+        s = BeautifulSoup(client.get(url).text, "html.parser")
+        assert not s.select_one("table.traffar"), url
+    s = BeautifulSoup(client.get(f"/begaran/{bid}?fran_sida=beslut").text, "html.parser")
+    assert s.select_one(f"a[href='/beslut#b{bid}']")

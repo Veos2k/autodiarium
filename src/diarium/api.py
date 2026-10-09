@@ -1648,6 +1648,13 @@ async def begaran_beslut(request: Request, id: int):
                 for (m,) in conn.execute("SELECT h.sekretess_lagrum FROM begaran_handling bh JOIN handling h "
                                          "ON h.id = bh.handling_id WHERE bh.begaran_id = ?", (id,)):
                     lagrum += [x for x in json.loads(m or "[]") if x in _kanda and x not in lagrum]
+        if maskning_ids and not ar_json:
+            # Sidan var gammal: en handling har tagits bort ur begäran efter att sidan visades (2026-10-09).
+            tillatna = set(fil_ids) | {r[0] for r in conn.execute(
+                f"SELECT id FROM fil WHERE harledd_fran IN ({','.join('?' * len(fil_ids))})", fil_ids)} if fil_ids else set()
+            if any(r[0] not in tillatna for r in conn.execute(
+                    f"SELECT fil_id FROM maskning WHERE id IN ({','.join('?' * len(maskning_ids))})", maskning_ids)):
+                raise HTTPException(409, "Listan med handlingar har ändrats. Ladda om sidan och besluta igen.")
         rutor = [dict(r) for r in conn.execute(
             f"SELECT id, lagrum FROM maskning WHERE id IN ({','.join('?' * len(maskning_ids))})", maskning_ids)] \
             if maskning_ids else []
@@ -2287,7 +2294,9 @@ async def begaran_tillbaka_endpoint(request: Request, id: int):
     conn = get_db()
     try:
         try:
-            begaran_tillbaka_samla(conn, id, aktor=("ANVANDARE", str(user["id"])))
+            form = await request.form()
+            begaran_tillbaka_samla(conn, id, aktor=("ANVANDARE", str(user["id"])), skal=str(form.get("skal", "")),
+                                   user=user)
         except LookupError as e:
             raise HTTPException(404, str(e))
         except BegaranLast as e:
@@ -2739,8 +2748,8 @@ async def begaran_till_provning(request: Request, id: int):
                                     headers={"X-Fel-Falt": "sokning_intyg"})
             nu_at = stockholm_now().isoformat()
             with conn:
-                conn.execute("UPDATE begaran SET sokning_intygad_av = ?, sokning_intygad_at = ?, sokning_platser = ? "
-                             "WHERE id = ?", (user["id"], nu_at, json_mod.dumps(platser, ensure_ascii=False), id))
+                conn.execute("UPDATE begaran SET sokning_intygad_av = ?, sokning_intygad_at = ?, sokning_platser = ?, "
+                             "tillbaka_at = NULL, tillbaka_av = NULL, tillbaka_skal = NULL WHERE id = ?", (user["id"], nu_at, json_mod.dumps(platser, ensure_ascii=False), id))
                 logg(conn, "ANVANDARE", "UPDATE", "begaran", id, aktor_id=str(user["id"]),
                      efter=json_mod.dumps({"sokning_intygad_at": nu_at, "sokning_platser": platser}, ensure_ascii=False))
 

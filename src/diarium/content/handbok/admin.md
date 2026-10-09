@@ -274,6 +274,7 @@ Från 2029 bestämmer arkivmyndigheten i kommunen hur leveransen ska se ut. Frå
 - **AI-förslag saknas:** handlingen hamnar ändå i listan, utan förslag. Granska den manuellt.
 - **Konstiga förslag:** rätta, och skriv till systemadminen om det upprepas.
 - **AI-stödet granskar det du lägger till:** lägger du till en handling i en begäran kontrollerar AI-stödet om den hör till det som begärs, och föreslår maskning om den har känsliga uppgifter. Tror AI-stödet att den inte hör dit står det vid handlingen, och du får frågan igen innan listan intygas och innan beslutet. Du avgör.
+- **Stämmer inte förslaget till beslut?** På Beslut kan du vid varje handling ändra maskningen eller *Ta bort från begäran*, och *Lägga till fler handlingar*. Längst ned finns *Skicka tillbaka till Samla handlingar* med en ruta för vad som inte stämmer. Den som samlade listan får begäran tillbaka med en notis, och skälet står överst på begäran tills sökningen intygas igen.
 - **Gå tillbaka ett steg:** under stegraden på begäran finns *Tillbaka till Samla handlingar* (sökintyget och vem som ska pröva tas bort) och *Tillbaka till Ta emot: ändra registreringen* (vad som begärs, hur och när den kom in och typ). Ändrar du vad som begärs söker AI-stödet igen. Efter beslutet går det inte: då görs en omprövning.
 - **Klart senast:** dagen då begäran ska vara klar enligt skolans tidsmål. Brickan bredvid visar hur många arbetsdagar som är kvar, *Senast i dag* (gul) eller *Försenad* (röd).
 - **Tidsmål har passerat:** kontakta beslutsfattaren samma dag.
