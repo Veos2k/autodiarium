@@ -1,7 +1,6 @@
 """Gate (senior): flödet på Skapa, ärendets uppgifter och sökningen i en begäran (fel hittade av användaren 2026-09-28).
 
 - Granska från listan på Skapa och kom tillbaka dit. Listan visar att handlingen är granskad och godkänd.
-- AI-stödets förslag på ärende är ifyllt i steg 3. Ett nytt ärende får handlingarnas process.
 - Ärendets rubrik och process går att ändra, och ändringen loggas.
 - Sökningen i en begäran har samma filter som Sök. Uppgifterna om den som begär sparas direkt."""
 import sqlite3
@@ -48,40 +47,6 @@ def test_granska_fran_listan_och_tillbaka_med_markering(env):
     assert "Granskad och godkänd" in s.select_one("#nya-handlingar").get_text()
     # Upprättad av skolan och inte skickad: ingen avsändare eller mottagare (OSL 5 kap. 2 §).
     assert not rader(db, f"SELECT avsandare FROM handling WHERE id = {hid}")
-
-
-def test_ai_forslaget_pa_arende_ar_ifyllt_och_nytt_arende_far_processen(env):
-    client, db = env
-    logga_in(client, "ADMIN")
-    hid = _ny(client)
-    c = sqlite3.connect(db)
-    c.row_factory = sqlite3.Row
-    from diarium.service import arende_foresla, arende_vantande, arende_underlag
-    with c:
-        c.execute("UPDATE handling SET process_kod = '9.9' WHERE id = ?", (hid,))
-    assert hid in arende_vantande(c)
-    u = arende_underlag(c, hid)
-    assert u["handling"]["id"] == hid and isinstance(u["oppna_arenden"], list)
-    arende_foresla(c, hid, ny_rubrik="Ledningsgruppens protokoll 2026", motivering="Inga liknande ärenden.", aktor=("AI", "AI"))
-    assert hid not in arende_vantande(c)
-    # En annan ny handling om samma sak ser förslaget, så att AI-stödet kan föreslå samma rubrik (2026-09-30)
-    hid_b = _ny(client, "Protokoll ledningsgruppen oktober")
-    with c:
-        c.execute("UPDATE handling SET process_kod = '9.9' WHERE id = ?", (hid_b,))
-    assert "Ledningsgruppens protokoll 2026" in [v["foreslagen_rubrik"] for v in arende_underlag(c, hid_b)["vantande_forslag"]]
-    s = BeautifulSoup(client.get(f"/skapa?nya={hid}").text, "html.parser")
-    assert "Ledningsgruppens protokoll 2026" in s.select_one("#steg3 .ai-utkast").get_text()
-    assert s.select_one("#ordna-rubrik")["value"] == "Ledningsgruppens protokoll 2026"
-    r = client.post("/api/skapa/ordna", data={"handling_ids": [str(hid)], "ny_rubrik": "Ledningsgruppens protokoll 2026"},
-                    headers=_h(client), follow_redirects=False)
-    aid = r.json()["arende_id"]
-    assert rader(db, f"SELECT process_kod FROM arende WHERE id = {aid}") == "9.9"
-    # Ett öppet ärende som förslag: det är valt i listan.
-    hid2 = _ny(client, "Protokoll ledningsgruppen igen")
-    arende_foresla(c, hid2, arende_id=aid, motivering="Samma serie.", aktor=("AI", "AI"))
-    s = BeautifulSoup(client.get(f"/skapa?nya={hid2}").text, "html.parser")
-    assert s.select_one(f"#ordna-arende option[value='{aid}']").has_attr("selected")
-    assert not s.select_one("#ordna-rubrik").get("value")
 
 
 def test_arendets_uppgifter_gar_att_andra(env):

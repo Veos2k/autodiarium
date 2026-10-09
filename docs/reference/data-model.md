@@ -68,7 +68,7 @@ All columns: `id`, `arende_nr`, `rubrik`, `typ`, `process_kod`, `status`, `oppna
 
 ### `arende_forslag`
 
-The AI's case proposal for a reviewed document: an open case or a new heading.
+Används inte längre (kvar för äldre databaser). Tidigare spärades AI-stödets förslag på ärende här.
 
 All columns: `handling_id`, `arende_id`, `ny_rubrik`, `motivering`, `skapad_at`
 

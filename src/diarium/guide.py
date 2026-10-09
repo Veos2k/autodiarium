@@ -22,11 +22,10 @@ KLART = {
     "inga-handlingar": "Begäran är avslutad. Här är nästa sak att göra.",
     "granskad": "Handlingen är granskad. Här är nästa handling att granska.",
     "granskad-alla": "Alla handlingar är granskade.",
-    "ordnad": "Handlingarna ligger nu i ärendet. Granska dem en i taget. Börja med den här.",
     "ny-arende": "Ärendet är skapat, och handlingen ligger i det. Kontrollera rubriken och processen nedan. Ändra dem om de inte stämmer.",
     "i-arendet": "Handlingarna ligger nu i ärendet. Kontrollera rubriken och processen nedan. Ändra dem om de inte stämmer.",
     "granskad-arende": "Handlingen är granskad och godkänd. Granska nästa i listan, eller lägg till fler.",
-    "granskad-skapa": "Handlingen är granskad och godkänd. Granska nästa, eller lägg dem i ett ärende nedan.",
+    "granskad-skapa": "Handlingen är granskad och godkänd. Granska nästa.",
 }
 
 
@@ -218,7 +217,7 @@ _STEG = [
     (r"/skapa", ["Dra in filerna i rutan, eller klicka och välj filer.",
                  "Välj hur de kom in. Mejl (.eml och .msg) blir E-post av sig själv.",
                  "Klicka Registrera filerna. Filerna sparas som de är.",
-                 "Kontrollera det som kom in och lägg handlingarna i ett ärende, eller låt dem vänta på Idag.",
+                 "Kontrollera det som kom in och godkänn, eller låt det vänta på Idag.",
                  "Ett samtal eller ett möte skriver du som en tjänsteanteckning längre ner på sidan."]),
     (r"/sok", ["Skriv ett ord eller en fras och klicka Sök.",
                "Begränsa med filtren, till exempel datum, process eller tagg.",
@@ -330,7 +329,6 @@ KLART_API = [
     ("POST", r"/api/upload", "Klart. Filen är uppladdad och registrerad."),
     ("POST", r"/api/skapa/filer", "Klart. Filerna är registrerade som handlingar."),
     ("POST", r"/api/skapa/anteckning", "Klart. Tjänsteanteckningen är sparad."),
-    ("POST", r"/api/skapa/ordna", "Klart. Handlingarna ligger nu i ärendet."),
     ("POST", r"/api/rattelser/\d+/godkann", "Klart. Rättelsen är godkänd och införd."),
     ("POST", r"/api/rattelser/\d+/avsla", "Klart. Rättelseförslaget är avslaget."),
     ("POST", r"/api/handlingar/\d+", "Ändringarna är sparade."),

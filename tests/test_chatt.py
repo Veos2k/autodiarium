@@ -552,9 +552,10 @@ def test_registratorn_kopplar_handling_pa_sidan(env):
     logga_in(client, "ADMIN")
     h = {"X-CSRF": client.cookies.get("csrf")}
     hid = _rakna(db, "SELECT MIN(id) FROM handling WHERE gallrad_at IS NULL")
+    # Handlingssidan kopplar inte till ärende (beslut 2026-10-10): det görs på ärendesidan, som använder samma API.
     sida = BeautifulSoup(client.get(f"/handlingar/{hid}", headers={"Accept": "text/html"}).text, "html.parser")
-    assert sida.select_one(f"form[hx-post='/api/handlingar/{hid}/arende'] input[name=arende_nr]")
-    assert sida.select_one("form[hx-post='/api/arenden'] input[name=rubrik]")
+    assert not sida.select_one(f"form[hx-post='/api/handlingar/{hid}/arende']")
+    assert not sida.select_one("form[hx-post='/api/arenden']")
     ny = client.post("/api/arenden", data={"rubrik": "Ekonomi 2027"}, headers=h).json()
     assert client.post(f"/api/handlingar/{hid}/arende", data={"arende_nr": ny["arende_nr"]}, headers=h).status_code == 200
     assert _rakna(db, "SELECT arende_id FROM handling WHERE id = ?", hid) == ny["id"]

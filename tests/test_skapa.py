@@ -71,10 +71,12 @@ def test_manga_filer_pa_en_gang_och_alla_sparas(env):
     rader = soup.select("#nya-handlingar tbody tr")
     assert len(rader) == 3
     exe = [tr for tr in rader if "program.exe" in tr.get_text()][0]
-    assert "Inte sökbar" in exe.get_text()
+    assert "Texten kan inte sökas" in exe.get_text()
     pdf = [tr for tr in rader if "brev.pdf" in tr.get_text()][0]
-    assert "Sökbar" in pdf.get_text() and "Inte sökbar" not in pdf.get_text()
-    assert soup.select_one('form[hx-post="/api/skapa/ordna"]')
+    assert "Texten kan sökas" in pdf.get_text() and "inte sökas" not in pdf.get_text()
+    # Två steg: lägg till och granska. Inget steg för att lägga i ärende (beslut 2026-10-10).
+    assert not soup.select_one('form[hx-post="/api/skapa/ordna"]') and not soup.select_one("#steg3")
+    assert [li.get_text(strip=True) for li in soup.select("ol.steg li")] == ["Lägg till", "Granska"]
 
 
 def test_samma_fil_tva_ganger_blir_en_handling(env):
@@ -135,27 +137,23 @@ def test_tjansteanteckning_blir_upprattad_och_sokbar(env):
     assert r.status_code == 400 and "personnummer" in r.json()["detail"]
 
 
-def test_ordna_i_nytt_och_befintligt_arende(env):
+def test_skapa_lagger_inte_i_arende_och_begaran_bara_pa_handlingen(env):
+    """Skapa: bara lägg till och granska. Ärende väljs på ärendesidan eller via begäran (beslut 2026-10-10).
+    Knappen Det är en begäran finns på handlingen, bara för inkomna handlingar som inte redan är en begäran."""
     client, db = env
     logga_in(client, "ADMIN")
-    nya = _ladda(client, [("a.txt", b"Anmalan del ett", "text/plain"), ("b.txt", b"Anmalan del tva", "text/plain")]).json()["nya"]
-    r = client.post("/api/skapa/ordna", data={"handling_ids": [str(h) for h in nya], "ny_rubrik": "Anmälan om skolskjuts"},
-                    headers=_h(client), follow_redirects=False)
-    assert r.status_code == 200, r.text
-    aid = r.json()["arende_id"]
-    # Nästa steg: granska handlingarna, en i taget, med början i den första. Efter godkänn: tillbaka till listan
-    # på Skapa (skapa=…, beslut 2026-09-27).
-    assert r.headers["HX-Redirect"] == f"/handlingar/{min(nya)}?klart=ordnad&skapa=" + ",".join(map(str, nya))
-    assert "ligger nu i ärendet" in BeautifulSoup(client.get(r.headers["HX-Redirect"]).text, "html.parser").select_one(".notis.klar").get_text()
-    c = _db(db)
-    assert {x[0] for x in c.execute("SELECT arende_id FROM handling WHERE id IN (?, ?)", nya)} == {aid}
-    tredje = _ladda(client, [("c.txt", b"Svar till familjen", "text/plain")]).json()["nya"]
-    r = client.post("/api/skapa/ordna", data={"handling_ids": [str(tredje[0])], "arende_id": str(aid)},
-                    headers=_h(client), follow_redirects=False)
-    assert r.status_code == 200 and _db(db).execute("SELECT arende_id FROM handling WHERE id = ?", tredje).fetchone()[0] == aid
-    # Inget valt: tydligt fel.
-    r = client.post("/api/skapa/ordna", data={"handling_ids": [str(tredje[0])]}, headers=_h(client), follow_redirects=False)
-    assert r.status_code == 400
+    nya = _ladda(client, [("a.txt", b"Anmalan del ett", "text/plain")]).json()["nya"]
+    s = BeautifulSoup(client.get(f"/skapa?nya={nya[0]}").text, "html.parser")
+    assert "Det är en begäran" not in s.get_text() and not s.select_one("#nya-handlingar input[type=checkbox]")
+    assert s.select_one('a.knapp[href="/"]').get_text(strip=True) == "Granska senare"
+    assert client.post("/api/skapa/ordna", data={"handling_ids": [str(nya[0])], "ny_rubrik": "X"},
+                       headers=_h(client), follow_redirects=False).status_code in (404, 405)
+    h = BeautifulSoup(client.get(f"/handlingar/{nya[0]}").text, "html.parser")
+    assert h.select_one('button[aria-controls="starta-begaran"]').get_text(strip=True) == "Det är en begäran"
+    assert not h.select_one('[aria-controls="koppla-arende"]')
+    upp = _ladda(client, [("p.txt", b"Protokoll", "text/plain")], riktning="UPPRATTAD").json()["nya"]
+    h = BeautifulSoup(client.get(f"/handlingar/{upp[0]}").text, "html.parser")
+    assert not h.select_one('[aria-controls="starta-begaran"]')
 
 
 def test_kallor_visas_som_kommer_senare(env):
@@ -185,7 +183,7 @@ def test_ocr_text_blir_sokbar_och_markeras(env):
     fil_id = c.execute("SELECT id FROM fil WHERE handling_id = ?", (hid,)).fetchone()[0]
     assert "AI-stödet läser texten" in client.get(f"/skapa?nya={hid}").text
     ocr.spara(c, Store(os.environ["DIARIUM_STORE"]), fil_id, "Anmälan om krossad ruta i gympasalen")
-    assert "Sökbar" in client.get(f"/skapa?nya={hid}").text
+    assert "Texten kan sökas" in client.get(f"/skapa?nya={hid}").text
     sida = client.get(f"/handlingar/{hid}").text
     assert "maskinläst, kan innehålla fel" in sida and "skanning.png.txt" not in sida
     assert f"/handlingar/{hid}" in client.get("/sok", params={"q": "gympasalen"}).text

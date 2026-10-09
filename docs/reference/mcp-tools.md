@@ -46,9 +46,6 @@ The *Effect* column says what a call does:
 | Tool | Effect | Does |
 |---|---|---|
 | `arende_sok` | Read | Searches cases |
-| `arende_vantande` | Read | Reviewed documents without a case and without a case proposal (at most 5) |
-| `arende_underlag` | Read | What a case proposal needs: the document, similar documents in cases, the open cases |
-| `arende_foresla` | Proposal | Proposes an open case, or a heading for a new case. The registrar files the documents on **Skapa**. |
 
 The AI cannot create, change or close a case, or file a document in one.
 

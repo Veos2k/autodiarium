@@ -25,11 +25,10 @@ def test_handling_visar_steg(env):
     logga_in(client, "ADMIN")
     c = sqlite3.connect(db)
     ogranskad = c.execute("SELECT MIN(id) FROM handling WHERE granskad_av IS NULL").fetchone()[0]
-    assert _aktivt_steg(_soup(client, f"/handlingar/{ogranskad}")) == "Kontrollera"
-    rad = c.execute("SELECT id, arende_id FROM handling WHERE granskad_av IS NOT NULL LIMIT 1").fetchone()
-    if rad:
-        steg = _aktivt_steg(_soup(client, f"/handlingar/{rad[0]}"))
-        assert steg == (None if rad[1] else "Ordna i ärende"), steg
+    assert _aktivt_steg(_soup(client, f"/handlingar/{ogranskad}")) == "Granska"
+    rad = c.execute("SELECT id FROM handling WHERE granskad_av IS NOT NULL LIMIT 1").fetchone()
+    if rad:  # Granskad = klar (två steg sedan 2026-10-10).
+        assert _aktivt_steg(_soup(client, f"/handlingar/{rad[0]}")) is None
 
 
 def test_arende_med_begaran_har_samma_steg_som_begaran(env):

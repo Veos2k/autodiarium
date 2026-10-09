@@ -508,7 +508,6 @@ def klassa(conn, handling_id, avsikt, allman_status, process_kod,
     return handling_id
 
 
-
 # --- AI:s nattliga sekretessprövning ---------------------------------------------------------------------------
 # AI:n prövar sekretess under arbetstid (standard: natten) eller när någon ber om det.
 # Registreringen sätter inget lagrum; AI:n föreslår och registratorn godkänner.
@@ -1494,7 +1493,6 @@ def rattelse_godkann(conn, handling_id, falt, nytt_varde, orsak,
             begaran_tidsmal_uppdatera_for_handling(conn, handling_id, aktor)
 
 
-
 def inkorg_lista(conn):
     """Listar obearbetade intag (process_kod NULL)."""
     rows = conn.execute("""
@@ -1559,8 +1557,6 @@ def arende_sok(conn, fraga):
     """Sök ärenden."""
     from .soklista import arende_lista
     return arende_lista(conn, q=fraga, per_sida=20)
-
-
 
 
 def samma_fil_i_listan(conn, begaran_id, handling_id):
@@ -1658,8 +1654,6 @@ def begaran_ta_bort(conn, begaran_id, handling_id, aktor=("SYSTEM", None)):
              efter=json.dumps({"tog_bort": handling_id}),
              aktor_id=aktor[1])
         begaran_tidsmal_uppdatera(conn, begaran_id, aktor)
-
-
 
 
 
@@ -2043,7 +2037,6 @@ def begaran_foresla(conn, begaran_id, provning, aktor=("AI", None),
              efter=json.dumps({"provning": provning}),
              aktor_id=aktor[1], modell=modell, manual_version=manual_version)
         begaran_tidsmal_uppdatera(conn, begaran_id, aktor)
-
 
 
 def begaran_att_granska(conn, max_antal=10):
@@ -2943,8 +2936,6 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
         raise ValueError("Kryssa i att du har prövat resten av handlingarna.")
 
 
-
-
     # Endast användare med kan_besluta får besluta om maskning/avslag
     if typ != "UTLAMNANDE" or maskning_ids:
         if not user.get("kan_besluta"):
@@ -3273,91 +3264,6 @@ def expediera(conn, begaran_id, user):
         logg(conn, "ANVANDARE", "UPDATE", "begaran", begaran_id,
              efter=json.dumps({"status": "EXPEDIERAD"}),
              aktor_id=user_id_str)
-
-
-
-# ============================================================
-# Förslag på ärende för en ny handling (AI-stödet, beslut av användaren 2026-09-27)
-# ============================================================
-
-def arende_vantande(conn, max_antal=5):
-    """Nya handlingar utan ärende som AI-stödet har klassat, men som ännu inte har ett förslag på ärende."""
-    rader = conn.execute("""
-        SELECT h.id FROM handling h
-        WHERE h.arende_id IS NULL AND h.gallrad_at IS NULL AND h.process_kod IS NOT NULL
-          AND NOT EXISTS (SELECT 1 FROM arende_forslag f WHERE f.handling_id = h.id)
-          AND NOT EXISTS (SELECT 1 FROM begaran b WHERE b.kalla_handling_id = h.id)
-        ORDER BY h.id DESC LIMIT ?""", (max_antal,)).fetchall()
-    return [r["id"] for r in rader]
-
-
-def arende_underlag(conn, handling_id):
-    """Underlaget för ett förslag: handlingen, liknande handlingar som redan ligger i ett ärende (och vilket),
-    och de öppna ärendena. Liknande = samma process, gemensamma taggar och gemensamma ord i beskrivningen."""
-    h = conn.execute("SELECT id, beskrivning, process_kod, riktning, avsandare, mottagare, "
-                     "COALESCE(inkom_at, upprattad_at) AS datum FROM handling WHERE id = ?", (handling_id,)).fetchone()
-    if not h:
-        raise ValueError(f"handling {handling_id} finns inte")
-    taggar = [r[0] for r in conn.execute(
-        "SELECT t.namn FROM handling_tagg ht JOIN tagg t ON t.id = ht.tagg_id WHERE ht.handling_id = ?", (handling_id,))]
-    ord_ = {w for w in re.findall(r"\w{4,}", (h["beskrivning"] or "").lower())}
-    kandidater = conn.execute("""
-        SELECT h.id, h.beskrivning, h.process_kod, a.id AS arende_id, a.arende_nr, a.rubrik, a.status,
-               (SELECT COUNT(*) FROM handling_tagg x JOIN handling_tagg y ON x.tagg_id = y.tagg_id
-                 WHERE x.handling_id = h.id AND y.handling_id = ?) AS gemensamma_taggar
-        FROM handling h JOIN arende a ON a.id = h.arende_id
-        WHERE h.id != ? AND h.gallrad_at IS NULL AND a.typ = 'ARENDE'""", (handling_id, handling_id)).fetchall()
-    liknande = []
-    for k in kandidater:
-        gemensamma_ord = len(ord_ & {w for w in re.findall(r"\w{4,}", (k["beskrivning"] or "").lower())})
-        poang = 2 * gemensamma_ord + k["gemensamma_taggar"] + (2 if k["process_kod"] == h["process_kod"] else 0)
-        if poang >= 3:
-            liknande.append({"beskrivning": k["beskrivning"], "arende_id": k["arende_id"], "arende_nr": k["arende_nr"],
-                             "arende_rubrik": k["rubrik"], "arende_oppet": k["status"] == "OPPEN", "poang": poang})
-    liknande.sort(key=lambda x: -x["poang"])
-    oppna = [dict(r) for r in conn.execute(
-        "SELECT id, arende_nr, rubrik FROM arende WHERE status = 'OPPEN' AND typ = 'ARENDE' ORDER BY id DESC LIMIT 40")]
-    # Andra nya handlingar som redan har ett förslag på ett nytt ärende: hör de till samma sak, ska förslaget ha samma
-    # rubrik, så att handlingarna hamnar i ett ärende (fel hittat 2026-09-30: tre handlingar om samma kränkning fick
-    # tre olika förslag).
-    vantande = []
-    for r in conn.execute("SELECT f.handling_id, f.ny_rubrik, h.beskrivning, h.process_kod FROM arende_forslag f "
-                          "JOIN handling h ON h.id = f.handling_id WHERE f.handling_id != ? AND f.arende_id IS NULL "
-                          "AND f.ny_rubrik IS NOT NULL AND h.arende_id IS NULL AND h.gallrad_at IS NULL", (handling_id,)):
-        gemensamma = len(ord_ & {w for w in re.findall(r"\w{4,}", (r["beskrivning"] or "").lower())})
-        if gemensamma or r["process_kod"] == h["process_kod"]:
-            vantande.append({"beskrivning": r["beskrivning"], "foreslagen_rubrik": r["ny_rubrik"],
-                             "samma_process": r["process_kod"] == h["process_kod"], "gemensamma_ord": gemensamma})
-    vantande.sort(key=lambda x: (-x["gemensamma_ord"], not x["samma_process"]))
-    return {"handling": {**dict(h), "taggar": taggar}, "liknande": liknande[:10], "oppna_arenden": oppna,
-            "vantande_forslag": vantande[:10]}
-
-
-def arende_foresla(conn, handling_id, arende_id=None, ny_rubrik=None, motivering="", aktor=("AI", None)):
-    """Spara AI-stödets förslag: ett öppet ärende, eller en rubrik för ett nytt. Registratorn godkänner på Skapa."""
-    if not conn.execute("SELECT 1 FROM handling WHERE id = ?", (handling_id,)).fetchone():
-        raise ValueError(f"handling {handling_id} finns inte")
-    if arende_id:
-        a = conn.execute("SELECT status, typ FROM arende WHERE id = ?", (int(arende_id),)).fetchone()
-        if not a or a["status"] != "OPPEN" or a["typ"] != "ARENDE":
-            raise ValueError("ärendet finns inte eller är inte öppet")
-        ny_rubrik = None
-    else:
-        ny_rubrik = " ".join((ny_rubrik or "").split())
-        if not ny_rubrik:
-            raise ValueError("ange ett öppet ärende eller en rubrik för ett nytt")
-        fel = validate_beskrivning(ny_rubrik)
-        if fel:
-            raise ValueError("rubrik ogiltig: " + "; ".join(fel))
-    motivering = " ".join((motivering or "").split())[:400]
-    with conn:
-        conn.execute("INSERT OR REPLACE INTO arende_forslag (handling_id, arende_id, ny_rubrik, motivering, skapad_at) "
-                     "VALUES (?, ?, ?, ?, ?)", (handling_id, int(arende_id) if arende_id else None, ny_rubrik, motivering,
-                                                 stockholm_now().isoformat()))
-        logg(conn, aktor[0], "UPDATE", "handling", handling_id,
-             efter=json.dumps({"arende_forslag": arende_id or ny_rubrik}, ensure_ascii=False),
-             kanal="arende_foresla", aktor_id=aktor[1])
-    return {"ok": True}
 
 
 def arende_andra(conn, arende_id, rubrik=None, process_kod=None, aktor=("SYSTEM", None)):

@@ -887,6 +887,8 @@ button.fara:hover, .knapp.fara:hover { background: color-mix(in srgb, var(--dang
 .snurra { width: 1.1rem; height: 1.1rem; border-radius: 50%; flex: none;
   border: 2.5px solid color-mix(in srgb, var(--primary) 25%, transparent); border-top-color: var(--primary); animation: snurra .9s linear infinite; }
 .ai-lage.liten .snurra { width: .8rem; height: .8rem; border-width: 2px; }
+.ai-rad { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem; margin-top:.3rem; }
+.ai-rad .ai-lage.liten { margin:0; }
 @keyframes snurra { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .snurra { animation-duration: 3s; } }
 

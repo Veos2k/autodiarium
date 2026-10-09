@@ -879,36 +879,7 @@ async def skapa_anteckning(request: Request):
         conn.close()
 
 
-@app.post("/api/skapa/ordna")
-async def skapa_ordna(request: Request):
-    """Lägg de nya handlingarna i ett befintligt ärende eller i ett nytt."""
-    from . import skapa
-    user = require_role(request, "ADMIN", "BESLUTSFATTARE")  # registratorn och beslutsfattaren registrerar
-    form = await request.form()
-    try:
-        ids = [int(x) for x in form.getlist("handling_ids")]
-    except ValueError:
-        raise HTTPException(400, "Ogiltig handling.")
-    arende_id = str(form.get("arende_id", "")).strip()
-    conn = get_db()
-    try:
-        try:
-            aid = skapa.ordna(conn, user, ids, int(arende_id) if arende_id.isdecimal() else None,
-                              str(form.get("ny_rubrik", "")))
-        except ValueError as e:
-            raise HTTPException(400, _rubrik_fel(e) if "rubrik ogiltig" in str(e) else str(e))
-        # Redirect to the first unreviewed handling, or to the arende if all are reviewed
-        from .guide import nasta_ogranskad
-        og = conn.execute("SELECT MIN(id) FROM handling WHERE id IN ({}) AND granskad_av IS NULL "
-                          "AND allman_status IS NOT 'EJ_ALLMAN' AND gallrad_at IS NULL".format(
-                              ",".join("?" * len(ids))), ids).fetchone()
-        if og and og[0] is not None:
-            redirect = f"/handlingar/{og[0]}?klart=ordnad&skapa=" + ",".join(map(str, ids))
-        else:
-            redirect = f"/arenden/{aid}?klart=i-arendet#uppgifter"
-        return JSONResponse({"arende_id": aid}, headers={"HX-Redirect": redirect})
-    finally:
-        conn.close()
+
 
 
 @app.get("/api/sok")

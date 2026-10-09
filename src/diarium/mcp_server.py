@@ -87,8 +87,6 @@ def _audit(conn, tool, args, token_id):
 
 
 
-
-
 # ============================================================
 # ASGI middleware för auth
 # ============================================================
@@ -187,7 +185,6 @@ def manual_uppdrag(namn: str):
     if namn not in uppdrag:
         raise ValueError(f"uppdrag {namn} finns inte")
     return uppdrag[namn]
-
 
 
 @mcp.resource("manual://hjalp/{mapp}/{namn}")
@@ -323,9 +320,8 @@ def tool_arende_sok(fraga: str) -> list:
         conn.close()
 
 
-# Ärenden skapas, handlingar kopplas och ärenden avslutas bara av människor. AI-stödet föreslår ett ärende med
-# arende_foresla, och registratorn godkänner på Skapa. (Förut fanns arende_skapa, handling_koppla och arende_avsluta
-# här och ändrade direkt, utan kontroll: text i en inkommen handling hade kunnat få AI-stödet att avsluta ärenden.)
+# Ärenden skapas, handlingar kopplas och ärenden avslutas bara av människor, inte av AI-stödet.
+# AI-stödet föreslår aldrig ärenden; registratorn skapar dem på ärendesidan.
 
 
 @mcp.tool(name="begaran_skapa")
@@ -365,49 +361,6 @@ def tool_begaran_foresla(begaran_id: int, provning: list) -> dict:
         return {"begaran_id": begaran_id}
     except (BegaranLast, ValueError, LookupError) as e:
         return {"fel": str(e)}
-    finally:
-        conn.close()
-
-
-
-@mcp.tool(name="arende_vantande")
-def tool_arende_vantande() -> list:
-    """Nya klassade handlingar utan ärende och utan förslag på ärende (högst 5)."""
-    conn = connect(_get_db_path())
-    try:
-        from .service import arende_vantande
-        rader = arende_vantande(conn)
-        if rader:
-            _check_rate()
-            _audit(conn, "arende_vantande", {}, "AI")
-        return rader
-    finally:
-        conn.close()
-
-
-@mcp.tool(name="arende_underlag")
-def tool_arende_underlag(handling_id: int) -> dict:
-    """Underlag för att föreslå ärende: handlingen, liknande handlingar i ärenden och de öppna ärendena."""
-    _check_rate()
-    conn = connect(_get_db_path())
-    try:
-        _audit(conn, "arende_underlag", {"handling_id": handling_id}, "AI")
-        from .service import arende_underlag
-        return arende_underlag(conn, handling_id)
-    finally:
-        conn.close()
-
-
-@mcp.tool(name="arende_foresla")
-def tool_arende_foresla(handling_id: int, arende_id: int = 0, ny_rubrik: str = "", motivering: str = "") -> dict:
-    """Föreslå ett öppet ärende (arende_id) eller en rubrik för ett nytt ärende (ny_rubrik). Registratorn godkänner."""
-    _check_rate()
-    conn = connect(_get_db_path())
-    try:
-        args = {"handling_id": handling_id, "arende_id": arende_id, "ny_rubrik": ny_rubrik}
-        _audit(conn, "arende_foresla", args, "AI")
-        from .service import arende_foresla
-        return arende_foresla(conn, handling_id, arende_id or None, ny_rubrik, motivering, aktor=("AI", "AI"))
     finally:
         conn.close()
 
@@ -529,7 +482,6 @@ def tool_rattelse_foresla(handling_id: int, falt: str,
         return {"handling_id": handling_id}
     finally:
         conn.close()
-
 
 
 @mcp.tool(name="sekretess_att_prova")
@@ -735,7 +687,6 @@ def tool_tagg_foresla(namn: str, facett: str, motivering: str) -> dict:
         conn.close()
 
 
-
 @mcp.tool(name="ocr_vantande")
 def tool_ocr_vantande() -> list:
     """Returnerar filer som behöver OCR (bild eller skannad PDF utan text)."""
@@ -787,7 +738,6 @@ def main(argv=None):
     import uvicorn
     app = AuthMiddleware(mcp.streamable_http_app())
     uvicorn.run(app, host="127.0.0.1", port=int(os.environ.get("DIARIUM_MCP_PORT", "8765")))
-
 
 
 from .katalog import ladda_wiki, wiki_sok
@@ -959,8 +909,6 @@ def tool_sakerhetskopia_godkannande(id: int) -> dict:
         return g
     finally:
         conn.close()
-
-
 
 
 

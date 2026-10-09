@@ -272,8 +272,8 @@ def test_mcp_tool_names():
         # Ändringar blir en begäran som en människa godkänner (2026-09-27).
         "sakerhetskopia_lista", "sakerhetskopia_andra_installning", "sakerhetskopia_lagg_till_nyckel",
         "sakerhetskopia_aterstall", "sakerhetskopia_ta_bort_paket", "sakerhetskopia_godkannande",
-        # Förslag på ärende för nya handlingar (2026-09-27). Registratorn godkänner på Skapa.
-        "arende_vantande", "arende_underlag", "arende_foresla",
+        # Förslag på ärende (arende_vantande, arende_underlag, arende_foresla) togs bort 2026-10-10: handlingar läggs
+        # i ärenden bara av människor, på ärendesidan eller via begäran.
     }
     assert tool_names == expected
 

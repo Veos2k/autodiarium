@@ -1131,52 +1131,18 @@ def register_ui_routes(app):
             fanns = [dict(r) for r in conn.execute(
                 "SELECT id, beskrivning FROM handling WHERE id IN (%s)" % ",".join("?" * len(idlista("fanns"))),
                 idlista("fanns"))] if idlista("fanns") else []
-            arenden = [dict(r) for r in conn.execute(
-                "SELECT id, arende_nr, rubrik FROM arende WHERE status != 'AVSLUTAD' ORDER BY id DESC LIMIT 300")]
-            arende_ai = skapa.arende_forslag_for(conn, nya)
-            from .guide import ai_lage
-            arende_ai["lage"] = None
-            if arende_ai["vantar"]:
-                lage = ai_lage(conn, {"process_kod": None})
-                if lage:
-                    lage = dict(lage, text=("AI-stödet letar efter ett passande ärende, bland liknande handlingar i diariet."
-                                            if lage["kod"] == "arbetar" else lage["text"].replace("inga förslag", "inget förslag på ärende")))
-                arende_ai["lage"] = lage
         finally:
             conn.close()
         typer = {}
         for ext, namn in FILTYPER.items():
             typer.setdefault(namn, []).append(ext)
         html = render_template("skapa.html", {
-            "active": "skapa", "user": user, "nya": nya, "fanns": fanns, "arenden": arenden,
+            "active": "skapa", "user": user, "nya": nya, "fanns": fanns,
             "riktningar": skapa.RIKTNINGAR, "kanaler_in": skapa.KANALER_IN, "anteckningar": skapa.ANTECKNINGAR,
             "filtyper": typer, "kallor": kallor.lista(), "idag": stockholm_now().strftime("%Y-%m-%d"),
-            "max_filer": skapa.MAX_FILER, "arende_ai": arende_ai,
+            "max_filer": skapa.MAX_FILER,
         })
         return Response(html, media_type="text/html")
-
-    @app.get("/skapa/arende-lage")
-    async def skapa_arende_lage(request: Request):
-        """Frågas medan AI-stödet letar efter ett ärende för nya handlingar. Säger till (ai-klar) när förslaget finns."""
-        from . import skapa
-        user = require_user(request)
-        if user["roll"] not in ("ADMIN", "BESLUTSFATTARE"):
-            raise HTTPException(403, "Bara registratorn och beslutsfattaren registrerar nya handlingar och ärenden.")
-        ids = [int(x) for x in request.query_params.get("nya", "").split(",") if x.strip().isdecimal()][:skapa.MAX_FILER]
-        conn = get_db()
-        try:
-            from .guide import ai_lage
-            ai = skapa.arende_forslag_for(conn, skapa.batch(conn, ids))
-            lage = ai_lage(conn, {"process_kod": None}) if ai["vantar"] else None
-        finally:
-            conn.close()
-        if not ai["vantar"]:
-            lage = {"kod": "klar", "text": "AI-stödet har föreslagit ett ärende."}
-        elif lage and lage["kod"] == "arbetar":
-            lage = dict(lage, text="AI-stödet letar efter ett passande ärende, bland liknande handlingar i diariet.")
-        html = render_template("_ai_lage.html", {"lage": lage, "hid": "arende", "liten": False,
-                                                 "url": "/skapa/arende-lage?nya=" + ",".join(map(str, ids)), "form": "ordna"})
-        return Response(content=html, media_type="text/html", headers={"HX-Trigger": "ai-klar"} if not ai["vantar"] else {})
 
     @app.get("/begaran")
     async def begaran_lista(request: Request):

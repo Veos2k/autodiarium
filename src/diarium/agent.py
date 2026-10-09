@@ -139,8 +139,6 @@ async def ask_llm(prompt, system_prompt=None, schema=None, tank=None):
         return json.loads(content)
 
 
-
-
 async def ask_vision(bild_b64, prompt):
     """Ask the local vision model via OpenAI-compatible API."""
     import httpx
@@ -274,7 +272,6 @@ def mcp_call_tool(session):
             return []  # Verktyget gav en tom lista.
         return delar[0] if len(delar) == 1 else delar
     return call_tool
-
 
 
 # --- Tredje passet: letar efter känsliga uppgifter som första passet kan ha missat -----------------------------
@@ -772,7 +769,6 @@ Utgå från handlingens sekretessmarkering när den finns. Välj det lagrum som 
             continue
 
 
-
 # --- Nattlig sekretessprövning -----------------------------------------------------------------------------------
 # AI:n går igenom handlingar och föreslår sekretessmarkeringar under arbetstid eller när någon ber om det.
 
@@ -875,7 +871,6 @@ async def skriv_av(sidor, vision_func):
     return "\n\n".join(svar)
 
 
-
 async def process_ocr_once(token, vision_func=None, max_filer=5):
     """Läs text i upp till max_filer bilder eller skannade PDF:er. Allt går via MCP."""
     mcp_url = os.environ.get("MCP_SERVER_URL", "http://127.0.0.1:8765/mcp")
@@ -913,67 +908,11 @@ async def process_ocr_once(token, vision_func=None, max_filer=5):
                 print(f"OCR saved for fil {fil_id}")
 
 
-ARENDE_SYSTEM = """Du föreslår i vilket ärende en ny handling i en skolas diarium ska ligga. Ett ärende samlar de handlingar
-som hör till samma sak. Svara med JSON enligt schemat.
-Regler:
-- Samma sak betyder: samma elev och samma händelse (till exempel en anmälan om kränkande behandling, uppföljningen,
-  utredningen och yttrandet till Barn- och elevombudet eller Skolinspektionen), samma avtal eller upphandling, samma
-  organ och serie (protokoll från samma ledningsgrupp), eller samma tillsynsärende.
-- Ligger en handling om samma sak i ett ÖPPET ärende, välj det ärendet (val: befintligt).
-- Har en annan ny handling om samma sak redan ett förslag på ett nytt ärende (vantande_forslag i underlaget), föreslå
-  exakt samma rubrik, tecken för tecken. Då hamnar handlingarna i samma ärende.
-- Annars föreslår du ett nytt ärende (val: nytt, arende_id: 0). En ärenderubrik beskriver saken eller serien, inte
-  en enskild handling: skriv till exempel "Ledningsgruppens protokoll 2026", inte "Protokoll – ledningsgruppen – 2026-09-01".
-  Följ mönstret i de liknande ärendenas rubriker (samma ordval), också när de ärendena är stängda: byt bara år eller
-  det som skiljer. Högst 80 tecken. Inga namn, personnummer, diagnoser eller andra känsliga uppgifter: rubriken syns
-  för allmänheten.
-- Skriv rubriken på korrekt och vardaglig svenska, med de ord som en svensk skola använder: "Namninsamling om längre
-  lunchrast", inte "Petition om längre lunchrast"; "Klagomål på skolmåltiderna – årskurs 2", inte "Klagomål – skolmål";
-  "Yttrande till Skolinspektionen om särskilt stöd", inte "Yttrandebegäran Skolinspektionen"; "Ansökan om ledighet –
-  årskurs 3", inte "Elevledighetsansökningar". Kontrollera stavningen. Sammansatta ord skrivs ihop: skolmåltider,
-  inte "skolmål tid".
-- Organet och saken ska stämma med handlingens egen beskrivning. En ledningsgrupp är inte en styrelse. Gissa inte.
-- Motivera kort på svenska: vilka liknande handlingar eller ärenden du utgick från. Skriv ärendenumret
-  (arende_nr, till exempel 2026-0009), aldrig det interna id-numret."""
 
-
-async def arende_forslag_once(call_tool, llm):
-    """Föreslå ärende för nya klassade handlingar utan ärende. Registratorn godkänner förslaget på Skapa."""
-    vantande = await call_tool("arende_vantande", {})
-    if isinstance(vantande, int):
-        vantande = [vantande]  # FastMCP: en lista med ett element kommer som ett enda block.
-    if not isinstance(vantande, list):
-        return
-    for hid in vantande:
-        if time.time() - _MISSLYCKADE_ARENDE.get(hid, 0) < OMFORSOK_EFTER:
-            continue
-        try:
-            u = await call_tool("arende_underlag", {"handling_id": hid})
-            oppna = u.get("oppna_arenden") or []
-            idn = [a["id"] for a in oppna]
-            schema = {"type": "object", "properties": {
-                "val": {"type": "string", "enum": ["befintligt", "nytt"] if idn else ["nytt"]},
-                "arende_id": {"type": "integer", "enum": idn + [0]},
-                "ny_rubrik": {"type": "string", "maxLength": 80},
-                "motivering": {"type": "string", "maxLength": 300}},
-                "required": ["val", "arende_id", "ny_rubrik", "motivering"]}
-            prompt = "Underlag:\n" + json.dumps(u, ensure_ascii=False, default=str)
-            svar = await llm(prompt, ARENDE_SYSTEM, schema=schema)
-            args = {"handling_id": hid, "motivering": str(svar.get("motivering", ""))[:400]}
-            if svar.get("val") == "befintligt" and svar.get("arende_id") in idn:
-                args["arende_id"] = int(svar["arende_id"])
-            else:
-                args["ny_rubrik"] = str(svar.get("ny_rubrik", ""))[:80]
-            await call_tool("arende_foresla", args)
-            print(f"Ärendeförslag för handling {hid}: {args.get('arende_id') or args.get('ny_rubrik')}")
-        except Exception as e:
-            print(f"Ärendeförslag misslyckades för handling {hid}: {e}")
-            _MISSLYCKADE_ARENDE[hid] = time.time()
 
 
 # Handlingar som inte gick att klassa: id -> tidpunkt. Prövas igen efter OMFORSOK_EFTER sekunder.
 _MISSLYCKADE = {}
-_MISSLYCKADE_ARENDE = {}
 OMFORSOK_EFTER = 600
 _SEKR_MISSLYCKADE = {}  # handling-id -> tid då sekretessförslaget misslyckades
 
@@ -1021,7 +960,6 @@ async def process_inkorg_once(token, llm_func=None):
                 if riktig_modell:
                     await begaran_forslag_once(mcp_call_tool(session), ask_llm, sekretess_text)
                     await begaran_granska_once(mcp_call_tool(session), ask_llm, sekretess_text)
-                    await arende_forslag_once(mcp_call_tool(session), ask_llm)
                 return
 
 
@@ -1248,7 +1186,6 @@ async def process_inkorg_once(token, llm_func=None):
             if riktig_modell:
                 await begaran_forslag_once(mcp_call_tool(session), ask_llm, sekretess_text)
                 await begaran_granska_once(mcp_call_tool(session), ask_llm, sekretess_text)
-                await arende_forslag_once(mcp_call_tool(session), ask_llm)
             # Annars (test) görs begäran- och ärendesteget utanpå.
 
 
@@ -1256,7 +1193,7 @@ async def main():
     """Main agent loop."""
     parser = argparse.ArgumentParser(
         prog="diarium-agent",
-        description="AI-stödet: läser nya handlingar och föreslår uppgifter, ärenden och handlingar till begäran, via "
+        description="AI-stödet: läser nya handlingar och föreslår uppgifter och handlingar till begäran, via "
                     "MCP-servern (MCP_SERVER_URL, standard http://127.0.0.1:8765/mcp, nyckel DIARIUM_MCP_TOKEN) och den "
                     "lokala språkmodellen (LOCAL_LLM_URL). Frågar efter nytt arbete var AGENT_INTERVAL sekund (standard 5).")
     parser.add_argument("--once", action="store_true", help="gå igenom kön en gång och avsluta")

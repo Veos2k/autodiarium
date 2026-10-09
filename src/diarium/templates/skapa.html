@@ -5,15 +5,14 @@
 
 <ol class="steg" aria-label="Steg">
     <li class="{{ 'klar' if nya else 'aktiv' }}"{% if not nya %} aria-current="step"{% endif %}>Lägg till</li>
-    <li class="{{ 'aktiv' if nya else '' }}"{% if nya %} aria-current="step"{% endif %}>Kontrollera</li>
-    <li>Ordna i ärende</li>
+    {% set alla_klara = nya and not (nya | rejectattr("granskad_av") | rejectattr("gallrad_at") | list) %}
+    <li class="{{ 'klar' if alla_klara else ('aktiv' if nya else '') }}"{% if nya and not alla_klara %} aria-current="step"{% endif %}>Granska</li>
 </ol>
 
 {% if nya or fanns %}
-<form id="ordna" hx-post="/api/skapa/ordna" hx-disabled-elt="button" data-kraver-inmatning>
 <section class="kort fas-ram fas-in" id="steg2">
 <p class="fas fas-in">Ta emot</p>
-<h2>2. Kontrollera det som kom in</h2>
+<h2>2. Granska det som kom in</h2>
 {% if fanns %}
 <div class="notis varning" role="status">
     <p><strong>{{ fanns|length }} {{ "fil fanns" if fanns|length == 1 else "filer fanns" }} redan i diariet.</strong> Samma fil registreras inte två gånger.</p>
@@ -25,24 +24,21 @@
 {% set ogranskade = nya | rejectattr("granskad_av") | rejectattr("gallrad_at") | list %}
 {% set forsta_ogranskad = nya.index(ogranskade[0]) if ogranskade else -1 %}
 <p>{{ nya|length }} {{ "ny handling" if nya|length == 1 else "nya handlingar" }}.
-{% if ogranskade %}Granska {{ "den" if nya|length == 1 else "dem en i taget" }}: kontrollera AI-stödets förslag och godkänn. Du kommer tillbaka hit efteråt.
-{% else %}Alla är granskade och godkända. Lägg dem nu i ett ärende nedan.{% endif %}
-Kryssa ur det som inte ska ligga i samma ärende.</p>
+{% if ogranskade %}Granska {{ "den" if nya|length == 1 else "dem en i taget" }}: kontrollera AI-stödets förslag och godkänn. När du har godkänt är handlingen registrerad i diariet. Du kan också granska senare: handlingarna väntar under Att granska på Idag.
+{% else %}Alla är granskade och godkända. De är registrerade i diariet.{% endif %}</p>
 <table id="nya-handlingar">
-    <thead><tr><th scope="col">Välj</th><th scope="col">Handling</th><th scope="col">Filtyp</th><th scope="col">Text</th><th scope="col">Ärende</th><th scope="col">Annat</th></tr></thead>
+    <thead><tr><th scope="col">Handling</th><th scope="col">Filtyp</th><th scope="col">Fritextsök</th><th scope="col">Annat</th></tr></thead>
     <tbody>
     {% for h in nya %}
     <tr>
-        <td><input type="checkbox" name="handling_ids" value="{{ h.id }}" id="valj-{{ h.id }}" checked aria-label="Välj handling {{ h | diarienr }}"{% if h.granskad_av %} data-granskad="1"{% endif %}></td>
         <td><a href="/handlingar/{{ h.id }}">{{ h.ursprungsnamn or ("Handling " ~ h.id) }}</a><br><small>{{ "Skolan skrev den" if h.riktning == "UPPRATTAD" else "Kom in utifrån" }}</small>
-            {% with lage = h.ai_lage, hid = h.id, liten = True %}{% include "_ai_lage.html" %}{% endwith %}
-            {% if h.ai_sakerhet and not h.granskad_av %}<span class="sakerhet sakerhet-{{ h.ai_sakerhet }}" title="{{ (h.ai_sakerhet_skal | fran_json) | join(' ') }}">{{ sakerhet_text[h.ai_sakerhet] }}</span>{% endif %}</td>
+            <div class="ai-rad">{% with lage = h.ai_lage, hid = h.id, liten = True %}{% include "_ai_lage.html" %}{% endwith %}
+            {% if h.ai_sakerhet and not h.granskad_av %}<span class="sakerhet sakerhet-{{ h.ai_sakerhet }}" title="{{ (h.ai_sakerhet_skal | fran_json) | join(' ') }}">{{ sakerhet_text[h.ai_sakerhet] }}</span>{% endif %}</div></td>
         <td>{{ h.filtyp }}</td>
-        <td>{% if h.text == "SOKBAR" %}<span class="bricka ok">Sökbar</span>
+        <td>{% if h.text == "SOKBAR" %}<span class="bricka ok">Texten kan sökas</span>
             {% elif h.text == "LASES" %}<span class="bricka info">AI-stödet läser texten</span><br><small>Bilden eller den skannade sidan blir sökbar om en stund. Texten kan innehålla fel.</small>
-            {% else %}<span class="bricka varning">Inte sökbar</span><br><small>Filen är sparad, men diariet kan inte läsa texten. Skriv en tydlig beskrivning när du granskar.</small>{% endif %}</td>
-        <td>{% if h.arende_nr %}<a href="/arenden/{{ h.arende_id }}">{{ h.arende_nr }}</a>{% else %}–{% endif %}</td>
-        <td class="knapprad">{% if h.gallrad_at %}<span class="badge badge-varning">Makulerad</span> <a href="/handlingar/{{ h.id }}">Visa</a>{% elif h.granskad_av %}<span class="badge badge-ok">Granskad och godkänd</span> <a href="/handlingar/{{ h.id }}?skapa={{ nya_ids }}">Visa</a>{% else %}<a class="knapp{{ '' if loop.index0 == forsta_ogranskad else ' sekundar' }}" href="/handlingar/{{ h.id }}?skapa={{ nya_ids }}">Granska</a>{% if h.riktning != "UPPRATTAD" %} <a href="/handlingar/{{ h.id }}?skapa={{ nya_ids }}#starta-begaran">Det är en begäran</a>{% endif %}{% endif %}</td>
+            {% else %}<span class="bricka varning">Texten kan inte sökas</span><br><small>Filen är sparad, men diariet kan inte läsa texten. Skriv en tydlig beskrivning när du granskar.</small>{% endif %}</td>
+        <td class="knapprad">{% if h.gallrad_at %}<span class="badge badge-varning">Makulerad</span> <a href="/handlingar/{{ h.id }}">Visa</a>{% elif h.granskad_av %}<span class="badge badge-ok">Granskad och godkänd</span> <a href="/handlingar/{{ h.id }}?skapa={{ nya_ids }}">Visa</a>{% else %}<a class="knapp{{ '' if loop.index0 == forsta_ogranskad else ' sekundar' }}" href="/handlingar/{{ h.id }}?skapa={{ nya_ids }}">Granska</a>{% endif %}</td>
     </tr>
     {% endfor %}
     </tbody>
@@ -51,47 +47,10 @@ Kryssa ur det som inte ska ligga i samma ärende.</p>
 </section>
 
 {% if nya %}
-<section class="kort fas-ram fas-samla" id="steg3">
-<p class="fas fas-samla">Samla</p>
-<h2>3. Vad ska hända nu?</h2>
-<p>Handlingar som hör till samma sak ska ligga i samma ärende. Välj ett ärende, eller skriv en rubrik för ett nytt.</p>
-{% set f = arende_ai.forslag %}
-{% if f %}
-{# AI-stödets förslag, ifyllt nedan. Registratorn godkänner det genom att klicka Lägg i ärendet (eller ändrar först). #}
-<div class="ai-utkast">
-    <span class="ai-utkast-label">AI-stödets förslag – du bestämmer</span>
-    <p><strong>{% if f.arende_id %}Lägg i ärende {{ f.arende_nr }} – {{ f.rubrik }}{% else %}Starta ett nytt ärende: ”{{ f.ny_rubrik }}”{% endif %}</strong>
-    {% if f.av > 1 %}<small>({{ f.antal }} av {{ f.av }} handlingar)</small>{% endif %}</p>
-    {% if f.motivering %}<p>{{ f.motivering }}</p>{% endif %}
-    <p><small>Förslaget är ifyllt nedan. Ändra det om det inte stämmer.</small></p>
-</div>
-{% elif arende_ai.lage %}
-{% with lage = arende_ai.lage, hid = "arende", liten = False, url = "/skapa/arende-lage?nya=" ~ nya_ids, form = "ordna" %}{% include "_ai_lage.html" %}{% endwith %}
-{% endif %}
-<div class="tvakol">
-    <div class="form-row">
-        <label for="ordna-arende">Lägg i ett öppet ärende</label>
-        <select id="ordna-arende" name="arende_id">
-            <option value="">Välj ärende …</option>
-            {% for a in arenden %}<option value="{{ a.id }}"{% if f and f.arende_id == a.id %} selected{% endif %}>{{ a.arende_nr }} – {{ a.rubrik }}</option>{% endfor %}
-        </select>
-    </div>
-    <div class="form-row">
-        <label for="ordna-rubrik">Eller starta ett nytt ärende. Rubrik (högst 80 tecken, inga namn)</label>
-        <input type="text" id="ordna-rubrik" name="ny_rubrik" maxlength="80" autocomplete="off" placeholder="Till exempel Kränkande behandling åk 4"{% if f and not f.arende_id %} value="{{ f.ny_rubrik }}"{% endif %}>
-    </div>
-</div>
-{# En väg i taget (beslut av användaren 2026-09-28): först granska och godkänna, sedan lägga i ärendet. #}
-{% if ogranskade %}<p class="notis" id="ordna-vanta" role="status">Granska och godkänn {{ "handlingen" if nya|length == 1 else "handlingarna" }} i listan ovan först. Sedan lägger du {{ "den" if nya|length == 1 else "dem" }} i ärendet här.</p>{% endif %}
-<p class="knapprad"><button type="submit" id="ordna-knapp"{% if ogranskade %} disabled aria-describedby="ordna-vanta"{% endif %}>Lägg i ärendet</button>
-    <a class="knapp sekundar" href="/">Vänta, låt dem ligga kvar på Idag</a>
-    <a class="knapp sekundar" href="/skapa">Lägg till fler</a></p>
-<p><small>Om du väntar: handlingarna ligger under <em>Att granska</em> på Idag tills någon har kontrollerat dem.</small></p>
-</section>
+<p class="knapprad">{% if ogranskade %}<a class="knapp sekundar" href="/">Granska senare</a>{% endif %} <a class="knapp sekundar" href="/skapa">Lägg till fler</a></p>
 {% else %}
 <p><a class="knapp" href="/skapa">Lägg till andra filer</a></p>
 {% endif %}
-</form>
 
 {% else %}
 
@@ -152,9 +111,6 @@ Kryssa ur det som inte ska ligga i samma ärende.</p>
         <input type="text" id="ant-med" name="med_vem" autocomplete="off" placeholder="Till exempel vårdnadshavare till elev i 4B"></div>
     <div class="form-row"><label for="ant-text">Anteckning</label>
         <textarea id="ant-text" name="text" rows="6" required></textarea></div>
-    <div class="form-row"><label for="ant-arende">Ärende (frivilligt)</label>
-        <select id="ant-arende" name="arende_id"><option value="">Inget ärende än</option>
-            {% for a in arenden %}<option value="{{ a.id }}">{{ a.arende_nr }} – {{ a.rubrik }}</option>{% endfor %}</select></div>
     <button type="submit">Spara anteckningen</button>
 </form>
 </section>

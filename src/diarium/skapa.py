@@ -116,34 +116,6 @@ def anteckning(conn, store, user, rubrik, text, datum, typ="TELEFON", med_vem=""
     return hid
 
 
-def ordna(conn, user, handling_ids, arende_id=None, ny_rubrik=None):
-    """Lägg nya handlingar i ett ärende: ett befintligt öppet ärende eller ett nytt. Returnerar ärendets id."""
-    from .service import arende_skapa, handling_koppla
-    aktor = ("ANVANDARE", str(user["id"]))
-    ids = [int(h) for h in handling_ids]
-    if not ids:
-        raise ValueError("Välj minst en handling.")
-    for h in ids:
-        if not conn.execute("SELECT 1 FROM handling WHERE id = ? AND gallrad_at IS NULL", (h,)).fetchone():
-            raise ValueError("En av handlingarna finns inte.")
-    if ny_rubrik and ny_rubrik.strip():
-        # Det nya ärendet får den process som flest av handlingarna har (den går att ändra på ärendesidan).
-        pr = conn.execute("SELECT process_kod, COUNT(*) n FROM handling WHERE id IN (%s) AND process_kod IS NOT NULL "
-                          "GROUP BY process_kod ORDER BY n DESC LIMIT 1" % ",".join("?" * len(ids)), ids).fetchone()
-        aid = arende_skapa(conn, " ".join(ny_rubrik.split()), process_kod=pr[0] if pr else None, aktor=aktor)
-    elif arende_id:
-        a = conn.execute("SELECT id, status FROM arende WHERE id = ?", (int(arende_id),)).fetchone()
-        if not a:
-            raise ValueError("Ärendet finns inte.")
-        if a["status"] == "AVSLUTAD":
-            raise ValueError("Ärendet är avslutat. Välj ett öppet ärende.")
-        aid = a["id"]
-    else:
-        raise ValueError("Välj ett ärende eller skriv en rubrik för ett nytt.")
-    for h in ids:
-        handling_koppla(conn, h, aid, aktor=aktor)
-    return aid
-
 
 def batch(conn, ids):
     """Handlingarna som just registrerades, för sidan: namn, filtyp, textstatus och ärende."""
@@ -167,29 +139,3 @@ def batch(conn, ids):
     return ut
 
 
-def arende_forslag_for(conn, handlingar):
-    """AI-stödets förslag på ärende för nya handlingar (se service.arende_foresla), sammanfattat för sidan Skapa.
-
-    Returnerar {"forslag": {...} eller None, "vantar": bool}. Förslaget är det som flest av handlingarna fick.
-    vantar: några handlingar utan ärende har inget förslag än (AI-stödet arbetar kanske med dem)."""
-    utan = [h["id"] for h in handlingar if not h.get("arende_id")]
-    if not utan:
-        return {"forslag": None, "vantar": False}
-    rader = conn.execute(
-        "SELECT f.handling_id, f.arende_id, f.ny_rubrik, f.motivering, a.arende_nr, a.rubrik, a.status "
-        "FROM arende_forslag f LEFT JOIN arende a ON a.id = f.arende_id WHERE f.handling_id IN (%s)" % ",".join("?" * len(utan)),
-        utan).fetchall()
-    grupper = {}
-    for r in rader:
-        if r["arende_id"] and r["status"] != "OPPEN":
-            continue  # ärendet har stängts sedan dess
-        nyckel = (r["arende_id"], r["ny_rubrik"])
-        grupper.setdefault(nyckel, []).append(dict(r))
-    forslag = None
-    if grupper:
-        nyckel, lista = max(grupper.items(), key=lambda kv: len(kv[1]))
-        forsta = lista[0]
-        forslag = {"arende_id": forsta["arende_id"], "arende_nr": forsta["arende_nr"], "rubrik": forsta["rubrik"],
-                   "ny_rubrik": forsta["ny_rubrik"], "motivering": forsta["motivering"],
-                   "antal": len(lista), "av": len(utan)}
-    return {"forslag": forslag, "vantar": len(rader) < len(utan)}
