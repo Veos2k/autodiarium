@@ -144,6 +144,105 @@
 <p class="tillbaka-rad"><small>Beslutet är fattat och kan inte ändras här. Ska det ändras görs en omprövning.</small></p>
 {% endif %}
 
+{# När AI-stödet har sökt och listan ska kontrolleras visas listan först, före Nästa steg: man kan inte gå vidare
+   utan att först kontrollera listan och söka själv (användaren 2026-10-09). #}
+{% set valda_forst = b.nu == "samla" and valda and kan_samla %}
+{% set valda_html %}<section class="kort" id="valda">
+<h2>Handlingar i begäran ({{ valda | length }})</h2>
+{% if b.kod == "NY" and b.ai_fel %}
+<p class="notis" role="status">AI-stödet kunde inte ta fram förslag den här gången. Sök själv nedan.</p>
+{% elif b.kod == "NY" and not b.ai_forslag_at and not ai_aktiv %}
+<p class="notis" role="status">AI-stödet har inte gett några förslag. Sök själv nedan.</p>
+{% elif b.kod == "NY" and not b.ai_forslag_at and ai_aktiv and valda %}
+<p class="notis ai-arbetar" role="status" hx-get="/begaran/{{ b.id }}/ai-lage" hx-trigger="every 5s" hx-swap="none">
+<span class="snurra" aria-hidden="true"></span>
+AI-stödet söker efter fler handlingar. Du kan lämna sidan och komma tillbaka senare. Sidan uppdateras själv när AI-stödet är klart.</p>
+{% elif b.ai_forslag_at %}
+{% set ai_valda = valda | selectattr("kalla", "equalto", "AI") | list %}
+<p><small>AI-stödet sökte{% if b.ai_sokord %} på {% for s in b.ai_sokord %}{% if kan_samla %}<a href="/begaran/{{ b.id }}?q={{ s | urlencode }}#sok">{{ s }}</a>{% else %}{{ s }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}
+i {{ b.ai_sokplatser or "diariets uppgifter och i dokumentens text" }}.
+{% if ai_valda %}Det föreslog {{ ai_valda | length }} {{ "handling" if ai_valda | length == 1 else "handlingar" }}. Kontrollera förslagen. Ta bort det som inte hör hit.{% else %}Det hittade inga handlingar.{% if b.ai_sokord and kan_samla %} Klicka på ett sökord för att se träffarna själv.{% endif %}{% endif %}
+Sökningarna kommer med i svaret till personen.</small></p>
+{% endif %}
+{% if b.kod == "NY" and ai_aktiv and b.ogranskade %}
+<p class="notis ai-arbetar" role="status" hx-get="/begaran/{{ b.id }}/ai-lage?granskning=1" hx-trigger="every 5s" hx-swap="none">
+<span class="snurra" aria-hidden="true"></span>
+AI-stödet granskar {{ "handlingen" if b.ogranskade | length == 1 else "handlingarna" }} som du lade till: hör {{ "den" if b.ogranskade | length == 1 else "de" }} till begäran, och finns det något att maska? Sidan uppdateras själv.</p>
+{% endif %}
+{% if valda %}
+<div class="tabellram"><table>
+    <thead><tr><th scope="col">Datum</th><th scope="col">Handling</th><th scope="col">Ärende</th><th scope="col">Sekretessmarkering</th><th scope="col">Varför med</th>{% if kan_samla %}<th scope="col"><span class="visually-hidden">Åtgärd</span></th>{% endif %}</tr></thead>
+    <tbody>
+    {% for t in valda %}
+    <tr>
+        <td class="nowrap">{{ (t.datum | datum).split(" ")[0] }}</td>
+        <td>{{ rad_handling(t) }}</td>
+        <td>{% if t.arende_id and t.arende_id != b.arende_id %}<a href="/arenden/{{ t.arende_id }}">{{ t.arende_nr }}</a><br><small>{{ t.arende_rubrik }}</small>{% else %}–{% endif %}</td>
+        <td>{{ markering(t) }}</td>
+        <td>{% if t.kalla == "AI" %}<span class="badge">Förslag från AI:n</span>{% else %}<span class="badge">{{ t.tillagd_namn or "Registratorn" }}</span>{% endif %}{% if t.skal %}<br><small>{{ t.skal }}</small>{% endif %}{% if t.kalla != "AI" %}{{ ai_granskning(t) }}{% endif %}{% if t.fran_personen %}<br><span class="badge badge-varning">Personen skickade den själv</span><br><small>Behövs den i svaret?</small>{% endif %}</td>
+        {% if kan_samla %}<td>
+            <form hx-post="/api/begaran/{{ b.id }}/ta-bort" hx-disabled-elt="button" class="inline">
+                <input type="hidden" name="handling_id" value="{{ t.id }}">
+                {{ tabort_knapp("Ta bort " ~ (t.beskrivning or ("handling " ~ t.id)) ~ " från begäran") }}
+            </form>
+        </td>{% endif %}
+    </tr>
+    {% endfor %}
+    </tbody>
+</table></div>
+{% else %}
+<p>Inga handlingar ännu.{% if kan_samla %} Sök fram dem nedan.{% endif %}</p>
+{% endif %}
+{% if kan_samla %}
+<details class="sokande sok-fler" id="sok"{% if sok.q or sok_filter_aktiva or not valda %} open{% endif %}>
+<summary>Sök fler handlingar</summary>
+{# Samma sökning och filter som på sidan Sök. #}
+<form method="get" action="/begaran/{{ b.id }}#sok" role="search" class="sokform">
+    <div class="form-row">
+        <label for="b-q">Sök på vad som helst</label>
+        <div class="knapprad">
+            <input type="search" id="b-q" name="q" value="{{ sok.q }}" aria-describedby="b-q-tips" placeholder="Till exempel: utredning 4B">
+            <button type="submit">Sök</button>
+        </div>
+        {% call hjalp("b-q-tips", "Hur söker jag?") %}
+            Söker i beskrivning, dokumenttext (även skannade papper), avsändare, diarienummer (2026-0004-00017 eller 00017), ärendenummer (2026-0004), datum (2027-02-11), tagg, lagrum (23:2) och process.
+            <br><kbd>ord1 ord2</kbd> = något av orden, flest träffar först. <kbd>+ord</kbd> = måste finnas. <kbd>-ord</kbd> = får inte finnas. <kbd>"exakt fras"</kbd> = hela frasen.
+            <br><kbd>OCH</kbd>, <kbd>ELLER</kbd> och <kbd>( ... )</kbd> kan kombineras: <kbd>kränkning OCH (4B ELLER 5A) -utkast</kbd>.
+        {% endcall %}
+    </div>
+    {{ sokfilter(sok, processer, lagrum, kanaler, koder, sok_tagg_grupper, sok_valda_taggar, "/begaran/" ~ b.id ~ "#sok", sok_filter_aktiva, oppen=sok_filter_aktiva > 0, pf="bf") }}
+</form>
+{% if b.sokord %}<p><small>Sökord som har använts (de kommer med i svaret till personen): {% for s in b.sokord %}<a href="/begaran/{{ b.id }}?q={{ s | urlencode }}#sok">{{ s }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</small></p>{% endif %}
+{% if sok.q or sok_filter_aktiva %}
+{% if traffar %}
+<p><strong>{{ antal }} {{ "träff" if antal == 1 else "träffar" }}</strong>{% if valda %} <small>(det som redan är med visas inte)</small>{% endif %}</p>
+<div class="tabellram"><table class="traffar">
+    <caption class="visually-hidden">Träffar</caption>
+    <thead><tr><th scope="col">Nr</th><th scope="col">Datum</th><th scope="col">Beskrivning</th><th scope="col">Avsändare / mottagare</th><th scope="col">Sekretess</th><th scope="col"><span class="visually-hidden">Åtgärd</span></th></tr></thead>
+    <tbody>
+    {% for t in traffar %}
+    <tr>
+        <td class="nowrap nrcell"><a href="/handlingar/{{ t.id }}" aria-label="Handling {{ t | diarienr }}">{{ t | diarienr }}</a>{% if t.arende_nr %}<br><small><a href="/arenden/{{ t.arende_id }}" title="{{ t.arende_rubrik }}">{{ t.arende_nr }}</a></small>{% endif %}</td>
+        {% set dt = (t.datum | datum).split(" ", 1) %}<td class="datumcell"><span class="nowrap">{{ dt[0] }}</span><br><small>{{ t.riktning_text }}</small></td>
+        <td class="beskrcell">{{ rad_handling(t) }}{% if t.utdrag %}<p class="utdrag">{{ t.utdrag }}</p>{% endif %}
+            {% if t.taggar %}<p class="rad-taggar">{% for tg in t.taggar[:3] %}<span class="tagg">{{ tg.namn }}</span> {% endfor %}{% if t.taggar | length > 3 %}<small>+{{ t.taggar | length - 3 }}</small>{% endif %}</p>{% endif %}</td>
+        <td class="partcell" data-etikett="{{ 'Till' if t.riktning == 'UPPRATTAD' else 'Från' }}">{% if t.riktning == "UPPRATTAD" %}{{ (t.mottagare | kort_adress) or "–" }}{% else %}{{ (t.avsandare | kort_adress) or "–" }}{% endif %}</td>
+        <td class="sekrcell">{% for l in t.lagrum %}<span class="badge badge-varning">{{ l }}</span> {% else %}<span class="tom">–</span>{% endfor %}</td>
+        <td class="statuscell">{{ lagg_till(t, ("Sökning: " ~ sok.q) if sok.q else "Sökning med filter") }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+</table></div>
+{% if antal > traffar | length + valda | length %}<p><small>Visar de första 30 träffarna. Hittar du inte det du söker? Gör sökningen smalare.</small></p>{% endif %}
+{% else %}
+<p>Inga fler träffar.</p>
+{% endif %}
+{% endif %}
+</details>
+{% endif %}
+</section>{% endset %}
+{% if valda_forst %}{{ valda_html }}{% endif %}
+
 <section class="kort nu fas-{{ b.nu }}" id="nu" data-steg="{{ b.nu }}">
 <h2>Nästa steg</h2>
 {% if ombud and not ombud.kontrollerad and b.nu != "klar" %}{{ fullmakt_varning(b, ombud, "nu") }}{% endif %}
@@ -481,100 +580,7 @@ Sök efter {{ "personuppgifter om personen" if b.arende_typ == "BEGARAN_GDPR" el
 </section>
 {% endif %}
 
-<section class="kort" id="valda">
-<h2>Handlingar i begäran ({{ valda | length }})</h2>
-{% if b.kod == "NY" and b.ai_fel %}
-<p class="notis" role="status">AI-stödet kunde inte ta fram förslag den här gången. Sök själv nedan.</p>
-{% elif b.kod == "NY" and not b.ai_forslag_at and not ai_aktiv %}
-<p class="notis" role="status">AI-stödet har inte gett några förslag. Sök själv nedan.</p>
-{% elif b.kod == "NY" and not b.ai_forslag_at and ai_aktiv and valda %}
-<p class="notis ai-arbetar" role="status" hx-get="/begaran/{{ b.id }}/ai-lage" hx-trigger="every 5s" hx-swap="none">
-<span class="snurra" aria-hidden="true"></span>
-AI-stödet söker efter fler handlingar. Du kan lämna sidan och komma tillbaka senare. Sidan uppdateras själv när AI-stödet är klart.</p>
-{% elif b.ai_forslag_at %}
-{% set ai_valda = valda | selectattr("kalla", "equalto", "AI") | list %}
-<p><small>AI-stödet sökte{% if b.ai_sokord %} på {% for s in b.ai_sokord %}{% if kan_samla %}<a href="/begaran/{{ b.id }}?q={{ s | urlencode }}#sok">{{ s }}</a>{% else %}{{ s }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}
-i {{ b.ai_sokplatser or "diariets uppgifter och i dokumentens text" }}.
-{% if ai_valda %}Det föreslog {{ ai_valda | length }} {{ "handling" if ai_valda | length == 1 else "handlingar" }}. Kontrollera förslagen. Ta bort det som inte hör hit.{% else %}Det hittade inga handlingar.{% if b.ai_sokord and kan_samla %} Klicka på ett sökord för att se träffarna själv.{% endif %}{% endif %}
-Sökningarna kommer med i svaret till personen.</small></p>
-{% endif %}
-{% if b.kod == "NY" and ai_aktiv and b.ogranskade %}
-<p class="notis ai-arbetar" role="status" hx-get="/begaran/{{ b.id }}/ai-lage?granskning=1" hx-trigger="every 5s" hx-swap="none">
-<span class="snurra" aria-hidden="true"></span>
-AI-stödet granskar {{ "handlingen" if b.ogranskade | length == 1 else "handlingarna" }} som du lade till: hör {{ "den" if b.ogranskade | length == 1 else "de" }} till begäran, och finns det något att maska? Sidan uppdateras själv.</p>
-{% endif %}
-{% if valda %}
-<div class="tabellram"><table>
-    <thead><tr><th scope="col">Datum</th><th scope="col">Handling</th><th scope="col">Ärende</th><th scope="col">Sekretessmarkering</th><th scope="col">Varför med</th>{% if kan_samla %}<th scope="col"><span class="visually-hidden">Åtgärd</span></th>{% endif %}</tr></thead>
-    <tbody>
-    {% for t in valda %}
-    <tr>
-        <td class="nowrap">{{ (t.datum | datum).split(" ")[0] }}</td>
-        <td>{{ rad_handling(t) }}</td>
-        <td>{% if t.arende_id and t.arende_id != b.arende_id %}<a href="/arenden/{{ t.arende_id }}">{{ t.arende_nr }}</a><br><small>{{ t.arende_rubrik }}</small>{% else %}–{% endif %}</td>
-        <td>{{ markering(t) }}</td>
-        <td>{% if t.kalla == "AI" %}<span class="badge">Förslag från AI:n</span>{% else %}<span class="badge">{{ t.tillagd_namn or "Registratorn" }}</span>{% endif %}{% if t.skal %}<br><small>{{ t.skal }}</small>{% endif %}{% if t.kalla != "AI" %}{{ ai_granskning(t) }}{% endif %}{% if t.fran_personen %}<br><span class="badge badge-varning">Personen skickade den själv</span><br><small>Behövs den i svaret?</small>{% endif %}</td>
-        {% if kan_samla %}<td>
-            <form hx-post="/api/begaran/{{ b.id }}/ta-bort" hx-disabled-elt="button" class="inline">
-                <input type="hidden" name="handling_id" value="{{ t.id }}">
-                {{ tabort_knapp("Ta bort " ~ (t.beskrivning or ("handling " ~ t.id)) ~ " från begäran") }}
-            </form>
-        </td>{% endif %}
-    </tr>
-    {% endfor %}
-    </tbody>
-</table></div>
-{% else %}
-<p>Inga handlingar ännu.{% if kan_samla %} Sök fram dem nedan.{% endif %}</p>
-{% endif %}
-{% if kan_samla %}
-<details class="sokande sok-fler" id="sok"{% if sok.q or sok_filter_aktiva or not valda %} open{% endif %}>
-<summary>Sök fler handlingar</summary>
-{# Samma sökning och filter som på sidan Sök. #}
-<form method="get" action="/begaran/{{ b.id }}#sok" role="search" class="sokform">
-    <div class="form-row">
-        <label for="b-q">Sök på vad som helst</label>
-        <div class="knapprad">
-            <input type="search" id="b-q" name="q" value="{{ sok.q }}" aria-describedby="b-q-tips" placeholder="Till exempel: utredning 4B">
-            <button type="submit">Sök</button>
-        </div>
-        {% call hjalp("b-q-tips", "Hur söker jag?") %}
-            Söker i beskrivning, dokumenttext (även skannade papper), avsändare, diarienummer (2026-0004-00017 eller 00017), ärendenummer (2026-0004), datum (2027-02-11), tagg, lagrum (23:2) och process.
-            <br><kbd>ord1 ord2</kbd> = något av orden, flest träffar först. <kbd>+ord</kbd> = måste finnas. <kbd>-ord</kbd> = får inte finnas. <kbd>"exakt fras"</kbd> = hela frasen.
-            <br><kbd>OCH</kbd>, <kbd>ELLER</kbd> och <kbd>( ... )</kbd> kan kombineras: <kbd>kränkning OCH (4B ELLER 5A) -utkast</kbd>.
-        {% endcall %}
-    </div>
-    {{ sokfilter(sok, processer, lagrum, kanaler, koder, sok_tagg_grupper, sok_valda_taggar, "/begaran/" ~ b.id ~ "#sok", sok_filter_aktiva, oppen=sok_filter_aktiva > 0, pf="bf") }}
-</form>
-{% if b.sokord %}<p><small>Sökord som har använts (de kommer med i svaret till personen): {% for s in b.sokord %}<a href="/begaran/{{ b.id }}?q={{ s | urlencode }}#sok">{{ s }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</small></p>{% endif %}
-{% if sok.q or sok_filter_aktiva %}
-{% if traffar %}
-<p><strong>{{ antal }} {{ "träff" if antal == 1 else "träffar" }}</strong>{% if valda %} <small>(det som redan är med visas inte)</small>{% endif %}</p>
-<div class="tabellram"><table class="traffar">
-    <caption class="visually-hidden">Träffar</caption>
-    <thead><tr><th scope="col">Nr</th><th scope="col">Datum</th><th scope="col">Beskrivning</th><th scope="col">Avsändare / mottagare</th><th scope="col">Sekretess</th><th scope="col"><span class="visually-hidden">Åtgärd</span></th></tr></thead>
-    <tbody>
-    {% for t in traffar %}
-    <tr>
-        <td class="nowrap nrcell"><a href="/handlingar/{{ t.id }}" aria-label="Handling {{ t | diarienr }}">{{ t | diarienr }}</a>{% if t.arende_nr %}<br><small><a href="/arenden/{{ t.arende_id }}" title="{{ t.arende_rubrik }}">{{ t.arende_nr }}</a></small>{% endif %}</td>
-        {% set dt = (t.datum | datum).split(" ", 1) %}<td class="datumcell"><span class="nowrap">{{ dt[0] }}</span><br><small>{{ t.riktning_text }}</small></td>
-        <td class="beskrcell">{{ rad_handling(t) }}{% if t.utdrag %}<p class="utdrag">{{ t.utdrag }}</p>{% endif %}
-            {% if t.taggar %}<p class="rad-taggar">{% for tg in t.taggar[:3] %}<span class="tagg">{{ tg.namn }}</span> {% endfor %}{% if t.taggar | length > 3 %}<small>+{{ t.taggar | length - 3 }}</small>{% endif %}</p>{% endif %}</td>
-        <td class="partcell" data-etikett="{{ 'Till' if t.riktning == 'UPPRATTAD' else 'Från' }}">{% if t.riktning == "UPPRATTAD" %}{{ (t.mottagare | kort_adress) or "–" }}{% else %}{{ (t.avsandare | kort_adress) or "–" }}{% endif %}</td>
-        <td class="sekrcell">{% for l in t.lagrum %}<span class="badge badge-varning">{{ l }}</span> {% else %}<span class="tom">–</span>{% endfor %}</td>
-        <td class="statuscell">{{ lagg_till(t, ("Sökning: " ~ sok.q) if sok.q else "Sökning med filter") }}</td>
-    </tr>
-    {% endfor %}
-    </tbody>
-</table></div>
-{% if antal > traffar | length + valda | length %}<p><small>Visar de första 30 träffarna. Hittar du inte det du söker? Gör sökningen smalare.</small></p>{% endif %}
-{% else %}
-<p>Inga fler träffar.</p>
-{% endif %}
-{% endif %}
-</details>
-{% endif %}
-</section>
+{% if not valda_forst %}{{ valda_html }}{% endif %}
 
 
 {% if b.kod == "NY" and kan_samla and b.arende_typ != "BEGARAN_GDPR" %}

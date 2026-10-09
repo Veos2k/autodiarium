@@ -110,6 +110,9 @@ def test_invandningen_syns_och_fragas(env):
     # Inte granskad ännu: sidan säger det, och frågar innan listan intygas.
     s = BeautifulSoup(client.get(f"/begaran/{bid}").text, "html.parser")
     assert "inte granskat" in s.select_one("#valda").get_text()
+    # Listan ska kontrolleras först: den står före Nästa steg (användaren 2026-10-09).
+    ids = [x["id"] for x in s.select("section#valda, section#nu")]
+    assert ids == ["valda", "nu"]
     assert "har inte granskat" in s.select_one("form#sok-intyg")["hx-confirm"]
     assert client.get(f"/begaran/{bid}/ai-lage?granskning=1").status_code == 204
     with c:
