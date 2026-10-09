@@ -153,7 +153,9 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/begaran/{id}/ta-bort` | ADMIN, BESLUTSFATTARE | Remove a document from the request (while it is new) |
 | `POST` | `/api/begaran/{id}/till-provning` | ADMIN, BESLUTSFATTARE | The list is complete: send the request for assessment |
 | `POST` | `/api/begaran/{id}/registrering` | ADMIN, BESLUTSFATTARE | Go back to step 1: change text, channel, type and received time (status NY only; a new text makes the AI search again) |
-| `POST` | `/api/begaran/{id}/tillbaka` | ADMIN, BESLUTSFATTARE | Go back from assessment to collecting: clears the search attestation and the assignee (status NY only) |
+| `POST` | `/api/begaran/{id}/tillbaka` | ADMIN, BESLUTSFATTARE | Go back from assessment to collecting: clears the search attestation and the assignee (status NY only). Optional `skal`: the reason is kept on the request until the search is attested again, and the person who attested gets the request back with a notification |
+| `POST` | `/api/begaran/{id}/rattelse` | ADMIN, BESLUTSFATTARE | Correction to a reply already sent: a new drawn-up document in the case (the reply never changes), sent by e-mail when the person wanted e-mail. `sank_avgift=1` with `ny_avgift` lowers the fee (never raises it) |
+| `POST` | `/api/installningar/statens-avgifter` | ADMIN | Use the state's copy fees (16 § avgiftsförordningen): 9 pages free, 10 pages 50 kr, then 2 kr per page |
 | `POST` | `/api/begaran/{id}/uppgifter` | ADMIN, BESLUTSFATTARE | Change the requester's name, contact and preferred form |
 | `GET` | `/api/beslut/{id}/paket` | ADMIN, BESLUTSFATTARE | Download the decision and the released documents (zip) |
 

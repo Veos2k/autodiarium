@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_lagrumsguide.html" import lagrumsguide, lagrum_alternativ, lagrum_forklaring %}
 {% from "_ikoner.html" import tabort_knapp %}
+{% from "_hjalp.html" import hjalp %}
 {% from "_fullmakt.html" import varning as fullmakt_varning, ombudsrad %}
 {% block title %}Beslut - Autodiarium{% endblock %}
 {% block heading %}Beslut{% endblock %}
@@ -71,10 +72,7 @@
     </div>
     {% endif %}
 
-    <h3 class="beslut-steg">2. Pröva handlingarna</h3>
-    {% if b.status == "NY" %}
-    <p class="andra-info"><small>Stämmer något inte i förslaget? Vid varje handling kan du ändra maskningen eller ta bort handlingen från begäran. Du kan också lägga till fler handlingar, eller skicka tillbaka begäran till Samla handlingar (längst ned).</small></p>
-    {% endif %}
+    <div class="rubrik-hjalp"><h3 class="beslut-steg">2. Pröva handlingarna</h3>{% if b.status == "NY" %}{% call hjalp("andra-info-" ~ b.id, "Stämmer något inte i förslaget?") %}Stämmer något inte i förslaget? Vid varje handling kan du ändra maskningen eller ta bort handlingen från begäran. Du kan också lägga till fler handlingar, eller skicka tillbaka begäran till Samla handlingar (längst ned).{% endcall %}{% endif %}</div>
     {% for h in b.handlingar %}
     <details class="handling" id="h{{ b.id }}-{{ h.id }}"{% if loop.first and loop.last %} open{% endif %}>
         <summary>

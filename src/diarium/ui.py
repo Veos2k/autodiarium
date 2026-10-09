@@ -84,13 +84,40 @@ def mal_text(dagar):
     return "samma arbetsdag" if dagar == 0 else f"{dagar} arbetsdag" + ("" if dagar == 1 else "ar")
 
 
+def _avgift_exempel(s):
+    """Vad några beställningar kostar med inställningarna, så att gränsen syns: [(sidor, text)]."""
+    kr, fri, grund = s.get("avgift_kopia_kr_per_sida"), s.get("avgift_fri_sidor"), s.get("avgift_grund_kr")
+    if not kr and not grund:
+        return []
+    fri, per = int(fri or 0), float(kr or 0)
+    grund = float(grund) if grund else per
+    ut = []
+    for sidor in sorted({1, fri, fri + 1, 20, 50} - {0}):
+        belopp = 0.0 if sidor <= fri else grund + per * (sidor - fri - 1)
+        ut.append((sidor, "gratis" if not belopp else _kr(belopp) + " kr"))
+    return ut
+
+
+def _kr(x):
+    return f"{float(x):.2f}".rstrip("0").rstrip(".").replace(".", ",")
+
+
 def avgift_text(s):
-    """Avgiften för kopior i klarspråk, från inställningarna."""
-    kr, fri = s.get("avgift_kopia_kr_per_sida"), s.get("avgift_fri_sidor")
-    if not kr:
+    """Avgiften för kopior i klarspråk, från inställningarna (en dict med nyckel -> värde)."""
+    kr, fri, grund = s.get("avgift_kopia_kr_per_sida"), s.get("avgift_fri_sidor"), s.get("avgift_grund_kr")
+    if not kr and not grund:
         return None
-    kr = kr.replace(".", ",")
-    return f"{kr} kr per sida" + (f". De första {fri} sidorna är gratis" if fri and fri != "0" else "")
+    fri = int(fri or 0)
+    kr = kr or "0"
+    if not float(kr) and not float(grund or 0):
+        return "Kopiorna är gratis"
+    if not grund or float(grund) == float(kr):
+        text = f"{_kr(kr)} kr per sida"
+        return text + (f". Upp till {fri} {'sida' if fri == 1 else 'sidor'} är gratis" if fri else "")
+    if fri:
+        return (f"Upp till {fri} {'sida' if fri == 1 else 'sidor'} är gratis. {fri + 1} sidor kostar {_kr(grund)} kr"
+                f", och varje sida därutöver {_kr(kr)} kr")
+    return f"Första sidan kostar {_kr(grund)} kr, och varje sida därutöver {_kr(kr)} kr"
 
 
 def fyll_uppgifter(html):
@@ -1342,6 +1369,7 @@ def register_ui_routes(app):
             demo_kod_ = demo_kod(conn, user)
             from . import utlamning, epost
             svar_skicka, skicka_sjalv, lankar_, far_skicka, ny_lank_hinder = None, None, [], False, None
+            rattelse = None
             from . import leverans as leverans_mod
             ombud = leverans_mod.ombud_info(conn, id)
             lev = leverans_mod.vy(conn, id) if beslut else None
@@ -1355,9 +1383,15 @@ def register_ui_routes(app):
                 if b["kod"] == "BESLUTAD":
                     svar_skicka = utlamning.svar_utkast(conn, b, senaste, valda)
                     svar_skicka["med_lank"] = utlamning.med_lank(b, senaste)
+                    # Avgiften i svaret, och i beslutet om den har sänkts sedan dess (användaren 2026-10-09).
+                    svar_skicka["avgift"] = utlamning.avgift_nu(conn, b, senaste)
+                    svar_skicka["avgift_beslut"] = b.get("avgift_kr")
                     svar_skicka["till"] = utlamning._epost_adress(b.get("sokande_kontakt") or "")
                     svar_skicka["epost"] = bool(b.get("onskad_form") == "EPOST" and svar_skicka["till"]
                                                 and epost.installd())
+                if far_skicka and b.get("svar_handling_id"):
+                    # Rättelse till ett skickat svar, med förslag om avgiften har sänkts (användaren 2026-10-09).
+                    rattelse = utlamning.rattelse_forslag(conn, b, senaste) or {"text": "", "ny_avgift": None}
                 if far_skicka and (b["kod"] == "EXPEDIERAD" or (b["kod"] == "BESLUTAD" and lev["steg"] and lev["svar_sparat"])):
                     bas = utlamning.bas_url(str(request.base_url))
                     lankar_ = utlamning.lankar(conn, id)
@@ -1407,7 +1441,7 @@ def register_ui_routes(app):
             "beslutsfattare": beslutsfattare, "kan_besluta_jag": kan_besluta_jag, "ai_aktiv": ai_aktiv,
             "svar_finns_ej": svar_finns_ej, "demo_kod": demo_kod_, "svar_skicka": svar_skicka,
             "skicka_sjalv": skicka_sjalv, "lankar": lankar_, "ny_lank_hinder": ny_lank_hinder, "far_skicka": far_skicka, "ombud": ombud, "lev": lev,
-            "overk": overk_b,
+            "overk": overk_b, "rattelse": rattelse,
             "sok_filter_aktiva": sok_filter_aktiva, "sok_tagg_grupper": sok_tagg_grupper,
             "sok_valda_taggar": {int(t) for t in sok["tagg"]}, "koder": KODER, "lagrum": LAGRUM_KAT,
             "processer": [{"kod": k, "namn": v["namn"]} for k, v in IHP_KAT.items()],
@@ -2310,7 +2344,7 @@ def register_ui_routes(app):
             if aterk:
                 aterk["kod"] = delegation.kontrollkod(aterk)
                 aterk["ids"] = [p["id"] for p in aterk["personer"]]
-            from .service import mal_dagar, STANDARD_KAMMARRATT
+            from .service import mal_dagar, STANDARD_KAMMARRATT, STATENS_AVGIFTER
             mal = mal_dagar(conn)
             from . import backup as backup_modul
             backup = backup_modul.oversikt(conn)  # samma läge och varningar som på sidan Säkerhetskopia
@@ -2353,6 +2387,11 @@ def register_ui_routes(app):
             "uppgifter": [{"nyckel": n, "etikett": e, "varde": settings.get(n, "")} for n, _, e in UPPGIFTER],
             "avgift_kopia_kr_per_sida": settings.get("avgift_kopia_kr_per_sida", ""),
             "avgift_fri_sidor": settings.get("avgift_fri_sidor", ""),
+            "avgift_grund_kr": settings.get("avgift_grund_kr", ""),
+            "avgift_sammanfattning": avgift_text(settings),
+            "avgift_statens": all(settings.get(k) == v for k, v in STATENS_AVGIFTER.items()),
+            "statens_avgifter": STATENS_AVGIFTER,
+            "avgift_exempel": _avgift_exempel(settings),
             "swish_nummer": settings.get("swish_nummer", ""),
             "mal_utan": mal["utan"], "mal_med": mal["med"],
             "ai_arbetstid_fran": settings.get("ai_arbetstid_fran", "22:00"),

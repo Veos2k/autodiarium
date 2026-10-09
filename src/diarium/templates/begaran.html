@@ -322,6 +322,9 @@ Hämtad {{ x.antal }} av {{ x.max_antal }} {{ "gång" if x.max_antal == 1 else "
 Läs {{ "brevet" if lev.steg == "REKOMMENDERAT" else ("meddelandet" if lev.steg == "LEGITIMATION" else "svaret") }} och ändra det om du vill. Fyll i det som står inom [hakparentes].</p>
 <label for="svar-text">{{ "Brevet" if lev.steg == "REKOMMENDERAT" else ("Meddelandet" if lev.steg == "LEGITIMATION" else "Svaret") }} till {{ b.sokande or "personen" }}{% if svar_skicka.till %} ({{ svar_skicka.till }}){% endif %}</label>
 <textarea id="svar-text" name="text" rows="14">{{ svar_skicka.text }}</textarea>
+<p class="avgift-svar"><small><strong>Avgift i svaret:</strong> {% if svar_skicka.avgift is none %}ingen (ingen avgift är fastställd){% elif svar_skicka.avgift == 0 %}ingen{% else %}{{ "%.2f" | format(svar_skicka.avgift) | replace(".", ",") }} kr{% endif %}.
+{% if svar_skicka.avgift_beslut is not none and svar_skicka.avgift is not none and svar_skicka.avgift < svar_skicka.avgift_beslut %}Beslutet angav {{ "%.2f" | format(svar_skicka.avgift_beslut) | replace(".", ",") }} kr. Avgiften har sänkts sedan beslutet, så personen betalar den lägre.{% endif %}
+Avgiften räknas från inställningarna (<a href="/installningar#avgifter">Avgifter för kopior</a>). Texten kan du ändra innan du skickar.</small></p>
 {% if svar_skicka.med_lank %}
 <div class="form-row"><label for="max-antal">Länken fungerar</label>
 <select id="max-antal" name="max_antal"><option value="1">en gång</option><option value="2">två gånger</option><option value="3" selected>tre gånger</option></select></div>
@@ -455,6 +458,25 @@ Sök efter {{ "personuppgifter om personen" if b.arende_typ == "BEGARAN_GDPR" el
         {% endfor %}
     </select>
     <button type="submit" class="sekundar">Skicka till prövning</button>
+</form>
+</details>
+{% endif %}
+{% if rattelse is not none %}
+{# Rättelse till ett skickat svar (användaren 2026-10-09). Svaret i diariet ändras aldrig. #}
+<details class="registrering rattelse" id="rattelse"{% if rattelse.ny_avgift is not none %} open{% endif %}>
+<summary>Stämmer något inte i svaret? Skicka en rättelse</summary>
+{% if rattelse.ny_avgift is not none %}<p class="ai-invandning" role="note"><strong>Avgiften i svaret är för hög.</strong> Svaret angav {{ "%.2f" | format(b.avgift_kr) | replace(".", ",") }} kr. Med dagens inställningar blir den {{ "%.2f" | format(rattelse.ny_avgift) | replace(".", ",") }} kr. Rättelsen nedan är skriven åt dig.</p>{% endif %}
+<form hx-post="/api/begaran/{{ b.id }}/rattelse" hx-disabled-elt="button" data-kraver-inmatning>
+    <p><small>Svaret som redan är skickat står kvar i diariet: det är en allmän handling och ändras aldrig. Rättelsen blir en ny handling i ärendet{% if b.onskad_form == "EPOST" %} och skickas med e-post till personen{% endif %}.</small></p>
+    <div class="form-row">
+        <label for="rattelse-text">Rättelsen till {{ b.sokande or "personen" }}</label>
+        <textarea id="rattelse-text" name="text" rows="8" required>{{ rattelse.text }}</textarea>
+    </div>
+    {% if rattelse.ny_avgift is not none %}
+    <input type="hidden" name="ny_avgift" value="{{ rattelse.ny_avgift }}">
+    <label><input type="checkbox" name="sank_avgift" value="1" checked> Sänk avgiften i begäran till {{ "%.2f" | format(rattelse.ny_avgift) | replace(".", ",") }} kr</label>
+    {% endif %}
+    <button type="submit">Skicka rättelsen</button>
 </form>
 </details>
 {% endif %}

@@ -332,7 +332,7 @@ async def installningar_uppgifter_post(request: Request):
         with conn:
             from .ui import UPPGIFTER
             mal_andrat = False
-            for key in [n for n, _, _ in UPPGIFTER] + ["avgift_kopia_kr_per_sida", "avgift_fri_sidor", "swish_nummer",
+            for key in [n for n, _, _ in UPPGIFTER] + ["avgift_kopia_kr_per_sida", "avgift_fri_sidor", "avgift_grund_kr", "swish_nummer",
                                                        "mal_utan_sekretess_dagar", "mal_med_sekretess_dagar", "kammarratt",
                                                        "ai_arbetstid_fran", "ai_arbetstid_till"]:
                 if key not in body:
@@ -2540,6 +2540,52 @@ async def begaran_skicka(request: Request, id: int):
                     else f"/begaran/{id}?klart=sparat#skicka-sjalv")
             return JSONResponse(res, headers={"HX-Redirect": vart})
         return res
+    finally:
+        conn.close()
+
+
+@app.post("/api/installningar/statens-avgifter")
+async def installningar_statens_avgifter(request: Request):
+    """Följ statens avgifter för kopior (16 § avgiftsförordningen): 9 sidor gratis, 10 sidor 50 kr, sedan 2 kr per sida."""
+    from .service import STATENS_AVGIFTER
+    user = require_role(request, "ADMIN")
+    conn = get_db()
+    try:
+        with conn:
+            for k, v in STATENS_AVGIFTER.items():
+                fore = conn.execute("SELECT varde FROM installning WHERE nyckel = ?", (k,)).fetchone()
+                if fore and fore["varde"] == v:
+                    continue
+                conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES (?, ?)", (k, v))
+                logg(conn, "ANVANDARE", "UPDATE", "installning", k, aktor_id=str(user["id"]),
+                     orsak="Följ statens avgifter", fore=fore["varde"] if fore else None, efter=v)
+        return Response(status_code=200, headers=kvitto("Klart. Statens avgifter gäller för beslut från nu.",
+                                                        **{"HX-Refresh": "true"}))
+    finally:
+        conn.close()
+
+
+@app.post("/api/begaran/{id}/rattelse")
+async def begaran_rattelse(request: Request, id: int):
+    """Rättelse eller tillägg till ett skickat svar. Blir en ny handling i ärendet (användaren 2026-10-09)."""
+    from . import utlamning
+    from .store import get_store
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    form = await request.form()
+    ny = str(form.get("ny_avgift", "")).strip().replace(",", ".")
+    conn = get_db()
+    try:
+        try:
+            ny_avgift = float(ny) if ny and form.get("sank_avgift") else None
+            res = utlamning.skicka_rattelse(conn, get_store(), id, user, str(form.get("text", "")), ny_avgift)
+        except LookupError as e:
+            raise HTTPException(404, str(e))
+        except ValueError as e:
+            raise HTTPException(400, str(e), headers={"X-Fel-Falt": "text"})
+        besked = ("Klart. Rättelsen är skickad med e-post och sparad i ärendet." if res["epost_skickad"] else
+                  "Klart. Rättelsen är sparad i ärendet. Skicka den till personen själv: texten finns i handlingen.")
+        return Response(content=json.dumps(res), media_type="application/json",
+                        headers=kvitto(besked, **{"HX-Redirect": f"/handlingar/{res['handling_id']}"}))
     finally:
         conn.close()
 

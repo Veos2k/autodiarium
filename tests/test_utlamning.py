@@ -40,7 +40,7 @@ def test_svaret_med_lank_i_ett_steg(env):
     form = nu.find("form", attrs={"hx-post": f"/api/begaran/{bid}/skicka"})
     assert form, "ett formulär skickar svaret"
     text = form.find("textarea", attrs={"name": "text"}).get_text()
-    assert "[länken läggs in här]" in text and "{{" not in text
+    assert "[länken läggs automatiskt in här]" in text and "{{" not in text
     assert form.find("input", attrs={"name": "hall_oppet"}), "man kan hålla ärendet öppet"
     assert nu.find(attrs={"hx-post": f"/api/begaran/{bid}/expediera"}), "annat sätt finns kvar"
 

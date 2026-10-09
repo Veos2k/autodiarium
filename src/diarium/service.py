@@ -2711,21 +2711,36 @@ def avgift_rad(conn, avgift, arende_nr=None):
     return f"Avgift: {belopp}. Betala med Swish till {swish}.{meddelande}"
 
 
-def get_avgift(conn, sidor):
-    """Calculate fee from settings. Returns None if settings missing."""
-    per_sida_row = conn.execute("SELECT varde FROM installning WHERE nyckel = 'avgift_kopia_kr_per_sida'").fetchone()
-    fri_sidor_row = conn.execute("SELECT varde FROM installning WHERE nyckel = 'avgift_fri_sidor'").fetchone()
-    
-    if per_sida_row is None or fri_sidor_row is None:
+# Statens avgifter för kopior (16 § avgiftsförordningen 1992:191): upp till 9 sidor gratis, 10 sidor 50 kr,
+# varje sida därutöver 2 kr. Skolan kan välja dem under Inställningar (användaren 2026-10-09).
+STATENS_AVGIFTER = {"avgift_fri_sidor": "9", "avgift_grund_kr": "50", "avgift_kopia_kr_per_sida": "2"}
+
+
+def avgift_regler(conn):
+    """(fria sidor, grundavgift, kr per sida därutöver) från inställningarna, eller None om ingen avgift är satt.
+    Grundavgiften gäller när beställningen passerar gränsen och täcker den första sidan över den. Saknas den är den
+    samma som avgiften per sida (som förut: kr per sida över gränsen)."""
+    s = {r[0]: r[1] for r in conn.execute(
+        "SELECT nyckel, varde FROM installning WHERE nyckel IN ('avgift_kopia_kr_per_sida', 'avgift_fri_sidor', "
+        "'avgift_grund_kr')")}
+    if not s.get("avgift_kopia_kr_per_sida") and not s.get("avgift_grund_kr"):
         return None
-    
-    per_sida = float(per_sida_row["varde"])
-    fri_sidor = int(fri_sidor_row["varde"])
-    
-    if sidor <= fri_sidor:
+    per_sida = float(s.get("avgift_kopia_kr_per_sida") or 0)
+    fri = int(s.get("avgift_fri_sidor") or 0)
+    grund = float(s["avgift_grund_kr"]) if s.get("avgift_grund_kr") else per_sida
+    return fri, grund, per_sida
+
+
+def get_avgift(conn, sidor):
+    """Avgiften för så många sidor, enligt inställningarna. None om ingen avgift är satt."""
+    r = avgift_regler(conn)
+    if r is None:
+        return None
+    fri, grund, per_sida = r
+    if sidor <= fri:
         return 0.0
-    
-    return round(per_sida * (sidor - fri_sidor), 2)
+    return round(grund + per_sida * (sidor - fri - 1), 2)
+
 
 LUCKA = re.compile(r"\s")
 

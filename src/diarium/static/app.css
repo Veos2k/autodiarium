@@ -1197,6 +1197,16 @@ details.begaran-hel, form.beslut.kort {
 }
 details.begaran-hel > summary h3, form.beslut.kort > h3, h3.beslut-steg { display: inline; margin: 0; font-size: 1.15rem; color: var(--primary); }
 form.beslut.kort > h3 { display: block; margin-bottom: .5rem; }
-h3.beslut-steg { display: block; margin: 1.5rem 0 .25rem; }
+h3.beslut-steg { display: block; margin: 0; }
+.rubrik-hjalp { display: flex; align-items: center; gap: .4rem; margin: 1.5rem 0 .5rem; }
 details.begaran-hel blockquote, details.begaran-hel .epost-text { font-size: 1.05rem; background: var(--surface);
   border-radius: 8px; padding: .6rem .9rem; margin: .5rem 0; }
+
+/* Avgifter för kopior: läget nu och exempel (användaren 2026-10-09) */
+.avgift-nu { background: color-mix(in srgb, var(--primary) 6%, var(--surface)); border-left: 4px solid var(--primary);
+  border-radius: 8px; padding: .6rem 1rem; margin: .5rem 0 1rem; }
+.avgift-exempel { width: auto; min-width: 14rem; margin: .4rem 0 0; }
+.avgift-exempel-rubrik { margin: .5rem 0 0; }
+details.rattelse { margin: 1rem 0; }
+details.rattelse > summary { cursor: pointer; color: var(--primary); font-weight: 600; text-decoration: underline; }
+details.rattelse[open] { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radie, 12px); padding: .9rem 1.1rem; }

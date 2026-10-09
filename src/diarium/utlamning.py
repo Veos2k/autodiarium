@@ -21,7 +21,8 @@ from .service import (ONSKAD_FORMER, arende_avsluta, avgift_rad, fts_uppdatera, 
 
 GILTIG_DAGAR = 30
 MAX_ANTAL = (1, 2, 3)
-LANK_HAR = "[länken läggs in här]"
+LANK_HAR = "[länken läggs automatiskt in här]"
+LANK_HAR_FORUT = "[länken läggs in här]"  # äldre utkast
 DOLD_LANK = "[personlig länk – visas inte i diariet]"
 ANTAL_TEXT = {1: "en gång", 2: "två gånger", 3: "tre gånger"}
 
@@ -99,15 +100,27 @@ def med_lank(b, beslut):
     return form not in ("PA_STALLET", "HAMTAS")
 
 
+def avgift_nu(conn, b, beslut):
+    """Avgiften i svaret. Beslutet fastställde en avgift med inställningarna då. Har avgiften sänkts sedan dess (eller
+    fastställts efter beslutet) gäller den nya, lägre: personen betalar aldrig mer än det som gäller när svaret skickas.
+    En höjning efter beslutet gäller inte (användaren 2026-10-09: avgiften ändrades till 0 men svaret sa 5 kr)."""
+    avg = b.get("avgift_kr")
+    if not beslut or b.get("onskad_form") not in ("EPOST", "PAPPER", "REKOMMENDERAT", "HAMTAS"):
+        return avg
+    from .store import get_store
+    fil_ids = json.loads(beslut["omfattning"] or "{}").get("fil_ids", [])
+    if beslut["typ"] == "AVSLAG":
+        fil_ids = []
+    nu = get_avgift(conn, rakna_sidor(conn, get_store(), fil_ids))
+    if avg is None:
+        return nu
+    return min(avg, nu or 0.0)
+
+
 def svar_utkast(conn, b, beslut, valda):
     """Titel och text till svaret. Länken står som LANK_HAR tills svaret skickas."""
     from .ui import svarsmall
-    avg = b.get("avgift_kr")
-    if avg is None and beslut and b.get("onskad_form") in ("EPOST", "PAPPER", "REKOMMENDERAT", "HAMTAS"):
-        # Avgiften kan ha fastställts efter beslutet: räkna med dagens inställningar.
-        from .store import get_store
-        fil_ids = json.loads(beslut["omfattning"] or "{}").get("fil_ids", [])
-        avg = get_avgift(conn, rakna_sidor(conn, get_store(), fil_ids))
+    avg = avgift_nu(conn, b, beslut)
     giltig = (stockholm_now() + timedelta(days=GILTIG_DAGAR)).strftime("%Y-%m-%d")
     extra = {
         "{{handlingar}}": ", ".join(v.get("beskrivning") or f"handling {v['id']}" for v in valda) or "–",
@@ -256,8 +269,8 @@ def aterkalla(conn, begaran_id, user_id):
 
 
 def _fyll_lank(text, url, max_antal, giltig):
-    if LANK_HAR in text:
-        text = text.replace(LANK_HAR, url)
+    if LANK_HAR in text or LANK_HAR_FORUT in text:
+        text = text.replace(LANK_HAR, url).replace(LANK_HAR_FORUT, url)
     elif url not in text:
         text = text.rstrip() + f"\n\nHämta här: {url}"
     return text.replace(f"fungerar {ANTAL_TEXT[3]}", f"fungerar {ANTAL_TEXT[max_antal]}").replace(
@@ -340,6 +353,13 @@ def skicka(conn, store, begaran_id, user, text, bas, max_antal=3, hall_oppet=Fal
                          (nu.isoformat(), hid, begaran_id))
             logg(conn, "ANVANDARE", "UPDATE", "begaran", begaran_id, aktor_id=user_id,
                  efter=json.dumps({"status": "EXPEDIERAD", "svar_handling_id": hid}))
+        avg = avgift_nu(conn, b, beslut)
+        if avg != b.get("avgift_kr"):
+            # Avgiften sänktes efter beslutet: den lägre gäller, och det loggas (användaren 2026-10-09).
+            conn.execute("UPDATE begaran SET avgift_kr = ? WHERE id = ?", (avg, begaran_id))
+            logg(conn, "ANVANDARE", "UPDATE", "begaran", begaran_id, aktor_id=user_id,
+                 orsak="Avgiften ändrades efter beslutet. Den lägre avgiften gäller.",
+                 fore=json.dumps({"avgift_kr": b.get("avgift_kr")}), efter=json.dumps({"avgift_kr": avg}))
         epost_skickad = False
         if ska_mejla:
             epost(till, amne, text)  # fel här: inget sparas, registratorn ser felet och kan försöka igen
@@ -375,3 +395,81 @@ def svar_att_skicka_sjalv(conn, begaran_id):
         return None
     return {"text": text, "token": lank["token"] if lank else None, "till": _epost_adress(b["sokande_kontakt"] or ""),
             "papper": b["onskad_form"] in ("PAPPER", "REKOMMENDERAT")}
+
+
+def skicka_rattelse(conn, store, begaran_id, user, text, ny_avgift=None, epost=None):
+    """Rättelse eller tillägg till ett svar som redan är skickat (användaren 2026-10-09: svaret sa 5 kr fast avgiften
+    var 0). Svaret i diariet ändras aldrig: det är en allmän handling. Rättelsen blir en ny upprättad handling i
+    ärendet och skickas med e-post när personen ville ha svaret så. ny_avgift: en lägre avgift som gäller från nu.
+    Svar: dict med handling_id och epost_skickad."""
+    from . import epost as epost_mod
+    epost = epost or epost_mod.skicka
+    text = (text or "").strip()
+    if not text:
+        raise ValueError("Skriv rättelsen till personen.")
+    if len(text) > 20000:
+        raise ValueError("Rättelsen är för lång.")
+    b = conn.execute("""SELECT b.*, a.arende_nr FROM begaran b LEFT JOIN arende a ON a.id = b.arende_id
+                        WHERE b.id = ?""", (begaran_id,)).fetchone()
+    if not b:
+        raise LookupError("Begäran finns inte.")
+    b = dict(b)
+    if not b.get("svar_handling_id"):
+        raise ValueError("Svaret är inte skickat än. Ändra texten i svaret i stället.")
+    if ny_avgift is not None and (b.get("avgift_kr") is None or ny_avgift < 0 or ny_avgift >= b["avgift_kr"]):
+        raise ValueError("Avgiften kan bara sänkas i en rättelse.")
+    nu = stockholm_now()
+    user_id = str(user["id"])
+    till = _epost_adress(b.get("sokande_kontakt") or "")
+    amne = "Rättelse till svaret på din begäran" + (f" ({b['arende_nr']})" if b["arende_nr"] else "")
+    ska_mejla = b.get("onskad_form") == "EPOST" and till and epost_mod.installd()
+    try:
+        pdf = pdf_fran_markdown(f"# {amne}\n\n{text}")
+        sha = store.write(pdf)
+        beskrivning = "Rättelse till svaret på begäran om allmän handling"
+        conn.execute("""INSERT INTO handling (riktning, allman_status, upprattad_at, beskrivning, arende_id, process_kod,
+                            bevaras_till, mottagare, kanal, granskad_av, granskad_at)
+                        VALUES ('UPPRATTAD', 'ALLMAN', ?, ?, ?, '9.9', ?, ?, ?, ?, ?)""",
+                     (nu.isoformat(), beskrivning, b["arende_id"], nu.replace(year=nu.year + 7).strftime("%Y-%m-%d"),
+                      b.get("sokande_kontakt") or b.get("sokande") or None, "MEJL" if ska_mejla else "EGEN",
+                      user_id, nu.isoformat()))
+        hid = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+        conn.execute("""INSERT INTO fil (handling_id, sha256, mime, storlek, ursprungsnamn, roll, extraherad_text, skapad_at)
+                        VALUES (?, ?, 'application/pdf', ?, 'rattelse.pdf', 'ORIGINAL', ?, ?)""",
+                     (hid, sha, len(pdf), text, nu.isoformat()))
+        fts_uppdatera(conn, hid, beskrivning)
+        logg(conn, "ANVANDARE", "CREATE", "handling", hid, aktor_id=user_id,
+             efter=json.dumps({"rattelse_av_svar": b["svar_handling_id"], "begaran": begaran_id}))
+        if ny_avgift is not None:
+            conn.execute("UPDATE begaran SET avgift_kr = ? WHERE id = ?", (ny_avgift, begaran_id))
+            logg(conn, "ANVANDARE", "UPDATE", "begaran", begaran_id, aktor_id=user_id,
+                 orsak="Avgiften sänktes i en rättelse till svaret.",
+                 fore=json.dumps({"avgift_kr": b["avgift_kr"]}), efter=json.dumps({"avgift_kr": ny_avgift}))
+        epost_skickad = False
+        if ska_mejla:
+            epost(till, amne, text)
+            epost_skickad = True
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    return {"handling_id": hid, "epost_skickad": epost_skickad, "till": till}
+
+
+def rattelse_forslag(conn, b, beslut):
+    """Förslag till rättelse när svaret angav en högre avgift än den som gäller nu. None annars.
+    Svar: dict med text och ny_avgift."""
+    if not b.get("svar_handling_id") or not b.get("avgift_kr"):
+        return None
+    nu = avgift_nu(conn, {**b, "avgift_kr": None}, beslut)
+    nu = 0.0 if nu is None else nu
+    if nu >= b["avgift_kr"]:
+        return None
+    gammal = f"{b['avgift_kr']:.2f}".replace(".", ",")
+    ny = f"{nu:.2f}".replace(".", ",")
+    text = (f"Hej!\n\nI vårt svar på din begäran{' (' + b['arende_nr'] + ')' if b.get('arende_nr') else ''} stod att "
+            f"avgiften är {gammal} kr. Det var fel. " +
+            ("Ingen avgift tas ut. Du behöver inte betala något." if not nu else
+             f"Avgiften är {ny} kr.") +
+            " Har du redan betalat får du tillbaka det du betalat för mycket.\n\nVi ber om ursäkt för felet.")
+    return {"text": text, "ny_avgift": nu}
