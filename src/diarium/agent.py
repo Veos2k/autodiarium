@@ -38,6 +38,10 @@ avsandare, mottagare, beskrivning, larm.
 
 Beskrivningen döljs aldrig: skriv den alltid neutral, utan namn och känsliga uppgifter. Går det inte, skriv en mer allmän beskrivning.
 
+avsikt: tf_begaran bara när någon uttryckligen ber att få ta del av eller få kopior av handlingar (offentlighetsprincipen).
+gdpr_begaran bara när någon uttryckligen begär ut sina egna personuppgifter (registerutdrag enligt GDPR). Ett klagomål,
+en fråga, en ansökan, en anmälan eller ett samtal om något annat är inkommen_handling, också när det gäller elever.
+
 larm är null eller en av: krankning, hot, vald, oro, skyddad_identitet.
 osakerheter: lista det du inte är helt säker på (ALLMAN_STATUS, PROCESS, AVSANDARE_MOTTAGARE, DATUM,
 BESKRIVNING). Var ärlig. Hellre en osäkerhet för mycket: registratorn granskar då den handlingen noggrannare.
@@ -773,6 +777,29 @@ Utgå från handlingens sekretessmarkering när den finns. Välj det lagrum som 
 # AI:n går igenom handlingar och föreslår sekretessmarkeringar under arbetstid eller när någon ber om det.
 
 
+async def bekrafta_begaran(handling_text, llm):
+    """Andra kontrollen innan AI-stödet skapar en begäran av en ny handling. Svarar "TF", "GDPR" eller None.
+
+    Första passet gör mycket på en gång och tog ibland ett samtal eller en ansökan för en begäran (fel hittat av
+    användaren 2026-10-09: en tjänsteanteckning om en arg vårdnadshavare blev en begäran med eget ärende). Den här
+    frågan gör bara en sak. Svarar modellen inte, skapas ingen begäran: registratorn kan alltid skapa den själv."""
+    schema = {"type": "object", "properties": {
+        "begar": {"type": "string", "enum": ["TF", "GDPR", "INGEN"]},
+        "citat": {"type": "string", "maxLength": 300}}, "required": ["begar", "citat"]}
+    prompt = ("Handlingen nedan kom in till en skola, eller skrevs av skolan (till exempel en tjänsteanteckning om ett "
+              "samtal).\n\nBer någon i handlingen uttryckligen att få ta del av eller få kopior av handlingar "
+              "(TF), eller att få ut sina egna personuppgifter (GDPR)? Ett klagomål, en fråga, en ansökan, en anmälan "
+              "eller ett samtal om något annat är INGEN. Citera meningen där någon ber om handlingarna, eller skriv "
+              "tomt.\n\nHandling:\n" + str(handling_text)[:5000])
+    try:
+        sv = await llm(prompt, KONTROLL_SYSTEM, schema)
+    except Exception as e:
+        print("bekrafta_begaran misslyckades: " + str(e))
+        return None
+    begar = sv.get("begar")
+    return begar if begar in ("TF", "GDPR") and str(sv.get("citat") or "").strip() else None
+
+
 async def sekretess_natt_once(call_tool, llm, sekretess_text=""):
     """Gå igenom handlingar som ska prövas för sekretess och spara förslag."""
     try:
@@ -780,6 +807,10 @@ async def sekretess_natt_once(call_tool, llm, sekretess_text=""):
     except Exception as e:
         logging.getLogger(__name__).warning("sekretess_att_prova misslyckades: %s", e)
         return
+    if isinstance(att_prova, int):
+        # FastMCP: en lista med ett element kommer som ett enda block. Utan det här prövades en ensam handling i kön
+        # aldrig (fel hittat av användaren 2026-10-09: rutan "prövar nu sekretessen" snurrade i tio minuter).
+        att_prova = [att_prova]
     if not isinstance(att_prova, list):
         return
 
@@ -1169,7 +1200,8 @@ async def process_inkorg_once(token, llm_func=None):
                 # Check if begäran
                 avsikt = klassa_result.get("avsikt", "")
                 if avsikt in ("tf_begaran", "gdpr_begaran"):
-                    typ = "GDPR" if avsikt == "gdpr_begaran" else "TF"
+                    typ = await bekrafta_begaran(handling_text, llm_func)
+                if avsikt in ("tf_begaran", "gdpr_begaran") and typ:
                     try:
                         await session.call_tool("begaran_skapa", {
                             "kalla_handling_id": handling_id,
