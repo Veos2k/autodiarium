@@ -369,7 +369,7 @@ def vy(conn, begaran_id):
 def _klar(conn, b, user_id, hall_oppet, text):
     """Begäran blir klar. Ärendet avslutas om ingen annan begäran i det är öppen, utom när registratorn håller det öppet."""
     if (not hall_oppet and b["arende_id"] and not conn.execute(
-            "SELECT 1 FROM begaran WHERE arende_id = ? AND status != 'EXPEDIERAD' AND id != ?",
+            "SELECT 1 FROM begaran WHERE arende_id = ? AND status NOT IN ('EXPEDIERAD', 'MAKULERAD') AND id != ?",
             (b["arende_id"], b["id"])).fetchone()
             and conn.execute("SELECT status FROM arende WHERE id = ?", (b["arende_id"],)).fetchone()[0] != "AVSLUTAD"):
         arende_avsluta(conn, b["arende_id"], text, aktor=("ANVANDARE", user_id))

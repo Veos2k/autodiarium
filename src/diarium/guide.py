@@ -397,6 +397,7 @@ KLART_API = [
     ("POST", r"/api/begaran/\d+/till-provning", "Klart. Begäran väntar nu på beslut."),
     ("POST", r"/api/begaran/\d+/registrering", "Klart. Registreringen är ändrad."),
     ("POST", r"/api/begaran/\d+/tillbaka", "Klart. Begäran är tillbaka i Samla handlingar."),
+    ("POST", r"/api/begaran/\d+/ingen-begaran", "Klart. Begäran är makulerad som felregistrering."),
     ("POST", r"/api/begaran/\d+/rattelse", "Klart. Rättelsen är sparad i ärendet."),
     ("POST", r"/api/installningar/statens-avgifter", "Klart. Statens avgifter gäller för beslut från nu."),
     ("POST", r"/api/begaran/\d+/kommentar", "Klart. Kommentaren är sparad."),

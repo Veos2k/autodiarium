@@ -809,6 +809,40 @@ def handling_koppla(conn, handling_id, arende_id, aktor=("SYSTEM", None)):
              aktor_id=aktor[1])
 
 
+def begaran_ingen(conn, begaran_id, skal, aktor=("ANVANDARE", None)):
+    """Det här är ingen begäran: den registrerades av misstag, oftast av AI-stödet (användaren 2026-10-09). Begäran
+    får status MAKULERAD och ärendet avslutas, med skälet. Numret står kvar i diariet. Handlingen som togs för en
+    begäran blir en vanlig handling igen, utan ärende, så att den kan läggas i rätt ärende (eller makuleras).
+    Handlingar som AI-stödet föreslog släpps. Bara medan begäran är öppen (NY): efter ett beslut gäller omprövning."""
+    skal = " ".join((skal or "").split())
+    if len(skal) < 5:
+        raise ValueError("Skriv kort varför det inte är en begäran.")
+    b = conn.execute("SELECT id, status, arende_id, kalla_handling_id FROM begaran WHERE id = ?", (begaran_id,)).fetchone()
+    if not b:
+        raise LookupError("begaran")
+    if b["status"] != "NY":
+        raise ValueError("Begäran är redan beslutad eller klar. Då gäller omprövning, inte felregistrering.")
+    nu = stockholm_now().isoformat()
+    with conn:
+        conn.execute("DELETE FROM begaran_handling WHERE begaran_id = ?", (begaran_id,))
+        conn.execute("UPDATE begaran SET status = 'MAKULERAD', kalla_handling_id = NULL, tilldelad_id = NULL, "
+                     "kontroll_notering = ? WHERE id = ?", (skal, begaran_id))
+        logg(conn, aktor[0], "UPDATE", "begaran", begaran_id, aktor_id=aktor[1], orsak="Ingen begäran: " + skal,
+             fore=json.dumps({"status": "NY", "kalla_handling_id": b["kalla_handling_id"]}),
+             efter=json.dumps({"status": "MAKULERAD", "kalla_handling_id": None}))
+        if b["kalla_handling_id"]:
+            conn.execute("UPDATE handling SET arende_id = NULL WHERE id = ? AND arende_id = ?",
+                         (b["kalla_handling_id"], b["arende_id"]))
+            logg(conn, aktor[0], "UPDATE", "handling", b["kalla_handling_id"], aktor_id=aktor[1],
+                 fore=json.dumps({"arende_id": b["arende_id"]}), efter=json.dumps({"arende_id": None}),
+                 orsak="Handlingen var ingen begäran")
+        if b["arende_id"]:
+            conn.execute("UPDATE arende SET status = 'AVSLUTAD', avslutad_at = ? WHERE id = ?", (nu, b["arende_id"]))
+            logg(conn, aktor[0], "UPDATE", "arende", b["arende_id"], aktor_id=aktor[1],
+                 efter=json.dumps({"status": "AVSLUTAD", "motivering": "Felregistrerad: ingen begäran. " + skal}))
+    return b["kalla_handling_id"]
+
+
 def arende_avsluta(conn, arende_id, motivering, aktor=("SYSTEM", None)):
     """Avsluta ett ärende."""
     with conn:
@@ -3329,8 +3363,8 @@ def makulera_hinder(conn, handling_id):
     if h["gallrad_at"]:
         return "Handlingen är gallrad."
     if conn.execute("SELECT 1 FROM begaran WHERE kalla_handling_id = ?", (handling_id,)).fetchone():
-        return ("Handlingen är själva begäran i ett ärende. Är begäran registrerad av misstag, avsluta den på "
-                "begäransidan och skriv varför.")
+        return ("Handlingen är själva begäran i ett ärende. Är det ingen begäran, öppna begäran och välj "
+                "Det här är ingen begäran. Sedan är handlingen en vanlig handling igen.")
     if conn.execute("SELECT 1 FROM begaran_handling bh JOIN begaran b ON b.id = bh.begaran_id "
                     "WHERE bh.handling_id = ? AND b.status != 'NY'", (handling_id,)).fetchone():
         return "Handlingen har prövats i en begäran."

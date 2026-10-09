@@ -195,7 +195,7 @@ Vill personen ha handlingar och inte en lista över sina uppgifter, välj Allmä
 <p>Använd det här bara om registreringen blev fel: samma handling två gånger, fel fil, eller något som inte är en handling hos skolan (till exempel ett privat meddelande). En allmän handling som hör till skolan får inte tas bort. Den bevaras och gallras bara enligt informationshanteringsplanen.</p>
 <p>Numret står kvar i diariet, märkt makulerad, med anledningen. Filen och personuppgifterna tas bort. Det går inte att ångra.</p>
 {% if makulera_hinder %}
-<p class="notis" role="status"><strong>Den här registreringen går inte att makulera.</strong> {{ makulera_hinder }}</p>
+<p class="notis" role="status"><strong>Den här registreringen går inte att makulera.</strong> {{ makulera_hinder }}{% for b in begaranden if b.ar_kalla and b.status == "NY" %} <a href="/begaran/{{ b.id }}#ingen-begaran">Öppna begäran {{ b.arende_nr }}</a>{% endfor %}</p>
 {% else %}
 <form hx-post="/api/handlingar/{{ handling.id }}/makulera" hx-disabled-elt="find button" data-kraver-inmatning
       hx-confirm="Makulera registreringen av handling {{ handling | diarienr }}? Filen tas bort, och det går inte att ångra.">

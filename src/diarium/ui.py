@@ -230,8 +230,8 @@ jinja_env.filters["kort_adress"] = kort_adress
 
 
 BEGARAN_STATUS = {"NY": "Öppen – samlar handlingar och prövar", "BESLUTAD": "Beslutad – ska skickas",
-                  "EXPEDIERAD": "Klar"}
-BEGARAN_STEG = {"NY": 2, "BESLUTAD": 4, "EXPEDIERAD": 5}
+                  "EXPEDIERAD": "Klar", "MAKULERAD": "Ingen begäran – felregistrerad"}
+BEGARAN_STEG = {"NY": 2, "BESLUTAD": 4, "EXPEDIERAD": 5, "MAKULERAD": 5}
 
 
 
@@ -368,6 +368,8 @@ def begaran_nu(conn, user, kod, har_valda, tilldelad_id, intygad=True):
     from .delegation import kan_besluta as _kan_besluta
     if kod == "EXPEDIERAD":
         return "klar"
+    if kod == "MAKULERAD":
+        return "makulerad"
     if kod == "BESLUTAD":
         return "skicka"
     if kod != "NY" or not har_valda or (not intygad and user["roll"] == "ADMIN"):
@@ -389,7 +391,7 @@ def begaran_rad(b, now):
     if b.get("typ"):
         b["typ"] = KODER.get(b["typ"], b["typ"])
     b["tidsmal_klass"], b["tidsmal_text"] = "", ""
-    if b["kod"] == "EXPEDIERAD":
+    if b["kod"] in ("EXPEDIERAD", "MAKULERAD"):
         return b
     try:
         from .service import tid_kvar  # räknar i arbetsdagar: helger och helgdagar räknas inte

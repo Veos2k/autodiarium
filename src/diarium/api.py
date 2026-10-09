@@ -2296,6 +2296,31 @@ async def begaran_registrering_endpoint(request: Request, id: int):
         conn.close()
 
 
+@app.post("/api/begaran/{id}/ingen-begaran")
+async def begaran_ingen_endpoint(request: Request, id: int):
+    """Det här är ingen begäran (registrerad av misstag). Begäran makuleras, ärendet avslutas och handlingen
+    blir en vanlig handling igen (användaren 2026-10-09)."""
+    from .service import begaran_ingen
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    form = await request.form()
+    conn = get_db()
+    try:
+        try:
+            hid = begaran_ingen(conn, id, str(form.get("skal", "")), aktor=("ANVANDARE", str(user["id"])))
+        except LookupError:
+            raise HTTPException(404, "Begäran finns inte.")
+        except ValueError as e:
+            raise HTTPException(400, str(e), headers={"X-Fel-Falt": "skal"})
+        mal = f"/handlingar/{hid}" if hid else f"/begaran/{id}"
+        return Response(content=json.dumps({"ok": True}),
+                        headers=kvitto("Klart. Begäran är makulerad som felregistrering och ärendet är avslutat."
+                                       + (" Handlingen är en vanlig handling igen: lägg den i rätt ärende." if hid else ""),
+                                       **{"HX-Redirect": mal}),
+                        media_type="application/json")
+    finally:
+        conn.close()
+
+
 @app.post("/api/begaran/{id}/tillbaka")
 async def begaran_tillbaka_endpoint(request: Request, id: int):
     """Från Pröva tillbaka till Samla handlingar. Sökintyget och vem som ska pröva tas bort."""
@@ -2689,7 +2714,7 @@ async def arende_avsluta_endpoint(request: Request, id: int):
             raise HTTPException(404, "Ärendet finns inte.")
         if a["status"] == "AVSLUTAD":
             raise HTTPException(409, "Ärendet är redan avslutat.")
-        if conn.execute("SELECT 1 FROM begaran WHERE arende_id = ? AND status != 'EXPEDIERAD'", (id,)).fetchone():
+        if conn.execute("SELECT 1 FROM begaran WHERE arende_id = ? AND status NOT IN ('EXPEDIERAD', 'MAKULERAD')", (id,)).fetchone():
             raise HTTPException(409, "Begäran i ärendet är inte klar. Gör klart begäran först.")
         anteckning = str(form.get("anteckning", "")).strip()[:500]
         arende_avsluta(conn, id, anteckning or None, aktor=("ANVANDARE", str(user["id"])))

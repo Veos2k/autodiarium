@@ -148,6 +148,19 @@
 </form>
 </details>
 {% endif %}
+{# AI-stödet (eller någon) tog en handling för en begäran. Då makuleras begäran här (användaren 2026-10-09). #}
+<details class="registrering" id="ingen-begaran">
+<summary>Det här är ingen begäran</summary>
+<form hx-post="/api/begaran/{{ b.id }}/ingen-begaran" hx-disabled-elt="button" data-kraver-inmatning
+      hx-confirm="Makulera begäran som felregistrering och avsluta ärendet?">
+    <p><small>Begäran makuleras och ärendet avslutas. Numret står kvar i diariet med anledningen.{% if b.kalla_handling_id %} Handlingen som togs för en begäran blir en vanlig handling igen, utan ärende. Du kommer till den och kan lägga den i rätt ärende.{% endif %}</small></p>
+    <div class="form-row">
+        <label for="ib-skal">Anledning</label>
+        <textarea id="ib-skal" name="skal" rows="2" required minlength="5" maxlength="500" placeholder="Till exempel: tjänsteanteckning om ett samtal, ingen begäran om handlingar"></textarea>
+    </div>
+    <button type="submit" class="fara">Makulera begäran</button>
+</form>
+</details>
 </div>
 {% elif b.kod == "BESLUTAD" %}
 <p class="tillbaka-rad"><small>Beslutet är fattat och kan inte ändras här. Ska det ändras görs en omprövning.</small></p>
@@ -260,8 +273,10 @@ AI-stödet granskar {{ "handlingen" if b.ogranskade | length == 1 else "handling
 
 <section class="kort nu fas-{{ b.nu }}" id="nu" data-steg="{{ b.nu }}">
 <h2>Nästa steg</h2>
-{% if ombud and not ombud.kontrollerad and b.nu != "klar" %}{{ fullmakt_varning(b, ombud, "nu") }}{% endif %}
-{% if b.nu == "klar" and not valda and not beslut %}
+{% if ombud and not ombud.kontrollerad and b.nu not in ("klar", "makulerad") %}{{ fullmakt_varning(b, ombud, "nu") }}{% endif %}
+{% if b.nu == "makulerad" %}
+<p id="ingen-begaran-klar"><strong>Det här var ingen begäran.</strong> Den registrerades av misstag och är makulerad. Ärendet är avslutat. Numret står kvar i diariet med anledningen{% if b.kontroll_notering %}: {{ b.kontroll_notering }}{% endif %}.</p>
+{% elif b.nu == "klar" and not valda and not beslut %}
 <p>Begäran är avslutad. {{ "Inga personuppgifter fanns." if b.arende_typ == "BEGARAN_GDPR" else "Inga handlingar fanns." }} Den avslutades {{ b.expedierad_at | datum }}.</p>
 {% elif b.nu == "klar" %}
 <p>Begäran är klar. Den expedierades {{ b.expedierad_at | datum }}.{% if b.svar_epost_at %} Svaret skickades med e-post {{ b.svar_epost_at | datum }}.{% endif %}</p>
@@ -479,7 +494,7 @@ Sök efter {{ "personuppgifter om personen" if b.arende_typ == "BEGARAN_GDPR" el
 </form>
 </details>
 {% endif %}
-{% if b.nu != "klar" %}
+{% if b.nu not in ("klar", "makulerad") %}
 <p><a href="/">Fortsätt senare</a> <small>Begäran står kvar i din lista Att göra nu på Idag.</small></p>
 {% endif %}
 </section>
