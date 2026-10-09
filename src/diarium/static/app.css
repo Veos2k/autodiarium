@@ -1229,9 +1229,10 @@ details.rattelse[open] { background: var(--surface); border: 1px solid var(--bor
 @keyframes ai-stapel { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
 @media (prefers-reduced-motion: reduce) { .ai-stapel span { animation: none; width: 100%; opacity: .5; } }
 
-/* AI-stödet har formulerat om en text: ikonen sitter i fältet, där ögat sitter på inloggningssidan (användaren 2026-10-09). */
+/* AI-stödet har formulerat om en text: pilen sitter i fältet, där ögat sitter på inloggningssidan (användaren 2026-10-09).
+   Medan AI-stödet skriver är fältet låst och täckt av en pulserande yta med texten Genererar förslag. */
 .formulera-falt { position: relative; display: block; }
-.formulera-falt > input, .formulera-falt > textarea { width: 100%; padding-right: 2.7rem; }
+.formulera-falt > input, .formulera-falt > textarea { width: 100%; max-width: none; padding-right: 2.7rem; box-sizing: border-box; }
 .formulera-vaxla { position: absolute; top: 50%; right: .25rem; transform: translateY(-50%);
     width: 2.1rem; height: 2.1rem; min-width: 24px; min-height: 24px; padding: 0; margin: 0;
     display: inline-flex; align-items: center; justify-content: center;
@@ -1241,12 +1242,19 @@ details.rattelse[open] { background: var(--surface); border: 1px solid var(--bor
 .formulera-falt.flera-rader .formulera-vaxla:hover { transform: none; }
 .formulera-falt:not(.flera-rader) .formulera-vaxla:hover { transform: translateY(-50%); }
 .formulera-vaxla:focus-visible { outline: 3px solid var(--focus); outline-offset: 0; }
-.formulera-vaxla svg { width: 1.2rem; height: 1.2rem; display: block; pointer-events: none; }
-.formulera-falt.arbetar::after { content: ""; position: absolute; right: .8rem; width: 1rem; height: 1rem; top: calc(50% - .5rem);
-    border-radius: 50%; border: 2px solid color-mix(in srgb, var(--primary) 25%, transparent); border-top-color: var(--primary);
-    animation: snurra .9s linear infinite; }
-.formulera-falt.flera-rader.arbetar::after { top: auto; bottom: .7rem; }
+.formulera-vaxla svg { width: 1.2rem; height: 1.2rem; display: block; pointer-events: none; transition: transform .15s ease; }
+.formulera-vaxla[aria-pressed="true"] svg { transform: scaleX(-1); }  /* din egen text: pilen pekar fram till förslaget */
+.formulera-falt.arbetar > input, .formulera-falt.arbetar > textarea { color: transparent; cursor: progress; }
 .formulera-falt.arbetar .formulera-vaxla { visibility: hidden; }
+.formulera-falt.arbetar::after { content: attr(data-arbetar-text); position: absolute; inset: 0; display: flex;
+    align-items: center; justify-content: center; gap: .5rem; padding: 0 .8rem; text-align: center;
+    border-radius: calc(var(--radie) * .6); border: 1px solid color-mix(in srgb, var(--primary) 45%, var(--surface));
+    color: var(--primary); font-weight: 600; font-size: .92rem; letter-spacing: .01em; cursor: progress;
+    background: linear-gradient(110deg, color-mix(in srgb, var(--primary) 7%, var(--surface)) 30%,
+                color-mix(in srgb, var(--primary) 20%, var(--surface)) 50%, color-mix(in srgb, var(--primary) 7%, var(--surface)) 70%);
+    background-size: 250% 100%; animation: ai-genererar 1.6s ease-in-out infinite; }
+@keyframes ai-genererar { 0% { background-position: 100% 0; opacity: .85; } 50% { opacity: 1; } 100% { background-position: -150% 0; opacity: .85; } }
+@media (prefers-reduced-motion: reduce) { .formulera-falt.arbetar::after { animation: none; } }
 .formulera-notis { display: block; color: var(--muted); margin-top: .2rem; }
 .formulera-notis:empty { display: none; }
 

@@ -1182,7 +1182,6 @@ document.querySelectorAll('[data-flikar]').forEach(rad => {
 // Ikonen i fältet (där ögat sitter på inloggningssidan) växlar mellan AI-stödets text och personens egen.
 (function () {
     const PIL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>';
-    const GNISTA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15v4M17 17h4"/></svg>';
     const csrf = () => (document.cookie.match(/(?:^|; )csrf=([^;]+)/) || [])[1] || '';
 
     function delar(f) {
@@ -1190,6 +1189,8 @@ document.querySelectorAll('[data-flikar]').forEach(rad => {
         if (!ram) {
             ram = document.createElement('span');
             ram.className = 'formulera-falt' + (f.tagName === 'TEXTAREA' ? ' flera-rader' : '');
+            ram.style.maxWidth = getComputedStyle(f).maxWidth;  // ytan och pilen hålls inne i fältet
+            ram.dataset.arbetarText = 'Genererar förslag …';
             f.parentNode.insertBefore(ram, f);
             ram.appendChild(f);
             const knapp = document.createElement('button');
@@ -1204,6 +1205,14 @@ document.querySelectorAll('[data-flikar]').forEach(rad => {
         return {ram, knapp: ram.querySelector('.formulera-vaxla'), notis: ram.nextElementSibling};
     }
 
+    // Låst medan AI-stödet skriver: ingen kan skriva i fältet samtidigt.
+    function las(f, ram, pa) {
+        ram.classList.toggle('arbetar', pa);
+        if (ram.nextElementSibling && ram.nextElementSibling.classList.contains('formulera-notis')) ram.nextElementSibling.hidden = pa;
+        if (pa) { if (!f.readOnly) f.dataset.lastAvAi = '1'; f.readOnly = true; f.setAttribute('aria-busy', 'true'); }
+        else { if (f.dataset.lastAvAi) { f.readOnly = false; delete f.dataset.lastAvAi; } f.removeAttribute('aria-busy'); }
+    }
+
     function satt(f, text) {
         f.dataset.aiSatter = '1';
         f.value = text;
@@ -1216,19 +1225,19 @@ document.querySelectorAll('[data-flikar]').forEach(rad => {
         f.dataset.lage = lage;
         satt(f, lage === 'ai' ? f.dataset.aiText : f.dataset.egenText);
         knapp.hidden = false;
-        knapp.innerHTML = lage === 'ai' ? PIL : GNISTA;
+        knapp.innerHTML = PIL;  // bara pilen; vänd när din egen text visas (användaren 2026-10-09)
         const etikett = lage === 'ai' ? 'Byt tillbaka till din egen text' : 'Använd AI-stödets formulering';
         knapp.setAttribute('aria-label', etikett); knapp.title = etikett;
         knapp.setAttribute('aria-pressed', lage === 'egen' ? 'true' : 'false');
         notis.textContent = lage === 'ai' ? 'AI-stödet har formulerat om din text. Pilen i fältet tar tillbaka din egen.'
-                                          : 'Din egen text. Stjärnan i fältet visar AI-stödets formulering igen.';
+                                          : 'Din egen text. Pilen i fältet visar AI-stödets formulering igen.';
     }
 
     function glom(f) {
         if (!f.dataset.lage && !f.dataset.arbetar) return;
         const {knapp, notis, ram} = delar(f);
         delete f.dataset.lage; delete f.dataset.aiText; delete f.dataset.egenText;
-        knapp.hidden = true; notis.textContent = ''; ram.classList.remove('arbetar');
+        knapp.hidden = true; notis.textContent = ''; las(f, ram, false);
     }
 
     async function formulera(f, egen) {
@@ -1237,8 +1246,8 @@ document.querySelectorAll('[data-flikar]').forEach(rad => {
         const {ram, notis} = delar(f);
         const nr = (Number(f.dataset.arbetar) || 0) + 1;
         f.dataset.arbetar = nr;
-        ram.classList.add('arbetar');
-        notis.textContent = 'AI-stödet formulerar om texten …';
+        las(f, ram, true);
+        if (!f.dataset.lage) notis.textContent = '';
         const body = new URLSearchParams({falt: f.dataset.formulera, text: egen});
         const sam = f.dataset.sammanhang && document.querySelector(f.dataset.sammanhang);
         if (sam) body.set('sammanhang', sam.dataset.egenText || sam.value);
@@ -1250,7 +1259,7 @@ document.querySelectorAll('[data-flikar]').forEach(rad => {
         } catch (e) { ny = null; }
         if (String(f.dataset.arbetar) !== String(nr)) return;  // ett nyare anrop gäller
         delete f.dataset.arbetar;
-        ram.classList.remove('arbetar');
+        las(f, ram, false);
         const nu = f.dataset.lage === 'ai' ? f.dataset.egenText : f.value.trim();
         if (nu !== egen || f.dataset.lage === 'egen') { if (!f.dataset.lage) notis.textContent = ''; return; }  // personen har skrivit vidare
         if (!ny) { if (!f.dataset.lage) notis.textContent = ''; return; }
@@ -1262,14 +1271,14 @@ document.querySelectorAll('[data-flikar]').forEach(rad => {
     // Har personen hunnit skriva något läggs inget in. Ikonen tar tillbaka det tomma fältet.
     const fyll = async f => {
         const {ram, notis} = delar(f);
-        ram.classList.add('arbetar'); f.dataset.arbetar = '1';
-        notis.textContent = 'AI-stödet skriver ett förslag …';
+        f.dataset.arbetar = '1';
+        las(f, ram, true);
         let ny = null;
         try {
             const r = await fetch(f.dataset.aiForslag, {method: 'POST', headers: {'X-CSRF': csrf()}});
             if (r.ok) ny = (await r.json()).text;
         } catch (e) { ny = null; }
-        ram.classList.remove('arbetar'); delete f.dataset.arbetar;
+        las(f, ram, false); delete f.dataset.arbetar;
         if (!ny || f.value.trim()) { if (!f.dataset.lage) notis.textContent = ''; return; }
         f.dataset.egenText = ''; f.dataset.aiText = ny;
         visa(f, 'ai');
