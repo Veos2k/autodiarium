@@ -886,6 +886,9 @@ def begaran_andra_registrering(conn, begaran_id, text, kanal, typ, mottagen_at, 
         if ny_text:
             conn.execute("UPDATE begaran SET ai_forslag_at = NULL, ai_sokord = NULL, ai_fel = NULL, "
                          "ai_sokplatser = NULL WHERE id = ?", (begaran_id,))
+            # Handlingar som någon lade till granskas igen mot den nya texten.
+            conn.execute("UPDATE begaran_handling SET ai_granskad_at = NULL, ai_passar = NULL, ai_kommentar = NULL "
+                         "WHERE begaran_id = ?", (begaran_id,))
         if arende_typ != b["arende_typ"]:
             conn.execute("UPDATE arende SET typ = ?, rubrik = ? WHERE id = ?",
                          (arende_typ, "Begäran enligt GDPR" if typ == "GDPR" else "Begäran om allmän handling",
@@ -2028,6 +2031,61 @@ def begaran_foresla(conn, begaran_id, provning, aktor=("AI", None),
              aktor_id=aktor[1], modell=modell, manual_version=manual_version)
         begaran_tidsmal_uppdatera(conn, begaran_id, aktor)
 
+
+
+def begaran_att_granska(conn, max_antal=10):
+    """Handlingar som en person har lagt till i en öppen begäran och som AI-stödet inte har granskat
+    (användaren 2026-10-09). AI-stödet kontrollerar att de hör till begäran och letar efter uppgifter som ska maskas."""
+    from .intake import handling_text
+    ut = []
+    for r in conn.execute("""
+            SELECT bh.begaran_id, bh.handling_id, bh.status, bh.lagrum, h.beskrivning, h.sekretess_lagrum,
+                   h.sekretess_ai_at, b.begaran_text, b.kalla_handling_id, a.typ
+            FROM begaran_handling bh JOIN begaran b ON b.id = bh.begaran_id
+            JOIN handling h ON h.id = bh.handling_id LEFT JOIN arende a ON a.id = b.arende_id
+            WHERE b.status = 'NY' AND bh.kalla != 'AI' AND bh.ai_granskad_at IS NULL
+            ORDER BY bh.tillagd_at LIMIT ?""", (max_antal,)):
+        r = dict(r)
+        text = handling_text(conn, r["kalla_handling_id"])[:6000] if r["kalla_handling_id"] else ""
+        r["text"] = text or r.pop("begaran_text") or ""
+        r.pop("begaran_text", None)
+        r["sekretess_lagrum"] = json.loads(r["sekretess_lagrum"] or "[]")
+        r["har_maskning"] = bool(conn.execute(
+            "SELECT 1 FROM maskning m JOIN fil f ON f.id = m.fil_id WHERE f.handling_id = ? AND m.status = 'FORSLAG' LIMIT 1",
+            (r["handling_id"],)).fetchone())
+        ut.append(r)
+    return ut
+
+
+def begaran_handling_granskad(conn, begaran_id, handling_id, passar, kommentar="", lagrum=None, motivering=None,
+                              aktor=("AI", "AI")):
+    """Spara AI-stödets granskning av en handling som en person lade till i begäran.
+    passar: JA, NEJ eller OSAKER (hör den till det som begärs?). lagrum: AI-stödet hittade känsliga uppgifter;
+    är handlingen bedömd som offentlig blir bedömningen då DELVIS med det lagrummet. Beslutsfattaren avgör."""
+    if passar not in ("JA", "NEJ", "OSAKER"):
+        raise ValueError("passar ska vara JA, NEJ eller OSAKER.")
+    if lagrum and lagrum not in LAGRUM:
+        raise ValueError(f"okänt lagrum: {lagrum}")
+    rad = conn.execute("SELECT bh.status, bh.lagrum, b.status AS bstatus FROM begaran_handling bh "
+                       "JOIN begaran b ON b.id = bh.begaran_id WHERE bh.begaran_id = ? AND bh.handling_id = ?",
+                       (begaran_id, handling_id)).fetchone()
+    if not rad:
+        raise LookupError(f"Handling {handling_id} finns inte i begäran {begaran_id}.")
+    if rad["bstatus"] != "NY":
+        raise BegaranLast(f"Begäran är i status {rad['bstatus']}, inte NY.")
+    with conn:
+        conn.execute("UPDATE begaran_handling SET ai_granskad_at = ?, ai_passar = ?, ai_kommentar = ? "
+                     "WHERE begaran_id = ? AND handling_id = ?",
+                     (stockholm_now().isoformat(), passar, (kommentar or "").strip()[:1000], begaran_id, handling_id))
+        if lagrum and rad["status"] == "OFFENTLIG":
+            conn.execute("UPDATE begaran_handling SET status = 'DELVIS', lagrum = ?, motivering = ? "
+                         "WHERE begaran_id = ? AND handling_id = ?",
+                         (lagrum, motivering or f"AI-stödet hittade uppgifter som kan omfattas av {lagrum}.",
+                          begaran_id, handling_id))
+        logg(conn, aktor[0], "UPDATE", "begaran", begaran_id,
+             efter=json.dumps({"handling_id": handling_id, "ai_passar": passar, "ai_kommentar": kommentar,
+                               "lagrum": lagrum}, ensure_ascii=False),
+             aktor_id=aktor[1], orsak="AI-stödet granskade en tillagd handling")
 
 
 def begaran_vantande(conn):

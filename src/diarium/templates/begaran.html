@@ -17,6 +17,14 @@
 </form>
 {% elif t.id in valda_id %}<small>Med i begäran</small>{% endif %}
 {%- endmacro %}
+{# AI-stödets granskning av en handling som någon lade till (användaren 2026-10-09). #}
+{% macro ai_granskning(t) -%}
+{% if t.ai_passar == "NEJ" %}<p class="ai-invandning" role="note"><strong>AI-stödet: hör troligen inte till begäran.</strong> {{ t.ai_kommentar or "" }}{% if kan_samla %} Ta bort den om den inte ska med.{% endif %}</p>
+{% elif t.ai_passar == "OSAKER" %}<p class="ai-invandning" role="note"><strong>AI-stödet är osäkert på om den hör till begäran.</strong> {{ t.ai_kommentar or "" }}</p>
+{% elif t.ai_passar == "JA" %}<br><small>AI-stödet: hör till begäran. {{ t.ai_kommentar or "" }}</small>
+{% elif b.kod == "NY" and ai_aktiv %}<br><small class="ai-granskar"><span class="snurra" aria-hidden="true"></span> AI-stödet granskar handlingen.</small>
+{% elif b.kod == "NY" %}<br><small>AI-stödet har inte granskat handlingen. Det är inte igång just nu.</small>{% endif %}
+{%- endmacro %}
 {% macro markering(t) -%}
 {% for l in t.sekretess_lagrum | fran_json %}<span class="badge badge-varning">{{ l }}</span> {% else %}–{% endfor %}
 {%- endmacro %}
@@ -92,6 +100,8 @@
 
 {% set steg_nu = {"samla": 2, "prova": 3, "skicka": 4, "klar": 5}.get(b.nu, b.steg) %}
 {{ stegrad(["Ta emot", "Samla handlingar", "Pröva och besluta", "Skicka"], steg_nu, "Var begäran är i processen") }}
+{# AI-stödets invändningar mot tillagda handlingar: frågas innan listan intygas och innan beslutet (användaren 2026-10-09). #}
+{% set ai_fraga %}{% if b.invandningar %}AI-stödet tror inte att {{ b.invandningar | map(attribute="beskrivning") | join(", ") }} hör till begäran. {% endif %}{% if b.ogranskade %}AI-stödet har inte granskat {{ b.ogranskade | map(attribute="beskrivning") | join(", ") }} ännu. {% endif %}{% if b.invandningar or b.ogranskade %}Gå vidare ändå?{% endif %}{% endset %}
 {# Gå tillbaka ett steg (användaren 2026-10-08): Pröva -> Samla handlingar -> Ta emot. Efter beslutet: omprövning. #}
 {% if user.roll in ("ADMIN", "BESLUTSFATTARE") and b.kod == "NY" %}
 <div class="tillbaka-rad">
@@ -302,7 +312,7 @@ Sök efter {{ "personuppgifter om personen" if b.arende_typ == "BEGARAN_GDPR" el
 {% endif %}
 {% elif b.nu == "samla" %}
 <p>Är listan klar? Pröva den direkt{% if not kan_besluta_jag %}: det som är offentligt kan du lämna ut själv{% endif %}.</p>
-<form id="sok-intyg" hx-post="/api/begaran/{{ b.id }}/till-provning" hx-disabled-elt="button">
+<form id="sok-intyg" hx-post="/api/begaran/{{ b.id }}/till-provning" hx-disabled-elt="button"{% if ai_fraga %} hx-confirm="{{ ai_fraga }}"{% endif %}>
 {% if b.sokning_intygad_at %}
 <p>Sökningen intygades av {{ b.sokning_intygad_av_namn or "–" }} {{ b.sokning_intygad_at | datum }}: {{ b.sokning_platser_text }}.</p>
 {% else %}
@@ -321,7 +331,7 @@ Sök efter {{ "personuppgifter om personen" if b.arende_typ == "BEGARAN_GDPR" el
 <details class="annan-provar"{% if not kan_besluta_jag and (valda | selectattr("sekretess_lagrum") | list or valda | selectattr("provning") | rejectattr("provning", "equalto", "OFFENTLIG") | list) %} open{% endif %}>
 <summary>Vill du att någon annan prövar{% if not kan_besluta_jag %}, till exempel om något kan behöva maskas{% endif %}?</summary>
 <p>Välj vem. Hen får begäran i sin lista Att göra, och du går vidare till nästa sak.</p>
-<form hx-post="/api/begaran/{{ b.id }}/till-provning" hx-disabled-elt="button" hx-include="#sok-intyg" data-kraver-inmatning>
+<form hx-post="/api/begaran/{{ b.id }}/till-provning" hx-disabled-elt="button" hx-include="#sok-intyg" data-kraver-inmatning{% if ai_fraga %} hx-confirm="{{ ai_fraga }}"{% endif %}>
     <label for="nu-beslutsfattare">Vem ska pröva?</label>
     <select id="nu-beslutsfattare" name="beslutsfattare" required>
         <option value="" selected disabled>Välj</option>
@@ -353,7 +363,7 @@ Sök efter {{ "personuppgifter om personen" if b.arende_typ == "BEGARAN_GDPR" el
         {% elif bar == "tom" %}Sök efter det som begärs och lägg till det, eller avsluta begäran om inget finns.
         {% elif bar == "prova" %}Pröva handlingarna och fatta beslut.
         {% else %}Beslutet är fattat. Spara svaret till personen.{% endif %}</p>
-        {% if bar == "samla" %}<button type="button" hx-post="/api/begaran/{{ b.id }}/till-provning" hx-disabled-elt="this">Listan är klar – pröva nu</button>
+        {% if bar == "samla" %}<button type="button" hx-post="/api/begaran/{{ b.id }}/till-provning" hx-disabled-elt="this"{% if ai_fraga %} hx-confirm="{{ ai_fraga }}"{% endif %}>Listan är klar – pröva nu</button>
         {% elif bar == "prova" %}<a class="knapp" href="/beslut#b{{ b.id }}">Pröva nu</a>
         {% elif bar == "skicka" %}<a class="knapp" href="#skicka-svar">Till svaret</a>
         {% else %}<a class="knapp sekundar" href="#nu">Till nästa steg</a>{% endif %}
@@ -488,6 +498,11 @@ i {{ b.ai_sokplatser or "diariets uppgifter och i dokumentens text" }}.
 {% if ai_valda %}Det föreslog {{ ai_valda | length }} {{ "handling" if ai_valda | length == 1 else "handlingar" }}. Kontrollera förslagen. Ta bort det som inte hör hit.{% else %}Det hittade inga handlingar.{% if b.ai_sokord and kan_samla %} Klicka på ett sökord för att se träffarna själv.{% endif %}{% endif %}
 Sökningarna kommer med i svaret till personen.</small></p>
 {% endif %}
+{% if b.kod == "NY" and ai_aktiv and b.ogranskade %}
+<p class="notis ai-arbetar" role="status" hx-get="/begaran/{{ b.id }}/ai-lage?granskning=1" hx-trigger="every 5s" hx-swap="none">
+<span class="snurra" aria-hidden="true"></span>
+AI-stödet granskar {{ "handlingen" if b.ogranskade | length == 1 else "handlingarna" }} som du lade till: hör {{ "den" if b.ogranskade | length == 1 else "de" }} till begäran, och finns det något att maska? Sidan uppdateras själv.</p>
+{% endif %}
 {% if valda %}
 <div class="tabellram"><table>
     <thead><tr><th scope="col">Datum</th><th scope="col">Handling</th><th scope="col">Ärende</th><th scope="col">Sekretessmarkering</th><th scope="col">Varför med</th>{% if kan_samla %}<th scope="col"><span class="visually-hidden">Åtgärd</span></th>{% endif %}</tr></thead>
@@ -498,7 +513,7 @@ Sökningarna kommer med i svaret till personen.</small></p>
         <td>{{ rad_handling(t) }}</td>
         <td>{% if t.arende_id and t.arende_id != b.arende_id %}<a href="/arenden/{{ t.arende_id }}">{{ t.arende_nr }}</a><br><small>{{ t.arende_rubrik }}</small>{% else %}–{% endif %}</td>
         <td>{{ markering(t) }}</td>
-        <td>{% if t.kalla == "AI" %}<span class="badge">Förslag från AI:n</span>{% else %}<span class="badge">{{ t.tillagd_namn or "Registratorn" }}</span>{% endif %}{% if t.skal %}<br><small>{{ t.skal }}</small>{% endif %}{% if t.fran_personen %}<br><span class="badge badge-varning">Personen skickade den själv</span><br><small>Behövs den i svaret?</small>{% endif %}</td>
+        <td>{% if t.kalla == "AI" %}<span class="badge">Förslag från AI:n</span>{% else %}<span class="badge">{{ t.tillagd_namn or "Registratorn" }}</span>{% endif %}{% if t.skal %}<br><small>{{ t.skal }}</small>{% endif %}{% if t.kalla != "AI" %}{{ ai_granskning(t) }}{% endif %}{% if t.fran_personen %}<br><span class="badge badge-varning">Personen skickade den själv</span><br><small>Behövs den i svaret?</small>{% endif %}</td>
         {% if kan_samla %}<td>
             <form hx-post="/api/begaran/{{ b.id }}/ta-bort" hx-disabled-elt="button" class="inline">
                 <input type="hidden" name="handling_id" value="{{ t.id }}">

@@ -1238,12 +1238,16 @@ def register_ui_routes(app):
             valda = [dict(r) for r in conn.execute("""
                 SELECT h.id, h.beskrivning, h.avsandare, h.mottagare, h.riktning, h.sekretess_lagrum, h.arende_id,
                        COALESCE(NULLIF(h.upprattad_at, ''), h.inkom_at) AS datum, a.arende_nr, a.rubrik AS arende_rubrik,
-                       bh.status AS provning, bh.lagrum, bh.kalla, bh.skal, bh.tillagd_at, u.namn AS tillagd_namn
+                       bh.status AS provning, bh.lagrum, bh.kalla, bh.skal, bh.tillagd_at, u.namn AS tillagd_namn,
+                       bh.ai_granskad_at, bh.ai_passar, bh.ai_kommentar
                 FROM begaran_handling bh JOIN handling h ON h.id = bh.handling_id
                 LEFT JOIN arende a ON a.id = h.arende_id
                 LEFT JOIN anvandare u ON CAST(u.id AS TEXT) = bh.tillagd_av
                 WHERE bh.begaran_id = ? ORDER BY datum""", (id,))]
             valda_id = {v["id"] for v in valda}
+            # AI-stödets invändningar mot handlingar som någon lade till (visas innan listan intygas).
+            b["invandningar"] = [v for v in valda if v["kalla"] != "AI" and v["ai_passar"] in ("NEJ", "OSAKER")]
+            b["ogranskade"] = [v for v in valda if v["kalla"] != "AI" and not v["ai_granskad_at"]]
             if b["kod"] == "NY" and valda:
                 b["steg"] = 3
 
@@ -1416,6 +1420,12 @@ def register_ui_routes(app):
             if not b:
                 raise HTTPException(404, "Begäran finns inte.")
             b = dict(b)
+            if request.query_params.get("granskning"):
+                # Väntar på AI-stödets granskning av handlingar som någon lade till (användaren 2026-10-09).
+                kvar = conn.execute("SELECT 1 FROM begaran_handling WHERE begaran_id = ? AND kalla != 'AI' "
+                                    "AND ai_granskad_at IS NULL LIMIT 1", (id,)).fetchone()
+                return Response(None, status_code=204) if kvar and b["status"] == "NY" else \
+                    Response("", headers={"HX-Refresh": "true"})
             # AI:n är klar när ai_forslag_at eller ai_fel är satt
             if b["ai_forslag_at"] or b["ai_fel"]:
                 headers = {"HX-Refresh": "true"}

@@ -68,6 +68,8 @@ The AI cannot create, change or close a case, or file a document in one.
 |---|---|---|
 | `begaran_skapa` | Registers | Registers a request for public documents or personal data from an incoming document (for example an e-mail that asks for documents), so that the time to answer starts from when it came in. A person handles the request. |
 | `begaran_vantande` | Read | Requests that wait for the AI's proposal |
+| `begaran_att_granska` | Read | Documents that a person added to an open request and that the AI has not checked yet |
+| `begaran_handling_granskad` | Registers | The AI's check of an added document: does it belong to the request (`JA`, `NEJ`, `OSAKER`), a short comment, and a `lagrum` if it found sensitive data (an `OFFENTLIG` assessment then becomes `DELVIS`) |
 | `begaran_foresla` | Proposal | Proposes which documents answer a request, and an assessment for each (public, partly secret with a legal provision, secret) |
 | `maskning_foresla` | Proposal | Proposes masking boxes in a file: a text (found on every page) or an area on a page, with the legal provision. A decision-maker decides. |
 | `begaran_ai_klar` | Registers | Marks that the AI has gone through a request, with the search words it used, and how the person wants the documents if the letter says so |

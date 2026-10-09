@@ -113,7 +113,8 @@ def beslut_data(conn, store, user=None):
         b["kommentarer"] = kommentarer[::-1]
         handlingar, nummer = [], 0
         for h in conn.execute(
-                "SELECT h.id, h.beskrivning, bh.status, bh.lagrum, bh.motivering, h.sekretess_lagrum "
+                "SELECT h.id, h.beskrivning, bh.status, bh.lagrum, bh.motivering, h.sekretess_lagrum, "
+                "bh.kalla, bh.ai_granskad_at, bh.ai_passar, bh.ai_kommentar "
                 "FROM begaran_handling bh JOIN handling h ON h.id = bh.handling_id "
                 "WHERE bh.begaran_id = ? ORDER BY h.id", (b["id"],)):
             h = dict(h)
@@ -139,6 +140,9 @@ def beslut_data(conn, store, user=None):
             h["sidor"] = _sidor(store, dict(fil) if fil else None, rutor)
             handlingar.append(h)
         b["handlingar"] = handlingar
+        # AI-stödets invändningar mot handlingar som någon lade till (användaren 2026-10-09): frågas före beslutet.
+        b["invandningar"] = [h for h in handlingar if h["kalla"] != "AI" and h["ai_passar"] in ("NEJ", "OSAKER")]
+        b["ogranskade"] = [h for h in handlingar if h["kalla"] != "AI" and not h["ai_granskad_at"]]
         b["forslag"] = _forslag([h["status"] for h in handlingar])
         # Ombud (kan ha betydelse för sekretessprövningen) och om något kan komma att lämnas ut trots sekretess:
         # då visas valet av hur det lämnas ut. Servern avgör sedan (leverans.kanslig_utlamning).

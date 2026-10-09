@@ -412,6 +412,40 @@ def tool_arende_foresla(handling_id: int, arende_id: int = 0, ny_rubrik: str = "
         conn.close()
 
 
+@mcp.tool(name="begaran_att_granska")
+def tool_begaran_att_granska() -> list:
+    """Handlingar som en person lade till i en öppen begäran och som AI:n inte har granskat. Kontrollera att varje
+    handling hör till det som begärs, och leta efter uppgifter som ska maskas. Spara med begaran_handling_granskad."""
+    conn = connect(_get_db_path())  # auth done in AuthMiddleware
+    try:
+        from .service import begaran_att_granska
+        rader = begaran_att_granska(conn)
+        if rader:
+            _check_rate()
+            _audit(conn, "begaran_att_granska", {}, "AI")
+        return rader
+    finally:
+        conn.close()
+
+
+@mcp.tool(name="begaran_handling_granskad")
+def tool_begaran_handling_granskad(begaran_id: int, handling_id: int, passar: str, kommentar: str = "",
+                                   lagrum: str | None = None, motivering: str | None = None) -> dict:
+    """Spara granskningen av en tillagd handling. passar: JA, NEJ eller OSAKER (hör handlingen till det som begärs?).
+    kommentar: kort skäl till personen. lagrum: om handlingen har känsliga uppgifter (bedömningen blir då DELVIS)."""
+    _check_rate()
+    conn = connect(_get_db_path())  # auth done in AuthMiddleware
+    try:
+        from .service import begaran_handling_granskad
+        args = {"begaran_id": begaran_id, "handling_id": handling_id, "passar": passar, "lagrum": lagrum}
+        _audit(conn, "begaran_handling_granskad", args, "AI")
+        begaran_handling_granskad(conn, begaran_id, handling_id, passar, kommentar, lagrum or None, motivering,
+                                  aktor=("AI", "AI"))
+        return {"begaran_id": begaran_id, "handling_id": handling_id}
+    finally:
+        conn.close()
+
+
 @mcp.tool(name="begaran_vantande")
 def tool_begaran_vantande() -> list:
     """Listar begäranden som väntar på AI-förslag."""

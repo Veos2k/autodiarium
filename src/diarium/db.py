@@ -316,6 +316,9 @@ CREATE TABLE IF NOT EXISTS begaran_handling (
     skal TEXT,
     tillagd_av TEXT,
     tillagd_at TEXT,
+    ai_granskad_at TEXT,
+    ai_passar TEXT,
+    ai_kommentar TEXT,
     PRIMARY KEY (begaran_id, handling_id)
 );
 
@@ -469,6 +472,13 @@ def _nya_kolumner(conn):
                     "kr_underrattad_at TEXT"):
             if col.split()[0] not in ov_cols:
                 conn.execute(f"ALTER TABLE overklagande ADD COLUMN {col}")
+    # AI-stödets granskning av handlingar som en person lade till i en begäran (användaren 2026-10-09):
+    # hör den till begäran (JA/NEJ/OSAKER), och finns känsliga uppgifter som behöver maskas.
+    bh_cols = [r[1] for r in conn.execute("PRAGMA table_info(begaran_handling)")]
+    if bh_cols:
+        for col in ("ai_granskad_at TEXT", "ai_passar TEXT", "ai_kommentar TEXT"):
+            if col.split()[0] not in bh_cols:
+                conn.execute(f"ALTER TABLE begaran_handling ADD COLUMN {col}")
     # nya kolumner för användare
     anv_cols = [r[1] for r in conn.execute("PRAGMA table_info(anvandare)")]
     if anv_cols and "far_besluta" not in anv_cols:

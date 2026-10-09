@@ -80,6 +80,12 @@
             <span class="ai-utkast-label">AI-utkast – du beslutar</span>
             <p><strong>{{ h.provning }}</strong>{% if h.lagrum %} – {% set lank = h.lagrum | lagrum_lank %}{% if lank %}<a href="{{ lank }}" target="_blank" rel="noopener" title="Läs om {{ h.lagrum }} i lagwikin">{{ h.lagrum }}</a>{% else %}{{ h.lagrum }}{% endif %}{% set info = h.lagrum | lagrum_info %}{% if info %}<br><small class="lagrum-kort">Skyddar: {{ info.skyddar }}</small>{% endif %}{% endif %}</p>
             {% if h.motivering %}<p>{{ h.motivering }}</p>{% endif %}
+            {% if h.kalla != "AI" %}
+            {% if h.ai_passar == "NEJ" %}<p class="ai-invandning" role="note"><strong>AI-stödet: handlingen hör troligen inte till begäran.</strong> {{ h.ai_kommentar or "" }} Den lades till av en person. Ta bort den från begäran om den inte ska med.</p>
+            {% elif h.ai_passar == "OSAKER" %}<p class="ai-invandning" role="note"><strong>AI-stödet är osäkert på om handlingen hör till begäran.</strong> {{ h.ai_kommentar or "" }}</p>
+            {% elif h.ai_passar == "JA" %}<p><small>AI-stödet har granskat handlingen som en person lade till: den hör till begäran. {{ h.ai_kommentar or "" }}</small></p>
+            {% else %}<p class="ai-invandning" role="note">En person lade till handlingen. AI-stödet har inte granskat den ännu: varken om den hör till begäran eller om något ska maskas.</p>{% endif %}
+            {% endif %}
         </div>
         {% if h.sidor %}
         {% if h.pdf_kopia %}<p><small>Originalet är inte en PDF. Du ser och maskar en PDF-kopia av det. Originalet sparas oförändrat i diariet, och personen får den maskade kopian.</small></p>{% endif %}
@@ -163,7 +169,10 @@
         {% endfor %}
     </div>
     {% else %}
-    <form class="beslut kort" hx-post="/api/begaran/{{ b.id }}/beslut" hx-disabled-elt="button">
+    {% set ai_kontroll %}{% if b.invandningar %}AI-stödet tror inte att {{ b.invandningar | map(attribute="beskrivning") | join(", ") }} hör till begäran. {% endif %}{% if b.ogranskade %}AI-stödet har inte granskat {{ b.ogranskade | map(attribute="beskrivning") | join(", ") }}.{% endif %}{% endset %}
+    {% set ai_fraga = (ai_kontroll | trim ~ " Besluta ändå?") if (b.invandningar or b.ogranskade) else "" %}
+    <form class="beslut kort" hx-post="/api/begaran/{{ b.id }}/beslut" hx-disabled-elt="button"{% if ai_fraga %} hx-confirm="{{ ai_fraga }}"{% endif %}>
+        {% if b.invandningar or b.ogranskade %}<p class="ai-invandning" role="note"><strong>Kontrollera först:</strong> {{ ai_kontroll | trim }} Läs AI-stödets kommentar vid handlingen ovan.</p>{% endif %}
         <p>Beslutet gäller: {% for h in b.handlingar %}{{ h.beskrivning }}{% if not loop.last %}, {% endif %}{% endfor %}.</p>
         <fieldset>
             <legend>Beslut</legend>

@@ -1173,3 +1173,8 @@ details.begaran > summary .begaran-meta .bricka { margin: 0 .3rem; text-indent: 
 .tillbaka-rad details.registrering > summary { cursor: pointer; color: var(--primary); font-weight: 600; text-decoration: underline; }
 .tillbaka-rad details.registrering[open] { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radie, 12px); padding: .9rem 1.1rem; }
 .tillbaka-rad details.registrering form { margin-top: .75rem; }
+
+/* AI-stödets invändning mot en tillagd handling (användaren 2026-10-09). Blå, inte hotfull. */
+.ai-invandning { margin: .4rem 0 0; padding: .45rem .65rem; border-left: 3px solid var(--primary);
+  background: color-mix(in srgb, var(--primary) 8%, transparent); border-radius: 6px; font-size: .9rem; }
+.ai-granskar .snurra { display: inline-block; width: .8em; height: .8em; vertical-align: -.1em; }

@@ -259,6 +259,8 @@ def test_mcp_tool_names():
         "inkorg_lista", "handling_hamta", "handling_klassa", "sok",
         "arende_sok",
         "begaran_skapa", "begaran_foresla", "begaran_vantande", "begaran_ai_klar",
+        # AI-stödet granskar handlingar som en person lade till i en begäran (2026-10-09).
+        "begaran_att_granska", "begaran_handling_granskad",
         "maskning_foresla",
         "utkast_skapa", "rattelse_foresla", "gallring_foresla", "notifiera",
         "sekretess_att_prova", "sekretess_forslag_spara",

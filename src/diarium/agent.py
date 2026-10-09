@@ -400,6 +400,112 @@ async def granska_kanslighet(handling_text, llm=None):
     return lagrum_for_kategorier(svar.get("kategorier")), (svar.get("skal") or "").strip()
 
 
+async def foresla_maskning(call_tool, llm, text, hid, lagrum):
+    """Be språkmodellen hitta exakta texter att maska i handlingens PDF:er och föreslå dem en ruta i taget.
+    text: det som begärs. Fel (text som inte finns, modellen svarar inte) hoppas över. Svarar med antalet rutor."""
+    antal = 0
+    try:
+        h = await call_tool("handling_hamta", {"id": hid})
+        for f in h.get("filer", []):
+            if not (f.get("mime") == "application/pdf" and f.get("extraherad_text")
+                    and f.get("roll") in ("ORIGINAL", "BILAGA", "PDF")):
+                continue
+            doc_text = f["extraherad_text"][:8000]
+            rutor_schema = {
+                "type": "object",
+                "properties": {"rutor": {"type": "array", "items": {
+                    "type": "object",
+                    "properties": {"text": {"type": "string"}, "lagrum": {"type": "string", "enum": [lagrum]}},
+                    "required": ["text", "lagrum"]}}},
+                "required": ["rutor"]
+            }
+            rutor_prompt = f"""Begäran: {text}
+
+Dokumentet:
+{doc_text}
+
+Lagrum: {lagrum}
+
+Hitta exakta texter som ska maskeras (namn, personuppgifter). Ge bara exakta citat från dokumentet.
+
+{VARDNADSHAVARE}"""
+            rutor_sv = await llm(rutor_prompt, BEGARAN_SYSTEM, rutor_schema)
+            # En ruta i taget
+            for ruta in rutor_sv.get("rutor", []):
+                t = ruta.get("text", "").strip()
+                if not t:
+                    continue
+                try:
+                    await call_tool("maskning_foresla", {"fil_id": f["id"], "rutor": [{"text": t, "lagrum": lagrum}]})
+                    antal += 1
+                except Exception:
+                    pass  # Text hittades inte – ignorera
+    except Exception:
+        pass
+    return antal
+
+
+_GRANSK_FEL = {}  # (begaran_id, handling_id) -> antal misslyckade försök
+
+
+async def begaran_granska_once(call_tool, llm, sekretess_text=""):
+    """Granska handlingar som en person lade till i en öppen begäran (användaren 2026-10-09):
+    1. Hör handlingen till det som begärs? (JA, NEJ eller OSAKER med ett kort skäl.)
+    2. Finns känsliga uppgifter? Har handlingen ett lagrum (markering eller AI-granskning) och inga föreslagna
+       rutor: föreslå maskning. Beslutsfattaren avgör allt."""
+    att_granska = await call_tool("begaran_att_granska", {})
+    if isinstance(att_granska, dict):
+        att_granska = [att_granska]  # FastMCP: en lista med ett element kommer som ett enda block.
+    if not isinstance(att_granska, list):
+        return
+    for g in att_granska:
+        bid, hid = g["begaran_id"], g["handling_id"]
+        try:
+            h = await call_tool("handling_hamta", {"id": hid})
+            doc_text = json.dumps(h, ensure_ascii=False, default=str)[:8000]
+            typ_text = ("Registerutdrag enligt GDPR: personens egna personuppgifter."
+                        if g.get("typ") == "BEGARAN_GDPR" else "Begäran om allmän handling enligt TF.")
+            sv = await llm(f"""Typ: {typ_text}
+Begäran: {g.get("text") or ""}
+
+En person har lagt till den här handlingen i svaret:
+{doc_text}
+
+Hör handlingen till det som begärs? JA om den är det som begärs. NEJ om den handlar om något annat än det som
+begärs (ett annat ämne, en annan händelse eller en annan sorts handling). OSAKER bara om begäran är så otydlig att det
+inte går att avgöra. skal: en kort mening till personen om varför.""", BEGARAN_SYSTEM, {
+                "type": "object",
+                "properties": {"passar": {"enum": ["JA", "NEJ", "OSAKER"]}, "skal": {"type": "string"}},
+                "required": ["passar", "skal"]})
+            passar = sv.get("passar") if sv.get("passar") in ("JA", "NEJ", "OSAKER") else "OSAKER"
+            kommentar = (sv.get("skal") or "").strip()
+            # Känsliga uppgifter: bedömningen, markeringen eller en ny granskning.
+            lagrum = g.get("lagrum") or next((x for x in g.get("sekretess_lagrum") or [] if x), None)
+            nytt_lagrum, motivering = None, None
+            if not lagrum and not h.get("sekretess_ai_at"):
+                funna, skal3 = await granska_kanslighet(doc_text, llm)
+                if funna:
+                    lagrum = nytt_lagrum = funna[0]
+                    motivering = f"AI-granskningen hittade känsliga uppgifter ({nytt_lagrum}): {skal3}".strip()
+            if lagrum and not g.get("har_maskning"):
+                antal = await foresla_maskning(call_tool, llm, g.get("text") or "", hid, lagrum)
+                if antal:
+                    kommentar += f" AI-stödet föreslår {antal} {'ruta' if antal == 1 else 'rutor'} att maska ({lagrum})."
+            await call_tool("begaran_handling_granskad", {
+                "begaran_id": bid, "handling_id": hid, "passar": passar, "kommentar": kommentar.strip(),
+                **({"lagrum": nytt_lagrum, "motivering": motivering} if nytt_lagrum else {})})
+        except Exception as e:
+            logging.getLogger(__name__).warning("granskning av handling %s i begäran %s misslyckades: %s", hid, bid, e)
+            _GRANSK_FEL[(bid, hid)] = _GRANSK_FEL.get((bid, hid), 0) + 1
+            if _GRANSK_FEL[(bid, hid)] >= 3:  # Försök inte för evigt: säg till att det inte gick.
+                try:
+                    await call_tool("begaran_handling_granskad", {
+                        "begaran_id": bid, "handling_id": hid, "passar": "OSAKER",
+                        "kommentar": "AI-stödet kunde inte granska handlingen. Kontrollera själv att den hör till begäran."})
+                except Exception:
+                    pass
+
+
 async def begaran_forslag_once(call_tool, llm, sekretess_text=""):
     """Gå igenom begäran som väntar och ge AI-förslag."""
     from .katalog import LAGRUM
@@ -636,60 +742,7 @@ Utgå från handlingens sekretessmarkering när den finns. Välj det lagrum som 
             for hid, lagrum in delvis_entries:
                 if not lagrum:
                     continue  # Utan lagrum kan ingen maskning föreslås.
-                try:
-                    h = await call_tool("handling_hamta", {"id": hid})
-                    filer = h.get("filer", [])
-                    for f in filer:
-                        if f.get("mime") == "application/pdf" and f.get("extraherad_text") and f.get("roll") in ("ORIGINAL", "BILAGA", "PDF"):
-                            doc_text = f["extraherad_text"][:8000]
-                            
-                            rutor_schema = {
-                                "type": "object",
-                                "properties": {
-                                    "rutor": {
-                                        "type": "array",
-                                        "items": {
-                                            "type": "object",
-                                            "properties": {
-                                                "text": {"type": "string"},
-                                                "lagrum": {"type": "string", "enum": [lagrum]}
-                                            },
-                                            "required": ["text", "lagrum"]
-                                        }
-                                    }
-                                },
-                                "required": ["rutor"]
-                            }
-                            
-                            rutor_prompt = f"""Begäran: {text}
-
-Dokumentet:
-{doc_text}
-
-Lagrum: {lagrum}
-
-Hitta exakta texter som ska maskeras (namn, personuppgifter). Ge bara exakta citat från dokumentet.
-
-{VARDNADSHAVARE}"""
-                            
-                            rutor_sv = await llm(rutor_prompt, BEGARAN_SYSTEM, rutor_schema)
-                            rutor = rutor_sv.get("rutor", [])
-                            
-                            # En ruta i taget
-                            for ruta in rutor:
-                                t = ruta.get("text", "").strip()
-                                if not t:
-                                    continue
-                                try:
-                                    await call_tool("maskning_foresla", {
-                                        "fil_id": f["id"],
-                                        "rutor": [{"text": t, "lagrum": lagrum}]
-                                    })
-                                except Exception:
-                                    pass  # Text hittades inte – ignorera
-                
-                except Exception:
-                    pass
+                await foresla_maskning(call_tool, llm, text, hid, lagrum)
             
             # Spara förslagen
             if provning:
@@ -967,6 +1020,7 @@ async def process_inkorg_once(token, llm_func=None):
             if not [x for x in inkorg if time.time() - _MISSLYCKADE.get(x.get("id"), 0) >= OMFORSOK_EFTER]:
                 if riktig_modell:
                     await begaran_forslag_once(mcp_call_tool(session), ask_llm, sekretess_text)
+                    await begaran_granska_once(mcp_call_tool(session), ask_llm, sekretess_text)
                     await arende_forslag_once(mcp_call_tool(session), ask_llm)
                 return
 
@@ -1193,6 +1247,7 @@ async def process_inkorg_once(token, llm_func=None):
             # Begäran: AI-förslag på handlingar (bara med den riktiga modellen; testerna anropar steget själva).
             if riktig_modell:
                 await begaran_forslag_once(mcp_call_tool(session), ask_llm, sekretess_text)
+                await begaran_granska_once(mcp_call_tool(session), ask_llm, sekretess_text)
                 await arende_forslag_once(mcp_call_tool(session), ask_llm)
             # Annars (test) görs begäran- och ärendesteget utanpå.
 
