@@ -448,6 +448,7 @@ def _now():
     return datetime.now(ZoneInfo("Europe/Stockholm")).strftime("%Y-%m-%d")
 
 jinja_env.globals["now"] = _now
+from .service import sekretess_direkt as _sekretess_direkt  # noqa: E402
 from .service import SAKERHET_TEXT as _SAKERHET_TEXT, SAKERHET_FORKLARING as _SAKERHET_FORKLARING  # noqa: E402
 jinja_env.globals["sakerhet_text"] = _SAKERHET_TEXT
 jinja_env.globals["sakerhet_forklaring"] = _SAKERHET_FORKLARING
@@ -843,14 +844,14 @@ def register_ui_routes(app):
             sida = 1
         # En lång lista laddas en sida i taget: sidan visar de första, och nästa sida hämtas när man rullar ned
         # (bara_rader=1 ger bara raderna). visade=N: så många rader visades, så att Tillbaka visar lika många igen.
-        from .soklista import PER_SIDA, arende_lista, arende_antal
+        from .soklista import PER_SIDA, AUTO_VISA, MAX_VISA, arende_lista, arende_antal
         qp = request.query_params
         bara_rader = qp.get("bara_rader") == "1"
         try:
             visade = int(qp.get("visade", "0"))
         except ValueError:
             visade = 0
-        visade = min(500, visade - visade % PER_SIDA) if visade > PER_SIDA and not bara_rader else 0
+        visade = min(MAX_VISA, visade - visade % PER_SIDA) if visade > PER_SIDA and not bara_rader else 0
         conn = get_db()
         try:
             visa = "arenden" if qp.get("visa") == "arenden" else "handlingar"
@@ -918,8 +919,10 @@ def register_ui_routes(app):
             html = render_template(mall, {"res": res, "arenden_lista": arenden_lista, "lank": lank, "user": user,
                                           "koder": KODER, "processnamn": {k: v["namn"] for k, v in IHP.items()},
                                           "sida_nu": sida_nu, "sidor": sidor, "visar": visar, "fler_url": fler_url,
-                                          "kolumner": 6 if visa == "arenden" else 7, "antal_alla": antal_aktiv})
-            return Response(html, media_type="text/html", headers={"HX-Replace-Url": arende_url(visade=min(500, sida_nu * PER_SIDA)) if visa == "arenden" else lank(visade=min(500, sida_nu * PER_SIDA), sida="")})
+                                          "kolumner": 6 if visa == "arenden" else 7, "antal_alla": antal_aktiv,
+                                          "max_visa": MAX_VISA, "auto_visa": AUTO_VISA, "per_sida": PER_SIDA,
+                                          "csv_url": None if visa == "arenden" else "/sok.csv?" + urlencode([(k, v) for k, v in bas])})
+            return Response(html, media_type="text/html", headers={"HX-Replace-Url": arende_url(visade=min(MAX_VISA, sida_nu * PER_SIDA)) if visa == "arenden" else lank(visade=min(MAX_VISA, sida_nu * PER_SIDA), sida="")})
         html = render_template("sok.html", {
             "active": "sok", "user": user, "q": p["q"], "p": p, "res": res, "resultat": res["rader"],
             "arenden": arenden, "tagg_grupper": grupper, "valda_taggar": {int(t) for t in p["tagg"]},
@@ -929,6 +932,8 @@ def register_ui_routes(app):
             "utdrag": "/diarieutdrag.csv?" + urlencode([(k, v) for k, v in bas]),
             "kanaler": ["INTAKE", "MEJL", "BREV", "SKANNER", "UPLOAD", "TELEFON", "BESOK", "EGEN", "DIGITAL", "USB"],
             "sida_nu": sida_nu, "sidor": sidor, "visar": visar, "fler_url": fler_url,
+            "max_visa": MAX_VISA, "auto_visa": AUTO_VISA, "per_sida": PER_SIDA,
+            "csv_url": None if visa == "arenden" else "/sok.csv?" + urlencode([(k, v) for k, v in bas]),
             "visa": visa, "arenden_lista": arenden_lista, "arenden_antal": arenden_antal, "a_status": a_status, "a_typ": a_typ,
             "typ_antal": typ_antal, "typlank": lambda t: arende_url(typ=t),
             "a_sort": a_sort, "a_ordning": a_ordning, "processnamn": {k: v["namn"] for k, v in IHP.items()},
@@ -1740,21 +1745,30 @@ def register_ui_routes(app):
         """AI-stödets läge för en handling (sidan frågar medan AI-stödet arbetar). När förslagen är klara säger
         svaret det (HX-Trigger: ai-klar), och sidan laddas om med förslagen, om man inte redan har börjat skriva."""
         from urllib.parse import quote
-        from .guide import ai_lage
+        from .guide import ai_lage, ai_lage_klar
         user = require_user(request)
         if user["roll"] == "REVISOR":
             raise HTTPException(403, "Revisorn har inte tillgång till den här sidan.")
         conn = get_db()
         try:
-            h = conn.execute("SELECT id, process_kod, granskad_av, gallrad_at FROM handling WHERE id = ?", (id,)).fetchone()
+            h = conn.execute("SELECT id, process_kod, granskad_av, gallrad_at, makulerad_at, sekretess_ai_at, "
+                             "sekretess_ai_begard_at FROM handling WHERE id = ?", (id,)).fetchone()
             if not h:
                 raise HTTPException(404, "Handlingen finns inte.")
             lage = ai_lage(conn, h)
         finally:
             conn.close()
         liten = request.query_params.get("liten") == "1"
+        steg2 = bool(lage and lage.get("steg") == 2)
+        if steg2 and liten:
+            # Listan på Skapa: uppgifterna är ifyllda, och det är vad listan visar.
+            lage, steg2 = ai_lage_klar(), False
         html = render_template("_ai_lage.html", {"lage": lage, "hid": id, "liten": liten})
         headers = {}
+        if steg2 and request.query_params.get("steg") != "2":
+            # Uppgifterna är ifyllda och sekretessen prövas: sidan visar fälten direkt och fortsätter att fråga.
+            headers["HX-Trigger"] = "ai-klar"
+            headers["Set-Cookie"] = "klart=" + quote("AI-stödet har fyllt i uppgifterna. Nu prövar det sekretessen.") + "; Path=/; Max-Age=60; SameSite=Strict"
         if lage and lage["kod"] == "klar":
             headers["HX-Trigger"] = "ai-klar"
             if not liten:
@@ -1894,6 +1908,7 @@ def register_ui_routes(app):
                 "handling": handling,
                 "ai_arbetstid_fran": ai_fran["varde"] if ai_fran else "22:00",
                 "ai_arbetstid_till": ai_till["varde"] if ai_till else "06:00",
+                "sekretess_direkt": _sekretess_direkt(conn),
                 # Kom man från listan på Skapa, leder godkänn och tillbaka-länken dit igen.
                 "skapa_lista": (lambda s: s if re.fullmatch(r"\d+(,\d+)*", s) else "")(request.query_params.get("skapa", "")),
                 "arende_tillbaka": (lambda s: int(s) if s.isdecimal() else None)(request.query_params.get("arende", "")),
@@ -2362,6 +2377,7 @@ def register_ui_routes(app):
             "mal_utan": mal["utan"], "mal_med": mal["med"],
             "ai_arbetstid_fran": settings.get("ai_arbetstid_fran", "22:00"),
             "ai_arbetstid_till": settings.get("ai_arbetstid_till", "06:00"),
+            "sekretess_tid": settings.get("sekretess_tid", "direkt"),
             "kammarratt": settings.get("kammarratt", ""), "standard_kammarratt": STANDARD_KAMMARRATT,
             "huvudman_storlek": settings.get("huvudman_storlek", ""),
             "fyra_ogon": settings.get("fyra_ogon") == "1",

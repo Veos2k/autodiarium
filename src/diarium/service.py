@@ -567,6 +567,12 @@ def sekretess_begar(conn, handling_ids, aktor) -> int:
     return ant
 
 
+def sekretess_direkt(conn) -> bool:
+    """Prövar AI-stödet sekretessen direkt när en handling kommer in (standard)? Annars bara under arbetstiden."""
+    r = conn.execute("SELECT varde FROM installning WHERE nyckel = 'sekretess_tid'").fetchone()
+    return not r or r[0] != "arbetstid"
+
+
 def sekretess_att_prova(conn, nu=None, max_antal=10) -> list:
     """Vilka handlingar ska AI:n pröva? Först begärda, sedan – i arbetstid – omarkerade.
     Exkluderar gallrade, makulerade och utan text."""
@@ -579,15 +585,17 @@ def sekretess_att_prova(conn, nu=None, max_antal=10) -> list:
         "AND EXISTS (SELECT 1 FROM fil f WHERE f.handling_id = h.id "
         "AND f.roll IN ('ORIGINAL', 'BILAGA') AND COALESCE(f.extraherad_text, '') != '') "
         "ORDER BY h.sekretess_ai_begard_at ASC LIMIT ?", (max_antal,)).fetchall()]
-    # I arbetstid: även omarkerade (äldst först)
-    if i_ai_arbetstid(conn, nu) and len(ids) < max_antal:
+    # Omarkerade: direkt vid intaget (standard, nyast först, så att en ny handling prövas medan AI-stödet fyller i
+    # uppgifterna), eller bara i arbetstid, äldst först (inställningen sekretess_tid, användaren 2026-10-09).
+    direkt = sekretess_direkt(conn)
+    if (direkt or i_ai_arbetstid(conn, nu)) and len(ids) < max_antal:
         mer = conn.execute(
             "SELECT h.id FROM handling h WHERE h.sekretess_ai_at IS NULL "
             "AND h.sekretess_ai_begard_at IS NULL "
             "AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL "
             "AND EXISTS (SELECT 1 FROM fil f WHERE f.handling_id = h.id "
             "AND f.roll IN ('ORIGINAL', 'BILAGA') AND COALESCE(f.extraherad_text, '') != '') "
-            "ORDER BY h.id ASC LIMIT ?", (max_antal - len(ids),)).fetchall()
+            "ORDER BY h.id " + ("DESC" if direkt else "ASC") + " LIMIT ?", (max_antal - len(ids),)).fetchall()
         ids.extend(r[0] for r in mer)
     return ids
 

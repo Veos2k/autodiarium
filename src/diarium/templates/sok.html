@@ -8,16 +8,15 @@
 {% macro th(kol, text) %}<th scope="col"{% if res.sort == kol %} aria-sort="{{ 'ascending' if res.ordning == 'stigande' else 'descending' }}"{% endif %}><a class="sortera" href="{{ sortlank(kol) }}">{{ text }}{% if res.sort == kol %} <span aria-hidden="true">{{ "▲" if res.ordning == "stigande" else "▼" }}</span>{% endif %}</a></th>{% endmacro %}
 <form method="get" action="/sok" role="search" class="sokform">
     <div class="form-row">
-        <label for="sok-q">Sök på vad som helst</label>
+        <div class="etikett-rad"><label for="sok-q">Sök på vad som helst</label>{% call hjalp("sok-tips", "Hur söker jag?") %}
+            Söker i beskrivning, dokumenttext (även skannade papper), avsändare, diarienummer (2026-0004-00017 eller 00017), ärendenummer (2026-0004), datum (2027-02-11), tagg, lagrum (23:2) och process.
+            <br><kbd>ord1 ord2</kbd> = något av orden, flest träffar först. <kbd>+ord</kbd> = måste finnas. <kbd>-ord</kbd> = får inte finnas. <kbd>"exakt fras"</kbd> = hela frasen.
+            <br><kbd>OCH</kbd>, <kbd>ELLER</kbd> och <kbd>( ... )</kbd> kan kombineras: <kbd>kränkning OCH (4B ELLER 5A) -utkast</kbd>.
+        {% endcall %}</div>
         <div class="knapprad">
             <input type="search" id="sok-q" name="q" value="{{ q or '' }}" autofocus aria-describedby="sok-tips">
             <button type="submit">Sök</button>
         </div>
-        {% call hjalp("sok-tips", "Hur söker jag?") %}
-            Söker i beskrivning, dokumenttext (även skannade papper), avsändare, diarienummer (2026-0004-00017 eller 00017), ärendenummer (2026-0004), datum (2027-02-11), tagg, lagrum (23:2) och process.
-            <br><kbd>ord1 ord2</kbd> = något av orden, flest träffar först. <kbd>+ord</kbd> = måste finnas. <kbd>-ord</kbd> = får inte finnas. <kbd>"exakt fras"</kbd> = hela frasen.
-            <br><kbd>OCH</kbd>, <kbd>ELLER</kbd> och <kbd>( ... )</kbd> kan kombineras: <kbd>kränkning OCH (4B ELLER 5A) -utkast</kbd>.
-        {% endcall %}
     </div>
     {% if visa == "arenden" %}<input type="hidden" name="visa" value="arenden">{% endif %}
     {# Handlingar och ärenden är var sin lista (beslut av användaren 2026-09-28: ärendena syntes inte i Sök). #}
@@ -66,6 +65,7 @@
         {% if res.antal %}<span class="knapprad"><a href="{{ csv }}">Ladda ner listan (CSV)</a>{% if user.roll == "ADMIN" %}
         <a href="{{ utdrag }}" title="Dolda uppgifter ersätts med [sekretess]. Handlingar som inte är allmänna och interna kolumner tas bort.">Diarieutdrag för allmänheten (CSV)</a>{% endif %}</span>{% endif %}
     </div>
+    {% if res.antal > max_visa and (q or filter_aktiva) %}<p class="notis manga-traffar" role="status">{{ res.antal }} träffar är för många att gå igenom. De första {{ max_visa }} går att visa här. Lägg till ett ord, använd <kbd>+ord</kbd>, eller välj ett filter (datum, process eller tagg) så hittar du rätt snabbare.</p>{% endif %}
     {% if res.rader %}
     <div class="tabellrull">
     <div class="tabellram"><table class="traffar">

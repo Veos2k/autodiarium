@@ -334,8 +334,21 @@ async def installningar_uppgifter_post(request: Request):
             mal_andrat = False
             for key in [n for n, _, _ in UPPGIFTER] + ["avgift_kopia_kr_per_sida", "avgift_fri_sidor", "avgift_grund_kr", "swish_nummer",
                                                        "mal_utan_sekretess_dagar", "mal_med_sekretess_dagar", "kammarratt",
-                                                       "ai_arbetstid_fran", "ai_arbetstid_till"]:
+                                                       "ai_arbetstid_fran", "ai_arbetstid_till", "sekretess_tid"]:
                 if key not in body:
+                    continue
+                if key == "sekretess_tid":
+                    # När AI-stödet prövar sekretessen i nya handlingar: direkt vid intaget (standard) eller bara under
+                    # arbetstiden, till exempel natten (användaren 2026-10-09).
+                    val = str(body[key])
+                    if val not in ("direkt", "arbetstid"):
+                        raise HTTPException(400, "Välj direkt eller under arbetstiden.", headers={"X-Fel-Falt": key})
+                    fore = conn.execute("SELECT varde FROM installning WHERE nyckel = 'sekretess_tid'").fetchone()
+                    if (fore["varde"] if fore else "direkt") == val:
+                        continue
+                    conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('sekretess_tid', ?)", (val,))
+                    logg(conn, "ANVANDARE", "UPDATE", "installning", "sekretess_tid", aktor_id=str(user["id"]),
+                         fore=fore["varde"] if fore else "direkt", efter=val)
                     continue
                 if key == "kammarratt":
                     # Kammarrätten för överklaganden: tomt = standardvärdet (Kammarrätten i Stockholm).

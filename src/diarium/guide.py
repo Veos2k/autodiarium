@@ -430,6 +430,33 @@ def klart_text(metod, sokvag):
     return None
 
 
+def _sekretess_pagar(conn, h):
+    """Väntar handlingen på AI-stödets sekretessprövning just nu? Begärd, eller ny (filen kom in den senaste
+    halvtimmen) när prövningen sker direkt. Bara handlingar med text prövas."""
+    from datetime import timezone, timedelta
+    from .service import sekretess_direkt
+    if not h.get("id") or "sekretess_ai_at" not in h or h.get("sekretess_ai_at") or h.get("makulerad_at"):
+        return False
+    rad = conn.execute("SELECT MIN(skapad_at) FROM fil WHERE handling_id = ? AND roll IN ('ORIGINAL', 'BILAGA') "
+                       "AND COALESCE(extraherad_text, '') != ''", (h["id"],)).fetchone()
+    if not rad or not rad[0]:
+        return False
+    if h.get("sekretess_ai_begard_at"):
+        return True
+    try:
+        skapad = datetime.fromisoformat(rad[0])
+        if skapad.tzinfo is None:
+            skapad = skapad.replace(tzinfo=timezone.utc)
+        ny = datetime.now(timezone.utc) - skapad < timedelta(minutes=30)
+    except ValueError:
+        return False
+    return ny and sekretess_direkt(conn)
+
+
+def ai_lage_klar():
+    return {"kod": "klar", "text": "AI-stödet har föreslagit uppgifterna. Kontrollera dem mot filen."}
+
+
 def ai_lage(conn, handling):
     """Läget för AI-stödets förslag på en handling (visas på sidan och på Skapa). None när det inte behövs.
 
@@ -439,14 +466,19 @@ def ai_lage(conn, handling):
     h = dict(handling)
     if h.get("granskad_av") or h.get("gallrad_at"):
         return None
-    if h.get("process_kod"):
-        return {"kod": "klar", "text": "AI-stödet har föreslagit uppgifterna. Kontrollera dem mot filen."}
     rad = conn.execute("SELECT varde FROM installning WHERE nyckel = 'ai_puls'").fetchone()
     try:
         igang = rad and datetime.now(timezone.utc) - datetime.fromisoformat(rad[0]) < timedelta(seconds=90)
     except ValueError:
         igang = False
+    if h.get("process_kod"):
+        if igang and _sekretess_pagar(conn, h):
+            # Uppgifterna är ifyllda, och sekretessen prövas direkt efteråt (användaren 2026-10-09).
+            return {"kod": "arbetar", "steg": 2,
+                    "text": "AI-stödet har fyllt i uppgifterna och prövar nu sekretessen. Det tar oftast en minut. "
+                            "Sidan visar förslaget när det är klart."}
+        return ai_lage_klar()
     if igang:
-        return {"kod": "arbetar", "text": "AI-stödet läser handlingen och föreslår uppgifterna. Fälten fylls i när det "
-                                          "är klart, oftast inom ett par minuter. Du kan vänta här eller göra något annat."}
+        return {"kod": "arbetar", "steg": 1, "text": "AI-stödet läser handlingen och föreslår uppgifterna. Fälten fylls i när det "
+                                                    "är klart, oftast inom ett par minuter. Du kan vänta här eller göra något annat."}
     return {"kod": "av", "text": "AI-stödet är inte igång just nu, så det kommer inga förslag. Fyll i uppgifterna själv."}

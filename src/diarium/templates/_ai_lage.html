@@ -1,8 +1,14 @@
 {# AI-stödets läge för en handling. Frågar var 3:e sekund medan AI-stödet arbetar (se /handlingar/{id}/ai-lage). #}
 {% if lage %}
 <div class="ai-lage ai-lage-{{ lage.kod }}{% if liten %} liten{% endif %}" id="ai-lage-{{ hid }}" role="status" aria-live="polite" data-form="{{ form or 'uppgifter' }}"
-     {% if lage.kod == "arbetar" %}hx-get="{{ url or ('/handlingar/' ~ hid ~ '/ai-lage' ~ ('?liten=1' if liten else '')) }}" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
+     {% if lage.kod == "arbetar" %}hx-get="{{ url or ('/handlingar/' ~ hid ~ '/ai-lage' ~ ('?liten=1' if liten else ('?steg=2' if lage.steg == 2 else ''))) }}" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
 {% if lage.kod == "arbetar" %}<span class="snurra" aria-hidden="true"></span>{% endif %}
-{% if liten %}<span>{{ {"arbetar": "AI-stödet läser …", "klar": "Förslag klara", "av": "Inga AI-förslag"}[lage.kod] }}</span>{% else %}<span>{{ lage.text }}</span>{% endif %}
+{% if liten %}<span>{{ {"arbetar": "AI-stödet läser …", "klar": "Förslag klara", "av": "Inga AI-förslag"}[lage.kod] }}</span>{% else %}<span>{% if lage.kod == "arbetar" %}<strong>AI-stödet arbetar med handlingen.</strong> {% endif %}{{ lage.text }}</span>
+{% if lage.kod == "arbetar" and lage.steg %}{# Tydlig markering medan AI-stödet arbetar (användaren 2026-10-09). #}
+<ol class="ai-steg" aria-label="AI-stödets steg">
+    <li class="{{ 'klart' if lage.steg > 1 else 'pagar' }}">{{ "✓ " if lage.steg > 1 }}Läser och fyller i uppgifterna</li>
+    <li class="{{ 'pagar' if lage.steg == 2 else 'kommer' }}">Prövar sekretessen</li>
+</ol>
+<div class="ai-stapel" aria-hidden="true"><span></span></div>{% endif %}{% endif %}
 </div>
 {% endif %}

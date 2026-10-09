@@ -208,16 +208,15 @@ AI-stödet granskar {{ "handlingen" if b.ogranskade | length == 1 else "handling
 {# Samma sökning och filter som på sidan Sök. #}
 <form method="get" action="/begaran/{{ b.id }}#sok" role="search" class="sokform">
     <div class="form-row">
-        <label for="b-q">Sök på vad som helst</label>
+        <div class="etikett-rad"><label for="b-q">Sök på vad som helst</label>{% call hjalp("b-q-tips", "Hur söker jag?") %}
+            Söker i beskrivning, dokumenttext (även skannade papper), avsändare, diarienummer (2026-0004-00017 eller 00017), ärendenummer (2026-0004), datum (2027-02-11), tagg, lagrum (23:2) och process.
+            <br><kbd>ord1 ord2</kbd> = något av orden, flest träffar först. <kbd>+ord</kbd> = måste finnas. <kbd>-ord</kbd> = får inte finnas. <kbd>"exakt fras"</kbd> = hela frasen.
+            <br><kbd>OCH</kbd>, <kbd>ELLER</kbd> och <kbd>( ... )</kbd> kan kombineras: <kbd>kränkning OCH (4B ELLER 5A) -utkast</kbd>.
+        {% endcall %}</div>
         <div class="knapprad">
             <input type="search" id="b-q" name="q" value="{{ sok.q }}" aria-describedby="b-q-tips" placeholder="Till exempel: utredning 4B">
             <button type="submit">Sök</button>
         </div>
-        {% call hjalp("b-q-tips", "Hur söker jag?") %}
-            Söker i beskrivning, dokumenttext (även skannade papper), avsändare, diarienummer (2026-0004-00017 eller 00017), ärendenummer (2026-0004), datum (2027-02-11), tagg, lagrum (23:2) och process.
-            <br><kbd>ord1 ord2</kbd> = något av orden, flest träffar först. <kbd>+ord</kbd> = måste finnas. <kbd>-ord</kbd> = får inte finnas. <kbd>"exakt fras"</kbd> = hela frasen.
-            <br><kbd>OCH</kbd>, <kbd>ELLER</kbd> och <kbd>( ... )</kbd> kan kombineras: <kbd>kränkning OCH (4B ELLER 5A) -utkast</kbd>.
-        {% endcall %}
     </div>
     {{ sokfilter(sok, processer, lagrum, kanaler, koder, sok_tagg_grupper, sok_valda_taggar, "/begaran/" ~ b.id ~ "#sok", sok_filter_aktiva, oppen=sok_filter_aktiva > 0, pf="bf") }}
 </form>

@@ -31,7 +31,7 @@ Gör uppgifterna i testmiljön, inte i det riktiga diariet.
 
 ## AI-modulen
 Alla som arbetar med systemet ska ha tillräcklig AI-kunnighet (artikel 4 AI-förordningen). Det här behöver du veta:
-- **Vad AI-stödet gör:** läser inkomna handlingar och föreslår beskrivning, klassning och taggar. Under sin arbetstid (normalt natten) föreslår det sekretess och lagrum. När en handling ska lämnas ut föreslår det maskning och svar. Det kan skicka larm.
+- **Vad AI-stödet gör:** läser inkomna handlingar och föreslår beskrivning, klassning och taggar. Samtidigt föreslår det sekretess och lagrum. I Inställningar kan du välja att det bara ska ske under AI-stödets arbetstid, till exempel natten. När en handling ska lämnas ut föreslår det maskning och svar. Det kan skicka larm.
 - **Vad det inte gör:** fattar inga beslut, lämnar inte ut något, gallrar inte och ändrar inte granskade uppgifter.
 - **Det kan ha fel.** En AI-modell kan missa sekretess, välja fel process, eller skriva en beskrivning som avslöjar för mycket. Den kan också låta säker när den har fel. Granska därför alltid, särskilt handlingar om barn, hälsa och personal.
 - **Den kör hos oss.** Inga handlingar skickas till externa AI-tjänster. Klistra aldrig in handlingar i andra AI-tjänster.

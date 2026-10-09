@@ -9,6 +9,10 @@ from zoneinfo import ZoneInfo
 
 STHLM = ZoneInfo("Europe/Stockholm")
 PER_SIDA = 50
+# Långa listor (användaren 2026-10-09): nästa sida laddas av sig själv bara för de första AUTO_VISA raderna, och
+# högst MAX_VISA rader visas på sidan. Fler går inte att bläddra i: sökningen ska bli smalare, eller listan laddas ner.
+AUTO_VISA = 200
+MAX_VISA = 500
 
 # Sorteringsnyckel -> SQL-uttryck (vitlista, användarens text hamnar aldrig i SQL).
 SORTERING = {

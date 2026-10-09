@@ -13,12 +13,16 @@
             <td class="statuscell">{% if r.makulerad_at %}<span class="badge badge-varning" title="Felregistreringen är makulerad. Numret och skälet står kvar i diariet. Filen och dess text är borttagna.">Makulerad</span>{% elif r.granskad_av %}<span class="badge badge-ok">Granskad</span>{% else %}<span class="badge badge-varning">Att granska</span>{% endif %}<br><small>{{ r.allman_text }}</small></td>
         </tr>
         {% endfor %}
-{% if sida_nu < sidor %}
-{# Listan laddar nästa sida när raden syns (eller när man klickar), så att en lång lista går snabbt att öppna. #}
+{# Långa listor (användaren 2026-10-09: diariet får 10 000–100 000 handlingar). Nästa sida laddas när raden syns,
+   men bara för de första {{ auto_visa }} raderna. Sedan med knappen, och högst {{ max_visa }} rader på sidan.
+   Fler än så går inte att bläddra i: då ska sökningen bli smalare, eller listan laddas ner. #}
+{% if sida_nu < sidor and visar < max_visa %}
 <tr class="fler-rad"><td colspan="{{ kolumner }}">
     <span class="fler-visar">Visar {{ visar }} av {{ antal_alla }}. <a href="#resultat">Till början av listan</a></span>
-    <button type="button" class="sekundar" hx-get="{{ fler_url }}" hx-target="closest tr" hx-swap="outerHTML" hx-trigger="click, revealed delay:200ms">Visa fler</button>
+    <button type="button" class="sekundar" hx-get="{{ fler_url }}" hx-target="closest tr" hx-swap="outerHTML" hx-trigger="click{% if visar < auto_visa %}, revealed delay:200ms{% endif %}">Visa {{ [per_sida, antal_alla - visar] | min }} till</button>
 </td></tr>
+{% elif sida_nu < sidor %}
+<tr class="fler-rad fler-stopp"><td colspan="{{ kolumner }}"><span class="fler-visar"><strong>Visar de första {{ visar }} av {{ antal_alla }}.</strong> Fler visas inte här. Lägg till ett ord eller ett filter för att hitta rätt{% if csv_url %}, eller <a href="{{ csv_url }}">ladda ner listan (CSV)</a>{% endif %}. <a href="#resultat">Till början av listan</a></span></td></tr>
 {% elif sidor > 1 %}
 <tr class="fler-rad"><td colspan="{{ kolumner }}"><span class="fler-visar">Visar alla {{ antal_alla }}. <a href="#resultat">Till början av listan</a></span></td></tr>
 {% endif %}

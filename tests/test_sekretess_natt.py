@@ -27,6 +27,8 @@ def test_arbetstid_over_midnatt_och_dygnet_runt(tmp_path):
 
 def test_begard_forst_och_forslag_som_rattelse_pa_granskad(tmp_path):
     conn = _db(tmp_path)
+    # Nattläget är ett val i Inställningar sedan 2026-10-09 (standard: direkt vid intaget, se test_sekretess_direkt.py).
+    conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('sekretess_tid', 'arbetstid')")
     med_text = [r[0] for r in conn.execute(
         "SELECT DISTINCT h.id FROM handling h JOIN fil f ON f.handling_id = h.id WHERE f.roll = 'ORIGINAL' "
         "AND COALESCE(f.extraherad_text, '') != '' AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL ORDER BY h.id")]
