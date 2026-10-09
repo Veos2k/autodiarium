@@ -123,7 +123,7 @@
 <form hx-post="/api/begaran/{{ b.id }}/registrering" hx-disabled-elt="button" data-kraver-inmatning>
     <div class="form-row">
         <label for="reg-text">Vad begärs?</label>
-        <textarea id="reg-text" name="text" rows="3"{% if not b.kalla_handling_id %} required{% endif %}>{{ b.begaran_text or "" }}</textarea>
+        <textarea id="reg-text" name="text" data-formulera="begaran" rows="3"{% if not b.kalla_handling_id %} required{% endif %}>{{ b.begaran_text or "" }}</textarea>
     </div>
     <div class="form-row">
         <label for="reg-kanal">Hur kom begäran in?</label>

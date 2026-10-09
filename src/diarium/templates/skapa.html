@@ -23,8 +23,10 @@
 {% set nya_ids = nya | map(attribute="id") | join(",") %}
 {% set ogranskade = nya | rejectattr("granskad_av") | rejectattr("gallrad_at") | list %}
 {% set forsta_ogranskad = nya.index(ogranskade[0]) if ogranskade else -1 %}
-<p>{{ nya|length }} {{ "ny handling" if nya|length == 1 else "nya handlingar" }}.
-{% if ogranskade %}Granska {{ "den" if nya|length == 1 else "dem en i taget" }}: kontrollera AI-stödets förslag och godkänn. När du har godkänt är handlingen registrerad i diariet. Du kan också granska senare: handlingarna väntar under Att granska på Idag.
+{# Antalet med ord upp till tio, sedan siffror (användaren 2026-10-09). #}
+{% set n_nya = nya|length %}
+<p>{{ ["En", "Två", "Tre", "Fyra", "Fem", "Sex", "Sju", "Åtta", "Nio", "Tio"][n_nya - 1] if n_nya <= 10 else n_nya }} {{ "ny handling" if n_nya == 1 else "nya handlingar" }}.
+{% if ogranskade %}Kontrollera AI:ns förslag och godkänn om det stämmer. Handlingen registreras i diariet när du har godkänt den. Du kan också granska den senare: handlingarna hamnar då i listan Att granska på sidan Idag.
 {% else %}Alla är granskade och godkända. De är registrerade i diariet.{% endif %}</p>
 <table id="nya-handlingar">
     <thead><tr><th scope="col">Handling</th><th scope="col">Filtyp</th><th scope="col">Fritextsök</th><th scope="col">Annat</th></tr></thead>
@@ -104,13 +106,13 @@
     <div class="form-row"><label for="ant-typ">Vad gäller det?</label>
         <select id="ant-typ" name="typ">{% for k, t in anteckningar.items() %}<option value="{{ k }}">{{ t }}</option>{% endfor %}</select></div>
     <div class="form-row"><label for="ant-rubrik">Rubrik (högst 80 tecken, inga namn)</label>
-        <input type="text" id="ant-rubrik" name="rubrik" maxlength="80" required autocomplete="off" placeholder="Till exempel Samtal med vårdnadshavare om skolskjuts"></div>
+        <input type="text" id="ant-rubrik" name="rubrik" data-formulera="anteckning_rubrik" data-sammanhang="#ant-text" maxlength="80" required autocomplete="off" placeholder="Till exempel Samtal med vårdnadshavare om skolskjuts"></div>
     <div class="form-row"><label for="ant-datum">Datum (tomt = i dag)</label>
         <input type="date" id="ant-datum" name="datum" value="{{ idag }}" max="{{ idag }}"></div>
     <div class="form-row"><label for="ant-med">Med vem? (frivilligt)</label>
         <input type="text" id="ant-med" name="med_vem" autocomplete="off" placeholder="Till exempel vårdnadshavare till elev i 4B"></div>
     <div class="form-row"><label for="ant-text">Anteckning</label>
-        <textarea id="ant-text" name="text" rows="6" required></textarea></div>
+        <textarea id="ant-text" name="text" data-formulera="anteckning" rows="6" required></textarea></div>
     <button type="submit">Spara anteckningen</button>
 </form>
 </section>
@@ -122,7 +124,7 @@
 <p>Ett ärende samlar allt som hör till en sak, till exempel en anmälan och det som sedan händer.</p>
 <form hx-post="/api/arenden" hx-disabled-elt="button" data-kraver-inmatning>
     <div class="form-row"><label for="nytt-arende-rubrik">Rubrik (högst 80 tecken, inga namn)</label>
-        <input type="text" id="nytt-arende-rubrik" name="rubrik" maxlength="80" required autocomplete="off"></div>
+        <input type="text" id="nytt-arende-rubrik" name="rubrik" data-formulera="arende_rubrik" maxlength="80" required autocomplete="off"></div>
     <button type="submit">Starta ärendet</button>
 </form>
 </section>

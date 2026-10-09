@@ -1228,3 +1228,24 @@ details.rattelse[open] { background: var(--surface); border: 1px solid var(--bor
 .ai-stapel span { display: block; width: 35%; height: 100%; border-radius: inherit; background: var(--primary); animation: ai-stapel 1.6s ease-in-out infinite; }
 @keyframes ai-stapel { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
 @media (prefers-reduced-motion: reduce) { .ai-stapel span { animation: none; width: 100%; opacity: .5; } }
+
+/* AI-stödet har formulerat om en text: ikonen sitter i fältet, där ögat sitter på inloggningssidan (användaren 2026-10-09). */
+.formulera-falt { position: relative; display: block; }
+.formulera-falt > input, .formulera-falt > textarea { width: 100%; padding-right: 2.7rem; }
+.formulera-vaxla { position: absolute; top: 50%; right: .25rem; transform: translateY(-50%);
+    width: 2.1rem; height: 2.1rem; min-width: 24px; min-height: 24px; padding: 0; margin: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: transparent; border: 0; box-shadow: none; filter: none; color: var(--primary); cursor: pointer; }
+.formulera-falt.flera-rader .formulera-vaxla { top: auto; bottom: .35rem; transform: none; }
+.formulera-vaxla:hover, .formulera-vaxla:active { background: color-mix(in srgb, var(--primary) 10%, transparent); filter: none; color: var(--primary); }
+.formulera-falt.flera-rader .formulera-vaxla:hover { transform: none; }
+.formulera-falt:not(.flera-rader) .formulera-vaxla:hover { transform: translateY(-50%); }
+.formulera-vaxla:focus-visible { outline: 3px solid var(--focus); outline-offset: 0; }
+.formulera-vaxla svg { width: 1.2rem; height: 1.2rem; display: block; pointer-events: none; }
+.formulera-falt.arbetar::after { content: ""; position: absolute; right: .8rem; width: 1rem; height: 1rem; top: calc(50% - .5rem);
+    border-radius: 50%; border: 2px solid color-mix(in srgb, var(--primary) 25%, transparent); border-top-color: var(--primary);
+    animation: snurra .9s linear infinite; }
+.formulera-falt.flera-rader.arbetar::after { top: auto; bottom: .7rem; }
+.formulera-falt.arbetar .formulera-vaxla { visibility: hidden; }
+.formulera-notis { display: block; color: var(--muted); margin-top: .2rem; }
+.formulera-notis:empty { display: none; }

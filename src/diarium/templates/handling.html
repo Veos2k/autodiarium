@@ -63,7 +63,7 @@
 {% if not handling.granskad_av %}<input type="hidden" name="laddad" value="{{ laddad }}"><input type="hidden" name="andrade" value="">{% endif %}
 <table class="fakta redigera">
     <tr><th scope="row"><label for="f-beskrivning">Beskrivning</label></th>
-        <td><input type="text" id="f-beskrivning" name="beskrivning" value="{{ handling.beskrivning or '' }}" maxlength="80" required aria-describedby="tips-beskrivning">
+        <td><input type="text" id="f-beskrivning" name="beskrivning" data-formulera="beskrivning" data-handling="{{ handling.id }}" value="{{ handling.beskrivning or '' }}" maxlength="80" required aria-describedby="tips-beskrivning">
             {% call hjalp("tips-beskrivning") %}Högst 80 tecken. Inga namn, personnummer eller känsliga uppgifter. Beskrivningen visas alltid i diariet.{% endcall %}
             {% if "beskrivning" in handling.dolda %}<p class="notis varning" id="dold-beskrivning" role="note"><strong>Beskrivningen är dold i diariet sedan tidigare.</strong> Skriv om den så att den inte innehåller namn eller känsliga uppgifter. När du sparar en ny beskrivning visas den i diariet. Sparar du utan att ändra den förblir den dold.</p>{% endif %}</td></tr>
     <tr><th scope="row"><label for="f-datum">Datum</label></th>
@@ -211,7 +211,7 @@ Vill personen ha handlingar och inte en lista över sina uppgifter, välj Allmä
     </div>
     <div class="form-row">
         <label for="mak-text">Vad blev fel? (krävs, också för anledningarna ovan)</label>
-        <textarea id="mak-text" name="text" rows="2" maxlength="500" required minlength="10" placeholder="Till exempel: filen registrerades två gånger, en gång per e-post och en gång i Skapa."></textarea>
+        <textarea id="mak-text" name="text" data-formulera="makulering" rows="2" maxlength="500" required minlength="10" placeholder="Till exempel: filen registrerades två gånger, en gång per e-post och en gång i Skapa."></textarea>
     </div>
     <button type="submit" class="fara">Makulera registreringen</button>
 </form>

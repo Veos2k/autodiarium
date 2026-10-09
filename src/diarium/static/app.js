@@ -1175,3 +1175,109 @@ document.querySelectorAll('[data-flikar]').forEach(rad => {
     const fran_lank = knappar.find(k => '#' + k.getAttribute('aria-controls') === location.hash);
     if (fran_lank) visa(fran_lank, true);
 });
+
+
+// AI-stödet formulerar om text som personen har skrivit: rubriker och beskrivningar blir neutrala, utan namn och
+// känsliga uppgifter, och anteckningar och "Vad begärs?" får en tydligare formulering (användaren 2026-10-09).
+// Ikonen i fältet (där ögat sitter på inloggningssidan) växlar mellan AI-stödets text och personens egen.
+(function () {
+    const PIL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>';
+    const GNISTA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15v4M17 17h4"/></svg>';
+    const csrf = () => (document.cookie.match(/(?:^|; )csrf=([^;]+)/) || [])[1] || '';
+
+    function delar(f) {
+        let ram = f.closest('.formulera-falt');
+        if (!ram) {
+            ram = document.createElement('span');
+            ram.className = 'formulera-falt' + (f.tagName === 'TEXTAREA' ? ' flera-rader' : '');
+            f.parentNode.insertBefore(ram, f);
+            ram.appendChild(f);
+            const knapp = document.createElement('button');
+            knapp.type = 'button'; knapp.className = 'formulera-vaxla'; knapp.hidden = true;
+            knapp.setAttribute('aria-controls', f.id);
+            knapp.addEventListener('click', () => visa(f, f.dataset.lage === 'ai' ? 'egen' : 'ai'));
+            ram.appendChild(knapp);
+            const notis = document.createElement('small');
+            notis.className = 'formulera-notis'; notis.setAttribute('role', 'status'); notis.setAttribute('aria-live', 'polite');
+            ram.after(notis);
+        }
+        return {ram, knapp: ram.querySelector('.formulera-vaxla'), notis: ram.nextElementSibling};
+    }
+
+    function satt(f, text) {
+        f.dataset.aiSatter = '1';
+        f.value = text;
+        f.dispatchEvent(new Event('input', {bubbles: true}));
+        delete f.dataset.aiSatter;
+    }
+
+    function visa(f, lage) {
+        const {knapp, notis} = delar(f);
+        f.dataset.lage = lage;
+        satt(f, lage === 'ai' ? f.dataset.aiText : f.dataset.egenText);
+        knapp.hidden = false;
+        knapp.innerHTML = lage === 'ai' ? PIL : GNISTA;
+        const etikett = lage === 'ai' ? 'Byt tillbaka till din egen text' : 'Använd AI-stödets formulering';
+        knapp.setAttribute('aria-label', etikett); knapp.title = etikett;
+        knapp.setAttribute('aria-pressed', lage === 'egen' ? 'true' : 'false');
+        notis.textContent = lage === 'ai' ? 'AI-stödet har formulerat om din text. Pilen i fältet tar tillbaka din egen.'
+                                          : 'Din egen text. Stjärnan i fältet visar AI-stödets formulering igen.';
+    }
+
+    function glom(f) {
+        if (!f.dataset.lage && !f.dataset.arbetar) return;
+        const {knapp, notis, ram} = delar(f);
+        delete f.dataset.lage; delete f.dataset.aiText; delete f.dataset.egenText;
+        knapp.hidden = true; notis.textContent = ''; ram.classList.remove('arbetar');
+    }
+
+    async function formulera(f, egen) {
+        egen = (egen || '').trim();
+        if (egen.length < 3) return;
+        const {ram, notis} = delar(f);
+        const nr = (Number(f.dataset.arbetar) || 0) + 1;
+        f.dataset.arbetar = nr;
+        ram.classList.add('arbetar');
+        notis.textContent = 'AI-stödet formulerar om texten …';
+        const body = new URLSearchParams({falt: f.dataset.formulera, text: egen});
+        const sam = f.dataset.sammanhang && document.querySelector(f.dataset.sammanhang);
+        if (sam) body.set('sammanhang', sam.dataset.egenText || sam.value);
+        if (f.dataset.handling) body.set('handling_id', f.dataset.handling);
+        let ny = null;
+        try {
+            const r = await fetch('/api/formulera', {method: 'POST', body, headers: {'X-CSRF': csrf()}});
+            if (r.ok) ny = (await r.json()).text;
+        } catch (e) { ny = null; }
+        if (String(f.dataset.arbetar) !== String(nr)) return;  // ett nyare anrop gäller
+        delete f.dataset.arbetar;
+        ram.classList.remove('arbetar');
+        const nu = f.dataset.lage === 'ai' ? f.dataset.egenText : f.value.trim();
+        if (nu !== egen || f.dataset.lage === 'egen') { if (!f.dataset.lage) notis.textContent = ''; return; }  // personen har skrivit vidare
+        if (!ny) { if (!f.dataset.lage) notis.textContent = ''; return; }
+        f.dataset.egenText = egen; f.dataset.aiText = ny;
+        visa(f, 'ai');
+    }
+
+    document.addEventListener('change', e => {
+        const f = e.target.closest && e.target.closest('[data-formulera]');
+        if (!f || f.dataset.aiSatter) return;
+        if (f.dataset.lage === 'egen' && f.value === f.dataset.egenText) return;  // personen har valt sin egen text
+        formulera(f, f.value);
+        // En rubrik som bygger på den här texten (anteckningens rubrik) formuleras om med den nya texten.
+        if (f.id) document.querySelectorAll(`[data-sammanhang="#${f.id}"]`).forEach(r => {
+            if (r.dataset.lage !== 'egen' && (r.dataset.egenText || r.value).trim()) formulera(r, r.dataset.egenText || r.value);
+        });
+    });
+    // Skriver personen själv i fältet gäller den texten: ikonen försvinner.
+    document.addEventListener('input', e => {
+        const f = e.target.closest && e.target.closest('[data-formulera]');
+        if (!f || f.dataset.aiSatter || !f.dataset.lage) return;
+        if (f.value !== f.dataset.aiText && f.value !== f.dataset.egenText) glom(f);
+    });
+    // Ett formulär som töms efter att det har sparats (till exempel en ny anteckning).
+    document.addEventListener('reset', e => e.target.querySelectorAll && e.target.querySelectorAll('[data-formulera]').forEach(f => setTimeout(() => { if (!f.value) glom(f); })));
+    document.body.addEventListener('htmx:afterRequest', e => {
+        const form = e.target.closest && e.target.closest('form');
+        if (form) setTimeout(() => form.querySelectorAll('[data-formulera]').forEach(f => { if (!f.value) glom(f); }), 50);
+    });
+})();

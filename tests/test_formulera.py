@@ -1,0 +1,66 @@
+"""AI-stödet formulerar om text som en person har skrivit (användaren 2026-10-09). Förslaget läggs i fältet och
+personen kan växla tillbaka till sin egen text. Inget sparas av anropet."""
+import asyncio
+
+from bs4 import BeautifulSoup
+
+from diarium import formulera as fm
+from test_ui_flows import env, logga_in, rader  # noqa: F401
+
+
+def _svar(text):
+    async def llm(prompt, system, schema):
+        llm.prompt = prompt
+        return {"text": text}
+    return llm
+
+
+def test_regler(monkeypatch):
+    k = lambda falt, text, sam="": asyncio.run(fm.formulera(falt, text, sam))
+    monkeypatch.setattr(fm, "_llm", _svar("Samtal med vårdnadshavare om skolskjuts."))
+    assert k("anteckning_rubrik", "Pratade med Kalles mamma", "Kalle Svensson åk 4 skolskjuts") == \
+        "Samtal med vårdnadshavare om skolskjuts"
+    assert "Kalle Svensson åk 4 skolskjuts" in fm._llm.prompt
+    # Samma text: inget förslag. För lång eller med personnummer: inget förslag.
+    assert k("anteckning_rubrik", "samtal med vårdnadshavare om skolskjuts") is None
+    monkeypatch.setattr(fm, "_llm", _svar("x" * 81))
+    assert k("beskrivning", "Brev från Kalle") is None
+    monkeypatch.setattr(fm, "_llm", _svar("Anmälan om elev 120101-1234"))
+    assert k("beskrivning", "Anmälan om Kalle 120101-1234") is None
+    # Anteckningens text får vara lång och behåller radbrytningar.
+    monkeypatch.setattr(fm, "_llm", _svar("Rad ett.\nRad två."))
+    assert k("anteckning", "rad ett typ rad två") == "Rad ett.\nRad två."
+    # AI-stödet svarar inte: personens text gäller.
+    async def fel(*a):
+        raise OSError("ingen server")
+    monkeypatch.setattr(fm, "_llm", fel)
+    assert k("begaran", "alla protokoll") is None
+    assert k("okant", "text") is None
+
+
+def test_anropet_och_falten(env, monkeypatch):
+    client, db = env
+    monkeypatch.setattr(fm, "_llm", _svar("Kopior av styrelsens protokoll från januari 2027"))
+    logga_in(client, "ADMIN")
+    csrf = {"X-CSRF": client.cookies.get("csrf")}
+    fore = rader(db, "SELECT COUNT(*) FROM audit_logg")
+    r = client.post("/api/formulera", data={"falt": "begaran", "text": "protokollen i januari"}, headers=csrf)
+    assert r.status_code == 200 and r.json() == {"text": "Kopior av styrelsens protokoll från januari 2027"}
+    assert rader(db, "SELECT COUNT(*) FROM audit_logg") == fore, "inget sparas"
+    assert client.post("/api/formulera", data={"falt": "x", "text": "abc"}, headers=csrf).status_code == 400
+    # Fälten som formuleras om.
+    s = BeautifulSoup(client.get("/skapa").text, "html.parser")
+    assert s.select_one("#ant-rubrik")["data-formulera"] == "anteckning_rubrik"
+    assert s.select_one("#ant-rubrik")["data-sammanhang"] == "#ant-text"
+    assert s.select_one("#ant-text")["data-formulera"] == "anteckning"
+    assert s.select_one("#nytt-arende-rubrik")["data-formulera"] == "arende_rubrik"
+    hid = rader(db, "SELECT MIN(id) FROM handling WHERE gallrad_at IS NULL")
+    s = BeautifulSoup(client.get(f"/handlingar/{hid}").text, "html.parser")
+    assert s.select_one("#f-beskrivning")["data-formulera"] == "beskrivning"
+    assert s.select_one("#f-beskrivning")["data-handling"] == str(hid)
+    s = BeautifulSoup(client.get("/begaran").text, "html.parser")
+    assert s.select_one("#ny-begaran-text")["data-formulera"] == "begaran"
+    # Revisorn skriver inte i diariet.
+    logga_in(client, "REVISOR")
+    assert client.post("/api/formulera", data={"falt": "begaran", "text": "abc"},
+                       headers={"X-CSRF": client.cookies.get("csrf")}).status_code == 403

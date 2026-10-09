@@ -41,6 +41,7 @@ pyproject.toml, uv.lock the package, its commands and the exact library versions
 | `datumformat.py` | Date formats per user |
 | `soklista.py` | Search and lists: free text over all details and the documents' text, filters, sorting, paging, CSV cells |
 | `beslutsvy.py` | The data for the decision page: the request, the AI's assessment, pages and masking boxes |
+| `formulera.py` | The AI rewrites text a person wrote in a form (rubriker, beskrivningar, anteckningar, Vad begärs?); the person can switch back |
 | `chatt.py` | **Fråga AI**: the prompt, the tools the chat may call with the person's rights, the Ja/Nej confirmations |
 
 ### The diarium itself

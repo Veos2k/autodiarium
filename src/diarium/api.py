@@ -1062,6 +1062,32 @@ async def handling_spara(request: Request, id: int):
         conn.close()
 
 
+@app.post("/api/formulera")
+async def formulera_text(request: Request):
+    """AI-stödet formulerar om en text som personen har skrivit i ett formulär (användaren 2026-10-09). Inget sparas:
+    svaret {"text": ...} läggs i fältet, och personen kan växla tillbaka till sin egen text. text är null när
+    texten är bra som den är eller AI-stödet inte svarar."""
+    from .formulera import FALT, formulera
+    user = get_user(request)
+    if user["roll"] == "REVISOR":
+        raise HTTPException(403, "Revisorn skriver inte i diariet.")
+    form = await request.form()
+    falt, text = str(form.get("falt", "")), str(form.get("text", ""))
+    if falt not in FALT:
+        raise HTTPException(400, "Okänt fält.")
+    sammanhang = str(form.get("sammanhang", ""))[:3000]
+    hid = str(form.get("handling_id", ""))
+    if hid.isdecimal() and not sammanhang:
+        # Beskrivningen av en handling: AI-stödet läser början av handlingens text.
+        from .intake import handling_text
+        conn = get_db()
+        try:
+            sammanhang = handling_text(conn, int(hid))[:3000]
+        finally:
+            conn.close()
+    return JSONResponse({"text": await formulera(falt, text, sammanhang)})
+
+
 from .service import ANDRA_FALT  # noqa: E402
 
 @app.post("/api/handlingar/{id}/sekretess-kontroll")

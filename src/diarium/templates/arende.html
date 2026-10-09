@@ -126,13 +126,13 @@
     <div class="form-row"><label for="ant-typ">Vad gäller det?</label>
         <select id="ant-typ" name="typ">{% for k, t in anteckningar.items() %}<option value="{{ k }}">{{ t }}</option>{% endfor %}</select></div>
     <div class="form-row"><label for="ant-rubrik">Rubrik (högst 80 tecken, inga namn)</label>
-        <input type="text" id="ant-rubrik" name="rubrik" maxlength="80" required autocomplete="off" placeholder="Till exempel Samtal med vårdnadshavare om skolskjuts"></div>
+        <input type="text" id="ant-rubrik" name="rubrik" data-formulera="anteckning_rubrik" data-sammanhang="#ant-text" maxlength="80" required autocomplete="off" placeholder="Till exempel Samtal med vårdnadshavare om skolskjuts"></div>
     <div class="form-row"><label for="ant-datum">Datum (tomt = i dag)</label>
         <input type="date" id="ant-datum" name="datum" value="{{ idag }}" max="{{ idag }}"></div>
     <div class="form-row"><label for="ant-med">Med vem? (frivilligt)</label>
         <input type="text" id="ant-med" name="med_vem" autocomplete="off" placeholder="Till exempel vårdnadshavare till elev i 4B"></div>
     <div class="form-row"><label for="ant-text">Anteckning</label>
-        <textarea id="ant-text" name="text" rows="6" required></textarea></div>
+        <textarea id="ant-text" name="text" data-formulera="anteckning" rows="6" required></textarea></div>
     <button type="submit">Spara anteckningen</button>
 </form>
 </details>
@@ -178,7 +178,7 @@
 <form hx-post="/api/arenden/{{ arende.id }}/uppgifter" hx-disabled-elt="button" data-kraver-inmatning data-spara-vid-andring>
     <div class="form-row">
         <label for="a-rubrik">Rubrik</label>
-        <input type="text" id="a-rubrik" name="rubrik" value="{{ arende.rubrik }}" maxlength="80" required aria-describedby="a-rubrik-tips">
+        <input type="text" id="a-rubrik" name="rubrik" data-formulera="arende_rubrik" value="{{ arende.rubrik }}" maxlength="80" required aria-describedby="a-rubrik-tips">
         <small id="a-rubrik-tips">Högst 80 tecken. Rubriken syns i det offentliga diariet: inga namn eller känsliga uppgifter.</small>
     </div>
     <div class="form-row">
