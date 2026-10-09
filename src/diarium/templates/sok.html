@@ -30,7 +30,7 @@
     {{ sokfilter(p, processer, lagrum, kanaler, koder, tagg_grupper, valda_taggar, "/sok", filter_aktiva, oppen=(filter_aktiva and not snabb_aktiv)) }}
     {% else %}
     {# Varje begäran är också ett ärende. Knapparna visar vad listan innehåller (beslut av användaren 2026-10-07). #}
-    <p class="snabbval typval">Visa: {% for t, namn in (("", "Alla"), ("arende", "Ärenden"), ("begaran", "Begäran")) %}<a class="chip{% if a_typ == t %} aktiv{% endif %}" href="{{ typlank(t) }}"{% if a_typ == t %} aria-current="true"{% endif %}>{{ namn }} <span class="antal">{{ typ_antal.get(t, 0) }}</span></a> {% endfor %}
+    <p class="snabbval typval">Visa typ: {% for t, namn in typ_val %}<a class="chip{% if a_typ == t %} aktiv{% endif %}" href="{{ typlank(t) }}"{% if a_typ == t %} aria-current="true"{% endif %}>{{ namn }} <span class="antal">{{ typ_antal.get(t, 0) }}</span></a> {% endfor %}
         <small>Varje begäran om allmän handling eller enligt GDPR är också ett ärende med eget nummer.</small></p>
     {% if a_typ %}<input type="hidden" name="typ" value="{{ a_typ }}">{% endif %}
     <div class="filtergrid arendefilter">

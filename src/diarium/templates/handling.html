@@ -156,8 +156,8 @@
 {% set kan_begaran = user.roll in ("ADMIN", "BESLUTSFATTARE") and not handling.gallrad_at and handling.riktning_kod != "UPPRATTAD" and not (begaranden | selectattr("ar_kalla") | list) %}
 <section class="handling-mer">
 <p id="arende"><strong>Ärende:</strong> {% if arende %}<a href="/arenden/{{ arende.id }}">{{ arende.arende_nr }} – {{ arende.rubrik }}</a>{% else %}Handlingen hör inte till något ärende.{% endif %}</p>
-{% if begaranden %}<div id="begaran"><strong>Begäran:</strong>
-<ul class="lista">{% for b in begaranden %}<li><a href="/begaran/{{ b.id }}">{{ b.arende_nr or ("Begäran " ~ b.id) }}</a>: {% if b.ar_kalla %}den här handlingen är själva begäran{% else %}handlingen är med bland de begärda{% endif %}. <small>{{ begaran_status.get(b.status, b.status) }}</small></li>{% endfor %}</ul></div>{% endif %}
+{% if begaranden %}<div id="begaran"><strong>Ärende av typen Begäran:</strong>
+<ul class="lista">{% for b in begaranden %}<li><a href="/begaran/{{ b.id }}">Ärende {{ b.arende_nr or b.id }}</a>: {% if b.ar_kalla %}den här handlingen är själva begäran{% else %}handlingen är med bland de begärda{% endif %}. <small>{{ begaran_status.get(b.status, b.status) }}</small></li>{% endfor %}</ul></div>{% endif %}
 {% if kan_begaran or (user.roll == "ADMIN" and not handling.gallrad_at) %}
 <div class="flikrad" data-flikar>
 {% if kan_begaran %}<button type="button" class="flik" aria-expanded="false" aria-controls="starta-begaran">Det är en begäran</button>{% endif %}
@@ -195,7 +195,7 @@ Vill personen ha handlingar och inte en lista över sina uppgifter, välj Allmä
 <p>Använd det här bara om registreringen blev fel: samma handling två gånger, fel fil, eller något som inte är en handling hos skolan (till exempel ett privat meddelande). En allmän handling som hör till skolan får inte tas bort. Den bevaras och gallras bara enligt informationshanteringsplanen.</p>
 <p>Numret står kvar i diariet, märkt makulerad, med anledningen. Filen och personuppgifterna tas bort. Det går inte att ångra.</p>
 {% if makulera_hinder %}
-<p class="notis" role="status"><strong>Den här registreringen går inte att makulera.</strong> {{ makulera_hinder }}{% for b in begaranden if b.ar_kalla and b.status == "NY" %} <a href="/begaran/{{ b.id }}#ingen-begaran">Öppna begäran {{ b.arende_nr }}</a>{% endfor %}</p>
+<p class="notis" role="status"><strong>Den här registreringen går inte att makulera.</strong> {{ makulera_hinder }}{% for b in begaranden if b.ar_kalla and b.status == "NY" %} <a href="/begaran/{{ b.id }}#ingen-begaran">Öppna ärende {{ b.arende_nr }}</a>{% endfor %}</p>
 {% else %}
 <form hx-post="/api/handlingar/{{ handling.id }}/makulera" hx-disabled-elt="find button" data-kraver-inmatning
       hx-confirm="Makulera registreringen av handling {{ handling | diarienr }}? Filen tas bort, och det går inte att ångra.">

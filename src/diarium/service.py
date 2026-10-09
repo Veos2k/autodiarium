@@ -758,12 +758,35 @@ def ai_traffsakerhet(conn):
     return ut
 
 
+# Ärendets typ (användaren 2026-10-09). ARENDE är koden för Allmän: ett ärende utan särskild typ. Begäran skapas bara
+# via Begäran och går inte att välja här. Typerna är vanliga i skolans diarium; processen (IHP) avgör gallringen.
+ARENDE_TYPER = {
+    "ARENDE": "Allmän",
+    "KRANKNING": "Kränkande behandling",
+    "KLAGOMAL": "Klagomål",
+    "ELEVHALSA": "Elevhälsa och särskilt stöd",
+    "FRANVARO": "Frånvaro",
+    "OLYCKA": "Olycka och tillbud",
+    "TILLSYN": "Tillsyn och inspektion",
+    "ANTAGNING": "Antagning och skolplacering",
+    "PERSONAL": "Personal och arbetsmiljö",
+    "AVTAL": "Avtal och inköp",
+}
+BEGARAN_TYPER = {"BEGARAN_TF": "Begäran om allmän handling", "BEGARAN_GDPR": "Begäran om registerutdrag (GDPR)"}
+
+
+def arende_typ_text(kod):
+    return ARENDE_TYPER.get(kod) or BEGARAN_TYPER.get(kod) or kod or "Allmän"
+
+
 def arende_skapa(conn, rubrik, typ="ARENDE", process_kod=None,
                 aktor=("SYSTEM", None)):
     """Skapa nytt ärende med sekventiellt nummer per år."""
     fel = validate_beskrivning(rubrik)
     if fel:
         raise ValueError("rubrik ogiltig: " + "; ".join(fel))
+    if typ not in ARENDE_TYPER and typ not in BEGARAN_TYPER:
+        raise ValueError("Välj en typ i listan.")
 
     nu = stockholm_now()
     with conn:
@@ -3308,8 +3331,9 @@ def expediera(conn, begaran_id, user):
              aktor_id=user_id_str)
 
 
-def arende_andra(conn, arende_id, rubrik=None, process_kod=None, aktor=("SYSTEM", None)):
-    """Ändra ärendets rubrik och process (till exempel en rubrik som blev fel). Returnerar de ändrade fälten."""
+def arende_andra(conn, arende_id, rubrik=None, process_kod=None, aktor=("SYSTEM", None), typ=None):
+    """Ändra ärendets rubrik, process och typ (till exempel en rubrik som blev fel). Returnerar de ändrade fälten.
+    En begäran byter inte typ här: den är en begäran tills den makuleras."""
     a = conn.execute("SELECT * FROM arende WHERE id = ?", (arende_id,)).fetchone()
     if not a:
         raise LookupError("arende")
@@ -3329,6 +3353,10 @@ def arende_andra(conn, arende_id, rubrik=None, process_kod=None, aktor=("SYSTEM"
             raise ValueError("Välj en process i listan.")
         if process_kod != a["process_kod"]:
             nya["process_kod"] = process_kod
+    if typ is not None and str(typ) != a["typ"]:
+        if a["typ"] not in ARENDE_TYPER or str(typ) not in ARENDE_TYPER:
+            raise ValueError("Välj en typ i listan. En begäran byter inte typ.")
+        nya["typ"] = str(typ)
     if not nya:
         return {}
     with conn:
@@ -3363,7 +3391,7 @@ def makulera_hinder(conn, handling_id):
     if h["gallrad_at"]:
         return "Handlingen är gallrad."
     if conn.execute("SELECT 1 FROM begaran WHERE kalla_handling_id = ?", (handling_id,)).fetchone():
-        return ("Handlingen är själva begäran i ett ärende. Är det ingen begäran, öppna begäran och välj "
+        return ("Handlingen är själva begäran i ett ärende. Är det ingen begäran, öppna ärendet och välj "
                 "Det här är ingen begäran. Sedan är handlingen en vanlig handling igen.")
     if conn.execute("SELECT 1 FROM begaran_handling bh JOIN begaran b ON b.id = bh.begaran_id "
                     "WHERE bh.handling_id = ? AND b.status != 'NY'", (handling_id,)).fetchone():

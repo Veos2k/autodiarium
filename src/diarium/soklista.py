@@ -458,10 +458,15 @@ def _arende_villkor(q="", status="", process="", typ=""):
         villkor.append("a.status = ?"); par.append(status)
     if process:
         villkor.append("a.process_kod = ?"); par.append(process)
+    # Typen (användaren 2026-10-09): begaran = båda sorternas begäran, annars en kod ur ARENDE_TYPER.
+    # arende är det gamla namnet på Allmän (ARENDE) och fungerar fortfarande i sparade länkar.
+    from .service import ARENDE_TYPER, BEGARAN_TYPER
     if typ == "begaran":
         villkor.append("a.typ LIKE 'BEGARAN%'")
     elif typ == "arende":
         villkor.append("a.typ = 'ARENDE'")
+    elif typ in ARENDE_TYPER or typ in BEGARAN_TYPER:
+        villkor.append("a.typ = ?"); par.append(typ)
     return (" WHERE " + " AND ".join(villkor) if villkor else ""), par
 
 

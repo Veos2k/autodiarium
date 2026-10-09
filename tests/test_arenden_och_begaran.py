@@ -65,7 +65,8 @@ def test_fliken_arenden_visar_knappar_med_antal_och_rubriken_foljer_valet(env):
     begaran = alla - arenden
     s = BeautifulSoup(client.get("/sok?visa=arenden", headers={"Accept": "text/html"}).text, "html.parser")
     knappar = {k.get_text(" ", strip=True).rsplit(" ", 1)[0]: int(k.select_one(".antal").get_text()) for k in s.select(".typval a.chip")}
-    assert knappar == {"Alla": alla, "Ärenden": arenden, "Begäran": begaran}
+    # Visa typ (användaren 2026-10-09): ärenden utan särskild typ heter Allmän.
+    assert knappar == {"Alla": alla, "Allmän": arenden, "Begäran": begaran}
     assert s.select_one(".typval a.aktiv").get_text(" ", strip=True).startswith("Alla")
     assert s.select_one("#resultat h2").get_text(strip=True) == f"Alla ärenden ({alla}), varav {begaran} {'begäran' if begaran == 1 else 'begäranden'}"
     s = BeautifulSoup(client.get("/sok?visa=arenden&typ=begaran", headers={"Accept": "text/html"}).text, "html.parser")

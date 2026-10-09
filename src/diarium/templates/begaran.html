@@ -2,8 +2,9 @@
 {% from "_sokfilter.html" import sokfilter %}
 {% from "_ikoner.html" import tabort_knapp %}
 {% from "_hjalp.html" import hjalp %}
-{% block title %}Begäran {{ b.arende_nr or b.id }} - Autodiarium{% endblock %}
-{% block heading %}Begäran {{ b.arende_nr or b.id }}{% endblock %}
+{# Ärendets nummer, inte begärans interna nummer (användaren 2026-10-09: en begäran är ett ärende av typen Begäran). #}
+{% block title %}Ärende {{ b.arende_nr or b.id }} – begäran - Autodiarium{% endblock %}
+{% block heading %}Ärende {{ b.arende_nr or b.id }}{% endblock %}
 {% macro rad_handling(t) -%}
 <a href="/handlingar/{{ t.id }}">{{ t.beskrivning or ("Handling " ~ t.id) }}</a>
 {%- if t.riktning == "UPPRATTAD" %}{% if t.mottagare %}<br><small>Till {{ t.mottagare | kort_adress }}</small>{% endif %}

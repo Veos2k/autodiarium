@@ -8,7 +8,7 @@ from test_ui_flows import env, logga_in, rader  # noqa: F401
 
 # Sekretesskontrollen sparar inget i handlingen: AI-stödets svar visas direkt i formuläret och är kvittot.
 UTAN_KVITTO = {"/api/handlingar/{id}/sekretess-kontroll", "/api/chat", "/api/installningar/tema", "/api/konto/tema", "/inlogg", "/inlogg/demo", "/hamta/{token}",
-               "/api/formulera"}  # förslaget läggs i fältet; inget sparas
+               "/api/formulera", "/api/begaran/{id}/overvaganden"}  # förslaget läggs i fältet; inget sparas
 
 
 def test_varje_andring_har_ett_kvitto():

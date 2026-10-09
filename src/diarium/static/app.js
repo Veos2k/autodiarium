@@ -1258,6 +1258,28 @@ document.querySelectorAll('[data-flikar]').forEach(rad => {
         visa(f, 'ai');
     }
 
+    // Ett tomt fält som AI-stödet fyller i av sig självt när det syns, till exempel skolans överväganden på Beslut.
+    // Har personen hunnit skriva något läggs inget in. Ikonen tar tillbaka det tomma fältet.
+    const fyll = async f => {
+        const {ram, notis} = delar(f);
+        ram.classList.add('arbetar'); f.dataset.arbetar = '1';
+        notis.textContent = 'AI-stödet skriver ett förslag …';
+        let ny = null;
+        try {
+            const r = await fetch(f.dataset.aiForslag, {method: 'POST', headers: {'X-CSRF': csrf()}});
+            if (r.ok) ny = (await r.json()).text;
+        } catch (e) { ny = null; }
+        ram.classList.remove('arbetar'); delete f.dataset.arbetar;
+        if (!ny || f.value.trim()) { if (!f.dataset.lage) notis.textContent = ''; return; }
+        f.dataset.egenText = ''; f.dataset.aiText = ny;
+        visa(f, 'ai');
+        notis.textContent = 'AI-stödet har skrivit ett förslag. Läs och ändra det. Pilen i fältet tömmer fältet igen.';
+    };
+    const syns = 'IntersectionObserver' in window ? new IntersectionObserver(poster => poster.forEach(p => {
+        if (p.isIntersecting) { syns.unobserve(p.target); if (!p.target.value.trim()) fyll(p.target); }
+    })) : null;
+    document.querySelectorAll('[data-ai-forslag]').forEach(f => syns ? syns.observe(f) : fyll(f));
+
     document.addEventListener('change', e => {
         const f = e.target.closest && e.target.closest('[data-formulera]');
         if (!f || f.dataset.aiSatter) return;

@@ -29,6 +29,10 @@ FALT = {
                 "formulering av vad personen begär: vilka handlingar, vilket ämne och vilken tid. Till exempel "
                 "\"Kopior av styrelsens protokoll från januari–mars 2027\". Behåll alla uppgifter som behövs för att "
                 "hitta handlingarna, också namn och datum. Lägg inte till något."),
+    "overvaganden": ("skolans överväganden i ett beslut om att inte lämna ut eller att maska allmänna handlingar",
+                     "Skriv i myndighetsstil, sakligt och kort: vilken skada eller vilket men som kan uppstå om "
+                     "uppgifterna röjs, och varför maskning räcker eller varför ett delvis utlämnande inte räcker. "
+                     "Behåll personens bedömning och alla lagrum. Inga namn eller uppgifter som omfattas av sekretess."),
     "makulering": ("förklaringen till varför en registrering makuleras", "Förklaringen står kvar i diariet. Skriv "
                    "en kort och saklig förklaring av vad som blev fel vid registreringen. Inga namn eller känsliga "
                    "uppgifter. Högst 500 tecken."),
@@ -74,3 +78,40 @@ async def formulera(falt, text, sammanhang=""):
     if maxlangd == KORT and validate_beskrivning(ny):
         return None
     return ny
+
+
+async def overvaganden(conn, begaran_id):
+    """Ett förslag till skolans överväganden i beslutet, utifrån prövningen av varje handling (användaren
+    2026-10-09). None när allt lämnas ut, eller när AI-stödet inte svarar. Inget sparas."""
+    from .katalog import LAGRUM
+    rader = conn.execute("""
+        SELECT h.beskrivning, bh.status, bh.lagrum, bh.motivering,
+               (SELECT COUNT(*) FROM maskning m JOIN fil f ON f.id = m.fil_id
+                WHERE f.handling_id = h.id AND m.status = 'FORSLAG') AS rutor
+        FROM begaran_handling bh JOIN handling h ON h.id = bh.handling_id
+        WHERE bh.begaran_id = ? ORDER BY h.id""", (begaran_id,)).fetchall()
+    ej_ut = [r for r in rader if r["status"] in ("DELVIS", "SEKRETESS")]
+    if not ej_ut:
+        return None
+    b = conn.execute("SELECT begaran_text FROM begaran WHERE id = ?", (begaran_id,)).fetchone()
+    lista = "\n".join(
+        f"- {r['beskrivning'] or 'Handling'}: "
+        + ("lämnas ut med maskning" + (f" ({r['rutor']} maskade ställen)" if r["rutor"] else "") if r["status"] == "DELVIS"
+           else "lämnas inte ut")
+        + (f", {r['lagrum']} – skyddar {LAGRUM.get(r['lagrum'], {}).get('skyddar', '')}" if r["lagrum"] else "")
+        + (f". Bedömning: {r['motivering']}" if r["motivering"] else "")
+        for r in ej_ut)
+    prompt = ("Skriv skolans överväganden i ett beslut om en begäran att få ta del av allmänna handlingar. Texten står "
+              "i beslutet under rubriken Skolans överväganden. Lagrummen står redan under Skäl.\n\n"
+              f"Det som begärs: {(b['begaran_text'] if b else '') or 'okänt'}\n\nPrövningen:\n{lista}\n\n"
+              "Skriv 3–6 meningar i myndighetsstil: vilka slags uppgifter som döljs (allmänt, aldrig själva "
+              "uppgifterna eller namn), vilken skada eller vilket men som kan uppstå om de röjs, och varför maskning "
+              "räcker eller varför ett delvis utlämnande inte räcker. Ingen hälsning, ingen rubrik.")
+    schema = {"type": "object", "properties": {"text": {"type": "string", "maxLength": 1500}}, "required": ["text"]}
+    try:
+        svar = await _llm(prompt, SYSTEM, schema)
+    except Exception as e:
+        print("overvaganden misslyckades: " + str(e))
+        return None
+    text = str(svar.get("text") or "").strip()
+    return text or None

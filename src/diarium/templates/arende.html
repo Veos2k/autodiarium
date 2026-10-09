@@ -170,16 +170,21 @@
 </section>
 {% endif %}
 
-{% if user.roll in ("ADMIN", "BESLUTSFATTARE") and arende.typ_kod == "ARENDE" %}
+{% if user.roll in ("ADMIN", "BESLUTSFATTARE") and arende.typ_kod in arende_typer %}
 {# Rubriken och processen går att ändra (fel hittat av användaren 2026-09-27: en rubrik som blev fel gick inte att rätta). #}
 <details class="installning" id="uppgifter"{% if visa_uppgifter %} open{% endif %}>
-<summary><h2>Ändra rubrik och process</h2></summary>
+<summary><h2>Ändra rubrik, typ och process</h2></summary>
 <section>
 <form hx-post="/api/arenden/{{ arende.id }}/uppgifter" hx-disabled-elt="button" data-kraver-inmatning data-spara-vid-andring>
     <div class="form-row">
         <label for="a-rubrik">Rubrik</label>
         <input type="text" id="a-rubrik" name="rubrik" data-formulera="arende_rubrik" value="{{ arende.rubrik }}" maxlength="80" required aria-describedby="a-rubrik-tips">
         <small id="a-rubrik-tips">Högst 80 tecken. Rubriken syns i det offentliga diariet: inga namn eller känsliga uppgifter.</small>
+    </div>
+    <div class="form-row">
+        <label for="a-typ">Typ</label>
+        <select id="a-typ" name="typ">{% for k, namn in arende_typer.items() %}<option value="{{ k }}"{% if arende.typ_kod == k %} selected{% endif %}>{{ namn }}</option>{% endfor %}</select>
+        <small>Vad ärendet gäller. Allmän när ingen annan typ passar. Typen går att välja i Sök.</small>
     </div>
     <div class="form-row">
         <label for="a-process">Process</label>

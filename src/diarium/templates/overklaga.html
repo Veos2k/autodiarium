@@ -2,7 +2,7 @@
 {% block title %}Registrera överklagande - Autodiarium{% endblock %}
 {% block heading %}Registrera överklagande{% endblock %}
 {% block content %}
-<p><a href="/begaran/{{ b.id }}">← Till begäran {{ b.arende_nr }}</a></p>
+<p><a href="/begaran/{{ b.id }}">← Till ärende {{ b.arende_nr }}</a></p>
 {% if not beslut %}
 <p class="notis varning" role="status">{{ orsak }}</p>
 <p><a href="/begaran/{{ b.id }}#overklagande">Till överklagandet</a></p>

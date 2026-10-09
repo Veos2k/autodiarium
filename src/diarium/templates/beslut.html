@@ -264,7 +264,7 @@
         {% endif %}
         <div class="form-row">
             <label for="motivering{{ b.id }}">Skolans överväganden (visas i beslutet vid avslag och maskning)</label>
-            <textarea id="motivering{{ b.id }}" name="motivering" aria-describedby="motivering-hjalp{{ b.id }}"></textarea>
+            <textarea id="motivering{{ b.id }}" name="motivering" rows="5" aria-describedby="motivering-hjalp{{ b.id }}" data-formulera="overvaganden"{% if b.kanslig_mojlig %} data-ai-forslag="/api/begaran/{{ b.id }}/overvaganden"{% endif %}></textarea>
             <small id="motivering-hjalp{{ b.id }}">Skriv varför uppgifterna inte lämnas ut: vilken skada som kan uppstå om de röjs, och varför maskning eller delvis utlämnande inte räcker. Lagrummen står under Skäl i beslutet.</small>
         </div>
         {% if not bara_utlamnande %}

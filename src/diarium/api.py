@@ -1062,6 +1062,22 @@ async def handling_spara(request: Request, id: int):
         conn.close()
 
 
+@app.post("/api/begaran/{id}/overvaganden")
+async def begaran_overvaganden(request: Request, id: int):
+    """AI-stödets förslag till skolans överväganden i beslutet (användaren 2026-10-09). Inget sparas: texten läggs
+    i fältet på Beslut, och personen kan växla tillbaka till sin egen. {"text": null} när allt lämnas ut."""
+    from .formulera import overvaganden
+    require_role(request, "ADMIN", "BESLUTSFATTARE")
+    conn = get_db()
+    try:
+        if not conn.execute("SELECT 1 FROM begaran WHERE id = ?", (id,)).fetchone():
+            raise HTTPException(404, "Begäran finns inte.")
+        text = await overvaganden(conn, id)
+    finally:
+        conn.close()
+    return JSONResponse({"text": text})
+
+
 @app.post("/api/formulera")
 async def formulera_text(request: Request):
     """AI-stödet formulerar om en text som personen har skrivit i ett formulär (användaren 2026-10-09). Inget sparas:
@@ -1203,7 +1219,11 @@ async def arende_ny(request: Request):
         # Ärendet får handlingens process (den går att ändra på ärendesidan).
         process = conn.execute("SELECT process_kod FROM handling WHERE id = ?", (int(hid),)).fetchone()[0] if hid else None
         try:
-            aid = arende_skapa(conn, rubrik, process_kod=process, aktor=("ANVANDARE", str(user["id"])))
+            from .service import ARENDE_TYPER
+            typ = str(form.get("typ", "") or "ARENDE")
+            if typ not in ARENDE_TYPER:
+                raise HTTPException(400, "Välj en typ i listan.", headers={"X-Fel-Falt": "typ"})
+            aid = arende_skapa(conn, rubrik, typ=typ, process_kod=process, aktor=("ANVANDARE", str(user["id"])))
         except ValueError as e:
             raise HTTPException(400, _rubrik_fel(e))
         if hid:
@@ -1469,12 +1489,12 @@ async def arende_uppgifter(request: Request, id: int):
     try:
         try:
             andrat = arende_andra(conn, id, rubrik=form.get("rubrik"), process_kod=form.get("process_kod"),
-                                  aktor=("ANVANDARE", str(user["id"])))
+                                  typ=form.get("typ"), aktor=("ANVANDARE", str(user["id"])))
         except LookupError:
             raise HTTPException(404, "Ärendet finns inte.")
         except ValueError as e:
             raise HTTPException(400, _rubrik_fel(e) if "rubrik ogiltig" in str(e) else str(e),
-                                headers={"X-Fel-Falt": "rubrik" if "rubrik" in str(e) else "process_kod"})
+                                headers={"X-Fel-Falt": "rubrik" if "rubrik" in str(e) else ("typ" if "typ" in str(e) else "process_kod")})
         return Response(content=json.dumps({"andrade_falt": sorted(andrat)}), media_type="application/json",
                         headers=kvitto("Klart. Ärendets uppgifter är sparade." if andrat else "Inget ändrades.",
                                        **{"HX-Refresh": "true"}))

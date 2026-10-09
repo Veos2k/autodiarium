@@ -229,6 +229,13 @@ def kort_adress(v):
 jinja_env.filters["kort_adress"] = kort_adress
 
 
+# Ärendets typ (användaren 2026-10-09): ARENDE heter Allmän, och en begäran heter Begäran.
+from .service import ARENDE_TYPER, BEGARAN_TYPER  # noqa: E402
+KODER.update(ARENDE_TYPER)
+KODER.update(BEGARAN_TYPER)
+jinja_env.globals["arende_typer"] = ARENDE_TYPER
+
+
 BEGARAN_STATUS = {"NY": "Öppen – samlar handlingar och prövar", "BESLUTAD": "Beslutad – ska skickas",
                   "EXPEDIERAD": "Klar", "MAKULERAD": "Ingen begäran – felregistrerad"}
 BEGARAN_STEG = {"NY": 2, "BESLUTAD": 4, "EXPEDIERAD": 5, "MAKULERAD": 5}
@@ -866,8 +873,13 @@ def register_ui_routes(app):
             a_process = p["process"] if visa == "arenden" else ""
             arenden_antal = arende_antal(conn, p["q"], a_status if visa == "arenden" else "", a_process, a_typ if visa == "arenden" else "")
             # Begäran är också ärenden. Knapparna Alla, Ärenden och Begäran visar hur många av varje det finns med de andra valen.
-            typ_antal = ({t: arende_antal(conn, p["q"], a_status, a_process, t) for t in ("", "arende", "begaran")}
+            if a_typ == "arende":
+                a_typ = "ARENDE"  # gamla länkar: Ärenden heter nu Allmän
+            typ_antal = ({t: arende_antal(conn, p["q"], a_status, a_process, t) for t in ("", *ARENDE_TYPER, "begaran")}
                          if visa == "arenden" and not bara_rader else {})
+            # Visa typ: Alla, Allmän och Begäran alltid, andra typer när det finns sådana ärenden (eller typen är vald).
+            typ_val = [(t, namn) for t, namn in [("", "Alla"), *ARENDE_TYPER.items(), ("begaran", "Begäran")]
+                       if t in ("", "ARENDE", "begaran") or typ_antal.get(t) or a_typ == t]
             arenden_lista = (arende_lista(conn, p["q"], a_status, a_process, a_typ, a_sort, a_ordning,
                                           per_sida=visade or PER_SIDA, sida=1 if visade else sida) if visa == "arenden" else [])
             grupper = tagg_grupper(conn) if not bara_rader else []
@@ -937,7 +949,7 @@ def register_ui_routes(app):
             "max_visa": MAX_VISA, "auto_visa": AUTO_VISA, "per_sida": PER_SIDA,
             "csv_url": None if visa == "arenden" else "/sok.csv?" + urlencode([(k, v) for k, v in bas]),
             "visa": visa, "arenden_lista": arenden_lista, "arenden_antal": arenden_antal, "a_status": a_status, "a_typ": a_typ,
-            "typ_antal": typ_antal, "typlank": lambda t: arende_url(typ=t),
+            "typ_antal": typ_antal, "typ_val": typ_val if visa == "arenden" and not bara_rader else [], "typlank": lambda t: arende_url(typ=t),
             "a_sort": a_sort, "a_ordning": a_ordning, "processnamn": {k: v["namn"] for k, v in IHP.items()},
             "flik_handlingar": "/sok" + ("?" + urlencode({"q": p["q"]}) if p["q"] else ""),
             "flik_arenden": "/sok?" + urlencode({"visa": "arenden", **({"q": p["q"]} if p["q"] else {})}),

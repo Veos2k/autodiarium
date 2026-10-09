@@ -125,6 +125,8 @@
 <form hx-post="/api/arenden" hx-disabled-elt="button" data-kraver-inmatning>
     <div class="form-row"><label for="nytt-arende-rubrik">Rubrik (högst 80 tecken, inga namn)</label>
         <input type="text" id="nytt-arende-rubrik" name="rubrik" data-formulera="arende_rubrik" maxlength="80" required autocomplete="off"></div>
+    <div class="form-row"><label for="nytt-arende-typ">Typ</label>
+        <select id="nytt-arende-typ" name="typ">{% for k, namn in arende_typer.items() %}<option value="{{ k }}">{{ namn }}</option>{% endfor %}</select></div>
     <button type="submit">Starta ärendet</button>
 </form>
 </section>
