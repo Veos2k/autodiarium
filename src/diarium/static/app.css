@@ -1248,6 +1248,9 @@ details.rattelse[open] { background: var(--surface); border: 1px solid var(--bor
 .formulera-vaxla[aria-pressed="true"] svg { transform: scaleX(-1); }  /* din egen text: pilen pekar fram till förslaget */
 .formulera-vaxla.nytt { background: var(--primary); color: var(--surface); border-color: var(--primary); }  /* ändrad: formulera om */
 .formulera-falt.flera-rader > textarea { padding-bottom: 2.6rem; }
+.formulera-falt.ai-yta { max-width: 32rem; }
+#btn-sekretess-kontroll[hidden] { display: none; }
+.formulera-falt.ai-yta > textarea { padding-right: .6rem; padding-bottom: .5rem; }
 .formulera-falt.arbetar > input, .formulera-falt.arbetar > textarea { color: transparent; cursor: progress; }
 .formulera-falt.arbetar .formulera-vaxla { visibility: hidden; }
 /* Medan AI-stödet skriver: ljus som andas långsamt under ytan (användaren 2026-10-09: långsamt, mjukt, mystiskt). */

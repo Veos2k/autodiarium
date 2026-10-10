@@ -1093,8 +1093,13 @@ document.addEventListener('submit', e => {
     knapp.addEventListener('click', async () => {
         if (!skal.value.trim()) { skal.focus(); return; }
         knapp.disabled = true;
-        svar.hidden = false;
-        svar.innerHTML = '<p role="status">AI-stödet kontrollerar ändringen …</p>';
+        // Fältet låses under en andande yta, som när AI-stödet formulerar en text.
+        const yta = skal.closest('.ai-yta');
+        const klar = () => { if (yta) yta.classList.remove('arbetar'); skal.readOnly = false; skal.removeAttribute('aria-busy'); };
+        if (yta) yta.classList.add('arbetar');
+        skal.readOnly = true; skal.setAttribute('aria-busy', 'true');
+        svar.hidden = true;
+        svar.innerHTML = '';
         const m = document.cookie.match(/(?:^|; )csrf=([^;]+)/);
         try {
             const r = await fetch(form.getAttribute('hx-post') + '/sekretess-kontroll', {method: 'POST', body: new FormData(form),
@@ -1105,8 +1110,10 @@ document.addEventListener('submit', e => {
                 throw new Error(d);
             }
             svar.innerHTML = await r.text();
+            klar(); svar.hidden = false;
             knapp.hidden = true;
         } catch (err) {
+            klar(); svar.hidden = false;
             svar.innerHTML = '';
             const p = document.createElement('p'); p.className = 'fel'; p.textContent = err.message || 'Något gick fel. Försök igen.';
             svar.appendChild(p);
