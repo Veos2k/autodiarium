@@ -43,7 +43,7 @@ def test_beslutsfattaren_har_skapa_i_menyn_och_kan_registrera(env):
 def test_beslutsfattaren_ser_registrera_begaran(env):
     client, db = env
     logga_in(client, "BESLUTSFATTARE")
-    soup = BeautifulSoup(client.get("/begaran").text, "html.parser")
+    soup = BeautifulSoup(client.get("/skapa").text, "html.parser")
     assert soup.find(attrs={"hx-post": "/api/begaran"}), "formuläret Registrera en begäran visas för beslutsfattaren"
 
 

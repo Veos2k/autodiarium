@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_hjalp.html" import hjalp %}
 {% block title %}Idag - Autodiarium{% endblock %}
 {% block heading %}Idag{% endblock %}
 {% block content %}
@@ -32,14 +33,12 @@
 {% endfor %}
 <p class="knapprad"><small>Varje steg har sin färg, på alla sidor. Läs mer i <a href="/sa-arbetar-vi">Så arbetar vi</a>.</small></p>
 </section>
-{% include "_idag_pagaende.html" %}
-{% include "_idag_sedan_sist.html" %}
 {% if user.roll == "ADMIN" %}
 <section class="kort fas-yta fas-in{% if not ogranskade %} tom{% endif %}" id="granska-kort" aria-labelledby="att-granska-rubrik">
 <p class="fas fas-in">Ta emot</p>
-<h2 id="att-granska-rubrik">Att granska</h2>
+<div class="rubrik-hjalp"><h2 id="att-granska-rubrik">Att granska</h2>{% if ogranskade %}{% call hjalp("granska-tips", "Hur granskar jag?") %}AI-stödet har föreslagit uppgifter för de här handlingarna. Färgen visar hur noga du behöver granska: <span class="sakerhet sakerhet-GRON">Grön</span> AI-stödet var säkert, <span class="sakerhet sakerhet-GUL">Gul</span> kontrollera det som står på handlingen, <span class="sakerhet sakerhet-ROD">Röd</span> granska noga. De gröna är redan markerade. Titta igenom dem och klicka <strong>Godkänn markerade</strong>. Gula och röda öppnar du och kontrollerar en och en.{% endcall %}{% endif %}</div>
 {% if ogranskade %}
-<p>AI-stödet har föreslagit uppgifter för de här handlingarna. Färgen visar hur noga du behöver granska: <span class="sakerhet sakerhet-GRON">Grön</span> AI-stödet var säkert, <span class="sakerhet sakerhet-GUL">Gul</span> kontrollera det som står på handlingen, <span class="sakerhet sakerhet-ROD">Röd</span> granska noga. De gröna är redan markerade. Titta igenom dem och klicka <strong>Godkänn markerade</strong>. Gula och röda öppnar du och kontrollerar en och en.</p>
+
 <form hx-post="/api/granska" hx-disabled-elt="button">
 <table id="att-granska" class="kortlista" aria-labelledby="att-granska-rubrik">
     <thead>
@@ -73,6 +72,8 @@
 {% endif %}
 </section>
 {% endif %}
+{% include "_idag_pagaende.html" %}
+{% include "_idag_sedan_sist.html" %}
 
 {% if rattelser %}
 <section class="kort fas-yta fas-in" aria-labelledby="rattelser">

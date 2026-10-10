@@ -53,7 +53,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `GET` | `/` | logged in | Idag: to do now, ongoing processes, since last time, and documents to review (the auditor sees the log) |
 | `GET` | `/sedan-sist` | logged in | Since last time: all notices and what other users have done since your previous login |
 | `GET` | `/arenden/{id}` | ADMIN, BESLUTSFATTARE | A case |
-| `GET` | `/begaran` | ADMIN, BESLUTSFATTARE | All requests |
+| `GET` | `/begaran` | logged in | Redirects (303) to `/sok?visa=arenden&typ=begaran`. Open requests are on Idag; new ones are registered in Skapa |
 | `GET` | `/begaran/{id}` | ADMIN, BESLUTSFATTARE | A request, with the next step |
 | `GET` | `/beslut` | ADMIN, BESLUTSFATTARE | Requests that wait for a decision, and recent decisions |
 | `GET` | `/diarieutdrag.csv` | ADMIN | Registry extract for the public, as CSV (secret fields left out) |

@@ -152,8 +152,6 @@ _SIDOR = [
                       "och klicka Registrera filerna. Ett brev på papper skannar du samma dag och drar in filen här. Skriv datumet "
                       "på pappret, inte skanningsdatumet. Ett samtal eller ett möte skriver du som en tjänsteanteckning."),
     (r"/sok", "samla", "Här söker du i diariet. Skriv ett ord eller en fras, eller filtrera. Klicka på en rad för att öppna handlingen."),
-    (r"/begaran", "in", "Här är alla begäranden om att få ta del av handlingar. Den som ringer eller kommer på besök registrerar du med Registrera en begäran. "
-                        "Klicka på en begäran för att ta fram handlingarna."),
     (r"/beslut", "prova", "Här prövar du begäran. Gå igenom varje handling: lämna ut, maska det som omfattas av sekretess, "
                           "eller avslå. Innan du beslutar kryssar du i att du har sökt i andra system och prövat sekretessen, och "
                           "bekräftar med din inloggningskod. Du beslutar, inte AI-stödet. Beslutet blir en PDF som skickas "
@@ -227,10 +225,6 @@ _STEG = [
                "Begränsa med filtren, till exempel datum, process eller tagg.",
                "Klicka på en rubrik i tabellen för att sortera.",
                "Klicka på en rad för att öppna handlingen."]),
-    (r"/begaran", ["Kom begäran per telefon, besök eller brev? Klicka Registrera en ny begäran.",
-                   "Kom den med e-post? Öppna mejlet i diariet och välj Starta begäran där.",
-                   "Klicka på en begäran för att samla handlingarna.",
-                   "Fråga aldrig vem personen är eller varför hen vill ha handlingarna."]),
     (r"/begaran/\d+", ["Sök fram handlingarna som begärs och klicka Lägg till på varje.",
                         "När listan är klar: klicka Listan är klar – pröva nu.",
                         "Vill du att någon annan prövar? Välj personen under Vill du att någon annan prövar.",
@@ -296,14 +290,14 @@ FLODEN = [
                 "Fråga aldrig vem personen är eller varför hen vill ha handlingarna.",
      "steg": [
          {"fas": "in", "rubrik": "Registrera begäran", "text": "En begäran per mejl kommer in av sig själv. Den som ringer eller "
-          "kommer på besök registrerar du. Tidsmålet börjar räknas.", "vem": "registratorn eller beslutsfattaren", "lank": "/begaran#ny", "var": "Begäran"},
+          "kommer på besök registrerar du. Tidsmålet börjar räknas.", "vem": "registratorn eller beslutsfattaren", "lank": "/skapa#ny-begaran", "var": "Skapa"},
          {"fas": "samla", "rubrik": "Ta fram handlingarna", "text": "Sök fram det som begärs och lägg till det. AI-stödet föreslår "
-          "handlingar, men du väljer. Har du själv rätt att besluta kan du pröva direkt.", "vem": "registratorn eller beslutsfattaren", "lank": "/begaran", "var": "Begäran"},
+          "handlingar, men du väljer. Har du själv rätt att besluta kan du pröva direkt.", "vem": "registratorn eller beslutsfattaren", "lank": "/", "var": "begärans sida, från Idag"},
          {"fas": "prova", "rubrik": "Pröva och besluta", "text": "Varje handling prövas: lämna ut, maska det som omfattas av "
           "sekretess, eller avslå. Beslutet blir en PDF med besvärshänvisning.", "vem": "den som har rätt att besluta",
           "lank": "/beslut", "var": "Beslut"},
          {"fas": "skicka", "rubrik": "Skicka", "text": "Skicka beslutet och handlingarna på det sätt personen vill, och markera "
-          "begäran som expedierad.", "vem": "den som har beslutat, eller registratorn", "lank": "/begaran", "var": "begärans sida"},
+          "begäran som expedierad.", "vem": "den som har beslutat, eller registratorn", "lank": "/", "var": "begärans sida, från Idag"},
          {"fas": "klar", "rubrik": "Klart", "text": "Begäran är avslutad. Allt finns kvar i ärendet.", "vem": "–",
           "lank": None, "var": ""},
      ]},

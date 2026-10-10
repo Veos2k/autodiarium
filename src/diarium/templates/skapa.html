@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_hjalp.html" import hjalp %}
 {% block title %}Skapa – Autodiarium{% endblock %}
 {% block heading %}Skapa{% endblock %}
 {% block content %}
@@ -134,8 +135,38 @@
 <section class="kort fas-ram fas-in" id="ny-begaran">
 <p class="fas fas-in">Ta emot</p>
 <h2>Någon vill ta del av handlingar</h2>
-<p>En begäran om allmän handling eller om egna personuppgifter (GDPR) registrerar du på sidan Begäran.</p>
-<p><a class="knapp sekundar" href="/begaran#ny">Registrera en begäran</a></p>
+<p class="ledtext">Kom begäran per telefon, besök eller brev? Registrera den här. Kom den med e-post: öppna mejlet i diariet och välj Starta begäran.</p>
+<form hx-post="/api/begaran" hx-disabled-elt="button" data-kraver-inmatning>
+    <div class="form-row">
+        <label for="ny-begaran-text">Vad begärs?</label>
+        <textarea id="ny-begaran-text" name="text" data-formulera="begaran" rows="3" required placeholder="Till exempel: protokollen från styrelsens möten i januari"></textarea>
+    </div>
+    <div class="form-row">
+        <label for="ny-begaran-kanal">Hur kom begäran in?</label>
+        <select id="ny-begaran-kanal" name="kanal" required>
+            <option value="" selected disabled>Välj hur den kom in</option>
+            <option value="TELEFON">Telefon</option>
+            <option value="BESOK">Besök</option>
+            <option value="BREV">Brev</option>
+            <option value="MEJL">E-post</option>
+        </select>
+    </div>
+    <div class="form-row">
+        <label for="ny-begaran-typ">Typ</label>
+        <select id="ny-begaran-typ" name="typ" aria-describedby="ny-begaran-typ-tips">
+            <option value="TF">Allmän handling (tryckfrihetsförordningen)</option>
+            <option value="GDPR">Registerutdrag (dataskyddsförordningen)</option>
+        </select>
+        {% call hjalp("ny-begaran-typ-tips", "Vad är skillnaden?") %}<strong>Allmän handling:</strong> vem som helst vill läsa eller få kopior av handlingar hos skolan. Personen behöver inte säga vem hen är eller varför. Svaret ska komma snabbt. Sekretessen prövas för varje handling.<br>
+<strong>Registerutdrag:</strong> en person vill veta vilka personuppgifter skolan har om just hen (artikel 15 i dataskyddsförordningen). Kontrollera vem personen är innan du lämnar ut något. Svaret ska komma inom en månad.<br>
+Vill personen ha handlingar och inte en lista över sina uppgifter, välj Allmän handling.{% endcall %}
+    </div>
+    <div class="form-row">
+        <label for="ny-begaran-kontakt">Kontakt för svaret (frivilligt)</label>
+        <input type="text" id="ny-begaran-kontakt" name="kontakt" maxlength="200" placeholder="E-post, telefon eller adress, om personen vill lämna det">
+    </div>
+    <button type="submit">Registrera och börja samla handlingar</button>
+</form>
 </section>
 </div>
 </div>

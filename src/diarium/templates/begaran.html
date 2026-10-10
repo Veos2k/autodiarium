@@ -90,7 +90,7 @@
 </section>
 {%- endmacro %}
 {% block content %}
-<p>{% set tb = tillbaka("/begaran", "Alla begäran") %}<a href="{{ tb[0] }}">← {{ tb[1] }}</a></p>
+<p>{% set tb = tillbaka("/", "Till Idag") %}<a href="{{ tb[0] }}">← {{ tb[1] }}</a></p>
 {% if fran == "beslut" %}
 <p><a href="/beslut#b{{ b.id }}">Tillbaka till beslutet</a></p>
 {% endif %}

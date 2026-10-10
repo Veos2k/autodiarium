@@ -204,5 +204,6 @@ def test_tillbaka_gar_till_sidan_man_kom_ifran(env):
         return a["href"], a.get_text(" ", strip=True)
     assert pil("http://testserver/") == ("/", "← Till Idag")
     assert pil("http://testserver/sok?q=protokoll&klart=x") == ("/sok?q=protokoll", "← Till sökningen")
-    assert pil(None) == ("/begaran", "← Alla begäran")
-    assert pil("http://annan.example/") == ("/begaran", "← Alla begäran")
+    # Listan med alla begäran finns inte längre (2026-10-11): utan Referer går pilen till Idag.
+    assert pil(None) == ("/", "← Till Idag")
+    assert pil("http://annan.example/") == ("/", "← Till Idag")

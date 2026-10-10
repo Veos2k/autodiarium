@@ -134,7 +134,7 @@ def test_mcp_begaran_foresla_pa_last_begaran_ger_fel_inte_krasch(env, monkeypatc
     assert isinstance(svar, dict) and svar.get("fel")
 
 
-@pytest.mark.parametrize("fran, aktiv", [("/begaran/1", "/begaran"), ("/beslut", "/beslut"), ("/", "/"),
+@pytest.mark.parametrize("fran, aktiv", [("/begaran/1", "/"), ("/beslut", "/"), ("/", "/"),
                                          ("/skapa", "/skapa"), (None, "/sok")])
 def test_menyn_markerar_varifran_man_kom(env, fran, aktiv):
     client, db = env

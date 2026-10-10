@@ -1173,7 +1173,6 @@ def sidans_sammanhang(conn, sida):
 SIDOR = [
     (r"/", "Idag (det som väntar på personen)"),
     (r"/sok", "Sök (listan med handlingar)"),
-    (r"/begaran", "Begäran (listan med alla begäranden)"),
     (r"/begaran/(\d+)", "begäran {0}"),
     (r"/beslut", "Beslut (begäranden som ska prövas)"),
     (r"/handlingar/(\d+)", "handling {0}"),

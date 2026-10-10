@@ -513,7 +513,7 @@ def _instruktion(user):
         return None
 
 
-_TILLBAKA = [(r"/", "Till Idag"), (r"/begaran", "Alla begäran"), (r"/begaran/\d+", "Till begäran"),
+_TILLBAKA = [(r"/", "Till Idag"), (r"/begaran/\d+", "Till begäran"),
              (r"/beslut", "Till Beslut"), (r"/sok", "Till sökningen"), (r"/arenden/\d+", "Till ärendet"),
              (r"/handlingar/\d+", "Till handlingen"), (r"/skapa", "Till Skapa"), (r"/wiki(/.*)?", "Till Lagwiki"),
              (r"/hjalp(/.*)?", "Till hjälpen"), (r"/sa-arbetar-vi", "Till Så arbetar vi")]
@@ -730,10 +730,8 @@ def _aktiv_fran_referer(request, default="sok"):
         path = parsed.path
         if not path or path == "/":
             return "idag"
-        if path.startswith("/begaran"):
-            return "begaran"
-        if path.startswith("/beslut"):
-            return "beslut"
+        if path.startswith("/begaran") or path.startswith("/beslut"):
+            return "idag"  # Begäran och Beslut nås från Idag
         if path.startswith("/skapa"):
             return "skapa"
     except Exception:
@@ -1178,30 +1176,11 @@ def register_ui_routes(app):
 
     @app.get("/begaran")
     async def begaran_lista(request: Request):
-        user = require_user(request)
-        if user["roll"] == "REVISOR":
-            raise HTTPException(403, "Revisorn har inte tillgång till den här sidan.")
-        from .service import stockholm_now
-        conn = get_db()
-        try:
-            rader = [dict(r) for r in conn.execute("""
-                SELECT b.id, b.mottagen_at, b.tidsmal_at, b.status, b.kanal, b.begaran_text, b.sokande,
-                       b.expedierad_at, b.arende_id, a.arende_nr, a.typ, h.avsandare AS kalla_avsandare,
-                       (SELECT COUNT(*) FROM begaran_handling bh WHERE bh.begaran_id = b.id) AS antal
-                FROM begaran b LEFT JOIN arende a ON a.id = b.arende_id
-                LEFT JOIN handling h ON h.id = b.kalla_handling_id
-                ORDER BY CASE WHEN b.status = 'EXPEDIERAD' THEN 1 ELSE 0 END, b.tidsmal_at, b.id DESC
-                LIMIT 300""")]
-        finally:
-            conn.close()
-        now = stockholm_now()
-        rader = [begaran_rad(r, now) for r in rader]
-        html = render_template("begaran_lista.html", {
-            "active": "begaran", "user": user,
-            "oppna": [r for r in rader if r["kod"] != "EXPEDIERAD"],
-            "klara": [r for r in rader if r["kod"] == "EXPEDIERAD"][:50],
-        })
-        return Response(html, media_type="text/html")
+        """Listan över begäranden finns inte längre (användaren 2026-10-11): de pågående står på Idag, alla finns i Sök,
+        och en ny begäran registreras i Skapa. Gamla länkar leder till Sök."""
+        require_user(request)
+        from fastapi.responses import RedirectResponse
+        return RedirectResponse("/sok?visa=arenden&typ=begaran", status_code=303)
 
     @app.get("/begaran/{id}")
     async def begaran_sida(request: Request, id: int):

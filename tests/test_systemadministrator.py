@@ -84,7 +84,7 @@ def test_egen_roll_och_sista_systemadministratoren(env):
 def test_systemadministratoren_gor_allt_som_registratorn_gor(env):
     client, _ = env
     logga_in(client, "SYSADMIN")
-    for url in ("/", "/sok", "/begaran", "/skapa", "/installningar", "/sakerhetskopia", "/installningar/ihp"):
+    for url in ("/", "/sok", "/beslut", "/skapa", "/installningar", "/sakerhetskopia", "/installningar/ihp"):
         assert client.get(url, follow_redirects=False).status_code == 200, url
 
 

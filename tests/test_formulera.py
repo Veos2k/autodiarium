@@ -58,7 +58,7 @@ def test_anropet_och_falten(env, monkeypatch):
     s = BeautifulSoup(client.get(f"/handlingar/{hid}").text, "html.parser")
     assert s.select_one("#f-beskrivning")["data-formulera"] == "beskrivning"
     assert s.select_one("#f-beskrivning")["data-handling"] == str(hid)
-    s = BeautifulSoup(client.get("/begaran").text, "html.parser")
+    s = BeautifulSoup(client.get("/skapa").text, "html.parser")
     assert s.select_one("#ny-begaran-text")["data-formulera"] == "begaran"
     # Revisorn skriver inte i diariet.
     logga_in(client, "REVISOR")

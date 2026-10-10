@@ -77,8 +77,8 @@ def test_idag_att_gora_har_fas_och_tidsmal(env):
     for li in beg:
         assert re.search(r"(arbetsdagar? kvar|Senast i dag|Försenad)", li.get_text()), li.get_text()
     # Det som är bråttom kommer först: ordningen följer tidsmålet.
-    lista = BeautifulSoup(sida(client, "/begaran"), "html.parser").get_text()
-    assert "GDPR" in lista and "Allmän handling" in lista
+    # GDPR-begäran syns som sådan i Att göra nu (listan med alla begäran finns inte längre, 2026-10-11).
+    assert any("(GDPR)" in li.get_text() for li in beg)
 
 
 def test_sok_visar_sekretessmarkering_och_lankar_till_handling(env):

@@ -76,8 +76,7 @@ def test_idag_rader_gar_att_oppna(env):
     assert soup.find("a", href="/skapa"), "Idag ska leda till Skapa"
     skapa = BeautifulSoup(client.get("/skapa", follow_redirects=False).text, "html.parser")
     assert skapa.find(attrs={"hx-post": "/api/skapa/filer"}), "formulär för nya filer saknas på Skapa"
-    lista = BeautifulSoup(client.get("/begaran").text, "html.parser")
-    assert lista.find(attrs={"hx-post": "/api/begaran"}), "formulär för ny begäran saknas på Begäran"
+    assert skapa.find(attrs={"hx-post": "/api/begaran"}), "formulär för ny begäran saknas på Skapa"
 
 
 @pytest.mark.parametrize("roll", ["ADMIN", "BESLUTSFATTARE"])
@@ -245,7 +244,7 @@ def test_taggforslag_godkann_och_avsla(env):
 def test_begaran_registreras_beslutas_och_expedieras(env):
     client, db = env
     logga_in(client, "ADMIN")
-    html, el = _knapp(client, "/begaran", "/api/begaran")
+    html, el = _knapp(client, "/skapa", "/api/begaran")
     from urllib.parse import urlencode
     data = [("text", "Test av flöde"), ("kanal", "TELEFON"), ("typ", "TF")]
     r = client.post("/api/begaran", content=urlencode(data),
