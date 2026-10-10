@@ -51,10 +51,11 @@ def test_alla_roller_ser_wikin(env, roll):
         assert s.select_one(f"main a[href='/wiki/{id_}']") is not None, id_
 
 
-def test_utloggad_skickas_till_inloggning(env):
+def test_utloggad_kan_lasa_lagwikin(env):
+    """Lagwikin är öppen sedan 2026-10-10: där finns inget hemligt, och den nås från det öppna diariet."""
     client, _ = env
     r = client.get("/wiki/osl-23", follow_redirects=False)
-    assert r.status_code in (302, 303) and "inlogg" in r.headers["location"]
+    assert r.status_code == 200 and "23 kap. OSL" in r.text and "Fråga AI" not in r.text
 
 
 def test_sidvy_har_ankare_forbehall_och_kalla(env):
