@@ -95,7 +95,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | Method | Path | Who | Does |
 |---|---|---|---|
 | `POST` | `/api/granska` | ADMIN, BESLUTSFATTARE | Approve documents' details |
-| `POST` | `/api/handlingar/{id}` | ADMIN | Save a document's details |
+| `POST` | `/api/handlingar/{id}` | ADMIN | Save a document's details. `upprattad_av`: who at the school wrote a document with direction `UPPRATTAD` |
 | `POST` | `/api/handlingar/{id}/arende` | ADMIN, BESLUTSFATTARE | File a document in an existing case |
 | `POST` | `/api/handlingar/{id}/chatt-andring` | ADMIN | Save a change that the chat proposed and the person accepted |
 | `POST` | `/api/handlingar/{id}/makulera` | ADMIN | Void a registration |

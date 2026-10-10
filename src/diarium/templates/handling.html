@@ -70,6 +70,10 @@
         <td><input type="datetime-local" id="f-datum" name="datum" value="{{ handling.datum_lokal }}" required>{% if handling.datum_osaker %} <span class="badge badge-varning">osäkert datum – kontrollera</span>{% endif %}</td></tr>
     <tr><th scope="row"><label for="f-riktning">Riktning</label></th>
         <td><select id="f-riktning" name="riktning">{% for k in ("INKOMMEN", "UPPRATTAD") %}<option value="{{ k }}"{% if handling.riktning_kod == k %} selected{% endif %}>{{ koder.get(k, k) }}</option>{% endfor %}</select></td></tr>
+    {# En upprättad handling har ingen avsändare: här står vem på skolan som skrev den (användaren 2026-10-10). #}
+    <tr class="bara-upprattad"{% if handling.riktning_kod != "UPPRATTAD" %} hidden{% endif %}><th scope="row"><label for="f-upprattad-av">Upprättad av</label></th>
+        <td><input type="text" id="f-upprattad-av" name="upprattad_av" value="{{ handling.upprattad_av or '' }}" maxlength="120" aria-describedby="tips-upprattad-av">
+            {% call hjalp("tips-upprattad-av") %}Vem på skolan som skrev handlingen, till exempel den som skrev en tjänsteanteckning. Namn eller roll.{% endcall %}</td></tr>
     <tr><th scope="row"><label for="f-avsandare">Avsändare</label></th>
         <td><input type="text" id="f-avsandare" name="avsandare" value="{{ handling.avsandare or '' }}">
             <label class="dolj"><input type="checkbox" name="sekretess_falt" value="avsandare"{% if "avsandare" in handling.dolda %} checked{% endif %}> Dölj avsändaren i diariet</label></td></tr>

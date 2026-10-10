@@ -27,8 +27,8 @@ The *Effect* column says what a call does:
 | Tool | Effect | Does |
 |---|---|---|
 | `inkorg_lista` | Read | Lists new documents that have no proposal yet |
-| `handling_hamta` | Read | A document's details and text |
-| `handling_klassa` | Proposal | Proposes a document's details: public or not, process, direction, date, sender, recipient, description, secrecy marking with legal provisions and reasons, alarm. Fields that a person has set are not changed. A person reviews and approves. |
+| `handling_hamta` | Read | A document's details and text, with `ledtradar`: clues that staff wrote it (e-mail from the school's own domain, channel `EGEN`) |
+| `handling_klassa` | Proposal | Proposes a document's details: public or not, process, direction, date, sender, recipient, author of a document the school wrote (`upprattad_av`), description, secrecy marking with legal provisions and reasons, alarm. Fields that a person has set are not changed. A person reviews and approves. |
 | `klassa_kontrollera` | Read | Checks a proposal without saving it, and returns the errors |
 | `tagg_lista` | Read | The approved tags |
 | `tagg_satt` | Proposal | Adds approved tags to a document. Only adds; never removes a tag. |

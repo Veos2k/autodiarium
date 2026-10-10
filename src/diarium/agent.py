@@ -34,13 +34,22 @@ Du är en AI-agent som klassar inkommande handlingar i ett svenskt diarium.
 
 ## Svarsformat
 Returnera JSON med: avsikt, allman_status, process_kod, riktning, datum,
-avsandare, mottagare, beskrivning, larm.
+avsandare, mottagare, upprattad_av, beskrivning, larm.
 
 Beskrivningen döljs aldrig: skriv den alltid neutral, utan namn och känsliga uppgifter. Går det inte, skriv en mer allmän beskrivning.
 
 avsikt: tf_begaran bara när någon uttryckligen ber att få ta del av eller få kopior av handlingar (offentlighetsprincipen).
 gdpr_begaran bara när någon uttryckligen begär ut sina egna personuppgifter (registerutdrag enligt GDPR). Ett klagomål,
 en fråga, en ansökan, en anmälan eller ett samtal om något annat är inkommen_handling, också när det gäller elever.
+
+riktning: INKOMMEN när handlingen kom till skolan utifrån: från en vårdnadshavare, en elev, en annan myndighet,
+ett företag eller någon annan utanför skolan. UPPRATTAD när någon som arbetar på skolan skrev den: en
+tjänsteanteckning, minnesanteckningar, ett protokoll, en anmälan som personalen skrev, en rapport eller en plan.
+Det som avgör är vem som skrev och ur vems perspektiv, inte hur den kom till diariet. En lärare eller
+skolsköterska som skriver "vi", "eleven", "föräldern ringde" eller "åtgärder: skolan ska ..." skriver som personal.
+Ett mejl mellan två på skolan kommer inte in till skolan: det är upprättat. Se också ledtradar i handlingen.
+upprattad_av: när riktning är UPPRATTAD, vem på skolan som skrev den (namn, eller roll som "skolsköterskan" om
+namnet saknas). Tomt när handlingen är inkommen eller när det inte går att se.
 
 larm är null eller en av: krankning, hot, vald, oro, skyddad_identitet.
 osakerheter: lista det du inte är helt säker på (ALLMAN_STATUS, PROCESS, AVSANDARE_MOTTAGARE, DATUM,
@@ -82,6 +91,7 @@ def klassa_schema(processer, taggar=()):
             "datum": {"type": "string"},
             "avsandare": {"type": "string"},
             "mottagare": {"type": "string"},
+            "upprattad_av": {"type": "string", "maxLength": 120},
             "beskrivning": {"type": "string", "maxLength": 80},
             "motivering": {"type": "string"},
             "larm": {"anyOf": [s("krankning", "hot", "vald", "oro", "skyddad_identitet"), {"type": "null"}]},
@@ -89,7 +99,7 @@ def klassa_schema(processer, taggar=()):
             "osakerheter": {"type": "array", "items": s(*OSAKERHETER), "maxItems": len(OSAKERHETER)},
         },
         "required": ["avsikt", "allman_status", "process_kod", "riktning", "datum", "avsandare",
-                     "mottagare", "beskrivning", "motivering", "larm", "taggar", "osakerheter"],
+                     "mottagare", "upprattad_av", "beskrivning", "motivering", "larm", "taggar", "osakerheter"],
     }
 
 
@@ -1173,6 +1183,8 @@ async def process_inkorg_once(token, llm_func=None):
                     "motivering": klassa_result.get("motivering", ""),
                     "larm": klassa_result.get("larm"),
                 }
+                if klassa_result.get("riktning") == "UPPRATTAD" and klassa_result.get("upprattad_av"):
+                    args["upprattad_av"] = klassa_result["upprattad_av"]
                 # Mejlets From och To är fakta. Modellen kortar ibland ner dem till ett förnamn: behåll adressen.
                 for falt in ("avsandare", "mottagare"):
                     fore = str(handling.get(falt) or "")
@@ -1222,7 +1234,9 @@ async def process_inkorg_once(token, llm_func=None):
                             "avsandare": klassa_result.get("avsandare", ""),
                             "mottagare": klassa_result.get("mottagare", ""),
                             "beskrivning": klassa_result.get("beskrivning", ""),
-                            "larm": klassa_result.get("larm")
+                            "larm": klassa_result.get("larm"),
+                            "upprattad_av": (klassa_result.get("upprattad_av") or None
+                                             if klassa_result.get("riktning") == "UPPRATTAD" else None),
                         })
                         result = await session.call_tool("handling_klassa", args)
                         if result.isError:

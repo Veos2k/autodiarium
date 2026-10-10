@@ -103,11 +103,13 @@ def anteckning(conn, store, user, rubrik, text, datum, typ="TELEFON", med_vem=""
     # anteckningen. Tomt är ett val som AI-stödet inte ändrar.
     with conn:
         conn.execute("UPDATE handling SET riktning = 'UPPRATTAD', upprattad_at = ?, inkom_at = NULL, kanal = ?, "
-                     "beskrivning = ?, avsandare = NULL, mottagare = NULL, datum_osaker = 0 WHERE id = ?",
+                     "beskrivning = ?, avsandare = NULL, mottagare = NULL, upprattad_av = ?, datum_osaker = 0 WHERE id = ?",
                      (datum + "T12:00:00", "TELEFON" if typ == "TELEFON" else ("BESOK" if typ == "BESOK" else "EGEN"),
-                      rubrik, hid))
+                      rubrik, user["namn"], hid))
         fts_uppdatera(conn, hid, rubrik)
-        fakta = {"riktning": "UPPRATTAD", "beskrivning": rubrik, "datum": datum, "avsandare": "", "mottagare": ""}
+        # Den som skrev anteckningen i diariet har upprättat den (användaren 2026-10-10).
+        fakta = {"riktning": "UPPRATTAD", "beskrivning": rubrik, "datum": datum, "avsandare": "", "mottagare": "",
+                 "upprattad_av": user["namn"]}
         logg(conn, "ANVANDARE", "UPDATE", "handling", hid,
              efter=json.dumps(fakta, ensure_ascii=False),
              orsak="Tjänsteanteckning", aktor_id=str(user["id"]))

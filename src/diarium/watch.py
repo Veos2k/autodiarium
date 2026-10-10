@@ -16,8 +16,10 @@ from .intake import ingest
 VILA = 10  # sekunder: en fil som ändrats nyss kan skannern fortfarande skriva, den tas nästa varv
 
 
-def poll_folder(scan_dir):
-    """Poll scanner folder for new files. Files that changed in the last VILA seconds are left for the next round."""
+def poll_folder(scan_dir, kanal="SKANNER"):
+    """Poll scanner folder for new files. Files that changed in the last VILA seconds are left for the next round.
+    kanal EGEN: mappen för skolans egna dokument (DIARIUM_EGNA_DIR). AI-stödet ser det som en ledtråd till att
+    handlingen är upprättad, till exempel en tjänsteanteckning (användaren 2026-10-10)."""
     done_dir = os.path.join(scan_dir, "done")
     os.makedirs(done_dir, exist_ok=True)
 
@@ -36,7 +38,7 @@ def poll_folder(scan_dir):
 
                     mime = "application/pdf" if filename.lower().endswith(".pdf") else "application/eml"
                     ingest(conn, store, data, filename, mime, aktor=("SYSTEM", "watcher"),
-                           kanal=None if mime == "application/eml" else "SKANNER")
+                           kanal=kanal if kanal == "EGEN" or mime != "application/eml" else None)
 
                     # Move to done
                     shutil.move(filepath, os.path.join(done_dir, filename))
@@ -125,10 +127,13 @@ def main(argv=None):
     argparse.ArgumentParser(
         prog="diarium-watch",
         description="Hämta nya handlingar var 30:e sekund: filer i skannermappen (DIARIUM_SCAN_DIR) och olästa mejl "
-                    "(IMAP_HOST, IMAP_USER, IMAP_PASS). Databasen är DIARIUM_DB och filförrådet DIARIUM_STORE.").parse_args(argv)
+                    "(IMAP_HOST, IMAP_USER, IMAP_PASS). Skolans egna dokument, till exempel tjänsteanteckningar, läggs i "
+                    "DIARIUM_EGNA_DIR. Databasen är DIARIUM_DB och filförrådet DIARIUM_STORE.").parse_args(argv)
     scan_dir = os.environ.get("DIARIUM_SCAN_DIR")
-    if scan_dir and not os.path.isdir(scan_dir):
-        os.makedirs(scan_dir, exist_ok=True)
+    egna_dir = os.environ.get("DIARIUM_EGNA_DIR")
+    for d in (scan_dir, egna_dir):
+        if d and not os.path.isdir(d):
+            os.makedirs(d, exist_ok=True)
 
     print(f"Watcher started. Scan dir: {scan_dir}")
 
@@ -139,6 +144,11 @@ def main(argv=None):
                 poll_folder(scan_dir)
             except Exception as e:
                 print(f"Folder poll error: {e}")
+        if egna_dir:
+            try:
+                poll_folder(egna_dir, kanal="EGEN")
+            except Exception as e:
+                print(f"Egna dokument poll error: {e}")
 
         # Poll IMAP
         try:

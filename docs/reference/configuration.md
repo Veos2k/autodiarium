@@ -63,6 +63,7 @@ The server's certificate is always checked.
 | Variable | Default | Read by | Meaning |
 |---|---|---|---|
 | `DIARIUM_SCAN_DIR` | – | watch, web | The scanner folder. The web server reads it only to show the source as active. |
+| `DIARIUM_EGNA_DIR` | – | watch | Folder for the school's own documents, for example tjänsteanteckningar written outside the diarium. Files get channel `EGEN`, which tells the AI that staff wrote them (riktning `UPPRATTAD`). |
 | `IMAP_HOST` | – | watch, web | The mail server for incoming e-mail (IMAP over TLS, port 993). |
 | `IMAP_USER` | – | watch, web | The mailbox login. |
 | `IMAP_PASS` | – | watch, web | The password or app password. |

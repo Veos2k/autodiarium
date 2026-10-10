@@ -993,7 +993,7 @@ async def handling_spara(request: Request, id: int):
     """
     user = require_role(request, "ADMIN")
     form = await request.form()
-    nya = {k: form[k] for k in ("beskrivning", "datum", "riktning", "avsandare", "mottagare",
+    nya = {k: form[k] for k in ("beskrivning", "datum", "riktning", "avsandare", "mottagare", "upprattad_av",
                                 "allman_status", "process_kod", "kanal") if k in form}
     for k in ("sekretess_lagrum", "sekretess_falt", "taggar"):
         nya[k] = form.getlist(k)

@@ -273,8 +273,9 @@ def tool_handling_klassa(id: int, avsikt: str, allman_status: str,
                          sekretess_lagrum: list | None = None,
                          sekretess_falt: list | None = None,
                          motivering: str | None = None, larm: str | None = None,
-                         sakerhet: dict | None = None) -> dict:
-    """Ordna en handling. sakerhet: {"niva": GRON/GUL/ROD, "skal": [...]}, vad AI-stödets genomgångar kom fram till."""
+                         sakerhet: dict | None = None, upprattad_av: str | None = None) -> dict:
+    """Ordna en handling. sakerhet: {"niva": GRON/GUL/ROD, "skal": [...]}, vad AI-stödets genomgångar kom fram till.
+    upprattad_av: vem på skolan som skrev en upprättad handling (namn eller roll)."""
     _check_rate()
     conn = connect(_get_db_path())  # auth done in AuthMiddleware
     try:
@@ -286,7 +287,7 @@ def tool_handling_klassa(id: int, avsikt: str, allman_status: str,
         klassa(conn, id, avsikt, allman_status, process_kod, riktning, datum,
                avsandare, mottagare, beskrivning,
                sekretess_lagrum or [], sekretess_falt or [],
-               motivering, aktor=("AI", "AI"), larm=larm, sakerhet=sakerhet)
+               motivering, aktor=("AI", "AI"), larm=larm, sakerhet=sakerhet, upprattad_av=upprattad_av)
         return {"id": id}
     finally:
         conn.close()
@@ -626,7 +627,7 @@ def tool_klassa_kontrollera(id: int, avsikt: str, allman_status: str,
                             sekretess_lagrum: list | None = None,
                             sekretess_falt: list | None = None,
                             motivering: str | None = None, larm: str | None = None,
-                            sakerhet: dict | None = None) -> dict:
+                            sakerhet: dict | None = None, upprattad_av: str | None = None) -> dict:
     """Torkörning av klassa - returnerar fel utan att skriva. (sakerhet tas emot men påverkar inte kontrollen.)"""
     _check_rate()
     conn = connect(_get_db_path())  # auth done in AuthMiddleware

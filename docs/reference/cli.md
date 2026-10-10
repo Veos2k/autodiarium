@@ -201,7 +201,8 @@ diarium-watch
 ```
 
 Every 30 seconds: registers new `.pdf` and `.eml` files in `DIARIUM_SCAN_DIR` (and moves them to `done/`), and unread
-e-mail in the inbox at `IMAP_HOST` with `IMAP_USER` and `IMAP_PASS`. Runs until stopped. See
+e-mail in the inbox at `IMAP_HOST` with `IMAP_USER` and `IMAP_PASS`. Files in `DIARIUM_EGNA_DIR` are registered the
+same way with channel `EGEN` (the school's own documents). Runs until stopped. See
 [Receive documents automatically](../how-to/intake.md).
 
 ## The web server

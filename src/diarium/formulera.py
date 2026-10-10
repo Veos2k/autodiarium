@@ -57,13 +57,19 @@ async def formulera(falt, text, sammanhang=""):
     bryter mot reglerna eller när AI-stödet inte svarar."""
     from .service import validate_beskrivning
     text = (text or "").strip()
-    if falt not in FALT or len(text) < 3:
+    sammanhang = (sammanhang or "").strip()
+    # En tom rubrik på en anteckning skrivs utifrån anteckningens text (användaren 2026-10-10).
+    ny_rubrik = falt == "anteckning_rubrik" and len(text) < 3 and len(sammanhang) >= 3
+    if falt not in FALT or (len(text) < 3 and not ny_rubrik):
         return None
     vad, regler = FALT[falt]
     maxlangd = KORT if falt.endswith("rubrik") or falt == "beskrivning" else 4000
-    prompt = (f"Formulera om {vad}.\n\nRegler: {regler}\n\nTexten som personen skrev:\n{text[:4000]}"
-              + (f"\n\nSammanhang (skriv inte om det, använd det bara för att förstå):\n{sammanhang[:3000]}"
-                 if sammanhang and sammanhang.strip() else ""))
+    if ny_rubrik:
+        prompt = f"Skriv {vad}.\n\nRegler: {regler}\n\nAnteckningens text:\n{sammanhang[:3000]}"
+    else:
+        prompt = (f"Formulera om {vad}.\n\nRegler: {regler}\n\nTexten som personen skrev:\n{text[:4000]}"
+                  + (f"\n\nSammanhang (skriv inte om det, använd det bara för att förstå):\n{sammanhang[:3000]}"
+                     if sammanhang else ""))
     schema = {"type": "object", "properties": {"text": {"type": "string", "maxLength": maxlangd}}, "required": ["text"]}
     try:
         svar = await _llm(prompt, SYSTEM, schema)

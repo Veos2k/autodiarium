@@ -1238,8 +1238,9 @@ details.rattelse[open] { background: var(--surface); border: 1px solid var(--bor
     display: inline-flex; align-items: center; justify-content: center; border-radius: 50%;
     background: var(--surface); border: 1px solid color-mix(in srgb, var(--primary) 30%, var(--surface));
     box-shadow: 0 1px 3px color-mix(in srgb, var(--text) 15%, transparent); filter: none; color: var(--primary); cursor: pointer; }
-/* I en textruta: nere till höger, en bit från handtaget och rullisten så att pilen alltid syns. */
-.formulera-falt.flera-rader .formulera-vaxla { top: auto; bottom: .55rem; right: 1.35rem; transform: none; }
+/* I en textruta: i hörnet nere till höger. Rutan växer med texten och dras inte större för hand (användaren 2026-10-10). */
+.formulera-falt.flera-rader .formulera-vaxla { top: auto; bottom: .35rem; right: .35rem; transform: none; }
+.formulera-falt > textarea { resize: none; overflow: hidden; }
 .formulera-vaxla:hover, .formulera-vaxla:active { background: color-mix(in srgb, var(--primary) 12%, var(--surface)); filter: none; color: var(--primary); }
 .formulera-falt.flera-rader .formulera-vaxla:hover { transform: none; }
 .formulera-falt:not(.flera-rader) .formulera-vaxla:hover { transform: translateY(-50%); }

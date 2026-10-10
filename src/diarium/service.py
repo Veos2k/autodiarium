@@ -379,8 +379,9 @@ def klassa(conn, handling_id, avsikt, allman_status, process_kod,
            riktning, datum, avsandare, mottagare, beskrivning,
            sekretess_lagrum=None, sekretess_falt=None,
            motivering=None, aktor=("SYSTEM", None), modell=None,
-           manual_version=None, larm=None, sakerhet=None):
-    """Klassa en handling. Server-side validering av allt. sakerhet: agentens bedömning {"niva", "skal"}."""
+           manual_version=None, larm=None, sakerhet=None, upprattad_av=None):
+    """Klassa en handling. Server-side validering av allt. sakerhet: agentens bedömning {"niva", "skal"}.
+    upprattad_av: vem på skolan som skrev en upprättad handling (bara när riktning är UPPRATTAD)."""
     # Larm utan lagrum är tillåtet: sekretess prövas vid en begäran, inte vid registreringen (användaren 2026-10-08).
     row = conn.execute(
         "SELECT * FROM handling WHERE id = ?",
@@ -427,6 +428,11 @@ def klassa(conn, handling_id, avsikt, allman_status, process_kod,
         allman_status = row["allman_status"]
     if "datum" in person:
         datum = row["inkom_at"] or row["upprattad_at"] or datum
+    upprattad_av = " ".join(str(upprattad_av or "").split())[:120] or None
+    if "upprattad_av" in person or row["upprattad_av"]:
+        upprattad_av = row["upprattad_av"]
+    elif riktning != "UPPRATTAD":
+        upprattad_av = None
     # En beskrivning som döljs sedan tidigare ska fortsätta döljas tills registratorn skriver om den (ej AI:n).
     if "beskrivning" in json.loads(row["sekretess_falt"] or "[]"):
         sekretess_falt = sorted(set(sekretess_falt or []) | {"beskrivning"})
@@ -477,7 +483,8 @@ def klassa(conn, handling_id, avsikt, allman_status, process_kod,
                 sekretess_falt = ?,
                 inkom_at = ?,
                 upprattad_at = ?,
-                bevaras_till = ?
+                bevaras_till = ?,
+                upprattad_av = ?
             WHERE id = ?
         """, (
             allman_status, process_kod, riktning, avsandare, mottagare,
@@ -489,6 +496,7 @@ def klassa(conn, handling_id, avsikt, allman_status, process_kod,
             (row["upprattad_at"] if riktning == "UPPRATTAD" and row["upprattad_at"] and not row["inkom_at"]
              else (None if row["inkom_at"] or inkom_at else datum)),
             bevaras_till,
+            upprattad_av,
             handling_id
         ))
 
@@ -499,7 +507,8 @@ def klassa(conn, handling_id, avsikt, allman_status, process_kod,
         logg(conn, aktor[0], "UPDATE", "handling", handling_id,
              efter=json.dumps({"status": allman_status, "process": process_kod,
                                "sekretess_lagrum": sekretess_lagrum or [], "sekretess_falt": sekretess_falt or [],
-                               "motivering": (motivering or "")[:600], "sakerhet": niva}, ensure_ascii=False),
+                               "motivering": (motivering or "")[:600], "sakerhet": niva,
+                               **({"upprattad_av": upprattad_av} if upprattad_av else {})}, ensure_ascii=False),
              aktor_id=aktor[1], modell=modell, manual_version=manual_version)
 
         # Uppdatera FTS
@@ -1288,7 +1297,7 @@ def berakna_bevaras_till(conn, process_kod, datum):
         return None
 
 
-ANDRA_FALT = ("beskrivning", "datum", "riktning", "avsandare", "mottagare", "allman_status",
+ANDRA_FALT = ("beskrivning", "datum", "riktning", "avsandare", "mottagare", "upprattad_av", "allman_status",
               "process_kod", "sekretess_lagrum", "sekretess_falt", "kanal", "taggar")
 KANALER = ("INTAKE", "MEJL", "BREV", "SKANNER", "UPPLADDNING", "UPLOAD", "TELEFON", "BESOK", "EGEN", "DIGITAL", "USB",
            "GOOGLE_DRIVE", "GOOGLE_CHAT", "INFOMENTOR", "NEXTCLOUD")
@@ -1315,7 +1324,8 @@ def handling_andra(conn, handling_id, nya, aktor=("ANVANDARE", None), godkann_av
     las = lambda s: json.loads(s) if s else []
     fore = {
         "beskrivning": h["beskrivning"] or "", "riktning": h["riktning"], "avsandare": h["avsandare"] or "",
-        "mottagare": h["mottagare"] or "", "allman_status": h["allman_status"], "process_kod": h["process_kod"],
+        "mottagare": h["mottagare"] or "", "upprattad_av": h["upprattad_av"] or "",
+        "allman_status": h["allman_status"], "process_kod": h["process_kod"],
         "sekretess_lagrum": las(h["sekretess_lagrum"]), "sekretess_falt": las(h["sekretess_falt"]),
         "kanal": h["kanal"], "datum": h["inkom_at"] or h["upprattad_at"],
         "taggar": sorted(r[0] for r in conn.execute(
@@ -1330,6 +1340,9 @@ def handling_andra(conn, handling_id, nya, aktor=("ANVANDARE", None), godkann_av
     fel = []
     if efter["riktning"] not in ALLOWED_RIKTNING:
         fel.append("Välj riktning.")
+    efter["upprattad_av"] = " ".join(str(efter["upprattad_av"] or "").split())
+    if len(efter["upprattad_av"]) > 120:
+        fel.append("Upprättad av får vara högst 120 tecken.")
     if efter["allman_status"] not in ALLOWED_ALLMAN_STATUS:
         fel.append("Välj om handlingen är allmän.")
     if efter["kanal"] not in KANALER:
@@ -1425,12 +1438,13 @@ def handling_andra(conn, handling_id, nya, aktor=("ANVANDARE", None), godkann_av
             else:
                 inkom, uppr = None, efter["datum"]
             conn.execute("""
-                UPDATE handling SET beskrivning = ?, riktning = ?, avsandare = ?, mottagare = ?,
+                UPDATE handling SET beskrivning = ?, riktning = ?, avsandare = ?, mottagare = ?, upprattad_av = ?,
                     allman_status = ?, process_kod = ?, sekretess_lagrum = ?, sekretess_falt = ?,
                     kanal = ?, inkom_at = ?, upprattad_at = ?, bevaras_till = ?,
                     datum_osaker = CASE WHEN ? THEN 0 ELSE datum_osaker END
                 WHERE id = ?
             """, (efter["beskrivning"], efter["riktning"], efter["avsandare"] or None, efter["mottagare"] or None,
+                  efter["upprattad_av"] or None,
                   efter["allman_status"], efter["process_kod"],
                   json.dumps(efter["sekretess_lagrum"]) if efter["sekretess_lagrum"] else None,
                   json.dumps(efter["sekretess_falt"]) if efter["sekretess_falt"] else None,
@@ -1579,6 +1593,41 @@ def inkorg_lista(conn):
     return [dict(r) for r in rows]
 
 
+# E-post hos alla: en adress där säger inget om vem som skrev.
+_ALLMANNA_DOMANER = {"gmail.com", "hotmail.com", "hotmail.se", "outlook.com", "outlook.se", "live.se", "live.com",
+                     "yahoo.com", "yahoo.se", "icloud.com", "me.com", "telia.com", "bredband.net", "spray.se",
+                     "protonmail.com", "proton.me", "msn.com"}
+
+
+def egna_domaner(conn):
+    """Skolans egna e-postdomäner: användarnas adresser, huvudmannens adresser och diariets egen brevlåda."""
+    adresser = [r[0] for r in conn.execute("SELECT epost FROM anvandare WHERE COALESCE(epost, '') != ''")]
+    adresser += [r[0] for r in conn.execute("SELECT varde FROM installning WHERE nyckel LIKE '%epost%'")]
+    adresser += [os.environ.get(k, "") for k in ("IMAP_USER", "DIARIUM_SMTP_FROM", "DIARIUM_SMTP_USER")]
+    ut = set()
+    for a in adresser:
+        m = re.search(r"@([\w.-]+\.[a-z]{2,})", str(a or "").lower())
+        if m and m.group(1) not in _ALLMANNA_DOMANER:
+            ut.add(m.group(1))
+    return ut
+
+
+def kalla_ledtradar(conn, h):
+    """Ledtrådar till AI-stödet om att skolans egen personal skrev handlingen, så att den blir upprättad och inte
+    inkommen (användaren 2026-10-10): mejl från skolans egen domän, en fil ur mappen för egna dokument, eller en
+    handling som en användare registrerade som skolans egen."""
+    ut = []
+    m = re.search(r"@([\w.-]+\.[a-z]{2,})", str(h.get("avsandare") or "").lower())
+    if m and m.group(1) in egna_domaner(conn):
+        ut.append(f"Avsändaren har skolans egen e-postdomän ({m.group(1)}): någon som arbetar på skolan skrev den. "
+                  "Ett mejl inom skolan kommer inte in till skolan.")
+    if h.get("kanal") == "EGEN":
+        ut.append("Handlingen kom från skolans mapp för egna dokument eller registrerades som skolans egen.")
+    if h.get("kanal") in ("TELEFON", "BESOK") and h.get("riktning") == "UPPRATTAD":
+        ut.append("Handlingen är en tjänsteanteckning som skrevs i diariet.")
+    return ut
+
+
 def handling_hamta(conn, handling_id, aktor=("AI", None)):
     """Hämta handlingens metadata + filer. Logga READ om sekretessmarkerad."""
     row = conn.execute(
@@ -1606,6 +1655,7 @@ def handling_hamta(conn, handling_id, aktor=("AI", None)):
         (handling_id,)
     ).fetchall()
     row["filer"] = [dict(f) for f in filer]
+    row["ledtradar"] = kalla_ledtradar(conn, row)
 
     # Logga READ om sekretessmarkerad
     if row.get("sekretess_lagrum"):

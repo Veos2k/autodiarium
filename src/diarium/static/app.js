@@ -1220,9 +1220,17 @@ document.querySelectorAll('[data-flikar]').forEach(rad => {
         else { if (f.dataset.lastAvAi) { f.readOnly = false; delete f.dataset.lastAvAi; } f.removeAttribute('aria-busy'); }
     }
 
+    // Textrutor växer nedåt med texten i stället för att dras större för hand (användaren 2026-10-10).
+    function vaxt(t) {
+        if (!t || t.tagName !== 'TEXTAREA' || !t.offsetParent) return;
+        t.style.height = 'auto';
+        t.style.height = (t.scrollHeight + t.offsetHeight - t.clientHeight) + 'px';
+    }
+
     function satt(f, text) {
         f.dataset.aiSatter = '1';
         f.value = text;
+        vaxt(f);
         f.dispatchEvent(new Event('input', {bubbles: true}));
         delete f.dataset.aiSatter;
     }
@@ -1236,7 +1244,8 @@ document.querySelectorAll('[data-flikar]').forEach(rad => {
         const etikett = lage === 'ai' ? 'Byt tillbaka till din egen text' : 'Använd AI-stödets formulering';
         knapp.setAttribute('aria-label', etikett); knapp.title = etikett;
         knapp.setAttribute('aria-pressed', lage === 'egen' ? 'true' : 'false');
-        notis.textContent = lage === 'ai' ? 'AI-stödet har formulerat om din text. Pilen i fältet tar tillbaka din egen.'
+        notis.textContent = lage === 'ai' && !f.dataset.egenText ? 'AI-stödet har skrivit ett förslag. Pilen i fältet tömmer fältet.'
+                          : lage === 'ai' ? 'AI-stödet har formulerat om din text. Pilen i fältet tar tillbaka din egen.'
                                           : 'Din egen text. Pilen i fältet visar AI-stödets formulering igen.';
     }
 
@@ -1266,9 +1275,22 @@ document.querySelectorAll('[data-flikar]').forEach(rad => {
         knapp.hidden = true; notis.textContent = ''; las(f, ram, false);
     }
 
-    async function formulera(f, egen, tvinga) {
+    // Fält som följer ett annat (anteckningens rubrik följer anteckningen): de formuleras bara samtidigt med det,
+    // aldrig själva, och en tom rubrik skrivs utifrån texten (användaren 2026-10-10).
+    const foljare = f => f.id ? [...document.querySelectorAll(`[data-sammanhang="#${f.id}"]`)] : [];
+    function folj(f, text) {
+        foljare(f).forEach(r => {
+            if (r.dataset.arbetar) return;
+            if (r.dataset.lage && andrad(r)) return;  // personen har ändrat rubriken: den gäller
+            formulera(r, r.dataset.lage ? r.dataset.egenText : r.value, false, text);
+        });
+    }
+
+    async function formulera(f, egen, tvinga, samText) {
         egen = (egen || '').trim();
-        if (egen.length < 3) { if (tvinga && f.dataset.lage) { f.dataset.egenText = f.value; visa(f, 'egen'); } return; }
+        const kanTom = f.dataset.sammanhang && (samText || '').trim().length >= 3;
+        if (egen.length < 3 && !kanTom) { if (tvinga && f.dataset.lage) { f.dataset.egenText = f.value; visa(f, 'egen'); } return; }
+        if (!f.dataset.sammanhang) folj(f, egen);
         const start = f.value;
         const {ram, notis} = delar(f);
         const nr = (Number(f.dataset.arbetar) || 0) + 1;
@@ -1277,7 +1299,8 @@ document.querySelectorAll('[data-flikar]').forEach(rad => {
         if (!f.dataset.lage) notis.textContent = '';
         const body = new URLSearchParams({falt: f.dataset.formulera, text: egen});
         const sam = f.dataset.sammanhang && document.querySelector(f.dataset.sammanhang);
-        if (sam) body.set('sammanhang', sam.dataset.egenText || sam.value);
+        if (samText !== undefined) body.set('sammanhang', samText);
+        else if (sam) body.set('sammanhang', sam.dataset.egenText || sam.value);
         if (f.dataset.handling) body.set('handling_id', f.dataset.handling);
         let ny = null;
         try {
@@ -1323,13 +1346,14 @@ document.querySelectorAll('[data-flikar]').forEach(rad => {
         const f = e.target.closest && e.target.closest('[data-formulera]');
         if (!f || f.dataset.aiSatter) return;
         // Första gången formulerar AI-stödet av sig självt. Sedan gör pilen det, när personen vill.
-        if (!f.dataset.lage) formulera(f, f.value);
-        // En rubrik som bygger på den här texten (anteckningens rubrik) formuleras om med den nya texten,
-        // om ingen har rört rubriken.
-        if (f.id) document.querySelectorAll(`[data-sammanhang="#${f.id}"]`).forEach(r => {
-            if (r.dataset.lage === 'ai' && !andrad(r) && (r.dataset.egenText || '').trim()) formulera(r, r.dataset.egenText);
-        });
+        // En rubrik som följer en text (anteckningens rubrik) formuleras aldrig själv, bara med texten.
+        if (!f.dataset.lage && !f.dataset.sammanhang) formulera(f, f.value);
     });
+    document.querySelectorAll('[data-formulera]').forEach(f => { delar(f); vaxt(f); });
+    document.querySelectorAll('.formulera-falt > textarea').forEach(vaxt);
+    document.addEventListener('input', e => { if (e.target.closest && e.target.closest('.formulera-falt')) vaxt(e.target); });
+    // En textruta i en stängd del har ingen höjd förrän delen öppnas.
+    document.addEventListener('toggle', e => e.target.querySelectorAll && e.target.querySelectorAll('.formulera-falt > textarea').forEach(vaxt), true);
     // Skriver personen i fältet står texten kvar, och pilen visar att den nu formulerar om.
     document.addEventListener('input', e => {
         const f = e.target.closest && e.target.closest('[data-formulera]');
@@ -1343,3 +1367,10 @@ document.querySelectorAll('[data-flikar]').forEach(rad => {
         if (form) setTimeout(() => form.querySelectorAll('[data-formulera]').forEach(f => { if (!f.value) glom(f); }), 50);
     });
 })();
+
+
+// Upprättad av visas bara för en upprättad handling (användaren 2026-10-10).
+document.addEventListener('change', e => {
+    if (e.target.id !== 'f-riktning') return;
+    document.querySelectorAll('.bara-upprattad').forEach(r => { r.hidden = e.target.value !== 'UPPRATTAD'; });
+});

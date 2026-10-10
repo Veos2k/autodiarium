@@ -509,6 +509,10 @@ def _nya_kolumner(conn):
     if h_cols and "sekretess_ai_at" not in h_cols:
         conn.execute("ALTER TABLE handling ADD COLUMN sekretess_ai_at TEXT")
         conn.execute("ALTER TABLE handling ADD COLUMN sekretess_ai_begard_at TEXT")
+    # Vem på skolan som skrev en upprättad handling, till exempel en tjänsteanteckning (användaren 2026-10-10).
+    # En upprättad handling har ingen avsändare: det här fältet visas i stället.
+    if h_cols and "upprattad_av" not in h_cols:
+        conn.execute("ALTER TABLE handling ADD COLUMN upprattad_av TEXT")
     # nya kolumner för maskning
     mask_cols = [r[1] for r in conn.execute("PRAGMA table_info(maskning)")]
     if mask_cols and "skapad_av" not in mask_cols:
