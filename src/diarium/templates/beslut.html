@@ -13,15 +13,25 @@
 {% for b in begaraner %}
 <details class="begaran" id="b{{ b.id }}"{% if b.omprovning %} open{% endif %}>
     <summary>
-        <h2><a href="/begaran/{{ b.id }}">{{ b.arende_nr or ("Begäran " ~ b.id) }}</a> – {{ koder.get(b.typ, b.typ) }}{% if b.omprovning %} <span class="badge badge-varning">Omprövning</span>{% endif %}</h2>
-        <span class="begaran-meta">Mottagen {{ b.mottagen_at | datum }} · Klart senast {{ b.tidsmal_at | dag }}{% set k = b.tidsmal_at | tid_kvar %}{% if k %} <span class="bricka {{ k.niva }}">{{ k.text }}</span>{% endif %}
-        · Ansvarig: {% if b.tilldelad_id == user.id %}<strong>du</strong>{% else %}{{ b.tilldelad_namn or "ingen än" }}{% endif %}
+        {# Kortet i kön svarar på tre frågor: vad begärs, hur bråttom är det, och vad föreslår AI-stödet (2026-10-10). #}
+        <h2><a href="/begaran/{{ b.id }}">{{ b.arende_nr or ("Begäran " ~ b.id) }}</a>{% if b.typ == "GDPR" %} <span class="tagg">GDPR</span>{% endif %}{% if b.omprovning %} <span class="badge badge-varning">Omprövning</span>{% endif %}
+            <span class="begaran-vad">{{ (b.begaran_text or koder.get(b.typ, b.typ)) | truncate(140) }}</span></h2>
+        <span class="begaran-meta">{% set k = b.tidsmal_at | tid_kvar %}{% if k %}<span class="bricka {{ k.niva }}">{{ k.text }}</span> {% endif %}Klart senast {{ b.tidsmal_at | dag }}
         · {{ b.handlingar | length }} {{ "handling" if b.handlingar | length == 1 else "handlingar" }}
-        {% if b.rutor %}· {{ b.rutor | length }} {{ "maskeringsruta" if b.rutor | length == 1 else "maskeringsrutor" }}{% endif %}</span>
+        {% if b.forslag %}· AI föreslår: <strong>{{ dict(TYPER)[b.forslag] }}</strong>{% if b.rutor %} ({{ b.rutor | length }} {{ "maskning" if b.rutor | length == 1 else "maskningar" }}){% endif %}{% endif %}
+        · Ansvarig: {% if b.tilldelad_id == user.id %}<strong>du</strong>{% else %}{{ b.tilldelad_namn or "ingen än" }}{% endif %}</span>
     </summary>
-    <p class="begaran-lank"><a href="/begaran/{{ b.id }}">Se hela begäran, bakgrunden och sökningarna</a></p>
+    {# Vad ska jag göra? En rad med stegen och AI-förslaget, och en genväg till beslutet (2026-10-10). #}
+    <div class="beslut-nasta" role="note">
+        <ol class="stegrad" aria-label="Steg">
+            <li><a href="#steg1-{{ b.id }}">Vad begärs</a></li>
+            <li><a href="#steg2-{{ b.id }}">Pröva {{ b.handlingar | length }} {{ "handling" if b.handlingar | length == 1 else "handlingar" }}</a></li>
+            <li><a href="#beslut-form-{{ b.id }}">Fatta beslut</a></li>
+        </ol>
+        <p>{% if b.forslag %}AI-stödet föreslår <strong>{{ dict(TYPER)[b.forslag] | lower }}</strong>{% if b.rutor %} med {{ b.rutor | length }} {{ "maskning" if b.rutor | length == 1 else "maskningar" }}{% endif %}. {% endif %}Kontrollera förslaget vid varje handling och fatta sedan beslutet.</p>
+    </div>
     {# Tre steg, tydligt markerade: vad som begärs, handlingarna, beslutet (användaren 2026-10-09). #}
-    <details class="kort begaran-hel" open>
+    <details class="kort begaran-hel" id="steg1-{{ b.id }}" open>
         <summary><h3>1. Vad personen begär</h3></summary>
         {% set k = b.kalla %}
         {% if k and k.epost %}
@@ -32,10 +42,14 @@
         {% else %}
         <blockquote>{{ b.begaran_text }}</blockquote>
         {% endif %}
-        {% if b.sokande or b.sokande_kontakt or b.onskad_form %}<p><small>Uppgifter som personen har lämnat: {{ [b.sokande, b.sokande_kontakt, ONSKAD_FORMER.get(b.onskad_form, b.onskad_form)] | select | join(", ") }}</small></p>{% endif %}
         {% if b.ombud %}{{ ombudsrad(b.ombud) }}{% endif %}
-        <p><small>Sökord som har använts: {% set alla_sokord = (b.sokord or []) + (b.ai_sokord | fran_json) %}{{ alla_sokord | unique | join(", ") if alla_sokord else "–" }}.
-           {% if b.kontroll_notering %}Har också letat här: {{ b.kontroll_notering }}{% endif %}</small></p>
+        <details class="mer-om">
+            <summary>Mer om begäran: personen, sökorden</summary>
+            {% if b.sokande or b.sokande_kontakt or b.onskad_form %}<p><small>Uppgifter som personen har lämnat: {{ [b.sokande, b.sokande_kontakt, ONSKAD_FORMER.get(b.onskad_form, b.onskad_form)] | select | join(", ") }}</small></p>{% endif %}
+            <p><small>Mottagen {{ b.mottagen_at | datum }}. Sökord som har använts: {% set alla_sokord = (b.sokord or []) + (b.ai_sokord | fran_json) %}{{ alla_sokord | unique | join(", ") if alla_sokord else "–" }}.
+               {% if b.kontroll_notering %}Har också letat här: {{ b.kontroll_notering }}{% endif %}</small></p>
+            <p class="begaran-lank"><small><a href="/begaran/{{ b.id }}">Se hela begäran, bakgrunden och sökningarna</a></small></p>
+        </details>
     </details>
     {% if b.omprovning %}
     <div class="notis varning omprovning" role="note" id="omprovning-{{ b.id }}">
@@ -72,31 +86,15 @@
     </div>
     {% endif %}
 
-    <div class="rubrik-hjalp"><h3 class="beslut-steg">2. Pröva handlingarna</h3>{% if b.status == "NY" %}{% call hjalp("andra-info-" ~ b.id, "Stämmer något inte i förslaget?") %}Stämmer något inte i förslaget? Vid varje handling kan du ändra maskningen eller ta bort handlingen från begäran. Du kan också lägga till fler handlingar, eller skicka tillbaka begäran till Samla handlingar (längst ned).{% endcall %}{% endif %}</div>
+    <div class="rubrik-hjalp" id="steg2-{{ b.id }}"><h3 class="beslut-steg">2. Pröva handlingarna</h3>{% if b.status == "NY" %}{% call hjalp("andra-info-" ~ b.id, "Stämmer något inte i förslaget?") %}Stämmer något inte i förslaget? Vid varje handling kan du ändra maskningen eller ta bort handlingen från begäran. Du kan också lägga till fler handlingar, eller skicka tillbaka begäran till Samla handlingar (längst ned).{% endcall %}{% endif %}</div>
     {% for h in b.handlingar %}
     <details class="handling" id="h{{ b.id }}-{{ h.id }}"{% if loop.first and loop.last %} open{% endif %}>
         <summary>
             <h3>Handling {{ h | diarienr }} – <a href="/handlingar/{{ h.id }}">{{ h.beskrivning }}</a></h3>
             <span class="handling-meta">{{ h.provning }}{% if h.rutor %} · {{ h.rutor | length }} masknings{{ "ruta" if h.rutor | length == 1 else "rutor" }}{% elif h.status == "DELVIS" %} · <span class="badge badge-varning">Inget maskat än</span>{% endif %}</span>
         </summary>
-        <div class="ai-utkast">
-            <span class="ai-utkast-label">AI-utkast – du beslutar</span>
-            <p><strong>{{ h.provning }}</strong>{% if h.lagrum %} – {% set lank = h.lagrum | lagrum_lank %}{% if lank %}<a href="{{ lank }}" target="_blank" rel="noopener" title="Läs om {{ h.lagrum }} i lagwikin">{{ h.lagrum }}</a>{% else %}{{ h.lagrum }}{% endif %}{% set info = h.lagrum | lagrum_info %}{% if info %}<br><small class="lagrum-kort">Skyddar: {{ info.skyddar }}</small>{% endif %}{% endif %}</p>
-            {% if h.motivering %}<p>{{ h.motivering }}</p>{% endif %}
-            {% if h.kalla != "AI" %}
-            {% if h.ai_passar == "NEJ" %}<p class="ai-invandning" role="note"><strong>AI-stödet: handlingen hör troligen inte till begäran.</strong> {{ h.ai_kommentar or "" }} Den lades till av en person. Ta bort den från begäran om den inte ska med.</p>
-            {% elif h.ai_passar == "OSAKER" %}<p class="ai-invandning" role="note"><strong>AI-stödet är osäkert på om handlingen hör till begäran.</strong> {{ h.ai_kommentar or "" }}</p>
-            {% elif h.ai_passar == "JA" %}<p><small>AI-stödet har granskat handlingen som en person lade till: den hör till begäran. {{ h.ai_kommentar or "" }}</small></p>
-            {% else %}<p class="ai-invandning" role="note">En person lade till handlingen. AI-stödet har inte granskat den ännu: varken om den hör till begäran eller om något ska maskas.</p>{% endif %}
-            {% endif %}
-        </div>
-        {% if b.status == "NY" %}
-        <form hx-post="/api/begaran/{{ b.id }}/ta-bort" hx-disabled-elt="button" class="inline ta-bort-handling"
-              hx-confirm="Ta bort {{ h.beskrivning }} från begäran? Handlingen finns kvar i diariet.">
-            <input type="hidden" name="handling_id" value="{{ h.id }}">
-            <button type="submit" class="fara">Ta bort från begäran</button>
-        </form>
-        {% endif %}
+        <div class="granska-yta{% if h.sidor %} med-sidor{% endif %}">
+        <div class="granska-dok">
         {% if h.sidor %}
         {% if h.pdf_kopia %}<p><small>Originalet är inte en PDF. Du ser och maskar en PDF-kopia av det. Originalet sparas oförändrat i diariet, och personen får den maskade kopian.</small></p>{% endif %}
         {# Delvis sekretess utan rutor lämnar ut allt (fel hittat av användaren 2026-10-09). #}
@@ -118,6 +116,19 @@
         {% elif h.fil_id %}
         <p><a href="/filer/{{ h.fil_id }}">Öppna filen</a>. Filen går inte att göra om till PDF, så den kan inte maskas här. Lämna ut den hel, eller avslå.</p>
         {% endif %}
+        </div>
+        <div class="granska-verktyg">
+        <div class="ai-utkast">
+            <span class="ai-utkast-label">AI-utkast – du beslutar</span>
+            <p><strong>{{ h.provning }}</strong>{% if h.lagrum %} – {% set lank = h.lagrum | lagrum_lank %}{% if lank %}<a href="{{ lank }}" target="_blank" rel="noopener" title="Läs om {{ h.lagrum }} i lagwikin">{{ h.lagrum }}</a>{% else %}{{ h.lagrum }}{% endif %}{% set info = h.lagrum | lagrum_info %}{% if info %}<br><small class="lagrum-kort">Skyddar: {{ info.skyddar }}</small>{% endif %}{% endif %}</p>
+            {% if h.motivering %}<p>{{ h.motivering }}</p>{% endif %}
+            {% if h.kalla != "AI" %}
+            {% if h.ai_passar == "NEJ" %}<p class="ai-invandning" role="note"><strong>AI-stödet: handlingen hör troligen inte till begäran.</strong> {{ h.ai_kommentar or "" }} Den lades till av en person. Ta bort den från begäran om den inte ska med.</p>
+            {% elif h.ai_passar == "OSAKER" %}<p class="ai-invandning" role="note"><strong>AI-stödet är osäkert på om handlingen hör till begäran.</strong> {{ h.ai_kommentar or "" }}</p>
+            {% elif h.ai_passar == "JA" %}<p><small>AI-stödet har granskat handlingen som en person lade till: den hör till begäran. {{ h.ai_kommentar or "" }}</small></p>
+            {% else %}<p class="ai-invandning" role="note">En person lade till handlingen. AI-stödet har inte granskat den ännu: varken om den hör till begäran eller om något ska maskas.</p>{% endif %}
+            {% endif %}
+        </div>
         {% if h.sidor %}
         <div class="maskning-verktyg">
             {% if not user.kan_besluta %}<p><small>Du kan förbereda maskningen: lägga till och ta bort rutor. Den som får besluta prövar den sedan.</small></p>{% endif %}
@@ -134,11 +145,13 @@
             {% endif %}
             {# En ruta för båda sätten att maska (beslut av användaren 2026-09-27): skriv en text, eller rita på sidan. #}
             {% if not b.omprovning %}
+            <details class="maska-mer"{% if h.status == "DELVIS" and not h.rutor %} open{% endif %}>
+            <summary>Maska mer</summary>
             <form class="maska-form" hx-post="/api/maskning" hx-disabled-elt="button" data-kraver-inmatning>
                 <input type="hidden" name="fil_id" value="{{ h.fil_id }}">
                 {% for f in ("sida", "x0", "y0", "x1", "y1") %}<input type="hidden" name="{{ f }}" value="">{% endfor %}
                 <fieldset>
-                    <legend>Maska mer</legend>
+                    <legend class="visually-hidden">Maska mer</legend>
                     <p class="maska-hjalp"><small>Skriv en text, så maskas den överallt i handlingen. Eller rita en ruta på sidan: håll ned musknappen och dra.</small></p>
                     <div class="maska-rad">
                         <div class="form-row maska-vad"><label for="mt-text-{{ h.id }}">Vad ska maskas?</label>
@@ -152,17 +165,26 @@
                     {{ lagrum_forklaring(h.lagrum) }}
                 </fieldset>
             </form>
+            </details>
             {{ lagrumsguide(lagrum_lista, "Jämför alla lagrum: vilket ska jag välja?") }}
             {% else %}<p><small>Du kan bara ta bort rutor vid en omprövning. Du kan inte maska mer.</small></p>{% endif %}
         </div>
         {% endif %}
+        {% if b.status == "NY" %}
+        <form hx-post="/api/begaran/{{ b.id }}/ta-bort" hx-disabled-elt="button" class="inline ta-bort-handling"
+              hx-confirm="Ta bort {{ h.beskrivning }} från begäran? Handlingen finns kvar i diariet.">
+            <input type="hidden" name="handling_id" value="{{ h.id }}">
+            <button type="submit" class="fara">Ta bort från begäran</button>
+        </form>
+        {% endif %}
+        </div>
+        </div>
     </details>
     {% endfor %}
-    <p><a href="/begaran/{{ b.id }}?fran_sida=beslut#sok">Lägg till fler handlingar</a></p>
-
     {% if b.status == "NY" %}
     <details class="registrering tillbaka-beslut" id="tillbaka-{{ b.id }}">
-    <summary>← Stämmer inte förslaget? Skicka tillbaka till Samla handlingar</summary>
+    <summary>Stämmer inte förslaget? Lägg till handlingar eller skicka tillbaka</summary>
+    <p><a href="/begaran/{{ b.id }}?fran_sida=beslut#sok">Lägg till fler handlingar</a></p>
     <form hx-post="/api/begaran/{{ b.id }}/tillbaka" hx-disabled-elt="button">
         <p><small>Begäran går tillbaka till Samla handlingar.{% if b.sokning_intygad_av_namn %} {{ b.sokning_intygad_av_namn }} samlade listan och får den tillbaka, med en notis.{% endif %} Skälet står överst på begäran tills listan intygas igen.</small></p>
         <div class="form-row">
@@ -172,6 +194,8 @@
         <button type="submit">Skicka tillbaka</button>
     </form>
     </details>
+    {% else %}
+    <p><a href="/begaran/{{ b.id }}?fran_sida=beslut#sok">Lägg till fler handlingar</a></p>
     {% endif %}
     {% set bara_utlamnande = not user.kan_besluta %}
     {% if not b.handlingar %}
@@ -196,7 +220,7 @@
     {% else %}
     {% set ai_kontroll %}{% if b.invandningar %}AI-stödet tror inte att {{ b.invandningar | map(attribute="beskrivning") | join(", ") }} hör till begäran. {% endif %}{% if b.ogranskade %}AI-stödet har inte granskat {{ b.ogranskade | map(attribute="beskrivning") | join(", ") }}.{% endif %}{% endset %}
     {% set ai_fraga = (ai_kontroll | trim ~ " Besluta ändå?") if (b.invandningar or b.ogranskade) else "" %}
-    <form class="beslut kort" hx-post="/api/begaran/{{ b.id }}/beslut" hx-disabled-elt="button"{% if ai_fraga %} hx-confirm="{{ ai_fraga }}"{% endif %}>
+    <form class="beslut kort" id="beslut-form-{{ b.id }}" hx-post="/api/begaran/{{ b.id }}/beslut" hx-disabled-elt="button"{% if ai_fraga %} hx-confirm="{{ ai_fraga }}"{% endif %}>
         {% if b.invandningar or b.ogranskade %}<p class="ai-invandning" role="note"><strong>Kontrollera först:</strong> {{ ai_kontroll | trim }} Läs AI-stödets kommentar vid handlingen ovan.</p>{% endif %}
         <h3>3. Fatta beslut</h3>
         <p>Beslutet gäller: {% for h in b.handlingar %}{{ h.beskrivning }}{% if not loop.last %}, {% endif %}{% endfor %}.</p>
@@ -210,12 +234,16 @@
         <p class="notis" role="status">Fyra ögon: du har själv lagt till en av rutorna. Någon annan som får besluta ska pröva den, eller så tar du bort den.</p>
         {% endif %}
         {% if b.rutor %}
+        {# Rutorna står redan vid handlingen ovan. Här bara antalet; öppna för att lämna en ruta utanför beslutet. #}
+        <details class="maskningar-i-beslut">
+        <summary>{{ b.rutor | length }} {{ "maskning ingår" if b.rutor | length == 1 else "maskningar ingår" }} i beslutet</summary>
         <fieldset>
-            <legend>Maskningar som ingår i beslutet</legend>
+            <legend class="visually-hidden">Maskningar som ingår i beslutet</legend>
             {% for r in b.rutor %}
             <label><input type="checkbox" name="maskning_ids" value="{{ r.id }}" checked> Ruta {{ r.nr }}{% if r.text %} (”{{ r.text }}”){% endif %} på sida {{ (r.sida or 0) + 1 }} – {% set lank = r.lagrum | lagrum_lank %}{% set info = r.lagrum | lagrum_info %}{% if lank %}<a href="{{ lank }}" target="_blank" rel="noopener" title="{% if info %}{{ info.skyddar }}{% endif %}">{{ r.lagrum }}</a>{% else %}{{ r.lagrum }}{% endif %}</label>
             {% endfor %}
         </fieldset>
+        </details>
         {% endif %}
         {% set koder = [] %}
         {% for r in b.rutor %}
@@ -232,21 +260,16 @@
         {% endfor %}
         {% set koder = koder | sort %}
         {% if koder %}
-        {{ lagrumsguide(koder, "Kontrollera lagrummen i beslutet", oppen=True, jamfor=False) }}
+        {{ lagrumsguide(koder, "Lagrummen i beslutet: " ~ koder | join(", "), jamfor=False) }}
         {% endif %}
-        <fieldset>
-            <legend>Kontrollera innan du beslutar</legend>
-            {% if b.sokning_intygad_at %}
-            <p>Sökningen gjordes av {{ b.sokning_intygad_av_namn or "–" }} {{ b.sokning_intygad_at | datum }}: {{ b.sokning_platser_text }}.
-            {% if b.tillagda_efter %}{{ b.tillagda_efter }} {{ "handling har" if b.tillagda_efter == 1 else "handlingar har" }} lagts till efter sökningen.{% endif %}</p>
-            {% else %}
-            <label><input type="checkbox" name="andra_system" value="1" required> Jag har sökt i andra system (e-post, lärplattform, papper).</label>
-            {% endif %}
-            {% if b.rutor %}<label><input type="checkbox" name="lagrum_varje_ruta" value="1" required> Varje maskning har rätt lagrum.</label>
-            {% else %}<input type="hidden" name="lagrum_varje_ruta" value="1">{% endif %}
-            <label><input type="checkbox" name="resten_lamnas_ut" value="1" required> {% if b.rutor %}Allt som inte maskas kan lämnas ut.{% else %}Jag har läst handlingarna och prövat om något omfattas av sekretess.{% endif %}</label>
-        </fieldset>
+        <div class="form-row">
+            <label for="motivering{{ b.id }}">Skolans överväganden (visas i beslutet vid avslag och maskning)</label>
+            <textarea id="motivering{{ b.id }}" name="motivering" rows="5" aria-describedby="motivering-hjalp{{ b.id }}" data-formulera="overvaganden"{% if b.kanslig_mojlig %} data-ai-forslag="/api/begaran/{{ b.id }}/overvaganden"{% endif %}></textarea>
+            <small id="motivering-hjalp{{ b.id }}">Skriv varför uppgifterna inte lämnas ut: vilken skada som kan uppstå om de röjs, och varför maskning eller delvis utlämnande inte räcker. Lagrummen står under Skäl i beslutet.</small>
+        </div>
         {% if b.kanslig_mojlig %}
+        <details class="utlamning-val">
+        <summary>Hur lämnas det ut? {{ ONSKAD_FORMER.get(b.onskad_form, "Som begäran säger") }}. Ändra</summary>
         <fieldset class="utlamning">
             <legend>Hur lämnas det ut?</legend>
             <p><small>Lämnar du ut uppgifter som omfattas av sekretess, till exempel till en vårdnadshavare (12 kap. 3 § OSL), skickas de inte med e-post eller länk. Välj då rekommenderat brev med mottagningsbevis, hämtas personligen mot legitimation eller läsa på plats.</small></p>
@@ -261,12 +284,20 @@
                     {% for kod, text in ONSKAD_FORMER.items() %}<option value="{{ kod }}"{% if b.onskad_form == kod %} selected{% endif %}>{{ text }}</option>{% endfor %}
                 </select></div>
         </fieldset>
+        </details>
         {% endif %}
-        <div class="form-row">
-            <label for="motivering{{ b.id }}">Skolans överväganden (visas i beslutet vid avslag och maskning)</label>
-            <textarea id="motivering{{ b.id }}" name="motivering" rows="5" aria-describedby="motivering-hjalp{{ b.id }}" data-formulera="overvaganden"{% if b.kanslig_mojlig %} data-ai-forslag="/api/begaran/{{ b.id }}/overvaganden"{% endif %}></textarea>
-            <small id="motivering-hjalp{{ b.id }}">Skriv varför uppgifterna inte lämnas ut: vilken skada som kan uppstå om de röjs, och varför maskning eller delvis utlämnande inte räcker. Lagrummen står under Skäl i beslutet.</small>
-        </div>
+        <fieldset>
+            <legend>Kontrollera innan du beslutar</legend>
+            {% if b.sokning_intygad_at %}
+            <p>Sökningen gjordes av {{ b.sokning_intygad_av_namn or "–" }} {{ b.sokning_intygad_at | datum }}: {{ b.sokning_platser_text }}.
+            {% if b.tillagda_efter %}{{ b.tillagda_efter }} {{ "handling har" if b.tillagda_efter == 1 else "handlingar har" }} lagts till efter sökningen.{% endif %}</p>
+            {% else %}
+            <label><input type="checkbox" name="andra_system" value="1" required> Jag har sökt i andra system (e-post, lärplattform, papper).</label>
+            {% endif %}
+            {% if b.rutor %}<label><input type="checkbox" name="lagrum_varje_ruta" value="1" required> Varje maskning har rätt lagrum.</label>
+            {% else %}<input type="hidden" name="lagrum_varje_ruta" value="1">{% endif %}
+            <label><input type="checkbox" name="resten_lamnas_ut" value="1" required> {% if b.rutor %}Allt som inte maskas kan lämnas ut.{% else %}Jag har läst handlingarna och prövat om något omfattas av sekretess.{% endif %}</label>
+        </fieldset>
         {% if not bara_utlamnande %}
         <div class="form-row">
             <label for="step_up{{ b.id }}">Bekräfta med din inloggningskod</label>
@@ -280,8 +311,8 @@
 </details>
 {% endfor %}
 {% if senaste %}
-<section id="senaste" aria-labelledby="senaste-rubrik">
-    <h2 id="senaste-rubrik">Senaste beslut</h2>
+<details class="kort senaste" id="senaste"{% if not begaraner %} open{% endif %}>
+    <summary><h2 id="senaste-rubrik">Senaste beslut</h2> <span class="begaran-meta">{{ senaste | length }} st</span></summary>
     <p><small>Efter beslutet skickar registratorn handlingarna till personen. Den som beslutade kan också göra det. Vill personen läsa på plats, bokar ni en tid. Sedan markeras begäran som expedierad.</small></p>
     <div class="tabellram"><table class="staplad">
         <thead><tr><th scope="col">Datum</th><th scope="col">Begäran</th><th scope="col">Beslut</th>
@@ -310,6 +341,6 @@
         {% endfor %}
         </tbody>
     </table></div>
-</section>
+</details>
 {% endif %}
 {% endblock %}

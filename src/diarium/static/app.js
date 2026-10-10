@@ -554,6 +554,7 @@ document.body.addEventListener('htmx:afterRequest', e => {
             form.querySelectorAll('.fel[data-vid-falt]').forEach(r => r.remove());
             ritad.querySelector('.maska-sida').textContent = parseInt(fig.dataset.sida, 10) + 1;
             ritad.hidden = false;
+            const mer = form.closest('details.maska-mer'); if (mer) mer.open = true;  // Maska mer är hopfälld
             form.scrollIntoView({block: 'nearest'});
             f.lagrum.focus({preventScroll: true});
         });
@@ -1396,3 +1397,13 @@ document.addEventListener('change', e => {
     if (e.target.id !== 'f-riktning') return;
     document.querySelectorAll('.bara-upprattad').forEach(r => { r.hidden = e.target.value !== 'UPPRATTAD'; });
 });
+
+
+// Beslut: en begäran öppen i taget. Väntar bara en, öppnas den direkt (2026-10-10).
+(() => {
+    const alla = [...document.querySelectorAll('details.begaran')];
+    if (alla.length === 1 && !location.hash) alla[0].open = true;
+    alla.forEach(d => d.addEventListener('toggle', () => {
+        if (d.open) alla.forEach(o => { if (o !== d) o.open = false; });
+    }));
+})();

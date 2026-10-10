@@ -1311,3 +1311,33 @@ details.ingen-begaran > summary { color: var(--danger); }
 /* Texten i en lista som också leder till raden (begäran, 2026-10-10): ser ut som text, klickbar. */
 .tyst-lank { color: inherit; text-decoration: none; }
 .tyst-lank:hover { text-decoration: underline; }
+
+
+/* Beslut, omgjord 2026-10-10 (användaren: "för mycket information, jag vet inte var jag ska titta").
+   Principer: en sak i taget (en begäran öppen åt gången), stegvis visning (detaljer bakom ett klick),
+   ett tydligt nästa steg, och handlingen bredvid verktygen i stället för under varandra. */
+details.begaran:not(.chatt):not(.installning) > summary .begaran-meta { display: block; margin: .4rem 0 0; text-indent: 0; }
+.begaran-vad { display: block; margin-top: .25rem; font-size: .95rem; font-weight: 400; color: var(--text); text-indent: 0; }
+details.begaran > summary .bricka { margin-right: .35rem; }
+.beslut-nasta { background: color-mix(in srgb, var(--primary) 7%, var(--surface)); border: 1px solid var(--border);
+  border-radius: 10px; padding: .75rem 1rem; margin: 0 0 1rem; }
+.beslut-nasta p { margin: 0; }
+.stegrad { display: flex; flex-wrap: wrap; gap: .25rem .5rem; list-style: none; margin: 0 0 .5rem; padding: 0; counter-reset: steg; }
+.stegrad li { counter-increment: steg; display: flex; align-items: center; }
+.stegrad li + li::before { content: "›"; color: var(--muted); margin-right: .5rem; }
+.stegrad a { font-weight: 600; text-decoration: none; color: var(--text); }
+.stegrad a:hover { color: var(--primary); text-decoration: underline; }
+.stegrad a::before { content: counter(steg); display: inline-grid; place-items: center; width: 1.45rem; height: 1.45rem;
+  border-radius: 50%; background: var(--primary); color: #fff; font-size: .8rem; margin-right: .4rem; }
+details.mer-om, details.maska-mer, details.maskningar-i-beslut, details.utlamning-val { margin: .5rem 0; }
+details.mer-om > summary, details.maskningar-i-beslut > summary, details.utlamning-val > summary { cursor: pointer; font-size: .9rem; color: var(--primary); }
+details.maska-mer > summary { cursor: pointer; font-weight: 600; color: var(--primary); }
+.granska-verktyg > .ai-utkast:first-child { margin-top: 0; }
+.granska-verktyg .ta-bort-handling { margin-top: .75rem; }
+@media (min-width: 1000px) {
+  .granska-yta.med-sidor { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); gap: 1.25rem; align-items: start; }
+  .granska-yta.med-sidor .granska-verktyg { position: sticky; top: 4.5rem; max-height: calc(100vh - 5.5rem); overflow: auto; padding-right: .25rem; }
+  .granska-yta.med-sidor .sidram { max-width: 100%; }
+}
+details.senaste > summary { cursor: pointer; }
+details.senaste > summary h2 { display: inline; margin: 0; }

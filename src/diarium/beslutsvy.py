@@ -35,7 +35,9 @@ def _sidor(store, fil, rutor):
                 continue
             # Texten under rutan, så att listan visar vad som maskas (ett namn över en radbrytning får två rutor).
             try:
-                r["text"] = " ".join(doc[nr - 1].get_textbox(fitz.Rect(r["x0"], r["y0"], r["x1"], r["y1"])).split())[:80]
+                # Samma regel som maskningen: tecken med mittpunkten i rutan (get_textbox tog med grannraden).
+                from .redact import _text_inuti
+                r["text"] = _text_inuti(doc[nr - 1], fitz.Rect(r["x0"], r["y0"], r["x1"], r["y1"]))[:80]
             except Exception:
                 r["text"] = ""
             pa_sidan.append({

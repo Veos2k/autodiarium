@@ -50,7 +50,11 @@ def apply_redactions(pdf_bytes, rutor):
     for s, rl in rutor_per_sida.items():
         page = doc[s]
         for ruta, rc in zip(rl, rects[s]):
-            page.add_redact_annot(rc, fill=(0, 0, 0))
+            # En ruta över ett ord är radhög, och rader överlappar några punkter. Tecken som rutan bara nuddar tas
+            # också bort, så utan marginal försvann början av raden under ("arkiv@skolan.example" blev "rkiv@...",
+            # hittat 2026-10-10): det som skulle lämnas ut maskades. Krymp därför på höjden.
+            m = rc.height * 0.2 if rc.height > 6 else 0
+            page.add_redact_annot(pymupdf.Rect(rc.x0, rc.y0 + m, rc.x1, rc.y1 - m), fill=(0, 0, 0))
         page.apply_redactions()  # en gång per sida
 
     # Verifiera före rastrering: inget kvar under rutorna, originaltexten borta från sidan
