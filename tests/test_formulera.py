@@ -64,3 +64,16 @@ def test_anropet_och_falten(env, monkeypatch):
     logga_in(client, "REVISOR")
     assert client.post("/api/formulera", data={"falt": "begaran", "text": "abc"},
                        headers={"X-CSRF": client.cookies.get("csrf")}).status_code == 403
+
+
+def test_formulera_ger_upp_nar_ai_stodet_drojer(monkeypatch):
+    """Fältet och Spara är låsta medan AI-stödet skriver. Svarar det inte i tid står personens text kvar (2026-10-10)."""
+    import asyncio
+    from diarium import agent, formulera as fm
+    async def seg(*a, **k):
+        await asyncio.sleep(5)
+        return {"text": "för sent"}
+    monkeypatch.setattr(agent, "ask_llm", seg)
+    monkeypatch.setattr(fm, "VANTA", 0.05)
+    monkeypatch.setattr(fm._llm, "__defaults__", (0.05,))
+    assert asyncio.run(fm.formulera("anteckning_rubrik", "Samtal med vårdnadshavare")) is None

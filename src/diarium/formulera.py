@@ -47,9 +47,14 @@ def _lika(a, b):
     return n(a) == n(b)
 
 
-async def _llm(prompt, system, schema):
+VANTA = 45  # sekunder; fältet och Spara är låsta så länge, så hellre personens egen text än en lång väntan
+
+
+async def _llm(prompt, system, schema, vanta=VANTA):
+    """Ett anrop till AI-stödet som ger upp efter `vanta` sekunder (när den lokala modellen är upptagen, 2026-10-10)."""
+    import asyncio
     from .agent import ask_llm
-    return await ask_llm(prompt, system, schema, tank=False)
+    return await asyncio.wait_for(ask_llm(prompt, system, schema, tank=False), vanta)
 
 
 async def formulera(falt, text, sammanhang=""):
@@ -115,7 +120,7 @@ async def overvaganden(conn, begaran_id):
               "räcker eller varför ett delvis utlämnande inte räcker. Ingen hälsning, ingen rubrik.")
     schema = {"type": "object", "properties": {"text": {"type": "string", "maxLength": 1500}}, "required": ["text"]}
     try:
-        svar = await _llm(prompt, SYSTEM, schema)
+        svar = await _llm(prompt, SYSTEM, schema, vanta=120)  # längre text; fältet är tomt, inget hindrar att spara
     except Exception as e:
         print("overvaganden misslyckades: " + str(e))
         return None
