@@ -87,10 +87,12 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `GET` | `/sok` | ADMIN, BESLUTSFATTARE | Search documents and cases |
 | `GET` | `/sok.csv` | ADMIN, BESLUTSFATTARE | The search result as CSV (logged) |
 | `GET` | `/bladdra` | logged in, not REVISOR | Browse the diarium as a tree: process → year → case → documents. Query: `process`, `ar`, `tagg` (repeatable), `q` |
-| `GET` | `/oppet` | public (when `portal` is `pa`) | The open diarium: same tree and search, only reviewed public documents with tested secrecy, masked versions only. 404 when off |
+| `GET` | `/oppet` | public (when `portal` is `pa`) | The open diarium: same tree and search, only reviewed public documents with tested secrecy, masked versions only. The search does not look in document text (a hit would reveal that a name is in a document). 404 when off |
 | `GET` | `/oppet/handlingar/{id}` | public (when on) | A document in the open diarium: register details without sender or recipient, and its public PDFs |
 | `GET` | `/oppet/arenden/{id}` | public (when on) | A case in the open diarium with its visible documents and the number that are not shown |
-| `GET` | `/oppet/filer/{fil_id}` | public (when on) | A PDF that the open diarium allows: the masked version from a TF decision, or the PDF of an unmarked document |
+| `GET` | `/oppet/filer/{fil_id}` | public (when on) | A PDF that the open diarium allows: the masked version from a TF decision, or the PDF of an unmarked document. Always a rasterised copy with names, e-mail addresses, phone numbers, personal identity numbers and the letter header values blacked out (`bladdra.publik_pdf`); 404 when that cannot be done (for example a scan without text). The file name is `handling-<diarienummer>-<id>.pdf` |
+| `GET` | `/oppet/begar` | public (when on) | Form to request documents. Query: `handling` or `arende` prefills the text |
+| `POST` | `/oppet/begar` | public (when on) | Registers a TF request with channel `WEBB` (name optional; e-mail needed for EPOST, an address for PAPPER/REKOMMENDERAT). A hidden honeypot field and max 5 per IP per hour. 400 with the form on errors, otherwise a receipt page with the case number. No CSRF check |
 | `GET` | `/tema.css` | public | The theme style sheet |
 | `GET` | `/wiki` | logged in | Law wiki: pages or search |
 | `GET` | `/wiki/{id}` | logged in | A law wiki page |

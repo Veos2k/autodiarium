@@ -9,12 +9,15 @@ att visa för vem som helst:
 - Med sekretessmarkering: bara den maskerade versionen ur ett beslut om en begäran enligt offentlighetsprincipen,
   där inga sekretessbelagda uppgifter lämnades ut till just den sökande. Finns ingen sådan visas handlingen inte.
 - Avsändare och mottagare visas aldrig i portalen (ofta privatpersoner). Den som vill veta mer begär ut handlingen.
+- Personuppgifter i själva dokumentet (namn, e-post, telefon, personnummer) svärtas i portalens kopia (publik_pdf).
 - Handlingar om en begäran visas aldrig: själva begäran, svaret (med länken till det som lämnades ut), fullmakter och
   mottagningsbevis. De säger vem som har begärt vad, och en länk i ett svar kan ge åtkomst till det som lämnades ut.
 
 Ingen mappstruktur byggs på disk: diariet är det enda stället där handlingarna finns.
 """
+import functools
 import json
+import re
 
 PDF = "application/pdf"
 
@@ -87,15 +90,15 @@ def _filter(conn, publik, process=None, ar=None, taggar=(), q=""):
         par.append(t)
     q = " ".join((q or "").split())[:100]
     if q:
-        # Portalen söker i texten bara för handlingar utan markering: den maskerade texten finns inte som text.
+        # Portalen söker inte i dokumentens text: en träff på ett namn skulle visa att namnet står i handlingen.
         lik = "%" + q.replace("%", "").replace("_", "") + "%"
         text = ("EXISTS (SELECT 1 FROM fil f WHERE f.handling_id = h.id AND f.roll IN ('ORIGINAL', 'BILAGA') "
                 "AND f.extraherad_text LIKE ?)")
         sql += (" AND (h.beskrivning LIKE ? OR h.lopnr LIKE ? OR a.arende_nr LIKE ? OR "
                 + ("(a.sekretess_lagrum IS NULL OR a.sekretess_lagrum IN ('[]', '')) AND a.rubrik LIKE ?" if publik
                    else "a.rubrik LIKE ?")
-                + " OR (" + (_UTAN_MARKERING + " AND " if publik else "") + text + "))")
-        par += [lik, lik, lik, lik, lik]
+                + ("" if publik else " OR " + text) + ")")
+        par += [lik, lik, lik, lik] + ([] if publik else [lik])
     return sql, par
 
 
@@ -156,7 +159,7 @@ def publik_handling(conn, hid):
     h = dict(h)
     if json.loads(h["a_sekretess"] or "[]"):
         h["a_id"] = h["arende_nr"] = h["a_rubrik"] = None
-    h["filer"] = publika_filer(conn, hid)
+    h["filer"] = [f for f in publika_filer(conn, hid) if publik_pdf(conn, f["id"])]
     h["maskerad"] = bool(json.loads(h["sekretess_lagrum"] or "[]"))
     return h
 
@@ -202,3 +205,139 @@ def publik_arende(conn, aid):
     from .service import ARENDE_TYPER, BEGARAN_TYPER
     return {**dict(a), "typ_text": {**ARENDE_TYPER, **BEGARAN_TYPER}.get(a["typ"], a["typ"]),
             "handlingar": synliga, "dolda": alla - len(synliga)}
+
+
+# --- Personuppgifter i portalen (användaren 2026-10-10) ---------------------------------------------------------------
+# Handlingen är allmän, men att lägga ut namn, e-postadresser, telefonnummer och personnummer på webben är en
+# behandling av personuppgifter. Portalens PDF är därför alltid en kopia där sådant är svärtat, och sidorna är bilder
+# (ingen text att kopiera fram). Den som vill se mer begär ut handlingen; då prövar skolan den som vanligt.
+# Går det inte att se var uppgifterna står (en skannad sida utan text) visas filen inte alls.
+_EPOST = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+_TELEFON = re.compile(r"(?<![\w-])(?:\+46[\s-]?|0)\d{1,3}(?:[\s-]?\d{2,4}){2,4}(?![\w-])")
+_PNR = re.compile(r"(?<![\w-])(?:19|20)?\d{2}(\d{2})(\d{2})[-+]?\d{4}(?![\w-])")
+_HUVUD = re.compile(r"^\s*(Från|Till|Kopia|Hemlig kopia|Cc|Bcc|Svara till|From|To|Reply-To|Avsändare|Mottagare"
+                    r"|Upprättad av|Skriven av)\s*:", re.I)
+_ORG = re.compile(r"\b(AB|HB|KB|kommun|region|skola|skolan|förskola|förskolan|verket|inspektionen|facket|förening"
+                  r"|stiftelse|myndighet|nämnd|företag)\b", re.I)
+
+
+def _ar_pnr(m):
+    manad, dag = int(m.group(1)), int(m.group(2))
+    return 1 <= manad <= 12 and (1 <= dag <= 31 or 61 <= dag <= 91)
+
+
+def _personer(conn, hid):
+    """(fraser, ord): namn och adresser ur handlingens avsändare, mottagare och upprättad av. Ord är delarna i ett
+    namn som ser ut att vara en persons (inte en organisations), så att "Hälsningar, Lina" också svärtas."""
+    from .service import _namn_i_avsandare
+    h = conn.execute("SELECT avsandare, mottagare, upprattad_av FROM handling WHERE id = ?", (hid,)).fetchone()
+    fraser, ord_ = set(), set()
+    for falt in (h or ()):
+        for del_ in re.split(r"[,;\n]", falt or ""):
+            fraser.update(_EPOST.findall(del_))
+            namn = _namn_i_avsandare(del_)
+            delar = namn.split()
+            # Bara namn som ser ut att vara en persons. En organisations namn står kvar i texten (men inte i
+            # brevhuvudet, som svärtas helt).
+            if 2 <= len(delar) <= 4 and not _ORG.search(namn) and all(d[:1].isupper() for d in delar):
+                fraser.add(namn)
+                ord_.update(d.casefold() for d in delar if len(d) >= 2)
+    return tuple(sorted(fraser)), tuple(sorted(ord_))
+
+
+def _rutor(doc, fraser, ord_):
+    """Rutorna att svärta, och om det fanns text att läsa alls."""
+    import pymupdf
+    rutor, text = [], False
+    for s, page in enumerate(doc):
+        rader = {}
+        for w in page.get_text("words"):
+            text = True
+            rader.setdefault((w[5], w[6]), []).append(w)
+            if w[4].strip(".,;:()<>[]\"'!?").casefold() in ord_:
+                rutor.append((s, pymupdf.Rect(w[:4])))
+        for ord_i_rad in rader.values():
+            rad = " ".join(w[4] for w in ord_i_rad)
+            ram = pymupdf.Rect(ord_i_rad[0][:4])
+            for w in ord_i_rad:
+                ram |= pymupdf.Rect(w[:4])
+            if _HUVUD.match(rad):
+                # "Från: Lina Berg <lina.b@example.se>": allt efter etiketten.
+                i = next(i for i, w in enumerate(ord_i_rad) if ":" in w[4])
+                efter = ord_i_rad[i + 1:]
+                if efter:
+                    r = pymupdf.Rect(efter[0][:4])
+                    for w in efter:
+                        r |= pymupdf.Rect(w[:4])
+                    rutor.append((s, r))
+            traffar = _EPOST.findall(rad) + [m.group(0) for m in _TELEFON.finditer(rad)] + \
+                [m.group(0) for m in _PNR.finditer(rad) if _ar_pnr(m)]
+            for t in traffar:
+                rutor += [(s, r) for r in page.search_for(t, clip=ram + (-2, -2, 2, 2))]
+        for f in fraser:
+            rutor += [(s, r) for r in page.search_for(f)]
+    return rutor, text
+
+
+def _kvar(doc, fraser):
+    """Personuppgifter som fortfarande går att läsa som text (kontroll efter svärtningen)."""
+    for page in doc:
+        t = " ".join(page.get_text().split())
+        if _EPOST.search(t) or any(_ar_pnr(m) for m in _PNR.finditer(t)) or _TELEFON.search(t) \
+                or any(f.casefold() in t.casefold() for f in fraser):
+            return True
+    return False
+
+
+@functools.lru_cache(maxsize=64)
+def _svarta(bas_sha, text_sha, fraser, ord_):
+    """PDF-bytes med personuppgifterna svärtade, rastrerad till bilder och utan metadata. None när det inte går."""
+    import pymupdf
+    from .store import get_store
+    store = get_store()
+    bas = pymupdf.open(stream=store.read(bas_sha))
+    kalla = pymupdf.open(stream=store.read(text_sha)) if text_sha != bas_sha else bas
+    if len(kalla) != len(bas):
+        return None
+    rutor, text = _rutor(kalla, fraser, ord_)
+    if not text:
+        return None
+    for s, r in rutor:
+        # Ordens rutor överlappar raden ovanför och under med några punkter. Krymp på höjden, annars försvinner
+        # grannraden (och "Från:" tappar sista bokstaven) när svärtningen tar bort tecknen.
+        h = r.height * 0.22
+        bas[s].add_redact_annot(pymupdf.Rect(r.x0 + 1, r.y0 + h, r.x1, r.y1 - h), fill=(0, 0, 0))
+    for page in bas:
+        page.apply_redactions()
+    if text_sha == bas_sha and _kvar(bas, fraser):
+        return None
+    ut = pymupdf.open()
+    for page in bas:
+        pix = page.get_pixmap(matrix=pymupdf.Matrix(150 / 72, 150 / 72))
+        ny = ut.new_page(width=page.rect.width, height=page.rect.height)
+        ny.insert_image(page.rect, stream=pix.tobytes("png"))
+    ut.set_metadata({})
+    return ut.tobytes(garbage=4, deflate=True)
+
+
+def publik_pdf(conn, fil_id):
+    """PDF:en som portalen visar för en fil (ur publika_filer): personuppgifterna svärtade. None: visas inte."""
+    f = conn.execute("SELECT handling_id, sha256, roll, harledd_fran FROM fil WHERE id = ?", (fil_id,)).fetchone()
+    if not f:
+        return None
+    text_sha = f["sha256"]
+    if f["roll"] == "MASKERAD":
+        # Den maskerade versionen är redan bilder. Var namnen står läses ur PDF:en som maskerades (samma sidor).
+        k = conn.execute(
+            "SELECT sha256 FROM fil WHERE (id = ? AND mime = ?) OR (harledd_fran = ? AND roll = 'PDF') "
+            "ORDER BY (id = ?) DESC, id DESC LIMIT 1", (f["harledd_fran"], PDF, f["harledd_fran"], f["harledd_fran"])
+        ).fetchone()
+        if not k:
+            return None
+        text_sha = k[0]
+    fraser, ord_ = _personer(conn, f["handling_id"])
+    try:
+        return _svarta(f["sha256"], text_sha, fraser, ord_)
+    except Exception as e:  # en trasig PDF visas inte
+        print(f"publik_pdf {fil_id}: {e}")
+        return None

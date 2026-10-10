@@ -3,7 +3,7 @@
 {% block heading %}{{ "Öppet diarium" if publik else "Bläddra i diariet" }}{% endblock %}
 {% block content %}
 {% if publik %}
-<p>Här finns de allmänna handlingar{% if huvudman %} hos {{ huvudman }}{% endif %} som är granskade och som vem som helst får läsa. Handlingar med sekretess visas bara maskerade, efter att skolan har prövat dem. Allt annat i diariet kan du begära att få ta del av. Du behöver inte säga vem du är eller varför du vill ha handlingarna.</p>
+<p>Här finns de allmänna handlingar{% if huvudman %} hos {{ huvudman }}{% endif %} som är granskade och som vem som helst får läsa. Handlingar med sekretess visas bara maskerade, efter att skolan har prövat dem. Allt annat i diariet kan du <a href="/oppet/begar">begära att få ta del av</a>. Du behöver inte säga vem du är eller varför du vill ha handlingarna.</p>
 {% else %}
 <p>Diariet ordnat efter process i informationshanteringsplanen, år och ärende. Välj taggar för att smalna av. Det här är samma uppgifter som i Sök. {% if portal %}<small>Vill du se vad allmänheten ser? <a href="/oppet">Öppet diarium</a>.</small>{% endif %}</p>
 {% endif %}

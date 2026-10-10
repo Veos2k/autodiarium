@@ -1,6 +1,7 @@
 """Inlämningsmappar, Bläddra och det öppna diariet (användaren 2026-10-10). Det öppna diariet visar bara det som är
 säkert utan inloggning: granskat, allmänt, sekretessen prövad, och med markering bara den maskerade versionen."""
 import os
+import re
 import sqlite3
 import time
 
@@ -36,7 +37,7 @@ def test_oppet_diarium_visar_bara_det_som_ar_sakert(env):
     assert client.post("/api/installningar/uppgifter", data={"portal": "pa"}, headers=h).status_code == 204
     hid = _publik_handling(db)
     r = anonym.get(f"/oppet/handlingar/{hid}")
-    assert r.status_code == 200 and "Avsändare och mottagare visas inte" in r.text
+    assert r.status_code == 200 and "Avsändare, mottagare och andra personuppgifter visas inte" in r.text
     assert rader(db, f"SELECT avsandare FROM handling WHERE id = {hid}") not in r.text.split("<main")[1] \
         if rader(db, f"SELECT avsandare FROM handling WHERE id = {hid}") else True
     sida = anonym.get("/oppet")
@@ -145,3 +146,68 @@ def test_inlamningsmappar(env, tmp_path_factory, monkeypatch):
     assert client.post("/api/installningar/inlamningsmappar/ta-bort", data={"sokvag": str(mapp)},
                        headers=h).status_code == 204
     assert str(mapp) not in client.get("/installningar").text.split('id="inlamningsmappar"')[1].split("</details>")[0]
+
+
+def test_portalens_pdf_saknar_personuppgifter_och_begaran_fran_portalen(env, monkeypatch):
+    """Portalens kopia har namn och e-post svärtade och är bilder. Vem som helst kan begära ut handlingen därifrån
+    (användaren 2026-10-10)."""
+    import sqlite3
+    import pymupdf
+    from diarium import bladdra
+    client, db = env
+    c = sqlite3.connect(db)
+    c.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('portal', 'pa')")
+    c.commit()
+    from fastapi.testclient import TestClient
+    from diarium.api import app
+    anonym = TestClient(app)
+    c.row_factory = sqlite3.Row
+    hid = _publik_handling(db)
+    c.execute("UPDATE handling SET avsandare = 'Lina Berg <lina.b@example.se>' WHERE id = ?", (hid,))
+    c.commit()
+    bladdra._svarta.cache_clear()
+    sida = anonym.get(f"/oppet/handlingar/{hid}").text
+    assert "lina" not in sida.lower()
+    fil = re.search(r'/oppet/filer/(\d+)', sida).group(1)
+    r = anonym.get(f"/oppet/filer/{fil}")
+    assert r.status_code == 200 and "handling-" in r.headers["content-disposition"]
+    pdf = pymupdf.open(stream=r.content)
+    assert not "".join(p.get_text() for p in pdf).strip(), "sidorna är bilder, ingen text att kopiera"
+    # Svärtningen själv: en PDF med namn, e-post, telefon och personnummer.
+    doc = pymupdf.open()
+    p = doc.new_page()
+    for i, rad in enumerate(["Från: Lina Berg <lina.b@example.se>", "Till: arkiv@skolan.example", "Datum: 2027-02-08",
+                             "Ring mig på 070-123 45 67, pnr 120101-1234.", "Hälsningar Lina",
+                             "Org.nr 556000-0000. Styrelsen beslutar."]):
+        p.insert_text((50, 60 + 16 * i), rad, fontsize=11)
+    rutor, text = bladdra._rutor(doc, ("Lina Berg", "lina.b@example.se"), ("lina", "berg"))
+    assert text
+    for s, rc in rutor:
+        doc[s].add_redact_annot(rc)
+    doc[0].apply_redactions()
+    kvar = doc[0].get_text()
+    for bort in ("Lina", "lina.b@", "arkiv@", "070-123", "120101-1234"):
+        assert bort not in kvar, bort
+    for star in ("Från:", "Till:", "Datum: 2027-02-08", "556000-0000", "Styrelsen beslutar"):
+        assert star in kvar, star
+    # Portalen söker inte i dokumentens text: en träff skulle visa att namnet står i en handling.
+    assert f"/oppet/handlingar/{hid}" not in anonym.get("/oppet?q=lina.b").text
+
+    # Begär handlingen utan att logga in.
+    form = anonym.get(f"/oppet/begar?handling={hid}").text
+    assert "Begär att få ta del av handlingar" in form and 'name="handling"' in form
+    fel = anonym.post("/oppet/begar", data={"text": "Jag vill ha handlingen", "onskad_form": "EPOST", "kontakt": ""})
+    assert fel.status_code == 400 and "e-postadress" in fel.text
+    robot = anonym.post("/oppet/begar", data={"text": "Jag vill ha handlingen", "onskad_form": "PA_STALLET",
+                                              "webbplats": "http://spam.example"})
+    assert robot.status_code == 400
+    ok = anonym.post("/oppet/begar", data={"text": "Jag vill ha handlingen i sin helhet", "onskad_form": "EPOST",
+                                           "kontakt": "anna@example.se", "handling": str(hid)})
+    assert ok.status_code == 200 and "ärendenummer" in ok.text
+    b = c.execute("SELECT id, kanal, sokande_kontakt, onskad_form FROM begaran ORDER BY id DESC LIMIT 1").fetchone()
+    assert tuple(b)[1:] == ("WEBB", "anna@example.se", "EPOST")
+    assert c.execute("SELECT handling_id FROM begaran_handling WHERE begaran_id = ?", (b["id"],)).fetchone()[0] == hid
+    # Portalen avstängd: inget att begära här.
+    c.execute("UPDATE installning SET varde = 'av' WHERE nyckel = 'portal'")
+    c.commit()
+    assert anonym.get("/oppet/begar").status_code == 404

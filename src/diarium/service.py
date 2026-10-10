@@ -1299,7 +1299,7 @@ def berakna_bevaras_till(conn, process_kod, datum):
 
 ANDRA_FALT = ("beskrivning", "datum", "riktning", "avsandare", "mottagare", "upprattad_av", "allman_status",
               "process_kod", "sekretess_lagrum", "sekretess_falt", "kanal", "taggar")
-KANALER = ("INTAKE", "MEJL", "BREV", "SKANNER", "UPPLADDNING", "UPLOAD", "TELEFON", "BESOK", "EGEN", "DIGITAL", "USB",
+KANALER = ("INTAKE", "MEJL", "BREV", "SKANNER", "UPPLADDNING", "UPLOAD", "TELEFON", "BESOK", "EGEN", "DIGITAL", "USB", "WEBB",
            "GOOGLE_DRIVE", "GOOGLE_CHAT", "INFOMENTOR", "NEXTCLOUD")
 
 

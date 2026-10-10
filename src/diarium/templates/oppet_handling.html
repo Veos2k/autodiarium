@@ -13,9 +13,10 @@
 {% if h.maskerad %}<p class="notis info">Handlingen innehåller uppgifter som omfattas av sekretess. Här visas den maskerade versionen, där de uppgifterna är dolda. Skolan har prövat varje maskning.</p>{% endif %}
 <h2>Dokument</h2>
 {% if h.filer %}
-<ul>{% for f in h.filer %}<li><a href="/oppet/filer/{{ f.id }}" target="_blank" rel="noopener">{{ (f.ursprungsnamn or "Handling").rsplit(".", 1)[0] | replace(" (PDF-kopia)", "") }} (PDF)</a></li>{% endfor %}</ul>
+<ul>{% for f in h.filer %}<li><a href="/oppet/filer/{{ f.id }}" target="_blank" rel="noopener">Dokument{% if h.filer|length > 1 %} {{ loop.index }}{% endif %} (PDF)</a></li>{% endfor %}</ul>
 {% else %}
-<p>Dokumentet finns inte som PDF här. Du kan begära att få ta del av det.</p>
+<p>Dokumentet kan inte visas här. Du kan begära att få ta del av det.</p>
 {% endif %}
-<p><small>Avsändare och mottagare visas inte här. Du kan begära att få ta del av hela handlingen och diariets uppgifter.</small></p>
+<p><small>Avsändare, mottagare och andra personuppgifter visas inte här. Du kan begära att få ta del av hela handlingen och diariets uppgifter.</small></p>
+<p><a class="knapp" href="/oppet/begar?handling={{ h.id }}">Begär handlingen</a></p>
 {% endblock %}

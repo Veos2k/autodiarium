@@ -81,7 +81,7 @@ class CSRFMiddleware:
         # Inloggningen kräver ingen CSRF-kod: en gammal sessionscookie får inte hindra ny inloggning.
         path = scope.get("path")
         # /hamta/ är den öppna sidan där personen hämtar sina handlingar. Den ändrar inget i en inloggad session.
-        if (path == "/inlogg" or path == "/inlogg/demo" or path.startswith("/hamta/") or not cookie_header or "token=" not in cookie_header):
+        if (path == "/inlogg" or path == "/inlogg/demo" or path.startswith("/hamta/") or path == "/oppet/begar" or not cookie_header or "token=" not in cookie_header):
             # Not cookie-authenticated, let through
             await self.app(scope, receive, send)
             return

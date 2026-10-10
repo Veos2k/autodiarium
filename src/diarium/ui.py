@@ -45,7 +45,7 @@ FALT_NAMN = {"beskrivning": "Beskrivning", "avsandare": "Avsändare", "mottagare
 KODER.update({"RINGA_BETYDELSE": "Allmän, av ringa betydelse", "FORE_2027": "Från före 2027 (inte allmän)", "EXPEDIERAD": "Expedierad", "AVVISNING": "Avvisning av överklagande", "MEJL": "E-post",
               "TELEFON": "Telefon", "BESOK": "Besök", "BREV": "Brev", "SKANNER": "Skanner",
               "UPPLADDNING": "Uppladdning", "INTAKE": "Okänt sätt", "AUTO": "Via AI-stödet", "UPLOAD": "Uppladdning", "AVSLUTAD": "Avslutad", "ARENDE": "Ärende",
-              "EGEN": "Skolan skrev den själv", "DIGITAL": "Lärplattform eller chatt", "USB": "USB-minne",
+              "EGEN": "Skolan skrev den själv", "DIGITAL": "Lärplattform eller chatt", "USB": "USB-minne", "WEBB": "Öppet diarium (webben)",
               "GOOGLE_DRIVE": "Google Drive", "GOOGLE_CHAT": "Google Chat", "INFOMENTOR": "InfoMentor",
               "NEXTCLOUD": "Nextcloud"})
 
@@ -1768,6 +1768,87 @@ def register_ui_routes(app):
         html = render_template("oppet_handling.html", {"active": "bladdra", "user": get_user(request), "h": h, "oppet": True})
         return Response(html, media_type="text/html")
 
+    # Begär ut handlingar från det öppna diariet (användaren 2026-10-10). Utan inloggning, och utan att personen
+    # behöver säga vem den är (TF 2 kap. 18 §). Begäran registreras som vilken begäran som helst och prövas av skolan.
+    _BEGAR_SENASTE = {}
+
+    def _begar_mall(request, conn, handling=None, arende=None, fel=None, falt=None, varden=None):
+        from .service import ONSKAD_FORMER
+        from . import bladdra
+        h = bladdra.publik_handling(conn, int(handling)) if str(handling or "").isdecimal() else None
+        a = bladdra.publik_arende(conn, int(arende)) if str(arende or "").isdecimal() else None
+        if h:
+            text = f"Jag vill ta del av handling {h['lopnr']} ({h['beskrivning']}) i sin helhet."
+        elif a:
+            text = f"Jag vill ta del av handlingarna i ärende {a['arende_nr']} ({a['rubrik']})."
+        else:
+            text = ""
+        v = {"text": text, "onskad_form": "EPOST", "namn": "", "kontakt": "", **(varden or {})}
+        return render_template("oppet_begar.html", {
+            "active": "bladdra", "user": get_user(request), "oppet": True, "h": h, "a": a, "v": v,
+            "former": ONSKAD_FORMER, "fel": fel, "fel_falt": falt})
+
+    @app.get("/oppet/begar")
+    async def oppet_begar(request: Request, handling: str = "", arende: str = ""):
+        from . import bladdra
+        conn = get_db()
+        try:
+            if not bladdra.portal_pa(conn):
+                raise HTTPException(404, "Det öppna diariet är inte påslaget.")
+            html = _begar_mall(request, conn, handling, arende)
+        finally:
+            conn.close()
+        return Response(html, media_type="text/html", headers={"X-Robots-Tag": "noindex"})
+
+    @app.post("/oppet/begar")
+    async def oppet_begar_skicka(request: Request):
+        import time
+        from . import bladdra
+        from .service import ONSKAD_FORMER, begaran_skapa, _epost_adress
+        form = await request.form()
+        v = {k: " ".join(str(form.get(k) or "").split()) if k != "text" else str(form.get(k) or "").strip()
+             for k in ("text", "onskad_form", "namn", "kontakt")}
+        handling, arende = str(form.get("handling") or ""), str(form.get("arende") or "")
+        conn = get_db()
+        try:
+            if not bladdra.portal_pa(conn):
+                raise HTTPException(404, "Det öppna diariet är inte påslaget.")
+            fel = falt = None
+            if form.get("webbplats"):  # fältet syns inte för människor; bara robotar fyller i det
+                fel, falt = "Begäran kunde inte skickas.", "text"
+            elif len(v["text"]) < 10 or len(v["text"]) > 3000:
+                fel, falt = "Skriv vilka handlingar du vill ha (minst 10 tecken).", "text"
+            elif v["onskad_form"] not in ONSKAD_FORMER:
+                fel, falt = "Välj hur du vill få handlingarna.", "onskad_form"
+            elif v["onskad_form"] == "EPOST" and not _epost_adress(v["kontakt"]):
+                fel, falt = "Skriv din e-postadress, så att skolan kan skicka handlingarna. Vill du vara anonym kan du välja att läsa på plats.", "kontakt"
+            elif v["onskad_form"] in ("PAPPER", "REKOMMENDERAT") and len(v["kontakt"]) < 10:
+                fel, falt = "Skriv adressen som skolan ska skicka handlingarna till.", "kontakt"
+            elif len(v["namn"]) > 200 or len(v["kontakt"]) > 300:
+                fel, falt = "Texten är för lång.", "namn" if len(v["namn"]) > 200 else "kontakt"
+            ip = request.client.host if request.client else "?"
+            nu = time.time()
+            senaste = [t for t in _BEGAR_SENASTE.get(ip, []) if nu - t < 3600]
+            if not fel and len(senaste) >= 5:
+                fel, falt = "Du har skickat många begäranden på kort tid. Försök igen om en stund, eller ring eller mejla skolan.", "text"
+            if fel:
+                html = _begar_mall(request, conn, handling, arende, fel, falt, v)
+                return Response(html, media_type="text/html", status_code=400)
+            _BEGAR_SENASTE[ip] = senaste + [nu]
+            h = bladdra.publik_handling(conn, int(handling)) if handling.isdecimal() else None
+            bid, aid = begaran_skapa(conn, text=v["text"], kanal="WEBB", typ="TF", aktor=("SYSTEM", None),
+                                     sokande=v["namn"] or None, kontakt=v["kontakt"] or None,
+                                     onskad_form=v["onskad_form"], handling_ids=[h["id"]] if h else None)
+            b = conn.execute("SELECT b.tidsmal_at, a.arende_nr FROM begaran b JOIN arende a ON a.id = b.arende_id "
+                             "WHERE b.id = ?", (bid,)).fetchone()
+            from .service import ONSKAD_FORMER as F
+            html = render_template("oppet_begar_klar.html", {
+                "active": "bladdra", "user": get_user(request), "oppet": True, "arende_nr": b["arende_nr"],
+                "tidsmal": b["tidsmal_at"], "form": F[v["onskad_form"]], "kontakt": v["kontakt"]})
+        finally:
+            conn.close()
+        return Response(html, media_type="text/html", headers={"X-Robots-Tag": "noindex"})
+
     @app.get("/oppet/arenden/{id}")
     async def oppet_arende(request: Request, id: int):
         from . import bladdra
@@ -1788,19 +1869,21 @@ def register_ui_routes(app):
         """En fil i det öppna diariet: bara en PDF som publika_filer släpper fram (maskerad eller utan markering)."""
         from urllib.parse import quote
         from . import bladdra
-        from .store import get_store
         conn = get_db()
         try:
             if not bladdra.portal_pa(conn):
                 raise HTTPException(404, "Det öppna diariet är inte påslaget.")
-            f = conn.execute("SELECT handling_id, sha256, ursprungsnamn FROM fil WHERE id = ?", (fil_id,)).fetchone()
-            if not f or not bladdra.publik_handling(conn, f["handling_id"]) or \
-                    fil_id not in {x["id"] for x in bladdra.publika_filer(conn, f["handling_id"])}:
+            f = conn.execute("SELECT f.handling_id, h.lopnr FROM fil f JOIN handling h ON h.id = f.handling_id "
+                             "WHERE f.id = ?", (fil_id,)).fetchone()
+            data = None
+            if f and bladdra.publik_handling(conn, f["handling_id"]) and \
+                    fil_id in {x["id"] for x in bladdra.publika_filer(conn, f["handling_id"])}:
+                data = bladdra.publik_pdf(conn, fil_id)  # personuppgifterna svärtade
+            if not data:
                 raise HTTPException(404, "Filen finns inte i det öppna diariet.")
-            data = get_store().read(f["sha256"])
         finally:
             conn.close()
-        namn = (f["ursprungsnamn"] or "handling").rsplit(".", 1)[0] + ".pdf"
+        namn = f"handling-{f['lopnr'] or fil_id}-{fil_id}.pdf"  # filnamnet kan innehålla ett namn
         return Response(data, media_type="application/pdf", headers={
             "Content-Disposition": f"inline; filename*=UTF-8''{quote(namn)}", "Cache-Control": "no-store",
             "X-Robots-Tag": "noindex"})

@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Begär handlingar - Öppet diarium{% endblock %}
+{% block heading %}Begär att få ta del av handlingar{% endblock %}
+{% block content %}
+<p><a href="{{ '/oppet/handlingar/' ~ h.id if h else ('/oppet/arenden/' ~ a.id if a else '/oppet') }}">← Tillbaka</a></p>
+<p>Alla har rätt att begära ut allmänna handlingar. Du behöver inte säga vem du är eller varför du vill ha dem. Skolan prövar varje handling: det som inte omfattas av sekretess lämnas ut, och det som omfattas maskeras eller lämnas inte ut. Då får du ett skriftligt beslut som du kan överklaga.</p>
+{% if h %}<p class="notis">I det öppna diariet är namn, e-postadresser och andra personuppgifter svärtade. Begär du handlingen prövar skolan den, och du kan få se mer.</p>{% endif %}
+{% if fel %}<p class="fel" role="alert">{{ fel }}</p>{% endif %}
+<form method="post" action="/oppet/begar" class="oppet-begar">
+    {% if h %}<input type="hidden" name="handling" value="{{ h.id }}">{% endif %}
+    {% if a %}<input type="hidden" name="arende" value="{{ a.id }}">{% endif %}
+    <div class="form-row">
+        <label for="begar-text">Vilka handlingar vill du ha?</label>
+        <textarea id="begar-text" name="text" rows="5" required minlength="10" maxlength="3000"{% if fel_falt == "text" %} aria-invalid="true"{% endif %}>{{ v.text }}</textarea>
+        <small>Skriv så exakt du kan, till exempel diarienummer, ämne eller tidsperiod.</small>
+    </div>
+    <fieldset class="form-row">
+        <legend>Hur vill du få handlingarna?</legend>
+        {% for kod, namn in former.items() %}
+        <label class="val"><input type="radio" name="onskad_form" value="{{ kod }}"{% if v.onskad_form == kod %} checked{% endif %}> {{ namn }}</label>
+        {% endfor %}
+        <small>Kopior kan kosta en avgift när de är många sidor. Att läsa på plats är alltid gratis.</small>
+    </fieldset>
+    <div class="form-row">
+        <label for="begar-kontakt">E-postadress eller postadress</label>
+        <input type="text" id="begar-kontakt" name="kontakt" value="{{ v.kontakt }}" maxlength="300" autocomplete="email"{% if fel_falt == "kontakt" %} aria-invalid="true"{% endif %}>
+        <small>Behövs för att skicka handlingarna till dig. Vill du läsa på plats räcker det att du kontaktar skolan.</small>
+    </div>
+    <div class="form-row">
+        <label for="begar-namn">Namn (frivilligt)</label>
+        <input type="text" id="begar-namn" name="namn" value="{{ v.namn }}" maxlength="200" autocomplete="name">
+    </div>
+    <div class="visually-hidden" aria-hidden="true">
+        <label for="begar-webbplats">Lämna tomt</label>
+        <input type="text" id="begar-webbplats" name="webbplats" tabindex="-1" autocomplete="off">
+    </div>
+    <div class="knapprad"><button type="submit">Skicka begäran</button></div>
+</form>
+{% endblock %}
