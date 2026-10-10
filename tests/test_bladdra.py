@@ -39,7 +39,13 @@ def test_oppet_diarium_visar_bara_det_som_ar_sakert(env):
     assert r.status_code == 200 and "Avsändare och mottagare visas inte" in r.text
     assert rader(db, f"SELECT avsandare FROM handling WHERE id = {hid}") not in r.text.split("<main")[1] \
         if rader(db, f"SELECT avsandare FROM handling WHERE id = {hid}") else True
-    assert anonym.get("/oppet").status_code == 200
+    sida = anonym.get("/oppet")
+    assert sida.status_code == 200 and '>Idag</a>' not in sida.text, "Idag finns inte i det öppna diariet"
+    # Ett klick på en öppen process fäller ihop den.
+    kod = rader(db, f"SELECT process_kod FROM handling WHERE id = {hid}")
+    if kod:
+        oppen = anonym.get(f"/oppet?process={kod}").text
+        assert f'href="/oppet" aria-expanded="true"' in oppen
     # Originalet (till exempel ett mejl) visas aldrig, bara en PDF som portalen släpper fram.
     orig = rader(db, f"SELECT id FROM fil WHERE handling_id = {hid} AND roll = 'ORIGINAL' AND mime != 'application/pdf'")
     if orig:

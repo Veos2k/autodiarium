@@ -1734,7 +1734,7 @@ def register_ui_routes(app):
         bas = "/oppet" if publik else "/bladdra"
         lank = lambda **k: _bladdra_lank(bas, **{"process": process, "ar": ar, "taggar": taggar, "q": q, **k})  # noqa: E731
         html = render_template("bladdra.html", {
-            "active": "bladdra", "user": user, "publik": publik, "bas": bas, "trad": trad, "process": process,
+            "active": "bladdra", "user": user, "publik": publik, "oppet": publik, "bas": bas, "trad": trad, "process": process,
             "process_namn": pnamn, "ar": ar, "taggar": taggar, "q": q, "lank": lank, "huvudman": huvudman, "portal": portal,
             "vaxla_tagg": lambda t: lank(taggar=[x for x in taggar if x != t] if t in taggar else [*taggar, t]),
         })
@@ -1765,7 +1765,7 @@ def register_ui_routes(app):
             conn.close()
         if not h:
             raise HTTPException(404, "Handlingen finns inte i det öppna diariet. Du kan begära att få ta del av den.")
-        html = render_template("oppet_handling.html", {"active": "bladdra", "user": get_user(request), "h": h})
+        html = render_template("oppet_handling.html", {"active": "bladdra", "user": get_user(request), "h": h, "oppet": True})
         return Response(html, media_type="text/html")
 
     @app.get("/oppet/arenden/{id}")
@@ -1780,7 +1780,7 @@ def register_ui_routes(app):
             conn.close()
         if not a:
             raise HTTPException(404, "Ärendet finns inte i det öppna diariet. Du kan begära att få ta del av handlingarna.")
-        html = render_template("oppet_arende.html", {"active": "bladdra", "user": get_user(request), "a": a})
+        html = render_template("oppet_arende.html", {"active": "bladdra", "user": get_user(request), "a": a, "oppet": True})
         return Response(html, media_type="text/html")
 
     @app.get("/oppet/filer/{fil_id}")

@@ -25,7 +25,7 @@
         <div class="topp-inre">
             <a class="marke" href="/"><img class="marke-logga" src="/static/favicon.svg" alt="" width="28" height="28">Autodiarium</a>
             <nav class="nav" aria-label="Huvudmeny">
-                <a href="/" class="{% if active == 'idag' %}active{% endif %}"{% if active == 'idag' %} aria-current="page"{% endif %}>Idag</a>
+                {% if user or not oppet|default(false) %}<a href="/" class="{% if active == 'idag' %}active{% endif %}"{% if active == 'idag' %} aria-current="page"{% endif %}>Idag</a>{% endif %}
                 {% if user and user.roll != "REVISOR" %}
                 {% if user.roll in ("ADMIN", "BESLUTSFATTARE") %}<a href="/skapa" class="{% if active == 'skapa' %}active{% endif %}"{% if active == 'skapa' %} aria-current="page"{% endif %}>Skapa</a>{% endif %}
                 <a href="/sok" class="{% if active == 'sok' %}active{% endif %}"{% if active == 'sok' %} aria-current="page"{% endif %}>Sök</a>
