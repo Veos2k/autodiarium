@@ -41,7 +41,7 @@ def test_overvaganden(env, monkeypatch):
     logga_in(client, "BESLUTSFATTARE")
     h = {"X-CSRF": client.cookies.get("csrf")}
 
-    async def llm(prompt, system, schema):
+    async def llm(prompt, system, schema, vanta=None):
         llm.prompt = prompt
         return {"text": "Uppgifterna rör en enskild elev."}
     monkeypatch.setattr(fm, "_llm", llm)
