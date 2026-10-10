@@ -2736,6 +2736,33 @@ async def begaran_aterkalla(request: Request, id: int):
         conn.close()
 
 
+@app.post("/api/hamtlankar/{lid}/forlang")
+async def hamtlank_forlang(request: Request, lid: int):
+    """Fler dagar och/eller fler hämtningar för en hämtlänk (sidan Hämtlänkar, 2026-10-11)."""
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    form = await request.form()
+    from . import utlamning
+    conn = get_db()
+    try:
+        r = conn.execute("SELECT begaran_id FROM utlamning_lank WHERE id = ?", (lid,)).fetchone()
+        if not r:
+            raise HTTPException(404, "Länken finns inte.")
+        if not _far_skicka(conn, user, r["begaran_id"]):
+            raise HTTPException(403, "Bara registratorn och den som fattade beslutet kan förlänga länken.")
+        try:
+            dagar, fler = int(form.get("dagar") or 0), int(form.get("fler") or 0)
+        except ValueError:
+            raise HTTPException(400, "Välj fler dagar eller fler hämtningar.")
+        try:
+            with conn:
+                utlamning.forlang(conn, lid, user["id"], dagar, fler)
+        except ValueError as e:
+            raise HTTPException(400, str(e), headers={"X-Fel-Falt": "dagar"})
+        return JSONResponse({"ok": True}, headers={"HX-Refresh": "true"})
+    finally:
+        conn.close()
+
+
 @app.get("/api/begaran/{id}/brev.pdf")
 async def begaran_brev(request: Request, id: int):
     """Svaret som brev att skriva ut och skicka per post, med länken."""

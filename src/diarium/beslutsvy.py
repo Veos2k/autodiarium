@@ -1,6 +1,8 @@
 """Data för beslutsvyn ("Redaction Studio lite"): begäran, AI:ns prövning, sidor och maskningsrutor."""
 import json
 
+from .soklista import handlingar_i_arendet
+
 PROVNING = {
     "OFFENTLIG": "Offentlig – kan lämnas ut",
     "DELVIS": "Delvis sekretess – lämnas ut med maskning",
@@ -61,6 +63,7 @@ def _omprovning(conn, begaran_id):
             "beslut_typ": ov.BESLUT_TYPNAMN.get(gammalt["typ"], gammalt["typ"]), "beslut_datum": gammalt["beslutat_at"][:10]}
 
 
+
 def beslut_data(conn, store, user=None, begaran_id=None):
     """Begäranden som väntar på beslut. begaran_id: bara den (sidan Beslut visar ett ärende i taget)."""
     ut = []
@@ -69,7 +72,8 @@ def beslut_data(conn, store, user=None, begaran_id=None):
     # de som är tilldelade mig kommer först, sedan efter tidsmål.
     for b in conn.execute(
             "SELECT b.id, b.status, a.typ, a.arende_nr, b.arende_id, b.mottagen_at, b.tidsmal_at, "
-            "b.begaran_text, b.tilldelad_id, b.ai_sokord, b.sokning_intygad_av, b.sokning_intygad_at, b.sokning_platser "
+            "b.begaran_text, b.tilldelad_id, b.ai_sokord, b.sokning_intygad_av, b.sokning_intygad_at, b.sokning_platser, "
+            + handlingar_i_arendet("b.arende_id") + " AS antal_i_arendet "  # samma antal som i Sök (2026-10-11)
             "FROM begaran b "
             "LEFT JOIN arende a ON a.id = b.arende_id "
             "WHERE (b.status = 'NY' OR EXISTS (SELECT 1 FROM overklagande o WHERE o.begaran_id = b.id AND o.omprovning_pagar = 1 "

@@ -822,6 +822,30 @@ def register_ui_routes(app):
         finally:
             conn.close()
 
+    @app.get("/hamtlankar")
+    async def hamtlankar_page(request: Request):
+        """Hämtlänkar (användaren 2026-10-11): en lista med alla länkar, aktiva först. Hur många gånger de är hämtade,
+        hur länge de gäller, förläng tid eller antal, och aktivera en inaktiv länk igen."""
+        user = require_user(request)
+        if user["roll"] not in ("ADMIN", "BESLUTSFATTARE"):
+            raise HTTPException(403, "Revisorn har inte tillgång till den här sidan.")
+        from . import utlamning
+        conn = get_db()
+        try:
+            lankar = utlamning.alla_lankar(conn)
+            bas = utlamning.bas_url(str(request.base_url))
+            for x in lankar:
+                x["far_andra"] = user["roll"] == "ADMIN" or x["beslutsfattare"] == str(user["id"])
+                x["url"] = utlamning.lank_url(bas, x["token"]) if x["status"] == "GILTIG" and x["far_andra"] else None
+                x.pop("token", None)
+            html = render_template("hamtlankar.html", {
+                "active": "idag", "user": user, "lankar": lankar, "stat": utlamning.lank_statistik(lankar),
+                "dagar_val": utlamning.FORLANG_DAGAR, "fler_val": utlamning.FLER_HAMTNINGAR,
+            })
+            return Response(html, media_type="text/html")
+        finally:
+            conn.close()
+
     @app.get("/sedan-sist")
     async def sedan_sist_page(request: Request):
         user = require_user(request)

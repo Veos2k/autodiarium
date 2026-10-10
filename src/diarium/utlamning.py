@@ -12,7 +12,7 @@ import re
 import os
 import secrets
 import zipfile
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from . import leverans
 from .db import logg
@@ -473,3 +473,92 @@ def rattelse_forslag(conn, b, beslut):
              f"Avgiften är {ny} kr.") +
             " Har du redan betalat får du tillbaka det du betalat för mycket.\n\nVi ber om ursäkt för felet.")
     return {"text": text, "ny_avgift": nu}
+
+
+FORLANG_DAGAR = (7, 14, 30)
+FLER_HAMTNINGAR = (1, 2, 3)
+MAX_TOTALT = 10  # så många hämtningar som mest, också efter förlängning
+
+
+def alla_lankar(conn):
+    """Alla hämtlänkar, för sidan Hämtlänkar (användaren 2026-10-11): ärendet, handlingarna i paketet, hur många
+    gånger länken är hämtad och hur länge den gäller. Inaktiva (slut, utgångna, stängda) står kvar, så att de kan
+    aktiveras igen och för statistiken. De som fungerar står först."""
+    nu = stockholm_now()
+    ut = []
+    for r in conn.execute("""SELECT l.*, a.arende_nr, b.sokande, bs.omfattning, bs.typ AS beslut_typ, bs.beslutsfattare
+                             FROM utlamning_lank l JOIN begaran b ON b.id = l.begaran_id
+                             LEFT JOIN arende a ON a.id = b.arende_id JOIN beslut bs ON bs.id = l.beslut_id
+                             ORDER BY l.giltig_till"""):
+        d = dict(r)
+        d["status"] = _status(r, nu)
+        if d["status"] == "GILTIG" and lank_hinder(conn, r["begaran_id"]):
+            d["status"] = "SPARRAD"
+        try:
+            dagar = (datetime.fromisoformat(r["giltig_till"]) - nu).total_seconds() / 86400
+        except ValueError:
+            dagar = 0
+        d["dagar_kvar"] = max(0, int(dagar + 0.999))
+        fil_ids = [] if r["beslut_typ"] == "AVSLAG" else json.loads(r["omfattning"] or "{}").get("fil_ids", [])
+        d["handlingar"] = [dict(h) for h in conn.execute(
+            f"""SELECT DISTINCT h.id, h.beskrivning FROM fil f JOIN handling h ON h.id = f.handling_id
+                WHERE f.id IN ({",".join("?" * len(fil_ids))}) ORDER BY h.id""", fil_ids)] if fil_ids else []
+        ut.append(d)
+        d["aktiv"] = d["status"] == "GILTIG"
+        d["nyare"] = bool(conn.execute("SELECT 1 FROM utlamning_lank WHERE begaran_id = ? AND id > ?",
+                                       (r["begaran_id"], r["id"])).fetchone())
+    ut.sort(key=lambda d: (not d["aktiv"], d["giltig_till"] if d["aktiv"] else "~" + d["giltig_till"]), reverse=False)
+    aktiva = [d for d in ut if d["aktiv"]]
+    inaktiva = sorted([d for d in ut if not d["aktiv"]], key=lambda d: d["skapad_at"], reverse=True)
+    return aktiva + inaktiva
+
+
+def lank_statistik(lankar):
+    """Siffror överst på sidan Hämtlänkar."""
+    alla = len(lankar)
+    hamtade = sum(1 for x in lankar if x["antal"])
+    return {"alla": alla, "aktiva": sum(1 for x in lankar if x["aktiv"]), "hamtningar": sum(x["antal"] for x in lankar),
+            "hamtade": hamtade, "andel": round(100 * hamtade / alla) if alla else 0}
+
+
+def forlang(conn, lank_id, user_id, dagar=0, fler=0):
+    """Förläng tiden och/eller ge fler hämtningar. En inaktiv länk (slut, utgången eller stängd) fungerar igen: personen
+    hann inte eller glömde (2026-10-11). Begäran har bara en länk som fungerar: andra länkar till den stängs.
+    Tiden räknas från i dag om länken redan har gått ut. Ingen commit."""
+    if dagar and dagar not in FORLANG_DAGAR:
+        raise ValueError("Välj 7, 14 eller 30 dagar.")
+    if fler and fler not in FLER_HAMTNINGAR:
+        raise ValueError("Välj 1, 2 eller 3 hämtningar till.")
+    if not dagar and not fler:
+        raise ValueError("Välj fler dagar eller fler hämtningar.")
+    r = conn.execute("SELECT * FROM utlamning_lank WHERE id = ?", (lank_id,)).fetchone()
+    if not r:
+        raise LookupError("Länken finns inte.")
+    hinder = lank_hinder(conn, r["begaran_id"])
+    if hinder:
+        raise ValueError(hinder)
+    nu = stockholm_now()
+    till = r["giltig_till"]
+    if dagar:
+        bas = max(datetime.fromisoformat(r["giltig_till"]), nu)
+        till = (bas + timedelta(days=dagar)).isoformat()
+    max_antal = r["max_antal"] + fler
+    if fler and max_antal - r["antal"] > MAX_TOTALT:
+        raise ValueError(f"Länken kan ha högst {MAX_TOTALT} hämtningar kvar.")
+    if r["aterkallad_at"]:
+        if not dagar and r["giltig_till"] < nu.isoformat():
+            raise ValueError("Länken har gått ut. Välj fler dagar.")
+        if not fler and r["antal"] >= r["max_antal"]:
+            raise ValueError("Länken är använd. Välj fler hämtningar.")
+    elif r["giltig_till"] < nu.isoformat() and not dagar:
+        raise ValueError("Länken har gått ut. Välj fler dagar.")
+    elif r["antal"] >= r["max_antal"] and not fler:
+        raise ValueError("Länken är använd. Välj fler hämtningar.")
+    conn.execute("UPDATE utlamning_lank SET aterkallad_at = ? WHERE begaran_id = ? AND id != ? AND aterkallad_at IS NULL",
+                 (nu.isoformat(), r["begaran_id"], lank_id))
+    conn.execute("UPDATE utlamning_lank SET giltig_till = ?, max_antal = ?, aterkallad_at = NULL WHERE id = ?",
+                 (till, max_antal, lank_id))
+    logg(conn, "ANVANDARE", "UPDATE", "utlamning_lank", lank_id, aktor_id=str(user_id),
+         fore=json.dumps({"giltig_till": r["giltig_till"], "max_antal": r["max_antal"]}),
+         efter=json.dumps({"giltig_till": till, "max_antal": max_antal}), orsak="Hämtlänken förlängd" if not r["aterkallad_at"] else "Hämtlänken aktiverad igen")
+    return r["begaran_id"]

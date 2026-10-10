@@ -446,6 +446,16 @@ ARENDE_SORT = {"beslut": "COALESCE(beslut_typ, '')", "nr": "a.arende_nr", "rubri
 
 
 _SENASTE_BESLUT = "(SELECT s.typ FROM beslut s WHERE s.arende_id = a.id ORDER BY s.beslutat_at DESC, s.id DESC LIMIT 1)"
+
+def handlingar_i_arendet(a):
+    """SQL: antalet handlingar i ärendet med id a, räknat på ett sätt överallt (användaren 2026-10-11).
+    Ärendets egna handlingar, de begärda handlingarna och begäran själv (en handling av typen Begäran; har den ingen
+    egen rad i diariet räknas den ändå)."""
+    return (f"((SELECT COUNT(*) FROM (SELECT h.id FROM handling h WHERE h.arende_id = {a} AND h.gallrad_at IS NULL "
+            f"UNION SELECT bh.handling_id FROM begaran_handling bh JOIN begaran bx ON bx.id = bh.begaran_id WHERE bx.arende_id = {a} "
+            f"UNION SELECT bx.kalla_handling_id FROM begaran bx WHERE bx.arende_id = {a} AND bx.kalla_handling_id IS NOT NULL)) "
+            f"+ (SELECT COUNT(*) FROM begaran bx WHERE bx.arende_id = {a} AND bx.kalla_handling_id IS NULL))")
+
 BESLUT_VAL = ("UTLAMNANDE", "DELVIS_AVSLAG", "AVSLAG")
 
 
@@ -496,7 +506,7 @@ def arende_lista(conn, q="", status="", process="", typ="", sort="nr", ordning="
     grans = f" LIMIT {int(per_sida)} OFFSET {(max(1, int(sida)) - 1) * int(per_sida)}" if per_sida else ""
     rader = conn.execute(
         "SELECT a.id, a.arende_nr, a.rubrik, a.typ, a.status, a.process_kod, a.oppnad_at, a.avslutad_at, "
-        "(SELECT COUNT(*) FROM handling h WHERE h.arende_id = a.id AND h.gallrad_at IS NULL) AS antal, "
+        + handlingar_i_arendet("a.id") + " AS antal, "
         + _SENASTE_BESLUT + " AS beslut_typ, (SELECT MAX(s.beslutat_at) FROM beslut s WHERE s.arende_id = a.id) AS beslutat_at "
         "FROM arende a" + sql + f" ORDER BY {kol} {rikt}, a.arende_nr DESC" + grans, par).fetchall()
     return [dict(r) for r in rader]

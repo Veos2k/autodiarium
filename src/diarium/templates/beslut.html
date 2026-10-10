@@ -4,6 +4,7 @@
 {% from "_hjalp.html" import hjalp %}
 {% from "_fullmakt.html" import varning as fullmakt_varning, ombudsrad %}
 {% from "_tillbaka.html" import tillbaka_lank %}
+{% from "_steg.html" import stegrad %}
 {% block title %}Beslut i ärende {{ begaraner[0].arende_nr or begaraner[0].id }} - Autodiarium{% endblock %}
 {% block tillbaka %}{{ tillbaka_lank("/", "Till Idag") }}{% endblock %}
 {% block heading %}Beslut i ärende {{ begaraner[0].arende_nr or begaraner[0].id }}{% endblock %}
@@ -11,21 +12,23 @@
 {% set TYPER = [("UTLAMNANDE", "Lämna ut allt"), ("DELVIS_AVSLAG", "Lämna ut med maskning (delvis avslag)"), ("AVSLAG", "Avslå helt")] %}
 {% for b in begaraner %}
 {# Sidan visar ett ärende: det du ska besluta i (användaren 2026-10-11). Listan står på Idag. #}
+{{ stegrad(["Ta emot", "Samla handlingar", "Pröva och besluta", "Skicka"], 3, "Var begäran är i processen") }}
 <article class="begaran beslut-arende" id="b{{ b.id }}">
     <header class="beslut-huvud">
         {# Rubriken säger vilket ärende. Här: hur bråttom, hur mycket och vem som är ansvarig. Begäran själv står i steg 1. #}
         <p class="begaran-meta">{% if b.typ == "GDPR" %}<span class="tagg">GDPR</span> {% endif %}{% if b.omprovning %}<span class="badge badge-varning">Omprövning</span> {% endif %}{% set k = b.tidsmal_at | tid_kvar %}{% if k %}<span class="bricka {{ k.niva }}">{{ k.text }}</span> {% endif %}Klart senast {{ b.tidsmal_at | dag }}
-        · {{ b.handlingar | length }} {{ "handling" if b.handlingar | length == 1 else "handlingar" }}
+        · {{ b.antal_i_arendet }} {{ "handling" if b.antal_i_arendet == 1 else "handlingar" }} i ärendet
         · Ansvarig: {% if b.tilldelad_id == user.id %}<strong>du</strong>{% else %}{{ b.tilldelad_namn or "ingen än" }}{% endif %}
         · <a href="/begaran/{{ b.id }}?fran_sida=beslut">Begärans sida</a></p>
     </header>
     {# Vad ska jag göra? En rad med stegen och AI-förslaget, och en genväg till beslutet (2026-10-10). #}
     <div class="beslut-nasta fas-prova" role="note">
         <p class="fas fas-prova">Pröva och besluta</p>
-        <ol class="stegrad" aria-label="Steg">
-            <li><a href="#steg1-{{ b.id }}">Vad begärs</a></li>
-            <li><a href="#steg2-{{ b.id }}">Pröva {{ b.handlingar | length }} {{ "handling" if b.handlingar | length == 1 else "handlingar" }}</a></li>
-            <li><a href="#beslut-form-{{ b.id }}">Fatta beslut</a></li>
+        {# Samma rutor som stegraden, i Pröva-färgens tre nyanser: stegen inne i Pröva och besluta. #}
+        <ol class="stegrad fasflode fasflode-under n3" aria-label="Stegen i prövningen">
+            <li class="fas-prova"><a href="#steg1-{{ b.id }}"><span class="fas-nr" aria-hidden="true"></span><span class="fasflode-namn">Vad begärs</span></a></li>
+            <li class="fas-prova"><a href="#steg2-{{ b.id }}"><span class="fas-nr" aria-hidden="true"></span><span class="fasflode-namn">Pröva {{ b.handlingar | length }} {{ "handling" if b.handlingar | length == 1 else "handlingar" }}</span></a></li>
+            <li class="fas-prova"><a href="#beslut-form-{{ b.id }}"><span class="fas-nr" aria-hidden="true"></span><span class="fasflode-namn">Fatta beslut</span></a></li>
         </ol>
         <p>{% if b.forslag %}AI-stödet föreslår <strong>{{ dict(TYPER)[b.forslag] | lower }}</strong>{% if b.rutor %} med {{ b.rutor | length }} {{ "maskning" if b.rutor | length == 1 else "maskningar" }}{% endif %}. {% endif %}Kontrollera förslaget vid varje handling och fatta sedan beslutet.</p>
     </div>

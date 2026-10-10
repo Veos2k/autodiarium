@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% from "_tillbaka.html" import tillbaka_lank %}
+{% block title %}Hämtlänkar - Autodiarium{% endblock %}
+{% block heading %}Hämtlänkar{% endblock %}
+{% block tillbaka %}{{ tillbaka_lank("/", "Till Idag") }}{% endblock %}
+{% block content %}
+{# En lista med hopfällbara rader (användaren 2026-10-11). Aktiva först. Inaktiva står kvar: de kan aktiveras igen om
+   personen inte hann hämta, och de räknas i statistiken. #}
+<p class="ingress">Länkarna som personer hämtar sina handlingar med. Öppna en rad för att se mer, förlänga eller aktivera igen.</p>
+{% if lankar %}
+<ul class="lank-statistik" aria-label="Statistik">
+    <li><strong>{{ stat.aktiva }}</strong> aktiva</li>
+    <li><strong>{{ stat.alla - stat.aktiva }}</strong> inaktiva</li>
+    <li><strong>{{ stat.hamtningar }}</strong> hämtningar</li>
+    <li><strong>{{ stat.andel }} %</strong> av länkarna har hämtats</li>
+</ul>
+{% set ORSAK = {"SLUT": "alla hämtningar använda", "UTGANGEN": "tiden har gått ut", "ATERKALLAD": "stängd",
+                "SPARRAD": "spärrad: begäran har blivit känslig"} %}
+<ul class="hamtlista">
+{% for x in lankar %}
+<li id="lank-{{ x.id }}">
+<details class="hamtrad{{ ' inaktiv' if not x.aktiv }}">
+    <summary>
+        <span class="hamtrad-status"><span class="badge {{ 'badge-ok' if x.aktiv else '' }}">{{ "Aktiv" if x.aktiv else "Inaktiv" }}</span></span>
+        <span class="hamtrad-nr">Ärende {{ x.arende_nr or x.begaran_id }}</span>
+        <span class="hamtrad-antal">Hämtad {{ x.antal }} av {{ x.max_antal }}</span>
+        <span class="hamtrad-tid">{% if x.aktiv %}{{ x.dagar_kvar }} {{ "dag" if x.dagar_kvar == 1 else "dagar" }} kvar{% else %}{{ ORSAK.get(x.status, "") | capitalize }}{% endif %}</span>
+    </summary>
+    <div class="hamtrad-in">
+        <dl class="hamtrad-fakta">
+            <div><dt>Skapad</dt><dd>{{ x.skapad_at | datum }}</dd></div>
+            <div><dt>Senast hämtad</dt><dd>{{ (x.senast_hamtad_at | datum) if x.senast_hamtad_at else "Aldrig" }}</dd></div>
+            <div><dt>Gäller till</dt><dd>{{ (x.giltig_till | datum).split(" ")[0] }}</dd></div>
+            <div><dt>Hämtningar</dt><dd>{{ x.antal }} av {{ x.max_antal }}</dd></div>
+        </dl>
+        <p><strong>I länken:</strong>
+        {% for h in x.handlingar %}<a href="/handlingar/{{ h.id }}">{{ h.beskrivning or ("Handling " ~ h.id) }}</a>{{ ", " if not loop.last }}{% endfor %}{% if x.handlingar %} och {% endif %}beslutet. <a href="/begaran/{{ x.begaran_id }}#lankar">Till begäran</a></p>
+        {% if x.url %}<p class="hamtlank-url"><input id="lankfalt-{{ x.id }}" class="lank-falt" type="text" readonly value="{{ x.url }}" aria-label="Länken"> <button type="button" class="sekundar" data-kopiera="lankfalt-{{ x.id }}" data-kopierat="Länken är kopierad.">Kopiera</button></p>{% endif %}
+        {% if x.status == "SPARRAD" %}<p><small>Begäran har blivit känslig. Länken kan inte användas. Se begäran.</small></p>
+        {% elif x.far_andra %}
+        <form class="hamtlank-forlang" hx-post="/api/hamtlankar/{{ x.id }}/forlang" hx-disabled-elt="button"{% if not x.aktiv and x.nyare %} hx-confirm="Begäran har en nyare länk. Den stängs när den här aktiveras igen."{% endif %}>
+            <div class="form-row"><label for="dagar-{{ x.id }}">Fler dagar</label>
+            <select id="dagar-{{ x.id }}" name="dagar"><option value="0">Inga</option>{% for d in dagar_val %}<option value="{{ d }}"{% if x.status == "UTGANGEN" and d == 7 %} selected{% endif %}>{{ d }} dagar</option>{% endfor %}</select></div>
+            <div class="form-row"><label for="fler-{{ x.id }}">Fler hämtningar</label>
+            <select id="fler-{{ x.id }}" name="fler"><option value="0">Inga</option>{% for n in fler_val %}<option value="{{ n }}"{% if x.status == "SLUT" and n == 1 %} selected{% endif %}>{{ n }} till</option>{% endfor %}</select></div>
+            <div class="knapprad"><button type="submit" class="sekundar">{{ "Förläng" if x.aktiv else "Aktivera igen" }}</button>
+            {% if x.aktiv %}<button type="button" class="fara" hx-post="/api/begaran/{{ x.begaran_id }}/aterkalla" hx-disabled-elt="this"
+             hx-confirm="Stänga länken? Personen kan inte hämta handlingarna med den längre.">Stäng länk</button>{% endif %}</div>
+        </form>
+        {% endif %}
+    </div>
+</details>
+</li>
+{% endfor %}
+</ul>
+{% else %}
+<section class="kort tom"><p class="tom-text">Inga hämtlänkar än. En länk görs när svaret skickas med länk.</p></section>
+{% endif %}
+{% endblock %}

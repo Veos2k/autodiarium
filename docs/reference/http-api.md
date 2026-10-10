@@ -51,6 +51,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | Method | Path | Who | Does |
 |---|---|---|---|
 | `GET` | `/` | logged in | Idag: to do now, ongoing processes, since last time, and documents to review (the auditor sees the log) |
+| `GET` | `/hamtlankar` | ADMIN, BESLUTSFATTARE | Download links: a list of all links (active first, inactive kept for reactivation and statistics), what is in it, how many times it was downloaded, days left; extend days or downloads |
 | `GET` | `/sedan-sist` | logged in | Since last time: all notices and what other users have done since your previous login |
 | `GET` | `/arenden/{id}` | ADMIN, BESLUTSFATTARE | A case |
 | `GET` | `/begaran` | logged in | Redirects (303) to `/sok?visa=arenden&typ=begaran`. Open requests are on Idag; new ones are registered in Skapa |
@@ -144,6 +145,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 |---|---|---|---|
 | `POST` | `/api/begaran` | ADMIN, BESLUTSFATTARE | Register a request (phone, visit, e-mail or letter) |
 | `POST` | `/api/begaran/{id}/aterkalla` | ADMIN, BESLUTSFATTARE | Close the download link |
+| `POST` | `/api/hamtlankar/{lid}/forlang` | ADMIN, BESLUTSFATTARE (who may send) | Extend a download link: `dagar` (7, 14, 30) and/or `fler` (1–3 more downloads); a used-up, expired or closed link works again (other links to the same begäran are closed) |
 | `POST` | `/api/begaran/{id}/beslut` | ADMIN, BESLUTSFATTARE | Decide: release, partial refusal or refusal, with masking (step-up for masking and refusal). Also used for a reconsideration of an appealed decision: then the request need not be open, only decision right is accepted, and the decision is refused (400, `X-Fel-Falt: typ`) if it does not release more than the appealed one or if it refuses or masks anything that was released. Releasing everything makes the appeal `FORFALLEN` |
 | `GET` | `/api/begaran/{id}/brev.pdf` | ADMIN, BESLUTSFATTARE | The reply as a letter to print, with the link |
 | `POST` | `/api/begaran/{id}/expediera` | ADMIN, BESLUTSFATTARE | Mark the request as dispatched (409 without the delivery step for sensitive material, and never by e-mail or ordinary post) |

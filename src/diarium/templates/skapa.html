@@ -1,14 +1,12 @@
 {% extends "base.html" %}
 {% from "_hjalp.html" import hjalp %}
+{% from "_steg.html" import stegrad %}
 {% block title %}Skapa – Autodiarium{% endblock %}
 {% block heading %}Skapa{% endblock %}
 {% block content %}
 
-<ol class="steg" aria-label="Steg">
-    <li class="{{ 'klar' if nya else 'aktiv' }}"{% if not nya %} aria-current="step"{% endif %}>Lägg till</li>
-    {% set alla_klara = nya and not (nya | rejectattr("granskad_av") | rejectattr("gallrad_at") | list) %}
-    <li class="{{ 'klar' if alla_klara else ('aktiv' if nya else '') }}"{% if nya and not alla_klara %} aria-current="step"{% endif %}>Granska</li>
-</ol>
+{% set alla_klara = nya and not (nya | rejectattr("granskad_av") | rejectattr("gallrad_at") | list) %}
+{{ stegrad(["Lägg till", "Granska"], 3 if alla_klara else (2 if nya else 1), "Steg") }}
 
 {% if nya or fanns %}
 <section class="kort fas-ram fas-in" id="steg2">

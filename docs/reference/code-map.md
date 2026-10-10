@@ -62,7 +62,7 @@ pyproject.toml, uv.lock the package, its commands and the exact library versions
 | `delegation.py` | Delegation decisions: draft, signed copy, who may decide |
 | `overklagande.py` | Appeals of decisions: register, deadline check (with the two exceptions in 45 § 2 FL), reconsideration ("Ompröva beslutet"), statement, package for the court, dismissal, ruling; links between cases |
 | `overklagande_rutter.py` | Pages and API routes for appeals and case links |
-| `utlamning.py` | Releasing documents: the reply text, the download link, the fee, the zip package |
+| `utlamning.py` | Releasing documents: the reply text, the download link (and the Hämtlänkar page: list and extend), the fee, the zip package |
 | `leverans.py` | Representatives and powers of attorney, the rule for when secret documents are released (`kanslig_utlamning`), and the secure delivery steps: registered letter, receipt, ID check |
 | `epost.py` | Sending the reply by SMTP |
 | `ihp.py` | The information management plan: template, drafts, AI review and changes, adoption |

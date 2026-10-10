@@ -318,7 +318,7 @@ Hämtad {{ x.antal }} av {{ x.max_antal }} {{ "gång" if x.max_antal == 1 else "
 {% if lankar[0].status == "GILTIG" %}<button type="button" class="fara" hx-post="/api/begaran/{{ b.id }}/aterkalla" hx-disabled-elt="this"
  hx-confirm="Stänga länken? Personen kan inte hämta handlingarna med den längre.">Stäng länk</button>{% endif %}</div>
 </form>
-<p><small>En ny länk stänger den gamla. Skicka den nya länken till personen.</small></p>
+<p><small>En ny länk stänger den gamla. Skicka den nya länken till personen. Ge fler dagar eller hämtningar på <a href="/hamtlankar#lank-{{ lankar[0].id }}">Hämtlänkar</a>.</small></p>
 {% endif %}
 </section>
 {% endif %}

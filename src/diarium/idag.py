@@ -25,4 +25,8 @@ def pagaende_processer(conn, now=None, user=None):
                      "tid": _tid(b, now)[0]})
     ut_a = [{"nr": a["arende_nr"] or str(a["id"]), "rubrik": a["rubrik"] or "", "url": f"/arenden/{a['id']}",
              "oppnad": a["oppnad_at"]} for a in arenden[:10]]
-    return {"begaranden": ut_b, "antal_begaranden": len(begaran), "arenden": ut_a, "antal_arenden": len(arenden)}
+    # Hämtlänkar som fungerar: en genväg till sidan Hämtlänkar (2026-10-11).
+    lankar = conn.execute("SELECT COUNT(*) FROM utlamning_lank WHERE aterkallad_at IS NULL AND antal < max_antal "
+                          "AND giltig_till > ?", (now.isoformat(),)).fetchone()[0]
+    return {"begaranden": ut_b, "antal_begaranden": len(begaran), "arenden": ut_a, "antal_arenden": len(arenden),
+            "hamtlankar": lankar, "hamtlankar_alla": conn.execute("SELECT COUNT(*) FROM utlamning_lank").fetchone()[0]}

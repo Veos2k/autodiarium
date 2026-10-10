@@ -76,7 +76,7 @@ def test_manga_filer_pa_en_gang_och_alla_sparas(env):
     assert "Texten kan sökas" in pdf.get_text() and "inte sökas" not in pdf.get_text()
     # Två steg: lägg till och granska. Inget steg för att lägga i ärende (beslut 2026-10-10).
     assert not soup.select_one('form[hx-post="/api/skapa/ordna"]') and not soup.select_one("#steg3")
-    assert [li.get_text(strip=True) for li in soup.select("ol.steg li")] == ["Lägg till", "Granska"]
+    assert [li.select_one(".fasflode-namn").contents[0].strip() for li in soup.select("ol.steg li")] == ["Lägg till", "Granska"]
 
 
 def test_samma_fil_tva_ganger_blir_en_handling(env):

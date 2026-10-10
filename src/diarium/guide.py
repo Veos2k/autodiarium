@@ -323,6 +323,7 @@ FLODEN = [
 # behöver undra om det gick, eller skicka samma sak två gånger. KlartMiddleware (api.py) sätter texten i svaret;
 # app.js visar den, också efter att sidan har laddats om eller bytts. (metod, sökväg som reguljärt uttryck, text)
 KLART_API = [
+    ("POST", r"/api/hamtlankar/\d+/forlang", "Klart. Länken är förlängd."),
     ("POST", r"/api/granska", "Klart. Handlingen är granskad och godkänd."),
     ("POST", r"/api/upload", "Klart. Filen är uppladdad och registrerad."),
     ("POST", r"/api/skapa/filer", "Klart. Filerna är registrerade som handlingar."),
