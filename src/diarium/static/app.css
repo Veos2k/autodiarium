@@ -306,7 +306,8 @@ table.traffar td.statuscell small { display: block; margin-top: .2rem; line-heig
 @media (max-width: 640px) {
   .topp-inre { flex-wrap: wrap; row-gap: .25rem; }
   .nav { order: 3; flex: 1 0 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  .nav a { white-space: nowrap; padding: .4rem .65rem; }
+  .nav a { white-space: nowrap; padding: .4rem .5rem; }  /* alla menyval ryms på en telefon (390 px) */
+  .nav { gap: 0; }
   .nav a.loggut { margin-left: 0; }
   .anvandare { margin-left: auto; }
   main table:not(.fakta) { display: block; overflow-x: auto; position: relative; }
@@ -1306,3 +1307,7 @@ details.ingen-begaran > summary { color: var(--danger); }
 .bladdra-handlingar li { margin: .25rem 0; }
 .bladdra-handlingar small { color: var(--muted); }
 .bladdra-tips { color: var(--muted); }
+
+/* Texten i en lista som också leder till raden (begäran, 2026-10-10): ser ut som text, klickbar. */
+.tyst-lank { color: inherit; text-decoration: none; }
+.tyst-lank:hover { text-decoration: underline; }

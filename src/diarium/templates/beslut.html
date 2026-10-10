@@ -283,7 +283,7 @@
 <section id="senaste" aria-labelledby="senaste-rubrik">
     <h2 id="senaste-rubrik">Senaste beslut</h2>
     <p><small>Efter beslutet skickar registratorn handlingarna till personen. Den som beslutade kan också göra det. Vill personen läsa på plats, bokar ni en tid. Sedan markeras begäran som expedierad.</small></p>
-    <div class="tabellram"><table>
+    <div class="tabellram"><table class="staplad">
         <thead><tr><th scope="col">Datum</th><th scope="col">Begäran</th><th scope="col">Beslut</th>
             <th scope="col">Beslutsfattare</th><th scope="col">Dokument</th><th scope="col">Nästa steg</th></tr></thead>
         <tbody>
@@ -291,15 +291,15 @@
         {% set egen = s.beslutsfattare == user.id | string %}
         {% set skickar = egen or user.roll == "ADMIN" %}
         <tr data-beslut="{{ s.id }}">
-            <td class="datum">{{ s.beslutat_at | datum }}</td>
-            <td class="nowrap">{% if s.begaran_id %}<a href="/begaran/{{ s.begaran_id }}">{{ s.arende_nr or s.begaran_id }}</a>{% else %}{{ s.arende_nr or "–" }}{% endif %}</td>
-            <td>{{ koder.get(s.typ, s.typ) }}</td>
-            <td>{{ s.namn or "–" }}{% if egen %} <small>(du)</small>{% endif %}</td>
-            <td>
+            <td class="datum s-namn">{{ s.beslutat_at | datum }}</td>
+            <td class="nowrap" data-etikett="Begäran">{% if s.begaran_id %}<a href="/begaran/{{ s.begaran_id }}">{{ s.arende_nr or s.begaran_id }}</a>{% else %}{{ s.arende_nr or "–" }}{% endif %}</td>
+            <td data-etikett="Beslut">{{ koder.get(s.typ, s.typ) }}</td>
+            <td data-etikett="Beslutsfattare">{{ s.namn or "–" }}{% if egen %} <small>(du)</small>{% endif %}</td>
+            <td data-etikett="Dokument">
                 {% if s.dokument_fil_id %}<a href="/filer/{{ s.dokument_fil_id }}">Beslut (PDF)</a>{% endif %}
                 {% if skickar %} · <a href="/api/beslut/{{ s.id }}/paket">Paket att skicka (zip)</a>{% endif %}
             </td>
-            <td>{% if s.begaran_status == "EXPEDIERAD" %}Klar, expedierad {{ (s.expedierad_at | datum).split(" ")[0] }}
+            <td data-etikett="Nästa steg">{% if s.begaran_status == "EXPEDIERAD" %}Klar, expedierad {{ (s.expedierad_at | datum).split(" ")[0] }}
                 {% elif s.begaran_status == "BESLUTAD" and skickar %}<a class="knapp sekundar" href="/begaran/{{ s.begaran_id }}#beslut">Skicka och expediera</a>
                 {% elif s.begaran_status == "BESLUTAD" %}Registratorn skickar handlingarna
                 {% else %}–{% endif %}

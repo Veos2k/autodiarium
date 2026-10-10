@@ -10,7 +10,7 @@
     {% for b in rader %}
     <tr class="{{ b.tidsmal_klass }}">
         <td class="nowrap s-namn"><a href="/begaran/{{ b.id }}">{{ b.arende_nr or ("Begäran " ~ b.id) }}</a><br><small>{{ b.typ }}</small></td>
-        <td data-etikett="Vad som begärs">{{ (b.begaran_text or "")[:140] }}{% if (b.begaran_text or "")|length > 140 %} …{% endif %}
+        <td data-etikett="Vad som begärs"><a class="tyst-lank" href="/begaran/{{ b.id }}" tabindex="-1">{{ (b.begaran_text or "")[:140] }}{% if (b.begaran_text or "")|length > 140 %} …{% endif %}</a>
             {%- if b.sokande or b.kalla_avsandare %}<br><small>{{ b.sokande or (b.kalla_avsandare | kort_adress) }}</small>{% endif %}</td>
         <td class="nowrap" data-etikett="Kom in">{{ (b.mottagen_at | datum).split(" ")[0] }}<br><small>{{ b.kanal_text }}</small></td>
         <td class="nowrap" data-etikett="Klart senast">{% if b.kod == "EXPEDIERAD" %}Klar {{ (b.expedierad_at | datum).split(" ")[0] }}{% else %}{{ b.tidsmal_at | dag }}<br><span class="status">{{ b.tidsmal_text }}</span>{% endif %}</td>
