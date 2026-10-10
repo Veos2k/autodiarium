@@ -92,7 +92,7 @@ def att_gora(conn, user, now=None):
     namn = {str(r[0]): r[1] for r in conn.execute("SELECT id, namn FROM anvandare")}
     ut = []
     for b in conn.execute(
-            "SELECT b.id, b.status, b.mottagen_at, b.tidsmal_at, b.tilldelad_id, a.arende_nr, a.typ, "
+            "SELECT b.id, b.status, b.mottagen_at, b.tidsmal_at, b.tilldelad_id, b.sokning_intygad_at, a.arende_nr, a.typ, "
             "(SELECT COUNT(*) FROM begaran_handling bh WHERE bh.begaran_id = b.id) AS antal "
             "FROM begaran b LEFT JOIN arende a ON a.id = b.arende_id WHERE b.status IN ('NY', 'BESLUTAD') "
             "ORDER BY b.tidsmal_at"):
@@ -107,6 +107,10 @@ def att_gora(conn, user, now=None):
             if roll == "ADMIN":
                 ut.append(("samla", f"{vad}: ta fram de handlingar som begärs", f"/begaran/{b['id']}", tid, prio,
                            f"b{b['id']}-samla"))
+        elif roll == "ADMIN" and not b["sokning_intygad_at"]:
+            # Samma fas som på begärans sida (ui.begaran_nu): registratorn samlar tills listan är klar (2026-10-11).
+            ut.append(("samla", f"{vad}: gå igenom listan och klicka Listan är klar", f"/begaran/{b['id']}", tid, prio,
+                       f"b{b['id']}-samla"))
         elif beslutar and (mig or not b["tilldelad_id"] or roll == "BESLUTSFATTARE"):
             ut.append(("prova", f"{vad}: pröva handlingarna och besluta", f"/beslut#b{b['id']}", tid, prio,
                        f"b{b['id']}-prova"))

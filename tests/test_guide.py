@@ -83,8 +83,14 @@ def test_att_gora_per_roll_och_i_arbetets_ordning(env):
     # Idag visar faserna numrerade i samma ordning som stegen på Begäran.
     logga_in(client, "ADMIN")
     soup = BeautifulSoup(client.get("/", follow_redirects=False).text, "html.parser")
+    # Överblicken visar alla fyra stegen med antal; listorna under visar bara steg där något väntar (2026-10-11).
+    steg = [li.select_one(".fasflode-namn").get_text(strip=True) for li in soup.select("#att-gora ol.fasflode li")]
+    assert steg == ["Ta emot", "Samla handlingar", "Pröva och besluta", "Skicka"]
     rubriker = [h.get_text(" ", strip=True) for h in soup.select("#att-gora .att-gora-fas h3")]
-    assert rubriker == ["1 Ta emot", "2 Samla handlingar", "3 Pröva och besluta", "4 Skicka"]
+    alla = ["1 Ta emot", "2 Samla handlingar", "3 Pröva och besluta", "4 Skicka"]
+    assert rubriker and rubriker == [r for r in alla if r in rubriker]
+    for li in soup.select("#att-gora ol.fasflode li.har"):
+        assert soup.select_one(li.a["href"]) is not None, "steget leder till sin lista"
 
 
 def test_forsenat_forst_inom_fasen(env):

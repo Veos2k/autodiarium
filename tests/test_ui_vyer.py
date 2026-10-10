@@ -66,7 +66,7 @@ def test_idag_att_gora_har_fas_och_tidsmal(env):
     client, _ = env
     logga_in(client, "ADMIN")
     soup = BeautifulSoup(sida(client, "/"), "html.parser")
-    rader_ = soup.select("#att-gora li")
+    rader_ = soup.select("#att-gora ul.att-gora li")
     beg = [li for li in rader_ if li.a["href"].startswith("/begaran/")]
     assert len(beg) >= 3
     for li in rader_:

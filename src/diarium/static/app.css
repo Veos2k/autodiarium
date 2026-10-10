@@ -1341,3 +1341,95 @@ details.maska-mer > summary { cursor: pointer; font-weight: 600; color: var(--pr
 }
 details.senaste > summary { cursor: pointer; }
 details.senaste > summary h2 { display: inline; margin: 0; }
+
+/* ===== Fasfärger överallt (2026-10-11) =====
+   Fyra steg, fyra färger: Ta emot (blå), Samla (lila), Pröva och besluta (bärnsten), Skicka (grön).
+   Samma färg på Idag, i stegraden på Begäran och på Beslut. Beslutets tre steg är nyanser av Pröva-färgen:
+   ljus (vad begärs), mellan (pröva), full (fatta beslut). Färgen bär aldrig ensam: namn och nummer står alltid bredvid.
+   Knappar behåller primärfärgen: färgen visar var du är, inte vad du ska klicka på. */
+:root {
+  --fas-prova-1: color-mix(in srgb, var(--fas-prova) 45%, var(--surface));
+  --fas-prova-2: color-mix(in srgb, var(--fas-prova) 72%, var(--surface));
+  --fas-prova-3: var(--fas-prova);
+  --fas-prova-mork: color-mix(in srgb, var(--fas-prova) 75%, #000);
+}
+.fas-yta, .kort.fas-yta, .container > section.fas-yta { background: color-mix(in srgb, var(--fas-farg) 5%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--fas-farg) 22%, var(--border)); border-left: 6px solid var(--fas-farg); }
+.kort.fas-yta > .fas:first-child { margin-bottom: 0; }
+.kort.fas-yta > .fas:first-child + h2 { margin-top: .1rem; }
+
+/* Idag: flödet med antal */
+ol.fasflode { list-style: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: .5rem; padding: 0; margin: 0 0 1rem; }
+ol.fasflode li { position: relative; }
+ol.fasflode li > a, ol.fasflode li > span { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .5rem;
+  height: 100%; box-sizing: border-box; padding: .65rem .8rem; border-radius: var(--radie); text-decoration: none; color: var(--muted);
+  background: var(--surface-2); border: 1px solid var(--border); }
+ol.fasflode li + li::before { content: ""; position: absolute; left: -.42rem; top: 50%; width: .35rem; height: .35rem;
+  border-top: 2px solid var(--border-strong); border-right: 2px solid var(--border-strong); transform: translate(-50%, -50%) rotate(45deg); }
+ol.fasflode .fas-nr { background: var(--surface); }
+ol.fasflode .fasflode-namn { font-weight: 600; font-size: .92rem; line-height: 1.2; }
+ol.fasflode .fasflode-antal { font-size: 1.35rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+ol.fasflode li.har > a { color: var(--text); background: color-mix(in srgb, var(--fas-farg) 9%, var(--surface));
+  border-color: color-mix(in srgb, var(--fas-farg) 40%, var(--border)); border-bottom: 4px solid var(--fas-farg);
+  transition: transform .12s ease, box-shadow .12s ease; }
+ol.fasflode li.har > a:hover { transform: translateY(-2px); box-shadow: 0 6px 16px color-mix(in srgb, var(--fas-farg) 22%, transparent); }
+ol.fasflode li.har .fas-nr { background: var(--fas-farg); color: #fff; }
+ol.fasflode li.har .fasflode-antal { color: var(--fas-farg); }
+.att-gora-fas.fas-yta { padding: .7rem 1rem; margin: 0 0 .6rem; border-radius: var(--radie); scroll-margin-top: 5rem; }
+.att-gora-fas.fas-yta .fas-nr { background: var(--fas-farg); color: #fff; }
+.att-gora-fas:target { box-shadow: 0 0 0 3px color-mix(in srgb, var(--fas-farg) 35%, transparent); }
+#att-gora > .tom-text { color: var(--muted); }
+@media (max-width: 640px) {
+  ol.fasflode { grid-template-columns: repeat(2, 1fr); }
+  ol.fasflode li:nth-child(3)::before { display: none; }
+}
+/* Pågående: hopfälld överblick, fasfärgen som en prick */
+details.fallbar > summary { cursor: pointer; list-style: none; }
+details.fallbar > summary::-webkit-details-marker { display: none; }
+details.fallbar > summary h2 { display: inline; margin: 0; }
+details.fallbar > summary::before { content: "›"; display: inline-block; width: 1rem; font-weight: 700; color: var(--muted); transition: transform .15s; }
+details.fallbar[open] > summary::before { transform: rotate(90deg); }
+details.fallbar[open] > summary { margin-bottom: .75rem; }
+ul.pagaende-lista li[class*="fas-"] { border-left: 4px solid var(--fas-farg); padding-left: .6rem; }
+
+/* Stegraden på Begäran, Ärende och Handling: steget som pågår har sin fasfärg */
+ol.steg li.aktiv[class*="fas-"] { background: var(--fas-farg); border-color: var(--fas-farg); color: #fff; }
+ol.steg li.klar[class*="fas-"] { border-color: color-mix(in srgb, var(--fas-farg) 45%, var(--border)); }
+
+/* Beslut: de tre stegen i nyanser av Pröva-färgen */
+.beslut-nasta.fas-prova { background: color-mix(in srgb, var(--fas-prova) 6%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--fas-prova) 25%, var(--border)); border-left: 6px solid var(--fas-prova); }
+.beslut-nasta .fas { margin-bottom: .35rem; }
+.beslut-nasta .stegrad li:nth-child(1) a::before { background: color-mix(in srgb, var(--fas-prova) 14%, var(--surface)); color: var(--fas-prova-mork);
+  box-shadow: inset 0 0 0 2px var(--fas-prova-1); }
+.beslut-nasta .stegrad li:nth-child(2) a::before { background: color-mix(in srgb, var(--fas-prova) 32%, var(--surface)); color: var(--fas-prova-mork);
+  box-shadow: inset 0 0 0 2px var(--fas-prova-2); }
+.beslut-nasta .stegrad li:nth-child(3) a::before { background: var(--fas-prova); color: #fff; }
+.beslut-nasta .stegrad a:hover { color: var(--fas-prova-mork); }
+details.begaran[open] > summary { border-bottom-color: var(--fas-prova); }
+.steg-yta { --steg: var(--fas-prova); --steg-ton: 5%; border-radius: var(--radie); padding: 1rem 1.25rem; margin: 0 0 1rem;
+  background: color-mix(in srgb, var(--fas-prova) var(--steg-ton), var(--surface));
+  border: 1px solid color-mix(in srgb, var(--steg) 35%, var(--border)); border-left: 6px solid var(--steg); scroll-margin-top: 5rem; }
+details.begaran-hel.steg-yta, form.beslut.kort.steg-yta, .behover-ratt.steg-yta {
+  background: color-mix(in srgb, var(--fas-prova) var(--steg-ton), var(--surface));
+  border: 1px solid color-mix(in srgb, var(--steg) 35%, var(--border)); border-left: 6px solid var(--steg); }
+.steg-1 { --steg: var(--fas-prova-1); --steg-ton: 3%; }
+.steg-2 { --steg: var(--fas-prova-2); --steg-ton: 4%; }
+.steg-3 { --steg: var(--fas-prova-3); --steg-ton: 7%; }
+.steg-yta > .rubrik-hjalp > h3, details.begaran-hel.steg-yta > summary h3, form.beslut.steg-yta > h3 { color: var(--fas-prova-mork) !important; display: flex !important; align-items: center; gap: .55rem; }
+details.begaran-hel.steg-yta > summary h3 { display: inline-flex !important; }
+.steg-nr { display: inline-grid; place-items: center; flex: none; width: 1.75rem; height: 1.75rem; border-radius: 50%;
+  font-size: .95rem; font-weight: 700; }
+.steg-1 .steg-nr { background: color-mix(in srgb, var(--fas-prova) 14%, var(--surface)); color: var(--fas-prova-mork); box-shadow: inset 0 0 0 2px var(--fas-prova-1); }
+.steg-2 .steg-nr { background: color-mix(in srgb, var(--fas-prova) 32%, var(--surface)); color: var(--fas-prova-mork); box-shadow: inset 0 0 0 2px var(--fas-prova-2); }
+.steg-3 .steg-nr { background: var(--fas-prova); color: #fff; }
+section.steg-2 details.handling { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radie); padding: .6rem .9rem; margin: .6rem 0; }
+section.steg-2 > .rubrik-hjalp { margin-bottom: .25rem; }
+ul.pagaende-lista li[class*="fas-"] { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .6rem; }
+ul.pagaende-lista a.pagaende-titel { flex: 1 1 18rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+ul.pagaende-lista li[class*="fas-"] .fas { margin: 0; }
+@media (max-width: 640px) {
+  .steg-yta, details.begaran-hel.steg-yta, form.beslut.kort.steg-yta { padding: .75rem .7rem; border-left-width: 4px; }
+  section.steg-2 details.handling { padding: .5rem .55rem; }
+  .att-gora-fas.fas-yta { padding: .6rem .7rem; }
+}

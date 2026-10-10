@@ -1,8 +1,11 @@
 {# Stegraden överst på sidan: var i processen det här är. nu = numret på steget som pågår (len+1 = allt klart). #}
 {% macro stegrad(namn_lista, nu, etikett="Var det här är i processen", fas="") -%}
+{# Varje steg har sin fasfärg, samma som på Idag (2026-10-11). #}
+{% set FASFARG = {"Ta emot": "in", "Kommer in": "in", "Lägg till": "in", "Granska": "in", "Samla handlingar": "samla",
+                  "Samla och besluta": "samla", "Pröva och besluta": "prova", "Skicka": "skicka", "Avsluta ärendet": "klar"} %}
 <ol class="steg{{ ' fas-' ~ fas if fas }}" aria-label="{{ etikett }}">
 {% for namn in namn_lista %}{% set nr = loop.index %}
-    <li class="{% if nr < nu %}klar{% elif nr == nu %}aktiv{% endif %}"{% if nr == nu %} aria-current="step"{% endif %}>{{ namn }}{% if nr < nu %}<span class="visually-hidden"> (klart)</span>{% endif %}</li>
+    <li class="fas-{{ FASFARG.get(namn, 'klar') }}{% if nr < nu %} klar{% elif nr == nu %} aktiv{% endif %}"{% if nr == nu %} aria-current="step"{% endif %}>{{ namn }}{% if nr < nu %}<span class="visually-hidden"> (klart)</span>{% endif %}</li>
 {% endfor %}
 </ol>
 {%- endmacro %}

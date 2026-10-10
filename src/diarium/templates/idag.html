@@ -4,29 +4,42 @@
 {% block content %}
 <section class="kort" id="att-gora" aria-labelledby="att-gora-rubrik">
 <h2 id="att-gora-rubrik">Att göra nu</h2>
+{% set FASLISTA = [("in", "Ta emot"), ("samla", "Samla handlingar"), ("prova", "Pröva och besluta"), ("skicka", "Skicka")] %}
+{# Överblick först (2026-10-11): arbetets fyra steg med antal, i samma färger som på Begäran och Beslut.
+   Under: bara de steg där något väntar. Ett klick på ett steg leder till dess lista. #}
+<ol class="fasflode" aria-label="Arbetets steg och hur mycket som väntar">
+{% for k, namn in FASLISTA %}{% set n = att_gora | selectattr("fas", "equalto", k) | list | length %}
+    <li class="fas-{{ k }}{% if n %} har{% endif %}">{% if n %}<a href="#fas-{{ k }}">{% else %}<span>{% endif %}
+        <span class="fas-nr" aria-hidden="true">{{ loop.index }}</span>
+        <span class="fasflode-namn">{{ namn }}</span>
+        <span class="fasflode-antal">{% if n %}{{ n }} <span class="visually-hidden">att göra</span>{% else %}<span class="visually-hidden">inget att göra</span>–{% endif %}</span>
+    {% if n %}</a>{% else %}</span>{% endif %}</li>
+{% endfor %}
+</ol>
 {% if att_gora %}
-{# I arbetets ordning, samma nummer som stegen på Begäran och i Skapa. #}
-{% for k, namn in [("in", "Ta emot"), ("samla", "Samla handlingar"), ("prova", "Pröva och besluta"), ("skicka", "Skicka")] %}
+{% for k, namn in FASLISTA %}
 {% set punkter = att_gora | selectattr("fas", "equalto", k) | list %}
-<div class="att-gora-fas fas-ram fas-{{ k }}{% if not punkter %} tom{% endif %}">
+{% if punkter %}
+<div class="att-gora-fas fas-yta fas-{{ k }}" id="fas-{{ k }}">
     <h3><span class="fas-nr" aria-hidden="true">{{ loop.index }}</span> <span class="fas fas-{{ k }}">{{ namn }}</span></h3>
-    {% if punkter %}
     <ul class="att-gora">
     {% for p in punkter %}
         <li><a href="{{ p.url }}">{{ p.text }}</a>{% if p.tid %} <span class="bricka {{ 'fel' if p.tid.startswith('Försenad') else ('varning' if p.tid == 'Senast i dag' else 'ok') }}">{{ p.tid }}</span>{% endif %}</li>
     {% endfor %}
     </ul>
-    {% else %}<p class="tom-text">Inget just nu.</p>{% endif %}
 </div>
+{% endif %}
 {% endfor %}
 {% else %}
-<p>Inget väntar på dig just nu.</p>
+<p class="tom-text">Inget väntar på dig just nu.</p>
 {% endif %}
-<p class="knapprad"><small>Färgerna visar hur långt arbetet har kommit. Läs mer i <a href="/sa-arbetar-vi">Så arbetar vi</a>.</small></p>
+<p class="knapprad"><small>Varje steg har sin färg, på alla sidor. Läs mer i <a href="/sa-arbetar-vi">Så arbetar vi</a>.</small></p>
 </section>
 {% include "_idag_pagaende.html" %}
 {% include "_idag_sedan_sist.html" %}
 {% if user.roll == "ADMIN" %}
+<section class="kort fas-yta fas-in" id="granska-kort" aria-labelledby="att-granska-rubrik">
+<p class="fas fas-in">Ta emot</p>
 <h2 id="att-granska-rubrik">Att granska</h2>
 {% if ogranskade %}
 <p>AI-stödet har föreslagit uppgifter för de här handlingarna. Färgen visar hur noga du behöver granska: <span class="sakerhet sakerhet-GRON">Grön</span> AI-stödet var säkert, <span class="sakerhet sakerhet-GUL">Gul</span> kontrollera det som står på handlingen, <span class="sakerhet sakerhet-ROD">Röd</span> granska noga. De gröna är redan markerade. Titta igenom dem och klicka <strong>Godkänn markerade</strong>. Gula och röda öppnar du och kontrollerar en och en.</p>
@@ -61,9 +74,12 @@
 {% else %}
 <p>Inga handlingar att granska.</p>
 {% endif %}
+</section>
 {% endif %}
 
 {% if rattelser %}
+<section class="kort fas-yta fas-in" aria-labelledby="rattelser">
+<p class="fas fas-in">Ta emot</p>
 <h2 id="rattelser">Rättelser att godkänna</h2>
 <ul class="lista">
 {% for r in rattelser %}
@@ -71,9 +87,12 @@
         {{ falt_namn.get(r.falt, r.falt) }} → <strong>{{ r.nytt_varde }}</strong></li>
 {% endfor %}
 </ul>
+</section>
 {% endif %}
 
 {% if taggforslag and user.roll == "ADMIN" %}
+<section class="kort fas-yta fas-in" aria-labelledby="taggar">
+<p class="fas fas-in">Ta emot</p>
 <h2 id="taggar">Nya taggar att godkänna</h2>
 <p>Godkänn bara allmänna ord som inte pekar ut en person. Liknar förslaget en tagg som redan finns: avslå det.</p>
 <table id="taggforslag">
@@ -92,6 +111,7 @@
     {% endfor %}
     </tbody>
 </table>
+</section>
 {% endif %}
 
 {% endblock %}

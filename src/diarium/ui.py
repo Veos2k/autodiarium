@@ -812,7 +812,7 @@ def register_ui_routes(app):
             html = render_template("idag.html", {
                 "active": "idag",
                 "user": user,
-                "pagaende": pagaende_processer(conn),
+                "pagaende": pagaende_processer(conn, user=user),
                 "ogranskade": [dict(r) for r in ogranskade],
                 "rattelser": [dict(r) for r in rattelser],
                 "taggforslag": [dict(r) for r in taggforslag],

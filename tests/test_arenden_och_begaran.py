@@ -35,7 +35,7 @@ def test_idag_pagaende_processer_listar_oppna_begaranden_och_arenden(env):
     assert all(li.select_one("a[href^='/arenden/']") for li in listor[1].select("li"))
     assert "Varje begäran är också ett ärende" in sek.select_one("p.ledtext").get_text()
     # Ordningen: Att göra nu, Pågående processer, sedan Sedan sist.
-    ids = [x["id"] for x in s.select("section.kort[id]")]
+    ids = [x["id"] for x in s.select("section.kort[id], details.kort[id]")]
     assert ids.index("att-gora") < ids.index("pagaende")
     for lank in ("/sok?visa=arenden&status=OPPEN&typ=arende", "/sok?visa=arenden&status=OPPEN&typ=begaran"):
         assert client.get(lank, headers={"Accept": "text/html"}).status_code == 200

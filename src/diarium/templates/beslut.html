@@ -22,7 +22,8 @@
         · Ansvarig: {% if b.tilldelad_id == user.id %}<strong>du</strong>{% else %}{{ b.tilldelad_namn or "ingen än" }}{% endif %}</span>
     </summary>
     {# Vad ska jag göra? En rad med stegen och AI-förslaget, och en genväg till beslutet (2026-10-10). #}
-    <div class="beslut-nasta" role="note">
+    <div class="beslut-nasta fas-prova" role="note">
+        <p class="fas fas-prova">Pröva och besluta</p>
         <ol class="stegrad" aria-label="Steg">
             <li><a href="#steg1-{{ b.id }}">Vad begärs</a></li>
             <li><a href="#steg2-{{ b.id }}">Pröva {{ b.handlingar | length }} {{ "handling" if b.handlingar | length == 1 else "handlingar" }}</a></li>
@@ -31,8 +32,8 @@
         <p>{% if b.forslag %}AI-stödet föreslår <strong>{{ dict(TYPER)[b.forslag] | lower }}</strong>{% if b.rutor %} med {{ b.rutor | length }} {{ "maskning" if b.rutor | length == 1 else "maskningar" }}{% endif %}. {% endif %}Kontrollera förslaget vid varje handling och fatta sedan beslutet.</p>
     </div>
     {# Tre steg, tydligt markerade: vad som begärs, handlingarna, beslutet (användaren 2026-10-09). #}
-    <details class="kort begaran-hel" id="steg1-{{ b.id }}" open>
-        <summary><h3>1. Vad personen begär</h3></summary>
+    <details class="kort begaran-hel steg-yta steg-1" id="steg1-{{ b.id }}" open>
+        <summary><h3><span class="steg-nr" aria-hidden="true">1</span> Vad personen begär</h3></summary>
         {% set k = b.kalla %}
         {% if k and k.epost %}
         <p><small>Från {{ k.epost.fran or "–" }}, {{ k.epost.datum }}. Ämne: {{ k.epost.amne or "–" }}</small></p>
@@ -86,7 +87,8 @@
     </div>
     {% endif %}
 
-    <div class="rubrik-hjalp" id="steg2-{{ b.id }}"><h3 class="beslut-steg">2. Pröva handlingarna</h3>{% if b.status == "NY" %}{% call hjalp("andra-info-" ~ b.id, "Stämmer något inte i förslaget?") %}Stämmer något inte i förslaget? Vid varje handling kan du ändra maskningen eller ta bort handlingen från begäran. Du kan också lägga till fler handlingar, eller skicka tillbaka begäran till Samla handlingar (längst ned).{% endcall %}{% endif %}</div>
+    <section class="steg-yta steg-2" id="steg2-{{ b.id }}" aria-label="Steg 2: pröva handlingarna">
+    <div class="rubrik-hjalp"><h3 class="beslut-steg"><span class="steg-nr" aria-hidden="true">2</span> Pröva handlingarna</h3>{% if b.status == "NY" %}{% call hjalp("andra-info-" ~ b.id, "Stämmer något inte i förslaget?") %}Stämmer något inte i förslaget? Vid varje handling kan du ändra maskningen eller ta bort handlingen från begäran. Du kan också lägga till fler handlingar, eller skicka tillbaka begäran till Samla handlingar (längst ned).{% endcall %}{% endif %}</div>
     {% for h in b.handlingar %}
     <details class="handling" id="h{{ b.id }}-{{ h.id }}"{% if loop.first and loop.last %} open{% endif %}>
         <summary>
@@ -197,12 +199,13 @@
     {% else %}
     <p><a href="/begaran/{{ b.id }}?fran_sida=beslut#sok">Lägg till fler handlingar</a></p>
     {% endif %}
+    </section>
     {% set bara_utlamnande = not user.kan_besluta %}
     {% if not b.handlingar %}
     {% elif b.ombud and not b.ombud.kontrollerad %}
     {{ fullmakt_varning(b, b.ombud, "b" ~ b.id) }}
     {% elif bara_utlamnande and (b.forslag != "UTLAMNANDE" or b.rutor) %}
-    <div class="kort behover-ratt" role="status">
+    <div class="kort behover-ratt steg-yta steg-3" role="status">
         <p><strong>Du får inte besluta om maskning och avslag.</strong>
         {% if med_ratt %}Det får {{ med_ratt | map(attribute="namn") | join(" och ") }}, enligt styrelsens delegationsbeslut.
         {% else %}Ingen får det just nu. Styrelsen behöver ett nytt delegationsbeslut (Inställningar, Vem får besluta).{% endif %}
@@ -220,9 +223,9 @@
     {% else %}
     {% set ai_kontroll %}{% if b.invandningar %}AI-stödet tror inte att {{ b.invandningar | map(attribute="beskrivning") | join(", ") }} hör till begäran. {% endif %}{% if b.ogranskade %}AI-stödet har inte granskat {{ b.ogranskade | map(attribute="beskrivning") | join(", ") }}.{% endif %}{% endset %}
     {% set ai_fraga = (ai_kontroll | trim ~ " Besluta ändå?") if (b.invandningar or b.ogranskade) else "" %}
-    <form class="beslut kort" id="beslut-form-{{ b.id }}" hx-post="/api/begaran/{{ b.id }}/beslut" hx-disabled-elt="button"{% if ai_fraga %} hx-confirm="{{ ai_fraga }}"{% endif %}>
+    <form class="beslut kort steg-yta steg-3" id="beslut-form-{{ b.id }}" hx-post="/api/begaran/{{ b.id }}/beslut" hx-disabled-elt="button"{% if ai_fraga %} hx-confirm="{{ ai_fraga }}"{% endif %}>
+        <h3><span class="steg-nr" aria-hidden="true">3</span> Fatta beslut</h3>
         {% if b.invandningar or b.ogranskade %}<p class="ai-invandning" role="note"><strong>Kontrollera först:</strong> {{ ai_kontroll | trim }} Läs AI-stödets kommentar vid handlingen ovan.</p>{% endif %}
-        <h3>3. Fatta beslut</h3>
         <p>Beslutet gäller: {% for h in b.handlingar %}{{ h.beskrivning }}{% if not loop.last %}, {% endif %}{% endfor %}.</p>
         <fieldset>
             <legend>Beslut</legend>
