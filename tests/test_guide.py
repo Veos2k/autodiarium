@@ -86,9 +86,11 @@ def test_att_gora_per_roll_och_i_arbetets_ordning(env):
     # Överblicken visar alla fyra stegen med antal; listorna under visar bara steg där något väntar (2026-10-11).
     steg = [li.select_one(".fasflode-namn").get_text(strip=True) for li in soup.select("#att-gora ol.fasflode li")]
     assert steg == ["Ta emot", "Samla handlingar", "Pröva och besluta", "Skicka"]
-    rubriker = [h.get_text(" ", strip=True) for h in soup.select("#att-gora .att-gora-fas h3")]
-    alla = ["1 Ta emot", "2 Samla handlingar", "3 Pröva och besluta", "4 Skicka"]
-    assert rubriker and rubriker == [r for r in alla if r in rubriker]
+    # Alla fyra listorna finns; de tomma är tonade (klassen tom) så att de inte tar fokus.
+    rubriker = [h.select_one(".fas").get_text(strip=True) for h in soup.select("#att-gora .att-gora-fas h3")]
+    assert rubriker == ["Ta emot", "Samla handlingar", "Pröva och besluta", "Skicka"]
+    for d in soup.select("#att-gora .att-gora-fas"):
+        assert ("tom" in d["class"]) == (d.select_one("ul.att-gora") is None)
     for li in soup.select("#att-gora ol.fasflode li.har"):
         assert soup.select_one(li.a["href"]) is not None, "steget leder till sin lista"
 

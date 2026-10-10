@@ -1433,3 +1433,19 @@ ul.pagaende-lista li[class*="fas-"] .fas { margin: 0; }
   section.steg-2 details.handling { padding: .5rem .55rem; }
   .att-gora-fas.fas-yta { padding: .6rem .7rem; }
 }
+
+/* Tomma delar syns men tar inte fokus (2026-10-11): ingen färgyta, ingen skugga, en rad, grå text.
+   Ingen opacity: texten ska ändå gå att läsa (WCAG 1.4.3). */
+.att-gora-fas.tom, .kort.tom, .container > section.kort.tom { background: transparent; box-shadow: none;
+  border: 1px dashed var(--border); border-left: 4px solid color-mix(in srgb, var(--fas-farg, var(--border)) 25%, var(--border)); }
+.att-gora-fas.tom { padding: .3rem .9rem; margin-bottom: .4rem; }
+.att-gora-fas.tom h3 { margin: 0; font-size: .9rem; font-weight: 500; }
+.att-gora-fas.tom .fas-nr { background: transparent; color: var(--muted); box-shadow: inset 0 0 0 1px var(--border); width: 1.4rem; height: 1.4rem; font-size: .8rem; }
+.att-gora-fas.tom .fas { color: var(--muted); }
+.att-gora-fas.tom .fas::before { background: color-mix(in srgb, var(--fas-farg) 40%, var(--surface)); }
+.kort.tom, .container > section.kort.tom { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .75rem; padding: .6rem 1.5rem; margin-bottom: .75rem; }
+.kort.tom h2 { margin: 0; font-size: 1rem; font-weight: 600; color: var(--muted); }
+.kort.tom > .fas { margin: 0; color: var(--muted); }
+.kort.tom > .fas::before { background: color-mix(in srgb, var(--fas-farg) 40%, var(--surface)); }
+.tom-text { color: var(--muted); font-size: .9rem; font-weight: 400; margin: 0; text-transform: none; letter-spacing: 0; }
+.att-gora-fas.tom h3 .tom-text { margin-left: auto; }

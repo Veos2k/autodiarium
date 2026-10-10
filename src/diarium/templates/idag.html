@@ -16,29 +16,26 @@
     {% if n %}</a>{% else %}</span>{% endif %}</li>
 {% endfor %}
 </ol>
-{% if att_gora %}
+{# Alla fyra stegen syns. Steg utan något att göra är tonade och hopkrympta, så de inte tar fokus (användaren 2026-10-11). #}
 {% for k, namn in FASLISTA %}
 {% set punkter = att_gora | selectattr("fas", "equalto", k) | list %}
-{% if punkter %}
-<div class="att-gora-fas fas-yta fas-{{ k }}" id="fas-{{ k }}">
-    <h3><span class="fas-nr" aria-hidden="true">{{ loop.index }}</span> <span class="fas fas-{{ k }}">{{ namn }}</span></h3>
+<div class="att-gora-fas fas-yta fas-{{ k }}{% if not punkter %} tom{% endif %}" id="fas-{{ k }}">
+    <h3><span class="fas-nr" aria-hidden="true">{{ loop.index }}</span> <span class="fas fas-{{ k }}">{{ namn }}</span>{% if not punkter %} <span class="tom-text">Inget just nu</span>{% endif %}</h3>
+    {% if punkter %}
     <ul class="att-gora">
     {% for p in punkter %}
         <li><a href="{{ p.url }}">{{ p.text }}</a>{% if p.tid %} <span class="bricka {{ 'fel' if p.tid.startswith('Försenad') else ('varning' if p.tid == 'Senast i dag' else 'ok') }}">{{ p.tid }}</span>{% endif %}</li>
     {% endfor %}
     </ul>
+    {% endif %}
 </div>
-{% endif %}
 {% endfor %}
-{% else %}
-<p class="tom-text">Inget väntar på dig just nu.</p>
-{% endif %}
 <p class="knapprad"><small>Varje steg har sin färg, på alla sidor. Läs mer i <a href="/sa-arbetar-vi">Så arbetar vi</a>.</small></p>
 </section>
 {% include "_idag_pagaende.html" %}
 {% include "_idag_sedan_sist.html" %}
 {% if user.roll == "ADMIN" %}
-<section class="kort fas-yta fas-in" id="granska-kort" aria-labelledby="att-granska-rubrik">
+<section class="kort fas-yta fas-in{% if not ogranskade %} tom{% endif %}" id="granska-kort" aria-labelledby="att-granska-rubrik">
 <p class="fas fas-in">Ta emot</p>
 <h2 id="att-granska-rubrik">Att granska</h2>
 {% if ogranskade %}
@@ -72,7 +69,7 @@
     <button type="submit">Godkänn markerade</button>
 </form>
 {% else %}
-<p>Inga handlingar att granska.</p>
+<p class="tom-text">Inget att granska just nu.</p>
 {% endif %}
 </section>
 {% endif %}
