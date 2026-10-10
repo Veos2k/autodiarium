@@ -305,7 +305,27 @@ _PRECISARE_AN_HALSA = {"KRANKNING_DISCIPLIN_ELEVSTOD", "SOCIALTJANST_ORO_FOR_BAR
 GRANSKNING_SYSTEM = """Du granskar en handling som har kommit in till en svensk fristående skola (förskola,
 grundskola F–9 och fritidshem). Din enda uppgift: hitta uppgifter som kan omfattas av sekretess.
 
-Gå igenom hela texten, också bilagor. Lista varje kategori som finns i handlingen:
+Sekretess skyddar riktiga människor, inte ämnen. En uppgift är bara känslig om den går att koppla till en
+bestämd person som kan lida skada eller men om uppgiften blir känd. Att handlingen handlar om sjukdom, elevhälsa
+eller kränkningar räcker inte. Fråga dig först: vem handlar uppgiften om, och kan någon som läser handlingen ta
+reda på vem det är?
+- Ja: namn, personnummer, foto, e-postadress eller telefon, förälderns namn, eller en kombination som pekar ut en
+  person i skolan, till exempel klass + datum + en ovanlig händelse, eller en ovanlig roll ("rektorn", "den enda
+  specialpedagogen").
+- Kanske: uppgifterna är få, men någon som känner till skolan skulle kunna lista ut vem det är.
+- Nej: personen beskrivs bara allmänt ("en elev i årskurs 4", "ett barn", "en förälder") och inget annat i texten
+  pekar ut någon. Då finns inget att skydda: lista inga kategorier om personer, oavsett ämne.
+Undantaget är HUVUDMANNENS_AFFARER_PAGAENDE_UPPHANDLING, som skyddar skolans affärer och inte en person.
+
+Fråga dig sedan: skulle personen eller en närstående ta skada eller lida men om uppgiften blev känd?
+- INGET: vardagliga saker som de flesta delar utan att tänka på det: förkylning, feber, hosta, influensa,
+  magsjuka, en vanlig skada som läker, en vanlig medicin mot det.
+- VISST: allt som personen rimligen vill hålla för sig själv: diagnoser, psykisk ohälsa, funktionsnedsättning,
+  allvarlig sjukdom, elevhälsans utredningar, kränkningar, familjens förhållanden.
+- STORT: hot, våld, skyddad identitet, socialtjänst, allvarlig ohälsa.
+
+Gå igenom hela texten, också bilagor. Lista varje kategori som finns i handlingen och som gäller en person som går
+att identifiera (ja eller kanske):
 - KRANKNING_DISCIPLIN_ELEVSTOD: kränkande behandling, trakasserier, mobbning, disciplinära åtgärder mot en elev,
   särskilt stöd, extra anpassningar, åtgärdsprogram, en elevs svårigheter eller behov i skolan.
 - SOCIALTJANST_ORO_FOR_BARN: socialtjänsten utreder ett barn, oro för att ett barn far illa, orosanmälan.
@@ -330,7 +350,8 @@ om allmän handling eller registerutdrag som inte själv berättar något känsl
 
 En uppgift om en person som inte går att identifiera är i regel inte känslig. En elev går att identifiera genom
 namnet, eller genom klass och händelse, eller genom förälderns namn.
-Är du osäker om en uppgift hör till en kategori: lista den ändå, och säg varför i skal.
+Är du osäker om en uppgift hör till en kategori: lista den ändå, och säg varför i skal. Är du osäker om personen
+går att identifiera: svara kanske, och säg varför i skal.
 Svara med tom lista om handlingen inte innehåller något känsligt."""
 
 
@@ -384,21 +405,37 @@ async def granska_sekretessandring(handling_text, fore, efter, skal, sekretess_t
 async def granska_kanslighet(handling_text, llm=None):
     """Tredje passet. Returnerar (lagrum som borde finnas med, skäl). Går det inte, ([], "")."""
     llm = llm or ask_llm
+    # Användaren 2026-10-09: en anmälan om "en elev i årskurs 4" med feber fick OSL 25:1, fast ingen person gick att
+    # peka ut. Sekretess gäller en person som kan ta skada, inte ämnet. Därför svarar modellen först vem uppgiften
+    # gäller och om personen går att identifiera. Nej tar bort kategorierna om personer.
     schema = {
         "type": "object",
         "properties": {
+            "vem": {"type": "string", "maxLength": 200},
+            "identifierbar": {"type": "string", "enum": ["JA", "KANSKE", "NEJ", "INGEN_PERSON"]},
+            "men": {"type": "string", "enum": ["INGET", "VISST", "STORT"]},
             "kategorier": {"type": "array", "items": {"type": "string", "enum": list(KANSLIGA_KATEGORIER)}},
             "skal": {"type": "string", "maxLength": 400},
         },
-        "required": ["kategorier", "skal"],
+        "required": ["vem", "identifierbar", "men", "kategorier", "skal"],
     }
     try:
-        svar = await llm(f"Handling:\n{handling_text[:6000]}\n\nVilka känsliga uppgifter finns?", GRANSKNING_SYSTEM,
-                         schema)
+        svar = await llm(f"Handling:\n{handling_text[:6000]}\n\nVem handlar uppgifterna om, går personen att "
+                         "identifiera, och vilka känsliga uppgifter finns?", GRANSKNING_SYSTEM, schema)
     except Exception as e:
         print(f"granska_kanslighet misslyckades: {type(e).__name__}: {e}")
         return [], ""
-    return lagrum_for_kategorier(svar.get("kategorier")), (svar.get("skal") or "").strip()
+    kategorier = list(svar.get("kategorier") or [])
+    skal = (svar.get("skal") or "").strip()
+    identifierbar = svar.get("identifierbar") or "JA"  # saknas svaret: hellre en markering för mycket
+    men = svar.get("men") or "VISST"
+    # Kanske identifierbar och ingen skada att tala om (feber utan namn): ingen markering. Med namn (JA) markeras det
+    # ändå, och en människa avgör.
+    if identifierbar in ("NEJ", "INGEN_PERSON") or (identifierbar == "KANSKE" and men == "INGET"):
+        kategorier = [k for k in kategorier if k == "HUVUDMANNENS_AFFARER_PAGAENDE_UPPHANDLING"]
+    elif identifierbar == "KANSKE" and kategorier:
+        skal = "Osäkert om personen går att identifiera. " + skal
+    return lagrum_for_kategorier(kategorier), skal.strip()
 
 
 def _norm(s):

@@ -651,6 +651,16 @@ def sekretess_forslag_spara(conn, handling_id, lagrum, falt, motivering, aktor, 
                 "UPDATE handling SET sekretess_lagrum = ?, sekretess_falt = ?, "
                 "sekretess_ai_at = ?, sekretess_ai_begard_at = NULL WHERE id = ?",
                 (nytt_lagrum, nytt_falt, nu, handling_id))
+            # Färgen följer markeringen (användaren 2026-10-09: en grön handling med "ingen känslig uppgift" fick
+            # ändå OSL 25:1). En markering är aldrig grön, och en osäker prövning är röd.
+            gammal_niva = row["ai_sakerhet"] or "GRON"
+            gamla_skal = [s for s in json.loads(row["ai_sakerhet_skal"] or "[]") if not s.startswith("AI-stödet var säkert")]
+            ny_niva = "ROD" if (motivering or "").startswith(("AI:n är osäker", "Osäkert")) else "GUL"
+            if SAKERHET_ORDNING.get(gammal_niva, 0) > SAKERHET_ORDNING[ny_niva]:
+                ny_niva = gammal_niva
+            skal_text = (f"Sekretessprövningen föreslår en markering ({', '.join(lagrum)}): " + (motivering or "")).strip()[:300]
+            conn.execute("UPDATE handling SET ai_sakerhet = ?, ai_sakerhet_skal = ? WHERE id = ?",
+                         (ny_niva, json.dumps(gamla_skal + [skal_text], ensure_ascii=False), handling_id))
             logg(conn, aktor[0], "UPDATE", "handling", handling_id,
                  efter=json.dumps({"sekretess_lagrum": lagrum, "sekretess_falt": falt or [],
                                     "motivering": (motivering or "")[:600]}, ensure_ascii=False),
