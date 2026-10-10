@@ -160,7 +160,7 @@ def test_kallor_visas_som_kommer_senare(env):
     client, _ = env
     logga_in(client, "ADMIN")
     t = BeautifulSoup(client.get("/skapa", follow_redirects=False).text, "html.parser").select_one("#kallor").get_text()
-    for namn in ("Google Drive", "Google Chat", "InfoMentor", "Nextcloud", "E-post", "Skanner"):
+    for namn in ("Google Drive", "Google Chat", "InfoMentor", "Nextcloud", "E-post", "Inlämningsmappar"):  # skannermappen heter Inlämningsmappar sedan 2026-10-10
         assert namn in t, namn
     assert "Kommer senare" in t and "Aktiv" in t
 

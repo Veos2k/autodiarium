@@ -53,7 +53,8 @@ pyproject.toml, uv.lock the package, its commands and the exact library versions
 | `service.py` | The business rules: classify and review documents, cases, requests, target times, decisions, masking, disposal and voiding, corrections, tags, the gallring journal, the rules that apply now (`effektivt_lage`) |
 | `intake.py` | Receiving bytes: e-mail parsing with attachments, text extraction from PDF and office formats, the unclassified document |
 | `skapa.py` | The **Skapa** page's actions: registering files and file notes, filing new documents in cases |
-| `kallor.py` | The list of intake sources and their state |
+| `kallor.py` | The list of intake sources and their state, and the drop-off folders set in Inställningar |
+| `bladdra.py` | Browsing the diarium as a tree (process, year, case), and the rules for the open diarium: what is safe to show without login |
 | `watch.py` | The scanner folder and IMAP polling |
 | `ocr.py` | Page images for text recognition, and saving the recognised text as a derived file |
 | `pdfkopia.py` | PDF copies of documents that are not PDF, for masking and release; the original is never changed |

@@ -39,12 +39,16 @@ class Epost(Kalla):
 
 
 class Skanner(Kalla):
-    id, namn, kanal = "SKANNER", "Skannermapp", "SKANNER"
-    beskrivning = "Det som skannas till en viss mapp hämtas automatiskt."
+    id, namn, kanal = "SKANNER", "Inlämningsmappar", "SKANNER"
+    beskrivning = ("Filer som läggs i en inlämningsmapp, till exempel från skannern eller från personalen, hämtas "
+                   "automatiskt. Mapparna väljs i Inställningar.")
+    conn = None  # sätts av lista(conn) så att mapparna i Inställningar räknas
 
     @property
     def status(self):
-        return "AKTIV" if os.environ.get("DIARIUM_SCAN_DIR") else "EJ_INSTALLD"
+        if os.environ.get("DIARIUM_SCAN_DIR") or os.environ.get("DIARIUM_EGNA_DIR"):
+            return "AKTIV"
+        return "AKTIV" if self.conn is not None and mappar(self.conn) else "EJ_INSTALLD"
 
 
 class GoogleDrive(Kalla):
@@ -72,7 +76,88 @@ KALLOR = [Uppladdning(), Epost(), Skanner(), GoogleDrive(), GoogleChat(), InfoMe
 STATUS_TEXT = {"AKTIV": "Aktiv", "EJ_INSTALLD": "Inte inställd", "KOMMER": "Kommer senare"}
 
 
-def lista():
+def lista(conn=None):
     """Källorna för sidorna: id, namn, beskrivning, status och statustext."""
+    KALLOR[2].conn = conn
     return [{"id": k.id, "namn": k.namn, "beskrivning": k.beskrivning, "status": k.status,
              "status_text": STATUS_TEXT[k.status]} for k in KALLOR]
+
+
+# --- Inlämningsmappar (användaren 2026-10-10) -------------------------------------------------------------------
+# En inlämningsmapp är en mapp där skannern eller personalen lägger filer som ska in i diariet. diarium-watch hämtar
+# allt som läggs där, registrerar det och flyttar filen till undermappen done/. Där tas den bort efter SPARA_DAGAR.
+# Diariet är det enda stället där handlingen finns: mappen är ingen förvaring, och ingen mappstruktur byggs.
+import json  # noqa: E402
+import re  # noqa: E402
+
+MAPP_TYPER = {"SKANNER": "Inkommet, till exempel skannade brev",
+              "EGEN": "Skolans egna dokument, till exempel tjänsteanteckningar"}
+SPARA_DAGAR = 30
+MAX_MAPPAR = 10
+# Systemets egna mappar och systemmappar kan inte vara inlämningsmappar.
+_FORBJUDNA = ("/", "/bin", "/boot", "/dev", "/etc", "/lib", "/lib64", "/proc", "/root", "/run", "/sbin", "/sys",
+              "/usr", "/var", "/home", "/tmp")
+
+
+def mappar(conn):
+    """Inlämningsmapparna i Inställningar: [{"sokvag", "typ", "typ_text"}]."""
+    r = conn.execute("SELECT varde FROM installning WHERE nyckel = 'inlamningsmappar'").fetchone()
+    try:
+        lista = json.loads(r[0]) if r and r[0] else []
+    except ValueError:
+        lista = []
+    return [{**m, "typ_text": MAPP_TYPER.get(m.get("typ"), "")} for m in lista
+            if isinstance(m, dict) and m.get("sokvag") and m.get("typ") in MAPP_TYPER]
+
+
+def lage(conn):
+    """När diarium-watch senast gick igenom varje mapp: {sokvag: {"at", "antal", "fel"}}."""
+    r = conn.execute("SELECT varde FROM installning WHERE nyckel = 'inlamningsmappar_lage'").fetchone()
+    try:
+        return json.loads(r[0]) if r and r[0] else {}
+    except ValueError:
+        return {}
+
+
+def _spara(conn, lista, user, fore):
+    from .db import logg
+    ny = json.dumps([{"sokvag": m["sokvag"], "typ": m["typ"]} for m in lista], ensure_ascii=False)
+    with conn:
+        conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('inlamningsmappar', ?)", (ny,))
+        logg(conn, "ANVANDARE", "UPDATE", "installning", "inlamningsmappar", aktor_id=str(user["id"]),
+             fore=json.dumps([{"sokvag": m["sokvag"], "typ": m["typ"]} for m in fore], ensure_ascii=False), efter=ny)
+
+
+def mapp_lagg_till(conn, sokvag, typ, user):
+    """Lägg till en inlämningsmapp. ValueError med ett begripligt fel."""
+    sokvag = (sokvag or "").strip()
+    if typ not in MAPP_TYPER:
+        raise ValueError("Välj vad som läggs i mappen.")
+    if not sokvag.startswith("/") or re.search(r"[\x00-\x1f]", sokvag) or len(sokvag) > 400:
+        raise ValueError("Skriv hela sökvägen till mappen, till exempel /srv/diarium/inlamning.")
+    sokvag = os.path.normpath(sokvag)
+    if sokvag in _FORBJUDNA or "/." in sokvag:
+        raise ValueError("Välj en egen mapp för inlämningen, inte en systemmapp.")
+    egna = [os.environ.get(k) for k in ("DIARIUM_DB", "DIARIUM_STORE")]
+    for e in filter(None, egna):
+        e = os.path.normpath(os.path.dirname(e) if e.endswith(".db") else e)
+        if sokvag == e or sokvag.startswith(e + "/") or e.startswith(sokvag + "/"):
+            raise ValueError("Mappen får inte ligga i diariets egen databas- eller filmapp.")
+    fore = mappar(conn)
+    if any(m["sokvag"] == sokvag for m in fore):
+        raise ValueError("Mappen finns redan i listan.")
+    if any(sokvag.startswith(m["sokvag"] + "/") or m["sokvag"].startswith(sokvag + "/") for m in fore):
+        raise ValueError("En inlämningsmapp kan inte ligga i en annan.")
+    if len(fore) >= MAX_MAPPAR:
+        raise ValueError(f"Högst {MAX_MAPPAR} inlämningsmappar.")
+    _spara(conn, fore + [{"sokvag": sokvag, "typ": typ}], user, fore)
+    return sokvag
+
+
+def mapp_ta_bort(conn, sokvag, user):
+    """Ta bort en inlämningsmapp ur listan. Filerna i mappen rörs inte."""
+    fore = mappar(conn)
+    kvar = [m for m in fore if m["sokvag"] != sokvag]
+    if len(kvar) == len(fore):
+        raise ValueError("Mappen finns inte i listan.")
+    _spara(conn, kvar, user, fore)

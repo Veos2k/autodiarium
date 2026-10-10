@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}{{ h.beskrivning }} - Öppet diarium{% endblock %}
+{% block heading %}{{ h.beskrivning or "Handling" }}{% endblock %}
+{% block content %}
+<p><a href="/oppet">← Öppet diarium</a></p>
+<table class="fakta">
+    <tr><th scope="row">Diarienummer</th><td>{{ h.lopnr }}</td></tr>
+    <tr><th scope="row">Datum</th><td>{{ h.datum | dag }}</td></tr>
+    <tr><th scope="row">Riktning</th><td>{{ "Inkommen till skolan" if h.riktning == "INKOMMEN" else "Upprättad av skolan" }}</td></tr>
+    {% if h.process_kod %}<tr><th scope="row">Process</th><td>{{ h.process_kod }} {{ h.process_namn }}</td></tr>{% endif %}
+    {% if h.a_id %}<tr><th scope="row">Ärende</th><td><a href="/oppet/arenden/{{ h.a_id }}">Ärende {{ h.arende_nr }}</a> {{ h.a_rubrik }}</td></tr>{% endif %}
+</table>
+{% if h.maskerad %}<p class="notis info">Handlingen innehåller uppgifter som omfattas av sekretess. Här visas den maskerade versionen, där de uppgifterna är dolda. Skolan har prövat varje maskning.</p>{% endif %}
+<h2>Dokument</h2>
+{% if h.filer %}
+<ul>{% for f in h.filer %}<li><a href="/oppet/filer/{{ f.id }}" target="_blank" rel="noopener">{{ (f.ursprungsnamn or "Handling").rsplit(".", 1)[0] | replace(" (PDF-kopia)", "") }} (PDF)</a></li>{% endfor %}</ul>
+{% else %}
+<p>Dokumentet finns inte som PDF här. Du kan begära att få ta del av det.</p>
+{% endif %}
+<p><small>Avsändare och mottagare visas inte här. Du kan begära att få ta del av hela handlingen och diariets uppgifter.</small></p>
+{% endblock %}

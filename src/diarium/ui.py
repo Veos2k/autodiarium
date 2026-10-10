@@ -1150,6 +1150,7 @@ def register_ui_routes(app):
             fanns = [dict(r) for r in conn.execute(
                 "SELECT id, beskrivning FROM handling WHERE id IN (%s)" % ",".join("?" * len(idlista("fanns"))),
                 idlista("fanns"))] if idlista("fanns") else []
+            kallor_lista = kallor.lista(conn)
         finally:
             conn.close()
         typer = {}
@@ -1158,7 +1159,7 @@ def register_ui_routes(app):
         html = render_template("skapa.html", {
             "active": "skapa", "user": user, "nya": nya, "fanns": fanns,
             "riktningar": skapa.RIKTNINGAR, "kanaler_in": skapa.KANALER_IN, "anteckningar": skapa.ANTECKNINGAR,
-            "filtyper": typer, "kallor": kallor.lista(), "idag": stockholm_now().strftime("%Y-%m-%d"),
+            "filtyper": typer, "kallor": kallor_lista, "idag": stockholm_now().strftime("%Y-%m-%d"),
             "max_filer": skapa.MAX_FILER,
         })
         return Response(html, media_type="text/html")
@@ -1699,6 +1700,111 @@ def register_ui_routes(app):
         html = render_template("sa_arbetar_vi.html", {"active": "hjalp", "user": user, "faser": FASER, "floden": FLODEN})
         return Response(html, media_type="text/html")
 
+    def _bladdra_params(request):
+        qp = request.query_params
+        process = qp.get("process", "")[:10]
+        ar = qp.get("ar", "")
+        ar = ar if ar.isdecimal() and len(ar) == 4 else ""
+        taggar = [t[:60] for t in qp.getlist("tagg")][:5]
+        return process, ar, taggar, qp.get("q", "")[:100]
+
+    def _bladdra_lank(bas, process="", ar="", taggar=(), q=""):
+        from urllib.parse import urlencode
+        par = [("process", process), ("ar", ar), *(("tagg", t) for t in taggar), ("q", q)]
+        s = urlencode([(k, v) for k, v in par if v])
+        return bas + ("?" + s if s else "")
+
+    def _bladdra_sida(request, user, publik):
+        from . import bladdra
+        process, ar, taggar, q = _bladdra_params(request)
+        conn = get_db()
+        try:
+            if publik and not bladdra.portal_pa(conn):
+                raise HTTPException(404, "Det öppna diariet är inte påslaget.")
+            trad = bladdra.trad(conn, publik=publik, process=process, ar=ar, taggar=taggar, q=q)
+            portal = bladdra.portal_pa(conn)
+            pnamn = next((p["namn"] for p in trad["processer"] if p["kod"] == process), process)
+            if publik:
+                r = conn.execute("SELECT varde FROM installning WHERE nyckel = 'huvudman_namn'").fetchone()
+                huvudman = r[0] if r else ""
+            else:
+                huvudman = ""
+        finally:
+            conn.close()
+        bas = "/oppet" if publik else "/bladdra"
+        lank = lambda **k: _bladdra_lank(bas, **{"process": process, "ar": ar, "taggar": taggar, "q": q, **k})  # noqa: E731
+        html = render_template("bladdra.html", {
+            "active": "bladdra", "user": user, "publik": publik, "bas": bas, "trad": trad, "process": process,
+            "process_namn": pnamn, "ar": ar, "taggar": taggar, "q": q, "lank": lank, "huvudman": huvudman, "portal": portal,
+            "vaxla_tagg": lambda t: lank(taggar=[x for x in taggar if x != t] if t in taggar else [*taggar, t]),
+        })
+        return Response(html, media_type="text/html")
+
+    @app.get("/bladdra")
+    async def bladdra_sida(request: Request):
+        """Bläddra i diariet: process, år, ärenden och handlingar, med taggar som filter (användaren 2026-10-10)."""
+        user = require_user(request)
+        if user["roll"] == "REVISOR":
+            raise HTTPException(403, "Revisorn har inte tillgång till den här sidan.")
+        return _bladdra_sida(request, user, False)
+
+    @app.get("/oppet")
+    async def oppet_sida(request: Request):
+        """Det öppna diariet: utan inloggning, bara det som är säkert att visa (se bladdra.py)."""
+        return _bladdra_sida(request, get_user(request), True)
+
+    @app.get("/oppet/handlingar/{id}")
+    async def oppet_handling(request: Request, id: int):
+        from . import bladdra
+        conn = get_db()
+        try:
+            if not bladdra.portal_pa(conn):
+                raise HTTPException(404, "Det öppna diariet är inte påslaget.")
+            h = bladdra.publik_handling(conn, id)
+        finally:
+            conn.close()
+        if not h:
+            raise HTTPException(404, "Handlingen finns inte i det öppna diariet. Du kan begära att få ta del av den.")
+        html = render_template("oppet_handling.html", {"active": "bladdra", "user": get_user(request), "h": h})
+        return Response(html, media_type="text/html")
+
+    @app.get("/oppet/arenden/{id}")
+    async def oppet_arende(request: Request, id: int):
+        from . import bladdra
+        conn = get_db()
+        try:
+            if not bladdra.portal_pa(conn):
+                raise HTTPException(404, "Det öppna diariet är inte påslaget.")
+            a = bladdra.publik_arende(conn, id)
+        finally:
+            conn.close()
+        if not a:
+            raise HTTPException(404, "Ärendet finns inte i det öppna diariet. Du kan begära att få ta del av handlingarna.")
+        html = render_template("oppet_arende.html", {"active": "bladdra", "user": get_user(request), "a": a})
+        return Response(html, media_type="text/html")
+
+    @app.get("/oppet/filer/{fil_id}")
+    async def oppet_fil(request: Request, fil_id: int):
+        """En fil i det öppna diariet: bara en PDF som publika_filer släpper fram (maskerad eller utan markering)."""
+        from urllib.parse import quote
+        from . import bladdra
+        from .store import get_store
+        conn = get_db()
+        try:
+            if not bladdra.portal_pa(conn):
+                raise HTTPException(404, "Det öppna diariet är inte påslaget.")
+            f = conn.execute("SELECT handling_id, sha256, ursprungsnamn FROM fil WHERE id = ?", (fil_id,)).fetchone()
+            if not f or not bladdra.publik_handling(conn, f["handling_id"]) or \
+                    fil_id not in {x["id"] for x in bladdra.publika_filer(conn, f["handling_id"])}:
+                raise HTTPException(404, "Filen finns inte i det öppna diariet.")
+            data = get_store().read(f["sha256"])
+        finally:
+            conn.close()
+        namn = (f["ursprungsnamn"] or "handling").rsplit(".", 1)[0] + ".pdf"
+        return Response(data, media_type="application/pdf", headers={
+            "Content-Disposition": f"inline; filename*=UTF-8''{quote(namn)}", "Cache-Control": "no-store",
+            "X-Robots-Tag": "noindex"})
+
     @app.get("/hjalp")
     async def hjalp_index(request: Request):
         # Publik sida: utan inloggning visas bara externa.
@@ -1745,8 +1851,14 @@ def register_ui_routes(app):
                     break
             sections.append({"mapp": "onboarding", "titel": "Introduktion", "file_items": [{"namn": "onboarding", "heading": heading}]})
         
+        from .bladdra import portal_pa
+        _c = get_db()
+        try:
+            portal = portal_pa(_c)
+        finally:
+            _c.close()
         html = render_template("hjalp.html", {
-            "active": "hjalp",
+            "active": "hjalp", "portal": portal,
             "user": user,
             "sections": sections
         })
@@ -2352,6 +2464,8 @@ def register_ui_routes(app):
             lagwiki_senast = _s[0] if _s else None
             from .service import ai_traffsakerhet
             traffsakerhet = ai_traffsakerhet(conn)
+            from . import kallor as _kallor
+            inlamningsmappar, mapp_lage = _kallor.mappar(conn), _kallor.lage(conn)
         finally:
             conn.close()
         
@@ -2372,6 +2486,8 @@ def register_ui_routes(app):
             "active": "installningar",
             "user": user,
             "backup": backup,
+            "inlamningsmappar": inlamningsmappar, "mapp_lage": mapp_lage,
+            "mapp_typer": _kallor.MAPP_TYPER, "mapp_spara_dagar": _kallor.SPARA_DAGAR,
             "ihp_gallande": ihp_gallande,
             "lagwiki_forslag": lagwiki_forslag, "lagwiki_senast": lagwiki_senast,
             "teman": teman["teman"],
@@ -2392,6 +2508,7 @@ def register_ui_routes(app):
             "ai_arbetstid_fran": settings.get("ai_arbetstid_fran", "22:00"),
             "ai_arbetstid_till": settings.get("ai_arbetstid_till", "06:00"),
             "sekretess_tid": settings.get("sekretess_tid", "direkt"),
+            "portal": settings.get("portal", "av"),
             "kammarratt": settings.get("kammarratt", ""), "standard_kammarratt": STANDARD_KAMMARRATT,
             "huvudman_storlek": settings.get("huvudman_storlek", ""),
             "fyra_ogon": settings.get("fyra_ogon") == "1",

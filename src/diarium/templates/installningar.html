@@ -163,8 +163,54 @@
 </form>
 </details>
 
+<details class="installning" id="oppet-diarium">
+<summary><h2>Öppet diarium</h2></summary>
+<p>Det öppna diariet är en sida på webben där vem som helst kan söka och bläddra bland skolans allmänna handlingar, utan att logga in: {% if portal == "pa" %}<a href="/oppet">/oppet</a>{% else %}<code>/oppet</code> (när det är påslaget){% endif %}. Där visas bara det som är säkert:</p>
+<ul>
+    <li>Handlingar som en människa har granskat och godkänt, som är allmänna och vars sekretess är prövad.</li>
+    <li>En handling med sekretessmarkering visas bara i den maskerade versionen ur ett beslut om en begäran. Finns ingen sådan visas den inte.</li>
+    <li>Avsändare och mottagare visas aldrig.</li>
+</ul>
+<p class="notis varning"><strong>Tänk på personuppgifterna.</strong> Att en handling är allmän betyder inte att den måste läggas ut på webben. Handlingar med namn på elever, vårdnadshavare eller personal kan bli sökbara för alla. Stäm av med dataskyddsombudet innan du slår på det öppna diariet.</p>
+<form data-autospara hx-post="/api/installningar/uppgifter" hx-trigger="change" hx-target="#sparat-portal">
+    <span id="sparat-portal" class="sparat" role="status" aria-live="polite"></span>
+    <fieldset><legend>Det öppna diariet</legend>
+        <label><input type="radio" name="portal" value="av"{% if portal != "pa" %} checked{% endif %}> Av</label>
+        <label><input type="radio" name="portal" value="pa"{% if portal == "pa" %} checked{% endif %}> På</label>
+    </fieldset>
+</form>
+</details>
+
 {% set ROLLNAMN = {"SYSADMIN": "Systemadmin", "ADMIN": "Registrator", "BESLUTSFATTARE": "Beslutsfattare", "REVISOR": "Revisor (läser loggen)"} %}
 {% if user.sysadmin %}
+<details class="installning" id="inlamningsmappar">
+<summary><h2>Inlämningsmappar</h2></summary>
+<p>Allt som läggs i en inlämningsmapp registreras i diariet inom en minut. Filen flyttas då till undermappen <code>done</code> och tas bort därifrån efter {{ mapp_spara_dagar }} dagar. Handlingen finns kvar i diariet. Mappen är bara en inlämning, ingen förvaring: den som vill hitta en handling söker eller bläddrar i diariet.</p>
+<p><small>Välj vad som läggs i mappen. Skolans egna dokument, till exempel tjänsteanteckningar som personalen skriver, blir upprättade handlingar. Datorn som kör diariets hämtning (diarium-watch) måste kunna läsa och skriva i mappen.</small></p>
+{% if inlamningsmappar %}
+<div class="tabellram">
+<table class="staplad">
+    <thead><tr><th scope="col">Mapp</th><th scope="col">Vad läggs där?</th><th scope="col">Senast hämtat</th><th scope="col">Åtgärd</th></tr></thead>
+    <tbody>
+    {% for m in inlamningsmappar %}{% set l = mapp_lage.get(m.sokvag) %}
+    <tr><td><code>{{ m.sokvag }}</code></td><td data-etikett="Vad läggs där?">{{ m.typ_text }}</td>
+        <td data-etikett="Senast hämtat">{% if l and l.fel %}<span class="badge badge-varning">{{ l.fel }}</span>{% elif l %}{{ l.at | datum }} <small>({{ l.antal }} registrerade)</small>{% else %}<small>Inte än. Hämtningen går var 30:e sekund när diarium-watch är igång.</small>{% endif %}</td>
+        <td class="knapprad" data-etikett="Åtgärd"><button type="button" class="fara" hx-post="/api/installningar/inlamningsmappar/ta-bort" hx-vals='{{ {"sokvag": m.sokvag} | tojson }}' hx-disabled-elt="this"
+            hx-confirm="Ta bort {{ m.sokvag }} ur listan? Det som läggs där hämtas inte längre. Filerna i mappen finns kvar.">Ta bort</button></td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+{% else %}<p><em>Ingen inlämningsmapp än.</em></p>{% endif %}
+<form hx-post="/api/installningar/inlamningsmappar" hx-disabled-elt="button" class="ny-mapp">
+    <div class="form-row"><label for="mapp-sokvag">Mappens sökväg</label>
+        <input type="text" id="mapp-sokvag" name="sokvag" required autocomplete="off" spellcheck="false" placeholder="Till exempel /srv/diarium/inlamning"></div>
+    <div class="form-row"><label for="mapp-typ">Vad läggs i mappen?</label>
+        <select id="mapp-typ" name="typ">{% for k, t in mapp_typer.items() %}<option value="{{ k }}">{{ t }}</option>{% endfor %}</select></div>
+    <button type="submit">Lägg till mappen</button>
+</form>
+</details>
+
 <details class="installning" id="anvandare-sektion">
 <summary><h2>Användare</h2></summary>
 <p>En användare som slutar eller byter tjänst stängs av. Hen loggas ut direkt. Allt hen har gjort finns kvar i loggen. Ge en ny kod om någon har glömt sin kod eller om någon annan kan känna till den. Bara systemadminen ser den här delen. Varje ändring står i loggen.</p>

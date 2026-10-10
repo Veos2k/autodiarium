@@ -1285,3 +1285,24 @@ details.rattelse[open] { background: var(--surface); border: 1px solid var(--bor
 
 /* "Det här är ingen begäran" tar bort något: samma röda färg som knappen (användaren 2026-10-09). */
 details.ingen-begaran > summary { color: var(--danger); }
+
+
+/* Bläddra och det öppna diariet (användaren 2026-10-10): trädet till vänster, ärendena till höger. */
+.bladdra-sok { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-bottom: 1rem; }
+.bladdra-sok input[type=search] { flex: 1 1 18rem; }
+.bladdra-stig { margin: .5rem 0 1rem; color: var(--muted); }
+.bladdra { display: grid; grid-template-columns: minmax(14rem, 18rem) 1fr; gap: 1.5rem; align-items: start; }
+@media (max-width: 760px) { .bladdra { grid-template-columns: 1fr; } }
+.bladdra-lista, .bladdra-lista ul { list-style: none; margin: 0; padding: 0; }
+.bladdra-lista ul { margin: .2rem 0 .4rem 1rem; }
+.bladdra-lista a { display: flex; justify-content: space-between; gap: .5rem; padding: .35rem .6rem; border-radius: calc(var(--radie) * .6);
+    text-decoration: none; color: var(--text); }
+.bladdra-lista a:hover { background: color-mix(in srgb, var(--primary) 8%, transparent); }
+.bladdra-lista li.vald > a { background: color-mix(in srgb, var(--primary) 14%, transparent); font-weight: 600; }
+.bladdra-lista .antal, .bladdra-taggar .antal { color: var(--muted); font-weight: 400; }
+.bladdra-arende { border-top: 1px solid var(--border); padding-top: .6rem; margin-top: .8rem; }
+.bladdra-arende h3 { font-size: 1rem; margin: 0 0 .4rem; }
+.bladdra-handlingar { margin: 0; padding-left: 1.1rem; }
+.bladdra-handlingar li { margin: .25rem 0; }
+.bladdra-handlingar small { color: var(--muted); }
+.bladdra-tips { color: var(--muted); }

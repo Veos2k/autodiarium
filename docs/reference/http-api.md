@@ -41,8 +41,8 @@ Some also take JSON. `PUT /api/installningar` takes a JSON object.
 curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=protokoll"
 ```
 
-**Public routes.** Without login: `/inlogg`, `/hamta/…`, `/hjalp`, `/hjalp/externa/…`, `/tema.css`, `/static/…`,
-`/favicon.ico`. Only `/hamta/…`, `/static/…`, `/tema.css` and the public help need to be reachable from the internet.
+**Public routes.** Without login: `/inlogg`, `/hamta/…`, `/oppet…` (when the open diarium is on), `/hjalp`, `/hjalp/externa/…`, `/tema.css`, `/static/…`,
+`/favicon.ico`. Only `/hamta/…`, `/oppet…` (if used), `/static/…`, `/tema.css` and the public help need to be reachable from the internet.
 
 **Static files** are served from `/static/` (style sheet, scripts, icons, theme artwork).
 
@@ -86,6 +86,11 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `GET` | `/skapa/arende-lage` | ADMIN, BESLUTSFATTARE | The AI's case proposal for new documents (polled) |
 | `GET` | `/sok` | ADMIN, BESLUTSFATTARE | Search documents and cases |
 | `GET` | `/sok.csv` | ADMIN, BESLUTSFATTARE | The search result as CSV (logged) |
+| `GET` | `/bladdra` | logged in, not REVISOR | Browse the diarium as a tree: process → year → case → documents. Query: `process`, `ar`, `tagg` (repeatable), `q` |
+| `GET` | `/oppet` | public (when `portal` is `pa`) | The open diarium: same tree and search, only reviewed public documents with tested secrecy, masked versions only. 404 when off |
+| `GET` | `/oppet/handlingar/{id}` | public (when on) | A document in the open diarium: register details without sender or recipient, and its public PDFs |
+| `GET` | `/oppet/arenden/{id}` | public (when on) | A case in the open diarium with its visible documents and the number that are not shown |
+| `GET` | `/oppet/filer/{fil_id}` | public (when on) | A PDF that the open diarium allows: the masked version from a TF decision, or the PDF of an unmarked document |
 | `GET` | `/tema.css` | public | The theme style sheet |
 | `GET` | `/wiki` | logged in | Law wiki: pages or search |
 | `GET` | `/wiki/{id}` | logged in | A law wiki page |
@@ -214,7 +219,9 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/installningar/fyra-ogon` | ADMIN | Turn the four-eyes rule on or off |
 | `POST` | `/api/installningar/provlasning` | SYSADMIN | Register a test restore made by hand |
 | `POST` | `/api/installningar/tema` | SYSADMIN | Set the default theme |
-| `POST` | `/api/installningar/uppgifter` | ADMIN | Save the operator's details, fees, target times and the court of appeal (`kammarratt`) |
+| `POST` | `/api/installningar/uppgifter` | ADMIN | Save the operator's details, fees, target times, the court of appeal (`kammarratt`) and the open diarium (`portal`: `av` or `pa`) |
+| `POST` | `/api/installningar/inlamningsmappar` | SYSADMIN | Add a drop-off folder: `sokvag` (absolute path) and `typ` (`SKANNER` or `EGEN`). diarium-watch registers everything placed there |
+| `POST` | `/api/installningar/inlamningsmappar/ta-bort` | SYSADMIN | Remove a drop-off folder from the list (`sokvag`). The files in it are not touched |
 
 ## Information management plan
 

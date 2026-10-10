@@ -5,6 +5,7 @@
 
 {% block content %}
 {% if user %}<p class="notis"><a href="/sa-arbetar-vi">Så arbetar vi</a>: de tre flödena i diariet, steg för steg, med färgerna som används på alla sidor.</p>{% endif %}
+{% if portal %}<p class="notis"><a href="/oppet">Öppet diarium</a>: sök och bläddra bland skolans allmänna handlingar, utan att logga in.</p>{% endif %}
 {% for section in sections %}
 <h2>{{ section.titel }}</h2>
 <ul>

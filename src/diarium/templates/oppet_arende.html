@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Ärende {{ a.arende_nr }} - Öppet diarium{% endblock %}
+{% block heading %}Ärende {{ a.arende_nr }}{% endblock %}
+{% block content %}
+<p><a href="/oppet">← Öppet diarium</a></p>
+<table class="fakta">
+    <tr><th scope="row">Rubrik</th><td>{{ a.rubrik }}</td></tr>
+    <tr><th scope="row">Typ</th><td>{{ a.typ_text }}</td></tr>
+    <tr><th scope="row">Status</th><td>{{ "Avslutat" if a.status == "AVSLUTAD" else "Öppet" }}</td></tr>
+    <tr><th scope="row">Öppnat</th><td>{{ a.oppnad_at | dag }}</td></tr>
+</table>
+<h2>Handlingar</h2>
+{% with rader = a.handlingar, publik = true %}{% include "_bladdra_rader.html" %}{% endwith %}
+{% if a.dolda %}<p>Ärendet har {{ a.dolda }} {{ "handling" if a.dolda == 1 else "handlingar" }} till som inte visas här, till exempel för att {{ "den" if a.dolda == 1 else "de" }} inte har granskats eller prövats än. Du kan begära att få ta del av {{ "den" if a.dolda == 1 else "dem" }}.</p>{% endif %}
+{% endblock %}

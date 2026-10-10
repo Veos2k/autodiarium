@@ -1212,9 +1212,31 @@ document.querySelectorAll('[data-flikar]').forEach(rad => {
         return {ram, knapp: ram.querySelector('.formulera-vaxla'), notis: ram.nextElementSibling};
     }
 
+    // Medan AI-stödet skriver i ett fält går formuläret inte att spara (användaren 2026-10-10: Spara med tom rubrik
+    // gav ett fel, och strax efter fyllde AI-stödet i rubriken). Knappen öppnas igen när förslagen är klara, så att
+    // personen hinner läsa dem först.
+    function vantaPaAi(form) {
+        if (!form) return;
+        const upptagen = !!form.querySelector('[data-formulera][data-arbetar]');
+        form.querySelectorAll('button[type=submit], button:not([type])').forEach(b => {
+            if (upptagen && !b.disabled) {
+                b.disabled = true; b.dataset.aiVantar = '1'; b.dataset.aiTitel = b.title || '';
+                b.title = 'Vänta tills AI-stödet har skrivit klart.';
+            } else if (!upptagen && b.dataset.aiVantar) {
+                b.disabled = false; b.title = b.dataset.aiTitel; delete b.dataset.aiVantar; delete b.dataset.aiTitel;
+            }
+        });
+    }
+    document.addEventListener('submit', e => {
+        if (e.target.querySelector && e.target.querySelector('[data-formulera][data-arbetar]')) {
+            e.preventDefault(); e.stopImmediatePropagation();
+        }
+    }, true);
+
     // Låst medan AI-stödet skriver: ingen kan skriva i fältet samtidigt.
     function las(f, ram, pa) {
         ram.classList.toggle('arbetar', pa);
+        vantaPaAi(f.form);
         if (ram.nextElementSibling && ram.nextElementSibling.classList.contains('formulera-notis')) ram.nextElementSibling.hidden = pa;
         if (pa) { if (!f.readOnly) f.dataset.lastAvAi = '1'; f.readOnly = true; f.setAttribute('aria-busy', 'true'); }
         else { if (f.dataset.lastAvAi) { f.readOnly = false; delete f.dataset.lastAvAi; } f.removeAttribute('aria-busy'); }
@@ -1331,7 +1353,7 @@ document.querySelectorAll('[data-flikar]').forEach(rad => {
             const r = await fetch(f.dataset.aiForslag, {method: 'POST', headers: {'X-CSRF': csrf()}});
             if (r.ok) ny = (await r.json()).text;
         } catch (e) { ny = null; }
-        las(f, ram, false); delete f.dataset.arbetar;
+        delete f.dataset.arbetar; las(f, ram, false);
         if (!ny || f.value.trim()) { if (!f.dataset.lage) notis.textContent = ''; return; }
         f.dataset.egenText = ''; f.dataset.aiText = ny;
         visa(f, 'ai');

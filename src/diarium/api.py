@@ -322,6 +322,38 @@ async def las_data(request):
     return dict(await request.form())
 
 
+@app.post("/api/installningar/inlamningsmappar")
+async def inlamningsmapp_lagg_till(request: Request):
+    """Lägg till en inlämningsmapp som diarium-watch hämtar filer ur (användaren 2026-10-10)."""
+    from .kallor import mapp_lagg_till
+    user = require_sysadmin(request)  # en mapp på servern: systemadminens sak
+    form = await request.form()
+    conn = get_db()
+    try:
+        mapp_lagg_till(conn, str(form.get("sokvag", "")), str(form.get("typ", "")), user)
+    except ValueError as e:
+        raise HTTPException(400, str(e), headers={"X-Fel-Falt": "mapp-sokvag" if "mapp" in str(e).lower() or "sökväg" in str(e) else "mapp-typ"})
+    finally:
+        conn.close()
+    return Response(status_code=204, headers={"HX-Redirect": "/installningar#inlamningsmappar"})
+
+
+@app.post("/api/installningar/inlamningsmappar/ta-bort")
+async def inlamningsmapp_ta_bort(request: Request):
+    """Ta bort en inlämningsmapp ur listan. Filerna i mappen rörs inte."""
+    from .kallor import mapp_ta_bort
+    user = require_sysadmin(request)
+    form = await request.form()
+    conn = get_db()
+    try:
+        mapp_ta_bort(conn, str(form.get("sokvag", "")), user)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    finally:
+        conn.close()
+    return Response(status_code=204, headers={"HX-Redirect": "/installningar#inlamningsmappar"})
+
+
 @app.post("/api/installningar/uppgifter")
 async def installningar_uppgifter_post(request: Request):
     """Spara huvudmannens uppgifter (endast ADMIN)."""
@@ -334,8 +366,20 @@ async def installningar_uppgifter_post(request: Request):
             mal_andrat = False
             for key in [n for n, _, _ in UPPGIFTER] + ["avgift_kopia_kr_per_sida", "avgift_fri_sidor", "avgift_grund_kr", "swish_nummer",
                                                        "mal_utan_sekretess_dagar", "mal_med_sekretess_dagar", "kammarratt",
-                                                       "ai_arbetstid_fran", "ai_arbetstid_till", "sekretess_tid"]:
+                                                       "ai_arbetstid_fran", "ai_arbetstid_till", "sekretess_tid", "portal"]:
                 if key not in body:
+                    continue
+                if key == "portal":
+                    # Det öppna diariet för allmänheten, utan inloggning (användaren 2026-10-10). Av som standard.
+                    val = str(body[key])
+                    if val not in ("av", "pa"):
+                        raise HTTPException(400, "Välj av eller på.", headers={"X-Fel-Falt": key})
+                    fore = conn.execute("SELECT varde FROM installning WHERE nyckel = 'portal'").fetchone()
+                    if (fore["varde"] if fore else "av") == val:
+                        continue
+                    conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('portal', ?)", (val,))
+                    logg(conn, "ANVANDARE", "UPDATE", "installning", "portal", aktor_id=str(user["id"]),
+                         fore=fore["varde"] if fore else "av", efter=val)
                     continue
                 if key == "sekretess_tid":
                     # När AI-stödet prövar sekretessen i nya handlingar: direkt vid intaget (standard) eller bara under

@@ -16,35 +16,105 @@ from .intake import ingest
 VILA = 10  # sekunder: en fil som ändrats nyss kan skannern fortfarande skriva, den tas nästa varv
 
 
+# Filer som inte ska registreras: dolda filer och filer som ett program skriver just nu.
+_HOPPA = re.compile(r"^(\.|~\$)|\.(tmp|part|crdownload|swp|lock)$|^(thumbs\.db|desktop\.ini)$", re.I)
+
+
+def _flytta_klar(filepath, done_dir):
+    """Flytta filen till done/ (ett nytt namn om namnet finns). Tiden sätts till nu: done/ töms efter SPARA_DAGAR."""
+    namn = os.path.basename(filepath)
+    mal = os.path.join(done_dir, namn)
+    n = 1
+    while os.path.exists(mal):
+        stam, ext = os.path.splitext(namn)
+        mal = os.path.join(done_dir, f"{stam} ({n}){ext}")
+        n += 1
+    shutil.move(filepath, mal)
+    os.utime(mal, None)
+
+
+def rensa_klara(done_dir, dagar=None):
+    """Ta bort filer i done/ som är äldre än SPARA_DAGAR. De finns kvar i diariet."""
+    from .kallor import SPARA_DAGAR
+    grans = time.time() - (dagar if dagar is not None else SPARA_DAGAR) * 86400
+    borta = 0
+    for namn in os.listdir(done_dir) if os.path.isdir(done_dir) else []:
+        p = os.path.join(done_dir, namn)
+        if os.path.isfile(p) and os.path.getmtime(p) < grans:
+            os.remove(p)
+            borta += 1
+    return borta
+
+
 def poll_folder(scan_dir, kanal="SKANNER"):
-    """Poll scanner folder for new files. Files that changed in the last VILA seconds are left for the next round.
-    kanal EGEN: mappen för skolans egna dokument (DIARIUM_EGNA_DIR). AI-stödet ser det som en ledtråd till att
-    handlingen är upprättad, till exempel en tjänsteanteckning (användaren 2026-10-10)."""
+    """Hämta nya filer i en inlämningsmapp. En fil som ändrats de senaste VILA sekunderna lämnas till nästa varv.
+    Alla filtyper registreras. kanal EGEN: mappen för skolans egna dokument. AI-stödet ser det som en ledtråd till
+    att handlingen är upprättad, till exempel en tjänsteanteckning (användaren 2026-10-10).
+    En fil som redan finns i diariet (samma innehåll) registreras inte igen. Returnerar antalet nya handlingar."""
+    import mimetypes
+    from .skapa import dublett
     done_dir = os.path.join(scan_dir, "done")
     os.makedirs(done_dir, exist_ok=True)
 
     conn = connect(os.environ.get("DIARIUM_DB", "data/diarium.db"))
     store = get_store()
-
+    antal = 0
     try:
-        for filename in os.listdir(scan_dir):
+        for filename in sorted(os.listdir(scan_dir)):
             filepath = os.path.join(scan_dir, filename)
-            if os.path.isfile(filepath) and filename.lower().endswith((".eml", ".pdf")):
-                if time.time() - os.path.getmtime(filepath) < VILA:
+            if not os.path.isfile(filepath) or _HOPPA.search(filename):
+                continue
+            if time.time() - os.path.getmtime(filepath) < VILA:
+                continue
+            try:
+                with open(filepath, "rb") as f:
+                    data = f.read()
+                if not data:
                     continue
-                try:
-                    with open(filepath, "rb") as f:
-                        data = f.read()
-
-                    mime = "application/pdf" if filename.lower().endswith(".pdf") else "application/eml"
+                if not dublett(conn, data):
+                    lag = filename.lower()
+                    mime = ("application/eml" if lag.endswith(".eml") else
+                            mimetypes.guess_type(filename)[0] or "application/octet-stream")
                     ingest(conn, store, data, filename, mime, aktor=("SYSTEM", "watcher"),
                            kanal=kanal if kanal == "EGEN" or mime != "application/eml" else None)
-
-                    # Move to done
-                    shutil.move(filepath, os.path.join(done_dir, filename))
+                    antal += 1
                     print(f"Ingested: {filename}")
-                except Exception as e:
-                    print(f"Error ingesting {filename}: {e}")
+                _flytta_klar(filepath, done_dir)
+            except Exception as e:
+                print(f"Error ingesting {filename}: {e}")
+        rensa_klara(done_dir)
+    finally:
+        conn.close()
+    return antal
+
+
+def poll_mappar():
+    """Gå igenom inlämningsmapparna i Inställningar och spara läget, så att sidan visar när det senast gick."""
+    import json
+    from datetime import datetime, timezone
+    from .kallor import mappar, lage
+    db = os.environ.get("DIARIUM_DB", "data/diarium.db")
+    conn = connect(db)
+    try:
+        lista, nu_lage = mappar(conn), lage(conn)
+    finally:
+        conn.close()
+    nytt = {}
+    for m in lista:
+        fore = nu_lage.get(m["sokvag"]) or {}
+        rad = {"at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "antal": fore.get("antal", 0), "fel": None}
+        try:
+            if not os.path.isdir(m["sokvag"]):
+                raise FileNotFoundError("Mappen finns inte eller går inte att läsa.")
+            rad["antal"] += poll_folder(m["sokvag"], kanal=m["typ"])
+        except Exception as e:
+            rad["fel"] = str(e)[:200]
+        nytt[m["sokvag"]] = rad
+    conn = connect(db)
+    try:
+        with conn:
+            conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('inlamningsmappar_lage', ?)",
+                         (json.dumps(nytt, ensure_ascii=False),))
     finally:
         conn.close()
 
@@ -149,6 +219,11 @@ def main(argv=None):
                 poll_folder(egna_dir, kanal="EGEN")
             except Exception as e:
                 print(f"Egna dokument poll error: {e}")
+        # Inlämningsmapparna i Inställningar
+        try:
+            poll_mappar()
+        except Exception as e:
+            print(f"Inlämningsmappar poll error: {e}")
 
         # Poll IMAP
         try:
