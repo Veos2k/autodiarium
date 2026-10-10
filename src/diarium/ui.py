@@ -479,6 +479,18 @@ def render_template(name, context):
     ctx.setdefault("tillbaka", _tillbaka)
     if "instruktion" not in ctx:
         ctx["instruktion"] = _instruktion(ctx.get("user"))
+    if not ctx.get("user") and "portal_pa" not in ctx:
+        # Utan inloggning: menyn har Öppet diarium när portalen är påslagen (användaren 2026-10-10).
+        try:
+            from . import bladdra
+            from .api import get_db
+            conn = get_db()
+            try:
+                ctx["portal_pa"] = bladdra.portal_pa(conn)
+            finally:
+                conn.close()
+        except Exception:
+            ctx["portal_pa"] = False
     template = jinja_env.get_template(name)
     return template.render(**ctx)
 
@@ -2249,8 +2261,8 @@ def register_ui_routes(app):
     # Lagwiki
     @app.get("/wiki")
     async def wiki_page(request: Request):
-        """Lagwiki – lista sidor eller sökresultat."""
-        user = require_user(request)
+        """Lagwiki – lista sidor eller sökresultat. Öppen utan inloggning: där finns inget hemligt (2026-10-10)."""
+        user = get_user(request)
         q = request.query_params.get("q", "").strip()
         sidor = ladda_wiki()
         
@@ -2279,8 +2291,8 @@ def register_ui_routes(app):
 
     @app.get("/wiki/{id}")
     async def wiki_sida(request: Request, id: str):
-        """Enstaka wikisida."""
-        user = require_user(request)
+        """Enstaka wikisida. Öppen utan inloggning."""
+        user = get_user(request)
         sidor = ladda_wiki()
         if id not in sidor:
             raise HTTPException(404, "Sidan finns inte.")

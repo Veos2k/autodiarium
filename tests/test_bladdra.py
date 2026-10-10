@@ -211,3 +211,22 @@ def test_portalens_pdf_saknar_personuppgifter_och_begaran_fran_portalen(env, mon
     c.execute("UPDATE installning SET varde = 'av' WHERE nyckel = 'portal'")
     c.commit()
     assert anonym.get("/oppet/begar").status_code == 404
+
+
+def test_oppna_sidor_har_egen_meny(env):
+    """Utan inloggning: loggan leder inte till inloggningen, ingen Idag, och menyn går mellan Öppet diarium, Lagwiki
+    och Hjälp. Lagwikin är öppen (användaren 2026-10-10)."""
+    client, db = env
+    anonym = TestClient(client.app)
+    _sql(db, "INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('portal', 'pa')")
+    for sida in ("/oppet", "/hjalp", "/wiki"):
+        r = anonym.get(sida, follow_redirects=False)
+        assert r.status_code == 200, sida
+        huvud = r.text.split("<main")[0]
+        assert 'class="marke" href="/"' not in huvud and ">Idag</a>" not in huvud, sida
+        for lank in ('href="/oppet"', 'href="/wiki"', 'href="/hjalp"'):
+            assert lank in huvud, (sida, lank)
+    wikisida = re.search(r'href="(/wiki/[^"#?]+)"', anonym.get("/wiki").text).group(1)
+    assert anonym.get(wikisida, follow_redirects=False).status_code == 200
+    _sql(db, "UPDATE installning SET varde = 'av' WHERE nyckel = 'portal'")
+    assert 'href="/oppet"' not in anonym.get("/hjalp").text.split("<main")[0]

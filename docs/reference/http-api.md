@@ -94,8 +94,8 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `GET` | `/oppet/begar` | public (when on) | Form to request documents. Query: `handling` or `arende` prefills the text |
 | `POST` | `/oppet/begar` | public (when on) | Registers a TF request with channel `WEBB` (name optional; e-mail needed for EPOST, an address for PAPPER/REKOMMENDERAT). A hidden honeypot field and max 5 per IP per hour. 400 with the form on errors, otherwise a receipt page with the case number. No CSRF check |
 | `GET` | `/tema.css` | public | The theme style sheet |
-| `GET` | `/wiki` | logged in | Law wiki: pages or search |
-| `GET` | `/wiki/{id}` | logged in | A law wiki page |
+| `GET` | `/wiki` | public | Law wiki: pages or search |
+| `GET` | `/wiki/{id}` | public | A law wiki page |
 
 ## Documents, files and search
 
