@@ -58,6 +58,6 @@ def test_overvaganden(env, monkeypatch):
     c.close()
     assert client.post(f"/api/begaran/{bid}/overvaganden", headers=h).json() == {"text": "Uppgifterna rör en enskild elev."}
     assert "lämnas ut med maskning" in llm.prompt and "OSL 23:2" in llm.prompt
-    s = BeautifulSoup(client.get("/beslut").text, "html.parser")
+    s = BeautifulSoup(client.get(f"/beslut/{bid}").text, "html.parser")
     f = s.select_one(f"#motivering{bid}")
     assert f and f["data-ai-forslag"] == f"/api/begaran/{bid}/overvaganden" and f["data-formulera"] == "overvaganden"

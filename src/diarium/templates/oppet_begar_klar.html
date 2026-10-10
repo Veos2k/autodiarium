@@ -1,6 +1,8 @@
 {% extends "base.html" %}
+{% from "_tillbaka.html" import tillbaka_lank %}
 {% block title %}Begäran mottagen - Öppet diarium{% endblock %}
 {% block heading %}Tack, din begäran har kommit in{% endblock %}
+{% block tillbaka %}{{ tillbaka_lank("/oppet", "Till Öppet diarium") }}{% endblock %}
 {% block content %}
 <p class="notis klar" role="status">Din begäran har ärendenummer <strong>{{ arende_nr }}</strong>. Spara numret om du vill fråga hur det går.</p>
 <ul>
@@ -8,5 +10,4 @@
     <li>Du får handlingarna som: {{ form }}{% if kontakt %} ({{ kontakt }}){% endif %}.</li>
     <li>Lämnar skolan inte ut allt får du ett skriftligt beslut med skälen, och information om hur du överklagar.</li>
 </ul>
-<p><a href="/oppet">← Tillbaka till det öppna diariet</a></p>
 {% endblock %}

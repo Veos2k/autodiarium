@@ -7,10 +7,10 @@
     <link rel="icon" href="/static/favicon.svg?v=1" type="image/svg+xml">
     <link rel="icon" href="/static/favicon-32.png?v=1" sizes="32x32" type="image/png">
     <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=1">
-    <link rel="stylesheet" href="/static/app.css?v=114">
+    <link rel="stylesheet" href="/static/app.css?v=116">
     <link id="tema-css" rel="stylesheet" href="/tema.css{% if tema_forhand %}?tema={{ tema_forhand }}{% endif %}">
     <script src="/static/htmx.min.js"></script>
-    <script src="/static/app.js?v=65" defer></script>
+    <script src="/static/app.js?v=66" defer></script>
 </head>
 <body{% if user and user.inlogg %} data-inlogg="{{ user.inlogg }}"{% endif %}>
     <a class="hoppa" href="#innehall">Hoppa till innehållet</a>
@@ -50,6 +50,7 @@
 
     <main id="innehall" class="container">
         {% if klart_text %}<div class="notis klar" role="status">{{ klart_text }}</div>{% endif %}
+        {% block tillbaka %}{% endblock %}
         {% if visar_rubrik|default(true) %}<h1>{% block heading %}Autodiarium{% endblock %}</h1>{% endif %}
         {% if instruktion %}<details class="instruktion" id="instruktion">
             <summary>Instruktioner</summary>

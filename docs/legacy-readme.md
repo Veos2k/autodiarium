@@ -147,7 +147,7 @@ drafts the decision under Inställningar → "Vem får besluta?", downloads it a
 people sign it, and the scan is registered in the diarium (its own ärende, notices to all users). Registering
 it replaces the previous decision; the unsigned draft is rejected. The right can be removed at once but only
 granted by a new signed decision. An optional "four eyes" setting stops the person who added a masking box
-from deciding on it. "Senaste beslut" on the Beslut page links each decision to its begäran and shows the next
+from deciding on it. Sök (filter Beslut) lists each decision with its begäran and shows the next
 step (send the package and mark it expedierad). "Sedan sist" on Idag shows what happened since the
 last login.
 

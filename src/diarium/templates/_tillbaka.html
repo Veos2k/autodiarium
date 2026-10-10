@@ -1,0 +1,5 @@
+{# Tillbaka-länken: alltid på samma plats (överst, ovanför rubriken) och med samma utseende på alla sidor,
+   så att man hittar tillbaka utan att tänka (användaren 2026-10-11). Används i blocket tillbaka i base.html. #}
+{% macro tillbaka_lank(url, text) -%}
+<nav class="tillbaka-nav" aria-label="Tillbaka"><a class="tillbaka-lank" href="{{ url }}"><span class="pil" aria-hidden="true">←</span> {{ text }}</a></nav>
+{%- endmacro %}

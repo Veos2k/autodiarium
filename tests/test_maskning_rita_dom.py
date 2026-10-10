@@ -7,15 +7,15 @@ from pathlib import Path
 
 from bs4 import BeautifulSoup
 
-from test_ui_flows import env, logga_in  # noqa: F401
+from test_ui_flows import env, logga_in, beslut_alla  # noqa: F401
 
 APP_JS = Path(__file__).resolve().parents[1] / "src" / "diarium" / "static" / "app.js"
 
 
 def test_sidbilden_och_maskningsformularet_ligger_i_samma_handling(env):
-    client, _db = env
+    client, db = env
     logga_in(client, "BESLUTSFATTARE")
-    s = BeautifulSoup(client.get("/beslut").text, "html.parser")
+    s = BeautifulSoup(beslut_alla(client, db), "html.parser")
     figurer = s.select("figure.sidram[data-w]")
     assert figurer, "testdatan ska ha minst en sidbild på /beslut"
     for fig in figurer:

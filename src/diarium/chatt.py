@@ -111,7 +111,7 @@ def verktyg_for(roll):
         "function": {
             "name": "visa_sida",
             "description": ("Öppna en sida i Diariet åt personen, till exempel /handlingar/14, /arenden/3, "
-                            "/begaran/2, /begaran, /beslut eller /. Använd bara länkar som du har fått av verktygen."),
+                            "/begaran/2, /beslut/2 eller /. Använd bara länkar som du har fått av verktygen."),
             "parameters": {"type": "object", "properties": {"lank": {"type": "string"}}, "required": ["lank"]},
         }
     })
@@ -771,7 +771,7 @@ def sida_hinder(conn, user, lank):
     roll = user.get("roll")
     if roll == "REVISOR" and any(path == p or path.startswith(p + "/") for p in REVISOR_STANGT):
         return REVISOR_NEJ
-    if path in ("/beslut", "/skapa") and roll not in ("ADMIN", "BESLUTSFATTARE"):
+    if (path == "/skapa" or path.startswith("/beslut/")) and roll not in ("ADMIN", "BESLUTSFATTARE"):
         return "Personen har inte tillgång till den sidan."
     if path == "/installningar" and roll != "ADMIN":
         return "Bara registratorn kan öppna Inställningar."
@@ -1152,7 +1152,7 @@ def sidans_sammanhang(conn, sida):
                 "ORDER BY id", (b["arende_id"],))] if b["arende_id"] else []
             ut += (f"\nUppgifter om begäran (inte vad som begärs, och aldrig vem som begär). Fältet hittad_av säger vem "
                    f"som hittade varje handling. En kommentar om att någon har letat betyder inte att hen hittade handlingen: {_j(d)}. "
-                   f"Pröva och besluta görs på sidan /beslut#b{bid}.")
+                   f"Pröva och besluta görs på sidan /beslut/{bid}.")
     m = re.fullmatch(r"/arenden/(\d+)", vag)
     if m:
         a = conn.execute("SELECT id, arende_nr, rubrik, typ, process_kod, status, oppnad_at, avslutad_at FROM arende "
@@ -1174,7 +1174,7 @@ SIDOR = [
     (r"/", "Idag (det som väntar på personen)"),
     (r"/sok", "Sök (listan med handlingar)"),
     (r"/begaran/(\d+)", "begäran {0}"),
-    (r"/beslut", "Beslut (begäranden som ska prövas)"),
+    (r"/beslut/(\d+)", "Beslut i begäran {0}"),
     (r"/handlingar/(\d+)", "handling {0}"),
     (r"/arenden/(\d+)", "ärende {0}"),
     (r"/sakerhetskopia", "Säkerhetskopia"),

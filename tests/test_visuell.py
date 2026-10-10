@@ -89,10 +89,14 @@ def test_beslutsfattaren_far_inte_instruktion_om_falt_hen_saknar(env):
 def test_beslut_visar_diarienummer_och_bara_relevanta_kontroller(env):
     client, db = env
     logga_in(client, "BESLUTSFATTARE")
-    soup, t = text(client, "/beslut")
-    for sec in soup.select("section.begaran"):
-        h2 = sec.find("h2").get_text(" ", strip=True)
-        assert re.match(r"\d{4}-\d{4}", h2), h2
+    ids = [r[0] for r in sqlite3.connect(db).execute(
+        "SELECT id FROM begaran b WHERE status = 'NY' AND EXISTS (SELECT 1 FROM begaran_handling bh WHERE bh.begaran_id = b.id)")]
+    assert ids
+    for bid in ids:
+        soup, t = text(client, f"/beslut/{bid}")
+        sec = soup.select_one(".begaran")
+        h2 = soup.find("h1").get_text(" ", strip=True)
+        assert re.search(r"\d{4}-\d{4}", h2), h2
         form = sec.find("form", class_="beslut")
         if not form:
             continue

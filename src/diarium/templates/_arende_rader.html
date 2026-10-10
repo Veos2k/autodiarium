@@ -6,6 +6,7 @@
             <td class="nowrap processcell" data-etikett="Process">{% if a.process_kod %}<span title="{{ processnamn.get(a.process_kod, '') }}">{{ a.process_kod }}</span>{% else %}–{% endif %}</td>
             <td class="datumcell">{{ (a.oppnad_at | datum).split(" ")[0] }}</td>
             <td class="sekrcell">{{ a.antal }}</td>
+            <td class="beslutcell" data-etikett="Beslut">{% if a.beslut_typ %}<span class="badge {{ 'badge-ok' if a.beslut_typ == 'UTLAMNANDE' else ('badge-varning' if a.beslut_typ == 'DELVIS_AVSLAG' else 'badge-fel') }}">{{ {"UTLAMNANDE": "Utlämnat", "DELVIS_AVSLAG": "Maskning", "AVSLAG": "Avslag"}.get(a.beslut_typ, a.beslut_typ) }}</span>{% if a.beslutat_at %}<br><small>{{ (a.beslutat_at | datum).split(" ")[0] }}</small>{% endif %}{% else %}–{% endif %}</td>
             <td class="statuscell">{% if a.status == "OPPEN" %}<span class="badge badge-info">Öppet</span>{% else %}<span class="badge">Avslutat</span>{% if a.avslutad_at %}<br><small>{{ (a.avslutad_at | datum).split(" ")[0] }}</small>{% endif %}{% endif %}</td>
         </tr>
         {% endfor %}

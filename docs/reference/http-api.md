@@ -55,7 +55,8 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `GET` | `/arenden/{id}` | ADMIN, BESLUTSFATTARE | A case |
 | `GET` | `/begaran` | logged in | Redirects (303) to `/sok?visa=arenden&typ=begaran`. Open requests are on Idag; new ones are registered in Skapa |
 | `GET` | `/begaran/{id}` | ADMIN, BESLUTSFATTARE | A request, with the next step |
-| `GET` | `/beslut` | ADMIN, BESLUTSFATTARE | Requests that wait for a decision, and recent decisions |
+| `GET` | `/beslut` | logged in | Redirects (303) to Idag. The list of requests to decide is on Idag |
+| `GET` | `/beslut/{id}` | ADMIN, BESLUTSFATTARE | The decision page for one request. Redirects to `/begaran/{id}` if it does not wait for a decision |
 | `GET` | `/diarieutdrag.csv` | ADMIN | Registry extract for the public, as CSV (secret fields left out) |
 | `GET` | `/favicon.ico` | public | The icon |
 | `GET` | `/filer/{fil_id}` | ADMIN, BESLUTSFATTARE | Download a file (files from senders are never shown inline as HTML or SVG) |

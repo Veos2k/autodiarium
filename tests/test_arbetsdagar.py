@@ -10,7 +10,7 @@ from bs4 import BeautifulSoup
 from diarium import service as svc
 from diarium.db import connect
 from test_beslut_dokument import BF, beslutstext, fatta, filer, inga_rester
-from test_ui_flows import env, logga_in, rader  # noqa: F401
+from test_ui_flows import env, logga_in, rader, beslut_url  # noqa: F401
 from test_autospara import _post
 
 STHLM = ZoneInfo("Europe/Stockholm")
@@ -290,9 +290,9 @@ def test_anonym_paminnelse_bara_nar_den_behovs(env):
     client, db = env
     logga_in(client, "BESLUTSFATTARE")
     # Begäran 3 har en sekretessmarkerad handling och en sökande som är känd: ingen påminnelse.
-    assert "Sökanden är anonym" not in client.get("/beslut").text
+    assert "Sökanden är anonym" not in client.get("/beslut/3").text
     _anonym(db, 3)  # anonym
-    html = client.get("/beslut").text
+    html = client.get("/beslut/3").text
     assert "Sökanden är anonym. Pröva sekretessen som om uppgifterna lämnas till vem som helst." in html
     assert "Fråga frivilligt inför prövning" in html
     soup = BeautifulSoup(html, "html.parser")
@@ -300,7 +300,7 @@ def test_anonym_paminnelse_bara_nar_den_behovs(env):
     assert "Du har rätt att vara anonym" in mall and "{{" not in mall and "Hej," in mall
     # Namn eller kontaktuppgift: sökanden är inte anonym.
     _anonym(db, 3, kontakt="anna@example.se")
-    assert "Sökanden är anonym" not in client.get("/beslut").text
+    assert "Sökanden är anonym" not in client.get("/beslut/3").text
     # Anonym men utan sekretess (ingen markering, ingen maskning): ingen påminnelse.
     _anonym(db, 3)
     c = sqlite3.connect(db)
@@ -309,7 +309,7 @@ def test_anonym_paminnelse_bara_nar_den_behovs(env):
     c.execute("UPDATE maskning SET status = 'BORTTAGEN'")
     c.commit()
     c.close()
-    assert "Sökanden är anonym" not in client.get("/beslut").text
+    assert "Sökanden är anonym" not in client.get("/beslut/3").text
 
 
 # --- Beslutet: Skäl och Skolans överväganden -----------------------------------------------------------------------
@@ -371,7 +371,7 @@ def test_rutinen_och_ordlistan_visas(env):
     r = client.get("/hjalp/dokument/rutin_begaran")
     assert "1 arbetsdag." in r.text and "3 arbetsdagar" in r.text
     # Länk till rutinen från sidorna där begäran hanteras.
-    for url in ("/begaran/1", "/beslut"):
+    for url in ("/begaran/1", beslut_url(db)):
         assert "/hjalp/dokument/rutin_begaran" in client.get(url).text, url
     assert "/hjalp/dokument/rutin_begaran" not in client.get("/installningar").text
 

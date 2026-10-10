@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_tillbaka.html" import tillbaka_lank %}
 {% from "_sokfilter.html" import sokfilter %}
 {% from "_ikoner.html" import tabort_knapp %}
 {% from "_hjalp.html" import hjalp %}
@@ -89,11 +90,8 @@
 {% endif %}
 </section>
 {%- endmacro %}
+{% block tillbaka %}{% if fran == "beslut" %}{{ tillbaka_lank("/beslut/" ~ b.id, "Till beslutet") }}{% else %}{% set tb = tillbaka("/", "Till Idag") %}{{ tillbaka_lank(tb[0], tb[1]) }}{% endif %}{% endblock %}
 {% block content %}
-<p>{% set tb = tillbaka("/", "Till Idag") %}<a href="{{ tb[0] }}">← {{ tb[1] }}</a></p>
-{% if fran == "beslut" %}
-<p><a href="/beslut#b{{ b.id }}">Tillbaka till beslutet</a></p>
-{% endif %}
 
 {% if overk and overk.dom_notis %}
 <div class="notis varning" role="status"><p><strong>{{ overk.dom_notis.nasta_steg }}</strong> Domen kom {{ overk.dom_notis.dom_at | dag }} (<a href="/arenden/{{ overk.dom_notis.arende_id }}#overklagande">ärende {{ overk.dom_notis.arende_nr }}</a>). <a href="#overklagande">Till överklagandet</a></p></div>
@@ -369,7 +367,7 @@ begäran blir klar och ärendet avslutas.{% if not svar_skicka.epost %} Sedan sk
 <p>Beslutet är fattat. Registratorn skickar svaret till personen. Du behöver inte göra något nu.</p>
 {% elif b.nu == "prova" and kan_besluta_jag %}
 <p>Listan har {{ valda | length }} {{ "handling" if valda | length == 1 else "handlingar" }}. Pröva {{ "den" if valda | length == 1 else "dem" }} och fatta beslut.</p>
-<a class="knapp" href="/beslut#b{{ b.id }}">Pröva nu</a>
+<a class="knapp" href="/beslut/{{ b.id }}">Pröva nu</a>
 {% elif b.nu == "prova" %}
 <p>Begäran väntar på beslut av {{ b.tilldelad_namn }}. Du behöver inte göra något nu.</p>
 {% elif b.nu == "samla" and not valda %}
@@ -516,7 +514,7 @@ Sök efter {{ "personuppgifter om personen" if b.arende_typ == "BEGARAN_GDPR" el
         {% elif bar == "prova" %}Pröva handlingarna och fatta beslut.
         {% else %}Beslutet är fattat. Spara svaret till personen.{% endif %}</p>
         {% if bar == "samla" %}<button type="button" hx-post="/api/begaran/{{ b.id }}/till-provning" hx-disabled-elt="this"{% if ai_fraga %} hx-confirm="{{ ai_fraga }}"{% endif %}>Listan är klar – pröva nu</button>
-        {% elif bar == "prova" %}<a class="knapp" href="/beslut#b{{ b.id }}">Pröva nu</a>
+        {% elif bar == "prova" %}<a class="knapp" href="/beslut/{{ b.id }}">Pröva nu</a>
         {% elif bar == "skicka" %}<a class="knapp" href="#skicka-svar">Till svaret</a>
         {% else %}<a class="knapp sekundar" href="#nu">Till nästa steg</a>{% endif %}
     </div>

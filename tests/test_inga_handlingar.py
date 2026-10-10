@@ -124,7 +124,7 @@ def test_chatten_oppnar_bara_sidor_som_finns_och_som_personen_far_se(env):
     c.row_factory = sqlite3.Row
     rut = {"id": 3, "roll": "REVISOR", "namn": "Rut"}
     rita = {"id": 1, "roll": "ADMIN", "namn": "Rita"}
-    for lank in ("/arenden/1", "/handlingar/1", "/begaran/1", "/sok?q=elev", "/beslut", "/skapa"):
+    for lank in ("/arenden/1", "/handlingar/1", "/begaran/1", "/sok?q=elev", "/beslut/1", "/skapa"):
         res, visa = visa_sida(lank, c, rut)
         assert visa is None and "Revisorn har inte tillgång" in res["fel"], lank
     for lank in ("/hjalp/handbok/revisor", "/logg/verifiera", "/wiki"):

@@ -6,7 +6,7 @@
 <div class="notis varning" role="status" id="omprovning">
     <p><strong>Omprövningen pågår.</strong> Fatta det nya beslutet på sidan Beslut. Det ska lämna ut mer än förut. Omprövningen får inte fördröja överlämnandet till kammarrätten: det ska ske skyndsamt (46 § förvaltningslagen).</p>
     <div class="knapprad">
-        <a class="knapp" href="/beslut#b{{ o.begaran.id }}">Till beslutet</a>
+        <a class="knapp" href="/beslut/{{ o.begaran.id }}">Till beslutet</a>
         <form hx-post="/api/overklaganden/{{ o.id }}/omprovning/avbryt" hx-disabled-elt="button" hx-confirm="Avbryta omprövningen? Beslutet är som förut." class="inline">
             <button type="submit" class="sekundar">Avbryt omprövningen</button>
         </form>

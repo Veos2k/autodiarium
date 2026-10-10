@@ -1,7 +1,9 @@
 {% extends "base.html" %}
+{% from "_tillbaka.html" import tillbaka_lank %}
 {% from "_ikoner.html" import tabort_knapp %}
 {% block title %}Säkerhetskopia - Autodiarium{% endblock %}
 {% block heading %}Säkerhetskopia{% endblock %}
+{% block tillbaka %}{{ tillbaka_lank("/installningar", "Till Inställningar") }}{% endblock %}
 {% block content %}
 
 <p>Här ser du om diariet är säkerhetskopierat, och här sköter du kopiorna. Klicka på en rubrik för att öppna den.</p>

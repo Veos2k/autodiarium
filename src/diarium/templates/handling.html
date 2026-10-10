@@ -1,11 +1,12 @@
 {% extends "base.html" %}
+{% from "_tillbaka.html" import tillbaka_lank %}
 {% from "_taggval.html" import taggval %}
 {% from "_steg.html" import stegrad %}
 {% from "_hjalp.html" import hjalp %}
 {% block title %}Handling {{ handling | diarienr }} - Autodiarium{% endblock %}
 {% block heading %}Handling {{ handling | diarienr }}{% endblock %}
+{% block tillbaka %}{% if skapa_lista %}{{ tillbaka_lank("/skapa?nya=" ~ skapa_lista ~ "#steg2", "Till listan på Skapa") }}{% elif arende_tillbaka %}{{ tillbaka_lank("/arenden/" ~ arende_tillbaka ~ "#handlingar", "Till ärendet") }}{% else %}{% set tb = tillbaka("/", "Till Idag") %}{{ tillbaka_lank(tb[0], tb[1]) }}{% endif %}{% endblock %}
 {% block content %}
-{% if skapa_lista %}<p><a href="/skapa?nya={{ skapa_lista }}#steg2">← Till listan på Skapa</a></p>{% elif arende_tillbaka %}<p><a href="/arenden/{{ arende_tillbaka }}#handlingar">← Till ärendet</a></p>{% endif %}
 {% set h_nu = 2 if not handling.granskad_av else 3 %}
 {{ stegrad(["Lägg till", "Granska"], h_nu, "Var handlingen är i processen") }}
 <h2>{{ handling.beskrivning or "Ingen beskrivning ännu" }}</h2>

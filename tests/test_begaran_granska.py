@@ -124,7 +124,7 @@ def test_invandningen_syns_och_fragas(env):
     assert "tror inte att" in s.select_one("form#sok-intyg")["hx-confirm"]
     # Beslutet: invändningen står vid handlingen och frågas innan beslutet.
     logga_in(client, "BESLUTSFATTARE")
-    s = BeautifulSoup(client.get("/beslut").text, "html.parser")
+    s = BeautifulSoup(client.get(f"/beslut/{bid}").text, "html.parser")
     form = s.select_one(f"form.beslut[hx-post='/api/begaran/{bid}/beslut']")
     assert form and "Besluta ändå?" in form["hx-confirm"] and form.select_one(".ai-invandning")
     assert "Den gäller något annat." in s.select_one(f"#h{bid}-{hid}").get_text()

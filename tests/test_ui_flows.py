@@ -74,6 +74,24 @@ def falt(el):
     return data
 
 
+
+def beslut_url(db, bid=None):
+    """Sidan Beslut visar en begäran i taget (2026-10-11): /beslut/<id>. Utan bid: den första som väntar på beslut."""
+    if bid is None:
+        bid = rader(db, "SELECT b.id FROM begaran b WHERE b.status = 'NY' AND EXISTS (SELECT 1 FROM begaran_handling bh "
+                        "WHERE bh.begaran_id = b.id) ORDER BY b.tidsmal_at, b.id LIMIT 1")
+    return f"/beslut/{bid}"
+
+
+def beslut_alla(client, db):
+    """Alla sidor Beslut som väntar, ihop (för tester som letar efter en viss begäran)."""
+    c = sqlite3.connect(db)
+    ids = [r[0] for r in c.execute("SELECT b.id FROM begaran b WHERE (b.status = 'NY' OR EXISTS (SELECT 1 FROM overklagande o "
+                                   "WHERE o.begaran_id = b.id AND o.omprovning_pagar = 1)) AND EXISTS (SELECT 1 FROM "
+                                   "begaran_handling bh WHERE bh.begaran_id = b.id) ORDER BY b.tidsmal_at")]
+    c.close()
+    return "".join(client.get(f"/beslut/{i}", follow_redirects=False).text for i in ids)
+
 def htmx_post(client, sida_html, el, kod=None):
     """kod: det användaren skriver i fältet step_up (sin egen inloggningskod)."""
     soup = el if el.name == "form" else (el.find_parent("form") or el)
@@ -154,11 +172,11 @@ def test_rattelse_godkanns_fran_arendesidan(env):
 
 def test_alla_hx_post_fungerar_for_ratt_roll(env):
     """Varje hx-post på varje sida ska ge 200 för en roll som får se sidan och knappen (ingen 4xx/5xx)."""
-    client, _ = env
+    client, db = env
     for roll in ("ADMIN", "BESLUTSFATTARE"):
         client.cookies.clear()
         logga_in(client, roll)
-        for sida_url in ("/", "/sok", "/beslut"):
+        for sida_url in ("/", "/sok", beslut_url(db)):
             sida = client.get(sida_url, follow_redirects=False).text
             for el in hx_element(sida):
                 if el.has_attr("data-fylls-av-js"):
@@ -171,7 +189,7 @@ def test_alla_hx_post_fungerar_for_ratt_roll(env):
 def test_revisor_ser_inget_handlingsinnehall(env):
     client, _ = env
     logga_in(client, "REVISOR")
-    for url in ("/", "/sok?q=kränkande", "/beslut"):
+    for url in ("/", "/sok?q=kränkande", "/beslut/1"):
         r = client.get(url, follow_redirects=False)
         assert "kränkande" not in r.text.lower() or r.status_code == 403, url
 
@@ -234,7 +252,7 @@ def test_step_up_utan_ratt_kod_nekas_i_formular(env):
     """Ingen bakdörr: fyllnadstext eller tom kod ger 403."""
     client, db = env
     logga_in(client, "BESLUTSFATTARE")
-    sida = client.get("/beslut", follow_redirects=False).text
+    sida = client.get(beslut_url(db), follow_redirects=False).text
     form = BeautifulSoup(sida, "html.parser").select_one("form.beslut")
     for kod in ("Test av flöde", "", "admin-token"):
         assert htmx_post(client, sida, form, kod=kod).status_code == 403, kod

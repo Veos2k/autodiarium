@@ -71,7 +71,7 @@ The demo is a diarium with invented documents, cases and requests. It is the qui
    - Under **Att granska**, open a document. The details come from the AI assistant. Compare them with the file.
    - **Sök** finds documents. Click the tab **Ärenden** to see the cases.
    - **Begäran** lists requests for official documents. Open one and look at the card **Nästa steg**: it always says what to do next.
-   - Click **Logga ut** (the arrow at the top right) and log in as **Bo Beslutsfattare**. Open **Beslut** to see how a decision on a request is made.
+   - Click **Logga ut** (the arrow at the top right) and log in as **Bo Beslutsfattare**. On **Idag**, click a request under **Pröva och besluta** to see how a decision is made.
    - Click the question mark to open the handbooks, and the book icon to open the law wiki.
 
 5. Stop the demo: go back to the terminal and press `Ctrl+C`.

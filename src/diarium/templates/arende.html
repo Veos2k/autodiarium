@@ -1,11 +1,12 @@
 {% extends "base.html" %}
+{% from "_tillbaka.html" import tillbaka_lank %}
 {% from "_ikoner.html" import tabort_knapp %}
 {% from "_hjalp.html" import hjalp %}
 {% block title %}Ärende {{ arende.arende_nr }} - Autodiarium{% endblock %}
 {% block heading %}Ärende {{ arende.arende_nr }}{% endblock %}
 {% from "_steg.html" import stegrad %}
+{% block tillbaka %}{% set tb = tillbaka("/", "Till Idag") %}{{ tillbaka_lank(tb[0], tb[1]) }}{% endblock %}
 {% block content %}
-<p>{% set tb = tillbaka("/", "Till Idag") %}<a href="{{ tb[0] }}">← {{ tb[1] }}</a></p>
 {% if begaran %}
 {% set a_nu = {"samla": 2, "prova": 3, "skicka": 4, "klar": 5}.get(begaran.nu, 2) %}
 {{ stegrad(["Ta emot", "Samla handlingar", "Pröva och besluta", "Skicka"], a_nu, "Var begäran är i processen") }}

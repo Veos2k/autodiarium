@@ -1,8 +1,9 @@
 {% extends "base.html" %}
+{% from "_tillbaka.html" import tillbaka_lank %}
 {% block title %}{{ h.beskrivning }} - Öppet diarium{% endblock %}
 {% block heading %}{{ h.beskrivning or "Handling" }}{% endblock %}
+{% block tillbaka %}{{ tillbaka_lank("/oppet", "Till Öppet diarium") }}{% endblock %}
 {% block content %}
-<p><a href="/oppet">← Öppet diarium</a></p>
 <table class="fakta">
     <tr><th scope="row">Diarienummer</th><td>{{ h.lopnr }}</td></tr>
     <tr><th scope="row">Datum</th><td>{{ h.datum | dag }}</td></tr>

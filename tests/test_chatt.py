@@ -539,7 +539,7 @@ def test_beslutsfattaren_skapar_arende_via_chatten(env, monkeypatch):
 def test_chatten_oppnar_bara_sidor_i_diariet(env, monkeypatch):
     client, _ = env
     logga_in(client, "ADMIN")
-    for lank, ok in (("/handlingar/1", True), ("/beslut", True), ("https://evil.example/", False),
+    for lank, ok in (("/handlingar/1", True), ("/beslut/1", True), ("https://evil.example/", False),
                      ("//evil.example/", False), ("/api/arenden", False), ("javascript:alert(1)", False)):
         modell = FalskModell(anrop("visa_sida", lank=lank), svar("Ok."))
         monkeypatch.setattr(chatt, "anropa_llm", modell)

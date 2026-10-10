@@ -192,7 +192,7 @@ def registrera_rutter(app):
                 raise fel(e)
             return JSONResponse({"ok": True}, headers=kvitto(
                 "Klart. Omprövningen är påbörjad. Fatta det nya beslutet här. Det får inte fördröja överlämnandet.",
-                **{"HX-Redirect": f"/beslut#b{begaran_id}"}))
+                **{"HX-Redirect": f"/beslut/{begaran_id}"}))
         finally:
             conn.close()
 

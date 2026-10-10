@@ -44,8 +44,9 @@ def test_demo_har_inga_overlamnade_och_koen_visar_oppna(env):
     assert rader(db, "SELECT COUNT(*) FROM begaran WHERE status = 'FORSLAG_KLART'") == 0
     bid = _karins_begaran(db)
     for roll in ("BESLUTSFATTARE", "ADMIN"):
-        soup = BeautifulSoup(_klient(client, roll).get("/beslut").text, "html.parser")
-        assert soup.select_one(f"#b{bid}"), f"{roll} ska se Karins begäran i kön"
+        # Kön står på Idag (Att göra nu); sidan Beslut visar en begäran i taget (2026-10-11).
+        soup = BeautifulSoup(_klient(client, roll).get(f"/beslut/{bid}").text, "html.parser")
+        assert soup.select_one(f"#b{bid}"), f"{roll} ska kunna öppna Karins begäran"
 
 
 def test_kommentera_och_tilldela(env):
@@ -74,9 +75,9 @@ def test_kommentera_och_tilldela(env):
     k = sida.select_one("#kommentarer")
     assert k and "Kan du titta på maskningen?" in k.get_text() and "Rita" in k.get_text()
     assert "Bo" in sida.select_one("#tilldelad").get_text()
-    beslut = BeautifulSoup(bo.get("/beslut").text, "html.parser")
+    beslut = BeautifulSoup(bo.get(f"/beslut/{bid}").text, "html.parser")
     kort = beslut.select(".begaran")
-    assert kort and kort[0].get("id") == f"b{bid}", "det som är tilldelat mig står först"
+    assert len(kort) == 1 and kort[0].get("id") == f"b{bid}", "sidan Beslut visar bara den här begäran"
     assert "Kan du titta på maskningen?" in kort[0].get_text()
 
 

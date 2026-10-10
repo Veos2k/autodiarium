@@ -1,8 +1,9 @@
 {% extends "base.html" %}
+{% from "_tillbaka.html" import tillbaka_lank %}
 {% block title %}Lagwikin hålls aktuell - Autodiarium{% endblock %}
 {% block heading %}Lagwikin hålls aktuell{% endblock %}
+{% block tillbaka %}{{ tillbaka_lank("/installningar", "Till Inställningar") }}{% endblock %}
 {% block content %}
-<p><a href="/installningar">← Till Inställningar</a></p>
 <p>Diariet jämför lagwikin med lagtexten hos två officiella källor: <strong>data.riksdagen.se</strong> (Riksdagens öppna data med den konsoliderade texten ur Svensk författningssamling) och <strong>EU:s publikationsbyrå</strong> (samma texter som EUR-Lex; för en EU-förordning den senaste konsoliderade versionen, med alla ändringar införda). Har en paragraf som en sida bygger på ändrats, skriver AI-stödet ett utkast till en ny sida. Du läser, ändrar och godkänner. Inget ändras i wikin utan att du har godkänt det.</p>
 
 <section class="kort" id="lage">

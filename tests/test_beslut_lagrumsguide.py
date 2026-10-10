@@ -3,7 +3,7 @@ lagrum är rätt: vad lagrummet skyddar, hur prövningen går till (rakt eller o
 och en länk till lagwikin. Beslut av användaren 2026-09-27 ("som på de andra sidorna")."""
 from bs4 import BeautifulSoup
 
-from test_ui_flows import env, logga_in, rader  # noqa: F401
+from test_ui_flows import env, logga_in, rader, beslut_url, beslut_alla  # noqa: F401
 
 
 def _post(client, url, data=None):
@@ -11,8 +11,11 @@ def _post(client, url, data=None):
                        follow_redirects=False)
 
 
-def _sida(client):
-    r = client.get("/beslut")
+def _sida(client, db, fil=None):
+    """Sidan Beslut för begäran som har filen (eller den första som väntar). En begäran per sida (2026-10-11)."""
+    bid = rader(db, "SELECT bh.begaran_id FROM begaran_handling bh JOIN fil f ON f.handling_id = bh.handling_id "
+                    f"JOIN begaran b ON b.id = bh.begaran_id WHERE f.id = {fil} AND b.status = 'NY' LIMIT 1") if fil else None
+    r = client.get(beslut_url(db, bid))
     assert r.status_code == 200
     return BeautifulSoup(r.text, "html.parser")
 
@@ -23,7 +26,7 @@ def test_guide_for_lagrummen_i_beslutet(env):
     logga_in(client, "BESLUTSFATTARE")
     fil = rader(db, "SELECT id FROM fil WHERE ursprungsnamn = 'dokument_1.pdf'")
     assert _post(client, "/api/maskning", {"fil_id": str(fil), "text": "Elsa", "lagrum": "OSL 23:2 st.2"}).status_code == 200
-    s = _sida(client)
+    s = _sida(client, db, fil)
     form = s.find("form", class_="beslut")
     guide = form.find(class_="lagrumsguide")
     assert guide is not None, "guiden står i beslutsformuläret, före kontrollerna"
@@ -41,7 +44,7 @@ def test_lagrumsvalen_forklarar_varje_lagrum(env):
     client, db = env
     from diarium.katalog import LAGRUM
     logga_in(client, "BESLUTSFATTARE")
-    s = _sida(client)
+    s = _sida(client, db, rader(db, "SELECT fil_id FROM maskning LIMIT 1"))  # en begäran med en maskning
     select = s.find("select", attrs={"name": "lagrum"})
     assert select is not None
     for opt in select.find_all("option"):
@@ -69,7 +72,7 @@ def test_ai_utkastets_lagrum_forklaras(env):
     client, db = env
     from diarium.katalog import LAGRUM
     logga_in(client, "BESLUTSFATTARE")
-    s = _sida(client)
+    s = BeautifulSoup(beslut_alla(client, db), "html.parser")
     for utkast in s.find_all(class_="ai-utkast"):
         lank = utkast.find("a", href=lambda h: h and h.startswith("/wiki/"))
         if lank and lank.get_text(strip=True) in LAGRUM:

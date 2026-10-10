@@ -1,28 +1,73 @@
 {% extends "base.html" %}
+{% from "_ikoner.html" import ikon %}
 {% block title %}{{ "Öppet diarium" if publik else "Bläddra" }} - Autodiarium{% endblock %}
 {% block heading %}{{ "Öppet diarium" if publik else "Bläddra i diariet" }}{% endblock %}
 {% block content %}
-{% if publik %}
-<p>Här finns de allmänna handlingar{% if huvudman %} hos {{ huvudman }}{% endif %} som är granskade och som vem som helst får läsa. Handlingar med sekretess visas bara maskerade, efter att skolan har prövat dem. Allt annat i diariet kan du <a href="/oppet/begar">begära att få ta del av</a>. Du behöver inte säga vem du är eller varför du vill ha handlingarna.</p>
-{% else %}
-<p>Diariet ordnat efter process i informationshanteringsplanen, år och ärende. Välj taggar för att smalna av. Det här är samma uppgifter som i Sök. {% if portal %}<small>Vill du se vad allmänheten ser? <a href="/oppet">Öppet diarium</a>.</small>{% endif %}</p>
-{% endif %}
-<form class="bladdra-sok" method="get" action="{{ bas }}" role="search">
-    <label for="bladdra-q">Sök</label>
-    <input type="search" id="bladdra-q" name="q" value="{{ q }}" placeholder="Ord, diarienummer eller ärendenummer">
-    {% if process %}<input type="hidden" name="process" value="{{ process }}">{% endif %}
-    {% if ar %}<input type="hidden" name="ar" value="{{ ar }}">{% endif %}
-    {% for t in taggar %}<input type="hidden" name="tagg" value="{{ t }}">{% endfor %}
-    <button type="submit">Sök</button>
-</form>
+{% set start = not (process or q or taggar) %}
+{# Startsidan (2026-10-11): stor sökruta, processerna som kort och de senaste handlingarna. Inget tomt läge. #}
+<section class="bladdra-hero{% if publik %} publik{% endif %}{% if not start %} kompakt{% endif %}">
+    <div class="bladdra-hero-text">
+    {% if publik %}
+    <p class="ingress">Här finns de allmänna handlingar{% if huvudman %} hos <strong>{{ huvudman }}</strong>{% endif %} som är granskade och som vem som helst får läsa.</p>
+    <p><small>Handlingar med sekretess visas bara maskerade, efter att skolan har prövat dem. Allt annat i diariet kan du begära att få ta del av. Du behöver inte säga vem du är eller varför.</small></p>
+    {% else %}
+    <p class="ingress">Diariet ordnat efter process, år och ärende.</p>
+    <p><small>Samma uppgifter som i Sök. {% if portal %}Vill du se vad allmänheten ser? <a href="/oppet">Öppet diarium</a>.{% endif %}</small></p>
+    {% endif %}
+    </div>
+    <form class="bladdra-sok" method="get" action="{{ bas }}" role="search">
+        <label for="bladdra-q" class="visually-hidden">Sök</label>
+        <span class="sok-ikon">{{ ikon("sok") }}</span>
+        <input type="search" id="bladdra-q" name="q" value="{{ q }}" placeholder="Sök på ord, diarienummer eller ärendenummer">
+        {% if process %}<input type="hidden" name="process" value="{{ process }}">{% endif %}
+        {% if ar %}<input type="hidden" name="ar" value="{{ ar }}">{% endif %}
+        {% for t in taggar %}<input type="hidden" name="tagg" value="{{ t }}">{% endfor %}
+        <button type="submit">Sök</button>
+    </form>
+    <p class="bladdra-fakta"><span><strong>{{ trad.totalt }}</strong> {{ "handling" if trad.totalt == 1 else "handlingar" }}</span>
+        <span><strong>{{ trad.processer | length }}</strong> {{ "process" if trad.processer | length == 1 else "processer" }}</span>
+        {% if publik %}<a class="knapp sekundar" href="/oppet/begar">Begär handlingar</a>{% endif %}</p>
+</section>
 
+{% if not start %}
 <nav class="bladdra-stig" aria-label="Var du är">
     <a href="{{ lank(process='', ar='', q='') }}">Alla processer</a>
-    {% if process %} › <a href="{{ lank(ar='') }}">{{ process }} {{ process_namn }}</a>{% endif %}
-    {% if ar %} › <span aria-current="page">{{ ar }}</span>{% endif %}
+    {% if process %} <span aria-hidden="true">›</span> <a href="{{ lank(ar='') }}">{{ process }} {{ process_namn }}</a>{% endif %}
+    {% if ar %} <span aria-hidden="true">›</span> <span aria-current="page">{{ ar }}</span>{% endif %}
     {% if q %} · Sökning: <strong>{{ q }}</strong> <a href="{{ lank(q='') }}">(ta bort)</a>{% endif %}
 </nav>
+{% endif %}
 
+{% if trad.taggar %}
+{% set synliga = trad.taggar[:10] %}
+<div class="bladdra-taggar" aria-label="Ämnen">
+    <span class="bladdra-etikett">Ämnen</span>
+    {% for t in synliga %}<a class="chip{% if t.slug in taggar %} aktiv{% endif %}" href="{{ vaxla_tagg(t.slug) }}"{% if t.slug in taggar %} aria-current="true"{% endif %}>{{ t.namn }} <span class="antal">{{ t.antal }}</span></a>{% endfor %}
+    {% if trad.taggar | length > 10 %}<details class="fler-taggar"><summary>{{ trad.taggar | length - 10 }} till</summary>
+    {% for t in trad.taggar[10:] %}<a class="chip{% if t.slug in taggar %} aktiv{% endif %}" href="{{ vaxla_tagg(t.slug) }}">{{ t.namn }} <span class="antal">{{ t.antal }}</span></a>{% endfor %}</details>{% endif %}
+</div>
+{% endif %}
+
+{% if start %}
+<h2 class="bladdra-rubrik">Processer</h2>
+{% set storst = (trad.processer | map(attribute="antal") | max) if trad.processer else 1 %}
+<ul class="process-kort">
+{% for p in trad.processer %}
+    <li><a href="{{ lank(process=p.kod, ar='') }}" style="--andel: {{ (100 * p.antal / storst) | round | int }}%">
+        <span class="process-kod">{{ p.kod }}</span>
+        <span class="process-namn">{{ p.namn }}</span>
+        <span class="process-antal">{{ p.antal }} {{ "handling" if p.antal == 1 else "handlingar" }}</span>
+        <span class="process-stapel" aria-hidden="true"></span>
+    </a></li>
+{% else %}
+    <li class="tom-text">{{ "Inga handlingar i det öppna diariet än." if publik else "Inga handlingar." }}</li>
+{% endfor %}
+</ul>
+{% if trad.senaste %}
+<h2 class="bladdra-rubrik">Senast i diariet</h2>
+{% with rader = trad.senaste %}{% include "_bladdra_rader.html" %}{% endwith %}
+{% endif %}
+{% else %}
 <div class="bladdra">
 <div class="bladdra-trad">
     <h2 class="visually-hidden">Processer</h2>
@@ -38,28 +83,28 @@
     </ul>
 </div>
 <div class="bladdra-innehall">
-    {% if trad.taggar %}
-    <p class="snabbval bladdra-taggar">Taggar: {% for t in trad.taggar %}<a class="chip{% if t.slug in taggar %} aktiv{% endif %}" href="{{ vaxla_tagg(t.slug) }}"{% if t.slug in taggar %} aria-current="true"{% endif %}>{{ t.namn }} <span class="antal">{{ t.antal }}</span></a> {% endfor %}</p>
-    {% endif %}
-    {% if not ((process and ar) or q or taggar) %}
-    <p class="bladdra-tips">{% if process %}Välj ett år.{% else %}Välj en process till vänster, sök, eller välj en tagg.{% endif %}</p>
+    {% if process and not ar and not q and not taggar %}
+    <h2 class="bladdra-rubrik">Välj ett år</h2>
+    <ul class="ar-kort">{% for a in trad.ar %}<li><a href="{{ lank(ar=a.ar) }}"><span class="ar">{{ a.ar }}</span><span class="antal">{{ a.antal }} {{ "handling" if a.antal == 1 else "handlingar" }}</span></a></li>{% endfor %}</ul>
     {% else %}
-    <h2>{{ trad.antal }} {{ "handling" if trad.antal == 1 else "handlingar" }}{% if trad.antal >= 500 %} (de 500 senaste){% endif %}</h2>
+    <h2 class="bladdra-rubrik">{{ trad.antal }} {{ "handling" if trad.antal == 1 else "handlingar" }}{% if trad.antal >= 500 %} (de 500 senaste){% endif %}</h2>
     {% for a in trad.arenden %}
     <section class="bladdra-arende">
-        <h3><a href="{{ ('/oppet/arenden/' if publik else '/arenden/') ~ a.id }}">Ärende {{ a.arende_nr }}</a> {{ a.rubrik }}
-            <span class="badge">{{ a.typ }}</span>{% if a.status == "AVSLUTAD" %} <span class="badge">Avslutat</span>{% endif %}</h3>
+        <header><span class="ikon-ruta">{{ ikon("mapp") }}</span>
+            <h3><a href="{{ ('/oppet/arenden/' if publik else '/arenden/') ~ a.id }}">Ärende {{ a.arende_nr }}</a> <span class="a-rubrik">{{ a.rubrik }}</span></h3>
+            <span class="badge">{{ a.typ }}</span>{% if a.status == "AVSLUTAD" %} <span class="badge">Avslutat</span>{% endif %}</header>
         {% with rader = a.handlingar %}{% include "_bladdra_rader.html" %}{% endwith %}
     </section>
     {% endfor %}
     {% if trad.fria %}
     <section class="bladdra-arende">
-        <h3>Handlingar utan ärende</h3>
+        <header><span class="ikon-ruta">{{ ikon("dokument") }}</span><h3>Handlingar utan ärende</h3></header>
         {% with rader = trad.fria %}{% include "_bladdra_rader.html" %}{% endwith %}
     </section>
     {% endif %}
-    {% if not trad.arenden and not trad.fria %}<p><em>Inget hittades.</em></p>{% endif %}
+    {% if not trad.arenden and not trad.fria %}<p class="tom-text">Inget hittades. Pröva ett annat ord eller ta bort ett ämne.</p>{% endif %}
     {% endif %}
 </div>
 </div>
+{% endif %}
 {% endblock %}

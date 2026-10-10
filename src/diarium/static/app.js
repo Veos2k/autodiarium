@@ -957,46 +957,6 @@ document.addEventListener('submit', e => {
 });
 
 
-// Beslutssidan: varje begäran är ett hopfällt kort, och bara ett är öppet åt gången.
-// Det öppna kortet sparas i sessionStorage och i adressens #b<id>, så att det är öppet igen när sidan laddas om.
-(function () {
-    var NYCKEL = "beslut-oppen";
-    function kort() { return Array.from(document.querySelectorAll("details.begaran")); }
-    function spara(id) {
-        if (id) sessionStorage.setItem(NYCKEL, id); else sessionStorage.removeItem(NYCKEL);
-        history.replaceState(null, "", location.pathname + location.search + (id ? "#" + id : ""));
-    }
-    function oppna(k, rulla, tyst) {
-        kort().forEach(function (a) { if (a !== k) a.open = false; });
-        k.open = true;
-        // tyst: ändra inte adressen. Chrome rullar till #b<id> när sidan laddats klart om adressen fick den under laddningen.
-        if (tyst) sessionStorage.setItem(NYCKEL, k.id); else spara(k.id);
-        var r = k.getBoundingClientRect();
-        if (rulla && (r.top < 0 || r.top > window.innerHeight)) k.scrollIntoView({ block: "start" });
-    }
-    // En lyssnare för hela sidan, så att den inte läggs till igen efter htmx-uppdateringar.
-    document.addEventListener("click", function (e) {
-        var s = e.target.closest("details.begaran > summary");
-        if (!s || e.target.closest("a")) return;  // länken i rubriken öppnar begäran som vanligt
-        e.preventDefault();
-        var k = s.parentElement;
-        if (k.open) { k.open = false; spara(null); } else { oppna(k, true); }
-    });
-    function aterstall() {
-        var alla = kort();
-        if (!alla.length || alla.some(function (k) { return k.open; })) return;
-        var id = location.hash.startsWith("#b") ? location.hash.slice(1) : sessionStorage.getItem(NYCKEL);
-        var k = (id && document.getElementById(id)) || (alla.length === 1 ? alla[0] : null);
-        // Rulla bara när adressen pekar på kortet (till exempel från Idag). Från menyn ska rubriken synas (användaren 2026-10-08).
-        var fran_adress = location.hash === "#" + (k && k.id);
-        if (k && alla.indexOf(k) >= 0) oppna(k, fran_adress && !aterstalld, !fran_adress);
-        aterstalld = true;
-    }
-    var aterstalld = false;
-    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", aterstall); else aterstall();
-    document.addEventListener("htmx:afterSettle", aterstall);
-})();
-
 // Beslutssidan: var och en av handlingarna kan öppnas och stängas var för sig.
 // Vilka som är öppna sparas i sessionStorage så att de är öppna igen efter laddning.
 (function () {
@@ -1399,11 +1359,3 @@ document.addEventListener('change', e => {
 });
 
 
-// Beslut: en begäran öppen i taget. Väntar bara en, öppnas den direkt (2026-10-10).
-(() => {
-    const alla = [...document.querySelectorAll('details.begaran')];
-    if (alla.length === 1 && !location.hash) alla[0].open = true;
-    alla.forEach(d => d.addEventListener('toggle', () => {
-        if (d.open) alla.forEach(o => { if (o !== d) o.open = false; });
-    }));
-})();

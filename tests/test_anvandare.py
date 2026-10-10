@@ -14,7 +14,8 @@ def test_avstangd_anvandare_loggas_ut_och_kan_inte_logga_in(env):
     from diarium.api import app
     bo = TestClient(app)
     logga_in(bo, "BESLUTSFATTARE")
-    assert bo.get("/beslut", follow_redirects=False).status_code == 200
+    assert bo.get("/beslut/1", follow_redirects=False).status_code in (200, 303)
+    assert bo.get("/", follow_redirects=False).status_code == 200
     logga_in(client, "SYSADMIN")
     bid = rader(db, "SELECT id FROM anvandare WHERE roll = 'BESLUTSFATTARE'")
     soup = BeautifulSoup(client.get("/installningar").text, "html.parser")

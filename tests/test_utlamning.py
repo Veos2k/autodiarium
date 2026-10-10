@@ -16,7 +16,7 @@ from test_flode import _id, _med_handlingar, _post, _soup
 def _beslutad(client, db):
     bid = _med_handlingar(db)
     logga_in(client, "BESLUTSFATTARE")
-    html = client.get("/beslut").text
+    html = client.get(f"/beslut/{bid}").text
     el = BeautifulSoup(html, "html.parser").find(attrs={"hx-post": f"/api/begaran/{bid}/beslut"})
     r = htmx_post(client, html, el, kod=KOD["BESLUTSFATTARE"][1])
     assert r.status_code == 200, r.text

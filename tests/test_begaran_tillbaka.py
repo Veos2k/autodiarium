@@ -89,7 +89,7 @@ def test_beslutsfattaren_skickar_tillbaka_med_skal(env):
         c.execute("UPDATE begaran SET sokning_intygad_at = '2026-10-08T10:00:00+02:00', sokning_intygad_av = ?, "
                   "sokning_platser = '[\"Papper\"]' WHERE id = ?", (rita, bid))
     logga_in(client, "BESLUTSFATTARE")
-    s = BeautifulSoup(client.get("/beslut").text, "html.parser")
+    s = BeautifulSoup(client.get(f"/beslut/{bid}").text, "html.parser")
     # Tydligt att handlingar kan tas bort och att begäran kan skickas tillbaka.
     assert s.select_one(f"form.ta-bort-handling[hx-post='/api/begaran/{bid}/ta-bort']")
     assert s.select_one(f"#tillbaka-{bid} form[hx-post='/api/begaran/{bid}/tillbaka'] textarea[name=skal]")
@@ -119,4 +119,4 @@ def test_fran_beslut_listar_inte_hela_diariet(env):
         s = BeautifulSoup(client.get(url).text, "html.parser")
         assert not s.select_one("table.traffar"), url
     s = BeautifulSoup(client.get(f"/begaran/{bid}?fran_sida=beslut").text, "html.parser")
-    assert s.select_one(f"a[href='/beslut#b{bid}']")
+    assert s.select_one(f"a[href='/beslut/{bid}']")

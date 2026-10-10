@@ -38,6 +38,8 @@
             <select id="a-status" name="status" data-skicka-direkt><option value="">Alla</option><option value="OPPEN"{% if a_status == "OPPEN" %} selected{% endif %}>Öppna</option><option value="AVSLUTAD"{% if a_status == "AVSLUTAD" %} selected{% endif %}>Avslutade</option></select></div>
         <div class="form-row"><label for="a-process">Process</label>
             <select id="a-process" name="process" data-skicka-direkt><option value="">Alla</option>{% for pr in processer %}<option value="{{ pr.kod }}"{% if p.process == pr.kod %} selected{% endif %}>{{ pr.kod }} {{ pr.namn }}</option>{% endfor %}</select></div>
+        <div class="form-row"><label for="a-beslut">Beslut</label>
+            <select id="a-beslut" name="beslut" data-skicka-direkt><option value="">Alla</option>{% for k, namn in [("UTLAMNANDE", "Lämnat ut allt"), ("DELVIS_AVSLAG", "Lämnat ut med maskning"), ("AVSLAG", "Avslag"), ("INGET", "Inget beslut än")] %}<option value="{{ k }}"{% if a_beslut == k %} selected{% endif %}>{{ namn }}</option>{% endfor %}</select></div>
     </div>
     {% endif %}
 </form>
@@ -45,13 +47,13 @@
 {% if visa == "arenden" %}
 {% macro ath(kol, text) %}<th scope="col"{% if a_sort == kol %} aria-sort="{{ 'ascending' if a_ordning == 'stigande' else 'descending' }}"{% endif %}><a class="sortera" href="{{ asortlank(kol) }}">{{ text }}{% if a_sort == kol %} <span aria-hidden="true">{{ "▲" if a_ordning == "stigande" else "▼" }}</span>{% endif %}</a></th>{% endmacro %}
 <div id="resultat">
-    <div class="resultathuvud"><h2>{% if a_typ == "begaran" %}{% if q or a_status or p.process %}{{ arenden_antal }} {{ "begäran" if arenden_antal == 1 else "begäranden" }}{% else %}Alla begäranden ({{ arenden_antal }}){% endif %}{% elif q or a_status or a_typ or p.process %}{{ arenden_antal }} {{ "ärende" if arenden_antal == 1 else "ärenden" }}{% if not a_typ and typ_antal.get("begaran") %}, varav {{ typ_antal.begaran }} {{ "begäran" if typ_antal.begaran == 1 else "begäranden" }}{% endif %}{% else %}Alla ärenden ({{ arenden_antal }}){% if typ_antal.get("begaran") %}, varav {{ typ_antal.begaran }} {{ "begäran" if typ_antal.begaran == 1 else "begäranden" }}{% endif %}{% endif %}</h2></div>
+    <div class="resultathuvud"><h2>{% if a_typ == "begaran" %}{% if q or a_status or a_beslut or p.process %}{{ arenden_antal }} {{ "begäran" if arenden_antal == 1 else "begäranden" }}{% else %}Alla begäranden ({{ arenden_antal }}){% endif %}{% elif q or a_status or a_beslut or a_typ or p.process %}{{ arenden_antal }} {{ "ärende" if arenden_antal == 1 else "ärenden" }}{% if not a_typ and typ_antal.get("begaran") %}, varav {{ typ_antal.begaran }} {{ "begäran" if typ_antal.begaran == 1 else "begäranden" }}{% endif %}{% else %}Alla ärenden ({{ arenden_antal }}){% if typ_antal.get("begaran") %}, varav {{ typ_antal.begaran }} {{ "begäran" if typ_antal.begaran == 1 else "begäranden" }}{% endif %}{% endif %}</h2></div>
     {% if arenden_lista %}
     <div class="tabellram"><table class="traffar arenden">
         <caption class="visually-hidden">Ärenden. Klicka på en kolumnrubrik för att sortera.</caption>
-        <thead><tr>{{ ath("nr", "Nr") }}{{ ath("rubrik", "Rubrik") }}{{ ath("process", "Process") }}{{ ath("oppnad", "Öppnat") }}{{ ath("antal", "Handlingar") }}{{ ath("status", "Status") }}</tr></thead>
+        <thead><tr>{{ ath("nr", "Nr") }}{{ ath("rubrik", "Rubrik") }}{{ ath("process", "Process") }}{{ ath("oppnad", "Öppnat") }}{{ ath("antal", "Handlingar") }}{{ ath("beslut", "Beslut") }}{{ ath("status", "Status") }}</tr></thead>
         <tbody>
-        {% with kolumner = 6, antal_alla = arenden_antal %}{% include "_arende_rader.html" %}{% endwith %}
+        {% with kolumner = 7, antal_alla = arenden_antal %}{% include "_arende_rader.html" %}{% endwith %}
         </tbody>
     </table></div>
     {% else %}

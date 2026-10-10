@@ -111,7 +111,7 @@ def trad(conn, publik=False, process=None, ar=None, taggar=(), q=""):
     processer = [dict(r) for r in conn.execute(
         "SELECT p.kod, p.namn, COUNT(h.id) AS antal FROM process p JOIN (SELECT h.id, h.process_kod " + bas + sql
         + ") h ON h.process_kod = p.kod GROUP BY p.kod ORDER BY p.kod", par)]
-    ut = {"processer": processer, "ar": [], "arenden": [], "fria": [], "taggar": [], "antal": 0}
+    ut = {"processer": processer, "ar": [], "arenden": [], "fria": [], "taggar": [], "antal": 0, "senaste": []}
     if process:
         sql, par = _filter(conn, publik, process=process, taggar=taggar, q=q)
         ut["ar"] = [dict(r) for r in conn.execute(
@@ -122,7 +122,13 @@ def trad(conn, publik=False, process=None, ar=None, taggar=(), q=""):
         "SELECT tg.slug, tg.namn, COUNT(*) AS antal FROM handling_tagg ht JOIN tagg tg ON tg.id = ht.tagg_id "
         "WHERE tg.godkand = 1 AND ht.handling_id IN (SELECT h.id " + bas + sql + ") "
         "GROUP BY tg.id ORDER BY antal DESC, tg.namn LIMIT 20", par)]
+    ut["totalt"] = sum(p["antal"] for p in processer)
     if not ((process and ar) or q or taggar):
+        if not process:  # startsidan: de senaste handlingarna, så att sidan inte är tom (2026-10-11)
+            sql, par = _filter(conn, publik)
+            ut["senaste"] = [dict(r, markerad=bool(json.loads(r["sekretess_lagrum"] or "[]"))) for r in conn.execute(
+                "SELECT h.id, h.lopnr, h.beskrivning, h.riktning, h.process_kod, " + _datum_sql() + " AS datum, "
+                "h.sekretess_lagrum, a.arende_nr " + bas + sql + " ORDER BY datum DESC, h.id DESC LIMIT 6", par)]
         return ut
     rader = [dict(r) for r in conn.execute(
         "SELECT h.id, h.lopnr, h.beskrivning, h.riktning, " + _datum_sql() + " AS datum, h.sekretess_lagrum, "

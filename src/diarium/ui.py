@@ -514,7 +514,7 @@ def _instruktion(user):
 
 
 _TILLBAKA = [(r"/", "Till Idag"), (r"/begaran/\d+", "Till begäran"),
-             (r"/beslut", "Till Beslut"), (r"/sok", "Till sökningen"), (r"/arenden/\d+", "Till ärendet"),
+             (r"/beslut/\d+", "Till beslutet"), (r"/sok", "Till sökningen"), (r"/arenden/\d+", "Till ärendet"),
              (r"/handlingar/\d+", "Till handlingen"), (r"/skapa", "Till Skapa"), (r"/wiki(/.*)?", "Till Lagwiki"),
              (r"/hjalp(/.*)?", "Till hjälpen"), (r"/sa-arbetar-vi", "Till Så arbetar vi")]
 
@@ -878,20 +878,21 @@ def register_ui_routes(app):
                 res = sok_lista(conn, p, sida=1, per_sida=visade) if visade and visa == "handlingar" else sok_lista(conn, p, sida=sida)
             arenden = []
             a_status, a_typ = qp.get("status", ""), qp.get("typ", "")
+            a_beslut = qp.get("beslut", "") if visa == "arenden" else ""
             a_sort = qp.get("sort", "nr") if visa == "arenden" else "nr"
             a_ordning = qp.get("ordning", "fallande") if visa == "arenden" else "fallande"
             a_process = p["process"] if visa == "arenden" else ""
-            arenden_antal = arende_antal(conn, p["q"], a_status if visa == "arenden" else "", a_process, a_typ if visa == "arenden" else "")
+            arenden_antal = arende_antal(conn, p["q"], a_status if visa == "arenden" else "", a_process, a_typ if visa == "arenden" else "", a_beslut)
             # Begäran är också ärenden. Knapparna Alla, Ärenden och Begäran visar hur många av varje det finns med de andra valen.
             if a_typ == "arende":
                 a_typ = "ARENDE"  # gamla länkar: Ärenden heter nu Allmän
-            typ_antal = ({t: arende_antal(conn, p["q"], a_status, a_process, t) for t in ("", *ARENDE_TYPER, "begaran")}
+            typ_antal = ({t: arende_antal(conn, p["q"], a_status, a_process, t, a_beslut) for t in ("", *ARENDE_TYPER, "begaran")}
                          if visa == "arenden" and not bara_rader else {})
             # Visa typ: Alla, Allmän och Begäran alltid, andra typer när det finns sådana ärenden (eller typen är vald).
             typ_val = [(t, namn) for t, namn in [("", "Alla"), *ARENDE_TYPER.items(), ("begaran", "Begäran")]
                        if t in ("", "ARENDE", "begaran") or typ_antal.get(t) or a_typ == t]
             arenden_lista = (arende_lista(conn, p["q"], a_status, a_process, a_typ, a_sort, a_ordning,
-                                          per_sida=visade or PER_SIDA, sida=1 if visade else sida) if visa == "arenden" else [])
+                                          per_sida=visade or PER_SIDA, sida=1 if visade else sida, beslut=a_beslut) if visa == "arenden" else [])
             grupper = tagg_grupper(conn) if not bara_rader else []
         finally:
             conn.close()
@@ -930,7 +931,7 @@ def register_ui_routes(app):
         snabb_aktiv = any(a for _, _, a in snabb)
 
         def arende_url(**andra):
-            par = {"visa": "arenden", "q": p["q"], "status": a_status, "typ": a_typ, "process": a_process,
+            par = {"visa": "arenden", "q": p["q"], "status": a_status, "typ": a_typ, "process": a_process, "beslut": a_beslut,
                    "sort": a_sort, "ordning": a_ordning, **andra}
             return "/sok?" + urlencode([(k, v) for k, v in par.items() if v])
         if visa == "arenden":
@@ -958,13 +959,13 @@ def register_ui_routes(app):
             "sida_nu": sida_nu, "sidor": sidor, "visar": visar, "fler_url": fler_url,
             "max_visa": MAX_VISA, "auto_visa": AUTO_VISA, "per_sida": PER_SIDA,
             "csv_url": None if visa == "arenden" else "/sok.csv?" + urlencode([(k, v) for k, v in bas]),
-            "visa": visa, "arenden_lista": arenden_lista, "arenden_antal": arenden_antal, "a_status": a_status, "a_typ": a_typ,
+            "visa": visa, "arenden_lista": arenden_lista, "arenden_antal": arenden_antal, "a_status": a_status, "a_typ": a_typ, "a_beslut": a_beslut,
             "typ_antal": typ_antal, "typ_val": typ_val if visa == "arenden" and not bara_rader else [], "typlank": lambda t: arende_url(typ=t),
             "a_sort": a_sort, "a_ordning": a_ordning, "processnamn": {k: v["namn"] for k, v in IHP.items()},
             "flik_handlingar": "/sok" + ("?" + urlencode({"q": p["q"]}) if p["q"] else ""),
             "flik_arenden": "/sok?" + urlencode({"visa": "arenden", **({"q": p["q"]} if p["q"] else {})}),
             "asortlank": lambda kol: "/sok?" + urlencode({"visa": "arenden", **({"q": p["q"]} if p["q"] else {}),
-                                                          **({"status": a_status} if a_status else {}), **({"typ": a_typ} if a_typ else {}),
+                                                          **({"status": a_status} if a_status else {}), **({"typ": a_typ} if a_typ else {}), **({"beslut": a_beslut} if a_beslut else {}),
                                                           **({"process": p["process"]} if p["process"] else {}), "sort": kol,
                                                           "ordning": "stigande" if a_sort == kol and a_ordning == "fallande" else
                                                           ("fallande" if a_sort == kol or kol in ("nr", "oppnad", "antal") else "stigande")}),
@@ -1454,16 +1455,27 @@ def register_ui_routes(app):
             conn.close()
 
     @app.get("/beslut")
-    async def beslut_page(request: Request):
+    async def beslut_utan_arende(request: Request):
+        """Ingen lista här (användaren 2026-10-11): listan över det som ska prövas står på Idag."""
+        require_user(request)
+        from fastapi.responses import RedirectResponse
+        return RedirectResponse("/", status_code=303)
+
+    @app.get("/beslut/{id}")
+    async def beslut_page(request: Request, id: int):
+        """Sidan Beslut för en begäran: bara det ärendet. Man fattar beslut eller går tillbaka till Idag."""
         user = require_user(request)
         if user["roll"] not in ("ADMIN", "BESLUTSFATTARE"):
             raise HTTPException(403, "Revisorn har inte tillgång till den här sidan.")
-        from .beslutsvy import beslut_data, senaste_beslut
+        from .beslutsvy import beslut_data
         from .store import get_store
         from .katalog import LAGRUM
         conn = get_db()
         try:
-            data = beslut_data(conn, get_store(), user)
+            data = [b for b in beslut_data(conn, get_store(), user, begaran_id=id) if b["id"] == id]
+            if not data:  # beslutad, utan handlingar eller finns inte: begärans egen sida visar läget
+                from fastapi.responses import RedirectResponse
+                return RedirectResponse(f"/begaran/{id}", status_code=303)
             for b in data:
                 extra = conn.execute("SELECT kalla_handling_id, kontroll_notering, sokord, sokande, sokande_kontakt, "
                                      "onskad_form FROM begaran WHERE id = ?", (b["id"],)).fetchone()
@@ -1475,19 +1487,15 @@ def register_ui_routes(app):
                 if b["anonym_prov"]:
                     b["fraga_mall"] = svarsmall(conn, "fraga_frivillig_for_provning", b.get("arende_nr"), b,
                                                 {"{{skal_till_fragan}}": "[skriv varför du frågar]"})
-            senaste = senaste_beslut(conn)
             from .delegation import personer_med_ratt
             med_ratt = personer_med_ratt(conn)
             fyra_ogon = (conn.execute("SELECT varde FROM installning WHERE nyckel = 'fyra_ogon'").fetchone() or ["0"])[0] == "1"
             demo_kod_ = demo_kod(conn, user)
-            from . import overklagande as _overk  # överklagande och korshänvisningar (overklagande.py)
-            overk_beslut = _overk.beslut_rader(conn, [s["id"] for s in senaste])
         finally:
             conn.close()
         html = render_template("beslut.html", {"active": "beslut", "user": user, "begaraner": data, "koder": KODER,
-                                               "senaste": senaste, "lagrum_lista": sorted(LAGRUM),
-                                               "med_ratt": med_ratt, "fyra_ogon": fyra_ogon, "demo_kod": demo_kod_,
-                                               "overk_beslut": overk_beslut})
+                                               "lagrum_lista": sorted(LAGRUM),
+                                               "med_ratt": med_ratt, "fyra_ogon": fyra_ogon, "demo_kod": demo_kod_})
         return Response(html, media_type="text/html")
 
     @app.get("/logg/verifiera")

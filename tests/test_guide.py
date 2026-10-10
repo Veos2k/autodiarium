@@ -77,7 +77,7 @@ def test_att_gora_per_roll_och_i_arbetets_ordning(env):
     ordning = ["in", "samla", "prova", "skicka"]
     assert [ordning.index(p["fas"]) for p in admin] == sorted(ordning.index(p["fas"]) for p in admin)
     bo = _att_gora(client, db, "BESLUTSFATTARE")
-    assert any(p["fas"] == "prova" and p["url"].startswith("/beslut#b") for p in bo)
+    assert any(p["fas"] == "prova" and p["url"].startswith("/beslut/") for p in bo)
     assert not any(p["id"] == "granska" for p in bo), "bara registratorn granskar handlingar"
     assert _att_gora(client, db, "REVISOR") == []
     # Idag visar faserna numrerade i samma ordning som stegen på Begäran.
@@ -102,7 +102,7 @@ def test_forsenat_forst_inom_fasen(env):
     c.execute("UPDATE begaran SET mottagen_at = '2020-01-01T09:00:00', tidsmal_at = '2020-01-02T09:00:00' WHERE id = ?", (bid,))
     c.commit()
     forsta = [p for p in _att_gora(client, db, "BESLUTSFATTARE") if p["fas"] == "prova"][0]
-    assert forsta["tid"].startswith("Försenad") and forsta["url"] == f"/beslut#b{bid}"
+    assert forsta["tid"].startswith("Försenad") and forsta["url"] == f"/beslut/{bid}"
 
 
 def test_idag_har_ingen_begaranlista_och_ingen_uppladdning(env):
@@ -135,10 +135,9 @@ def test_beslutsdokument_vantar_inte_i_att_granska(env):
     bid = c.execute("SELECT MIN(b.id) FROM begaran b WHERE EXISTS (SELECT 1 FROM begaran_handling bh "
                     "WHERE bh.begaran_id = b.id) AND b.status = 'NY'").fetchone()[0]
     logga_in(client, "BESLUTSFATTARE")
-    html = client.get("/beslut").text
     from test_klickbarhet import _knapp
     from test_ui_flows import htmx_post, KOD
-    html, el = _knapp(client, "/beslut", f"/api/begaran/{bid}/beslut")
+    html, el = _knapp(client, f"/beslut/{bid}", f"/api/begaran/{bid}/beslut")
     assert htmx_post(client, html, el, kod=KOD["BESLUTSFATTARE"][1]).status_code == 200
     rader = c.execute("SELECT id, avsandare, granskad_av FROM handling WHERE beskrivning LIKE 'Beslut – %'").fetchall()
     assert rader

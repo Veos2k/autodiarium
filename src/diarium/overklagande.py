@@ -1053,7 +1053,7 @@ def begaran_vy(conn, user, begaran_id):
 
 
 def beslut_rader(conn, beslut_ids):
-    """För listan Senaste beslut: för varje beslut om det går att registrera ett överklagande och hur det står till."""
+    """För beslutslistor: för varje beslut om det går att registrera ett överklagande och hur det står till."""
     ut = {}
     for bid in beslut_ids:
         b = conn.execute("SELECT b.id, bg.id AS begaran_id FROM beslut b JOIN begaran bg ON bg.arende_id = b.arende_id "
@@ -1136,7 +1136,7 @@ def att_gora_punkter(conn, user):
         if o["omprovning_pagar"]:
             if beslutar:
                 ut.append(("prova", f"{vad}: pröva beslutet på nytt på sidan Beslut. Det får inte fördröja överlämnandet",
-                           f"/beslut#b{o['begaran_id']}", "", 0, f"o{o['id']}-omprova"))
+                           f"/beslut/{o['begaran_id']}", "", 0, f"o{o['id']}-omprova"))
             continue
         if o["rp"]["skickas_vidare"]:
             if beslutar:

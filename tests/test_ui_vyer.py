@@ -8,7 +8,7 @@ import sqlite3
 
 from bs4 import BeautifulSoup
 
-from test_ui_flows import env, htmx_post, logga_in, rader  # noqa: F401  (env är en fixture)
+from test_ui_flows import env, htmx_post, logga_in, rader, beslut_url, beslut_alla  # noqa: F401  (env är en fixture)
 
 ISO = re.compile(r"\d{4}-\d\d-\d\dT\d\d")
 RAA_ENUM = re.compile(r"\b(ALLMAN|OPPEN|BEGARAN_GDPR|BEGARAN_TF|FORSLAG_KLART|NY|EJ_ALLMAN|INKOMMEN|UPPRATTAD)\b")
@@ -39,9 +39,9 @@ def test_datum_visas_lasbart(env):
 
 
 def test_inga_raa_koder_i_vyerna(env):
-    client, _ = env
+    client, db = env
     logga_in(client, "ADMIN")
-    for url in ("/", "/sok?q=faktura", "/arenden/1", "/arenden/2", "/beslut"):
+    for url in ("/", "/sok?q=faktura", "/arenden/1", "/arenden/2", beslut_url(db)):
         t = text(sida(client, url))
         assert not RAA_ENUM.search(t), (url, RAA_ENUM.search(t).group(0))
 
@@ -133,9 +133,9 @@ def test_hjalp_rubriker_pa_svenska(env):
 # ---------- B: Beslut (Redaction Studio) ----------
 
 def test_beslutsvyn_visar_begaran_med_handlingar(env):
-    client, _ = env
+    client, db = env
     logga_in(client, "BESLUTSFATTARE")
-    soup = BeautifulSoup(sida(client, "/beslut"), "html.parser")
+    soup = BeautifulSoup(beslut_alla(client, db), "html.parser")
     kort = soup.select(".begaran")
     assert len(kort) >= 2, "begäran som registratorn har lämnat ska visas"
     assert not soup.find(string=lambda s: s and "registerutdrag" in s), "begäran som inte är lämnad ska inte visas"
@@ -147,7 +147,7 @@ def test_beslutsvyn_visar_begaran_med_handlingar(env):
 def test_beslutsvyn_visar_sidbild_med_maskningsruta(env):
     client, db = env
     logga_in(client, "BESLUTSFATTARE")
-    soup = BeautifulSoup(sida(client, "/beslut"), "html.parser")
+    soup = BeautifulSoup(beslut_alla(client, db), "html.parser")
     img = soup.select("img.sida")
     assert img, "sidorna ska visas som bilder (img.sida)"
     r = client.get(img[0]["src"], follow_redirects=False)
@@ -169,7 +169,7 @@ def test_beslut_delvis_avslag_fran_vyn(env):
     """Hela vägen i webbläsaren: kryssa checklistan, välj delvis avslag, bekräfta med sin kod."""
     client, db = env
     logga_in(client, "BESLUTSFATTARE")
-    html = sida(client, "/beslut")
+    html = beslut_alla(client, db)
     soup = BeautifulSoup(html, "html.parser")
     form = _beslutsformular(soup, "Utredning – kränkande behandling")
     assert form.get("hx-post", "").startswith("/api/begaran/")
@@ -191,23 +191,17 @@ def test_beslut_delvis_avslag_fran_vyn(env):
     bid = rader(db, "SELECT id FROM beslut LIMIT 1")
     p = client.get(f"/api/beslut/{bid}/paket", follow_redirects=False)
     assert p.status_code == 200
-    # Beslutet syns i listan "Senaste beslut" med länk till PDF och paket.
-    s = BeautifulSoup(sida(client, "/beslut"), "html.parser")
-    lista = s.find(id="senaste")
-    assert lista is not None and lista.find(["h2"]).get_text(strip=True) == "Senaste beslut"
-    rad = lista.find("tr", attrs={"data-beslut": str(bid)})
-    assert rad is not None
-    t = rad.get_text(" ", strip=True)
-    assert "Delvis avslag" in t and "Bo Beslutsfattare" in t and "DELVIS_AVSLAG" not in t
-    assert re.search(r"\d{4}-\d{2}-\d{2}", t) and "T" not in re.findall(r"\d{4}-\d{2}-\d{2}\S*", t)[0][10:]
-    pdf = rad.find("a", string=re.compile("Beslut \\(PDF\\)"))
-    assert pdf and client.get(pdf["href"], follow_redirects=False).content[:4] == b"%PDF"
-    assert rad.find("a", href=f"/api/beslut/{bid}/paket") is not None
+    # Beslutet syns i Sök, filtret Beslut (i stället för listan Senaste beslut, 2026-10-11), och begäran har paketet.
+    beg = rader(db, f"SELECT b.id FROM begaran b JOIN beslut x ON x.arende_id = b.arende_id WHERE x.id = {bid}")
+    s = BeautifulSoup(sida(client, "/sok?visa=arenden&beslut=DELVIS_AVSLAG"), "html.parser")
+    celler = s.select("td.beslutcell")
+    assert celler and "Maskning" in celler[0].get_text() and "DELVIS_AVSLAG" not in s.get_text()
+    assert re.search(r"\d{4}-\d{2}-\d{2}", celler[0].get_text())
+    assert BeautifulSoup(sida(client, f"/begaran/{beg}"), "html.parser").find("a", href=f"/api/beslut/{bid}/paket")
     # Registratorn (ADMIN) skickar handlingarna, så hen får också paketet. Andra får det inte.
     client.cookies.clear()
     logga_in(client, "ADMIN")
-    rad = BeautifulSoup(sida(client, "/beslut"), "html.parser").find("tr", attrs={"data-beslut": str(bid)})
-    assert rad is not None and rad.find("a", href=f"/api/beslut/{bid}/paket") is not None
+    assert BeautifulSoup(sida(client, f"/begaran/{beg}"), "html.parser").find("a", href=f"/api/beslut/{bid}/paket")
     assert client.get(f"/api/beslut/{bid}/paket", follow_redirects=False).status_code == 200
     client.cookies.clear()
     logga_in(client, "REVISOR")
@@ -217,7 +211,7 @@ def test_beslut_delvis_avslag_fran_vyn(env):
 def test_beslut_utan_ratt_kod_nekas(env):
     client, db = env
     logga_in(client, "BESLUTSFATTARE")
-    soup = BeautifulSoup(sida(client, "/beslut"), "html.parser")
+    soup = BeautifulSoup(beslut_alla(client, db), "html.parser")
     form = _beslutsformular(soup, "Utredning – kränkande behandling")
     form.find(attrs={"name": "step_up"})["value"] = "fel-kod"
     r = htmx_post(client, str(soup), form)
@@ -226,9 +220,9 @@ def test_beslut_utan_ratt_kod_nekas(env):
 
 
 def test_lagrum_lankar_till_lagwikin(env):
-    client, _ = env
+    client, db = env
     logga_in(client, "BESLUTSFATTARE")
-    for url in ("/handlingar/14", "/beslut"):
+    for url in ("/handlingar/14", beslut_url(db, rader(db, "SELECT bh.begaran_id FROM begaran_handling bh JOIN begaran b ON b.id = bh.begaran_id WHERE bh.handling_id = 14 AND b.status = 'NY' LIMIT 1"))):
         soup = BeautifulSoup(sida(client, url), "html.parser")
         lank = [a for a in soup.find_all("a", href=True) if a["href"] == "/wiki/osl-23#p2"]
         assert lank and lank[0].get_text(strip=True).startswith("OSL 23:2"), url

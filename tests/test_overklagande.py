@@ -513,10 +513,7 @@ def test_knapparna_och_idag(env):
     knapp = f"/begaran/{bid}/overklaga"
     assert _sida(rita, f"/begaran/{bid}").find("a", href=knapp, string="Registrera överklagande")
     assert not _sida(bo, f"/begaran/{bid}").find("a", href=knapp), "bara registratorn registrerar"
-    # På sidan Beslut, i listan Senaste beslut.
-    rad = _sida(rita, "/beslut").find("tr", attrs={"data-beslut": str(rader(db, "SELECT MAX(id) FROM beslut"))})
-    assert rad.find("a", href=knapp, string="Registrera överklagande")
-    assert not _sida(bo, "/beslut").find("a", href=knapp)
+    # Senaste beslut på sidan Beslut finns inte längre (2026-10-11): knappen står på begäran.
     # Inget överklagande än: ingen rad på Idag.
     assert "Överklagande" not in _sida(rita, "/").find(id="att-gora").get_text()
     r = _overklaga(rita, bid)
@@ -883,14 +880,14 @@ def test_omprovning_visas_och_kan_bara_goras_av_den_som_far_besluta(env):
     assert rader(db, f"SELECT omprovning_pagar FROM overklagande WHERE id = {oid}") == 0
     # Starten loggas, och rutorna i beslutet läggs som förslag igen på sidan Beslut.
     r = _ompr_start(bo, oid)
-    assert r.status_code == 200 and r.headers["HX-Redirect"] == f"/beslut#b{bid}"
+    assert r.status_code == 200 and r.headers["HX-Redirect"] == f"/beslut/{bid}"
     assert unquote(r.headers["X-Klart"]).startswith("Klart. Omprövningen är påbörjad")
     assert rader(db, f"SELECT omprovning_pagar FROM overklagande WHERE id = {oid}") == 1
     assert len(_forslag(db)) == 2
     assert rader(db, f"SELECT COUNT(*) FROM audit_logg WHERE tabell = 'overklagande' AND rad_id = '{oid}' AND orsak = 'Omprövning av beslutet påbörjad'") == 1
     assert _ompr_start(bo, oid).status_code == 400, "redan påbörjad"
     # Sidan Beslut visar begäran med en tydlig text, utan att man kan maska mer.
-    b = _sida(bo, "/beslut").find(id=f"b{bid}")
+    b = _sida(bo, f"/beslut/{bid}").find(id=f"b{bid}")
     assert b is not None
     t = b.find(id=f"omprovning-{bid}").get_text(" ", strip=True)
     assert "mer" in t and "avslå" in t and "skyndsamt" in t and "förfaller" in t
@@ -899,8 +896,8 @@ def test_omprovning_visas_och_kan_bara_goras_av_den_som_far_besluta(env):
     # Överklagandets ärende och begäran visar att omprövningen pågår, och Idag leder till sidan Beslut.
     assert "Omprövningen pågår" in _sida(bo, f"/arenden/{aid}").find(id="omprovning").get_text()
     assert not _sida(bo, f"/arenden/{aid}").find("textarea", id="y-skal"), "yttrande och paket väntar på omprövningen"
-    assert _sida(rita, f"/begaran/{bid}").find(id="overklagande").find("a", href=f"/beslut#b{bid}")
-    rad = _sida(bo, "/").find(id="att-gora").find("a", href=f"/beslut#b{bid}")
+    assert _sida(rita, f"/begaran/{bid}").find(id="overklagande").find("a", href=f"/beslut/{bid}")
+    rad = _sida(bo, "/").find(id="att-gora").find("a", href=f"/beslut/{bid}")
     assert rad and "pröva beslutet på nytt" in rad.get_text() and "inte fördröja" in rad.get_text()
     assert _form(bo, f"/api/overklaganden/{oid}/paket").status_code == 400, "paketet väntar på omprövningen"
 
@@ -915,7 +912,7 @@ def test_avbryt_omprovning(env):
     assert _form(bo, f"/api/overklaganden/{oid}/omprovning/avbryt").status_code == 200
     assert rader(db, f"SELECT omprovning_pagar FROM overklagande WHERE id = {oid}") == 0
     assert _forslag(db) == [], "förslagen från omprövningen är borttagna"
-    assert not _sida(bo, "/beslut").find(id=f"b{bid}")
+    assert bo.get(f"/beslut/{bid}", follow_redirects=False).headers["location"] == f"/begaran/{bid}"
     assert rader(db, f"SELECT COUNT(*) FROM audit_logg WHERE tabell = 'overklagande' AND rad_id = '{oid}' AND orsak = 'Omprövningen avbruten'") == 1
     assert rader(db, f"SELECT status FROM begaran WHERE id = {bid}") != "NY"
     assert _sida(bo, f"/arenden/{aid}").find("textarea", id="y-skal"), "överklagandet går vidare som förut"
@@ -1090,7 +1087,7 @@ def test_omprovning_efter_overlamnande_visar_paminnelse_till_kammarratten(env):
     assert s.find("form", attrs={"hx-post": f"/api/overklaganden/{oid}/omprovning"})
     assert not s.find(id="underratta-kammarratt")
     assert _ompr_start(bo, oid).status_code == 200
-    assert "Överklagandet är redan skickat till Kammarrätten i Stockholm" in _sida(bo, "/beslut").find(id=f"omprovning-{bid}").get_text(" ", strip=True)
+    assert "Överklagandet är redan skickat till Kammarrätten i Stockholm" in _sida(bo, f"/beslut/{bid}").find(id=f"omprovning-{bid}").get_text(" ", strip=True)
     r = _nytt_beslut(bo, bid, "UTLAMNANDE", [])
     assert r.status_code == 200, r.text
     o = _rader(db, f"SELECT * FROM overklagande WHERE id = {oid}")[0]

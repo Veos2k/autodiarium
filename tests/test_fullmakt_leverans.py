@@ -139,7 +139,7 @@ def test_beslut_blockeras_tills_fullmakten_ar_kontrollerad(env):
     assert varning and "Fullmakten är inte kontrollerad" in varning.get_text() and "Olof Ombudsson" in varning.get_text()
     assert "Ladda först upp fullmakten" in varning.get_text()
     _roll(client, "BESLUTSFATTARE")
-    sida = _soup(client, "/beslut")
+    sida = _soup(client, f"/beslut/{JOURNALIST}")
     d = sida.select_one(f"#b{JOURNALIST}")
     assert "Olof Ombudsson" in d.get_text() and "vårdnadshavare för elev" in d.get_text(), "ombudet syns vid sekretessprövningen"
     assert d.select_one(".fullmakt-varning") and not d.select_one("form.beslut"), "beslutsformuläret ersätts av varningen"
@@ -159,7 +159,7 @@ def test_beslut_blockeras_tills_fullmakten_ar_kontrollerad(env):
     s = _soup(client, f"/begaran/{JOURNALIST}")
     assert not s.select_one(".fullmakt-varning") and "Fullmakten är kontrollerad av Rita Registrator" in s.select_one("#fullmakt").get_text()
     _roll(client, "BESLUTSFATTARE")
-    d = _soup(client, "/beslut").select_one(f"#b{JOURNALIST}")
+    d = _soup(client, f"/beslut/{JOURNALIST}").select_one(f"#b{JOURNALIST}")
     assert d.select_one("form.beslut") and "Fullmakten är kontrollerad av" in d.get_text()
     r = _besluta(client, JOURNALIST)
     assert r.status_code == 200, r.text
@@ -267,7 +267,7 @@ def test_sekretess_stoppar_epost_och_lank_vid_beslutet(env):
     client, db = env
     _roll(client, "BESLUTSFATTARE")
     assert _rad(db, KARIN)["onskad_form"] == "EPOST"
-    s = _soup(client, "/beslut")
+    s = _soup(client, f"/beslut/{KARIN}")
     d = s.select_one(f"#b{KARIN}")
     val = d.select_one("select[name=onskad_form]")
     assert val and d.select_one("select[name=sekretess_utlamnas]"), "valet visas när något kan lämnas ut trots sekretess"

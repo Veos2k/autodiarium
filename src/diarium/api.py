@@ -2904,7 +2904,7 @@ async def begaran_till_provning(request: Request, id: int):
             # avslag kan ändå lämna ut det som är offentligt. Sidan Beslut visar då bara det valet, och "Be … pröva".
             return Response(content=json.dumps({"ok": True}),
                             headers=kvitto("Sökningen är intygad. Pröva begäran här." if nytt_intyg else None,
-                                           **{"HX-Redirect": f"/beslut#b{id}"}),  # sidan Beslut öppnas
+                                           **{"HX-Redirect": f"/beslut/{id}"}),  # sidan Beslut öppnas
 
                             media_type="application/json")
         # Annars måste vi tilldela någon som får besluta

@@ -6,9 +6,9 @@
 <p><span class="badge {{ o.status_klass }}">{{ o.status_text }}</span>
     Beslutet överklagades: <a href="/arenden/{{ o.arende_id }}#overklagande">ärende {{ o.arende_nr }}</a>.
     {% if o.status == "OVERKLAGAD" %}Överklagandet {{ "kom in i tid" if o.rp.i_tid else ("kom in för sent, men får inte avvisas" if o.rp.undantag else "kom in för sent") }}. Skolan prövar det.
-    {% if o.omprovning_pagar %}<a href="/beslut#b{{ o.begaran_id }}">Skolan prövar beslutet på nytt.</a>{% elif o.omprovning_beslut_id %}Skolan har ändrat beslutet och lämnar ut mer.{% endif %}
+    {% if o.omprovning_pagar %}<a href="/beslut/{{ o.begaran_id }}">Skolan prövar beslutet på nytt.</a>{% elif o.omprovning_beslut_id %}Skolan har ändrat beslutet och lämnar ut mer.{% endif %}
     {% elif o.status == "OVERLAMNAD" %}Skickat till {{ o.kammarratt }} {{ o.overlamnad_at | dag }}. Skolan väntar på domen.
-    {% if o.omprovning_pagar %}<a href="/beslut#b{{ o.begaran_id }}">Skolan prövar beslutet på nytt.</a>{% elif o.omprovning_beslut_id %}Skolan har ändrat beslutet och lämnar ut mer.{% endif %}
+    {% if o.omprovning_pagar %}<a href="/beslut/{{ o.begaran_id }}">Skolan prövar beslutet på nytt.</a>{% elif o.omprovning_beslut_id %}Skolan har ändrat beslutet och lämnar ut mer.{% endif %}
     {% elif o.status == "AVVISAD" %}Avvisades {{ o.avvisad_at | dag }} eftersom det kom in för sent.
     {% elif o.status == "FORFALLEN" %}Förföll {{ o.forfallen_at | dag }}: skolan ändrade beslutet och lämnade ut allt.
     {% else %}Kammarrätten dömde {{ o.dom_at | dag }}: {{ o.utfall_text | lower }}.{% endif %}</p>

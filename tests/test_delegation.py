@@ -67,7 +67,7 @@ def test_registrator_forbereder_maskning_men_beslutar_inte(env):
     assert _post(rita, f"/api/maskning/{ids[-1]}/ta-bort").status_code == 200
     assert _beslut(rita, bid, "DELVIS_AVSLAG", ids[:-1], "admin-token").status_code == 403
     # Beslutssidan säger vem som får besluta och har en knapp för att be hen.
-    s = BeautifulSoup(rita.get("/beslut").text, "html.parser")
+    s = BeautifulSoup(rita.get(f"/beslut/{bid}").text, "html.parser")
     ruta = s.find(class_="behover-ratt")
     assert ruta and "Bo Beslutsfattare" in ruta.get_text() and "Du får inte besluta" in ruta.get_text()
     assert s.find("form", class_="maska-form"), "registratorn ska kunna förbereda maskningen"
@@ -117,7 +117,7 @@ def test_hela_flodet_utkast_underskrift_registrering(env):
     rita2 = _klient(client, "ADMIN")
     bid = _karins_begaran(db)
     ids = [r[0] for r in sqlite3.connect(db).execute(f"SELECT id FROM maskning WHERE fil_id = {_utredning_fil(db)} AND status = 'FORSLAG'")]
-    s = BeautifulSoup(rita2.get("/beslut").text, "html.parser")
+    s = BeautifulSoup(rita2.get(f"/beslut/{bid}").text, "html.parser")
     assert s.find(class_="behover-ratt") is None and s.find("input", attrs={"name": "step_up"})
     assert _beslut(rita2, bid, "DELVIS_AVSLAG", ids, "admin-token").status_code == 200
     # Ett nytt beslut utan Bo tar bort hans rätt.

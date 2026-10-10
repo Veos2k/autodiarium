@@ -1,6 +1,8 @@
 {% extends "base.html" %}
+{% from "_tillbaka.html" import tillbaka_lank %}
 {% block title %}{{ heading }} - Autodiarium{% endblock %}
 {% block heading %}{{ heading }}{% endblock %}
+{% block tillbaka %}{% set tb = tillbaka("/hjalp", "Till hjälpen") %}{{ tillbaka_lank(tb[0], tb[1]) }}{% endblock %}
 {% block content %}
 <article class="kort prosa hjalp-innehall">
 {{ content | safe }}

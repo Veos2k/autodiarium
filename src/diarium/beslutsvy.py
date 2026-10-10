@@ -61,7 +61,8 @@ def _omprovning(conn, begaran_id):
             "beslut_typ": ov.BESLUT_TYPNAMN.get(gammalt["typ"], gammalt["typ"]), "beslut_datum": gammalt["beslutat_at"][:10]}
 
 
-def beslut_data(conn, store, user=None):
+def beslut_data(conn, store, user=None, begaran_id=None):
+    """Begäranden som väntar på beslut. begaran_id: bara den (sidan Beslut visar ett ärende i taget)."""
     ut = []
     user_id = user["id"] if user else None
     # Öppna begäran (status NY) med minst en handling, sorterade så att
@@ -73,8 +74,8 @@ def beslut_data(conn, store, user=None):
             "LEFT JOIN arende a ON a.id = b.arende_id "
             "WHERE (b.status = 'NY' OR EXISTS (SELECT 1 FROM overklagande o WHERE o.begaran_id = b.id AND o.omprovning_pagar = 1 "
             "AND o.status IN ('OVERKLAGAD', 'OVERLAMNAD'))) "
-            "AND EXISTS (SELECT 1 FROM begaran_handling bh WHERE bh.begaran_id = b.id) "
-            "ORDER BY CASE WHEN b.tilldelad_id = ? THEN 0 ELSE 1 END, b.tidsmal_at", (user_id,)):
+            "AND EXISTS (SELECT 1 FROM begaran_handling bh WHERE bh.begaran_id = b.id) AND (? IS NULL OR b.id = ?) "
+            "ORDER BY CASE WHEN b.tilldelad_id = ? THEN 0 ELSE 1 END, b.tidsmal_at", (begaran_id, begaran_id, user_id)):
         b = dict(b)
         b["omprovning"] = _omprovning(conn, b["id"])
         # Vem är begäran tilldelad?

@@ -1456,3 +1456,105 @@ ol.fasflode li.har > a { border-bottom-color: var(--fas-farg); }
 #granska-kort > .rubrik-hjalp { margin-top: .1rem; align-items: center; }
 #granska-kort > .rubrik-hjalp > h2 { margin: 0; }
 .att-gora-fas.tom .fas-nr, ol.fasflode li:not(.har) .fas-nr { background: color-mix(in srgb, var(--fas-farg) 40%, var(--surface)); }
+
+/* Tillbaka: samma ruta, på samma plats, på alla sidor (2026-10-11) */
+.tillbaka-nav { margin: 0 0 .4rem; position: relative; z-index: 1; }
+.tillbaka-lank { display: inline-flex; align-items: center; gap: .5rem; padding: .3rem .9rem .3rem .35rem; border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent); border: 1px solid var(--border); color: var(--primary);
+  font-weight: 600; font-size: .92rem; text-decoration: none; box-shadow: var(--skugga); backdrop-filter: blur(6px);
+  transition: border-color .15s, box-shadow .15s; }
+.tillbaka-lank .pil { display: inline-grid; place-items: center; width: 1.55rem; height: 1.55rem; border-radius: 50%;
+  background: var(--primary); color: var(--on-primary); font-size: .95rem; line-height: 1; transition: transform .15s ease; }
+.tillbaka-lank:hover, .tillbaka-lank:focus-visible { border-color: var(--primary); box-shadow: 0 4px 14px color-mix(in srgb, var(--primary) 18%, transparent); text-decoration: none; }
+.tillbaka-lank:hover .pil { transform: translateX(-3px); }
+
+/* Beslut: ett ärende per sida (2026-10-11) */
+article.beslut-arende > .beslut-huvud { padding-bottom: .6rem; margin-bottom: 1rem; border-bottom: 2px solid var(--fas-prova); }
+article.beslut-arende > .beslut-huvud .begaran-meta { display: block; margin: 0; }
+.badge-fel { color: var(--danger); background: color-mix(in srgb, var(--danger) 9%, var(--surface)); border-color: color-mix(in srgb, var(--danger) 40%, var(--surface)); }
+section.steg-2 > .rubrik-hjalp { margin-top: 0; }
+
+/* ===== Bläddra och Öppet diarium (2026-10-11) ===== */
+.bladdra-hero { position: relative; overflow: hidden; background: linear-gradient(135deg, color-mix(in srgb, var(--primary) 10%, var(--surface)) 0%, var(--surface) 55%, color-mix(in srgb, var(--accent) 10%, var(--surface)) 100%);
+  border: 1px solid color-mix(in srgb, var(--primary) 18%, var(--border)); border-radius: calc(var(--radie) * 1.4);
+  padding: 1.5rem 1.75rem 1.25rem; margin: 0 0 1.25rem; box-shadow: 0 10px 30px color-mix(in srgb, var(--primary) 8%, transparent); }
+.bladdra-hero::after { content: ""; position: absolute; right: -60px; top: -60px; width: 220px; height: 220px; border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%); pointer-events: none; }
+.bladdra-hero .ingress { font-size: 1.15rem; margin: 0 0 .25rem; max-width: 60ch; }
+.bladdra-hero small { color: var(--muted); }
+.bladdra-sok { position: relative; display: flex; gap: .5rem; align-items: center; margin: 1rem 0 .75rem; max-width: 46rem; }
+.bladdra-sok .sok-ikon { position: absolute; left: .9rem; top: 50%; transform: translateY(-50%); color: var(--muted); display: inline-flex; pointer-events: none; }
+.bladdra-sok input[type=search] { flex: 1 1 auto; padding: .85rem 1rem .85rem 2.6rem; font-size: 1.05rem; border-radius: 999px !important;
+  border: 1px solid var(--border-strong); box-shadow: 0 2px 8px rgba(0,0,0,.04); }
+.bladdra-sok input[type=search]:focus { border-color: var(--primary); box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 15%, transparent); outline: none; }
+.bladdra-sok button { border-radius: 999px !important; padding: .8rem 1.4rem; }
+.bladdra-fakta { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1.25rem; margin: 0; color: var(--muted); font-size: .95rem; }
+.bladdra-fakta strong { color: var(--text); font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.bladdra-fakta .knapp { margin-left: auto; }
+.bladdra-rubrik { font-size: 1.05rem; margin: 1.5rem 0 .75rem; color: var(--text); letter-spacing: .01em; }
+.bladdra-taggar { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: 0 0 .5rem; }
+.bladdra-etikett { font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-right: .25rem; }
+.bladdra-taggar .chip { background: var(--surface); border-color: var(--border); font-size: .9rem; }
+.bladdra-taggar .chip .antal { color: var(--muted); font-size: .8rem; margin-left: .15rem; }
+.bladdra-taggar .chip.aktiv .antal { color: inherit; }
+details.fler-taggar { display: contents; }
+details.fler-taggar > summary { display: inline-block; cursor: pointer; color: var(--primary); font-weight: 600; font-size: .9rem; padding: .25rem .5rem; list-style: none; }
+details.fler-taggar > summary::-webkit-details-marker { display: none; }
+/* Processerna som kort */
+ul.process-kort { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .75rem; }
+ul.process-kort a { position: relative; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; gap: .15rem .75rem; align-items: center;
+  padding: 1rem 1.1rem 1.2rem; border-radius: var(--radie); background: var(--surface); border: 1px solid var(--border); box-shadow: var(--skugga);
+  text-decoration: none; color: var(--text); overflow: hidden; transition: transform .15s ease, box-shadow .15s ease, border-color .15s; }
+ul.process-kort a:hover, ul.process-kort a:focus-visible { transform: translateY(-3px); border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--primary) 14%, transparent); }
+.process-kod { grid-row: 1 / 3; display: grid; place-items: center; min-width: 2.9rem; height: 2.9rem; padding: 0 .4rem; border-radius: 12px;
+  background: color-mix(in srgb, var(--primary) 12%, var(--surface)); color: var(--primary); font-weight: 800; font-size: .95rem; font-variant-numeric: tabular-nums; }
+.process-namn { font-weight: 650; font-size: 1.02rem; line-height: 1.25; }
+.process-antal { color: var(--muted); font-size: .88rem; }
+.process-stapel { position: absolute; left: 0; bottom: 0; height: 4px; width: var(--andel, 0%);
+  background: linear-gradient(90deg, var(--primary), var(--accent)); border-radius: 0 4px 0 0; }
+/* År som kort */
+ul.ar-kort { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: .6rem; }
+ul.ar-kort a { display: grid; gap: .1rem; min-width: 8rem; padding: .8rem 1.1rem; border-radius: var(--radie); background: var(--surface);
+  border: 1px solid var(--border); box-shadow: var(--skugga); text-decoration: none; color: var(--text); transition: transform .15s, border-color .15s; }
+ul.ar-kort a:hover { transform: translateY(-2px); border-color: var(--primary); }
+ul.ar-kort .ar { font-size: 1.4rem; font-weight: 800; color: var(--primary); font-variant-numeric: tabular-nums; }
+ul.ar-kort .antal { color: var(--muted); font-size: .85rem; }
+/* Sidomenyn */
+.bladdra-trad { position: sticky; top: 4.5rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radie); padding: .5rem; box-shadow: var(--skugga); }
+.bladdra-stig { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; font-size: .92rem; }
+/* Ärenden och handlingar */
+.bladdra-arende { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radie); padding: .9rem 1rem .6rem; margin: 0 0 .9rem; box-shadow: var(--skugga); border-top: 1px solid var(--border); }
+.bladdra-arende > header { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .6rem; margin-bottom: .4rem; }
+.bladdra-arende > header h3 { margin: 0; font-size: 1.02rem; flex: 1 1 auto; }
+.bladdra-arende .a-rubrik { font-weight: 500; color: var(--muted); }
+.ikon-ruta { display: inline-grid; place-items: center; width: 2rem; height: 2rem; border-radius: 10px; color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 10%, var(--surface)); flex: none; }
+ul.bladdra-handlingar { list-style: none; padding: 0; margin: 0; display: grid; gap: .35rem; }
+ul.bladdra-handlingar li { margin: 0; }
+ul.bladdra-handlingar a { display: grid; grid-template-columns: auto 1fr auto; gap: .75rem; align-items: center; padding: .6rem .75rem;
+  border-radius: calc(var(--radie) * .75); text-decoration: none; color: var(--text); border: 1px solid transparent; transition: background .12s, border-color .12s; }
+ul.bladdra-handlingar a:hover, ul.bladdra-handlingar a:focus-visible { background: color-mix(in srgb, var(--primary) 6%, var(--surface)); border-color: color-mix(in srgb, var(--primary) 25%, var(--border)); }
+.dok-ikon { color: var(--muted); display: inline-flex; }
+.dok-text { display: grid; min-width: 0; }
+.dok-rubrik { font-weight: 600; color: var(--primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dok-text small { color: var(--muted); }
+.dok-meta { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: .35rem .5rem; font-size: .85rem; color: var(--muted); }
+.dok-datum { font-variant-numeric: tabular-nums; }
+.riktning { padding: .05rem .5rem; border-radius: 999px; font-size: .78rem; font-weight: 600; border: 1px solid currentColor; }
+.riktning.in { color: var(--fas-in); } .riktning.upp { color: var(--fas-samla); }
+/* Startsidans lista: samma rader, som ett kort */
+.bladdra-rubrik + ul.bladdra-handlingar { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radie); padding: .4rem; box-shadow: var(--skugga); }
+@media (max-width: 640px) {
+  .bladdra-hero { padding: 1.1rem 1rem 1rem; }
+  .bladdra-fakta .knapp { margin-left: 0; }
+  ul.bladdra-handlingar a { grid-template-columns: auto 1fr; }
+  .dok-meta { grid-column: 2; justify-content: flex-start; }
+  .bladdra-trad { position: static; }
+}
+.bladdra-hero.kompakt .bladdra-hero-text, .bladdra-hero.kompakt .bladdra-fakta { display: none; }
+.bladdra-hero.kompakt { padding: .25rem 1.25rem; }
+.bladdra-hero.kompakt .bladdra-sok { margin: .75rem 0; }
+.bladdra-sok { flex-wrap: nowrap; }
+.bladdra-sok input[type=search] { min-width: 0; }
+@media (max-width: 640px) { .bladdra-sok button { padding: .75rem 1rem; } .bladdra-sok input[type=search] { font-size: 1rem; } }

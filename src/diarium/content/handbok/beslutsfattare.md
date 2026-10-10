@@ -11,7 +11,7 @@ Den här handboken är för dig som har rollen BESLUTSFATTARE. Du prövar om han
 ## Registrera och göra allt själv
 Du kan också registrera. Du har **Skapa** i menyn: lägg in filer och tjänsteanteckningar, starta ärenden och registrera en begäran som kommer in per telefon eller vid ett besök. På en liten skola gör ofta en person hela arbetet: tar emot begäran, tar fram handlingarna, prövar och skickar. Klicka då **Listan är klar – pröva nu** på begäran, så kommer du direkt till prövningen. Vill du att någon annan tittar på en svår fråga öppnar du **Vill du att någon annan prövar** och väljer den personen. Det finns inget krav på att två personer ska vara med.
 
-Du får bara besluta inom din delegation. Du får besluta om maskning och avslag först när du finns med i styrelsens underskrivna delegationsbeslut, som registratorn har registrerat i diariet. Hänvisningen till delegationsbeslutet sparas med varje beslut. Efter beslutet skickar du handlingarna (eller bokar tid för läsning på plats) och markerar begäran som expedierad. **Senaste beslut** visar vad som återstår.
+Du får bara besluta inom din delegation. Du får besluta om maskning och avslag först när du finns med i styrelsens underskrivna delegationsbeslut, som registratorn har registrerat i diariet. Hänvisningen till delegationsbeslutet sparas med varje beslut. Efter beslutet skickar du handlingarna (eller bokar tid för läsning på plats) och markerar begäran som expedierad. Begäran visar vad som återstår. Fattade beslut hittar du i **Sök**, med filtret **Beslut**.
 
 ## Pröva uppgift för uppgift
 Sekretess gäller uppgifter, inte hela handlingar. Gå igenom handlingen och fråga för varje uppgift:
@@ -31,7 +31,7 @@ Du får fråga efter sökandens identitet eller syfte bara om det behövs för a
 ## Maskning i Beslut-vyn
 
 ![Beslut-vyn med en begäran, AI:ns bedömning och en föreslagen maskningsruta på sidan](/static/hjalp/bf_beslut.png)
-1. Klicka på en begäran under **Pröva och besluta** i **Att göra nu** på Idag. Då kommer du till sidan **Beslut**. Här finns alla öppna begäranden som har minst en handling. Det som är tilldelat dig står först. Överst ser du hela begäran, sökorden och de senaste kommentarerna. Klicka på ärendenumret för att se begäransidan med bakgrunden.
+1. Klicka på en begäran under **Pröva och besluta** i **Att göra nu** på Idag. Då kommer du till sidan **Beslut** för just den begäran. Där finns bara det ärendet: fatta beslut, eller gå tillbaka till Idag med **Till Idag** överst. Överst ser du hela begäran, sökorden och de senaste kommentarerna. Klicka på ärendenumret för att se begäransidan med bakgrunden.
 2. Under varje handling ser du AI-stödets bedömning och maskningsförslag. Ett förslag är inte ett beslut.
 3. Ta bort en ruta som inte behövs i listan **Maskningsrutor**: klicka på papperskorgen på raden.
 4. Lägg till en maskning i rutan **Maska mer**. Den har två sätt:

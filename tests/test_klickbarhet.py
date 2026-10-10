@@ -258,7 +258,7 @@ def test_begaran_registreras_beslutas_och_expedieras(env):
                     "AND EXISTS (SELECT 1 FROM begaran_handling bh WHERE bh.begaran_id = b.id)")
     client.cookies.clear()
     logga_in(client, "BESLUTSFATTARE")
-    html, el = _knapp(client, "/beslut", f"/api/begaran/{bid}/beslut")
+    html, el = _knapp(client, f"/beslut/{bid}", f"/api/begaran/{bid}/beslut")
     assert htmx_post(client, html, el, kod=KOD["BESLUTSFATTARE"][1]).status_code == 200
     aid = rader(db, f"SELECT arende_id FROM begaran WHERE id = {bid}")
     arende = client.get(f"/arenden/{aid}", follow_redirects=False).text
@@ -337,7 +337,7 @@ def test_registrator_tar_fram_handlingar_till_ny_begaran(env):
     assert htmx_post(client, html, el).status_code == 200
     assert rader(db, f"SELECT COUNT(*) FROM begaran_handling WHERE begaran_id = {bid}") == 0
     sida = BeautifulSoup(client.get(f"/begaran/{bid}").text, "html.parser")
-    assert not sida.find("a", href=f"/beslut#b{bid}"), "en tom begäran har inget att pröva"
+    assert not sida.find("a", href=f"/beslut/{bid}"), "en tom begäran har inget att pröva"
     html, el = _knapp(client, f"/begaran/{bid}?q=kränkande", "/lagg-till")
     htmx_post(client, html, el)
     sida = BeautifulSoup(client.get(f"/begaran/{bid}").text, "html.parser")
@@ -352,8 +352,8 @@ def test_registrator_tar_fram_handlingar_till_ny_begaran(env):
     assert r.status_code == 200 and form is not None
     client.cookies.clear()
     logga_in(client, "BESLUTSFATTARE")
-    beslut = BeautifulSoup(client.get("/beslut").text, "html.parser")
-    forsta = beslut.select_one(f"details.begaran#b{bid}")  # varje begäran är ett hopfällt kort (2026-10-01)
+    beslut = BeautifulSoup(client.get(f"/beslut/{bid}").text, "html.parser")
+    forsta = beslut.select_one(f".begaran#b{bid}")  # sidan Beslut visar en begäran i taget (2026-10-11)
     assert "Ansvarig: du" in " ".join(forsta.get_text().split()), "det ska synas att begäran är min"
     assert forsta.find(attrs={"hx-post": f"/api/begaran/{bid}/beslut"}), "begäran ska gå att besluta"
     assert "Sekretessmarkerad, kan du pröva?" in forsta.get_text()

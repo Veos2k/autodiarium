@@ -1,10 +1,11 @@
 {% extends "base.html" %}
+{% from "_tillbaka.html" import tillbaka_lank %}
 {% block title %}Handling {{ handling | diarienr }} är makulerad - Autodiarium{% endblock %}
 {% block heading %}Handling {{ handling | diarienr }} är makulerad{% endblock %}
+{% block tillbaka %}{{ tillbaka_lank("/", "Till Idag") }}{% endblock %}
 {% block content %}
 {# Sidan för en makulerad registrering (beslut av användaren 2026-09-28): tydligt att den är makulerad, när, av vem
    och varför, och vad som finns kvar i diariet. #}
-<p><a href="/">← Till Idag</a></p>
 <section class="kort makulerad-sida" role="status">
 <p class="notis varning"><strong>Registreringen är makulerad.</strong> Numret står kvar i diariet med skälet. Filen och personuppgifterna är borttagna. Det går inte att ångra.</p>
 <dl class="uppgifter">

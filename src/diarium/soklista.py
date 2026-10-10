@@ -441,12 +441,21 @@ def _utdrag(conn, handling_id, termer):
     return None
 
 
-ARENDE_SORT = {"nr": "a.arende_nr", "rubrik": "ulower(a.rubrik)", "oppnad": "a.oppnad_at", "status": "a.status",
+ARENDE_SORT = {"beslut": "COALESCE(beslut_typ, '')", "nr": "a.arende_nr", "rubrik": "ulower(a.rubrik)", "oppnad": "a.oppnad_at", "status": "a.status",
                "antal": "antal", "process": "COALESCE(a.process_kod, '')"}
 
 
-def _arende_villkor(q="", status="", process="", typ=""):
+_SENASTE_BESLUT = "(SELECT s.typ FROM beslut s WHERE s.arende_id = a.id ORDER BY s.beslutat_at DESC, s.id DESC LIMIT 1)"
+BESLUT_VAL = ("UTLAMNANDE", "DELVIS_AVSLAG", "AVSLAG")
+
+
+def _arende_villkor(q="", status="", process="", typ="", beslut=""):
     villkor, par = [], []
+    # Beslut (användaren 2026-10-11, i stället för listan Senaste beslut): det senaste beslutet i ärendet, eller inget.
+    if beslut in BESLUT_VAL:
+        villkor.append(_SENASTE_BESLUT + " = ?"); par.append(beslut)
+    elif beslut == "INGET":
+        villkor.append(_SENASTE_BESLUT + " IS NULL")
     for t in [x for x in (q or "").split() if x.strip()]:
         # Ärendets nummer och rubrik, eller en handling i ärendet: beskrivningen eller dokumentets text (2026-10-08).
         fts = _fts(t.lower())
@@ -470,23 +479,24 @@ def _arende_villkor(q="", status="", process="", typ=""):
     return (" WHERE " + " AND ".join(villkor) if villkor else ""), par
 
 
-def arende_antal(conn, q="", status="", process="", typ=""):
+def arende_antal(conn, q="", status="", process="", typ="", beslut=""):
     forbered(conn)
-    sql, par = _arende_villkor(q, status, process, typ)
+    sql, par = _arende_villkor(q, status, process, typ, beslut)
     return conn.execute("SELECT COUNT(*) FROM arende a" + sql, par).fetchone()[0]
 
 
-def arende_lista(conn, q="", status="", process="", typ="", sort="nr", ordning="fallande", per_sida=None, sida=1):
+def arende_lista(conn, q="", status="", process="", typ="", sort="nr", ordning="fallande", per_sida=None, sida=1, beslut=""):
     """Ärendena i diariet, som egna poster (beslut av användaren 2026-09-28). q: ord i ärendenumret eller rubriken,
     eller i en handling i ärendet. Alla ord måste finnas. per_sida: en sida i taget (listan laddar mer när man
     rullar ned). Utan per_sida: alla."""
     forbered(conn)
-    sql, par = _arende_villkor(q, status, process, typ)
+    sql, par = _arende_villkor(q, status, process, typ, beslut)
     kol = ARENDE_SORT.get(sort, ARENDE_SORT["nr"])
     rikt = "ASC" if ordning == "stigande" else "DESC"
     grans = f" LIMIT {int(per_sida)} OFFSET {(max(1, int(sida)) - 1) * int(per_sida)}" if per_sida else ""
     rader = conn.execute(
         "SELECT a.id, a.arende_nr, a.rubrik, a.typ, a.status, a.process_kod, a.oppnad_at, a.avslutad_at, "
-        "(SELECT COUNT(*) FROM handling h WHERE h.arende_id = a.id AND h.gallrad_at IS NULL) AS antal "
+        "(SELECT COUNT(*) FROM handling h WHERE h.arende_id = a.id AND h.gallrad_at IS NULL) AS antal, "
+        + _SENASTE_BESLUT + " AS beslut_typ, (SELECT MAX(s.beslutat_at) FROM beslut s WHERE s.arende_id = a.id) AS beslutat_at "
         "FROM arende a" + sql + f" ORDER BY {kol} {rikt}, a.arende_nr DESC" + grans, par).fetchall()
     return [dict(r) for r in rader]

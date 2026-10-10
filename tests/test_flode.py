@@ -74,7 +74,7 @@ def test_nasta_steg_overst_pa_begaran(env):
     logga_in(client, "BESLUTSFATTARE")
     s = _soup(client, f"/begaran/{full}")
     nu = s.select_one("section#nu")
-    assert nu["data-steg"] == "prova" and nu.find("a", href=f"/beslut#b{full}")
+    assert nu["data-steg"] == "prova" and nu.find("a", href=f"/beslut/{full}")
     assert "Pröva och besluta" in _aktivt_steg(s)
     # Revisorn ser bara loggen, inte begäran.
     client.cookies.clear()
@@ -96,7 +96,7 @@ def test_listan_klar_till_provning(env):
     r = _post(client, f"/api/begaran/{full}/till-provning", {"sokt_i": "E-post"})
     assert r.status_code == 400 and r.headers["X-Fel-Falt"] == "sokning_intyg"
     r = _post(client, f"/api/begaran/{full}/till-provning", {"sokt_i": ["E-post", "Papper", "Hittepå"], "sokt_annat": "Unikum", "sokning_intyg": "1"})
-    assert r.status_code == 200 and r.headers["HX-Redirect"] == f"/beslut#b{full}", "Rita prövar själv (det offentliga)"
+    assert r.status_code == 200 and r.headers["HX-Redirect"] == f"/beslut/{full}", "Rita prövar själv (det offentliga)"
     import json as _json
     assert _json.loads(rader(db, f"SELECT sokning_platser FROM begaran WHERE id = {full}")) == ["E-post", "Papper", "Unikum"]
     assert rader(db, f"SELECT sokning_intygad_av FROM begaran WHERE id = {full}") == _id(db, "ADMIN")
@@ -114,14 +114,14 @@ def test_listan_klar_till_provning(env):
     client.cookies.clear()
     logga_in(client, "BESLUTSFATTARE")
     r = _post(client, f"/api/begaran/{full}/till-provning", {})
-    assert r.status_code == 200 and r.headers["HX-Redirect"] == f"/beslut#b{full}"
+    assert r.status_code == 200 and r.headers["HX-Redirect"] == f"/beslut/{full}"
 
 
 def test_beslut_leder_till_skicka_och_expediera_till_nasta(env):
     client, db = env
     bid = _med_handlingar(db)
     logga_in(client, "BESLUTSFATTARE")
-    html = client.get("/beslut").text
+    html = client.get(f"/beslut/{bid}").text
     el = BeautifulSoup(html, "html.parser").find(attrs={"hx-post": f"/api/begaran/{bid}/beslut"})
     r = htmx_post(client, html, el, kod=KOD["BESLUTSFATTARE"][1])
     assert r.status_code == 200, r.text

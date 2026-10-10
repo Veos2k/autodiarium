@@ -7,7 +7,7 @@ import json
 
 from bs4 import BeautifulSoup
 
-from test_ui_flows import env, logga_in, rader  # noqa: F401
+from test_ui_flows import env, logga_in, rader, beslut_url  # noqa: F401
 
 
 def _post(client, url, data=None):
@@ -82,9 +82,9 @@ def test_egen_roll_och_sista_systemadministratoren(env):
 
 
 def test_systemadministratoren_gor_allt_som_registratorn_gor(env):
-    client, _ = env
+    client, db = env
     logga_in(client, "SYSADMIN")
-    for url in ("/", "/sok", "/beslut", "/skapa", "/installningar", "/sakerhetskopia", "/installningar/ihp"):
+    for url in ("/", "/sok", beslut_url(db), "/skapa", "/installningar", "/sakerhetskopia", "/installningar/ihp"):
         assert client.get(url, follow_redirects=False).status_code == 200, url
 
 

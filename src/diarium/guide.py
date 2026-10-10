@@ -112,7 +112,7 @@ def att_gora(conn, user, now=None):
             ut.append(("samla", f"{vad}: gå igenom listan och klicka Listan är klar", f"/begaran/{b['id']}", tid, prio,
                        f"b{b['id']}-samla"))
         elif beslutar and (mig or not b["tilldelad_id"] or roll == "BESLUTSFATTARE"):
-            ut.append(("prova", f"{vad}: pröva handlingarna och besluta", f"/beslut#b{b['id']}", tid, prio,
+            ut.append(("prova", f"{vad}: pröva handlingarna och besluta", f"/beslut/{b['id']}", tid, prio,
                        f"b{b['id']}-prova"))
         elif mig:
             ut.append(("prova", f"{vad}: du är ansvarig men har inte rätt att besluta. Lämna över till någon som har det",
@@ -152,7 +152,7 @@ _SIDOR = [
                       "och klicka Registrera filerna. Ett brev på papper skannar du samma dag och drar in filen här. Skriv datumet "
                       "på pappret, inte skanningsdatumet. Ett samtal eller ett möte skriver du som en tjänsteanteckning."),
     (r"/sok", "samla", "Här söker du i diariet. Skriv ett ord eller en fras, eller filtrera. Klicka på en rad för att öppna handlingen."),
-    (r"/beslut", "prova", "Här prövar du begäran. Gå igenom varje handling: lämna ut, maska det som omfattas av sekretess, "
+    (r"/beslut/\d+", "prova", "Här prövar du begäran. Gå igenom varje handling: lämna ut, maska det som omfattas av sekretess, "
                           "eller avslå. Innan du beslutar kryssar du i att du har sökt i andra system och prövat sekretessen, och "
                           "bekräftar med din inloggningskod. Du beslutar, inte AI-stödet. Beslutet blir en PDF som skickas "
                           "med handlingarna."),
@@ -229,7 +229,7 @@ _STEG = [
                         "När listan är klar: klicka Listan är klar – pröva nu.",
                         "Vill du att någon annan prövar? Välj personen under Vill du att någon annan prövar.",
                         "När beslutet är fattat: skicka handlingarna och klicka Markera som expedierad."]),
-    (r"/beslut", ["Gå igenom varje handling: lämna ut, maska eller avslå.",
+    (r"/beslut/\d+", ["Gå igenom varje handling: lämna ut, maska eller avslå.",
                   "Kryssa i att du har sökt i andra system och prövat sekretessen.",
                   "Bekräfta med din inloggningskod. Beslutet blir en PDF.",
                   "Du beslutar, inte AI-stödet."]),
@@ -264,7 +264,7 @@ def instruktion(conn, user, sida):
     ut = dict(bas or {"fas": None, "fas_namn": "", "text": ""})
     ut["steg"] = steg
     # Rutinen för begäran: länk på sidorna där en begäran tas emot, samlas och prövas.
-    ut["rutin"] = bool(re.fullmatch(r"/(begaran(/\d+)?|beslut)", vag))
+    ut["rutin"] = bool(re.fullmatch(r"/(begaran(/\d+)?|beslut/\d+)", vag))
     return ut
 
 
@@ -295,7 +295,7 @@ FLODEN = [
           "handlingar, men du väljer. Har du själv rätt att besluta kan du pröva direkt.", "vem": "registratorn eller beslutsfattaren", "lank": "/", "var": "begärans sida, från Idag"},
          {"fas": "prova", "rubrik": "Pröva och besluta", "text": "Varje handling prövas: lämna ut, maska det som omfattas av "
           "sekretess, eller avslå. Beslutet blir en PDF med besvärshänvisning.", "vem": "den som har rätt att besluta",
-          "lank": "/beslut", "var": "Beslut"},
+          "lank": "/", "var": "Beslut, från Idag"},
          {"fas": "skicka", "rubrik": "Skicka", "text": "Skicka beslutet och handlingarna på det sätt personen vill, och markera "
           "begäran som expedierad.", "vem": "den som har beslutat, eller registratorn", "lank": "/", "var": "begärans sida, från Idag"},
          {"fas": "klar", "rubrik": "Klart", "text": "Begäran är avslutad. Allt finns kvar i ärendet.", "vem": "–",
