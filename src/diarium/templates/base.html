@@ -36,6 +36,9 @@
                 {% if user.roll in ("REVISOR", "BESLUTSFATTARE", "SYSADMIN") %}
                 <a href="/statistik" class="{% if active == 'statistik' %}active{% endif %}"{% if active == 'statistik' %} aria-current="page"{% endif %}>Statistik</a>
                 {% endif %}
+                {% if user.roll == "REVISOR" %}
+                <a href="/granskning" class="{% if active == 'granskning' %}active{% endif %}"{% if active == 'granskning' %} aria-current="page"{% endif %}>Granskning</a>
+                {% endif %}
                 {% endif %}
             </nav>
             <nav class="nav ikoner" aria-label="Hjälp och konto">

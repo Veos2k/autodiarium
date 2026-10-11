@@ -378,6 +378,7 @@ KLART_API = [
     ("POST", r"/api/arenden/\d+/lank/\d+/ta-bort", "Klart. Kopplingen är borttagen."),
     ("POST", r"/api/arenden/\d+/ta-bort-handling", "Klart. Handlingen är borttagen ur ärendet. Den finns kvar i diariet."),
     ("POST", r"/api/lagwiki/kontrollera", "Diariet hämtar lagtexten nu och jämför den med wikin. Det tar någon minut."),
+    ("POST", r"/granskning/spara", "Klart. Granskningsbedömningen är sparad i loggen."),
     ("POST", r"/api/lagwiki/intervall", "Klart. Inställningen är sparad."),
     ("POST", r"/api/lagwiki/forslag/\d+/godkann", "Klart. Sidan är uppdaterad i lagwikin."),
     ("POST", r"/api/lagwiki/forslag/\d+/avsla", "Klart. Sidan behålls som den är, och kontrollen är klar."),
