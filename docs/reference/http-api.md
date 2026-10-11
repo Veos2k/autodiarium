@@ -89,6 +89,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `GET` | `/sok` | ADMIN, BESLUTSFATTARE | Search documents and cases |
 | `GET` | `/sok.csv` | ADMIN, BESLUTSFATTARE | The search result as CSV (logged) |
 | `GET` | `/statistik` | REVISOR, BESLUTSFATTARE, SYSADMIN | Aggregated statistics and charts (no personal data). Query: `skala` (vecka/manad/kvartal/lasar/ar), `fran`, `till` (ISO dates) |
+| `GET` | `/statistik/export` | REVISOR, BESLUTSFATTARE, SYSADMIN | Export statistics in various formats. Query: `format` (csv/json/svg/png/pdf/xlsx/pptx), `skala`, `fran`, `till` |
 | `GET` | `/bladdra` | logged in, not REVISOR | Browse the diarium as a tree: process → year → case → documents. Query: `process`, `ar`, `tagg` (repeatable), `q` |
 | `GET` | `/oppet` | public (when `portal` is `pa`) | The open diarium: same tree and search, only reviewed public documents with tested secrecy, masked versions only. The search does not look in document text (a hit would reveal that a name is in a document). 404 when off |
 | `GET` | `/oppet/handlingar/{id}` | public (when on) | A document in the open diarium: register details without sender or recipient, and its public PDFs |

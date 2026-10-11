@@ -1099,6 +1099,163 @@ def register_ui_routes(app):
         })
         return Response(html, media_type="text/html")
 
+    @app.get("/statistik/export")
+    async def statistik_export(request: Request):
+        """Statistik export: CSV, XLSX, PPTX, PDF, PNG, SVG, JSON."""
+        user = require_user(request)
+        if user["roll"] not in ("REVISOR", "BESLUTSFATTARE", "SYSADMIN"):
+            raise HTTPException(403, "Du har inte tillgång till statistik.")
+        from .statistik import alla_maten, handlingar_per_period
+        from .diagram import stapel, linje
+        import csv, io, json as json_mod
+        qp = request.query_params
+        format_ = qp.get("format", "csv")
+        mat_id = qp.get("matt", "alla")
+        skala = qp.get("skala", "manad")
+        if skala not in ("vecka", "manad", "kvartal", "lasar", "ar"):
+            skala = "manad"
+        from datetime import datetime, timedelta
+        nu = datetime.now()
+        till = qp.get("till") or nu.strftime("%Y-%m-%d")
+        fran = qp.get("fran") or (nu - timedelta(days=365)).strftime("%Y-%m-%d")
+
+        conn = get_db()
+        try:
+            if mat_id == "alla":
+                mat = alla_maten(conn, fran, till, skala)
+            else:
+                # Single metric
+                if mat_id == "handlingar_per_period":
+                    m = handlingar_per_period(conn, fran, till, skala)
+                    mat = {mat_id: m}
+                else:
+                    raise HTTPException(400, f"Okänd mått: {mat_id}")
+        finally:
+            conn.close()
+
+        # CSV export
+        if format_ == "csv":
+            buf = io.StringIO()
+            writer = csv.writer(buf, delimiter=";")
+            if mat_id == "alla":
+                # Export handlingar_per_period as CSV
+                m1 = mat["handlingar_per_period"]
+                writer.writerow(["Period", "Inkomna", "Upprättade"])
+                for i, lbl in enumerate(m1["labels"]):
+                    ink = m1["serier"][0][1][i] if i < len(m1["serier"][0][1]) else 0
+                    upp = m1["serier"][1][1][i] if i < len(m1["serier"][1][1]) else 0
+                    writer.writerow([lbl, ink, upp])
+            elif mat_id == "handlingar_per_period":
+                m1 = mat[mat_id]
+                writer.writerow(["Period", "Inkomna", "Upprättade"])
+                for i, lbl in enumerate(m1["labels"]):
+                    ink = m1["serier"][0][1][i] if i < len(m1["serier"][0][1]) else 0
+                    upp = m1["serier"][1][1][i] if i < len(m1["serier"][1][1]) else 0
+                    writer.writerow([lbl, ink, upp])
+            else:
+                writer.writerow(["Error"])
+            content = ("\ufeff" + buf.getvalue()).encode("utf-8")
+            return Response(content, media_type="text/csv", headers={
+                "Content-Disposition": f'attachment; filename="statistik-{mat_id}-{fran}-{till}.csv"'
+            })
+
+        # JSON export
+        if format_ == "json":
+            return Response(json_mod.dumps(mat, default=str), media_type="application/json", headers={
+                "Content-Disposition": f'attachment; filename="statistik-{mat_id}-{fran}-{till}.json"'
+            })
+
+        # SVG export (diagram)
+        if format_ == "svg":
+            m1 = mat["handlingar_per_period"]
+            svg = stapel(m1["serier"], m1["labels"], "Handlingar per period")
+            return Response(svg.encode(), media_type="image/svg+xml", headers={
+                "Content-Disposition": f'attachment; filename="statistik-{mat_id}-{fran}-{till}.svg"'
+            })
+
+        # XLSX export
+        if format_ == "xlsx":
+            import xlsxwriter
+            import tempfile
+            with tempfile.NamedTemporaryFile(suffix=".xlsx", delete=False) as tmp:
+                wb = xlsxwriter.Workbook(tmp.name)
+                ws = wb.add_worksheet("Handlingar")
+                m1 = mat["handlingar_per_period"]
+                ws.write(0, 0, "Period")
+                for j, (namn, values) in enumerate(m1["serier"]):
+                    ws.write(0, j + 1, namn)
+                for i, lbl in enumerate(m1["labels"]):
+                    ws.write(i + 1, 0, lbl)
+                    for j, (namn, values) in enumerate(m1["serier"]):
+                        val = values[i] if i < len(values) else 0
+                        ws.write(i + 1, j + 1, val)
+                wb.close()
+                with open(tmp.name, "rb") as f:
+                    content = f.read()
+            return Response(content, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", headers={
+                "Content-Disposition": f'attachment; filename="statistik-{mat_id}-{fran}-{till}.xlsx"'
+            })
+
+        # PNG export (via PyMuPDF)
+        if format_ == "png":
+            import fitz
+            m1 = mat["handlingar_per_period"]
+            svg = stapel(m1["serier"], m1["labels"], "Handlingar per period")
+            doc = fitz.open(stream=svg.encode(), filetype="svg")
+            page = doc[0]
+            pix = page.get_pixmap(dpi=200)
+            png_bytes = pix.tobytes("png")
+            return Response(png_bytes, media_type="image/png", headers={
+                "Content-Disposition": f'attachment; filename="statistik-{mat_id}-{fran}-{till}.png"'
+            })
+
+        # PDF export
+        if format_ == "pdf":
+            import fitz
+            m1 = mat["handlingar_per_period"]
+            svg = stapel(m1["serier"], m1["labels"], "Handlingar per period")
+            # Convert SVG to PDF via PyMuPDF
+            pdf_svg = fitz.open(stream=svg.encode(), filetype="svg")
+            pdf_bytes = pdf_svg.convert_to_pdf()
+            return Response(pdf_bytes, media_type="application/pdf", headers={
+                "Content-Disposition": f'attachment; filename="statistik-{mat_id}-{fran}-{till}.pdf"'
+            })
+
+        # PPTX export
+        if format_ == "pptx":
+            from pptx import Presentation
+            from pptx.util import Inches
+            import tempfile
+            prs = Presentation()
+            # Title slide
+            slide = prs.slides.add_slide(prs.slide_layouts[0])
+            slide.shapes.title.text = "Statistik - Autodiarium"
+            slide.placeholders[1].text = f"Period: {fran} – {till}"
+            # One slide per metric (simple)
+            m1 = mat["handlingar_per_period"]
+            slide = prs.slides.add_slide(prs.slide_layouts[1])
+            slide.shapes.title.text = "Handlingar per period"
+            # Add data table
+            tbl = slide.shapes.add_table(len(m1["labels"]) + 1, 3, Inches(1), Inches(2), Inches(8), Inches(4)).table
+            tbl.cell(0, 0).text = "Period"
+            tbl.cell(0, 1).text = "Inkomna"
+            tbl.cell(0, 2).text = "Upprättade"
+            for i, lbl in enumerate(m1["labels"][:10]):  # Max 10 rows
+                tbl.cell(i + 1, 0).text = lbl
+                ink = m1["serier"][0][1][i] if i < len(m1["serier"][0][1]) else 0
+                upp = m1["serier"][1][1][i] if i < len(m1["serier"][1][1]) else 0
+                tbl.cell(i + 1, 1).text = str(ink)
+                tbl.cell(i + 1, 2).text = str(upp)
+            with tempfile.NamedTemporaryFile(suffix=".pptx", delete=False) as tmp:
+                prs.save(tmp.name)
+                with open(tmp.name, "rb") as f:
+                    content = f.read()
+            return Response(content, media_type="application/vnd.openxmlformats-officedocument.presentationml.presentation", headers={
+                "Content-Disposition": f'attachment; filename="statistik-{mat_id}-{fran}-{till}.pptx"'
+            })
+
+        raise HTTPException(400, f"Okänt format: {format_}")
+
     @app.get("/sok.csv")
     async def sok_csv(request: Request):
         """Sökresultatet som CSV (samma sökning och filter som sidan). Exporten loggas."""
