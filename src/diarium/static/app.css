@@ -1595,11 +1595,3 @@ details.hamtrad.inaktiv > summary { border-left-color: var(--border-strong); }
   .hamtlista details.hamtrad > summary { grid-template-columns: auto auto 1fr; row-gap: .2rem; }
   .hamtrad-antal, .hamtrad-tid { grid-column: 3; }
 }
-
-/* Sök med processlistan till vänster (Bläddra i Sök, användaren 2026-10-11) */
-.sok-bladdra { margin-top: 1rem; }
-.sok-bladdra .bladdra-innehall { min-width: 0; }
-.vyval { margin: 0 0 1rem; }
-.bladdra-trad-vy .trad-process { display: flex; align-items: center; gap: .5rem; margin: 1.5rem 0 .5rem; font-size: 1.05rem; }
-.bladdra-trad-vy .trad-process .antal { margin-left: auto; }
-.bladdra-arende h4 { margin: 0; font-size: 1rem; }

@@ -30,9 +30,11 @@
             <nav class="nav" aria-label="Huvudmeny">
                 {% if user %}<a href="/" class="{% if active == 'idag' %}active{% endif %}"{% if active == 'idag' %} aria-current="page"{% endif %}>Idag</a>
                 {% elif portal_pa %}<a href="/oppet" class="{% if active == 'bladdra' %}active{% endif %}"{% if active == 'bladdra' %} aria-current="page"{% endif %}>Öppet diarium</a>{% endif %}
-                {% if user and user.roll != "REVISOR" %}
+                {# Revisorn ser Sök, Bläddra, Statistik och Granskning (läsåtkomst, användaren 2026-10-11). #}
+                {% if user %}
                 {% if user.roll in ("ADMIN", "BESLUTSFATTARE") %}<a href="/skapa" class="{% if active == 'skapa' %}active{% endif %}"{% if active == 'skapa' %} aria-current="page"{% endif %}>Skapa</a>{% endif %}
                 <a href="/sok" class="{% if active == 'sok' %}active{% endif %}"{% if active == 'sok' %} aria-current="page"{% endif %}>Sök</a>
+                <a href="/bladdra" class="{% if active == 'bladdra' %}active{% endif %}"{% if active == 'bladdra' %} aria-current="page"{% endif %}>Bläddra</a>
                 {% if user.roll in ("REVISOR", "BESLUTSFATTARE", "SYSADMIN") %}
                 <a href="/statistik" class="{% if active == 'statistik' %}active{% endif %}"{% if active == 'statistik' %} aria-current="page"{% endif %}>Statistik</a>
                 {% endif %}

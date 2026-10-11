@@ -2,7 +2,6 @@
 {% from "_taggval.html" import taggval %}
 {% from "_sokfilter.html" import sokfilter %}
 {% from "_hjalp.html" import hjalp %}
-{% from "_ikoner.html" import ikon %}
 {% block title %}Sök{% if q %}: {{ q }}{% endif %} - Autodiarium{% endblock %}
 {% block heading %}{{ "Sök ärenden" if visa == "arenden" else "Sök handlingar" }}{% endblock %}
 {% block content %}
@@ -28,7 +27,7 @@
     {% if visa != "arenden" %}
     <p class="snabbval">Snabbval: {% for namn, url, aktiv in snabb %}{% if aktiv %}<a class="chip aktiv" href="/sok{% if q %}?q={{ q | urlencode }}{% endif %}" aria-current="true" title="Visa alla igen">{{ namn }} <span aria-hidden="true">×</span><span class="visually-hidden"> (valt, klicka för att visa alla)</span></a>{% else %}<a class="chip" href="{{ url }}">{{ namn }}</a>{% endif %} {% endfor %}</p>
     {# Filtret öppnas bara av sig självt när man har valt något i det. Ett snabbval syns redan på sin knapp. #}
-    {{ sokfilter(p, processer, lagrum, kanaler, koder, tagg_grupper, valda_taggar, "/sok", filter_aktiva, oppen=(filter_oppna and not snabb_aktiv)) }}
+    {{ sokfilter(p, processer, lagrum, kanaler, koder, tagg_grupper, valda_taggar, "/sok", filter_aktiva, oppen=(filter_aktiva and not snabb_aktiv)) }}
     {% else %}
     {# Varje begäran är också ett ärende. Knapparna visar vad listan innehåller (beslut av användaren 2026-10-07). #}
     <p class="snabbval typval">Visa typ: {% for t, namn in typ_val %}<a class="chip{% if a_typ == t %} aktiv{% endif %}" href="{{ typlank(t) }}"{% if a_typ == t %} aria-current="true"{% endif %}>{{ namn }} <span class="antal">{{ typ_antal.get(t, 0) }}</span></a> {% endfor %}
@@ -62,52 +61,6 @@
     {% endif %}
 </div>
 {% else %}
-{% if start %}
-{% with bas = "/sok", publik = False, trad = oversikt %}{% include "_oversikt.html" %}{% endwith %}
-{% else %}
-<div class="bladdra sok-bladdra">
-<nav class="bladdra-trad" aria-label="Processer">
-    {# Som Bläddra: processerna till vänster, med antal träffar för sökningen. Klicka för att byta process (användaren 2026-10-11). #}
-    {% set vyp = "trad" if vy == "trad" else "" %}
-    <ul class="bladdra-lista">
-        <li{% if not p.process %} class="vald"{% endif %}><a href="{{ lank(process='', ar='', sida='', vy=vyp) }}"{% if not p.process %} aria-current="true"{% endif %}><span>Alla processer</span> <span class="antal">{{ sido.antal }}</span></a></li>
-    {% for pr in sido.processer %}
-        {% set vald = pr.kod == p.process %}
-        <li{% if vald %} class="vald"{% endif %}><a href="{{ lank(process='' if vald else pr.kod, ar='', sida='', vy=vyp) }}"{% if vald %} aria-current="true" title="Visa alla processer"{% endif %}><span>{{ pr.kod or "–" }} {{ pr.namn or "Utan process" }}</span> <span class="antal">{{ pr.antal }}</span></a>
-        {% if vald and sido.ar %}
-            <ul>{% for a in sido.ar %}{% set arvald = a.ar == p.get("ar") %}<li{% if arvald %} class="vald"{% endif %}><a href="{{ lank(ar='' if arvald else a.ar, sida='', vy=vyp) }}"{% if arvald %} aria-current="true"{% endif %}><span>{{ a.ar }}</span> <span class="antal">{{ a.antal }}</span></a></li>{% endfor %}</ul>
-        {% endif %}</li>
-    {% endfor %}
-    </ul>
-</nav>
-<div class="bladdra-innehall">
-<nav class="flikar vyval" aria-label="Visa som">
-    <a href="{{ lank(vy='', sida='') }}"{% if vy != "trad" %} aria-current="page"{% endif %}>Lista</a>
-    <a href="{{ lank(vy='trad', sida='') }}"{% if vy == "trad" %} aria-current="page"{% endif %}>Träd</a>
-</nav>
-{% if vy == "trad" %}
-<div class="bladdra-trad-vy">
-    <h2 class="bladdra-rubrik">{{ res.antal }} {{ "handling" if res.antal == 1 else "handlingar" }}{% if res.antal > max_visa %} (de {{ max_visa }} första){% endif %}</h2>
-    {% for pr in trad_vy or [] %}
-    {% if not p.process %}<h3 class="trad-process"><span class="process-kod">{{ pr.kod }}</span> {{ pr.namn }} <span class="antal">{{ pr.antal }}</span></h3>{% endif %}
-    {% for a in pr.arenden %}
-    <section class="bladdra-arende">
-        <header><span class="ikon-ruta">{{ ikon("mapp") }}</span>
-            <h4><a href="/arenden/{{ a.id }}">Ärende {{ a.arende_nr }}</a> <span class="a-rubrik">{{ a.rubrik }}</span></h4></header>
-        {% with rader = a.handlingar, publik = False %}{% include "_bladdra_rader.html" %}{% endwith %}
-    </section>
-    {% endfor %}
-    {% if pr.fria %}
-    <section class="bladdra-arende">
-        <header><span class="ikon-ruta">{{ ikon("dokument") }}</span><h4>Handlingar utan ärende</h4></header>
-        {% with rader = pr.fria, publik = False %}{% include "_bladdra_rader.html" %}{% endwith %}
-    </section>
-    {% endif %}
-    {% else %}
-    <p class="tom-text">Inget hittades. Pröva färre ord eller välj en annan process.</p>
-    {% endfor %}
-</div>
-{% else %}
 <div id="resultat">
     <div class="resultathuvud">
         <h2>{% if q or filter_aktiva %}{{ res.antal }} {{ "träff" if res.antal == 1 else "träffar" }}{% else %}Alla handlingar ({{ res.antal }}){% endif %}</h2>
@@ -132,9 +85,5 @@
     <p>Inga handlingar matchar. Pröva färre ord, ta bort ett filter eller <a href="/sok">rensa allt</a>.</p>
     {% endif %}
 </div>
-{% endif %}
-</div>
-</div>
-{% endif %}
 {% endif %}
 {% endblock %}

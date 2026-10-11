@@ -879,7 +879,6 @@ def register_ui_routes(app):
         from .soklista import sok_lista, FILTER
         from .katalog import IHP, LAGRUM
         p = _sok_params(request)
-        vy = "trad" if request.query_params.get("vy") == "trad" else "lista"
         try:
             sida = max(1, int(request.query_params.get("sida", "1")))
         except ValueError:
@@ -894,22 +893,9 @@ def register_ui_routes(app):
         except ValueError:
             visade = 0
         visade = min(MAX_VISA, visade - visade % PER_SIDA) if visade > PER_SIDA and not bara_rader else 0
-        # Startsidan (översikt) bara när inget valts alls. Sortering räknas som val (man vill se listan).
-        start = not request.query_params.keys()
         conn = get_db()
         try:
-            from . import bladdra
             visa = "arenden" if qp.get("visa") == "arenden" else "handlingar"
-            # Översikt när inget är valt (som Bläddra-start)
-            oversikt = None
-            if start and visa == "handlingar":
-                oversikt = bladdra.trad(conn, publik=False)
-            else:
-                oversikt = {}
-            # Processlistan till vänster (som Bläddra): antal träffar per process för samma sökning, och åren i den valda
-            # processen. Man kan alltid klicka sig till en annan process (användaren 2026-10-11).
-            sido = (sok_lista(conn, {**p, "process": "", "ar": ""}, per_sida=1, fordelning=p["process"])
-                    if visa == "handlingar" and not start and not bara_rader else {})
             if visa == "handlingar" or not bara_rader:
                 res = sok_lista(conn, p, sida=1, per_sida=visade) if visade and visa == "handlingar" else sok_lista(conn, p, sida=sida)
             arenden = []
@@ -930,11 +916,6 @@ def register_ui_routes(app):
             arenden_lista = (arende_lista(conn, p["q"], a_status, a_process, a_typ, a_sort, a_ordning,
                                           per_sida=visade or PER_SIDA, sida=1 if visade else sida, beslut=a_beslut) if visa == "arenden" else [])
             grupper = tagg_grupper(conn) if not bara_rader else []
-            # Trädvy: bygg träd från samma filtrerade rader som listvyn
-            trad_vy = None
-            if vy == "trad" and visa == "handlingar" and not start and not bara_rader:
-                alla = sok_lista(conn, p, sida=1, per_sida=MAX_VISA)
-                trad_vy = bladdra.grupp(alla["rader"])
         finally:
             conn.close()
         sida_nu = (visade // PER_SIDA) if visade else sida
@@ -970,8 +951,6 @@ def register_ui_routes(app):
         valda_nu = {(k, str(p.get(k))) for k in FILTER if p.get(k) and k != "tagg"} | {("tagg", str(t)) for t in p["tagg"]}
         snabb = [(namn, url, set(parse_qsl(urlsplit(url).query)) == valda_nu) for namn, url in snabb]
         snabb_aktiv = any(a for _, _, a in snabb)
-        # Process och år väljs i listan till vänster. De öppnar inte filtret, så att träffarna syns (användaren 2026-10-11).
-        filter_oppna = sum(1 for k in FILTER if p.get(k) and k not in ("process", "ar"))
 
         def arende_url(**andra):
             par = {"visa": "arenden", "q": p["q"], "status": a_status, "typ": a_typ, "process": a_process, "beslut": a_beslut,
@@ -1012,7 +991,6 @@ def register_ui_routes(app):
                                                           **({"process": p["process"]} if p["process"] else {}), "sort": kol,
                                                           "ordning": "stigande" if a_sort == kol and a_ordning == "fallande" else
                                                           ("fallande" if a_sort == kol or kol in ("nr", "oppnad", "antal") else "stigande")}),
-            "start": start, "oversikt": oversikt, "vy": vy, "trad_vy": trad_vy, "sido": sido, "filter_oppna": filter_oppna,
         })
         return Response(html, media_type="text/html")
 
@@ -1300,11 +1278,15 @@ def register_ui_routes(app):
             stickprov_ids = rng.sample(alla_ids, min(antal, len(alla_ids)))
             
             # Hämta detaljer för varje handling i stickprovet
+            from . import bladdra
+            portal = bladdra.portal_pa(conn)
             stickprov = []
             for hid in stickprov_ids:
                 h = conn.execute("SELECT * FROM handling WHERE id = ?", (hid,)).fetchone()
                 if h:
                     h = dict(h)
+                    # Jämförelsen: vad allmänheten ser i Öppet diarium (None = visas inte där).
+                    h["publik"] = bladdra.publik_handling(conn, hid) if portal else None
                     stickprov.append(h)
             
             from .katalog import IHP
@@ -1314,7 +1296,7 @@ def register_ui_routes(app):
                 "active": "granskning", "user": user,
                 "fran": fran, "till": till, "antal": antal, "process": process,
                 "stickprov": stickprov, "antal_totalt": len(alla_ids),
-                "seed": seed, "processer": processer,
+                "seed": seed, "processer": processer, "portal": portal,
             })
             return Response(html, media_type="text/html")
         finally:
@@ -1368,16 +1350,14 @@ def register_ui_routes(app):
         try:
             # Hämta bedömningar från audit_logg
             rows = conn.execute(
-                "SELECT aktor_id, detaljer, skapad_at FROM audit_logg "
-                "WHERE typ = 'BEDOMNING' AND tabell = 'handling' "
-                "ORDER BY id DESC LIMIT 100").fetchall()
-            
+                "SELECT h.lopnr, l.orsak, l.ts FROM audit_logg l LEFT JOIN handling h ON CAST(h.id AS TEXT) = l.rad_id "
+                "WHERE l.atgard = 'BEDOMNING' AND l.tabell = 'handling' AND (? = '' OR l.orsak LIKE ?) "
+                "ORDER BY l.id", (seed, f"seed={seed} %")).fetchall()
             buf = io.StringIO()
             writer = csv.writer(buf, delimiter=";")
-            writer.writerow(["Handling", "Seed", "Checks", "Kommentar", "Datum"])
+            writer.writerow(["Handling", "Bedömning", "Tid"])
             for row in rows:
-                writer.writerow(["", "", "", "", row[2]])
-            # Simplified: just export the log
+                writer.writerow([row[0] or "", row[1] or "", row[2]])
             content = ("\ufeff" + buf.getvalue()).encode("utf-8")
             return Response(content, media_type="text/csv", headers={
                 "Content-Disposition": 'attachment; filename="granskning.csv"'
@@ -1388,10 +1368,8 @@ def register_ui_routes(app):
 
     @app.get("/sok.csv")
     async def sok_csv(request: Request):
-        """Sökresultatet som CSV (samma sökning och filter som sidan). Exporten loggas."""
+        """Sökresultatet som CSV (samma sökning och filter som sidan). Exporten loggas. Revisorn får också (läsåtkomst)."""
         user = require_user(request)
-        if user["roll"] == "REVISOR":
-            raise HTTPException(403, "Revisorn har inte tillgång till den här sidan.")
         import csv
         import io
         from .soklista import sok_lista, csv_cell
@@ -2159,23 +2137,9 @@ def register_ui_routes(app):
 
     @app.get("/bladdra")
     async def bladdra_sida(request: Request):
-        """Bläddra i diariet: omdirigeras till Sök med vy=trad (användaren 2026-10-11)."""
-        user = require_user(request)
-        if user["roll"] == "REVISOR":
-            raise HTTPException(403, "Revisorn har inte tillgång till den här sidan.")
-        process, ar, taggar, q = _bladdra_params(request)
-        from urllib.parse import urlencode
-        par = [("vy", "trad")]
-        if process:
-            par.append(("process", process))
-        if ar:
-            par.append(("ar", ar))
-        for t in taggar:
-            par.append(("tagg", t))
-        if q:
-            par.append(("q", q))
-        s = urlencode(par)
-        raise HTTPException(303, "Sök", headers={"location": "/sok?" + s})
+        """Bläddra i diariet: process, år, ärenden och handlingar, med taggar som filter (användaren 2026-10-10)."""
+        user = require_user(request)  # även revisorn: att bläddra är grunden i granskningen (användaren 2026-10-11)
+        return _bladdra_sida(request, user, False)
 
     @app.get("/oppet")
     async def oppet_sida(request: Request):

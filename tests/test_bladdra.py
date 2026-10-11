@@ -94,15 +94,11 @@ def test_bladdra_kraver_inloggning_och_visar_tradet(env):
     hid = _publik_handling(db)
     kod, ar = rader(db, f"SELECT process_kod FROM handling WHERE id = {hid}"), \
         rader(db, f"SELECT substr(COALESCE(inkom_at, upprattad_at), 1, 4) FROM handling WHERE id = {hid}")
-    # /bladdra omdirigerar nu till /sok?vy=trad (användaren 2026-10-11)
-    r = client.get("/bladdra", follow_redirects=False)
-    assert r.status_code == 303
-    loc = r.headers.get("location", "")
-    assert "vy=trad" in loc
-    # Sök med vy=trad visar trädet
-    if kod:
-        r = client.get(f"/sok?vy=trad&process={kod}")
-        assert r.status_code == 200 and f'href="/handlingar/{hid}"' in r.text
+    r = client.get("/bladdra")
+    assert r.status_code == 200 and "Bläddra i diariet" in r.text
+    if kod and ar:
+        r = client.get(f"/bladdra?process={kod}&ar={ar}")
+        assert f'href="/handlingar/{hid}"' in r.text
 
 
 def test_inlamningsmappar(env, tmp_path_factory, monkeypatch):

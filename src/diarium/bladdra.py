@@ -347,21 +347,3 @@ def publik_pdf(conn, fil_id):
     except Exception as e:  # en trasig PDF visas inte
         print(f"publik_pdf {fil_id}: {e}")
         return None
-
-
-def grupp(rader):
-    """Sökträffarna som träd, i samma form som Bläddra: process -> ärenden (med handlingar) och handlingar utan ärende.
-    Åren väljs i processlistan till vänster."""
-    ut = {}
-    for r in rader:
-        r["markerad"] = bool(r.get("lagrum"))
-        pr = ut.setdefault(r.get("process_kod") or "", {"kod": r.get("process_kod") or "", "namn": r.get("process_namn") or "Utan process",
-                                                        "arenden": {}, "fria": [], "antal": 0})
-        pr["antal"] += 1
-        if r.get("arende_id"):
-            pr["arenden"].setdefault(r["arende_id"], {"id": r["arende_id"], "arende_nr": r["arende_nr"],
-                                                      "rubrik": r.get("arende_rubrik") or "", "handlingar": []})["handlingar"].append(r)
-        else:
-            pr["fria"].append(r)
-    return [{**v, "arenden": sorted(v["arenden"].values(), key=lambda a: a["arende_nr"] or "", reverse=True)}
-            for _, v in sorted(ut.items())]

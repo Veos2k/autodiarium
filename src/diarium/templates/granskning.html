@@ -52,7 +52,11 @@
         </div>
         <div class="granskning-opet">
             <h4>Öppet diarium</h4>
-            <p>Visas i öppet diarium (kontrollera manuellt via <a href="/oppet">/oppet</a>).</p>
+            {% if not portal %}<p>Det öppna diariet är avstängt. Inget visas för allmänheten.</p>
+            {% elif h.publik %}<p>Beskrivning: {{ h.publik.beskrivning or "–" }}</p>
+            <p>{% if h.publik.maskerad %}Visas maskerad.{% else %}Visas utan maskning.{% endif %} {{ h.publik.filer | length }} {{ "fil" if h.publik.filer | length == 1 else "filer" }} går att öppna.
+               <a href="/oppet/handlingar/{{ h.id }}">Se som allmänheten</a></p>
+            {% else %}<p>Visas inte i Öppet diarium (inte granskad, inte allmän, eller sekretess som inte är prövad).</p>{% endif %}
         </div>
     </div>
     

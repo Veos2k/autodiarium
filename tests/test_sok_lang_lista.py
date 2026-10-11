@@ -29,7 +29,7 @@ def test_handlingar_en_sida_i_taget(env):
     logga_in(client, "ADMIN")
     _fyll(db)
     totalt = rader(db, "SELECT COUNT(*) FROM handling WHERE gallrad_at IS NULL")
-    s = BeautifulSoup(client.get("/sok?sort=nr").text, "html.parser")
+    s = BeautifulSoup(client.get("/sok").text, "html.parser")
     assert len(_rader(s)) == 50
     fler = s.select_one("tr.fler-rad button")
     assert fler and "revealed" in fler["hx-trigger"] and "bara_rader=1" in fler["hx-get"] and "sida=2" in fler["hx-get"]

@@ -43,7 +43,7 @@ def test_diarieutdrag_doljer_uppgifter(env):
     c.commit()
     c.close()
     logga_in(client, "ADMIN")
-    sida = client.get("/sok?sort=nr")
+    sida = client.get("/sok")
     assert "/diarieutdrag.csv?" in sida.text
     r = client.get("/diarieutdrag.csv")
     assert r.status_code == 200
