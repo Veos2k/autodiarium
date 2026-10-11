@@ -164,7 +164,7 @@ def test_revisor_skriver_inte_alla_rutter(env):
                     r = client.delete(test_path, headers={"X-CSRF": csrf}, data={}, follow_redirects=False)
                 # 403 is expected. 404/405/422 are OK if the route needs specific params.
                 # 200/201/204 means it actually wrote - that's a bug.
-                if r.status_code in (200, 201, 204):
+                if r.status_code < 400:  # 2xx och 3xx (ett formulär som lyckas svarar ofta 303) räknas som skrivning
                     not_blocked.append(f"{method} {path} -> {r.status_code}")
             except Exception as e:
                 # Route may require specific params
