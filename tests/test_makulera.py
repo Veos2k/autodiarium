@@ -64,7 +64,7 @@ def test_makulera_dubbelregistrering(env, tmp_path, monkeypatch):
     r = client.post(f"/api/handlingar/{b}/makulera", data={"skal": "TEST", "text": "Försöker igen här."}, headers=_h(client))
     assert r.status_code == 400
     # Den står kvar i sökningen, märkt Makulerad (användaren 2026-10-02: åtgärden ska synas i diariet).
-    ids = [int(x["href"].rsplit("/", 1)[1]) for x in BeautifulSoup(client.get("/sok").text, "html.parser").select("table.traffar tbody td:first-child > a")]
+    ids = [int(x["href"].rsplit("/", 1)[1]) for x in BeautifulSoup(client.get("/sok?sort=nr").text, "html.parser").select("table.traffar tbody td:first-child > a")]
     assert b in ids and a in ids
 
 

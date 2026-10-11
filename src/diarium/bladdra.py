@@ -347,3 +347,24 @@ def publik_pdf(conn, fil_id):
     except Exception as e:  # en trasig PDF visas inte
         print(f"publik_pdf {fil_id}: {e}")
         return None
+
+
+def grupp(rader):
+    """Bygger träd från sökresultat: process → år → ärende → handlingar.
+    Returnerar: {process_kod: {ar: {arende_nr_or_None: [rows]}}}, sorterat: process kod, ar desc, arende nr desc."""
+    ut = {}
+    for r in rader:
+        pk = r.get("process_kod") or "0.0"
+        datum = r.get("datum") or ""
+        ar = datum[:4] if len(datum) >= 4 and datum[:4].isdigit() else "0000"
+        anr = r.get("arende_nr") or None
+        ut.setdefault(pk, {}).setdefault(ar, {}).setdefault(anr, []).append(r)
+    # Sortera
+    sorterat = {}
+    for pk in sorted(ut.keys()):
+        sorterat[pk] = {}
+        for ar in sorted(ut[pk].keys(), reverse=True):
+            sorterat[pk][ar] = {}
+            for anr in sorted(ut[pk][ar].keys(), key=lambda x: (x is None, x or ""), reverse=True):
+                sorterat[pk][ar][anr] = ut[pk][ar][anr]
+    return sorterat

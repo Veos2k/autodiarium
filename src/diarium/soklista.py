@@ -25,7 +25,7 @@ SORTERING = {
     "status": "(h.granskad_av IS NOT NULL)",
     "arende": "COALESCE(a.arende_nr, '')",
 }
-FILTER = ("fran", "till", "riktning", "granskning", "allman", "process", "sekretess", "kanal", "arende", "tagg")
+FILTER = ("fran", "till", "riktning", "granskning", "allman", "process", "sekretess", "kanal", "arende", "tagg", "ar")
 
 
 def _lokal(iso):
@@ -293,6 +293,8 @@ def sok_lista(conn, params, sida=1, per_sida=PER_SIDA):
         villkor.append("h.allman_status = ?"); param.append(g("allman"))
     if g("process"):
         villkor.append("h.process_kod = ?"); param.append(g("process"))
+    if g("ar") and re.fullmatch(r"\d{4}", g("ar")):
+        villkor.append("substr(lokal(COALESCE(h.inkom_at, h.upprattad_at)), 1, 4) = ?"); param.append(g("ar"))
     if g("sekretess") == "med":
         villkor.append("COALESCE(h.sekretess_lagrum, '[]') != '[]'")
     elif g("sekretess") == "utan":

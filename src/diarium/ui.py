@@ -881,6 +881,7 @@ def register_ui_routes(app):
         from .soklista import sok_lista, FILTER
         from .katalog import IHP, LAGRUM
         p = _sok_params(request)
+        vy = "trad" if request.query_params.get("vy") == "trad" else "lista"
         try:
             sida = max(1, int(request.query_params.get("sida", "1")))
         except ValueError:
@@ -895,9 +896,23 @@ def register_ui_routes(app):
         except ValueError:
             visade = 0
         visade = min(MAX_VISA, visade - visade % PER_SIDA) if visade > PER_SIDA and not bara_rader else 0
+        # Startsidan (översikt) bara när inget valts alls. Sortering räknas som val (man vill se listan).
+        start = not request.query_params.keys()
         conn = get_db()
         try:
+            from . import bladdra
             visa = "arenden" if qp.get("visa") == "arenden" else "handlingar"
+            # Översikt när inget är valt (som Bläddra-start)
+            oversikt = None
+            if start and visa == "handlingar":
+                oversikt = bladdra.trad(conn, publik=False)
+            else:
+                oversikt = {}
+            # År för vald process
+            ar_val = []
+            if p["process"] and visa == "handlingar":
+                t = bladdra.trad(conn, publik=False, process=p["process"])
+                ar_val = t.get("ar", [])
             if visa == "handlingar" or not bara_rader:
                 res = sok_lista(conn, p, sida=1, per_sida=visade) if visade and visa == "handlingar" else sok_lista(conn, p, sida=sida)
             arenden = []
@@ -918,8 +933,16 @@ def register_ui_routes(app):
             arenden_lista = (arende_lista(conn, p["q"], a_status, a_process, a_typ, a_sort, a_ordning,
                                           per_sida=visade or PER_SIDA, sida=1 if visade else sida, beslut=a_beslut) if visa == "arenden" else [])
             grupper = tagg_grupper(conn) if not bara_rader else []
+            # Trädvy: bygg träd från samma filtrerade rader som listvyn
+            trad_vy = None
+            if vy == "trad" and visa == "handlingar" and not start:
+                alla = sok_lista(conn, p, sida=1, per_sida=MAX_VISA)
+                trad_vy = bladdra.grupp(alla["rader"])
         finally:
             conn.close()
+        # Bas-URL för år-chips (allt utom ar)
+        ar_par = [(k, v) for k, v in p.items() if k != "ar" and k != "tagg" and v] + [("tagg", t) for t in p["tagg"]]
+        ar_bas = "/sok?" + urlencode(ar_par) if ar_par else "/sok"
         sida_nu = (visade // PER_SIDA) if visade else sida
         antal_aktiv = arenden_antal if visa == "arenden" else res["antal"]
         sidor = max(1, -(-antal_aktiv // PER_SIDA))
@@ -993,6 +1016,7 @@ def register_ui_routes(app):
                                                           **({"process": p["process"]} if p["process"] else {}), "sort": kol,
                                                           "ordning": "stigande" if a_sort == kol and a_ordning == "fallande" else
                                                           ("fallande" if a_sort == kol or kol in ("nr", "oppnad", "antal") else "stigande")}),
+            "start": start, "oversikt": oversikt, "vy": vy, "trad_vy": trad_vy, "ar_val": ar_val, "ar_bas": ar_bas,
         })
         return Response(html, media_type="text/html")
 
@@ -1765,11 +1789,23 @@ def register_ui_routes(app):
 
     @app.get("/bladdra")
     async def bladdra_sida(request: Request):
-        """Bläddra i diariet: process, år, ärenden och handlingar, med taggar som filter (användaren 2026-10-10)."""
+        """Bläddra i diariet: omdirigeras till Sök med vy=trad (användaren 2026-10-11)."""
         user = require_user(request)
         if user["roll"] == "REVISOR":
             raise HTTPException(403, "Revisorn har inte tillgång till den här sidan.")
-        return _bladdra_sida(request, user, False)
+        process, ar, taggar, q = _bladdra_params(request)
+        from urllib.parse import urlencode
+        par = [("vy", "trad")]
+        if process:
+            par.append(("process", process))
+        if ar:
+            par.append(("ar", ar))
+        for t in taggar:
+            par.append(("tagg", t))
+        if q:
+            par.append(("q", q))
+        s = urlencode(par)
+        raise HTTPException(303, "Sök", headers={"location": "/sok?" + s})
 
     @app.get("/oppet")
     async def oppet_sida(request: Request):

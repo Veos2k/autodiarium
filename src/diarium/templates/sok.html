@@ -61,6 +61,44 @@
     {% endif %}
 </div>
 {% else %}
+{% if start %}
+{% with bas = "/sok", publik = False, trad = oversikt %}{% include "_oversikt.html" %}{% endwith %}
+{% else %}
+{% if ar_val %}
+<p class="ar-val">År: {% for a in ar_val %}<a class="chip{% if p.get("ar") == a.ar %} aktiv{% endif %}" href="{{ ar_bas }}{% if "?" in ar_bas %}&{% else %}?{% endif %}ar={{ a.ar }}">{{ a.ar }} <span class="antal">{{ a.antal }}</span></a>{% endfor %}{% if p.get("ar") %} <a class="chip" href="{{ ar_bas }}">Alla år</a>{% endif %}</p>
+{% endif %}
+<nav class="vyval" aria-label="Välj vy">
+    <a href="/sok{% if p.q %}?q={{ p.q | urlencode }}{% endif %}{% if p.process %}&process={{ p.process }}{% endif %}" class="{% if vy == "lista" %}aktiv{% endif %}">Lista</a>
+    <a href="/sok?vy=trad{% if p.q %}&q={{ p.q | urlencode }}{% endif %}{% if p.process %}&process={{ p.process }}{% endif %}" class="{% if vy == "trad" %}aktiv{% endif %}">Träd</a>
+</nav>
+{% if vy == "trad" and trad_vy %}
+<div class="bladdra-trad-vy">
+    {% for pk, arer in trad_vy.items() %}
+    <details class="trad-process" open>
+        <summary><span class="process-kod">{{ pk }}</span> {{ processnamn.get(pk, pk) }}</summary>
+        <ul class="bladdra-lista">
+        {% for ar, arender in arer.items() %}
+        <li><details class="trad-ar" open>
+            <summary>{{ ar }}</summary>
+            <ul class="bladdra-lista">
+            {% for anr, rader in arender.items() %}
+            {% if anr %}
+            <li><details class="trad-arende" open>
+                <summary>Ärende {{ anr }} ({{ rader | length }})</summary>
+                {% with rader = rader, publik = False %}{% include "_bladdra_rader.html" %}{% endwith %}
+            </details></li>
+            {% else %}
+            <li>{% with rader = rader, publik = False %}{% include "_bladdra_rader.html" %}{% endwith %}</li>
+            {% endif %}
+            {% endfor %}
+            </ul>
+        </details></li>
+        {% endfor %}
+        </ul>
+    </details>
+    {% endfor %}
+</div>
+{% else %}
 <div id="resultat">
     <div class="resultathuvud">
         <h2>{% if q or filter_aktiva %}{{ res.antal }} {{ "träff" if res.antal == 1 else "träffar" }}{% else %}Alla handlingar ({{ res.antal }}){% endif %}</h2>
@@ -85,5 +123,7 @@
     <p>Inga handlingar matchar. Pröva färre ord, ta bort ett filter eller <a href="/sok">rensa allt</a>.</p>
     {% endif %}
 </div>
+{% endif %}
+{% endif %}
 {% endif %}
 {% endblock %}
