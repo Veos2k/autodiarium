@@ -1,96 +1,83 @@
 {% extends "base.html" %}
 {% block title %}Granskning - Autodiarium{% endblock %}
-{% block heading %}Granskning (stickprov){% endblock %}
+{% block heading %}Granskning{% endblock %}
 {% block content %}
-<form method="get" action="/granskning" class="filtergrid">
-    <div class="form-row">
-        <label for="fran">Från</label>
-        <input type="date" id="fran" name="fran" value="{{ fran }}">
+{% set pnamn = {} %}{% for p in processer %}{% set _ = pnamn.update({p.kod: p.namn}) %}{% endfor %}
+<section class="kort" aria-labelledby="dra-rubrik">
+<h2 id="dra-rubrik">Dra ett stickprov</h2>
+<p class="tom-text">Systemet väljer handlingar slumpvis ur perioden. Samma seed ger samma stickprov, så att granskningen kan göras om.</p>
+<form method="get" action="/granskning">
+    <div class="filtergrid">
+        <div class="form-row"><label for="fran">Från</label><input type="date" id="fran" name="fran" value="{{ fran }}"></div>
+        <div class="form-row"><label for="till">Till</label><input type="date" id="till" name="till" value="{{ till }}"></div>
+        <div class="form-row"><label for="antal">Antal handlingar</label><input type="number" id="antal" name="antal" value="{{ antal }}" min="1" max="100"></div>
+        <div class="form-row"><label for="process">Process</label>
+            <select id="process" name="process"><option value="">Alla</option>{% for p in processer %}<option value="{{ p.kod }}"{% if process == p.kod %} selected{% endif %}>{{ p.kod }} {{ p.namn }}</option>{% endfor %}</select></div>
     </div>
-    <div class="form-row">
-        <label for="till">Till</label>
-        <input type="date" id="till" name="till" value="{{ till }}">
-    </div>
-    <div class="form-row">
-        <label for="antal">Antal</label>
-        <input type="number" id="antal" name="antal" value="{{ antal }}" min="1" max="100">
-    </div>
-    <div class="form-row">
-        <label for="process">Process</label>
-        <select id="process" name="process">
-            <option value="">Alla</option>
-            {% for p in processer %}
-            <option value="{{ p.kod }}"{% if process == p.kod %} selected{% endif %}>{{ p.kod }} – {{ p.namn }}</option>
-            {% endfor %}
-        </select>
-    </div>
-    <button type="submit">Dra stickprov</button>
+    <p class="knapprad"><button type="submit">Dra stickprov</button></p>
 </form>
+</section>
 
 {% if stickprov %}
-<p>Dina stickprov: {{ stickprov|length }} av {{ antal_totalt }} handlingar. Seed: <strong>{{ seed }}</strong> (samma seed ger samma stickprov).</p>
-
+<div class="resultathuvud">
+    <h2>{{ stickprov | length }} av {{ antal_totalt }} handlingar</h2>
+    <span class="knapprad"><span>Seed <strong>{{ seed }}</strong></span>
+        <a href="/granskning/export?fran={{ fran }}&till={{ till }}&seed={{ seed }}">Ladda ner granskningsrapporten (CSV)</a></span>
+</div>
+{% set CHECKS = ["Registrerad utan dröjsmål", "Rätt process enligt informationshanteringsplanen", "Rimlig sekretessmarkering",
+                 "Beskrivningen röjer inget sekretessbelagt", "Visningen i Öppet diarium stämmer", "Maskningen täcker det som ska döljas",
+                 "Gallrad enligt informationshanteringsplanen (om gallrad)"] %}
 {% for h in stickprov %}
-<section class="kort granskning-item">
-    <h3><a href="/handlingar/{{ h.id }}">{{ h.id }}</a></h3>
-    <p>
-        Process: {{ h.process_kod or "Ej process" }}<br>
-        Riktning: {{ h.riktning }}<br>
-        Datum: {{ h.inkom_at or h.upprattad_at }}<br>
-        Status: {{ h.status }}
-    </p>
-    
+{% set lagrum = (h.sekretess_lagrum or "[]") | fran_json %}
+<section class="kort granskning-item" aria-labelledby="g-{{ h.id }}">
+    <h3 id="g-{{ h.id }}"><span class="steg-nr" aria-hidden="true">{{ loop.index }}</span> <a href="/handlingar/{{ h.id }}">{{ h.lopnr or ("Handling " ~ h.id) }}</a></h3>
     <div class="granskning-jamforelse">
-        <div class="granskning-intern">
-            <h4>Internt</h4>
-            <p>Beskrivning: {{ h.beskrivning or "Ej angiven" }}</p>
-            {% if h.sekretess_lagrum and h.sekretess_lagrum != "[]" %}
-            <p>Sekretess: {{ h.sekretess_lagrum }}</p>
-            {% else %}
-            <p>Sekretess: Ingen markering</p>
-            {% endif %}
+        <div>
+            <h4>I diariet</h4>
+            <table class="fakta">
+                <tr><th scope="row">Beskrivning</th><td>{{ h.beskrivning or "–" }}</td></tr>
+                <tr><th scope="row">Datum</th><td>{{ (h.inkom_at or h.upprattad_at) | datum }}</td></tr>
+                <tr><th scope="row">Riktning</th><td>{{ "Inkommen" if h.riktning == "INKOMMEN" else "Upprättad" }}</td></tr>
+                <tr><th scope="row">Process</th><td>{% if h.process_kod %}{{ h.process_kod }} {{ pnamn.get(h.process_kod, "") }}{% else %}–{% endif %}</td></tr>
+                <tr><th scope="row">Sekretess</th><td>{% for l in lagrum %}<span class="badge badge-varning">{{ l }}</span> {% else %}Ingen markering{% endfor %}</td></tr>
+                <tr><th scope="row">Granskad</th><td>{% if h.granskad_av %}<span class="badge badge-ok">Ja</span> {{ h.granskad_av }}{% else %}<span class="badge badge-varning">Nej</span>{% endif %}</td></tr>
+            </table>
         </div>
-        <div class="granskning-opet">
-            <h4>Öppet diarium</h4>
-            {% if not portal %}<p>Det öppna diariet är avstängt. Inget visas för allmänheten.</p>
-            {% elif h.publik %}<p>Beskrivning: {{ h.publik.beskrivning or "–" }}</p>
-            <p>{% if h.publik.maskerad %}Visas maskerad.{% else %}Visas utan maskning.{% endif %} {{ h.publik.filer | length }} {{ "fil" if h.publik.filer | length == 1 else "filer" }} går att öppna.
-               <a href="/oppet/handlingar/{{ h.id }}">Se som allmänheten</a></p>
-            {% else %}<p>Visas inte i Öppet diarium (inte granskad, inte allmän, eller sekretess som inte är prövad).</p>{% endif %}
+        <div>
+            <h4>I Öppet diarium</h4>
+            {% if not portal %}<p class="tom-text">Det öppna diariet är avstängt. Inget visas för allmänheten.</p>
+            {% elif h.publik %}
+            <table class="fakta">
+                <tr><th scope="row">Beskrivning</th><td>{{ h.publik.beskrivning or "–" }}</td></tr>
+                <tr><th scope="row">Visas</th><td>{% if h.publik.maskerad %}<span class="badge badge-varning">Maskerad</span>{% else %}<span class="badge badge-ok">Utan maskning</span>{% endif %}</td></tr>
+                <tr><th scope="row">Filer</th><td>{{ h.publik.filer | length }} {{ "fil" if h.publik.filer | length == 1 else "filer" }}</td></tr>
+            </table>
+            <p><a href="/oppet/handlingar/{{ h.id }}">Se som allmänheten</a></p>
+            {% else %}<p class="tom-text">Visas inte. Den är inte granskad, inte allmän, eller har sekretess som inte är prövad.</p>{% endif %}
         </div>
     </div>
-    
-    <div class="granskning-checklista">
-        <h4>Granskningschecklista</h4>
-        <form method="post" action="/granskning/spara" class="inline-form">
-            <input type="hidden" name="handling_id" value="{{ h.id }}">
-            <input type="hidden" name="seed" value="{{ seed }}">
-            {% set checks = ["Registrerad utan dröjsmål (inkom -> registrerad)", "Rätt process enligt IHP", "Rimlig sekretessmarkering", "Beskrivningen röjer inget sekretessbelagt", "Visning i Öppet diarium stämmer", "Maskningen täcker det som ska döljas", "Gallring enligt IHP (om gallrad)"] %}
-            {% for check in checks %}
-            <div class="granskning-check">
-                <label>
-                    <input type="radio" name="check_{{ loop.index }}" value="OK">OK
-                </label>
-                <label>
-                    <input type="radio" name="check_{{ loop.index }}" value="Avvikelse">Avvikelse
-                </label>
-                <small>{{ check }}</small>
-            </div>
+    <form method="post" action="/granskning/spara" class="granskning-checklista">
+        <input type="hidden" name="handling_id" value="{{ h.id }}">
+        <input type="hidden" name="seed" value="{{ seed }}">
+        <table>
+            <caption class="visually-hidden">Kontrollpunkter för {{ h.lopnr or h.id }}</caption>
+            <thead><tr><th scope="col">Kontroll</th><th scope="col">OK</th><th scope="col">Avvikelse</th></tr></thead>
+            <tbody>
+            {% for c in CHECKS %}
+            <tr><th scope="row">{{ c }}</th>
+                <td><input type="radio" name="check_{{ loop.index }}" value="OK" aria-label="{{ c }}: OK"></td>
+                <td><input type="radio" name="check_{{ loop.index }}" value="Avvikelse" aria-label="{{ c }}: Avvikelse"></td></tr>
             {% endfor %}
-            <div class="form-row">
-                <label for="kommentar_{{ h.id }}">Kommentar (vid avvikelse)</label>
-                <input type="text" id="kommentar_{{ h.id }}" name="kommentar">
-            </div>
-            <button type="submit">Spara bedömning</button>
-        </form>
-    </div>
+            </tbody>
+        </table>
+        <div class="form-row"><label for="kommentar_{{ h.id }}">Kommentar</label>
+            <textarea id="kommentar_{{ h.id }}" name="kommentar" rows="2" aria-describedby="kommentar-tips-{{ h.id }}"></textarea>
+            <small id="kommentar-tips-{{ h.id }}">Beskriv avvikelsen. Skriv inga personuppgifter.</small></div>
+        <p class="knapprad"><button type="submit">Spara bedömningen</button></p>
+    </form>
 </section>
 {% endfor %}
-
-<p><a href="/granskning/export?fran={{ fran }}&till={{ till }}&seed={{ seed }}">Exportera granskningsrapport (CSV)</a></p>
 {% elif meddelande %}
-<p>{{ meddelande }}</p>
-{% else %}
-<p>Välj period och antal, och klicka "Dra stickprov".</p>
+<p class="tom-text">{{ meddelande }}</p>
 {% endif %}
 {% endblock %}

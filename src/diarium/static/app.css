@@ -1595,3 +1595,14 @@ details.hamtrad.inaktiv > summary { border-left-color: var(--border-strong); }
   .hamtlista details.hamtrad > summary { grid-template-columns: auto auto 1fr; row-gap: .2rem; }
   .hamtrad-antal, .hamtrad-tid { grid-column: 3; }
 }
+
+/* Granskning (stickprov) */
+.granskning-jamforelse { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin: .5rem 0 1rem; }
+@media (max-width: 760px) { .granskning-jamforelse { grid-template-columns: 1fr; } }
+.granskning-jamforelse h4 { margin: 0 0 .25rem; }
+.granskning-jamforelse table.fakta th { width: 8rem; }
+.granskning-checklista table { margin-bottom: .75rem; }
+.granskning-checklista th[scope=row] { font-weight: normal; text-transform: none; letter-spacing: normal; }
+.granskning-checklista td { text-align: center; width: 6rem; }
+.granskning-checklista textarea { width: 100%; max-width: 40rem; }
+.granskning-checklista tbody th[scope=row] { background: none; color: var(--text); font-size: inherit; }
