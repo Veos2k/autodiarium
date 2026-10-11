@@ -1295,7 +1295,7 @@ def register_ui_routes(app):
                 seed = random.randint(1, 100000)
                 # Logga att ett stickprov drogs
                 logg(conn, "GRANSKNING", "STICKPROV_DRA", "granskning", None, kanal="WEBB",
-                     aktor_id=str(user["id"]), detaljer=f"från={fran} till={till} antal={antal} seed={seed} process={process}")
+                     aktor_id=str(user["id"]), orsak=f"från={fran} till={till} antal={antal} seed={seed} process={process}")
                 conn.commit()
             
             rng = random.Random(seed)
@@ -1344,7 +1344,7 @@ def register_ui_routes(app):
             
             # Spara som audit_logg
             logg(conn, "GRANSKNING", "BEDOMNING", "handling", handling_id, kanal="WEBB",
-                 aktor_id=str(user["id"]), detaljer=f"seed={seed} checks={checks} kommentar={kommentar}")
+                 aktor_id=str(user["id"]), orsak=f"seed={seed} checks={checks} kommentar={kommentar}")
             conn.commit()
             
             # Redirect tillbaka till granskningssidan
@@ -2604,7 +2604,7 @@ def register_ui_routes(app):
                 # Log the access with reason
                 from .db import logg
                 logg(conn, "GRANSKNING", "FIL_LÄST", "fil", fil_id, kanal="WEBB", aktor_id=str(user["id"]),
-                     detaljer=f"skäl: {skal}")
+                     orsak=f"skäl: {skal}")
                 conn.commit()
             fil = conn.execute("SELECT * FROM fil WHERE id = ?", (fil_id,)).fetchone()
             if not fil:
