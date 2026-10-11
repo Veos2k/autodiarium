@@ -148,9 +148,18 @@ def test_forhandsvisning_med_trasigt_id_ekas_inte(env):
 
 
 def test_tema_css_har_bilden(env):
-    """Bildtemat ger --bild med temats egen SVG. Färgteman ger --bild:none."""
+    """Bildtemat ger --bild (stilla, arbetssidorna) och --bild-levande (rör sig, bara inloggningssidan).
+    Den animerade bakgrunden på arbetssidorna tog mycket CPU (användaren 2026-10-11). Färgteman ger --bild:none."""
     client, _ = env
     t = css(client, "/tema.css?tema=norrsken").replace(" ", "")
-    assert "--bild:url(/static/teman/norrsken.svg?v=2)" in t  # ?v= tvingar webbläsaren att hämta nya bilder
+    assert "--bild:url(/tema-bild/norrsken.svg?v=2)" in t  # ?v= tvingar webbläsaren att hämta nya bilder
+    assert "--bild-levande:url(/static/teman/norrsken.svg?v=2)" in t
     assert client.get("/static/teman/norrsken.svg").status_code == 200
+    stilla = client.get("/tema-bild/norrsken.svg")
+    assert stilla.status_code == 200 and stilla.headers["content-type"].startswith("image/svg+xml")
+    assert "animation-play-state:paused!important" in stilla.text
+    for fel in ("finns-inte.svg", "..%2Fapp.css", "teman.json"):
+        assert client.get(f"/tema-bild/{fel}").status_code == 404
     assert "--bild:none" in css(client, "/tema.css?tema=lingon").replace(" ", "")
+    app_css = (Path(diarium.__file__).parent / "static" / "app.css").read_text(encoding="utf-8")
+    assert "body:has(.inlogg) { background: var(--bild-levande)" in app_css

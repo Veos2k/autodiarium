@@ -573,7 +573,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
 tbody tr:hover > td { background: color-mix(in srgb, var(--primary) 5%, var(--surface)); }
 
 /* Inloggning: hela bilden bakom rutan */
-body:has(.inlogg) { background: var(--bild) no-repeat center bottom / cover, var(--bg); min-height: 100vh; }
+body:has(.inlogg) { background: var(--bild-levande) no-repeat center bottom / cover, var(--bg); min-height: 100vh; }
 .inlogg { box-shadow: 0 20px 60px rgba(0,0,0,.18); }
 
 /* Chattknappen */

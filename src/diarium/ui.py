@@ -2336,6 +2336,18 @@ def register_ui_routes(app):
         })
         return Response(html, media_type="text/html")
 
+    @app.get("/tema-bild/{namn}")
+    async def tema_bild_stilla(namn: str):
+        """Temabilden utan rörelse. Rörelsen syns bara på inloggningssidan; på arbetssidorna
+        ritade den animerade bakgrunden om sig hela tiden och tog mycket CPU (användaren 2026-10-11)."""
+        mapp = os.path.join(STATIC_DIR, "teman")
+        if not namn.endswith(".svg") or namn not in os.listdir(mapp):
+            raise HTTPException(404)
+        with open(os.path.join(mapp, namn), encoding="utf-8") as fh:
+            svg = fh.read()
+        svg = svg.replace("</svg>", "<style>*{animation-play-state:paused!important}</style></svg>")
+        return Response(svg, media_type="image/svg+xml", headers={"Cache-Control": "max-age=86400"})
+
     @app.get("/tema.css")
     async def tema_css(request: Request):
         """Generera CSS för valt tema. ?tema=id för förhandsvisning, annars användarens tema, annars standard."""
@@ -2391,9 +2403,11 @@ def register_ui_routes(app):
             # Fasfärgerna i ljusare toner, så att texten syns på mörk bakgrund (WCAG 1.4.3).
             css += "--fas-in:#93c5fd;--fas-samla:#c4b5fd;--fas-prova:#fcd34d;--fas-skicka:#86efac;--fas-klar:#cbd5e1;\n"
         if tema.get("bild"):
-            css += f"--bild:url(/static/teman/{tema['bild']}?v=2);\n"
+            # --bild står still (arbetssidorna), --bild-levande rör sig (bara inloggningssidan).
+            css += f"--bild:url(/tema-bild/{tema['bild']}?v=2);\n"
+            css += f"--bild-levande:url(/static/teman/{tema['bild']}?v=2);\n"
         else:
-            css += "--bild:none;\n"
+            css += "--bild:none;--bild-levande:none;\n"
         css += "--font:" + tema['font'] + ";\n"
         css += "--font-rubrik:" + tema['font_rubrik'] + ";\n"
         css += "--radie:" + tema['radie'] + ";\n"

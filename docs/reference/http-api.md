@@ -41,7 +41,7 @@ Some also take JSON. `PUT /api/installningar` takes a JSON object.
 curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=protokoll"
 ```
 
-**Public routes.** Without login: `/inlogg`, `/hamta/…`, `/oppet…` (when the open diarium is on), `/hjalp`, `/hjalp/externa/…`, `/tema.css`, `/static/…`,
+**Public routes.** Without login: `/inlogg`, `/hamta/…`, `/oppet…` (when the open diarium is on), `/hjalp`, `/hjalp/externa/…`, `/tema.css`, `/tema-bild/…`, `/static/…`,
 `/favicon.ico`. Only `/hamta/…`, `/oppet…` (if used), `/static/…`, `/tema.css` and the public help need to be reachable from the internet.
 
 **Static files** are served from `/static/` (style sheet, scripts, icons, theme artwork).
@@ -96,6 +96,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `GET` | `/oppet/begar` | public (when on) | Form to request documents. Query: `handling` or `arende` prefills the text |
 | `POST` | `/oppet/begar` | public (when on) | Registers a TF request with channel `WEBB` (name optional; e-mail needed for EPOST, an address for PAPPER/REKOMMENDERAT). A hidden honeypot field and max 5 per IP per hour. 400 with the form on errors, otherwise a receipt page with the case number. No CSRF check |
 | `GET` | `/tema.css` | public | The theme style sheet |
+| `GET` | `/tema-bild/{namn}` | public | The theme image without movement (work pages). The moving image is only on the login page |
 | `GET` | `/wiki` | public | Law wiki: pages or search |
 | `GET` | `/wiki/{id}` | public | A law wiki page |
 
