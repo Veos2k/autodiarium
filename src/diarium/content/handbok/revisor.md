@@ -2,6 +2,8 @@
 
 Den här handboken är för dig som har rollen REVISOR. Du granskar att systemet används rätt och att personuppgifter behandlas lagligt. Du kan läsa loggen men inte ändra något.
 
+Du kan också bläddra och söka i diariet, läsa [informationshanteringsplanen](/ihp) och göra stickprov under **Granskning**. Där ser du för varje handling när den kom in och när den registrerades, vilken process den har och hur den visas i Öppet diarium. En kontroll som inte går att bedöma markerar du **Går inte att bedöma**.
+
 ## Vad loggen innehåller
 
 ![Startsidan för revisorn med knapparna Verifiera loggen nu och Ladda ner loggen](/static/hjalp/revisor_start.png)

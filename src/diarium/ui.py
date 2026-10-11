@@ -1287,6 +1287,15 @@ def register_ui_routes(app):
                     h = dict(h)
                     # Jämförelsen: vad allmänheten ser i Öppet diarium (None = visas inte där).
                     h["publik"] = bladdra.publik_handling(conn, hid) if portal else None
+                    # När registrerades den? Den första CREATE-raden i loggen. Jämförs med när den kom in eller upprättades.
+                    reg = conn.execute("SELECT MIN(ts) FROM audit_logg WHERE tabell = 'handling' AND rad_id = ? AND atgard = 'CREATE'",
+                                       (str(hid),)).fetchone()[0]
+                    h["registrerad_at"] = reg
+                    try:
+                        bas = h.get("inkom_at") or h.get("upprattad_at")
+                        h["reg_dagar"] = (datetime.fromisoformat(reg[:19]) - datetime.fromisoformat(bas[:19])).days if reg and bas else None
+                    except ValueError:
+                        h["reg_dagar"] = None
                     stickprov.append(h)
             
             from .katalog import IHP
@@ -2799,6 +2808,25 @@ def register_ui_routes(app):
         css += "--skugga:" + tema['skugga'] + ";}\n"
         
         return Response(css, media_type="text/css", headers={"Cache-Control": "no-cache"})
+
+    @app.get("/ihp")
+    async def ihp_las(request: Request):
+        """Den gällande informationshanteringsplanen, bara att läsa. För alla inloggade, bland annat revisorn som
+        granskar att handlingarna har rätt process (användaren 2026-10-11)."""
+        from . import ihp
+        user = require_user(request)
+        conn = get_db()
+        try:
+            g = ihp.gallande(conn)
+            plan = json.loads(g["plan_json"]) if g else ihp.mall(conn)
+        finally:
+            conn.close()
+        md = ihp.som_markdown(plan, g or {})
+        if not g:
+            md = md.replace("\n", "\n\n> Ingen plan är fastställd än. Det här är mallen som registratorn utgår från.\n", 1)
+        html = render_template("hjalp_sida.html", {"active": "", "user": user, "heading": "Informationshanteringsplan",
+                                                    "content": render_markdown(re.sub(r"(?m)\A\s*# .*\n", "", md, count=1))})
+        return Response(html, media_type="text/html")
 
     @app.get("/installningar/ihp")
     async def ihp_sida(request: Request):

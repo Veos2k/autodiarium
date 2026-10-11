@@ -174,3 +174,14 @@ def test_revisor_skriver_inte_alla_rutter(env):
         for nb in not_blocked:
             print(f"  {nb}")
     assert not not_blocked, f"REVISOR could write to: {not_blocked}"
+
+
+def test_revisor_ser_ihp_och_registreringstid(env):
+    """Revisorn kan läsa informationshanteringsplanen, ser när handlingen registrerades och kan välja
+    'Går inte att bedöma' (användaren 2026-10-11)."""
+    client, db = env
+    logga_in(client, "REVISOR")
+    r = client.get("/ihp")
+    assert r.status_code == 200 and "Informationshanteringsplan" in r.text
+    t = client.get("/granskning?fran=2020-01-01&till=2030-12-31&antal=2&seed=1").text
+    assert "Registrerad" in t and "Går inte att bedöma" in t and 'href="/ihp"' in t

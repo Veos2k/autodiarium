@@ -5,7 +5,7 @@
 {% set pnamn = {} %}{% for p in processer %}{% set _ = pnamn.update({p.kod: p.namn}) %}{% endfor %}
 <section class="kort" aria-labelledby="dra-rubrik">
 <h2 id="dra-rubrik">Dra ett stickprov</h2>
-<p class="tom-text">Systemet väljer handlingar slumpvis ur perioden. Samma seed ger samma stickprov, så att granskningen kan göras om.</p>
+<p class="tom-text"><a href="/ihp">Informationshanteringsplanen</a> visar vilken process varje sorts handling hör till. Registrering ska ske utan dröjsmål (OSL 5 kap. 1 §), normalt samma eller nästa arbetsdag. Systemet väljer handlingar slumpvis ur perioden. Samma seed ger samma stickprov, så att granskningen kan göras om.</p>
 <form method="get" action="/granskning">
     <div class="filtergrid">
         <div class="form-row"><label for="fran">Från</label><input type="date" id="fran" name="fran" value="{{ fran }}"></div>
@@ -37,8 +37,10 @@
             <table class="fakta">
                 <tr><th scope="row">Beskrivning</th><td>{{ h.beskrivning or "–" }}</td></tr>
                 <tr><th scope="row">Datum</th><td>{{ (h.inkom_at or h.upprattad_at) | datum }}</td></tr>
+                <tr><th scope="row">Registrerad</th><td>{% if h.registrerad_at %}{{ h.registrerad_at | datum }}
+                    {% if h.reg_dagar is not none %}{% if h.reg_dagar <= 1 %}<span class="badge badge-ok">{{ "samma dag" if h.reg_dagar <= 0 else "dagen efter" }}</span>{% else %}<span class="badge badge-varning">{{ h.reg_dagar }} dagar efter</span>{% endif %}{% endif %}{% else %}–{% endif %}</td></tr>
                 <tr><th scope="row">Riktning</th><td>{{ "Inkommen" if h.riktning == "INKOMMEN" else "Upprättad" }}</td></tr>
-                <tr><th scope="row">Process</th><td>{% if h.process_kod %}{{ h.process_kod }} {{ pnamn.get(h.process_kod, "") }}{% else %}–{% endif %}</td></tr>
+                <tr><th scope="row">Process</th><td>{% if h.process_kod %}{{ h.process_kod }} {{ pnamn.get(h.process_kod, "") }}{% else %}–{% endif %} <small><a href="/ihp" target="_blank" rel="noopener">Se planen</a></small></td></tr>
                 <tr><th scope="row">Sekretess</th><td>{% for l in lagrum %}<span class="badge badge-varning">{{ l }}</span> {% else %}Ingen markering{% endfor %}</td></tr>
                 <tr><th scope="row">Granskad</th><td>{% if h.granskad_av %}<span class="badge badge-ok">Ja</span> {{ h.granskad_av }}{% else %}<span class="badge badge-varning">Nej</span>{% endif %}</td></tr>
             </table>
@@ -61,12 +63,13 @@
         <input type="hidden" name="seed" value="{{ seed }}">
         <table>
             <caption class="visually-hidden">Kontrollpunkter för {{ h.lopnr or h.id }}</caption>
-            <thead><tr><th scope="col">Kontroll</th><th scope="col">OK</th><th scope="col">Avvikelse</th></tr></thead>
+            <thead><tr><th scope="col">Kontroll</th><th scope="col">OK</th><th scope="col">Avvikelse</th><th scope="col">Går inte att bedöma</th></tr></thead>
             <tbody>
             {% for c in CHECKS %}
             <tr><th scope="row">{{ c }}</th>
                 <td><input type="radio" name="check_{{ loop.index }}" value="OK" aria-label="{{ c }}: OK"></td>
-                <td><input type="radio" name="check_{{ loop.index }}" value="Avvikelse" aria-label="{{ c }}: Avvikelse"></td></tr>
+                <td><input type="radio" name="check_{{ loop.index }}" value="Avvikelse" aria-label="{{ c }}: Avvikelse"></td>
+                <td><input type="radio" name="check_{{ loop.index }}" value="Ej bedömd" aria-label="{{ c }}: Går inte att bedöma"></td></tr>
             {% endfor %}
             </tbody>
         </table>
