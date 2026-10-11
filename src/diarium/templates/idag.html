@@ -6,14 +6,14 @@
 <section class="kort" id="att-gora" aria-labelledby="att-gora-rubrik">
 <h2 id="att-gora-rubrik">Att göra nu</h2>
 {% set FASLISTA = [("in", "Ta emot"), ("samla", "Samla handlingar"), ("prova", "Pröva och besluta"), ("skicka", "Skicka")] %}
-{# Överblick först (2026-10-11): arbetets fyra steg med antal, i samma färger som på Begäran och Beslut.
+{# Överblick först (2026-10-11): arbetets fyra steg, utan antal (stora siffror tog fokus från 1-2-3-4, användaren 2026-10-11), i samma färger som på Begäran och Beslut.
    Under: bara de steg där något väntar. Ett klick på ett steg leder till dess lista. #}
 <ol class="fasflode" aria-label="Arbetets steg och hur mycket som väntar">
 {% for k, namn in FASLISTA %}{% set n = att_gora | selectattr("fas", "equalto", k) | list | length %}
     <li class="fas-{{ k }}{% if n %} har{% endif %}">{% if n %}<a href="#fas-{{ k }}">{% else %}<span>{% endif %}
         <span class="fas-nr" aria-hidden="true">{{ loop.index }}</span>
         <span class="fasflode-namn">{{ namn }}</span>
-        <span class="fasflode-antal">{% if n %}{{ n }} <span class="visually-hidden">att göra</span>{% else %}<span class="visually-hidden">inget att göra</span>–{% endif %}</span>
+        <span class="visually-hidden">{% if n %}har något att göra{% else %}inget att göra{% endif %}</span>
     {% if n %}</a>{% else %}</span>{% endif %}</li>
 {% endfor %}
 </ol>

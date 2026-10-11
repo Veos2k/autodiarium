@@ -1353,7 +1353,6 @@ ol.fasflode li + li::before { content: ""; position: absolute; left: -.42rem; to
   border-top: 2px solid var(--border-strong); border-right: 2px solid var(--border-strong); transform: translate(-50%, -50%) rotate(45deg); }
 ol.fasflode .fas-nr { background: var(--surface); }
 ol.fasflode .fasflode-namn { font-weight: 600; font-size: .92rem; line-height: 1.2; }
-ol.fasflode .fasflode-antal { font-size: 1.35rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 ol.fasflode li.har > a { color: var(--text); background: color-mix(in srgb, var(--fas-farg) 9%, var(--surface));
   border-color: color-mix(in srgb, var(--fas-farg) 40%, var(--border)); border-bottom: 4px solid var(--fas-farg);
   transition: transform .12s ease, box-shadow .12s ease; }

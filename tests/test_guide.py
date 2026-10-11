@@ -83,9 +83,10 @@ def test_att_gora_per_roll_och_i_arbetets_ordning(env):
     # Idag visar faserna numrerade i samma ordning som stegen på Begäran.
     logga_in(client, "ADMIN")
     soup = BeautifulSoup(client.get("/", follow_redirects=False).text, "html.parser")
-    # Överblicken visar alla fyra stegen med antal; listorna under visar bara steg där något väntar (2026-10-11).
+    # Överblicken visar alla fyra stegen utan antal (siffrorna tog fokus, 2026-10-11); listorna under visar bara steg där något väntar (2026-10-11).
     steg = [li.select_one(".fasflode-namn").get_text(strip=True) for li in soup.select("#att-gora ol.fasflode li")]
     assert steg == ["Ta emot", "Samla handlingar", "Pröva och besluta", "Skicka"]
+    assert not soup.select("#att-gora ol.fasflode .fasflode-antal"), "inga stora antal i överblicken"
     # Alla fyra listorna finns; de tomma är tonade (klassen tom) så att de inte tar fokus.
     rubriker = [h.select_one(".fas").get_text(strip=True) for h in soup.select("#att-gora .att-gora-fas h3")]
     assert rubriker == ["Ta emot", "Samla handlingar", "Pröva och besluta", "Skicka"]
