@@ -40,6 +40,8 @@ pyproject.toml, uv.lock the package, its commands and the exact library versions
 | `guide.py` | The fixed texts: the next step on each page, the *Att göra nu* list, the phases and flows, receipts (`KLART`, `KLART_API`), the AI's state for a document. No AI. |
 | `datumformat.py` | Date formats per user |
 | `soklista.py` | Search and lists: free text over all details and the documents' text, filters, sorting, paging, CSV cells |
+| `statistik.py` | Aggregated statistics: bucket functions, series, and all metric queries (counts, medians, distributions) |
+| `diagram.py` | Server-side SVG charts (bar, line, donut), no JS; WCAG-accessible with titles and data tables |
 | `beslutsvy.py` | The data for the decision page: the request, the AI's assessment, pages and masking boxes |
 | `formulera.py` | The AI rewrites text a person wrote in a form (rubriker, beskrivningar, anteckningar, Vad begärs?); the person can switch back |
 | `chatt.py` | **Fråga AI**: the prompt, the tools the chat may call with the person's rights, the Ja/Nej confirmations |

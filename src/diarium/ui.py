@@ -1020,6 +1020,85 @@ def register_ui_routes(app):
         })
         return Response(html, media_type="text/html")
 
+    @app.get("/statistik")
+    async def statistik_page(request: Request):
+        """Statistik: aggregerade nyckeltal. Rollerna REVISOR, BESLUTSFATTARE och SYSADMIN."""
+        user = require_user(request)
+        if user["roll"] not in ("REVISOR", "BESLUTSFATTARE", "SYSADMIN"):
+            raise HTTPException(403, "Du har inte tillgång till statistik.")
+        from .statistik import handlingar_per_period, handlingar_per_process, kanal_fordelning,             begaran_per_period, handlangningstid, tidsmal_andel, utfall_fordelning, sekretess_andel,             arenden_status, granskningstid, gallring_per_period, krankande_per_period
+        from .diagram import stapel, linje, ring
+        qp = request.query_params
+        skala = qp.get("skala", "manad")
+        if skala not in ("vecka", "manad", "kvartal", "lasar", "ar"):
+            skala = "manad"
+        # Period: från/till, default senaste 12 månaderna
+        from datetime import datetime, timedelta
+        nu = datetime.now()
+        till = qp.get("till") or nu.strftime("%Y-%m-%d")
+        if qp.get("fran"):
+            fran = qp.get("fran")
+        else:
+            fran = (nu - timedelta(days=365)).strftime("%Y-%m-%d")
+        conn = get_db()
+        try:
+            # Mått 1: Handlingar per period
+            m1 = handlingar_per_period(conn, fran, till, skala)
+            # Mått 2: Handlingar per process
+            m2 = handlingar_per_process(conn, fran, till)
+            # Mått 3: Kanal
+            m3 = kanal_fordelning(conn, fran, till)
+            # Mått 4: Begäranden per period
+            m4 = begaran_per_period(conn, fran, till, skala)
+            # Mått 5: Handläggningstid
+            m5 = handlangningstid(conn, fran, till)
+            # Mått 6: Tidsmål
+            m6 = tidsmal_andel(conn, fran, till)
+            # Mått 7: Utfall
+            m7 = utfall_fordelning(conn, fran, till)
+            # Mått 8: Sekretess
+            m8 = sekretess_andel(conn, fran, till)
+            # Mått 9: Ärenden
+            m9 = arenden_status(conn)
+            # Mått 10: Granskningstid
+            m10 = granskningstid(conn, fran, till)
+            # Mått 12: Gallring
+            m12 = gallring_per_period(conn, fran, till, skala)
+            # Mått 13: Kränkande
+            m13 = krankande_per_period(conn, fran, till, skala)
+        finally:
+            conn.close()
+
+        # Diagram
+        d1 = stapel(m1["serier"], m1["labels"], "Handlingar per period", staplad=False)
+        d2 = stapel([("Process", [d[1] for d in m2["delar"]])], [d[0] for d in m2["delar"]], "Handlingar per process", liggande=False)
+        d3 = ring(m3["delar"], "Kanal")
+        d4 = stapel(m4["serier"], m4["labels"], "Begäranden per period", staplad=False)
+        d12 = stapel([("Gallrade", m12["values"])], m12["labels"], "Gallrade handlingar per period")
+        d13 = linje([("Kränkande", m13["values"])], m13["labels"], "Kränkande behandling per period")
+
+        # KPI-kort
+        kpi = [
+            {"tal": m6["pct"], "etikett": "Klara inom tidsmål", "text": f"{m6['inom']} av {m6['total']} begäranden"},
+            {"tal": m5["median"], "etikett": "Median handläggningstid (dagar)", "text": f"P90: {m5['p90']} dagar"},
+            {"tal": m8["pct"], "etikett": "Handlingar med sekretess", "text": f"{m8['med']} av {m8['total']}"},
+            {"tal": m9["status"].get("OPPEN", 0), "etikett": "Öppna ärenden", "text": f"{m9['status'].get('AVSLUTAD', 0)} avslutade"},
+        ]
+
+        html = render_template("statistik.html", {
+            "active": "statistik", "user": user, "skala": skala, "fran": fran, "till": till,
+            "kpi": kpi,
+            "d1": d1, "m1_labels": m1["labels"],
+            "d2": d2, "m2_delar": m2["delar"],
+            "d3": d3, "m3_delar": m3["delar"],
+            "d4": d4, "m4_labels": m4["labels"],
+            "d12": d12, "m12_labels": m12["labels"],
+            "d13": d13, "m13_labels": m13["labels"],
+            "m5": m5, "m6": m6, "m7": m7, "m8": m8, "m9": m9, "m10": m10,
+            "skala_val": [("vecka", "Vecka"), ("manad", "Månad"), ("kvartal", "Kvartal"), ("lasar", "Läsår"), ("ar", "År")],
+        })
+        return Response(html, media_type="text/html")
+
     @app.get("/sok.csv")
     async def sok_csv(request: Request):
         """Sökresultatet som CSV (samma sökning och filter som sidan). Exporten loggas."""

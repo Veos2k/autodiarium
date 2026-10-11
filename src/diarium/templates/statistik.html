@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% block title %}Statistik - Autodiarium{% endblock %}
+{% block heading %}Statistik{% endblock %}
+{% block content %}
+<form method="get" action="/statistik" class="filtergrid">
+    <div class="form-row">
+        <label for="skala">Skala</label>
+        <select id="skala" name="skala" data-skicka-direkt>
+            {% for k, namn in skala_val %}<option value="{{ k }}"{% if skala == k %} selected{% endif %}>{{ namn }}</option>{% endfor %}
+        </select>
+    </div>
+    <div class="form-row"><label for="fran">Från</label><input type="date" id="fran" name="fran" value="{{ fran }}" data-skicka-direkt></div>
+    <div class="form-row"><label for="till">Till</label><input type="date" id="till" name="till" value="{{ till }}" data-skicka-direkt></div>
+</form>
+
+<div class="kpi-rad">
+    {% for k in kpi %}
+    <div class="kort kpi-kort">
+        <span class="kpi-tal">{{ k.tal }}</span>
+        <span class="kpi-etikett">{{ k.etikett }}</span>
+        <small class="kpi-text">{{ k.text }}</small>
+    </div>
+    {% endfor %}
+</div>
+
+<section class="stat-sektion">
+    <h2>Handlingar per period</h2>
+    <div class="diagram">{{ d1 | safe }}</div>
+    <table class="tabell">
+        <caption>Handlingar per period (data till diagrammet ovan)</caption>
+        <thead><tr><th>Period</th>{% for s in ["Inkomna", "Upprättade"] %}<th>{{ s }}</th>{% endfor %}</tr></thead>
+        <tbody>
+            {% for lbl in m1_labels %}
+            <tr><td>{{ lbl }}</td><td>-</td><td>-</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</section>
+
+<section class="stat-sektion">
+    <h2>Handlingar per process</h2>
+    <div class="diagram">{{ d2 | safe }}</div>
+    <table class="tabell">
+        <caption>Handlingar per process</caption>
+        <thead><tr><th>Process</th><th>Antal</th></tr></thead>
+        <tbody>
+            {% for namn, antal in m2_delar %}
+            <tr><td>{{ namn }}</td><td>{{ antal }}</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</section>
+
+<section class="stat-sektion">
+    <h2>Kanal</h2>
+    <div class="diagram">{{ d3 | safe }}</div>
+    <table class="tabell">
+        <caption>Kanal</caption>
+        <thead><tr><th>Kanal</th><th>Antal</th></tr></thead>
+        <tbody>
+            {% for namn, antal in m3_delar %}
+            <tr><td>{{ namn }}</td><td>{{ antal }}</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</section>
+
+<section class="stat-sektion">
+    <h2>Begäranden per period</h2>
+    <div class="diagram">{{ d4 | safe }}</div>
+    <table class="tabell">
+        <caption>Begäranden per period</caption>
+        <thead><tr><th>Period</th><th>Offentlighetsprincipen</th><th>GDPR</th></tr></thead>
+        <tbody>
+            {% for lbl in m4_labels %}
+            <tr><td>{{ lbl }}</td><td>-</td><td>-</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</section>
+
+<section class="stat-sektion">
+    <h2>Handläggningstid</h2>
+    <p>Median: <strong>{{ m5.median }}</strong> dagar. 90:e percentilen: <strong>{{ m5.p90 }}</strong> dagar.</p>
+</section>
+
+<section class="stat-sektion">
+    <h2>Klara inom tidsmål</h2>
+    <p><strong>{{ m6.pct }}%</strong> ({{ m6.inom }} av {{ m6.total }} begäranden).</p>
+</section>
+
+<section class="stat-sektion">
+    <h2>Utfall</h2>
+    <table class="tabell">
+        <caption>Utfall</caption>
+        <thead><tr><th>Utfall</th><th>Antal</th></tr></thead>
+        <tbody>
+            {% for namn, antal in m7.delar %}
+            <tr><td>{{ namn }}</td><td>{{ antal }}</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</section>
+
+<section class="stat-sektion">
+    <h2>Sekretess</h2>
+    <p><strong>{{ m8.pct }}%</strong> av handlingarna har sekretessmarkering ({{ m8.med }} av {{ m8.total }}).</p>
+    {% if m8.top_lagrum %}
+    <p>Vanligaste lagrum: {% for l, antal in m8.top_lagrum %}{{ l }} ({{ antal }}){% if not loop.last %}, {% endif %}{% endfor %}</p>
+    {% endif %}
+</section>
+
+<section class="stat-sektion">
+    <h2>Ärenden</h2>
+    <p>Öppna: <strong>{{ m9.status.get("OPPEN", 0) }}</strong>, Avslutade: <strong>{{ m9.status.get("AVSLUTAD", 0) }}</strong></p>
+    <table class="tabell">
+        <caption>Ålder på öppna ärenden</caption>
+        <thead><tr><th>Ålder</th><th>Antal</th></tr></thead>
+        <tbody>
+            {% for alder, antal in m9.aldre.items() %}
+            <tr><td>{{ alder }} dagar</td><td>{{ antal }}</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</section>
+
+<section class="stat-sektion">
+    <h2>Granskningstid</h2>
+    <p>Median från intag till granskad: <strong>{{ m10.median }}</strong> dagar.</p>
+</section>
+
+<section class="stat-sektion">
+    <h2>Gallring</h2>
+    <div class="diagram">{{ d12 | safe }}</div>
+</section>
+
+<section class="stat-sektion">
+    <h2>Kränkande behandling</h2>
+    <div class="diagram">{{ d13 | safe }}</div>
+</section>
+{% endblock %}

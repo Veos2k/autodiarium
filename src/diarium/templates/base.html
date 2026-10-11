@@ -33,6 +33,9 @@
                 {% if user and user.roll != "REVISOR" %}
                 {% if user.roll in ("ADMIN", "BESLUTSFATTARE") %}<a href="/skapa" class="{% if active == 'skapa' %}active{% endif %}"{% if active == 'skapa' %} aria-current="page"{% endif %}>Skapa</a>{% endif %}
                 <a href="/sok" class="{% if active == 'sok' %}active{% endif %}"{% if active == 'sok' %} aria-current="page"{% endif %}>Sök</a>
+                {% if user.roll in ("REVISOR", "BESLUTSFATTARE", "SYSADMIN") %}
+                <a href="/statistik" class="{% if active == 'statistik' %}active{% endif %}"{% if active == 'statistik' %} aria-current="page"{% endif %}>Statistik</a>
+                {% endif %}
                 {% endif %}
             </nav>
             <nav class="nav ikoner" aria-label="Hjälp och konto">
