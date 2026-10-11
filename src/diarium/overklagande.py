@@ -231,7 +231,7 @@ def _upprattad(conn, store, user, arende_id, pdf, filnamn, beskrivning, mottagar
             upprattad_at = ?, avsandare = ?, mottagare = ?, beskrivning = ?, process_kod = '9.9', bevaras_till = ?,
             granskad_av = ?, granskad_at = ?, datum_osaker = 0 WHERE id = ?""",
                      (nu.isoformat(), f"{_inst(conn, 'huvudman_namn', 'Skolan')} ({user['namn']})", mottagare, beskrivning,
-                      berakna_bevaras_till(conn, "9.9", nu.isoformat()), str(user["id"]), nu.isoformat(), hid))
+                      berakna_bevaras_till(conn, "9.9", nu.isoformat()), user["namn"], nu.isoformat(), hid))
         fts_uppdatera(conn, hid, beskrivning)
     return hid
 
@@ -334,7 +334,7 @@ def registrera(conn, store, begaran_id, user, data, filnamn, mime, kom_in, fick_
     with conn:
         conn.execute("""UPDATE handling SET beskrivning = ?, process_kod = '9.9', allman_status = 'ALLMAN',
             avsandare = COALESCE(avsandare, ?), bevaras_till = ?, granskad_av = ?, granskad_at = ? WHERE id = ?""",
-                     (rubrik, beg["sokande"] or "Sökanden", berakna_bevaras_till(conn, "9.9", nu.isoformat()), uid,
+                     (rubrik, beg["sokande"] or "Sökanden", berakna_bevaras_till(conn, "9.9", nu.isoformat()), user["namn"],
                       nu.isoformat(), hid))
         fts_uppdatera(conn, hid, rubrik)
         lid = conn.execute("INSERT INTO arende_lank (from_id, till_id, typ, skapad_at, skapad_av) "
@@ -998,7 +998,7 @@ def registrera_dom(conn, store, ov_id, user, data, filnamn, mime, utfall, datum,
     with conn:
         conn.execute("""UPDATE handling SET beskrivning = ?, process_kod = '9.9', allman_status = 'ALLMAN',
             avsandare = ?, bevaras_till = ?, granskad_av = ?, granskad_at = ? WHERE id = ?""",
-                     (beskrivning, ov["kammarratt"] or "Kammarrätten", berakna_bevaras_till(conn, "9.9", nu.isoformat()), uid,
+                     (beskrivning, ov["kammarratt"] or "Kammarrätten", berakna_bevaras_till(conn, "9.9", nu.isoformat()), user["namn"],
                       nu.isoformat(), hid))
         fts_uppdatera(conn, hid, beskrivning)
         conn.execute("UPDATE overklagande SET status = 'AVGJORD', dom_handling_id = ?, dom_utfall = ?, dom_at = ? WHERE id = ?",

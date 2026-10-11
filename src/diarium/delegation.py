@@ -253,7 +253,7 @@ def _ta_emot(conn, store, d, data, filnamn, mime, user, bekraftar, beskrivning, 
             inkom_at = NULL, upprattad_at = ?, avsandare = 'Styrelsen', beskrivning = ?, process_kod = '9.9',
             bevaras_till = ?, granskad_av = ?, granskad_at = ? WHERE id = ?""",
             (nu.isoformat(), beskrivning, berakna_bevaras_till(conn, "9.9", nu.isoformat()),
-             str(user["id"]), nu.isoformat(), hid))
+             user["namn"], nu.isoformat(), hid))
         fts_uppdatera(conn, hid, beskrivning)
     return hid, nu
 

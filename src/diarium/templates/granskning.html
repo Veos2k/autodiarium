@@ -63,13 +63,13 @@
         <input type="hidden" name="seed" value="{{ seed }}">
         <table>
             <caption class="visually-hidden">Kontrollpunkter för {{ h.lopnr or h.id }}</caption>
-            <thead><tr><th scope="col">Kontroll</th><th scope="col">OK</th><th scope="col">Avvikelse</th><th scope="col">Går inte att bedöma</th></tr></thead>
+            <thead><tr><th scope="col">Kontroll</th><th scope="col" class="val">OK</th><th scope="col" class="val">Avvikelse</th><th scope="col" class="val">Ej relevant</th></tr></thead>
             <tbody>
             {% for c in CHECKS %}
             <tr><th scope="row">{{ c }}</th>
                 <td><input type="radio" name="check_{{ loop.index }}" value="OK" aria-label="{{ c }}: OK"></td>
                 <td><input type="radio" name="check_{{ loop.index }}" value="Avvikelse" aria-label="{{ c }}: Avvikelse"></td>
-                <td><input type="radio" name="check_{{ loop.index }}" value="Ej bedömd" aria-label="{{ c }}: Går inte att bedöma"></td></tr>
+                <td><input type="radio" name="check_{{ loop.index }}" value="Ej relevant" aria-label="{{ c }}: Ej relevant"></td></tr>
             {% endfor %}
             </tbody>
         </table>

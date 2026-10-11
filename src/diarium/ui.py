@@ -2824,7 +2824,7 @@ def register_ui_routes(app):
         md = ihp.som_markdown(plan, g or {})
         if not g:
             md = md.replace("\n", "\n\n> Ingen plan är fastställd än. Det här är mallen som registratorn utgår från.\n", 1)
-        html = render_template("hjalp_sida.html", {"active": "", "user": user, "heading": "Informationshanteringsplan",
+        html = render_template("hjalp_sida.html", {"active": "", "user": user, "heading": "Informationshanteringsplan", "utan_tillbaka": True,
                                                     "content": render_markdown(re.sub(r"(?m)\A\s*# .*\n", "", md, count=1))})
         return Response(html, media_type="text/html")
 

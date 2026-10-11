@@ -698,6 +698,10 @@ def init_db(conn):
             SELECT RAISE(ABORT, 'fil är append-only');
         END;
     """)
+    # Några vägar (delegationsbeslut, överklagande, dom) sparade användarens nummer i granskad_av i stället för namnet.
+    # Byt numret mot namnet (användaren 2026-10-11: "Granskad: Ja 1").
+    conn.execute("UPDATE handling SET granskad_av = (SELECT a.namn FROM anvandare a WHERE CAST(a.id AS TEXT) = handling.granskad_av) "
+                 "WHERE granskad_av GLOB '[0-9]*' AND EXISTS (SELECT 1 FROM anvandare a WHERE CAST(a.id AS TEXT) = handling.granskad_av)")
 
     conn.commit()
 

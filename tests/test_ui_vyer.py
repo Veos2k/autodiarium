@@ -131,7 +131,7 @@ def test_hjalp_rubriker_pa_svenska(env):
     soup = BeautifulSoup(sida(client, "/hjalp"), "html.parser")
     assert len(soup.find_all("h1")) == 1
     h2 = [h.get_text(strip=True) for h in soup.find_all("h2")]
-    assert h2 == ["Handböcker", "För allmänheten", "Dokumentmallar", "Introduktion"], h2
+    assert h2 == ["Handböcker", "För allmänheten", "Introduktion", "Dokumentmallar"], h2
 
 
 # ---------- B: Beslut (Redaction Studio) ----------

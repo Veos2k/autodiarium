@@ -1606,3 +1606,13 @@ details.hamtrad.inaktiv > summary { border-left-color: var(--border-strong); }
 .granskning-checklista td { text-align: center; width: 6rem; }
 .granskning-checklista textarea { width: 100%; max-width: 40rem; }
 .granskning-checklista tbody th[scope=row] { background: none; color: var(--text); font-size: inherit; }
+.granskning-checklista th.val { text-align: center; white-space: nowrap; width: 8rem; }
+/* Hjälpsidan: sektionerna som kort (användaren 2026-10-11) */
+.hjalp-sektioner { align-items: start; }
+.hjalp-sektioner h2 { margin-top: 0; }
+.hjalp-lista { list-style: none; padding: 0; margin: 0; }
+.hjalp-lista li { padding: .4rem 0; border-top: 1px solid var(--border); }
+.hjalp-lista li:first-child { border-top: none; }
+.hjalp-bred { grid-column: 1 / -1; }
+.hjalp-bred .hjalp-lista { columns: 3 18rem; column-gap: 2rem; }
+.hjalp-bred .hjalp-lista li { break-inside: avoid; border-top: none; border-bottom: 1px solid var(--border); }

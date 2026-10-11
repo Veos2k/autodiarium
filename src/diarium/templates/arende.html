@@ -43,7 +43,7 @@
 <p>Handlingar i begäran:</p>
 <ul class="lista">{% for h in begaran.handlingar %}<li><a href="/handlingar/{{ h.id }}">{{ h.beskrivning or ("Handling " ~ h.id) }}</a></li>{% endfor %}</ul>
 {% endif %}
-<p><a class="knapp" href="/begaran/{{ begaran.id }}">Öppna begäran</a></p>
+{% if user.roll != "REVISOR" %}<p><a class="knapp" href="/begaran/{{ begaran.id }}">Öppna begäran</a></p>{% endif %}
 </section>
 {% endif %}
 

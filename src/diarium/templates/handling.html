@@ -168,7 +168,7 @@
 <section class="handling-mer">
 <p id="arende"><strong>Ärende:</strong> {% if arende %}<a href="/arenden/{{ arende.id }}">{{ arende.arende_nr }} – {{ arende.rubrik }}</a>{% else %}Handlingen hör inte till något ärende.{% endif %}</p>
 {% if begaranden %}<div id="begaran"><strong>Ärende av typen Begäran:</strong>
-<ul class="lista">{% for b in begaranden %}<li><a href="/begaran/{{ b.id }}">Ärende {{ b.arende_nr or b.id }}</a>: {% if b.ar_kalla %}den här handlingen är själva begäran{% else %}handlingen är med bland de begärda{% endif %}. <small>{{ begaran_status.get(b.status, b.status) }}</small></li>{% endfor %}</ul></div>{% endif %}
+<ul class="lista">{% for b in begaranden %}<li>{% if user.roll == "REVISOR" %}Ärende {{ b.arende_nr or b.id }}{% else %}<a href="/begaran/{{ b.id }}">Ärende {{ b.arende_nr or b.id }}</a>{% endif %}: {% if b.ar_kalla %}den här handlingen är själva begäran{% else %}handlingen är med bland de begärda{% endif %}. <small>{{ begaran_status.get(b.status, b.status) }}</small></li>{% endfor %}</ul></div>{% endif %}
 {% if kan_begaran or (user.roll == "ADMIN" and not handling.gallrad_at) %}
 <div class="flikrad" data-flikar>
 {% if kan_begaran %}<button type="button" class="flik" aria-expanded="false" aria-controls="starta-begaran">Det är en begäran</button>{% endif %}
