@@ -875,8 +875,6 @@ def register_ui_routes(app):
     @app.get("/sok")
     async def sok_page(request: Request):
         user = require_user(request)
-        if user["roll"] == "REVISOR":
-            raise HTTPException(403, "Revisorn har inte tillgång till den här sidan.")
         from urllib.parse import urlencode
         from .soklista import sok_lista, FILTER
         from .katalog import IHP, LAGRUM
@@ -1327,8 +1325,6 @@ def register_ui_routes(app):
     @app.get("/arenden/{id}")
     async def arende_page(request: Request, id: int):
         user = require_user(request)
-        if user["roll"] == "REVISOR":
-            raise HTTPException(403, "Revisorn har inte tillgång till den här sidan.")
         conn = get_db()
         try:
             arende = conn.execute("SELECT * FROM arende WHERE id = ?", (id,)).fetchone()
@@ -2282,8 +2278,6 @@ def register_ui_routes(app):
     @app.get("/handlingar/{id}")
     async def handling_page(request: Request, id: int):
         user = require_user(request)
-        if user["roll"] == "REVISOR":
-            raise HTTPException(403, "Revisorn har inte tillgång till den här sidan.")
         conn = get_db()
         try:
             handling = conn.execute("SELECT * FROM handling WHERE id = ?", (id,)).fetchone()
@@ -2457,10 +2451,27 @@ def register_ui_routes(app):
     @app.get("/filer/{fil_id}")
     async def fil_page(request: Request, fil_id: int):
         user = require_user(request)
-        if user["roll"] == "REVISOR":
-            raise HTTPException(403, "Revisorn har inte tillgång till den här sidan.")
         conn = get_db()
         try:
+            fil = conn.execute("SELECT * FROM fil WHERE id = ?", (fil_id,)).fetchone()
+            if not fil:
+                raise HTTPException(404, "Filen finns inte.")
+            fil = dict(fil)
+            # REVISOR: "Öppna för granskning" flow
+            if user["roll"] == "REVISOR":
+                skal = request.query_params.get("skal", "").strip()
+                if not skal:
+                    # Show reason form
+                    html = render_template("granskning_fil.html", {
+                        "active": "sok", "user": user, "fil_id": fil_id,
+                        "fil_namn": fil["ursprungsnamn"] or "fil",
+                    })
+                    return Response(html, media_type="text/html")
+                # Log the access with reason
+                from .db import logg
+                logg(conn, "GRANSKNING", "FIL_LÄST", "fil", fil_id, kanal="WEBB", aktor_id=str(user["id"]),
+                     detaljer=f"skäl: {skal}")
+                conn.commit()
             fil = conn.execute("SELECT * FROM fil WHERE id = ?", (fil_id,)).fetchone()
             if not fil:
                 raise HTTPException(404, "Filen finns inte.")

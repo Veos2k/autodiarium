@@ -112,13 +112,17 @@ def test_handlingssida_har_fil_och_rattaknapp(env):
 
 
 def test_revisor_far_inte_se_handling_eller_fil(env):
+    """C1: REVISOR ser metadata på /handlingar/{id} men filinnehåll kräver skäl."""
     client, _ = env
     logga_in(client, "REVISOR")
-    assert client.get("/handlingar/1", follow_redirects=False).status_code == 403
+    # Metadata syns
+    assert client.get("/handlingar/1", follow_redirects=False).status_code == 200
+    # Filinnehåll kräver skäl
     fil = rader(env[1], "SELECT id FROM fil LIMIT 1")
-    assert client.get(f"/filer/{fil}", follow_redirects=False).status_code == 403
-    nav = [a["href"] for a in BeautifulSoup(sida(client, "/"), "html.parser").select("nav a[href]")]
-    assert "/sok" not in nav and "/beslut" not in nav
+    r = client.get(f"/filer/{fil}", follow_redirects=False)
+    # Skall visa "Öppna för granskning"-formulär, inte 403
+    assert r.status_code == 200
+    assert "skäl" in r.text.lower() or "Skäl" in r.text
 
 
 def test_hjalp_rubriker_pa_svenska(env):

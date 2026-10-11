@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Öppna för granskning - Autodiarium{% endblock %}
+{% block heading %}Öppna fil för granskning{% endblock %}
+{% block content %}
+<p>Filen <strong>{{ fil_namn }}</strong> ska öppnas för granskning. Ange ett skäl för varför du behöver se filen.</p>
+<form method="get" action="/filer/{{ fil_id }}" class="form">
+    <div class="form-row">
+        <label for="skal">Skäl (krävs)</label>
+        <input type="text" id="skal" name="skal" required placeholder="T.ex. stickprov 2026-10-11">
+    </div>
+    <p class="form-notis">Skälet sparas i revisionsloggen.</p>
+    <button type="submit">Öppna för granskning</button>
+</form>
+{% endblock %}

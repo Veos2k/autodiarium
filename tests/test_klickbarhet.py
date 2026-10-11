@@ -396,7 +396,8 @@ def test_fel_i_webblasaren_visas_som_sida_men_api_far_json(env):
     client, _ = env
     logga_in(client, "REVISOR")
     r = client.get("/sok", headers={"Accept": "text/html"}, follow_redirects=False)
-    assert r.status_code == 403 and r.headers["content-type"].startswith("text/html") and "behörighet" in r.text
+    # C1: REVISOR kan nu se /sok
+    assert r.status_code == 200
     r = client.get("/wiki/finns-inte", headers={"Accept": "text/html"}, follow_redirects=False)
     assert r.status_code == 404 and "Sidan finns inte" in r.text
     r = client.get("/api/logg/export", headers={"Accept": "application/json"})

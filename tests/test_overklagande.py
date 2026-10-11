@@ -546,7 +546,8 @@ def test_nya_sidor_ar_bara_for_dem_som_far_se_dem(env):
     """Alla nya sidor går att öppna för alla roller som ska se dem, och för ingen annan."""
     client, db = env
     bid, oid, aid = _registrerat(client, db)
-    for roll, status in (("ADMIN", 200), ("BESLUTSFATTARE", 200), ("REVISOR", 403)):
+    # C1: REVISOR kan nu se /arenden/{id} (läsans)
+    for roll, status in (("ADMIN", 200), ("BESLUTSFATTARE", 200), ("REVISOR", 200)):
         c = _klient(client, roll)
         assert c.get(f"/arenden/{aid}").status_code == status, roll
     assert _klient(client, "ADMIN").get(f"/begaran/{bid}/overklaga").status_code == 200
