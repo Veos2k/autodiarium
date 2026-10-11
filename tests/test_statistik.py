@@ -81,3 +81,116 @@ def test_statistik_rollkontroll(env):
     logga_in(client, "ADMIN")
     r = client.get("/statistik/export?format=csv")
     assert r.status_code == 403
+
+
+
+def test_bucket(env):
+    """bucket() ger rätt label för alla skalor och kantdatum."""
+    from diarium.statistik import bucket
+    # vecka: ISO week (2026 has 53 ISO weeks; week 53 = Dec 28 - Jan 3)
+    assert bucket("2026-12-28", "vecka") == "2026-W53"  # ISO week 53 of 2026
+    assert bucket("2027-01-04", "vecka") == "2027-W01"  # ISO week 1 of 2027
+    assert bucket("2026-01-01", "vecka") == "2026-W01"
+    # manad
+    assert bucket("2026-03-15", "manad") == "2026-03"
+    # kvartal
+    assert bucket("2026-01-15", "kvartal") == "2026 K1"
+    assert bucket("2026-04-15", "kvartal") == "2026 K2"
+    assert bucket("2026-10-15", "kvartal") == "2026 K4"
+    # lasar: 30 juni = slutet av föregående läsår, 1 juli = början av nytt
+    assert bucket("2026-06-30", "lasar") == "2025/2026"
+    assert bucket("2026-07-01", "lasar") == "2026/2027"
+    # ar
+    assert bucket("2026-07-15", "ar") == "2026"
+
+
+def test_serie_fills_zero(env):
+    """serie() fyller tomma buckets med 0."""
+    from diarium.statistik import serie
+    # Data: 2 handlingar i 2027-01, 0 i 2027-02, 1 i 2027-03
+    rader = [
+        {"datum": "2027-01-05", "value": 2},
+        {"datum": "2027-03-10", "value": 1},
+    ]
+    s = serie(rader, "manad", "2027-01-01", "2027-03-31")
+    assert len(s) == 3
+    assert s[0] == ("2027-01", 2)
+    assert s[1] == ("2027-02", 0)  # filled with zero
+    assert s[2] == ("2027-03", 1)
+
+
+def test_no_person_data(env):
+    """Statistik visar inga personuppgifter (avsändare, beskrivning)."""
+    client, db = env
+    logga_in(client, "REVISOR")
+    # Get page
+    r = client.get("/statistik")
+    assert r.status_code == 200
+    page = r.text
+    # Check CSV export
+    r_csv = client.get("/statistik/export?format=csv&skala=manad")
+    csv_text = r_csv.text
+    # Check JSON export
+    r_json = client.get("/statistik/export?format=json&skala=manad")
+    json_text = r_json.text
+    # Check PPTX export
+    import zipfile, io
+    from pptx import Presentation
+    r_pptx = client.get("/statistik/export?format=pptx&skala=manad")
+    prs = Presentation(io.BytesIO(r_pptx.content))
+    pptx_text = ""
+    for slide in prs.slides:
+        for shape in slide.shapes:
+            if shape.has_text_frame:
+                pptx_text += shape.text_frame.text + "\n"
+    # Get some actual avsändare and beskrivning text from DB to check they are absent
+    import sqlite3
+    c = sqlite3.connect(db)
+    avsandare = [row[0] for row in c.execute("SELECT avsandare FROM handling WHERE avsandare IS NOT NULL AND avsandare != '' LIMIT 5")]
+    beskrivningar = [row[0] for row in c.execute("SELECT beskrivning FROM handling WHERE beskrivning IS NOT NULL AND beskrivning != '' LIMIT 5")]
+    c.close()
+    # None of the page exports should contain person data
+    all_text = page + csv_text + json_text + pptx_text
+    for a in avsandare:
+        if a and len(a) >= 8:
+            # Use a longer, more specific substring
+            assert a[:8] not in all_text, f"Avsändare '{a}' finns i statistik"
+    for b in beskrivningar:
+        if b and len(b) >= 12:
+            # Use a longer, more specific substring
+            assert b[:12] not in all_text, f"Beskrivning '{b}' finns i statistik"
+
+
+def test_numbers_match_db(env):
+    """Statistiksiffror stämmer med direkt SQL."""
+    client, db = env
+    logga_in(client, "REVISOR")
+    # Get JSON export
+    r = client.get("/statistik/export?format=json&skala=manad")
+    assert r.status_code == 200
+    import json
+    data = json.loads(r.text)
+    # handlingar_per_period is {labels: [...], serier: [[name, [values]]]}
+    hpp = data.get("handlingar_per_period", {})
+    labels = hpp.get("labels", [])
+    serier = hpp.get("serier", [])
+    # Sum the "Inkomna" series
+    total_api = 0
+    for serie in serier:
+        if serie[0] == "Inkomna":
+            total_api = sum(serie[1])
+            break
+    # Compare with DB total (API uses last 12 months from now)
+    import sqlite3
+    from datetime import datetime, timedelta
+    from zoneinfo import ZoneInfo
+    STHLM = ZoneInfo("Europe/Stockholm")
+    nu = datetime.now(STHLM)
+    fran = (nu - timedelta(days=365)).strftime("%Y-%m-01")
+    till = nu.strftime("%Y-%m-%d")
+    c = sqlite3.connect(db)
+    total_db = c.execute("SELECT COUNT(*) FROM handling WHERE riktning = 'INKOMMEN' AND "
+                        "COALESCE(inkom_at, upprattad_at) >= ? AND "
+                        "COALESCE(inkom_at, upprattad_at) <= ?", (fran, till)).fetchone()[0]
+    c.close()
+    assert total_api == total_db, f"API inkomna {total_api} != DB inkomna {total_db} for range {fran} to {till}"

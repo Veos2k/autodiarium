@@ -80,3 +80,97 @@ def test_granskning_seed_reproducerbar(env):
     # Ska ha samma innehåll (samma seed)
     assert "stickprov" in r1.text.lower()
     assert "42" in r1.text  # Seed visas
+
+
+
+def test_revisor_skriver_inte_alla_rutter(env):
+    """REVISOR får 403 på alla skriv-rutter (POST/PUT/PATCH/DELETE)."""
+    from diarium.api import app
+    client, db = env
+    logga_in(client, "REVISOR")
+    csrf = client.cookies.get("csrf")
+    # Skip routes that are explicitly allowed for REVISOR
+    # - /inlogg, /utlogg: auth routes
+    # - /granskning/spara: revisors own stickprov save
+    # - /granskning/export: revisor export
+    # - /oppet/begar: public portal begäran (no auth needed)
+    # Skip: auth routes, revisor's own granskning routes, public portal, personal settings, read-only endpoints
+    skip_paths = {"/inlogg", "/utlogg", "/granskning/spara", "/granskning/export", "/oppet/begar",
+                  "/api/konto/tema", "/api/konto/loggut-overallt", "/api/notiser/lasta"}
+    icount = 0
+    not_blocked = []
+    for route in app.routes:
+        if not hasattr(route, "methods") or not hasattr(route, "path"):
+            continue
+        path = route.path
+        methods = route.methods
+        write_methods = methods & {"POST", "PUT", "PATCH", "DELETE"}
+        if not write_methods:
+            continue
+        if path in skip_paths:
+            continue
+        # Skip GET-only routes that happen to be in the write set (shouldn't happen)
+        # Check if route needs an id parameter - use an existing one
+        import re
+        id_match = re.search(r"\{([^}]+)\}", path)
+        if id_match:
+            param_name = id_match.group(1)
+            # Get an existing id from db for common table names
+            try:
+                import sqlite3
+                c = sqlite3.connect(db)
+                # Try to find a table that matches
+                tables = {row[0] for row in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+                # Common mapping
+                table = None
+                if "handling" in path:
+                    table = "handling"
+                elif "arende" in path:
+                    table = "arende"
+                elif "begaran" in path:
+                    table = "begaran"
+                elif "tagg" in path:
+                    table = "tagg"
+                elif "rattelse" in path:
+                    table = "rattelse"
+                elif "delegation" in path:
+                    table = "delegation"
+                elif "overklagand" in path:
+                    table = "overklagande"
+                elif "beslut" in path:
+                    table = "beslut"
+                if table and table in tables:
+                    row = c.execute(f"SELECT id FROM {table} LIMIT 1").fetchone()
+                    test_id = row[0] if row else "1"
+                else:
+                    test_id = "1"
+                c.close()
+            except Exception:
+                test_id = "1"
+            test_path = path.replace(f"{{{param_name}}}", str(test_id))
+        else:
+            test_path = path
+        # Try each write method
+        for method in write_methods:
+            icount += 1
+            try:
+                if method == "POST":
+                    r = client.post(test_path, headers={"X-CSRF": csrf}, data={}, follow_redirects=False)
+                elif method == "PUT":
+                    r = client.put(test_path, headers={"X-CSRF": csrf}, data={}, follow_redirects=False)
+                elif method == "PATCH":
+                    r = client.patch(test_path, headers={"X-CSRF": csrf}, data={}, follow_redirects=False)
+                elif method == "DELETE":
+                    r = client.delete(test_path, headers={"X-CSRF": csrf}, data={}, follow_redirects=False)
+                # 403 is expected. 404/405/422 are OK if the route needs specific params.
+                # 200/201/204 means it actually wrote - that's a bug.
+                if r.status_code in (200, 201, 204):
+                    not_blocked.append(f"{method} {path} -> {r.status_code}")
+            except Exception as e:
+                # Route may require specific params
+                not_blocked.append(f"{method} {path} -> exception: {str(e)[:50]}")
+    if not_blocked:
+        print("NOT BLOCKED FOR REVISOR:")
+        for nb in not_blocked:
+            print(f"  {nb}")
+    assert not not_blocked, f"REVISOR could write to: {not_blocked}"
