@@ -1534,8 +1534,14 @@ def register_ui_routes(app):
             from .katalog import IHP
             from . import skapa as _skapa
             from . import overklagande as _overk  # överklagande och korshänvisningar (overklagande.py)
+            # Knappen "Låt AI-stödet föreslå sekretess" bara om någon handling inte är prövad än: varken markerad vid
+            # intaget, prövad eller begärd (användaren 2026-10-11). Samma urval som /api/arenden/{id}/sekretess-forslag.
+            oprovade = conn.execute(
+                "SELECT COUNT(*) FROM handling WHERE arende_id = ? AND gallrad_at IS NULL AND makulerad_at IS NULL "
+                "AND sekretess_ai_at IS NULL AND sekretess_ai_begard_at IS NULL "
+                "AND COALESCE(sekretess_lagrum, '') IN ('', '[]', 'null')", (id,)).fetchone()[0]
             html = render_template("arende.html", {
-                "active": aktiv, "mal": svc_mal_dagar(conn),
+                "active": aktiv, "mal": svc_mal_dagar(conn), "oprovade": oprovade,
                 "user": user,
                 "arende": arende_dict,
                 "handlings": handlings,

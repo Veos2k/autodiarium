@@ -13,7 +13,7 @@
 {% else %}
 {{ stegrad(["Kommer in", "Samla och besluta", "Avsluta ärendet"], 4 if arende.status_kod == "AVSLUTAD" else 2, "Var ärendet är i processen") }}
 {% endif %}
-{% if user.roll in ("ADMIN", "SYSADMIN", "BESLUTSFATTARE") and not arende.avslutad_at %}
+{% if user.roll in ("ADMIN", "SYSADMIN", "BESLUTSFATTARE") and not arende.avslutad_at and oprovade %}
 <p class="ai-sekretess">
     <button type="button" hx-post="/api/arenden/{{ arende.id }}/sekretess-forslag" hx-disabled-elt="this">Låt AI-stödet föreslå sekretess för ärendets handlingar</button>
 </p>
