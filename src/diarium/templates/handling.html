@@ -50,9 +50,11 @@
 {% if sekr_forslag %}AI-stödet föreslår {% for r in sekr_forslag %}{% if r.falt == "sekretess_lagrum" %}{{ (r.nytt_varde | fran_json | join(", ")) or "ingen sekretess" }}{% else %}att dölja {{ (r.nytt_varde | fran_json | join(", ")) or "inget" }}{% endif %}{{ " och " if not loop.last }}{% endfor %}. <a href="#rattelser">Godkänn eller avslå förslaget</a>.
 {% elif handling.sekretess_ai_begard_at %}AI-stödet prövar handlingen så snart det kan.
 {% elif handling.sekretess_ai_at %}{% if handling.lagrum_lista %}AI-stödet prövade sekretessen {{ handling.sekretess_ai_at | datum }}. Markeringen står under Sekretess.{% else %}AI-stödet hittade ingen sekretess ({{ handling.sekretess_ai_at | datum }}).{% endif %}
+{# Markeringen kom redan vid intaget: säg det, inte att AI-stödet ska läsa handlingen (användaren 2026-10-11). #}
+{% elif handling.lagrum_lista %}AI-stödet satte markeringen ({{ handling.lagrum_lista | join(", ") }}) vid intaget. Den står under Sekretess.
 {% elif sekretess_direkt %}AI-stödet prövar sekretessen när det har läst handlingen.
 {% else %}AI-stödet prövar handlingen under sin arbetstid ({{ ai_arbetstid_fran }}–{{ ai_arbetstid_till }}).{% endif %}
-{% if not handling.sekretess_ai_begard_at and not sekr_forslag %}<button type="button" class="lankknapp" hx-post="/api/handlingar/{{ handling.id }}/sekretess-forslag" hx-disabled-elt="this">{{ "Pröva igen" if handling.sekretess_ai_at else "Pröva nu" }}</button>{% endif %}
+{% if not handling.sekretess_ai_begard_at and not sekr_forslag %}<button type="button" class="lankknapp" hx-post="/api/handlingar/{{ handling.id }}/sekretess-forslag" hx-disabled-elt="this">{{ "Pröva igen" if handling.sekretess_ai_at or handling.lagrum_lista else "Pröva nu" }}</button>{% endif %}
 </p>
 {% endif %}
 </div>
