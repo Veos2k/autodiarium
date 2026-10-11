@@ -350,21 +350,18 @@ def publik_pdf(conn, fil_id):
 
 
 def grupp(rader):
-    """Bygger träd från sökresultat: process → år → ärende → handlingar.
-    Returnerar: {process_kod: {ar: {arende_nr_or_None: [rows]}}}, sorterat: process kod, ar desc, arende nr desc."""
+    """Sökträffarna som träd, i samma form som Bläddra: process -> ärenden (med handlingar) och handlingar utan ärende.
+    Åren väljs i processlistan till vänster."""
     ut = {}
     for r in rader:
-        pk = r.get("process_kod") or "0.0"
-        datum = r.get("datum") or ""
-        ar = datum[:4] if len(datum) >= 4 and datum[:4].isdigit() else "0000"
-        anr = r.get("arende_nr") or None
-        ut.setdefault(pk, {}).setdefault(ar, {}).setdefault(anr, []).append(r)
-    # Sortera
-    sorterat = {}
-    for pk in sorted(ut.keys()):
-        sorterat[pk] = {}
-        for ar in sorted(ut[pk].keys(), reverse=True):
-            sorterat[pk][ar] = {}
-            for anr in sorted(ut[pk][ar].keys(), key=lambda x: (x is None, x or ""), reverse=True):
-                sorterat[pk][ar][anr] = ut[pk][ar][anr]
-    return sorterat
+        r["markerad"] = bool(r.get("lagrum"))
+        pr = ut.setdefault(r.get("process_kod") or "", {"kod": r.get("process_kod") or "", "namn": r.get("process_namn") or "Utan process",
+                                                        "arenden": {}, "fria": [], "antal": 0})
+        pr["antal"] += 1
+        if r.get("arende_id"):
+            pr["arenden"].setdefault(r["arende_id"], {"id": r["arende_id"], "arende_nr": r["arende_nr"],
+                                                      "rubrik": r.get("arende_rubrik") or "", "handlingar": []})["handlingar"].append(r)
+        else:
+            pr["fria"].append(r)
+    return [{**v, "arenden": sorted(v["arenden"].values(), key=lambda a: a["arende_nr"] or "", reverse=True)}
+            for _, v in sorted(ut.items())]

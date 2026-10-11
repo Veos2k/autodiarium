@@ -1,4 +1,6 @@
 """Gate (junior): sök-översikt, årsfilter och trädvy (plan phase A)."""
+import sqlite3
+
 from bs4 import BeautifulSoup
 
 from test_ui_flows import env, logga_in, rader  # noqa: F401
@@ -35,8 +37,8 @@ def test_ar_chips_för_process(env):
     # Find a process that has handlingar
     kod = rader(db, "SELECT process_kod FROM handling LIMIT 1")
     soup = get(client, f"/sok?process={kod}")
-    chips = soup.select(".ar-val .chip")
-    assert chips, "vald process ska visa år-chips"
+    chips = soup.select(".bladdra-trad li.vald ul a")
+    assert chips, "vald process ska visa sina år i processlistan"
     # Each chip should have a year in href
     assert any("ar=" in c["href"] for c in chips), "år-chips ska länka med ar="
 
@@ -111,3 +113,16 @@ def test_oppet_anonym_200(env):
     # Turn off
     client.post("/api/installningar/uppgifter", data={"portal": "av"},
                 headers={"X-CSRF": client.cookies.get("csrf")})
+
+
+def test_byta_process_och_filtret_stangt(env):
+    """Efter ett klick på en process går det att byta till en annan, och filtret öppnas inte (användaren 2026-10-11)."""
+    client, db = env
+    logga_in(client, "ADMIN")
+    koder = [r[0] for r in sqlite3.connect(db).execute("SELECT DISTINCT process_kod FROM handling WHERE process_kod IS NOT NULL")]
+    soup = get(client, f"/sok?process={koder[0]}")
+    andra = [a["href"] for a in soup.select(".bladdra-trad a") if f"process={koder[1]}" in a["href"]]
+    assert andra, "de andra processerna ska gå att klicka på"
+    assert soup.select_one(".bladdra-trad a[href*='process=']") is not None
+    f = soup.select_one("details.sokfilter, details.filter")
+    assert f is None or not f.has_attr("open"), "processvalet ska inte öppna filtret"

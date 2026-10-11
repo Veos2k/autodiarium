@@ -906,11 +906,10 @@ def register_ui_routes(app):
                 oversikt = bladdra.trad(conn, publik=False)
             else:
                 oversikt = {}
-            # År för vald process
-            ar_val = []
-            if p["process"] and visa == "handlingar":
-                t = bladdra.trad(conn, publik=False, process=p["process"])
-                ar_val = t.get("ar", [])
+            # Processlistan till vänster (som Bläddra): antal träffar per process för samma sökning, och åren i den valda
+            # processen. Man kan alltid klicka sig till en annan process (användaren 2026-10-11).
+            sido = (sok_lista(conn, {**p, "process": "", "ar": ""}, per_sida=1, fordelning=p["process"])
+                    if visa == "handlingar" and not start and not bara_rader else {})
             if visa == "handlingar" or not bara_rader:
                 res = sok_lista(conn, p, sida=1, per_sida=visade) if visade and visa == "handlingar" else sok_lista(conn, p, sida=sida)
             arenden = []
@@ -933,14 +932,11 @@ def register_ui_routes(app):
             grupper = tagg_grupper(conn) if not bara_rader else []
             # Trädvy: bygg träd från samma filtrerade rader som listvyn
             trad_vy = None
-            if vy == "trad" and visa == "handlingar" and not start:
+            if vy == "trad" and visa == "handlingar" and not start and not bara_rader:
                 alla = sok_lista(conn, p, sida=1, per_sida=MAX_VISA)
                 trad_vy = bladdra.grupp(alla["rader"])
         finally:
             conn.close()
-        # Bas-URL för år-chips (allt utom ar)
-        ar_par = [(k, v) for k, v in p.items() if k != "ar" and k != "tagg" and v] + [("tagg", t) for t in p["tagg"]]
-        ar_bas = "/sok?" + urlencode(ar_par) if ar_par else "/sok"
         sida_nu = (visade // PER_SIDA) if visade else sida
         antal_aktiv = arenden_antal if visa == "arenden" else res["antal"]
         sidor = max(1, -(-antal_aktiv // PER_SIDA))
@@ -974,6 +970,8 @@ def register_ui_routes(app):
         valda_nu = {(k, str(p.get(k))) for k in FILTER if p.get(k) and k != "tagg"} | {("tagg", str(t)) for t in p["tagg"]}
         snabb = [(namn, url, set(parse_qsl(urlsplit(url).query)) == valda_nu) for namn, url in snabb]
         snabb_aktiv = any(a for _, _, a in snabb)
+        # Process och år väljs i listan till vänster. De öppnar inte filtret, så att träffarna syns (användaren 2026-10-11).
+        filter_oppna = sum(1 for k in FILTER if p.get(k) and k not in ("process", "ar"))
 
         def arende_url(**andra):
             par = {"visa": "arenden", "q": p["q"], "status": a_status, "typ": a_typ, "process": a_process, "beslut": a_beslut,
@@ -1014,7 +1012,7 @@ def register_ui_routes(app):
                                                           **({"process": p["process"]} if p["process"] else {}), "sort": kol,
                                                           "ordning": "stigande" if a_sort == kol and a_ordning == "fallande" else
                                                           ("fallande" if a_sort == kol or kol in ("nr", "oppnad", "antal") else "stigande")}),
-            "start": start, "oversikt": oversikt, "vy": vy, "trad_vy": trad_vy, "ar_val": ar_val, "ar_bas": ar_bas,
+            "start": start, "oversikt": oversikt, "vy": vy, "trad_vy": trad_vy, "sido": sido, "filter_oppna": filter_oppna,
         })
         return Response(html, media_type="text/html")
 

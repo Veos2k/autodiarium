@@ -260,8 +260,9 @@ def _term_sql(t):
     return "(" + " OR ".join(delar) + ")", param
 
 
-def sok_lista(conn, params, sida=1, per_sida=PER_SIDA):
-    """Sök handlingar. params: q, filter (se FILTER), sort, ordning. Returnerar dict med rader och antal."""
+def sok_lista(conn, params, sida=1, per_sida=PER_SIDA, fordelning=None):
+    """Sök handlingar. params: q, filter (se FILTER), sort, ordning. Returnerar dict med rader och antal.
+    fordelning (processkod eller ""): lägg till antal träffar per process, och per år i den processen."""
     from .ui import KODER
     forbered(conn)
     conn.create_function("kodtext", 1, lambda k: KODER.get(k, k or "") if k else "", deterministic=True)
@@ -369,6 +370,15 @@ def sok_lista(conn, params, sida=1, per_sida=PER_SIDA):
         r["utdrag"] = _utdrag(conn, r["id"], alla_pos_term) if alla_pos_term else None
     if alla_pos_term and rader:
         _traff_i_for_rader(conn, rader, alla_pos_term)
+    if fordelning is not None:
+        ut = {"processer": [dict(r) for r in conn.execute(
+            "SELECT h.process_kod AS kod, p.namn, COUNT(*) AS antal " + fran + " GROUP BY h.process_kod ORDER BY h.process_kod",
+            param)], "ar": []}
+        if fordelning:
+            ut["ar"] = [dict(r) for r in conn.execute(
+                "SELECT substr(lokal(COALESCE(h.inkom_at, h.upprattad_at)), 1, 4) AS ar, COUNT(*) AS antal " + fran
+                + " AND h.process_kod = ? GROUP BY 1 ORDER BY 1 DESC", param + [fordelning])]
+        return {"antal": antal, **ut}
     return {"rader": rader, "antal": antal, "sida": sida, "sidor": max(1, -(-antal // per_sida)),
             "sort": sort, "ordning": ordning, "termer": [(t, False) for t in alla_pos_term]}
 
