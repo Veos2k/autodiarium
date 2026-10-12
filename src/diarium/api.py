@@ -1319,11 +1319,8 @@ async def handling_sekretess_status(request: Request, id: int):
                 '<span id="sekr-status" hx-get="/api/handlingar/{}/sekretess-status" hx-trigger="load delay:3s" hx-swap="innerHTML">AI-stödet prövar handlingen... <a href="/handlingar/{}">Uppdatera sidan</a></span>'.format(id, id),
                 media_type="text/html")
         elif h["sekretess_ai_at"]:
-            if h["sekretess_lagrum"]:
-                return Response("<span>AI-stödet prövade sekretessen. Markeringen står under Sekretess.</span>",
-                                media_type="text/html")
-            else:
-                return Response("<span>AI-stödet hittade ingen sekretess.</span>", media_type="text/html")
+            # Prövningen är klar – redirectera till handlingssidan för att uppdatera hela sidan
+            return Response(status_code=303, headers={"HX-Redirect": f"/handlingar/{id}"})
         else:
             return Response("<span>Inte prövad än.</span>", media_type="text/html")
     finally:
