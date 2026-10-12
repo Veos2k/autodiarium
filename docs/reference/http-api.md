@@ -115,7 +115,8 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/handlingar/{id}/arende` | ADMIN, BESLUTSFATTARE | File a document in an existing case |
 | `POST` | `/api/handlingar/{id}/chatt-andring` | ADMIN | Save a change that the chat proposed and the person accepted |
 | `POST` | `/api/handlingar/{id}/makulera` | ADMIN | Void a registration |
-| `POST` | `/api/handlingar/{id}/sekretess-forslag` | ADMIN, BESLUTSFATTARE | Ask the AI to propose confidentiality for the document now, also outside its working hours |
+| `POST` | `/api/handlingar/{id}/sekretess-forslag` | ADMIN, BESLUTSFATTARE | Ask the AI to reclassify the document and review confidentiality |
+| `GET` | `/api/handlingar/{id}/sekretess-status` | ADMIN, BESLUTSFATTARE | Get the current confidentiality review status (HTML fragment for htmx) |
 | `POST` | `/api/arenden/{id}/sekretess-forslag` | ADMIN, BESLUTSFATTARE | Ask the AI to propose confidentiality for all documents in the case now |
 | `POST` | `/api/handlingar/{id}/sekretess-kontroll` | ADMIN | A person changes the confidentiality: fields `skal` (reason), `sekretess_lagrum`, `sekretess_falt`. The AI checks the change and returns an HTML fragment with its answer and a save button. Saving the document then needs `sekretess_kontroll_id` (same values, same person, unused, at most 60 minutes old) |
 | `POST` | `/api/formulera` | logged in, not REVISOR | The AI rewrites a text the person wrote in a form. Fields `falt` (`beskrivning`, `anteckning_rubrik`, `arende_rubrik`, `anteckning`, `begaran`, `overvaganden`, `makulering`), `text`, optional `sammanhang` and `handling_id`. Returns JSON `{"text": ...}`, or `null` when the text is fine or the AI does not answer. Nothing is saved |

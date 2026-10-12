@@ -1305,6 +1305,29 @@ async def handling_makulera(request: Request, id: int):
         conn.close()
 
 
+@app.get("/api/handlingar/{id}/sekretess-status")
+async def handling_sekretess_status(request: Request, id: int):
+    """Returnera sekretessstatus som HTML-fragment (för htmx-polling)."""
+    require_role(request, "ADMIN", "SYSADMIN", "BESLUTSFATTARE")
+    from .service import handling_hamta
+    conn = get_db()
+    try:
+        h = handling_hamta(conn, id)
+        if h["sekretess_ai_begard_at"]:
+            return Response("<span>AI-stödet prövar handlingen... <a href=\"/handlingar/{id}\">Uppdatera sidan</a></span>".format(id=id),
+                            media_type="text/html")
+        elif h["sekretess_ai_at"]:
+            if h["sekretess_lagrum"]:
+                return Response("<span>AI-stödet prövade sekretessen. Markeringen står under Sekretess.</span>",
+                                media_type="text/html")
+            else:
+                return Response("<span>AI-stödet hittade ingen sekretess.</span>", media_type="text/html")
+        else:
+            return Response("<span>Inte prövad än.</span>", media_type="text/html")
+    finally:
+        conn.close()
+
+
 @app.post("/api/handlingar/{id}/sekretess-forslag")
 async def handling_sekretess_forslag(request: Request, id: int):
     """Be AI-stödet pröva handlingen igen: klassa om och pröva sekretess."""

@@ -48,7 +48,7 @@
 {% if visa_sekretess %}
 <p class="ai-sekretess" id="ai-sekretess"><strong>Sekretess:</strong>
 {% if sekr_forslag %}AI-stödet föreslår {% for r in sekr_forslag %}{% if r.falt == "sekretess_lagrum" %}{{ (r.nytt_varde | fran_json | join(", ")) or "ingen sekretess" }}{% else %}att dölja {{ (r.nytt_varde | fran_json | join(", ")) or "inget" }}{% endif %}{{ " och " if not loop.last }}{% endfor %}. <a href="#rattelser">Godkänn eller avslå förslaget</a>.
-{% elif handling.sekretess_ai_begard_at %}AI-stödet prövar handlingen så snart det kan.
+{% elif handling.sekretess_ai_begard_at %}<span id="sekr-status" hx-get="/api/handlingar/{{ handling.id }}/sekretess-status" hx-trigger="load delay:3s" hx-swap="innerHTML">AI-stödet prövar handlingen så snart det kan...</span>
 {% elif handling.sekretess_ai_at %}{% if handling.lagrum_lista %}AI-stödet prövade sekretessen {{ handling.sekretess_ai_at | datum }}. Markeringen står under Sekretess.{% else %}AI-stödet hittade ingen sekretess ({{ handling.sekretess_ai_at | datum }}).{% endif %}
 {# Markeringen kom redan vid intaget: säg det, inte att AI-stödet ska läsa handlingen (användaren 2026-10-11). #}
 {% elif handling.lagrum_lista %}AI-stödet satte markeringen ({{ handling.lagrum_lista | join(", ") }}) vid intaget. Den står under Sekretess.
