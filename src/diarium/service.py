@@ -560,9 +560,10 @@ def sekretess_begar(conn, handling_ids, aktor) -> int:
             ).fetchone()
             if row is None or row["gallrad_at"] or row["makulerad_at"]:
                 continue
-            # Utan text finns inget att pröva (då skulle den vänta för evigt).
-            if not conn.execute("SELECT 1 FROM fil WHERE handling_id = ? AND roll IN ('ORIGINAL', 'BILAGA') "
-                                "AND COALESCE(extraherad_text, '') != ''", (hid,)).fetchone():
+            # Utan text finns inget att pröva (då skulle den vänta för evigt). Titta i både original/bilagor
+            # och OCR-filer (OCR kan ha text när originalet är ett skannat bild-PDF).
+            har_text = conn.execute("SELECT 1 FROM fil WHERE handling_id = ? AND COALESCE(extraherad_text, '') != ''", (hid,)).fetchone()
+            if not har_text:
                 continue
             conn.execute(
                 "UPDATE handling SET sekretess_ai_begard_at = ? WHERE id = ?", (nu, hid)
