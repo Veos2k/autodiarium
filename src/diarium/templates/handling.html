@@ -66,8 +66,10 @@
 {% if not handling.granskad_av %}<input type="hidden" name="laddad" value="{{ laddad }}"><input type="hidden" name="andrade" value="">{% endif %}
 <table class="fakta redigera">
     <tr><th scope="row"><label for="f-beskrivning">Beskrivning</label></th>
-        <td><input type="text" id="f-beskrivning" name="beskrivning" data-formulera="beskrivning" data-handling="{{ handling.id }}" value="{{ handling.beskrivning or '' }}" maxlength="80" required aria-describedby="tips-beskrivning">
+        <td><div style="display:flex;align-items:center;gap:.5rem;flex-wrap:nowrap">
+            <input type="text" id="f-beskrivning" name="beskrivning" data-formulera="beskrivning" data-handling="{{ handling.id }}" value="{{ handling.beskrivning or '' }}" maxlength="80" required aria-describedby="tips-beskrivning" style="flex:1;min-width:0">
             {% call hjalp("tips-beskrivning") %}Högst 80 tecken. Inga namn, personnummer eller känsliga uppgifter. Beskrivningen visas alltid i diariet.{% endcall %}
+        </div>
             {% if "beskrivning" in handling.dolda %}<p class="notis varning" id="dold-beskrivning" role="note"><strong>Beskrivningen är dold i diariet sedan tidigare.</strong> Skriv om den så att den inte innehåller namn eller känsliga uppgifter. När du sparar en ny beskrivning visas den i diariet. Sparar du utan att ändra den förblir den dold.</p>{% endif %}</td></tr>
     <tr><th scope="row"><label for="f-datum">Datum</label></th>
         <td><input type="datetime-local" id="f-datum" name="datum" value="{{ handling.datum_lokal }}" required>{% if handling.datum_osaker %} <span class="badge badge-varning">osäkert datum – kontrollera</span>{% endif %}</td></tr>
