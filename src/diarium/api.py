@@ -1307,11 +1307,16 @@ async def handling_makulera(request: Request, id: int):
 
 @app.post("/api/handlingar/{id}/sekretess-forslag")
 async def handling_sekretess_forslag(request: Request, id: int):
-    """Be AI-stödet föreslå sekretess för en handling."""
+    """Be AI-stödet pröva handlingen igen: klassa om och pröva sekretess."""
     user = require_role(request, "ADMIN", "SYSADMIN", "BESLUTSFATTARE")
     from .service import sekretess_begar
     conn = get_db()
     try:
+        # Sätt tillbaka process_kod till NULL så att AI-stödet klassar om handlingen
+        # (användaren 2026-10-12: "Pröva igen" ska inte bara pröva sekretess,
+        # utan även återskapa beskrivning och säkerhetsnivå).
+        conn.execute("UPDATE handling SET process_kod = NULL WHERE id = ?", (id,))
+        conn.commit()
         antal = sekretess_begar(conn, [id], ("ANVANDARE", str(user["id"])))
         return Response(status_code=204, headers={"HX-Refresh": "true"})
     finally:
