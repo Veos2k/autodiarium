@@ -589,11 +589,12 @@ def sekretess_att_prova(conn, nu=None, max_antal=10) -> list:
     if nu is None:
         nu = stockholm_now()
     # Begärda går först (äldst först)
+    # Titta i alla filer (inklusive OCR) för text, inte bara original/bilagor.
     ids = [r[0] for r in conn.execute(
         "SELECT h.id FROM handling h WHERE h.sekretess_ai_begard_at IS NOT NULL "
         "AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL "
         "AND EXISTS (SELECT 1 FROM fil f WHERE f.handling_id = h.id "
-        "AND f.roll IN ('ORIGINAL', 'BILAGA') AND COALESCE(f.extraherad_text, '') != '') "
+        "AND COALESCE(f.extraherad_text, '') != '') "
         "ORDER BY h.sekretess_ai_begard_at ASC LIMIT ?", (max_antal,)).fetchall()]
     # Omarkerade: direkt vid intaget (standard, nyast först, så att en ny handling prövas medan AI-stödet fyller i
     # uppgifterna), eller bara i arbetstid, äldst först (inställningen sekretess_tid, användaren 2026-10-09).
