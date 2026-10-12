@@ -1314,8 +1314,10 @@ async def handling_sekretess_status(request: Request, id: int):
     try:
         h = handling_hamta(conn, id)
         if h["sekretess_ai_begard_at"]:
-            return Response("<span>AI-stödet prövar handlingen... <a href=\"/handlingar/{id}\">Uppdatera sidan</a></span>".format(id=id),
-                            media_type="text/html")
+            # Fortsätt polla tills prövningen är klar
+            return Response(
+                '<span id="sekr-status" hx-get="/api/handlingar/{}/sekretess-status" hx-trigger="load delay:3s" hx-swap="innerHTML">AI-stödet prövar handlingen... <a href="/handlingar/{}">Uppdatera sidan</a></span>'.format(id, id),
+                media_type="text/html")
         elif h["sekretess_ai_at"]:
             if h["sekretess_lagrum"]:
                 return Response("<span>AI-stödet prövade sekretessen. Markeringen står under Sekretess.</span>",
