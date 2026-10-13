@@ -353,6 +353,11 @@ document.body.addEventListener('htmx:afterRequest', e => {
     const logg = document.getElementById('chatt-logg'), KEY = 'diarium-chatt', knapp = form.querySelector('button[type=submit]');
     const las = () => { try { return JSON.parse(lager.getItem(LOGG)) || []; } catch (_) { return []; } };
     const skriv = h => { try { lager.setItem(LOGG, JSON.stringify(h.slice(-40))); } catch (_) {} };
+    // Spara frågan i textfältet så att den finns kvar vid omladdning (användaren 2026-10-12).
+    const fragaFalt = document.getElementById('chatt-fraga');
+    const FRAGA_KEY = 'diarium-chatt-fraga-' + (inlogg || 'flik');
+    try { fragaFalt.value = sessionStorage.getItem(FRAGA_KEY) || ''; } catch (_) {}
+    fragaFalt.addEventListener('input', () => { try { sessionStorage.setItem(FRAGA_KEY, fragaFalt.value); } catch (_) {} });
     const visa = () => {
         logg.replaceChildren();
         for (const t of las()) {
@@ -414,6 +419,7 @@ document.body.addEventListener('htmx:afterRequest', e => {
         const m = document.cookie.match(/(?:^|; )csrf=([^;]+)/);
         borja(fraga);
         form.fraga.value = '';
+        try { sessionStorage.removeItem(FRAGA_KEY); } catch (_) {}
         try {
             const r = await fetch('/api/chat', {method: 'POST', body: fd, headers: m ? {'X-CSRF': m[1]} : {}});
             if (!r.ok) {

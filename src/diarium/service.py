@@ -670,8 +670,10 @@ def sekretess_forslag_spara(conn, handling_id, lagrum, falt, motivering, aktor, 
             if SAKERHET_ORDNING.get(gammal_niva, 0) > SAKERHET_ORDNING[ny_niva]:
                 ny_niva = gammal_niva
             skal_text = (f"Sekretessprövningen föreslår en markering ({', '.join(lagrum)}): " + (motivering or "")).strip()[:300]
+            # Ta bort tidigare sekretessprövning-förslag så att det bara står ett (användaren 2026-10-12).
+            skal_utan_sekr = [s for s in gamla_skal if not s.startswith("Sekretessprövningen föreslår")]
             conn.execute("UPDATE handling SET ai_sakerhet = ?, ai_sakerhet_skal = ? WHERE id = ?",
-                         (ny_niva, json.dumps(gamla_skal + [skal_text], ensure_ascii=False), handling_id))
+                         (ny_niva, json.dumps(skal_utan_sekr + [skal_text], ensure_ascii=False), handling_id))
             logg(conn, aktor[0], "UPDATE", "handling", handling_id,
                  efter=json.dumps({"sekretess_lagrum": lagrum, "sekretess_falt": falt or [],
                                     "motivering": (motivering or "")[:600]}, ensure_ascii=False),
