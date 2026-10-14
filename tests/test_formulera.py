@@ -56,7 +56,7 @@ def test_anropet_och_falten(env, monkeypatch):
     assert s.select_one("#nytt-arende-rubrik")["data-formulera"] == "arende_rubrik"
     hid = rader(db, "SELECT MIN(id) FROM handling WHERE gallrad_at IS NULL")
     s = BeautifulSoup(client.get(f"/handlingar/{hid}").text, "html.parser")
-    assert s.select_one("#f-beskrivning")["data-formulera"] == "beskrivning"
+    # Beskrivning: kort fält, inget formulera
     assert s.select_one("#f-beskrivning")["data-handling"] == str(hid)
     s = BeautifulSoup(client.get("/skapa").text, "html.parser")
     assert s.select_one("#ny-begaran-text")["data-formulera"] == "begaran"
