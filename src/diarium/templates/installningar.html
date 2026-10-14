@@ -181,6 +181,91 @@
 </form>
 </details>
 
+{% if user.roll in ("ADMIN", "SYSADMIN") %}
+<details class="installning" id="epost">
+<summary><h2>E-post (SMTP)</h2></summary>
+<p>Diariet skickar mejl till den som begärt handlingar, till länkarna om konto och lösenord och till provmejlet.
+En uppgift som står i en miljövariabel på servern går inte att ändra här: den gäller före inställningen.</p>
+<p><small><strong>Google (Gmail eller Workspace):</strong> slå på tvåstegsverifiering för kontot och gör ett lösenord
+för appar på <code>myaccount.google.com/apppasswords</code>. Skriv <code>smtp.gmail.com</code> som server,
+<code>587</code> som port och hela adressen som användarnamn. Lösenordet är det där lösenordet för appar.</small></p>
+<form hx-post="/api/installningar/epost" hx-disabled-elt="button" data-kraver-inmatning>
+    <span id="sparat-epost" class="sparat" role="status" aria-live="polite"></span>
+    <div class="form-row">
+        <label for="smtp_host">E-postserver</label>
+        {% if "smtp_host" in epost_env %}
+        <input type="text" id="smtp_host" name="smtp_host" value="{{ epost.smtp_host }}" readonly>
+        <small>(satt på servern)</small>
+        {% else %}
+        <input type="text" id="smtp_host" name="smtp_host" value="{{ epost.smtp_host }}" placeholder="smtp.gmail.com">
+        {% endif %}
+    </div>
+    <div class="form-row">
+        <label for="smtp_port">Port</label>
+        {% if "smtp_port" in epost_env %}
+        <input type="text" id="smtp_port" name="smtp_port" value="{{ epost.smtp_port }}" readonly>
+        <small>(satt på servern)</small>
+        {% else %}
+        <input type="text" id="smtp_port" name="smtp_port" value="{{ epost.smtp_port }}" placeholder="587">
+        {% endif %}
+    </div>
+    <div class="form-row">
+        <label for="smtp_user">Användarnamn</label>
+        {% if "smtp_user" in epost_env %}
+        <input type="text" id="smtp_user" name="smtp_user" value="{{ epost.smtp_user }}" readonly>
+        <small>(satt på servern)</small>
+        {% else %}
+        <input type="text" id="smtp_user" name="smtp_user" value="{{ epost.smtp_user }}" placeholder="diarium@skolan.se">
+        {% endif %}
+    </div>
+    <div class="form-row">
+        <label for="smtp_pass">Lösenord</label>
+        {% if "smtp_pass" in epost_env %}
+        <input type="password" id="smtp_pass" name="smtp_pass" readonly>
+        <small>(satt på servern)</small>
+        {% else %}
+        <input type="password" id="smtp_pass" name="smtp_pass" autocomplete="new-password"
+               placeholder="{{ 'Sparat – lämna tomt för att behålla' if epost_pass_sparat else 'Lösenordet för appen' }}">
+        <small>Lösenordet visas aldrig igen när det väl är sparat. Lämna rutan tom för att behålla det som står.</small>
+        {% endif %}
+    </div>
+    {% if "smtp_pass" not in epost_env %}
+    <div class="form-row">
+        <label><input type="checkbox" name="smtp_pass_ta_bort" value="1"> Ta bort det sparade lösenordet</label>
+    </div>
+    {% endif %}
+    <div class="form-row">
+        <label for="smtp_from">Från-adress</label>
+        {% if "smtp_from" in epost_env %}
+        <input type="text" id="smtp_from" name="smtp_from" value="{{ epost.smtp_from }}" readonly>
+        <small>(satt på servern)</small>
+        {% else %}
+        <input type="text" id="smtp_from" name="smtp_from" value="{{ epost.smtp_from }}" placeholder="användarnamnen, om den ska vara annorlunda">
+        {% endif %}
+    </div>
+    <div class="form-row">
+        <label for="publik_url">Adressen som länkarna i mejlen använder</label>
+        {% if "publik_url" in epost_env %}
+        <input type="text" id="publik_url" name="publik_url" value="{{ epost.publik_url }}" readonly>
+        <small>(satt på servern)</small>
+        {% else %}
+        <input type="text" id="publik_url" name="publik_url" value="{{ epost.publik_url }}" placeholder="https://diarium.skolan.se">
+        {% endif %}
+        <small>Utåt ska adressen börja på https. Bara den egna datorn får vara http.</small>
+    </div>
+    <button type="submit">Bekräfta ändringarna</button>
+    <p><small>Den här knappen sparar. De andra delarna på sidan sparas i tysthet när du lämnar ett fält;
+    lösenordsrutan ska inte göra det.</small></p>
+</form>
+<form hx-post="/api/installningar/epost/prov" hx-disabled-elt="button" data-kraver-inmatning>
+    <div class="falt"><label for="prov_till">Skicka provmejlet till</label>
+        <input type="email" id="prov_till" name="till" value="{{ user.epost or '' }}" placeholder="din.adress@skolan.se"></div>
+    <button type="submit">Skicka provmejl</button>
+    <p><small>Provmejlet går till din egen e-postadress, den som står under Mitt konto. Lösenordet står inte i mejlet.</small></p>
+</form>
+</details>
+{% endif %}
+
 {% set ROLLNAMN = {"SYSADMIN": "Systemadmin", "ADMIN": "Registrator", "BESLUTSFATTARE": "Beslutsfattare", "REVISOR": "Revisor (läser loggen)"} %}
 {% if user.sysadmin %}
 <details class="installning" id="inlamningsmappar">

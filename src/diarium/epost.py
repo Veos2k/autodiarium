@@ -2,23 +2,60 @@
 
 DIARIUM_SMTP_HOST, DIARIUM_SMTP_PORT (587), DIARIUM_SMTP_USER, DIARIUM_SMTP_PASS, DIARIUM_SMTP_FROM.
 Utan DIARIUM_SMTP_HOST skickas ingenting. Då skickar registratorn svaret själv.
+
+Varje värde kan också sättas på webben, under Inställningar -> E-post (användaren 2026-10-14).
+Miljövariabeln på servern vinner. Lösenordet visas aldrig igen när det väl är sparat.
 """
 import os
 import smtplib
 import ssl
 from email.message import EmailMessage
 
+# Nyckel i inställningstabellen -> miljövariabel som gäller före den.
+MILJO = {"host": "DIARIUM_SMTP_HOST", "port": "DIARIUM_SMTP_PORT", "user": "DIARIUM_SMTP_USER",
+         "pass": "DIARIUM_SMTP_PASS", "from": "DIARIUM_SMTP_FROM", "publik_url": "DIARIUM_PUBLIK_URL"}
+
+# Namnet ovan -> nyckeln i inställningstabellen.
+NYCKEL = {"host": "smtp_host", "port": "smtp_port", "user": "smtp_user", "pass": "smtp_pass",
+          "from": "smtp_from", "publik_url": "publik_url"}
+
+
+def sparad(namn):
+    """Så här står det i inställningstabellen. Tomt om inget är sparat där.
+    En läsande anslutning: den får aldrig låsa databasen medan en annan skriver."""
+    import sqlite3
+    from . import db
+    sokvag = db.db_sokvag()
+    if not os.path.exists(sokvag):
+        return ""
+    conn = sqlite3.connect(f"file://{sokvag}?mode=ro", uri=True)
+    try:
+        rad = conn.execute("SELECT varde FROM installning WHERE nyckel = ?", (NYCKEL.get(namn, namn),)).fetchone()
+        return rad[0] if rad else ""
+    finally:
+        conn.close()
+
+
+def varde(namn):
+    """Ett e-postvärde: miljövariabeln på servern först, annars inställningen från webben."""
+    return os.environ.get(MILJO[namn]) or sparad(namn)
+
+
+def publik_url():
+    """Adressen som länkarna i mejlen ska använda. Tom när ingen är satt."""
+    return varde("publik_url")
+
 
 def installd():
-    return bool(os.environ.get("DIARIUM_SMTP_HOST"))
+    return bool(varde("host"))
 
 
 def skicka(till, amne, text):
     """Skicka ett vanligt textmejl. Fel från servern går vidare till den som anropar."""
-    host = os.environ["DIARIUM_SMTP_HOST"]
-    port = int(os.environ.get("DIARIUM_SMTP_PORT", "587"))
+    host = varde("host")
+    port = int(varde("port") or "587")
     msg = EmailMessage()
-    msg["From"] = os.environ.get("DIARIUM_SMTP_FROM") or os.environ.get("DIARIUM_SMTP_USER") or "diarium@localhost"
+    msg["From"] = varde("from") or varde("user") or "diarium@localhost"
     msg["To"] = till
     msg["Subject"] = amne
     msg.set_content(text)
@@ -36,8 +73,8 @@ def skicka(till, amne, text):
                 s.starttls(context=tls)
                 s.ehlo()
                 krypterad = True
-        if os.environ.get("DIARIUM_SMTP_USER"):
+        if varde("user"):
             if not krypterad:
                 raise OSError("E-postservern erbjuder inte kryptering. Lösenordet skickas inte okrypterat.")
-            s.login(os.environ["DIARIUM_SMTP_USER"], os.environ.get("DIARIUM_SMTP_PASS", ""))
+            s.login(varde("user"), varde("pass"))
         s.send_message(msg)

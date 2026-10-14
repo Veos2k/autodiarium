@@ -67,14 +67,15 @@ def serie_labels(fran, till, skala):
 def serie(rader, skala, fran, till):
     """Rader med datum-fält -> serier med 0-fill för tomma buckets.
 
-    rader: list of dicts med "datum" (ISO str) och "value" (int)
+    rader: (datum, värde)-tupler (så skickar statistik-måtten dem) eller dicts med "datum" och "value"
     Returnerar: list of (label, value)
     """
     # Bucket the values
     tall = {}
     for r in rader:
-        lbl = bucket(r["datum"], skala)
-        tall[lbl] = tall.get(lbl, 0) + r.get("value", 1)
+        datum, varde = (r["datum"], r.get("value", 1)) if isinstance(r, dict) else r
+        lbl = bucket(datum, skala)
+        tall[lbl] = tall.get(lbl, 0) + varde
 
     # Generate all labels in range
     labels = serie_labels(fran, till, skala)

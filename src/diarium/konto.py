@@ -191,7 +191,7 @@ def starta(conn, anv_id, vem):
     logg(conn, vem, "ATERSTALLNING_START", "anvandare", anv_id)
     if epost.installd():
         epost.skicka(anv["epost"], AMNE["LOSEN"], text_lank(anv["namn"],
-                     lank_url(varde, os.environ.get("DIARIUM_PUBLIK_URL", "")), AMNE["LOSEN"]))
+                     lank_url(varde, epost.publik_url()), AMNE["LOSEN"]))
     return varde
 
 
@@ -226,7 +226,7 @@ def skicka_verifiering(conn, anv, vilken):
                      " VALUES (?, ?, ?, ?, ?, ?, ?)", (anv["id"], typ, adress, varde_hash(v), vilken, t, t))
     if epost.installd():
         epost.skicka(adress, AMNE[vilken], text_kod(anv["namn"], kod) + "\n\n"
-                     + text_lank(anv["namn"], lank_url(lank, os.environ.get("DIARIUM_PUBLIK_URL", "")), AMNE[vilken]))
+                     + text_lank(anv["namn"], lank_url(lank, epost.publik_url()), AMNE[vilken]))
     return kod
 
 

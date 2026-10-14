@@ -10,13 +10,22 @@ The password is always picked up with a one-time link and shown once, on the scr
 - Autodiarium runs as in [Deploy Autodiarium on a school server](deploy-production.md), and you know where the
   database is (`DIARIUM_DB`).
 - `DIARIUM_PUBLIK_URL` is the address the person reads in the mail, and it must be https – for example
-  `https://diarium.skolan.se`. On your own machine the demo may use `http://127.0.0.1`.
+  `https://diarium.skolan.se`. On your own machine the demo may use `http://127.0.0.1`. The address is set on the
+  settings page or in the environment.
 - The command only runs if the operating system says you may: you must own the database file or be root.
 
 ## Set up the e-mail server
 
 Without an SMTP server Autodiarium sends nothing, and the link is printed on the screen instead. For Gmail
 (Google Workspace) you need an app password, see [Receive documents automatically](intake.md#gmail-google-workspace).
+
+Start on the page: **Inställningar → E-post** (the registrar and the system administrator). Fill in the server, the
+port, the whole address as the user and the app password as the password, and press the button; the page has a short
+guide for Google. Then press "Skicka provmejl" – the test mail goes to your own address. The password is never shown
+again on the page, so an empty field keeps the stored one.
+
+On the server you can use environment variables instead; they win over the page. The same values, described in
+[Configuration](../reference/configuration.md):
 
 ```bash
 DIARIUM_SMTP_HOST=smtp.gmail.com
@@ -25,8 +34,6 @@ DIARIUM_SMTP_USER=diarium@skolan.se
 DIARIUM_SMTP_PASS=xxxx-xxxx-xxxx-xxxx
 DIARIUM_SMTP_FROM=diarium@skolan.se
 ```
-
-Every variable is described in [Configuration](../reference/configuration.md).
 
 ## Run the command
 

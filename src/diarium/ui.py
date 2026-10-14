@@ -3208,8 +3208,19 @@ def register_ui_routes(app):
         finally:
             conn2.close()
         
+        # E-post (användaren 2026-10-14): miljövariabeln på servern vinner över inställningen.
+        # Lösenordet skickas aldrig till mallen, bara om det finns sparat.
+        from . import epost
+        epost_visning = {n: (os.environ.get(epost.MILJO[k]) or settings.get(n, ""))
+                         for k, n in epost.NYCKEL.items() if k != "pass"}
+        epost_env = sorted(n for k, n in epost.NYCKEL.items() if os.environ.get(epost.MILJO[k]))
+        epost_pass_sparat = bool(settings.get("smtp_pass"))
+
         html = render_template("installningar.html", {
             "active": "installningar",
+            "epost": epost_visning,
+            "epost_env": epost_env,
+            "epost_pass_sparat": epost_pass_sparat,
             "user": user,
             "backup": backup,
             "inlamningsmappar": inlamningsmappar, "mapp_lage": mapp_lage,

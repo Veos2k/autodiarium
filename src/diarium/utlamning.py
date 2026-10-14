@@ -74,8 +74,10 @@ def paket_zip(conn, store, beslut):
 
 
 def bas_url(request_bas=""):
-    """Adressen som personen når servern på utifrån. DIARIUM_PUBLIK_URL, annars adressen i anropet."""
-    return (os.environ.get("DIARIUM_PUBLIK_URL") or request_bas or "").rstrip("/")
+    """Adressen som personen når servern på utifrån. Inställningen eller miljövariabeln DIARIUM_PUBLIK_URL,
+    annars adressen i anropet."""
+    from . import epost
+    return (epost.publik_url() or request_bas or "").rstrip("/")
 
 
 def lank_url(bas, token):

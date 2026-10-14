@@ -45,8 +45,12 @@ The simplest is to give all programs the same file.
 
 ### E-mail out
 
-The reply to a request can be sent by e-mail. Without `DIARIUM_SMTP_HOST`, Autodiarium sends nothing: the registrar gets
-the text and sends it from their own mail program.
+The reply to a request can be sent by e-mail. Without a server – in the environment or on the settings page –
+Autodiarium sends nothing: the registrar gets the text and sends it from their own mail program.
+
+All six values below, `DIARIUM_PUBLIK_URL` included, can also be set in the web app under
+Inställningar → E-post (the registrar and the system administrator). The environment variable on the server wins,
+and the page then shows the value as read-only. A password saved on the page is never shown again.
 
 | Variable | Default | Read by | Meaning |
 |---|---|---|---|

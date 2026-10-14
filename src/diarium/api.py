@@ -501,6 +501,94 @@ async def installningar_uppgifter_post(request: Request):
         conn.close()
 
 
+EPOST_NYCKLAR = ("smtp_host", "smtp_port", "smtp_user", "smtp_pass", "smtp_from", "publik_url")
+
+
+def _epost_fel(nyckel, val):
+    """Ett fält i e-postformuläret. Returnerar felet, eller None när värdet går att spara."""
+    if nyckel == "smtp_port" and val and not (val.isdigit() and 1 <= int(val) <= 65535):
+        return "Porten ska vara ett nummer mellan 1 och 65535, till exempel 587.", nyckel
+    if nyckel == "publik_url" and val:
+        from . import konto
+        try:
+            konto.lank_url("x", val)  # samma regel som i mejlen: bara https utåt
+        except ValueError:
+            return ("Adressen ska börja på https://. Bara den egna datorn får vara http.", nyckel)
+    return None
+
+
+@app.post("/api/installningar/epost")
+async def installningar_epost_post(request: Request):
+    """Spara e-postinställningarna (användaren 2026-10-14). Ett miljövariabel på servern vinner alltid.
+    Tomt lösenordsfält betyder att det sparade behålls – det visas aldrig igen."""
+    user = require_role(request, "ADMIN", "SYSADMIN")
+    body = dict(await request.form())
+    for nyckel in EPOST_NYCKLAR:  # validera alla först: ett feligt fält sparar ingenting
+        if nyckel not in body:
+            continue
+        fel = _epost_fel(nyckel, str(body[nyckel]).strip())
+        if fel:
+            raise HTTPException(400, fel[0], headers={"X-Fel-Falt": fel[1]})
+    conn = get_db()
+    try:
+        with conn:
+            for nyckel in EPOST_NYCKLAR:
+                if nyckel not in body:
+                    continue
+                val = str(body[nyckel]).strip()
+                if nyckel == "smtp_pass":
+                    val = val.replace(" ", "")  # Google visar applösenordet i grupper med mellanslag
+                if nyckel == "smtp_pass" and not val and not body.get("smtp_pass_ta_bort"):
+                    continue  # tomt = behåll det som redan står
+                fore = conn.execute("SELECT varde FROM installning WHERE nyckel = ?", (nyckel,)).fetchone()
+                if (fore["varde"] if fore else "") == val:
+                    continue
+                if val:
+                    conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES (?, ?)", (nyckel, val))
+                elif fore:
+                    conn.execute("DELETE FROM installning WHERE nyckel = ?", (nyckel,))
+                else:
+                    continue
+                # Lösenordet skrivs aldrig i loggen, bara att det ändrades. De andra nycklarna är inga hemligheter.
+                hemligt = nyckel == "smtp_pass"
+                logg(conn, "ANVANDARE", "UPDATE" if val else "DELETE", "installning", nyckel, aktor_id=str(user["id"]),
+                     fore=None if hemligt else (fore["varde"] if fore else None),
+                     efter="satt" if hemligt and val else (None if hemligt else (val or None)))
+    finally:
+        conn.close()
+    if request.headers.get("hx-request") == "true":
+        from datetime import datetime
+        from fastapi.responses import HTMLResponse
+        return HTMLResponse(f"Sparat kl. {datetime.now().strftime('%H.%M')}.")
+    return Response(status_code=204, headers={"HX-Redirect": "/installningar#epost"})
+
+
+@app.post("/api/installningar/epost/prov")
+async def installningar_epost_prov_post(request: Request):
+    """Prova e-postinställningarna: skicka ett mejl till den inloggades egen adress (användaren 2026-10-14)."""
+    from . import epost
+    user = require_role(request, "ADMIN", "SYSADMIN")
+    if not epost.installd():
+        raise HTTPException(409, "Ingen e-postserver inställd.")
+    conn = get_db()
+    try:
+        rad = conn.execute("SELECT epost FROM anvandare WHERE id = ?", (user["id"],)).fetchone()
+    finally:
+        conn.close()
+    form = await request.form()
+    till = str(form.get("till") or "").strip() or (rad["epost"] if rad else "")
+    if "@" not in till:
+        raise HTTPException(400, "Skriv adressen som provmejlet ska till.", headers={"X-Fel-Falt": "prov_till"})
+    text = ("Det här är ett provmejl från Autodiarium. Servern kan skicka e-post.\n\n"
+            "Den adress som står här är den som mejl om handlingar skickas till.")
+    try:
+        epost.skicka(till, "Provmejl från Autodiarium", text)
+    except OSError as e:
+        raise HTTPException(502, str(e))  # aldrig lösenordet
+    from fastapi.responses import HTMLResponse
+    return HTMLResponse(f"Provmejlet är skickat till {till}.")
+
+
 @app.post("/api/installningar/provlasning")
 async def installningar_provlasning_post(request: Request):
     """Systemadminen registrerar en provläsning som gjorts för hand (utanför servern)."""

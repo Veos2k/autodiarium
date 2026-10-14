@@ -278,3 +278,56 @@ Built by the junior, reviewed by the senior. Senior fixes: the code is shown on 
 the gate only hits accounts with a password (code-only machine/demo users still get in); `/glomt` and
 `/aktivering/{varde}` are public pages (skip list in `test_revisor.py`). Tests: `tests/test_konto.py` (13).
 Full suite 1073 passed. Left: walk the flow in the browser with real SMTP.
+
+
+## Work order – step 4: e-mail settings in the web UI (2026-10-14)
+
+User: "create a ui in settings to set up google smtp for the admin role." Then the user and the senior test the mail flow.
+Ponytail. No new dependency. No inline JS. Swedish UI text. Never edit tests/. Never commit.
+
+### A. Where the settings live (`epost.py`)
+- Same 5 values as today: host, port, user, pass, from. Plus `publik_url` (the https address in mail links).
+- Read order per value: env var (`DIARIUM_SMTP_HOST` …, `DIARIUM_PUBLIK_URL`) wins; else the `installning` table,
+  keys `smtp_host`, `smtp_port`, `smtp_user`, `smtp_pass`, `smtp_from`, `publik_url`.
+- One helper `varde(namn)` in `epost.py`: env first, else a short DB read (`db.connect(db.db_sokvag())`, close it).
+  `installd()` = `bool(varde("host"))`. `skicka()` uses `varde()` for all five.
+- Add `publik_url()` in `epost.py` (env `DIARIUM_PUBLIK_URL`, else setting). Use it in `konto.py` (2 places, now
+  `os.environ.get("DIARIUM_PUBLIK_URL", "")`) and in `utlamning.py:78` (keep `or request_bas` there).
+
+### B. Routes (`api.py`), allowed for role ADMIN or SYSADMIN (or `user.get("sysadmin")`), else 403
+- `POST /api/installningar/epost` – form fields `smtp_host, smtp_port, smtp_user, smtp_pass, smtp_from, publik_url`.
+  - empty `smtp_pass` = keep the stored one (the page never shows it). Checkbox `smtp_pass_ta_bort` deletes it.
+  - empty other field = delete that key. port: integer 1..65535 else 400 + `X-Fel-Falt`.
+  - `publik_url`: must start with `https://`, or `http://127.0.0.1` / `http://localhost`, else 400 + `X-Fel-Falt`.
+  - log with `db.logg(...)` like the other settings routes; the log row lists which keys changed, NEVER the password value.
+  - response like the other settings routes (look at `/api/installningar/uppgifter`).
+- `POST /api/installningar/epost/prov` – send a test mail to the logged-in user's own `epost`
+  (subject "Provmejl från Autodiarium"). No SMTP -> 409 "Ingen e-postserver inställd." User has no epost -> 400.
+  SMTP error -> 502 with the error text (str(e)), never the password. OK -> 200, text "Provmejlet är skickat till X."
+- Add both to `KLART_API` in `guide.py` (kvitto gate), and rows in `docs/reference/http-api.md`.
+
+### C. Template (`installningar.html`) – new `<details class="installning" id="epost">`, summary "E-post (SMTP)"
+- Visible when role ADMIN or SYSADMIN (check what the template has: `user.roll`, `user.sysadmin`).
+- A short Swedish guide for Google: Gmail/Workspace needs 2-step verification and an app password
+  (myaccount.google.com/apppasswords); host `smtp.gmail.com`, port `587`; user = the full address.
+- Fields: host (value or placeholder `smtp.gmail.com`), port (placeholder 587), user, password (`type=password`,
+  `autocomplete="new-password"`, never a value; placeholder "Sparat – lämna tomt för att behålla" when one is stored),
+  checkbox remove password, from, publik_url (placeholder `https://diarium.skolan.se`).
+- If an env var sets a value, show it read-only with "(satt på servern)" – the UI cannot change it.
+- A normal save button (hx-post, not autosave – the password field must not autosave) and a button "Skicka provmejl".
+- Context in `ui.py` where `installningar.html` is rendered: pass the stored values except the password; pass
+  `smtp_pass_sparat` (bool) and which values come from env.
+
+### D. Docs
+- `docs/reference/configuration.md`: say the six values can also be set under Inställningar → E-post; env wins.
+- `docs/how-to/konto.md`: the SMTP section points to the settings page first, env vars second.
+
+### Done when
+`uv run pytest -q -p no:cacheprovider` green except what you list. Report files, routes, results.
+
+### Status 2026-10-15 – step 4 DONE
+Settings → E-post (SMTP) for ADMIN and SYSADMIN. Stored in `installning` (`smtp_*`, `publik_url`); env wins.
+The password is stored in plaintext in the DB (SMTP needs the real value); it is never shown, logged or echoed.
+Spaces in a pasted Google app password are removed. Test mail has a "Skicka till" field (demo users have no email).
+Also fixed: `statistik.serie()` crashed when there were rows in the period (callers pass tuples, it read dicts).
+Tests: `tests/test_epost_installning.py`. Next: test the mail flow with the user and real Gmail.

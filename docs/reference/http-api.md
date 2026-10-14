@@ -242,6 +242,8 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/installningar/provlasning` | SYSADMIN | Register a test restore made by hand |
 | `POST` | `/api/installningar/tema` | SYSADMIN | Set the default theme |
 | `POST` | `/api/installningar/uppgifter` | ADMIN | Save the operator's details, fees, target times, the court of appeal (`kammarratt`) and the open diarium (`portal`: `av` or `pa`) |
+| `POST` | `/api/installningar/epost` | ADMIN, SYSADMIN | Save the e-mail settings: `smtp_host`, `smtp_port`, `smtp_user`, `smtp_pass`, `smtp_from`, `publik_url`. An empty password keeps the stored one; `smtp_pass_ta_bort` removes it. A value set in the environment wins and cannot be changed here |
+| `POST` | `/api/installningar/epost/prov` | ADMIN, SYSADMIN | Send a test mail to the logged-in user's own address. No server set: 409; the user has no address: 400; the server fails: 502 |
 | `POST` | `/api/installningar/inlamningsmappar` | SYSADMIN | Add a drop-off folder: `sokvag` (absolute path) and `typ` (`SKANNER` or `EGEN`). diarium-watch registers everything placed there |
 | `POST` | `/api/installningar/inlamningsmappar/ta-bort` | SYSADMIN | Remove a drop-off folder from the list (`sokvag`). The files in it are not touched |
 

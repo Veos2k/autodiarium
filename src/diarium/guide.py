@@ -338,6 +338,8 @@ KLART_API = [
     ("POST", r"/api/begaran/\d+/beslut", "Klart. Beslutet är fattat och sparat."),
     ("PUT", r"/api/installningar", "Klart. Inställningarna är sparade."),
     ("POST", r"/api/installningar/uppgifter", "Klart. Uppgifterna är sparade."),
+    ("POST", r"/api/installningar/epost", "Klart. E-postinställningarna är sparade."),
+    ("POST", r"/api/installningar/epost/prov", "Klart. Provmejlet är skickat."),
     ("POST", r"/api/installningar/inlamningsmappar", "Klart. Mappen är tillagd. Det som läggs där hämtas inom en minut."),
     ("POST", r"/api/installningar/inlamningsmappar/ta-bort", "Klart. Mappen är borttagen ur listan. Filerna i den finns kvar."),
     ("POST", r"/api/installningar/provlasning", "Klart. Provläsningen är registrerad."),
