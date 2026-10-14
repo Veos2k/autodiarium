@@ -77,10 +77,11 @@ Admins get the CLI, never the button (their CLI only). No admin function that ju
 - `src/diarium/konto.py` – NEW. generation, hashing, token issue/consume, activation state machine.
 - `src/diarium/content/ordlista.txt` – DONE. 994 Swedish words, one per line, lowercase, 5+ letters, sorted. See "Word list".
 - `src/diarium/ui.py` + `templates/aktivering.html`, `templates/verifiera_epost.html` – NEW templates, no inline JS.
-- `hx-confirm` on the three decision forms – DONE, and it is the whole popup. htmx asks natively before it posts;
-  no new JS, no `app.js` change, no `data-*` invention. The safety test allows it (it bans inline scripts, `on*=`
-  and `hx-on`, not `hx-confirm`). `beslut.html` had a conditional confirm for the AI question; it now reads
-  `ai_fraga` if there is one, otherwise the plain "Fatta beslutet? Det går inte att ångra."
+- `hx-confirm` on the three decision forms – DONE (commit `fdee71d`), and it is the whole popup. htmx loads
+  before `app.js` in `base.html`, so a JS `submit` listener runs too late to cancel an htmx form; asking is
+  htmx's own job, and the app already does it this way on other forms. Zero new JS. Measured in a real browser
+  (2026-10-13): the form asks, Cancel saves nothing, OK saves the decision, and the decision page has no code
+  field for a human.
 - `src/diarium/konto_cli.py` – NEW, `diarium-konto`. Reads email on the terminal. No secret in argv.
 - `src/diarium/service.py` – audit events for create / reset / recovery, no secrets.
 - `docs/reference/{http-api,cli,configuration}.md` – required by `test_docs.py`. Non-optional.
@@ -135,7 +136,8 @@ Rule as built: **a human in the web confirms a decision with the popup and needs
 MCP, the AI assistant) must still show its own code** – it has no popup. Server side: `steg_bekrafta()` in
 `api.py`, used at the three decision routes (`api.py` beslut, `api.py` inga-handlingar,
 `overklagande_rutter.py` avvisa). Templates `beslut.html`, `begaran.html`, `_overklagande.html`: the code
-field is gone, the submit button carries `data-bekrafta`, and `app.js` asks once before submitting.
+field is gone, and the form asks first with `hx-confirm` – htmx's own confirmation, the pattern the app
+already uses on other forms. No new JS.
 Docs updated: `glossary.md`, `http-api.md`, `roles.md`, `legacy-readme.md`.
 
 Tests updated (the old rule lived in 11 files, ~30 places, 9 of them asserted a wrong code in a *form*
