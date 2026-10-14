@@ -77,8 +77,10 @@ Admins get the CLI, never the button (their CLI only). No admin function that ju
 - `src/diarium/konto.py` – NEW. generation, hashing, token issue/consume, activation state machine.
 - `src/diarium/content/ordlista.txt` – DONE. 994 Swedish words, one per line, lowercase, 5+ letters, sorted. See "Word list".
 - `src/diarium/ui.py` + `templates/aktivering.html`, `templates/verifiera_epost.html` – NEW templates, no inline JS.
-- `src/diarium/static/app.js` – DONE. Delegated submit handler: a submit button with `data-bekrafta` asks first
-  (native `confirm`). Attribute name is ASCII, like `data-kraver-inmatning`. No `on*`, no `hx-on`.
+- `hx-confirm` on the three decision forms – DONE, and it is the whole popup. htmx asks natively before it posts;
+  no new JS, no `app.js` change, no `data-*` invention. The safety test allows it (it bans inline scripts, `on*=`
+  and `hx-on`, not `hx-confirm`). `beslut.html` had a conditional confirm for the AI question; it now reads
+  `ai_fraga` if there is one, otherwise the plain "Fatta beslutet? Det går inte att ångra."
 - `src/diarium/konto_cli.py` – NEW, `diarium-konto`. Reads email on the terminal. No secret in argv.
 - `src/diarium/service.py` – audit events for create / reset / recovery, no secrets.
 - `docs/reference/{http-api,cli,configuration}.md` – required by `test_docs.py`. Non-optional.

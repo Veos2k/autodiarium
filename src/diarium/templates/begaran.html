@@ -423,13 +423,14 @@ Sök efter {{ "personuppgifter om personen" if b.arende_typ == "BEGARAN_GDPR" el
 </form>
 <h3>Vill personen ha ett beslut som går att överklaga?</h3>
 {% if kan_besluta_jag %}
-<form hx-post="/api/begaran/{{ b.id }}/inga-handlingar" hx-disabled-elt="button" data-kraver-inmatning>
+<form hx-post="/api/begaran/{{ b.id }}/inga-handlingar" hx-disabled-elt="button" data-kraver-inmatning
+      hx-confirm="Fatta beslutet? Det går inte att ångra.">
     <input type="hidden" name="beslut" value="1">
     <div class="form-row">
         <label for="inga-sokta-b">Var har ni letat? (står i beslutet)</label>
         <textarea id="inga-sokta-b" name="sokta" rows="2" maxlength="1000" required>{{ b.kontroll_notering or "" }}</textarea>
     </div>
-    <button type="submit" class="sekundar" data-bekrafta="Fatta beslutet? Det går inte att ångra.">Fatta beslut om avslag: handlingen finns inte</button>
+    <button type="submit" class="sekundar">Fatta beslut om avslag: handlingen finns inte</button>
 </form>
 {% else %}
 <p>Bara den som får besluta om avslag kan fatta beslutet. Välj hen under <a href="#kommentarer">Kommentarer</a>, i rutan Be någon ta hand om begäran.</p>

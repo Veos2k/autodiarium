@@ -85,7 +85,7 @@ def test_beslut_html_laser_inte_token_cookie():
     import diarium
     html = (Path(diarium.__file__).parent / "templates" / "beslut.html").read_text(encoding="utf-8")
     assert "token=" not in html and "Authorization" not in html
-    assert "data-bekrafta" in html, "beslutet ska bekräftas med en ruta (användaren 2026-10-12)"
+    assert "hx-confirm" in html, "beslutet ska bekräftas med en ruta (användaren 2026-10-12)"
 
 
 def test_formular_med_csrf_falt_nar_appen(client, db_path):

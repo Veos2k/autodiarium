@@ -1365,10 +1365,3 @@ document.addEventListener('change', e => {
 });
 
 
-
-
-// Bekräftelse innan beslut (användaren 2026-10-12): en knapp med data-bekrafta frågar först.
-document.addEventListener('submit', e => {
-    const knapp = e.submitter;
-    if (knapp && knapp.dataset.bekrafta && !confirm(knapp.dataset.bekrafta)) e.preventDefault();
-});

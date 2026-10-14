@@ -224,7 +224,8 @@
     {% else %}
     {% set ai_kontroll %}{% if b.invandningar %}AI-stödet tror inte att {{ b.invandningar | map(attribute="beskrivning") | join(", ") }} hör till begäran. {% endif %}{% if b.ogranskade %}AI-stödet har inte granskat {{ b.ogranskade | map(attribute="beskrivning") | join(", ") }}.{% endif %}{% endset %}
     {% set ai_fraga = (ai_kontroll | trim ~ " Besluta ändå?") if (b.invandningar or b.ogranskade) else "" %}
-    <form class="beslut kort steg-yta steg-3" id="beslut-form-{{ b.id }}" hx-post="/api/begaran/{{ b.id }}/beslut" hx-disabled-elt="button"{% if ai_fraga %} hx-confirm="{{ ai_fraga }}"{% endif %}>
+    <form class="beslut kort steg-yta steg-3" id="beslut-form-{{ b.id }}" hx-post="/api/begaran/{{ b.id }}/beslut" hx-disabled-elt="button"
+          hx-confirm="{% if ai_fraga %}{{ ai_fraga }}{% else %}Fatta beslutet? Det går inte att ångra.{% endif %}">
         <h3><span class="steg-nr" aria-hidden="true">3</span> Fatta beslut</h3>
         {% if b.invandningar or b.ogranskade %}<p class="ai-invandning" role="note"><strong>Kontrollera först:</strong> {{ ai_kontroll | trim }} Läs AI-stödets kommentar vid handlingen ovan.</p>{% endif %}
         <p>Beslutet gäller: {% for h in b.handlingar %}{{ h.beskrivning }}{% if not loop.last %}, {% endif %}{% endfor %}.</p>
@@ -302,7 +303,7 @@
             {% else %}<input type="hidden" name="lagrum_varje_ruta" value="1">{% endif %}
             <label><input type="checkbox" name="resten_lamnas_ut" value="1" required> {% if b.rutor %}Allt som inte maskas kan lämnas ut.{% else %}Jag har läst handlingarna och prövat om något omfattas av sekretess.{% endif %}</label>
         </fieldset>
-        <button type="submit" data-bekrafta="Fatta beslutet? Det går inte att ångra.">Fatta beslut</button>
+        <button type="submit">Fatta beslut</button>
     </form>
     {% endif %}
 </article>

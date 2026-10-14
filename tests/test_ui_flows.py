@@ -262,7 +262,7 @@ def test_webben_bekraftar_med_ruta_programmet_med_kod(env):
     sida = client.get(beslut_url(db), follow_redirects=False).text
     form = BeautifulSoup(sida, "html.parser").select_one("form.beslut")
     assert form.find(attrs={"name": "step_up"}) is None, "kodfältet är borta – rutan räcker"
-    assert form.find("button", attrs={"data-bekrafta": True}), "knappen måste fråga först"
+    assert form.get("hx-confirm"), "formuläret måste fråga först"
     # Ett program (API, AI-stöd) måste visa sin kod: fel kod nekas, och inget alls nekas.
     from urllib.parse import urlencode
     program = {"X-CSRF": client.cookies.get("csrf"), "Content-Type": "application/x-www-form-urlencoded",
