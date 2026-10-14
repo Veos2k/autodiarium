@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="referrer" content="no-referrer">
+    <title>Engångslänk - Autodiarium</title>
+    <link rel="icon" href="/static/favicon.svg?v=1" type="image/svg+xml">
+    <link rel="icon" href="/static/favicon-32.png?v=1" sizes="32x32" type="image/png">
+    <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=1">
+    <link rel="stylesheet" href="/static/app.css?v=121">
+</head>
+<body>
+    <main class="inlogg">
+        <p class="marke"><img class="marke-logga" src="/static/favicon.svg" alt="" width="28" height="28">Autodiarium</p>
+        {% if fel %}
+        <h1>Länken gäller inte längre</h1>
+        <p role="alert">{{ fel }}</p>
+        {% elif losenord %}
+        <h1>Lösenordet</h1>
+        <p>Spara det nu, i en lösenordshanterare eller på papper. Det visas bara en gång och kan inte tas fram igen.</p>
+        <p class="prosa"><code>{{ losenord }}</code></p>
+        <p><a href="/epost-verifiera">Nästa steg: bekräfta e-postadresserna</a></p>
+        {% elif klar %}
+        <h1>Klart</h1>
+        <p role="status">{{ text }}</p>
+        <p><a href="/epost-verifiera">Tillbaka till bekräftelsen</a></p>
+        {% else %}
+        <h1>Engångslänk</h1>
+        <p>Du har kommit hit via en länk från Autodiarium. Här händer ingenting förrän du klickar på knappen.</p>
+        <p>För en länk som hämtar ett lösenord visas lösenordet här, bara en gång.</p>
+        <form method="post" action="/aktivering/{{ varde }}">
+            <button type="submit">Bekräfta länken</button>
+        </form>
+        {% endif %}
+    </main>
+</body>
+</html>

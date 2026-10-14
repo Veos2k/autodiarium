@@ -18,9 +18,18 @@
         {% if fel %}<p class="fel" role="alert">{{ fel }}</p>{% endif %}
         <form method="post" action="/inlogg">
             <div class="form-row">
+                <label for="epost">E-postadress</label>
+                <input type="email" id="epost" name="epost" autocomplete="username" autofocus>
+            </div>
+            <div class="form-row">
+                <label for="losenord">Lösenord</label>
+                <input type="password" id="losenord" name="losenord" autocomplete="current-password">
+            </div>
+            <p><a href="/glomt">Glömt lösenordet?</a></p>
+            <div class="form-row">
                 <label for="token">Inloggningskod</label>
                 <div class="kod-falt">
-                    <input type="password" id="token" name="token" autocomplete="current-password" required autofocus>
+                    <input type="password" id="token" name="token" autocomplete="current-password">
                     <button type="button" class="kod-visa" id="visa-kod" aria-controls="token" aria-pressed="false" aria-label="Visa koden" title="Visa koden">
                         <svg class="kod-ikon-visa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2.06 12.35a1 1 0 0 1 0-.7C3.42 7.51 7.36 4.5 12 4.5s8.58 3.01 9.94 7.15a1 1 0 0 1 0 .7C20.58 16.49 16.64 19.5 12 19.5s-8.58-3.01-9.94-7.15z"/><circle cx="12" cy="12" r="3"/></svg>
                         <svg class="kod-ikon-dolj" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" hidden><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c4.64 0 8.58 3.01 9.94 7.15a1 1 0 0 1 0 .7 10.75 10.75 0 0 1-1.67 3.03"/><path d="M6.61 6.61A10.75 10.75 0 0 0 2.06 11.65a1 1 0 0 0 0 .7C3.42 16.49 7.36 19.5 12 19.5a10.4 10.4 0 0 0 5.39-1.61"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><path d="m2 2 20 20"/></svg>

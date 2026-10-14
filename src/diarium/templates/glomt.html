@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Glömt lösenordet - Autodiarium</title>
+    <link rel="icon" href="/static/favicon.svg?v=1" type="image/svg+xml">
+    <link rel="icon" href="/static/favicon-32.png?v=1" sizes="32x32" type="image/png">
+    <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=1">
+    <link rel="stylesheet" href="/static/app.css?v=121">
+</head>
+<body>
+    <main class="inlogg">
+        <p class="marke"><img class="marke-logga" src="/static/favicon.svg" alt="" width="28" height="28">Autodiarium</p>
+        <h1>Glömt lösenordet</h1>
+        {% if fel %}<p class="fel" role="alert">{{ fel }}</p>{% endif %}
+        {% if info %}<p role="status">{{ info }}</p>{% endif %}
+        <form method="post" action="/glomt">
+            <div class="form-row">
+                <label for="epost">Din e-postadress i diariet</label>
+                <input type="email" id="epost" name="epost" autocomplete="username" autofocus>
+            </div>
+            <button type="submit">Skicka</button>
+        </form>
+        <p><a href="/inlogg">Till inloggningen</a></p>
+    </main>
+</body>
+</html>

@@ -220,7 +220,7 @@
     <tbody>
     {% for a in anvandare %}
     <tr{% if not a.aktiv %} class="inaktiv"{% endif %}><td class="s-namn">{{ a.namn }}{% if a.id == user.id %} <small>(du)</small>{% endif %}</td><td data-etikett="Roll">{{ ROLLNAMN.get(a.roll, a.roll) }}</td><td data-etikett="Får besluta">{% if a.kan_besluta %}<span class="badge badge-ok">Får besluta om maskning och avslag</span><br><small>{% if (a.delegation_ref or "").startswith(("i ärende", "(handling")) %}Delegationsbeslut {% endif %}{{ a.delegation_ref or "" }}</small>{% elif a.roll != "REVISOR" %}Nej{% else %}–{% endif %}</td>
-        <td data-etikett="Status">{% if a.aktiv %}<span class="badge badge-ok">Aktiv</span>{% else %}<span class="badge">Avstängd</span>{% endif %}</td>
+        <td data-etikett="Status">{% if a.pagaende %}<span class="badge">Återställning pågår</span>{% elif a.aktiv %}<span class="badge badge-ok">Aktiv</span>{% else %}<span class="badge">Avstängd</span>{% endif %}</td>
         <td class="datum" data-etikett="Senast inloggad">{{ (a.senast | datum) if a.senast else "Aldrig" }}</td>
         <td class="knapprad" data-etikett="Åtgärd">
         {% if a.id != user.id %}
@@ -229,6 +229,10 @@
                     hx-confirm="Stänga av {{ a.namn }}? Hen loggas ut direkt och kan inte logga in igen förrän du aktiverar hen.{% if a.kan_besluta %} Hen förlorar rätten att besluta, och den kommer inte tillbaka om hen aktiveras.{% endif %}">Stäng av</button>
             {% else %}
             <button type="button" class="sekundar" hx-post="/api/anvandare/{{ a.id }}/aktivera" hx-disabled-elt="this">Aktivera</button>
+            {% endif %}
+            {% if a.roll not in ("ADMIN", "SYSADMIN") %}
+            <button type="button" class="fara" hx-post="/api/anvandare/{{ a.id }}/aterhallning" hx-disabled-elt="this"
+                    hx-confirm="Återställa {{ a.namn }}? Hen får en engångslänk till sin e-postadress och måste bekräfta båda adresserna igen. Alla inloggningar avslutas.">Återställ konto</button>
             {% endif %}
         {% endif %}
             {% if a.id != user.id %}

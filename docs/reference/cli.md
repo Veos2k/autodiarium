@@ -120,8 +120,6 @@ Output: JSON. Exit codes: `0` ok, `1` the copy, check or restore failed, `2` mis
 ```
 diarium-konto init
 diarium-konto skapa EPOST [--namn NAMN]
-diarium-konto losenord EPOST
-diarium-konto verifiera-epost EPOST
 diarium-konto avaktivera EPOST
 diarium-konto ateraktivera EPOST
 diarium-konto lista
@@ -137,8 +135,10 @@ word at a time with `secrets`. It is printed once and never stored in plain text
 database, and the password is never sent in an e-mail. Setting a new password ends every session for the account.
 An account is not ready until both its e-post addresses are verified.
 
-`skapa` prints the password and `verifiera-epost` sends the one-time link. Without `DIARIUM_SMTP_HOST` set,
-nothing is sent and the link is printed instead.
+`skapa` makes a new account or resets the existing one on the same address – the role, the history and the data
+stay. It sends the one-time link and never prints a password: the password is picked up with the link in a browser
+and shown once there. Without `DIARIUM_SMTP_HOST` set, nothing is sent and the link is printed instead.
+Verification of both e-mail addresses happens on the web, after the login.
 
 Exit codes: `0` done, `1` not allowed, `2` no database or no such account.
 

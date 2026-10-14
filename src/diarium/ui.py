@@ -770,10 +770,23 @@ def register_ui_routes(app):
         finally:
             conn.close()
 
+    # Vägar som får användas medan resan med e-post och bekräftelse pågår (användarens regelverk 2026-10-12).
+    RESANS_VAGAR = {"/epost-verifiera", "/epost-verifiera/skicka", "/epost-verifiera/kod"}
+
     def require_user(request):
         user = get_user(request)
         if not user:
             raise HTTPException(303, None, headers={"Location": "/inlogg"})
+        # Ett konto med lösenord är inte använbart förrän båda e-postadresserna är bekräftade (spec 2 och 8).
+        if request.scope["path"] not in RESANS_VAGAR:
+            conn = get_db()
+            try:
+                rad = conn.execute("SELECT losen_hash, aktiverad_at FROM anvandare WHERE id = ?",
+                                   (user["id"],)).fetchone()
+            finally:
+                conn.close()
+            if rad and rad["losen_hash"] and not rad["aktiverad_at"]:
+                raise HTTPException(303, None, headers={"Location": "/epost-verifiera"})
         return user
 
     @app.get("/")
@@ -1993,6 +2006,38 @@ def register_ui_routes(app):
             html = render_template("inlogg.html", {"fel": text})
             return Response(html, status_code=status, media_type="text/html")
 
+        from . import konto as konto_mod
+        from .auth import SPARR
+        epost = str(form.get("epost", "")).strip()
+        losenord = str(form.get("losenord", "")).strip()
+        if epost and losenord and not token:
+            # Mänskliga vägen: e-post + lösenord (användarens regelverk 2026-10-12). Koden är maskinens väg.
+            adress = request.client.host if request.client else "okänd"
+            kvar = SPARR.spärrad(adress)
+            if kvar:
+                return fel(f"För många felaktiga försök. Vänta {max(1, kvar // 60)} minuter och försök igen.", 429)
+            conn = get_db()
+            try:
+                rad = conn.execute("SELECT id, namn, roll, aktiv, losen_hash, aktiverad_at FROM anvandare "
+                                   "WHERE lower(epost) = ? AND aktiv = 1", (konto_mod.norm_epost(epost),)).fetchone()
+                if not rad or not rad["losen_hash"] or not konto_mod.stammer_losenord(losenord, rad["losen_hash"]):
+                    if SPARR.misslyckad(adress):
+                        from .db import logg
+                        with conn:
+                            logg(conn, "SYSTEM", "INLOGG_SPARRAD", kanal="webb", efter=json.dumps({"adress": adress}))
+                    return fel("E-postadressen eller lösenordet stämmer inte.", 401)
+                sid = _inlogga_anvandare(conn, rad, request)
+            finally:
+                conn.close()
+            import secrets
+            saker = os.environ.get("DIARIUM_HTTPS", "") == "1"
+            # Resan är inte slut: kontot är inte klar förrän båda e-postadresserna är verifierade.
+            mal = "/" if rad["aktiverad_at"] else "/epost-verifiera"
+            resp = Response(status_code=303, headers={"Location": mal})
+            resp.set_cookie("token", sid, httponly=True, samesite="strict", secure=saker)
+            resp.set_cookie("csrf", secrets.token_urlsafe(), httponly=False, samesite="strict", secure=saker)
+            return resp
+
         if not token:
             return fel("Skriv din inloggningskod.", 400)
 
@@ -2070,6 +2115,153 @@ def register_ui_routes(app):
 
 
 
+
+    # --- Steg 3: engångslänk, glömt lösenord och bekräftelse av e-postadresserna (användarens regelverk 2026-10-12).
+
+    def _konto_sida(request, namn, ctx, status=200, egna_rubriker=False):
+        """Sidan för länken. Egna rubriker: ingen cache och ingen referrer, inga tredje part (spec 11)."""
+        ctx.setdefault("portal_pa", False)
+        html = render_template(namn, ctx)
+        headers = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"} if egna_rubriker else {}
+        return Response(html, status_code=status, media_type="text/html", headers=headers)
+
+    @app.get("/aktivering/{varde}")
+    async def aktivering(request: Request, varde: str):
+        """Sidan med knappen. Att öppna länken gör ingenting och rör inte den, så att e-postprogram
+        som provöppnar länkar inte förbrukar den (spec 11). Ingen databas här."""
+        return _konto_sida(request, "aktivering.html", {"varde": varde}, egna_rubriker=True)
+
+    @app.post("/aktivering/{varde}")
+    async def aktivering_bekrafta(request: Request, varde: str):
+        """Först här händer något: knappen är klickad (användarens regelverk 2026-10-12)."""
+        from . import konto
+        conn = get_db()
+        try:
+            rad = konto.hitta_lank(conn, varde)
+            if rad is None:
+                return _konto_sida(request, "aktivering.html",
+                                   {"varde": varde, "fel": "Länken gäller inte längre. Be om en ny."}, 410, True)
+            ctx = {"varde": varde}
+            with conn:
+                if rad["gjord_for"] == "LOSEN":
+                    ctx["losenord"] = konto.visa_losenord(conn, rad)
+                    return _konto_sida(request, "aktivering.html", ctx, 200, True)
+                konto.forbrauka(conn, rad)
+                konto.verifiera(conn, rad["anvandare_id"], rad["gjord_for"])
+            ctx["klar"] = True
+            ctx["text"] = ("Inloggningsadressen är bekräftad." if rad["gjord_for"] == "INLOGGNING"
+                           else "Återställningsadressen är bekräftad.")
+            return _konto_sida(request, "aktivering.html", ctx, 200, True)
+        finally:
+            conn.close()
+
+    @app.get("/glomt")
+    async def glomt(request: Request):
+        """Formuläret för den som glömt lösenordet (användarens regelverk 2026-10-12, spec 8)."""
+        return _konto_sida(request, "glomt.html", {})
+
+    @app.post("/glomt")
+    async def glomt_post(request: Request):
+        """Börja om för en vanlig användare. Svaret är alltid detsamma, så att ingen kan lista
+        vilka adresser som finns i diariet (spec 8)."""
+        from . import konto
+        from .auth import SPARR
+        adress = request.client.host if request.client else "okänd"
+        kvar = SPARR.spärrad(adress)
+        if kvar:
+            return _konto_sida(request, "glomt.html",
+                               {"fel": f"För många försök. Vänta {max(1, kvar // 60)} minuter och försök igen."},
+                               429)
+        form = await request.form()
+        epost = konto.norm_epost(str(form.get("epost", "")))
+        if epost:
+            conn = get_db()
+            try:
+                rad = conn.execute("SELECT id FROM anvandare WHERE lower(epost) = ? AND aktiv = 1"
+                                   " AND roll NOT IN ('ADMIN','SYSADMIN')", (epost,)).fetchone()
+                if rad:
+                    with conn:
+                        konto.starta(conn, rad["id"], "SJÄLVSERVICE")
+                else:
+                    SPARR.misslyckad(adress)
+            finally:
+                conn.close()
+        return _konto_sida(request, "glomt.html", {"info": "Om adressen finns får den ett mejl med en engångslänk."})
+
+    def _verifiera_sida(request, user, kod=None, fel=None, status=200, omdirigera=False):
+        """Bekräftelsesidan: bara nästa steg syns (användarens regelverk 2026-10-12)."""
+        conn = get_db()
+        try:
+            anv = conn.execute("SELECT id, namn, epost, aterhall_epost, epost_verifierad_at,"
+                               " aterhall_verifierad_at FROM anvandare WHERE id = ?", (user["id"],)).fetchone()
+        finally:
+            conn.close()
+        steg = 1 if not anv["epost_verifierad_at"] else (2 if not anv["aterhall_verifierad_at"] else 3)
+        if steg == 3 and omdirigera:
+            raise HTTPException(303, None, headers={"Location": "/"})
+        html = render_template("verifiera_epost.html", {"active": "konto", "user": user, "anv": anv, "steg": steg,
+                                                        "kod": kod, "fel": fel,
+                                                        "csrf": request.cookies.get("csrf")})
+        return Response(html, status_code=status, media_type="text/html")
+
+    @app.get("/epost-verifiera")
+    async def epost_verifiera(request: Request):
+        """Resan med e-post och lösenord: bara nästa steg syns (användarens regelverk 2026-10-12)."""
+        user = require_user(request)
+        return _verifiera_sida(request, user, omdirigera=True)
+
+    @app.post("/epost-verifiera/skicka")
+    async def epost_verifiera_skicka(request: Request):
+        """Kod och länk till en av adresserna, i samma mejl. Utan e-postserver visas koden här (demo)."""
+        from . import konto
+        user = require_user(request)
+        form = await request.form()
+        vilken = str(form.get("vilken") or "")
+        if vilken not in ("INLOGGNING", "ATERHALL"):
+            raise HTTPException(400)
+        conn = get_db()
+        try:
+            with conn:
+                if vilken == "ATERHALL":
+                    try:
+                        konto.satt_aterhall(conn, user["id"], str(form.get("aterhall_epost") or ""))
+                    except ValueError as e:
+                        raise HTTPException(400, str(e), headers={"X-Fel-Falt": "aterhall_epost"})
+                anv = conn.execute("SELECT id, namn, epost, aterhall_epost FROM anvandare WHERE id = ?",
+                                   (user["id"],)).fetchone()
+                kod = konto.skicka_verifiering(conn, anv, vilken)
+            if kod is None:
+                return _verifiera_sida(request, user, status=429,
+                                       fel="För många länkar under det senaste dygnet. Försök igen i morgon.")
+            # Koden visas bara utan e-postserver (demo). Annars bevisar bara mejlet att adressen är din.
+            from . import epost
+            return _verifiera_sida(request, user, kod=None if epost.installd() else kod)
+        finally:
+            conn.close()
+
+    @app.post("/epost-verifiera/kod")
+    async def epost_verifiera_kod(request: Request):
+        """Koden från mailet. Fel kod ger 400, tio fel dödar koden (användarens regelverk 2026-10-12)."""
+        from . import konto
+        user = require_user(request)
+        form = await request.form()
+        vilken = str(form.get("vilken") or "")
+        if vilken not in ("INLOGGNING", "ATERHALL"):
+            raise HTTPException(400)
+        kod = str(form.get("kod") or "").strip()
+        conn = get_db()
+        try:
+            with conn:
+                rad = konto.senaste_kod(conn, user["id"], vilken)
+                if rad is not None and int(rad["forsoek"] or 0) >= konto.MAX_FORSOEK:
+                    status, budskap = 400, "Koden är låst efter tio försök. Skicka en ny kod."
+                elif konto.prova_kod(conn, user["id"], vilken, kod):
+                    status, budskap = 200, None
+                else:
+                    status, budskap = 400, "Koden stämmer inte."
+            return _verifiera_sida(request, user, fel=budskap, status=status, omdirigera=True)
+        finally:
+            conn.close()
 
     @app.get("/mitt-konto")
     async def mitt_konto(request: Request):
@@ -2969,8 +3161,9 @@ def register_ui_routes(app):
             huvudman_postadress = settings.get("huvudman_postadress", "")
             huvudman_epost = settings.get("huvudman_epost", "")
             anvandare = [dict(r) for r in conn.execute(
-                "SELECT a.id, a.namn, a.roll, a.delegation_ref, a.aktiv, a.far_besluta, "
-                "(SELECT MAX(ts) FROM audit_logg l WHERE l.tabell = 'anvandare' AND l.rad_id = CAST(a.id AS TEXT) AND l.atgard = 'INLOGG') AS senast "
+                "SELECT a.id, a.namn, a.roll, a.delegation_ref, a.aktiv, a.far_besluta, a.aktiverad_at, "
+                "(SELECT MAX(ts) FROM audit_logg l WHERE l.tabell = 'anvandare' AND l.rad_id = CAST(a.id AS TEXT) AND l.atgard = 'INLOGG') AS senast, "
+                "(SELECT COUNT(*) FROM aktivering k WHERE k.anvandare_id = a.id AND k.forbrukad_at IS NULL) AS pagaende "
                 "FROM anvandare a ORDER BY a.aktiv DESC, a.roll, a.namn")]
             from . import delegation
             for a in anvandare:

@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Bekräfta e-post - Autodiarium{% endblock %}
+{% block heading %}Bekräfta e-post{% endblock %}
+{% block content %}
+<p>Kontot är inte klart förrän båda e-postadresserna är bekräftade. Lösenordet du hämtade med länken gäller redan.</p>
+{% if fel %}<p class="fel" role="alert">{{ fel }}</p>{% endif %}
+{% if kod %}<p role="status">Ingen e-postserver (demo). Koden är: <strong>{{ kod }}</strong></p>{% endif %}
+{% if steg == 1 %}
+<section class="kort">
+<h2>Inloggningsadressen</h2>
+<p>Vi skickar en kod och en länk till <strong>{{ anv.epost }}</strong>. Bekräfta adressen med koden nedan eller med länken i mailet.</p>
+<form method="post" action="/epost-verifiera/skicka">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="vilken" value="INLOGGNING">
+    <button type="submit">Skicka kod</button>
+</form>
+<form method="post" action="/epost-verifiera/kod">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="vilken" value="INLOGGNING">
+    <div class="form-row">
+        <label for="kod-inlogg">Koden till inloggningsadressen</label>
+        <input id="kod-inlogg" name="kod" inputmode="numeric" autocomplete="one-time-code">
+    </div>
+    <button type="submit">Bekräfta</button>
+</form>
+</section>
+{% else %}
+<section class="kort">
+<h2>Återställningsadressen</h2>
+<p>Adressen måste vara en annan än inloggningsadressen <strong>{{ anv.epost }}</strong>. Vi skickar en kod och en länk dit.</p>
+<form method="post" action="/epost-verifiera/skicka">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="vilken" value="ATERHALL">
+    <div class="form-row">
+        <label for="aterhall">Din återställningsadress</label>
+        <input type="email" id="aterhall" name="aterhall_epost" autocomplete="email" required>
+    </div>
+    <button type="submit">Skicka kod</button>
+</form>
+<form method="post" action="/epost-verifiera/kod">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="vilken" value="ATERHALL">
+    <div class="form-row">
+        <label for="kod-aterhall">Koden till återställningsadressen</label>
+        <input id="kod-aterhall" name="kod" inputmode="numeric" autocomplete="one-time-code">
+    </div>
+    <button type="submit">Bekräfta</button>
+</form>
+</section>
+{% endif %}
+{% endblock %}

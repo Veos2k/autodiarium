@@ -181,7 +181,7 @@ CREATE TABLE IF NOT EXISTS aktivering (
     typ TEXT NOT NULL CHECK(typ IN ('LANK','KOD')),
     epost TEXT NOT NULL,
     hash TEXT NOT NULL,
-    gjord_for TEXT NOT NULL CHECK(gjord_for IN ('INLOGGNING','ATERHALL')),
+    gjord_for TEXT NOT NULL CHECK(gjord_for IN ('LOSEN','INLOGGNING','ATERHALL')),
     skapad_at TEXT NOT NULL,
     foresl_at TEXT NOT NULL,
     forbrukad_at TEXT,

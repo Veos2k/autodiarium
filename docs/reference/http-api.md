@@ -17,7 +17,7 @@ The Swedish words in the paths are explained in the [glossary](glossary.md). Who
 
 **CSRF.** A request that changes something (`POST`, `PUT`, `PATCH`, `DELETE`) with the session cookie must send the
 value of the `csrf` cookie, in the header `X-CSRF` or the form field `csrf`. Requests with `Authorization: Bearer`,
-and the routes `/inlogg`, `/inlogg/demo` and `/hamta/…`, do not need it.
+and the routes `/inlogg`, `/inlogg/demo`, `/glomt`, `/aktivering/…` and `/hamta/…`, do not need it.
 
 **Step-up.** A program that decides must confirm it with its own login code: the form field `step_up`, or the
 header `X-Step-Up`. In the web the person confirms the decision with a popup instead (2026-10-12), because the
@@ -42,8 +42,8 @@ Some also take JSON. `PUT /api/installningar` takes a JSON object.
 curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=protokoll"
 ```
 
-**Public routes.** Without login: `/inlogg`, `/hamta/…`, `/oppet…` (when the open diarium is on), `/hjalp`, `/hjalp/externa/…`, `/tema.css`, `/tema-bild/…`, `/static/…`,
-`/favicon.ico`. Only `/hamta/…`, `/oppet…` (if used), `/static/…`, `/tema.css` and the public help need to be reachable from the internet.
+**Public routes.** Without login: `/inlogg`, `/glomt`, `/aktivering/…`, `/hamta/…`, `/oppet…` (when the open diarium is on), `/hjalp`, `/hjalp/externa/…`, `/tema.css`, `/tema-bild/…`, `/static/…`,
+`/favicon.ico`. Only `/hamta/…`, `/aktivering/…`, `/oppet…` (if used), `/static/…`, `/tema.css` and the public help need to be reachable from the internet.
 
 **Static files** are served from `/static/` (style sheet, scripts, icons, theme artwork).
 
@@ -73,6 +73,13 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `GET` | `/inlogg` | public | The login page |
 | `POST` | `/inlogg` | public | Log in with a login code |
 | `POST` | `/inlogg/demo` | public (demo mode only) | One-click login (only with DIARIUM_DEMO=1) |
+| `GET` | `/aktivering/{varde}` | public | The one-time link page: only a button. Opening the link does nothing, because mail programs may open links |
+| `POST` | `/aktivering/{varde}` | public | The click: shows the new password once, or confirms an e-mail address. Never cached, no referrer, no third-party assets |
+| `GET` | `/glomt` | public | Forgotten password: the e-mail form |
+| `POST` | `/glomt` | public | Start the recovery for an ordinary user. The answer is always the same, so nobody can list the addresses in the diary |
+| `GET` | `/epost-verifiera` | logged in | Confirm the e-mail addresses: only the next step is shown |
+| `POST` | `/epost-verifiera/skicka` | logged in | Send code and link to one of the addresses. Without an SMTP server the code is shown on the screen |
+| `POST` | `/epost-verifiera/kod` | logged in | The code from the mail. Ten wrong attempts kill the code |
 | `GET` | `/installningar` | ADMIN | Settings |
 | `GET` | `/installningar/ihp` | ADMIN | The information management plan |
 | `GET` | `/installningar/ihp/ai/{jid}` | ADMIN | The AI's state while it reviews or changes the plan |
@@ -196,6 +203,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/anvandare/{id}/aktivera` | SYSADMIN | Reactivate a user |
 | `POST` | `/api/anvandare/{id}/inaktivera` | SYSADMIN | Deactivate a user and log them out |
 | `POST` | `/api/anvandare/{id}/kod` | SYSADMIN | Give a user a new login code and log them out elsewhere |
+| `POST` | `/api/anvandare/{id}/aterhallning` | SYSADMIN | Start an account recovery for an ordinary user. The link is sent, never shown here. Administrators are reset with `diarium-konto` on the server |
 | `POST` | `/api/anvandare/{id}/roll` | SYSADMIN | Change a user's role (logged with before and after) |
 | `POST` | `/api/delegation` | ADMIN | Draft a delegation decision |
 | `GET` | `/api/delegation/{id}/pdf` | ADMIN | The draft delegation decision as PDF |

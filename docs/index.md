@@ -32,6 +32,7 @@ Swedish words are explained in the [glossary](reference/glossary.md).
 | [Deliver to an archive](how-to/archive-delivery.md) | Build and validate an E-ARK package |
 | [Keep the law wiki up to date](how-to/lagwiki-updates.md) | Check the law texts and approve wiki updates |
 | [Upgrade Autodiarium](how-to/upgrade.md) | Install a new version safely |
+| [Create an account and recover it](how-to/konto.md) | First administrator, SMTP, the one-time link, forgotten password |
 | [Troubleshooting](how-to/troubleshooting.md) | Common problems and their fixes |
 
 ## Reference

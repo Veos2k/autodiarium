@@ -25,7 +25,7 @@ The simplest is to give all programs the same file.
 | Variable | Default | Read by | Meaning |
 |---|---|---|---|
 | `DIARIUM_HTTPS` | off | web | `1`: Autodiarium runs behind HTTPS. Cookies get the `Secure` flag, and responses get HSTS. Set it in production. |
-| `DIARIUM_PUBLIK_URL` | the request's address | web | The address used in download links for people outside the school, for example `https://diarium.skolan.se`. |
+| `DIARIUM_PUBLIK_URL` | the request's address | web, diarium-konto | The address used in links for people outside the school, for example `https://diarium.skolan.se`. Must be https – the account links are sent by e-mail. The demo on your own machine may use `http://127.0.0.1`. |
 | `DIARIUM_MAX_FIL` | `50000000` | web | The largest file in an upload, in bytes. |
 | `DIARIUM_SCHEMA` | on | web | `0`: the web server does not run the backup schedule and the law wiki check. Use `diarium-schema.timer` instead. |
 | `DIARIUM_DEMO` | off | web | `1`: the login page has buttons that log in as any user **without a code**. For demos with invented data only. Never in production. The server logs a warning when it is set. |

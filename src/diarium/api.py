@@ -81,7 +81,9 @@ class CSRFMiddleware:
         # Inloggningen kräver ingen CSRF-kod: en gammal sessionscookie får inte hindra ny inloggning.
         path = scope.get("path")
         # /hamta/ är den öppna sidan där personen hämtar sina handlingar. Den ändrar inget i en inloggad session.
-        if (path == "/inlogg" or path == "/inlogg/demo" or path.startswith("/hamta/") or path == "/oppet/begar" or not cookie_header or "token=" not in cookie_header):
+        if (path == "/inlogg" or path == "/inlogg/demo" or path.startswith("/hamta/") or path == "/oppet/begar"
+                or path == "/glomt" or path.startswith("/aktivering/") or not cookie_header
+                or "token=" not in cookie_header):
             # Not cookie-authenticated, let through
             await self.app(scope, receive, send)
             return
@@ -310,6 +312,10 @@ def get_user(request):
         user = anvandare(conn, request)
         if not user:
             raise HTTPException(401, "Inloggningen gäller inte längre. Logga in igen.")
+        # Ett konto med lösenord är inte använbart förrän båda e-postadresserna är bekräftade (spec 2 och 8).
+        rad = conn.execute("SELECT losen_hash, aktiverad_at FROM anvandare WHERE id = ?", (user["id"],)).fetchone()
+        if rad and rad["losen_hash"] and not rad["aktiverad_at"]:
+            raise HTTPException(403, "Kontot är inte klart. Bekräfta e-postadresserna först: /epost-verifiera")
         return user
     finally:
         conn.close()
@@ -2221,6 +2227,33 @@ async def anvandare_ny_kod(request: Request, id: int):
         avsluta_alla(conn, rad["id"], utom=request.cookies.get("token"))
         return {"kod": "byts"}, {"kod": "ny kod satt"}
     return _anvandare_andra(request, id, andring)
+
+
+@app.post("/api/anvandare/{id}/aterhallning")
+async def anvandare_aterhallning(request: Request, id: int):
+    """Återställ ett vanligt konto åt någon annan (användarens regelverk 2026-10-12, spec 8).
+    Administratörer återställs med diarium-konto på servern. Länken visas aldrig här."""
+    from . import konto
+    from . import epost
+    user = require_sysadmin(request)
+    conn = get_db()
+    try:
+        rad = conn.execute("SELECT id, namn, roll, epost FROM anvandare WHERE id = ?", (id,)).fetchone()
+        if not rad:
+            raise HTTPException(404, "Användaren finns inte.")
+        if rad["roll"] in ("ADMIN", "SYSADMIN"):
+            raise HTTPException(403, "Administratörer återställs med diarium-konto på servern.")
+        if not epost.installd():
+            raise HTTPException(409, "Ingen e-postserver. Länken kan inte skickas.")
+        if not rad["epost"]:
+            raise HTTPException(400, "Kontot har ingen e-postadress att skicka länken till.")
+        with conn:
+            lank = konto.starta(conn, id, str(user["id"]))
+        if lank is None:
+            raise HTTPException(409, "För många länkar under det senaste dygnet.")
+        return {"ok": True}
+    finally:
+        conn.close()
 
 
 @app.post("/api/begaran/{id}/handlingar")

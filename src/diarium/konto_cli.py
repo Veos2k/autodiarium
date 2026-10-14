@@ -1,8 +1,8 @@
 """`diarium-konto` – konto med e-post, lösenord, aktivering och återställning
 (användarens regelverk 2026-10-12).
 
-Kommandot täcker den första administratören och alla administratörskonton: skapa, sätt
-lösenord, verifiera e-post, av- och återaktivera, lista och avsluta alla inloggningar.
+Kommandot täcker den första administratören och alla administratörskonton: skapa (nytt konto
+eller återställning av ett befintligt), av- och återaktivera, lista och avsluta alla inloggningar.
 Vanliga användare gör samma saker på webben. Databasen är DIARIUM_DB.
 """
 import argparse
@@ -12,7 +12,7 @@ import sys
 
 from . import konto
 from .db import connect, logg, db_sokvag
-from .epost import skicka
+from .epost import installd
 
 
 def _rattighet(db_path):
@@ -25,35 +25,9 @@ def _rattighet(db_path):
         return False
 
 
-def _epost_klar(conn, anv):
-    """Kontot är inte klart förrän båda adresserna är verifierade (användaren 2026-10-12)."""
-    return bool(anv["epost_verifierad_at"] and anv["aterhall_verifierad_at"])
-
-
 def _avsluta(conn, anv, orsak):
     from . import auth
     auth.avsluta_alla(conn, anv["id"])
-
-
-def _skapa_lank(conn, anv, gjord_for, amne):
-    """Skicka engångslänk. Värdet sparas bara som hash; klartext syns bara i länken (användaren 2026-10-12)."""
-    if konto.antal_sista_dygnet(conn, anv["id"]) >= konto.MAX_PER_DAG:
-        print("Redo: max tio nya länkar under det senaste dygnet.")
-        return None
-    varde = konto.ny_lank()
-    nu = konto.st_format(konto.nu())
-    conn.execute("INSERT INTO aktivering (anvandare_id, typ, epost, hash, gjord_for, skapad_at, foresl_at)"
-                 " VALUES (?, 'LANK', ?, ?, ?, ?, ?)", (anv["id"], anv["aterhall_epost"] or anv["epost"],
-                 konto.varde_hash(varde), gjord_for, nu, nu))
-    text = (f"Hej {anv['namn']},\n\nKlicka den här engångslänken för {amne.lower()}:\n{varde}\n\n"
-            f"Länken gäller i {konto.LANK_TIMMAR} timmar och bara en gång. Lösenord skickas aldrig i e-post.")
-    if os.environ.get("DIARIUM_SMTP_HOST"):
-        skicka(anv["aterhall_epost"] or anv["epost"], amne, text)
-        print(f"Skickar länk till {anv['aterhall_epost'] or anv['epost']}.")
-    else:
-        print("Ingen e-postserver: länken visas här i stället (användaren 2026-10-12):")
-        print(varde)
-    return varde
 
 
 def main(argv=None):
@@ -61,9 +35,7 @@ def main(argv=None):
                                  epilog="Databasen är DIARIUM_DB. Kräver att du är ägaren till filen eller root.")
     under = ap.add_subparsers(dest="val", required=True)
     for namn, hjalpa in [("init", "sätt upp kontodelen för den första administratören"),
-                        ("skapa", "nytt konto och skicka engångslänk"),
-                        ("losenord", "sätt nytt lösenord, visa det en gång, avsluta alla inloggningar"),
-                        ("verifiera-epost", "verifiera en e-postadress"),
+                        ("skapa", "nytt konto eller återställ det befintliga och skicka engångslänk"),
                         ("avaktivera", "avaktivera kontot, ingen kan logga in"),
                         ("ateraktivera", "återaktivera kontot"),
                         ("lista", "visa kontona"),
@@ -97,48 +69,28 @@ def _val_init(conn, args):
 
 
 def _val_skapa(conn, args):
+    """Nytt administratörskonto, eller återställning av det befintliga på samma rad (användaren 2026-10-12)."""
     epost = konto.norm_epost(args.epost)
-    if _get(conn, epost):
-        print("Kontot finns redan.")
-        return 0
-    namn = (args.namn or input("Namn: ")).strip()
-    password = konto.slumpa_losenord()
-    nu = konto.st_format(konto.nu())
-    conn.execute("INSERT INTO anvandare (namn, epost, roll, losen_hash, aktiverad_at) VALUES (?, ?, 'ADMIN', ?, NULL)",
-                 (namn, epost, konto.losen_hash(password)))
-    conn.commit()
-    print(f"Lösenord (visas en gång, spara det nu): {password}")
-    print("Kontot är inte klart förrän båda e-postadresserna är verifierade.")
-    print("Skicka länk: diarium-konto verifiera-epost " + epost)
-    return 0
-
-
-def _val_losenord(conn, args):
-    anv = _get(conn, args.epost)
-    if not anv:
-        print("Hittar inget konto med den e-postadressen.")
-        return 2
-    password = konto.slumpa_losenord()
-    conn.execute("UPDATE anvandare SET losen_hash = ? WHERE id = ?", (konto.losen_hash(password), anv["id"]))
-    _avsluta(conn, anv, "nytt lösenord")
-    logg(conn, "SYSTEM", "UPDATE", "anvandare", anv["id"], orsak="Nytt lösenord via kommandot")
-    conn.commit()
-    print(f"Nytt lösenord (visas en gång): {password}")
-    print("Alla inloggningar avslutade (användarens regelverk 2026-10-12).")
-    if not _epost_klar(conn, anv):
-        print("Kontot är inte klart: båda e-postadresserna måste vara verifierade.")
-    return 0
-
-
-def _val_verifiera_epost(conn, args):
-    anv = _get(conn, args.epost)
-    if not anv:
-        print("Hittar inget konto med den e-postadressen.")
-        return 2
-    lank = _skapa_lank(conn, anv, "ATERHALL", "verifiera e-postadressen")
+    anv = _get(conn, epost)
+    if anv:
+        print("Kontot finns redan.")                       # samma rad: roll, historik och data finns kvar
+    else:
+        namn = (args.namn or input("Namn: ")).strip()
+        conn.execute("INSERT INTO anvandare (namn, epost, roll) VALUES (?, ?, 'ADMIN')", (namn, epost))
+        conn.commit()
+        anv = _get(conn, epost)
+    lank = konto.starta(conn, anv["id"], "SYSTEM")
     if lank is None:
+        print("Redo: max tio nya länkar under det senaste dygnet.")
         return 1
     conn.commit()
+    if installd():
+        print(f"Skickar länk till {epost}.")
+    else:
+        print("Ingen e-postserver: länken visas här i stället (användaren 2026-10-12):")
+        print(lank)
+    print("Lösenordet hämtas med länken och visas bara en gång. Det skickas aldrig i e-post.")
+    print("Kontot är inte klart förrän båda e-postadresserna är verifierade.")
     return 0
 
 

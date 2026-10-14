@@ -185,3 +185,96 @@ Still to build (the plan above is the spec for it): web login with email + passw
 (`GET` shows a button, `POST` consumes – mail scanners open links), verify-email, recovery, the routes,
 the two templates, the plain-text emails, the `http-api.md` rows, the `docs/how-to/` page, then the full
 suite, the browser walk with screenshots, a Swedish commit message, push, restart the demo.
+
+
+## Work order – step 3 (2026-10-14, for the junior; senior reviews)
+
+Full spec: `docs/plan/2026-10-12_konto_spec.md` (verbatim from the user). Read sections 2, 3, 8, 10, 11.
+Ponytail: smallest code that meets the spec. Reuse `konto.py` helpers, `epost.skicka`, `auth.avsluta_alla`,
+`db.logg`. No new dependency. No inline JS in templates (no `<script>`, no `on*=`, no `hx-on`).
+Do NOT edit anything in `tests/`. Do NOT commit. Swedish for UI text, comments and docstrings (the repo's style).
+
+### A. Schema (`db.py`)
+- `aktivering.gjord_for` CHECK becomes `IN ('LOSEN','INLOGGNING','ATERHALL')`.
+  `LOSEN` = link that shows a new password. `INLOGGNING` / `ATERHALL` = verify login / recovery email.
+  (Only the demo DB has the old table; it is reseeded. No migration needed.)
+
+### B. Core (`konto.py`) – CLI and web both call these. Every write goes through here.
+1. `starta(conn, anv_id, vem)` – start activation / reset / recovery (spec 3 and 8):
+   - if `antal_sista_dygnet >= MAX_PER_DAG`: log `LANK_GRANS` (no secret), return None.
+   - `UPDATE anvandare SET losen_hash=NULL, token_hash=NULL, epost_verifierad_at=NULL, aterhall_epost=NULL,
+     aterhall_verifierad_at=NULL, aktiverad_at=NULL` (identity, role, history, data stay; same row).
+     If `token_hash` is NOT NULL-able, check db.py and use the existing way to blank it.
+   - `auth.avsluta_alla(conn, anv_id)`.
+   - insert LANK row, `gjord_for='LOSEN'`, `epost` = login email. Value only as `varde_hash`.
+   - `logg(conn, vem, "ATERSTALLNING_START", "anvandare", anv_id)` – never the token, never the password.
+   - mail `text_lank(...)` with `lank_url(varde, DIARIUM_PUBLIK_URL)` via `epost.skicka` when `epost.installd()`.
+   - return the plaintext value (caller decides: CLI prints it when there is no SMTP; web never shows it).
+2. `lank_url(varde, bas)`: raise `ValueError` if `bas` is set and does not start with `https://`
+   (spec 11: HTTPS only). Exception: `http://127.0.0.1` and `http://localhost` (demo).
+3. `hitta_lank(conn, varde)` -> the aktuell LANK row whose hash matches, else None (read only).
+4. `visa_losenord(conn, rad)` – called ONLY from POST: `forbrauka`, `slumpa_losenord`, store `losen_hash`,
+   log `LOSENORD_HAMTAT`, return the plaintext. Plaintext only in a local variable.
+5. `skicka_verifiering(conn, anv, vilken)` – vilken `INLOGGNING` (to `epost`) or `ATERHALL` (to `aterhall_epost`):
+   one KOD row (`ny_kod`) + one LANK row, same `gjord_for`; one mail with both (`text_kod` + the link).
+   Counts against MAX_PER_DAG. Returns the code (web shows it only when no SMTP – demo).
+6. `verifiera(conn, anv_id, vilken)` – set `epost_verifierad_at` or `aterhall_verifierad_at`; when both set,
+   set `aktiverad_at` and log `KONTO_AKTIVERAT`. Mark the other open rows of that kind used.
+7. `prova_kod(conn, anv_id, vilken, kod)` – newest aktuell KOD row; wrong -> `raka_forsoek`, False.
+   10 wrong attempts kill the code (`MAX_FORSOEK`, already in `ar_aktuell`). Right -> `forbrauka` + `verifiera`.
+8. `satt_aterhall(conn, anv_id, adress)` – `norm_epost`; must differ from login email -> else ValueError.
+
+### C. CLI (`konto_cli.py`) – spec 3
+- `skapa EPOST`: exists -> `starta` on the same row (role kept). New -> insert role ADMIN (no password), then `starta`.
+  Never prints a password. Prints the link only when there is no SMTP (already does that).
+- Remove the `losenord` subcommand (a bare password reset is against spec 3/8). `verifiera-epost` goes too:
+  verification happens on the web after login.
+
+### D. Web (`ui.py` + templates) – spec 2, 8, 11
+- `GET /aktivering/{varde}`: page `aktivering.html` with ONE button (form POST to the same URL). No DB access at all.
+- `POST /aktivering/{varde}`: `hitta_lank`; None -> 410 page "Länken gäller inte längre. Be om en ny."
+  `LOSEN` -> `visa_losenord`, show it once. `INLOGGNING`/`ATERHALL` -> `forbrauka` + `verifiera`, page says done,
+  link to `/epost-verifiera`.
+  Both responses: `Cache-Control: no-store`, `Referrer-Policy: no-referrer`. The page loads no third-party asset.
+  CSRF: these forms are used logged-out; follow what `POST /inlogg` does today.
+- `POST /inlogg`: email + password (already in the diff in `ui.py`; keep it). `inlogg.html`: email + password fields,
+  link "Glömt lösenordet?" -> `/glomt`. Keep the code login for machines working as today.
+- `GET/POST /glomt`: form with email. POST: if an active non-admin (`roll` not in ADMIN, SYSADMIN) user has that
+  email -> `starta(conn, id, "SJÄLVSERVICE")`. ALWAYS the same answer ("Om adressen finns får den ett mejl"),
+  no user enumeration. Use `SPARR` per IP like `/inlogg`.
+- `GET /epost-verifiera` (logged in), template `verifiera_epost.html`, shows the next step only:
+  1. login email not verified -> button "Skicka kod" + code field;
+  2. else no/unverified recovery email -> field for it (+ send) and code field;
+  3. else redirect `/`.
+  `POST /epost-verifiera/skicka` (form `vilken`, optional `aterhall_epost`) and
+  `POST /epost-verifiera/kod` (form `vilken`, `kod`). Wrong code -> 400 + message; locked -> say so.
+  No SMTP -> the page shows the code with the text "Ingen e-postserver (demo)".
+- Logged-in user whose `aktiverad_at` is NULL: every page except the routes above and `/logga-ut` redirects
+  to `/epost-verifiera` (spec: not usable until done). Find the place where the session user is resolved; one check.
+
+### E. Admin recovery (`api.py` + `installningar.html`) – spec 8
+- `POST /api/anvandare/{id}/aterhallning`, same admin guard as `/api/anvandare/{id}/inaktivera`.
+  Target role ADMIN or SYSADMIN -> 403 "Administratörer återställs med diarium-konto på servern."
+  No SMTP -> 409 "Ingen e-postserver. Länken kan inte skickas." (the admin must never see the link).
+  Else `starta(conn, id, actor)`.
+- Button "Återställ konto" in the user table, `hx-confirm`, next to Inaktivera.
+- The table shows the state: "Återställning pågår" when `aktiverad_at` is NULL, else "Aktivt".
+- Remove any admin route/button that only sets or shows a user's password or login code for a HUMAN, if one exists;
+  list what you found in your report before removing. (Codes for machines/API stay.)
+
+### F. Docs (required by `tests/test_docs.py`)
+- `docs/reference/http-api.md`: one row per new route. `docs/reference/cli.md`: `diarium-konto skapa`.
+  `docs/reference/configuration.md`: `DIARIUM_PUBLIK_URL` (https). `docs/how-to/konto.md`: run the command,
+  set SMTP (Google: smtp.gmail.com 587 + app password), what the user sees.
+
+### Done when
+`uv run pytest -q -p no:cacheprovider` – report the failures. Failures inside `tests/test_konto.py` about `losenord`,
+`verifiera-epost` or printing a password are EXPECTED (the senior rewrites those tests). Any other failure: fix the code.
+
+### Status 2026-10-14 – step 3 DONE
+Built by the junior, reviewed by the senior. Senior fixes: the code is shown on screen only without SMTP
+(otherwise the page would prove nothing about the address); the "not activated" gate also covers Bearer/API
+(`api.get_user`, 403), not only web pages. Decisions: status "Återställning pågår" only with an open aktivering row;
+the gate only hits accounts with a password (code-only machine/demo users still get in); `/glomt` and
+`/aktivering/{varde}` are public pages (skip list in `test_revisor.py`). Tests: `tests/test_konto.py` (13).
+Full suite 1073 passed. Left: walk the flow in the browser with real SMTP.
