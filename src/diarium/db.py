@@ -148,7 +148,6 @@ CREATE TABLE IF NOT EXISTS anvandare (
     namn TEXT NOT NULL,
     epost TEXT,
     roll TEXT NOT NULL CHECK(roll IN ('SYSADMIN','ADMIN','BESLUTSFATTARE','REVISOR')),
-    passkeys TEXT,
     aktiv INTEGER NOT NULL DEFAULT 1,
     delegation_ref TEXT,
     token_hash TEXT,
@@ -156,7 +155,13 @@ CREATE TABLE IF NOT EXISTS anvandare (
     guide TEXT,
     tema TEXT,
     datumformat TEXT,
-    notiser_lasta_at TEXT
+    notiser_lasta_at TEXT,
+    -- inloggning med e-post + lösenord (användarens regelverk 2026-10-12). Lösenordet sparas bara som hash.
+    losen_hash TEXT,
+    aterhall_epost TEXT,
+    epost_verifierad_at TEXT,
+    aterhall_verifierad_at TEXT,
+    aktiverad_at TEXT
 );
 
 -- Inloggade sessioner (bara hash av sessions-id; se auth.py)
@@ -167,6 +172,23 @@ CREATE TABLE IF NOT EXISTS session (
     senast_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_session_anvandare ON session(anvandare_id);
+
+-- Engångslänkar och engångskoder för inloggning och återställning (användaren 2026-10-12).
+-- Värdet (länk eller kod) sparas bara som hash, aldrig rakt.
+CREATE TABLE IF NOT EXISTS aktivering (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    anvandare_id INTEGER NOT NULL REFERENCES anvandare(id),
+    typ TEXT NOT NULL CHECK(typ IN ('LANK','KOD')),
+    epost TEXT NOT NULL,
+    hash TEXT NOT NULL,
+    gjord_for TEXT NOT NULL CHECK(gjord_for IN ('INLOGGNING','ATERHALL')),
+    skapad_at TEXT NOT NULL,
+    foresl_at TEXT NOT NULL,
+    forbrukad_at TEXT,
+    forsoek INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_aktivering_anvandare ON aktivering(anvandare_id, typ);
+CREATE INDEX IF NOT EXISTS idx_aktivering_hash ON aktivering(hash);
 
 
 CREATE TABLE IF NOT EXISTS audit_logg (
@@ -534,6 +556,12 @@ def _nya_kolumner(conn):
     if d_cols and "ersatt_i_arende" not in d_cols:
         conn.execute("ALTER TABLE delegation ADD COLUMN borttagen_at TEXT")
         conn.execute("ALTER TABLE delegation ADD COLUMN ersatt_i_arende TEXT")
+    # inloggning med e-post + lösenord (användarens regelverk 2026-10-12).
+    # passkeys kolumnen togs bort ur schemat – den lästes av ingenting; äldre databaser behåller den.
+    for col in ("losen_hash TEXT", "aterhall_epost TEXT", "epost_verifierad_at TEXT",
+                "aterhall_verifierad_at TEXT", "aktiverad_at TEXT"):
+        if anv_cols and col.split()[0] not in anv_cols:
+            conn.execute(f"ALTER TABLE anvandare ADD COLUMN {col}")
 
 
 def _roll_sysadmin(conn):

@@ -24,7 +24,7 @@ pyproject.toml, uv.lock the package, its commands and the exact library versions
 | MCP server | `diarium.mcp_server:main` | `mcp_server`, `service`, `katalog`, `godkannande`, `backup` |
 | AI agent | `diarium.agent:run` | `agent` (talks only to the MCP server and the model) |
 | Intake | `diarium.watch:main` | `watch`, `intake` |
-| Commands | see `[project.scripts]` in `pyproject.toml` | `init`, `verifiera`, `sakerhetskopia`, `export`, `earkiv` |
+| Commands | see `[project.scripts]` in `pyproject.toml` | `init`, `verifiera`, `sakerhetskopia`, `export`, `earkiv`, `konto_cli` |
 
 ## Modules
 
@@ -67,6 +67,7 @@ pyproject.toml, uv.lock the package, its commands and the exact library versions
 | `utlamning.py` | Releasing documents: the reply text, the download link (and the Hämtlänkar page: list and extend), the fee, the zip package |
 | `leverans.py` | Representatives and powers of attorney, the rule for when secret documents are released (`kanslig_utlamning`), and the secure delivery steps: registered letter, receipt, ID check |
 | `epost.py` | Sending the reply by SMTP |
+| `konto.py` | The account rules from the user's 2026-10-12 schema: the Swedish word list, six-word passwords, scrypt hashes, one-time links and codes with their limits |
 | `ihp.py` | The information management plan: template, drafts, AI review and changes, adoption |
 | `katalog.py` | Loading the content folder: secrecy catalogue, plan, handbooks, templates, law wiki (with approved updates), themes |
 | `lagkallor.py` | Keeping the law wiki current: downloading law texts, comparing paragraphs, AI drafts, approval |
@@ -89,6 +90,7 @@ pyproject.toml, uv.lock the package, its commands and the exact library versions
 | `sakerhetskopia.py` | Copies, checks, encryption, upload, cleanup, test restore and restore (also `diarium-sakerhetskopia`) |
 | `export.py` | Export and import in open formats |
 | `earkiv.py` | The E-ARK package, its checks, and the official validators |
+| `konto_cli.py` | `diarium-konto` |
 
 ## Content (`src/diarium/content/`)
 
@@ -104,6 +106,7 @@ pyproject.toml, uv.lock the package, its commands and the exact library versions
 | `chatt.md` | The chat's system prompt |
 | `earkiv/schemas/` | The XML schemas shipped in archive packages |
 | `teman.json`, `taggar.json` | The themes and the approved tags |
+| `ordlista.txt` | The Swedish words a password is made of (six random words, about 1,000) |
 
 ## Tests
 

@@ -29,6 +29,7 @@ diarium-sakerhetskopia = "diarium.sakerhetskopia:main"
 diarium-export = "diarium.export:main_export"
 diarium-import = "diarium.export:main_import"
 diarium-earkiv = "diarium.earkiv:main"
+diarium-konto = "diarium.konto_cli:main"
 
 [build-system]
 requires = ["uv_build>=0.11.23,<0.12.0"]
