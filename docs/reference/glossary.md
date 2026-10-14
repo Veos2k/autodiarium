@@ -48,7 +48,7 @@ The words are grouped by topic. Code names (roles, statuses, table names) are in
 | expediera | dispatch | Send the decision and documents to the person who asked. After that the request is done. |
 | tidsmål | target time | When a request should be answered, based on the rule that requests are handled promptly. |
 | fyra ögon | four eyes | An optional setting: the person who added a masking may not also decide on it. |
-| step-up, bekräfta med inloggningskod | step-up | A decision must be confirmed with the decision-maker's own login code. |
+| steg-för-steg-bekräftelse, bekräfta beslutet | step-up | In the web a decision is confirmed with a popup before it is saved (2026-10-12). A program that decides must show its own login code. |
 
 ## Organisation and roles
 

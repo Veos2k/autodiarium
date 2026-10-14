@@ -397,8 +397,10 @@ def test_avvisa_ett_overklagande_som_kom_in_for_sent(env):
     rita, bo = _klient(client, "ADMIN"), _klient(client, "BESLUTSFATTARE")
     url = f"/api/overklaganden/{oid}/avvisa"
     assert _form(rita, url, {"step_up": "admin-token"}).status_code == 403, "registratorn har ingen beslutsrätt"
-    assert _form(bo, url, {"step_up": "fel"}).status_code == 403
-    assert _form(bo, url).status_code == 403
+    # Ett program har ingen bekräftelse-ruta, så det måste fortfarande visa sin kod (användaren 2026-10-12).
+    program = {"X-CSRF": bo.cookies.get("csrf"), "HX-Request": "true", "Authorization": "Bearer beslutsfattare-token"}
+    for fel in ("fel", ""):
+        assert bo.post(url, data={"step_up": fel}, headers=program, follow_redirects=False).status_code == 403, fel
     assert rader(db, f"SELECT status FROM overklagande WHERE id = {oid}") == "OVERKLAGAD"
     assert _form(bo, f"/api/overklaganden/{oid}/paket", {"kammarratt": "x"}).status_code == 400, "för sent: inget paket"
     assert _form(bo, f"/api/overklaganden/{oid}/yttrande", {"beslutet": "a", "asikt": "b", "skal": "c"}).status_code == 400

@@ -67,11 +67,17 @@ def test_beslut_utan_csrf_nekas(client, db_path):
 
 
 def test_step_up_maste_vara_egen_kod(client, db_path):
+    """Ett program (API, AI-stöd) bekräftar beslutet med sin egen kod. En människa i webben har
+    ingen kod mer – hon bekräftar med rutan (användaren 2026-10-12)."""
     _begaran(db_path)
     csrf = _logga_in(client)
     for fel in ("Bearer fel", "Bearer testadmin", ""):
-        r = client.post("/api/begaran/1/beslut", json=BODY, headers={"X-CSRF": csrf, "X-Step-Up": fel})
+        r = client.post("/api/begaran/1/beslut", json=BODY,
+                        headers={"X-CSRF": csrf, "X-Step-Up": fel, "Authorization": "Bearer testbeslut"})
         assert r.status_code == 403, (fel, r.status_code)
+    # En människa i webben: samma beslut utan kod går igenom.
+    r = client.post("/api/begaran/1/beslut", json=BODY, headers={"X-CSRF": csrf})
+    assert r.status_code == 200, r.text
 
 
 def test_beslut_html_laser_inte_token_cookie():
@@ -79,7 +85,7 @@ def test_beslut_html_laser_inte_token_cookie():
     import diarium
     html = (Path(diarium.__file__).parent / "templates" / "beslut.html").read_text(encoding="utf-8")
     assert "token=" not in html and "Authorization" not in html
-    assert "Bekräfta med din inloggningskod" in html
+    assert "data-bekrafta" in html, "beslutet ska bekräftas med en ruta (användaren 2026-10-12)"
 
 
 def test_formular_med_csrf_falt_nar_appen(client, db_path):

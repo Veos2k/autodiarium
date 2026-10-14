@@ -118,7 +118,7 @@ def test_hela_flodet_utkast_underskrift_registrering(env):
     bid = _karins_begaran(db)
     ids = [r[0] for r in sqlite3.connect(db).execute(f"SELECT id FROM maskning WHERE fil_id = {_utredning_fil(db)} AND status = 'FORSLAG'")]
     s = BeautifulSoup(rita2.get(f"/beslut/{bid}").text, "html.parser")
-    assert s.find(class_="behover-ratt") is None and s.find("input", attrs={"name": "step_up"})
+    assert s.find(class_="behover-ratt") is None and s.find("button", attrs={"data-bekrafta": True})
     assert _beslut(rita2, bid, "DELVIS_AVSLAG", ids, "admin-token").status_code == 200
     # Ett nytt beslut utan Bo tar bort hans rätt.
     did2 = _utkast(rita2, [rita_id]).json()["id"]

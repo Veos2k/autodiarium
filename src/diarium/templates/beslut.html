@@ -302,14 +302,7 @@
             {% else %}<input type="hidden" name="lagrum_varje_ruta" value="1">{% endif %}
             <label><input type="checkbox" name="resten_lamnas_ut" value="1" required> {% if b.rutor %}Allt som inte maskas kan lämnas ut.{% else %}Jag har läst handlingarna och prövat om något omfattas av sekretess.{% endif %}</label>
         </fieldset>
-        {% if not bara_utlamnande %}
-        <div class="form-row">
-            <label for="step_up{{ b.id }}">Bekräfta med din inloggningskod</label>
-            <input type="password" id="step_up{{ b.id }}" name="step_up" autocomplete="current-password" required>
-            {% if demo_kod %}<small>Demo: koden är <code>{{ demo_kod }}</code>.</small>{% endif %}
-        </div>
-        {% endif %}
-        <button type="submit">Fatta beslut</button>
+        <button type="submit" data-bekrafta="Fatta beslutet? Det går inte att ångra.">Fatta beslut</button>
     </form>
     {% endif %}
 </article>

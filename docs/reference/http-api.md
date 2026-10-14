@@ -19,8 +19,9 @@ The Swedish words in the paths are explained in the [glossary](glossary.md). Who
 value of the `csrf` cookie, in the header `X-CSRF` or the form field `csrf`. Requests with `Authorization: Bearer`,
 and the routes `/inlogg`, `/inlogg/demo` and `/hamta/…`, do not need it.
 
-**Step-up.** A decision to mask or refuse must be confirmed with the decider's own login code: the form field
-`step_up`, or the header `X-Step-Up`.
+**Step-up.** A program that decides must confirm it with its own login code: the form field `step_up`, or the
+header `X-Step-Up`. In the web the person confirms the decision with a popup instead (2026-10-12), because the
+password already proved who they were at login.
 
 **Bodies.** Most routes take form data (`application/x-www-form-urlencoded` or `multipart/form-data` for files).
 Some also take JSON. `PUT /api/installningar` takes a JSON object.

@@ -170,22 +170,22 @@ def _beslutsformular(soup, beg_nr_text):
 
 
 def test_beslut_delvis_avslag_fran_vyn(env):
-    """Hela vägen i webbläsaren: kryssa checklistan, välj delvis avslag, bekräfta med sin kod."""
+    """Hela vägen i webbläsaren: kryssa checklistan, välj delvis avslag, bekräfta med rutan."""
     client, db = env
     logga_in(client, "BESLUTSFATTARE")
     html = beslut_alla(client, db)
     soup = BeautifulSoup(html, "html.parser")
     form = _beslutsformular(soup, "Utredning – kränkande behandling")
     assert form.get("hx-post", "").startswith("/api/begaran/")
-    for namn in ("typ", "maskning_ids", "andra_system", "lagrum_varje_ruta", "resten_lamnas_ut", "step_up", "motivering"):
+    for namn in ("typ", "maskning_ids", "andra_system", "lagrum_varje_ruta", "resten_lamnas_ut", "motivering"):
         assert form.find(attrs={"name": namn}) is not None, namn
-    # Välj DELVIS_AVSLAG och fyll i koden, som användaren gör.
+    assert form.find(attrs={"name": "step_up"}) is None, "ingen kod i formuläret – rutan bekräftar (användaren 2026-10-12)"
+    # Välj DELVIS_AVSLAG, som användaren gör.
     for radio in form.select("input[name=typ]"):
         if radio["value"] == "DELVIS_AVSLAG":
             radio["checked"] = ""
         else:
             del radio["checked"]
-    form.find(attrs={"name": "step_up"})["value"] = "beslutsfattare-token"
     typ = [r for r in form.select("input[name=typ]") if r.has_attr("checked")]
     assert [r["value"] for r in typ] == ["DELVIS_AVSLAG"]
     r = htmx_post(client, str(soup), form)
@@ -212,14 +212,15 @@ def test_beslut_delvis_avslag_fran_vyn(env):
     assert client.get(f"/api/beslut/{bid}/paket", follow_redirects=False).status_code == 403
 
 
-def test_beslut_utan_ratt_kod_nekas(env):
+def test_beslut_programmet_utan_ratt_kod_nekas(env):
+    """Ett program måste visa sin kod. En människa i webben bekräftar med rutan (användaren 2026-10-12)."""
+    from test_ui_flows import KOD
     client, db = env
     logga_in(client, "BESLUTSFATTARE")
     soup = BeautifulSoup(beslut_alla(client, db), "html.parser")
     form = _beslutsformular(soup, "Utredning – kränkande behandling")
-    form.find(attrs={"name": "step_up"})["value"] = "fel-kod"
-    r = htmx_post(client, str(soup), form)
-    assert r.status_code == 403
+    assert htmx_post(client, str(soup), form, extra={"X-Step-Up": "fel-kod",
+                                                     "Authorization": "Bearer " + KOD["BESLUTSFATTARE"][1]}).status_code == 403
     assert rader(db, "SELECT COUNT(*) FROM beslut") == 0
 
 

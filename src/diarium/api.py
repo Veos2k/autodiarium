@@ -523,6 +523,21 @@ def check_step_up(request, user):
     return True
 
 
+def steg_bekrafta(request, user, kod):
+    """Bekräftelse vid ett beslut (användaren 2026-10-12). En människa i webben loggar in med e-post
+    och lösenord och bekräftar beslutet med rutan – ingen kod i formuläret. Ett program (API, MCP,
+    AI-stödet) har ingen ruta, så det måste fortfarande visa sin kod."""
+    if not request.headers.get("authorization"):
+        return True
+    kod = kod or request.headers.get("x-step-up", "")
+    if kod.startswith("Bearer "):
+        kod = kod[7:]
+    if not check_step_up_token(user, kod or ""):
+        raise HTTPException(403, "Koden stämmer inte. Ett program bekräftar beslutet med sin egen inloggningskod.",
+                            headers={"X-Fel-Falt": "step_up"})
+    return True
+
+
 def check_step_up_token(user, kod):
     """Verify step-up token against user. Felaktiga koder räknas per användare, så att en övertagen
     session inte kan gissa fram personens kod."""
@@ -1721,13 +1736,7 @@ async def begaran_beslut(request: Request, id: int):
         raise HTTPException(403, "Bara den som har delegation får besluta om maskning eller avslag.")
     # Step-up krävs när användaren har kan_besluta (delegerad beslutsrätt).
     if user.get("kan_besluta"):
-        kod = body.get("step_up") or ""
-        if not kod:
-            h = request.headers.get("x-step-up", "")
-            kod = h[7:] if h.startswith("Bearer ") else h
-        if not check_step_up_token(user, kod):
-            raise HTTPException(403, "Koden stämmer inte. Bekräfta beslutet med din egen inloggningskod.",
-                                headers={"X-Fel-Falt": "step_up"})
+        steg_bekrafta(request, user, body.get("step_up"))
 
     conn = get_db()
     store = get_store()
@@ -2891,9 +2900,7 @@ async def begaran_inga_handlingar_endpoint(request: Request, id: int):
     if med_beslut:
         if not user.get("kan_besluta"):
             raise HTTPException(403, "Bara den som har delegation får besluta om avslag. Be någon som får besluta.")
-        if not check_step_up_token(user, str(form.get("step_up", ""))):
-            raise HTTPException(403, "Koden stämmer inte. Bekräfta beslutet med din egen inloggningskod.",
-                                headers={"X-Fel-Falt": "step_up"})
+        steg_bekrafta(request, user, form.get("step_up"))
     conn = get_db()
     try:
         try:

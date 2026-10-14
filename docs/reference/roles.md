@@ -99,9 +99,9 @@ has named in a signed delegation decision may make it.
 3. The registrar registers the scanned, signed decision. Only then do the named people get the right. The new
    decision replaces the previous one.
 
-The right can be removed at once, but only given by a new signed decision. A person with the right must confirm each
-such decision with their own login code (*step-up*). Ten wrong codes in 15 minutes lock that person's confirmations
-for 15 minutes.
+The right can be removed at once, but only given by a new signed decision. A person with the right confirms each
+such decision in the web with a popup before it is saved (*step-up*, 2026-10-12); a program that decides must still
+show its own login code. Ten wrong codes in 15 minutes lock that person's confirmations for 15 minutes.
 
 ## Accounts
 

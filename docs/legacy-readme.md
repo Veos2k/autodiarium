@@ -85,7 +85,7 @@ diarium-earkiv /path [--ar 2027] [--utan-pdfa]        # E-ARK SIP: FGS Paketstru
   uses the MCP tools, and it can never decide or release anything.
 - Server-side sessions (idle 2 h, max 12 h). 10 failed logins in 15 minutes lock that address for 15 minutes.
   Wrong Bearer codes from API clients count toward the same lock, and a successful login does not reset it.
-  Wrong codes when confirming a decision (step-up) lock that user's confirmations for 15 minutes.
+  Wrong codes from a program when confirming a decision (step-up) lock that user's confirmations for 15 minutes.
   The registrator can deactivate users and set new login codes; both log the user out at once.
 - CSRF token on every change, CSP without inline scripts, `nosniff`, `frame-ancestors 'none'`.
 - Files from senders are never shown as HTML or SVG: they are downloaded, sandboxed.

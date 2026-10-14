@@ -86,7 +86,8 @@ def test_tom_lista_beslut_om_avslag_kraver_beslutsratt_och_kod(env):
     s = BeautifulSoup(client.get(f"/begaran/{bid}").text, "html.parser")
     assert s.find("input", attrs={"name": "beslut", "value": "1"})
     r = client.post(f"/api/begaran/{bid}/inga-handlingar", data={"beslut": "1", "step_up": "fel", "sokta": "x"},
-                    headers=_h(client), follow_redirects=False)
+                    headers={**_h(client), "Authorization": "Bearer beslutsfattare-token"},  # program: ingen ruta
+                    follow_redirects=False)
     assert r.status_code == 403
     r = client.post(f"/api/begaran/{bid}/inga-handlingar",
                     data={"beslut": "1", "step_up": "beslutsfattare-token", "sokta": "Diariet och pärmen i expeditionen"},

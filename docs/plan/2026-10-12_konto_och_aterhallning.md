@@ -9,7 +9,7 @@ It replaces spec sections 2, 3, 8 and adds 10, 11. Style: ponytail (laziest thin
 | # | Question | Answer |
 |---|---|---|
 | 1 | Word list language | **Swedish** list, ~1000 common words |
-| 2 | Decision confirm | **Popup "are you sure?". No passphrase.** See OPEN B – blocker |
+| 2 | Decision confirm | **Popup "are you sure?". No passphrase.** Blocker cleared 2026-10-12 – DONE, see OPEN B |
 | 3 | `anvandare.passkeys` | **Drop the column** |
 | 4 | CLI OS permission | Refuse unless effective uid owns the DB file, or is root |
 | 5 | SMTP | Install one, or use Google SMTP. Config only |
@@ -27,7 +27,7 @@ No junior on this. Senior does it all.
 - `auth.py`: sessions store only the id hash; `avsluta_alla(conn, anvandare_id)` already revokes a user everywhere.
 - Gates: `test_docs.py` (routes → `docs/reference/http-api.md`, commands → `cli.md`, env → `configuration.md`);
   `test_sakerhet.py::test_inga_inline_skript_i_mallarna` (no inline `<script>`, no `on*="`, no `hx-on`).
-- `test_ui_flows.py` is off limits to edits (repo rule). It exercises `step_up`. See OPEN B.
+- `test_ui_flows.py` is off limits to edits (repo rule) – **the user approved editing it for this change** (OPEN B).
 
 ## Data model (migration + `db.py` schema)
 
@@ -75,10 +75,10 @@ Admins get the CLI, never the button (their CLI only). No admin function that ju
 
 - `src/diarium/db.py` – columns, drop `passkeys`, `aktivering` table + index.
 - `src/diarium/konto.py` – NEW. generation, hashing, token issue/consume, activation state machine.
-- `src/diarium/ordlista.txt` – NEW. ~1000 Swedish words, one per line, lowercase, no proper nouns, no ä/ö/å-start
-  (easy to type), 5+ letters.
+- `src/diarium/content/ordlista.txt` – DONE. 994 Swedish words, one per line, lowercase, 5+ letters, sorted. See "Word list".
 - `src/diarium/ui.py` + `templates/aktivering.html`, `templates/verifiera_epost.html` – NEW templates, no inline JS.
-- `src/diarium/static/app.js` – popup for decision confirm, `data-bekräfta` attribute (not `on*`).
+- `src/diarium/static/app.js` – DONE. Delegated submit handler: a submit button with `data-bekrafta` asks first
+  (native `confirm`). Attribute name is ASCII, like `data-kraver-inmatning`. No `on*`, no `hx-on`.
 - `src/diarium/konto_cli.py` – NEW, `diarium-konto`. Reads email on the terminal. No secret in argv.
 - `src/diarium/service.py` – audit events for create / reset / recovery, no secrets.
 - `docs/reference/{http-api,cli,configuration}.md` – required by `test_docs.py`. Non-optional.
@@ -91,11 +91,20 @@ Six words from 1000 = 2^60. Enough for a rate-limited login; Swedish words get r
 Separator: hyphen (one word to type, no ambiguity). `secrets.choice`, one draw per word, independent.
 Test the list itself: size, sorted, no duplicates, no blanks, min length, all lowercase.
 
+DONE – `src/diarium/content/ordlista.txt`, 994 words, 59.7 bits for six words. Source:
+hermitdave/FrequencyWords `content/2018/sv/sv_50k.txt` (MIT, Copyright (c) 2016 Hermit Dave, data from
+OpenSubtitles). Rules as built: lowercase, `^[a-zåäö]{5,}$`, unique, sorted; blocklist of English names,
+English-only loanwords, profanity and interjections; **no two words within edit distance 1** (typo defence,
+EFF-style – greedy keep-most-frequent, cost ~100 pairs). The old "no word starting with å/ä/ö" rule is
+dropped: Swedes type åäö easily, and it deleted good words like älskar, ärlig, öppna. The data file has no
+header comment; provenance lives here and in the test. Provenance in the file would be re-derivable, the test is not.
+
 ## Tests – the gate before "done"
 
 `uv run pytest -q` must be all green (~1078 today). New:
 
-1. `test_konto_ordlista.py` – list size, sorted, unique, lowercase, min length, no proper nouns.
+1. `test_konto.py` – DONE. One file for the whole feature (ponytail: fewer files), not six. It covers the list
+   rules, generation, hashing, limits and the CLI. Do not create `test_konto_ordlista.py` etc. as well.
 2. `test_konto_losen.py` – 6 words, all in list, independent draws (1000 draws, no repeat pattern), hyphen separator,
    scrypt verify round trip, plaintext not persisted anywhere after display.
 3. `test_konto_lank.py` – token random and unguessable, stored as hash, 24 h expiry, single use;
@@ -118,20 +127,33 @@ message, push.
 
 ## OPEN A – answers taken (no action)
 
-## OPEN B – blocker, needs the user
+## OPEN B – RESOLVED (user approved editing `test_ui_flows.py`, 2026-10-12). DONE.
 
-Decision confirm at decision time uses the login code today, and it is tested in eight files.
-Removing the code entry from the human web flow breaks them.
+Rule as built: **a human in the web confirms a decision with the popup and needs no code; a program (API,
+MCP, the AI assistant) must still show its own code** – it has no popup. Server side: `steg_bekrafta()` in
+`api.py`, used at the three decision routes (`api.py` beslut, `api.py` inga-handlingar,
+`overklagande_rutter.py` avvisa). Templates `beslut.html`, `begaran.html`, `_overklagande.html`: the code
+field is gone, the submit button carries `data-bekrafta`, and `app.js` asks once before submitting.
+Docs updated: `glossary.md`, `http-api.md`, `roles.md`, `legacy-readme.md`.
+
+Tests updated (the old rule lived in 11 files, ~30 places, 9 of them asserted a wrong code in a *form*
+gave 403): `test_ui_flows.py` (approved), `test_sakerhet.py`, `test_beslut_fatta.py`, `test_kvitton.py`,
+`test_inga_handlingar.py`, `test_overklagande.py`, `test_delegation.py`, `test_beslut_layout.py`,
+`test_ui_vyer.py`, `test_begaran_ko.py`, `test_fullmakt_leverans.py`. Each one now guards the new rule:
+the program path still refuses a wrong code (and the guessing lockout still counts), and the web path
+posts the decision with the popup only.
+
+Old text (kept so the history reads): decision confirm at decision time used the login code, and it was
+tested in eight files. Removing the code entry from the human web flow broke them.
 
 - `tests/test_ui_flows.py::test_step_up_utan_ratt_kod_nekas_i_formular` – **repo rule: do not edit this file**
 - `tests/test_sakerhet.py::test_step_up_kod_kan_inte_gissas` – editable
 - `tests/{test_delegation,test_kvitton,test_beslut_fatta,test_beslut_layout,test_inga_handlingar,test_fullmakt_leverans,test_overklagande}.py` –
   pass a code to succeed today; editable, ~20 places
 
-Read of the instruction: humans log in with email + password; "are you sure?" popup is enough at decision time.
-That kills the code entry from the web, so the tests above must change, including the untouchable one.
-
-Need from user: OK to change `test_ui_flows.py` for this? Or keep the code as the step-up credential for humans too?
+Read of the instruction (confirmed by the user): humans log in with email + password; the "are you sure?"
+popup is enough at decision time. That kills the code entry from the web, and the tests above changed,
+including the untouchable one. The machine path keeps the code, so the guessing guard survives.
 
 ## OPEN C – note, not a blocker
 
@@ -143,3 +165,19 @@ The user chose Google, so this is accepted; the password itself is never in an e
 1. `DIARIUM_DB=... diarium-konto` → email → link → click → password shown once → store it.
 2. Login with email + password → verify login email → give recovery email (different) → verify → active.
 3. Regular users: link on the login page for self-service; admin UI button for recovery.
+
+## Where it stands (2026-10-13)
+
+Done and committed, full suite green:
+
+- Word list (994 words) + `src/diarium/konto.py` (loader, generation, scrypt hash `scrypt$N$r$p$salt$hash`,
+  token/code issue and consume) + `diarium-konto` CLI + `tests/test_konto.py` (8 tests, mutation-checked) +
+  `cli.md`/`code-map.md` rows + schema: five new columns on `anvandare` via the existing ALTER style,
+  `passkeys` dropped from `CREATE TABLE` (no DROP migration – old databases keep an unused column that
+  nothing reads), one `aktivering` table for both links and codes + two indexes. Commit `87ea0f7`.
+- The popup (OPEN B). Commit follows this plan.
+
+Still to build (the plan above is the spec for it): web login with email + password, the activation page
+(`GET` shows a button, `POST` consumes – mail scanners open links), verify-email, recovery, the routes,
+the two templates, the plain-text emails, the `http-api.md` rows, the `docs/how-to/` page, then the full
+suite, the browser walk with screenshots, a Swedish commit message, push, restart the demo.

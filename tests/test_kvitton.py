@@ -45,9 +45,11 @@ def test_fel_kod_vid_beslut_pekar_ut_faltet(env):
     client, db = env
     logga_in(client, "BESLUTSFATTARE")
     bid = rader(db, "SELECT MIN(begaran_id) FROM begaran_handling")
+    from test_ui_flows import KOD
     r = client.post(f"/api/begaran/{bid}/beslut", data={"typ": "UTLAMNANDE", "andra_system": "1", "lagrum_varje_ruta": "1",
                                                         "resten_lamnas_ut": "1", "step_up": "fel-kod"},
-                    headers={"X-CSRF": client.cookies.get("csrf"), "HX-Request": "true"}, follow_redirects=False)
+                    headers={"X-CSRF": client.cookies.get("csrf"), "HX-Request": "true",
+                             "Authorization": "Bearer " + KOD["BESLUTSFATTARE"][1]}, follow_redirects=False)
     assert r.status_code == 403 and r.headers.get("X-Fel-Falt") == "step_up"
 
 

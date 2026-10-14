@@ -150,9 +150,16 @@ def test_step_up_kod_kan_inte_gissas(env):
     bid = _med_handlingar(db)
     logga_in(client, "BESLUTSFATTARE")
     falt = {"typ": "UTLAMNANDE", "andra_system": "1", "lagrum_varje_ruta": "1", "resten_lamnas_ut": "1"}
+    from urllib.parse import urlencode
+    steg = {"X-CSRF": client.cookies.get("csrf"), "HX-Request": "true",
+            "Content-Type": "application/x-www-form-urlencoded",
+            "Authorization": "Bearer " + KOD["BESLUTSFATTARE"][1]}          # ett program, ingen ruta
     for i in range(FORSOK):
-        assert _post(client, f"/api/begaran/{bid}/beslut", {**falt, "step_up": f"fel-{i}"}).status_code == 403
-    r = _post(client, f"/api/begaran/{bid}/beslut", {**falt, "step_up": KOD["BESLUTSFATTARE"][1]})
+        r = client.post(f"/api/begaran/{bid}/beslut", content=urlencode({**falt, "step_up": f"fel-{i}"}),
+                        headers={**steg, "X-Step-Up": f"fel-{i}"}, follow_redirects=False)
+        assert r.status_code == 403
+    r = client.post(f"/api/begaran/{bid}/beslut", content=urlencode({**falt, "step_up": KOD["BESLUTSFATTARE"][1]}),
+                    headers={**steg, "X-Step-Up": KOD["BESLUTSFATTARE"][1]}, follow_redirects=False)
     assert r.status_code == 403, "spärrad efter för många fel"
 
 

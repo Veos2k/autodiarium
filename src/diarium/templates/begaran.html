@@ -429,12 +429,7 @@ Sök efter {{ "personuppgifter om personen" if b.arende_typ == "BEGARAN_GDPR" el
         <label for="inga-sokta-b">Var har ni letat? (står i beslutet)</label>
         <textarea id="inga-sokta-b" name="sokta" rows="2" maxlength="1000" required>{{ b.kontroll_notering or "" }}</textarea>
     </div>
-    <div class="form-row">
-        <label for="inga-step-up">Bekräfta med din inloggningskod</label>
-        <input type="password" id="inga-step-up" name="step_up" autocomplete="current-password" required>
-        {% if demo_kod %}<small>Demo: koden är <code>{{ demo_kod }}</code>.</small>{% endif %}
-    </div>
-    <button type="submit" class="sekundar">Fatta beslut om avslag: handlingen finns inte</button>
+    <button type="submit" class="sekundar" data-bekrafta="Fatta beslutet? Det går inte att ångra.">Fatta beslut om avslag: handlingen finns inte</button>
 </form>
 {% else %}
 <p>Bara den som får besluta om avslag kan fatta beslutet. Välj hen under <a href="#kommentarer">Kommentarer</a>, i rutan Be någon ta hand om begäran.</p>

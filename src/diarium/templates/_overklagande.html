@@ -163,12 +163,7 @@
 <p>Överklagandet kom in för sent. Besvärshänvisningen i beslutet var rätt, och överklagandet kom inte in till kammarrätten i tid. Då ska skolan avvisa det (45 § förvaltningslagen). Avvisningen är ett beslut. Det sparas i det här ärendet och kan själv överklagas till {{ o.domstol }} inom tre veckor. Besvärshänvisningen står i beslutet.</p>
 <form id="avvisa" hx-post="/api/overklaganden/{{ o.id }}/avvisa" hx-disabled-elt="button" data-kraver-inmatning
       hx-confirm="Avvisa överklagandet? Beslutet sparas i ärendet.">
-    <div class="form-row">
-        <label for="a-step-up">Bekräfta med din inloggningskod</label>
-        <input type="password" id="a-step-up" name="step_up" autocomplete="current-password" required>
-        {% if demo_kod %}<small>Demo: koden är <code>{{ demo_kod }}</code>.</small>{% endif %}
-    </div>
-    <button type="submit" class="fara">Avvisa överklagandet</button>
+    <button type="submit" class="fara" data-bekrafta="Avvisa överklagandet? Det går inte att ångra.">Avvisa överklagandet</button>
 </form>
 <p><small>Tror du att sökanden fick beslutet en annan dag, att besvärshänvisningen var fel eller att överklagandet kom in till kammarrätten i tid? Ändra det ovan först. Då får överklagandet inte avvisas.</small></p>
 {% else %}

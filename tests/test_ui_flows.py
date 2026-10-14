@@ -92,8 +92,10 @@ def beslut_alla(client, db):
     c.close()
     return "".join(client.get(f"/beslut/{i}", follow_redirects=False).text for i in ids)
 
-def htmx_post(client, sida_html, el, kod=None):
-    """kod: det användaren skriver i fältet step_up (sin egen inloggningskod)."""
+def htmx_post(client, sida_html, el, kod=None, extra=None):
+    """kod: det användaren skrev i fältet step_up. Webben har inte något sådant fält mer – en människa
+    bekräftar med rutan (användaren 2026-10-12) – så koden går bara åt om formuläret har fältet.
+    extra: extra begäranderubriker, för det program som måste visa sin kod."""
     soup = el if el.name == "form" else (el.find_parent("form") or el)
     data = falt(soup) if soup.name == "form" else []
     if kod is not None:
@@ -105,6 +107,8 @@ def htmx_post(client, sida_html, el, kod=None):
             data += falt(target) if target.name != "input" else [(target.get("name"), target.get("value") or "")]
     headers = json.loads(el.get("hx-headers") or "{}")
     headers.update({"HX-Request": "true", "X-CSRF": client.cookies.get("csrf")})
+    if extra:
+        headers.update(extra)
     if soup.get("hx-encoding") == "multipart/form-data":
         # Som webbläsaren: filfält skickas som fil, övriga fält som formulärdelar.
         filnamn = {i.get("name") for i in soup.find_all("input", type="file")}
@@ -250,15 +254,29 @@ def test_json_med_charset_fungerar(env):
     assert r.status_code == 200, r.text
 
 
-def test_step_up_utan_ratt_kod_nekas_i_formular(env):
-    """Ingen bakdörr: fyllnadstext eller tom kod ger 403."""
+def test_webben_bekraftar_med_ruta_programmet_med_kod(env):
+    """Ingen bakdörr (användaren 2026-10-12): ett program måste visa sin kod, en människa i webben
+    bekräftar med rutan och behöver ingen kod i formuläret."""
     client, db = env
     logga_in(client, "BESLUTSFATTARE")
     sida = client.get(beslut_url(db), follow_redirects=False).text
     form = BeautifulSoup(sida, "html.parser").select_one("form.beslut")
-    for kod in ("Test av flöde", "", "admin-token"):
-        assert htmx_post(client, sida, form, kod=kod).status_code == 403, kod
+    assert form.find(attrs={"name": "step_up"}) is None, "kodfältet är borta – rutan räcker"
+    assert form.find("button", attrs={"data-bekrafta": True}), "knappen måste fråga först"
+    # Ett program (API, AI-stöd) måste visa sin kod: fel kod nekas, och inget alls nekas.
+    from urllib.parse import urlencode
+    program = {"X-CSRF": client.cookies.get("csrf"), "Content-Type": "application/x-www-form-urlencoded",
+               "Authorization": "Bearer " + KOD["BESLUTSFATTARE"][1]}
+    kropp = {"typ": "UTLAMNANDE", "andra_system": "1", "lagrum_varje_ruta": "1", "resten_lamnas_ut": "1",
+             "motivering": "Prövat."}
+    for fel in ("Test av flode", None):   # rubriker tål åäö, alltså ASCII-här
+        r = client.post("/api/begaran/" + beslut_url(db).rsplit("/", 1)[-1] + "/beslut",
+                        content=urlencode({**kropp, "step_up": fel or ""}),
+                        headers=program if fel is None else {**program, "X-Step-Up": fel})
+        assert r.status_code == 403, fel
     assert rader(db, "SELECT COUNT(*) FROM beslut") == 0
+    assert htmx_post(client, sida, form).status_code == 200
+    assert rader(db, "SELECT COUNT(*) FROM beslut") == 1
 
 
 def test_granska_utan_val_gor_ingenting(env):

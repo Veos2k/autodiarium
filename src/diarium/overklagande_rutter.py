@@ -5,7 +5,7 @@ from fastapi.responses import Response, JSONResponse
 
 def registrera_rutter(app):
     from . import overklagande as ov
-    from .api import get_db, get_user, kvitto, MAX_FIL, check_step_up_token, get_store
+    from .api import get_db, get_user, kvitto, MAX_FIL, steg_bekrafta, get_store
     from . import datumformat as df
 
     def ui_user(request):
@@ -159,14 +159,8 @@ def registrera_rutter(app):
         form = await request.form()
         if not user.get("kan_besluta"):
             raise HTTPException(403, "Bara den som har delegation får avvisa ett överklagande.")
-        # Ett beslut: bekräfta med den egna inloggningskoden, som vid andra beslut.
-        kod = str(form.get("step_up") or "")
-        if not kod:
-            h = request.headers.get("x-step-up", "")
-            kod = h[7:] if h.startswith("Bearer ") else h
-        if not check_step_up_token(user, kod):
-            raise HTTPException(403, "Koden stämmer inte. Bekräfta beslutet med din egen inloggningskod.",
-                                headers={"X-Fel-Falt": "step_up"})
+        # Ett beslut: i webben räcker bekräftelse-rutan (användaren 2026-10-12), ett program visar sin kod.
+        steg_bekrafta(request, user, str(form.get("step_up") or ""))
         conn = get_db()
         try:
             try:

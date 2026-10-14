@@ -24,9 +24,9 @@ def test_beslutssidan_visar_det_viktiga_forst(env):
         for d in b.select(sel):
             assert not d.has_attr("open") or sel == "details.maska-mer", sel
     assert not s.find(id="senaste"), "Senaste beslut finns i Sök (filtret Beslut), inte här"
-    # Överväganden före kontrollerna, inloggningskoden sist före knappen.
+    # Överväganden före kontrollerna, bekräftelseknappen sist (användaren 2026-10-12).
     html = str(form)
-    assert html.index('name="motivering"') < html.index('name="resten_lamnas_ut"') < html.index('name="step_up"')
+    assert html.index('name="motivering"') < html.index('name="resten_lamnas_ut"') < html.index('data-bekrafta')
 
 
 def test_beslut_utan_id_gar_till_idag_och_klar_begaran_till_sin_sida(env):
