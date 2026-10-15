@@ -7,36 +7,42 @@
     <link rel="icon" href="/static/favicon.svg?v=1" type="image/svg+xml">
     <link rel="icon" href="/static/favicon-32.png?v=1" sizes="32x32" type="image/png">
     <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=1">
-    <link rel="stylesheet" href="/static/app.css?v=126">
+    <link rel="stylesheet" href="/static/app.css?v=129">
     <link rel="stylesheet" href="/tema.css">
+    <script src="/static/skicka.js?v=1" defer></script>
     <script src="/static/visa-kod.js?v=1" defer></script>
 </head>
 <body>
-    <main class="inlogg">
-        <p class="marke"><img class="marke-logga" src="/static/favicon.svg" alt="" width="28" height="28">Autodiarium</p>
+    <main class="inlogg konto-kort">
+        <p class="marke"><img class="marke-logga" src="/static/favicon.svg" alt="" width="28" height="28">Autodiarium{% if skola %}<span class="marke-skola">{{ skola }}</span>{% endif %}</p>
         <h1>Logga in</h1>
         {% if fel %}<p class="fel" role="alert">{{ fel }}</p>{% endif %}
-        <form method="post" action="/inlogg">
+        <form method="post" action="/inlogg" data-skickar="Loggar in …">
             <div class="form-row">
                 <label for="epost">E-postadress</label>
-                <input type="email" id="epost" name="epost" autocomplete="username" autofocus>
+                <input type="email" id="epost" name="epost" autocomplete="username" value="{{ epost or '' }}"{% if not epost %} autofocus{% endif %}>
             </div>
             <div class="form-row">
                 <label for="losenord">Lösenord</label>
-                <input type="password" id="losenord" name="losenord" autocomplete="current-password">
+                <input type="password" id="losenord" name="losenord" autocomplete="current-password"{% if epost %} autofocus{% endif %}>
             </div>
-            <p><a href="/glomt">Glömt lösenordet?</a></p>
-            <div class="form-row">
-                <label for="token">Inloggningskod</label>
-                <div class="kod-falt">
-                    <input type="password" id="token" name="token" autocomplete="current-password">
-                    <button type="button" class="kod-visa" id="visa-kod" aria-controls="token" aria-pressed="false" aria-label="Visa koden" title="Visa koden">
-                        <svg class="kod-ikon-visa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2.06 12.35a1 1 0 0 1 0-.7C3.42 7.51 7.36 4.5 12 4.5s8.58 3.01 9.94 7.15a1 1 0 0 1 0 .7C20.58 16.49 16.64 19.5 12 19.5s-8.58-3.01-9.94-7.15z"/><circle cx="12" cy="12" r="3"/></svg>
-                        <svg class="kod-ikon-dolj" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" hidden><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c4.64 0 8.58 3.01 9.94 7.15a1 1 0 0 1 0 .7 10.75 10.75 0 0 1-1.67 3.03"/><path d="M6.61 6.61A10.75 10.75 0 0 0 2.06 11.65a1 1 0 0 0 0 .7C3.42 16.49 7.36 19.5 12 19.5a10.4 10.4 0 0 0 5.39-1.61"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><path d="m2 2 20 20"/></svg>
-                    </button>
+            <p class="glomt-lank"><a href="/glomt">Glömt lösenordet?</a></p>
+            <button type="submit" class="stor">Logga in</button>
+            <details class="kod-inlogg"{% if fel and not epost %} open{% endif %}>
+                <summary>Logga in med kod i stället</summary>
+                <p><small>För konton som har fått en inloggningskod, till exempel program och demon.</small></p>
+                <div class="form-row">
+                    <label for="token">Inloggningskod</label>
+                    <div class="kod-falt">
+                        <input type="password" id="token" name="token" autocomplete="off">
+                        <button type="button" class="kod-visa" id="visa-kod" aria-controls="token" aria-pressed="false" aria-label="Visa koden" title="Visa koden">
+                            <svg class="kod-ikon-visa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2.06 12.35a1 1 0 0 1 0-.7C3.42 7.51 7.36 4.5 12 4.5s8.58 3.01 9.94 7.15a1 1 0 0 1 0 .7C20.58 16.49 16.64 19.5 12 19.5s-8.58-3.01-9.94-7.15z"/><circle cx="12" cy="12" r="3"/></svg>
+                            <svg class="kod-ikon-dolj" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" hidden><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c4.64 0 8.58 3.01 9.94 7.15a1 1 0 0 1 0 .7 10.75 10.75 0 0 1-1.67 3.03"/><path d="M6.61 6.61A10.75 10.75 0 0 0 2.06 11.65a1 1 0 0 0 0 .7C3.42 16.49 7.36 19.5 12 19.5a10.4 10.4 0 0 0 5.39-1.61"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><path d="m2 2 20 20"/></svg>
+                        </button>
+                    </div>
                 </div>
-            </div>
-            <button type="submit">Logga in</button>
+                <button type="submit" class="sekundar">Logga in med kod</button>
+            </details>
         </form>
         {% if demo_anvandare %}
         <section class="demo-inlogg-lista" aria-labelledby="demo-rubrik">
@@ -50,7 +56,9 @@
             <p><small>Bara i demoläget. Knapparna finns inte i ett riktigt diarium.</small></p>
         </section>
         {% endif %}
-        <p><a href="/hjalp">Hjälp och information för allmänheten</a></p>
+        <p class="konto-ut"><a href="/hjalp">Hjälp och information för allmänheten</a></p>
+        <p class="konto-fot"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+        Krypterad anslutning. Autodiarium frågar aldrig efter ditt lösenord i e-post eller telefon.</p>
     </main>
 </body>
 </html>

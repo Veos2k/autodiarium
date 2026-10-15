@@ -327,7 +327,11 @@ document.body.addEventListener('htmx:afterRequest', e => {
             // Samma sida med bara ett nytt #ankare laddas inte om av webbläsaren. Då blev sidan stående med
             // gamla uppgifter (hittat i genomgången av sidan Säkerhetskopia): ladda om den.
             const u = new URL(dit, location.href);
-            if (u.pathname === location.pathname && u.search === location.search) location.reload();
+            // Ankaret följer med, så att delen man arbetade i är öppen efter omladdningen (2026-10-15).
+            if (u.pathname === location.pathname && u.search === location.search) {
+                if (u.hash) history.replaceState(null, '', u.hash);
+                location.reload();
+            }
             return;
         }
         location.reload();

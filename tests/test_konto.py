@@ -208,12 +208,10 @@ def test_webb_hela_resan_fran_lank_till_aktivt_konto(tmp_path, monkeypatch):
     assert client.get("/", follow_redirects=False).headers["location"] == "/epost-verifiera"
     assert client.get("/api/idag").status_code == 403                # API:t är också stängt
     h = {"X-CSRF": client.cookies.get("csrf")}
-    # Steg 1: inloggningsadressen. Utan e-postserver visas koden (demo).
-    r = client.post("/epost-verifiera/skicka", data={"vilken": "INLOGGNING"}, headers=h)
-    kod = re.search(r"Koden är <strong>(\d{6})", r.text).group(1)
-    assert client.post("/epost-verifiera/kod", data={"vilken": "INLOGGNING", "kod": "000000" if kod != "000000" else "111111"},
-                       headers=h).status_code == 400
-    assert client.post("/epost-verifiera/kod", data={"vilken": "INLOGGNING", "kod": kod}, headers=h).status_code == 200
+    # Länken kom till inloggningsadressen: den är redan bekräftad, bara reservadressen är kvar (användaren 2026-10-15).
+    assert c.execute("SELECT epost_verifierad_at FROM anvandare WHERE id = ?", (aid,)).fetchone()[0]
+    sida = client.get("/epost-verifiera").text
+    assert "reservadress" in sida and 'name="aterhall_epost"' in sida
     # Steg 2: återställningsadressen måste vara en annan
     assert client.post("/epost-verifiera/skicka", data={"vilken": "ATERHALL", "aterhall_epost": "Vera@Skola.se"},
                        headers=h).status_code == 400
@@ -345,3 +343,31 @@ def test_ta_bort_konto_helt_och_registrera_igen(tmp_path, monkeypatch):
     _ny_anvandare(db)                                               # och adressen är fri
     sjalv = c.execute("SELECT id FROM anvandare WHERE roll = 'SYSADMIN'").fetchone()[0]
     assert client.post(f"/api/anvandare/{sjalv}/ta-bort", headers=h).status_code == 400
+
+
+def test_glomt_skickar_bara_en_lank_och_nollstaller_inget(tmp_path, monkeypatch):
+    """Glömt lösenordet får inte låsa ute någon: inget ändras förrän länken används (användaren 2026-10-15).
+    Länken går till inloggningsadressen och till den bekräftade reservadressen."""
+    client, db = _webb(tmp_path, monkeypatch)
+    c, aid, lank = _ny_anvandare(db)
+    with c:
+        konto.visa_losenord(c, konto.hitta_lank(c, lank))
+        c.execute("UPDATE anvandare SET aterhall_epost = 'vera@hemma.se', aterhall_verifierad_at = '2027-01-01T00:00:00Z',"
+                  " aktiverad_at = '2027-01-01T00:00:00Z' WHERE id = ?", (aid,))
+        c.execute("INSERT INTO session (id_hash, anvandare_id, skapad_at, senast_at) VALUES ('s', ?, "
+                  "'2027-01-01T00:00:00Z', '2027-01-01T00:00:00Z')", (aid,))
+    fore = c.execute("SELECT losen_hash, aktiverad_at FROM anvandare WHERE id = ?", (aid,)).fetchone()
+    monkeypatch.setenv("DIARIUM_SMTP_HOST", "smtp.example")
+    skickat = []
+    monkeypatch.setattr("diarium.epost.skicka", lambda till, amne, text: skickat.append((till, amne, text)))
+    assert client.post("/glomt", data={"epost": "vera@skola.se"}).status_code == 200
+    assert sorted(t for t, _, _ in skickat) == ["vera@hemma.se", "vera@skola.se"]
+    assert tuple(c.execute("SELECT losen_hash, aktiverad_at FROM anvandare WHERE id = ?", (aid,)).fetchone()) == tuple(fore)
+    assert c.execute("SELECT COUNT(*) FROM session WHERE anvandare_id = ?", (aid,)).fetchone()[0] == 1
+    ny = re.search(r"/aktivering/(\S+)", skickat[0][2]).group(1)
+    assert "lösenord" in skickat[0][1].lower() and "Hälsningar" in skickat[0][2]
+    r = client.post(f"/aktivering/{ny}")                                      # först nu byts lösenordet
+    assert r.status_code == 200 and "<code>" in r.text
+    assert c.execute("SELECT losen_hash FROM anvandare WHERE id = ?", (aid,)).fetchone()[0] != fore[0]
+    assert c.execute("SELECT COUNT(*) FROM session WHERE anvandare_id = ?", (aid,)).fetchone()[0] == 0
+    assert c.execute("SELECT aktiverad_at FROM anvandare WHERE id = ?", (aid,)).fetchone()[0]   # kontot är fortfarande klart

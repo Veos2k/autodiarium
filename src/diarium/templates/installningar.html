@@ -362,14 +362,21 @@ gröna snabbare. Gula och röda ska alltid granskas noga.</p>
 {% if user.sysadmin %}
 <details class="installning" id="anvandare-sektion">
 <summary><h3>Användare</h3><span class="kort-om">Konton, roller, ta bort och återställa</span></summary>
-<p>En användare som slutar eller byter tjänst stängs av. Hen loggas ut direkt. Allt hen har gjort finns kvar i loggen. Ge en ny kod om någon har glömt sin kod eller om någon annan kan känna till den. Bara systemadminen ser den här delen. Varje ändring står i loggen.</p>
+<p>Lägg till en person med namn och e-postadress. Hen får ett mejl med en engångslänk och väljer själv inget lösenord:
+diariet tar fram ett och visar det en gång. <strong>Stäng av</strong> den som slutar eller byter tjänst – allt hen har gjort
+finns kvar i loggen. <strong>Återställ konto</strong> om någon har tappat bort sitt lösenord och inte kommer åt sin e-post.
+<strong>Ta bort konto</strong> om adressen ska kunna registreras på nytt. Varje ändring står i loggen.</p>
 <div class="tabellram">
 <table id="anvandare" class="staplad">
     <thead><tr><th scope="col">Namn</th><th scope="col">Roll</th><th scope="col">Får besluta</th><th scope="col">Status</th><th scope="col">Senast inloggad</th><th scope="col">Åtgärd</th></tr></thead>
     <tbody>
     {% for a in anvandare %}
-    <tr{% if not a.aktiv %} class="inaktiv"{% endif %}><td class="s-namn">{{ a.namn }}{% if a.id == user.id %} <small>(du)</small>{% endif %}</td><td data-etikett="Roll">{{ ROLLNAMN.get(a.roll, a.roll) }}</td><td data-etikett="Får besluta">{% if a.kan_besluta %}<span class="badge badge-ok">Får besluta om maskning och avslag</span><br><small>{% if (a.delegation_ref or "").startswith(("i ärende", "(handling")) %}Delegationsbeslut {% endif %}{{ a.delegation_ref or "" }}</small>{% elif a.roll != "REVISOR" %}Nej{% else %}–{% endif %}</td>
-        <td data-etikett="Status">{% if a.pagaende %}<span class="badge">Återställning pågår</span>{% elif a.aktiv %}<span class="badge badge-ok">Aktiv</span>{% else %}<span class="badge">Avstängd</span>{% endif %}</td>
+    <tr{% if not a.aktiv %} class="inaktiv"{% endif %}><td class="s-namn">{{ a.namn }}{% if a.id == user.id %} <small>(du)</small>{% endif %}{% if a.epost %}<small class="anv-epost">{{ a.epost | replace("@", "@\u200b") }}</small>{% endif %}</td><td data-etikett="Roll">{{ ROLLNAMN.get(a.roll, a.roll) }}</td><td data-etikett="Får besluta">{% if a.kan_besluta %}<span class="badge badge-ok">Får besluta om maskning och avslag</span><br><small>{% if (a.delegation_ref or "").startswith(("i ärende", "(handling")) %}Delegationsbeslut {% endif %}{{ a.delegation_ref or "" }}</small>{% elif a.roll != "REVISOR" %}Nej{% else %}–{% endif %}</td>
+        <td data-etikett="Status">{% if not a.aktiv %}<span class="badge">Avstängd</span>
+            {% elif a.pagaende and not a.har_losen %}<span class="badge badge-varning">Länk skickad</span><br><small>Väntar på att hen hämtar lösenordet</small>
+            {% elif a.har_losen and not a.aktiverad_at %}<span class="badge badge-varning">Nästan klar</span><br><small>Lägger till en reservadress</small>
+            {% else %}<span class="badge badge-ok">Aktiv</span>{% endif %}
+</td>
         <td class="datum" data-etikett="Senast inloggad">{{ (a.senast | datum) if a.senast else "Aldrig" }}</td>
         <td class="knapprad" data-etikett="Åtgärd">
         {% if a.id != user.id %}
@@ -381,7 +388,8 @@ gröna snabbare. Gula och röda ska alltid granskas noga.</p>
             {% endif %}
             {% if a.roll not in ("ADMIN", "SYSADMIN") %}
             <button type="button" class="fara" hx-post="/api/anvandare/{{ a.id }}/aterhallning" hx-disabled-elt="this"
-                    hx-confirm="Återställa {{ a.namn }}? Hen får en engångslänk till sin e-postadress och måste bekräfta båda adresserna igen. Alla inloggningar avslutas.">Återställ konto</button>
+                    data-skickar="Skickar länk …"
+                    hx-confirm="Återställa kontot för {{ a.namn }}? Lösenordet slutar gälla och hen loggas ut. Hen får ett mejl med en engångslänk till ett nytt lösenord och lägger sedan till en reservadress igen.">Återställ konto</button>
             {% endif %}
             <button type="button" class="fara" hx-post="/api/anvandare/{{ a.id }}/ta-bort" hx-disabled-elt="this"
                     hx-confirm="Ta bort kontot för {{ a.namn }} helt? Hen loggas ut och kan inte logga in igen. E-postadressen blir fri och kan registreras på nytt. Har hen gjort något i diariet står namnet kvar i loggen.">Ta bort konto</button>
@@ -434,7 +442,7 @@ ett underskrivet delegationsbeslut (Vem får besluta, nedan).</p>
             {% for k, v in ROLLNAMN.items() if k not in ("ADMIN", "SYSADMIN") %}<option value="{{ k }}">{{ v }}</option>{% endfor %}
         </select>
     </div>
-    <button type="submit">Lägg till användare</button>
+    <button type="submit" data-skickar="Skickar inbjudan …">Lägg till och skicka inbjudan</button>
 </form>
 </section>
 </details>

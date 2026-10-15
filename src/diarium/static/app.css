@@ -1673,3 +1673,37 @@ details.installning[open] > summary .kort-om { display: none; }
 .konto-fot { display: flex; gap: .5rem; align-items: center; justify-content: center; margin: 1.6rem -2.2rem 0;
   padding: .9rem 1.2rem 0; border-top: 1px solid var(--border); font-size: .8rem; color: var(--muted); text-align: left; }
 .konto-fot svg { flex: none; }
+
+/* Knappen arbetar: snurra och text i knappen medan mejlet skickas (2026-10-15).
+   Vanliga formulär: skicka.js (form[data-skickar]). htmx: knappen har data-skickar="Skickar …". */
+button.arbetar { display: inline-flex; align-items: center; justify-content: center; gap: .55rem; opacity: .9; cursor: progress; }
+button.arbetar .snurra { border-color: color-mix(in srgb, currentColor 30%, transparent); border-top-color: currentColor; }
+button[data-skickar].htmx-request, form.htmx-request button[data-skickar] {
+  display: inline-flex; align-items: center; justify-content: center; gap: .55rem; opacity: .9; cursor: progress; font-size: 0 !important; }
+button[data-skickar].htmx-request::before, form.htmx-request button[data-skickar]::before {
+  content: ""; width: 1rem; height: 1rem; border-radius: 50%; flex: none; animation: snurra .9s linear infinite;
+  border: 2.5px solid color-mix(in srgb, currentColor 30%, transparent); border-top-color: currentColor; }
+button[data-skickar].htmx-request::after, form.htmx-request button[data-skickar]::after {
+  content: attr(data-skickar); font-size: 1rem; }
+.konto-skickat { display: flex; gap: .9rem; align-items: flex-start; margin: .4rem 0 1.1rem; padding: .9rem 1rem;
+  border-radius: var(--radie); background: color-mix(in srgb, var(--ok) 8%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--ok) 35%, var(--border)); }
+.konto-skickat .konto-ikon { width: 2.6rem; height: 2.6rem; flex: none; animation: meddelande-in .35s ease-out; }
+.konto-skickat p { margin: 0; }
+.konto-andra { margin-top: .6rem; text-align: left; }
+.konto-andra > summary { cursor: pointer; color: var(--primary); text-align: center; list-style: none; }
+.konto-andra > summary::-webkit-details-marker { display: none; }
+.konto-andra form { margin-top: .8rem; }
+.konto-kort form.inline { display: inline; }
+
+/* Användartabellen: åtgärderna staplas och får plats (2026-10-15). */
+#anvandare td.knapprad { min-width: 10.5rem; white-space: normal; }
+#anvandare td.knapprad > button { display: flex; width: 100%; justify-content: center; padding: .4rem .7rem; font-size: .9rem; margin: 0 0 .35rem; }
+.anv-epost { display: block; color: var(--muted); font-size: .8rem; overflow-wrap: anywhere; margin-top: .15rem; }
+
+/* Inloggningen: e-post och lösenord först, koden för program ihopfälld (2026-10-15). */
+.glomt-lank { text-align: right; margin: -.3rem 0 .9rem; font-size: .9rem; }
+.kod-inlogg { margin-top: 1.1rem; padding-top: .8rem; border-top: 1px solid var(--border); }
+.kod-inlogg > summary { cursor: pointer; color: var(--muted); font-size: .9rem; text-align: center; }
+.kod-inlogg[open] > summary { margin-bottom: .6rem; }
+.kod-inlogg button.sekundar { width: 100%; }

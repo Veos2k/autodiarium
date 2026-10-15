@@ -268,7 +268,7 @@ def test_fel_inloggningskod_visar_inloggningssidan_med_felruta(env):
     r = client.post("/inlogg", data={"token": "ADMIN"}, follow_redirects=False)
     assert r.status_code == 401 and r.headers["content-type"].startswith("text/html")
     soup = BeautifulSoup(r.text, "html.parser")
-    assert "detail" not in r.text
+    assert '"detail"' not in r.text                                   # ingen rå JSON-fel
     assert soup.select_one('p.fel[role="alert"]') and "Koden stämmer inte" in soup.select_one("p.fel").get_text()
     assert soup.select_one('input#token[name="token"]')
     assert "token" not in r.cookies

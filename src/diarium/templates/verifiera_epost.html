@@ -9,30 +9,37 @@
     <link rel="icon" href="/static/favicon.svg?v=1" type="image/svg+xml">
     <link rel="icon" href="/static/favicon-32.png?v=1" sizes="32x32" type="image/png">
     <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=1">
-    <link rel="stylesheet" href="/static/app.css?v=126">
+    <link rel="stylesheet" href="/static/app.css?v=129">
     <link rel="stylesheet" href="/tema.css">
+    <script src="/static/skicka.js?v=1" defer></script>
 </head>
 <body>
     <main class="inlogg konto-kort">
         <p class="marke"><img class="marke-logga" src="/static/favicon.svg" alt="" width="28" height="28">Autodiarium{% if skola %}<span class="marke-skola">{{ skola }}</span>{% endif %}</p>
-        <p class="konto-stegrad" aria-label="Steg {{ steg }} av 2"><span class="{{ 'klar' if steg > 1 else 'nu' }}">1 Inloggningsadress</span><span class="{{ 'nu' if steg == 2 else '' }}">2 Reservadress</span></p>
+        <p class="konto-stegrad" aria-label="Steg {{ steg }} av 2"><span class="{{ 'klar' if steg > 1 else 'nu' }}">{% if steg > 1 %}✓ {% endif %}Inloggningsadress</span><span class="{{ 'nu' if steg == 2 else '' }}">Reservadress</span></p>
         {% if fel %}<p class="fel konto-fel" role="alert">{{ fel }}</p>{% endif %}
         {% if steg == 1 %}
+        {% set vilken = "INLOGGNING" %}
         <h1>Bekräfta din e-postadress</h1>
         <p>Vi behöver veta att <strong>{{ anv.epost }}</strong> är din. Du får en sexsiffrig kod och en länk i samma mejl.
         Använd det som passar dig bäst.</p>
-        {% set vilken = "INLOGGNING" %}
         {% else %}
-        <h1>Lägg till en reservadress</h1>
-        <p>Reservadressen används om du glömmer lösenordet. Den måste vara en annan än
-        <strong>{{ anv.epost }}</strong>, till exempel din privata adress.</p>
         {% set vilken = "ATERHALL" %}
+        <h1>{% if skickad %}Skriv koden från mejlet{% else %}Ett sista steg: en reservadress{% endif %}</h1>
+        {% if not skickad %}
+        <p class="notis klar" role="status">Du är inloggad och <strong>{{ anv.epost }}</strong> är bekräftad.</p>
+        <p>Lägg till en e-postadress till, till exempel din privata. Den används bara om du glömmer lösenordet,
+        och den måste vara en annan än inloggningsadressen.</p>
+        {% endif %}
         {% endif %}
         {% if kod %}<p class="notis" role="status">Ingen e-postserver är inställd (demo). Koden är <strong>{{ kod }}</strong>.</p>{% endif %}
         {% if skickad %}
-        <p class="notis klar" role="status">Vi har skickat en kod till <strong>{{ skickad }}</strong>. Den gäller i 30 minuter.
-        Hittar du inte mejlet, titta i skräpposten.</p>
-        <form method="post" action="/epost-verifiera/kod">
+        <div class="konto-skickat" role="status">
+            <div class="konto-ikon ok" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/></svg></div>
+            <p>Mejlet är skickat till <strong>{{ skickad }}</strong>. Det brukar komma inom en minut. Hittar du det inte,
+            titta i skräpposten. Koden gäller i 30 minuter.</p>
+        </div>
+        <form method="post" action="/epost-verifiera/kod" data-skickar="Kontrollerar koden …">
             <input type="hidden" name="csrf" value="{{ csrf }}">
             <input type="hidden" name="vilken" value="{{ vilken }}">
             <div class="form-row">
@@ -41,19 +48,41 @@
             </div>
             <button type="submit" class="stor">Bekräfta</button>
         </form>
-        {% endif %}
-        <form method="post" action="/epost-verifiera/skicka" class="{{ 'konto-igen' if skickad else '' }}">
+        <div class="konto-igen">
+            <form method="post" action="/epost-verifiera/skicka" data-skickar="Skickar ett nytt mejl …" class="inline">
+                <input type="hidden" name="csrf" value="{{ csrf }}">
+                <input type="hidden" name="vilken" value="{{ vilken }}">
+                {% if steg == 2 %}<input type="hidden" name="aterhall_epost" value="{{ anv.aterhall_epost or '' }}">{% endif %}
+                <button type="submit" class="lank-knapp">Skicka en ny kod</button>
+            </form>
+            {% if steg == 2 %}
+            <details class="konto-andra">
+                <summary>Fel adress? Ändra den</summary>
+                <form method="post" action="/epost-verifiera/skicka" data-skickar="Skickar mejlet …">
+                    <input type="hidden" name="csrf" value="{{ csrf }}">
+                    <input type="hidden" name="vilken" value="ATERHALL">
+                    <div class="form-row">
+                        <label for="aterhall-ny">Ny reservadress</label>
+                        <input type="email" id="aterhall-ny" name="aterhall_epost" autocomplete="email" required>
+                    </div>
+                    <button type="submit">Skicka kod till den nya adressen</button>
+                </form>
+            </details>
+            {% endif %}
+        </div>
+        {% else %}
+        <form method="post" action="/epost-verifiera/skicka" data-skickar="Skickar mejlet …">
             <input type="hidden" name="csrf" value="{{ csrf }}">
             <input type="hidden" name="vilken" value="{{ vilken }}">
-            {% if steg == 2 and not skickad %}
+            {% if steg == 2 %}
             <div class="form-row">
                 <label for="aterhall">Reservadress</label>
                 <input type="email" id="aterhall" name="aterhall_epost" autocomplete="email" required autofocus>
             </div>
-            {% elif steg == 2 %}<input type="hidden" name="aterhall_epost" value="{{ anv.aterhall_epost or '' }}">{% endif %}
-            {% if skickad %}<button type="submit" class="lank-knapp">Skicka en ny kod</button>
-            {% else %}<button type="submit" class="stor">Skicka kod</button>{% endif %}
+            {% endif %}
+            <button type="submit" class="stor">Skicka kod</button>
         </form>
+        {% endif %}
         <p class="konto-ut"><a href="/loggut">Logga ut</a> och fortsätt senare. Lösenordet gäller redan.</p>
         <p class="konto-fot"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
         Krypterad anslutning. Autodiarium frågar aldrig efter ditt lösenord i e-post eller telefon.</p>

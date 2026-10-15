@@ -143,22 +143,38 @@ def lank_url(varde, bas=""):
     return f"{bas.rstrip('/')}/aktivering/{varde}" if bas else f"/aktivering/{varde}"
 
 
-def text_lank(namn, url, amne):
-    """Texten i mailet med länken. Lösenordet nämns aldrig i mailet (användaren 2026-10-12)."""
-    return (f"Hej {namn},\n\nKlicka den här engångslänken för {amne.lower()}:\n{url}\n\n"
-            f"Länken gäller i {LANK_TIMMAR} timmar och bara en gång. Lösenord skickas aldrig i e-post.")
+def _avsandare():
+    """Skolans namn under hälsningen, så att mottagaren känner igen avsändaren (användaren 2026-10-15)."""
+    from .epost import sparad
+    skola = sparad("huvudman_namn")
+    return f"Autodiarium{', ' + skola if skola else ''}"
 
 
-def text_kod(namn, kod):
-    """Texten i mailet med den sexsiffriga koden."""
-    return (f"Hej {namn},\n\nDin engångskod är: {kod}\n\n"
-            f"Koden gäller i {KOD_MINUTER} minuter. Skriv koden på webbsidan där du hämtade den.\n\nSvara inte på mailet.")
+def text_losen(namn, url):
+    """Mejlet med länken till lösenordet. Lösenordet står aldrig i mejlet (användaren 2026-10-12)."""
+    return (f"Hej {namn}!\n\n"
+            f"Klicka på länken för att hämta ditt lösenord till Autodiarium:\n\n{url}\n\n"
+            f"Länken fungerar en gång och gäller i {LANK_TIMMAR} timmar. Lösenordet visas på webbsidan när du har "
+            "klickat. Vi skickar aldrig lösenord med e-post.\n\n"
+            "Väntade du dig inte det här mejlet? Gör ingenting, så händer ingenting.\n\n"
+            f"Hälsningar\n{_avsandare()}")
+
+
+def text_verifiering(namn, kod, url):
+    """Mejlet som bekräftar en e-postadress: koden först, länken som alternativ."""
+    return (f"Hej {namn}!\n\n"
+            f"Din kod är: {kod}\n\n"
+            f"Skriv koden på sidan i Autodiarium. Koden gäller i {KOD_MINUTER} minuter.\n\n"
+            f"Du kan också bekräfta adressen med den här länken:\n{url}\n\n"
+            "Väntade du dig inte det här mejlet? Gör ingenting, så händer ingenting.\n\n"
+            f"Hälsningar\n{_avsandare()}")
 
 
 # --- Steg 3: hitill kallar CLI och webben. Varje skrivning går hit (användaren 2026-10-12).
 
-AMNE = {"LOSEN": "hämta lösenordet", "INLOGGNING": "bekräfta e-postadressen",
-        "ATERHALL": "bekräfta e-postadressen"}
+AMNE = {"LOSEN": "Ditt konto i Autodiarium – hämta ditt lösenord",
+        "INLOGGNING": "Bekräfta din e-postadress – kod {kod}",
+        "ATERHALL": "Bekräfta din reservadress – kod {kod}"}
 _KOLUMN = {"INLOGGNING": "epost_verifierad_at", "ATERHALL": "aterhall_verifierad_at"}
 
 
@@ -190,8 +206,31 @@ def starta(conn, anv_id, vem):
                  " VALUES (?, 'LANK', ?, ?, 'LOSEN', ?, ?)", (anv_id, anv["epost"], varde_hash(varde), t, t))
     logg(conn, vem, "ATERSTALLNING_START", "anvandare", anv_id)
     if epost.installd():
-        epost.skicka(anv["epost"], AMNE["LOSEN"], text_lank(anv["namn"],
-                     lank_url(varde, epost.publik_url()), AMNE["LOSEN"]))
+        epost.skicka(anv["epost"], AMNE["LOSEN"], text_losen(anv["namn"], lank_url(varde, epost.publik_url())))
+    return varde
+
+
+def glomt_lank(conn, anv_id):
+    """Glömt lösenordet: bara en länk, ingen nollställning (användaren 2026-10-15).
+
+    Förr nollställdes kontot direkt, och då kunde vem som helst som kände till adressen låsa ute personen.
+    Nu händer ingenting förrän länken används: då byts lösenordet och alla inloggningar avslutas.
+    Länken går till inloggningsadressen och till reservadressen, om den är bekräftad. Ingen commit."""
+    from . import epost
+    if antal_sista_dygnet(conn, anv_id) >= MAX_PER_DAG:
+        logg(conn, "SJÄLVSERVICE", "LANK_GRANS", "anvandare", anv_id)
+        return None
+    anv = conn.execute("SELECT id, namn, epost, aterhall_epost, aterhall_verifierad_at FROM anvandare WHERE id = ?",
+                       (anv_id,)).fetchone()
+    varde = ny_lank()
+    t = st_format(nu())
+    conn.execute("INSERT INTO aktivering (anvandare_id, typ, epost, hash, gjord_for, skapad_at, foresl_at)"
+                 " VALUES (?, 'LANK', ?, ?, 'LOSEN', ?, ?)", (anv_id, anv["epost"], varde_hash(varde), t, t))
+    logg(conn, "SJÄLVSERVICE", "GLOMT_LANK", "anvandare", anv_id)
+    if epost.installd():
+        text = text_losen(anv["namn"], lank_url(varde, epost.publik_url()))
+        for adress in {anv["epost"], anv["aterhall_epost"] if anv["aterhall_verifierad_at"] else None} - {None, ""}:
+            epost.skicka(adress, AMNE["LOSEN"], text)
     return varde
 
 
@@ -207,7 +246,12 @@ def visa_losenord(conn, rad):
     """Endast efter ett klick: engånga länken, skapa lösenordet, visa det en gång (användaren 2026-10-12)."""
     forbrauka(conn, rad)
     l = slumpa_losenord()
-    conn.execute("UPDATE anvandare SET losen_hash = ? WHERE id = ?", (losen_hash(l), rad["anvandare_id"]))
+    from . import auth
+    auth.avsluta_alla(conn, rad["anvandare_id"])  # nytt lösenord: gamla inloggningar gäller inte längre
+    # Länken kom till inloggningsadressen: att den är klickad visar att adressen är personens.
+    # Den behöver inte bekräftas en gång till (användaren 2026-10-15).
+    conn.execute("UPDATE anvandare SET losen_hash = ?, epost_verifierad_at = ? WHERE id = ?",
+                 (losen_hash(l), st_format(nu()), rad["anvandare_id"]))
     logg(conn, "SYSTEM", "LOSENORD_HAMTAT", "anvandare", rad["anvandare_id"])
     return l
 
@@ -225,8 +269,8 @@ def skicka_verifiering(conn, anv, vilken):
         conn.execute("INSERT INTO aktivering (anvandare_id, typ, epost, hash, gjord_for, skapad_at, foresl_at)"
                      " VALUES (?, ?, ?, ?, ?, ?, ?)", (anv["id"], typ, adress, varde_hash(v), vilken, t, t))
     if epost.installd():
-        epost.skicka(adress, AMNE[vilken], text_kod(anv["namn"], kod) + "\n\n"
-                     + text_lank(anv["namn"], lank_url(lank, epost.publik_url()), AMNE[vilken]))
+        epost.skicka(adress, AMNE[vilken].format(kod=kod),
+                     text_verifiering(anv["namn"], kod, lank_url(lank, epost.publik_url())))
     return kod
 
 

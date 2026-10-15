@@ -3,26 +3,44 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="referrer" content="no-referrer">
     <title>Glömt lösenordet - Autodiarium</title>
     <link rel="icon" href="/static/favicon.svg?v=1" type="image/svg+xml">
     <link rel="icon" href="/static/favicon-32.png?v=1" sizes="32x32" type="image/png">
     <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=1">
-    <link rel="stylesheet" href="/static/app.css?v=126">
+    <link rel="stylesheet" href="/static/app.css?v=129">
+    <link rel="stylesheet" href="/tema.css">
+    <script src="/static/skicka.js?v=1" defer></script>
 </head>
 <body>
-    <main class="inlogg">
-        <p class="marke"><img class="marke-logga" src="/static/favicon.svg" alt="" width="28" height="28">Autodiarium</p>
-        <h1>Glömt lösenordet</h1>
-        {% if fel %}<p class="fel" role="alert">{{ fel }}</p>{% endif %}
-        {% if info %}<p role="status">{{ info }}</p>{% endif %}
-        <form method="post" action="/glomt">
+    <main class="inlogg konto-kort">
+        <p class="marke"><img class="marke-logga" src="/static/favicon.svg" alt="" width="28" height="28">Autodiarium{% if skola %}<span class="marke-skola">{{ skola }}</span>{% endif %}</p>
+        {% if info %}
+        <div class="konto-ikon ok" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/></svg></div>
+        <h1>Titta i din inkorg</h1>
+        <p role="status">Finns adressen i diariet har vi skickat ett mejl med en länk. Med länken hämtar du ett nytt lösenord.
+        Mejlet brukar komma inom en minut. Hittar du det inte, titta i skräpposten.</p>
+        <p><small>Av säkerhetsskäl berättar vi inte om adressen finns. Registratorer och systemadminer får en ny länk av
+        den som sköter servern.</small></p>
+        <p><a class="knapp" href="/inlogg">Tillbaka till inloggningen</a></p>
+        {% else %}
+        <div class="konto-ikon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 20 3M17 6l3 3M15 8l2 2"/></svg></div>
+        <h1>Glömt lösenordet?</h1>
+        <p>Skriv din e-postadress, så skickar vi en länk. Med länken hämtar du ett nytt lösenord. Det gamla slutar gälla
+        först när du har hämtat det nya.</p>
+        {% if fel %}<p class="fel konto-fel" role="alert">{{ fel }}</p>{% endif %}
+        <form method="post" action="/glomt" data-skickar="Skickar mejlet …">
             <div class="form-row">
-                <label for="epost">Din e-postadress i diariet</label>
-                <input type="email" id="epost" name="epost" autocomplete="username" autofocus>
+                <label for="epost">Din e-postadress</label>
+                <input type="email" id="epost" name="epost" autocomplete="username" required autofocus>
             </div>
-            <button type="submit">Skicka</button>
+            <button type="submit" class="stor">Skicka länk</button>
         </form>
-        <p><a href="/inlogg">Till inloggningen</a></p>
+        <p class="konto-ut"><a href="/inlogg">Tillbaka till inloggningen</a></p>
+        {% endif %}
+        <p class="konto-fot"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+        Krypterad anslutning. Autodiarium frågar aldrig efter ditt lösenord i e-post eller telefon.</p>
     </main>
 </body>
 </html>

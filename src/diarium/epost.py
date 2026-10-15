@@ -64,9 +64,9 @@ def skicka(till, amne, text):
     # Serverns certifikat kontrolleras alltid (utan context kontrollerar smtplib inte certifikatet).
     tls = ssl.create_default_context()
     if port == 465:
-        smtp, krypterad = smtplib.SMTP_SSL(host, port, timeout=30, context=tls), True
+        smtp, krypterad = smtplib.SMTP_SSL(host, port, timeout=15, context=tls), True
     else:
-        smtp, krypterad = smtplib.SMTP(host, port, timeout=30), False
+        smtp, krypterad = smtplib.SMTP(host, port, timeout=15), False
     with smtp as s:
         if not krypterad:
             s.ehlo()

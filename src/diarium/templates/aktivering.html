@@ -9,8 +9,9 @@
     <link rel="icon" href="/static/favicon.svg?v=1" type="image/svg+xml">
     <link rel="icon" href="/static/favicon-32.png?v=1" sizes="32x32" type="image/png">
     <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=1">
-    <link rel="stylesheet" href="/static/app.css?v=126">
+    <link rel="stylesheet" href="/static/app.css?v=129">
     <link rel="stylesheet" href="/tema.css">
+    <script src="/static/skicka.js?v=1" defer></script>
 </head>
 <body>
     <main class="inlogg konto-kort">
@@ -33,15 +34,20 @@
         <h2 class="konto-steg-rubrik">Så fortsätter du</h2>
         <ol class="konto-steg">
             <li><span>Logga in med din e-postadress och lösenordet.</span></li>
-            <li><span>Bekräfta din e-postadress med en kod som vi mejlar.</span></li>
-            <li><span>Lägg till en reservadress och bekräfta den. Den behövs om du glömmer lösenordet.</span></li>
+            <li><span>Lägg till en reservadress och bekräfta den med en kod som vi mejlar. Den behövs om du glömmer lösenordet.</span></li>
         </ol>
-        <p><a class="knapp" href="/inlogg">Jag har sparat lösenordet – logga in</a></p>
+        <p><a class="knapp" href="/inlogg{% if epost %}?epost={{ epost | urlencode }}{% endif %}">Jag har sparat lösenordet – logga in</a></p>
         {% elif klar %}
         <div class="konto-ikon ok" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.7 2.7L16 9.8"/></svg></div>
+        {% if aktiverad %}
+        <h1>Kontot är klart</h1>
+        <p role="status">{{ text }} Du kan börja använda Autodiarium.</p>
+        <p><a class="knapp" href="/">Till Autodiarium</a></p>
+        {% else %}
         <h1>Adressen är bekräftad</h1>
         <p role="status">{{ text }}</p>
         <p><a class="knapp" href="/epost-verifiera">Fortsätt</a></p>
+        {% endif %}
         {% else %}
         <div class="konto-ikon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6L12 3z"/><path d="m9 12 2.2 2.2L15.5 10"/></svg></div>
         <h1>Välkommen</h1>
@@ -52,7 +58,7 @@
             <li>Länken fungerar en gång och gäller i 24 timmar.</li>
             <li>Lösenordet visas bara här på sidan. Det skickas aldrig med e-post.</li>
         </ul>
-        <form method="post" action="/aktivering/{{ varde }}">
+        <form method="post" action="/aktivering/{{ varde }}" data-skickar="Ett ögonblick …">
             <button type="submit" class="stor">Fortsätt</button>
         </form>
         <p><small>Väntade du dig inte det här mejlet? Tryck inte på knappen. Stäng sidan och radera mejlet.</small></p>

@@ -1983,7 +1983,9 @@ def register_ui_routes(app):
                     "SELECT id, namn, roll FROM anvandare WHERE aktiv = 1 ORDER BY id")]
             finally:
                 conn.close()
-        html = render_template("inlogg.html", {"demo_anvandare": demo_anvandare})
+        # Efter lösenordssidan: adressen är redan ifylld, markören står i lösenordsrutan (2026-10-15).
+        epost = str(request.query_params.get("epost") or "")[:200]
+        html = render_template("inlogg.html", {"demo_anvandare": demo_anvandare, "epost": epost, "skola": _skola()})
         return Response(html, media_type="text/html")
 
     def _inlogga_anvandare(conn, row, request):
@@ -2003,7 +2005,8 @@ def register_ui_routes(app):
         token = form.get("token", "")
 
         def fel(text, status):
-            html = render_template("inlogg.html", {"fel": text})
+            html = render_template("inlogg.html", {"fel": text, "skola": _skola(),
+                                                   "epost": str(form.get("epost", "")).strip()[:200]})
             return Response(html, status_code=status, media_type="text/html")
 
         from . import konto as konto_mod
@@ -2039,7 +2042,7 @@ def register_ui_routes(app):
             return resp
 
         if not token:
-            return fel("Skriv din inloggningskod.", 400)
+            return fel("Skriv din e-postadress och ditt lösenord.", 400)
 
         from .auth import SPARR, fran_kod
         adress = request.client.host if request.client else "okänd"
@@ -2152,12 +2155,15 @@ def register_ui_routes(app):
             with conn:
                 if rad["gjord_for"] == "LOSEN":
                     ctx["losenord"] = konto.visa_losenord(conn, rad)
+                    ctx["epost"] = rad["epost"]  # för inloggningen som kommer härnäst
                     return _konto_sida(request, "aktivering.html", ctx, 200, True)
                 konto.forbrauka(conn, rad)
                 konto.verifiera(conn, rad["anvandare_id"], rad["gjord_for"])
             ctx["klar"] = True
+            ctx["aktiverad"] = bool(conn.execute("SELECT aktiverad_at FROM anvandare WHERE id = ?",
+                                                 (rad["anvandare_id"],)).fetchone()[0])
             ctx["text"] = ("Inloggningsadressen är bekräftad." if rad["gjord_for"] == "INLOGGNING"
-                           else "Återställningsadressen är bekräftad.")
+                           else "Reservadressen är bekräftad.")
             return _konto_sida(request, "aktivering.html", ctx, 200, True)
         finally:
             conn.close()
@@ -2188,7 +2194,7 @@ def register_ui_routes(app):
                                    " AND roll NOT IN ('ADMIN','SYSADMIN')", (epost,)).fetchone()
                 if rad:
                     with conn:
-                        konto.starta(conn, rad["id"], "SJÄLVSERVICE")
+                        konto.glomt_lank(conn, rad["id"])
                 else:
                     SPARR.misslyckad(adress)
             finally:
@@ -3175,7 +3181,8 @@ def register_ui_routes(app):
             anvandare = [dict(r) for r in conn.execute(
                 "SELECT a.id, a.namn, a.roll, a.delegation_ref, a.aktiv, a.far_besluta, a.aktiverad_at, "
                 "(SELECT MAX(ts) FROM audit_logg l WHERE l.tabell = 'anvandare' AND l.rad_id = CAST(a.id AS TEXT) AND l.atgard = 'INLOGG') AS senast, "
-                "(SELECT COUNT(*) FROM aktivering k WHERE k.anvandare_id = a.id AND k.forbrukad_at IS NULL) AS pagaende "
+                "(SELECT COUNT(*) FROM aktivering k WHERE k.anvandare_id = a.id AND k.forbrukad_at IS NULL"
+                " AND k.gjord_for = 'LOSEN') AS pagaende, (a.losen_hash IS NOT NULL) AS har_losen, a.epost "
                 "FROM anvandare a ORDER BY a.aktiv DESC, a.roll, a.namn")]
             from . import delegation
             for a in anvandare:
