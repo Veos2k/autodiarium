@@ -2028,7 +2028,10 @@ def register_ui_routes(app):
             resp = Response(status_code=303, headers={"Location": "/inlogg/kod"})
         else:
             resp = _steg2_sida(request, webb, kod=kod)
-        resp.set_cookie("inlogg2", webb, httponly=True, samesite="strict", secure=saker, path="/inlogg",
+        # Lax, inte strict: länken i mejlet öppnas från ett annat webbställe (Gmail). Med strict skickade
+        # webbläsaren inte kakan, och personen hamnade på inloggningen igen i en loop (användaren 2026-10-15).
+        # Kakan loggar inte in någon själv; det gör bara ett POST med rätt kod eller länk.
+        resp.set_cookie("inlogg2", webb, httponly=True, samesite="lax", secure=saker, path="/inlogg",
                         max_age=60 * 60)
         return resp
 

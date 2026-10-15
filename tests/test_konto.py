@@ -410,6 +410,9 @@ def test_tvafaktor_varje_inloggning_kraver_mejlet(tmp_path, monkeypatch):
     monkeypatch.setattr("diarium.epost.skicka", lambda till, amne, text: skickat.append((till, amne, text)))
     r = client.post("/inlogg", data={"epost": "vera@skola.se", "losenord": losen}, follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"] == "/inlogg/kod" and "token" not in r.cookies
+    # Länken öppnas från Gmail, ett annat webbställe: kakan måste vara lax, annars blir det en inloggningsloop.
+    kaka = next(h for h in r.headers.get_list("set-cookie") if h.startswith("inlogg2="))
+    assert "samesite=lax" in kaka.lower() and "httponly" in kaka.lower()
     assert len(skickat) == 1 and skickat[0][0] == "vera@skola.se"
     kod = re.search(r"kod är: (\d{6})", skickat[0][2]).group(1)
     assert kod in skickat[0][1] and losen not in skickat[0][2]
