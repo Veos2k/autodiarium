@@ -40,6 +40,8 @@
 <form data-autospara hx-post="/api/installningar/tema" hx-trigger="change" hx-target="#sparat-tema"{% if eget_tema %} data-eget-tema="1"{% endif %}>
     <span id="sparat-tema" class="sparat" role="status" aria-live="polite"></span>
     <p>Välj hur systemet ska se ut för alla användare. Temat byts direkt när du klickar. Alla teman uppfyller WCAG 2.1 AA för kontrast.</p>
+    {% if eget_tema %}<p class="notis" role="note">Du har valt ett eget tema ({{ eget_tema_namn }}) under Mitt konto. Därför ser du inte
+    systemtemat själv. Alla som följer systemtemat ser ändringen direkt.</p>{% endif %}
     <div class="temagrid">
     {% for tema in teman %}
     <label class="temakort">
@@ -58,6 +60,12 @@
     {% endfor %}
     </div>
 </form>
+{% if eget_tema %}
+<form hx-post="/api/konto/tema" hx-disabled-elt="button" class="eget-tema-av">
+    <input type="hidden" name="tema" value="">
+    <button type="submit" class="sekundar">Följ systemtemat själv också</button>
+</form>
+{% endif %}
 </details>
 {% endif %}
 

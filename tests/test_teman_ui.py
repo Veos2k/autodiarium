@@ -164,3 +164,20 @@ def test_tema_css_har_bilden(env):
     assert "--bild:none" in css(client, "/tema.css?tema=lingon").replace(" ", "")
     app_css = (Path(diarium.__file__).parent / "static" / "app.css").read_text(encoding="utf-8")
     assert "body:has(.inlogg) { background: var(--bild-levande)" in app_css
+
+
+def test_systemadmin_med_eget_tema_far_veta_varfor_inget_byts(env):
+    """Med ett eget tema ser man inte systemtemat. Sidan säger det och erbjuder att följa systemtemat
+    (användaren 2026-10-15, provat som Sam Systemadmin)."""
+    client, db = env
+    logga_in(client, "SYSADMIN")
+    assert client.post("/api/konto/tema", data={"tema": "midnatt"}, headers=csrf(client)).status_code < 400
+    sida = BeautifulSoup(client.get("/installningar").text, "html.parser")
+    assert "eget tema" in sida.select_one("#utseende").get_text()
+    knapp = sida.select_one("form.eget-tema-av")
+    assert knapp and knapp.select_one("input[name=tema]")["value"] == ""
+    svar = client.post("/api/installningar/tema", data={"tema": "lavendel"}, headers=csrf(client)).text
+    assert "eget tema" in svar and har_tema(css(client), "midnatt")
+    assert client.post("/api/konto/tema", data={"tema": ""}, headers=csrf(client)).status_code < 400
+    assert har_tema(css(client), "lavendel")
+    assert BeautifulSoup(client.get("/installningar").text, "html.parser").select_one("form.eget-tema-av") is None

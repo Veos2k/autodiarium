@@ -3371,6 +3371,7 @@ def register_ui_routes(app):
         try:
             row = conn2.execute("SELECT tema FROM anvandare WHERE id = ?", (user["id"],)).fetchone()
             eget_tema = bool(row and row["tema"])
+            eget_tema_namn = next((t["namn"] for t in teman["teman"] if row and t["id"] == row["tema"]), "")
         finally:
             conn2.close()
         
@@ -3397,7 +3398,7 @@ def register_ui_routes(app):
             "standard_id": teman["standard"],
             "sparad_tema": sparad_tema,
             "tema_forhand": tema_forhand,
-            "eget_tema": eget_tema,
+            "eget_tema": eget_tema, "eget_tema_namn": eget_tema_namn,
             "uppgifter": [{"nyckel": n, "etikett": e, "varde": settings.get(n, "")} for n, _, e in UPPGIFTER],
             "avgift_kopia_kr_per_sida": settings.get("avgift_kopia_kr_per_sida", ""),
             "avgift_fri_sidor": settings.get("avgift_fri_sidor", ""),
