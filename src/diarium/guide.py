@@ -121,7 +121,7 @@ def att_gora(conn, user, now=None):
             vem = namn.get(str(b["tilldelad_id"])) if b["tilldelad_id"] else None
             ut.append(("prova", f"{vad}: väntar på beslut" + (f" av {vem}" if vem else ". Be någon med rätt att besluta pröva den"),
                        f"/begaran/{b['id']}", tid, prio + 3, f"b{b['id']}-vantar"))
-    # Beslutsfattare utan delegation: begärandena syns under Pågående processer men är inte hens att pröva.
+    # Beslutsfattare utan delegation: begärandena syns under Allt som pågår men är inte hens att pröva.
     # Säg varför, så att listan inte bara är tom (användaren 2026-10-15).
     if roll == "BESLUTSFATTARE" and not beslutar:
         n = conn.execute("SELECT COUNT(*) FROM begaran WHERE status = 'NY'").fetchone()[0]
@@ -220,7 +220,7 @@ def sidtext(conn, user, sida):
 
 # Instruktioner: stegen som visas under "Instruktioner" överst på sidan, efter sidans text (sidtext).
 _STEG = [
-    (r"/", ["Börja överst i Att göra nu. Det som är mest bråttom står först.",
+    (r"/", ["Börja överst i Väntar på dig. Det som är mest bråttom står först.",
             "Öppna en handling under Att granska. Jämför AI-stödets förslag med filen.",
             "Rätta det som är fel och klicka Spara och godkänn.",
             "Är du osäker? Klicka Fråga AI längst ner till höger."]),

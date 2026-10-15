@@ -90,7 +90,8 @@ The words are grouped by topic. Code names (roles, statuses, table names) are in
 | Lagwiki | Law wiki | Plain-language summaries of the laws, with links to the law text. |
 | Hjälp | Help | Handbooks for each role. |
 | Inställningar | Settings | Registrar only. |
-| Att göra nu | To do now | The list on Idag of what waits for you. |
+| Väntar på dig | Waiting for you | The list on Idag of what you (your role, or what is assigned to you) should do. Called *Att göra nu* before 2026-10-15. |
+| Allt som pågår | Everything in progress | The list on Idag of all open requests and cases, including other people's work. Called *Pågående processer* before 2026-10-15. |
 | Att granska | To review | New documents whose AI-proposed details need a person's check. |
 | Nästa steg | Next step | The card, or the bar at the bottom of the page, that says what to do next. |
 | Fråga AI | Ask the AI | The help chat. |

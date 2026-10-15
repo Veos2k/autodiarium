@@ -31,7 +31,7 @@ A copy button does not change its text; a receipt says that it was copied.
   grey until every new document is approved). Such a button keeps `disabled` after htmx requests (`data-last`).
 - After an action, the flow goes on to the next step. A flow that started somewhere returns there (for example
   `?skapa=…` returns to the list on Skapa, `?arende=…` to the case).
-- **Fortsätt senare** (continue later) always goes back to **Idag**. Unfinished work stays in *Att göra nu*.
+- **Fortsätt senare** (continue later) always goes back to **Idag**. Unfinished work stays in *Väntar på dig*.
 
 ## Messages
 
