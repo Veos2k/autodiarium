@@ -457,5 +457,5 @@ def test_tema_och_statiska_filer_far_ny_adress_nar_de_andras(env):
     client, _ = env
     logga_in(client, "ADMIN")
     html = client.get("/").text
-    assert re.search(r'/static/app\.css\?v=[0-9a-f]{10}"', html) and "app.css?v=1" not in html
+    assert re.search(r'/static/app\.css\?v=[0-9a-f]{10}"', html)
     assert client.get("/tema.css").headers["cache-control"] == "private, no-store"

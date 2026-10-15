@@ -150,11 +150,12 @@ def test_soklistan_klipps_inte():
 
 
 def test_samma_css_version_pa_alla_sidor():
-    """Sidor med eget huvud (inloggning, fel, hämta) laddar samma version av app.css som resten (de hade en gammal)."""
+    """Sidor med eget huvud (inloggning, fel, hämta) laddar samma version av app.css som resten (de hade en gammal).
+    Sedan 2026-10-15 räknas versionen ut av statisk() från filens innehåll, så ingen mall får skriva den själv."""
     import glob
-    import re
     bas = os.path.join(os.path.dirname(__file__), "..", "src", "diarium", "templates")
-    v = re.search(r"app\.css\?v=(\d+)", open(os.path.join(bas, "base.html"), encoding="utf-8").read()).group(1)
     for f in glob.glob(os.path.join(bas, "*.html")):
-        for m in re.findall(r"app\.css\?v=(\d+)", open(f, encoding="utf-8").read()):
-            assert m == v, (os.path.basename(f), m, v)
+        text = open(f, encoding="utf-8").read()
+        assert "/static/app.css?v=" not in text, os.path.basename(f)
+        if "app.css" in text:
+            assert "statisk('app.css')" in text, os.path.basename(f)
