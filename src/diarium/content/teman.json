@@ -752,7 +752,7 @@
   {
    "id": "hastar",
    "namn": "Hästar",
-   "beskrivning": "Två hästar i en sommarhage.",
+   "beskrivning": "Två hästar i en sommarhage med gärdesgård och en röd lada.",
    "mork": false,
    "bild": "hastar.svg",
    "font": "\"Inter\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Noto Sans\", \"Helvetica Neue\", Arial, sans-serif",
@@ -984,7 +984,7 @@
   {
    "id": "faglar",
    "namn": "Fåglar",
-   "beskrivning": "Fåglar på en gren och en flock på väg söderut.",
+   "beskrivning": "Domherre, talgoxe, blåmes och rödhake på en rönngren, och tranor på väg söderut.",
    "mork": false,
    "bild": "faglar.svg",
    "font": "\"Inter\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Noto Sans\", \"Helvetica Neue\", Arial, sans-serif",
@@ -1100,7 +1100,7 @@
   {
    "id": "hundar",
    "namn": "Hundar",
-   "beskrivning": "Två glada hundar och en boll i gräset.",
+   "beskrivning": "En golden retriever och en border collie vid en sjö, med en boll i gräset.",
    "mork": false,
    "bild": "hundar.svg",
    "font": "\"Inter\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Noto Sans\", \"Helvetica Neue\", Arial, sans-serif",
@@ -1129,7 +1129,7 @@
   {
    "id": "katter",
    "namn": "Katter",
-   "beskrivning": "Katter i fönstret en stjärnklar kväll.",
+   "beskrivning": "Två katter på ett tak i månskenet en stjärnklar kväll.",
    "mork": true,
    "bild": "katter.svg",
    "font": "\"Inter\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Noto Sans\", \"Helvetica Neue\", Arial, sans-serif",
