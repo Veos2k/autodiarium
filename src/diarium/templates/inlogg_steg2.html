@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="referrer" content="no-referrer">
+    <title>Logga in - Autodiarium</title>
+    <link rel="icon" href="/static/favicon.svg?v=1" type="image/svg+xml">
+    <link rel="icon" href="/static/favicon-32.png?v=1" sizes="32x32" type="image/png">
+    <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=1">
+    <link rel="stylesheet" href="/static/app.css?v=130">
+    <link rel="stylesheet" href="/tema.css">
+    <script src="/static/skicka.js?v=1" defer></script>
+</head>
+<body>
+    <main class="inlogg konto-kort">
+        <p class="marke"><img class="marke-logga" src="/static/favicon.svg" alt="" width="28" height="28">Autodiarium{% if skola %}<span class="marke-skola">{{ skola }}</span>{% endif %}</p>
+        {% if not rad %}
+        <div class="konto-ikon varning" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.01"/></svg></div>
+        <h1>Logga in igen</h1>
+        {% if lank %}
+        <p>Länken loggar bara in i webbläsaren där du skrev lösenordet, och bara inom 30 minuter. Öppnade du mejlet
+        på en annan enhet? Skriv då koden från mejlet i den webbläsare där du loggade in.</p>
+        {% else %}
+        <p>Inloggningen hann gå ut, eller koden har prövats för många gånger. Skriv e-postadress och lösenord igen,
+        så får du ett nytt mejl.</p>
+        {% endif %}
+        <p><a class="knapp" href="/inlogg">Till inloggningen</a></p>
+        {% elif lank %}
+        <div class="konto-ikon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
+        <h1>Logga in</h1>
+        <p>Du loggar in som <strong>{{ rad.epost }}</strong>.</p>
+        <form method="post" action="/inlogg/lank/{{ lank }}" data-skickar="Loggar in …">
+            <button type="submit" class="stor">Logga in</button>
+        </form>
+        <p><small>Försökte du inte logga in nyss? Tryck inte på knappen. Byt lösenord med <a href="/glomt">Glömt lösenordet?</a></small></p>
+        {% else %}
+        <p class="konto-stegrad" aria-label="Steg 2 av 2"><span class="klar">✓ Lösenord</span><span class="nu">Kod från mejlet</span></p>
+        <h1>Titta i din inkorg</h1>
+        {% if fel %}<p class="fel konto-fel" role="alert">{{ fel }}</p>{% endif %}
+        {% if kod %}<p class="notis" role="status">Ingen e-postserver är inställd (demo). Koden är <strong>{{ kod }}</strong>.</p>
+        {% else %}
+        <div class="konto-skickat" role="status">
+            <div class="konto-ikon ok" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/></svg></div>
+            <p>Lösenordet stämmer. För att det verkligen är du har vi mejlat en kod till <strong>{{ rad.epost }}</strong>.
+            Den brukar komma inom en minut. Hittar du den inte, titta i skräpposten. Koden gäller i 30 minuter.</p>
+        </div>
+        {% endif %}
+        <form method="post" action="/inlogg/kod" data-skickar="Kontrollerar koden …">
+            <div class="form-row">
+                <label for="kod">Koden från mejlet</label>
+                <input id="kod" name="kod" class="kod-ruta" inputmode="numeric" pattern="[0-9 ]*" maxlength="7" autocomplete="one-time-code" required autofocus>
+            </div>
+            <button type="submit" class="stor">Logga in</button>
+        </form>
+        <p><small>Du kan också klicka på länken i mejlet, i den här webbläsaren.</small></p>
+        <div class="konto-igen">
+            <form method="post" action="/inlogg/kod/ny" data-skickar="Skickar ett nytt mejl …" class="inline">
+                <button type="submit" class="lank-knapp">Skicka en ny kod</button>
+            </form>
+        </div>
+        <p class="konto-ut"><a href="/inlogg">Avbryt</a></p>
+        {% endif %}
+        <p class="konto-fot"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+        Krypterad anslutning. Autodiarium frågar aldrig efter ditt lösenord i e-post eller telefon.</p>
+    </main>
+</body>
+</html>

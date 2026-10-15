@@ -204,6 +204,11 @@ def test_webb_hela_resan_fran_lank_till_aktivt_konto(tmp_path, monkeypatch):
     assert client.post("/inlogg", data={"epost": "vera@skola.se", "losenord": "fel-ord"},
                        follow_redirects=False).status_code == 401
     r = client.post("/inlogg", data={"epost": "VERA@skola.se", "losenord": losen}, follow_redirects=False)
+    # Tvåfaktor: lösenordet ensamt loggar inte in (IMY, användaren 2026-10-15). Utan e-postserver visas koden.
+    assert r.status_code == 200 and "token" not in r.cookies
+    assert client.get("/", follow_redirects=False).headers["location"].startswith("/inlogg")
+    kod = re.search(r"Koden är <strong>(\d{6})", r.text).group(1)
+    r = client.post("/inlogg/kod", data={"kod": kod}, follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"] == "/epost-verifiera"
     assert client.get("/", follow_redirects=False).headers["location"] == "/epost-verifiera"
     assert client.get("/api/idag").status_code == 403                # API:t är också stängt
@@ -246,7 +251,8 @@ def test_webb_koden_visas_inte_med_e_postserver(tmp_path, monkeypatch):
     losen = None
     from bs4 import BeautifulSoup
     losen = BeautifulSoup(client.post(f"/aktivering/{lank}").text, "html.parser").find("code").text
-    client.post("/inlogg", data={"epost": "vera@skola.se", "losenord": losen})
+    r = client.post("/inlogg", data={"epost": "vera@skola.se", "losenord": losen})
+    client.post("/inlogg/kod", data={"kod": re.search(r"Koden är <strong>(\d{6})", r.text).group(1)})
     skickat = []
     monkeypatch.setenv("DIARIUM_SMTP_HOST", "smtp.example")
     monkeypatch.setattr("diarium.epost.skicka", lambda till, amne, text: skickat.append((till, text)))
@@ -305,7 +311,6 @@ def test_webben_lagger_till_en_person_med_e_post_och_lank(tmp_path, monkeypatch)
     monkeypatch.setenv("DIARIUM_SMTP_HOST", "smtp.example")
     skickat = []
     monkeypatch.setattr("diarium.epost.skicka", lambda till, amne, text: skickat.append((till, text)))
-    assert client.post("/api/anvandare", data=dict(data, roll="ADMIN"), headers=h).status_code == 403
     r = client.post("/api/anvandare", data=data, headers=h)
     assert r.status_code < 300, r.text
     assert "/aktivering/" not in r.text
@@ -317,6 +322,25 @@ def test_webben_lagger_till_en_person_med_e_post_och_lank(tmp_path, monkeypatch)
     assert client.post("/api/anvandare", data=data, headers=h).status_code == 409        # samma adress igen
     sida = client.get("/installningar").text
     assert 'id="ny-kod"' not in sida and 'id="ny-epost"' in sida
+    # Systemadminen får lägga till registratorer och fler systemadminer (användaren 2026-10-15).
+    assert '<option value="ADMIN"' in sida and '<option value="SYSADMIN"' in sida
+    for roll, adr in (("ADMIN", "rut@skola.se"), ("SYSADMIN", "sven@skola.se")):
+        r = client.post("/api/anvandare", data={"namn": adr, "epost": adr, "roll": roll}, headers=h)
+        assert r.status_code < 300, r.text
+        assert c.execute("SELECT roll FROM anvandare WHERE epost = ?", (adr,)).fetchone()[0] == roll
+    assert [t for t, _ in skickat[-2:]] == ["rut@skola.se", "sven@skola.se"]
+
+
+def test_bara_systemadminen_lagger_till_anvandare(tmp_path, monkeypatch):
+    """En registrator får inte lägga till någon, och allra minst en systemadmin."""
+    client, db = _webb(tmp_path, monkeypatch)
+    from test_ui_flows import logga_in
+    logga_in(client, "ADMIN")
+    monkeypatch.setenv("DIARIUM_SMTP_HOST", "smtp.example")
+    monkeypatch.setattr("diarium.epost.skicka", lambda *a: None)
+    r = client.post("/api/anvandare", data={"namn": "X", "epost": "x@skola.se", "roll": "SYSADMIN"},
+                    headers={"X-CSRF": client.cookies.get("csrf")})
+    assert r.status_code == 403
 
 
 def test_ta_bort_konto_helt_och_registrera_igen(tmp_path, monkeypatch):
@@ -371,3 +395,70 @@ def test_glomt_skickar_bara_en_lank_och_nollstaller_inget(tmp_path, monkeypatch)
     assert c.execute("SELECT losen_hash FROM anvandare WHERE id = ?", (aid,)).fetchone()[0] != fore[0]
     assert c.execute("SELECT COUNT(*) FROM session WHERE anvandare_id = ?", (aid,)).fetchone()[0] == 0
     assert c.execute("SELECT aktiverad_at FROM anvandare WHERE id = ?", (aid,)).fetchone()[0]   # kontot är fortfarande klart
+
+
+def test_tvafaktor_varje_inloggning_kraver_mejlet(tmp_path, monkeypatch):
+    """Rätt lösenord räcker inte. Ett mejl med kod och länk går till inloggningsadressen, och först koden eller
+    länken – i samma webbläsare – loggar in (IMY:s rekommendation, användaren 2026-10-15)."""
+    from fastapi.testclient import TestClient
+    client, db = _webb(tmp_path, monkeypatch)
+    c, aid, lank = _ny_anvandare(db)
+    with c:
+        losen = konto.visa_losenord(c, konto.hitta_lank(c, lank))
+    monkeypatch.setenv("DIARIUM_SMTP_HOST", "smtp.example")
+    skickat = []
+    monkeypatch.setattr("diarium.epost.skicka", lambda till, amne, text: skickat.append((till, amne, text)))
+    r = client.post("/inlogg", data={"epost": "vera@skola.se", "losenord": losen}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/inlogg/kod" and "token" not in r.cookies
+    assert len(skickat) == 1 and skickat[0][0] == "vera@skola.se"
+    kod = re.search(r"kod är: (\d{6})", skickat[0][2]).group(1)
+    assert kod in skickat[0][1] and losen not in skickat[0][2]
+    sida = client.get("/inlogg/kod").text
+    assert 'name="kod"' in sida and kod not in sida                      # koden står bara i mejlet
+    assert client.post("/inlogg/kod", data={"kod": "000000" if kod != "000000" else "111111"},
+                       follow_redirects=False).status_code == 401
+    r = client.post("/inlogg/kod", data={"kod": kod}, follow_redirects=False)
+    assert r.status_code == 303 and r.cookies.get("token")
+    assert client.post("/inlogg/kod", data={"kod": kod}, follow_redirects=False).status_code == 410   # engångs
+    for row in c.execute("SELECT * FROM audit_logg"):
+        assert kod not in str(row[:]) and losen not in str(row[:])
+    # Länken: bara i webbläsaren där lösenordet skrevs.
+    client.cookies.clear()
+    client.post("/inlogg", data={"epost": "vera@skola.se", "losenord": losen}, follow_redirects=False)
+    varde = re.search(r"/inlogg/lank/(\S+)", skickat[-1][2]).group(1)
+    from diarium.api import app
+    annan = TestClient(app)
+    assert annan.get(f"/inlogg/lank/{varde}").status_code == 200                       # GET gör ingenting
+    r = annan.post(f"/inlogg/lank/{varde}", follow_redirects=False)
+    assert r.status_code == 410 and "token" not in r.cookies                           # annan webbläsare: nej
+    r = client.post(f"/inlogg/lank/{varde}", follow_redirects=False)
+    assert r.status_code == 303 and r.cookies.get("token")
+
+
+def test_mejlet_som_inte_gar_ger_besked_och_lasser_inte_databasen(tmp_path, monkeypatch):
+    """Mejlet skickas efter transaktionen, i en tråd. Går det inte får personen veta det (användaren 2026-10-15)."""
+    client, db = _webb(tmp_path, monkeypatch)
+    c, aid, lank = _ny_anvandare(db)
+    with c:
+        losen = konto.visa_losenord(c, konto.hitta_lank(c, lank))
+    monkeypatch.setenv("DIARIUM_SMTP_HOST", "smtp.example")
+    las = []
+
+    def trasig(till, amne, text):
+        # Under sändningen ska databasen gå att skriva till: transaktionen är redan klar.
+        k = sqlite3.connect(db, timeout=0.1)
+        k.execute("BEGIN IMMEDIATE"); k.rollback(); k.close()
+        las.append(True)
+        raise OSError("ingen förbindelse")
+    monkeypatch.setattr("diarium.epost.skicka", trasig)
+    r = client.post("/inlogg", data={"epost": "vera@skola.se", "losenord": losen}, follow_redirects=False)
+    assert r.status_code == 502 and "kunde inte skickas" in r.text and las
+
+
+def test_demoknappen_loggar_inte_in_riktiga_konton(tmp_path, monkeypatch):
+    """I demon finns knappar för snabbinloggning. Ett konto med e-post får ingen knapp och ingen genväg."""
+    client, db = _webb(tmp_path, monkeypatch)
+    monkeypatch.setenv("DIARIUM_DEMO", "1")
+    c, aid, _ = _ny_anvandare(db)
+    assert "Vera" not in client.get("/inlogg").text
+    assert client.post("/inlogg/demo", data={"anvandare_id": str(aid)}, follow_redirects=False).status_code == 400

@@ -7,6 +7,7 @@ räcker: hashlib.scrypt för hash, secrets för slump. Inget nytt paket (ponytai
 import hashlib
 import os
 import secrets
+import threading
 import unicodedata
 from datetime import datetime, timedelta, timezone
 
@@ -19,6 +20,46 @@ LANK_TIMMAR = 24                 # engångslänk för inloggning (användaren 20
 KOD_MINUTER = 30                 # engångskod (användaren 2026-10-12)
 MAX_FORSOEK = 10                 # försök per konto, sparas i databasen (användaren 2026-10-12)
 MAX_PER_DAG = 10                 # nya länkar per dygn (användaren 2026-10-12)
+
+_UT = threading.local()
+
+
+class utkorg:
+    """Mejlen i en webbförfrågan väntar här tills transaktionen är klar (användaren 2026-10-15).
+
+    Förr skickades de mitt i transaktionen: databasen var låst och servern stod still medan SMTP svarade.
+    Nu: samla i with-blocket, skicka efteråt i en tråd med tidsgräns. Utan utkorg (CLI) skickas direkt."""
+
+    def __enter__(self):
+        self.brev = []
+        _UT.brev = self.brev
+        return self
+
+    def __exit__(self, *_):
+        _UT.brev = None
+
+    async def skicka(self, sekunder=15):
+        """True om alla mejl gick iväg. Felet loggas utan innehåll: texten kan bära en kod eller länk."""
+        import asyncio
+        import logging
+        from . import epost
+        for brev in self.brev:
+            try:
+                await asyncio.wait_for(asyncio.to_thread(epost.skicka, *brev), sekunder)
+            except Exception as e:  # SMTP-fel, nätet, tidsgränsen: personen får veta, servern står kvar
+                logging.getLogger(__name__).warning("Mejlet kunde inte skickas: %s", type(e).__name__)
+                return False
+        return True
+
+
+def _posta(till, amne, text):
+    lista = getattr(_UT, "brev", None)
+    if lista is None:
+        from . import epost
+        epost.skicka(till, amne, text)
+    else:
+        lista.append((till, amne, text))
+
 
 _INNEHALL = os.path.join(os.path.dirname(__file__), "content")
 _ORDLISTA = None
@@ -206,7 +247,7 @@ def starta(conn, anv_id, vem):
                  " VALUES (?, 'LANK', ?, ?, 'LOSEN', ?, ?)", (anv_id, anv["epost"], varde_hash(varde), t, t))
     logg(conn, vem, "ATERSTALLNING_START", "anvandare", anv_id)
     if epost.installd():
-        epost.skicka(anv["epost"], AMNE["LOSEN"], text_losen(anv["namn"], lank_url(varde, epost.publik_url())))
+        _posta(anv["epost"], AMNE["LOSEN"], text_losen(anv["namn"], lank_url(varde, epost.publik_url())))
     return varde
 
 
@@ -230,7 +271,7 @@ def glomt_lank(conn, anv_id):
     if epost.installd():
         text = text_losen(anv["namn"], lank_url(varde, epost.publik_url()))
         for adress in {anv["epost"], anv["aterhall_epost"] if anv["aterhall_verifierad_at"] else None} - {None, ""}:
-            epost.skicka(adress, AMNE["LOSEN"], text)
+            _posta(adress, AMNE["LOSEN"], text)
     return varde
 
 
@@ -269,7 +310,7 @@ def skicka_verifiering(conn, anv, vilken):
         conn.execute("INSERT INTO aktivering (anvandare_id, typ, epost, hash, gjord_for, skapad_at, foresl_at)"
                      " VALUES (?, ?, ?, ?, ?, ?, ?)", (anv["id"], typ, adress, varde_hash(v), vilken, t, t))
     if epost.installd():
-        epost.skicka(adress, AMNE[vilken].format(kod=kod),
+        _posta(adress, AMNE[vilken].format(kod=kod),
                      text_verifiering(anv["namn"], kod, lank_url(lank, epost.publik_url())))
     return kod
 
@@ -310,3 +351,59 @@ def satt_aterhall(conn, anv_id, adress):
         raise ValueError("Återställningsadressen måste vara en annan än inloggningsadressen.")
     conn.execute("UPDATE anvandare SET aterhall_epost = ?, aterhall_verifierad_at = NULL WHERE id = ?", (a, anv_id))
     return a
+
+
+# --- Tvåfaktor vid varje inloggning (IMY:s rekommendation, användaren 2026-10-15).
+# Rätt lösenord räcker inte. Ett mejl med kod och länk går till inloggningsadressen, och först
+# när koden är skriven (eller länken öppnad i samma webbläsare) blir det en inloggning.
+
+def text_inlogg(namn, kod, url):
+    """Mejlet med inloggningskoden: koden först, länken som alternativ."""
+    return (f"Hej {namn}!\n\n"
+            f"Din inloggningskod är: {kod}\n\n"
+            f"Skriv koden på inloggningssidan. Koden gäller i {KOD_MINUTER} minuter.\n\n"
+            f"Du kan också logga in med länken. Öppna den i samma webbläsare där du skrev lösenordet:\n{url}\n\n"
+            "Försökte du inte logga in nyss? Då kan någon känna till ditt lösenord. Byt det med "
+            "Glömt lösenordet? på inloggningssidan.\n\n"
+            f"Hälsningar\n{_avsandare()}")
+
+
+def starta_inlogg(conn, anv):
+    """Lösenordet stämde. Skicka kod och länk, returnera (webbläsarens värde, koden). Ingen commit.
+
+    Äldre väntande steg för kontot slutar gälla: bara det senaste mejlet fungerar."""
+    from . import epost
+    t = st_format(nu())
+    conn.execute("UPDATE inlogg_steg2 SET forbrukad_at = ? WHERE anvandare_id = ? AND forbrukad_at IS NULL",
+                 (t, anv["id"]))
+    webb, kod, lank = ny_lank(), ny_kod(), ny_lank()
+    conn.execute("INSERT INTO inlogg_steg2 (anvandare_id, webblasare_hash, kod_hash, lank_hash, skapad_at)"
+                 " VALUES (?, ?, ?, ?, ?)", (anv["id"], varde_hash(webb), varde_hash(kod), varde_hash(lank), t))
+    if epost.installd():
+        url = f"{epost.publik_url().rstrip('/')}/inlogg/lank/{lank}"
+        _posta(anv["epost"], f"Din inloggningskod: {kod}", text_inlogg(anv["namn"], kod, url))
+    return webb, kod
+
+
+def vantande_inlogg(conn, webb):
+    """Det väntande steget för webbläsaren, om det fortfarande gäller. Läser bara."""
+    if not webb:
+        return None
+    rad = conn.execute("SELECT s.*, a.epost, a.namn FROM inlogg_steg2 s JOIN anvandare a ON a.id = s.anvandare_id"
+                       " WHERE s.webblasare_hash = ? AND a.aktiv = 1", (varde_hash(webb),)).fetchone()
+    if rad is None or rad["forbrukad_at"] or int(rad["forsoek"]) >= MAX_FORSOEK:
+        return None
+    if tolka(rad["skapad_at"]) + timedelta(minutes=KOD_MINUTER) <= nu():
+        return None
+    return rad
+
+
+def prova_inlogg(conn, rad, kod=None, lank=None):
+    """Rätt kod eller länk förbrukar steget och ger True. Fel räknas; tio fel och steget är dött. Ingen commit."""
+    ratt = (kod is not None and secrets.compare_digest(varde_hash(kod), rad["kod_hash"])) or \
+           (lank is not None and secrets.compare_digest(varde_hash(lank), rad["lank_hash"]))
+    if not ratt:
+        conn.execute("UPDATE inlogg_steg2 SET forsoek = forsoek + 1 WHERE id = ?", (rad["id"],))
+        return False
+    conn.execute("UPDATE inlogg_steg2 SET forbrukad_at = ? WHERE id = ?", (st_format(nu()), rad["id"]))
+    return True

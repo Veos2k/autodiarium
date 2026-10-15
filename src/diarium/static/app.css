@@ -1664,7 +1664,7 @@ details.installning[open] > summary .kort-om { display: none; }
 .konto-stegrad span.nu { border-color: var(--primary); color: var(--text); font-weight: 600; }
 .konto-stegrad span.klar { border-color: var(--ok); }
 .konto-kort .kod-ruta { font-size: 1.6rem; letter-spacing: .5em; text-align: center; font-variant-numeric: tabular-nums;
-  max-width: 14rem; padding: .5rem .3rem .5rem .8rem; }
+  width: 100%; max-width: none; box-sizing: border-box; padding: .5rem .3rem .5rem .8rem; }
 .konto-kort .konto-fel::before { content: none; }
 .konto-igen { margin-top: .8rem; text-align: center; }
 .lank-knapp { background: none; border: 0; color: var(--primary); text-decoration: underline; padding: .3rem; cursor: pointer; font: inherit; }

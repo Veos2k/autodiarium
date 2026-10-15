@@ -189,6 +189,19 @@ CREATE TABLE IF NOT EXISTS aktivering (
 );
 CREATE INDEX IF NOT EXISTS idx_aktivering_anvandare ON aktivering(anvandare_id, typ);
 CREATE INDEX IF NOT EXISTS idx_aktivering_hash ON aktivering(hash);
+-- Tvåfaktor: varje inloggning med lösenord väntar på en kod eller länk ur mejlet (IMY, användaren 2026-10-15).
+-- webblasare_hash binder steget till webbläsaren där lösenordet skrevs. Bara hashar sparas.
+CREATE TABLE IF NOT EXISTS inlogg_steg2 (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    anvandare_id INTEGER NOT NULL REFERENCES anvandare(id),
+    webblasare_hash TEXT NOT NULL,
+    kod_hash TEXT NOT NULL,
+    lank_hash TEXT NOT NULL,
+    skapad_at TEXT NOT NULL,
+    forbrukad_at TEXT,
+    forsoek INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_inlogg_steg2_webb ON inlogg_steg2(webblasare_hash);
 
 
 CREATE TABLE IF NOT EXISTS audit_logg (

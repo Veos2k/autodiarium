@@ -82,7 +82,7 @@ class CSRFMiddleware:
         path = scope.get("path")
         # /hamta/ är den öppna sidan där personen hämtar sina handlingar. Den ändrar inget i en inloggad session.
         if (path == "/inlogg" or path == "/inlogg/demo" or path.startswith("/hamta/") or path == "/oppet/begar"
-                or path == "/glomt" or path.startswith("/aktivering/") or not cookie_header
+                or path == "/glomt" or path.startswith("/aktivering/") or path.startswith("/inlogg/") or not cookie_header
                 or "token=" not in cookie_header):
             # Not cookie-authenticated, let through
             await self.app(scope, receive, send)
@@ -2197,7 +2197,13 @@ async def anvandare_skapa(request: Request):
     epost_adr = konto_norm(body.get("epost"))
     if epost_adr:
         # Människor: e-post och engångslänk, lösenordet hämtas med länken (användarens regelverk 2026-10-12).
-        return _anvandare_skapa_med_epost(user, namn, roll, epost_adr)
+        from . import konto
+        with konto.utkorg() as ut:
+            svar = _anvandare_skapa_med_epost(user, namn, roll, epost_adr)
+        if not await ut.skicka():
+            raise HTTPException(502, "Användaren är tillagd, men mejlet kunde inte skickas. Försök igen med "
+                                     "Återställ konto om en stund.")
+        return svar
     # Program och API: en egen inloggningskod, som förut.
     token = str(body.get("token") or "")
     if not namn or len(token) < 8:
@@ -2234,11 +2240,9 @@ def konto_norm(v):
 
 
 def _anvandare_skapa_med_epost(user, namn, roll, adr):
-    """Ny person: raden skapas och en engångslänk går till adressen. Administratören ser aldrig länken (spec 8, 11)."""
+    """Ny person: raden skapas och en engångslänk går till adressen. Administratören ser aldrig länken (spec 8, 11).
+    Systemadminen får lägga till alla roller, även registratorer och systemadminer (användaren 2026-10-15)."""
     from . import epost, konto
-    if roll in ("ADMIN", "SYSADMIN"):
-        raise HTTPException(403, "Registratorer och systemadminer skapas med diarium-konto på servern.",
-                            headers={"X-Fel-Falt": "roll"})
     if not namn:
         raise HTTPException(400, "Skriv ett namn.", headers={"X-Fel-Falt": "namn"})
     if "@" not in adr:
@@ -2424,10 +2428,12 @@ async def anvandare_aterhallning(request: Request, id: int):
             raise HTTPException(409, "Ingen e-postserver. Länken kan inte skickas.")
         if not rad["epost"]:
             raise HTTPException(400, "Kontot har ingen e-postadress att skicka länken till.")
-        with conn:
+        with konto.utkorg() as ut, conn:
             lank = konto.starta(conn, id, str(user["id"]))
         if lank is None:
             raise HTTPException(409, "För många länkar under det senaste dygnet.")
+        if not await ut.skicka():
+            raise HTTPException(502, "Kontot är återställt, men mejlet kunde inte skickas. Försök igen om en stund.")
         return {"ok": True}
     finally:
         conn.close()

@@ -1980,7 +1980,7 @@ def register_ui_routes(app):
             conn = get_db()
             try:
                 demo_anvandare = [dict(r) for r in conn.execute(
-                    "SELECT id, namn, roll FROM anvandare WHERE aktiv = 1 ORDER BY id")]
+                    "SELECT id, namn, roll FROM anvandare WHERE aktiv = 1 AND epost IS NULL ORDER BY id")]
             finally:
                 conn.close()
         # Efter lösenordssidan: adressen är redan ifylld, markören står i lösenordsrutan (2026-10-15).
@@ -1998,6 +1998,122 @@ def register_ui_routes(app):
             logg(conn, "ANVANDARE", "INLOGG", tabell="anvandare", rad_id=row["id"], kanal="webb",
                  aktor_id=str(row["id"]))
         return sid
+
+    def _steg2_svar(request, webb, kod):
+        """Till kodsidan, med webbläsarens värde i en kaka. Utan e-postserver (demo) visas koden direkt."""
+        from . import epost as epost_mod
+        saker = os.environ.get("DIARIUM_HTTPS", "") == "1"
+        if epost_mod.installd():
+            resp = Response(status_code=303, headers={"Location": "/inlogg/kod"})
+        else:
+            resp = _steg2_sida(request, webb, kod=kod)
+        resp.set_cookie("inlogg2", webb, httponly=True, samesite="strict", secure=saker, path="/inlogg",
+                        max_age=60 * 60)
+        return resp
+
+    def _steg2_sida(request, webb, kod=None, fel=None, status=200, lank=None):
+        """Sidan för steg två: kodrutan, eller knappen för länken ur mejlet."""
+        from . import konto
+        conn = get_db()
+        try:
+            rad = konto.vantande_inlogg(conn, webb)
+        finally:
+            conn.close()
+        ctx = {"rad": rad, "kod": kod, "fel": fel, "lank": lank, "skola": _skola()}
+        html = render_template("inlogg_steg2.html", ctx)
+        return Response(html, status_code=status, media_type="text/html",
+                        headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
+
+    def _inloggad_svar(conn, rad, request):
+        """Steg två är klart: skapa sessionen och gå vidare. Kontot som inte är aktiverat fortsätter till
+        reservadressen."""
+        import secrets
+        anv = conn.execute("SELECT id, aktiverad_at FROM anvandare WHERE id = ?", (rad["anvandare_id"],)).fetchone()
+        sid = _inlogga_anvandare(conn, anv, request)
+        saker = os.environ.get("DIARIUM_HTTPS", "") == "1"
+        resp = Response(status_code=303, headers={"Location": "/" if anv["aktiverad_at"] else "/epost-verifiera"})
+        resp.set_cookie("token", sid, httponly=True, samesite="strict", secure=saker)
+        resp.set_cookie("csrf", secrets.token_urlsafe(), httponly=False, samesite="strict", secure=saker)
+        resp.delete_cookie("inlogg2", path="/inlogg")
+        return resp
+
+    @app.get("/inlogg/kod")
+    async def inlogg_kod(request: Request):
+        return _steg2_sida(request, request.cookies.get("inlogg2"))
+
+    @app.post("/inlogg/kod")
+    async def inlogg_kod_post(request: Request):
+        """Koden ur mejlet. Fel räknas per steg (tio) och per adress (spärren)."""
+        from . import konto
+        from .auth import SPARR
+        webb = request.cookies.get("inlogg2")
+        adress = request.client.host if request.client else "okänd"
+        kvar = SPARR.spärrad(adress)
+        if kvar:
+            return _steg2_sida(request, webb, fel=f"För många felaktiga försök. Vänta {max(1, kvar // 60)} minuter.",
+                               status=429)
+        kod = "".join(c for c in str((await request.form()).get("kod", "")) if c.isdigit())
+        conn = get_db()
+        try:
+            rad = konto.vantande_inlogg(conn, webb)
+            if rad is None:
+                return _steg2_sida(request, webb, status=410)
+            with conn:
+                ratt = konto.prova_inlogg(conn, rad, kod=kod)
+            if not ratt:
+                SPARR.misslyckad(adress)
+                return _steg2_sida(request, webb, fel="Koden stämmer inte. Kontrollera siffrorna och försök igen.",
+                                   status=401)
+            return _inloggad_svar(conn, rad, request)
+        finally:
+            conn.close()
+
+    @app.post("/inlogg/kod/ny")
+    async def inlogg_kod_ny(request: Request):
+        """Ett nytt mejl. Högst fem i timmen per konto, så att ingen kan översvämma inkorgen."""
+        from . import konto
+        webb = request.cookies.get("inlogg2")
+        conn = get_db()
+        try:
+            rad = konto.vantande_inlogg(conn, webb)
+            if rad is None:
+                return _steg2_sida(request, webb, status=410)
+            timme = konto.st_format(konto.nu() - timedelta(hours=1))
+            if conn.execute("SELECT COUNT(*) FROM inlogg_steg2 WHERE anvandare_id = ? AND skapad_at > ?",
+                            (rad["anvandare_id"], timme)).fetchone()[0] >= 5:
+                return _steg2_sida(request, webb, fel="Du har fått många mejl den senaste timmen. Använd det senaste, "
+                                                      "eller vänta en stund.", status=429)
+            anv = conn.execute("SELECT id, namn, epost FROM anvandare WHERE id = ?", (rad["anvandare_id"],)).fetchone()
+            with konto.utkorg() as ut, conn:
+                ny_webb, kod = konto.starta_inlogg(conn, anv)
+        finally:
+            conn.close()
+        if not await ut.skicka():
+            return _steg2_sida(request, webb, fel="Mejlet kunde inte skickas just nu. Försök igen om en stund.", status=502)
+        return _steg2_svar(request, ny_webb, kod)
+
+    @app.get("/inlogg/lank/{varde}")
+    async def inlogg_lank(request: Request, varde: str):
+        """Länken ur mejlet visar bara en knapp. E-postprogram som provöppnar länkar loggar inte in någon."""
+        return _steg2_sida(request, request.cookies.get("inlogg2"), lank=varde)
+
+    @app.post("/inlogg/lank/{varde}")
+    async def inlogg_lank_post(request: Request, varde: str):
+        """Länken gäller bara i webbläsaren där lösenordet skrevs (kakan), annars kunde den som läser
+        mejlet logga in utan lösenordet."""
+        from . import konto
+        webb = request.cookies.get("inlogg2")
+        conn = get_db()
+        try:
+            rad = konto.vantande_inlogg(conn, webb)
+            if rad is not None:
+                with conn:
+                    ratt = konto.prova_inlogg(conn, rad, lank=varde)
+                if ratt:
+                    return _inloggad_svar(conn, rad, request)
+        finally:
+            conn.close()
+        return _steg2_sida(request, None, status=410, lank=varde)
 
     @app.post("/inlogg")
     async def inlogg_post(request: Request):
@@ -2021,7 +2137,7 @@ def register_ui_routes(app):
                 return fel(f"För många felaktiga försök. Vänta {max(1, kvar // 60)} minuter och försök igen.", 429)
             conn = get_db()
             try:
-                rad = conn.execute("SELECT id, namn, roll, aktiv, losen_hash, aktiverad_at FROM anvandare "
+                rad = conn.execute("SELECT id, namn, epost, roll, aktiv, losen_hash, aktiverad_at FROM anvandare "
                                    "WHERE lower(epost) = ? AND aktiv = 1", (konto_mod.norm_epost(epost),)).fetchone()
                 if not rad or not rad["losen_hash"] or not konto_mod.stammer_losenord(losenord, rad["losen_hash"]):
                     if SPARR.misslyckad(adress):
@@ -2029,17 +2145,17 @@ def register_ui_routes(app):
                         with conn:
                             logg(conn, "SYSTEM", "INLOGG_SPARRAD", kanal="webb", efter=json.dumps({"adress": adress}))
                     return fel("E-postadressen eller lösenordet stämmer inte.", 401)
-                sid = _inlogga_anvandare(conn, rad, request)
+                # Rätt lösenord räcker inte: steg två är en kod eller länk i mejlet (IMY, användaren 2026-10-15).
+                with konto_mod.utkorg() as ut, conn:
+                    webb, kod = konto_mod.starta_inlogg(conn, rad)
+                    from .db import logg
+                    logg(conn, "ANVANDARE", "INLOGG_STEG2", tabell="anvandare", rad_id=rad["id"], kanal="webb",
+                         aktor_id=str(rad["id"]))
             finally:
                 conn.close()
-            import secrets
-            saker = os.environ.get("DIARIUM_HTTPS", "") == "1"
-            # Resan är inte slut: kontot är inte klar förrän båda e-postadresserna är verifierade.
-            mal = "/" if rad["aktiverad_at"] else "/epost-verifiera"
-            resp = Response(status_code=303, headers={"Location": mal})
-            resp.set_cookie("token", sid, httponly=True, samesite="strict", secure=saker)
-            resp.set_cookie("csrf", secrets.token_urlsafe(), httponly=False, samesite="strict", secure=saker)
-            return resp
+            if not await ut.skicka():
+                return fel("Mejlet kunde inte skickas just nu. Försök igen om en stund.", 502)
+            return _steg2_svar(request, webb, kod)
 
         if not token:
             return fel("Skriv din e-postadress och ditt lösenord.", 400)
@@ -2082,7 +2198,9 @@ def register_ui_routes(app):
             raise HTTPException(400)
         conn = get_db()
         try:
-            rad = conn.execute("SELECT id, namn, roll, aktiv FROM anvandare WHERE id = ?", (int(anv_id),)).fetchone()
+            # Riktiga konton (med e-post) loggar bara in med lösenord och kod, även i demon (2026-10-15).
+            rad = conn.execute("SELECT id, namn, roll, aktiv FROM anvandare WHERE id = ? AND epost IS NULL",
+                               (int(anv_id),)).fetchone()
             row = dict(rad) if rad else None
             if not row or not row.get("aktiv"):
                 raise HTTPException(400)
@@ -2193,8 +2311,9 @@ def register_ui_routes(app):
                 rad = conn.execute("SELECT id FROM anvandare WHERE lower(epost) = ? AND aktiv = 1"
                                    " AND roll NOT IN ('ADMIN','SYSADMIN')", (epost,)).fetchone()
                 if rad:
-                    with conn:
+                    with konto.utkorg() as ut, conn:
                         konto.glomt_lank(conn, rad["id"])
+                    await ut.skicka()  # samma svar oavsett, så att ingen kan lista adresser
                 else:
                     SPARR.misslyckad(adress)
             finally:
@@ -2239,7 +2358,7 @@ def register_ui_routes(app):
             raise HTTPException(400)
         conn = get_db()
         try:
-            with conn:
+            with konto.utkorg() as ut, conn:
                 if vilken == "ATERHALL":
                     try:
                         konto.satt_aterhall(conn, user["id"], str(form.get("aterhall_epost") or ""))
@@ -2248,6 +2367,8 @@ def register_ui_routes(app):
                 anv = conn.execute("SELECT id, namn, epost, aterhall_epost FROM anvandare WHERE id = ?",
                                    (user["id"],)).fetchone()
                 kod = konto.skicka_verifiering(conn, anv, vilken)
+            if not await ut.skicka():
+                return _verifiera_sida(request, user, status=502, fel="Mejlet kunde inte skickas just nu. Försök igen om en stund.")
             if kod is None:
                 return _verifiera_sida(request, user, status=429,
                                        fel="För många länkar under det senaste dygnet. Försök igen i morgon.")

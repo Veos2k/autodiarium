@@ -423,9 +423,9 @@ finns kvar i loggen. <strong>Återställ konto</strong> om någon har tappat bor
 </div>
 <section class="kort">
 <h3>Lägg till användare</h3>
-<p>Personen får ett mejl med en engångslänk. Med länken hämtar hen sitt lösenord, som visas en gång. Sedan bekräftar
-hen sin e-postadress och en reservadress. Du ser aldrig lösenordet eller länken. Registratorer och systemadminer skapas
-med <code>diarium-konto</code> på servern. En ny person får besluta om maskning och avslag först när hen finns med i
+<p>Personen får ett mejl med en engångslänk. Med länken hämtar hen sitt lösenord, som visas en gång. Sedan lägger
+hen till en reservadress. Du ser aldrig lösenordet eller länken. Du kan lägga till alla roller, även registratorer och
+fler systemadminer. Ge rollen systemadmin bara till den som ska sköta användare och säkerhetskopior. En ny person får besluta om maskning och avslag först när hen finns med i
 ett underskrivet delegationsbeslut (Vem får besluta, nedan).</p>
 <form hx-post="/api/anvandare" hx-disabled-elt="button">
     <div class="form-row">
@@ -439,7 +439,7 @@ ett underskrivet delegationsbeslut (Vem får besluta, nedan).</p>
     <div class="form-row">
         <label for="ny-roll">Roll</label>
         <select id="ny-roll" name="roll">
-            {% for k, v in ROLLNAMN.items() if k not in ("ADMIN", "SYSADMIN") %}<option value="{{ k }}">{{ v }}</option>{% endfor %}
+            {% for k, v in ROLLNAMN.items() %}<option value="{{ k }}"{% if k == "BESLUTSFATTARE" %} selected{% endif %}>{{ v }}</option>{% endfor %}
         </select>
     </div>
     <button type="submit" data-skickar="Skickar inbjudan …">Lägg till och skicka inbjudan</button>

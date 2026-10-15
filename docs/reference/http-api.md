@@ -17,7 +17,7 @@ The Swedish words in the paths are explained in the [glossary](glossary.md). Who
 
 **CSRF.** A request that changes something (`POST`, `PUT`, `PATCH`, `DELETE`) with the session cookie must send the
 value of the `csrf` cookie, in the header `X-CSRF` or the form field `csrf`. Requests with `Authorization: Bearer`,
-and the routes `/inlogg`, `/inlogg/demo`, `/glomt`, `/aktivering/…` and `/hamta/…`, do not need it.
+and the routes `/inlogg`, `/inlogg/…`, `/glomt`, `/aktivering/…` and `/hamta/…`, do not need it.
 
 **Step-up.** A program that decides must confirm it with its own login code: the form field `step_up`, or the
 header `X-Step-Up`. In the web the person confirms the decision with a popup instead (2026-10-12), because the
@@ -42,7 +42,7 @@ Some also take JSON. `PUT /api/installningar` takes a JSON object.
 curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=protokoll"
 ```
 
-**Public routes.** Without login: `/inlogg`, `/glomt`, `/aktivering/…`, `/hamta/…`, `/oppet…` (when the open diarium is on), `/hjalp`, `/hjalp/externa/…`, `/tema.css`, `/tema-bild/…`, `/static/…`,
+**Public routes.** Without login: `/inlogg`, `/inlogg/…`, `/glomt`, `/aktivering/…`, `/hamta/…`, `/oppet…` (when the open diarium is on), `/hjalp`, `/hjalp/externa/…`, `/tema.css`, `/tema-bild/…`, `/static/…`,
 `/favicon.ico`. Only `/hamta/…`, `/aktivering/…`, `/oppet…` (if used), `/static/…`, `/tema.css` and the public help need to be reachable from the internet.
 
 **Static files** are served from `/static/` (style sheet, scripts, icons, theme artwork).
@@ -75,8 +75,13 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/inlogg/demo` | public (demo mode only) | One-click login (only with DIARIUM_DEMO=1) |
 | `GET` | `/aktivering/{varde}` | public | The one-time link page: only a button. Opening the link does nothing, because mail programs may open links |
 | `POST` | `/aktivering/{varde}` | public | The click: shows the new password once, or confirms an e-mail address. Never cached, no referrer, no third-party assets |
+| `GET` | `/inlogg/kod` | public | Login step two: the code field. Every password login needs it (two-factor, IMY) |
+| `POST` | `/inlogg/kod` | public | The code from the mail. Right code starts the session; ten wrong codes kill the step |
+| `POST` | `/inlogg/kod/ny` | public | A new mail with code and link, at most five per hour per account |
+| `GET` | `/inlogg/lank/{varde}` | public | The login link from the mail: only a button |
+| `POST` | `/inlogg/lank/{varde}` | public | The click: logs in, but only in the browser where the password was typed |
 | `GET` | `/glomt` | public | Forgotten password: the e-mail form |
-| `POST` | `/glomt` | public | Start the recovery for an ordinary user. The answer is always the same, so nobody can list the addresses in the diary |
+| `POST` | `/glomt` | public | Send a link for a new password to an ordinary user. Nothing changes until the link is used. The answer is always the same, so nobody can list the addresses in the diary |
 | `GET` | `/epost-verifiera` | logged in | Confirm the e-mail addresses: only the next step is shown |
 | `POST` | `/epost-verifiera/skicka` | logged in | Send code and link to one of the addresses. Without an SMTP server the code is shown on the screen |
 | `POST` | `/epost-verifiera/kod` | logged in | The code from the mail. Ten wrong attempts kill the code |
