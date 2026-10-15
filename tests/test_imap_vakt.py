@@ -95,15 +95,14 @@ def test_paslag_igen_borjar_om_fran_nu(env):
     assert c.execute("SELECT COUNT(*) FROM installning WHERE nyckel = 'imap_senaste_uid'").fetchone()[0] == 0
 
 
-def test_idle_vantar_pa_exists(env):
+def test_idle_vantar_med_select_och_kan_lasa_efterat(monkeypatch):
+    """IDLE väntar med select, inte med en tidsgräns på uttaget: efter en tidsgräns går uttaget inte att läsa
+    (OSError: cannot read from timed out object, sett i demon 2026-10-15). Efter en minut läser vi ändå."""
+    import select
     from diarium import watch
 
-    class Sock:
-        def settimeout(self, s):
-            self.s = s
-
     class Idle:
-        sock = Sock()
+        sock = object()
 
         def __init__(self, rader):
             self.rader, self.skickat = list(rader), []
@@ -115,15 +114,15 @@ def test_idle_vantar_pa_exists(env):
             self.skickat.append(b)
 
         def readline(self):
-            r = self.rader.pop(0)
-            if isinstance(r, Exception):
-                raise r
-            return r
+            return self.rader.pop(0)
 
+    vantat = []
+    monkeypatch.setattr(select, "select", lambda r, w, x, t: (vantat.append(t) or r, [], []))
     i = Idle([b"+ idling\r\n", b"* 12 EXISTS\r\n", b"A1 OK IDLE terminated\r\n"])
-    assert watch._idle(i) is True and i.skickat == [b"A1 IDLE\r\n", b"DONE\r\n"]
-    i = Idle([b"+ idling\r\n", TimeoutError(), b"A1 OK\r\n"])
-    assert watch._idle(i) is False                                       # 20 minuter utan mejl: fråga igen
+    assert watch._idle(i) is True and i.skickat == [b"A1 IDLE\r\n", b"DONE\r\n"] and vantat == [60]
+    monkeypatch.setattr(select, "select", lambda r, w, x, t: ([], [], []))
+    i = Idle([b"+ idling\r\n", b"A1 OK\r\n"])
+    assert watch._idle(i) is False and not i.rader
 
 
 def test_laget_visar_aldrig_losenordet(env):

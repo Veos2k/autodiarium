@@ -252,19 +252,18 @@ def _imap_lage(conn, antal, fel, ansluten):
                      (json.dumps(rad, ensure_ascii=False),))
 
 
-def _idle(imap, sekunder=20 * 60):
-    """Vänta tills Gmail säger att ett mejl har kommit (IMAP IDLE), högst sekunder. True om nytt mejl."""
+def _idle(imap, sekunder=60):
+    """Vänta med IMAP IDLE tills servern säger att något har hänt, högst sekunder. True om servern hörde av sig.
+
+    Vi väntar med select och inte med en tidsgräns på uttaget: efter en tidsgräns går uttaget inte att läsa från
+    igen (OSError: cannot read from timed out object). Efter högst en minut läser vi brevlådan ändå, så ett mejl
+    kommer in även om servern inte säger till."""
+    import select
     tag = imap._new_tag()
     imap.send(tag + b" IDLE\r\n")
     while not imap.readline().startswith(b"+"):
         pass
-    imap.sock.settimeout(sekunder)
-    nytt = False
-    try:
-        nytt = b"EXISTS" in imap.readline()
-    except (TimeoutError, OSError):
-        pass
-    imap.sock.settimeout(60)
+    nytt = bool(select.select([imap.sock], [], [], sekunder)[0])
     imap.send(b"DONE\r\n")
     while not imap.readline().startswith(tag):
         pass
@@ -294,7 +293,7 @@ def imap_vakt():
                 senaste, nya = _imap_hamta(conn, store, imap, senaste)
                 antal, fel = antal + nya, None
                 _imap_lage(conn, antal, fel, True)
-                _idle(imap)  # nytt mejl eller 20 minuter: hämta igen
+                _idle(imap)  # nytt mejl eller en minut: hämta igen
             imap.logout()
         except Exception as e:
             fel = str(e)[:200]
