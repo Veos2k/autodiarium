@@ -3388,6 +3388,8 @@ def register_ui_routes(app):
             "epost": epost_visning,
             "epost_env": epost_env,
             "epost_pass_sparat": epost_pass_sparat,
+            "imap_pa": settings.get("imap_pa", ""), "imap_host": settings.get("imap_host", ""),
+            "imap_lage": json.loads(settings.get("imap_lage") or "{}"),
             "user": user,
             "backup": backup,
             "inlamningsmappar": inlamningsmappar, "mapp_lage": mapp_lage,

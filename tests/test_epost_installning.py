@@ -99,8 +99,8 @@ def test_miljovariabeln_vinner(env, monkeypatch):
     assert "satt på servern" in client.get("/installningar").text
 
 
-def test_avsandaren_heter_diarium_automail(monkeypatch):
-    """Namnet i inkorgen är Diarium [automail] (användaren 2026-10-15)."""
+def test_avsandaren_heter_diarium_logga_in(monkeypatch):
+    """Namnet i inkorgen är Diarium [logga in] (användaren 2026-10-15, förut [automail])."""
     monkeypatch.setenv("DIARIUM_SMTP_HOST", "smtp.example")
     monkeypatch.setenv("DIARIUM_SMTP_FROM", "diarium@skola.se")
     skickat = []
@@ -116,4 +116,4 @@ def test_avsandaren_heter_diarium_automail(monkeypatch):
     monkeypatch.setattr("smtplib.SMTP", Falsk)
     from diarium import epost
     epost.skicka("a@b.se", "Ämne", "Text")
-    assert skickat[0]["From"] == "\"Diarium [automail]\" <diarium@skola.se>"
+    assert skickat[0]["From"] == "\"Diarium [logga in]\" <diarium@skola.se>"

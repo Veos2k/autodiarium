@@ -1,8 +1,10 @@
-"""Intake watcher: polls scanner folder and IMAP."""
+"""Intake: kollar inlämningsmapparna var 30:e sekund och vakar på IMAP efter mejl som kommer in."""
+import json
 import os
 import re
 import time
 import shutil
+import threading
 import email
 import email.policy
 import imaplib
@@ -191,13 +193,123 @@ def poll_imap():
         conn.close()
 
 
+def _imap_start(conn, imap):
+    """Var vi var i brevlådan: det senaste uid vi läst. Första gången sätts det till UIDNEXT - 1, så att den
+    gamla brevlådan aldrig importeras (användaren 2026-10-15)."""
+    rad = conn.execute("SELECT varde FROM installning WHERE nyckel = 'imap_senaste_uid'").fetchone()
+    if rad:
+        return int(rad["varde"])
+    senaste = int(imap.response("UIDNEXT")[1][0]) - 1
+    with conn:
+        conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('imap_senaste_uid', ?)",
+                     (str(senaste),))
+    return senaste
+
+
+def _imap_hamta(conn, store, imap, senaste):
+    """Registrera mejl med uid större än senaste, som poll_imap gör. Returnerar (senaste, antal nya).
+
+    IMAP svarar med det sista mejlet även om intervallet går utanför, därför hoppar vi över uid <= senaste."""
+    nya = 0
+    status, svar = imap.uid("search", None, f"UID {senaste + 1}:*")
+    if status != "OK" or not svar or not svar[0]:
+        return senaste, 0
+    for uid in [u.decode() for u in svar[0].split()]:
+        if int(uid) <= senaste:
+            continue
+        status, data = imap.uid("fetch", uid, "(INTERNALDATE BODY.PEEK[])")
+        if status != "OK" or not data or not data[0]:
+            continue
+        inkom = mottagen(data[0][0])
+        raw = data[0][1]
+        if isinstance(raw, str):
+            raw = raw.encode("utf-8")
+        msg = email.message_from_bytes(raw, policy=email.policy.default)
+        message_id = msg.get("Message-ID")
+        try:
+            ingest(conn, store, raw, f"imap-{message_id or 'unknown'}.eml", "application/eml",
+                   aktor=("SYSTEM", "imap"), inkom=inkom)
+            imap.uid("store", uid, "+FLAGS", r"\Seen")
+            print(f"Ingested IMAP: {message_id or 'unknown'}")
+            nya += 1
+        except Exception as e:
+            print(f"Error ingesting IMAP {message_id}: {e}")
+        senaste = int(uid)
+        # Spara var vi är efter varje mejl. Annars läses samma mejl in igen efter en omstart.
+        with conn:
+            conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('imap_senaste_uid', ?)",
+                         (str(senaste),))
+    return senaste, nya
+
+
+def _imap_lage(conn, antal, fel, ansluten):
+    """Skriv mailkällans läge till inställningstabellen, så att sidan kan visa det. Aldrig lösenord eller mejl."""
+    from datetime import datetime, timezone
+    rad = {"at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "antal": antal, "fel": fel,
+           "ansluten": ansluten}
+    with conn:
+        conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('imap_lage', ?)",
+                     (json.dumps(rad, ensure_ascii=False),))
+
+
+def _idle(imap, sekunder=20 * 60):
+    """Vänta tills Gmail säger att ett mejl har kommit (IMAP IDLE), högst sekunder. True om nytt mejl."""
+    tag = imap._new_tag()
+    imap.send(tag + b" IDLE\r\n")
+    while not imap.readline().startswith(b"+"):
+        pass
+    imap.sock.settimeout(sekunder)
+    nytt = False
+    try:
+        nytt = b"EXISTS" in imap.readline()
+    except (TimeoutError, OSError):
+        pass
+    imap.sock.settimeout(60)
+    imap.send(b"DONE\r\n")
+    while not imap.readline().startswith(tag):
+        pass
+    return nytt
+
+
+def imap_vakt():
+    """Vaka på mailkällan: hämta mejl som kommer in och vänta sedan med IMAP IDLE. Körs i en tråd från main().
+
+    Kontot läses om för varje varv, så att det går att stänga av på webben. Ett fel skriver vi och väntar 30 s
+    med, sedan kopplar vi upp igen. Läget syns som imap_lage."""
+    from . import epost
+    conn = connect(os.environ.get("DIARIUM_DB", "data/diarium.db"))
+    store = get_store()
+    antal, fel = 0, None
+    while True:
+        konto = epost.imap_konto()
+        if not konto:
+            time.sleep(30)
+            continue
+        try:
+            imap = imaplib.IMAP4_SSL(konto[0], ssl_context=ssl.create_default_context(), timeout=60)
+            imap.login(konto[1], konto[2])
+            imap.select("INBOX")
+            senaste = _imap_start(conn, imap)
+            while epost.imap_konto():
+                senaste, nya = _imap_hamta(conn, store, imap, senaste)
+                antal, fel = antal + nya, None
+                _imap_lage(conn, antal, fel, True)
+                _idle(imap)  # nytt mejl eller 20 minuter: hämta igen
+            imap.logout()
+        except Exception as e:
+            fel = str(e)[:200]
+            print(f"IMAP error: {e}")
+            _imap_lage(conn, antal, fel, False)
+            time.sleep(30)
+
+
 def main(argv=None):
     """Main watcher loop."""
     import argparse
     argparse.ArgumentParser(
         prog="diarium-watch",
-        description="Hämta nya handlingar var 30:e sekund: filer i skannermappen (DIARIUM_SCAN_DIR) och olästa mejl "
-                    "(IMAP_HOST, IMAP_USER, IMAP_PASS). Skolans egna dokument, till exempel tjänsteanteckningar, läggs i "
+        description="Hämtar filer i skannermappen var 30:e sekund (DIARIUM_SCAN_DIR) och mejl som kommer in, direkt "
+                    "(IMAP IDLE, med IMAP_HOST, IMAP_USER, IMAP_PASS eller Inställningar -> E-post). Skolans egna dokument, till exempel tjänsteanteckningar, läggs i "
                     "DIARIUM_EGNA_DIR. Databasen är DIARIUM_DB och filförrådet DIARIUM_STORE.").parse_args(argv)
     scan_dir = os.environ.get("DIARIUM_SCAN_DIR")
     egna_dir = os.environ.get("DIARIUM_EGNA_DIR")
@@ -206,6 +318,7 @@ def main(argv=None):
             os.makedirs(d, exist_ok=True)
 
     print(f"Watcher started. Scan dir: {scan_dir}")
+    threading.Thread(target=imap_vakt, daemon=True).start()
 
     while True:
         # Poll folder
@@ -225,13 +338,7 @@ def main(argv=None):
         except Exception as e:
             print(f"Inlämningsmappar poll error: {e}")
 
-        # Poll IMAP
-        try:
-            poll_imap()
-        except Exception as e:
-            print(f"IMAP poll error: {e}")
-
-        # ponytail: poll, no IMAP IDLE
+        # ponytail: mapparna pollas, ingen inotify
         time.sleep(30)
 
 

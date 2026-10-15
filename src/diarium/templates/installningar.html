@@ -528,6 +528,23 @@ för appar på <code>myaccount.google.com/apppasswords</code>. Skriv <code>smtp.
         {% endif %}
         <small>Utåt ska adressen börja på https. Bara den egna datorn får vara http.</small>
     </div>
+    <h4>Ta emot mejl</h4>
+    <p><small>Mejl som kommer till diariets adress läses in med detsamma, tillsammans med bilagorna, och AI-stödet
+    börjar på dem. Samma lösenord för appar som ovan. Det som redan finns i brevlådan läses inte in.</small></p>
+    <div class="form-row">
+        <input type="hidden" name="imap_pa" value="0">
+        <label><input type="checkbox" name="imap_pa" value="1"{% if imap_pa == "1" %} checked{% endif %}> Läs in mejl som kommer till diariets adress</label>
+    </div>
+    <div class="form-row">
+        <label for="imap_host">IMAP-server</label>
+        <input type="text" id="imap_host" name="imap_host" value="{{ imap_host }}" placeholder="imap.gmail.com">
+        <small>Lämna tom om SMTP-servern är smtp.gmail.com. Annars: imap.<em>din-server</em></small>
+    </div>
+    {% if imap_lage.ansluten %}
+    <p role="status">Ansluten – väntar på mejl.</p>
+    {% elif imap_lage.fel %}
+    <p role="status">Inte ansluten: {{ imap_lage.fel }}</p>
+    {% endif %}
     <button type="submit">Bekräfta ändringarna</button>
     <p><small>Den här knappen sparar. De andra delarna på sidan sparas i tysthet när du lämnar ett fält;
     lösenordsrutan ska inte göra det.</small></p>

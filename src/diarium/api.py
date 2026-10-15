@@ -501,7 +501,8 @@ async def installningar_uppgifter_post(request: Request):
         conn.close()
 
 
-EPOST_NYCKLAR = ("smtp_host", "smtp_port", "smtp_user", "smtp_pass", "smtp_from", "publik_url")
+EPOST_NYCKLAR = ("smtp_host", "smtp_port", "smtp_user", "smtp_pass", "smtp_from", "publik_url",
+                 "imap_pa", "imap_host")
 
 
 def _epost_fel(nyckel, val):
@@ -543,6 +544,9 @@ async def installningar_epost_post(request: Request):
                 fore = conn.execute("SELECT varde FROM installning WHERE nyckel = ?", (nyckel,)).fetchone()
                 if (fore["varde"] if fore else "") == val:
                     continue
+                if nyckel == "imap_pa" and val == "1":
+                    # Påslaget nu: bara mejl som kommer härefter läses in, inte det som kom medan det var av.
+                    conn.execute("DELETE FROM installning WHERE nyckel = 'imap_senaste_uid'")
                 if val:
                     conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES (?, ?)", (nyckel, val))
                 elif fore:

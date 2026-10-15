@@ -8,6 +8,8 @@ Så lägger en utvecklare till en källa:
 """
 import os
 
+from . import epost
+
 
 class Kalla:
     id = ""
@@ -35,7 +37,7 @@ class Epost(Kalla):
 
     @property
     def status(self):
-        return "AKTIV" if all(os.environ.get(k) for k in ("IMAP_HOST", "IMAP_USER", "IMAP_PASS")) else "EJ_INSTALLD"
+        return "AKTIV" if epost.imap_konto() else "EJ_INSTALLD"
 
 
 class Skanner(Kalla):

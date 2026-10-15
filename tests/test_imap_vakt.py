@@ -1,0 +1,135 @@
+"""Gate (senior): mejl till diariets adress läses in direkt, med IMAP IDLE (användaren 2026-10-15).
+
+Bara mejl som kommer efter att det slogs på läses in. Var vi är i brevlådan sparas efter varje mejl,
+så att inget läses in två gånger efter en omstart. Lösenordet hamnar aldrig i läget som visas på sidan.
+"""
+import json
+import os
+import sqlite3
+import sys
+
+import pytest
+
+sys.path.insert(0, os.path.dirname(__file__))
+from test_ui_flows import env, logga_in  # noqa: E402,F401
+
+HEMLIGT = "abcd-efgh-ijkl-mnop"
+MEJL = (b"From: Karin <karin@example.se>\r\nTo: diarium@skola.se\r\nSubject: Fakturan\r\n"
+        b"Message-ID: <m%d@example.se>\r\nDate: Thu, 15 Oct 2026 20:00:00 +0200\r\n\r\nHej! Se fakturan.\r\n")
+
+
+@pytest.fixture(autouse=True)
+def _ren_miljo(monkeypatch):
+    for k in ("IMAP_HOST", "IMAP_USER", "IMAP_PASS", "DIARIUM_SMTP_HOST", "DIARIUM_SMTP_USER", "DIARIUM_SMTP_PASS"):
+        monkeypatch.delenv(k, raising=False)
+
+
+class FalskImap:
+    """En brevlåda i minnet med samma svar som imaplib ger."""
+
+    def __init__(self, uids, uidnext):
+        self.uids, self.uidnext, self.sett = list(uids), uidnext, []
+
+    def response(self, namn):
+        return "OK", [str(self.uidnext).encode()]
+
+    def uid(self, kommando, *arg):
+        if kommando == "search":
+            fran = int(arg[1].split()[1].split(":")[0])
+            traff = [u for u in self.uids if u >= fran] or self.uids[-1:]   # IMAP ger sista mejlet ändå
+            return "OK", [" ".join(map(str, traff)).encode()]
+        if kommando == "fetch":
+            u = int(arg[0])
+            return "OK", [(b'%d (UID %d INTERNALDATE "15-Oct-2026 20:00:01 +0200" BODY[] {99}' % (u, u), MEJL % u)]
+        if kommando == "store":
+            self.sett.append(int(arg[0]))
+            return "OK", [b""]
+
+
+def _spara(client, **falt):
+    return client.post("/api/installningar/epost", data=falt, headers={"X-CSRF": client.cookies.get("csrf")})
+
+
+def test_installningen_slar_pa_och_hittar_gmails_imapserver(env):
+    client, db = env
+    logga_in(client, "SYSADMIN")
+    from diarium import epost
+    assert _spara(client, smtp_host="smtp.gmail.com", smtp_user="diarium@skola.se", smtp_pass=HEMLIGT,
+                  imap_pa="0").status_code < 300
+    assert epost.imap_konto() is None                                   # av
+    assert _spara(client, imap_pa="1").status_code < 300
+    assert epost.imap_konto() == ("imap.gmail.com", "diarium@skola.se", HEMLIGT)
+    assert _spara(client, imap_host="imap.skola.se").status_code < 300
+    assert epost.imap_konto()[0] == "imap.skola.se"
+    sida = client.get("/installningar").text
+    assert 'name="imap_pa"' in sida and HEMLIGT not in sida
+
+
+def test_bara_nya_mejl_och_inget_tva_ganger(env, tmp_path):
+    client, db = env
+    from diarium import watch
+    from diarium.store import Store
+    conn = watch.connect(db)
+    store = Store(str(tmp_path / "obj"))
+    fore = conn.execute("SELECT COUNT(*) FROM handling").fetchone()[0]
+    brevlada = FalskImap([5, 6, 7], uidnext=8)
+    senaste = watch._imap_start(conn, brevlada)
+    assert senaste == 7                                                  # det gamla läses aldrig in
+    assert watch._imap_hamta(conn, store, brevlada, senaste) == (7, 0)   # sista mejlet kommer tillbaka: hoppas över
+    brevlada.uids += [8, 9]
+    senaste, nya = watch._imap_hamta(conn, store, brevlada, senaste)
+    assert (senaste, nya) == (9, 2) and brevlada.sett == [8, 9]
+    assert conn.execute("SELECT COUNT(*) FROM handling").fetchone()[0] == fore + 2
+    # Efter en omstart börjar vi där vi slutade
+    assert watch._imap_start(conn, FalskImap([5, 6, 7, 8, 9], uidnext=10)) == 9
+
+
+def test_paslag_igen_borjar_om_fran_nu(env):
+    client, db = env
+    logga_in(client, "SYSADMIN")
+    c = sqlite3.connect(db)
+    with c:
+        c.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('imap_senaste_uid', '3')")
+    _spara(client, smtp_host="smtp.gmail.com", smtp_user="d@skola.se", smtp_pass=HEMLIGT, imap_pa="0")
+    _spara(client, imap_pa="1")
+    assert c.execute("SELECT COUNT(*) FROM installning WHERE nyckel = 'imap_senaste_uid'").fetchone()[0] == 0
+
+
+def test_idle_vantar_pa_exists(env):
+    from diarium import watch
+
+    class Sock:
+        def settimeout(self, s):
+            self.s = s
+
+    class Idle:
+        sock = Sock()
+
+        def __init__(self, rader):
+            self.rader, self.skickat = list(rader), []
+
+        def _new_tag(self):
+            return b"A1"
+
+        def send(self, b):
+            self.skickat.append(b)
+
+        def readline(self):
+            r = self.rader.pop(0)
+            if isinstance(r, Exception):
+                raise r
+            return r
+
+    i = Idle([b"+ idling\r\n", b"* 12 EXISTS\r\n", b"A1 OK IDLE terminated\r\n"])
+    assert watch._idle(i) is True and i.skickat == [b"A1 IDLE\r\n", b"DONE\r\n"]
+    i = Idle([b"+ idling\r\n", TimeoutError(), b"A1 OK\r\n"])
+    assert watch._idle(i) is False                                       # 20 minuter utan mejl: fråga igen
+
+
+def test_laget_visar_aldrig_losenordet(env):
+    client, db = env
+    from diarium import watch
+    conn = watch.connect(db)
+    watch._imap_lage(conn, 3, "[AUTHENTICATIONFAILED] Invalid credentials", False)
+    lage = json.loads(conn.execute("SELECT varde FROM installning WHERE nyckel = 'imap_lage'").fetchone()[0])
+    assert lage["antal"] == 3 and lage["ansluten"] is False and HEMLIGT not in json.dumps(lage)

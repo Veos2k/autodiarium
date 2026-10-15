@@ -51,13 +51,33 @@ def installd():
     return bool(varde("host"))
 
 
+def _imap_server():
+    """IMAP-servern av SMTP-servern: smtp. i början byts mot imap. (Gmail: smtp.gmail.com -> imap.gmail.com.)"""
+    host = varde("host")
+    return "imap." + host[5:] if host.startswith("smtp.") else host
+
+
+def imap_konto():
+    """Kontot som diariet läser in mejl med: (server, användarnamn, lösenord) eller None.
+
+    Miljövariablerna IMAP_HOST, IMAP_USER och IMAP_PASS gäller före inställningarna på webben. Utan dem krävs att
+    "Ta emot mejl" är ikryssat och att SMTP-kontot är inställt: samma Google lösenord för appar fungerar till IMAP."""
+    if all(os.environ.get(k) for k in ("IMAP_HOST", "IMAP_USER", "IMAP_PASS")):
+        return tuple(os.environ[k] for k in ("IMAP_HOST", "IMAP_USER", "IMAP_PASS"))
+    if sparad("imap_pa") != "1":
+        return None
+    user, losenord = varde("user"), varde("pass")
+    host = sparad("imap_host") or _imap_server()
+    return (host, user, losenord) if all([host, user, losenord]) else None
+
+
 def skicka(till, amne, text):
     """Skicka ett vanligt textmejl. Fel från servern går vidare till den som anropar."""
     host = varde("host")
     port = int(varde("port") or "587")
     msg = EmailMessage()
     # Namnet som syns i inkorgen (användaren 2026-10-15).
-    msg["From"] = formataddr(("Diarium [automail]", varde("from") or varde("user") or "diarium@localhost"))
+    msg["From"] = formataddr(("Diarium [logga in]", varde("from") or varde("user") or "diarium@localhost"))
     msg["To"] = till
     msg["Subject"] = amne
     msg.set_content(text)
