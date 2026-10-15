@@ -99,6 +99,34 @@
 
 {% set steg_nu = {"samla": 2, "prova": 3, "skicka": 4, "klar": 5}.get(b.nu, b.steg) %}
 {{ stegrad(["Ta emot", "Samla handlingar", "Pröva och besluta", "Skicka"], steg_nu, "Var begäran är i processen") }}
+{# Vad begäran gäller står först, hopfälld till en kort sammanfattning. Hela brevet fälls ut med ett klick,
+   och sidan minns valet (användaren 2026-10-15: förr låg texten långt ned och man fick rulla fram och tillbaka). #}
+<details class="kort fallbar begaran-vad" id="begaran-text" data-minns>
+<summary><h2>Vad begär personen?</h2>
+<p class="begaran-kort">{% if b.begaran_text %}{{ b.begaran_text | truncate(240, true, " …") }}{% else %}Ingen sammanfattning ännu. Fäll ut för att läsa hela begäran.{% endif %}</p>
+<span class="begaran-mer" aria-hidden="true">Visa hela begäran</span></summary>
+{% if kalla %}
+    {% if kalla.epost %}
+    <table class="fakta">
+        <tr><th scope="row">Från</th><td>{{ kalla.epost.fran or "–" }}</td></tr>
+        <tr><th scope="row">Till</th><td>{{ kalla.epost.till or "–" }}</td></tr>
+        <tr><th scope="row">Skickat</th><td>{{ kalla.epost.datum or "–" }}</td></tr>
+        <tr><th scope="row">Ämne</th><td>{{ kalla.epost.amne or "–" }}</td></tr>
+    </table>
+    <div class="epost-text">{{ kalla.epost.text or "(Meddelandet har ingen text.)" }}</div>
+    {% else %}
+    <p>Från {{ kalla.avsandare | kort_adress or "–" }}, {{ (kalla.inkom_at or kalla.upprattad_at) | datum }}.</p>
+    <div class="epost-text">{{ kalla.text or "(Handlingen har ingen text som går att läsa här. Öppna filen.)" }}</div>
+    {% endif %}
+    {% if kalla.bilagor %}<p>Bilagor: {% for f in kalla.bilagor %}<a href="/filer/{{ f.id }}" target="_blank" rel="noopener">{{ f.ursprungsnamn or "bilaga" }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+    <p><small><a href="/handlingar/{{ kalla.id }}">Öppna handlingen</a>{% if kalla.fil %} · <a href="/filer/{{ kalla.fil.id }}?original=1">Ladda ner originalet</a>{% endif %}{% if b.begaran_text %} · AI:ns sammanfattning: {{ b.begaran_text }}{% endif %}</small></p>
+{% else %}
+    <blockquote>{{ b.begaran_text or "–" }}</blockquote>
+    <p><small>Registratorns anteckning om vad personen begär.</small></p>
+{% endif %}
+
+</details>
+
 {# AI-stödets invändningar mot tillagda handlingar: frågas innan listan intygas och innan beslutet (användaren 2026-10-09). #}
 {% set ai_fraga %}{% if b.invandningar %}AI-stödet tror inte att {{ b.invandningar | map(attribute="beskrivning") | join(", ") }} hör till begäran. {% endif %}{% if b.ogranskade %}AI-stödet har inte granskat {{ b.ogranskade | map(attribute="beskrivning") | join(", ") }} ännu. {% endif %}{% if b.invandningar or b.ogranskade %}Gå vidare ändå?{% endif %}{% endset %}
 {# Gå tillbaka ett steg (användaren 2026-10-08): Pröva -> Samla handlingar -> Ta emot. Efter beslutet: omprövning. #}
@@ -529,28 +557,7 @@ Sök efter {{ "personuppgifter om personen" if b.arende_typ == "BEGARAN_GDPR" el
 </dl>
 
 
-<section class="kort" id="begaran-text">
-<h2>Vad begär personen?</h2>
-{% if kalla %}
-    {% if kalla.epost %}
-    <table class="fakta">
-        <tr><th scope="row">Från</th><td>{{ kalla.epost.fran or "–" }}</td></tr>
-        <tr><th scope="row">Till</th><td>{{ kalla.epost.till or "–" }}</td></tr>
-        <tr><th scope="row">Skickat</th><td>{{ kalla.epost.datum or "–" }}</td></tr>
-        <tr><th scope="row">Ämne</th><td>{{ kalla.epost.amne or "–" }}</td></tr>
-    </table>
-    <div class="epost-text">{{ kalla.epost.text or "(Meddelandet har ingen text.)" }}</div>
-    {% else %}
-    <p>Från {{ kalla.avsandare | kort_adress or "–" }}, {{ (kalla.inkom_at or kalla.upprattad_at) | datum }}.</p>
-    <div class="epost-text">{{ kalla.text or "(Handlingen har ingen text som går att läsa här. Öppna filen.)" }}</div>
-    {% endif %}
-    {% if kalla.bilagor %}<p>Bilagor: {% for f in kalla.bilagor %}<a href="/filer/{{ f.id }}" target="_blank" rel="noopener">{{ f.ursprungsnamn or "bilaga" }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
-    <p><small><a href="/handlingar/{{ kalla.id }}">Öppna handlingen</a>{% if kalla.fil %} · <a href="/filer/{{ kalla.fil.id }}?original=1">Ladda ner originalet</a>{% endif %}{% if b.begaran_text %} · AI:ns sammanfattning: {{ b.begaran_text }}{% endif %}</small></p>
-{% else %}
-    <blockquote>{{ b.begaran_text or "–" }}</blockquote>
-    <p><small>Registratorns anteckning om vad personen begär.</small></p>
-{% endif %}
-
+<section class="kort" id="sokande-kort">
 <details class="sokande" id="sokande"{% if b.sokande or b.sokande_kontakt or b.onskad_form or ombud %} open{% endif %}>
 <summary>Uppgifter om den som begär</summary>
 <p><small>Personen får vara anonym. Fråga inte vem hen är eller varför hen vill ha handlingarna. Fråga bara om det behövs för att pröva sekretessen eller för att kunna skicka svaret (29 kap. 16 c § skollagen). Fyll bara i det som personen själv har lämnat.</small></p>

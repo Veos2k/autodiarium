@@ -12,7 +12,8 @@ def pagaende_processer(conn, now=None, user=None):
                (SELECT COUNT(*) FROM begaran_handling bh WHERE bh.begaran_id = b.id) AS antal
         FROM begaran b LEFT JOIN arende a ON a.id = b.arende_id
         WHERE b.status IN ('NY', 'BESLUTAD') ORDER BY b.tidsmal_at""").fetchall()
-    arenden = conn.execute("SELECT id, arende_nr, rubrik, oppnad_at FROM arende "
+    arenden = conn.execute("SELECT id, arende_nr, rubrik, oppnad_at, (SELECT COUNT(*) FROM handling h "
+                           "WHERE h.arende_id = arende.id AND h.gallrad_at IS NULL) AS antal FROM arende "
                            "WHERE status = 'OPPEN' AND typ = 'ARENDE' ORDER BY oppnad_at DESC").fetchall()
     ut_b = []
     for b in begaran[:10]:
@@ -23,10 +24,25 @@ def pagaende_processer(conn, now=None, user=None):
         ut_b.append({"nr": b["arende_nr"] or str(b["id"]), "rubrik": b["rubrik"] or "", "gdpr": b["typ"] == "BEGARAN_GDPR",
                      "vad": (b["begaran_text"] or "").strip(), "url": f"/begaran/{b['id']}", "oppnad": b["mottagen_at"], "fas": fas, "fas_namn": FASER[fas],
                      "tid": _tid(b, now)[0]})
+    # Ett öppet ärende står i steget Samla och besluta (som stegraden på ärendets sida) tills det avslutas.
+    # Hur länge det har varit öppet syns, så att gamla ärenden inte glöms (användaren 2026-10-15).
     ut_a = [{"nr": a["arende_nr"] or str(a["id"]), "rubrik": a["rubrik"] or "", "url": f"/arenden/{a['id']}",
-             "oppnad": a["oppnad_at"]} for a in arenden[:10]]
+             "oppnad": a["oppnad_at"], "antal": a["antal"], "dagar": _dagar_sedan(a["oppnad_at"], now)}
+            for a in arenden[:10]]
     # Hämtlänkar som fungerar: en genväg till sidan Hämtlänkar (2026-10-11).
     lankar = conn.execute("SELECT COUNT(*) FROM utlamning_lank WHERE aterkallad_at IS NULL AND antal < max_antal "
                           "AND giltig_till > ?", (now.isoformat(),)).fetchone()[0]
     return {"begaranden": ut_b, "antal_begaranden": len(begaran), "arenden": ut_a, "antal_arenden": len(arenden),
             "hamtlankar": lankar, "hamtlankar_alla": conn.execute("SELECT COUNT(*) FROM utlamning_lank").fetchone()[0]}
+
+
+def _dagar_sedan(iso, now):
+    """Hela dagar sedan iso-tiden, minst 0. None om tiden saknas eller inte går att läsa."""
+    from datetime import datetime
+    try:
+        t = datetime.fromisoformat(str(iso).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if t.tzinfo is None:
+        t = t.replace(tzinfo=now.tzinfo)
+    return max(0, (now.date() - t.astimezone(now.tzinfo).date()).days)

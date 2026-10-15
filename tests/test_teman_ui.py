@@ -152,8 +152,9 @@ def test_tema_css_har_bilden(env):
     Den animerade bakgrunden på arbetssidorna tog mycket CPU (användaren 2026-10-11). Färgteman ger --bild:none."""
     client, _ = env
     t = css(client, "/tema.css?tema=norrsken").replace(" ", "")
-    assert "--bild:url(/tema-bild/norrsken.svg?v=2)" in t  # ?v= tvingar webbläsaren att hämta nya bilder
-    assert "--bild-levande:url(/static/teman/norrsken.svg?v=2)" in t
+    # ?v= är filens hash: en ny bild får en ny adress, så att webbläsaren och Cloudflare hämtar den (2026-10-15).
+    assert re.search(r"--bild:url\(/tema-bild/norrsken\.svg\?v=[0-9a-f]{10}\)", t)
+    assert re.search(r"--bild-levande:url\(/static/teman/norrsken\.svg\?v=[0-9a-f]{10}\)", t)
     assert client.get("/static/teman/norrsken.svg").status_code == 200
     stilla = client.get("/tema-bild/norrsken.svg")
     assert stilla.status_code == 200 and stilla.headers["content-type"].startswith("image/svg+xml")

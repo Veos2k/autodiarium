@@ -1369,3 +1369,12 @@ document.addEventListener('change', e => {
 });
 
 
+
+// <details data-minns>: öppet eller stängt följer med mellan besöken, per sida (användaren 2026-10-15).
+(() => {
+    for (const d of document.querySelectorAll('details[data-minns][id]')) {
+        const k = 'diarium-oppen-' + location.pathname + '#' + d.id;
+        try { const v = localStorage.getItem(k); if (v !== null) d.open = v === '1'; } catch (_) {}
+        d.addEventListener('toggle', () => { try { localStorage.setItem(k, d.open ? '1' : '0'); } catch (_) {} });
+    }
+})();

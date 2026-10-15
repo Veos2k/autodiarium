@@ -1707,3 +1707,10 @@ button[data-skickar].htmx-request::after, form.htmx-request button[data-skickar]
 .kod-inlogg > summary { cursor: pointer; color: var(--muted); font-size: .9rem; text-align: center; }
 .kod-inlogg[open] > summary { margin-bottom: .6rem; }
 .kod-inlogg button.sekundar { width: 100%; }
+
+/* Begäran: vad den gäller, först och hopfälld (2026-10-15). */
+details.kort.fallbar.begaran-vad > summary { display: block; }
+details.kort.fallbar.begaran-vad > summary h2 { display: inline; }
+details.begaran-vad .begaran-kort { display: block; margin: .35rem 0 0 1rem; color: var(--text); max-width: 60rem; }
+details.begaran-vad .begaran-mer { display: block; margin: .3rem 0 0 1rem; color: var(--primary); font-size: .9rem; }
+details.begaran-vad[open] .begaran-kort, details.begaran-vad[open] .begaran-mer { display: none; }

@@ -20,12 +20,14 @@
 {% endif %}
 {% endif %}
 {% if pagaende.arenden %}
-<h3>Ärenden ({{ pagaende.antal_arenden }})</h3>
+<h3>Öppna ärenden ({{ pagaende.antal_arenden }})</h3>
 <ul class="pagaende-lista">
 {% for a in pagaende.arenden %}
-    <li>
-        <a href="{{ a.url }}">{{ a.nr }} {{ a.rubrik }}</a>
-        <small>Öppnat {{ a.oppnad | datum }}</small>
+    <li class="fas-samla">
+        <a class="pagaende-titel" href="{{ a.url }}">{{ a.nr }} {{ a.rubrik }}</a>
+        <span class="fas fas-samla">Öppet · Samla och besluta</span>
+        <span class="bricka gra">{{ a.antal }} {{ "handling" if a.antal == 1 else "handlingar" }}</span>
+        <small>Öppnat {{ a.oppnad | datum }}{% if a.dagar is not none %} · {{ "i dag" if a.dagar == 0 else ("för 1 dag sedan" if a.dagar == 1 else "för " ~ a.dagar ~ " dagar sedan") }}{% endif %}</small>
     </li>
 {% endfor %}
 </ul>

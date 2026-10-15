@@ -457,6 +457,27 @@ def _now():
     return datetime.now(ZoneInfo("Europe/Stockholm")).strftime("%Y-%m-%d")
 
 jinja_env.globals["now"] = _now
+
+
+_VER = {}
+
+
+def statisk_ver(rel):
+    """Kort hash av filen i static/. Står i adressen (?v=), så att en ny version får en ny adress och varken
+    webbläsaren eller Cloudflare visar den gamla (användaren 2026-10-15). Räknas om när filen ändras."""
+    import hashlib
+    p = os.path.join(STATIC_DIR, rel)
+    try:
+        mt = os.stat(p).st_mtime_ns
+    except OSError:
+        return "0"
+    if _VER.get(rel, (None,))[0] != mt:
+        with open(p, "rb") as fh:
+            _VER[rel] = (mt, hashlib.sha256(fh.read()).hexdigest()[:10])
+    return _VER[rel][1]
+
+
+jinja_env.globals["statisk"] = lambda rel: f"/static/{rel}?v={statisk_ver(rel)}"
 from .service import sekretess_direkt as _sekretess_direkt  # noqa: E402
 from .service import SAKERHET_TEXT as _SAKERHET_TEXT, SAKERHET_FORKLARING as _SAKERHET_FORKLARING  # noqa: E402
 jinja_env.globals["sakerhet_text"] = _SAKERHET_TEXT
@@ -3129,8 +3150,9 @@ def register_ui_routes(app):
             css += "--fas-in:#93c5fd;--fas-samla:#c4b5fd;--fas-prova:#fcd34d;--fas-skicka:#86efac;--fas-klar:#cbd5e1;\n"
         if tema.get("bild"):
             # --bild står still (arbetssidorna), --bild-levande rör sig (bara inloggningssidan).
-            css += f"--bild:url(/tema-bild/{tema['bild']}?v=2);\n"
-            css += f"--bild-levande:url(/static/teman/{tema['bild']}?v=2);\n"
+            v = statisk_ver("teman/" + tema["bild"])
+            css += f"--bild:url(/tema-bild/{tema['bild']}?v={v});\n"
+            css += f"--bild-levande:url(/static/teman/{tema['bild']}?v={v});\n"
         else:
             css += "--bild:none;--bild-levande:none;\n"
         css += "--font:" + tema['font'] + ";\n"
@@ -3138,7 +3160,8 @@ def register_ui_routes(app):
         css += "--radie:" + tema['radie'] + ";\n"
         css += "--skugga:" + tema['skugga'] + ";}\n"
         
-        return Response(css, media_type="text/css", headers={"Cache-Control": "no-cache"})
+        # Temat är personligt: Cloudflare får inte spara det (förut fick alla samma tema i upp till fyra timmar).
+        return Response(css, media_type="text/css", headers={"Cache-Control": "private, no-store"})
 
     @app.get("/ihp")
     async def ihp_las(request: Request):

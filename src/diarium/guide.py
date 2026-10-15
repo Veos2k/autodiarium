@@ -121,6 +121,14 @@ def att_gora(conn, user, now=None):
             vem = namn.get(str(b["tilldelad_id"])) if b["tilldelad_id"] else None
             ut.append(("prova", f"{vad}: väntar på beslut" + (f" av {vem}" if vem else ". Be någon med rätt att besluta pröva den"),
                        f"/begaran/{b['id']}", tid, prio + 3, f"b{b['id']}-vantar"))
+    # Beslutsfattare utan delegation: begärandena syns under Pågående processer men är inte hens att pröva.
+    # Säg varför, så att listan inte bara är tom (användaren 2026-10-15).
+    if roll == "BESLUTSFATTARE" and not beslutar:
+        n = conn.execute("SELECT COUNT(*) FROM begaran WHERE status = 'NY'").fetchone()[0]
+        if n:
+            ut.append(("prova", f"{n} {'begäran väntar' if n == 1 else 'begäranden väntar'} på beslut, men du får inte "
+                       "besluta än. Du behöver finnas med i ett underskrivet delegationsbeslut. Fråga registratorn",
+                       "/sa-arbetar-vi", "", 9, "ej-delegation"))
     # Granska: led direkt till den första granskningen
     # Bara registratorn granskar. Beslutsfattaren ser handlingarna men ändrar inte uppgifterna.
     first_ogranskad = nasta_ogranskad(conn) if roll == "ADMIN" else None
@@ -235,7 +243,7 @@ _STEG = [
                   "Du beslutar, inte AI-stödet."]),
     (r"/arenden/\d+", ["Här ser du ärendets handlingar och beslut i ordning.",
                         "Lägg till fler handlingar från Skapa eller från handlingens sida.",
-                        "Avsluta ärendet när saken är klar."]),
+                        "Klicka Godkänn och avsluta ärendet när saken är klar."]),
     (r"/handlingar/\d+", ["Öppna filen och jämför med uppgifterna.",
                            "Ändra direkt i fälten det som är fel: beskrivning, datum, process och taggar.",
                            "Kryssa bara i Dölj i diariet under avsändare eller mottagare om namnet avslöjar något känsligt.",

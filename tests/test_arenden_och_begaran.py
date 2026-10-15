@@ -28,7 +28,7 @@ def test_idag_pagaende_processer_listar_oppna_begaranden_och_arenden(env):
     s = BeautifulSoup(client.get("/", headers={"Accept": "text/html"}).text, "html.parser")
     sek = s.select_one("#pagaende")
     rubriker = [h.get_text(strip=True) for h in sek.select("h3")]
-    assert rubriker == [f"Begäranden ({begaranden})", f"Ärenden ({arenden})"]
+    assert rubriker == [f"Begäranden ({begaranden})", f"Öppna ärenden ({arenden})"]
     listor = sek.select("ul.pagaende-lista")
     assert len(listor[0].select("li")) == min(begaranden, 10) and len(listor[1].select("li")) == min(arenden, 10)
     assert all(li.select_one("a[href^='/begaran/']") and li.select_one(".fas") for li in listor[0].select("li"))
@@ -74,3 +74,14 @@ def test_fliken_arenden_visar_knappar_med_antal_och_rubriken_foljer_valet(env):
     assert s.select_one('input[type=hidden][name=typ]')["value"] == "begaran", "status och process ska behålla valet"
     s = BeautifulSoup(client.get("/sok?visa=arenden&typ=arende", headers={"Accept": "text/html"}).text, "html.parser")
     assert s.select_one("#resultat h2").get_text(strip=True) == f"{arenden} ärenden"
+
+
+def test_idag_oppna_arenden_visar_steg_och_alder(tmp_path, monkeypatch):
+    """Öppna ärenden har steget (Samla och besluta), antal handlingar och hur länge de varit öppna (2026-10-15)."""
+    from diarium.idag import _dagar_sedan
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    nu = datetime(2026, 10, 15, 12, tzinfo=ZoneInfo("Europe/Stockholm"))
+    assert _dagar_sedan("2026-10-15T08:00:00+02:00", nu) == 0
+    assert _dagar_sedan("2026-10-12T23:30:00Z", nu) == 2
+    assert _dagar_sedan("trams", nu) is None

@@ -407,3 +407,55 @@ def test_fel_i_webblasaren_visas_som_sida_men_api_far_json(env):
     assert client.get("/", headers={"Accept": "text/html"}, follow_redirects=False).status_code == 303
     r = client.post("/api/granska", data={}, headers={"Accept": "text/html"})
     assert r.headers["content-type"].startswith("application/json")
+
+
+def test_begaran_borjar_med_vad_den_galler_hopfalld(env):
+    """Vad personen begär står först, hopfällt till en kort sammanfattning. Hela brevet finns ett klick bort
+    (användaren 2026-10-15: förr låg det långt ned och man fick rulla fram och tillbaka)."""
+    client, db = env
+    logga_in(client, "ADMIN")
+    bid = rader(db, "SELECT b.id FROM begaran b JOIN handling h ON h.id = b.kalla_handling_id "
+                    "WHERE h.avsandare LIKE '%karin.s@%' ORDER BY b.id LIMIT 1")
+    sida = BeautifulSoup(client.get(f"/begaran/{bid}").text, "html.parser")
+    vad = sida.select_one("details#begaran-text")
+    assert vad is not None and not vad.has_attr("open") and vad.has_attr("data-minns")
+    assert vad.select_one("summary .begaran-kort").get_text(strip=True), "sammanfattningen syns hopfälld"
+    main = sida.select_one("main") or sida
+    forst = [e for e in main.find_all(["details", "section"]) if e.get("id")]
+    ordning = [e["id"] for e in forst]
+    assert ordning.index("begaran-text") < ordning.index("valda"), "begäran står före handlingarna"
+    assert sida.select_one("#sokande-kort details#sokande"), "uppgifterna om personen finns kvar"
+
+
+def test_avsluta_heter_godkann_och_avsluta(env):
+    """Knappen kunde läsas som Avbryt. Den heter Godkänn och avsluta ärendet (användaren 2026-10-15)."""
+    client, db = env
+    logga_in(client, "ADMIN")
+    aid = rader(db, "SELECT id FROM arende WHERE status = 'OPPEN' AND typ = 'ARENDE' ORDER BY id LIMIT 1")
+    sida = BeautifulSoup(client.get(f"/arenden/{aid}").text, "html.parser")
+    knapp = sida.select_one('#avsluta button[type=submit]')
+    assert knapp and knapp.get_text(strip=True) == "Godkänn och avsluta ärendet"
+
+
+def test_beslutsfattare_utan_delegation_far_veta_varfor(env):
+    """En beslutsfattare som inte finns i ett delegationsbeslut ser varför begärandena inte står i Att göra nu."""
+    client, db = env
+    c = sqlite3.connect(db)
+    with c:
+        c.execute("UPDATE anvandare SET far_besluta = 0 WHERE roll = 'BESLUTSFATTARE'")
+    logga_in(client, "BESLUTSFATTARE")
+    idag = BeautifulSoup(client.get("/").text, "html.parser")
+    text = " ".join(idag.get_text(" ").split())
+    assert rader(db, "SELECT COUNT(*) FROM begaran WHERE status = 'NY'"), "demon ska ha en öppen begäran"
+    assert "du får inte besluta än" in text
+
+
+def test_tema_och_statiska_filer_far_ny_adress_nar_de_andras(env):
+    """Cloudflare höll kvar gamla filer (användaren 2026-10-15). Statiska filer har filens hash i adressen,
+    och temat är personligt och sparas aldrig i någon cache."""
+    import re
+    client, _ = env
+    logga_in(client, "ADMIN")
+    html = client.get("/").text
+    assert re.search(r'/static/app\.css\?v=[0-9a-f]{10}"', html) and "app.css?v=1" not in html
+    assert client.get("/tema.css").headers["cache-control"] == "private, no-store"

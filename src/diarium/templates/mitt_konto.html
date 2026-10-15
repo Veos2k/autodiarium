@@ -19,7 +19,7 @@
         {% if valt_tema == tema.id %}checked{% endif %}>
         <strong>{{ tema.namn }}</strong>
         <p>{{ tema.beskrivning }}</p>
-        <div class="temaprov{% if tema.bild %} med-bild{% endif %}"{% if tema.bild %} style="background-color:{{ tema.farger.bg }};background-image:url(/static/teman/{{ tema.bild }}?v=2)"{% endif %}>
+        <div class="temaprov{% if tema.bild %} med-bild{% endif %}"{% if tema.bild %} style="background-color:{{ tema.farger.bg }};background-image:url({{ statisk('teman/' ~ tema.bild) }})"{% endif %}>
             <span style="background:{{ tema.farger.bg }}"></span>
             <span style="background:{{ tema.farger.surface }}"></span>
             <span style="background:{{ tema.farger.surface_2 }}"></span>

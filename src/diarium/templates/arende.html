@@ -211,14 +211,14 @@
 </section>
 {% elif not begaran or begaran.nu == "klar" %}
 <section class="kort" id="avsluta">
-<h3>Avsluta ärendet</h3>
-<p>{% if begaran %}Begäran är klar. Har du skickat ett svar eller ett beslut? Lägg in det i ärendet först, under <a href="/skapa">Skapa</a>. Avsluta sedan ärendet.{% else %}Är allt klart i ärendet? Avsluta det. Sedan går det inte att lägga till fler handlingar.{% endif %}</p>
-<form hx-post="/api/arenden/{{ arende.id }}/avsluta" hx-disabled-elt="button" hx-confirm="Avsluta ärendet {{ arende.arende_nr }}?">
+<h3>Godkänn och avsluta ärendet</h3>
+<p>{% if begaran %}Begäran är klar. Har du skickat ett svar eller ett beslut? Lägg in det i ärendet först, under <a href="/skapa">Skapa</a>. Godkänn sedan ärendet som klart.{% else %}Är allt klart i ärendet? Godkänn det som klart. Ärendet arkiveras som avslutat och det går inte att lägga till fler handlingar. Ingenting tas bort.{% endif %}</p>
+<form hx-post="/api/arenden/{{ arende.id }}/avsluta" hx-disabled-elt="button" hx-confirm="Ärende {{ arende.arende_nr }} är klart och avslutas. Fortsätt?">
     <div class="form-row">
         <label for="avsluta-anteckning">Anteckning (frivilligt)</label>
         <input type="text" id="avsluta-anteckning" name="anteckning" maxlength="500" placeholder="Till exempel: svaret skickat per e-post.">
     </div>
-    <button type="submit">Avsluta ärendet</button>
+    <button type="submit">Godkänn och avsluta ärendet</button>
 </form>
 </section>
 {% endif %}
