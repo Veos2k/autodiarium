@@ -579,12 +579,16 @@ async def installningar_epost_prov_post(request: Request):
     till = str(form.get("till") or "").strip() or (rad["epost"] if rad else "")
     if "@" not in till:
         raise HTTPException(400, "Skriv adressen som provmejlet ska till.", headers={"X-Fel-Falt": "prov_till"})
-    text = ("Det här är ett provmejl från Autodiarium. Servern kan skicka e-post.\n\n"
-            "Den adress som står här är den som mejl om handlingar skickas till.")
+    text = "Det här är ett provmejl från Autodiarium. E-postinställningarna fungerar."
+    import asyncio
     try:
-        epost.skicka(till, "Provmejl från Autodiarium", text)
+        # I en egen tråd med tidsgräns: en server som inte svarar får inte låsa hela webbservern (2026-10-15).
+        await asyncio.wait_for(asyncio.to_thread(epost.skicka, till, "Provmejl från Autodiarium", text), 20)
+    except asyncio.TimeoutError:
+        raise HTTPException(504, f"E-postservern {epost.varde('host')} svarade inte inom 20 sekunder. "
+                                 "Kontrollera servernamnet – för Gmail är det smtp.gmail.com.")
     except OSError as e:
-        raise HTTPException(502, str(e))  # aldrig lösenordet
+        raise HTTPException(502, f"E-postservern svarade: {e}")  # aldrig lösenordet
     from fastapi.responses import HTMLResponse
     return HTMLResponse(f"Provmejlet är skickat till {till}.")
 

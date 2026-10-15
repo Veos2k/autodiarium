@@ -189,7 +189,7 @@ En uppgift som står i en miljövariabel på servern går inte att ändra här: 
 <p><small><strong>Google (Gmail eller Workspace):</strong> slå på tvåstegsverifiering för kontot och gör ett lösenord
 för appar på <code>myaccount.google.com/apppasswords</code>. Skriv <code>smtp.gmail.com</code> som server,
 <code>587</code> som port och hela adressen som användarnamn. Lösenordet är det där lösenordet för appar.</small></p>
-<form hx-post="/api/installningar/epost" hx-disabled-elt="button" data-kraver-inmatning>
+<form hx-post="/api/installningar/epost" hx-target="#sparat-epost" hx-disabled-elt="button" data-kraver-inmatning>
     <span id="sparat-epost" class="sparat" role="status" aria-live="polite"></span>
     <div class="form-row">
         <label for="smtp_host">E-postserver</label>
@@ -257,11 +257,15 @@ för appar på <code>myaccount.google.com/apppasswords</code>. Skriv <code>smtp.
     <p><small>Den här knappen sparar. De andra delarna på sidan sparas i tysthet när du lämnar ett fält;
     lösenordsrutan ska inte göra det.</small></p>
 </form>
-<form hx-post="/api/installningar/epost/prov" hx-disabled-elt="button" data-kraver-inmatning>
-    <div class="falt"><label for="prov_till">Skicka provmejlet till</label>
-        <input type="email" id="prov_till" name="till" value="{{ user.epost or '' }}" placeholder="din.adress@skolan.se"></div>
-    <button type="submit">Skicka provmejl</button>
-    <p><small>Provmejlet går till din egen e-postadress, den som står under Mitt konto. Lösenordet står inte i mejlet.</small></p>
+<h3>Prova</h3>
+<form hx-post="/api/installningar/epost/prov" hx-target="#prov-svar" hx-disabled-elt="button" data-kraver-inmatning>
+    <div class="form-row">
+        <label for="prov_till">Skicka ett provmejl till</label>
+        <input type="email" id="prov_till" name="till" value="{{ user.epost or '' }}" placeholder="din.adress@skolan.se">
+        <small>Spara inställningarna först. Svarar inte servern inom 20 sekunder får du veta det här.</small>
+    </div>
+    <p><button type="submit">Skicka provmejl</button></p>
+    <p id="prov-svar" role="status" aria-live="polite"></p>
 </form>
 </details>
 {% endif %}
