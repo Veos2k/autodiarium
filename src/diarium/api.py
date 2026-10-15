@@ -590,7 +590,9 @@ async def installningar_epost_prov_post(request: Request):
     except OSError as e:
         raise HTTPException(502, f"E-postservern svarade: {e}")  # aldrig lösenordet
     from fastapi.responses import HTMLResponse
-    return HTMLResponse(f"Provmejlet är skickat till {till}.")
+    from html import escape
+    return HTMLResponse(f'<p class="notis klar" role="status">Provmejlet är skickat till {escape(till)}. '
+                        'Titta i inkorgen – och i skräpposten om det inte syns.</p>')
 
 
 @app.post("/api/installningar/provlasning")
@@ -2192,9 +2194,14 @@ async def anvandare_skapa(request: Request):
     roll = body.get("roll")
     if roll not in ROLLER:
         raise HTTPException(400, "Välj en roll: systemadmin, registrator, beslutsfattare eller revisor.")
+    epost_adr = konto_norm(body.get("epost"))
+    if epost_adr:
+        # Människor: e-post och engångslänk, lösenordet hämtas med länken (användarens regelverk 2026-10-12).
+        return _anvandare_skapa_med_epost(user, namn, roll, epost_adr)
+    # Program och API: en egen inloggningskod, som förut.
     token = str(body.get("token") or "")
     if not namn or len(token) < 8:
-        raise HTTPException(400, "Skriv ett namn och en inloggningskod med minst 8 tecken.")
+        raise HTTPException(400, "Skriv ett namn och en e-postadress.", headers={"X-Fel-Falt": "epost"})
     if not body.get("delegation_ref"):
         body["delegation_ref"] = None
 
@@ -2221,6 +2228,40 @@ async def anvandare_skapa(request: Request):
         conn.close()
 
 
+def konto_norm(v):
+    from .konto import norm_epost
+    return norm_epost(str(v or ""))
+
+
+def _anvandare_skapa_med_epost(user, namn, roll, adr):
+    """Ny person: raden skapas och en engångslänk går till adressen. Administratören ser aldrig länken (spec 8, 11)."""
+    from . import epost, konto
+    if roll in ("ADMIN", "SYSADMIN"):
+        raise HTTPException(403, "Registratorer och systemadminer skapas med diarium-konto på servern.",
+                            headers={"X-Fel-Falt": "roll"})
+    if not namn:
+        raise HTTPException(400, "Skriv ett namn.", headers={"X-Fel-Falt": "namn"})
+    if "@" not in adr:
+        raise HTTPException(400, "Skriv en riktig e-postadress.", headers={"X-Fel-Falt": "epost"})
+    if not epost.installd():
+        raise HTTPException(409, "Ingen e-postserver. Ställ in den under E-post (SMTP) först.")
+    conn = get_db()
+    try:
+        if conn.execute("SELECT 1 FROM anvandare WHERE lower(epost) = ?", (adr,)).fetchone():
+            raise HTTPException(409, "Det finns redan en användare med den e-postadressen.", headers={"X-Fel-Falt": "epost"})
+        if conn.execute("SELECT 1 FROM anvandare WHERE lower(namn) = lower(?) AND aktiv = 1", (namn,)).fetchone():
+            raise HTTPException(409, "Det finns redan en användare med det namnet. Skriv till exempel med efternamnets "
+                                     "initial eller en titel, så att ni kan skilja dem åt.", headers={"X-Fel-Falt": "namn"})
+        with conn:
+            cur = conn.execute("INSERT INTO anvandare (namn, roll, epost) VALUES (?, ?, ?)", (namn, roll, adr))
+            logg(conn, "ANVANDARE", "CREATE", "anvandare", cur.lastrowid, aktor_id=str(user["id"]),
+                 efter=json.dumps({"namn": namn, "roll": roll, "epost": adr}))
+            konto.starta(conn, cur.lastrowid, str(user["id"]))
+    finally:
+        conn.close()
+    return Response(status_code=204, headers={"HX-Redirect": "/installningar#anvandare-sektion"})
+
+
 ROLLER = ("SYSADMIN", "ADMIN", "BESLUTSFATTARE", "REVISOR")
 ROLLNAMN = {"SYSADMIN": "systemadmin", "ADMIN": "registrator", "BESLUTSFATTARE": "beslutsfattare",
             "REVISOR": "revisor"}
@@ -2230,6 +2271,50 @@ def _sista_sysadmin(conn, rad):
     """Sant om rad är den enda aktiva systemadminen. Utan hen kan ingen sköta användarna."""
     return rad["roll"] == "SYSADMIN" and rad["aktiv"] and conn.execute(
         "SELECT COUNT(*) FROM anvandare WHERE roll = 'SYSADMIN' AND aktiv = 1").fetchone()[0] <= 1
+
+
+@app.post("/api/anvandare/{id}/ta-bort")
+async def anvandare_ta_bort(request: Request, id: int):
+    """Ta bort ett konto helt, så att adressen kan registreras igen (användaren 2026-10-15).
+
+    Har personen gjort något i diariet finns hen i loggen. Då blir raden kvar som "borttagen", utan e-post och
+    utan inloggning – loggen måste kunna visa vem som gjorde vad. Annars tas raden bort. Båda fallen loggas."""
+    import sqlite3 as _sqlite3
+    user = require_sysadmin(request)
+    if id == user["id"]:
+        raise HTTPException(400, "Du kan inte ta bort ditt eget konto.")
+    conn = get_db()
+    try:
+        rad = conn.execute("SELECT * FROM anvandare WHERE id = ?", (id,)).fetchone()
+        if not rad:
+            raise HTTPException(404, "Användaren finns inte.")
+        if _sista_sysadmin(conn, rad):
+            raise HTTPException(409, "Det är den enda systemadminen. Utan hen kan ingen sköta användarna.")
+        fore = json.dumps({"namn": rad["namn"], "roll": rad["roll"], "epost": rad["epost"]})
+        spar = conn.execute("SELECT 1 FROM audit_logg WHERE aktor_id = ? LIMIT 1", (str(id),)).fetchone()
+        with conn:
+            conn.execute("DELETE FROM session WHERE anvandare_id = ?", (id,))
+            conn.execute("DELETE FROM aktivering WHERE anvandare_id = ?", (id,))
+            helt = False
+            if not spar:
+                try:
+                    conn.execute("SAVEPOINT ta_bort")
+                    conn.execute("DELETE FROM anvandare WHERE id = ?", (id,))
+                    conn.execute("RELEASE ta_bort")
+                    helt = True
+                except _sqlite3.IntegrityError:  # en annan tabell pekar på hen
+                    conn.execute("ROLLBACK TO ta_bort")
+                    conn.execute("RELEASE ta_bort")
+            if not helt:
+                conn.execute("UPDATE anvandare SET aktiv = 0, far_besluta = 0, epost = NULL, aterhall_epost = NULL,"
+                             " token_hash = NULL, losen_hash = NULL, epost_verifierad_at = NULL,"
+                             " aterhall_verifierad_at = NULL, aktiverad_at = NULL,"
+                             " namn = namn || ' (borttagen)' WHERE id = ?", (id,))
+            logg(conn, "ANVANDARE", "DELETE", "anvandare", id, aktor_id=str(user["id"]), fore=fore,
+                 orsak="Kontot togs bort helt" if helt else "Kontot togs bort; raden finns kvar för loggens skull")
+    finally:
+        conn.close()
+    return Response(status_code=204, headers={"HX-Redirect": "/installningar#anvandare-sektion"})
 
 
 def _anvandare_andra(request, id, andring):

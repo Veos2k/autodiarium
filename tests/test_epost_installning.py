@@ -97,3 +97,23 @@ def test_miljovariabeln_vinner(env, monkeypatch):
     from diarium import epost
     assert epost.varde("host") == "smtp.server.lokal"
     assert "satt på servern" in client.get("/installningar").text
+
+
+def test_avsandaren_heter_diarium_automail(monkeypatch):
+    """Namnet i inkorgen är Diarium [automail] (användaren 2026-10-15)."""
+    monkeypatch.setenv("DIARIUM_SMTP_HOST", "smtp.example")
+    monkeypatch.setenv("DIARIUM_SMTP_FROM", "diarium@skola.se")
+    skickat = []
+
+    class Falsk:
+        def __init__(self, *a, **k): pass
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def ehlo(self): pass
+        def has_extn(self, x): return True
+        def starttls(self, **k): pass
+        def send_message(self, msg): skickat.append(msg)
+    monkeypatch.setattr("smtplib.SMTP", Falsk)
+    from diarium import epost
+    epost.skicka("a@b.se", "Ämne", "Text")
+    assert skickat[0]["From"] == "\"Diarium [automail]\" <diarium@skola.se>"

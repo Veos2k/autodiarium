@@ -2118,9 +2118,16 @@ def register_ui_routes(app):
 
     # --- Steg 3: engångslänk, glömt lösenord och bekräftelse av e-postadresserna (användarens regelverk 2026-10-12).
 
+    def _skola():
+        """Skolans namn på kontosidorna, så att personen känner igen avsändaren (användaren 2026-10-15).
+        Läser utan att låsa: sidan visas ibland mitt i en transaktion."""
+        from .epost import sparad
+        return sparad("huvudman_namn")
+
     def _konto_sida(request, namn, ctx, status=200, egna_rubriker=False):
         """Sidan för länken. Egna rubriker: ingen cache och ingen referrer, inga tredje part (spec 11)."""
         ctx.setdefault("portal_pa", False)
+        ctx.setdefault("skola", _skola())
         html = render_template(namn, ctx)
         headers = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"} if egna_rubriker else {}
         return Response(html, status_code=status, media_type="text/html", headers=headers)
@@ -2194,13 +2201,18 @@ def register_ui_routes(app):
         try:
             anv = conn.execute("SELECT id, namn, epost, aterhall_epost, epost_verifierad_at,"
                                " aterhall_verifierad_at FROM anvandare WHERE id = ?", (user["id"],)).fetchone()
+            steg = 1 if not anv["epost_verifierad_at"] else (2 if not anv["aterhall_verifierad_at"] else 3)
+            # Finns en aktuell kod för steget? Då visas kodrutan, och "skicka" blir "skicka en ny".
+            from . import konto
+            vilken = "INLOGGNING" if steg == 1 else "ATERHALL"
+            senaste = konto.senaste_kod(conn, anv["id"], vilken)
+            skickad = senaste["epost"] if senaste is not None and konto.ar_aktuell(senaste) else None
         finally:
             conn.close()
-        steg = 1 if not anv["epost_verifierad_at"] else (2 if not anv["aterhall_verifierad_at"] else 3)
         if steg == 3 and omdirigera:
             raise HTTPException(303, None, headers={"Location": "/"})
         html = render_template("verifiera_epost.html", {"active": "konto", "user": user, "anv": anv, "steg": steg,
-                                                        "kod": kod, "fel": fel,
+                                                        "kod": kod, "fel": fel, "skickad": skickad, "skola": _skola(),
                                                         "csrf": request.cookies.get("csrf")})
         return Response(html, status_code=status, media_type="text/html")
 

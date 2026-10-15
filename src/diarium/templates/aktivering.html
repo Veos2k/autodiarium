@@ -9,31 +9,56 @@
     <link rel="icon" href="/static/favicon.svg?v=1" type="image/svg+xml">
     <link rel="icon" href="/static/favicon-32.png?v=1" sizes="32x32" type="image/png">
     <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=1">
-    <link rel="stylesheet" href="/static/app.css?v=121">
+    <link rel="stylesheet" href="/static/app.css?v=126">
+    <link rel="stylesheet" href="/tema.css">
 </head>
 <body>
-    <main class="inlogg">
-        <p class="marke"><img class="marke-logga" src="/static/favicon.svg" alt="" width="28" height="28">Autodiarium</p>
+    <main class="inlogg konto-kort">
+        <p class="marke"><img class="marke-logga" src="/static/favicon.svg" alt="" width="28" height="28">Autodiarium{% if skola %}<span class="marke-skola">{{ skola }}</span>{% endif %}</p>
         {% if fel %}
-        <h1>Länken gäller inte längre</h1>
-        <p role="alert">{{ fel }}</p>
+        <div class="konto-ikon varning" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.01"/></svg></div>
+        <h1>Länken fungerar inte längre</h1>
+        <p>En engångslänk gäller i 24 timmar och kan bara användas en gång. Den här har redan använts, har gått ut
+        eller har ersatts av en nyare länk.</p>
+        <p><strong>Så gör du:</strong> gå till inloggningen och välj <em>Glömt lösenordet?</em>, så får du en ny länk.
+        Är du registrator eller systemadmin, be den som sköter servern om en ny länk.</p>
+        <p><a class="knapp" href="/glomt">Be om en ny länk</a></p>
         {% elif losenord %}
-        <h1>Lösenordet</h1>
-        <p>Spara det nu, i en lösenordshanterare eller på papper. Det visas bara en gång och kan inte tas fram igen.</p>
-        <p class="prosa"><code>{{ losenord }}</code></p>
-        <p><a href="/epost-verifiera">Nästa steg: bekräfta e-postadresserna</a></p>
+        <div class="konto-ikon ok" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 20 3M17 6l3 3M15 8l2 2"/></svg></div>
+        <h1>Ditt nya lösenord</h1>
+        <p>Lösenordet består av sex ord med bindestreck emellan. Skriv det precis som det står.</p>
+        <p class="losen-visning" aria-label="Ditt lösenord"><code>{{ losenord }}</code></p>
+        <p class="notis varning" role="status"><strong>Spara det nu.</strong> Lösenordet visas bara den här gången. Lägg det
+        i en lösenordshanterare eller skriv ner det och förvara lappen säkert. Laddar du om sidan är det borta.</p>
+        <h2 class="konto-steg-rubrik">Så fortsätter du</h2>
+        <ol class="konto-steg">
+            <li><span>Logga in med din e-postadress och lösenordet.</span></li>
+            <li><span>Bekräfta din e-postadress med en kod som vi mejlar.</span></li>
+            <li><span>Lägg till en reservadress och bekräfta den. Den behövs om du glömmer lösenordet.</span></li>
+        </ol>
+        <p><a class="knapp" href="/inlogg">Jag har sparat lösenordet – logga in</a></p>
         {% elif klar %}
-        <h1>Klart</h1>
+        <div class="konto-ikon ok" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.7 2.7L16 9.8"/></svg></div>
+        <h1>Adressen är bekräftad</h1>
         <p role="status">{{ text }}</p>
-        <p><a href="/epost-verifiera">Tillbaka till bekräftelsen</a></p>
+        <p><a class="knapp" href="/epost-verifiera">Fortsätt</a></p>
         {% else %}
-        <h1>Engångslänk</h1>
-        <p>Du har kommit hit via en länk från Autodiarium. Här händer ingenting förrän du klickar på knappen.</p>
-        <p>För en länk som hämtar ett lösenord visas lösenordet här, bara en gång.</p>
+        <div class="konto-ikon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6L12 3z"/><path d="m9 12 2.2 2.2L15.5 10"/></svg></div>
+        <h1>Välkommen</h1>
+        <p>Du har fått en engångslänk från Autodiarium{% if skola %}, {{ skola }}s diarium{% endif %}. Med den hämtar du ditt
+        lösenord eller bekräftar en e-postadress.</p>
+        <ul class="konto-trygg">
+            <li>Ingenting händer förrän du trycker på knappen.</li>
+            <li>Länken fungerar en gång och gäller i 24 timmar.</li>
+            <li>Lösenordet visas bara här på sidan. Det skickas aldrig med e-post.</li>
+        </ul>
         <form method="post" action="/aktivering/{{ varde }}">
-            <button type="submit">Bekräfta länken</button>
+            <button type="submit" class="stor">Fortsätt</button>
         </form>
+        <p><small>Väntade du dig inte det här mejlet? Tryck inte på knappen. Stäng sidan och radera mejlet.</small></p>
         {% endif %}
+        <p class="konto-fot"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+        Krypterad anslutning. Autodiarium frågar aldrig efter ditt lösenord i e-post eller telefon.</p>
     </main>
 </body>
 </html>

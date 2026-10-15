@@ -204,6 +204,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/anvandare/{id}/inaktivera` | SYSADMIN | Deactivate a user and log them out |
 | `POST` | `/api/anvandare/{id}/kod` | SYSADMIN | Give a user a new login code and log them out elsewhere |
 | `POST` | `/api/anvandare/{id}/aterhallning` | SYSADMIN | Start an account recovery for an ordinary user. The link is sent, never shown here. Administrators are reset with `diarium-konto` on the server |
+| `POST` | `/api/anvandare/{id}/ta-bort` | SYSADMIN | Remove an account so the address can be registered again. Sessions and links are deleted. If the person is in the audit log as an actor, the row stays as "(borttagen)" without e-mail or login; otherwise it is deleted. Logged as `DELETE` |
 | `POST` | `/api/anvandare/{id}/roll` | SYSADMIN | Change a user's role (logged with before and after) |
 | `POST` | `/api/delegation` | ADMIN | Draft a delegation decision |
 | `GET` | `/api/delegation/{id}/pdf` | ADMIN | The draft delegation decision as PDF |

@@ -595,7 +595,7 @@ details.installning > summary::before { content: ""; width: .55rem; height: .55r
 details.installning[open] > summary::before { transform: rotate(45deg); }
 details.installning > summary:hover { background: var(--surface-2); }
 details.installning > summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-details.installning > summary h2 { margin: 0; font-size: 1.15rem; }
+details.installning > summary h2, details.installning > summary h3 { margin: 0; font-size: 1.15rem; }
 details.installning > :not(summary) { margin-left: 1.1rem; margin-right: 1.1rem; }
 details.installning[open] { padding-bottom: .9rem; }
 .sparat { display: inline-block; min-height: 1.4em; margin-left: .5rem; color: var(--ok); font-weight: 600; font-size: .9rem; }
@@ -934,7 +934,7 @@ details.ihp-process > summary { cursor: pointer; font-weight: 600; }
 /* Mobil: rubriken och läget i en hopfälld del får bryta rad (annars blev sidan bredare än skärmen). */
 @media (max-width: 640px) {
   details.installning > summary, details.backup-del > summary { flex-wrap: wrap; }
-  details.installning > summary .del-status { flex-basis: 100%; }
+  details.installning > summary .del-status, details.installning > summary .kort-om { flex-basis: 100%; }
 }
 
 /* Långa ord i rubriker (Informationshanteringsplan) bryts på en mobil i stället för att göra sidan bredare. */
@@ -1616,3 +1616,60 @@ details.hamtrad.inaktiv > summary { border-left-color: var(--border-strong); }
 .hjalp-bred { grid-column: 1 / -1; }
 .hjalp-bred .hjalp-lista { columns: 3 18rem; column-gap: 2rem; }
 .hjalp-bred .hjalp-lista li { break-inside: avoid; border-top: none; border-bottom: 1px solid var(--border); }
+
+/* Provmejlet: snurran syns medan mejlet är på väg, sedan svaret (2026-10-15). */
+.notis.ai-arbetar.skickar { display: none; }
+form.htmx-request .notis.ai-arbetar.skickar { display: flex; }
+form.htmx-request #prov-svar { display: none; }
+
+/* Inställningar: några ord om varje del. Försvinner när delen är öppen – då står den längre texten där (2026-10-15). */
+details.installning > summary .kort-om { color: var(--muted); font-size: .9rem; }
+details.installning[open] > summary .kort-om { display: none; }
+
+/* Inställningar i grupper med rubrik (2026-10-15). */
+.installning-grupp { margin: 2.2rem 0 0; }
+.installning-grupp:first-of-type { margin-top: .5rem; }
+.grupp-rubrik { font-size: 1.45rem; margin: 0 0 .2rem; padding-bottom: .35rem; border-bottom: 2px solid var(--primary);
+  display: inline-block; letter-spacing: -.01em; }
+.grupp-text { color: var(--muted); margin: .35rem 0 .9rem; }
+
+/* Kontosidorna: engångslänken och bekräftelsen av e-post. Samma kort som inloggningen, lugnare och tydligare (2026-10-15). */
+.konto-kort { max-width: 32rem; padding: 2.2rem 2.2rem 1.4rem; }
+.konto-kort h1 { font-size: 1.6rem; margin: .4rem 0 .6rem; letter-spacing: -.01em; }
+.konto-kort .marke { display: flex; align-items: center; gap: .5rem; font-weight: 700; margin: 0 0 1.4rem; }
+.marke-skola { font-weight: 400; color: var(--muted); padding-left: .6rem; border-left: 1px solid var(--border); }
+.konto-ikon { width: 3.2rem; height: 3.2rem; border-radius: 50%; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--primary) 12%, var(--surface)); color: var(--primary); }
+.konto-ikon svg { width: 1.7rem; height: 1.7rem; }
+.konto-ikon.ok { background: color-mix(in srgb, var(--ok) 14%, var(--surface)); color: var(--ok); }
+.konto-ikon.varning { background: color-mix(in srgb, var(--warn) 14%, var(--surface)); color: var(--warn); }
+.konto-trygg { list-style: none; padding: 0; margin: 1rem 0 1.4rem; display: grid; gap: .5rem; }
+.konto-trygg li { position: relative; padding-left: 1.7rem; }
+.konto-trygg li::before { content: ""; position: absolute; left: .15rem; top: .3rem; width: .55rem; height: .9rem;
+  border: solid var(--ok); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
+.konto-kort button.stor, .konto-kort .knapp { width: 100%; justify-content: center; text-align: center; padding: .8rem 1rem;
+  font-size: 1.05rem; display: inline-flex; box-sizing: border-box; }
+.losen-visning { margin: 1rem 0; padding: 1.1rem 1rem; border-radius: var(--radie); text-align: center;
+  background: var(--surface-2); border: 1px dashed var(--border-strong); }
+.losen-visning code { font-size: 1.25rem; font-weight: 700; letter-spacing: .02em; word-break: break-word;
+  user-select: all; background: none; color: var(--text); }
+.konto-steg-rubrik { font-size: 1rem; margin: 1.4rem 0 .5rem; }
+.konto-steg { margin: 0 0 1.4rem; padding: 0; list-style: none; counter-reset: steg; display: grid; gap: .55rem; }
+.konto-steg li { counter-increment: steg; display: flex; gap: .7rem; align-items: baseline; }
+.konto-steg li::before { content: counter(steg); flex: none; width: 1.6rem; height: 1.6rem; border-radius: 50%;
+  display: inline-grid; place-items: center; font-size: .85rem; font-weight: 700;
+  background: var(--primary); color: var(--on-primary, #fff); transform: translateY(.15rem); }
+.konto-stegrad { display: flex; gap: .4rem; margin: 0 0 .8rem; font-size: .85rem; }
+.konto-stegrad span { flex: 1; padding-top: .45rem; border-top: 4px solid var(--border); color: var(--muted); }
+.konto-stegrad span.nu { border-color: var(--primary); color: var(--text); font-weight: 600; }
+.konto-stegrad span.klar { border-color: var(--ok); }
+.konto-kort .kod-ruta { font-size: 1.6rem; letter-spacing: .5em; text-align: center; font-variant-numeric: tabular-nums;
+  max-width: 14rem; padding: .5rem .3rem .5rem .8rem; }
+.konto-kort .konto-fel::before { content: none; }
+.konto-igen { margin-top: .8rem; text-align: center; }
+.lank-knapp { background: none; border: 0; color: var(--primary); text-decoration: underline; padding: .3rem; cursor: pointer; font: inherit; }
+.lank-knapp:hover { background: none; filter: none; color: var(--text); }
+.konto-ut { margin-top: 1.4rem; font-size: .9rem; color: var(--muted); text-align: center; }
+.konto-fot { display: flex; gap: .5rem; align-items: center; justify-content: center; margin: 1.6rem -2.2rem 0;
+  padding: .9rem 1.2rem 0; border-top: 1px solid var(--border); font-size: .8rem; color: var(--muted); text-align: left; }
+.konto-fot svg { flex: none; }

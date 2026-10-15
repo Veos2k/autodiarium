@@ -58,11 +58,16 @@ def test_rubrikerna_falls_ut(env):
     client, _ = env
     logga_in(client, "ADMIN")
     soup = _soup(client, "/installningar")
-    rubriker = soup.select("main h2")
-    assert len(rubriker) >= 4
-    for h in rubriker:
-        summary = h.find_parent("summary")
-        assert summary is not None and summary.find_parent("details") is not None, h.get_text()
+    # Grupper med rubrik (h2), och i varje grupp utfällbara delar med rubrik (h3) (användaren 2026-10-15).
+    grupper = soup.select("main section.installning-grupp")
+    assert len(grupper) >= 4
+    for g in grupper:
+        assert g.find("h2", recursive=False) is not None
+        assert g.select("details.installning > summary h3"), g.find("h2").get_text()
+    for h in soup.select("main h3"):
+        if h.find_parent("details", class_="installning") and h.find_parent("summary"):
+            continue
+        assert h.find_parent("details") is not None, h.get_text()
     # Alla inställningar finns inne i en utfällbar del.
     for form in soup.select("main form"):
         assert form.find_parent("details") is not None, form.get("hx-post")

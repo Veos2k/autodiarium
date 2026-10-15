@@ -10,6 +10,7 @@ import os
 import smtplib
 import ssl
 from email.message import EmailMessage
+from email.utils import formataddr
 
 # Nyckel i inställningstabellen -> miljövariabel som gäller före den.
 MILJO = {"host": "DIARIUM_SMTP_HOST", "port": "DIARIUM_SMTP_PORT", "user": "DIARIUM_SMTP_USER",
@@ -55,7 +56,8 @@ def skicka(till, amne, text):
     host = varde("host")
     port = int(varde("port") or "587")
     msg = EmailMessage()
-    msg["From"] = varde("from") or varde("user") or "diarium@localhost"
+    # Namnet som syns i inkorgen (användaren 2026-10-15).
+    msg["From"] = formataddr(("Diarium [automail]", varde("from") or varde("user") or "diarium@localhost"))
     msg["To"] = till
     msg["Subject"] = amne
     msg.set_content(text)

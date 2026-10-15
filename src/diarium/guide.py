@@ -352,6 +352,7 @@ KLART_API = [
     ("POST", r"/api/anvandare/\d+/kod", "Klart. Den nya inloggningskoden gäller från nu."),
     ("POST", r"/api/anvandare/\d+/roll", "Klart. Rollen är bytt och gäller direkt. Bytet står i loggen."),
     ("POST", r"/api/anvandare/\d+/aterhallning", "Klart. Länken är skickad. Kontot måste bekräfta båda adresserna igen."),
+    ("POST", r"/api/anvandare/\d+/ta-bort", "Klart. Kontot är borttaget. E-postadressen kan registreras igen."),
     ("POST", r"/glomt", "Om adressen finns får den ett mejl med en engångslänk."),
     ("POST", r"/aktivering/[\w-]+", "Klart. Adressen är bekräftad."),
     ("POST", r"/epost-verifiera/skicka", "Klart. Mejlet är skickat."),
