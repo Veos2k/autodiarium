@@ -20,3 +20,17 @@ def test_bekrafta_begaran():
     assert k({"begar": "INGEN", "citat": ""}) is None
     assert k({"begar": "TF", "citat": " "}) is None, "utan citat: ingen begäran"
     assert k(OSError("ingen modell")) is None
+
+
+def test_bekrafta_begaran_med_klassningens_llm():
+    """Klassningen binder sitt schema med functools.partial. Den andra frågan ska ändå få sitt eget schema."""
+    import functools
+    fick = []
+
+    async def ask(prompt, system_prompt=None, schema=None, tank=None):
+        fick.append(schema)
+        return {"begar": "TF", "citat": "Jag vill ta del av protokollen."}
+
+    llm = functools.partial(ask, schema={"klassning": True})
+    assert asyncio.run(bekrafta_begaran("text", llm)) == "TF"
+    assert fick[0]["properties"]["begar"]["enum"] == ["TF", "GDPR", "INGEN"]

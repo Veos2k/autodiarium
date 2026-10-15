@@ -866,6 +866,10 @@ async def bekrafta_begaran(handling_text, llm):
               "(TF), eller att få ut sina egna personuppgifter (GDPR)? Ett klagomål, en fråga, en ansökan, en anmälan "
               "eller ett samtal om något annat är INGEN. Citera meningen där någon ber om handlingarna, eller skriv "
               "tomt.\n\nHandling:\n" + str(handling_text)[:5000])
+    # Klassningen skickar ask_llm med sitt eget schema inbundet (functools.partial). Den här frågan har ett annat
+    # schema, så vi tar funktionen under (fel i demon 2026-10-15: "got multiple values for argument 'schema'",
+    # och ingen begäran skapades av ett mejl).
+    llm = getattr(llm, "func", llm)
     try:
         sv = await llm(prompt, KONTROLL_SYSTEM, schema)
     except Exception as e:
