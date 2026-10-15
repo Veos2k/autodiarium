@@ -1,0 +1,7 @@
+<form action="/wiki" method="get" class="wikisok" role="search">
+    <label for="wiki-q">Sök i lagwikin</label>
+    <div class="wikisok-rad">
+        <input type="search" id="wiki-q" name="q" value="{{ q or '' }}" placeholder="till exempel meddelarskydd eller 23 kap. 2 §">
+        <button type="submit">Sök</button>
+    </div>
+</form>

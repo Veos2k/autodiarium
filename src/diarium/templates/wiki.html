@@ -2,18 +2,19 @@
 {% block title %}Lagwiki - Autodiarium{% endblock %}
 {% block heading %}Lagwiki{% endblock %}
 {% block content %}
+{# Samma form som Hjälpen: sök överst, sedan en ruta per ämne (användaren 2026-10-15). #}
+<section class="kort wiki-topp">
 <p>Korta förklaringar av de lagar vi arbetar efter, med länk till lagtexten. Sidorna är inte juridisk rådgivning.</p>
-<form action="/wiki" method="get" class="wikisok" role="search">
-    <label for="wiki-q">Sök i lagwikin</label>
-    <input type="search" id="wiki-q" name="q" value="{{ q or '' }}" placeholder="till exempel meddelarskydd eller 23 kap. 2 §">
-    <button type="submit">Sök</button>
-</form>
-{% for grupp, sidor in grupper %}
-<h2>{{ grupp }}</h2>
-<ul>
-{% for sida in sidor %}
-<li><a href="/wiki/{{ sida.id }}">{{ sida.titel }}</a></li>
-{% endfor %}
+{% include "_wikisok.html" %}
+</section>
+<div class="sidor hjalp-sektioner">
+{% for bred in [false, true] %}{% for grupp, sidor in grupper if (sidor | length > 8) == bred %}
+<section class="kort{% if bred %} hjalp-bred{% endif %}" aria-labelledby="wg-{{ loop.index }}-{{ bred }}">
+<h2 id="wg-{{ loop.index }}-{{ bred }}">{{ grupp }}</h2>
+<ul class="hjalp-lista">
+{% for sida in sidor %}<li><a href="/wiki/{{ sida.id }}">{{ sida.titel }}</a></li>{% endfor %}
 </ul>
-{% endfor %}
+</section>
+{% endfor %}{% endfor %}
+</div>
 {% endblock %}

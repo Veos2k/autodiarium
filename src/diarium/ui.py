@@ -3058,7 +3058,10 @@ def register_ui_routes(app):
             raise HTTPException(404, "Sidan finns inte.")
         sida = sidor[id]
         # Rendera markdown med attr_list för ankarlänkar
-        html_content = render_markdown(sida["text"], attr_list=True)
+        # Rubriken står i sidhuvudet som på alla andra sidor, inte inne i texten (användaren 2026-10-15).
+        m_rubrik = re.match(r"\s*# (.+)\n", sida["text"])
+        rubrik = m_rubrik.group(1).strip() if m_rubrik else sida["titel"]
+        html_content = render_markdown(sida["text"][m_rubrik.end():] if m_rubrik else sida["text"], attr_list=True)
         kontroll = None
         try:
             from . import lagkallor
@@ -3079,7 +3082,7 @@ def register_ui_routes(app):
             "active": "wiki",
             "user": user,
             "sida": sida,
-            "html_content": html_content,
+            "html_content": html_content, "rubrik": rubrik,
             "sidor": sidor,
             "kontroll": kontroll,
         })

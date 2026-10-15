@@ -1714,3 +1714,22 @@ details.kort.fallbar.begaran-vad > summary h2 { display: inline; }
 details.begaran-vad .begaran-kort { display: block; margin: .35rem 0 0 1rem; color: var(--text); max-width: 60rem; }
 details.begaran-vad .begaran-mer { display: block; margin: .3rem 0 0 1rem; color: var(--primary); font-size: .9rem; }
 details.begaran-vad[open] .begaran-kort, details.begaran-vad[open] .begaran-mer { display: none; }
+
+/* Hjälpsidor och lagwiki (användaren 2026-10-15): lika breda som resten av sidan, texten i ett kort.
+   Raderna hålls läsbara inne i kortet i stället för att kortet krymper. */
+.prosa.hjalp-innehall, .prosa.hjalp-innehall:has(table) { max-width: none; }
+.hjalp-innehall > :is(p, ul, ol, blockquote, h2, h3, h4, dl) { max-width: 78ch; }
+.hjalp-innehall > :first-child { margin-top: 0; }
+.hjalp-innehall h2 { margin-top: 1.75rem; padding-top: 1.25rem; border-top: 1px solid var(--border); }
+.hjalp-innehall > h2:first-child { border-top: none; padding-top: 0; }
+.hjalp-innehall blockquote { margin: 0 0 1.25rem; padding: .7rem 1rem; border-left: 4px solid var(--accent, var(--primary));
+  background: var(--surface-2); border-radius: 0 var(--radie) var(--radie) 0; color: var(--muted); font-style: normal; }
+.hjalp-innehall blockquote p { margin: 0; }
+.wiki-kalla { margin-top: 1.75rem; padding-top: 1rem; border-top: 1px solid var(--border); color: var(--muted); }
+.wiki-kalla p { margin: .25rem 0; overflow-wrap: anywhere; }
+.wiki-topp > p:first-child { margin-top: 0; }
+.wikisok label { display: block; font-weight: 600; margin-bottom: .35rem; }
+.wikisok-rad { display: flex; gap: .5rem; max-width: 40rem; }
+.wikisok-rad input { flex: 1; max-width: none; margin: 0; }
+.wiki-traffar .traff p { margin: .2rem 0 0; color: var(--muted); font-size: .92rem; }
+.wiki-traffar .traff a { font-weight: 600; }

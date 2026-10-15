@@ -1,29 +1,29 @@
 {% extends "base.html" %}
 {% from "_tillbaka.html" import tillbaka_lank %}
 {% block title %}{{ sida.titel }} - Lagwiki{% endblock %}
-{% block heading %}{% endblock %}
-{% set visar_rubrik = false %}
+{% block heading %}{{ rubrik }}{% endblock %}
 {% block tillbaka %}{% set tb = tillbaka("/wiki", "Till Lagwiki") %}{{ tillbaka_lank(tb[0], tb[1]) }}{% endblock %}
 {% block content %}
-
+{# Samma form som hjälpsidorna: texten i ett kort, lagtexten och kontrollen längst ned (användaren 2026-10-15). #}
+<article class="kort prosa hjalp-innehall wiki-innehall">
 {{ html_content | safe }}
-
-{% if sida.kalla_url %}
-<p><strong>Lagtext:</strong> <a href="{{ sida.kalla_url }}">{{ sida.kalla_url }}</a></p>
-{% endif %}
+{% if sida.kalla_url or kontroll or sida.uppdaterad_at %}
+<footer class="wiki-kalla">
+{% if sida.kalla_url %}<p><strong>Lagtext:</strong> <a href="{{ sida.kalla_url }}">{{ sida.kalla_url }}</a></p>{% endif %}
 {# När lagtexten senast jämfördes med källan, och om sidan har uppdaterats efter en lagändring. #}
 {% if kontroll %}<p><small>Lagtexten jämfördes senast med {{ kontroll.kalla_namn }} {{ (kontroll.hamtad_at | datum).split(" ")[0] }}{% if kontroll.andrad_tom %} (ändrad t.o.m. {{ kontroll.andrad_tom }}){% endif %}.</small></p>{% endif %}
 {% if sida.uppdaterad_at %}<p><small>Sidan uppdaterades efter en lagändring {{ (sida.uppdaterad_at | datum).split(" ")[0] }}, godkänd av {{ sida.uppdaterad_av }}.</small></p>{% endif %}
-
-{% if sida.relaterade %}
-<h2>Relaterade sidor</h2>
-<ul>
-{% for rel in sida.relaterade %}
-{% if rel in sidor %}
-<li><a href="/wiki/{{ rel }}">{{ sidor[rel].titel }}</a></li>
+</footer>
 {% endif %}
-{% endfor %}
+</article>
+
+{% set rel = sida.relaterade | default([]) | select("in", sidor) | list %}
+{% if rel %}
+<section class="kort" aria-labelledby="relaterade-rubrik">
+<h2 id="relaterade-rubrik">Relaterade sidor</h2>
+<ul class="hjalp-lista wiki-relaterade">
+{% for r in rel %}<li><a href="/wiki/{{ r }}">{{ sidor[r].titel }}</a></li>{% endfor %}
 </ul>
+</section>
 {% endif %}
-
 {% endblock %}

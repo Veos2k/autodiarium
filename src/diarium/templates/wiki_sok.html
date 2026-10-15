@@ -4,21 +4,22 @@
 {% block heading %}Lagwiki – sökning{% endblock %}
 {% block tillbaka %}{{ tillbaka_lank("/wiki", "Till Lagwiki") }}{% endblock %}
 {% block content %}
-<form action="/wiki" method="get" class="wikisok" role="search">
-    <label for="wiki-q">Sök i lagwikin</label>
-    <input type="search" id="wiki-q" name="q" value="{{ q or '' }}" placeholder="till exempel meddelarskydd eller 23 kap. 2 §">
-    <button type="submit">Sök</button>
-</form>
+<section class="kort wiki-topp">
+{% include "_wikisok.html" %}
+</section>
+<section class="kort" aria-labelledby="traff-rubrik">
 {% if traffar %}
-<p>{{ traffar|length }} träff{% if traffar|length != 1 %}ar{% endif %} på ”{{ q }}”.</p>
+<h2 id="traff-rubrik">{{ traffar|length }} träff{% if traffar|length != 1 %}ar{% endif %} på ”{{ q }}”</h2>
+<ul class="hjalp-lista wiki-traffar">
 {% for traff in traffar %}
-<div class="traff">
-    <h2><a href="{{ traff.lank }}">{{ traff.titel }}</a></h2>
-    <p>… {{ traff.utdrag }} …</p>
-</div>
+<li class="traff"><a href="{{ traff.lank }}">{{ traff.titel }}</a>
+    <p>… {{ traff.utdrag }} …</p></li>
 {% endfor %}
+</ul>
 {% else %}
-<p>Inga träffar på ”{{ q }}”. Prova ett annat ord, eller <a href="/wiki">visa alla sidor</a>.</p>
+<h2 id="traff-rubrik">Inga träffar på ”{{ q }}”</h2>
+<p>Prova ett annat ord, eller <a href="/wiki">visa alla sidor</a>.</p>
 {% endif %}
+</section>
 <p><a href="/wiki">Alla sidor i lagwikin</a></p>
 {% endblock %}
