@@ -141,3 +141,35 @@ def test_varje_larm_har_en_notismall():
     for x in larm:
         assert notis_text(x) != x, x
         assert x in agent.bygg_systemprompt("", "", "")
+
+
+def test_lang_systemprompt_halls_kvar_hos_strata(monkeypatch):
+    """Klassningens systemprompt (ca 10 000 token) lästes om för varje handling, 60-70 s (2026-10-16). Den långa
+    början hålls nu kvar hos Strata (strata_prefix), och ingen fråga sparar en mellanpunkt efter sig."""
+    import httpx
+    anrop = []
+
+    class Svar:
+        status_code = 200
+        def raise_for_status(self):
+            pass
+        def json(self):
+            return {"choices": [{"message": {"content": "{}"}, "finish_reason": "stop"}]}
+
+    class Klient:
+        def __init__(self, *a, **k):
+            pass
+        async def __aenter__(self):
+            return self
+        async def __aexit__(self, *a):
+            pass
+        async def post(self, url, headers=None, json=None):
+            anrop.append(dict(json))
+            return Svar()
+
+    monkeypatch.setattr(httpx, "AsyncClient", Klient)
+    asyncio.run(agent.ask_llm("fråga", "x" * 15000, tank=False))
+    asyncio.run(agent.ask_llm("fråga", "kort", tank=False))
+    assert anrop[0]["strata_prefix"] == {"tokens": 3000}
+    assert "strata_prefix" not in anrop[1]
+    assert all(a["strata_checkpoint"] is False for a in anrop)

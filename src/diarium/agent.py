@@ -138,6 +138,17 @@ async def ask_llm(prompt, system_prompt=None, schema=None, tank=None):
                             if schema else {"type": "json_object"})
     }
 
+    # Strata (andra servrar bryr sig inte om fälten): varje fråga står för sig, så ingen sparad mellanpunkt efter den.
+    # En lång systemprompt (klassningens, ca 10 000 token) hålls kvar, så att nästa handling börjar läsa efter den i
+    # stället för från början. Förut lästes den om varje gång, 60-70 s per handling när Hindsight också använde
+    # servern (2026-10-16). Strata håller en sådan början i taget, därför bara den långa.
+    body["strata_checkpoint"] = False
+    # {"messages": 1} går inte: Strata ritar då bara systemmeddelandet, och Qwens mall vägrar utan en fråga (400).
+    # Antalet token anges i stället, i underkant (svensk text har 3-4 tecken per token): början får bara inte gå in i
+    # frågan, för då passar den inte nästa handling.
+    if system_prompt and len(system_prompt) >= 12000:
+        body["strata_prefix"] = {"tokens": len(system_prompt) // 5}
+
     if tank is None:
         tank = os.environ.get("DIARIUM_AI_TANK", "1") != "0"
     # Hur mycket modellen tänker: none, low, medium eller high (Strata och OpenAI: reasoning_effort). Utan värde
