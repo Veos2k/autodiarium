@@ -173,3 +173,11 @@ def test_lang_systemprompt_halls_kvar_hos_strata(monkeypatch):
     assert anrop[0]["strata_prefix"] == {"tokens": 3000}
     assert "strata_prefix" not in anrop[1]
     assert all(a["strata_checkpoint"] is False for a in anrop)
+
+
+def test_paahittat_larm_tas_bort():
+    """Strata höll inte schemats uppräkning: AI:n svarade "larm-personuppgiftsincident" (provbänken 2026-10-16)."""
+    from diarium.agent import rensa_larm
+    assert rensa_larm({"larm": "larm-personuppgiftsincident"})["larm"] is None
+    assert rensa_larm({"larm": "tillsyn"})["larm"] == "tillsyn"
+    assert rensa_larm({"larm": None})["larm"] is None

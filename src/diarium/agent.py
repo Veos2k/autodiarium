@@ -85,6 +85,15 @@ OSAKERHETER = {
 LARM = ("krankning", "hot", "vald", "oro", "skyddad_identitet", "tillsyn", "delgivning")
 
 
+def rensa_larm(svar):
+    """Strata håller inte alltid schemats uppräkning. Ett påhittat larm (t.ex. "larm-personuppgiftsincident" i
+    provbänken 2026-10-16) har ingen notismall: det sparas inte och skickas inte."""
+    if isinstance(svar, dict) and svar.get("larm") and svar["larm"] not in LARM:
+        print(f"okänt larm från AI:n ignoreras: {svar['larm']!r}")
+        svar["larm"] = None
+    return svar
+
+
 def klassa_schema(processer, taggar=()):
     """JSON-schema med enums från serverns resurser; llama.cpp tvingar formen via grammatik."""
     s = lambda *v: {"type": "string", "enum": list(v)}
@@ -1184,7 +1193,7 @@ async def process_inkorg_once(token, llm_func=None):
 {json.dumps(handling, ensure_ascii=False, default=str)}"""
 
                 try:
-                    klassa_result = await llm_func(prompt, system_prompt)
+                    klassa_result = rensa_larm(await llm_func(prompt, system_prompt))
                 except Exception as e:
                     print(f"LLM error for handling {handling_id}: {type(e).__name__}: {e}")
                     _MISSLYCKADE[handling_id] = time.time()
@@ -1272,7 +1281,7 @@ async def process_inkorg_once(token, llm_func=None):
                                         "skal": args["sakerhet"]["skal"] + ["Det första förslaget innehöll fel och fick rättas."]}
                     try:
                         retry_prompt = prompt + f"\n\nServer error: {e}. Correct and retry."
-                        klassa_result = await llm_func(retry_prompt, system_prompt)
+                        klassa_result = rensa_larm(await llm_func(retry_prompt, system_prompt))
                         args.update({
                             "avsikt": klassa_result.get("avsikt", "inkommen_handling"),
                             "allman_status": klassa_result.get("allman_status", "ALLMAN"),
