@@ -29,7 +29,7 @@ def kontrast(a, b):
 
 def test_unika_teman_och_standard():
     ids = [t["id"] for t in TEMAN["teman"]]
-    assert len(ids) == 45 and len(set(ids)) == 45
+    assert len(ids) == 46 and len(set(ids)) == 46
     assert not {"kontor", "grafit", "hogkontrast", "papper"} & set(ids), "borttagna 2026-09-30"
     assert TEMAN["standard"] in ids
     assert all(re.fullmatch(r"[a-z]+", i) for i in ids)

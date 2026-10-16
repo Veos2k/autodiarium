@@ -1272,6 +1272,36 @@
    }
   },
   {
+   "id": "enhorning",
+   "namn": "Enhörning",
+   "beskrivning": "Regnbåge, enhörning, kärlek och fred i glittrande pastell.",
+   "mork": false,
+   "bild": "enhorning.svg",
+   "levande": true,
+   "font": "\"Inter\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Noto Sans\", \"Helvetica Neue\", Arial, sans-serif",
+   "font_rubrik": "\"Nunito\", \"Avenir Next\", \"Century Gothic\", system-ui, sans-serif",
+   "radie": "18px",
+   "skugga": "0 1px 2px rgba(80,40,120,.08), 0 10px 30px rgba(160,90,200,.14)",
+   "farger": {
+    "bg": "#fdf8fd",
+    "surface": "#ffffff",
+    "surface_2": "#f7effc",
+    "text": "#2b1f3a",
+    "muted": "#65557a",
+    "primary": "#b0247a",
+    "on_primary": "#ffffff",
+    "accent": "#7c3aed",
+    "border": "#eadcf3",
+    "border_strong": "#9b86b8",
+    "danger": "#c0262d",
+    "warn": "#8f5300",
+    "ok": "#177a3b",
+    "nav_bg": "#ffffff",
+    "nav_text": "#2b1f3a",
+    "focus": "#7c3aed"
+   }
+  },
+  {
    "id": "midsommar",
    "namn": "Midsommar",
    "beskrivning": "Midsommarstång med kransar, blommor och en sjö.",

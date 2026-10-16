@@ -3157,7 +3157,9 @@ def register_ui_routes(app):
         if tema.get("bild"):
             # --bild står still (arbetssidorna), --bild-levande rör sig (bara inloggningssidan).
             v = statisk_ver("teman/" + tema["bild"])
-            css += f"--bild:url(/tema-bild/{tema['bild']}?v={v});\n"
+            # "levande": true rör sig på alla sidor (Enhörning, användaren 2026-10-16), trots att det kostar CPU.
+            stilla = f"/static/teman/{tema['bild']}" if tema.get("levande") else f"/tema-bild/{tema['bild']}"
+            css += f"--bild:url({stilla}?v={v});\n"
             css += f"--bild-levande:url(/static/teman/{tema['bild']}?v={v});\n"
         else:
             css += "--bild:none;--bild-levande:none;\n"
