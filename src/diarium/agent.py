@@ -107,6 +107,7 @@ def klassa_schema(processer, taggar=()):
 # fastna och tänka tills tidsgränsen på 15 minuter gick ut (2026-09-30). Nu avbryts den efter några minuter, och
 # handlingen prövas igen senare.
 MAX_TOKENS = 8192
+TANKE_TAK = 4096  # token som modellen får tänka innan den måste svara
 UTAN_TANKE = False  # sätts när ett svar fick tas fram utan tanke (agenten läser och nollställer den per handling)
 
 
@@ -136,17 +137,25 @@ async def ask_llm(prompt, system_prompt=None, schema=None, tank=None):
         # Modellen tänker först och svarar sedan. Tanken kommer i reasoning_content och
         # stör inte JSON-svaret. Det tar längre tid men ger rätt paragraf oftare.
         body["chat_template_kwargs"] = {"enable_thinking": True}
+        # Tanken får ta högst en del av taket, så att det finns plats kvar för svaret. Utan gräns tänkte modellen
+        # ibland till 8192 token och svarade inget; Strata svarade då 502 (demon 2026-10-16). Servrar som inte
+        # känner till fältet bryr sig inte om det.
+        body["reasoning_budget_tokens"] = TANKE_TAK
 
     async with httpx.AsyncClient(timeout=900) as client:
         resp = await client.post(f"{url}/v1/chat/completions", headers=headers, json=body)
-        resp.raise_for_status()
-        data = resp.json()
+        if tank and resp.status_code == 502:
+            data = {"choices": [{"message": {"content": ""}, "finish_reason": "length"}]}   # tänkte utan att svara
+        else:
+            resp.raise_for_status()
+            data = resp.json()
         content = data["choices"][0]["message"]["content"]
         if tank and not (content or "").strip() and data["choices"][0].get("finish_reason") == "length":
             # Modellen tänkte till taket utan att svara. Fråga en gång till utan tanke: då kommer ett svar direkt.
             global UTAN_TANKE
             UTAN_TANKE = True
             body["chat_template_kwargs"] = {"enable_thinking": False}
+            body.pop("reasoning_budget_tokens", None)
             resp = await client.post(f"{url}/v1/chat/completions", headers=headers, json=body)
             resp.raise_for_status()
             content = resp.json()["choices"][0]["message"]["content"]

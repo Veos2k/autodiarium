@@ -37,6 +37,8 @@ def test_fastnar_modellen_i_tanken_fragar_agenten_utan_tanke(monkeypatch):
     anrop = []
 
     class Svar:
+        status_code = 200
+
         def __init__(self, body):
             self.body = body
         def raise_for_status(self):
@@ -61,3 +63,36 @@ def test_fastnar_modellen_i_tanken_fragar_agenten_utan_tanke(monkeypatch):
     assert asyncio.run(agent.ask_llm("fråga", "system", {"type": "object"}, tank=True)) == {"ok": 1}
     assert [a["chat_template_kwargs"]["enable_thinking"] for a in anrop] == [True, False]
     assert all(a["max_tokens"] == agent.MAX_TOKENS for a in anrop)
+
+
+def test_tanken_har_en_grans_och_502_fragar_utan_tanke(monkeypatch):
+    """Strata svarar 502 när modellen tänkt till taket utan svar (demon 2026-10-16). Tanken får en gräns som lämnar
+    plats åt svaret, och ett 502 med tanke ger en ny fråga utan tanke."""
+    import httpx
+    anrop = []
+
+    class Svar:
+        def __init__(self, body):
+            self.body = body
+            self.status_code = 502 if body.get("chat_template_kwargs", {}).get("enable_thinking") else 200
+        def raise_for_status(self):
+            if self.status_code >= 400:
+                raise httpx.HTTPStatusError("502", request=None, response=None)
+        def json(self):
+            return {"choices": [{"message": {"content": '{"ok": 2}'}, "finish_reason": "stop"}]}
+
+    class Klient:
+        def __init__(self, *a, **k):
+            pass
+        async def __aenter__(self):
+            return self
+        async def __aexit__(self, *a):
+            pass
+        async def post(self, url, headers=None, json=None):
+            anrop.append(dict(json))
+            return Svar(json)
+
+    monkeypatch.setattr(httpx, "AsyncClient", Klient)
+    assert asyncio.run(agent.ask_llm("fråga", "system", {"type": "object"}, tank=True)) == {"ok": 2}
+    assert anrop[0]["reasoning_budget_tokens"] == agent.TANKE_TAK < agent.MAX_TOKENS
+    assert "reasoning_budget_tokens" not in anrop[1]
