@@ -675,6 +675,10 @@ button .ikon svg { width: 1em; height: 1em; }
 .temakort > :not(input):not(strong) { grid-column: 1 / -1; }
 .temakort + .temakort { margin-top: .6rem; }
 .temakort + .temagrid { margin-top: 1rem; }
+/* I rutnätet: korten i en rad är lika höga och förhandsbilden står längst ned, hur många rader beskrivningen än har */
+.temagrid > .temakort { margin-top: 0; grid-template-rows: auto 1fr auto; }
+.temagrid > .temakort > p { align-self: start; }
+.temagrid > .temakort > .temaprov { margin-bottom: 0; }
 
 /* Inställningar: innehållet får luft på sidorna utan att tabeller sticker ut */
 details.installning { padding: 0 1.1rem; }
