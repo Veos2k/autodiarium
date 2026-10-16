@@ -208,4 +208,5 @@ def test_ai_tanker_innan_den_svarar(monkeypatch):
 
     monkeypatch.setenv("DIARIUM_AI_TANK", "0")
     asyncio.run(agent.ask_llm("fråga"))
-    assert "chat_template_kwargs" not in skickat["body"]
+    # Avstängt måste sägas till servern: Strata-modellen tänker annars på high (provbänken 2026-10-16).
+    assert skickat["body"]["chat_template_kwargs"] == {"enable_thinking": False}

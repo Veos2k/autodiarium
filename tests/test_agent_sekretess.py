@@ -96,3 +96,37 @@ def test_tanken_har_en_grans_och_502_fragar_utan_tanke(monkeypatch):
     assert asyncio.run(agent.ask_llm("fråga", "system", {"type": "object"}, tank=True)) == {"ok": 2}
     assert anrop[0]["reasoning_budget_tokens"] == agent.TANKE_TAK < agent.MAX_TOKENS
     assert "reasoning_budget_tokens" not in anrop[1]
+
+
+def test_utan_tanke_sags_till_servern(monkeypatch):
+    """Strata-modellen tänker på high om ingen säger något. Utan tanke (tank=False eller DIARIUM_AI_NIVA=none)
+    måste frågan själv stänga av tanken (provbänken 2026-10-16)."""
+    import httpx
+    anrop = []
+
+    class Svar:
+        status_code = 200
+        def raise_for_status(self):
+            pass
+        def json(self):
+            return {"choices": [{"message": {"content": '{"ok": 3}'}, "finish_reason": "stop"}]}
+
+    class Klient:
+        def __init__(self, *a, **k):
+            pass
+        async def __aenter__(self):
+            return self
+        async def __aexit__(self, *a):
+            pass
+        async def post(self, url, headers=None, json=None):
+            anrop.append(dict(json))
+            return Svar()
+
+    monkeypatch.setattr(httpx, "AsyncClient", Klient)
+    assert asyncio.run(agent.ask_llm("fråga", "system", {"type": "object"}, tank=False)) == {"ok": 3}
+    monkeypatch.setenv("DIARIUM_AI_NIVA", "none")
+    assert asyncio.run(agent.ask_llm("fråga", "system", {"type": "object"}, tank=True)) == {"ok": 3}
+    monkeypatch.setenv("DIARIUM_AI_NIVA", "medium")
+    asyncio.run(agent.ask_llm("fråga", "system", {"type": "object"}, tank=True))
+    assert [a["chat_template_kwargs"]["enable_thinking"] for a in anrop] == [False, False, True]
+    assert anrop[2]["reasoning_effort"] == "medium" and "reasoning_budget_tokens" not in anrop[0]

@@ -133,6 +133,14 @@ async def ask_llm(prompt, system_prompt=None, schema=None, tank=None):
 
     if tank is None:
         tank = os.environ.get("DIARIUM_AI_TANK", "1") != "0"
+    # Hur mycket modellen tänker: none, low, medium eller high (Strata och OpenAI: reasoning_effort). Utan värde
+    # väljer modellen själv, och Strata-modellen tänker då på high. Provbänken i tools/ai_prov mäter vilken nivå
+    # som ger rätt svar (2026-10-16).
+    niva = os.environ.get("DIARIUM_AI_NIVA", "")
+    if niva == "none":
+        tank = False
+    elif niva and tank:
+        body["reasoning_effort"] = niva
     if tank:
         # Modellen tänker först och svarar sedan. Tanken kommer i reasoning_content och
         # stör inte JSON-svaret. Det tar längre tid men ger rätt paragraf oftare.
@@ -141,6 +149,10 @@ async def ask_llm(prompt, system_prompt=None, schema=None, tank=None):
         # ibland till 8192 token och svarade inget; Strata svarade då 502 (demon 2026-10-16). Servrar som inte
         # känner till fältet bryr sig inte om det.
         body["reasoning_budget_tokens"] = TANKE_TAK
+    else:
+        # Utan tanke måste det sägas till servern: Strata-modellen tänker annars på high, utan gräns, och svarade
+        # 502 efter 8192 token (provbänken 2026-10-16).
+        body["chat_template_kwargs"] = {"enable_thinking": False}
 
     async with httpx.AsyncClient(timeout=900) as client:
         resp = await client.post(f"{url}/v1/chat/completions", headers=headers, json=body)
