@@ -23,8 +23,8 @@
 
     <header class="topp">
         <div class="topp-inre">
-            {% if user %}<a class="marke" href="/"><img class="marke-logga" src="/static/favicon.svg" alt="" width="28" height="28">Autodiarium</a>
-            {% else %}<span class="marke"><img class="marke-logga" src="/static/favicon.svg" alt="" width="28" height="28">Autodiarium</span>{% endif %}
+            {% if user %}<a class="marke" href="/"><img class="marke-logga" src="{{ statisk('favicon.svg') }}" alt="" width="28" height="28">Autodiarium</a>
+            {% else %}<span class="marke"><img class="marke-logga" src="{{ statisk('favicon.svg') }}" alt="" width="28" height="28">Autodiarium</span>{% endif %}
             {# Begäran och Beslut nås från Idag (Att göra nu), inte från menyn (användaren 2026-10-11: mindre är mer). #}
             {% set active = 'idag' if active in ('begaran', 'beslut') else active %}
             <nav class="nav" aria-label="Huvudmeny">

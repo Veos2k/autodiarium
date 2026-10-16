@@ -1,5 +1,5 @@
 """Gate (senior): sajten har en ikon som syns i flikarna (beslut av användaren 2026-09-27).
-Ett blått D med en gul punkt, i samma färger som märket i menyn."""
+Ett vitt D på blå-violett botten med en gul gnista (ny logga 2026-10-16), samma bild som märket i menyn."""
 from bs4 import BeautifulSoup
 
 from test_ui_flows import env, logga_in  # noqa: F401

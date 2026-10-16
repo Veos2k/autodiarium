@@ -1243,6 +1243,35 @@
    }
   },
   {
+   "id": "regnbage",
+   "namn": "Regnbåge",
+   "beskrivning": "Prideflaggans färger i en glittrande regnbåge, med gnistor och hjärtan.",
+   "mork": true,
+   "bild": "regnbage.svg",
+   "font": "\"Inter\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Noto Sans\", \"Helvetica Neue\", Arial, sans-serif",
+   "font_rubrik": "\"Nunito\", \"Avenir Next\", \"Century Gothic\", system-ui, sans-serif",
+   "radie": "18px",
+   "skugga": "0 1px 2px rgba(0,0,0,.25), 0 10px 30px rgba(120,40,160,.28)",
+   "farger": {
+    "bg": "#140f22",
+    "surface": "#1e1631",
+    "surface_2": "#2a2043",
+    "text": "#efe8fa",
+    "muted": "#bcaed6",
+    "primary": "#ff7ac6",
+    "on_primary": "#3d0a28",
+    "accent": "#5ed1ff",
+    "border": "#3a2d58",
+    "border_strong": "#7a68a3",
+    "danger": "#ff6b6b",
+    "warn": "#ffd43b",
+    "ok": "#4ade80",
+    "nav_bg": "#191229",
+    "nav_text": "#efe8fa",
+    "focus": "#5ed1ff"
+   }
+  },
+  {
    "id": "midsommar",
    "namn": "Midsommar",
    "beskrivning": "Midsommarstång med kransar, blommor och en sjö.",

@@ -1,12 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <defs>
     <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#1e3a66"/>
-      <stop offset="1" stop-color="#0ea5e9"/>
+      <stop offset="0" stop-color="#4f2bd9"/>
+      <stop offset=".55" stop-color="#2563eb"/>
+      <stop offset="1" stop-color="#06c3e0"/>
+    </linearGradient>
+    <linearGradient id="glans" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".22"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="gnista" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffe14d"/>
+      <stop offset="1" stop-color="#ff8a1f"/>
     </linearGradient>
   </defs>
-  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#g)"/>
-  <path d="M17 13h14c11.6 0 19 7.4 19 19s-7.4 19-19 19H17z" fill="#ffffff"/>
-  <path d="M26 21h5c6.3 0 10 4.1 10 11s-3.7 11-10 11h-5z" fill="#1e3a66"/>
-  <circle cx="50" cy="50" r="10" fill="#fbbf24" stroke="#ffffff" stroke-width="3"/>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#g)"/>
+  <rect x="2" y="2" width="60" height="30" rx="16" fill="url(#glans)"/>
+  <path d="M14 14h16c12 0 20 7.4 20 18s-8 18-20 18H14z" fill="#1b1464" opacity=".35" transform="translate(1.5 2)"/>
+  <path d="M14 14h16c12 0 20 7.4 20 18s-8 18-20 18H14z" fill="#ffffff"/>
+  <path d="M23.5 22.5h6c6.4 0 10.5 3.8 10.5 9.5s-4.1 9.5-10.5 9.5h-6z" fill="#3b3fe0"/>
+  <path d="M50 2 Q51.9 10.1 60 12 Q51.9 13.9 50 22 Q48.1 13.9 40 12 Q48.1 10.1 50 2Z" fill="url(#gnista)" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/>
 </svg>
