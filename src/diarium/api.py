@@ -2149,6 +2149,28 @@ async def konto_tema(request: Request):
     return HTMLResponse(f"Sparat kl. {tid}.", status_code=200)
 
 
+@app.post("/api/konto/rorelse")
+async def konto_rorelse(request: Request):
+    """Ska temabilden röra sig på alla sidor? PA, AV eller "" (som temat säger: bara Enhörning).
+    Rörelsen kostar CPU, därför står bilderna still som standard (användaren 2026-10-11 och 2026-10-16)."""
+    user = get_user(request)
+    form = await request.form()
+    val = str(form.get("rorelse", "")).strip()
+    if val not in ("", "PA", "AV"):
+        raise HTTPException(400, "Okänt val.")
+    conn = get_db()
+    try:
+        with conn:
+            conn.execute("UPDATE anvandare SET rorelse = ? WHERE id = ?", (val or None, user["id"]))
+            logg(conn, "ANVANDARE", "UPDATE", "anvandare", user["id"],
+                 kanal="konto/rorelse", aktor_id=str(user["id"]), efter=json.dumps({"rorelse": val}))
+    finally:
+        conn.close()
+    resp = Response(status_code=200)
+    resp.headers["HX-Refresh"] = "true"
+    return resp
+
+
 @app.post("/api/konto/datumformat")
 async def konto_datumformat(request: Request):
     """Spara användarens datumformat."""

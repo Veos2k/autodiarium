@@ -32,6 +32,27 @@
 </form>
 </details>
 
+<details class="installning" id="rorelse">
+<summary><h2>Rörelse</h2></summary>
+<p>Temabilden rör sig alltid på inloggningssidan. På de andra sidorna står den still, utom i Enhörning. Rörelsen tar
+    datorkraft, så välj den bara om din dator är snabb. Har du valt minskad rörelse i datorn står bilden alltid still.</p>
+<form data-autospara hx-post="/api/konto/rorelse" data-kraver-inmatning hx-trigger="change" hx-target="#sparat-konto-rorelse">
+    <span id="sparat-konto-rorelse" class="sparat" role="status" aria-live="polite"></span>
+    <label class="temakort">
+        <input type="radio" name="rorelse" value="" {% if not vald_rorelse %}checked{% endif %}>
+        <strong>Som temat säger (standard)</strong>
+    </label>
+    <label class="temakort">
+        <input type="radio" name="rorelse" value="PA" {% if vald_rorelse == "PA" %}checked{% endif %}>
+        <strong>Rörlig bild på alla sidor, i alla teman</strong>
+    </label>
+    <label class="temakort">
+        <input type="radio" name="rorelse" value="AV" {% if vald_rorelse == "AV" %}checked{% endif %}>
+        <strong>Stilla bild på alla sidor, även i Enhörning</strong>
+    </label>
+</form>
+</details>
+
 <details class="installning" id="datum">
 <summary><h2>Datum</h2></summary>
 <p>Välj hur datum visas. Standard är svenskt datum, till exempel 2026-09-25. Datumfält som du fyller i visas ändå på webbläsarens språk.</p>

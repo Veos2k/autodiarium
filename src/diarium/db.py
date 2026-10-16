@@ -154,6 +154,7 @@ CREATE TABLE IF NOT EXISTS anvandare (
     far_besluta INTEGER NOT NULL DEFAULT 0,
     guide TEXT,
     tema TEXT,
+    rorelse TEXT,
     datumformat TEXT,
     notiser_lasta_at TEXT,
     -- inloggning med e-post + lösenord (användarens regelverk 2026-10-12). Lösenordet sparas bara som hash.
@@ -524,6 +525,8 @@ def _nya_kolumner(conn):
         conn.execute("ALTER TABLE anvandare ADD COLUMN guide TEXT")  # PA, AV eller NULL (fråga)
     if anv_cols and "tema" not in anv_cols:
         conn.execute("ALTER TABLE anvandare ADD COLUMN tema TEXT")  # sparat tema eller NULL (standard)
+    if anv_cols and "rorelse" not in anv_cols:
+        conn.execute("ALTER TABLE anvandare ADD COLUMN rorelse TEXT")  # PA, AV eller NULL (som temat säger)
     if anv_cols and "datumformat" not in anv_cols:
         conn.execute("ALTER TABLE anvandare ADD COLUMN datumformat TEXT")  # AUTO, ISO, EU_PUNKT, EU_SNED, US
     # AI-stödets säkerhet för ett förslag: GRON, GUL eller ROD, med skälen (önskemål från användaren 2026-09-30)

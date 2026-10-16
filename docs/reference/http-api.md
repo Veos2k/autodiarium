@@ -235,6 +235,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/arenden/{id}/lank/{lank_id}/ta-bort` | ADMIN | Remove a related link |
 | `POST` | `/api/konto/datumformat` | logged in | Save my date format |
 | `POST` | `/api/konto/loggut-overallt` | logged in | Log me out everywhere |
+| `POST` | `/api/konto/rorelse` | logged in | Should the theme picture move on every page: `PA` (all themes), `AV` (never) or empty (as the theme says: only Enhörning) |
 | `POST` | `/api/konto/tema` | logged in | Save my theme |
 | `POST` | `/api/notiser/lasta` | logged in | Mark my notices as read |
 

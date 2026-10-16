@@ -2437,8 +2437,9 @@ def register_ui_routes(app):
             with open(os.path.join(CONTENT_DIR, "teman.json"), encoding="utf-8") as fh:
                 teman = json.load(fh)
             # Hämta användarens spara val
-            row = conn.execute("SELECT tema, datumformat FROM anvandare WHERE id = ?", (user["id"],)).fetchone()
+            row = conn.execute("SELECT tema, rorelse, datumformat FROM anvandare WHERE id = ?", (user["id"],)).fetchone()
             valt_tema = row["tema"] or ""
+            vald_rorelse = row["rorelse"] or ""
             valt_datumformat = row["datumformat"] or df.STANDARD
         finally:
             conn.close()
@@ -2447,6 +2448,7 @@ def register_ui_routes(app):
             "user": user,
             "teman": teman["teman"],
             "valt_tema": valt_tema,
+            "vald_rorelse": vald_rorelse,
             "valt_datumformat": valt_datumformat,
             "datumformater": df.FORMAT,
         })
@@ -3143,6 +3145,18 @@ def register_ui_routes(app):
                 conn.close()
         
         tema = teman_dict[tema_id]
+
+        # Användarens val under Mitt konto: PA = bilden rör sig på alla sidor, AV = aldrig, inget = som temat säger.
+        rorelse = None
+        anv = get_user(request)
+        if anv:
+            conn = get_db()
+            try:
+                row = conn.execute("SELECT rorelse FROM anvandare WHERE id = ?", (anv["id"],)).fetchone()
+                rorelse = row["rorelse"] if row else None
+            finally:
+                conn.close()
+        levande = rorelse == "PA" or (rorelse is None and tema.get("levande"))
         
         # Generera CSS
         farg_varde = ""
@@ -3158,7 +3172,8 @@ def register_ui_routes(app):
             # --bild står still (arbetssidorna), --bild-levande rör sig (bara inloggningssidan).
             v = statisk_ver("teman/" + tema["bild"])
             # "levande": true rör sig på alla sidor (Enhörning, användaren 2026-10-16), trots att det kostar CPU.
-            stilla = f"/static/teman/{tema['bild']}" if tema.get("levande") else f"/tema-bild/{tema['bild']}"
+            # Användaren kan välja rörelse för alla teman, eller ingen, under Mitt konto.
+            stilla = f"/static/teman/{tema['bild']}" if levande else f"/tema-bild/{tema['bild']}"
             css += f"--bild:url({stilla}?v={v});\n"
             css += f"--bild-levande:url(/static/teman/{tema['bild']}?v={v});\n"
         else:

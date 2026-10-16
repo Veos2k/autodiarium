@@ -20,3 +20,31 @@ def test_levande_tema_har_den_rorliga_bilden_overallt(env):
     assert re.search(r"--bild:url\(/static/teman/enhorning\.svg\?v=[0-9a-f]{10}\)", t)
     t = client.get("/tema.css?tema=regnbage").text.replace(" ", "")
     assert re.search(r"--bild:url\(/tema-bild/regnbage\.svg\?v=[0-9a-f]{10}\)", t)
+
+
+def _valj(client, val):
+    from urllib.parse import urlencode
+    h = {"HX-Request": "true", "X-CSRF": client.cookies.get("csrf"), "Content-Type": "application/x-www-form-urlencoded"}
+    return client.post("/api/konto/rorelse", content=urlencode({"rorelse": val}), headers=h, follow_redirects=False)
+
+
+def test_var_och_en_valjer_rorelse_for_alla_teman(env):
+    """Mitt konto > Rörelse: PA = rörlig bild i alla teman, AV = stilla även i Enhörning (användaren 2026-10-16)."""
+    from test_ui_flows import logga_in
+    client, _ = env
+    logga_in(client, "SYSADMIN")
+    sida = client.get("/mitt-konto").text
+    assert 'hx-post="/api/konto/rorelse"' in sida and 'value="PA"' in sida and 'value="AV"' in sida
+
+    def bild(tema):
+        t = client.get(f"/tema.css?tema={tema}").text.replace(" ", "")
+        return re.search(r"--bild:url\((/[^?]+)", t).group(1)
+
+    assert bild("regnbage") == "/tema-bild/regnbage.svg" and bild("enhorning") == "/static/teman/enhorning.svg"
+    assert _valj(client, "PA").status_code == 200
+    assert bild("regnbage") == "/static/teman/regnbage.svg"
+    assert _valj(client, "AV").status_code == 200
+    assert bild("enhorning") == "/tema-bild/enhorning.svg"
+    assert _valj(client, "").status_code == 200
+    assert bild("enhorning") == "/static/teman/enhorning.svg"
+    assert _valj(client, "fel").status_code == 400

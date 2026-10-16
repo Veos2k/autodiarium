@@ -353,6 +353,7 @@ KLART_API = [
     ("POST", r"/api/installningar/provlasning", "Klart. Provläsningen är registrerad."),
     ("POST", r"/api/installningar/fyra-ogon", "Klart. Inställningen för fyra ögon är sparad."),
     ("POST", r"/api/konto/datumformat", "Klart. Datumformatet är sparat."),
+    ("POST", r"/api/konto/rorelse", "Klart. Valet om rörelse är sparat."),
     ("POST", r"/api/konto/loggut-overallt", "Klart. Du är utloggad på alla andra enheter."),
     ("POST", r"/api/anvandare", "Klart. Användaren är tillagd och har fått ett mejl med en engångslänk."),
     ("POST", r"/api/anvandare/\d+/inaktivera", "Klart. Användaren är avstängd och utloggad."),
