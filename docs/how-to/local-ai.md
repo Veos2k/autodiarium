@@ -113,6 +113,7 @@ journalctl -u diarium-agent -f
 | `DIARIUM_MCP_PORT` | `8765` | The port the MCP server listens on (always on 127.0.0.1) |
 | `AGENT_INTERVAL` | `5` | Seconds between the agent's questions for new work. Asking is cheap; the model is used only when there is work. |
 | `DIARIUM_AI_TANK` | `1` | `0` turns off the model's reasoning for proposals. Faster (seconds instead of about 30 per document), but the model picks the right legal provision less often. |
+| `DIARIUM_AI_NIVA` | (empty) | Thinking level: `none`, `low`, `medium` or `high`. In the test bench (120 mails, 2026-10-16) `low` was as precise as `high` at less than half the time. |
 | `DIARIUM_CHATT_TANKE` | `medium` | How much the chat reasons: `low`, `medium`, `xhigh`, or `av` (off) |
 
 ## Change the MCP key
