@@ -51,7 +51,10 @@ Ett mejl mellan två på skolan kommer inte in till skolan: det är upprättat. 
 upprattad_av: när riktning är UPPRATTAD, vem på skolan som skrev den (namn, eller roll som "skolsköterskan" om
 namnet saknas). Tomt när handlingen är inkommen eller när det inte går att se.
 
-larm är null eller en av: krankning, hot, vald, oro, skyddad_identitet.
+larm är null eller en av: krankning, hot, vald, oro, skyddad_identitet, tillsyn, delgivning.
+tillsyn: en tillsynsmyndighet (Skolinspektionen, Arbetsmiljöverket, IMY, räddningstjänsten ...) granskar skolan,
+begär yttrande eller beslutar om brister. delgivning: skolan delges något, till exempel av polisen eller en domstol.
+Prioritera hot, vald, krankning, oro och skyddad_identitet om handlingen gäller en elev eller anställd.
 osakerheter: lista det du inte är helt säker på (ALLMAN_STATUS, PROCESS, AVSANDARE_MOTTAGARE, DATUM,
 BESKRIVNING). Var ärlig. Hellre en osäkerhet för mycket: registratorn granskar då den handlingen noggrannare.
 taggar: 1–8 slugs ur listan Taggar ovan. Aldrig namn eller känsliga ord."""
@@ -78,6 +81,10 @@ OSAKERHETER = {
 }
 
 
+# Larmen som AI-stödet kan sätta. Varje larm har en notismall content/mallar/notis_<larm>.md.
+LARM = ("krankning", "hot", "vald", "oro", "skyddad_identitet", "tillsyn", "delgivning")
+
+
 def klassa_schema(processer, taggar=()):
     """JSON-schema med enums från serverns resurser; llama.cpp tvingar formen via grammatik."""
     s = lambda *v: {"type": "string", "enum": list(v)}
@@ -94,7 +101,7 @@ def klassa_schema(processer, taggar=()):
             "upprattad_av": {"type": "string", "maxLength": 120},
             "beskrivning": {"type": "string", "maxLength": 80},
             "motivering": {"type": "string"},
-            "larm": {"anyOf": [s("krankning", "hot", "vald", "oro", "skyddad_identitet"), {"type": "null"}]},
+            "larm": {"anyOf": [s(*LARM), {"type": "null"}]},
             "taggar": {"type": "array", "items": s(*taggar), "maxItems": 8} if taggar else {"type": "array", "maxItems": 0},
             "osakerheter": {"type": "array", "items": s(*OSAKERHETER), "maxItems": len(OSAKERHETER)},
         },
@@ -630,9 +637,10 @@ async def begaran_forslag_once(call_tool, llm, sekretess_text=""):
                         "items": {"type": "string"},
                         "maxItems": 5
                     },
-                    "onskad_form": {"enum": ["", "EPOST", "PAPPER", "PA_STALLET"]}
+                    "onskad_form": {"enum": ["", "EPOST", "PAPPER", "PA_STALLET"]},
+                    "sokande": {"type": "string", "maxLength": 120}
                 },
-                "required": ["sokord", "onskad_form"]
+                "required": ["sokord", "onskad_form", "sokande"]
             }
             
             bakgrund_text = ""
@@ -652,12 +660,16 @@ Tidigare kontakt:
 Ge korta sökord som hittar de handlingar som begärs. Ett sökord får använda sökspråket: flera ord betyder
 något av orden, OCH kräver båda, "fras" söker hela frasen, -ord utesluter. Till exempel: protokoll OCH styrelse.
 onskad_form: hur personen skriver att hen vill få handlingarna. EPOST om hen ber om e-post, PAPPER om hen ber om
-papperskopior per post, PA_STALLET om hen vill läsa dem hos skolan. Skriver hen inget om det: tomt."""
+papperskopior per post, PA_STALLET om hen vill läsa dem hos skolan. Skriver hen inget om det: tomt.
+sokande: namnet som personen skriver under med eller presenterar sig med i texten. Tomt om hen inte skriver sitt
+namn: en begäran får vara anonym. Gissa aldrig ett namn ur e-postadressen."""
             
             sok_sv = await llm(sok_prompt, BEGARAN_SYSTEM, sok_schema)
             sokord = sok_sv.get("sokord", [])
             form = sok_sv.get("onskad_form") or None
-            klar = {"begaran_id": bid, "sokord": sokord, "ai_sokplatser": "diariets uppgifter och i dokumentens text", **({"onskad_form": form} if form else {})}
+            sokande = str(sok_sv.get("sokande") or "").strip()
+            klar = {"begaran_id": bid, "sokord": sokord, "ai_sokplatser": "diariets uppgifter och i dokumentens text",
+                    **({"onskad_form": form} if form else {}), **({"sokande": sokande} if sokande else {})}
             
             # b. Sök med varje sökord
             for term in sokord:

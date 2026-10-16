@@ -130,3 +130,14 @@ def test_utan_tanke_sags_till_servern(monkeypatch):
     asyncio.run(agent.ask_llm("fråga", "system", {"type": "object"}, tank=True))
     assert [a["chat_template_kwargs"]["enable_thinking"] for a in anrop] == [False, False, True]
     assert anrop[2]["reasoning_effort"] == "medium" and "reasoning_budget_tokens" not in anrop[0]
+
+
+def test_varje_larm_har_en_notismall():
+    """larm.md nämner tillsyn och delgivning, och notismallarna fanns, men AI-stödet kunde inte välja dem: en
+    inspektion fick larmet våld (provbänken 2026-10-16). Varje larm i schemat ska ha en notis med rubrik."""
+    from diarium.service import notis_text
+    larm = agent.klassa_schema(["9.9"])["properties"]["larm"]["anyOf"][0]["enum"]
+    assert {"tillsyn", "delgivning"} <= set(larm)
+    for x in larm:
+        assert notis_text(x) != x, x
+        assert x in agent.bygg_systemprompt("", "", "")

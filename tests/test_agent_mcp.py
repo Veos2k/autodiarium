@@ -141,6 +141,40 @@ def test_ai_laser_hur_personen_vill_fa_handlingarna(mcp_server):
     assert c.execute("SELECT onskad_form FROM begaran WHERE id = 2").fetchone()[0] == "PA_STALLET", "människans val gäller"
 
 
+
+def test_ai_laser_vem_som_begar(mcp_server):
+    """Fel i demon 2026-10-16: begäran 4 fick bara e-postadressen som sökande, fast mejlet var undertecknat Karin Lund.
+    AI:n läser namnet ur texten. Har en människa redan skrivit ett namn, gäller det."""
+    db = mcp_server
+    from mcp import ClientSession
+    from mcp.client.streamable_http import streamablehttp_client
+    from diarium.agent import begaran_forslag_once, mcp_call_tool
+    from diarium.service import begaran_uppgifter
+    c = sqlite3.connect(db)
+    c.row_factory = sqlite3.Row
+    c.execute("UPDATE begaran SET ai_forslag_at = '2026-09-01T00:00:00+02:00'")
+    c.execute("UPDATE begaran SET ai_forslag_at = NULL, status = 'NY', sokande = NULL WHERE id IN (1, 2)")
+    c.commit()
+    begaran_uppgifter(c, 2, sokande="Anna", aktor=("ANVANDARE", "1"))
+    fragor = []
+
+    async def fake_llm(prompt, system_prompt=None, schema=None):
+        fragor.append(schema)
+        return {"sokord": ["zzzz-finns-inte"], "onskad_form": "", "sokande": "Karin Lund"}
+
+    async def kor():
+        async with streamablehttp_client(os.environ["MCP_SERVER_URL"],
+                                         headers={"Authorization": "Bearer demo-mcp-token"}) as (r, w, _):
+            async with ClientSession(r, w) as s:
+                await s.initialize()
+                await begaran_forslag_once(mcp_call_tool(s), fake_llm)
+
+    asyncio.run(kor())
+    assert "sokande" in fragor[0]["required"]
+    assert c.execute("SELECT sokande FROM begaran WHERE id = 1").fetchone()[0] == "Karin Lund"
+    assert c.execute("SELECT sokande FROM begaran WHERE id = 2").fetchone()[0] == "Anna", "människans namn gäller"
+
+
 # --- Andra passet: AI:n prövar sin egen sekretessmarkering (beslut av användaren 2026-09-27) ---
 
 def _kontroll(svar):

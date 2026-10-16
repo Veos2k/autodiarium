@@ -417,8 +417,9 @@ def tool_begaran_vantande() -> list:
 @mcp.tool(name="begaran_ai_klar")
 def tool_begaran_ai_klar(begaran_id: int, sokord: list | None = None, fel: str | None = None,
                          ai_sokplatser: str | None = None,
-                         onskad_form: str | None = None) -> dict:
-    """Markera att AI:n gått igenom begäran. onskad_form: EPOST, PAPPER eller PA_STALLET om brevet säger hur personen vill få handlingarna."""
+                         onskad_form: str | None = None, sokande: str | None = None) -> dict:
+    """Markera att AI:n gått igenom begäran. onskad_form: EPOST, PAPPER eller PA_STALLET om brevet säger hur personen vill få handlingarna.
+    sokande: namnet personen skriver under med (sparas bara om fältet är tomt)."""
     _check_rate()
     conn = connect(_get_db_path())  # auth done in AuthMiddleware
     try:
@@ -432,7 +433,8 @@ def tool_begaran_ai_klar(begaran_id: int, sokord: list | None = None, fel: str |
         if onskad_form:
             args["onskad_form"] = onskad_form
         _audit(conn, "begaran_ai_klar", args, "AI")
-        begaran_ai_klar(conn, begaran_id, sokord=sokord, fel=fel, ai_sokplatser=ai_sokplatser, aktor=("AI", "AI"), onskad_form=onskad_form)
+        begaran_ai_klar(conn, begaran_id, sokord=sokord, fel=fel, ai_sokplatser=ai_sokplatser, aktor=("AI", "AI"),
+                        onskad_form=onskad_form, sokande=sokande)
         return {"begaran_id": begaran_id}
     finally:
         conn.close()

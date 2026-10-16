@@ -2363,10 +2363,13 @@ def _manniska_valde_form(conn, begaran_id, status):
         "AND efter LIKE '%\"onskad_form\"%' AND efter NOT LIKE '%\"ai_klar\"%' LIMIT 1", (str(begaran_id),)).fetchone() is not None
 
 
-def begaran_ai_klar(conn, begaran_id, sokord=None, fel=None, ai_sokplatser=None, aktor=("AI", None), onskad_form=None):
+def begaran_ai_klar(conn, begaran_id, sokord=None, fel=None, ai_sokplatser=None, aktor=("AI", None), onskad_form=None,
+                    sokande=None):
     """Markera att AI:n gått igenom begäran. Spara sökord, var den sökte och ev. felmeddelande.
 
-    onskad_form: hur personen skriver att hen vill få handlingarna (EPOST, PAPPER, PA_STALLET). Annat värde ignoreras."""
+    onskad_form: hur personen skriver att hen vill få handlingarna (EPOST, PAPPER, PA_STALLET). Annat värde ignoreras.
+    sokande: namnet som personen skriver under med. Sparas bara om fältet är tomt: AI:n skriver aldrig över en människa
+    (fel i demon 2026-10-16: begäran 4 fick bara e-postadressen, fast mejlet var undertecknat Karin Lund)."""
     row = conn.execute("SELECT status FROM begaran WHERE id = ?", (begaran_id,)).fetchone()
     if not row:
         raise LookupError(f"Begäran {begaran_id} finns inte.")
@@ -2396,9 +2399,14 @@ def begaran_ai_klar(conn, begaran_id, sokord=None, fel=None, ai_sokplatser=None,
             conn.execute("UPDATE begaran SET onskad_form = ? WHERE id = ?", (onskad_form, begaran_id))
         else:
             onskad_form = None
+        sokande = str(sokande or "").strip()[:120] or None
+        if sokande and conn.execute("UPDATE begaran SET sokande = ? WHERE id = ? AND COALESCE(TRIM(sokande), '') = ''",
+                                    (sokande, begaran_id)).rowcount == 0:
+            sokande = None
         logg(conn, aktor[0], "UPDATE", "begaran", begaran_id,
              efter=json.dumps({"ai_klar": True, "sokord": sokord, "fel": fel, "ai_sokplatser": ai_sokplatser,
-                               **({"onskad_form": onskad_form} if onskad_form in ONSKAD_FORMER else {})}),
+                               **({"onskad_form": onskad_form} if onskad_form in ONSKAD_FORMER else {}),
+                               **({"sokande": sokande} if sokande else {})}),
              aktor_id=aktor[1])
 
 

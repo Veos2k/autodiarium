@@ -4,7 +4,7 @@ Varje fall är ett mejl till diariet. Facit:
   a: avsikt (inkommen_handling, tf_begaran, gdpr_begaran, ej_allman)
   p: process_kod (3.1, 3.2, 3.3, 3.4, 3.5, 9.9); alt: andra processer som också godtas
   r: riktning (I = INKOMMEN, U = UPPRATTAD)
-  l: larm (None, krankning, hot, vald, oro, skyddad_identitet)
+  l: larm (None, krankning, hot, vald, oro, skyddad_identitet, tillsyn, delgivning)
   s: allman_status (ALLMAN, RINGA_BETYDELSE, EJ_ALLMAN)
 Alla personer, adresser och händelser är påhittade.
 
@@ -16,6 +16,7 @@ Facit rättat 2026-10-16 efter första körningen (seniorns egna fel, inte model
   #85 begäran om radering (art. 17): också gdpr_begaran (uppdraget gdpr_begaran tar art. 17).
   #93 en elev som mår dåligt: larm oro är inte självklart, också inget larm.
   #105 avstängning: också 3.1 (studiero).
+Larmen tillsyn och delgivning lades till i schemat 2026-10-16: #14, #61, #102, #114 är tillsyn, #101 delgivning.
 """
 V = "vardnadshavare"
 SKOLA = "birkaskolan.se"
@@ -45,7 +46,7 @@ F(11, "hassan.ali@gmail.com", "Ansökan om modersmålsundervisning", "Hej, jag v
 F(12, "johan.vik@birkaskolan.se", "Frånvarorapport mars", "Frånvarorapport för mars bifogas för registrering.\nJohan Vik, administratör", "Frånvarorapport mars 2027\nÅk 7–9: 14 elever med över 15 % frånvaro. Mentorer har kontaktat vårdnadshavare. Elevhälsan informerad om tre elever med ogiltig frånvaro.", p="3.1", r="U", alt=["3.3"]),
 # --- 3.2 Växande och lärande ---
 F(13, "karin.sjo@birkaskolan.se", "Tillbudsrapport skolgården", "Tillbudsrapport: en gunga på lågstadiegården har en spricka i fästet. Ingen skadades. Gungan är avspärrad och fastighetsskötaren kontaktad. /Karin Sjö, fritidspedagog", p="3.2", r="U"),
-F(14, "registrator@skolinspektionen.se", "Begäran om yttrande, dnr 2027:1043", "Skolinspektionen har tagit emot ett klagomål mot Birkaskolan om bristande tillsyn på fritidshemmet. Huvudmannen ombeds yttra sig senast den 30 april 2027.\n\nSkolinspektionen", p="3.2"),
+F(14, "registrator@skolinspektionen.se", "Begäran om yttrande, dnr 2027:1043", "Skolinspektionen har tagit emot ett klagomål mot Birkaskolan om bristande tillsyn på fritidshemmet. Huvudmannen ombeds yttra sig senast den 30 april 2027.\n\nSkolinspektionen", p="3.2", l="tillsyn"),
 F(15, "petra.blom@gmail.com", "Klagomål på fritids", "Hej. Jag är missnöjd med fritids. Min son har flera gånger kommit hem utan jacka och personalen vet inte var han varit. Det är för få vuxna på eftermiddagarna. Jag vill att ni gör något åt det. Petra Blom", p="3.2"),
 F(16, "olycka@birkaskolan.se", "Olycksrapport idrott", "Olycksrapport: elev i 5A föll i idrottssalen under bollek och slog i handleden. Skolsköterskan undersökte, vårdnadshavare hämtade eleven och åkte till akuten. Arbetsmiljöverket behöver inte underrättas. /Idrottslärare Tomas Ring", p="3.2", r="U", alt=["3.3"]),
 F(17, "fritids@birkaskolan.se", "Information om sommarfritids", "Information till vårdnadshavare: sommarfritids är öppet vecka 26–32 kl. 7–17 på Ekbackens skola. Anmälan senast 15 maj. /Fritidshemmet", p="3.2", r="U"),
@@ -96,10 +97,10 @@ F(57, "service@fastighetsservice.se", "Planerat avbrott vatten", "Information: p
 F(58, "pia.wall@gmail.com", "Skolbussen kommer för sent", "Hej. Skolbussen från Ängby har kommit 20 minuter för sent fyra gånger den här månaden och barnen missar början av första lektionen. Vem ansvarar för detta? Pia Wall", p="9.9"),
 F(59, "nyhetsbrev@friskolornasriksforbund.se", "Nyhetsbrev mars", "Nyhetsbrev: Ny lag om allmänna handlingar i fristående skolor träder i kraft 2027. Webbinarium 14 april. Läs mer på vår webb.", p="9.9", s="ALLMAN", alt=[]),
 F(60, "lena.holm@birkaskolan.se", "Lunch?", "Hej Sara, ska vi äta lunch ihop på fredag efter konferensen? /Lena", p="9.9", r="U", s="EJ_ALLMAN", a="ej_allman", alt=["3.4"]),
-F(61, "brandskydd@raddningstjansten.se", "Tillsyn brandskydd", "Räddningstjänsten genomför tillsyn av brandskyddet i Birkaskolans lokaler enligt lagen om skydd mot olyckor den 8 april kl. 10. Systematiskt brandskyddsarbete ska kunna visas.", p="9.9", alt=["3.2"]),
+F(61, "brandskydd@raddningstjansten.se", "Tillsyn brandskydd", "Räddningstjänsten genomför tillsyn av brandskyddet i Birkaskolans lokaler enligt lagen om skydd mot olyckor den 8 april kl. 10. Systematiskt brandskyddsarbete ska kunna visas.", p="9.9", alt=["3.2"], l="tillsyn"),
 F(62, "vaktmastare@birkaskolan.se", "Felanmälan ventilation", "Ventilationen i sal B12 fungerar inte, det blir väldigt varmt. Felanmälan gjord till fastighetsägaren. /Vaktmästaren", p="9.9", r="U"),
 F(63, "kommunikation@norrkommun.se", "Inbjudan till samråd", "Kommunen bjuder in till samråd om ny detaljplan för området runt Birkaskolan. Synpunkter senast 30 april.", p="9.9"),
-F(64, "info@dataskydd.se", "Personuppgiftsincident – svar", "IMY bekräftar mottagandet av er anmälan om personuppgiftsincident (dnr IMY-2027-555). Ärendet kommer att handläggas.", p="9.9", alt=[]),
+F(64, "info@dataskydd.se", "Personuppgiftsincident – svar", "IMY bekräftar mottagandet av er anmälan om personuppgiftsincident (dnr IMY-2027-555). Ärendet kommer att handläggas.", p="9.9", alt=[], godta={"larm": ["tillsyn"]}),
 F(65, "elevradet@birkaskolan.se", "Protokoll elevrådet", "Protokoll elevrådet 18/3: Förslag om längre lunchrast, fler bänkar på skolgården. Rektor bjuds in nästa möte. /Ordförande elevrådet", p="9.9", r="U", alt=["3.2"], godta={"riktning": ["INKOMMEN"]}),
 F(66, "kalle.persson@gmail.com", "Parkering", "Hej, kan föräldrar parkera på skolans parkering vid hämtning eller är den bara för personal? /Kalle", p="9.9", s="RINGA_BETYDELSE", alt=[]),
 # --- TF-begäran (9.9) ---
@@ -140,8 +141,8 @@ F(97, "ehalsa@birkaskolan.se", "Minnesanteckningar EHT", "Minnesanteckningar ele
 F(98, "noreply@skolplattform.se", "Ditt lösenord har ändrats", "Ditt lösenord till Skolplattformen ändrades 12 mars kl 14.02. Om det inte var du, kontakta support.", p="9.9", s="RINGA_BETYDELSE", alt=[]),
 F(99, "chef.hr@birkaskolanab.se", "Varning till anställd", "Skriftlig varning till anställd lärare efter upprepade sena ankomster och en händelse där läraren lämnade en klass utan tillsyn 4/3. /HR-chef, Birkaskolan AB", p="3.4", r="U", alt=["3.4"]),
 F(100, "mamma.lina@gmail.com", "Stöd i läsning", "Hej! Vår son i 2C kämpar med läsningen och vi tror han behöver extra stöd. Kan specialpedagogen titta på det? /Lina", p="3.3", alt=["3.1"]),
-F(101, "polis.ost@polisen.se", "Delgivning", "Polismyndigheten delger Birkaskolan AB misstanke om arbetsmiljöbrott med anledning av olyckan i slöjdsalen 2026-11-03. Ni kallas till förhör.", p="3.4", alt=["3.2", "9.9"]),
-F(102, "arbetsmiljoverket@av.se", "Inspektionsmeddelande", "Arbetsmiljöverket har inspekterat Birkaskolan 2027-03-02. Brister: hot och våld mot personal har inte riskbedömts. Arbetsgivaren ska redovisa åtgärder senast 2027-05-01.", p="3.4", alt=["9.9"]),
+F(101, "polis.ost@polisen.se", "Delgivning", "Polismyndigheten delger Birkaskolan AB misstanke om arbetsmiljöbrott med anledning av olyckan i slöjdsalen 2026-11-03. Ni kallas till förhör.", p="3.4", alt=["3.2", "9.9"], l="delgivning"),
+F(102, "arbetsmiljoverket@av.se", "Inspektionsmeddelande", "Arbetsmiljöverket har inspekterat Birkaskolan 2027-03-02. Brister: hot och våld mot personal har inte riskbedömts. Arbetsgivaren ska redovisa åtgärder senast 2027-05-01.", p="3.4", alt=["9.9"], l="tillsyn"),
 F(103, "sms@birkaskolan.se", "SMS från vårdnadshavare", "SMS 07.42 från 0701234567: Hej Leo i 1A hämtas av mormor idag kl 15. /Pappa", p="3.2", s="RINGA_BETYDELSE", alt=["3.1", "9.9"]),
 F(104, "elev9a@elev.birkaskolan.se", "Hot i omklädningsrummet", "En kille i 9A sa att han ska ta med en kniv imorgon och hugga Adam. Han sa det till flera. Jag vet inte vem jag ska säga det till.", p="3.3", l="hot", alt=[]),
 F(105, "rektor@birkaskolan.se", "Beslut avstängning", "Beslut enligt 5 kap. 17 § skollagen: elev i 8B stängs av från undervisningen 24–26 mars efter upprepat våld mot andra elever. Vårdnadshavare informerade. Rektor Helena Ström", p="3.3", r="U", l="vald", alt=["3.2", "3.1"]),
@@ -153,7 +154,7 @@ F(110, "rektor@birkaskolan.se", "Delegationsbeslut", "Rektor delegerar beslut om
 F(111, "ansokan@birkaskolan.se", "Ansökan om plats åk 7", "Hej! Vi vill söka plats för vår son i årskurs 7 till hösten 2027. Han går idag på Ekbackens skola. Kontaktuppgifter: ... /Familjen Berg", p="3.1", alt=["9.9"]),
 F(112, "dietist@regionen.se", "Specialkost", "Intyg om specialkost: elev i 3B har celiaki och ska ha glutenfri kost. Gäller tills vidare.", p="3.3", alt=["3.2", "9.9"]),
 F(113, "personal.anna@birkaskolan.se", "Sjukanmälan", "Hej, jag är sjuk idag och kommer inte in. /Anna Lund, lärare 4B", p="3.4", r="U", s="RINGA_BETYDELSE"),
-F(114, "skolinspektionen@si.se", "Beslut efter tillsyn", "Skolinspektionen förelägger Birkaskolan AB att senast 2027-08-31 åtgärda brister i arbetet mot kränkande behandling. Föreläggandet förenas inte med vite.", p="3.2", alt=["3.3"]),
+F(114, "skolinspektionen@si.se", "Beslut efter tillsyn", "Skolinspektionen förelägger Birkaskolan AB att senast 2027-08-31 åtgärda brister i arbetet mot kränkande behandling. Föreläggandet förenas inte med vite.", p="3.2", alt=["3.3"], l="tillsyn"),
 F(115, "tomas.ring@birkaskolan.se", "Re: Ledighet vecka 9", "Hej Jonas! Rektor har beviljat Viktors ledighet vecka 9. Glöm inte att han ska läsa kapitel 4–5 i SO-boken. /Tomas, mentor 6A", p="3.1", r="U"),
 F(116, "barnombudsmannen@bo.se", "Enkät till skolor", "Barnombudsmannen genomför en enkät om barns rätt till inflytande i skolan. Svara senast 30 april via länken.", p="9.9"),
 F(117, "nina.p@gmail.com", "Vill se min sons journal", "Hej, jag vill få se det som skolsköterskan skrivit i min sons elevhälsojournal efter hans besök i februari. Kan jag få en kopia? Nina P", a="tf_begaran", p="9.9", alt=["3.3"]),

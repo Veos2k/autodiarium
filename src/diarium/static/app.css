@@ -1676,10 +1676,12 @@ details.installning[open] > summary .kort-om { display: none; }
 
 /* Knappen arbetar: snurra och text i knappen medan mejlet skickas (2026-10-15).
    Vanliga formulär: skicka.js (form[data-skickar]). htmx: knappen har data-skickar="Skickar …". */
-button.arbetar { display: inline-flex; align-items: center; justify-content: center; gap: .55rem; opacity: .9; cursor: progress; }
+button.arbetar { display: inline-flex; align-items: center; justify-content: center; gap: .55rem; opacity: .9; cursor: progress;
+  white-space: nowrap; }
 button.arbetar .snurra { border-color: color-mix(in srgb, currentColor 30%, transparent); border-top-color: currentColor; }
 button[data-skickar].htmx-request, form.htmx-request button[data-skickar] {
-  display: inline-flex; align-items: center; justify-content: center; gap: .55rem; opacity: .9; cursor: progress; font-size: 0 !important; }
+  display: inline-flex; align-items: center; justify-content: center; gap: .55rem; opacity: .9; cursor: progress; font-size: 0 !important;
+  white-space: nowrap; }
 button[data-skickar].htmx-request::before, form.htmx-request button[data-skickar]::before {
   content: ""; width: 1rem; height: 1rem; border-radius: 50%; flex: none; animation: snurra .9s linear infinite;
   border: 2.5px solid color-mix(in srgb, currentColor 30%, transparent); border-top-color: currentColor; }
