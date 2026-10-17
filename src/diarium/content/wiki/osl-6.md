@@ -32,7 +32,7 @@ Vi ska på begäran lämna en uppgift ur en allmän handling, om den inte är se
 Sökanden får överklaga ett beslut att inte lämna ut en handling, eller att lämna ut den med förbehåll. Ett beslut att lämna ut en handling kan sökanden inte överklaga.
 
 ## 6 kap. 8 § – till kammarrätten {#p8}
-Besluten i 7 § överklagas till kammarrätten. Skolan (Ekerö kommun, Stockholms län) hör till Förvaltningsrätten i Stockholms domkrets, och den hör till **Kammarrätten i Stockholm** (förordningen (1977:937) om allmänna förvaltningsdomstolars domkretsar). Namnet är en inställning (Kammarrätt för överklaganden) och står i besvärshänvisningarna, i avvisningsbeslutet och i följebrevet.
+Besluten i 7 § överklagas till kammarrätten. Skolan (Ekerö kommun, Stockholms län) hör till Förvaltningsrätten i Stockholms domkrets, och den hör till **Kammarrätten i Stockholm** (förordningen (1977:937) om allmänna förvaltningsdomstolars behörighet m.m.). Namnet är en inställning (Kammarrätt för överklaganden) och står i besvärshänvisningarna, i avvisningsbeslutet och i följebrevet.
 
 ## 6 kap. 11 § – förvaltningslagen gäller {#p11}
 När ett beslut av en huvudman enligt 2 kap. 3 a § överklagas, gäller 43–47 §§ förvaltningslagen. Så här går det till:

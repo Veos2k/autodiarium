@@ -12,7 +12,7 @@ En begäran får ett beslut av en beslutsfattare med delegation. Överklagas bes
 
 Allt som skolan skriver sparas som upprättade handlingar i överklagandets ärende. Lagrummen kommer från lagwikin
 (osl-6): 6 kap. 7, 8 och 11 §§ OSL och 43-46 §§ förvaltningslagen. Kammarrätten är en inställning (service.kammarratt):
-Kammarrätten i Stockholm, enligt förordningen (1977:937) om allmänna förvaltningsdomstolars domkretsar.
+Kammarrätten i Stockholm, enligt förordningen (1977:937) om allmänna förvaltningsdomstolars behörighet m.m..
 """
 import json
 from datetime import date, timedelta

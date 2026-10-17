@@ -20,4 +20,5 @@ Stöd för gallring: {{stod}}
 Kontrollerat: handlingarna ingår inte i öppna ärenden, pågående begäranden eller GDPR-begäranden.
 Från 2029-01-01 får gallring bara ske med stöd av arkivmyndighetens föreskrifter eller beslut. Saknas gallringsbeslut_ref ska förslaget inte beslutas.
 
-Granska listan och fatta beslut i Beslut-vyn: {{lank}}
+Granska listan: {{lank}}
+Beslutsfattaren fattar beslutet. Beslutet registreras som en egen handling i diariet.

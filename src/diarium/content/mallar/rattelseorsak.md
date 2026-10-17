@@ -2,7 +2,7 @@ id: rattelseorsak
 kategori: rattelse
 taggar: ["rattelse", "orsak"]
 variabler: ["handling_id", "falt", "gammalt_varde", "nytt_varde", "orsak"]
-nar_anvands: När AI:n eller Admin föreslår en rättelse av en granskad uppgift. Orsaken är obligatorisk.
+nar_anvands: När AI:n eller registratorn föreslår en rättelse av en granskad uppgift. Orsaken är obligatorisk.
 ---
 
 # Förslag om rättelse
@@ -21,4 +21,4 @@ Orsak (välj och förklara):
 
 Förklaring: {{orsak}}
 
-Rättelsen gäller först när Admin har godkänt den. Det gamla värdet sparas i loggen.
+Rättelsen gäller först när registratorn har godkänt den. Det gamla värdet sparas i loggen.

@@ -149,7 +149,7 @@
       hx-trigger="input delay:800ms, change"
       hx-target="#sparat-kammarratt">
     <span id="sparat-kammarratt" class="sparat" role="status" aria-live="polite"></span>
-    <p>Sökanden kan överklaga ett beslut om avslag eller maskning till kammarrätten (6 kap. 8 § OSL). Skolan ligger i Ekerö kommun, Stockholms län. Den hör till Förvaltningsrätten i Stockholms domkrets, och den hör till Kammarrätten i Stockholm (förordningen (1977:937) om allmänna förvaltningsdomstolars domkretsar).</p>
+    <p>Sökanden kan överklaga ett beslut om avslag eller maskning till kammarrätten (6 kap. 8 § OSL). Skolan ligger i Ekerö kommun, Stockholms län. Den hör till Förvaltningsrätten i Stockholms domkrets, och den hör till Kammarrätten i Stockholm (förordningen (1977:937) om allmänna förvaltningsdomstolars behörighet m.m.).</p>
     <div class="form-row">
         <label for="kammarratt_namn">Kammarrätt för överklaganden</label>
         <input type="text" id="kammarratt_namn" name="kammarratt" value="{{ kammarratt }}" maxlength="100" placeholder="{{ standard_kammarratt }}">
@@ -370,7 +370,7 @@ gröna snabbare. Gula och röda ska alltid granskas noga.</p>
 {% if user.sysadmin %}
 <details class="installning" id="anvandare-sektion">
 <summary><h3>Användare</h3><span class="kort-om">Konton, roller, ta bort och återställa</span></summary>
-<p>Lägg till en person med namn och e-postadress. Hen får ett mejl med en engångslänk och väljer själv inget lösenord:
+<p>Lägg till en person med namn och e-postadress. Hen får ett mejl med en engångslänk och väljer inte något lösenord själv:
 diariet tar fram ett och visar det en gång. <strong>Stäng av</strong> den som slutar eller byter tjänst – allt hen har gjort
 finns kvar i loggen. <strong>Återställ konto</strong> om någon har tappat bort sitt lösenord och inte kommer åt sin e-post.
 <strong>Ta bort konto</strong> om adressen ska kunna registreras på nytt. Varje ändring står i loggen.</p>

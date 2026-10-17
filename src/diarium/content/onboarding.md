@@ -4,7 +4,7 @@ Den här introduktionen tar ungefär en timme. Gör den första dagen du ska arb
 
 ## Dag 1: checklista
 - [ ] Läs handboken för alla anställda.
-- [ ] Läs handboken för din roll: registrator och administratör, beslutsfattare eller revisor.
+- [ ] Läs handboken för din roll: registrator och systemadmin, beslutsfattare eller revisor.
 - [ ] Logga in första gången (se nästa avsnitt).
 - [ ] Gå igenom de tre vyerna (30 minuter).
 - [ ] Gör övningsuppgifterna.
@@ -12,14 +12,14 @@ Den här introduktionen tar ungefär en timme. Gör den första dagen du ska arb
 - [ ] Beslutsfattare: kontrollera att ditt delegationsbeslut finns registrerat.
 
 ## Första inloggningen
-Du får en personlig inloggningskod av administratören. Koden är din och får aldrig delas eller skickas i mejl. Gå till startsidan, klistra in koden och logga in. Senare byts koden mot inloggning med passkey. Om du tror att någon annan känner till din kod: säg till administratören direkt, så spärras den.
+Systemadminen skapar ditt konto. Du får ett mejl med en länk till ditt lösenord. Länken fungerar en gång och gäller i 24 timmar. Logga in med din e-postadress och lösenordet. Sedan mejlar systemet en kod till dig, som du skriver in för att komma in. Lösenordet är ditt och får aldrig delas eller skickas i mejl. Om du tror att någon annan känner till ditt lösenord: säg till systemadminen direkt.
 
 Du loggas ut automatiskt efter två timmar utan aktivitet, och alltid efter tolv timmar. Logga ut själv när du lämnar datorn. Efter tio felaktiga koder inom 15 minuter spärras inloggningen från er adress i 15 minuter. Datorerna på skolans nät delar ofta adress, så spärren kan gälla fler än dig.
 
 ## De tre vyerna (30 minuter)
 1. **Idag (10 minuter):** listan med AI-förslag som ska granskas och öppna begäranden med tidsmål. Öppna tre handlingar och jämför AI-stödets beskrivning med själva handlingen.
 2. **Sök (10 minuter):** sök på ett ämne, till exempel "skolskjuts". Öppna ett ärende och se hur handlingarna hänger ihop. Öppna en handling och se att uppgifterna går att ändra direkt i tabellen, men spara inget.
-3. **Beslut (10 minuter, bara beslutsfattare):** öppna en övningsbegäran. Titta på maskningsförslagen, checklistan och bekräftelsen. Fatta inte beslut i en riktig begäran under introduktionen.
+3. **Beslut (10 minuter):** öppna en övningsbegäran. Titta på maskningsförslagen, checklistan och bekräftelsen. Fatta inte beslut i en riktig begäran under introduktionen.
 
 ## Övningsuppgifter
 Gör uppgifterna i testmiljön, inte i det riktiga diariet.

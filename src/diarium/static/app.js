@@ -1160,6 +1160,9 @@ document.querySelectorAll('[data-flikar]').forEach(rad => {
 // Ikonen i fältet (där ögat sitter på inloggningssidan) växlar mellan AI-stödets text och personens egen.
 (function () {
     const PIL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>';
+    // AI-ikonen: AI-stödet har skrivit förslaget i ett tomt fält. Pilen syns bara när AI-stödet har formulerat om
+    // en text som personen själv skrev (användaren 2026-10-17).
+    const AI = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 3.5 11.6 8.4 16.5 10 11.6 11.6 10 16.5 8.4 11.6 3.5 10 8.4 8.4Z"/><path d="M17.5 14 18.3 16.2 20.5 17 18.3 17.8 17.5 20 16.7 17.8 14.5 17 16.7 16.2Z"/></svg>';
     const csrf = () => (document.cookie.match(/(?:^|; )csrf=([^;]+)/) || [])[1] || '';
 
     function delar(f) {
@@ -1233,13 +1236,18 @@ document.querySelectorAll('[data-flikar]').forEach(rad => {
         f.dataset.lage = lage;
         satt(f, lage === 'ai' ? f.dataset.aiText : f.dataset.egenText);
         knapp.hidden = false; knapp.classList.remove('nytt');
-        knapp.innerHTML = PIL;  // bara pilen; vänd när din egen text visas (användaren 2026-10-09)
-        const etikett = lage === 'ai' ? 'Byt tillbaka till din egen text' : 'Använd AI-stödets formulering';
+        const forslag = !f.dataset.egenText;  // AI-stödet skrev i ett tomt fält: ingen egen text att gå tillbaka till
+        knapp.innerHTML = forslag ? AI : PIL;  // pilen vänds när din egen text visas (användaren 2026-10-09)
+        knapp.classList.toggle('ai', forslag);
+        const etikett = forslag ? (lage === 'ai' ? 'Förslaget är skrivet av AI-stödet. Klicka för att tömma fältet'
+                                                 : 'Visa AI-stödets förslag igen')
+                      : lage === 'ai' ? 'Byt tillbaka till din egen text' : 'Använd AI-stödets formulering';
         knapp.setAttribute('aria-label', etikett); knapp.title = etikett;
         knapp.setAttribute('aria-pressed', lage === 'egen' ? 'true' : 'false');
-        notis.textContent = lage === 'ai' && !f.dataset.egenText ? 'AI-stödet har skrivit ett förslag. Pilen i fältet tömmer fältet.'
+        notis.textContent = lage === 'ai' && !f.dataset.egenText ? 'Förslag från AI-stödet. Läs och ändra det innan du fattar beslutet. AI-ikonen i fältet tömmer fältet.'
                           : lage === 'ai' ? 'AI-stödet har formulerat om din text. Pilen i fältet tar tillbaka din egen.'
-                                          : 'Din egen text. Pilen i fältet visar AI-stödets formulering igen.';
+                                          : f.dataset.egenText ? 'Din egen text. Pilen i fältet visar AI-stödets formulering igen.'
+                                          : 'AI-ikonen i fältet visar AI-stödets förslag igen.';
     }
 
     // Pilen (användaren 2026-10-09): orörd AI-text -> din egen text, orörd egen text -> AI-texten igen.
@@ -1328,7 +1336,6 @@ document.querySelectorAll('[data-flikar]').forEach(rad => {
         if (!ny || f.value.trim()) { if (!f.dataset.lage) notis.textContent = ''; return; }
         f.dataset.egenText = ''; f.dataset.aiText = ny;
         visa(f, 'ai');
-        notis.textContent = 'AI-stödet har skrivit ett förslag. Läs och ändra det. Pilen i fältet tömmer fältet igen.';
     };
     const syns = 'IntersectionObserver' in window ? new IntersectionObserver(poster => poster.forEach(p => {
         if (p.isIntersecting) { syns.unobserve(p.target); if (!p.target.value.trim()) fyll(p.target); }

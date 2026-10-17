@@ -573,7 +573,7 @@ Sök efter {{ "personuppgifter om personen" if b.arende_typ == "BEGARAN_GDPR" el
             {% for kod, text in ONSKAD_FORMER.items() %}<option value="{{ kod }}"{% if b.onskad_form == kod %} selected{% endif %}>{{ text }}</option>{% endfor %}
             {% if b.onskad_form and b.onskad_form not in ONSKAD_FORMER %}<option value="" selected>{{ b.onskad_form }} (välj i listan)</option>{% endif %}
         </select></div>
-    <p><small>Sekretessbelagda uppgifter skickas aldrig med e-post eller länk. Då väljer du rekommenderat brev, hämtas personligen eller läsa på plats. Offentliga handlingar behöver ingen legitimation.</small></p>
+    <p><small>Sekretessbelagda uppgifter skickas aldrig med e-post eller länk. Välj då rekommenderat brev, hämtning personligen eller läsning på plats. Offentliga handlingar behöver ingen legitimation.</small></p>
     <p><small>Sparas direkt när du skriver.</small> <span id="sparat-sokande" class="sparat" role="status" aria-live="polite"></span></p>
 </form>
 <div id="fullmakt" class="ombud">

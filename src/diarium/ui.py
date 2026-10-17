@@ -1110,7 +1110,7 @@ def register_ui_routes(app):
             "d1": d1, "m1_labels": m1["labels"], "m1_serier": m1["serier"],
             "d2": d2, "m2_delar": m2["delar"],
             "d3": d3, "m3_delar": m3["delar"],
-            "d4": d4, "m4_labels": m4["labels"],
+            "d4": d4, "m4_labels": m4["labels"], "m4_serier": m4["serier"],
             "d12": d12, "m12_labels": m12["labels"],
             "d13": d13, "m13_labels": m13["labels"],
             "m5": m5, "m6": m6, "m7": m7, "m8": m8, "m9": m9, "m10": m10,

@@ -75,10 +75,10 @@
     <div class="diagram">{{ d4 | safe }}</div>
     <table class="tabell">
         <caption>Begäranden per period</caption>
-        <thead><tr><th>Period</th><th>Offentlighetsprincipen</th><th>GDPR</th></tr></thead>
+        <thead><tr><th>Period</th>{% for namn, _ in m4_serier %}<th>{{ namn }}</th>{% endfor %}</tr></thead>
         <tbody>
-            {% for lbl in m4_labels %}
-            <tr><td>{{ lbl }}</td><td>-</td><td>-</td></tr>
+            {% for lbl in m4_labels %}{% set i = loop.index0 %}
+            <tr><td>{{ lbl }}</td>{% for _, v in m4_serier %}<td>{{ v[i] if i < v|length else 0 }}</td>{% endfor %}</tr>
             {% endfor %}
         </tbody>
     </table>

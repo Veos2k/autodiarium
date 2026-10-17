@@ -2,7 +2,7 @@ id: beskrivning_16e
 kategori: beskrivning
 taggar: ["16e"]
 variabler: ["organisation", "kontakt", "sekretessregler", "uppgiftsutbyten"]
-nar_anvands: Årlig beskrivning enligt 29 kap. 16 e § skollagen.
+nar_anvands: Beskrivning enligt 29 kap. 16 e § skollagen.
 ---
 
 # Beskrivning 16 e §

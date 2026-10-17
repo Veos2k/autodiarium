@@ -18,7 +18,7 @@ Delegationsordningen för allmänna handlingar. Offentlighets- och sekretesslage
 {{namn}} förordnas som beslutsfattare från {{galler_fran}} till {{galler_till}}.
 
 ## Uppdraget
-- pröva sekretess uppgift för uppgift
+- pröva sekretessen uppgift för uppgift
 - fatta beslut om utlämnande med maskning och om avslag, med skäl och besvärshänvisning
 - fatta beslut om gallring
 - pröva om ett överklagande har kommit in i tid och skicka det vidare

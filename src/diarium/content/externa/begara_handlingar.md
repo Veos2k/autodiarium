@@ -10,7 +10,7 @@ Från den 1 januari 2027 har alla rätt att ta del av allmänna handlingar hos {
 
 ## Vad det kostar
 - Att läsa handlingarna hos oss är gratis.
-- För kopior och utskrifter tar vi ut en avgift enligt vår fastställda avgift: {{avgift_text}}.
+- För kopior och utskrifter tar vi ut en avgift: {{avgift_text}}.
 
 ## Hur lång tid det tar
 Vi börjar direkt när begäran kommer in. En enkel begäran brukar vi besvara inom en eller ett par arbetsdagar. Om handlingarna måste sekretessprövas eller är många kan det ta längre tid. Du får alltid ett ärendenummer och besked om när du kan räkna med svar.

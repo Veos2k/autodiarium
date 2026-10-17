@@ -13,7 +13,7 @@ Hantera upprättade handlingar (P6) och ärendeavslut.
 
 ## Regler
 - Upprättad handling: registreras direkt, kopplas till ärende
-- Ärendeavslut: AI:n kan avsluta, Admin kan återöppna
+- Ärendeavslut: bara en människa avslutar och återöppnar ärenden, aldrig AI:n
 - Avsluta ärende när begäran är hanterad
 
 ## Specialfall
