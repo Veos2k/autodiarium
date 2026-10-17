@@ -20,62 +20,173 @@ ANVANDARE = [  # (namn, roll, kod, delegation_ref)
 # (avsändare, ämne, brödtext, process, beskrivning, sekretess_lagrum, sekretess_falt, taggar)
 HANDLINGAR = [
     ("Karin Svensson <karin.s@example.se>", "Anmälan om kränkande behandling",
-     "Hej rektor. Min dotter i åk 4B har blivit knuffad och kallad fula saker på rasterna i tre veckor. Jag vill anmäla det som kränkande behandling.",
+     "Hej rektor,\n\nMin dotter i åk 4B har blivit knuffad och kallad fula saker på rasterna i tre veckor. Det händer mest vid fotbollsplanen på förmiddagsrasten. Hon har börjat säga att hon har ont i magen på morgnarna och vill inte gå till skolan.\n\nJag vill anmäla det som kränkande behandling. Jag har pratat med mentorn, men jag vill att skolan utreder det ordentligt.\n\nRing mig gärna på 070-214 55 18.\n\nVänliga hälsningar\nKarin Svensson",
      "3.3", "Anmälan – kränkande behandling – åk 4B", ["OSL 23:2 st.2"], ["avsandare"],
      ["e-postmeddelande", "anmalan", "krankande-behandling", "larm-krankning", "vardnadshavare", "grundskola-4-6", "via-e-post"]),
     ("Skolinspektionen <registrator@skolinspektionen.example>", "Begäran om yttrande, dnr 2027:1234",
-     "Skolinspektionen har tagit emot ett klagomål och begär att huvudmannen yttrar sig senast 2027-03-15.",
+     "Till huvudmannen för Exempelskolan F–9\n\nSkolinspektionen har tagit emot ett klagomål som gäller en elevs rätt till särskilt stöd i åk 6 (dnr 2027:1234). Klagomålet bifogas i en separat försändelse.\n\nSkolinspektionen begär att huvudmannen yttrar sig senast 2027-03-15. Yttrandet ska beskriva vad skolan har gjort för att utreda elevens behov av särskilt stöd och vilka åtgärder som har satts in.\n\nSvara via Skolinspektionens e-tjänst eller till registrator@skolinspektionen.example. Ange diarienumret.\n\nMed vänlig hälsning\nSofia Wiklund, utredare\nSkolinspektionen, avdelningen i Göteborg",
      "3.2", "Begäran om yttrande – klagomål – grundskola", [], [],
      ["skolinspektionen", "yttrande", "frist", "tillsyn-och-granskning", "larm-tillsyn", "via-e-post"]),
     ("Lärmedel AB <faktura@larmedel.example>", "Faktura 88412",
-     "Faktura för läroböcker i matematik, åk 7–9. Förfallodag 2027-03-01. Belopp 18 400 kr.",
+     "Hej!\n\nHär kommer faktura 88412 för läroböcker i matematik, åk 7–9, enligt er beställning 2027-01-12.\n\n40 st Matematik Origo 7, 460 kr/st: 18 400 kr (momsfritt, böcker 6 % ingår)\nFörfallodag 2027-03-01. Belopp 18 400 kr.\nBankgiro 5432-1098. Ange fakturanumret som referens.\n\nMed vänlig hälsning\nKundtjänst, Lärmedel AB",
      "3.5", "Faktura – läromedel matematik", [], [],
      ["faktura", "leverantor", "laromedel", "ekonomi", "ihp-3-5-ekonomi", "via-e-post"]),
     ("Ahmed Karimi <ahmed.k@example.se>", "Frånvaro",
-     "Min son i åk 8 är sjuk i dag och i morgon.",
+     "Hej,\n\nMin son i åk 8 är sjuk i dag och i morgon. Han har feber. Kan mentorn lägga ut läxorna på lärplattformen?\n\nMvh\nAhmed Karimi",
      "3.1", "Frånvaroanmälan – åk 8", ["OSL 23:2"], ["avsandare"],
      ["franvaro", "vardnadshavare", "grundskola-7-9", "via-e-post"]),
     ("Elevhälsan <elevhalsan@skolan.example>", "Remiss till BUP",
-     "Skolsköterskan har efter samtal med eleven och vårdnadshavarna skickat remiss till BUP.",
+     "Till rektorn för kännedom.\n\nSkolsköterskan har efter samtal med eleven och vårdnadshavarna skickat remiss till BUP. Vårdnadshavarna har gett sitt samtycke. Elevhälsoteamet följer upp på mötet 2027-02-24. Journalanteckningen finns i elevhälsans journalsystem.\n\nElevhälsan\nExempelskolan F–9",
      "3.3", "Elevhälsa – remiss – åk 6", ["OSL 25:1"], [],
      ["elevhalsan", "ihp-3-3-elevhalsa", "sekretess-osl-25-1", "grundskola-4-6"]),
     ("Journalist <nyhet@lokaltidningen.example>", "Begäran om handlingar",
-     "Jag begär att få ta del av skolans senaste kvalitetsrapport och protokollen från styrelsens möten i januari.",
+     "Hej,\n\nJag begär att få ta del av skolans senaste kvalitetsrapport och protokollen från styrelsens möten i januari. Jag vill gärna få dem som PDF via e-post.\n\nJag skriver en artikel om de fristående skolorna i kommunen.\n\nVänliga hälsningar\nJohanna Ek\nreporter, Lokaltidningen",
      "9.9", "Begäran om allmän handling – kvalitetsrapport och protokoll", [], [],
      ["begaran-om-allman-handling", "media", "svar-kravs", "via-e-post"]),
     ("Fastighets AB Kvarnen <drift@kvarnen.example>", "Ventilation hus B",
-     "Service av ventilationen i hus B görs 2027-02-20. Salarna B1–B4 kan inte användas den dagen.",
+     "Hej!\n\nService av ventilationen i hus B görs 2027-02-20. Salarna B1–B4 kan inte användas den dagen. Arbetet pågår kl. 07–16. Aggregaten stängs av, så dörrarna till B-korridoren hålls stängda.\n\nHör av er om dagen inte passar.\n\nMed vänlig hälsning\nTomas Strand, driftansvarig\nFastighets AB Kvarnen",
      "9.9", "Information – service ventilation hus B", [], [],
      ["lokaler", "arbetsmiljo", "endast-for-kannedom", "via-e-post"]),
     ("Lina Berg <lina.b@example.se>", "Klagomål på skolskjutsen",
-     "Bussen har kommit 20 minuter för sent fyra gånger denna månad. Barnen står ute i kylan.",
+     "Hej,\n\nSkolbussen från Grankulla (linje 412) har kommit 20 minuter för sent fyra gånger denna månad. Barnen står ute i kylan, och min son i åk 2 har kommit för sent till första lektionen.\n\nVem ansvarar för skolskjutsen, skolan eller kommunen? Jag vill att någon tar upp det med bussbolaget.\n\nLina Berg",
      "9.9", "Klagomål – skolskjuts", [], [],
      ["klagomal", "skolskjuts", "vardnadshavare", "svar-kravs", "via-e-post"]),
     ("Kommunen, socialtjänsten <soc@kommunen.example>", "Begäran om uppgifter",
-     "Socialtjänsten utreder ett ärende och begär uppgifter om en elevs närvaro och skolsituation.",
+     "Till rektorn\n\nSocialtjänsten utreder ett ärende enligt 11 kap. 1 § socialtjänstlagen och begär uppgifter om en elevs närvaro och skolsituation. Uppgifterna begärs med stöd av 14 kap. 1 § socialtjänstlagen.\n\nVi vill veta närvaron under höstterminen 2026, hur eleven fungerar i gruppen och om skolan har sett något som oroar. Elevens namn och personnummer lämnas per telefon. Ring mig på 010-123 40 56.\n\nSvara senast 2027-02-26.\n\nLinda Ahlström, socialsekreterare\nExempelstads kommun, barn och unga",
      "3.3", "Begäran om uppgifter från socialtjänsten – elev", ["OSL 23:1"], [],
      ["socialtjansten", "behover-sekretessprovning", "svar-kravs", "via-e-post"]),
     ("Facket <ombud@facket.example>", "MBL-förhandling",
-     "Vi begär förhandling om den planerade omorganisationen av fritidshemmet.",
+     "Till Exempelskolan AB\n\nVi begär förhandling enligt 11 § MBL om den planerade omorganisationen av fritidshemmet. Vi har fått veta att de två avdelningarna ska slås ihop till hösten. Beslutet får inte fattas innan förhandlingen är avslutad.\n\nFöreslå gärna tider vecka 8 eller 9.\n\nMed vänlig hälsning\nHans Möller, ombudsman\nFacket, avdelning Exempelstad",
      "3.4", "Begäran om förhandling – omorganisation fritidshem", [], [],
      ["fackforbund", "personal-och-anstallning", "fritidshem", "ihp-3-4-personal", "svar-kravs"]),
     ("Förskolan Solen <solen@skolan.example>", "Tillbud på gården",
-     "Ett barn klämde fingret i grinden till gården. Förälder informerad. Grinden behöver lagas.",
+     "Tillbud på förskolegården 2027-02-03 kl. 10.40.\n\nEtt barn klämde fingret i grinden till gården. Personalen kylde fingret, och det fanns ingen synlig skada. Förälder informerad vid hämtningen. Grinden stänger för hårt eftersom fjädern är trasig. Grinden behöver lagas. Vi har satt upp en lapp och håller grinden under uppsikt tills den är lagad.\n\nFelanmälan är gjord till fastighetsägaren.\n\nLena Ström, förskollärare\nFörskolan Solen",
      "3.2", "Tillbudsrapport – förskolegård", ["OSL 23:1"], [],
      ["olycka-och-tillbud", "forskola", "arbetsmiljo", "rapport"]),
     ("Skolverket <info@skolverket.example>", "Nya kursplaner",
-     "Information om ändrade kursplaner i grundskolan från hösten 2027.",
+     "Till huvudmän och rektorer i grundskolan\n\nInformation om ändrade kursplaner i grundskolan från hösten 2027. Regeringen har beslutat om nya kursplaner som börjar gälla den 1 juli 2027. Stödmaterial och webbinarier för lärare finns på skolverket.se från mars.\n\nDet här är ett informationsutskick. Ni behöver inte svara.\n\nSkolverket",
      "3.1", "Information – ändrade kursplaner", [], [],
      ["skolverket", "endast-for-kannedom", "ihp-3-1-undervisning", "via-e-post"]),
 ]
 
+# Riktiga dokument, en sida var (_pdf skriver bara en sida). Användaren 2026-10-17: inga handlingar som bara är en rubrik.
 PDFER = [
-    ("Protokoll styrelsemöte 2027-01-20", "Protokoll – styrelsemöte januari", "9.9",
-     ["protokoll", "styrelsen", "styrelse-och-ledning"]),
-    ("Utredning kränkande behandling åk 4B. Elevens namn: Elsa Svensson. Den andra eleven: Noah Berg. Åtgärder: samtal, rastvakt.",
+    ("""PROTOKOLL
+Styrelsemöte i Exempelskolan AB (org.nr 556000-0000)
+Datum: 2027-01-20, kl. 17.30–19.15. Plats: Skolans konferensrum, Skolvägen 1, Exempelstad.
+Närvarande ledamöter: Anna Ordförande (ordförande), Lars Ledamot, Bo Beslutsfattare.
+Övriga: Rita Registrator (sekreterare), Maria Holm (rektor, punkt 4–7).
+
+§ 1 Mötets öppnande
+Ordföranden öppnade mötet och konstaterade att styrelsen är beslutsför.
+
+§ 2 Val av justerare och godkännande av dagordningen
+Lars Ledamot valdes att justera protokollet. Dagordningen godkändes.
+
+§ 3 Föregående protokoll
+Protokollet från mötet 2026-12-01 lades till handlingarna.
+
+§ 4 Ekonomisk rapport
+Rektorn redovisade utfallet för 2026. Intäkterna blev 41,2 mnkr och resultatet före bokslutsdispositioner
+0,9 mnkr. Budgeten för 2027 bygger på 412 elever och grundbeloppen från Exempelstad och Grannby kommun.
+Beslut: Styrelsen godkänner budgeten för 2027.
+
+§ 5 Rektorns rapport
+Elevantalet är 409 i förskoleklass till åk 9 och 38 barn i förskolan. Fem anmälningar om kränkande
+behandling kom in under hösten. Alla är utredda och åtgärdade. Frånvaron i åk 7–9 har ökat något.
+Elevhälsan har en plan för uppföljningen.
+
+§ 6 Skolinspektionens begäran om yttrande (dnr 2027:1234)
+Skolinspektionen har tagit emot ett klagomål och vill ha huvudmannens yttrande senast 2027-03-15.
+Beslut: Rektorn får i uppdrag att ta fram ett förslag till yttrande till nästa möte.
+
+§ 7 Fritidshemmets organisation
+Rektorn presenterade förslaget att slå ihop fritidshemmets två avdelningar från höstterminen 2027.
+Facket har begärt förhandling enligt 11 § MBL. Beslut: Frågan bordläggs tills förhandlingen är klar.
+
+§ 8 Lokaler
+Fastighetsägaren servar ventilationen i hus B den 20 februari. Salarna B1–B4 används inte den dagen.
+Informationen noterades.
+
+§ 9 Delegationsordning
+Styrelsens beslut från 2026-12-01 om delegation att besluta om utlämnande av allmänna handlingar gäller.
+Ingen ändring.
+
+§ 10 Nästa möte och avslutning
+Nästa möte är 2027-03-10 kl. 17.30. Ordföranden avslutade mötet.
+
+Vid protokollet: Rita Registrator
+Justeras: Anna Ordförande, ordförande          Lars Ledamot, justerare""",
+     "Protokoll – styrelsemöte januari", "9.9", ["protokoll", "styrelsen", "styrelse-och-ledning"]),
+    ("""UTREDNING AV KRÄNKANDE BEHANDLING (6 kap. 10 § skollagen)
+Exempelskolan F–9, åk 4B. Utredningen påbörjad 2027-02-02, avslutad 2027-02-09.
+Utredare: Maria Holm, rektor, och Per Lund, kurator.
+
+Anmälan
+Vårdnadshavare anmälde 2027-02-01 att Elsa Svensson, åk 4B, under tre veckor har blivit
+knuffad och kallad fula saker på rasterna. Mentorn anmälde samma dag till rektorn, som anmälde till huvudmannen.
+
+Vad utredningen har gjort
+- Samtal med eleven (2027-02-02) tillsammans med kuratorn.
+- Samtal med den andra eleven, Noah Berg, åk 4B (2027-02-03), och med hans vårdnadshavare per telefon.
+- Samtal med rastvärdarna och mentorn (2027-02-04).
+- Genomgång av rastvaktsschemat för vecka 3–5.
+
+Vad som har hänt
+Eleverna och rastvärdarna beskriver samma sak. Vid fotbollsplanen har eleven vid flera tillfällen blivit
+knuffad och fått öknamn. Det har skett när ingen vuxen fanns nära planen. Den andra eleven har berättat
+vad som har hänt och säger att han förstår att det var fel.
+
+Bedömning
+Skolan bedömer att eleven har blivit utsatt för kränkande behandling enligt 6 kap. 3 § skollagen.
+
+Åtgärder
+1. Samtal med båda eleverna och deras vårdnadshavare. Klart 2027-02-05.
+2. En extra rastvakt vid fotbollsplanen på förmiddagsrasten från vecka 6.
+3. Mentorn följer upp med eleven varje vecka i fyra veckor.
+4. Klassen arbetar med värdegrundsfrågor på mentorstiden under februari.
+
+Uppföljning
+Kuratorn och mentorn följer upp 2027-03-05. Ärendet avslutas när åtgärderna har haft effekt.
+
+Exempelstad 2027-02-09
+Maria Holm, rektor                    Per Lund, kurator""",
      "Utredning – kränkande behandling – åk 4B", "3.3", ["utredning", "krankande-behandling", "grundskola-4-6"]),
-    ("Kvalitetsrapport 2026. Måluppfyllelse, trygghet och studiero.", "Kvalitetsrapport 2026", "3.1",
-     ["kvalitet-och-uppfoljning", "rapport"]),
+    ("""KVALITETSRAPPORT 2026
+Exempelskolan AB – Förskolan Solen och Exempelskolan F–9
+Fastställd av styrelsen 2027-01-20. Underlag för huvudmannens systematiska kvalitetsarbete (4 kap. skollagen).
+
+1. Sammanfattning
+Måluppfyllelsen har ökat i åk 9. Trygghet och studiero är fortsatt goda i F–6 men har försämrats något i åk 7–9.
+Huvudmannen prioriterar studiero och närvaro i åk 7–9 under 2027.
+
+2. Måluppfyllelse
+Andel elever i åk 9 med godkänt betyg i alla ämnen: 84 % (2025: 79 %).
+Genomsnittligt meritvärde i åk 9: 236 (2025: 229).
+Andel elever i åk 3 som klarade de nationella proven i svenska: 91 %. I matematik: 87 %.
+
+3. Trygghet och studiero
+Elevenkäten (svarsfrekvens 88 %): 92 % i åk 4–6 och 81 % i åk 7–9 känner sig trygga i skolan.
+Andelen i åk 7–9 som upplever studiero på lektionerna minskade från 74 % till 69 %.
+Skolan tog emot 14 anmälningar om kränkande behandling. Alla utreddes inom två veckor.
+
+4. Närvaro
+Den genomsnittliga frånvaron var 6,8 % (2025: 6,1 %). Ökningen finns främst i åk 7–9.
+
+5. Förskolan
+Föräldraenkäten visar att 95 % är nöjda med verksamheten. Barngrupperna har i snitt 15 barn.
+
+6. Analys
+Fler behöriga lärare i matematik har gett bättre resultat. Den minskade studieron i åk 7–9 hänger
+enligt lärarna ihop med stora grupper och många byten av lärare under vårterminen.
+
+7. Åtgärder 2027
+- Två lärare i åk 7–9 i stället för en på lektioner med stora grupper i matematik och svenska.
+- Gemensamma ordningsregler som eleverna har varit med och tagit fram.
+- Elevhälsan följer upp frånvaron varje månad och kontaktar hemmet efter tre dagars ogiltig frånvaro.
+
+Maria Holm, rektor""",
+     "Kvalitetsrapport 2026", "3.1", ["kvalitet-och-uppfoljning", "rapport"]),
 ]
 
 
@@ -99,9 +210,16 @@ def _eml(i, fran, amne, text):
 
 
 def _pdf(text):
+    """Texten som PDF. Får den inte plats på en sida fortsätter den på nästa."""
     import pymupdf
-    d = pymupdf.open()
-    d.new_page().insert_textbox(pymupdf.Rect(50, 50, 545, 792), text, fontsize=11)
+    d, rader = pymupdf.open(), text.split("\n")
+    ruta = pymupdf.Rect(50, 50, 545, 792)
+    while rader:
+        n = len(rader)
+        while n > 1 and pymupdf.open().new_page().insert_textbox(ruta, "\n".join(rader[:n]), fontsize=11) < 0:
+            n -= 1
+        d.new_page().insert_textbox(ruta, "\n".join(rader[:n]), fontsize=11)
+        rader = rader[n:]
     return d.tobytes()
 
 
@@ -243,6 +361,10 @@ def main(katalog=None):
         print("Användning: seed_demo.py <katalog> [--tom]")
         return 1
     print("Databas:", seed(katalog, tom="--tom" in sys.argv[1:]))
+    if "--tom" not in sys.argv[1:]:
+        # Demon: fler riktiga handlingar från de senaste veckorna (användaren 2026-10-17).
+        from seed_demo_extra import fyll
+        print(f"  + {fyll(katalog)} nyare handlingar")
     for namn, roll, kod, _ in ANVANDARE:
         print(f"  {roll}: namn={namn!r} kod={kod}")
     return 0
