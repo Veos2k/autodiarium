@@ -140,6 +140,21 @@ def kontrollera_sip(paket):
             if rel != "METS.xml" and rel not in listade:
                 fel.append(f"inte listad: {rel}")
 
+    # ERMS pekar på filerna i representationen. Varje sökväg där måste finnas (slutgranskningen 2026-10-17).
+    for rot, _, filer in os.walk(paket):
+        if "ERMS.xml" not in filer:
+            continue
+        try:
+            erms = ET.parse(os.path.join(rot, "ERMS.xml")).getroot()
+        except ET.ParseError as e:
+            fel.append(f"ERMS.xml kunde inte läsas: {e}")
+            continue
+        rep = os.path.dirname(rot)
+        for el in erms.iter(f"{{{NS_ERMS}}}appendix"):
+            sokvag = el.get("path")
+            if sokvag and not os.path.exists(os.path.join(rep, sokvag)):
+                fel.append(f"saknas: {os.path.relpath(os.path.join(rep, sokvag), paket)}")
+
     return {"ok": not fel, "fel": fel}
 
 
@@ -449,6 +464,8 @@ def skapa_sip(db_path, store, mal, ar=None, pdfa=True):
             for f in med_snapshot.execute(
                 "SELECT * FROM fil WHERE handling_id = ? AND COALESCE(roll, '') != 'PDF' ORDER BY id", (h["id"],)
             ):
+                if fil_filer.get(f["sha256"], "") is None:
+                    continue  # filen saknas i lagret: ERMS ska inte peka på den (slutgranskningen 2026-10-17)
                 filer.append(dict(f))
             filer_per_handling[h["id"]] = filer
 

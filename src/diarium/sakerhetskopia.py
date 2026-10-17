@@ -35,7 +35,8 @@ import tempfile
 import time
 from datetime import datetime, timedelta, timezone
 
-DAGAR = int(os.environ.get("DIARIUM_BACKUP_DAGAR", "90"))
+_d = os.environ.get("DIARIUM_BACKUP_DAGAR", "90").strip()
+DAGAR = int(_d) if _d.isdecimal() else 90  # ett felskrivet värde fick hela modulen att krascha
 
 
 def _sha(p):
@@ -223,6 +224,8 @@ def rensa(mal, dagar=None, fjarr=None):
     """Ta bort kopior som är äldre än `dagar`, i huset och i molnet.
     Det behövs för att gallring och radering ska få effekt även i kopiorna."""
     dagar = DAGAR if dagar is None else dagar
+    # Samma gränser som sidan Säkerhetskopia: 0 dagar tog bort alla kopior (slutgranskningen 2026-10-17).
+    dagar = min(max(int(dagar), 7), 3650)
     gransen = datetime.now(timezone.utc) - timedelta(days=dagar)
     bort = []
     for namn in sorted(os.listdir(mal)):

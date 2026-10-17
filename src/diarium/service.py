@@ -1287,18 +1287,25 @@ def berakna_bevaras_till(conn, process_kod, datum):
     """
     p = conn.execute("SELECT bevarandetid_ar, gallringsbeslut_ref FROM process WHERE kod = ?",
                      (process_kod,)).fetchone()
-    if p is None:
+    if p is None or p["bevarandetid_ar"] is None:
+        # Tom bevarandetid betyder att handlingarna bevaras för alltid (IHP-sidan, data-model.md).
         return None
-    ar = p["bevarandetid_ar"] or 7
+    ar = p["bevarandetid_ar"]
     if effektivt_lage(conn) == "MINDRE":
         ar = max(7, ar)
     elif not p["gallringsbeslut_ref"]:
         return None
     try:
-        dt = datetime.fromisoformat(datum)
-        return dt.replace(year=dt.year + ar).strftime("%Y-%m-%d")
+        return plus_ar(datetime.fromisoformat(datum), ar).strftime("%Y-%m-%d")
     except (ValueError, TypeError):
         return None
+
+
+def plus_ar(dt, ar):
+    """dt plus ett antal år. 29 februari blir 28 februari när målåret inte är skottår."""
+    import calendar
+    year = dt.year + ar
+    return dt.replace(year=year, day=min(dt.day, calendar.monthrange(year, dt.month)[1]))
 
 
 ANDRA_FALT = ("beskrivning", "datum", "riktning", "avsandare", "mottagare", "upprattad_av", "allman_status",
@@ -1384,13 +1391,27 @@ def handling_andra(conn, handling_id, nya, aktor=("ANVANDARE", None), godkann_av
             dt = datetime.fromisoformat(efter["datum"])
             if dt.tzinfo is None:
                 dt = dt.replace(tzinfo=ZoneInfo("Europe/Stockholm"))
-            efter["datum"] = dt.isoformat()
-            if fore_2027(dt):
-                efter["allman_status"] = "FORE_2027"
-            elif efter["allman_status"] == "FORE_2027":
-                fel.append("Handlingen är daterad 2027 eller senare och kan inte vara från före 2027.")
+            try:
+                gammal = datetime.fromisoformat(fore["datum"]).astimezone(dt.tzinfo)
+            except (TypeError, ValueError):
+                gammal = None
+            if gammal and gammal.replace(second=0, microsecond=0) == dt.replace(second=0, microsecond=0):
+                # Formuläret visar hela minuter. Samma minut är ingen ändring (slutgranskningen 2026-10-17).
+                efter["datum"] = fore["datum"]
+            else:
+                if dt > stockholm_now():
+                    fel.append("Datumet kan inte vara i framtiden.")
+                efter["datum"] = dt.isoformat()
         except (TypeError, ValueError):
             fel.append("Skriv datum och tid, till exempel 2027-02-11 08:20.")
+    try:
+        # R1 gäller datumet som sparas, också när datumet inte ändras (slutgranskningen 2026-10-17).
+        if fore_2027(datetime.fromisoformat(efter["datum"])):
+            efter["allman_status"] = "FORE_2027"
+        elif efter["allman_status"] == "FORE_2027" and (efter["allman_status"], efter["datum"]) != (fore["allman_status"], fore["datum"]):
+            fel.append("Handlingen är daterad 2027 eller senare och kan inte vara från före 2027.")
+    except (TypeError, ValueError):
+        pass
     if not efter["beskrivning"]:
         fel.append("Skriv en beskrivning.")
     else:
@@ -2763,18 +2784,19 @@ def prejudikat_sok(conn, handling_id=None, text=None, limit=5):
 
 
 def granska(conn, handling_ids, granskad_av):
-    """Granska en eller flera handlingar."""
+    """Granska en eller flera handlingar. Bara handlingar som finns och inte är gallrade eller makulerade
+    (slutgranskningen 2026-10-17). Returnerar id:n som blev granskade."""
     now = stockholm_now().isoformat()
+    klara = []
     with conn:
         for hid in handling_ids:
-            conn.execute("""
-                UPDATE handling SET
-                    granskad_av = ?,
-                    granskad_at = ?
-                WHERE id = ?
-            """, (granskad_av, now, hid))
-        logg(conn, "ANVANDARE", "UPDATE", "handling", str(handling_ids),
-             efter=json.dumps({"granskad_av": granskad_av}))
+            if conn.execute("UPDATE handling SET granskad_av = ?, granskad_at = ? WHERE id = ? "
+                            "AND gallrad_at IS NULL AND makulerad_at IS NULL", (granskad_av, now, hid)).rowcount:
+                klara.append(hid)
+        if klara:
+            logg(conn, "ANVANDARE", "UPDATE", "handling", str(klara),
+                 efter=json.dumps({"granskad_av": granskad_av}))
+    return klara
 
 
 def beslut_skapa(conn, arende_id, typ, fil_ids, maskning_ids, lagrum, motivering,
@@ -3206,7 +3228,7 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
                          "JOIN handling h ON h.id = f.handling_id WHERE m.id = ?", (mid,)).fetchone()
         if m:
             beskr, sida, lagrum_m = m
-            maskerat_parts.append(f"{beskr or 'Handling'}, sida {sida+1}: {lagrum_m}")
+            maskerat_parts.append(f"{beskr or 'Handling'}, sida {(sida or 0) + 1}: {lagrum_m}")
     maskerat = "; ".join(maskerat_parts) if maskerat_parts else ""
     
     # Hämta installningar för huvudman
@@ -3275,7 +3297,7 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
             arende_id, process_kod, bevaras_till, avsandare, granskad_av, granskad_at)
         VALUES ('UPPRATTAD', 'ALLMAN', ?, 'Beslut – begäran om allmän handling', ?, ?, ?, ?, ?, ?)
     """, (now.isoformat(), beg["arende_id"], "9.9",
-          (now.replace(year=now.year + 7)).strftime("%Y-%m-%d"),
+          plus_ar(now, 7).strftime("%Y-%m-%d"),
           # Skolan skrev beslutet själv, och beslutsfattaren har granskat det: det ska inte vänta i Att granska.
           f"{huvudman_namn or 'Skolan'} ({user['namn']})", user_id_str, now.isoformat()))
     beslut_handling_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]

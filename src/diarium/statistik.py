@@ -9,6 +9,12 @@ from zoneinfo import ZoneInfo
 STHLM = ZoneInfo("Europe/Stockholm")
 
 
+
+def dagens_slut(till):
+    """Övre gräns för datumet till, som text. Tidsstämplar sparas som 2026-10-15T08:31:00+02:00 och jämförs som text.
+    "~" sorterar efter både "T" och mellanslag, så hela dagen kommer med (slutgranskningen 2026-10-17)."""
+    return till + "~"
+
 def bucket(datum, skala):
     """Datum (str eller date/datetime) -> bucket-label för skalan.
 
@@ -89,7 +95,7 @@ def handlingar_per_period(conn, fran, till, skala):
         "SELECT riktning, COALESCE(inkom_at, upprattad_at) AS datum FROM handling "
         "WHERE gallrad_at IS NULL AND COALESCE(inkom_at, upprattad_at) >= ? AND COALESCE(inkom_at, upprattad_at) <= ? "
         "ORDER BY datum",
-        (fran, till + " 23:59:59"))
+        (fran, dagens_slut(till)))
     rader = [dict(row) for row in r.fetchall()]
     ink = [(row["datum"], 1) for row in rader if row["riktning"] == "INKOMMEN"]
     upp = [(row["datum"], 1) for row in rader if row["riktning"] == "UPPRATTAD"]
@@ -111,7 +117,7 @@ def handlingar_per_process(conn, fran, till):
         "SELECT process_kod, COUNT(*) AS antal FROM handling "
         "WHERE gallrad_at IS NULL AND COALESCE(inkom_at, upprattad_at) >= ? AND COALESCE(inkom_at, upprattad_at) <= ? "
         "GROUP BY process_kod ORDER BY antal DESC",
-        (fran, till + " 23:59:59"))
+        (fran, dagens_slut(till)))
     rows = [dict(row) for row in r.fetchall()]
     top = rows[:8]
     ovrigt = sum(row["antal"] for row in rows[8:])
@@ -127,7 +133,7 @@ def kanal_fordelning(conn, fran, till):
         "SELECT kanal, COUNT(*) AS antal FROM handling "
         "WHERE gallrad_at IS NULL AND COALESCE(inkom_at, upprattad_at) >= ? AND COALESCE(inkom_at, upprattad_at) <= ? "
         "GROUP BY kanal ORDER BY antal DESC",
-        (fran, till + " 23:59:59"))
+        (fran, dagens_slut(till)))
     rows = [dict(row) for row in r.fetchall()]
     return {"delar": [(row["kanal"] or "Ej kanal", row["antal"]) for row in rows]}
 
@@ -138,7 +144,7 @@ def begaran_per_period(conn, fran, till, skala):
         "SELECT a.typ, b.mottagen_at FROM begaran b "
         "JOIN arende a ON a.id = b.arende_id "
         "WHERE b.mottagen_at >= ? AND b.mottagen_at <= ?",
-        (fran, till + " 23:59:59"))
+        (fran, dagens_slut(till)))
     rader = [dict(row) for row in r.fetchall()]
     tf = [(row["mottagen_at"], 1) for row in rader if row["typ"] == "BEGARAN_TF"]
     gdpr = [(row["mottagen_at"], 1) for row in rader if row["typ"] == "BEGARAN_GDPR"]
@@ -161,7 +167,7 @@ def handlangningstid(conn, fran, till):
         "SELECT julianday(bs.beslutat_at) - julianday(b.mottagen_at) AS dagar "
         "FROM begaran b LEFT JOIN beslut bs ON bs.arende_id = b.arende_id AND bs.typ IN ('UTLAMNANDE', 'DELVIS_AVSLAG', 'AVSLAG') "
         "WHERE b.mottagen_at >= ? AND b.mottagen_at <= ? AND bs.beslutat_at IS NOT NULL",
-        (fran, till + " 23:59:59"))
+        (fran, dagens_slut(till)))
     dagar = [row[0] for row in r.fetchall() if row[0] is not None]
     if not dagar:
         return {"median": 0, "p90": 0}
@@ -179,7 +185,7 @@ def tidsmal_andel(conn, fran, till):
         "SUM(CASE WHEN bs.beslutat_at IS NOT NULL AND bs.beslutat_at <= b.tidsmal_at THEN 1 ELSE 0 END) AS inom "
         "FROM begaran b LEFT JOIN beslut bs ON bs.arende_id = b.arende_id AND bs.typ IN ('UTLAMNANDE', 'DELVIS_AVSLAG', 'AVSLAG') "
         "WHERE b.mottagen_at >= ? AND b.mottagen_at <= ?",
-        (fran, till + " 23:59:59"))
+        (fran, dagens_slut(till)))
     row = r.fetchone()
     total = row[0] or 0
     inom = row[1] or 0
@@ -194,7 +200,7 @@ def utfall_fordelning(conn, fran, till):
         "JOIN beslut b2 ON b2.arende_id = b.arende_id AND b2.typ IN ('UTLAMNANDE', 'DELVIS_AVSLAG', 'AVSLAG') "
         "WHERE b.mottagen_at >= ? AND b.mottagen_at <= ? "
         "GROUP BY b2.typ",
-        (fran, till + " 23:59:59"))
+        (fran, dagens_slut(till)))
     rows = [dict(row) for row in r.fetchall()]
     delar = []
     total = 0
@@ -219,7 +225,7 @@ def sekretess_andel(conn, fran, till):
         "SUM(CASE WHEN COALESCE(sekretess_lagrum, '[]') != '[]' THEN 1 ELSE 0 END) AS med "
         "FROM handling WHERE gallrad_at IS NULL "
         "AND COALESCE(inkom_at, upprattad_at) >= ? AND COALESCE(inkom_at, upprattad_at) <= ?",
-        (fran, till + " 23:59:59"))
+        (fran, dagens_slut(till)))
     row = r.fetchone()
     total = row[0] or 0
     med = row[1] or 0
@@ -231,7 +237,7 @@ def sekretess_andel(conn, fran, till):
         "WHERE gallrad_at IS NULL AND COALESCE(sekretess_lagrum, '[]') != '[]' "
         "AND COALESCE(inkom_at, upprattad_at) >= ? AND COALESCE(inkom_at, upprattad_at) <= ? "
         "GROUP BY j.value ORDER BY antal DESC LIMIT 5",
-        (fran, till + " 23:59:59"))
+        (fran, dagens_slut(till)))
     top = [(row["lagrum"], row["antal"]) for row in r2.fetchall()]
     return {"pct": pct, "total": total, "med": med, "top_lagrum": top}
 
@@ -265,7 +271,7 @@ def granskningstid(conn, fran, till):
         "SELECT julianday(granskad_at) - julianday(COALESCE(inkom_at, upprattad_at)) AS dagar "
         "FROM handling WHERE granskad_at IS NOT NULL "
         "AND COALESCE(inkom_at, upprattad_at) >= ? AND COALESCE(inkom_at, upprattad_at) <= ?",
-        (fran, till + " 23:59:59"))
+        (fran, dagens_slut(till)))
     dagar = [row[0] for row in r.fetchall() if row[0] is not None]
     if not dagar:
         return {"median": 0}
@@ -279,7 +285,7 @@ def gallring_per_period(conn, fran, till, skala):
     """Mått 12: Gallrade handlingar per period."""
     r = conn.execute(
         "SELECT gallrad_at FROM handling WHERE gallrad_at >= ? AND gallrad_at <= ?",
-        (fran, till + " 23:59:59"))
+        (fran, dagens_slut(till)))
     rader = [(row[0], 1) for row in r.fetchall()]
     serie_data = serie(rader, skala, fran, till)
     return {"labels": [lbl for lbl, _ in serie_data], "values": [v for _, v in serie_data]}
@@ -295,7 +301,7 @@ def krankande_per_period(conn, fran, till, skala):
         "WHERE (h.process_kod = '3.3' OR t.slug IN ('krankande-behandling', 'larm-kranking')) "
         "AND gallrad_at IS NULL "
         "AND COALESCE(h.inkom_at, h.upprattad_at) >= ? AND COALESCE(h.inkom_at, h.upprattad_at) <= ?",
-        (fran, till + " 23:59:59"))
+        (fran, dagens_slut(till)))
     rader = [(row[0], 1) for row in r.fetchall()]
     serie_data = serie(rader, skala, fran, till)
     return {"labels": [lbl for lbl, _ in serie_data], "values": [v for _, v in serie_data]}

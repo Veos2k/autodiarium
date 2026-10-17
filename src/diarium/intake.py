@@ -3,7 +3,9 @@ import email
 import email.utils
 import email.policy
 import io
+import os
 import re
+import sqlite3
 import json
 import zipfile
 import xml.etree.ElementTree as ET
@@ -70,6 +72,8 @@ MIME_FRA_ANDELSA = {
 
 # Max 50 MB totalt okomprimerat innehåll från zip-filer (zipbomb-skydd)
 ZIP_MAX_OKOMPRIMERAT = 50 * 1024 * 1024
+# Största fil eller mejl som tas emot. Samma gräns som för uppladdning (DIARIUM_MAX_FIL).
+MAX_MEJL = int(os.environ.get("DIARIUM_MAX_FIL", 50_000_000))
 # Max 2 miljoner tecken i extraherad text
 TEXT_MAX_LANGD = 2_000_000
 
@@ -634,16 +638,22 @@ def ingest(conn, store, data, ursprungsnamn="handling.eml", mime="application/em
     if inkom:
         inkom_at, datum_osaker = inkom, 0
 
+    if len(data) > MAX_MEJL:  # inget tak gav minnesbrist på stora mejl (slutgranskningen 2026-10-17)
+        raise ValueError(f"Filen är för stor ({len(data) // 1_000_000} MB). Högst {MAX_MEJL // 1_000_000} MB.")
     with conn:
         # Skapa oklassificerad handling i inkorg (process_kod NULL)
-        conn.execute("""
-            INSERT INTO handling (
-                riktning, allman_status, kanal, inkom_at, beskrivning,
-                kalla_ref, datum_osaker, avsandare, mottagare
-            ) VALUES (?, 'ALLMAN', ?, ?, '', ?, ?, ?, ?)
-        """, ("INKOMMEN", kanal, inkom_at, message_id, datum_osaker,
-              _rubrik(msg, "From") if msg is not None else None,
-              _rubrik(msg, "To") if msg is not None else None))
+        try:
+            conn.execute("""
+                INSERT INTO handling (
+                    riktning, allman_status, kanal, inkom_at, beskrivning,
+                    kalla_ref, datum_osaker, avsandare, mottagare
+                ) VALUES (?, 'ALLMAN', ?, ?, '', ?, ?, ?, ?)
+            """, ("INKOMMEN", kanal, inkom_at, message_id, datum_osaker,
+                  _rubrik(msg, "From") if msg is not None else None,
+                  _rubrik(msg, "To") if msg is not None else None))
+        except sqlite3.IntegrityError:
+            # Samma Message-ID kom in samtidigt från en annan vakt: det är samma mejl.
+            return conn.execute("SELECT id FROM handling WHERE kalla_ref = ?", (message_id,)).fetchone()[0]
         handling_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
 
         # Om det är .eml, parsea och spara bilagor

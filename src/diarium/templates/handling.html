@@ -63,7 +63,7 @@
 <form id="uppgifter" hx-post="/api/handlingar/{{ handling.id }}" hx-disabled-elt="button"{% if handling.granskad_av %} data-spara-vid-andring{% endif %}>
 {% if skapa_lista %}<input type="hidden" name="skapa" value="{{ skapa_lista }}">{% endif %}
 {% if arende_tillbaka %}<input type="hidden" name="arende_tillbaka" value="{{ arende_tillbaka }}">{% endif %}
-{% if not handling.granskad_av %}<input type="hidden" name="laddad" value="{{ laddad }}"><input type="hidden" name="andrade" value="">{% endif %}
+<input type="hidden" name="laddad" value="{{ laddad }}"><input type="hidden" name="andrade" value="">
 <table class="fakta redigera">
     <tr><th scope="row"><label for="f-beskrivning">Beskrivning</label></th>
         <td><input type="text" id="f-beskrivning" name="beskrivning" data-handling="{{ handling.id }}" value="{{ handling.beskrivning or '' }}" maxlength="80" required aria-describedby="tips-beskrivning">

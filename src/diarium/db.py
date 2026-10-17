@@ -652,6 +652,20 @@ def init_db(conn):
     # En ny databas får tabellerna från SCHEMA. Lägg till kolumnerna som bara finns i migreringen.
     _nya_kolumner(conn)
     _roll_sysadmin(conn)
+    # Ett mejl blir en handling, också när två vakter läser samma mejl samtidigt (slutgranskningen 2026-10-17).
+    # En äldre databas kan redan ha dubbletter; då står de kvar och indexet väntar.
+    try:
+        conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_handling_kalla_ref ON handling(kalla_ref) "
+                     "WHERE kalla_ref IS NOT NULL")
+    except sqlite3.IntegrityError:
+        pass
+    # En process utan bevarandetid bevaras för alltid. Tidigare fick sådana handlingar sju år vid en omräkning
+    # (slutgranskningen 2026-10-17): ta bort det felaktiga gallringsdatumet, en gång.
+    if not conn.execute("SELECT 1 FROM installning WHERE nyckel = 'bevaras_alltid_rattat'").fetchone():
+        with conn:
+            conn.execute("UPDATE handling SET bevaras_till = NULL WHERE gallrad_at IS NULL AND bevaras_till IS NOT NULL "
+                         "AND process_kod IN (SELECT kod FROM process WHERE bevarandetid_ar IS NULL)")
+            conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('bevaras_alltid_rattat', '1')")
     # Migrera gamla FORSLAG_KLART till NY (överlämningen är borttagen).
     conn.execute("UPDATE begaran SET status = 'NY' WHERE status = 'FORSLAG_KLART'")
     # FTS v2: dokumentets text följer med även efter klassning (äldre versioner tappade den).
@@ -758,10 +772,17 @@ def get_last_hash(conn):
     return row[0] if row else None
 
 
+HEMLIGA_INSTALLNINGAR = ("smtp_pass", "mcp_token")
+
+
 def logg(conn, aktor_typ, atgard, tabell=None, rad_id=None,
          fore=None, efter=None, orsak=None, kanal=None,
          aktor_id=None, modell=None, manual_version=None):
     """Lägg till en rad i audit_logg med hashkedja. Ingen commit (kallelsen ansvarar)."""
+    if tabell == "installning" and str(rad_id) in HEMLIGA_INSTALLNINGAR:
+        # Hemliga värden skrivs aldrig i loggen. Revisorn kan exportera loggen (slutgranskningen 2026-10-17).
+        fore = "satt" if fore else fore
+        efter = "satt" if efter else efter
     prev = get_last_hash(conn)
     rad = {
         "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),

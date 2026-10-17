@@ -17,7 +17,7 @@ from datetime import datetime, timedelta
 from . import leverans
 from .db import logg
 from .service import (ONSKAD_FORMER, arende_avsluta, avgift_rad, fts_uppdatera, get_avgift, pdf_fran_markdown,
-                      rakna_sidor, stockholm_now, _epost_adress)
+                      plus_ar, rakna_sidor, stockholm_now, _epost_adress)
 
 GILTIG_DAGAR = 30
 MAX_ANTAL = (1, 2, 3)
@@ -335,7 +335,7 @@ def skicka(conn, store, begaran_id, user, text, bas, max_antal=3, hall_oppet=Fal
         conn.execute("""INSERT INTO handling (riktning, allman_status, upprattad_at, beskrivning, arende_id, process_kod,
                             bevaras_till, mottagare, kanal, granskad_av, granskad_at)
                         VALUES ('UPPRATTAD', 'ALLMAN', ?, ?, ?, '9.9', ?, ?, ?, ?, ?)""",
-                     (nu.isoformat(), beskrivning, b["arende_id"], nu.replace(year=nu.year + 7).strftime("%Y-%m-%d"),
+                     (nu.isoformat(), beskrivning, b["arende_id"], plus_ar(nu, 7).strftime("%Y-%m-%d"),
                       b.get("sokande_kontakt") or b.get("sokande") or None,
                       "MEJL" if b.get("onskad_form") == "EPOST" else ("BREV" if b.get("onskad_form") in ("PAPPER", "REKOMMENDERAT") else "EGEN"),
                       user_id, nu.isoformat()))
@@ -432,7 +432,7 @@ def skicka_rattelse(conn, store, begaran_id, user, text, ny_avgift=None, epost=N
         conn.execute("""INSERT INTO handling (riktning, allman_status, upprattad_at, beskrivning, arende_id, process_kod,
                             bevaras_till, mottagare, kanal, granskad_av, granskad_at)
                         VALUES ('UPPRATTAD', 'ALLMAN', ?, ?, ?, '9.9', ?, ?, ?, ?, ?)""",
-                     (nu.isoformat(), beskrivning, b["arende_id"], nu.replace(year=nu.year + 7).strftime("%Y-%m-%d"),
+                     (nu.isoformat(), beskrivning, b["arende_id"], plus_ar(nu, 7).strftime("%Y-%m-%d"),
                       b.get("sokande_kontakt") or b.get("sokande") or None, "MEJL" if ska_mejla else "EGEN",
                       user_id, nu.isoformat()))
         hid = conn.execute("SELECT last_insert_rowid()").fetchone()[0]

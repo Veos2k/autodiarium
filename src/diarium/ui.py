@@ -575,6 +575,23 @@ class _BaraInternaLankar(markdown.treeprocessors.Treeprocessor):
                 el.attrib.clear()
 
 
+def heltal(text, standard, minst, hogst):
+    """Ett heltal från en adress. Fel eller tomt ger standard, och talet hålls inom minst–hogst (aldrig 500)."""
+    try:
+        return max(minst, min(hogst, int(str(text))))
+    except (TypeError, ValueError):
+        return standard
+
+
+def datum_param(text, standard):
+    """Ett datum (ÅÅÅÅ-MM-DD) från en adress. Ett felaktigt datum ger standard i stället för 500."""
+    from datetime import date
+    try:
+        return date.fromisoformat(str(text)).isoformat()
+    except (TypeError, ValueError):
+        return standard
+
+
 def _intern_lank(href):
     # Webbläsaren tar bort tabbar och radbrytningar i adresser: "/\t/x.se" blir "//x.se". Sådana tecken stoppas.
     if any(ord(c) <= 0x20 or c == "\x7f" for c in href):
@@ -828,7 +845,7 @@ def register_ui_routes(app):
                        (SELECT f.ursprungsnamn FROM fil f WHERE f.handling_id = h.id ORDER BY f.id LIMIT 1) AS filnamn
                 FROM handling h
                 WHERE h.granskad_av IS NULL AND h.allman_status IS NOT 'EJ_ALLMAN' AND h.gallrad_at IS NULL
-                ORDER BY h.inkom_at DESC
+                ORDER BY COALESCE(h.inkom_at, h.upprattad_at) DESC
             """).fetchall()
             rattelser = conn.execute("""
                 SELECT r.id, r.handling_id, r.falt, r.nytt_varde, r.orsak, h.beskrivning
@@ -913,10 +930,7 @@ def register_ui_routes(app):
         from .soklista import sok_lista, FILTER
         from .katalog import IHP, LAGRUM
         p = _sok_params(request)
-        try:
-            sida = max(1, int(request.query_params.get("sida", "1")))
-        except ValueError:
-            sida = 1
+        sida = heltal(request.query_params.get("sida"), 1, 1, 100_000)
         # En lång lista laddas en sida i taget: sidan visar de första, och nästa sida hämtas när man rullar ned
         # (bara_rader=1 ger bara raderna). visade=N: så många rader visades, så att Tillbaka visar lika många igen.
         from .soklista import PER_SIDA, AUTO_VISA, MAX_VISA, arende_lista, arende_antal
@@ -1032,7 +1046,7 @@ def register_ui_routes(app):
     async def statistik_page(request: Request):
         """Statistik: aggregerade nyckeltal. Rollerna REVISOR, BESLUTSFATTARE och SYSADMIN."""
         user = require_user(request)
-        if user["roll"] not in ("REVISOR", "BESLUTSFATTARE", "SYSADMIN"):
+        if user["roll"] not in ("REVISOR", "BESLUTSFATTARE") and not user.get("sysadmin"):
             raise HTTPException(403, "Du har inte tillgång till statistik.")
         from .statistik import handlingar_per_period, handlingar_per_process, kanal_fordelning,             begaran_per_period, handlangningstid, tidsmal_andel, utfall_fordelning, sekretess_andel,             arenden_status, granskningstid, gallring_per_period, krankande_per_period
         from .diagram import stapel, linje, ring
@@ -1043,11 +1057,8 @@ def register_ui_routes(app):
         # Period: från/till, default senaste 12 månaderna
         from datetime import datetime, timedelta
         nu = datetime.now()
-        till = qp.get("till") or nu.strftime("%Y-%m-%d")
-        if qp.get("fran"):
-            fran = qp.get("fran")
-        else:
-            fran = (nu - timedelta(days=365)).strftime("%Y-%m-%d")
+        till = datum_param(qp.get("till"), nu.strftime("%Y-%m-%d"))
+        fran = datum_param(qp.get("fran"), (nu - timedelta(days=365)).strftime("%Y-%m-%d"))
         conn = get_db()
         try:
             # Mått 1: Handlingar per period
@@ -1078,25 +1089,25 @@ def register_ui_routes(app):
             conn.close()
 
         # Diagram
-        d1 = stapel(m1["serier"], m1["labels"], "Handlingar per period", staplad=False)
-        d2 = stapel([("Process", [d[1] for d in m2["delar"]])], [d[0] for d in m2["delar"]], "Handlingar per process", liggande=False)
+        d1 = stapel(m1["serier"], m1["labels"], "Handlingar per period", staplad=False, rubrik=False)
+        d2 = stapel([("Process", [d[1] for d in m2["delar"]])], [d[0] for d in m2["delar"]], "Handlingar per process", liggande=False, rubrik=False)
         d3 = ring(m3["delar"], "Kanal")
-        d4 = stapel(m4["serier"], m4["labels"], "Begäranden per period", staplad=False)
-        d12 = stapel([("Gallrade", m12["values"])], m12["labels"], "Gallrade handlingar per period")
-        d13 = linje([("Kränkande", m13["values"])], m13["labels"], "Kränkande behandling per period")
+        d4 = stapel(m4["serier"], m4["labels"], "Begäranden per period", staplad=False, rubrik=False)
+        d12 = stapel([("Gallrade", m12["values"])], m12["labels"], "Gallrade handlingar per period", rubrik=False)
+        d13 = linje([("Kränkande", m13["values"])], m13["labels"], "Kränkande behandling per period", rubrik=False)
 
         # KPI-kort
         kpi = [
-            {"tal": m6["pct"], "etikett": "Klara inom tidsmål", "text": f"{m6['inom']} av {m6['total']} begäranden"},
+            {"tal": f"{m6['pct']} %", "etikett": "Klara inom tidsmål", "text": f"{m6['inom']} av {m6['total']} begäranden"},
             {"tal": m5["median"], "etikett": "Median handläggningstid (dagar)", "text": f"P90: {m5['p90']} dagar"},
-            {"tal": m8["pct"], "etikett": "Handlingar med sekretess", "text": f"{m8['med']} av {m8['total']}"},
+            {"tal": f"{m8['pct']} %", "etikett": "Handlingar med sekretess", "text": f"{m8['med']} av {m8['total']}"},
             {"tal": m9["status"].get("OPPEN", 0), "etikett": "Öppna ärenden", "text": f"{m9['status'].get('AVSLUTAD', 0)} avslutade"},
         ]
 
         html = render_template("statistik.html", {
             "active": "statistik", "user": user, "skala": skala, "fran": fran, "till": till,
             "kpi": kpi,
-            "d1": d1, "m1_labels": m1["labels"],
+            "d1": d1, "m1_labels": m1["labels"], "m1_serier": m1["serier"],
             "d2": d2, "m2_delar": m2["delar"],
             "d3": d3, "m3_delar": m3["delar"],
             "d4": d4, "m4_labels": m4["labels"],
@@ -1111,7 +1122,7 @@ def register_ui_routes(app):
     async def statistik_export(request: Request):
         """Statistik export: CSV, XLSX, PPTX, PDF, PNG, SVG, JSON."""
         user = require_user(request)
-        if user["roll"] not in ("REVISOR", "BESLUTSFATTARE", "SYSADMIN"):
+        if user["roll"] not in ("REVISOR", "BESLUTSFATTARE") and not user.get("sysadmin"):
             raise HTTPException(403, "Du har inte tillgång till statistik.")
         from .statistik import alla_maten, handlingar_per_period
         from .diagram import stapel, linje
@@ -1124,8 +1135,8 @@ def register_ui_routes(app):
             skala = "manad"
         from datetime import datetime, timedelta
         nu = datetime.now()
-        till = qp.get("till") or nu.strftime("%Y-%m-%d")
-        fran = qp.get("fran") or (nu - timedelta(days=365)).strftime("%Y-%m-%d")
+        till = datum_param(qp.get("till"), nu.strftime("%Y-%m-%d"))
+        fran = datum_param(qp.get("fran"), (nu - timedelta(days=365)).strftime("%Y-%m-%d"))
 
         conn = get_db()
         try:
@@ -1273,16 +1284,17 @@ def register_ui_routes(app):
         import random
         from .db import logg
         qp = request.query_params
-        fran = qp.get("fran") or "2026-01-01"
-        till = qp.get("till") or "2026-12-31"
-        antal = int(qp.get("antal", "25"))
+        fran = datum_param(qp.get("fran"), "2026-01-01")
+        till = datum_param(qp.get("till"), "2026-12-31")
+        antal = heltal(qp.get("antal"), 25, 1, 1000)
         process = qp.get("process", "")
         
         conn = get_db()
         try:
             # Hämta alla handlingar i perioden
             query = "SELECT h.id FROM handling h WHERE gallrad_at IS NULL AND COALESCE(inkom_at, upprattad_at) >= ? AND COALESCE(inkom_at, upprattad_at) <= ?"
-            params = [fran, till + " 23:59:59"]
+            from .statistik import dagens_slut
+            params = [fran, dagens_slut(till)]
             if process:
                 query += " AND process_kod = ?"
                 params.append(process)
@@ -1299,7 +1311,7 @@ def register_ui_routes(app):
             
             # Dra stickprov med seed
             seed_str = qp.get("seed") or ""
-            if seed_str:
+            if seed_str.isdecimal():
                 seed = int(seed_str)
             else:
                 seed = random.randint(1, 100000)
@@ -2294,12 +2306,17 @@ def register_ui_routes(app):
                 return _konto_sida(request, "aktivering.html",
                                    {"varde": varde, "fel": "Länken gäller inte längre. Be om en ny."}, 410, True)
             ctx = {"varde": varde}
+            anvand = _konto_sida(request, "aktivering.html",
+                                 {"varde": varde, "fel": "Länken gäller inte längre. Be om en ny."}, 410, True)
             with conn:
                 if rad["gjord_for"] == "LOSEN":
                     ctx["losenord"] = konto.visa_losenord(conn, rad)
+                    if ctx["losenord"] is None:
+                        return anvand
                     ctx["epost"] = rad["epost"]  # för inloggningen som kommer härnäst
                     return _konto_sida(request, "aktivering.html", ctx, 200, True)
-                konto.forbrauka(conn, rad)
+                if not konto.forbrauka(conn, rad):
+                    return anvand
                 konto.verifiera(conn, rad["anvandare_id"], rad["gjord_for"])
             ctx["klar"] = True
             ctx["aktiverad"] = bool(conn.execute("SELECT aktiverad_at FROM anvandare WHERE id = ?",
@@ -2334,12 +2351,13 @@ def register_ui_routes(app):
             try:
                 rad = conn.execute("SELECT id FROM anvandare WHERE lower(epost) = ? AND aktiv = 1"
                                    " AND roll NOT IN ('ADMIN','SYSADMIN')", (epost,)).fetchone()
+                # Varje försök räknas, finns adressen eller inte. Annars avslöjade spärren vilka adresser som finns
+                # (slutgranskningen 2026-10-17). Det begränsar också hur många mejl någon kan skicka till en adress.
+                SPARR.misslyckad(adress)
                 if rad:
                     with konto.utkorg() as ut, conn:
                         konto.glomt_lank(conn, rad["id"])
                     await ut.skicka()  # samma svar oavsett, så att ingen kan lista adresser
-                else:
-                    SPARR.misslyckad(adress)
             finally:
                 conn.close()
         return _konto_sida(request, "glomt.html", {"info": "Om adressen finns får den ett mejl med en engångslänk."})
@@ -2948,7 +2966,10 @@ def register_ui_routes(app):
             # Get the file content from the store
             from .store import get_store
             store = get_store()
-            data = store.read(fil["sha256"])
+            try:
+                data = store.read(fil["sha256"])
+            except FileNotFoundError:  # makulerad eller gallrad: filen är borttagen (slutgranskningen 2026-10-17)
+                raise HTTPException(404, "Filen är borttagen (makulerad eller gallrad).")
             
             # Log the read
             from .db import logg
@@ -2997,7 +3018,10 @@ def register_ui_routes(app):
             # Get the file content from the store
             from .store import get_store
             store = get_store()
-            data = store.read(fil["sha256"])
+            try:
+                data = store.read(fil["sha256"])
+            except FileNotFoundError:
+                raise HTTPException(404, "Filen är borttagen (makulerad eller gallrad).")
             
             # Render page as PNG using pymupdf
             import pymupdf as fitz

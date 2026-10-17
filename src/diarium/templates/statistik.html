@@ -28,10 +28,10 @@
     <div class="diagram">{{ d1 | safe }}</div>
     <table class="tabell">
         <caption>Handlingar per period (data till diagrammet ovan)</caption>
-        <thead><tr><th>Period</th>{% for s in ["Inkomna", "Upprättade"] %}<th>{{ s }}</th>{% endfor %}</tr></thead>
+        <thead><tr><th>Period</th>{% for namn, _ in m1_serier %}<th>{{ namn }}</th>{% endfor %}</tr></thead>
         <tbody>
-            {% for lbl in m1_labels %}
-            <tr><td>{{ lbl }}</td><td>-</td><td>-</td></tr>
+            {% for lbl in m1_labels %}{% set i = loop.index0 %}
+            <tr><td>{{ lbl }}</td>{% for _, v in m1_serier %}<td>{{ v[i] if i < v|length else 0 }}</td>{% endfor %}</tr>
             {% endfor %}
         </tbody>
     </table>

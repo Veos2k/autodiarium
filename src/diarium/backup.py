@@ -797,61 +797,58 @@ def _jobb_aterstall(db_path, store, jobb_id, args, startad_av):
         finally:
             levande_conn.close()
 
-        # Steg 4: Kopiera tillbaka till levande databasen
+        # Steg 4: Sätt tillbaka session, jobb och inställningar i den inlästa kopian. Allt görs i kopian,
+        # så att ett fel här lämnar diariet orört (slutgranskningen 2026-10-17).
+        conn = connect(tmp_db)
+        try:
+            with conn:
+                conn.execute("DELETE FROM session")
+                conn.execute("DELETE FROM jobb")
+                # Sätt tillbaka sessionerna
+                for s in sessioner:
+                    conn.execute("INSERT INTO session (id_hash, anvandare_id, skapad_at, senast_at) VALUES (?, ?, ?, ?)",
+                                (s[0], s[1], s[2], s[3]))
+                # Sätt tillbaka jobben
+                for j in jobbar:
+                    conn.execute("INSERT INTO jobb (id, typ, status, skapad_at, startad_at, klar_at, startad_av, args, steg, resultat, fel) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                                (j[0], j[1], j[2], j[3], j[4], j[5], j[6], j[7], j[8], j[9], j[10]))
+                for kanal, (ts, aktor_typ, aktor_id, atgard, tabell, rad_id, efter) in senaste_loggar:
+                    try:
+                        uppg = json.loads(efter) if efter else {}
+                    except ValueError:
+                        uppg = {}
+                    uppg = {**uppg, "ursprunglig_ts": ts, "fore_aterstallning": True}
+                    logg(conn, aktor_typ, atgard, tabell, rad_id, kanal=kanal, aktor_id=aktor_id,
+                         efter=json.dumps(uppg, ensure_ascii=False))
+                behall = list(NYCKLAR) + ["schema_senast"]
+                conn.execute(f"DELETE FROM installning WHERE nyckel IN ({', '.join('?' * len(behall))})", behall)
+                for rad in backup_inst:
+                    conn.execute("INSERT INTO installning (nyckel, varde) VALUES (?, ?)", (rad[0], rad[1]))
+                if godk_kol:
+                    conn.execute("DELETE FROM godkannande")
+                    for g in godkannanden:
+                        conn.execute(f"INSERT INTO godkannande ({', '.join(godk_kol)}) VALUES ({', '.join('?' * len(godk_kol))})",
+                                     tuple(g))
+                # Alla andra VANTAR/KOR-jobb -> FEL (säkert)
+                conn.execute("UPDATE jobb SET status='FEL', fel='Avbröts av återställningen.' WHERE status IN ('VANTAR', 'KOR') AND id != ?",
+                            (jobb_id,))
+                # Logga återställningen
+                logg(conn, "ANVANDARE" if str(startad_av).isdecimal() else "SYSTEM",
+                    "UPDATE", "backup", None,
+                    kanal="aterstallning", aktor_id=startad_av,
+                    efter=json.dumps({"kopia": kopia_namn, "sakerhetskopia_fore": sakerhetskopia_fore,
+                                     "gallrat_igen": aterlas_res.get("gallrat_igen", [])},
+                                    ensure_ascii=False))
+        finally:
+            conn.close()
+
+        # Steg 5: Kopiera tillbaka till levande databasen, som sista steg och i ett svep
         import sqlite3
         src = sqlite3.connect(tmp_db)
         dst = sqlite3.connect(db_path)
         src.backup(dst)
         src.close()
         dst.close()
-
-    # Steg 5: Återställ session och jobb
-    try:
-        conn = connect(db_path)
-        with conn:
-            conn.execute("DELETE FROM session")
-            conn.execute("DELETE FROM jobb")
-            # Sätt tillbaka sessionerna
-            for s in sessioner:
-                conn.execute("INSERT INTO session (id_hash, anvandare_id, skapad_at, senast_at) VALUES (?, ?, ?, ?)",
-                            (s[0], s[1], s[2], s[3]))
-            # Sätt tillbaka jobben
-            for j in jobbar:
-                conn.execute("INSERT INTO jobb (id, typ, status, skapad_at, startad_at, klar_at, startad_av, args, steg, resultat, fel) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                            (j[0], j[1], j[2], j[3], j[4], j[5], j[6], j[7], j[8], j[9], j[10]))
-            for kanal, (ts, aktor_typ, aktor_id, atgard, tabell, rad_id, efter) in senaste_loggar:
-                try:
-                    uppg = json.loads(efter) if efter else {}
-                except ValueError:
-                    uppg = {}
-                uppg = {**uppg, "ursprunglig_ts": ts, "fore_aterstallning": True}
-                logg(conn, aktor_typ, atgard, tabell, rad_id, kanal=kanal, aktor_id=aktor_id,
-                     efter=json.dumps(uppg, ensure_ascii=False))
-            behall = list(NYCKLAR) + ["schema_senast"]
-            conn.execute(f"DELETE FROM installning WHERE nyckel IN ({', '.join('?' * len(behall))})", behall)
-            for rad in backup_inst:
-                conn.execute("INSERT INTO installning (nyckel, varde) VALUES (?, ?)", (rad[0], rad[1]))
-            if godk_kol:
-                conn.execute("DELETE FROM godkannande")
-                for g in godkannanden:
-                    conn.execute(f"INSERT INTO godkannande ({', '.join(godk_kol)}) VALUES ({', '.join('?' * len(godk_kol))})",
-                                 tuple(g))
-            # Alla andra VANTAR/KOR-jobb -> FEL (säkert)
-            conn.execute("UPDATE jobb SET status='FEL', fel='Avbröts av återställningen.' WHERE status IN ('VANTAR', 'KOR') AND id != ?",
-                        (jobb_id,))
-            # Logga återställningen
-            logg(conn, "ANVANDARE" if str(startad_av).isdecimal() else "SYSTEM",
-                "UPDATE", "backup", None,
-                kanal="aterstallning", aktor_id=startad_av,
-                efter=json.dumps({"kopia": kopia_namn, "sakerhetskopia_fore": sakerhetskopia_fore,
-                                 "gallrat_igen": aterlas_res.get("gallrat_igen", [])},
-                                ensure_ascii=False))
-    except Exception as e:
-        import traceback
-        traceback.print_exc()
-        raise
-    finally:
-        conn.close()
 
     resultat["kopia"] = kopia_namn
     _klar(db_path, jobb_id, resultat)

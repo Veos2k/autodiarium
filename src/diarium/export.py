@@ -73,6 +73,11 @@ def exportera(db_path, store, mal, krypterad=False, mottagare=None):
         med_snapshot.row_factory = sqlite3.Row
         kalla.backup(med_snapshot)
         kalla.close()
+        if not krypterad:
+            # Mejllösenordet hör inte hemma i en okrypterad export. Efter en återläsning skriver
+            # systemadminen in det igen under Inställningar → E-post (slutgranskningen 2026-10-17).
+            with med_snapshot:
+                med_snapshot.execute("DELETE FROM installning WHERE nyckel = 'smtp_pass'")
 
         # Spara varje tabell som JSON
         os.makedirs(os.path.join(mapp, "tabeller"))
@@ -207,7 +212,8 @@ def _skriv_readme(mapp, info):
         f.write("Exporten innehåller personuppgifter och sekretessbelagd information.\n")
         f.write("Kryptera exporten innan den lämnar byggnaden (`diarium-export --krypterad`).\n")
         f.write("Tabellerna `installning` och `anvandare` innehåller hemligheter (till exempel `mcp_token` och\n")
-        f.write("`token_hash`). Behandla exporten som ett lösenord.\n\n")
+        f.write("`token_hash`). Behandla exporten som ett lösenord.\n")
+        f.write("En okrypterad export har inte mejllösenordet (`smtp_pass`). Skriv in det igen efter en återläsning.\n\n")
         f.write("## Återläsning\n\n")
         f.write("Läs tillbaka exporten i en ny databas:\n\n")
         f.write("```\ndiarium-import <mapp eller blob> --db ny.db --filer ny-mapp\n```\n\n")

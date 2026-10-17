@@ -2,7 +2,11 @@
 
 Funktioner returnerar SVG-sträng. Använd CSS-vars för färger på sidan,
 eller ange palette=dict för export (verkliga hex-färger).
+Texten ärver färgen från sidan (fill="currentColor"), så att den syns i mörka teman.
+Alla texter escapas.
 """
+
+from html import escape
 
 # Okabe-Ito färgpalett (färgblindvänlig)
 OKABE_ITO = [
@@ -37,15 +41,21 @@ def _nice_ticks(max_val, n=5):
     return list(range(0, max_val + step, step))
 
 
-def stapel(serier, labels, titel, staplad=False, liggande=False, palette=None):
+def _esc(serier, labels, titel):
+    return ([(escape(str(n)), v) for n, v in serier], [escape(str(lbl)) for lbl in labels], escape(str(titel)))
+
+
+def stapel(serier, labels, titel, staplad=False, liggande=False, palette=None, rubrik=True):
     """Stapeldiagram.
 
     serier: list of (namn, [v1, v2, ...])
     labels: [l1, l2, ...] (x-axis labels)
+    rubrik=False: ingen rubrik i bilden (sidan har redan en h2).
     """
     colors = palette or OKABE_ITO
+    serier, labels, titel = _esc(serier, labels, titel)
     if not serier:
-        return f'<svg viewBox="0 0 600 200"><text x="300" y="100" text-anchor="middle">{titel}: inga data</text></svg>'
+        return f'<svg fill="currentColor" viewBox="0 0 600 200"><text x="300" y="100" text-anchor="middle">{titel}: inga data</text></svg>'
 
     n_labels = len(labels)
     n_serier = len(serier)
@@ -69,13 +79,13 @@ def stapel(serier, labels, titel, staplad=False, liggande=False, palette=None):
 
     # Bar dimensions
     if n_labels == 0:
-        return f'<svg viewBox="0 0 {width} {height}" width="100%" role="img"><title>{titel}</title><text x="{width/2}" y="150" text-anchor="middle">{titel}: inga data</text></svg>'
+        return f'<svg fill="currentColor" viewBox="0 0 {width} {height}" width="100%" role="img"><title>{titel}</title><text x="{width/2}" y="150" text-anchor="middle">{titel}: inga data</text></svg>'
     if not staplad:
         bar_w = plot_w / (n_labels * (n_serier + 1))
     else:
         bar_w = plot_w / (n_labels * 1.5)
 
-    svg = [f'<svg viewBox="0 0 {width} {height}" width="100%" role="img">']
+    svg = [f'<svg fill="currentColor" viewBox="0 0 {width} {height}" width="100%" role="img">']
     svg.append(f'<title>{titel}</title>')
     svg.append(f'<desc>{titel}. Diagram med {n_serier} serier.</desc>')
 
@@ -113,22 +123,23 @@ def stapel(serier, labels, titel, staplad=False, liggande=False, palette=None):
             x = margin["left"] + i * (plot_w / n_labels) + bar_w
             svg.append(f'<text x="{x}" y="{height - margin["bottom"] + 15}" text-anchor="middle" font-size="10">{lbl}</text>')
 
-    # Title
-    svg.append(f'<text x="{width / 2}" y="20" text-anchor="middle" font-size="14" font-weight="bold">{titel}</text>')
+    if rubrik:
+        svg.append(f'<text x="{width / 2}" y="20" text-anchor="middle" font-size="14" font-weight="bold">{titel}</text>')
 
     svg.append('</svg>')
     return "".join(svg)
 
 
-def linje(serier, labels, titel, palette=None):
+def linje(serier, labels, titel, palette=None, rubrik=True):
     """Linjediagram.
 
     serier: list of (namn, [v1, v2, ...])
     labels: [l1, l2, ...]
     """
     colors = palette or OKABE_ITO
+    serier, labels, titel = _esc(serier, labels, titel)
     if not serier:
-        return f'<svg viewBox="0 0 600 200"><text x="300" y="100" text-anchor="middle">{titel}: inga data</text></svg>'
+        return f'<svg fill="currentColor" viewBox="0 0 600 200"><text x="300" y="100" text-anchor="middle">{titel}: inga data</text></svg>'
 
     n_labels = len(labels)
     width = 600
@@ -142,7 +153,7 @@ def linje(serier, labels, titel, palette=None):
         max_val = 1
     ticks = _nice_ticks(max_val)
 
-    svg = [f'<svg viewBox="0 0 {width} {height}" width="100%" role="img">']
+    svg = [f'<svg fill="currentColor" viewBox="0 0 {width} {height}" width="100%" role="img">']
     svg.append(f'<title>{titel}</title>')
     svg.append(f'<desc>{titel}. Linjediagram.</desc>')
 
@@ -174,7 +185,8 @@ def linje(serier, labels, titel, palette=None):
             x = margin["left"] + i * (plot_w / max(n_labels - 1, 1))
             svg.append(f'<text x="{x}" y="{height - margin["bottom"] + 15}" text-anchor="middle" font-size="10">{lbl}</text>')
 
-    svg.append(f'<text x="{width / 2}" y="20" text-anchor="middle" font-size="14" font-weight="bold">{titel}</text>')
+    if rubrik:
+        svg.append(f'<text x="{width / 2}" y="20" text-anchor="middle" font-size="14" font-weight="bold">{titel}</text>')
     svg.append('</svg>')
     return "".join(svg)
 
@@ -185,16 +197,18 @@ def ring(delar, titel, palette=None):
     delar: list of (namn, value)
     """
     colors = palette or OKABE_ITO
+    delar = [(escape(str(n)), v) for n, v in delar]
+    titel = escape(str(titel))
     if not delar:
-        return f'<svg viewBox="0 0 300 300"><text x="150" y="150" text-anchor="middle">{titel}: inga data</text></svg>'
+        return f'<svg fill="currentColor" viewBox="0 0 300 300"><text x="150" y="150" text-anchor="middle">{titel}: inga data</text></svg>'
 
     delar = delar[:6]  # Max 6
     total = sum(v for _, v in delar)
     if total == 0:
-        return f'<svg viewBox="0 0 300 300"><text x="150" y="150" text-anchor="middle">0</text></svg>'
+        return f'<svg fill="currentColor" viewBox="0 0 300 300"><text x="150" y="150" text-anchor="middle">0</text></svg>'
 
     cx, cy, r = 150, 150, 100
-    svg = [f'<svg viewBox="0 0 300 300" width="100%" role="img">']
+    svg = [f'<svg fill="currentColor" viewBox="0 0 300 300" width="100%" role="img">']
     svg.append(f'<title>{titel}</title>')
 
     import math

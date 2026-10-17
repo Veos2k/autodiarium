@@ -831,18 +831,22 @@ def avbryt_omprovning(conn, ov_id, user):
     ov = hamta(conn, ov_id)
     if not ov["omprovning_pagar"]:
         raise ValueError("Ingen omprövning pågår.")
+    with conn:
+        _stang_omprovning(conn, ov, user, "Omprövningen avbruten")
+
+
+def _stang_omprovning(conn, ov, user, orsak):
+    """Ta bort omprövningens förslag på sidan Beslut och stäng omprövningen. Ingen commit."""
     fil_ids = [r[0] for r in conn.execute(
         "SELECT f.id FROM begaran_handling bh JOIN fil f ON f.handling_id = bh.handling_id WHERE bh.begaran_id = ?",
         (ov["begaran_id"],))]
-    with conn:
-        borta = [r[0] for r in conn.execute(
-            f"SELECT id FROM maskning WHERE status = 'FORSLAG' AND fil_id IN ({','.join('?' * len(fil_ids))})", fil_ids)] if fil_ids else []
-        for mid in borta:
-            conn.execute("UPDATE maskning SET status = 'BORTTAGEN' WHERE id = ?", (mid,))
-        conn.execute("UPDATE overklagande SET omprovning_pagar = 0 WHERE id = ?", (ov_id,))
-        _logg_status(conn, ov, user, {"omprovning_pagar": 0, "borttagna_forslag": borta}, fore={"omprovning_pagar": 1},
-                     orsak="Omprövningen avbruten")
-
+    borta = [r[0] for r in conn.execute(
+        f"SELECT id FROM maskning WHERE status = 'FORSLAG' AND fil_id IN ({','.join('?' * len(fil_ids))})", fil_ids)] if fil_ids else []
+    for mid in borta:
+        conn.execute("UPDATE maskning SET status = 'BORTTAGEN' WHERE id = ?", (mid,))
+    conn.execute("UPDATE overklagande SET omprovning_pagar = 0 WHERE id = ?", (ov["id"],))
+    _logg_status(conn, ov, user, {"omprovning_pagar": 0, "borttagna_forslag": borta}, fore={"omprovning_pagar": 1},
+                 orsak=orsak)
 
 LEVERANSFALT = ("adress_kontrollerad_at", "leverans_skickad_at", "mottagningsbevis_at", "mottagningsbevis_handling_id",
                 "legitimation_kontrollerad_av", "legitimation_kontrollerad_at", "svar_handling_id", "svar_epost_at")
@@ -1005,6 +1009,9 @@ def registrera_dom(conn, store, ov_id, user, data, filnamn, mime, utfall, datum,
                      (hid, utfall, dag.isoformat(), ov_id))
         _logg_status(conn, ov, user, {"status": "AVGJORD", "dom_handling_id": hid, "utfall": utfall, "dom_at": dag.isoformat()},
                      fore={"status": "OVERLAMNAD"})
+        if ov["omprovning_pagar"]:
+            # Efter domen gäller domen. En omprövning som pågick kan inte avslutas längre (slutgranskningen 2026-10-17).
+            _stang_omprovning(conn, ov, user, "Omprövningen stängd: kammarrätten har dömt")
         if utfall in NASTA_STEG:
             _notis(conn, "ADMIN", None, hid, f"Domen i överklagandet av beslutet i ärende {nr_beslut} är registrerad: "
                    f"{UTFALL[utfall].lower()}. {NASTA_STEG[utfall]}", f"/begaran/{ov['begaran_id']}#overklagande")

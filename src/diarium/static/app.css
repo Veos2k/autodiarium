@@ -214,7 +214,7 @@ main img:not(.sida) { max-width: 100%; height: auto; border: 1px solid var(--bor
 .knapprad { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
 td.knapprad { display: table-cell; }
 td.knapprad button { margin: .15rem .25rem .15rem 0; }
-.tvakol { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); margin-top: 2rem; }
+.tvakol { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); margin-top: 2rem; }
 .tvakol > .kort > h2:first-child, .kort > h2:first-child { margin-top: 0; }
 .lista { padding-left: 1.2rem; }
 .lista li { margin: .3rem 0; }
@@ -1361,10 +1361,10 @@ ol.fasflode li.har > a { color: var(--text); background: color-mix(in srgb, var(
   border-color: color-mix(in srgb, var(--fas-farg) 40%, var(--border)); border-bottom: 4px solid var(--fas-farg);
   transition: transform .12s ease, box-shadow .12s ease; }
 ol.fasflode li.har > a:hover { transform: translateY(-2px); box-shadow: 0 6px 16px color-mix(in srgb, var(--fas-farg) 22%, transparent); }
-ol.fasflode li.har .fas-nr { background: var(--fas-farg); color: #fff; }
+ol.fasflode li.har .fas-nr { background: color-mix(in srgb, var(--fas-farg) 25%, var(--surface)); color: var(--text); box-shadow: inset 0 0 0 2px var(--fas-farg); }
 ol.fasflode li.har .fasflode-antal { color: var(--fas-farg); }
 .att-gora-fas.fas-yta { padding: .7rem 1rem; margin: 0 0 .6rem; border-radius: var(--radie); scroll-margin-top: 5rem; }
-.att-gora-fas.fas-yta .fas-nr { background: var(--fas-farg); color: #fff; }
+.att-gora-fas.fas-yta .fas-nr { background: color-mix(in srgb, var(--fas-farg) 25%, var(--surface)); color: var(--text); box-shadow: inset 0 0 0 2px var(--fas-farg); }
 .att-gora-fas:target { box-shadow: 0 0 0 3px color-mix(in srgb, var(--fas-farg) 35%, transparent); }
 #att-gora > .tom-text { color: var(--muted); }
 @media (max-width: 640px) {
@@ -1421,7 +1421,7 @@ ul.pagaende-lista li[class*="fas-"] .fas { margin: 0; }
 .att-gora-fas h3 { min-height: 1.75rem; }
 .att-gora-fas .fas-nr, ol.fasflode .fas-nr { width: 1.75rem; height: 1.75rem; flex: none; font-size: .9rem; }
 .att-gora-fas.tom h3 { margin: 0; }
-.att-gora-fas.tom .fas-nr, ol.fasflode li:not(.har) .fas-nr { background: color-mix(in srgb, var(--fas-farg) 30%, var(--surface)); color: var(--surface); }
+.att-gora-fas.tom .fas-nr, ol.fasflode li:not(.har) .fas-nr { background: color-mix(in srgb, var(--fas-farg) 30%, var(--surface)); color: var(--text); }
 .att-gora-fas.tom .fas { color: var(--muted); }
 .att-gora-fas.tom .fas::before { background: color-mix(in srgb, var(--fas-farg) 30%, var(--surface)); }
 .att-gora-fas.tom h3 .tom-text { margin-left: auto; }
@@ -1549,14 +1549,14 @@ ol.fasflode-sida .fas-nr::before, ol.fasflode-under .fas-nr::before { content: c
 ol.fasflode-sida { margin: 0 0 1.25rem; }
 ol.fasflode-sida .fas-nr { display: inline-grid; place-items: center; border-radius: 50%; font-weight: 700; }
 ol.fasflode-sida li.klar > span { color: var(--text); border-bottom-color: color-mix(in srgb, var(--fas-farg) 60%, var(--surface)); }
-ol.fasflode-sida li.klar .fas-nr { background: color-mix(in srgb, var(--fas-farg) 60%, var(--surface)); color: #fff; }
+ol.fasflode-sida li.klar .fas-nr { background: color-mix(in srgb, var(--fas-farg) 25%, var(--surface)); color: var(--text); box-shadow: inset 0 0 0 2px var(--fas-farg); }
 ol.fasflode-sida li.klar .fas-nr::before { content: "✓"; }
 ol.fasflode-sida li.aktiv > span { color: var(--text); background: color-mix(in srgb, var(--fas-farg) 12%, var(--surface));
   border-color: color-mix(in srgb, var(--fas-farg) 45%, var(--border)); border-bottom: 4px solid var(--fas-farg);
   box-shadow: 0 4px 14px color-mix(in srgb, var(--fas-farg) 18%, transparent); }
 ol.fasflode-sida li.aktiv > span::after { content: "Nu"; font-size: .75rem; font-weight: 700; letter-spacing: .05em;
   text-transform: uppercase; color: var(--fas-farg); }
-ol.fasflode-sida li.aktiv .fas-nr { background: var(--fas-farg); color: #fff; }
+ol.fasflode-sida li.aktiv .fas-nr { background: color-mix(in srgb, var(--fas-farg) 40%, var(--surface)); color: var(--text); box-shadow: inset 0 0 0 2px var(--fas-farg); }
 ol.fasflode-under { grid-template-columns: repeat(3, 1fr); margin: .4rem 0 .6rem; }
 ol.fasflode-under li > a { color: var(--text); background: var(--surface); min-height: 2.9rem;
   border-color: color-mix(in srgb, var(--fas-prova) 30%, var(--border)); border-bottom: 4px solid var(--fas-prova-1);
@@ -1739,3 +1739,12 @@ details.begaran-vad[open] .begaran-kort, details.begaran-vad[open] .begaran-mer 
 .wikisok-rad input { flex: 1; max-width: none; margin: 0; }
 .wiki-traffar .traff p { margin: .2rem 0 0; color: var(--muted); font-size: .92rem; }
 .wiki-traffar .traff a { font-weight: 600; }
+
+/* Statistik (slutgranskningen 2026-10-17): nyckeltal som kort, diagramtext i sidans färg. */
+.kpi-rad { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); margin: 1rem 0 2rem; }
+.kpi-kort { display: flex; flex-direction: column; gap: .2rem; margin: 0; }
+.kpi-tal { font-size: 2rem; font-weight: 700; line-height: 1.1; }
+.kpi-etikett { font-weight: 600; }
+.kpi-text { color: var(--muted); }
+.diagram { color: var(--text); }
+.diagram svg { max-width: 100%; height: auto; }

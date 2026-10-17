@@ -150,7 +150,9 @@ class CSRFMiddleware:
 
         await self.app(scope, replay, send)
 
-app = FastAPI(title="Autodiarium API")
+# Ingen öppen API-dokumentation: /docs, /redoc och /openapi.json visade alla vägar för vem som helst
+# (slutgranskningen 2026-10-17). Referensen finns i docs/reference/http-api.md.
+app = FastAPI(title="Autodiarium API", docs_url=None, redoc_url=None, openapi_url=None)
 
 @app.on_event("startup")
 def _starta_schema():
@@ -453,16 +455,10 @@ async def installningar_uppgifter_post(request: Request):
                 if key == "swish_nummer" and not re.fullmatch(r"[0-9 \-]{0,20}", str(body[key]).strip()):
                     raise HTTPException(400, "Swishnumret får bara ha siffror, till exempel 123 456 78 90.",
                                         headers={"X-Fel-Falt": "swish_nummer"})
-                if key == "huvudman_dso_epost":
+                if key in ("huvudman_dso_epost", "huvudman_epost"):
                     val = str(body[key]).strip()
-                    if val:
-                        if " " in val or val.count("@") != 1:
-                            raise HTTPException(400, "E-postadressen ser inte rätt ut.",
-                                                headers={"X-Fel-Falt": "huvudman_dso_epost"})
-                        domän = val.split("@")[1]
-                        if "." not in domän:
-                            raise HTTPException(400, "E-postadressen ser inte rätt ut.",
-                                                headers={"X-Fel-Falt": "huvudman_dso_epost"})
+                    if val and (" " in val or val.count("@") != 1 or "." not in val.split("@")[1]):
+                        raise HTTPException(400, "E-postadressen ser inte rätt ut.", headers={"X-Fel-Falt": key})
                 val = str(body[key]).strip().replace(",", ".") if key.startswith("avgift") else str(body[key]).strip()
                 if key.startswith("avgift") and val:
                     try:
@@ -580,7 +576,7 @@ async def installningar_epost_prov_post(request: Request):
     finally:
         conn.close()
     form = await request.form()
-    till = str(form.get("till") or "").strip() or (rad["epost"] if rad else "")
+    till = str(form.get("till") or "").strip() or str((rad["epost"] if rad else "") or "")
     if "@" not in till:
         raise HTTPException(400, "Skriv adressen som provmejlet ska till.", headers={"X-Fel-Falt": "prov_till"})
     text = "Det här är ett provmejl från Autodiarium. E-postinställningarna fungerar."
@@ -904,10 +900,12 @@ async def granska_endpoint(request: Request):
             handling_ids = [int(x) for x in handling_ids]
         except ValueError:
             raise HTTPException(400, "Ogiltig handling.")
-        granska(conn, handling_ids, user["namn"])
-        for hid in handling_ids:
+        klara = granska(conn, handling_ids, user["namn"])
+        if not klara:
+            raise HTTPException(400, "Handlingen finns inte, eller är gallrad eller makulerad.")
+        for hid in klara:
             _via_chatten(conn, form, user, "handling", hid)
-        return {"granskade": len(handling_ids)}
+        return {"granskade": len(klara)}
     finally:
         conn.close()
 
@@ -1170,6 +1168,13 @@ async def handling_spara(request: Request, id: int):
         ai_efter = bool(laddad) and conn.execute(
             "SELECT 1 FROM audit_logg WHERE tabell = 'handling' AND rad_id = ? AND aktor_typ = 'AI' AND atgard = 'UPDATE' "
             "AND ts > ?", (str(id), laddad)).fetchone() is not None
+        # Samma sak när en annan människa sparade under tiden: annars skrev den som sparar sist över allt
+        # (slutgranskningen 2026-10-17). Bara det man själv ändrade sparas.
+        annan_efter = bool(laddad) and conn.execute(
+            "SELECT 1 FROM audit_logg WHERE tabell = 'handling' AND rad_id = ? AND aktor_typ = 'ANVANDARE' "
+            "AND atgard = 'UPDATE' AND COALESCE(aktor_id, '') != ? AND ts > ?",
+            (str(id), str(user["id"]), laddad)).fetchone() is not None
+        ai_efter = ai_efter or annan_efter
         if ai_efter:
             andrade = {x for x in str(form.get("andrade", "")).split(",") if x}
             if "f-taggar" in andrade or "ny_tagg" in andrade:
@@ -1195,8 +1200,10 @@ async def handling_spara(request: Request, id: int):
             fa = str(form.get("arende_tillbaka", ""))
             tillbaka = f"/handlingar/{id}" + (f"?skapa={skapa}" if re.fullmatch(r"\d+(,\d+)*", skapa) else (f"?arende={fa}" if fa.isdecimal() else ""))
             return Response(content=json.dumps({"andrade_falt": sorted(andrat), "godkand": False}), media_type="application/json",
-                            headers=kvitto("AI-stödet fyllde i förslag medan du arbetade. Det du själv ändrade är sparat. "
-                                           "Kontrollera förslagen och godkänn igen.", **{"HX-Redirect": tillbaka}))
+                            headers=kvitto(("Någon annan ändrade handlingen medan du arbetade." if annan_efter else
+                                            "AI-stödet fyllde i förslag medan du arbetade.") +
+                                           " Det du själv ändrade är sparat. Kontrollera uppgifterna och godkänn igen.",
+                                           **{"HX-Redirect": tillbaka}))
         if request.query_params.get("godkann") == "1" and request.headers.get("HX-Request"):
             from .guide import nasta_ogranskad
             skapa = str(form.get("skapa", ""))
@@ -1431,7 +1438,10 @@ async def handling_sekretess_status(request: Request, id: int):
     from .service import handling_hamta
     conn = get_db()
     try:
-        h = handling_hamta(conn, id)
+        try:
+            h = handling_hamta(conn, id)
+        except ValueError:
+            raise HTTPException(404, "Handlingen finns inte.")
         if h["sekretess_ai_begard_at"]:
             # Fortsätt polla tills prövningen är klar
             return Response(
@@ -1456,6 +1466,8 @@ async def handling_sekretess_forslag(request: Request, id: int):
         # Sätt tillbaka process_kod till NULL så att AI-stödet klassar om handlingen
         # (användaren 2026-10-12: "Pröva igen" ska inte bara pröva sekretess,
         # utan även återskapa beskrivning och säkerhetsnivå).
+        if not conn.execute("SELECT 1 FROM handling WHERE id = ?", (id,)).fetchone():
+            raise HTTPException(404, "Handlingen finns inte.")
         conn.execute("UPDATE handling SET process_kod = NULL WHERE id = ?", (id,))
         conn.commit()
         antal = sekretess_begar(conn, [id], ("ANVANDARE", str(user["id"])))
@@ -1825,7 +1837,7 @@ async def begaran_beslut(request: Request, id: int):
     ar_json = request.headers.get("content-type", "").startswith("application/json")
     if ar_json:
         body = await request.json()
-        maskning_ids = [int(x) for x in body.get("maskning_ids", [])]
+        maskning_ids = [int(x) for x in body.get("maskning_ids", []) if str(x).isdecimal()]
     else:
         form = await request.form()
         body = {k: form.get(k) for k in form.keys()}
@@ -1846,7 +1858,7 @@ async def begaran_beslut(request: Request, id: int):
     store = get_store()
     try:
         if ar_json:
-            fil_ids = [int(x) for x in body.get("fil_ids", [])]
+            fil_ids = [int(x) for x in body.get("fil_ids", []) if str(x).isdecimal()]
             lagrum = list(body.get("lagrum", []))
         else:
             fil_ids = [r[0] for r in conn.execute(
@@ -2042,13 +2054,19 @@ async def installningar_get(request: Request):
 async def installningar_put(request: Request):
     """Spara inställningar."""
     user = require_sysadmin(request)
-    body = await request.json()
+    try:
+        body = await request.json()
+    except ValueError:
+        raise HTTPException(400, "Kunde inte läsa JSON.")
     if not isinstance(body, dict):
         raise HTTPException(400, "Skicka inställningarna som ett JSON-objekt.")
     from . import backup
     if "mcp_token" in body:
         # AI-stödets nyckel byts bara med diarium-init på servern, aldrig via webben.
         raise HTTPException(400, "Inställningen mcp_token kan inte ändras här.")
+    if "smtp_pass" in body:
+        # Lösenordet sparas bara på sidan E-post, som aldrig visar eller loggar det.
+        raise HTTPException(400, "Lösenordet till e-posten sparas under Inställningar → E-post.")
     for k in ("ai_puls", "schema_senast", "lagwiki_senast_koll", "fts_version"):
         # Diariet sköter dessa själv (AI-stödets puls, schemat, sökindexet). Ändras de för hand visar sidorna fel läge.
         if k in body:
@@ -2242,8 +2260,11 @@ async def anvandare_skapa(request: Request):
         return svar
     # Program och API: en egen inloggningskod, som förut.
     token = str(body.get("token") or "")
-    if not namn or len(token) < 8:
+    if not namn:
         raise HTTPException(400, "Skriv ett namn och en e-postadress.", headers={"X-Fel-Falt": "epost"})
+    if len(token) < 8:
+        raise HTTPException(400, "Skriv en e-postadress, eller en kod med minst 8 tecken för ett program.",
+                            headers={"X-Fel-Falt": "epost"})
     if not body.get("delegation_ref"):
         body["delegation_ref"] = None
 
@@ -2407,6 +2428,7 @@ async def anvandare_aktivera(request: Request, id: int):
 async def anvandare_roll(request: Request, id: int):
     """Byt roll (bara systemadminen, användarens beslut 2026-10-03). Bytet loggas med före och efter.
     En roll utan beslutsrätt (revisor) tar bort rätten att besluta. Ändringen gäller från nästa sidvisning."""
+    require_sysadmin(request)  # behörighet före kontroll av indata (slutgranskningen 2026-10-17)
     form = await las_data(request)
     ny = str(form.get("roll") or "")
     if ny not in ROLLER:
@@ -2431,6 +2453,7 @@ async def anvandare_roll(request: Request, id: int):
 async def anvandare_ny_kod(request: Request, id: int):
     """Ge användaren en ny inloggningskod (glömd kod eller misstanke om att någon annan känner till den)."""
     from .auth import avsluta_alla
+    require_sysadmin(request)  # behörighet före kontroll av indata: 403, inte 400 (slutgranskningen 2026-10-17)
     body = await las_data(request)
     kod = str(body.get("token") or "")
     if len(kod) < 8:
@@ -3060,6 +3083,8 @@ async def begaran_brev(request: Request, id: int):
     from starlette.concurrency import run_in_threadpool
     conn = get_db()
     try:
+        if not conn.execute("SELECT 1 FROM begaran WHERE id = ?", (id,)).fetchone():
+            raise HTTPException(404, "Begäran finns inte.")
         if not _far_skicka(conn, user, id):
             raise HTTPException(403, "Bara registratorn och den som fattade beslutet kan skriva ut svaret.")
         sj = utlamning.svar_att_skicka_sjalv(conn, id)
@@ -3131,6 +3156,8 @@ async def arende_sekretess_forslag(request: Request, id: int):
     from .service import sekretess_begar
     conn = get_db()
     try:
+        if not conn.execute("SELECT 1 FROM arende WHERE id = ?", (id,)).fetchone():
+            raise HTTPException(404, "Ärendet finns inte.")
         # Hämta alla handlingar i ärendet
         handlingar = [r["id"] for r in conn.execute("SELECT id FROM handling WHERE arende_id = ? AND gallrad_at IS NULL", (id,))]
         if not handlingar:
@@ -3155,6 +3182,8 @@ async def begaran_inga_handlingar_endpoint(request: Request, id: int):
         steg_bekrafta(request, user, form.get("step_up"))
     conn = get_db()
     try:
+        if not conn.execute("SELECT 1 FROM begaran WHERE id = ?", (id,)).fetchone():
+            raise HTTPException(404, "Begäran finns inte.")
         try:
             begaran_inga_handlingar(conn, get_store(), id, user, sokta=str(form.get("sokta", "")), beslut=med_beslut)
         except PermissionError as e:
@@ -3502,7 +3531,7 @@ async def taggar_godkann(id: int, request: Request):
     try:
         row = conn.execute("SELECT namn, facett FROM tagg WHERE id = ?", (id,)).fetchone()
         if not row:
-            raise HTTPException(status_code=404, detail="Tagg not found")
+            raise HTTPException(status_code=404, detail="Taggen finns inte.")
         
         with conn:
             conn.execute("UPDATE tagg SET godkand = 1 WHERE id = ?", (id,))

@@ -233,7 +233,18 @@ def _imap_hamta(conn, store, imap, senaste):
             print(f"Ingested IMAP: {message_id or 'unknown'}")
             nya += 1
         except Exception as e:
-            print(f"Error ingesting IMAP {message_id}: {e}")
+            # Gick det inte att registrera mejlet flyttar vi inte fram senaste: nästa varv försöker igen.
+            # Efter tre försök hoppar vi över det, så att ett trasigt mejl inte stoppar alla andra
+            # (slutgranskningen 2026-10-17). Mejlet ligger kvar oläst i brevlådan.
+            nyckel = f"imap_fel_{uid}"
+            forsok = int((conn.execute("SELECT varde FROM installning WHERE nyckel = ?", (nyckel,)).fetchone()
+                          or ["0"])[0] or 0) + 1
+            print(f"Error ingesting IMAP {message_id} (försök {forsok}): {e}")
+            with conn:
+                if forsok < 3:
+                    conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES (?, ?)", (nyckel, str(forsok)))
+                    return senaste, nya
+                conn.execute("DELETE FROM installning WHERE nyckel = ?", (nyckel,))
         senaste = int(uid)
         # Spara var vi är efter varje mejl. Annars läses samma mejl in igen efter en omstart.
         with conn:

@@ -152,8 +152,10 @@ def stammar_varde(rad, v):
 
 
 def forbrauka(conn, rad):
-    """Engångs: markera raden använd. Andra försöket får nej (användaren 2026-10-12)."""
-    conn.execute("UPDATE aktivering SET forbrukad_at = ? WHERE id = ?", (st_format(nu()), rad["id"]))
+    """Engångs: markera raden använd. Andra försöket får nej (användaren 2026-10-12).
+    Falskt om raden redan var använd: två samtidiga försök kan inte båda lyckas (slutgranskningen 2026-10-17)."""
+    return conn.execute("UPDATE aktivering SET forbrukad_at = ? WHERE id = ? AND forbrukad_at IS NULL",
+                        (st_format(nu()), rad["id"])).rowcount == 1
 
 
 def raka_forsoek(conn, rad):
@@ -284,8 +286,10 @@ def hitta_lank(conn, varde):
 
 
 def visa_losenord(conn, rad):
-    """Endast efter ett klick: engånga länken, skapa lösenordet, visa det en gång (användaren 2026-10-12)."""
-    forbrauka(conn, rad)
+    """Endast efter ett klick: engånga länken, skapa lösenordet, visa det en gång (användaren 2026-10-12).
+    None om länken redan är använd."""
+    if not forbrauka(conn, rad):
+        return None
     l = slumpa_losenord()
     from . import auth
     auth.avsluta_alla(conn, rad["anvandare_id"])  # nytt lösenord: gamla inloggningar gäller inte längre
@@ -338,7 +342,8 @@ def prova_kod(conn, anv_id, vilken, kod):
     if not stammar_varde(rad, kod):
         raka_forsoek(conn, rad)
         return False
-    forbrauka(conn, rad)
+    if not forbrauka(conn, rad):
+        return False
     verifiera(conn, anv_id, vilken)
     return True
 
@@ -405,5 +410,5 @@ def prova_inlogg(conn, rad, kod=None, lank=None):
     if not ratt:
         conn.execute("UPDATE inlogg_steg2 SET forsoek = forsoek + 1 WHERE id = ?", (rad["id"],))
         return False
-    conn.execute("UPDATE inlogg_steg2 SET forbrukad_at = ? WHERE id = ?", (st_format(nu()), rad["id"]))
-    return True
+    return conn.execute("UPDATE inlogg_steg2 SET forbrukad_at = ? WHERE id = ? AND forbrukad_at IS NULL",
+                        (st_format(nu()), rad["id"])).rowcount == 1

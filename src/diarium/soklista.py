@@ -79,6 +79,12 @@ def parse(q):
         i = q.rindex('"')
         q = q[:i] + " " + q[i + 1:]
     tok = _TOKEN.findall(q)
+    djup = hogst = 0
+    for t in tok:
+        djup += (t == "(") - (t == ")")
+        hogst = max(hogst, djup)
+    if hogst > 20:  # djupt nästlade parenteser gav RecursionError och 500 (slutgranskningen 2026-10-17)
+        tok = [t for t in tok if t not in ("(", ")")]
     pos = [0]
 
     def titta():
