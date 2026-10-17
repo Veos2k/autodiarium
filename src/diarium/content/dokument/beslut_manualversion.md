@@ -12,7 +12,7 @@ nar_anvands: När AI-manualen, uppdragen eller mallarna har ändrats.
 Fastställer vilken version av instruktionerna som AI-stödet ska följa.
 
 ## Lagstöd
-Delegationsordningen för allmänna handlingar. Artikel 4 AI-förordningen (AI-kunnighet).
+Delegationsordningen för allmänna handlingar. [Artikel 4 AI-förordningen](/wiki/ai-forordningen#a4) (AI-kunnighet).
 
 ## Beslut
 Version {{manual_version}} av AI-manualen, uppdragen och mallarna fastställs och gäller från {{galler_fran}}.

@@ -40,7 +40,7 @@ Du har rätt att lämna uppgifter till journalister för publicering, med vissa 
 Diariet ger larm till beslutsfattaren när en inkommen handling kan gälla kränkning, hot, våld eller oro. Larmet ersätter inte din egen skyldighet att agera.
 
 ## AI-stödet
-AI-stödet läser inkomna handlingar och föreslår beskrivning, klassning, taggar och svar. Det fattar aldrig beslut och lämnar aldrig ut något. En människa granskar alltid. Alla som arbetar med systemet ska ha tillräcklig AI-kunnighet (artikel 4 AI-förordningen). Därför går du igenom AI-modulen i introduktionen.
+AI-stödet läser inkomna handlingar och föreslår beskrivning, klassning, taggar och svar. Det fattar aldrig beslut och lämnar aldrig ut något. En människa granskar alltid. Alla som arbetar med systemet ska ha tillräcklig AI-kunnighet ([artikel 4 AI-förordningen](/wiki/ai-forordningen#a4)). Därför går du igenom AI-modulen i introduktionen.
 
 ## Det här gör du INTE
 - Radera eller ändra inte mejl eller dokument som är allmänna handlingar.

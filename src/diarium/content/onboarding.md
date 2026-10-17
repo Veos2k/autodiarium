@@ -30,7 +30,7 @@ Gör uppgifterna i testmiljön, inte i det riktiga diariet.
 5. Beslutsfattare: en begäran gäller ett mejl där en elevs hälsa nämns i en mening. Vilka delar lämnas ut?
 
 ## AI-modulen
-Alla som arbetar med systemet ska ha tillräcklig AI-kunnighet (artikel 4 AI-förordningen). Det här behöver du veta:
+Alla som arbetar med systemet ska ha tillräcklig AI-kunnighet ([artikel 4 AI-förordningen](/wiki/ai-forordningen#a4)). Det här behöver du veta:
 - **Vad AI-stödet gör:** läser inkomna handlingar och föreslår beskrivning, klassning och taggar. Samtidigt föreslår det sekretess och lagrum. I Inställningar kan du välja att det bara ska ske under AI-stödets arbetstid, till exempel natten. När en handling ska lämnas ut föreslår det maskning och svar. Det kan skicka larm.
 - **Vad det inte gör:** fattar inga beslut, lämnar inte ut något, gallrar inte och ändrar inte granskade uppgifter.
 - **Det kan ha fel.** En AI-modell kan missa sekretess, välja fel process, eller skriva en beskrivning som avslöjar för mycket. Den kan också låta säker när den har fel. Granska därför alltid, särskilt handlingar om barn, hälsa och personal.

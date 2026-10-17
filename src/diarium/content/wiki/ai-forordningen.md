@@ -16,7 +16,7 @@ relaterade: ["gdpr", "begrepp"]
 Vi använder AI för att klassa handlingar och föreslå text och maskning. AI-förordningen kräver att personalen har tillräcklig kunskap om AI, och att det är tydligt när text kommer från AI. En människa beslutar alltid.
 
 ## Artikel 4 – AI-kunnighet {#a4}
-Den som använder AI-system ska se till att personalen som arbetar med dem har tillräcklig AI-kunnighet, med hänsyn till deras kunskaper och sammanhanget där systemet används.
+Leverantörer och tillhandahållare av AI-system ska se till att deras personal, och andra som arbetar med AI-systemen åt dem, har tillräcklig AI-kunnighet. Hänsyn tas till personalens tekniska kunskaper, erfarenhet och utbildning, till sammanhanget där systemet används och till de personer som systemet används på. Skolan är tillhandahållare.
 
 **För oss:** alla som arbetar i diariet ska gå igenom introduktionen i hjälpen innan de börjar. Rutinen står i handboken. Artikeln gäller sedan 2025-02-02 (artikel 113).
 

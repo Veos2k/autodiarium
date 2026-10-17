@@ -13,7 +13,7 @@ Bedömer risker för de registrerade och vilka åtgärder som minskar dem.
 
 ## Lagstöd
 - Artikel 35 dataskyddsförordningen.
-- Artikel 4 AI-förordningen: AI-kunnighet.
+- [Artikel 4 AI-förordningen](/wiki/ai-forordningen#a4): AI-kunnighet.
 
 ## Beskrivning av behandlingen
 Se registerförteckningen. Särskilt: stora mängder uppgifter om barn, känsliga uppgifter och automatiserad analys med AI.

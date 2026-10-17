@@ -13,7 +13,7 @@ Säkerställer att en ändring av AI-stödet inte försämrar sekretesskydd elle
 
 ## Lagstöd
 - Artikel 35 dataskyddsförordningen: konsekvensbedömning vid ändrad behandling.
-- Artikel 4 AI-förordningen.
+- [Artikel 4 AI-förordningen](/wiki/ai-forordningen#a4).
 
 ## Ändringen
 - Nuvarande modell och version: {{nuvarande_modell}}
