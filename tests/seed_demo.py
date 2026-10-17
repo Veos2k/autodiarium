@@ -48,7 +48,7 @@ HANDLINGAR = [
      "9.9", "Information – service ventilation hus B", [], [],
      ["lokaler", "arbetsmiljo", "endast-for-kannedom", "via-e-post"]),
     ("Lina Berg <lina.b@example.se>", "Klagomål på skolskjutsen",
-     "Hej,\n\nSkolbussen från Grankulla (linje 412) har kommit 20 minuter för sent fyra gånger denna månad. Barnen står ute i kylan, och min son i åk 2 har kommit för sent till första lektionen.\n\nVem ansvarar för skolskjutsen, skolan eller kommunen? Jag vill att någon tar upp det med bussbolaget.\n\nLina Berg",
+     "Hej,\n\nSkolbussen från Grankulla (linje 412) har kommit 20 minuter för sent fyra gånger denna månad. Barnen står ute i kylan, och min son i åk 2 har kommit för sent till första lektionen.\n\nÄr det skolan eller kommunen som ansvarar för bussen? Jag vill att någon tar upp det med bussbolaget.\n\nLina Berg",
      "9.9", "Klagomål – skolskjuts", [], [],
      ["klagomal", "skolskjuts", "vardnadshavare", "svar-kravs", "via-e-post"]),
     ("Kommunen, socialtjänsten <soc@kommunen.example>", "Begäran om uppgifter",
@@ -128,7 +128,8 @@ knuffad och kallad fula saker på rasterna. Mentorn anmälde samma dag till rekt
 
 Vad utredningen har gjort
 - Samtal med eleven (2027-02-02) tillsammans med kuratorn.
-- Samtal med den andra eleven, Noah Berg, åk 4B (2027-02-03), och med hans vårdnadshavare per telefon.
+- Samtal med den andra eleven i klassen, Noah
+  Berg, åk 4B (2027-02-03), och med hans vårdnadshavare per telefon.
 - Samtal med rastvärdarna och mentorn (2027-02-04).
 - Genomgång av rastvaktsschemat för vecka 3–5.
 

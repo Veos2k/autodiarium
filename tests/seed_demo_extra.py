@@ -379,6 +379,135 @@ Skåpen för mobiler i åk 7–9 räcker inte till. Elevrådet frågar om fler s
 Vid protokollet: Ella, 8A        Justeras: Wilma, 9B""",
      "3.2", "INKOMMEN", "Protokoll – elevrådets möte – 2026-10-13", [], [],
      ["e-postmeddelande", "protokoll", "trygghet-och-studiero", "skolmaltider", "via-e-post"], None, True, 4),
+
+    ("SKANNER", "Bokhandeln Kunskapen AB", "faktura_bokhandel.pdf",
+     """FAKTURA – LÄROMEDEL
+Bokhandeln Kunskapen AB, org.nr 556732-1049, Bokgatan 3, 123 45 Exempelstad
+Kund: Exempelskolan AB, kundnr 10428, Skolvägen 1, 123 45 Exempelstad
+Fakturanummer: BK-2026-1089        Fakturadatum: 2026-10-12
+Förfallodag: 2026-10-26            Betalningsvillkor: 14 dagar netto
+
+Beställning 2026-09-29, läsåret 2026/27, åk 7–9:
+  Matematik Origo 7, lärobok, 30 st à 450,00 kr        13 500,00 kr
+  Svenska Direkt 8, lärobok, 25 st à 400,00 kr         10 000,00 kr
+  Engelska Wings 7, arbetsbok, 28 st à 250,00 kr        7 000,00 kr
+Summa exkl. moms                                     30 500,00 kr
+Moms 6 % (böcker)                                     1 830,00 kr
+ATT BETALA                                           32 330,00 kr
+
+Bankgiro 5201-3344. OCR 104281089. Ange OCR-numret vid betalning.
+Frågor om fakturan: kundtjanst@kunskapen.example, 010-234 56 00.""",
+     None, "3.5", "INKOMMEN", "Faktura – läromedel – Bokhandeln Kunskapen AB", [], [],
+     ["faktura", "leverantor", "laromedel", "ekonomi", "ihp-3-5-ekonomi", "via-skanner"], None, True, 5),
+
+    ("SKANNER", "Klar Fönsterservice AB", "offert_fonsterrengoring.pdf",
+     """OFFERT – FÖNSTERRENGÖRING
+Klar Fönsterservice AB, org.nr 556901-2277, Industrivägen 14, 123 50 Exempelstad
+Offertnummer: FR-2026-889          Datum: 2026-10-13
+Giltig till: 2026-11-13            Kontakt: Niklas Rydberg, 073-512 40 18
+Kund: Exempelskolan AB, Skolvägen 1, 123 45 Exempelstad
+
+Uppdrag
+Rengöring av samtliga fönster i hus A och B: klassrum, korridorer, entréer och personalrum.
+Invändigt och utvändigt, inklusive karmar och fönsterbleck, två gånger per termin (september
+och mars). Arbetet utförs vardagar kl. 07–16 och tar cirka 1,5 dagar per gång.
+
+Pris
+Rengöring per gång: 8 900,00 kr
+Per termin (2 gånger): 17 800,00 kr exkl. moms
+Moms 25 %: 4 450,00 kr
+Att betala per termin: 22 250,00 kr
+
+Fakturering sker efter utfört arbete, 30 dagar netto. Bankgiro 5432-8890.
+Offerten gäller till 2026-11-13. Vi har utfört liknande uppdrag i flera skolor i kommunen.
+
+Med vänlig hälsning
+Klar Fönsterservice AB""",
+     None, "3.5", "INKOMMEN", "Offert – fönsterrengöring – Klar Fönsterservice AB", [], [],
+     ["offert-eller-anbud", "leverantor", "lokaler", "upphandling-och-inkop", "via-skanner"], None, True, 4),
+
+    ("MEJL", "Skolstöd IT AB <offert@skolstod.example>", "Offert – digitalt elevhälsosystem",
+     "Hej!\n\nTack för samtalet i förra veckan. Här kommer vårt anbud på ett digitalt elevhälsosystem "
+     "som samlar elevhälsojournal, frånvaro och åtgärdsprogram i en och samma tjänst. Offerten ligger "
+     "som PDF i bilagan.\n\n"
+     "Sammanfattning:\n"
+     "Införande och konfiguration: 45 000 kr\n"
+     "Utbildning, två heldagar: 18 000 kr\n"
+     "Årslicens 2027, 420 elever: 39 900 kr\n"
+     "Totalt 102 900 kr exkl. moms.\n\n"
+     "Vi kan börja införandet i november och ha systemet i drift till terminsstarten i januari. "
+     "Hör gärna av er om ni vill att vi bokar en genomgång av systemet.\n\n"
+     "Med vänlig hälsning\nCecilia Malm, Skolstöd IT AB\n08-765 43 21, cecilia.malm@skolstod.example",
+     """OFFERT – DIGITALT ELEVHÄLSOSYSTEM
+Offertnummer: O-2026-2311          Datum: 2026-10-12
+Giltig till: 2026-11-27
+Kund: Exempelskolan AB, Skolvägen 1, 123 45 Exempelstad
+Leverantör: Skolstöd IT AB, org.nr 556345-6789, Södra Torget 2, 123 40 Exempelstad
+
+1. Systemet
+Ett digitalt elevhälsosystem med moduler för elevhälsojournal, närvaro, åtgärdsprogram och
+uppföljning. Det driftsätts som molntjänst. Personuppgiftsbiträdesavtal, registerförteckning och
+stöd för GDPR ingår. Systemet är avsett för skolans elevhälsoteam och mentorer.
+
+2. Priser
+  Införande, konfiguration och migrering av befintliga uppgifter     45 000,00 kr
+  Utbildning av elevhälsan och mentorer, två heldagar               18 000,00 kr
+  Årslicens 2027, 420 elevlicenser à 95,00 kr                       39 900,00 kr
+Summa exkl. moms                                                  102 900,00 kr
+Moms 25 %                                                          25 725,00 kr
+Att betala                                                         128 625,00 kr
+
+3. Tidplan
+Beställning senast 2026-11-06 ger driftsättning i januari 2027. Support ingår vardagar kl. 08–17.
+Utbildningen kan förläggas på en studiedag efter överenskommelse.
+
+4. Betalvillkor
+30 dagar netto. Fakturering sker vid driftsättning. Bankgiro 5090-1122.
+
+Med vänlig hälsning
+Cecilia Malm, Skolstöd IT AB
+cecilia.malm@skolstod.example, 08-765 43 21""",
+     "3.5", "INKOMMEN", "Offert – digitalt elevhälsosystem – Skolstöd IT AB", [], [],
+     ["e-postmeddelande", "offert-eller-anbud", "it-och-system", "leverantor", "upphandling-och-inkop", "via-e-post"],
+     None, True, 6),
+
+    ("MEJL", "Datorpartner Nord AB <faktura@datorpartnernord.example>", "Faktura DT-2026-6677 – tio bärbara datorer",
+     "Hej!\n\nBifogat finns fakturan för de tio bärbara datorer som levererades till åk 9 den 9 oktober. "
+     "Fakturan betalas senast 2026-10-27.\n\n"
+     "Datorerna är av modellen Dell Latitude 5450 med tre års garanti. Serienummer och garantibevis "
+     "skickas i ett separat mejl till er IT-ansvarige.\n\n"
+     "Frågor om fakturan besvaras av vår kundtjänst på 010-456 78 90.\n\n"
+     "Med vänlig hälsning\nKundtjänst, Datorpartner Nord AB",
+     """FAKTURA
+Datorpartner Nord AB, org.nr 556234-8901, Teknikvägen 7, 123 40 Exempelstad
+Kund: Exempelskolan AB, kundnr 20514, Skolvägen 1, 123 45 Exempelstad
+Fakturanummer: DT-2026-6677        Fakturadatum: 2026-10-13
+Förfallodag: 2026-10-27            Betalningsvillkor: 14 dagar netto
+
+Order 2026-10-06, er referens Maria Holm, rektor:
+  Dell Latitude 5450, bärbar dator, 10 st à 12 500,00 kr      125 000,00 kr
+Summa exkl. moms                                             125 000,00 kr
+Moms 25 %                                                     31 250,00 kr
+ATT BETALA                                                   156 250,00 kr
+
+Bankgiro 5101-6677. OCR 205146677. Ange OCR-numret vid betalning.
+Leverans till skolans expedition 2026-10-09. Garantitid tre år från leveransdatum.""",
+     "3.5", "INKOMMEN", "Faktura – datorer – Datorpartner Nord AB", [], [],
+     ["e-postmeddelande", "faktura", "it-och-system", "leverantor", "betalning", "via-e-post"], None, True, 2),
+
+    ("MEJL", "Fastighets AB Kvarnen <drift@kvarnen.example>", "Hisservice i hus B",
+     "Hej!\n\nVi vill informera om att hissen i hus B (hiss 2 vid B-entrén) ska servas och "
+     "besiktigas onsdagen den 14 oktober 2026. Arbetet pågår kl. 07.00–16.00 och hissen står "
+     "still under hela dagen.\n\n"
+     "Hiss 1 i hus A fungerar som vanligt och kan användas av dem som har svårt att ta trappan. "
+     "Vi sätter upp information i trapphuset och vid hissen när det är dags.\n\n"
+     "Besiktningen görs av vår entreprenör Nordhiss AB. Provtryckning av bromsar och genomgång av "
+     "nödsignalen ingår i servicen. Om allt går enligt planen är hissen i drift igen senast kl. 16.\n\n"
+     "Hör av er om dagen inte passar, så försöker vi hitta en annan tid.\n\n"
+     "Med vänlig hälsning\nTomas Strand, driftansvarig\nFastighets AB Kvarnen\n"
+     "drift@kvarnen.example, 08-556 12 30",
+     None, "9.9", "INKOMMEN", "Information – hisservice hus B – Fastighets AB Kvarnen", [], [],
+     ["e-postmeddelande", "lokaler", "endast-for-kannedom", "via-e-post"], None, True, 8),
 ]
 
 
