@@ -446,11 +446,10 @@ def starta_jobb(db_path, store, typ, args=None, startad_av="?", vanta=False, nu=
         else:
             skapad_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         args_json = json.dumps(args or {}, ensure_ascii=False)
-        conn.execute(
+        jobb_id = conn.execute(
             "INSERT INTO jobb (typ, status, skapad_at, startad_av, args) VALUES (?, 'VANTAR', ?, ?, ?)",
-            (typ, skapad_at, startad_av, args_json))
+            (typ, skapad_at, startad_av, args_json)).lastrowid
         conn.commit()
-        jobb_id = conn.execute("SELECT MAX(id) FROM jobb").fetchone()[0]
     finally:
         conn.close()
     if vanta:

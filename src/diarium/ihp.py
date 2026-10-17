@@ -343,8 +343,11 @@ def starta_ai(db_path, version_id, typ, fraga="", vanta=False):
         v = conn.execute("SELECT plan_json FROM ihp_version WHERE id = ?", (version_id,)).fetchone()
         if not v:
             raise ValueError("Planen finns inte.")
+        from datetime import timedelta
+        from .service import stockholm_now
+        # Samma tidszon som skapad_at (_nu), inte serverns egen klocka (slutgranskningen 2026-10-17).
         if conn.execute("SELECT 1 FROM ihp_ai WHERE status = 'KOR' AND skapad_at > ?",
-                        (time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(time.time() - 1800)),)).fetchone():
+                        ((stockholm_now() - timedelta(minutes=30)).isoformat(),)).fetchone():
             raise ValueError("AI-stödet arbetar redan med planen. Vänta tills det är klart.")
         plan = json.loads(v["plan_json"])
         with conn:

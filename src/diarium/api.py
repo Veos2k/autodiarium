@@ -1060,7 +1060,7 @@ async def skapa_anteckning(request: Request):
 async def sok_endpoint(request: Request):
     """Sök i metadata och text."""
     user = require_role(request, "ADMIN", "BESLUTSFATTARE")
-    q = request.query_params.get("q", "")
+    q = request.query_params.get("q", "").strip()  # bara mellanslag gav hela diariet (slutgranskningen 2026-10-17)
     if not q:
         raise HTTPException(400, "Skriv något att söka på.")
 
@@ -2478,11 +2478,13 @@ async def anvandare_aterhallning(request: Request, id: int):
     user = require_sysadmin(request)
     conn = get_db()
     try:
-        rad = conn.execute("SELECT id, namn, roll, epost FROM anvandare WHERE id = ?", (id,)).fetchone()
+        rad = conn.execute("SELECT id, namn, roll, epost, aktiv FROM anvandare WHERE id = ?", (id,)).fetchone()
         if not rad:
             raise HTTPException(404, "Användaren finns inte.")
         if rad["roll"] in ("ADMIN", "SYSADMIN"):
             raise HTTPException(403, "Administratörer återställs med diarium-konto på servern.")
+        if not rad["aktiv"]:  # slutgranskningen 2026-10-17
+            raise HTTPException(409, "Kontot är avstängt. Aktivera det först.")
         if not epost.installd():
             raise HTTPException(409, "Ingen e-postserver. Länken kan inte skickas.")
         if not rad["epost"]:

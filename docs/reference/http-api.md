@@ -54,18 +54,18 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `GET` | `/` | logged in | Idag: to do now, ongoing processes, since last time, and documents to review (the auditor sees the log) |
 | `GET` | `/hamtlankar` | ADMIN, BESLUTSFATTARE | Download links: a list of all links (active first, inactive kept for reactivation and statistics), what is in it, how many times it was downloaded, days left; extend days or downloads |
 | `GET` | `/sedan-sist` | logged in | Since last time: all notices and what other users have done since your previous login |
-| `GET` | `/arenden/{id}` | ADMIN, BESLUTSFATTARE | A case |
+| `GET` | `/arenden/{id}` | logged in (REVISOR reads) | A case |
 | `GET` | `/begaran` | logged in | Redirects (303) to `/sok?visa=arenden&typ=begaran`. Open requests are on Idag; new ones are registered in Skapa |
 | `GET` | `/begaran/{id}` | ADMIN, BESLUTSFATTARE | A request, with the next step |
 | `GET` | `/beslut` | logged in | Redirects (303) to Idag. The list of requests to decide is on Idag |
 | `GET` | `/beslut/{id}` | ADMIN, BESLUTSFATTARE | The decision page for one request. Redirects to `/begaran/{id}` if it does not wait for a decision |
 | `GET` | `/diarieutdrag.csv` | ADMIN | Registry extract for the public, as CSV (secret fields left out) |
 | `GET` | `/favicon.ico` | public | The icon |
-| `GET` | `/filer/{fil_id}` | ADMIN, BESLUTSFATTARE | Download a file (files from senders are never shown inline as HTML or SVG) |
+| `GET` | `/filer/{fil_id}` | logged in (REVISOR reads) | Download a file (files from senders are never shown inline as HTML or SVG) |
 | `GET` | `/filer/{fil_id}/sida/{n}.png` | ADMIN, BESLUTSFATTARE | A PDF page as an image (for masking) |
 | `GET` | `/hamta/{token}` | public (the link) | The public download page for a released decision (opening it does not count as a download) |
 | `POST` | `/hamta/{token}` | public (the link) | Download the released documents (counts as one use); refused (410) if the request has become sensitive since the link was made |
-| `GET` | `/handlingar/{id}` | ADMIN, BESLUTSFATTARE | A document |
+| `GET` | `/handlingar/{id}` | logged in (REVISOR reads) | A document |
 | `GET` | `/handlingar/{id}/ai-lage` | ADMIN, BESLUTSFATTARE | The AI's state for a document (polled while it works) |
 | `GET` | `/begaran/{id}/ai-lage` | Logged in | Whether the AI has finished searching for a request (polled every 5 s; `HX-Refresh` when done, else 204) |
 | `GET` | `/hjalp` | public | Help: handbooks, templates, public pages |
@@ -98,15 +98,14 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `GET` | `/sakerhetskopia/jobb/{id}` | SYSADMIN | The state of a backup job |
 | `GET` | `/sakerhetskopia/ladda-ner` | SYSADMIN | Download an export or archive package |
 | `GET` | `/skapa` | ADMIN, BESLUTSFATTARE | Skapa: register new documents and file them |
-| `GET` | `/skapa/arende-lage` | ADMIN, BESLUTSFATTARE | The AI's case proposal for new documents (polled) |
-| `GET` | `/sok` | ADMIN, BESLUTSFATTARE | Search documents and cases |
+| `GET` | `/sok` | logged in (REVISOR reads) | Search documents and cases |
 | `GET` | `/sok.csv` | ADMIN, BESLUTSFATTARE | The search result as CSV (logged) |
 | `GET` | `/statistik` | REVISOR, BESLUTSFATTARE, SYSADMIN | Aggregated statistics and charts (no personal data). Query: `skala` (vecka/manad/kvartal/lasar/ar), `fran`, `till` (ISO dates) |
 | `GET` | `/statistik/export` | REVISOR, BESLUTSFATTARE, SYSADMIN | Export statistics in various formats. Query: `format` (csv/json/svg/png/pdf/xlsx/pptx), `skala`, `fran`, `till` |
 | `GET` | `/granskning` | REVISOR | Stickprov-granskning: drag ett slumpmässigt stickprov av handlingar för granskning. Query: `fran`, `till`, `antal`, `process`, `seed` |
 | `POST` | `/granskning/spara` | REVISOR | Spara granskningsbedömning som audit_logg-rader |
 | `GET` | `/granskning/export` | REVISOR | Exportera granskningsrapport som CSV |
-| `GET` | `/bladdra` | logged in, not REVISOR | Browse the diarium as a tree: process → year → case → documents. Query: `process`, `ar`, `tagg` (repeatable), `q` |
+| `GET` | `/bladdra` | logged in (REVISOR reads) | Browse the diarium as a tree: process → year → case → documents. Query: `process`, `ar`, `tagg` (repeatable), `q` |
 | `GET` | `/oppet` | public (when `portal` is `pa`) | The open diarium: same tree and search, only reviewed public documents with tested secrecy, masked versions only. The search does not look in document text (a hit would reveal that a name is in a document). 404 when off |
 | `GET` | `/oppet/handlingar/{id}` | public (when on) | A document in the open diarium: register details without sender or recipient, and its public PDFs |
 | `GET` | `/oppet/arenden/{id}` | public (when on) | A case in the open diarium with its visible documents and the number that are not shown |
@@ -142,7 +141,6 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/rattelser/{id}/godkann` | ADMIN | Approve a correction proposal |
 | `POST` | `/api/skapa/anteckning` | ADMIN, BESLUTSFATTARE | Write a file note (becomes a drawn-up PDF document) |
 | `POST` | `/api/skapa/filer` | ADMIN, BESLUTSFATTARE | Register files (up to 50) as new documents |
-| `POST` | `/api/skapa/ordna` | ADMIN, BESLUTSFATTARE | File new documents in an existing or new case |
 | `GET` | `/api/sok` | ADMIN, BESLUTSFATTARE | Search documents (JSON) |
 | `GET` | `/api/taggar` | logged in | List tags |
 | `POST` | `/api/taggar/{id}/avsla` | ADMIN | Reject a proposed tag |

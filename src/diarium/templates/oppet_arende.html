@@ -1,11 +1,10 @@
 {% extends "base.html" %}
 {% from "_tillbaka.html" import tillbaka_lank %}
-{% block title %}Ärende {{ a.arende_nr }} - Öppet diarium<p><a class="knapp" href="/oppet/begar?arende={{ a.id }}">Begär handlingarna i ärendet</a></p>
-{% endblock %}
-{% block heading %}Ärende {{ a.arende_nr }}<p><a class="knapp" href="/oppet/begar?arende={{ a.id }}">Begär handlingarna i ärendet</a></p>
-{% endblock %}
+{% block title %}Ärende {{ a.arende_nr }} - Öppet diarium{% endblock %}
+{% block heading %}Ärende {{ a.arende_nr }}{% endblock %}
 {% block tillbaka %}{{ tillbaka_lank("/oppet", "Till Öppet diarium") }}{% endblock %}
 {% block content %}
+<p><a class="knapp" href="/oppet/begar?arende={{ a.id }}">Begär handlingarna i ärendet</a></p>
 <table class="fakta">
     <tr><th scope="row">Rubrik</th><td>{{ a.rubrik }}</td></tr>
     <tr><th scope="row">Typ</th><td>{{ a.typ_text }}</td></tr>

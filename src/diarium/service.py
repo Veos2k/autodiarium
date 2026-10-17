@@ -1399,8 +1399,6 @@ def handling_andra(conn, handling_id, nya, aktor=("ANVANDARE", None), godkann_av
                 # Formuläret visar hela minuter. Samma minut är ingen ändring (slutgranskningen 2026-10-17).
                 efter["datum"] = fore["datum"]
             else:
-                if dt > stockholm_now():
-                    fel.append("Datumet kan inte vara i framtiden.")
                 efter["datum"] = dt.isoformat()
         except (TypeError, ValueError):
             fel.append("Skriv datum och tid, till exempel 2027-02-11 08:20.")

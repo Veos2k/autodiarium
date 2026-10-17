@@ -37,7 +37,7 @@
 {% if user.roll == "ADMIN" %}
 <section class="kort fas-yta fas-in{% if not ogranskade %} tom{% endif %}" id="granska-kort" aria-labelledby="att-granska-rubrik">
 <p class="fas fas-in">Ta emot</p>
-<div class="rubrik-hjalp"><h2 id="att-granska-rubrik">Att granska</h2>{% if ogranskade %}{% call hjalp("granska-tips", "Hur granskar jag?") %}AI-stödet har föreslagit uppgifter för de här handlingarna. Färgen visar hur noga du behöver granska: <span class="sakerhet sakerhet-GRON">Grön</span> AI-stödet var säkert, <span class="sakerhet sakerhet-GUL">Gul</span> kontrollera det som står på handlingen, <span class="sakerhet sakerhet-ROD">Röd</span> granska noga. De gröna är redan markerade. Titta igenom dem och klicka <strong>Godkänn markerade</strong>. Gula och röda öppnar du och kontrollerar en och en.{% endcall %}{% endif %}</div>
+<div class="rubrik-hjalp"><h2 id="att-granska-rubrik">Att granska</h2>{% if ogranskade %}{% call hjalp("granska-tips", "Hur granskar jag?") %}{% if not ogranskade|selectattr("ai_sakerhet")|list %}Öppna handlingarna en och en, kontrollera uppgifterna och godkänn. AI-stödet har inte föreslagit något för dem.{% else %}AI-stödet har föreslagit uppgifter för de här handlingarna. Färgen visar hur noga du behöver granska: <span class="sakerhet sakerhet-GRON">Grön</span> AI-stödet var säkert, <span class="sakerhet sakerhet-GUL">Gul</span> kontrollera det som står på handlingen, <span class="sakerhet sakerhet-ROD">Röd</span> granska noga. De gröna är redan markerade. Titta igenom dem och klicka <strong>Godkänn markerade</strong>. Gula och röda öppnar du och kontrollerar en och en.{% endif %}{% endcall %}{% endif %}</div>
 {% if ogranskade %}
 
 <form hx-post="/api/granska" hx-disabled-elt="button">

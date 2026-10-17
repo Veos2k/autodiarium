@@ -93,13 +93,11 @@ def test_m5_granska_en_handling_som_inte_finns(env):
     assert r.status_code == 400
 
 
-def test_m7_datum_i_framtiden_och_samma_minut(env):
+def test_m13_samma_minut_ar_ingen_andring(env):
     from diarium.service import handling_andra
     conn = _db(env)
     hid, datum = conn.execute("SELECT id, COALESCE(inkom_at, upprattad_at) FROM handling "
                               "WHERE gallrad_at IS NULL AND inkom_at LIKE '%:%:%' LIMIT 1").fetchone()
-    with pytest.raises(ValueError, match="framtiden"):
-        handling_andra(conn, hid, {"datum": "2999-01-01T10:00"})
     # M13: formuläret visar bara minuter. Samma minut är ingen ändring av datumet.
     andrat = handling_andra(conn, hid, {"datum": datetime.fromisoformat(datum).astimezone(ZoneInfo("Europe/Stockholm")).strftime("%Y-%m-%dT%H:%M")}, spara=False)
     assert "datum" not in andrat
