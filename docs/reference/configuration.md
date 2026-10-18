@@ -24,6 +24,7 @@ The simplest is to give all programs the same file.
 
 | Variable | Default | Read by | Meaning |
 |---|---|---|---|
+| `DIARIUM_KOD_NYCKEL` | empty | web, MCP | A long random secret, for example from `openssl rand -hex 32`. Login codes are then stored as an HMAC with this key, so a leaked database or backup is not enough to guess weak codes. Keep it outside the database and the backups. Old codes are rehashed at their next login. Changing or removing the key later makes all codes invalid. Set it in production. |
 | `DIARIUM_HTTPS` | off | web | `1`: Autodiarium runs behind HTTPS. Cookies get the `Secure` flag, and responses get HSTS. Set it in production. |
 | `DIARIUM_PUBLIK_URL` | the request's address | web, diarium-konto | The address used in links for people outside the school, for example `https://diarium.skolan.se`. Must be https – the account links are sent by e-mail. The demo on your own machine may use `http://127.0.0.1`. |
 | `DIARIUM_MAX_FIL` | `50000000` | web, watch | The largest file in an upload, and the largest incoming mail, in bytes. |

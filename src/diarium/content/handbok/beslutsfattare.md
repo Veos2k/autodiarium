@@ -87,7 +87,7 @@ Du behöver inte pröva beslutet på nytt för att skicka vidare ett överklagan
 **När kammarrätten har dömt** registrerar registratorn domen: filen, hur kammarrätten dömde (Avslogs, Bifölls helt, Bifölls delvis eller Återförvisades) och dagen. Har domstolen ändrat beslutet, visar den ursprungliga begäran **Kammarrätten har ändrat beslutet: lämna ut enligt domen**. Registratorerna får en notis, och en rad står på Idag tills skolan har gjort det domen kräver.
 
 ### Ompröva beslutet
-Ett beslut att lämna ut kan sökanden inte överklaga (6 kap. 7 § OSL), och sökanden kan alltid begära handlingarna igen. Därför får skolan alltid ändra sitt beslut så att **mer** lämnas ut, men aldrig så att mindre lämnas ut. Förvaltningslagens regler om att ändra ett beslut (37–39 §§) gäller troligen inte direkt för en enskild huvudman, eftersom 6 kap. 11 § OSL bara nämner 43–47 §§ [kontrollera mot slutlig lydelse av SFS 2026:714]. Rutinen i Diariet är ändå den här:
+Ett beslut att lämna ut kan sökanden inte överklaga (6 kap. 7 § OSL), och sökanden kan alltid begära handlingarna igen. Därför får skolan alltid ändra sitt beslut så att **mer** lämnas ut, men aldrig så att mindre lämnas ut. Förvaltningslagens regler om att ändra ett beslut (37–39 §§) gäller troligen inte direkt för en enskild huvudman, eftersom 6 kap. 11 § OSL bara nämner 43–47 §§. Rutinen i Diariet är ändå den här:
 1. Kom överklagandet in i tid (eller får det inte avvisas) och är det inte avgjort, klickar du **Ompröva beslutet** i överklagandets ärende. Bara den som får besluta ser knappen.
 2. Du kommer till sidan Beslut. Samma formulär som vanligt: ta bort maskningsrutor eller lämna ut en handling hel, och bekräfta med din inloggningskod. Du kan inte avslå eller maska mer än det första beslutet gjorde. Då nekar Diariet beslutet med en förklaring. Beslutet måste också lämna ut mer än förut. Du kan avbryta omprövningen.
 3. **Lämnar du ut allt som begärdes** förfaller överklagandet. Status blir **Förföll – skolan lämnade ut**, ärendet avslutas och ett brev till den som överklagade sparas (mallen `svar_overklagande_forfallet`). Skicka brevet, det nya beslutet och handlingarna. Hade överklagandet redan skickats till kammarrätten visar ärendet en påminnelse att underrätta domstolen, med en text att kopiera (mallen `underrattelse_kammarratten_omprovning`).
@@ -104,7 +104,7 @@ AI-stödet föreslår gallring. Du beslutar.
 - Gallra aldrig handlingar som ingår i ett öppet ärende, en pågående begäran eller en GDPR-begäran.
 
 ## Fastställa dokument
-Det gäller beskrivningen enligt 29 kap. 16 e § skollagen, informationshanteringsplanen och nya versioner av AI-manualen. Läs ändringarna. Kontrollera att en jurist har granskat dem om de rör sekretess eller lagrum. Fatta sedan beslutet i diariet, så att det blir en egen handling.
+Det gäller beskrivningen enligt 29 kap. 16 e § skollagen, informationshanteringsplanen och nya versioner av AI-manualen. Läs ändringarna. Fatta sedan beslutet i diariet, så att det blir en egen handling.
 
 ## Om du är osäker
 Fatta inte beslut på en gissning. Begär mer tid genom att meddela sökanden, fråga en kollega med samma delegation eller en jurist. Tidsmålet är viktigt, men ett felaktigt utlämnande går inte att ta tillbaka.

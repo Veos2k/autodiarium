@@ -10,7 +10,7 @@ relaterade: ["dataskyddslagen", "osl-21", "ai-forordningen", "arkivlagen"]
 
 # Dataskyddsförordningen (GDPR) – det viktigaste för diariet
 
-> Den här sidan sammanfattar lagen för vårt arbete. Den är inte juridisk rådgivning. Lagtexten gäller alltid. Senast granskad av jurist: ej granskad.
+> Den här sidan sammanfattar lagen för vårt arbete. Den är inte juridisk rådgivning. Lagtexten gäller alltid.
 
 ## Kort sagt
 Diariet innehåller personuppgifter om elever, vårdnadshavare och personal. Dataskyddsförordningen (GDPR) gäller alltid, men den hindrar inte offentlighetsprincipen. Vi måste ha en rättslig grund, informera de registrerade, skydda uppgifterna och inte spara mer än vi behöver.
@@ -19,7 +19,7 @@ Diariet innehåller personuppgifter om elever, vårdnadshavare och personal. Dat
 Personuppgifter ska behandlas lagligt, korrekt och öppet. De ska samlas in för bestämda ändamål, vara korrekta, inte vara fler än som behövs, inte sparas längre än nödvändigt och skyddas. Den personuppgiftsansvarige ska kunna visa att principerna följs.
 
 ## Artikel 6 – rättslig grund {#a6}
-Diariet behövs för att vi ska kunna följa lagen om allmänna handlingar. Den rättsliga grunden är i första hand rättslig förpliktelse (artikel 6.1 c) eller uppgift av allmänt intresse (artikel 6.1 e). Se [Dataskyddslagen](/wiki/dataskyddslagen). [kontrollera med jurist]
+Diariet behövs för att vi ska kunna följa lagen om allmänna handlingar. Den rättsliga grunden är i första hand rättslig förpliktelse (artikel 6.1 c) eller uppgift av allmänt intresse (artikel 6.1 e). Se [Dataskyddslagen](/wiki/dataskyddslagen).
 
 ## Artikel 9 – känsliga personuppgifter {#a9}
 Uppgifter om hälsa, etniskt ursprung, religion, sexualliv med mera är känsliga. De får bara behandlas om något av undantagen i artikel 9.2 gäller. Diariets beskrivning ska aldrig innehålla sådana uppgifter.

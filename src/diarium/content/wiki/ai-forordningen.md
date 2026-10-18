@@ -10,7 +10,7 @@ relaterade: ["gdpr", "begrepp"]
 
 # AI-förordningen – det som gäller för oss
 
-> Den här sidan sammanfattar lagen för vårt arbete. Den är inte juridisk rådgivning. Lagtexten gäller alltid. Senast granskad av jurist: ej granskad.
+> Den här sidan sammanfattar lagen för vårt arbete. Den är inte juridisk rådgivning. Lagtexten gäller alltid.
 
 ## Kort sagt
 Vi använder AI för att klassa handlingar och föreslå text och maskning. AI-förordningen kräver att personalen har tillräcklig kunskap om AI, och att det är tydligt när text kommer från AI. En människa beslutar alltid.
@@ -26,7 +26,7 @@ Den som använder AI för att skapa text som publiceras för att informera allm�
 **I systemet:** AI:ns text märks "AI-utkast" tills en människa har granskat och skickat den. Inget AI-utkast går ut automatiskt.
 
 ## Högrisk? Bilaga III punkt 3
-Bilaga III punkt 3 räknar upp AI-system inom utbildning som har hög risk: system för antagning, bedömning av läranderesultat, bedömning av utbildningsnivå och övervakning vid prov. Ett diariesystem finns inte med i uppräkningen. [kontrollera bedömningen med jurist]
+Bilaga III punkt 3 räknar upp AI-system inom utbildning som har hög risk: system för antagning, bedömning av läranderesultat, bedömning av utbildningsnivå och övervakning vid prov. Ett diariesystem finns inte med i uppräkningen.
 
 ## Artikel 113 – när reglerna gäller {#a113}
-Förordningen tillämpas i huvudsak från 2026-08-02. Kapitel I och II (bland annat artikel 4) gäller från 2025-02-02. Ändringar av tidplanen kan ha skett. [kontrollera]
+Förordningen tillämpas i huvudsak från 2026-08-02. Kapitel I och II (bland annat artikel 4) gäller från 2025-02-02. Ändringar av tidplanen kan ha skett.

@@ -649,8 +649,8 @@ def check_step_up_token(user, kod):
         return False
     conn = get_db()
     try:
-        row = conn.execute("SELECT id FROM anvandare WHERE token_hash = ? AND aktiv = 1",
-                           (hashlib.sha256(kod.encode("utf-8")).hexdigest(),)).fetchone()
+        from .auth import rad_for_kod
+        row = rad_for_kod(conn, kod)
     finally:
         conn.close()
     ok = row is not None and row["id"] == user["id"]
@@ -2272,7 +2272,8 @@ async def anvandare_skapa(request: Request):
 
     conn = get_db()
     try:
-        token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        from .auth import kod_hash
+        token_hash = kod_hash(token)
         if conn.execute("SELECT 1 FROM anvandare WHERE token_hash = ?", (token_hash,)).fetchone():
             raise HTTPException(409, "Koden används redan. Välj en annan kod.")
         # Två aktiva användare med samma namn går inte att skilja åt i loggen och i listorna (nattestet 2026-10-03).
@@ -2460,7 +2461,8 @@ async def anvandare_ny_kod(request: Request, id: int):
         raise HTTPException(400, "Den nya koden måste ha minst 8 tecken.")
 
     def andring(conn, rad, user):
-        h = hashlib.sha256(kod.encode("utf-8")).hexdigest()
+        from .auth import kod_hash
+        h = kod_hash(kod)
         if conn.execute("SELECT 1 FROM anvandare WHERE token_hash = ? AND id != ?", (h, rad["id"])).fetchone():
             raise HTTPException(409, "Koden används redan. Välj en annan kod.")
         conn.execute("UPDATE anvandare SET token_hash = ? WHERE id = ?", (h, rad["id"]))

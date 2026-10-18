@@ -2,7 +2,7 @@ id: beslut_delvis_avslag_osl_23_2_st2
 kategori: beslut
 taggar: ["beslut", "delvis-avslag", "osl-23-2"]
 variabler: ["diarienummer", "sokande_eller_anonym", "begaran_datum", "begarda_handlingar", "utlamnas", "maskerat", "skolans_overvaganden", "beslutsfattare", "delegationsbeslut_ref", "beslutsdatum", "besvarshanvisning"]
-nar_anvands: När en begäran bifalls delvis och uppgifter maskas med stöd av 23 kap. 2 § andra stycket OSL (särskild elevstödjande verksamhet, till exempel utredning av kränkande behandling, eller ärende om tillrättaförande av en elev). [kontrollera med jurist: att utredningar om kränkande behandling hör hit.]
+nar_anvands: När en begäran bifalls delvis och uppgifter maskas med stöd av 23 kap. 2 § andra stycket OSL (särskild elevstödjande verksamhet, till exempel utredning av kränkande behandling, eller ärende om tillrättaförande av en elev).
 ---
 
 # Beslut om delvis utlämnande – 23 kap. 2 § andra stycket OSL

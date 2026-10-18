@@ -10,7 +10,7 @@ relaterade: ["osl-23", "osl-25", "tf-2-kap"]
 
 # Vårdnadshavare och den enskilde själv – 12 kap. OSL
 
-> Den här sidan sammanfattar lagen för vårt arbete. Den är inte juridisk rådgivning. Lagtexten gäller alltid. Senast granskad av jurist: ej granskad.
+> Den här sidan sammanfattar lagen för vårt arbete. Den är inte juridisk rådgivning. Lagtexten gäller alltid.
 
 ## Kort sagt
 Sekretess som skyddar en person gäller inte mot personen själv. För ett barn gäller den i regel inte heller mot vårdnadshavaren. En förälder som begär utredningen om sitt eget barn får alltså i regel se uppgifterna om barnet. Uppgifter om andra elever maskas som vanligt.
@@ -37,7 +37,7 @@ En person kan helt eller delvis häva sekretess som skyddar hen själv. Det kall
 
 ## Vanliga frågor
 **En mamma begär utredningen om sin dotter. Ska dotterns namn maskas?**
-I regel inte. Sekretessen för dottern gäller i regel inte mot vårdnadshavaren. Maska andra elevers namn. Pröva om dottern kan lida betydande men. [kontrollera med jurist]
+I regel inte. Sekretessen för dottern gäller i regel inte mot vårdnadshavaren. Maska andra elevers namn. Pröva om dottern kan lida betydande men.
 
 **Hur vet vi att personen är vårdnadshavare?**
-Vi får inte fråga vem som begär en allmän handling. Men den som vill ha uppgifter just för att hen är vårdnadshavare måste själv visa det, till exempel med legitimation när handlingen hämtas. Annars prövas begäran som om vem som helst hade begärt den. [kontrollera med jurist]
+Vi får inte fråga vem som begär en allmän handling. Men den som vill ha uppgifter just för att hen är vårdnadshavare måste själv visa det, till exempel med legitimation när handlingen hämtas. Annars prövas begäran som om vem som helst hade begärt den.

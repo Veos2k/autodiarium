@@ -3,7 +3,7 @@
 Ordagranna utdrag hämtade 2026-09-23. Svensk lagtext: konsoliderad text från data.riksdagen.se (Regeringskansliet/Lagrummet), skollagen ändrad t.o.m. SFS 2026:1636, arkivlagen t.o.m. 2026:715. EU-rätt: EUR-Lex, svensk version.
 Råfiler: docs/lagkallor/*.txt. Utdrag: docs/lagkallor/utdrag/*.md.
 
-Regel för wikin: varje påstående ska gå att spåra till ett utdrag här. Citera paragrafen exakt ("29 kap. 16 c § skollagen"). Står något inte i utdragen: skriv "[kontrollera]".
+Regel för wikin: varje påstående ska gå att spåra till ett utdrag här. Citera paragrafen exakt ("29 kap. 16 c § skollagen"). Står något inte i utdragen: skriv det inte i texten, utan lägg till det i `docs/juridik/kontrollista.md`.
 
 ## Verifierade nyckelfakta (läs först)
 1. OSL 2 kap. 3 a § (SFS 2026:714, från 2027-01-01): TF:s regler om allmänna handlingar gäller enskilda huvudmän inom skolväsendet; huvudmannen jämställs med myndighet i OSL.

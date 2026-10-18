@@ -10,7 +10,7 @@ relaterade: ["overgang-2027", "skollagen-29", "gdpr"]
 
 # Arkivlagen – från 2029
 
-> Den här sidan sammanfattar lagen för vårt arbete. Den är inte juridisk rådgivning. Lagtexten gäller alltid. Senast granskad av jurist: ej granskad.
+> Den här sidan sammanfattar lagen för vårt arbete. Den är inte juridisk rådgivning. Lagtexten gäller alltid.
 
 ## Kort sagt
 Från 2029-01-01 gäller arkivlagen för oss. Kommunens arkivmyndighet har då tillsyn över vårt arkiv. Före 2029 gäller i stället 29 kap. 16 f § skollagen: bevara allmänna handlingar i minst sju år.

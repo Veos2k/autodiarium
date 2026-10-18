@@ -90,8 +90,9 @@ def test_hela_flodet_utkast_underskrift_registrering(env):
     assert pdf.status_code == 200 and pdf.headers["content-type"] == "application/pdf"
     text = "".join(p.get_text() for p in fitz.open(stream=pdf.content))
     for maste in ("Delegationsbeslut", "2 kap. 3 a §", "Offentlighetsprincipen", "Rita Registrator", "Bo Beslutsfattare",
-                  "Kontrollkod: D", "Ordförande", "Exempelskolan AB", "AI-stödet", "[kontrollera med jurist]"):
+                  "Kontrollkod: D", "Ordförande", "Exempelskolan AB", "AI-stödet"):
         assert maste in text, maste
+    assert "[kontrollera" not in text  # inga juristanteckningar i beslutet (användaren 2026-10-17)
     assert "Delegationsbeslut om allmänna handlingar" not in text and "2027-01-01" not in text.replace("-\n", "-")
     assert _klient(client, "REVISOR").get(f"/api/delegation/{did}/pdf").status_code == 403
     # Utkastet utan underskrift, utan bekräftelse eller fel filtyp går inte att registrera.
@@ -221,8 +222,9 @@ def test_aterkallelse_pdf_text(env):
     nr = rader(db, "SELECT handling_id FROM delegation WHERE status = 'GALLER'")
     for maste in ("Beslut om återkallelse av delegation", "Exempelskolan AB", "Kontrollkod: A", "Bo Beslutsfattare", "Beslutet gäller från den dag",
                   "Ordförande", "Ledamot", "Ort och datum", "Så registreras beslutet", "2 kap. 3 a §", "6 kap.", "23 kap.", "29 kap.",
-                  "[kontrollera med jurist]", f"delegationsbeslutet, handling {nr}."):
+                  f"delegationsbeslutet, handling {nr}."):
         assert maste in text, maste
+    assert "[kontrollera" not in text
     assert "2027-01-01" not in text.replace("-\n", "-") and "Delegationsbeslut om allmänna handlingar" not in text
     # Samma lagstöd som i delegationsbeslutet.
     assert "Offentlighetsprincipen betyder" in text and "Skollagen (2010:800) 29 kap. 16–16 f §§" in text.replace("\n", " ")

@@ -23,7 +23,7 @@ AI:n ska vara transparent om osäkerhet. Osäkerhet leder till sekretessmarkerin
 - Osäker sekretessprövning: eskalera
 - Osäkert inkomstdatum: flagga
 - Många osäkra klassningar: granska systemet
-- Osäkerhet om lagrum: använd [kontrollera]
+- Osäkerhet om lagrum: använd
 
 ## Mallar
 - Inga mallar behövs.
@@ -38,7 +38,7 @@ Använd bara godkända taggar och ange slug, till exempel `tagg_satt(handling_id
 - **Fel:** Gissa vid låg konfians
 - **Rätt:** Sekretessmarkering vid osäkerhet
 - **Fel:** OFFENTLIG vid osäkerhet
-- **Rätt:** Använd [kontrollera] vid osäkert lagrum
+- **Rätt:** Använd vid osäkert lagrum
 - **Fel:** Gissa lagrum
 - **Rätt:** Flaggat osäkert inkomstdatum
 - **Fel:** Gissat inkomstdatum

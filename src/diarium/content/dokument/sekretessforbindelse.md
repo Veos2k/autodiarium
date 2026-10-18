@@ -6,8 +6,6 @@ nar_anvands: Undertecknas av anställda och av IT-leverantörers personal som ka
 
 # Sekretessförbindelse och tystnadsplikt
 
-> Mall. Granskas av jurist innan den används första gången.
-
 ## Syfte
 Bekräftar att den som undertecknar känner till sekretessen och tystnadsplikten.
 

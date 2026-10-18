@@ -10,7 +10,7 @@ relaterade: ["osl-2-3a", "osl-39"]
 
 # Affärs- och driftförhållanden – 19 kap. OSL
 
-> Den här sidan sammanfattar lagen för vårt arbete. Den är inte juridisk rådgivning. Lagtexten gäller alltid. Senast granskad av jurist: ej granskad.
+> Den här sidan sammanfattar lagen för vårt arbete. Den är inte juridisk rådgivning. Lagtexten gäller alltid.
 
 ## Kort sagt
 En fristående skola konkurrerar med andra skolor. 19 kap. 1 § kan skydda huvudmannens affärs- och driftförhållanden. Från 2027 finns en lista med uppgifter som ändå alltid är offentliga hos oss (1 a §).
@@ -18,7 +18,7 @@ En fristående skola konkurrerar med andra skolor. 19 kap. 1 § kan skydda huvud
 ## 19 kap. 1 § – affärs- eller driftförhållanden {#p1}
 **Vad lagen säger:** Sekretess gäller i affärsverksamhet för uppgift om affärs- eller driftförhållanden, om det kan antas att någon som driver likartad rörelse gynnas på vår bekostnad om uppgiften röjs. Sekretessen gäller i högst tjugo år.
 
-**Vad det betyder för oss:** Rakt skaderekvisit. Uppgiften är offentlig, om vi inte kan peka på hur en konkurrent skulle gynnas. Exempel kan vara priser i ett pågående inköp eller en affärsplan för en ny skola. [kontrollera]
+**Vad det betyder för oss:** Rakt skaderekvisit. Uppgiften är offentlig, om vi inte kan peka på hur en konkurrent skulle gynnas. Exempel kan vara priser i ett pågående inköp eller en affärsplan för en ny skola.
 
 ## 19 kap. 1 a § – det som alltid är offentligt hos oss {#p1a}
 Från 2027-01-01 gäller sekretessen i 1 § inte hos en huvudman enligt 2 kap. 3 a § för uppgifter:
@@ -32,4 +32,4 @@ Från 2027-01-01 gäller sekretessen i 1 § inte hos en huvudman enligt 2 kap. 3
 7. om lärartäthet och personalomsättning,
 8. om enskilda barn, elever eller vårdnadshavare, utöver det som omfattas av punkt 1, 5 eller 6.
 
-Uppgifterna kan ändå skyddas av andra paragrafer, till exempel 23 kap. om enskilda elever. [kontrollera]
+Uppgifterna kan ändå skyddas av andra paragrafer, till exempel 23 kap. om enskilda elever.

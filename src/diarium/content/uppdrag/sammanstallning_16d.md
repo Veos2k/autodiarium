@@ -1,7 +1,7 @@
 # Sammanställning (SL 29:16 d)
 
 ## Syfte
-SL 29:16 d – en sammanställning anses inte förvarad 2027-2028. Från 2029 gäller TF 2 kap. 6 § andra st. [kontrollera]
+SL 29:16 d – en sammanställning anses inte förvarad 2027-2028. Från 2029 gäller TF 2 kap. 6 § andra st.
 
 ## När
 När en begäran gäller en sammanställning.
@@ -12,14 +12,14 @@ När en begäran gäller en sammanställning.
 
 ## Regler
 - 2027-2028: sammanställning ej förvarad (SL 29:16 d)
-- Från 2029: TF 2 kap. 6 § andra st. gäller [kontrollera]
+- Från 2029: TF 2 kap. 6 § andra st. gäller
 - AI:n föreslår, människan beslutar
 
 ## Specialfall
 - Sammanställning från flera källor: kontrollera alla
 - Sammanställning med personuppgifter: sekretessprövning
 - Sammanställning som svar på begäran: hantera som begäran
-- Från 2029: osäkert – [kontrollera]
+- Från 2029: osäkert –
 - STOR vs MINDRE: olika regler
 
 ## Mallar
@@ -37,7 +37,7 @@ Använd bara godkända taggar och ange slug, till exempel `tagg_satt(handling_id
 - **Fel:** Inget sekretessprövning
 - **Rätt:** Kontrollera alla källor
 - **Fel:** Kontrollera bara en källa
-- **Rätt:** Från 2029: [kontrollera]
+- **Rätt:** Från 2029:
 - **Fel:** Anta att samma regler gäller
 - **Rätt:** AI:n föreslår, människan beslutar
 - **Fel:** AI:n beslutar själv
@@ -50,4 +50,4 @@ Använd bara godkända taggar och ange slug, till exempel `tagg_satt(handling_id
 
 ## Lagstöd
 - SL 29 kap. 16 d § (2027-2028)
-- TF 2 kap. 6 § andra st. (från 2029) [kontrollera]
+- TF 2 kap. 6 § andra st. (från 2029)

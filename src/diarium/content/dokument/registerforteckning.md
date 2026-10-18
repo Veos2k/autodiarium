@@ -6,8 +6,6 @@ nar_anvands: Utkast till den del av registerförteckningen som gäller diariet o
 
 # Registerförteckning för diariet (utkast, artikel 30)
 
-> Mall. Granskas av jurist innan den används första gången.
-
 ## Syfte
 Dokumenterar behandlingen av personuppgifter i diariet.
 

@@ -6,8 +6,6 @@ nar_anvands: När personal får kännedom om att ett barn eller en elev upplever
 
 # Rutin: anmälan om kränkande behandling till diariet
 
-> Mall. Granskas av jurist innan den används första gången.
-
 ## Syfte
 Säkerställer att anmälningar når rektor och huvudman, och att de registreras utan att känsliga uppgifter syns i diariet.
 

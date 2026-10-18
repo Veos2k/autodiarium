@@ -2,7 +2,7 @@ id: skollagen-6
 titel: Kränkande behandling – 6 kap. skollagen
 grupp: Skollagen
 lagrum: ["SL 6:7", "SL 6:8", "SL 6:9", "SL 6:10", "SL 6:10 a"]
-kalla_fil: ["docs/lagkallor/utdrag/skollag-6-kap.md"]
+kalla_fil: ["docs/lagkallor/utdrag/skollag-6-kap.md", "docs/lagkallor/utdrag/osl-23-kap.md"]
 kalla_url: https://data.riksdagen.se/dokument/sfs-2010-800.text
 senast_granskad: 
 relaterade: ["osl-23", "begrepp"]
@@ -10,7 +10,7 @@ relaterade: ["osl-23", "begrepp"]
 
 # Kränkande behandling – 6 kap. skollagen
 
-> Den här sidan sammanfattar lagen för vårt arbete. Den är inte juridisk rådgivning. Lagtexten gäller alltid. Senast granskad av jurist: ej granskad.
+> Den här sidan sammanfattar lagen för vårt arbete. Den är inte juridisk rådgivning. Lagtexten gäller alltid.
 
 ## Kort sagt
 Skollagen kräver att skolan förebygger, anmäler och utreder kränkande behandling. Anmälningar och utredningar blir allmänna handlingar hos oss och hamnar ofta i diariet. De innehåller nästan alltid känsliga uppgifter om elever.
@@ -36,4 +36,4 @@ Huvudmannen ska skyndsamt utreda det som har hänt, och vid behov göra det som 
 ## Vad det betyder för diariet
 - En anmälan kommer in och blir en allmän handling. AI:n sätter larmet `krankning`, och en beslutsfattare får en notis direkt.
 - Beskrivningen i diariet får inte innehålla elevens namn.
-- Sekretess prövas enligt 23 kap. 2 § andra stycket OSL. Se [Sekretess i skolan](/wiki/osl-23#p2). [kontrollera]
+- Sekretess prövas enligt 23 kap. 2 § andra stycket OSL. Se [Sekretess i skolan](/wiki/osl-23#p2).

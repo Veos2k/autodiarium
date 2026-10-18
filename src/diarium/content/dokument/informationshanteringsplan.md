@@ -6,8 +6,6 @@ nar_anvands: Utkast som bygger på processerna i systemet. Fastställs av styrel
 
 # Informationshanteringsplan (utkast)
 
-> Mall. Granskas av jurist innan den används första gången.
-
 ## Syfte
 Beskriver vilka handlingar som finns i varje process, hur de hanteras och hur länge de bevaras.
 
@@ -26,7 +24,7 @@ Beskriver vilka handlingar som finns i varje process, hur de hanteras och hur l�
 | 3.5 | Ekonomi | Registreras | minst 10 år | enligt arkivmyndighetens beslut |
 | 9.9 | Övrigt | Hålls ordnad | minst 7 år | enligt arkivmyndighetens beslut |
 
-Bevarandetiderna i tabellen är de som systemet använder i dag. Elevhälsa och ekonomi har längre tid. Justera efter jurist och kommunens gallringsbeslut.
+Bevarandetiderna i tabellen är de som systemet använder i dag. Elevhälsa och ekonomi har längre tid. Justera efter kommunens gallringsbeslut.
 
 ## Handlingar av ringa betydelse
 Handlingar som uppenbart är av ringa betydelse behöver inte hållas ordnade 2027–2028, till exempel reklam och kopior av inkomna nyhetsbrev. Exempel hos oss: {{ringa_betydelse_exempel}}.

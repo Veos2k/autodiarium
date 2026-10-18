@@ -6,8 +6,6 @@ nar_anvands: Bilaga till styrelsebeslutet. Uppdateras när roller eller personer
 
 # Delegationsordning för allmänna handlingar
 
-> Mall. Granskas av jurist innan den används första gången.
-
 ## Syfte
 Visar vem som får besluta i varje ärendetyp, och vem som ersätter.
 

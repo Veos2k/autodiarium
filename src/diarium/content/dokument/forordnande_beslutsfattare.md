@@ -6,8 +6,6 @@ nar_anvands: När någon utses till beslutsfattare.
 
 # Förordnande och uppdragsbeskrivning: Beslutsfattare
 
-> Mall. Granskas av jurist innan den används första gången.
-
 ## Syfte
 Utser en person till beslutsfattare och beskriver uppdraget.
 

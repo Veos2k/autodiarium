@@ -6,8 +6,6 @@ nar_anvands: Innan AI-modellen, dess inställningar eller verktygen ändras.
 
 # Ändringskontroll: byte eller uppdatering av AI-modell
 
-> Mall. Granskas av jurist innan den används första gången.
-
 ## Syfte
 Säkerställer att en ändring av AI-stödet inte försämrar sekretesskydd eller kvalitet.
 

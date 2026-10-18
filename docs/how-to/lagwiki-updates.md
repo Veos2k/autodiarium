@@ -60,7 +60,7 @@ how many pages wait. For each page:
 1. Read **Lagändringen**: the changed paragraphs, before and after.
 2. Read **Vad som ändras på sidan**: the difference between the current page and the draft.
 3. Edit **Sidans nya text** if needed. The AI's draft can be wrong: check every claim against the law text.
-   The draft marks uncertain sentences with *[kontrollera]*.
+   The draft leaves out sentences it is unsure of and names the uncertainty in its summary.
 4. Click **Godkänn den nya sidan**, or **Behåll sidan som den är** if the change does not affect the page.
 
 For important pages, let a lawyer read the new text. Each wiki page says when a lawyer last reviewed it.

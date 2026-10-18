@@ -6,8 +6,6 @@ nar_anvands: Med leverantör som driftar servern, lagrar säkerhetskopior eller 
 
 # Personuppgiftsbiträdesavtal (drift och säkerhetskopior)
 
-> Mall. Granskas av jurist innan den används första gången.
-
 ## Syfte
 Reglerar hur leverantören får behandla personuppgifter för vår räkning.
 

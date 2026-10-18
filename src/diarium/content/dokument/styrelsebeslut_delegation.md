@@ -6,8 +6,6 @@ nar_anvands: När styrelsen antar eller ändrar delegationsordningen för allmä
 
 # Styrelsebeslut om delegationsordning
 
-> Mall. Granskas av jurist innan den används första gången.
-
 ## Syfte
 Styrelsen bestämmer vem som får fatta beslut om allmänna handlingar i huvudmannens namn.
 

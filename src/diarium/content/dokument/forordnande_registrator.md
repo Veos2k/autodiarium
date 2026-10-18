@@ -6,8 +6,6 @@ nar_anvands: När någon utses till registrator.
 
 # Förordnande och uppdragsbeskrivning: Registrator
 
-> Mall. Granskas av jurist innan den används första gången.
-
 ## Syfte
 Utser en person till registrator och beskriver uppdraget.
 

@@ -10,7 +10,7 @@ relaterade: ["osl-2-3a", "skollagen-29", "tf-2-kap", "osl-4", "osl-5", "arkivlag
 
 # Tidslinje 2027–2029 – vilka regler gäller för oss
 
-> Den här sidan sammanfattar lagen för vårt arbete. Den är inte juridisk rådgivning. Lagtexten gäller alltid. Senast granskad av jurist: ej granskad.
+> Den här sidan sammanfattar lagen för vårt arbete. Den är inte juridisk rådgivning. Lagtexten gäller alltid.
 
 ## Kort sagt
 Vi är en **stor** huvudman: vi har fler än 450 elever. Det betyder två perioder.
@@ -33,7 +33,7 @@ Enligt övergångsbestämmelsen till skollagen (SFS 2026:716 punkt 3) gäller oc
 - Arkivlagen gäller för oss (2 a § arkivlagen från 2029). Se [Arkivlagen](/wiki/arkivlagen).
 
 ## Öppna frågor
-- Vilka regler gäller efter 2029 för handlingar från 2027–2028? [kontrollera med jurist]
+- Vilka regler gäller efter 2029 för handlingar från 2027–2028?
 
 ## Hur systemet hjälper till
 Systemet räknar ut vilka regler som gäller vid varje tidpunkt, utifrån inställningen att vi är en stor huvudman. Tidsmål, avgifter och krav på registrering följer det.

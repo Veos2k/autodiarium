@@ -468,7 +468,7 @@ paragrafer som har ändrats, före och efter. Skriv om sidan så att den stämme
 Regler:
 - Ändra bara det som ändringen kräver. Behåll rubriker, ankare ({#p...}), länkar och sidans stil: enkel svenska,
   korta meningar.
-- Påstå bara det som står i den nya lagtexten. Är du osäker, skriv [kontrollera] efter meningen.
+- Påstå bara det som står i den nya lagtexten. Är du osäker, skriv inte meningen. Nämn osäkerheten i sammanfattningen.
 - Påverkar ändringen inte sidans innehåll, lämna sidan som den är och säg det i sammanfattningen.
 Svara med JSON: {"text": hela den nya sidan, "sammanfattning": vad som ändrades i lagen och på sidan, på enkel svenska}."""
 

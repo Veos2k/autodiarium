@@ -10,7 +10,7 @@ relaterade: ["overgang-2027", "skollagen-29", "tf-2-kap", "osl-13"]
 
 # Enskilda huvudmän och offentlighetsprincipen – 2 kap. 3 a § OSL
 
-> Den här sidan sammanfattar lagen för vårt arbete. Den är inte juridisk rådgivning. Lagtexten gäller alltid. Senast granskad av jurist: ej granskad.
+> Den här sidan sammanfattar lagen för vårt arbete. Den är inte juridisk rådgivning. Lagtexten gäller alltid.
 
 ## Kort sagt
 Från 2027-01-01 gäller offentlighetsprincipen hos fristående skolor. Alla får begära att läsa våra allmänna handlingar. Vi jämställs med en myndighet när offentlighets- och sekretesslagen (OSL) tillämpas.

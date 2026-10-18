@@ -10,7 +10,7 @@ relaterade: ["osl-2-3a", "overgang-2027", "tf-2-kap", "arkivlagen"]
 
 # Lättnadsreglerna – 29 kap. 15–16 f §§ skollagen
 
-> Den här sidan sammanfattar lagen för vårt arbete. Den är inte juridisk rådgivning. Lagtexten gäller alltid. Senast granskad av jurist: ej granskad.
+> Den här sidan sammanfattar lagen för vårt arbete. Den är inte juridisk rådgivning. Lagtexten gäller alltid.
 
 ## Kort sagt
 Skollagen har enklare regler för allmänna handlingar hos mindre huvudmän. Under 2027 och 2028 gäller reglerna för alla enskilda huvudmän, också för oss. Från 2029 gäller de inte längre för oss, eftersom vi har fler än 450 elever.

@@ -29,9 +29,7 @@ LAGSTOD = """Offentlighetsprincipen betyder att var och en har rätt att ta del 
 - Offentlighets- och sekretesslagen (2009:400) 2 kap. 3 a §: offentlighetsprincipen gäller också hos enskilda huvudmän, som då jämställs med en myndighet.
 - Offentlighets- och sekretesslagen 6 kap. 3 §, 7 § och 8 §: vem som prövar en begäran, att ett avslag eller ett utlämnande med förbehåll kan överklagas, och att det överklagas till kammarrätten. Enligt 11 § gäller förvaltningslagen för överklagandet.
 - Offentlighets- och sekretesslagen 23 kap. (sekretess i utbildningsverksamhet) och 21 kap. (bland annat hälsa och skyddade adresser): sekretessbestämmelser som kan vara skäl att maska eller avslå.
-- Skollagen (2010:800) 29 kap. 16–16 f §§: särskilda regler för enskilda huvudmän.
-
-[kontrollera med jurist]"""
+- Skollagen (2010:800) 29 kap. 16–16 f §§: särskilda regler för enskilda huvudmän."""
 
 
 def kan_besluta(roll, far_besluta):
@@ -119,7 +117,7 @@ def kontrollkod(d):
 
 
 def utkast_text(conn, d):
-    """Beslutets text (markdown till PDF). Juridiken ska granskas av jurist innan den används."""
+    """Beslutets text (markdown till PDF). Juridiken står i docs/juridik/kontrollista.md."""
     s = {r["nyckel"]: r["varde"] for r in conn.execute("SELECT nyckel, varde FROM installning")}
     huvudman = s.get("huvudman_namn") or "Huvudmannen"
     orgnr = f" (org.nr {s['huvudman_orgnr']})" if s.get("huvudman_orgnr") else ""
@@ -179,7 +177,7 @@ def _handlingsnr_gallande(conn):
 
 
 def aterkallelse_text(conn, d):
-    """Beslut om återkallelse (markdown till PDF). Styrelsens underskrift räcker. Juridiken ska granskas av jurist."""
+    """Beslut om återkallelse (markdown till PDF). Styrelsens underskrift räcker. Juridiken står i docs/juridik/kontrollista.md."""
     s = {r["nyckel"]: r["varde"] for r in conn.execute("SELECT nyckel, varde FROM installning")}
     huvudman = s.get("huvudman_namn") or "Huvudmannen"
     orgnr = f" (org.nr {s['huvudman_orgnr']})" if s.get("huvudman_orgnr") else ""

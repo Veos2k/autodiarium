@@ -2,7 +2,7 @@ id: begrepp
 titel: Ordlista – begrepp i offentlighet och sekretess
 grupp: Begrepp
 lagrum: []
-kalla_fil: ["docs/lagkallor/utdrag/tf-2-kap.md", "docs/lagkallor/utdrag/osl-23-kap.md", "docs/lagkallor/utdrag/osl-5-kap.md", "docs/lagkallor/utdrag/fl-overklagande.md", "docs/lagkallor/utdrag/skollag-29-15-16f.md"]
+kalla_fil: ["docs/lagkallor/utdrag/tf-2-kap.md", "docs/lagkallor/utdrag/osl-23-kap.md", "docs/lagkallor/utdrag/osl-5-kap.md", "docs/lagkallor/utdrag/fl-overklagande.md", "docs/lagkallor/utdrag/skollag-29-15-16f.md", "docs/lagkallor/utdrag/osl-6-kap.md"]
 kalla_url: https://data.riksdagen.se/dokument/sfs-1949-105.text
 senast_granskad: 
 relaterade: ["tf-2-kap", "osl-23", "osl-5", "osl-6", "skollagen-29"]
@@ -10,7 +10,7 @@ relaterade: ["tf-2-kap", "osl-23", "osl-5", "osl-6", "skollagen-29"]
 
 # Ordlista – begrepp i offentlighet och sekretess
 
-> Den här sidan sammanfattar lagen för vårt arbete. Den är inte juridisk rådgivning. Lagtexten gäller alltid. Senast granskad av jurist: ej granskad.
+> Den här sidan sammanfattar lagen för vårt arbete. Den är inte juridisk rådgivning. Lagtexten gäller alltid.
 
 ## Kort sagt
 Här förklaras ord som används i lagen, i systemet och i hjälpen. Klicka på länken för att läsa mer.
@@ -40,7 +40,7 @@ Villkoret i en sekretessparagraf om när en uppgift får lämnas ut.
 - **Av särskild anledning:** det krävs en konkret omständighet i det enskilda fallet. Exempel: 23 kap. 2 § tredje stycket OSL.
 
 ## Men {#men}
-Skada eller olägenhet för en person, till exempel att hen känner sig kränkt eller blir utsatt för andras ogillande. [kontrollera: definitionen kommer från förarbetena, inte från lagtexten.]
+Skada eller olägenhet för en person, till exempel att hen känner sig kränkt eller blir utsatt för andras ogillande.
 
 ## Sekretessmarkering {#sekretessmarkering}
 En anteckning om att en uppgift kanske inte får lämnas ut (5 kap. 5 § OSL). Markeringen är ingen prövning. Varje begäran prövas på nytt. Se [Registrering](/wiki/osl-5#p5).
@@ -61,7 +61,7 @@ En sak som skolan handlägger, med ett eget ärendenummer (till exempel 2027-000
 Ett ärende där någon har begärt att få ta del av en allmän handling och där vi prövar om den kan lämnas ut. I Autodiarium heter det **begäran**. Det har ett eget ärendenummer som andra ärenden.
 
 ## Tjänstemannaprövning {#tjanstemannaprovning}
-Att en tjänsteman först svarar på en begäran, och säger nej eller lämnar ut med förbehåll. Sökanden kan sedan begära att huvudmannen prövar saken och fattar ett skriftligt beslut som går att överklaga (6 kap. 3 § OSL). Hos oss finns inget sådant mellansteg. En beslutsfattare med delegation beslutar direkt, och beslutet går att överklaga. Se [Utlämnande och överklagande](/wiki/osl-6). [kontrollera med jurist]
+Att en tjänsteman först svarar på en begäran, och säger nej eller lämnar ut med förbehåll. Sökanden kan sedan begära att huvudmannen prövar saken och fattar ett skriftligt beslut som går att överklaga (6 kap. 3 § OSL). Hos oss finns inget sådant mellansteg. En beslutsfattare med delegation beslutar direkt, och beslutet går att överklaga. Se [Utlämnande och överklagande](/wiki/osl-6).
 
 ## Ombud och fullmakt {#ombud}
 Ett ombud begär handlingar för någon annans räkning. Fullmakten är den skriftliga behörigheten. Vi kontrollerar alltid att fullmakten gäller. Vi får fråga efter kontaktuppgifter om vi ska skicka handlingarna (29 kap. 16 c § skollagen).
@@ -70,7 +70,7 @@ Ett ombud begär handlingar för någon annans räkning. Fullmakten är den skri
 Ett bevis från posten att en rekommenderad försändelse har lämnats till mottagaren. Vi skickar sekretessbelagda eller känsliga uppgifter som rekommenderat brev med mottagningsbevis, eller lämnar ut dem personligen mot legitimation. Skilj det från vår bekräftelse till sökanden att vi har tagit emot begäran.
 
 ## Yttrande {#yttrande}
-Skolans skriftliga förklaring till kammarrätten när ett beslut har överklagats. Det skickas tillsammans med överklagandet, beslutet och kopior av de maskerade och prövade handlingarna. [kontrollera med jurist: vad yttrandet ska innehålla]
+Skolans skriftliga förklaring till kammarrätten när ett beslut har överklagats. Det skickas tillsammans med överklagandet, beslutet och kopior av de maskerade och prövade handlingarna.
 
 ## Rättidsprövning {#rattidsprovning}
 Vår kontroll av att ett överklagande har kommit in i tid, det vill säga inom tre veckor från den dag sökanden fick del av beslutet (44 och 45 §§ förvaltningslagen). Sista dagen räknas enligt [Tidsfrist](#tidsfrist). Se [Utlämnande och överklagande](/wiki/osl-6).

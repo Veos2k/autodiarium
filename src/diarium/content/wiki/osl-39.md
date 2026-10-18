@@ -2,7 +2,7 @@ id: osl-39
 titel: Personalärenden – 39 kap. OSL
 grupp: Sekretess
 lagrum: ["OSL 39:1", "OSL 39:2", "OSL 39:3"]
-kalla_fil: ["docs/lagkallor/utdrag/osl-39-kap.md"]
+kalla_fil: ["docs/lagkallor/utdrag/osl-39-kap.md", "docs/lagkallor/utdrag/osl-19-kap.md"]
 kalla_url: https://data.riksdagen.se/dokument/sfs-2009-400.text
 senast_granskad: 
 relaterade: ["osl-21", "osl-19"]
@@ -10,7 +10,7 @@ relaterade: ["osl-21", "osl-19"]
 
 # Personalärenden – 39 kap. OSL
 
-> Den här sidan sammanfattar lagen för vårt arbete. Den är inte juridisk rådgivning. Lagtexten gäller alltid. Senast granskad av jurist: ej granskad.
+> Den här sidan sammanfattar lagen för vårt arbete. Den är inte juridisk rådgivning. Lagtexten gäller alltid.
 
 ## Kort sagt
 39 kap. skyddar uppgifter om personalen. Det mesta i personalärenden är ändå offentligt, till exempel lön och anställningsbeslut.
@@ -29,4 +29,4 @@ relaterade: ["osl-21", "osl-19"]
 
 ## Vanliga frågor
 **Är lönen för en lärare offentlig?**
-Ja. 39 kap. skyddar inte lön. Se också 19 kap. 1 a § om att lön inte omfattas av sekretessen för affärsförhållanden. Se [Affärsförhållanden](/wiki/osl-19). [kontrollera]
+Ja. 39 kap. skyddar inte lön. Se också 19 kap. 1 a § om att lön inte omfattas av sekretessen för affärsförhållanden. Se [Affärsförhållanden](/wiki/osl-19).

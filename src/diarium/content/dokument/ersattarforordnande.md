@@ -6,8 +6,6 @@ nar_anvands: När en delegat är borta och en ersättare ska besluta under en vi
 
 # Ersättarförordnande vid ledighet eller sjukdom
 
-> Mall. Granskas av jurist innan den används första gången.
-
 ## Syfte
 Utser en ersättare för en viss period så att begäran kan hanteras utan dröjsmål.
 

@@ -20,6 +20,31 @@ def _h(s):
     return hashlib.sha256(s.encode("utf-8")).hexdigest()
 
 
+def kod_hash(kod):
+    """Hashen av en inloggningskod i anvandare.token_hash. Med DIARIUM_KOD_NYCKEL är det en HMAC med nyckeln, så att
+    en läckt databas eller säkerhetskopia inte räcker för att gissa svaga koder (slutgranskningen M15, 2026-10-17).
+    Nyckeln ligger utanför databasen. Utan nyckel: SHA-256 som förut."""
+    import hmac
+    import os
+    nyckel = os.environ.get("DIARIUM_KOD_NYCKEL", "")
+    if not nyckel:
+        return _h(kod)
+    return hmac.new(nyckel.encode("utf-8"), kod.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def rad_for_kod(conn, kod, kolumner="id"):
+    """Aktiv användare för en kod. En gammal SHA-256-hash byts mot den nya vid första inloggningen efter att
+    DIARIUM_KOD_NYCKEL har satts."""
+    sql = f"SELECT {kolumner} FROM anvandare WHERE token_hash = ? AND aktiv = 1"
+    rad = conn.execute(sql, (kod_hash(kod),)).fetchone()
+    if rad is None and kod_hash(kod) != _h(kod):
+        rad = conn.execute(sql, (_h(kod),)).fetchone()
+        if rad is not None:
+            with conn:
+                conn.execute("UPDATE anvandare SET token_hash = ? WHERE token_hash = ?", (kod_hash(kod), _h(kod)))
+    return rad
+
+
 def _nu():
     return datetime.now(timezone.utc)
 
@@ -86,9 +111,7 @@ def fran_kod(conn, kod):
     """Användaren för en inloggningskod (Bearer eller inloggningsformulär)."""
     if not kod:
         return None
-    rad = conn.execute("SELECT id, namn, roll, aktiv, far_besluta, delegation_ref "
-                       "FROM anvandare WHERE token_hash = ? AND aktiv = 1",
-                       (_h(kod),)).fetchone()
+    rad = rad_for_kod(conn, kod, "id, namn, roll, aktiv, far_besluta, delegation_ref")
     if not rad:
         return None
     return _med_roll(dict(rad))

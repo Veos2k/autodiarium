@@ -58,7 +58,7 @@ Spåra källor, efterforska den som begär, använda uppgifter för något annat
 # Sekretesskatalog – kontrollerad mot lagtext i docs/lagkallor/utdrag (hämtad 2026-09-23).
 # "galler_inte" säger när paragrafen INTE passar. Den texten finns med för att AI:n ska välja rätt
 # paragraf och inte ta en granne: 23:1 är förskola, 23:2 är elevhälsan, 25:1 är skolsköterskan.
-# Arbetsversion: ska granskas av jurist före drift. rakt = "om det kan antas att ... lider men",
+# Arbetsversion, med i docs/juridik/kontrollista.md. rakt = "om det kan antas att ... lider men",
 # omvänt = "om det inte står klart att ... kan röjas utan men".
 LAGRUM = {
     "OSL 23:1": {"skyddar": "förskola: enskildas personliga förhållanden", "skaderekvit": "omvänt", "galler_inte": "Gäller BARA förskola (och pedagogisk omsorg). Använd den ALDRIG för grundskola, gymnasium eller fritidshem. Handlar texten om en elev, en klass, en årskurs eller undervisning är det inte 23:1."},

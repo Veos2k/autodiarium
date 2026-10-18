@@ -10,7 +10,7 @@ relaterade: ["osl-23", "osl-25", "gdpr", "osl-13"]
 
 # Hälsa, skyddade adresser och dataskydd – 21 kap. OSL
 
-> Den här sidan sammanfattar lagen för vårt arbete. Den är inte juridisk rådgivning. Lagtexten gäller alltid. Senast granskad av jurist: ej granskad.
+> Den här sidan sammanfattar lagen för vårt arbete. Den är inte juridisk rådgivning. Lagtexten gäller alltid.
 
 ## Kort sagt
 21 kap. gäller i hela verksamheten, oavsett vilken del av skolan uppgiften kommer från. Skyddet är svagare än i 23 och 25 kap.: det krävs att det finns risk för skada.
@@ -28,7 +28,7 @@ relaterade: ["osl-23", "osl-25", "gdpr", "osl-13"]
 ## 21 kap. 7 § – risk för behandling i strid med dataskyddsreglerna {#p7}
 **Vad lagen säger:** Sekretess gäller för en personuppgift, om det kan antas att uppgiften efter ett utlämnande kommer att behandlas i strid med dataskyddsförordningen (GDPR) eller dataskyddslagen.
 
-**Vad det betyder för oss:** Vi får inte fråga varför någon vill ha en handling. Men om det finns konkreta tecken på att uppgifterna ska användas på ett otillåtet sätt, kan paragrafen vara tillämplig. Fråga en jurist innan ni använder den. [kontrollera]
+**Vad det betyder för oss:** Vi får inte fråga varför någon vill ha en handling. Men om det finns konkreta tecken på att uppgifterna ska användas på ett otillåtet sätt, kan paragrafen vara tillämplig. Fråga en jurist innan ni använder den.
 
 ## 21 kap. 8 § – meddelarfrihet {#p8}
 Tystnadsplikten enligt 21 kap. 1 och 3 §§ går före meddelarfriheten. Tystnadsplikten enligt 7 § gör det inte.

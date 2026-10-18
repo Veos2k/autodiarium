@@ -24,4 +24,4 @@ Om regeringen har meddelat föreskrifter om avgifter för enskilda huvudmän gä
 Beslutet har fattats av {{beslutsfattare}} med stöd av delegationsbeslut {{delegationsbeslut_ref}}.
 Datum: {{beslutsdatum}}
 
-Om och hur ett avgiftsbeslut kan överklagas [kontrollera med jurist]. {{besvarshanvisning}}
+Om och hur ett avgiftsbeslut kan överklagas. {{besvarshanvisning}}

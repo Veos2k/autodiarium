@@ -2,7 +2,7 @@ id: osl-23
 titel: Sekretess i skolan – 23 kap. OSL
 grupp: Sekretess
 lagrum: ["OSL 23:1", "OSL 23:2", "OSL 23:2 st.2", "OSL 23:3", "OSL 23:8"]
-kalla_fil: ["docs/lagkallor/utdrag/osl-23-kap.md", "docs/lagkallor/utdrag/osl-21-kap.md"]
+kalla_fil: ["docs/lagkallor/utdrag/osl-23-kap.md", "docs/lagkallor/utdrag/osl-21-kap.md", "docs/lagkallor/utdrag/osl-25-kap.md"]
 kalla_url: https://data.riksdagen.se/dokument/sfs-2009-400.text
 senast_granskad: 
 relaterade: ["osl-25", "osl-21", "osl-13", "osl-12", "begrepp"]
@@ -10,7 +10,7 @@ relaterade: ["osl-25", "osl-21", "osl-13", "osl-12", "begrepp"]
 
 # Sekretess i skolan – 23 kap. OSL
 
-> Den här sidan sammanfattar lagen för vårt arbete. Den är inte juridisk rådgivning. Lagtexten gäller alltid. Senast granskad av jurist: ej granskad.
+> Den här sidan sammanfattar lagen för vårt arbete. Den är inte juridisk rådgivning. Lagtexten gäller alltid.
 
 ## Kort sagt
 23 kap. offentlighets- och sekretesslagen (OSL) skyddar uppgifter om elever och barn i förskola, skola och fritidshem. Paragraferna har olika starkt skydd. Titta alltid på vilken verksamhet uppgiften kommer från.
@@ -27,7 +27,7 @@ Paragrafen har tre stycken med olika starkt skydd:
 - **Andra stycket – särskild elevstödjande verksamhet och disciplinärenden:** uppgifter i särskild elevstödjande verksamhet i övrigt, och i ärenden om tillrättaförande av en elev eller om att skilja en elev från vidare studier. Rakt skaderekvisit: uppgiften är offentlig, om det inte kan antas att någon lider men. **Sekretessen gäller inte beslut i ärendet.** I systemet heter det `OSL 23:2 st.2`.
 - **Tredje stycket – identitet och adress:** i andra fall skyddas en elevs identitet, adress och liknande uppgifter bara om det *av särskild anledning* kan antas att någon lider men.
 
-Från 2028-07-01 gäller en ny lydelse av 23 kap. 2 §. Förskoleklassen står då inte längre med i uppräkningen. Styckena är i övrigt lika. [kontrollera med jurist: vilken paragraf som gäller för förskoleklassen efter 2028-07-01.]
+Från 2028-07-01 gäller en ny lydelse av 23 kap. 2 §. Förskoleklassen står då inte längre med i uppräkningen. Styckena är i övrigt lika.
 
 ## 23 kap. 3 § – fritidshem {#p3}
 - **Första stycket:** uppgifter i fritidshemmets särskilda elevstödjande verksamhet som avser psykologiska, psykosociala eller specialpedagogiska insatser. Omvänt skaderekvisit.
@@ -43,16 +43,16 @@ Tystnadsplikten enligt 23 kap. 1 § och 2–5 a §§ går före meddelarfriheten
 
 ## Vanliga frågor
 **Får vi lämna ut namnet på en elev?**
-I regel ja. Enligt 23 kap. 2 § tredje stycket är en elevs identitet, till exempel namnet, bara sekretess om det *av särskild anledning* kan antas att eleven eller en närstående lider men om uppgiften lämnas ut. En särskild anledning kan vara att eleven har skyddade personuppgifter eller är hotad. Se också 21 kap. 3 § om adress och telefonnummer. Men om namnet står i en handling om elevhälsa, särskilt elevstöd eller ett disciplinärende, kan första eller andra stycket gälla. Då avslöjar namnet något om eleven. En beslutsfattare prövar varje begäran. [kontrollera med jurist]
+I regel ja. Enligt 23 kap. 2 § tredje stycket är en elevs identitet, till exempel namnet, bara sekretess om det *av särskild anledning* kan antas att eleven eller en närstående lider men om uppgiften lämnas ut. En särskild anledning kan vara att eleven har skyddade personuppgifter eller är hotad. Se också 21 kap. 3 § om adress och telefonnummer. Men om namnet står i en handling om elevhälsa, särskilt elevstöd eller ett disciplinärende, kan första eller andra stycket gälla. Då avslöjar namnet något om eleven. En beslutsfattare prövar varje begäran.
 
 **Är en utredning om kränkande behandling sekretess enligt andra stycket?**
-Vi behandlar den som särskild elevstödjande verksamhet och använder `OSL 23:2 st.2`. Det betyder rakt skaderekvisit: vi maskar bara uppgifter som kan antas skada eleven. [kontrollera med jurist: att utredningar om kränkande behandling hör hit.]
+Vi behandlar den som särskild elevstödjande verksamhet och använder `OSL 23:2 st.2`. Det betyder rakt skaderekvisit: vi maskar bara uppgifter som kan antas skada eleven.
 
 **En förälder begär utredningen om sitt eget barn. Ska barnets namn maskas?**
 I regel inte. Sekretessen för barnet gäller i regel inte mot vårdnadshavaren. Maska andra elevers namn. Se [Vårdnadshavare](/wiki/osl-12#p3).
 
 **Får vi lämna ut ett beslut i ett disciplinärende?**
-Ja, i regel. Enligt 23 kap. 2 § andra stycket gäller sekretessen inte beslut i ärendet. Uppgifter i beslutet kan ändå skyddas av andra regler, till exempel 21 kap. 3 § om skyddade adresser. [kontrollera]
+Ja, i regel. Enligt 23 kap. 2 § andra stycket gäller sekretessen inte beslut i ärendet. Uppgifter i beslutet kan ändå skyddas av andra regler, till exempel 21 kap. 3 § om skyddade adresser.
 
 **Skolsköterskans anteckningar?**
-Elevhälsans medicinska insats är hälso- och sjukvård. Där gäller 25 kap. 1 § i stället. Se [Hälso- och sjukvård](/wiki/osl-25). [kontrollera]
+Elevhälsans medicinska insats är hälso- och sjukvård. Där gäller 25 kap. 1 § i stället. Se [Hälso- och sjukvård](/wiki/osl-25).

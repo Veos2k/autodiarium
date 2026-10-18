@@ -6,8 +6,6 @@ nar_anvands: När någon utses till revisor och dataskyddsombud.
 
 # Förordnande och uppdragsbeskrivning: Revisor och dataskyddsombud
 
-> Mall. Granskas av jurist innan den används första gången.
-
 ## Syfte
 Utser en person till revisor och dataskyddsombud och beskriver uppdraget.
 

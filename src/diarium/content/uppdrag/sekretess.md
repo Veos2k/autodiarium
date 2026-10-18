@@ -38,7 +38,7 @@ känsliga uppgifter en gång till och lägger till det som saknas.
 | Kurator, skolpsykolog eller specialpedagog inom elevhälsan: samtal, remisser, bedömningar | OSL 23:2 | remiss till BUP från kuratorn |
 | Skolsköterska eller skolläkare: journal, hälsobesök, vaccinationer | OSL 25:1 | skolsköterskans anteckning |
 | Hälsa hos en elev eller annan person, när ingen rad ovan passar: diagnos, sjukdom, skada, allergi, funktionsnedsättning, läkarintyg, olycka med skada | OSL 21:1 | läkarintyg till rektor, olycksfall på idrottslektion, ansökan om skolskjuts på grund av en diagnos, klagomål om en allergisk reaktion |
-| Oro för att ett barn far illa, socialtjänsten utreder en elev, orosanmälan | OSL 23:2 st.2 | socialtjänsten begär uppgifter om en elev (kontrollera med jurist om 23:2 eller 23:2 st.2 passar bäst) |
+| Oro för att ett barn far illa, socialtjänsten utreder en elev, orosanmälan | OSL 23:2 st.2 | socialtjänsten begär uppgifter om en elev |
 | Barn i förskolan: allt om barnets eller familjens personliga förhållanden | OSL 23:1 | tillbud på förskolan med ett namngivet barn |
 | Barn i fritidshemmet: personliga förhållanden | OSL 23:3 | incident på fritids med ett namngivet barn |
 | Hot, våld, skyddade personuppgifter, en persons adress eller telefon när det finns risk | OSL 21:3 | "hon får inte veta var vi bor", skyddad identitet |

@@ -6,8 +6,6 @@ nar_anvands: När någon upptäcker att personuppgifter har kommit i orätta hä
 
 # Rutin: personuppgiftsincident
 
-> Mall. Granskas av jurist innan den används första gången.
-
 ## Syfte
 Säkerställer att incidenter hanteras snabbt och anmäls till IMY i tid.
 

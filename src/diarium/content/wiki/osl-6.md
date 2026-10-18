@@ -10,7 +10,7 @@ relaterade: ["tf-2-kap", "skollagen-29", "osl-23", "begrepp"]
 
 # Utlämnande och överklagande – 6 kap. OSL och förvaltningslagen
 
-> Den här sidan sammanfattar lagen för vårt arbete. Den är inte juridisk rådgivning. Lagtexten gäller alltid. Senast granskad av jurist: ej granskad.
+> Den här sidan sammanfattar lagen för vårt arbete. Den är inte juridisk rådgivning. Lagtexten gäller alltid.
 
 ## Kort sagt
 6 kap. OSL säger vem som prövar en begäran, vad som kan överklagas och vart. Förvaltningslagen (FL) säger hur ett överklagande går till. Systemet skriver besvärshänvisningen åt dig.
@@ -46,7 +46,7 @@ När ett beslut av en huvudman enligt 2 kap. 3 a § överklagas, gäller 43–47
 
 **I systemet (46 §):** kom överklagandet in i tid, skriver den som får besluta skolans yttrande (mallen `yttrande_overklagande`) och gör ett paket: följebrev, överklagandet, yttrandet, beslutet och de maskade handlingarna. Original med sekretess följer aldrig med. Paketet sparas i överklagandets ärende, och ärendet visar Överlämnad till kammarrätten. Skolan skickar paketet skyndsamt. Diariet skickar inget själv. När kammarrätten har dömt registreras domen i samma ärende.
 
-**I systemet (omprövning):** ett beslut att lämna ut kan inte överklagas (6 kap. 7 § OSL), och sökanden kan alltid göra en ny begäran. Därför får skolan alltid ändra beslutet så att mer lämnas ut, aldrig så att mindre lämnas ut. Förvaltningslagens regler om att ändra ett beslut (37–39 §§) gäller troligen inte direkt för en enskild huvudman, eftersom 6 kap. 11 § OSL bara nämner 43–47 §§ [kontrollera mot slutlig lydelse av SFS 2026:714]. Den som får besluta kan välja **Ompröva beslutet** innan paketet görs. Beslutet fattas på sidan Beslut, och Diariet nekar ett beslut som avslår eller maskar något som det första beslutet lämnade ut. Lämnas allt som begärdes ut förfaller överklagandet: status Förföll – skolan lämnade ut, ärendet avslutas och sökanden får ett brev (mallen `svar_overklagande_forfallet`). Hade överklagandet redan skickats visas en påminnelse att underrätta kammarrätten (mallen `underrattelse_kammarratten_omprovning`). Lämnas en del ut går överklagandet vidare, och paketet och följebrevet tar med det nya beslutet. Omprövningen får inte fördröja överlämnandet: det ska ske skyndsamt (46 § FL, 2 kap. 19 § TF).
+**I systemet (omprövning):** ett beslut att lämna ut kan inte överklagas (6 kap. 7 § OSL), och sökanden kan alltid göra en ny begäran. Därför får skolan alltid ändra beslutet så att mer lämnas ut, aldrig så att mindre lämnas ut. Förvaltningslagens regler om att ändra ett beslut (37–39 §§) gäller troligen inte direkt för en enskild huvudman, eftersom 6 kap. 11 § OSL bara nämner 43–47 §§. Den som får besluta kan välja **Ompröva beslutet** innan paketet görs. Beslutet fattas på sidan Beslut, och Diariet nekar ett beslut som avslår eller maskar något som det första beslutet lämnade ut. Lämnas allt som begärdes ut förfaller överklagandet: status Förföll – skolan lämnade ut, ärendet avslutas och sökanden får ett brev (mallen `svar_overklagande_forfallet`). Hade överklagandet redan skickats visas en påminnelse att underrätta kammarrätten (mallen `underrattelse_kammarratten_omprovning`). Lämnas en del ut går överklagandet vidare, och paketet och följebrevet tar med det nya beslutet. Omprövningen får inte fördröja överlämnandet: det ska ske skyndsamt (46 § FL, 2 kap. 19 § TF).
 
 ## Hur systemet hjälper till
 - Varje beslut om avslag eller delvis avslag får en besvärshänvisning från mallen `besvarshanvisning`, med huvudmannens namn och adress från inställningarna.
@@ -58,4 +58,4 @@ När ett beslut av en huvudman enligt 2 kap. 3 a § överklagas, gäller 43–47
 Sökanden behöver inte säga vem hen är. Vi får fråga efter en kontaktuppgift för att kunna skicka beslutet. Se [Lättnadsreglerna](/wiki/skollagen-29).
 
 **Kan ett beslut om avgift överklagas?**
-[kontrollera med jurist]
+

@@ -6,8 +6,6 @@ nar_anvands: När någon utses till systemadministratör.
 
 # Förordnande och uppdragsbeskrivning: Systemadministratör
 
-> Mall. Granskas av jurist innan den används första gången.
-
 ## Syfte
 Utser en person till systemadministratör och beskriver uppdraget.
 

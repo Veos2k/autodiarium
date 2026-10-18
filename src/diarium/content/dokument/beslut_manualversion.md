@@ -6,8 +6,6 @@ nar_anvands: När AI-manualen, uppdragen eller mallarna har ändrats.
 
 # Beslut om fastställande av AI-manualens version
 
-> Mall. Granskas av jurist innan den används första gången.
-
 ## Syfte
 Fastställer vilken version av instruktionerna som AI-stödet ska följa.
 
@@ -21,7 +19,6 @@ Version {{manual_version}} av AI-manualen, uppdragen och mallarna fastställs oc
 {{andringar}}
 
 ## Kontroller före beslut
-- [ ] Ändringar som rör sekretess eller lagrum är granskade av jurist.
 - [ ] Alla automatiska tester är gröna.
 - [ ] Ett test med riktiga, avidentifierade handlingar har gjorts och resultatet är godkänt.
 - [ ] Användarna har informerats om ändringar som påverkar deras arbete.

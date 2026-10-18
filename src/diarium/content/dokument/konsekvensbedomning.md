@@ -6,8 +6,6 @@ nar_anvands: Före driftstart och vid byte av AI-modell eller nya funktioner.
 
 # Konsekvensbedömning avseende dataskydd (DPIA), stomme
 
-> Mall. Granskas av jurist innan den används första gången.
-
 ## Syfte
 Bedömer risker för de registrerade och vilka åtgärder som minskar dem.
 

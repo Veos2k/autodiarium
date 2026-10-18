@@ -10,6 +10,7 @@ import os
 import secrets
 import sys
 
+from .auth import kod_hash
 from .db import connect, db_sokvag as _db_sokvag, logg
 
 
@@ -45,7 +46,7 @@ def main(argv=None):
             from .auth import avsluta_alla
             with conn:
                 conn.execute("UPDATE anvandare SET token_hash = ? WHERE id = ?",
-                             (hashlib.sha256(kod.encode()).hexdigest(), rader[0]["id"]))
+                             (kod_hash(kod), rader[0]["id"]))
                 avsluta_alla(conn, rader[0]["id"])
                 logg(conn, "SYSTEM", "UPDATE", "anvandare", rader[0]["id"], aktor_id="diarium-init",
                      efter=json.dumps({"kod": "ny kod satt"}), orsak="Ny inloggningskod (diarium-init --ny-kod)")
@@ -72,7 +73,7 @@ def main(argv=None):
         admin_token = secrets.token_hex(16)
         with conn:
             aid = conn.execute("INSERT INTO anvandare (namn, roll, token_hash) VALUES (?, 'SYSADMIN', ?)",
-                               (a.namn, hashlib.sha256(admin_token.encode()).hexdigest())).lastrowid
+                               (a.namn, kod_hash(admin_token))).lastrowid
             logg(conn, "SYSTEM", "CREATE", "anvandare", aid, aktor_id="diarium-init",
                  efter=json.dumps({"namn": a.namn, "roll": "SYSADMIN"}, ensure_ascii=False))
             conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('mcp_token', ?)",

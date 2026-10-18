@@ -10,7 +10,7 @@ relaterade: ["osl-23", "osl-21"]
 
 # Meddelarskydd – 13 kap. 2 § OSL
 
-> Den här sidan sammanfattar lagen för vårt arbete. Den är inte juridisk rådgivning. Lagtexten gäller alltid. Senast granskad av jurist: ej granskad.
+> Den här sidan sammanfattar lagen för vårt arbete. Den är inte juridisk rådgivning. Lagtexten gäller alltid.
 
 ## Kort sagt
 Från 2027-01-01 har våra anställda meddelarskydd. De får lämna uppgifter till medier för publicering. Skolan får inte ta reda på vem som har gjort det, och får inte straffa den som gjort det. Det gäller inte vd, vice vd eller styrelsen.

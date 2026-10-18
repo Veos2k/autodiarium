@@ -1,11 +1,13 @@
 """Innehållskontroll för content/: fångar utfyllnad, trasiga mallreferenser och påhittade lagrum.
-Lagrum som inte finns i ALLOWED måste stå på samma rad som "[kontrollera]"."""
+Lagrum som inte finns i ALLOWED måste stå i docs/juridik/kontrollista.md ("fil: lagrum"), så att en jurist kan
+kontrollera dem. Texterna har inga anteckningar om det (användaren 2026-10-17)."""
 import re
 from pathlib import Path
 
 from diarium.katalog import LAGRUM
 
 C = Path(__file__).resolve().parents[1] / "src" / "diarium" / "content"
+KONTROLLISTA = (Path(__file__).resolve().parents[1] / "docs" / "juridik" / "kontrollista.md").read_text(encoding="utf-8")
 ALLOWED = {  # från systemdesignen + LAGRUM; utöka bara efter juristgranskning
     "2 kap. 3 a §", "5 kap. 1 §", "5 kap. 2 §", "5 kap. 5 §", "6 kap. 1 b §", "6 kap. 3 §",
     "6 kap. 7 §", "6 kap. 8 §", "6 kap. 11 §", "6 kap. 10 §", "13 kap. 2 §", "19 kap. 1 §",
@@ -60,15 +62,13 @@ def test_lagrum_ar_kanda_eller_markerade():
     fel = []
     for p in files("uppdrag", "mallar", "handbok", "externa", "dokument"):
         for n, rad in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
-            if "[kontrollera]" in rad:
-                continue
             for r in REF.findall(rad):
-                if r not in ALLOWED:
+                if r not in ALLOWED and f"`{p.name}: {r}`" not in KONTROLLISTA:
                     fel.append(f"{p.name}:{n}: {r}")
             for r in KORTREF.findall(rad):
                 if r not in KORT:
                     fel.append(f"{p.name}:{n}: {r}")
-    assert not fel, "okända lagrum (lägg till [kontrollera] eller rätta):\n" + "\n".join(fel)
+    assert not fel, "okända lagrum (lägg till i docs/juridik/kontrollista.md eller rätta):\n" + "\n".join(fel)
 
 
 UPPDRAG_H2 = ["Syfte", "När", "Verktyg i ordning", "Regler", "Specialfall", "Mallar", "Taggar",
