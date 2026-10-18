@@ -2720,13 +2720,12 @@ def register_ui_routes(app):
                             break
                     file_items.append({"namn": f[:-3], "heading": heading})
                 if mapp == "dokument":
-                    # Styrdokumenten (som styrelsen fastställer) för sig, och mallarna att fylla i för sig (användaren 2026-10-18).
+                    # Styrdokumenten (som styrelsen fastställer) och mallarna att fylla i, var för sig (användaren 2026-10-18).
                     from .styrdokument import MALL
                     styr = {m.split("/", 1)[1] for m in MALL.values() if m and m.startswith("dokument/")}
-                    sections.append({"mapp": mapp, "titel": "Styrdokument (fastställs av styrelsen)",
-                                     "file_items": [f for f in file_items if f["namn"] in styr]})
-                    sections.append({"mapp": mapp, "titel": "Mallar att fylla i",
-                                     "file_items": [f for f in file_items if f["namn"] not in styr]})
+                    sections.append({"mapp": mapp, "titel": section_titlar[mapp], "grupper": [
+                        ("Styrdokument (fastställs av styrelsen)", [f for f in file_items if f["namn"] in styr]),
+                        ("Mallar att fylla i", [f for f in file_items if f["namn"] not in styr])], "file_items": file_items})
                 else:
                     sections.append({"mapp": mapp, "titel": section_titlar[mapp], "file_items": file_items})
         

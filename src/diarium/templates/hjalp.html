@@ -10,11 +10,14 @@
 {% for bred in [false, true] %}{% for section in sections if (section.file_items | length > 8) == bred %}
 <section class="kort{% if section.file_items | length > 8 %} hjalp-bred{% endif %}" aria-labelledby="hs-{{ section.mapp }}">
 <h2 id="hs-{{ section.mapp }}">{{ section.titel }}</h2>
+{% for rubrik, lista in (section.grupper or [(None, section.file_items)]) %}
+{% if rubrik %}<h3>{{ rubrik }}</h3>{% endif %}
 <ul class="hjalp-lista">
-{% for item in section.file_items %}
+{% for item in lista %}
 <li><a href="/hjalp/{{ section.mapp }}/{{ item.namn }}">{{ item.heading }}</a></li>
 {% endfor %}
 </ul>
+{% endfor %}
 </section>
 {% endfor %}{% endfor %}
 </div>
