@@ -155,14 +155,14 @@ def att_gora(conn, user, now=None):
 _SIDOR = [
     (r"/", "in", "Det här är Idag. Överst står det du ska göra, i ordning, med det som är mest bråttom först. "
                "Under Att granska ligger nya handlingar: öppna en, jämför AI-stödets förslag med filen, rätta det som är fel "
-               "och klicka Godkänn."),
+               "och klicka Spara och godkänn."),
     (r"/skapa", "in", "Här lägger du in nya handlingar. Dra in filerna, välj om de kom in utifrån eller om skolan skrev dem, "
                       "och klicka Registrera filerna. Ett brev på papper skannar du samma dag och drar in filen här. Skriv datumet "
                       "på pappret, inte skanningsdatumet. Ett samtal eller ett möte skriver du som en tjänsteanteckning."),
     (r"/sok", "samla", "Här söker du i diariet. Skriv ett ord eller en fras, eller filtrera. Klicka på en rad för att öppna handlingen."),
     (r"/beslut/\d+", "prova", "Här prövar du begäran. Gå igenom varje handling: lämna ut, maska det som omfattas av sekretess, "
                           "eller avslå. Innan du beslutar kryssar du i att du har sökt i andra system och prövat sekretessen, och "
-                          "bekräftar med din inloggningskod. Du beslutar, inte AI-stödet. Beslutet blir en PDF som skickas "
+                          "klickar Fatta beslut. Du beslutar, inte AI-stödet. Beslutet blir en PDF som skickas "
                           "med handlingarna."),
     (r"/arenden/\d+", "samla", "Ett ärende samlar allt om en sak. Här ser du handlingarna och besluten i ordning. "
                                "Lägg till fler handlingar från Skapa eller från handlingens sida."),
@@ -184,10 +184,10 @@ def sidtext(conn, user, sida):
         h = conn.execute("SELECT granskad_av, arende_id, riktning FROM handling WHERE id = ?", (int(m.group(1)),)).fetchone()
         if h and not h["granskad_av"]:
             fas, text = "in", ("AI-stödet har föreslagit uppgifterna för handlingen. Jämför dem med filen. Rätta det som är fel "
-                               "och klicka Godkänn. Hör den till en sak som redan har ett ärende? Koppla den till ärendet.")
+                               "och klicka Spara och godkänn. Hör den till en sak som redan har ett ärende? Lägg till den från ärendets sida.")
         elif h:
             fas, text = "samla", ("Handlingen är granskad." + ("" if h["arende_id"] else " Den hör inte till något ärende än. "
-                                  "Koppla den till ett ärende om den hör till en sak."))
+                                  "Hör den till en sak? Lägg till den från ärendets sida."))
     m = re.fullmatch(r"/begaran/(\d+)", vag)
     if m:
         b = conn.execute("SELECT status, (SELECT COUNT(*) FROM begaran_handling bh WHERE bh.begaran_id = b.id) AS antal "
@@ -199,11 +199,11 @@ def sidtext(conn, user, sida):
                                    "och klicka Markera som expedierad.")
         elif b and b["antal"] == 0:
             fas, text = "samla", ("Ta fram handlingarna som begärs: sök, och klicka Lägg till på varje handling som hör hit. "
-                                  "Fråga aldrig vem personen är eller varför hen vill ha handlingarna. När listan är klar går du vidare i "
-                                  "kortet Nästa steg överst på sidan.")
+                                  "Fråga aldrig vem personen är eller varför hen vill ha handlingarna. När listan är klar klickar du "
+                                  "Listan är klar – pröva nu.")
         elif b:
-            fas, text = "prova", ("Handlingarna är samlade. Nu ska någon med rätt att besluta pröva dem. I kortet Nästa steg "
-                                  "överst på sidan väljer du vem som ska pröva och klickar Listan är klar – skicka till prövning. "
+            fas, text = "prova", ("Handlingarna är samlade. Nu ska någon med rätt att besluta pröva dem. Klicka Listan är klar – pröva nu. "
+                                  "Ska någon annan pröva? Välj personen under Vill du att någon annan prövar och klicka Skicka till prövning. "
                                   "Den som får besluta klickar Pröva nu och kommer till sidan Beslut.")
     if vag == "/skapa" and "nya=" in fraga:
         fas, text = "samla", ("Här ser du det som kom in. Kontrollera att allt kom med. Lägg sedan handlingarna i ett ärende, "
@@ -222,12 +222,12 @@ def sidtext(conn, user, sida):
 _STEG = [
     (r"/", ["Börja överst i Väntar på dig. Det som är mest bråttom står först.",
             "Öppna en handling under Att granska. Jämför AI-stödets förslag med filen.",
-            "Rätta det som är fel och klicka Spara och godkänn.",
+            "Rätta det som är fel och klicka Spara och godkänn på handlingens sida.",
             "Är du osäker? Klicka Fråga AI längst ner till höger."]),
     (r"/skapa", ["Dra in filerna i rutan, eller klicka och välj filer.",
                  "Välj hur de kom in. Mejl (.eml och .msg) blir E-post av sig själv.",
                  "Klicka Registrera filerna. Filerna sparas som de är.",
-                 "Kontrollera det som kom in och godkänn, eller låt det vänta på Idag.",
+                 "Kontrollera det som kom in och klicka Granska, eller låt det vänta på Idag.",
                  "Ett samtal eller ett möte skriver du som en tjänsteanteckning längre ner på sidan."]),
     (r"/sok", ["Skriv ett ord eller en fras och klicka Sök.",
                "Begränsa med filtren, till exempel datum, process eller tagg.",
@@ -239,7 +239,7 @@ _STEG = [
                         "När beslutet är fattat: skicka handlingarna och klicka Markera som expedierad."]),
     (r"/beslut/\d+", ["Gå igenom varje handling: lämna ut, maska eller avslå.",
                   "Kryssa i att du har sökt i andra system och prövat sekretessen.",
-                  "Bekräfta med din inloggningskod. Beslutet blir en PDF.",
+                  "Klicka Fatta beslut. Beslutet blir en PDF.",
                   "Du beslutar, inte AI-stödet."]),
     (r"/arenden/\d+", ["Här ser du ärendets handlingar och beslut i ordning.",
                         "Lägg till fler handlingar från Skapa eller från handlingens sida.",
@@ -250,19 +250,22 @@ _STEG = [
                            "Klicka Spara och godkänn. Vill du ha en andra åsikt? Klicka Fråga AI och fråga om fälten."]),
     (r"/installningar", ["Klicka på en rubrik för att öppna den.",
                          "Ändringar sparas direkt. Du ser Sparat kl. … när det är klart.",
-                         "En knapp som Lägg till användare sparar först när du klickar på den."]),
+                         "En knapp som Lägg till och skicka inbjudan sparar först när du klickar på den."]),
     (r"/mitt-konto", ["Klicka på en rubrik för att öppna den.",
                       "Tema och datumformat sparas direkt när du väljer.",
-                      "Kan någon annan ha sett din inloggningskod? Be registratorn om en ny."]),
-    (r"/wiki.*", ["Sök på ett ord eller ett lagrum, till exempel 23 kap. 2 §.",
-                  "Varje sida har en länk till lagtexten. Sidorna är inte juridisk rådgivning."]),
+                      "Kan någon annan känna till ditt lösenord? Klicka Logga ut på alla enheter, och byt lösenord med Glömt lösenordet? på inloggningssidan."]),
 ]
 
 
 def instruktion(conn, user, sida):
     """Sidans instruktion: {fas, fas_namn, text, steg}. Samma text som Hjälp med den här sidan, plus stegen."""
     vag = (sida or "/").split("?")[0].split("#")[0] or "/"
+    # Sidor som man bara läser (hjälpen, lagwikin, planen, Så arbetar vi) behöver ingen instruktion (användaren 2026-10-18).
+    if re.fullmatch(r"/(hjalp|wiki)(/.*)?|/ihp|/sa-arbetar-vi", vag):
+        return None
     steg = next((s for monster, s in _STEG if re.fullmatch(monster, vag)), [])
+    if vag == "/" and (user or {}).get("roll") != "ADMIN":  # Att granska finns bara för registratorn
+        steg = [s for s in steg if "granska" not in s.lower() and "Spara och godkänn" not in s]
     if re.fullmatch(r"/handlingar/\d+", vag) and (user or {}).get("roll") != "ADMIN":
         steg = ["Öppna filen och läs uppgifterna.", "Registratorn granskar och rättar uppgifterna.",
                 "Har du en fråga om handlingen? Klicka Fråga AI, eller fråga registratorn."]
@@ -286,7 +289,7 @@ FLODEN = [
          {"fas": "in", "rubrik": "AI-stödet föreslår", "text": "AI-stödet läser handlingen och föreslår beskrivning, avsändare, "
           "process och sekretessmarkering. Texten i bilder och skannade sidor blir sökbar.", "vem": "AI-stödet (bara förslag)",
           "lank": None, "var": ""},
-         {"fas": "in", "rubrik": "Granska", "text": "Jämför förslaget med filen. Rätta det som är fel och klicka Godkänn.",
+         {"fas": "in", "rubrik": "Granska", "text": "Jämför förslaget med filen. Rätta det som är fel och klicka Spara och godkänn.",
           "vem": "registratorn", "lank": "/#att-granska-rubrik", "var": "Idag, Att granska"},
          {"fas": "samla", "rubrik": "Lägg i ett ärende", "text": "Hör handlingen till en sak, till exempel en anmälan? Lägg den i "
           "ärendet, eller starta ett nytt.", "vem": "registratorn eller beslutsfattaren", "lank": "/skapa", "var": "Skapa, eller handlingens sida"},

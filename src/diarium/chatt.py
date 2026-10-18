@@ -1302,6 +1302,22 @@ def _utdrag(text, ord_):
     return brod[idx:idx + 400]
 
 
+def _ihp_text():
+    """Informationshanteringsplanen för sökningen: den gällande, annars mallen. Fel här får aldrig stoppa sökningen."""
+    try:
+        from . import ihp
+        from .api import get_db
+        conn = get_db()
+        try:
+            g = ihp.gallande(conn)
+            plan = json.loads(g["plan_json"]) if g else ihp.mall(conn)
+            return ihp.som_markdown(plan, g or {})
+        finally:
+            conn.close()
+    except Exception:
+        return ""
+
+
 def hjalp_sok(fraga):
     """Sök i handbok, dokument, externa och introduktionen. Flest träffade ord först."""
     ord_ = ord_i(fraga)
@@ -1309,18 +1325,23 @@ def hjalp_sok(fraga):
               for mapp in ("handbok", "dokument", "externa") if os.path.isdir(os.path.join(CONTENT_DIR, mapp))
               for fn in sorted(os.listdir(os.path.join(CONTENT_DIR, mapp))) if fn.endswith(".md")]
     kallor.append(("onboarding", "onboarding", os.path.join(CONTENT_DIR, "onboarding.md")))
+    kallor.append(("ihp", "ihp", None))  # den gällande planen är en egen sida, inte en hjälpfil
     traffar = []
     for mapp, namn, fp in kallor:
-        if not os.path.exists(fp):
+        if fp is None:
+            text = _ihp_text()
+        elif not os.path.exists(fp):
             continue
-        with open(fp, encoding="utf-8") as fh:
-            text = fh.read()
+        else:
+            with open(fp, encoding="utf-8") as fh:
+                text = fh.read()
         if text.startswith("---\n") and "\n---\n" in text[4:]:
             text = text[4:].split("\n---\n", 1)[1]
         antal = poang(text, ord_)
         if not antal:
             continue
         rubrik = next((r[2:].strip() for r in text.splitlines() if r.startswith("# ")), namn)
-        traffar.append((antal, {"titel": rubrik, "lank": f"/hjalp/{mapp}/{namn}", "utdrag": _utdrag(text, ord_)}))
+        lank = "/ihp" if mapp == "ihp" else f"/hjalp/{mapp}/{namn}"
+        traffar.append((antal, {"titel": rubrik, "lank": lank, "utdrag": _utdrag(text, ord_)}))
     traffar.sort(key=lambda t: -t[0])
     return [t for _, t in traffar[:5]]

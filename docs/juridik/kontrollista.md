@@ -74,7 +74,6 @@ Radnumren gäller när listan skrevs (2026-10-17). Sök på texten om raden har 
 | `src/diarium/content/dokument/forordnande_registrator.md` |  | Hela mallen | Mallen är inte granskad av jurist. |
 | `src/diarium/content/dokument/konsekvensbedomning.md` |  | Hela mallen | Mallen är inte granskad av jurist. |
 | `src/diarium/content/dokument/delegationsordning.md` |  | Hela mallen | Mallen är inte granskad av jurist. |
-| `src/diarium/content/dokument/informationshanteringsplan.md` |  | Hela mallen | Mallen är inte granskad av jurist. |
 | `src/diarium/content/dokument/personuppgiftsbitradesavtal.md` |  | Hela mallen | Mallen är inte granskad av jurist. |
 | `src/diarium/content/dokument/andringskontroll_ai.md` |  | Hela mallen | Mallen är inte granskad av jurist. |
 | `src/diarium/content/dokument/ersattarforordnande.md` |  | Hela mallen | Mallen är inte granskad av jurist. |
@@ -85,9 +84,7 @@ Radnumren gäller när listan skrevs (2026-10-17). Sök på texten om raden har 
 | `src/diarium/content/dokument/registerforteckning.md` |  | Hela mallen | Mallen är inte granskad av jurist. |
 | `src/diarium/content/dokument/forordnande_systemadministrator.md` |  | Hela mallen | Mallen är inte granskad av jurist. |
 | `src/diarium/content/dokument/rutin_krankning_diarium.md` |  | Hela mallen | Mallen är inte granskad av jurist. |
-| `src/diarium/content/dokument/styrelsebeslut_delegation.md` |  | Hela mallen | Mallen är inte granskad av jurist. |
 | `src/diarium/content/dokument/forordnande_beslutsfattare.md` |  | Hela mallen | Mallen är inte granskad av jurist. |
-| `src/diarium/content/dokument/informationshanteringsplan.md` |  | Bevarandetiderna i tabellen | Kontrollera mot lagtexten. |
 | `src/diarium/content/dokument/beslut_manualversion.md` |  | Ändringar i AI-manualen som rör sekretess eller lagrum | Kontrollera mot lagtexten. |
 | `src/diarium/content/handbok/beslutsfattare.md` |  | Beskrivning 16 e §, IHP och AI-manualen: ändringar som rör sekretess eller lagrum | Kontrollera mot lagtexten. |
 | `src/diarium/content/handbok/admin.md` |  | Säkerhetskopior utomlands: se docs/research/juridik_backup.md | Kontrollera mot lagtexten. |

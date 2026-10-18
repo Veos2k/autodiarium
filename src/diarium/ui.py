@@ -3646,6 +3646,9 @@ def register_ui_routes(app):
         # Validate namn
         if not re.match(r'^[a-z0-9_]+$', namn):
             raise HTTPException(404, "Sidan finns inte.")
+        # Planen är en egen sida sedan 2026-09-28; den gamla mallen är borttagen (användaren 2026-10-18).
+        if mapp == "dokument" and namn == "informationshanteringsplan":
+            return Response(status_code=303, headers={"Location": "/ihp"})
         
         # Determine file path
         if mapp == "onboarding":
@@ -3674,8 +3677,27 @@ def register_ui_routes(app):
                 heading = line[2:].strip()
                 break
         
+        # Ett styrdokument: visa den underskrivna versionen som gäller, annars mallen med ett tydligt besked.
+        notis = ""
+        from . import styrdokument
+        if mapp == "dokument" and namn in styrdokument.MALL and styrdokument.MALL[namn] == f"dokument/{namn}":
+            conn = get_db()
+            try:
+                g = styrdokument.gallande(conn, namn)
+            finally:
+                conn.close()
+            import html as _h
+            if g:
+                md_content = g["text_md"]
+                notis = (f'<p class="notis klar" role="status">Gäller sedan {_h.escape(datum_filter(g["registrerad_at"]))}. '
+                         f'<a href="/handlingar/{g["handling_id"]}">Det underskrivna dokumentet</a>.</p>')
+            else:
+                notis = ('<p class="notis varning" role="status">Det här är mallen. Styrelsen har inte fastställt dokumentet än.'
+                         + (f' <a href="/installningar/styrdokument/{namn}">Gör dokumentet för underskrift</a>.'
+                            if user and user["roll"] == "ADMIN" else "") + "</p>")
+
         # Rubriken visas som sidans enda h1; ta bort den ur brödtexten.
-        html_content = fyll_uppgifter(render_markdown(re.sub(r"(?m)\A\s*# .*\n", "", md_content, count=1)))
+        html_content = notis + fyll_uppgifter(render_markdown(re.sub(r"(?m)\A\s*# .*\n", "", md_content, count=1)))
 
         html = render_template("hjalp_sida.html", {
             "active": "hjalp",

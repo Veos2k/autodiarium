@@ -28,7 +28,7 @@
    "personuppgifter": "JA",
    "bevarande": 7,
    "stod": "SKR gallringsråd (praxis)",
-   "anmarkning": "SKR anger 5 år; tillämpa minst 7 år enligt 29 kap. 16 f § skollagen."
+   "anmarkning": "SKR:s råd är fem år. Kortare än sju år kräver kommunens gallringsbeslut."
   },
   {
    "namn": "Individuell utvecklingsplan (IUP) med omdömen",
@@ -38,7 +38,7 @@
    "personuppgifter": "JA",
    "bevarande": 10,
    "stod": "SKR gallringsråd (praxis)",
-   "anmarkning": "Gallras när eleven slutat skolan."
+   "anmarkning": ""
   },
   {
    "namn": "Närvaro- och frånvarouppgifter",
@@ -48,7 +48,7 @@
    "personuppgifter": "JA",
    "bevarande": 7,
    "stod": "SKR gallringsråd (praxis)",
-   "anmarkning": "Gallras vid inaktualitet."
+   "anmarkning": "Kortare tid kräver kommunens gallringsbeslut."
   },
   {
    "namn": "Lektionsplanering och undervisningsplanering",
@@ -58,7 +58,7 @@
    "personuppgifter": "NEJ",
    "bevarande": 7,
    "stod": "SKR gallringsråd (praxis)",
-   "anmarkning": "Bevaras i urval; kan gallras vid inaktualitet."
+   "anmarkning": "Kortare tid kräver kommunens gallringsbeslut."
   },
   {
    "namn": "Elevförteckningar och klasslistor",
@@ -68,7 +68,7 @@
    "personuppgifter": "JA",
    "bevarande": "Bevaras",
    "stod": "SKR gallringsråd (praxis)",
-   "anmarkning": "Särskilt vid mottagande i annan kommun."
+   "anmarkning": ""
   },
   {
    "namn": "Prov och bedömningsunderlag (övriga)",
@@ -78,7 +78,7 @@
    "personuppgifter": "JA",
    "bevarande": 7,
    "stod": "SKR gallringsråd (praxis)",
-   "anmarkning": "Gallras vid inaktualitet."
+   "anmarkning": "Kortare tid kräver kommunens gallringsbeslut."
   }
  ],
  "3.2": [
@@ -90,7 +90,7 @@
    "personuppgifter": "JA",
    "bevarande": 7,
    "stod": "SKR gallringsråd (praxis)",
-   "anmarkning": "Kan gallras vid inaktualitet; bevara om betydelsefull."
+   "anmarkning": "Kortare tid kräver kommunens gallringsbeslut."
   },
   {
    "namn": "Utvecklingssamtal och omdömen",
@@ -100,7 +100,7 @@
    "personuppgifter": "JA",
    "bevarande": 7,
    "stod": "SKR gallringsråd (praxis)",
-   "anmarkning": "Del av IUP/betyg; bevara i urval."
+   "anmarkning": ""
   },
   {
    "namn": "Elevlösningar (ej nationella prov)",
@@ -110,7 +110,7 @@
    "personuppgifter": "JA",
    "bevarande": 7,
    "stod": "SKR gallringsråd (praxis)",
-   "anmarkning": "Gallras vid inaktualitet."
+   "anmarkning": "Kortare tid kräver kommunens gallringsbeslut."
   },
   {
    "namn": "Pedagogisk dokumentation i förskolan",
@@ -120,7 +120,7 @@
    "personuppgifter": "JA",
    "bevarande": 7,
    "stod": "SKR gallringsråd (praxis)",
-   "anmarkning": "Kan gallras vid inaktualitet."
+   "anmarkning": "Kortare tid kräver kommunens gallringsbeslut."
   },
   {
    "namn": "Bild-, film- och ljudmaterial av pedagogisk betydelse",
@@ -140,7 +140,7 @@
    "personuppgifter": "JA",
    "bevarande": 10,
    "stod": "SKR gallringsråd (praxis)",
-   "anmarkning": "Gallras när eleven slutat skolan."
+   "anmarkning": ""
   }
  ],
  "3.3": [
@@ -152,7 +152,7 @@
    "personuppgifter": "KANSLIGA",
    "bevarande": "Bevaras",
    "stod": "SKR gallringsråd (praxis). Minst tio år enligt patientdatalagen.",
-   "anmarkning": "Vårdgivare ansvarig; överlämnas vid upphörande."
+   "anmarkning": "Lämnas till kommunen om verksamheten upphör."
   },
   {
    "namn": "Åtgärdsprogram",
@@ -224,7 +224,7 @@
    "personuppgifter": "JA",
    "bevarande": 10,
    "stod": "SKR gallringsråd (praxis)",
-   "anmarkning": "Under anställning och viss tid efter."
+   "anmarkning": ""
   },
   {
    "namn": "Anställningsavtal",
@@ -398,7 +398,7 @@
    "personuppgifter": "JA",
    "bevarande": 7,
    "stod": "SKR gallringsråd (praxis)",
-   "anmarkning": "SKR anger 2 år om inte register till protokoll."
+   "anmarkning": "SKR:s råd är två år. Kortare än sju år kräver kommunens gallringsbeslut."
   },
   {
    "namn": "Korrespondens av tillfällig betydelse",

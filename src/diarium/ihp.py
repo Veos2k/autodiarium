@@ -416,12 +416,13 @@ def som_markdown(plan, version):
                   + (f" Gallringsbeslut: {p['gallringsbeslut_ref']}." if p.get("gallringsbeslut_ref") else ""), "",
                   f"Vanlig sekretess: {p.get('sekretess') or '–'}", ""]
         for t in p.get("typer") or []:
-            delar = [HANTERING.get(t.get("hantering"), t.get("hantering") or ""), t.get("forvaring") or "",
-                     f"sekretess {t['sekretess']}" if t.get("sekretess") else "",
-                     "personuppgifter: " + PU.get(t.get("personuppgifter"), "–").lower(),
-                     f"bevarande: {_tid(t.get('bevarande'))}", f"stöd: {t['stod']}" if t.get("stod") else "",
-                     t.get("anmarkning") or ""]
-            rader += [f"- {t['namn']}: " + ". ".join(d for d in delar if d) + ".", ""]
+            hant = HANTERING.get(t.get("hantering"), t.get("hantering") or "")
+            delar = [hant + (f" ({t['forvaring']})" if t.get("forvaring") else ""),
+                     f"Sekretess: {t['sekretess']}" if t.get("sekretess") else "Ingen vanlig sekretess",
+                     "Personuppgifter: " + PU.get(t.get("personuppgifter"), "–").lower(),
+                     "Bevaras" if not isinstance(t.get("bevarande"), int) else f"Gallras tidigast efter {t['bevarande']} år",
+                     f"Stöd: {t['stod']}" if t.get("stod") else "", t.get("anmarkning") or ""]
+            rader += [f"- {t['namn']}. " + ". ".join(d.rstrip(".") for d in delar if d) + ".", ""]
         if not p.get("typer") and p.get("handlingstyper"):
             rader += [f"Handlingar: {p['handlingstyper']}", ""]
         if p.get("anmarkning"):
