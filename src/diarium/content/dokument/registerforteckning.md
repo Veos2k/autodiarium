@@ -1,6 +1,6 @@
 id: registerforteckning
 kategori: dokument
-variabler: ["huvudman", "kontaktperson_dso", "ai_modell", "ort", "datum", "underskrift_namn", "underskrift_roll", "version", "faststalld_datum", "faststalld_av", "tidigare_version"]
+variabler: ["huvudman", "dataskyddsombud", "ai_modell", "ort", "datum", "underskrift_namn", "underskrift_roll", "version", "faststalld_datum", "faststalld_av", "tidigare_version"]
 nar_anvands: Utkast till den del av registerförteckningen som gäller diariet och AI-stödet.
 ---
 
@@ -13,7 +13,7 @@ Dokumenterar behandlingen av personuppgifter i diariet.
 - Artikel 30 dataskyddsförordningen.
 
 ## Behandling: diarium och allmänna handlingar
-- **Personuppgiftsansvarig:** {{huvudman}}. Dataskyddsombud: {{kontaktperson_dso}}.
+- **Personuppgiftsansvarig:** {{huvudman}}. Dataskyddsombud: {{dataskyddsombud}}.
 - **Ändamål:** registrera eller ordna, sekretesspröva, lämna ut och bevara allmänna handlingar.
 - **Rättslig grund:** rättslig förpliktelse och uppgift av allmänt intresse (artikel 6.1 c och e).
 - **Registrerade:** barn, elever, vårdnadshavare, personal, sökande, leverantörer och andra.

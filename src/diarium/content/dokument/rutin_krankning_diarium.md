@@ -1,6 +1,6 @@
 id: rutin_krankning_diarium
 kategori: dokument
-variabler: ["blankett", "ort", "datum", "underskrift_namn", "underskrift_roll", "version", "faststalld_datum", "faststalld_av", "tidigare_version"]
+variabler: ["blankett", "kontakt_epost", "ort", "datum", "underskrift_namn", "underskrift_roll", "version", "faststalld_datum", "faststalld_av", "tidigare_version"]
 nar_anvands: När personal får kännedom om att ett barn eller en elev upplever sig kränkt.
 ---
 
@@ -15,7 +15,7 @@ Säkerställer att anmälningar når rektor och huvudman, och att de registreras
 
 ## Steg
 1. Personal som får kännedom om allvarlig eller upprepad kränkning, eller kränkning av personal, informerar rektorn samma dag.
-2. Rektorn anmäler till huvudmannen på blanketten {{blankett}} och skickar den till arkiv@.
+2. Rektorn anmäler till huvudmannen på blanketten {{blankett}} och skickar den till {{kontakt_epost}}.
 3. AI-stödet föreslår beskrivningen "Anmälan – Kränkande behandling – klass eller grupp" och skickar larm till beslutsfattaren.
 4. Registratorn granskar att beskrivningen inte innehåller namn eller händelsedetaljer.
 5. Huvudmannen utreder skyndsamt. Utredning och åtgärder läggs i samma ärende.

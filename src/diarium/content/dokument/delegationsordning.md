@@ -1,6 +1,6 @@
 id: delegationsordning
 kategori: dokument
-variabler: ["beslutsfattare_namn", "delegationsbeslut_ref", "ersattare_namn", "registrator_namn", "dataskyddsansvarig_namn", "ort", "datum", "underskrift_namn", "underskrift_roll", "version", "faststalld_datum", "faststalld_av", "tidigare_version"]
+variabler: ["beslutsfattare_namn", "delegationsbeslut_ref", "ersattare_namn", "registrator_namn", "dataskyddsombud", "ort", "datum", "underskrift_namn", "underskrift_roll", "version", "faststalld_datum", "faststalld_av", "tidigare_version"]
 nar_anvands: Bilaga till styrelsebeslutet. Uppdateras när roller eller personer ändras.
 ---
 
@@ -23,16 +23,16 @@ Se styrelsebeslut om delegationsordning. Lagrum per ärendetyp i tabellen.
 | Gallring | Beslutsfattare | Styrelsens ordförande | 29 kap. 16 f § skollagen / arkivlagen |
 | Godkännande av rättelse i diariet | Registrator | Systemadministratör (rollen Systemadmin i Autodiarium) | – |
 | Fastställande av beskrivning (16 e §) | Styrelsen | – | 29 kap. 16 e § skollagen |
-| Fastställande av informationshanteringsplan | Styrelsen | – | 29 kap. 16 f § skollagen |
+| Fastställande av informationshanteringsplan | Styrelsen | – | 29 kap. 16 e–16 f §§ skollagen, från 2029 arkivlagen 6 § |
 | Fastställande av AI-manualens version | Beslutsfattare | Styrelsen | – |
-| Svar på GDPR-begäran | Dataskyddsansvarig | Beslutsfattare | artikel 12 dataskyddsförordningen |
-| Anmälan av personuppgiftsincident till IMY | Dataskyddsansvarig | VD | artikel 33 dataskyddsförordningen |
+| Svar på GDPR-begäran | Dataskyddsombudet | Beslutsfattare | artikel 12 dataskyddsförordningen |
+| Anmälan av personuppgiftsincident till IMY | Dataskyddsombudet | Styrelsens ordförande | artikel 33 dataskyddsförordningen |
 
 ## Namngivna delegater
 - Beslutsfattare: {{beslutsfattare_namn}}, delegationsbeslut {{delegationsbeslut_ref}}
 - Ersättande beslutsfattare: {{ersattare_namn}}
 - Registrator: {{registrator_namn}}
-- Dataskyddsansvarig: {{dataskyddsansvarig_namn}}
+- Dataskyddsombud: {{dataskyddsombud}}
 
 ## Regler
 - Delegaten får alltid lämna över ett ärende till styrelsen om det är principiellt viktigt.

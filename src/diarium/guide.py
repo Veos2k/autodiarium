@@ -182,7 +182,9 @@ def sidtext(conn, user, sida):
     m = re.fullmatch(r"/handlingar/(\d+)", vag)
     if m:
         h = conn.execute("SELECT granskad_av, arende_id, riktning FROM handling WHERE id = ?", (int(m.group(1)),)).fetchone()
-        if h and not h["granskad_av"]:
+        if h and not h["granskad_av"] and (user or {}).get("roll") != "ADMIN":
+            fas, text = "in", "AI-stödet har föreslagit uppgifterna för handlingen. Registratorn granskar dem."
+        elif h and not h["granskad_av"]:
             fas, text = "in", ("AI-stödet har föreslagit uppgifterna för handlingen. Jämför dem med filen. Rätta det som är fel "
                                "och klicka Spara och godkänn. Hör den till en sak som redan har ett ärende? Lägg till den från ärendets sida.")
         elif h:

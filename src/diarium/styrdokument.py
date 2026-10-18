@@ -40,6 +40,8 @@ DOKUMENT = [
     ("registerforteckning", "Registerförteckning", "dokument/registerforteckning", 2027, "Styrelsen", "GDPR art. 30"),
     ("rutin_registrerades_rattigheter", "Rutin för de registrerades rättigheter",
      "dokument/rutin_registrerades_rattigheter", 2027, "Styrelsen", "GDPR art. 12 och 15–21"),
+    ("rutin_krankning_diarium", "Rutin: anmälan om kränkande behandling till diariet", "dokument/rutin_krankning_diarium",
+     2027, "Styrelsen", "6 kap. 10 och 10 a §§ skollagen"),
     ("incidentrutin", "Rutin: personuppgiftsincident", "dokument/incidentrutin", 2027, "Styrelsen", "GDPR art. 33–34"),
     ("konsekvensbedomning", "Konsekvensbedömning för diariet och AI-stödet", "dokument/konsekvensbedomning", 2027,
      "Styrelsen", "GDPR art. 35"),

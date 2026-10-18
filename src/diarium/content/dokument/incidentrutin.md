@@ -1,6 +1,6 @@
 id: incidentrutin
 kategori: dokument
-variabler: ["dataskyddsansvarig_kontakt", "ort", "datum", "underskrift_namn", "underskrift_roll", "version", "faststalld_datum", "faststalld_av", "tidigare_version"]
+variabler: ["dataskyddsombud", "ort", "datum", "underskrift_namn", "underskrift_roll", "version", "faststalld_datum", "faststalld_av", "tidigare_version"]
 nar_anvands: När någon upptäcker att personuppgifter har kommit i orätta händer, förstörts eller ändrats.
 ---
 
@@ -14,7 +14,7 @@ Säkerställer att incidenter hanteras snabbt och anmäls till IMY i tid.
 - Artikel 34: information till de registrerade vid hög risk.
 
 ## Steg
-1. **Upptäck och rapportera.** Den som upptäcker en incident meddelar dataskyddsansvarig direkt: {{dataskyddsansvarig_kontakt}}. Klockan börjar gå när vi fick kännedom.
+1. **Upptäck och rapportera.** Den som upptäcker en incident meddelar dataskyddsombudet direkt: {{dataskyddsombud}}. Klockan börjar gå när vi fick kännedom.
 2. **Begränsa.** Stoppa läckan: spärra konton, återkalla utskick, byt lösenord.
 3. **Bedöm.** Vilka uppgifter, hur många personer, vilken risk? Dokumentera i ärendet.
 4. **Anmäl.** Om incidenten inte är osannolik att medföra risk: anmäl till IMY inom 72 timmar. Är det försenat: ange skälen.

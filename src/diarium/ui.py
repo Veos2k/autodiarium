@@ -144,6 +144,17 @@ def fyll_uppgifter(html):
         conn.close()
     varden = {plats: s.get(nyckel) for nyckel, plats, _ in UPPGIFTER}
     varden["kammarratt"] = domstol
+    try:  # samma uppgifter som styrdokumenten fylls med (organisationsnummer, dataskyddsombud …)
+        from .styrdokument import varden as _sd_varden
+        _c2 = _get_db()
+        try:
+            for k, v in _sd_varden(_c2).items():
+                if k != "forteckning":
+                    varden.setdefault(k, v) if varden.get(k) else varden.__setitem__(k, v)
+        finally:
+            _c2.close()
+    except Exception:
+        pass
     varden["avgift_text"] = avgift_text(s)
     varden["mal_utan"], varden["mal_med"] = mal_text(mal["utan"]), mal_text(mal["med"])
     etikett = {plats: e for _, plats, e in UPPGIFTER}
@@ -2708,7 +2719,16 @@ def register_ui_routes(app):
                             heading = line[2:].strip()
                             break
                     file_items.append({"namn": f[:-3], "heading": heading})
-                sections.append({"mapp": mapp, "titel": section_titlar[mapp], "file_items": file_items})
+                if mapp == "dokument":
+                    # Styrdokumenten (som styrelsen fastställer) för sig, och mallarna att fylla i för sig (användaren 2026-10-18).
+                    from .styrdokument import MALL
+                    styr = {m.split("/", 1)[1] for m in MALL.values() if m and m.startswith("dokument/")}
+                    sections.append({"mapp": mapp, "titel": "Styrdokument (fastställs av styrelsen)",
+                                     "file_items": [f for f in file_items if f["namn"] in styr]})
+                    sections.append({"mapp": mapp, "titel": "Mallar att fylla i",
+                                     "file_items": [f for f in file_items if f["namn"] not in styr]})
+                else:
+                    sections.append({"mapp": mapp, "titel": section_titlar[mapp], "file_items": file_items})
         
         # Add onboarding
         onboarding_path = os.path.join(CONTENT_DIR, "onboarding.md")
