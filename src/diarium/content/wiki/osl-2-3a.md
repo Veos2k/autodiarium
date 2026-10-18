@@ -33,5 +33,5 @@ Från 2027-01-01 gäller offentlighetsprincipen hos fristående skolor. Alla få
 - Handlingar från före 2027 är inte allmänna handlingar enligt de här reglerna.
 
 ## Hur systemet hjälper till
-- En handling som kom in före 2027-01-01 märks "Före 2027". Den hanteras inte som allmän handling.
+- En handling som kom in före 2027-01-01 märks "Från före 2027 (inte allmän)". Den hanteras inte som allmän handling.
 - Systemet räknar ut vilka regler som gäller vid varje tidpunkt: lättnadsregler 2027–2028, fulla regler från 2029.

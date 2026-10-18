@@ -23,7 +23,7 @@ Den anställda som ansvarar för handlingen prövar i första hand om den ska l�
 
 Huvudmannen ska pröva frågan om den anställda säger nej, eller lämnar ut med förbehåll, och sökanden begär det. **Sökanden ska få veta att hen kan begära huvudmannens prövning, och att det krävs ett skriftligt beslut för att kunna överklaga.**
 
-**I systemet:** en registrator får lämna ut handlingar i sin helhet. Allt annat – maskning, delvis avslag och avslag – beslutas av en beslutsfattare med delegation. Beslutet blir ett skriftligt dokument med lagrum och besvärshänvisning.
+**I systemet:** en registrator får lämna ut handlingar i sin helhet. Allt annat – maskning, delvis avslag och avslag – beslutas av den som har delegation att besluta. Det är oftast beslutsfattaren, men registratorn eller systemadminen kan också ingå i delegationsbeslutet. Beslutet blir ett skriftligt dokument med lagrum och besvärshänvisning.
 
 ## 6 kap. 4 § – uppgift ur en handling {#p4}
 Vi ska på begäran lämna en uppgift ur en allmän handling, om den inte är sekretessbelagd eller om det skulle hindra arbetet. Det kan till exempel vara en fråga per telefon om ett datum.

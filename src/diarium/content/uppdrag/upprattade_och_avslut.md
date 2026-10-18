@@ -8,21 +8,20 @@ Hantera upprättade handlingar (P6) och ärendeavslut.
 - När ärende ska avslutas
 
 ## Verktyg i ordning
-1. AI:n registrerar upprättad handling (BCC till arkiv@ eller uppladdning)
-2. Admin avslutar ärende via UI
+1. En upprättad handling kommer in via BCC till arkiv@ eller uppladdning. AI:n klassar den (handling_klassa)
+2. Registratorn kopplar handlingen till ärendet och avslutar ärendet i webben
 
 ## Regler
-- Upprättad handling: registreras direkt, kopplas till ärende
+- Upprättad handling: klassas direkt. En människa kopplar den till ärendet
 - Ärendeavslut: bara en människa avslutar och återöppnar ärenden, aldrig AI:n
 - Avsluta ärende när begäran är hanterad
 
 ## Specialfall
-- Upprättad handling utan ärende: skapa ärende
-- Ärende med öppna underärenden: avsluta först underärenden
-- Avslutat ärende återöppnas: Admin godkänner
+- Upprättad handling utan ärende: föreslå i motiveringen att registratorn skapar ett ärende
+- Avslutat ärende återöppnas: registratorn gör det
 - Upprättad handling med sekretess: markera korrekt
 - Många avslutade ärenden återöppnas: granska varför
-- Upprättad handling i fel ärende: flytta via rättelseprocess
+- Upprättad handling i fel ärende: föreslå en rättelse (rattelse_foresla)
 
 ## Mallar
 - Inga mallar behövs.

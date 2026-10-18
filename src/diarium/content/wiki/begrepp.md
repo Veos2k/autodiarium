@@ -55,7 +55,7 @@ Ett beslut att lämna ut en handling men maska vissa uppgifter. Sökanden kan ö
 Information till sökanden om hur hen överklagar ett beslut: skriftligt, till oss, inom tre veckor från att hen fick del av beslutet (44 § förvaltningslagen).
 
 ## Ärende {#arende}
-En sak som skolan handlägger, med ett eget ärendenummer (till exempel 2027-0004). Handlingarna som hör till saken samlas i ärendet. I Autodiarium är varje begäran också ett ärende. Därför visar Sök, fliken Ärenden, både vanliga ärenden och begäran. Knapparna Alla, Ärenden och Begäran visar vad listan innehåller. Idag räknar dem var för sig.
+En sak som skolan handlägger, med ett eget ärendenummer (till exempel 2027-0004). Handlingarna som hör till saken samlas i ärendet. I Autodiarium är varje begäran också ett ärende. Därför visar Sök, fliken Ärenden, både vanliga ärenden och begäran. Knapparna Alla, Allmän och Begäran visar vad listan innehåller. Sidan Idag räknar dem var för sig.
 
 ## Utlämnandeärende {#utlamnandearende}
 Ett ärende där någon har begärt att få ta del av en allmän handling och där vi prövar om den kan lämnas ut. I Autodiarium heter det **begäran**. Det har ett eget ärendenummer som andra ärenden.

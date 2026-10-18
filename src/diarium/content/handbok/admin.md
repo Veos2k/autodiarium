@@ -132,7 +132,7 @@ Det finns fyra roller:
 - **Systemadmin:** gör allt som registratorn gör. Sköter dessutom användare och roller, säkerhetskopian och standardtemat för alla.
 - **Registrator:** registrerar, hanterar begäranden om handlingar och sköter huvudmannens uppgifter, avgifter, delegationen, informationshanteringsplanen och lagwikin.
 - **Beslutsfattare:** registrerar och hanterar begäranden. Beslutar om maskning och avslag om hen finns med i delegationsbeslutet.
-- **Revisor:** läser och kontrollerar loggen. Ser inga handlingar och ändrar ingenting.
+- **Revisor:** läser och kontrollerar loggen. Kan söka och bläddra bland diariets uppgifter och göra stickprov under Granskning. Öppnar en fil bara med ett skäl som loggas. Ändrar ingenting.
 
 En beslutsfattare måste ha en hänvisning till delegationsbeslut. Ersättare vid semester och sjukdom utses i delegationsordningen och läggs in som egen användare med egen hänvisning. Dela aldrig inloggning.
 Systemadminen lägger till användare under **Inställningar → Användare**. Ge varje person en egen kod och lämna den personligen.

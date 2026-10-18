@@ -24,7 +24,7 @@ Registret ska visa datum, diarienummer, avsändare eller mottagare, och i korthe
 **I systemet:** AI:n skriver en beskrivning utan namn och känsliga uppgifter. Då kan diariet visas för alla, också när handlingen är hemlig.
 
 ## Dölj i diariet – vad ska döljas? {#dolj}
-På sidan för en handling finns rutan **Dölj i diariet** under avsändare och mottagare. Rutan döljer bara det fältet. Beskrivningen kan inte döljas: den skrivs alltid neutral, så att den kan synas. I det offentliga diariet står då [sekretess] i stället. Handlingen finns ändå med i diariet, med datum och diarienummer.
+På sidan för en handling finns rutorna **Dölj avsändaren i diariet** och **Dölj mottagaren i diariet**. Rutan döljer bara det fältet. Beskrivningen kan inte döljas: den skrivs alltid neutral, så att den kan synas. I det offentliga diariet står då [sekretess] i stället. Handlingen finns ändå med i diariet, med datum och diarienummer.
 
 Lagen säger: dölj avsändare, mottagare eller beskrivning **om det behövs** för att resten av diariet ska kunna visas (5 kap. 2 § andra stycket). Här skriver vi alltid beskrivningen så att den kan synas, och döljer bara avsändare eller mottagare. Dölj alltså så lite som möjligt.
 

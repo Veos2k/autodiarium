@@ -8,7 +8,7 @@ Every person who logs in has one role. The role decides which pages they see and
 | System administrator | `SYSADMIN` | Systemadmin | Everything the registrar can do, plus users and roles, backups and the default theme |
 | Registrar | `ADMIN` | Registrator | The person who keeps the diarium: registration, requests, operator details, fees, delegation, plan, law wiki |
 | Decision-maker | `BESLUTSFATTARE` | Beslutsfattare | The principal (*rektor*) or the head of the operator |
-| Auditor | `REVISOR` | Revisor | Checks the log. Cannot see documents or change anything. |
+| Auditor | `REVISOR` | Revisor | Checks the log. Can search and browse the register entries; opens a file only with a stated reason, which is logged. Cannot change anything. |
 
 The AI assistant has **no role** in the web interface. It works only through the [MCP tools](mcp-tools.md), and it
 can never decide, release or approve anything. See [People decide, the AI proposes](../explanation/human-in-the-loop.md).

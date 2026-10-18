@@ -8,7 +8,7 @@ AI:n skriver utkast till beskrivning enligt SL 29:16 e. Beslutsfattare faststäl
 - Vid organisationsförändring
 
 ## Verktyg i ordning
-1. Samla information om enheter (installningar)
+1. Samla information om enheter (skolans uppgifter under Inställningar)
 2. Samla information om sekretesskatalog
 3. Skapa utkast med mall beskrivning_16e
 

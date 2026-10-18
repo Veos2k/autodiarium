@@ -11,7 +11,7 @@ Vid begäran om allmän handling (P2), för varje träff i sökningen.
 2. `maskning_foresla` – föreslå maskning för DELVIS. Ange texten som ska döljas, till exempel `{"text": "Elsa Svensson", "lagrum": "OSL 23:2"}`. Servern hittar rutorna på alla sidor. Ange `sida` (räknas från 0) bara om texten ska döljas på en enda sida.
 
 ## Regler
-- Skriver den som begär att hen är vårdnadshavare och begär uppgifter om sitt eget barn: maska inte uppgifterna om barnet, bara om andra personer. Sekretessen för barnet gäller i regel inte mot vårdnadshavaren, om inte barnet kan lida betydande men (12 kap. 3 § OSL) [kontrollera]. Skriv det i motiveringen. Fråga aldrig vem personen är.
+- Om den som begär skriver att hen är vårdnadshavare och begär uppgifter om sitt eget barn: maska inte uppgifterna om barnet, bara om andra personer. Sekretessen för barnet gäller i regel inte mot vårdnadshavaren, om inte barnet kan lida betydande men (12 kap. 3 § OSL) [kontrollera]. Skriv det i motiveringen. Fråga aldrig vem personen är.
 - Prövning per uppgift, ej per handling.
 - OFFENTLIG: ingen lagrum/motivering krävs.
 - DELVIS/SEKRETESS: kräver lagrum + motivering.
