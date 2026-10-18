@@ -88,6 +88,8 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `GET` | `/installningar` | ADMIN | Settings |
 | `GET` | `/installningar/ihp` | ADMIN | The information management plan |
 | `GET` | `/installningar/ihp/ai/{jid}` | ADMIN | The AI's state while it reviews or changes the plan |
+| `GET` | `/installningar/styrdokument` | ADMIN | Governing documents: what applies, what awaits signing, what is missing |
+| `GET` | `/installningar/styrdokument/{nyckel}` | ADMIN | One governing document: state, text and signing |
 | `GET` | `/installningar/lagwiki` | ADMIN | Law wiki updates |
 | `GET` | `/installningar/lagwiki/lage` | ADMIN | The state of a running law text check |
 | `GET` | `/logg/verifiera` | REVISOR | Check the log (page) |
@@ -259,11 +261,14 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/ihp/ai/{jid}/avsla` | ADMIN | Reject the AI's proposed plan change |
 | `POST` | `/api/ihp/ai/{jid}/godkann` | ADMIN | Accept the AI's proposed plan change |
 | `POST` | `/api/ihp/andra` | ADMIN | Ask the AI to change the plan draft according to an instruction |
-| `POST` | `/api/ihp/fastsla` | ADMIN | Adopt the plan draft (requires a review of the same draft) |
 | `POST` | `/api/ihp/granska` | ADMIN | Let the AI review the plan draft against the laws |
-| `POST` | `/api/ihp/handling` | ADMIN | Register the adopted plan as a document |
 | `POST` | `/api/ihp/mall` | ADMIN | Replace the draft with the template |
+| `POST` | `/api/ihp/underskrift` | ADMIN | Turn the reviewed plan draft into a governing document for the board to sign (the plan applies once the signed copy is registered) |
 | `POST` | `/api/ihp/utkast` | ADMIN | Save the plan draft (starts an AI review) |
+| `POST` | `/api/styrdokument/{nyckel}/utkast` | ADMIN | Make a draft of a governing document for signing |
+| `GET` | `/api/styrdokument/{id}/pdf` | ADMIN | The draft as a PDF with a control code |
+| `POST` | `/api/styrdokument/{id}/underskriven` | ADMIN | Register the signed document (scanned, or a digitally signed PDF); it then applies |
+| `POST` | `/api/styrdokument/{id}/ta-bort` | ADMIN | Delete a draft that awaits signing |
 
 ## Law wiki
 

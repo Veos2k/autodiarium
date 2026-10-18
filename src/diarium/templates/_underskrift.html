@@ -1,0 +1,20 @@
+{# Ett styrdokument som väntar på underskrift: ladda ner, skriv under (papper eller digitalt), ladda upp. sd: utkastet. #}
+<div class="delegation-utkast" id="underskrift">
+<h4><span class="badge badge-varning">Väntar på underskrift</span> {{ sd.titel }}</h4>
+<p>Kontrollkod: <strong>{{ sd.kod }}</strong>. Dokumentet gäller först när det underskrivna dokumentet är registrerat här.</p>
+<ol>
+    <li><a href="/api/styrdokument/{{ sd.id }}/pdf">Ladda ner dokumentet (PDF)</a>.</li>
+    <li>{{ sd.beslutas_av }} skriver under. Antingen på papper, eller digitalt i en tjänst för e-underskrift, till exempel med BankID.</li>
+    <li>Ladda upp det underskrivna dokumentet här: det skannade pappret, eller den signerade PDF:en.</li>
+</ol>
+<form hx-post="/api/styrdokument/{{ sd.id }}/underskriven" hx-encoding="multipart/form-data" hx-disabled-elt="button" data-kraver-inmatning>
+    <div class="form-row"><label for="sd-fil-{{ sd.id }}">Det underskrivna dokumentet (PDF, JPG eller PNG)</label>
+        <input type="file" id="sd-fil-{{ sd.id }}" name="file" accept=".pdf,.jpg,.jpeg,.png" required></div>
+    <label><input type="checkbox" name="bekraftar" value="1"> Dokumentet är underskrivet på papper, och kontrollkoden {{ sd.kod }} står på det.</label>
+    <p><small>En digitalt signerad PDF känner diariet igen själv. Då behöver du inte kryssa i rutan.</small></p>
+    <div class="knapprad"><button type="submit">Registrera det underskrivna dokumentet</button></div>
+</form>
+<form hx-post="/api/styrdokument/{{ sd.id }}/ta-bort" hx-disabled-elt="button" hx-confirm="Ta bort utkastet?" class="inline">
+    <button type="submit" class="fara">Ta bort utkastet</button>
+</form>
+</div>

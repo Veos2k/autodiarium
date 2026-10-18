@@ -1,0 +1,444 @@
+{
+ "3.1": [
+  {
+   "namn": "Betyg och betygskataloger",
+   "hantering": "ORDNAD",
+   "forvaring": "Elevregistret",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": "Bevaras",
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": "Betygskataloger bevaras för all framtid."
+  },
+  {
+   "namn": "Nationella prov – elevlösningar i svenska/sva",
+   "hantering": "ORDNAD",
+   "forvaring": "Lärplattformen",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": "Bevaras",
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": ""
+  },
+  {
+   "namn": "Nationella prov – övriga ämnen",
+   "hantering": "ORDNAD",
+   "forvaring": "Lärplattformen",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": 7,
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": "SKR anger 5 år; tillämpa minst 7 år enligt 29 kap. 16 f § skollagen."
+  },
+  {
+   "namn": "Individuell utvecklingsplan (IUP) med omdömen",
+   "hantering": "ORDNAD",
+   "forvaring": "Lärplattformen",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": 10,
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": "Gallras när eleven slutat skolan."
+  },
+  {
+   "namn": "Närvaro- och frånvarouppgifter",
+   "hantering": "ORDNAD",
+   "forvaring": "Lärplattformen",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": 7,
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": "Gallras vid inaktualitet."
+  },
+  {
+   "namn": "Lektionsplanering och undervisningsplanering",
+   "hantering": "ORDNAD",
+   "forvaring": "Lärplattformen",
+   "sekretess": "",
+   "personuppgifter": "NEJ",
+   "bevarande": 7,
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": "Bevaras i urval; kan gallras vid inaktualitet."
+  },
+  {
+   "namn": "Elevförteckningar och klasslistor",
+   "hantering": "ORDNAD",
+   "forvaring": "Elevregistret",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": "Bevaras",
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": "Särskilt vid mottagande i annan kommun."
+  },
+  {
+   "namn": "Prov och bedömningsunderlag (övriga)",
+   "hantering": "ORDNAD",
+   "forvaring": "Lärplattformen",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": 7,
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": "Gallras vid inaktualitet."
+  }
+ ],
+ "3.2": [
+  {
+   "namn": "Pedagogisk dokumentation (kontinuerlig)",
+   "hantering": "ORDNAD",
+   "forvaring": "Lärplattformen",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": 7,
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": "Kan gallras vid inaktualitet; bevara om betydelsefull."
+  },
+  {
+   "namn": "Utvecklingssamtal och omdömen",
+   "hantering": "ORDNAD",
+   "forvaring": "Lärplattformen",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": 7,
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": "Del av IUP/betyg; bevara i urval."
+  },
+  {
+   "namn": "Elevlösningar (ej nationella prov)",
+   "hantering": "ORDNAD",
+   "forvaring": "Lärplattformen",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": 7,
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": "Gallras vid inaktualitet."
+  },
+  {
+   "namn": "Pedagogisk dokumentation i förskolan",
+   "hantering": "ORDNAD",
+   "forvaring": "Lärplattformen",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": 7,
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": "Kan gallras vid inaktualitet."
+  },
+  {
+   "namn": "Bild-, film- och ljudmaterial av pedagogisk betydelse",
+   "hantering": "ORDNAD",
+   "forvaring": "Lärplattformen",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": "Bevaras",
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": ""
+  },
+  {
+   "namn": "Dokumentation av extra anpassningar och särskilt stöd",
+   "hantering": "REGISTRERAS",
+   "forvaring": "Lärplattformen",
+   "sekretess": "23 kap. 2 § OSL",
+   "personuppgifter": "JA",
+   "bevarande": 10,
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": "Gallras när eleven slutat skolan."
+  }
+ ],
+ "3.3": [
+  {
+   "namn": "Patientjournaler (medicinsk elevhälsa)",
+   "hantering": "REGISTRERAS",
+   "forvaring": "Elevhälsans journalsystem",
+   "sekretess": "25 kap. 1 § OSL",
+   "personuppgifter": "KANSLIGA",
+   "bevarande": "Bevaras",
+   "stod": "SKR gallringsråd (praxis). Minst tio år enligt patientdatalagen.",
+   "anmarkning": "Vårdgivare ansvarig; överlämnas vid upphörande."
+  },
+  {
+   "namn": "Åtgärdsprogram",
+   "hantering": "REGISTRERAS",
+   "forvaring": "Elevakten",
+   "sekretess": "23 kap. 2 § OSL",
+   "personuppgifter": "KANSLIGA",
+   "bevarande": "Bevaras",
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": ""
+  },
+  {
+   "namn": "Orosanmälan till socialtjänsten",
+   "hantering": "REGISTRERAS",
+   "forvaring": "Diariet",
+   "sekretess": "23 kap. 2 § OSL",
+   "personuppgifter": "KANSLIGA",
+   "bevarande": "Bevaras",
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": ""
+  },
+  {
+   "namn": "EHT-protokoll (elevhälsoteam)",
+   "hantering": "REGISTRERAS",
+   "forvaring": "Diariet",
+   "sekretess": "23 kap. 2 § OSL",
+   "personuppgifter": "KANSLIGA",
+   "bevarande": "Bevaras",
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": ""
+  },
+  {
+   "namn": "Olycksfalls- och incidentrapporter",
+   "hantering": "REGISTRERAS",
+   "forvaring": "Diariet",
+   "sekretess": "21 kap. 1 § OSL",
+   "personuppgifter": "KANSLIGA",
+   "bevarande": "Bevaras",
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": ""
+  },
+  {
+   "namn": "Skolpsykolog- och kuratorjournaler samt utredningar",
+   "hantering": "REGISTRERAS",
+   "forvaring": "Elevhälsans journalsystem",
+   "sekretess": "23 kap. 2 § OSL",
+   "personuppgifter": "KANSLIGA",
+   "bevarande": "Bevaras",
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": ""
+  },
+  {
+   "namn": "Övrig elevhälsa",
+   "hantering": "REGISTRERAS",
+   "forvaring": "Diariet",
+   "sekretess": "23 kap. 2 § OSL",
+   "personuppgifter": "JA",
+   "bevarande": "Bevaras",
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": ""
+  }
+ ],
+ "3.4": [
+  {
+   "namn": "Personalakter",
+   "hantering": "REGISTRERAS",
+   "forvaring": "Personalakten",
+   "sekretess": "39 kap. 2 § OSL",
+   "personuppgifter": "JA",
+   "bevarande": 10,
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": "Under anställning och viss tid efter."
+  },
+  {
+   "namn": "Anställningsavtal",
+   "hantering": "REGISTRERAS",
+   "forvaring": "Personalakten",
+   "sekretess": "39 kap. 2 § OSL",
+   "personuppgifter": "JA",
+   "bevarande": "Bevaras",
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": "Behövs för pension och intyg."
+  },
+  {
+   "namn": "Löneuppgifter",
+   "hantering": "REGISTRERAS",
+   "forvaring": "Lönesystemet",
+   "sekretess": "39 kap. 2 § OSL",
+   "personuppgifter": "JA",
+   "bevarande": 7,
+   "stod": "Bokföringslagen 7 kap. 2 §",
+   "anmarkning": ""
+  },
+  {
+   "namn": "Kopia av lärarlegitimation",
+   "hantering": "REGISTRERAS",
+   "forvaring": "Lönesystemet",
+   "sekretess": "39 kap. 2 § OSL",
+   "personuppgifter": "JA",
+   "bevarande": 7,
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": "Gallras sju år efter att anställningen slutade."
+  },
+  {
+   "namn": "Personalscheman",
+   "hantering": "ORDNAD",
+   "forvaring": "Personalsystemet",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": 7,
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": "Kan gallras tidigare om kommunens gallringsbeslut tillåter det."
+  },
+  {
+   "namn": "VFU-handlingar",
+   "hantering": "ORDNAD",
+   "forvaring": "Diariet",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": 7,
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": "Kan gallras tidigare om kommunens gallringsbeslut tillåter det."
+  },
+  {
+   "namn": "Anteckning om uppvisat utdrag ur belastningsregistret",
+   "hantering": "REGISTRERAS",
+   "forvaring": "Personalakten",
+   "sekretess": "39 kap. 2 § OSL",
+   "personuppgifter": "JA",
+   "bevarande": 7,
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": "Själva utdraget lämnas tillbaka. Spara bara att det har visats."
+  }
+ ],
+ "3.5": [
+  {
+   "namn": "Räkenskapshandlingar (bokföring)",
+   "hantering": "ORDNAD",
+   "forvaring": "Ekonomisystemet",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": 7,
+   "stod": "Bokföringslagen 7 kap. 2 §",
+   "anmarkning": ""
+  },
+  {
+   "namn": "Underlag för bidrag från kommunen (skolpeng)",
+   "hantering": "ORDNAD",
+   "forvaring": "Ekonomisystemet",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": 10,
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": ""
+  },
+  {
+   "namn": "Ansökningar och beslut om statsbidrag",
+   "hantering": "REGISTRERAS",
+   "forvaring": "Diariet",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": "Bevaras",
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": ""
+  },
+  {
+   "namn": "Beslut om bidrag från hemkommunen",
+   "hantering": "REGISTRERAS",
+   "forvaring": "Diariet",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": "Bevaras",
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": ""
+  },
+  {
+   "namn": "Löpande statsbidragsansökningar och rekvisitioner",
+   "hantering": "ORDNAD",
+   "forvaring": "Ekonomisystemet",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": 7,
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": ""
+  },
+  {
+   "namn": "Leverantörsfakturor och kvitton",
+   "hantering": "ORDNAD",
+   "forvaring": "Ekonomisystemet",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": 7,
+   "stod": "Bokföringslagen 7 kap. 2 §",
+   "anmarkning": ""
+  }
+ ],
+ "9.9": [
+  {
+   "namn": "Protokoll (styrelse, utskott, arbetsgrupper)",
+   "hantering": "REGISTRERAS",
+   "forvaring": "Diariet",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": "Bevaras",
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": ""
+  },
+  {
+   "namn": "Styrdokument, policyer, reglementen och arbetsordningar",
+   "hantering": "ORDNAD",
+   "forvaring": "Diariet",
+   "sekretess": "",
+   "personuppgifter": "NEJ",
+   "bevarande": "Bevaras",
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": ""
+  },
+  {
+   "namn": "Avtal och överenskommelser",
+   "hantering": "REGISTRERAS",
+   "forvaring": "Diariet",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": "Bevaras",
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": ""
+  },
+  {
+   "namn": "Arkivbeskrivningar, arkivförteckningar och informationshanteringsplan",
+   "hantering": "ORDNAD",
+   "forvaring": "Diariet",
+   "sekretess": "",
+   "personuppgifter": "NEJ",
+   "bevarande": "Bevaras",
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": ""
+  },
+  {
+   "namn": "Föredragningslistor och kallelser",
+   "hantering": "ORDNAD",
+   "forvaring": "Diariet",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": 7,
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": "SKR anger 2 år om inte register till protokoll."
+  },
+  {
+   "namn": "Korrespondens av tillfällig betydelse",
+   "hantering": "RINGA",
+   "forvaring": "Diariet",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": 7,
+   "stod": "29 kap. 16 e–16 f §§ skollagen",
+   "anmarkning": "Behöver inte hållas ordnad. Kan gallras tidigare om kommunens gallringsbeslut tillåter det."
+  },
+  {
+   "namn": "Fotografier, film och ljud av betydelse",
+   "hantering": "ORDNAD",
+   "forvaring": "Diariet",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": "Bevaras",
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": ""
+  },
+  {
+   "namn": "Handlingar av ringa betydelse",
+   "hantering": "RINGA",
+   "forvaring": "Diariet",
+   "sekretess": "",
+   "personuppgifter": "NEJ",
+   "bevarande": 7,
+   "stod": "29 kap. 16 e–16 f §§ skollagen",
+   "anmarkning": "Till exempel reklam och kallelser till interna möten. Kan gallras tidigare om kommunens gallringsbeslut tillåter det."
+  },
+  {
+   "namn": "Korrespondens av varaktig betydelse",
+   "hantering": "ORDNAD",
+   "forvaring": "Diariet",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": "Bevaras",
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": ""
+  }
+ ]
+}

@@ -174,12 +174,20 @@ Från 2029-01-01 byter systemet själv till fulla regler: registrering, skyndsam
 
 **Lagwikin hålls aktuell.** Under Inställningar, **Lagwikin**, ser du när lagtexten senast jämfördes med källorna: riksdagen.se (Riksdagens öppna data) för svensk lag och EU:s publikationsbyrå för EU-förordningarna. För en EU-förordning hämtas den senaste konsoliderade versionen, där alla ändringar är införda, och sidan visar vilka akter som har ändrat den. Välj om det ska ske en gång per år (i januari), två gånger per år (januari och juli) eller bara när du klickar **Kontrollera nu**. Har en paragraf som en wikisida bygger på ändrats, skriver AI-stödet ett utkast till en ny sida. Du ser lagändringen före och efter och vad som ändras på sidan. Du kan ändra texten, och klickar sedan **Godkänn den nya sidan** eller **Behåll sidan som den är**. Inget ändras i wikin utan att du har godkänt det.
 
-**Informationshanteringsplan.** Under Inställningar finns planen som beskriver skolans handlingar, hur de hanteras och hur länge de bevaras. Den gällande planen styr bevarandetiderna i diariet.
+**Styrdokument.** Under Inställningar, **Styrdokument**, ser du alla planer, rutiner och beslut som styrelsen fastställer. Översikten delar upp dem i det som saknas, det som väntar på underskrift, det som ska ses över och det som är underskrivet och gäller. Idag visar också hur många som saknas eller väntar.
+1. Öppna dokumentet. Texten kommer från en mall, med huvudmannens uppgifter ifyllda. Det som inte går att fylla i står inom dubbla klamrar, till exempel kommunens gallringsbeslut. Skriv in rätt uppgift och ändra det som inte stämmer för er.
+2. Klicka **Gör dokumentet för underskrift** och ladda ner PDF:en. Den har en kontrollkod på varje sida.
+3. Styrelsen skriver under. Antingen på papper, eller digitalt i en tjänst för e-underskrift, till exempel med BankID.
+4. Ladda upp det underskrivna dokumentet: det skannade pappret eller den signerade PDF:en. En digitalt signerad PDF känner diariet igen. Den måste ha samma kontrollkod. Det osignerade utkastet går inte att registrera.
+5. Dokumentet registreras i diariet och gäller från den dagen. Ett nytt dokument ersätter det gamla. Efter ett år står dokumentet under **Dags att se över**.
+
+**Informationshanteringsplan.** Under Inställningar finns planen som beskriver skolans handlingar, hur de hanteras och hur länge de bevaras. Styrelsen fastställer den, på samma sätt som de andra styrdokumenten. Den gällande planen styr bevarandetiderna i diariet.
 1. Öppna **Informationshanteringsplan**. En ny skola får en mall. Har skolan redan en plan, välj **Vi har en egen plan och behåller den**, skriv var den finns, och ange bara bevarandetiderna.
-2. Fyll i det som står under **Det här behöver planen veta**, till exempel organisationsnummer och kommun. Ändra processerna och rutinerna om de inte stämmer, och klicka **Spara utkastet**.
+2. Fyll i det som står under **Det här behöver planen veta**, till exempel organisationsnummer och kommun. Varje process har en rad per typ av handling: hantering, var den finns, sekretess, personuppgifter, bevarande och stöd. Under **Så fyller du i raderna** står vad varje kolumn betyder. En tid under sju år går bara att spara om du skriver kommunens gallringsbeslut som stöd. Ändra processerna och rutinerna om de inte stämmer, och klicka **Spara utkastet**.
 3. Vill du att AI-stödet ändrar något, skriv det under **Be AI-stödet ändra planen**. Du ser vad som ändras och godkänner eller avslår.
-4. Klicka **Granska med AI-stödet**. AI-stödet granskar planen mot skollagen, offentlighets- och sekretesslagen och arkivlagen. Hittar det brister, visas de. AI-stödet kan ha fel, eller så står det som saknas i ett annat dokument: du får fastställa planen ändå, men du måste kryssa i att du har läst synpunkterna.
-5. Klicka **Fastställ planen**. Sedan kan du registrera den som en handling i diariet.
+4. Klicka **Granska med AI-stödet**. AI-stödet granskar planen mot skollagen, offentlighets- och sekretesslagen och arkivlagen. Hittar det brister, visas de. AI-stödet kan ha fel, eller så står det som saknas i ett annat dokument: du får skicka planen till styrelsen ändå, men du måste kryssa i att du har läst synpunkterna.
+5. Klicka **Gör dokumentet för styrelsens underskrift** och ladda ner PDF:en. Styrelsen skriver under, på papper eller digitalt.
+6. Ladda upp den underskrivna planen. Den registreras i diariet, och först då gäller den och styr bevarandetiderna. Ändrar du planen innan den är underskriven, tas utkastet bort och du gör ett nytt.
 
 ## Intag
 - **arkiv@:** hämtas automatiskt. Kontrollera varje morgon att det har kommit in mejl det senaste dygnet. Kommer inget: se felsökning.

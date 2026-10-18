@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "_tillbaka.html" import tillbaka_lank %}
+{% block title %}Styrdokument - Autodiarium{% endblock %}
+{% block heading %}Styrdokument{% endblock %}
+{% block tillbaka %}{{ tillbaka_lank("/installningar", "Till Inställningar") }}{% endblock %}
+{% block content %}
+<p>Planer, rutiner och beslut som styrelsen fastställer. Ett dokument gäller först när det är underskrivet och registrerat i diariet. Så gör du:</p>
+<ol>
+    <li>Öppna dokumentet, läs mallen och fyll i det som saknas.</li>
+    <li>Klicka <strong>Gör dokumentet för underskrift</strong> och ladda ner PDF:en.</li>
+    <li>Styrelsen skriver under, på papper eller digitalt (till exempel med BankID).</li>
+    <li>Ladda upp det underskrivna dokumentet. Då registreras det i diariet och gäller.</li>
+</ol>
+
+<section class="kort" id="sammanfattning">
+<h2>Läget</h2>
+<ul class="lista">
+{% for rubrik, lista in grupper %}<li><a href="#grupp-{{ loop.index }}">{{ rubrik }}</a>: <strong>{{ lista | length }}</strong></li>{% endfor %}
+</ul>
+</section>
+
+{% for rubrik, lista in grupper %}{% if lista %}
+<section class="kort" id="grupp-{{ loop.index }}">
+<h2>{{ rubrik }}</h2>
+<div class="tabellram"><table class="styrdokument">
+<thead><tr><th scope="col">Dokument</th><th scope="col">Läge</th><th scope="col">Krävs från</th><th scope="col">Beslutas av</th><th scope="col">Lagstöd</th></tr></thead>
+<tbody>{% for d in lista %}
+<tr data-lage="{{ d.kod }}">
+<td><a href="{{ d.lank }}">{{ d.titel }}</a></td>
+<td>{% if d.kod == "GALLER" %}<span class="badge badge-ok">Gäller</span> sedan {{ d.datum | datum }}{% if d.handling_id %}, <a href="/handlingar/{{ d.handling_id }}">underskrivet{% if d.signering == "DIGITAL" %} digitalt{% endif %}</a>{% endif %}
+{% elif d.kod == "UNDERSKRIFT" %}<span class="badge badge-varning">Väntar på underskrift</span> sedan {{ d.datum | datum }}
+{% elif d.kod == "SASES_OVER" %}<span class="badge badge-varning">Dags att se över</span> fastställt {{ d.datum | datum }}{% if d.handling_id %}, <a href="/handlingar/{{ d.handling_id }}">underskrivet</a>{% endif %}
+{% else %}<span class="badge badge-fel">Saknas</span>{% endif %}</td>
+<td>{{ d.kravs }}</td><td>{{ d.beslutas_av }}</td><td><small>{{ d.lagstod }}</small></td>
+</tr>{% endfor %}</tbody></table></div>
+</section>
+{% endif %}{% endfor %}
+<p><small>Styrdokumenten ses över minst en gång om året. Ett dokument som fastställdes för mer än ett år sedan står under Dags att se över. Det gäller ändå tills ett nytt är registrerat.</small></p>
+{% endblock %}

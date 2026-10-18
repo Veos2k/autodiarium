@@ -1,9 +1,10 @@
 """Gate (senior): informationshanteringsplanen (önskemål från användaren 2026-09-28).
 
 En mall för en ny skola. Registratorn ändrar själv, eller ber AI-stödet föreslå ändringar och godkänner dem.
-Innan planen fastställs granskar AI-stödet den mot lagarna. Hittade AI-stödet brister får registratorn fastställa
-planen ändå, men måste uttryckligen säga det. Den gällande planen styr bevarandetiderna och kan bli en handling.
-En skola kan behålla sin egen plan. Saknade uppgifter blir frågor."""
+Innan planen går till styrelsen granskar AI-stödet den mot lagarna. Hittade AI-stödet brister får registratorn skicka
+planen ändå, men måste uttryckligen säga det. Styrelsen fastställer planen som delegationsbeslutet (användaren
+2026-10-18): en PDF med kontrollkod skrivs under och registreras i diariet. Först då gäller planen och styr
+bevarandetiderna. En skola kan behålla sin egen plan. Saknade uppgifter blir frågor."""
 import json
 from urllib.parse import unquote
 
@@ -37,6 +38,20 @@ def test_mall_fragor_och_eget_utkast(env):
     assert "Var finns er egen plan" in s.select_one("#fragor").get_text()
 
 
+def _registrera_underskriven(client, db):
+    """Ladda ner PDF:en och ladda upp en "skannad" underskriven plan. Returnerar handlingens id."""
+    sid = rader(db, "SELECT MAX(id) FROM styrdokument WHERE nyckel = 'ihp' AND status = 'UTKAST'")
+    pdf = client.get(f"/api/styrdokument/{sid}/pdf").content
+    h = {"X-CSRF": client.cookies.get("csrf")}
+    r = client.post(f"/api/styrdokument/{sid}/underskriven", files={"file": ("plan.pdf", pdf, "application/pdf")},
+                    data={"bekraftar": "1"}, headers=h)
+    assert r.status_code == 400 and "utan underskrifter" in r.text, "utkastet går inte att registrera osignerat"
+    r = client.post(f"/api/styrdokument/{sid}/underskriven", files={"file": ("plan.jpg", b"\xff\xd8skannad", "image/jpeg")},
+                    data={"bekraftar": "1"}, headers=h)
+    assert r.status_code == 200, r.text
+    return r.json()["handling_id"]
+
+
 def test_granska_och_fastsla_styr_bevarandetiderna_och_blir_handling(env):
     client, db = env
     logga_in(client, "ADMIN")
@@ -45,15 +60,19 @@ def test_granska_och_fastsla_styr_bevarandetiderna_och_blir_handling(env):
     assert "granskar" in unquote(r.headers["X-Klart"])
     s = BeautifulSoup(client.get("/installningar/ihp").text, "html.parser")
     assert "Inga brister" in s.select_one("#granskning").get_text()
-    assert client.post("/api/ihp/fastsla", headers=_h(client)).status_code == 200
+    assert not s.select_one("form[hx-post='/api/ihp/fastsla']"), "registratorn fastställer inte själv"
+    assert client.post("/api/ihp/underskrift", headers=_h(client)).status_code == 200
+    # Planen gäller inte förrän styrelsens underskrivna plan är registrerad.
+    assert rader(db, "SELECT bevarandetid_ar FROM process WHERE kod = '3.5'") != 12
+    s = BeautifulSoup(client.get("/installningar/ihp").text, "html.parser")
+    assert "Väntar på underskrift" in s.select_one("#lage").get_text()
+    hid = _registrera_underskriven(client, db)
     assert rader(db, "SELECT bevarandetid_ar FROM process WHERE kod = '3.5'") == 12
     s = BeautifulSoup(client.get("/installningar/ihp").text, "html.parser")
-    assert "Gällande plan" in s.select_one("#lage").get_text()
-    r = client.post("/api/ihp/handling", headers=_h(client))
-    hid = r.json()["handling_id"]
+    assert "Gäller" in s.select_one("#lage").get_text()
     assert rader(db, f"SELECT beskrivning FROM handling WHERE id = {hid}").startswith("Informationshanteringsplan")
     assert rader(db, f"SELECT riktning FROM handling WHERE id = {hid}") == "UPPRATTAD"
-    assert client.post("/api/ihp/handling", headers=_h(client)).status_code == 400, "bara en gång"
+    assert rader(db, "SELECT handling_id FROM ihp_version WHERE status = 'GALLER'") == hid
     # Utan en lyckad granskning av just det här innehållet går planen inte att fastställa.
     from diarium import ihp
 
@@ -64,7 +83,7 @@ def test_granska_och_fastsla_styr_bevarandetiderna_och_blir_handling(env):
     mp.setattr(ihp, "LLM", trasig)
     try:
         client.post("/api/ihp/utkast", data={"p_3.5_bevarandetid": "11"}, headers=_h(client))
-        assert client.post("/api/ihp/fastsla", headers=_h(client)).status_code == 400
+        assert client.post("/api/ihp/underskrift", headers=_h(client)).status_code == 400
         s = BeautifulSoup(client.get("/installningar/ihp").text, "html.parser")
         assert "kunde inte granska" in s.select_one("#fastsla").get_text() and s.select_one("#fastsla form[hx-post='/api/ihp/granska']")
     finally:
@@ -77,13 +96,15 @@ def test_brister_kan_accepteras_uttryckligen(env, monkeypatch):
     from diarium import ihp
     monkeypatch.setattr(ihp, "LLM", lambda s, p, sch: {"foljer_lagen": False, "fragor": [],
                         "brister": [{"avsnitt": "3.5 Ekonomi", "problem": "Tre år är kortare än sju.", "lagrum": "29 kap. 16 f § SL"}]})
-    client.post("/api/ihp/utkast", data={"p_3.5_bevarandetid": "3"}, headers=_h(client))
+    client.post("/api/ihp/utkast", data={"p_3.5_bevarandetid": "3", "p_3.5_gallringsbeslut_ref": "Ekerö kommuns gallringsbeslut"},
+                headers=_h(client))
     s = BeautifulSoup(client.get("/installningar/ihp").text, "html.parser")
     assert "Tre år är kortare än sju." in s.select_one("#granskning").get_text()
     assert s.select_one("#fastsla input[name=acceptera]")
-    r = client.post("/api/ihp/fastsla", headers=_h(client))
+    r = client.post("/api/ihp/underskrift", headers=_h(client))
     assert r.status_code == 400 and r.headers.get("X-Fel-Falt") == "acceptera"
-    assert client.post("/api/ihp/fastsla", data={"acceptera": "1"}, headers=_h(client)).status_code == 200
+    assert client.post("/api/ihp/underskrift", data={"acceptera": "1"}, headers=_h(client)).status_code == 200
+    _registrera_underskriven(client, db)
     assert rader(db, "SELECT granskning_accepterad FROM ihp_version WHERE status = 'GALLER'") == 1
 
 

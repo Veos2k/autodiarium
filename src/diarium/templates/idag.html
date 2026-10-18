@@ -34,6 +34,15 @@
 {% endfor %}
 <p class="knapprad"><small>Varje steg har sin färg, på alla sidor. Läs mer i <a href="/sa-arbetar-vi">Så arbetar vi</a>.</small></p>
 </section>
+{% if styrdok %}
+<section class="kort" id="styrdokument-att-gora">
+<p><strong>Styrdokument:</strong>
+{% if styrdok.SAKNAS %}<span class="badge badge-fel">{{ styrdok.SAKNAS }} saknas</span>{% endif %}
+{% if styrdok.UNDERSKRIFT %}<span class="badge badge-varning">{{ styrdok.UNDERSKRIFT }} väntar på underskrift</span>{% endif %}
+{% if styrdok.SASES_OVER %}<span class="badge badge-varning">{{ styrdok.SASES_OVER }} ska ses över</span>{% endif %}
+<a href="/installningar/styrdokument">Se vad som behöver göras</a></p>
+</section>
+{% endif %}
 {% if user.roll == "ADMIN" %}
 <section class="kort fas-yta fas-in{% if not ogranskade %} tom{% endif %}" id="granska-kort" aria-labelledby="att-granska-rubrik">
 <p class="fas fas-in">Ta emot</p>

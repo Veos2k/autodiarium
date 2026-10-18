@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "_tillbaka.html" import tillbaka_lank %}
+{% block title %}{{ d.titel }} - Autodiarium{% endblock %}
+{% block heading %}{{ d.titel }}{% endblock %}
+{% block tillbaka %}{{ tillbaka_lank("/installningar/styrdokument", "Till Styrdokument") }}{% endblock %}
+{% block content %}
+<section class="kort" id="lage">
+<h2>Läget</h2>
+{% if g %}<p><span class="badge badge-ok">Gäller</span> Registrerat {{ g.registrerad_at | datum }}. <a href="/handlingar/{{ g.handling_id }}">Öppna det underskrivna dokumentet</a>{% if g.signering == "DIGITAL" %} (underskrivet digitalt){% endif %}.</p>
+{% if d.kod == "SASES_OVER" %}<p><span class="badge badge-varning">Dags att se över</span> Det är mer än ett år sedan dokumentet fastställdes. Läs det och gör ett nytt om något har ändrats.</p>{% endif %}
+{% else %}<p><span class="badge badge-fel">Saknas</span> Det finns inget underskrivet dokument än. Det krävs från {{ d.kravs }}.</p>{% endif %}
+<p><small>Beslutas av: {{ d.beslutas_av }}. Lagstöd: {{ d.lagstod }}.</small></p>
+</section>
+
+{% if sd %}
+<section class="kort" id="vantar">
+<h2>Nästa steg: underskrift</h2>
+{% include "_underskrift.html" %}
+</section>
+{% endif %}
+
+<section class="kort" id="text">
+<h2>{% if sd %}Texten som väntar på underskrift{% elif g %}Gör en ny version{% else %}Texten{% endif %}</h2>
+{% if luckor %}<p class="notis varning" role="status">Fyll i det här innan dokumentet kan skrivas ut: {% for l in luckor %}<code>{{ "{{" }}{{ l }}{{ "}}" }}</code>{% if not loop.last %}, {% endif %}{% endfor %}. Byt varje rad med klamrar mot rätt uppgift. Uppgifter om huvudmannen fylls i av sig själva när de finns under Inställningar.</p>{% endif %}
+<p>Läs texten och ändra det som inte stämmer för er. Diariet lägger till underskrifter och kontrollkod på PDF:en.{% if sd %} Gör du ett nytt utkast, tas det som väntar bort.{% endif %}</p>
+<form hx-post="/api/styrdokument/{{ d.nyckel }}/utkast" hx-disabled-elt="find button" data-kraver-inmatning>
+    <div class="form-row"><label for="sd-text">Text (markdown: # och ## är rubriker)</label>
+        <textarea id="sd-text" name="text" rows="24" maxlength="100000" required>{{ text }}</textarea></div>
+    <div class="knapprad"><button type="submit">Gör dokumentet för underskrift</button></div>
+</form>
+</section>
+{% endblock %}

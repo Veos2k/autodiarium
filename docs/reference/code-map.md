@@ -62,13 +62,14 @@ pyproject.toml, uv.lock the package, its commands and the exact library versions
 | `pdfkopia.py` | PDF copies of documents that are not PDF, for masking and release; the original is never changed |
 | `redact.py` | Masking a PDF: black boxes, rasterising the page, checking that no text is left under a box |
 | `delegation.py` | Delegation decisions: draft, signed copy, who may decide |
+| `styrdokument.py` | Governing documents the board adopts: templates, PDF with control code, paper or digital signature, registration, overview of what applies and what is missing |
 | `overklagande.py` | Appeals of decisions: register, deadline check (with the two exceptions in 45 § 2 FL), reconsideration ("Ompröva beslutet"), statement, package for the court, dismissal, ruling; links between cases |
 | `overklagande_rutter.py` | Pages and API routes for appeals and case links |
 | `utlamning.py` | Releasing documents: the reply text, the download link (and the Hämtlänkar page: list and extend), the fee, the zip package |
 | `leverans.py` | Representatives and powers of attorney, the rule for when secret documents are released (`kanslig_utlamning`), and the secure delivery steps: registered letter, receipt, ID check |
 | `epost.py` | Sending the reply by SMTP |
 | `konto.py` | The account rules from the user's 2026-10-12 schema: the Swedish word list, six-word passwords, scrypt hashes, one-time links and codes with their limits |
-| `ihp.py` | The information management plan: template, drafts, AI review and changes, adoption |
+| `ihp.py` | The information management plan: template with one row per document type, drafts, AI review and changes, activation when the board's signed plan is registered |
 | `katalog.py` | Loading the content folder: secrecy catalogue, plan, handbooks, templates, law wiki (with approved updates), themes |
 | `lagkallor.py` | Keeping the law wiki current: downloading law texts, comparing paragraphs, AI drafts, approval |
 

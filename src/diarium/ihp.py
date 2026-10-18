@@ -1,11 +1,12 @@
-"""Informationshanteringsplan (IHP) och gallringsplan (beslut av användaren 2026-09-28).
+"""Informationshanteringsplan (IHP) och gallringsplan (beslut av användaren 2026-09-28, omgjord 2026-10-18).
 
-En mall för en ny skola, byggd av processerna i systemet. Registratorn kan ändra den själv, eller be AI-stödet
-föreslå ändringar som registratorn sedan godkänner. Innan planen fastställs granskar AI-stödet den mot lagarna.
-AI-stödet kan ha fel, eller så står något i ett annat avtal: registratorn får fastställa planen ändå.
+En mall för en ny skola, byggd av processerna i systemet och en rad per typ av handling. Registratorn kan ändra den
+själv, eller be AI-stödet föreslå ändringar som registratorn sedan godkänner. Innan planen går till styrelsen granskar
+AI-stödet den mot lagarna. AI-stödet kan ha fel: registratorn får skicka planen vidare ändå.
 En skola som redan har en egen plan kan behålla den och bara ange bevarandetiderna här.
 
-Den gällande planen styr bevarandetiderna i systemet (tabellen process). Planen kan registreras som en handling.
+Styrelsen fastställer planen, som delegationsbeslutet (styrdokument.py): en PDF med kontrollkod skrivs under på
+papper eller digitalt och registreras i diariet. Först då gäller planen och styr bevarandetiderna (tabellen process).
 """
 import hashlib
 import json
@@ -39,6 +40,22 @@ UPPGIFTER = [
 ]
 
 RUTINER = [
+    ("syfte", "Syfte och omfattning",
+     "Planen visar vilka allmänna handlingar huvudmannen har, hur de hanteras och hur länge de bevaras. Den gäller alla "
+     "enheter och alla handlingar, på papper och digitalt, som har kommit in eller upprättats från den 1 januari 2027. "
+     "Handlingar från före 2027 är inte allmänna handlingar. Planen är inte ett gallringsbeslut. Gallring sker enligt "
+     "styrelsens beslut om gallring."),
+    ("ansvar", "Roller och ansvar",
+     "Styrelsen fastställer planen och ansvarar för arkivet. Registratorn håller planen aktuell, registrerar och ordnar "
+     "handlingarna och föreslår ändringar. Rektor och chefer ser till att personalen följer planen. Var och en lämnar "
+     "handlingar som ska registreras till registratorn samma dag."),
+    ("ringa", "Handlingar av ringa betydelse",
+     "Handlingar som uppenbart är av ringa betydelse behöver inte registreras eller hållas ordnade, till exempel reklam, "
+     "kopior och kallelser till interna möten. De är ändå allmänna handlingar. De gallras bara enligt planen."),
+    ("personuppgifter", "Personuppgifter",
+     "Skriv inte fler personuppgifter än som behövs, varken i handlingar eller i diariets beskrivningar. Känsliga "
+     "uppgifter skrivs aldrig i beskrivningen. Arkivlagen och offentlighetsprincipen går före rätten att få uppgifter "
+     "raderade. Mer finns i policyn för dataskydd och informationssäkerhet."),
     ("forvaring", "Förvaring och skydd",
      "Digitala handlingar finns i diariet. Säkerhetskopior tas varje natt och provläses varje vecka. Pappershandlingar "
      "förvaras i ett låst skåp på expeditionen. Arkivet skyddas mot förstörelse, skada, stöld och obehörig åtkomst."),
@@ -51,7 +68,47 @@ RUTINER = [
     ("forteckning", "Arkivbeskrivning och arkivförteckning",
      "Arkivbeskrivningen beskriver organisationen och handlingarna. Arkivförteckningen tas fram ur diariet, sorterad på "
      "process."),
+    ("format", "System och format",
+     "Handlingar som ska bevaras sparas i ett format som går att läsa länge, helst PDF/A. Handlingar i andra system "
+     "(till exempel lärplattform och lönesystem) tas ut ur systemet innan det byts ut eller avslutas."),
+    ("leverans", "Leverans till arkivmyndigheten",
+     "Från 2029 är kommunens arkivmyndighet tillsynsmyndighet. Om verksamheten upphör lämnas arkivet till "
+     "arkivmyndigheten. Diariet kan ta fram en leverans i formatet för e-arkiv."),
+    ("oversyn", "Översyn",
+     "Registratorn ser över planen minst en gång om året, och när verksamheten, systemen eller lagarna ändras. "
+     "Ändringar fastställs av styrelsen på samma sätt som planen."),
 ]
+
+# Hjälptext till varje fält, under rubriken i formuläret (användaren 2026-10-18: tydliga instruktioner).
+HJALP = {
+    "namn": "Vad heter handlingen? Använd samma namn som i verksamheten.",
+    "hantering": "Från 2029: handlingar med sekretess ska registreras. Andra får hållas ordnade. Ringa betydelse: "
+                 "behöver varken registreras eller hållas ordnade (5 kap. 1 § OSL). Under 2027–2028 räcker det att alla "
+                 "hålls ordnade (29 kap. 16 e § skollagen).",
+    "forvaring": "Var finns handlingen? Till exempel Diariet, Elevakten eller Lönesystemet.",
+    "sekretess": "Vilken sekretessregel gäller oftast? Lämna tomt om ingen.",
+    "personuppgifter": "Innehåller handlingen personuppgifter? Känsliga är till exempel uppgifter om hälsa.",
+    "bevarande": "Antal år, eller Bevaras. Minst sju år, om inte kommunens gallringsbeslut tillåter kortare tid "
+                 "(29 kap. 16 f § skollagen). Skriv då beslutet under Stöd.",
+    "stod": "Varför just den tiden? Till exempel en lag, kommunens gallringsbeslut eller SKR:s gallringsråd.",
+}
+HANTERING = {"REGISTRERAS": "Registreras", "ORDNAD": "Hålls ordnad", "RINGA": "Ringa betydelse"}
+PU = {"NEJ": "Nej", "JA": "Ja", "KANSLIGA": "Känsliga"}
+TYPFALT = ("namn", "hantering", "forvaring", "sekretess", "personuppgifter", "bevarande", "stod", "anmarkning")
+MIN_AR = 7  # 29 kap. 16 f § skollagen
+
+
+def _typer_mall():
+    with open(os.path.join(os.path.dirname(__file__), "content", "ihp_handlingstyper.json"), encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def kort_tid(ar, stod):
+    """Fel om tiden är kortare än sju år utan stöd i kommunens gallringsbeslut, annars None."""
+    if ar is not None and ar < MIN_AR and "kommun" not in (stod or "").lower():
+        return (f"{ar} år är kortare än sju år. Det är tillåtet bara om kommunens gallringsbeslut tillåter det för "
+                "motsvarande verksamhet (29 kap. 16 f § skollagen). Skriv vilket beslut det är.")
+    return None
 
 GRANSKA_SYSTEM = """Du granskar en skolas informationshanteringsplan mot lagarna. Skolan är en enskild huvudman som
 omfattas av offentlighetsprincipen från 2027. Svara med JSON enligt schemat. Granska mot:
@@ -71,7 +128,8 @@ Regler:
 - foljer_lagen är true bara om du inte hittar någon brist."""
 
 ANDRA_SYSTEM = """Du ändrar en skolas informationshanteringsplan enligt registratorns instruktion. Svara med hela den
-ändrade planen som JSON, med samma fält som i planen du får. Ändra bara det som instruktionen gäller. Hitta inte på
+ändrade planen som JSON, med samma fält som i planen du får. Varje process har en lista typer: en rad per typ av
+handling. Ändra bara det som instruktionen gäller. Hitta inte på
 uppgifter om skolan: saknas något, låt fältet vara tomt och skriv en fråga i fragor. Följ lagarna: allmänna handlingar
 bevaras i minst sju år (29 kap. 16 f § skollagen), om inte en kortare tid gäller för motsvarande kommunal verksamhet.
 Beskriv kort vad du ändrade i andringar."""
@@ -115,13 +173,14 @@ def mall(conn):
     from .katalog import IHP
     inst = {r[0]: r[1] for r in conn.execute("SELECT nyckel, varde FROM installning")}
     processer = []
+    typer = _typer_mall()
     for r in conn.execute("SELECT kod, namn, hantering, bevarandetid_ar, gallringsbeslut_ref FROM process ORDER BY kod"):
         k = IHP.get(r["kod"], {})
         processer.append({
             "kod": r["kod"], "namn": r["namn"], "beskrivning": k.get("beskrivning", ""),
             "handlingstyper": ", ".join(k.get("exempel", [])), "hantering": r["hantering"] or k.get("hantering", "REGISTRERAS"),
             "bevarandetid_ar": r["bevarandetid_ar"], "gallringsbeslut_ref": r["gallringsbeslut_ref"] or "",
-            "sekretess": SEKRETESS.get(r["kod"], ""), "anmarkning": ""})
+            "sekretess": SEKRETESS.get(r["kod"], ""), "anmarkning": "", "typer": typer.get(r["kod"], [])})
     uppgifter = {k: "" for k, _, _ in UPPGIFTER}
     uppgifter["huvudman"] = inst.get("huvudman_namn", "")
     uppgifter["system"] = "Diariet (det här systemet), e-post"
@@ -146,11 +205,22 @@ def utkast(conn, skapa=True, user=None):
     if r or not skapa:
         return dict(r) if r else None
     g = gallande(conn)
-    plan = json.loads(g["plan_json"]) if g else mall(conn)
+    plan = _komplettera(json.loads(g["plan_json"])) if g else mall(conn)
     with conn:
         cur = conn.execute("INSERT INTO ihp_version (skapad_at, skapad_av, kalla, status, plan_json) VALUES (?, ?, ?, 'UTKAST', ?)",
                            (_nu(), (user or {}).get("namn"), "GALLANDE" if g else "MALL", json.dumps(plan, ensure_ascii=False)))
     return dict(conn.execute("SELECT * FROM ihp_version WHERE id = ?", (cur.lastrowid,)).fetchone())
+
+
+def _komplettera(plan):
+    """En plan från före 2026-10-18 saknar raderna per typ av handling och de nya rutinerna: de tas från mallen."""
+    typer = _typer_mall()
+    for p in plan.get("processer", []):
+        if "typer" not in p:
+            p["typer"] = [] if p.get("handlingstyper") and p["kod"] not in typer else typer.get(p["kod"], [])
+    for k, _, text in RUTINER:
+        plan.setdefault("rutiner", {}).setdefault(k, text)
+    return plan
 
 
 def saknas(plan):
@@ -187,10 +257,41 @@ def tolka_formular(form, gammal):
                 if falt == "hantering" and v not in ("REGISTRERAS", "ORDNAS"):
                     raise ValueError(f"Välj hur handlingarna i {kod} hanteras.")
                 p[falt] = v
+        if f"t_{kod}_n" in form:
+            p["typer"] = _typer_fran_formular(form, kod)
+        fel = kort_tid(p.get("bevarandetid_ar"), p.get("gallringsbeslut_ref"))
+        if fel and f"p_{kod}_bevarandetid" in form:
+            raise ValueError(f"{kod} {p['namn']}: {fel}")
     for k, _, _ in RUTINER:
         if f"r_{k}" in form:
             plan["rutiner"][k] = str(form.get(f"r_{k}", "")).strip()
     return plan
+
+
+def _typer_fran_formular(form, kod):
+    """Raderna för en process. En rad utan namn tas bort. Tiden är ett antal år eller tom (bevaras)."""
+    ut = []
+    n = str(form.get(f"t_{kod}_n", "0"))
+    for i in range(min(int(n), 60) if n.isdecimal() else 0):
+        rad = {f: " ".join(str(form.get(f"t_{kod}_{i}_{f}", "")).split()) for f in TYPFALT}
+        if not rad["namn"]:
+            continue
+        if rad["hantering"] not in HANTERING:
+            rad["hantering"] = "REGISTRERAS"
+        if rad["personuppgifter"] not in PU:
+            rad["personuppgifter"] = "JA"
+        tid = rad["bevarande"]
+        if not tid or tid.lower().startswith("bevara"):
+            rad["bevarande"] = "Bevaras"
+        elif tid.isdecimal() and int(tid) <= 200:
+            rad["bevarande"] = int(tid)
+        else:
+            raise ValueError(f"{rad['namn']}: skriv ett antal år, eller lämna tomt för att bevara.")
+        fel = kort_tid(rad["bevarande"] if isinstance(rad["bevarande"], int) else None, rad["stod"])
+        if fel:
+            raise ValueError(f"{rad['namn']}: {fel}")
+        ut.append(rad)
+    return ut
 
 
 def spara_utkast(conn, plan, user):
@@ -198,9 +299,18 @@ def spara_utkast(conn, plan, user):
     with conn:
         conn.execute("UPDATE ihp_version SET plan_json = ?, kalla = 'MANNISKA', granskning_accepterad = 0 WHERE id = ?",
                      (json.dumps(plan, ensure_ascii=False), u["id"]))
+        _inaktuell_pdf(conn, u["id"])
         logg(conn, "ANVANDARE", "UPDATE", "ihp_version", u["id"], efter=json.dumps({"plan_hash": plan_hash(plan)}),
              kanal="ihp", aktor_id=str(user["id"]))
     return u["id"]
+
+
+def _inaktuell_pdf(conn, version_id):
+    """Planen har ändrats: PDF:en som väntar på underskrift gäller en annan text och tas bort."""
+    from . import styrdokument
+    styrdokument.forbered(conn)
+    conn.execute("UPDATE styrdokument SET status = 'BORTTAGET' WHERE nyckel = 'ihp' AND status = 'UTKAST' AND ref_id = ?",
+                 (version_id,))
 
 
 def senaste_granskning(conn, version_id, plan):
@@ -210,33 +320,48 @@ def senaste_granskning(conn, version_id, plan):
     return dict(r) if r else None
 
 
-def fastsla(conn, user, acceptera=False):
-    """Gör utkastet till den gällande planen. Kräver att AI-stödet har granskat just det här innehållet. Hittade
-    AI-stödet brister, måste registratorn uttryckligen acceptera planen ändå (acceptera=True)."""
+def till_underskrift(conn, user, acceptera=False):
+    """Gör utkastet till ett dokument för styrelsens underskrift (en PDF med kontrollkod). Kräver att AI-stödet har
+    granskat just det här innehållet. Hittade AI-stödet brister, måste registratorn uttryckligen acceptera det
+    (acceptera=True). Planen gäller först när det underskrivna dokumentet är registrerat (aktivera)."""
+    from . import styrdokument
     u = utkast(conn, skapa=False)
     if not u:
-        raise ValueError("Det finns inget utkast att fastställa.")
+        raise ValueError("Det finns inget utkast.")
     plan = json.loads(u["plan_json"])
     g = senaste_granskning(conn, u["id"], plan)
     if not g or g["status"] != "KLAR":
         raise ValueError("Låt AI-stödet granska planen först.")
     res = json.loads(g["resultat_json"] or "{}")
     if not res.get("foljer_lagen") and not acceptera:
-        raise ValueError("AI-stödet hittade brister. Läs dem, och kryssa i att du vill fastställa planen ändå.")
+        raise ValueError("AI-stödet hittade brister. Läs dem, och kryssa i att du vill skicka planen till styrelsen ändå.")
+    for p in plan["processer"]:
+        fel = kort_tid(p.get("bevarandetid_ar"), p.get("gallringsbeslut_ref"))
+        if fel:
+            raise ValueError(f"{p['kod']} {p['namn']}: {fel}")
+    with conn:
+        conn.execute("UPDATE ihp_version SET granskning_accepterad = ? WHERE id = ?",
+                     (0 if res.get("foljer_lagen") else 1, u["id"]))
+    return styrdokument.skapa_utkast(conn, "ihp", som_markdown(plan, u), user, ref_id=u["id"])
+
+
+def aktivera(conn, version_id, user, handling_id):
+    """Styrelsens underskrivna plan är registrerad: versionen gäller och styr bevarandetiderna i diariet."""
+    v = conn.execute("SELECT * FROM ihp_version WHERE id = ?", (version_id,)).fetchone()
+    plan = json.loads(v["plan_json"])
     nu = _nu()
     with conn:
         conn.execute("UPDATE ihp_version SET status = 'ERSATT' WHERE status = 'GALLER'")
-        conn.execute("UPDATE ihp_version SET status = 'GALLER', fastslagen_at = ?, fastslagen_av = ?, granskning_accepterad = ? "
-                     "WHERE id = ?", (nu, user["namn"], 1 if not res.get("foljer_lagen") else 0, u["id"]))
-        # Planen styr bevarandetiderna i systemet.
+        conn.execute("UPDATE ihp_version SET status = 'GALLER', fastslagen_at = ?, fastslagen_av = ?, handling_id = ? "
+                     "WHERE id = ?", (nu, "Styrelsen", handling_id, version_id))
         for p in plan["processer"]:
             conn.execute("UPDATE process SET bevarandetid_ar = ?, hantering = ?, gallringsbeslut_ref = ? WHERE kod = ?",
                          (p.get("bevarandetid_ar"), p.get("hantering") or "REGISTRERAS", p.get("gallringsbeslut_ref") or None, p["kod"]))
-        logg(conn, "ANVANDARE", "UPDATE", "ihp_version", u["id"],
-             efter=json.dumps({"status": "GALLER", "plan_hash": plan_hash(plan), "accepterad_trots_brister": not res.get("foljer_lagen")},
-                              ensure_ascii=False), kanal="ihp", aktor_id=str(user["id"]))
+        logg(conn, "ANVANDARE", "UPDATE", "ihp_version", version_id,
+             efter=json.dumps({"status": "GALLER", "plan_hash": plan_hash(plan), "handling_id": handling_id,
+                               "accepterad_trots_brister": bool(v["granskning_accepterad"])}, ensure_ascii=False),
+             kanal="ihp", aktor_id=str(user["id"]))
     _berakna_om(conn)
-    return u["id"]
 
 
 def _berakna_om(conn):
@@ -250,61 +375,60 @@ def _berakna_om(conn):
                              (berakna_bevaras_till(conn, h["process_kod"], h["d"]), h["id"]))
 
 
+def _tid(x):
+    return f"{x} år" if isinstance(x, int) else "Bevaras"
+
+
 def som_markdown(plan, version):
+    """Planen som text, för PDF:en som styrelsen skriver under och för läsvyn."""
     u = plan.get("uppgifter", {})
-    rader = [f"# Informationshanteringsplan – {u.get('huvudman') or 'huvudmannen'}", "",
-             f"Version {version.get('id')}. Fastställd {str(version.get('fastslagen_at') or '')[:10] or '–'}"
-             + (f" av {u.get('beslutad_av')}" if u.get("beslutad_av") else "") + ".", ""]
+    r = plan.get("rutiner", {})
+    rader = [f"# Informationshanteringsplan för {u.get('huvudman') or 'huvudmannen'}", ""]
+    if u.get("organisationsnummer"):
+        rader += [f"Organisationsnummer: {u['organisationsnummer']}", ""]
+    rader += [f"Version {version.get('id') or '–'}."
+              + (f" Fastställd {str(version['fastslagen_at'])[:10]} av styrelsen." if version.get("fastslagen_at") else ""), ""]
     if plan.get("egen_plan"):
         rader += ["Huvudmannen har en egen informationshanteringsplan: " + (plan.get("egen_plan_ref") or "–") + ".",
                   "Den här sammanställningen visar bevarandetiderna som diariet använder.", ""]
+    for k, namn, _ in RUTINER[:2]:
+        rader += [f"## {namn}", "", r.get(k) or "–", ""]
     rader += ["## Uppgifter om huvudmannen", ""]
     for k, namn, _ in UPPGIFTER:
-        rader += [f"{namn}: {u.get(k) or '–'}", ""]
-    rader += ["## Processer och handlingar", ""]
+        if k not in ("huvudman", "organisationsnummer", "beslutad_av", "beslutsdatum"):
+            rader += [f"{namn}: {u.get(k) or '–'}", ""]
+    rader += ["## Lagstöd", "",
+              "2027–2028: 2 kap. 3 a § offentlighets- och sekretesslagen (OSL). Handlingarna hålls ordnade (29 kap. 16 e § "
+              "skollagen) och bevaras i minst sju år, om inte kommunens gallringsbeslut tillåter kortare tid "
+              "(29 kap. 16 f § skollagen).", "",
+              "Från 2029: registrering enligt 5 kap. 1–2 §§ OSL, beskrivning enligt 4 kap. 2 § OSL, och arkivlagen "
+              "(3, 4, 6, 8 och 10 §§). Kommunens arkivmyndighet har tillsyn.", "",
+              "Personuppgifter: dataskyddsförordningen artikel 5 och 30.", "",
+              "## Så läser du planen", "",
+              "Hantering: Registreras, Hålls ordnad, eller Ringa betydelse. Under 2027–2028 räcker det att alla handlingar "
+              "hålls ordnade. Bevarande: antal år, eller Bevaras (gallras aldrig). Stöd: varför tiden gäller.", ""]
     for p in plan.get("processer", []):
-        tid = f"{p['bevarandetid_ar']} år" if p.get("bevarandetid_ar") is not None else "bevaras"
-        rader += [f"## {p['kod']} {p['namn']}", "", p.get("beskrivning") or "", "",
-                  f"Handlingar: {p.get('handlingstyper') or '–'}", "",
-                  f"Hantering: {'registreras' if p.get('hantering') == 'REGISTRERAS' else 'hålls ordnade'}. Bevarandetid: {tid}."
+        rader += [f"## {p['kod']} {p['namn']}", ""]
+        if p.get("beskrivning"):
+            rader += [p["beskrivning"], ""]
+        tid = _tid(p.get("bevarandetid_ar"))
+        rader += [f"Bevarande i diariet: {tid}."
                   + (f" Gallringsbeslut: {p['gallringsbeslut_ref']}." if p.get("gallringsbeslut_ref") else ""), "",
                   f"Vanlig sekretess: {p.get('sekretess') or '–'}", ""]
+        for t in p.get("typer") or []:
+            delar = [HANTERING.get(t.get("hantering"), t.get("hantering") or ""), t.get("forvaring") or "",
+                     f"sekretess {t['sekretess']}" if t.get("sekretess") else "",
+                     "personuppgifter: " + PU.get(t.get("personuppgifter"), "–").lower(),
+                     f"bevarande: {_tid(t.get('bevarande'))}", f"stöd: {t['stod']}" if t.get("stod") else "",
+                     t.get("anmarkning") or ""]
+            rader += [f"- {t['namn']}: " + ". ".join(d for d in delar if d) + ".", ""]
+        if not p.get("typer") and p.get("handlingstyper"):
+            rader += [f"Handlingar: {p['handlingstyper']}", ""]
         if p.get("anmarkning"):
             rader += [f"Anmärkning: {p['anmarkning']}", ""]
-    rader += ["## Rutiner", ""]
-    for k, namn, _ in RUTINER:
-        rader += [f"## {namn}", "", plan.get("rutiner", {}).get(k) or "–", ""]
-    rader += ["## Lagstöd", "",
-              "29 kap. 16 e och 16 f §§ skollagen, 4 kap. 1–2 §§ och 5 kap. 1–2 §§ offentlighets- och sekretesslagen, "
-              "och från 2029 arkivlagen (2 a, 3, 4, 6, 8 och 10 §§).", ""]
+    for k, namn, _ in RUTINER[2:]:
+        rader += [f"## {namn}", "", r.get(k) or "–", ""]
     return "\n".join(rader)
-
-
-def registrera_som_handling(conn, store, user, version_id):
-    """Den gällande planen blir en upprättad handling i diariet (PDF)."""
-    from .intake import ingest
-    from .service import pdf_fran_markdown, fts_uppdatera
-    v = conn.execute("SELECT * FROM ihp_version WHERE id = ?", (version_id,)).fetchone()
-    if not v or v["status"] != "GALLER":
-        raise ValueError("Bara den gällande planen kan registreras som handling.")
-    if v["handling_id"]:
-        raise ValueError(f"Planen är redan registrerad som handling {v['handling_id']}.")
-    plan = json.loads(v["plan_json"])
-    pdf = pdf_fran_markdown(som_markdown(plan, dict(v)))
-    datum = str(v["fastslagen_at"] or _nu())[:10]
-    hid = ingest(conn, store, pdf, f"informationshanteringsplan_{datum}.pdf", "application/pdf",
-                 aktor=("ANVANDARE", str(user["id"])))
-    beskr = f"Informationshanteringsplan – fastställd {datum}"
-    with conn:
-        conn.execute("UPDATE handling SET riktning = 'UPPRATTAD', upprattad_at = ?, inkom_at = NULL, kanal = 'EGEN', "
-                     "avsandare = NULL, mottagare = NULL, beskrivning = ?, process_kod = '9.9', datum_osaker = 0 WHERE id = ?",
-                     (str(v["fastslagen_at"] or _nu()), beskr, hid))
-        fts_uppdatera(conn, hid, beskr)
-        conn.execute("UPDATE ihp_version SET handling_id = ? WHERE id = ?", (hid, version_id))
-        logg(conn, "ANVANDARE", "UPDATE", "handling", hid,
-             efter=json.dumps({"riktning": "UPPRATTAD", "beskrivning": beskr, "avsandare": "", "mottagare": "", "datum": datum},
-                              ensure_ascii=False), orsak="Informationshanteringsplan", aktor_id=str(user["id"]))
-    return hid
 
 
 # --- AI-stödet: granska eller ändra, i bakgrunden (sidan frågar tills det är klart) ---
@@ -418,6 +542,14 @@ def _sammanfoga(gammal, ny):
         for falt in ("hantering", "gallringsbeslut_ref", "sekretess", "handlingstyper", "anmarkning", "beskrivning"):
             if isinstance(q.get(falt), str):
                 p[falt] = q[falt] if falt != "hantering" or q[falt] in ("REGISTRERAS", "ORDNAS") else p[falt]
+        if isinstance(q.get("typer"), list):
+            p["typer"] = [{f: (t.get(f) if f == "bevarande" else str(t.get(f) or "")) for f in TYPFALT}
+                          for t in q["typer"] if isinstance(t, dict) and str(t.get("namn") or "").strip()][:40]
+            for t in p["typer"]:
+                if not (t["bevarande"] == "Bevaras" or (isinstance(t["bevarande"], int) and 0 <= t["bevarande"] <= 200)):
+                    t["bevarande"] = "Bevaras"
+                if kort_tid(t["bevarande"] if isinstance(t["bevarande"], int) else None, t["stod"]):
+                    t["bevarande"] = MIN_AR
         if "bevarandetid_ar" in q and (q["bevarandetid_ar"] is None or (isinstance(q["bevarandetid_ar"], int) and 0 <= q["bevarandetid_ar"] <= 200)):
             p["bevarandetid_ar"] = q["bevarandetid_ar"]
     for k in ut.get("rutiner", {}):
@@ -462,7 +594,19 @@ def skillnader(gammal, ny):
             if g.get(falt) != p.get(falt):
                 ut.append((f"{p['kod']} {p['namn']}: {namn}", "–" if g.get(falt) in (None, "") else str(g.get(falt)),
                            "–" if p.get(falt) in (None, "") else str(p.get(falt))))
+        if (g.get("typer") or []) != (p.get("typer") or []):
+            fore = {t["namn"]: t for t in g.get("typer") or []}
+            efter = {t["namn"]: t for t in p.get("typer") or []}
+            for n in sorted(set(fore) | set(efter)):
+                if fore.get(n) != efter.get(n):
+                    ut.append((f"{p['kod']} {p['namn']}: {n}", _typtext(fore.get(n)), _typtext(efter.get(n))))
     for k, namn, _ in RUTINER:
         if gammal["rutiner"].get(k) != ny["rutiner"].get(k):
             ut.append((namn, gammal["rutiner"].get(k) or "–", ny["rutiner"].get(k) or "–"))
     return ut
+
+
+def _typtext(t):
+    if not t:
+        return "–"
+    return f"{HANTERING.get(t.get('hantering'), '')}, {_tid(t.get('bevarande'))}" + (f", {t['stod']}" if t.get("stod") else "")

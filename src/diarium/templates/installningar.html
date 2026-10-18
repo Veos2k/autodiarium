@@ -278,10 +278,18 @@
 </details>
 {% endif %}
 
+<details class="installning" id="styrdokument">
+<summary><h3>Styrdokument</h3><span class="kort-om">Planer, rutiner och beslut som styrelsen skriver under</span><span class="del-status">{% if sd_lage.SAKNAS %}<span class="badge badge-fel">{{ sd_lage.SAKNAS }} saknas</span> {% endif %}{% if sd_lage.UNDERSKRIFT %}<span class="badge badge-varning">{{ sd_lage.UNDERSKRIFT }} väntar på underskrift</span> {% endif %}{% if not sd_lage.SAKNAS and not sd_lage.UNDERSKRIFT %}<span class="badge badge-ok">Alla gäller</span>{% endif %}</span></summary>
+<section>
+<p>Översikten visar vad som är underskrivet och gäller, vad som väntar på styrelsens underskrift och vad som saknas. Varje dokument har en mall. Styrelsen skriver under på papper eller digitalt, och du laddar upp det underskrivna dokumentet.</p>
+<p><a class="knapp" href="/installningar/styrdokument">Öppna styrdokumenten</a></p>
+</section>
+</details>
+
 <details class="installning">
-<summary><h3>Informationshanteringsplan</h3><span class="kort-om">Vilka handlingar och hur länge de bevaras</span><span class="del-status">{% if ihp_gallande %}<span class="badge badge-ok">Fastställd {{ (ihp_gallande.fastslagen_at | datum).split(" ")[0] }}</span>{% else %}<span class="badge badge-varning">Inte fastställd</span>{% endif %}</span></summary>
+<summary><h3>Informationshanteringsplan</h3><span class="kort-om">Vilka handlingar och hur länge de bevaras</span><span class="del-status">{% if ihp_gallande %}<span class="badge badge-ok">Fastställd av styrelsen {{ (ihp_gallande.fastslagen_at | datum).split(" ")[0] }}</span>{% else %}<span class="badge badge-varning">Inte fastställd</span>{% endif %}</span></summary>
 <section id="ihp">
-<p>Planen beskriver vilka handlingar skolan har, hur de hanteras och hur länge de bevaras. Den gällande planen styr bevarandetiderna i diariet. Det finns en mall för en ny skola. Har ni redan en plan, behåller ni den och anger bara bevarandetiderna. AI-stödet kan föreslå ändringar och granskar planen mot lagarna innan den fastställs.</p>
+<p>Planen beskriver vilka handlingar skolan har, hur de hanteras och hur länge de bevaras. Styrelsen fastställer den, och den gällande planen styr bevarandetiderna i diariet. Det finns en mall för en ny skola. Har ni redan en plan, behåller ni den och anger bara bevarandetiderna. AI-stödet kan föreslå ändringar och granskar planen mot lagarna innan den går till styrelsen.</p>
 <p><a class="knapp" href="/installningar/ihp">Öppna informationshanteringsplanen</a></p>
 </section>
 </details>

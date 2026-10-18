@@ -3,6 +3,7 @@ import os
 import json
 import hashlib
 import contextvars
+from collections import Counter
 
 _request_var = contextvars.ContextVar('request', default=None)
 from datetime import datetime, timedelta, timezone
@@ -118,6 +119,15 @@ def avgift_text(s):
         return (f"Upp till {fri} {'sida' if fri == 1 else 'sidor'} är gratis. {fri + 1} sidor kostar {_kr(grund)} kr"
                 f", och varje sida därutöver {_kr(kr)} kr")
     return f"Första sidan kostar {_kr(grund)} kr, och varje sida därutöver {_kr(kr)} kr"
+
+
+def _styrdok_att_gora(conn):
+    """Styrdokument som krävs i år (tidigast 2027) och som saknas, väntar på underskrift eller ska ses över: antal per läge."""
+    from .styrdokument import oversikt
+    from .service import stockholm_now
+    ar = max(stockholm_now().year, 2027)
+    n = Counter(d["kod"] for d in oversikt(conn) if d["kravs"] <= ar and d["kod"] != "GALLER")
+    return dict(n) if n else None
 
 
 def fyll_uppgifter(html):
@@ -867,6 +877,7 @@ def register_ui_routes(app):
                 "taggforslag": [dict(r) for r in taggforslag],
                 "sedan_sist": notiser_sedan_sist(conn, user),
                 "att_gora": att_gora(conn, user),
+                "styrdok": _styrdok_att_gora(conn) if user["roll"] == "ADMIN" else None,
                 "falt_namn": FALT_NAMN,
             })
             return Response(html, media_type="text/html")
@@ -3256,6 +3267,8 @@ def register_ui_routes(app):
             if f:
                 res = json.loads(f["resultat_json"])
                 forslag = {"id": f["id"], "fraga": f["fraga"], "res": res, "skillnader": ihp.skillnader(plan, res["plan"])}
+            from . import styrdokument
+            sd = styrdokument.vantar(conn, "ihp")
             gr = ihp.senaste_granskning(conn, u["id"], plan)
             granskning = {"res": json.loads(gr["resultat_json"])} if gr and gr["status"] == "KLAR" else None
             if granskning:
@@ -3268,6 +3281,7 @@ def register_ui_routes(app):
         html = render_template("ihp.html", {
             "active": "installningar", "user": user, "g": g, "u": u, "plan": plan, "jobb": jobb, "forslag": forslag,
             "granskning": granskning, "fragor": ihp.saknas(plan), "uppgifter": ihp.UPPGIFTER, "rutiner": ihp.RUTINER,
+            "sd": sd, "hjalp": ihp.HJALP, "hantering": ihp.HANTERING, "pu": ihp.PU,
         })
         return Response(html, media_type="text/html")
 
@@ -3296,6 +3310,51 @@ def register_ui_routes(app):
         html = render_template("_ai_lage.html", {"lage": lage, "hid": "ihp", "liten": False,
                                                  "url": f"/installningar/ihp/ai/{jid}", "form": "ihp-form"})
         return Response(content=html, media_type="text/html", headers=headers)
+
+    @app.get("/installningar/styrdokument")
+    async def styrdokument_oversikt(request: Request):
+        """Alla styrdokument: vad som gäller, vad som väntar på underskrift och vad som saknas (användaren 2026-10-18)."""
+        from . import styrdokument
+        user = require_user(request)
+        if user["roll"] != "ADMIN":
+            raise HTTPException(403, "Bara registratorn arbetar med styrdokumenten.")
+        conn = get_db()
+        try:
+            alla = styrdokument.oversikt(conn)
+        finally:
+            conn.close()
+        grupper = [("Att göra: saknas", [d for d in alla if d["kod"] == "SAKNAS"]),
+                   ("Väntar på underskrift", [d for d in alla if d["kod"] == "UNDERSKRIFT"]),
+                   ("Dags att se över", [d for d in alla if d["kod"] == "SASES_OVER"]),
+                   ("Klart: underskrivet och gäller", [d for d in alla if d["kod"] == "GALLER"])]
+        html = render_template("styrdokument.html", {"active": "installningar", "user": user, "grupper": grupper,
+                                                     "alla": alla})
+        return Response(html, media_type="text/html")
+
+    @app.get("/installningar/styrdokument/{nyckel}")
+    async def styrdokument_sida(request: Request, nyckel: str):
+        """Ett styrdokument: läget, texten att skriva under och det som väntar på underskrift."""
+        from . import styrdokument
+        user = require_user(request)
+        if user["roll"] != "ADMIN":
+            raise HTTPException(403, "Bara registratorn arbetar med styrdokumenten.")
+        if nyckel == "ihp":
+            return Response(status_code=303, headers={"Location": "/installningar/ihp"})
+        if nyckel == "delegation":
+            return Response(status_code=303, headers={"Location": "/installningar#beslutsratt"})
+        if nyckel not in styrdokument.NAMN:
+            raise HTTPException(404, "Dokumentet finns inte.")
+        conn = get_db()
+        try:
+            d = next(x for x in styrdokument.oversikt(conn) if x["nyckel"] == nyckel)
+            g = styrdokument.gallande(conn, nyckel)
+            sd = styrdokument.vantar(conn, nyckel)
+            text = (sd or g or {}).get("text_md") or styrdokument.mall_text(conn, nyckel)
+        finally:
+            conn.close()
+        html = render_template("styrdokument_sida.html", {"active": "installningar", "user": user, "d": d, "g": g, "sd": sd,
+                                                          "text": text, "luckor": styrdokument.luckor(text)})
+        return Response(html, media_type="text/html")
 
     @app.get("/installningar/lagwiki")
     async def lagwiki_sida(request: Request):
@@ -3393,6 +3452,8 @@ def register_ui_routes(app):
             backup = backup_modul.oversikt(conn)  # samma läge och varningar som på sidan Säkerhetskopia
             from . import ihp as ihp_modul
             ihp_gallande = ihp_modul.gallande(conn)
+            from . import styrdokument as _sd
+            sd_lage = Counter(d["kod"] for d in _sd.oversikt(conn))
             from . import lagkallor as _lk
             _lk.forbered(conn)
             lagwiki_forslag = conn.execute("SELECT COUNT(*) FROM wiki_forslag WHERE status = 'VANTAR'").fetchone()[0]
@@ -3438,7 +3499,7 @@ def register_ui_routes(app):
             "backup": backup,
             "inlamningsmappar": inlamningsmappar, "mapp_lage": mapp_lage,
             "mapp_typer": _kallor.MAPP_TYPER, "mapp_spara_dagar": _kallor.SPARA_DAGAR,
-            "ihp_gallande": ihp_gallande,
+            "ihp_gallande": ihp_gallande, "sd_lage": sd_lage,
             "lagwiki_forslag": lagwiki_forslag, "lagwiki_senast": lagwiki_senast,
             "teman": teman["teman"],
             "standard_id": teman["standard"],

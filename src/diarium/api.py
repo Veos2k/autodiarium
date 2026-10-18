@@ -1573,39 +1573,20 @@ async def ihp_ai_avsla(request: Request, jid: int):
         conn.close()
 
 
-@app.post("/api/ihp/fastsla")
-async def ihp_fastsla(request: Request):
-    """Fastställ utkastet. Hittade AI-stödet brister, måste registratorn kryssa i att planen ska gälla ändå."""
+@app.post("/api/ihp/underskrift")
+async def ihp_underskrift(request: Request):
+    """Gör planen till ett dokument för styrelsens underskrift. Hittade AI-stödet brister, måste registratorn kryssa i
+    att planen ska gå till styrelsen ändå. Planen gäller först när det underskrivna dokumentet är registrerat."""
     from . import ihp
     user = require_role(request, "ADMIN")
     form = await request.form()
     conn = get_db()
     try:
         try:
-            ihp.fastsla(conn, user, acceptera=form.get("acceptera") == "1")
+            sid = ihp.till_underskrift(conn, user, acceptera=form.get("acceptera") == "1")
         except ValueError as e:
             raise HTTPException(400, str(e), headers={"X-Fel-Falt": "acceptera"} if "kryssa" in str(e) else None)
-        return Response(content=json.dumps({"ok": True}), media_type="application/json", headers={"HX-Refresh": "true"})
-    finally:
-        conn.close()
-
-
-@app.post("/api/ihp/handling")
-async def ihp_handling(request: Request):
-    """Registrera den gällande planen som en upprättad handling."""
-    from . import ihp
-    user = require_role(request, "ADMIN")
-    conn = get_db()
-    try:
-        g = ihp.gallande(conn)
-        if not g:
-            raise HTTPException(400, "Fastställ planen först.")
-        try:
-            hid = ihp.registrera_som_handling(conn, get_store(), user, g["id"])
-        except ValueError as e:
-            raise HTTPException(400, str(e))
-        return Response(content=json.dumps({"handling_id": hid}), media_type="application/json",
-                        headers=kvitto(f"Klart. Planen är registrerad som handling {hid}.", **{"HX-Refresh": "true"}))
+        return Response(content=json.dumps({"ok": True, "id": sid}), media_type="application/json", headers={"HX-Refresh": "true"})
     finally:
         conn.close()
 
@@ -3422,6 +3403,81 @@ async def delegation_ta_bort_endpoint(request: Request, id: int):
     try:
         try:
             delegation.ta_bort_utkast(conn, id, user)
+        except LookupError as e:
+            raise HTTPException(404, str(e))
+        return JSONResponse({"ok": True}, headers={"HX-Refresh": "true"})
+    finally:
+        conn.close()
+
+
+# --- Styrdokument: utkast, PDF för underskrift och registrering (användaren 2026-10-18) ---
+
+@app.post("/api/styrdokument/{nyckel}/utkast")
+async def styrdokument_utkast_endpoint(request: Request, nyckel: str):
+    """Registratorn gör ett utkast av texten, för underskrift."""
+    from . import styrdokument
+    user = require_role(request, "ADMIN")
+    if nyckel in ("ihp", "delegation") or nyckel not in styrdokument.NAMN:
+        raise HTTPException(404, "Dokumentet finns inte.")
+    form = await request.form()
+    conn = get_db()
+    try:
+        try:
+            sid = styrdokument.skapa_utkast(conn, nyckel, str(form.get("text", ""))[:100_000], user)
+        except ValueError as e:
+            raise HTTPException(400, str(e), headers={"X-Fel-Falt": "text"})
+        return JSONResponse({"id": sid}, headers={"HX-Refresh": "true"})
+    finally:
+        conn.close()
+
+
+@app.get("/api/styrdokument/{id}/pdf")
+async def styrdokument_pdf_endpoint(request: Request, id: int):
+    from . import styrdokument
+    require_role(request, "ADMIN")
+    conn = get_db()
+    try:
+        try:
+            data = styrdokument.pdf(conn, id)
+        except LookupError as e:
+            raise HTTPException(404, str(e))
+        return Response(data, media_type="application/pdf",
+                        headers={"Content-Disposition": f'attachment; filename="styrdokument-utkast-{id}.pdf"'})
+    finally:
+        conn.close()
+
+
+@app.post("/api/styrdokument/{id}/underskriven")
+async def styrdokument_registrera_endpoint(request: Request, id: int, file: UploadFile = File(None)):
+    """Registrera det underskrivna dokumentet (skannat eller digitalt signerat). Först då gäller det."""
+    from . import styrdokument
+    user = require_role(request, "ADMIN")
+    form = await request.form()
+    data = await file.read(MAX_FIL + 1) if file else b""
+    if len(data) > MAX_FIL:
+        raise HTTPException(413, f"Filen är för stor. Största tillåtna storlek är {MAX_FIL // 1_000_000} MB.")
+    conn = get_db()
+    try:
+        try:
+            hid = styrdokument.registrera(conn, get_store(), id, data, file.filename if file else None,
+                                          (file.content_type if file else "") or "", user, form.get("bekraftar") == "1")
+        except LookupError as e:
+            raise HTTPException(404, str(e))
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        return JSONResponse({"handling_id": hid}, headers={"HX-Refresh": "true"})
+    finally:
+        conn.close()
+
+
+@app.post("/api/styrdokument/{id}/ta-bort")
+async def styrdokument_ta_bort_endpoint(request: Request, id: int):
+    from . import styrdokument
+    user = require_role(request, "ADMIN")
+    conn = get_db()
+    try:
+        try:
+            styrdokument.ta_bort(conn, id, user)
         except LookupError as e:
             raise HTTPException(404, str(e))
         return JSONResponse({"ok": True}, headers={"HX-Refresh": "true"})
