@@ -362,8 +362,9 @@ def test_rutinen_och_ordlistan_visas(env):
     for text in ("Rutin: begäran om allmän handling", "lärare", "Skolans överväganden", "Besvärshänvisning",
                  "Rättidsprövning", "korshänvisning", "rekommenderat brev med mottagningsbevis", "mot legitimation",
                  "som om uppgifterna lämnas till vem som helst", "samma arbetsdag", "2 arbetsdagar",
-                 "6 kap. 7–8 §§ OSL", "[kontrollera med jurist"):
+                 "6 kap. 7–8 §§ OSL"):
         assert text in r.text, text
+    assert "[kontrollera" not in r.text  # inga juristanteckningar i texten (användaren 2026-10-17)
     assert "säker länk" not in r.text and "läsa dem på plats efter legitimationskontroll" in r.text, "sekretess skickas aldrig med länk"
     assert "Tjänstemannaprövning" not in r.text.split("Steg", 1)[1].split("Om beslutet överklagas")[0], "ingen tjänstemannaprövning i stegen"
     # Målen i rutinen följer inställningarna.
