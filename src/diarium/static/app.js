@@ -1469,6 +1469,13 @@ document.addEventListener('change', e => {
     dlg.querySelector('#mv-ny').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); skapa(); } });
 })();
 
+// Kommer man till sidan med en ankarlänk, öppna detaljen som ankaret pekar på.
+(() => {
+    if (!location.hash) return;
+    const d = document.getElementById(location.hash.slice(1));
+    if (d && d.tagName === "DETAILS") d.open = true;
+})();
+
 // Tidväljare för inlämningsmapparna: timme och minut i en ruta som passar sidan (användaren 2026-10-19).
 (() => {
     const ruta = document.getElementById('tidvaljare');
@@ -1501,10 +1508,12 @@ document.addEventListener('change', e => {
         const m = /^(\d\d):(\d\d)$/.exec(falt.value || '');
         tim = m ? m[1] : ''; min = m ? m[2] : '';
         markera();
+        k.scrollIntoView({ block: "center", behavior: "instant" });
         ruta.showPopover();
         const r = k.getBoundingClientRect(), b = ruta.offsetWidth, h = ruta.offsetHeight;
         ruta.style.left = Math.max(8, Math.min(r.right - b, innerWidth - b - 8)) + 'px';
-        ruta.style.top = (r.bottom + h + 8 < innerHeight ? r.bottom + 6 : Math.max(8, r.top - h - 6)) + 'px';
+        const tak = Math.max(70, innerHeight - h - 8);  // inte upp under sidhuvudet
+        ruta.style.top = (r.bottom + h + 8 < innerHeight ? r.bottom + 6 : Math.max(tak, r.top - h - 6)) + 'px';
     });
     ruta.querySelector('.tv-klar').addEventListener('click', () => satt(tim ? tim + ':' + (min || '00') : ''));
     ruta.querySelector('.tv-tom').addEventListener('click', () => satt(''));

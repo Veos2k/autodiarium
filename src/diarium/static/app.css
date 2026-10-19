@@ -1835,10 +1835,6 @@ details.installning > dialog.mappvaljare { margin: auto; }
 details.mappkort { padding: 0; }
 details.mappkort > summary { list-style: none; cursor: pointer; padding: .8rem 1rem; border-radius: var(--radie); }
 details.mappkort > summary::-webkit-details-marker { display: none; }
-details.mappkort > summary::after { content: ""; width: .5rem; height: .5rem; flex: none; margin: 0 .2rem 0 .3rem;
-    border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg) translateY(-2px);
-    transition: transform .15s ease; }
-details.mappkort[open] > summary::after { transform: rotate(-135deg) translateY(-2px); }
 details.mappkort > summary:hover { background: color-mix(in srgb, var(--surface-2) 60%, transparent); }
 details.mappkort > summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 details.mappkort[open] > summary { border-bottom: 1px solid var(--border); border-radius: var(--radie) var(--radie) 0 0; }

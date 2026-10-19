@@ -264,12 +264,12 @@
 <summary class="mappkort-huvud">
     <span class="mappkort-ikon">{{ ikon("mapp") }}</span>
     <span class="mappkort-titel"><code class="mappkort-sokvag" title="{{ m.sokvag }}">{{ m.sokvag }}</code>
-        <span class="mappkort-kort">{{ m.beskrivning }} · {% if m.tid %}kl. {{ m.tid }}{% else %}hela tiden{% endif %} · i dag {{ d.inlasta }} {{ "inläst" if d.inlasta == 1 else "inlästa" }}{% if d.fel %}, <strong class="text-fel">{{ d.fel | length }} fel</strong>{% endif %}</span></span>
+        <span class="mappkort-kort">{{ m.beskrivning }} · {% if m.tid %}kl. {{ m.tid | replace(":", ".") }}{% else %}hela tiden{% endif %} · i dag {{ d.inlasta }} {{ "inläst" if d.inlasta == 1 else "inlästa" }}{% if d.fel %}, <strong class="text-fel">{{ d.fel | length }} fel</strong>{% endif %}</span></span>
     {% if fel %}<span class="badge badge-fel">Fel</span>{% elif not m.aktiv %}<span class="badge badge-varning">Pausad</span>{% else %}<span class="badge badge-ok">Aktiv</span>{% endif %}
 </summary>
 <form class="mappkort-form" data-autospara hx-post="/api/installningar/inlamningsmappar/andra" hx-trigger="change" hx-target="find .sparat">
     <input type="hidden" name="sokvag" value="{{ m.sokvag }}">
-    <p class="mappkort-lage">{% if fel %}{{ l.fel }}{% elif l and l.at %}<span class="prick prick-{{ 'ok' if m.aktiv else 'varning' }}" aria-hidden="true"></span>Senast kontrollerad {{ l.at | datum }} · <strong>{{ l.antal or 0 }} {{ "ny fil" if l.antal == 1 else "nya filer" }}</strong>{% if l.senast_nya_at and not l.antal %} · senast något hämtades {{ l.senast_nya_at | datum }} ({{ l.senast_nya_antal }}){% endif %}{% else %}<span class="prick" aria-hidden="true"></span>Inte kontrollerad än{% if m.aktiv %}, det sker {% if m.tid %}kl. {{ m.tid }}{% else %}inom en minut{% endif %}{% endif %}.{% endif %}</p>
+    <p class="mappkort-lage">{% if fel %}{{ l.fel }}{% elif l and l.at %}<span class="prick prick-{{ 'ok' if m.aktiv else 'varning' }}" aria-hidden="true"></span>Senast kontrollerad {{ l.at | datum }} · <strong>{{ l.antal or 0 }} {{ "ny fil" if l.antal == 1 else "nya filer" }}</strong>{% if l.senast_nya_at and not l.antal %} · senast något hämtades {{ l.senast_nya_at | datum }} ({{ l.senast_nya_antal }}){% endif %}{% else %}<span class="prick" aria-hidden="true"></span>Inte kontrollerad än{% if m.aktiv %}, det sker {% if m.tid %}kl. {{ m.tid | replace(":", ".") }}{% else %}inom en minut{% endif %}{% endif %}.{% endif %}</p>
     {% if d.fel or d.notiser %}<ul class="mappkort-hand">
         {% for h in d.fel %}<li class="fel"><time>{{ h.at | datum }}</time> {{ h.text }}</li>{% endfor %}
         {% for h in d.notiser %}<li><time>{{ h.at | datum }}</time> {{ h.text }}</li>{% endfor %}

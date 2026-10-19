@@ -284,14 +284,14 @@ def index_rot(sokvagar):
 
 
 def _tid_text(m):
-    return f"en gång om dagen, kl. {m['tid']}" if m["tid"] else "hela tiden (ungefär varje halvminut)"
+    return f"en gång om dagen, kl. {m['tid'].replace(':', '.')}" if m["tid"] else "hela tiden (ungefär varje halvminut)"
 
 
 def _efter_text(m):
     if m["behall"]:
         return "Filerna ligger kvar i mappen. Samma fil registreras bara en gång."
-    return (f"Filerna flyttas till undermappen {HAMTAT} och tas bort därifrån efter {SPARA_DAGAR} dagar. "
-            "De finns kvar i diariet.")
+    return (f"Filerna flyttas till undermappen \"{HAMTAT}\" och tas bort därifrån efter {SPARA_DAGAR} dagar. "
+            "Handlingarna finns kvar i diariet.")
 
 
 def _klocka(iso):
@@ -326,16 +326,12 @@ def _uppgift(conn, nyckel):
 
 def _andra_vagar(conn):
     rader = []
-    konto = epost.imap_konto()
-    if konto:
-        rader.append(f"- E-post: skicka handlingen till {konto[1]}. Mejlet och bilagorna registreras i diariet.")
-    rader.append("- Be någon som har ett konto i Autodiarium att ladda upp filen under Skapa.")
-    reg = ", ".join(filter(None, [_uppgift(conn, "huvudman_epost"), _uppgift(conn, "huvudman_telefon")]))
-    rader.append("- Papper: lämna det till registratorn" + (f" ({reg})" if reg else "") + ", som skannar in det.")
-    adress = _uppgift(conn, "huvudman_postadress")
-    if adress:
-        rader.append(f"- Post: {adress}.")
-    rader.append("Är du osäker på var något ska läggas? Fråga registratorn.")
+    epost_adress = _uppgift(conn, "huvudman_epost") or (epost.imap_konto() or ("", ""))[1]
+    if epost_adress:
+        rader.append(f"- Mejl: skicka handlingen till {epost_adress}. Mejlet och eventuella bilagor registreras i diariet.")
+    rader.append("- Ladda upp filen i Autodiarium, själv eller med hjälp av någon som har ett konto.")
+    rader.append("- Lämna handlingen på papper eller digitalt till någon som kan registrera den i systemet, "
+                 "till exempel ledningen eller IT-ansvarig.")
     return rader
 
 
@@ -347,12 +343,12 @@ def _text_pa(conn, m, rad, datum, rot):
          f"När mappen kontrolleras: {_tid_text(m)}",
          f"Efter hämtningen: {_efter_text(m)}", ""]
     t += _lage_text(m, rad, datum) + ["", "Bra att veta:",
-         "- Alla filtyper går att lämna, till exempel PDF, Word, bilder och sparade mejl (.eml).",
+         "Du kan lämna filer av alla typer, till exempel PDF, Word, bilder och sparade mejl (.eml).",
          "- Lägg filerna direkt i mappen. Filer i undermappar hämtas inte.",
-         "- En fil hämtas först när den inte har ändrats på några sekunder. Tillfälliga filer (.tmp, .part) "
+         "- En fil hämtas först när den har legat stilla i några sekunder. Tillfälliga filer (.tmp, .part) "
          "och filer som börjar med punkt hämtas inte.",
          "- Handlingar i diariet kan bli allmänna handlingar som vem som helst kan begära ut.",
-         "- Den här filen skrivs av diariet och registreras aldrig. Tar du bort den skapas en ny."]
+         "- Den här filen skapas av diariet och registreras aldrig. Tar du bort den, skapas en ny."]
     if rot and os.path.dirname(m["sokvag"]) == rot:
         t.append(f'- I mappen ovanför finns "{INDEX}" med alla mappar och andra sätt att lämna handlingar.')
     return t
@@ -367,7 +363,7 @@ def _text_av(conn, sokvag, pausad, rot):
     if rot:
         t.append(f'- Se "{INDEX}" i mappen ovanför: där står vilka mappar som bevakas.')
     t += _andra_vagar(conn)
-    t += ["", "Den här filen skrivs av diariet. Tar du bort den skapas en ny."]
+    t += ["", "Den här filen skapas av diariet. Tar du bort den, skapas en ny."]
     return t
 
 

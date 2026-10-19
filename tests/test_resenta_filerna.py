@@ -35,7 +35,7 @@ def test_skyltfil_och_indexfil(env, tmp_path_factory, monkeypatch):
     mapp = rot / "brev"
     mapp.mkdir(exist_ok=True)
     assert client.post("/api/installningar/inlamningsmappar", data={"sokvag": str(mapp), "beskrivning":
-                    "Skannade brev till rektorn", "tid": "08:00"}, headers=h).status_code == 204
+                    "Skannade brev till rektorn", "tid": "08:00"}, headers=h).status_code == 201
     from diarium import watch
     from diarium.kallor import SKYLT_PA, SKYLT_AV, INDEX
     fore = rader(db, "SELECT COUNT(*) FROM handling")
@@ -45,12 +45,14 @@ def test_skyltfil_och_indexfil(env, tmp_path_factory, monkeypatch):
     assert rader(db, "SELECT COUNT(*) FROM handling") == fore + 1
     # Filen i mappen heter något med "bevakar" och innehåller tiden, statistiken och vad som läggs där.
     skylt = (mapp / SKYLT_PA).read_text(encoding="utf-8-sig")
-    assert "BEVAKAR" in skylt and "08:00" in skylt and "Skannade brev till rektorn" in skylt
+    assert "BEVAKAR" in skylt and "08.00" in skylt and "Skannade brev till rektorn" in skylt
     assert "Inlästa i dag: 1" in skylt and "Senast kontrollerad" in skylt
     # Indexfilen i roten beskriver mappen och de andra vägarna in.
     index = (rot / INDEX).read_text(encoding="utf-8-sig")
-    assert "brev/" in index and "Skannade brev till rektorn" in index and "08:00" in index
-    assert "ANDRA SÄTT ATT LÄMNA HANDLINGAR" in index and "registratorn" in index
+    assert "brev/" in index and "Skannade brev till rektorn" in index and "08.00" in index
+    assert "ANDRA SÄTT ATT LÄMNA HANDLINGAR" in index
+    assert "Ladda upp filen i Autodiarium" in index and "IT-ansvarig" in index
+    assert "\n- Post:" not in index, "postvägen ska vara bortagen"
     # Nästa varv: inget nytt hämtas, filerna står kvar och skrivs bara om när de ändras.
     (mapp / SKYLT_PA).unlink()
     (rot / INDEX).unlink()
@@ -80,7 +82,7 @@ def test_dygnsstatistik_i_listan(env, tmp_path_factory, monkeypatch):
     mapp = rot / "scann"
     mapp.mkdir(exist_ok=True)
     assert client.post("/api/installningar/inlamningsmappar", data={"sokvag": str(mapp), "beskrivning": "Brev"},
-                       headers=h).status_code == 204
+                       headers=h).status_code == 201
     from diarium import watch
     from diarium.kallor import SKYLT_PA
     fore = rader(db, "SELECT COUNT(*) FROM handling")

@@ -47,12 +47,12 @@ def test_mapp_med_beskrivning_tid_behall_och_paus(env, tmp_path_factory, monkeyp
                        headers=h).status_code == 400
     r = client.post("/api/installningar/inlamningsmappar", data={"sokvag": str(mapp), "beskrivning":
                     "Tjänsteanteckningar som personalen skriver", "behall": "1"}, headers=h)
-    assert r.status_code == 204, r.text
+    assert r.status_code == 201, r.text
     # Så många mappar som behövs.
     for i in range(12):
         (rot / f"m{i}").mkdir()
         assert client.post("/api/installningar/inlamningsmappar", data={"sokvag": str(rot / f"m{i}"), "beskrivning": "Brev"},
-                           headers=h).status_code == 204
+                           headers=h).status_code == 201
     s = BeautifulSoup(client.get("/installningar").text, "html.parser")
     assert not s.select("#inlamningsmappar select"), "ingen lista att välja typ i"
     assert s.select_one("#inlamningsmappar [data-valj-mapp]") and s.select_one("#mappvaljare")
@@ -112,7 +112,7 @@ def test_ta_bort_efter_hamtning_flyttar_till_hamtat_en_vecka(env, tmp_path_facto
     mapp = tmp_path_factory.mktemp("server") / "brev"
     mapp.mkdir()
     assert client.post("/api/installningar/inlamningsmappar", data={"sokvag": str(mapp), "beskrivning": "Skannade brev"},
-                       headers=h).status_code == 204
+                       headers=h).status_code == 201
     (mapp / "brev.txt").write_bytes(b"Ett brev till skolan.")
     _gammal(mapp / "brev.txt")
     from diarium import watch

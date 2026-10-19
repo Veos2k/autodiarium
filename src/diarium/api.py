@@ -345,7 +345,7 @@ async def inlamningsmapp_lagg_till(request: Request):
         raise HTTPException(400, str(e), headers={"X-Fel-Falt": falt})
     finally:
         conn.close()
-    return Response(status_code=204, headers={"HX-Refresh": "true"})  # samma sida: HX-Redirect med bara #ankare laddar inte om
+    return Response(status_code=201, headers={"HX-Redirect": "/installningar#inlamningsmappar"})  # tillbaka till vyn
 
 
 @app.post("/api/installningar/inlamningsmappar/andra")

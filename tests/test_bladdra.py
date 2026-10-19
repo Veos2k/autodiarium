@@ -121,7 +121,7 @@ def test_inlamningsmappar(env, tmp_path_factory, monkeypatch):
     assert client.post("/api/installningar/inlamningsmappar", data={"sokvag": "relativ/mapp", "typ": "EGEN"},
                        headers=h).status_code == 400
     assert client.post("/api/installningar/inlamningsmappar", data={"sokvag": str(mapp), "typ": "EGEN"},
-                       headers=h).status_code == 204
+                       headers=h).status_code == 201
     assert client.post("/api/installningar/inlamningsmappar", data={"sokvag": str(mapp), "typ": "EGEN"},
                        headers=h).status_code == 400, "redan i listan"
     assert str(mapp) in client.get("/installningar").text
