@@ -3381,7 +3381,7 @@ def register_ui_routes(app):
             raise HTTPException(403, "Kalendariet är för registratorn och beslutsfattarna.")
         conn = get_db()
         try:
-            alla = kalendarium.handelser(conn)
+            alla = kalendarium.for_roll(kalendarium.handelser(conn), user["roll"])
         finally:
             conn.close()
         manader = []

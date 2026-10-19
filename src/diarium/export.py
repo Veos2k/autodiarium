@@ -340,6 +340,12 @@ def _importera_från_mapp(mapp, kalla, db_mal, store_mal):
                         raise OSError(f"fil stämmer inte vid import: {namn}")
                     os.chmod(dst, 0o444)
 
+        # Tabeller som modulerna skapar först när de används finns inte i schemat: skapa dem, annars går en
+        # export med till exempel planen eller kalendariet inte att läsa in (fel hittat 2026-10-19).
+        from . import ihp, kalendarium, lagkallor, soklista, styrdokument
+        for modul in (ihp, kalendarium, lagkallor, soklista, styrdokument):
+            modul.forbered(conn)
+
         # Importera varje tabell
         for t in info["tabeller"]:
             if t in HOPPA_OVER:

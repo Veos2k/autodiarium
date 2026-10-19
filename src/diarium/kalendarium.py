@@ -86,13 +86,13 @@ def _system(conn, idag):
     if g[0] and _datum(g[0]):
         ut.append({"datum": _datum(g[0]), "titel": "Handlingar kan gallras", "kalla": "Gallring", "paminn": 60,
                    "text": "Bevarandetiden går ut för den första handlingen. Gallra bara enligt informationshanteringsplanen "
-                           "och styrelsens beslut om gallring.", "lank": "/granskning"})
+                           "och styrelsens beslut om gallring.", "lank": "/ihp"})
     # Arkivpaketet för förra året, och övergången till de fulla reglerna 2029.
     feb = date(idag.year if idag <= date(idag.year, 2, 1) else idag.year + 1, 2, 1)
     if feb.year - 1 < 2027:
         feb = date(2028, 2, 1)  # de första allmänna handlingarna är från 2027
     ut.append({"datum": feb, "titel": f"Spara arkivpaketet för {feb.year - 1}", "kalla": "Arkiv", "paminn": 30,
-               "text": "Exportera förra årets handlingar som arkivpaket (E-ARK, FGS) och förvara det säkert. Från 2029 "
+               "text": "Systemadminen exporterar förra årets handlingar som arkivpaket (E-ARK, FGS), under Säkerhetskopia. Förvara det säkert. Från 2029 "
                        "lämnas paketen till kommunens arkivmyndighet enligt deras anvisningar.",
                "lank": "/sakerhetskopia#exporter"})
     if idag <= date(2029, 1, 1):
@@ -101,6 +101,17 @@ def _system(conn, idag):
                    "text": "Från 2029 gäller arkivlagen och registreringen (5 kap. OSL) fullt ut, och kommunen blir "
                            "arkivmyndighet. Arkivbeskrivning och arkivförteckning ska finnas."})
     return ut
+
+
+# Länkar som bara vissa roller kan öppna. Andra ser rubriken utan länk.
+LANK_ROLLER = {"/installningar": ("ADMIN",), "/sakerhetskopia": ("SYSADMIN",)}
+
+
+def for_roll(handelser_, roll):
+    for h in handelser_:
+        if h.get("lank") and any(h["lank"].startswith(p) and roll not in r for p, r in LANK_ROLLER.items()):
+            h["lank"] = None
+    return handelser_
 
 
 def egna(conn):

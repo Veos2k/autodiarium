@@ -93,6 +93,13 @@ Radnumren gäller när listan skrevs (2026-10-17). Sök på texten om raden har 
 | `src/diarium/katalog.py` | 61 | Sekretesskatalogen (LAGRUM): skaderekvisit och tolkningar | Arbetsversion, kontrollera hela katalogen. |
 | `src/diarium/overklagande.py` | 712 | Omprövning efter överklagande | Kontrollera mot slutlig lydelse av SFS 2026:714. |
 
+## Arkivleverans till kommunen
+
+Kontrollerat 2026-10-19: diariet exporterar arkivpaket enligt E-ARK SIP 2.1 och FGS Paketstruktur och FGS Ärendehantering 2.0 (`diarium-earkiv`). Demons paket gav inga fel i E-ARK:s officiella validerare (commons-ip 2.12.0), och alla 21 PDF/A-filer godkändes av veraPDF. Ekerö kommun bytte diarium efter en upphandling 2023 (tilldelning till Sokigo AB, tidigare Platina). Kommunen tar emot arkivpaket i sitt e-arkiv, inte i sitt diarium.
+
+- Fråga kommunarkivet (kommunarkivet@ekero.se) vilket leveransformat och vilken FGS-version e-arkivet tar emot, och om de vill ha en leveransöverenskommelse.
+- Arkivhandlingarna lämnas till kommunen enligt arkivlagen från 2029. Kontrollera när och hur.
+
 ## Lagrum utanför testets lista
 
 De här hänvisningarna finns i lagen men är inte med i listan över kända lagrum i `tests/test_content.py`. Kontrollera att de används rätt.
