@@ -1831,3 +1831,36 @@ button.mv-stang:hover { background: var(--surface-2); color: var(--text); transf
 .mv-vald code { color: var(--text); }
 details.installning > dialog.mappvaljare { margin: auto; }
 .mappkort-tid input { font-variant-numeric: tabular-nums; }
+/* Inlämningsmappar: kort som fälls ut, dygnshändelser, tidväljaren (2026-10-19) */
+details.mappkort { padding: 0; }
+details.mappkort > summary { list-style: none; cursor: pointer; padding: .8rem 1rem; border-radius: var(--radie); }
+details.mappkort > summary::-webkit-details-marker { display: none; }
+details.mappkort > summary::after { content: ""; width: .5rem; height: .5rem; flex: none; margin: 0 .2rem 0 .3rem;
+    border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg) translateY(-2px);
+    transition: transform .15s ease; }
+details.mappkort[open] > summary::after { transform: rotate(-135deg) translateY(-2px); }
+details.mappkort > summary:hover { background: color-mix(in srgb, var(--surface-2) 60%, transparent); }
+details.mappkort > summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+details.mappkort[open] > summary { border-bottom: 1px solid var(--border); border-radius: var(--radie) var(--radie) 0 0; }
+.mappkort-titel { display: flex; flex-direction: column; gap: .15rem; flex: 1 1 auto; min-width: 0; }
+.mappkort-kort { font-size: .85rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.text-fel { color: var(--danger); }
+.mappkort-form { padding: .25rem 1rem .9rem; }
+.mappkort-hand { list-style: none; margin: 0 0 .75rem; padding: .5rem .75rem; font-size: .85rem; border-radius: calc(var(--radie) * .6);
+    background: var(--surface-2); display: grid; gap: .25rem; }
+.mappkort-hand li { margin: 0; }
+.mappkort-hand li.fel { color: var(--danger); }
+.mappkort-hand time { color: var(--muted); margin-right: .35rem; font-variant-numeric: tabular-nums; }
+.reglage-rad { display: inline-flex; align-items: center; gap: .6rem; margin: 0 0 .75rem; font-weight: 500; cursor: pointer; }
+.tid-falt { display: flex; gap: .35rem; }
+.tid-falt input { flex: 1 1 auto; min-width: 0; }
+button.tid-knapp { padding: .45rem .6rem; flex: none; }
+.tidvaljare { position: fixed; inset: auto; margin: 0; width: 18.5rem; padding: .75rem; border: 1px solid var(--border);
+    border-radius: var(--radie); background: var(--surface); color: var(--text); box-shadow: 0 14px 40px rgba(0,0,0,.22); }
+.tv-rubrik { margin: 0 0 .35rem; font-size: .78rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.tv-rutnat { display: grid; grid-template-columns: repeat(6, 1fr); gap: .25rem; margin-bottom: .75rem; }
+.tv-rutnat button { padding: .35rem 0; font-size: .88rem; font-weight: 500; background: transparent; color: var(--text);
+    border: 1px solid transparent; box-shadow: none; border-radius: calc(var(--radie) * .5); font-variant-numeric: tabular-nums; }
+.tv-rutnat button:hover { background: var(--surface-2); transform: none; filter: none; }
+.tv-rutnat button[aria-pressed="true"] { background: var(--primary); color: var(--on-primary); }
+.tv-fot { display: flex; justify-content: space-between; gap: .5rem; border-top: 1px solid var(--border); padding-top: .65rem; }

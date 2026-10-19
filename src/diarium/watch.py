@@ -48,7 +48,7 @@ def rensa_klara(done_dir, dagar=None):
     return borta
 
 
-def poll_folder(scan_dir, kanal="SKANNER", behall=False, beskrivning=None, done="done"):
+def poll_folder(scan_dir, kanal="SKANNER", behall=False, beskrivning=None, done="done", fel=None):
     """Hämta nya filer i en inlämningsmapp. En fil som ändrats de senaste VILA sekunderna lämnas till nästa varv.
     Alla filtyper registreras. kanal EGEN: mappen för skolans egna dokument. AI-stödet ser det som en ledtråd till
     att handlingen är upprättad, till exempel en tjänsteanteckning (användaren 2026-10-10). beskrivning: vad som
@@ -57,11 +57,13 @@ def poll_folder(scan_dir, kanal="SKANNER", behall=False, beskrivning=None, done=
     Samma fil registreras aldrig två gånger: varje fil som läses sparas i mapp_fil (sökväg, storlek, tid och
     innehåll), och en fil med samma innehåll som en tidigare registreras inte (användaren 2026-10-19).
     behall=True: filerna ligger kvar i mappen. Annars flyttas de till undermappen done (hamtat/ för mapparna i
-    Inställningar) och tas bort därifrån efter SPARA_DAGAR. Returnerar antalet nya handlingar."""
+    Inställningar) och tas bort därifrån efter SPARA_DAGAR. Diariets egna skyltfiler hämtas aldrig. fel: en lista
+    som får en rad per fil som inte gick att läsa in. Returnerar antalet nya handlingar."""
     import hashlib
     import mimetypes
     from datetime import datetime, timezone
     from .skapa import dublett
+    from .kallor import SKYLTAR
     done_dir = os.path.join(scan_dir, done)
     if not behall:
         os.makedirs(done_dir, exist_ok=True)
@@ -72,7 +74,7 @@ def poll_folder(scan_dir, kanal="SKANNER", behall=False, beskrivning=None, done=
     try:
         for filename in sorted(os.listdir(scan_dir)):
             filepath = os.path.join(scan_dir, filename)
-            if not os.path.isfile(filepath) or _HOPPA.search(filename):
+            if not os.path.isfile(filepath) or _HOPPA.search(filename) or filename in SKYLTAR:
                 continue
             st = os.stat(filepath)
             if time.time() - st.st_mtime < VILA:
@@ -107,6 +109,8 @@ def poll_folder(scan_dir, kanal="SKANNER", behall=False, beskrivning=None, done=
                     _flytta_klar(filepath, done_dir)
             except Exception as e:
                 print(f"Error ingesting {filename}: {e}")
+                if fel is not None:
+                    fel.append(f"{filename} gick inte att läsa in: {str(e)[:150]}")
         if not behall:
             rensa_klara(done_dir)
     finally:
@@ -123,15 +127,23 @@ def _dags(m, fore, nu):
     return nu.strftime("%H:%M") >= m["tid"] and fore.get("dag") != nu.date().isoformat()
 
 
+def _hande(lista, text, at):
+    """Lägg till en händelse i dygnslistan, en gång per text. Högst 20 per dygn."""
+    if text and not any(h["text"] == text for h in lista) and len(lista) < 20:
+        lista.append({"at": at, "text": text})
+
+
 def poll_mappar(nu=None):
-    """Gå igenom inlämningsmapparna i Inställningar och spara läget, så att sidan visar när det senast gick
-    och hur många filer som hämtades då."""
+    """Gå igenom inlämningsmapparna i Inställningar och spara läget, så att sidan visar när det senast gick, hur
+    många filer som hämtades och dygnsstatistiken (inlästa och fel i dag). En mapp som har tagits bort skapas igen.
+    Sist skrivs skyltfilerna och indexfilen (kallor.skylta)."""
     import json
     from datetime import datetime, timezone
     from zoneinfo import ZoneInfo
-    from .kallor import mappar, lage, HAMTAT
+    from .kallor import mappar, lage, HAMTAT, idag, skylta
     db = os.environ.get("DIARIUM_DB", "data/diarium.db")
     nu = nu or datetime.now(ZoneInfo("Europe/Stockholm"))
+    datum = nu.date().isoformat()
     conn = connect(db)
     try:
         lista, nu_lage = mappar(conn), lage(conn)
@@ -143,27 +155,47 @@ def poll_mappar(nu=None):
         if not _dags(m, fore, nu):
             nytt[m["sokvag"]] = fore
             continue
-        rad = dict(fore, at=datetime.now(timezone.utc).isoformat(timespec="seconds"), antal=0, fel=None)
+        at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        rad = dict(fore, at=at, antal=0, fel=None)
+        d = rad["idag"] = idag(fore, datum)
         if m["tid"]:
-            rad["dag"] = nu.date().isoformat()
+            rad["dag"] = datum
+        filfel = []
         try:
             if not os.path.isdir(m["sokvag"]):
-                raise FileNotFoundError("Mappen finns inte eller går inte att läsa.")
+                if os.path.exists(m["sokvag"]):
+                    raise NotADirectoryError("Sökvägen är inte en mapp.")
+                try:
+                    os.mkdir(m["sokvag"])  # bara den sista mappen: är en nätverksdisk borta skapas inget lokalt
+                except OSError as e:
+                    raise FileNotFoundError(f"Mappen finns inte och gick inte att skapa igen ({e.strerror}).")
+                _hande(d["notiser"], "Mappen fanns inte. Den skapades igen.", at)
+            if not os.access(m["sokvag"], os.R_OK | os.W_OK | os.X_OK):
+                raise PermissionError("Mappen går inte att komma åt: diarium-watch saknar rätt att läsa eller skriva.")
             rad["antal"] = poll_folder(m["sokvag"], kanal=m["kanal"], behall=m["behall"],
-                                       beskrivning=m["beskrivning"], done=HAMTAT)
+                                       beskrivning=m["beskrivning"], done=HAMTAT, fel=filfel)
             if os.path.isdir(os.path.join(m["sokvag"], "done")):
                 rensa_klara(os.path.join(m["sokvag"], "done"))  # mappar från före 2026-10-19
             if rad["antal"]:
                 rad["senast_nya_at"], rad["senast_nya_antal"] = rad["at"], rad["antal"]
             rad["totalt"] = fore.get("totalt", 0) + rad["antal"]
+            d["inlasta"] += rad["antal"]
         except Exception as e:
             rad["fel"] = str(e)[:200]
+            _hande(d["fel"], rad["fel"], at)
+        for t in filfel:
+            _hande(d["fel"], t, at)
+        if filfel and not rad["fel"]:
+            rad["fel_filer"] = len(filfel)
+        else:
+            rad.pop("fel_filer", None)
         nytt[m["sokvag"]] = rad
     conn = connect(db)
     try:
         with conn:
             conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('inlamningsmappar_lage', ?)",
                          (json.dumps(nytt, ensure_ascii=False),))
+        skylta(conn, lista, nytt, datum)
     finally:
         conn.close()
 

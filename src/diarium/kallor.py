@@ -185,6 +185,8 @@ def mapp_lagg_till(conn, sokvag, user, beskrivning="", tid="", behall=False, typ
     ny = {"sokvag": sokvag, "beskrivning": beskrivning, "kanal": "EGEN" if typ == "EGEN" else
           ("SKANNER" if typ == "SKANNER" else "UPPLADDNING"), "tid": tid, "behall": bool(behall), "aktiv": True}
     _spara(conn, fore + [ny], user, fore)
+    if sokvag in tidigare(conn):
+        _spara_tidigare(conn, [p for p in tidigare(conn) if p != sokvag])
     return sokvag
 
 
@@ -208,6 +210,7 @@ def mapp_ta_bort(conn, sokvag, user):
     if len(kvar) == len(fore):
         raise ValueError("Mappen finns inte i listan.")
     _spara(conn, kvar, user, fore)
+    _spara_tidigare(conn, tidigare(conn) + [sokvag])  # mappen får filen "bevakar inte"
 
 
 def bladdra(sokvag):
@@ -243,3 +246,198 @@ def skapa_mapp(foralder, namn):
     except OSError as e:
         raise ValueError(f"Mappen gick inte att skapa: {e.strerror}.")
     return ny
+
+
+# --- Skyltfiler och indexfil (användaren 2026-10-19) -----------------------------------------------------------
+# I varje inlämningsmapp ligger en textfil vars namn säger om diariet bevakar mappen. I mappen ovanför (roten för
+# inlämningen) ligger en indexfil som beskriver alla mappar och de andra vägarna in i diariet. Det hjälper den som
+# inte har ett konto. diarium-watch skriver filerna varje varv: tar någon bort en fil skapas den igen. Systemet tar
+# aldrig bort dem, utom att filen för en bevakad mapp byts mot filen för en obevakad, och tvärtom.
+SKYLT_PA = "_DIARIET BEVAKAR MAPPEN.txt"
+SKYLT_AV = "_DIARIET BEVAKAR INTE MAPPEN.txt"
+INDEX = "_LÄS MIG - lämna handlingar till diariet.txt"
+SKYLTAR = {SKYLT_PA, SKYLT_AV, INDEX}
+
+
+def tidigare(conn):
+    """Mappar som har tagits bort ur listan. De får filen "bevakar inte" så länge de finns kvar."""
+    r = conn.execute("SELECT varde FROM installning WHERE nyckel = 'inlamningsmappar_tidigare'").fetchone()
+    try:
+        return [p for p in json.loads(r[0]) if isinstance(p, str)] if r and r[0] else []
+    except ValueError:
+        return []
+
+
+def _spara_tidigare(conn, lista):
+    with conn:
+        conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('inlamningsmappar_tidigare', ?)",
+                     (json.dumps(sorted(set(lista)), ensure_ascii=False),))
+
+
+def index_rot(sokvagar):
+    """Mappen där indexfilen ligger: den gemensamma mappen ovanför inlämningsmapparna. None om den är en systemmapp
+    (till exempel / när mapparna ligger på helt olika ställen)."""
+    if not sokvagar:
+        return None
+    rot = os.path.commonpath([os.path.dirname(p) for p in sokvagar])
+    return None if rot in _FORBJUDNA else rot
+
+
+def _tid_text(m):
+    return f"en gång om dagen, kl. {m['tid']}" if m["tid"] else "hela tiden (ungefär varje halvminut)"
+
+
+def _efter_text(m):
+    if m["behall"]:
+        return "Filerna ligger kvar i mappen. Samma fil registreras bara en gång."
+    return (f"Filerna flyttas till undermappen {HAMTAT} och tas bort därifrån efter {SPARA_DAGAR} dagar. "
+            "De finns kvar i diariet.")
+
+
+def _klocka(iso):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    try:
+        return datetime.fromisoformat(iso).astimezone(ZoneInfo("Europe/Stockholm")).strftime("%Y-%m-%d %H:%M")
+    except (TypeError, ValueError):
+        return ""
+
+
+def idag(rad, datum):
+    """Dygnsstatistiken för en mapp: {"inlasta", "fel": [{"at", "text"}], "notiser": [...]}, tom om den är gammal."""
+    d = (rad or {}).get("idag") or {}
+    return d if d.get("datum") == datum else {"datum": datum, "inlasta": 0, "fel": [], "notiser": []}
+
+
+def _lage_text(m, rad, datum):
+    rad = rad or {}
+    d = idag(rad, datum)
+    rader = [f"Senast kontrollerad: {_klocka(rad.get('at')) or 'inte än'}",
+             f"Inlästa i dag: {d['inlasta']}" + (f" (fel i dag: {len(d['fel'])})" if d["fel"] else "")]
+    if rad.get("fel"):
+        rader.append(f"Fel vid senaste kontrollen: {rad['fel']}")
+    return rader
+
+
+def _uppgift(conn, nyckel):
+    r = conn.execute("SELECT varde FROM installning WHERE nyckel = ?", (nyckel,)).fetchone()
+    return (r[0] or "").strip() if r else ""
+
+
+def _andra_vagar(conn):
+    rader = []
+    konto = epost.imap_konto()
+    if konto:
+        rader.append(f"- E-post: skicka handlingen till {konto[1]}. Mejlet och bilagorna registreras i diariet.")
+    rader.append("- Be någon som har ett konto i Autodiarium att ladda upp filen under Skapa.")
+    reg = ", ".join(filter(None, [_uppgift(conn, "huvudman_epost"), _uppgift(conn, "huvudman_telefon")]))
+    rader.append("- Papper: lämna det till registratorn" + (f" ({reg})" if reg else "") + ", som skannar in det.")
+    adress = _uppgift(conn, "huvudman_postadress")
+    if adress:
+        rader.append(f"- Post: {adress}.")
+    rader.append("Är du osäker på var något ska läggas? Fråga registratorn.")
+    return rader
+
+
+def _text_pa(conn, m, rad, datum, rot):
+    namn = _uppgift(conn, "huvudman_namn")
+    t = ["DIARIET BEVAKAR DEN HÄR MAPPEN", "",
+         "Filer som läggs här registreras i diariet" + (f" hos {namn}" if namn else "") + ".", "",
+         f"Vad som läggs här: {m['beskrivning']}",
+         f"När mappen kontrolleras: {_tid_text(m)}",
+         f"Efter hämtningen: {_efter_text(m)}", ""]
+    t += _lage_text(m, rad, datum) + ["", "Bra att veta:",
+         "- Alla filtyper går att lämna, till exempel PDF, Word, bilder och sparade mejl (.eml).",
+         "- Lägg filerna direkt i mappen. Filer i undermappar hämtas inte.",
+         "- En fil hämtas först när den inte har ändrats på några sekunder. Tillfälliga filer (.tmp, .part) "
+         "och filer som börjar med punkt hämtas inte.",
+         "- Handlingar i diariet kan bli allmänna handlingar som vem som helst kan begära ut.",
+         "- Den här filen skrivs av diariet och registreras aldrig. Tar du bort den skapas en ny."]
+    if rot and os.path.dirname(m["sokvag"]) == rot:
+        t.append(f'- I mappen ovanför finns "{INDEX}" med alla mappar och andra sätt att lämna handlingar.')
+    return t
+
+
+def _text_av(conn, sokvag, pausad, rot):
+    t = ["DIARIET BEVAKAR INTE DEN HÄR MAPPEN", "",
+         "Filer som läggs här kommer INTE in i diariet.", "",
+         ("Mappen är pausad i diariet. Den hämtas igen när systemadministratören slår på den. Filer som redan "
+          "ligger här hämtas då." if pausad else "Mappen är borttagen ur diariets lista över inlämningsmappar."), "",
+         "Så lämnar du handlingar i stället:"]
+    if rot:
+        t.append(f'- Se "{INDEX}" i mappen ovanför: där står vilka mappar som bevakas.')
+    t += _andra_vagar(conn)
+    t += ["", "Den här filen skrivs av diariet. Tar du bort den skapas en ny."]
+    return t
+
+
+def _text_index(conn, rot, lista, nu_lage, borta, datum):
+    namn = _uppgift(conn, "huvudman_namn")
+    t = ["LÄMNA HANDLINGAR TILL DIARIET" + (f" – {namn}" if namn else ""), "",
+         "Här finns mapparna som diariet hämtar filer ur. Lägg filen i den mapp som passar.",
+         "Allt som hämtas registreras i diariet och kan bli en allmän handling.", "", "MAPPAR", ""]
+    for m in sorted(lista, key=lambda x: x["sokvag"]):
+        rel = os.path.relpath(m["sokvag"], rot)
+        if m["aktiv"]:
+            t += [f"{rel}/  (bevakas)", f"  Vad som läggs här: {m['beskrivning']}",
+                  f"  Kontrolleras: {_tid_text(m)}", f"  {_efter_text(m)}"]
+            t += ["  " + r for r in _lage_text(m, nu_lage.get(m["sokvag"]), datum)]
+        else:
+            t += [f"{rel}/  (PAUSAD: lägg inga filer här just nu)", f"  Vad som läggs här: {m['beskrivning']}"]
+        t.append("")
+    for p in sorted(borta):
+        if os.path.dirname(p) == rot or p.startswith(rot + "/"):
+            t += [f"{os.path.relpath(p, rot)}/  (BEVAKAS INTE: lägg inga filer här)", ""]
+    t += ["ANDRA SÄTT ATT LÄMNA HANDLINGAR", ""] + _andra_vagar(conn)
+    url = os.environ.get("DIARIUM_PUBLIK_URL", "").strip()
+    if url:
+        t += ["", f"Diariet på webben: {url}"]
+    t += ["", "Den här filen skrivs av diariet och registreras aldrig. Tar du bort den skapas en ny."]
+    return t
+
+
+def _skriv(mapp, namn, rader):
+    """Skriv en textfil om innehållet har ändrats. Skrivs först till en dold fil, som inte hämtas."""
+    p = os.path.join(mapp, namn)
+    text = "\r\n".join(rader) + "\r\n"
+    try:
+        with open(p, "rb") as f:
+            if f.read() == text.encode("utf-8-sig"):
+                return
+    except OSError:
+        pass
+    tmp = os.path.join(mapp, "." + namn + ".tmp")
+    with open(tmp, "w", encoding="utf-8-sig", newline="") as f:
+        f.write(text)
+    os.replace(tmp, p)
+
+
+def _bort(mapp, namn):
+    try:
+        os.remove(os.path.join(mapp, namn))
+    except FileNotFoundError:
+        pass
+
+
+def skylta(conn, lista, nu_lage, datum):
+    """Skriv skyltfilerna i mapparna och indexfilen i roten. Fel (till exempel utan skrivrätt) hoppas över."""
+    borta = [p for p in tidigare(conn) if p not in {m["sokvag"] for m in lista}]
+    rot = index_rot([m["sokvag"] for m in lista] + borta)
+    jobb = [(m["sokvag"], SKYLT_PA, SKYLT_AV, _text_pa(conn, m, nu_lage.get(m["sokvag"]), datum, rot))
+            if m["aktiv"] else (m["sokvag"], SKYLT_AV, SKYLT_PA, _text_av(conn, m["sokvag"], True, rot))
+            for m in lista]
+    jobb += [(p, SKYLT_AV, SKYLT_PA, _text_av(conn, p, False, rot)) for p in borta]
+    for mapp, namn, gammal, rader in jobb:
+        if not os.path.isdir(mapp):
+            continue
+        try:
+            _skriv(mapp, namn, rader)
+            _bort(mapp, gammal)
+        except OSError as e:
+            print(f"Skyltfil i {mapp}: {e}")
+    if rot and os.path.isdir(rot):
+        try:
+            _skriv(rot, INDEX, _text_index(conn, rot, lista, nu_lage, borta, datum))
+        except OSError as e:
+            print(f"Indexfil i {rot}: {e}")
+    return rot

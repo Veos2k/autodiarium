@@ -3527,6 +3527,10 @@ def register_ui_routes(app):
             traffsakerhet = ai_traffsakerhet(conn)
             from . import kallor as _kallor
             inlamningsmappar, mapp_lage = _kallor.mappar(conn), _kallor.lage(conn)
+            from datetime import datetime as _dtm
+            from zoneinfo import ZoneInfo as _ZI
+            _datum = _dtm.now(_ZI("Europe/Stockholm")).date().isoformat()
+            mapp_idag = {m["sokvag"]: _kallor.idag(mapp_lage.get(m["sokvag"]), _datum) for m in inlamningsmappar}
         finally:
             conn.close()
         
@@ -3563,6 +3567,9 @@ def register_ui_routes(app):
             "backup": backup,
             "inlamningsmappar": inlamningsmappar, "mapp_lage": mapp_lage,
             "mapp_fel": [k for k, v in mapp_lage.items() if (v or {}).get("fel")], "mapp_spara_dagar": _kallor.SPARA_DAGAR,
+            "mapp_idag": mapp_idag, "mapp_idag_inlasta": sum(d["inlasta"] for d in mapp_idag.values()),
+            "mapp_idag_fel": sum(len(d["fel"]) for d in mapp_idag.values()), "mapp_skylt_pa": _kallor.SKYLT_PA,
+            "mapp_skylt_av": _kallor.SKYLT_AV, "mapp_index": _kallor.INDEX,
             "ihp_gallande": ihp_gallande, "sd_lage": sd_lage,
             "lagwiki_forslag": lagwiki_forslag, "lagwiki_senast": lagwiki_senast,
             "teman": teman["teman"],

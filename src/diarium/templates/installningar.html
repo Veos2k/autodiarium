@@ -254,25 +254,32 @@
 {% set m_fel = inlamningsmappar | selectattr("sokvag", "in", mapp_fel) | list %}
 {% set m_paus = inlamningsmappar | rejectattr("aktiv") | list %}
 {% set m_aktiva = inlamningsmappar | selectattr("aktiv") | rejectattr("sokvag", "in", mapp_fel) | list %}
-<summary><h3>Inlämningsmappar</h3><span class="kort-om">Mappar som diariet hämtar filer ur</span><span class="del-status">{% if not inlamningsmappar %}<span class="badge badge-varning">Ingen mapp</span>{% else %}{% if m_fel %}<span class="badge badge-fel">{{ m_fel | length }} med fel</span> {% endif %}{% if m_paus %}<span class="badge badge-varning">{{ m_paus | length }} {{ "pausad" if m_paus | length == 1 else "pausade" }}</span> {% endif %}{% if m_aktiva %}<span class="badge badge-ok">{{ m_aktiva | length }} {{ "aktiv" if m_aktiva | length == 1 else "aktiva" }}</span>{% endif %}{% endif %}</span></summary>
+<summary><h3>Inlämningsmappar</h3><span class="kort-om">Mappar som diariet hämtar filer ur</span><span class="del-status">{% if not inlamningsmappar %}<span class="badge badge-varning">Ingen mapp</span>{% else %}{% if m_fel %}<span class="badge badge-fel">{{ m_fel | length }} med fel</span> {% endif %}{% if m_paus %}<span class="badge badge-varning">{{ m_paus | length }} {{ "pausad" if m_paus | length == 1 else "pausade" }}</span> {% endif %}{% if m_aktiva %}<span class="badge badge-ok">{{ m_aktiva | length }} {{ "aktiv" if m_aktiva | length == 1 else "aktiva" }}</span> {% endif %}<span class="badge badge-info" title="Filer som har lästs in i diariet i dag">I dag: {{ mapp_idag_inlasta }} inlästa</span>{% if mapp_idag_fel %} <span class="badge badge-fel" title="Fel vid inläsningen i dag">I dag: {{ mapp_idag_fel }} fel</span>{% endif %}{% endif %}</span></summary>
 <p>Allt som läggs i en inlämningsmapp registreras i diariet. Skriv vad som läggs i varje mapp: AI-stödet använder beskrivningen när det ordnar handlingarna. Samma fil registreras aldrig två gånger.</p>
 <p><small>Utan tid hämtas mappen inom en minut. Med en tid hämtas den en gång om dagen. Behålls inte filerna flyttas de till undermappen <code>hamtat</code> och tas bort därifrån efter {{ mapp_spara_dagar }} dagar. Datorn som kör hämtningen (diarium-watch) måste kunna läsa och skriva i mappen.</small></p>
+<p><small>I varje mapp lägger diariet filen <code>{{ mapp_skylt_pa }}</code>, eller <code>{{ mapp_skylt_av }}</code> när mappen är pausad eller borttagen. I mappen ovanför ligger <code>{{ mapp_index }}</code> med alla mappar och andra sätt att lämna handlingar. Det hjälper den som inte har ett konto. Filerna hålls uppdaterade och skapas igen om någon tar bort dem.</small></p>
 <div class="mapplista">
-{% for m in inlamningsmappar %}{% set l = mapp_lage.get(m.sokvag) %}{% set fel = l and l.fel %}
-<form class="mappkort{% if not m.aktiv %} pausad{% elif fel %} fel{% endif %}" data-autospara hx-post="/api/installningar/inlamningsmappar/andra" hx-trigger="change" hx-target="find .sparat">
+{% for m in inlamningsmappar %}{% set l = mapp_lage.get(m.sokvag) %}{% set fel = l and l.fel %}{% set d = mapp_idag[m.sokvag] %}
+<details class="mappkort{% if not m.aktiv %} pausad{% elif fel %} fel{% endif %}"{% if fel %} open{% endif %}>
+<summary class="mappkort-huvud">
+    <span class="mappkort-ikon">{{ ikon("mapp") }}</span>
+    <span class="mappkort-titel"><code class="mappkort-sokvag" title="{{ m.sokvag }}">{{ m.sokvag }}</code>
+        <span class="mappkort-kort">{{ m.beskrivning }} · {% if m.tid %}kl. {{ m.tid }}{% else %}hela tiden{% endif %} · i dag {{ d.inlasta }} {{ "inläst" if d.inlasta == 1 else "inlästa" }}{% if d.fel %}, <strong class="text-fel">{{ d.fel | length }} fel</strong>{% endif %}</span></span>
+    {% if fel %}<span class="badge badge-fel">Fel</span>{% elif not m.aktiv %}<span class="badge badge-varning">Pausad</span>{% else %}<span class="badge badge-ok">Aktiv</span>{% endif %}
+</summary>
+<form class="mappkort-form" data-autospara hx-post="/api/installningar/inlamningsmappar/andra" hx-trigger="change" hx-target="find .sparat">
     <input type="hidden" name="sokvag" value="{{ m.sokvag }}">
-    <div class="mappkort-huvud">
-        <span class="mappkort-ikon">{{ ikon("mapp") }}</span>
-        <code class="mappkort-sokvag" title="{{ m.sokvag }}">{{ m.sokvag }}</code>
-        {% if fel %}<span class="badge badge-fel">Fel</span>{% elif not m.aktiv %}<span class="badge badge-varning">Pausad</span>{% else %}<span class="badge badge-ok">Aktiv</span>{% endif %}
-        <label class="reglage" title="Aktiv eller pausad"><input type="checkbox" role="switch" name="aktiv" value="1"{% if m.aktiv %} checked{% endif %}><span class="reglage-spar" aria-hidden="true"></span><span class="visually-hidden">Aktiv</span></label>
-    </div>
-    <p class="mappkort-lage" role="status">{% if fel %}{{ l.fel }}{% elif l and l.at %}<span class="prick prick-{{ 'ok' if m.aktiv else 'varning' }}" aria-hidden="true"></span>Senast kontrollerad {{ l.at | datum }} · <strong>{{ l.antal or 0 }} {{ "ny fil" if l.antal == 1 else "nya filer" }}</strong>{% if l.senast_nya_at and not l.antal %} · senast något hämtades {{ l.senast_nya_at | datum }} ({{ l.senast_nya_antal }}){% endif %}{% else %}<span class="prick" aria-hidden="true"></span>Inte kontrollerad än{% if m.aktiv %}, det sker {% if m.tid %}kl. {{ m.tid }}{% else %}inom en minut{% endif %}{% endif %}.{% endif %}</p>
+    <p class="mappkort-lage">{% if fel %}{{ l.fel }}{% elif l and l.at %}<span class="prick prick-{{ 'ok' if m.aktiv else 'varning' }}" aria-hidden="true"></span>Senast kontrollerad {{ l.at | datum }} · <strong>{{ l.antal or 0 }} {{ "ny fil" if l.antal == 1 else "nya filer" }}</strong>{% if l.senast_nya_at and not l.antal %} · senast något hämtades {{ l.senast_nya_at | datum }} ({{ l.senast_nya_antal }}){% endif %}{% else %}<span class="prick" aria-hidden="true"></span>Inte kontrollerad än{% if m.aktiv %}, det sker {% if m.tid %}kl. {{ m.tid }}{% else %}inom en minut{% endif %}{% endif %}.{% endif %}</p>
+    {% if d.fel or d.notiser %}<ul class="mappkort-hand">
+        {% for h in d.fel %}<li class="fel"><time>{{ h.at | datum }}</time> {{ h.text }}</li>{% endfor %}
+        {% for h in d.notiser %}<li><time>{{ h.at | datum }}</time> {{ h.text }}</li>{% endfor %}
+    </ul>{% endif %}
+    <label class="reglage-rad"><span class="reglage"><input type="checkbox" role="switch" name="aktiv" value="1"{% if m.aktiv %} checked{% endif %}><span class="reglage-spar" aria-hidden="true"></span></span> Hämta filer ur mappen</label>
     <div class="mappkort-falt">
         <div class="form-row mappkort-beskr"><label for="mb-{{ loop.index }}">Vad läggs i mappen?</label>
             <input type="text" id="mb-{{ loop.index }}" name="beskrivning" value="{{ m.beskrivning }}" maxlength="300" required></div>
         <div class="form-row mappkort-tid"><label for="mt-{{ loop.index }}">Hämta kl.</label>
-            <input type="text" inputmode="numeric" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" maxlength="5" placeholder="tt:mm" autocomplete="off" id="mt-{{ loop.index }}" name="tid" value="{{ m.tid }}"><small>Tomt: hela tiden</small></div>
+            <span class="tid-falt"><input type="text" inputmode="numeric" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" maxlength="5" placeholder="tt:mm" autocomplete="off" id="mt-{{ loop.index }}" name="tid" value="{{ m.tid }}"><button type="button" class="sekundar tid-knapp" data-tidvaljare="mt-{{ loop.index }}" aria-label="Välj klockslag">{{ ikon("klocka") }}</button></span><small>Tomt: hela tiden</small></div>
     </div>
     <div class="mappkort-fot">
         <label class="kryss"><input type="checkbox" name="behall" value="1"{% if m.behall %} checked{% endif %}> Behåll filerna i mappen efter hämtningen</label>
@@ -281,6 +288,7 @@
             hx-confirm="Ta bort {{ m.sokvag }} ur listan? Det som läggs där hämtas inte längre. Filerna i mappen finns kvar.">{{ ikon("papperskorg") }} Ta bort</button>
     </div>
 </form>
+</details>
 {% else %}<p class="mapplista-tom"><em>Ingen inlämningsmapp än.</em></p>{% endfor %}
 </div>
 <form hx-post="/api/installningar/inlamningsmappar" hx-disabled-elt="find button[type=submit]" class="mappkort ny-mapp" data-kraver-inmatning>
@@ -292,7 +300,7 @@
         <div class="form-row mappkort-beskr"><label for="mapp-beskrivning">Vad läggs i mappen?</label>
             <input type="text" id="mapp-beskrivning" name="beskrivning" required maxlength="300" placeholder="Till exempel skannade brev, eller tjänsteanteckningar som personalen skriver"></div>
         <div class="form-row mappkort-tid"><label for="mapp-tid">Hämta kl.</label>
-            <input type="text" inputmode="numeric" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" maxlength="5" placeholder="tt:mm" autocomplete="off" id="mapp-tid" name="tid"><small>Tomt: hela tiden</small></div>
+            <span class="tid-falt"><input type="text" inputmode="numeric" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" maxlength="5" placeholder="tt:mm" autocomplete="off" id="mapp-tid" name="tid"><button type="button" class="sekundar tid-knapp" data-tidvaljare="mapp-tid" aria-label="Välj klockslag">{{ ikon("klocka") }}</button></span><small>Tomt: hela tiden</small></div>
     </div>
     <div class="mappkort-fot">
         <label class="kryss"><input type="checkbox" name="behall" value="1"> Behåll filerna i mappen efter hämtningen</label>
@@ -316,6 +324,11 @@
         <span class="knapprad"><button type="button" class="sekundar mv-avbryt">Avbryt</button><button type="button" class="mv-valj">Välj mappen</button></span>
     </div>
 </dialog>
+<div id="tidvaljare" class="tidvaljare" popover aria-label="Välj klockslag">
+    <p class="tv-rubrik">Timme</p><div class="tv-rutnat tv-timmar"></div>
+    <p class="tv-rubrik">Minut</p><div class="tv-rutnat tv-minuter"></div>
+    <div class="tv-fot"><button type="button" class="sekundar liten tv-tom">Hela tiden</button><button type="button" class="liten tv-klar">Klar</button></div>
+</div>
 </details>
 {% endif %}
 
@@ -428,7 +441,7 @@ finns kvar i loggen. <strong>Återställ konto</strong> om någon har tappat bor
     <thead><tr><th scope="col">Namn</th><th scope="col">Roll</th><th scope="col">Får besluta</th><th scope="col">Status</th><th scope="col">Senast inloggad</th><th scope="col">Åtgärd</th></tr></thead>
     <tbody>
     {% for a in anvandare %}
-    <tr{% if not a.aktiv %} class="inaktiv"{% endif %}><td class="s-namn">{{ a.namn }}{% if a.id == user.id %} <small>(du)</small>{% endif %}{% if a.epost %}<small class="anv-epost">{{ a.epost | replace("@", "@\u200b") }}</small>{% endif %}</td><td data-etikett="Roll">{{ ROLLNAMN.get(a.roll, a.roll) }}</td><td data-etikett="Får besluta">{% if a.kan_besluta %}<span class="badge badge-ok">Får besluta om maskning och avslag</span><br><small>{% if (a.delegation_ref or "").startswith(("i ärende", "(handling")) %}Delegationsbeslut {% endif %}{{ a.delegation_ref or "" }}</small>{% elif a.roll != "REVISOR" %}Nej{% else %}–{% endif %}</td>
+    <tr{% if not a.aktiv %} class="inaktiv"{% endif %}><td class="s-namn">{{ a.namn }}{% if a.id == user.id %} <small>(du)</small>{% endif %}{% if a.epost %}<small class="anv-epost">{{ a.epost | replace("@", "@\u200b") }}</small>{% endif %}</td><td data-etikett="Roll">{{ ROLLNAMN.get(a.roll, a.roll) }}</td><td data-etikett="Får besluta">{% if a.kan_besluta %}<span class="badge badge-ok">Får besluta om maskning och avslag</span><br>{% endif %}<small>{% if (a.delegation_ref or "").startswith(("i ärende", "(handling")) %}Delegationsbeslut {% if (a.delegation_ref or "").startswith("(handling ") %}<a href="/handlingar/{{ a.delegation_ref[10:-1] }}">Öppna beslutet</a> · <a href="/installningar#vem-far-besluta">Vem får besluta</a>{% else %}{{ a.delegation_ref }}{% endif %}{% elif a.kan_besluta %}{{ a.delegation_ref or "" }}{% elif a.roll != "REVISOR" %}Nej{% else %}–{% endif %}</small></td>
         <td data-etikett="Status">{% if not a.aktiv %}<span class="badge">Avstängd</span>
             {% elif a.pagaende and not a.har_losen %}<span class="badge badge-varning">Länk skickad</span><br><small>Väntar på att hen hämtar lösenordet</small>
             {% elif a.har_losen and not a.aktiverad_at %}<span class="badge badge-varning">Nästan klar</span><br><small>Lägger till en reservadress</small>

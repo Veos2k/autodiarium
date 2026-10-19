@@ -99,6 +99,17 @@ Google removes all app passwords when the account's password is changed. Then ma
 Autodiarium only reads the inbox (`INBOX`). In Gmail that is every message with the label *Inbox*, also those in the tabs
 *Promotions* and *Social*. Messages that a Gmail filter moves past the inbox are not read.
 
+## Status files in the folders
+
+Each drop-off folder gets a text file from the system. Its name says whether the folder is watched:
+`_DIARIET BEVAKAR MAPPEN.txt` when it is, and `_DIARIET BEVAKAR INTE MAPPEN.txt` when the folder is paused or
+has been removed from the list. The file says what should be put in the folder, when it is checked, what happens
+to the files after they are read, and how many were read today. In the folder above all the drop-off folders
+there is an index file, `_LÄS MIG - lämna handlingar till diariet.txt`, which lists every folder and the other
+ways into the diary: e-mail, upload in Skapa, or paper to the registrar. It is for people who do not have an
+account. The system writes these files again if someone deletes them, and never reads them into the diary
+itself.
+
 ## Start the intake
 
 ```bash

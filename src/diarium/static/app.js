@@ -1468,3 +1468,44 @@ document.addEventListener('change', e => {
     dlg.querySelector('.mv-skapa').addEventListener('click', skapa);
     dlg.querySelector('#mv-ny').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); skapa(); } });
 })();
+
+// Tidväljare för inlämningsmapparna: timme och minut i en ruta som passar sidan (användaren 2026-10-19).
+(() => {
+    const ruta = document.getElementById('tidvaljare');
+    if (!ruta || !ruta.showPopover) return;
+    let falt = null, tim = '', min = '';
+    const rutnat = (el, varden, satt) => varden.forEach(v => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.textContent = v; b.dataset.v = v;
+        b.addEventListener('click', () => { satt(v); markera(); });
+        el.append(b);
+    });
+    const tva = n => String(n).padStart(2, '0');
+    rutnat(ruta.querySelector('.tv-timmar'), [...Array(24).keys()].map(tva), v => { tim = v; if (!min) min = '00'; });
+    rutnat(ruta.querySelector('.tv-minuter'), [...Array(12).keys()].map(i => tva(i * 5)), v => { min = v; if (!tim) tim = '08'; });
+    const markera = () => {
+        ruta.querySelectorAll('.tv-timmar button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === tim));
+        ruta.querySelectorAll('.tv-minuter button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === min));
+    };
+    const satt = v => {
+        if (!falt) return;
+        falt.value = v;
+        falt.dispatchEvent(new Event('input', {bubbles: true}));
+        falt.dispatchEvent(new Event('change', {bubbles: true}));
+        ruta.hidePopover();
+    };
+    document.addEventListener('click', e => {
+        const k = e.target.closest && e.target.closest('[data-tidvaljare]');
+        if (!k) return;
+        falt = document.getElementById(k.dataset.tidvaljare);
+        const m = /^(\d\d):(\d\d)$/.exec(falt.value || '');
+        tim = m ? m[1] : ''; min = m ? m[2] : '';
+        markera();
+        ruta.showPopover();
+        const r = k.getBoundingClientRect(), b = ruta.offsetWidth, h = ruta.offsetHeight;
+        ruta.style.left = Math.max(8, Math.min(r.right - b, innerWidth - b - 8)) + 'px';
+        ruta.style.top = (r.bottom + h + 8 < innerHeight ? r.bottom + 6 : Math.max(8, r.top - h - 6)) + 'px';
+    });
+    ruta.querySelector('.tv-klar').addEventListener('click', () => satt(tim ? tim + ':' + (min || '00') : ''));
+    ruta.querySelector('.tv-tom').addEventListener('click', () => satt(''));
+})();
