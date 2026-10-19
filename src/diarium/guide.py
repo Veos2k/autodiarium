@@ -93,14 +93,16 @@ def att_gora(conn, user, now=None):
     ut = []
     for b in conn.execute(
             "SELECT b.id, b.status, b.mottagen_at, b.tidsmal_at, b.tilldelad_id, b.sokning_intygad_at, a.arende_nr, a.typ, "
-            "(SELECT COUNT(*) FROM begaran_handling bh WHERE bh.begaran_id = b.id) AS antal "
+            "(SELECT COUNT(*) FROM begaran_handling bh WHERE bh.begaran_id = b.id) AS antal, "
+            "(SELECT beslutsfattare FROM beslut WHERE arende_id = b.arende_id ORDER BY id DESC LIMIT 1) AS beslutsfattare "
             "FROM begaran b LEFT JOIN arende a ON a.id = b.arende_id WHERE b.status IN ('NY', 'BESLUTAD') "
             "ORDER BY b.tidsmal_at"):
         tid, prio, niva = _tid(b, now)
         vad = "Begäran " + (b["arende_nr"] or str(b["id"])) + (" (GDPR)" if b["typ"] == "BEGARAN_GDPR" else "")
         mig = b["tilldelad_id"] == uid
         if b["status"] == "BESLUTAD":
-            if roll == "ADMIN":
+            # Registratorn skickar. Beslutsfattaren som beslutade får skicka själv (samma regel som på begärans sida).
+            if roll == "ADMIN" or b["beslutsfattare"] == str(uid):
                 ut.append(("skicka", f"{vad}: skicka beslutet och handlingarna, och markera som expedierad",
                            f"/begaran/{b['id']}", tid, prio, f"b{b['id']}-skicka"))
         elif b["antal"] == 0:
