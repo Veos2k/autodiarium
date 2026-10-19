@@ -7,7 +7,7 @@ Hela kalendariet kan laddas ner som en .ics-fil till styrelsens kalender.
 import hashlib
 import json
 import time
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 from .db import logg
 
@@ -198,7 +198,7 @@ def _ics_text(s):
 
 def ics(conn, bas=""):
     """Kalendariet som iCalendar (RFC 5545), med en påminnelse före varje händelse."""
-    nu = datetime.utcnow().strftime("%Y%m%dT%H%M%SZ")
+    nu = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     rader = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Autodiarium//Kalendarium//SV", "CALSCALE:GREGORIAN",
              "X-WR-CALNAME:Kalendarium – Diariet"]
     for h in handelser(conn, manader=36):
