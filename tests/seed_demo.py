@@ -366,6 +366,9 @@ def main(katalog=None):
         # Demon: fler riktiga handlingar från de senaste veckorna (användaren 2026-10-17).
         from seed_demo_extra import fyll
         print(f"  + {fyll(katalog)} nyare handlingar")
+        # Styrdokument i alla lägen, planen och kalendariet (användaren 2026-10-18).
+        from seed_demo_styrdok import fyll as fyll_sd
+        print(f"  + {fyll_sd(katalog)} underskrivna styrdokument")
     for namn, roll, kod, _ in ANVANDARE:
         print(f"  {roll}: namn={namn!r} kod={kod}")
     return 0

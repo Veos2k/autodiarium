@@ -1155,7 +1155,7 @@ async def handling_spara(request: Request, id: int):
     user = require_role(request, "ADMIN")
     form = await request.form()
     nya = {k: form[k] for k in ("beskrivning", "datum", "riktning", "avsandare", "mottagare", "upprattad_av",
-                                "allman_status", "process_kod", "kanal") if k in form}
+                                "allman_status", "process_kod", "handlingstyp", "kanal") if k in form}
     for k in ("sekretess_lagrum", "sekretess_falt", "taggar"):
         nya[k] = form.getlist(k)
     # Beskrivningen kan inte döljas (rutan finns inte längre): ett inskickat värde ignoreras.
@@ -3478,6 +3478,69 @@ async def styrdokument_ta_bort_endpoint(request: Request, id: int):
     try:
         try:
             styrdokument.ta_bort(conn, id, user)
+        except LookupError as e:
+            raise HTTPException(404, str(e))
+        return JSONResponse({"ok": True}, headers={"HX-Refresh": "true"})
+    finally:
+        conn.close()
+
+
+@app.get("/kalendarium.ics")
+async def kalendarium_ics(request: Request):
+    """Kalendariet som .ics-fil till styrelsens kalender, med påminnelser."""
+    from . import kalendarium, epost
+    require_role(request, "ADMIN", "BESLUTSFATTARE")
+    conn = get_db()
+    try:
+        text = kalendarium.ics(conn, (epost.publik_url() or "").rstrip("/"))
+    finally:
+        conn.close()
+    return Response(text, media_type="text/calendar; charset=utf-8",
+                    headers={"Content-Disposition": 'attachment; filename="kalendarium.ics"'})
+
+
+@app.post("/api/kalendarium")
+async def kalendarium_lagg_till(request: Request):
+    """Lägg till en egen händelse, till exempel ett avtal som ska förnyas."""
+    from . import kalendarium
+    user = require_role(request, "ADMIN")
+    form = await request.form()
+    conn = get_db()
+    try:
+        try:
+            kalendarium.lagg_till(conn, form.get("titel"), form.get("datum"), form.get("upprepa"), form.get("paminn"),
+                                  form.get("beskrivning"), user)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        return JSONResponse({"ok": True}, headers={"HX-Refresh": "true"})
+    finally:
+        conn.close()
+
+
+@app.post("/api/kalendarium/{id}/klar")
+async def kalendarium_klar(request: Request, id: int):
+    """Klar: en upprepad händelse flyttas till nästa gång, en enstaka tas bort."""
+    from . import kalendarium
+    user = require_role(request, "ADMIN")
+    conn = get_db()
+    try:
+        try:
+            kalendarium.klar(conn, id, user)
+        except LookupError as e:
+            raise HTTPException(404, str(e))
+        return JSONResponse({"ok": True}, headers={"HX-Refresh": "true"})
+    finally:
+        conn.close()
+
+
+@app.post("/api/kalendarium/{id}/ta-bort")
+async def kalendarium_ta_bort(request: Request, id: int):
+    from . import kalendarium
+    user = require_role(request, "ADMIN")
+    conn = get_db()
+    try:
+        try:
+            kalendarium.ta_bort(conn, id, user)
         except LookupError as e:
             raise HTTPException(404, str(e))
         return JSONResponse({"ok": True}, headers={"HX-Refresh": "true"})

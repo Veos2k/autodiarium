@@ -467,7 +467,10 @@ def klassa(conn, handling_id, avsikt, allman_status, process_kod,
     # Validera process_kod mot process-tabellen
     if conn.execute("SELECT 1 FROM process WHERE kod = ?", (process_kod,)).fetchone() is None:
         raise ValueError(f"okänd process_kod: {process_kod}")
-    bevaras_till = berakna_bevaras_till(conn, process_kod, inkom_at)
+    typ = row["handlingstyp"] if "handlingstyp" in row.keys() else None
+    if typ and not any(t.get("namn") == typ for t in _ihp_typer(conn, process_kod)):
+        typ = None
+    bevaras_till = berakna_bevaras_till(conn, process_kod, inkom_at, typ)
 
     with conn:
         # Uppdatera handlingen
@@ -1279,18 +1282,22 @@ def _skriv_journal(conn, journal, post):
             pass
 
 
-def berakna_bevaras_till(conn, process_kod, datum):
-    """Bevara-till-datum enligt processen och läget.
+def berakna_bevaras_till(conn, process_kod, datum, typ=None):
+    """Bevara-till-datum enligt processen, typen av handling och läget.
 
-    MINDRE-läge: datum + max(7, bevarandetid_ar) år. FULL-läge: NULL (bevaras) om processen
-    saknar gallringsbeslut, annars datum + bevarandetid_ar.
+    Tiden: typens tid i informationshanteringsplanen, eller utan typ den längsta tiden i processen (ihp.tid).
+    MINDRE-läge: datum + max(7, tiden) år. FULL-läge: NULL (bevaras) om processen saknar gallringsbeslut,
+    annars datum + tiden. NULL betyder att handlingen bevaras för alltid.
     """
+    from . import ihp
     p = conn.execute("SELECT bevarandetid_ar, gallringsbeslut_ref FROM process WHERE kod = ?",
                      (process_kod,)).fetchone()
-    if p is None or p["bevarandetid_ar"] is None:
-        # Tom bevarandetid betyder att handlingarna bevaras för alltid (IHP-sidan, data-model.md).
+    if p is None:
         return None
-    ar = p["bevarandetid_ar"]
+    ar = ihp.tid(conn, process_kod, typ, p["bevarandetid_ar"])
+    if ar is None:
+        # Tom bevarandetid eller "Bevaras": handlingarna bevaras för alltid (IHP-sidan, data-model.md).
+        return None
     if effektivt_lage(conn) == "MINDRE":
         ar = max(7, ar)
     elif not p["gallringsbeslut_ref"]:
@@ -1301,6 +1308,11 @@ def berakna_bevaras_till(conn, process_kod, datum):
         return None
 
 
+def _ihp_typer(conn, kod):
+    from . import ihp
+    return ihp.typer(conn, kod) if kod else []
+
+
 def plus_ar(dt, ar):
     """dt plus ett antal år. 29 februari blir 28 februari när målåret inte är skottår."""
     import calendar
@@ -1309,7 +1321,7 @@ def plus_ar(dt, ar):
 
 
 ANDRA_FALT = ("beskrivning", "datum", "riktning", "avsandare", "mottagare", "upprattad_av", "allman_status",
-              "process_kod", "sekretess_lagrum", "sekretess_falt", "kanal", "taggar")
+              "process_kod", "handlingstyp", "sekretess_lagrum", "sekretess_falt", "kanal", "taggar")
 KANALER = ("INTAKE", "MEJL", "BREV", "SKANNER", "UPPLADDNING", "UPLOAD", "TELEFON", "BESOK", "EGEN", "DIGITAL", "USB", "WEBB",
            "GOOGLE_DRIVE", "GOOGLE_CHAT", "INFOMENTOR", "NEXTCLOUD")
 
@@ -1338,7 +1350,7 @@ def handling_andra(conn, handling_id, nya, aktor=("ANVANDARE", None), godkann_av
         "mottagare": h["mottagare"] or "", "upprattad_av": h["upprattad_av"] or "",
         "allman_status": h["allman_status"], "process_kod": h["process_kod"],
         "sekretess_lagrum": las(h["sekretess_lagrum"]), "sekretess_falt": las(h["sekretess_falt"]),
-        "kanal": h["kanal"], "datum": h["inkom_at"] or h["upprattad_at"],
+        "kanal": h["kanal"], "datum": h["inkom_at"] or h["upprattad_at"], "handlingstyp": h.get("handlingstyp") or "",
         "taggar": sorted(r[0] for r in conn.execute(
             "SELECT tagg_id FROM handling_tagg WHERE handling_id = ?", (handling_id,))),
     }
@@ -1362,6 +1374,9 @@ def handling_andra(conn, handling_id, nya, aktor=("ANVANDARE", None), godkann_av
             "SELECT 1 FROM process WHERE kod = ?", (efter["process_kod"],)).fetchone() is None:
         fel.append("Välj en process i listan.")
     efter["process_kod"] = efter["process_kod"] or None
+    efter["handlingstyp"] = efter["handlingstyp"] or ""
+    if efter["handlingstyp"] and not any(t.get("namn") == efter["handlingstyp"] for t in _ihp_typer(conn, efter["process_kod"])):
+        fel.append("Välj en typ av handling som hör till processen, eller ingen typ.")
     efter["sekretess_lagrum"] = sorted(set(efter["sekretess_lagrum"]))
     efter["sekretess_falt"] = sorted(set(efter["sekretess_falt"]))
     dold_fore = "beskrivning" in fore["sekretess_falt"]
@@ -1462,17 +1477,17 @@ def handling_andra(conn, handling_id, nya, aktor=("ANVANDARE", None), godkann_av
                 inkom, uppr = None, efter["datum"]
             conn.execute("""
                 UPDATE handling SET beskrivning = ?, riktning = ?, avsandare = ?, mottagare = ?, upprattad_av = ?,
-                    allman_status = ?, process_kod = ?, sekretess_lagrum = ?, sekretess_falt = ?,
+                    allman_status = ?, process_kod = ?, handlingstyp = ?, sekretess_lagrum = ?, sekretess_falt = ?,
                     kanal = ?, inkom_at = ?, upprattad_at = ?, bevaras_till = ?,
                     datum_osaker = CASE WHEN ? THEN 0 ELSE datum_osaker END
                 WHERE id = ?
             """, (efter["beskrivning"], efter["riktning"], efter["avsandare"] or None, efter["mottagare"] or None,
                   efter["upprattad_av"] or None,
-                  efter["allman_status"], efter["process_kod"],
+                  efter["allman_status"], efter["process_kod"], efter["handlingstyp"] or None,
                   json.dumps(efter["sekretess_lagrum"]) if efter["sekretess_lagrum"] else None,
                   json.dumps(efter["sekretess_falt"]) if efter["sekretess_falt"] else None,
                   efter["kanal"], inkom, uppr,
-                  berakna_bevaras_till(conn, efter["process_kod"], efter["datum"]) if efter["process_kod"] else h["bevaras_till"],
+                  berakna_bevaras_till(conn, efter["process_kod"], efter["datum"], efter["handlingstyp"]) if efter["process_kod"] else h["bevaras_till"],
                   "datum" in andrat, handling_id))
             if "taggar" in andrat:
                 conn.execute("DELETE FROM handling_tagg WHERE handling_id = ?", (handling_id,))

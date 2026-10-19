@@ -43,6 +43,13 @@
 <a href="/installningar/styrdokument">Se vad som behöver göras</a></p>
 </section>
 {% endif %}
+{% if kalender %}
+<section class="kort" id="kalender-snart">
+<p><strong>Kalendarium:</strong> {{ kalender | length }} {{ "sak" if kalender | length == 1 else "saker" }} snart dags.
+{% for h in kalender[:3] %}{% if h.sen %}<span class="badge badge-fel">Försenat</span>{% else %}<span class="badge badge-varning">{{ h.datum.isoformat() }}</span>{% endif %} {{ h.titel }}{% if not loop.last %} · {% endif %}{% endfor %}
+<a href="/kalendarium">Se kalendariet</a></p>
+</section>
+{% endif %}
 {% if user.roll == "ADMIN" %}
 <section class="kort fas-yta fas-in{% if not ogranskade %} tom{% endif %}" id="granska-kort" aria-labelledby="att-granska-rubrik">
 <p class="fas fas-in">Ta emot</p>

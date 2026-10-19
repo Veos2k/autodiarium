@@ -39,8 +39,19 @@ KODER = {
 
 KANAL_VAL = ("MEJL", "BREV", "SKANNER", "UPLOAD", "TELEFON", "BESOK", "EGEN", "DIGITAL", "USB")
 
+MANADER = ("januari", "februari", "mars", "april", "maj", "juni", "juli", "augusti", "september", "oktober",
+           "november", "december")
+
+
+def _typer_per_process(conn, processer):
+    """Typerna av handlingar per process, med bevarandetiden, för valet i handlingen."""
+    from . import ihp
+    return [(p, [(t["namn"], f'{t["bevarande"]} år' if isinstance(t.get("bevarande"), int) else "bevaras")
+                 for t in ihp.typer(conn, p["kod"])]) for p in processer]
+
+
 FALT_NAMN = {"beskrivning": "Beskrivning", "avsandare": "Avsändare", "mottagare": "Mottagare", "upprattad_av": "Upprättad av",
-             "process_kod": "Process", "allman_status": "Allmän handling", "riktning": "Riktning",
+             "process_kod": "Process", "handlingstyp": "Typ av handling", "allman_status": "Allmän handling", "riktning": "Riktning",
              "sekretess_lagrum": "Sekretess", "sekretess_falt": "Dolt i diariet", "datum": "Datum",
              "kanal": "Kom in via", "taggar": "Taggar"}
 KODER.update({"RINGA_BETYDELSE": "Allmän, av ringa betydelse", "FORE_2027": "Från före 2027 (inte allmän)", "EXPEDIERAD": "Expedierad", "AVVISNING": "Avvisning av överklagande", "MEJL": "E-post",
@@ -128,6 +139,15 @@ def _styrdok_att_gora(conn):
     ar = max(stockholm_now().year, 2027)
     n = Counter(d["kod"] for d in oversikt(conn) if d["kravs"] <= ar and d["kod"] != "GALLER")
     return dict(n) if n else None
+
+
+def _kalender_snart(conn):
+    """Det i kalendariet som är dags för påminnelse, för kortet på Idag."""
+    from . import kalendarium
+    try:
+        return kalendarium.snart(conn)
+    except Exception:  # noqa: BLE001  kalendariet får inte stoppa Idag
+        return None
 
 
 def fyll_uppgifter(html):
@@ -889,6 +909,7 @@ def register_ui_routes(app):
                 "sedan_sist": notiser_sedan_sist(conn, user),
                 "att_gora": att_gora(conn, user),
                 "styrdok": _styrdok_att_gora(conn) if user["roll"] == "ADMIN" else None,
+                "kalender": _kalender_snart(conn) if user["roll"] in ("ADMIN", "BESLUTSFATTARE") else None,
                 "falt_namn": FALT_NAMN,
             })
             return Response(html, media_type="text/html")
@@ -2957,6 +2978,7 @@ def register_ui_routes(app):
                 "kanaler": list(KANAL_VAL) + ([handling["kanal_kod"]] if handling["kanal_kod"]
                                               and handling["kanal_kod"] not in KANAL_VAL + ("INTAKE",) else []),
                 "processer": processer,
+                "typer": _typer_per_process(conn, processer),
                 "falt_namn": FALT_NAMN,
                 "koder": KODER,
             })
@@ -3348,6 +3370,29 @@ def register_ui_routes(app):
                    ("Klart: underskrivet och gäller", [d for d in alla if d["kod"] == "GALLER"])]
         html = render_template("styrdokument.html", {"active": "installningar", "user": user, "grupper": grupper,
                                                      "alla": alla})
+        return Response(html, media_type="text/html")
+
+    @app.get("/kalendarium")
+    async def kalendarium_sida(request: Request):
+        """Kalendariet: översyn av styrdokument, planen, lagwikin, gallring och egna avtal (användaren 2026-10-18)."""
+        from . import kalendarium
+        user = require_user(request)
+        if user["roll"] not in ("ADMIN", "BESLUTSFATTARE"):
+            raise HTTPException(403, "Kalendariet är för registratorn och beslutsfattarna.")
+        conn = get_db()
+        try:
+            alla = kalendarium.handelser(conn)
+        finally:
+            conn.close()
+        manader = []
+        for h in alla:
+            nyckel = "Försenat" if h["sen"] else f"{MANADER[h['datum'].month - 1].capitalize()} {h['datum'].year}"
+            if not manader or manader[-1][0] != nyckel:
+                manader.append((nyckel, []))
+            manader[-1][1].append(h)
+        html = render_template("kalendarium.html", {"active": "idag", "user": user, "manader": manader,
+                                                    "snart": [h for h in alla if h["snart"]],
+                                                    "upprepa": kalendarium.UPPREPA})
         return Response(html, media_type="text/html")
 
     @app.get("/installningar/styrdokument/{nyckel}")

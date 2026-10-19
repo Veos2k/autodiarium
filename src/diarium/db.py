@@ -544,6 +544,9 @@ def _nya_kolumner(conn):
         conn.execute("ALTER TABLE handling ADD COLUMN makulerad_orsak TEXT")
     # AI:ns sekretessförslag görs i AI:ns arbetstid (natten) eller direkt när någon ber om det (användaren 2026-10-08).
     # sekretess_ai_at: när AI:n föreslog sekretess (NULL = inte ännu). sekretess_ai_begard_at: någon bad om det nu.
+    # Typ av handling ur informationshanteringsplanen: styr bevarandetiden (användaren 2026-10-18).
+    if h_cols and "handlingstyp" not in h_cols:
+        conn.execute("ALTER TABLE handling ADD COLUMN handlingstyp TEXT")
     if h_cols and "sekretess_ai_at" not in h_cols:
         conn.execute("ALTER TABLE handling ADD COLUMN sekretess_ai_at TEXT")
         conn.execute("ALTER TABLE handling ADD COLUMN sekretess_ai_begard_at TEXT")

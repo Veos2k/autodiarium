@@ -173,6 +173,7 @@ A document: one row per registered document. The number (`lopnr`/`id`) is never 
 | `sekretess_lagrum` | JSON list of legal provisions in the secrecy marking (a marking, not a decision) |
 | `sekretess_falt` | JSON list of fields hidden in the public registry because of the marking (`avsandare`, `mottagare`, `beskrivning`) |
 | `process_kod` | The process in the information management plan; decides `bevaras_till` |
+| `handlingstyp` | The type of record in the plan (a row under the process); its retention decides `bevaras_till`. Empty: the longest retention in the process, so nothing is disposed of too early |
 | `kalla_ref` | The e-mail `Message-ID`, used to avoid registering the same e-mail twice |
 | `granskad_av` | Who approved the details; empty means *to review* |
 | `bevaras_till` | Earliest disposal date; empty means kept forever |

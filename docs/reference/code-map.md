@@ -62,6 +62,7 @@ pyproject.toml, uv.lock the package, its commands and the exact library versions
 | `pdfkopia.py` | PDF copies of documents that are not PDF, for masking and release; the original is never changed |
 | `redact.py` | Masking a PDF: black boxes, rasterising the page, checking that no text is left under a box |
 | `delegation.py` | Delegation decisions: draft, signed copy, who may decide |
+| `kalendarium.py` | Calendar of review dates (governing documents, plan, law wiki, gallring, archive package, 2029 rules) and own events; reminders on Idag and by e-mail; .ics export |
 | `styrdokument.py` | Governing documents the board adopts: templates, PDF with control code, paper or digital signature, registration, overview of what applies and what is missing |
 | `overklagande.py` | Appeals of decisions: register, deadline check (with the two exceptions in 45 § 2 FL), reconsideration ("Ompröva beslutet"), statement, package for the court, dismissal, ruling; links between cases |
 | `overklagande_rutter.py` | Pages and API routes for appeals and case links |

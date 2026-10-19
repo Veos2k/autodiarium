@@ -98,6 +98,30 @@ TYPFALT = ("namn", "hantering", "forvaring", "sekretess", "personuppgifter", "be
 MIN_AR = 7  # 29 kap. 16 f § skollagen
 
 
+def typer(conn, kod):
+    """Typerna av handlingar i en process: ur den gällande planen, annars ur mallen."""
+    g = gallande(conn)
+    if g:
+        for p in _komplettera(json.loads(g["plan_json"])).get("processer", []):
+            if p.get("kod") == kod:
+                return p.get("typer") or []
+        return []
+    return _typer_mall().get(kod, [])
+
+
+def tid(conn, kod, typ=None, process_ar=None):
+    """Bevarandetiden i år, eller None (bevaras för alltid). Med typ: typens tid. Utan typ: den längsta tiden i
+    processen, så att inget gallras för tidigt (användaren 2026-10-18: vissa handlingar bevaras för alltid)."""
+    ts = typer(conn, kod)
+    if typ:
+        t = next((x for x in ts if x.get("namn") == typ), None)
+        if t is not None:
+            return t["bevarande"] if isinstance(t.get("bevarande"), int) else None
+    if process_ar is None or any(not isinstance(x.get("bevarande"), int) for x in ts):
+        return None
+    return max([process_ar] + [x["bevarande"] for x in ts])
+
+
 def _typer_mall():
     with open(os.path.join(os.path.dirname(__file__), "content", "ihp_handlingstyper.json"), encoding="utf-8") as fh:
         return json.load(fh)
@@ -368,11 +392,11 @@ def _berakna_om(conn):
     """Nya bevarandetider för handlingar som inte är gallrade (gallringsspärren före sju år finns kvar i gallra)."""
     from .service import berakna_bevaras_till
     with conn:
-        for h in conn.execute("SELECT id, process_kod, COALESCE(inkom_at, upprattad_at) AS d FROM handling "
+        for h in conn.execute("SELECT id, process_kod, handlingstyp, COALESCE(inkom_at, upprattad_at) AS d FROM handling "
                               "WHERE gallrad_at IS NULL AND process_kod IS NOT NULL").fetchall():
             if h["d"]:
                 conn.execute("UPDATE handling SET bevaras_till = ? WHERE id = ?",
-                             (berakna_bevaras_till(conn, h["process_kod"], h["d"]), h["id"]))
+                             (berakna_bevaras_till(conn, h["process_kod"], h["d"], h["handlingstyp"]), h["id"]))
 
 
 def _tid(x):
@@ -390,7 +414,8 @@ def som_markdown(plan, version):
               + (f" Fastställd {str(version['fastslagen_at'])[:10]} av styrelsen." if version.get("fastslagen_at") else ""), ""]
     if plan.get("egen_plan"):
         rader += ["Huvudmannen har en egen informationshanteringsplan: " + (plan.get("egen_plan_ref") or "–") + ".",
-                  "Den här sammanställningen visar bevarandetiderna som diariet använder.", ""]
+                  "Den här sammanställningen visar bevarandetiderna som diariet använder. Typen av handling styr tiden. "
+                  "En handling utan typ bevaras lika länge som den längsta tiden i processen.", ""]
     for k, namn, _ in RUTINER[:2]:
         rader += [f"## {namn}", "", r.get(k) or "–", ""]
     rader += ["## Uppgifter om huvudmannen", ""]

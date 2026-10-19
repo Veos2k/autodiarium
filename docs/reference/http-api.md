@@ -90,6 +90,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `GET` | `/installningar/ihp/ai/{jid}` | ADMIN | The AI's state while it reviews or changes the plan |
 | `GET` | `/installningar/styrdokument` | ADMIN | Governing documents: what applies, what awaits signing, what is missing |
 | `GET` | `/installningar/styrdokument/{nyckel}` | ADMIN | One governing document: state, text and signing |
+| `GET` | `/kalendarium` | ADMIN, BESLUTSFATTARE | Calendar: reviews of governing documents, the plan and contracts, law wiki checks, gallring, own events |
 | `GET` | `/installningar/lagwiki` | ADMIN | Law wiki updates |
 | `GET` | `/installningar/lagwiki/lage` | ADMIN | The state of a running law text check |
 | `GET` | `/logg/verifiera` | REVISOR | Check the log (page) |
@@ -269,6 +270,10 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `GET` | `/api/styrdokument/{id}/pdf` | ADMIN | The draft as a PDF with a control code |
 | `POST` | `/api/styrdokument/{id}/underskriven` | ADMIN | Register the signed document (scanned, or a digitally signed PDF); it then applies |
 | `POST` | `/api/styrdokument/{id}/ta-bort` | ADMIN | Delete a draft that awaits signing |
+| `GET` | `/kalendarium.ics` | ADMIN, BESLUTSFATTARE | The calendar as an iCalendar file with reminders |
+| `POST` | `/api/kalendarium` | ADMIN | Add an own event (title, date, repeat, reminder) |
+| `POST` | `/api/kalendarium/{id}/klar` | ADMIN | Mark an own event done: a repeated event moves to the next date |
+| `POST` | `/api/kalendarium/{id}/ta-bort` | ADMIN | Delete an own event |
 
 ## Law wiki
 

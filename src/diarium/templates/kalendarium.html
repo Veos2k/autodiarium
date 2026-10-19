@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% from "_tillbaka.html" import tillbaka_lank %}
+{% block title %}Kalendarium - Autodiarium{% endblock %}
+{% block heading %}Kalendarium{% endblock %}
+{% block tillbaka %}{{ tillbaka_lank("/", "Till Idag") }}{% endblock %}
+{% block content %}
+<p>Här står när styrdokument, informationshanteringsplanen och avtal ska ses över eller förnyas, när lagwikin kontrolleras och när handlingar kan gallras. Registratorerna får en påminnelse med e-post i god tid, och det som är nära syns på Idag.</p>
+<p><a class="knapp" href="/kalendarium.ics" download>Ladda ner till din kalender (.ics)</a> <small>Filen fungerar i Outlook, Google Kalender och Apple Kalender, med en påminnelse före varje datum. Ladda ner den på nytt när något har ändrats.</small></p>
+
+{% if snart %}
+<section class="kort" id="snart">
+<h2>Snart dags</h2>
+<ul class="lista">{% for h in snart %}<li>{% if h.sen %}<span class="badge badge-fel">Försenat</span>{% else %}<span class="badge badge-varning">{{ h.datum.isoformat() }}</span>{% endif %} {% if h.lank %}<a href="{{ h.lank }}">{{ h.titel }}</a>{% else %}{{ h.titel }}{% endif %}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+
+{% for rubrik, lista in manader %}
+<section class="kort kalender-manad">
+<h2>{{ rubrik }}</h2>
+<ul class="lista">{% for h in lista %}
+<li data-kalla="{{ h.kalla }}"><strong>{{ h.datum.isoformat() }}</strong> {% if h.lank %}<a href="{{ h.lank }}">{{ h.titel }}</a>{% else %}{{ h.titel }}{% endif %} <span class="badge">{{ h.kalla }}</span>{% if h.upprepa %} <small>({{ h.upprepa | lower }})</small>{% endif %}
+{% if h.text %}<br><small>{{ h.text }}</small>{% endif %}
+{% if h.id and user.roll == "ADMIN" %}<span class="knapprad"><button type="button" class="sekundar" hx-post="/api/kalendarium/{{ h.id }}/klar">Klar</button> <button type="button" class="sekundar" hx-post="/api/kalendarium/{{ h.id }}/ta-bort" hx-confirm="Ta bort händelsen?">Ta bort</button></span>{% endif %}</li>
+{% endfor %}</ul>
+</section>
+{% endfor %}
+
+{% if user.roll == "ADMIN" %}
+<section class="kort" id="ny-handelse">
+<h2>Lägg till en egen händelse</h2>
+<p>Till exempel ett avtal som ska förnyas eller sägas upp, eller en återkommande genomgång. <strong>Klar</strong> flyttar en upprepad händelse till nästa gång.</p>
+<form hx-post="/api/kalendarium" hx-disabled-elt="find button" data-kraver-inmatning>
+    <div class="form-row"><label for="k-titel">Rubrik</label><input id="k-titel" name="titel" maxlength="120" required placeholder="till exempel Hyresavtalet ska sägas upp eller förlängas"></div>
+    <div class="form-row"><label for="k-datum">Datum</label><input id="k-datum" name="datum" type="date" required></div>
+    <div class="form-row"><label for="k-upprepa">Upprepa</label><select id="k-upprepa" name="upprepa">{% for m, t in upprepa.items() %}<option value="{{ m }}"{% if m == 12 %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></div>
+    <div class="form-row"><label for="k-paminn">Påminn</label><select id="k-paminn" name="paminn"><option value="14">2 veckor före</option><option value="30" selected>1 månad före</option><option value="60">2 månader före</option><option value="90">3 månader före</option><option value="180">6 månader före</option></select></div>
+    <div class="form-row"><label for="k-beskr">Anteckning (valfri)</label><textarea id="k-beskr" name="beskrivning" rows="3" maxlength="2000"></textarea></div>
+    <div class="knapprad"><button type="submit">Lägg till</button></div>
+</form>
+</section>
+{% endif %}
+{% endblock %}

@@ -87,6 +87,9 @@
         <td><select id="f-allman" name="allman_status">{% for k in ("ALLMAN", "RINGA_BETYDELSE", "EJ_ALLMAN", "FORE_2027") %}<option value="{{ k }}"{% if handling.allman_kod == k %} selected{% endif %}>{{ koder.get(k, k) }}</option>{% endfor %}</select></td></tr>
     <tr><th scope="row"><label for="f-process">Process</label></th>
         <td><select id="f-process" name="process_kod"><option value="">Välj process</option>{% for p in processer %}<option value="{{ p.kod }}"{% if handling.process_kod == p.kod %} selected{% endif %}>{{ p.kod }} {{ p.namn }}</option>{% endfor %}</select></td></tr>
+    <tr><th scope="row"><label for="f-typ">Typ av handling</label></th>
+        <td><select id="f-typ" name="handlingstyp"><option value="">Ingen typ: längsta tiden i processen gäller</option>{% for p, ts in typer %}{% if ts %}<optgroup label="{{ p.kod }} {{ p.namn }}">{% for namn, tid in ts %}<option value="{{ namn }}"{% if handling.handlingstyp == namn and handling.process_kod == p.kod %} selected{% endif %}>{{ namn }} ({{ tid }})</option>{% endfor %}</optgroup>{% endif %}{% endfor %}</select>
+        <p class="hint">Typen styr hur länge handlingen bevaras, enligt <a href="/ihp">informationshanteringsplanen</a>. {% if handling.process_kod %}Nu: {% if handling.bevaras_till %}bevaras till {{ handling.bevaras_till }}{% else %}bevaras för alltid{% endif %}.{% endif %}</p></td></tr>
     <tr><th scope="row">Sekretess</th>
         <td><fieldset class="lagrumval"><legend class="visually-hidden">Sekretessmarkering (lagrum)</legend>
             <label class="ingen-sekretess"><input type="checkbox" id="ingen-sekretess"{% if not handling.lagrum_lista and not sekr_forslag and (handling.sekretess_ai_at or handling.granskad_av) %} checked{% endif %}> Ingen sekretess</label>
