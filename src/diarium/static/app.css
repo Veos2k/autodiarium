@@ -1857,7 +1857,7 @@ button.tid-knapp { padding: .45rem .6rem; flex: none; }
 .tv-rutnat { display: grid; grid-template-columns: repeat(6, 1fr); justify-items: center; gap: .25rem; margin-bottom: .75rem; }
 .tv-rutnat button { padding: .35rem 0; font-size: .88rem; font-weight: 500; background: transparent; color: var(--text);
     border: 1px solid transparent; box-shadow: none; border-radius: calc(var(--radie) * .5); font-variant-numeric: tabular-nums;
-    width: 100%; text-align: center; }
+    width: 100%; text-align: center; display: flex; align-items: center; justify-content: center; }
 .tv-rutnat button:hover { background: var(--surface-2); transform: none; filter: none; }
 .tv-rutnat button[aria-pressed="true"] { background: var(--primary); color: var(--on-primary); }
 .tv-fot { display: flex; justify-content: space-between; gap: .5rem; border-top: 1px solid var(--border); padding-top: .65rem; }
