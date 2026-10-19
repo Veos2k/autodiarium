@@ -70,6 +70,7 @@ The server's certificate is always checked.
 |---|---|---|---|
 | `DIARIUM_SCAN_DIR` | – | watch, web | The scanner folder. The web server reads it only to show the source as active. |
 | `DIARIUM_MAPP_START` | `/` | web | The folder that the Choose folder dialog for drop-off folders opens in. |
+| `DIARIUM_DEMO_INLAMNING` | `~/.diarium-demo-inlamning` | seed_demo.py (tests/demo) | Where the seed script creates the two demo drop-off folders. Tests point this at their own temp root. |
 | `DIARIUM_EGNA_DIR` | – | watch | Folder for the school's own documents, for example tjänsteanteckningar written outside the diarium. Files get channel `EGEN`, which tells the AI that staff wrote them (riktning `UPPRATTAD`). |
 | `IMAP_HOST` | – | watch, web | The mail server for incoming e-mail (IMAP over TLS, port 993). |
 | `IMAP_USER` | – | watch, web | The mailbox login. |

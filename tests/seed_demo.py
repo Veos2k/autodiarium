@@ -5,6 +5,7 @@ Skapar <katalog>/d.db och <katalog>/obj. Inga LLM-anrop.
 --tom: bara huvudmannens uppgifter och de tre användarna, inga handlingar (för att fylla på med egna testfiler).
 """
 import hashlib
+import json
 import os
 import sys
 from email.message import EmailMessage
@@ -252,6 +253,20 @@ def seed(katalog, tom=False):
                           ("mcp_token", hashlib.sha256(b"demo-mcp-token").hexdigest())):
         conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES (?, ?)", (nyckel, varde))
     conn.commit()
+    # Demo: två inlämningsmappar, så att inlämningen går att testa direkt efter en nollställning (användaren 2026-10-19).
+    # Mapparna får inte ligga i databas- eller filmappen; sys.argv[0] är katalogen enligt usage-stigen ovan.
+    if not tom:
+        # Roten för demo-mapparna: DIARIUM_DEMO_INLAMNING, annars ~/.diarium-demo-inlamning.
+        rot = os.environ.get("DIARIUM_DEMO_INLAMNING") or os.path.expanduser("~/.diarium-demo-inlamning")
+        inlamningsmappar = []
+        for under, beskr, kanal in [("skannat", "Scannade brev och avier till expeditionen", "SKANNER"),
+                                    ("mejl", "Sparade mejl och bilder som ska registreras", "UPPLADDNING")]:
+            os.makedirs(os.path.join(rot, under), exist_ok=True)
+            inlamningsmappar.append({"sokvag": os.path.join(rot, under), "beskrivning": beskr,
+                                     "kanal": kanal, "tid": "", "behall": False, "aktiv": True})
+        conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('inlamningsmappar', ?)",
+                     (json.dumps(inlamningsmappar, ensure_ascii=False),))
+        conn.commit()
     store = Store(os.environ["DIARIUM_STORE"])
     for namn, roll, kod, ref in ANVANDARE:
         conn.execute("INSERT INTO anvandare (namn, roll, token_hash, delegation_ref, aktiv) VALUES (?, ?, ?, ?, 1)",

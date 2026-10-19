@@ -1833,7 +1833,7 @@ details.installning > dialog.mappvaljare { margin: auto; }
 .mappkort-tid input { font-variant-numeric: tabular-nums; }
 /* Inlämningsmappar: kort som fälls ut, dygnshändelser, tidväljaren (2026-10-19) */
 details.mappkort { padding: 0; }
-details.mappkort > summary { list-style: none; cursor: pointer; padding: .8rem 1rem; border-radius: var(--radie); }
+details.mappkort > summary { list-style: none; cursor: pointer; padding: .8rem 1rem; border-radius: var(--radie); width: 100%; }
 details.mappkort > summary::-webkit-details-marker { display: none; }
 details.mappkort > summary:hover { background: color-mix(in srgb, var(--surface-2) 60%, transparent); }
 details.mappkort > summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
@@ -1856,7 +1856,8 @@ button.tid-knapp { padding: .45rem .6rem; flex: none; }
 .tv-rubrik { margin: 0 0 .35rem; font-size: .78rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
 .tv-rutnat { display: grid; grid-template-columns: repeat(6, 1fr); gap: .25rem; margin-bottom: .75rem; }
 .tv-rutnat button { padding: .35rem 0; font-size: .88rem; font-weight: 500; background: transparent; color: var(--text);
-    border: 1px solid transparent; box-shadow: none; border-radius: calc(var(--radie) * .5); font-variant-numeric: tabular-nums; }
+    border: 1px solid transparent; box-shadow: none; border-radius: calc(var(--radie) * .5); font-variant-numeric: tabular-nums;
+    width: 100%; text-align: center; }
 .tv-rutnat button:hover { background: var(--surface-2); transform: none; filter: none; }
 .tv-rutnat button[aria-pressed="true"] { background: var(--primary); color: var(--on-primary); }
 .tv-fot { display: flex; justify-content: space-between; gap: .5rem; border-top: 1px solid var(--border); padding-top: .65rem; }

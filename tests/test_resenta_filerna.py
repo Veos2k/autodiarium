@@ -2,10 +2,10 @@
 bevakar den, en indexfil i roten för den som inte har ett konto, dygnsstatistik i listan, och att ett borttag
 syns direkt. Filerna hämtas aldrig in i diariet: tar någon bort dem skrivs de igen."""
 import json
-from pathlib import Path
 import os
-import tempfile
+import shutil
 import time
+from pathlib import Path
 
 from bs4 import BeautifulSoup
 
@@ -27,11 +27,11 @@ def _lage(db, mapp):
     return json.loads(rader(db, "SELECT varde FROM installning WHERE nyckel = 'inlamningsmappar_lage'"))[str(mapp)]
 
 
-def test_skyltfil_och_indexfil(env, tmp_path_factory, monkeypatch):
+def test_skyltfil_och_indexfil(env, monkeypatch):
     client, db = env
     monkeypatch.setenv("DIARIUM_DB", db)
     h = _sys(client)
-    rot = Path(tempfile.mkdtemp(prefix="inlamning1-"))
+    rot = Path("/tmp/pytest-delad-rot")   # den gemensamma roten för testets mappar (satt i conftest); indexfilen ligger här
     mapp = rot / "brev"
     mapp.mkdir(exist_ok=True)
     assert client.post("/api/installningar/inlamningsmappar", data={"sokvag": str(mapp), "beskrivning":
@@ -74,11 +74,13 @@ def test_skyltfil_och_indexfil(env, tmp_path_factory, monkeypatch):
     assert "BEVAKAS INTE" in (rot / INDEX).read_text(encoding="utf-8-sig")
 
 
-def test_dygnsstatistik_i_listan(env, tmp_path_factory, monkeypatch):
+def test_dygnsstatistik_i_listan(env, monkeypatch):
     client, db = env
     monkeypatch.setenv("DIARIUM_DB", db)
     h = _sys(client)
-    rot = Path(tempfile.mkdtemp(prefix="inlamning2-"))
+    rot = Path("/tmp/pytest-delad-rot")   # den gemensamma roten för testets mappar (satt i conftest)
+    for rest in ("scann", "scann-bort", "scann-hamtat"):   # städar från ett tidigare varv i samma rot
+        shutil.rmtree(rot / rest, ignore_errors=True)
     mapp = rot / "scann"
     mapp.mkdir(exist_ok=True)
     assert client.post("/api/installningar/inlamningsmappar", data={"sokvag": str(mapp), "beskrivning": "Brev"},
@@ -92,7 +94,7 @@ def test_dygnsstatistik_i_listan(env, tmp_path_factory, monkeypatch):
     assert rader(db, "SELECT COUNT(*) FROM handling") == fore + 1
     s = BeautifulSoup(client.get("/installningar").text, "html.parser")
     assert "I dag: 1 inläst" in s.select_one("#inlamningsmappar summary .del-status").get_text(" ", strip=True)
-    kort = s.select_one("details.mappkort")
+    kort = [x for x in s.select("details.mappkort") if str(mapp) in x.get_text()][0]
     assert "i dag 1 inläst" in kort.select_one(".mappkort-kort").get_text(" ", strip=True)
     # En mapp som försvinner skapas igen, och det syns som en notis i dagens statistik.
     from diarium.kallor import SKYLT_PA
@@ -104,7 +106,7 @@ def test_dygnsstatistik_i_listan(env, tmp_path_factory, monkeypatch):
     d = _lage(db, mapp)["idag"]
     assert any("skapades igen" in h["text"] for h in d["notiser"]), d
     s = BeautifulSoup(client.get("/installningar").text, "html.parser")
-    assert "skapades igen" in s.select_one("details.mappkort").get_text()
+    assert "skapades igen" in [x for x in s.select("details.mappkort") if str(mapp) in x.get_text()][0].get_text()
     (mapp / "b.txt").write_bytes(b"En ny fil i mappen som byggdes om.")
     _gammal(mapp / "b.txt")
     watch.poll_mappar()

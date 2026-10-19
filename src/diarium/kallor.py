@@ -219,8 +219,8 @@ def bladdra(sokvag):
     if not sokvag.startswith("/") or not os.path.isdir(sokvag):
         raise ValueError("Mappen finns inte.")
     try:
-        namn = sorted((n for n in os.listdir(sokvag) if not n.startswith(".")
-                       and os.path.isdir(os.path.join(sokvag, n))), key=str.lower)
+        # scandir ger filtypen utan extra anrop per post – snabbt även på nätverksdiskar.
+        namn = sorted((e.name for e in os.scandir(sokvag) if not e.name.startswith(".") and e.is_dir()), key=str.lower)
     except OSError:
         raise ValueError("Mappen går inte att läsa.")
     try:
@@ -284,7 +284,7 @@ def index_rot(sokvagar):
 
 
 def _tid_text(m):
-    return f"en gång om dagen, kl. {m['tid'].replace(':', '.')}" if m["tid"] else "hela tiden (ungefär varje halvminut)"
+    return f"en gång om dagen, kl. {m['tid'].replace(':', '.').zfill(8)}" if m["tid"] else "hela tiden (ungefär varje halvminut)"  # zfill: 8.00 -> 08.00
 
 
 def _efter_text(m):
@@ -343,7 +343,7 @@ def _text_pa(conn, m, rad, datum, rot):
          f"När mappen kontrolleras: {_tid_text(m)}",
          f"Efter hämtningen: {_efter_text(m)}", ""]
     t += _lage_text(m, rad, datum) + ["", "Bra att veta:",
-         "Du kan lämna filer av alla typer, till exempel PDF, Word, bilder och sparade mejl (.eml).",
+         "- Du kan lämna filer av alla typer, till exempel PDF, Word, bilder och sparade mejl (.eml).",
          "- Lägg filerna direkt i mappen. Filer i undermappar hämtas inte.",
          "- En fil hämtas först när den har legat stilla i några sekunder. Tillfälliga filer (.tmp, .part) "
          "och filer som börjar med punkt hämtas inte.",
@@ -370,7 +370,7 @@ def _text_av(conn, sokvag, pausad, rot):
 def _text_index(conn, rot, lista, nu_lage, borta, datum):
     namn = _uppgift(conn, "huvudman_namn")
     t = ["LÄMNA HANDLINGAR TILL DIARIET" + (f" – {namn}" if namn else ""), "",
-         "Här finns mapparna som diariet hämtar filer ur. Lägg filen i den mapp som passar.",
+         "Här finns mapparna som diariet hämtar filer från. Lägg filen i den mapp som passar.",
          "Allt som hämtas registreras i diariet och kan bli en allmän handling.", "", "MAPPAR", ""]
     for m in sorted(lista, key=lambda x: x["sokvag"]):
         rel = os.path.relpath(m["sokvag"], rot)
@@ -388,7 +388,7 @@ def _text_index(conn, rot, lista, nu_lage, borta, datum):
     url = os.environ.get("DIARIUM_PUBLIK_URL", "").strip()
     if url:
         t += ["", f"Diariet på webben: {url}"]
-    t += ["", "Den här filen skrivs av diariet och registreras aldrig. Tar du bort den skapas en ny."]
+    t += ["", "Den här filen skapas av diariet och registreras aldrig. Tar du bort den, skapas en ny."]
     return t
 
 
