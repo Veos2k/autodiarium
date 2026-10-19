@@ -1758,7 +1758,7 @@ details.begaran-vad[open] .begaran-kort, details.begaran-vad[open] .begaran-mer 
 .falt-med-knapp input { flex: 1 1 16rem; min-width: 0; }
 .falt-med-knapp button, .mappkort button { display: inline-flex; align-items: center; gap: .4rem; }
 .mappkort .ikon-svg, .mappvaljare .ikon-svg, .falt-med-knapp .ikon-svg { width: 1.05em; height: 1.05em; }
-.mapplista { display: grid; gap: .75rem; margin: 1rem 0; }
+.mapplista { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; margin: 1rem 0; }
 .mapplista-tom { color: var(--muted); }
 .mappkort { border: 1px solid var(--border); border-left: 4px solid var(--ok); border-radius: var(--radie);
     background: var(--surface); padding: .85rem 1rem; box-shadow: var(--skugga); }
@@ -1800,7 +1800,7 @@ button.liten { padding: .35rem .75rem; font-size: .88rem; }
 /* Dialogen Välj mapp */
 .mappvaljare { border: 1px solid var(--border); border-radius: var(--radie); padding: 0; width: min(38rem, 94vw);
     background: var(--surface); color: var(--text); box-shadow: 0 18px 50px rgba(0,0,0,.25); }
-.mappvaljare::backdrop { background: rgba(15, 23, 30, .45); backdrop-filter: blur(2px); }
+.mappvaljare::backdrop { background: rgba(15, 23, 30, .45); }
 .mv-huvud { display: flex; align-items: center; justify-content: space-between; padding: .9rem 1.1rem;
     border-bottom: 1px solid var(--border); }
 .mv-huvud h3 { margin: 0; font-size: 1.1rem; display: inline-flex; align-items: center; gap: .5rem; }
@@ -1833,7 +1833,7 @@ details.installning > dialog.mappvaljare { margin: auto; }
 .mappkort-tid input { font-variant-numeric: tabular-nums; }
 /* Inlämningsmappar: kort som fälls ut, dygnshändelser, tidväljaren (2026-10-19) */
 details.mappkort { padding: 0; }
-details.mappkort > summary { list-style: none; cursor: pointer; padding: .8rem 1rem; border-radius: var(--radie); width: 100%; }
+details.mappkort > summary.mappkort-huvud { list-style: none; cursor: pointer; padding: .8rem 1rem; border-radius: var(--radie); width: 100%; box-sizing: border-box; }
 details.mappkort > summary::-webkit-details-marker { display: none; }
 details.mappkort > summary:hover { background: color-mix(in srgb, var(--surface-2) 60%, transparent); }
 details.mappkort > summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
@@ -1854,7 +1854,7 @@ button.tid-knapp { padding: .45rem .6rem; flex: none; }
 .tidvaljare { position: fixed; inset: auto; margin: 0; width: 18.5rem; padding: .75rem; border: 1px solid var(--border);
     border-radius: var(--radie); background: var(--surface); color: var(--text); box-shadow: 0 14px 40px rgba(0,0,0,.22); }
 .tv-rubrik { margin: 0 0 .35rem; font-size: .78rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
-.tv-rutnat { display: grid; grid-template-columns: repeat(6, 1fr); gap: .25rem; margin-bottom: .75rem; }
+.tv-rutnat { display: grid; grid-template-columns: repeat(6, 1fr); justify-items: center; gap: .25rem; margin-bottom: .75rem; }
 .tv-rutnat button { padding: .35rem 0; font-size: .88rem; font-weight: 500; background: transparent; color: var(--text);
     border: 1px solid transparent; box-shadow: none; border-radius: calc(var(--radie) * .5); font-variant-numeric: tabular-nums;
     width: 100%; text-align: center; }
