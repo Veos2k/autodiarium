@@ -58,6 +58,8 @@ tjänsteanteckning, minnesanteckningar, ett protokoll, en anmälan som personale
 Det som avgör är vem som skrev och ur vems perspektiv, inte hur den kom till diariet. En lärare eller
 skolsköterska som skriver "vi", "eleven", "föräldern ringde" eller "åtgärder: skolan ska ..." skriver som personal.
 Ett mejl mellan två på skolan kommer inte in till skolan: det är upprättat. Se också ledtradar i handlingen.
+inlamning: kom handlingen från en inlämningsmapp står här vad som läggs i mappen, enligt skolan (till exempel
+"tjänsteanteckningar som personalen skriver" eller "skannade brev som kommer in"). Det är en stark ledtråd.
 upprattad_av: när riktning är UPPRATTAD, vem på skolan som skrev den (namn, eller roll som "skolsköterskan" om
 namnet saknas). Tomt när handlingen är inkommen eller när det inte går att se.
 

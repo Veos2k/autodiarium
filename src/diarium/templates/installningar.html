@@ -251,30 +251,46 @@
 {% if user.sysadmin %}
 <details class="installning" id="inlamningsmappar">
 <summary><h3>Inlämningsmappar</h3><span class="kort-om">Mappar som diariet hämtar filer ur</span></summary>
-<p>Allt som läggs i en inlämningsmapp registreras i diariet inom en minut. Filen flyttas då till undermappen <code>done</code> och tas bort därifrån efter {{ mapp_spara_dagar }} dagar. Handlingen finns kvar i diariet. Mappen är bara en inlämning, ingen förvaring: den som vill hitta en handling söker eller bläddrar i diariet.</p>
-<p><small>Välj vad som läggs i mappen. Skolans egna dokument, till exempel tjänsteanteckningar som personalen skriver, blir upprättade handlingar. Datorn som kör diariets hämtning (diarium-watch) måste kunna läsa och skriva i mappen.</small></p>
-{% if inlamningsmappar %}
-<div class="tabellram">
-<table class="staplad">
-    <thead><tr><th scope="col">Mapp</th><th scope="col">Vad läggs där?</th><th scope="col">Senast hämtat</th><th scope="col">Åtgärd</th></tr></thead>
-    <tbody>
-    {% for m in inlamningsmappar %}{% set l = mapp_lage.get(m.sokvag) %}
-    <tr><td><code>{{ m.sokvag }}</code></td><td data-etikett="Vad läggs där?">{{ m.typ_text }}</td>
-        <td data-etikett="Senast hämtat">{% if l and l.fel %}<span class="badge badge-varning">{{ l.fel }}</span>{% elif l %}{{ l.at | datum }} <small>({{ l.antal }} registrerade)</small>{% else %}<small>Inte än. Hämtningen går var 30:e sekund när diarium-watch är igång.</small>{% endif %}</td>
-        <td class="knapprad" data-etikett="Åtgärd"><button type="button" class="fara" hx-post="/api/installningar/inlamningsmappar/ta-bort" hx-vals='{{ {"sokvag": m.sokvag} | tojson }}' hx-disabled-elt="this"
-            hx-confirm="Ta bort {{ m.sokvag }} ur listan? Det som läggs där hämtas inte längre. Filerna i mappen finns kvar.">Ta bort</button></td></tr>
-    {% endfor %}
-    </tbody>
-</table>
-</div>
-{% else %}<p><em>Ingen inlämningsmapp än.</em></p>{% endif %}
-<form hx-post="/api/installningar/inlamningsmappar" hx-disabled-elt="button" class="ny-mapp">
-    <div class="form-row"><label for="mapp-sokvag">Mappens sökväg</label>
-        <input type="text" id="mapp-sokvag" name="sokvag" required autocomplete="off" spellcheck="false" placeholder="Till exempel /srv/diarium/inlamning"></div>
-    <div class="form-row"><label for="mapp-typ">Vad läggs i mappen?</label>
-        <select id="mapp-typ" name="typ">{% for k, t in mapp_typer.items() %}<option value="{{ k }}">{{ t }}</option>{% endfor %}</select></div>
+<p>Allt som läggs i en inlämningsmapp registreras i diariet. Lägg till så många mappar som ni behöver. Skriv vad som läggs i varje mapp: AI-stödet använder beskrivningen när det ordnar handlingarna, till exempel att det är skolans egna tjänsteanteckningar. Samma fil registreras aldrig två gånger.</p>
+<p><small>Utan tid hämtas mappen hela tiden, inom en minut. Med en tid hämtas den en gång om dagen, vid den tiden. Behåller ni inte filerna flyttas de efter hämtningen till undermappen <code>hamtat</code> och tas bort därifrån efter {{ mapp_spara_dagar }} dagar. Handlingen finns kvar i diariet. Datorn som kör diariets hämtning (diarium-watch) måste kunna läsa och skriva i mappen.</small></p>
+{% for m in inlamningsmappar %}{% set l = mapp_lage.get(m.sokvag) %}
+<form class="kort inlamningsmapp" data-autospara hx-post="/api/installningar/inlamningsmappar/andra" hx-trigger="change" hx-target="find .sparat">
+    <input type="hidden" name="sokvag" value="{{ m.sokvag }}">
+    <p><code>{{ m.sokvag }}</code>
+    {% if not m.aktiv %}<span class="badge badge-varning">Pausad</span>{% endif %}
+    <span class="sparat" role="status" aria-live="polite"></span></p>
+    <p class="notis" role="status">{% if l and l.fel %}<span class="badge badge-varning">Fel</span> {{ l.fel }}{% elif l and l.at %}Senast kontrollerad {{ l.at | datum }}: {{ l.antal or 0 }} {{ "ny fil" if l.antal == 1 else "nya filer" }} hämtades.{% if l.senast_nya_at and not l.antal %} Senast något hämtades: {{ l.senast_nya_at | datum }} ({{ l.senast_nya_antal }} {{ "fil" if l.senast_nya_antal == 1 else "filer" }}).{% endif %}{% else %}Inte kontrollerad än.{% if m.aktiv %} Det sker {% if m.tid %}kl. {{ m.tid }}{% else %}inom en minut när diarium-watch är igång{% endif %}.{% endif %}{% endif %}</p>
+    <div class="form-row"><label for="mb-{{ loop.index }}">Vad läggs i mappen?</label>
+        <input type="text" id="mb-{{ loop.index }}" name="beskrivning" value="{{ m.beskrivning }}" maxlength="300" required></div>
+    <div class="form-row"><label for="mt-{{ loop.index }}">Hämta en gång om dagen kl. (tomt: hela tiden)</label>
+        <input type="time" id="mt-{{ loop.index }}" name="tid" value="{{ m.tid }}"></div>
+    <label><input type="checkbox" name="aktiv" value="1"{% if m.aktiv %} checked{% endif %}> Aktiv (ta bort bocken för att pausa mappen)</label>
+    <label><input type="checkbox" name="behall" value="1"{% if m.behall %} checked{% endif %}> Behåll filerna i mappen efter hämtningen</label>
+    <div class="knapprad"><button type="button" class="fara" hx-post="/api/installningar/inlamningsmappar/ta-bort" hx-vals='{{ {"sokvag": m.sokvag} | tojson }}' hx-disabled-elt="this" hx-target="this" hx-swap="none"
+        hx-confirm="Ta bort {{ m.sokvag }} ur listan? Det som läggs där hämtas inte längre. Filerna i mappen finns kvar.">Ta bort mappen</button></div>
+</form>
+{% else %}<p><em>Ingen inlämningsmapp än.</em></p>{% endfor %}
+<form hx-post="/api/installningar/inlamningsmappar" hx-disabled-elt="find button[type=submit]" class="ny-mapp" data-kraver-inmatning>
+    <h4>Lägg till en mapp</h4>
+    <div class="form-row"><label for="mapp-sokvag">Mapp</label>
+        <span class="falt-med-knapp"><input type="text" id="mapp-sokvag" name="sokvag" required autocomplete="off" spellcheck="false" placeholder="Välj mappen, eller skriv till exempel /srv/diarium/inlamning">
+        <button type="button" class="sekundar" data-valj-mapp="mapp-sokvag">Välj mapp …</button></span></div>
+    <div class="form-row"><label for="mapp-beskrivning">Vad läggs i mappen?</label>
+        <input type="text" id="mapp-beskrivning" name="beskrivning" required maxlength="300" placeholder="Till exempel skannade brev som kommer in, eller tjänsteanteckningar som personalen skriver"></div>
+    <div class="form-row"><label for="mapp-tid">Hämta en gång om dagen kl. (tomt: hela tiden)</label>
+        <input type="time" id="mapp-tid" name="tid"></div>
+    <label><input type="checkbox" name="behall" value="1"> Behåll filerna i mappen efter hämtningen</label>
     <button type="submit">Lägg till mappen</button>
 </form>
+<dialog id="mappvaljare" aria-labelledby="mappvaljare-rubrik">
+    <h3 id="mappvaljare-rubrik">Välj mapp</h3>
+    <p><code class="mv-sokvag"></code></p>
+    <ul class="mv-lista lista"></ul>
+    <p class="mv-fel notis varning" hidden></p>
+    <div class="form-row"><label for="mv-ny">Ny mapp här</label>
+        <span class="falt-med-knapp"><input type="text" id="mv-ny" maxlength="100" autocomplete="off"><button type="button" class="sekundar mv-skapa">Skapa</button></span></div>
+    <div class="knapprad"><button type="button" class="mv-valj">Välj den här mappen</button> <button type="button" class="sekundar mv-avbryt">Avbryt</button></div>
+</dialog>
 </details>
 {% endif %}
 

@@ -332,18 +332,66 @@ async def las_data(request):
 
 @app.post("/api/installningar/inlamningsmappar")
 async def inlamningsmapp_lagg_till(request: Request):
-    """Lägg till en inlämningsmapp som diarium-watch hämtar filer ur (användaren 2026-10-10)."""
+    """Lägg till en inlämningsmapp som diarium-watch hämtar filer ur (användaren 2026-10-10, 2026-10-19)."""
     from .kallor import mapp_lagg_till
     user = require_sysadmin(request)  # en mapp på servern: systemadminens sak
     form = await request.form()
     conn = get_db()
     try:
-        mapp_lagg_till(conn, str(form.get("sokvag", "")), str(form.get("typ", "")), user)
+        mapp_lagg_till(conn, str(form.get("sokvag", "")), user, beskrivning=str(form.get("beskrivning", "")),
+                       tid=str(form.get("tid", "")), behall=form.get("behall") == "1", typ=form.get("typ") or None)
     except ValueError as e:
-        raise HTTPException(400, str(e), headers={"X-Fel-Falt": "mapp-sokvag" if "mapp" in str(e).lower() or "sökväg" in str(e) else "mapp-typ"})
+        falt = ("mapp-beskrivning" if "Beskriv" in str(e) else "mapp-tid" if "tt:mm" in str(e) else "mapp-sokvag")
+        raise HTTPException(400, str(e), headers={"X-Fel-Falt": falt})
     finally:
         conn.close()
     return Response(status_code=204, headers={"HX-Redirect": "/installningar#inlamningsmappar"})
+
+
+@app.post("/api/installningar/inlamningsmappar/andra")
+async def inlamningsmapp_andra(request: Request):
+    """Ändra en inlämningsmapp: aktiv eller pausad, tid, behåll filerna och beskrivning. Sparas direkt."""
+    from .kallor import mapp_andra
+    user = require_sysadmin(request)
+    form = await request.form()
+    nya = {"aktiv": form.get("aktiv") == "1", "behall": form.get("behall") == "1"}
+    for k in ("beskrivning", "tid"):
+        if k in form:
+            nya[k] = str(form.get(k))
+    conn = get_db()
+    try:
+        m = mapp_andra(conn, str(form.get("sokvag", "")), user, **nya)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    finally:
+        conn.close()
+    from datetime import datetime as _dt
+    from zoneinfo import ZoneInfo as _Zi
+    return Response(content=f"Sparat kl. {_dt.now(_Zi('Europe/Stockholm')).strftime('%H.%M')}. "
+                    + ("Mappen är aktiv." if m["aktiv"] else "Mappen är pausad."), media_type="text/html")
+
+
+@app.get("/api/installningar/inlamningsmappar/bladdra")
+async def inlamningsmapp_bladdra(request: Request):
+    """Mapparna på servern, för dialogen Välj mapp."""
+    from .kallor import bladdra
+    require_sysadmin(request)
+    try:
+        return JSONResponse(bladdra(request.query_params.get("sokvag", "")))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post("/api/installningar/inlamningsmappar/ny-mapp")
+async def inlamningsmapp_ny_mapp(request: Request):
+    """Skapa en ny mapp på servern i dialogen Välj mapp."""
+    from .kallor import skapa_mapp
+    require_sysadmin(request)
+    form = await request.form()
+    try:
+        return JSONResponse({"sokvag": skapa_mapp(str(form.get("foralder", "")), str(form.get("namn", "")))})
+    except ValueError as e:
+        raise HTTPException(400, str(e))
 
 
 @app.post("/api/installningar/inlamningsmappar/ta-bort")

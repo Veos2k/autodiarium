@@ -252,7 +252,10 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/installningar/uppgifter` | ADMIN | Save the operator's details, fees, target times, the court of appeal (`kammarratt`) and the open diarium (`portal`: `av` or `pa`) |
 | `POST` | `/api/installningar/epost` | ADMIN, SYSADMIN | Save the e-mail settings: `smtp_host`, `smtp_port`, `smtp_user`, `smtp_pass`, `smtp_from`, `publik_url`. An empty password keeps the stored one; `smtp_pass_ta_bort` removes it. A value set in the environment wins and cannot be changed here |
 | `POST` | `/api/installningar/epost/prov` | ADMIN, SYSADMIN | Send a test mail to the logged-in user's own address. No server set: 409; the user has no address: 400; the server fails: 502 |
-| `POST` | `/api/installningar/inlamningsmappar` | SYSADMIN | Add a drop-off folder: `sokvag` (absolute path) and `typ` (`SKANNER` or `EGEN`). diarium-watch registers everything placed there |
+| `POST` | `/api/installningar/inlamningsmappar` | SYSADMIN | Add a drop-off folder: `sokvag` (absolute path), `beskrivning` (what is placed there; a hint to the AI), `tid` (optional `HH:MM`: fetch once a day), `behall` (`1`: keep the files; otherwise they move to `hamtat/` for 7 days). Older clients may send `typ` (`SKANNER` or `EGEN`) instead of `beskrivning` |
+| `POST` | `/api/installningar/inlamningsmappar/andra` | SYSADMIN | Change a drop-off folder (`sokvag`): `aktiv` (`1` active, otherwise paused), `behall`, `tid`, `beskrivning`. Autosave: answers with a short text |
+| `GET` | `/api/installningar/inlamningsmappar/bladdra` | SYSADMIN | The folders in a server folder (`?sokvag=`), for the Choose folder dialog: `sokvag`, `foralder`, `mappar`, `kan_valjas` |
+| `POST` | `/api/installningar/inlamningsmappar/ny-mapp` | SYSADMIN | Create a folder on the server in the dialog: `foralder`, `namn` |
 | `POST` | `/api/installningar/inlamningsmappar/ta-bort` | SYSADMIN | Remove a drop-off folder from the list (`sokvag`). The files in it are not touched |
 
 ## Information management plan

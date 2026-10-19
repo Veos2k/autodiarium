@@ -85,35 +85,46 @@ def lista(conn=None):
              "status_text": STATUS_TEXT[k.status]} for k in KALLOR]
 
 
-# --- Inlämningsmappar (användaren 2026-10-10) -------------------------------------------------------------------
+# --- Inlämningsmappar (användaren 2026-10-10, 2026-10-19) -------------------------------------------------------
 # En inlämningsmapp är en mapp där skannern eller personalen lägger filer som ska in i diariet. diarium-watch hämtar
-# allt som läggs där, registrerar det och flyttar filen till undermappen done/. Där tas den bort efter SPARA_DAGAR.
-# Diariet är det enda stället där handlingen finns: mappen är ingen förvaring, och ingen mappstruktur byggs.
+# filerna och registrerar dem. Varje mapp har en beskrivning (vad som läggs där, en ledtråd till AI-stödet), kan
+# hämtas hela tiden eller en gång om dagen vid en viss tid, kan vara aktiv eller pausad, och behåller filerna eller
+# flyttar dem till undermappen hamtat/, där de tas bort efter SPARA_DAGAR. Samma fil registreras aldrig två gånger.
 import json  # noqa: E402
 import re  # noqa: E402
 
+# Äldre mappar hade en typ i stället för en beskrivning.
 MAPP_TYPER = {"SKANNER": "Inkommet, till exempel skannade brev",
               "EGEN": "Skolans egna dokument, till exempel tjänsteanteckningar"}
-SPARA_DAGAR = 30
-MAX_MAPPAR = 10
+SPARA_DAGAR = 7  # hämtade filer ligger kvar en vecka i hamtat/ (användaren 2026-10-19)
+HAMTAT = "hamtat"
 # Systemets egna mappar och systemmappar kan inte vara inlämningsmappar.
 _FORBJUDNA = ("/", "/bin", "/boot", "/dev", "/etc", "/lib", "/lib64", "/proc", "/root", "/run", "/sbin", "/sys",
               "/usr", "/var", "/home", "/tmp")
+_TID = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+
+
+def _mapp(m):
+    """En mapp med alla fält, också för mappar som sparades före 2026-10-19."""
+    typ = m.get("typ") if m.get("typ") in MAPP_TYPER else None
+    return {"sokvag": m["sokvag"], "beskrivning": m.get("beskrivning") or MAPP_TYPER.get(typ, ""),
+            "kanal": "EGEN" if typ == "EGEN" else m.get("kanal") or ("SKANNER" if typ else "UPPLADDNING"),
+            "tid": m.get("tid") or "", "behall": bool(m.get("behall")), "aktiv": m.get("aktiv", True) is not False}
 
 
 def mappar(conn):
-    """Inlämningsmapparna i Inställningar: [{"sokvag", "typ", "typ_text"}]."""
+    """Inlämningsmapparna i Inställningar: [{"sokvag", "beskrivning", "kanal", "tid", "behall", "aktiv"}]."""
     r = conn.execute("SELECT varde FROM installning WHERE nyckel = 'inlamningsmappar'").fetchone()
     try:
         lista = json.loads(r[0]) if r and r[0] else []
     except ValueError:
         lista = []
-    return [{**m, "typ_text": MAPP_TYPER.get(m.get("typ"), "")} for m in lista
-            if isinstance(m, dict) and m.get("sokvag") and m.get("typ") in MAPP_TYPER]
+    return [_mapp(m) for m in lista if isinstance(m, dict) and m.get("sokvag")]
 
 
 def lage(conn):
-    """När diarium-watch senast gick igenom varje mapp: {sokvag: {"at", "antal", "fel"}}."""
+    """När diarium-watch senast gick igenom varje mapp: {sokvag: {"at", "antal", "fel", "senast_nya_at",
+    "senast_nya_antal", "dag"}}. antal: nya filer vid den senaste kontrollen."""
     r = conn.execute("SELECT varde FROM installning WHERE nyckel = 'inlamningsmappar_lage'").fetchone()
     try:
         return json.loads(r[0]) if r and r[0] else {}
@@ -123,20 +134,30 @@ def lage(conn):
 
 def _spara(conn, lista, user, fore):
     from .db import logg
-    ny = json.dumps([{"sokvag": m["sokvag"], "typ": m["typ"]} for m in lista], ensure_ascii=False)
+    ny = json.dumps(lista, ensure_ascii=False)
     with conn:
         conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('inlamningsmappar', ?)", (ny,))
         logg(conn, "ANVANDARE", "UPDATE", "installning", "inlamningsmappar", aktor_id=str(user["id"]),
-             fore=json.dumps([{"sokvag": m["sokvag"], "typ": m["typ"]} for m in fore], ensure_ascii=False), efter=ny)
+             fore=json.dumps(fore, ensure_ascii=False), efter=ny)
 
 
-def mapp_lagg_till(conn, sokvag, typ, user):
-    """Lägg till en inlämningsmapp. ValueError med ett begripligt fel."""
+def _kontrollera(beskrivning, tid):
+    beskrivning = " ".join(str(beskrivning or "").split())
+    if not beskrivning:
+        raise ValueError("Beskriv vad som läggs i mappen.")
+    if len(beskrivning) > 300:
+        raise ValueError("Beskrivningen får vara högst 300 tecken.")
+    tid = str(tid or "").strip()
+    if tid and not _TID.match(tid):
+        raise ValueError("Skriv tiden som tt:mm, till exempel 18:00, eller lämna fältet tomt.")
+    return beskrivning, tid
+
+
+def kontrollera_sokvag(sokvag):
+    """Normaliserad sökväg som får vara inlämningsmapp, annars ValueError."""
     sokvag = (sokvag or "").strip()
-    if typ not in MAPP_TYPER:
-        raise ValueError("Välj vad som läggs i mappen.")
     if not sokvag.startswith("/") or re.search(r"[\x00-\x1f]", sokvag) or len(sokvag) > 400:
-        raise ValueError("Skriv hela sökvägen till mappen, till exempel /srv/diarium/inlamning.")
+        raise ValueError("Välj mappen, eller skriv hela sökvägen, till exempel /srv/diarium/inlamning.")
     sokvag = os.path.normpath(sokvag)
     if sokvag in _FORBJUDNA or "/." in sokvag:
         raise ValueError("Välj en egen mapp för inlämningen, inte en systemmapp.")
@@ -145,15 +166,39 @@ def mapp_lagg_till(conn, sokvag, typ, user):
         e = os.path.normpath(os.path.dirname(e) if e.endswith(".db") else e)
         if sokvag == e or sokvag.startswith(e + "/") or e.startswith(sokvag + "/"):
             raise ValueError("Mappen får inte ligga i diariets egen databas- eller filmapp.")
+    return sokvag
+
+
+def mapp_lagg_till(conn, sokvag, user, beskrivning="", tid="", behall=False, typ=None):
+    """Lägg till en inlämningsmapp. ValueError med ett begripligt fel. typ: bara för äldre anrop (SKANNER, EGEN)."""
+    if typ and not beskrivning:
+        if typ not in MAPP_TYPER:
+            raise ValueError("Beskriv vad som läggs i mappen.")
+        beskrivning = MAPP_TYPER[typ]
+    beskrivning, tid = _kontrollera(beskrivning, tid)
+    sokvag = kontrollera_sokvag(sokvag)
     fore = mappar(conn)
     if any(m["sokvag"] == sokvag for m in fore):
         raise ValueError("Mappen finns redan i listan.")
     if any(sokvag.startswith(m["sokvag"] + "/") or m["sokvag"].startswith(sokvag + "/") for m in fore):
         raise ValueError("En inlämningsmapp kan inte ligga i en annan.")
-    if len(fore) >= MAX_MAPPAR:
-        raise ValueError(f"Högst {MAX_MAPPAR} inlämningsmappar.")
-    _spara(conn, fore + [{"sokvag": sokvag, "typ": typ}], user, fore)
+    ny = {"sokvag": sokvag, "beskrivning": beskrivning, "kanal": "EGEN" if typ == "EGEN" else
+          ("SKANNER" if typ == "SKANNER" else "UPPLADDNING"), "tid": tid, "behall": bool(behall), "aktiv": True}
+    _spara(conn, fore + [ny], user, fore)
     return sokvag
+
+
+def mapp_andra(conn, sokvag, user, **nya):
+    """Ändra en mapp: beskrivning, tid, behall eller aktiv."""
+    fore = mappar(conn)
+    m = next((x for x in fore if x["sokvag"] == sokvag), None)
+    if m is None:
+        raise ValueError("Mappen finns inte i listan.")
+    efter = dict(m, **{k: v for k, v in nya.items() if k in ("beskrivning", "tid", "behall", "aktiv")})
+    efter["beskrivning"], efter["tid"] = _kontrollera(efter["beskrivning"], efter["tid"])
+    efter["behall"], efter["aktiv"] = bool(efter["behall"]), bool(efter["aktiv"])
+    _spara(conn, [efter if x["sokvag"] == sokvag else x for x in fore], user, fore)
+    return efter
 
 
 def mapp_ta_bort(conn, sokvag, user):
@@ -163,3 +208,38 @@ def mapp_ta_bort(conn, sokvag, user):
     if len(kvar) == len(fore):
         raise ValueError("Mappen finns inte i listan.")
     _spara(conn, kvar, user, fore)
+
+
+def bladdra(sokvag):
+    """Mapparna i en mapp på servern, för dialogen Välj mapp. Dolda mappar visas inte."""
+    sokvag = os.path.normpath((sokvag or "").strip() or os.environ.get("DIARIUM_MAPP_START") or "/")
+    if not sokvag.startswith("/") or not os.path.isdir(sokvag):
+        raise ValueError("Mappen finns inte.")
+    try:
+        namn = sorted((n for n in os.listdir(sokvag) if not n.startswith(".")
+                       and os.path.isdir(os.path.join(sokvag, n))), key=str.lower)
+    except OSError:
+        raise ValueError("Mappen går inte att läsa.")
+    try:
+        kontrollera_sokvag(sokvag)
+        kan = True
+    except ValueError:
+        kan = False
+    return {"sokvag": sokvag, "foralder": os.path.dirname(sokvag) if sokvag != "/" else None,
+            "mappar": namn[:500], "kan_valjas": kan}
+
+
+def skapa_mapp(foralder, namn):
+    """Skapa en ny mapp i dialogen Välj mapp. Returnerar sökvägen."""
+    namn = str(namn or "").strip()
+    if not namn or "/" in namn or namn.startswith(".") or len(namn) > 100 or re.search(r"[\x00-\x1f]", namn):
+        raise ValueError("Skriv ett namn på mappen, utan snedstreck.")
+    ny = os.path.join(os.path.normpath(foralder or "/"), namn)
+    kontrollera_sokvag(ny)
+    try:
+        os.makedirs(ny, exist_ok=False)
+    except FileExistsError:
+        raise ValueError("Det finns redan en mapp med det namnet.")
+    except OSError as e:
+        raise ValueError(f"Mappen gick inte att skapa: {e.strerror}.")
+    return ny

@@ -136,13 +136,13 @@ def test_inlamningsmappar(env, tmp_path_factory, monkeypatch):
     watch.poll_mappar()
     assert rader(db, "SELECT COUNT(*) FROM handling") == fore + 1
     assert rader(db, "SELECT kanal FROM handling ORDER BY id DESC LIMIT 1") == "EGEN"
-    assert sorted(os.listdir(mapp / "done")) == ["anteckning.txt", "kopia.txt"]
+    assert sorted(os.listdir(mapp / "hamtat")) == ["anteckning.txt", "kopia.txt"]
     assert (mapp / "~$las.docx").exists() and (mapp / "halvfardig.part").exists()
     assert '"antal": 1' in rader(db, "SELECT varde FROM installning WHERE nyckel = 'inlamningsmappar_lage'")
-    # done/ töms efter 30 dagar.
-    gammal = time.time() - 31 * 86400
-    os.utime(mapp / "done" / "kopia.txt", (gammal, gammal))
-    assert watch.rensa_klara(str(mapp / "done")) == 1
+    # hamtat/ töms efter en vecka (användaren 2026-10-19).
+    gammal = time.time() - 8 * 86400
+    os.utime(mapp / "hamtat" / "kopia.txt", (gammal, gammal))
+    assert watch.rensa_klara(str(mapp / "hamtat")) == 1
     assert client.post("/api/installningar/inlamningsmappar/ta-bort", data={"sokvag": str(mapp)},
                        headers=h).status_code == 204
     assert str(mapp) not in client.get("/installningar").text.split('id="inlamningsmappar"')[1].split("</details>")[0]

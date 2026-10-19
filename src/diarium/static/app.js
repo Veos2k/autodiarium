@@ -1385,3 +1385,57 @@ document.addEventListener('change', e => {
         d.addEventListener('toggle', () => { try { localStorage.setItem(k, d.open ? '1' : '0'); } catch (_) {} });
     }
 })();
+
+
+// Välj mapp på servern för en inlämningsmapp (användaren 2026-10-19). Webbläsarens egen fildialog kan inte ge
+// sökvägen på servern, så dialogen visar serverns mappar. Bara systemadminen ser den.
+(() => {
+    const dlg = document.getElementById('mappvaljare');
+    if (!dlg) return;
+    let falt = null, nu = '';
+    const csrf = () => (document.cookie.match(/(?:^|; )csrf=([^;]+)/) || [])[1] || '';
+    const fel = t => { const p = dlg.querySelector('.mv-fel'); p.textContent = t || ''; p.hidden = !t; };
+    const visa = async sokvag => {
+        fel('');
+        const r = await fetch('/api/installningar/inlamningsmappar/bladdra?sokvag=' + encodeURIComponent(sokvag || ''));
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { fel(d.detail || 'Mappen går inte att öppna.'); return; }
+        nu = d.sokvag;
+        dlg.querySelector('.mv-sokvag').textContent = d.sokvag;
+        dlg.querySelector('.mv-valj').disabled = !d.kan_valjas;
+        const ul = dlg.querySelector('.mv-lista');
+        ul.replaceChildren();
+        const rad = (text, mal) => {
+            const b = document.createElement('button');
+            b.type = 'button'; b.className = 'lanklik'; b.textContent = text;
+            b.addEventListener('click', () => visa(mal));
+            const li = document.createElement('li'); li.append(b); ul.append(li);
+        };
+        if (d.foralder) rad('⬑ Upp en nivå', d.foralder);
+        d.mappar.forEach(n => rad('📁 ' + n, (d.sokvag === '/' ? '' : d.sokvag) + '/' + n));
+        if (!d.mappar.length) { const li = document.createElement('li'); li.textContent = 'Inga mappar här.'; ul.append(li); }
+    };
+    document.addEventListener('click', e => {
+        const k = e.target.closest && e.target.closest('[data-valj-mapp]');
+        if (!k) return;
+        falt = document.getElementById(k.dataset.valjMapp);
+        dlg.showModal();
+        visa(falt && falt.value.startsWith('/') ? falt.value : '');
+    });
+    dlg.querySelector('.mv-valj').addEventListener('click', () => {
+        if (falt) { falt.value = nu; falt.dispatchEvent(new Event('input', {bubbles: true})); }
+        dlg.close();
+        const b = document.getElementById('mapp-beskrivning'); if (b) b.focus();
+    });
+    dlg.querySelector('.mv-avbryt').addEventListener('click', () => dlg.close());
+    dlg.querySelector('.mv-skapa').addEventListener('click', async () => {
+        const namn = dlg.querySelector('#mv-ny');
+        const r = await fetch('/api/installningar/inlamningsmappar/ny-mapp', {method: 'POST',
+            headers: {'X-CSRF': csrf(), 'Content-Type': 'application/x-www-form-urlencoded'},
+            body: new URLSearchParams({foralder: nu, namn: namn.value})});
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { fel(d.detail || 'Mappen gick inte att skapa.'); return; }
+        namn.value = '';
+        visa(d.sokvag);
+    });
+})();

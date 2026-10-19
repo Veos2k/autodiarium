@@ -143,6 +143,18 @@ CREATE TABLE IF NOT EXISTS maskning (
     beslut_id INTEGER REFERENCES beslut(id)
 );
 
+-- Filer som diarium-watch har läst i inlämningsmapparna: samma fil registreras aldrig två gånger (2026-10-19).
+CREATE TABLE IF NOT EXISTS mapp_fil (
+    sokvag TEXT NOT NULL,
+    storlek INTEGER,
+    mtime REAL,
+    sha256 TEXT NOT NULL,
+    handling_id INTEGER,
+    hamtad_at TEXT NOT NULL,
+    PRIMARY KEY (sokvag)
+);
+CREATE INDEX IF NOT EXISTS idx_mapp_fil_sha ON mapp_fil(sha256);
+
 CREATE TABLE IF NOT EXISTS anvandare (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     namn TEXT NOT NULL,
@@ -547,6 +559,9 @@ def _nya_kolumner(conn):
     # Typ av handling ur informationshanteringsplanen: styr bevarandetiden (användaren 2026-10-18).
     if h_cols and "handlingstyp" not in h_cols:
         conn.execute("ALTER TABLE handling ADD COLUMN handlingstyp TEXT")
+    # Inlämningsmappens beskrivning: vad som läggs i mappen, en ledtråd till AI-stödet (användaren 2026-10-19).
+    if h_cols and "inlamning" not in h_cols:
+        conn.execute("ALTER TABLE handling ADD COLUMN inlamning TEXT")
     if h_cols and "sekretess_ai_at" not in h_cols:
         conn.execute("ALTER TABLE handling ADD COLUMN sekretess_ai_at TEXT")
         conn.execute("ALTER TABLE handling ADD COLUMN sekretess_ai_begard_at TEXT")
