@@ -169,7 +169,19 @@ def manual_sekretesskatalog():
 
 @mcp.resource("manual://ihp")
 def manual_ihp():
-    return json.dumps(IHP, ensure_ascii=False, indent=2)
+    """Processerna, med typerna av handlingar i den gällande planen (typen styr bevarandetiden, användaren 2026-10-19)."""
+    from . import ihp
+    ut = {k: dict(v) for k, v in IHP.items()}
+    conn = connect(_get_db_path())
+    try:
+        for kod, p in ut.items():
+            p["typer"] = [{"namn": t["namn"], "bevarande": t["bevarande"] if isinstance(t.get("bevarande"), int) else "Bevaras"}
+                          for t in ihp.typer(conn, kod)]
+    except Exception:  # noqa: BLE001  utan typer fungerar klassningen ändå
+        pass
+    finally:
+        conn.close()
+    return json.dumps(ut, ensure_ascii=False, indent=2)
 
 
 @mcp.resource("manual://mallar")
@@ -273,7 +285,8 @@ def tool_handling_klassa(id: int, avsikt: str, allman_status: str,
                          sekretess_lagrum: list | None = None,
                          sekretess_falt: list | None = None,
                          motivering: str | None = None, larm: str | None = None,
-                         sakerhet: dict | None = None, upprattad_av: str | None = None) -> dict:
+                         sakerhet: dict | None = None, upprattad_av: str | None = None,
+                         handlingstyp: str | None = None) -> dict:
     """Ordna en handling. sakerhet: {"niva": GRON/GUL/ROD, "skal": [...]}, vad AI-stödets genomgångar kom fram till.
     upprattad_av: vem på skolan som skrev en upprättad handling (namn eller roll)."""
     _check_rate()
@@ -287,7 +300,8 @@ def tool_handling_klassa(id: int, avsikt: str, allman_status: str,
         klassa(conn, id, avsikt, allman_status, process_kod, riktning, datum,
                avsandare, mottagare, beskrivning,
                sekretess_lagrum or [], sekretess_falt or [],
-               motivering, aktor=("AI", "AI"), larm=larm, sakerhet=sakerhet, upprattad_av=upprattad_av)
+               motivering, aktor=("AI", "AI"), larm=larm, sakerhet=sakerhet, upprattad_av=upprattad_av,
+               handlingstyp=handlingstyp)
         return {"id": id}
     finally:
         conn.close()
@@ -629,7 +643,8 @@ def tool_klassa_kontrollera(id: int, avsikt: str, allman_status: str,
                             sekretess_lagrum: list | None = None,
                             sekretess_falt: list | None = None,
                             motivering: str | None = None, larm: str | None = None,
-                            sakerhet: dict | None = None, upprattad_av: str | None = None) -> dict:
+                            sakerhet: dict | None = None, upprattad_av: str | None = None,
+                         handlingstyp: str | None = None) -> dict:
     """Torkörning av klassa - returnerar fel utan att skriva. (sakerhet tas emot men påverkar inte kontrollen.)"""
     _check_rate()
     conn = connect(_get_db_path())  # auth done in AuthMiddleware

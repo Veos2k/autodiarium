@@ -39,8 +39,12 @@ Du är en AI-agent som klassar inkommande handlingar i ett svenskt diarium.
 {tagg_text}
 
 ## Svarsformat
-Returnera JSON med: avsikt, allman_status, process_kod, riktning, datum,
+Returnera JSON med: avsikt, allman_status, process_kod, handlingstyp, riktning, datum,
 avsandare, mottagare, upprattad_av, beskrivning, larm.
+
+handlingstyp: den typ i processens lista "typer" (informationshanteringsplanen ovan) som passar handlingen bäst.
+Typen styr hur länge handlingen bevaras och när den får gallras. Välj bara en typ från den valda processen. Passar
+ingen typ, eller är du osäker, skriv en tom sträng: då bevaras handlingen så länge som processens längsta tid.
 
 Beskrivningen döljs aldrig: skriv den alltid neutral, utan namn och känsliga uppgifter. Går det inte, skriv en mer allmän beskrivning.
 
@@ -102,7 +106,7 @@ def rensa_larm(svar):
     return svar
 
 
-def klassa_schema(processer, taggar=()):
+def klassa_schema(processer, taggar=(), typer=()):
     """JSON-schema med enums från serverns resurser; llama.cpp tvingar formen via grammatik."""
     s = lambda *v: {"type": "string", "enum": list(v)}
     return {
@@ -111,6 +115,7 @@ def klassa_schema(processer, taggar=()):
             "avsikt": s("inkommen_handling", "tf_begaran", "gdpr_begaran", "ej_allman"),
             "allman_status": s("ALLMAN", "RINGA_BETYDELSE", "EJ_ALLMAN", "FORE_2027"),
             "process_kod": s(*processer),
+            "handlingstyp": s("", *typer),
             "riktning": s("INKOMMEN", "UPPRATTAD"),
             "datum": {"type": "string"},
             "avsandare": {"type": "string"},
@@ -122,7 +127,7 @@ def klassa_schema(processer, taggar=()):
             "taggar": {"type": "array", "items": s(*taggar), "maxItems": 8} if taggar else {"type": "array", "maxItems": 0},
             "osakerheter": {"type": "array", "items": s(*OSAKERHETER), "maxItems": len(OSAKERHETER)},
         },
-        "required": ["avsikt", "allman_status", "process_kod", "riktning", "datum", "avsandare",
+        "required": ["avsikt", "allman_status", "process_kod", "handlingstyp", "riktning", "datum", "avsandare",
                      "mottagare", "upprattad_av", "beskrivning", "motivering", "larm", "taggar", "osakerheter"],
     }
 
@@ -1164,8 +1169,10 @@ async def process_inkorg_once(token, llm_func=None):
 
             if llm_func is ask_llm:
                 import functools
-                llm_func = functools.partial(ask_llm, schema=klassa_schema(
-                    list(json.loads(ihp_text or "{}")), slugs))
+                ihp_data = json.loads(ihp_text or "{}")
+                typnamn = sorted({t["namn"] for p in ihp_data.values() if isinstance(p, dict)
+                                  for t in p.get("typer", []) if t.get("namn")})
+                llm_func = functools.partial(ask_llm, schema=klassa_schema(list(ihp_data), slugs, typnamn))
 
             system_prompt = bygg_systemprompt(handbok_text, ihp_text, tagg_text)
 
@@ -1247,6 +1254,7 @@ async def process_inkorg_once(token, llm_func=None):
                     "beskrivning": klassa_result.get("beskrivning", ""),
                     "motivering": klassa_result.get("motivering", ""),
                     "larm": klassa_result.get("larm"),
+                    "handlingstyp": klassa_result.get("handlingstyp") or None,
                 }
                 if klassa_result.get("riktning") == "UPPRATTAD" and klassa_result.get("upprattad_av"):
                     args["upprattad_av"] = klassa_result["upprattad_av"]
@@ -1300,6 +1308,7 @@ async def process_inkorg_once(token, llm_func=None):
                             "mottagare": klassa_result.get("mottagare", ""),
                             "beskrivning": klassa_result.get("beskrivning", ""),
                             "larm": klassa_result.get("larm"),
+                            "handlingstyp": klassa_result.get("handlingstyp") or None,
                             "upprattad_av": (klassa_result.get("upprattad_av") or None
                                              if klassa_result.get("riktning") == "UPPRATTAD" else None),
                         })

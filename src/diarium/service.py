@@ -379,9 +379,11 @@ def klassa(conn, handling_id, avsikt, allman_status, process_kod,
            riktning, datum, avsandare, mottagare, beskrivning,
            sekretess_lagrum=None, sekretess_falt=None,
            motivering=None, aktor=("SYSTEM", None), modell=None,
-           manual_version=None, larm=None, sakerhet=None, upprattad_av=None):
+           manual_version=None, larm=None, sakerhet=None, upprattad_av=None, handlingstyp=None):
     """Klassa en handling. Server-side validering av allt. sakerhet: agentens bedömning {"niva", "skal"}.
-    upprattad_av: vem på skolan som skrev en upprättad handling (bara när riktning är UPPRATTAD)."""
+    upprattad_av: vem på skolan som skrev en upprättad handling (bara när riktning är UPPRATTAD).
+    handlingstyp: AI:ns förslag på typ ur planen (styr bevarandetiden). En typ som inte hör till processen ignoreras,
+    och en typ som redan är vald och passar processen behålls."""
     # Larm utan lagrum är tillåtet: sekretess prövas vid en begäran, inte vid registreringen (användaren 2026-10-08).
     row = conn.execute(
         "SELECT * FROM handling WHERE id = ?",
@@ -467,9 +469,9 @@ def klassa(conn, handling_id, avsikt, allman_status, process_kod,
     # Validera process_kod mot process-tabellen
     if conn.execute("SELECT 1 FROM process WHERE kod = ?", (process_kod,)).fetchone() is None:
         raise ValueError(f"okänd process_kod: {process_kod}")
-    typ = row["handlingstyp"] if "handlingstyp" in row.keys() else None
-    if typ and not any(t.get("namn") == typ for t in _ihp_typer(conn, process_kod)):
-        typ = None
+    namn = {t.get("namn") for t in _ihp_typer(conn, process_kod)}
+    typ = row["handlingstyp"] if "handlingstyp" in row.keys() and row["handlingstyp"] in namn else None
+    typ = typ or (handlingstyp if handlingstyp in namn else None)
     bevaras_till = berakna_bevaras_till(conn, process_kod, inkom_at, typ)
 
     with conn:
@@ -487,7 +489,8 @@ def klassa(conn, handling_id, avsikt, allman_status, process_kod,
                 inkom_at = ?,
                 upprattad_at = ?,
                 bevaras_till = ?,
-                upprattad_av = ?
+                upprattad_av = ?,
+                handlingstyp = ?
             WHERE id = ?
         """, (
             allman_status, process_kod, riktning, avsandare, mottagare,
@@ -500,6 +503,7 @@ def klassa(conn, handling_id, avsikt, allman_status, process_kod,
              else (None if row["inkom_at"] or inkom_at else datum)),
             bevaras_till,
             upprattad_av,
+            typ,
             handling_id
         ))
 
@@ -511,7 +515,8 @@ def klassa(conn, handling_id, avsikt, allman_status, process_kod,
              efter=json.dumps({"status": allman_status, "process": process_kod,
                                "sekretess_lagrum": sekretess_lagrum or [], "sekretess_falt": sekretess_falt or [],
                                "motivering": (motivering or "")[:600], "sakerhet": niva,
-                               **({"upprattad_av": upprattad_av} if upprattad_av else {})}, ensure_ascii=False),
+                               **({"upprattad_av": upprattad_av} if upprattad_av else {}),
+                               **({"handlingstyp": typ} if typ else {})}, ensure_ascii=False),
              aktor_id=aktor[1], modell=modell, manual_version=manual_version)
 
         # Uppdatera FTS
