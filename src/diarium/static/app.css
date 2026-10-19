@@ -1753,10 +1753,81 @@ details.begaran-vad[open] .begaran-kort, details.begaran-vad[open] .begaran-mer 
 .formulera-vaxla.ai { color: var(--primary); }
 .formulera-falt:has(.formulera-vaxla.ai[aria-pressed="false"]) + .formulera-notis { display: block; font-weight: 600; color: var(--text); }
 
-/* Inlämningsmappar: fält med knapp bredvid, och dialogen Välj mapp (2026-10-19) */
+/* Inlämningsmappar: kort per mapp, reglage för aktiv/pausad och dialogen Välj mapp (2026-10-19) */
 .falt-med-knapp { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
-.falt-med-knapp input { flex: 1 1 18rem; }
-#mappvaljare { max-width: min(40rem, 95vw); width: 100%; }
-#mappvaljare .mv-lista { max-height: 50vh; overflow: auto; }
-.lanklik { background: none; border: 0; padding: .15rem 0; color: var(--primary); text-decoration: underline; cursor: pointer; font: inherit; }
-.inlamningsmapp label { display: block; }
+.falt-med-knapp input { flex: 1 1 16rem; min-width: 0; }
+.falt-med-knapp button, .mappkort button { display: inline-flex; align-items: center; gap: .4rem; }
+.mappkort .ikon-svg, .mappvaljare .ikon-svg, .falt-med-knapp .ikon-svg { width: 1.05em; height: 1.05em; }
+.mapplista { display: grid; gap: .75rem; margin: 1rem 0; }
+.mapplista-tom { color: var(--muted); }
+.mappkort { border: 1px solid var(--border); border-left: 4px solid var(--ok); border-radius: var(--radie);
+    background: var(--surface); padding: .85rem 1rem; box-shadow: var(--skugga); }
+.mappkort.pausad { border-left-color: var(--warn); background: color-mix(in srgb, var(--surface-2) 55%, var(--surface)); }
+.mappkort.fel { border-left-color: var(--danger); }
+.mappkort.ny-mapp { border-left-color: var(--primary); border-style: dashed; border-left-style: solid; box-shadow: none; margin-top: 1rem; }
+.mappkort h4 { margin: 0 0 .75rem; font-size: 1rem; }
+.mappkort-huvud { display: flex; align-items: center; gap: .6rem; min-width: 0; }
+.mappkort-ikon { color: var(--primary); display: inline-flex; flex: none; }
+.mappkort.pausad .mappkort-ikon { color: var(--muted); }
+.mappkort-sokvag { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-size: .95rem; background: none; padding: 0; }
+.mappkort-lage { margin: .35rem 0 .75rem; font-size: .88rem; color: var(--muted); display: flex; align-items: center;
+    gap: .45rem; flex-wrap: wrap; }
+.mappkort.fel .mappkort-lage { color: var(--danger); }
+.prick { width: .55rem; height: .55rem; border-radius: 50%; background: var(--border-strong); flex: none; }
+.prick-ok { background: var(--ok); }
+.prick-varning { background: var(--warn); }
+.mappkort-falt { display: grid; grid-template-columns: minmax(0, 1fr) 9.5rem; gap: .75rem; }
+.mappkort-falt .form-row { margin-bottom: .6rem; }
+.mappkort-falt input { width: 100%; }
+@media (max-width: 560px) { .mappkort-falt { grid-template-columns: 1fr; } }
+.mappkort-fot { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
+.mappkort-fot .kryss { display: inline-flex; align-items: center; gap: .45rem; font-weight: 500; margin: 0; }
+.mappkort-fot .sparat { margin-left: auto; font-size: .85rem; color: var(--muted); }
+.mappkort-fot button { margin-left: auto; }
+.mappkort-fot .sparat + button { margin-left: 0; }
+button.liten { padding: .35rem .75rem; font-size: .88rem; }
+/* Reglage (aktiv/pausad): en kryssruta som ser ut som en strömbrytare */
+.reglage { position: relative; display: inline-flex; flex: none; margin: 0; cursor: pointer; }
+.reglage input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.reglage-spar { width: 2.6rem; height: 1.45rem; border-radius: 999px; background: var(--border-strong); position: relative;
+    transition: background .15s ease; }
+.reglage-spar::after { content: ""; position: absolute; top: .18rem; left: .18rem; width: 1.09rem; height: 1.09rem;
+    border-radius: 50%; background: var(--surface); box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .15s ease; }
+.reglage input:checked + .reglage-spar { background: var(--ok); }
+.reglage input:checked + .reglage-spar::after { transform: translateX(1.15rem); }
+.reglage input:focus-visible + .reglage-spar { outline: 3px solid var(--focus); outline-offset: 2px; }
+/* Dialogen Välj mapp */
+.mappvaljare { border: 1px solid var(--border); border-radius: var(--radie); padding: 0; width: min(38rem, 94vw);
+    background: var(--surface); color: var(--text); box-shadow: 0 18px 50px rgba(0,0,0,.25); }
+.mappvaljare::backdrop { background: rgba(15, 23, 30, .45); backdrop-filter: blur(2px); }
+.mv-huvud { display: flex; align-items: center; justify-content: space-between; padding: .9rem 1.1rem;
+    border-bottom: 1px solid var(--border); }
+.mv-huvud h3 { margin: 0; font-size: 1.1rem; display: inline-flex; align-items: center; gap: .5rem; }
+.mv-huvud h3 .ikon-svg { color: var(--primary); }
+button.mv-stang { background: transparent; color: var(--muted); border: 0; box-shadow: none; font-size: 1.5rem; line-height: 1;
+    padding: .1rem .5rem; }
+button.mv-stang:hover { background: var(--surface-2); color: var(--text); transform: none; }
+.mv-stig { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem; padding: .65rem 1.1rem; font-size: .9rem;
+    background: var(--surface-2); border-bottom: 1px solid var(--border); }
+.mv-stig button { background: transparent; color: var(--primary); border: 0; box-shadow: none; padding: .15rem .35rem;
+    font-weight: 600; border-radius: calc(var(--radie) * .4); }
+.mv-stig button:hover { background: color-mix(in srgb, var(--primary) 10%, transparent); transform: none; }
+.mv-stig .mv-sep { color: var(--muted); }
+.mv-lista { list-style: none; margin: 0; padding: .35rem; max-height: min(22rem, 45vh); overflow: auto; }
+.mv-lista li { margin: 0; }
+.mv-lista button { width: 100%; display: flex; align-items: center; gap: .6rem; text-align: left; background: transparent;
+    color: var(--text); border: 0; box-shadow: none; font-weight: 500; padding: .5rem .7rem; border-radius: calc(var(--radie) * .5); }
+.mv-lista button:hover, .mv-lista button:focus-visible { background: color-mix(in srgb, var(--primary) 9%, transparent); transform: none; }
+.mv-lista button .ikon-svg { color: var(--primary); flex: none; }
+.mv-lista .mv-upp { color: var(--muted); }
+.mv-lista .mv-tom { color: var(--muted); padding: .75rem; font-style: italic; }
+.mappvaljare .mv-fel { margin: .5rem 1.1rem; }
+.mv-ny { padding: .75rem 1.1rem; border-top: 1px solid var(--border); }
+.mv-ny label { font-size: .85rem; }
+.mv-fot { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; padding: .85rem 1.1rem;
+    border-top: 1px solid var(--border); background: var(--surface-2); border-radius: 0 0 var(--radie) var(--radie); }
+.mv-vald { font-size: .85rem; color: var(--muted); min-width: 0; overflow-wrap: anywhere; }
+.mv-vald code { color: var(--text); }
+details.installning > dialog.mappvaljare { margin: auto; }
+.mappkort-tid input { font-variant-numeric: tabular-nums; }

@@ -3562,7 +3562,7 @@ def register_ui_routes(app):
             "user": user,
             "backup": backup,
             "inlamningsmappar": inlamningsmappar, "mapp_lage": mapp_lage,
-            "mapp_typer": _kallor.MAPP_TYPER, "mapp_spara_dagar": _kallor.SPARA_DAGAR,
+            "mapp_fel": [k for k, v in mapp_lage.items() if (v or {}).get("fel")], "mapp_spara_dagar": _kallor.SPARA_DAGAR,
             "ihp_gallande": ihp_gallande, "sd_lage": sd_lage,
             "lagwiki_forslag": lagwiki_forslag, "lagwiki_senast": lagwiki_senast,
             "teman": teman["teman"],

@@ -56,7 +56,8 @@ def test_mapp_med_beskrivning_tid_behall_och_paus(env, tmp_path_factory, monkeyp
     s = BeautifulSoup(client.get("/installningar").text, "html.parser")
     assert not s.select("#inlamningsmappar select"), "ingen lista att välja typ i"
     assert s.select_one("#inlamningsmappar [data-valj-mapp]") and s.select_one("#mappvaljare")
-    assert len(s.select("#inlamningsmappar form.inlamningsmapp")) == 13
+    assert len(s.select("#inlamningsmappar form.mappkort:not(.ny-mapp)")) == 13
+    assert "13 aktiva" in s.select_one("#inlamningsmappar summary .del-status").get_text()
     # Behåll: filen ligger kvar, registreras en gång, och läses inte igen.
     (mapp / "a.txt").write_bytes(b"Anteckning om ett samtal med en elev.")
     _gammal(mapp / "a.txt")
@@ -71,8 +72,8 @@ def test_mapp_med_beskrivning_tid_behall_och_paus(env, tmp_path_factory, monkeyp
     assert rader(db, "SELECT COUNT(*) FROM handling") == fore + 1 and _lage(db, mapp)["antal"] == 0
     assert _lage(db, mapp)["senast_nya_antal"] == 1
     s = BeautifulSoup(client.get("/installningar").text, "html.parser")
-    notis = s.select("#inlamningsmappar form.inlamningsmapp")[0].select_one(".notis").get_text(" ", strip=True)
-    assert "Senast kontrollerad" in notis and "0 nya filer" in notis and "Senast något hämtades" in notis
+    notis = s.select("#inlamningsmappar form.mappkort:not(.ny-mapp)")[0].select_one(".mappkort-lage").get_text(" ", strip=True)
+    assert "Senast kontrollerad" in notis and "0 nya filer" in notis and "senast något hämtades" in notis
     # Samma innehåll under ett annat namn registreras inte.
     (mapp / "kopia.txt").write_bytes(b"Anteckning om ett samtal med en elev.")
     _gammal(mapp / "kopia.txt")
@@ -85,8 +86,9 @@ def test_mapp_med_beskrivning_tid_behall_och_paus(env, tmp_path_factory, monkeyp
     _gammal(mapp / "b.txt")
     watch.poll_mappar()
     assert rader(db, "SELECT COUNT(*) FROM handling") == fore + 1
-    assert "Pausad" in BeautifulSoup(client.get("/installningar").text, "html.parser").select_one(
-        "#inlamningsmappar form.inlamningsmapp").get_text()
+    s = BeautifulSoup(client.get("/installningar").text, "html.parser")
+    assert "Pausad" in s.select_one("#inlamningsmappar form.mappkort:not(.ny-mapp)").get_text()
+    assert "1 pausad" in s.select_one("#inlamningsmappar summary .del-status").get_text()
     # Aktiv igen, med tid: hämtas en gång om dagen vid tiden.
     assert client.post("/api/installningar/inlamningsmappar/andra", data={"sokvag": str(mapp), "aktiv": "1",
                        "behall": "1", "tid": "18:00"}, headers=h).status_code == 200
