@@ -3418,8 +3418,9 @@ def begaran_inga_handlingar(conn, store, begaran_id, user, sokta="", beslut=Fals
                          mall_id="beslut_avslag_finns_ej", extra={"{{sokta_system}}": text})
             kommentar = "Inga handlingar finns. Beslut om avslag är fattat."
         else:
-            conn.execute("UPDATE begaran SET status = 'EXPEDIERAD', expedierad_at = ? WHERE id = ?",
-                         (now.isoformat(), begaran_id))
+            # bekräftelsen innan knappen garanterar att personen har fatt svaret (anvandaren 2026-10-20).
+            conn.execute("UPDATE begaran SET status = 'EXPEDIERAD', expedierad_at = ?, svar_epost_at = ? WHERE id = ?",
+                         (now.isoformat(), now.isoformat(), begaran_id))
             logg(conn, "ANVANDARE", "UPDATE", "begaran", begaran_id,
                  efter=json.dumps({"status": "EXPEDIERAD", "inga_handlingar": True}), aktor_id=uid)
             kommentar = "Inga handlingar finns. Personen har fått svar, och begäran är avslutad."

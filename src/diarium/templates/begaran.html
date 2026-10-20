@@ -304,7 +304,7 @@ AI-stödet granskar {{ "handlingen" if b.ogranskade | length == 1 else "handling
 {% if b.nu == "makulerad" %}
 <p id="ingen-begaran-klar"><strong>Det här var ingen begäran.</strong> Den registrerades av misstag och är makulerad. Ärendet är avslutat. Numret står kvar i diariet med anledningen{% if b.kontroll_notering %}: {{ b.kontroll_notering }}{% endif %}.</p>
 {% elif b.nu == "klar" and not valda and not beslut %}
-<p>Begäran är avslutad. {{ "Inga personuppgifter fanns." if b.arende_typ == "BEGARAN_GDPR" else "Inga handlingar fanns." }} Den avslutades {{ b.expedierad_at | datum }}.</p>
+<p>Begäran är avslutad. {{ "Inga personuppgifter fanns." if b.arende_typ == "BEGARAN_GDPR" else "Inga handlingar fanns." }}{% if b.svar_epost_at %} Svaret skickades till personen {{ b.svar_epost_at | datum }}.{% endif %} Den avslutades {{ b.expedierad_at | datum }}.</p>
 {% elif b.nu == "klar" %}
 <p>Begäran är klar. Den expedierades {{ b.expedierad_at | datum }}.{% if b.svar_epost_at %} Svaret skickades med e-post {{ b.svar_epost_at | datum }}.{% endif %}</p>
 {% if lev and lev.steg == "REKOMMENDERAT" %}
@@ -414,7 +414,7 @@ Sök efter {{ "personuppgifter om personen" if b.arende_typ == "BEGARAN_GDPR" el
 <p class="knapprad"><a class="knapp{% if kan_samla %} sekundar{% endif %}" href="#sok">Sök efter handlingar</a></p>
 {% if kan_samla and b.arende_typ == "BEGARAN_GDPR" %}
 <details class="inga-handlingar" id="inga-handlingar">
-<summary class="knapp sekundar">Inga personuppgifter finns</summary>
+<summary class="knapp">Inga personuppgifter finns</summary>
 <p>Då svarar du personen att ni inte har några personuppgifter om hen, och avslutar begäran. Ett nej enligt GDPR överklagas inte. Personen kan i stället klaga hos Integritetsskyddsmyndigheten (IMY).</p>
 <details class="svarsmall">
 <summary>Svarsmall: Vi har inga personuppgifter om dig</summary>
@@ -433,7 +433,7 @@ Sök efter {{ "personuppgifter om personen" if b.arende_typ == "BEGARAN_GDPR" el
 </details>
 {% elif kan_samla %}
 <details class="inga-handlingar" id="inga-handlingar">
-<summary class="knapp sekundar">Inga handlingar finns</summary>
+<summary class="knapp">Inga handlingar finns</summary>
 <p>Då svarar du personen att handlingen inte finns, och avslutar begäran. Personen kan be om ett skriftligt beslut, som går att överklaga.</p>
 <details class="svarsmall">
 <summary>Svarsmall: Vi hittar inte handlingen</summary>
