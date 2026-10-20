@@ -1,5 +1,6 @@
 """Avslutad begäran utan uppgifter: svaret ska vara registrerat som skickat (användaren 2026-10-20).
-Vägen går via steget Skicka: registratorn sparar svaret, en annan kontrollerar och skickar det."""
+Vägen går via att svaret sparas: registratorn sparar svaret, en annan kontrollerar och skickar det.
+För en begäran enligt TF fattas först ett beslut om avslag."""
 import sqlite3
 
 from bs4 import BeautifulSoup
@@ -37,14 +38,19 @@ def _epost_pa(env_, monkeypatch):
     return skickade
 
 
-def _spara_och_skicka(client, db, bid, svar, roll):
-    """Registratorn (ADMIN) sparar svaret. Beslutsfattaren kontrollerar och skickar det."""
+def _spara(client, db, bid, svar):
+    """Registratorn (ADMIN) letar, skriver svaret och sparar det."""
     client.cookies.clear()
     logga_in(client, "ADMIN")
     r = client.post(f"/api/begaran/{bid}/inga-handlingar",
                     data={"sokta": "Diariet och elevregistret", "svar": svar},
                     headers=_h(client), follow_redirects=False)
     assert r.status_code == 200, r.text
+
+
+def _spara_och_skicka(client, db, bid, svar, roll):
+    """Registratorn sparar svaret. Beslutsfattaren kontrollerar och skickar det."""
+    _spara(client, db, bid, svar)
     client.cookies.clear()
     logga_in(client, roll)
     nu = BeautifulSoup(client.get(f"/begaran/{bid}").text, "html.parser").select_one("section#nu")
@@ -69,13 +75,28 @@ def test_gdpr_registrerar_svaret_nar_det_skickas(env, monkeypatch):
 
 
 def test_tf_registrerar_svaret_nar_det_skickas(env, monkeypatch):
+    """TF: registratorn sparar svaret, beslutsfattaren fattar beslut om avslag och skickar svaret."""
     client, db = env
     skickade = _epost_pa(env, monkeypatch)
     bid = _tf(db)
-    _spara_och_skicka(client, db, bid, "Vi hittar inte handlingen.", "BESLUTSFATTARE")
+    _spara(client, db, bid, "Vi hittar inte handlingen.")
+    client.cookies.clear()
+    logga_in(client, "BESLUTSFATTARE")
+    r = client.post(f"/api/begaran/{bid}/inga-handlingar",
+                    data={"beslut": "1", "step_up": "beslutsfattare-token", "sokta": "Diariet och elevregistret"},
+                    headers=_h(client), follow_redirects=False)
+    assert r.status_code == 200, r.text
+    c = sqlite3.connect(db)
+    assert c.execute("SELECT status FROM begaran WHERE id = ?", (bid,)).fetchone()[0] == "BESLUTAD"
+    nu = BeautifulSoup(client.get(f"/begaran/{bid}").text, "html.parser").select_one("section#nu")
+    text = nu.find("form", attrs={"hx-post": f"/api/begaran/{bid}/skicka"}).find(
+        "textarea", attrs={"name": "text"}).get_text().strip()
+    assert "överklag" in text, "svaret med beslutet ska skickas"
+    r = client.post(f"/api/begaran/{bid}/skicka", data={"text": text}, headers=_h(client), follow_redirects=False)
+    assert r.status_code == 200, r.text
     assert skickade, "e-posten ska skickas i steget"
     c = sqlite3.connect(db)
     status, svar_at = c.execute("SELECT status, svar_epost_at FROM begaran WHERE id = ?", (bid,)).fetchone()
     assert status == "EXPEDIERAD" and svar_at
     nu = BeautifulSoup(client.get(f"/begaran/{bid}").text, "html.parser").select_one("section#nu")
-    assert "Inga handlingar fanns" in nu.get_text() and "Svaret skickades till personen" in nu.get_text()
+    assert "Svaret skickades" in nu.get_text()

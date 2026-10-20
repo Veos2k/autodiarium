@@ -279,6 +279,14 @@ def _fyll_lank(text, url, max_antal, giltig):
         "{{giltig_till}}", giltig)
 
 
+def kan_skicka_svar(b):
+    """Svaret kan skickas när beslutet är fattat, eller när svaret är sparat utan beslut:
+    vägen "inget finns" (användaren 2026-10-20). b har fälten status och svar_utkast."""
+    if b["status"] == "BESLUTAD":
+        return True
+    return b["status"] == "NY" and bool((b["svar_utkast"] or "").strip())
+
+
 def skicka(conn, store, begaran_id, user, text, bas, max_antal=3, hall_oppet=False, epost=None):
     """Skicka svaret i ett steg.
 
@@ -302,11 +310,11 @@ def skicka(conn, store, begaran_id, user, text, bas, max_antal=3, hall_oppet=Fal
                         LEFT JOIN arende a ON a.id = b.arende_id WHERE b.id = ?""", (begaran_id,)).fetchone()
     if not b:
         raise LookupError("Begäran finns inte.")
-    if b["status"] != "BESLUTAD":
+    if not kan_skicka_svar(b):
         raise ValueError("Begäran kan skickas först när beslutet är fattat.")
-    if b["ingar_av"] and str(b["ingar_av"]) == str(user["id"]):
-        raise ValueError("Du letade själv. En annan måste kontrollera och skicka svaret.")
     beslut = senaste_beslut(conn, begaran_id)
+    if b["ingar_av"] and str(b["ingar_av"]) == str(user["id"]) and not beslut:
+        raise ValueError("Du letade själv. En annan måste kontrollera och skicka svaret.")
     b = dict(b)
     leverans.kontrollera_fullmakt(conn, begaran_id)
     kanslig = leverans.beslut_ar_kanslig(conn, begaran_id, beslut)

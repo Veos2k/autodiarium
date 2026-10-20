@@ -46,17 +46,17 @@ def test_tom_lista_kan_avslutas_utan_beslut(env):
     assert nr in mall and "{{" not in mall, mall
     r = client.post(f"/api/begaran/{bid}/inga-handlingar",
                     data={"sokta": "Rektors e-post", "svar": mall}, headers=_h(client), follow_redirects=False)
-    assert r.status_code == 200 and r.headers.get("HX-Redirect"), r.text
+    assert r.status_code == 200 and r.headers.get("HX-Redirect") == f"/begaran/{bid}", r.text
     c = sqlite3.connect(db)
     status, notering, utkast, av = c.execute(
         "SELECT status, kontroll_notering, svar_utkast, ingar_av FROM begaran WHERE id = ?", (bid,)).fetchone()
-    assert status == "BESLUTAD" and "Rektors e-post" in notering, "begäran går till steget Skicka"
+    assert status == "NY" and "Rektors e-post" in notering, "begäran står kvar, svaret är sparat"
     assert utkast == mall and av, "svaret sparas i ärendet med den som letade"
     assert c.execute("SELECT COUNT(*) FROM begaran_kommentar WHERE begaran_id = ? "
                      "AND text LIKE 'Inga personuppgifter finns%'", (bid,)).fetchone()[0] == 1
     nu = BeautifulSoup(client.get(f"/begaran/{bid}").text, "html.parser").select_one("section#nu")
     assert "En annan kontrollerar och skickar svaret" in nu.get_text(), "registratorn är klar, inte begäran"
-    # Två gånger går inte.
+    # Utan svar går det inte.
     r = client.post(f"/api/begaran/{bid}/inga-handlingar", data={}, headers=_h(client), follow_redirects=False)
     assert r.status_code == 400
 

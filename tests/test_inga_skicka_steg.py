@@ -1,5 +1,6 @@
 """Gate (senior): "Inget finns" avslutas inte av den som sökte. Svaret sparas, och en annan
-kontrollerar och skickar det (firöga, beslut av användaren 2026-10-20)."""
+kontrollerar och skickar det (firöga, beslut av användaren 2026-10-20). Svaret sparas utan beslut:
+begäran står kvar (NY), och nästa steg gör den som får besluta."""
 import sqlite3
 
 from bs4 import BeautifulSoup
@@ -36,13 +37,13 @@ def _spara(client, db, roll="ADMIN"):
     return bid
 
 
-def test_svaret_sparas_och_begaran_gar_till_skicka(env):
+def test_svaret_sparas_och_begaran_star_kvar(env):
     client, db = env
     bid = _spara(client, db)
     c = sqlite3.connect(db)
     status, utkast, av, svar_at = c.execute(
         "SELECT status, svar_utkast, ingar_av, svar_epost_at FROM begaran WHERE id = ?", (bid,)).fetchone()
-    assert status == "BESLUTAD", "begäran går till steget Skicka, inte till Klart"
+    assert status == "NY", "begäran står kvar: ingen hoppar över steget"
     assert "personuppgifter" in utkast and av == _anv(db, "ADMIN")
     assert not svar_at, "svaret är inte skickat än"
     # Registratorn är klar. Det är beslutsfattaren som kontrollerar och skickar.
@@ -51,8 +52,8 @@ def test_svaret_sparas_och_begaran_gar_till_skicka(env):
     client.cookies.clear()
     logga_in(client, "BESLUTSFATTARE")
     soup = BeautifulSoup(client.get("/").text, "html.parser")
-    assert soup.select_one(f'#att-gora a[href="/begaran/{bid}"]'), "beslutsfattaren ska se steget"
-    assert "kontrollera" in soup.select_one(f'#att-gora a[href="/begaran/{bid}"]').get_text().lower()
+    assert soup.select_one(f'#fas-prova a[href="/begaran/{bid}#inga-handlingar"]'), "beslutsfattaren ska se steget"
+    assert "kontrollera" in soup.select_one(f'#fas-prova a[href="/begaran/{bid}#inga-handlingar"]').get_text().lower()
 
 
 def test_den_som_sokte_far_inte_skicka(env):
@@ -71,6 +72,7 @@ def test_beslutsfattaren_kontrollerar_och_skickar(env):
     nu = BeautifulSoup(client.get(f"/begaran/{bid}").text, "html.parser").select_one("section#nu")
     assert "Diariet, elevregistret och e-posten" in nu.get_text(), "beslutsfattaren ska se var registratorn letat"
     form = nu.find("form", attrs={"hx-post": f"/api/begaran/{bid}/skicka"})
+    assert form is not None, "beslutsfattaren ska kunna skicka svaret"
     text = form.find("textarea", attrs={"name": "text"}).get_text().strip()
     assert "personuppgifter" in text, "svaret ska vara ifyllt från steget dessförinnan"
     r = client.post(f"/api/begaran/{bid}/skicka", data={"text": text}, headers=_h(client), follow_redirects=False)
@@ -82,13 +84,15 @@ def test_beslutsfattaren_kontrollerar_och_skickar(env):
     assert "Inga personuppgifter fanns" in nu.get_text()
 
 
-def test_sokta_och_svar_kravt(env):
+def test_svar_kravt_sokta_valfritt(env):
     client, db = env
     logga_in(client, "ADMIN")
     bid = _gdpr(db)
+    # Var du har letat är valfritt.
     r = client.post(f"/api/begaran/{bid}/inga-handlingar", data={"svar": "Vi har inga personuppgifter om dig."},
                     headers=_h(client), follow_redirects=False)
-    assert r.status_code == 400 and "var du har letat" in r.text
+    assert r.status_code == 200, r.text
+    # Svaret till personen krävs.
     r = client.post(f"/api/begaran/{bid}/inga-handlingar", data={"sokta": "Diariet"},
                     headers=_h(client), follow_redirects=False)
     assert r.status_code == 400 and "svaret till personen" in r.text

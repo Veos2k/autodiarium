@@ -101,17 +101,27 @@ def att_gora(conn, user, now=None):
         vad = "Begäran " + (b["arende_nr"] or str(b["id"])) + (" (GDPR)" if b["typ"] == "BEGARAN_GDPR" else "")
         mig = b["tilldelad_id"] == uid
         if b["status"] == "BESLUTAD":
-            if b["ingar_av"]:
-                # Inget beslut finns: den som får besluta kontrollerar och skickar. Den som registrerade får ingen punkt.
+            if b["beslutsfattare"]:
+                # Beslutet är fattat: registratorn och den som fattade beslutet skickar (användaren 2026-10-20).
+                if roll == "ADMIN" or b["beslutsfattare"] == str(uid):
+                    ut.append(("skicka", f"{vad}: skicka beslutet och handlingarna, och markera som expedierad",
+                               f"/begaran/{b['id']}", tid, prio, f"b{b['id']}-skicka"))
+            elif b["ingar_av"]:
+                # Svaret sparat och begäran avslutad utan beslut: den som får besluta kontrollerar och skickar.
                 if beslutar and str(b["ingar_av"]) != str(uid):
                     ut.append(("skicka", f"{vad}: kontrollera att inget finns och skicka svaret",
                                f"/begaran/{b['id']}", tid, prio, f"b{b['id']}-skicka"))
-            # Registratorn skickar. Beslutsfattaren som beslutade får skicka själv (samma regel som på begärans sida).
-            elif roll == "ADMIN" or b["beslutsfattare"] == str(uid):
-                ut.append(("skicka", f"{vad}: skicka beslutet och handlingarna, och markera som expedierad",
-                           f"/begaran/{b['id']}", tid, prio, f"b{b['id']}-skicka"))
+        elif b["ingar_av"]:
+            # Svaret är sparat utan beslut (användaren 2026-10-20): nästa steg är att fatta beslut om avslag (TF)
+            # eller att kontrollera och skicka svaret (GDPR). Det gör den som får besluta, inte den som sparade.
+            if beslutar and str(b["ingar_av"]) != str(uid) and (mig or not b["tilldelad_id"]):
+                nasta_text = (f"{vad}: kontrollera att inget finns och skicka svaret" if b["typ"] == "BEGARAN_GDPR"
+                              else f"{vad}: fatta beslut om avslag: handlingen finns inte")
+                ut.append(("prova", nasta_text, f"/begaran/{b['id']}#inga-handlingar", tid, prio, f"b{b['id']}-prova"))
         elif b["antal"] == 0:
-            if roll == "ADMIN":
+            # En ny begäran utan handlingar syns för registratorn och för den som får besluta
+            # (användaren 2026-10-20: en nyskapad begäran ska synas på Idag).
+            if roll == "ADMIN" or beslutar:
                 ut.append(("samla", f"{vad}: ta fram de handlingar som begärs", f"/begaran/{b['id']}", tid, prio,
                            f"b{b['id']}-samla"))
         elif roll == "ADMIN" and not b["sokning_intygad_at"]:

@@ -391,18 +391,9 @@ begäran blir klar och ärendet avslutas.{% if not svar_skicka.epost %} Sedan sk
         hx-confirm="Har du skickat handlingarna eller bokat tid för läsning på plats?">Markera som expedierad</button>
 </details>
 {% endif %}
-{% elif b.nu == "skicka" and b.ingar_av and b.ingar_av | string == user.id | string %}
-<p>Tack. En annan kontrollerar och skickar svaret.</p>
-{% elif b.nu == "skicka" and b.ingar_av and kan_besluta_jag %}
-<p>Registratorn har letat så här: {{ b.kontroll_notering }}</p>
-<p>Beslutsfattaren kontrollerar att inget finns och skickar svaret. Firöga: den som sökte får inte skicka.</p>
-<form hx-post="/api/begaran/{{ b.id }}/skicka" hx-disabled-elt="button" id="skicka-svar">
-<div class="form-row"><label for="svar-text">Svaret till {{ b.sokande or "personen" }}</label>
-<textarea id="svar-text" name="text" rows="14">{{ b.svar_utkast }}</textarea></div>
-<button type="submit">Skicka svaret</button>
-</form>
 {% elif b.nu == "skicka" and b.ingar_av %}
-<p>Begäran väntar på att en som får besluta kontrollerar och skickar svaret. Du behöver inte göra något nu.</p>
+<p>Registratorn har letat så här: {{ b.kontroll_notering }}</p>
+<p>Beslutet är fattat. Den som fattade beslutet skickar svaret till personen. Du behöver inte göra något nu.</p>
 {% elif b.nu == "skicka" %}
 <p>Beslutet är fattat. Registratorn skickar svaret till personen. Du behöver inte göra något nu.</p>
 {% elif b.nu == "prova" and kan_besluta_jag %}
@@ -425,47 +416,69 @@ Sök efter {{ "personuppgifter om personen" if b.arende_typ == "BEGARAN_GDPR" el
 {% if kan_samla %}Finns det inget? Då avslutar du begäran.{% endif %}</p>
 <p class="knapprad"><a class="knapp{% if kan_samla %} sekundar{% endif %}" href="#sok">Sök efter handlingar</a></p>
 {% if kan_samla and b.arende_typ == "BEGARAN_GDPR" %}
-<details class="inga-handlingar" id="inga-handlingar">
+<details class="inga-handlingar" id="inga-handlingar"{% if b.svar_utkast or b.kontroll_notering %} open{% endif %}>
 <summary class="knapp">Inga personuppgifter finns</summary>
 <p>Då skriver du svaret till personen här. Svaret sparas i ärendet och en annan kontrollerar och skickar det. Ett nej enligt GDPR överklagas inte. Personen kan i stället klaga hos Integritetsskyddsmyndigheten (IMY).</p>
 <form hx-post="/api/begaran/{{ b.id }}/inga-handlingar" hx-disabled-elt="button">
     <div class="form-row">
-        <label for="inga-sokta">Var har du letat?</label>
-        <textarea id="inga-sokta" name="sokta" rows="2" maxlength="1000" required placeholder="Till exempel: diariet, elevregistret, lärplattformen och e-posten.">{{ b.kontroll_notering or "" }}</textarea>
+        <label for="inga-sokta">Var har du letat? (AI-stödet har letat här. Fyll på om du letat fler ställen.)</label>
+        <textarea id="inga-sokta" name="sokta" rows="2" maxlength="1000" data-sok-plats
+                  placeholder="Till exempel: diariet, elevregistret, lärplattformen och e-posten.">{{ b.kontroll_notering or sokta_prefill }}</textarea>
     </div>
     <div class="form-row">
         <label for="inga-svar">Svar till personen</label>
-        <textarea id="inga-svar" name="svar" rows="8" required>{{ svar_finns_ej }}</textarea>
+        <textarea id="inga-svar" name="svar" rows="8" required data-svar-linje="Vi har sökt efter personuppgifter om dig i:">{{ b.svar_utkast or svar_finns_ej }}</textarea>
     </div>
-    <button type="submit">Spara svaret</button>
+    <button type="submit"{% if b.svar_utkast %} class="sekundar"{% endif %}>Spara svaret</button>
 </form>
+{# Svaret är sparat (användaren 2026-10-20): en som får besluta kontrollerar det och skickar det. Den som sparade gör inget mer. #}
+{% if b.svar_utkast %}
+{% if b.kontroll_notering %}<p>Registratorn har letat så här: {{ b.kontroll_notering }}</p>{% endif %}
+{% if kan_skicka_inga %}
+<form hx-post="/api/begaran/{{ b.id }}/skicka" hx-disabled-elt="button" id="skicka-svar">
+    <div class="form-row"><label for="svar-text">Svaret till {{ b.sokande or "personen" }}</label>
+    <textarea id="svar-text" name="text" rows="14">{{ b.svar_utkast }}</textarea></div>
+    <button type="submit">Kontrollera och skicka svaret</button>
+</form>
+{% elif b.ingar_av and b.ingar_av | string == user.id | string %}
+<p>Tack. En annan kontrollerar och skickar svaret.</p>
+{% else %}
+<p>Begäran väntar på att en som får besluta kontrollerar och skickar svaret. Du behöver inte göra något nu.</p>
+{% endif %}
+{% endif %}
 </details>
 {% elif kan_samla %}
-<details class="inga-handlingar" id="inga-handlingar">
+<details class="inga-handlingar" id="inga-handlingar"{% if b.svar_utkast or b.kontroll_notering %} open{% endif %}>
 <summary class="knapp">Inga handlingar finns</summary>
 <p>Då skriver du svaret till personen här. Svaret sparas i ärendet och en annan kontrollerar och skickar det. Personen kan be om ett skriftligt beslut, som går att överklaga.</p>
 <form hx-post="/api/begaran/{{ b.id }}/inga-handlingar" hx-disabled-elt="button">
     <div class="form-row">
-        <label for="inga-sokta">Var har du letat?</label>
-        <textarea id="inga-sokta" name="sokta" rows="2" maxlength="1000" required placeholder="Till exempel: diariet, rektors e-post och pärmen i expeditionen.">{{ b.kontroll_notering or "" }}</textarea>
+        <label for="inga-sokta">Var har du letat? (AI-stödet har letat här. Fyll på om du letat fler ställen.)</label>
+        <textarea id="inga-sokta" name="sokta" rows="2" maxlength="1000" data-sok-plats
+                  placeholder="Till exempel: diariet, rektors e-post och pärmen i expeditionen.">{{ b.kontroll_notering or sokta_prefill }}</textarea>
     </div>
     <div class="form-row">
         <label for="inga-svar-tf">Svar till personen</label>
-        <textarea id="inga-svar-tf" name="svar" rows="8" required>{{ svar_finns_ej }}</textarea>
+        <textarea id="inga-svar-tf" name="svar" rows="8" required data-svar-linje="Vi har sökt i:">{{ b.svar_utkast or svar_finns_ej }}</textarea>
     </div>
-    <button type="submit">Spara svaret</button>
+    <button type="submit"{% if b.svar_utkast %} class="sekundar"{% endif %}>Spara svaret</button>
 </form>
 <h3>Vill personen ha ett beslut som går att överklaga?</h3>
 {% if kan_besluta_jag %}
+{# När svaret är sparat är beslutet huvudsteget: bara en knapp i taget är fylld (användaren 2026-10-20). #}
 <form hx-post="/api/begaran/{{ b.id }}/inga-handlingar" hx-disabled-elt="button" data-kraver-inmatning
       hx-confirm="Fatta beslutet? Det går inte att ångra.">
     <input type="hidden" name="beslut" value="1">
     <div class="form-row">
         <label for="inga-sokta-b">Var har ni letat? (står i beslutet)</label>
-        <textarea id="inga-sokta-b" name="sokta" rows="2" maxlength="1000" required>{{ b.kontroll_notering or "" }}</textarea>
+        <textarea id="inga-sokta-b" name="sokta" rows="2" maxlength="1000" data-sok-plats>{{ b.kontroll_notering or sokta_prefill }}</textarea>
     </div>
-    <button type="submit" class="sekundar">Fatta beslut om avslag: handlingen finns inte</button>
+    <button type="submit"{% if not b.svar_utkast %} class="sekundar"{% endif %}>Fatta beslut om avslag: handlingen finns inte</button>
 </form>
+{% elif b.ingar_av and b.ingar_av | string == user.id | string %}
+<p>Tack. Svaret är sparat. En annan fattar beslutet och skickar svaret.</p>
+{% elif b.svar_utkast %}
+<p>Begäran väntar på att en som får besluta tar ställning. Du behöver inte göra något nu.</p>
 {% else %}
 <p>Bara den som får besluta om avslag kan fatta beslutet. Välj hen under <a href="#kommentarer">Kommentarer</a>, i rutan Be någon ta hand om begäran.</p>
 {% endif %}
@@ -524,7 +537,7 @@ Sök efter {{ "personuppgifter om personen" if b.arende_typ == "BEGARAN_GDPR" el
 </details>
 {% endif %}
 {% if b.nu not in ("klar", "makulerad") %}
-<p><a href="/">Fortsätt senare</a> <small>Begäran står kvar under Väntar på dig på Idag.</small></p>
+<p><a href="/">Fortsätt senare</a>. <small>Begäran står kvar under Väntar på dig på Idag.</small></p>
 {% endif %}
 </section>
 

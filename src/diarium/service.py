@@ -3388,9 +3388,9 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
 
 
 def begaran_inga_handlingar(conn, store, begaran_id, user, sokta="", beslut=False, svar=""):
-    """Inga handlingar finns. Utan beslut: svaret sparas som utkast och begäran går till steget Skicka (en annan
-    kontrollerar och skickar). Med beslut: ett beslut om avslag skrivs från mallen "handlingen finns inte", och
-    begäran går till steget Skicka."""
+    """Inga handlingar finns. Utan beslut: svaret sparas som utkast i ärendet, men begäran går inte vidare.
+    En annan kontrollerar svaret och skickar det, eller fattar beslut om avslag (användaren 2026-10-20).
+    Med beslut: ett beslut om avslag skrivs från mallen "handlingen finns inte", och begäran går till steget Skicka."""
     beg = conn.execute("SELECT b.status, b.kontroll_notering, a.typ FROM begaran b "
                        "LEFT JOIN arende a ON a.id = b.arende_id WHERE b.id = ?", (begaran_id,)).fetchone()
     if not beg:
@@ -3404,8 +3404,8 @@ def begaran_inga_handlingar(conn, store, begaran_id, user, sokta="", beslut=Fals
     uid = str(user["id"])
     with conn:
         if sokta:
-            notering = "\n".join(x for x in (beg["kontroll_notering"], sokta) if x)
-            conn.execute("UPDATE begaran SET kontroll_notering = ? WHERE id = ?", (notering, begaran_id))
+            # Var hen har letat: fältet är förifyllt med det som redan står i noteringen (AI-stödets sökning).
+            conn.execute("UPDATE begaran SET kontroll_notering = ? WHERE id = ?", (sokta, begaran_id))
         if beslut:
             typ = conn.execute("SELECT a.typ FROM begaran b JOIN arende a ON a.id = b.arende_id WHERE b.id = ?",
                                (begaran_id,)).fetchone()
@@ -3420,18 +3420,17 @@ def begaran_inga_handlingar(conn, store, begaran_id, user, sokta="", beslut=Fals
                          mall_id="beslut_avslag_finns_ej", extra={"{{sokta_system}}": text})
             kommentar = "Inga handlingar finns. Beslut om avslag är fattat."
         else:
-            # Ny väg: svaret sparas som utkast och begäran går till steget Skicka. En annan kontrollerar och skickar.
+            # Spara svaret utan beslut (användaren 2026-10-20): svaret sparas som utkast, men begäran står kvar
+            # i NY. En annan kontrollerar svaret och skickar det, eller fattar beslut om avslag.
             svar = (svar or "").strip()
-            if not sokta:
-                raise ValueError("Skriv var du har letat.")
             if not svar:
                 raise ValueError("Skriv svaret till personen.")
             if len(svar) > 20000:
                 raise ValueError("Svaret är för långt.")
-            conn.execute("UPDATE begaran SET status = 'BESLUTAD', svar_utkast = ?, ingar_av = ? WHERE id = ?",
+            conn.execute("UPDATE begaran SET svar_utkast = ?, ingar_av = ? WHERE id = ?",
                          (svar, user["id"], begaran_id))
             logg(conn, "ANVANDARE", "UPDATE", "begaran", begaran_id,
-                 efter=json.dumps({"status": "BESLUTAD", "inga_handlingar": True}), aktor_id=uid)
+                 efter=json.dumps({"status": beg["status"], "svar_sparat": True, "inga_handlingar": True}), aktor_id=uid)
             kommentar = ("Inga personuppgifter finns. Svaret är sparat. En annan kontrollerar och skickar det."
                          if beg["typ"] == "BEGARAN_GDPR"
                          else "Inga handlingar finns. Svaret är sparat. En annan kontrollerar och skickar det.")

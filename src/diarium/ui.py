@@ -1783,6 +1783,9 @@ def register_ui_routes(app):
             from .delegation import kan_besluta as _kan_besluta
             far = conn.execute("SELECT far_besluta FROM anvandare WHERE id = ?", (user["id"],)).fetchone()
             kan_besluta_jag = _kan_besluta(user["roll"], far[0] if far else 0)
+            # Vägen "inget finns" utan beslut: den som får besluta kontrollerar och skickar svaret,
+            # aldrig den som letade (användaren 2026-10-20).
+            kan_skicka_inga = kan_besluta_jag and str(b.get("ingar_av") or "") != str(user["id"])
             b["nu"] = begaran_nu(conn, user, b["kod"], bool(valda), b.get("tilldelad_id"), bool(b.get("sokning_intygad_at")))
             if b.get("tillbaka_at"):  # skickad tillbaka från prövningen (användaren 2026-10-09)
                 tb = conn.execute("SELECT namn FROM anvandare WHERE id = ?", (b.get("tillbaka_av") or 0,)).fetchone()
@@ -1838,6 +1841,8 @@ def register_ui_routes(app):
                 x["typ_text"] = KODER.get(x["typ"], x["typ"])
             svar_finns_ej = svarsmall(conn, "gdpr_inga_uppgifter" if b.get("arende_typ") == "BEGARAN_GDPR"
                                      else "svar_handling_finns_ej", b.get("arende_nr"), b) if not valda else ""
+            # Var AI-stödet har letat: fylls i i fältet "Var har du letat?" (användaren 2026-10-20).
+            sokta_prefill = sokta_system_text(b)
             demo_kod_ = demo_kod(conn, user)
             from . import utlamning, epost
             svar_skicka, skicka_sjalv, lankar_, far_skicka, ny_lank_hinder = None, None, [], False, None
@@ -1851,7 +1856,8 @@ def register_ui_routes(app):
                     "{{datum}}": lev["idag"], "{{kontrollerad_av}}": user["namn"]})
             if beslut:
                 senaste = utlamning.senaste_beslut(conn, id)
-                far_skicka = user["roll"] == "ADMIN" or senaste["beslutsfattare"] == str(user["id"])
+                far_skicka = (user["roll"] == "ADMIN" or senaste["beslutsfattare"] == str(user["id"])
+                              or (bool(b.get("ingar_av")) and str(b["ingar_av"]) == str(user["id"])))
                 if b["kod"] == "BESLUTAD":
                     svar_skicka = utlamning.svar_utkast(conn, b, senaste, valda)
                     svar_skicka["med_lank"] = utlamning.med_lank(b, senaste)
@@ -1911,7 +1917,9 @@ def register_ui_routes(app):
             "kommentarer": kommentarer, "kan_kommentera": kan_kommentera, "kollegor": kollegor,
             "valda_id": valda_id, "provning": {"OFFENTLIG": "Offentlig", "DELVIS": "Pröva sekretess", "SEKRETESS": "Sekretess"},
             "beslutsfattare": beslutsfattare, "kan_besluta_jag": kan_besluta_jag, "ai_aktiv": ai_aktiv,
+            "kan_skicka_inga": kan_skicka_inga,
             "svar_finns_ej": svar_finns_ej, "demo_kod": demo_kod_, "svar_skicka": svar_skicka,
+            "sokta_prefill": sokta_prefill,
             "skicka_sjalv": skicka_sjalv, "lankar": lankar_, "ny_lank_hinder": ny_lank_hinder, "far_skicka": far_skicka, "ombud": ombud, "lev": lev,
             "overk": overk_b, "rattelse": rattelse,
             "sok_filter_aktiva": sok_filter_aktiva, "sok_tagg_grupper": sok_tagg_grupper,

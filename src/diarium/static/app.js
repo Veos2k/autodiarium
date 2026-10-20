@@ -1529,3 +1529,34 @@ document.addEventListener('change', e => {
     ruta.querySelector('.tv-klar').addEventListener('click', () => satt(tim ? tim + ':' + (min || '00') : ''));
     ruta.querySelector('.tv-tom').addEventListener('click', () => satt(''));
 })();
+
+// "Var har du letat?" och svaret (användaren 2026-10-20): när någon skriver var hen har letat,
+// skrivs raden "Vi har sökt i: ..." om i svaret. Bara den raden ändras, resten av svaret står kvar.
+(() => {
+    const skrivOm = (text, prefix, nya) => {
+        const rader = text.split('\n');
+        for (let i = 0; i < rader.length; i++) {
+            const p = rader[i].indexOf(prefix);
+            if (p < 0) continue;
+            const rest = rader[i].slice(p + prefix.length);
+            const m = rest.match(/^(\s*)([\s\S]*)(\.)(\s*)$/);   // raden slutar med punkten efter ställena
+            rader[i] = rader[i].slice(0, p + prefix.length) + ' ' + nya + (m ? '.' + m[4] : '');
+            break;
+        }
+        return rader.join('\n');
+    };
+    const uppdatera = falt => {
+        const nytt = (falt.value || '').trim();
+        if (!nytt) return;                       // tomt fält: svaret står som det var
+        const box = falt.closest('details') || document;
+        const svar = box.querySelector('[data-svar-linje]');
+        if (!svar) return;
+        const prefix = svar.dataset.svarLinje;
+        if (!prefix) return;
+        svar.value = skrivOm(svar.value, prefix, nytt);
+    };
+    document.addEventListener('input', e => {
+        const falt = e.target.closest && e.target.closest('[data-sok-plats]');
+        if (falt) uppdatera(falt);
+    });
+})();
