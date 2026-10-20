@@ -304,6 +304,8 @@ def skicka(conn, store, begaran_id, user, text, bas, max_antal=3, hall_oppet=Fal
         raise LookupError("Begäran finns inte.")
     if b["status"] != "BESLUTAD":
         raise ValueError("Begäran kan skickas först när beslutet är fattat.")
+    if b["ingar_av"] and str(b["ingar_av"]) == str(user["id"]):
+        raise ValueError("Du letade själv. En annan måste kontrollera och skicka svaret.")
     beslut = senaste_beslut(conn, begaran_id)
     b = dict(b)
     leverans.kontrollera_fullmakt(conn, begaran_id)
@@ -318,7 +320,7 @@ def skicka(conn, store, begaran_id, user, text, bas, max_antal=3, hall_oppet=Fal
     user_id = str(user["id"])
     url = None
     giltig = (nu + timedelta(days=GILTIG_DAGAR)).strftime("%Y-%m-%d")
-    if med_lank(b, beslut):
+    if beslut and med_lank(b, beslut):  # ingen länk utan beslut: svaret har inga handlingar
         token = skapa_lank(conn, begaran_id, beslut["id"], user["id"], max_antal)
         url = lank_url(bas, token)
         text = _fyll_lank(text, url, max_antal, giltig)

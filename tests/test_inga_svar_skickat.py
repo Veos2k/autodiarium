@@ -1,4 +1,5 @@
-"""Avslutad begäran utan uppgifter: svaret ska vara registrerat som skickat (användaren 2026-10-20)."""
+"""Avslutad begäran utan uppgifter: svaret ska vara registrerat som skickat (användaren 2026-10-20).
+Vägen går via steget Skicka: registratorn sparar svaret, en annan kontrollerar och skickar det."""
 import sqlite3
 
 from bs4 import BeautifulSoup
@@ -10,34 +11,70 @@ def _h(client):
     return {"HX-Request": "true", "X-CSRF": client.cookies.get("csrf")}
 
 
-def test_avslut_gdpr_registrerar_svaret(env):
-    client, db = env
-    logga_in(client, "ADMIN")
+def _gdpr(db):
     c = sqlite3.connect(db)
-    bid = c.execute("SELECT b.id FROM begaran b JOIN arende a ON a.id = b.arende_id WHERE a.typ = 'BEGARAN_GDPR' "
-                    "AND b.status = 'NY' AND NOT EXISTS (SELECT 1 FROM begaran_handling bh WHERE bh.begaran_id = b.id) "
-                    "ORDER BY b.id").fetchone()[0]
-    s = BeautifulSoup(client.get(f"/begaran/{bid}").text, "html.parser")
-    assert s.select_one("details#inga-handlingar summary")["class"] == ["knapp"], "vägen vidare ska vara tydlig"
-    r = client.post(f"/api/begaran/{bid}/inga-handlingar", data={"sokta": "Diariet och elevregistret"},
+    return c.execute("SELECT b.id FROM begaran b JOIN arende a ON a.id = b.arende_id WHERE a.typ = 'BEGARAN_GDPR' "
+                     "AND b.status = 'NY' AND NOT EXISTS (SELECT 1 FROM begaran_handling bh WHERE bh.begaran_id = b.id) "
+                     "ORDER BY b.id").fetchone()[0]
+
+
+def _tf(db):
+    """Begäran 2026-0003 (TF) med tom lista: ta bort handlingen ur listan."""
+    c = sqlite3.connect(db)
+    bid = c.execute("SELECT b.id FROM begaran b JOIN arende a ON a.id = b.arende_id WHERE a.typ = 'BEGARAN_TF' "
+                    "AND b.status = 'NY' ORDER BY b.id DESC").fetchone()[0]
+    c.execute("DELETE FROM begaran_handling WHERE begaran_id = ?", (bid,))
+    c.commit()
+    return bid
+
+
+def _epost_pa(env_, monkeypatch):
+    """Samma som att SMTP är inställd: diariet kan skicka e-post själv."""
+    from diarium import epost
+    skickade = []
+    monkeypatch.setattr(epost, "installd", lambda: True)
+    monkeypatch.setattr(epost, "skicka", lambda till, amne, text: skickade.append((till, amne, text)))
+    return skickade
+
+
+def _spara_och_skicka(client, db, bid, svar, roll):
+    """Registratorn (ADMIN) sparar svaret. Beslutsfattaren kontrollerar och skickar det."""
+    client.cookies.clear()
+    logga_in(client, "ADMIN")
+    r = client.post(f"/api/begaran/{bid}/inga-handlingar",
+                    data={"sokta": "Diariet och elevregistret", "svar": svar},
                     headers=_h(client), follow_redirects=False)
     assert r.status_code == 200, r.text
+    client.cookies.clear()
+    logga_in(client, roll)
+    nu = BeautifulSoup(client.get(f"/begaran/{bid}").text, "html.parser").select_one("section#nu")
+    text = nu.find("form", attrs={"hx-post": f"/api/begaran/{bid}/skicka"}).find(
+        "textarea", attrs={"name": "text"}).get_text().strip()
+    assert text == svar, "svaret ska vara ifyllt från steget dessförinnan"
+    r = client.post(f"/api/begaran/{bid}/skicka", data={"text": text}, headers=_h(client), follow_redirects=False)
+    assert r.status_code == 200, r.text
+
+
+def test_gdpr_registrerar_svaret_nar_det_skickas(env, monkeypatch):
+    client, db = env
+    skickade = _epost_pa(env, monkeypatch)
+    bid = _gdpr(db)
+    _spara_och_skicka(client, db, bid, "Vi har inga personuppgifter om dig.", "BESLUTSFATTARE")
+    assert skickade, "e-posten ska skickas i steget"
+    c = sqlite3.connect(db)
     status, svar_at = c.execute("SELECT status, svar_epost_at FROM begaran WHERE id = ?", (bid,)).fetchone()
     assert status == "EXPEDIERAD" and svar_at, "svaret ska vara registrerat som skickat"
     nu = BeautifulSoup(client.get(f"/begaran/{bid}").text, "html.parser").select_one("section#nu")
     assert "Inga personuppgifter fanns" in nu.get_text() and "Svaret skickades till personen" in nu.get_text()
 
 
-def test_avslut_tf_registrerar_svaret(env):
+def test_tf_registrerar_svaret_nar_det_skickas(env, monkeypatch):
     client, db = env
-    logga_in(client, "ADMIN")
+    skickade = _epost_pa(env, monkeypatch)
+    bid = _tf(db)
+    _spara_och_skicka(client, db, bid, "Vi hittar inte handlingen.", "BESLUTSFATTARE")
+    assert skickade, "e-posten ska skickas i steget"
     c = sqlite3.connect(db)
-    bid = c.execute("SELECT b.id FROM begaran b JOIN arende a ON a.id = b.arende_id WHERE a.typ = 'BEGARAN_TF' "
-                    "AND b.status = 'NY' ORDER BY b.id DESC").fetchone()[0]
-    c.execute("DELETE FROM begaran_handling WHERE begaran_id = ?", (bid,))
-    c.commit()
-    r = client.post(f"/api/begaran/{bid}/inga-handlingar", data={}, headers=_h(client), follow_redirects=False)
-    assert r.status_code == 200, r.text
     status, svar_at = c.execute("SELECT status, svar_epost_at FROM begaran WHERE id = ?", (bid,)).fetchone()
     assert status == "EXPEDIERAD" and svar_at
     nu = BeautifulSoup(client.get(f"/begaran/{bid}").text, "html.parser").select_one("section#nu")

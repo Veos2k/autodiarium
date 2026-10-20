@@ -500,6 +500,7 @@ def _nya_kolumner(conn):
                     "ai_forslag_at TEXT", "ai_sokord TEXT", "ai_fel TEXT", "ai_sokplatser TEXT",
                     "tilldelad_id INTEGER REFERENCES anvandare(id)",
                     "svar_handling_id INTEGER", "svar_epost_at TEXT",
+                    "svar_utkast TEXT", "ingar_av INTEGER REFERENCES anvandare(id)",
                     "sokning_intygad_av INTEGER REFERENCES anvandare(id)",
                     "sokning_intygad_at TEXT", "sokning_platser TEXT",
                     # Skickad tillbaka till Samla handlingar från prövningen, med skälet (användaren 2026-10-09)

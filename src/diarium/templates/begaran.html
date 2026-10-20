@@ -391,6 +391,18 @@ begäran blir klar och ärendet avslutas.{% if not svar_skicka.epost %} Sedan sk
         hx-confirm="Har du skickat handlingarna eller bokat tid för läsning på plats?">Markera som expedierad</button>
 </details>
 {% endif %}
+{% elif b.nu == "skicka" and b.ingar_av and b.ingar_av | string == user.id | string %}
+<p>Tack. En annan kontrollerar och skickar svaret.</p>
+{% elif b.nu == "skicka" and b.ingar_av and kan_besluta_jag %}
+<p>Registratorn har letat så här: {{ b.kontroll_notering }}</p>
+<p>Beslutsfattaren kontrollerar att inget finns och skickar svaret. Firöga: den som sökte får inte skicka.</p>
+<form hx-post="/api/begaran/{{ b.id }}/skicka" hx-disabled-elt="button" id="skicka-svar">
+<div class="form-row"><label for="svar-text">Svaret till {{ b.sokande or "personen" }}</label>
+<textarea id="svar-text" name="text" rows="14">{{ b.svar_utkast }}</textarea></div>
+<button type="submit">Skicka svaret</button>
+</form>
+{% elif b.nu == "skicka" and b.ingar_av %}
+<p>Begäran väntar på att en som får besluta kontrollerar och skickar svaret. Du behöver inte göra något nu.</p>
 {% elif b.nu == "skicka" %}
 <p>Beslutet är fattat. Registratorn skickar svaret till personen. Du behöver inte göra något nu.</p>
 {% elif b.nu == "prova" and kan_besluta_jag %}
@@ -415,39 +427,33 @@ Sök efter {{ "personuppgifter om personen" if b.arende_typ == "BEGARAN_GDPR" el
 {% if kan_samla and b.arende_typ == "BEGARAN_GDPR" %}
 <details class="inga-handlingar" id="inga-handlingar">
 <summary class="knapp">Inga personuppgifter finns</summary>
-<p>Då svarar du personen att ni inte har några personuppgifter om hen, och avslutar begäran. Ett nej enligt GDPR överklagas inte. Personen kan i stället klaga hos Integritetsskyddsmyndigheten (IMY).</p>
-<details class="svarsmall">
-<summary>Svarsmall: Vi har inga personuppgifter om dig</summary>
-<p><small>Kopiera texten till ditt svar. Fyll i det som står inom [hakparentes].</small></p>
-<textarea id="svar-finns-ej" readonly rows="12" aria-label="Svarsmall: Vi har inga personuppgifter om dig">{{ svar_finns_ej }}</textarea>
-<p><button type="button" class="sekundar" data-kopiera="svar-finns-ej" data-kopierat="Texten är kopierad. Klistra in den i ditt svar.">Kopiera</button></p>
-</details>
-<form hx-post="/api/begaran/{{ b.id }}/inga-handlingar" hx-disabled-elt="button"
-      hx-confirm="Har du svarat personen att ni inte har några personuppgifter om hen? Begäran avslutas.">
+<p>Då skriver du svaret till personen här. Svaret sparas i ärendet och en annan kontrollerar och skickar det. Ett nej enligt GDPR överklagas inte. Personen kan i stället klaga hos Integritetsskyddsmyndigheten (IMY).</p>
+<form hx-post="/api/begaran/{{ b.id }}/inga-handlingar" hx-disabled-elt="button">
     <div class="form-row">
-        <label for="inga-sokta">Var har du letat? (frivilligt)</label>
-        <textarea id="inga-sokta" name="sokta" rows="2" maxlength="1000" placeholder="Till exempel: diariet, elevregistret, lärplattformen och e-posten.">{{ b.kontroll_notering or "" }}</textarea>
+        <label for="inga-sokta">Var har du letat?</label>
+        <textarea id="inga-sokta" name="sokta" rows="2" maxlength="1000" required placeholder="Till exempel: diariet, elevregistret, lärplattformen och e-posten.">{{ b.kontroll_notering or "" }}</textarea>
     </div>
-    <button type="submit">Avsluta begäran</button>
+    <div class="form-row">
+        <label for="inga-svar">Svar till personen</label>
+        <textarea id="inga-svar" name="svar" rows="8" required>{{ svar_finns_ej }}</textarea>
+    </div>
+    <button type="submit">Spara svaret</button>
 </form>
 </details>
 {% elif kan_samla %}
 <details class="inga-handlingar" id="inga-handlingar">
 <summary class="knapp">Inga handlingar finns</summary>
-<p>Då svarar du personen att handlingen inte finns, och avslutar begäran. Personen kan be om ett skriftligt beslut, som går att överklaga.</p>
-<details class="svarsmall">
-<summary>Svarsmall: Vi hittar inte handlingen</summary>
-<p><small>Kopiera texten till ditt svar. Fyll i det som står inom [hakparentes].</small></p>
-<textarea id="svar-finns-ej" readonly rows="12" aria-label="Svarsmall: Vi hittar inte handlingen">{{ svar_finns_ej }}</textarea>
-<p><button type="button" class="sekundar" data-kopiera="svar-finns-ej" data-kopierat="Texten är kopierad. Klistra in den i ditt svar.">Kopiera</button></p>
-</details>
-<form hx-post="/api/begaran/{{ b.id }}/inga-handlingar" hx-disabled-elt="button"
-      hx-confirm="Har du svarat personen att handlingen inte finns? Begäran avslutas.">
+<p>Då skriver du svaret till personen här. Svaret sparas i ärendet och en annan kontrollerar och skickar det. Personen kan be om ett skriftligt beslut, som går att överklaga.</p>
+<form hx-post="/api/begaran/{{ b.id }}/inga-handlingar" hx-disabled-elt="button">
     <div class="form-row">
-        <label for="inga-sokta">Var har du letat? (frivilligt)</label>
-        <textarea id="inga-sokta" name="sokta" rows="2" maxlength="1000" placeholder="Till exempel: diariet, rektors e-post och pärmen i expeditionen.">{{ b.kontroll_notering or "" }}</textarea>
+        <label for="inga-sokta">Var har du letat?</label>
+        <textarea id="inga-sokta" name="sokta" rows="2" maxlength="1000" required placeholder="Till exempel: diariet, rektors e-post och pärmen i expeditionen.">{{ b.kontroll_notering or "" }}</textarea>
     </div>
-    <button type="submit">Avsluta begäran</button>
+    <div class="form-row">
+        <label for="inga-svar-tf">Svar till personen</label>
+        <textarea id="inga-svar-tf" name="svar" rows="8" required>{{ svar_finns_ej }}</textarea>
+    </div>
+    <button type="submit">Spara svaret</button>
 </form>
 <h3>Vill personen ha ett beslut som går att överklaga?</h3>
 {% if kan_besluta_jag %}

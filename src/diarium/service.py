@@ -3387,10 +3387,12 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
     return bid, avgift
 
 
-def begaran_inga_handlingar(conn, store, begaran_id, user, sokta="", beslut=False):
-    """Inga handlingar finns. Utan beslut: begäran avslutas (personen har fått svar). Med beslut: ett beslut om
-    avslag skrivs från mallen "handlingen finns inte", och begäran går till steget Skicka."""
-    beg = conn.execute("SELECT status, kontroll_notering FROM begaran WHERE id = ?", (begaran_id,)).fetchone()
+def begaran_inga_handlingar(conn, store, begaran_id, user, sokta="", beslut=False, svar=""):
+    """Inga handlingar finns. Utan beslut: svaret sparas som utkast och begäran går till steget Skicka (en annan
+    kontrollerar och skickar). Med beslut: ett beslut om avslag skrivs från mallen "handlingen finns inte", och
+    begäran går till steget Skicka."""
+    beg = conn.execute("SELECT b.status, b.kontroll_notering, a.typ FROM begaran b "
+                       "LEFT JOIN arende a ON a.id = b.arende_id WHERE b.id = ?", (begaran_id,)).fetchone()
     if not beg:
         raise ValueError("Begäran finns inte.")
     if beg["status"] != "NY":
@@ -3418,12 +3420,21 @@ def begaran_inga_handlingar(conn, store, begaran_id, user, sokta="", beslut=Fals
                          mall_id="beslut_avslag_finns_ej", extra={"{{sokta_system}}": text})
             kommentar = "Inga handlingar finns. Beslut om avslag är fattat."
         else:
-            # bekräftelsen innan knappen garanterar att personen har fatt svaret (anvandaren 2026-10-20).
-            conn.execute("UPDATE begaran SET status = 'EXPEDIERAD', expedierad_at = ?, svar_epost_at = ? WHERE id = ?",
-                         (now.isoformat(), now.isoformat(), begaran_id))
+            # Ny väg: svaret sparas som utkast och begäran går till steget Skicka. En annan kontrollerar och skickar.
+            svar = (svar or "").strip()
+            if not sokta:
+                raise ValueError("Skriv var du har letat.")
+            if not svar:
+                raise ValueError("Skriv svaret till personen.")
+            if len(svar) > 20000:
+                raise ValueError("Svaret är för långt.")
+            conn.execute("UPDATE begaran SET status = 'BESLUTAD', svar_utkast = ?, ingar_av = ? WHERE id = ?",
+                         (svar, user["id"], begaran_id))
             logg(conn, "ANVANDARE", "UPDATE", "begaran", begaran_id,
-                 efter=json.dumps({"status": "EXPEDIERAD", "inga_handlingar": True}), aktor_id=uid)
-            kommentar = "Inga handlingar finns. Personen har fått svar, och begäran är avslutad."
+                 efter=json.dumps({"status": "BESLUTAD", "inga_handlingar": True}), aktor_id=uid)
+            kommentar = ("Inga personuppgifter finns. Svaret är sparat. En annan kontrollerar och skickar det."
+                         if beg["typ"] == "BEGARAN_GDPR"
+                         else "Inga handlingar finns. Svaret är sparat. En annan kontrollerar och skickar det.")
         conn.execute("INSERT INTO begaran_kommentar (begaran_id, anvandare_id, text, skapad_at) VALUES (?, ?, ?, ?)",
                      (begaran_id, user["id"], kommentar + (f" Har letat här: {sokta}" if sokta else ""), now.isoformat()))
 

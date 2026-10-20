@@ -2939,8 +2939,14 @@ async def begaran_mottagningsbevis(request: Request, id: int):
 
 
 def _far_skicka(conn, user, begaran_id):
-    """Registratorn och den som fattade beslutet får skicka svaret och se länken."""
+    """Registratorn och den som fattade beslutet får skicka svaret och se länken.
+    Vägen "inget finns" har inget beslut: då är det den som får besluta som skicker, aldrig den som sökte."""
     from .utlamning import senaste_beslut
+    b = conn.execute("SELECT ingar_av FROM begaran WHERE id = ?", (begaran_id,)).fetchone()
+    if b and b["ingar_av"]:
+        from .delegation import kan_besluta
+        far = conn.execute("SELECT far_besluta FROM anvandare WHERE id = ?", (user["id"],)).fetchone()
+        return kan_besluta(user["roll"], far[0] if far else 0) and str(b["ingar_av"]) != str(user["id"])
     beslut = senaste_beslut(conn, begaran_id)
     return beslut is not None and (user["roll"] == "ADMIN" or beslut["beslutsfattare"] == str(user["id"]))
 
@@ -3218,14 +3224,15 @@ async def begaran_inga_handlingar_endpoint(request: Request, id: int):
         if not conn.execute("SELECT 1 FROM begaran WHERE id = ?", (id,)).fetchone():
             raise HTTPException(404, "Begäran finns inte.")
         try:
-            begaran_inga_handlingar(conn, get_store(), id, user, sokta=str(form.get("sokta", "")), beslut=med_beslut)
+            begaran_inga_handlingar(conn, get_store(), id, user, sokta=str(form.get("sokta", "")), beslut=med_beslut,
+                                    svar=str(form.get("svar", "")))
         except PermissionError as e:
             raise HTTPException(403, str(e))
         except ValueError as e:
             raise HTTPException(400, str(e))
         mal = f"/begaran/{id}" if med_beslut else nasta(conn, user, "inga-handlingar", utom=f"/begaran/{id}")
         svar = ("Klart. Beslutet om avslag är fattat. Skicka det till personen." if med_beslut
-                else "Klart. Begäran är avslutad: det fanns inga handlingar.")
+                else "Klart. Svaret är sparat i ärendet. En annan kontrollerar och skickar det.")
         return Response(content=json.dumps({"ok": True}), headers=kvitto(svar, **{"HX-Redirect": mal}),
                         media_type="application/json")
     finally:

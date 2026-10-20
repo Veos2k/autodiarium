@@ -19,7 +19,7 @@ KLART = {
     "ny-lank": "Den nya länken är klar. Den gamla fungerar inte längre. Skicka den nya länken till personen.",
     "stangd": "Länken är stängd. Ingen kan hämta handlingarna med den.",
     "skickat": "Svaret är skickat med e-post, och begäran är klar. Här är nästa sak att göra.",
-    "inga-handlingar": "Begäran är avslutad. Här är nästa sak att göra.",
+    "inga-handlingar": "Svaret är sparat i ärendet. En annan kontrollerar och skickar det.",
     "granskad": "Handlingen är granskad. Här är nästa handling att granska.",
     "granskad-alla": "Alla handlingar är granskade.",
     "ny-arende": "Ärendet är skapat, och handlingen ligger i det. Kontrollera rubriken och processen nedan. Ändra dem om de inte stämmer.",
@@ -92,7 +92,7 @@ def att_gora(conn, user, now=None):
     namn = {str(r[0]): r[1] for r in conn.execute("SELECT id, namn FROM anvandare")}
     ut = []
     for b in conn.execute(
-            "SELECT b.id, b.status, b.mottagen_at, b.tidsmal_at, b.tilldelad_id, b.sokning_intygad_at, a.arende_nr, a.typ, "
+            "SELECT b.id, b.status, b.mottagen_at, b.tidsmal_at, b.tilldelad_id, b.sokning_intygad_at, b.ingar_av, a.arende_nr, a.typ, "
             "(SELECT COUNT(*) FROM begaran_handling bh WHERE bh.begaran_id = b.id) AS antal, "
             "(SELECT beslutsfattare FROM beslut WHERE arende_id = b.arende_id ORDER BY id DESC LIMIT 1) AS beslutsfattare "
             "FROM begaran b LEFT JOIN arende a ON a.id = b.arende_id WHERE b.status IN ('NY', 'BESLUTAD') "
@@ -101,8 +101,13 @@ def att_gora(conn, user, now=None):
         vad = "Begäran " + (b["arende_nr"] or str(b["id"])) + (" (GDPR)" if b["typ"] == "BEGARAN_GDPR" else "")
         mig = b["tilldelad_id"] == uid
         if b["status"] == "BESLUTAD":
+            if b["ingar_av"]:
+                # Inget beslut finns: den som får besluta kontrollerar och skickar. Den som registrerade får ingen punkt.
+                if beslutar and str(b["ingar_av"]) != str(uid):
+                    ut.append(("skicka", f"{vad}: kontrollera att inget finns och skicka svaret",
+                               f"/begaran/{b['id']}", tid, prio, f"b{b['id']}-skicka"))
             # Registratorn skickar. Beslutsfattaren som beslutade får skicka själv (samma regel som på begärans sida).
-            if roll == "ADMIN" or b["beslutsfattare"] == str(uid):
+            elif roll == "ADMIN" or b["beslutsfattare"] == str(uid):
                 ut.append(("skicka", f"{vad}: skicka beslutet och handlingarna, och markera som expedierad",
                            f"/begaran/{b['id']}", tid, prio, f"b{b['id']}-skicka"))
         elif b["antal"] == 0:

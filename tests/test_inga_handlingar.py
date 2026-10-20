@@ -39,19 +39,23 @@ def test_tom_lista_kan_avslutas_utan_beslut(env):
     bid, nr = _tom(db)
     s = BeautifulSoup(client.get(f"/begaran/{bid}").text, "html.parser")
     form = s.find("form", attrs={"hx-post": f"/api/begaran/{bid}/inga-handlingar"})
-    assert form and "avsluta begäran" in form.get_text().lower(), "knappen för tom lista saknas"
-    mall = s.select_one("textarea#svar-finns-ej").get_text()
+    assert form and "spara svaret" in form.get_text().lower(), "knappen för tom lista saknas"
+    assert form.find("textarea", attrs={"name": "sokta"}) and form.find("textarea", attrs={"name": "svar"}), \
+        "flödet frågar efter spår och svar"
+    mall = s.select_one("textarea#inga-svar").get_text()
     assert nr in mall and "{{" not in mall, mall
-    r = client.post(f"/api/begaran/{bid}/inga-handlingar", data={"sokta": "Rektors e-post"}, headers=_h(client),
-                    follow_redirects=False)
+    r = client.post(f"/api/begaran/{bid}/inga-handlingar",
+                    data={"sokta": "Rektors e-post", "svar": mall}, headers=_h(client), follow_redirects=False)
     assert r.status_code == 200 and r.headers.get("HX-Redirect"), r.text
     c = sqlite3.connect(db)
-    status, notering = c.execute("SELECT status, kontroll_notering FROM begaran WHERE id = ?", (bid,)).fetchone()
-    assert status == "EXPEDIERAD" and "Rektors e-post" in notering
-    assert c.execute("SELECT COUNT(*) FROM begaran_kommentar WHERE begaran_id = ? AND text LIKE 'Inga handlingar%'",
-                     (bid,)).fetchone()[0] == 1
+    status, notering, utkast, av = c.execute(
+        "SELECT status, kontroll_notering, svar_utkast, ingar_av FROM begaran WHERE id = ?", (bid,)).fetchone()
+    assert status == "BESLUTAD" and "Rektors e-post" in notering, "begäran går till steget Skicka"
+    assert utkast == mall and av, "svaret sparas i ärendet med den som letade"
+    assert c.execute("SELECT COUNT(*) FROM begaran_kommentar WHERE begaran_id = ? "
+                     "AND text LIKE 'Inga personuppgifter finns%'", (bid,)).fetchone()[0] == 1
     nu = BeautifulSoup(client.get(f"/begaran/{bid}").text, "html.parser").select_one("section#nu")
-    assert "Inga personuppgifter fanns" in nu.get_text()
+    assert "En annan kontrollerar och skickar svaret" in nu.get_text(), "registratorn är klar, inte begäran"
     # Två gånger går inte.
     r = client.post(f"/api/begaran/{bid}/inga-handlingar", data={}, headers=_h(client), follow_redirects=False)
     assert r.status_code == 400
@@ -65,7 +69,7 @@ def test_gdpr_utan_uppgifter_har_egen_mall_och_inget_tf_beslut(env):
                      (bid,)).fetchone()[0] == "BEGARAN_GDPR"
     logga_in(client, "BESLUTSFATTARE")
     s = BeautifulSoup(client.get(f"/begaran/{bid}").text, "html.parser")
-    assert "inga personuppgifter" in s.select_one("textarea#svar-finns-ej").get_text().lower()
+    assert "inga personuppgifter" in s.select_one("textarea#inga-svar").get_text().lower()
     assert not s.find("input", attrs={"name": "beslut", "value": "1"}), "GDPR får inget beslut enligt TF"
     r = client.post(f"/api/begaran/{bid}/inga-handlingar", data={"beslut": "1", "step_up": "beslutsfattare-token"},
                     headers=_h(client), follow_redirects=False)
