@@ -1459,7 +1459,8 @@ def handling_andra(conn, handling_id, nya, aktor=("ANVANDARE", None), godkann_av
         kontroll = conn.execute("SELECT * FROM sekretess_kontroll WHERE id = ?",
                                 (sekretess_kontroll_id,)).fetchone() if sekretess_kontroll_id else None
         if kontroll is None:
-            raise ValueError("Skriv varför du ändrar sekretessen. AI-stödet kontrollerar ändringen först.")
+            raise ValueError("Skriv varför du ändrar sekretessen och låt AI-stödet kontrollera. "
+                             "Klicka på Låt AI-stödet kontrollera och försök igen.")
         k_efter = json.loads(kontroll["efter"])
         if (kontroll["handling_id"] != handling_id or str(kontroll["anvandare_id"]) != str(aktor[1])
                 or sorted(k_efter["sekretess_lagrum"]) != sorted(efter["sekretess_lagrum"])

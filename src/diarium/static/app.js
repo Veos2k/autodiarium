@@ -1055,13 +1055,20 @@ document.addEventListener('submit', e => {
     const las = () => [...form.querySelectorAll('[name=sekretess_lagrum]:checked, [name=sekretess_falt]:checked')]
         .map(b => b.name + '=' + b.value).sort().join();
     const start = las();
+    // Spara-knapparna är låsta tills AI-stödet har kontrollerat ändringen (användaren 2026-10-20).
+    let kontrollerad = false;
+    const lasSpara = () => form.querySelectorAll('button[type=submit]').forEach(b => {
+        b.disabled = !rad.hidden && !kontrollerad;
+        b.title = !rad.hidden && !kontrollerad ? 'Låt AI-stödet kontrollera först' : '';
+    });
     form.addEventListener('change', e => {
         if (!/^sekretess_(lagrum|falt)$/.test(e.target.name || '')) return;
         rad.hidden = las() === start;
         // En kontroll gäller bara exakt de värden som kontrollerades.
         svar.hidden = true; svar.innerHTML = ''; knapp.hidden = false; knapp.disabled = false;
+        kontrollerad = false; lasSpara();
     });
-    knapp.addEventListener('click', async () => {
+    const kontrollera = async () => {
         if (!skal.value.trim()) { skal.focus(); return; }
         knapp.disabled = true;
         // Fältet låses under en andande yta, som när AI-stödet formulerar en text.
@@ -1083,6 +1090,7 @@ document.addEventListener('submit', e => {
             svar.innerHTML = await r.text();
             klar(); svar.hidden = false;
             knapp.hidden = true;
+            kontrollerad = true; lasSpara();
         } catch (err) {
             klar(); svar.hidden = false;
             svar.innerHTML = '';
@@ -1090,7 +1098,10 @@ document.addEventListener('submit', e => {
             svar.appendChild(p);
             knapp.disabled = false;
         }
-    });
+    };
+    knapp.addEventListener('click', kontrollera);
+    // Ett skrivet skäl och tappat fokus = AI-stödet kontrollerar direkt (användaren 2026-10-20).
+    skal.addEventListener('blur', () => { if (!rad.hidden && !knapp.hidden && skal.value.trim()) kontrollera(); });
 })();
 
 // Ingen sekretess: en ruta som visar att handlingen är prövad och inte har sekretess. Den skickas inte: inget lagrum

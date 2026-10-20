@@ -106,14 +106,14 @@
 </table>
 <div id="sekretess-kontroll-rad" hidden class="notis info">
     <h3>Varför ändrar du sekretessen?</h3>
-    <p>AI-stödet kontrollerar ändringen innan du sparar. Du bestämmer.</p>
+    <p>Först: låt AI-stödet kontrollera anledningen. Därefter kan du spara. Du bestämmer.</p>
     <div class="form-row">
         <label for="f-sekretess-skal">Anledning</label>
         {# Samma låsta, andande yta som när AI-stödet formulerar en text (användaren 2026-10-10). #}
         <span class="formulera-falt flera-rader ai-yta" data-arbetar-text="AI-stödet kontrollerar ändringen …">
             <textarea id="f-sekretess-skal" name="skal" rows="3" maxlength="500"></textarea></span>
     </div>
-    <div class="knapprad"><button type="button" id="btn-sekretess-kontroll" class="sekundar">Låt AI-stödet kontrollera</button></div>
+    <div class="knapprad"><button type="button" id="btn-sekretess-kontroll" class="sekundar forst">Låt AI-stödet kontrollera</button> <small>Först den här. Därefter kan du spara.</small></div>
 </div>
 <div id="sekretess-kontroll-svar" class="notis info" hidden aria-live="polite"></div>
 <div class="knapprad">

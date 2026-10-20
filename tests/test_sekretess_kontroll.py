@@ -62,3 +62,22 @@ def test_knappen_visar_ai_svaret_och_formularet_sparar(env):
     r = client.post(f"/api/handlingar/{hid}/sekretess-kontroll", data={"skal": " "},
                     headers={"HX-Request": "true", "X-CSRF": client.cookies.get("csrf")})
     assert r.status_code == 400
+
+
+def test_radens_text_forklarar_ordningen(env):
+    client, db = env
+    logga_in(client, "ADMIN")
+    sida = client.get(f"/handlingar/{_hid(db)}").text
+    assert "Först: låt AI-stödet kontrollera anledningen" in sida
+    assert "Först den här. Därefter kan du spara." in sida
+
+
+def test_servermeddelandet_namner_knappen(env):
+    client, db = env
+    logga_in(client, "ADMIN")
+    hid = _hid(db)
+    uid = str(rader(db, "SELECT id FROM anvandare WHERE roll = 'ADMIN' ORDER BY id LIMIT 1"))
+    c = _conn(db)
+    with pytest.raises(ValueError, match="Låt AI-stödet kontrollera"):
+        service.handling_andra(c, hid, {"sekretess_lagrum": ["OSL 23:1"]}, aktor=("ANVANDARE", uid))
+    c.close()
