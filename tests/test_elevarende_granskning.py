@@ -89,3 +89,43 @@ def test_elevhalsoarende_bevaras_enligt_processen(env):
     # I demodatabasen har process 3.3 en handlingstyp som bevaras för alltid, så ärendet bevaras också (None).
     assert ny != sju, f"Elevhälsoärendet har fortfarande 7 år ({ny})"
     assert ny is None or int(ny[:4]) >= int(oppnad[:4]) + 10, f"Elevhälsa ska bevaras minst 10 år, inte till {ny}"
+
+
+def test_avslutat_arende_andras_inte(env):
+    """Vägarna vägrar (409) att lägga till deltagare eller uppgifter i ett avslutat ärende, och att markera en uppgift
+    som gjord där. Formulären syns inte, men vägen ska också säga nej (säkerhetsgranskningen 2026-10-21)."""
+    client, db = env
+    aid = _avslutat_arende_med_deltagare(client, db)
+    r = client.post(DELTAGARE_VAG.format(aid=aid), headers=cid(client), data={"roll": "ELEV", "namn": "Ny Person"})
+    assert r.status_code == 409, (r.status_code, r.text[:200])
+    r = client.post(UPPGIFT_VAG.format(aid=aid), headers=cid(client),
+                    data={"text": "En till", "ansvarig": str(id_for_roll(db, "ADMIN")), "tidsmal_at": "2027-05-01"})
+    assert r.status_code == 409, (r.status_code, r.text[:200])
+    assert rader(db, "SELECT COUNT(*) FROM arende_deltagare WHERE arende_id = ?", (aid,)) == 1
+    assert rader(db, "SELECT COUNT(*) FROM arende_uppgift WHERE arende_id = ?", (aid,)) == 1
+    # Ett vanligt ärende (inte elevärende) kan avslutas med en öppen uppgift. Den går sedan inte att markera.
+    r = client.post("/api/arenden", data={"rubrik": "Avtal med leverantör", "typ": "AVTAL"}, headers=cid(client))
+    assert r.status_code == 200, r.text[:200]
+    vanligt = r.json()["id"]
+    assert client.post(UPPGIFT_VAG.format(aid=vanligt), headers=cid(client),
+                       data={"text": "Läs avtalet", "ansvarig": str(id_for_roll(db, "ADMIN")),
+                             "tidsmal_at": "2027-05-01"}).status_code == 200
+    r = client.post(f"/api/arenden/{vanligt}/avsluta", headers=cid(client), data={"anteckning": "Klart."})
+    assert r.status_code == 200, (r.status_code, r.text[:200])
+    assert rader(db, "SELECT status FROM arende WHERE id = ?", (vanligt,)) == "AVSLUTAD"
+    uid = rader(db, "SELECT id FROM arende_uppgift WHERE arende_id = ?", (vanligt,))
+    r = client.post(f"/api/arenden/{vanligt}/uppgift/{uid}/klar", headers=cid(client))
+    assert r.status_code == 409, (r.status_code, r.text[:200])
+    assert rader(db, "SELECT klar_at FROM arende_uppgift WHERE id = ?", (uid,)) is None
+
+
+def test_revisorn_kan_inte_fa_en_uppgift(env):
+    """R4: revisorn ansvarar aldrig för något, inte heller för en uppgift (vägen, inte bara listan i formuläret)."""
+    client, db = env
+    logga_in(client, "ADMIN")
+    aid = skapa_elevarende(client)
+    r = client.post(UPPGIFT_VAG.format(aid=aid), headers=cid(client),
+                    data={"text": "Granska", "ansvarig": str(id_for_roll(db, "REVISOR")), "tidsmal_at": "2027-05-01"})
+    assert r.status_code == 400, (r.status_code, r.text[:200])
+    assert "Revisorn" in r.json().get("detail", r.text)
+    assert rader(db, "SELECT COUNT(*) FROM arende_uppgift WHERE arende_id = ?", (aid,)) == 0

@@ -102,7 +102,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `GET` | `/sakerhetskopia/ladda-ner` | SYSADMIN | Download an export or archive package |
 | `GET` | `/skapa` | ADMIN, BESLUTSFATTARE | Skapa: register new documents and file them |
 | `GET` | `/sok` | logged in (REVISOR reads) | Search documents and cases |
-| `GET` | `/sok.csv` | ADMIN, BESLUTSFATTARE | The search result as CSV (logged) |
+| `GET` | `/sok.csv` | logged in (REVISOR reads) | The search result as CSV (logged) |
 | `GET` | `/statistik` | REVISOR, BESLUTSFATTARE, SYSADMIN | Aggregated statistics and charts (no personal data). Query: `skala` (vecka/manad/kvartal/lasar/ar), `fran`, `till` (ISO dates) |
 | `GET` | `/statistik/export` | REVISOR, BESLUTSFATTARE, SYSADMIN | Export statistics in various formats. Query: `format` (csv/json/svg/png/pdf/xlsx/pptx), `skala`, `fran`, `till` |
 | `GET` | `/granskning` | REVISOR | Stickprov-granskning: drag ett slumpmässigt stickprov av handlingar för granskning. Query: `fran`, `till`, `antal`, `process`, `seed` |

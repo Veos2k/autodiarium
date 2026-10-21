@@ -48,6 +48,9 @@ def rensa_klara(done_dir, dagar=None):
     return borta
 
 
+
+MAX_FIL = int(os.environ.get("DIARIUM_MAX_FIL", 50_000_000))  # byte per fil, samma som uppladdningen
+
 def poll_folder(scan_dir, kanal="SKANNER", behall=False, beskrivning=None, done="done", fel=None):
     """Hämta nya filer i en inlämningsmapp. En fil som ändrats de senaste VILA sekunderna lämnas till nästa varv.
     Alla filtyper registreras. kanal EGEN: mappen för skolans egna dokument. AI-stödet ser det som en ledtråd till
@@ -83,6 +86,8 @@ def poll_folder(scan_dir, kanal="SKANNER", behall=False, beskrivning=None, done=
             if behall and sedd and sedd[0] == st.st_size and sedd[1] == st.st_mtime:
                 continue  # oförändrad sedan förra varvet: läses inte igen
             try:
+                if st.st_size > MAX_FIL:  # läses aldrig in i minnet (säkerhetsgranskningen 2026-10-21)
+                    raise ValueError(f"filen är större än {MAX_FIL // 1_000_000} MB")
                 with open(filepath, "rb") as f:
                     data = f.read()
                 if not data:

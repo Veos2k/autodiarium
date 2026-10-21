@@ -3535,12 +3535,39 @@ DELTAGAR_ROLLER = {"ELEV": "Elev", "VARDNADSHAVARE": "Vårdnadshavare", "PERSONA
                    "MOTPART": "Motpart", "ENHET": "Enhet", "KLASS": "Klass"}
 
 
+class ArendeStangt(ValueError):
+    """Ärendet är avslutat: deltagare och uppgifter ändras inte längre (vägarna svarar 409)."""
+
+
+def _oppet_arende(conn, arende_id):
+    a = conn.execute("SELECT status FROM arende WHERE id = ?", (arende_id,)).fetchone()
+    if not a:
+        raise LookupError("arende")
+    if a["status"] == "AVSLUTAD":
+        raise ArendeStangt("Ärendet är avslutat. Öppna det igen innan du ändrar det.")
+
+
+def _kan_ansvara(conn, anvandar_id, vad="uppgiften"):
+    """R4: den som ansvarar finns, är aktiv och är inte revisorn."""
+    try:
+        anvandar_id = int(str(anvandar_id).strip())
+    except (TypeError, ValueError):
+        raise ValueError(f"Välj vem som ska göra {vad}.")
+    u = conn.execute("SELECT roll, aktiv FROM anvandare WHERE id = ?", (anvandar_id,)).fetchone()
+    if not u:
+        raise ValueError(f"Den som ska göra {vad} finns inte.")
+    if not u["aktiv"]:
+        raise ValueError(f"Den som ska göra {vad} är avstängd.")
+    if u["roll"] == "REVISOR":
+        raise ValueError("Revisorn kan inte ansvara för en uppgift.")
+    return anvandar_id
+
+
 def deltagare_lagg_till(conn, arende_id, roll, namn, enhet=None, skyddad=False, aktor=("SYSTEM", None)):
     """Lägg till en deltagare i ärendet. Bara en människa lägger till deltagare; AI-stödet skriver aldrig
     i deltagartabellen. Namnet får bara stå i den här tabellen – därför skrivs det inte i loggraden heller,
     som en utomstående (revisorn) kan se."""
-    if not conn.execute("SELECT 1 FROM arende WHERE id = ?", (arende_id,)).fetchone():
-        raise LookupError("arende")
+    _oppet_arende(conn, arende_id)
     if str(roll) not in DELTAGAR_ROLLER:
         raise ValueError("Välj en roll i listan.")
     namn = " ".join(str(namn or "").split())
@@ -3562,8 +3589,7 @@ def deltagare_lagg_till(conn, arende_id, roll, namn, enhet=None, skyddad=False, 
 def uppgift_lagg_till(conn, arende_id, text, ansvarig=None, tidsmal_at=None, aktor=("SYSTEM", None)):
     """Lägg till en uppgift i ärendet. Grind 2 (R4 i plan: docs/plan/2026-10-21_elevarende.md): en uppgift utan den som
     ska göra den eller utan dag den ska vara klar är bara en notering, därför vägrar vi."""
-    if not conn.execute("SELECT 1 FROM arende WHERE id = ?", (arende_id,)).fetchone():
-        raise LookupError("arende")
+    _oppet_arende(conn, arende_id)
     text = " ".join(str(text or "").split())
     if not text:
         raise ValueError("Skriv vad som ska göras.")
@@ -3571,8 +3597,7 @@ def uppgift_lagg_till(conn, arende_id, text, ansvarig=None, tidsmal_at=None, akt
         raise ValueError("Välj vem som ska göra uppgiften.")
     if not tidsmal_at:
         raise ValueError("Ange vilken dag uppgiften ska vara klar.")
-    if not conn.execute("SELECT 1 FROM anvandare WHERE id = ?", (int(ansvarig),)).fetchone():
-        raise ValueError("Den som ska göra uppgiften finns inte.")
+    ansvarig = _kan_ansvara(conn, ansvarig)
     tidsmal_at = str(tidsmal_at).strip()
     try:
         datetime.strptime(tidsmal_at, "%Y-%m-%d")
@@ -3655,6 +3680,7 @@ def uppgift_klar(conn, arende_id, uppgift_id, aktor=("SYSTEM", None)):
         raise LookupError("uppgift")
     if u["klar_at"]:
         raise ValueError("Uppgiften är redan gjord.")
+    _oppet_arende(conn, arende_id)
     nu = stockholm_now().isoformat()
     klar_av = int(aktor[1]) if str(aktor[1] or "").isdigit() else None
     with conn:

@@ -1737,7 +1737,7 @@ async def arende_uppgifter(request: Request, id: int):
 async def arende_deltagare(request: Request, id: int):
     """Lägg till en deltagare i ärendet. Bara en människa gör det: AI-stödet lägger aldrig till deltagare
     (plan: docs/plan/2026-10-21_elevarende.md)."""
-    from .service import deltagare_lagg_till, DELTAGAR_ROLLER
+    from .service import deltagare_lagg_till, DELTAGAR_ROLLER, ArendeStangt
     user = require_role(request, "ADMIN", "BESLUTSFATTARE")
     form = await request.form()
     roll = str(form.get("roll", "")).strip()
@@ -1754,6 +1754,8 @@ async def arende_deltagare(request: Request, id: int):
                                 aktor=("ANVANDARE", str(user["id"])))
         except LookupError:
             raise HTTPException(404, "Ärendet finns inte.")
+        except ValueError as e:
+            raise HTTPException(409 if isinstance(e, ArendeStangt) else 400, str(e))
         return Response(content=json.dumps({"ok": True}), media_type="application/json",
                         headers={"HX-Refresh": "true"})
     finally:
@@ -1763,7 +1765,7 @@ async def arende_deltagare(request: Request, id: int):
 @app.post("/api/arenden/{id}/uppgift")
 async def arende_uppgift(request: Request, id: int):
     """Lägg till en uppgift i ärendet: vad som ska göras, av vem och till vilken dag. Grind 2 (plan: docs/plan/2026-10-21_elevarende.md): en uppgift utan den som ska göra den eller utan dag är bara en notering."""
-    from .service import uppgift_lagg_till
+    from .service import uppgift_lagg_till, ArendeStangt
     user = require_role(request, "ADMIN", "BESLUTSFATTARE")
     form = await request.form()
     text = " ".join(str(form.get("text", "")).split())
@@ -1781,7 +1783,8 @@ async def arende_uppgift(request: Request, id: int):
         except LookupError:
             raise HTTPException(404, "Ärendet finns inte.")
         except ValueError as e:
-            raise HTTPException(400, str(e))
+            raise HTTPException(409 if isinstance(e, ArendeStangt) else 400, str(e),
+                                headers={} if isinstance(e, ArendeStangt) else {"X-Fel-Falt": "ansvarig" if "ansvar" in str(e) or "göra uppgiften" in str(e) else "tidsmal_at"})
         return Response(content=json.dumps({"ok": True}), media_type="application/json",
                         headers={"HX-Refresh": "true"})
     finally:
