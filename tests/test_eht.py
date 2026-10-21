@@ -327,8 +327,13 @@ def test_e9_eht_avslutar_nar_allt_ar_gjort(env):
     aid = skapa_elevarende(client, "KLAGOMAL")
     r = client.post(f"/api/arenden/{aid}/avsluta", data=RESULTAT, headers=cid(client))
     assert r.status_code == 409, "Uppgifterna är inte gjorda"
+    avsluta = BeautifulSoup(client.get(f"/eht/arenden/{aid}").text, "html.parser").find(id="avsluta")
+    assert avsluta.find("form") is None and "uppgifter är kvar" in avsluta.get_text(), \
+        "Med öppna uppgifter visar sidan varför ärendet inte kan avslutas, inte ett formulär som vägras"
     for (uid,) in __import__("sqlite3").connect(db).execute("SELECT id FROM arende_uppgift WHERE arende_id = ?", (aid,)):
         assert client.post(f"/api/arenden/{aid}/uppgift/{uid}/klar", headers=cid(client)).status_code == 200
+    avsluta = BeautifulSoup(client.get(f"/eht/arenden/{aid}").text, "html.parser").find(id="avsluta")
+    assert avsluta.find("textarea", attrs={"name": "anteckning"}) is not None, "Allt gjort: formuläret syns"
     r = client.post(f"/api/arenden/{aid}/avsluta", data={"anteckning": ""}, headers=cid(client))
     assert r.status_code == 400, "Utan skrivet resultat avslutas inget"
     r = client.post(f"/api/arenden/{aid}/avsluta", data=RESULTAT, headers=cid(client))

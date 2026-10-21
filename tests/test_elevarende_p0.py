@@ -439,7 +439,7 @@ def test_p0_13_revisorn_ser_inte_elevens_namn(env):
 
 def test_p0_14_uppgift_listas_pa_arendesidan(env):
     """Uppgiften syns på ärendets sida för behörig personal: texten, den ansvarige och att den är öppen
-    (v4: uppgiften bär ärendet, utan den är ärendet en pärm med ett nummer)."""
+    (v4: uppgiften bär ärendet, utan den är ärendet en pärm med ett nummer). En öppen uppgift har knappen Markera som gjord."""
     client, db = env
     logga_in(client, "EHT")
     aid = skapa_elevarende(client)
@@ -449,6 +449,9 @@ def test_p0_14_uppgift_listas_pa_arendesidan(env):
     assert r.status_code == 200, (r.status_code, r.text[:200])
     sida = client.get(f"/eht/arenden/{aid}", follow_redirects=False)
     assert sida.status_code == 200
-    assert "Följ upp samtalet med hemmet" in sida.text, "Uppgiften ska listas på ärendets sida"
-    assert "Bo" in sida.text, "Den som ska göra uppgiften ska synas i listan"
-    assert "Öppen" in sida.text, "En öppen uppgift ska vara markerad som öppen"
+    tabell = BeautifulSoup(sida.text, "html.parser").find(id="eht-uppgifter")
+    assert tabell is not None, "Uppgifterna ska listas i en tabell på ärendets sida"
+    rad = next((tr for tr in tabell.find_all("tr") if "Följ upp samtalet med hemmet" in tr.get_text()), None)
+    assert rad is not None, "Uppgiften ska listas på ärendets sida"
+    assert "Bo Beslutsfattare" in rad.get_text(), "Den som ska göra uppgiften ska synas på raden"
+    assert "Markera som gjord" in rad.get_text(), "En öppen uppgift ska gå att markera som gjord (den är öppen)"

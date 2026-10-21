@@ -2,28 +2,31 @@
 {% block title %}Elevärenden – Autodiarium{% endblock %}
 {% block heading %}Elevärenden{% endblock %}
 {# Elevhälsoteamets portal (användaren 2026-10-21, docs/plan/2026-10-21_eht.md). Här finns bara elevärenden. Namn på
-   elever står bara bland deltagarna i ärendet, aldrig i rubriken. #}
+   elever står bara bland deltagarna i ärendet, aldrig i rubriken. Samma byggstenar som Idag: kort, ledtext, brickor. #}
 {% block content %}
-<section class="kort" id="vantar">
-<h2>Väntar på dig</h2>
+<section class="kort" id="vantar" aria-labelledby="vantar-rubrik">
+<h2 id="vantar-rubrik">Väntar på dig</h2>
+<p class="ledtext">Dina uppgifter i elevärendena. Det som är mest bråttom står först.</p>
 {% if vantar %}
 <ul class="eht-lista">
 {% for v in vantar %}
-    <li><a href="/eht/arenden/{{ v.arende_id }}">{{ v.text }}</a>
-        <span class="eht-meta">{{ v.arende_nr }} {{ v.rubrik }}</span>
-        {% if v.kvar %}<span class="bricka {{ v.kvar.niva }}">{{ v.kvar.text }}</span>{% endif %}</li>
+    <li><a class="eht-titel" href="/eht/arenden/{{ v.arende_id }}#uppgifter">{{ v.text }}</a>
+        {% if v.kvar %}<span class="bricka {{ v.kvar.niva }}">{{ v.kvar.text }}</span>{% endif %}
+        <span class="eht-meta">{{ v.arende_nr }} · {{ v.rubrik }}</span></li>
 {% endfor %}
 </ul>
 {% else %}
-<p>Inga uppgifter väntar på dig.</p>
+<p class="tom-text">Inga uppgifter väntar på dig just nu.</p>
 {% endif %}
 {% if utan %}
-<h3>Ingen har tagit de här ärendena</h3>
+<h3 class="eht-underrubrik">Ingen har tagit de här ärendena</h3>
+<p class="ledtext">Registratorn har lagt upp dem i diariet. Den som tar ett ärende blir ansvarig och får ärendetypens uppgifter.</p>
 <ul class="eht-lista">
 {% for a in utan %}
-    <li><a href="/eht/arenden/{{ a.id }}">{{ a.arende_nr }} {{ a.rubrik }}</a> <span class="eht-meta">{{ typer.get(a.typ, a.typ) }}</span>
+    <li><a class="eht-titel" href="/eht/arenden/{{ a.id }}">{{ a.arende_nr }} · {{ a.rubrik }}</a>
         <form hx-post="/api/eht/arenden/{{ a.id }}/ta" hx-disabled-elt="find button" class="inline">
-            <button type="submit" class="sekundar">Jag tar ärendet</button></form></li>
+            <button type="submit" class="sekundar">Jag tar ärendet</button></form>
+        <span class="eht-meta">{{ typer.get(a.typ, a.typ) }} · inkom {{ (a.oppnad_at | datum).split(" ")[0] }}</span></li>
 {% endfor %}
 </ul>
 {% endif %}
@@ -31,7 +34,7 @@
 
 <details class="kort lagg-till-del" id="ny">
 <summary>Nytt elevärende</summary>
-<p>Välj vad ärendet gäller och skriv en kort rubrik utan namn, till exempel "Kränkande behandling, åk 7". Du blir ansvarig och får ärendetypens fasta uppgifter. Namnen skriver du in bland deltagarna i ärendet.</p>
+<p class="ledtext">Välj vad ärendet gäller och skriv en kort rubrik utan namn, till exempel "Kränkande behandling, åk 7". Du blir ansvarig och får ärendetypens uppgifter. Namnen skriver du in under Deltagare i ärendet.</p>
 <form hx-post="/api/arenden" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
     <div class="tvakol">
         <div class="form-row"><label for="ny-typ">Vad gäller det?</label>
@@ -46,25 +49,27 @@
 </form>
 </details>
 
-<section class="kort" id="arenden">
-<h2>{{ "Alla elevärenden" if visa_alla else "Öppna elevärenden" }}</h2>
-<p>{% if visa_alla %}<a href="/eht">Visa bara de öppna</a>{% else %}<a href="/eht?visa=alla">Visa också de avslutade</a>{% endif %}</p>
+<section class="kort" id="arenden" aria-labelledby="arenden-rubrik">
+<div class="eht-kort-huvud">
+    <h2 id="arenden-rubrik">{{ "Alla elevärenden" if visa_alla else "Öppna elevärenden" }}</h2>
+    {% if visa_alla %}<a href="/eht#arenden">Visa bara de öppna</a>{% else %}<a href="/eht?visa=alla#arenden">Visa också de avslutade</a>{% endif %}
+</div>
 {% if arenden %}
-<div class="tabellram"><table class="traffar">
-    <thead><tr><th scope="col">Ärende</th><th scope="col">Typ</th><th scope="col">Ansvarig</th><th scope="col">Öppna uppgifter</th><th scope="col">Nästa</th><th scope="col">Status</th></tr></thead>
+<div class="tabellram"><table class="traffar" id="eht-arenden">
+    <thead><tr><th scope="col">Ärende</th><th scope="col">Rubrik</th><th scope="col">Typ</th><th scope="col">Ansvarig</th><th scope="col">Nästa uppgift</th><th scope="col">Status</th></tr></thead>
     <tbody>
     {% for a in arenden %}
-    <tr><td><a href="/eht/arenden/{{ a.id }}">{{ a.arende_nr }} {{ a.rubrik }}</a></td>
-        <td>{{ typer.get(a.typ, a.typ) }}</td>
-        <td class="nowrap">{{ namn.get(a.tilldelad_id, "Ingen") if a.tilldelad_id else "Ingen" }}</td>
-        <td>{{ a.oppna }}</td>
-        <td class="nowrap">{% if a.kvar %}<span class="bricka {{ a.kvar.niva }}">{{ a.kvar.text }}</span>{% else %}–{% endif %}</td>
-        <td>{% if a.status == "AVSLUTAD" %}<span class="badge badge-ok">Avslutat</span>{% else %}<span class="badge badge-varning">Öppet</span>{% endif %}</td></tr>
+    <tr><td class="nrcell nowrap"><a href="/eht/arenden/{{ a.id }}">{{ a.arende_nr }}</a></td>
+        <td class="beskrcell"><a href="/eht/arenden/{{ a.id }}">{{ a.rubrik }}</a></td>
+        <td class="partcell" data-etikett="Typ">{{ typer.get(a.typ, a.typ) }}</td>
+        <td class="partcell" data-etikett="Ansvarig">{{ namn.get(a.tilldelad_id) if a.tilldelad_id else "Ingen än" }}</td>
+        <td class="datumcell nowrap">{% if a.kvar %}<span class="bricka {{ a.kvar.niva }}">{{ a.kvar.text }}</span>{% elif a.status == "OPPEN" and a.alla %}<span class="bricka ok">Klar att avsluta</span>{% else %}–{% endif %}</td>
+        <td class="statuscell">{% if a.status == "AVSLUTAD" %}<span class="badge badge-ok">Avslutat</span>{% else %}<span class="badge">Öppet{% if a.oppna %} · {{ a.oppna }} {{ "uppgift" if a.oppna == 1 else "uppgifter" }}{% endif %}</span>{% endif %}</td></tr>
     {% endfor %}
     </tbody>
 </table></div>
 {% else %}
-<p>Inga {{ "" if visa_alla else "öppna " }}elevärenden.</p>
+<p class="tom-text">Inga {{ "" if visa_alla else "öppna " }}elevärenden.</p>
 {% endif %}
 </section>
 {% endblock %}

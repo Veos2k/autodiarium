@@ -204,6 +204,10 @@ def att_gora(conn, user, now=None):
 
 # Guidens text för varje sida. (mönster, fas, text). Texten beskriver sidan och nästa steg, med knapparnas namn.
 _SIDOR = [
+    (r"/eht", "samla", "Här arbetar elevhälsoteamet med elevärendena. Överst står dina uppgifter, med det som är mest "
+                       "bråttom först. Ett nytt ärende skapar du under Nytt elevärende. Skriv aldrig namn i rubriken."),
+    (r"/eht/arenden/\d+", "samla", "Här arbetar du med elevärendet: uppgifterna, de som hör till ärendet, anteckningar "
+                                   "och filer. När alla uppgifter är gjorda skriver du resultatet och avslutar ärendet."),
     (r"/", "in", "Det här är Idag. Överst står det du ska göra, i ordning, med det som är mest bråttom först. "
                "Under Att granska ligger nya handlingar: öppna en, jämför AI-stödets förslag med filen, rätta det som är fel "
                "och klicka Spara och godkänn."),
@@ -304,6 +308,13 @@ _STEG = [
     (r"/installningar", ["Klicka på en rubrik för att öppna den.",
                          "Ändringar sparas direkt. Du ser Sparat kl. … när det är klart.",
                          "En knapp som Lägg till och skicka inbjudan sparar först när du klickar på den."]),
+    (r"/eht", ["Börja överst i Väntar på dig. Klicka på en uppgift för att öppna ärendet.",
+               "Står ett ärende under Ingen har tagit de här ärendena? Klicka Jag tar ärendet, så blir du ansvarig.",
+               "Nytt ärende: välj vad det gäller och skriv en rubrik utan namn. Uppgifterna läggs till av sig själva."]),
+    (r"/eht/arenden/\d+", ["Gör uppgifterna i ordning och klicka Markera som gjord på varje.",
+                           "Skriv in eleven och andra som hör till ärendet under Deltagare. Namnen står bara där.",
+                           "Skriv en anteckning efter varje samtal eller möte.",
+                           "När allt är gjort: skriv vad som utreddes och gjordes, och klicka Avsluta ärendet."]),
     (r"/mitt-konto", ["Klicka på en rubrik för att öppna den.",
                       "Tema och datumformat sparas direkt när du väljer.",
                       "Kan någon annan känna till ditt lösenord? Klicka Logga ut på alla enheter, och byt lösenord med Glömt lösenordet? på inloggningssidan."]),

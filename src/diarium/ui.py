@@ -1696,7 +1696,8 @@ def register_ui_routes(app):
             arenden = [dict(r) for r in conn.execute(
                 f"SELECT a.id, a.arende_nr, a.rubrik, a.typ, a.status, a.tilldelad_id, a.oppnad_at, a.avslutad_at, "
                 f"(SELECT COUNT(*) FROM arende_uppgift u WHERE u.arende_id = a.id AND u.klar_at IS NULL) AS oppna, "
-                f"(SELECT MIN(u.tidsmal_at) FROM arende_uppgift u WHERE u.arende_id = a.id AND u.klar_at IS NULL) AS nasta "
+                f"(SELECT MIN(u.tidsmal_at) FROM arende_uppgift u WHERE u.arende_id = a.id AND u.klar_at IS NULL) AS nasta, "
+                f"(SELECT COUNT(*) FROM arende_uppgift u WHERE u.arende_id = a.id) AS alla "
                 f"FROM arende a WHERE a.typ IN ({typer})" + ("" if visa_alla else " AND a.status = 'OPPEN'") +
                 " ORDER BY a.status = 'AVSLUTAD', a.id DESC", ELEVARENDE_TYPER)]
             for a in arenden:

@@ -70,7 +70,7 @@
             <div class="instruktion-text">
             {% if instruktion.text %}<p>{{ instruktion.text }}</p>{% endif %}
             {% if instruktion.steg %}<ol>{% for s in instruktion.steg %}<li>{{ s }}</li>{% endfor %}</ol>{% endif %}
-            <p class="instruktion-mer"><a href="/hjalp">Mer i hjälpen</a> · <a href="/sa-arbetar-vi">Så arbetar vi</a>{% if instruktion.rutin %} · <a href="/hjalp/dokument/rutin_begaran">Läs rutinen för begäran</a>{% endif %}</p>
+            {% if not eht_anv %}<p class="instruktion-mer"><a href="/hjalp">Mer i hjälpen</a> · <a href="/sa-arbetar-vi">Så arbetar vi</a>{% if instruktion.rutin %} · <a href="/hjalp/dokument/rutin_begaran">Läs rutinen för begäran</a>{% endif %}</p>{% endif %}
             </div>
         </details>{% endif %}
         {% block content %}{% endblock %}

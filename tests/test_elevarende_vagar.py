@@ -10,6 +10,7 @@ import sys
 from urllib.parse import unquote
 
 import pytest
+from bs4 import BeautifulSoup
 from fastapi.testclient import TestClient
 
 sys.path.insert(0, os.path.dirname(__file__))
@@ -82,6 +83,12 @@ def lagg_uppgift_vagen(client, db, aid, text, ansvarig_id, tidsmal_at):
 
 # ---------------------------------------------------------------- tilldelning
 
+
+
+def _uppgiftsrad(sida, text):
+    """Raden för uppgiften i uppgiftstabellen på EHT-sidan (det användaren ser), eller None."""
+    tabell = BeautifulSoup(sida, "html.parser").find(id="eht-uppgifter")
+    return next((tr for tr in (tabell.find_all("tr") if tabell else []) if text in tr.get_text()), None)
 
 def test_v01_fel_datum_gav_400_och_sparade_inte(env):
     """Ett datum som inte är ÅÅÅÅ-MM-DD ska ge 400, peka ut fältet, och inte spara något."""
@@ -189,20 +196,23 @@ def test_v07_kvittot_stammer_i_svarshuvudet(env):
 
 
 def test_v08_sidan_visar_markera_som_gjord_bara_for_oppen_uppgift(env):
-    """På ärendesidan ska en öppen uppgift ha knappen "Markera som gjord", och en gjord uppgift inte ha den."""
+    """På ärendesidan ska en öppen uppgift ha knappen "Markera som gjord" på sin rad, och en gjord uppgift inte ha den,
+    utan märket Gjord."""
     client, db = env
     logga_in(client, "EHT")
     aid = skapa_elevarende(client)
     uid = lagg_uppgift_vagen(client, db, aid, "Prata med klassen", id_for_roll(db, "EHT"), "2027-05-01")
     sida = client.get(f"/eht/arenden/{aid}", follow_redirects=False)
     assert sida.status_code == 200
-    assert "Markera som gjord" in sida.text, "En öppen uppgift ska ha knappen Markera som gjord"
+    rad = _uppgiftsrad(sida.text, "Prata med klassen")
+    assert rad is not None and "Markera som gjord" in rad.get_text(), "En öppen uppgift ska ha knappen Markera som gjord"
     r = client.post(KLAR_VAG.format(aid=aid, uid=uid), headers=cid(client))
     assert r.status_code == 200, (r.status_code, r.text[:200])
     sida = client.get(f"/eht/arenden/{aid}", follow_redirects=False)
     assert sida.status_code == 200
-    assert "Markera som gjord" not in sida.text, "En gjord uppgift ska inte ha knappen Markera som gjord"
-    assert "Klar" in sida.text
+    rad = _uppgiftsrad(sida.text, "Prata med klassen")
+    assert rad is not None and "Markera som gjord" not in rad.get_text(), "En gjord uppgift ska inte ha knappen Markera som gjord"
+    assert "Gjord" in rad.get_text()
 
 
 def test_v09_sidan_visar_ansvarig_och_tidsmal(env):

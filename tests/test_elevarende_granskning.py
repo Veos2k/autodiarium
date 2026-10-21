@@ -53,7 +53,7 @@ def test_avslutat_arende_visar_deltagare_och_uppgifter(env):
         # Ett avslutat ärende ändras inte: inga formulär och ingen knapp Markera som gjord.
         assert del_.find("form") is None and upp.find("form") is None, \
             f"{roll}: ett avslutat ärende har formulär för deltagare eller uppgifter"
-        assert "Markera som gjord" not in r.text
+        assert "Markera som gjord" not in upp.get_text()
     client.cookies.clear()
     logga_in(client, "ADMIN")
     r = client.get(f"/arenden/{aid}")

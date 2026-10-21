@@ -1866,7 +1866,24 @@ button.tid-knapp { padding: .45rem .6rem; flex: none; }
 /* Avslutsanteckningen i ärendet: radbrytningar syns (en ny anteckning läggs efter den gamla). */
 .avslut-anteckning { white-space: pre-line; overflow-wrap: anywhere; }
 
-/* EHT-portalen (2026-10-21): korta listor med ärende och bricka på samma rad. */
-.eht-lista { list-style: none; padding: 0; margin: 0 0 1rem; }
-.eht-lista li { padding: .5rem 0; border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
-.eht-meta { color: var(--muted); font-size: .9em; }
+/* EHT-portalen (2026-10-21): samma kort, brickor och tabeller som resten av diariet. En rad i listan: uppgiften till
+   vänster, brickan eller knappen till höger, ärendet under i dämpad text. */
+.eht-lista { list-style: none; padding: 0; margin: 0 0 .5rem; }
+.eht-lista li { display: grid; grid-template-columns: 1fr auto; gap: .2rem 1rem; align-items: center;
+  padding: .65rem 0; border-bottom: 1px solid var(--border); }
+.eht-lista li:last-child { border-bottom: 0; }
+.eht-titel { font-weight: 600; }
+.eht-lista li > .bricka, .eht-lista li > form { grid-column: 2; grid-row: 1; justify-self: end; }
+.eht-meta { grid-column: 1 / -1; color: var(--muted); font-size: .875rem; }
+.eht-underrubrik { margin: 1.25rem 0 .25rem; font-size: 1rem; }
+.eht-kort-huvud { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap; margin-bottom: .5rem; }
+.eht-kort-huvud h2 { margin: 0; }
+.eht-kort-huvud a { font-size: .9rem; }
+table.traffar tr.eht-gjord td.beskrcell { color: var(--muted); }
+#eht-uppgifter td.datumcell .bricka { margin-top: .25rem; }
+#eht-uppgifter td.statuscell { text-align: right; white-space: nowrap; }
+@media (max-width: 640px) {
+  .eht-lista li { grid-template-columns: 1fr; }
+  .eht-lista li > .bricka, .eht-lista li > form { grid-column: 1; grid-row: auto; justify-self: start; }
+  #eht-uppgifter td.statuscell { text-align: left; }
+}
