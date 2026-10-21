@@ -32,7 +32,7 @@
 {% endfor %}
 </ul>
 {% if pagaende.antal_arenden > 10 %}
-<p><a href="/sok?visa=arenden&amp;status=OPPEN&amp;typ=arende">Visa alla {{ pagaende.antal_arenden }} ärenden</a></p>
+<p><a href="/sok?visa=arenden&amp;status=OPPEN">Visa alla {{ pagaende.antal_arenden }} ärenden</a></p>
 {% endif %}
 {% endif %}
 {% if pagaende.hamtlankar_alla %}<p class="pagaende-lankar"><a href="/hamtlankar">Hämtlänkar: {{ pagaende.hamtlankar }} {{ "aktiv" if pagaende.hamtlankar == 1 else "aktiva" }}</a> – se hur många gånger de är hämtade, förläng eller aktivera igen.</p>{% endif %}

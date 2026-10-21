@@ -1,4 +1,5 @@
 """En människa som ändrar sekretessen skriver varför, och AI-stödet kontrollerar först (användaren 2026-10-08)."""
+import re
 import sqlite3
 from datetime import timedelta
 
@@ -82,3 +83,22 @@ def test_servermeddelandet_namner_knappen(env):
     with pytest.raises(ValueError, match="Spara ändringen"):
         service.handling_andra(c, hid, {"sekretess_lagrum": ["OSL 23:1"]}, aktor=("ANVANDARE", uid))
     c.close()
+
+
+def test_tom_anledning_visar_serverns_meddelande(env):
+    """FL3 steg 12: tom anledning ska visa serverns "Skriv varför …" i stället för att ingenting händer."""
+    client, db = env
+    logga_in(client, "ADMIN")
+    r = client.post(f"/api/handlingar/{_hid(db)}/sekretess-kontroll", data={"skal": " "},
+                    headers={"HX-Request": "true", "X-CSRF": client.cookies.get("csrf")})
+    assert r.status_code == 400
+    servertext = r.json()["detail"]
+    assert servertext.startswith("Skriv varför")
+
+    js = client.get("/static/app.js").text
+    m = re.search(r"if \(!skal\.value\.trim\(\)\) \{(.*?)\}", js, re.S)
+    assert m is not None, "kontrollen ska ha en egen väg för tom anledning"
+    kropp = m.group(1)
+    assert "meddela(" in kropp and "'fel'" in kropp, "meddelandet ska visas i app.js meddelanderuta"
+    assert servertext in kropp, "samma ord som servern börjar med, inte en tyst retur"
+    assert "skal.focus()" in kropp, "fokus ska stanna i fältet"

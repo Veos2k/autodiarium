@@ -1072,7 +1072,13 @@ document.addEventListener('submit', e => {
         kontrollerad = false; lasSpara();
     });
     const kontrollera = async () => {
-        if (!skal.value.trim()) { skal.focus(); return; }
+        if (!skal.value.trim()) {
+            // Servern svarar "Skriv varför du ändrar sekretessen." (api.py), men förfrågan skickas inte med tom
+            // anledning. Visa samma ord här i stället för att ingenting hände (hittat 2026-10-21).
+            meddela('Skriv varför du ändrar sekretessen.', 'fel');
+            skal.focus();
+            return;
+        }
         knapp.disabled = true;
         // Fältet låses under en andande yta, som när AI-stödet formulerar en text.
         const yta = skal.closest('.ai-yta');
@@ -1105,6 +1111,8 @@ document.addEventListener('submit', e => {
     knapp.addEventListener('click', kontrollera);
     // Ett skrivet skäl och tappat fokus = AI-stödet kontrollerar direkt (användaren 2026-10-20).
     skal.addEventListener('blur', () => { if (!rad.hidden && !knapp.hidden && skal.value.trim()) kontrollera(); });
+    // Meddelandet om tom anledning försvinner när anledningen är skriven.
+    skal.addEventListener('input', () => { if (skal.value.trim()) glomMeddelanden(); });
 })();
 
 // Ingen sekretess: en ruta som visar att handlingen är prövad och inte har sekretess. Den skickas inte: inget lagrum

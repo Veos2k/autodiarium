@@ -1616,8 +1616,14 @@ def register_ui_routes(app):
                 "SELECT COUNT(*) FROM handling WHERE arende_id = ? AND gallrad_at IS NULL AND makulerad_at IS NULL "
                 "AND sekretess_ai_at IS NULL AND sekretess_ai_begard_at IS NULL "
                 "AND COALESCE(sekretess_lagrum, '') IN ('', '[]', 'null')", (id,)).fetchone()[0]
+            from .service import deltagar_lista, uppgift_lista, arende_fas, DELTAGAR_ROLLER, ELEVARENDE_TYPER
+            ansvariga = [dict(r) for r in conn.execute(
+                "SELECT id, namn FROM anvandare WHERE aktiv = 1 ORDER BY namn")]
             html = render_template("arende.html", {
                 "active": aktiv, "mal": svc_mal_dagar(conn), "oprovade": oprovade,
+                "deltagare": deltagar_lista(conn, id), "uppgifter": uppgift_lista(conn, id),
+                "deltagar_roller": DELTAGAR_ROLLER, "elevarende_typer": ELEVARENDE_TYPER, "a_nu": arende_fas(conn, id, arende_dict["status_kod"]),
+                "ansvariga": ansvariga, "ansvarig_namn": {r["id"]: r["namn"] for r in ansvariga},
                 "user": user,
                 "arende": arende_dict,
                 "handlings": handlings,

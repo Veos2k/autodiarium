@@ -20,7 +20,7 @@ def test_idag_pagaende_processer_listar_oppna_begaranden_och_arenden(env):
     ett öppet ärende med länk, och förklaringen i ett eget stycke (stod förut på samma rad som antalen)."""
     client, db = env
     logga_in(client, "ADMIN")
-    arenden = _antal(db, "status = 'OPPEN' AND typ = 'ARENDE'")
+    arenden = _antal(db, "status = 'OPPEN'")  # alla öppna ärenden, också de med typ (2026-10-21)
     c = sqlite3.connect(db)
     begaranden = c.execute("SELECT COUNT(*) FROM begaran WHERE status IN ('NY', 'BESLUTAD')").fetchone()[0]
     c.close()
@@ -48,13 +48,13 @@ def test_pagaende_processer_hogst_tio_med_visa_alla(env):
         c.execute("INSERT INTO arende (arende_nr, rubrik, typ, status, oppnad_at) VALUES (?, ?, 'ARENDE', 'OPPEN', ?)",
                   (f"2099-{i:04d}", f"Testärende {i}", f"2026-01-{i + 1:02d}T10:00:00+01:00"))
     c.commit()
-    arenden = c.execute("SELECT COUNT(*) FROM arende WHERE status = 'OPPEN' AND typ = 'ARENDE'").fetchone()[0]
+    arenden = c.execute("SELECT COUNT(*) FROM arende WHERE status = 'OPPEN'").fetchone()[0]
     c.close()
     logga_in(client, "ADMIN")
     s = BeautifulSoup(client.get("/", headers={"Accept": "text/html"}).text, "html.parser")
     listor = s.select("#pagaende ul.pagaende-lista")
     assert len(listor[-1].select("li")) == 10
-    visa = s.select_one('#pagaende a[href="/sok?visa=arenden&status=OPPEN&typ=arende"]')
+    visa = s.select_one('#pagaende a[href="/sok?visa=arenden&status=OPPEN"]')
     assert visa and visa.get_text(strip=True) == f"Visa alla {arenden} ärenden"
 
 
@@ -85,3 +85,19 @@ def test_idag_oppna_arenden_visar_steg_och_alder(tmp_path, monkeypatch):
     assert _dagar_sedan("2026-10-15T08:00:00+02:00", nu) == 0
     assert _dagar_sedan("2026-10-12T23:30:00Z", nu) == 2
     assert _dagar_sedan("trams", nu) is None
+
+
+def test_typiserat_elevarende_syns_pa_idag(env):
+    """Ett ärende med egen typ (KRANKNING) hör hemma under Allt som pågår. Snyts det därifrån finns det
+    inte i någons medvetande (beslut 2026-10-21)."""
+    client, db = env
+    c = sqlite3.connect(db)
+    c.execute("INSERT INTO arende (arende_nr, rubrik, typ, status, oppnad_at) VALUES (?, ?, 'KRANKNING', 'OPPEN', ?)",
+              ("2099-0099", "Kränkning i korridoren", "2099-01-05T10:00:00+01:00"))
+    c.commit()
+    aid = c.execute("SELECT id FROM arende WHERE arende_nr = '2099-0099'").fetchone()[0]
+    c.close()
+    logga_in(client, "ADMIN")
+    s = BeautifulSoup(client.get("/", headers={"Accept": "text/html"}).text, "html.parser")
+    rad = s.select_one(f'#pagaende a[href="/arenden/{aid}"]')
+    assert rad and "Kränkning i korridoren" in rad.get_text()

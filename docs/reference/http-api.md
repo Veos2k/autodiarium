@@ -160,6 +160,8 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/arenden/{id}/avsluta` | ADMIN, BESLUTSFATTARE | Close a case |
 | `POST` | `/api/arenden/{id}/oppna` | ADMIN | Reopen a closed case |
 | `POST` | `/api/arenden/{id}/uppgifter` | ADMIN, BESLUTSFATTARE | Change a case's heading, type (`typ`, not for a begäran) and process |
+| `POST` | `/api/arenden/{id}/deltagare` | ADMIN, BESLUTSFATTARE | Add a participant to a case. A person does this, never the AI. Fields: `roll` (ELEV, VARDNADSHAVARE, PERSONAL, MOTPART, ENHET, KLASS), `namn`, `enhet`, `skyddad_identitet`. Names live only here, never in a heading or description |
+| `POST` | `/api/arenden/{id}/uppgift` | ADMIN, BESLUTSFATTARE | Add a task to a case: what to do, who does it, and by which day. Refuses a task without an owner or a date |
 
 ## Requests and decisions
 

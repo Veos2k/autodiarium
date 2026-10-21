@@ -1733,6 +1733,62 @@ async def arende_uppgifter(request: Request, id: int):
         conn.close()
 
 
+@app.post("/api/arenden/{id}/deltagare")
+async def arende_deltagare(request: Request, id: int):
+    """Lägg till en deltagare i ärendet. Bara en människa gör det: AI-stödet lägger aldrig till deltagare
+    (beslut av användaren 2026-10-21)."""
+    from .service import deltagare_lagg_till, DELTAGAR_ROLLER
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    form = await request.form()
+    roll = str(form.get("roll", "")).strip()
+    if roll not in DELTAGAR_ROLLER:
+        raise HTTPException(400, "Välj en roll i listan.", headers={"X-Fel-Falt": "roll"})
+    namn = " ".join(str(form.get("namn", "")).split())
+    if not namn:
+        raise HTTPException(400, "Skriv deltagarens namn.", headers={"X-Fel-Falt": "namn"})
+    conn = get_db()
+    try:
+        try:
+            deltagare_lagg_till(conn, id, roll, namn, enhet=form.get("enhet"),
+                                skyddad=str(form.get("skyddad_identitet", "")) in ("1", "on", "true", "ja"),
+                                aktor=("ANVANDARE", str(user["id"])))
+        except LookupError:
+            raise HTTPException(404, "Ärendet finns inte.")
+        return Response(content=json.dumps({"ok": True}), media_type="application/json",
+                        headers={"HX-Refresh": "true"})
+    finally:
+        conn.close()
+
+
+@app.post("/api/arenden/{id}/uppgift")
+async def arende_uppgift(request: Request, id: int):
+    """Lägg till en uppgift i ärendet: vad som ska göras, av vem och till vilken dag. Grind 2 (beslut av
+    användaren 2026-10-21): en uppgift utan den som ska göra den eller utan dag är bara en notering."""
+    from .service import uppgift_lagg_till
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    form = await request.form()
+    text = " ".join(str(form.get("text", "")).split())
+    if not text:
+        raise HTTPException(400, "Skriv vad som ska göras.", headers={"X-Fel-Falt": "text"})
+    if not str(form.get("ansvarig", "")).strip():
+        raise HTTPException(400, "Välj vem som ska göra uppgiften.", headers={"X-Fel-Falt": "ansvarig"})
+    if not str(form.get("tidsmal_at", "")).strip():
+        raise HTTPException(400, "Ange vilken dag uppgiften ska vara klar.", headers={"X-Fel-Falt": "tidsmal_at"})
+    conn = get_db()
+    try:
+        try:
+            uppgift_lagg_till(conn, id, text, ansvarig=form.get("ansvarig"), tidsmal_at=form.get("tidsmal_at"),
+                              aktor=("ANVANDARE", str(user["id"])))
+        except LookupError:
+            raise HTTPException(404, "Ärendet finns inte.")
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        return Response(content=json.dumps({"ok": True}), media_type="application/json",
+                        headers={"HX-Refresh": "true"})
+    finally:
+        conn.close()
+
+
 @app.post("/api/arenden/{aid}/ta-bort-handling")
 async def arende_ta_bort_handling(request: Request, aid: int):
     """Ta bort en handling ur ärendet. Handlingen finns kvar i diariet, utan ärende."""
@@ -3016,7 +3072,8 @@ async def begaran_skicka(request: Request, id: int):
                 return JSONResponse(res, headers=kvitto("Klart. Svaret är sparat i ärendet. Skicka det och registrera sedan leveransen.",
                                                         **{"HX-Redirect": f"/begaran/{id}?klart=forberett#nu"}))
             vart = (nasta(conn, user, "skickat", utom=f"/begaran/{id}") if res["epost_skickad"]
-                    else f"/begaran/{id}?klart=sparat#skicka-sjalv")
+                    else (f"/begaran/{id}?klart=sparat-avslutat" if utlamning.senaste_beslut(conn, id) is None
+                          else f"/begaran/{id}?klart=sparat#skicka-sjalv"))
             return JSONResponse(res, headers={"HX-Redirect": vart})
         return res
     finally:
@@ -3182,7 +3239,7 @@ async def arende_avsluta_endpoint(request: Request, id: int):
     form = await request.form()
     conn = get_db()
     try:
-        a = conn.execute("SELECT status FROM arende WHERE id = ?", (id,)).fetchone()
+        a = conn.execute("SELECT status, typ FROM arende WHERE id = ?", (id,)).fetchone()
         if not a:
             raise HTTPException(404, "Ärendet finns inte.")
         if a["status"] == "AVSLUTAD":
@@ -3190,6 +3247,16 @@ async def arende_avsluta_endpoint(request: Request, id: int):
         if conn.execute("SELECT 1 FROM begaran WHERE arende_id = ? AND status NOT IN ('EXPEDIERAD', 'MAKULERAD')", (id,)).fetchone():
             raise HTTPException(409, "Begäran i ärendet är inte klar. Gör klart begäran först.")
         anteckning = str(form.get("anteckning", "")).strip()[:500]
+        # Grind 1 för elevärenden (2026-10-21): ett elevärende avslutas med ett skrivet resultat (vad som
+        # utreddes och vad som gjordes) och utan öppna uppgifter. Förut krävdes ett beslut, men ett elevärende
+        # kan inte få ett beslut i systemet, så ärendet gick aldrig att avsluta.
+        from .service import ELEVARENDE_TYPER
+        if a["typ"] in ELEVARENDE_TYPER:
+            if conn.execute("SELECT 1 FROM arende_uppgift WHERE arende_id = ? AND klar_at IS NULL", (id,)).fetchone():
+                raise HTTPException(409, "Ärendet har uppgifter som inte är gjorda. Markera dem som gjorda först.")
+            if len(anteckning) < 10:
+                raise HTTPException(400, "Skriv vad som utreddes och vad som gjordes innan du avslutar ärendet.",
+                                    headers={"X-Fel-Falt": "anteckning"})
         arende_avsluta(conn, id, anteckning or None, aktor=("ANVANDARE", str(user["id"])))
         return Response(content=json.dumps({"ok": True}), headers={"HX-Redirect": f"/arenden/{id}"},
                         media_type="application/json")

@@ -63,8 +63,47 @@ A case. Requests have their own case.
 | `arende_nr` | The case number, `YYYY-NNNN` |
 | `typ` | `ARENDE`, `BEGARAN_TF` or `BEGARAN_GDPR` |
 | `status` | `OPPEN` or `AVSLUTAD` |
+| `tilldelad_id` | The user the case is assigned to |
+| `tidsmal_at` | The target time for the case (ISO time) |
 
-All columns: `id`, `arende_nr`, `rubrik`, `typ`, `process_kod`, `status`, `oppnad_at`, `avslutad_at`, `sekretess_lagrum`, `bevaras_till`
+All columns: `id`, `arende_nr`, `rubrik`, `typ`, `process_kod`, `status`, `oppnad_at`, `avslutad_at`, `tilldelad_id`, `tidsmal_at`, `sekretess_lagrum`, `bevaras_till`
+
+### `arende_deltagare`
+
+The people and units involved in a case: the pupil, the guardians, staff, the counterparty, a unit or a class. One row
+per participant. The rules of the pupil case module:
+
+- The pupil's name only exists in this table, never in a description or in another column.
+- The description of the case and of its documents is public (it is shown in the registry) and must not contain names.
+- A protected identity is the column `skyddad_identitet` on the participant, not a tag.
+- The AI never writes rows in the participant table; only a person adds participants.
+
+| Column | Meaning |
+|---|---|
+| `arende_id` | The case |
+| `roll` | `ELEV`, `VARDNADSHAVARE`, `PERSONAL`, `MOTPART`, `ENHET` or `KLASS` |
+| `namn` | The name of the participant. For `ENHET` and `KLASS` the name of the unit or the class |
+| `enhet` | The unit (school, department, class) the participant belongs to |
+| `skyddad_identitet` | `1` when the participant has a protected identity |
+| `tillagd_av`, `tillagd_at` | Who added the participant and when (ISO time) |
+
+All columns: `id`, `arende_id`, `roll`, `namn`, `enhet`, `skyddad_identitet`, `tillagd_av`, `tillagd_at`
+
+### `arende_uppgift`
+
+A task in the case: what is to be done, who is responsible for it and when it is due. The task is done when `klar_at`
+is set.
+
+| Column | Meaning |
+|---|---|
+| `arende_id` | The case |
+| `text` | What is to be done |
+| `ansvarig` | The user responsible for the task |
+| `tidsmal_at` | The day the task is due (`YYYY-MM-DD`) |
+| `klar_av`, `klar_at` | Who marked the task as done and when (ISO time) |
+| `skapad_av`, `skapad_at` | Who created the task and when (ISO time) |
+
+All columns: `id`, `arende_id`, `text`, `ansvarig`, `tidsmal_at`, `klar_av`, `klar_at`, `skapad_av`, `skapad_at`
 
 ### `arende_forslag`
 

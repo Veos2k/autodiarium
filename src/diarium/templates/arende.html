@@ -11,7 +11,7 @@
 {% set a_nu = {"samla": 2, "prova": 3, "skicka": 4, "klar": 5}.get(begaran.nu, 2) %}
 {{ stegrad(["Ta emot", "Samla handlingar", "Pröva och besluta", "Skicka"], a_nu, "Var begäran är i processen") }}
 {% else %}
-{{ stegrad(["Kommer in", "Samla och besluta", "Avsluta ärendet"], 4 if arende.status_kod == "AVSLUTAD" else 2, "Var ärendet är i processen") }}
+{{ stegrad(["Kommer in", "Samla och besluta", "Avsluta ärendet"], a_nu, "Var ärendet är i processen") }}
 {% endif %}
 {% if user.roll in ("ADMIN", "SYSADMIN", "BESLUTSFATTARE") and not arende.avslutad_at and oprovade %}
 <p class="ai-sekretess">
@@ -168,6 +168,78 @@
 {% else %}<p>Inga träffar{% if lt_utan %} bland handlingar utan ärende. Kryssa ur rutan för att söka bland alla{% endif %}.</p>{% endif %}
 {% endif %}
 </details>
+{# Deltagarna (beslut av användaren 2026-10-21): namnen får bara stå här, inte i rubrik eller beskrivning,
+   för de senare syns för allmänheten. Det är en människa som lägger till en deltagare, aldrig AI-stödet. #}
+<details class="lagg-till-del" id="deltagare">
+<summary>Deltagare i ärendet</summary>
+<p>Här står de som hör ärendet till. Namnen syns bara för dem som arbetar i diariet, inte i rubriken eller i beskrivningarna.</p>
+<form hx-post="/api/arenden/{{ arende.id }}/deltagare" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
+    <div class="tvakol">
+        <div class="form-row"><label for="del-roll">Vem är det?</label>
+            <select id="del-roll" name="roll" required>
+                <option value="" disabled selected>Klicka för att välja</option>
+                {% for k, t in deltagar_roller.items() %}<option value="{{ k }}">{{ t }}</option>{% endfor %}
+            </select></div>
+        <div class="form-row"><label for="del-namn">Namn</label>
+            <input type="text" id="del-namn" name="namn" maxlength="100" autocomplete="off" required></div>
+    </div>
+    <div class="tvakol">
+        <div class="form-row"><label for="del-enhet">Enhet eller klass (tomt om ingen)</label>
+            <input type="text" id="del-enhet" name="enhet" maxlength="100" autocomplete="off"></div>
+        <div class="form-row"><label><input type="checkbox" name="skyddad_identitet" value="1"> Skyddad identitet</label>
+            <small>Kryssa i här om personen har skyddad identitet. Namnet syns fortfarande för dig.</small></div>
+    </div>
+    <button type="submit">Lägg till deltagaren</button>
+</form>
+{% if deltagare %}
+<div class="tabellram"><table class="traffar">
+    <thead><tr><th scope="col">Roll</th><th scope="col">Namn</th><th scope="col">Enhet</th><th scope="col">Tillagd</th></tr></thead>
+    <tbody>
+    {% for d in deltagare %}
+    <tr><td class="nowrap">{{ deltagar_roller.get(d.roll, d.roll) }}</td>
+        <td>{{ d.namn }}{% if d.skyddad_identitet %} <span class="badge">Skyddad identitet</span>{% endif %}</td>
+        <td>{{ d.enhet or "–" }}</td>
+        <td class="datumcell">{{ d.tillagd_at | datum }}</td></tr>
+    {% endfor %}
+    </tbody>
+</table></div>
+{% else %}
+<p>Inga deltagare i ärendet än.</p>
+{% endif %}
+</details>
+{# Uppgifterna (beslut av användaren 2026-10-21): uppgiften bär ärendet. Utan den är ärendet en pärm med ett nummer. #}
+<details class="lagg-till-del" id="uppgifter-lista">
+<summary>Uppgifter i ärendet (vem gör vad, och till vilken dag)</summary>
+<form hx-post="/api/arenden/{{ arende.id }}/uppgift" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
+    <div class="form-row"><label for="upp-text">Vad ska göras?</label>
+        <input type="text" id="upp-text" name="text" maxlength="200" autocomplete="off" required></div>
+    <div class="tvakol">
+        <div class="form-row"><label for="upp-ansvarig">Vem gör den?</label>
+            <select id="upp-ansvarig" name="ansvarig" required>
+                <option value="" disabled selected>Klicka för att välja</option>
+                {% for a in ansvariga %}<option value="{{ a.id }}">{{ a.namn }}</option>{% endfor %}
+            </select></div>
+        <div class="form-row"><label for="upp-tidsmal">Klar senast</label>
+            <input type="date" id="upp-tidsmal" name="tidsmal_at" required></div>
+    </div>
+    <button type="submit">Lägg till uppgiften</button>
+</form>
+{% if uppgifter %}
+<div class="tabellram"><table class="traffar">
+    <thead><tr><th scope="col">Uppgift</th><th scope="col">Ansvarig</th><th scope="col">Klar senast</th><th scope="col">Status</th></tr></thead>
+    <tbody>
+    {% for u in uppgifter %}
+    <tr><td>{{ u.text }}</td>
+        <td class="nowrap">{{ ansvarig_namn.get(u.ansvarig, "–") }}</td>
+        <td class="datumcell nowrap">{{ (u.tidsmal_at | datum).split(" ")[0] }}</td>
+        <td class="statuscell">{% if u.klar_at %}<span class="badge badge-ok">Klar</span>{% else %}<span class="badge badge-varning">Öppen</span>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+</table></div>
+{% else %}
+<p>Inga uppgifter i ärendet än.</p>
+{% endif %}
+</details>
 </section>
 {% endif %}
 
@@ -214,10 +286,20 @@
 <h3>Godkänn och avsluta ärendet</h3>
 <p>{% if begaran %}Begäran är klar. Har du skickat ett svar eller ett beslut? Lägg in det i ärendet först, under <a href="/skapa">Skapa</a>. Godkänn sedan ärendet som klart.{% else %}Är allt klart i ärendet? Godkänn det som klart. Ärendet arkiveras som avslutat och det går inte att lägga till fler handlingar. Ingenting tas bort.{% endif %}</p>
 <form hx-post="/api/arenden/{{ arende.id }}/avsluta" hx-disabled-elt="button" hx-confirm="Ärende {{ arende.arende_nr }} är klart och avslutas. Fortsätt?">
+    {% if arende.typ_kod in elevarende_typer %}
+    {# Ett elevärende avslutas med ett skrivet resultat och utan öppna uppgifter (2026-10-21). #}
+    {% set oppna = uppgifter | rejectattr("klar_at") | list %}
+    {% if oppna %}<p class="varning">{{ oppna | length }} {{ "uppgift är" if oppna | length == 1 else "uppgifter är" }} inte gjorda. Markera dem som gjorda under <a href="#uppgifter-lista">Uppgifter i ärendet</a> först.</p>{% endif %}
+    <div class="form-row">
+        <label for="avsluta-anteckning">Vad utreddes, och vad gjordes? (inga namn)</label>
+        <textarea id="avsluta-anteckning" name="anteckning" maxlength="500" minlength="10" rows="3" required></textarea>
+    </div>
+    {% else %}
     <div class="form-row">
         <label for="avsluta-anteckning">Anteckning (frivilligt)</label>
         <input type="text" id="avsluta-anteckning" name="anteckning" maxlength="500" placeholder="Till exempel: svaret skickat per e-post.">
     </div>
+    {% endif %}
     <button type="submit">Godkänn och avsluta ärendet</button>
 </form>
 </section>

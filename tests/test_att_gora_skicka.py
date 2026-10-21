@@ -27,7 +27,7 @@ def test_beslutsfattaren_ser_skicka_pa_idag(env):
     _besluta(c, bid, bo["id"])
     punkter = att_gora(c, bo)
     skick = [p for p in punkter if p["fas"] == "skicka"]
-    assert [p["url"] for p in skick] == [f"/begaran/{bid}"], "steget ska listas under 4. Skicka"
+    assert [p["url"] for p in skick] == [f"/begaran/{bid}"], "steget ska listas under 4. Skicka, en gång"
     # Registratorn ser den fortfarande också.
     admin = dict(c.execute("SELECT id, roll FROM anvandare WHERE roll = 'ADMIN'").fetchone())
     assert f"/begaran/{bid}" in [p["url"] for p in att_gora(c, admin) if p["fas"] == "skicka"]

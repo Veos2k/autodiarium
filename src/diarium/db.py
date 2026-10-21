@@ -25,6 +25,8 @@ CREATE TABLE IF NOT EXISTS arende (
     status TEXT NOT NULL DEFAULT 'OPPEN',
     oppnad_at TEXT NOT NULL,
     avslutad_at TEXT,
+    tilldelad_id INTEGER REFERENCES anvandare(id),
+    tidsmal_at TEXT,
     sekretess_lagrum TEXT,
     bevaras_till TEXT
 );
@@ -283,6 +285,42 @@ CREATE TABLE IF NOT EXISTS arende_lank (
 );
 CREATE INDEX IF NOT EXISTS idx_arende_lank_till ON arende_lank(till_id);
 
+-- Deltagare i ett ärende: eleven, vårdnadshavaren, personalen, motparten, enheten eller klassen.
+-- Regler för elevärendemodulen (de gäller även när andra delar av systemet skriver till tabellen):
+--   - Elevens namn får bara finnas i den här deltagartabellen, aldrig i en annan kolumn.
+--   - Beskrivningen av ärendet och handlingen är offentlig (den syns i diariet) och får inte innehålla namn.
+--   - Skyddad identitet är en kolumn på deltagaren (skyddad_identitet), inte en tagg.
+--   - AI får aldrig skriva rader i deltagartabellen: bara en människa lägger till deltagare.
+-- Datum och tider är ISO-stämplar som i de andra tabellerna: tillagd_at är en tidsstämpel (ÅÅÅÅ-MM-DDTHH:MM:SS).
+CREATE TABLE IF NOT EXISTS arende_deltagare (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    arende_id INTEGER REFERENCES arende(id),
+    roll TEXT NOT NULL CHECK(roll IN ('ELEV','VARDNADSHAVARE','PERSONAL','MOTPART','ENHET','KLASS')),
+    namn TEXT,
+    enhet TEXT,
+    skyddad_identitet INTEGER NOT NULL DEFAULT 0,
+    tillagd_av INTEGER,
+    tillagd_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_arende_deltagare_arende ON arende_deltagare(arende_id);
+
+-- En uppgift i ärendet: vad som ska göras, vem som ansvarar för den och när den ska vara klar.
+-- Datum och tider är ISO-stämplar som i de andra tabellerna: tidsmal_at är ett datum (ÅÅÅÅ-MM-DD),
+-- klar_at och skapad_at är tidsstämplar (ÅÅÅÅ-MM-DDTHH:MM:SS).
+CREATE TABLE IF NOT EXISTS arende_uppgift (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    arende_id INTEGER REFERENCES arende(id),
+    text TEXT NOT NULL,
+    ansvarig INTEGER REFERENCES anvandare(id),
+    tidsmal_at TEXT,
+    klar_av INTEGER,
+    klar_at TEXT,
+    skapad_av INTEGER,
+    skapad_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_arende_uppgift_ansvarig ON arende_uppgift(ansvarig);
+CREATE INDEX IF NOT EXISTS idx_arende_uppgift_arende ON arende_uppgift(arende_id);
+
 -- Överklagande av ett beslut om avslag eller maskning (overklagande.py). status: OVERKLAGAD (rättidsprövas, yttrande
 -- och paket), OVERLAMNAD (till kammarrätten), AVVISAD, FORFALLEN (skolan ändrade beslutet och lämnade ut allt) eller
 -- AVGJORD (kammarrätten har dömt). Datum är ÅÅÅÅ-MM-DD. hanvisning_fel och kr_inkom är de två undantagen i 45 § andra
@@ -492,6 +530,13 @@ def connect(path):
 
 def _nya_kolumner(conn):
     """Lägg till kolumner som äldre databaser saknar. Tabeller som inte finns hoppas över."""
+    # Äldre databaser saknar tilldelning och tidsmål på ärendet (elevärendemodulen).
+    # Samma mönster som begäran: tilldelad_id pekar på en användare, tidsmal_at är en ISO-tidsstämpel.
+    ar_cols = [r[1] for r in conn.execute("PRAGMA table_info(arende)")]
+    if ar_cols:
+        for col in ("tilldelad_id INTEGER REFERENCES anvandare(id)", "tidsmal_at TEXT"):
+            if col.split()[0] not in ar_cols:
+                conn.execute(f"ALTER TABLE arende ADD COLUMN {col}")
     # Äldre databaser saknar nya begäran-kolumner.
     beg_cols = [r[1] for r in conn.execute("PRAGMA table_info(begaran)")]
     if beg_cols:

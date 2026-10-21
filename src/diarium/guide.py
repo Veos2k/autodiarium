@@ -15,6 +15,8 @@ KLART = {
     "beslut": "Beslutet är fattat och sparat. Nästa steg: skicka svaret till personen.",
     "expedierad": "Begäran är expedierad och klar. Här är nästa sak att göra.",
     "sparat": "Svaret är sparat i ärendet, och begäran är klar. Skicka nu svaret till personen. Texten och länken står nedan.",
+    # Utan beslut (vägen "inga personuppgifter finns") visas varken texten eller länken på sidan: säg bara det som händer.
+    "sparat-avslutat": "Svaret är sparat i ärendet. Begäran är avslutad.",
     "forberett": "Svaret är sparat i ärendet. Skicka det till personen. Begäran blir klar när du har registrerat leveransen.",
     "ny-lank": "Den nya länken är klar. Den gamla fungerar inte längre. Skicka den nya länken till personen.",
     "stangd": "Länken är stängd. Ingen kan hämta handlingarna med den.",
@@ -73,7 +75,8 @@ def _tid(b, now):
     try:
         from .service import tid_kvar  # räknar i arbetsdagar: helger och helgdagar räknas inte
         text, niva, prio = tid_kvar(b["tidsmal_at"], now)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, AttributeError):
+        # Ett ärende utan tidsmål har ingen tid att visa (användaren 2026-10-21).
         return "", 1, ""
     return text, prio, niva
 
@@ -81,7 +84,7 @@ def _tid(b, now):
 def att_gora(conn, user, now=None):
     """Det personen ska göra nu, i arbetets ordning (Ta emot, Samla, Pröva, Skicka), och inom varje fas det
     försenade först. Varje punkt har ett id, en fas, en text och en länk."""
-    from .service import stockholm_now
+    from .service import stockholm_now, arende_fas
     from .delegation import kan_besluta
     now = now or stockholm_now()
     roll, uid = user["roll"], user["id"]
@@ -104,7 +107,10 @@ def att_gora(conn, user, now=None):
             if b["beslutsfattare"]:
                 # Beslutet är fattat: registratorn och den som fattade beslutet skickar (användaren 2026-10-20).
                 if roll == "ADMIN" or b["beslutsfattare"] == str(uid):
-                    ut.append(("skicka", f"{vad}: skicka beslutet och handlingarna, och markera som expedierad",
+                    # "och handlingarna" bara när något dokument följer med; ett avslag utan handlingar har bara beslutet.
+                    text = ("skicka beslutet och handlingarna, och markera som expedierad" if b["antal"]
+                            else "skicka beslutet och markera som expedierad")
+                    ut.append(("skicka", f"{vad}: {text}",
                                f"/begaran/{b['id']}", tid, prio, f"b{b['id']}-skicka"))
             elif b["ingar_av"]:
                 # Svaret sparat och begäran avslutad utan beslut: den som får besluta kontrollerar och skickar.
@@ -138,6 +144,34 @@ def att_gora(conn, user, now=None):
             vem = namn.get(str(b["tilldelad_id"])) if b["tilldelad_id"] else None
             ut.append(("prova", f"{vad}: väntar på beslut" + (f" av {vem}" if vem else ". Be någon med rätt att besluta pröva den"),
                        f"/begaran/{b['id']}", tid, prio + 3, f"b{b['id']}-vantar"))
+    # Elevärendemodulen (beslut av användaren 2026-10-21): det tilldelade ärendet och uppgifterna hör hit.
+    # Ett ärende utan tilldelning syns för alla som får besluta, ett tilldelat bara för den tilldelade.
+    # Begärandens ärenden har egna punkter ovan och tas inte med här (de blev dubbletter, granskning 2026-10-21).
+    from .service import ELEVARENDE_TYPER, BEGARAN_TYPER
+    for a in conn.execute("SELECT id, arende_nr, rubrik, typ, tilldelad_id, tidsmal_at FROM arende "
+                          "WHERE status = 'OPPEN' AND typ NOT IN (%s) ORDER BY tidsmal_at" % ",".join("?" * len(BEGARAN_TYPER)),
+                          tuple(BEGARAN_TYPER)):
+        if a["tilldelad_id"] is not None:
+            if a["tilldelad_id"] != uid:
+                continue
+        elif not (beslutar and a["typ"] in ELEVARENDE_TYPER):
+            continue
+        tid, prio, niva = _tid(a, now)
+        fas_nr = arende_fas(conn, a["id"])
+        vad = f"Ärende {a['arende_nr']}: {a['rubrik']}"
+        if fas_nr == 3:
+            ut.append(("prova", f"{vad}. Allt är gjort: skriv resultatet och avsluta ärendet", f"/arenden/{a['id']}#avsluta",
+                       tid, prio, f"a{a['id']}"))
+        else:
+            ut.append(("in" if fas_nr == 1 else "samla",
+                       vad + ("" if a["tilldelad_id"] else ". Ingen ansvarar för det än"),
+                       f"/arenden/{a['id']}", tid, prio, f"a{a['id']}"))
+    for u in conn.execute("SELECT u.id, u.arende_id, u.text, u.tidsmal_at, a.arende_nr FROM arende_uppgift u "
+                          "JOIN arende a ON a.id = u.arende_id WHERE u.ansvarig = ? AND u.klar_at IS NULL "
+                          "AND a.status = 'OPPEN' ORDER BY u.tidsmal_at", (uid,)):
+        tid, prio, niva = _tid(u, now)
+        ut.append(("samla", f"Uppgift i ärende {u['arende_nr']}: {u['text']}",
+                   f"/arenden/{u['arende_id']}#uppgifter-lista", tid, prio, f"u{u['id']}"))
     # Beslutsfattare utan delegation: begärandena syns under Allt som pågår men är inte hens att pröva.
     # Säg varför, så att listan inte bara är tom (användaren 2026-10-15).
     if roll == "BESLUTSFATTARE" and not beslutar:
@@ -362,6 +396,8 @@ KLART_API = [
     ("POST", r"/api/rattelser/\d+/avsla", "Klart. Rättelseförslaget är avslaget."),
     ("POST", r"/api/handlingar/\d+", "Ändringarna är sparade."),
     ("POST", r"/api/arenden", "Klart. Ärendet är skapat."),
+    ("POST", r"/api/arenden/\d+/deltagare", "Klart. Deltagaren är tillagd i ärendet."),
+    ("POST", r"/api/arenden/\d+/uppgift", "Klart. Uppgiften är tillagd i ärendet."),
     ("POST", r"/api/handlingar/\d+/arende", "Klart. Handlingen är kopplad till ärendet."),
     ("POST", r"/api/handlingar/\d+/chatt-andring", "Ändringen är sparad."),
     ("POST", r"/api/begaran", "Klart. Begäran är registrerad. Tidsmålet räknas från nu."),

@@ -804,6 +804,9 @@ ARENDE_TYPER = {
     "AVTAL": "Avtal och inköp",
 }
 BEGARAN_TYPER = {"BEGARAN_TF": "Begäran om allmän handling", "BEGARAN_GDPR": "Begäran om registerutdrag (GDPR)"}
+# Elevärenden (elevärendemodulen 2026-10-21): ärenden om en elev, som någon ska ta hand om och avsluta med ett
+# skrivet resultat. Allmän, avtal, personal, tillsyn och antagning är inte elevärenden; begäran har sitt eget flöde.
+ELEVARENDE_TYPER = ("KRANKNING", "KLAGOMAL", "ELEVHALSA", "FRANVARO", "OLYCKA")
 
 
 def arende_typ_text(kod):
@@ -3509,6 +3512,103 @@ def arende_andra(conn, arende_id, rubrik=None, process_kod=None, aktor=("SYSTEM"
              fore=json.dumps({k: a[k] for k in nya}, ensure_ascii=False), efter=json.dumps(nya, ensure_ascii=False),
              kanal="arende_andra", aktor_id=aktor[1])
     return nya
+
+
+# ============================================================
+# Deltagare och uppgifter i ärendet (elevärendemodulen, beslut av användaren 2026-10-21)
+# ============================================================
+
+DELTAGAR_ROLLER = {"ELEV": "Elev", "VARDNADSHAVARE": "Vårdnadshavare", "PERSONAL": "Personal",
+                   "MOTPART": "Motpart", "ENHET": "Enhet", "KLASS": "Klass"}
+
+
+def deltagare_lagg_till(conn, arende_id, roll, namn, enhet=None, skyddad=False, aktor=("SYSTEM", None)):
+    """Lägg till en deltagare i ärendet. Bara en människa lägger till deltagare; AI-stödet skriver aldrig
+    i deltagartabellen. Namnet får bara stå i den här tabellen – därför skrivs det inte i loggraden heller,
+    som en utomstående (revisorn) kan se."""
+    if not conn.execute("SELECT 1 FROM arende WHERE id = ?", (arende_id,)).fetchone():
+        raise LookupError("arende")
+    if str(roll) not in DELTAGAR_ROLLER:
+        raise ValueError("Välj en roll i listan.")
+    namn = " ".join(str(namn or "").split())
+    if not namn:
+        raise ValueError("Skriv deltagarens namn.")
+    enhet = " ".join(str(enhet or "").split()) or None
+    skyddad = 1 if skyddad else 0
+    with conn:
+        cur = conn.execute(
+            "INSERT INTO arende_deltagare (arende_id, roll, namn, enhet, skyddad_identitet, tillagd_av, tillagd_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (arende_id, str(roll), namn, enhet, skyddad, aktor[1], stockholm_now().isoformat()))
+        logg(conn, aktor[0], "CREATE", "arende_deltagare", cur.lastrowid,
+             efter=json.dumps({"roll": str(roll), "enhet": enhet, "skyddad_identitet": skyddad}, ensure_ascii=False),
+             kanal="arende_deltagare", aktor_id=aktor[1])
+    return cur.lastrowid
+
+
+def uppgift_lagg_till(conn, arende_id, text, ansvarig=None, tidsmal_at=None, aktor=("SYSTEM", None)):
+    """Lägg till en uppgift i ärendet. Grind 2 (beslut av användaren 2026-10-21): en uppgift utan den som
+    ska göra den eller utan dag den ska vara klar är bara en notering, därför vägrar vi."""
+    if not conn.execute("SELECT 1 FROM arende WHERE id = ?", (arende_id,)).fetchone():
+        raise LookupError("arende")
+    text = " ".join(str(text or "").split())
+    if not text:
+        raise ValueError("Skriv vad som ska göras.")
+    if not ansvarig:
+        raise ValueError("Välj vem som ska göra uppgiften.")
+    if not tidsmal_at:
+        raise ValueError("Ange vilken dag uppgiften ska vara klar.")
+    if not conn.execute("SELECT 1 FROM anvandare WHERE id = ?", (int(ansvarig),)).fetchone():
+        raise ValueError("Den som ska göra uppgiften finns inte.")
+    tidsmal_at = str(tidsmal_at).strip()
+    try:
+        datetime.strptime(tidsmal_at, "%Y-%m-%d")
+    except ValueError:
+        raise ValueError("Ange dagen som ÅÅÅÅ-MM-DD.")
+    with conn:
+        cur = conn.execute(
+            "INSERT INTO arende_uppgift (arende_id, text, ansvarig, tidsmal_at, skapad_av, skapad_at) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (arende_id, text, int(ansvarig), tidsmal_at, aktor[1], stockholm_now().isoformat()))
+        logg(conn, aktor[0], "CREATE", "arende_uppgift", cur.lastrowid,
+             efter=json.dumps({"text": text, "ansvarig": int(ansvarig), "tidsmal_at": tidsmal_at}, ensure_ascii=False),
+             kanal="arende_uppgift", aktor_id=aktor[1])
+    return cur.lastrowid
+
+
+def deltagar_lista(conn, arende_id):
+    """Deltagarna i ärendet, i den ordning de lades till. Namnet får bara stå här (db.py)."""
+    return [dict(r) for r in conn.execute(
+        "SELECT id, roll, namn, enhet, skyddad_identitet, tillagd_at FROM arende_deltagare "
+        "WHERE arende_id = ? ORDER BY id", (arende_id,))]
+
+
+def uppgift_lista(conn, arende_id):
+    """Uppgifterna i ärendet: de öppna först, i den ordningen de ska göras, sedan de klarade."""
+    return [dict(r) for r in conn.execute(
+        "SELECT id, text, ansvarig, tidsmal_at, klar_at, skapad_at FROM arende_uppgift WHERE arende_id = ? "
+        "ORDER BY klar_at IS NOT NULL, tidsmal_at, id", (arende_id,))]
+
+
+def arende_fas(conn, arende_id, status=None):
+    """Var ärendet är i processen, räknat på det som faktiskt finns i det (beslut av användaren 2026-10-21):
+    1 = ingenting ännu, 2 = något i ärendet, 3 = beslutet finns eller alla uppgifter är gjorda (dags att avsluta).
+    Ett avslutat ärende är förbi sista steget."""
+    if status == "AVSLUTAD":
+        return 4
+    if conn.execute("SELECT 1 FROM beslut WHERE arende_id = ? LIMIT 1", (arende_id,)).fetchone():
+        return 3
+    # Ett elevärende har inget beslut: när det finns uppgifter och alla är gjorda är det dags att avsluta.
+    oppna, alla = conn.execute("SELECT COUNT(*) - COUNT(klar_at), COUNT(*) FROM arende_uppgift WHERE arende_id = ?",
+                               (arende_id,)).fetchone()
+    if alla and not oppna:
+        return 3
+    for frag in ("SELECT 1 FROM handling WHERE arende_id = ? AND gallrad_at IS NULL LIMIT 1",
+                 "SELECT 1 FROM arende_deltagare WHERE arende_id = ? LIMIT 1",
+                 "SELECT 1 FROM arende_uppgift WHERE arende_id = ? LIMIT 1"):
+        if conn.execute(frag, (arende_id,)).fetchone():
+            return 2
+    return 1
 
 
 # ============================================================

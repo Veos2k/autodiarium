@@ -341,7 +341,7 @@ AI-stödet granskar {{ "handlingen" if b.ogranskade | length == 1 else "handling
 {% if skicka_sjalv and not (lev and lev.steg) %}{{ sjalv_panel() }}{% endif %}
 {% if lankar %}
 <section id="lankar">
-<h3>Länken till handlingarna</h3>
+<h3>Länken till {{ "handlingarna" if valda else "beslutet" }}</h3>
 <ul class="lista">
 {% for x in lankar %}<li>{% if x.status == "GILTIG" %}<strong>Gäller</strong>{% elif x.status == "SLUT" %}Använd{% elif x.status == "UTGANGEN" %}Har gått ut{% elif x.status == "SPARRAD" %}Spärrad{% else %}Stängd{% endif %}.
 Hämtad {{ x.antal }} av {{ x.max_antal }} {{ "gång" if x.max_antal == 1 else "gånger" }}{% if x.senast_hamtad_at %}, senast {{ x.senast_hamtad_at | datum }}{% endif %}. Gäller till {{ (x.giltig_till | datum).split(" ")[0] }}.
@@ -457,7 +457,7 @@ Sök efter {{ "personuppgifter om personen" if b.arende_typ == "BEGARAN_GDPR" el
 {% endif %}
 </details>
 {% elif kan_samla %}
-<details class="inga-handlingar" id="inga-handlingar"{% if b.svar_utkast or b.kontroll_notering %} open{% endif %}>
+<details class="inga-handlingar" id="inga-handlingar"{% if b.svar_utkast or b.kontroll_notering or b.ai_forslag_at %} open{% endif %}>
 <summary class="knapp">Inga handlingar finns</summary>
 <p>Då skriver du svaret till personen här. Svaret sparas i ärendet och en annan kontrollerar och skickar det. Personen kan be om ett skriftligt beslut, som går att överklaga.</p>
 <form hx-post="/api/begaran/{{ b.id }}/inga-handlingar" hx-disabled-elt="button">
