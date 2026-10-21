@@ -111,3 +111,28 @@ def test_gammal_databas_far_en_systemadministrator(tmp_path):
     c.close()
     c = connect(p)  # andra gången: ingenting ändras
     assert c.execute("SELECT COUNT(*) FROM audit_logg WHERE tabell = 'anvandare' AND efter LIKE '%SYSADMIN%'").fetchone()[0] == 1
+
+
+def test_databas_utan_eht_far_rollen(tmp_path):
+    """En databas från före elevhälsoteamet (2026-10-21): CHECK utan EHT. Den byggs om, användarna står kvar, och ingen
+    blir systemadmin på nytt."""
+    import sqlite3
+    from diarium.db import connect
+    p = str(tmp_path / "utan_eht.db")
+    connect(p).close()
+    c = sqlite3.connect(p)
+    sql = c.execute("SELECT sql FROM sqlite_master WHERE name = 'anvandare'").fetchone()[0]
+    with c:
+        c.execute("PRAGMA foreign_keys=OFF")
+        c.execute("DROP TABLE anvandare")
+        c.execute(sql.replace(",'EHT'", ""))
+        c.execute("INSERT INTO anvandare (namn, roll) VALUES ('Sam', 'SYSADMIN'), ('Rita', 'ADMIN')")
+    c.close()
+    c = connect(p)
+    assert "'EHT'" in c.execute("SELECT sql FROM sqlite_master WHERE name = 'anvandare'").fetchone()[0]
+    assert [tuple(r) for r in c.execute("SELECT namn, roll FROM anvandare ORDER BY id")] == [("Sam", "SYSADMIN"),
+                                                                                         ("Rita", "ADMIN")]
+    with c:
+        c.execute("INSERT INTO anvandare (namn, roll) VALUES ('Eva', 'EHT')")
+    assert c.execute("SELECT COUNT(*) FROM audit_logg WHERE tabell = 'anvandare' AND efter LIKE '%SYSADMIN%'").fetchone()[0] == 0
+    c.close()

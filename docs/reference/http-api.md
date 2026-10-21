@@ -54,7 +54,10 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `GET` | `/` | logged in | Idag: to do now, ongoing processes, since last time, and documents to review (the auditor sees the log) |
 | `GET` | `/hamtlankar` | ADMIN, BESLUTSFATTARE | Download links: a list of all links (active first, inactive kept for reactivation and statistics), what is in it, how many times it was downloaded, days left; extend days or downloads |
 | `GET` | `/sedan-sist` | logged in | Since last time: all notices and what other users have done since your previous login |
-| `GET` | `/arenden/{id}` | logged in (REVISOR reads) | A case |
+| `GET` | `/arenden/{id}` | logged in (REVISOR reads) | A case. For a student case the diarium shows number, heading, status and documents only; the principal gets a link to EHT |
+| `GET` | `/eht` | EHT, BESLUTSFATTARE | The EHT portal: tasks waiting for you, student cases nobody has taken (*Jag tar ärendet*), a form for a new student case, and the list of open (or `?visa=alla`: all) student cases |
+| `GET` | `/eht/arenden/{id}` | EHT, BESLUTSFATTARE | A student case in EHT: tasks, owner and deadline, participants, files and notes, and closing with a written result. 404 for a case that is not a student case |
+| `GET` | `/eht/filer/{fil_id}` | EHT, BESLUTSFATTARE | A file in a student case (logged). 404 for any other file |
 | `GET` | `/begaran` | logged in | Redirects (303) to `/sok?visa=arenden&typ=begaran`. Open requests are on Idag; new ones are registered in Skapa |
 | `GET` | `/begaran/{id}` | ADMIN, BESLUTSFATTARE | A request, with the next step |
 | `GET` | `/beslut` | logged in | Redirects (303) to Idag. The list of requests to decide is on Idag |
@@ -154,16 +157,19 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 
 | Method | Path | Who | Does |
 |---|---|---|---|
-| `POST` | `/api/arenden` | ADMIN, BESLUTSFATTARE | Create a case, optionally with a document. Field `typ`: a code from `ARENDE_TYPER` (default `ARENDE`, shown as Allmän) |
+| `POST` | `/api/arenden` | ADMIN, BESLUTSFATTARE, EHT | Create a case, optionally with a document. Field `typ`: a code from `ARENDE_TYPER` (default `ARENDE`, shown as Allmän). EHT creates only student cases, without a document. A student case created by EHT or the principal gets them as owner and its fixed tasks, and redirects to `/eht/arenden/{id}` |
 | `POST` | `/api/arenden/{aid}/ta-bort-handling` | ADMIN, BESLUTSFATTARE | Take a document out of a case |
 | `GET` | `/api/arenden/{id}` | ADMIN, BESLUTSFATTARE | A case with its timeline (JSON) |
-| `POST` | `/api/arenden/{id}/avsluta` | ADMIN, BESLUTSFATTARE | Close a case |
+| `POST` | `/api/arenden/{id}/avsluta` | ADMIN, BESLUTSFATTARE; a student case: EHT, BESLUTSFATTARE | Close a case. A student case needs a written result (`anteckning`) and no open tasks |
 | `POST` | `/api/arenden/{id}/oppna` | ADMIN | Reopen a closed case |
+| `POST` | `/api/eht/arenden/{id}/ta` | EHT, BESLUTSFATTARE | *Jag tar ärendet*: become owner of an open student case nobody owns, and get its fixed tasks (409 if someone owns it) |
+| `POST` | `/api/eht/arenden/{id}/fil` | EHT, BESLUTSFATTARE | Add a file (`fil`, `riktning` default UPPRATTAD) to an open student case. It becomes a document in the case, which the registrar reviews |
+| `POST` | `/api/eht/arenden/{id}/anteckning` | EHT, BESLUTSFATTARE | Write a file note (`rubrik`, `text`, `typ` default MOTE, `med_vem`, `datum`) in an open student case. It becomes a document in the case |
 | `POST` | `/api/arenden/{id}/uppgifter` | ADMIN, BESLUTSFATTARE | Change a case's heading, type (`typ`, not for a begäran) and process |
-| `POST` | `/api/arenden/{id}/deltagare` | ADMIN, BESLUTSFATTARE | Add a participant to a case. A person does this, never the AI. Fields: `roll` (ELEV, VARDNADSHAVARE, PERSONAL, MOTPART, ENHET, KLASS), `namn`, `enhet`. Names live only here, never in a heading or description |
-| `POST` | `/api/arenden/{id}/uppgift` | ADMIN, BESLUTSFATTARE | Add a task to a case: what to do, who does it, and by which day. Refuses a task without an owner or a date |
-| `POST` | `/api/arenden/{id}/tilldela` | ADMIN, BESLUTSFATTARE | Say who is responsible for the case (`tilldelad_id`, an empty value removes the owner) and by which day it should be done (`tidsmal_at`, YYYY-MM-DD). The owner must be an active user who is not a REVISOR. A closed case or a begäran cannot be assigned this way |
-| `POST` | `/api/arenden/{id}/uppgift/{uppgift_id}/klar` | ADMIN, BESLUTSFATTARE | Mark a task in the case as done (409 if it already is) |
+| `POST` | `/api/arenden/{id}/deltagare` | ADMIN, BESLUTSFATTARE; a student case: EHT, BESLUTSFATTARE | Add a participant to a case. A person does this, never the AI. Fields: `roll` (ELEV, VARDNADSHAVARE, PERSONAL, MOTPART, ENHET, KLASS), `namn`, `enhet`. Names live only here, never in a heading or description |
+| `POST` | `/api/arenden/{id}/uppgift` | ADMIN, BESLUTSFATTARE; a student case: EHT, BESLUTSFATTARE | Add a task to a case: what to do, who does it, and by which day. Refuses a task without an owner or a date |
+| `POST` | `/api/arenden/{id}/tilldela` | ADMIN, BESLUTSFATTARE; a student case: EHT, BESLUTSFATTARE | Say who is responsible for the case (`tilldelad_id`, an empty value removes the owner) and by which day it should be done (`tidsmal_at`, YYYY-MM-DD). The owner must be an active user who is not a REVISOR. In a student case only EHT or the principal; EHT only in a student case. A closed case or a begäran cannot be assigned this way |
+| `POST` | `/api/arenden/{id}/uppgift/{uppgift_id}/klar` | ADMIN, BESLUTSFATTARE; a student case: EHT, BESLUTSFATTARE | Mark a task in the case as done (409 if it already is) |
 
 ## Requests and decisions
 

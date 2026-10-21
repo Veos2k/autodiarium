@@ -16,6 +16,7 @@ ANVANDARE = [  # (namn, roll, kod, delegation_ref)
     ("Bo Beslutsfattare", "BESLUTSFATTARE", "beslutsfattare-token", None),
     ("Rut Revisor", "REVISOR", "revisor-token", None),
     ("Sam Systemadmin", "SYSADMIN", "sysadmin-token", None),  # användare, roller, säkerhetskopior (2026-10-03)
+    ("Eva Elevhälsa", "EHT", "eht-token", None),  # elevhälsoteamet: bara EHT-portalen (2026-10-21)
 ]
 
 # Syntetiska handlingar (påhittade personer och händelser). Senior skriver texterna.

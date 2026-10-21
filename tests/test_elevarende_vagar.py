@@ -86,14 +86,15 @@ def lagg_uppgift_vagen(client, db, aid, text, ansvarig_id, tidsmal_at):
 def test_v01_fel_datum_gav_400_och_sparade_inte(env):
     """Ett datum som inte är ÅÅÅÅ-MM-DD ska ge 400, peka ut fältet, och inte spara något."""
     client, db = env
-    logga_in(client, "ADMIN")
+    logga_in(client, "EHT")
     aid = skapa_elevarende(client)
     bo = id_for_roll(db, "BESLUTSFATTARE")
+    fore = rader(db, "SELECT tilldelad_id FROM arende WHERE id = ?", (aid,))  # den som skapade det (E7)
     r = client.post(TILLDELA_VAG.format(aid=aid), data={"tilldelad_id": str(bo), "tidsmal_at": "2027-05-01x"},
                     headers=cid(client))
     assert r.status_code == 400, (r.status_code, r.text[:200])
     assert r.headers.get("X-Fel-Falt") == "tidsmal_at", r.headers.get("X-Fel-Falt")
-    assert rader(db, "SELECT tilldelad_id FROM arende WHERE id = ?", (aid,)) is None, \
+    assert rader(db, "SELECT tilldelad_id FROM arende WHERE id = ?", (aid,)) == fore, \
         "Ett fel datum får inte spara ansvarig"
     assert rader(db, "SELECT tidsmal_at FROM arende WHERE id = ?", (aid,)) is None
 
@@ -101,25 +102,26 @@ def test_v01_fel_datum_gav_400_och_sparade_inte(env):
 def test_v02_revisor_far_inte_vara_ansvarig(env):
     """Revisorn är utomstående och får inte ansvara för ett ärende: 400, och inget sparas."""
     client, db = env
-    logga_in(client, "ADMIN")
+    logga_in(client, "EHT")
     aid = skapa_elevarende(client)
     rut = id_for_roll(db, "REVISOR")
+    fore = rader(db, "SELECT tilldelad_id FROM arende WHERE id = ?", (aid,))  # den som skapade det (E7)
     r = client.post(TILLDELA_VAG.format(aid=aid), data={"tilldelad_id": str(rut), "tidsmal_at": "2027-05-01"},
                     headers=cid(client))
     assert r.status_code == 400, (r.status_code, r.text[:200])
     assert r.headers.get("X-Fel-Falt") == "tilldelad_id", r.headers.get("X-Fel-Falt")
-    assert rader(db, "SELECT tilldelad_id FROM arende WHERE id = ?", (aid,)) is None
+    assert rader(db, "SELECT tilldelad_id FROM arende WHERE id = ?", (aid,)) == fore
 
 
 def test_v03_revisor_poster_inte_alls(env):
     """Revisorn får inte skriva i diariet: 403 på båda vägarna."""
     client, db = env
-    logga_in(client, "ADMIN")
+    logga_in(client, "EHT")
     aid = skapa_elevarende(client)
-    uid = lagg_uppgift_vagen(client, db, aid, "Prata med klassen", id_for_roll(db, "ADMIN"), "2027-05-01")
+    uid = lagg_uppgift_vagen(client, db, aid, "Prata med klassen", id_for_roll(db, "EHT"), "2027-05-01")
     client.cookies.clear()
     logga_in(client, "REVISOR")
-    r = client.post(TILLDELA_VAG.format(aid=aid), data={"tilldelad_id": str(id_for_roll(db, "ADMIN")),
+    r = client.post(TILLDELA_VAG.format(aid=aid), data={"tilldelad_id": str(id_for_roll(db, "EHT")),
                                                         "tidsmal_at": "2027-05-01"}, headers=cid(client))
     assert r.status_code == 403, (r.status_code, r.text[:200])
     r = client.post(KLAR_VAG.format(aid=aid, uid=uid), headers=cid(client))
@@ -130,10 +132,10 @@ def test_v03_revisor_poster_inte_alls(env):
 def test_v04_uppgift_i_annat_arende_gav_404(env):
     """En uppgift som hör till ett annat ärende får inte göras klar: 404, och uppgiften står kvar."""
     client, db = env
-    logga_in(client, "ADMIN")
+    logga_in(client, "EHT")
     aid = skapa_elevarende(client)
     annat = skapa_elevarende(client)
-    uid = lagg_uppgift_vagen(client, db, aid, "Prata med klassen", id_for_roll(db, "ADMIN"), "2027-05-01")
+    uid = lagg_uppgift_vagen(client, db, aid, "Prata med klassen", id_for_roll(db, "EHT"), "2027-05-01")
     r = client.post(KLAR_VAG.format(aid=annat, uid=uid), headers=cid(client))
     assert r.status_code == 404, (r.status_code, r.text[:200])
     assert rader(db, "SELECT klar_at FROM arende_uppgift WHERE id = ?", (uid,)) is None
@@ -142,9 +144,9 @@ def test_v04_uppgift_i_annat_arende_gav_404(env):
 def test_v05_uppgift_klar_tva_ganger_gav_409(env):
     """En uppgift som redan är gjord går inte att markera igen: 409 med svensk text."""
     client, db = env
-    logga_in(client, "ADMIN")
+    logga_in(client, "EHT")
     aid = skapa_elevarende(client)
-    uid = lagg_uppgift_vagen(client, db, aid, "Prata med klassen", id_for_roll(db, "ADMIN"), "2027-05-01")
+    uid = lagg_uppgift_vagen(client, db, aid, "Prata med klassen", id_for_roll(db, "EHT"), "2027-05-01")
     r = client.post(KLAR_VAG.format(aid=aid, uid=uid), headers=cid(client))
     assert r.status_code == 200, (r.status_code, r.text[:200])
     r = client.post(KLAR_VAG.format(aid=aid, uid=uid), headers=cid(client))
@@ -155,7 +157,7 @@ def test_v05_uppgift_klar_tva_ganger_gav_409(env):
 def test_v06_tom_ansvarig_tar_bort_ansvarig(env):
     """Ett tomt val i formuläret tar bort ansvarigen (NULL) och tidsmålet."""
     client, db = env
-    logga_in(client, "ADMIN")
+    logga_in(client, "EHT")
     aid = skapa_elevarende(client)
     bo = id_for_roll(db, "BESLUTSFATTARE")
     r = client.post(TILLDELA_VAG.format(aid=aid), data={"tilldelad_id": str(bo), "tidsmal_at": "2027-05-01"},
@@ -173,14 +175,14 @@ def test_v06_tom_ansvarig_tar_bort_ansvarig(env):
 def test_v07_kvittot_stammer_i_svarshuvudet(env):
     """Efter varje väg ska kvittot stämma: det är det KlartMiddleware sätter i X-Klart."""
     client, db = env
-    logga_in(client, "ADMIN")
+    logga_in(client, "EHT")
     aid = skapa_elevarende(client)
     bo = id_for_roll(db, "BESLUTSFATTARE")
     r = client.post(TILLDELA_VAG.format(aid=aid), data={"tilldelad_id": str(bo), "tidsmal_at": "2027-05-01"},
                     headers=cid(client))
     assert r.status_code == 200, (r.status_code, r.text[:200])
     assert unquote(r.headers["X-Klart"]) == "Klart. Ansvarig och tidsmål är sparade."
-    uid = lagg_uppgift_vagen(client, db, aid, "Prata med klassen", id_for_roll(db, "ADMIN"), "2027-05-01")
+    uid = lagg_uppgift_vagen(client, db, aid, "Prata med klassen", id_for_roll(db, "EHT"), "2027-05-01")
     r = client.post(KLAR_VAG.format(aid=aid, uid=uid), headers=cid(client))
     assert r.status_code == 200, (r.status_code, r.text[:200])
     assert unquote(r.headers["X-Klart"]) == "Klart. Uppgiften är markerad som gjord."
@@ -189,15 +191,15 @@ def test_v07_kvittot_stammer_i_svarshuvudet(env):
 def test_v08_sidan_visar_markera_som_gjord_bara_for_oppen_uppgift(env):
     """På ärendesidan ska en öppen uppgift ha knappen "Markera som gjord", och en gjord uppgift inte ha den."""
     client, db = env
-    logga_in(client, "ADMIN")
+    logga_in(client, "EHT")
     aid = skapa_elevarende(client)
-    uid = lagg_uppgift_vagen(client, db, aid, "Prata med klassen", id_for_roll(db, "ADMIN"), "2027-05-01")
-    sida = client.get(f"/arenden/{aid}", follow_redirects=False)
+    uid = lagg_uppgift_vagen(client, db, aid, "Prata med klassen", id_for_roll(db, "EHT"), "2027-05-01")
+    sida = client.get(f"/eht/arenden/{aid}", follow_redirects=False)
     assert sida.status_code == 200
     assert "Markera som gjord" in sida.text, "En öppen uppgift ska ha knappen Markera som gjord"
     r = client.post(KLAR_VAG.format(aid=aid, uid=uid), headers=cid(client))
     assert r.status_code == 200, (r.status_code, r.text[:200])
-    sida = client.get(f"/arenden/{aid}", follow_redirects=False)
+    sida = client.get(f"/eht/arenden/{aid}", follow_redirects=False)
     assert sida.status_code == 200
     assert "Markera som gjord" not in sida.text, "En gjord uppgift ska inte ha knappen Markera som gjord"
     assert "Klar" in sida.text
@@ -206,13 +208,13 @@ def test_v08_sidan_visar_markera_som_gjord_bara_for_oppen_uppgift(env):
 def test_v09_sidan_visar_ansvarig_och_tidsmal(env):
     """Ansvarig och tidsmål ska synas på ärendesidan när de är satta."""
     client, db = env
-    logga_in(client, "ADMIN")
+    logga_in(client, "EHT")
     aid = skapa_elevarende(client)
     bo = id_for_roll(db, "BESLUTSFATTARE")
     r = client.post(TILLDELA_VAG.format(aid=aid), data={"tilldelad_id": str(bo), "tidsmal_at": "2027-05-01"},
                     headers=cid(client))
     assert r.status_code == 200, (r.status_code, r.text[:200])
-    sida = client.get(f"/arenden/{aid}", follow_redirects=False)
+    sida = client.get(f"/eht/arenden/{aid}", follow_redirects=False)
     assert sida.status_code == 200
     assert "Ansvarig" in sida.text
     assert KOD["BESLUTSFATTARE"][0] in sida.text, "Den ansvariges namn ska syns på ärandesidan"
@@ -224,13 +226,13 @@ def test_v10_andringarna_loggas_i_revisionsloggen_utan_namn(env):
     kanal, aktör), och inga namn får stå i raden."""
     import json
     client, db = env
-    logga_in(client, "ADMIN")
+    logga_in(client, "EHT")
     aid = skapa_elevarende(client)
     bo = id_for_roll(db, "BESLUTSFATTARE")
     r = client.post(TILLDELA_VAG.format(aid=aid), data={"tilldelad_id": str(bo), "tidsmal_at": "2027-05-01"},
                     headers=cid(client))
     assert r.status_code == 200, (r.status_code, r.text[:200])
-    uid = lagg_uppgift_vagen(client, db, aid, "Prata med klassen", id_for_roll(db, "ADMIN"), "2027-05-01")
+    uid = lagg_uppgift_vagen(client, db, aid, "Prata med klassen", id_for_roll(db, "EHT"), "2027-05-01")
     r = client.post(KLAR_VAG.format(aid=aid, uid=uid), headers=cid(client))
     assert r.status_code == 200, (r.status_code, r.text[:200])
 
@@ -243,7 +245,7 @@ def test_v10_andringarna_loggas_i_revisionsloggen_utan_namn(env):
     assert klar[1] == "arende_uppgift" and str(klar[2]) == str(uid)
     for rad in loggar:
         assert rad[5], "varje rad ska ha en kanal"
-        assert str(rad[6]) == str(id_for_roll(db, "ADMIN")), "raden ska peka på den som gjorde ändringen"
+        assert str(rad[6]) == str(id_for_roll(db, "EHT")), "raden ska peka på den som gjorde ändringen"
         fore = json.loads(rad[3])
         efter = json.loads(rad[4])
         assert isinstance(fore, dict) and isinstance(efter, dict)

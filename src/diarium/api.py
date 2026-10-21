@@ -1130,7 +1130,11 @@ async def arende(request: Request, id: int):
         row = conn.execute("SELECT * FROM arende WHERE id = ?", (id,)).fetchone()
         if not row:
             raise HTTPException(404, "Ärendet finns inte.")
-        return dict(row)
+        from .service import ELEVARENDE_TYPER, far_arbeta_i_arende
+        row = dict(row)
+        if row["typ"] in ELEVARENDE_TYPER and not far_arbeta_i_arende(user["roll"], row["typ"]):
+            row.pop("avslut_anteckning", None)  # E4: registratorn ser inte avslutet i ett elevärende
+        return row
     finally:
         conn.close()
 
@@ -1423,7 +1427,7 @@ def _rubrik_fel(e):
 @app.post("/api/arenden")
 async def arende_ny(request: Request):
     """Skapa ett ärende. handling_id: koppla handlingen till det nya ärendet."""
-    user = require_role(request, "ADMIN", "BESLUTSFATTARE")  # registratorn och beslutsfattaren registrerar
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE", "EHT")  # registratorn, beslutsfattaren och EHT registrerar
     form = await request.form()
     rubrik = " ".join(str(form.get("rubrik", "")).split())
     if not rubrik:
@@ -1437,10 +1441,13 @@ async def arende_ny(request: Request):
         # Ärendet får handlingens process (den går att ändra på ärendesidan).
         process = conn.execute("SELECT process_kod FROM handling WHERE id = ?", (int(hid),)).fetchone()[0] if hid else None
         try:
-            from .service import ARENDE_TYPER
+            from .service import ARENDE_TYPER, ELEVARENDE_TYPER, ELEVARENDE_ROLLER
             typ = str(form.get("typ", "") or "ARENDE")
             if typ not in ARENDE_TYPER:
                 raise HTTPException(400, "Välj en typ i listan.", headers={"X-Fel-Falt": "typ"})
+            # Elevhälsoteamet skapar bara elevärenden, och ser inga handlingar i diariet (E1, E3).
+            if user["roll"] == "EHT" and (typ not in ELEVARENDE_TYPER or hid):
+                raise HTTPException(403, "Elevhälsoteamet skapar bara elevärenden.")
             aid = arende_skapa(conn, rubrik, typ=typ, process_kod=process, aktor=("ANVANDARE", str(user["id"])))
         except ValueError as e:
             raise HTTPException(400, _rubrik_fel(e))
@@ -1449,6 +1456,8 @@ async def arende_ny(request: Request):
         _via_chatten(conn, form, user, "arende", aid)
         nr = conn.execute("SELECT arende_nr FROM arende WHERE id = ?", (aid,)).fetchone()[0]
         # Till ärendet, där rubriken och processen går att kontrollera och ändra direkt.
+        if typ in ELEVARENDE_TYPER and user["roll"] in ELEVARENDE_ROLLER:
+            return JSONResponse({"id": aid, "arende_nr": nr}, headers={"HX-Redirect": f"/eht/arenden/{aid}"})
         return JSONResponse({"id": aid, "arende_nr": nr}, headers={"HX-Redirect": f"/arenden/{aid}?klart=ny-arende#uppgifter"})
     finally:
         conn.close()
@@ -1733,12 +1742,35 @@ async def arende_uppgifter(request: Request, id: int):
         conn.close()
 
 
+def _far_arbeta_forst(user, id):
+    """Behörighet före kontroll av indata (slutgranskningen 2026-10-17): 404/403 innan formuläret läses."""
+    conn = get_db()
+    try:
+        return _far_arbeta(conn, user, id)
+    finally:
+        conn.close()
+
+
+def _far_arbeta(conn, user, id):
+    """E4/E5: ett elevärende sköts av elevhälsoteamet och rektorn, andra ärenden av registratorn och rektorn.
+    Returnerar ärendets typ. 404 om ärendet inte finns, 403 för fel roll."""
+    from .service import far_arbeta_i_arende
+    a = conn.execute("SELECT typ FROM arende WHERE id = ?", (id,)).fetchone()
+    if not a:
+        raise HTTPException(404, "Ärendet finns inte.")
+    if not far_arbeta_i_arende(user["roll"], a["typ"]):
+        raise HTTPException(403, "Ett elevärende sköts av elevhälsoteamet och rektorn." if user["roll"] != "EHT"
+                            else "Elevhälsoteamet arbetar bara med elevärenden.")
+    return a["typ"]
+
+
 @app.post("/api/arenden/{id}/deltagare")
 async def arende_deltagare(request: Request, id: int):
     """Lägg till en deltagare i ärendet. Bara en människa gör det: AI-stödet lägger aldrig till deltagare
     (plan: docs/plan/2026-10-21_elevarende.md)."""
     from .service import deltagare_lagg_till, DELTAGAR_ROLLER, ArendeStangt
-    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE", "EHT")
+    _far_arbeta_forst(user, id)
     form = await request.form()
     roll = str(form.get("roll", "")).strip()
     if roll not in DELTAGAR_ROLLER:
@@ -1764,7 +1796,8 @@ async def arende_deltagare(request: Request, id: int):
 async def arende_uppgift(request: Request, id: int):
     """Lägg till en uppgift i ärendet: vad som ska göras, av vem och till vilken dag. Grind 2 (plan: docs/plan/2026-10-21_elevarende.md): en uppgift utan den som ska göra den eller utan dag är bara en notering."""
     from .service import uppgift_lagg_till, ArendeStangt
-    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE", "EHT")
+    _far_arbeta_forst(user, id)
     form = await request.form()
     text = " ".join(str(form.get("text", "")).split())
     if not text:
@@ -1794,7 +1827,8 @@ async def tilldela_arende(request: Request, id: int):
     """Sätt vem som ansvarar för ärendet och senast vilken dag det ska vara klart. En tom
     tilldelad_id tar bort ansvarigen (beslut: docs/plan/2026-10-21_elevarende.md, P0.5)."""
     from .service import arende_tilldela
-    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE", "EHT")
+    _far_arbeta_forst(user, id)
     form = await request.form()
     tilldelad_id = str(form.get("tilldelad_id", "")).strip()
     tidsmal_at = str(form.get("tidsmal_at", "")).strip()
@@ -1817,7 +1851,8 @@ async def tilldela_arende(request: Request, id: int):
 async def markera_uppgift_klar(request: Request, id: int, uppgift_id: int):
     """Markera en uppgift i ärendet som gjord, så att den inte längre står som väntande (P0.6 i docs/plan/2026-10-21_elevarende.md)."""
     from .service import uppgift_klar
-    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE", "EHT")
+    _far_arbeta_forst(user, id)
     conn = get_db()
     try:
         try:
@@ -2375,7 +2410,7 @@ async def anvandare_skapa(request: Request):
     namn = str(body.get("namn") or "").strip()
     roll = body.get("roll")
     if roll not in ROLLER:
-        raise HTTPException(400, "Välj en roll: systemadmin, registrator, beslutsfattare eller revisor.")
+        raise HTTPException(400, "Välj en roll: systemadmin, registrator, beslutsfattare, revisor eller elevhälsoteamet (EHT).")
     epost_adr = konto_norm(body.get("epost"))
     if epost_adr:
         # Människor: e-post och engångslänk, lösenordet hämtas med länken (användarens regelverk 2026-10-12).
@@ -2452,9 +2487,9 @@ def _anvandare_skapa_med_epost(user, namn, roll, adr):
     return Response(status_code=204, headers={"HX-Redirect": "/installningar#anvandare-sektion"})
 
 
-ROLLER = ("SYSADMIN", "ADMIN", "BESLUTSFATTARE", "REVISOR")
+ROLLER = ("SYSADMIN", "ADMIN", "BESLUTSFATTARE", "REVISOR", "EHT")
 ROLLNAMN = {"SYSADMIN": "systemadmin", "ADMIN": "registrator", "BESLUTSFATTARE": "beslutsfattare",
-            "REVISOR": "revisor"}
+            "REVISOR": "revisor", "EHT": "elevhälsoteamet (EHT)"}
 
 
 def _sista_sysadmin(conn, rad):
@@ -3278,7 +3313,8 @@ async def begaran_brev(request: Request, id: int):
 @app.post("/api/arenden/{id}/avsluta")
 async def arende_avsluta_endpoint(request: Request, id: int):
     """Avsluta ett ärende när allt i det är klart."""
-    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE", "EHT")
+    _far_arbeta_forst(user, id)
     form = await request.form()
     conn = get_db()
     try:
@@ -3301,8 +3337,107 @@ async def arende_avsluta_endpoint(request: Request, id: int):
                 raise HTTPException(400, "Skriv vad som utreddes och vad som gjordes innan du avslutar ärendet.",
                                     headers={"X-Fel-Falt": "anteckning"})
         arende_avsluta(conn, id, anteckning or None, aktor=("ANVANDARE", str(user["id"])))
-        return Response(content=json.dumps({"ok": True}), headers={"HX-Redirect": f"/arenden/{id}"},
+        vidare = f"/eht/arenden/{id}" if a["typ"] in ELEVARENDE_TYPER else f"/arenden/{id}"
+        return Response(content=json.dumps({"ok": True}), headers={"HX-Redirect": vidare},
                         media_type="application/json")
+    finally:
+        conn.close()
+
+
+# --- EHT: elevhälsoteamets portal (användaren 2026-10-21, docs/plan/2026-10-21_eht.md) ------------------------------
+
+def _eht_arende_forst(user, id):
+    """Behörighet före kontroll av indata (slutgranskningen 2026-10-17)."""
+    conn = get_db()
+    try:
+        return _eht_arende(conn, user, id)
+    finally:
+        conn.close()
+
+
+def _eht_arende(conn, user, id):
+    """Ett öppet elevärende som användaren (EHT eller rektorn) får arbeta i. 404 annars (E3)."""
+    from .service import ELEVARENDE_TYPER, ELEVARENDE_ROLLER
+    if user["roll"] not in ELEVARENDE_ROLLER:
+        raise HTTPException(403, "Bara elevhälsoteamet och rektorn arbetar i EHT.")
+    a = conn.execute("SELECT id, typ, status FROM arende WHERE id = ?", (id,)).fetchone()
+    if not a or a["typ"] not in ELEVARENDE_TYPER:
+        raise HTTPException(404, "Elevärendet finns inte.")
+    if a["status"] == "AVSLUTAD":
+        raise HTTPException(409, "Ärendet är avslutat.")
+    return a
+
+
+@app.post("/api/eht/arenden/{id}/ta")
+async def eht_ta_arende(request: Request, id: int):
+    """"Jag tar ärendet" (E7): den som klickar blir ansvarig och får typens fasta uppgifter."""
+    from .service import arende_ta, ArendeStangt
+    user = require_role(request, "BESLUTSFATTARE", "EHT")
+    conn = get_db()
+    try:
+        _eht_arende(conn, user, id)
+        try:
+            arende_ta(conn, id, ("ANVANDARE", str(user["id"])))
+        except ArendeStangt as e:
+            raise HTTPException(409, str(e))
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        return Response(content=json.dumps({"ok": True}), media_type="application/json",
+                        headers={"HX-Redirect": f"/eht/arenden/{id}"})
+    finally:
+        conn.close()
+
+
+@app.post("/api/eht/arenden/{id}/fil")
+async def eht_fil(request: Request, id: int):
+    """Lägg en fil i elevärendet (E8). Den blir en handling i ärendet; registratorn granskar den som vanligt."""
+    from . import skapa
+    from .service import handling_koppla
+    user = require_role(request, "BESLUTSFATTARE", "EHT")
+    _eht_arende_forst(user, id)
+    form = await request.form()
+    f = form.get("fil")
+    if f is None or not getattr(f, "filename", ""):
+        raise HTTPException(400, "Välj en fil.", headers={"X-Fel-Falt": "fil"})
+    data = await f.read(MAX_FIL + 1)
+    if len(data) > MAX_FIL:
+        raise HTTPException(413, f"Filen är för stor. Största tillåtna storlek är {MAX_FIL // 1_000_000} MB.")
+    if not data:
+        raise HTTPException(400, "Filen är tom.", headers={"X-Fel-Falt": "fil"})
+    riktning = str(form.get("riktning", "") or "UPPRATTAD")
+    conn = get_db()
+    try:
+        _eht_arende(conn, user, id)
+        try:
+            hid, finns = skapa.registrera_fil(conn, get_store(), data, f.filename, f.content_type, user,
+                                              riktning=riktning, kanal="UPLOAD")
+        except ValueError as e:
+            raise HTTPException(400, str(e), headers={"X-Fel-Falt": "riktning"})
+        if finns:
+            raise HTTPException(409, "Filen finns redan i diariet. Be registratorn lägga den i ärendet.")
+        handling_koppla(conn, hid, id, aktor=("ANVANDARE", str(user["id"])))
+        return JSONResponse({"handling_id": hid}, headers={"HX-Refresh": "true"})
+    finally:
+        conn.close()
+
+
+@app.post("/api/eht/arenden/{id}/anteckning")
+async def eht_anteckning(request: Request, id: int):
+    """Skriv en tjänsteanteckning i elevärendet (E8): samtal, möte eller besök. Den blir en handling i ärendet."""
+    from . import skapa
+    user = require_role(request, "BESLUTSFATTARE", "EHT")
+    _eht_arende_forst(user, id)
+    form = await request.form()
+    datum = _skapa_datum(form.get("datum"))
+    conn = get_db()
+    try:
+        _eht_arende(conn, user, id)
+        try:
+            hid = skapa.anteckning(conn, get_store(), user, form.get("rubrik", ""), form.get("text", ""), datum,
+                                   str(form.get("typ", "") or "MOTE"), str(form.get("med_vem", "")), id)
+        except ValueError as e:
+            raise HTTPException(400, _rubrik_fel(e) if "rubrik ogiltig" in str(e) else str(e))
+        return JSONResponse({"handling_id": hid}, headers={"HX-Refresh": "true"})
     finally:
         conn.close()
 

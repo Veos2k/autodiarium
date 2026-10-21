@@ -8,6 +8,7 @@ Every person who logs in has one role. The role decides which pages they see and
 | System administrator | `SYSADMIN` | Systemadmin | Everything the registrar can do, plus users and roles, backups and the default theme |
 | Registrar | `ADMIN` | Registrator | The person who keeps the diarium: registration, requests, operator details, fees, delegation, plan, law wiki |
 | Decision-maker | `BESLUTSFATTARE` | Beslutsfattare | The principal (*rektor*) or the head of the operator |
+| Student health team | `EHT` | Elevhälsoteamet | Works only with student cases, in its own portal (`/eht`). Sees and decides nothing in the diarium |
 | Auditor | `REVISOR` | Revisor | Checks the log. Can search and browse the register entries; opens a file only with a stated reason, which is logged. Cannot change anything. |
 
 The AI assistant has **no role** in the web interface. It works only through the [MCP tools](mcp-tools.md), and it
@@ -30,12 +31,34 @@ login code). – = no.
 | Review and approve a document's details (*granska*) | ✓ | ✓ | – |
 | Edit a document's details on its page | ✓ | – | – |
 | File a document in a case, or take it out | ✓ | ✓ | – |
-| Change a case's heading and process, close a case | ✓ | ✓ | – |
+| Change a case's heading and process, close a case (not a student case: see below) | ✓ | ✓ | – |
 | Reopen a closed case | ✓ | – | – |
 | Void a registration (*makulera*) | ✓ | – | – |
 | Approve or reject correction proposals and new tags | ✓ | – | – |
 | Export the search result as CSV | ✓ | ✓ | ✓ (logged; hidden fields show as `[sekretess]`) |
 | Make a registry extract for the public (`diarieutdrag.csv`) | ✓ | – | – |
+
+### Student cases (EHT)
+
+A student case (*elevärende*: KRANKNING, KLAGOMAL, ELEVHALSA, FRANVARO, OLYCKA) is worked on by the student health team
+and the principal in the EHT portal (`/eht`), not in the diarium (user decision 2026-10-21,
+[plan](../plan/2026-10-21_eht.md)). The registrar sees the case's number, heading, status and documents, never its
+participants, tasks, owner or closing note.
+
+| Action | Student health team | Decision-maker | Registrar | Auditor |
+|---|---|---|---|---|
+| See the EHT portal: my tasks, open and closed student cases | ✓ | ✓ | – | – |
+| Create a student case (type and a heading without names) and get its fixed tasks | ✓ | ✓ | ✓ (no owner, no tasks; EHT takes it with *Jag tar ärendet*) | – |
+| Take a case nobody owns (*Jag tar ärendet*) | ✓ | ✓ | – | – |
+| Participants, tasks, owner and deadline | ✓ | ✓ | – | – |
+| Be the owner of a case or a task | ✓ | ✓ | – | – |
+| Add a file or a file note (it becomes a document; the registrar reviews it) | ✓ | ✓ | ✓ (in the diarium) | – |
+| Close the case when all tasks are done, with a written result (not a decision) | ✓ | ✓ | – | – |
+| Decide anything that can be appealed | – | D | – | – |
+| See the diarium (Idag, Sök, Bläddra, documents outside student cases) | – | ✓ | ✓ | Read only |
+
+Every other page sends an EHT user to `/eht`, and every other API route answers 403 (`EHT_VAGAR` in `auth.py`). The
+team never gets the right to decide: a person who becomes EHT loses it.
 
 ### Requests and decisions
 
@@ -71,7 +94,7 @@ The auditor's start page is the log. Everyone's actions are in the log, includin
 | Users: add, deactivate, new login code, **change role** (logged with before and after) | ✓ | – | – | – |
 | The default theme for everyone | ✓ | – | – | – |
 | **Säkerhetskopia**: copies, restore, exports, archive packages, settings, approve AI requests | ✓ | – | – | – |
-| Own account: theme, date format, log out everywhere | ✓ | ✓ | ✓ | ✓ |
+| Own account: theme, date format, log out everywhere | ✓ | ✓ | ✓ | ✓ (and EHT) |
 
 There must always be at least one active system administrator: the last one cannot be deactivated or given another
 role, and nobody can change their own role. A database from before the role existed is upgraded on start: the first

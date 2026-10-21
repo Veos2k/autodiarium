@@ -4,6 +4,7 @@ Cookien innehåller aldrig användarens kod, bara ett slumpat sessions-id. Datab
 sessions-id:ts hash. En session upphör efter en tid utan aktivitet och efter en arbetsdag, och när
 användaren loggar ut eller inaktiveras. API-klienter (MCP, skript) använder fortfarande Bearer-kod.
 """
+import re
 import hashlib
 import secrets
 import threading
@@ -138,7 +139,8 @@ def adress(request):
 def anvandare(conn, request):
     """Bearer-kod (API-klienter) eller sessionscookie (webbläsaren).
 
-    En felaktig Bearer-kod räknas i samma spärr som inloggningsformuläret, så att koder inte kan gissas via API:t."""
+    En felaktig Bearer-kod räknas i samma spärr som inloggningsformuläret, så att koder inte kan gissas via API:t.
+    En EHT-användare släpps bara till sina egna vägar (eht_grind)."""
     auth = request.headers.get("authorization", "")
     if auth.startswith("Bearer "):
         nyckel = adress(request)
@@ -147,8 +149,39 @@ def anvandare(conn, request):
         user = fran_kod(conn, auth[7:])
         if user is None:
             SPARR.misslyckad(nyckel)
+        return eht_grind(user, request)
+    return eht_grind(fran_session(conn, request.cookies.get("token")), request)
+
+
+# Elevhälsoteamet (EHT) ser och beslutar aldrig något i diariet (användaren 2026-10-21, docs/plan/2026-10-21_eht.md E1).
+# Allt som inte står här är stängt för EHT, också vägar som läggs till senare. Elevärendevägarna i api.py kontrollerar
+# dessutom att ärendet är ett elevärende.
+EHT_VAGAR = re.compile(
+    r"^/(eht(/.*)?"
+    r"|api/eht/.*"
+    r"|api/arenden"
+    r"|api/arenden/\d+/(deltagare|uppgift|uppgift/\d+/klar|tilldela|avsluta)"
+    r"|mitt-konto|api/konto/(tema|rorelse|datumformat|loggut-overallt)"
+    r"|loggut|epost-verifiera(/skicka|/kod)?|tema\.css)$")
+
+
+def eht_far(path):
+    """Får en EHT-användare använda vägen?"""
+    return bool(EHT_VAGAR.match(path or ""))
+
+
+def eht_grind(user, request):
+    """Släpp igenom användaren, utom en EHT-användare på en väg utanför EHT_VAGAR: en sida skickar till /eht,
+    ett API-anrop får 403."""
+    if not user or user.get("roll") != "EHT":
         return user
-    return fran_session(conn, request.cookies.get("token"))
+    path = request.scope.get("path", "")
+    if eht_far(path):
+        return user
+    from fastapi import HTTPException
+    if path.startswith("/api/"):
+        raise HTTPException(403, "Elevhälsoteamet arbetar bara i EHT.")
+    raise HTTPException(303, None, headers={"Location": "/eht"})
 
 
 class Sparr:

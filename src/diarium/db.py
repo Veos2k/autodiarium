@@ -162,7 +162,7 @@ CREATE TABLE IF NOT EXISTS anvandare (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     namn TEXT NOT NULL,
     epost TEXT,
-    roll TEXT NOT NULL CHECK(roll IN ('SYSADMIN','ADMIN','BESLUTSFATTARE','REVISOR')),
+    roll TEXT NOT NULL CHECK(roll IN ('SYSADMIN','ADMIN','BESLUTSFATTARE','REVISOR','EHT')),
     aktiv INTEGER NOT NULL DEFAULT 1,
     delegation_ref TEXT,
     token_hash TEXT,
@@ -648,15 +648,16 @@ def _nya_kolumner(conn):
 
 
 def _roll_sysadmin(conn):
-    """Rollen SYSADMIN (systemadmin, 2026-10-03). Äldre databaser har en CHECK utan den: bygg om tabellen
-    anvandare (SQLite kan inte ändra en CHECK). Den första aktiva registratorn blir systemadmin,
-    så att någon kan sköta användarna och säkerhetskopiorna. Det loggas."""
+    """Rollerna SYSADMIN (systemadmin, 2026-10-03) och EHT (elevhälsoteamet, 2026-10-21). Äldre databaser har en
+    CHECK utan dem: bygg om tabellen anvandare (SQLite kan inte ändra en CHECK). Saknades SYSADMIN blir den första
+    aktiva registratorn systemadmin, så att någon kan sköta användarna och säkerhetskopiorna. Det loggas."""
     rad = conn.execute("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'anvandare'").fetchone()
-    if not rad or "SYSADMIN" in rad[0]:
+    if not rad or ("'SYSADMIN'" in rad[0] and "'EHT'" in rad[0]):
         return
+    utan_sysadmin = "'SYSADMIN'" not in rad[0]
     import re
     ny = re.sub(r"CHECK\s*\(\s*roll IN \([^)]*\)\s*\)",
-                "CHECK(roll IN ('SYSADMIN','ADMIN','BESLUTSFATTARE','REVISOR'))", rad[0], count=1)
+                "CHECK(roll IN ('SYSADMIN','ADMIN','BESLUTSFATTARE','REVISOR','EHT'))", rad[0], count=1)
     ny = re.sub(r"^CREATE TABLE (IF NOT EXISTS )?\"?anvandare\"?", "CREATE TABLE anvandare_ny", ny, count=1)
     kol = ", ".join(r[1] for r in conn.execute("PRAGMA table_info(anvandare)"))
     conn.commit()
@@ -668,7 +669,7 @@ def _roll_sysadmin(conn):
             conn.execute("DROP TABLE anvandare")
             conn.execute("ALTER TABLE anvandare_ny RENAME TO anvandare")
             forsta = conn.execute("SELECT MIN(id) FROM anvandare WHERE roll = 'ADMIN' AND aktiv = 1").fetchone()[0]
-            if forsta and conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'audit_logg'").fetchone():
+            if utan_sysadmin and forsta and conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'audit_logg'").fetchone():
                 conn.execute("UPDATE anvandare SET roll = 'SYSADMIN' WHERE id = ?", (forsta,))
                 logg(conn, "SYSTEM", "UPDATE", "anvandare", forsta, fore=json.dumps({"roll": "ADMIN"}),
                      efter=json.dumps({"roll": "SYSADMIN"}), orsak="Ny roll systemadmin (uppgradering)")

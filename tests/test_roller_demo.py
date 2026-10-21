@@ -75,7 +75,7 @@ def test_demolage_snabbinloggning(env, monkeypatch):
     monkeypatch.setenv("DIARIUM_DEMO", "1")
     soup = BeautifulSoup(client.get("/inlogg").text, "html.parser")
     former = soup.select("form.demo-inlogg")
-    assert len(former) == 4  # också systemadminen (2026-10-03)
+    assert len(former) == 5  # också systemadminen (2026-10-03) och elevhälsoteamet (2026-10-21)
     texter = " ".join(f.get_text(" ", strip=True) for f in former)
     for namn, _ in KOD.values():
         assert namn in texter

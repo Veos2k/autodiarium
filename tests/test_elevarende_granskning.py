@@ -1,7 +1,8 @@
 """Fel som den juridiska granskningen 2026-10-21 hittade i elevärendet (plan: docs/plan/2026-10-21_elevarende.md).
 
 1. Deltagare och uppgifter försvann från ärendesidan när ärendet avslutades: listorna låg i formuläret för öppna
-   ärenden. Nu syns de i efterhand för registratorn och beslutsfattaren, men aldrig för revisorn.
+   ärenden. Nu syns de i efterhand i EHT för elevhälsoteamet och rektorn, men aldrig för revisorn (och från
+   2026-10-21 inte för registratorn: docs/plan/2026-10-21_eht.md).
 2. Ett ärende fick alltid 7 års bevarandetid, också ett elevhälsoärende där planen säger 10 år.
 Allt går genom HTTP, som en människa gör (AGENTS.md T1).
 """
@@ -19,12 +20,12 @@ UPPGIFT = "Samtal med vårdnadshavarna"
 
 
 def _avslutat_arende_med_deltagare(client, db):
-    logga_in(client, "ADMIN")
+    logga_in(client, "EHT")
     aid = skapa_elevarende(client)
     r = client.post(DELTAGARE_VAG.format(aid=aid), headers=cid(client), data={"roll": "ELEV", "namn": ELEV, "enhet": "4B"})
     assert r.status_code == 200, r.text[:200]
     r = client.post(UPPGIFT_VAG.format(aid=aid), headers=cid(client),
-                    data={"text": UPPGIFT, "ansvarig": str(id_for_roll(db, "ADMIN")), "tidsmal_at": "2027-05-01"})
+                    data={"text": UPPGIFT, "ansvarig": str(id_for_roll(db, "EHT")), "tidsmal_at": "2027-05-01"})
     assert r.status_code == 200, r.text[:200]
     uid = rader(db, "SELECT id FROM arende_uppgift WHERE arende_id = ?", (aid,))
     assert client.post(f"/api/arenden/{aid}/uppgift/{uid}/klar", headers=cid(client)).status_code == 200
@@ -36,20 +37,28 @@ def _avslutat_arende_med_deltagare(client, db):
 
 
 def test_avslutat_arende_visar_deltagare_och_uppgifter(env):
+    """I efterhand ser elevhälsoteamet och rektorn i EHT vilka som hörde till ärendet och vad som gjordes. Ett elevärende
+    sköts i EHT: registratorn ser dem inte i diariet (docs/plan/2026-10-21_eht.md E4)."""
     client, db = env
     aid = _avslutat_arende_med_deltagare(client, db)
-    for roll in ("ADMIN", "BESLUTSFATTARE"):
+    for roll in ("EHT", "BESLUTSFATTARE"):
         client.cookies.clear()
         logga_in(client, roll)
-        r = client.get(f"/arenden/{aid}")
+        r = client.get(f"/eht/arenden/{aid}")
         assert r.status_code == 200, r.text[:200]
-        del_ = BeautifulSoup(r.text, "html.parser").find(id="deltagare-och-uppgifter")
-        assert del_ is not None, f"{roll}: deltagare och uppgifter syns inte när ärendet är avslutat"
-        text = del_.get_text(" ")
-        assert ELEV in text and UPPGIFT in text, roll
+        soup = BeautifulSoup(r.text, "html.parser")
+        del_, upp = soup.find(id="deltagare"), soup.find(id="uppgifter")
+        assert del_ is not None and upp is not None, f"{roll}: deltagare och uppgifter syns inte när ärendet är avslutat"
+        assert ELEV in del_.get_text(" ") and UPPGIFT in upp.get_text(" "), roll
         # Ett avslutat ärende ändras inte: inga formulär och ingen knapp Markera som gjord.
-        assert del_.find("form") is None, f"{roll}: ett avslutat ärende har formulär för deltagare eller uppgifter"
-        assert "Markera som gjord" not in text
+        assert del_.find("form") is None and upp.find("form") is None, \
+            f"{roll}: ett avslutat ärende har formulär för deltagare eller uppgifter"
+        assert "Markera som gjord" not in r.text
+    client.cookies.clear()
+    logga_in(client, "ADMIN")
+    r = client.get(f"/arenden/{aid}")
+    assert r.status_code == 200, r.text[:200]
+    assert ELEV not in r.text and UPPGIFT not in r.text, "Registratorn ser elevärendets deltagare eller uppgifter"
 
 
 def test_revisorn_ser_aldrig_deltagarna(env):
@@ -99,11 +108,14 @@ def test_avslutat_arende_andras_inte(env):
     r = client.post(DELTAGARE_VAG.format(aid=aid), headers=cid(client), data={"roll": "ELEV", "namn": "Ny Person"})
     assert r.status_code == 409, (r.status_code, r.text[:200])
     r = client.post(UPPGIFT_VAG.format(aid=aid), headers=cid(client),
-                    data={"text": "En till", "ansvarig": str(id_for_roll(db, "ADMIN")), "tidsmal_at": "2027-05-01"})
+                    data={"text": "En till", "ansvarig": str(id_for_roll(db, "EHT")), "tidsmal_at": "2027-05-01"})
     assert r.status_code == 409, (r.status_code, r.text[:200])
     assert rader(db, "SELECT COUNT(*) FROM arende_deltagare WHERE arende_id = ?", (aid,)) == 1
     assert rader(db, "SELECT COUNT(*) FROM arende_uppgift WHERE arende_id = ?", (aid,)) == 1
     # Ett vanligt ärende (inte elevärende) kan avslutas med en öppen uppgift. Den går sedan inte att markera.
+    # Det sköts av registratorn, inte av elevhälsoteamet.
+    client.cookies.clear()
+    logga_in(client, "ADMIN")
     r = client.post("/api/arenden", data={"rubrik": "Avtal med leverantör", "typ": "AVTAL"}, headers=cid(client))
     assert r.status_code == 200, r.text[:200]
     vanligt = r.json()["id"]
@@ -122,7 +134,7 @@ def test_avslutat_arende_andras_inte(env):
 def test_revisorn_kan_inte_fa_en_uppgift(env):
     """R4: revisorn ansvarar aldrig för något, inte heller för en uppgift (vägen, inte bara listan i formuläret)."""
     client, db = env
-    logga_in(client, "ADMIN")
+    logga_in(client, "EHT")
     aid = skapa_elevarende(client)
     r = client.post(UPPGIFT_VAG.format(aid=aid), headers=cid(client),
                     data={"text": "Granska", "ansvarig": str(id_for_roll(db, "REVISOR")), "tidsmal_at": "2027-05-01"})
@@ -142,7 +154,7 @@ def test_avslutsanteckningen_sparas_i_arendet_inte_i_loggen(env):
                  (str(aid), "%åtgärder vidtagna%")) == 0
     client.cookies.clear()
     logga_in(client, "BESLUTSFATTARE")
-    assert text in client.get(f"/arenden/{aid}").text
+    assert text in client.get(f"/eht/arenden/{aid}").text
     client.cookies.clear()
     logga_in(client, "REVISOR")
     export = client.get("/api/logg/export")

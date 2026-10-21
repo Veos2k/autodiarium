@@ -246,11 +246,11 @@ def test_p0_05_rektor_ser_att_uppgift_ar_tre_dagar_sen(env):
 
 def test_p0_06_elevarende_avslutas_ej_utan_resultat_eller_med_oppen_uppgift(env):
     client, db = env
-    logga_in(client, "ADMIN")
+    logga_in(client, "EHT")
     aid = skapa_elevarende(client)
     r = client.post(f"/api/arenden/{aid}/avsluta", data={"anteckning": ""}, headers=cid(client))
     assert r.status_code == 400, (r.status_code, r.text[:200])
-    lagg_uppgift(db, aid, "Prata med klassen", id_for_roll(db, "ADMIN"), "2027-05-01")
+    lagg_uppgift(db, aid, "Prata med klassen", id_for_roll(db, "EHT"), "2027-05-01")
     r = client.post(f"/api/arenden/{aid}/avsluta", data={"anteckning": "Utrett, samtal med eleverna hållna."},
                     headers=cid(client))
     assert r.status_code == 409, (r.status_code, r.text[:200])
@@ -260,10 +260,10 @@ def test_p0_06_elevarende_avslutas_ej_utan_resultat_eller_med_oppen_uppgift(env)
 def test_p0_07_elevarende_avslutas_genom_sidan_utan_sql(env):
     """Hela vägen genom gränssnittet: uppgift, gjord, resultat, avslutat. Ingen rad sätts in med SQL."""
     client, db = env
-    logga_in(client, "ADMIN")
+    logga_in(client, "EHT")
     aid = skapa_elevarende(client)
     r = client.post(UPPGIFT_VAG.format(aid=aid), headers=cid(client),
-                    data={"text": "Prata med klassen", "ansvarig": str(id_for_roll(db, "ADMIN")), "tidsmal_at": "2027-05-01"})
+                    data={"text": "Prata med klassen", "ansvarig": str(id_for_roll(db, "EHT")), "tidsmal_at": "2027-05-01"})
     assert r.status_code == 200, r.text[:200]
     uid = rader(db, "SELECT id FROM arende_uppgift WHERE arende_id = ?", (aid,))
     r = client.post(f"/api/arenden/{aid}/uppgift/{uid}/klar", headers=cid(client))
@@ -278,7 +278,7 @@ def test_p0_07_elevarende_avslutas_genom_sidan_utan_sql(env):
 def test_p0_07b_arende_kan_tilldelas_genom_sidan(env):
     """Ansvarig och tidsmål sätts på ärendet genom gränssnittet, och syns sedan i Väntar på dig för den ansvarige."""
     client, db = env
-    logga_in(client, "ADMIN")
+    logga_in(client, "EHT")
     aid = skapa_elevarende(client)
     bo = id_for_roll(db, "BESLUTSFATTARE")
     r = client.post(f"/api/arenden/{aid}/tilldela", data={"tilldelad_id": str(bo), "tidsmal_at": "2027-05-01"},
@@ -311,7 +311,7 @@ def test_p0_08_uppgift_sparas_ej_utan_ansvarig_och_datum(env):
     """Grind 2: en uppgift utan ansvarig och utan tidsmal_at sparas inte – vägen svarar 400
     och ingen rad hamnar i arende_uppgift."""
     client, db = env
-    logga_in(client, "ADMIN")
+    logga_in(client, "EHT")
     aid = skapa_elevarende(client)
     r = client.post(UPPGIFT_VAG.format(aid=aid), data={"text": "Ring hemmet."}, headers=cid(client))
     assert r.status_code == 400, (f"En uppgift utan ansvarig och datum ska sparas ej "
@@ -320,7 +320,7 @@ def test_p0_08_uppgift_sparas_ej_utan_ansvarig_och_datum(env):
         "Ingen uppgift får sparas utan ansvarig och datum"
     # Halvkorgen: ansvarig men inget datum.
     r = client.post(UPPGIFT_VAG.format(aid=aid),
-                    data={"text": "Ring hemmet.", "ansvarig": str(id_for_roll(db, "ADMIN"))}, headers=cid(client))
+                    data={"text": "Ring hemmet.", "ansvarig": str(id_for_roll(db, "EHT"))}, headers=cid(client))
     assert r.status_code == 400, f"En uppgift utan tidsmal_at ska sparas ej (svar {r.status_code})"
     assert rader(db, "SELECT COUNT(*) FROM arende_uppgift WHERE arende_id = ?", (aid,)) == 0
 
@@ -328,14 +328,14 @@ def test_p0_08_uppgift_sparas_ej_utan_ansvarig_och_datum(env):
 def test_p0_09_uppgift_sparas_med_ansvarig_och_datum(env):
     """Grind 2, andra sidan: med ansvarig och tidsmal_at sparas uppgiften, med rätt kopplingar."""
     client, db = env
-    logga_in(client, "ADMIN")
+    logga_in(client, "EHT")
     aid = skapa_elevarende(client)
-    rita_id = id_for_roll(db, "ADMIN")
-    data = {"text": "Ring hemmet.", "ansvarig": str(rita_id), "tidsmal_at": "2027-05-01"}
+    eva_id = id_for_roll(db, "EHT")
+    data = {"text": "Ring hemmet.", "ansvarig": str(eva_id), "tidsmal_at": "2027-05-01"}
     r = client.post(UPPGIFT_VAG.format(aid=aid), data=data, headers=cid(client))
     assert r.status_code == 200, (r.status_code, r.text[:200])
     assert rader(db, "SELECT COUNT(*) FROM arende_uppgift WHERE arende_id = ? AND ansvarig = ? "
-                     "AND tidsmal_at = '2027-05-01' AND text = 'Ring hemmet.'", (aid, rita_id)) == 1
+                     "AND tidsmal_at = '2027-05-01' AND text = 'Ring hemmet.'", (aid, eva_id)) == 1
 
 
 # ---------------------------------------------------------------- Krav 6
@@ -345,7 +345,7 @@ def test_p0_10_deltagare_elev_far_namn_i_deltagartabellen(env):
     """En deltagare med roll ELEV får namn i arende_deltagare (via deltagarvägen), och namnet
     syns för behörig personal i deltagarlistan på ärendesidan."""
     client, db = env
-    logga_in(client, "ADMIN")
+    logga_in(client, "EHT")
     aid = skapa_elevarende(client)
     r = client.post(DELTAGARE_VAG.format(aid=aid), data={"roll": "ELEV", "namn": ELEV, "enhet": "4B"},
                     headers=cid(client))
@@ -353,9 +353,9 @@ def test_p0_10_deltagare_elev_far_namn_i_deltagartabellen(env):
                                   f"{r.text[:200]})")
     assert rader(db, "SELECT COUNT(*) FROM arende_deltagare WHERE arende_id = ? AND roll = 'ELEV' "
                      "AND namn = ?", (aid, ELEV)) == 1, "Eleven ska finnas i deltagartabellen med sitt namn"
-    sida = client.get(f"/arenden/{aid}", follow_redirects=False)
+    sida = client.get(f"/eht/arenden/{aid}", follow_redirects=False)
     assert sida.status_code == 200
-    assert ELEV in sida.text, "Namnet ska synas i deltagarlistan för behörig personal (registratorn)"
+    assert ELEV in sida.text, "Namnet ska synas i deltagarlistan för behörig personal (elevhälsoteamet, i EHT)"
 
 
 def test_p0_11_elevens_namn_syns_aldrig_offentligt(env):
@@ -403,11 +403,11 @@ def test_p0_12_skyddad_identitet_behandlas_som_alla_andra(env):
     skiljas från andra elever på något sätt (då vet ingen). Det finns ingen markering: deltagaren läggs till genom
     sidan som alla andra, och sidan visar inget ord om skyddad identitet."""
     client, db = env
-    logga_in(client, "ADMIN")
+    logga_in(client, "EHT")
     aid = skapa_elevarende(client)
     r = client.post(DELTAGARE_VAG.format(aid=aid), headers=cid(client), data={"roll": "ELEV", "namn": SKYDDAD_ELEV})
     assert r.status_code == 200, r.text[:200]
-    sida = client.get(f"/arenden/{aid}", follow_redirects=False)
+    sida = client.get(f"/eht/arenden/{aid}", follow_redirects=False)
     assert sida.status_code == 200
     assert SKYDDAD_ELEV in sida.text, "Deltagaren ska synas för behörig personal"
     assert "skyddad identitet" not in sida.text.lower(), "Sidan får inte peka ut en elev med skyddad identitet"
@@ -441,13 +441,13 @@ def test_p0_14_uppgift_listas_pa_arendesidan(env):
     """Uppgiften syns på ärendets sida för behörig personal: texten, den ansvarige och att den är öppen
     (v4: uppgiften bär ärendet, utan den är ärendet en pärm med ett nummer)."""
     client, db = env
-    logga_in(client, "ADMIN")
+    logga_in(client, "EHT")
     aid = skapa_elevarende(client)
     r = client.post(UPPGIFT_VAG.format(aid=aid),
                     data={"text": "Följ upp samtalet med hemmet", "ansvarig": str(id_for_roll(db, "BESLUTSFATTARE")),
                           "tidsmal_at": "2027-05-01"}, headers=cid(client))
     assert r.status_code == 200, (r.status_code, r.text[:200])
-    sida = client.get(f"/arenden/{aid}", follow_redirects=False)
+    sida = client.get(f"/eht/arenden/{aid}", follow_redirects=False)
     assert sida.status_code == 200
     assert "Följ upp samtalet med hemmet" in sida.text, "Uppgiften ska listas på ärendets sida"
     assert "Bo" in sida.text, "Den som ska göra uppgiften ska synas i listan"

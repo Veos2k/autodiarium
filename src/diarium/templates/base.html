@@ -23,15 +23,19 @@
 
     <header class="topp">
         <div class="topp-inre">
-            {% if user %}<a class="marke" href="/"><img class="marke-logga" src="{{ statisk('favicon.svg') }}" alt="" width="28" height="28">Autodiarium</a>
+            {# Elevhälsoteamet arbetar bara i EHT och ser ingenting i diariet (docs/plan/2026-10-21_eht.md E1). #}
+            {% set eht_anv = user and user.roll == "EHT" %}
+            {% if user %}<a class="marke" href="{{ '/eht' if eht_anv else '/' }}"><img class="marke-logga" src="{{ statisk('favicon.svg') }}" alt="" width="28" height="28">Autodiarium</a>
             {% else %}<span class="marke"><img class="marke-logga" src="{{ statisk('favicon.svg') }}" alt="" width="28" height="28">Autodiarium</span>{% endif %}
             {# Begäran och Beslut nås från Idag (Att göra nu), inte från menyn (användaren 2026-10-11: mindre är mer). #}
             {% set active = 'idag' if active in ('begaran', 'beslut') else active %}
             <nav class="nav" aria-label="Huvudmeny">
-                {% if user %}<a href="/" class="{% if active == 'idag' %}active{% endif %}"{% if active == 'idag' %} aria-current="page"{% endif %}>Idag</a>
+                {% if eht_anv %}<a href="/eht" class="active" aria-current="page">Elevärenden</a>
+                {% elif user %}<a href="/" class="{% if active == 'idag' %}active{% endif %}"{% if active == 'idag' %} aria-current="page"{% endif %}>Idag</a>
                 {% elif portal_pa %}<a href="/oppet" class="{% if active == 'bladdra' %}active{% endif %}"{% if active == 'bladdra' %} aria-current="page"{% endif %}>Öppet diarium</a>{% endif %}
                 {# Revisorn ser Sök, Bläddra, Statistik och Granskning (läsåtkomst, användaren 2026-10-11). #}
-                {% if user %}
+                {% if user and not eht_anv %}
+                {% if user.roll == "BESLUTSFATTARE" %}<a href="/eht" class="{% if active == 'eht' %}active{% endif %}"{% if active == 'eht' %} aria-current="page"{% endif %}>EHT</a>{% endif %}
                 {% if user.roll in ("ADMIN", "BESLUTSFATTARE") %}<a href="/skapa" class="{% if active == 'skapa' %}active{% endif %}"{% if active == 'skapa' %} aria-current="page"{% endif %}>Skapa</a>{% endif %}
                 <a href="/sok" class="{% if active == 'sok' %}active{% endif %}"{% if active == 'sok' %} aria-current="page"{% endif %}>Sök</a>
                 <a href="/bladdra" class="{% if active == 'bladdra' %}active{% endif %}"{% if active == 'bladdra' %} aria-current="page"{% endif %}>Bläddra</a>
@@ -44,8 +48,10 @@
                 {% endif %}
             </nav>
             <nav class="nav ikoner" aria-label="Hjälp och konto">
+                {% if not eht_anv %}
                 <a href="/wiki" class="ikonlank forsta-ikon{% if active == 'wiki' %} active{% endif %}"{% if active == 'wiki' %} aria-current="page"{% endif %} title="Lagwiki">{{ ikon("lagbok") }}<span class="dold">Lagwiki</span></a>
                 <a href="/hjalp" class="ikonlank{% if active == 'hjalp' %} active{% endif %}"{% if active == 'hjalp' %} aria-current="page"{% endif %} title="Hjälp">{{ ikon("hjalp") }}<span class="dold">Hjälp</span></a>
+                {% endif %}
                 {% if user and user.roll == "ADMIN" %}
                 <a href="/installningar" class="ikonlank{% if active == 'installningar' %} active{% endif %}"{% if active == 'installningar' %} aria-current="page"{% endif %} title="Inställningar">{{ ikon("installningar") }}<span class="dold">Inställningar</span></a>
                 {% endif %}
@@ -69,7 +75,7 @@
         </details>{% endif %}
         {% block content %}{% endblock %}
     </main>
-    {% if user %}
+    {% if user and not eht_anv %}
     <details class="chatt" id="chatt">
         <summary title="Fråga AI">{{ ikon("chatt") }}<span>Fråga AI</span><span class="chatt-minimera" title="Minimera chatten" aria-hidden="true">{{ ikon("minimera") }}</span></summary>
         <div class="chatt-inre">

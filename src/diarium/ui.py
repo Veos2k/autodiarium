@@ -283,7 +283,7 @@ BEGARAN_STEG = {"NY": 2, "BESLUTAD": 4, "EXPEDIERAD": 5, "MAKULERAD": 5}
 
 
 
-DEMO_KODER = ("admin-token", "beslutsfattare-token", "revisor-token", "sysadmin-token")
+DEMO_KODER = ("admin-token", "beslutsfattare-token", "revisor-token", "sysadmin-token", "eht-token")
 
 
 def demo_kod(conn, user):
@@ -1629,8 +1629,9 @@ def register_ui_routes(app):
                 "AND sekretess_ai_at IS NULL AND sekretess_ai_begard_at IS NULL "
                 "AND COALESCE(sekretess_lagrum, '') IN ('', '[]', 'null')", (id,)).fetchone()[0]
             from .service import deltagar_lista, uppgift_lista, arende_fas, DELTAGAR_ROLLER, ELEVARENDE_TYPER
-            ansvariga = [dict(r) for r in conn.execute(
-                "SELECT id, namn FROM anvandare WHERE aktiv = 1 AND roll != 'REVISOR' ORDER BY namn")]  # R4: aldrig revisorn
+            ansvariga = [dict(r) for r in conn.execute(  # R4: aldrig revisorn; E6: elevhälsoteamet bara i elevärenden
+                "SELECT id, namn FROM anvandare WHERE aktiv = 1 AND roll IN ('SYSADMIN', 'ADMIN', 'BESLUTSFATTARE') "
+                "ORDER BY namn")]
             html = render_template("arende.html", {
                 "active": aktiv, "mal": svc_mal_dagar(conn), "oprovade": oprovade,
                 "deltagare": deltagar_lista(conn, id), "uppgifter": uppgift_lista(conn, id),
@@ -1653,6 +1654,123 @@ def register_ui_routes(app):
                 "max_filer": _skapa.MAX_FILER, "idag": datetime.now(ZoneInfo("Europe/Stockholm")).strftime("%Y-%m-%d"),
             })
             return Response(html, media_type="text/html")
+        finally:
+            conn.close()
+
+    # --- EHT: elevhälsoteamets portal (användaren 2026-10-21, docs/plan/2026-10-21_eht.md) --------------------------
+    def _eht_user(request):
+        user = require_user(request)
+        if user["roll"] not in ("EHT", "BESLUTSFATTARE"):
+            raise HTTPException(403, "Bara elevhälsoteamet och rektorn arbetar i EHT.")
+        return user
+
+    def _eht_ansvariga(conn):
+        """E6: elevhälsoteamet och rektorn, aldrig registratorn eller revisorn."""
+        return [dict(r) for r in conn.execute(
+            "SELECT id, namn FROM anvandare WHERE aktiv = 1 AND roll IN ('EHT', 'BESLUTSFATTARE') ORDER BY namn")]
+
+    def _dag_kvar(dag):
+        """Bricka för en dag (ÅÅÅÅ-MM-DD): räknas till dagens slut, så att i dag är "Senast i dag"."""
+        if not dag:
+            return None
+        return _tid_kvar_filter(str(dag)[:10] + "T23:59:59")
+
+    @app.get("/eht")
+    async def eht_sida(request: Request):
+        from .service import ELEVARENDE_TYPER, ARENDE_TYPER
+        user = _eht_user(request)
+        visa_alla = request.query_params.get("visa") == "alla"
+        conn = get_db()
+        try:
+            typer = ",".join("?" * len(ELEVARENDE_TYPER))
+            vantar = [dict(r) for r in conn.execute(
+                f"SELECT u.id, u.text, u.tidsmal_at, a.id AS arende_id, a.arende_nr, a.rubrik FROM arende_uppgift u "
+                f"JOIN arende a ON a.id = u.arende_id WHERE u.ansvarig = ? AND u.klar_at IS NULL "
+                f"AND a.status = 'OPPEN' AND a.typ IN ({typer}) ORDER BY u.tidsmal_at, u.id",
+                (user["id"], *ELEVARENDE_TYPER))]
+            for v in vantar:
+                v["kvar"] = _dag_kvar(v["tidsmal_at"])
+            utan = [dict(r) for r in conn.execute(
+                f"SELECT id, arende_nr, rubrik, typ, oppnad_at FROM arende WHERE status = 'OPPEN' AND tilldelad_id IS NULL "
+                f"AND typ IN ({typer}) ORDER BY id", ELEVARENDE_TYPER)]
+            arenden = [dict(r) for r in conn.execute(
+                f"SELECT a.id, a.arende_nr, a.rubrik, a.typ, a.status, a.tilldelad_id, a.oppnad_at, a.avslutad_at, "
+                f"(SELECT COUNT(*) FROM arende_uppgift u WHERE u.arende_id = a.id AND u.klar_at IS NULL) AS oppna, "
+                f"(SELECT MIN(u.tidsmal_at) FROM arende_uppgift u WHERE u.arende_id = a.id AND u.klar_at IS NULL) AS nasta "
+                f"FROM arende a WHERE a.typ IN ({typer})" + ("" if visa_alla else " AND a.status = 'OPPEN'") +
+                " ORDER BY a.status = 'AVSLUTAD', a.id DESC", ELEVARENDE_TYPER)]
+            for a in arenden:
+                a["kvar"] = _dag_kvar(a["nasta"])
+            namn = {r[0]: r[1] for r in conn.execute("SELECT id, namn FROM anvandare")}
+            html = render_template("eht.html", {
+                "active": "eht", "user": user, "vantar": vantar, "utan": utan, "arenden": arenden,
+                "visa_alla": visa_alla, "namn": namn, "typer": {k: ARENDE_TYPER[k] for k in ELEVARENDE_TYPER},
+            })
+            return Response(html, media_type="text/html")
+        finally:
+            conn.close()
+
+    @app.get("/eht/arenden/{id}")
+    async def eht_arende_sida(request: Request, id: int):
+        from .service import ELEVARENDE_TYPER, ARENDE_TYPER, DELTAGAR_ROLLER, deltagar_lista, uppgift_lista
+        from . import skapa as _skapa
+        user = _eht_user(request)
+        conn = get_db()
+        try:
+            a = conn.execute("SELECT * FROM arende WHERE id = ?", (id,)).fetchone()
+            if not a or a["typ"] not in ELEVARENDE_TYPER:  # E3: bara elevärenden
+                raise HTTPException(404, "Elevärendet finns inte.")
+            a = dict(a)
+            uppgifter = uppgift_lista(conn, id)
+            for u in uppgifter:
+                u["kvar"] = None if u["klar_at"] else _dag_kvar(u["tidsmal_at"])
+            handlingar = [dict(r) for r in conn.execute(
+                "SELECT h.id, h.beskrivning, h.riktning, COALESCE(h.inkom_at, h.upprattad_at) AS datum, "
+                "(SELECT f.id FROM fil f WHERE f.handling_id = h.id AND f.roll = 'ORIGINAL' ORDER BY f.id LIMIT 1) AS fil_id "
+                "FROM handling h WHERE h.arende_id = ? AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL "
+                "ORDER BY COALESCE(h.inkom_at, h.upprattad_at) DESC", (id,))]
+            namn = {r[0]: r[1] for r in conn.execute("SELECT id, namn FROM anvandare")}
+            html = render_template("eht_arende.html", {
+                "active": "eht", "user": user, "arende": a, "typ_text": ARENDE_TYPER.get(a["typ"], a["typ"]),
+                "oppet": a["status"] == "OPPEN", "deltagare": deltagar_lista(conn, id), "uppgifter": uppgifter,
+                "oppna": sum(1 for u in uppgifter if not u["klar_at"]), "handlingar": handlingar,
+                "deltagar_roller": DELTAGAR_ROLLER, "ansvariga": _eht_ansvariga(conn), "namn": namn,
+                "riktningar": _skapa.RIKTNINGAR, "anteckningar": _skapa.ANTECKNINGAR,
+                "idag": datetime.now(ZoneInfo("Europe/Stockholm")).strftime("%Y-%m-%d"),
+            })
+            return Response(html, media_type="text/html")
+        finally:
+            conn.close()
+
+    @app.get("/eht/filer/{fil_id}")
+    async def eht_fil(request: Request, fil_id: int):
+        """En fil i ett elevärende (E8). Bara filer i elevärenden; allt annat finns inte för EHT."""
+        from .service import ELEVARENDE_TYPER
+        from .store import get_store
+        from .db import logg
+        user = _eht_user(request)
+        conn = get_db()
+        try:
+            fil = conn.execute(
+                "SELECT f.* FROM fil f JOIN handling h ON h.id = f.handling_id JOIN arende a ON a.id = h.arende_id "
+                "WHERE f.id = ? AND a.typ IN (%s)" % ",".join("?" * len(ELEVARENDE_TYPER)),
+                (fil_id, *ELEVARENDE_TYPER)).fetchone()
+            if not fil:
+                raise HTTPException(404, "Filen finns inte.")
+            try:
+                data = get_store().read(fil["sha256"])
+            except FileNotFoundError:
+                raise HTTPException(404, "Filen är borttagen (makulerad eller gallrad).")
+            logg(conn, "ANVANDARE", "READ", "fil", fil_id, kanal="EHT", aktor_id=str(user["id"]))
+            conn.commit()
+            from urllib.parse import quote
+            mime = fil["mime"] or "application/octet-stream"
+            visas = mime in VISAS_I_WEBBLASAREN
+            huvud = {"Content-Disposition": f"{'inline' if visas else 'attachment'}; "
+                                            f"filename*=UTF-8''{quote(fil['ursprungsnamn'] or 'fil')}"}
+            if mime != "application/pdf":
+                huvud["Content-Security-Policy"] = "sandbox; default-src 'none'; img-src 'self'"
+            return Response(data, media_type=mime if visas else "application/octet-stream", headers=huvud)
         finally:
             conn.close()
 

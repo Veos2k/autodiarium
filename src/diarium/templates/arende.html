@@ -8,6 +8,8 @@
 {% block tillbaka %}{% set tb = tillbaka("/", "Till Idag") %}{{ tillbaka_lank(tb[0], tb[1]) }}{% endblock %}
 {% block content %}
 {% set arende_ar_begaran = (begaran is not none) or arende.typ_kod in ("BEGARAN_TF", "BEGARAN_GDPR") %}
+{# Ett elevärende sköts i EHT: diariet visar bara nummer, rubrik, status och handlingar (docs/plan/2026-10-21_eht.md E4). #}
+{% set elev = arende.typ_kod in elevarende_typer %}
 {% if begaran %}
 {% set a_nu = {"samla": 2, "prova": 3, "skicka": 4, "klar": 5}.get(begaran.nu, 2) %}
 {{ stegrad(["Ta emot", "Samla handlingar", "Pröva och besluta", "Skicka"], a_nu, "Var begäran är i processen") }}
@@ -24,8 +26,8 @@
     <dt>Typ</dt><dd>{{ arende.typ }}</dd>
     <dt>Status</dt><dd>{{ arende.status }}</dd>
     <dt>Öppnat</dt><dd>{{ arende.oppnad_at | datum }}</dd>
-    {% if not arende_ar_begaran and arende.tilldelad_id %}<dt>Ansvarig</dt><dd>{{ ansvarig_namn.get(arende.tilldelad_id, "–") }}</dd>{% endif %}
-    {% if not arende_ar_begaran and arende.tidsmal_at %}<dt>Klart senast</dt><dd>{{ (arende.tidsmal_at | datum).split(" ")[0] }}</dd>{% endif %}
+    {% if not arende_ar_begaran and not elev and arende.tilldelad_id %}<dt>Ansvarig</dt><dd>{{ ansvarig_namn.get(arende.tilldelad_id, "–") }}</dd>{% endif %}
+    {% if not arende_ar_begaran and not elev and arende.tidsmal_at %}<dt>Klart senast</dt><dd>{{ (arende.tidsmal_at | datum).split(" ")[0] }}</dd>{% endif %}
     {% if arende.avslutad_at %}<dt>Avslutat</dt><dd>{{ arende.avslutad_at | datum }}</dd>{% endif %}
 </dl>
 {% include "_hor_ihop.html" %}
@@ -90,7 +92,7 @@
 <p>Det som redan finns i ärendet står i listan ovan. Nya handlingar hamnar i listan med knappen Granska: AI-stödet föreslår uppgifterna, och du godkänner dem.</p>
 {# Vem som ansvarar för ärendet, och senast vilken dag det ska vara klart (beslut: docs/plan/2026-10-21_elevarende.md, P0.5).
    Utan ansvarig syns inte ärendet i någons "Väntar på dig". En begäran har sin egen tilldelning. #}
-{% if not arende_ar_begaran %}
+{% if not arende_ar_begaran and not elev %}
 <details class="lagg-till-del" id="ansvarig">
 <summary>Ansvarig och tidsmål</summary>
 <p>Bestäm vem som ansvarar för ärendet, och senast vilken dag det ska vara klart. Välj Ingen för att ta bort ansvarigen.</p>
@@ -196,7 +198,12 @@
 {# Deltagare och uppgifter syns också när ärendet är avslutat, så att man i efterhand ser vem som hörde till ärendet och
    vad som gjordes. Bara registratorn och beslutsfattaren ser dem, aldrig revisorn (namnen är personuppgifter om elever).
    Formulären och knappen "Markera som gjord" finns bara medan ärendet är öppet (kan_lagga_till). #}
-{% if user.roll in ("ADMIN", "BESLUTSFATTARE") and not arende_ar_begaran %}
+{% if elev and user.roll in ("ADMIN", "BESLUTSFATTARE") %}
+<section class="kort" id="eht">
+<h2>Elevhälsoteamet</h2>
+<p>Elevärendet sköts av elevhälsoteamet och rektorn i EHT: vilka som hör till ärendet, uppgifterna och avslutet.{% if user.roll == "BESLUTSFATTARE" %} <a href="/eht/arenden/{{ arende.id }}">Arbeta med ärendet i EHT</a>{% endif %}</p>
+</section>
+{% elif user.roll in ("ADMIN", "BESLUTSFATTARE") and not arende_ar_begaran %}
 <section class="kort" id="deltagare-och-uppgifter">
 <h2>Deltagare och uppgifter</h2>
 {# Deltagarna (R2, R3 i plan: docs/plan/2026-10-21_elevarende.md): namnen får bara stå här, inte i rubrik eller beskrivning,
@@ -304,7 +311,7 @@
 </details>
 {% endif %}
 
-{% if user.roll in ("ADMIN", "BESLUTSFATTARE") %}
+{% if user.roll in ("ADMIN", "BESLUTSFATTARE") and not elev %}
 {% if arende.status_kod == "AVSLUTAD" %}
 <section class="kort" id="avsluta">
 <h3>Ärendet är avslutat</h3>

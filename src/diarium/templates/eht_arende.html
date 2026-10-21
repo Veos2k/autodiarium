@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+{% from "_tillbaka.html" import tillbaka_lank %}
+{% block title %}Elevärende {{ arende.arende_nr }} – Autodiarium{% endblock %}
+{% block heading %}Elevärende {{ arende.arende_nr }}{% endblock %}
+{% block tillbaka %}{{ tillbaka_lank("/eht", "Till elevärendena") }}{% endblock %}
+{# Ett elevärende i EHT (docs/plan/2026-10-21_eht.md). EHT beslutar inget här och ser inte diariets granskning (E2, E8). #}
+{% block content %}
+<h2>{{ arende.rubrik }}</h2>
+<dl class="uppgifter">
+    <dt>Typ</dt><dd>{{ typ_text }}</dd>
+    <dt>Status</dt><dd>{{ "Öppet" if oppet else "Avslutat" }}</dd>
+    <dt>Öppnat</dt><dd>{{ (arende.oppnad_at | datum).split(" ")[0] }}</dd>
+    <dt>Ansvarig</dt><dd>{{ namn.get(arende.tilldelad_id, "Ingen") if arende.tilldelad_id else "Ingen" }}</dd>
+    {% if arende.tidsmal_at %}<dt>Klart senast</dt><dd>{{ (arende.tidsmal_at | datum).split(" ")[0] }}</dd>{% endif %}
+    {% if arende.avslutad_at %}<dt>Avslutat</dt><dd>{{ (arende.avslutad_at | datum).split(" ")[0] }}</dd>{% endif %}
+</dl>
+{% if user.roll == "BESLUTSFATTARE" %}<p><a href="/arenden/{{ arende.id }}">Visa ärendet i diariet</a></p>{% endif %}
+{% if oppet and not arende.tilldelad_id %}
+<form hx-post="/api/eht/arenden/{{ arende.id }}/ta" hx-disabled-elt="find button">
+    <p>Ingen har tagit ärendet än. Tar du det blir du ansvarig och får ärendetypens fasta uppgifter.</p>
+    <button type="submit">Jag tar ärendet</button>
+</form>
+{% endif %}
+
+<section class="kort" id="uppgifter">
+<h2>Uppgifter</h2>
+{% if uppgifter %}
+<div class="tabellram"><table class="traffar">
+    <thead><tr><th scope="col">Uppgift</th><th scope="col">Ansvarig</th><th scope="col">Klar senast</th><th scope="col">Status</th></tr></thead>
+    <tbody>
+    {% for u in uppgifter %}
+    <tr><td>{{ u.text }}</td>
+        <td class="nowrap">{{ namn.get(u.ansvarig, "–") }}</td>
+        <td class="datumcell nowrap">{{ (u.tidsmal_at | datum).split(" ")[0] }}{% if u.kvar %} <span class="bricka {{ u.kvar.niva }}">{{ u.kvar.text }}</span>{% endif %}</td>
+        <td class="statuscell">{% if u.klar_at %}<span class="badge badge-ok">Klar</span>{% else %}<span class="badge badge-varning">Öppen</span>{% if oppet %}
+            <form hx-post="/api/arenden/{{ arende.id }}/uppgift/{{ u.id }}/klar" hx-disabled-elt="find button" class="inline">
+                <button type="submit" class="sekundar">Markera som gjord</button></form>{% endif %}{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+</table></div>
+{% else %}
+<p>Inga uppgifter i ärendet{% if oppet %} än{% endif %}.</p>
+{% endif %}
+{% if oppet %}
+<details class="lagg-till-del">
+<summary>Lägg till en uppgift</summary>
+<form hx-post="/api/arenden/{{ arende.id }}/uppgift" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
+    <div class="form-row"><label for="upp-text">Vad ska göras?</label>
+        <input type="text" id="upp-text" name="text" maxlength="200" autocomplete="off" required></div>
+    <div class="tvakol">
+        <div class="form-row"><label for="upp-ansvarig">Vem gör den?</label>
+            <select id="upp-ansvarig" name="ansvarig" required>
+                <option value="" disabled selected>Klicka för att välja</option>
+                {% for a in ansvariga %}<option value="{{ a.id }}">{{ a.namn }}</option>{% endfor %}
+            </select></div>
+        <div class="form-row"><label for="upp-tidsmal">Klar senast</label>
+            <input type="date" id="upp-tidsmal" name="tidsmal_at" min="{{ idag }}" required></div>
+    </div>
+    <button type="submit">Lägg till uppgiften</button>
+</form>
+</details>
+<details class="lagg-till-del" id="ansvarig">
+<summary>Ansvarig och tidsmål</summary>
+<form hx-post="/api/arenden/{{ arende.id }}/tilldela" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
+    <div class="tvakol">
+        <div class="form-row"><label for="ansv-tilldelad">Vem ansvarar?</label>
+            <select id="ansv-tilldelad" name="tilldelad_id">
+                <option value=""{% if not arende.tilldelad_id %} selected{% endif %}>Ingen</option>
+                {% for a in ansvariga %}<option value="{{ a.id }}"{% if a.id == arende.tilldelad_id %} selected{% endif %}>{{ a.namn }}</option>{% endfor %}
+            </select></div>
+        <div class="form-row"><label for="ansv-tidsmal">Klart senast (tomt om inget)</label>
+            <input type="date" id="ansv-tidsmal" name="tidsmal_at" value="{{ (arende.tidsmal_at or "")[:10] }}"></div>
+    </div>
+    <button type="submit">Spara</button>
+</form>
+</details>
+{% endif %}
+</section>
+
+<section class="kort" id="deltagare">
+<h2>Deltagare</h2>
+<p>De som hör till ärendet. Namnen står bara här, aldrig i rubriken eller i anteckningarnas rubriker.</p>
+{% if deltagare %}
+<div class="tabellram"><table class="traffar">
+    <thead><tr><th scope="col">Roll</th><th scope="col">Namn</th><th scope="col">Enhet</th><th scope="col">Tillagd</th></tr></thead>
+    <tbody>
+    {% for d in deltagare %}
+    <tr><td class="nowrap">{{ deltagar_roller.get(d.roll, d.roll) }}</td><td>{{ d.namn }}</td>
+        <td>{{ d.enhet or "–" }}</td><td class="datumcell">{{ (d.tillagd_at | datum).split(" ")[0] }}</td></tr>
+    {% endfor %}
+    </tbody>
+</table></div>
+{% else %}
+<p>Inga deltagare i ärendet{% if oppet %} än{% endif %}.</p>
+{% endif %}
+{% if oppet %}
+<details class="lagg-till-del">
+<summary>Lägg till en deltagare</summary>
+<form hx-post="/api/arenden/{{ arende.id }}/deltagare" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
+    <div class="tvakol">
+        <div class="form-row"><label for="del-roll">Vem är det?</label>
+            <select id="del-roll" name="roll" required>
+                <option value="" disabled selected>Klicka för att välja</option>
+                {% for k, t in deltagar_roller.items() %}<option value="{{ k }}">{{ t }}</option>{% endfor %}
+            </select></div>
+        <div class="form-row"><label for="del-namn">Namn</label>
+            <input type="text" id="del-namn" name="namn" maxlength="100" autocomplete="off" required></div>
+    </div>
+    <div class="form-row"><label for="del-enhet">Enhet eller klass (tomt om ingen)</label>
+        <input type="text" id="del-enhet" name="enhet" maxlength="100" autocomplete="off"></div>
+    <button type="submit">Lägg till deltagaren</button>
+</form>
+</details>
+{% endif %}
+</section>
+
+<section class="kort" id="handlingar">
+<h2>Filer och anteckningar</h2>
+{% if handlingar %}
+<ul class="eht-lista">
+{% for h in handlingar %}
+    <li>{% if h.fil_id %}<a href="/eht/filer/{{ h.fil_id }}">{{ h.beskrivning or "Fil" }}</a>{% else %}{{ h.beskrivning or "Handling" }}{% endif %}
+        <span class="eht-meta">{{ (h.datum | datum).split(" ")[0] }}</span></li>
+{% endfor %}
+</ul>
+{% else %}
+<p>Inga filer eller anteckningar i ärendet{% if oppet %} än{% endif %}.</p>
+{% endif %}
+{% if oppet %}
+<details class="lagg-till-del">
+<summary>Lägg till en fil</summary>
+<form hx-post="/api/eht/arenden/{{ arende.id }}/fil" hx-encoding="multipart/form-data" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
+    <div class="form-row"><label for="eht-fil">Fil</label><input type="file" id="eht-fil" name="fil" required></div>
+    <fieldset class="form-row">
+        <legend>Var kommer filen ifrån?</legend>
+        {% for k, t in riktningar.items() %}
+        <label class="val"><input type="radio" name="riktning" value="{{ k }}"{% if k == "UPPRATTAD" %} checked{% endif %}> {{ t }}</label>
+        {% endfor %}
+    </fieldset>
+    <button type="submit">Lägg till filen</button>
+</form>
+</details>
+<details class="lagg-till-del">
+<summary>Skriv en anteckning</summary>
+<form hx-post="/api/eht/arenden/{{ arende.id }}/anteckning" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
+    <div class="tvakol">
+        <div class="form-row"><label for="ant-typ">Vad gäller den?</label>
+            <select id="ant-typ" name="typ" required>
+                {% for k, t in anteckningar.items() %}<option value="{{ k }}"{% if k == "MOTE" %} selected{% endif %}>{{ t }}</option>{% endfor %}
+            </select></div>
+        <div class="form-row"><label for="ant-datum">Datum</label>
+            <input type="date" id="ant-datum" name="datum" value="{{ idag }}" max="{{ idag }}"></div>
+    </div>
+    <div class="form-row"><label for="ant-rubrik">Rubrik (inga namn)</label>
+        <input type="text" id="ant-rubrik" name="rubrik" maxlength="80" autocomplete="off" required></div>
+    <div class="form-row"><label for="ant-med">Med vem (frivilligt)</label>
+        <input type="text" id="ant-med" name="med_vem" maxlength="200" autocomplete="off"></div>
+    <div class="form-row"><label for="ant-text">Vad sades eller hände?</label>
+        <textarea id="ant-text" name="text" rows="5" required></textarea></div>
+    <button type="submit">Spara anteckningen</button>
+</form>
+</details>
+{% endif %}
+</section>
+
+<section class="kort" id="avsluta">
+{% if oppet %}
+<h2>Avsluta ärendet</h2>
+<p>När alla uppgifter är gjorda skriver du vad som utreddes och vad som gjordes. Det är ett avslut, inte ett beslut.{% if user.roll != "BESLUTSFATTARE" %} Ett beslut som går att överklaga fattar rektorn.{% endif %}</p>
+{% if oppna %}<p class="notis varning">{{ oppna }} {{ "uppgift är" if oppna == 1 else "uppgifter är" }} inte gjorda än.</p>{% endif %}
+<form hx-post="/api/arenden/{{ arende.id }}/avsluta" hx-disabled-elt="button" hx-confirm="Ärende {{ arende.arende_nr }} avslutas. Fortsätt?">
+    <div class="form-row">
+        <label for="avsluta-anteckning">Vad utreddes, och vad gjordes? (inga namn)</label>
+        <textarea id="avsluta-anteckning" name="anteckning" maxlength="500" minlength="10" rows="3" required></textarea>
+    </div>
+    <button type="submit">Avsluta ärendet</button>
+</form>
+{% else %}
+<h2>Ärendet är avslutat</h2>
+{% if arende.avslut_anteckning %}<p class="avslut-anteckning">{{ arende.avslut_anteckning }}</p>{% endif %}
+{% endif %}
+</section>
+{% endblock %}

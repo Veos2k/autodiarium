@@ -807,6 +807,17 @@ BEGARAN_TYPER = {"BEGARAN_TF": "Begäran om allmän handling", "BEGARAN_GDPR": "
 # Elevärenden (elevärendemodulen 2026-10-21): ärenden om en elev, som någon ska ta hand om och avsluta med ett
 # skrivet resultat. Allmän, avtal, personal, tillsyn och antagning är inte elevärenden; begäran har sitt eget flöde.
 ELEVARENDE_TYPER = ("KRANKNING", "KLAGOMAL", "ELEVHALSA", "FRANVARO", "OLYCKA")
+# Vem som arbetar i ett elevärende: elevhälsoteamet och rektorn (beslutsfattaren), aldrig registratorn eller revisorn
+# (användaren 2026-10-21, docs/plan/2026-10-21_eht.md E4–E6). Andra ärenden sköts av registratorn och rektorn.
+ELEVARENDE_ROLLER = ("BESLUTSFATTARE", "EHT")
+
+
+def far_arbeta_i_arende(roll, typ):
+    """Får rollen arbeta i ärendet (deltagare, uppgifter, ansvarig, avslut)? Rollen är den inloggades roll
+    (systemadminen har rollen ADMIN här)."""
+    if typ in ELEVARENDE_TYPER:
+        return roll in ELEVARENDE_ROLLER
+    return roll in ("ADMIN", "BESLUTSFATTARE")
 
 
 def arende_typ_text(kod):
@@ -839,13 +850,26 @@ UPPGIFTSMALLAR = {
 }
 
 
+def _elevarende_ansvarig(conn, typ, aktor):
+    """Id för den som blir ansvarig för ett elevärende hen skapar eller tar: en människa i elevhälsoteamet eller
+    rektorn. Annars None."""
+    if typ not in ELEVARENDE_TYPER or aktor[0] != "ANVANDARE" or not str(aktor[1] or "").isdigit():
+        return None
+    u = conn.execute("SELECT roll FROM anvandare WHERE id = ?", (int(aktor[1]),)).fetchone()
+    return int(aktor[1]) if u and u["roll"] in ELEVARENDE_ROLLER else None
+
+
 def _lagg_uppgiftsmall(conn, arende_id, typ, nu, aktor):
-    """Lägg ärendetypens fasta uppgifter (UPPGIFTSMALLAR) på den som skapar ärendet. Körs inne i arende_skapas
-    transaktion. Bara när en människa skapar ärendet: en uppgift måste ha en ansvarig (R4)."""
-    if typ not in UPPGIFTSMALLAR or aktor[0] != "ANVANDARE" or not str(aktor[1] or "").isdigit():
+    """Den som skapar eller tar ett elevärende blir ansvarig för det och får ärendetypens fasta uppgifter
+    (UPPGIFTSMALLAR). Körs inne i en transaktion. Bara en människa i elevhälsoteamet eller rektorn (E6, E7): skapar
+    registratorn ett elevärende i diariet står det utan ansvarig, tills någon i EHT tar det (arende_ta)."""
+    ansvarig = _elevarende_ansvarig(conn, typ, aktor)
+    if not ansvarig:
         return
-    ansvarig = int(aktor[1])
-    for text, dagar in UPPGIFTSMALLAR[typ]:
+    conn.execute("UPDATE arende SET tilldelad_id = ? WHERE id = ?", (ansvarig, arende_id))
+    if conn.execute("SELECT 1 FROM arende_uppgift WHERE arende_id = ?", (arende_id,)).fetchone():
+        return
+    for text, dagar in UPPGIFTSMALLAR.get(typ, ()):
         dag = arbetsdagar_fram(nu, dagar).strftime("%Y-%m-%d")
         cur = conn.execute(
             "INSERT INTO arende_uppgift (arende_id, text, ansvarig, tidsmal_at, skapad_av, skapad_at) VALUES (?, ?, ?, ?, ?, ?)",
@@ -854,6 +878,21 @@ def _lagg_uppgiftsmall(conn, arende_id, typ, nu, aktor):
              efter=json.dumps({"text": text, "ansvarig": ansvarig, "tidsmal_at": dag, "mall": typ}, ensure_ascii=False),
              kanal="arende_uppgift", aktor_id=aktor[1])
 
+
+
+def arende_ta(conn, arende_id, aktor):
+    """"Jag tar ärendet" (E7): den som klickar blir ansvarig för elevärendet, och har ärendet inga uppgifter än får
+    hen typens fasta uppgifter, räknade från i dag. Bara ett öppet elevärende utan ansvarig."""
+    typ = _oppet_arende(conn, arende_id)
+    if typ not in ELEVARENDE_TYPER:
+        raise ValueError("Bara ett elevärende kan tas här.")
+    a = conn.execute("SELECT tilldelad_id FROM arende WHERE id = ?", (arende_id,)).fetchone()
+    if a["tilldelad_id"]:
+        raise ArendeStangt("Någon annan ansvarar redan för ärendet.")
+    with conn:
+        _lagg_uppgiftsmall(conn, arende_id, typ, stockholm_now(), aktor)
+        logg(conn, aktor[0], "UPDATE", "arende", arende_id, fore=json.dumps({"tilldelad_id": None}),
+             efter=json.dumps({"tilldelad_id": int(aktor[1])}), kanal="arende_ta", aktor_id=aktor[1])
 
 def arende_bevaras_till(conn, process_kod, oppnad_at):
     """Senast vilken dag ärendet ska bevaras. Med en process gäller samma regel som för handlingarna i processen
@@ -902,8 +941,9 @@ def arende_skapa(conn, rubrik, typ="ARENDE", process_kod=None,
         ))
 
         arende_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+        ansvarig = _elevarende_ansvarig(conn, typ, aktor)
         logg(conn, aktor[0], "CREATE", "arende", arende_id,
-             efter=json.dumps({"nr": arende_nr, "typ": typ}),
+             efter=json.dumps({"nr": arende_nr, "typ": typ, **({"tilldelad_id": ansvarig} if ansvarig else {})}),
              aktor_id=aktor[1])
         _lagg_uppgiftsmall(conn, arende_id, typ, nu, aktor)
     return arende_id
@@ -3593,15 +3633,29 @@ class ArendeStangt(ValueError):
 
 
 def _oppet_arende(conn, arende_id):
-    a = conn.execute("SELECT status FROM arende WHERE id = ?", (arende_id,)).fetchone()
+    """Ärendets typ, om ärendet finns och är öppet."""
+    a = conn.execute("SELECT status, typ FROM arende WHERE id = ?", (arende_id,)).fetchone()
     if not a:
         raise LookupError("arende")
     if a["status"] == "AVSLUTAD":
         raise ArendeStangt("Ärendet är avslutat. Öppna det igen innan du ändrar det.")
+    return a["typ"]
 
 
-def _kan_ansvara(conn, anvandar_id, vad="uppgiften"):
-    """R4: den som ansvarar finns, är aktiv och är inte revisorn."""
+def _ansvar_hinder(roll, typ):
+    """Varför personen inte kan ansvara för ett ärende av typen, eller None (R4, E6)."""
+    if roll == "REVISOR":
+        return "Revisorn kan inte ansvara för ett ärende eller en uppgift."
+    if typ in ELEVARENDE_TYPER and roll not in ELEVARENDE_ROLLER:
+        return "Ett elevärende sköts av elevhälsoteamet och rektorn. Välj någon av dem."
+    if typ not in ELEVARENDE_TYPER and roll == "EHT":
+        return "Elevhälsoteamet arbetar bara med elevärenden."
+    return None
+
+
+def _kan_ansvara(conn, anvandar_id, vad="uppgiften", typ=None):
+    """R4 och E6: den som ansvarar finns, är aktiv, är inte revisorn, och i ett elevärende hör hen till
+    elevhälsoteamet eller är rektorn."""
     try:
         anvandar_id = int(str(anvandar_id).strip())
     except (TypeError, ValueError):
@@ -3611,8 +3665,9 @@ def _kan_ansvara(conn, anvandar_id, vad="uppgiften"):
         raise ValueError(f"Den som ska göra {vad} finns inte.")
     if not u["aktiv"]:
         raise ValueError(f"Den som ska göra {vad} är avstängd.")
-    if u["roll"] == "REVISOR":
-        raise ValueError("Revisorn kan inte ansvara för en uppgift.")
+    hinder = _ansvar_hinder(u["roll"], typ)
+    if hinder:
+        raise ValueError(hinder)
     return anvandar_id
 
 
@@ -3643,7 +3698,7 @@ def deltagare_lagg_till(conn, arende_id, roll, namn, enhet=None, aktor=("SYSTEM"
 def uppgift_lagg_till(conn, arende_id, text, ansvarig=None, tidsmal_at=None, aktor=("SYSTEM", None)):
     """Lägg till en uppgift i ärendet. Grind 2 (R4 i plan: docs/plan/2026-10-21_elevarende.md): en uppgift utan den som
     ska göra den eller utan dag den ska vara klar är bara en notering, därför vägrar vi."""
-    _oppet_arende(conn, arende_id)
+    typ = _oppet_arende(conn, arende_id)
     text = " ".join(str(text or "").split())
     if not text:
         raise ValueError("Skriv vad som ska göras.")
@@ -3651,7 +3706,7 @@ def uppgift_lagg_till(conn, arende_id, text, ansvarig=None, tidsmal_at=None, akt
         raise ValueError("Välj vem som ska göra uppgiften.")
     if not tidsmal_at:
         raise ValueError("Ange vilken dag uppgiften ska vara klar.")
-    ansvarig = _kan_ansvara(conn, ansvarig)
+    ansvarig = _kan_ansvara(conn, ansvarig, typ=typ)
     tidsmal_at = str(tidsmal_at).strip()
     try:
         datetime.strptime(tidsmal_at, "%Y-%m-%d")
@@ -3662,8 +3717,11 @@ def uppgift_lagg_till(conn, arende_id, text, ansvarig=None, tidsmal_at=None, akt
             "INSERT INTO arende_uppgift (arende_id, text, ansvarig, tidsmal_at, skapad_av, skapad_at) "
             "VALUES (?, ?, ?, ?, ?, ?)",
             (arende_id, text, int(ansvarig), tidsmal_at, aktor[1], stockholm_now().isoformat()))
+        # I ett elevärende kan uppgiften säga något om eleven. Loggen, som revisorn och systemadminen läser, får bara
+        # veta att den finns (som avslutsanteckningen, docs/plan/2026-10-21_eht.md E4).
         logg(conn, aktor[0], "CREATE", "arende_uppgift", cur.lastrowid,
-             efter=json.dumps({"text": text, "ansvarig": int(ansvarig), "tidsmal_at": tidsmal_at}, ensure_ascii=False),
+             efter=json.dumps({"text": "i ärendet" if typ in ELEVARENDE_TYPER else text, "ansvarig": int(ansvarig),
+                               "tidsmal_at": tidsmal_at}, ensure_ascii=False),
              kanal="arende_uppgift", aktor_id=aktor[1])
     return cur.lastrowid
 
@@ -3706,8 +3764,9 @@ def arende_tilldela(conn, arende_id, tilldelad_id, tidsmal_at=None, aktor=("SYST
             raise ValueError("Den som ska ansvara för ärendet finns inte.")
         if not u["aktiv"]:
             raise ValueError("Den som ska ansvara för ärendet är avstängd.")
-        if u["roll"] == "REVISOR":
-            raise ValueError("Revisorn kan inte ansvara för ett ärende.")
+        hinder = _ansvar_hinder(u["roll"], a["typ"])
+        if hinder:
+            raise ValueError(hinder)
     ny_tidsmal = None
     if tidsmal_at not in (None, ""):
         ny_tidsmal = str(tidsmal_at).strip()
