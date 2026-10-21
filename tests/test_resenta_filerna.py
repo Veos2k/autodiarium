@@ -5,11 +5,15 @@ import json
 import os
 import shutil
 import time
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from bs4 import BeautifulSoup
 
 from test_ui_flows import env, logga_in, rader  # noqa: F401
+
+KLOCKAD = datetime(2027, 3, 1, 8, 30, tzinfo=ZoneInfo("Europe/Stockholm"))   # efter klockan 08.00 i testet
 
 
 def _sys(client):
@@ -31,7 +35,10 @@ def test_skyltfil_och_indexfil(env, monkeypatch):
     client, db = env
     monkeypatch.setenv("DIARIUM_DB", db)
     h = _sys(client)
+    from diarium.kallor import INDEX
     rot = Path("/tmp/pytest-delad-rot")   # den gemensamma roten för testets mappar (satt i conftest); indexfilen ligger här
+    shutil.rmtree(rot / "brev", ignore_errors=True)   # städar från ett tidigare varv i samma rot
+    (rot / INDEX).unlink(missing_ok=True)             # indexfilen minns vad som redan hämtats, annars hoppar poll över filen
     mapp = rot / "brev"
     mapp.mkdir(exist_ok=True)
     assert client.post("/api/installningar/inlamningsmappar", data={"sokvag": str(mapp), "beskrivning":
@@ -41,7 +48,7 @@ def test_skyltfil_och_indexfil(env, monkeypatch):
     fore = rader(db, "SELECT COUNT(*) FROM handling")
     (mapp / "brev.txt").write_bytes(b"Ett skannat brev till rektorn.")
     _gammal(mapp / "brev.txt")
-    watch.poll_mappar()
+    watch.poll_mappar(nu=KLOCKAD)
     assert rader(db, "SELECT COUNT(*) FROM handling") == fore + 1
     # Filen i mappen heter något med "bevakar" och innehåller tiden, statistiken och vad som läggs där.
     skylt = (mapp / SKYLT_PA).read_text(encoding="utf-8-sig")
@@ -56,12 +63,12 @@ def test_skyltfil_och_indexfil(env, monkeypatch):
     # Nästa varv: inget nytt hämtas, filerna står kvar och skrivs bara om när de ändras.
     (mapp / SKYLT_PA).unlink()
     (rot / INDEX).unlink()
-    watch.poll_mappar()
+    watch.poll_mappar(nu=KLOCKAD)
     assert rader(db, "SELECT COUNT(*) FROM handling") == fore + 1, "residenterna får inte hämtas in"
     assert (mapp / SKYLT_PA).exists() and (rot / INDEX).exists(), "skapas igen om någon tar bort dem"
     # Pausad: filen byts mot den som säger att mappen inte bevakas.
     assert client.post("/api/installningar/inlamningsmappar/andra", data={"sokvag": str(mapp)}, headers=h).status_code == 200
-    watch.poll_mappar()
+    watch.poll_mappar(nu=KLOCKAD)
     assert not (mapp / SKYLT_PA).exists() and (mapp / SKYLT_AV).exists()
     assert "BEVAKAR INTE" in (mapp / SKYLT_AV).read_text(encoding="utf-8-sig")
     assert "PAUSAD" in (rot / INDEX).read_text(encoding="utf-8-sig")
@@ -69,7 +76,7 @@ def test_skyltfil_och_indexfil(env, monkeypatch):
     r = client.post("/api/installningar/inlamningsmappar/ta-bort", data={"sokvag": str(mapp)}, headers=h,
                     follow_redirects=False)
     assert r.status_code == 204 and r.headers.get("hx-refresh") == "true", "listan ska uppdateras utan omladdning"
-    watch.poll_mappar()
+    watch.poll_mappar(nu=KLOCKAD)
     assert not (mapp / SKYLT_PA).exists() and (mapp / SKYLT_AV).exists()
     assert "BEVAKAS INTE" in (rot / INDEX).read_text(encoding="utf-8-sig")
 
