@@ -129,3 +129,51 @@ def test_revisorn_kan_inte_fa_en_uppgift(env):
     assert r.status_code == 400, (r.status_code, r.text[:200])
     assert "Revisorn" in r.json().get("detail", r.text)
     assert rader(db, "SELECT COUNT(*) FROM arende_uppgift WHERE arende_id = ?", (aid,)) == 0
+
+
+def test_avslutsanteckningen_sparas_i_arendet_inte_i_loggen(env):
+    """Avslutsanteckningen för ett elevärende sparas i ärendet och visas där. Den står inte i loggen, som revisorn
+    kan exportera (juridisk granskning 2026-10-21)."""
+    client, db = env
+    aid = _avslutat_arende_med_deltagare(client, db)
+    text = "Utrett med samtal, åtgärder vidtagna och uppföljda."
+    assert rader(db, "SELECT avslut_anteckning FROM arende WHERE id = ?", (aid,)) == text
+    assert rader(db, "SELECT COUNT(*) FROM audit_logg WHERE tabell = 'arende' AND rad_id = ? AND efter LIKE ?",
+                 (str(aid), "%åtgärder vidtagna%")) == 0
+    client.cookies.clear()
+    logga_in(client, "BESLUTSFATTARE")
+    assert text in client.get(f"/arenden/{aid}").text
+    client.cookies.clear()
+    logga_in(client, "REVISOR")
+    export = client.get("/api/logg/export")
+    assert export.status_code == 200 and "åtgärder vidtagna" not in export.text
+    assert "åtgärder vidtagna" not in client.get(f"/arenden/{aid}").text
+
+
+def test_revisorn_ser_inte_dolda_falt(env):
+    """Säkerhetsgranskningen 2026-10-21: ett fält som är dolt i diariet (sekretess_falt) visas som [sekretess] för
+    revisorn, både på handlingssidan och i sok.csv. Registratorn ser det som förut."""
+    import json
+    import sqlite3
+    client, db = env
+    c = sqlite3.connect(db)
+    try:
+        hid, avs = c.execute("SELECT id, avsandare FROM handling WHERE avsandare IS NOT NULL AND avsandare != '' "
+                             "AND makulerad_at IS NULL AND gallrad_at IS NULL ORDER BY id LIMIT 1").fetchone()
+    finally:
+        c.close()
+    logga_in(client, "ADMIN")
+    r = client.post(f"/api/handlingar/{hid}", headers=cid(client), data={"sekretess_falt": "avsandare"})
+    falt = json.loads(rader(db, "SELECT sekretess_falt FROM handling WHERE id = ?", (hid,)) or "[]")
+    assert "avsandare" in falt, (r.status_code, r.text[:200], falt)
+    assert rader(db, "SELECT avsandare FROM handling WHERE id = ?", (hid,)) == avs, "Bara markeringen ändrades"
+    avs = avs.split("<")[0].strip()  # namnet (e-postadressen står HTML-kodad på sidan)
+    assert avs in client.get(f"/handlingar/{hid}").text, "Registratorn ser avsändaren"
+    client.cookies.clear()
+    logga_in(client, "REVISOR")
+    sida = client.get(f"/handlingar/{hid}")
+    assert sida.status_code == 200 and avs not in sida.text and "[sekretess]" in sida.text
+    csv = client.get("/sok.csv", params={"q": ""})
+    assert csv.status_code == 200 and avs not in csv.text
+    for vag in ("/sok", "/bladdra"):
+        assert avs not in client.get(vag, params={"q": ""}).text, vag

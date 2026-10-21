@@ -6,7 +6,7 @@ Idiom från tests/test_ui_flows.py: fixturen env, logga_in(client, roll), rader(
 Kontraktet som P0 bygger mot (mvp_elevarende.md + datamodellen i ids/db.py):
 - POST /api/arenden skapar ärendet, typ = KRANKNING (finns redan).
 - POST /api/arenden/{id}/deltagare lägger deltagare i arende_deltagare
-  (fält: roll, namn, enhet, skyddad_identitet). Bara en inloggad människa
+  (fält: roll, namn, enhet). Bara en inloggad människa
   (ADMIN eller BESLUTSFATTARE) får posta; AI får aldrig skriva rader där.
 - POST /api/arenden/{id}/uppgift sparar en uppgift i arende_uppgift
   (fält: text, ansvarig, tidsmal_at). Vägrar utan ansvarig och utan tidsmal_at.
@@ -27,7 +27,7 @@ from bs4 import BeautifulSoup
 from fastapi.testclient import TestClient
 
 sys.path.insert(0, os.path.dirname(__file__))
-from seed_demo import ANVANDARE, seed  # noqa: E402
+from seed_demo import ANVANDARE, seed_kopia  # noqa: E402
 
 KOD = {roll: (namn, kod) for namn, roll, kod, _ in ANVANDARE}
 UPPGIFT_VAG = "/api/arenden/{aid}/uppgift"
@@ -38,10 +38,11 @@ SKYDDAD_ELEV = "Klara Krypskytt"
 
 
 @pytest.fixture
-def env(tmp_path, monkeypatch):
+def env(tmp_path, monkeypatch, seedmall):
     # Testerna får aldrig nå den riktiga AI-modellen (en plats på :8080).
     monkeypatch.setenv("LOCAL_LLM_URL", "http://127.0.0.1:9")
-    db = seed(str(tmp_path))
+    # En kopia av den färdigseedad databasen (malldatabasen skapas en gång per körning).
+    db = seed_kopia(str(tmp_path), seedmall)
     from diarium.api import app
     return TestClient(app), db
 
@@ -89,10 +90,12 @@ def id_for_roll(db, roll):
     return rader(db, "SELECT id FROM anvandare WHERE roll = ? AND aktiv = 1 ORDER BY id LIMIT 1", (roll,))
 
 
-def skapa_elevarende(client):
-    """Ett elevärende med typ KRANKNING via den riktiga vägen. Returnerar dess id."""
-    r = client.post("/api/arenden", data={"rubrik": "Kränkande behandling – åk 4B", "typ": "KRANKNING"},
-                    headers=cid(client))
+def skapa_elevarende(client, typ="ELEVHALSA"):
+    """Ett elevärende via den riktiga vägen. Returnerar dess id. Standard är ELEVHALSA, som inte får några fasta
+    uppgifter, så att testerna själva bestämmer vilka uppgifter som finns. KRANKNING, KLAGOMAL och FRANVARO får
+    fasta uppgifter när de skapas (UPPGIFTSMALLAR i service.py; testas i test_elevarende_mallar.py)."""
+    rubrik = {"KRANKNING": "Kränkande behandling – åk 4B"}.get(typ, "Elevärende – åk 4B")
+    r = client.post("/api/arenden", data={"rubrik": rubrik, "typ": typ}, headers=cid(client))
     assert r.status_code == 200, (r.status_code, r.text[:300])
     return r.json()["id"]
 
@@ -103,9 +106,9 @@ def lagg_uppgift(db, aid, text, ansvarig_id, tidsmal_at):
              (aid, text, ansvarig_id, tidsmal_at))
 
 
-def lagg_deltagare(db, aid, roll, namn, skyddad_identitet=0, enhet="4B"):
-    exekvera(db, "INSERT INTO arende_deltagare (arende_id, roll, namn, enhet, skyddad_identitet) VALUES (?, ?, ?, ?, ?)",
-             (aid, roll, namn, enhet, skyddad_identitet))
+def lagg_deltagare(db, aid, roll, namn, enhet="4B"):
+    exekvera(db, "INSERT INTO arende_deltagare (arende_id, roll, namn, enhet) VALUES (?, ?, ?, ?)",
+             (aid, roll, namn, enhet))
 
 
 def pagaende_sida(client):
@@ -147,7 +150,7 @@ def test_p0_01_typat_elevarende_syns_pa_idag(env):
     (idag.py tar idag bara med ärenden med typ = 'ARENDE' – ett typat ärende filtreras bort.)"""
     client, db = env
     logga_in(client, "ADMIN")
-    aid = skapa_elevarende(client)
+    aid = skapa_elevarende(client, "KRANKNING")
     nr = rader(db, "SELECT arende_nr FROM arende WHERE id = ?", (aid,))
     assert rader(db, "SELECT typ FROM arende WHERE id = ?", (aid,)) == "KRANKNING"
     sida = pagaende_sida(client)
@@ -395,44 +398,43 @@ def test_p0_11_elevens_namn_syns_aldrig_offentligt(env):
 # ---------------------------------------------------------------- Krav 7
 
 
-def test_p0_12_skyddad_identitet_syns_for_behorig(env):
-    """En deltagare märkt skyddad identitet (kolumnen skyddad_identitet på deltagaren) ska ändå
-    synas – märkt – för behörig personal i deltagarlistan på ärendesidan."""
+def test_p0_12_skyddad_identitet_behandlas_som_alla_andra(env):
+    """Beslut av användaren 2026-10-21: en elev med skyddad identitet har redan nytt namn och personnummer och ska inte
+    skiljas från andra elever på något sätt (då vet ingen). Det finns ingen markering: deltagaren läggs till genom
+    sidan som alla andra, och sidan visar inget ord om skyddad identitet."""
     client, db = env
     logga_in(client, "ADMIN")
     aid = skapa_elevarende(client)
-    lagg_deltagare(db, aid, "ELEV", SKYDDAD_ELEV, skyddad_identitet=1)
-    assert rader(db, "SELECT skyddad_identitet FROM arende_deltagare WHERE arende_id = ? AND namn = ?",
-                 (aid, SKYDDAD_ELEV)) == 1
+    r = client.post(DELTAGARE_VAG.format(aid=aid), headers=cid(client), data={"roll": "ELEV", "namn": SKYDDAD_ELEV})
+    assert r.status_code == 200, r.text[:200]
     sida = client.get(f"/arenden/{aid}", follow_redirects=False)
     assert sida.status_code == 200
-    assert SKYDDAD_ELEV in sida.text, ("Deltagaren med skyddad identitet ska synas för behörig personal, "
-                                       "märkt skyddad identitet")
+    assert SKYDDAD_ELEV in sida.text, "Deltagaren ska synas för behörig personal"
+    assert "skyddad identitet" not in sida.text.lower(), "Sidan får inte peka ut en elev med skyddad identitet"
 
 
-def test_p0_13_skyddad_identitet_tar_bort_elfen_for_utomstaende(env):
-    """Skyddad identitet tar bort eleven från listor och sök för en utomstående: revisorn ser
-    varken namnet på ärendesidan, i sökresultatet eller i statistiken."""
+def test_p0_13_revisorn_ser_inte_elevens_namn(env):
+    """En utomstående (revisorn) ser varken elevens namn på ärendesidan, i sökresultatet eller i statistiken."""
     client, db = env
     logga_in(client, "ADMIN")
     aid = skapa_elevarende(client)
-    lagg_deltagare(db, aid, "ELEV", SKYDDAD_ELEV, skyddad_identitet=1)
+    lagg_deltagare(db, aid, "ELEV", SKYDDAD_ELEV)
     client.cookies.clear()
     logga_in(client, "REVISOR")
     sida = client.get(f"/arenden/{aid}", follow_redirects=False)
     assert sida.status_code in (200, 403)
     if sida.status_code == 200:
-        assert SKYDDAD_ELEV not in sida.text, "Namnet på en deltagare med skyddad identitet ska inte synas för revisorn"
+        assert SKYDDAD_ELEV not in sida.text, "Elevens namn ska inte synas för revisorn"
     sok = client.get("/sok", params={"q": SKYDDAD_ELEV}, follow_redirects=False)
     assert sok.status_code == 200
     resultat = BeautifulSoup(sok.text, "html.parser").select_one("#resultat")
     assert resultat is not None, "Sökresultatslistan saknas"
     assert SKYDDAD_ELEV not in resultat.get_text(), \
-        "Skyddad identitet tar bort eleven från träfflistan för en utomstående"
+        "Eleven ska inte stå i träfflistan för en utomstående"
     stat = client.get("/statistik", follow_redirects=False)
     assert stat.status_code == 200
     assert SKYDDAD_ELEV not in BeautifulSoup(stat.text, "html.parser").get_text(), \
-        "Skyddad identitet tar bort eleven från statistiken för en utomstående"
+        "Eleven ska inte stå i statistiken för en utomstående"
 
 
 def test_p0_14_uppgift_listas_pa_arendesidan(env):

@@ -215,12 +215,8 @@
         <div class="form-row"><label for="del-namn">Namn</label>
             <input type="text" id="del-namn" name="namn" maxlength="100" autocomplete="off" required></div>
     </div>
-    <div class="tvakol">
-        <div class="form-row"><label for="del-enhet">Enhet eller klass (tomt om ingen)</label>
-            <input type="text" id="del-enhet" name="enhet" maxlength="100" autocomplete="off"></div>
-        <div class="form-row"><label><input type="checkbox" name="skyddad_identitet" value="1"> Skyddad identitet</label>
-            <small>Kryssa i här om personen har skyddad identitet. Namnet syns fortfarande för dig.</small></div>
-    </div>
+    <div class="form-row"><label for="del-enhet">Enhet eller klass (tomt om ingen)</label>
+        <input type="text" id="del-enhet" name="enhet" maxlength="100" autocomplete="off"></div>
     <button type="submit">Lägg till deltagaren</button>
 </form>
 {% endif %}
@@ -230,7 +226,7 @@
     <tbody>
     {% for d in deltagare %}
     <tr><td class="nowrap">{{ deltagar_roller.get(d.roll, d.roll) }}</td>
-        <td>{{ d.namn }}{% if d.skyddad_identitet %} <span class="badge">Skyddad identitet</span>{% endif %}</td>
+        <td>{{ d.namn }}</td>
         <td>{{ d.enhet or "–" }}</td>
         <td class="datumcell">{{ d.tillagd_at | datum }}</td></tr>
     {% endfor %}
@@ -313,7 +309,7 @@
 <section class="kort" id="avsluta">
 <h3>Ärendet är avslutat</h3>
 <p>Ärendet avslutades {{ arende.avslutad_at | datum }}. Det går inte att lägga till fler handlingar i det.</p>
-{% if arende.avslut_anteckning %}<p>Anteckning: {{ arende.avslut_anteckning }}</p>{% endif %}
+{% if arende.avslut_anteckning %}<p class="avslut-anteckning">Anteckning: {{ arende.avslut_anteckning }}</p>{% endif %}
 {% if user.roll == "ADMIN" %}
 <button type="button" class="sekundar" hx-post="/api/arenden/{{ arende.id }}/oppna" hx-disabled-elt="this"
         hx-confirm="Öppna ärendet igen?">Öppna ärendet igen</button>

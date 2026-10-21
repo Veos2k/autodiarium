@@ -813,6 +813,48 @@ def arende_typ_text(kod):
     return ARENDE_TYPER.get(kod) or BEGARAN_TYPER.get(kod) or kod or "Allmän"
 
 
+# Fasta uppgifter när ett elevärende skapas (beslut 2026-10-21: användaren bad seniorn välja det bästa och mest
+# praktiska arbetssättet). Lagens steg blir uppgifter med en ansvarig och en dag, och ärendet kan inte avslutas förrän
+# alla är gjorda (R5). Så syns kedjan rektor → huvudman → utredning → åtgärder → uppföljning utan nya fält.
+# Dagarna är arbetsdagar från att ärendet öppnades. Lagen säger "skyndsamt" och "snarast", inte ett antal dagar;
+# dagarna här är skolans arbetsrutin och kan ändras här.
+UPPGIFTSMALLAR = {
+    "KRANKNING": (
+        ("Informera rektorn (skollagen 6 kap. 10 §)", 0),
+        ("Anmäl till huvudmannen (skollagen 6 kap. 10 §, rektorn gör det)", 1),
+        ("Utred vad som har hänt: prata med eleven, de inblandade och vårdnadshavarna (6 kap. 10 a §)", 5),
+        ("Bestäm och gör åtgärder som hindrar att det händer igen (6 kap. 10 a §)", 10),
+        ("Följ upp att åtgärderna fungerar, och prata med eleven igen", 25),
+    ),
+    "KLAGOMAL": (
+        ("Bekräfta till den som klagar att klagomålet har kommit in (skollagen 4 kap. 8 §)", 1),
+        ("Utred klagomålet", 10),
+        ("Svara den som klagade: vad som utreddes och vad skolan gör (4 kap. 8 §)", 15),
+    ),
+    "FRANVARO": (
+        ("Börja utreda frånvaron med eleven, vårdnadshavarna och elevhälsan (skollagen 7 kap. 19 a §)", 2),
+        ("Anmäl till huvudmannen att en utredning har börjat (7 kap. 19 a §)", 3),
+        ("Följ upp att eleven är i skolan igen", 25),
+    ),
+}
+
+
+def _lagg_uppgiftsmall(conn, arende_id, typ, nu, aktor):
+    """Lägg ärendetypens fasta uppgifter (UPPGIFTSMALLAR) på den som skapar ärendet. Körs inne i arende_skapas
+    transaktion. Bara när en människa skapar ärendet: en uppgift måste ha en ansvarig (R4)."""
+    if typ not in UPPGIFTSMALLAR or aktor[0] != "ANVANDARE" or not str(aktor[1] or "").isdigit():
+        return
+    ansvarig = int(aktor[1])
+    for text, dagar in UPPGIFTSMALLAR[typ]:
+        dag = arbetsdagar_fram(nu, dagar).strftime("%Y-%m-%d")
+        cur = conn.execute(
+            "INSERT INTO arende_uppgift (arende_id, text, ansvarig, tidsmal_at, skapad_av, skapad_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (arende_id, text, ansvarig, dag, ansvarig, nu.isoformat()))
+        logg(conn, aktor[0], "CREATE", "arende_uppgift", cur.lastrowid,
+             efter=json.dumps({"text": text, "ansvarig": ansvarig, "tidsmal_at": dag, "mall": typ}, ensure_ascii=False),
+             kanal="arende_uppgift", aktor_id=aktor[1])
+
+
 def arende_bevaras_till(conn, process_kod, oppnad_at):
     """Senast vilken dag ärendet ska bevaras. Med en process gäller samma regel som för handlingarna i processen
     (berakna_bevaras_till: Elevhälsa 3.3 är 10 år, och None betyder att det bevaras för alltid). Utan process,
@@ -863,6 +905,7 @@ def arende_skapa(conn, rubrik, typ="ARENDE", process_kod=None,
         logg(conn, aktor[0], "CREATE", "arende", arende_id,
              efter=json.dumps({"nr": arende_nr, "typ": typ}),
              aktor_id=aktor[1])
+        _lagg_uppgiftsmall(conn, arende_id, typ, nu, aktor)
     return arende_id
 
 
@@ -913,14 +956,24 @@ def begaran_ingen(conn, begaran_id, skal, aktor=("ANVANDARE", None)):
 
 
 def arende_avsluta(conn, arende_id, motivering, aktor=("SYSTEM", None)):
-    """Avsluta ett ärende."""
+    """Avsluta ett ärende. Anteckningen sparas i ärendet (arende.avslut_anteckning). Öppnas ärendet igen och avslutas
+    på nytt läggs den nya anteckningen efter den gamla, så att inget försvinner.
+    För ett elevärende står anteckningen inte i loggraden: den är fritext om elever, och revisorn kan exportera hela
+    loggen (juridisk granskning 2026-10-21). Andra ärenden har korta systemtexter, som står kvar i loggen."""
+    a = conn.execute("SELECT typ, avslut_anteckning FROM arende WHERE id = ?", (arende_id,)).fetchone()
+    nu = stockholm_now()
+    text = (motivering or "").strip() or None
+    if a and a["avslut_anteckning"] and text:
+        text = f"{a['avslut_anteckning']}\n\n{nu.strftime('%Y-%m-%d')}: {text}"
+    elif a and a["avslut_anteckning"]:
+        text = a["avslut_anteckning"]
+    elevarende = bool(a) and a["typ"] in ELEVARENDE_TYPER
     with conn:
-        conn.execute("""
-            UPDATE arende SET status = 'AVSLUTAD', avslutad_at = ?
-            WHERE id = ?
-        """, (stockholm_now().isoformat(), arende_id))
+        conn.execute("UPDATE arende SET status = 'AVSLUTAD', avslutad_at = ?, avslut_anteckning = ? WHERE id = ?",
+                     (nu.isoformat(), text, arende_id))
         logg(conn, aktor[0], "UPDATE", "arende", arende_id,
-             efter=json.dumps({"status": "AVSLUTAD", "motivering": motivering}),
+             efter=json.dumps({"status": "AVSLUTAD", "anteckning": "i ärendet" if motivering else None}
+                              if elevarende else {"status": "AVSLUTAD", "motivering": motivering}),
              aktor_id=aktor[1])
 
 
@@ -3563,10 +3616,12 @@ def _kan_ansvara(conn, anvandar_id, vad="uppgiften"):
     return anvandar_id
 
 
-def deltagare_lagg_till(conn, arende_id, roll, namn, enhet=None, skyddad=False, aktor=("SYSTEM", None)):
+def deltagare_lagg_till(conn, arende_id, roll, namn, enhet=None, aktor=("SYSTEM", None)):
     """Lägg till en deltagare i ärendet. Bara en människa lägger till deltagare; AI-stödet skriver aldrig
     i deltagartabellen. Namnet får bara stå i den här tabellen – därför skrivs det inte i loggraden heller,
-    som en utomstående (revisorn) kan se."""
+    som en utomstående (revisorn) kan se. Skyddad identitet markeras inte (beslut av användaren 2026-10-21): eleven
+    har redan nytt namn och personnummer, och en markering skulle peka ut hen. Kolumnen skyddad_identitet är kvar
+    i tabellen men är alltid 0."""
     _oppet_arende(conn, arende_id)
     if str(roll) not in DELTAGAR_ROLLER:
         raise ValueError("Välj en roll i listan.")
@@ -3574,14 +3629,13 @@ def deltagare_lagg_till(conn, arende_id, roll, namn, enhet=None, skyddad=False, 
     if not namn:
         raise ValueError("Skriv deltagarens namn.")
     enhet = " ".join(str(enhet or "").split()) or None
-    skyddad = 1 if skyddad else 0
     with conn:
         cur = conn.execute(
-            "INSERT INTO arende_deltagare (arende_id, roll, namn, enhet, skyddad_identitet, tillagd_av, tillagd_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (arende_id, str(roll), namn, enhet, skyddad, aktor[1], stockholm_now().isoformat()))
+            "INSERT INTO arende_deltagare (arende_id, roll, namn, enhet, tillagd_av, tillagd_at) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (arende_id, str(roll), namn, enhet, aktor[1], stockholm_now().isoformat()))
         logg(conn, aktor[0], "CREATE", "arende_deltagare", cur.lastrowid,
-             efter=json.dumps({"roll": str(roll), "enhet": enhet, "skyddad_identitet": skyddad}, ensure_ascii=False),
+             efter=json.dumps({"roll": str(roll), "enhet": enhet}, ensure_ascii=False),
              kanal="arende_deltagare", aktor_id=aktor[1])
     return cur.lastrowid
 
@@ -3617,7 +3671,7 @@ def uppgift_lagg_till(conn, arende_id, text, ansvarig=None, tidsmal_at=None, akt
 def deltagar_lista(conn, arende_id):
     """Deltagarna i ärendet, i den ordning de lades till. Namnet får bara stå här (db.py)."""
     return [dict(r) for r in conn.execute(
-        "SELECT id, roll, namn, enhet, skyddad_identitet, tillagd_at FROM arende_deltagare "
+        "SELECT id, roll, namn, enhet, tillagd_at FROM arende_deltagare "
         "WHERE arende_id = ? ORDER BY id", (arende_id,))]
 
 

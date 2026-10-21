@@ -32,16 +32,24 @@ och seniorns egen granskning. Varje punkt nedan är kontrollerad mot koden av se
 P1.1 GDPR-sökning i deltagare, P1.2 gallring av deltagare, P1.3 uppgiftsmall KRANKNING, P1.4 tidsvakt,
 P1.5 AI-uppdrag, P1.6 namnvakt i rubrik, P1.7 exporttester.
 
-## Frågor till användaren (scope, juridik, behörighet)
+## Beslut 2026-10-21
 
-- **Q1** KRANKNING: tvingande fält före avslut (rektor informerad, anmält till huvudman, utredning, åtgärder, uppföljning)? 6:10, 6:10 a, 6:12.
-- **Q2** Skyddad identitet: bara en etikett i dag. Dölja namnet utom för ansvarig och registrator, och kräva lagrum?
-- **Q3** Avslutsanteckningen finns i loggen, och revisorns loggexport visar den i klartext. Maskera i exporten?
-- **Q4** Revisorn öppnar ärendesidor. Behålla (som i dag), eller kräva skäl som loggas?
-- **Q5** ELEVHALSA (åtgärdsprogram 3:9, överklagande 28:16), KLAGOMAL (4:8), FRANVARO (7:19 a): P2 eller utanför?
-- **Q6** Revisorn ser avsändare/mottagare i `sok.csv` och på handlingssidan, också när fältet är sekretessmarkerat. Dölja?
-- **Q7** Vägra starta med `DIARIUM_DEMO=1` mot en databas som inte är demons?
-- F1–F4 i elevärendeplanen står kvar.
+Användaren beslutade om skyddad identitet själv. Övriga frågor lät användaren seniorn avgöra ("bästa praxis, MVP,
+praktiskt och lätt att lära sig").
+
+| Fråga | Beslut | Av vem | Gjort |
+|---|---|---|---|
+| Q2 Skyddad identitet | Ingen markering alls. Eleven har redan nytt namn och personnummer; en markering pekar ut hen. Kolumnen finns kvar, alltid 0 | **Användaren** | Ja |
+| Q1 KRANKNING | Inga nya fält. Fasta uppgifter när ärendet skapas: informera rektorn (samma dag), anmäl till huvudmannen (1 arbetsdag), utred (5), åtgärder (10), uppföljning (25). R5 gör att ärendet inte kan avslutas förrän alla är gjorda | Seniorn | Ja |
+| Q5 Andra typer | KLAGOMAL (4:8) och FRANVARO (7:19 a) får fasta uppgifter på samma sätt. ELEVHALSA (åtgärdsprogram är ett beslut som kan överklagas) och OLYCKA: P2 | Seniorn | Ja |
+| Q3 Avslutsanteckningen | Sparas i ärendet (`arende.avslut_anteckning`). För elevärenden står texten inte i loggen. Gamla loggrader ändras inte (hashkedjan) | Seniorn | Ja |
+| Q4 Revisorn och ärendesidor | Behålls som i dag: läsa, aldrig deltagare eller uppgifter | Seniorn | Ja |
+| Q6 Revisorn och dolda fält | Fält som är dolda i diariet visas som `[sekretess]` för revisorn på handlingssidan, i Sök och i sok.csv | Seniorn | Ja |
+| Q7 Demoläget | Ingen ändring: kräver en miljövariabel, varnar vid start och loggar bara in konton utan e-post | Seniorn | – |
+| F1 SFS 2026:1096 | Ändringarna finns redan i `docs/lagkallor/skollag.txt`; uppgiftstexterna följer den | Seniorn | – |
+| F2 BESLUTSFATTARE = rektor? | Ja, i en skola. Ingen egen markering; "Informera rektorn" är en uppgift | Seniorn | – |
+| F3 Namn i arkivpaketet | Ja, med sekretessmarkering (arkivet ska vara fullständigt). P2 | Seniorn | – |
+| F4 Registratorn ser namnen | Ja (registratorn arbetar i ärendet) | Seniorn | – |
 
 ## Juniorer efter granskningen
 minimax ok, deepseek ok, mimo ok. glm bannlyst (rapport blev nonsens). beam bannlyst (gammal, okontrollerad produktrapport).

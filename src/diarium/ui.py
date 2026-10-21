@@ -989,6 +989,12 @@ def register_ui_routes(app):
             visa = "arenden" if qp.get("visa") == "arenden" else "handlingar"
             if visa == "handlingar" or not bara_rader:
                 res = sok_lista(conn, p, sida=1, per_sida=visade) if visade and visa == "handlingar" else sok_lista(conn, p, sida=sida)
+                if user["roll"] == "REVISOR":
+                    # Fält som är dolda i diariet visas inte för revisorn (säkerhetsgranskningen 2026-10-21).
+                    for r in res["rader"]:
+                        for falt in set(r.get("dolda") or ()) & {"avsandare", "mottagare", "beskrivning"}:
+                            if r.get(falt):
+                                r[falt] = "[sekretess]"
             arenden = []
             a_status, a_typ = qp.get("status", ""), qp.get("typ", "")
             a_beslut = qp.get("beslut", "") if visa == "arenden" else ""
@@ -1466,7 +1472,8 @@ def register_ui_routes(app):
 
     @app.get("/sok.csv")
     async def sok_csv(request: Request):
-        """Sökresultatet som CSV (samma sökning och filter som sidan). Exporten loggas. Revisorn får också (läsåtkomst)."""
+        """Sökresultatet som CSV (samma sökning och filter som sidan). Exporten loggas. Revisorn får också (läsåtkomst,
+        commit 8523fea), men utan de uppgifter som är dolda i diariet."""
         user = require_user(request)
         import csv
         import io
@@ -1485,9 +1492,13 @@ def register_ui_routes(app):
         w = csv.writer(ut, delimiter=";")
         w.writerow(["Diarienummer", "Ärende", "Datum", "Riktning", "Beskrivning", "Avsändare", "Mottagare", "Process",
                     "Sekretess", "Dolt i diariet", "Allmän handling", "Taggar", "Granskad av"])
+        # Revisorn granskar diariet, inte personerna: uppgifter som är dolda i diariet (sekretessmarkerade fält)
+        # står som [sekretess] för revisorn, som i diarieutdraget (säkerhetsgranskningen 2026-10-21).
+        revisor = user["roll"] == "REVISOR"
         for r in res["rader"]:
+            dolt = lambda falt, v: "[sekretess]" if revisor and falt in r["dolda"] else v  # noqa: E731
             w.writerow([csv_cell(x) for x in [_dnr(r["lopnr"], r["arende_nr"]), r["arende_nr"] or "", datum_filter(r["datum"]), KODER.get(r["riktning"], r["riktning"] or ""),
-                        r["beskrivning"] or "", r["avsandare"] or "", r["mottagare"] or "",
+                        dolt("beskrivning", r["beskrivning"] or ""), dolt("avsandare", r["avsandare"] or ""), dolt("mottagare", r["mottagare"] or ""),
                         f'{r["process_kod"] or ""} {r["process_namn"] or ""}'.strip(), ", ".join(r["lagrum"]),
                         ", ".join(r["dolda"]), KODER.get(r["allman_status"], r["allman_status"] or ""),
                         ", ".join(t["namn"] for t in r["taggar"]), r["granskad_av"] or ""]])
@@ -1589,8 +1600,9 @@ def register_ui_routes(app):
             arende_dict = dict(arende)
             arende_dict["status_kod"] = arende_dict["status"]
             arende_dict["typ_kod"] = arende_dict["typ"]
-            arende_dict["avslut_anteckning"] = ""
-            if arende_dict["status"] == "AVSLUTAD":
+            arende_dict["avslut_anteckning"] = arende_dict.get("avslut_anteckning") or ""
+            if arende_dict["status"] == "AVSLUTAD" and not arende_dict["avslut_anteckning"]:
+                # Ärenden som avslutades före kolumnen avslut_anteckning (2026-10-21): anteckningen finns bara i loggen.
                 sista = conn.execute("SELECT efter FROM audit_logg WHERE tabell = 'arende' AND rad_id = ? "
                                      "AND efter LIKE '%AVSLUTAD%' ORDER BY id DESC LIMIT 1", (str(id),)).fetchone()
                 try:
@@ -2916,6 +2928,12 @@ def register_ui_routes(app):
             except ValueError:
                 handling["makulering"] = None
             handling["dolda"] = json.loads(handling["sekretess_falt"] or "[]")
+            # Revisorn granskar diariet, inte personerna: fält som är dolda i diariet visas som [sekretess] för
+            # revisorn, också i ändringshistoriken nedan (säkerhetsgranskningen 2026-10-21).
+            rev_dolda = set(handling["dolda"]) if user["roll"] == "REVISOR" else set()
+            for falt in rev_dolda & {"avsandare", "mottagare", "beskrivning"}:
+                if handling.get(falt):
+                    handling[falt] = "[sekretess]"
             if not handling["granskad_av"]:
                 from .chatt import ai_klassning
                 handling["ai_skal"] = (ai_klassning(conn, id) or {}).get("motivering")
@@ -2934,6 +2952,8 @@ def register_ui_routes(app):
                     if not f:
                         continue
                     for falt, nytt in e.items():
+                        if falt in rev_dolda:
+                            f[falt], nytt = "[sekretess]", "[sekretess]"
                         visa = lambda v: ", ".join(tnamn.get(x, str(x)) for x in v) if falt == "taggar" else (
                             ", ".join(v) if isinstance(v, list) else (datum_filter(v) if falt == "datum" else KODER.get(v, v)))
                         andringar.append({"ts": r["ts"], "vem": namn.get(r["aktor_id"] or "", "AI-stödet" if r["aktor_typ"] == "AI" else "System"),

@@ -64,8 +64,8 @@ def id_for_roll(db, roll):
 
 
 def skapa_elevarende(client):
-    """Ett elevärende med typ KRANKNING via den riktiga vägen. Returnerar dess id."""
-    r = client.post("/api/arenden", data={"rubrik": "Kränkande behandling – åk 4B", "typ": "KRANKNING"},
+    """Ett elevärende (ELEVHALSA, utan fasta uppgifter, se UPPGIFTSMALLAR i service.py) via den riktiga vägen. Returnerar dess id."""
+    r = client.post("/api/arenden", data={"rubrik": "Elevärende – åk 4B", "typ": "ELEVHALSA"},
                     headers=cid(client))
     assert r.status_code == 200, (r.status_code, r.text[:300])
     return r.json()["id"]

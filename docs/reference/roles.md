@@ -25,7 +25,7 @@ login code). – = no.
 
 | Action | Registrar | Decision-maker | Auditor |
 |---|---|---|---|
-| See **Idag**, **Sök**, documents, files and cases | ✓ | ✓ | Read only: its own Idag page, Sök, Bläddra, documents and cases. A file only with a stated reason (logged). Never the participants or tasks of a case |
+| See **Idag**, **Sök**, documents, files and cases | ✓ | ✓ | Read only: its own Idag page, Sök, Bläddra, documents and cases. A file only with a stated reason (logged). Fields hidden in the diarium show as `[sekretess]`. Never the participants or tasks of a case |
 | Register files, file notes, cases and requests (**Skapa**) | ✓ | ✓ | – |
 | Review and approve a document's details (*granska*) | ✓ | ✓ | – |
 | Edit a document's details on its page | ✓ | – | – |
@@ -34,7 +34,7 @@ login code). – = no.
 | Reopen a closed case | ✓ | – | – |
 | Void a registration (*makulera*) | ✓ | – | – |
 | Approve or reject correction proposals and new tags | ✓ | – | – |
-| Export the search result as CSV | ✓ | ✓ | ✓ (logged) |
+| Export the search result as CSV | ✓ | ✓ | ✓ (logged; hidden fields show as `[sekretess]`) |
 | Make a registry extract for the public (`diarieutdrag.csv`) | ✓ | – | – |
 
 ### Requests and decisions

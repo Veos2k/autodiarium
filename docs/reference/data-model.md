@@ -65,9 +65,10 @@ A case. Requests have their own case.
 | `status` | `OPPEN` or `AVSLUTAD` |
 | `tilldelad_id` | The user the case is assigned to |
 | `tidsmal_at` | The target time for the case (ISO time) |
+| `avslut_anteckning` | What was investigated and done, written when the case was closed. A new closing adds its note after the old one. For a student case the text is not copied into the audit log |
 | `bevaras_till` | Same rule as for the records in the case's process (Elevhälsa 3.3: 10 years, or empty = kept forever). Without a process: 7 years from `oppnad_at`. Recomputed when the process changes |
 
-All columns: `id`, `arende_nr`, `rubrik`, `typ`, `process_kod`, `status`, `oppnad_at`, `avslutad_at`, `tilldelad_id`, `tidsmal_at`, `sekretess_lagrum`, `bevaras_till`
+All columns: `id`, `arende_nr`, `rubrik`, `typ`, `process_kod`, `status`, `oppnad_at`, `avslutad_at`, `tilldelad_id`, `tidsmal_at`, `sekretess_lagrum`, `bevaras_till`, `avslut_anteckning`
 
 ### `arende_deltagare`
 
@@ -76,7 +77,7 @@ per participant. The rules of the pupil case module:
 
 - The pupil's name only exists in this table, never in a description or in another column.
 - The description of the case and of its documents is public (it is shown in the registry) and must not contain names.
-- A protected identity is the column `skyddad_identitet` on the participant, not a tag.
+- A protected identity is not marked at all: the person already has a new name and personal identity number, and a mark would single them out. The column `skyddad_identitet` is kept but is always `0`.
 - The AI never writes rows in the participant table; only a person adds participants.
 
 | Column | Meaning |
@@ -85,7 +86,7 @@ per participant. The rules of the pupil case module:
 | `roll` | `ELEV`, `VARDNADSHAVARE`, `PERSONAL`, `MOTPART`, `ENHET` or `KLASS` |
 | `namn` | The name of the participant. For `ENHET` and `KLASS` the name of the unit or the class |
 | `enhet` | The unit (school, department, class) the participant belongs to |
-| `skyddad_identitet` | `1` when the participant has a protected identity |
+| `skyddad_identitet` | Not used (always `0`); see above |
 | `tillagd_av`, `tillagd_at` | Who added the participant and when (ISO time) |
 
 All columns: `id`, `arende_id`, `roll`, `namn`, `enhet`, `skyddad_identitet`, `tillagd_av`, `tillagd_at`

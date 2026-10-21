@@ -1862,3 +1862,6 @@ button.tid-knapp { padding: .45rem .6rem; flex: none; }
 .tv-rutnat button:hover { background: var(--surface-2); transform: none; filter: none; }
 .tv-rutnat button[aria-pressed="true"] { background: var(--primary); color: var(--on-primary); }
 .tv-fot { display: flex; justify-content: space-between; gap: .5rem; border-top: 1px solid var(--border); padding-top: .65rem; }
+
+/* Avslutsanteckningen i ärendet: radbrytningar syns (en ny anteckning läggs efter den gamla). */
+.avslut-anteckning { white-space: pre-line; overflow-wrap: anywhere; }

@@ -28,7 +28,8 @@ CREATE TABLE IF NOT EXISTS arende (
     tilldelad_id INTEGER REFERENCES anvandare(id),
     tidsmal_at TEXT,
     sekretess_lagrum TEXT,
-    bevaras_till TEXT
+    bevaras_till TEXT,
+    avslut_anteckning TEXT
 );
 
 CREATE TABLE IF NOT EXISTS handling (
@@ -289,7 +290,8 @@ CREATE INDEX IF NOT EXISTS idx_arende_lank_till ON arende_lank(till_id);
 -- Regler för elevärendemodulen (de gäller även när andra delar av systemet skriver till tabellen):
 --   - Elevens namn får bara finnas i den här deltagartabellen, aldrig i en annan kolumn.
 --   - Beskrivningen av ärendet och handlingen är offentlig (den syns i diariet) och får inte innehålla namn.
---   - Skyddad identitet är en kolumn på deltagaren (skyddad_identitet), inte en tagg.
+--   - skyddad_identitet används inte (alltid 0): en elev med skyddad identitet har redan nytt namn och
+--     personnummer och märks inte ut (beslut av användaren 2026-10-21).
 --   - AI får aldrig skriva rader i deltagartabellen: bara en människa lägger till deltagare.
 -- Datum och tider är ISO-stämplar som i de andra tabellerna: tillagd_at är en tidsstämpel (ÅÅÅÅ-MM-DDTHH:MM:SS).
 CREATE TABLE IF NOT EXISTS arende_deltagare (
@@ -534,7 +536,8 @@ def _nya_kolumner(conn):
     # Samma mönster som begäran: tilldelad_id pekar på en användare, tidsmal_at är en ISO-tidsstämpel.
     ar_cols = [r[1] for r in conn.execute("PRAGMA table_info(arende)")]
     if ar_cols:
-        for col in ("tilldelad_id INTEGER REFERENCES anvandare(id)", "tidsmal_at TEXT"):
+        # avslut_anteckning: vad som utreddes och gjordes, skrivet när ärendet avslutades (förut bara i loggen).
+        for col in ("tilldelad_id INTEGER REFERENCES anvandare(id)", "tidsmal_at TEXT", "avslut_anteckning TEXT"):
             if col.split()[0] not in ar_cols:
                 conn.execute(f"ALTER TABLE arende ADD COLUMN {col}")
     # Äldre databaser saknar nya begäran-kolumner.

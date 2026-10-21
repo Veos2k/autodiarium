@@ -1749,9 +1749,7 @@ async def arende_deltagare(request: Request, id: int):
     conn = get_db()
     try:
         try:
-            deltagare_lagg_till(conn, id, roll, namn, enhet=form.get("enhet"),
-                                skyddad=str(form.get("skyddad_identitet", "")) in ("1", "on", "true", "ja"),
-                                aktor=("ANVANDARE", str(user["id"])))
+            deltagare_lagg_till(conn, id, roll, namn, enhet=form.get("enhet"), aktor=("ANVANDARE", str(user["id"])))
         except LookupError:
             raise HTTPException(404, "Ärendet finns inte.")
         except ValueError as e:
