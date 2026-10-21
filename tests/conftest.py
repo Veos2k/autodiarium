@@ -1,10 +1,27 @@
 import os
+import sys
 
 os.environ["DIARIUM_SCHEMA"] = "0"  # schemat i webbservern startar aldrig i testerna
 os.environ["DIARIUM_DEMO_INLAMNING"] = "/tmp/pytest-delad-rot"  # demo-mapparna i seed får en egen rot; indexfilen hamnar där den är gemensam med testets mappar
 os.environ["DIARIUM_JOBB_SYNKRONT"] = "1"  # jobb som startas från webbsidan körs klart innan svaret (bara i testerna)
 
+sys.path.insert(0, os.path.dirname(__file__))  # så att "import seed_demo" hittar samma fil som testerna importerar
+
 import pytest
+
+
+@pytest.fixture(scope="session")
+def seedmall(tmp_path_factory):
+    """En färdigseedad demodatabas, skapad en gång för hela körningen.
+
+    Testerna som vill ha en egen databas kopierar mallen (seed_kopia) i stället för att köra
+    seed() igen: seed() tar ~0,6 s, kopieringen ~0,005 s. Mallen ligger i sessionens tmp-katalog
+    och rörs inte av testerna.
+    """
+    katalog = tmp_path_factory.mktemp("seedmall")
+    from seed_demo import seed
+    seed(str(katalog))
+    return str(katalog)
 
 
 @pytest.fixture(autouse=True)

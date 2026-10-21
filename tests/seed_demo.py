@@ -7,6 +7,7 @@ Skapar <katalog>/d.db och <katalog>/obj. Inga LLM-anrop.
 import hashlib
 import json
 import os
+import shutil
 import sys
 from email.message import EmailMessage
 
@@ -367,6 +368,23 @@ def seed(katalog, tom=False):
     conn.execute("UPDATE notis SET lest = 1 WHERE handling_id = (SELECT handling_id FROM delegation WHERE id = ?)", (did,))
     conn.commit()
     conn.close()
+    return db_path
+
+
+def seed_kopia(katalog, mall):
+    """Kopierar en redan seedad katalog (mallen) till en ny katalog och pekar om miljön dit.
+
+    Samma resultat som seed(): DIARIUM_DB och DIARIUM_STORE pekar på den nya katalogen, och
+    db-sökvägen returneras. Katalogen kopieras med alla filer (d.db, d.db-wal/-shm om de finns,
+    obj/ med filförrådet), så kopian är likvärdig med en ny seed.
+    Databasen innehåller inga sökvägar till mallen (kontrollerat: noll träffar i alla tabeller),
+    så inget behöver skrivas om.
+    """
+    os.makedirs(katalog, exist_ok=True)
+    shutil.copytree(mall, katalog, dirs_exist_ok=True)
+    db_path = os.path.join(katalog, "d.db")
+    os.environ["DIARIUM_DB"] = db_path
+    os.environ["DIARIUM_STORE"] = os.path.join(katalog, "obj")
     return db_path
 
 

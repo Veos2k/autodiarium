@@ -14,16 +14,17 @@ from bs4 import BeautifulSoup
 from fastapi.testclient import TestClient
 
 sys.path.insert(0, os.path.dirname(__file__))
-from seed_demo import ANVANDARE, seed  # noqa: E402
+from seed_demo import ANVANDARE, seed_kopia  # noqa: E402
 
 KOD = {roll: (namn, kod) for namn, roll, kod, _ in ANVANDARE}
 
 
 @pytest.fixture
-def env(tmp_path, monkeypatch):
+def env(tmp_path, monkeypatch, seedmall):
     # Testerna får aldrig nå den riktiga AI-modellen (en plats på :8080).
     monkeypatch.setenv("LOCAL_LLM_URL", "http://127.0.0.1:9")
-    db = seed(str(tmp_path))
+    # En kopia av den färdigseedad databasen (malldatabasen skapas en gång per körning).
+    db = seed_kopia(str(tmp_path), seedmall)
     from diarium.api import app
     return TestClient(app), db
 
