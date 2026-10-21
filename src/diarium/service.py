@@ -3515,7 +3515,7 @@ def arende_andra(conn, arende_id, rubrik=None, process_kod=None, aktor=("SYSTEM"
 
 
 # ============================================================
-# Deltagare och uppgifter i ärendet (elevärendemodulen, beslut av användaren 2026-10-21)
+# Deltagare och uppgifter i ärendet (elevärendemodulen, plan: docs/plan/2026-10-21_elevarende.md)
 # ============================================================
 
 DELTAGAR_ROLLER = {"ELEV": "Elev", "VARDNADSHAVARE": "Vårdnadshavare", "PERSONAL": "Personal",
@@ -3547,7 +3547,7 @@ def deltagare_lagg_till(conn, arende_id, roll, namn, enhet=None, skyddad=False, 
 
 
 def uppgift_lagg_till(conn, arende_id, text, ansvarig=None, tidsmal_at=None, aktor=("SYSTEM", None)):
-    """Lägg till en uppgift i ärendet. Grind 2 (beslut av användaren 2026-10-21): en uppgift utan den som
+    """Lägg till en uppgift i ärendet. Grind 2 (R4 i plan: docs/plan/2026-10-21_elevarende.md): en uppgift utan den som
     ska göra den eller utan dag den ska vara klar är bara en notering, därför vägrar vi."""
     if not conn.execute("SELECT 1 FROM arende WHERE id = ?", (arende_id,)).fetchone():
         raise LookupError("arende")
@@ -3590,8 +3590,71 @@ def uppgift_lista(conn, arende_id):
         "ORDER BY klar_at IS NOT NULL, tidsmal_at, id", (arende_id,))]
 
 
+def arende_tilldela(conn, arende_id, tilldelad_id, tidsmal_at=None, aktor=("SYSTEM", None)):
+    """Sätt vem som ansvarar för ärendet (tilldelad_id) och senast vilken dag det ska vara klart
+    (tidsmal_at, ett datum ÅÅÅÅ-MM-DD). En tom tilldelad_id tar bort ansvarigen, så att ärendet syns
+    för alla som får besluta igen. Ett avslutat ärende går inte att tilldela, och en begäran har sin
+    egen tilldelning (beslut: docs/plan/2026-10-21_elevarende.md, P0.5)."""
+    a = conn.execute("SELECT id, typ, status, tilldelad_id, tidsmal_at FROM arende WHERE id = ?",
+                     (arende_id,)).fetchone()
+    if not a:
+        raise LookupError("arende")
+    if a["status"] == "AVSLUTAD":
+        raise ValueError("Ärendet är avslutat. Öppna det igen innan du sätter en ansvarig.")
+    if a["typ"] in BEGARAN_TYPER:
+        raise ValueError("En begäran har sin egen tilldelning. Sätt ansvarig i begäran i stället.")
+    ny_tilldelad = None
+    if tilldelad_id not in (None, ""):
+        try:
+            ny_tilldelad = int(str(tilldelad_id).strip())
+        except (TypeError, ValueError):
+            raise ValueError("Välj vem som ska ansvara för ärendet.")
+        u = conn.execute("SELECT id, roll, aktiv FROM anvandare WHERE id = ?", (ny_tilldelad,)).fetchone()
+        if not u:
+            raise ValueError("Den som ska ansvara för ärendet finns inte.")
+        if not u["aktiv"]:
+            raise ValueError("Den som ska ansvara för ärendet är avstängd.")
+        if u["roll"] == "REVISOR":
+            raise ValueError("Revisorn kan inte ansvara för ett ärende.")
+    ny_tidsmal = None
+    if tidsmal_at not in (None, ""):
+        ny_tidsmal = str(tidsmal_at).strip()
+        try:
+            datetime.strptime(ny_tidsmal, "%Y-%m-%d")
+        except ValueError:
+            raise ValueError("Ange dagen som ÅÅÅÅ-MM-DD.")
+    with conn:
+        conn.execute("UPDATE arende SET tilldelad_id = ?, tidsmal_at = ? WHERE id = ?",
+                     (ny_tilldelad, ny_tidsmal, arende_id))
+        logg(conn, aktor[0], "UPDATE", "arende", arende_id,
+             fore=json.dumps({"tilldelad_id": a["tilldelad_id"], "tidsmal_at": a["tidsmal_at"]},
+                             ensure_ascii=False),
+             efter=json.dumps({"tilldelad_id": ny_tilldelad, "tidsmal_at": ny_tidsmal}, ensure_ascii=False),
+             kanal="arende_tilldela", aktor_id=aktor[1])
+    return {"tilldelad_id": ny_tilldelad, "tidsmal_at": ny_tidsmal}
+
+
+def uppgift_klar(conn, arende_id, uppgift_id, aktor=("SYSTEM", None)):
+    """Markera en uppgift i ärendet som gjord: när (klar_at) och vem (klar_av). Uppgiften ska höra till
+    ärendet, och en uppgift som redan är gjord går inte att markera igen (beslut: docs/plan/2026-10-21_elevarende.md, P0.6)."""
+    u = conn.execute("SELECT id, arende_id, klar_at FROM arende_uppgift WHERE id = ?", (uppgift_id,)).fetchone()
+    if not u or str(u["arende_id"]) != str(arende_id):
+        raise LookupError("uppgift")
+    if u["klar_at"]:
+        raise ValueError("Uppgiften är redan gjord.")
+    nu = stockholm_now().isoformat()
+    klar_av = int(aktor[1]) if str(aktor[1] or "").isdigit() else None
+    with conn:
+        conn.execute("UPDATE arende_uppgift SET klar_at = ?, klar_av = ? WHERE id = ?", (nu, klar_av, uppgift_id))
+        logg(conn, aktor[0], "UPDATE", "arende_uppgift", uppgift_id,
+             fore=json.dumps({"klar_at": None}, ensure_ascii=False),
+             efter=json.dumps({"klar_at": nu, "klar_av": klar_av}, ensure_ascii=False),
+             kanal="arende_uppgift", aktor_id=aktor[1])
+    return {"id": uppgift_id, "klar_at": nu, "klar_av": klar_av}
+
+
 def arende_fas(conn, arende_id, status=None):
-    """Var ärendet är i processen, räknat på det som faktiskt finns i det (beslut av användaren 2026-10-21):
+    """Var ärendet är i processen, räknat på det som faktiskt finns i det (R7 i plan: docs/plan/2026-10-21_elevarende.md):
     1 = ingenting ännu, 2 = något i ärendet, 3 = beslutet finns eller alla uppgifter är gjorda (dags att avsluta).
     Ett avslutat ärende är förbi sista steget."""
     if status == "AVSLUTAD":

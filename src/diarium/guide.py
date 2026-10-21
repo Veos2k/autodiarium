@@ -76,7 +76,7 @@ def _tid(b, now):
         from .service import tid_kvar  # räknar i arbetsdagar: helger och helgdagar räknas inte
         text, niva, prio = tid_kvar(b["tidsmal_at"], now)
     except (TypeError, ValueError, AttributeError):
-        # Ett ärende utan tidsmål har ingen tid att visa (användaren 2026-10-21).
+        # Ett ärende utan tidsmål har ingen tid att visa (granskning 2026-10-21).
         return "", 1, ""
     return text, prio, niva
 
@@ -144,7 +144,7 @@ def att_gora(conn, user, now=None):
             vem = namn.get(str(b["tilldelad_id"])) if b["tilldelad_id"] else None
             ut.append(("prova", f"{vad}: väntar på beslut" + (f" av {vem}" if vem else ". Be någon med rätt att besluta pröva den"),
                        f"/begaran/{b['id']}", tid, prio + 3, f"b{b['id']}-vantar"))
-    # Elevärendemodulen (beslut av användaren 2026-10-21): det tilldelade ärendet och uppgifterna hör hit.
+    # Elevärendemodulen (R6 i plan: docs/plan/2026-10-21_elevarende.md): det tilldelade ärendet och uppgifterna hör hit.
     # Ett ärende utan tilldelning syns för alla som får besluta, ett tilldelat bara för den tilldelade.
     # Begärandens ärenden har egna punkter ovan och tas inte med här (de blev dubbletter, granskning 2026-10-21).
     from .service import ELEVARENDE_TYPER, BEGARAN_TYPER
@@ -397,7 +397,9 @@ KLART_API = [
     ("POST", r"/api/handlingar/\d+", "Ändringarna är sparade."),
     ("POST", r"/api/arenden", "Klart. Ärendet är skapat."),
     ("POST", r"/api/arenden/\d+/deltagare", "Klart. Deltagaren är tillagd i ärendet."),
+    ("POST", r"/api/arenden/\d+/uppgift/\d+/klar", "Klart. Uppgiften är markerad som gjord."),
     ("POST", r"/api/arenden/\d+/uppgift", "Klart. Uppgiften är tillagd i ärendet."),
+    ("POST", r"/api/arenden/\d+/tilldela", "Klart. Ansvarig och tidsmål är sparade."),
     ("POST", r"/api/handlingar/\d+/arende", "Klart. Handlingen är kopplad till ärendet."),
     ("POST", r"/api/handlingar/\d+/chatt-andring", "Ändringen är sparad."),
     ("POST", r"/api/begaran", "Klart. Begäran är registrerad. Tidsmålet räknas från nu."),

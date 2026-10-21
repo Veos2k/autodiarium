@@ -1736,7 +1736,7 @@ async def arende_uppgifter(request: Request, id: int):
 @app.post("/api/arenden/{id}/deltagare")
 async def arende_deltagare(request: Request, id: int):
     """Lägg till en deltagare i ärendet. Bara en människa gör det: AI-stödet lägger aldrig till deltagare
-    (beslut av användaren 2026-10-21)."""
+    (plan: docs/plan/2026-10-21_elevarende.md)."""
     from .service import deltagare_lagg_till, DELTAGAR_ROLLER
     user = require_role(request, "ADMIN", "BESLUTSFATTARE")
     form = await request.form()
@@ -1762,8 +1762,7 @@ async def arende_deltagare(request: Request, id: int):
 
 @app.post("/api/arenden/{id}/uppgift")
 async def arende_uppgift(request: Request, id: int):
-    """Lägg till en uppgift i ärendet: vad som ska göras, av vem och till vilken dag. Grind 2 (beslut av
-    användaren 2026-10-21): en uppgift utan den som ska göra den eller utan dag är bara en notering."""
+    """Lägg till en uppgift i ärendet: vad som ska göras, av vem och till vilken dag. Grind 2 (plan: docs/plan/2026-10-21_elevarende.md): en uppgift utan den som ska göra den eller utan dag är bara en notering."""
     from .service import uppgift_lagg_till
     user = require_role(request, "ADMIN", "BESLUTSFATTARE")
     form = await request.form()
@@ -1783,6 +1782,49 @@ async def arende_uppgift(request: Request, id: int):
             raise HTTPException(404, "Ärendet finns inte.")
         except ValueError as e:
             raise HTTPException(400, str(e))
+        return Response(content=json.dumps({"ok": True}), media_type="application/json",
+                        headers={"HX-Refresh": "true"})
+    finally:
+        conn.close()
+
+
+@app.post("/api/arenden/{id}/tilldela")
+async def tilldela_arende(request: Request, id: int):
+    """Sätt vem som ansvarar för ärendet och senast vilken dag det ska vara klart. En tom
+    tilldelad_id tar bort ansvarigen (beslut: docs/plan/2026-10-21_elevarende.md, P0.5)."""
+    from .service import arende_tilldela
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    form = await request.form()
+    tilldelad_id = str(form.get("tilldelad_id", "")).strip()
+    tidsmal_at = str(form.get("tidsmal_at", "")).strip()
+    conn = get_db()
+    try:
+        try:
+            arende_tilldela(conn, id, tilldelad_id, tidsmal_at=tidsmal_at, aktor=("ANVANDARE", str(user["id"])))
+        except LookupError:
+            raise HTTPException(404, "Ärendet finns inte.")
+        except ValueError as e:
+            fel = str(e)
+            raise HTTPException(400, fel, headers={"X-Fel-Falt": "tidsmal_at" if "ÅÅÅÅ-MM-DD" in fel else "tilldelad_id"})
+        return Response(content=json.dumps({"ok": True}), media_type="application/json",
+                        headers={"HX-Refresh": "true"})
+    finally:
+        conn.close()
+
+
+@app.post("/api/arenden/{id}/uppgift/{uppgift_id}/klar")
+async def markera_uppgift_klar(request: Request, id: int, uppgift_id: int):
+    """Markera en uppgift i ärendet som gjord, så att den inte längre står som väntande (P0.6 i docs/plan/2026-10-21_elevarende.md)."""
+    from .service import uppgift_klar
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    conn = get_db()
+    try:
+        try:
+            uppgift_klar(conn, id, uppgift_id, aktor=("ANVANDARE", str(user["id"])))
+        except LookupError:
+            raise HTTPException(404, "Uppgiften finns inte i ärendet.")
+        except ValueError as e:
+            raise HTTPException(409, str(e))
         return Response(content=json.dumps({"ok": True}), media_type="application/json",
                         headers={"HX-Refresh": "true"})
     finally:

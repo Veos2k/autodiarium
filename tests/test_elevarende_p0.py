@@ -1,4 +1,4 @@
-"""Acceptanstester för P0 av elevärendemodulen (användaren 2026-10-21).
+"""Acceptanstester för P0 av elevärendemodulen (plan: docs/plan/2026-10-21_elevarende.md).
 
 Testerna är en spec: de får vara röda ännu, men de ska alltid gå att köra.
 Idiom från tests/test_ui_flows.py: fixturen env, logga_in(client, roll), rader(db, sql).

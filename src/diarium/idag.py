@@ -13,7 +13,7 @@ def pagaende_processer(conn, now=None, user=None):
         FROM begaran b LEFT JOIN arende a ON a.id = b.arende_id
         WHERE b.status IN ('NY', 'BESLUTAD') ORDER BY b.tidsmal_at""").fetchall()
     # Alla öppna ärenden, också de som fått en typ (KRANKNING, OLYCKA, ELEVHALSA …). Ett elevärende som
-    # aldrig syns här finns inte i någons medvetande (beslut 2026-10-21).
+    # aldrig syns här finns inte i någons medvetande (plan: docs/plan/2026-10-21_elevarende.md, P0.1).
     arenden = conn.execute("SELECT id, arende_nr, rubrik, oppnad_at, (SELECT COUNT(*) FROM handling h "
                            "WHERE h.arende_id = arende.id AND h.gallrad_at IS NULL) AS antal FROM arende "
                            "WHERE status = 'OPPEN' ORDER BY oppnad_at DESC").fetchall()

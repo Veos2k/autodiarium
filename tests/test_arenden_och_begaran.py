@@ -89,7 +89,7 @@ def test_idag_oppna_arenden_visar_steg_och_alder(tmp_path, monkeypatch):
 
 def test_typiserat_elevarende_syns_pa_idag(env):
     """Ett ärende med egen typ (KRANKNING) hör hemma under Allt som pågår. Snyts det därifrån finns det
-    inte i någons medvetande (beslut 2026-10-21)."""
+    inte i någons medvetande (plan: docs/plan/2026-10-21_elevarende.md, P0.1)."""
     client, db = env
     c = sqlite3.connect(db)
     c.execute("INSERT INTO arende (arende_nr, rubrik, typ, status, oppnad_at) VALUES (?, ?, 'KRANKNING', 'OPPEN', ?)",

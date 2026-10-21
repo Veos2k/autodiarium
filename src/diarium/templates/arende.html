@@ -7,6 +7,7 @@
 {% from "_steg.html" import stegrad %}
 {% block tillbaka %}{% set tb = tillbaka("/", "Till Idag") %}{{ tillbaka_lank(tb[0], tb[1]) }}{% endblock %}
 {% block content %}
+{% set arende_ar_begaran = (begaran is not none) or arende.typ_kod in ("BEGARAN_TF", "BEGARAN_GDPR") %}
 {% if begaran %}
 {% set a_nu = {"samla": 2, "prova": 3, "skicka": 4, "klar": 5}.get(begaran.nu, 2) %}
 {{ stegrad(["Ta emot", "Samla handlingar", "Pröva och besluta", "Skicka"], a_nu, "Var begäran är i processen") }}
@@ -23,6 +24,8 @@
     <dt>Typ</dt><dd>{{ arende.typ }}</dd>
     <dt>Status</dt><dd>{{ arende.status }}</dd>
     <dt>Öppnat</dt><dd>{{ arende.oppnad_at | datum }}</dd>
+    {% if not arende_ar_begaran and arende.tilldelad_id %}<dt>Ansvarig</dt><dd>{{ ansvarig_namn.get(arende.tilldelad_id, "–") }}</dd>{% endif %}
+    {% if not arende_ar_begaran and arende.tidsmal_at %}<dt>Klart senast</dt><dd>{{ (arende.tidsmal_at | datum).split(" ")[0] }}</dd>{% endif %}
     {% if arende.avslutad_at %}<dt>Avslutat</dt><dd>{{ arende.avslutad_at | datum }}</dd>{% endif %}
 </dl>
 {% include "_hor_ihop.html" %}
@@ -85,6 +88,27 @@
 <section class="kort" id="lagg-till">
 <h2>Lägg till i ärendet</h2>
 <p>Det som redan finns i ärendet står i listan ovan. Nya handlingar hamnar i listan med knappen Granska: AI-stödet föreslår uppgifterna, och du godkänner dem.</p>
+{# Vem som ansvarar för ärendet, och senast vilken dag det ska vara klart (beslut: docs/plan/2026-10-21_elevarende.md, P0.5).
+   Utan ansvarig syns inte ärendet i någons "Väntar på dig". En begäran har sin egen tilldelning. #}
+{% if not arende_ar_begaran %}
+<details class="lagg-till-del" id="ansvarig">
+<summary>Ansvarig och tidsmål</summary>
+<p>Bestäm vem som ansvarar för ärendet, och senast vilken dag det ska vara klart. Välj Ingen för att ta bort ansvarigen.</p>
+<form hx-post="/api/arenden/{{ arende.id }}/tilldela" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
+    <div class="tvakol">
+        <div class="form-row"><label for="ansv-tilldelad">Vem ansvarar?</label>
+            <select id="ansv-tilldelad" name="tilldelad_id">
+                <option value=""{% if not arende.tilldelad_id %} selected{% endif %}>Ingen</option>
+                {% for a in ansvariga %}<option value="{{ a.id }}"{% if a.id == arende.tilldelad_id %} selected{% endif %}>{{ a.namn }}</option>{% endfor %}
+            </select></div>
+        <div class="form-row"><label for="ansv-tidsmal">Klart senast</label>
+            <input type="date" id="ansv-tidsmal" name="tidsmal_at" value="{{ arende.tidsmal_at or '' }}">
+            <small>Frivilligt. Skriv dagen som ÅÅÅÅ-MM-DD.</small></div>
+    </div>
+    <button type="submit">Spara</button>
+</form>
+</details>
+{% endif %}
 <details class="lagg-till-del"{% if not lt_sokt %} open{% endif %}>
 <summary>Nya filer</summary>
 <form hx-post="/api/skapa/filer" hx-encoding="multipart/form-data" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
@@ -168,7 +192,7 @@
 {% else %}<p>Inga träffar{% if lt_utan %} bland handlingar utan ärende. Kryssa ur rutan för att söka bland alla{% endif %}.</p>{% endif %}
 {% endif %}
 </details>
-{# Deltagarna (beslut av användaren 2026-10-21): namnen får bara stå här, inte i rubrik eller beskrivning,
+{# Deltagarna (R2, R3 i plan: docs/plan/2026-10-21_elevarende.md): namnen får bara stå här, inte i rubrik eller beskrivning,
    för de senare syns för allmänheten. Det är en människa som lägger till en deltagare, aldrig AI-stödet. #}
 <details class="lagg-till-del" id="deltagare">
 <summary>Deltagare i ärendet</summary>
@@ -207,7 +231,7 @@
 <p>Inga deltagare i ärendet än.</p>
 {% endif %}
 </details>
-{# Uppgifterna (beslut av användaren 2026-10-21): uppgiften bär ärendet. Utan den är ärendet en pärm med ett nummer. #}
+{# Uppgifterna (R4 i plan: docs/plan/2026-10-21_elevarende.md): uppgiften bär ärendet. Utan den är ärendet en pärm med ett nummer. #}
 <details class="lagg-till-del" id="uppgifter-lista">
 <summary>Uppgifter i ärendet (vem gör vad, och till vilken dag)</summary>
 <form hx-post="/api/arenden/{{ arende.id }}/uppgift" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
@@ -232,7 +256,10 @@
     <tr><td>{{ u.text }}</td>
         <td class="nowrap">{{ ansvarig_namn.get(u.ansvarig, "–") }}</td>
         <td class="datumcell nowrap">{{ (u.tidsmal_at | datum).split(" ")[0] }}</td>
-        <td class="statuscell">{% if u.klar_at %}<span class="badge badge-ok">Klar</span>{% else %}<span class="badge badge-varning">Öppen</span>{% endif %}</td></tr>
+        <td class="statuscell">{% if u.klar_at %}<span class="badge badge-ok">Klar</span>{% else %}<span class="badge badge-varning">Öppen</span>
+            {# Knappen gör uppgiften klar, så att den inte längre står som väntande (plan: docs/plan/2026-10-21_elevarende.md, P0.6). #}
+            <form hx-post="/api/arenden/{{ arende.id }}/uppgift/{{ u.id }}/klar" hx-disabled-elt="find button" class="inline">
+                <button type="submit" class="sekundar">Markera som gjord</button></form>{% endif %}</td></tr>
     {% endfor %}
     </tbody>
 </table></div>
