@@ -22,7 +22,7 @@
 {% if user.roll == "BESLUTSFATTARE" %}<p><a href="/arenden/{{ arende.id }}">Visa ärendet i diariet</a></p>{% endif %}
 
 {% if oppet and not arende.tilldelad_id %}
-<section class="kort fas-ram fas-in" id="ta">
+<section class="kort eht-sektion fas-ram fas-in" id="ta">
 <h2>Ingen har tagit ärendet än</h2>
 <p>Tar du ärendet blir du ansvarig och får ärendetypens uppgifter, med datum räknade från i dag.</p>
 <form hx-post="/api/eht/arenden/{{ arende.id }}/ta" hx-disabled-elt="find button">
@@ -31,7 +31,7 @@
 </section>
 {% endif %}
 
-<section class="kort" id="uppgifter" aria-labelledby="uppgifter-rubrik">
+<section class="kort eht-sektion fas-ram fas-prova" id="uppgifter" aria-labelledby="uppgifter-rubrik">
 <h2 id="uppgifter-rubrik">Uppgifter</h2>
 {% if oppet %}<p class="ledtext">{% if oppna %}{{ oppna }} av {{ uppgifter | length }} {{ "uppgift är" if oppna == 1 else "uppgifter är" }} kvar. Klicka Markera som gjord när en uppgift är klar.{% elif uppgifter %}Alla uppgifter är gjorda. Skriv resultatet och avsluta ärendet längst ner.{% else %}Inga uppgifter än. Lägg till det som ska göras, av vem och till vilken dag.{% endif %}</p>{% endif %}
 {% if uppgifter %}
@@ -85,7 +85,7 @@
 {% endif %}
 </section>
 
-<section class="kort" id="deltagare" aria-labelledby="deltagare-rubrik">
+<section class="kort eht-sektion fas-ram fas-in" id="deltagare" aria-labelledby="deltagare-rubrik">
 <h2 id="deltagare-rubrik">Deltagare</h2>
 <p class="ledtext">De som hör till ärendet. Namnen står bara här, aldrig i rubriken eller i anteckningarnas rubriker.</p>
 {% if deltagare %}
@@ -124,7 +124,7 @@
 {% endif %}
 </section>
 
-<section class="kort" id="handlingar" aria-labelledby="handlingar-rubrik">
+<section class="kort eht-sektion fas-ram fas-samla" id="handlingar" aria-labelledby="handlingar-rubrik">
 <h2 id="handlingar-rubrik">Filer och anteckningar</h2>
 <p class="ledtext">Allt som läggs här sparas i ärendet i diariet{% if oppet %}, som en handling{% endif %}.</p>
 {% if handlingar %}
@@ -182,7 +182,7 @@
 {% endif %}
 </section>
 
-<section class="kort{% if oppet and uppgifter and not oppna %} fas-ram fas-klar{% endif %}" id="avsluta" aria-labelledby="avsluta-rubrik">
+<section class="kort eht-sektion fas-ram {% if oppet and uppgifter and not oppna %}fas-skicka{% else %}fas-klar{% endif %}" id="avsluta" aria-labelledby="avsluta-rubrik">
 {% if oppet %}
 <h2 id="avsluta-rubrik">Avsluta ärendet</h2>
 {% if oppna %}

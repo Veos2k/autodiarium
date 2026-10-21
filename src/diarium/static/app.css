@@ -1882,6 +1882,15 @@ button.tid-knapp { padding: .45rem .6rem; flex: none; }
 table.traffar tr.eht-gjord td.beskrcell { color: var(--muted); }
 #eht-uppgifter td.datumcell .bricka { margin-top: .25rem; }
 #eht-uppgifter td.statuscell { text-align: right; white-space: nowrap; }
+/* EHT: varje del har en egen färg (samma fasfärger som diariet), så att man hittar rätt med blicken. Gult = att göra,
+   blått = in (nytt, deltagare), lila = arbetet (ärenden, anteckningar), grönt = klart att avsluta, grått = avslutat. */
+.eht-sektion > h2, .eht-sektion > .eht-kort-huvud h2, .eht-ny > summary { display: flex; align-items: center; gap: .5rem; }
+.eht-sektion > h2::before, .eht-sektion > .eht-kort-huvud h2::before, .eht-ny > summary::after {
+  content: ""; width: .7rem; height: .7rem; border-radius: 50%; background: var(--fas-farg); flex: none; }
+.eht-ny > summary::after { order: -1; }
+.kort.eht-sektion { background: color-mix(in srgb, var(--fas-farg) 3%, var(--surface)); border-left: 6px solid var(--fas-farg); }
+details.eht-ny > summary { cursor: pointer; font-weight: 700; color: var(--primary); font-size: 1.05rem; }
+details.eht-ny[open] > summary { margin-bottom: .75rem; }
 @media (max-width: 640px) {
   .eht-lista li { grid-template-columns: 1fr; }
   .eht-lista li > .bricka, .eht-lista li > form { grid-column: 1; grid-row: auto; justify-self: start; }

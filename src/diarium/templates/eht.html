@@ -4,7 +4,7 @@
 {# Elevhälsoteamets portal (användaren 2026-10-21, docs/plan/2026-10-21_eht.md). Här finns bara elevärenden. Namn på
    elever står bara bland deltagarna i ärendet, aldrig i rubriken. Samma byggstenar som Idag: kort, ledtext, brickor. #}
 {% block content %}
-<section class="kort" id="vantar" aria-labelledby="vantar-rubrik">
+<section class="kort eht-sektion fas-ram fas-prova" id="vantar" aria-labelledby="vantar-rubrik">
 <h2 id="vantar-rubrik">Väntar på dig</h2>
 <p class="ledtext">Dina uppgifter i elevärendena. Det som är mest bråttom står först.</p>
 {% if vantar %}
@@ -32,7 +32,7 @@
 {% endif %}
 </section>
 
-<details class="kort lagg-till-del" id="ny">
+<details class="kort eht-sektion eht-ny fas-ram fas-in" id="ny">
 <summary>Nytt elevärende</summary>
 <p class="ledtext">Välj vad ärendet gäller och skriv en kort rubrik utan namn, till exempel "Kränkande behandling, åk 7". Du blir ansvarig och får ärendetypens uppgifter. Namnen skriver du in under Deltagare i ärendet.</p>
 <form hx-post="/api/arenden" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
@@ -49,7 +49,7 @@
 </form>
 </details>
 
-<section class="kort" id="arenden" aria-labelledby="arenden-rubrik">
+<section class="kort eht-sektion fas-ram fas-samla" id="arenden" aria-labelledby="arenden-rubrik">
 <div class="eht-kort-huvud">
     <h2 id="arenden-rubrik">{{ "Alla elevärenden" if visa_alla else "Öppna elevärenden" }}</h2>
     {% if visa_alla %}<a href="/eht#arenden">Visa bara de öppna</a>{% else %}<a href="/eht?visa=alla#arenden">Visa också de avslutade</a>{% endif %}
