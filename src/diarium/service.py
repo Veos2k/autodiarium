@@ -1814,8 +1814,19 @@ def handling_hamta(conn, handling_id, aktor=("AI", None)):
             from .pdfkopia import pdf_kopior_for_handling
             from .store import get_store as _gs
             pdf_kopior_for_handling(conn, _gs(), handling_id)
-        except Exception:
-            pass
+        except Exception as e:
+            # Utan PDF-kopia kan handlingen inte maskas: felet får inte försvinna tyst (sekretessrisk).
+            # Hämtaningen stoppas inte: handlingen finns ändå.
+            # Bara typen i loggen (revisorn läser den); hela meddelandet till stderr (som intake._logga_fel).
+            orsak = f"PDF-kopian för maskning gick inte att göra: {type(e).__name__}"[:200]
+            print(f"handling_hamta: PDF-kopian för handling {handling_id} gick inte att göra: {type(e).__name__}: {e}",
+                  file=sys.stderr)
+            try:
+                with conn:
+                    logg(conn, "SYSTEM", "FEL", "handling", handling_id, orsak=orsak)
+            except Exception as fel:
+                print(f"handling_hamta: kunde inte logga felet för handling {handling_id}: {fel}",
+                      file=sys.stderr)
 
     # Rensa interna fält
     row.pop("embedding", None)

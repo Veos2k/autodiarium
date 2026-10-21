@@ -947,6 +947,36 @@ async def bekrafta_begaran(handling_text, llm):
     return begar if begar in ("TF", "GDPR") and str(sv.get("citat") or "").strip() else None
 
 
+async def _las_sekretesskatalog(session):
+    """Läs sekretesskatalogen. Returnerar texten, eller None om den inte gick att läsa eller var tom.
+
+    None betyder "katalogen saknas den här gången": då ska den nattliga sekretessprövningen inte köras,
+    eftersom den skulle pröva handlingar mot en tom katalog. Felet skrivs till stderr.
+    """
+    try:
+        sekretess = await session.read_resource("manual://sekretesskatalog")
+        text = sekretess.contents[0].text if sekretess.contents else ""
+    except Exception as e:
+        print(f"sekretess_natt: katalogen gick inte att läsa, prövningen körs inte i natt: {e}", file=sys.stderr)
+        return None
+    if not (text or "").strip():
+        print("sekretess_natt: katalogen är tom, prövningen körs inte i natt", file=sys.stderr)
+        return None
+    return text
+
+
+async def sekretess_natt_steg(session):
+    """Kör den nattliga sekretessprövningen om sekretesskatalogen gick att läsa.
+
+    Returnerar True om prövningen kördes, False om den hoppades över.
+    """
+    sekretess_text = await _las_sekretesskatalog(session)
+    if sekretess_text is None:
+        return False
+    await sekretess_natt_once(mcp_call_tool(session), ask_llm, sekretess_text)
+    return True
+
+
 async def sekretess_natt_once(call_tool, llm, sekretess_text=""):
     """Gå igenom handlingar som ska prövas för sekretess och spara förslag."""
     try:
@@ -1419,13 +1449,8 @@ async def main():
             async with streamablehttp_client(mcp_url, headers=headers) as (read, write, _):
                 async with ClientSession(read, write) as session:
                     await session.initialize()
-                    sekretess_text = ""
-                    try:
-                        sekretess = await session.read_resource("manual://sekretesskatalog")
-                        sekretess_text = sekretess.contents[0].text if sekretess.contents else ""
-                    except Exception:
-                        pass
-                    await sekretess_natt_once(mcp_call_tool(session), ask_llm, sekretess_text)
+                    # Katalogen gick inte att läsa: då körs inte prövningen den här gången (se _las_sekretesskatalog).
+                    await sekretess_natt_steg(session)
         except Exception as e:
             print(f"sekretess_natt error: {e}")
         time.sleep(interval)

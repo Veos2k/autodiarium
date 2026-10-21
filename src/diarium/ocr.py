@@ -5,6 +5,7 @@ Results are stored as a new, derived fil row (roll OCR). The original fil row is
 """
 import base64
 import json
+import sys
 from datetime import datetime, timezone
 
 import pymupdf as fitz
@@ -69,8 +70,10 @@ def vantande(conn, store, max_filer=10, max_sidor=20):
 
         try:
             data = store.read(sha256)
-        except Exception:
-            # Broken file - skip silently
+        except Exception as e:
+            # Trasig fil: hoppa över den, men skriv till stderr så att felet inte försvinner tyst.
+            print(f"ocr: filen kunde inte läsas (fil_id {fil_id}), hoppas över: {type(e).__name__}: {e}",
+                  file=sys.stderr)
             continue
 
         try:
@@ -79,8 +82,10 @@ def vantande(conn, store, max_filer=10, max_sidor=20):
             else:
                 # Image
                 sidor = _render_bild(data)
-        except Exception:
-            # Broken image/pdf - skip silently
+        except Exception as e:
+            # Trasig bild eller PDF: hoppa över den, men skriv till stderr så att felet inte försvinner tyst.
+            print(f"ocr: filen kunde inte tolkas (fil_id {fil_id}), hoppas över: {type(e).__name__}: {e}",
+                  file=sys.stderr)
             continue
 
         if not sidor:

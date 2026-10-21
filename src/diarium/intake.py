@@ -6,6 +6,7 @@ import io
 import os
 import re
 import sqlite3
+import sys
 import json
 import zipfile
 import xml.etree.ElementTree as ET
@@ -96,6 +97,31 @@ def _extension(namn):
     if not ext or "." in ext:
         return ""
     return "." + ext
+
+
+def _varna(namn, e):
+    """Skriv till stderr när ett fel gör att text försvinner.
+
+    Utan spåret ser en trasig fil ut precis som en bild utan text: handlingen går inte att söka och
+    AI:n ser inget att maskera. Returvärdet ändras inte.
+    """
+    print(f"intake: {namn} kunde inte läsa texten: {type(e).__name__}: {e}", file=sys.stderr)
+
+
+def _logga_fel(conn, handling_id, e):
+    """Logga ett fel på handlingen i audit_logg (fel som rör sekretess eller sökbarhet får inte försvinna).
+
+    Orsaken i loggen har bara undantagets typ: meddelandet är fri text som kan innehålla ett namn, och loggen
+    läses och exporteras av revisorn. Hela meddelandet går till stderr.
+    """
+    orsak = f"PDF-kopian för maskning gick inte att göra: {type(e).__name__}"[:200]
+    print(f"intake: PDF-kopian för handling {handling_id} gick inte att göra: {type(e).__name__}: {e}", file=sys.stderr)
+    try:
+        with conn:
+            logg(conn, "SYSTEM", "FEL", "handling", handling_id, orsak=orsak)
+    except Exception as fel:
+        # Även loggen kan faila: då ska felet ändå synas någonstans.
+        print(f"intake: kunde inte logga felet för handling {handling_id}: {fel}", file=sys.stderr)
 
 
 def gissa_mime(namn, data):
@@ -213,7 +239,8 @@ def _zip_safe_read(data, namn_masteha):
     """
     try:
         z = zipfile.ZipFile(io.BytesIO(data), "r")
-    except Exception:
+    except Exception as e:
+        _varna("_zip_safe_read", e)
         return None
     try:
         # Kontrollera att väntade filer finns
@@ -229,7 +256,8 @@ def _zip_safe_read(data, namn_masteha):
                     z.close()
                     return None
         return z
-    except Exception:
+    except Exception as e:
+        _varna("_zip_safe_read", e)
         z.close()
         return None
 
@@ -255,7 +283,8 @@ def _docx_text(data):
             if rad:
                 rader.append(rad)
         return "\n".join(rader)
-    except Exception:
+    except Exception as e:
+        _varna("_docx_text", e)
         return ""
     finally:
         z.close()
@@ -279,8 +308,9 @@ def _xlsx_text(data):
                     if t.text:
                         delar.append(t.text)
                 shared.append("".join(delar))
-        except Exception:
-            pass
+        except Exception as e:
+            # Celltexterna (shared strings) försvinner: utan dem blir arket sökbart på inget.
+            _varna("_xlsx_text (shared strings)", e)
 
         # Läs alla worksheets
         result = []
@@ -313,10 +343,12 @@ def _xlsx_text(data):
                                 celler.append(v.text)
                     if celler:
                         result.append("\t".join(celler))
-            except Exception:
+            except Exception as e:
+                _varna("_xlsx_text", e)
                 continue
         return "\n".join(result)
-    except Exception:
+    except Exception as e:
+        _varna("_xlsx_text", e)
         return ""
     finally:
         z.close()
@@ -339,10 +371,12 @@ def _pptx_text(data):
                 for t in root.findall(f".//{{{ns}}}t"):
                     if t.text:
                         result.append(t.text)
-            except Exception:
+            except Exception as e:
+                _varna("_pptx_text", e)
                 continue
         return " ".join(result)
-    except Exception:
+    except Exception as e:
+        _varna("_pptx_text", e)
         return ""
     finally:
         z.close()
@@ -370,7 +404,8 @@ def _odf_text(data):
                 if rad.strip():
                     rader.append(rad.strip())
         return "\n".join(rader)
-    except Exception:
+    except Exception as e:
+        _varna("_odf_text", e)
         return ""
     finally:
         z.close()
@@ -380,7 +415,8 @@ def _rtf_text(data):
     """Extrahera text från RTF. Strippar control words/grupper."""
     try:
         raw = data.decode("latin-1", errors="ignore")
-    except Exception:
+    except Exception as e:
+        _varna("_rtf_text", e)
         return ""
     
     result = []
@@ -479,13 +515,15 @@ def _html_text(data):
     """Extrahera text från HTML."""
     try:
         html_str = _decode_text(data)
-    except Exception:
+    except Exception as e:
+        _varna("_html_text", e)
         return ""
     try:
         parser = _HtmlTextParser()
         parser.feed(html_str)
         return parser.get_text()
-    except Exception:
+    except Exception as e:
+        _varna("_html_text", e)
         return ""
 
 
@@ -501,7 +539,8 @@ def _xml_text(data):
             if el.tail:
                 delar.append(el.tail)
         return " ".join(delar)
-    except Exception:
+    except Exception as e:
+        _varna("_xml_text", e)
         return ""
 
 
@@ -522,7 +561,8 @@ def filtext(data, mime, namn=""):
                 with pymupdf.open(stream=data, filetype="pdf") as doc:
                     text = "".join(page.get_text() for page in doc)
                     return text[:TEXT_MAX_LANGD]
-            except Exception:
+            except Exception as e:
+                _varna("filtext (PDF)", e)
                 return ""
         
         # ZIP-baserade Office-format
@@ -562,7 +602,8 @@ def filtext(data, mime, namn=""):
             return _decode_text(data)
         
         return ""
-    except Exception:
+    except Exception as e:
+        _varna("filtext", e)
         return ""
 
 
@@ -577,7 +618,8 @@ def handling_text(conn, handling_id):
         if not text and f[0]:
             try:
                 text = filtext(get_store().read(f[0]), f[1], f[2] or "")
-            except Exception:
+            except Exception as e:
+                _varna("handling_text", e)
                 text = ""
         delar.append(text)
     return " ".join(d for d in delar if d)
@@ -588,7 +630,8 @@ def _rubrik(msg, namn):
     try:
         v = msg.get(namn)
         return (str(v).strip()[:300] or None) if v else None
-    except Exception:
+    except Exception as e:
+        _varna("_rubrik", e)
         return None
 
 
@@ -667,8 +710,9 @@ def ingest(conn, store, data, ursprungsnamn="handling.eml", mime="application/em
                     try:
                         body_text = part.get_content()
                         break
-                    except Exception:
-                        pass
+                    except Exception as e:
+                        # Mejltexten kunde inte läsas: HTML-texten används i stället, men felet ska synas.
+                        _varna("ingest (mejltext)", e)
             if not body_text:
                 # Mejl med bara HTML-text: gör den läsbar och sökbar.
                 from .ui import las_epost
@@ -729,8 +773,10 @@ def ingest(conn, store, data, ursprungsnamn="handling.eml", mime="application/em
     try:
         from .pdfkopia import pdf_kopior_for_handling
         pdf_kopior_for_handling(conn, store, handling_id)
-    except Exception:
-        pass
+    except Exception as e:
+        # Utan PDF-kopia kan handlingen inte maskas: felet ska inte försvinna tyst (sekretessrisk).
+        # Intaget stoppas inte: handlingen finns ändå.
+        _logga_fel(conn, handling_id, e)
     return handling_id
 
 
