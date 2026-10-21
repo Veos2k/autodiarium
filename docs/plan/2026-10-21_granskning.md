@@ -24,7 +24,7 @@ och seniorns egen granskning. Varje punkt nedan är kontrollerad mot koden av se
 | N1 | Tysta fel som rör sekretess ska loggas: PDF-kopian för maskning (`intake.py`, `service.py`), nattlig sekretessprövning utan lagtext ska avbrytas (`agent.py`), textförlust i intaget ska synas | En handling kan sakna maskningskopia eller text utan att någon märker det | M |
 | N2 | Begärans fas räknas på fyra ställen och ger olika svar (`ui.begaran_nu`, `idag.py`, `guide.att_gora`, `guide.sidtext`). En källa | Idag kan lova ett steg som sidan nekar | M |
 | N3 | Testsviten: kopiera en färdig demodatabas per test i stället för att bygga den (mätt 0,62 s → 0,005 s, cirka 6 min av 14) | Snabbare återkoppling | M |
-| N4 | Avslutsanteckningen läses med `LIKE '%AVSLUTAD%'` ur loggen. Egen kolumn | Bräckligt; fel anteckning efter återöppning | S |
+| N4 | Avslutsanteckningen läses med `LIKE '%AVSLUTAD%'` ur loggen. Egen kolumn | Bräckligt: hänger på en textsökning i loggen, och anteckningen kan inte sekretessprövas | S |
 | N5 | Död kod: 4 funktioner utan anropare, 21 oanvända importer | Brus | S |
 | N6 | `OSL 21:3 a` (skyddad folkbokföring) saknas i sekretesskatalogen | AI-stödet kan välja fel lagrum | S |
 
