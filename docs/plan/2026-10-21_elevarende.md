@@ -58,7 +58,7 @@ blev dubbletter på Idag, alla ärenden med typ behandlades som elevärenden, oc
 
 ## Faser
 
-### P0 – minsta användbara (pågår)
+### P0 – minsta användbara (kod klar 2026-10-21. Steg 1–6 nedan gjorda av seniorn via HTTP mot demon, utan SQL, ärende 2026-0020. Kvar: en människa gör dem i webbläsaren)
 
 | Del | Status |
 |---|---|
