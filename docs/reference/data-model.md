@@ -61,10 +61,11 @@ A case. Requests have their own case.
 | Column | Meaning |
 |---|---|
 | `arende_nr` | The case number, `YYYY-NNNN` |
-| `typ` | `ARENDE`, `BEGARAN_TF` or `BEGARAN_GDPR` |
+| `typ` | `ARENDE`, a case type such as `KRANKNING` (the student-case types are `KRANKNING`, `KLAGOMAL`, `ELEVHALSA`, `FRANVARO`, `OLYCKA`), or `BEGARAN_TF` / `BEGARAN_GDPR` |
 | `status` | `OPPEN` or `AVSLUTAD` |
 | `tilldelad_id` | The user the case is assigned to |
 | `tidsmal_at` | The target time for the case (ISO time) |
+| `bevaras_till` | Same rule as for the records in the case's process (Elevhälsa 3.3: 10 years, or empty = kept forever). Without a process: 7 years from `oppnad_at`. Recomputed when the process changes |
 
 All columns: `id`, `arende_nr`, `rubrik`, `typ`, `process_kod`, `status`, `oppnad_at`, `avslutad_at`, `tilldelad_id`, `tidsmal_at`, `sekretess_lagrum`, `bevaras_till`
 

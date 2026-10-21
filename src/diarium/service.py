@@ -813,6 +813,19 @@ def arende_typ_text(kod):
     return ARENDE_TYPER.get(kod) or BEGARAN_TYPER.get(kod) or kod or "Allmän"
 
 
+def arende_bevaras_till(conn, process_kod, oppnad_at):
+    """Senast vilken dag ärendet ska bevaras. Med en process gäller samma regel som för handlingarna i processen
+    (berakna_bevaras_till: Elevhälsa 3.3 är 10 år, och None betyder att det bevaras för alltid). Utan process,
+    eller med en okänd process: 7 år från att ärendet öppnades. Förut var det alltid 7 år, också för
+    elevhälsoärenden (juridisk granskning 2026-10-21)."""
+    if process_kod and conn.execute("SELECT 1 FROM process WHERE kod = ?", (process_kod,)).fetchone():
+        return berakna_bevaras_till(conn, process_kod, oppnad_at)
+    try:
+        return plus_ar(datetime.fromisoformat(oppnad_at), 7).strftime("%Y-%m-%d")
+    except (ValueError, TypeError):
+        return None
+
+
 def arende_skapa(conn, rubrik, typ="ARENDE", process_kod=None,
                 aktor=("SYSTEM", None)):
     """Skapa nytt ärende med sekventiellt nummer per år."""
@@ -834,8 +847,7 @@ def arende_skapa(conn, rubrik, typ="ARENDE", process_kod=None,
         seq = row[0] + 1
         arende_nr = f"{year}-{seq:04d}"
 
-        # Beräkna bevaras_till (7 år som minimum)
-        bevaras_till = (nu + timedelta(days=365 * 7)).strftime("%Y-%m-%d")
+        bevaras_till = arende_bevaras_till(conn, process_kod, nu.isoformat())
 
         conn.execute("""
             INSERT INTO arende (arende_nr, rubrik, typ, process_kod, oppnad_at,
@@ -3500,6 +3512,7 @@ def arende_andra(conn, arende_id, rubrik=None, process_kod=None, aktor=("SYSTEM"
             raise ValueError("Välj en process i listan.")
         if process_kod != a["process_kod"]:
             nya["process_kod"] = process_kod
+            nya["bevaras_till"] = arende_bevaras_till(conn, process_kod, a["oppnad_at"])
     if typ is not None and str(typ) != a["typ"]:
         if a["typ"] not in ARENDE_TYPER or str(typ) not in ARENDE_TYPER:
             raise ValueError("Välj en typ i listan. En begäran byter inte typ.")
