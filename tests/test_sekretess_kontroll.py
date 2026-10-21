@@ -78,6 +78,7 @@ def test_servermeddelandet_namner_knappen(env):
     hid = _hid(db)
     uid = str(rader(db, "SELECT id FROM anvandare WHERE roll = 'ADMIN' ORDER BY id LIMIT 1"))
     c = _conn(db)
-    with pytest.raises(ValueError, match="Låt AI-stödet kontrollera"):
+    # Meddelandet nämner knappen som faktiskt syns då: "Spara ändringen" (användaren 2026-10-20).
+    with pytest.raises(ValueError, match="Spara ändringen"):
         service.handling_andra(c, hid, {"sekretess_lagrum": ["OSL 23:1"]}, aktor=("ANVANDARE", uid))
     c.close()

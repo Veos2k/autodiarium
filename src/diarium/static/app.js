@@ -1057,9 +1057,12 @@ document.addEventListener('submit', e => {
     const start = las();
     // Spara-knapparna är låsta tills AI-stödet har kontrollerat ändringen (användaren 2026-10-20).
     let kontrollerad = false;
+    // "Spara och godkänn" kan inte bara kontrollen: den är låst så länge ändringen inte är sparad.
+    // Knappen i AI-svaret ("Spara ändringen") har kontroll-id:t och är den som gäller (användaren 2026-10-20).
     const lasSpara = () => form.querySelectorAll('button[type=submit]').forEach(b => {
-        b.disabled = !rad.hidden && !kontrollerad;
-        b.title = !rad.hidden && !kontrollerad ? 'Låt AI-stödet kontrollera först' : '';
+        const bar = b.name !== 'sekretess_kontroll_id';
+        b.disabled = !rad.hidden && (bar || !kontrollerad);
+        b.title = !rad.hidden && b.disabled ? (bar ? 'Spara ändringen först' : 'Låt AI-stödet kontrollera först') : '';
     });
     form.addEventListener('change', e => {
         if (!/^sekretess_(lagrum|falt)$/.test(e.target.name || '')) return;
