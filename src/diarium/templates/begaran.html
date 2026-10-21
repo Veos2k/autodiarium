@@ -99,6 +99,15 @@
 
 {% set steg_nu = {"samla": 2, "prova": 3, "skicka": 4, "klar": 5}.get(b.nu, b.steg) %}
 {{ stegrad(["Ta emot", "Samla handlingar", "Pröva och besluta", "Skicka"], steg_nu, "Var begäran är i processen") }}
+{# AI-stödet har inte levererat: säg det högst upp på sidan, inte bara där listan skulle ha varit
+   (användaren 2026-10-20: man lämnade sidan medan AI-stödet arbetade, kom tillbaka och såg ingenting). #}
+{% if b.kod == "NY" and not b.ai_forslag_at and not ai_aktiv %}
+<div class="notis varning" role="status">
+<p>{% if b.ai_fel %}<strong>AI-stödet avbröt undersökningen. Den har inte sökt efter några handlingar.</strong> {{ b.ai_fel }}{% else %}<strong>AI-stödet har inte sökt efter några handlingar.</strong>{% endif %} Låt det försöka igen, eller sök själv längre ner på sidan.</p>
+<form hx-post="/api/begaran/{{ b.id }}/ai-sok" hx-disabled-elt="button" class="inline">
+<button type="submit">Låt AI-stödet söka igen</button></form>
+</div>
+{% endif %}
 {# Vad begäran gäller står först, hopfälld till en kort sammanfattning. Hela brevet fälls ut med ett klick,
    och sidan minns valet (användaren 2026-10-15: förr låg texten långt ned och man fick rulla fram och tillbaka). #}
 <details class="kort fallbar begaran-vad" id="begaran-text" data-minns>
@@ -199,9 +208,9 @@
 {% set valda_html %}<section class="kort" id="valda">
 <h2>Handlingar i begäran ({{ valda | length }})</h2>
 {% if b.kod == "NY" and b.ai_fel %}
-<p class="notis" role="status">AI-stödet kunde inte ta fram förslag den här gången. Sök själv nedan.</p>
+<p class="notis" role="status"><strong>AI-stödet avbröt den här gången. Den har inte sökt efter några handlingar.</strong> {{ " " ~ b.ai_fel }} Sök själv nedan, eller använd knappen högst upp på sidan.</p>
 {% elif b.kod == "NY" and not b.ai_forslag_at and not ai_aktiv %}
-<p class="notis" role="status">AI-stödet har inte gett några förslag. Sök själv nedan.</p>
+<p class="notis" role="status"><strong>AI-stödet har inte sökt efter några handlingar.</strong> Använd knappen högst upp på sidan, eller sök själv nedan.</p>
 {% elif b.kod == "NY" and not b.ai_forslag_at and ai_aktiv and valda %}
 <p class="notis ai-arbetar" role="status" hx-get="/begaran/{{ b.id }}/ai-lage" hx-trigger="every 5s" hx-swap="none">
 <span class="snurra" aria-hidden="true"></span>

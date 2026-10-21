@@ -2704,6 +2704,28 @@ async def begaran_registrering_endpoint(request: Request, id: int):
         conn.close()
 
 
+@app.post("/api/begaran/{id}/ai-sok")
+async def begaran_ai_sok(request: Request, id: int):
+    """Låt AI-stödet söka igen (användaren 2026-10-20): AI-stödet kunde avbrytas och sidan hade ingen knapp för
+    att börja om. Resultatet rensas, och agenten tar begäran vid nästa varv."""
+    from .service import begaran_ai_soka_igen
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    conn = get_db()
+    try:
+        try:
+            begaran_ai_soka_igen(conn, id, aktor=("ANVANDARE", str(user["id"])))
+        except LookupError as e:
+            raise HTTPException(404, str(e))
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        return Response(content=json.dumps({"ok": True}),
+                        headers=kvitto("Klart. AI-stödet har fått begäran igen och söker nu.",
+                                       **{"HX-Refresh": "true"}),
+                        media_type="application/json")
+    finally:
+        conn.close()
+
+
 @app.post("/api/begaran/{id}/ingen-begaran")
 async def begaran_ingen_endpoint(request: Request, id: int):
     """Det här är ingen begäran (registrerad av misstag). Begäran makuleras, ärendet avslutas och handlingen

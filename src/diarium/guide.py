@@ -366,6 +366,7 @@ KLART_API = [
     ("POST", r"/api/handlingar/\d+/chatt-andring", "Ändringen är sparad."),
     ("POST", r"/api/begaran", "Klart. Begäran är registrerad. Tidsmålet räknas från nu."),
     ("POST", r"/api/begaran/\d+/beslut", "Klart. Beslutet är fattat och sparat."),
+    ("POST", r"/api/begaran/\d+/ai-sok", "Klart. AI-stödet har fått begäran igen och söker nu."),
     ("PUT", r"/api/installningar", "Klart. Inställningarna är sparade."),
     ("POST", r"/api/installningar/uppgifter", "Klart. Uppgifterna är sparade."),
     ("POST", r"/api/installningar/epost", "Klart. E-postinställningarna är sparade."),

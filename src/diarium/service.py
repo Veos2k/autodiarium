@@ -993,6 +993,26 @@ def begaran_andra_registrering(conn, begaran_id, text, kanal, typ, mottagen_at, 
     return ny_text
 
 
+def begaran_ai_soka_igen(conn, begaran_id, aktor=("ANVANDARE", None)):
+    """Låt AI-stödet ta begäran igen: resultatet rensas så att agenten plockar den vid nästa varv
+    (användaren 2026-10-20: AI-stödet avbröt under sökningen, sidan sade bara att den inte gett några förslag
+    och erbjöd ingen möjlighet att köra om). Handlingar som redan lagts till granskas mot samma text igen."""
+    b = conn.execute("SELECT status, ai_forslag_at, ai_fel FROM begaran WHERE id = ?", (begaran_id,)).fetchone()
+    if not b:
+        raise LookupError(f"Begäran {begaran_id} finns inte.")
+    if b["status"] != "NY":
+        raise ValueError("Begäran är avslutad. AI-stödet söker inte igen i ett avslutat ärende.")
+    fore = {"ai_forslag_at": b["ai_forslag_at"], "ai_fel": b["ai_fel"]}
+    with conn:
+        conn.execute("UPDATE begaran SET ai_forslag_at = NULL, ai_sokord = NULL, ai_fel = NULL, "
+                     "ai_sokplatser = NULL WHERE id = ?", (begaran_id,))
+        conn.execute("UPDATE begaran_handling SET ai_granskad_at = NULL, ai_passar = NULL, ai_kommentar = NULL "
+                     "WHERE begaran_id = ?", (begaran_id,))
+        logg(conn, aktor[0], "UPDATE", "begaran", begaran_id, aktor_id=aktor[1],
+             orsak="AI-stödet fick begäran igen", fore=json.dumps(fore, ensure_ascii=False),
+             efter=json.dumps({"ai_soker_igen": True}, ensure_ascii=False))
+
+
 def begaran_tillbaka_samla(conn, begaran_id, aktor=("SYSTEM", None), skal=None, user=None):
     """Från Pröva tillbaka till Samla handlingar: sökintyget och vem som ska pröva tas bort, så att listan kan
     ändras och intygas igen. Bara innan beslutet.
