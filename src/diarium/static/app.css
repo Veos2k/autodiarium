@@ -2053,3 +2053,15 @@ main figure.forhand img { max-width: none; width: calc(100% * var(--zoom, 1)); }
    så att sidan blir lika stor proportionellt som vid 100 procent och rutnätet ser likadana ut som förut. */
 .granska-yta .zoom-yta .sidram { width: calc((100% - 5rem) * var(--zoom, 1)); max-width: none;
                                   margin-left: calc(2.5rem * var(--zoom, 1)); margin-right: calc(2.5rem * var(--zoom, 1)); }
+
+/* Idag: kalendariet och styrdokumenten i ett kort, som listor (användaren 2026-10-22: förut en lång textrad). */
+.planering-delar { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 1rem 2rem; }
+.planering-del h3 { display: flex; align-items: center; gap: .5rem; margin: 0 0 .5rem; font-size: 1.05rem; }
+.planering-del .antal { font-size: .8rem; font-weight: 600; padding: .05rem .5rem; border-radius: 999px;
+                        background: var(--surface-2); color: var(--muted); }
+.planering-lista { list-style: none; margin: 0; padding: 0; }
+.planering-lista li { display: grid; grid-template-columns: 6.5rem 1fr; align-items: baseline; gap: .75rem;
+                      padding: .4rem 0; border-top: 1px solid var(--border); }
+.planering-lista li:first-child { border-top: 0; }
+.planering-datum .badge { white-space: nowrap; }
+.planering-mer { margin: .5rem 0 0; font-size: .95rem; }

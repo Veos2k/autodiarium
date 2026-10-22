@@ -34,20 +34,35 @@
 {% endfor %}
 <p class="knapprad"><small>Varje steg har sin färg, på alla sidor. Läs mer i <a href="/sa-arbetar-vi">Så arbetar vi</a>.</small></p>
 </section>
-{% if styrdok %}
-<section class="kort" id="styrdokument-att-gora">
-<p><strong>Styrdokument:</strong>
-{% if styrdok.SAKNAS %}<span class="badge badge-fel">{{ styrdok.SAKNAS }} saknas</span>{% endif %}
-{% if styrdok.UNDERSKRIFT %}<span class="badge badge-varning">{{ styrdok.UNDERSKRIFT }} väntar på underskrift</span>{% endif %}
-{% if styrdok.SASES_OVER %}<span class="badge badge-varning">{{ styrdok.SASES_OVER }} ska ses över</span>{% endif %}
-<a href="/installningar/styrdokument">Se vad som behöver göras</a></p>
-</section>
-{% endif %}
+{% if styrdok or kalender %}
+{# Planering: kalendariet och styrdokumenten i ett kort, som listor (förut en lång textrad, användaren 2026-10-22). #}
+<section class="kort planering" id="planering" aria-labelledby="planering-rubrik">
+<h2 id="planering-rubrik">Kalendarium och styrdokument</h2>
+<div class="planering-delar">
 {% if kalender %}
-<section class="kort" id="kalender-snart">
-<p><strong>Kalendarium:</strong> {{ kalender | length }} {{ "sak" if kalender | length == 1 else "saker" }} snart dags.
-{% for h in kalender[:3] %}{% if h.sen %}<span class="badge badge-fel">Försenat</span>{% else %}<span class="badge badge-varning">{{ h.datum.isoformat() }}</span>{% endif %} {{ h.titel }}{% if not loop.last %} · {% endif %}{% endfor %}
-<a href="/kalendarium">Se kalendariet</a></p>
+<div class="planering-del" id="kalender-snart">
+<h3>Snart dags <span class="antal">{{ kalender | length }}</span></h3>
+<ul class="planering-lista">
+{% for h in kalender[:5] %}
+    <li><span class="planering-datum">{% if h.sen %}<span class="badge badge-fel">Försenat</span>{% else %}<span class="badge badge-varning">{{ h.datum.isoformat() }}</span>{% endif %}</span>
+        <span class="planering-titel">{% if h.lank and user.roll == "ADMIN" %}<a href="{{ h.lank }}">{{ h.titel }}</a>{% else %}{{ h.titel }}{% endif %}{% if h.sen %} <small class="ledtext">({{ h.datum.isoformat() }})</small>{% endif %}</span></li>
+{% endfor %}
+</ul>
+<p class="planering-mer">{% if kalender | length > 5 %}{{ kalender | length - 5 }} till. {% endif %}<a href="/kalendarium">Se kalendariet</a></p>
+</div>
+{% endif %}
+{% if styrdok %}
+<div class="planering-del" id="styrdokument-att-gora">
+<h3>Styrdokument</h3>
+<ul class="planering-lista">
+{% if styrdok.SAKNAS %}<li><span class="planering-datum"><span class="badge badge-fel">{{ styrdok.SAKNAS }}</span></span><span class="planering-titel">saknas</span></li>{% endif %}
+{% if styrdok.UNDERSKRIFT %}<li><span class="planering-datum"><span class="badge badge-varning">{{ styrdok.UNDERSKRIFT }}</span></span><span class="planering-titel">väntar på underskrift</span></li>{% endif %}
+{% if styrdok.SASES_OVER %}<li><span class="planering-datum"><span class="badge badge-varning">{{ styrdok.SASES_OVER }}</span></span><span class="planering-titel">ska ses över</span></li>{% endif %}
+</ul>
+<p class="planering-mer"><a href="/installningar/styrdokument">Se vad som behöver göras</a></p>
+</div>
+{% endif %}
+</div>
 </section>
 {% endif %}
 {% if user.roll == "ADMIN" %}
@@ -100,7 +115,7 @@
 <ul class="lista">
 {% for r in rattelser %}
     <li><a href="/handlingar/{{ r.handling_id }}#rattelser">{{ r.beskrivning or ("Handling " ~ r.handling_id) }}</a>:
-        {{ falt_namn.get(r.falt, r.falt) }} → <strong>{{ r.nytt_varde }}</strong></li>
+        {{ falt_namn.get(r.falt, r.falt) }} → <strong>{% if (r.nytt_varde or "").startswith("[") %}{{ (r.nytt_varde | fran_json) | join(", ") or "ingen" }}{% else %}{{ r.nytt_varde }}{% endif %}</strong></li>
 {% endfor %}
 </ul>
 </section>
