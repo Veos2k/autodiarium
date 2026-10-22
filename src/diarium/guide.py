@@ -208,6 +208,12 @@ _SIDOR = [
                        "bråttom först. Ett nytt ärende skapar du under Nytt elevärende. Skriv aldrig namn i rubriken."),
     (r"/eht/arenden/\d+", "samla", "Här arbetar du med elevärendet: uppgifterna, de som hör till ärendet, anteckningar "
                                    "och filer. När alla uppgifter är gjorda skriver du resultatet och avslutar ärendet."),
+    (r"/eht/arenden/\d+/uppgifter/\d+", "samla", "Här fyller du i uppgiftens formulär. AI-stödet kan fylla i ett förslag "
+                                                "ur det som står i ärendet; läs det, ändra det som är fel och skicka."),
+    (r"/eht/personer", "samla", "Här finns skolregistret: elever, personal och vårdnadshavare. Sök på namn eller välj en "
+                                "klass och öppna kortet."),
+    (r"/eht/personer/\d+", "samla", "Kortet visar klass, mentor, vårdnadshavare och elevens elevärenden. Varje visning "
+                                    "loggas, utan namn."),
     (r"/", "in", "Det här är Idag. Överst står det du ska göra, i ordning, med det som är mest bråttom först. "
                "Under Att granska ligger nya handlingar: öppna en, jämför AI-stödets förslag med filen, rätta det som är fel "
                "och klicka Spara och godkänn."),
@@ -311,7 +317,16 @@ _STEG = [
     (r"/eht", ["Börja överst i Väntar på dig. Klicka på en uppgift för att öppna ärendet.",
                "Står ett ärende under Ingen har tagit de här ärendena? Klicka Jag tar ärendet, så blir du ansvarig.",
                "Nytt ärende: välj vad det gäller och skriv en rubrik utan namn. Uppgifterna läggs till av sig själva."]),
-    (r"/eht/arenden/\d+", ["Gör uppgifterna i ordning och klicka Markera som gjord på varje.",
+    (r"/eht/arenden/\d+/uppgifter/\d+", ["Klicka Fyll i med AI-stödet, eller skriv själv. Ett utkast som du har skrivit "
+                                         "skrivs aldrig över.",
+                                         "Läs förslaget och ändra det som är fel. Renskriv gör en text saklig.",
+                                         "Klicka knappen längst ner. Formuläret sparas som en handling i ärendet."]),
+    (r"/eht/personer", ["Sök på namn eller e-post, eller klicka på en klass.",
+                        "Klicka på ett namn för att öppna Elevkortet eller personalkortet."]),
+    (r"/eht/personer/\d+", ["Nytt elevärende: eleven blir deltagare direkt.",
+                            "Vårdnadshavare kommer från InfoMentor. Saknas någon kan du lägga till hen här.",
+                            "Fråga AI kan sammanfatta elevens ärenden åt dig."]),
+    (r"/eht/arenden/\d+", ["Öppna en uppgift och fyll i den, eller låt AI-stödet fylla i ett förslag.",
                            "Skriv in eleven och andra som hör till ärendet under Deltagare. Namnen står bara där.",
                            "Skriv en anteckning efter varje samtal eller möte.",
                            "När allt är gjort: skriv vad som utreddes och gjordes, och klicka Avsluta ärendet."]),
@@ -420,6 +435,9 @@ KLART_API = [
     ("POST", r"/api/installningar/uppgifter", "Klart. Uppgifterna är sparade."),
     ("POST", r"/api/installningar/epost", "Klart. E-postinställningarna är sparade."),
     ("POST", r"/api/installningar/epost/prov", "Klart. Provmejlet är skickat."),
+    ("POST", r"/api/installningar/skolregister/hamta", "Klart. Skolregistret är hämtat."),
+    ("POST", r"/api/installningar/skolregister", "Klart. Skolregistrets inställningar är sparade."),
+    ("POST", r"/api/installningar/infomentor", "Klart. Vårdnadshavarna är importerade."),
     ("POST", r"/api/installningar/inlamningsmappar", "Klart. Mappen är tillagd. Det som läggs där hämtas inom en minut, eller vid tiden du valde."),
     ("POST", r"/api/installningar/inlamningsmappar/ta-bort", "Klart. Mappen är borttagen ur listan. Filerna i den finns kvar."),
     ("POST", r"/api/installningar/inlamningsmappar/andra", "Klart. Mappen är ändrad."),
@@ -497,6 +515,11 @@ KLART_API = [
     ("POST", r"/api/eht/arenden/\d+/ta", "Klart. Du ansvarar nu för ärendet och har fått dess uppgifter."),
     ("POST", r"/api/eht/arenden/\d+/fil", "Klart. Filen är sparad i ärendet."),
     ("POST", r"/api/eht/arenden/\d+/anteckning", "Klart. Anteckningen är sparad i ärendet."),
+    ("POST", r"/api/eht/arenden/\d+/uppgifter/\d+", "Klart. Det är sparat i ärendet."),
+    ("POST", r"/api/eht/arenden/\d+/uppgifter/\d+/ai", "Klart. AI-stödet har fyllt i formuläret. Läs det innan du skickar."),
+    ("POST", r"/api/eht/arenden/\d+/deltagare-person", "Klart. Personen är deltagare i ärendet."),
+    ("POST", r"/api/eht/personer/\d+/vardnadshavare", "Klart. Vårdnadshavaren finns på Elevkortet."),
+    ("POST", r"/api/eht/personer/\d+/vardnadshavare/\d+/ta-bort", "Klart. Vårdnadshavaren är borttagen från Elevkortet."),
     ("POST", r"/api/begaran/\d+/inga-handlingar", "Klart. Begäran är avslutad: det fanns inga handlingar."),
     ("POST", r"/api/begaran/\d+/till-provning", "Klart. Begäran väntar nu på beslut."),
     ("POST", r"/api/begaran/\d+/registrering", "Klart. Registreringen är ändrad."),

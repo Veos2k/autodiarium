@@ -425,6 +425,99 @@ gröna snabbare. Gula och röda ska alltid granskas noga.</p>
 
 </section>
 
+{% if user.roll in ("ADMIN", "SYSADMIN") %}
+<section class="installning-grupp" aria-labelledby="grupp-elevhalsa">
+<h2 class="grupp-rubrik" id="grupp-elevhalsa">Elevhälsan</h2>
+<p class="grupp-text">Skolregistret: elever, personal och mentorer från Google Workspace.</p>
+<details class="installning" id="skolregister">
+<summary><h3>Skolregister</h3><span class="kort-om">Elever, personal och mentorer från Google</span></summary>
+<p>Skolregistret är en kopia av skolans Google Workspace: eleverna med sin klass, personalen och vem som är
+mentor till vem. Det hämtas med ett tjänstekonto och skrivs aldrig tillbaka till Google.</p>
+{% if skolregister_senast %}
+<p role="status"><strong>Senaste hämtning:</strong> {{ skolregister_senast.elever }} elever,
+{{ skolregister_senast.personal }} i personalen och {{ skolregister_senast.mentorspar }} mentorskopplingar
+{% if skolregister_senast.at %}({{ skolregister_senast.at | datum }}){% endif %}.</p>
+{% else %}
+<p role="status">Skolregistret har inte hämtats ännu.</p>
+{% endif %}
+<p><small><strong>Så gör du:</strong> I Google Admin skapar du ett tjänstekonto och ger det domänomfattande delegering
+med de skrivskyddade behörigheterna <code>admin.directory.user.readonly</code>,
+<code>admin.directory.group.readonly</code> och <code>admin.directory.group.member.readonly</code>.
+Ange en administratörs e-postadress som kontot agerar som, och klistra in den JSON-nyckel som Google gav dig.
+Tjänstekontot läser bara: det kan inte ändra något i Google.</small></p>
+<form data-autospara hx-post="/api/installningar/skolregister" hx-trigger="change" hx-target="#sparat-skolregister" data-kraver-inmatning>
+    <span id="sparat-skolregister" class="sparat" role="status" aria-live="polite"></span>
+    <div class="form-row">
+        <label for="google_admin">Administratörens e-postadress i Google</label>
+        <input type="email" id="google_admin" name="google_admin" value="{{ skolregister.google_admin }}" placeholder="namn@skolan.se">
+        <small>Tjänstekontot agerar som den här administratören när det läser.</small>
+    </div>
+    <div class="form-row">
+        <label for="google_elev_ou">Organisationenheten för elever</label>
+        <input type="text" id="google_elev_ou" name="google_elev_ou" value="{{ skolregister.google_elev_ou }}" placeholder="/Elever">
+        <small>Elevernas enhet i Google. Klassen är den innersta enheten under den: /Elever/7A blir 7A.</small>
+    </div>
+    <div class="form-row">
+        <label for="google_personal_ou">Organisationenheten för personal</label>
+        <input type="text" id="google_personal_ou" name="google_personal_ou" value="{{ skolregister.google_personal_ou }}" placeholder="/Personal">
+        <small>Var personalen ligger i Google.</small>
+    </div>
+    <div class="form-row">
+        <label for="google_mentor_prefix">Grupper som betyder mentor</label>
+        <input type="text" id="google_mentor_prefix" name="google_mentor_prefix" value="{{ skolregister.google_mentor_prefix }}" placeholder="mentor">
+        <small>Mentorerna är personalen i de Google-grupper vars adress eller namn börjar med det här (standard: mentor).</small>
+    </div>
+    <div class="form-row">
+        <label for="eht_huvudman_epost">Huvudmannens e-postadress</label>
+        <input type="email" id="eht_huvudman_epost" name="eht_huvudman_epost" value="{{ skolregister.eht_huvudman_epost }}" placeholder="huvudman@skolan.se">
+        <small>Anmälningar till huvudmannen mejlas hit.</small>
+    </div>
+    <div class="form-row">
+        <label for="google_nyckel">Tjänstekontots nyckel (JSON)</label>
+        <textarea id="google_nyckel" name="google_nyckel" rows="4" spellcheck="false"
+                  placeholder="{{ 'En nyckel är sparad – klistra in en ny för att byta ut den' if skolregister_nyckel_sparat else 'Klistra in JSON-nyckeln från Google' }}"></textarea>
+        <small>{% if skolregister_nyckel_sparat %}En nyckel är sparad. Den visas aldrig igen. Klistra in en ny nyckel för att byta ut den, eller kryssa i rutan nedan för att ta bort den.{% else %}Lämna rutan tom om du inte vill byta nyckel.{% endif %}</small>
+    </div>
+    {% if skolregister_nyckel_sparat %}
+    <div class="form-row">
+        <label><input type="checkbox" name="google_nyckel_ta_bort" value="1"> Ta bort den sparade nyckeln</label>
+    </div>
+    {% endif %}
+    <p><small>Allt sparas direkt när du ändrar ett fält. Nyckeln sparas i diariet och visas aldrig igen. Den skrivs inte i loggen, bara att den ändrades.</small></p>
+</form>
+<h4>Hämta nu</h4>
+<p><small>Hämtningen tar oftast några sekunder. Uppgifterna skrivs aldrig tillbaka till Google.</small></p>
+<form hx-post="/api/installningar/skolregister/hamta" hx-target="#skolregister-hamta" hx-disabled-elt="button">
+    <button type="submit">Hämta skolregistret nu</button>
+    <p class="notis ai-arbetar skickar" role="status"><span class="snurra" aria-hidden="true"></span>
+    <span>Hämtar …</span></p>
+    <div id="skolregister-hamta" aria-live="polite"></div>
+</form>
+<h4>Vårdnadshavare från InfoMentor</h4>
+<p>Vårdnadshavarna finns inte i Google. Exportera klasslistan med vårdnadshavare i InfoMentor som Excel
+eller CSV och ladda upp den här. Vårdnadshavare kan också läggas till för hand på Elevkortet; de
+ligger kvar när en fil importeras.</p>
+{% if infomentor_senast %}
+<p role="status"><strong>Senaste import:</strong> {{ infomentor_senast.vardnadshavare }} vårdnadshavare,
+{{ infomentor_senast.kopplingar }} kopplingar till {{ infomentor_senast.elever }} elever
+{% if infomentor_senast.at %}({{ infomentor_senast.at | datum }}){% endif %}.</p>
+{% else %}
+<p role="status">Ingen fil med vårdnadshavare har importerats ännu.</p>
+{% endif %}
+<form hx-post="/api/installningar/infomentor" hx-encoding="multipart/form-data" hx-target="#infomentor-status" hx-disabled-elt="button" data-kraver-inmatning>
+    <div class="form-row">
+        <label for="infomentor-fil">Filen med vårdnadshavare (CSV eller Excel)</label>
+        <input type="file" id="infomentor-fil" name="fil" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
+        <small>Eleverna matchas mot skolregistret: först e-posten, annars namnet och klassen. Rader som
+        inte passar någon elev hoppas över och skrivs ut i kvittot.</small>
+    </div>
+    <button type="submit">Importera</button>
+    <span id="infomentor-status" class="sparat" role="status" aria-live="polite"></span>
+</form>
+</details>
+</section>
+{% endif %}
+
 {% if user.roll in ("ADMIN", "SYSADMIN") or user.sysadmin %}
 <section class="installning-grupp" aria-labelledby="grupp-system">
 <h2 class="grupp-rubrik" id="grupp-system">Konton och system</h2>

@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% from "_tillbaka.html" import tillbaka_lank %}
+{% from "_hjalp.html" import hjalp %}
+{% block title %}{{ mall.titel }} – {{ arende.arende_nr }} – Autodiarium{% endblock %}
+{% block heading %}{{ mall.titel }}{% endblock %}
+{% block tillbaka %}{{ tillbaka_lank("/eht/arenden/" ~ arende.id ~ "#uppgifter", "Till elevärende " ~ arende.arende_nr) }}{% endblock %}
+{# Formuläret för en uppgift i ett elevärende (eht.py, eht_mallar.py). AI-stödet fyller i ett utkast; människan granskar
+   och klickar på knappen. Val där det går, fritext med Renskriv där människan måste skriva.
+   Användaren 2026-10-22: hjälptexten ligger bakom ?-ikonen bredvid etiketten, inte som en rad under rubriken (B3). #}
+{% macro falt(f, namn, varde, id) -%}
+{% if f.typ == "datum" %}<input type="date" id="{{ id }}" name="{{ namn }}" value="{{ varde or "" }}"{% if f.krav %} required{% endif %}{% if gjord %} disabled{% endif %}>
+{% elif f.typ == "rad" %}<input type="text" id="{{ id }}" name="{{ namn }}" value="{{ varde or "" }}" maxlength="200" autocomplete="off"{% if f.lista %} list="lista-{{ f.lista }}"{% endif %}{% if gjord %} disabled{% endif %}>
+{% elif f.typ == "text" %}<textarea id="{{ id }}" name="{{ namn }}" rows="{{ 3 if namn.count("-") else 4 }}"{% if f.renskriv and not gjord %} data-formulera="anteckning" data-renskriv{% endif %}{% if f.krav %} required{% endif %}{% if gjord %} disabled{% endif %}>{{ varde or "" }}</textarea>
+{% elif f.typ == "val" %}<select id="{{ id }}" name="{{ namn }}"{% if f.krav %} required{% endif %}{% if gjord %} disabled{% endif %}>
+    <option value="">{{ "Klicka för att välja" if f.krav else "–" }}</option>
+    {% for v in f.val %}<option{% if v == varde %} selected{% endif %}>{{ v }}</option>{% endfor %}
+</select>
+{% endif %}
+{%- endmacro %}
+{% block content %}
+<p class="ledtext eht-uppgift-om"><a href="/eht/arenden/{{ arende.id }}">{{ arende.arende_nr }}</a> · {{ arende.rubrik }}
+{% if u.tidsmal_at and not gjord %} · klar senast {{ (u.tidsmal_at | datum).split(" ")[0] }}{% endif %}</p>
+
+{% if gjord %}
+<div class="notis klar">Uppgiften är gjord {{ (u.klar_at | datum).split(" ")[0] }}.{% if u.data_.resultat %} {{ u.data_.resultat }}{% endif %}{% if u.data_.handling_id %} Formuläret är sparat som en handling i ärendet.{% endif %}</div>
+{% elif kalla == "AI" %}
+<div class="ai-utkast eht-ai-rad"><strong>AI-stödet har fyllt i ett förslag</strong> ({{ (utkast_at | datum) }}) utifrån det som står i ärendet.
+Läs det, ändra det som inte stämmer och klicka {{ mall.knapp }}.</div>
+{% elif kalla == "ANMALAN" %}
+<div class="ai-utkast eht-ai-rad"><strong>Ifyllt från anmälan</strong> som kom in via webben. Läs det, fyll i det som saknas och klicka {{ mall.knapp }}.</div>
+{% elif kalla == "ARENDET" %}
+<div class="ai-utkast eht-ai-rad">Det som redan står i ärendet är ifyllt. Läs det och fyll i resten.</div>
+{% elif kalla == "ANVANDARE" %}
+<div class="notis">Ditt sparade utkast ({{ (utkast_at | datum) }}).</div>
+{% endif %}
+
+<section class="kort eht-sektion fas-ram {{ "fas-klar" if gjord else "fas-prova" }}" aria-labelledby="form-rubrik">
+<h2 id="form-rubrik">{{ u.text }}{% if mall.hjalp and (mall.hjalp | length >= 40) %}{% call hjalp(etikett="Om uppgiften") %}{{ mall.hjalp }}{% endcall %}{% endif %}</h2>
+{% if mall.hjalp and (mall.hjalp | length < 40) %}<p class="ledtext">{{ mall.hjalp }}</p>{% endif %}
+{% if oppet and not gjord %}
+<div class="eht-ai-panel">
+    <p>{% if kalla == "AI" %}Vill du ha ett nytt förslag, till exempel efter en ny anteckning i ärendet?{% else %}AI-stödet kan fylla i formuläret utifrån det som står i ärendet: anmälan, mejl, anteckningar och tidigare formulär. Det tar en dryg minut.{% endif %}</p>
+    <form hx-post="/api/eht/arenden/{{ arende.id }}/uppgifter/{{ u.id }}/ai" hx-disabled-elt="find button" class="inline">
+        <button type="submit" class="{{ "sekundar" if kalla == "AI" else "" }}">{{ "Fyll i igen med AI-stödet" if kalla == "AI" else "Fyll i med AI-stödet" }}</button></form>
+</div>
+{% endif %}
+
+<datalist id="lista-deltagare">{% for d in deltagare %}<option value="{{ d.namn }}">{% endfor %}<option value="Vårdnadshavare"><option value="Mentor"><option value="Klassen"></datalist>
+<datalist id="lista-personal">{% for p in personal %}<option value="{{ p }}">{% endfor %}</datalist>
+
+<form id="eht-formular" hx-post="/api/eht/arenden/{{ arende.id }}/uppgifter/{{ u.id }}" hx-disabled-elt="find button[type=submit]">
+{% for f in mall.falt %}
+{% set v = varden.get(f.namn) %}
+{% if f.typ == "rader" %}
+<fieldset class="eht-rader"><legend>{{ f.etikett }}{% if f.hjalp %}{% if f.hjalp | length >= 40 %}{% call hjalp(etikett="Om " ~ (f.etikett | lower)) %}{{ f.hjalp }}{% endcall %}{% endif %}{% endif %}</legend>
+    {% if f.hjalp and (f.hjalp | length < 40) %}<p class="ledtext">{{ f.hjalp }}</p>{% endif %}
+    {% set fyllda = (v | length) if v else 0 %}
+    {% for i in range(f.antal) %}{% set r = (v[i] if v and i < v | length else {}) %}
+    {% if i == [fyllda, 1] | max and not gjord %}<details class="eht-fler"><summary>Fler rader</summary>{% endif %}
+    {% if not (gjord and not r) %}
+    <div class="eht-rad">
+        <span class="eht-radnr" aria-hidden="true">{{ i + 1 }}</span>
+        <div class="eht-rad-falt">
+        {% for uf in f.falt %}
+        <div class="form-row eht-falt eht-{{ uf.typ }}"><label for="f-{{ f.namn }}-{{ i }}-{{ uf.namn }}">{{ uf.etikett }}</label>
+            {{ falt(uf, f.namn ~ "-" ~ i ~ "-" ~ uf.namn, r.get(uf.namn), "f-" ~ f.namn ~ "-" ~ i ~ "-" ~ uf.namn) }}</div>
+        {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+    {% if loop.last and f.antal > ([fyllda, 1] | max) and not gjord %}</details>{% endif %}
+    {% endfor %}
+</fieldset>
+{% elif f.typ in ("flerval", "deltagare") %}
+<fieldset class="eht-flerval"><legend>{{ f.etikett }}{% if f.hjalp %}{% if f.hjalp | length >= 40 %}{% call hjalp(etikett="Om " ~ (f.etikett | lower)) %}{{ f.hjalp }}{% endcall %}{% endif %}{% endif %}</legend>
+    {% if f.hjalp and (f.hjalp | length < 40) %}<p class="ledtext">{{ f.hjalp }}</p>{% endif %}
+    {% set val = f.val if f.typ == "flerval" else (deltagare | map(attribute="id") | map("string") | list) %}
+    {% if f.typ == "deltagare" and not deltagare %}<p class="ledtext">Inga deltagare i ärendet än. Lägg till dem på ärendets sida.</p>{% endif %}
+    {% for x in val %}
+    {% set etikett = x if f.typ == "flerval" else (deltagare | selectattr("id", "equalto", x | int) | map(attribute="namn") | first) %}
+    <label class="eht-kryss"><input type="checkbox" name="{{ f.namn }}" value="{{ x }}"{% if v and x in v %} checked{% endif %}{% if gjord %} disabled{% endif %}> {{ etikett }}</label>
+    {% endfor %}
+</fieldset>
+{% else %}
+<div class="form-row"><span class="eht-falt-hjalp"><label for="f-{{ f.namn }}">{{ f.etikett }}{% if f.krav and not gjord %} <span class="krav" aria-hidden="true">*</span>{% endif %}</label>{% if f.hjalp and (f.hjalp | length >= 40) %}{% call hjalp(etikett="Om " ~ (f.etikett | lower)) %}{{ f.hjalp }}{% endcall %}{% endif %}</span>
+    {% if f.hjalp and (f.hjalp | length < 40) %}<small class="hjalp">{{ f.hjalp }}</small>{% endif %}
+    {{ falt(f, f.namn, v, "f-" ~ f.namn) }}</div>
+{% endif %}
+{% endfor %}
+{% if oppet and not gjord %}
+<div class="knapprad">
+    <button type="submit">{{ mall.knapp }}</button>
+    <button type="button" class="sekundar" hx-post="/api/eht/arenden/{{ arende.id }}/uppgifter/{{ u.id }}" hx-include="#eht-formular" hx-vals='{"utkast": "1"}'>Spara utkast</button>
+</div>
+{% endif %}
+</form>
+</section>
+{% endblock %}

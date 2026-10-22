@@ -501,7 +501,7 @@ document.body.addEventListener('htmx:afterRequest', e => {
     form.fraga.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } });
     document.getElementById('chatt-rensa').addEventListener('click', () => { lager.removeItem(LOGG); visa(); });
     // Hjälp med den här sidan: fast text från servern, ingen AI. Följer inte med som historik till AI:n.
-    document.getElementById('chatt-sidhjalp').addEventListener('click', async () => {
+    document.getElementById('chatt-sidhjalp')?.addEventListener('click', async () => {
         const r = await fetch('/api/sidhjalp?' + new URLSearchParams({sida: location.pathname + location.search}));
         if (!r.ok) return;
         const s = (await r.json()).sida, div = document.createElement('div'), p = document.createElement('p');
@@ -1366,12 +1366,26 @@ document.querySelectorAll('[data-flikar]').forEach(rad => {
 
     document.addEventListener('change', e => {
         const f = e.target.closest && e.target.closest('[data-formulera]');
-        if (!f || f.dataset.aiSatter) return;
+        if (!f || f.dataset.aiSatter || 'renskriv' in f.dataset) return;
         // Första gången formulerar AI-stödet av sig självt. Sedan gör pilen det, när personen vill.
         // En rubrik som följer en text (anteckningens rubrik) formuleras aldrig själv, bara med texten.
         if (!f.dataset.lage && !f.dataset.sammanhang) formulera(f, f.value);
     });
     document.querySelectorAll('[data-formulera]').forEach(f => { delar(f); vaxt(f); });
+    // Renskriv (elevärendenas formulär, användaren 2026-10-21): en knapp under fältet. AI-stödet gör texten saklig och
+    // rättar språket, med alla fakta kvar. Pilen i fältet tar tillbaka din egen text, som för andra fält.
+    document.querySelectorAll('[data-renskriv]').forEach(f => {
+        const {notis} = delar(f);
+        const k = document.createElement('button');
+        k.type = 'button'; k.className = 'sekundar liten renskriv'; k.textContent = 'Renskriv';
+        k.title = 'AI-stödet gör texten saklig och rättar språket. Alla fakta står kvar.';
+        k.addEventListener('click', () => {
+            if (f.dataset.arbetar) return;
+            if (f.value.trim().length < 3) { notis.textContent = 'Skriv något först, så renskriver AI-stödet det.'; return; }
+            formulera(f, f.value, true);
+        });
+        notis.before(k);
+    });
     document.querySelectorAll('.formulera-falt > textarea').forEach(vaxt);
     document.addEventListener('input', e => { if (e.target.closest && e.target.closest('.formulera-falt')) vaxt(e.target); });
     // En textruta i en stängd del har ingen höjd förrän delen öppnas.

@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% from "_tillbaka.html" import tillbaka_lank %}
+{% from "_hjalp.html" import hjalp %}
+{% block title %}{{ p.namn }} – Autodiarium{% endblock %}
+{% block heading %}{{ p.namn }}{% endblock %}
+{% block tillbaka %}{{ tillbaka_lank("/eht/personer" ~ ("?klass=" ~ (p.klass | urlencode) if p.klass else ""), "Till elever och personal") }}{% endblock %}
+{# Elevkortet och personalkortet. Bara uppgifter ur skolregistret och elevärendena här; aldrig journaler från
+   skolsköterskan eller psykologen (patientdatalagen). Varje visning loggas.
+   Användaren 2026-10-22: förklaringarna ligger bakom ?-ikonen (B3); en lång historik fälls ihop. #}
+{% macro historikrad(h) -%}
+<li class="fas-{{ h.slag }}"><span class="datumcell nowrap">{{ (h.at | datum).split(" ")[0] }}</span>
+    <a href="/eht/arenden/{{ h.arende_id }}">{{ h.arende }}</a> {{ h.text }}</li>
+{%- endmacro %}
+{% block content %}
+<section class="kort eht-sektion fas-ram fas-in" id="bakgrund" aria-labelledby="bakgrund-rubrik">
+<h2 id="bakgrund-rubrik">{{ {"ELEV": "Elevkort", "VARDNADSHAVARE": "Vårdnadshavare"}.get(p.typ, "Personalkort") }}{% call hjalp(etikett="Om kortet") %}Kortet visar klass, mentor och tidigare elevärenden.{% endcall %}</h2>
+<dl class="eht-fakta">
+    {% if p.typ == "ELEV" %}
+    <dt>Klass</dt><dd>{% if p.klass %}<a href="/eht/personer?klass={{ p.klass | urlencode }}">{{ p.klass }}</a> ({{ klasskamrater }} elever){% else %}–{% endif %}</dd>
+    <dt>Mentor</dt><dd>{% for m in mentorer %}<a href="/eht/personer/{{ m.id }}">{{ m.namn }}</a>{% if m.epost %} (<a href="mailto:{{ m.epost }}">{{ m.epost }}</a>){% endif %}{% if not loop.last %}, {% endif %}{% else %}–{% endfor %}</dd>
+    {% elif p.typ == "VARDNADSHAVARE" %}
+    <dt>Vårdnadshavare till</dt><dd>{% for b in barn %}<a href="/eht/personer/{{ b.id }}">{{ b.namn }}</a>{% if b.klass %} ({{ b.klass }}){% endif %}{% if not loop.last %}, {% endif %}{% else %}–{% endfor %}</dd>
+    {% if p.telefon %}<dt>Telefon</dt><dd><a href="tel:{{ p.telefon | replace(" ", "") }}">{{ p.telefon }}</a></dd>{% endif %}
+    {% else %}
+    <dt>Titel</dt><dd>{{ p.titel or "–" }}</dd>
+    {% if elever %}<dt>Mentor för</dt><dd>{{ elever | length }} elever</dd>{% endif %}
+    {% endif %}
+    {% if p.epost %}<dt>E-post</dt><dd><a href="mailto:{{ p.epost }}">{{ p.epost }}</a></dd>{% endif %}
+    <dt>Elevärenden</dt><dd>{{ arenden | length }} totalt{% if oppna %}, <strong>{{ oppna }} öppna</strong>{% endif %}</dd>
+    {% if not p.aktiv %}<dt>Status</dt><dd><span class="eht-markor">Finns inte längre i registret</span></dd>{% endif %}
+</dl>
+{% if p.typ == "ELEV" and p.aktiv %}
+<details class="lagg-till-del">
+<summary>Nytt elevärende för {{ p.namn }}</summary>
+<p class="ledtext">Eleven blir deltagare i ärendet direkt.</p>
+<form hx-post="/api/arenden" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
+    <input type="hidden" name="person_id" value="{{ p.id }}">
+    <div class="tvakol">
+        <div class="form-row"><label for="ny-typ">Vad gäller det?</label>
+            <select id="ny-typ" name="typ" required><option value="" disabled selected>Klicka för att välja</option>
+            {% for k, t in typer.items() %}<option value="{{ k }}">{{ t }}</option>{% endfor %}</select></div>
+        <div class="form-row"><label for="ny-rubrik">Rubrik (utan namn)</label>
+            <input type="text" id="ny-rubrik" name="rubrik" maxlength="200" autocomplete="off" required
+                   value="{{ ("Elevärende, " ~ p.klass) if p.klass else "" }}"></div>
+    </div>
+    <button type="submit">Skapa elevärendet</button>
+</form>
+</details>
+{% endif %}
+</section>
+
+{% if p.typ == "ELEV" %}
+<section class="kort eht-sektion fas-ram fas-in" id="vardnadshavare" aria-labelledby="vh-rubrik">
+<h2 id="vh-rubrik">Vårdnadshavare{% call hjalp(etikett="Om vårdnadshavarna") %}Vårdnadshavarna finns inte i Google. De kommer från InfoMentor (registratorn importerar under Inställningar) eller läggs till här.{% endcall %}</h2>
+{% if vardnadshavare %}
+<div class="tabellram"><table class="traffar" id="vh-lista">
+    <thead><tr><th scope="col">Namn</th><th scope="col">Kontakt</th><th scope="col">Källa</th><th scope="col"><span class="visually-hidden">Ta bort</span></th></tr></thead>
+    <tbody>
+    {% for v in vardnadshavare %}
+    <tr><td class="beskrcell"><a href="/eht/personer/{{ v.id }}">{{ v.namn }}</a></td>
+        <td class="partcell" data-etikett="Kontakt">{% if v.telefon %}<a href="tel:{{ v.telefon | replace(" ", "") }}">{{ v.telefon }}</a>{% endif %}{% if v.telefon and v.epost %}<br>{% endif %}{% if v.epost %}<a href="mailto:{{ v.epost }}">{{ v.epost }}</a>{% endif %}{% if not v.telefon and not v.epost %}–{% endif %}</td>
+        <td class="partcell" data-etikett="Källa">{{ {"INFOMENTOR": "InfoMentor", "MANUELL": "För hand", "DEMO": "Demo"}.get(v.kalla, v.kalla) }}</td>
+        <td class="partcell"><form hx-post="/api/eht/personer/{{ p.id }}/vardnadshavare/{{ v.id }}/ta-bort" hx-confirm="Ta bort {{ v.namn }} som vårdnadshavare till {{ p.namn }}?" class="inline">
+            <button type="submit" class="sekundar">Ta bort</button></form></td></tr>
+    {% endfor %}
+    </tbody>
+</table></div>
+{% else %}
+<p class="tom-text">Inga vårdnadshavare i registret.</p>
+{% endif %}
+<details class="lagg-till-del">
+<summary>Lägg till en vårdnadshavare</summary>
+<form hx-post="/api/eht/personer/{{ p.id }}/vardnadshavare" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
+    <div class="tvakol">
+        <div class="form-row"><label for="vh-fornamn">Förnamn</label><input type="text" id="vh-fornamn" name="fornamn" maxlength="100" autocomplete="off" required></div>
+        <div class="form-row"><label for="vh-efternamn">Efternamn</label><input type="text" id="vh-efternamn" name="efternamn" maxlength="100" autocomplete="off" required></div>
+    </div>
+    <div class="tvakol">
+        <div class="form-row"><label for="vh-epost">E-post</label><input type="email" id="vh-epost" name="epost" maxlength="200" autocomplete="off"></div>
+        <div class="form-row"><label for="vh-telefon">Telefon</label><input type="tel" id="vh-telefon" name="telefon" maxlength="40" autocomplete="off"></div>
+    </div>
+    <button type="submit">Lägg till vårdnadshavaren</button>
+</form>
+</details>
+</section>
+{% endif %}
+
+<section class="kort eht-sektion fas-ram fas-samla" id="kort-arenden" aria-labelledby="kort-arenden-rubrik">
+<h2 id="kort-arenden-rubrik">Elevärenden</h2>
+{% if arenden %}
+<div class="tabellram"><table class="traffar" id="kort-arendelista">
+    <thead><tr><th scope="col">Ärende</th><th scope="col">Rubrik</th><th scope="col">Roll i ärendet</th><th scope="col">Status</th></tr></thead>
+    <tbody>
+    {% for a in arenden %}
+    <tr><td class="nrcell nowrap"><a href="/eht/arenden/{{ a.id }}">{{ a.arende_nr }}</a></td>
+        <td class="beskrcell">{{ a.rubrik }}<br><span class="ledtext">{{ typer.get(a.typ, a.typ) }} · öppnat {{ (a.oppnad_at | datum).split(" ")[0] }}</span></td>
+        <td class="partcell" data-etikett="Roll">{{ deltagar_roller.get(a.deltagarroll, a.deltagarroll) }}</td>
+        <td class="partcell nowrap" data-etikett="Status">{% if a.status == "OPPEN" %}<span class="eht-markor varning">Öppet{% if a.oppna %}, {{ a.oppna }} uppgifter kvar{% endif %}</span>{% else %}Avslutat {{ (a.avslutad_at | datum).split(" ")[0] }}{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+</table></div>
+{% else %}
+<p class="tom-text">Inga elevärenden.</p>
+{% endif %}
+</section>
+
+{% if mentors_arenden %}
+<section class="kort eht-sektion fas-ram fas-prova" id="mentors-arenden" aria-labelledby="mentors-arenden-rubrik">
+<h2 id="mentors-arenden-rubrik">Öppna elevärenden för mentorseleverna</h2>
+<ul class="eht-lista">
+{% for a in mentors_arenden %}<li><a href="/eht/arenden/{{ a.id }}">{{ a.arende_nr }}</a> {{ a.rubrik }} · <a href="/eht/personer/{{ a.elev_id }}">{{ a.elev }}</a></li>{% endfor %}
+</ul>
+</section>
+{% endif %}
+
+{% if historik %}
+<section class="kort eht-sektion fas-ram fas-klar" id="historik" aria-labelledby="historik-rubrik">
+<h2 id="historik-rubrik">Historik{% call hjalp(etikett="Om historiken") %}Det som har hänt i elevärendena, nyast först.{% endcall %}</h2>
+<ol class="eht-historik">
+{% for h in historik[:5] %}{{ historikrad(h) }}{% endfor %}
+</ol>
+{% if historik | length > 5 %}
+<details class="lagg-till-del eht-visa-alla">
+<summary>Visa alla ({{ historik | length }})</summary>
+<ol class="eht-historik">
+{% for h in historik[5:] %}{{ historikrad(h) }}{% endfor %}
+</ol>
+</details>
+{% endif %}
+</section>
+{% endif %}
+{% endblock %}

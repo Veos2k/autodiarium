@@ -54,10 +54,13 @@ participants, tasks, owner or closing note.
 | Be the owner of a case or a task | ✓ | ✓ | – | – |
 | Add a file or a file note (it becomes a document; the registrar reviews it) | ✓ | ✓ | ✓ (in the diarium) | – |
 | Close the case when all tasks are done, with a written result (not a decision) | ✓ | ✓ | – | – |
+| Student cards, staff cards and guardians (add by hand, or import from InfoMentor in Settings) | ✓ | ✓ | Import only | – |
+| *Fråga AI* about student cases (`eht_chatt.py`; no diarium content, no free text from the forms) | ✓ | ✓ (on `/eht` pages) | – | – |
 | Decide anything that can be appealed | – | D | – | – |
 | See the diarium (Idag, Sök, Bläddra, documents outside student cases) | – | ✓ | ✓ | Read only |
 
-Every other page sends an EHT user to `/eht`, and every other API route answers 403 (`EHT_VAGAR` in `auth.py`). The
+Every other page sends an EHT user to `/eht`, and every other API route answers 403 (`EHT_VAGAR` in `auth.py`). The law
+wiki (`/wiki`) is open to EHT, because the chat cites it. The
 team never gets the right to decide: a person who becomes EHT loses it.
 
 ### Requests and decisions

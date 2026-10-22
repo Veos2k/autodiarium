@@ -1,0 +1,292 @@
+"""Skolregistret: elever (klass, mentor), lärare och mentorer från Google Workspace (användaren 2026-10-21).
+
+Varför: ett elevärende ska kunna kopplas till rätt elev med ett klick, och varje elev och varje i personalen har ett kort
+med bakgrund och tidigare ärenden (eht.py). Registret är en kopia av skolans Google Workspace, hämtad med ett
+tjänstekonto som har domänomfattande delegering (bara läsrätt). Ingenting skrivs tillbaka till Google.
+
+Så tolkas Google (inställningar under Inställningar → Skolregister, se `INSTALLNINGAR`):
+- Elever är användarna i organisationsenheten `google_elev_ou` (med underenheter). Klassen är namnet på den enhet
+  eleven ligger i (/Elever/7A → 7A). Ligger eleven direkt i /Elever används fältet Avdelning (organizations.department).
+- Personal är användarna i `google_personal_ou`. Titeln är fältet Befattning (organizations.title).
+- Mentorer: i varje Google-grupp vars adress eller namn börjar med `google_mentor_prefix` (standard "mentor") är
+  personalen mentorer för eleverna i samma grupp.
+
+En person som inte längre finns i Google blir inaktiv (aktiv = 0). Raden finns kvar: den hör till ärendenas historik och
+gallras med ärendena. Loggen får antal, aldrig namn.
+"""
+import base64
+import json
+import time
+from datetime import datetime, timezone
+
+import httpx
+
+from .db import logg
+
+SCOPES = ("https://www.googleapis.com/auth/admin.directory.user.readonly "
+          "https://www.googleapis.com/auth/admin.directory.group.readonly "
+          "https://www.googleapis.com/auth/admin.directory.group.member.readonly")
+TOKEN_URL = "https://oauth2.googleapis.com/token"
+API = "https://admin.googleapis.com/admin/directory/v1"
+
+INSTALLNINGAR = {
+    "google_nyckel": "",            # tjänstekontots JSON-nyckel (hemlig, db.HEMLIGA_INSTALLNINGAR)
+    "google_admin": "",             # en administratör i Google som tjänstekontot agerar som
+    "google_elev_ou": "/Elever",
+    "google_personal_ou": "/Personal",
+    "google_mentor_prefix": "mentor",
+}
+
+
+class RegisterFel(Exception):
+    """Hämtningen från Google gick inte. Meddelandet går att visa för systemadministratören (ingen nyckel i det)."""
+
+
+def installning(conn, nyckel):
+    rad = conn.execute("SELECT varde FROM installning WHERE nyckel = ?", (nyckel,)).fetchone()
+    return (rad[0] if rad and rad[0] else None) or INSTALLNINGAR.get(nyckel, "")
+
+
+def _b64(data):
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
+
+
+def _jwt(nyckel, admin, nu=None):
+    """Ett signerat JWT (RS256) som Google byter mot en åtkomsttoken. Tjänstekontot agerar som `admin` (sub)."""
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import padding
+    nu = int(nu or time.time())
+    huvud = _b64(json.dumps({"alg": "RS256", "typ": "JWT"}).encode())
+    krav = _b64(json.dumps({"iss": nyckel["client_email"], "scope": SCOPES, "aud": TOKEN_URL, "sub": admin,
+                            "iat": nu, "exp": nu + 3600}).encode())
+    privat = serialization.load_pem_private_key(nyckel["private_key"].encode(), password=None)
+    signatur = privat.sign(f"{huvud}.{krav}".encode(), padding.PKCS1v15(), hashes.SHA256())
+    return f"{huvud}.{krav}.{_b64(signatur)}"
+
+
+def las_nyckel(text):
+    """Tjänstekontots JSON-nyckel, kontrollerad. ValueError med ett begripligt fel annars."""
+    try:
+        nyckel = json.loads(text)
+    except (TypeError, ValueError):
+        raise ValueError("Nyckeln ska vara JSON-filen som Google gav när nyckeln skapades.")
+    if not isinstance(nyckel, dict) or nyckel.get("type") != "service_account" or not nyckel.get("client_email") \
+            or "PRIVATE KEY" not in str(nyckel.get("private_key") or ""):
+        raise ValueError("Det här är inte en nyckel för ett tjänstekonto (type service_account med private_key).")
+    return nyckel
+
+
+class Google:
+    """Läser Directory API. `klient` går att byta ut i testerna (httpx.MockTransport)."""
+
+    def __init__(self, nyckel, admin, klient=None):
+        self.nyckel, self.admin = nyckel, admin
+        self.klient = klient or httpx.Client(timeout=30)
+        self._token = None
+
+    def token(self):
+        if not self._token:
+            r = self.klient.post(TOKEN_URL, data={"grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer",
+                                                  "assertion": _jwt(self.nyckel, self.admin)})
+            if r.status_code != 200:
+                fel = (r.json().get("error_description") if "json" in r.headers.get("content-type", "") else "") or r.text[:200]
+                raise RegisterFel(f"Google gav ingen åtkomst ({r.status_code}): {fel}. Kontrollera att tjänstekontot "
+                                  "har domänomfattande delegering med läsrätt till användare och grupper, och att "
+                                  "administratörens adress stämmer.")
+            self._token = r.json()["access_token"]
+        return self._token
+
+    def _sidor(self, vag, nyckel_lista, **param):
+        param = {k: v for k, v in param.items() if v is not None}
+        while True:
+            r = self.klient.get(f"{API}/{vag}", params=param, headers={"Authorization": f"Bearer {self.token()}"})
+            if r.status_code != 200:
+                raise RegisterFel(f"Google svarade {r.status_code} på {vag.split('/')[0]}: {r.text[:200]}")
+            data = r.json()
+            yield from data.get(nyckel_lista, [])
+            if not data.get("nextPageToken"):
+                return
+            param["pageToken"] = data["nextPageToken"]
+
+    def anvandare(self, ou):
+        return list(self._sidor("users", "users", customer="my_customer", maxResults=500, projection="full",
+                                query=f"orgUnitPath='{ou}'"))
+
+    def grupper(self):
+        return list(self._sidor("groups", "groups", customer="my_customer", maxResults=200))
+
+    def medlemmar(self, grupp_id):
+        return list(self._sidor(f"groups/{grupp_id}/members", "members", maxResults=200))
+
+
+def _namn(u):
+    n = u.get("name") or {}
+    return (n.get("fullName") or f"{n.get('givenName', '')} {n.get('familyName', '')}").strip() or u.get("primaryEmail", "")
+
+
+def _org(u, falt):
+    for o in u.get("organizations") or []:
+        if o.get(falt):
+            return str(o[falt]).strip()
+    return None
+
+
+def _klass(u, rot):
+    ou = (u.get("orgUnitPath") or "").rstrip("/")
+    rot = rot.rstrip("/")
+    if ou.lower().startswith(rot.lower() + "/"):
+        return ou[len(rot) + 1:].split("/")[-1] or None
+    return _org(u, "department")
+
+
+def synka(conn, google=None, nu=None):
+    """Hämta elever, personal och mentorer från Google och uppdatera registret. Returnerar antalen.
+    Kastar RegisterFel (eller ValueError om inställningarna saknas) utan att ändra något."""
+    if google is None:
+        text, admin = installning(conn, "google_nyckel"), installning(conn, "google_admin")
+        if not text or not admin:
+            raise ValueError("Lägg in tjänstekontots nyckel och en administratörs adress under Inställningar → Skolregister.")
+        google = Google(las_nyckel(text), admin)
+    nu = (nu or datetime.now(timezone.utc)).isoformat(timespec="seconds")
+    elev_ou, pers_ou = installning(conn, "google_elev_ou"), installning(conn, "google_personal_ou")
+    prefix = installning(conn, "google_mentor_prefix").lower()
+    # Hämta allt först: går något fel ändras ingenting i registret.
+    elever = google.anvandare(elev_ou)
+    personal = google.anvandare(pers_ou)
+    mentorgrupper = [g for g in google.grupper()
+                     if str(g.get("email", "")).lower().startswith(prefix) or str(g.get("name", "")).lower().startswith(prefix)]
+    medlemmar = {g["id"]: google.medlemmar(g["id"]) for g in mentorgrupper}
+
+    with conn:
+        sedda = set()
+        for typ, lista in (("ELEV", elever), ("PERSONAL", personal)):
+            for u in lista:
+                if u.get("suspended") or u.get("archived"):
+                    continue
+                n = u.get("name") or {}
+                rad = {"typ": typ, "extern_id": str(u["id"]), "epost": (u.get("primaryEmail") or "").lower(),
+                       "namn": _namn(u), "fornamn": (n.get("givenName") or "").strip() or None,
+                       "efternamn": (n.get("familyName") or "").strip() or None,
+                       "klass": _klass(u, elev_ou) if typ == "ELEV" else None,
+                       "titel": _org(u, "title") if typ == "PERSONAL" else None}
+                conn.execute(
+                    "INSERT INTO person (typ, kalla, extern_id, epost, namn, fornamn, efternamn, klass, titel, aktiv, synkad_at) "
+                    "VALUES (:typ, 'GOOGLE', :extern_id, :epost, :namn, :fornamn, :efternamn, :klass, :titel, 1, :nu) "
+                    "ON CONFLICT(kalla, extern_id) DO UPDATE SET typ = excluded.typ, epost = excluded.epost, "
+                    "namn = excluded.namn, fornamn = excluded.fornamn, efternamn = excluded.efternamn, klass = excluded.klass, "
+                    "titel = excluded.titel, aktiv = 1, synkad_at = excluded.synkad_at",
+                    {**rad, "nu": nu})
+                sedda.add(rad["extern_id"])
+        inaktiva = 0
+        for r in conn.execute("SELECT id, extern_id FROM person WHERE kalla = 'GOOGLE' AND aktiv = 1").fetchall():
+            if r["extern_id"] not in sedda:
+                conn.execute("UPDATE person SET aktiv = 0 WHERE id = ?", (r["id"],))
+                inaktiva += 1
+        idn = {r["extern_id"]: (r["id"], r["typ"]) for r in conn.execute(
+            "SELECT id, extern_id, typ FROM person WHERE kalla = 'GOOGLE' AND aktiv = 1")}
+        conn.execute("DELETE FROM person_mentor WHERE kalla = 'GOOGLE'")
+        par = 0
+        for g in mentorgrupper:
+            folk = [idn.get(str(m.get("id"))) for m in medlemmar[g["id"]] if m.get("type", "USER") == "USER"]
+            mentorer = [p[0] for p in folk if p and p[1] == "PERSONAL"]
+            elevlista = [p[0] for p in folk if p and p[1] == "ELEV"]
+            for e in elevlista:
+                for m in mentorer:
+                    par += conn.execute("INSERT OR IGNORE INTO person_mentor (elev_id, mentor_id, kalla) VALUES (?, ?, 'GOOGLE')",
+                                        (e, m)).rowcount
+        antal = {"elever": sum(1 for v in idn.values() if v[1] == "ELEV"),
+                 "personal": sum(1 for v in idn.values() if v[1] == "PERSONAL"),
+                 "mentorspar": par, "inaktiva": inaktiva, "at": nu}
+        conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('skolregister_senast', ?)",
+                     (json.dumps(antal),))
+        logg(conn, "SYSTEM", "SYNK", "person", None, efter=json.dumps(antal), kanal="google_workspace")
+    koppla_deltagare(conn)
+    return antal
+
+
+
+def koppla_deltagare(conn):
+    """Koppla äldre deltagare (utan person_id) till registret när namnet stämmer med exakt en person. Ett namn som
+    flera har kopplas inte: hellre ingen koppling än fel elev. Returnerar antalet kopplade."""
+    with conn:
+        return conn.execute(
+            "UPDATE arende_deltagare SET person_id = (SELECT p.id FROM person p WHERE lower(p.namn) = lower(arende_deltagare.namn)) "
+            "WHERE person_id IS NULL AND roll IN ('ELEV', 'PERSONAL') AND (SELECT COUNT(*) FROM person p "
+            "WHERE lower(p.namn) = lower(arende_deltagare.namn)) = 1").rowcount
+
+def senast(conn):
+    rad = conn.execute("SELECT varde FROM installning WHERE nyckel = 'skolregister_senast'").fetchone()
+    try:
+        return json.loads(rad[0]) if rad else None
+    except ValueError:
+        return None
+
+
+# --- Demo: en påhittad skola, så att korten och kopplingen går att prova utan Google ----------------------------
+DEMO_PERSONAL = (("Maja Mentorsson", "Lärare, mentor 7A", ("7A",)), ("Nils Nordin", "Lärare, mentor 7B", ("7B",)),
+                 ("Lena Lund", "Lärare, mentor 8A", ("8A",)), ("Karl Kurator", "Kurator", ()),
+                 ("Sara Specialpedagog", "Specialpedagog", ()), ("Ola Idrott", "Lärare i idrott och hälsa", ()))
+DEMO_ELEVER = {
+    "7A": ("Vera Vaskadotter", "Adam Ahlberg", "Bella Berg", "Caspar Crona", "Disa Dahl", "Öjvind Åkesson", "Freja Falk", "Gustav Gran"),
+    "7B": ("Hanna Holm", "Isak Isaksson", "Julia Jansson", "Kevin Kask", "Liv Lindqvist", "Milo Moberg", "Nora Nyman", "Oskar Ovesen"),
+    # Två elever heter Adam Ahlberg (7A och 8A): ett namn som passar flera ska inte kopplas av sig självt.
+    # Ella har två förnamn och tre efternamn, som i Google (givenName "Ella Maria", familyName "Ulvsdotter Lind Berg").
+    "8A": ("Petra Palm", "Rasmus Rask", "Selma Sjö", "Adam Ahlberg", ("Ella Maria", "Ulvsdotter Lind Berg"), "Viggo Vik",
+           "Wilma Wall", "Yusuf Yilmaz"),
+}
+DEMO_VARDNADSHAVARE = {
+    "Vera Vaskadotter": (("Karin Vaskadotter", "070-123 45 67"), ("Per Vaskadotter", "070-765 43 21")),
+    "Öjvind Åkesson": ((("Lena Maria", "Åkesson"), "073-111 22 33"),),
+    "Hanna Holm": (("Sofia Holm", "076-222 33 44"),),
+    "Ella Maria Ulvsdotter Lind Berg": ((("Johan", "Lind"), "070-999 88 77"),),
+}
+
+
+def _delat(namn):
+    """("Förnamn ...", "Efternamn ...") ur en demopost: en tuple, eller ett namn där första ordet är förnamnet."""
+    if isinstance(namn, tuple):
+        return namn
+    f, _, e = namn.partition(" ")
+    return f, e
+
+
+def demo_seed(conn, domain="demo.skola.se"):
+    """Fyll registret med den påhittade demoskolan (kalla DEMO). Gör inget om demopersonerna redan finns."""
+    if conn.execute("SELECT 1 FROM person WHERE kalla = 'DEMO'").fetchone():
+        koppla_deltagare(conn)
+        return
+    nu = datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+    def adr(namn):
+        import unicodedata
+        s = unicodedata.normalize("NFKD", namn.lower()).encode("ascii", "ignore").decode()
+        return s.replace(" ", ".") + "@" + domain
+
+    def ny(typ, post, klass=None, titel=None, epost=True, telefon=None):
+        f, e = _delat(post)
+        namn = f"{f} {e}".strip()
+        a, n = adr(namn), 2
+        while conn.execute("SELECT 1 FROM person WHERE kalla = 'DEMO' AND extern_id = ?", (a,)).fetchone():
+            a, n = adr(namn).replace("@", f"{n}@"), n + 1  # som Google: adam.ahlberg2@ för den andra
+        return conn.execute("INSERT INTO person (typ, kalla, extern_id, epost, namn, fornamn, efternamn, klass, titel, telefon, synkad_at) "
+                            "VALUES (?, 'DEMO', ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                            (typ, a, a if epost else None, namn, f, e, klass, titel, telefon, nu)).lastrowid
+
+    with conn:
+        mentor = {}
+        for namn, titel, klasser in DEMO_PERSONAL:
+            pid = ny("PERSONAL", namn, titel=titel)
+            for k in klasser:
+                mentor[k] = pid
+        elev_id = {}
+        for klass, namnen in DEMO_ELEVER.items():
+            for namn in namnen:
+                pid = ny("ELEV", namn, klass=klass)
+                elev_id[" ".join(_delat(namn)).strip()] = pid
+                conn.execute("INSERT INTO person_mentor (elev_id, mentor_id, kalla) VALUES (?, ?, 'DEMO')", (pid, mentor[klass]))
+        # Vårdnadshavarna finns inte i Google; i en riktig skola kommer de från InfoMentor eller läggs till för hand.
+        for elev, vhs in DEMO_VARDNADSHAVARE.items():
+            for vh, tel in vhs:
+                vid = ny("VARDNADSHAVARE", vh, telefon=tel)
+                conn.execute("INSERT INTO person_vardnadshavare (elev_id, vh_id, kalla) VALUES (?, ?, 'DEMO')", (elev_id[elev], vid))
+    koppla_deltagare(conn)

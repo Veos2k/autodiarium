@@ -158,7 +158,7 @@ def anvandare(conn, request):
 # dessutom att ärendet är ett elevärende.
 EHT_VAGAR = re.compile(
     r"^/(eht(/.*)?"
-    r"|api/eht/.*"
+    r"|api/eht/.*|api/formulera|api/chat|api/sidhjalp|wiki(/[\w-]+)?"
     r"|api/arenden"
     r"|api/arenden/\d+/(deltagare|uppgift|uppgift/\d+/klar|tilldela|avsluta)"
     r"|mitt-konto|api/konto/(tema|rorelse|datumformat|loggut-overallt)"

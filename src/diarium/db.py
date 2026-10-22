@@ -288,11 +288,14 @@ CREATE INDEX IF NOT EXISTS idx_arende_lank_till ON arende_lank(till_id);
 
 -- Deltagare i ett ärende: eleven, vårdnadshavaren, personalen, motparten, enheten eller klassen.
 -- Regler för elevärendemodulen (de gäller även när andra delar av systemet skriver till tabellen):
---   - Elevens namn får bara finnas i den här deltagartabellen, aldrig i en annan kolumn.
+--   - Elevens namn får bara finnas i den här deltagartabellen, aldrig i en annan strukturerad kolumn. Fritexten som
+--     människan skriver i ärendets formulär (arende_uppgift.data, arende.anmalan_data) är ärendets dokumentation,
+--     som anteckningarna, och kan nämna namn; den syns bara för elevhälsan och rektorn.
 --   - Beskrivningen av ärendet och handlingen är offentlig (den syns i diariet) och får inte innehålla namn.
 --   - skyddad_identitet används inte (alltid 0): en elev med skyddad identitet har redan nytt namn och
 --     personnummer och märks inte ut (beslut av användaren 2026-10-21).
---   - AI får aldrig skriva rader i deltagartabellen: bara en människa lägger till deltagare.
+--   - person_id kopplar deltagaren till skolregistret (person), om hen finns där. AI-stödet får lägga till deltagare
+--     (beslut av användaren 2026-10-21: AI:n gör så mycket som går, en människa granskar).
 -- Datum och tider är ISO-stämplar som i de andra tabellerna: tillagd_at är en tidsstämpel (ÅÅÅÅ-MM-DDTHH:MM:SS).
 CREATE TABLE IF NOT EXISTS arende_deltagare (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -302,13 +305,54 @@ CREATE TABLE IF NOT EXISTS arende_deltagare (
     enhet TEXT,
     skyddad_identitet INTEGER NOT NULL DEFAULT 0,
     tillagd_av INTEGER,
-    tillagd_at TEXT
+    tillagd_at TEXT,
+    person_id INTEGER REFERENCES person(id)
 );
 CREATE INDEX IF NOT EXISTS idx_arende_deltagare_arende ON arende_deltagare(arende_id);
 
+-- Skolregistret (användaren 2026-10-21, skolregister.py): elever, lärare och mentorer hämtade från Google Workspace,
+-- och vårdnadshavare (finns inte i Google: importeras från InfoMentor eller läggs till för hand, användaren 2026-10-22).
+-- kalla: GOOGLE (hämtad), INFOMENTOR (importerad), DEMO (demoskolan) eller MANUELL. extern_id: id i källan. klass bara
+-- för elever, titel bara för personal. fornamn och efternamn kan ha flera ord (Googles givenName och familyName); de
+-- används när ett namn i en anmälan ska kopplas till en person. aktiv = 0 när personen inte längre finns i källan:
+-- raden behålls för ärendenas historik.
+CREATE TABLE IF NOT EXISTS person (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    typ TEXT NOT NULL CHECK(typ IN ('ELEV','PERSONAL','VARDNADSHAVARE')),
+    kalla TEXT NOT NULL DEFAULT 'GOOGLE',
+    extern_id TEXT,
+    epost TEXT,
+    namn TEXT NOT NULL,
+    fornamn TEXT,
+    efternamn TEXT,
+    telefon TEXT,
+    klass TEXT,
+    titel TEXT,
+    aktiv INTEGER NOT NULL DEFAULT 1,
+    synkad_at TEXT,
+    UNIQUE(kalla, extern_id)
+);
+CREATE INDEX IF NOT EXISTS idx_person_namn ON person(namn);
+CREATE INDEX IF NOT EXISTS idx_person_epost ON person(epost);
+-- Elevens vårdnadshavare. kalla: INFOMENTOR (importen byggs om varje gång) eller MANUELL (läggs till på Elevkortet).
+CREATE TABLE IF NOT EXISTS person_vardnadshavare (
+    elev_id INTEGER NOT NULL REFERENCES person(id),
+    vh_id INTEGER NOT NULL REFERENCES person(id),
+    kalla TEXT NOT NULL DEFAULT 'MANUELL',
+    PRIMARY KEY (elev_id, vh_id)
+);
+-- Elevens mentor(er). En elev kan ha flera mentorer och en mentor många elever.
+CREATE TABLE IF NOT EXISTS person_mentor (
+    elev_id INTEGER NOT NULL REFERENCES person(id),
+    mentor_id INTEGER NOT NULL REFERENCES person(id),
+    kalla TEXT NOT NULL DEFAULT 'GOOGLE',
+    PRIMARY KEY (elev_id, mentor_id)
+);
+
 -- En uppgift i ärendet: vad som ska göras, vem som ansvarar för den och när den ska vara klar.
 -- Datum och tider är ISO-stämplar som i de andra tabellerna: tidsmal_at är ett datum (ÅÅÅÅ-MM-DD),
--- klar_at och skapad_at är tidsstämplar (ÅÅÅÅ-MM-DDTHH:MM:SS).
+-- klar_at och skapad_at är tidsstämplar (ÅÅÅÅ-MM-DDTHH:MM:SS). mall: vilket formulär uppgiften har (eht_mallar.py),
+-- data: det som fylldes i (JSON), sparat när uppgiften blev gjord.
 CREATE TABLE IF NOT EXISTS arende_uppgift (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     arende_id INTEGER REFERENCES arende(id),
@@ -318,7 +362,9 @@ CREATE TABLE IF NOT EXISTS arende_uppgift (
     klar_av INTEGER,
     klar_at TEXT,
     skapad_av INTEGER,
-    skapad_at TEXT
+    skapad_at TEXT,
+    mall TEXT,
+    data TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_arende_uppgift_ansvarig ON arende_uppgift(ansvarig);
 CREATE INDEX IF NOT EXISTS idx_arende_uppgift_arende ON arende_uppgift(arende_id);
@@ -541,6 +587,17 @@ def _nya_kolumner(conn):
             if col.split()[0] not in ar_cols:
                 conn.execute(f"ALTER TABLE arende ADD COLUMN {col}")
     # Äldre databaser saknar nya begäran-kolumner.
+    # Skolregistret och mallarna i elevärenden (användaren 2026-10-21).
+    # arende.anmalan_data: det som anmälan på webben sa (eht.anmal_skapa), som förifyller det första formuläret.
+    # arende.oklara_namn: namn i anmälan som passar flera personer i registret (JSON: text och kandidaternas id), så
+    # att en människa väljer rätt person (användaren 2026-10-22).
+    for tabell, kolumner in (("arende_deltagare", ("person_id INTEGER REFERENCES person(id)",)),
+                             ("arende_uppgift", ("mall TEXT", "data TEXT")), ("arende", ("anmalan_data TEXT", "oklara_namn TEXT")),
+                             ("person", ("fornamn TEXT", "efternamn TEXT", "telefon TEXT"))):
+        finns = [r[1] for r in conn.execute(f"PRAGMA table_info({tabell})")]
+        for col in kolumner if finns else ():
+            if col.split()[0] not in finns:
+                conn.execute(f"ALTER TABLE {tabell} ADD COLUMN {col}")
     beg_cols = [r[1] for r in conn.execute("PRAGMA table_info(begaran)")]
     if beg_cols:
         for col in ("kalla_handling_id INTEGER", "sokande TEXT", "lamnad_at TEXT",
@@ -720,6 +777,11 @@ def init_db(conn):
     # En ny databas får tabellerna från SCHEMA. Lägg till kolumnerna som bara finns i migreringen.
     _nya_kolumner(conn)
     _roll_sysadmin(conn)
+    # Uppgifter från mallarna som skapades innan uppgifterna fick formulär (2026-10-21): koppla dem till sitt formulär.
+    from .service import UPPGIFTSMALLAR
+    with conn:
+        conn.executemany("UPDATE arende_uppgift SET mall = ? WHERE mall IS NULL AND text = ?",
+                         [(m[2], m[0]) for steg in UPPGIFTSMALLAR.values() for m in steg])
     # Ett mejl blir en handling, också när två vakter läser samma mejl samtidigt (slutgranskningen 2026-10-17).
     # En äldre databas kan redan ha dubbletter; då står de kvar och indexet väntar.
     try:
@@ -840,7 +902,7 @@ def get_last_hash(conn):
     return row[0] if row else None
 
 
-HEMLIGA_INSTALLNINGAR = ("smtp_pass", "mcp_token")
+HEMLIGA_INSTALLNINGAR = ("smtp_pass", "mcp_token", "google_nyckel")
 
 
 def logg(conn, aktor_typ, atgard, tabell=None, rad_id=None,

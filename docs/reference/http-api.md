@@ -55,7 +55,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `GET` | `/hamtlankar` | ADMIN, BESLUTSFATTARE | Download links: a list of all links (active first, inactive kept for reactivation and statistics), what is in it, how many times it was downloaded, days left; extend days or downloads |
 | `GET` | `/sedan-sist` | logged in | Since last time: all notices and what other users have done since your previous login |
 | `GET` | `/arenden/{id}` | logged in (REVISOR reads) | A case. For a student case the diarium shows number, heading, status and documents only; the principal gets a link to EHT |
-| `GET` | `/eht` | EHT, BESLUTSFATTARE | The EHT portal: tasks waiting for you, student cases nobody has taken (*Jag tar ärendet*), a form for a new student case, and the list of open (or `?visa=alla`: all) student cases |
+| `GET` | `/eht` | EHT, BESLUTSFATTARE | The EHT portal: tasks waiting for you, student cases nobody has taken (*Jag tar ärendet*), a form for a new student case, and the list of student cases. Search in the list with `q` (free text: case number, title or a participant's name), `typ` (a code from `ELEVARENDE_TYPER`), `status` (`oppen` by default, `avslutad` or `alla`), `ar` (four digits: the year the case was opened) and `ansvarig` (a user id). The old `?visa=alla` still means `alla` |
 | `GET` | `/eht/arenden/{id}` | EHT, BESLUTSFATTARE | A student case in EHT: tasks, owner and deadline, participants, files and notes, and closing with a written result. 404 for a case that is not a student case |
 | `GET` | `/eht/filer/{fil_id}` | EHT, BESLUTSFATTARE | A file in a student case (logged). 404 for any other file |
 | `GET` | `/begaran` | logged in | Redirects (303) to `/sok?visa=arenden&typ=begaran`. Open requests are on Idag; new ones are registered in Skapa |
@@ -116,6 +116,8 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `GET` | `/oppet/handlingar/{id}` | public (when on) | A document in the open diarium: register details without sender or recipient, and its public PDFs |
 | `GET` | `/oppet/arenden/{id}` | public (when on) | A case in the open diarium with its visible documents and the number that are not shown |
 | `GET` | `/oppet/filer/{fil_id}` | public (when on) | A PDF that the open diarium allows: the masked version from a TF decision, or the PDF of an unmarked document. Always a rasterised copy with names, e-mail addresses, phone numbers, personal identity numbers and the letter header values blacked out (`bladdra.publik_pdf`); 404 when that cannot be done (for example a scan without text). The file name is `handling-<diarienummer>-<id>.pdf` |
+| `GET` | `/anmal` | public (unless `eht_anmalan` = `av`) | Form to report abusive treatment of a student, or worry about a student, without an account |
+| `POST` | `/anmal` | public (unless `eht_anmalan` = `av`) | The report becomes an incoming document (channel `WEBB`, no names in its description) in a new student case without an owner. Full names found in the school register become participants; EHT and the principal get a notice and an e-mail without names. Hidden honeypot field, max 5 per IP per hour, no CSRF check. 400 with the form on errors, otherwise a receipt page with the case number (and an e-mail receipt if the reporter gave an address) |
 | `GET` | `/oppet/begar` | public (when on) | Form to request documents. Query: `handling` or `arende` prefills the text |
 | `POST` | `/oppet/begar` | public (when on) | Registers a TF request with channel `WEBB` (name optional; e-mail needed for EPOST, an address for PAPPER/REKOMMENDERAT). A hidden honeypot field and max 5 per IP per hour. 400 with the form on errors, otherwise a receipt page with the case number. No CSRF check |
 | `GET` | `/ihp` | logged in | The current information management plan (IHP), read only |
@@ -165,6 +167,15 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/eht/arenden/{id}/ta` | EHT, BESLUTSFATTARE | *Jag tar ärendet*: become owner of an open student case nobody owns, and get its fixed tasks (409 if someone owns it) |
 | `POST` | `/api/eht/arenden/{id}/fil` | EHT, BESLUTSFATTARE | Add a file (`fil`, `riktning` default UPPRATTAD) to an open student case. It becomes a document in the case, which the registrar reviews |
 | `POST` | `/api/eht/arenden/{id}/anteckning` | EHT, BESLUTSFATTARE | Write a file note (`rubrik`, `text`, `typ` default MOTE, `med_vem`, `datum`) in an open student case. It becomes a document in the case |
+| `GET` | `/eht/arenden/{id}/uppgifter/{uid}` | EHT, BESLUTSFATTARE | The form for a task with a template (`eht_mallar.py`), pre-filled with the AI draft or with what the case already holds |
+| `POST` | `/api/eht/arenden/{id}/uppgifter/{uid}` | EHT, BESLUTSFATTARE | Submit the task form: saves it as a document in the case, marks the task done and runs its effect (notify the principal, mail the governing body, turn measures into tasks, start a new round). `utkast=1` only saves a draft |
+| `POST` | `/api/eht/arenden/{id}/uppgifter/{uid}/ai` | EHT, BESLUTSFATTARE | Ask the AI to fill in the task form now (it also does so at night). Saves a draft; nothing is sent. 503 if the AI does not answer |
+| `GET` | `/eht/personer` | EHT, BESLUTSFATTARE | Students and staff from the school register (`skolregister.py`): the classes, or search with `q` (name or e-mail) and `klass` |
+| `GET` | `/eht/personer/val` | EHT, BESLUTSFATTARE | htmx fragment: register matches for `q` to add as participants in case `arende` |
+| `GET` | `/eht/personer/{pid}` | EHT, BESLUTSFATTARE | The student card or staff card: class, mentor, earlier student cases and their history. Every view is logged (`READ`, table `person`, no name) |
+| `POST` | `/api/eht/personer/{pid}/vardnadshavare` | EHT, BESLUTSFATTARE | Add a guardian to a student by hand (`fornamn`, `efternamn`, optional `epost`, `telefon`). A guardian with the same e-mail is linked instead of created. 409 if already linked |
+| `POST` | `/api/eht/personer/{pid}/vardnadshavare/{vid}/ta-bort` | EHT, BESLUTSFATTARE | Remove the link between the student and the guardian (the person row stays for the cases' history) |
+| `POST` | `/api/eht/arenden/{id}/deltagare-person` | EHT, BESLUTSFATTARE | Add a person from the register as a participant (`person_id`, optional `roll`). 409 if already in the case |
 | `POST` | `/api/arenden/{id}/uppgifter` | ADMIN, BESLUTSFATTARE | Change a case's heading, type (`typ`, not for a begäran) and process |
 | `POST` | `/api/arenden/{id}/deltagare` | ADMIN, BESLUTSFATTARE; a student case: EHT, BESLUTSFATTARE | Add a participant to a case. A person does this, never the AI. Fields: `roll` (ELEV, VARDNADSHAVARE, PERSONAL, MOTPART, ENHET, KLASS), `namn`, `enhet`. Names live only here, never in a heading or description |
 | `POST` | `/api/arenden/{id}/uppgift` | ADMIN, BESLUTSFATTARE; a student case: EHT, BESLUTSFATTARE | Add a task to a case: what to do, who does it, and by which day. Refuses a task without an owner or a date |
@@ -209,8 +220,8 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 
 | Method | Path | Who | Does |
 |---|---|---|---|
-| `POST` | `/api/chat` | ADMIN, BESLUTSFATTARE, REVISOR | Ask the AI (the help chat) |
-| `GET` | `/api/sidhjalp` | ADMIN, BESLUTSFATTARE, REVISOR | Fixed help text for the current page and step (no AI) |
+| `POST` | `/api/chat` | ADMIN, BESLUTSFATTARE, REVISOR, EHT | Ask the AI (the help chat). EHT, and the principal on `/eht` pages, get the student-case chat (`eht_chatt.py`) |
+| `GET` | `/api/sidhjalp` | ADMIN, BESLUTSFATTARE, REVISOR, EHT | Fixed help text for the current page and step (no AI) |
 
 ## Users, account and delegation
 
@@ -263,6 +274,9 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/installningar/uppgifter` | ADMIN | Save the operator's details, fees, target times, the court of appeal (`kammarratt`) and the open diarium (`portal`: `av` or `pa`) |
 | `POST` | `/api/installningar/epost` | ADMIN, SYSADMIN | Save the e-mail settings: `smtp_host`, `smtp_port`, `smtp_user`, `smtp_pass`, `smtp_from`, `publik_url`. An empty password keeps the stored one; `smtp_pass_ta_bort` removes it. A value set in the environment wins and cannot be changed here |
 | `POST` | `/api/installningar/epost/prov` | ADMIN, SYSADMIN | Send a test mail to the logged-in user's own address. No server set: 409; the user has no address: 400; the server fails: 502 |
+| `POST` | `/api/installningar/skolregister` | ADMIN, SYSADMIN | Save the school register settings: `google_admin` (the address in Google the service account acts as), `google_elev_ou` and `google_personal_ou` (organisation units, they start with `/`), `google_mentor_prefix` (`mentor`), `eht_huvudman_epost` (where notices to the operator are sent) and `google_nyckel` (the service account's JSON key). An empty key keeps the stored one; `google_nyckel_ta_bort` removes it. The key is never shown again and never written to the log |
+| `POST` | `/api/installningar/skolregister/hamta` | ADMIN, SYSADMIN | Fetch the school register from Google Workspace now (pupils, staff, mentor links). Settings missing: 409; Google does not answer within two minutes: 504; Google refuses: 502 |
+| `POST` | `/api/installningar/infomentor` | ADMIN, SYSADMIN | Import the guardians from a class list exported from InfoMentor (the file field is `fil`; CSV or `.xlsx`, at most 5 MB). The pupils are matched against the school register: first the e-mail address, then the name and the class. A row that fits no pupil is skipped and reported with its row number (never with a name); the answer is HTML with the counts. A file that cannot be read: 400; a file that is too large: 413 |
 | `POST` | `/api/installningar/inlamningsmappar` | SYSADMIN | Add a drop-off folder: `sokvag` (absolute path), `beskrivning` (what is placed there; a hint to the AI), `tid` (optional `HH:MM`: fetch once a day), `behall` (`1`: keep the files; otherwise they move to `hamtat/` for 7 days). Older clients may send `typ` (`SKANNER` or `EGEN`) instead of `beskrivning`. Returns 201 with `HX-Redirect` to `/installningar#inlamningsmappar` so the user stays on the same view |
 | `POST` | `/api/installningar/inlamningsmappar/andra` | SYSADMIN | Change a drop-off folder (`sokvag`): `aktiv` (`1` active, otherwise paused), `behall`, `tid`, `beskrivning`. Autosave: answers with a short text |
 | `GET` | `/api/installningar/inlamningsmappar/bladdra` | SYSADMIN | The folders in a server folder (`?sokvag=`), for the Choose folder dialog: `sokvag`, `foralder`, `mappar`, `kan_valjas` |

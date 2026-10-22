@@ -45,12 +45,12 @@ blev dubbletter på Idag, alla ärenden med typ behandlades som elevärenden, oc
 |---|---|---|
 | R1 | Ett elevärende är ett ärende med typ i `ELEVARENDE_TYPER` (KRANKNING, KLAGOMAL, ELEVHALSA, FRANVARO, OLYCKA). | `test_p0_07c_*`, `test_p0_01_*` |
 | R2 | En persons namn står bara i `arende_deltagare`. Aldrig i rubrik, beskrivning, revisionslogg eller något som allmänheten eller revisorn ser. | `test_p0_11_*`, `test_p0_13_*` |
-| R3 | Bara en inloggad människa (ADMIN, BESLUTSFATTARE) lägger till deltagare. AI:n har inget verktyg för det. | `test_p0_10_*` |
+| R3 | ~~Bara en inloggad människa lägger till deltagare.~~ Upphävd av användaren 2026-10-21: AI-stödet och anmälan på webben får lägga till deltagare ur skolregistret (`2026-10-21_eht.md`, Version 2). | `test_p0_10_*`, `test_eht_anmal.py` |
 | R4 | En uppgift kräver text, en ansvarig (aktiv, inte REVISOR) och en dag (ÅÅÅÅ-MM-DD). | `test_p0_08_*`, `test_p0_09_*`, `tests/test_elevarende_vagar.py` |
 | R5 | Ett elevärende avslutas med ett skrivet resultat (minst 10 tecken, inga namn) och utan öppna uppgifter. Inget beslut krävs. Andra ärenden avslutas som förut. | `test_p0_06_*`, `test_p0_07_*` |
 | R6 | Idag, Väntar på dig: ett tilldelat ärende (alla typer utom begäran) syns bara för den tilldelade. Ett otilldelat elevärende syns för alla som får besluta. Begärandens ärenden blir aldrig egna punkter. En öppen uppgift syns för den ansvarige, med försenad-markering i arbetsdagar. | `test_p0_02_*` … `test_p0_05_*`, `test_p0_07b_*`, `test_p0_07c_*`, `tests/test_att_gora_skicka.py` |
 | R7 | Fasen räknas: 1 inget i ärendet, 2 något i ärendet, 3 beslut finns eller alla uppgifter är gjorda (dags att avsluta), 4 avslutat. | `test_p0_14_*` (+ P1-test) |
-| R8 | AI:n skapar aldrig ett ärende, lägger aldrig till en deltagare, tilldelar aldrig, avslutar aldrig. AI:n skriver text (utkast, rubrik utan namn). | P1.5 |
+| R8 | ~~AI:n skapar aldrig ett ärende ...~~ Upphävd av användaren 2026-10-21: AI-stödet gör så mycket som går och en människa granskar och klickar OK (`2026-10-21_eht.md`, Version 2). Avslut och "skicka" görs fortfarande av en människa. | P1.5 |
 | R9 | Skyddad identitet markeras inte (beslut av användaren 2026-10-21): eleven har redan nytt namn och personnummer, och en markering pekar ut hen. Deltagarnas namn syns bara för ADMIN och BESLUTSFATTARE, aldrig för REVISOR eller allmänheten. | `test_p0_12_*`, `test_p0_13_*`, `test_revisorn_ser_aldrig_deltagarna` |
 | R10 | Alla ändringar loggas i revisionsloggen, utan namn. | `tests/test_elevarende_vagar.py` |
 | R11 | Ett acceptanstest får inte skapa med SQL ett läge som användaren inte kan nå genom sidorna. Minst ett test per flöde går hela vägen genom HTTP. | granskning |

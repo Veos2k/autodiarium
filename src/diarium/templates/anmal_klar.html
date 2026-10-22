@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Anmälan skickad – Autodiarium{% endblock %}
+{% block heading %}Tack, anmälan har kommit in{% endblock %}
+{% block content %}
+<section class="kort eht-sektion fas-ram fas-skicka" aria-labelledby="klar-rubrik">
+<h2 id="klar-rubrik">Mottagningsbevis</h2>
+<p>Anmälan har nummer <strong id="anmal-nr">{{ nr }}</strong>. Elevhälsan och rektorn har fått den.</p>
+{% if mejlat %}<p>Ett kvitto är skickat till {{ kontakt }}.</p>
+{% else %}<p>Spara numret. Fråga skolan om anmälan med hjälp av numret.</p>{% endif %}
+<p><a href="/anmal">Gör en anmälan till</a></p>
+</section>
+{% endblock %}

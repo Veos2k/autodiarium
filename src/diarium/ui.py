@@ -1678,10 +1678,34 @@ def register_ui_routes(app):
     @app.get("/eht")
     async def eht_sida(request: Request):
         from .service import ELEVARENDE_TYPER, ARENDE_TYPER
+        from .soklista import forbered as _forbered_sok
         user = _eht_user(request)
-        visa_alla = request.query_params.get("visa") == "alla"
+        p = request.query_params
+
+        def _like(text):
+            """LIKE-mönster där % och _ i användarens egen text inte är jokertecken."""
+            return "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+
+        # Sökningen bland elevärendena (uppdrag A1, 2026-10-21). Alla villkor gäller samtidigt. Ett värde som inte
+        # stämmer ignoreras (till exempel en okänd typ eller ett år som inte är fyra siffror).
+        q = (p.get("q") or "").strip()
+        typ = p.get("typ") or ""
+        if typ not in ELEVARENDE_TYPER:
+            typ = ""
+        status = p.get("status") or ""
+        if status not in ("oppen", "avslutad", "alla"):
+            status = "alla" if p.get("visa") == "alla" else "oppen"  # den gamla länken ?visa=alla betyder alla
+        ar = (p.get("ar") or "").strip()
+        if len(ar) != 4 or not ar.isdigit():
+            ar = ""
+        ansvarig = (p.get("ansvarig") or "").strip()
+        if not ansvarig.isdigit():
+            ansvarig = ""
+        # En sökning är gjord om något filter skilde listan från de öppna ärendena.
+        sokt = bool(q or typ or ar or ansvarig) or status != "oppen"
         conn = get_db()
         try:
+            _forbered_sok(conn)  # ulower: LIKE som också hittar å, ä och ö
             typer = ",".join("?" * len(ELEVARENDE_TYPER))
             vantar = [dict(r) for r in conn.execute(
                 f"SELECT u.id, u.text, u.tidsmal_at, a.id AS arende_id, a.arende_nr, a.rubrik FROM arende_uppgift u "
@@ -1693,19 +1717,47 @@ def register_ui_routes(app):
             utan = [dict(r) for r in conn.execute(
                 f"SELECT id, arende_nr, rubrik, typ, oppnad_at FROM arende WHERE status = 'OPPEN' AND tilldelad_id IS NULL "
                 f"AND typ IN ({typer}) ORDER BY id", ELEVARENDE_TYPER)]
+            # Villkoren för listan. Användarens text hamnar aldrig i SQL-strängen, bara som parametrar.
+            villkor = [f"a.typ IN ({typer})"]
+            param = list(ELEVARENDE_TYPER)
+            if status == "oppen":
+                villkor.append("a.status = 'OPPEN'")
+            elif status == "avslutad":
+                villkor.append("a.status = 'AVSLUTAD'")
+            if typ:
+                villkor.append("a.typ = ?")
+                param.append(typ)
+            if ar:
+                villkor.append("a.oppnad_at LIKE ?")
+                param.append(ar + "%")
+            if ansvarig:
+                villkor.append("a.tilldelad_id = ?")
+                param.append(int(ansvarig))
+            if q:
+                villkor.append("(ulower(COALESCE(a.arende_nr, '')) LIKE ? ESCAPE '\\' "
+                               "OR ulower(COALESCE(a.rubrik, '')) LIKE ? ESCAPE '\\' "
+                               "OR EXISTS (SELECT 1 FROM arende_deltagare d WHERE d.arende_id = a.id "
+                               "AND ulower(COALESCE(d.namn, '')) LIKE ? ESCAPE '\\'))")
+                m = _like(q.lower())
+                param += [m, m, m]
             arenden = [dict(r) for r in conn.execute(
                 f"SELECT a.id, a.arende_nr, a.rubrik, a.typ, a.status, a.tilldelad_id, a.oppnad_at, a.avslutad_at, "
                 f"(SELECT COUNT(*) FROM arende_uppgift u WHERE u.arende_id = a.id AND u.klar_at IS NULL) AS oppna, "
                 f"(SELECT MIN(u.tidsmal_at) FROM arende_uppgift u WHERE u.arende_id = a.id AND u.klar_at IS NULL) AS nasta, "
                 f"(SELECT COUNT(*) FROM arende_uppgift u WHERE u.arende_id = a.id) AS alla "
-                f"FROM arende a WHERE a.typ IN ({typer})" + ("" if visa_alla else " AND a.status = 'OPPEN'") +
-                " ORDER BY a.status = 'AVSLUTAD', a.id DESC", ELEVARENDE_TYPER)]
+                f"FROM arende a WHERE {' AND '.join(villkor)}"
+                " ORDER BY a.status = 'AVSLUTAD', a.id DESC", param)]
             for a in arenden:
                 a["kvar"] = _dag_kvar(a["nasta"])
+            ar_koder = [r[0] for r in conn.execute(
+                f"SELECT DISTINCT substr(a.oppnad_at, 1, 4) FROM arende a WHERE a.typ IN ({typer}) "
+                "AND a.oppnad_at IS NOT NULL AND substr(a.oppnad_at, 1, 4) <> '' ORDER BY 1 DESC", ELEVARENDE_TYPER)]
             namn = {r[0]: r[1] for r in conn.execute("SELECT id, namn FROM anvandare")}
             html = render_template("eht.html", {
                 "active": "eht", "user": user, "vantar": vantar, "utan": utan, "arenden": arenden,
-                "visa_alla": visa_alla, "namn": namn, "typer": {k: ARENDE_TYPER[k] for k in ELEVARENDE_TYPER},
+                "namn": namn, "typer": {k: ARENDE_TYPER[k] for k in ELEVARENDE_TYPER},
+                "sokt": sokt, "q": q, "typ": typ, "status": status, "ar": ar, "ansvarig": ansvarig,
+                "ar_koder": ar_koder, "ansvariga": _eht_ansvariga(conn), "antal": len(arenden),
             })
             return Response(html, media_type="text/html")
         finally:
@@ -1714,6 +1766,7 @@ def register_ui_routes(app):
     @app.get("/eht/arenden/{id}")
     async def eht_arende_sida(request: Request, id: int):
         from .service import ELEVARENDE_TYPER, ARENDE_TYPER, DELTAGAR_ROLLER, deltagar_lista, uppgift_lista
+        from .eht_mallar import sammanfattning as _sammanfattning
         from . import skapa as _skapa
         user = _eht_user(request)
         conn = get_db()
@@ -1722,9 +1775,13 @@ def register_ui_routes(app):
             if not a or a["typ"] not in ELEVARENDE_TYPER:  # E3: bara elevärenden
                 raise HTTPException(404, "Elevärendet finns inte.")
             a = dict(a)
+            from .eht import deltagar_forslag
+            _forslag = deltagar_forslag(conn, a)
             uppgifter = uppgift_lista(conn, id)
             for u in uppgifter:
                 u["kvar"] = None if u["klar_at"] else _dag_kvar(u["tidsmal_at"])
+                d = json.loads(u["data"]) if u.get("data") else {}
+                u["resultat"], u["ai_utkast"] = d.get("resultat"), d.get("utkast_av") == "AI"
             handlingar = [dict(r) for r in conn.execute(
                 "SELECT h.id, h.beskrivning, h.riktning, COALESCE(h.inkom_at, h.upprattad_at) AS datum, "
                 "(SELECT f.id FROM fil f WHERE f.handling_id = h.id AND f.roll = 'ORIGINAL' ORDER BY f.id LIMIT 1) AS fil_id "
@@ -1738,6 +1795,8 @@ def register_ui_routes(app):
                 "deltagar_roller": DELTAGAR_ROLLER, "ansvariga": _eht_ansvariga(conn), "namn": namn,
                 "riktningar": _skapa.RIKTNINGAR, "anteckningar": _skapa.ANTECKNINGAR,
                 "idag": datetime.now(ZoneInfo("Europe/Stockholm")).strftime("%Y-%m-%d"),
+                "forslag_avslut": _sammanfattning(uppgifter)[:500],
+                "oklara": _forslag[0], "vh_forslag": _forslag[1],
             })
             return Response(html, media_type="text/html")
         finally:
@@ -3684,6 +3743,16 @@ def register_ui_routes(app):
             from zoneinfo import ZoneInfo as _ZI
             _datum = _dtm.now(_ZI("Europe/Stockholm")).date().isoformat()
             mapp_idag = {m["sokvag"]: _kallor.idag(mapp_lage.get(m["sokvag"]), _datum) for m in inlamningsmappar}
+            # Skolregistret (Google Workspace). Nyckeln skickas aldrig till mallen.
+            from . import skolregister as _skolregister
+            skolregister_varde = {n: settings.get(n, "") for n in
+                                  ("google_admin", "google_elev_ou", "google_personal_ou",
+                                   "google_mentor_prefix", "eht_huvudman_epost")}
+            skolregister_nyckel_sparat = bool(settings.get("google_nyckel"))
+            skolregister_senast = _skolregister.senast(conn)
+            # Vårdnadshavarna från InfoMentor (import av en fil).
+            from . import infomentor as _infomentor
+            infomentor_senast = _infomentor.senast(conn)
         finally:
             conn.close()
         
@@ -3749,6 +3818,9 @@ def register_ui_routes(app):
             "fyra_ogon": settings.get("fyra_ogon") == "1",
             "anvandare": anvandare, "deleg": deleg, "utkast": utkast, "med_ratt": med_ratt, "aterk": aterk, "avbrutna": avbrutna,
             "traffsakerhet": traffsakerhet, "falt_namn": FALT_NAMN,
+            "skolregister": skolregister_varde, "skolregister_nyckel_sparat": skolregister_nyckel_sparat,
+            "skolregister_senast": skolregister_senast,
+            "infomentor_senast": infomentor_senast,
         })
         return Response(html, media_type="text/html")
 

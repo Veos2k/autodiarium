@@ -1,12 +1,13 @@
 {% extends "base.html" %}
+{% from "_hjalp.html" import hjalp %}
 {% block title %}Elevärenden – Autodiarium{% endblock %}
 {% block heading %}Elevärenden{% endblock %}
 {# Elevhälsoteamets portal (användaren 2026-10-21, docs/plan/2026-10-21_eht.md). Här finns bara elevärenden. Namn på
-   elever står bara bland deltagarna i ärendet, aldrig i rubriken. Samma byggstenar som Idag: kort, ledtext, brickor. #}
+   elever står bara bland deltagarna i ärendet, aldrig i rubriken. Samma byggstenar som Idag: kort, ledtext, brickor.
+   Användaren 2026-10-22: förklaringarna ligger bakom ?-ikonen, inte som en rad text (B3). #}
 {% block content %}
 <section class="kort eht-sektion fas-ram fas-prova" id="vantar" aria-labelledby="vantar-rubrik">
-<h2 id="vantar-rubrik">Väntar på dig</h2>
-<p class="ledtext">Dina uppgifter i elevärendena. Det som är mest bråttom står först.</p>
+<h2 id="vantar-rubrik">Väntar på dig{% call hjalp(etikett="Om väntan") %}Dina uppgifter i elevärendena. Det som är mest bråttom står först.{% endcall %}</h2>
 {% if vantar %}
 <ul class="eht-lista">
 {% for v in vantar %}
@@ -19,8 +20,7 @@
 <p class="tom-text">Inga uppgifter väntar på dig just nu.</p>
 {% endif %}
 {% if utan %}
-<h3 class="eht-underrubrik">Ingen har tagit de här ärendena</h3>
-<p class="ledtext">Registratorn har lagt upp dem i diariet. Den som tar ett ärende blir ansvarig och får ärendetypens uppgifter.</p>
+<h3 class="eht-underrubrik">Ingen har tagit de här ärendena{% call hjalp(etikett="Om de här ärendena") %}De har kommit in som en anmälan på webben, eller så har registratorn lagt upp dem i diariet. Den som tar ett ärende blir ansvarig och får ärendetypens uppgifter.{% endcall %}</h3>
 <ul class="eht-lista">
 {% for a in utan %}
     <li><a class="eht-titel" href="/eht/arenden/{{ a.id }}">{{ a.arende_nr }} · {{ a.rubrik }}</a>
@@ -51,9 +51,48 @@
 
 <section class="kort eht-sektion fas-ram fas-samla" id="arenden" aria-labelledby="arenden-rubrik">
 <div class="eht-kort-huvud">
-    <h2 id="arenden-rubrik">{{ "Alla elevärenden" if visa_alla else "Öppna elevärenden" }}</h2>
-    {% if visa_alla %}<a href="/eht#arenden">Visa bara de öppna</a>{% else %}<a href="/eht?visa=alla#arenden">Visa också de avslutade</a>{% endif %}
+    <h2 id="arenden-rubrik">{{ "Sökresultat" if sokt else "Öppna elevärenden" }}</h2>
 </div>
+{% if sokt %}
+<p class="eht-sok-rad">{{ antal }} träff{{ "" if antal == 1 else "ar" }} · <a href="/eht">Rensa sökningen</a></p>
+{% endif %}
+{# Sökningen (uppdrag A1 2026-10-21). Formuläret är ett vanligt GET-formulär (ingen JavaScript, CSP). #}
+<form class="eht-sok" method="get" action="/eht#arenden">
+    <div class="eht-sok-falt eht-sok-text">
+        <label for="eht-sok-q">Sök ärende, rubrik eller elev</label>
+        <input type="search" id="eht-sok-q" name="q" value="{{ q }}" autocomplete="off">
+    </div>
+    <div class="eht-sok-falt">
+        <label for="eht-sok-typ">Typ</label>
+        <select id="eht-sok-typ" name="typ">
+            <option value=""{% if not typ %} selected{% endif %}>Alla typer</option>
+            {% for k, t in typer.items() %}<option value="{{ k }}"{% if typ == k %} selected{% endif %}>{{ t }}</option>{% endfor %}
+        </select>
+    </div>
+    <div class="eht-sok-falt">
+        <label for="eht-sok-status">Status</label>
+        <select id="eht-sok-status" name="status">
+            <option value="oppen"{% if status == "oppen" %} selected{% endif %}>Öppna</option>
+            <option value="avslutad"{% if status == "avslutad" %} selected{% endif %}>Avslutade</option>
+            <option value="alla"{% if status == "alla" %} selected{% endif %}>Alla</option>
+        </select>
+    </div>
+    <div class="eht-sok-falt">
+        <label for="eht-sok-ar">År</label>
+        <select id="eht-sok-ar" name="ar">
+            <option value=""{% if not ar %} selected{% endif %}>Alla år</option>
+            {% for a in ar_koder %}<option value="{{ a }}"{% if ar == a %} selected{% endif %}>{{ a }}</option>{% endfor %}
+        </select>
+    </div>
+    <div class="eht-sok-falt">
+        <label for="eht-sok-ansvarig">Ansvarig</label>
+        <select id="eht-sok-ansvarig" name="ansvarig">
+            <option value=""{% if not ansvarig %} selected{% endif %}>Alla</option>
+            {% for a in ansvariga %}<option value="{{ a.id }}"{% if ansvarig and ansvarig | int == a.id %} selected{% endif %}>{{ a.namn }}</option>{% endfor %}
+        </select>
+    </div>
+    <button type="submit" class="eht-sok-knapp">Sök</button>
+</form>
 {% if arenden %}
 <div class="tabellram"><table class="traffar" id="eht-arenden">
     <thead><tr><th scope="col">Ärende</th><th scope="col">Rubrik</th><th scope="col">Typ</th><th scope="col">Ansvarig</th><th scope="col">Nästa uppgift</th><th scope="col">Status</th></tr></thead>
@@ -69,7 +108,7 @@
     </tbody>
 </table></div>
 {% else %}
-<p class="tom-text">Inga {{ "" if visa_alla else "öppna " }}elevärenden.</p>
+<p class="tom-text">{{ "Inga elevärenden matchar sökningen." if sokt else "Inga öppna elevärenden." }}</p>
 {% endif %}
 </section>
 {% endblock %}

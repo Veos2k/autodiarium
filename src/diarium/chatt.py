@@ -334,6 +334,9 @@ async def svara(conn, user, fraga, historik, sida=None):
     ladda_om = chatten har ändrat något, bekrafta = frågor med Ja och Nej som personen ska svara på.
     """
     roll = user["roll"]
+    if roll == "EHT" or (roll == "BESLUTSFATTARE" and str(sida or "").startswith("/eht")):
+        from . import eht_chatt  # bara elevärenden, aldrig diariet (användaren 2026-10-22)
+        return await eht_chatt.svara(conn, user, fraga, historik, sida)
     verktyg = verktyg_for(user.get("rollkod", roll))
     tillatna = {t["function"]["name"] for t in verktyg}
     

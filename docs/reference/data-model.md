@@ -67,18 +67,19 @@ A case. Requests have their own case.
 | `tidsmal_at` | The target time for the case (ISO time) |
 | `avslut_anteckning` | What was investigated and done, written when the case was closed. A new closing adds its note after the old one. For a student case the text is not copied into the audit log |
 | `bevaras_till` | Same rule as for the records in the case's process (Elevhälsa 3.3: 10 years, or empty = kept forever). Without a process: 7 years from `oppnad_at`. Recomputed when the process changes |
+| `anmalan_data` | For a student case that came in through the public report form `/anmal`: what the report said (JSON: `datum`, `plats`, `former`, `vad`, `direkt`, `at`). It pre-fills the case's first task form. The names in the report are not stored here; they become participants |
 
-All columns: `id`, `arende_nr`, `rubrik`, `typ`, `process_kod`, `status`, `oppnad_at`, `avslutad_at`, `tilldelad_id`, `tidsmal_at`, `sekretess_lagrum`, `bevaras_till`, `avslut_anteckning`
+All columns: `id`, `arende_nr`, `rubrik`, `typ`, `process_kod`, `status`, `oppnad_at`, `avslutad_at`, `tilldelad_id`, `tidsmal_at`, `sekretess_lagrum`, `bevaras_till`, `avslut_anteckning`, `anmalan_data`
 
 ### `arende_deltagare`
 
 The people and units involved in a case: the pupil, the guardians, staff, the counterparty, a unit or a class. One row
 per participant. The rules of the pupil case module:
 
-- The pupil's name only exists in this table, never in a description or in another column.
+- The pupil's name only exists in this table, never in a description or in another structured column. The free text a person writes in the case's forms (`arende_uppgift.data`, `arende.anmalan_data`) is case documentation, like a note, and may mention names. Only the student health team and the principal see it.
 - The description of the case and of its documents is public (it is shown in the registry) and must not contain names.
 - A protected identity is not marked at all: the person already has a new name and personal identity number, and a mark would single them out. The column `skyddad_identitet` is kept but is always `0`.
-- The AI never writes rows in the participant table; only a person adds participants.
+- The AI and the public report form may add participants (decision by the user 2026-10-21: the AI does as much as it can, a person reviews). The audit row shows who added them (`AI`, `SYSTEM` or the user). A participant found in the school register is linked with `person_id`.
 
 | Column | Meaning |
 |---|---|
@@ -88,8 +89,9 @@ per participant. The rules of the pupil case module:
 | `enhet` | The unit (school, department, class) the participant belongs to |
 | `skyddad_identitet` | Not used (always `0`); see above |
 | `tillagd_av`, `tillagd_at` | Who added the participant and when (ISO time) |
+| `person_id` | The person in the school register (`person`), if the participant was added from it. The student card lists the cases through this link |
 
-All columns: `id`, `arende_id`, `roll`, `namn`, `enhet`, `skyddad_identitet`, `tillagd_av`, `tillagd_at`
+All columns: `id`, `arende_id`, `roll`, `namn`, `enhet`, `skyddad_identitet`, `tillagd_av`, `tillagd_at`, `person_id`
 
 ### `arende_uppgift`
 
@@ -104,8 +106,10 @@ is set.
 | `tidsmal_at` | The day the task is due (`YYYY-MM-DD`) |
 | `klar_av`, `klar_at` | Who marked the task as done and when (ISO time) |
 | `skapad_av`, `skapad_at` | Who created the task and when (ISO time) |
+| `mall` | The task's form in `eht_mallar.py` (for example `INFORMERA_REKTOR`, `UTRED`, `ATGARDER`, `FOLJ_UPP`), or empty for a task without a form |
+| `data` | JSON. `utkast` and `utkast_av` (`AI` or `ANVANDARE`): a saved draft; the AI never overwrites a person's draft. `varden`, `handling_id`, `resultat`: what was submitted, the document it was saved as, and what the button did |
 
-All columns: `id`, `arende_id`, `text`, `ansvarig`, `tidsmal_at`, `klar_av`, `klar_at`, `skapad_av`, `skapad_at`
+All columns: `id`, `arende_id`, `text`, `ansvarig`, `tidsmal_at`, `klar_av`, `klar_at`, `skapad_av`, `skapad_at`, `mall`, `data`
 
 ### `arende_forslag`
 
@@ -277,6 +281,32 @@ All columns: `id`, `fil_id`, `sida`, `x0`, `y0`, `x1`, `y1`, `lagrum`, `kalla`, 
 Notices to a role or a person, shown in the bell.
 
 All columns: `id`, `ts`, `roll`, `handling_id`, `skal`, `lank`, `lest`, `anvandare_id`
+
+### `person`
+
+The school register: students and staff, fetched from Google Workspace (`skolregister.py`, Settings → School register) or
+the demo school (`kalla = 'DEMO'`). The fetch never deletes a row: a person who is no longer in Google gets `aktiv = 0`,
+so the student card and earlier cases stay readable. Every view of a card is logged (`READ`, table `person`, no name).
+The card never shows records from the school nurse or psychologist (patientdatalagen).
+
+| Column | Meaning |
+|---|---|
+| `typ` | `ELEV` or `PERSONAL` |
+| `kalla`, `extern_id` | Where the row comes from (`GOOGLE`, `DEMO`) and its id there. Unique together |
+| `epost`, `namn` | E-mail address and full name |
+| `klass` | A student's class: the innermost organisational unit in Google, or the department field |
+| `titel` | A staff member's title |
+| `aktiv` | `1` while the person is in the register |
+| `synkad_at` | When the row was last fetched (ISO time) |
+
+All columns: `id`, `typ`, `kalla`, `extern_id`, `epost`, `namn`, `klass`, `titel`, `aktiv`, `synkad_at`
+
+### `person_mentor`
+
+Which staff member is a student's mentor. Built from the Google groups whose address or name starts with
+`google_mentor_prefix` (standard `mentor`). Rebuilt at every fetch.
+
+All columns: `elev_id`, `mentor_id`, `kalla`
 
 ### `process`
 

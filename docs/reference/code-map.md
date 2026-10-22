@@ -43,6 +43,10 @@ pyproject.toml, uv.lock the package, its commands and the exact library versions
 | `statistik.py` | Aggregated statistics: bucket functions, series, and all metric queries (counts, medians, distributions) |
 | `diagram.py` | Server-side SVG charts (bar, line, donut), no JS; WCAG-accessible with titles and data tables |
 | `beslutsvy.py` | The data for the decision page: the request, the AI's assessment, pages and masking boxes |
+| `eht.py` | EHT version 2 routes: the task forms (`/eht/arenden/{id}/uppgifter/{uid}`), their effects (notify the principal, mail the governing body, measures become tasks), and the student and staff cards |
+| `eht_ai.py` | The AI fills in the student-case task forms as drafts (on request and at night); a person reviews and submits |
+| `eht_chatt.py` | **Fråga AI** in EHT: only student-case tools (search, read metadata without free text, what waits, open EHT pages, take a case with Ja/Nej). Used for EHT, and for the principal on `/eht` pages |
+| `eht_mallar.py` | The task form templates for student cases (fields, choices, validation, the document text) |
 | `formulera.py` | The AI rewrites text a person wrote in a form (rubriker, beskrivningar, anteckningar, Vad begärs?); the person can switch back |
 | `chatt.py` | **Fråga AI**: the prompt, the tools the chat may call with the person's rights, the Ja/Nej confirmations |
 
@@ -54,6 +58,8 @@ pyproject.toml, uv.lock the package, its commands and the exact library versions
 | `store.py` | The content-addressed file store |
 | `service.py` | The business rules: classify and review documents, cases, requests, target times, decisions, masking, disposal and voiding, corrections, tags, the gallring journal, the rules that apply now (`effektivt_lage`) |
 | `intake.py` | Receiving bytes: e-mail parsing with attachments, text extraction from PDF and office formats, the unclassified document |
+| `skolregister.py` | The school register: students (class, mentor) and staff fetched from Google Workspace (Directory API, read-only service account), plus the demo school |
+| `infomentor.py` | The guardians from InfoMentor: reading the exported class list (CSV or `.xlsx`, standard library only) and importing it into the school register (the links are rebuilt, the ones added by hand are never touched) |
 | `skapa.py` | The **Skapa** page's actions: registering files and file notes, filing new documents in cases |
 | `kallor.py` | The list of intake sources and their state, and the drop-off folders set in Inställningar |
 | `bladdra.py` | Browsing the diarium as a tree (process, year, case), and the rules for the open diarium: what is safe to show without login, and the public PDF copy with personal data blacked out (`publik_pdf`) |

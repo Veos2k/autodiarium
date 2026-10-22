@@ -368,6 +368,9 @@ def seed(katalog, tom=False):
                           rita, bekraftar=True)
     conn.execute("UPDATE notis SET lest = 1 WHERE handling_id = (SELECT handling_id FROM delegation WHERE id = ?)", (did,))
     conn.commit()
+    # Skolregistret: den påhittade demoskolan (elever, klasser, mentorer), så att Elevkort går att prova utan Google.
+    from diarium import skolregister
+    skolregister.demo_seed(conn)
     conn.close()
     return db_path
 

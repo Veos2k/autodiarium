@@ -112,9 +112,18 @@ Changed in the browser by a registrar, unless the table says otherwise. Every ch
 | `llm_modell` | API only | The language model's name, written in the audit log for each AI action. Default `okand`. |
 | `kontaktperson` | API only | Who the chat names as the contact for questions. |
 | `mcp_token` | `diarium-init` only | The SHA-256 of the MCP key. Cannot be changed through the web. |
+| `google_nyckel` | Inställningar → Skolregister | The service account's JSON key from Google (a secret). It is never shown again and never written to the log, only that it was changed. |
+| `google_admin` | Inställningar → Skolregister | The address in Google that the service account acts as. It must be an administrator with domain-wide delegation and the read-only scopes `admin.directory.user.readonly`, `admin.directory.group.readonly` and `admin.directory.group.member.readonly`. |
+| `google_elev_ou` | Inställningar → Skolregister | The organisation unit where the pupils are, for example `/Elever`. The class is the innermost unit below it (`/Elever/7A` is class 7A). Default `/Elever`. |
+| `google_personal_ou` | Inställningar → Skolregister | The organisation unit where the staff are, for example `/Personal`. Default `/Personal`. |
+| `google_mentor_prefix` | Inställningar → Skolregister | The Google groups whose address or name starts with this hold the mentors. Default `mentor`. |
+| `eht_huvudman_epost` | Inställningar → Skolregister | The address to the operator where the student health team's notices are sent. |
 
 Autodiarium manages these itself; they cannot be set through the API: `ai_puls` (when the agent last asked for work),
-`schema_senast` (when the schedule last ran), `lagwiki_senast_koll` and `fts_version`.
+`schema_senast` (when the schedule last ran), `lagwiki_senast_koll` and `fts_version`,
+`skolregister_senast` (the numbers and the time of the last fetch from Google),
+`infomentor_senast` (the numbers and the time of the last import of guardians from InfoMentor) and `eht_natt_senast`
+(the day the night job for the student health team last ran).
 
 ### Operator size (`huvudman_storlek`)
 

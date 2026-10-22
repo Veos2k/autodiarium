@@ -1,0 +1,16 @@
+{# Sökträffar ur skolregistret för att lägga till en deltagare (eht.py eht_personval).
+   Användaren 2026-10-22 (B3): tipset står kvar synligt, förklaringen bakom ?-ikonen. #}
+{% from "_hjalp.html" import hjalp %}
+{% if q | length < 2 %}<p class="ledtext">Skriv minst två bokstäver, eller en klass.{% call hjalp(etikett="Vad du kan söka på") %}Sök på namn, e-post eller klass, till exempel 7A.{% endcall %}</p>
+{% elif not traffar %}<p class="tom-text">Ingen i registret heter så. Lägg till personen för hand nedanför.</p>
+{% else %}
+<ul class="eht-personval" id="personval-lista">
+{% for p in traffar %}
+<li><span><strong>{{ p.namn }}</strong> {{ p.klass or p.titel or "" }}{% if p.typ == "PERSONAL" %} · personal{% elif p.typ == "VARDNADSHAVARE" %} · vårdnadshavare{% endif %}</span>
+{% if p.med %}<span class="eht-markor">Redan med</span>{% else %}
+<form hx-post="/api/eht/arenden/{{ aid }}/deltagare-person" hx-disabled-elt="find button" class="inline">
+    <input type="hidden" name="person_id" value="{{ p.id }}">
+    <button type="submit" class="sekundar">Lägg till</button></form>{% endif %}</li>
+{% endfor %}
+</ul>
+{% endif %}

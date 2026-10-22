@@ -1406,6 +1406,62 @@ async def process_inkorg_once(token, llm_func=None):
             # Annars (test) görs begäran- och ärendesteget utanpå.
 
 
+async def eht_natt_steg(nu=None, llm=None, synk=None):
+    """Nattjobbet för elevhälsan: hämta skolregistret och fylla i AI-utkast i elevärendenas formulär.
+
+    Körs högst en gång per dygn, efter kl. 02.00 (Stockholm). Datumet sparas i inställningen eht_natt_senast.
+    Parametrarna nu, llm och synk finns för testerna: synk ersätter skolregister.synka.
+    """
+    import asyncio
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    from .db import connect, db_sokvag
+
+    zon = ZoneInfo("Europe/Stockholm")
+    nu = nu or datetime.now(zon)
+    nu = nu.replace(tzinfo=zon) if nu.tzinfo is None else nu.astimezone(zon)
+    if nu.hour < 2:
+        return False  # inte före kl. 02.00
+    datum = nu.date().isoformat()
+
+    from . import skolregister
+    conn = connect(db_sokvag())
+    try:
+        rad = conn.execute("SELECT varde FROM installning WHERE nyckel = 'eht_natt_senast'").fetchone()
+        if rad and (rad["varde"] or "") == datum:
+            return False  # redan kört i dag
+        # Markera direkt: steget får köras högst en gång per dygn, även om något går fel.
+        with conn:
+            conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('eht_natt_senast', ?)", (datum,))
+        if synk is None:
+            # Utan tjänstekonto hoppas hämtningen över.
+            har_konto = (bool(skolregister.installning(conn, "google_nyckel"))
+                         and bool(skolregister.installning(conn, "google_admin")))
+            synk = skolregister.synka if har_konto else None
+    finally:
+        conn.close()
+
+    # a) Skolregistret från Google Workspace.
+    if synk is not None:
+        def _synka():
+            # Egen connection i tråden: en SQLite-connection får inte användas i en annan tråd.
+            c = connect(db_sokvag())
+            try:
+                return synk(c)
+            finally:
+                c.close()
+        try:
+            await asyncio.to_thread(_synka)
+        except Exception as e:  # noqa: BLE001 – ett fel här får inte stoppa b)
+            # Bara typen och meddelandet: aldrig namn på elever eller personal.
+            print(f"eht_natt: skolregistret kunde inte hämtas: {type(e).__name__}: {e}", file=sys.stderr)
+
+    # b) AI-stödet fyller i utkast i de formulär som saknar ett (människan granskar sedan).
+    from . import eht_ai
+    await eht_ai.fyll_alla(llm)
+    return True
+
+
 async def main():
     """Main agent loop."""
     parser = argparse.ArgumentParser(
@@ -1453,6 +1509,11 @@ async def main():
                     await sekretess_natt_steg(session)
         except Exception as e:
             print(f"sekretess_natt error: {e}")
+        # Nattjobbet för elevhälsan: skolregistret och AI-utkast i elevärendenas formulär (en gång per dygn).
+        try:
+            await eht_natt_steg()
+        except Exception as e:
+            print(f"eht_natt error: {e}")
         time.sleep(interval)
 
 

@@ -5,6 +5,7 @@ Streamable HTTP, bound to 127.0.0.1.
 """
 import json
 import hashlib
+import sys
 import hmac
 import time
 import os
@@ -302,6 +303,15 @@ def tool_handling_klassa(id: int, avsikt: str, allman_status: str,
                sekretess_lagrum or [], sekretess_falt or [],
                motivering, aktor=("AI", "AI"), larm=larm, sakerhet=sakerhet, upprattad_av=upprattad_av,
                handlingstyp=handlingstyp)
+        if larm == "krankning":
+            # Ett mejl om kränkning blir ett elevärende som elevhälsan kan ta direkt (användaren 2026-10-21).
+            from .eht import elevarende_fran_larm
+            try:
+                aid = elevarende_fran_larm(conn, id)
+            except Exception as e:  # noqa: BLE001 – handlingen är ordnad ändå; larmet går till rektorn som förut
+                print(f"elevarende_fran_larm: {type(e).__name__}", file=sys.stderr)
+                aid = None
+            return {"id": id, "elevarende_id": aid}
         return {"id": id}
     finally:
         conn.close()

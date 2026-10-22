@@ -806,7 +806,7 @@ ARENDE_TYPER = {
 BEGARAN_TYPER = {"BEGARAN_TF": "Begäran om allmän handling", "BEGARAN_GDPR": "Begäran om registerutdrag (GDPR)"}
 # Elevärenden (elevärendemodulen 2026-10-21): ärenden om en elev, som någon ska ta hand om och avsluta med ett
 # skrivet resultat. Allmän, avtal, personal, tillsyn och antagning är inte elevärenden; begäran har sitt eget flöde.
-ELEVARENDE_TYPER = ("KRANKNING", "KLAGOMAL", "ELEVHALSA", "FRANVARO", "OLYCKA")
+ELEVARENDE_TYPER = ("KRANKNING", "KLAGOMAL", "ELEVHALSA", "FRANVARO", "OLYCKA")  # också i bladdra._INTE_ELEVARENDE
 # Vem som arbetar i ett elevärende: elevhälsoteamet och rektorn (beslutsfattaren), aldrig registratorn eller revisorn
 # (användaren 2026-10-21, docs/plan/2026-10-21_eht.md E4–E6). Andra ärenden sköts av registratorn och rektorn.
 ELEVARENDE_ROLLER = ("BESLUTSFATTARE", "EHT")
@@ -829,25 +829,33 @@ def arende_typ_text(kod):
 # alla är gjorda (R5). Så syns kedjan rektor → huvudman → utredning → åtgärder → uppföljning utan nya fält.
 # Dagarna är arbetsdagar från att ärendet öppnades. Lagen säger "skyndsamt" och "snarast", inte ett antal dagar;
 # dagarna här är skolans arbetsrutin och kan ändras här.
+# (text, arbetsdagar, mall, vem): mall är formuläret i eht_mallar.py. vem "rektor": uppgiften är rektorns (skollagen
+# 6 kap. 10 § fjärde stycket), och den läggs på en aktiv rektor (BESLUTSFATTARE) om det finns en (användaren 2026-10-21).
 UPPGIFTSMALLAR = {
     "KRANKNING": (
-        ("Informera rektorn (skollagen 6 kap. 10 §)", 0),
-        ("Anmäl till huvudmannen (skollagen 6 kap. 10 §, rektorn gör det)", 1),
-        ("Utred vad som har hänt: prata med eleven, de inblandade och vårdnadshavarna (6 kap. 10 a §)", 5),
-        ("Bestäm och gör åtgärder som hindrar att det händer igen (6 kap. 10 a §)", 10),
-        ("Följ upp att åtgärderna fungerar, och prata med eleven igen", 25),
+        ("Informera rektorn (skollagen 6 kap. 10 §)", 0, "INFORMERA_REKTOR", None),
+        ("Anmäl till huvudmannen (skollagen 6 kap. 10 §, rektorn gör det)", 1, "ANMAL_HUVUDMAN", "rektor"),
+        ("Utred vad som har hänt: prata med eleven, de inblandade och vårdnadshavarna (6 kap. 10 a §)", 5, "UTRED", None),
+        ("Bestäm och gör åtgärder som hindrar att det händer igen (6 kap. 10 a §)", 10, "ATGARDER", None),
+        ("Följ upp att åtgärderna fungerar, och prata med eleven igen", 25, "FOLJ_UPP", None),
     ),
     "KLAGOMAL": (
-        ("Bekräfta till den som klagar att klagomålet har kommit in (skollagen 4 kap. 8 §)", 1),
-        ("Utred klagomålet", 10),
-        ("Svara den som klagade: vad som utreddes och vad skolan gör (4 kap. 8 §)", 15),
+        ("Bekräfta till den som klagar att klagomålet har kommit in (skollagen 4 kap. 8 §)", 1, "BEKRAFTA", None),
+        ("Utred klagomålet", 10, "UTRED_KLAGOMAL", None),
+        ("Svara den som klagade: vad som utreddes och vad skolan gör (4 kap. 8 §)", 15, "SVARA", None),
     ),
     "FRANVARO": (
-        ("Börja utreda frånvaron med eleven, vårdnadshavarna och elevhälsan (skollagen 7 kap. 19 a §)", 2),
-        ("Anmäl till huvudmannen att en utredning har börjat (7 kap. 19 a §)", 3),
-        ("Följ upp att eleven är i skolan igen", 25),
+        ("Börja utreda frånvaron med eleven, vårdnadshavarna och elevhälsan (skollagen 7 kap. 19 a §)", 2, "UTRED_FRANVARO", None),
+        ("Anmäl till huvudmannen att en utredning har börjat (7 kap. 19 a §)", 3, "ANMAL_HUVUDMAN_FRANVARO", "rektor"),
+        ("Följ upp att eleven är i skolan igen", 25, "FOLJ_UPP_FRANVARO", None),
     ),
 }
+
+
+def rektor_id(conn):
+    """En aktiv rektor (BESLUTSFATTARE), den med lägst id. None om det inte finns någon."""
+    r = conn.execute("SELECT id FROM anvandare WHERE roll = 'BESLUTSFATTARE' AND aktiv = 1 ORDER BY id LIMIT 1").fetchone()
+    return r[0] if r else None
 
 
 def _elevarende_ansvarig(conn, typ, aktor):
@@ -869,13 +877,14 @@ def _lagg_uppgiftsmall(conn, arende_id, typ, nu, aktor):
     conn.execute("UPDATE arende SET tilldelad_id = ? WHERE id = ?", (ansvarig, arende_id))
     if conn.execute("SELECT 1 FROM arende_uppgift WHERE arende_id = ?", (arende_id,)).fetchone():
         return
-    for text, dagar in UPPGIFTSMALLAR.get(typ, ()):
+    for text, dagar, mall, vem in UPPGIFTSMALLAR.get(typ, ()):
         dag = arbetsdagar_fram(nu, dagar).strftime("%Y-%m-%d")
+        gor = (rektor_id(conn) or ansvarig) if vem == "rektor" else ansvarig
         cur = conn.execute(
-            "INSERT INTO arende_uppgift (arende_id, text, ansvarig, tidsmal_at, skapad_av, skapad_at) VALUES (?, ?, ?, ?, ?, ?)",
-            (arende_id, text, ansvarig, dag, ansvarig, nu.isoformat()))
+            "INSERT INTO arende_uppgift (arende_id, text, ansvarig, tidsmal_at, skapad_av, skapad_at, mall) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)", (arende_id, text, gor, dag, ansvarig, nu.isoformat(), mall))
         logg(conn, aktor[0], "CREATE", "arende_uppgift", cur.lastrowid,
-             efter=json.dumps({"text": text, "ansvarig": ansvarig, "tidsmal_at": dag, "mall": typ}, ensure_ascii=False),
+             efter=json.dumps({"text": text, "ansvarig": gor, "tidsmal_at": dag, "mall": typ}, ensure_ascii=False),
              kanal="arende_uppgift", aktor_id=aktor[1])
 
 
@@ -2092,6 +2101,8 @@ def begaran_sokord(conn, begaran_id, q):
                     (json.dumps(words, ensure_ascii=False), begaran_id))
 
 NOTIS_TEXT = {
+    "eht_informera_rektor": "Elevhälsoteamet informerar dig om kränkande behandling. Anmäl till huvudmannen.",
+    "eht_ny_anmalan": "En ny anmälan om en elev har kommit in. Ta ärendet i EHT.",
     "begaran_forslag_misslyckades": "AI-stödet kunde inte ta fram förslag till en begäran. Sök handlingar själv.",
     "klassning_misslyckades": "AI-stödet kunde inte föreslå uppgifterna för en handling. Det försöker igen om en "
                               "stund. Du kan också fylla i uppgifterna själv.",
@@ -3682,9 +3693,9 @@ def _kan_ansvara(conn, anvandar_id, vad="uppgiften", typ=None):
     return anvandar_id
 
 
-def deltagare_lagg_till(conn, arende_id, roll, namn, enhet=None, aktor=("SYSTEM", None)):
-    """Lägg till en deltagare i ärendet. Bara en människa lägger till deltagare; AI-stödet skriver aldrig
-    i deltagartabellen. Namnet får bara stå i den här tabellen – därför skrivs det inte i loggraden heller,
+def deltagare_lagg_till(conn, arende_id, roll, namn, enhet=None, aktor=("SYSTEM", None), person_id=None):
+    """Lägg till en deltagare i ärendet. person_id kopplar deltagaren till skolregistret (Elevkortet). AI-stödet får
+    lägga till deltagare (användaren 2026-10-21); raden loggas med AI som aktör. Namnet får bara stå i den här tabellen – därför skrivs det inte i loggraden heller,
     som en utomstående (revisorn) kan se. Skyddad identitet markeras inte (beslut av användaren 2026-10-21): eleven
     har redan nytt namn och personnummer, och en markering skulle peka ut hen. Kolumnen skyddad_identitet är kvar
     i tabellen men är alltid 0."""
@@ -3697,11 +3708,11 @@ def deltagare_lagg_till(conn, arende_id, roll, namn, enhet=None, aktor=("SYSTEM"
     enhet = " ".join(str(enhet or "").split()) or None
     with conn:
         cur = conn.execute(
-            "INSERT INTO arende_deltagare (arende_id, roll, namn, enhet, tillagd_av, tillagd_at) "
-            "VALUES (?, ?, ?, ?, ?, ?)",
-            (arende_id, str(roll), namn, enhet, aktor[1], stockholm_now().isoformat()))
+            "INSERT INTO arende_deltagare (arende_id, roll, namn, enhet, tillagd_av, tillagd_at, person_id) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (arende_id, str(roll), namn, enhet, aktor[1], stockholm_now().isoformat(), person_id))
         logg(conn, aktor[0], "CREATE", "arende_deltagare", cur.lastrowid,
-             efter=json.dumps({"roll": str(roll), "enhet": enhet}, ensure_ascii=False),
+             efter=json.dumps({"roll": str(roll), "enhet": enhet, "person_id": person_id}, ensure_ascii=False),
              kanal="arende_deltagare", aktor_id=aktor[1])
     return cur.lastrowid
 
@@ -3740,14 +3751,14 @@ def uppgift_lagg_till(conn, arende_id, text, ansvarig=None, tidsmal_at=None, akt
 def deltagar_lista(conn, arende_id):
     """Deltagarna i ärendet, i den ordning de lades till. Namnet får bara stå här (db.py)."""
     return [dict(r) for r in conn.execute(
-        "SELECT id, roll, namn, enhet, tillagd_at FROM arende_deltagare "
+        "SELECT id, roll, namn, enhet, tillagd_at, person_id FROM arende_deltagare "
         "WHERE arende_id = ? ORDER BY id", (arende_id,))]
 
 
 def uppgift_lista(conn, arende_id):
     """Uppgifterna i ärendet: de öppna först, i den ordningen de ska göras, sedan de klarade."""
     return [dict(r) for r in conn.execute(
-        "SELECT id, text, ansvarig, tidsmal_at, klar_at, skapad_at FROM arende_uppgift WHERE arende_id = ? "
+        "SELECT id, text, ansvarig, tidsmal_at, klar_at, skapad_at, mall, data FROM arende_uppgift WHERE arende_id = ? "
         "ORDER BY klar_at IS NOT NULL, tidsmal_at, id", (arende_id,))]
 
 

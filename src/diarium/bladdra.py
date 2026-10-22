@@ -53,6 +53,13 @@ def publika_maskade(conn):
 # markeringen (står i loggen).
 _PROVAD = ("(h.sekretess_ai_at IS NOT NULL OR EXISTS (SELECT 1 FROM audit_logg l WHERE l.tabell = 'handling' "
            "AND l.rad_id = CAST(h.id AS TEXT) AND l.aktor_typ = 'ANVANDARE' AND l.efter LIKE '%sekretess_lagrum%'))")
+# Elevärendens handlingar (användaren 2026-10-22): de syns i portalen först när de är rätt klassade och maskerade.
+# En handling med markering syns bara som maskerad version (ett beslut). En utan markering syns bara när en människa
+# har prövat sekretessen: AI-stödets prövning räcker inte, eftersom handlingarna nästan alltid handlar om en elev.
+_INTE_ELEVARENDE = ("COALESCE(h.arende_id, 0) NOT IN (SELECT id FROM arende WHERE typ IN "
+                    "('KRANKNING', 'KLAGOMAL', 'ELEVHALSA', 'FRANVARO', 'OLYCKA'))")  # service.ELEVARENDE_TYPER
+_PROVAD_AV_MANNISKA = ("EXISTS (SELECT 1 FROM audit_logg l WHERE l.tabell = 'handling' AND l.rad_id = CAST(h.id AS TEXT) "
+                       "AND l.aktor_typ = 'ANVANDARE' AND l.efter LIKE '%sekretess_lagrum%')")
 _UTAN_MARKERING = ("COALESCE(h.sekretess_lagrum, '[]') IN ('[]', '') AND COALESCE(h.sekretess_falt, '[]') IN ('[]', '')")
 
 
@@ -69,7 +76,8 @@ def villkor(conn, publik):
         return "h.gallrad_at IS NULL AND h.makulerad_at IS NULL", []
     maskade = list(publika_maskade(conn))
     sql = ("h.gallrad_at IS NULL AND h.makulerad_at IS NULL AND h.granskad_av IS NOT NULL "
-           "AND h.allman_status = 'ALLMAN' AND " + _INTE_BEGARAN + " AND ((" + _UTAN_MARKERING + " AND " + _PROVAD + ")"
+           "AND h.allman_status = 'ALLMAN' AND " + _INTE_BEGARAN + " AND ((" + _UTAN_MARKERING + " AND " + _PROVAD
+           + " AND (" + _INTE_ELEVARENDE + " OR " + _PROVAD_AV_MANNISKA + "))"
            + (f" OR h.id IN ({','.join('?' * len(maskade))})" if maskade else "") + ")")
     return sql, maskade
 

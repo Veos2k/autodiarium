@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Anmäl till elevhälsan – Autodiarium{% endblock %}
+{% block heading %}Anmäl till elevhälsan{% endblock %}
+{# Anmälan utan konto (eht.py anmal_skicka). Ett vanligt formulär: fungerar utan JavaScript. #}
+{% macro fel_vid(namn) %}{% if falt == namn %}<p class="fel" id="fel-{{ namn }}" role="alert">{{ fel }}</p>{% endif %}{% endmacro %}
+{% block content %}
+<section class="kort eht-sektion fas-ram fas-in" aria-labelledby="anmal-rubrik">
+<h2 id="anmal-rubrik">Vad har hänt?</h2>
+<p class="ledtext">Har en elev blivit kränkt, eller är du orolig för en elev? Skriv det här. Elevhälsan och rektorn får
+anmälan direkt. Du behöver inget konto. Skolan måste utreda kränkningar skyndsamt (skollagen 6 kap. 10 §).</p>
+<p class="ledtext">Är någon i fara just nu? Ring 112.</p>
+{% if fel and not falt %}<p class="fel" role="alert">{{ fel }}</p>{% endif %}
+<form method="post" action="/anmal" class="anmal-form" novalidate>
+    <div class="visually-hidden" aria-hidden="true"><label for="webbplats">Lämna tomt</label>
+        <input type="text" id="webbplats" name="webbplats" tabindex="-1" autocomplete="off"></div>
+    <fieldset class="eht-flerval anmal-typ"><legend>Vad gäller det? *</legend>
+        {% for k, t in typer.items() %}<label><input type="radio" name="typ" value="{{ k }}" required{% if v.typ == k %} checked{% endif %}> {{ t }}</label>{% endfor %}
+        {{ fel_vid("typ") }}</fieldset>
+    <div class="tvakol">
+        <div class="form-row"><label for="anmal-roll">Vem är du? *</label>
+            <select id="anmal-roll" name="roll" required{% if falt == 'roll' %} aria-invalid="true" aria-describedby="fel-roll"{% endif %}>
+                <option value="">Klicka för att välja</option>
+                {% for r in roller %}<option{% if v.roll == r %} selected{% endif %}>{{ r }}</option>{% endfor %}
+            </select>{{ fel_vid("roll") }}</div>
+        <div class="form-row"><label for="anmal-namn">Ditt namn (personal måste skriva det)</label>
+            <input type="text" id="anmal-namn" name="namn" value="{{ v.namn or "" }}" maxlength="200" autocomplete="name"{% if falt == 'namn' %} aria-invalid="true" aria-describedby="fel-namn"{% endif %}>{{ fel_vid("namn") }}</div>
+    </div>
+    <div class="form-row"><label for="anmal-kontakt">Din e-post eller ditt telefonnummer (så att vi kan fråga mer och du får ett kvitto)</label>
+        <input type="text" id="anmal-kontakt" name="kontakt" value="{{ v.kontakt or "" }}" maxlength="300" autocomplete="email">{{ fel_vid("kontakt") }}</div>
+    <div class="form-row"><label for="anmal-elever">Vilken elev gäller det? Namn och klass om du vet *</label>
+        <input type="text" id="anmal-elever" name="elever" value="{{ v.elever or "" }}" maxlength="500" required{% if falt == 'elever' %} aria-invalid="true" aria-describedby="fel-elever"{% endif %}>{{ fel_vid("elever") }}</div>
+    <div class="tvakol">
+        <div class="form-row"><label for="anmal-datum">När hände det?</label>
+            <input type="date" id="anmal-datum" name="datum" value="{{ v.datum or idag }}" max="{{ idag }}">{{ fel_vid("datum") }}</div>
+        <div class="form-row"><label for="anmal-plats">Var hände det?</label>
+            <select id="anmal-plats" name="plats"><option value="">–</option>
+                {% for p in platser %}<option{% if v.plats == p %} selected{% endif %}>{{ p }}</option>{% endfor %}
+            </select>{{ fel_vid("plats") }}</div>
+    </div>
+    <fieldset class="eht-flerval"><legend>Hur? (vid kränkning)</legend>
+        {% for f in former %}<label><input type="checkbox" name="former" value="{{ f }}"{% if f in (v.former or []) %} checked{% endif %}> {{ f }}</label>{% endfor %}
+    </fieldset>
+    <div class="form-row"><label for="anmal-vad">Berätta vad som har hänt *</label>
+        <textarea id="anmal-vad" name="vad" rows="6" maxlength="6000" required{% if falt == 'vad' %} aria-invalid="true" aria-describedby="fel-vad"{% endif %}>{{ v.vad or "" }}</textarea>{{ fel_vid("vad") }}</div>
+    <div class="form-row"><label for="anmal-direkt">Gjorde du eller någon annan något direkt?</label>
+        <textarea id="anmal-direkt" name="direkt" rows="3" maxlength="3000">{{ v.direkt or "" }}</textarea></div>
+    <p class="ledtext">Anmälan blir en handling hos skolan. Den visas inte i det öppna diariet förrän skolan har prövat sekretessen och dolt det som är sekretess.</p>
+    <div class="knapprad"><button type="submit">Skicka anmälan</button></div>
+</form>
+</section>
+{% endblock %}

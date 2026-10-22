@@ -51,8 +51,15 @@ def test_e1_eht_hamnar_i_portalen(env):
     assert r.status_code == 200, r.text[:200]
     soup = BeautifulSoup(r.text, "html.parser")
     meny = soup.find("nav", attrs={"aria-label": "Huvudmeny"})
-    assert [a["href"] for a in meny.find_all("a")] == ["/eht"], "EHT ska bara ha Elevärenden i menyn"
-    assert soup.find(id="chatt") is None, "EHT har ingen AI-chatt (den svarar om diariet)"
+    assert [a["href"] for a in meny.find_all("a")] == ["/eht", "/eht/personer"], \
+        "EHT ska bara ha Elevärenden och Elever och personal i menyn"
+    # Användaren 2026-10-22: EHT får chatten, men den svarar bara om elevärendena (test_eht_chatt.py).
+    assert soup.find(id="chatt") and soup.find(id="chatt-sidhjalp"), "Chatten och ?-knappen för sidhjälpen finns"
+    assert "ai-ansikte-eht.svg" in soup.find(id="chatt").find("img", class_="chatt-ansikte")["src"], "EHT:s chatt har sitt ansikte"
+    # Sidans instruktion ligger bakom ?-ikonen vid rubriken, inte som en rad (användaren 2026-10-22).
+    assert soup.find(id="instruktion") is None and soup.select_one(".rubrik-med-hjalp details.hjalp")
+    hjalp = client.get("/api/sidhjalp", params={"sida": "/eht"})
+    assert hjalp.status_code == 200 and "elevhälsoteamet" in hjalp.json()["sida"]["text"]
     for lank in ("/sok", "/bladdra", "/skapa", "/statistik", "/wiki", "/hjalp", "/installningar"):
         assert not soup.find("a", href=lank), f"EHT ser en länk till {lank}"
 
@@ -65,10 +72,11 @@ def test_e1_ingen_diarievag_ar_oppen_for_eht(env):
     client, db = env
     anonym = TestClient(app)
     logga_in(client, "EHT")
-    tillatna = {"/mitt-konto", "/loggut", "/tema.css", "/epost-verifiera"}
+    # Lagwikin är öppen för EHT: chatten länkar till den som källa (2026-10-22). Den har inget ur diariet.
+    tillatna = {"/mitt-konto", "/loggut", "/tema.css", "/epost-verifiera", "/wiki"}
     oppna = []
     for vag in _get_vagar():
-        if vag in tillatna:
+        if vag in tillatna or vag.startswith("/wiki/"):
             continue
         r = client.get(vag, follow_redirects=False)
         if vag.startswith("/api/"):
@@ -111,8 +119,9 @@ def test_e1_eht_kan_inte_skriva_i_diariet(env):
     for vag, data in ((f"/api/arenden/{aid}/uppgifter", {"rubrik": "Ny rubrik"}),
                       (f"/api/handlingar/{hid}/makulera", {"skal": "FEL"}),
                       (f"/api/handlingar/{hid}/arende", {"arende_id": str(aid)}),
-                      ("/api/skapa/anteckning", {"rubrik": "Samtal", "text": "x", "typ": "MOTE"}),
-                      ("/api/chat", {"fraga": "Vilka handlingar finns?"})):
+                      ("/api/skapa/anteckning", {"rubrik": "Samtal", "text": "x", "typ": "MOTE"})):
+        # /api/chat är öppen för EHT sedan 2026-10-22 (användaren), men bara med elevärendenas verktyg:
+        # test_eht_chatt.test_eht_far_bara_elevarendenas_verktyg.
         r = client.post(vag, data=data, headers=cid(client), follow_redirects=False)
         assert r.status_code == 403, (vag, r.status_code, r.text[:200])
 
@@ -260,7 +269,11 @@ def test_e7_nytt_elevarende_i_portalen(env):
     assert r.headers["HX-Redirect"] == f"/eht/arenden/{aid}"
     eva = id_for_roll(db, "EHT")
     assert rader(db, "SELECT tilldelad_id FROM arende WHERE id = ?", (aid,)) == eva
-    assert rader(db, "SELECT COUNT(*) FROM arende_uppgift WHERE arende_id = ? AND ansvarig = ?", (aid, eva)) == 5
+    # Anmälan till huvudmannen är rektorns uppgift (skollagen 6 kap. 10 § fjärde stycket; användaren 2026-10-21:
+    # "gör det du tycker är bäst" – seniorn lade den på rektorn). De andra fyra är skaparens.
+    assert rader(db, "SELECT COUNT(*) FROM arende_uppgift WHERE arende_id = ? AND ansvarig = ?", (aid, eva)) == 4
+    assert rader(db, "SELECT ansvarig FROM arende_uppgift WHERE arende_id = ? AND mall = 'ANMAL_HUVUDMAN'", (aid,)) == \
+        id_for_roll(db, "BESLUTSFATTARE")
     assert "Informera rektorn" in BeautifulSoup(client.get("/eht").text, "html.parser").find(id="vantar").get_text()
     # En rubrik med personnummer vägras, som i diariet.
     r = client.post("/api/arenden", data={"typ": "KRANKNING", "rubrik": "Elev 120101-1234"}, headers=cid(client))
@@ -281,7 +294,8 @@ def test_e7_registratorns_elevarende_tas_av_eht(env):
     assert r.status_code == 200, r.text[:200]
     eva = id_for_roll(db, "EHT")
     assert rader(db, "SELECT tilldelad_id FROM arende WHERE id = ?", (aid,)) == eva
-    assert rader(db, "SELECT COUNT(*) FROM arende_uppgift WHERE arende_id = ? AND ansvarig = ?", (aid, eva)) == 5
+    assert rader(db, "SELECT COUNT(*) FROM arende_uppgift WHERE arende_id = ? AND ansvarig = ?", (aid, eva)) == 4, \
+        "Fyra till den som tog ärendet, anmälan till huvudmannen till rektorn"
     assert client.post(f"/api/eht/arenden/{aid}/ta", headers=cid(client)).status_code == 409
     assert rader(db, "SELECT COUNT(*) FROM audit_logg WHERE tabell = 'arende' AND rad_id = ? AND kanal = 'arende_ta'",
                  (str(aid),)) == 1

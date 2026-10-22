@@ -25,10 +25,13 @@ def test_krankning_far_lagens_steg_som_uppgifter(env):
     logga_in(client, "EHT")
     aid = skapa_elevarende(client, "KRANKNING")
     u = _uppgifter(db, aid)
-    assert [t for _, t, _, _ in u] == [t for t, _ in UPPGIFTSMALLAR["KRANKNING"]]
+    assert [t for _, t, _, _ in u] == [m[0] for m in UPPGIFTSMALLAR["KRANKNING"]]
     assert "rektorn" in u[0][1] and "huvudmannen" in u[1][1] and "Utred" in u[2][1]
     eva = id_for_roll(db, "EHT")
-    assert {a for _, _, a, _ in u} == {eva}, "Uppgifterna ska ligga på den som skapade ärendet"
+    # Anmälan till huvudmannen är rektorns (skollagen 6 kap. 10 § fjärde stycket); seniorn 2026-10-21 på användarens
+    # uppdrag ("gör det du tycker är bäst"). De andra stegen ligger på den som skapade ärendet.
+    assert [a for _, _, a, _ in u] == [eva, id_for_roll(db, "BESLUTSFATTARE"), eva, eva, eva], \
+        "Uppgifterna ska ligga på den som skapade ärendet, anmälan till huvudmannen på rektorn"
     assert u[0][3] == arbetsdagar_fram(stockholm_now(), 0).strftime("%Y-%m-%d"), "Rektorn informeras samma arbetsdag"
     assert [d for *_, d in u] == sorted(d for *_, d in u), "Stegen kommer i ordning"
     assert rader(db, "SELECT tilldelad_id FROM arende WHERE id = ?", (aid,)) == eva, "Den som skapade ärendet ansvarar"

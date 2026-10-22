@@ -1,4 +1,4 @@
-{% from "_ikoner.html" import ikon %}<!DOCTYPE html>
+{% from "_ikoner.html" import ikon %}{% from "_hjalp.html" import hjalp as hjalp_ikon %}<!DOCTYPE html>
 <html lang="sv" data-datumformat="{{ user.datumformat if user else "ISO" }}">
 <head>
     <meta charset="utf-8">
@@ -30,12 +30,13 @@
             {# Begäran och Beslut nås från Idag (Att göra nu), inte från menyn (användaren 2026-10-11: mindre är mer). #}
             {% set active = 'idag' if active in ('begaran', 'beslut') else active %}
             <nav class="nav" aria-label="Huvudmeny">
-                {% if eht_anv %}<a href="/eht" class="active" aria-current="page">Elevärenden</a>
+                {% if eht_anv %}<a href="/eht" class="{% if active != 'eht-personer' %}active{% endif %}"{% if active != 'eht-personer' %} aria-current="page"{% endif %}>Elevärenden</a>
+                <a href="/eht/personer" class="{% if active == 'eht-personer' %}active{% endif %}"{% if active == 'eht-personer' %} aria-current="page"{% endif %}>Elever och personal</a>
                 {% elif user %}<a href="/" class="{% if active == 'idag' %}active{% endif %}"{% if active == 'idag' %} aria-current="page"{% endif %}>Idag</a>
                 {% elif portal_pa %}<a href="/oppet" class="{% if active == 'bladdra' %}active{% endif %}"{% if active == 'bladdra' %} aria-current="page"{% endif %}>Öppet diarium</a>{% endif %}
                 {# Revisorn ser Sök, Bläddra, Statistik och Granskning (läsåtkomst, användaren 2026-10-11). #}
                 {% if user and not eht_anv %}
-                {% if user.roll == "BESLUTSFATTARE" %}<a href="/eht" class="{% if active == 'eht' %}active{% endif %}"{% if active == 'eht' %} aria-current="page"{% endif %}>EHT</a>{% endif %}
+                {% if user.roll == "BESLUTSFATTARE" %}<a href="/eht" class="{% if active in ('eht', 'eht-personer') %}active{% endif %}"{% if active in ('eht', 'eht-personer') %} aria-current="page"{% endif %}>EHT</a>{% endif %}
                 {% if user.roll in ("ADMIN", "BESLUTSFATTARE") %}<a href="/skapa" class="{% if active == 'skapa' %}active{% endif %}"{% if active == 'skapa' %} aria-current="page"{% endif %}>Skapa</a>{% endif %}
                 <a href="/sok" class="{% if active == 'sok' %}active{% endif %}"{% if active == 'sok' %} aria-current="page"{% endif %}>Sök</a>
                 <a href="/bladdra" class="{% if active == 'bladdra' %}active{% endif %}"{% if active == 'bladdra' %} aria-current="page"{% endif %}>Bläddra</a>
@@ -64,8 +65,9 @@
     <main id="innehall" class="container">
         {% if klart_text %}<div class="notis klar" role="status">{{ klart_text }}</div>{% endif %}
         {% block tillbaka %}{% endblock %}
-        {% if visar_rubrik|default(true) %}<h1>{% block heading %}Autodiarium{% endblock %}</h1>{% endif %}
-        {% if instruktion %}<details class="instruktion" id="instruktion">
+        {% set eht_sida = eht_anv or (active or "").startswith("eht") %}
+        {% if visar_rubrik|default(true) %}{% if eht_sida and instruktion %}<div class="rubrik-med-hjalp"><h1>{{ self.heading() }}</h1>{% call hjalp_ikon(etikett="Så gör du på den här sidan") %}{% if instruktion.text %}<p>{{ instruktion.text }}</p>{% endif %}{% if instruktion.steg %}<ol>{% for s in instruktion.steg %}<li>{{ s }}</li>{% endfor %}</ol>{% endif %}{% endcall %}</div>{% else %}<h1>{% block heading %}Autodiarium{% endblock %}</h1>{% endif %}{% endif %}
+        {% if instruktion and not eht_sida %}<details class="instruktion" id="instruktion">
             <summary>Instruktioner</summary>
             <div class="instruktion-text">
             {% if instruktion.text %}<p>{{ instruktion.text }}</p>{% endif %}
@@ -75,11 +77,13 @@
         </details>{% endif %}
         {% block content %}{% endblock %}
     </main>
-    {% if user and not eht_anv %}
-    <details class="chatt" id="chatt">
-        <summary title="Fråga AI">{{ ikon("chatt") }}<span>Fråga AI</span><span class="chatt-minimera" title="Minimera chatten" aria-hidden="true">{{ ikon("minimera") }}</span></summary>
+    {% if user %}
+    {% set eht_chatt = eht_anv or (active or "").startswith("eht") %}
+    <details class="chatt{% if eht_chatt %} chatt-eht{% endif %}" id="chatt">
+        <summary title="Fråga AI"><img class="chatt-ansikte" src="{{ statisk('ai-ansikte-eht.svg' if eht_chatt else 'ai-ansikte.svg') }}" alt="" width="40" height="40"><span>Fråga AI</span><span class="chatt-minimera" title="Minimera chatten" aria-hidden="true">{{ ikon("minimera") }}</span></summary>
         <div class="chatt-inre">
-            <p class="chatt-info">Svaren kommer från en AI och kan vara fel. Kontrollera alltid källan. Skriv inga namn eller personnummer. Samtalet sparas bara i din webbläsare tills du loggar ut. AI:n minns inget från tidigare inloggningar.</p>
+            {% if eht_chatt %}<p class="chatt-info">AI-stödet kan allt du kan i elevärendena: söka, läsa, matcha namn och skriva. Det frågar dig innan något ändras. Svaren kan vara fel: kontrollera dem. Samtalet sparas bara i din webbläsare tills du loggar ut.</p>
+            {% else %}<p class="chatt-info">Svaren kommer från en AI och kan vara fel. Kontrollera alltid källan. Skriv inga namn eller personnummer. Samtalet sparas bara i din webbläsare tills du loggar ut. AI:n minns inget från tidigare inloggningar.</p>{% endif %}
             <div id="chatt-logg" aria-live="polite"></div>
             <form id="chatt-form" action="/api/chat" method="post">
                 <label for="chatt-fraga">Din fråga</label>

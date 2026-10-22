@@ -1,0 +1,270 @@
+"""Formulär (mallar) för uppgifterna i elevärenden (användaren 2026-10-21).
+
+Varje fast uppgift (service.UPPGIFTSMALLAR) har en mall: fält med val där det går och fritext med Renskriv där
+människan måste skriva (samtal, möten, mejl). AI-stödet fyller i ett utkast (eht_ai.py); människan granskar och
+klickar på knappen. Det som fylls i sparas som en upprättad handling (PDF) i ärendet och som JSON på uppgiften
+(arende_uppgift.data), och knappen gör det som uppgiften kräver: meddelar rektorn, skickar anmälan till
+huvudmannen, lägger åtgärderna som uppgifter eller öppnar en ny runda åtgärder.
+
+Fälttyper: datum, rad (en rad text), text (flera rader, Renskriv), val (en i listan), flerval, deltagare (flera av
+ärendets deltagare), rader (en tabell med underfält, `antal` rader att fylla i; tomma rader hoppas över).
+"""
+import json
+from datetime import datetime
+
+PLATSER = ("Klassrummet", "Korridoren", "Skolgården", "Matsalen", "Omklädningsrummet", "Toaletten", "Idrottshallen",
+           "På nätet eller i mobilen", "På väg till eller från skolan", "Utflykt eller resa", "Annan plats")
+FORMER = ("Ord (verbalt)", "Fysiskt (slag, sparkar, knuffar)", "Utfrysning", "På nätet eller i mobilen", "Hot",
+          "Sexuella trakasserier", "Förstörd eller tagen egendom", "Annat")
+GRUNDER = ("Nej, ingen diskrimineringsgrund", "Kön", "Könsöverskridande identitet eller uttryck", "Etnisk tillhörighet",
+           "Religion eller annan trosuppfattning", "Funktionsnedsättning", "Sexuell läggning", "Ålder")
+ALLVAR = ("Eleven upplever sig kränkt", "Allvarlig kränkning", "Upprepad kränkning",
+          "Kränkning av någon i personalen")
+BEDOMNING = ("Ja, eleven har blivit kränkt", "Ja, eleven har blivit trakasserad (diskrimineringslagen)",
+             "Nej, det var inte en kränkning", "Det går inte att avgöra")
+ATGARDER = ("Samtal med eleven som kränkt", "Samtal med vårdnadshavare", "Ökad vuxennärvaro på platsen",
+            "Ändrad placering eller ändrade grupper", "Kontakt med elevhälsan (kurator)", "Arbete i klassen om bemötande",
+            "Uppföljningssamtal med den utsatta eleven", "Utvecklingssamtal om studiero och trygghet",
+            "Disciplinär åtgärd (skollagen 5 kap.)", "Anmälan till socialtjänsten", "Polisanmälan", "Egen åtgärd")
+SATT = ("Samtal", "Möte", "Mejl", "Telefon", "Brev")
+JA_NEJ = ("Ja", "Nej")
+FUNGERAR = ("Ja, det har slutat", "Delvis", "Nej, det fortsätter")
+NASTA = ("Avsluta ärendet", "Nya åtgärder behövs")
+FRANVARO_OMFATTNING = ("Under 10 procent", "10–20 procent", "Över 20 procent", "Lång sammanhängande frånvaro")
+FRANVARO_ORSAKER = ("Hälsa", "Skolsituationen (studier, stöd)", "Relationer med andra elever", "Hemförhållanden",
+                    "Ingen känd orsak", "Annat")
+
+_SAMTAL = {"namn": "samtal", "typ": "rader", "etikett": "Samtal och möten", "antal": 4,
+           "hjalp": "En rad per samtal. Skriv det viktigaste som sades; Renskriv gör texten saklig.",
+           "falt": [{"namn": "med", "typ": "rad", "etikett": "Med vem", "lista": "deltagare"},
+                    {"namn": "datum", "typ": "datum", "etikett": "Datum"},
+                    {"namn": "satt", "typ": "val", "etikett": "Hur", "val": SATT},
+                    {"namn": "text", "typ": "text", "etikett": "Vad sades", "renskriv": True}]}
+
+MALLAR = {
+    "INFORMERA_REKTOR": {
+        "titel": "Informera rektorn", "knapp": "Informera rektorn nu", "dokument": "Information till rektorn om kränkande behandling",
+        "hjalp": "Rektorn får ett meddelande i diariet och ett mejl med länk till ärendet. Inga namn står i mejlet.",
+        "falt": [
+            {"namn": "datum", "typ": "datum", "etikett": "När hände det?", "krav": True},
+            {"namn": "allvar", "typ": "val", "etikett": "Vad gäller det?", "val": ALLVAR, "krav": True},
+            {"namn": "plats", "typ": "val", "etikett": "Var hände det?", "val": PLATSER},
+            {"namn": "former", "typ": "flerval", "etikett": "Hur?", "val": FORMER},
+            {"namn": "inblandade", "typ": "deltagare", "etikett": "Vilka är inblandade?"},
+            {"namn": "vad", "typ": "text", "etikett": "Vad har hänt?", "renskriv": True, "krav": True},
+            {"namn": "direkt", "typ": "text", "etikett": "Vad gjorde personalen direkt?", "renskriv": True},
+        ]},
+    "ANMAL_HUVUDMAN": {
+        "titel": "Anmäl till huvudmannen", "knapp": "Skicka anmälan till huvudmannen",
+        "dokument": "Anmälan till huvudmannen om kränkande behandling",
+        "hjalp": "Anmälan sparas i ärendet och huvudmannen får ett mejl med länk (adressen står under Inställningar).",
+        "falt": [
+            {"namn": "datum", "typ": "datum", "etikett": "När hände det?", "krav": True},
+            {"namn": "allvar", "typ": "val", "etikett": "Vad gäller det?", "val": ALLVAR, "krav": True},
+            {"namn": "sammanfattning", "typ": "text", "etikett": "Kort om vad som hänt", "renskriv": True, "krav": True},
+            {"namn": "atgarder", "typ": "text", "etikett": "Vad skolan har gjort hittills", "renskriv": True},
+            {"namn": "utredning_startad", "typ": "val", "etikett": "Har utredningen börjat?", "val": JA_NEJ},
+        ]},
+    "UTRED": {
+        "titel": "Utred vad som har hänt", "knapp": "Spara utredningen", "dokument": "Utredning om kränkande behandling",
+        "hjalp": "Prata med eleven, de inblandade och vårdnadshavarna. AI-stödet föreslår frågor och fyller i det som "
+                 "står i ärendet; skriv in det som sades.",
+        "falt": [
+            {"namn": "fragor", "typ": "text", "etikett": "Frågor att ställa", "renskriv": True,
+             "hjalp": "Förslag från AI-stödet. Ändra fritt; frågorna sparas med utredningen."},
+            _SAMTAL,
+            {"namn": "plats", "typ": "val", "etikett": "Var hände det?", "val": PLATSER},
+            {"namn": "former", "typ": "flerval", "etikett": "Hur?", "val": FORMER},
+            {"namn": "grund", "typ": "val", "etikett": "Har det samband med en diskrimineringsgrund?", "val": GRUNDER},
+            {"namn": "vad", "typ": "text", "etikett": "Vad har hänt, enligt utredningen?", "renskriv": True, "krav": True},
+            {"namn": "bedomning", "typ": "val", "etikett": "Skolans bedömning", "val": BEDOMNING, "krav": True},
+            {"namn": "motivering", "typ": "text", "etikett": "Varför bedömer skolan så?", "renskriv": True, "krav": True},
+            {"namn": "vardnadshavare", "typ": "val", "etikett": "Har vårdnadshavarna fått veta?", "val": JA_NEJ, "krav": True},
+        ]},
+    "ATGARDER": {
+        "titel": "Bestäm åtgärder", "knapp": "Spara åtgärderna", "dokument": "Beslut om åtgärder mot kränkande behandling",
+        "hjalp": "Varje åtgärd blir en uppgift med datum. Vem som gör den kan vara vem som helst i personalen.",
+        "falt": [
+            {"namn": "atgarder", "typ": "rader", "etikett": "Åtgärder", "antal": 5,
+             "falt": [{"namn": "atgard", "typ": "val", "etikett": "Åtgärd", "val": ATGARDER},
+                      {"namn": "egen", "typ": "rad", "etikett": "Beskriv (vid egen åtgärd)"},
+                      {"namn": "vem", "typ": "rad", "etikett": "Vem gör det", "lista": "personal"},
+                      {"namn": "senast", "typ": "datum", "etikett": "Klart senast"}]},
+            {"namn": "inga", "typ": "text", "etikett": "Om inga åtgärder behövs: varför?", "renskriv": True},
+        ]},
+    "FOLJ_UPP": {
+        "titel": "Följ upp", "knapp": "Spara uppföljningen", "dokument": "Uppföljning av åtgärder mot kränkande behandling",
+        "hjalp": "Fråga eleven hur det är nu. Behövs mer görs en ny runda åtgärder; annars är ärendet klart att avsluta.",
+        "falt": [
+            _SAMTAL,
+            {"namn": "fungerar", "typ": "val", "etikett": "Har kränkningarna upphört?", "val": FUNGERAR, "krav": True},
+            {"namn": "eleven", "typ": "text", "etikett": "Hur upplever eleven det nu?", "renskriv": True, "krav": True},
+            {"namn": "nasta", "typ": "val", "etikett": "Hur går vi vidare?", "val": NASTA, "krav": True},
+        ]},
+    "BEKRAFTA": {
+        "titel": "Bekräfta att klagomålet kommit in", "knapp": "Spara bekräftelsen", "dokument": "Bekräftelse av klagomål",
+        "falt": [
+            {"namn": "datum", "typ": "datum", "etikett": "När bekräftades det?", "krav": True},
+            {"namn": "satt", "typ": "val", "etikett": "Hur?", "val": SATT, "krav": True},
+            {"namn": "text", "typ": "text", "etikett": "Vad skrev eller sade skolan?", "renskriv": True},
+        ]},
+    "UTRED_KLAGOMAL": {
+        "titel": "Utred klagomålet", "knapp": "Spara utredningen", "dokument": "Utredning av klagomål",
+        "falt": [
+            _SAMTAL,
+            {"namn": "vad", "typ": "text", "etikett": "Vad gäller klagomålet, och vad visar utredningen?", "renskriv": True, "krav": True},
+            {"namn": "bedomning", "typ": "text", "etikett": "Skolans bedömning", "renskriv": True, "krav": True},
+        ]},
+    "SVARA": {
+        "titel": "Svara den som klagade", "knapp": "Spara svaret", "dokument": "Svar på klagomål",
+        "falt": [
+            {"namn": "svar", "typ": "text", "etikett": "Svaret", "renskriv": True, "krav": True},
+            {"namn": "satt", "typ": "val", "etikett": "Hur skickades svaret?", "val": SATT, "krav": True},
+            {"namn": "datum", "typ": "datum", "etikett": "Datum", "krav": True},
+        ]},
+    "UTRED_FRANVARO": {
+        "titel": "Utred frånvaron", "knapp": "Spara utredningen", "dokument": "Utredning av frånvaro",
+        "falt": [
+            {"namn": "omfattning", "typ": "val", "etikett": "Hur stor är frånvaron?", "val": FRANVARO_OMFATTNING, "krav": True},
+            {"namn": "orsaker", "typ": "flerval", "etikett": "Möjliga orsaker", "val": FRANVARO_ORSAKER},
+            _SAMTAL,
+            {"namn": "plan", "typ": "text", "etikett": "Vad gör skolan nu?", "renskriv": True, "krav": True},
+        ]},
+    "ANMAL_HUVUDMAN_FRANVARO": {
+        "titel": "Anmäl till huvudmannen", "knapp": "Skicka anmälan till huvudmannen",
+        "dokument": "Anmälan till huvudmannen om utredning av frånvaro",
+        "falt": [
+            {"namn": "omfattning", "typ": "val", "etikett": "Hur stor är frånvaron?", "val": FRANVARO_OMFATTNING, "krav": True},
+            {"namn": "sammanfattning", "typ": "text", "etikett": "Kort om läget", "renskriv": True, "krav": True},
+        ]},
+    "FOLJ_UPP_FRANVARO": {
+        "titel": "Följ upp frånvaron", "knapp": "Spara uppföljningen", "dokument": "Uppföljning av frånvaro",
+        "falt": [
+            {"namn": "fungerar", "typ": "val", "etikett": "Är eleven i skolan igen?", "val": FUNGERAR, "krav": True},
+            {"namn": "text", "typ": "text", "etikett": "Hur ser det ut nu?", "renskriv": True, "krav": True},
+            {"namn": "nasta", "typ": "val", "etikett": "Hur går vi vidare?", "val": NASTA, "krav": True},
+        ]},
+}
+# Mallar vars knapp gör mer än att spara (eht.py utför det).
+VERKAN = {"INFORMERA_REKTOR": "informera_rektor", "ANMAL_HUVUDMAN": "anmal_huvudman",
+          "ANMAL_HUVUDMAN_FRANVARO": "anmal_huvudman", "ATGARDER": "atgarder", "FOLJ_UPP": "folj_upp",
+          "FOLJ_UPP_FRANVARO": "folj_upp"}
+
+
+def _datum(v):
+    v = str(v or "").strip()
+    if not v:
+        return ""
+    datetime.strptime(v, "%Y-%m-%d")
+    return v
+
+
+def las_formular(mall, form):
+    """Läs och kontrollera ett postat formulär (form.getlist för flerval). Returnerar (data, fel), där fel är
+    {fältnamn: text}. Värden som inte står i listan för ett val-fält vägras."""
+    data, fel = {}, {}
+    getlist = getattr(form, "getlist", lambda k: [form[k]] if k in form else [])
+
+    def ett(f, nyckel):
+        v = " ".join(str(form.get(nyckel, "") or "").split()) if f["typ"] in ("rad", "val") else str(form.get(nyckel, "") or "").strip()
+        if f["typ"] == "datum":
+            try:
+                return _datum(v)
+            except ValueError:
+                fel[nyckel] = "Skriv datumet som ÅÅÅÅ-MM-DD."
+                return ""
+        if f["typ"] == "val" and v and v not in f["val"]:
+            fel[nyckel] = "Välj i listan."
+            return ""
+        return v[:8000]
+
+    for f in MALLAR[mall]["falt"]:
+        n = f["namn"]
+        if f["typ"] in ("flerval", "deltagare"):
+            v = [str(x) for x in getlist(n) if str(x).strip()]
+            if f["typ"] == "flerval":
+                v = [x for x in v if x in f["val"]]
+        elif f["typ"] == "rader":
+            v = []
+            for i in range(f["antal"]):
+                rad = {u["namn"]: ett(u, f"{n}-{i}-{u['namn']}") for u in f["falt"]}
+                if any(rad.values()):
+                    v.append(rad)
+        else:
+            v = ett(f, n)
+        if f.get("krav") and not v:
+            fel.setdefault(n, "Fyll i det här.")
+        data[n] = v
+    if mall == "ATGARDER":
+        for i, r in enumerate(data["atgarder"]):
+            if r.get("atgard") == "Egen åtgärd" and not r.get("egen"):
+                fel[f"atgarder-{i}-egen"] = "Beskriv åtgärden."
+            if not r.get("senast"):
+                fel[f"atgarder-{i}-senast"] = "Ange när åtgärden ska vara klar."
+        if not data["atgarder"] and not data["inga"]:
+            fel["inga"] = "Lägg till minst en åtgärd, eller skriv varför inga behövs."
+    return data, fel
+
+
+def atgard_text(r):
+    """Texten för en åtgärd som blir en uppgift."""
+    t = r.get("egen") if r.get("atgard") in ("", "Egen åtgärd", None) else r["atgard"] + (f": {r['egen']}" if r.get("egen") else "")
+    return f"Åtgärd: {t}" + (f" (görs av {r['vem']})" if r.get("vem") else "")
+
+
+def markdown(mall, data, deltagare_namn=None, arende=None):
+    """Det ifyllda formuläret som text till handlingen (PDF). deltagare_namn: id -> namn."""
+    m = MALLAR[mall]
+    rader = [f"# {m['dokument']}", ""]
+    if arende:
+        rader += [f"Ärende: {arende['arende_nr']} – {arende['rubrik']}", ""]
+    for f in m["falt"]:
+        v = data.get(f["namn"])
+        if not v:
+            continue
+        if f["typ"] == "rader":
+            rader += [f"## {f['etikett']}", ""]
+            for r in v:
+                delar = [f"{u['etikett']}: {r[u['namn']]}" for u in f["falt"] if r.get(u["namn"]) and u["typ"] != "text"]
+                rader.append("- " + "; ".join(delar))
+                for u in f["falt"]:
+                    if u["typ"] == "text" and r.get(u["namn"]):
+                        rader += ["", "  " + r[u["namn"]].replace("\n", "\n  ")]
+            rader.append("")
+        elif f["typ"] == "text":
+            rader += [f"## {f['etikett']}", "", v, ""]
+        elif f["typ"] in ("flerval", "deltagare"):
+            namn = [deltagare_namn.get(x, x) if deltagare_namn else x for x in v] if f["typ"] == "deltagare" else v
+            rader += [f"**{f['etikett']}** {', '.join(namn)}", ""]
+        else:
+            rader += [f"**{f['etikett']}** {v}", ""]
+    return "\n".join(rader).strip() + "\n"
+
+
+def sammanfattning(uppgifter):
+    """Förslag till avslutstexten: det viktigaste ur utredningen, åtgärderna och uppföljningen. Utan namn (R5)."""
+    delar = []
+    for u in uppgifter:
+        if not u.get("data") or not u.get("mall"):
+            continue
+        d = json.loads(u["data"]) if isinstance(u["data"], str) else u["data"]
+        d = d.get("varden") or {}
+        if u["mall"] == "UTRED":
+            delar.append(f"Utredningen: {d.get('bedomning', '')}.")
+        elif u["mall"] == "ATGARDER":
+            at = [r.get("atgard") if r.get("atgard") != "Egen åtgärd" else r.get("egen") for r in d.get("atgarder", [])]
+            if at:
+                delar.append("Åtgärder: " + "; ".join(a for a in at if a).lower() + ".")
+            elif d.get("inga"):
+                delar.append("Inga åtgärder behövdes.")
+        elif u["mall"] in ("FOLJ_UPP", "FOLJ_UPP_FRANVARO"):
+            delar.append(f"Uppföljningen: {d.get('fungerar', '').lower()}.")
+        elif u["mall"] == "UTRED_FRANVARO":
+            delar.append(f"Frånvaron utreddes ({d.get('omfattning', '').lower()}).")
+        elif u["mall"] == "SVARA":
+            delar.append("Den som klagade har fått svar.")
+    return " ".join(x for x in delar if len(x) > 3)
+
+
+def tomma_varden(mall):
+    return {f["namn"]: ([] if f["typ"] in ("flerval", "deltagare", "rader") else "") for f in MALLAR[mall]["falt"]}

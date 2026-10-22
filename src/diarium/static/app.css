@@ -501,6 +501,9 @@ ol.flodessteg { list-style: none; padding: 0; margin: 0; display: grid; gap: .6r
                 grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); counter-reset: steg; }
 ol.flodessteg li { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: .6rem .8rem; }
 ol.flodessteg li strong::before { counter-increment: steg; content: counter(steg) ". "; }
+/* Stegets namn på en egen rad under fasen (användaren 2026-10-22), och långa ord bryts i stället för att sticka ut. */
+ol.flodessteg li strong { display: block; margin-top: .3rem; }
+ol.flodessteg li { overflow-wrap: break-word; }
 ol.flodessteg li p { margin: .3rem 0; }
 
 /* Fast sidhjälp i chatten */
@@ -908,7 +911,7 @@ body.med-nasta-bar main.container { padding-bottom: calc(var(--nasta-bar-h, 6rem
   #chatt:not([open]) > summary { width: 2.9rem; height: 2.9rem; padding: 0; justify-content: center; border-radius: 50%; }
   #chatt:not([open]) > summary > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   #chatt:not([open]) > summary .ikon-svg { width: 1.4rem; height: 1.4rem; }
-  main.container { padding-right: max(var(--mellan), calc(4.75rem - max(0px, (100vw - var(--max)) / 2))); }
+  main.container { padding-right: max(var(--mellan), calc(5.75rem - max(0px, (100vw - var(--max)) / 2))); }
   .nasta-bar-inre { padding-right: 5rem; }
 }
 @media (max-width: 640px) { .nasta-bar-inre { padding-right: 1rem; } body.med-nasta-bar .chatt:not([open]) { bottom: calc(var(--nasta-bar-h, 6rem) + .5rem); }
@@ -1097,6 +1100,29 @@ dl.uppgifter dd, dl.nyckeltal dd { min-width: 0; overflow-wrap: anywhere; }
 #chatt > summary:hover .chatt-minimera, #chatt > summary:focus-visible .chatt-minimera { background: color-mix(in srgb, var(--on-primary) 18%, transparent); }
 #chatt > summary .chatt-minimera .ikon-svg { width: 1.1rem; height: 1.1rem; }
 #chatt:not([open]) .chatt-minimera { display: none; }
+/* Chattens ansikte (användaren 2026-10-22): ett ansikte i en pratbubbla i stället för bara ikonen. Blått i diariet,
+   rosa i EHT. Stängd: bara ansiktet (namnet finns kvar för skärmläsare). Svaren får samma ansikte i kanten. */
+#chatt { --ai-ansikte: url("/static/ai-ansikte.svg"); }
+#chatt.chatt-eht { --ai-ansikte: url("/static/ai-ansikte-eht.svg"); }
+.chatt-ansikte { flex: none; width: 2rem; height: 2rem; display: block; }
+#chatt:not([open]) > summary { width: 4.25rem; height: 4.25rem; padding: 0; justify-content: center; background: transparent;
+  box-shadow: none; border-radius: 50%; }
+#chatt:not([open]) > summary > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+#chatt:not([open]) .chatt-ansikte { width: 4.25rem; height: 4.25rem; filter: drop-shadow(0 6px 14px rgba(20, 30, 50, .28));
+  transition: transform .15s ease; }
+#chatt:not([open]) > summary:hover .chatt-ansikte { transform: translateY(-2px) scale(1.04); }
+#chatt:not([open]) > summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { #chatt:not([open]) .chatt-ansikte { transition: none; } }
+.chatt-svar { position: relative; border-left: 0; padding: .25rem .25rem .25rem 2.4rem; min-height: 2rem; }
+/* EHT: sidans instruktion bakom ?-ikonen bredvid rubriken (användaren 2026-10-22), inte som en rad. */
+.rubrik-med-hjalp { display: flex; align-items: center; gap: .35rem; margin-bottom: .75rem; }
+.rubrik-med-hjalp h1 { margin-bottom: 0; }
+.rubrik-med-hjalp details.hjalp > summary .ikon-svg { width: 1.5rem; height: 1.5rem; }
+.rubrik-med-hjalp .hjalp-text { max-width: min(30rem, calc(100vw - 2rem)); font-size: .92rem; }
+.rubrik-med-hjalp .hjalp-text p, .rubrik-med-hjalp .hjalp-text ol { margin: 0 0 .45rem; }
+.rubrik-med-hjalp .hjalp-text ol { padding-left: 1.2rem; }
+.chatt-svar::before { content: ""; position: absolute; left: 0; top: .2rem; width: 1.9rem; height: 1.9rem;
+  background: var(--ai-ansikte) center / contain no-repeat; }
 
 #diarieutdrag form { margin-bottom: 1rem; }
 
@@ -1896,3 +1922,112 @@ details.eht-ny[open] > summary { margin-bottom: .75rem; }
   .eht-lista li > .bricka, .eht-lista li > form { grid-column: 1; grid-row: auto; justify-self: start; }
   #eht-uppgifter td.statuscell { text-align: left; }
 }
+
+/* Sök bland elevärendena i EHT-portalen (uppdrag A1 2026-10-21). Formuläret ligger överst i kortet "Elevärenden";
+   fälten bryts på mobil (max-width 640px) så att varje fält får en egen rad. */
+.eht-sok { display: flex; flex-wrap: wrap; gap: .75rem 1rem; align-items: flex-end; margin: 0 0 1rem;
+           padding: .9rem 1rem; border: 1px solid var(--border); border-radius: var(--radie); background: var(--surface); }
+.eht-sok-falt { display: flex; flex-direction: column; gap: .25rem; flex: 1 1 11rem; min-width: 0; }
+.eht-sok-falt label { font-weight: 600; font-size: .9rem; }
+.eht-sok-falt input, .eht-sok-falt select { width: 100%; }
+.eht-sok-text { flex: 2 1 18rem; }
+.eht-sok-knapp { flex: none; }
+.eht-sok-rad { margin: 0 0 .75rem; color: var(--muted); }
+.eht-sok-rad a { margin-left: .35rem; }
+@media (max-width: 640px) {
+  .eht-sok-falt, .eht-sok-text { flex: 1 1 100%; }
+  .eht-sok-knapp { width: 100%; }
+}
+
+/* EHT: uppgifternas formulär (eht_uppgift.html, användaren 2026-10-21). Rader för samtal och åtgärder, kryssrutor i
+   kolumner, Renskriv under textrutan. */
+.eht-uppgift-om { margin-top: -.5rem; }
+.eht-ai-rad { margin: 0 0 1rem; }
+fieldset.eht-rader, fieldset.eht-flerval { border: 1px solid var(--border); border-radius: var(--radie); padding: .75rem 1rem 1rem; margin: 0 0 1rem; }
+fieldset.eht-rader legend, fieldset.eht-flerval legend { font-weight: 700; padding: 0 .35rem; }
+.eht-rad { display: grid; grid-template-columns: 2rem 1fr; gap: .5rem; padding: .75rem 0; border-top: 1px solid var(--border); }
+.eht-rad:first-of-type { border-top: 0; }
+.eht-radnr { width: 1.6rem; height: 1.6rem; border-radius: 50%; display: grid; place-items: center; font-size: .8rem; font-weight: 700;
+  background: color-mix(in srgb, var(--fas-farg, var(--primary)) 15%, var(--surface)); color: var(--text); margin-top: 1.6rem; }
+.eht-rad-falt { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 0 .75rem; }
+.eht-rad-falt .eht-text { grid-column: 1 / -1; }
+.eht-rad-tom { opacity: .75; }
+.eht-rad-tom:focus-within { opacity: 1; }
+fieldset.eht-flerval { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: .35rem 1rem; }
+fieldset.eht-flerval legend, fieldset.eht-flerval > p { grid-column: 1 / -1; }
+.eht-kryss { display: flex; gap: .5rem; align-items: center; font-weight: 400; cursor: pointer; }
+button.renskriv { margin: .35rem 0 0; }
+#eht-formular textarea, #eht-formular .formulera-falt { width: 100%; max-width: none; }
+#eht-formular .form-row > select, #eht-formular .form-row > input[type=date] { max-width: 22rem; }
+details.eht-fler > summary { cursor: pointer; font-weight: 600; color: var(--primary); padding: .5rem 0; }
+.eht-ai-panel { display: flex; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface)); border: 1px dashed var(--border-strong);
+  border-radius: calc(var(--radie) * .6); padding: .6rem 1rem; margin: 0 0 1rem; }
+.eht-ai-panel p { margin: 0; flex: 1 1 20rem; }
+#eht-formular .knapprad { display: flex; gap: .75rem; flex-wrap: wrap; margin-top: 1rem; }
+@media (max-width: 640px) {
+  .eht-rad { grid-template-columns: 1fr; }
+  .eht-radnr { margin-top: 0; }
+}
+
+/* Elever och personal, Elevkortet (eht_personer.html, eht_kort.html, användaren 2026-10-21) */
+.eht-personsok-rad { display: flex; flex-wrap: wrap; gap: .75rem; align-items: flex-end; }
+.eht-personsok-rad .form-row { margin: 0; flex: 1 1 14rem; }
+.eht-personsok-rad button { margin-bottom: .1rem; }
+.eht-klasser { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: .6rem; }
+.eht-klasser a { display: flex; flex-direction: column; gap: .2rem; padding: .7rem .9rem; border: 1px solid var(--border);
+  border-radius: calc(var(--radie) * .6); background: var(--surface); text-decoration: none; color: var(--text); }
+.eht-klasser a:hover, .eht-klasser a:focus-visible { border-color: var(--primary); }
+.eht-klasser strong { font-size: 1.15rem; color: var(--primary); }
+.eht-klasser span { color: var(--muted); font-size: .9rem; }
+.eht-markor { display: inline-block; font-size: .8rem; font-weight: 600; padding: .05rem .5rem; border-radius: 999px;
+  background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); }
+.eht-markor.varning { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 40%, transparent);
+  background: color-mix(in srgb, var(--warn) 8%, var(--surface)); }
+.eht-klasser .eht-markor { align-self: flex-start; }
+dl.eht-fakta { display: grid; grid-template-columns: max-content 1fr; gap: .35rem 1.25rem; margin: 0 0 1rem; }
+dl.eht-fakta dt { font-weight: 600; color: var(--muted); }
+dl.eht-fakta dd { margin: 0; }
+ol.eht-historik { list-style: none; padding: 0; margin: 0; }
+ol.eht-historik li { padding: .4rem 0 .4rem .9rem; border-left: 3px solid var(--fas-farg, var(--border)); margin-left: .2rem;
+  display: flex; gap: .6rem; flex-wrap: wrap; }
+ol.eht-historik li + li { border-top: 1px solid var(--border); }
+.eht-personsok { margin: .75rem 0; }
+.eht-personsok label { display: block; font-weight: 600; margin-bottom: .3rem; }
+.eht-personsok input { width: 100%; max-width: 28rem; }
+ul.eht-personval { list-style: none; padding: 0; margin: .5rem 0 0; max-width: 40rem; }
+ul.eht-personval li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .35rem 0;
+  border-bottom: 1px solid var(--border); }
+/* Anmälan utan konto (anmal.html) */
+.anmal-form { max-width: 46rem; }
+.anmal-form input[type=text], .anmal-form textarea { width: 100%; max-width: none; }
+fieldset.eht-flerval.anmal-typ { display: block; }
+.anmal-typ label { display: block; padding: .3rem 0; }
+.eht-oklara { margin: .75rem 0; }
+.eht-oklara-text { margin: .5rem 0 0; font-weight: 600; }
+.eht-vh-forslag { margin: .75rem 0; }
+
+/* ===== B3: EHT, mindre text (2026-10-22) ===== */
+/* Användaren 2026-10-22: i EHT ligger förklaringarna bakom ?-ikonen bredvid rubriken, inte som en rad text.
+   Ikonen ska vara tydlig men inte konkurrera med rubriken. */
+.eht-sektion > h2 > details.hjalp > summary,
+.eht-sektion > h3 > details.hjalp > summary,
+.eht-ny > summary > details.hjalp > summary { width: 1.4rem; height: 1.4rem; }
+.eht-sektion > h2 > details.hjalp > summary .ikon-svg,
+.eht-sektion > h3 > details.hjalp > summary .ikon-svg,
+.eht-ny > summary > details.hjalp > summary .ikon-svg { width: 1.05rem; height: 1.05rem; }
+
+/* Etiketten och ?-ikonen på samma rad, bredvid fältet. Etiketten får inte en egen rad under sig. */
+.eht-falt-hjalp { display: flex; width: 100%; align-items: center; gap: .25rem; }
+.eht-falt-hjalp label { margin-bottom: 0; }
+
+/* Etiketten ska stå ovanför fältet i raderna (t.ex. "Med vem" i samtalen). Klassen .eht-rad är också rutnätet
+   för själva raden, så underfältet måste säga till att det inte är det. */
+.eht-rad-falt .form-row.eht-falt { display: block; padding: 0; border-top: 0; gap: 0; margin-bottom: .7rem; }
+
+/* ?-ikonen i ett fält med kryssrutor (rutnät) ska ta hela raden. */
+fieldset.eht-flerval > details.hjalp { grid-column: 1 / -1; }
+
+/* Hopfällda listor i EHT ("Visa alla"): under tabellen, med en tydlig avgränsning. */
+details.eht-visa-alla { margin-top: .35rem; }
+details.eht-visa-alla > .tabellram, details.eht-visa-alla > ol { margin-top: .5rem; }

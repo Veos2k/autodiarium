@@ -1,0 +1,228 @@
+"""Uppgifternas formulär i elevärenden (användaren 2026-10-21): AI-stödet fyller i, människan granskar och klickar.
+
+Allt via HTTP som en människa gör (AGENTS.md T1); varje väg prövas också med fel roll (T3). Läget nås genom sidorna:
+ärendet skapas i EHT-portalen och mallens uppgifter kommer av sig själva.
+"""
+import asyncio
+import json
+import os
+import sys
+
+from bs4 import BeautifulSoup
+
+sys.path.insert(0, os.path.dirname(__file__))
+from test_elevarende_p0 import DELTAGARE_VAG, cid, env, id_for_roll, logga_in, rader  # noqa: E402,F401
+from test_eht import byt  # noqa: E402
+
+
+def nytt_krankningsarende(client):
+    r = client.post("/api/arenden", data={"typ": "KRANKNING", "rubrik": "Kränkande behandling, åk 7"}, headers=cid(client))
+    assert r.status_code == 200, r.text[:200]
+    aid = r.json()["id"]
+    r = client.post(DELTAGARE_VAG.format(aid=aid), data={"roll": "ELEV", "namn": "Vera Vaskadotter", "enhet": "7A"},
+                    headers=cid(client))
+    assert r.status_code == 200, r.text[:200]
+    return aid
+
+
+def uppgift(db, aid, mall):
+    return rader(db, "SELECT id FROM arende_uppgift WHERE arende_id = ? AND mall = ? AND klar_at IS NULL ORDER BY id", (aid, mall))
+
+
+def sida(client, aid, uid):
+    r = client.get(f"/eht/arenden/{aid}/uppgifter/{uid}")
+    assert r.status_code == 200, r.text[:300]
+    return BeautifulSoup(r.text, "html.parser")
+
+
+def skicka(client, aid, uid, data):
+    return client.post(f"/api/eht/arenden/{aid}/uppgifter/{uid}", data=data, headers=cid(client))
+
+
+INFORMERA = {"datum": "2026-10-20", "allvar": "Upprepad kränkning", "plats": "Skolgården",
+             "former": ["Ord (verbalt)", "Utfrysning"], "vad": "Eleven blev kallad fula ord på rasten flera dagar i rad.",
+             "direkt": "Rastvakten pratade med eleverna."}
+
+
+def test_informera_rektorn_ar_en_knapp(env):
+    client, db = env
+    logga_in(client, "EHT")
+    aid = nytt_krankningsarende(client)
+    uid = uppgift(db, aid, "INFORMERA_REKTOR")
+    s = sida(client, aid, uid)
+    assert s.find("select", attrs={"name": "allvar"}) and s.find("textarea", attrs={"name": "vad", "data-renskriv": True})
+    rad = BeautifulSoup(client.get(f"/eht/arenden/{aid}").text, "html.parser").find(id="eht-uppgifter")
+    assert rad.find("a", href=f"/eht/arenden/{aid}/uppgifter/{uid}"), "Uppgiften öppnar sitt formulär"
+    # Ett obligatoriskt fält saknas: inget sparas, fältet pekas ut.
+    r = skicka(client, aid, uid, {**INFORMERA, "allvar": ""})
+    assert r.status_code == 400 and r.headers.get("X-Fel-Falt") == "allvar"
+    r = skicka(client, aid, uid, {**INFORMERA, "allvar": "Påhittat val"})
+    assert r.status_code == 400, "Ett värde utanför listan vägras"
+    assert rader(db, "SELECT klar_at FROM arende_uppgift WHERE id = ?", (uid,)) is None
+    r = skicka(client, aid, uid, INFORMERA)
+    assert r.status_code == 200, r.text[:300]
+    assert r.headers["HX-Redirect"].startswith(f"/eht/arenden/{aid}")
+    assert rader(db, "SELECT klar_at FROM arende_uppgift WHERE id = ?", (uid,)) is not None
+    data = json.loads(rader(db, "SELECT data FROM arende_uppgift WHERE id = ?", (uid,)))
+    assert data["varden"]["former"] == ["Ord (verbalt)", "Utfrysning"]
+    hid = data["handling_id"]
+    assert rader(db, "SELECT arende_id FROM handling WHERE id = ?", (hid,)) == aid, "Formuläret är en handling i ärendet"
+    assert rader(db, "SELECT beskrivning FROM handling WHERE id = ?", (hid,)) == "Information till rektorn om kränkande behandling"
+    bo = id_for_roll(db, "BESLUTSFATTARE")
+    assert rader(db, "SELECT COUNT(*) FROM notis WHERE anvandare_id = ? AND skal = 'eht_informera_rektor' AND lank = ?",
+                 (bo, f"/eht/arenden/{aid}")) == 1, "Rektorn får ett meddelande med länk till ärendet"
+    # Ärendesidan visar vad som hände.
+    tabell = BeautifulSoup(client.get(f"/eht/arenden/{aid}").text, "html.parser").find(id="eht-uppgifter")
+    assert "Rektorn har fått ett meddelande" in tabell.get_text()
+    assert skicka(client, aid, uid, INFORMERA).status_code == 409, "En gjord uppgift går inte att skicka igen"
+
+
+def test_anmalan_till_huvudmannen_ar_rektorns_och_ifylld(env):
+    client, db = env
+    logga_in(client, "EHT")
+    aid = nytt_krankningsarende(client)
+    assert skicka(client, aid, uppgift(db, aid, "INFORMERA_REKTOR"), INFORMERA).status_code == 200
+    uid = uppgift(db, aid, "ANMAL_HUVUDMAN")
+    assert rader(db, "SELECT ansvarig FROM arende_uppgift WHERE id = ?", (uid,)) == id_for_roll(db, "BESLUTSFATTARE")
+    byt(client, "BESLUTSFATTARE")
+    s = sida(client, aid, uid)
+    assert s.find("textarea", attrs={"name": "sammanfattning"}).get_text() == INFORMERA["vad"], \
+        "Det som redan står i ärendet är ifyllt"
+    assert s.find("select", attrs={"name": "allvar"}).find("option", selected=True).get_text() == "Upprepad kränkning"
+    r = skicka(client, aid, uid, {"datum": "2026-10-20", "allvar": "Upprepad kränkning", "sammanfattning": INFORMERA["vad"],
+                                  "utredning_startad": "Ja"})
+    assert r.status_code == 200, r.text[:300]
+    resultat = json.loads(rader(db, "SELECT data FROM arende_uppgift WHERE id = ?", (uid,)))["resultat"]
+    assert "skicka den till huvudmannen själv" in resultat, "Utan e-post: anmälan finns i ärendet och det sägs ärligt"
+
+
+def test_atgarder_blir_uppgifter(env):
+    client, db = env
+    logga_in(client, "EHT")
+    aid = nytt_krankningsarende(client)
+    uid = uppgift(db, aid, "ATGARDER")
+    s = sida(client, aid, uid)
+    assert s.find("select", attrs={"name": "atgarder-0-atgard"}) and s.find("datalist", id="lista-personal")
+    r = skicka(client, aid, uid, {"atgarder-0-atgard": "Egen åtgärd", "atgarder-0-senast": "2027-01-10"})
+    assert r.status_code == 400 and r.headers.get("X-Fel-Falt") == "atgarder-0-egen"
+    r = skicka(client, aid, uid, {
+        "atgarder-0-atgard": "Ökad vuxennärvaro på platsen", "atgarder-0-vem": "Ola Idrott", "atgarder-0-senast": "2027-01-10",
+        "atgarder-1-atgard": "Egen åtgärd", "atgarder-1-egen": "Ny bänkplacering", "atgarder-1-senast": "2027-01-12"})
+    assert r.status_code == 200, r.text[:300]
+    nya = rader(db, "SELECT text || '|' || tidsmal_at FROM arende_uppgift WHERE arende_id = ? AND text LIKE 'Åtgärd:%' "
+                    "ORDER BY id LIMIT 1", (aid,))
+    assert nya == "Åtgärd: Ökad vuxennärvaro på platsen (görs av Ola Idrott)|2027-01-10"
+    assert rader(db, "SELECT COUNT(*) FROM arende_uppgift WHERE arende_id = ? AND text LIKE 'Åtgärd:%'", (aid,)) == 2
+
+
+def test_uppfoljning_kan_starta_en_ny_runda(env):
+    client, db = env
+    logga_in(client, "EHT")
+    aid = nytt_krankningsarende(client)
+    uid = uppgift(db, aid, "FOLJ_UPP")
+    r = skicka(client, aid, uid, {"fungerar": "Delvis", "eleven": "Eleven känner sig tryggare men inte helt.",
+                                  "nasta": "Nya åtgärder behövs"})
+    assert r.status_code == 200, r.text[:300]
+    assert rader(db, "SELECT COUNT(*) FROM arende_uppgift WHERE arende_id = ? AND klar_at IS NULL AND mall = 'ATGARDER'",
+                 (aid,)) == 2, "Den ursprungliga och den nya rundan"
+    assert rader(db, "SELECT COUNT(*) FROM arende_uppgift WHERE arende_id = ? AND klar_at IS NULL AND mall = 'FOLJ_UPP'",
+                 (aid,)) == 1
+
+
+def test_utkast_sparas_och_ai_skriver_aldrig_over_det(env):
+    from diarium import eht_ai
+    client, db = env
+    logga_in(client, "EHT")
+    aid = nytt_krankningsarende(client)
+    uid = uppgift(db, aid, "UTRED")
+    r = client.post(f"/api/eht/arenden/{aid}/uppgifter/{uid}", data={"utkast": "1", "vad": "Halvfärdigt"},
+                    headers=cid(client))
+    assert r.status_code == 204, r.text[:200]
+    assert rader(db, "SELECT klar_at FROM arende_uppgift WHERE id = ?", (uid,)) is None, "Ett utkast gör inte uppgiften"
+    assert sida(client, aid, uid).find("textarea", attrs={"name": "vad"}).get_text() == "Halvfärdigt"
+
+    async def llm(*a):
+        return {"vad": "AI:ns text"}
+    os.environ["DIARIUM_DB"] = db
+    assert asyncio.run(eht_ai.fyll_uppgift(uid, llm)) is False
+    assert sida(client, aid, uid).find("textarea", attrs={"name": "vad"}).get_text() == "Halvfärdigt"
+
+
+def test_ai_fyller_i_inom_formularet(env):
+    from diarium import eht_ai
+    client, db = env
+    logga_in(client, "EHT")
+    aid = nytt_krankningsarende(client)
+    uid = uppgift(db, aid, "UTRED")
+    vera = rader(db, "SELECT id FROM arende_deltagare WHERE arende_id = ?", (aid,))
+    sett = {}
+
+    async def llm(prompt, system, schema):
+        sett["prompt"], sett["schema"] = prompt, schema
+        return {"fragor": "Vad hände?\nVem såg det?", "plats": "Skolgården", "former": ["Hot", "Påhittad form"],
+                "bedomning": "Inte ett val", "vad": "Eleven blev hånad.", "motivering": "", "vardnadshavare": "",
+                "grund": "", "samtal": [{"med": "Vera Vaskadotter", "datum": "2026-10-21", "satt": "Samtal", "text": "Berättade."},
+                                        {"med": "x", "datum": "igår", "satt": "Rök", "text": ""}]}
+    os.environ["DIARIUM_DB"] = db
+    assert asyncio.run(eht_ai.fyll_uppgift(uid, llm)) is True
+    assert "Vera Vaskadotter" in sett["prompt"], "AI-stödet läser deltagarna (det lokala AI-stödet, inget lämnar servern)"
+    assert "Det går inte att avgöra" in json.dumps(sett["schema"], ensure_ascii=False), "Valen står i schemat"
+    s = sida(client, aid, uid)
+    assert "AI-stödet har fyllt i ett förslag" in s.get_text()
+    assert s.find("select", attrs={"name": "plats"}).find("option", selected=True).get_text() == "Skolgården"
+    assert s.find("select", attrs={"name": "bedomning"}).find("option", selected=True) is None, \
+        "Ett val utanför listan tas bort: inget är valt"
+    kryss = {i["value"] for i in s.find_all("input", attrs={"name": "former", "checked": True})}
+    assert kryss == {"Hot"}
+    assert s.find("input", attrs={"name": "samtal-0-med"})["value"] == "Vera Vaskadotter"
+    assert s.find("input", attrs={"name": "samtal-1-datum"}).get("value") in ("", None), "Ett datum som inte är ett datum tas bort"
+    tabell = BeautifulSoup(client.get(f"/eht/arenden/{aid}").text, "html.parser").find(id="eht-uppgifter")
+    assert tabell.find("a", string="Granska och skicka"), "Ärendesidan visar att förslaget väntar på granskning"
+    assert rader(db, "SELECT aktor_typ FROM audit_logg WHERE tabell = 'arende_uppgift' AND rad_id = ? AND kanal = 'eht_ai'",
+                 (str(uid),)) == "AI"
+
+
+def test_fel_roll_och_fel_arende(env):
+    client, db = env
+    logga_in(client, "EHT")
+    aid = nytt_krankningsarende(client)
+    uid = uppgift(db, aid, "INFORMERA_REKTOR")
+    aid2 = nytt_krankningsarende(client)
+    assert client.get(f"/eht/arenden/{aid2}/uppgifter/{uid}").status_code == 404, "Uppgiften hör till ett annat ärende"
+    for roll in ("ADMIN", "REVISOR", "SYSADMIN"):
+        byt(client, roll)
+        assert client.get(f"/eht/arenden/{aid}/uppgifter/{uid}", follow_redirects=False).status_code in (403, 303), roll
+        assert skicka(client, aid, uid, INFORMERA).status_code == 403, roll
+        assert client.post(f"/api/eht/arenden/{aid}/uppgifter/{uid}/ai", headers=cid(client)).status_code == 403, roll
+    assert rader(db, "SELECT klar_at FROM arende_uppgift WHERE id = ?", (uid,)) is None
+
+
+def test_hela_krankningsarendet_med_formular_och_inga_namn_i_loggen(env):
+    client, db = env
+    logga_in(client, "EHT")
+    aid = nytt_krankningsarende(client)
+    svar = {
+        "INFORMERA_REKTOR": INFORMERA,
+        "UTRED": {"vad": "Två elever har kallat Vera Vaskadotter fula ord.", "bedomning": "Ja, eleven har blivit kränkt",
+                  "motivering": "Flera har berättat samma sak.", "vardnadshavare": "Ja",
+                  "samtal-0-med": "Vera Vaskadotter", "samtal-0-datum": "2026-10-21", "samtal-0-text": "Hon berättade."},
+        "ATGARDER": {"inga": "", "atgarder-0-atgard": "Samtal med vårdnadshavare", "atgarder-0-senast": "2027-01-10"},
+        "FOLJ_UPP": {"fungerar": "Ja, det har slutat", "eleven": "Eleven är trygg nu.", "nasta": "Avsluta ärendet"},
+    }
+    for mall, data in svar.items():
+        assert skicka(client, aid, uppgift(db, aid, mall), data).status_code == 200, mall
+    byt(client, "BESLUTSFATTARE")
+    assert skicka(client, aid, uppgift(db, aid, "ANMAL_HUVUDMAN"),
+                  {"datum": "2026-10-20", "allvar": "Upprepad kränkning", "sammanfattning": "Fula ord på rasten."}).status_code == 200
+    byt(client, "EHT")
+    atgard = rader(db, "SELECT id FROM arende_uppgift WHERE arende_id = ? AND text LIKE 'Åtgärd:%'", (aid,))
+    assert client.post(f"/api/arenden/{aid}/uppgift/{atgard}/klar", headers=cid(client)).status_code == 200
+    avsluta = BeautifulSoup(client.get(f"/eht/arenden/{aid}").text, "html.parser").find(id="avsluta")
+    forslag = avsluta.find("textarea", attrs={"name": "anteckning"}).get_text()
+    assert "Utredningen: Ja, eleven har blivit kränkt." in forslag and "samtal med vårdnadshavare" in forslag
+    assert "Vera" not in forslag, "Avslutstexten har inga namn (R5)"
+    r = client.post(f"/api/arenden/{aid}/avsluta", data={"anteckning": forslag}, headers=cid(client))
+    assert r.status_code == 200, r.text[:200]
+    alla = " ".join(str(v) for r in __import__("sqlite3").connect(db).execute("SELECT * FROM audit_logg") for v in r)
+    assert "Vera" not in alla and "Vaskadotter" not in alla, "Loggen har inga namn (R2, R10)"
+    assert rader(db, "SELECT COUNT(*) FROM handling WHERE arende_id = ? AND riktning = 'UPPRATTAD'", (aid,)) == 5

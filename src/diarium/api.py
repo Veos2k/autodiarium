@@ -81,7 +81,7 @@ class CSRFMiddleware:
         # Inloggningen kräver ingen CSRF-kod: en gammal sessionscookie får inte hindra ny inloggning.
         path = scope.get("path")
         # /hamta/ är den öppna sidan där personen hämtar sina handlingar. Den ändrar inget i en inloggad session.
-        if (path == "/inlogg" or path == "/inlogg/demo" or path.startswith("/hamta/") or path == "/oppet/begar"
+        if (path == "/inlogg" or path == "/inlogg/demo" or path.startswith("/hamta/") or path == "/oppet/begar" or path == "/anmal"
                 or path == "/glomt" or path.startswith("/aktivering/") or path.startswith("/inlogg/") or not cookie_header
                 or "token=" not in cookie_header):
             # Not cookie-authenticated, let through
@@ -641,6 +641,157 @@ async def installningar_epost_prov_post(request: Request):
     from html import escape
     return HTMLResponse(f'<p class="notis klar" role="status">Provmejlet är skickat till {escape(till)}. '
                         'Titta i inkorgen – och i skräpposten om det inte syns.</p>')
+
+
+SKOLREGISTER_NYCKLAR = ("google_admin", "google_elev_ou", "google_personal_ou", "google_mentor_prefix",
+                         "eht_huvudman_epost")
+
+
+def _skolregister_fel(nyckel, val):
+    """Ett fält i skolregisterformuläret. Returnerar felet, eller None när värdet går att spara."""
+    if nyckel in ("google_admin", "eht_huvudman_epost") and val:
+        if val.count("@") != 1 or "." not in val.split("@")[1] or " " in val:
+            return "E-postadressen ser inte rätt ut.", nyckel
+    if nyckel in ("google_elev_ou", "google_personal_ou") and val and not val.startswith("/"):
+        return "Organisationenheten börjar med ett snedstreck, till exempel /Elever.", nyckel
+    return None
+
+
+def _spara_skolregister(conn, nyckel, val, user):
+    """Spara en inställning i skolregistret och logga ändringen.
+
+    Hemliga värden (nyckeln) skrivs aldrig i loggen: db.logg skriver bara "satt" för dem.
+    """
+    fore = conn.execute("SELECT varde FROM installning WHERE nyckel = ?", (nyckel,)).fetchone()
+    fore_varde = fore["varde"] if fore else None
+    if (fore_varde or "") == val:
+        return  # inget nytt att spara
+    if val:
+        conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES (?, ?)", (nyckel, val))
+    elif fore:
+        conn.execute("DELETE FROM installning WHERE nyckel = ?", (nyckel,))
+    else:
+        return
+    logg(conn, "ANVANDARE", "UPDATE" if val else "DELETE", "installning", nyckel, aktor_id=str(user["id"]),
+         fore=fore_varde, efter=val or None)
+
+
+@app.post("/api/installningar/skolregister")
+async def installningar_skolregister_post(request: Request):
+    """Spara skolregistrets inställningar (ADMIN, SYSADMIN).
+
+    Nyckeln visas aldrig igen och skrivs aldrig i loggen. Tomt nyckelfält betyder att den sparade behålls.
+    """
+    user = require_role(request, "ADMIN", "SYSADMIN")
+    from . import skolregister
+    body = dict(await request.form())
+    # Validera allt först: ett feligt fält sparar ingenting.
+    for nyckel in SKOLREGISTER_NYCKLAR:
+        if nyckel not in body:
+            continue
+        fel = _skolregister_fel(nyckel, str(body[nyckel]).strip())
+        if fel:
+            raise HTTPException(400, fel[0], headers={"X-Fel-Falt": fel[1]})
+    nyckel_text = str(body.get("google_nyckel") or "").strip()
+    if nyckel_text:
+        try:
+            skolregister.las_nyckel(nyckel_text)  # kontrollera att det är en nyckel för ett tjänstekonto
+        except ValueError as e:
+            raise HTTPException(400, str(e), headers={"X-Fel-Falt": "google_nyckel"})
+    conn = get_db()
+    try:
+        with conn:
+            for nyckel in SKOLREGISTER_NYCKLAR:
+                if nyckel not in body:
+                    continue
+                _spara_skolregister(conn, nyckel, str(body[nyckel]).strip(), user)
+            if nyckel_text:
+                _spara_skolregister(conn, "google_nyckel", nyckel_text, user)
+            elif body.get("google_nyckel_ta_bort"):
+                _spara_skolregister(conn, "google_nyckel", "", user)
+    finally:
+        conn.close()
+    if request.headers.get("hx-request") == "true":
+        from datetime import datetime
+        from fastapi.responses import HTMLResponse
+        return HTMLResponse(f"Sparat kl. {datetime.now().strftime('%H.%M')}.")
+    return Response(status_code=204, headers={"HX-Redirect": "/installningar#skolregister"})
+
+
+@app.post("/api/installningar/skolregister/hamta")
+async def installningar_skolregister_hamta_post(request: Request):
+    """Hämta skolregistret från Google Workspace nu (ADMIN, SYSADMIN).
+
+    Hämtningen sker i en egen tråd med en egen databasanslutning, så att en långsam server inte låser webben.
+    """
+    require_role(request, "ADMIN", "SYSADMIN")
+    import asyncio
+    from . import skolregister
+
+    def _synka():
+        from .db import connect, db_sokvag
+        conn = connect(db_sokvag())
+        try:
+            return skolregister.synka(conn)
+        finally:
+            conn.close()
+
+    try:
+        antal = await asyncio.wait_for(asyncio.to_thread(_synka), 120)
+    except asyncio.TimeoutError:
+        raise HTTPException(504, "Google svarade inte inom två minuter. Prova igen om en stund.")
+    except ValueError as e:
+        raise HTTPException(409, str(e))  # inställningarna saknas (t.ex. ingen nyckel)
+    except skolregister.RegisterFel as e:
+        raise HTTPException(502, str(e))
+    from fastapi.responses import HTMLResponse
+    antal = antal or {}
+    return HTMLResponse(f'<p class="notis klar" role="status">Hämtat: {antal.get("elever", 0)} elever, '
+                        f'{antal.get("personal", 0)} i personalen och {antal.get("mentorspar", 0)} '
+                        'mentorskopplingar.</p>')
+
+
+MAX_INFOMENTOR = 5 * 1024 * 1024  # byte per importerad InfoMentor-fil
+
+
+@app.post("/api/installningar/infomentor")
+async def installningar_infomentor_post(request: Request):
+    """Importera vårdnadshavare från InfoMentor (ADMIN, SYSADMIN).
+
+    Skolan exporterar klasslistan med vårdnadshavare (CSV eller Excel) och laddar upp den här.
+    Eleverna matchas mot skolregistret: först e-posten, annars namnet och klassen. En rad som
+    inte passar någon elev hoppas över och skrivs ut i kvittot (med radnummer, aldrig med namn).
+    """
+    user = require_role(request, "ADMIN", "SYSADMIN")
+    from . import infomentor
+    form = await request.form()
+    fil = form.get("fil")
+    if fil is None or not hasattr(fil, "filename"):
+        raise HTTPException(400, "Välj en fil med vårdnadshavare (CSV eller Excel).", headers={"X-Fel-Falt": "fil"})
+    data = await fil.read(MAX_INFOMENTOR + 1)
+    if len(data) > MAX_INFOMENTOR:
+        raise HTTPException(413, "Filen är för stor. Största tillåtna storlek är 5 MB.")
+    try:
+        rader = infomentor.las_fil(data, getattr(fil, "filename", "") or "")
+    except ValueError as e:
+        raise HTTPException(400, str(e), headers={"X-Fel-Falt": "fil"})
+    conn = get_db()
+    try:
+        antal = infomentor.importera(conn, rader, aktor=("ANVANDARE", str(user["id"])))
+    except ValueError as e:
+        raise HTTPException(400, str(e), headers={"X-Fel-Falt": "fil"})
+    finally:
+        conn.close()
+    problem = antal.get("rader") or []
+    hoppat = ""
+    if problem:
+        hoppat = (" Raderna " + ", ".join(str(r) for r in problem) + " hoppades över "
+                  "(okänd elev, eller flera elever har samma namn).")
+    from fastapi.responses import HTMLResponse
+    return HTMLResponse(f'<p class="notis klar" role="status">Importerat: '
+                        f'{antal.get("vardnadshavare", 0)} vårdnadshavare och '
+                        f'{antal.get("kopplingar", 0)} kopplingar till '
+                        f'{antal.get("elever", 0)} elever.{hoppat}</p>')
 
 
 @app.post("/api/installningar/provlasning")
@@ -1453,6 +1604,11 @@ async def arende_ny(request: Request):
             raise HTTPException(400, _rubrik_fel(e))
         if hid:
             handling_koppla(conn, int(hid), aid, aktor=("ANVANDARE", str(user["id"])))
+        # Nytt elevärende från Elevkortet: eleven blir deltagare direkt (användaren 2026-10-21).
+        pid = str(form.get("person_id", "") or "").strip()
+        if pid.isdecimal() and typ in ELEVARENDE_TYPER and user["roll"] in ELEVARENDE_ROLLER:
+            from .eht import deltagare_fran_person
+            deltagare_fran_person(conn, aid, int(pid), ("ANVANDARE", str(user["id"])))
         _via_chatten(conn, form, user, "arende", aid)
         nr = conn.execute("SELECT arende_nr FROM arende WHERE id = ?", (aid,)).fetchone()[0]
         # Till ärendet, där rubriken och processen går att kontrollera och ändra direkt.
@@ -4226,6 +4382,8 @@ class RequestCtxMiddleware:
 
 app.add_middleware(RequestCtxMiddleware)
 
+from . import eht as _eht  # noqa: E402  EHT version 2: formulär, Elevkort, skolregistret (användaren 2026-10-21)
+_eht.register(app)  # före ui-vägarna, som har en väg som fångar allt annat
 from .ui import register_ui_routes
 from . import backup
 register_ui_routes(app)
@@ -4245,20 +4403,23 @@ except Exception as e:
 
 @app.get("/api/sidhjalp")
 async def sidhjalp(request: Request):
-    """Vad sidan är till för och vilket steg personen är i. Fast text, ingen AI."""
+    """Vad sidan är till för och vilket steg personen är i. Fast text, ingen AI. EHT får sidhjälpen för EHT-sidorna."""
     from . import guide
-    user = require_role(request, "ADMIN", "BESLUTSFATTARE", "REVISOR")
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE", "REVISOR", "EHT")
+    sida = request.query_params.get("sida", "/")
+    if user["roll"] == "EHT" and not re.match(r"/eht(/|$|\?)", sida):
+        raise HTTPException(404, "Ingen hjälp för den sidan.")  # EHT får bara EHT-sidornas text
     conn = get_db()
     try:
-        return {"sida": guide.sidtext(conn, user, request.query_params.get("sida", "/"))}
+        return {"sida": guide.sidtext(conn, user, sida)}
     finally:
         conn.close()
 
 
 @app.post("/api/chat")
 async def chat_post(request: Request):
-    """Hjälpchatt 'Fråga AI-handläggaren'."""
-    user = require_role(request, "ADMIN", "BESLUTSFATTARE", "REVISOR")
+    """Hjälpchatt 'Fråga AI-handläggaren'. EHT får chatten för elevärenden (eht_chatt)."""
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE", "REVISOR", "EHT")
 
     # Validera fråga
     form = dict(await request.form())
