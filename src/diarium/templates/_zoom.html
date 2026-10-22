@@ -1,0 +1,20 @@
+{# Zoomknappar till ett dokument (uppdrag B4, användaren 2026-10-22).
+
+   Användaren: "lägg till en funktion för att zooma in i ett dokument ... Nu blir det väldigt smått och svårt att se."
+
+   Makroet används av handlingssidan och av beslutsvyn. Parametern `ruta` är id:t på den ruta som visar
+   dokumentet: den får CSS-variabeln --zoom (sidornas bredd) och kan scrollas. JS:et i static/app.js
+   hittar den via data-zoom-for.
+
+   Knapparna är type="button" (de skickar inget), har svenska aria-label och procentsiffran har
+   aria-live="polite", så att en skärmläsare hör den nya nivån. Ingen inline-JS och ingen inline-CSS. #}
+{% macro zoom_bar(ruta) -%}
+<div class="zoom-bar" data-zoom-bar data-zoom-for="{{ ruta }}">
+<button type="button" class="ikonknapp zoom-knapp" data-zoom-ut aria-label="Zooma ut" title="Zooma ut">&minus;</button>
+<button type="button" class="zoom-knapp zoom-procent" data-zoom-niva aria-live="polite"
+        aria-label="Zoomnivå 100 procent, klicka för att återställa" title="Klicka för att återställa till 100 procent">100 %</button>
+<button type="button" class="ikonknapp zoom-knapp" data-zoom-in aria-label="Zooma in" title="Zooma in">+</button>
+<button type="button" class="zoom-knapp zoom-bredd" data-zoom-fit aria-label="Anpassa till bredden"
+        title="Gör sidan så bred som den visas">Anpassa till bredden</button>
+</div>
+{%- endmacro %}

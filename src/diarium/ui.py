@@ -897,13 +897,17 @@ def register_ui_routes(app):
                 "SELECT id, namn, facett, beskrivning FROM tagg WHERE godkand = 0 ORDER BY id").fetchall()
 
             from .guide import att_gora
-            from .service import notiser_sedan_sist
+            from .service import notiser_sedan_sist, auto_godkann_pa as _auto_godkann_pa
             from .idag import pagaende_processer
             html = render_template("idag.html", {
                 "active": "idag",
                 "user": user,
                 "pagaende": pagaende_processer(conn, user=user),
                 "ogranskade": [dict(r) for r in ogranskade],
+                # Automatiskt godkännande är på: hur många ingen människa har granskat (None: av).
+                "auto_godkann_antal": (conn.execute("SELECT COUNT(*) FROM handling WHERE auto_godkand_at IS NOT NULL "
+                                                    "AND gallrad_at IS NULL AND makulerad_at IS NULL").fetchone()[0]
+                                       if user["roll"] == "ADMIN" and _auto_godkann_pa(conn) else None),
                 "rattelser": [dict(r) for r in rattelser],
                 "taggforslag": [dict(r) for r in taggforslag],
                 "sedan_sist": notiser_sedan_sist(conn, user),
@@ -3113,6 +3117,11 @@ def register_ui_routes(app):
             for falt in rev_dolda & {"avsandare", "mottagare", "beskrivning"}:
                 if handling.get(falt):
                     handling[falt] = "[sekretess]"
+            # Automatiskt godkänd (användaren 2026-10-22): ingen människa har granskat den. Sidan visar den som en handling
+            # att granska, så att registratorn kan godkänna den (då syns den i det öppna diariet).
+            handling["auto_godkand"] = bool(handling.get("auto_godkand_at"))
+            if handling["auto_godkand"]:
+                handling["granskad_av"] = handling["granskad_at"] = None
             if not handling["granskad_av"]:
                 from .chatt import ai_klassning
                 handling["ai_skal"] = (ai_klassning(conn, id) or {}).get("motivering")
@@ -3297,9 +3306,23 @@ def register_ui_routes(app):
             if not 1 <= n <= doc.page_count:
                 raise HTTPException(404, "Sidan finns inte.")
             page = doc[n - 1]
+            # Valfri skala (?skala=2): sidan ritas i dubbel upplösning när användaren zoomar in (B4, 2026-10-22).
+            # Kontrollen av behörigheten sker först, så att frågan aldrig avslöjar något om filen.
+            dpi = 150
+            skald = request.query_params.get("skala")
+            if skald is not None:
+                try:
+                    faktor = int(skald)
+                except ValueError:
+                    raise HTTPException(400, "Skalan måste vara ett heltal mellan 1 och 4.",
+                                        headers={"X-Fel-Falt": "skala"})
+                if not 1 <= faktor <= 4:
+                    raise HTTPException(400, "Skalan måste vara ett heltal mellan 1 och 4.",
+                                        headers={"X-Fel-Falt": "skala"})
+                dpi = 150 * faktor
             # 150 dpi: maskad text går att läsa. En fil från en avsändare kan ha en jättestor sida: högst 5000 px.
-            skala = min(150 / 72, 5000 / max(page.rect.width, page.rect.height, 1))
-            mat = fitz.Matrix(skala, skala)
+            faktor = min(dpi / 72, 5000 / max(page.rect.width, page.rect.height, 1))
+            mat = fitz.Matrix(faktor, faktor)
             pix = page.get_pixmap(matrix=mat)
             png_data = pix.tobytes("png")
             
@@ -3813,6 +3836,7 @@ def register_ui_routes(app):
             "ai_arbetstid_fran": settings.get("ai_arbetstid_fran", "22:00"),
             "ai_arbetstid_till": settings.get("ai_arbetstid_till", "06:00"),
             "sekretess_tid": settings.get("sekretess_tid", "direkt"),
+            "auto_godkann": settings.get("auto_godkann", "av"),
             "portal": settings.get("portal", "av"),
             "kammarratt": settings.get("kammarratt", ""), "standard_kammarratt": STANDARD_KAMMARRATT,
             "huvudman_storlek": settings.get("huvudman_storlek", ""),

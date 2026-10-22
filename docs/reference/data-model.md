@@ -221,12 +221,13 @@ A document: one row per registered document. The number (`lopnr`/`id`) is never 
 | `handlingstyp` | The type of record in the plan (a row under the process); its retention decides `bevaras_till`. Empty: the longest retention in the process, so nothing is disposed of too early |
 | `kalla_ref` | The e-mail `Message-ID`, used to avoid registering the same e-mail twice |
 | `granskad_av` | Who approved the details; empty means *to review* |
+| `auto_godkand_at` | When the AI's suggestions were approved automatically (setting `auto_godkann`). Then `granskad_av` is `AI-stödet (automatiskt)`, and the document is not shown in the open diary until a person approves it, which clears this column |
 | `bevaras_till` | Earliest disposal date; empty means kept forever |
 | `gallrad_at` | When it was disposed of. The row stays; the files and personal data are removed. |
 | `makulerad_at` | When it was voided, with the reason in `makulerad_orsak` |
 | `datum_osaker` | `1` when the date of receipt is not known for sure |
 
-All columns: `id`, `arende_id`, `lopnr`, `riktning`, `allman_status`, `inkom_at`, `upprattad_at`, `kanal`, `avsandare`, `mottagare`, `beskrivning`, `sekretess_lagrum`, `sekretess_falt`, `process_kod`, `kalla_ref`, `granskad_av`, `granskad_at`, `bevaras_till`, `gallrad_at`, `fts`, `embedding`, `datum_osaker`, `makulerad_at`, `makulerad_orsak`
+All columns: `id`, `arende_id`, `lopnr`, `riktning`, `allman_status`, `inkom_at`, `upprattad_at`, `kanal`, `avsandare`, `mottagare`, `beskrivning`, `sekretess_lagrum`, `sekretess_falt`, `process_kod`, `kalla_ref`, `granskad_av`, `granskad_at`, `bevaras_till`, `gallrad_at`, `fts`, `embedding`, `datum_osaker`, `makulerad_at`, `makulerad_orsak`, `auto_godkand_at`
 
 ### `handling_tagg`
 

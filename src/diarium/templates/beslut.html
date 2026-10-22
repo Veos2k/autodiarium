@@ -5,6 +5,7 @@
 {% from "_fullmakt.html" import varning as fullmakt_varning, ombudsrad %}
 {% from "_tillbaka.html" import tillbaka_lank %}
 {% from "_steg.html" import stegrad %}
+{% from "_zoom.html" import zoom_bar %}
 {% block title %}Beslut i ärende {{ begaraner[0].arende_nr or begaraner[0].id }} - Autodiarium{% endblock %}
 {% block tillbaka %}{{ tillbaka_lank("/", "Till Idag") }}{% endblock %}
 {% block heading %}Beslut i ärende {{ begaraner[0].arende_nr or begaraner[0].id }}{% endblock %}
@@ -104,6 +105,8 @@
         {% if h.status == "DELVIS" and not h.rutor %}<p class="notis varning inget-maskat" role="status"><strong>Inget är maskat.</strong> Bedömningen är delvis sekretess, men handlingen har inga maskningsrutor. Lämnas den ut så här syns allt. Lägg till rutor över det som ska döljas, eller ändra bedömningen.</p>{% endif %}
         <details class="sidvisning"{% if h.rutor or h.status == "DELVIS" %} open{% endif %}>
             <summary>{% if h.rutor %}Föreslagen maskning ({{ h.rutor | length }} {{ "ruta" if h.rutor | length == 1 else "rutor" }}){% else %}Visa handlingen ({{ h.sidor | length }} {{ "sida" if h.sidor | length == 1 else "sidor" }}){% endif %}</summary>
+        {{ zoom_bar("zoom-b" ~ b.id ~ "-h" ~ h.id) }}
+        <div class="zoom-yta" id="zoom-b{{ b.id }}-h{{ h.id }}" data-zoom tabindex="0" aria-label="Handlingens sidor">
         <div class="sidor">
             {% for s in h.sidor %}
             <figure class="sidram" data-sida="{{ s.nr - 1 }}" data-w="{{ s.w }}" data-h="{{ s.h }}" style="aspect-ratio:{{ s.w }}/{{ s.h }}">
@@ -114,6 +117,7 @@
                 {% endfor %}
             </figure>
             {% endfor %}
+        </div>
         </div>
         </details>
         {% elif h.fil_id %}

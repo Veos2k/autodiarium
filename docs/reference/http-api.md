@@ -65,7 +65,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `GET` | `/diarieutdrag.csv` | ADMIN | Registry extract for the public, as CSV (secret fields left out) |
 | `GET` | `/favicon.ico` | public | The icon |
 | `GET` | `/filer/{fil_id}` | logged in (REVISOR reads) | Download a file (files from senders are never shown inline as HTML or SVG) |
-| `GET` | `/filer/{fil_id}/sida/{n}.png` | ADMIN, BESLUTSFATTARE | A PDF page as an image (for masking) |
+| `GET` | `/filer/{fil_id}/sida/{n}.png` | ADMIN, BESLUTSFATTARE | A PDF page as an image (for masking). Optional `?skala=2` renders the page twice as sharp (150 to 600 dpi, at most 5000 px); an invalid scale gives 400. The access check comes first, so a role without access gets the same answer as before |
 | `GET` | `/hamta/{token}` | public (the link) | The public download page for a released decision (opening it does not count as a download) |
 | `POST` | `/hamta/{token}` | public (the link) | Download the released documents (counts as one use); refused (410) if the request has become sensitive since the link was made |
 | `GET` | `/handlingar/{id}` | logged in (REVISOR reads) | A document |

@@ -1,0 +1,196 @@
+"""Zoom i dokument som visas i Autodiarium (uppdrag B4).
+
+Användaren 2026-10-22: "lägg till en funktion för att zooma in i ett dokument, typ pdf-tjänsteanteckningar och
+alla andra dokument som ska maskas eller bara kontrolleras. Nu blir det väldigt smått och svårt att se."
+
+Testerna går via HTTP (inga SQL-fixturer, T1): handlingssidan och beslutsvyn ska ha zoomknappar runt
+dokumentet, den nya HTML:en får inte ha inline-JS eller inline-CSS (CSP), och sidbilden ska kunna renderas
+skarpare med ?skala=2 utan att behörighetskontrollen ändras.
+"""
+import re
+import sqlite3
+import struct
+
+from bs4 import BeautifulSoup
+
+from test_ui_flows import env, logga_in  # noqa: F401
+
+FILTER = "/sida/1.png"
+
+
+def cell(db, sql, parametrar=()):
+    """En fråga, en cell: första kolumnen på första raden."""
+    c = sqlite3.connect(db)
+    try:
+        return c.execute(sql, parametrar).fetchone()[0]
+    finally:
+        c.close()
+
+
+def pdf_fil(db):
+    """Id på en PDF i demodatabasen och dess handling.
+
+    Handlingen är granskad, så att förhandsvisningen av filen syns på handlingssidan.
+    """
+    fid = cell(db, "SELECT f.id FROM fil f JOIN handling h ON h.id = f.handling_id "
+                   "WHERE f.mime = 'application/pdf' AND f.roll = 'ORIGINAL' AND h.granskad_av IS NOT NULL "
+                   "ORDER BY f.id LIMIT 1")
+    return fid, cell(db, "SELECT handling_id FROM fil WHERE id = ?", (fid,))
+
+
+def begaran_med_rutor(db):
+    """Id på en begäran som väntar på beslut och har maskningsrutor (demodatabasens begäran 3)."""
+    return cell(db, "SELECT bh.begaran_id FROM begaran_handling bh JOIN begaran b ON b.id = bh.begaran_id "
+                    "JOIN fil f ON f.handling_id = bh.handling_id JOIN maskning m ON m.fil_id = f.id "
+                    "WHERE b.status = 'NY' GROUP BY bh.begaran_id ORDER BY bh.begaran_id LIMIT 1")
+
+
+def png_storlek(data):
+    """Bredd och höjd i pixlar, lästa ur PNG-headern (IHDR)."""
+    assert data[:8] == b"\x89PNG\r\n\x1a\n", "svarar ska vara en PNG"
+    return struct.unpack(">II", data[16:24])
+
+
+def zoom_bar(soup):
+    """Zoommenyn (knapparna) på sidan."""
+    return soup.select_one(".zoom-bar")
+
+
+def zoom_ruta(soup, bar):
+    """Rutan som visar dokumentet: den som zoommenyn hör ihop med."""
+    assert bar is not None, "zoommenyn saknas"
+    yta = soup.find(id=bar["data-zoom-for"])
+    assert yta is not None, f"rutan {bar['data-zoom-for']} saknas"
+    assert yta.has_attr("data-zoom"), "dokumentrutan ska gå att zooma"
+    return yta
+
+
+def test_handlingssidan_har_zoomknappar_runt_dokumentet(env):
+    client, db = env
+    logga_in(client, "ADMIN")
+    _fid, hid = pdf_fil(db)
+    r = client.get(f"/handlingar/{hid}")
+    assert r.status_code == 200, r.text
+    soup = BeautifulSoup(r.text, "html.parser")
+    bar = zoom_bar(soup)
+    assert bar is not None, "handlingssidan ska ha zoomknappar"
+    assert bar.find("button", attrs={"aria-label": "Zooma ut"}), "knapp för att zooma ut saknas"
+    assert bar.find("button", attrs={"aria-label": "Zooma in"}), "knapp för att zooma in saknas"
+    assert bar.find("button", attrs={"aria-label": "Anpassa till bredden"}), "knapp för att anpassa till bredden saknas"
+    procent = bar.find(attrs={"aria-live": "polite"})
+    assert procent is not None, "procentsiffran ska vara uppläst för skärmläsare"
+    assert procent.get_text(strip=True) == "100 %", "startnivån ska vara 100 procent"
+    assert procent.name == "button", "procentsiffran ska återställa zoomen när man klickar på den"
+    # Knapparna ska ligga i samma ruta som dokumentet.
+    ruta = zoom_ruta(soup, bar)
+    assert ruta.select("img[src*='/sida/']"), "dokumentrutan ska innehålla sidbilderna"
+
+
+def test_beslutsvyn_har_zoomknappar_runt_dokumentet(env):
+    client, db = env
+    logga_in(client, "ADMIN")
+    bid = begaran_med_rutor(db)
+    r = client.get(f"/beslut/{bid}")
+    assert r.status_code == 200, r.text
+    soup = BeautifulSoup(r.text, "html.parser")
+    bar = zoom_bar(soup)
+    assert bar is not None, "beslutsvyn ska ha zoomknappar"
+    assert bar.find("button", attrs={"aria-label": "Zooma ut"})
+    assert bar.find("button", attrs={"aria-label": "Zooma in"})
+    assert bar.find("button", attrs={"aria-label": "Anpassa till bredden"})
+    procent = bar.find(attrs={"aria-live": "polite"})
+    assert procent is not None and procent.get_text(strip=True) == "100 %"
+    ruta = zoom_ruta(soup, bar)
+    assert ruta.select("img.sida"), "dokumentrutan ska innehålla sidbilderna"
+
+
+def test_den_nya_htmlen_har_ingen_inline_js_eller_inline_css(env):
+    """CSP: ingen inline-JS och ingen inline-CSS i den nya HTML:en."""
+    client, db = env
+    logga_in(client, "ADMIN")
+    _fid, hid = pdf_fil(db)
+    r = client.get(f"/handlingar/{hid}")
+    assert r.status_code == 200, r.text
+    soup = BeautifulSoup(r.text, "html.parser")
+    bar = zoom_bar(soup)
+    assert bar is not None
+    html = str(bar)
+    assert "style=" not in html, "inline-CSS i zoommenyn"
+    assert "onclick=" not in html and "onchange=" not in html, "inline-JS i zoommenyn"
+    for knapp in bar.find_all("button"):
+        assert knapp.get("type") == "button", "zoomknapparna ska vara type=button"
+        assert knapp.get("aria-label"), "zoomknapparna ska ha ett svenskt aria-label"
+
+
+def test_zoomen_andar_bredden_och_inte_transform(env):
+    """Maskrutornas koordinater räknas från getBoundingClientRect(): zoomen får inte flytta dem.
+
+    Beviset: CSS:en använder --zoom för sidornas bredd, och ingen transform: scale.
+    """
+    client, _db = env
+    logga_in(client, "ADMIN")
+    r = client.get("/static/app.css")
+    assert r.status_code == 200, r.text
+    css = r.text
+    assert "--zoom" in css, "zoomen ska styras med CSS-variabeln --zoom"
+    assert "var(--zoom" in css, "sidornas bredd ska räknas från --zoom"
+    # Kommentarerna i CSS:en räknas inte: det är själva reglerna som gäller.
+    regler = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    zoom_css = regler[regler.index("--zoom"):]
+    assert "transform: scale" not in zoom_css, "zoomen får inte göras med transform: scale"
+    assert "transform:scale" not in zoom_css, "zoomen får inte göras med transform:scale"
+
+
+def test_maskrutorna_star_i_procent_sa_de_foljer_med_zoomen(env):
+    """Rutornas läge anges i procent av sidan: då följer de med när sidan blir större."""
+    client, db = env
+    logga_in(client, "ADMIN")
+    bid = begaran_med_rutor(db)
+    r = client.get(f"/beslut/{bid}")
+    assert r.status_code == 200, r.text
+    soup = BeautifulSoup(r.text, "html.parser")
+    rutor = soup.select(".maskruta")
+    assert rutor, "beslutsvyn ska visa maskningsrutor"
+    for ruta in rutor:
+        stil = ruta.get("style") or ""
+        assert "left:" in stil and "%" in stil, f"maskrutan ska ligga i procent: {stil}"
+        assert "transform" not in stil, "maskrutan får inte flyttas med en transform"
+
+
+def test_sidan_kan_renderas_skaprare_med_skala(env):
+    """?skala=2 ger en större bild (skarpare) än utan parametern."""
+    client, db = env
+    logga_in(client, "ADMIN")
+    fid, _hid = pdf_fil(db)
+    r = client.get(f"/filer/{fid}{FILTER}")
+    assert r.status_code == 200, r.text
+    assert r.headers.get("content-type", "").startswith("image/png"), r.headers.get("content-type")
+    liten = png_storlek(r.content)
+    r2 = client.get(f"/filer/{fid}{FILTER}?skala=2")
+    assert r2.status_code == 200, r2.text
+    stor = png_storlek(r2.content)
+    assert stor[0] > liten[0] and stor[1] > liten[1], f"skala=2 ska ge en större bild: {liten} -> {stor}"
+    assert liten[0] * 2 <= stor[0] <= liten[0] * 2 + 2, f"skala=2 ska fördubbla bredden: {liten} -> {stor}"
+
+
+def test_ogiltig_skala_avvisas_eller_begransas(env):
+    client, db = env
+    logga_in(client, "ADMIN")
+    fid, _hid = pdf_fil(db)
+    for ogiltigt in ("abc", "0", "-1", "10", "1,5", ""):
+        r = client.get(f"/filer/{fid}{FILTER}?skala={ogiltigt}")
+        assert r.status_code in (400, 404), f"skala={ogiltigt!r} ska inte ge en bild: {r.status_code}"
+        if r.status_code == 400:
+            assert "skala" in r.text.lower(), f"felet ska nämna parametern: {r.text[:200]}"
+            assert r.headers.get("X-Fel-Falt") == "skala", "felet ska peka ut fältet (projektets regel)"
+
+
+def test_revisor_far_samma_svar_som_forut(env):
+    """Negativ roll: revisorn kommer inte åt sidbilderna, och ?skala ändrar inte det."""
+    client, db = env
+    fid, _hid = pdf_fil(db)
+    logga_in(client, "REVISOR")
+    utan = client.get(f"/filer/{fid}{FILTER}")
+    med = client.get(f"/filer/{fid}{FILTER}?skala=2")
+    assert utan.status_code == med.status_code == 403, (utan.status_code, med.status_code)
+    assert med.status_code == 403, "revisorn ska inte få en skarpare bild heller"

@@ -39,8 +39,10 @@ def test_begard_forst_och_forslag_som_rattelse_pa_granskad(tmp_path):
     assert s.sekretess_att_prova(conn, dag) == [sist]
     natt = datetime(2027, 3, 1, 23)
     assert s.sekretess_att_prova(conn, natt, max_antal=3)[0] == sist
-    # granskad handling: förslaget blir en rättelse, inget ändras på handlingen
-    conn.execute("UPDATE handling SET granskad_av = '1', sekretess_lagrum = NULL, sekretess_falt = NULL WHERE id = ?", (sist,))
+    # granskad inkommen handling: förslaget blir en rättelse, inget ändras på handlingen. (En egen, upprättad handling
+    # får markeringen direkt sedan 2026-10-22, se test_auto_godkann.py.)
+    conn.execute("UPDATE handling SET granskad_av = '1', riktning = 'INKOMMEN', sekretess_lagrum = NULL, sekretess_falt = NULL "
+                 "WHERE id = ?", (sist,))
     conn.commit()
     assert s.sekretess_forslag_spara(conn, sist, ["OSL 23:2"], [], "test", ("AI", None)) == "rattelse"
     rad = conn.execute("SELECT sekretess_lagrum, sekretess_ai_at, sekretess_ai_begard_at FROM handling WHERE id = ?", (sist,)).fetchone()

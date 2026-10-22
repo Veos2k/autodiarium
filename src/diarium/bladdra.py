@@ -4,7 +4,8 @@ Bläddra visar diariet som ett träd: process (ur informationshanteringsplanen) 
 med taggarna som filter. Det öppna diariet (portalen) är samma träd utan inloggning, men bara med det som är säkert
 att visa för vem som helst:
 
-- Handlingen är granskad och godkänd av en människa, allmän (ALLMAN), inte gallrad och inte makulerad.
+- Handlingen är granskad och godkänd av en människa, allmän (ALLMAN), inte gallrad och inte makulerad. Ett automatiskt
+  godkännande (inställningen auto_godkann) räcker inte: allt som lämnas ut kontrolleras av en människa (2026-10-22).
 - Utan sekretessmarkering: sekretessen är prövad (av AI-stödet eller en människa). Då visas PDF-versionen.
 - Med sekretessmarkering: bara den maskerade versionen ur ett beslut om en begäran enligt offentlighetsprincipen,
   där inga sekretessbelagda uppgifter lämnades ut till just den sökande. Finns ingen sådan visas handlingen inte.
@@ -75,7 +76,7 @@ def villkor(conn, publik):
     if not publik:
         return "h.gallrad_at IS NULL AND h.makulerad_at IS NULL", []
     maskade = list(publika_maskade(conn))
-    sql = ("h.gallrad_at IS NULL AND h.makulerad_at IS NULL AND h.granskad_av IS NOT NULL "
+    sql = ("h.gallrad_at IS NULL AND h.makulerad_at IS NULL AND h.granskad_av IS NOT NULL AND h.auto_godkand_at IS NULL "
            "AND h.allman_status = 'ALLMAN' AND " + _INTE_BEGARAN + " AND ((" + _UTAN_MARKERING + " AND " + _PROVAD
            + " AND (" + _INTE_ELEVARENDE + " OR " + _PROVAD_AV_MANNISKA + "))"
            + (f" OR h.id IN ({','.join('?' * len(maskade))})" if maskade else "") + ")")

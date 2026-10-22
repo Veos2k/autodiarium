@@ -422,8 +422,22 @@ async def installningar_uppgifter_post(request: Request):
             mal_andrat = False
             for key in [n for n, _, _ in UPPGIFTER] + ["avgift_kopia_kr_per_sida", "avgift_fri_sidor", "avgift_grund_kr", "swish_nummer",
                                                        "mal_utan_sekretess_dagar", "mal_med_sekretess_dagar", "kammarratt",
-                                                       "ai_arbetstid_fran", "ai_arbetstid_till", "sekretess_tid", "portal"]:
+                                                       "ai_arbetstid_fran", "ai_arbetstid_till", "sekretess_tid", "portal",
+                                                       "auto_godkann"]:
                 if key not in body:
+                    continue
+                if key == "auto_godkann":
+                    # AI-stödets förslag godkänns automatiskt (användaren 2026-10-22). Av som standard. En människa
+                    # kontrollerar ändå allt innan det lämnas ut eller syns i det öppna diariet.
+                    val = str(body[key])
+                    if val not in ("av", "pa"):
+                        raise HTTPException(400, "Välj av eller på.", headers={"X-Fel-Falt": key})
+                    fore = conn.execute("SELECT varde FROM installning WHERE nyckel = 'auto_godkann'").fetchone()
+                    if (fore["varde"] if fore else "av") == val:
+                        continue
+                    conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('auto_godkann', ?)", (val,))
+                    logg(conn, "ANVANDARE", "UPDATE", "installning", "auto_godkann", aktor_id=str(user["id"]),
+                         fore=fore["varde"] if fore else "av", efter=val)
                     continue
                 if key == "portal":
                     # Det öppna diariet för allmänheten, utan inloggning (användaren 2026-10-10). Av som standard.

@@ -295,6 +295,8 @@ def sok_lista(conn, params, sida=1, per_sida=PER_SIDA):
         villkor.append("h.granskad_av IS NULL")
     elif g("granskning") == "granskad":
         villkor.append("h.granskad_av IS NOT NULL")
+    elif g("granskning") == "auto":  # godkänd automatiskt, ingen människa har granskat (användaren 2026-10-22)
+        villkor.append("h.auto_godkand_at IS NOT NULL")
     if g("allman") in ("ALLMAN", "RINGA_BETYDELSE", "EJ_ALLMAN", "FORE_2027"):
         villkor.append("h.allman_status = ?"); param.append(g("allman"))
     if g("process"):

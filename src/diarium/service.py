@@ -522,7 +522,32 @@ def klassa(conn, handling_id, avsikt, allman_status, process_kod,
         # Uppdatera FTS
         fts_uppdatera(conn, handling_id, beskrivning)
         begaran_tidsmal_uppdatera_for_handling(conn, handling_id, aktor)
+        if aktor[0] == "AI" and auto_godkann_pa(conn):
+            auto_godkann(conn, handling_id, aktor)
     return handling_id
+
+
+# --- Automatiskt godkännande (användaren 2026-10-22) ---------------------------------------------------------------
+# Ett val i Inställningar, av som standard: AI-stödets förslag godkänns direkt för allt som kommer in eller skapas.
+# Det går, eftersom allt kontrolleras av en människa innan det lämnas ut: i prövningen av en begäran, och innan en
+# handling syns i det öppna diariet (bladdra.villkor kräver en människas godkännande).
+AUTO_GODKAND_AV = "AI-stödet (automatiskt)"
+
+
+def auto_godkann_pa(conn) -> bool:
+    r = conn.execute("SELECT varde FROM installning WHERE nyckel = 'auto_godkann'").fetchone()
+    return bool(r and r[0] == "pa")
+
+
+def auto_godkann(conn, handling_id, aktor=("AI", "AI")):
+    """Godkänn AI-stödets förslag automatiskt. Anroparen har en öppen transaktion (with conn)."""
+    nu = stockholm_now().isoformat()
+    if conn.execute("UPDATE handling SET granskad_av = ?, granskad_at = ?, auto_godkand_at = ? WHERE id = ? "
+                    "AND granskad_av IS NULL AND gallrad_at IS NULL AND makulerad_at IS NULL",
+                    (AUTO_GODKAND_AV, nu, nu, handling_id)).rowcount:
+        logg(conn, aktor[0], "UPDATE", "handling", handling_id,
+             efter=json.dumps({"granskad_av": AUTO_GODKAND_AV, "automatiskt": True}, ensure_ascii=False),
+             orsak="Automatiskt godkännande är på i Inställningar.", aktor_id=aktor[1])
 
 
 # --- AI:s nattliga sekretessprövning ---------------------------------------------------------------------------
@@ -629,6 +654,12 @@ def sekretess_forslag_spara(conn, handling_id, lagrum, falt, motivering, aktor, 
         raise ValueError(f"handling {handling_id} finns inte")
     nu = stockholm_now().isoformat()
     granskad = row["granskad_av"] is not None
+    # En egen (upprättad) eller automatiskt godkänd handling: AI-stödets markering sparas direkt, och en människa prövar
+    # den vid en begäran (användaren 2026-10-22). En markering döljer mer i diariet, aldrig mindre. Har en människa själv
+    # satt sekretessen blir det ett rättelseförslag som förut.
+    if granskad and (row["riktning"] == "UPPRATTAD" or row["auto_godkand_at"]) and not (
+            {"sekretess_lagrum", "sekretess_falt"} & person_satta_falt(conn, handling_id)):
+        granskad = False
 
     with conn:
         if not lagrum:
@@ -769,7 +800,7 @@ def ai_traffsakerhet(conn):
     Returnerar {färg: {"granskade", "utan_andring", "andel", "falt": {fält: antal}}}."""
     ut = {n: {"granskade": 0, "utan_andring": 0, "andel": None, "falt": {}} for n in SAKERHET_ORDNING}
     for h in conn.execute("SELECT id, ai_sakerhet FROM handling WHERE ai_sakerhet IS NOT NULL AND granskad_av IS NOT NULL "
-                          "AND gallrad_at IS NULL"):
+                          "AND auto_godkand_at IS NULL AND gallrad_at IS NULL"):  # bara det en människa har granskat
         ai = conn.execute("SELECT MAX(id) FROM audit_logg WHERE tabell = 'handling' AND rad_id = ? AND aktor_typ = 'AI' "
                           "AND atgard = 'UPDATE' AND efter LIKE '%\"sakerhet\"%'", (str(h[0]),)).fetchone()[0]
         if ai is None:
@@ -1643,7 +1674,8 @@ def handling_andra(conn, handling_id, nya, aktor=("ANVANDARE", None), godkann_av
                                  [(handling_id, t) for t in efter["taggar"]])
             if "beskrivning" in andrat:
                 fts_uppdatera(conn, handling_id, efter["beskrivning"])
-            kanal = ("andring efter granskning" if h["granskad_av"] else "granskning") + (f" via {via}" if via else "")
+            kanal = ("andring efter granskning" if h["granskad_av"] and not h["auto_godkand_at"] else "granskning") + (
+                f" via {via}" if via else "")
             orsak = None
             if kontroll:
                 orsak = f"Anledning: {kontroll['skal']} AI-stödet {_AI_KONTROLL[kontroll['ai_instammer']]}: {kontroll['ai_kommentar'] or ''}".strip()
@@ -1655,8 +1687,9 @@ def handling_andra(conn, handling_id, nya, aktor=("ANVANDARE", None), godkann_av
                  aktor_id=aktor[1])
             if "sekretess_lagrum" in andrat:
                 begaran_tidsmal_uppdatera_for_handling(conn, handling_id, aktor)
-        if godkann_av and not h["granskad_av"]:
-            conn.execute("UPDATE handling SET granskad_av = ?, granskad_at = ?, datum_osaker = 0 WHERE id = ?",
+        # En automatiskt godkänd handling godkänns av en människa på samma sätt (då syns den i det öppna diariet).
+        if godkann_av and (not h["granskad_av"] or h["auto_godkand_at"]):
+            conn.execute("UPDATE handling SET granskad_av = ?, granskad_at = ?, datum_osaker = 0, auto_godkand_at = NULL WHERE id = ?",
                          (godkann_av, stockholm_now().isoformat(), handling_id))
             logg(conn, aktor[0], "UPDATE", "handling", handling_id,
                  efter=json.dumps({"granskad_av": godkann_av}, ensure_ascii=False), aktor_id=aktor[1])
@@ -2964,7 +2997,7 @@ def granska(conn, handling_ids, granskad_av):
     klara = []
     with conn:
         for hid in handling_ids:
-            if conn.execute("UPDATE handling SET granskad_av = ?, granskad_at = ? WHERE id = ? "
+            if conn.execute("UPDATE handling SET granskad_av = ?, granskad_at = ?, auto_godkand_at = NULL WHERE id = ? "
                             "AND gallrad_at IS NULL AND makulerad_at IS NULL", (granskad_av, now, hid)).rowcount:
                 klara.append(hid)
         if klara:

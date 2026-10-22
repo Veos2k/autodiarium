@@ -675,6 +675,10 @@ def _nya_kolumner(conn):
     # En upprättad handling har ingen avsändare: det här fältet visas i stället.
     if h_cols and "upprattad_av" not in h_cols:
         conn.execute("ALTER TABLE handling ADD COLUMN upprattad_av TEXT")
+    # När AI-stödets förslag godkändes automatiskt (inställningen auto_godkann, användaren 2026-10-22). NULL: en människa
+    # godkände, eller handlingen är inte godkänd. En automatiskt godkänd handling syns inte i det öppna diariet.
+    if h_cols and "auto_godkand_at" not in h_cols:
+        conn.execute("ALTER TABLE handling ADD COLUMN auto_godkand_at TEXT")
     # nya kolumner för maskning
     mask_cols = [r[1] for r in conn.execute("PRAGMA table_info(maskning)")]
     if mask_cols and "skapad_av" not in mask_cols:

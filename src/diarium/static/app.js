@@ -1585,3 +1585,100 @@ document.addEventListener('change', e => {
         if (falt) uppdatera(falt);
     });
 })();
+
+// ===== B4: zoom i dokument (användaren 2026-10-22) =====
+// "lägg till en funktion för att zooma in i ett dokument ... Nu blir det väldigt smått och svårt att se."
+// Zoomen ändrar sidornas BREDD (variabeln --zoom på dokumentrutan), inte en transform: scale.
+// Då stämmer getBoundingClientRect() fortfarande, så maskningsrutorna (i procent av sidan) ligger kvar
+// där de låg, och muskoordinaterna när man ritar en ny maskningsruta stämmer.
+(() => {
+    const MIN = 0.5, MAX = 3, STEG = 0.25;   // 50–300 procent, i steg om 25
+    const SKARP_OVER = 1.5;                    // över 150 procent hämtas sidan i dubbel upplösning (?skala=2)
+
+    const avrunda = z => Math.round(z * 100) / 100;
+
+    // Sidbilderna hämtas om i högre upplösning när zoomen blir stor: annars blir de suddiga.
+    function skarp_bilder(yta, z) {
+        yta.querySelectorAll('img').forEach(img => {
+            const grund = img.dataset.zoomSrc || (img.dataset.zoomSrc = img.getAttribute('src') || '');
+            if (!/\/sida\/\d+\.png$/.test(grund.split('?')[0])) return;   // bara PDF-sidor
+            const har = grund.indexOf('?') >= 0;
+            const ny = z > SKARP_OVER ? grund + (har ? '&' : '?') + 'skala=2' : grund;
+            if (img.getAttribute('src') !== ny) img.setAttribute('src', ny);
+        });
+    }
+
+    // "Anpassa till bredden": sidan ska fylla rutans bredd. Mätas vid 100 procent och räknas om.
+    function anpassa(yta) {
+        const z0 = Number(yta.dataset.zoom) || 1;
+        const sl = yta.scrollLeft, st = yta.scrollTop;
+        yta.style.setProperty('--zoom', 1);
+        const stil = getComputedStyle(yta);
+        const ruta = yta.clientWidth - (parseFloat(stil.paddingLeft) || 0) - (parseFloat(stil.paddingRight) || 0);
+        // Det som ska fylla bredden är sidan (med sin marginal), inte rutnätet runt den.
+        const sida = yta.querySelector('figure') || yta.querySelector('img');
+        let innehall = 0;
+        if (sida) {
+            const s2 = getComputedStyle(sida);
+            innehall = sida.offsetWidth + (parseFloat(s2.marginLeft) || 0) + (parseFloat(s2.marginRight) || 0);
+        }
+        yta.style.setProperty('--zoom', z0);
+        yta.scrollLeft = sl; yta.scrollTop = st;
+        if (!ruta || !innehall) return 1;
+        return ruta / innehall;
+    }
+
+    document.querySelectorAll('[data-zoom-bar]').forEach(bar => {
+        const yta = document.getElementById(bar.dataset.zoomFor);
+        if (!yta || yta.dataset.zoomKlar) return;
+        yta.dataset.zoomKlar = '1';
+        const procent = bar.querySelector('[data-zoom-niva]');
+        yta.dataset.zoom = '1';
+
+        const nuvarande = () => Number(yta.dataset.zoom) || 1;
+
+        function satt(z) {
+            z = Math.min(MAX, Math.max(MIN, avrunda(Math.round(z / STEG) * STEG)));
+            const gammalt = nuvarande();
+            if (z === gammalt) return;
+            // Samma punkt i dokumentet ska ligga mitt i vyn efteråt (om man redan skrollat).
+            const cx = yta.scrollLeft + yta.clientWidth / 2;
+            const cy = yta.scrollTop + yta.clientHeight / 2;
+            const skrolladX = yta.scrollLeft > 0, skrolladY = yta.scrollTop > 0;
+            const faktor = z / gammalt;
+            yta.style.setProperty('--zoom', z);
+            yta.dataset.zoom = z;
+            yta.scrollLeft = skrolladX ? cx * faktor - yta.clientWidth / 2 : 0;
+            yta.scrollTop = skrolladY ? cy * faktor - yta.clientHeight / 2 : 0;
+            if (procent) {
+                const text = Math.round(z * 100) + ' %';
+                procent.textContent = text;
+                procent.setAttribute('aria-label', 'Zoomnivå ' + text + ', klicka för att återställa');
+            }
+            skarp_bilder(yta, z);
+        }
+
+        bar.querySelector('[data-zoom-in]')?.addEventListener('click', () => satt(nuvarande() + STEG));
+        bar.querySelector('[data-zoom-ut]')?.addEventListener('click', () => satt(nuvarande() - STEG));
+        procent?.addEventListener('click', () => satt(1));
+        bar.querySelector('[data-zoom-fit]')?.addEventListener('click', () => satt(anpassa(yta)));
+
+        // Ctrl/⌘ + mushjul över dokumentet zoomar (annars scrollar man som vanligt).
+        yta.addEventListener('wheel', e => {
+            if (!e.ctrlKey && !e.metaKey) return;
+            e.preventDefault();
+            satt(nuvarande() + (e.deltaY < 0 ? STEG : -STEG));
+        }, {passive: false});
+
+        // Kortkommandon när dokumentytan (eller en knapp i zoommenyn) har fokus: plus, minus och noll.
+        const tangent = e => {
+            if (e.ctrlKey || e.metaKey || e.altKey) return;
+            const k = e.key;
+            if (k === '+' || k === '=') { satt(nuvarande() + STEG); e.preventDefault(); }
+            else if (k === '-' || k === '_') { satt(nuvarande() - STEG); e.preventDefault(); }
+            else if (k === '0') { satt(1); e.preventDefault(); }
+        };
+        yta.addEventListener('keydown', tangent);
+        bar.addEventListener('keydown', tangent);
+    });
+})();

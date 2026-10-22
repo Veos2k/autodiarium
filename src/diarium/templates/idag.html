@@ -54,6 +54,7 @@
 <section class="kort fas-yta fas-in{% if not ogranskade %} tom{% endif %}" id="granska-kort" aria-labelledby="att-granska-rubrik">
 <p class="fas fas-in">Ta emot</p>
 <div class="rubrik-hjalp"><h2 id="att-granska-rubrik">Att granska</h2>{% if ogranskade %}{% call hjalp("granska-tips", "Hur granskar jag?") %}{% if not ogranskade|selectattr("ai_sakerhet")|list %}Öppna handlingarna en och en, kontrollera uppgifterna och godkänn. AI-stödet har inte föreslagit något för dem.{% else %}AI-stödet har föreslagit uppgifter för de här handlingarna. Färgen visar hur noga du behöver granska: <span class="sakerhet sakerhet-GRON">Grön</span> AI-stödet var säkert, <span class="sakerhet sakerhet-GUL">Gul</span> kontrollera det som står på handlingen, <span class="sakerhet sakerhet-ROD">Röd</span> granska noga. De gröna är redan markerade. Titta igenom dem och klicka <strong>Godkänn markerade</strong>. Gula och röda öppnar du och kontrollerar en och en.{% endif %}{% endcall %}{% endif %}</div>
+{% if auto_godkann_antal is not none %}<p class="ledtext" id="auto-godkann-rad">Automatiskt godkännande är på: AI-stödets förslag godkänns direkt. {% if auto_godkann_antal %}<a href="/sok?granskning=auto">{{ auto_godkann_antal }} {{ "handling" if auto_godkann_antal == 1 else "handlingar" }}</a> har ingen människa granskat än. De syns inte i det öppna diariet förrän du har granskat dem.{% endif %} <a href="/installningar#auto-godkann">Ändra</a></p>{% endif %}
 {% if ogranskade %}
 
 <form hx-post="/api/granska" hx-disabled-elt="button">

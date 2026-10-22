@@ -379,6 +379,19 @@
 <section class="installning-grupp" aria-labelledby="grupp-ai">
 <h2 class="grupp-rubrik" id="grupp-ai">AI-stödet</h2>
 <p class="grupp-text">När AI-stödet arbetar och hur ofta det har rätt.</p>
+<details class="installning" id="auto-godkann">
+<summary><h3>Godkänna automatiskt</h3><span class="kort-om">Om AI-stödets förslag behöver godkännas av en människa</span><span class="del-status">{% if auto_godkann == "pa" %}<span class="badge badge-varning">På</span>{% else %}<span class="badge">Av</span>{% endif %}</span></summary>
+<p>Som standard granskar och godkänner registratorn varje ny handling under Att granska på Idag. Slår du på det här godkänns AI-stödets förslag direkt, för allt som kommer in eller skapas.</p>
+<p>En människa kontrollerar ändå allt innan det lämnas ut. Vid en begäran prövar en beslutsfattare varje handling och sekretessen. En automatiskt godkänd handling syns inte i det öppna diariet förrän registratorn har granskat och godkänt den. Hittar AI-stödet sekretess i en godkänd handling sparas markeringen direkt, och den prövas vid en begäran.</p>
+<form data-autospara hx-post="/api/installningar/uppgifter" hx-trigger="change" hx-target="#sparat-auto-godkann">
+    <span id="sparat-auto-godkann" class="sparat" role="status" aria-live="polite"></span>
+    <fieldset><legend>Godkänn AI-stödets förslag automatiskt</legend>
+        <label><input type="radio" name="auto_godkann" value="av"{% if auto_godkann != "pa" %} checked{% endif %}> Av: en människa godkänner varje handling</label>
+        <label><input type="radio" name="auto_godkann" value="pa"{% if auto_godkann == "pa" %} checked{% endif %}> På: förslagen godkänns direkt</label>
+    </fieldset>
+</form>
+</details>
+
 <details class="installning" id="ai-arbetstid">
 <summary><h3>AI-stödets arbetstid</h3><span class="kort-om">När AI-stödet får arbeta</span></summary>
 <form data-autospara hx-post="/api/installningar/uppgifter" hx-disabled-elt="button"

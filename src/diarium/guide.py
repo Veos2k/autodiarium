@@ -180,6 +180,17 @@ def att_gora(conn, user, now=None):
             ut.append(("prova", f"{n} {'begäran väntar' if n == 1 else 'begäranden väntar'} på beslut, men du får inte "
                        "besluta än. Du behöver finnas med i ett underskrivet delegationsbeslut. Fråga registratorn",
                        "/sa-arbetar-vi", "", 9, "ej-delegation"))
+    # Den som lade till en handling och inte själv granskar ser att den väntar på registratorn (användaren 2026-10-22).
+    if roll != "ADMIN":
+        egna = [r[0] for r in conn.execute(
+            "SELECT h.id FROM handling h WHERE h.granskad_av IS NULL AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL "
+            "AND EXISTS (SELECT 1 FROM audit_logg l WHERE l.tabell = 'handling' AND l.rad_id = CAST(h.id AS TEXT) "
+            "AND l.atgard = 'CREATE' AND l.aktor_typ = 'ANVANDARE' AND l.aktor_id = ?) ORDER BY h.id", (str(uid),))]
+        if egna:
+            n = len(egna)
+            ut.append(("in", f"{n} {'handling som du lade till väntar' if n == 1 else 'handlingar som du lade till väntar'} "
+                       f"på att registratorn granskar {'den' if n == 1 else 'dem'}", f"/handlingar/{egna[0]}", "", 6,
+                       "egna-granskas"))
     # Granska: led direkt till den första granskningen
     # Bara registratorn granskar. Beslutsfattaren ser handlingarna men ändrar inte uppgifterna.
     first_ogranskad = nasta_ogranskad(conn) if roll == "ADMIN" else None

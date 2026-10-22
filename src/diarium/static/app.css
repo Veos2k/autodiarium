@@ -2031,3 +2031,23 @@ fieldset.eht-flerval > details.hjalp { grid-column: 1 / -1; }
 /* Hopfällda listor i EHT ("Visa alla"): under tabellen, med en tydlig avgränsning. */
 details.eht-visa-alla { margin-top: .35rem; }
 details.eht-visa-alla > .tabellram, details.eht-visa-alla > ol { margin-top: .5rem; }
+
+/* ===== B4: zoom i dokument (användaren 2026-10-22) =====
+   "lägg till en funktion för att zooma in i ett dokument ... Nu blir det väldigt smått och svårt att se."
+
+   Zoomen ändrar sidornas BREDD (variabeln --zoom), inte en transform: scale. Då stämmer
+   getBoundingClientRect() fortfarande, så maskningsrutorna (i procent av sidan) ligger kvar där de låg
+   och muskoordinaterna vid ritning av en ny ruta stämmer. */
+.zoom-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin: .5rem 0; }
+.zoom-knapp { font-size: 1rem; line-height: 1; min-height: 2.1rem; padding: .25rem .55rem; }
+.zoom-procent { min-width: 4.5rem; font-variant-numeric: tabular-nums; }
+.zoom-bredd { font-size: .85rem; }
+/* Dokumentrutan kan scrollas i sidled (och är tangentbordsbar: plus, minus och noll zoomar). */
+.zoom-yta { overflow: auto; max-height: 80vh; }
+.zoom-yta:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+/* Handlingssidan: sidorna fyller rutans bredd, och zoomen gör dem bredare (då skrollar man i sidled). */
+main figure.forhand img { max-width: none; width: calc(100% * var(--zoom, 1)); }
+/* Beslutsvyn: figuren runt sidan växer med zoomen. Webbläsarens egen marginal (1em 40px) skalas också,
+   så att sidan blir lika stor proportionellt som vid 100 procent och rutnätet ser likadana ut som förut. */
+.granska-yta .zoom-yta .sidram { width: calc((100% - 5rem) * var(--zoom, 1)); max-width: none;
+                                  margin-left: calc(2.5rem * var(--zoom, 1)); margin-right: calc(2.5rem * var(--zoom, 1)); }
