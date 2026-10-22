@@ -4153,17 +4153,13 @@ async def taggar_godkann(id: int, request: Request):
     
     conn = get_db()
     try:
-        row = conn.execute("SELECT namn, facett FROM tagg WHERE id = ?", (id,)).fetchone()
-        if not row:
-            raise HTTPException(status_code=404, detail="Taggen finns inte.")
-        
-        with conn:
-            conn.execute("UPDATE tagg SET godkand = 1 WHERE id = ?", (id,))
-            logg(conn, "ANVANDARE", "UPDATE", "tagg", id,
-                 efter=json.dumps({"godkand": 1}),
-                 kanal="taggar_godkann", aktor_id=str(user["id"]))
-        
-        return {"ok": True}
+        from .service import tagg_godkann
+        try:
+            # Taggen sätts också på handlingarna som AI-stödet föreslog den för (användaren 2026-10-22).
+            satta = tagg_godkann(conn, id, user)
+        except LookupError as e:
+            raise HTTPException(status_code=404, detail=str(e))
+        return {"ok": True, "handlingar": satta}
     finally:
         conn.close()
 
@@ -4181,6 +4177,7 @@ async def taggar_avsla(id: int, request: Request):
             raise HTTPException(409, "Taggen är redan godkänd.")
         with conn:
             conn.execute("DELETE FROM handling_tagg WHERE tagg_id = ?", (id,))
+            conn.execute("DELETE FROM tagg_kalla WHERE tagg_id = ?", (id,))
             conn.execute("DELETE FROM tagg WHERE id = ?", (id,))
             logg(conn, "ANVANDARE", "DELETE", "tagg", id, fore=json.dumps({"namn": row["namn"]}),
                  kanal="taggar_avsla", aktor_id=str(user["id"]))

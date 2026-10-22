@@ -34,35 +34,34 @@
 {% endfor %}
 <p class="knapprad"><small>Varje steg har sin färg, på alla sidor. Läs mer i <a href="/sa-arbetar-vi">Så arbetar vi</a>.</small></p>
 </section>
-{% if styrdok or kalender %}
-{# Planering: kalendariet och styrdokumenten i ett kort, som listor (förut en lång textrad, användaren 2026-10-22). #}
+{% if kalender or styrdok %}
+{# Planering: vad som ska göras, när, och var man gör det. En rad per sak (användaren 2026-10-22: förut svårt att
+   se vilka dokument det gällde och hur försenat något var). Styrdokumenten finns som rader i kalendariet. #}
 <section class="kort planering" id="planering" aria-labelledby="planering-rubrik">
-<h2 id="planering-rubrik">Kalendarium och styrdokument</h2>
-<div class="planering-delar">
+<div class="rubrik-rad"><h2 id="planering-rubrik">Kalendarium</h2>{% if kalender %}<span class="antal">{{ kalender | length }} {{ "sak" if kalender | length == 1 else "saker" }} att göra</span>{% endif %}</div>
 {% if kalender %}
-<div class="planering-del" id="kalender-snart">
-<h3>Snart dags <span class="antal">{{ kalender | length }}</span></h3>
-<ul class="planering-lista">
-{% for h in kalender[:5] %}
-    <li><span class="planering-datum">{% if h.sen %}<span class="badge badge-fel">Försenat</span>{% else %}<span class="badge badge-varning">{{ h.datum.isoformat() }}</span>{% endif %}</span>
-        <span class="planering-titel">{% if h.lank and user.roll == "ADMIN" %}<a href="{{ h.lank }}">{{ h.titel }}</a>{% else %}{{ h.titel }}{% endif %}{% if h.sen %} <small class="ledtext">({{ h.datum.isoformat() }})</small>{% endif %}</span></li>
+<div id="kalender-snart">
+<table class="kortlista planering-tabell" aria-labelledby="planering-rubrik">
+<thead><tr><th scope="col">När</th><th scope="col">Vad som ska göras</th>{% if user.roll == "ADMIN" %}<th scope="col"><span class="visually-hidden">Öppna</span></th>{% endif %}</tr></thead>
+<tbody>
+{% for h in kalender[:8] %}
+<tr class="{{ 'sen' if h.sen else 'snart' }}">
+    <td class="planering-nar">{% if h.sen %}<span class="badge badge-fel">Försenat {{ -h.dagar }} {{ "dag" if h.dagar == -1 else "dagar" }}</span>{% elif h.dagar == 0 %}<span class="badge badge-varning">I dag</span>{% else %}<span class="badge badge-varning">Om {{ h.dagar }} {{ "dag" if h.dagar == 1 else "dagar" }}</span>{% endif %}
+        <small>{{ "skulle vara klart" if h.sen else "senast" }} {{ h.datum.isoformat() }}</small></td>
+    <td class="planering-vad"><strong>{{ h.titel }}</strong>
+        {% if h.lista %}<ul class="planering-namn">{% for t in h.lista %}<li>{{ t }}</li>{% endfor %}</ul>{% elif h.text %}<small>{{ h.text }}</small>{% endif %}</td>
+    {% if user.roll == "ADMIN" %}<td class="planering-knapp">{% if h.lank %}<a class="knapp sekundar" href="{{ h.lank }}">Öppna</a>{% endif %}</td>{% endif %}
+</tr>
 {% endfor %}
-</ul>
-<p class="planering-mer">{% if kalender | length > 5 %}{{ kalender | length - 5 }} till. {% endif %}<a href="/kalendarium">Se kalendariet</a></p>
+</tbody>
+</table>
+<p class="planering-mer">{% if kalender | length > 8 %}{{ kalender | length - 8 }} till. {% endif %}<a href="/kalendarium">Se hela kalendariet</a></p>
 </div>
 {% endif %}
 {% if styrdok %}
-<div class="planering-del" id="styrdokument-att-gora">
-<h3>Styrdokument</h3>
-<ul class="planering-lista">
-{% if styrdok.SAKNAS %}<li><span class="planering-datum"><span class="badge badge-fel">{{ styrdok.SAKNAS }}</span></span><span class="planering-titel">saknas</span></li>{% endif %}
-{% if styrdok.UNDERSKRIFT %}<li><span class="planering-datum"><span class="badge badge-varning">{{ styrdok.UNDERSKRIFT }}</span></span><span class="planering-titel">väntar på underskrift</span></li>{% endif %}
-{% if styrdok.SASES_OVER %}<li><span class="planering-datum"><span class="badge badge-varning">{{ styrdok.SASES_OVER }}</span></span><span class="planering-titel">ska ses över</span></li>{% endif %}
-</ul>
-<p class="planering-mer"><a href="/installningar/styrdokument">Se vad som behöver göras</a></p>
-</div>
+<p class="planering-mer" id="styrdokument-att-gora"><strong>Styrdokument som krävs:</strong>
+{% set delar = [] %}{% if styrdok.SAKNAS %}{% set _ = delar.append(styrdok.SAKNAS ~ " saknas") %}{% endif %}{% if styrdok.UNDERSKRIFT %}{% set _ = delar.append(styrdok.UNDERSKRIFT ~ " väntar på underskrift") %}{% endif %}{% if styrdok.SASES_OVER %}{% set _ = delar.append(styrdok.SASES_OVER ~ " ska ses över") %}{% endif %}{{ delar | join(", ") }}. <a href="/installningar/styrdokument">Öppna styrdokumenten</a></p>
 {% endif %}
-</div>
 </section>
 {% endif %}
 {% if user.roll == "ADMIN" %}
@@ -125,15 +124,16 @@
 <section class="kort fas-yta fas-in" aria-labelledby="taggar">
 <p class="fas fas-in">Ta emot</p>
 <h2 id="taggar">Nya taggar att godkänna</h2>
-<p>Godkänn bara allmänna ord som inte pekar ut en person. Liknar förslaget en tagg som redan finns: avslå det.</p>
+<p>Godkänn bara allmänna ord som inte pekar ut en person. Liknar förslaget en tagg som redan finns: avslå det. När du godkänner en tagg får handlingarna under <strong>Får taggen</strong> den.</p>
 <table id="taggforslag">
-    <thead><tr><th scope="col">Tagg</th><th scope="col">Grupp</th><th scope="col">AI:ns motivering</th><th scope="col">Åtgärd</th></tr></thead>
+    <thead><tr><th scope="col">Tagg</th><th scope="col">Grupp</th><th scope="col">AI:ns motivering</th><th scope="col">Får taggen</th><th scope="col">Åtgärd</th></tr></thead>
     <tbody>
     {% for t in taggforslag %}
     <tr>
         <td><strong>{{ t.namn }}</strong></td>
         <td>{{ FACETT_NAMN.get(t.facett, t.facett) }}</td>
         <td>{{ t.beskrivning or "" }}</td>
+        <td class="tagg-kallor">{% for k in t.kallor[:3] %}<a href="/handlingar/{{ k.id }}">{{ k.beskrivning or ("Handling " ~ k.id) }}</a>{% if not loop.last %}<br>{% endif %}{% else %}<span class="tom-text">Ingen handling</span>{% endfor %}{% if t.kallor | length > 3 %}<br><small>och {{ t.kallor | length - 3 }} till</small>{% endif %}</td>
         <td class="knapprad">
             <button type="button" hx-post="/api/taggar/{{ t.id }}/godkann" hx-disabled-elt="this">Godkänn</button>
             <button type="button" class="sekundar" hx-post="/api/taggar/{{ t.id }}/avsla" hx-disabled-elt="this" hx-confirm="Avslå taggen {{ t.namn }}?">Avslå</button>

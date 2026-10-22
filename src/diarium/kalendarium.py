@@ -69,7 +69,7 @@ def _system(conn, idag):
     for ar, titlar in sorted(saknas.items()):
         ut.append({"datum": date(ar, 1, 1), "kalla": "Styrdokument", "paminn": 120, "lank": "/installningar/styrdokument",
                    "titel": f"{len(titlar)} styrdokument ska finnas" if len(titlar) > 1 else f"Ska finnas: {titlar[0]}",
-                   "text": f"Krävs från 1 januari {ar}: " + ", ".join(titlar) + "."})
+                   "text": f"Krävs från 1 januari {ar}: " + ", ".join(titlar) + ".", "lista": titlar})
     # Lagwikin kontrolleras mot lagtexten i januari (och juli), enligt inställningen.
     lagkallor.forbered(conn)
     rad = conn.execute("SELECT varde FROM installning WHERE nyckel = 'lagwiki_intervall'").fetchone()

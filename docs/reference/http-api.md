@@ -152,7 +152,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `GET` | `/api/sok` | ADMIN, BESLUTSFATTARE | Search documents (JSON) |
 | `GET` | `/api/taggar` | logged in | List tags |
 | `POST` | `/api/taggar/{id}/avsla` | ADMIN | Reject a proposed tag |
-| `POST` | `/api/taggar/{id}/godkann` | ADMIN | Approve a proposed tag |
+| `POST` | `/api/taggar/{id}/godkann` | ADMIN | Approve a proposed tag. It is put on the documents the AI proposed it for (not gallrade or makulerade); the answer says how many (`handlingar`) |
 | `POST` | `/api/upload` | ADMIN, BESLUTSFATTARE | Upload one file (drag and drop) |
 
 ## Cases

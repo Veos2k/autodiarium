@@ -703,15 +703,16 @@ def tool_tagg_satt(handling_id: int, taggar: list) -> dict:
 
 
 @mcp.tool(name="tagg_foresla")
-def tool_tagg_foresla(namn: str, facett: str, motivering: str) -> dict:
-    """Föreslå ny tagg. Skapas som ogodkänd."""
+def tool_tagg_foresla(namn: str, facett: str, motivering: str, handling_id: int | None = None) -> dict:
+    """Föreslå ny tagg. Skapas som ogodkänd. Ange handling_id för handlingen som behöver taggen: den får taggen när
+    registratorn godkänner den."""
     _check_rate()
     conn = connect(_get_db_path())  # auth done in AuthMiddleware
     try:
-        args = {"namn": namn, "facett": facett, "motivering": motivering}
+        args = {"namn": namn, "facett": facett, "motivering": motivering, "handling_id": handling_id}
         _audit(conn, "tagg_foresla", args, "AI")
         from .service import tagg_foresla as tagg_foresla_svc
-        return tagg_foresla_svc(conn, namn, facett, motivering, aktor=("AI", "AI"))
+        return tagg_foresla_svc(conn, namn, facett, motivering, aktor=("AI", "AI"), handling_id=handling_id)
     finally:
         conn.close()
 

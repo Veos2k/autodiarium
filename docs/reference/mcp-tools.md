@@ -32,7 +32,7 @@ The *Effect* column says what a call does:
 | `klassa_kontrollera` | Read | Checks a proposal without saving it, and returns the errors |
 | `tagg_lista` | Read | The approved tags |
 | `tagg_satt` | Proposal | Adds approved tags to a document. Only adds; never removes a tag. |
-| `tagg_foresla` | Proposal | Proposes a new tag. It cannot be used until the registrar approves it. |
+| `tagg_foresla` | Proposal | Proposes a new tag, with the optional `handling_id` of the document that needs it. It cannot be used until the registrar approves it; then that document (and others it was proposed for) gets the tag. |
 | `rattelse_foresla` | Proposal | Proposes a correction to an approved document. The registrar accepts or rejects it. |
 | `sekretess_att_prova` | Read | Lists documents the AI should review for confidentiality: documents someone asked about first, then (inside the AI working hours set in Settings) documents not yet reviewed. |
 | `sekretess_forslag_spara` | Proposal | Saves the AI's confidentiality proposal (legal provision, hidden fields, reason). Unreviewed documents get it directly; reviewed documents get a correction proposal. |

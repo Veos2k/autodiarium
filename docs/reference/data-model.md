@@ -333,6 +333,13 @@ The tags. `godkand = 0` for a proposed tag.
 
 All columns: `id`, `slug`, `namn`, `facett`, `beskrivning`, `skapad_av`, `godkand`
 
+### `tagg_kalla`
+
+The documents a proposed tag was proposed for. When the registrar approves the tag it is put on them and the rows
+are deleted; when the tag is rejected the rows are deleted.
+
+All columns: `tagg_id`, `handling_id`
+
 ### `utlamning_lank`
 
 A personal download link for a decision: `token`, how many downloads are allowed and made, valid until, closed.

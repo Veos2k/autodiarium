@@ -440,6 +440,14 @@ CREATE TABLE IF NOT EXISTS handling_tagg (
     UNIQUE(handling_id, tagg_id)
 );
 
+-- Handlingarna som AI-stödet föreslog en ny tagg för. När registratorn godkänner taggen sätts den på dem, och raderna
+-- tas bort (användaren 2026-10-22). Avslås taggen tas raderna bort.
+CREATE TABLE IF NOT EXISTS tagg_kalla (
+    tagg_id INTEGER NOT NULL,
+    handling_id INTEGER NOT NULL,
+    UNIQUE(tagg_id, handling_id)
+);
+
 CREATE TABLE IF NOT EXISTS begaran_handling (
     begaran_id INTEGER NOT NULL,
     handling_id INTEGER NOT NULL,

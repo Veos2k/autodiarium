@@ -2912,8 +2912,16 @@ def tagg_satt(conn, handling_id, taggar, aktor=("AI", None)):
         logg(conn, aktor[0], "UPDATE", "handling", handling_id,
              efter=json.dumps({"taggar": taggar}),
              kanal="tagg_satt", aktor_id=aktor[1])
-def tagg_foresla(conn, namn, facett, motivering, aktor=("AI", None)):
-    """Föreslå ny tagg. Skapas som ogodkänd."""
+def _tagg_kalla(conn, tagg_id, handling_id):
+    """Kom ihåg handlingen som taggen föreslogs för (bara medan taggen väntar på godkännande)."""
+    if handling_id and conn.execute("SELECT 1 FROM handling WHERE id = ?", (handling_id,)).fetchone():
+        with conn:
+            conn.execute("INSERT OR IGNORE INTO tagg_kalla (tagg_id, handling_id) VALUES (?, ?)", (tagg_id, handling_id))
+
+
+def tagg_foresla(conn, namn, facett, motivering, aktor=("AI", None), handling_id=None):
+    """Föreslå ny tagg. Skapas som ogodkänd. handling_id: handlingen som behöver taggen. Den får taggen när
+    registratorn godkänner den (användaren 2026-10-22)."""
     import difflib
     
     # Kontrollera liknande taggar (case/diacritics-insensitive + difflib)
@@ -2921,14 +2929,15 @@ def tagg_foresla(conn, namn, facett, motivering, aktor=("AI", None)):
         import unicodedata
         return "".join(c for c in unicodedata.normalize("NFD", s.lower()) if not unicodedata.combining(c))
     
-    alla_taggar = conn.execute("SELECT namn FROM tagg").fetchall()
+    alla_taggar = conn.execute("SELECT id, namn, godkand FROM tagg").fetchall()
     for row in alla_taggar:
         existing = row["namn"]
-        if normalize(existing) == normalize(namn):
-            return {"status": "exists", "tagg": existing}
         ratio = difflib.SequenceMatcher(None, normalize(namn), normalize(existing)).ratio()
-        if ratio >= 0.85:
-            return {"status": "near_duplicate", "tagg": existing}
+        if normalize(existing) == normalize(namn) or ratio >= 0.85:
+            if not row["godkand"]:  # samma förslag igen: handlingen får också taggen när den godkänns
+                _tagg_kalla(conn, row["id"], handling_id)
+            return {"status": "exists" if normalize(existing) == normalize(namn) else "near_duplicate", "tagg": existing,
+                    "godkand": bool(row["godkand"])}
     
     # Skapa ny ogodkänd tagg
     import unicodedata
@@ -2946,7 +2955,32 @@ def tagg_foresla(conn, namn, facett, motivering, aktor=("AI", None)):
         logg(conn, aktor[0], "CREATE", "tagg", tagg_id,
              efter=json.dumps({"namn": namn, "facett": facett}),
              kanal="tagg_foresla", aktor_id=aktor[1])
+    _tagg_kalla(conn, tagg_id, handling_id)
     return {"status": "created", "id": tagg_id}
+
+
+def tagg_godkann(conn, tagg_id, user):
+    """Registratorn godkänner en föreslagen tagg. Den sätts på handlingarna som den föreslogs för (inte gallrade eller
+    makulerade). Returnerar antalet handlingar som fick taggen. Anroparen har kontrollerat rollen."""
+    row = conn.execute("SELECT namn, godkand FROM tagg WHERE id = ?", (tagg_id,)).fetchone()
+    if not row:
+        raise LookupError("Taggen finns inte.")
+    hids = [r[0] for r in conn.execute(
+        "SELECT k.handling_id FROM tagg_kalla k JOIN handling h ON h.id = k.handling_id WHERE k.tagg_id = ? "
+        "AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL ORDER BY k.handling_id", (tagg_id,))]
+    satta = 0
+    with conn:
+        conn.execute("UPDATE tagg SET godkand = 1 WHERE id = ?", (tagg_id,))
+        logg(conn, "ANVANDARE", "UPDATE", "tagg", tagg_id, efter=json.dumps({"godkand": 1}), aktor_id=str(user["id"]))
+        for hid in hids:
+            if conn.execute("INSERT OR IGNORE INTO handling_tagg (handling_id, tagg_id) VALUES (?, ?)",
+                            (hid, tagg_id)).rowcount:
+                satta += 1
+                logg(conn, "ANVANDARE", "UPDATE", "handling", hid, aktor_id=str(user["id"]),
+                     efter=json.dumps({"tagg_tillagd": row["namn"]}, ensure_ascii=False),
+                     orsak="Taggen godkändes. AI-stödet föreslog den för den här handlingen.")
+        conn.execute("DELETE FROM tagg_kalla WHERE tagg_id = ?", (tagg_id,))
+    return satta
 
 
 def prejudikat_sok(conn, handling_id=None, text=None, limit=5):

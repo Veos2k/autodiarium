@@ -145,7 +145,11 @@ def _kalender_snart(conn):
     """Det i kalendariet som är dags för påminnelse, för kortet på Idag."""
     from . import kalendarium
     try:
-        return kalendarium.snart(conn)
+        ut = kalendarium.snart(conn)
+        idag = kalendarium._idag()
+        for h in ut:  # hur många dagar kvar (negativt: försenat), för texten på Idag
+            h["dagar"] = (h["datum"] - idag).days
+        return ut
     except Exception:  # noqa: BLE001  kalendariet får inte stoppa Idag
         return None
 
@@ -909,7 +913,10 @@ def register_ui_routes(app):
                                                     "AND gallrad_at IS NULL AND makulerad_at IS NULL").fetchone()[0]
                                        if user["roll"] == "ADMIN" and _auto_godkann_pa(conn) else None),
                 "rattelser": [dict(r) for r in rattelser],
-                "taggforslag": [dict(r) for r in taggforslag],
+                "taggforslag": [dict(r, kallor=[dict(k) for k in conn.execute(
+                    "SELECT h.id, h.beskrivning FROM tagg_kalla k JOIN handling h ON h.id = k.handling_id WHERE k.tagg_id = ? "
+                    "AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL ORDER BY h.id", (r["id"],))])
+                                 for r in taggforslag],
                 "sedan_sist": notiser_sedan_sist(conn, user),
                 "att_gora": att_gora(conn, user),
                 "styrdok": _styrdok_att_gora(conn) if user["roll"] == "ADMIN" else None,

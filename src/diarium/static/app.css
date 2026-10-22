@@ -2054,14 +2054,14 @@ main figure.forhand img { max-width: none; width: calc(100% * var(--zoom, 1)); }
 .granska-yta .zoom-yta .sidram { width: calc((100% - 5rem) * var(--zoom, 1)); max-width: none;
                                   margin-left: calc(2.5rem * var(--zoom, 1)); margin-right: calc(2.5rem * var(--zoom, 1)); }
 
-/* Idag: kalendariet och styrdokumenten i ett kort, som listor (användaren 2026-10-22: förut en lång textrad). */
-.planering-delar { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 1rem 2rem; }
-.planering-del h3 { display: flex; align-items: center; gap: .5rem; margin: 0 0 .5rem; font-size: 1.05rem; }
-.planering-del .antal { font-size: .8rem; font-weight: 600; padding: .05rem .5rem; border-radius: 999px;
-                        background: var(--surface-2); color: var(--muted); }
-.planering-lista { list-style: none; margin: 0; padding: 0; }
-.planering-lista li { display: grid; grid-template-columns: 6.5rem 1fr; align-items: baseline; gap: .75rem;
-                      padding: .4rem 0; border-top: 1px solid var(--border); }
-.planering-lista li:first-child { border-top: 0; }
-.planering-datum .badge { white-space: nowrap; }
-.planering-mer { margin: .5rem 0 0; font-size: .95rem; }
+/* Idag: kalendariet som en tabell, en rad per sak: när, vad, öppna (användaren 2026-10-22). */
+.planering .rubrik-rad { display: flex; align-items: baseline; gap: .75rem; flex-wrap: wrap; }
+.planering .rubrik-rad .antal { color: var(--muted); font-size: .95rem; }
+.planering-tabell td { vertical-align: top; }
+.planering-nar { white-space: nowrap; width: 1%; }
+.planering-nar small { display: block; color: var(--muted); margin-top: .2rem; }
+.planering-vad small { display: block; color: var(--muted); margin-top: .15rem; }
+.planering-namn { margin: .3rem 0 0; padding-left: 1.2rem; font-size: .95rem; }
+.planering .rubrik-rad h2 { margin-top: 0; }
+.planering-knapp { width: 1%; text-align: right; }
+.planering-mer { margin: .6rem 0 0; }

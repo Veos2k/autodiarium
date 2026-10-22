@@ -45,7 +45,7 @@ Beskrivningen skrivs efter ett mönster. Sök med `mall_sok(kategori="beskrivnin
 
 ## Taggar
 Använd bara godkända taggar och ange slug, till exempel `tagg_satt(handling_id, ["begaran-om-allman-handling"])`.
-Välj minst en tagg för dokumenttyp, ämne och verksamhet. Finns ingen passande tagg: föreslå en med `tagg_foresla`.
+Välj minst en tagg för dokumenttyp, ämne och verksamhet. Finns ingen passande tagg: föreslå en med `tagg_foresla` och ange `handling_id`, till exempel `tagg_foresla("Simundervisning", "amne", "Handlingen gäller simskola.", handling_id)`. Handlingen får taggen när registratorn godkänner den.
 - Dokumenttyp: välj både formen och vad handlingen är. Ett mejl får alltid `e-postmeddelande`, och dessutom till exempel `anmalan`, `faktura` eller `begaran-om-allman-handling`. Ett brev på papper får `brev`. En ifylld blankett får `blankett`.
 - Kanal: ett mejl får också `via-e-post`. Kanalen säger hur handlingen kom in, dokumenttypen säger vad den är.
 - Larm: sätt en larmtagg bara när larmkriteriet är uppfyllt, till exempel `larm-krankning` när en elev kan ha blivit kränkt.
