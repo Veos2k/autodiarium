@@ -238,7 +238,15 @@ def test_kanslig_utlamning_regeln(env):
     # Ett avslag lämnar inget ut. Offentligt är inte känsligt.
     assert kanslig_utlamning(c, KARIN, "AVSLAG", [fil], []) == []
     assert kanslig_utlamning(c, JOURNALIST, "UTLAMNANDE", [offentlig], []) == []
-    # Maskat med lagrummet: det som har sekretess lämnas inte ut. Beslutsfattaren kan ändå markera uttryckligen.
+    # Karin är Elsas mamma och prövningen bygger på det (12 kap. 3 § OSL): maskningen tar bort den andra elevens namn,
+    # men Elsas uppgifter har sekretess mot alla andra. Alltid känsligt (beslut av användaren 2026-10-22).
+    skal = kanslig_utlamning(c, KARIN, "DELVIS_AVSLAG", [fil], masker)
+    assert len(skal) == 1 and "12 kap. 3 §" in skal[0]["text"] and skal[0]["lagrum"] == ["OSL 23:2 st.2"]
+    # Samma sak när bara beslutets motivering säger att uppgifterna lämnas ut till vårdnadshavaren.
+    c.execute("UPDATE begaran_handling SET motivering = 'Den andra elevens namn maskas.' WHERE begaran_id = ?", (KARIN,))
+    assert kanslig_utlamning(c, KARIN, "DELVIS_AVSLAG", [fil], masker, motivering="Uppgifterna får röjas för vårdnadshavare.")
+    # Maskat med lagrummet och prövningen bygger inte på vem som begär: det som har sekretess lämnas inte ut.
+    # Beslutsfattaren kan ändå markera uttryckligen.
     assert kanslig_utlamning(c, KARIN, "DELVIS_AVSLAG", [fil], masker) == []
     uttryckligt = kanslig_utlamning(c, KARIN, "DELVIS_AVSLAG", [fil], masker, uttryckligt=True)
     assert len(uttryckligt) == 1 and "markerat" in uttryckligt[0]["text"]
@@ -318,8 +326,24 @@ def test_utan_eget_val_byts_e_post_till_hamtas_vid_sekretess(env):
 def test_maskat_med_lagrummet_och_offentligt_tillater_epost(env):
     client, db = env
     _roll(client, "BESLUTSFATTARE")
-    # Delvis avslag där det som har sekretess är maskat: e-post går bra.
-    r = _besluta(client, KARIN, typ="DELVIS_AVSLAG", maskning_ids=[m[0] for m in _maskningar(db, KARIN)], onskad_form="EPOST")
+    masker = [m[0] for m in _maskningar(db, KARIN)]
+    # Karin är Elsas mamma. Den andra elevens namn är maskat, men Elsas uppgifter lämnas ut till henne för att hon är
+    # vårdnadshavare (12 kap. 3 § OSL). E-post går inte, oavsett svaret (användaren 2026-10-22: det gick förut).
+    for svar in ("", "0"):
+        r = _besluta(client, KARIN, typ="DELVIS_AVSLAG", maskning_ids=masker, onskad_form="EPOST", sekretess_utlamnas=svar)
+        assert r.status_code == 400 and "12 kap. 3 §" in r.json()["detail"], r.text
+    s = _soup(client, f"/beslut/{KARIN}").select_one(f"#b{KARIN} select[name=sekretess_utlamnas] option[selected]")
+    assert s["value"] == "1", "prövningen bygger på att hon är vårdnadshavare: ja är förvalt"
+    # Prövningen bygger inte på vem som begär: frågan har inget förval och måste besvaras.
+    sqlite3.connect(db).execute("UPDATE begaran_handling SET motivering = 'Den andra elevens namn maskas.' "
+                                "WHERE begaran_id = ?", (KARIN,)).connection.commit()
+    s = _soup(client, f"/beslut/{KARIN}").select_one(f"#b{KARIN} select[name=sekretess_utlamnas] option[selected]")
+    assert s["value"] == "" and s.has_attr("disabled")
+    r = _besluta(client, KARIN, typ="DELVIS_AVSLAG", maskning_ids=masker, onskad_form="EPOST")
+    assert r.status_code == 400 and r.headers.get("X-Fel-Falt") == "sekretess_utlamnas", r.text
+    assert rader(db, "SELECT COUNT(*) FROM beslut") == 0
+    # Svaret nej: allt som har sekretess är maskat, så e-post går bra.
+    r = _besluta(client, KARIN, typ="DELVIS_AVSLAG", maskning_ids=masker, onskad_form="EPOST", sekretess_utlamnas="0")
     assert r.status_code == 200, r.text
     assert _rad(db, KARIN)["onskad_form"] == "EPOST"
     # Offentliga handlingar: e-post och länk som förut.

@@ -157,6 +157,9 @@ def beslut_data(conn, store, user=None, begaran_id=None):
         from .leverans import ombud_info
         b["ombud"] = ombud_info(conn, b["id"])
         b["kanslig_mojlig"] = any(h["status"] != "OFFENTLIG" or json.loads(h["sekretess_lagrum"] or "[]") for h in handlingar)
+        # Prövningen bygger på vem som begär (vårdnadshavare, 12 kap. 3 § OSL): frågan om sekretess har svaret ja förvalt.
+        from .leverans import TILL_MOTTAGAREN
+        b["till_mottagaren"] = b["kanslig_mojlig"] and any(TILL_MOTTAGAREN.search(h["motivering"] or "") for h in handlingar)
         b["rutor"] = [r for h in handlingar for r in h["rutor"]]
         ut.append(b)
     return ut

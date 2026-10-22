@@ -280,8 +280,10 @@ def test_full_flow_redaction(client, db_path, tmp_path):
     resp = client.post(f"/api/begaran/{beg['id']}/beslut", headers=besluts_stepup_headers(),
                        json={"typ": "DELVIS_AVSLAG", "fil_ids": [fid], "maskning_ids": [mid],
                               "lagrum": ["OSL 23:2"], "motivering": "Sekretess",
+                              # Markerad handling lämnas ut: frågan om sekretess måste besvaras (användaren 2026-10-22).
+                              "sekretess_utlamnas": "0",
                               "checklista": {"andra_system": True, "lagrum_varje_ruta": True, "resten_lamnas_ut": True}})
-    assert resp.status_code == 200
+    assert resp.status_code == 200, resp.text
     beslut = resp.json()
     bid = beslut["beslut_id"]
 

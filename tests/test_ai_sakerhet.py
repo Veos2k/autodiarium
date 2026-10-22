@@ -53,6 +53,12 @@ def test_agentens_skal_kan_bara_gora_fargen_samre(conn):
     assert r[0] == "GUL", "en markering ger minst gul, vad agenten än säger"
 
 
+def test_ett_skal_som_text_blir_ett_skal_inte_en_bokstav_per_rad(conn):
+    """Handling 2026-00020 visade K, o, n, t, r, l som egna skäl (användaren 2026-10-22): skälet kom som en text."""
+    r = _klassa(conn, _ny(conn), sakerhet={"niva": "GUL", "skal": "Kontrollera sekretessen och avsändaren."})
+    assert json.loads(r[1]) == ["Kontrollera sekretessen och avsändaren."]
+
+
 def test_traffsakerhet_per_farg(conn):
     from diarium.service import ai_traffsakerhet, granska, handling_andra
     a, b = _ny(conn), _ny(conn)

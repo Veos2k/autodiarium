@@ -273,16 +273,17 @@
             <small id="motivering-hjalp{{ b.id }}">Skriv varför uppgifterna inte lämnas ut: vilken skada som kan uppstå om de röjs, och varför maskning eller delvis utlämnande inte räcker. Lagrummen står under Skäl i beslutet.</small>
         </div>
         {% if b.kanslig_mojlig %}
+        <div class="form-row"><label for="utlamning-sekretess{{ b.id }}">Lämnar du ut uppgifter som omfattas av sekretess?</label>
+            <select id="utlamning-sekretess{{ b.id }}" name="sekretess_utlamnas" aria-describedby="sekretess-hjalp{{ b.id }}">
+                <option value="" disabled{% if not b.till_mottagaren %} selected{% endif %}>Välj ja eller nej</option>
+                <option value="1"{% if b.till_mottagaren %} selected{% endif %}>Ja, till exempel uppgifter om ett barn till vårdnadshavaren</option>
+                <option value="0">Nej, allt som har sekretess är maskat eller lämnas inte ut</option>
+            </select>
+            <small id="sekretess-hjalp{{ b.id }}">{% if b.till_mottagaren %}Prövningen bygger på att den som begär är vårdnadshavare eller den det gäller (12 kap. 3 § OSL). Uppgifterna har då sekretess mot alla andra. {% endif %}Uppgifter som omfattas av sekretess skickas aldrig med e-post eller länk. De skickas med rekommenderat brev med mottagningsbevis, hämtas personligen mot legitimation eller läses på plats.</small></div>
         <details class="utlamning-val">
         <summary>Hur lämnas det ut? {{ ONSKAD_FORMER.get(b.onskad_form, "Som begäran säger") }}. Ändra</summary>
         <fieldset class="utlamning">
             <legend>Hur lämnas det ut?</legend>
-            <p><small>Lämnar du ut uppgifter som omfattas av sekretess, till exempel till en vårdnadshavare (12 kap. 3 § OSL), skickas de inte med e-post eller länk. Välj då rekommenderat brev med mottagningsbevis, hämtning personligen mot legitimation eller läsning på plats.</small></p>
-            <div class="form-row"><label for="utlamning-sekretess{{ b.id }}">Lämnar du ut uppgifter som omfattas av sekretess?</label>
-                <select id="utlamning-sekretess{{ b.id }}" name="sekretess_utlamnas">
-                    <option value="" selected>Nej, bara det som är offentligt eller maskat</option>
-                    <option value="1">Ja, till exempel till en vårdnadshavare</option>
-                </select></div>
             <div class="form-row"><label for="utlamning-form{{ b.id }}">Hur får personen handlingarna?</label>
                 <select id="utlamning-form{{ b.id }}" name="onskad_form">
                     <option value=""{% if not b.onskad_form %} selected{% endif %}>Som begäran säger</option>

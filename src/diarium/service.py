@@ -731,7 +731,10 @@ def ai_sakerhet(conn, handling_id, allman_status, sekretess_lagrum, larm, fran_a
             skal.append(text)
 
     agent = fran_agenten if isinstance(fran_agenten, dict) else {}
-    for text in (agent.get("skal") or [])[:8]:
+    agent_skal = agent.get("skal") or []
+    if isinstance(agent_skal, str):  # en text, inte en lista: annars blir varje bokstav ett skäl (handling 2026-00020)
+        agent_skal = [agent_skal]
+    for text in agent_skal[:8]:
         hoj(agent.get("niva") if agent.get("niva") in SAKERHET_ORDNING else "GUL", str(text)[:300])
     if larm:
         hoj("ROD", f"Larm ({larm}): granska noga och se till att rätt person får veta.")
@@ -3310,8 +3313,15 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
         maskning_fil_map.setdefault(kopia_av.get(m["fil_id"], m["fil_id"]), []).append(m)
 
     # Sekretessbelagda uppgifter får inte skickas med e-post, länk eller vanligt brev (se leverans.kanslig_utlamning).
-    sekretess_utlamnas = leverans._ar_ja((body or {}).get("sekretess_utlamnas"))
-    kanslig = leverans.kanslig_utlamning(conn, begaran_id, typ, fil_ids, maskning_ids, sekretess_utlamnas)
+    # Frågan har inget förval: lämnas något ut ur en markerad handling ska beslutsfattaren svara ja eller nej
+    # (användaren 2026-10-22: förvalet "nej" lät en utredning om ett barn gå till mamman med e-post).
+    # Svaret behövs bara när diariet inte redan ser att utlämnandet är känsligt.
+    svar = str((body or {}).get("sekretess_utlamnas", "")).strip().lower()
+    sekretess_utlamnas = leverans._ar_ja(svar)
+    kanslig = leverans.kanslig_utlamning(conn, begaran_id, typ, fil_ids, maskning_ids, sekretess_utlamnas, motivering or "")
+    if not kanslig and svar not in ("1", "0", "ja", "nej", "true", "false", "on") \
+            and leverans.fragan_kravs(conn, begaran_id, typ, fil_ids):
+        raise ValueError(leverans.SVAR_KRAVS)
     if kanslig and onskad_form not in leverans.SAKRA_FORMER and not (body or {}).get("onskad_form_vald"):
         # Formen kommer från begäran (till exempel e-post, som personen bad om), inte från ett val i beslutet: byt till den
         # säkra formen utan adress. Registratorn kan välja rekommenderat brev i stället.

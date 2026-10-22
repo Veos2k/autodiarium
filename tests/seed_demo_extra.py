@@ -543,7 +543,7 @@ def fyll(katalog):
                  else "Inga känsliga uppgifter. Inget döljs i diariet.",
                  aktor=("AI", None), larm=larm, upprattad_av=fran if riktn == "UPPRATTAD" else None,
                  sakerhet={"niva": "GRON" if granskad else ("ROD" if larm else "GUL"),
-                           "skal": "Tydlig handling." if granskad else "Kontrollera sekretessen och avsändaren."})
+                           "skal": ["Tydlig handling." if granskad else "Kontrollera sekretessen och avsändaren."]})
         s.tagg_satt(conn, hid, taggar)
         ids[nr] = hid
         if granskad:

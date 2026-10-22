@@ -2262,7 +2262,8 @@ async def begaran_beslut(request: Request, id: int):
                          fore=json.dumps({"onskad_form": b["onskad_form"]}), efter=json.dumps({"onskad_form": vald_form}))
                 utfall = _ov.efter_omprovning(conn, store, omprovning, user, bid) if omprovning else None
         except ValueError as e:
-            raise HTTPException(400, str(e))
+            from .leverans import SVAR_KRAVS
+            raise HTTPException(400, str(e), headers={"X-Fel-Falt": "sekretess_utlamnas"} if str(e) == SVAR_KRAVS else None)
         except PermissionError as e:
             raise HTTPException(403, str(e))
         if omprovning and request.headers.get("HX-Request"):
