@@ -2001,6 +2001,7 @@ def register_ui_routes(app):
             beslutsfattare = [dict(r) for r in beslutsfattare]
 
             # AI aktiv?
+            from .guide import AI_PULS_GRANS
             from datetime import datetime, timedelta
             from zoneinfo import ZoneInfo
             nu_tid = datetime.now(ZoneInfo("Europe/Stockholm"))
@@ -2010,7 +2011,7 @@ def register_ui_routes(app):
                 (grans.isoformat(),)).fetchone()
             puls = conn.execute("SELECT varde FROM installning WHERE nyckel = 'ai_puls'").fetchone()
             try:  # AI-stödet frågar efter arbete (puls) eller har gjort något nyligen
-                puls_ok = bool(puls) and datetime.now(timezone.utc) - datetime.fromisoformat(puls[0]) < timedelta(seconds=90)
+                puls_ok = bool(puls) and datetime.now(timezone.utc) - datetime.fromisoformat(puls[0]) < AI_PULS_GRANS
             except (ValueError, TypeError):
                 puls_ok = False
             ai_aktiv = ai_row is not None or puls_ok
@@ -2996,7 +2997,7 @@ def register_ui_routes(app):
                              "sekretess_ai_begard_at FROM handling WHERE id = ?", (id,)).fetchone()
             if not h:
                 raise HTTPException(404, "Handlingen finns inte.")
-            lage = ai_lage(conn, h)
+            lage = ai_lage(conn, h, kan_fylla_i=user["roll"] == "ADMIN")
         finally:
             conn.close()
         liten = request.query_params.get("liten") == "1"
@@ -3160,7 +3161,7 @@ def register_ui_routes(app):
                 "skapa_lista": (lambda s: s if re.fullmatch(r"\d+(,\d+)*", s) else "")(request.query_params.get("skapa", "")),
                 "arende_tillbaka": (lambda s: int(s) if s.isdecimal() else None)(request.query_params.get("arende", "")),
                 # "Klart" visas bara i stunden (när sidan väntade på förslagen). Sedan säger märket samma sak.
-                "ai_lage": (lambda l: l if l and l["kod"] != "klar" else None)(ai_lage(conn, handling)),
+                "ai_lage": (lambda l: l if l and l["kod"] != "klar" else None)(ai_lage(conn, handling, kan_fylla_i=user["roll"] == "ADMIN")),
                 "makulera_skal": MAKULERA_SKAL,
                 "makulera_hinder": makulera_hinder(conn, id),
                 # När sidan visades (samma form som loggen): ändrade AI-stödet något efter det, sparas bara det man

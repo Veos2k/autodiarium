@@ -27,6 +27,21 @@ def test_direkt_ar_standard_och_nyast_forst(tmp_path):
     assert not s.sekretess_direkt(conn) and s.sekretess_att_prova(conn, dag) == []
 
 
+def test_egna_beslut_och_skannade_rutiner_provas_av_sig_sjalva(tmp_path):
+    """Användaren 2026-10-22: nio egna handlingar hade aldrig prövats. Beslut har filrollen BESLUT, och en skannad
+    rutin har bara maskinläst text (OCR). Båda ska prövas direkt, som allt annat."""
+    conn = _db(tmp_path)
+    conn.execute("UPDATE handling SET sekretess_ai_at = datetime('now'), sekretess_ai_begard_at = NULL")
+    nya = []
+    for roll in ("BESLUT", "OCR"):
+        hid = conn.execute("INSERT INTO handling (riktning, allman_status, upprattad_at, beskrivning, granskad_av) "
+                           "VALUES ('UPPRATTAD', 'ALLMAN', '2027-02-01', 'Eget', 'Rita')").lastrowid
+        conn.execute("INSERT INTO fil (handling_id, sha256, mime, storlek, ursprungsnamn, roll, extraherad_text, skapad_at) "
+                     "VALUES (?, ?, 'application/pdf', 10, 'a.pdf', ?, 'Text i filen.', '2027-02-01')", (hid, "1" * 64, roll))
+        nya.append(hid)
+    assert sorted(s.sekretess_att_prova(conn, datetime(2027, 3, 1, 12))) == nya
+
+
 def test_lage_visar_sekretessteget(tmp_path):
     conn = _db(tmp_path)
     hid = _med_text(conn)[-1]

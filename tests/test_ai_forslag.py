@@ -100,6 +100,29 @@ def test_sidan_visar_att_ai_stodet_arbetar_och_sager_till_nar_det_ar_klart(env):
     assert "AI-stödet är inte igång" in client.get(f"/handlingar/{hid}").text
 
 
+def test_ai_stodet_som_arbetar_lange_ar_igang_och_bara_registratorn_fyller_i(env):
+    """Användaren 2026-10-22: en ny tjänsteanteckning sa "inte igång" och "Fyll i uppgifterna själv" medan AI-stödet
+    prövade andra handlingar, och beslutsfattaren kan inte fylla i något på sidan."""
+    client, db = env
+    logga_in(client, "ADMIN")
+    hid = _anteckning(client)
+    c = _db(db)
+    # Ett anrop till språkmodellen kan ta mer än en minut: två minuter utan puls är fortfarande igång.
+    with c:
+        c.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('ai_puls', ?)",
+                  ((datetime.now(timezone.utc) - timedelta(minutes=2)).isoformat(),))
+    assert "AI-stödet läser handlingen" in client.get(f"/handlingar/{hid}").text
+    with c:
+        c.execute("UPDATE installning SET varde = ? WHERE nyckel = 'ai_puls'",
+                  ((datetime.now(timezone.utc) - timedelta(minutes=10)).isoformat(),))
+    assert "Fyll i uppgifterna själv" in client.get(f"/handlingar/{hid}").text
+    logga_in(client, "BESLUTSFATTARE")
+    html = client.get(f"/handlingar/{hid}").text
+    assert "Registratorn fyller i uppgifterna" in html and "Fyll i uppgifterna själv" not in html
+    r = client.get(f"/handlingar/{hid}/ai-lage", headers={"HX-Request": "true"})
+    assert "Registratorn fyller i uppgifterna" in r.text
+
+
 def test_tom_ko_fyller_inte_loggen(env):
     """AI-stödet frågar var 5:e sekund. En tom fråga ska inte ge en rad i loggen, bara en puls."""
     _, db = env

@@ -77,6 +77,7 @@ def _audit(conn, tool, args, token_id):
     args_json = json.dumps(args, sort_keys=True, ensure_ascii=False, default=str)
     args_hash = hashlib.sha256(args_json.encode("utf-8")).hexdigest()
     modell = _get_llm_modell(conn)
+    _puls(conn)  # AI-stödet arbetar: varje verktygsanrop visar att det är igång, inte bara frågan efter nytt arbete
     with conn:
         logg(conn, "AI", "CALL", tool, None,
              efter=f"args_hash={args_hash[:16]}",

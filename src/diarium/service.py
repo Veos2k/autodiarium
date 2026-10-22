@@ -613,7 +613,9 @@ def sekretess_att_prova(conn, nu=None, max_antal=10) -> list:
             "AND h.sekretess_ai_begard_at IS NULL "
             "AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL "
             "AND EXISTS (SELECT 1 FROM fil f WHERE f.handling_id = h.id "
-            "AND f.roll IN ('ORIGINAL', 'BILAGA') AND COALESCE(f.extraherad_text, '') != '') "
+            # Beslut (BESLUT) och maskinläst text (OCR) också: annars prövades egna beslut och skannade rutiner
+            # aldrig av sig själva (användaren 2026-10-22).
+            "AND f.roll IN ('ORIGINAL', 'BILAGA', 'OCR', 'BESLUT') AND COALESCE(f.extraherad_text, '') != '') "
             "ORDER BY h.id " + ("DESC" if direkt else "ASC") + " LIMIT ?", (max_antal - len(ids),)).fetchall()
         ids.extend(r[0] for r in mer)
     return ids

@@ -991,17 +991,23 @@ async def sekretess_natt_once(call_tool, llm, sekretess_text=""):
     if not isinstance(att_prova, list):
         return
 
+    provade = 0
     for hid in att_prova:
         # En handling som nyss misslyckades prövas igen först efter en stund (annars stoppar den kön).
         if time.time() - _SEKR_MISSLYCKADE.get(hid, 0) < OMFORSOK_EFTER:
             continue
+        # En i taget: en ny handling i inkorgen går före resten av kön (användaren 2026-10-22: en ny tjänsteanteckning
+        # väntade medan nio handlingar prövades, och sidan sa att AI-stödet inte var igång).
+        if provade:
+            break
+        provade += 1
         try:
             # Hämta handlingens text
             h = await call_tool("handling_hamta", {"id": hid})
             filer = h.get("filer", [])
             text = ""
             for f in filer:
-                if f.get("roll") in ("ORIGINAL", "BILAGA") and f.get("extraherad_text"):
+                if f.get("roll") in ("ORIGINAL", "BILAGA", "OCR", "BESLUT") and f.get("extraherad_text"):
                     text += f["extraherad_text"]
             if not text:
                 text = json.dumps(h, ensure_ascii=False, default=str)
