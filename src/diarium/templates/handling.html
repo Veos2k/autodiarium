@@ -149,6 +149,7 @@
 </table>
 </div>
 {% if forhand %}
+<div class="forhand-ram">{# en del i rutnätet: zoomknapparna ovanför filen, inte i en egen kolumn #}
 {% if forhand.typ in ("pdf", "bild") %}{{ zoom_bar("zoom-handling") }}{% endif %}
 <figure class="forhand zoom-yta" id="zoom-handling" data-zoom tabindex="0" aria-label="Filen">
 {% if forhand.typ == "pdf" %}{% for n in range(1, forhand.sidor + 1) %}<img src="/filer/{{ forhand.id }}/sida/{{ n }}.png" alt="Sida {{ n }} av {{ forhand.totalt }}" loading="lazy">{% endfor %}
@@ -156,6 +157,7 @@
 {% elif forhand.typ == "bild" %}<img src="/filer/{{ forhand.id }}" alt="Filen">
 {% else %}<pre class="filtext">{{ forhand.text }}</pre>{% endif %}
 </figure>
+</div>
 {% endif %}
 </div>
 {% if user.roll == "ADMIN" and not handling.gallrad_at %}

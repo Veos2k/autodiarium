@@ -2047,6 +2047,8 @@ details.eht-visa-alla > .tabellram, details.eht-visa-alla > ol { margin-top: .5r
 .zoom-yta:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 /* Handlingssidan: sidorna fyller rutans bredd, och zoomen gör dem bredare (då skrollar man i sidled). */
 main figure.forhand img { max-width: none; width: calc(100% * var(--zoom, 1)); }
+.forhand-ram { min-width: 0; }
+.forhand-ram .zoom-bar { margin-top: 0; }
 /* Beslutsvyn: figuren runt sidan växer med zoomen. Webbläsarens egen marginal (1em 40px) skalas också,
    så att sidan blir lika stor proportionellt som vid 100 procent och rutnätet ser likadana ut som förut. */
 .granska-yta .zoom-yta .sidram { width: calc((100% - 5rem) * var(--zoom, 1)); max-width: none;

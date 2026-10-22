@@ -84,6 +84,10 @@ def test_handlingssidan_har_zoomknappar_runt_dokumentet(env):
     # Knapparna ska ligga i samma ruta som dokumentet.
     ruta = zoom_ruta(soup, bar)
     assert ruta.select("img[src*='/sida/']"), "dokumentrutan ska innehålla sidbilderna"
+    # Sidan är ett rutnät med två kolumner: knapparna och filen ska vara EN del av det, annars hamnar filen under
+    # uppgifterna i stället för bredvid (fel hittat på demon 2026-10-22).
+    assert bar.parent is ruta.parent and "forhand-ram" in bar.parent.get("class", []), "knappar och fil i samma ram"
+    assert "handling-vy" in bar.parent.parent.get("class", [])
 
 
 def test_beslutsvyn_har_zoomknappar_runt_dokumentet(env):
