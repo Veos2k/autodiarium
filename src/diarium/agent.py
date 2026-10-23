@@ -393,7 +393,9 @@ Undantaget är HUVUDMANNENS_AFFARER_PAGAENDE_UPPHANDLING, som skyddar skolans af
 
 Fråga dig sedan: skulle personen eller en närstående ta skada eller lida men om uppgiften blev känd?
 - INGET: vardagliga saker som de flesta delar utan att tänka på det: förkylning, feber, hosta, influensa,
-  magsjuka, en vanlig skada som läker, en vanlig medicin mot det.
+  magsjuka, en vanlig skada som läker, en vanlig medicin mot det. Ett tillbud eller en olycka med en lätt skada
+  (ett klämt finger, ett skrubbsår, ett blåmärke) är INGET. Det som skolan ska laga eller ändra (en trasig grind,
+  ett halt golv) är inte en uppgift om en person.
 - VISST: allt som personen rimligen vill hålla för sig själv: diagnoser, psykisk ohälsa, funktionsnedsättning,
   allvarlig sjukdom, elevhälsans utredningar, kränkningar, familjens förhållanden.
 - STORT: hot, våld, skyddad identitet, socialtjänst, allvarlig ohälsa.

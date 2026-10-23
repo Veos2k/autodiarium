@@ -645,9 +645,14 @@ def sekretess_att_prova(conn, nu=None, max_antal=10) -> list:
     return ids
 
 
+TVEKSAM_MARKERING = ("Sekretessprövningen hittade ingen känslig uppgift om en person som går att identifiera. "
+                     "Kontrollera om markeringen behövs, och ta bort den om du håller med.")
+
+
 def sekretess_forslag_spara(conn, handling_id, lagrum, falt, motivering, aktor, modell=None):
     """Spara AI:s sekretessförslag. Ogranskad: spara direkt. Granskad: föreslå rättelse.
-    Returnerar 'satt', 'rattelse', 'oforandrad' eller 'inget'."""
+    Returnerar 'satt', 'rattelse', 'oforandrad', 'inget' eller 'tveksam' (inget lagrum, men en ogranskad markering
+    finns kvar och flaggas för granskning)."""
     row = conn.execute("SELECT * FROM handling WHERE id = ?", (handling_id,)).fetchone()
     if row is None:
         raise ValueError(f"handling {handling_id} finns inte")
@@ -670,6 +675,18 @@ def sekretess_forslag_spara(conn, handling_id, lagrum, falt, motivering, aktor, 
                  efter=json.dumps({"sekretess_ai_at": nu}, ensure_ascii=False),
                  orsak="AI:n hittade inget lagrum", kanal="sekretess_natt",
                  aktor_id=aktor[1], modell=modell)
+            # Användaren 2026-10-22: ett tillbud utan någon person att knyta till händelsen hade kvar en markering från
+            # klassningen, fast prövningen inte hittade något. Markeringen tas inte bort av AI-stödet (en markering för
+            # lite kan röja en uppgift), men en ogranskad markering som ingen människa har satt flaggas för granskning.
+            if (json.loads(row["sekretess_lagrum"] or "[]") and row["granskad_av"] is None
+                    and not ({"sekretess_lagrum", "sekretess_falt"} & person_satta_falt(conn, handling_id))):
+                skal = json.loads(row["ai_sakerhet_skal"] or "[]")
+                if TVEKSAM_MARKERING not in skal:
+                    skal.append(TVEKSAM_MARKERING)
+                niva = row["ai_sakerhet"] if row["ai_sakerhet"] in ("GUL", "ROD") else "GUL"
+                conn.execute("UPDATE handling SET ai_sakerhet = ?, ai_sakerhet_skal = ? WHERE id = ?",
+                             (niva, json.dumps(skal, ensure_ascii=False), handling_id))
+                return "tveksam"
             return "inget"
 
         # Validera lagrum mot katalogen (samma som klassa)

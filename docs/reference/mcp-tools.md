@@ -35,7 +35,7 @@ The *Effect* column says what a call does:
 | `tagg_foresla` | Proposal | Proposes a new tag, with the optional `handling_id` of the document that needs it. It cannot be used until the registrar approves it; then that document (and others it was proposed for) gets the tag. |
 | `rattelse_foresla` | Proposal | Proposes a correction to an approved document. The registrar accepts or rejects it. |
 | `sekretess_att_prova` | Read | Lists documents the AI should review for confidentiality: documents someone asked about first, then (inside the AI working hours set in Settings) documents not yet reviewed. |
-| `sekretess_forslag_spara` | Proposal | Saves the AI's confidentiality proposal (legal provision, hidden fields, reason). Unreviewed documents get it directly; reviewed documents get a correction proposal. |
+| `sekretess_forslag_spara` | Proposal | Saves the AI's confidentiality proposal (legal provision, hidden fields, reason). Unreviewed documents get it directly; reviewed documents get a correction proposal. An empty proposal never removes a marking, but an unreviewed marking that no person set is flagged for review (returns `tveksam`). |
 | `prejudikat_sok` | Read | Earlier reviewed documents that look alike, as examples |
 | `ocr_vantande` | Read | Files that need text recognition, with their pages as images |
 | `ocr_spara` | Registers | Saves recognised text as a new file next to the original. The original is never changed. |
