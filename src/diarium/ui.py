@@ -413,27 +413,12 @@ def svarsmall(conn, mall_id, arende_nr, b, extra=None):
     return re.sub(r"^# ", "", text, count=1)
 
 
-def begaran_nu(conn, user, kod, har_valda, tilldelad_id, intygad=True):
-    """Var en begäran är nu: samla, prova, skicka eller klar. Samma svar på begärans sida och i ärendet.
-    intygad: sökningen är intygad (Listan är klar). Innan dess samlar man fortfarande (användaren 2026-10-08:
-    man ska kunna gå tillbaka från Pröva till Samla handlingar)."""
-    from .delegation import kan_besluta as _kan_besluta
-    if kod == "EXPEDIERAD":
-        return "klar"
-    if kod == "MAKULERAD":
-        return "makulerad"
-    if kod == "BESLUTAD":
-        return "skicka"
-    if kod != "NY" or not har_valda or (not intygad and user["roll"] == "ADMIN"):
-        return "samla"  # registratorn samlar tills listan är klar; beslutsfattaren kan pröva direkt
-    far = conn.execute("SELECT far_besluta FROM anvandare WHERE id = ?", (user["id"],)).fetchone()
-    if _kan_besluta(user["roll"], far[0] if far else 0):
-        return "prova"
-    if tilldelad_id:
-        t = conn.execute("SELECT roll, far_besluta FROM anvandare WHERE id = ?", (tilldelad_id,)).fetchone()
-        if t and _kan_besluta(t["roll"], t["far_besluta"]):
-            return "prova"
-    return "samla"
+def begaran_nu(conn, user, b):
+    """Var en begäran är nu: samma svar på begärans sida och i ärendet. Tunn klient till service.begaran_fas:
+    regeln finns på ett enda ställe (granskningen N2, 2026-10-23). b behöver status, antal,
+    sokning_intygad_at och ingar_av."""
+    from .service import begaran_fas
+    return begaran_fas(conn, user, b)
 
 def begaran_rad(b, now):
     """Begäran för listor: svenska texter och hur nära tidsmålet den är."""
@@ -1595,9 +1580,9 @@ def register_ui_routes(app):
             if begaran:
                 begaran = dict(begaran)
                 begaran["kod"] = begaran["status"]
-                begaran["nu"] = begaran_nu(conn, user, begaran["kod"], bool(conn.execute(
-                    "SELECT 1 FROM begaran_handling WHERE begaran_id = ? LIMIT 1", (begaran["id"],)).fetchone()), begaran.get("tilldelad_id"),
-                    bool(begaran.get("sokning_intygad_at")))
+                begaran["antal"] = conn.execute("SELECT COUNT(*) FROM begaran_handling WHERE begaran_id = ?",
+                                                (begaran["id"],)).fetchone()[0]
+                begaran["nu"] = begaran_nu(conn, user, begaran)
                 begaran["status"] = BEGARAN_STATUS.get(begaran["status"], begaran["status"])
                 begaran["kanal"] = KODER.get(begaran["kanal"], begaran["kanal"])
                 begaran["handlingar"] = [dict(x) for x in conn.execute("""
@@ -1985,7 +1970,8 @@ def register_ui_routes(app):
             # Vägen "inget finns" utan beslut: den som får besluta kontrollerar och skickar svaret,
             # aldrig den som letade (användaren 2026-10-20).
             kan_skicka_inga = kan_besluta_jag and str(b.get("ingar_av") or "") != str(user["id"])
-            b["nu"] = begaran_nu(conn, user, b["kod"], bool(valda), b.get("tilldelad_id"), bool(b.get("sokning_intygad_at")))
+            # b["status"] är redan översatt till svensk text i begaran_rad: ge fasen koden.
+            b["nu"] = begaran_nu(conn, user, dict(b, status=b["kod"], antal=len(valda)))
             if b.get("tillbaka_at"):  # skickad tillbaka från prövningen (användaren 2026-10-09)
                 tb = conn.execute("SELECT namn FROM anvandare WHERE id = ?", (b.get("tillbaka_av") or 0,)).fetchone()
                 b["tillbaka_namn"] = tb["namn"] if tb else ""

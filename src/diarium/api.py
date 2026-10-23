@@ -196,6 +196,10 @@ class SakerhetsHuvuden:
                 if not scope.get("path", "").startswith("/static/"):
                     # Handlingar, exporter och sidor ska inte ligga kvar i webbläsarens cache (delade datorer).
                     extra.append((b"cache-control", b"no-store"))
+                elif b"v=" in scope.get("query_string", b"") and b"cache-control" not in namn:
+                    # Versionerad statisk fil (ui.statisk: ?v=<filens version>): ändras aldrig under samma adress, så
+                    # webbläsaren behöver inte fråga igen (granskningen, snabbhet 2026-10-23).
+                    extra.append((b"cache-control", b"public, max-age=31536000, immutable"))
                 if os.environ.get("DIARIUM_HTTPS", "") == "1":
                     extra.append((b"strict-transport-security", b"max-age=31536000"))
                 msg["headers"] = h + [(k, v) for k, v in extra if k not in namn]

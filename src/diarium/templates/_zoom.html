@@ -7,14 +7,18 @@
    hittar den via data-zoom-for.
 
    Knapparna är type="button" (de skickar inget), har svenska aria-label och procentsiffran har
-   aria-live="polite", så att en skärmläsare hör den nya nivån. Ingen inline-JS och ingen inline-CSS. #}
+   aria-live="polite", så att en skärmläsare hör den nya nivån. Ingen inline-JS och ingen inline-CSS.
+
+   "Hela sidan" sätter zoomen så att hela sidan (bildens höjd) får plats i det synliga området, aldrig mer än
+   100 % och aldrig mindre än 50 % (beräknas i app.js:et, inte här – därför ingen inline-JS). Tangenten 0
+   återställer till 100 % och tangenten h gör detsamma som den knappen. #}
 {% macro zoom_bar(ruta) -%}
 <div class="zoom-bar" data-zoom-bar data-zoom-for="{{ ruta }}">
 <button type="button" class="ikonknapp zoom-knapp" data-zoom-ut aria-label="Zooma ut" title="Zooma ut">&minus;</button>
 <button type="button" class="zoom-knapp zoom-procent" data-zoom-niva aria-live="polite"
         aria-label="Zoomnivå 100 procent, klicka för att återställa" title="Klicka för att återställa till 100 procent">100 %</button>
 <button type="button" class="ikonknapp zoom-knapp" data-zoom-in aria-label="Zooma in" title="Zooma in">+</button>
-<button type="button" class="zoom-knapp zoom-bredd" data-zoom-fit aria-label="Anpassa till bredden"
-        title="Gör sidan så bred som den visas">Anpassa till bredden</button>
+<button type="button" class="zoom-knapp zoom-hela" data-zoom-hela aria-label="Hela sidan"
+        title="Zooma så att hela sidan får plats i höjdled">Hela sidan</button>
 </div>
 {%- endmacro %}

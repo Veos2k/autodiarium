@@ -22,7 +22,11 @@ def test_gammal_anteckning_flyttas_fran_loggen_till_kolumnen(env):
                       "ORDER BY id DESC LIMIT 1", (str(aid),)).fetchone()[0]
     assert json.loads(efter).get("motivering") == "Utrett och klart."
     c.close()
+    from diarium import db as dbmod
     from diarium.db import connect
+    # Migreringen körs en gång per process när databasen öppnas (db._KLARA, mätningen 2026-10-23). Testet låtsas
+    # att servern startar om med en äldre databas: glöm att schemat redan är klart.
+    dbmod._KLARA.clear()
     connect(db).close()  # migreringen körs när databasen öppnas
     c = sqlite3.connect(db)
     assert c.execute("SELECT avslut_anteckning FROM arende WHERE id = ?", (aid,)).fetchone()[0] == "Utrett och klart."
@@ -30,6 +34,7 @@ def test_gammal_anteckning_flyttas_fran_loggen_till_kolumnen(env):
     aid2 = _nytt_arende(client)
     with c:
         c.execute("UPDATE arende SET status = 'AVSLUTAD', avslut_anteckning = NULL WHERE id = ?", (aid2,))
+    dbmod._KLARA.clear()
     connect(db).close()
     assert c.execute("SELECT avslut_anteckning FROM arende WHERE id = ?", (aid2,)).fetchone()[0] == ""
     assert "Utrett och klart." in client.get(f"/arenden/{aid}").text

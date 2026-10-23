@@ -36,7 +36,7 @@ pyproject.toml, uv.lock the package, its commands and the exact library versions
 | `ui.py` | The HTML pages (`register_ui_routes`), login and logout, file download, the public download page, help and wiki pages, `tema.css` |
 | `auth.py` | Sessions in the database, the lockout against guessing codes, reading the user from the cookie or the Bearer header |
 | `handelser.py` | *Sedan sist*: what other users have done since your previous login, read from the log. Shows only some actions; never the AI's, logins, reads or chat. |
-| `idag.py` | *Allt som pågår* on Idag: open requests (phase, time status) and open cases, at most 10 of each. |
+| `idag.py` | *Allt som pågår* on Idag: open requests (phase from `service.begaran_fas`, time status) and open cases, at most 10 of each. |
 | `guide.py` | The fixed texts: the next step on each page, the *Väntar på dig* list, the phases and flows, receipts (`KLART`, `KLART_API`), the AI's state for a document. No AI. |
 | `datumformat.py` | Date formats per user |
 | `soklista.py` | Search and lists: free text over all details and the documents' text, filters, sorting, paging, CSV cells |
@@ -56,7 +56,7 @@ pyproject.toml, uv.lock the package, its commands and the exact library versions
 |---|---|
 | `db.py` | The schema, migrations, triggers, the audit log and its hash chain (`logg`, `verifiera_kedja`), `connect`, `db_sokvag` |
 | `store.py` | The content-addressed file store |
-| `service.py` | The business rules: classify and review documents, cases, requests, target times, decisions, masking, disposal and voiding, corrections, tags, the gallring journal, the rules that apply now (`effektivt_lage`) |
+| `service.py` | The business rules: classify and review documents, cases, requests, target times, decisions, masking, disposal and voiding, corrections, tags, the gallring journal, the rules that apply now (`effektivt_lage`), and `begaran_fas`: the one source for where a request (*begäran*) is in the work (samla, prova, skicka, klar, makulerad) |
 | `intake.py` | Receiving bytes: e-mail parsing with attachments, text extraction from PDF and office formats, the unclassified document |
 | `skolregister.py` | The school register: students (class, mentor) and staff fetched from Google Workspace (Directory API, read-only service account), plus the demo school |
 | `infomentor.py` | The guardians from InfoMentor: reading the exported class list (CSV or `.xlsx`, standard library only) and importing it into the school register (the links are rebuilt, the ones added by hand are never touched) |

@@ -1608,24 +1608,24 @@ document.addEventListener('change', e => {
         });
     }
 
-    // "Anpassa till bredden": sidan ska fylla rutans bredd. Mätas vid 100 procent och räknas om.
-    function anpassa(yta) {
+    // "Hela sidan": hela sidan (bildens höjd) ska få plats i det synliga området. Allt som ligger ovanför
+    // bilden – sidhuvudet och zoomraden – ingår redan i bildens överkant, så det synliga är fönstrets höjd
+    // minus den överkanten. Mätningen görs med getBoundingClientRect, utan att flytta på något.
+    // Aldrig mer än 100 procent: på 100 procent är sidan redan lika bred som rutan. Aldrig mindre än 50.
+    // Returvärdet behöver inte ligga på ett av stegen: nästa +/− rundar till närmaste steg (se satt nedan).
+    function hela_sidan(yta) {
         const z0 = Number(yta.dataset.zoom) || 1;
-        const sl = yta.scrollLeft, st = yta.scrollTop;
-        yta.style.setProperty('--zoom', 1);
-        const stil = getComputedStyle(yta);
-        const ruta = yta.clientWidth - (parseFloat(stil.paddingLeft) || 0) - (parseFloat(stil.paddingRight) || 0);
-        // Det som ska fylla bredden är sidan (med sin marginal), inte rutnätet runt den.
         const sida = yta.querySelector('figure') || yta.querySelector('img');
-        let innehall = 0;
-        if (sida) {
-            const s2 = getComputedStyle(sida);
-            innehall = sida.offsetWidth + (parseFloat(s2.marginLeft) || 0) + (parseFloat(s2.marginRight) || 0);
-        }
-        yta.style.setProperty('--zoom', z0);
-        yta.scrollLeft = sl; yta.scrollTop = st;
-        if (!ruta || !innehall) return 1;
-        return ruta / innehall;
+        if (!sida || !z0) return z0;
+        const m = sida.getBoundingClientRect();
+        if (!m.height) return z0;                       // sidbilden är inte inläst ännu: oförändrad zoom
+        const hojd100 = m.height / z0;                  // bildens höjd på 100 procent
+        // Överkanten på det område där bilden kan ligga: dokumentrutan (under sidhuvud + zoomrad), aldrig över noll
+        // om sidan har scrollats.
+        const topp = Math.max(m.top, yta.getBoundingClientRect().top, 0);
+        const synlig = window.innerHeight - topp;
+        if (synlig <= 0) return z0;
+        return Math.min(1, Math.max(MIN, synlig / hojd100));
     }
 
     document.querySelectorAll('[data-zoom-bar]').forEach(bar => {
@@ -1637,8 +1637,12 @@ document.addEventListener('change', e => {
 
         const nuvarande = () => Number(yta.dataset.zoom) || 1;
 
-        function satt(z) {
-            z = Math.min(MAX, Math.max(MIN, avrunda(Math.round(z / STEG) * STEG)));
+        // satt(z) rundar till närmaste steg (50, 75, 100 ...) och klampar till 50–300 procent.
+        // satt(z, true) sätter ett exakt värde utan stegrundning – "Hela sidan" kan räknas ut till t.ex. 73 procent.
+        // Knapparna +/− anropar satt utan andra parametern, så nästa +/− hamnar på närmaste steg ändå.
+        function satt(z, exakt) {
+            if (!exakt) z = Math.round(z / STEG) * STEG;
+            z = Math.min(MAX, Math.max(MIN, avrunda(z)));
             const gammalt = nuvarande();
             if (z === gammalt) return;
             // Samma punkt i dokumentet ska ligga mitt i vyn efteråt (om man redan skrollat).
@@ -1661,7 +1665,7 @@ document.addEventListener('change', e => {
         bar.querySelector('[data-zoom-in]')?.addEventListener('click', () => satt(nuvarande() + STEG));
         bar.querySelector('[data-zoom-ut]')?.addEventListener('click', () => satt(nuvarande() - STEG));
         procent?.addEventListener('click', () => satt(1));
-        bar.querySelector('[data-zoom-fit]')?.addEventListener('click', () => satt(anpassa(yta)));
+        bar.querySelector('[data-zoom-hela]')?.addEventListener('click', () => satt(hela_sidan(yta), true));
 
         // Ctrl/⌘ + mushjul över dokumentet zoomar (annars scrollar man som vanligt).
         yta.addEventListener('wheel', e => {
@@ -1670,13 +1674,21 @@ document.addEventListener('change', e => {
             satt(nuvarande() + (e.deltaY < 0 ? STEG : -STEG));
         }, {passive: false});
 
-        // Kortkommandon när dokumentytan (eller en knapp i zoommenyn) har fokus: plus, minus och noll.
+        // Kortkommandon när dokumentytan (eller en knapp i zoommenyn) har fokus: plus, minus, noll och h.
         const tangent = e => {
             if (e.ctrlKey || e.metaKey || e.altKey) return;
             const k = e.key;
             if (k === '+' || k === '=') { satt(nuvarande() + STEG); e.preventDefault(); }
             else if (k === '-' || k === '_') { satt(nuvarande() - STEG); e.preventDefault(); }
             else if (k === '0') { satt(1); e.preventDefault(); }
+            else if (k === 'h' || k === 'H') {
+                // Skriver man i ett textfält ska h betyda bokstav, inte zoom (uppdraget).
+                const iTextfalt = e.target && e.target.closest &&
+                    e.target.closest('input, textarea, select, [contenteditable]');
+                if (iTextfalt) return;
+                satt(hela_sidan(yta), true);
+                e.preventDefault();
+            }
         };
         yta.addEventListener('keydown', tangent);
         bar.addEventListener('keydown', tangent);

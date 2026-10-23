@@ -2041,8 +2041,8 @@ details.eht-visa-alla > .tabellram, details.eht-visa-alla > ol { margin-top: .5r
 .zoom-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin: .5rem 0; }
 .zoom-knapp { font-size: 1rem; line-height: 1; min-height: 2.1rem; padding: .25rem .55rem; }
 .zoom-procent { min-width: 4.5rem; font-variant-numeric: tabular-nums; }
-.zoom-bredd { font-size: .85rem; }
-/* Dokumentrutan kan scrollas i sidled (och är tangentbordsbar: plus, minus och noll zoomar). */
+.zoom-hela { font-size: .85rem; }
+/* Dokumentrutan kan scrollas i sidled (och är tangentbordsbar: plus, minus, noll och h zoomar). */
 .zoom-yta { overflow: auto; max-height: 80vh; }
 .zoom-yta:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 /* Handlingssidan: sidorna fyller rutans bredd, och zoomen gör dem bredare (då skrollar man i sidled). */

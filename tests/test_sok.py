@@ -185,6 +185,9 @@ def test_aldre_uppladdad_pdf_blir_sokbar(env):
                      "VALUES (?, ?, 'application/pdf', ?, 'gammal.pdf', 'ORIGINAL', '2027-03-02')", (hid, sha, len(pdf)))
         conn.execute("DELETE FROM installning WHERE nyckel = 'fts_version'")
     conn.close()
+    # Ombyggnaden körs en gång per process (db._KLARA, mätningen 2026-10-23): låtsas att servern startar om.
+    from diarium import db as dbmod
+    dbmod._KLARA.clear()
     connect(db).close()  # ombyggnaden körs när databasen öppnas
     ids, soup = traffar(client, "/sok?q=ventilationsaggregatet")
     assert ids == [hid]

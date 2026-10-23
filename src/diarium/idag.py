@@ -1,6 +1,6 @@
 """Idag: avsnittet Pågående processer (öppna begäranden och ärenden)."""
 from .guide import FASER, _tid
-from .service import stockholm_now
+from .service import stockholm_now, begaran_fas
 
 
 def pagaende_processer(conn, now=None, user=None):
@@ -8,7 +8,7 @@ def pagaende_processer(conn, now=None, user=None):
     Högst 10 av varje. Antalen gäller alla, för länkarna Visa alla."""
     now = now or stockholm_now()
     begaran = conn.execute("""
-        SELECT b.id, b.status, b.mottagen_at, b.tidsmal_at, b.sokning_intygad_at, b.begaran_text, a.arende_nr, a.rubrik, a.typ,
+        SELECT b.id, b.status, b.mottagen_at, b.tidsmal_at, b.sokning_intygad_at, b.ingar_av, b.begaran_text, a.arende_nr, a.rubrik, a.typ,
                (SELECT COUNT(*) FROM begaran_handling bh WHERE bh.begaran_id = b.id) AS antal
         FROM begaran b LEFT JOIN arende a ON a.id = b.arende_id
         WHERE b.status IN ('NY', 'BESLUTAD') ORDER BY b.tidsmal_at""").fetchall()
@@ -19,10 +19,8 @@ def pagaende_processer(conn, now=None, user=None):
                            "WHERE status = 'OPPEN' ORDER BY oppnad_at DESC").fetchall()
     ut_b = []
     for b in begaran[:10]:
-        # Samma faser som begärans sida: beslutad -> skicka; inga handlingar eller listan inte klar -> samla; annars pröva.
-        fas = "skicka" if b["status"] == "BESLUTAD" else (
-            "samla" if b["antal"] == 0 or (not b["sokning_intygad_at"] and (user or {}).get("roll", "ADMIN") == "ADMIN")
-            else "prova")  # beslutsfattaren kan pröva innan listan är intygad, som i ui.begaran_nu
+        # Fasen kommer från service.begaran_fas: samma svar som på begärans sida och i guiden (granskningen N2).
+        fas = begaran_fas(conn, user, b)
         ut_b.append({"nr": b["arende_nr"] or str(b["id"]), "rubrik": b["rubrik"] or "", "gdpr": b["typ"] == "BEGARAN_GDPR",
                      "vad": (b["begaran_text"] or "").strip(), "url": f"/begaran/{b['id']}", "oppnad": b["mottagen_at"], "fas": fas, "fas_namn": FASER[fas],
                      "tid": _tid(b, now)[0]})

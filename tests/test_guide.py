@@ -66,6 +66,11 @@ def test_begaran_sidan_ger_nasta_steg_efter_lage(env, ingen_ai):
     full = c.execute("SELECT b.id FROM begaran b WHERE EXISTS (SELECT 1 FROM begaran_handling bh "
                      "WHERE bh.begaran_id = b.id) AND b.status = 'NY'").fetchone()[0]
     assert client.get("/api/sidhjalp", params={"sida": f"/begaran/{tom}"}).json()["sida"]["fas"] == "samla"
+    # Ändrat med avsikt (granskningen N2, 2026-10-23): guiden sa "prova" medan begärans sida sa "samla" för samma
+    # registrator. Nu räknas fasen på ett ställe (service.begaran_fas): registratorn samlar tills listan är klar
+    # (användaren 2026-10-08), och beslutsfattaren kan pröva direkt.
+    assert client.get("/api/sidhjalp", params={"sida": f"/begaran/{full}"}).json()["sida"]["fas"] == "samla"
+    logga_in(client, "BESLUTSFATTARE")
     assert client.get("/api/sidhjalp", params={"sida": f"/begaran/{full}"}).json()["sida"]["fas"] == "prova"
 
 

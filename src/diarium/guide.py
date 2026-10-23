@@ -6,7 +6,8 @@ from datetime import datetime
 from urllib.parse import urlsplit
 
 # Arbetets faser. Samma färg och samma namn överallt (Idag, Skapa, Begäran, Beslut, Så arbetar vi, guiden).
-FASER = {"in": "Ta emot", "samla": "Samla", "prova": "Pröva och besluta", "skicka": "Skicka", "klar": "Klart"}
+FASER = {"in": "Ta emot", "samla": "Samla", "prova": "Pröva och besluta", "skicka": "Skicka", "klar": "Klart",
+         "makulerad": "Ingen begäran"}
 
 # Klart-meddelanden som visas efter att ett steg är klart.
 KLART = {
@@ -93,6 +94,8 @@ def att_gora(conn, user, now=None):
     beslutar = kan_besluta(roll, far[0] if far else 0)
     namn = {str(r[0]): r[1] for r in conn.execute("SELECT id, namn FROM anvandare")}
     ut = []
+    # Fasen för en begäran räknas inte här: punkterna nedan säger vem som gör vad, och var begäran är
+    # kommer från service.begaran_fas (granskningen N2, 2026-10-23).
     for b in conn.execute(
             "SELECT b.id, b.status, b.mottagen_at, b.tidsmal_at, b.tilldelad_id, b.sokning_intygad_at, b.ingar_av, a.arende_nr, a.typ, "
             "(SELECT COUNT(*) FROM begaran_handling bh WHERE bh.begaran_id = b.id) AS antal, "
@@ -263,21 +266,33 @@ def sidtext(conn, user, sida):
                                   "Hör den till en sak? Lägg till den från ärendets sida."))
     m = re.fullmatch(r"/begaran/(\d+)", vag)
     if m:
-        b = conn.execute("SELECT status, (SELECT COUNT(*) FROM begaran_handling bh WHERE bh.begaran_id = b.id) AS antal "
-                         "FROM begaran b WHERE id = ?", (int(m.group(1)),)).fetchone()
-        if b and b["status"] == "EXPEDIERAD":
-            fas, text = "klar", "Begäran är klar och expedierad. Inget mer att göra här."
-        elif b and b["status"] == "BESLUTAD":
-            fas, text = "skicka", ("Beslutet är fattat. Skicka beslutet och handlingarna till personen på det sätt hen vill, "
-                                   "och klicka Markera som expedierad.")
-        elif b and b["antal"] == 0:
-            fas, text = "samla", ("Ta fram handlingarna som begärs: sök, och klicka Lägg till på varje handling som hör hit. "
-                                  "Fråga aldrig vem personen är eller varför hen vill ha handlingarna. När listan är klar klickar du "
-                                  "Listan är klar – pröva nu.")
-        elif b:
-            fas, text = "prova", ("Handlingarna är samlade. Nu ska någon med rätt att besluta pröva dem. Klicka Listan är klar – pröva nu. "
-                                  "Ska någon annan pröva? Välj personen under Vill du att någon annan prövar och klicka Skicka till prövning. "
-                                  "Den som får besluta klickar Pröva nu och kommer till sidan Beslut.")
+        b = conn.execute("SELECT b.*, (SELECT COUNT(*) FROM begaran_handling bh WHERE bh.begaran_id = b.id) AS antal "
+                         "FROM begaran b WHERE b.id = ?", (int(m.group(1)),)).fetchone()
+        if b:
+            # Fasen kommer från service.begaran_fas: samma svar som på begärans sida och på Idag (granskningen N2).
+            from .service import begaran_fas
+            fas = begaran_fas(conn, user, b)
+            if fas == "klar":
+                text = "Begäran är klar och expedierad. Inget mer att göra här."
+            elif fas == "makulerad":
+                text = "Det här var ingen begäran. Inget mer att göra."
+            elif fas == "skicka":
+                text = ("Beslutet är fattat. Skicka beslutet och handlingarna till personen på det sätt hen vill, "
+                        "och klicka Markera som expedierad.")
+            elif fas == "samla" and not b["antal"]:
+                text = ("Ta fram handlingarna som begärs: sök, och klicka Lägg till på varje handling som hör hit. "
+                        "Fråga aldrig vem personen är eller varför hen vill ha handlingarna. När listan är klar klickar du "
+                        "Listan är klar – pröva nu.")
+            elif fas == "samla":
+                text = "Gå igenom listan och klicka Listan är klar."
+            elif b["ingar_av"] is not None:
+                # Svaret "inga handlingar" väntar på kontroll; den som får besluta skickar det (användaren 2026-10-20).
+                text = ("Svaret att inga handlingar finns är sparat. Någon med rätt att besluta kontrollerar det "
+                        "och skickar svaret.")
+            else:
+                text = ("Handlingarna är samlade. Nu ska någon med rätt att besluta pröva dem. Klicka Listan är klar – pröva nu. "
+                        "Ska någon annan pröva? Välj personen under Vill du att någon annan prövar och klicka Skicka till prövning. "
+                        "Den som får besluta klickar Pröva nu och kommer till sidan Beslut.")
     if vag == "/skapa" and "nya=" in fraga:
         fas, text = "samla", ("Här ser du det som kom in. Kontrollera att allt kom med. Lägg sedan handlingarna i ett ärende, "
                               "eller låt dem vänta på Idag tills någon har granskat dem.")

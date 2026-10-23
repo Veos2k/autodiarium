@@ -313,14 +313,15 @@ async def kontrollera_lagrum(sekretess_text, handling_text, lagrum, motivering, 
         "properties": {
             "passar": {"type": "string", "enum": ["JA", "NEJ", "OSAKER"]},
             "battre_lagrum": {"type": "string", "enum": ["INGET"] + list(LAGRUM)},
-            "skal": {"type": "string", "maxLength": 300},
+            # Taket klipper svaret mitt i en mening (användaren 2026-10-23): högt tak, och be om korta meningar.
+            "skal": {"type": "string", "maxLength": 600},
         },
         "required": ["passar", "battre_lagrum", "skal"],
     }
     prompt = (f"Sekretesskatalog:\n{sekretess_text}\n\n"
               f"Handling:\n{handling_text[:2000]}\n\n"
               f"Föreslaget lagrum: {lagrum}\nMotivering: {motivering}\n\n"
-              "Passar lagrummet?")
+              "Passar lagrummet? Skriv skälet i högst två korta meningar.")
     try:
         svar = await llm(prompt, KONTROLL_SYSTEM, schema)
     except Exception as e:
@@ -386,7 +387,12 @@ reda på vem det är?
 - Ja: namn, personnummer, foto, e-postadress eller telefon, förälderns namn, eller en kombination som pekar ut en
   person i skolan, till exempel klass + datum + en ovanlig händelse, eller en ovanlig roll ("rektorn", "den enda
   specialpedagogen").
-- Kanske: uppgifterna är få, men någon som känner till skolan skulle kunna lista ut vem det är.
+- Kanske: texten själv innehåller uppgifter som tillsammans kan peka ut en person för någon som känner till skolan,
+  till exempel klass + datum + en ovanlig händelse. Det räcker inte att någon som redan vet vem det gäller skulle
+  känna igen fallet.
+- En årskurs eller en klass ensam ("en elev i åk 3", "ett barn i 4B") pekar inte ut någon, inte heller när ämnet är
+  allvarligt (socialtjänsten utreder, oro för ett barn, en remiss). Står namnet inte i handlingen (det "lämnas per
+  telefon") är svaret Nej.
 - Nej: personen beskrivs bara allmänt ("en elev i årskurs 4", "ett barn", "en förälder") och inget annat i texten
   pekar ut någon. Då finns inget att skydda: lista inga kategorier om personer, oavsett ämne.
 Undantaget är HUVUDMANNENS_AFFARER_PAGAENDE_UPPHANDLING, som skyddar skolans affärer och inte en person.
@@ -494,13 +500,13 @@ async def granska_kanslighet(handling_text, llm=None):
             "identifierbar": {"type": "string", "enum": ["JA", "KANSKE", "NEJ", "INGEN_PERSON"]},
             "men": {"type": "string", "enum": ["INGET", "VISST", "STORT"]},
             "kategorier": {"type": "array", "items": {"type": "string", "enum": list(KANSLIGA_KATEGORIER)}},
-            "skal": {"type": "string", "maxLength": 400},
+            "skal": {"type": "string", "maxLength": 800},
         },
         "required": ["vem", "identifierbar", "men", "kategorier", "skal"],
     }
     try:
         svar = await llm(f"Handling:\n{handling_text[:6000]}\n\nVem handlar uppgifterna om, går personen att "
-                         "identifiera, och vilka känsliga uppgifter finns?", GRANSKNING_SYSTEM, schema)
+                         "identifiera, och vilka känsliga uppgifter finns? Skriv skälet i högst tre korta meningar.", GRANSKNING_SYSTEM, schema)
     except Exception as e:
         print(f"granska_kanslighet misslyckades: {type(e).__name__}: {e}")
         return [], ""
@@ -1039,7 +1045,7 @@ async def sekretess_natt_once(call_tool, llm, sekretess_text=""):
                 skal = f"Kontrollen föreslog {nytt}: {kontroll_skal}"
                 lagrum = nytt
             if osaker:
-                skal = f"AI:n är osäker: {skal}. Kontrollen sa: {kontroll_skal}"
+                skal = f"AI:n är osäker: {skal.rstrip('. ')}. Kontrollen sa: {kontroll_skal}"
 
             # Fält att dölja: bara avsändaren, och bara om den tillsammans med beskrivningen visar något känsligt.
             # Modellen avgör (myndighet, företag och skolans egen adress döljs inte).
@@ -1071,7 +1077,8 @@ adress döljs inte."""
                     pass  # Fel vid dolj-kontroll – dölj inte
 
             # Spara förslaget
-            motivering = skal[:500]
+            from .service import klipp_vid_mening
+            motivering = klipp_vid_mening(skal, 900)
             await call_tool("sekretess_forslag_spara", {
                 "id": hid,
                 "lagrum": [lagrum] if lagrum else [],

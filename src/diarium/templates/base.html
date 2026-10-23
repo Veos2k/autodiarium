@@ -9,7 +9,7 @@
     <link rel="apple-touch-icon" href="{{ statisk('apple-touch-icon.png') }}">
     <link rel="stylesheet" href="{{ statisk('app.css') }}">
     <link id="tema-css" rel="stylesheet" href="/tema.css{% if tema_forhand %}?tema={{ tema_forhand }}{% endif %}">
-    <script src="/static/htmx.min.js"></script>
+    <script src="{{ statisk('htmx.min.js') }}"></script>
     <script src="{{ statisk('app.js') }}" defer></script>
 </head>
 <body{% if user and user.inlogg %} data-inlogg="{{ user.inlogg }}"{% endif %}>

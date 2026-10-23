@@ -645,6 +645,20 @@ def sekretess_att_prova(conn, nu=None, max_antal=10) -> list:
     return ids
 
 
+def klipp_vid_mening(text, max_tecken):
+    """Korta en text till högst max_tecken vid slutet av en mening, så att skälet inte slutar mitt i ett ord
+    (användaren 2026-10-23: sista meningen i AI-stödets säkerhet klipptes av). Finns ingen mening att sluta vid,
+    kortas texten vid ett ord och får "…"."""
+    text = " ".join((text or "").split())
+    if len(text) <= max_tecken:
+        return text
+    bit = text[:max_tecken]
+    slut = max(bit.rfind(". "), bit.rfind("? "), bit.rfind("! "))
+    if slut >= max_tecken // 3:
+        return bit[:slut + 1]
+    return bit[:max_tecken - 1].rsplit(" ", 1)[0] + "…"
+
+
 TVEKSAM_MARKERING = ("Sekretessprövningen hittade ingen känslig uppgift om en person som går att identifiera. "
                      "Kontrollera om markeringen behövs, och ta bort den om du håller med.")
 
@@ -726,7 +740,7 @@ def sekretess_forslag_spara(conn, handling_id, lagrum, falt, motivering, aktor, 
             ny_niva = "ROD" if (motivering or "").startswith(("AI:n är osäker", "Osäkert")) else "GUL"
             if SAKERHET_ORDNING.get(gammal_niva, 0) > SAKERHET_ORDNING[ny_niva]:
                 ny_niva = gammal_niva
-            skal_text = (f"Sekretessprövningen föreslår en markering ({', '.join(lagrum)}): " + (motivering or "")).strip()[:300]
+            skal_text = klipp_vid_mening(f"Sekretessprövningen föreslår en markering ({', '.join(lagrum)}): " + (motivering or ""), 600)
             # Ta bort tidigare sekretessprövning-förslag så att det bara står ett (användaren 2026-10-12).
             skal_utan_sekr = [s for s in gamla_skal if not s.startswith("Sekretessprövningen föreslår")]
             conn.execute("UPDATE handling SET ai_sakerhet = ?, ai_sakerhet_skal = ? WHERE id = ?",
@@ -3880,6 +3894,46 @@ def uppgift_klar(conn, arende_id, uppgift_id, aktor=("SYSTEM", None)):
              efter=json.dumps({"klar_at": nu, "klar_av": klar_av}, ensure_ascii=False),
              kanal="arende_uppgift", aktor_id=aktor[1])
     return {"id": uppgift_id, "klar_at": nu, "klar_av": klar_av}
+
+
+def _begaran_falt(b, namn, standard=None):
+    """Ett fält ur en begäran-rad (sqlite3.Row eller dict), utan att krascha när fältet saknas."""
+    try:
+        v = b[namn]
+    except (KeyError, IndexError):
+        return standard
+    return standard if v is None else v
+
+
+def begaran_fas(conn, user, b):
+    """Var en begäran är nu: 'samla', 'prova', 'skicka', 'klar' eller 'makulerad'. En källa för begärans sida,
+    ärendets sida, Idag (Allt som pågår) och guidens sidtext (granskningen N2, 2026-10-23).
+    b: en rad/dict med status, antal (antal valda handlingar), sokning_intygad_at och ingar_av.
+    Saknas antal räknas det som 0. user är den som tittar (None = någon som inte får besluta)."""
+    from .delegation import kan_besluta
+    status = _begaran_falt(b, "status")
+    if status == "EXPEDIERAD":
+        return "klar"
+    if status == "MAKULERAD":
+        return "makulerad"
+    if status == "BESLUTAD":
+        return "skicka"
+    if status != "NY":
+        return "samla"
+    # Svaret "inga handlingar" är sparat och väntar på att någon med rätt att besluta kontrollerar det
+    # (användaren 2026-10-20). Det finns inget kvar att samla.
+    if _begaran_falt(b, "ingar_av") is not None:
+        return "prova"
+    if not _begaran_falt(b, "antal", 0):
+        return "samla"
+    # Listan är klar (sökintyget sparat): begäran väntar på prövning, oavsett vem som tittar.
+    if _begaran_falt(b, "sokning_intygad_at"):
+        return "prova"
+    # Registratorn samlar tills listan är klar; den som får besluta kan pröva direkt (användaren 2026-10-08).
+    if not user or not _begaran_falt(user, "id"):
+        return "samla"
+    far = conn.execute("SELECT far_besluta FROM anvandare WHERE id = ?", (_begaran_falt(user, "id"),)).fetchone()
+    return "prova" if kan_besluta(_begaran_falt(user, "roll"), far[0] if far else 0) else "samla"
 
 
 def arende_fas(conn, arende_id, status=None):

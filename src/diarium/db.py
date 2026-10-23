@@ -574,13 +574,33 @@ def db_sokvag():
     likadant för webbservern och alla kommandon (förut räknade webbservern från src/ och kommandona från mappen)."""
     return os.path.abspath(os.environ.get("DIARIUM_DB", "data/diarium.db"))
 
+# Databaser som redan har schemat i den här processen: (sökväg, inode, schema_version). init_db körde förut vid varje
+# anslutning, ungefär 350 frågor, och en sida öppnar flera anslutningar (mätningen 2026-10-23: 1 700-3 000 frågor per
+# sidvisning). schema_version ändras när schemat ändras, så en återställd eller utbytt databas får schemat igen.
+_KLARA = set()
+
+
+def _schema_nyckel(conn, path):
+    if not path or str(path) == ":memory:" or str(path).startswith("file:"):
+        return None
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    return (os.path.realpath(path), st.st_ino, conn.execute("PRAGMA schema_version").fetchone()[0])
+
+
 def connect(path):
     """Create connection with row_factory and pragmas."""
     conn = sqlite3.connect(path)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys=ON")
     conn.execute("PRAGMA journal_mode=WAL")
-    init_db(conn)
+    if _schema_nyckel(conn, path) not in _KLARA:
+        init_db(conn)
+        nyckel = _schema_nyckel(conn, path)
+        if nyckel:
+            _KLARA.add(nyckel)
     return conn
 
 

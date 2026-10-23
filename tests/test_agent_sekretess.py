@@ -196,3 +196,18 @@ def test_halsa_utan_men_markeras_inte():
     assert asyncio.run(agent.granska_kanslighet("t", svar("INGET", ["HALSA", "KRANKNING_DISCIPLIN_ELEVSTOD"])))[0] == [
         "OSL 23:2 st.2"]
     assert "betydande skada" in agent.GRANSKNING_SYSTEM.split("- HALSA:")[1].split("\n- ")[0]
+
+
+def test_skalet_klipps_vid_en_mening():
+    """AI-stödets skäl slutade mitt i ett ord (användaren 2026-10-23): det kortas vid slutet av en mening."""
+    from diarium.service import klipp_vid_mening
+    text = "Första meningen är kort. Andra meningen är längre och fortsätter ganska länge utan att sluta här"
+    assert klipp_vid_mening(text, 500) == text
+    assert klipp_vid_mening(text, 60) == "Första meningen är kort."
+    assert klipp_vid_mening("ett " * 40, 30).endswith("…") and len(klipp_vid_mening("ett " * 40, 30)) <= 30
+
+
+def test_en_arskurs_ensam_pekar_inte_ut_nagon():
+    """Socialtjänstens begäran om "en elev i åk 3" fick en markering och blev röd (användaren 2026-10-23)."""
+    assert "En årskurs eller en klass ensam" in agent.GRANSKNING_SYSTEM
+    assert "redan vet vem det gäller" in agent.GRANSKNING_SYSTEM

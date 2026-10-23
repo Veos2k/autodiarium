@@ -97,9 +97,11 @@ To go back to the newest version later: `sudo git checkout master` and continue 
 <summary><strong>Notes for experienced administrators</strong></summary>
 
 - **Database changes** are done in `diarium.db.connect()` and `init_db()`: `CREATE TABLE IF NOT EXISTS` and
-  `ALTER TABLE … ADD COLUMN` when a column is missing. There is no version number and no down-migration.
-- **Browser cache:** the style sheet and scripts are loaded with a version parameter (`app.css?v=N`). Pages are
-  sent with `Cache-Control: no-store`. A normal reload is usually enough.
+  `ALTER TABLE … ADD COLUMN` when a column is missing. There is no version number and no down-migration. Each process runs `init_db()` once
+  per database file (and again if the file is replaced or the schema changes), so restart the services after an
+  upgrade.
+- **Browser cache:** the style sheet and scripts are loaded with a version parameter (`app.css?v=N`) and cached for a year
+  (`immutable`); a new version gets a new parameter. Pages are sent with `Cache-Control: no-store`. A normal reload is usually enough.
 - **The Python version** comes from uv. If a new version of Autodiarium needs a newer Python, `uv sync` downloads it
   to `UV_PYTHON_INSTALL_DIR`.
 - **Test first:** you can run the new version against a copy before you upgrade. Restore a copy to a temporary

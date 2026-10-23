@@ -220,7 +220,7 @@ styrelsens ordförande                   vd""",
      "- om skolan har sett tecken på att eleven far illa.\n\nElevens namn och personnummer lämnas per telefon, "
      "inte i e-post. Ring mig på 010-123 40 56 så går vi igenom det.\n\nVi behöver svaret senast 2026-10-30.\n\n"
      "Med vänlig hälsning\nLinda Ahlström, socialsekreterare\nBarn och unga, Exempelstads kommun",
-     None, "3.3", "INKOMMEN", "Begäran om uppgifter från socialtjänsten – elev åk 3", ["OSL 23:2"], [],
+     None, "3.3", "INKOMMEN", "Begäran om uppgifter från socialtjänsten – elev åk 3", [], [],
      ["e-postmeddelande", "socialtjansten", "larm-oro-for-barn", "behover-sekretessprovning", "frist", "svar-kravs",
       "ihp-3-3-elevhalsa", "via-e-post"], "oro", False, 2),
 

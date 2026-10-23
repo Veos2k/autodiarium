@@ -76,7 +76,7 @@ def test_handlingssidan_har_zoomknappar_runt_dokumentet(env):
     assert bar is not None, "handlingssidan ska ha zoomknappar"
     assert bar.find("button", attrs={"aria-label": "Zooma ut"}), "knapp för att zooma ut saknas"
     assert bar.find("button", attrs={"aria-label": "Zooma in"}), "knapp för att zooma in saknas"
-    assert bar.find("button", attrs={"aria-label": "Anpassa till bredden"}), "knapp för att anpassa till bredden saknas"
+    assert bar.find("button", attrs={"aria-label": "Hela sidan"}), "knappen Hela sidan saknas"
     procent = bar.find(attrs={"aria-live": "polite"})
     assert procent is not None, "procentsiffran ska vara uppläst för skärmläsare"
     assert procent.get_text(strip=True) == "100 %", "startnivån ska vara 100 procent"
@@ -101,11 +101,38 @@ def test_beslutsvyn_har_zoomknappar_runt_dokumentet(env):
     assert bar is not None, "beslutsvyn ska ha zoomknappar"
     assert bar.find("button", attrs={"aria-label": "Zooma ut"})
     assert bar.find("button", attrs={"aria-label": "Zooma in"})
-    assert bar.find("button", attrs={"aria-label": "Anpassa till bredden"})
+    assert bar.find("button", attrs={"aria-label": "Hela sidan"})
     procent = bar.find(attrs={"aria-live": "polite"})
     assert procent is not None and procent.get_text(strip=True) == "100 %"
     ruta = zoom_ruta(soup, bar)
     assert ruta.select("img.sida"), "dokumentrutan ska innehålla sidbilderna"
+
+
+def test_hela_sidan_har_knapp_och_gammal_text_ar_borta(env):
+    """"Anpassa till bredden" gav alltid 100 procent (meningslöst) och är ersatt av "Hela sidan".
+
+    Knappen finns på handlingssidan, den gamla texten finns inte kvar någonstans i sidan, och app.js
+    har hanteraren (knappen data-zoom-hela och tangenten h). Se uppdrag Z 2026-10-23.
+    """
+    client, db = env
+    logga_in(client, "ADMIN")
+    _fid, hid = pdf_fil(db)
+    r = client.get(f"/handlingar/{hid}")
+    assert r.status_code == 200, r.text
+    assert "Anpassa till bredden" not in r.text, "den gamla knappen ska vara borta ur sidan"
+    soup = BeautifulSoup(r.text, "html.parser")
+    bar = zoom_bar(soup)
+    assert bar is not None, "zoommenyn saknas"
+    knapp = bar.find("button", attrs={"aria-label": "Hela sidan"})
+    assert knapp is not None, "knappen Hela sidan saknas"
+    assert knapp.get_text(strip=True) == "Hela sidan", "knappen ska ha tydlig svensk text"
+    js = client.get("/static/app.js")
+    assert js.status_code == 200, js.status_code
+    assert "[data-zoom-hela]" in js.text, "app.js ska ha hanteraren för knappen Hela sidan"
+    assert "hela_sidan(" in js.text, "app.js ska räkna ut zoomen så att hela sidan får plats"
+    assert "k === 'h'" in js.text, "tangenten h ska ge Hela sidan"
+    assert "data-zoom-fit" not in js.text and "Anpassa till bredden" not in js.text, \
+        "den gamla hanteraren i app.js ska vara borta"
 
 
 def test_den_nya_htmlen_har_ingen_inline_js_eller_inline_css(env):
