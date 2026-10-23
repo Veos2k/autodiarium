@@ -2189,6 +2189,12 @@ async def begaran_beslut(request: Request, id: int):
     conn = get_db()
     store = get_store()
     try:
+        # Skyddade personuppgifter (användaren 2026-10-23): bara den som har delegation prövar, också ett utlämnande
+        # utan maskning.
+        from .service import skydd_i_begaran
+        if not user.get("kan_besluta") and skydd_i_begaran(conn, id):
+            raise HTTPException(403, "En person i handlingarna har skyddade personuppgifter. Den som har delegation "
+                                     "prövar och beslutar.")
         if ar_json:
             fil_ids = [int(x) for x in body.get("fil_ids", []) if str(x).isdecimal()]
             lagrum = list(body.get("lagrum", []))
@@ -2655,6 +2661,37 @@ def _anvandare_skapa_med_epost(user, namn, roll, adr):
     finally:
         conn.close()
     return Response(status_code=204, headers={"HX-Redirect": "/installningar#anvandare-sektion"})
+
+
+
+@app.post("/api/visa-som")
+async def visa_som(request: Request):
+    """Systemadministratören ser Autodiarium som en annan användare, för att kunna hjälpa hen (användaren 2026-10-23),
+    eller går tillbaka till sig själv (tomt anvandare_id). Bara läsa: auth.visa_som_grind stoppar allt annat.
+    Loggen får en rad när det börjar och när det slutar, utan namn."""
+    from .auth import _h
+    user = get_user(request)
+    sysadmin_id = user["visa_som_av"]["id"] if user.get("visa_som_av") else (user["id"] if user.get("sysadmin") else None)
+    if not sysadmin_id:
+        raise HTTPException(403, "Bara systemadministratören kan se Autodiarium som en annan användare.")
+    sid = request.cookies.get("token")
+    if not sid:
+        raise HTTPException(400, "Det går bara i webbläsaren.")
+    mal = str((await request.form()).get("anvandare_id") or "").strip()
+    if mal and not mal.isdecimal():
+        raise HTTPException(400, "Välj en användare i listan.")
+    conn = get_db()
+    try:
+        mal_id = int(mal) if mal and int(mal) != sysadmin_id else None
+        if mal_id and not conn.execute("SELECT 1 FROM anvandare WHERE id = ? AND aktiv = 1", (mal_id,)).fetchone():
+            raise HTTPException(404, "Användaren finns inte eller är avstängd.")
+        with conn:
+            conn.execute("UPDATE session SET visa_som = ? WHERE id_hash = ?", (mal_id, _h(sid)))
+            logg(conn, "ANVANDARE", "UPDATE", "session", None, aktor_id=str(sysadmin_id),
+                 efter=json.dumps({"visa_som": mal_id}), orsak="Visa som en annan användare" if mal_id else "Tillbaka till sig själv")
+    finally:
+        conn.close()
+    return Response(status_code=204, headers={"HX-Redirect": "/"})
 
 
 ROLLER = ("SYSADMIN", "ADMIN", "BESLUTSFATTARE", "REVISOR", "EHT")

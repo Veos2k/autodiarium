@@ -69,6 +69,9 @@
         {% endif %}
     </div>
     {% endif %}
+    {% if b.skydd %}
+    <div class="notis varning" role="note" id="skydd-notis"><p>{{ b.skydd }}</p></div>
+    {% endif %}
     {% if b.anonym_prov %}
     <div class="notis varning anonym-prov" role="note">
         <p>Sökanden är anonym. Pröva sekretessen som om uppgifterna lämnas till vem som helst. Om prövningen kräver det kan du fråga om sökanden frivilligt vill berätta vem hen är (mallen Fråga frivilligt inför prövning).</p>

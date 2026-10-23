@@ -99,6 +99,8 @@
 
 {% set steg_nu = {"samla": 2, "prova": 3, "skicka": 4, "klar": 5, "makulerad": 5}.get(b.nu, b.steg) %}
 {{ stegrad(["Ta emot", "Samla handlingar", "Pröva och besluta", "Skicka"], steg_nu, "Var begäran är i processen") }}
+{# Skyddade personuppgifter (användaren 2026-10-23): säger att skydd finns, aldrig vem eller varför. #}
+{% if skydd %}<div class="notis varning" role="status" id="skydd-notis"><p>{{ skydd }}</p></div>{% endif %}
 {# AI-stödet har inte levererat: säg det högst upp på sidan, inte bara där listan skulle ha varit
    (användaren 2026-10-20: man lämnade sidan medan AI-stödet arbetade, kom tillbaka och såg ingenting). #}
 {% if b.kod == "NY" and not b.ai_forslag_at and not ai_aktiv %}

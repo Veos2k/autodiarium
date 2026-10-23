@@ -84,7 +84,7 @@ def fran_session(conn, sid):
         return None
     try:
         rad = conn.execute(
-            "SELECT s.id_hash, s.skapad_at, s.senast_at, a.id, a.namn, a.roll, a.aktiv, "
+            "SELECT s.id_hash, s.skapad_at, s.senast_at, s.visa_som, a.id, a.namn, a.roll, a.aktiv, "
             "a.far_besluta, a.delegation_ref FROM session s "
             "JOIN anvandare a ON a.id = s.anvandare_id WHERE s.id_hash = ? AND a.aktiv = 1",
             (_h(sid),)).fetchone()
@@ -102,10 +102,44 @@ def fran_session(conn, sid):
     if (nu - senast).total_seconds() > 60:
         with conn:
             conn.execute("UPDATE session SET senast_at = ? WHERE id_hash = ?", (_iso(nu), rad["id_hash"]))
-    return _med_roll({"id": rad["id"], "namn": rad["namn"], "roll": rad["roll"], "aktiv": rad["aktiv"],
+    user = _med_roll({"id": rad["id"], "namn": rad["namn"], "roll": rad["roll"], "aktiv": rad["aktiv"],
                       "far_besluta": rad["far_besluta"], "delegation_ref": rad["delegation_ref"],
                       # Märke för den här inloggningen (hash av hashen): chatten i webbläsaren hör till en inloggning.
                       "inlogg": _h(rad["id_hash"])[:16]})
+    if rad["visa_som"] and user["sysadmin"]:
+        return _som(conn, user, rad["visa_som"]) or user
+    return user
+
+
+def _som(conn, sysadmin, anvandar_id):
+    """Systemadministratören ser Autodiarium som en annan användare ser det (användaren 2026-10-23): samma sidor och
+    samma rättigheter att läsa, men inget kan ändras (anvandare stoppar allt utom att läsa). visa_som_av säger vem
+    som egentligen tittar; loggen skriver systemadministratören som den som läste (db.VISA_SOM_AV)."""
+    mal = conn.execute("SELECT id, namn, roll, aktiv, far_besluta, delegation_ref FROM anvandare WHERE id = ? AND aktiv = 1",
+                       (anvandar_id,)).fetchone()
+    if not mal or mal["id"] == sysadmin["id"]:
+        return None
+    som = _med_roll(dict(mal))
+    som["inlogg"] = sysadmin["inlogg"]
+    som["visa_som_av"] = {"id": sysadmin["id"], "namn": sysadmin["namn"]}
+    return som
+
+
+# Vägen som avslutar "visa som". Den är öppen också när man ser Autodiarium som någon annan.
+VISA_SOM_VAG = "/api/visa-som"
+
+
+def visa_som_grind(user, request):
+    """Medan systemadministratören ser Autodiarium som någon annan kan inget ändras: bara GET och HEAD, och vägen
+    tillbaka. Loggen skriver systemadministratören, inte den hen ser som."""
+    from .db import VISA_SOM_AV
+    VISA_SOM_AV.set(user["visa_som_av"]["id"] if user and user.get("visa_som_av") else None)
+    if not user or not user.get("visa_som_av"):
+        return user
+    if request.method in ("GET", "HEAD") or request.scope.get("path") == VISA_SOM_VAG:
+        return user
+    from fastapi import HTTPException
+    raise HTTPException(403, f"Du ser Autodiarium som {user['namn']}. Inget kan ändras. Gå tillbaka till dig själv först.")
 
 
 def fran_kod(conn, kod):
@@ -150,7 +184,7 @@ def anvandare(conn, request):
         if user is None:
             SPARR.misslyckad(nyckel)
         return eht_grind(user, request)
-    return eht_grind(fran_session(conn, request.cookies.get("token")), request)
+    return eht_grind(visa_som_grind(fran_session(conn, request.cookies.get("token")), request), request)
 
 
 # Elevhälsoteamet (EHT) ser och beslutar aldrig något i diariet (användaren 2026-10-21, docs/plan/2026-10-21_eht.md E1).
@@ -161,7 +195,7 @@ EHT_VAGAR = re.compile(
     r"|api/eht/.*|api/formulera|api/chat|api/sidhjalp|wiki(/[\w-]+)?"
     r"|api/arenden"
     r"|api/arenden/\d+/(deltagare|uppgift|uppgift/\d+/klar|tilldela|avsluta)"
-    r"|mitt-konto|api/konto/(tema|rorelse|datumformat|loggut-overallt)"
+    r"|mitt-konto|api/konto/(tema|rorelse|datumformat|loggut-overallt)|api/visa-som"
     r"|loggut|epost-verifiera(/skicka|/kod)?|tema\.css)$")
 
 

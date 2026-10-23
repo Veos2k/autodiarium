@@ -410,7 +410,10 @@ def deltagar_forslag(conn, arende):
     vh = [dict(r) for r in conn.execute(
         "SELECT DISTINCT v.id, v.namn, v.telefon, v.epost, e.namn AS elev FROM arende_deltagare d "
         "JOIN person_vardnadshavare pv ON pv.elev_id = d.person_id JOIN person v ON v.id = pv.vh_id "
-        "JOIN person e ON e.id = d.person_id WHERE d.arende_id = ? AND d.roll = 'ELEV' AND v.aktiv = 1 ORDER BY e.namn, v.namn",
+        # En elev med skyddade personuppgifter får inga förslag: en människa väljer själv vem som ska vara med, eftersom
+        # hotet kan komma från en vårdnadshavare (användaren 2026-10-23).
+        "JOIN person e ON e.id = d.person_id WHERE d.arende_id = ? AND d.roll = 'ELEV' AND v.aktiv = 1 AND e.skydd = 0 "
+        "ORDER BY e.namn, v.namn",
         (arende["id"],)) if r["id"] not in med]
     return oklara, vh
 
@@ -775,6 +778,22 @@ def register(app):
                     raise HTTPException(404, "Kopplingen finns inte.")
                 logg(conn, "ANVANDARE", "DELETE", "person_vardnadshavare", pid, fore=json.dumps({"vh_id": vid}),
                      kanal="EHT", aktor_id=str(user["id"]))
+            return JSONResponse({"ok": True}, headers={"HX-Refresh": "true"})
+        finally:
+            conn.close()
+
+    @app.post("/api/eht/personer/{pid}/skydd")
+    async def eht_person_skydd(request: Request, pid: int):
+        """Skyddade personuppgifter: ja eller nej (användaren 2026-10-23). Elevhälsan och rektorn sätter flaggan på kortet."""
+        from .service import person_skydd_satt
+        user = user_for(request)
+        form = await request.form()
+        conn = get_db()
+        try:
+            try:
+                person_skydd_satt(conn, user, pid, form.get("skydd") == "1")
+            except ValueError as e:
+                raise HTTPException(404, str(e))
             return JSONResponse({"ok": True}, headers={"HX-Refresh": "true"})
         finally:
             conn.close()

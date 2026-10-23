@@ -2065,3 +2065,10 @@ main figure.forhand img { max-width: none; width: calc(100% * var(--zoom, 1)); }
 .planering .rubrik-rad h2 { margin-top: 0; }
 .planering-knapp { width: 1%; text-align: right; }
 .planering-mer { margin: .6rem 0 0; }
+
+/* Systemadministratören: visa som en annan användare (användaren 2026-10-23) */
+.topp form.visa-som { display: flex; align-items: center; gap: .3rem; margin: 0 .5rem; }
+.topp form.visa-som select { max-width: 14rem; padding: .15rem .4rem; font-size: .85rem; }
+.visa-som-notis { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.visa-som-notis form { margin: 0; }
+#skydd form.inline { display: inline; margin-left: .5rem; }

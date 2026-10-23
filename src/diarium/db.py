@@ -3,6 +3,7 @@
 ponytail: sqlite via stdlib sqlite3. Flytta till PostgreSQL när >1
 simultan skribent eller >100k dokument.
 """
+import contextvars
 import os
 import sqlite3
 import json
@@ -185,7 +186,8 @@ CREATE TABLE IF NOT EXISTS session (
     id_hash TEXT PRIMARY KEY,
     anvandare_id INTEGER NOT NULL REFERENCES anvandare(id),
     skapad_at TEXT NOT NULL,
-    senast_at TEXT NOT NULL
+    senast_at TEXT NOT NULL,
+    visa_som INTEGER REFERENCES anvandare(id)
 );
 CREATE INDEX IF NOT EXISTS idx_session_anvandare ON session(anvandare_id);
 
@@ -330,6 +332,9 @@ CREATE TABLE IF NOT EXISTS person (
     titel TEXT,
     aktiv INTEGER NOT NULL DEFAULT 1,
     synkad_at TEXT,
+    -- Skyddade personuppgifter (sekretessmarkering eller skyddad folkbokföring), bara ja eller nej: varken sorten,
+    -- skälet eller adressen sparas (användaren 2026-10-23). Fingerade personuppgifter märks aldrig ut (2026-10-21).
+    skydd INTEGER NOT NULL DEFAULT 0,
     UNIQUE(kalla, extern_id)
 );
 CREATE INDEX IF NOT EXISTS idx_person_namn ON person(namn);
@@ -578,6 +583,8 @@ def db_sokvag():
 # anslutning, ungefär 350 frågor, och en sida öppnar flera anslutningar (mätningen 2026-10-23: 1 700-3 000 frågor per
 # sidvisning). schema_version ändras när schemat ändras, så en återställd eller utbytt databas får schemat igen.
 _KLARA = set()
+# Systemadministratören som ser Autodiarium som en annan användare i den här förfrågan (auth.visa_som_grind), eller None.
+VISA_SOM_AV = contextvars.ContextVar("visa_som_av", default=None)
 
 
 def _schema_nyckel(conn, path):
@@ -632,9 +639,13 @@ def _nya_kolumner(conn):
     # arende.anmalan_data: det som anmälan på webben sa (eht.anmal_skapa), som förifyller det första formuläret.
     # arende.oklara_namn: namn i anmälan som passar flera personer i registret (JSON: text och kandidaternas id), så
     # att en människa väljer rätt person (användaren 2026-10-22).
+    # person.skydd: personen har skyddade personuppgifter (användaren 2026-10-23, service.person_skydd_satt).
+    # session.visa_som: systemadministratören ser Autodiarium som en annan användare (auth.fran_session).
     for tabell, kolumner in (("arende_deltagare", ("person_id INTEGER REFERENCES person(id)",)),
                              ("arende_uppgift", ("mall TEXT", "data TEXT")), ("arende", ("anmalan_data TEXT", "oklara_namn TEXT")),
-                             ("person", ("fornamn TEXT", "efternamn TEXT", "telefon TEXT"))):
+                             ("person", ("fornamn TEXT", "efternamn TEXT", "telefon TEXT",
+                                         "skydd INTEGER NOT NULL DEFAULT 0")),
+                             ("session", ("visa_som INTEGER REFERENCES anvandare(id)",))):
         finns = [r[1] for r in conn.execute(f"PRAGMA table_info({tabell})")]
         for col in kolumner if finns else ():
             if col.split()[0] not in finns:
@@ -954,6 +965,11 @@ def logg(conn, aktor_typ, atgard, tabell=None, rad_id=None,
          fore=None, efter=None, orsak=None, kanal=None,
          aktor_id=None, modell=None, manual_version=None):
     """Lägg till en rad i audit_logg med hashkedja. Ingen commit (kallelsen ansvarar)."""
+    som = VISA_SOM_AV.get()
+    if som and aktor_typ == "ANVANDARE":
+        # Systemadministratören ser Autodiarium som en annan användare: det är hen som läser (auth.visa_som_grind).
+        aktor_id = str(som)
+        kanal = "visa som" + (f", {kanal}" if kanal else "")
     if tabell == "installning" and str(rad_id) in HEMLIGA_INSTALLNINGAR:
         # Hemliga värden skrivs aldrig i loggen. Revisorn kan exportera loggen (slutgranskningen 2026-10-17).
         fore = "satt" if fore else fore

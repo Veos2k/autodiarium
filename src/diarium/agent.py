@@ -67,6 +67,9 @@ larm är null eller en av: krankning, hot, vald, oro, skyddad_identitet, tillsyn
 tillsyn: en tillsynsmyndighet (Skolinspektionen, Arbetsmiljöverket, IMY, räddningstjänsten ...) granskar skolan,
 begär yttrande eller beslutar om brister. delgivning: skolan delges något, till exempel av polisen eller en domstol.
 Prioritera hot, vald, krankning, oro och skyddad_identitet om handlingen gäller en elev eller anställd.
+oro bara när handlingen själv är en ny signal om att ett barn far illa, som skolan kan behöva anmäla. Inte när
+socialtjänsten, polisen, BUP eller en annan myndighet skriver om sitt eget ärende: de vet redan, och larmet ger rektorn
+inget att göra (användaren 2026-10-23).
 osakerheter: lista det du inte är helt säker på (ALLMAN_STATUS, PROCESS, AVSANDARE_MOTTAGARE, DATUM,
 BESKRIVNING). Var ärlig. Hellre en osäkerhet för mycket: registratorn granskar då den handlingen noggrannare.
 taggar: 1–8 slugs ur listan Taggar ovan. Aldrig namn eller känsliga ord.
@@ -423,6 +426,9 @@ att identifiera (ja eller kanske):
 - HOT_VALD_SKYDDADE_UPPGIFTER: hot, våld, skyddade personuppgifter, en adress som ska hållas hemlig.
 - SKYDDAD_FOLKBOKFORING_BOSTAD: någon i ärendet har skyddad folkbokföring, och handlingen visar var hen bor (adress,
   ort, eller uppgifter som tillsammans pekar ut var hen bor).
+  Står "skyddade_personuppgifter": true i handlingen, eller börjar texten med att en person har skyddade
+  personuppgifter: personen har skydd. Då är uppgifter som visar var personen bor eller finns (adress, skola, klass,
+  ort, tider) HOT_VALD_SKYDDADE_UPPGIFTER, och SKYDDAD_FOLKBOKFORING_BOSTAD om de visar var hen bor.
 - ANSTALLDS_HALSA_REHAB_OMPLACERING: en anställds sjukskrivning, hälsa, rehabilitering, omplacering, pension.
 - PERSONALSOCIAL_VERKSAMHET: företagshälsovård, personalkonsulent.
 - ANSTALLDS_KONTAKTUPPGIFTER_VID_RISK: en anställds adress eller telefon när det finns risk för våld.
@@ -1027,6 +1033,8 @@ async def sekretess_natt_once(call_tool, llm, sekretess_text=""):
                     text += f["extraherad_text"]
             if not text:
                 text = json.dumps(h, ensure_ascii=False, default=str)
+            elif h.get("skyddade_personuppgifter"):
+                text = "En person i ärendet har skyddade personuppgifter.\n\n" + text
 
             # Pröva känslighet
             lagrum_funna, skal = await granska_kanslighet(text[:6000], llm)

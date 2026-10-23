@@ -40,8 +40,10 @@ def test_farg_fran_kontrollerbara_signaler(conn):
     assert r[0] == "GRON" and "säkert" in json.loads(r[1])[0]
     r = _klassa(conn, _ny(conn, "Adam bröt handleden."), lagrum=["OSL 21:1"])
     assert r[0] == "GUL" and any("sekretessmarkering" in s for s in json.loads(r[1]))
+    # Ändrat med avsikt (användaren 2026-10-23): ett larm gjorde förslaget rött, men larmet gäller rektorn, inte
+    # registratorn som sköter diariet. Larmet går till rektorn som en notis; färgen säger bara hur säkert förslaget är.
     r = _klassa(conn, _ny(conn, "Elias blir knuffad."), lagrum=["OSL 23:2 st.2"], larm="krankning")
-    assert r[0] == "ROD"
+    assert r[0] == "GUL" and not any("Larm" in s for s in json.loads(r[1]))
     r = _klassa(conn, _ny(conn, ""))
     assert r[0] == "ROD" and any("kunde inte läsa" in s for s in json.loads(r[1]))
 

@@ -5,7 +5,7 @@ Every person who logs in has one role. The role decides which pages they see and
 
 | Role | Code | Swedish | Typical person |
 |---|---|---|---|
-| System administrator | `SYSADMIN` | Systemadmin | Everything the registrar can do, plus users and roles, backups and the default theme |
+| System administrator | `SYSADMIN` | Systemadmin | Everything the registrar can do, plus users and roles, backups and the default theme. Can view the app as any other user (read only) to help them |
 | Registrar | `ADMIN` | Registrator | The person who keeps the diarium: registration, requests, operator details, fees, delegation, plan, law wiki |
 | Decision-maker | `BESLUTSFATTARE` | Beslutsfattare | The principal (*rektor*) or the head of the operator |
 | Student health team | `EHT` | Elevhälsoteamet | Works only with student cases, in its own portal (`/eht`). Sees and decides nothing in the diarium |
@@ -138,3 +138,31 @@ show its own login code. Ten wrong codes in 15 minutes lock that person's confir
 - Keep at least two active registrars and two decision-makers, so that the work continues when someone is away.
   The web server logs a warning when there are fewer.
 - If the only registrar loses the code: `diarium-init --ny-kod "<name>"` on the server. See [Commands](cli.md#diarium-init).
+
+## Protected personal data
+
+A person in the school register can carry one flag: **protected personal data** (*skyddade personuppgifter*:
+a confidentiality marking or protected population registration). Only yes or no is stored, never the kind, the reason
+or an address. Fictitious identities are never marked (user decision 2026-10-21). User decision 2026-10-23:
+
+| | Registrar | Decision-maker | Student health team | System administrator | Auditor, chat |
+|---|---|---|---|---|---|
+| See the flag | When a request or decision involves the person | ✓ (card and requests) | ✓ (card) | ✓ | – |
+| Set or clear the flag (student card) | – | ✓ | ✓ | Through *view as* (read only) | – |
+
+What the flag does by itself:
+
+- The request and decision pages show a warning (OSL 21:3 and 21:3 a), and only someone in the delegation decision can
+  decide on the release, also a release without masking.
+- A document in a case with the person is not shown in the public portal unless a decision released a masked version.
+- No guardians are suggested automatically for the student.
+- The AI is only told that protection exists, so that it marks details that show where the person lives or is.
+
+The audit row says only that a detail on the card changed, not which one.
+
+## View as another user
+
+The system administrator can choose a user in the menu and see the app as that user sees it (user decision
+2026-10-23). Nothing can be changed while doing so: every request except reading returns 403. A banner shows whose
+view it is, with a button back. The audit log gets a row when it starts and ends, and pages read during it are logged
+with the system administrator as the actor.

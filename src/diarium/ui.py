@@ -511,6 +511,23 @@ jinja_env.globals["statisk"] = lambda rel: f"/static/{rel}?v={statisk_ver(rel)}"
 from .service import sekretess_direkt as _sekretess_direkt  # noqa: E402
 from .service import SAKERHET_TEXT as _SAKERHET_TEXT, SAKERHET_FORKLARING as _SAKERHET_FORKLARING  # noqa: E402
 jinja_env.globals["sakerhet_text"] = _SAKERHET_TEXT
+
+
+def _visa_som_lista(user):
+    """Användarna som systemadministratören kan se Autodiarium som (huvudmenyn, användaren 2026-10-23)."""
+    if not user or not (user.get("sysadmin") or user.get("visa_som_av")):
+        return []
+    from .api import get_db as _gdb, ROLLNAMN
+    jag = (user.get("visa_som_av") or {}).get("id", user["id"])
+    c = _gdb()
+    try:
+        return [{"id": r["id"], "namn": r["namn"], "roll": ROLLNAMN.get(r["roll"], r["roll"])} for r in c.execute(
+            "SELECT id, namn, roll FROM anvandare WHERE aktiv = 1 AND id != ? ORDER BY namn", (jag,))]
+    finally:
+        c.close()
+
+
+jinja_env.globals["visa_som_lista"] = _visa_som_lista
 jinja_env.globals["sakerhet_forklaring"] = _SAKERHET_FORKLARING
 
 
@@ -1970,6 +1987,8 @@ def register_ui_routes(app):
             # Vägen "inget finns" utan beslut: den som får besluta kontrollerar och skickar svaret,
             # aldrig den som letade (användaren 2026-10-20).
             kan_skicka_inga = kan_besluta_jag and str(b.get("ingar_av") or "") != str(user["id"])
+            from .service import skydd_i_begaran, SKYDD_TEXT
+            skydd = SKYDD_TEXT if skydd_i_begaran(conn, b["id"]) else ""
             # b["status"] är redan översatt till svensk text i begaran_rad: ge fasen koden.
             b["nu"] = begaran_nu(conn, user, dict(b, status=b["kod"], antal=len(valda)))
             if b.get("tillbaka_at"):  # skickad tillbaka från prövningen (användaren 2026-10-09)
@@ -2103,7 +2122,7 @@ def register_ui_routes(app):
             "kommentarer": kommentarer, "kan_kommentera": kan_kommentera, "kollegor": kollegor,
             "valda_id": valda_id, "provning": {"OFFENTLIG": "Offentlig", "DELVIS": "Pröva sekretess", "SEKRETESS": "Sekretess"},
             "beslutsfattare": beslutsfattare, "kan_besluta_jag": kan_besluta_jag, "ai_aktiv": ai_aktiv,
-            "kan_skicka_inga": kan_skicka_inga,
+            "kan_skicka_inga": kan_skicka_inga, "skydd": skydd,
             "svar_finns_ej": svar_finns_ej, "demo_kod": demo_kod_, "svar_skicka": svar_skicka,
             "sokta_prefill": sokta_prefill,
             "skicka_sjalv": skicka_sjalv, "lankar": lankar_, "ny_lank_hinder": ny_lank_hinder, "far_skicka": far_skicka, "ombud": ombud, "lev": lev,
@@ -2172,6 +2191,8 @@ def register_ui_routes(app):
                 b["kalla"] = las_kalla(conn, b["kalla_handling_id"], user)
                 from .service import begaran_anonym_sekretess
                 b["anonym_prov"] = begaran_anonym_sekretess(conn, b["id"])
+                from .service import skydd_i_begaran, SKYDD_TEXT
+                b["skydd"] = SKYDD_TEXT if skydd_i_begaran(conn, b["id"]) else ""
                 if b["anonym_prov"]:
                     b["fraga_mall"] = svarsmall(conn, "fraga_frivillig_for_provning", b.get("arende_nr"), b,
                                                 {"{{skal_till_fragan}}": "[skriv varför du frågar]"})

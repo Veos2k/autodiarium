@@ -57,13 +57,22 @@ logga bara antal, aldrig namn.
 ## Skyddade personuppgifter
 `securityMarking` är den enda uppgiften i SS12000 som påverkar sekretessen direkt (OSL 21:3 och 21:3 a).
 
-- **Förslag:** har eleven eller en vårdnadshavare `Sekretessmarkering` eller `Skyddad folkbokföring`, sparas inte
-  heller telefon och e-post för den vårdnadshavaren. Vårdnadshavaren föreslås inte på ärenden automatiskt.
-- **Beslut av användaren 2026-10-21** (`db.py`, `arende_deltagare`): "en elev med skyddad identitet har redan nytt
-  namn och personnummer och märks inte ut". Skyddad identitet (fingerade personuppgifter) är inte samma sak som
-  sekretessmarkering eller skyddad folkbokföring, där namnet är riktigt men adressen hemlig. Därför är det en **öppen
-  fråga** (nedan) om markeringen ska synas för elevhälsan eller registratorn, till exempel som en varning på Elevkortet
-  och som larmet `skyddad_identitet` för AI-stödet.
+**Beslut av användaren 2026-10-23** (byggt redan, utan SS12000: `person.skydd`, se `docs/reference/roles.md`):
+
+- En tyst flagga på personen, `person.skydd`: bara ja eller nej. Varken sorten (sekretessmarkering eller skyddad
+  folkbokföring), skälet eller adressen sparas. Hämtningen sätter flaggan när `securityMarking` inte är `Ingen`, för
+  eleven och för vårdnadshavaren. Elevhälsan och rektorn kan också sätta den för hand på Elevkortet.
+- Har vårdnadshavaren skydd sparas inte heller hens telefon och e-post från SS12000.
+- Skyddad identitet (fingerade personuppgifter) märks fortfarande aldrig ut (beslut 2026-10-21): personen har redan
+  nya uppgifter, och en markering skulle peka ut hen.
+- Vad flaggan gör av sig själv: varning med lagrummen på begäran och beslut, bara den som har delegation beslutar om
+  utlämnandet, handlingen syns inte i det öppna diariet utan ett beslut, inga vårdnadshavare föreslås automatiskt,
+  och AI-stödet får bara veta att skydd finns.
+- Vem ser flaggan: registratorn när en begäran eller ett beslut gäller personen, rektorn, elevhälsan (Autodiarium blir
+  deras journalsystem, och kuratorn har inget annat system) och systemadministratören (ser allt, för att kunna hjälpa
+  andra). Aldrig revisorn eller chatten.
+- Hämtningen tar aldrig bort en flagga som en människa har satt. Försvinner markeringen i SS12000, visas det för
+  rektorn, som tar bort flaggan själv.
 
 ## Dataskydd
 - Rättslig grund: skolans uppgift enligt skollagen (allmänt intresse och rättslig förpliktelse). Huvudmannen ska
@@ -89,9 +98,8 @@ logga bara antal, aldrig namn.
    beställer klientuppgifterna?
 2. Ska **Annan ansvarig vuxen** (till exempel familjehemsförälder) föreslås på ärenden som en vårdnadshavare, eller
    bara visas på Elevkortet?
-3. Ska sekretessmarkering och skyddad folkbokföring synas, som en varning på Elevkortet och som larm för AI-stödet,
-   trots beslutet 2026-10-21 om skyddad identitet? Förslaget är ja för elevhälsan och registratorn. Det är inte samma
-   sak som skyddad identitet.
+3. ~~Ska sekretessmarkering och skyddad folkbokföring synas?~~ Besvarad 2026-10-23: ja, som en tyst flagga (se
+   Skyddade personuppgifter ovan).
 4. Ska telefonnummer sparas, eller räcker e-post?
 
 ## Ordning när det byggs

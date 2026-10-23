@@ -76,8 +76,12 @@ def villkor(conn, publik):
     if not publik:
         return "h.gallrad_at IS NULL AND h.makulerad_at IS NULL", []
     maskade = list(publika_maskade(conn))
+    # En handling i ett ärende där någon har skyddade personuppgifter syns bara som en version som rektorn har prövat
+    # (ett beslut), aldrig av sig själv: redan att handlingen finns kan visa var personen går i skolan (2026-10-23).
+    from .service import skydd_sql
     sql = ("h.gallrad_at IS NULL AND h.makulerad_at IS NULL AND h.granskad_av IS NOT NULL AND h.auto_godkand_at IS NULL "
-           "AND h.allman_status = 'ALLMAN' AND " + _INTE_BEGARAN + " AND ((" + _UTAN_MARKERING + " AND " + _PROVAD
+           "AND h.allman_status = 'ALLMAN' AND " + _INTE_BEGARAN + " AND ((NOT " + skydd_sql() + " AND "
+           + _UTAN_MARKERING + " AND " + _PROVAD
            + " AND (" + _INTE_ELEVARENDE + " OR " + _PROVAD_AV_MANNISKA + "))"
            + (f" OR h.id IN ({','.join('?' * len(maskade))})" if maskade else "") + ")")
     return sql, maskade

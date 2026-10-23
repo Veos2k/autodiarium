@@ -799,8 +799,8 @@ def ai_sakerhet(conn, handling_id, allman_status, sekretess_lagrum, larm, fran_a
         agent_skal = [agent_skal]
     for text in agent_skal[:8]:
         hoj(agent.get("niva") if agent.get("niva") in SAKERHET_ORDNING else "GUL", str(text)[:300])
-    if larm:
-        hoj("ROD", f"Larm ({larm}): granska noga och se till att rätt person får veta.")
+    # Ett larm gör inte förslaget osäkrare: larmet går till rektorn som en notis (agent.py) och kränkning blir ett
+    # elevärende. Registratorn sköter diariet och har inget att göra med larmet (användaren 2026-10-23).
     if sekretess_lagrum:
         hoj("GUL", f"Handlingen har en sekretessmarkering ({', '.join(sekretess_lagrum)}). Kontrollera markeringen och "
                    "vad som döljs i diariet.")
@@ -1912,6 +1912,9 @@ def handling_hamta(conn, handling_id, aktor=("AI", None)):
     ).fetchall()
     row["filer"] = [dict(f) for f in filer]
     row["ledtradar"] = kalla_ledtradar(conn, row)
+    # AI-stödet får bara veta att skydd finns, aldrig vem eller varför (användaren 2026-10-23).
+    if row.get("arende_id") and skydd_for_handling(conn, handling_id):
+        row["skyddade_personuppgifter"] = True
 
     # Logga READ om sekretessmarkerad
     if row.get("sekretess_lagrum"):
@@ -3761,6 +3764,47 @@ def _kan_ansvara(conn, anvandar_id, vad="uppgiften", typ=None):
         raise ValueError(hinder)
     return anvandar_id
 
+
+
+# ---------- Skyddade personuppgifter (användaren 2026-10-23) ----------
+# En tyst flagga på personen: ja eller nej. Den säger "var försiktig", inte varför. Den syns för registratorn,
+# rektorn, elevhälsan och systemadministratören, och bara där den behövs: på Elevkortet och när något ska lämnas ut.
+# Revisorn och chatten ser den aldrig. Flaggan gör att systemet agerar själv: rektorn (den som har delegation) prövar
+# utlämnandet, handlingen syns inte i det öppna diariet utan ett beslut, och vårdnadshavare föreslås inte automatiskt.
+SKYDD_ROLLER = ("ADMIN", "BESLUTSFATTARE", "EHT")  # systemadministratören har roll ADMIN här (auth._med_roll)
+SKYDD_TEXT = ("Särskild prövning: en person i handlingarna har skyddade personuppgifter. Lämna inte ut uppgifter som "
+              "visar var personen bor eller finns, till exempel adress, skola, klass, ort eller tider (OSL 21 kap. 3 § "
+              "och 3 a §). Den som har delegation prövar och beslutar.")
+
+
+def skydd_sql(alias="h"):
+    """SQL: handlingen hör till ett ärende där en deltagare har skyddade personuppgifter."""
+    return (f"EXISTS (SELECT 1 FROM arende_deltagare sd JOIN person sp ON sp.id = sd.person_id "
+            f"WHERE sd.arende_id = {alias}.arende_id AND sp.skydd = 1)")
+
+
+def skydd_for_handling(conn, handling_id):
+    return bool(conn.execute(f"SELECT 1 FROM handling h WHERE h.id = ? AND {skydd_sql()}", (handling_id,)).fetchone())
+
+
+def skydd_i_begaran(conn, begaran_id):
+    """Finns en person med skyddade personuppgifter i någon av handlingarna i begäran? Säger inte vem."""
+    return bool(conn.execute(f"SELECT 1 FROM begaran_handling bh JOIN handling h ON h.id = bh.handling_id "
+                             f"WHERE bh.begaran_id = ? AND {skydd_sql()} LIMIT 1", (begaran_id,)).fetchone())
+
+
+def person_skydd_satt(conn, user, person_id, skydd):
+    """Sätt eller ta bort flaggan. Loggraden säger bara att en uppgift ändrades, inte vilken eller hur: revisorn läser
+    loggen och ska inte se vem som har skydd."""
+    if user.get("roll") not in SKYDD_ROLLER:
+        raise PermissionError("Du får inte ändra den här uppgiften.")
+    if not conn.execute("SELECT 1 FROM person WHERE id = ?", (person_id,)).fetchone():
+        raise ValueError("Personen finns inte i registret.")
+    with conn:
+        if conn.execute("UPDATE person SET skydd = ? WHERE id = ? AND skydd != ?",
+                        (1 if skydd else 0, person_id, 1 if skydd else 0)).rowcount:
+            logg(conn, "ANVANDARE", "UPDATE", "person", person_id, kanal="EHT", aktor_id=str(user["id"]),
+                 orsak="En uppgift på kortet ändrades.")
 
 def deltagare_lagg_till(conn, arende_id, roll, namn, enhet=None, aktor=("SYSTEM", None), person_id=None):
     """Lägg till en deltagare i ärendet. person_id kopplar deltagaren till skolregistret (Elevkortet). AI-stödet får

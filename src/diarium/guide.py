@@ -545,6 +545,8 @@ KLART_API = [
     ("POST", r"/api/eht/arenden/\d+/deltagare-person", "Klart. Personen är deltagare i ärendet."),
     ("POST", r"/api/eht/personer/\d+/vardnadshavare", "Klart. Vårdnadshavaren finns på Elevkortet."),
     ("POST", r"/api/eht/personer/\d+/vardnadshavare/\d+/ta-bort", "Klart. Vårdnadshavaren är borttagen från Elevkortet."),
+    ("POST", r"/api/eht/personer/\d+/skydd", "Klart. Uppgiften om skyddade personuppgifter är ändrad."),
+    ("POST", r"/api/visa-som", "Klart."),
     ("POST", r"/api/begaran/\d+/inga-handlingar", "Klart. Begäran är avslutad: det fanns inga handlingar."),
     ("POST", r"/api/begaran/\d+/till-provning", "Klart. Begäran väntar nu på beslut."),
     ("POST", r"/api/begaran/\d+/registrering", "Klart. Registreringen är ändrad."),

@@ -13,7 +13,10 @@
 {%- endmacro %}
 {% block content %}
 <section class="kort eht-sektion fas-ram fas-in" id="bakgrund" aria-labelledby="bakgrund-rubrik">
-<h2 id="bakgrund-rubrik">{{ {"ELEV": "Elevkort", "VARDNADSHAVARE": "Vårdnadshavare"}.get(p.typ, "Personalkort") }}{% call hjalp(etikett="Om kortet") %}Kortet visar klass, mentor och tidigare elevärenden.{% endcall %}</h2>
+<h2 id="bakgrund-rubrik">{{ {"ELEV": "Elevkort", "VARDNADSHAVARE": "Vårdnadshavare"}.get(p.typ, "Personalkort") }}{% call hjalp(etikett="Om kortet") %}Kortet visar klass, mentor och tidigare elevärenden. Skyddade personuppgifter:
+markera Ja när personen har sekretessmarkering eller skyddad folkbokföring. Skriv aldrig sorten, skälet eller adressen.
+Då föreslås inga vårdnadshavare automatiskt, den som har delegation prövar varje utlämnande, och handlingarna syns inte
+i det öppna diariet utan ett beslut.{% endcall %}</h2>
 <dl class="eht-fakta">
     {% if p.typ == "ELEV" %}
     <dt>Klass</dt><dd>{% if p.klass %}<a href="/eht/personer?klass={{ p.klass | urlencode }}">{{ p.klass }}</a> ({{ klasskamrater }} elever){% else %}–{% endif %}</dd>
@@ -27,6 +30,13 @@
     {% endif %}
     {% if p.epost %}<dt>E-post</dt><dd><a href="mailto:{{ p.epost }}">{{ p.epost }}</a></dd>{% endif %}
     <dt>Elevärenden</dt><dd>{{ arenden | length }} totalt{% if oppna %}, <strong>{{ oppna }} öppna</strong>{% endif %}</dd>
+    {# Skyddade personuppgifter (användaren 2026-10-23): bara ja eller nej, aldrig sorten eller skälet. #}
+    <dt>Skyddade personuppgifter</dt><dd id="skydd">{% if p.skydd %}<span class="eht-markor">Ja</span>{% else %}Nej{% endif %}
+        <form hx-post="/api/eht/personer/{{ p.id }}/skydd" hx-disabled-elt="button" class="inline"
+              hx-confirm="{{ 'Ta bort markeringen skyddade personuppgifter?' if p.skydd else 'Markera att personen har skyddade personuppgifter?' }}">
+            <input type="hidden" name="skydd" value="{{ '0' if p.skydd else '1' }}">
+            <button type="submit" class="sekundar liten">{{ "Ta bort" if p.skydd else "Markera" }}</button>
+        </form></dd>
     {% if not p.aktiv %}<dt>Status</dt><dd><span class="eht-markor">Finns inte längre i registret</span></dd>{% endif %}
 </dl>
 {% if p.typ == "ELEV" and p.aktiv %}

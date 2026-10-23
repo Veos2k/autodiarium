@@ -298,9 +298,10 @@ The card never shows records from the school nurse or psychologist (patientdatal
 | `klass` | A student's class: the innermost organisational unit in Google, or the department field |
 | `titel` | A staff member's title |
 | `aktiv` | `1` while the person is in the register |
+| `skydd` | `1` if the person has protected personal data (confidentiality marking or protected registration). Only yes or no; never the kind, the reason or an address. Never shown to the auditor or the chat |
 | `synkad_at` | When the row was last fetched (ISO time) |
 
-All columns: `id`, `typ`, `kalla`, `extern_id`, `epost`, `namn`, `klass`, `titel`, `aktiv`, `synkad_at`
+All columns: `id`, `typ`, `kalla`, `extern_id`, `epost`, `namn`, `klass`, `titel`, `aktiv`, `synkad_at`, `skydd`
 
 ### `person_mentor`
 
@@ -325,7 +326,9 @@ All columns: `id`, `handling_id`, `falt`, `nytt_varde`, `orsak`, `status`
 
 Login sessions. `id_hash` is the SHA-256 of the cookie. Never exported.
 
-All columns: `id_hash`, `anvandare_id`, `skapad_at`, `senast_at`
+`visa_som`: the user the system administrator is viewing the app as (read only), or `NULL`.
+
+All columns: `id_hash`, `anvandare_id`, `skapad_at`, `senast_at`, `visa_som`
 
 ### `tagg`
 
