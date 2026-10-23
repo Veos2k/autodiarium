@@ -37,7 +37,7 @@ känsliga uppgifter en gång till och lägger till det som saknas.
 | Särskilt stöd, extra anpassningar, åtgärdsprogram, utredning av en elevs behov, en elevs svårigheter i skolan | OSL 23:2 st.2 | klagomål om att en elev med ADHD inte får stöd |
 | Kurator, skolpsykolog eller specialpedagog inom elevhälsan: samtal, remisser, bedömningar | OSL 23:2 | remiss till BUP från kuratorn |
 | Skolsköterska eller skolläkare: journal, hälsobesök, vaccinationer | OSL 25:1 | skolsköterskans anteckning |
-| Hälsa hos en elev eller annan person, när ingen rad ovan passar: diagnos, sjukdom, skada, allergi, funktionsnedsättning, läkarintyg, olycka med skada | OSL 21:1 | läkarintyg till rektor, olycksfall på idrottslektion, ansökan om skolskjuts på grund av en diagnos, klagomål om en allergisk reaktion |
+| Hälsa hos en elev eller annan person, när ingen rad ovan passar och personen skulle ta betydande skada: diagnos, psykisk ohälsa, missbruk, allvarlig eller långvarig sjukdom, funktionsnedsättning, svår allergi, läkarintyg med en diagnos | OSL 21:1 | läkarintyg med en diagnos till rektor, ansökan om skolskjuts på grund av en diagnos, klagomål om en svår allergisk reaktion. **Inte** en vanlig skada eller sjukdom som läker (feber, klämt finger, stukning, brutet ben): 21:1 kräver att betydande men *måste* antas |
 | Oro för att ett barn far illa, socialtjänsten utreder en elev, orosanmälan | OSL 23:2 st.2 | socialtjänsten begär uppgifter om en elev |
 | Barn i förskolan: allt om barnets eller familjens personliga förhållanden | OSL 23:1 | tillbud på förskolan med ett namngivet barn |
 | Barn i fritidshemmet: personliga förhållanden | OSL 23:3 | incident på fritids med ett namngivet barn |
@@ -93,9 +93,11 @@ diariet även när handlingen är markerad.
 - Larmtaggarna (`larm-krankning`, `larm-oro-for-barn` och de andra) när ett larm sätts.
 
 ## Rätt och fel
-- **Rätt:** Försäkringsbolaget begär skolans beskrivning av en olycka där eleven Adam bröt handleden → `OSL 21:1`
-  (skadan är en uppgift om hälsa). Avsändaren döljs inte (ett företag).
-- **Fel:** Samma brev utan markering, med motiveringen "ett vanligt brev från ett försäkringsbolag".
+- **Rätt:** Försäkringsbolaget begär skolans beskrivning av en olycka där eleven Adam fick en hjärnskakning och
+  fortfarande har besvär efter ett halvår → `OSL 21:1` (långvariga besvär). Avsändaren döljs inte (ett företag).
+- **Rätt:** Ett tillbud där en elev i åk 6 stukade knät på idrotten och var hemma i två dagar → ingen markering.
+  Skadan läker, och 21:1 kräver att betydande men måste antas. Det är inte elevhälsa (23:2) och inte vård (25:1).
+- **Fel:** Samma tillbud med `OSL 21:1` eller `OSL 25:1`, med motiveringen "en skada är en uppgift om hälsa".
 - **Rätt:** Ansökan om skolskjuts för Emil, som har CP och använder rullstol → `OSL 21:1`.
 - **Rätt:** Mamman klagar på att hennes son med nötallergi fick nötter och en allergisk reaktion → `OSL 21:1`.
   Beskrivningen "Klagomål – skolmåltider – årskurs 2" kan synas.

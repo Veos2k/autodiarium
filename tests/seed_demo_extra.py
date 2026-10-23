@@ -229,7 +229,7 @@ styrelsens ordförande                   vd""",
      "allergisk chock. Hon har alltid en adrenalinpenna i ryggsäcken.\n\nKan ni se till att köket och fritids vet om "
      "det, och att hon inte får mat eller mellanmål som innehåller jordnötter? Jag bifogar läkarintyget, och jag "
      "fyller gärna i skolans blankett för specialkost.\n\nVänliga hälsningar\nJenny Ek",
-     None, "3.3", "INKOMMEN", "Specialkost – allergi – elev åk 2", ["OSL 23:2"], ["avsandare"],
+     None, "3.3", "INKOMMEN", "Specialkost – allergi – elev åk 2", ["OSL 21:1"], ["avsandare"],
      ["e-postmeddelande", "skolmaltider", "vardnadshavare", "grundskola-f-3", "svar-kravs", "via-e-post"], None, False, 1),
 
     ("EGEN", "Maria Holm, rektor", "tjansteanteckning_vikarie_4b.pdf",
@@ -306,7 +306,7 @@ Städningen gjordes för sent, och golvet hann inte torka innan lektionen börja
 - Skadeanmälan till försäkringsbolaget är gjord.
 
 Tomas Ek""",
-     None, "3.2", "UPPRATTAD", "Tillbudsrapport – halkolycka i idrottshallen – åk 6", ["OSL 23:2"], [],
+     None, "3.2", "UPPRATTAD", "Tillbudsrapport – halkolycka i idrottshallen – åk 6", [], [],
      ["rapport", "olycka-och-tillbud", "arbetsmiljo", "grundskola-4-6"], None, False, 4),
 
     ("SKANNER", "Exempelstads kommun", "kommunen_grundbelopp_2027.pdf",

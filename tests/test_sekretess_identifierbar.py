@@ -24,9 +24,12 @@ def test_ingen_identifierbar_person_ingen_markering():
     # Skolans affärer skyddas utan att någon person finns.
     assert _svar("NEJ", ["HUVUDMANNENS_AFFARER_PAGAENDE_UPPHANDLING", "HALSA"])[0] == ["OSL 19:1"]
     assert _svar("JA", ["ELEVHALSA_SKOLSKOTERSKA_SKOLLAKARE"]) == (["OSL 25:1"], "Feber.")
-    # Kanske identifierbar men ingen skada (feber utan namn): ingen markering. Med namn markeras det ändå.
+    # Kanske identifierbar men ingen skada (feber utan namn): ingen markering. Med namn markeras det ändå, utom hälsa
+    # enligt 21:1: den kräver att betydande men måste antas, så inget men ger ingen markering (ändrat med avsikt,
+    # beslut av användaren 2026-10-23, se test_agent_sekretess.test_halsa_utan_men_markeras_inte).
     assert _svar("KANSKE", ["ELEVHALSA_SKOLSKOTERSKA_SKOLLAKARE"], men="INGET")[0] == []
-    assert _svar("JA", ["HALSA"], men="INGET")[0] == ["OSL 21:1"]
+    assert _svar("JA", ["ELEVHALSA_SKOLSKOTERSKA_SKOLLAKARE"], men="INGET")[0] == ["OSL 25:1"]
+    assert _svar("JA", ["HALSA"], men="INGET")[0] == []
     lagrum, skal = _svar("KANSKE", ["HALSA"])
     assert lagrum == ["OSL 21:1"] and skal.startswith("Osäkert om personen går att identifiera")
 

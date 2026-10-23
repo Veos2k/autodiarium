@@ -56,7 +56,7 @@ HANDLINGAR = [
      ["klagomal", "skolskjuts", "vardnadshavare", "svar-kravs", "via-e-post"]),
     ("Kommunen, socialtjänsten <soc@kommunen.example>", "Begäran om uppgifter",
      "Till rektorn\n\nSocialtjänsten utreder ett ärende enligt 11 kap. 1 § socialtjänstlagen och begär uppgifter om en elevs närvaro och skolsituation. Uppgifterna begärs med stöd av 14 kap. 1 § socialtjänstlagen.\n\nVi vill veta närvaron under höstterminen 2026, hur eleven fungerar i gruppen och om skolan har sett något som oroar. Elevens namn och personnummer lämnas per telefon. Ring mig på 010-123 40 56.\n\nSvara senast 2027-02-26.\n\nLinda Ahlström, socialsekreterare\nExempelstads kommun, barn och unga",
-     "3.3", "Begäran om uppgifter från socialtjänsten – elev", ["OSL 23:1"], [],
+     "3.3", "Begäran om uppgifter från socialtjänsten – elev", [], [],
      ["socialtjansten", "behover-sekretessprovning", "svar-kravs", "via-e-post"]),
     ("Facket <ombud@facket.example>", "MBL-förhandling",
      "Till Exempelskolan AB\n\nVi begär förhandling enligt 11 § MBL om den planerade omorganisationen av fritidshemmet. Vi har fått veta att de två avdelningarna ska slås ihop till hösten. Beslutet får inte fattas innan förhandlingen är avslutad.\n\nFöreslå gärna tider vecka 8 eller 9.\n\nMed vänlig hälsning\nHans Möller, ombudsman\nFacket, avdelning Exempelstad",

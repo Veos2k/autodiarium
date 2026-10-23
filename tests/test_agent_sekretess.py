@@ -181,3 +181,18 @@ def test_paahittat_larm_tas_bort():
     assert rensa_larm({"larm": "larm-personuppgiftsincident"})["larm"] is None
     assert rensa_larm({"larm": "tillsyn"})["larm"] == "tillsyn"
     assert rensa_larm({"larm": None})["larm"] is None
+
+
+def test_halsa_utan_men_markeras_inte():
+    """21:1 kräver att betydande men måste antas (användaren 2026-10-23: en stukning efter en halkolycka markerades).
+    Svarar modellen att inget men finns, blir det ingen 21:1, också med namn. En svår diagnos markeras som förut."""
+    def svar(men, kat):
+        async def llm(prompt, system=None, schema=None):
+            return {"vem": "Adam i 6B", "identifierbar": "JA", "men": men, "kategorier": kat, "skal": "s"}
+        return llm
+    assert asyncio.run(agent.granska_kanslighet("Adam i 6B stukade knät.", svar("INGET", ["HALSA"])))[0] == []
+    assert asyncio.run(agent.granska_kanslighet("Adam i 6B har diabetes.", svar("VISST", ["HALSA"])))[0] == ["OSL 21:1"]
+    # bara hälsan faller bort: en kränkning med namn markeras också när modellen säger att inget men finns
+    assert asyncio.run(agent.granska_kanslighet("t", svar("INGET", ["HALSA", "KRANKNING_DISCIPLIN_ELEVSTOD"])))[0] == [
+        "OSL 23:2 st.2"]
+    assert "betydande skada" in agent.GRANSKNING_SYSTEM.split("- HALSA:")[1].split("\n- ")[0]

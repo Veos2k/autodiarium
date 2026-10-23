@@ -407,9 +407,11 @@ att identifiera (ja eller kanske):
 - SOCIALTJANST_ORO_FOR_BARN: socialtjänsten utreder ett barn, oro för att ett barn far illa, orosanmälan.
 - ELEVHALSA_KURATOR_PSYKOLOG_SPECIALPEDAGOG: kuratorns, skolpsykologens eller specialpedagogens insatser för en elev.
 - ELEVHALSA_SKOLSKOTERSKA_SKOLLAKARE: skolsköterskans eller skolläkarens journal eller insatser.
-- HALSA: en namngiven eller identifierbar persons hälsa: diagnos, sjukdom, skada, olycka med skada, allergi,
-  funktionsnedsättning, läkarintyg, operation, medicin. Också när det står i en ansökan, ett klagomål eller ett brev
-  från ett försäkringsbolag.
+- HALSA: en namngiven eller identifierbar persons hälsa, när personen skulle ta betydande skada om den blev känd:
+  diagnos, psykisk ohälsa, missbruk, allvarlig eller långvarig sjukdom, funktionsnedsättning, svår allergi, ett
+  läkarintyg eller en operation som visar något av det. Också när det står i en ansökan, ett klagomål eller ett brev
+  från ett försäkringsbolag. Inte en vanlig skada eller sjukdom som läker (feber, ett klämt finger, en stukning, ett
+  brutet ben) och inte ett tillbud eller en olycka utan allvarlig skada: där är men INGET och HALSA listas inte.
 - FORSKOLEBARN_PERSONLIGT: personliga förhållanden för ett barn i förskolan eller barnets familj.
 - FRITIDSHEM_PERSONLIGT: personliga förhållanden för ett barn i fritidshemmet.
 - HOT_VALD_SKYDDADE_UPPGIFTER: hot, våld, skyddade personuppgifter, en adress som ska hållas hemlig.
@@ -510,6 +512,10 @@ async def granska_kanslighet(handling_text, llm=None):
     # ändå, och en människa avgör.
     if identifierbar in ("NEJ", "INGEN_PERSON") or (identifierbar == "KANSKE" and men == "INGET"):
         kategorier = [k for k in kategorier if k == "HUVUDMANNENS_AFFARER_PAGAENDE_UPPHANDLING"]
+    # 21:1 gäller bara om betydande men måste antas: utan något men alls finns ingen hälsouppgift att markera, också med
+    # namn (användaren 2026-10-23: en stukning efter en halkolycka markerades).
+    if men == "INGET" and "HALSA" in kategorier:
+        kategorier.remove("HALSA")
     elif identifierbar == "KANSKE" and kategorier:
         skal = "Osäkert om personen går att identifiera. " + skal
     return lagrum_for_kategorier(kategorier), skal.strip()
