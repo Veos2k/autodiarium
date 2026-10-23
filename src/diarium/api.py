@@ -1634,11 +1634,13 @@ async def arende_ny(request: Request):
             raise HTTPException(400, _rubrik_fel(e))
         if hid:
             handling_koppla(conn, int(hid), aid, aktor=("ANVANDARE", str(user["id"])))
-        # Nytt elevärende från Elevkortet: eleven blir deltagare direkt (användaren 2026-10-21).
-        pid = str(form.get("person_id", "") or "").strip()
-        if pid.isdecimal() and typ in ELEVARENDE_TYPER and user["roll"] in ELEVARENDE_ROLLER:
+        # Nytt elevärende från Elevkortet eller med eleverna valda i Nytt elevärende: de blir deltagare direkt
+        # (användaren 2026-10-21 och 2026-10-23).
+        pids = list(dict.fromkeys(str(p).strip() for p in form.getlist("person_id") if str(p).strip().isdecimal()))[:30]
+        if pids and typ in ELEVARENDE_TYPER and user["roll"] in ELEVARENDE_ROLLER:
             from .eht import deltagare_fran_person
-            deltagare_fran_person(conn, aid, int(pid), ("ANVANDARE", str(user["id"])))
+            for pid in pids:
+                deltagare_fran_person(conn, aid, int(pid), ("ANVANDARE", str(user["id"])))
         _via_chatten(conn, form, user, "arende", aid)
         nr = conn.execute("SELECT arende_nr FROM arende WHERE id = ?", (aid,)).fetchone()[0]
         # Till ärendet, där rubriken och processen går att kontrollera och ändra direkt.

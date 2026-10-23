@@ -2155,3 +2155,15 @@ tr.eht-nasta .eht-steg { border-color: var(--fas-farg, var(--primary)); backgrou
 tr.eht-gjord .eht-steg { border-color: var(--ok); color: var(--ok); }
 tr.eht-nasta > td { background: color-mix(in srgb, var(--fas-farg, var(--primary)) 7%, transparent); }
 .eht-nasta-bricka { margin-left: .4rem; vertical-align: .1em; }
+
+/* Nytt elevärende: valda elever (användaren 2026-10-23). */
+.eht-elevval { margin-top: 1rem; }
+.eht-elevval input[type=search] { width: 100%; max-width: 28rem; }
+.eht-elevval ul.eht-personval { max-width: 28rem; }
+ul.valda-elever { list-style: none; padding: 0; margin: .5rem 0 0; display: flex; flex-wrap: wrap; gap: .4rem; }
+ul.valda-elever:empty { display: none; }
+ul.valda-elever li { display: inline-flex; align-items: center; gap: .35rem; padding: .2rem .25rem .2rem .7rem; border-radius: 999px;
+  background: color-mix(in srgb, var(--primary) 10%, var(--surface)); border: 1px solid color-mix(in srgb, var(--primary) 30%, var(--border)); }
+button.ta-bort-elev { min-height: 0; width: 1.5rem; height: 1.5rem; padding: 0; border-radius: 50%; line-height: 1; font-size: 1.05rem;
+  background: transparent; color: var(--muted); border: none; box-shadow: none; }
+button.ta-bort-elev:hover, button.ta-bort-elev:focus-visible { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }

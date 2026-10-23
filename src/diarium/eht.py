@@ -625,16 +625,27 @@ def register(app):
 
     @app.get("/eht/personer/val")
     async def eht_personval(request: Request):
-        """Sökträffar för att lägga till en deltagare ur registret (htmx, på ärendesidan)."""
+        """Sökträffar för att lägga till en deltagare ur registret (htmx, på ärendesidan). Med ny=1: elever att välja
+        i Nytt elevärende, innan ärendet finns (användaren 2026-10-23: eleven väljs där rubriken skrivs)."""
         user_for(request)
         q = " ".join(str(request.query_params.get("q", "")).split())[:80]
         aid = str(request.query_params.get("arende", ""))
-        if not aid.isdecimal():
+        ny = request.query_params.get("ny") == "1"
+        if not ny and not aid.isdecimal():
             raise HTTPException(400, "Ärendet saknas.")
         conn = get_db()
         try:
             from .soklista import forbered
             forbered(conn)
+            if ny:
+                traffar = []
+                if len(q) >= 2:
+                    esc = "%" + q.lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+                    traffar = [dict(r) for r in conn.execute(
+                        "SELECT p.id, p.namn, p.klass FROM person p WHERE p.aktiv = 1 AND p.typ = 'ELEV' AND "
+                        "(ulower(p.namn) LIKE ? ESCAPE '\\' OR ulower(p.klass) = ?) ORDER BY p.klass, p.namn LIMIT 15",
+                        (esc, q.lower()))]
+                return Response(render_template("_eht_elevval.html", {"traffar": traffar, "q": q}), media_type="text/html")
             _arende(conn, int(aid))
             traffar = []
             if len(q) >= 2:

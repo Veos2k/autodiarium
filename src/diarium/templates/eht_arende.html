@@ -39,6 +39,11 @@
 </section>
 {% endif %}
 
+{# Ett ärende utan elev (skapat utan att någon valdes, eller från en anmälan): säg det innan uppgifterna fylls i
+   (användaren 2026-10-23). #}
+{% if oppet and not (deltagare | selectattr("roll", "equalto", "ELEV") | list) %}
+<p class="notis varning" id="ingen-elev" role="status"><strong>Ingen elev är med i ärendet än.</strong> <a href="#deltagare">Lägg till eleven under Deltagare</a> innan du fyller i uppgifterna, så att AI-stödet och formulären vet vem det gäller.</p>
+{% endif %}
 <section class="kort eht-sektion fas-ram fas-prova" id="uppgifter" aria-labelledby="uppgifter-rubrik">
 <h2 id="uppgifter-rubrik">Uppgifter{% call hjalp(etikett="Om uppgifterna") %}{% if oppna %}Klicka på en uppgift för att fylla i den; AI-stödet har ofta redan gjort ett förslag.{% elif uppgifter %}Skriv resultatet och avsluta ärendet längst ner.{% else %}Lägg till det som ska göras, av vem och till vilken dag.{% endif %}{% endcall %}</h2>
 {% if oppet %}<p class="ledtext">{% if oppna %}Gör uppgifterna i nummerordning. {{ oppna }} av {{ uppgifter | length }} {{ "uppgift är" if oppna == 1 else "uppgifter är" }} kvar.{% elif uppgifter %}Alla uppgifter är gjorda.{% else %}Inga uppgifter än.{% endif %}</p>{% endif %}

@@ -1,0 +1,12 @@
+{# Sökträffar ur elevregistret i Nytt elevärende (eht.py eht_personval med ny=1). Knappen Välj lägger eleven i listan
+   över valda elever (app.js, data-valj-elev); inget sparas förrän ärendet skapas (användaren 2026-10-23). #}
+{% if q | length < 2 %}<p class="ledtext">Skriv minst två bokstäver, eller en klass, till exempel 7A.</p>
+{% elif not traffar %}<p class="tom-text">Ingen elev i registret heter så. Du kan lägga till eleven för hand på ärendets sida.</p>
+{% else %}
+<ul class="eht-personval" id="elevval-lista">
+{% for p in traffar %}
+<li><span><strong>{{ p.namn }}</strong> {{ p.klass or "" }}</span>
+    <button type="button" class="sekundar" data-valj-elev="{{ p.id }}" data-namn="{{ p.namn }}" data-klass="{{ p.klass or "" }}">Välj</button></li>
+{% endfor %}
+</ul>
+{% endif %}

@@ -1744,3 +1744,37 @@ document.addEventListener('keydown', e => {
         if (el && !el.closest('.kontomeny') && (e.detail.verb || '').toLowerCase() !== 'get') { e.preventDefault(); meddela(varfor, 'fel'); }
     });
 })();
+
+
+// Nytt elevärende: eleverna väljs där rubriken skrivs (användaren 2026-10-23). Välj lägger eleven i listan med ett
+// dolt person_id; krysset tar bort den. Enter i sökrutan söker, den skapar inte ärendet.
+(() => {
+    const ruta = document.querySelector('[data-elevval]');
+    if (!ruta) return;
+    const sok = ruta.querySelector('input[type=search]'), valda = ruta.querySelector('.valda-elever'), traffar = ruta.querySelector('#ny-elevval');
+    sok.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
+    ruta.addEventListener('click', e => {
+        const v = e.target.closest('[data-valj-elev]');
+        if (v) {
+            const id = v.dataset.valjElev;
+            if (!valda.querySelector('input[value="' + CSS.escape(id) + '"]')) {
+                const li = document.createElement('li');
+                const dolt = document.createElement('input');
+                dolt.type = 'hidden'; dolt.name = 'person_id'; dolt.value = id;
+                const namn = document.createElement('span');
+                namn.textContent = v.dataset.namn + (v.dataset.klass ? ' ' + v.dataset.klass : '');
+                const bort = document.createElement('button');
+                bort.type = 'button'; bort.className = 'ta-bort-elev'; bort.textContent = '×';
+                bort.setAttribute('aria-label', 'Ta bort ' + v.dataset.namn); bort.title = 'Ta bort';
+                li.append(dolt, namn, bort);
+                valda.append(li);
+            }
+            sok.value = ''; traffar.textContent = ''; sok.focus();
+            return;
+        }
+        const b = e.target.closest('.ta-bort-elev');
+        if (b) { b.closest('li').remove(); sok.focus(); }
+    });
+    // Formuläret töms efter att ärendet har skapats: listan också.
+    ruta.closest('form').addEventListener('reset', () => { valda.textContent = ''; traffar.textContent = ''; });
+})();

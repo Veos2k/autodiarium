@@ -159,7 +159,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 
 | Method | Path | Who | Does |
 |---|---|---|---|
-| `POST` | `/api/arenden` | ADMIN, BESLUTSFATTARE, EHT | Create a case, optionally with a document. Field `typ`: a code from `ARENDE_TYPER` (default `ARENDE`, shown as Allmän). EHT creates only student cases, without a document. A student case created by EHT or the principal gets them as owner and its fixed tasks, and redirects to `/eht/arenden/{id}` |
+| `POST` | `/api/arenden` | ADMIN, BESLUTSFATTARE, EHT | Create a case, optionally with a document. Field `typ`: a code from `ARENDE_TYPER` (default `ARENDE`, shown as Allmän). EHT creates only student cases, without a document. A student case created by EHT or the principal gets them as owner and its fixed tasks, and redirects to `/eht/arenden/{id}`. Each `person_id` (repeatable, at most 30) becomes a participant from the school register |
 | `POST` | `/api/arenden/{aid}/ta-bort-handling` | ADMIN, BESLUTSFATTARE | Take a document out of a case |
 | `GET` | `/api/arenden/{id}` | ADMIN, BESLUTSFATTARE | A case with its timeline (JSON) |
 | `POST` | `/api/arenden/{id}/avsluta` | ADMIN, BESLUTSFATTARE; a student case: EHT, BESLUTSFATTARE | Close a case. A student case needs a written result (`anteckning`) and no open tasks |
@@ -171,7 +171,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/eht/arenden/{id}/uppgifter/{uid}` | EHT, BESLUTSFATTARE | Submit the task form: saves it as a document in the case, marks the task done and runs its effect (notify the principal, mail the governing body, turn measures into tasks, start a new round). `utkast=1` only saves a draft |
 | `POST` | `/api/eht/arenden/{id}/uppgifter/{uid}/ai` | EHT, BESLUTSFATTARE | Ask the AI to fill in the task form now (it also does so at night). Saves a draft; nothing is sent. 503 if the AI does not answer |
 | `GET` | `/eht/personer` | EHT, BESLUTSFATTARE | Students and staff from the school register (`skolregister.py`): the classes, or search with `q` (name or e-mail) and `klass` |
-| `GET` | `/eht/personer/val` | EHT, BESLUTSFATTARE | htmx fragment: register matches for `q` to add as participants in case `arende` |
+| `GET` | `/eht/personer/val` | EHT, BESLUTSFATTARE | htmx fragment: register matches for `q` to add as participants in case `arende`. With `ny=1`: students to choose in Nytt elevärende (no case yet) |
 | `GET` | `/eht/personer/{pid}` | EHT, BESLUTSFATTARE | The student card or staff card: class, mentor, earlier student cases and their history. Every view is logged (`READ`, table `person`, no name) |
 | `POST` | `/api/eht/personer/{pid}/vardnadshavare` | EHT, BESLUTSFATTARE | Add a guardian to a student by hand (`fornamn`, `efternamn`, optional `epost`, `telefon`). A guardian with the same e-mail is linked instead of created. 409 if already linked |
 | `POST` | `/api/eht/personer/{pid}/vardnadshavare/{vid}/ta-bort` | EHT, BESLUTSFATTARE | Remove the link between the student and the guardian (the person row stays for the cases' history) |

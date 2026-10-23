@@ -39,7 +39,7 @@
 {# Nytt elevärende står överst bland de öppna ärendena, inte som en egen sektion (användaren 2026-10-23). #}
 <details class="lagg-till-del eht-ny" id="ny">
 <summary>Nytt elevärende</summary>
-<p class="ledtext">Välj vad ärendet gäller och skriv en kort rubrik utan namn, till exempel "Kränkande behandling, åk 7". Du blir ansvarig och får ärendetypens uppgifter. Namnen skriver du in under Deltagare i ärendet.</p>
+<p class="ledtext">Välj vad ärendet gäller, skriv en kort rubrik utan namn, till exempel "Kränkande behandling, åk 7", och välj vilken elev det gäller. Du blir ansvarig och får ärendetypens uppgifter. Fler deltagare, till exempel vårdnadshavare, lägger du till på ärendets sida.</p>
 <form hx-post="/api/arenden" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
     <div class="tvakol">
         <div class="form-row"><label for="ny-typ">Vad gäller det?</label>
@@ -49,6 +49,16 @@
             </select></div>
         <div class="form-row"><label for="ny-rubrik">Rubrik (inga namn)</label>
             <input type="text" id="ny-rubrik" name="rubrik" maxlength="80" autocomplete="off" required></div>
+    </div>
+    {# Eleven väljs här, där rubriken skrivs (användaren 2026-10-23). Eleverna blir deltagare när ärendet skapas. #}
+    <div class="form-row eht-elevval" data-elevval>
+        <label for="ny-elev-q">Vilken elev gäller det?</label>
+        <small class="hjalp" id="ny-elev-hjalp">Sök på namn eller klass och klicka Välj. Du kan välja flera elever.</small>
+        <input type="search" id="ny-elev-q" name="q" maxlength="80" autocomplete="off" aria-describedby="ny-elev-hjalp"
+               hx-get="/eht/personer/val?ny=1"
+               hx-trigger="input changed delay:300ms, search" hx-target="#ny-elevval" hx-sync="this:replace">
+        <div id="ny-elevval" aria-live="polite"></div>
+        <ul class="valda-elever" id="ny-elever" aria-label="Valda elever"></ul>
     </div>
     <button type="submit">Skapa elevärendet</button>
 </form>

@@ -82,3 +82,58 @@ def test_renskriv_och_fel_vid_faltet_i_app_js():
     assert "function notisFor(ram)" in js and "notis: notisFor(ram)" in js
     # Ett fel i ett rutnät står i fältets egen ruta.
     assert "/grid/.test(getComputedStyle(foralder).display) && plats.matches('.form-row')" in js
+
+
+def test_nytt_elevarende_valjer_eleverna_dar_rubriken_skrivs(env):
+    """Användaren 2026-10-23: eleven ska väljas där rubriken skrivs, inte först på ärendesidan."""
+    client, db = env
+    logga_in(client, "EHT")
+    s = _sida(client, "/eht")
+    ruta = s.select_one("#ny form .eht-elevval[data-elevval]")
+    assert ruta.select_one("label[for=ny-elev-q]").get_text(strip=True) == "Vilken elev gäller det?"
+    assert ruta.select_one("#ny-elev-q")["hx-get"] == "/eht/personer/val?ny=1"
+    assert "välj vilken elev det gäller" in s.select_one("#ny .ledtext").get_text()
+    # Sökningen ger bara elever, med en knapp som väljer (inget sparas än).
+    import sqlite3
+    c = sqlite3.connect(db)
+    c.execute("INSERT INTO person (typ, namn, klass, aktiv) VALUES ('ELEV', 'Vilma Provsson', '9Z', 1)")
+    c.execute("INSERT INTO person (typ, namn, klass, aktiv) VALUES ('ELEV', 'Albin Provsson', '9Z', 1)")
+    c.execute("INSERT INTO person (typ, namn, titel, aktiv) VALUES ('PERSONAL', 'Vilma Lärare', 'Lärare', 1)")
+    c.commit()
+    vera, adam = [r[0] for r in c.execute("SELECT id FROM person WHERE namn IN ('Vilma Provsson', 'Albin Provsson') ORDER BY namn DESC")]
+    c.close()
+    tr = BeautifulSoup(client.get("/eht/personer/val?ny=1&q=vilma").text, "html.parser")
+    knappar = tr.select("button[data-valj-elev]")
+    assert [(b["data-valj-elev"], b["data-namn"], b["data-klass"]) for b in knappar] == [(str(vera), "Vilma Provsson", "9Z")]
+    assert "Välj" == knappar[0].get_text(strip=True) and knappar[0]["type"] == "button"
+    assert len(BeautifulSoup(client.get("/eht/personer/val?ny=1&q=9z").text, "html.parser").select("[data-valj-elev]")) == 2
+    # Skapa med två valda elever: båda blir deltagare.
+    r = client.post("/api/arenden", data={"typ": "FRANVARO", "rubrik": "Frånvaro, åk 9", "person_id": [str(vera), str(adam), str(vera)]},
+                    headers=cid(client))
+    assert r.status_code == 200, r.text
+    aid = r.json()["id"]
+    s = _sida(client, f"/eht/arenden/{aid}")
+    namn = [a.get_text(strip=True) for a in s.select("#eht-deltagare a")]
+    assert sorted(namn) == ["Albin Provsson", "Vilma Provsson"] and s.select_one("#ingen-elev") is None
+
+
+def test_arende_utan_elev_sager_det(env):
+    client, db = env
+    logga_in(client, "EHT")
+    aid = skapa_elevarende(client, "FRANVARO")
+    notis = _sida(client, f"/eht/arenden/{aid}").select_one("main #ingen-elev")
+    assert "Ingen elev är med i ärendet än" in notis.get_text() and notis.select_one('a[href="#deltagare"]')
+
+
+def test_elevvalet_kraver_eht_rollen(env):
+    client, db = env
+    for roll in ("ADMIN", "REVISOR"):
+        logga_in(client, roll)
+        r = client.get("/eht/personer/val?ny=1&q=vera", follow_redirects=False)
+        assert r.status_code in (303, 403), (roll, r.status_code)
+
+
+def test_elevvalet_i_app_js():
+    js = (STATIC / "app.js").read_text(encoding="utf-8")
+    assert "e.target.closest('[data-valj-elev]')" in js and "dolt.name = 'person_id'" in js
+    assert "if (e.key === 'Enter') e.preventDefault();" in js, "Enter i sökrutan skapar inte ärendet"
