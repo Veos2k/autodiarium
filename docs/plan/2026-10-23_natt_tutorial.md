@@ -47,8 +47,8 @@ Driftsättning: se AGENTS.md och `docs/how-to/`.
 
 - [x] A: U1, U2, U3, U4, U6 (klart, testat; committas tillsammans med B)
 - [x] B: U5 huvudmannens uppgifter (klart, testat i webbläsare mot Skolverkets riktiga API)
-- [ ] C: U7 introduktionen
-- [ ] Rapport till användaren (svenska, enkelt språk)
+- [x] C: U7 introduktionen
+- [x] Rapport till användaren (svenska, enkelt språk): /tmp/natt/v3/rapport.md
 
 ## Logg
 
@@ -79,3 +79,6 @@ Driftsättning: se AGENTS.md och `docs/how-to/`.
   registrator och systemadmin (1280 px), EHT (390 px), revisor (Tab, Esc, starta igen). Inga JS-fel.
   Tester: tests/test_tur.py (varje rolls mål finns på sidan, EHT ser bara EHT, Visa som, ej inloggad).
 - 00.55 Full svit (full57).
+- 01.10 full57: 1423 passed + 2 listor över personliga vägar fick /api/tur och /api/tur/klar (skäl i testet).
+  C committat och driftsatt: b8ddd32. Kontrollerat live: rundturen startar för Rita och Eva, /api/tur svarar.
+  Morgonrapport: /tmp/natt/v3/rapport.md. NATTEN KLAR.
