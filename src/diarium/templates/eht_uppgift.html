@@ -40,8 +40,13 @@ Läs det, ändra det som inte stämmer och klicka {{ mall.knapp }}.</div>
 {% if oppet and not gjord %}
 <div class="eht-ai-panel">
     <p>{% if kalla == "AI" %}Vill du ha ett nytt förslag, till exempel efter en ny anteckning i ärendet?{% else %}AI-stödet kan fylla i formuläret utifrån det som står i ärendet: anmälan, mejl, anteckningar och tidigare formulär. Det tar en dryg minut.{% endif %}</p>
-    <form hx-post="/api/eht/arenden/{{ arende.id }}/uppgifter/{{ u.id }}/ai" hx-disabled-elt="find button" class="inline">
-        <button type="submit" class="{{ "sekundar" if kalla == "AI" else "" }}">{{ "Fyll i igen med AI-stödet" if kalla == "AI" else "Fyll i med AI-stödet" }}</button></form>
+    {# Användaren 2026-10-23: knappen ska visa att AI-stödet arbetar, som på andra ställen. Snurran och raden syns
+       medan anropet pågår (form.htmx-request); formuläret nedanför är låst så att inget skrivs över. #}
+    <form hx-post="/api/eht/arenden/{{ arende.id }}/uppgifter/{{ u.id }}/ai" hx-disabled-elt="find button" class="eht-ai-form">
+        <button type="submit" class="{{ "sekundar" if kalla == "AI" else "" }}">{{ "Fyll i igen med AI-stödet" if kalla == "AI" else "Fyll i med AI-stödet" }}</button>
+        <p class="notis ai-arbetar skickar" role="status"><span class="snurra" aria-hidden="true"></span>
+        <span>AI-stödet läser ärendet och fyller i formuläret. Det tar en dryg minut. Sidan uppdateras själv när det är klart.</span></p>
+    </form>
 </div>
 {% endif %}
 

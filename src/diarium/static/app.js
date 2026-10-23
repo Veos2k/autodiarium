@@ -209,7 +209,11 @@ const visaFel = (el, text, faltnamn, knapp) => {
     if (falt) {
         const plats = (falt.type === 'radio' && falt.closest('fieldset')) || falt.closest('.form-row, label, fieldset') || falt;
         const foralder = plats.parentElement;
-        if (foralder && /flex|grid/.test(getComputedStyle(foralder).display)) {
+        if (foralder && /grid/.test(getComputedStyle(foralder).display) && plats.matches('.form-row')) {
+            // Fälten står i ett rutnät (till exempel Nytt elevärende): felet står under fältet, i samma ruta. Som en
+            // egen rad i rutnätet ändrade det kolumnernas bredd (användaren 2026-10-23).
+            plats.append(ruta);
+        } else if (foralder && /flex|grid/.test(getComputedStyle(foralder).display)) {
             // Fälten står på en rad (till exempel Maska en text): felet får en egen rad under, annars hoppar fälten.
             const pa_raden = [...foralder.children].filter(c => c.matches('.form-row, button, .knapprad, label'));
             ruta.classList.add('fel-hel-rad');
@@ -1205,7 +1209,14 @@ document.querySelectorAll('[data-flikar]').forEach(rad => {
             notis.className = 'formulera-notis'; notis.setAttribute('role', 'status'); notis.setAttribute('aria-live', 'polite');
             ram.after(notis);
         }
-        return {ram, knapp: ram.querySelector('.formulera-vaxla'), notis: ram.nextElementSibling};
+        return {ram, knapp: ram.querySelector('.formulera-vaxla'), notis: notisFor(ram)};
+    }
+    // Notisen står direkt efter fältet, eller i raden med Renskriv-knappen (användaren 2026-10-23: knappen ska stå
+    // kvar och texten stå bredvid den, inte i den).
+    function notisFor(ram) {
+        const n = ram.nextElementSibling;
+        if (n && n.classList.contains('renskriv-rad')) return n.querySelector('.formulera-notis');
+        return n;
     }
 
     // Medan AI-stödet skriver i ett fält går formuläret inte att spara (användaren 2026-10-10: Spara med tom rubrik
@@ -1233,7 +1244,8 @@ document.querySelectorAll('[data-flikar]').forEach(rad => {
     function las(f, ram, pa) {
         ram.classList.toggle('arbetar', pa);
         vantaPaAi(f.form);
-        if (ram.nextElementSibling && ram.nextElementSibling.classList.contains('formulera-notis')) ram.nextElementSibling.hidden = pa;
+        const n = notisFor(ram);
+        if (n && n.classList.contains('formulera-notis')) n.hidden = pa;
         if (pa) { if (!f.readOnly) f.dataset.lastAvAi = '1'; f.readOnly = true; f.setAttribute('aria-busy', 'true'); }
         else { if (f.dataset.lastAvAi) { f.readOnly = false; delete f.dataset.lastAvAi; } f.removeAttribute('aria-busy'); }
     }
@@ -1375,16 +1387,22 @@ document.querySelectorAll('[data-flikar]').forEach(rad => {
     // Renskriv (elevärendenas formulär, användaren 2026-10-21): en knapp under fältet. AI-stödet gör texten saklig och
     // rättar språket, med alla fakta kvar. Pilen i fältet tar tillbaka din egen text, som för andra fält.
     document.querySelectorAll('[data-renskriv]').forEach(f => {
-        const {notis} = delar(f);
+        const {ram, notis} = delar(f);
+        const rad = document.createElement('div');
+        rad.className = 'renskriv-rad';
         const k = document.createElement('button');
         k.type = 'button'; k.className = 'sekundar liten renskriv'; k.textContent = 'Renskriv';
         k.title = 'AI-stödet gör texten saklig och rättar språket. Alla fakta står kvar.';
-        k.addEventListener('click', () => {
+        k.addEventListener('click', async () => {
             if (f.dataset.arbetar) return;
             if (f.value.trim().length < 3) { notis.textContent = 'Skriv något först, så renskriver AI-stödet det.'; return; }
-            formulera(f, f.value, true);
+            // Knappen står kvar och visar att AI-stödet arbetar. Sedan går det att renskriva igen.
+            k.disabled = true; k.classList.add('arbetar'); k.textContent = 'Renskriver …';
+            try { await formulera(f, f.value, true); }
+            finally { k.disabled = false; k.classList.remove('arbetar'); k.textContent = 'Renskriv'; }
         });
-        notis.before(k);
+        ram.after(rad);
+        rad.append(k, notis);
     });
     document.querySelectorAll('.formulera-falt > textarea').forEach(vaxt);
     document.addEventListener('input', e => { if (e.target.closest && e.target.closest('.formulera-falt')) vaxt(e.target); });

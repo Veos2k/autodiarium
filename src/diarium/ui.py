@@ -1818,8 +1818,12 @@ def register_ui_routes(app):
             a = dict(a)
             from .eht import deltagar_forslag
             _forslag = deltagar_forslag(conn, a)
-            uppgifter = uppgift_lista(conn, id)
-            for u in uppgifter:
+            # I den ordning de ska göras, också de som är gjorda, med ett nummer (användaren 2026-10-23: markera
+            # tydligt i vilken ordning uppgifterna fylls i). Den första som inte är gjord är nästa.
+            uppgifter = sorted(uppgift_lista(conn, id), key=lambda u: (u["tidsmal_at"] or "9999", u["id"]))
+            nasta = next((u["id"] for u in uppgifter if not u["klar_at"]), None)
+            for n, u in enumerate(uppgifter, 1):
+                u["steg"], u["nasta"] = n, u["id"] == nasta
                 u["kvar"] = None if u["klar_at"] else _dag_kvar(u["tidsmal_at"])
                 d = json.loads(u["data"]) if u.get("data") else {}
                 u["resultat"], u["ai_utkast"] = d.get("resultat"), d.get("utkast_av") == "AI"

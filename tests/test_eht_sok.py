@@ -197,7 +197,8 @@ def test_valda_varden_star_kvar_efter_sokningen(env):
     eva = id_for_roll(db, "EHT")
     r = client.get(sokad(client, q="ett", typ="ELEVHALSA", status="alla", ansvarig=eva))
     assert r.status_code == 200, r.text[:200]
-    kort = BeautifulSoup(r.text, "html.parser").find(id="arenden")
+    # Sökformuläret (Nytt elevärende står också i sektionen sedan 2026-10-23 och har en egen lista "typ").
+    kort = BeautifulSoup(r.text, "html.parser").select_one("#arenden form.eht-sok")
     assert kort.find("input", attrs={"name": "q"})["value"] == "ett"
     assert kort.find("select", attrs={"name": "typ"}).find("option", attrs={"value": "ELEVHALSA"}).has_attr("selected")
     assert kort.find("select", attrs={"name": "status"}).find("option", attrs={"value": "alla"}).has_attr("selected")

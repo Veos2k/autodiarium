@@ -41,13 +41,15 @@
 
 <section class="kort eht-sektion fas-ram fas-prova" id="uppgifter" aria-labelledby="uppgifter-rubrik">
 <h2 id="uppgifter-rubrik">Uppgifter{% call hjalp(etikett="Om uppgifterna") %}{% if oppna %}Klicka på en uppgift för att fylla i den; AI-stödet har ofta redan gjort ett förslag.{% elif uppgifter %}Skriv resultatet och avsluta ärendet längst ner.{% else %}Lägg till det som ska göras, av vem och till vilken dag.{% endif %}{% endcall %}</h2>
-{% if oppet %}<p class="ledtext">{% if oppna %}{{ oppna }} av {{ uppgifter | length }} {{ "uppgift är" if oppna == 1 else "uppgifter är" }} kvar.{% elif uppgifter %}Alla uppgifter är gjorda.{% else %}Inga uppgifter än.{% endif %}</p>{% endif %}
+{% if oppet %}<p class="ledtext">{% if oppna %}Gör uppgifterna i nummerordning. {{ oppna }} av {{ uppgifter | length }} {{ "uppgift är" if oppna == 1 else "uppgifter är" }} kvar.{% elif uppgifter %}Alla uppgifter är gjorda.{% else %}Inga uppgifter än.{% endif %}</p>{% endif %}
 {% if uppgifter %}
 <div class="tabellram"><table class="traffar" id="eht-uppgifter">
-    <thead><tr><th scope="col">Uppgift</th><th scope="col">Ansvarig</th><th scope="col">Klar senast</th><th scope="col"><span class="visually-hidden">Status</span></th></tr></thead>
+    <thead><tr><th scope="col" class="eht-stegcell">Steg</th><th scope="col">Uppgift</th><th scope="col">Ansvarig</th><th scope="col">Klar senast</th><th scope="col"><span class="visually-hidden">Status</span></th></tr></thead>
     <tbody>
     {% for u in uppgifter %}
-    <tr{% if u.klar_at %} class="eht-gjord"{% endif %}><td class="beskrcell">{% if u.mall %}<a href="/eht/arenden/{{ arende.id }}/uppgifter/{{ u.id }}">{{ u.text }}</a>{% else %}{{ u.text }}{% endif %}
+    <tr class="{{ "eht-gjord" if u.klar_at }}{{ " eht-nasta" if u.nasta and oppet }}"{% if u.nasta and oppet %} aria-current="step"{% endif %}>
+        <td class="eht-stegcell"><span class="eht-steg" aria-label="Steg {{ u.steg }}{{ ", gjord" if u.klar_at }}">{% if u.klar_at %}✓{% else %}{{ u.steg }}{% endif %}</span></td>
+        <td class="beskrcell">{% if u.mall %}<a href="/eht/arenden/{{ arende.id }}/uppgifter/{{ u.id }}">{{ u.text }}</a>{% else %}{{ u.text }}{% endif %}{% if u.nasta and oppet %} <span class="bricka eht-nasta-bricka">Nästa</span>{% endif %}
         {% if u.resultat %}<br><small class="eht-meta">{{ u.resultat }}</small>{% elif u.ai_utkast and not u.klar_at %}<br><small class="eht-meta">AI-stödet har fyllt i ett förslag. Granska det.</small>{% endif %}</td>
         <td class="partcell nowrap" data-etikett="Ansvarig">{{ namn.get(u.ansvarig, "–") }}</td>
         <td class="datumcell nowrap">{{ (u.tidsmal_at | datum).split(" ")[0] }}{% if u.kvar %}<br><span class="bricka {{ u.kvar.niva }}">{{ u.kvar.text }}</span>{% endif %}</td>

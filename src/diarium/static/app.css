@@ -1910,13 +1910,12 @@ table.traffar tr.eht-gjord td.beskrcell { color: var(--muted); }
 #eht-uppgifter td.statuscell { text-align: right; white-space: nowrap; }
 /* EHT: varje del har en egen färg (samma fasfärger som diariet), så att man hittar rätt med blicken. Gult = att göra,
    blått = in (nytt, deltagare), lila = arbetet (ärenden, anteckningar), grönt = klart att avsluta, grått = avslutat. */
-.eht-sektion > h2, .eht-sektion > .eht-kort-huvud h2, .eht-ny > summary { display: flex; align-items: center; gap: .5rem; }
-.eht-sektion > h2::before, .eht-sektion > .eht-kort-huvud h2::before, .eht-ny > summary::after {
+.eht-sektion > h2, .eht-sektion > .eht-kort-huvud h2 { display: flex; align-items: center; gap: .5rem; }
+.eht-sektion > h2::before, .eht-sektion > .eht-kort-huvud h2::before {
   content: ""; width: .7rem; height: .7rem; border-radius: 50%; background: var(--fas-farg); flex: none; }
-.eht-ny > summary::after { order: -1; }
 .kort.eht-sektion { background: color-mix(in srgb, var(--fas-farg) 3%, var(--surface)); border-left: 6px solid var(--fas-farg); }
-details.eht-ny > summary { cursor: pointer; font-weight: 700; color: var(--primary); font-size: 1.05rem; }
-details.eht-ny[open] > summary { margin-bottom: .75rem; }
+/* Nytt elevärende står överst i Öppna elevärenden, som "Lägg till en uppgift" i ärendet (användaren 2026-10-23). */
+details.eht-ny { border-top: none; border-bottom: 1px solid var(--border); padding: 0 0 .6rem; margin: 0 0 1rem; }
 @media (max-width: 640px) {
   .eht-lista li { grid-template-columns: 1fr; }
   .eht-lista li > .bricka, .eht-lista li > form { grid-column: 1; grid-row: auto; justify-self: start; }
@@ -2117,3 +2116,42 @@ body.visa-som [disabled][title] { cursor: not-allowed; }
 .skydd-markor .ikon-svg { width: 1rem; height: 1rem; }
 .skydd-reglage { margin: 0; }
 .skydd-reglage .reglage-rad { margin: 0; }
+
+/* Fel vid ett fält (användaren 2026-10-23: röd fet text passade inte in). En liten ruta med en röd kant och en
+   symbol, i samma form som notiserna. */
+p.fel[data-vid-falt] { display: flex; align-items: flex-start; gap: .5rem; width: fit-content; max-width: 100%;
+  margin: .4rem 0 .6rem; padding: .45rem .75rem; font-weight: 500; font-size: .95rem; color: var(--text);
+  background: color-mix(in srgb, var(--danger) 8%, var(--surface)); border: 1px solid color-mix(in srgb, var(--danger) 35%, var(--border));
+  border-left: 4px solid var(--danger); border-radius: calc(var(--radie) * .6); }
+p.fel[data-vid-falt]::before { content: "!"; display: inline-grid; place-items: center; flex: none; width: 1.15rem; height: 1.15rem;
+  margin-top: .1rem; border-radius: 50%; background: var(--danger); color: var(--surface); font-size: .75rem; font-weight: 800; }
+.form-row > p.fel[data-vid-falt] { margin-bottom: 0; }
+
+/* Renskriv: knappen står kvar, och AI-stödets besked står bredvid den (användaren 2026-10-23). */
+.renskriv-rad { display: flex; align-items: center; gap: .3rem .75rem; flex-wrap: wrap; margin-top: .35rem; }
+.renskriv-rad button.renskriv { margin: 0; flex: none; }
+.renskriv-rad .formulera-notis { margin: 0; flex: 1 1 16rem; }
+.formulera-falt:has(.formulera-vaxla.ai[aria-pressed="false"]) + .renskriv-rad .formulera-notis { font-weight: 600; color: var(--text); }
+button.renskriv.arbetar { display: inline-flex; align-items: center; gap: .45rem; cursor: progress; }
+button.renskriv.arbetar::before { content: ""; width: .8rem; height: .8rem; border-radius: 50%; flex: none; animation: snurra .9s linear infinite;
+  border: 2px solid color-mix(in srgb, currentColor 30%, transparent); border-top-color: currentColor; }
+
+/* Fyll i med AI-stödet (elevärendenas formulär): raden med snurran tar hela bredden, och formuläret är låst tills
+   sidan laddas om med förslaget (användaren 2026-10-23). */
+.eht-ai-form { margin: 0; }
+.eht-ai-form .notis.ai-arbetar.skickar { margin: 0; font-weight: 400; }
+.eht-ai-form.htmx-request > button { display: none; }
+.eht-ai-panel:has(form.htmx-request) > p { display: none; }
+.eht-ai-panel:has(form.htmx-request) > .eht-ai-form { flex: 1 1 100%; }
+body:has(.eht-ai-form.htmx-request) #eht-formular { opacity: .55; pointer-events: none; }
+.eht-ny .tvakol { margin-top: .5rem; }
+.eht-ny form > button[type=submit] { margin-top: .75rem; }
+
+/* Uppgifterna i ett elevärende: i vilken ordning de görs (användaren 2026-10-23). Nästa uppgift är markerad. */
+.eht-stegcell { width: 2.4rem; }
+.eht-steg { display: inline-grid; place-items: center; width: 1.8rem; height: 1.8rem; border-radius: 50%; font-weight: 700;
+  font-size: .9rem; border: 2px solid var(--border-strong); color: var(--muted); background: var(--surface); }
+tr.eht-nasta .eht-steg { border-color: var(--fas-farg, var(--primary)); background: var(--fas-farg, var(--primary)); color: var(--surface); }
+tr.eht-gjord .eht-steg { border-color: var(--ok); color: var(--ok); }
+tr.eht-nasta > td { background: color-mix(in srgb, var(--fas-farg, var(--primary)) 7%, transparent); }
+.eht-nasta-bricka { margin-left: .4rem; vertical-align: .1em; }
