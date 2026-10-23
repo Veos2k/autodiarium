@@ -1694,3 +1694,35 @@ document.addEventListener('change', e => {
         bar.addEventListener('keydown', tangent);
     });
 })();
+
+
+// Kontomenyn (namnet uppe till höger): stängs vid klick utanför och med Esc (användaren 2026-10-23).
+document.addEventListener('click', e => {
+    document.querySelectorAll('details.kontomeny[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; });
+});
+document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    document.querySelectorAll('details.kontomeny[open]').forEach(d => { d.open = false; d.querySelector('summary').focus(); });
+});
+// Systemadministratören ser Autodiarium som en annan användare: inget kan ändras. Knappar och fält som ändrar något
+// stängs av med en förklaring, i stället för att servern svarar 403 (användaren 2026-10-23: "ett 403 säger inget").
+(() => {
+    const namn = document.body.dataset.visaSom;
+    if (!namn) return;
+    const varfor = 'Du ser Autodiarium som ' + namn + '. Inget kan ändras. Gå tillbaka till dig själv i menyn uppe till höger.';
+    const andrar = '[hx-post], [hx-put], [hx-patch], [hx-delete], form[method=post] button, form[method=post] input, '
+        + 'form[hx-post] button, form[hx-post] input, form[hx-post] select, form[hx-post] textarea';
+    const stang = rot => rot.querySelectorAll(andrar).forEach(el => {
+        if (el.closest('.kontomeny')) return;
+        el.setAttribute('disabled', ''); el.setAttribute('aria-disabled', 'true'); el.title = varfor;
+        if (el.matches('[hx-post], [hx-put], [hx-patch], [hx-delete]') && !el.matches('button, input, select, textarea')) {
+            el.removeAttribute('hx-trigger'); el.classList.add('visa-som-av');
+        }
+    });
+    stang(document);
+    document.body.addEventListener('htmx:afterSwap', e => stang(e.target));
+    document.body.addEventListener('htmx:confirm', e => {
+        const el = e.detail.elt;
+        if (el && !el.closest('.kontomeny') && (e.detail.verb || '').toLowerCase() !== 'get') { e.preventDefault(); meddela(varfor, 'fel'); }
+    });
+})();

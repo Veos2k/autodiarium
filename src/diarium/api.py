@@ -126,7 +126,9 @@ class CSRFMiddleware:
             await send(response)
             await send({
                 "type": "http.response.body",
-                "body": json.dumps({"error": "CSRF mismatch"}).encode("utf-8"),
+                # Samma form som andra fel (detail), så att sidan visar texten (användaren 2026-10-23).
+                "body": json.dumps({"detail": "Sidan är för gammal, eller så har du loggat in igen i en annan flik. "
+                                              "Ladda om sidan och försök igen."}, ensure_ascii=False).encode("utf-8"),
             })
             return
 
@@ -876,15 +878,30 @@ def require_role(request, *roles):
     """Kontrollera att användaren har en av rollerna."""
     user = get_user(request)
     if user["roll"] not in roles:
-        raise HTTPException(403, "Du har inte behörighet till det här.")
+        raise HTTPException(403, behorighet_text(user, roles))
     return user
+
+
+_ROLL_VEM = {"SYSADMIN": "systemadministratören", "ADMIN": "registratorn", "BESLUTSFATTARE": "rektorn (beslutsfattaren)",
+             "REVISOR": "revisorn", "EHT": "elevhälsoteamet"}
+
+
+def behorighet_text(user, roles):
+    """Ett 403 som säger varför och vem som får (användaren 2026-10-23: "ett 403 säger inget, alla kommer att höra av
+    sig och säga att systemet är trasigt")."""
+    vem = [_ROLL_VEM[r] for r in dict.fromkeys(roles) if r in _ROLL_VEM and not (r == "SYSADMIN" and "ADMIN" in roles)]
+    if "ADMIN" in roles and "SYSADMIN" not in roles:
+        vem = [v if v != "registratorn" else "registratorn och systemadministratören" for v in vem]
+    lista = ", ".join(vem[:-1]) + (" och " if len(vem) > 1 else "") + vem[-1] if vem else "en annan roll"
+    du = ROLLNAMN.get(user.get("rollkod") or user.get("roll"), "")
+    return f"Det här gör {lista}. Du är inloggad som {du}." if du else f"Det här gör {lista}."
 
 
 def require_sysadmin(request):
     """Det som gäller hela systemet: användare och roller, säkerhetskopior, systemets tema (2026-10-03)."""
     user = get_user(request)
     if not user.get("sysadmin"):
-        raise HTTPException(403, "Bara systemadminen får göra det här.")
+        raise HTTPException(403, "Det här gör bara systemadministratören: användare, roller, säkerhetskopior och systemets tema.")
     return user
 
 
@@ -4367,9 +4384,12 @@ async def fel_som_sida(request: Request, exc: StarletteHTTPException):
             or "text/html" not in request.headers.get("accept", "")):
         return await http_exception_handler(request, exc)
     from .ui import render_template
+    # Ett 403 säger varför, med serverns egen text när den finns (användaren 2026-10-23).
+    egen = exc.detail if exc.status_code == 403 and isinstance(exc.detail, str) and exc.detail and exc.detail != "Forbidden" else None
     rubrik, text = {
         401: ("Du är inte inloggad", "Logga in för att se sidan."),
-        403: ("Du har inte behörighet", "Din roll får inte se den här sidan. Kontakta registratorn om du behöver den."),
+        403: ("Den här sidan är inte för din roll", (egen or "Din roll får inte se den här sidan.")
+              + " Behöver du den? Fråga registratorn eller systemadministratören."),
         404: ("Sidan finns inte.", "Kontrollera adressen, eller gå till startsidan."),
     }.get(exc.status_code, ("Något gick fel", "Försök igen. Kontakta registratorn om felet finns kvar."))
     return Response(render_template("fel.html", {"rubrik": rubrik, "text": text}), status_code=exc.status_code,

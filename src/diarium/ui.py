@@ -513,21 +513,57 @@ from .service import SAKERHET_TEXT as _SAKERHET_TEXT, SAKERHET_FORKLARING as _SA
 jinja_env.globals["sakerhet_text"] = _SAKERHET_TEXT
 
 
+# Rollens namn i listor med användare (användaren 2026-10-23). api.ROLLNAMN har samma ord, men api importerar ui,
+# så en import hit skulle bli cirkulär: därför en egen dict här. Håll dem lika.
+ROLL_TEXT = {"SYSADMIN": "systemadmin", "ADMIN": "registrator", "BESLUTSFATTARE": "beslutsfattare",
+             "REVISOR": "revisor", "EHT": "elevhälsoteamet"}
+
+
+def roll_text(roll):
+    """Svenskt rollnamn med liten bokstav, till listor där en användare väljs (t.ex. "beslutsfattare")."""
+    return ROLL_TEXT.get(str(roll or ""), str(roll or ""))
+
+
+jinja_env.globals["roll_text"] = roll_text
+jinja_env.filters["roll_text"] = roll_text
+
+
 def _visa_som_lista(user):
     """Användarna som systemadministratören kan se Autodiarium som (huvudmenyn, användaren 2026-10-23)."""
     if not user or not (user.get("sysadmin") or user.get("visa_som_av")):
         return []
-    from .api import get_db as _gdb, ROLLNAMN
+    from .api import get_db as _gdb
     jag = (user.get("visa_som_av") or {}).get("id", user["id"])
     c = _gdb()
     try:
-        return [{"id": r["id"], "namn": r["namn"], "roll": ROLLNAMN.get(r["roll"], r["roll"])} for r in c.execute(
+        return [{"id": r["id"], "namn": r["namn"], "roll": roll_text(r["roll"])} for r in c.execute(
             "SELECT id, namn, roll FROM anvandare WHERE aktiv = 1 AND id != ? ORDER BY namn", (jag,))]
     finally:
         c.close()
 
 
 jinja_env.globals["visa_som_lista"] = _visa_som_lista
+
+
+def _skydd_har(user, arende_id=None, handling_id=None, begaran_id=None):
+    """Finns en person med skyddade personuppgifter här, och får användaren veta det? (användaren 2026-10-23).
+    Revisorn och chatten får aldrig veta. Säger aldrig vem."""
+    from .service import SKYDD_ROLLER, skydd_i_arende, skydd_for_handling, skydd_i_begaran
+    if not user or user.get("roll") not in SKYDD_ROLLER:
+        return False
+    from .api import get_db as _gdb
+    c = _gdb()
+    try:
+        return ((arende_id and skydd_i_arende(c, arende_id)) or (handling_id and skydd_for_handling(c, handling_id))
+                or (begaran_id and skydd_i_begaran(c, begaran_id))) or False
+    finally:
+        c.close()
+
+
+jinja_env.globals["skydd_har"] = _skydd_har
+from .service import SKYDD_TEXTER as _SKYDD_TEXTER, SKYDD_TANK_PA as _SKYDD_TANK_PA  # noqa: E402
+jinja_env.globals["skydd_texter"] = _SKYDD_TEXTER
+jinja_env.globals["skydd_tank_pa"] = _SKYDD_TANK_PA
 jinja_env.globals["sakerhet_forklaring"] = _SAKERHET_FORKLARING
 
 
@@ -935,7 +971,7 @@ def register_ui_routes(app):
         hur länge de gäller, förläng tid eller antal, och aktivera en inaktiv länk igen."""
         user = require_user(request)
         if user["roll"] not in ("ADMIN", "BESLUTSFATTARE"):
-            raise HTTPException(403, "Revisorn har inte tillgång till den här sidan.")
+            raise HTTPException(403, "Revisorn ser diariet och loggen men inte innehållet i handlingarna och begärandena. Behöver du det? Fråga registratorn.")
         from . import utlamning
         conn = get_db()
         try:
@@ -1109,7 +1145,7 @@ def register_ui_routes(app):
         """Statistik: aggregerade nyckeltal. Rollerna REVISOR, BESLUTSFATTARE och SYSADMIN."""
         user = require_user(request)
         if user["roll"] not in ("REVISOR", "BESLUTSFATTARE") and not user.get("sysadmin"):
-            raise HTTPException(403, "Du har inte tillgång till statistik.")
+            raise HTTPException(403, "Statistiken är för rektorn (beslutsfattaren), revisorn och systemadministratören.")
         from .statistik import handlingar_per_period, handlingar_per_process, kanal_fordelning,             begaran_per_period, handlangningstid, tidsmal_andel, utfall_fordelning, sekretess_andel,             arenden_status, granskningstid, gallring_per_period, krankande_per_period
         from .diagram import stapel, linje, ring
         qp = request.query_params
@@ -1185,7 +1221,7 @@ def register_ui_routes(app):
         """Statistik export: CSV, XLSX, PPTX, PDF, PNG, SVG, JSON."""
         user = require_user(request)
         if user["roll"] not in ("REVISOR", "BESLUTSFATTARE") and not user.get("sysadmin"):
-            raise HTTPException(403, "Du har inte tillgång till statistik.")
+            raise HTTPException(403, "Statistiken är för rektorn (beslutsfattaren), revisorn och systemadministratören.")
         from .statistik import alla_maten, handlingar_per_period
         from .diagram import stapel
         import csv, io, json as json_mod
@@ -1635,7 +1671,7 @@ def register_ui_routes(app):
                 "AND COALESCE(sekretess_lagrum, '') IN ('', '[]', 'null')", (id,)).fetchone()[0]
             from .service import deltagar_lista, uppgift_lista, arende_fas, DELTAGAR_ROLLER, ELEVARENDE_TYPER
             ansvariga = [dict(r) for r in conn.execute(  # R4: aldrig revisorn; E6: elevhälsoteamet bara i elevärenden
-                "SELECT id, namn FROM anvandare WHERE aktiv = 1 AND roll IN ('SYSADMIN', 'ADMIN', 'BESLUTSFATTARE') "
+                "SELECT id, namn, roll FROM anvandare WHERE aktiv = 1 AND roll IN ('SYSADMIN', 'ADMIN', 'BESLUTSFATTARE') "
                 "ORDER BY namn")]
             html = render_template("arende.html", {
                 "active": aktiv, "mal": svc_mal_dagar(conn), "oprovade": oprovade,
@@ -1672,7 +1708,7 @@ def register_ui_routes(app):
     def _eht_ansvariga(conn):
         """E6: elevhälsoteamet och rektorn, aldrig registratorn eller revisorn."""
         return [dict(r) for r in conn.execute(
-            "SELECT id, namn FROM anvandare WHERE aktiv = 1 AND roll IN ('EHT', 'BESLUTSFATTARE') ORDER BY namn")]
+            "SELECT id, namn, roll FROM anvandare WHERE aktiv = 1 AND roll IN ('EHT', 'BESLUTSFATTARE') ORDER BY namn")]
 
     def _dag_kvar(dag):
         """Bricka för en dag (ÅÅÅÅ-MM-DD): räknas till dagens slut, så att i dag är "Senast i dag"."""
@@ -1882,7 +1918,7 @@ def register_ui_routes(app):
     async def begaran_sida(request: Request, id: int):
         user = require_user(request)
         if user["roll"] == "REVISOR":
-            raise HTTPException(403, "Revisorn har inte tillgång till den här sidan.")
+            raise HTTPException(403, "Revisorn ser diariet och loggen men inte innehållet i handlingarna och begärandena. Behöver du det? Fråga registratorn.")
         from .service import stockholm_now, begaran_sokord
         conn = get_db()
         try:
@@ -1933,7 +1969,8 @@ def register_ui_routes(app):
                                      "AND roll IN ('SYSADMIN', 'ADMIN', 'BESLUTSFATTARE') ORDER BY namn"):
                 from .delegation import kan_besluta as _kan
                 kan_besluta = _kan(kol["roll"], kol["far_besluta"])
-                kollegor.append({"id": kol["id"], "namn": kol["namn"], "kan_besluta": kan_besluta})
+                kollegor.append({"id": kol["id"], "namn": kol["namn"], "roll": kol["roll"],
+                                 "kan_besluta": kan_besluta})
 
             # Själva begäran: källhandlingen i sin helhet (e-post avkodad), annars registratorns anteckning.
             kalla = las_kalla(conn, b.get("kalla_handling_id"), user)
@@ -2004,7 +2041,7 @@ def register_ui_routes(app):
 
             # Beslutsfattare: aktiva användare som får besluta
             beslutsfattare = conn.execute(
-                "SELECT id, namn FROM anvandare WHERE aktiv = 1 AND roll IN ('SYSADMIN', 'ADMIN', 'BESLUTSFATTARE') "
+                "SELECT id, namn, roll FROM anvandare WHERE aktiv = 1 AND roll IN ('SYSADMIN', 'ADMIN', 'BESLUTSFATTARE') "
                 "AND far_besluta = 1 ORDER BY namn").fetchall()
             beslutsfattare = [dict(r) for r in beslutsfattare]
 
@@ -2173,7 +2210,7 @@ def register_ui_routes(app):
         """Sidan Beslut för en begäran: bara det ärendet. Man fattar beslut eller går tillbaka till Idag."""
         user = require_user(request)
         if user["roll"] not in ("ADMIN", "BESLUTSFATTARE"):
-            raise HTTPException(403, "Revisorn har inte tillgång till den här sidan.")
+            raise HTTPException(403, "Revisorn ser diariet och loggen men inte innehållet i handlingarna och begärandena. Behöver du det? Fråga registratorn.")
         from .beslutsvy import beslut_data
         from .store import get_store
         from .katalog import LAGRUM
@@ -3000,7 +3037,7 @@ def register_ui_routes(app):
         from .guide import ai_lage, ai_lage_klar
         user = require_user(request)
         if user["roll"] == "REVISOR":
-            raise HTTPException(403, "Revisorn har inte tillgång till den här sidan.")
+            raise HTTPException(403, "Revisorn ser diariet och loggen men inte innehållet i handlingarna och begärandena. Behöver du det? Fråga registratorn.")
         conn = get_db()
         try:
             h = conn.execute("SELECT id, process_kod, granskad_av, gallrad_at, makulerad_at, sekretess_ai_at, "
@@ -3287,7 +3324,7 @@ def register_ui_routes(app):
     async def fil_sida(request: Request, fil_id: int, n: int):
         user = require_user(request)
         if user["roll"] == "REVISOR":
-            raise HTTPException(403, "Revisorn har inte tillgång till den här sidan.")
+            raise HTTPException(403, "Revisorn ser diariet och loggen men inte innehållet i handlingarna och begärandena. Behöver du det? Fråga registratorn.")
         conn = get_db()
         try:
             fil = conn.execute("SELECT * FROM fil WHERE id = ?", (fil_id,)).fetchone()
@@ -3864,7 +3901,7 @@ def register_ui_routes(app):
     async def sakerhetskopia_page(request: Request):
         user = require_user(request)
         if not user.get("sysadmin"):
-            raise HTTPException(403, "Bara systemadminen kan öppna säkerhetskopian.")
+            raise HTTPException(403, "Bara systemadministratören sköter säkerhetskopiorna.")
         conn = get_db()
         try:
             from . import backup
@@ -3906,7 +3943,7 @@ def register_ui_routes(app):
     async def sakerhetskopia_jobb(request: Request, id: int):
         user = require_user(request)
         if not user.get("sysadmin"):
-            raise HTTPException(403, "Bara systemadminen kan öppna säkerhetskopian.")
+            raise HTTPException(403, "Bara systemadministratören sköter säkerhetskopiorna.")
         conn = get_db()
         try:
             from . import backup
@@ -3925,7 +3962,7 @@ def register_ui_routes(app):
     async def sakerhetskopia_ladda_ner(request: Request):
         user = require_user(request)
         if not user.get("sysadmin"):
-            raise HTTPException(403, "Bara systemadminen kan öppna säkerhetskopian.")
+            raise HTTPException(403, "Bara systemadministratören sköter säkerhetskopiorna.")
         from fastapi.responses import FileResponse
         from starlette.background import BackgroundTask
         conn = get_db()

@@ -2,6 +2,7 @@
 {% from "_tillbaka.html" import tillbaka_lank %}
 {% from "_steg.html" import stegrad %}
 {% from "_hjalp.html" import hjalp %}
+{% from "_ikoner.html" import ikon %}
 {% block title %}Elevärende {{ arende.arende_nr }} – Autodiarium{% endblock %}
 {% block heading %}Elevärende {{ arende.arende_nr }}{% endblock %}
 {% block tillbaka %}{{ tillbaka_lank("/eht", "Till elevärendena") }}{% endblock %}
@@ -16,6 +17,7 @@
 {% block content %}
 {% set nu = 4 if not oppet else (1 if not arende.tilldelad_id else (3 if uppgifter and not oppna else 2)) %}
 {{ stegrad(["Ta emot", "Utred och åtgärda", "Avsluta ärendet"], nu, "Var ärendet är", "samla") }}
+{% if skydd_har(user, arende_id=arende.id) %}{% from "_skydd.html" import skydd_notis %}{{ skydd_notis("eht") }}{% endif %}
 
 <h2>{{ arende.rubrik }}</h2>
 <dl class="uppgifter">
@@ -67,7 +69,7 @@
         <div class="form-row"><label for="upp-ansvarig">Vem gör den?</label>
             <select id="upp-ansvarig" name="ansvarig" required>
                 <option value="" disabled selected>Klicka för att välja</option>
-                {% for a in ansvariga %}<option value="{{ a.id }}">{{ a.namn }}</option>{% endfor %}
+                {% for a in ansvariga %}<option value="{{ a.id }}">{{ a.namn }} ({{ a.roll | roll_text }})</option>{% endfor %}
             </select></div>
         <div class="form-row"><label for="upp-tidsmal">Klar senast</label>
             <input type="date" id="upp-tidsmal" name="tidsmal_at" min="{{ idag }}" required></div>
@@ -82,7 +84,7 @@
         <div class="form-row"><label for="ansv-tilldelad">Vem ansvarar?</label>
             <select id="ansv-tilldelad" name="tilldelad_id">
                 <option value=""{% if not arende.tilldelad_id %} selected{% endif %}>Ingen</option>
-                {% for a in ansvariga %}<option value="{{ a.id }}"{% if a.id == arende.tilldelad_id %} selected{% endif %}>{{ a.namn }}</option>{% endfor %}
+                {% for a in ansvariga %}<option value="{{ a.id }}"{% if a.id == arende.tilldelad_id %} selected{% endif %}>{{ a.namn }} ({{ a.roll | roll_text }})</option>{% endfor %}
             </select></div>
         <div class="form-row"><label for="ansv-tidsmal">Klart senast (tomt om inget)</label>
             <input type="date" id="ansv-tidsmal" name="tidsmal_at" value="{{ (arende.tidsmal_at or "")[:10] }}"></div>
@@ -100,7 +102,7 @@
     <thead><tr><th scope="col">Namn</th><th scope="col">Roll</th><th scope="col">Enhet eller klass</th><th scope="col">Tillagd</th></tr></thead>
     <tbody>
     {% for d in deltagare %}
-    <tr><td class="beskrcell">{% if d.person_id %}<a href="/eht/personer/{{ d.person_id }}">{{ d.namn }}</a>{% else %}{{ d.namn }}{% endif %}</td>
+    <tr><td class="beskrcell">{% if d.person_id %}<a href="/eht/personer/{{ d.person_id }}">{{ d.namn }}</a>{% else %}{{ d.namn }}{% endif %}{% if d.skydd %} <span class="skydd-markor" title="Skyddade personuppgifter">{{ ikon("skold") }}<span class="dold">Skyddade personuppgifter</span></span>{% endif %}</td>
         <td class="partcell nowrap" data-etikett="Roll">{{ deltagar_roller.get(d.roll, d.roll) }}</td>
         <td class="partcell" data-etikett="Enhet">{{ d.enhet or "–" }}</td>
         <td class="datumcell nowrap">{{ (d.tillagd_at | datum).split(" ")[0] }}</td></tr>

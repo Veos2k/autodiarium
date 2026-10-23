@@ -70,7 +70,7 @@
     </div>
     {% endif %}
     {% if b.skydd %}
-    <div class="notis varning" role="note" id="skydd-notis"><p>{{ b.skydd }}</p></div>
+    {% from "_skydd.html" import skydd_notis %}{{ skydd_notis("begaran") }}
     {% endif %}
     {% if b.anonym_prov %}
     <div class="notis varning anonym-prov" role="note">

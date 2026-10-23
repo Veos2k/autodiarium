@@ -10,6 +10,7 @@
 {% block content %}
 {% set h_nu = 2 if not handling.granskad_av else 3 %}
 {{ stegrad(["Lägg till", "Granska"], h_nu, "Var handlingen är i processen") }}
+{% if skydd_har(user, handling_id=handling.id) %}{% from "_skydd.html" import skydd_notis %}{{ skydd_notis("diariet") }}{% endif %}
 <h2>{{ handling.beskrivning or "Ingen beskrivning ännu" }}</h2>
 <p class="filrad" id="filer">{% if handling.gallrad_at %}Filen är borttagen ({{ "makulerad" if handling.makulerad_at else "gallrad" }}).{% else %}{% for file in files %}{% if file.roll == "OCR" %}<a href="/filer/{{ file.id }}" target="_blank" rel="noopener">Text som AI-stödet har läst ur bilden</a> <small>(maskinläst, kan innehålla fel)</small>{% else %}Fil: <a href="/filer/{{ file.id }}" target="_blank" rel="noopener">{{ file.filename }}</a> <small>(öppnas i en ny flik)</small>{% endif %}{{ " · " if not loop.last }}{% else %}Inga filer.{% endfor %}{% endif %}</p>
 

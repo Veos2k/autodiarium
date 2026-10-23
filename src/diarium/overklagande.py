@@ -370,7 +370,7 @@ def _arendenr(conn, arende_id):
 
 def _krav_rolle(user):
     if user["roll"] not in ("ADMIN", "BESLUTSFATTARE"):
-        raise PermissionError("Du har inte behörighet till det här.")
+        raise PermissionError("Överklaganden sköts av registratorn och rektorn (beslutsfattaren).")
 
 
 def _krav_beslutsratt(user):

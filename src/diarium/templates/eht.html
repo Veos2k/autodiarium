@@ -88,7 +88,7 @@
         <label for="eht-sok-ansvarig">Ansvarig</label>
         <select id="eht-sok-ansvarig" name="ansvarig">
             <option value=""{% if not ansvarig %} selected{% endif %}>Alla</option>
-            {% for a in ansvariga %}<option value="{{ a.id }}"{% if ansvarig and ansvarig | int == a.id %} selected{% endif %}>{{ a.namn }}</option>{% endfor %}
+            {% for a in ansvariga %}<option value="{{ a.id }}"{% if ansvarig and ansvarig | int == a.id %} selected{% endif %}>{{ a.namn }} ({{ a.roll | roll_text }})</option>{% endfor %}
         </select>
     </div>
     <button type="submit" class="eht-sok-knapp">Sök</button>

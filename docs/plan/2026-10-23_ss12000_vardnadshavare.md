@@ -1,6 +1,6 @@
 # SS12000: vårdnadshavare från elevregistret (design, 2026-10-23)
 
-Status: **design, inget byggt**. Inga uppgifter för att logga in mot ett SS12000-API finns än, så inget kan provas mot
+Status: **design, inget byggt** (utom flaggan för skyddade personuppgifter, 2026-10-23). Inga uppgifter för att logga in mot ett SS12000-API finns än, så inget kan provas mot
 en riktig leverantör. Det här dokumentet beskriver hur det ska byggas när uppgifterna finns.
 
 ## Varför
@@ -44,7 +44,7 @@ logga bara antal, aldrig namn.
    om exakt en person passar, som i EHT-planen. Annars kopplas ingen, och Inställningar visar antalet elever som inte
    gick att koppla. Inga namn visas där.
 4. **Spara vårdnadshavaren**: `person` med `typ = 'VARDNADSHAVARE'`, `kalla = 'SS12000'`, `extern_id` = SS12000-id.
-   Bara namn, e-post och telefon sparas. **Personnummer och adress sparas inte.** Det följer beslutet att diariet
+   Bara namn, e-post och telefon sparas (telefon: användaren 2026-10-23). **Personnummer och adress sparas inte.** Det följer beslutet att diariet
    inte hanterar personnummer, och det minskar skadan om databasen läcker.
 5. **Länken**: `person_vardnadshavare` med `kalla = 'SS12000'`. En ny kolumn `relation` (`VARDNADSHAVARE` eller
    `ANNAN_ANSVARIG`) läggs till i `db._nya_kolumner`. SS12000-länkarna byggs om vid varje hämtning. `MANUELL`
@@ -93,14 +93,47 @@ logga bara antal, aldrig namn.
 - Klienthemligheten syns aldrig i loggen eller på sidan (T1 över HTTP, och T3: bara SYSADMIN når inställningarna).
 - Elever som inte går att koppla visas som ett antal, utan namn.
 
+## Svar från användaren 2026-10-23
+1. **Källan är InfoMentor.** Skolan har Google Workspace for Education, och Google får elever och klasser
+   synkade från InfoMentor. InfoMentor har de fullständiga uppgifterna, också alla vårdnadshavare. Därför hämtas
+   vårdnadshavarna från InfoMentor, inte från Google.
+2. **Annan ansvarig vuxen** (till exempel familjehemsförälder) **ska föreslås**, se nedan.
+3. **Telefonnummer sparas**, och de synkas från InfoMentor.
+
+### Väg in från InfoMentor, i den här ordningen
+InfoMentor ägs av IST. Jag har inte kunnat bekräfta att InfoMentor erbjuder SS12000-API:et till en huvudman
+(**osäkert**: det finns ingen öppen dokumentation, och tredjepartsprojekt skriver att InfoMentor saknar ett publikt
+API). Fråga därför IST/InfoMentor-supporten först.
+
+1. **SS12000-API från InfoMentor (bäst).** Om IST erbjuder det: hämtningen ovan, varje natt. SS12000 har också
+   prenumerationer (`/subscriptions`, webhooks): InfoMentor anropar Autodiarium när något ändras. Skolverket använder
+   samma mekanism för de digitala nationella proven. Då kommer en flytt eller en ny vårdnadshavare in inom minuter, inte
+   nästa natt. Autodiarium tar emot anropet på en egen väg, kontrollerar det och hämtar sedan ändringarna med
+   `meta.modified`. Webhooken innehåller aldrig själva uppgifterna.
+2. **Schemalagd exportfil (om API saknas).** InfoMentor kan exportera klasslistor med vårdnadshavare (den fil som
+   `infomentor.py` redan läser). Om IST kan lägga exporten automatiskt på en plats (SFTP eller en delad mapp), läser
+   Autodiarium filen själv, som inlämningsmapparna (`watch.py`, `kallor.py`). Ingen behöver komma ihåg att ladda upp den.
+   Samma regler som för SS12000: `MANUELL` rörs aldrig, och personnummer och adress sparas inte.
+3. **Uppladdning för hand (finns redan).** Registratorn laddar upp filen under Inställningar → Skolregister.
+
+Frågor till IST/InfoMentor: (a) Erbjuder ni SS12000 API till huvudmannen, och med prenumerationer (webhooks)?
+(b) Kommer `securityMarking` och `responsibles` med `relationType` med? (c) Om inte: kan exporten av klasslistor med
+vårdnadshavare schemaläggas till SFTP?
+
+### Annan ansvarig vuxen
+Skäl att föreslå hen: det är familjehemmet eller boendet som har kontakt med skolan varje dag, och de behöver veta
+till exempel om en olycka eller frånvaro. Men en annan ansvarig vuxen är **inte vårdnadshavare**. Hen har inte
+vårdnadshavarens rätt till uppgifter om barnet (12 kap. 3 § OSL gäller vårdnadshavaren). Därför:
+
+- Hen sparas med `relation = 'ANNAN_ANSVARIG'` och visas på Elevkortet med den rollen, skild från vårdnadshavarna.
+- Hen föreslås som deltagare i elevens ärenden med rollen "Annan ansvarig vuxen", inte "Vårdnadshavare".
+- När något ska skickas till hen visar sidan: "Inte vårdnadshavare. Pröva sekretessen som mot en utomstående, eller
+  fråga vårdnadshavaren om samtycke." Ett svar enligt GDPR eller ett beslut till vårdnadshavaren skickas aldrig till hen
+  automatiskt.
+- Har eleven skyddade personuppgifter föreslås ingen, varken vårdnadshavare eller annan ansvarig vuxen.
+
 ## Öppna frågor till användaren
-1. Vilken leverantör har skolan för elevregistret (InfoMentor eller någon annan), och erbjuder de SS12000-API:et? Vem
-   beställer klientuppgifterna?
-2. Ska **Annan ansvarig vuxen** (till exempel familjehemsförälder) föreslås på ärenden som en vårdnadshavare, eller
-   bara visas på Elevkortet?
-3. ~~Ska sekretessmarkering och skyddad folkbokföring synas?~~ Besvarad 2026-10-23: ja, som en tyst flagga (se
-   Skyddade personuppgifter ovan).
-4. Ska telefonnummer sparas, eller räcker e-post?
+Alla fyra är besvarade (se ovan). Kvar: svaret från IST/InfoMentor om API, prenumerationer och schemalagd export.
 
 ## Ordning när det byggs
 1. Inställningar och hämtning av elever med vårdnadshavare (allt), koppling och länkar, och tester: cirka en dag.

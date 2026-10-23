@@ -1,0 +1,12 @@
+{# Skyddade personuppgifter (användaren 2026-10-23): varför sidan fungerar annorlunda och vad man ska tänka på.
+   Säger aldrig vem. Visas bara för roller som får veta (ui._skydd_har). #}
+{% macro skydd_notis(typ) -%}
+{% from "_ikoner.html" import ikon %}
+<aside class="notis skydd-notis" role="note" id="skydd-notis" aria-labelledby="skydd-notis-rubrik">
+<p class="skydd-rubrik" id="skydd-notis-rubrik">{{ ikon("skold") }}<strong>{% if typ == "kort" %}Personen har skyddade personuppgifter.{% elif typ == "eht" %}En deltagare har skyddade personuppgifter.{% else %}En person i {{ "handlingarna" if typ == "begaran" else "ärendet" }} har skyddade personuppgifter.{% endif %}</strong></p>
+<div class="skydd-delar">
+<div><p class="skydd-etikett">Därför</p><ul>{% for t in skydd_texter[typ] %}<li>{{ t }}</li>{% endfor %}</ul></div>
+<div><p class="skydd-etikett">Tänk på</p><ul>{% for t in skydd_tank_pa %}<li>{{ t }}</li>{% endfor %}</ul></div>
+</div>
+</aside>
+{%- endmacro %}

@@ -2066,9 +2066,54 @@ main figure.forhand img { max-width: none; width: calc(100% * var(--zoom, 1)); }
 .planering-knapp { width: 1%; text-align: right; }
 .planering-mer { margin: .6rem 0 0; }
 
-/* Systemadministratören: visa som en annan användare (användaren 2026-10-23) */
-.topp form.visa-som { display: flex; align-items: center; gap: .3rem; margin: 0 .5rem; }
-.topp form.visa-som select { max-width: 14rem; padding: .15rem .4rem; font-size: .85rem; }
-.visa-som-notis { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
-.visa-som-notis form { margin: 0; }
-#skydd form.inline { display: inline; margin-left: .5rem; }
+
+/* Kontomenyn: namnet öppnar Mitt konto och Visa som (systemadministratören, användaren 2026-10-23) */
+details.kontomeny { position: relative; }
+details.kontomeny > summary { list-style: none; cursor: pointer; }
+details.kontomeny > summary::-webkit-details-marker { display: none; }
+details.kontomeny > summary .pil { width: 1rem; height: 1rem; opacity: .7; transition: transform .15s; }
+details.kontomeny[open] > summary .pil { transform: rotate(180deg); }
+.kontomeny-ruta { position: absolute; right: 0; top: calc(100% + .4rem); z-index: 50; min-width: 20rem; max-height: 70vh; overflow: auto;
+                  background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: .8rem;
+                  box-shadow: 0 12px 32px rgb(0 0 0 / .16); padding: .4rem; }
+.kontomeny-lank, .kontomeny-val, .kontomeny-tillbaka { display: flex; align-items: center; gap: .55rem; width: 100%; text-align: left;
+    padding: .45rem .6rem; border-radius: .55rem; border: 0; background: none; color: var(--text); font: inherit; text-decoration: none; cursor: pointer; }
+.kontomeny-ruta button.kontomeny-val, .kontomeny-ruta button.kontomeny-tillbaka { box-shadow: none; min-height: 0; font-weight: 400;
+    white-space: nowrap; transform: none; margin: 0; }
+.kontomeny-ruta button.kontomeny-tillbaka { font-weight: 600; }
+.kontomeny-lista li { margin: 0; }
+.kontomeny-lank { flex-direction: column; align-items: flex-start; gap: 0; }
+.kontomeny-lank small { color: var(--muted); }
+.kontomeny-lank:hover, .kontomeny-val:hover, .kontomeny-val:focus-visible, .kontomeny-tillbaka:hover { background: var(--surface-2); }
+.kontomeny-val::before { content: attr(data-initialer); display: inline-grid; place-items: center; flex: none; width: 1.6rem; height: 1.6rem;
+    border-radius: 50%; background: color-mix(in srgb, var(--primary) 14%, var(--surface)); color: var(--primary); font-size: .7rem; font-weight: 700; }
+.kontomeny-val .roll-text { margin-left: auto; }
+.kontomeny-rubrik { margin: .5rem .6rem .2rem; font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.kontomeny-lista { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--border); padding-top: .2rem; }
+.kontomeny-info { margin: .3rem .6rem .5rem; font-size: .9rem; }
+.kontomeny-tillbaka { font-weight: 600; color: var(--warn); }
+.roll-text { color: var(--muted); font-size: .85em; margin-left: .3rem; }
+/* Visar som en annan: namnet och sidhuvudet i varningsfärg, med ett öga, så att det inte går att missa. */
+body.visa-som .topp { border-bottom: 3px solid var(--warn); }
+.kontomeny.visar-som > summary.anvandare { border-color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, var(--surface)); }
+details.kontomeny > summary.anvandare::before { content: none; display: none; }
+details.kontomeny > summary .avatar { display: inline-grid; place-items: center; width: 1.7rem; height: 1.7rem; border-radius: 50%;
+    background: var(--primary); color: var(--on-primary); font-size: .75rem; font-weight: 700; }
+.kontomeny.visar-som > summary .avatar { background: var(--warn); }
+.visar-som-etikett { display: inline-flex; align-items: center; gap: .25rem; font-size: .75rem; font-weight: 700; color: var(--warn); }
+.visar-som-etikett .ikon-svg { width: 1rem; height: 1rem; }
+body.visa-som [disabled][title] { cursor: not-allowed; }
+@media (max-width: 640px) { .topp-inre .kontomeny .anvandare-namn, .topp-inre .kontomeny .pil { display: none; } }
+
+/* Skyddade personuppgifter (användaren 2026-10-23): samma ruta överallt, med vad det betyder och vad man ska tänka på. */
+.skydd-notis { border-left: 4px solid var(--warn); background: color-mix(in srgb, var(--warn) 7%, var(--surface)); }
+.skydd-rubrik { display: flex; align-items: center; gap: .45rem; margin: 0 0 .4rem; }
+.skydd-rubrik .ikon-svg { color: var(--warn); flex: none; }
+.skydd-delar { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: .25rem 1.5rem; }
+.skydd-delar ul { margin: 0; padding-left: 1.1rem; font-weight: 400; }
+.skydd-notis { font-weight: 400; }
+.skydd-etikett { margin: 0 0 .15rem; font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.skydd-markor { color: var(--warn); vertical-align: middle; }
+.skydd-markor .ikon-svg { width: 1rem; height: 1rem; }
+.skydd-reglage { margin: 0; }
+.skydd-reglage .reglage-rad { margin: 0; }

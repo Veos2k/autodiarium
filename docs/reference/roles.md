@@ -160,9 +160,20 @@ What the flag does by itself:
 
 The audit row says only that a detail on the card changed, not which one.
 
+The flag is a switch on the student card. Every page about a case, document, request or decision that involves the
+person shows a notice: why things work differently and what to think about. Elevhälsan also sees a shield next to
+the person among the participants. Other roles see that someone is protected, not who.
+
+## Error messages
+
+A request that a role may not make returns 403 with a sentence that says who may do it and which role the user has,
+for example "Det här gör elevhälsoteamet och rektorn (beslutsfattaren). Du är inloggad som revisor." A page shows the
+same text under "Den här sidan är inte för din roll". Buttons for actions the role cannot do are not shown.
+
 ## View as another user
 
-The system administrator can choose a user in the menu and see the app as that user sees it (user decision
-2026-10-23). Nothing can be changed while doing so: every request except reading returns 403. A banner shows whose
-view it is, with a button back. The audit log gets a row when it starts and ends, and pages read during it are logged
+The system administrator clicks their own name in the header, and a list of users opens, each with their role
+(user decision 2026-10-23). Choosing one shows the app as that user sees it. Nothing can be changed while doing so:
+buttons that change something are disabled with an explanation, and every request except reading returns 403 with
+the reason. The name chip turns orange with an eye and "Visar som", and its menu has a button back. The audit log gets a row when it starts and ends, and pages read during it are logged
 with the system administrator as the actor.

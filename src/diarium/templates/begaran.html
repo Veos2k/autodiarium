@@ -100,7 +100,7 @@
 {% set steg_nu = {"samla": 2, "prova": 3, "skicka": 4, "klar": 5, "makulerad": 5}.get(b.nu, b.steg) %}
 {{ stegrad(["Ta emot", "Samla handlingar", "Pröva och besluta", "Skicka"], steg_nu, "Var begäran är i processen") }}
 {# Skyddade personuppgifter (användaren 2026-10-23): säger att skydd finns, aldrig vem eller varför. #}
-{% if skydd %}<div class="notis varning" role="status" id="skydd-notis"><p>{{ skydd }}</p></div>{% endif %}
+{% if skydd %}{% from "_skydd.html" import skydd_notis %}{{ skydd_notis("begaran") }}{% endif %}
 {# AI-stödet har inte levererat: säg det högst upp på sidan, inte bara där listan skulle ha varit
    (användaren 2026-10-20: man lämnade sidan medan AI-stödet arbetade, kom tillbaka och såg ingenting). #}
 {% if b.kod == "NY" and not b.ai_forslag_at and not ai_aktiv %}
@@ -525,7 +525,7 @@ Sök efter {{ "personuppgifter om personen" if b.arende_typ == "BEGARAN_GDPR" el
     <select id="nu-beslutsfattare" name="beslutsfattare" required>
         <option value="" selected disabled>Välj</option>
         {% for bf in beslutsfattare %}
-        <option value="{{ bf.id }}">{{ bf.namn }}</option>
+        <option value="{{ bf.id }}">{{ bf.namn }} ({{ bf.roll | roll_text }})</option>
         {% endfor %}
     </select>
     <button type="submit" class="sekundar">Skicka till prövning</button>
@@ -744,7 +744,7 @@ Godkänn eller avslå förslagen under <a href="/#att-gora">Rättelser att godk�
         <label for="k-tilldela">Be någon ta hand om begäran (frivilligt)</label>
         <select id="k-tilldela" name="tilldela">
             <option value="">Ingen ändring</option>
-            {% for a in kollegor %}<option value="{{ a.id }}">{{ a.namn }}{% if a.kan_besluta %} (får besluta om maskning och avslag){% endif %}</option>{% endfor %}
+            {% for a in kollegor %}<option value="{{ a.id }}">{{ a.namn }} ({{ a.roll | roll_text }}{% if a.kan_besluta %}, får besluta om maskning och avslag{% endif %})</option>{% endfor %}
         </select>
     </div>
     <button type="submit">Spara kommentaren</button>

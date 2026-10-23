@@ -3777,6 +3777,30 @@ SKYDD_TEXT = ("Särskild prövning: en person i handlingarna har skyddade person
               "och 3 a §). Den som har delegation prövar och beslutar.")
 
 
+# Vad flaggan gör och vad man behöver tänka på, per sida (användaren 2026-10-23: "visa meddelanden om varför vissa saker
+# görs på ett visst sätt ... så att man förstår varför och vad man behöver tänka på"). Säger aldrig vem.
+SKYDD_TANK_PA = ("Skriv aldrig adress, ort, skola, klass eller tider som visar var personen bor eller finns, varken i en "
+                 "beskrivning, en rubrik eller ett svar.",
+                 "Bekräfta aldrig för någon utanför skolan att personen går här. Hotet kan komma från en närstående.")
+SKYDD_TEXTER = {
+    "diariet": ("Handlingarna visas inte i det öppna diariet förrän den som har delegation har prövat dem.",
+                "Ett utlämnande prövas och beslutas av den som har delegation, också när inget ska maskas."),
+    "begaran": ("Den som har delegation prövar och beslutar, också när inget ska maskas.",
+                "Pröva särskilt uppgifter som visar var personen bor eller finns (OSL 21 kap. 3 § och 3 a §)."),
+    "kort": ("Inga vårdnadshavare föreslås automatiskt i personens ärenden.",
+             "Handlingar i personens ärenden visas inte i det öppna diariet utan ett beslut, och den som har delegation "
+             "prövar varje utlämnande."),
+    "eht": ("Inga vårdnadshavare föreslås automatiskt. Välj själv vem som ska vara med.",
+            "Kontrollera vem som får information innan du skickar något, också till en vårdnadshavare."),
+}
+
+
+def skydd_i_arende(conn, arende_id):
+    return bool(arende_id) and bool(conn.execute(
+        "SELECT 1 FROM arende_deltagare d JOIN person p ON p.id = d.person_id WHERE d.arende_id = ? AND p.skydd = 1",
+        (arende_id,)).fetchone())
+
+
 def skydd_sql(alias="h"):
     """SQL: handlingen hör till ett ärende där en deltagare har skyddade personuppgifter."""
     return (f"EXISTS (SELECT 1 FROM arende_deltagare sd JOIN person sp ON sp.id = sd.person_id "
@@ -3864,8 +3888,9 @@ def uppgift_lagg_till(conn, arende_id, text, ansvarig=None, tidsmal_at=None, akt
 def deltagar_lista(conn, arende_id):
     """Deltagarna i ärendet, i den ordning de lades till. Namnet får bara stå här (db.py)."""
     return [dict(r) for r in conn.execute(
-        "SELECT id, roll, namn, enhet, tillagd_at, person_id FROM arende_deltagare "
-        "WHERE arende_id = ? ORDER BY id", (arende_id,))]
+        "SELECT d.id, d.roll, d.namn, d.enhet, d.tillagd_at, d.person_id, COALESCE(p.skydd, 0) AS skydd "
+        "FROM arende_deltagare d LEFT JOIN person p ON p.id = d.person_id "
+        "WHERE d.arende_id = ? ORDER BY d.id", (arende_id,))]
 
 
 def uppgift_lista(conn, arende_id):

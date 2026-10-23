@@ -16,6 +16,7 @@
 {% else %}
 {{ stegrad(["Kommer in", "Samla och besluta", "Avsluta ärendet"], a_nu, "Var ärendet är i processen") }}
 {% endif %}
+{% if skydd_har(user, arende_id=arende.id) %}{% from "_skydd.html" import skydd_notis %}{{ skydd_notis("diariet") }}{% endif %}
 {% if user.roll in ("ADMIN", "SYSADMIN", "BESLUTSFATTARE") and not arende.avslutad_at and oprovade %}
 <p class="ai-sekretess">
     <button type="button" hx-post="/api/arenden/{{ arende.id }}/sekretess-forslag" hx-disabled-elt="this">Låt AI-stödet föreslå sekretess för ärendets handlingar</button>
@@ -101,7 +102,7 @@
         <div class="form-row"><label for="ansv-tilldelad">Vem ansvarar?</label>
             <select id="ansv-tilldelad" name="tilldelad_id">
                 <option value=""{% if not arende.tilldelad_id %} selected{% endif %}>Ingen</option>
-                {% for a in ansvariga %}<option value="{{ a.id }}"{% if a.id == arende.tilldelad_id %} selected{% endif %}>{{ a.namn }}</option>{% endfor %}
+                {% for a in ansvariga %}<option value="{{ a.id }}"{% if a.id == arende.tilldelad_id %} selected{% endif %}>{{ a.namn }} ({{ a.roll | roll_text }})</option>{% endfor %}
             </select></div>
         <div class="form-row"><label for="ansv-tidsmal">Klart senast</label>
             <input type="date" id="ansv-tidsmal" name="tidsmal_at" value="{{ arende.tidsmal_at or '' }}">
@@ -254,7 +255,7 @@
         <div class="form-row"><label for="upp-ansvarig">Vem gör den?</label>
             <select id="upp-ansvarig" name="ansvarig" required>
                 <option value="" disabled selected>Klicka för att välja</option>
-                {% for a in ansvariga %}<option value="{{ a.id }}">{{ a.namn }}</option>{% endfor %}
+                {% for a in ansvariga %}<option value="{{ a.id }}">{{ a.namn }} ({{ a.roll | roll_text }})</option>{% endfor %}
             </select></div>
         <div class="form-row"><label for="upp-tidsmal">Klar senast</label>
             <input type="date" id="upp-tidsmal" name="tidsmal_at" required></div>

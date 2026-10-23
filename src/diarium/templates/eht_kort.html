@@ -30,15 +30,16 @@ i det öppna diariet utan ett beslut.{% endcall %}</h2>
     {% endif %}
     {% if p.epost %}<dt>E-post</dt><dd><a href="mailto:{{ p.epost }}">{{ p.epost }}</a></dd>{% endif %}
     <dt>Elevärenden</dt><dd>{{ arenden | length }} totalt{% if oppna %}, <strong>{{ oppna }} öppna</strong>{% endif %}</dd>
-    {# Skyddade personuppgifter (användaren 2026-10-23): bara ja eller nej, aldrig sorten eller skälet. #}
-    <dt>Skyddade personuppgifter</dt><dd id="skydd">{% if p.skydd %}<span class="eht-markor">Ja</span>{% else %}Nej{% endif %}
-        <form hx-post="/api/eht/personer/{{ p.id }}/skydd" hx-disabled-elt="button" class="inline"
-              hx-confirm="{{ 'Ta bort markeringen skyddade personuppgifter?' if p.skydd else 'Markera att personen har skyddade personuppgifter?' }}">
-            <input type="hidden" name="skydd" value="{{ '0' if p.skydd else '1' }}">
-            <button type="submit" class="sekundar liten">{{ "Ta bort" if p.skydd else "Markera" }}</button>
+    {# Skyddade personuppgifter (användaren 2026-10-23): bara ja eller nej, aldrig sorten eller skälet. Ett reglage som
+       sparar direkt, som inställningarna. #}
+    <dt>Skyddade personuppgifter</dt><dd id="skydd">
+        <form hx-post="/api/eht/personer/{{ p.id }}/skydd" hx-trigger="change" class="skydd-reglage">
+            <label class="reglage-rad"><span class="reglage"><input type="checkbox" role="switch" name="skydd" value="1"{% if p.skydd %} checked{% endif %}><span class="reglage-spar" aria-hidden="true"></span></span>
+            <span class="skydd-varde">{{ "Ja" if p.skydd else "Nej" }}</span></label>
         </form></dd>
     {% if not p.aktiv %}<dt>Status</dt><dd><span class="eht-markor">Finns inte längre i registret</span></dd>{% endif %}
 </dl>
+{% if p.skydd %}{% from "_skydd.html" import skydd_notis %}{{ skydd_notis("kort") }}{% endif %}
 {% if p.typ == "ELEV" and p.aktiv %}
 <details class="lagg-till-del">
 <summary>Nytt elevärende för {{ p.namn }}</summary>

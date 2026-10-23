@@ -246,7 +246,9 @@ def test_e6_bara_eht_och_rektorn_ansvarar_for_elevarenden(env):
     assert r.status_code == 200, r.text[:200]
     # Listan på sidan har bara EHT och rektorn.
     val = BeautifulSoup(client.get(f"/eht/arenden/{aid}").text, "html.parser").find(id="upp-ansvarig")
-    assert {o.get_text() for o in val.find_all("option") if o.get("value")} == {"Eva Elevhälsa", "Bo Beslutsfattare"}
+    # Rollen står efter namnet (ändrat medvetet: användaren 2026-10-23 vill se rollen i alla listor med användare).
+    assert {o.get_text() for o in val.find_all("option") if o.get("value")} == {
+        "Eva Elevhälsa (elevhälsoteamet)", "Bo Beslutsfattare (beslutsfattare)"}
     # Och tvärtom: EHT ansvarar inte för ett vanligt ärende.
     vanligt = vanligt_arende(client)
     r = client.post(f"/api/arenden/{vanligt}/tilldela", data={"tilldelad_id": str(eva)}, headers=cid(client))
