@@ -441,7 +441,8 @@ def register(app):
                 "active": "eht", "user": user, "arende": arende, "u": u, "mall": M.MALLAR[u["mall"]], "varden": varden,
                 "kalla": kalla, "gjord": bool(u["klar_at"]), "deltagare": deltagare, "personal": personal,
                 "oppet": arende["status"] == "OPPEN", "utkast_at": u["data_"].get("utkast_at"),
-                "idag": _nu().strftime("%Y-%m-%d"),
+                "idag": _nu().strftime("%Y-%m-%d"), "ai_falt": M.ai_falt(u["mall"]),
+                "malltexter": {f: t for (m, f), t in M.MALLTEXTER.items() if m == u["mall"]},
             })
             return Response(html, media_type="text/html")
         finally:
@@ -488,7 +489,8 @@ def register(app):
 
     @app.post("/api/eht/arenden/{id}/uppgifter/{uid}/ai")
     async def eht_uppgift_ai(request: Request, id: int, uid: int):
-        """Be AI-stödet fylla i formuläret nu (annars gör det det själv under natten). Människan granskar sedan."""
+        """Be AI-stödet fylla i formuläret nu (annars gör det det själv under natten). Människan granskar sedan.
+        Formulärets värden skickas med (hx-include): det som människan har skrivit står kvar och blir underlag."""
         from . import eht_ai
         user = user_for(request)
         conn = get_db()
@@ -497,9 +499,19 @@ def register(app):
             u = _uppgift(conn, id, uid)
             if u["klar_at"]:
                 raise HTTPException(409, "Uppgiften är redan gjord.")
+            if not M.ai_falt(u["mall"]):
+                raise HTTPException(400, "Det här fyller du i själv: AI-stödet vet inte vad som har hänt sedan dess. "
+                                         "Skriv i fälten och klicka Formulera om med AI-stödet när du är klar.")
+            gammal = json.loads(u["data"]) if u["data"] else {}
         finally:
             conn.close()
-        ok = await eht_ai.fyll_uppgift(uid)
+        ifyllt, _fel = M.las_formular(u["mall"], await request.form())
+        # "Fyll i igen": det som AI-stödet skrev förra gången räknas inte som människans text, det får skrivas om.
+        if gammal.get("utkast_av") == "AI":
+            for f in M.ai_falt(u["mall"]):
+                if ifyllt.get(f["namn"]) == (gammal.get("utkast") or {}).get(f["namn"]):
+                    ifyllt[f["namn"]] = M.tomma_varden(u["mall"])[f["namn"]]
+        ok = await eht_ai.fyll_uppgift(uid, ifyllt=ifyllt)
         if not ok:
             raise HTTPException(503, "AI-stödet svarade inte. Fyll i själv, eller försök igen om en stund.")
         return Response(status_code=204, headers={"HX-Refresh": "true"})
@@ -639,6 +651,13 @@ def register(app):
             forbered(conn)
             if ny:
                 traffar = []
+                klass = str(request.query_params.get("klass", "")).strip()[:20]
+                if klass:
+                    traffar = [dict(r) for r in conn.execute(
+                        "SELECT p.id, p.namn, p.klass FROM person p WHERE p.aktiv = 1 AND p.typ = 'ELEV' AND p.klass = ? "
+                        "ORDER BY p.namn LIMIT 60", (klass,))]
+                    return Response(render_template("_eht_elevval.html", {"traffar": traffar, "q": "", "klass": klass}),
+                                    media_type="text/html")
                 if len(q) >= 2:
                     esc = "%" + q.lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
                     traffar = [dict(r) for r in conn.execute(
@@ -653,8 +672,9 @@ def register(app):
                 traffar = [dict(r) for r in conn.execute(
                     "SELECT p.id, p.typ, p.namn, p.klass, p.titel, EXISTS(SELECT 1 FROM arende_deltagare d WHERE d.arende_id = ? "
                     "AND d.person_id = p.id) AS med FROM person p WHERE p.aktiv = 1 AND (ulower(p.namn) LIKE ? ESCAPE '\\' "
-                    "OR ulower(p.klass) = ?) ORDER BY p.typ, p.klass, p.namn LIMIT 15", (int(aid), esc, q.lower()))]
-            html = render_template("_eht_personval.html", {"traffar": traffar, "q": q, "aid": int(aid)})
+                    "OR ulower(p.klass) = ?) ORDER BY p.typ, p.klass, p.namn LIMIT 60", (int(aid), esc, q.lower()))]
+            klass_vald = bool(traffar) and all((t["klass"] or "").lower() == q.lower() for t in traffar)
+            html = render_template("_eht_personval.html", {"traffar": traffar, "q": q, "aid": int(aid), "klass_vald": klass_vald})
             return Response(html, media_type="text/html")
         finally:
             conn.close()

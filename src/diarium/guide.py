@@ -341,10 +341,10 @@ _STEG = [
                          "En knapp som Lägg till och skicka inbjudan sparar först när du klickar på den."]),
     (r"/eht", ["Börja överst i Väntar på dig. Klicka på en uppgift för att öppna ärendet.",
                "Står ett ärende under Ingen har tagit de här ärendena? Klicka Jag tar ärendet, så blir du ansvarig.",
-               "Nytt ärende: välj vad det gäller och skriv en rubrik utan namn. Uppgifterna läggs till av sig själva."]),
-    (r"/eht/arenden/\d+/uppgifter/\d+", ["Klicka Fyll i med AI-stödet, eller skriv själv. Ett utkast som du har skrivit "
-                                         "skrivs aldrig över.",
-                                         "Läs förslaget och ändra det som är fel. Renskriv gör en text saklig.",
+               "Nytt ärende: välj vad det gäller, skriv en rubrik utan namn och välj eleven. Uppgifterna läggs till av sig själva."]),
+    (r"/eht/arenden/\d+/uppgifter/\d+", ["Står det något i ärendet att hämta, kan AI-stödet fylla i det. Det du har "
+                                         "skrivit står kvar. Det som bara du vet, som ett samtal, skriver du själv.",
+                                         "Läs det som står och ändra det som är fel. Formulera om med AI-stödet gör en text saklig.",
                                          "Klicka knappen längst ner. Formuläret sparas som en handling i ärendet."]),
     (r"/eht/personer", ["Sök på namn eller e-post, eller klicka på en klass.",
                         "Klicka på ett namn för att öppna Elevkortet eller personalkortet."]),

@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_hjalp.html" import hjalp %}
+{% from "_klassval.html" import klass_knappar %}
 {% block title %}Elevärenden – Autodiarium{% endblock %}
 {% block heading %}Elevärenden{% endblock %}
 {# Elevhälsoteamets portal (användaren 2026-10-21, docs/plan/2026-10-21_eht.md). Här finns bara elevärenden. Namn på
@@ -53,10 +54,11 @@
     {# Eleven väljs här, där rubriken skrivs (användaren 2026-10-23). Eleverna blir deltagare när ärendet skapas. #}
     <div class="form-row eht-elevval" data-elevval>
         <label for="ny-elev-q">Vilken elev gäller det?</label>
-        <small class="hjalp" id="ny-elev-hjalp">Sök på namn eller klass och klicka Välj. Du kan välja flera elever.</small>
+        <small class="hjalp" id="ny-elev-hjalp">Sök på namn, eller bläddra per klass om du inte vet vad eleven heter. Klicka Välj. Du kan välja flera elever.</small>
         <input type="search" id="ny-elev-q" name="q" maxlength="80" autocomplete="off" aria-describedby="ny-elev-hjalp"
                hx-get="/eht/personer/val?ny=1"
                hx-trigger="input changed delay:300ms, search" hx-target="#ny-elevval" hx-sync="this:replace">
+        {{ klass_knappar(klasser, "/eht/personer/val?ny=1&klass=", "#ny-elevval") }}
         <div id="ny-elevval" aria-live="polite"></div>
         <ul class="valda-elever" id="ny-elever" aria-label="Valda elever"></ul>
     </div>
@@ -95,6 +97,13 @@
         </select>
     </div>
     <div class="eht-sok-falt">
+        <label for="eht-sok-klass">Klass</label>
+        <select id="eht-sok-klass" name="klass">
+            <option value=""{% if not klass %} selected{% endif %}>Alla klasser</option>
+            {% for k in klasser %}<option value="{{ k.klass }}"{% if klass == k.klass %} selected{% endif %}>{{ k.klass }}</option>{% endfor %}
+        </select>
+    </div>
+    <div class="eht-sok-falt">
         <label for="eht-sok-ansvarig">Ansvarig</label>
         <select id="eht-sok-ansvarig" name="ansvarig">
             <option value=""{% if not ansvarig %} selected{% endif %}>Alla</option>
@@ -103,13 +112,16 @@
     </div>
     <button type="submit" class="eht-sok-knapp">Sök</button>
 </form>
+{# Bläddra: alla elevärenden (öppna och avslutade) där en elev i klassen är med, med elevernas namn i listan. #}
+{{ klass_knappar(klasser, "/eht?status=alla&klass=", vald=klass, etikett="Bläddra per klass:") }}
 {% if arenden %}
 <div class="tabellram"><table class="traffar" id="eht-arenden">
-    <thead><tr><th scope="col">Ärende</th><th scope="col">Rubrik</th><th scope="col">Typ</th><th scope="col">Ansvarig</th><th scope="col">Nästa uppgift</th><th scope="col">Status</th></tr></thead>
+    <thead><tr><th scope="col">Ärende</th><th scope="col">Rubrik</th><th scope="col">Elev</th><th scope="col">Typ</th><th scope="col">Ansvarig</th><th scope="col">Nästa uppgift</th><th scope="col">Status</th></tr></thead>
     <tbody>
     {% for a in arenden %}
     <tr><td class="nrcell nowrap"><a href="/eht/arenden/{{ a.id }}">{{ a.arende_nr }}</a></td>
         <td class="beskrcell"><a href="/eht/arenden/{{ a.id }}">{{ a.rubrik }}</a></td>
+        <td class="partcell" data-etikett="Elev">{% for e in a.elever %}{{ e.namn }}{% if e.klass %} <span class="eht-meta">{{ e.klass }}</span>{% endif %}{% if not loop.last %}<br>{% endif %}{% else %}<span class="eht-meta">Ingen elev än</span>{% endfor %}</td>
         <td class="partcell" data-etikett="Typ">{{ typer.get(a.typ, a.typ) }}</td>
         <td class="partcell" data-etikett="Ansvarig">{{ namn.get(a.tilldelad_id) if a.tilldelad_id else "Ingen än" }}</td>
         <td class="datumcell nowrap">{% if a.kvar %}<span class="bricka {{ a.kvar.niva }}">{{ a.kvar.text }}</span>{% elif a.status == "OPPEN" and a.alla %}<span class="bricka ok">Klar att avsluta</span>{% else %}–{% endif %}</td>

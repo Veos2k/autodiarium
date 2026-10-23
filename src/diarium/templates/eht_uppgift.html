@@ -5,12 +5,12 @@
 {% block heading %}{{ mall.titel }}{% endblock %}
 {% block tillbaka %}{{ tillbaka_lank("/eht/arenden/" ~ arende.id ~ "#uppgifter", "Till elevärende " ~ arende.arende_nr) }}{% endblock %}
 {# Formuläret för en uppgift i ett elevärende (eht.py, eht_mallar.py). AI-stödet fyller i ett utkast; människan granskar
-   och klickar på knappen. Val där det går, fritext med Renskriv där människan måste skriva.
+   och klickar på knappen. Val där det går, fritext med Formulera om med AI-stödet där människan måste skriva.
    Användaren 2026-10-22: hjälptexten ligger bakom ?-ikonen bredvid etiketten, inte som en rad under rubriken (B3). #}
 {% macro falt(f, namn, varde, id) -%}
 {% if f.typ == "datum" %}<input type="date" id="{{ id }}" name="{{ namn }}" value="{{ varde or "" }}"{% if f.krav %} required{% endif %}{% if gjord %} disabled{% endif %}>
 {% elif f.typ == "rad" %}<input type="text" id="{{ id }}" name="{{ namn }}" value="{{ varde or "" }}" maxlength="200" autocomplete="off"{% if f.lista %} list="lista-{{ f.lista }}"{% endif %}{% if gjord %} disabled{% endif %}>
-{% elif f.typ == "text" %}<textarea id="{{ id }}" name="{{ namn }}" rows="{{ 3 if namn.count("-") else 4 }}"{% if f.renskriv and not gjord %} data-formulera="anteckning" data-renskriv{% endif %}{% if f.krav %} required{% endif %}{% if gjord %} disabled{% endif %}>{{ varde or "" }}</textarea>
+{% elif f.typ == "text" %}<textarea id="{{ id }}" name="{{ namn }}" rows="{{ 3 if namn.count("-") else 4 }}"{% if f.renskriv and not gjord %} data-formulera="anteckning" data-renskriv{% if malltexter.get(namn) %} data-mall="{{ malltexter[namn] }}"{% endif %}{% endif %}{% if f.krav %} required{% endif %}{% if gjord %} disabled{% endif %}>{{ varde or "" }}</textarea>
 {% elif f.typ == "val" %}<select id="{{ id }}" name="{{ namn }}"{% if f.krav %} required{% endif %}{% if gjord %} disabled{% endif %}>
     <option value="">{{ "Klicka för att välja" if f.krav else "–" }}</option>
     {% for v in f.val %}<option{% if v == varde %} selected{% endif %}>{{ v }}</option>{% endfor %}
@@ -37,16 +37,25 @@ Läs det, ändra det som inte stämmer och klicka {{ mall.knapp }}.</div>
 <section class="kort eht-sektion fas-ram {{ "fas-klar" if gjord else "fas-prova" }}" aria-labelledby="form-rubrik">
 <h2 id="form-rubrik">{{ u.text }}{% if mall.hjalp and (mall.hjalp | length >= 40) %}{% call hjalp(etikett="Om uppgiften") %}{{ mall.hjalp }}{% endcall %}{% endif %}</h2>
 {% if mall.hjalp and (mall.hjalp | length < 40) %}<p class="ledtext">{{ mall.hjalp }}</p>{% endif %}
-{% if oppet and not gjord %}
-<div class="eht-ai-panel">
-    <p>{% if kalla == "AI" %}Vill du ha ett nytt förslag, till exempel efter en ny anteckning i ärendet?{% else %}AI-stödet kan fylla i formuläret utifrån det som står i ärendet: anmälan, mejl, anteckningar och tidigare formulär. Det tar en dryg minut.{% endif %}</p>
-    {# Användaren 2026-10-23: knappen ska visa att AI-stödet arbetar, som på andra ställen. Snurran och raden syns
-       medan anropet pågår (form.htmx-request); formuläret nedanför är låst så att inget skrivs över. #}
-    <form hx-post="/api/eht/arenden/{{ arende.id }}/uppgifter/{{ u.id }}/ai" hx-disabled-elt="find button" class="eht-ai-form">
+{% if oppet and not gjord and ai_falt %}
+{# Användaren 2026-10-23: AI-stödet fyller bara i det som går att hämta ur ärendet (eht_mallar.AI_FALT), och det som
+   redan står i formuläret skickas med (hx-include) och står kvar. Snurran syns medan anropet pågår; formuläret
+   nedanför är låst så länge. #}
+{% set hela = ai_falt | length == mall.falt | length %}
+<div class="eht-ai-panel" id="eht-ai">
+    <p>{% if kalla == "AI" %}Vill du ha ett nytt förslag, till exempel efter en ny anteckning i ärendet?{% else %}AI-stödet kan fylla i {% if hela %}formuläret{% else %}{{ "fältet" if ai_falt | length == 1 else "fälten" }} {% for f in ai_falt %}”{{ f.etikett }}”{% if loop.revindex == 2 %} och {% elif not loop.last %}, {% endif %}{% endfor %}{% endif %} utifrån det som står i ärendet: anmälan, mejl, anteckningar och tidigare formulär.{% endif %}
+    Det du redan har skrivit står kvar och används som underlag.{% if not hela %} Resten skriver du själv.{% endif %} Det tar en dryg minut.</p>
+    <form hx-post="/api/eht/arenden/{{ arende.id }}/uppgifter/{{ u.id }}/ai" hx-include="#eht-formular" hx-disabled-elt="find button" class="eht-ai-form">
         <button type="submit" class="{{ "sekundar" if kalla == "AI" else "" }}">{{ "Fyll i igen med AI-stödet" if kalla == "AI" else "Fyll i med AI-stödet" }}</button>
         <p class="notis ai-arbetar skickar" role="status"><span class="snurra" aria-hidden="true"></span>
         <span>AI-stödet läser ärendet och fyller i formuläret. Det tar en dryg minut. Sidan uppdateras själv när det är klart.</span></p>
     </form>
+</div>
+{% elif oppet and not gjord %}
+{# Ny information (ett samtal, hur det är nu): AI-stödet har inget att fylla i från (användaren 2026-10-23). #}
+<div class="eht-ai-panel eht-sjalv" id="eht-sjalv">
+    <p><strong>Det här skriver du själv.</strong> AI-stödet vet inte vad som har hänt eller sagts sedan dess, så det har inget att fylla i.
+    {% if malltexter %}Klicka Använd mallen under ett textfält, så får du rubriker att skriva under. {% endif %}När du är klar klickar du Formulera om med AI-stödet: texten blir saklig och språket rättas, med alla fakta kvar.</p>
 </div>
 {% endif %}
 

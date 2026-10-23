@@ -3,6 +3,7 @@
 {% from "_steg.html" import stegrad %}
 {% from "_hjalp.html" import hjalp %}
 {% from "_ikoner.html" import ikon %}
+{% from "_klassval.html" import klass_knappar %}
 {% block title %}Elevärende {{ arende.arende_nr }} – Autodiarium{% endblock %}
 {% block heading %}Elevärende {{ arende.arende_nr }}{% endblock %}
 {% block tillbaka %}{{ tillbaka_lank("/eht", "Till elevärendena") }}{% endblock %}
@@ -148,10 +149,11 @@
 {% endif %}
 {% if oppet %}
 <div class="eht-personsok">
-    <label for="personsok-q">Lägg till ur elevregistret: sök på namn eller klass</label>
+    <label for="personsok-q">Lägg till ur elevregistret: sök på namn, eller bläddra per klass</label>
     <input type="search" id="personsok-q" name="q" maxlength="80" autocomplete="off"
            hx-get="/eht/personer/val?arende={{ arende.id }}" hx-trigger="input changed delay:300ms, search"
            hx-target="#personval" hx-sync="this:replace">
+    {{ klass_knappar(klasser, "/eht/personer/val?arende=" ~ arende.id ~ "&q=", "#personval") }}
     <div id="personval" aria-live="polite"></div>
 </div>
 <details class="lagg-till-del">

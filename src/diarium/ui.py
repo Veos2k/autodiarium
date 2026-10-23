@@ -1705,6 +1705,12 @@ def register_ui_routes(app):
             raise HTTPException(403, "Bara elevhälsoteamet och rektorn arbetar i EHT.")
         return user
 
+    def _klasser(conn):
+        """Klasserna i elevregistret, för att bläddra fram en elev (användaren 2026-10-23)."""
+        return [dict(r) for r in conn.execute(
+            "SELECT klass, COUNT(*) AS elever FROM person WHERE typ = 'ELEV' AND aktiv = 1 AND COALESCE(klass, '') <> '' "
+            "GROUP BY klass ORDER BY klass")]
+
     def _eht_ansvariga(conn):
         """E6: elevhälsoteamet och rektorn, aldrig registratorn eller revisorn."""
         return [dict(r) for r in conn.execute(
@@ -1742,8 +1748,9 @@ def register_ui_routes(app):
         ansvarig = (p.get("ansvarig") or "").strip()
         if not ansvarig.isdigit():
             ansvarig = ""
+        klass = (p.get("klass") or "").strip()[:20]  # bläddra per klass: ärenden där en elev i klassen är med
         # En sökning är gjord om något filter skilde listan från de öppna ärendena.
-        sokt = bool(q or typ or ar or ansvarig) or status != "oppen"
+        sokt = bool(q or typ or ar or ansvarig or klass) or status != "oppen"
         conn = get_db()
         try:
             _forbered_sok(conn)  # ulower: LIKE som också hittar å, ä och ö
@@ -1774,6 +1781,10 @@ def register_ui_routes(app):
             if ansvarig:
                 villkor.append("a.tilldelad_id = ?")
                 param.append(int(ansvarig))
+            if klass:
+                villkor.append("EXISTS (SELECT 1 FROM arende_deltagare d LEFT JOIN person pe ON pe.id = d.person_id "
+                               "WHERE d.arende_id = a.id AND d.roll = 'ELEV' AND COALESCE(pe.klass, d.enhet) = ?)")
+                param.append(klass)
             if q:
                 villkor.append("(ulower(COALESCE(a.arende_nr, '')) LIKE ? ESCAPE '\\' "
                                "OR ulower(COALESCE(a.rubrik, '')) LIKE ? ESCAPE '\\' "
@@ -1788,8 +1799,17 @@ def register_ui_routes(app):
                 f"(SELECT COUNT(*) FROM arende_uppgift u WHERE u.arende_id = a.id) AS alla "
                 f"FROM arende a WHERE {' AND '.join(villkor)}"
                 " ORDER BY a.status = 'AVSLUTAD', a.id DESC", param)]
+            # Eleverna i varje ärende, så att man ser vem det gäller (användaren 2026-10-23). Bara här i portalen.
+            elever = {}
+            if arenden:
+                for r in conn.execute(
+                        "SELECT d.arende_id, d.namn, COALESCE(pe.klass, d.enhet) AS klass FROM arende_deltagare d "
+                        "LEFT JOIN person pe ON pe.id = d.person_id WHERE d.roll = 'ELEV' AND d.arende_id IN "
+                        f"({','.join('?' * len(arenden))}) ORDER BY d.id", [a["id"] for a in arenden]):
+                    elever.setdefault(r["arende_id"], []).append(dict(r))
             for a in arenden:
                 a["kvar"] = _dag_kvar(a["nasta"])
+                a["elever"] = elever.get(a["id"], [])
             ar_koder = [r[0] for r in conn.execute(
                 f"SELECT DISTINCT substr(a.oppnad_at, 1, 4) FROM arende a WHERE a.typ IN ({typer}) "
                 "AND a.oppnad_at IS NOT NULL AND substr(a.oppnad_at, 1, 4) <> '' ORDER BY 1 DESC", ELEVARENDE_TYPER)]
@@ -1799,6 +1819,7 @@ def register_ui_routes(app):
                 "namn": namn, "typer": {k: ARENDE_TYPER[k] for k in ELEVARENDE_TYPER},
                 "sokt": sokt, "q": q, "typ": typ, "status": status, "ar": ar, "ansvarig": ansvarig,
                 "ar_koder": ar_koder, "ansvariga": _eht_ansvariga(conn), "antal": len(arenden),
+                "klass": klass, "klasser": _klasser(conn),
             })
             return Response(html, media_type="text/html")
         finally:
@@ -1838,6 +1859,7 @@ def register_ui_routes(app):
                 "oppet": a["status"] == "OPPEN", "deltagare": deltagar_lista(conn, id), "uppgifter": uppgifter,
                 "oppna": sum(1 for u in uppgifter if not u["klar_at"]), "handlingar": handlingar,
                 "deltagar_roller": DELTAGAR_ROLLER, "ansvariga": _eht_ansvariga(conn), "namn": namn,
+                "klasser": _klasser(conn),
                 "riktningar": _skapa.RIKTNINGAR, "anteckningar": _skapa.ANTECKNINGAR,
                 "idag": datetime.now(ZoneInfo("Europe/Stockholm")).strftime("%Y-%m-%d"),
                 "forslag_avslut": _sammanfattning(uppgifter)[:500],

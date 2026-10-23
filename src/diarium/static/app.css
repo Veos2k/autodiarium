@@ -2167,3 +2167,14 @@ ul.valda-elever li { display: inline-flex; align-items: center; gap: .35rem; pad
 button.ta-bort-elev { min-height: 0; width: 1.5rem; height: 1.5rem; padding: 0; border-radius: 50%; line-height: 1; font-size: 1.05rem;
   background: transparent; color: var(--muted); border: none; box-shadow: none; }
 button.ta-bort-elev:hover, button.ta-bort-elev:focus-visible { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
+
+/* Bläddra per klass (användaren 2026-10-23). */
+.klassval { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin: .6rem 0 .2rem; }
+.klassval-etikett { color: var(--muted); font-size: .9rem; margin-right: .2rem; }
+.klassknapp, button.klassknapp { display: inline-flex; align-items: center; min-height: 0; padding: .2rem .7rem; border-radius: 999px;
+  font-size: .9rem; font-weight: 600; text-decoration: none; color: var(--primary); background: var(--surface);
+  border: 1px solid var(--border-strong); box-shadow: none; transform: none; }
+.klassknapp:hover, .klassknapp:focus-visible { background: color-mix(in srgb, var(--primary) 8%, var(--surface)); }
+.klassknapp.vald, .klassknapp[aria-pressed="true"] { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+#ny-elevval > p, #personval > p { margin: .6rem 0 0; }
+.eht-personval-rubrik { font-weight: 600; margin: .75rem 0 .2rem; }

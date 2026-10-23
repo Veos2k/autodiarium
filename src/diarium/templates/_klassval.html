@@ -1,0 +1,13 @@
+{# Bläddra per klass (användaren 2026-10-23: man vet inte alltid vad eleven heter, och behöver se namnen).
+   Samma klasser som under Elever och personal. url: adressen som klassen läggs till på (htmx), eller en vanlig länk. #}
+{% macro klass_knappar(klasser, url, mal=None, vald=None, etikett="Eller bläddra per klass:") -%}
+{% if klasser %}
+<div class="klassval" role="group" aria-label="{{ etikett }}">
+    <span class="klassval-etikett">{{ etikett }}</span>
+    {% for k in klasser %}
+    {% if mal %}<button type="button" class="klassknapp" data-klassknapp hx-get="{{ url }}{{ k.klass | urlencode }}" hx-target="{{ mal }}" aria-pressed="false">{{ k.klass }}</button>
+    {% else %}<a class="klassknapp{% if vald == k.klass %} vald{% endif %}" href="{{ url }}{{ k.klass | urlencode }}"{% if vald == k.klass %} aria-current="true"{% endif %}>{{ k.klass }}</a>{% endif %}
+    {% endfor %}
+</div>
+{% endif %}
+{%- endmacro %}

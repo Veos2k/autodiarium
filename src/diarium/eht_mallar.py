@@ -1,12 +1,12 @@
 """Formulär (mallar) för uppgifterna i elevärenden (användaren 2026-10-21).
 
-Varje fast uppgift (service.UPPGIFTSMALLAR) har en mall: fält med val där det går och fritext med Renskriv där
+Varje fast uppgift (service.UPPGIFTSMALLAR) har en mall: fält med val där det går och fritext med Formulera om där
 människan måste skriva (samtal, möten, mejl). AI-stödet fyller i ett utkast (eht_ai.py); människan granskar och
 klickar på knappen. Det som fylls i sparas som en upprättad handling (PDF) i ärendet och som JSON på uppgiften
 (arende_uppgift.data), och knappen gör det som uppgiften kräver: meddelar rektorn, skickar anmälan till
 huvudmannen, lägger åtgärderna som uppgifter eller öppnar en ny runda åtgärder.
 
-Fälttyper: datum, rad (en rad text), text (flera rader, Renskriv), val (en i listan), flerval, deltagare (flera av
+Fälttyper: datum, rad (en rad text), text (flera rader, Formulera om med AI-stödet), val (en i listan), flerval, deltagare (flera av
 ärendets deltagare), rader (en tabell med underfält, `antal` rader att fylla i; tomma rader hoppas över).
 """
 import json
@@ -35,7 +35,7 @@ FRANVARO_ORSAKER = ("Hälsa", "Skolsituationen (studier, stöd)", "Relationer me
                     "Ingen känd orsak", "Annat")
 
 _SAMTAL = {"namn": "samtal", "typ": "rader", "etikett": "Samtal och möten", "antal": 4,
-           "hjalp": "En rad per samtal. Skriv det viktigaste som sades; Renskriv gör texten saklig.",
+           "hjalp": "En rad per samtal. Skriv det viktigaste som sades; Formulera om med AI-stödet gör texten saklig.",
            "falt": [{"namn": "med", "typ": "rad", "etikett": "Med vem", "lista": "deltagare"},
                     {"namn": "datum", "typ": "datum", "etikett": "Datum"},
                     {"namn": "satt", "typ": "val", "etikett": "Hur", "val": SATT},
@@ -145,6 +145,40 @@ MALLAR = {
             {"namn": "nasta", "typ": "val", "etikett": "Hur går vi vidare?", "val": NASTA, "krav": True},
         ]},
 }
+# Fälten som AI-stödet får fylla i: bara det som går att hämta ur ärendet (anmälan, mejl, anteckningar, tidigare
+# formulär). Det som är ny information (vad som sades i ett samtal, hur det är nu, skolans bedömning) skriver
+# människan själv; där fanns inget för AI-stödet att tillägga, bara att upprepa ärendet (användaren 2026-10-23).
+# En mall som inte står här, eller har en tom lista, har ingen knapp "Fyll i med AI-stödet".
+AI_FALT = {
+    "INFORMERA_REKTOR": ("datum", "allvar", "plats", "former", "inblandade", "vad", "direkt"),
+    "ANMAL_HUVUDMAN": ("datum", "allvar", "sammanfattning", "atgarder", "utredning_startad"),
+    "UTRED": ("fragor", "plats", "former", "grund"),
+    "ATGARDER": ("atgarder",),
+    "SVARA": ("svar",),
+    "UTRED_FRANVARO": ("omfattning", "orsaker"),
+    "ANMAL_HUVUDMAN_FRANVARO": ("omfattning", "sammanfattning"),
+}
+
+# Rubriker i ett tomt textfält där människan skriver själv (knappen "Använd mallen"). Sedan formulerar AI-stödet om
+# texten och behåller rubrikerna (användaren 2026-10-23: en mall med sektioner, sedan Formulera om).
+MALLTEXTER = {
+    ("UTRED", "vad"): "Vad eleven berättar:\n\nVad de inblandade berättar:\n\nVad personalen har sett:\n",
+    ("UTRED", "motivering"): "Det som talar för:\n\nDet som talar emot:\n\nSkolans slutsats:\n",
+    ("FOLJ_UPP", "eleven"): "Hur eleven har det nu:\n\nHar något hänt sedan åtgärderna?\n\nVad eleven själv vill ska hända:\n",
+    ("UTRED_KLAGOMAL", "vad"): "Klagomålet gäller:\n\nVad utredningen visar:\n",
+    ("UTRED_KLAGOMAL", "bedomning"): "Skolans bedömning:\n\nVad skolan gör nu:\n",
+    ("UTRED_FRANVARO", "plan"): "Vad eleven och vårdnadshavarna säger:\n\nStöd och anpassningar som skolan sätter in:\n\n"
+                                "När det följs upp:\n",
+    ("FOLJ_UPP_FRANVARO", "text"): "Närvaron nu:\n\nVad eleven och vårdnadshavarna säger:\n\nVad som har hjälpt, och vad som inte har det:\n",
+}
+
+
+def ai_falt(mall):
+    """Fälten (i formulärets ordning) som AI-stödet får fylla i för mallen. Tom lista: ingen AI-knapp."""
+    namn = AI_FALT.get(mall, ())
+    return [f for f in MALLAR.get(mall, {}).get("falt", []) if f["namn"] in namn]
+
+
 # Mallar vars knapp gör mer än att spara (eht.py utför det).
 VERKAN = {"INFORMERA_REKTOR": "informera_rektor", "ANMAL_HUVUDMAN": "anmal_huvudman",
           "ANMAL_HUVUDMAN_FRANVARO": "anmal_huvudman", "ATGARDER": "atgarder", "FOLJ_UPP": "folj_upp",

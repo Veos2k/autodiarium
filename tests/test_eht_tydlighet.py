@@ -3,7 +3,7 @@
 - "Fyll i med AI-stödet": en rad med en snurra syns medan AI-stödet arbetar, som på andra ställen.
 - Uppgifterna i ett elevärende har nummer i den ordning de görs, och nästa uppgift är markerad.
 - Nytt elevärende står överst bland de öppna ärendena, inte som en egen sektion.
-- Renskriv: knappen står kvar och beskedet står bredvid den (app.js).
+- Formulera om med AI-stödet (förut Renskriv): knappen står kvar och beskedet står bredvid den (app.js).
 - Ett fel vid ett fält i ett rutnät står under fältet, så att kolumnerna inte ändrar bredd (app.js).
 """
 import os
@@ -75,9 +75,12 @@ def test_nytt_elevarende_star_bland_de_oppna(env):
 
 def test_renskriv_och_fel_vid_faltet_i_app_js():
     js = (STATIC / "app.js").read_text(encoding="utf-8")
-    # Renskriv: en egen rad med knappen och beskedet; knappen visar att den arbetar och går att klicka igen.
+    # Formulera om med AI-stödet (hette Renskriv till 2026-10-23): en egen rad med knappen och beskedet; knappen visar
+    # att den arbetar och går att klicka igen.
     assert "rad.className = 'renskriv-rad'" in js and "rad.append(k, notis)" in js
-    assert "k.textContent = 'Renskriver …'" in js and "k.textContent = 'Renskriv'" in js
+    assert "const NAMN = 'Formulera om med AI-stödet'" in js and "k.textContent = 'AI-stödet formulerar om …'" in js
+    assert "k.textContent = NAMN" in js and "'Renskriv'" not in js
+    assert "m.textContent = 'Använd mallen'" in js
     # Beskedet hittas också i raden (förut skrevs det i knappen).
     assert "function notisFor(ram)" in js and "notis: notisFor(ram)" in js
     # Ett fel i ett rutnät står i fältets egen ruta.
@@ -137,3 +140,68 @@ def test_elevvalet_i_app_js():
     js = (STATIC / "app.js").read_text(encoding="utf-8")
     assert "e.target.closest('[data-valj-elev]')" in js and "dolt.name = 'person_id'" in js
     assert "if (e.key === 'Enter') e.preventDefault();" in js, "Enter i sökrutan skapar inte ärendet"
+
+
+def _elever_9z(db):
+    import sqlite3
+    c = sqlite3.connect(db)
+    for namn in ("Vilma Provsson", "Albin Provsson"):
+        c.execute("INSERT INTO person (typ, namn, klass, aktiv) VALUES ('ELEV', ?, '9Z', 1)", (namn,))
+    c.commit()
+    ids = dict(c.execute("SELECT namn, id FROM person WHERE klass = '9Z'").fetchall())
+    c.close()
+    return ids
+
+
+def test_bladdra_fram_eleven_per_klass_i_nytt_elevarende(env):
+    """Användaren 2026-10-23: man vet inte alltid vad eleven heter. Bläddra per klass, inte bara söka."""
+    client, db = env
+    ids = _elever_9z(db)
+    logga_in(client, "EHT")
+    s = _sida(client, "/eht")
+    knapp = s.select_one('#ny .klassval button[data-klassknapp][hx-get="/eht/personer/val?ny=1&klass=9Z"]')
+    assert knapp and knapp.get_text(strip=True) == "9Z" and knapp["hx-target"] == "#ny-elevval"
+    tr = BeautifulSoup(client.get("/eht/personer/val?ny=1&klass=9Z").text, "html.parser")
+    assert "Klass 9Z, 2 elever" in tr.select_one(".eht-personval-rubrik").get_text()
+    assert {b["data-namn"]: b["data-valj-elev"] for b in tr.select("[data-valj-elev]")} == {k: str(v) for k, v in ids.items()}
+    # Utan sökning står ingen text under rutan (den stod för nära, användaren 2026-10-23).
+    assert client.get("/eht/personer/val?ny=1&q=").text.strip() == ""
+
+
+def test_bladdra_arenden_per_klass_och_se_eleverna(env):
+    client, db = env
+    ids = _elever_9z(db)
+    logga_in(client, "EHT")
+    med = client.post("/api/arenden", data={"typ": "FRANVARO", "rubrik": "Frånvaro, åk 9", "person_id": str(ids["Vilma Provsson"])},
+                      headers=cid(client)).json()["id"]
+    utan = skapa_elevarende(client)
+    s = _sida(client, "/eht")
+    assert s.select_one('#arenden .klassval a.klassknapp[href="/eht?status=alla&klass=9Z"]')
+    assert s.select_one("#eht-sok-klass option[value=\"9Z\"]")
+    rad = {r.select_one("td.nrcell a")["href"]: r for r in s.select("#eht-arenden tbody tr")}
+    assert rad[f"/eht/arenden/{med}"].select_one('td[data-etikett=Elev]').get_text(" ", strip=True) == "Vilma Provsson 9Z"
+    assert "Ingen elev än" in rad[f"/eht/arenden/{utan}"].select_one('td[data-etikett=Elev]').get_text()
+    s = _sida(client, "/eht?status=alla&klass=9Z")
+    assert [a["href"] for a in s.select("#eht-arenden td.nrcell a")] == [f"/eht/arenden/{med}"]
+    assert s.select_one('#arenden .klassval a.klassknapp.vald[aria-current="true"]').get_text(strip=True) == "9Z"
+
+
+def test_deltagare_bladdras_per_klass_pa_arendesidan(env):
+    client, db = env
+    _elever_9z(db)
+    logga_in(client, "EHT")
+    aid = skapa_elevarende(client)
+    s = _sida(client, f"/eht/arenden/{aid}")
+    assert s.select_one(f'#deltagare .klassval button[hx-get="/eht/personer/val?arende={aid}&q=9Z"]')
+    tr = BeautifulSoup(client.get(f"/eht/personer/val?arende={aid}&q=9Z").text, "html.parser")
+    assert "Klass 9Z" in tr.select_one(".eht-personval-rubrik").get_text() and len(tr.select("li")) == 2
+
+
+def test_rorelse_i_app_js():
+    """Användaren 2026-10-23: menyer, delar som fälls ut och sidan som flyttas rör sig synligt, långsammare på slutet.
+    Mindre rörelse (prefers-reduced-motion) ger det direkt."""
+    js = (STATIC / "app.js").read_text(encoding="utf-8")
+    assert "const KURVA = 'cubic-bezier(.25,.1,.25,1)';" in js and "function rulla(el, block)" in js and "function vik(d, oppna)" in js
+    assert "if (LUGN.matches) { window.scrollTo({top: mal, behavior: 'instant'}); return; }" in js
+    assert "scrollIntoView({block" not in js, "sidan hoppar inte längre: rulla() används"
+    assert "vik(d, false)" in js, "menyerna fälls också ihop"

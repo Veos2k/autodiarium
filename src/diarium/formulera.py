@@ -23,7 +23,9 @@ FALT = {
     "anteckning": ("texten i en tjänsteanteckning", "Skriv om till en saklig tjänsteanteckning på korrekt svenska: "
                    "kort, tydlig och opersonlig, det viktigaste först, i den ordning det hände. Behåll alla fakta: vem "
                    "som sade vad, namn, datum, tider och vad man kom överens om. Skriv ut talspråk och sms-förkortningar "
-                   "(o = och, va = var, tbx = tillbaka). Ta inte bort och lägg inte till något. "
+                   "(o = och, va = var, tbx = tillbaka). Ta inte bort och lägg inte till något. Står texten under rubriker "
+                   "(rader som slutar med kolon), behåll rubrikerna och deras ordning, och ta bort en rubrik som inget "
+                   "står under. "
                    "Inga värderingar eller gissningar."),
     "begaran": ("texten Vad begärs? i en begäran om allmän handling", "Skriv om till en tydlig och standardiserad "
                 "formulering av vad personen begär: vilka handlingar, vilket ämne och vilken tid. Till exempel "

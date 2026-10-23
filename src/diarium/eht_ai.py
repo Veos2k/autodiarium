@@ -23,8 +23,9 @@ SYSTEM = ("Du hjälper elevhälsoteamet på en svensk skola att dokumentera ett 
 
 
 def _schema(mall):
+    """JSON-schemat för de fält som AI-stödet får fylla i (eht_mallar.AI_FALT)."""
     props = {}
-    for f in M.MALLAR[mall]["falt"]:
+    for f in M.ai_falt(mall):
         if f["typ"] == "val":
             props[f["namn"]] = {"type": "string", "enum": ["", *f["val"]]}
         elif f["typ"] == "flerval":
@@ -109,8 +110,17 @@ def stada(mall, svar, deltagar_id):
     return ut
 
 
-async def fyll_uppgift(uppgift_id, llm=None, conn=None):
-    """Låt AI-stödet fylla i formuläret för en öppen uppgift. True om ett utkast sparades."""
+def _tom(v):
+    return v in (None, "", [], {})
+
+
+async def fyll_uppgift(uppgift_id, llm=None, conn=None, ifyllt=None):
+    """Låt AI-stödet fylla i formuläret för en öppen uppgift. True om ett utkast sparades.
+
+    AI-stödet fyller bara i fälten i eht_mallar.AI_FALT, och bara de som är tomma. `ifyllt` är det som människan har
+    skrivit i formuläret när hen klickade på knappen: det står kvar och är en del av underlaget (användaren
+    2026-10-23: det man skrivit i "Hur ser det ut nu?" skrevs över och användes inte). Natten (ifyllt None) skriver
+    aldrig över ett utkast som en människa har sparat."""
     import asyncio
     from .db import connect, logg, db_sokvag
     egen = conn is None
@@ -120,13 +130,21 @@ async def fyll_uppgift(uppgift_id, llm=None, conn=None):
         if not u or not u["mall"] or u["mall"] not in M.MALLAR or u["klar_at"]:
             return False
         mall = u["mall"]
+        ai = M.ai_falt(mall)
+        if not ai:
+            return False  # här skriver människan själv: AI-stödet har inget underlag att fylla i från
         text = underlag(conn, u["arende_id"], uppgift_id)
         deltagar_id = {str(r[0]) for r in conn.execute("SELECT id FROM arende_deltagare WHERE arende_id = ?", (u["arende_id"],))}
         falt = "\n".join(f"- {f['namn']}: {f['etikett']}" + (" (val ur listan)" if f["typ"] in ("val", "flerval") else "")
-                         + (" (deltagarnas id)" if f["typ"] == "deltagare" else "") for f in M.MALLAR[mall]["falt"])
+                         + (" (deltagarnas id)" if f["typ"] == "deltagare" else "") for f in ai)
         idag = datetime.now(ZoneInfo("Europe/Stockholm")).strftime("%Y-%m-%d")
+        bas = {**M.tomma_varden(mall), **{k: v for k, v in (ifyllt or {}).items() if not _tom(v)}}
+        redan = {f["etikett"]: bas[f["namn"]] for f in M.MALLAR[mall]["falt"] if not _tom(bas.get(f["namn"]))}
         prompt = (f"Formulär: {M.MALLAR[mall]['titel']}. I dag är {idag}. Datum skrivs ÅÅÅÅ-MM-DD.\n"
-                  f"Fälten:\n{falt}\n\nUnderlaget (ärendet):\n{text}")
+                  f"Fälten du fyller i:\n{falt}\n\n"
+                  + (f"Det här har en människa redan skrivit i formuläret. Det står kvar. Använd det som underlag och "
+                     f"upprepa det inte:\n{json.dumps(redan, ensure_ascii=False)[:4000]}\n\n" if redan else "")
+                  + f"Underlaget (ärendet):\n{text}")
         if llm is None:
             from .agent import ask_llm
             llm = lambda p, s, sc: ask_llm(p, s, sc, tank=False)  # noqa: E731
@@ -140,10 +158,15 @@ async def fyll_uppgift(uppgift_id, llm=None, conn=None):
                 svar = json.loads(svar)
             except ValueError:
                 return False
-        utkast = stada(mall, svar, deltagar_id)
+        forslag = stada(mall, svar, deltagar_id)
+        # Bara AI-fälten, och bara där inget står: det som människan har skrivit står kvar.
+        utkast = dict(bas)
+        for f in ai:
+            if _tom(utkast.get(f["namn"])):
+                utkast[f["namn"]] = forslag[f["namn"]]
         data = json.loads(u["data"]) if u["data"] else {}
-        if data.get("utkast_av") == "ANVANDARE":
-            return False  # en människa har redan sparat ett eget utkast: det skrivs aldrig över
+        if ifyllt is None and data.get("utkast_av") == "ANVANDARE":
+            return False  # natten: en människa har redan sparat ett eget utkast, det skrivs aldrig över
         data.update({"utkast": utkast, "utkast_av": "AI", "utkast_at": datetime.now(ZoneInfo("Europe/Stockholm")).isoformat(timespec="seconds")})
         with conn:
             conn.execute("UPDATE arende_uppgift SET data = ? WHERE id = ?", (json.dumps(data, ensure_ascii=False), uppgift_id))

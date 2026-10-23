@@ -172,6 +172,110 @@ const glomKvitto = () => { document.cookie = 'klart=; Max-Age=0; Path=/; SameSit
     if (k) { try { meddela(decodeURIComponent(k), 'ok'); } catch (_) {} }
 })();
 
+// Rörelse (användaren 2026-10-23): när sidan flyttas, en meny öppnas eller en del fälls ut syns hela rörelsen, så att
+// ögat hinner följa med. Snabbt, men inte direkt, och långsammare på slutet innan den stannar (kurvan "ease").
+// Den som har bett om mindre rörelse i systemet (prefers-reduced-motion) får det direkt, som förut.
+const LUGN = window.matchMedia('(prefers-reduced-motion: reduce)');
+const KURVA = 'cubic-bezier(.25,.1,.25,1)';
+function kurva(x) {
+    const B = (t, a, b) => 3 * a * t * (1 - t) * (1 - t) + 3 * b * t * t * (1 - t) + t * t * t;
+    let lo = 0, hi = 1, t = x;
+    for (let i = 0; i < 18; i++) { t = (lo + hi) / 2; if (B(t, .25, .25) < x) lo = t; else hi = t; }
+    return B(t, .1, 1);
+}
+let rullning = null;
+// Rulla sidan så att elementet syns: block "center", "start" (under menyraden) eller "nearest" (bara om det behövs).
+function rulla(el, block) {
+    if (!el || !el.getBoundingClientRect) return;
+    const r = el.getBoundingClientRect(), vh = window.innerHeight, y0 = window.scrollY;
+    const topp = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+    let mal;
+    if (block === 'center') mal = y0 + r.top + r.height / 2 - vh / 2;
+    else if (block === 'start') mal = y0 + r.top - topp;
+    else {
+        if (r.top >= topp && r.bottom <= vh) return;
+        mal = r.top < topp || r.height > vh - topp ? y0 + r.top - topp : y0 + r.bottom - vh + 16;
+    }
+    mal = Math.max(0, Math.min(mal, document.documentElement.scrollHeight - vh));
+    const vag = mal - y0;
+    if (Math.abs(vag) < 2) return;
+    if (rullning) cancelAnimationFrame(rullning.id);
+    if (LUGN.matches) { window.scrollTo({top: mal, behavior: 'instant'}); return; }
+    const tid = Math.min(700, 260 + Math.sqrt(Math.abs(vag)) * 11), start = performance.now();
+    const steg = nu => {
+        const x = Math.min(1, (nu - start) / tid);
+        window.scrollTo({top: y0 + vag * kurva(x), behavior: 'instant'});
+        if (x < 1) rullning.id = requestAnimationFrame(steg); else rullning = null;
+    };
+    rullning = {id: requestAnimationFrame(steg)};
+}
+// Personen rullar själv: släpp rörelsen direkt.
+['wheel', 'touchstart', 'keydown', 'mousedown'].forEach(h => window.addEventListener(h, () => {
+    if (rullning) { cancelAnimationFrame(rullning.id); rullning = null; }
+}, {passive: true}));
+
+// Fäll ut eller ihop en <details>. En meny som ligger ovanpå sidan (kontomenyn, ?-förklaringar, taggvalet) rullas ut
+// uppifrån; en del i sidan växer på höjden, och sidan följer med om det nya hamnar nedanför skärmen.
+function vik(d, oppna) {
+    if (oppna === d.open && !d._vik) return;
+    if (d._vik) { d._vik.cancel(); d._vik = null; }
+    if (LUGN.matches || !d.animate) { d.open = oppna; return; }
+    const s = d.querySelector(':scope > summary');
+    const panel = [...d.children].find(c => c !== s && /absolute|fixed/.test(getComputedStyle(c).position));
+    if (panel || (oppna ? false : [...d.children].some(c => c !== s && /absolute|fixed/.test(getComputedStyle(c).position)))) {
+        if (oppna) d.open = true;
+        const p = panel || [...d.children].find(c => c !== s);
+        const dold = 'inset(0 0 100% 0)', hel = 'inset(-2rem -2rem -2rem -2rem)';
+        const a = p.animate([{clipPath: oppna ? dold : hel, transform: oppna ? 'translateY(-.3rem)' : 'none', opacity: oppna ? .4 : 1},
+                             {clipPath: oppna ? hel : dold, transform: oppna ? 'none' : 'translateY(-.3rem)', opacity: oppna ? 1 : .4}],
+                            {duration: oppna ? 230 : 170, easing: KURVA});
+        d._vik = a;
+        a.onfinish = () => { d._vik = null; if (!oppna) d.open = false; };
+        return;
+    }
+    const fore = d.getBoundingClientRect().height;
+    d.open = !d.open;
+    const efter = d.getBoundingClientRect().height;
+    d.open = true;  // öppen medan den ändrar höjd; stängs när den har krympt
+    const tid = Math.min(480, 200 + Math.abs(efter - fore) * .35);
+    d.style.overflow = 'hidden';
+    const a = d.animate([{height: fore + 'px', boxSizing: 'border-box'}, {height: efter + 'px', boxSizing: 'border-box'}],
+                        {duration: tid, easing: KURVA});
+    d._vik = a;
+    a.onfinish = () => {
+        d._vik = null; d.style.overflow = '';
+        if (!oppna) d.open = false;
+        else rulla(d, 'nearest');
+    };
+}
+document.addEventListener('click', e => {
+    if (e.defaultPrevented || e.button !== 0) return;
+    const s = e.target.closest && e.target.closest('summary');
+    const d = s && s.parentElement;
+    if (!d || d.tagName !== 'DETAILS' || d.id === 'chatt' || d.querySelector(':scope > summary') !== s) return;
+    if (LUGN.matches || !d.animate) return;
+    e.preventDefault();
+    vik(d, !d.open);
+});
+// En länk till ett ställe på samma sida (#deltagare): rulla dit, och fäll ut delen den pekar på.
+document.addEventListener('click', e => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const a = e.target.closest && e.target.closest('a[href*="#"]');
+    if (!a || a.target || a.hasAttribute('download')) return;
+    const u = new URL(a.href, location.href);
+    if (u.pathname !== location.pathname || u.search !== location.search || u.hash.length < 2) return;
+    let el;
+    try { el = document.getElementById(decodeURIComponent(u.hash.slice(1))); } catch (_) { return; }
+    if (!el) return;
+    e.preventDefault();
+    const d = el.tagName === 'DETAILS' ? el : el.closest('details');
+    if (d && !d.open) d.open = true;
+    history.pushState(null, '', u.hash);
+    rulla(el, 'start');
+    if (!el.matches('a, button, input, select, textarea, summary, [tabindex]')) el.setAttribute('tabindex', '-1');
+    el.focus({preventScroll: true});
+});
+
 // Fältet som felet gäller: servern säger det (X-Fel-Falt), eller så går det att förstå av texten.
 const FELORD = [[/kod|lösenord/i, 'input[type=password]'], [/rubrik/i, '[name=rubrik]'], [/lagrum/i, '[name=lagrum]'],
                 [/motivering/i, '[name=motivering]'], [/beskrivning/i, '[name=beskrivning]'], [/datum/i, '[name=datum], [type=date]'],
@@ -238,7 +342,7 @@ const visaFel = (el, text, faltnamn, knapp) => {
     const synlig = el => el && el.offsetWidth > 2 && el.offsetHeight > 2 && getComputedStyle(el).opacity !== '0';
     const mal = synlig(falt) ? falt : (falt && falt.closest('label, .form-row, fieldset')) || ruta;
     for (let d = mal.closest('details:not([open])'); d; d = d.parentElement && d.parentElement.closest('details:not([open])')) d.open = true;
-    mal.scrollIntoView({block: 'center'});
+    rulla(mal, 'center');
     if (falt && falt.focus) falt.focus({preventScroll: true});
 };
 
@@ -569,7 +673,7 @@ document.body.addEventListener('htmx:afterRequest', e => {
             ritad.querySelector('.maska-sida').textContent = parseInt(fig.dataset.sida, 10) + 1;
             ritad.hidden = false;
             const mer = form.closest('details.maska-mer'); if (mer) mer.open = true;  // Maska mer är hopfälld
-            form.scrollIntoView({block: 'nearest'});
+            rulla(form, 'nearest');
             f.lagrum.focus({preventScroll: true});
         });
         ritad.querySelector('button').addEventListener('click', () => { textlage(); text.focus(); });
@@ -677,7 +781,7 @@ document.addEventListener('input', e => {
 (function () {
     function oppna() {
         var el = location.hash && document.getElementById(location.hash.slice(1));
-        if (el && el.tagName === "DETAILS") { el.open = true; el.scrollIntoView(); }
+        if (el && el.tagName === "DETAILS") { el.open = true; rulla(el, 'start'); }
     }
     oppna();
     window.addEventListener("hashchange", oppna);
@@ -1160,21 +1264,31 @@ document.addEventListener('toggle', e => {
 
 // En ?-förklaring stängs när man klickar någon annanstans eller trycker Esc.
 document.addEventListener('click', e => {
-    document.querySelectorAll('details.hjalp[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; });
+    document.querySelectorAll('details.hjalp[open]').forEach(d => { if (!d.contains(e.target)) vik(d, false); });
 });
 document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') document.querySelectorAll('details.hjalp[open]').forEach(d => { d.open = false; });
+    if (e.key === 'Escape') document.querySelectorAll('details.hjalp[open]').forEach(d => vik(d, false));
 });
 
 // Flikar (handlingens Ärende, Begäran, Makulera): knapparna står still, en panel i taget fälls ut under raden.
 document.querySelectorAll('[data-flikar]').forEach(rad => {
     const knappar = [...rad.querySelectorAll('[aria-controls]')];
     const panel = k => document.getElementById(k.getAttribute('aria-controls'));
-    const visa = (k, oppen) => { k.setAttribute('aria-expanded', String(oppen)); const p = panel(k); if (p) p.hidden = !oppen; };
+    const visa = (k, oppen, mjukt) => {
+        k.setAttribute('aria-expanded', String(oppen)); const p = panel(k); if (!p) return;
+        p.hidden = !oppen;
+        // Panelen fälls ut, inte fram direkt (användaren 2026-10-23).
+        if (oppen && mjukt && !LUGN.matches && p.animate) {
+            const h = p.getBoundingClientRect().height;
+            p.style.overflow = 'hidden';
+            p.animate([{height: '0px', opacity: .3}, {height: h + 'px', opacity: 1}], {duration: Math.min(420, 200 + h * .3), easing: KURVA})
+             .onfinish = () => { p.style.overflow = ''; rulla(p, 'nearest'); };
+        }
+    };
     knappar.forEach(k => k.addEventListener('click', () => {
         const oppna = k.getAttribute('aria-expanded') !== 'true';
         knappar.forEach(x => visa(x, false));
-        if (oppna) visa(k, true);
+        if (oppna) visa(k, true, true);
     }));
     const fran_lank = knappar.find(k => '#' + k.getAttribute('aria-controls') === location.hash);
     if (fran_lank) visa(fran_lank, true);
@@ -1211,7 +1325,7 @@ document.querySelectorAll('[data-flikar]').forEach(rad => {
         }
         return {ram, knapp: ram.querySelector('.formulera-vaxla'), notis: notisFor(ram)};
     }
-    // Notisen står direkt efter fältet, eller i raden med Renskriv-knappen (användaren 2026-10-23: knappen ska stå
+    // Notisen står direkt efter fältet, eller i raden med knappen Formulera om med AI-stödet (användaren 2026-10-23: knappen ska stå
     // kvar och texten stå bredvid den, inte i den).
     function notisFor(ram) {
         const n = ram.nextElementSibling;
@@ -1386,22 +1500,38 @@ document.querySelectorAll('[data-flikar]').forEach(rad => {
     document.querySelectorAll('[data-formulera]').forEach(f => { delar(f); vaxt(f); });
     // Renskriv (elevärendenas formulär, användaren 2026-10-21): en knapp under fältet. AI-stödet gör texten saklig och
     // rättar språket, med alla fakta kvar. Pilen i fältet tar tillbaka din egen text, som för andra fält.
+    // Användaren 2026-10-23: knappen heter "Formulera om med AI-stödet", som pilen i fältet på andra ställen
+    // ("Låt AI-stödet formulera om det du har skrivit"). Ett fält med data-mall har också "Använd mallen": rubriker
+    // att skriva under när det är ny information som bara människan vet (ett samtal, hur det är nu).
     document.querySelectorAll('[data-renskriv]').forEach(f => {
         const {ram, notis} = delar(f);
         const rad = document.createElement('div');
         rad.className = 'renskriv-rad';
         const k = document.createElement('button');
-        k.type = 'button'; k.className = 'sekundar liten renskriv'; k.textContent = 'Renskriv';
-        k.title = 'AI-stödet gör texten saklig och rättar språket. Alla fakta står kvar.';
+        const NAMN = 'Formulera om med AI-stödet';
+        k.type = 'button'; k.className = 'sekundar liten renskriv'; k.textContent = NAMN;
+        k.title = 'AI-stödet gör texten saklig och rättar språket. Alla fakta står kvar, och pilen i fältet tar tillbaka din egen text.';
         k.addEventListener('click', async () => {
             if (f.dataset.arbetar) return;
-            if (f.value.trim().length < 3) { notis.textContent = 'Skriv något först, så renskriver AI-stödet det.'; return; }
-            // Knappen står kvar och visar att AI-stödet arbetar. Sedan går det att renskriva igen.
-            k.disabled = true; k.classList.add('arbetar'); k.textContent = 'Renskriver …';
+            if (f.value.trim().length < 3) { notis.textContent = 'Skriv något först, så formulerar AI-stödet om det.'; return; }
+            // Knappen står kvar och visar att AI-stödet arbetar. Sedan går det att formulera om igen.
+            k.disabled = true; k.classList.add('arbetar'); k.textContent = 'AI-stödet formulerar om …';
             try { await formulera(f, f.value, true); }
-            finally { k.disabled = false; k.classList.remove('arbetar'); k.textContent = 'Renskriv'; }
+            finally { k.disabled = false; k.classList.remove('arbetar'); k.textContent = NAMN; }
         });
         ram.after(rad);
+        if (f.dataset.mall) {
+            const m = document.createElement('button');
+            m.type = 'button'; m.className = 'sekundar liten anvand-mall'; m.textContent = 'Använd mallen';
+            m.title = 'Fyller fältet med rubriker som du skriver under.';
+            const visaMall = () => { m.hidden = !!f.value.trim(); };
+            m.addEventListener('click', () => {
+                f.value = f.dataset.mall; vaxt(f); visaMall();
+                f.focus(); const slut = f.value.indexOf('\n'); f.setSelectionRange(slut, slut);
+            });
+            f.addEventListener('input', visaMall); visaMall();
+            rad.append(m);
+        }
         rad.append(k, notis);
     });
     document.querySelectorAll('.formulera-falt > textarea').forEach(vaxt);
@@ -1716,11 +1846,11 @@ document.addEventListener('change', e => {
 
 // Kontomenyn (namnet uppe till höger): stängs vid klick utanför och med Esc (användaren 2026-10-23).
 document.addEventListener('click', e => {
-    document.querySelectorAll('details.kontomeny[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; });
+    document.querySelectorAll('details.kontomeny[open]').forEach(d => { if (!d.contains(e.target)) vik(d, false); });
 });
 document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
-    document.querySelectorAll('details.kontomeny[open]').forEach(d => { d.open = false; d.querySelector('summary').focus(); });
+    document.querySelectorAll('details.kontomeny[open]').forEach(d => { vik(d, false); d.querySelector('summary').focus(); });
 });
 // Systemadministratören ser Autodiarium som en annan användare: inget kan ändras. Knappar och fält som ändrar något
 // stängs av med en förklaring, i stället för att servern svarar 403 (användaren 2026-10-23: "ett 403 säger inget").
@@ -1778,3 +1908,10 @@ document.addEventListener('keydown', e => {
     // Formuläret töms efter att ärendet har skapats: listan också.
     ruta.closest('form').addEventListener('reset', () => { valda.textContent = ''; traffar.textContent = ''; });
 })();
+
+// Bläddra per klass: den valda klassen är markerad (aria-pressed).
+document.addEventListener('click', e => {
+    const k = e.target.closest && e.target.closest('[data-klassknapp]');
+    if (!k) return;
+    k.parentElement.querySelectorAll('[data-klassknapp]').forEach(b => b.setAttribute('aria-pressed', String(b === k)));
+});
