@@ -594,6 +594,19 @@ def _nya_kolumner(conn):
         for col in ("tilldelad_id INTEGER REFERENCES anvandare(id)", "tidsmal_at TEXT", "avslut_anteckning TEXT"):
             if col.split()[0] not in ar_cols:
                 conn.execute(f"ALTER TABLE arende ADD COLUMN {col}")
+        # Ärenden som avslutades före kolumnen: anteckningen hämtas en gång ur loggen (granskningen N4, 2026-10-22).
+        # Tom sträng när loggen inte har någon, så att frågan inte görs igen.
+        gamla = conn.execute("SELECT id FROM arende WHERE status = 'AVSLUTAD' AND avslut_anteckning IS NULL").fetchall()
+        for (aid,) in gamla:
+            sista = conn.execute("SELECT efter FROM audit_logg WHERE tabell = 'arende' AND rad_id = ? "
+                                 "AND efter LIKE '%AVSLUTAD%' ORDER BY id DESC LIMIT 1", (str(aid),)).fetchone()
+            try:
+                text = (json.loads(sista[0]).get("motivering") or "") if sista else ""
+            except (ValueError, TypeError, AttributeError):
+                text = ""
+            conn.execute("UPDATE arende SET avslut_anteckning = ? WHERE id = ?", (str(text), aid))
+        if gamla:
+            conn.commit()
     # Äldre databaser saknar nya begäran-kolumner.
     # Skolregistret och mallarna i elevärenden (användaren 2026-10-21).
     # arende.anmalan_data: det som anmälan på webben sa (eht.anmal_skapa), som förifyller det första formuläret.

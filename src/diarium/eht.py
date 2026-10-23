@@ -316,7 +316,7 @@ def anmal_skapa(conn, store, v, nu=None):
     anmälan blir deltagare (hitta_personer); ett namn som passar flera kopplas inte. Elevhälsan och rektorn får ett meddelande; informationen till rektorn är förifylld.
     Returnerar (arende_id, arende_nr)."""
     from .intake import ingest
-    from .service import arende_skapa, handling_koppla, pdf_fran_markdown, fts_uppdatera, deltagar_lista
+    from .service import arende_skapa, handling_koppla, pdf_fran_markdown, fts_uppdatera
     from .db import logg
     nu = nu or _nu()
     rubrik = ANMAL_RUBRIK[v["typ"]]

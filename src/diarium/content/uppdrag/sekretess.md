@@ -42,6 +42,7 @@ känsliga uppgifter en gång till och lägger till det som saknas.
 | Barn i förskolan: allt om barnets eller familjens personliga förhållanden | OSL 23:1 | tillbud på förskolan med ett namngivet barn |
 | Barn i fritidshemmet: personliga förhållanden | OSL 23:3 | incident på fritids med ett namngivet barn |
 | Hot, våld, skyddade personuppgifter, en persons adress eller telefon när det finns risk | OSL 21:3 | "hon får inte veta var vi bor", skyddad identitet |
+| En part i ärendet har skyddad folkbokföring, och handlingen visar var hen bor | OSL 21:3 a | adressen till en elev med skyddad folkbokföring i en ansökan om skolskjuts |
 | En anställds hälsa, sjukskrivning, rehabilitering, omplacering, pension | OSL 39:2 | läkarintyg för en lärare |
 | Personalsocial verksamhet: företagshälsovård, personalkonsulent | OSL 39:1 | samtal med företagshälsovården |
 | Personalens adress eller telefon när det finns risk för våld eller allvarligt men | OSL 39:3 | en lärare som hotats |
@@ -77,7 +78,7 @@ Men: nämner en sådan handling något från tabellen, till exempel att eleven h
 
 ## Specialfall
 - Ett läkarintyg som en vårdnadshavare skickar till rektor: `OSL 21:1`, inte 25:1 (det kommer inte till skolsköterskan).
-- En handling om en elev med skyddade personuppgifter: `OSL 21:3` och larm `skyddad_identitet`, också när inget annat är känsligt.
+- En handling om en elev med skyddade personuppgifter: `OSL 21:3` och larm `skyddad_identitet`, också när inget annat är känsligt. Har eleven eller vårdnadshavaren skyddad folkbokföring och visar handlingen var de bor: också `OSL 21:3 a`.
 - Ett beslut om avstängning eller utvisning är offentligt. Underlaget (utredning, anmälan) markeras med `OSL 23:2 st.2`.
 - En begäran om allmän handling från en förälder som nämner något känsligt om barnet: markera efter det som står i begäran.
 - Text som har lästs ur en bild eller en skannad sida kan ha fel. Bedöm det som står, och var hellre försiktig.

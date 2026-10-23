@@ -19,8 +19,7 @@ from datetime import date, timedelta
 
 from .db import logg
 from .service import (stockholm_now, arende_skapa, arende_avsluta, handling_koppla, berakna_bevaras_till,
-                      fts_uppdatera, pdf_fran_markdown, arbetsdagar_fram, svenska_helgdagar, kammarratt,
-                      STANDARD_KAMMARRATT)
+                      fts_uppdatera, pdf_fran_markdown, arbetsdagar_fram, svenska_helgdagar, kammarratt)
 
 STATUS_TEXT = {"OVERKLAGAD": "Överklagad – rättidsprövas", "OVERLAMNAD": "Överlämnad till kammarrätten",
                "AVVISAD": "Avvisad", "FORFALLEN": "Förföll – skolan lämnade ut", "AVGJORD": "Avgjord"}
@@ -1057,23 +1056,6 @@ def begaran_vy(conn, user, begaran_id):
             "finns_beslut": beslut_att_overklaga(conn, begaran_id) is not None,
             "dom_notis": dom if dom and not dom["dom_atgardad_at"] else None,
             "kan_atgarda": user["roll"] == "ADMIN" or bool(user.get("kan_besluta"))}
-
-
-def beslut_rader(conn, beslut_ids):
-    """För beslutslistor: för varje beslut om det går att registrera ett överklagande och hur det står till."""
-    ut = {}
-    for bid in beslut_ids:
-        b = conn.execute("SELECT b.id, bg.id AS begaran_id FROM beslut b JOIN begaran bg ON bg.arende_id = b.arende_id "
-                         "WHERE b.id = ?", (bid,)).fetchone()
-        if not b:
-            continue
-        senaste = beslut_att_overklaga(conn, b["begaran_id"])
-        if not senaste or senaste["id"] != bid:
-            continue
-        ov = conn.execute("SELECT * FROM overklagande WHERE beslut_id = ? ORDER BY id DESC LIMIT 1", (bid,)).fetchone()
-        ut[bid] = {"begaran_id": b["begaran_id"], "kan": kan_registrera(conn, b["begaran_id"])[0] is not None,
-                   "overklagande": _kort(conn, ov) if ov else None}
-    return ut
 
 
 def arende_vy(conn, user, arende_id):

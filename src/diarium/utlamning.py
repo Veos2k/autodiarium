@@ -16,7 +16,7 @@ from datetime import datetime, timedelta
 
 from . import leverans
 from .db import logg
-from .service import (ONSKAD_FORMER, arende_avsluta, avgift_rad, fts_uppdatera, get_avgift, pdf_fran_markdown,
+from .service import (arende_avsluta, avgift_rad, fts_uppdatera, get_avgift, pdf_fran_markdown,
                       plus_ar, rakna_sidor, stockholm_now, _epost_adress)
 
 GILTIG_DAGAR = 30

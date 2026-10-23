@@ -3,7 +3,6 @@ så guiden visar aldrig fel väg och ger aldrig juridiska råd. Modellen använd
 """
 import re
 from datetime import datetime
-from zoneinfo import ZoneInfo
 from urllib.parse import urlsplit
 
 # Arbetets faser. Samma färg och samma namn överallt (Idag, Skapa, Begäran, Beslut, Så arbetar vi, guiden).
@@ -607,7 +606,7 @@ def ai_lage(conn, handling, kan_fylla_i=True):
 
     klar: förslagen finns (eller en människa har redan fyllt i processen). arbetar: AI-stödet är igång och läser
     handlingen. av: AI-stödet är inte igång, så det kommer inga förslag."""
-    from datetime import timezone, timedelta
+    from datetime import timezone
     h = dict(handling)
     if h.get("granskad_av") or h.get("gallrad_at"):
         return None

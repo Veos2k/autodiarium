@@ -1,7 +1,7 @@
 id: osl-21
 titel: Hälsa, skyddade adresser och dataskydd – 21 kap. OSL
 grupp: Sekretess
-lagrum: ["OSL 21:1", "OSL 21:3", "OSL 21:7"]
+lagrum: ["OSL 21:1", "OSL 21:3", "OSL 21:3 a", "OSL 21:7"]
 kalla_fil: ["docs/lagkallor/utdrag/osl-21-kap.md"]
 kalla_url: https://data.riksdagen.se/dokument/sfs-2009-400.text
 senast_granskad: 
@@ -25,13 +25,18 @@ relaterade: ["osl-23", "osl-25", "gdpr", "osl-13"]
 
 **Vad det betyder för oss:** Det gäller till exempel elever med skyddade personuppgifter, eller en elev som har en hotfull förälder. Det måste finnas en konkret anledning. Larmet `skyddad_identitet` i systemet ska alltid leda till prövning enligt den här paragrafen.
 
+## 21 kap. 3 a § – skyddad folkbokföring i ett ärende {#p3a}
+**Vad lagen säger:** I ett ärende där en part har skyddad folkbokföring (16 § folkbokföringslagen) gäller sekretess för uppgift som visar var parten bor, stadigvarande eller tillfälligt. Sekretessen gäller *om det inte står klart* att uppgiften kan lämnas ut utan att parten eller någon närstående kan utsättas för hot eller våld eller lida annat allvarligt men (omvänt skaderekvisit). Det gäller också när uppgiften tillsammans med andra uppgifter i ärendet visar var parten bor. Uppgift om fastighetsbeteckning omfattas inte. Sekretessen gäller i högst 70 år.
+
+**Vad det betyder för oss:** Skyddet är starkare än i 3 §: utgångspunkten är sekretess. Har en elev eller vårdnadshavare skyddad folkbokföring döljer vi adressen, orten och annat som pekar ut var de bor, till exempel en busshållplats i en ansökan om skolskjuts. Telefon och e-post skyddas av 3 §.
+
 ## 21 kap. 7 § – risk för behandling i strid med dataskyddsreglerna {#p7}
 **Vad lagen säger:** Sekretess gäller för en personuppgift, om det kan antas att uppgiften efter ett utlämnande kommer att behandlas i strid med dataskyddsförordningen (GDPR) eller dataskyddslagen.
 
 **Vad det betyder för oss:** Vi får inte fråga varför någon vill ha en handling. Men om det finns konkreta tecken på att uppgifterna ska användas på ett otillåtet sätt, kan paragrafen vara tillämplig. Fråga en jurist innan ni använder den.
 
 ## 21 kap. 8 § – meddelarfrihet {#p8}
-Tystnadsplikten enligt 21 kap. 1 och 3 §§ går före meddelarfriheten. Tystnadsplikten enligt 7 § gör det inte.
+Tystnadsplikten enligt 21 kap. 1, 3 och 3 a §§ går före meddelarfriheten. Tystnadsplikten enligt 7 § gör det inte.
 
 ## Hur systemet hjälper till
 - Larmen `skyddad_identitet`, `hot` och `vald` gör att en beslutsfattare får en notis direkt.

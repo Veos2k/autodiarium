@@ -172,11 +172,6 @@ def antal_sista_dygnet(conn, anvandare_id):
     return int(row[0] or 0)
 
 
-def losen_krav():
-    """Kraven som gäller lösligen på kontot: hash finns, båda e-postadresserna är verifierade."""
-    return ("losen_hash", "epost_verifierad_at", "aterhall_verifierad_at")
-
-
 def lank_url(varde, bas=""):
     """Fullständig adress till engångslänken. Själva värdet är hemligheten, aldrig lösenordet (användaren 2026-10-12).
 

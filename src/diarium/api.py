@@ -2,31 +2,27 @@
 
 FastAPI app för människor. Auth: bearer token mot anvandare.token_hash.
 """
-import hashlib
 import hmac
 import json
-import shutil
 import os
 import re
 import io
-import zipfile
 
 import httpx
-from fastapi import FastAPI, Request, HTTPException, UploadFile, File, Form
+from fastapi import FastAPI, Request, HTTPException, UploadFile, File
 from fastapi.responses import Response, JSONResponse
 
 from .db import connect, logg, db_sokvag
 from .service import (
-    inkorg_lista, granska, arende_sok, arende_skapa, handling_koppla,
+    granska, arende_skapa, handling_koppla,
     arende_avsluta, begaran_skapa, begaran_lagg_till, begaran_ta_bort,
-    begaran_kommentera, notiser_sedan_sist, notiser_lasta,
+    begaran_kommentera, notiser_lasta,
     begaran_uppgifter,
-    rattelse_godkann, gallra, BegaranLast,
-    handling_hamta, stockholm_now, fts_uppdatera, handling_andra
+    rattelse_godkann, BegaranLast,
+    handling_hamta, stockholm_now, handling_andra
 )
 from .intake import ingest
-from .katalog import IHP
-from .store import Store, get_store
+from .store import get_store
 
 
 def check_roles(conn):
@@ -1140,7 +1136,6 @@ async def upload(request: Request):
 
     conn = get_db()
     try:
-        from .store import Store
         store = get_store()
         hid = ingest(conn, store, data, filnamn, file.content_type or "application/octet-stream",
                      aktor=("ANVANDARE", str(user["id"])))

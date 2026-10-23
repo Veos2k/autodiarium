@@ -402,7 +402,6 @@ import tempfile
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from . import db as db_mod
 from . import sakerhetskopia
 from . import export
 from . import earkiv

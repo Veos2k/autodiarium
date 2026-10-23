@@ -1185,7 +1185,7 @@ def register_ui_routes(app):
         if user["roll"] not in ("REVISOR", "BESLUTSFATTARE") and not user.get("sysadmin"):
             raise HTTPException(403, "Du har inte tillgång till statistik.")
         from .statistik import alla_maten, handlingar_per_period
-        from .diagram import stapel, linje
+        from .diagram import stapel
         import csv, io, json as json_mod
         qp = request.query_params
         format_ = qp.get("format", "csv")
@@ -1612,14 +1612,6 @@ def register_ui_routes(app):
             arende_dict["status_kod"] = arende_dict["status"]
             arende_dict["typ_kod"] = arende_dict["typ"]
             arende_dict["avslut_anteckning"] = arende_dict.get("avslut_anteckning") or ""
-            if arende_dict["status"] == "AVSLUTAD" and not arende_dict["avslut_anteckning"]:
-                # Ärenden som avslutades före kolumnen avslut_anteckning (2026-10-21): anteckningen finns bara i loggen.
-                sista = conn.execute("SELECT efter FROM audit_logg WHERE tabell = 'arende' AND rad_id = ? "
-                                     "AND efter LIKE '%AVSLUTAD%' ORDER BY id DESC LIMIT 1", (str(id),)).fetchone()
-                try:
-                    arende_dict["avslut_anteckning"] = (json.loads(sista[0]).get("motivering") or "") if sista else ""
-                except (ValueError, TypeError, AttributeError):
-                    pass
             arende_dict["status"] = KODER.get(arende_dict["status"], arende_dict["status"])
             arende_dict["typ"] = KODER.get(arende_dict["typ"], arende_dict["typ"])
             

@@ -365,6 +365,7 @@ KANSLIGA_KATEGORIER = {
     "FORSKOLEBARN_PERSONLIGT": "OSL 23:1",
     "FRITIDSHEM_PERSONLIGT": "OSL 23:3",
     "HOT_VALD_SKYDDADE_UPPGIFTER": "OSL 21:3",
+    "SKYDDAD_FOLKBOKFORING_BOSTAD": "OSL 21:3 a",
     "ANSTALLDS_HALSA_REHAB_OMPLACERING": "OSL 39:2",
     "PERSONALSOCIAL_VERKSAMHET": "OSL 39:1",
     "ANSTALLDS_KONTAKTUPPGIFTER_VID_RISK": "OSL 39:3",
@@ -410,6 +411,8 @@ att identifiera (ja eller kanske):
 - FORSKOLEBARN_PERSONLIGT: personliga förhållanden för ett barn i förskolan eller barnets familj.
 - FRITIDSHEM_PERSONLIGT: personliga förhållanden för ett barn i fritidshemmet.
 - HOT_VALD_SKYDDADE_UPPGIFTER: hot, våld, skyddade personuppgifter, en adress som ska hållas hemlig.
+- SKYDDAD_FOLKBOKFORING_BOSTAD: någon i ärendet har skyddad folkbokföring, och handlingen visar var hen bor (adress,
+  ort, eller uppgifter som tillsammans pekar ut var hen bor).
 - ANSTALLDS_HALSA_REHAB_OMPLACERING: en anställds sjukskrivning, hälsa, rehabilitering, omplacering, pension.
 - PERSONALSOCIAL_VERKSAMHET: företagshälsovård, personalkonsulent.
 - ANSTALLDS_KONTAKTUPPGIFTER_VID_RISK: en anställds adress eller telefon när det finns risk för våld.
@@ -444,7 +447,6 @@ async def granska_sekretessandring(handling_text, fore, efter, skal, sekretess_t
     """Kontrollera en människas ändring av en sekretessmarkering.
     Returnerar {"instammer": bool, "kommentar": str}.
     Fel/timeout -> {"instammer": None, "kommentar": "AI-stödet kunde inte kontrollera ändringen just nu."}."""
-    from .katalog import LAGRUM
     llm = llm or ask_llm
     schema = {
         "type": "object",

@@ -705,6 +705,8 @@ def test_wikisok_hittar_lagrummet_i_fragan():
     from diarium.chatt import wiki_traffar, lagrum_i
     assert lagrum_i("exempel på osl 21:7 under sekretess") == ["OSL 21:7"]
     assert lagrum_i("21 kap. 7 § OSL") == ["OSL 21:7"]
+    # Bokstavsparagrafer har mellanslag, som i katalogen och wikin ("OSL 21:3 a").
+    assert lagrum_i("21 kap. 3 a § OSL") == ["OSL 21:3 a"] and lagrum_i("osl 21:3a") == ["OSL 21:3 a"]
     forsta = wiki_traffar("ge exempel på vad som skulle kunna markeras med osl 21:7 under sekretess")[0]
     assert forsta["lank"] == "/wiki/osl-21#p7" and forsta["lagrum"] == "OSL 21:7"
     assert forsta["utdrag"].startswith("21 kap. 7 §")

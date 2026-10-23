@@ -1235,7 +1235,8 @@ def lagrum_i(fraga):
     lag = next((v for k, v in _LAGAR.items() if re.search(rf"(?<![\w-]){re.escape(k)}(?![\w-])", q)), "OSL")
     ut = []
     for m in re.finditer(r"(\d+)\s*(?::|\s*kap\.?\s*)(\d+(?:\s?[a-z](?![a-zåäö]))?)(?:\s*§)?", q):
-        ut.append(f"{lag} {m.group(1)}:{m.group(2).replace(' ', '')}")
+        # Bokstavsparagrafer i wikins form med mellanslag: "21 kap. 3 a §" och "21:3a" blir "OSL 21:3 a".
+        ut.append(f"{lag} {m.group(1)}:" + re.sub(r"(\d)\s?([a-z])$", r"\1 \2", m.group(2)))
     return list(dict.fromkeys(ut))
 
 

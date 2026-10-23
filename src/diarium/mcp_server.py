@@ -21,7 +21,7 @@ from .service import (
     maskning_foresla,
     utkast_skapa, rattelse_foresla, notifiera,
     gallring_foresla,
-    ai_arbetstid, i_ai_arbetstid, sekretess_begar, sekretess_att_prova, sekretess_forslag_spara,
+    sekretess_att_prova, sekretess_forslag_spara,
 )
 from . import backup
 from .katalog import (

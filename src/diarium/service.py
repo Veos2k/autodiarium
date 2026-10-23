@@ -7,12 +7,11 @@ import json
 import re
 import os
 import sys
-import time
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from .db import logg, get_last_hash
-from .katalog import LAGRUM, IHP
+from .db import logg
+from .katalog import LAGRUM
 
 
 class BegaranLast(Exception):
@@ -854,10 +853,6 @@ def far_arbeta_i_arende(roll, typ):
     if typ in ELEVARENDE_TYPER:
         return roll in ELEVARENDE_ROLLER
     return roll in ("ADMIN", "BESLUTSFATTARE")
-
-
-def arende_typ_text(kod):
-    return ARENDE_TYPER.get(kod) or BEGARAN_TYPER.get(kod) or kod or "Allmän"
 
 
 # Fasta uppgifter när ett elevärende skapas (beslut 2026-10-21: användaren bad seniorn välja det bästa och mest
@@ -3040,42 +3035,6 @@ def granska(conn, handling_ids, granskad_av):
     return klara
 
 
-def beslut_skapa(conn, arende_id, typ, fil_ids, maskning_ids, lagrum, motivering,
-                 beslutsfattare, avgift_kr=None, onskad_form=None,
-                 aktor=("ANVANDARE", None)):
-    """Skapa beslut."""
-    now = stockholm_now()
-
-    with conn:
-        conn.execute("""
-            INSERT INTO beslut (arende_id, typ, omfattning, lagrum, motivering,
-                beslutsfattare, beslutat_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-        """, (
-            arende_id, typ,
-            json.dumps({"fil_ids": fil_ids, "maskning_ids": maskning_ids}),
-            json.dumps(lagrum),
-            motivering,
-            beslutsfattare,
-            now.isoformat()
-        ))
-        bid = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
-
-        # Uppdatera begäran status
-        conn.execute("""
-            UPDATE begaran SET
-                status = 'BESLUTAD',
-                avgift_kr = ?
-            WHERE arende_id = ?
-        """, (avgift_kr, arende_id))
-
-        logg(conn, "ANVANDARE", "DECIDE", "beslut", bid,
-             efter=json.dumps({"typ": typ}),
-             orsak=motivering,
-             aktor_id=aktor[1])
-    return bid
-
-
 def rakna_sidor(conn, store, fil_ids):
     """Antal sidor i filerna. PDF: verkligt sidantal; annat räknas som en sida (ponytail)."""
     import pymupdf
@@ -3314,7 +3273,7 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
     """
     import json as json_mod
 
-    from .katalog import MALLAR, LAGRUM
+    from .katalog import LAGRUM
 
     now = stockholm_now()
     user_id_str = str(user["id"])

@@ -4,7 +4,7 @@ import hashlib
 import json
 
 from .db import logg
-from .intake import ingest, sokbar, FILTYPER
+from .intake import ingest, FILTYPER
 
 RIKTNINGAR = {"INKOMMEN": "Den kom in till skolan utifrån", "UPPRATTAD": "Skolan har skrivit den själv"}
 # Hur en inkommen handling kom till skolan. Källor som hämtar själva (skanner, e-post till diariet) sätter egna koder.

@@ -2,8 +2,6 @@
 
 ponytail: PyMuPDF för alla PDF-operationer.
 """
-import io
-
 import pymupdf
 
 
