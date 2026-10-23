@@ -16,8 +16,9 @@ def test_statens_avgifter_raknas_ratt(tmp_path):
     from diarium.db import connect
     from diarium.service import STATENS_AVGIFTER, get_avgift
     conn = connect(str(tmp_path / "t.db"))
+    # Sedan 2026-10-23 sätts statens avgifter redan när databasen skapas (användaren: "förvalt"). OR REPLACE: samma värden.
     for k, v in STATENS_AVGIFTER.items():
-        conn.execute("INSERT INTO installning (nyckel, varde) VALUES (?, ?)", (k, v))
+        conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES (?, ?)", (k, v))
     assert [get_avgift(conn, s) for s in (1, 9, 10, 11, 25)] == [0.0, 0.0, 50.0, 52.0, 80.0]
     # Utan grundavgift: som förut, kr per sida över gränsen.
     conn.execute("DELETE FROM installning WHERE nyckel = 'avgift_grund_kr'")
@@ -43,6 +44,8 @@ def test_folj_statens_avgifter_i_installningar(env):
 
 def test_sankt_avgift_efter_beslutet_galler_i_svaret_och_rattelse(env):
     client, db = env
+    # Statens avgifter är förvalda sedan 2026-10-23. Här prövas en skola med bara kr per sida: grundavgiften tas bort.
+    _satt(db, "DELETE FROM installning WHERE nyckel = 'avgift_grund_kr'")
     _satt(db, "INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('avgift_kopia_kr_per_sida', '5')")
     _satt(db, "INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('avgift_fri_sidor', '0')")
     bid = _beslutad(client, db)

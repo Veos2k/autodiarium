@@ -68,6 +68,9 @@ def test_idag_visar_tio_och_sidan_sedan_sist_alla(env):
     logga_in(client, "ADMIN")
     s = BeautifulSoup(client.get("/", headers={"Accept": "text/html"}).text, "html.parser")
     sek = s.select_one("#sedan-sist")
+    # Hopfälld från början, med antalet i rubriken (användaren 2026-10-23).
+    assert sek.name == "details" and not sek.has_attr("open")
+    assert "händelser" in sek.select_one("summary .begaran-meta").get_text()
     rader = sek.select("ul.handelser li")
     assert len(rader) == 10
     assert all(li.select_one("small.handelse-tid") for li in rader), "datum och tid på en egen rad"

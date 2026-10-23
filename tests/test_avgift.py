@@ -29,7 +29,8 @@ def test_avgift_from_settings():
         conn.close()
 
 def test_avgift_none_when_missing():
-    """Fee should be None when settings are missing."""
+    """Ändrat 2026-10-23 (användaren: "som standard, sätt alltid kommun/stats avgifter"): en ny databas får statens
+    avgifter. Tömmer skolan fälten tas ingen avgift ut (None), och de fylls inte i igen."""
     import diarium.service as service
     import diarium.db as db
     
@@ -39,7 +40,12 @@ def test_avgift_none_when_missing():
         conn.row_factory = sqlite3.Row
         db.init_db(conn)
         
-        # No fee settings
+        assert {r[0]: r[1] for r in conn.execute("SELECT nyckel, varde FROM installning WHERE nyckel LIKE 'avgift_%'")} \
+            == {**service.STATENS_AVGIFTER, "avgift_standard_satt": "1"}
+        assert service.get_avgift(conn, 9) == 0.0 and service.get_avgift(conn, 10) == 50.0 and service.get_avgift(conn, 12) == 54.0
+        conn.execute("UPDATE installning SET varde = '' WHERE nyckel IN ('avgift_fri_sidor', 'avgift_grund_kr', 'avgift_kopia_kr_per_sida')")
+        conn.commit()
+        db.init_db(conn)
         avgift = service.get_avgift(conn, 2)
         assert avgift is None, f"Expected None, got {avgift}"
         conn.close()
@@ -58,7 +64,8 @@ def test_avgift_raknar_sidor_inte_filer(tmp_path):
     sha = store.write(d.tobytes())
     conn.execute("INSERT INTO handling (riktning, allman_status, beskrivning) VALUES ('INKOMMEN','ALLMAN','x')")
     conn.execute("INSERT INTO fil (handling_id, sha256, mime, roll, skapad_at) VALUES (1, ?, 'application/pdf', 'ORIGINAL', '2027-01-01')", (sha,))
-    conn.execute("INSERT INTO installning (nyckel, varde) VALUES ('avgift_kopia_kr_per_sida', '2'), ('avgift_fri_sidor', '1')")
+    conn.execute("DELETE FROM installning WHERE nyckel = 'avgift_grund_kr'")  # statens grundavgift är standard sedan 2026-10-23
+    conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('avgift_kopia_kr_per_sida', '2'), ('avgift_fri_sidor', '1')")
     assert rakna_sidor(conn, store, [1]) == 3
     assert get_avgift(conn, 3) == 4.0
     assert get_avgift(conn, 1) == 0.0

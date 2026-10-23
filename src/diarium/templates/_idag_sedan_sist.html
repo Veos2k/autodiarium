@@ -1,6 +1,7 @@
 {% if sedan_sist %}
-<section class="kort" id="sedan-sist" aria-labelledby="sedan-sist-rubrik">
-<h2 id="sedan-sist-rubrik">Sedan sist</h2>
+{# Hopfälld från början (användaren 2026-10-23); antalet står i rubriken. #}
+<details class="kort fallbar" id="sedan-sist">
+<summary><h2 id="sedan-sist-rubrik">Sedan sist</h2> <span class="begaran-meta">{{ sedan_sist | length }} {{ "händelse" if sedan_sist | length == 1 else "händelser" }}</span></summary>
 <ul class="handelser">
 {% for n in sedan_sist[:10] %}
 <li>{% if n.lank %}<a href="{{ n.lank }}">{{ n.skal }}</a>{% else %}{{ n.skal }}{% endif %}<small class="handelse-tid">{{ n.ts | datum }}</small></li>
@@ -10,7 +11,7 @@
 <p><a href="/sedan-sist">Visa alla {{ sedan_sist | length }} händelser</a></p>
 {% endif %}
 <button type="button" class="sekundar" hx-post="/api/notiser/lasta" hx-disabled-elt="this">Markera som lästa</button>
-</section>
+</details>
 {% else %}
 <section class="kort tom" id="sedan-sist" aria-labelledby="sedan-sist-rubrik"><h2 id="sedan-sist-rubrik">Sedan sist</h2> <span class="tom-text">Inget nytt sedan sist.</span></section>
 {% endif %}

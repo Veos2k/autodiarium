@@ -852,6 +852,17 @@ def init_db(conn):
             conn.execute("UPDATE handling SET bevaras_till = NULL WHERE gallrad_at IS NULL AND bevaras_till IS NOT NULL "
                          "AND process_kod IN (SELECT kod FROM process WHERE bevarandetid_ar IS NULL)")
             conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('bevaras_alltid_rattat', '1')")
+    # Avgifter för kopior: statens avgifter (avgiftsförordningen 1992:191 15–16 §§) från början, när skolan inte har
+    # satt några (användaren 2026-10-23: "som standard, sätt alltid kommun/stats avgifter"). En gång: tömmer
+    # systemadministratören fälten efteråt tas ingen avgift ut.
+    if not conn.execute("SELECT 1 FROM installning WHERE nyckel = 'avgift_standard_satt'").fetchone():
+        from .service import STATENS_AVGIFTER
+        satta = conn.execute("SELECT COUNT(*) FROM installning WHERE nyckel IN ('avgift_fri_sidor', 'avgift_grund_kr', "
+                             "'avgift_kopia_kr_per_sida') AND COALESCE(varde, '') <> ''").fetchone()[0]
+        with conn:
+            if not satta:
+                conn.executemany("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES (?, ?)", STATENS_AVGIFTER.items())
+            conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('avgift_standard_satt', '1')")
     # Migrera gamla FORSLAG_KLART till NY (överlämningen är borttagen).
     conn.execute("UPDATE begaran SET status = 'NY' WHERE status = 'FORSLAG_KLART'")
     # FTS v2: dokumentets text följer med även efter klassning (äldre versioner tappade den).

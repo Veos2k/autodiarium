@@ -1945,3 +1945,22 @@ document.addEventListener('click', e => {
     if (!k) return;
     k.parentElement.querySelectorAll('[data-klassknapp]').forEach(b => b.setAttribute('aria-pressed', String(b === k)));
 });
+
+// Huvudmannens uppgifter från Skolverkets register (användaren 2026-10-23): de valda förslagen fylls i formuläret,
+// som sparar sig självt (data-autospara lyssnar på input och change).
+document.addEventListener('click', e => {
+    const k = e.target.closest && e.target.closest('[data-hamta-fyll]');
+    if (!k) return;
+    const ruta = k.closest('.hamta-svar');
+    let n = 0;
+    ruta.querySelectorAll('[data-hamta-falt]:checked').forEach(c => {
+        const f = document.getElementById(c.dataset.hamtaFalt);
+        if (!f) return;
+        f.value = c.value; n++;
+        f.dispatchEvent(new Event('input', {bubbles: true})); f.dispatchEvent(new Event('change', {bubbles: true}));
+    });
+    ruta.innerHTML = '';
+    const p = document.createElement('p'); p.className = 'notis klar'; p.setAttribute('role', 'status');
+    p.textContent = n ? `${n} ${n === 1 ? 'uppgift är ifylld' : 'uppgifter är ifyllda'} och sparas nu. Kontrollera dem i formuläret nedanför.` : 'Inget valdes.';
+    ruta.append(p);
+});

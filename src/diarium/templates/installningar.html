@@ -16,6 +16,15 @@
 <p class="grupp-text">Uppgifterna om skolan och hur diariet ser ut.</p>
 <details class="installning">
 <summary><h3>Huvudman</h3><span class="kort-om">Skolans och huvudmannens uppgifter</span></summary>
+{# Användaren 2026-10-23: AI-stödet hämtar uppgifterna, till exempel från organisationsnumret. #}
+<form class="hamta-huvudman" hx-get="/api/installningar/huvudman/hamta" hx-target="#huvudman-forslag" hx-disabled-elt="find button">
+    <div class="form-row"><label for="hamta-orgnr">Hämta uppgifterna: organisationsnummer eller skolenhetskod</label>
+    <small class="hjalp" id="hamta-orgnr-hjalp">Uppgifterna hämtas från Skolverkets register och skolans webbplats. Du ser dem innan något fylls i.</small>
+    <div class="hamta-rad"><input type="text" id="hamta-orgnr" name="orgnr" inputmode="numeric" autocomplete="off" value="{{ huvudman_orgnr }}" placeholder="212000-0142" aria-describedby="hamta-orgnr-hjalp">
+    <button type="submit" class="sekundar">Hämta</button></div></div>
+    <p class="notis ai-arbetar skickar" role="status"><span class="snurra" aria-hidden="true"></span><span>Hämtar från Skolverkets register …</span></p>
+</form>
+<div id="huvudman-forslag" aria-live="polite"></div>
 <form data-autospara hx-post="/api/installningar/uppgifter" hx-disabled-elt="button"
       hx-trigger="input delay:800ms, change"
       hx-target="#sparat-huvudman">
@@ -97,7 +106,7 @@
 
 <details class="installning" id="avgifter">
 <summary><h3>Avgifter för kopior</h3><span class="kort-om">Pris per sida, gratis sidor, Swish</span></summary>
-<p>Fyll i den avgift som styrelsen har fastställt. Läsa på plats är alltid gratis (29 kap. 16 b § skollagen). Är fälten tomma tas ingen avgift ut, och beslutet och svaret säger det. Annars räknar systemet avgiften när beslutet fattas och skriver den i beslutet och svaret, med Swishnumret.</p>
+<p>Från början gäller statens avgifter, som de flesta kommuner också följer. Ändra dem om styrelsen har fastställt andra. Läsa på plats är alltid gratis (29 kap. 16 b § skollagen). Är fälten tomma tas ingen avgift ut, och beslutet och svaret säger det. Annars räknar systemet avgiften när beslutet fattas och skriver den i beslutet och svaret, med Swishnumret.</p>
 <div class="avgift-nu" role="status">
 {% if avgift_sammanfattning %}
 <p><strong>Så räknas avgiften nu:</strong> {{ avgift_sammanfattning }}.{% if avgift_statens %} <span class="badge">Statens avgifter</span>{% endif %}</p>

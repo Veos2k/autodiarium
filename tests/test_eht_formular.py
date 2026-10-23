@@ -334,8 +334,9 @@ def test_mallen_skrivs_efter_arendet_och_annars_den_vanliga(env, monkeypatch):
     monkeypatch.setattr(agent, "ask_llm", tyst)
     r = client.post(url, headers=cid(client), data={"_falt": "vad"})
     assert r.json()["ai"] is False and r.json()["text"].startswith("Vad eleven berättar:")
-    # AI-stödets egna fält (frågorna) har ingen mall.
-    assert client.post(url, headers=cid(client), data={"_falt": "fragor"}).json() == {"text": "", "ai": False}
+    # Frågorna är rader sedan 2026-10-23 (ett textfält finns bara i svaren, och de har ingen mall).
+    assert client.post(url, headers=cid(client), data={"_falt": "fragor"}).status_code == 400
+    assert client.post(url, headers=cid(client), data={"_falt": "fragor-0-svar"}).json() == {"text": "", "ai": False}
     # Revisorn och registratorn kommer inte åt det.
     logga_in(client, "REVISOR")
     assert client.post(url, headers=cid(client), data={"_falt": "vad"}).status_code == 403
@@ -374,3 +375,40 @@ def test_motiveringens_rubriker_star_fast_och_far_arendets_fraga(env, monkeypatc
     svar["fraga"] = "Hanna blev kränkt, det är klart"  # ett svar, inte en fråga: den vanliga mallen
     r = client.post(url, headers=cid(client), data={"_falt": "motivering"}).json()
     assert r["ai"] is False and r["text"].startswith("Det som talar för:\n")
+
+
+def test_fragorna_ar_rader_och_ai_stodet_slar_ihop_samma_fraga(env, monkeypatch):
+    """Användaren 2026-10-23: en fråga per rad, lätt att svara på en i taget. Frågorna ska lirka fram orsaken och leda
+    till en lösning för eleverna."""
+    from diarium import agent
+    client, db = env
+    logga_in(client, "EHT")
+    aid = nytt_krankningsarende(client)
+    uid = uppgift(db, aid, "UTRED")
+    sett = {}
+
+    async def ask_llm(prompt, system, schema, tank=False):
+        sett["prompt"], sett["schema"] = prompt, schema
+        return {"fragor": [{"till": "Lina", "fraga": "Vad hände precis innan?"}, {"till": "Max", "fraga": "Vad hände precis innan?"},
+                           {"till": "Lina", "fraga": "Vad behöver du för att det ska bli bra igen?"}],
+                "plats": "", "former": [], "grund": ""}
+    monkeypatch.setattr(agent, "ask_llm", ask_llm)
+    s = sida(client, aid, uid)
+    rad = s.select_one("fieldset.eht-rader")
+    assert rad.select_one(".eht-rad-rubrik").get_text() == "Fråga 1" and rad.find("input", attrs={"name": "fragor-0-fraga"})
+    assert rad.find("textarea", attrs={"name": "fragor-0-svar"}) and "Fler frågor" in rad.get_text()
+    assert client.post(f"/api/eht/arenden/{aid}/uppgifter/{uid}/ai", headers=cid(client)).status_code == 204
+    assert "svar" not in sett["schema"]["properties"]["fragor"]["items"]["properties"], "svaren skriver människan"
+    assert "Vad som hände precis innan" in sett["prompt"] and "skuldfrågor" in sett["prompt"]
+    s = sida(client, aid, uid)
+    assert s.find("input", attrs={"name": "fragor-0-till"})["value"] == "Lina och Max, var för sig"
+    assert s.find("input", attrs={"name": "fragor-0-fraga"})["value"] == "Vad hände precis innan?"
+    assert s.find("input", attrs={"name": "fragor-1-fraga"})["value"] == "Vad behöver du för att det ska bli bra igen?"
+    # Samtalsraderna heter Samtal 1, 2 … (förut en siffra i en cirkel).
+    assert [p.get_text() for p in s.select("fieldset.eht-rader")[1].select(".eht-rad-rubrik")][:2] == ["Samtal 1", "Samtal 2"]
+
+
+def test_gammalt_fragetext_blir_rader():
+    from diarium.eht_mallar import normalisera
+    v = normalisera("UTRED", {"fragor": "Vad hände? Var det första gången?\nHur mår du nu?"})
+    assert [r["fraga"] for r in v["fragor"]] == ["Vad hände?", "Var det första gången?", "Hur mår du nu?"]

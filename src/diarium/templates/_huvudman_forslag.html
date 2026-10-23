@@ -1,0 +1,35 @@
+{# Förslag till huvudmannens uppgifter (api.installningar_huvudman_hamta, huvudman_hamta.py). Inget är sparat än. #}
+{% if svar.fel %}
+<p class="fel" role="alert">{{ svar.fel }}</p>
+{% else %}
+<div class="hamta-svar">
+{% if svar.skolor and not svar.skolenhet %}
+<form class="hamta-skola" hx-get="/api/installningar/huvudman/hamta" hx-target="#huvudman-forslag" hx-disabled-elt="find button">
+    <input type="hidden" name="orgnr" value="{{ orgnr }}">
+    <div class="form-row"><label for="hamta-skolenhet">Vilken skola är diariet för? Då hämtas också besöksadress, telefon och webbplats.</label>
+    <select id="hamta-skolenhet" name="skolenhet">
+        <option value="">Hela huvudmannen ({{ svar.skolor | length }} {{ "skola" if svar.skolor | length == 1 else "skolor" }})</option>
+        {% for kod, namn in svar.skolor %}<option value="{{ kod }}">{{ namn }}</option>{% endfor %}
+    </select></div>
+    <button type="submit" class="sekundar">Hämta skolans uppgifter</button>
+    <p class="notis ai-arbetar skickar" role="status"><span class="snurra" aria-hidden="true"></span><span>Hämtar från Skolverket och skolans webbplats …</span></p>
+</form>
+{% endif %}
+{% if rader %}
+<p><strong>Det här hittades om {{ svar.namn }}.</strong> Inget är sparat än. Bocka ur det du inte vill ha och klicka Fyll i.</p>
+<div class="tabellram"><table class="hamta-tabell">
+<thead><tr><th scope="col"><span class="visually-hidden">Använd</span></th><th scope="col">Uppgift</th><th scope="col">Förslag</th><th scope="col">Står nu</th><th scope="col">Källa</th></tr></thead>
+<tbody>
+{% for r in rader %}
+<tr><td><input type="checkbox" id="hamta-{{ r.nyckel }}" data-hamta-falt="{{ r.nyckel }}" value="{{ r.varde }}"{% if r.varde != r.nu %} checked{% endif %}></td>
+    <td><label for="hamta-{{ r.nyckel }}">{{ r.etikett }}</label></td>
+    <td>{{ r.varde }}</td>
+    <td>{% if r.nu == r.varde %}<span class="eht-meta">Samma</span>{% else %}{{ r.nu or "–" }}{% endif %}</td>
+    <td class="eht-meta">{{ r.kalla }}</td></tr>
+{% endfor %}
+</tbody></table></div>
+<button type="button" data-hamta-fyll>Fyll i de valda</button>
+{% if "huvudman_oppettider" not in (rader | map(attribute="nyckel") | list) %}<p class="ledtext">Öppettiderna hittades inte på skolans webbplats. Skriv dem själv.</p>{% endif %}
+{% endif %}
+</div>
+{% endif %}

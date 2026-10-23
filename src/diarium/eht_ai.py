@@ -36,12 +36,56 @@ def _schema(mall):
         elif f["typ"] == "rader":
             under = {}
             for u in f["falt"]:
+                if u.get("ai") is False:
+                    continue  # till exempel svaret på en fråga: det skriver bara människan
                 under[u["namn"]] = ({"type": "string", "enum": ["", *u["val"]]} if u["typ"] == "val" else {"type": "string"})
-            props[f["namn"]] = {"type": "array", "maxItems": f["antal"],
+            # Frågorna: modellen skriver ofta en rad per elev; de slås ihop efteråt (sla_ihop_fragor), så fler får plats.
+            props[f["namn"]] = {"type": "array", "maxItems": f["antal"] * (2 if f["namn"] == "fragor" else 1),
+                                **({"minItems": 6} if f["namn"] == "fragor" else {}),
                                 "items": {"type": "object", "properties": under, "required": list(under)}}
         else:
             props[f["namn"]] = {"type": "string"}
     return {"type": "object", "properties": props, "required": list(props)}
+
+
+# Frågorna i en utredning (användaren 2026-10-23): "Hela poängen är att hjälpa de inblandade, inte att det ska låta bra
+# eller enbart följa lagen." Frågorna bygger på ett relationsinriktat (restorativt) samtal och lirkar fram orsaken.
+FRAGOR_RAD = (
+    "Om fältet fragor: skriv en fråga för varje punkt nedan (7 frågor), i den ordningen, med vem frågan ställs till i "
+    "'till' (namn eller roll ur ärendet: den utsatta eleven, den andra eleven, vårdnadshavare, personal som såg det). "
+    "En fråga till flera står bara en gång, med alla i 'till', till exempel \"Lina och Max, var för sig\". Lämna "
+    "'svar' tomt. Frågorna ska hjälpa de inblandade att förstå varandra och hitta en lösning de själva kan stå bakom, "
+    "inte låta bra eller bara följa lagen.\n"
+    "1. Vad som hände, med var och ens egna ord (berätta …).\n"
+    "2. Vad som hände precis innan, och vad som ledde fram till det.\n"
+    "3. Hur det brukar vara mellan eleverna, och om något har förändrats (i gruppen, i skolan, hemma).\n"
+    "4. Vad var och en tänkte och kände då, och hur det känns nu.\n"
+    "5. Vem som har påverkats och hur, också andra än de som var med.\n"
+    "6. Vad var och en behöver för att det ska bli bra igen.\n"
+    "7. Vad var och en själv kan göra, och vad skolan kan göra, så att det inte händer igen.\n"
+    "Öppna frågor (vad, hur, berätta), en sak per fråga, enkla ord som en elev förstår. Inga ledande frågor och inga "
+    "skuldfrågor som \"varför gjorde du så?\". Använd det som står i ärendet så att frågorna blir konkreta.\n")
+
+
+def sla_ihop_fragor(rader):
+    """Samma fråga till flera blir en rad ("Gustav och Hanna, var för sig"). Den lokala modellen upprepade annars varje
+    fråga för varje elev och fyllde raderna med hälften så många frågor (prov 2026-10-23)."""
+    ut, plats = [], {}
+    for r in rader:
+        nyckel = " ".join(str(r.get("fraga") or "").lower().split()).rstrip("?.!")
+        if not nyckel:
+            continue
+        if nyckel in plats:
+            rad = ut[plats[nyckel]]
+            vem = [v for v in rad.pop("_vem") + [r.get("till") or ""] if v]
+            rad["_vem"] = list(dict.fromkeys(vem))
+        else:
+            plats[nyckel] = len(ut)
+            ut.append({**r, "_vem": [r.get("till")] if r.get("till") else []})
+    for rad in ut:
+        vem = rad.pop("_vem")
+        rad["till"] = (", ".join(vem[:-1]) + " och " + vem[-1] + ", var för sig") if len(vem) > 1 else (vem[0] if vem else "")
+    return ut
 
 
 def underlag(conn, arende_id, uppgift_id):
@@ -82,7 +126,7 @@ def stada(mall, svar, deltagar_id):
             ut[f["namn"]] = [str(x) for x in (v or []) if str(x) in deltagar_id] if isinstance(v, list) else []
         elif f["typ"] == "rader":
             rader = []
-            for r in (v if isinstance(v, list) else [])[:f["antal"]]:
+            for r in (v if isinstance(v, list) else [])[:f["antal"] * (2 if f["namn"] == "fragor" else 1)]:
                 if not isinstance(r, dict):
                     continue
                 rad = {}
@@ -143,6 +187,7 @@ async def fyll_uppgift(uppgift_id, llm=None, conn=None, ifyllt=None):
         redan = {f["etikett"]: bas[f["namn"]] for f in M.MALLAR[mall]["falt"] if not _tom(bas.get(f["namn"]))}
         prompt = (f"Formulär: {M.MALLAR[mall]['titel']}. I dag är {idag}. Datum skrivs ÅÅÅÅ-MM-DD.\n"
                   f"Fälten du fyller i:\n{falt}\n\n"
+                  + (FRAGOR_RAD + "\n" if any(f["namn"] == "fragor" for f in ai) else "")
                   + (f"Det här har en människa redan skrivit i formuläret. Det står kvar. Använd det som underlag och "
                      f"upprepa det inte:\n{json.dumps(redan, ensure_ascii=False)[:4000]}\n\n" if redan else "")
                   + f"Underlaget (ärendet):\n{text}")
@@ -160,6 +205,8 @@ async def fyll_uppgift(uppgift_id, llm=None, conn=None, ifyllt=None):
             except ValueError:
                 return False
         forslag = stada(mall, svar, deltagar_id)
+        if isinstance(forslag.get("fragor"), list):
+            forslag["fragor"] = sla_ihop_fragor(forslag["fragor"])[:8]
         # Bara AI-fälten, och bara där inget står: det som människan har skrivit står kvar.
         utkast = dict(bas)
         for f in ai:

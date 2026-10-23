@@ -43,12 +43,23 @@ SKADA_ATGARDER = ("Samtal med eleven", "Samtal med vårdnadshavare", "Kontakt me
                   "Ökad vuxennärvaro på platsen", "Disciplinär åtgärd (skollagen 5 kap.)", "Krav på ersättning för skadan",
                   "Utredning om särskilt stöd (3 kap. 7 §)", "Anmälan till socialtjänsten", "Polisanmälan", "Egen åtgärd")
 
-_SAMTAL = {"namn": "samtal", "typ": "rader", "etikett": "Samtal och möten", "antal": 4,
+_SAMTAL = {"namn": "samtal", "typ": "rader", "etikett": "Samtal och möten", "antal": 4, "rad": "Samtal",
+           "fler": "Lägg till fler samtal (upp till 4)",
            "hjalp": "En rad per samtal. Skriv det viktigaste som sades; Formulera om med AI-stödet gör texten saklig.",
            "falt": [{"namn": "med", "typ": "rad", "etikett": "Med vem", "lista": "deltagare"},
                     {"namn": "datum", "typ": "datum", "etikett": "Datum"},
                     {"namn": "satt", "typ": "val", "etikett": "Hur", "val": SATT},
                     {"namn": "text", "typ": "text", "etikett": "Vad sades", "renskriv": True}]}
+
+# Frågorna i utredningen (användaren 2026-10-23): en fråga per rad, med vem den ställs till och ett svar, så att det är
+# lätt att ta dem en i taget. AI-stödet föreslår vem och fråga ("ai": False: svaret skriver bara människan).
+_FRAGOR = {"namn": "fragor", "typ": "rader", "etikett": "Frågor att ställa", "antal": 8, "rad": "Fråga", "fler": "Fler frågor",
+           "vem": "AI-stödet föreslår frågorna, du skriver svaren",
+           "hjalp": "Frågor som hjälper er att förstå varför det hände och vad som skulle göra det bättre för eleverna. "
+                    "Ändra, ta bort eller lägg till frågor. Skriv svaret under varje fråga; stödord räcker.",
+           "falt": [{"namn": "till", "typ": "rad", "etikett": "Till vem", "lista": "deltagare"},
+                    {"namn": "fraga", "typ": "rad", "etikett": "Fråga"},
+                    {"namn": "svar", "typ": "text", "etikett": "Svar", "renskriv": True, "ai": False}]}
 
 MALLAR = {
     "INFORMERA_REKTOR": {
@@ -79,8 +90,7 @@ MALLAR = {
         "hjalp": "Prata med eleven, de inblandade och vårdnadshavarna. AI-stödet föreslår frågor och fyller i det som "
                  "står i ärendet; skriv in det som sades.",
         "falt": [
-            {"namn": "fragor", "typ": "text", "etikett": "Frågor att ställa", "renskriv": True,
-             "hjalp": "Förslag från AI-stödet. Ändra fritt; frågorna sparas med utredningen."},
+            _FRAGOR,
             _SAMTAL,
             {"namn": "plats", "typ": "val", "etikett": "Var hände det?", "val": PLATSER},
             {"namn": "former", "typ": "flerval", "etikett": "Hur?", "val": FORMER},
@@ -94,7 +104,7 @@ MALLAR = {
         "titel": "Bestäm åtgärder", "knapp": "Spara åtgärderna", "dokument": "Beslut om åtgärder mot kränkande behandling",
         "hjalp": "Varje åtgärd blir en uppgift med datum. Vem som gör den kan vara vem som helst i personalen.",
         "falt": [
-            {"namn": "atgarder", "typ": "rader", "etikett": "Åtgärder", "antal": 5,
+            {"namn": "atgarder", "typ": "rader", "etikett": "Åtgärder", "antal": 5, "rad": "Åtgärd", "fler": "Fler åtgärder",
              "falt": [{"namn": "atgard", "typ": "val", "etikett": "Åtgärd", "val": ATGARDER},
                       {"namn": "egen", "typ": "rad", "etikett": "Beskriv (vid egen åtgärd)"},
                       {"namn": "vem", "typ": "rad", "etikett": "Vem gör det", "lista": "personal"},
@@ -172,8 +182,7 @@ MALLAR = {
         "hjalp": "Skollagen 5 kap. 9 §: rektorn ser till att saken utreds, i samråd med elevens vårdnadshavare. Låt eleven "
                  "berätta sin version. AI-stödet föreslår frågor; skriv in det som sades.",
         "falt": [
-            {"namn": "fragor", "typ": "text", "etikett": "Frågor att ställa", "renskriv": True,
-             "hjalp": "Förslag från AI-stödet. Ändra fritt; frågorna sparas med utredningen."},
+            _FRAGOR,
             _SAMTAL,
             {"namn": "vad", "typ": "text", "etikett": "Vad har hänt, enligt utredningen?", "renskriv": True, "krav": True},
             {"namn": "vardnadshavare", "typ": "val", "etikett": "Har ni haft samråd med vårdnadshavarna?", "val": JA_NEJ, "krav": True},
@@ -191,7 +200,7 @@ MALLAR = {
         "hjalp": "Skollagen 5 kap. 10 §: utifrån utredningen ser rektorn till att åtgärder görs så att eleven ändrar sitt "
                  "beteende. Varje åtgärd blir en uppgift med datum.",
         "falt": [
-            {"namn": "atgarder", "typ": "rader", "etikett": "Åtgärder", "antal": 5,
+            {"namn": "atgarder", "typ": "rader", "etikett": "Åtgärder", "antal": 5, "rad": "Åtgärd", "fler": "Fler åtgärder",
              "falt": [{"namn": "atgard", "typ": "val", "etikett": "Åtgärd", "val": SKADA_ATGARDER},
                       {"namn": "egen", "typ": "rad", "etikett": "Beskriv (vid egen åtgärd)"},
                       {"namn": "vem", "typ": "rad", "etikett": "Vem gör det", "lista": "personal"},
@@ -258,7 +267,7 @@ SYFTE = {
     "inga": "varför inga åtgärder behövs.",
     "skadat": "vad som har skadats eller förstörts, hur mycket, och vems det är (skolans eller en persons).",
     "direkt": "vad personalen gjorde på plats direkt efteråt.",
-    "fragor": "frågor att ställa i samtalen, en per rad.",
+    "fragor.svar": "svaret på en fråga i utredningen, med den tillfrågades egna ord så långt det går.",
     "svar": "svaret till den som klagade: vad som utreddes, vad skolan kom fram till och vad skolan gör.",
     "sammanfattning": "en kort sammanfattning av vad som har hänt, till huvudmannen.",
     "atgarder": "vad skolan har gjort hittills.",
@@ -274,7 +283,8 @@ def textfalt(mall, namn):
             for i in range(f["antal"]):
                 for u in f["falt"]:
                     if f"{f['namn']}-{i}-{u['namn']}" == namn and u["typ"] == "text" and u.get("renskriv"):
-                        return {"etikett": u["etikett"], "syfte": SAMTAL_SYFTE, "rad": (f["namn"], i), "mall_fran_ai": True}
+                        syfte = SAMTAL_SYFTE if f["namn"] == "samtal" else SYFTE.get(f"{f['namn']}.{u['namn']}", u["etikett"].lower() + ".")
+                        return {"etikett": u["etikett"], "syfte": syfte, "rad": (f["namn"], i), "mall_fran_ai": f["namn"] == "samtal"}
         elif f["namn"] == namn and f["typ"] == "text" and f.get("renskriv"):
             return {"etikett": f["etikett"], "syfte": SYFTE.get(namn, f["etikett"].rstrip("?").lower() + "."),
                     "rad": None, "mall_fran_ai": namn not in AI_FALT.get(mall, ())}
@@ -427,6 +437,19 @@ def sammanfattning(uppgifter):
         elif u["mall"] == "SVARA":
             delar.append("Den som klagade har fått svar.")
     return " ".join(x for x in delar if len(x) > 3)
+
+
+def normalisera(mall, varden):
+    """Äldre sparade värden i nya fältformer: "Frågor att ställa" var en text och är rader sedan 2026-10-23 (en fråga
+    per rad, uppdelad vid radbrytning och frågetecken)."""
+    import re
+    ut = dict(varden or {})
+    for f in MALLAR.get(mall, {}).get("falt", []):
+        v = ut.get(f["namn"])
+        if f["typ"] == "rader" and isinstance(v, str):
+            delar = [d.strip(" -•\t") for d in re.split(r"(?<=\?)\s+|\n+", v) if d.strip(" -•\t")]
+            ut[f["namn"]] = [{"till": "", "fraga": d[:200], "svar": ""} for d in delar][:f["antal"]] if f["namn"] == "fragor" else []
+    return ut
 
 
 def tomma_varden(mall):

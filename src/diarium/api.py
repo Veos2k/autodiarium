@@ -412,6 +412,30 @@ async def inlamningsmapp_ta_bort(request: Request):
     return Response(status_code=204, headers={"HX-Refresh": "true"})  # samma sida: HX-Redirect med bara #ankare laddar inte om
 
 
+@app.get("/api/installningar/huvudman/hamta")
+async def installningar_huvudman_hamta(request: Request):
+    """Hämta förslag till huvudmannens uppgifter från Skolverkets register och skolans webbplats (användaren
+    2026-10-23). Inget sparas: fragmentet visar förslagen, och knappen fyller i formuläret (som sparar sig självt)."""
+    from .huvudman_hamta import hamta
+    from .ui import UPPGIFTER, render_template
+    require_role(request, "ADMIN")
+    form = request.query_params  # en GET: inget ändras, och sidan laddas inte om (app.js)
+    text = str(form.get("orgnr", ""))[:40]
+    skolenhet = str(form.get("skolenhet", ""))
+    skolenhet = skolenhet if re.fullmatch(r"\d{8}", skolenhet) else None
+    svar = await hamta(text, skolenhet, os.environ.get("BRAVE_API_KEY") or None)
+    conn = get_db()
+    try:
+        nu = {r[0]: r[1] for r in conn.execute("SELECT nyckel, varde FROM installning WHERE nyckel LIKE 'huvudman_%'")}
+    finally:
+        conn.close()
+    etikett = {n: e for n, _, e in UPPGIFTER}
+    rader = [{"nyckel": k, "etikett": etikett[k], "varde": v, "kalla": kalla, "nu": nu.get(k) or ""}
+             for k, (v, kalla) in svar["forslag"].items() if k in etikett and v]
+    html = render_template("_huvudman_forslag.html", {"svar": svar, "rader": rader, "orgnr": text})
+    return Response(html, media_type="text/html")  # också ett fel visas i fragmentet, vid sökrutan
+
+
 @app.post("/api/installningar/uppgifter")
 async def installningar_uppgifter_post(request: Request):
     """Spara huvudmannens uppgifter (endast ADMIN)."""

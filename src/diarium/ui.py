@@ -3909,6 +3909,7 @@ def register_ui_routes(app):
             "portal": settings.get("portal", "av"),
             "kammarratt": settings.get("kammarratt", ""), "standard_kammarratt": STANDARD_KAMMARRATT,
             "huvudman_storlek": settings.get("huvudman_storlek", ""),
+            "huvudman_orgnr": settings.get("huvudman_orgnr", ""),
             "fyra_ogon": settings.get("fyra_ogon") == "1",
             "anvandare": anvandare, "deleg": deleg, "utkast": utkast, "med_ratt": med_ratt, "aterk": aterk, "avbrutna": avbrutna,
             "traffsakerhet": traffsakerhet, "falt_namn": FALT_NAMN,

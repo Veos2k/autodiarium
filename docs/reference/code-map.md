@@ -76,6 +76,7 @@ pyproject.toml, uv.lock the package, its commands and the exact library versions
 | `leverans.py` | Representatives and powers of attorney, the rule for when secret documents are released (`kanslig_utlamning`), and the secure delivery steps: registered letter, receipt, ID check |
 | `epost.py` | Sending the reply by SMTP |
 | `konto.py` | The account rules from the user's 2026-10-12 schema: the Swedish word list, six-word passwords, scrypt hashes, one-time links and codes with their limits |
+| `huvudman_hamta.py` | Suggestions for the principal organiser's details under Settings: Skolverket's open Skolenhetsregistret API, the school's web page read by the local AI (opening hours, only figures that are on the page), Brave Search if `BRAVE_API_KEY` is set. Public addresses only. Nothing is saved |
 | `ihp.py` | The information management plan: template with one row per document type, drafts, AI review and changes, activation when the board's signed plan is registered |
 | `katalog.py` | Loading the content folder: secrecy catalogue, plan, handbooks, templates, law wiki (with approved updates), themes |
 | `lagkallor.py` | Keeping the law wiki current: downloading law texts, comparing paragraphs, AI drafts, approval |

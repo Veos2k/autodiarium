@@ -18,7 +18,7 @@
 {% endif %}
 {%- endmacro %}
 {% macro vem(f) -%}
-{% if oppet and not gjord %}{% if f in ai_falt %} <span class="vem-fyller ai">AI-stödet fyller i</span>{% elif f in du_skriver %} <span class="vem-fyller du">Du skriver</span>{% endif %}{% endif %}
+{% if oppet and not gjord %}{% if f.vem %} <span class="vem-fyller ai">{{ f.vem }}</span>{% elif f in ai_falt %} <span class="vem-fyller ai">AI-stödet fyller i</span>{% elif f in du_skriver %} <span class="vem-fyller du">Du skriver</span>{% endif %}{% endif %}
 {%- endmacro %}
 {% macro sjalv_text() -%}
 <p class="eht-ai-steg"><strong>Du skriver själv</strong> {% for f in du_skriver %}”{{ f.etikett }}”{% if loop.revindex == 2 %} och {% elif not loop.last %}, {% endif %}{% endfor %}{% if not du_skriver %}formuläret{% endif %}: det är sådant som bara du vet, till exempel vad som sades i ett samtal.</p>
@@ -83,13 +83,14 @@ Läs det, ändra det som inte stämmer och klicka {{ mall.knapp }}.</div>
     {% if f.hjalp and (f.hjalp | length < 40) %}<p class="ledtext">{{ f.hjalp }}</p>{% endif %}
     {% set fyllda = (v | length) if v else 0 %}
     {% for i in range(f.antal) %}{% set r = (v[i] if v and i < v | length else {}) %}
-    {% if i == [fyllda, 1] | max and not gjord %}<details class="eht-fler"><summary>Fler rader</summary>{% endif %}
+    {% if i == [fyllda, 1] | max and not gjord %}<details class="eht-fler"><summary>{{ f.fler or "Fler rader" }}</summary>{% endif %}
     {% if not (gjord and not r) %}
-    <div class="eht-rad">
-        <span class="eht-radnr" aria-hidden="true">{{ i + 1 }}</span>
+    {# Användaren 2026-10-23: siffran i en cirkel var otydlig. Varje rad har en rubrik: "Samtal 1", "Fråga 2". #}
+    <div class="eht-rad" role="group" aria-labelledby="rad-{{ f.namn }}-{{ i }}">
+        <p class="eht-rad-rubrik" id="rad-{{ f.namn }}-{{ i }}">{{ f.rad or "Rad" }} {{ i + 1 }}</p>
         <div class="eht-rad-falt">
         {% for uf in f.falt %}
-        <div class="form-row eht-falt eht-{{ uf.typ }}"><label for="f-{{ f.namn }}-{{ i }}-{{ uf.namn }}">{{ uf.etikett }}</label>
+        <div class="form-row eht-falt eht-{{ uf.typ }} eht-falt-{{ uf.namn }}"><label for="f-{{ f.namn }}-{{ i }}-{{ uf.namn }}">{{ uf.etikett }}</label>
             {{ falt(uf, f.namn ~ "-" ~ i ~ "-" ~ uf.namn, r.get(uf.namn), "f-" ~ f.namn ~ "-" ~ i ~ "-" ~ uf.namn) }}</div>
         {% endfor %}
         </div>

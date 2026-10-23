@@ -2197,3 +2197,24 @@ button.ta-bort-elev:hover, button.ta-bort-elev:focus-visible { background: color
 .eht-klasser .klass-oppna { margin-top: auto; padding-top: .45rem; border-top: 1px solid var(--border); font-size: .85rem;
   color: var(--warn); font-weight: 600; }
 .eht-klasser .klass-oppna.inga { color: var(--muted); font-weight: 400; }
+
+/* Raderna i ett formulär (samtal, frågor, åtgärder) har en rubrik i stället för en siffra i en cirkel (2026-10-23). */
+.eht-rad { grid-template-columns: 1fr; gap: .35rem; }
+.eht-rad-rubrik { margin: 0; font-weight: 700; font-size: .95rem; color: var(--primary); }
+details.eht-fler > summary { font-weight: 600; color: var(--primary); }
+
+/* Ett val (select) var en pixel lägre än textfälten bredvid (användaren 2026-10-23, skärmbild). Samma höjd i raderna. */
+.eht-rad-falt select, .eht-rad-falt input:not([type=checkbox]):not([type=radio]), .eht-rad-falt .datum-kalender,
+.form-row > select { min-height: 2.875rem; box-sizing: border-box; }
+/* Frågorna: vem till vänster, frågan bred bredvid, svaret under. */
+.eht-rad-falt:has(.eht-falt-fraga) { grid-template-columns: minmax(9rem, 14rem) 1fr; }
+@media (max-width: 640px) { .eht-rad-falt:has(.eht-falt-fraga) { grid-template-columns: 1fr; } }
+.eht-falt-fraga input { width: 100%; max-width: none; }
+
+/* Hämta huvudmannens uppgifter (2026-10-23). */
+form.hamta-huvudman, #huvudman-forslag { margin-bottom: 1rem; }
+.hamta-rad { display: flex; gap: .5rem; align-items: stretch; flex-wrap: wrap; }
+.hamta-rad input { flex: 1 1 14rem; max-width: 20rem; }
+.hamta-tabell td, .hamta-tabell th { vertical-align: top; padding: .4rem .6rem; text-align: left; }
+#huvudman-forslag:empty { display: none; }
+.hamta-svar [data-hamta-fyll] { margin: .75rem 0 .5rem; }

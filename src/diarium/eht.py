@@ -49,9 +49,9 @@ def forifyll(conn, arende, uppgift):
     mall = uppgift["mall"]
     d = uppgift["data_"]
     if d.get("varden"):
-        return d["varden"], "GJORD"
+        return M.normalisera(mall, d["varden"]), "GJORD"
     if d.get("utkast"):
-        return {**M.tomma_varden(mall), **d["utkast"]}, d.get("utkast_av")
+        return M.normalisera(mall, {**M.tomma_varden(mall), **d["utkast"]}), d.get("utkast_av")
     varden = M.tomma_varden(mall)
     kalla = None
     # Ärendet kom in som en anmälan på webben: det första formuläret får det anmälan sa (samma fältnamn).
