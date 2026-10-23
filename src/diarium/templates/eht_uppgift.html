@@ -10,12 +10,23 @@
 {% macro falt(f, namn, varde, id) -%}
 {% if f.typ == "datum" %}<input type="date" id="{{ id }}" name="{{ namn }}" value="{{ varde or "" }}"{% if f.krav %} required{% endif %}{% if gjord %} disabled{% endif %}>
 {% elif f.typ == "rad" %}<input type="text" id="{{ id }}" name="{{ namn }}" value="{{ varde or "" }}" maxlength="200" autocomplete="off"{% if f.lista %} list="lista-{{ f.lista }}"{% endif %}{% if gjord %} disabled{% endif %}>
-{% elif f.typ == "text" %}<textarea id="{{ id }}" name="{{ namn }}" rows="{{ 3 if namn.count("-") else 4 }}"{% if f.renskriv and not gjord %} data-formulera="anteckning" data-renskriv{% if malltexter.get(namn) %} data-mall="{{ malltexter[namn] }}"{% endif %}{% endif %}{% if f.krav %} required{% endif %}{% if gjord %} disabled{% endif %}>{{ varde or "" }}</textarea>
+{% elif f.typ == "text" %}<textarea id="{{ id }}" name="{{ namn }}" rows="{{ 3 if namn.count("-") else 4 }}"{% if f.renskriv and not gjord %} data-formulera="anteckning" data-renskriv data-formulera-url="/api/eht/arenden/{{ arende.id }}/uppgifter/{{ u.id }}/formulera"{% if namn in skriv_sjalv %} data-mall-url="/api/eht/arenden/{{ arende.id }}/uppgifter/{{ u.id }}/mall"{% endif %}{% if malltexter.get(namn) %} data-mall="{{ malltexter[namn] }}"{% endif %}{% endif %}{% if f.krav %} required{% endif %}{% if gjord %} disabled{% endif %}>{{ varde or "" }}</textarea>
 {% elif f.typ == "val" %}<select id="{{ id }}" name="{{ namn }}"{% if f.krav %} required{% endif %}{% if gjord %} disabled{% endif %}>
     <option value="">{{ "Klicka för att välja" if f.krav else "–" }}</option>
     {% for v in f.val %}<option{% if v == varde %} selected{% endif %}>{{ v }}</option>{% endfor %}
 </select>
 {% endif %}
+{%- endmacro %}
+{% macro vem(f) -%}
+{% if oppet and not gjord %}{% if f in ai_falt %} <span class="vem-fyller ai">AI-stödet fyller i</span>{% elif f in du_skriver %} <span class="vem-fyller du">Du skriver</span>{% endif %}{% endif %}
+{%- endmacro %}
+{% macro sjalv_text() -%}
+<p class="eht-ai-steg"><strong>Du skriver själv</strong> {% for f in du_skriver %}”{{ f.etikett }}”{% if loop.revindex == 2 %} och {% elif not loop.last %}, {% endif %}{% endfor %}{% if not du_skriver %}formuläret{% endif %}: det är sådant som bara du vet, till exempel vad som sades i ett samtal.</p>
+<ol class="eht-ai-sa">
+    {% if skriv_sjalv %}<li>Klicka <strong>Föreslå rubriker med AI-stödet</strong> under fältet. Rubrikerna passar det som står i ärendet.</li>{% endif %}
+    <li>Skriv under rubrikerna. Stödord räcker.</li>
+    <li>Klicka <strong>Formulera om med AI-stödet</strong>. Det blir hela, sakliga meningar, med alla fakta kvar. Pilen i fältet tar tillbaka din egen text.</li>
+</ol>
 {%- endmacro %}
 {% block content %}
 <p class="ledtext eht-uppgift-om"><a href="/eht/arenden/{{ arende.id }}">{{ arende.arende_nr }}</a> · {{ arende.rubrik }}
@@ -43,19 +54,21 @@ Läs det, ändra det som inte stämmer och klicka {{ mall.knapp }}.</div>
    nedanför är låst så länge. #}
 {% set hela = ai_falt | length == mall.falt | length %}
 <div class="eht-ai-panel" id="eht-ai">
-    <p>{% if kalla == "AI" %}Vill du ha ett nytt förslag, till exempel efter en ny anteckning i ärendet?{% else %}AI-stödet kan fylla i {% if hela %}formuläret{% else %}{{ "fältet" if ai_falt | length == 1 else "fälten" }} {% for f in ai_falt %}”{{ f.etikett }}”{% if loop.revindex == 2 %} och {% elif not loop.last %}, {% endif %}{% endfor %}{% endif %} utifrån det som står i ärendet: anmälan, mejl, anteckningar och tidigare formulär.{% endif %}
-    Det du redan har skrivit står kvar och används som underlag.{% if not hela %} Resten skriver du själv.{% endif %} Det tar en dryg minut.</p>
+    {# Användaren 2026-10-23: "man vet inte vad man måste fylla i för att få hjälp av AI". Två delar: det AI-stödet
+       fyller i ur ärendet, och det du skriver själv, med rubriker från AI-stödet och Formulera om. #}
+    <p class="eht-ai-steg"><strong>AI-stödet fyller i</strong> {% if hela %}formuläret{% else %}{% for f in ai_falt %}”{{ f.etikett }}”{% if loop.revindex == 2 %} och {% elif not loop.last %}, {% endif %}{% endfor %}{% endif %} utifrån det som står i ärendet: anmälan, mejl, anteckningar och tidigare formulär.
+    Det du redan har skrivit står kvar och används som underlag. Det tar en dryg minut.</p>
     <form hx-post="/api/eht/arenden/{{ arende.id }}/uppgifter/{{ u.id }}/ai" hx-include="#eht-formular" hx-disabled-elt="find button" class="eht-ai-form">
         <button type="submit" class="{{ "sekundar" if kalla == "AI" else "" }}">{{ "Fyll i igen med AI-stödet" if kalla == "AI" else "Fyll i med AI-stödet" }}</button>
         <p class="notis ai-arbetar skickar" role="status"><span class="snurra" aria-hidden="true"></span>
         <span>AI-stödet läser ärendet och fyller i formuläret. Det tar en dryg minut. Sidan uppdateras själv när det är klart.</span></p>
     </form>
+    {% if du_skriver %}<div class="eht-ai-del">{{ sjalv_text() }}</div>{% endif %}
 </div>
 {% elif oppet and not gjord %}
 {# Ny information (ett samtal, hur det är nu): AI-stödet har inget att fylla i från (användaren 2026-10-23). #}
 <div class="eht-ai-panel eht-sjalv" id="eht-sjalv">
-    <p><strong>Det här skriver du själv.</strong> AI-stödet vet inte vad som har hänt eller sagts sedan dess, så det har inget att fylla i.
-    {% if malltexter %}Klicka Använd mallen under ett textfält, så får du rubriker att skriva under. {% endif %}När du är klar klickar du Formulera om med AI-stödet: texten blir saklig och språket rättas, med alla fakta kvar.</p>
+    {{ sjalv_text() }}
 </div>
 {% endif %}
 
@@ -66,7 +79,7 @@ Läs det, ändra det som inte stämmer och klicka {{ mall.knapp }}.</div>
 {% for f in mall.falt %}
 {% set v = varden.get(f.namn) %}
 {% if f.typ == "rader" %}
-<fieldset class="eht-rader"><legend>{{ f.etikett }}{% if f.hjalp %}{% if f.hjalp | length >= 40 %}{% call hjalp(etikett="Om " ~ (f.etikett | lower)) %}{{ f.hjalp }}{% endcall %}{% endif %}{% endif %}</legend>
+<fieldset class="eht-rader"><legend>{{ f.etikett }}{{ vem(f) }}{% if f.hjalp %}{% if f.hjalp | length >= 40 %}{% call hjalp(etikett="Om " ~ (f.etikett | lower)) %}{{ f.hjalp }}{% endcall %}{% endif %}{% endif %}</legend>
     {% if f.hjalp and (f.hjalp | length < 40) %}<p class="ledtext">{{ f.hjalp }}</p>{% endif %}
     {% set fyllda = (v | length) if v else 0 %}
     {% for i in range(f.antal) %}{% set r = (v[i] if v and i < v | length else {}) %}
@@ -86,7 +99,7 @@ Läs det, ändra det som inte stämmer och klicka {{ mall.knapp }}.</div>
     {% endfor %}
 </fieldset>
 {% elif f.typ in ("flerval", "deltagare") %}
-<fieldset class="eht-flerval"><legend>{{ f.etikett }}{% if f.hjalp %}{% if f.hjalp | length >= 40 %}{% call hjalp(etikett="Om " ~ (f.etikett | lower)) %}{{ f.hjalp }}{% endcall %}{% endif %}{% endif %}</legend>
+<fieldset class="eht-flerval"><legend>{{ f.etikett }}{{ vem(f) }}{% if f.hjalp %}{% if f.hjalp | length >= 40 %}{% call hjalp(etikett="Om " ~ (f.etikett | lower)) %}{{ f.hjalp }}{% endcall %}{% endif %}{% endif %}</legend>
     {% if f.hjalp and (f.hjalp | length < 40) %}<p class="ledtext">{{ f.hjalp }}</p>{% endif %}
     {% set val = f.val if f.typ == "flerval" else (deltagare | map(attribute="id") | map("string") | list) %}
     {% if f.typ == "deltagare" and not deltagare %}<p class="ledtext">Inga deltagare i ärendet än. Lägg till dem på ärendets sida.</p>{% endif %}
@@ -96,7 +109,7 @@ Läs det, ändra det som inte stämmer och klicka {{ mall.knapp }}.</div>
     {% endfor %}
 </fieldset>
 {% else %}
-<div class="form-row"><span class="eht-falt-hjalp"><label for="f-{{ f.namn }}">{{ f.etikett }}{% if f.krav and not gjord %} <span class="krav" aria-hidden="true">*</span>{% endif %}</label>{% if f.hjalp and (f.hjalp | length >= 40) %}{% call hjalp(etikett="Om " ~ (f.etikett | lower)) %}{{ f.hjalp }}{% endcall %}{% endif %}</span>
+<div class="form-row"><span class="eht-falt-hjalp"><label for="f-{{ f.namn }}">{{ f.etikett }}{% if f.krav and not gjord %} <span class="krav" aria-hidden="true">*</span>{% endif %}{{ vem(f) }}</label>{% if f.hjalp and (f.hjalp | length >= 40) %}{% call hjalp(etikett="Om " ~ (f.etikett | lower)) %}{{ f.hjalp }}{% endcall %}{% endif %}</span>
     {% if f.hjalp and (f.hjalp | length < 40) %}<small class="hjalp">{{ f.hjalp }}</small>{% endif %}
     {{ falt(f, f.namn, v, "f-" ~ f.namn) }}</div>
 {% endif %}

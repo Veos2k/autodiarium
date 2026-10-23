@@ -33,6 +33,15 @@ NASTA = ("Avsluta ärendet", "Nya åtgärder behövs")
 FRANVARO_OMFATTNING = ("Under 10 procent", "10–20 procent", "Över 20 procent", "Lång sammanhängande frånvaro")
 FRANVARO_ORSAKER = ("Hälsa", "Skolsituationen (studier, stöd)", "Relationer med andra elever", "Hemförhållanden",
                     "Ingen känd orsak", "Annat")
+# Skadegörelse (användaren 2026-10-23). Skollagen 5 kap. 9 § (lag 2025:729): vid en allvarligare förseelse ska rektorn
+# se till att saken utreds, i samråd med vårdnadshavarna; 10 §: åtgärder så att eleven ändrar sitt beteende.
+SKADA_PLATSER = ("Klassrummet", "Korridoren", "Skolgården", "Matsalen", "Toaletten", "Omklädningsrummet", "Idrottshallen",
+                 "Skolans fasad eller utemiljö", "Annan elevs eller personals saker", "Annan plats")
+VET_INTE = ("Ja", "Nej", "Inte bestämt än")
+SARSKILT_STOD = ("Nej", "Ja, en utredning om särskilt stöd inleds")
+SKADA_ATGARDER = ("Samtal med eleven", "Samtal med vårdnadshavare", "Kontakt med elevhälsan (kurator)",
+                  "Ökad vuxennärvaro på platsen", "Disciplinär åtgärd (skollagen 5 kap.)", "Krav på ersättning för skadan",
+                  "Utredning om särskilt stöd (3 kap. 7 §)", "Anmälan till socialtjänsten", "Polisanmälan", "Egen åtgärd")
 
 _SAMTAL = {"namn": "samtal", "typ": "rader", "etikett": "Samtal och möten", "antal": 4,
            "hjalp": "En rad per samtal. Skriv det viktigaste som sades; Formulera om med AI-stödet gör texten saklig.",
@@ -144,6 +153,60 @@ MALLAR = {
             {"namn": "text", "typ": "text", "etikett": "Hur ser det ut nu?", "renskriv": True, "krav": True},
             {"namn": "nasta", "typ": "val", "etikett": "Hur går vi vidare?", "val": NASTA, "krav": True},
         ]},
+    "DOKUMENTERA_SKADA": {
+        "titel": "Dokumentera skadan och informera rektorn", "knapp": "Informera rektorn nu",
+        "dokument": "Dokumentation av skadegörelse och information till rektorn",
+        "hjalp": "Skriv ner vad som har skadats medan det är färskt. Rektorn får ett meddelande i diariet och ett mejl med "
+                 "länk till ärendet. Inga namn står i mejlet.",
+        "falt": [
+            {"namn": "datum", "typ": "datum", "etikett": "När hände det?", "krav": True},
+            {"namn": "plats", "typ": "val", "etikett": "Var hände det?", "val": SKADA_PLATSER},
+            {"namn": "skadat", "typ": "text", "etikett": "Vad har skadats eller förstörts?", "renskriv": True, "krav": True},
+            {"namn": "inblandade", "typ": "deltagare", "etikett": "Vilka är inblandade?"},
+            {"namn": "vad", "typ": "text", "etikett": "Hur gick det till, enligt det ni vet nu?", "renskriv": True},
+            {"namn": "kostnad", "typ": "rad", "etikett": "Ungefärlig kostnad, om den är känd"},
+            {"namn": "direkt", "typ": "text", "etikett": "Vad gjorde personalen direkt?", "renskriv": True},
+        ]},
+    "UTRED_SKADA": {
+        "titel": "Utred skadegörelsen", "knapp": "Spara utredningen", "dokument": "Utredning om skadegörelse",
+        "hjalp": "Skollagen 5 kap. 9 §: rektorn ser till att saken utreds, i samråd med elevens vårdnadshavare. Låt eleven "
+                 "berätta sin version. AI-stödet föreslår frågor; skriv in det som sades.",
+        "falt": [
+            {"namn": "fragor", "typ": "text", "etikett": "Frågor att ställa", "renskriv": True,
+             "hjalp": "Förslag från AI-stödet. Ändra fritt; frågorna sparas med utredningen."},
+            _SAMTAL,
+            {"namn": "vad", "typ": "text", "etikett": "Vad har hänt, enligt utredningen?", "renskriv": True, "krav": True},
+            {"namn": "vardnadshavare", "typ": "val", "etikett": "Har ni haft samråd med vårdnadshavarna?", "val": JA_NEJ, "krav": True},
+            {"namn": "sarskilt_stod", "typ": "val", "etikett": "Behövs en utredning om särskilt stöd?", "val": SARSKILT_STOD,
+             "hjalp": "Skollagen 5 kap. 9 §: finns det tecken på att eleven kan behöva särskilt stöd (3 kap. 7 §) inleds "
+                      "också en sådan utredning."},
+            {"namn": "ersattning", "typ": "val", "etikett": "Begär skolan ersättning för skadan?", "val": VET_INTE,
+             "hjalp": "Vårdnadshavare kan bli skyldiga att ersätta en skada som barnet orsakar genom ett brott "
+                      "(skadeståndslagen 3 kap. 5 §). Det är huvudmannen som begär ersättningen."},
+            {"namn": "polis", "typ": "val", "etikett": "Polisanmäler skolan?", "val": VET_INTE},
+            {"namn": "bedomning", "typ": "text", "etikett": "Skolans bedömning", "renskriv": True, "krav": True},
+        ]},
+    "ATGARDER_SKADA": {
+        "titel": "Bestäm åtgärder", "knapp": "Spara åtgärderna", "dokument": "Beslut om åtgärder efter skadegörelse",
+        "hjalp": "Skollagen 5 kap. 10 §: utifrån utredningen ser rektorn till att åtgärder görs så att eleven ändrar sitt "
+                 "beteende. Varje åtgärd blir en uppgift med datum.",
+        "falt": [
+            {"namn": "atgarder", "typ": "rader", "etikett": "Åtgärder", "antal": 5,
+             "falt": [{"namn": "atgard", "typ": "val", "etikett": "Åtgärd", "val": SKADA_ATGARDER},
+                      {"namn": "egen", "typ": "rad", "etikett": "Beskriv (vid egen åtgärd)"},
+                      {"namn": "vem", "typ": "rad", "etikett": "Vem gör det", "lista": "personal"},
+                      {"namn": "senast", "typ": "datum", "etikett": "Klart senast"}]},
+            {"namn": "inga", "typ": "text", "etikett": "Om inga åtgärder behövs: varför?", "renskriv": True},
+        ]},
+    "FOLJ_UPP_SKADA": {
+        "titel": "Följ upp", "knapp": "Spara uppföljningen", "dokument": "Uppföljning av åtgärder efter skadegörelse",
+        "hjalp": "Har åtgärderna hjälpt? Behövs mer görs en ny runda åtgärder; annars är ärendet klart att avsluta.",
+        "falt": [
+            _SAMTAL,
+            {"namn": "fungerar", "typ": "val", "etikett": "Har beteendet ändrats?", "val": FUNGERAR, "krav": True},
+            {"namn": "text", "typ": "text", "etikett": "Hur ser det ut nu?", "renskriv": True, "krav": True},
+            {"namn": "nasta", "typ": "val", "etikett": "Hur går vi vidare?", "val": NASTA, "krav": True},
+        ]},
 }
 # Fälten som AI-stödet får fylla i: bara det som går att hämta ur ärendet (anmälan, mejl, anteckningar, tidigare
 # formulär). Det som är ny information (vad som sades i ett samtal, hur det är nu, skolans bedömning) skriver
@@ -157,6 +220,9 @@ AI_FALT = {
     "SVARA": ("svar",),
     "UTRED_FRANVARO": ("omfattning", "orsaker"),
     "ANMAL_HUVUDMAN_FRANVARO": ("omfattning", "sammanfattning"),
+    "DOKUMENTERA_SKADA": ("datum", "plats", "skadat", "inblandade", "vad", "kostnad", "direkt"),
+    "UTRED_SKADA": ("fragor",),
+    "ATGARDER_SKADA": ("atgarder",),
 }
 
 # Rubriker i ett tomt textfält där människan skriver själv (knappen "Använd mallen"). Sedan formulerar AI-stödet om
@@ -169,7 +235,66 @@ MALLTEXTER = {
     ("UTRED_KLAGOMAL", "bedomning"): "Skolans bedömning:\n\nVad skolan gör nu:\n",
     ("UTRED_FRANVARO", "plan"): "Vad eleven och vårdnadshavarna säger:\n\nStöd och anpassningar som skolan sätter in:\n\n"
                                 "När det följs upp:\n",
+    ("UTRED_SKADA", "vad"): "Vad eleven berättar:\n\nVad andra berättar:\n\nVad personalen har sett:\n",
+    ("UTRED_SKADA", "bedomning"): "Vad som har hänt:\n\nVarför det hände, så långt skolan vet:\n\nVad skolan gör nu:\n",
+    ("FOLJ_UPP_SKADA", "text"): "Hur det har gått sedan åtgärderna:\n\nVad eleven och vårdnadshavarna säger:\n",
     ("FOLJ_UPP_FRANVARO", "text"): "Närvaron nu:\n\nVad eleven och vårdnadshavarna säger:\n\nVad som har hjälpt, och vad som inte har det:\n",
+}
+
+
+# Vad varje textfält är till för. AI-stödet läser det när det formulerar om texten eller skriver en mall, så att
+# texten blir rätt för fältet och inte en allmän anteckning (användaren 2026-10-23: "Den skriver inte om korrekt").
+SYFTE = {
+    "vad": "vad som har hänt: när, var, vilka som var med och vad var och en säger. Skilj på vad olika personer "
+           "berättar och vad personalen själv har sett.",
+    "motivering": "skolans skäl för bedömningen. Kränkande behandling är ett uppträdande som, utan att vara "
+                  "diskriminering, kränker en elevs värdighet (skollagen 6 kap. 3 §). Elevens upplevelse är "
+                  "utgångspunkten, men skolan gör en egen bedömning utifrån det som har kommit fram. Här står skälen: vad "
+                  "som talar för och emot, och skolans slutsats, inte vad som hände.",
+    "bedomning": "skolans bedömning utifrån utredningen och vad skolan gör nu.",
+    "eleven": "hur eleven själv upplever situationen nu, med elevens egna ord så långt det går.",
+    "text": "hur läget är nu jämfört med när åtgärderna sattes in.",
+    "plan": "vad skolan gör nu: stöd, anpassningar, vem som gör vad och när det följs upp.",
+    "inga": "varför inga åtgärder behövs.",
+    "skadat": "vad som har skadats eller förstörts, hur mycket, och vems det är (skolans eller en persons).",
+    "direkt": "vad personalen gjorde på plats direkt efteråt.",
+    "fragor": "frågor att ställa i samtalen, en per rad.",
+    "svar": "svaret till den som klagade: vad som utreddes, vad skolan kom fram till och vad skolan gör.",
+    "sammanfattning": "en kort sammanfattning av vad som har hänt, till huvudmannen.",
+    "atgarder": "vad skolan har gjort hittills.",
+}
+SAMTAL_SYFTE = "en anteckning om ett samtal{med}: vad som sades och av vem, i den ordning det sades, och vad ni kom överens om."
+
+
+def textfalt(mall, namn):
+    """Ett textfält i formuläret, med etikett och syfte. namn är fältets namn i formuläret, också i en rad
+    ("samtal-0-text"). None om det inte är ett textfält med Formulera om."""
+    for f in MALLAR.get(mall, {}).get("falt", []):
+        if f["typ"] == "rader":
+            for i in range(f["antal"]):
+                for u in f["falt"]:
+                    if f"{f['namn']}-{i}-{u['namn']}" == namn and u["typ"] == "text" and u.get("renskriv"):
+                        return {"etikett": u["etikett"], "syfte": SAMTAL_SYFTE, "rad": (f["namn"], i), "mall_fran_ai": True}
+        elif f["namn"] == namn and f["typ"] == "text" and f.get("renskriv"):
+            return {"etikett": f["etikett"], "syfte": SYFTE.get(namn, f["etikett"].rstrip("?").lower() + "."),
+                    "rad": None, "mall_fran_ai": namn not in AI_FALT.get(mall, ())}
+    return None
+
+
+def skriv_sjalv(mall):
+    """Namnen på textfälten som människan skriver själv (med en mall från AI-stödet), i formulärets ordning,
+    också raderna i en tabell ("samtal-0-text")."""
+    ut = []
+    for f in MALLAR.get(mall, {}).get("falt", []):
+        namn = ([f"{f['namn']}-{i}-{u['namn']}" for i in range(f["antal"]) for u in f["falt"]] if f["typ"] == "rader"
+                else [f["namn"]])
+        ut += [n for n in namn if (t := textfalt(mall, n)) and t["mall_fran_ai"]]
+    return ut
+
+
+# Mallar med fasta rubriker där AI-stödet bara skriver in vad skolan ska ta ställning till ({fraga}).
+FRAGEMALLAR = {
+    ("UTRED", "motivering"): "Det som talar för {fraga}:\n\nDet som talar emot {fraga}:\n\nSkolans slutsats:\n",
 }
 
 
@@ -182,6 +307,7 @@ def ai_falt(mall):
 # Mallar vars knapp gör mer än att spara (eht.py utför det).
 VERKAN = {"INFORMERA_REKTOR": "informera_rektor", "ANMAL_HUVUDMAN": "anmal_huvudman",
           "ANMAL_HUVUDMAN_FRANVARO": "anmal_huvudman", "ATGARDER": "atgarder", "FOLJ_UPP": "folj_upp",
+          "DOKUMENTERA_SKADA": "informera_rektor", "ATGARDER_SKADA": "atgarder", "FOLJ_UPP_SKADA": "folj_upp",
           "FOLJ_UPP_FRANVARO": "folj_upp"}
 
 
@@ -229,7 +355,7 @@ def las_formular(mall, form):
         if f.get("krav") and not v:
             fel.setdefault(n, "Fyll i det här.")
         data[n] = v
-    if mall == "ATGARDER":
+    if mall in ("ATGARDER", "ATGARDER_SKADA"):
         for i, r in enumerate(data["atgarder"]):
             if r.get("atgard") == "Egen åtgärd" and not r.get("egen"):
                 fel[f"atgarder-{i}-egen"] = "Beskriv åtgärden."
@@ -285,13 +411,16 @@ def sammanfattning(uppgifter):
         d = d.get("varden") or {}
         if u["mall"] == "UTRED":
             delar.append(f"Utredningen: {d.get('bedomning', '')}.")
-        elif u["mall"] == "ATGARDER":
+        elif u["mall"] in ("ATGARDER", "ATGARDER_SKADA"):
             at = [r.get("atgard") if r.get("atgard") != "Egen åtgärd" else r.get("egen") for r in d.get("atgarder", [])]
             if at:
                 delar.append("Åtgärder: " + "; ".join(a for a in at if a).lower() + ".")
             elif d.get("inga"):
                 delar.append("Inga åtgärder behövdes.")
-        elif u["mall"] in ("FOLJ_UPP", "FOLJ_UPP_FRANVARO"):
+        elif u["mall"] == "UTRED_SKADA":  # bedömningen är fritext (kan ha namn): bara valen
+            delar.append("Skadegörelsen utreddes." + (f" Ersättning begärs: {d['ersattning'].lower()}." if d.get("ersattning") else "")
+                         + (f" Polisanmälan: {d['polis'].lower()}." if d.get("polis") else ""))
+        elif u["mall"] in ("FOLJ_UPP", "FOLJ_UPP_FRANVARO", "FOLJ_UPP_SKADA"):
             delar.append(f"Uppföljningen: {d.get('fungerar', '').lower()}.")
         elif u["mall"] == "UTRED_FRANVARO":
             delar.append(f"Frånvaron utreddes ({d.get('omfattning', '').lower()}).")

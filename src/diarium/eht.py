@@ -139,10 +139,15 @@ def verkan(conn, user, arende, uppgift, data):
         rektorer = conn.execute("SELECT id, epost FROM anvandare WHERE roll = 'BESLUTSFATTARE' AND aktiv = 1").fetchall()
         with conn:
             for r in rektorer:
-                _notis(conn, r["id"], "BESLUTSFATTARE", "eht_informera_rektor", f"/eht/arenden/{aid}")
+                _notis(conn, r["id"], "BESLUTSFATTARE", "eht_informera_rektor" + ("_skada" if uppgift["mall"] == "DOKUMENTERA_SKADA" else ""),
+                       f"/eht/arenden/{aid}")
         for r in rektorer:
-            _mejla(r["epost"], f"Kränkande behandling: ärende {arende['arende_nr']}",
-                   f"Personal har informerat dig om kränkande behandling ({data.get('allvar', '').lower()}).\n\n"
+            if uppgift["mall"] == "DOKUMENTERA_SKADA":
+                amne, om = "Skadegörelse", "skadegörelse"
+            else:
+                amne, om = "Kränkande behandling", f"kränkande behandling ({data.get('allvar', '').lower()})"
+            _mejla(r["epost"], f"{amne}: ärende {arende['arende_nr']}",
+                   f"Personal har informerat dig om {om}.\n\n"
                    f"Läs i diariet: {_lank(f'/eht/arenden/{aid}')}\n\nInga namn står i det här mejlet.")
         return f"Rektorn har fått ett meddelande ({len(rektorer)} {'person' if len(rektorer) == 1 else 'personer'})."
     if sort == "anmal_huvudman":
@@ -160,7 +165,7 @@ def verkan(conn, user, arende, uppgift, data):
         n = len(data.get("atgarder", []))
         return f"{n} {'åtgärd blev en uppgift' if n == 1 else 'åtgärder blev uppgifter'}." if n else "Inga åtgärder."
     if sort == "folj_upp" and data.get("nasta") == "Nya åtgärder behövs":
-        ny = "ATGARDER" if uppgift["mall"] == "FOLJ_UPP" else "UTRED_FRANVARO"
+        ny = {"FOLJ_UPP": "ATGARDER", "FOLJ_UPP_SKADA": "ATGARDER_SKADA"}.get(uppgift["mall"], "UTRED_FRANVARO")
         uppf = uppgift["mall"]
         for mall, dagar in ((ny, 5), (uppf, 20)):
             uid = uppgift_lagg_till(conn, aid, M.MALLAR[mall]["titel"] + " (ny runda)", arende["tilldelad_id"] or user["id"],
@@ -443,6 +448,10 @@ def register(app):
                 "oppet": arende["status"] == "OPPEN", "utkast_at": u["data_"].get("utkast_at"),
                 "idag": _nu().strftime("%Y-%m-%d"), "ai_falt": M.ai_falt(u["mall"]),
                 "malltexter": {f: t for (m, f), t in M.MALLTEXTER.items() if m == u["mall"]},
+                "skriv_sjalv": M.skriv_sjalv(u["mall"]),
+                "du_skriver": [f for f in M.MALLAR[u["mall"]]["falt"]
+                               if f["namn"] in M.skriv_sjalv(u["mall"])
+                               or (f["typ"] == "rader" and any(n.startswith(f["namn"] + "-") for n in M.skriv_sjalv(u["mall"])))],
             })
             return Response(html, media_type="text/html")
         finally:
@@ -515,6 +524,50 @@ def register(app):
         if not ok:
             raise HTTPException(503, "AI-stödet svarade inte. Fyll i själv, eller försök igen om en stund.")
         return Response(status_code=204, headers={"HX-Refresh": "true"})
+
+    async def _textfalt_anrop(request, id, uid):
+        """Gemensamt för Formulera om och mallen: behörighet, uppgiften, fältet och formulärets värden."""
+        user_for(request)
+        form = await request.form()
+        conn = get_db()
+        try:
+            _arende(conn, id)
+            u = _uppgift(conn, id, uid)
+            if u["klar_at"]:
+                raise HTTPException(409, "Uppgiften är redan gjord.")
+        finally:
+            conn.close()
+        namn = str(form.get("_falt", ""))[:60]
+        if not M.textfalt(u["mall"], namn):
+            raise HTTPException(400, "Okänt fält.")
+        ifyllt, _fel = M.las_formular(u["mall"], form)
+        return u, namn, form, ifyllt
+
+    @app.post("/api/eht/arenden/{id}/uppgifter/{uid}/formulera")
+    async def eht_uppgift_formulera(request: Request, id: int, uid: int):
+        """Formulera om ett textfält i uppgiftens formulär (användaren 2026-10-23). AI-stödet får fältets syfte,
+        formulärets andra värden och ärendet. Inget sparas: {"text": ...}, null när texten är bra som den är."""
+        from . import eht_ai
+        u, namn, form, ifyllt = await _textfalt_anrop(request, id, uid)
+        conn = get_db()
+        try:
+            ny = await eht_ai.formulera_falt(conn, id, uid, u["mall"], namn, str(form.get("_text", "")), ifyllt)
+        finally:
+            conn.close()
+        return JSONResponse({"text": ny})
+
+    @app.post("/api/eht/arenden/{id}/uppgifter/{uid}/mall")
+    async def eht_uppgift_mall(request: Request, id: int, uid: int):
+        """En mall (rubriker att skriva under) för ett textfält, anpassad efter ärendet (användaren 2026-10-23).
+        {"text": ..., "ai": true} från AI-stödet, eller den vanliga mallen med "ai": false. Inget sparas."""
+        from . import eht_ai
+        u, namn, _form, ifyllt = await _textfalt_anrop(request, id, uid)
+        conn = get_db()
+        try:
+            text, ai = await eht_ai.mall_for_falt(conn, id, uid, u["mall"], namn, ifyllt)
+        finally:
+            conn.close()
+        return JSONResponse({"text": text, "ai": ai})
 
 
 

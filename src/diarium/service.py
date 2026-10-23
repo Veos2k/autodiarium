@@ -864,6 +864,7 @@ ARENDE_TYPER = {
     "ELEVHALSA": "Elevhälsa och särskilt stöd",
     "FRANVARO": "Frånvaro",
     "OLYCKA": "Olycka och tillbud",
+    "SKADEGORELSE": "Skadegörelse",
     "TILLSYN": "Tillsyn och inspektion",
     "ANTAGNING": "Antagning och skolplacering",
     "PERSONAL": "Personal och arbetsmiljö",
@@ -872,7 +873,7 @@ ARENDE_TYPER = {
 BEGARAN_TYPER = {"BEGARAN_TF": "Begäran om allmän handling", "BEGARAN_GDPR": "Begäran om registerutdrag (GDPR)"}
 # Elevärenden (elevärendemodulen 2026-10-21): ärenden om en elev, som någon ska ta hand om och avsluta med ett
 # skrivet resultat. Allmän, avtal, personal, tillsyn och antagning är inte elevärenden; begäran har sitt eget flöde.
-ELEVARENDE_TYPER = ("KRANKNING", "KLAGOMAL", "ELEVHALSA", "FRANVARO", "OLYCKA")  # också i bladdra._INTE_ELEVARENDE
+ELEVARENDE_TYPER = ("KRANKNING", "KLAGOMAL", "ELEVHALSA", "FRANVARO", "OLYCKA", "SKADEGORELSE")  # också i bladdra
 # Vem som arbetar i ett elevärende: elevhälsoteamet och rektorn (beslutsfattaren), aldrig registratorn eller revisorn
 # (användaren 2026-10-21, docs/plan/2026-10-21_eht.md E4–E6). Andra ärenden sköts av registratorn och rektorn.
 ELEVARENDE_ROLLER = ("BESLUTSFATTARE", "EHT")
@@ -910,6 +911,14 @@ UPPGIFTSMALLAR = {
         ("Börja utreda frånvaron med eleven, vårdnadshavarna och elevhälsan (skollagen 7 kap. 19 a §)", 2, "UTRED_FRANVARO", None),
         ("Anmäl till huvudmannen att en utredning har börjat (7 kap. 19 a §)", 3, "ANMAL_HUVUDMAN_FRANVARO", "rektor"),
         ("Följ upp att eleven är i skolan igen", 25, "FOLJ_UPP_FRANVARO", None),
+    ),
+    # Användaren 2026-10-23. Skollagen 5 kap. 9 § (lag 2025:729): en allvarligare förseelse utreds, i samråd med
+    # vårdnadshavarna; 10 §: åtgärder så att eleven ändrar sitt beteende.
+    "SKADEGORELSE": (
+        ("Dokumentera skadan och informera rektorn", 0, "DOKUMENTERA_SKADA", None),
+        ("Utred vad som har hänt: låt eleven berätta, samråd med vårdnadshavarna (skollagen 5 kap. 9 §)", 5, "UTRED_SKADA", None),
+        ("Bestäm åtgärder så att eleven ändrar sitt beteende (skollagen 5 kap. 10 §)", 10, "ATGARDER_SKADA", None),
+        ("Följ upp att åtgärderna har hjälpt", 25, "FOLJ_UPP_SKADA", None),
     ),
 }
 
@@ -2169,6 +2178,7 @@ def begaran_sokord(conn, begaran_id, q):
 
 NOTIS_TEXT = {
     "eht_informera_rektor": "Elevhälsoteamet informerar dig om kränkande behandling. Anmäl till huvudmannen.",
+    "eht_informera_rektor_skada": "Elevhälsoteamet informerar dig om skadegörelse. Se till att saken utreds (skollagen 5 kap. 9 §).",
     "eht_ny_anmalan": "En ny anmälan om en elev har kommit in. Ta ärendet i EHT.",
     "begaran_forslag_misslyckades": "AI-stödet kunde inte ta fram förslag till en begäran. Sök handlingar själv.",
     "klassning_misslyckades": "AI-stödet kunde inte föreslå uppgifterna för en handling. Det försöker igen om en "

@@ -264,7 +264,7 @@ def test_e7_nytt_elevarende_i_portalen(env):
     sida = BeautifulSoup(client.get("/eht").text, "html.parser")
     form = sida.find("form", attrs={"hx-post": "/api/arenden"})
     assert form is not None and {o["value"] for o in form.find_all("option") if o.get("value")} == \
-        {"KRANKNING", "KLAGOMAL", "ELEVHALSA", "FRANVARO", "OLYCKA"}
+        {"KRANKNING", "KLAGOMAL", "ELEVHALSA", "FRANVARO", "OLYCKA", "SKADEGORELSE"}  # skadegörelse: användaren 2026-10-23
     r = client.post("/api/arenden", data={"typ": "KRANKNING", "rubrik": "Kränkande behandling, åk 7"}, headers=cid(client))
     assert r.status_code == 200, r.text[:200]
     aid = r.json()["id"]

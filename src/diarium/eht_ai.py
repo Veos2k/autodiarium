@@ -16,7 +16,8 @@ from . import eht_mallar as M
 VANTA = 240  # sekunder: ett formulär med samtal och frågor är en lång text för den lokala modellen
 
 SYSTEM = ("Du hjälper elevhälsoteamet på en svensk skola att dokumentera ett elevärende enligt skollagen 6 kap. "
-          "(kränkande behandling), 4 kap. 8 § (klagomål) eller 7 kap. 19 a § (frånvaro). Du fyller i ett formulär "
+          "(kränkande behandling), 4 kap. 8 § (klagomål), 7 kap. 19 a § (frånvaro) eller 5 kap. 9–10 §§ (skadegörelse och "
+          "andra allvarligare förseelser). Du fyller i ett formulär "
           "utifrån det som står i ärendet. Hitta aldrig på fakta: det som inte står i underlaget lämnar du tomt, "
           "utom fältet 'fragor' där du skriver förslag på frågor. Skriv sakligt, kort och på korrekt svenska. "
           "Svara bara med JSON enligt schemat.")
@@ -193,3 +194,142 @@ async def fyll_alla(llm=None, max_antal=20):
     for uid in ids:
         n += bool(await fyll_uppgift(uid, llm))
     return n
+
+
+# --- Formulera om och mallar, fält för fält (användaren 2026-10-23) --------------------------------------------------
+# Förut formulerades texten i elevärendena som en allmän tjänsteanteckning, utan att AI-stödet visste vilket fält det
+# var eller vad ärendet gällde. Nu får det fältets syfte (eht_mallar.SYFTE), formulärets andra värden och ärendet.
+# Mallen (rubriker att skriva under) skriver AI-stödet utifrån det som står i ärendet; den vanliga mallen
+# (eht_mallar.MALLTEXTER) gäller om AI-stödet inte svarar.
+TEXT_SYSTEM = ("Du hjälper elevhälsoteamet på en svensk skola att skriva dokumentationen i ett elevärende. Dokumentet är "
+               "internt och omfattas av sekretess, så namn får stå kvar. Hitta aldrig på fakta. Svara bara med JSON "
+               "enligt schemat.")
+TEXT_VANTA = 90
+
+
+def _sammanhang(mall, ifyllt, utom):
+    rader = []
+    for f in M.MALLAR[mall]["falt"]:
+        v = (ifyllt or {}).get(f["namn"])
+        if f["namn"] == utom or _tom(v):
+            continue
+        rader.append(f"- {f['etikett']}: {json.dumps(v, ensure_ascii=False)[:800]}")
+    return "\n".join(rader)
+
+
+def _rad_med(ifyllt, info):
+    if not info["rad"]:
+        return ""
+    lista, i = info["rad"]
+    rader = (ifyllt or {}).get(lista) or []
+    return (rader[i].get("med") or "") if i < len(rader) else ""
+
+
+async def _fraga(prompt, schema, llm):
+    import asyncio
+    if llm is None:
+        from .agent import ask_llm
+        llm = lambda p, s, sc: ask_llm(p, s, sc, tank=False)  # noqa: E731
+    try:
+        svar = await asyncio.wait_for(llm(prompt, TEXT_SYSTEM, schema), TEXT_VANTA)
+    except Exception as e:  # noqa: BLE001 – utan svar gäller personens egen text eller den vanliga mallen
+        print(f"eht_ai: inget svar: {type(e).__name__}: {e}", file=sys.stderr)
+        return None
+    if isinstance(svar, str):
+        try:
+            svar = json.loads(svar)
+        except ValueError:
+            return None
+    return svar if isinstance(svar, dict) else None
+
+
+async def formulera_falt(conn, arende_id, uppgift_id, mall, namn, text, ifyllt=None, llm=None):
+    """Formulera om det som personen har skrivit i ett textfält. Returnerar den nya texten, eller None (texten är bra,
+    eller AI-stödet svarade inte). Inget sparas."""
+    info = M.textfalt(mall, namn)
+    text = (text or "").strip()
+    if not info or len(text) < 3:
+        return None
+    med = _rad_med(ifyllt, info)
+    syfte = info["syfte"].format(med=f" med {med}" if med else "")
+    andra = _sammanhang(mall, ifyllt, namn)
+    prompt = (f"Formulera om texten i fältet \"{info['etikett']}\" i formuläret \"{M.MALLAR[mall]['titel']}\". "
+              f"Fältet är till för {syfte}\n\n"
+              "Regler:\n"
+              "- Behåll alla fakta: vem som sade eller gjorde vad, namn, datum, tider, platser och vad man kom överens om.\n"
+              "- Lägg inte till något som inte står i texten. Ärendet nedan är bara till för att du ska förstå "
+              "sammanhanget, till exempel vem ett förnamn syftar på.\n"
+              "- Skriv sakligt och neutralt på korrekt svenska, i hela meningar. Gör om stödord och talspråk till "
+              "meningar och skriv ut förkortningar.\n"
+              "- Beskriv vad personer gjorde och sade, inte vad de är: inga ord som \"förövare\" eller \"mobbare\".\n"
+              "- Skilj på vad någon berättar (\"Eleven berättar att …\") och vad personalen själv har sett.\n"
+              "- Står texten under rubriker (rader som slutar med kolon eller frågetecken), behåll rubrikerna och deras "
+              "ordning, skriv texten under rätt rubrik och ta bort en rubrik som inget står under.\n"
+              "- Är det skolans bedömning, behåll bedömningen och skälen och skriv dem som skolans.\n\n"
+              f"Texten som personen skrev:\n{text[:4000]}\n\n"
+              + (f"Resten av formuläret (bara sammanhang):\n{andra}\n\n" if andra else "")
+              + f"Ärendet (bara sammanhang):\n{underlag(conn, arende_id, uppgift_id)[:6000]}")
+    schema = {"type": "object", "properties": {"text": {"type": "string", "maxLength": 6000}}, "required": ["text"]}
+    svar = await _fraga(prompt, schema, llm)
+    ny = str((svar or {}).get("text") or "").strip()
+    if not ny or " ".join(ny.split()) == " ".join(text.split()):
+        return None
+    return ny[:8000]
+
+
+def _rubrik(r):
+    r = " ".join(str(r or "").split()).strip(" -•*#").rstrip(".")[:140]
+    if not r:
+        return ""
+    return r if r.endswith((":", "?")) else r + ":"
+
+
+async def mall_for_falt(conn, arende_id, uppgift_id, mall, namn, ifyllt=None, llm=None):
+    """Rubriker att skriva under, anpassade efter ärendet. Returnerar (text, fran_ai). Utan svar från AI-stödet: den
+    vanliga mallen (eht_mallar.MALLTEXTER), eller ("", False) om det inte finns någon."""
+    info = M.textfalt(mall, namn)
+    if not info or not info["mall_fran_ai"]:
+        return "", False
+    med = _rad_med(ifyllt, info)
+    vanlig = M.MALLTEXTER.get((mall, namn)) or (f"Vad {med} berättar:\n\nVad ni kom överens om:\n" if info["rad"] else "")
+    syfte = info["syfte"].format(med=f" med {med}" if med else "")
+    andra = _sammanhang(mall, ifyllt, namn)
+    # Skolans skäl (motiveringen): rubrikerna står fast, och AI-stödet skriver bara vad skolan bedömer, som en bisats
+    # ("att Lina har blivit kränkt av Max"). Fria rubriker blev annars "vad eleven berättar", som hör till ett annat
+    # fält, och en slutsats i förväg (prov med den lokala modellen 2026-10-23).
+    fragemall = M.FRAGEMALLAR.get((mall, namn))
+    prompt = (f"Skriv en mall för fältet \"{info['etikett']}\" i formuläret \"{M.MALLAR[mall]['titel']}\". "
+              f"Fältet är till för {syfte}\n\n"
+              "Mallen är rubriker som personen skriver under, till exempel efter ett samtal. Anpassa dem efter ärendet: "
+              "vilka som är med (namn och roll), vad som har hänt så långt det står i ärendet, och vad som saknas för "
+              "att skolan ska kunna göra en bedömning. Till exempel \"Vad Lina berättar om det som hände på bussen:\" "
+              "eller \"Har det hänt förut, och i så fall när?\"\n\n"
+              f"Andra fält i formuläret tar redan: {', '.join(f['etikett'] for f in M.MALLAR[mall]['falt'] if f['namn'] != (info['rad'] or (namn,))[0])}. "
+              "Upprepa inte det de frågar efter.\n"
+              "Regler: 3–6 rubriker som håller sig till det fältet är till för. "
+              "Bara rubrikerna, aldrig svar eller fakta under dem. Hitta inte på personer eller händelser som inte "
+              "står i ärendet.\n\n"
+              + (f"Den vanliga mallen:\n{vanlig}\nUtgå från dess rubriker, i samma ordning, och gör dem konkreta för ärendet. "
+                 "Lägg till högst två rubriker, och bara sådana som hör till fältets syfte.\n\n" if vanlig else "")
+              + (f"Det som redan står i formuläret:\n{andra}\n\n" if andra else "")
+              + f"Ärendet:\n{underlag(conn, arende_id, uppgift_id)[:6000]}")
+    schema = {"type": "object", "properties": {"rubriker": {"type": "array", "minItems": 2, "maxItems": 6,
+                                                            "items": {"type": "string", "maxLength": 140}}},
+              "required": ["rubriker"]}
+    if fragemall:
+        prompt = (f"Fältet \"{info['etikett']}\" i formuläret \"{M.MALLAR[mall]['titel']}\" är till för {syfte}\n\n"
+                  "Vad är det skolan ska ta ställning till i det här ärendet? Svara med en kort bisats som börjar med "
+                  "\"att\", högst tolv ord, till exempel \"att Lina har blivit kränkt av Max på bussen\". Bara frågan, "
+                  "inget svar och ingen slutsats. Hitta inte på något som inte står i ärendet.\n\n"
+                  f"Ärendet:\n{underlag(conn, arende_id, uppgift_id)[:6000]}")
+        schema = {"type": "object", "properties": {"fraga": {"type": "string", "maxLength": 120}}, "required": ["fraga"]}
+        svar = await _fraga(prompt, schema, llm)
+        fraga = " ".join(str((svar or {}).get("fraga") or "").split()).rstrip(".:?")
+        if not fraga.lower().startswith("att ") or len(fraga.split()) > 14:
+            return vanlig, False
+        return fragemall.format(fraga=fraga), True
+    svar = await _fraga(prompt, schema, llm)
+    rubriker = [x for x in (_rubrik(r) for r in ((svar or {}).get("rubriker") or [])[:6]) if x]
+    if len(rubriker) >= 2:
+        return "\n\n".join(rubriker) + "\n", True
+    return vanlig, False

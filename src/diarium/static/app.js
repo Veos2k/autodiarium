@@ -1446,14 +1446,19 @@ document.querySelectorAll('[data-flikar]').forEach(rad => {
         f.dataset.arbetar = nr;
         las(f, ram, true);
         if (!f.dataset.lage) notis.textContent = '';
-        const body = new URLSearchParams({falt: f.dataset.formulera, text: egen});
+        // Elevärendenas formulär (data-formulera-url): AI-stödet får veta vilket fält det är, resten av formuläret och
+        // ärendet, och formulerar om efter det (användaren 2026-10-23).
+        const egetFalt = !!f.dataset.formuleraUrl;
+        const body = egetFalt ? new URLSearchParams(f.form ? new FormData(f.form) : undefined)
+                              : new URLSearchParams({falt: f.dataset.formulera, text: egen});
+        if (egetFalt) { body.set('_falt', f.name); body.set('_text', egen); }
         const sam = f.dataset.sammanhang && document.querySelector(f.dataset.sammanhang);
         if (samText !== undefined) body.set('sammanhang', samText);
         else if (sam) body.set('sammanhang', sam.dataset.egenText || sam.value);
         if (f.dataset.handling) body.set('handling_id', f.dataset.handling);
         let ny = null;
         try {
-            const r = await fetch('/api/formulera', {method: 'POST', body, headers: {'X-CSRF': csrf()}});
+            const r = await fetch(f.dataset.formuleraUrl || '/api/formulera', {method: 'POST', body, headers: {'X-CSRF': csrf()}});
             if (r.ok) ny = (await r.json()).text;
         } catch (e) { ny = null; }
         if (String(f.dataset.arbetar) !== String(nr)) return;  // ett nyare anrop gäller
@@ -1520,14 +1525,39 @@ document.querySelectorAll('[data-flikar]').forEach(rad => {
             finally { k.disabled = false; k.classList.remove('arbetar'); k.textContent = NAMN; }
         });
         ram.after(rad);
-        if (f.dataset.mall) {
+        // Mallen: rubriker att skriva under. Med data-mall-url skriver AI-stödet rubrikerna utifrån det som står i
+        // ärendet (användaren 2026-10-23: "Mallen behöver anpassas av AI beroende på vad den vet än så länge"). Svarar
+        // det inte, kommer den vanliga mallen (data-mall). Knappen syns bara när fältet är tomt.
+        if (f.dataset.mall || f.dataset.mallUrl) {
             const m = document.createElement('button');
-            m.type = 'button'; m.className = 'sekundar liten anvand-mall'; m.textContent = 'Använd mallen';
-            m.title = 'Fyller fältet med rubriker som du skriver under.';
+            const MNAMN = f.dataset.mallUrl ? 'Föreslå rubriker med AI-stödet' : 'Använd mallen';
+            m.type = 'button'; m.className = 'sekundar liten anvand-mall'; m.textContent = MNAMN;
+            m.title = f.dataset.mallUrl ? 'AI-stödet skriver rubriker som passar ärendet. Du skriver under dem, stödord räcker.'
+                                        : 'Fyller fältet med rubriker som du skriver under.';
             const visaMall = () => { m.hidden = !!f.value.trim(); };
-            m.addEventListener('click', () => {
-                f.value = f.dataset.mall; vaxt(f); visaMall();
+            const sattMall = text => {
+                if (f.value.trim() || !text) return;
+                f.value = text; vaxt(f); visaMall();
                 f.focus(); const slut = f.value.indexOf('\n'); f.setSelectionRange(slut, slut);
+            };
+            m.addEventListener('click', async () => {
+                if (!f.dataset.mallUrl) { sattMall(f.dataset.mall); return; }
+                if (f.dataset.arbetar) return;
+                const body = new URLSearchParams(f.form ? new FormData(f.form) : undefined);
+                body.set('_falt', f.name);
+                m.disabled = true; m.classList.add('arbetar'); m.textContent = 'AI-stödet skriver rubriker utifrån ärendet …';
+                f.dataset.arbetar = '1'; las(f, ram, true); notis.textContent = '';
+                let svar = null;
+                try {
+                    const r = await fetch(f.dataset.mallUrl, {method: 'POST', body, headers: {'X-CSRF': csrf()}});
+                    if (r.ok) svar = await r.json();
+                } catch (e) { svar = null; }
+                delete f.dataset.arbetar; las(f, ram, false);
+                m.disabled = false; m.classList.remove('arbetar'); m.textContent = MNAMN;
+                const text = (svar && svar.text) || f.dataset.mall || '';
+                sattMall(text);
+                if (!(svar && svar.ai)) notis.textContent = text ? 'AI-stödet svarade inte, så här är den vanliga mallen.'
+                                                               : 'AI-stödet svarade inte. Skriv direkt i fältet.';
             });
             f.addEventListener('input', visaMall); visaMall();
             rad.append(m);

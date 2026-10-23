@@ -242,8 +242,17 @@ def test_uppfoljningen_skriver_manniskan_sjalv_med_en_mall(env):
     uid = uppgift(db, aid, "FOLJ_UPP")
     s = sida(client, aid, uid)
     assert s.select_one(".eht-ai-form") is None and "Fyll i med AI-stödet" not in s.get_text()
-    assert "Det här skriver du själv" in s.select_one("#eht-sjalv").get_text()
-    assert s.find("textarea", attrs={"name": "eleven"})["data-mall"].startswith("Hur eleven har det nu:\n")
+    # Ändrat 2026-10-23 (användaren): panelen säger vad du skriver och hur, och mallen skrivs av AI-stödet utifrån
+    # ärendet (data-mall-url); den vanliga mallen (data-mall) är reserv.
+    panel = s.select_one("#eht-sjalv").get_text(" ", strip=True)
+    assert "Du skriver själv ”Samtal och möten” och ”Hur upplever eleven det nu?”" in panel
+    assert "Föreslå rubriker med AI-stödet" in panel and "Formulera om med AI-stödet" in panel
+    t = s.find("textarea", attrs={"name": "eleven"})
+    assert t["data-mall"].startswith("Hur eleven har det nu:\n")
+    assert t["data-mall-url"] == f"/api/eht/arenden/{aid}/uppgifter/{uid}/mall"
+    assert t["data-formulera-url"] == f"/api/eht/arenden/{aid}/uppgifter/{uid}/formulera"
+    assert s.find("textarea", attrs={"name": "samtal-0-text"})["data-mall-url"].endswith("/mall")
+    assert s.select_one('label[for="f-eleven"] .vem-fyller.du').get_text() == "Du skriver"
     r = client.post(f"/api/eht/arenden/{aid}/uppgifter/{uid}/ai", headers=cid(client))
     assert r.status_code == 400 and "fyller du i själv" in r.json()["detail"]
 
@@ -276,3 +285,92 @@ def test_ai_anvander_och_behaller_det_som_redan_star_i_formularet(env, monkeypat
     assert s.find("select", attrs={"name": "omfattning"}).find("option", selected=True).get_text() == "Över 20 procent"
     kryss = {i["value"] for i in s.find_all("input", attrs={"name": "orsaker", "checked": True})}
     assert kryss == {"Skolsituationen (studier, stöd)"}, "ett ifyllt fält skrivs inte över"
+
+
+def test_formulera_om_far_faltet_formularet_och_arendet(env, monkeypatch):
+    """Användaren 2026-10-23: "Den skriver inte om korrekt". AI-stödet får veta vilket fält det är, vad fältet är till
+    för, resten av formuläret och ärendet."""
+    from diarium import agent
+    client, db = env
+    logga_in(client, "EHT")
+    aid = nytt_krankningsarende(client)
+    uid = uppgift(db, aid, "UTRED")
+    sett = {}
+
+    async def ask_llm(prompt, system, schema, tank=False):
+        sett["prompt"] = prompt
+        return {"text": "Skolan bedömer att eleven har blivit kränkt."}
+    monkeypatch.setattr(agent, "ask_llm", ask_llm)
+    s = sida(client, aid, uid)
+    assert s.select_one('label[for="f-grund"] .vem-fyller.ai') and s.select_one('label[for="f-motivering"] .vem-fyller.du')
+    r = client.post(f"/api/eht/arenden/{aid}/uppgifter/{uid}/formulera", headers=cid(client),
+                    data={"_falt": "motivering", "_text": "hon blev kränkt tycker vi", "bedomning": "Ja, eleven har blivit kränkt"})
+    assert r.status_code == 200 and r.json() == {"text": "Skolan bedömer att eleven har blivit kränkt."}
+    p = sett["prompt"]
+    assert "\"Varför bedömer skolan så?\"" in p and "skollagen 6 kap. 3 §" in p and "hon blev kränkt tycker vi" in p
+    assert "Skolans bedömning: \"Ja, eleven har blivit kränkt\"" in p and "Ärendet (bara sammanhang)" in p
+    assert "förövare" in p, "regeln om neutrala ord finns med"
+    assert client.post(f"/api/eht/arenden/{aid}/uppgifter/{uid}/formulera", headers=cid(client),
+                       data={"_falt": "grund", "_text": "x"}).status_code == 400, "bara textfält"
+
+
+def test_mallen_skrivs_efter_arendet_och_annars_den_vanliga(env, monkeypatch):
+    from diarium import agent
+    client, db = env
+    logga_in(client, "EHT")
+    aid = nytt_krankningsarende(client)
+    uid = uppgift(db, aid, "UTRED")
+
+    async def ask_llm(prompt, system, schema, tank=False):
+        assert "Ärendet:" in prompt and "Vad eleven berättar:" in prompt  # den vanliga mallen som utgångspunkt
+        return {"rubriker": ["Vad eleven berättar om rasten", "Har det hänt förut?", "  "]}
+    monkeypatch.setattr(agent, "ask_llm", ask_llm)
+    url = f"/api/eht/arenden/{aid}/uppgifter/{uid}/mall"
+    r = client.post(url, headers=cid(client), data={"_falt": "vad"})
+    assert r.json() == {"text": "Vad eleven berättar om rasten:\n\nHar det hänt förut?\n", "ai": True}
+
+    async def tyst(prompt, system, schema, tank=False):
+        raise TimeoutError
+    monkeypatch.setattr(agent, "ask_llm", tyst)
+    r = client.post(url, headers=cid(client), data={"_falt": "vad"})
+    assert r.json()["ai"] is False and r.json()["text"].startswith("Vad eleven berättar:")
+    # AI-stödets egna fält (frågorna) har ingen mall.
+    assert client.post(url, headers=cid(client), data={"_falt": "fragor"}).json() == {"text": "", "ai": False}
+    # Revisorn och registratorn kommer inte åt det.
+    logga_in(client, "REVISOR")
+    assert client.post(url, headers=cid(client), data={"_falt": "vad"}).status_code == 403
+
+
+def test_skadegorelse_far_fasta_uppgifter_enligt_skollagen_5_kap(env):
+    """Användaren 2026-10-23: Skadegörelse som typ av elevärende. Skollagen 5 kap. 9–10 §§."""
+    client, db = env
+    logga_in(client, "EHT")
+    r = client.post("/api/arenden", data={"rubrik": "Skadegörelse, åk 8", "typ": "SKADEGORELSE"}, headers=cid(client))
+    assert r.status_code == 200, r.text
+    aid = r.json()["id"]
+    mallar = rader(db, "SELECT GROUP_CONCAT(mall, ' ') FROM (SELECT mall FROM arende_uppgift WHERE arende_id = ? ORDER BY id)", (aid,))
+    assert mallar == "DOKUMENTERA_SKADA UTRED_SKADA ATGARDER_SKADA FOLJ_UPP_SKADA"
+    s = sida(client, aid, uppgift(db, aid, "UTRED_SKADA"))
+    assert "5 kap. 9 §" in s.select_one("#form-rubrik").get_text() and s.select_one("select[name=ersattning]")
+    assert "skadeståndslagen 3 kap. 5 §" in s.get_text()
+
+
+def test_motiveringens_rubriker_star_fast_och_far_arendets_fraga(env, monkeypatch):
+    """Motiveringen: skälen för och emot och slutsatsen. AI-stödet skriver bara vad skolan ska ta ställning till."""
+    from diarium import agent
+    client, db = env
+    logga_in(client, "EHT")
+    aid = nytt_krankningsarende(client)
+    uid = uppgift(db, aid, "UTRED")
+    svar = {"fraga": "att Lina har blivit kränkt av Max på bussen."}
+
+    async def ask_llm(prompt, system, schema, tank=False):
+        return svar
+    monkeypatch.setattr(agent, "ask_llm", ask_llm)
+    url = f"/api/eht/arenden/{aid}/uppgifter/{uid}/mall"
+    r = client.post(url, headers=cid(client), data={"_falt": "motivering"}).json()
+    assert r == {"ai": True, "text": "Det som talar för att Lina har blivit kränkt av Max på bussen:\n\n"
+                                     "Det som talar emot att Lina har blivit kränkt av Max på bussen:\n\nSkolans slutsats:\n"}
+    svar["fraga"] = "Hanna blev kränkt, det är klart"  # ett svar, inte en fråga: den vanliga mallen
+    r = client.post(url, headers=cid(client), data={"_falt": "motivering"}).json()
+    assert r["ai"] is False and r["text"].startswith("Det som talar för:\n")

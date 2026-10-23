@@ -40,7 +40,7 @@ login code). – = no.
 
 ### Student cases (EHT)
 
-A student case (*elevärende*: KRANKNING, KLAGOMAL, ELEVHALSA, FRANVARO, OLYCKA) is worked on by the student health team
+A student case (*elevärende*: KRANKNING, KLAGOMAL, ELEVHALSA, FRANVARO, OLYCKA, SKADEGORELSE) is worked on by the student health team
 and the principal in the EHT portal (`/eht`), not in the diarium (user decision 2026-10-21,
 [plan](../plan/2026-10-21_eht.md)). The registrar sees the case's number, heading, status and documents, never its
 participants, tasks, owner or closing note.

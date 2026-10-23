@@ -61,7 +61,7 @@ A case. Requests have their own case.
 | Column | Meaning |
 |---|---|
 | `arende_nr` | The case number, `YYYY-NNNN` |
-| `typ` | `ARENDE`, a case type such as `KRANKNING` (the student-case types are `KRANKNING`, `KLAGOMAL`, `ELEVHALSA`, `FRANVARO`, `OLYCKA`), or `BEGARAN_TF` / `BEGARAN_GDPR` |
+| `typ` | `ARENDE`, a case type such as `KRANKNING` (the student-case types are `KRANKNING`, `KLAGOMAL`, `ELEVHALSA`, `FRANVARO`, `OLYCKA`, `SKADEGORELSE`), or `BEGARAN_TF` / `BEGARAN_GDPR` |
 | `status` | `OPPEN` or `AVSLUTAD` |
 | `tilldelad_id` | The user the case is assigned to |
 | `tidsmal_at` | The target time for the case (ISO time) |

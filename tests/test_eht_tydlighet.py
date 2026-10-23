@@ -80,7 +80,9 @@ def test_renskriv_och_fel_vid_faltet_i_app_js():
     assert "rad.className = 'renskriv-rad'" in js and "rad.append(k, notis)" in js
     assert "const NAMN = 'Formulera om med AI-stödet'" in js and "k.textContent = 'AI-stödet formulerar om …'" in js
     assert "k.textContent = NAMN" in js and "'Renskriv'" not in js
-    assert "m.textContent = 'Använd mallen'" in js
+    # Användaren 2026-10-23: mallen skrivs av AI-stödet utifrån ärendet (data-mall-url); den vanliga mallen är reserv.
+    assert "const MNAMN = f.dataset.mallUrl ? 'Föreslå rubriker med AI-stödet' : 'Använd mallen';" in js
+    assert "f.dataset.formuleraUrl || '/api/formulera'" in js and "body.set('_falt', f.name)" in js
     # Beskedet hittas också i raden (förut skrevs det i knappen).
     assert "function notisFor(ram)" in js and "notis: notisFor(ram)" in js
     # Ett fel i ett rutnät står i fältets egen ruta.
@@ -205,3 +207,14 @@ def test_rorelse_i_app_js():
     assert "if (LUGN.matches) { window.scrollTo({top: mal, behavior: 'instant'}); return; }" in js
     assert "scrollIntoView({block" not in js, "sidan hoppar inte längre: rulla() används"
     assert "vik(d, false)" in js, "menyerna fälls också ihop"
+
+
+def test_klasskorten_har_samma_rader(env):
+    """Användaren 2026-10-23: korten var olika höga. Varje klasskort har nu raden om öppna elevärenden."""
+    client, db = env
+    _elever_9z(db)
+    logga_in(client, "EHT")
+    s = _sida(client, "/eht/personer")
+    kort = s.select("#klasser ul.eht-klasser li a")
+    assert kort and all(k.select_one(".klass-oppna") for k in kort)
+    assert "Inget öppet elevärende" in [k for k in kort if k.strong.get_text() == "9Z"][0].get_text()

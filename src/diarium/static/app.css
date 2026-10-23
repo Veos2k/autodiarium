@@ -2178,3 +2178,22 @@ button.ta-bort-elev:hover, button.ta-bort-elev:focus-visible { background: color
 .klassknapp.vald, .klassknapp[aria-pressed="true"] { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
 #ny-elevval > p, #personval > p { margin: .6rem 0 0; }
 .eht-personval-rubrik { font-weight: 600; margin: .75rem 0 .2rem; }
+
+/* Vem fyller i fältet: AI-stödet ur ärendet, eller du (användaren 2026-10-23). */
+.vem-fyller { display: inline-block; margin-left: .45rem; padding: .05rem .5rem; border-radius: 999px; font-size: .75rem;
+  font-weight: 600; vertical-align: .1em; white-space: nowrap; }
+.vem-fyller.ai { background: color-mix(in srgb, var(--primary) 12%, var(--surface)); color: var(--primary); }
+.vem-fyller.du { background: color-mix(in srgb, #b45309 13%, var(--surface)); color: #8a3d00; }
+.eht-ai-steg { margin: 0 0 .5rem; }
+.eht-ai-panel > .eht-ai-del { flex: 1 1 100%; padding-top: .9rem; border-top: 1px dashed var(--border-strong); }
+.eht-ai-panel:has(form.htmx-request) > .eht-ai-del { display: none; }
+.renskriv-rad button[hidden] { display: none; }
+.eht-ai-sa { margin: 0 0 .2rem 1.2rem; padding: 0; }
+.eht-ai-sa li { margin: .15rem 0; }
+
+/* Klasskorten lika höga, med en rad om öppna elevärenden i varje (användaren 2026-10-23). */
+.eht-klasser li { display: flex; }
+.eht-klasser li > a { flex: 1; }
+.eht-klasser .klass-oppna { margin-top: auto; padding-top: .45rem; border-top: 1px solid var(--border); font-size: .85rem;
+  color: var(--warn); font-weight: 600; }
+.eht-klasser .klass-oppna.inga { color: var(--muted); font-weight: 400; }

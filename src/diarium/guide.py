@@ -542,6 +542,8 @@ KLART_API = [
     ("POST", r"/api/eht/arenden/\d+/anteckning", "Klart. Anteckningen är sparad i ärendet."),
     ("POST", r"/api/eht/arenden/\d+/uppgifter/\d+", "Klart. Det är sparat i ärendet."),
     ("POST", r"/api/eht/arenden/\d+/uppgifter/\d+/ai", "Klart. AI-stödet har fyllt i formuläret. Läs det innan du skickar."),
+    ("POST", r"/api/eht/arenden/\d+/uppgifter/\d+/formulera", "Klart. AI-stödet har formulerat om texten. Läs den."),
+    ("POST", r"/api/eht/arenden/\d+/uppgifter/\d+/mall", "Klart. Mallen står i fältet. Skriv under rubrikerna."),
     ("POST", r"/api/eht/arenden/\d+/deltagare-person", "Klart. Personen är deltagare i ärendet."),
     ("POST", r"/api/eht/personer/\d+/vardnadshavare", "Klart. Vårdnadshavaren finns på Elevkortet."),
     ("POST", r"/api/eht/personer/\d+/vardnadshavare/\d+/ta-bort", "Klart. Vårdnadshavaren är borttagen från Elevkortet."),

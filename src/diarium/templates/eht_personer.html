@@ -45,11 +45,14 @@
 </section>
 {% elif klasser %}
 <section class="kort eht-sektion fas-ram fas-samla" id="klasser" aria-labelledby="klasser-rubrik">
-<h2 id="klasser-rubrik">Klasser</h2>
+<h2 id="klasser-rubrik">Klasser{% call hjalp(etikett="Om klasserna") %}Klicka på en klass för att se eleverna. Raden längst ner visar hur många elever i klassen som har ett öppet elevärende, så att du ser var elevhälsoteamet arbetar just nu.{% endcall %}</h2>
 <ul class="eht-klasser">
 {% for k in klasser %}
 <li><a href="/eht/personer?klass={{ k.klass | urlencode }}"><strong>{{ k.klass }}</strong>
-    <span>{{ k.elever }} elever</span>{% if k.med_oppna %}<span class="eht-markor varning">{{ k.med_oppna }} med öppet ärende</span>{% endif %}</a></li>
+    <span>{{ k.elever }} elever</span>
+    {# Användaren 2026-10-23: alla kort lika höga. Raden visar var elevhälsoteamet har pågående arbete. #}
+    {% if k.med_oppna %}<span class="klass-oppna">{{ k.med_oppna }} {{ "elev har" if k.med_oppna == 1 else "elever har" }} öppet elevärende</span>
+    {% else %}<span class="klass-oppna inga">Inget öppet elevärende</span>{% endif %}</a></li>
 {% endfor %}
 </ul>
 </section>
