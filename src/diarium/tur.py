@@ -1,0 +1,166 @@
+"""Introduktionen: en interaktiv rundtur i Autodiarium, en för varje roll (användaren 2026-10-23: "extremt tydlig och
+välgjord ... så att verkligen ALLA typer av människor kan följa den och lära sig hur man använder systemet utifrån sin
+roll"). Plan och logg: docs/plan/2026-10-23_natt_tutorial.md.
+
+Den startar av sig själv första gången någon loggar in (anvandare.tur_klar_at är tom) och kan startas igen från
+Mitt konto, kontomenyn och Hjälp. Motorn är app.js (sökordet "Introduktionen"); stegen står här, så att texterna går
+att läsa och ändra på ett ställe och testas.
+
+Ett steg: sida (adressen där steget visas; motorn går dit själv), mal (CSS-väljare för delen som lyses upp; None
+eller en del som inte finns på sidan: rutan står mitt på skärmen), rubrik och text. Skrivregler: en sak per steg,
+korta meningar, vanliga ord, säg vad man ser och vad man gör ("Klicka …"), inga förkortningar.
+"""
+
+ROLL_NAMN = {"ADMIN": "registrator", "SYSADMIN": "systemadministratör", "BESLUTSFATTARE": "rektor (beslutsfattare)",
+             "REVISOR": "revisor", "EHT": "elevhälsoteamet"}
+
+
+def _s(sida, mal, rubrik, text):
+    return {"sida": sida, "mal": mal, "rubrik": rubrik, "text": text}
+
+
+def _valkommen(roll, tid):
+    return _s(None, None, "Välkommen till Autodiarium",
+              f"Den här korta rundturen visar det viktigaste för dig som {ROLL_NAMN[roll]}. Den tar ungefär {tid} minuter.\n"
+              "Klicka Nästa för att gå vidare. Du kan också använda piltangenterna.\n"
+              "Du kan avsluta när du vill och starta rundturen igen under Mitt konto.")
+
+
+_FRAGA_AI = _s(None, "#chatt > summary", "Fråga AI",
+               "Här finns AI-stödet. Skriv en fråga med vanliga ord, till exempel \"Vilka begäranden ska vara klara i dag?\".\n"
+               "AI-stödet kan bara se det du själv får se. Det frågar dig innan något ändras. Svaren kan vara fel, så "
+               "kontrollera dem.")
+_HJALP = _s(None, ".nav.ikoner a[href=\"/hjalp\"]", "Hjälp när du behöver den",
+            "Frågetecknet öppnar hjälpen: korta guider för allt du gör. Boken bredvid är lagwikin, med lagarna "
+            "förklarade på enkel svenska.\nPå sidorna finns också små ?-ikoner. Klicka på dem när något är oklart.")
+_SAMMANFATTNING = "Rubriken på varje sida säger var du är, och knappen överst till vänster tar dig tillbaka."
+
+
+def _klart(konto_mal):
+    return _s(None, konto_mal, "Klart! Nu kan du börja",
+              "Rundturen finns kvar här, under ditt namn: Mitt konto, Visa rundturen igen.\n"
+              "Lycka till! Börja gärna med det som står överst på första sidan.")
+
+
+TURER = {
+    "ADMIN": [
+        _valkommen("ADMIN", 3),
+        _s("/", ".nav[aria-label=Huvudmeny]", "Menyn",
+           "Menyn finns överst på varje sida.\nIdag: det du ska göra nu. Skapa: registrera något nytt. Sök och "
+           "Bläddra: hitta handlingar och ärenden."),
+        _s("/", "#att-gora", "Väntar på dig",
+           "Här står det du ska göra, det viktigaste först. Varje rad säger vad som ska göras och när det senast "
+           "ska vara klart.\nKlicka på en rad för att börja."),
+        _s("/", "#granska-kort", "Att granska",
+           "När en handling kommer in läser AI-stödet den och föreslår beskrivning, process och sekretess.\nDu "
+           "kontrollerar förslaget och klickar Godkänn. Inget blir klart utan att en människa har tittat."),
+        _s("/", "#sedan-sist", "Sedan sist",
+           "Här ser du vad andra har gjort sedan du var inloggad senast. Klicka på rubriken för att fälla ut listan."),
+        _s("/skapa", "#steg1", "Skapa: registrera en handling",
+           "Har du fått ett brev eller ett papper? Skanna det eller ladda upp filen här. AI-stödet fyller i resten, "
+           "och du granskar.\nMejl till skolans adress registreras av sig själva."),
+        _s("/skapa", "#nytt-arende", "Skapa: ett nytt ärende",
+           "Ett ärende samlar allt som hör till samma sak, till exempel en anmälan och svaret på den."),
+        _s("/sok", "#sok-q", "Sök",
+           "Skriv det du letar efter: ett ord, ett namn eller ett diarienummer. Sökningen letar också i texten i "
+           "dokumenten."),
+        _s("/bladdra", "#bladdra-q", "Bläddra",
+           "Vet du inte exakt vad du letar efter? Bläddra i diariet efter process, år och ärende."),
+        _FRAGA_AI, _HJALP,
+        _klart("a.anvandare"),
+    ],
+    "BESLUTSFATTARE": [
+        _valkommen("BESLUTSFATTARE", 3),
+        _s("/", ".nav[aria-label=Huvudmeny]", "Menyn",
+           "Idag: det du ska göra nu. EHT: elevhälsoteamets elevärenden. Skapa, Sök och Bläddra: diariet. "
+           "Statistik: hur arbetet går."),
+        _s("/", "#att-gora", "Väntar på dig",
+           "Här står det som väntar på ditt beslut, det brådskande först. Det kan vara en begäran om allmän handling "
+           "som registratorn har förberett.\nKlicka på en rad, läs förslaget och fatta beslutet."),
+        _s("/", "#att-gora", "Så fattar du ett beslut",
+           "AI-stödet och registratorn har förberett allt: vad som lämnas ut, vad som maskeras och varför.\nDu läser, "
+           "ändrar om du vill och klickar Fatta beslut. Beslutet sparas i diariet och svaret skickas."),
+        _s("/eht", "#vantar", "Elevärenden",
+           "Här arbetar elevhälsoteamet med elevärenden, till exempel kränkande behandling. Som rektor får du "
+           "uppgifter här när lagen kräver det, till exempel att anmäla till huvudmannen."),
+        _s("/statistik", "form.filtergrid", "Statistik",
+           "Hur många handlingar och begäranden som kommer in, och hur många som blir klara i tid. Välj period här."),
+        _FRAGA_AI, _HJALP,
+        _klart("a.anvandare"),
+    ],
+    "REVISOR": [
+        _valkommen("REVISOR", 2),
+        _s("/", ".nav[aria-label=Huvudmeny]", "Menyn",
+           "Som revisor kan du läsa men inte ändra. Sök och Bläddra: diariet. Statistik: hur arbetet går. "
+           "Granskning: loggen över allt som har hänt."),
+        _s("/sok", "#sok-q", "Sök",
+           "Sök på ord, namn eller diarienummer. Du ser diariets uppgifter. Innehållet i handlingarna är dolt för dig."),
+        _s("/statistik", "form.filtergrid", "Statistik",
+           "Välj en period. Du ser hur många handlingar och begäranden som har kommit in, och om de blev klara inom "
+           "tidsmålen."),
+        _s("/granskning", "#dra-rubrik", "Granskning",
+           "Loggen visar varje ändring: vem, vad och när. Den går inte att ändra eller radera. Här kan du också "
+           "kontrollera att ingen har ändrat i den i efterhand."),
+        _HJALP,
+        _klart("a.anvandare"),
+    ],
+    "EHT": [
+        _valkommen("EHT", 3),
+        _s("/eht", ".nav[aria-label=Huvudmeny]", "Två sidor",
+           "Elevärenden: ärendena du arbetar med. Elever och personal: skolans register, med klasser, mentorer och "
+           "vårdnadshavare."),
+        _s("/eht", "#vantar", "Väntar på dig",
+           "Här står dina uppgifter, den som ska göras först överst. Varje uppgift är ett steg som lagen kräver, till "
+           "exempel att utreda eller följa upp.\nKlicka på en uppgift för att öppna dess formulär."),
+        _s("/eht", "#ny", "Nytt elevärende",
+           "Klicka här när du får veta något om en elev, till exempel en kränkning. Välj vad det gäller och vilken "
+           "elev det gäller. Uppgifterna läggs till av sig själva."),
+        _s("/eht", "#arenden", "Alla elevärenden",
+           "Sök på ärende, rubrik eller elev. Vet du inte vad eleven heter? Bläddra per klass med knapparna."),
+        _s("/eht", None, "Formulären: AI-stödet hjälper till",
+           "Varje uppgift har ett formulär. AI-stödet fyller i det som redan står i ärendet. Det som bara du vet, "
+           "till exempel vad som sades i ett samtal, skriver du själv.\nSkriv med stödord och klicka Formulera om "
+           "med AI-stödet. Då blir det hela, sakliga meningar."),
+        _s("/eht/personer", "#klasser", "Elever och personal",
+           "Klicka på en klass för att se eleverna, eller sök på ett namn. Elevkortet visar mentor, vårdnadshavare "
+           "och elevens tidigare ärenden."),
+        _s(None, "#chatt > summary", "Fråga AI",
+           "AI-stödet kan söka, läsa och skriva i elevärendena, precis som du. Det frågar dig innan något ändras. "
+           "Kontrollera alltid svaren."),
+        _s(None, None, "Allt här är sekretess",
+           "Elevärendena omfattas av sekretess. Bara elevhälsoteamet och rektorn ser dem, och varje gång någon öppnar "
+           "ett ärende loggas det. Skriv aldrig namn i en rubrik."),
+        _klart("a.anvandare"),
+    ],
+}
+# Systemadministratören: registratorns rundtur, med inställningarna och Visa som.
+TURER["SYSADMIN"] = [_valkommen("SYSADMIN", 4)] + TURER["ADMIN"][1:-3] + [
+    _s("/installningar", "#grupp-skolan", "Inställningar",
+       "Här ställer du in skolans uppgifter, tidsmål, avgifter, e-post och säkerhetskopior. Allt sparas direkt och "
+       "loggas.\nUnder Huvudman kan AI-stödet hämta skolans uppgifter från organisationsnumret."),
+    _s("/", "details.kontomeny > summary", "Visa som",
+       "Klicka på ditt namn. Under Visa som kan du se Autodiarium som en annan användare, till exempel för att hjälpa "
+       "någon. Du kan inte ändra något medan du gör det."),
+    _FRAGA_AI, _HJALP,
+    _klart("details.kontomeny > summary"),
+]
+
+
+def roll_for(user):
+    if user.get("sysadmin") or user.get("roll") == "SYSADMIN":
+        return "SYSADMIN"
+    return user.get("roll") if user.get("roll") in TURER else "ADMIN"
+
+
+def tur(user):
+    """Stegen för användarens roll. Stegen utan sida visas på sidan där personen redan är."""
+    return TURER[roll_for(user)]
+
+
+def ska_starta(conn, user):
+    """Starta av sig själv? Bara första gången (tur_klar_at är tom), och inte när systemadministratören ser
+    Autodiarium som någon annan."""
+    if not user or user.get("visa_som_av"):
+        return False
+    r = conn.execute("SELECT tur_klar_at FROM anvandare WHERE id = ?", (user["id"],)).fetchone()
+    return bool(r) and not r[0]

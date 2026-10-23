@@ -52,7 +52,7 @@ The important columns are explained; the others are named. Times are ISO 8601 st
 
 Users. `token_hash` is the SHA-256 of the login code. `far_besluta = 1` when the person is in the delegation decision in force.
 
-All columns: `id`, `namn`, `epost`, `roll`, `passkeys`, `aktiv`, `delegation_ref`, `token_hash`, `far_besluta`, `guide`, `tema`, `datumformat`
+All columns: `id`, `namn`, `epost`, `roll`, `passkeys`, `aktiv`, `delegation_ref`, `token_hash`, `far_besluta`, `guide`, `tema`, `datumformat`, `tur_klar_at` (when the person finished or closed the guided tour; empty: it starts by itself at the next page view, `tur.py`)
 
 ### `arende`
 

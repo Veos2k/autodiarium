@@ -2218,3 +2218,38 @@ form.hamta-huvudman, #huvudman-forslag { margin-bottom: 1rem; }
 .hamta-tabell td, .hamta-tabell th { vertical-align: top; padding: .4rem .6rem; text-align: left; }
 #huvudman-forslag:empty { display: none; }
 .hamta-svar [data-hamta-fyll] { margin: .75rem 0 .5rem; }
+
+/* Rundturen (användaren 2026-10-23). Rutan är stor och tydlig, knapparna stora, och den upplysta delen har en ram. */
+.tur { position: fixed; inset: 0; z-index: 1000; }
+.tur-skugga { position: fixed; inset: 0; background: transparent; }
+.tur-skugga.mork { background: rgba(15, 23, 42, .62); }
+.tur-ljus { position: fixed; border-radius: 12px; box-shadow: 0 0 0 200vmax rgba(15, 23, 42, .62), 0 0 0 3px #fff, 0 0 0 7px var(--primary);
+  pointer-events: none; transition: top .35s cubic-bezier(.25,.1,.25,1), left .35s cubic-bezier(.25,.1,.25,1),
+  width .35s cubic-bezier(.25,.1,.25,1), height .35s cubic-bezier(.25,.1,.25,1); }
+.tur-ruta { position: fixed; width: min(30rem, calc(100vw - 2rem)); background: var(--surface); color: var(--text);
+  border-radius: 16px; box-shadow: 0 20px 50px rgba(0,0,0,.35); padding: 1.1rem 1.25rem 1.2rem; font-size: 1.05rem; line-height: 1.55; }
+.tur-ruta[data-lage="mitt"] { top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(34rem, calc(100vw - 2rem)); }
+.tur-ruta[data-lage="botten"], .tur-ruta[data-lage="topp"] { left: .5rem; right: .5rem; bottom: .5rem; width: auto; max-height: 60vh; overflow: auto; }
+.tur-ruta[data-lage="topp"] { top: .5rem; bottom: auto; }
+.tur-ruta.syns { animation: tur-in .28s cubic-bezier(.25,.1,.25,1); }
+.tur-ruta[data-lage="mitt"].syns { animation-name: tur-in-mitt; }
+@keyframes tur-in { from { opacity: 0; translate: 0 .5rem; } to { opacity: 1; translate: 0 0; } }
+@keyframes tur-in-mitt { from { opacity: 0; scale: .97; } to { opacity: 1; scale: 1; } }
+.tur-topp { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: .45rem; }
+.tur-raknare { font-size: .9rem; font-weight: 600; color: var(--muted); }
+.tur-stang { background: none; border: 0; box-shadow: none; color: var(--muted); font-size: .9rem; text-decoration: underline;
+  padding: .3rem .2rem; min-height: 0; }
+.tur-stang:hover, .tur-stang:focus-visible { color: var(--text); background: none; }
+.tur-framsteg { height: 6px; border-radius: 3px; background: var(--surface-2, #e5e7eb); overflow: hidden; margin-bottom: .9rem; }
+.tur-framsteg span { display: block; height: 100%; background: var(--primary); border-radius: 3px; transition: width .35s cubic-bezier(.25,.1,.25,1); }
+.tur-ruta h2 { margin: 0 0 .5rem; font-size: 1.35rem; outline: none; }
+.tur-text p { margin: 0 0 .6rem; }
+.tur-knappar { display: flex; justify-content: flex-end; gap: .6rem; margin-top: 1rem; }
+.tur-knappar button { min-height: 2.75rem; padding: .5rem 1.4rem; font-size: 1rem; }
+.tur-knappar .tur-nasta { min-width: 7rem; }
+.tur-knappar button[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .tur-ljus, .tur-framsteg span { transition: none; }
+  .tur-ruta.syns { animation: none; }
+}
+@media (forced-colors: active) { .tur-ljus { outline: 4px solid Highlight; } .tur-skugga.mork { background: Canvas; opacity: .7; } }

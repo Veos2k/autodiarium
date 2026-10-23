@@ -545,6 +545,25 @@ def _visa_som_lista(user):
 jinja_env.globals["visa_som_lista"] = _visa_som_lista
 
 
+def _tur_auto(user):
+    """Ska rundturen starta av sig själv på sidan (första inloggningen, tur.py)? Fel här får aldrig stoppa sidan."""
+    if not user:
+        return False
+    try:
+        from . import tur
+        from .api import get_db
+        conn = get_db()
+        try:
+            return tur.ska_starta(conn, user)
+        finally:
+            conn.close()
+    except Exception:
+        return False
+
+
+jinja_env.globals["tur_auto"] = _tur_auto
+
+
 def _skydd_har(user, arende_id=None, handling_id=None, begaran_id=None):
     """Finns en person med skyddade personuppgifter här, och får användaren veta det? (användaren 2026-10-23).
     Revisorn och chatten får aldrig veta. Säger aldrig vem."""
@@ -2768,6 +2787,7 @@ def register_ui_routes(app):
     @app.get("/mitt-konto")
     async def mitt_konto(request: Request):
         """Användarens egna inställningar: tema, datumformat och logga ut överallt."""
+        from . import tur
         user = require_user(request)
         conn = get_db()
         try:
@@ -2788,6 +2808,7 @@ def register_ui_routes(app):
             "teman": teman["teman"],
             "valt_tema": valt_tema,
             "vald_rorelse": vald_rorelse,
+            "tur_roll": tur.ROLL_NAMN[tur.roll_for(user)],
             "valt_datumformat": valt_datumformat,
             "datumformater": df.FORMAT,
         })

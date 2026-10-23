@@ -172,6 +172,7 @@ CREATE TABLE IF NOT EXISTS anvandare (
     tema TEXT,
     rorelse TEXT,
     datumformat TEXT,
+    tur_klar_at TEXT,
     notiser_lasta_at TEXT,
     -- inloggning med e-post + lösenord (användarens regelverk 2026-10-12). Lösenordet sparas bara som hash.
     losen_hash TEXT,
@@ -695,6 +696,8 @@ def _nya_kolumner(conn):
         conn.execute("ALTER TABLE anvandare ADD COLUMN guide TEXT")  # PA, AV eller NULL (fråga)
     if anv_cols and "tema" not in anv_cols:
         conn.execute("ALTER TABLE anvandare ADD COLUMN tema TEXT")  # sparat tema eller NULL (standard)
+    if anv_cols and "tur_klar_at" not in anv_cols:
+        conn.execute("ALTER TABLE anvandare ADD COLUMN tur_klar_at TEXT")  # rundturen klar eller avslutad (NULL: starta)
     if anv_cols and "rorelse" not in anv_cols:
         conn.execute("ALTER TABLE anvandare ADD COLUMN rorelse TEXT")  # PA, AV eller NULL (som temat säger)
     if anv_cols and "datumformat" not in anv_cols:

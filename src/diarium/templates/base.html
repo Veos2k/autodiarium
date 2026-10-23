@@ -12,7 +12,7 @@
     <script src="{{ statisk('htmx.min.js') }}"></script>
     <script src="{{ statisk('app.js') }}" defer></script>
 </head>
-<body{% if user and user.inlogg %} data-inlogg="{{ user.inlogg }}"{% endif %}{% if user and user.visa_som_av %} class="visa-som" data-visa-som="{{ user.namn }}"{% endif %}>
+<body{% if tur_auto(user) %} data-tur-auto="1"{% endif %}{% if user and user.inlogg %} data-inlogg="{{ user.inlogg }}"{% endif %}{% if user and user.visa_som_av %} class="visa-som" data-visa-som="{{ user.namn }}"{% endif %}>
     <a class="hoppa" href="#innehall">Hoppa till innehållet</a>
     {% set now = now() %}
     {% if now >= "2028-07-01" and now < "2029-01-01" %}
@@ -72,6 +72,7 @@
                     <button type="button" class="kontomeny-tillbaka" hx-post="/api/visa-som" hx-vals='{"anvandare_id": ""}'>Tillbaka till {{ user.visa_som_av.namn }}</button>
                     {% else %}
                     <a class="kontomeny-lank" href="/mitt-konto">Mitt konto <small>tema, datumformat, inloggningar</small></a>
+                    <button type="button" class="kontomeny-lank kontomeny-tur" data-tur-start>Visa rundturen igen <small>det viktigaste för din roll, steg för steg</small></button>
                     {% endif %}
                     <p class="kontomeny-rubrik" id="visa-som-rubrik">Visa som</p>
                     <ul class="kontomeny-lista" aria-labelledby="visa-som-rubrik">

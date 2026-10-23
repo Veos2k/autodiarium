@@ -2549,6 +2549,28 @@ async def konto_tema(request: Request):
     return HTMLResponse(f"Sparat kl. {tid}.", status_code=200)
 
 
+@app.get("/api/tur")
+async def tur_steg(request: Request):
+    """Stegen i rundturen för användarens roll (tur.py). Motorn i app.js hämtar dem."""
+    from . import tur
+    user = get_user(request)
+    return {"roll": tur.roll_for(user), "steg": tur.tur(user)}
+
+
+@app.post("/api/tur/klar")
+async def tur_klar(request: Request):
+    """Rundturen är klar eller avslutad: den startar inte av sig själv igen. Mitt konto startar den igen."""
+    user = get_user(request)
+    conn = get_db()
+    try:
+        with conn:
+            conn.execute("UPDATE anvandare SET tur_klar_at = datetime('now') WHERE id = ?", (user["id"],))
+            logg(conn, "ANVANDARE", "UPDATE", "anvandare", user["id"], kanal="konto/tur", aktor_id=str(user["id"]))
+    finally:
+        conn.close()
+    return Response(status_code=204)
+
+
 @app.post("/api/konto/rorelse")
 async def konto_rorelse(request: Request):
     """Ska temabilden röra sig på alla sidor? PA, AV eller "" (som temat säger: bara Enhörning).

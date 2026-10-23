@@ -73,7 +73,8 @@ def test_e1_ingen_diarievag_ar_oppen_for_eht(env):
     anonym = TestClient(app)
     logga_in(client, "EHT")
     # Lagwikin är öppen för EHT: chatten länkar till den som källa (2026-10-22). Den har inget ur diariet.
-    tillatna = {"/mitt-konto", "/loggut", "/tema.css", "/epost-verifiera", "/wiki"}
+    # Rundturen (2026-10-23) är personens egen och har inget ur diariet: EHT får sina egna steg (tests/test_tur.py).
+    tillatna = {"/mitt-konto", "/loggut", "/tema.css", "/epost-verifiera", "/wiki", "/api/tur"}
     oppna = []
     for vag in _get_vagar():
         if vag in tillatna or vag.startswith("/wiki/"):

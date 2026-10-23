@@ -67,3 +67,15 @@ Driftsättning: se AGENTS.md och `docs/how-to/`.
   godtas. Brave: miljövariabeln `BRAVE_API_KEY` (Brave kräver konto; fri nivå finns). Prov: Stockholms kommun +
   Elinsborgsskolan gav namn, orgnr, adresser, e-post, telefon; sidan hade inga öppettider (rätt att inget föreslogs).
 - 23.50 Full svit (full56) före commit av A+B.
+- 00.05 full56: 1418 passed, 2 avgiftstester föll (de satte avgifterna själva, nu förvalda): anpassade med skäl i testet.
+  A+B committat och driftsatt: 6258490. Kontrollerat live: Hämta-knappen, Skolverket-svar, Sedan sist hopfälld.
+- 00.10 C påbörjad (rundturen).
+- 00.50 C byggd: `tur.py` (steg per roll: ADMIN 12, SYSADMIN 14, BESLUTSFATTARE 9, REVISOR 7, EHT 10),
+  `GET /api/tur`, `POST /api/tur/klar`, kolumn `anvandare.tur_klar_at`, motor sist i app.js, CSS sist i app.css.
+  Startar av sig själv första gången (body data-tur-auto), inte i Visa som. Startas igen från Mitt konto
+  (#rundtur), kontomenyn (systemadmin) och Hjälp. Tillgänglighet: role=dialog, aria-modal, fokus på rubriken,
+  fokusfälla med Tab, inert på resten av sidan, pilar/Enter/Esc, minskad rörelse, forced-colors. Mobil: rutan
+  längst ner, eller längst upp när delen som visas är i nedre halvan. Provat i Playwright: alla steg som
+  registrator och systemadmin (1280 px), EHT (390 px), revisor (Tab, Esc, starta igen). Inga JS-fel.
+  Tester: tests/test_tur.py (varje rolls mål finns på sidan, EHT ser bara EHT, Visa som, ej inloggad).
+- 00.55 Full svit (full57).

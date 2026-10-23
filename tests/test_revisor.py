@@ -97,7 +97,8 @@ def test_revisor_skriver_inte_alla_rutter(env):
     # Skip: auth routes, revisor's own granskning routes, public portal, personal settings, read-only endpoints
     skip_paths = {"/inlogg", "/utlogg", "/granskning/spara", "/granskning/export", "/oppet/begar",
                   "/api/konto/tema", "/api/konto/rorelse", "/api/konto/loggut-overallt", "/api/notiser/lasta",
-                  "/glomt", "/aktivering/{varde}"}  # öppna sidor för den utloggade (2026-10-12)
+                  "/glomt", "/aktivering/{varde}",  # öppna sidor för den utloggade (2026-10-12)
+                  "/api/tur/klar"}  # rundturen är klar: personens eget val, som tema (2026-10-23)
     icount = 0
     not_blocked = []
     for route in app.routes:
