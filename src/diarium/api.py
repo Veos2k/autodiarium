@@ -2609,6 +2609,42 @@ async def tur_klar(request: Request):
     return Response(status_code=204)
 
 
+@app.post("/api/konto/notiser")
+async def konto_notiser(request: Request):
+    """Personens val av e-post (användaren 2026-10-24): epost_ny (när något nytt väntar på hen) och epost_paminn
+    (en påminnelse varje arbetsdag om det försenade). "1" eller "0". Det som redan väntar när epost_ny slås på
+    räknas som sett: bara det som kommer härefter mejlas."""
+    from . import epostnotis
+    from .service import stockholm_now
+    user = get_user(request)
+    if user.get("visa_som_av"):
+        raise HTTPException(403, "Du ser Autodiarium som någon annan och kan inte ändra hens val.")
+    if user["roll"] == "REVISOR":
+        raise HTTPException(400, "Revisorn har inget som väntar, så det finns inget att mejla om.")
+    form = await request.form()
+    nya = {}
+    for k in ("epost_ny", "epost_paminn"):
+        if k in form:
+            v = str(form.get(k))
+            if v not in ("0", "1"):
+                raise HTTPException(400, "Välj på eller av.")
+            nya[k] = int(v)
+    conn = get_db()
+    try:
+        with conn:
+            fore = dict(conn.execute("SELECT epost_ny, epost_paminn FROM anvandare WHERE id = ?", (user["id"],)).fetchone())
+            for k, v in nya.items():
+                conn.execute(f"UPDATE anvandare SET {k} = ? WHERE id = ?", (v, user["id"]))
+            if nya.get("epost_ny") == 1 and not fore["epost_ny"]:
+                epostnotis.markera_sett(conn, user["id"], stockholm_now())
+            logg(conn, "ANVANDARE", "UPDATE", "anvandare", user["id"], kanal="konto/notiser",
+                 aktor_id=str(user["id"]), fore=json.dumps(fore), efter=json.dumps({**fore, **nya}))
+    finally:
+        conn.close()
+    from datetime import datetime
+    return Response(f"Sparat kl. {datetime.now().strftime('%H.%M')}.", media_type="text/plain")
+
+
 @app.post("/api/konto/rorelse")
 async def konto_rorelse(request: Request):
     """Ska temabilden röra sig på alla sidor? PA, AV eller "" (som temat säger: bara Enhörning).

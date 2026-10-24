@@ -472,6 +472,7 @@ KLART_API = [
     ("POST", r"/api/konto/datumformat", "Klart. Datumformatet är sparat."),
     ("POST", r"/api/konto/rorelse", "Klart. Valet om rörelse är sparat."),
     ("POST", r"/api/installningar/brave", "Klart. Inställningen för webbsökningen är sparad."),
+    ("POST", r"/api/konto/notiser", "Klart. Ditt val om e-post är sparat."),
     ("POST", r"/api/tur/klar", "Klart. Rundturen startar inte av sig själv igen. Du startar den under Mitt konto."),
     ("POST", r"/api/konto/loggut-overallt", "Klart. Du är utloggad på alla andra enheter."),
     ("POST", r"/api/anvandare", "Klart. Användaren är tillagd och har fått ett mejl med en engångslänk."),

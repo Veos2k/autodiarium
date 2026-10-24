@@ -1034,6 +1034,11 @@ def _schema_loop(db_path, store):
         except Exception as e:
             print(f"schemat för lagwikin: {e}", file=sys.stderr)
         try:
+            from . import epostnotis  # e-post när något väntar, och påminnelse om det försenade (2026-10-24)
+            epostnotis.schema_tick(db_path)
+        except Exception as e:
+            print(f"e-posten om det som väntar: {e}", file=sys.stderr)
+        try:
             from . import kalendarium  # påminnelser om översyn och avtal (användaren 2026-10-18)
             kalendarium.schema_tick(db_path)
         except Exception as e:

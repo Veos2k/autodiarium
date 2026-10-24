@@ -173,6 +173,9 @@ CREATE TABLE IF NOT EXISTS anvandare (
     rorelse TEXT,
     datumformat TEXT,
     tur_klar_at TEXT,
+    epost_ny INTEGER NOT NULL DEFAULT 0,
+    epost_paminn INTEGER NOT NULL DEFAULT 0,
+    epost_paminn_at TEXT,
     notiser_lasta_at TEXT,
     -- inloggning med e-post + lösenord (användarens regelverk 2026-10-12). Lösenordet sparas bara som hash.
     losen_hash TEXT,
@@ -570,6 +573,15 @@ CREATE TABLE IF NOT EXISTS sekretess_kontroll (
     anvand_at TEXT
 );
 
+-- Det som redan är mejlat till en person om att det väntar på hen (epostnotis.py, användaren 2026-10-24).
+-- punkt är id:t från guide.att_gora, till exempel b12-prova eller u7.
+CREATE TABLE IF NOT EXISTS epost_notis (
+    anvandare_id INTEGER NOT NULL,
+    punkt TEXT NOT NULL,
+    skickad_at TEXT NOT NULL,
+    PRIMARY KEY (anvandare_id, punkt)
+);
+
 
 """
 
@@ -696,6 +708,10 @@ def _nya_kolumner(conn):
         conn.execute("ALTER TABLE anvandare ADD COLUMN guide TEXT")  # PA, AV eller NULL (fråga)
     if anv_cols and "tema" not in anv_cols:
         conn.execute("ALTER TABLE anvandare ADD COLUMN tema TEXT")  # sparat tema eller NULL (standard)
+    for kol, typ in (("epost_ny", "INTEGER NOT NULL DEFAULT 0"), ("epost_paminn", "INTEGER NOT NULL DEFAULT 0"),
+                     ("epost_paminn_at", "TEXT")):  # e-post när något väntar (användaren 2026-10-24)
+        if anv_cols and kol not in anv_cols:
+            conn.execute(f"ALTER TABLE anvandare ADD COLUMN {kol} {typ}")
     if anv_cols and "tur_klar_at" not in anv_cols:
         conn.execute("ALTER TABLE anvandare ADD COLUMN tur_klar_at TEXT")  # rundturen klar eller avslutad (NULL: starta)
     if anv_cols and "rorelse" not in anv_cols:

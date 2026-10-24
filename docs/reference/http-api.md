@@ -262,8 +262,10 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/arenden/{id}/lank/{lank_id}/ta-bort` | ADMIN | Remove a related link |
 | `POST` | `/api/konto/datumformat` | logged in | Save my date format |
 | `POST` | `/api/konto/loggut-overallt` | logged in | Log me out everywhere |
+| `GET` | `/eht/statistik` | EHT, BESLUTSFATTARE | Statistics for student health, most important first: the situation now, the legal steps in time, new cases per type and month (vs the same time last school year), where and how (from Informera rektorn), per class, time to close. `?lasar=YYYY` (school year starting 1 July). Counts only, no names (`eht_statistik.py`) |
 | `GET` | `/api/tur` | logged in | The guided tour for the user's role (`tur.py`): `{roll, steg: [{sida, mal, rubrik, text}]}`. Read by the tour engine in `app.js` |
 | `POST` | `/api/tur/klar` | logged in | The tour is finished or closed: sets `anvandare.tur_klar_at`, so it no longer starts by itself at login. 204 |
+| `POST` | `/api/konto/notiser` | logged in (not REVISOR) | The person's e-mail choices: `epost_ny` (mail when something new waits for them) and `epost_paminn` (a reminder each working day about what is overdue), `1` or `0`. Turning on `epost_ny` marks what already waits as seen (`epostnotis.py`) |
 | `POST` | `/api/konto/rorelse` | logged in | Should the theme picture move on every page: `PA` (all themes), `AV` (never) or empty (as the theme says: only Enhörning) |
 | `POST` | `/api/konto/tema` | logged in | Save my theme |
 | `POST` | `/api/notiser/lasta` | logged in | Mark my notices as read |

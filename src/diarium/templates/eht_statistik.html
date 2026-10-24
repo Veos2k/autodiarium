@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% from "_hjalp.html" import hjalp %}
+{% block title %}Statistik för elevhälsan - Autodiarium{% endblock %}
+{% block heading %}Statistik{% endblock %}
+{% block content %}
+{# Statistik för elevhälsan (användaren 2026-10-24), det viktigaste först. Bara antal: inga namn eller rubriker. #}
+<form method="get" action="/eht/statistik" class="filtergrid eht-stat-filter">
+    <div class="form-row"><label for="lasar">Läsår</label>
+    <select id="lasar" name="lasar" data-skicka-direkt>
+        {% for a in lasar_val %}<option value="{{ a }}"{% if a == lasar %} selected{% endif %}>{{ lasar_text(a) }}</option>{% endfor %}
+    </select></div>
+</form>
+
+<section class="stat-sektion" aria-labelledby="st-nu">
+<h2 id="st-nu">Läget</h2>
+<div class="kpi-rad">
+    <div class="kort kpi-kort"><span class="kpi-tal">{{ s.oppna }}</span><span class="kpi-etikett">Öppna elevärenden</span><small class="kpi-text">just nu</small></div>
+    <div class="kort kpi-kort{% if s.sena_nu %} kpi-varning{% endif %}"><span class="kpi-tal">{{ s.sena_nu }}</span><span class="kpi-etikett">Försenade uppgifter</span><small class="kpi-text">tidsmålet har passerat, just nu</small></div>
+    <div class="kort kpi-kort"><span class="kpi-tal">{{ s.nya }}</span><span class="kpi-etikett">Nya elevärenden</span><small class="kpi-text">läsåret {{ lasar_text(lasar) }}{% if s.nya_fjol or s.nya %} · samma tid förra läsåret: {{ s.nya_fjol }}{% endif %}</small></div>
+    <div class="kort kpi-kort"><span class="kpi-tal">{{ s.i_tid_andel ~ " %" if s.i_tid_andel is not none else "–" }}</span><span class="kpi-etikett">Uppgifter gjorda i tid</span><small class="kpi-text">av lagens steg, läsåret {{ lasar_text(lasar) }}</small></div>
+</div>
+</section>
+
+<section class="stat-sektion" aria-labelledby="st-lag">
+<h2 id="st-lag">Gör skolan det lagen kräver i tid?{% call hjalp(etikett="Om lagens steg") %}Varje elevärende har steg som skollagen kräver, till exempel att informera rektorn samma dag och att utreda skyndsamt. Här räknas stegen i läsårets ärenden: gjorda före tidsmålet, gjorda efter, och de som inte är gjorda fast tidsmålet har passerat.{% endcall %}</h2>
+{% if s.lagkrav %}
+<table class="tabell eht-lag eht-stat-tabell">
+<thead><tr><th scope="col">Steg</th><th scope="col">I tid</th><th scope="col">Sent</th><th scope="col">Försenade nu</th><th scope="col">Pågår</th><th scope="col">Andel i tid</th></tr></thead>
+<tbody>
+{% for r in s.lagkrav %}
+<tr><th scope="row">{{ r.text }}</th><td>{{ r.i_tid }}</td><td>{{ r.sent }}</td><td>{% if r.forsenad %}<strong class="text-fel">{{ r.forsenad }}</strong>{% else %}0{% endif %}</td><td>{{ r.pagar }}</td>
+    <td>{% if r.andel is not none %}<meter class="andel" min="0" max="100" low="70" high="90" optimum="100" value="{{ r.andel }}" aria-hidden="true"></meter> {{ r.andel }} %{% else %}–{% endif %}</td></tr>
+{% endfor %}
+</tbody></table>
+{% else %}<p class="tom-text">Inga steg i läsårets elevärenden än.</p>{% endif %}
+</section>
+
+<section class="stat-sektion" aria-labelledby="st-typ">
+<h2 id="st-typ">Nya elevärenden per sort</h2>
+{% if s.per_typ %}
+<div class="diagram eht-diagram">{{ d_typ | safe }}</div>
+<table class="tabell eht-stat-tabell"><caption class="visually-hidden">Nya elevärenden per sort, läsåret {{ lasar_text(lasar) }} och samma tid förra läsåret</caption>
+<thead><tr><th scope="col">Sort</th><th scope="col">{{ lasar_text(lasar) }}</th><th scope="col">Förra läsåret</th></tr></thead>
+<tbody>{% for r in s.per_typ %}<tr><th scope="row">{{ r.typ }}</th><td>{{ r.antal }}</td><td>{{ r.fjol }}</td></tr>{% endfor %}</tbody></table>
+{% else %}<p class="tom-text">Inga elevärenden läsåret {{ lasar_text(lasar) }}.</p>{% endif %}
+</section>
+
+<section class="stat-sektion" aria-labelledby="st-manad">
+<h2 id="st-manad">När under läsåret</h2>
+<div class="diagram eht-diagram">{{ d_manad | safe }}</div>
+<table class="tabell visually-hidden"><caption>Nya elevärenden per månad</caption>
+<thead><tr><th scope="col">Månad</th><th scope="col">Antal</th></tr></thead>
+<tbody>{% for m, n in s.manad %}<tr><td>{{ m }}</td><td>{{ n }}</td></tr>{% endfor %}</tbody></table>
+</section>
+
+<section class="stat-sektion" aria-labelledby="st-var">
+<h2 id="st-var">Var och hur kränkningarna sker{% call hjalp(etikett="Om var och hur") %}Från det som skrevs när rektorn informerades. Det visar var skolan kan behöva fler vuxna eller andra förebyggande åtgärder.{% endcall %}</h2>
+{% if s.platser or s.former %}
+<div class="eht-stat-par">
+<div><h3 class="stat-underrubrik" id="stc-1">Var</h3>
+<table class="tabell eht-stat-tabell" aria-labelledby="stc-1"><thead><tr><th scope="col">Plats</th><th scope="col">Antal</th></tr></thead>
+<tbody>{% for k, n in s.platser %}<tr><th scope="row">{{ k }}</th><td>{{ n }}</td></tr>{% endfor %}</tbody></table></div>
+<div><h3 class="stat-underrubrik" id="stc-2">Hur</h3>
+<table class="tabell eht-stat-tabell" aria-labelledby="stc-2"><thead><tr><th scope="col">Form</th><th scope="col">Antal</th></tr></thead>
+<tbody>{% for k, n in s.former %}<tr><th scope="row">{{ k }}</th><td>{{ n }}</td></tr>{% endfor %}</tbody></table></div>
+</div>
+{% else %}<p class="tom-text">Inga uppgifter om plats eller form läsåret {{ lasar_text(lasar) }}.</p>{% endif %}
+</section>
+
+<section class="stat-sektion" aria-labelledby="st-klass">
+<h2 id="st-klass">Klasserna och tiden</h2>
+<div class="eht-stat-par">
+<div><h3 class="stat-underrubrik" id="stc-3">Elevärenden per klass</h3>
+<table class="tabell eht-stat-tabell" aria-labelledby="stc-3"><thead><tr><th scope="col">Klass</th><th scope="col">Elevärenden</th></tr></thead>
+<tbody>{% for k, n in s.klasser %}<tr><th scope="row">{{ k }}</th><td>{{ n }}</td></tr>{% else %}<tr><td colspan="2">Ingen elev vald i läsårets ärenden.</td></tr>{% endfor %}</tbody></table></div>
+<div><h3 class="stat-underrubrik" id="stc-4">Från öppnat till avslutat (median, dagar)</h3>
+<table class="tabell eht-stat-tabell" aria-labelledby="stc-4"><thead><tr><th scope="col">Sort</th><th scope="col">Dagar</th><th scope="col">Avslutade</th></tr></thead>
+<tbody>{% for r in s.tid %}<tr><th scope="row">{{ r.typ }}</th><td>{{ r.median }}</td><td>{{ r.antal }}</td></tr>{% else %}<tr><td colspan="3">Inget ärende är avslutat än.</td></tr>{% endfor %}</tbody></table></div>
+</div>
+</section>
+{% endblock %}

@@ -7,6 +7,7 @@
    elever står bara bland deltagarna i ärendet, aldrig i rubriken. Samma byggstenar som Idag: kort, ledtext, brickor.
    Användaren 2026-10-22: förklaringarna ligger bakom ?-ikonen, inte som en rad text (B3). #}
 {% block content %}
+{% if user.roll != "EHT" %}<p class="eht-lankar"><a href="/eht/personer">Elever och personal</a> · <a href="/eht/statistik">Statistik för elevhälsan</a></p>{% endif %}
 <section class="kort eht-sektion fas-ram fas-prova" id="vantar" aria-labelledby="vantar-rubrik">
 <h2 id="vantar-rubrik">Väntar på dig{% call hjalp(etikett="Om väntan") %}Dina uppgifter i elevärendena. Det som är mest bråttom står först.{% endcall %}</h2>
 {% if vantar %}

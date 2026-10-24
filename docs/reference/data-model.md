@@ -52,7 +52,7 @@ The important columns are explained; the others are named. Times are ISO 8601 st
 
 Users. `token_hash` is the SHA-256 of the login code. `far_besluta = 1` when the person is in the delegation decision in force.
 
-All columns: `id`, `namn`, `epost`, `roll`, `passkeys`, `aktiv`, `delegation_ref`, `token_hash`, `far_besluta`, `guide`, `tema`, `datumformat`, `tur_klar_at` (when the person finished or closed the guided tour; empty: it starts by itself at the next page view, `tur.py`)
+All columns: `id`, `namn`, `epost`, `roll`, `passkeys`, `aktiv`, `delegation_ref`, `token_hash`, `far_besluta`, `guide`, `tema`, `datumformat`, `tur_klar_at` (when the person finished or closed the guided tour; empty: it starts by itself at the next page view, `tur.py`), `epost_ny` and `epost_paminn` (1: the person wants an e-mail when something new waits for them, and a daily reminder about what is overdue), `epost_paminn_at` (the day the last reminder check ran, `epostnotis.py`)
 
 ### `arende`
 
@@ -178,6 +178,12 @@ All columns: `id`, `begaran_id`, `anvandare_id`, `skapad_at`, `text`, `tilldelad
 A decision on a request: `typ` is `UTLAMNANDE`, `DELVIS_AVSLAG` or `AVSLAG`, with the legal provisions and the reasons. `dokument_fil_id` is the decision document.
 
 All columns: `id`, `arende_id`, `typ`, `omfattning`, `lagrum`, `motivering`, `beslutsfattare`, `webauthn_assertion`, `beslutat_at`, `dokument_fil_id`
+
+### `epost_notis`
+
+What has already been e-mailed to a person about things waiting for them (`epostnotis.py`). `punkt` is the item id from `guide.att_gora` (for example `b12-prova` or `u7`). An item that no longer waits is removed, so it is mailed again if it comes back.
+
+All columns: `anvandare_id`, `punkt`, `skickad_at`
 
 ### `delegation`
 

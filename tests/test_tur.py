@@ -50,7 +50,8 @@ def test_rollerna_ser_bara_sina_egna_delar(env):
     client, db = env
     logga_in(client, "EHT")
     texter = " ".join(s["rubrik"] + s["text"] for s in client.get("/api/tur").json()["steg"])
-    assert "Elevärenden" in texter and "Skapa" not in texter and "Statistik" not in texter
+    # Statistik finns också för EHT sedan 2026-10-24 (/eht/statistik); diariets Skapa gör det inte.
+    assert "Elevärenden" in texter and "Skapa" not in texter and "/statistik" not in texter
     sidor = {s["sida"] for s in client.get("/api/tur").json()["steg"]} - {None}
     assert sidor <= {"/eht", "/eht/personer"}, "EHT ser aldrig diariet"
     logga_in(client, "REVISOR")

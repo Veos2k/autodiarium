@@ -107,7 +107,7 @@ def test_eht_kan_lasa_lagwikin_som_chatten_lankar_till(env):
     r = client.get("/wiki", follow_redirects=False)
     assert r.status_code == 200, r.status_code
     meny = BeautifulSoup(r.text, "html.parser").find("nav", attrs={"aria-label": "Huvudmeny"})
-    assert [a["href"] for a in meny.find_all("a")] == ["/eht", "/eht/personer"]
+    assert [a["href"] for a in meny.find_all("a")] == ["/eht", "/eht/personer", "/eht/statistik"]  # Statistik: 2026-10-24
 
 
 def test_chatten_hittar_matchar_och_foreslar_med_ja_och_nej(env, monkeypatch):

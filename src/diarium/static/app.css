@@ -338,7 +338,8 @@ details.ny-kod form { display: grid; gap: .35rem; margin-top: .4rem; min-width: 
   table#anvandare td.knapprad::before { content: none; }
 }
 #anvandare td.knapprad { min-width: 8rem; white-space: nowrap; }
-#anvandare td.knapprad button { margin: 0 0 .35rem; }
+#anvandare td.knapprad button { margin: 0 0 .3rem; padding: .3rem .7rem; font-size: .85rem; min-height: 0; display: block; width: 100%; }
+#anvandare td.knapprad details button { display: inline-block; width: auto; }
 #anvandare td.knapprad details + details { margin-top: .15rem; }
 #anvandare td.knapprad details form { white-space: normal; }
 
@@ -2309,3 +2310,23 @@ input[type=search]:focus { border-color: var(--primary); box-shadow: 0 0 0 4px c
   .vantar-uppgift .bricka { justify-self: start; }
   .vantar-steg { margin-left: 0; width: 100%; }
 }
+
+/* Statistik för elevhälsan (2026-10-24). */
+.eht-lankar { margin: 0 0 1rem; }
+.eht-stat-filter { max-width: 16rem; }
+.kpi-varning { border-color: color-mix(in srgb, var(--danger) 45%, var(--surface)); }
+.kpi-varning .kpi-tal { color: var(--danger); }
+.eht-lag .text-fel { color: var(--danger); }
+.eht-lag td, .eht-lag th { white-space: nowrap; }
+meter.andel { width: 6rem; height: .7rem; vertical-align: middle; }
+.eht-stat-par { display: grid; gap: 1.5rem; grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr)); align-items: start; }
+.stat-underrubrik { font-size: 1rem; margin: 0 0 .5rem; }
+.eht-stat-tabell tbody th[scope=row] { text-transform: none; letter-spacing: 0; font-size: inherit; font-weight: 600;
+  background: none; color: var(--text); }
+.eht-diagram { max-width: 40rem; }
+
+/* Val om e-post under Mitt konto (2026-10-24). */
+.notis-val { display: grid; grid-template-columns: auto 1fr; gap: .75rem; align-items: start; padding: .6rem 0; font-weight: 400; }
+.notis-val input[type=checkbox] { width: 1.15rem; height: 1.15rem; margin: .2rem 0 0; }
+.notis-val strong { display: block; }
+.notis-val small { display: block; color: var(--muted); margin-top: .15rem; }

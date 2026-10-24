@@ -1864,6 +1864,33 @@ def register_ui_routes(app):
         finally:
             conn.close()
 
+    @app.get("/eht/statistik")
+    async def eht_statistik_sida(request: Request):
+        """Statistik för elevhälsan, det viktigaste först (användaren 2026-10-24). Bara antal, inga namn."""
+        from .service import ELEVARENDE_TYPER, ARENDE_TYPER, stockholm_now
+        from . import eht_statistik as ES
+        from .diagram import stapel
+        user = _eht_user(request)
+        idag = stockholm_now().date()
+        conn = get_db()
+        try:
+            val = ES.lasar_val(conn, ELEVARENDE_TYPER, idag)
+            p = request.query_params.get("lasar", "")
+            lasar = int(p) if p.isdigit() and int(p) in val else ES.lasar_for(idag)
+            typ_namn = {k: ARENDE_TYPER[k] for k in ELEVARENDE_TYPER}
+            s = ES.berakna(conn, lasar, idag, ELEVARENDE_TYPER, typ_namn)
+        finally:
+            conn.close()
+        d_typ = stapel([(ES.lasar_text(lasar), [r["antal"] for r in s["per_typ"]]),
+                        ("Förra läsåret", [r["fjol"] for r in s["per_typ"]])],
+                       [r["typ"] for r in s["per_typ"]], "Nya elevärenden per sort", rubrik=False)
+        d_manad = stapel([("Nya elevärenden", [n for _, n in s["manad"]])], [m for m, _ in s["manad"]],
+                         "Nya elevärenden per månad", rubrik=False)
+        html = render_template("eht_statistik.html", {
+            "active": "eht-statistik", "user": user, "s": s, "lasar": lasar, "lasar_val": val,
+            "lasar_text": ES.lasar_text, "d_typ": d_typ, "d_manad": d_manad})
+        return Response(html, media_type="text/html")
+
     @app.get("/eht/arenden/{id}")
     async def eht_arende_sida(request: Request, id: int):
         from .service import ELEVARENDE_TYPER, ARENDE_TYPER, DELTAGAR_ROLLER, deltagar_lista, uppgift_lista
@@ -2816,7 +2843,11 @@ def register_ui_routes(app):
             with open(os.path.join(CONTENT_DIR, "teman.json"), encoding="utf-8") as fh:
                 teman = json.load(fh)
             # Hämta användarens spara val
-            row = conn.execute("SELECT tema, rorelse, datumformat FROM anvandare WHERE id = ?", (user["id"],)).fetchone()
+            row = conn.execute("SELECT tema, rorelse, datumformat, epost, epost_ny, epost_paminn FROM anvandare WHERE id = ?",
+                               (user["id"],)).fetchone()
+            from . import epost as _epost
+            notiser = {"ny": bool(row["epost_ny"]), "paminn": bool(row["epost_paminn"]), "adress": row["epost"] or "",
+                       "server": _epost.installd(), "visas": user["roll"] != "REVISOR"}
             valt_tema = row["tema"] or ""
             vald_rorelse = row["rorelse"] or ""
             valt_datumformat = row["datumformat"] or df.STANDARD
@@ -2829,6 +2860,7 @@ def register_ui_routes(app):
             "valt_tema": valt_tema,
             "vald_rorelse": vald_rorelse,
             "tur_roll": tur.ROLL_NAMN[tur.roll_for(user)],
+            "notiser": notiser,
             "valt_datumformat": valt_datumformat,
             "datumformater": df.FORMAT,
         })

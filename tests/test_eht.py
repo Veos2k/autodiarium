@@ -51,8 +51,9 @@ def test_e1_eht_hamnar_i_portalen(env):
     assert r.status_code == 200, r.text[:200]
     soup = BeautifulSoup(r.text, "html.parser")
     meny = soup.find("nav", attrs={"aria-label": "Huvudmeny"})
-    assert [a["href"] for a in meny.find_all("a")] == ["/eht", "/eht/personer"], \
-        "EHT ska bara ha Elevärenden och Elever och personal i menyn"
+    # Statistik för elevhälsan kom till 2026-10-24 (användaren); den är EHT:s egen sida, inte diariets.
+    assert [a["href"] for a in meny.find_all("a")] == ["/eht", "/eht/personer", "/eht/statistik"], \
+        "EHT ska bara ha Elevärenden, Elever och personal och Statistik i menyn"
     # Användaren 2026-10-22: EHT får chatten, men den svarar bara om elevärendena (test_eht_chatt.py).
     assert soup.find(id="chatt") and soup.find(id="chatt-sidhjalp"), "Chatten och ?-knappen för sidhjälpen finns"
     assert "ai-ansikte-eht.svg" in soup.find(id="chatt").find("img", class_="chatt-ansikte")["src"], "EHT:s chatt har sitt ansikte"

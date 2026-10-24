@@ -106,9 +106,9 @@ TURER = {
     ],
     "EHT": [
         _valkommen("EHT", 3),
-        _s("/eht", ".nav[aria-label=Huvudmeny]", "Två sidor",
+        _s("/eht", ".nav[aria-label=Huvudmeny]", "Menyn",
            "Elevärenden: ärendena du arbetar med. Elever och personal: skolans register, med klasser, mentorer och "
-           "vårdnadshavare."),
+           "vårdnadshavare. Statistik: hur många ärenden som kommer in, och om lagens steg görs i tid."),
         _s("/eht", "#vantar", "Väntar på dig",
            "Här står dina uppgifter, den som ska göras först överst. Varje uppgift är ett steg som lagen kräver, till "
            "exempel att utreda eller följa upp.\nKlicka på en uppgift för att öppna dess formulär."),
