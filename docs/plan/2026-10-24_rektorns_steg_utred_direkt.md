@@ -24,3 +24,4 @@ med information från tidigare steg."
   FLER_FRAGOR_RAD, steg fragor lägger till). api._fyll_direkt efter /ta, /api/arenden (elevärende), /tilldela och ett
   skickat steg. Mallen: details#utokad, #fragor-steg, #rektorns-steg, #ai-pagar; ärendesidan "Rektorn gör den".
   Tester: test_eht_rektorns_steg.py, test_eht_utred_steg.py (omskrivet), ändrade tester med skäl.
+- Klart: f7aafec (full68: 1471 passed), driftsatt. Prov med riktig AI: utredningen i ärende 15 fylldes i på 86 s, utan frågor; kontrollen tog bort ett påstående som inte stod i underlaget.
