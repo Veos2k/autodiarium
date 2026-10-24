@@ -1710,7 +1710,8 @@ async def arende_ny(request: Request):
         nr = conn.execute("SELECT arende_nr FROM arende WHERE id = ?", (aid,)).fetchone()[0]
         # Till ärendet, där rubriken och processen går att kontrollera och ändra direkt.
         if typ in ELEVARENDE_TYPER and user["roll"] in ELEVARENDE_ROLLER:
-            return JSONResponse({"id": aid, "arende_nr": nr}, headers={"HX-Redirect": f"/eht/arenden/{aid}"})
+            return JSONResponse({"id": aid, "arende_nr": nr}, headers={"HX-Redirect": f"/eht/arenden/{aid}"},
+                                background=_fyll_direkt(aid))
         return JSONResponse({"id": aid, "arende_nr": nr}, headers={"HX-Redirect": f"/arenden/{aid}?klart=ny-arende#uppgifter"})
     finally:
         conn.close()
@@ -2100,7 +2101,7 @@ async def tilldela_arende(request: Request, id: int):
             fel = str(e)
             raise HTTPException(400, fel, headers={"X-Fel-Falt": "tidsmal_at" if "ÅÅÅÅ-MM-DD" in fel else "tilldelad_id"})
         return Response(content=json.dumps({"ok": True}), media_type="application/json",
-                        headers={"HX-Refresh": "true"})
+                        headers={"HX-Refresh": "true"}, background=_fyll_direkt(id) if tilldelad_id else None)
     finally:
         conn.close()
 
@@ -3737,9 +3738,16 @@ async def eht_ta_arende(request: Request, id: int):
         except ValueError as e:
             raise HTTPException(400, str(e))
         return Response(content=json.dumps({"ok": True}), media_type="application/json",
-                        headers={"HX-Redirect": f"/eht/arenden/{id}"})
+                        headers={"HX-Redirect": f"/eht/arenden/{id}"}, background=_fyll_direkt(id))
     finally:
         conn.close()
+
+
+def _fyll_direkt(arende_id):
+    """AI-stödet fyller i stegen i elevärendet direkt, efter svaret (användaren 2026-10-24; eht_ai.fyll_arende)."""
+    from starlette.background import BackgroundTask
+    from . import eht_ai
+    return BackgroundTask(eht_ai.fyll_arende, arende_id)
 
 
 @app.post("/api/eht/arenden/{id}/fil")

@@ -361,6 +361,32 @@ def svar_falt(mall):
     return [f for f in MALLAR.get(mall, {}).get("falt", []) if f["namn"] in namn]
 
 
+def grund_falt(mall):
+    """Fälten som AI-stödet fyller i direkt, utifrån anmälan och de tidigare stegen (användaren 2026-10-24: "initialt
+    ska bara allt annat fyllas i med information från tidigare steg"). I en utredning: allt AI-stödet får fylla i utom
+    frågorna, som står under Utökad utredning. Annars samma som ai_falt."""
+    if not SVAR_FALT.get(mall):
+        return ai_falt(mall)
+    namn = (set(AI_FALT.get(mall, ())) | set(SVAR_FALT[mall])) - {"fragor"}
+    return [f for f in MALLAR.get(mall, {}).get("falt", []) if f["namn"] in namn]
+
+
+def fragor_falt(mall):
+    """Frågorna i en utredning (Utökad utredning), som en lista med ett fält, eller tom."""
+    return [f for f in MALLAR.get(mall, {}).get("falt", []) if f["namn"] == "fragor"]
+
+
+# Steg som bara rektorn gör (användaren 2026-10-24: "Steget där det står att det ska anmälas till huvudmannen är inte
+# EHT:s uppgift utan det måste göras av rektorn. Den kan stå kvar i Uppgifter, men kan enbart godkännas från rektorns
+# login.")
+REKTORNS = {"ANMAL_HUVUDMAN", "ANMAL_HUVUDMAN_FRANVARO"}
+
+
+def bara_rektorn(mall, user):
+    """Får användaren inte göra steget, för att det är rektorns?"""
+    return mall in REKTORNS and (user or {}).get("roll") != "BESLUTSFATTARE"
+
+
 def har_svar(ifyllt):
     """Har människan skrivit något svar på en fråga eller något om ett samtal? Det är underlaget för steg 2."""
     return any(str(r.get("svar") or "").strip() for r in ifyllt.get("fragor") or [] if isinstance(r, dict)) or \

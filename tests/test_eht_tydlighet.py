@@ -60,7 +60,10 @@ def test_uppgifterna_har_nummer_och_nasta_ar_markerad(env):
     s = _sida(client, f"/eht/arenden/{aid}")
     rader_ = s.select("#eht-uppgifter tbody tr")
     assert "Dokumentera vad som hände" in rader_[0].get_text() and rader_[0].select_one(".eht-steg").get_text(strip=True) == "✓"  # förut "Informera rektorn": användaren 2026-10-24 tog bort utskicket, steget dokumenterar
-    assert "eht-nasta" in rader_[1]["class"] and rader_[0].get("aria-current") is None
+    # Steg 2 är rektorns (anmälan till huvudmannen, användaren 2026-10-24): för EHT står "Rektorn gör den", och nästa
+    # för EHT är steg 3.
+    assert rader_[1].select_one(".badge").get_text(strip=True) == "Rektorn gör den" and "eht-nasta" not in (rader_[1].get("class") or [])
+    assert "eht-nasta" in rader_[2]["class"] and rader_[0].get("aria-current") is None
 
 
 def test_nytt_elevarende_star_bland_de_oppna(env):

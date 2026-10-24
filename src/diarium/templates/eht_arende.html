@@ -113,7 +113,7 @@
         <td class="partcell nowrap" data-etikett="Ansvarig">{{ namn.get(u.ansvarig, "–") }}</td>
         <td class="datumcell nowrap">{{ (u.tidsmal_at | datum).split(" ")[0] }}{% if u.kvar %}<br><span class="bricka {{ u.kvar.niva }}">{{ u.kvar.text }}</span>{% endif %}</td>
         <td class="statuscell">{% if u.klar_at %}<span class="badge badge-ok">Gjord {{ (u.klar_at | datum).split(" ")[0] }}</span>{% elif oppet %}
-            {% if u.mall %}<a class="knapp{% if not u.ai_utkast %} sekundar{% endif %}" href="/eht/arenden/{{ arende.id }}/uppgifter/{{ u.id }}">{{ "Granska och skicka" if u.ai_utkast else "Fyll i" }}</a>{% else %}
+            {% if u.rektorns %}<span class="badge" title="Bara rektorn kan skicka det här steget">Rektorn gör den</span>{% elif u.mall %}<a class="knapp{% if not u.ai_utkast %} sekundar{% endif %}" href="/eht/arenden/{{ arende.id }}/uppgifter/{{ u.id }}">{{ "Granska och skicka" if u.ai_utkast else "Fyll i" }}</a>{% else %}
             <form hx-post="/api/arenden/{{ arende.id }}/uppgift/{{ u.id }}/klar" hx-disabled-elt="find button" class="inline">
                 <button type="submit" class="sekundar">Markera som gjord</button></form>{% endif %}{% else %}<span class="badge">Inte gjord</span>{% endif %}</td></tr>
     {% endfor %}

@@ -150,9 +150,10 @@ def test_utkast_sparas_och_ai_skriver_aldrig_over_det(env):
 
 
 def test_ai_fyller_i_inom_formularet(env):
-    """Ändrat medvetet 2026-10-23 (användaren): AI-stödet fyller bara i det som går att hämta ur ärendet
-    (eht_mallar.AI_FALT). I utredningen är det frågorna, platsen, formerna och diskrimineringsgrunden; vad som sades,
-    vad som hände enligt utredningen och skolans bedömning skriver människan själv."""
+    """Ändrat medvetet 2026-10-23 och 2026-10-24 (användaren): AI-stödet fyller bara i det som går att hämta ur ärendet.
+    I utredningen är det nu allt utom frågorna (de står under Utökad utredning) och samtalen: platsen, formerna,
+    diskrimineringsgrunden, vad som har hänt, bedömningen och motiveringen, utifrån anmälan och de tidigare stegen.
+    Vad som sades i samtalen och om vårdnadshavarna vet skriver människan."""
     from diarium import eht_ai
     client, db = env
     logga_in(client, "EHT")
@@ -161,16 +162,18 @@ def test_ai_fyller_i_inom_formularet(env):
     sett = {}
 
     async def llm(prompt, system, schema):
+        if "pastaenden" in schema["properties"]:
+            return {"pastaenden": [], "andringar": []}
         sett["prompt"], sett["schema"] = prompt, schema
         return {"fragor": "Vad hände?\nVem såg det?", "plats": "Skolgården", "former": ["Hot", "Påhittad form"],
-                "bedomning": "Det går inte att avgöra", "vad": "Eleven blev hånad.", "motivering": "", "vardnadshavare": "",
+                "bedomning": "Det går inte att avgöra", "vad": "Eleven blev hånad.", "motivering": "", "vardnadshavare": "Ja",
                 "grund": "Inte ett val", "samtal": [{"med": "Vera Vaskadotter", "datum": "2026-10-21", "satt": "Samtal", "text": "Berättade."}]}
     os.environ["DIARIUM_DB"] = db
     assert asyncio.run(eht_ai.fyll_uppgift(uid, llm)) is True
     assert "Vera Vaskadotter" in sett["prompt"], "AI-stödet läser deltagarna (det lokala AI-stödet, inget lämnar servern)"
     schema = json.dumps(sett["schema"], ensure_ascii=False)
     assert "Funktionsnedsättning" in schema, "Valen står i schemat"
-    assert set(sett["schema"]["properties"]) == {"fragor", "plats", "former", "grund"}
+    assert set(sett["schema"]["properties"]) == {"plats", "former", "grund", "vad", "bedomning", "motivering"}
     s = sida(client, aid, uid)
     assert "AI-stödet har fyllt i ett förslag" in s.get_text()
     assert s.find("select", attrs={"name": "plats"}).find("option", selected=True).get_text() == "Skolgården"
@@ -178,10 +181,12 @@ def test_ai_fyller_i_inom_formularet(env):
         "Ett val utanför listan tas bort: inget är valt"
     kryss = {i["value"] for i in s.find_all("input", attrs={"name": "former", "checked": True})}
     assert kryss == {"Hot"}
+    assert s.find("select", attrs={"name": "bedomning"}).find("option", selected=True).get_text() == "Det går inte att avgöra"
+    assert s.find("textarea", attrs={"name": "vad"}).get_text() == "Eleven blev hånad."
     # Det som bara människan vet fylls aldrig i, också om modellen svarar med det.
-    assert s.find("select", attrs={"name": "bedomning"}).find("option", selected=True) is None
-    assert s.find("textarea", attrs={"name": "vad"}).get_text() == ""
+    assert s.find("select", attrs={"name": "vardnadshavare"}).find("option", selected=True) is None
     assert s.find("input", attrs={"name": "samtal-0-med"}).get("value") in ("", None)
+    assert s.find("input", attrs={"name": "fragor-0-fraga"}).get("value") in ("", None), "frågorna bara under Utökad utredning"
     tabell = BeautifulSoup(client.get(f"/eht/arenden/{aid}").text, "html.parser").find(id="eht-uppgifter")
     assert tabell.find("a", string="Granska och skicka"), "Ärendesidan visar att förslaget väntar på granskning"
     assert rader(db, "SELECT aktor_typ FROM audit_logg WHERE tabell = 'arende_uppgift' AND rad_id = ? AND kanal = 'eht_ai'",
@@ -307,7 +312,7 @@ def test_formulera_om_far_faltet_formularet_och_arendet(env, monkeypatch):
     s = sida(client, aid, uid)
     # Användaren 2026-10-24: motiveringen fyller AI-stödet i utifrån svaren (steg 3), så märket är inte längre "Du skriver".
     assert s.select_one('label[for="f-grund"] .vem-fyller.ai') and \
-        s.select_one('label[for="f-motivering"] .vem-fyller.ai').get_text() == "AI-stödet fyller i utifrån svaren"
+        s.select_one('label[for="f-motivering"] .vem-fyller.ai').get_text() == "AI-stödet fyller i"  # 2026-10-24 eftermiddag: direkt, utifrån de tidigare stegen
     r = client.post(f"/api/eht/arenden/{aid}/uppgifter/{uid}/formulera", headers=cid(client),
                     data={"_falt": "motivering", "_text": "hon blev kränkt tycker vi", "bedomning": "Ja, eleven har blivit kränkt"})
     assert r.status_code == 200 and r.json() == {"text": "Skolan bedömer att eleven har blivit kränkt."}
@@ -402,7 +407,8 @@ def test_fragorna_ar_rader_och_ai_stodet_slar_ihop_samma_fraga(env, monkeypatch)
     rad = s.select_one("fieldset.eht-rader")
     assert rad.select_one(".eht-rad-rubrik").get_text() == "Fråga 1" and rad.find("input", attrs={"name": "fragor-0-fraga"})
     assert rad.find("textarea", attrs={"name": "fragor-0-svar"}) and "Fler frågor" in rad.get_text()
-    assert client.post(f"/api/eht/arenden/{aid}/uppgifter/{uid}/ai", headers=cid(client)).status_code == 204
+    # Frågorna föreslås under Utökad utredning (steg fragor, användaren 2026-10-24).
+    assert client.post(f"/api/eht/arenden/{aid}/uppgifter/{uid}/ai", data={"steg": "fragor"}, headers=cid(client)).status_code == 204
     assert "svar" not in sett["schema"]["properties"]["fragor"]["items"]["properties"], "svaren skriver människan"
     assert "Vad som hände precis innan" in sett["prompt"] and "skuldfrågor" in sett["prompt"]
     s = sida(client, aid, uid)

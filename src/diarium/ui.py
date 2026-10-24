@@ -1949,9 +1949,12 @@ def register_ui_routes(app):
             # I den ordning de ska göras, också de som är gjorda, med ett nummer (användaren 2026-10-23: markera
             # tydligt i vilken ordning uppgifterna fylls i). Den första som inte är gjord är nästa.
             uppgifter = sorted(uppgift_lista(conn, id), key=lambda u: (u["tidsmal_at"] or "9999", u["id"]))
-            nasta = next((u["id"] for u in uppgifter if not u["klar_at"]), None)
+            # Rektorns steg (anmälan till huvudmannen) är aldrig nästa för någon annan (användaren 2026-10-24).
+            from .eht_mallar import bara_rektorn
+            nasta = next((u["id"] for u in uppgifter if not u["klar_at"] and not bara_rektorn(u["mall"], user)), None)
             for n, u in enumerate(uppgifter, 1):
                 u["steg"], u["nasta"] = n, u["id"] == nasta
+                u["rektorns"] = bara_rektorn(u["mall"], user)
                 u["kvar"] = None if u["klar_at"] else _dag_kvar(u["tidsmal_at"])
                 d = json.loads(u["data"]) if u.get("data") else {}
                 u["resultat"], u["ai_utkast"] = d.get("resultat"), d.get("utkast_av") == "AI"

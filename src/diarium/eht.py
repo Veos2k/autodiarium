@@ -131,6 +131,7 @@ def _lank(vag):
 
 
 KRANKNING_AMNE = "En kränkning har anmälts"
+REKTORNS_TEXT = "Det här steget gör rektorn. Rektorn loggar in och skickar det."
 
 
 def meddela_rektor_krankning(conn, aid, utom=None):
@@ -631,6 +632,7 @@ def register(app):
     @app.get("/eht/arenden/{id}/uppgifter/{uid}")
     async def eht_uppgift_sida(request: Request, id: int, uid: int):
         from .service import deltagar_lista
+        from . import eht_ai
         user = user_for(request)
         conn = get_db()
         try:
@@ -643,9 +645,13 @@ def register(app):
             deltagare = deltagar_lista(conn, id)
             html = render_template("eht_uppgift.html", {
                 "active": "eht", "user": user, "arende": arende, "u": u, "mall": M.MALLAR[u["mall"]], "varden": varden,
-                "kalla": kalla, "gjord": bool(u["klar_at"]), "deltagare": deltagare, "personal": personal,
+                # gjord: formuläret är låst (gjort, eller rektorns steg för någon annan); klar: uppgiften är gjord.
+                "kalla": kalla, "gjord": bool(u["klar_at"]) or M.bara_rektorn(u["mall"], user), "klar": bool(u["klar_at"]),
+                "rektorns_las": not u["klar_at"] and M.bara_rektorn(u["mall"], user),
+                "pagar": uid in eht_ai.PAGAR, "fragor_falt": M.fragor_falt(u["mall"]),
+                "deltagare": deltagare, "personal": personal,
                 "oppet": arende["status"] == "OPPEN", "utkast_at": u["data_"].get("utkast_at"),
-                "idag": _nu().strftime("%Y-%m-%d"), "ai_falt": M.ai_falt(u["mall"]), "svar_falt": M.svar_falt(u["mall"]),
+                "idag": _nu().strftime("%Y-%m-%d"), "ai_falt": M.grund_falt(u["mall"]), "svar_falt": M.svar_falt(u["mall"]),
                 "malltexter": {f: t for (m, f), t in M.MALLTEXTER.items() if m == u["mall"]},
                 "skriv_sjalv": M.skriv_sjalv(u["mall"]),
                 "du_skriver": [f for f in M.MALLAR[u["mall"]]["falt"]
@@ -661,6 +667,7 @@ def register(app):
         """Spara formuläret. Med utkast=1 sparas det bara (uppgiften är kvar); annars blir uppgiften gjord, en handling
         sparas i ärendet och knappens verkan körs (rektorn meddelas, åtgärderna blir uppgifter ...)."""
         from .service import uppgift_klar
+        from .api import _fyll_direkt
         user = user_for(request)
         conn = get_db()
         try:
@@ -668,6 +675,8 @@ def register(app):
             u = _uppgift(conn, id, uid)
             if u["klar_at"]:
                 raise HTTPException(409, "Uppgiften är redan gjord.")
+            if M.bara_rektorn(u["mall"], user):
+                raise HTTPException(403, REKTORNS_TEXT)
         finally:
             conn.close()
         form = await request.form()
@@ -691,7 +700,9 @@ def register(app):
                 _spara_data(conn, uid, {**u["data_"], "varden": data, "handling_id": hid, "av": user["id"],
                                         "at": _nu().isoformat(timespec="seconds"), "resultat": resultat})
             uppgift_klar(conn, id, uid, aktor=("ANVANDARE", str(user["id"])))
-            return JSONResponse({"ok": True, "text": resultat}, headers={"HX-Redirect": f"/eht/arenden/{id}#uppgifter"})
+            # Nästa steg fylls i igen med det som det här steget lade till (användaren 2026-10-24).
+            return JSONResponse({"ok": True, "text": resultat}, headers={"HX-Redirect": f"/eht/arenden/{id}#uppgifter"},
+                                background=_fyll_direkt(id))
         finally:
             conn.close()
 
@@ -707,9 +718,11 @@ def register(app):
             u = _uppgift(conn, id, uid)
             if u["klar_at"]:
                 raise HTTPException(409, "Uppgiften är redan gjord.")
+            if M.bara_rektorn(u["mall"], user):
+                raise HTTPException(403, REKTORNS_TEXT)
             form = await request.form()
-            steg = "svar" if form.get("steg") == "svar" else None
-            falt = M.svar_falt(u["mall"]) if steg else M.ai_falt(u["mall"])
+            steg = form.get("steg") if form.get("steg") in ("svar", "fragor") else None
+            falt = M.svar_falt(u["mall"]) if steg == "svar" else M.fragor_falt(u["mall"]) if steg else M.grund_falt(u["mall"])
             if not falt:
                 raise HTTPException(400, "Det här fyller du i själv: AI-stödet vet inte vad som har hänt sedan dess. "
                                          "Skriv i fälten och klicka Formulera om med AI-stödet när du är klar.")
@@ -717,7 +730,7 @@ def register(app):
         finally:
             conn.close()
         ifyllt, _fel = M.las_formular(u["mall"], form)
-        if steg and not M.har_svar(ifyllt):
+        if steg == "svar" and not M.har_svar(ifyllt):
             raise HTTPException(400, "Skriv först svaren på frågorna eller vad som sades i samtalen. Stödord räcker. "
                                      "Det är underlaget som AI-stödet fyller i resten utifrån.")
         # "Fyll i igen": det som AI-stödet skrev förra gången räknas inte som människans text, det får skrivas om.

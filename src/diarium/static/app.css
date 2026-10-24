@@ -2379,3 +2379,10 @@ details.anmal-kontakt[open] > summary { margin-bottom: .6rem; }
 .eht-kontroll summary { cursor: pointer; font-weight: 600; }
 .eht-kontroll ul { margin: .35rem 0 0 1.2rem; padding: 0; }
 .eht-kontroll.varning { color: var(--fel, #b42318); }
+
+/* Utökad utredning (användaren 2026-10-24): frågorna ihopfällda tills man väljer dem. */
+details.eht-utokad { margin: 1rem 0; border: 1px solid var(--border); border-radius: .6rem; padding: .6rem 1rem; }
+details.eht-utokad > summary { cursor: pointer; font-weight: 600; }
+details.eht-utokad[open] > summary { margin-bottom: .5rem; }
+.eht-fragor-steg { margin-bottom: .75rem; }
+.notis.eht-ai-pagar { display: flex; align-items: center; gap: .5rem; }

@@ -174,6 +174,21 @@ SVAR_RAD = (
     "\"Skolans slutsats:\", och bara med det som står i underlaget.\n")
 
 
+FLER_FRAGOR_RAD = ("Det finns redan frågor i formuläret (ovan). Föreslå bara nya frågor som inte redan står där och "
+                   "som hjälper utredningen vidare; upprepa inte de gamla.")
+
+# Utredningen fylls i direkt, innan någon har ställt frågor (användaren 2026-10-24): underlaget är anmälan och de
+# tidigare stegen.
+GRUND_RAD = (
+    "Utredningen har inte börjat än. Fyll i det som anmälan och de tidigare stegen i ärendet säger, så att den som "
+    "utreder har det framför sig. Skriv bara det som står där; hitta aldrig på något. Om fälten:\n"
+    "- vad: vad som har hänt enligt det som är känt hittills, i den ordning det hände, och vem som har berättat vad.\n"
+    "- bedomning: välj det svar i listan som underlaget stöder. Räcker underlaget inte, välj \"Det går inte att "
+    "avgöra\". Trakasserier (diskrimineringslagen) bara om det finns ett samband med en diskrimineringsgrund.\n"
+    "- motivering: varför, med rubrikerna \"Det som talar för:\", \"Det som talar emot:\" och \"Skolans "
+    "slutsats:\", och bara med det som står i underlaget.\n")
+
+
 def rubriker_pa_egen_rad(text):
     """Modellen skriver ofta rubrikerna i motiveringen i löptexten: varje rubrik börjar en ny rad med en tom rad före."""
     import re
@@ -197,7 +212,7 @@ async def fyll_uppgift(uppgift_id, llm=None, conn=None, ifyllt=None, steg=None):
         if not u or not u["mall"] or u["mall"] not in M.MALLAR or u["klar_at"]:
             return False
         mall = u["mall"]
-        ai = M.svar_falt(mall) if steg == "svar" else M.ai_falt(mall)
+        ai = M.svar_falt(mall) if steg == "svar" else M.fragor_falt(mall) if steg == "fragor" else M.grund_falt(mall)
         if not ai:
             return False  # här skriver människan själv: AI-stödet har inget underlag att fylla i från
         if steg == "svar" and not M.har_svar(ifyllt or {}):
@@ -207,12 +222,19 @@ async def fyll_uppgift(uppgift_id, llm=None, conn=None, ifyllt=None, steg=None):
         falt = "\n".join(f"- {f['namn']}: {f['etikett']}" + (" (val ur listan)" if f["typ"] in ("val", "flerval") else "")
                          + (" (deltagarnas id)" if f["typ"] == "deltagare" else "") for f in ai)
         idag = datetime.now(ZoneInfo("Europe/Stockholm")).strftime("%Y-%m-%d")
-        bas = {**M.tomma_varden(mall), **{k: v for k, v in (ifyllt or {}).items() if not _tom(v)}}
+        data = json.loads(u["data"]) if u["data"] else {}
+        mal = {f["namn"] for f in ai}
+        # I bakgrunden (ifyllt None): det AI-stödet skrev förut i andra fält står kvar, till exempel frågorna.
+        gammalt = {k: v for k, v in (data.get("utkast") or {}).items() if k not in mal} if ifyllt is None else {}
+        bas = {**M.tomma_varden(mall), **gammalt, **{k: v for k, v in (ifyllt or {}).items() if not _tom(v)}}
+        fragor_forut = [r for r in bas.get("fragor") or [] if isinstance(r, dict) and str(r.get("fraga") or "").strip()]
         redan = {f["etikett"]: bas[f["namn"]] for f in M.MALLAR[mall]["falt"] if not _tom(bas.get(f["namn"]))}
         prompt = (f"Formulär: {M.MALLAR[mall]['titel']}. I dag är {idag}. Datum skrivs ÅÅÅÅ-MM-DD.\n"
                   f"Fälten du fyller i:\n{falt}\n\n"
                   + (FRAGOR_RAD + "\n" if any(f["namn"] == "fragor" for f in ai) else "")
+                  + (FLER_FRAGOR_RAD + "\n" if steg == "fragor" and fragor_forut else "")
                   + (SVAR_RAD + "\n" if steg == "svar" else "")
+                  + (GRUND_RAD + "\n" if steg is None and M.SVAR_FALT.get(mall) else "")
                   + (f"Det här har en människa redan skrivit i formuläret. Det står kvar. Använd det som underlag och "
                      f"upprepa det inte:\n{json.dumps(redan, ensure_ascii=False)[:12000 if steg == 'svar' else 4000]}\n\n"
                      if redan else "")
@@ -231,19 +253,24 @@ async def fyll_uppgift(uppgift_id, llm=None, conn=None, ifyllt=None, steg=None):
             except ValueError:
                 return False
         forslag = stada(mall, svar, deltagar_id)
-        if steg == "svar" and forslag.get("motivering"):
+        if steg != "fragor" and forslag.get("motivering"):
             forslag["motivering"] = rubriker_pa_egen_rad(forslag["motivering"])
         if isinstance(forslag.get("fragor"), list):
             forslag["fragor"] = sla_ihop_fragor(forslag["fragor"])[:8]
         # Bara AI-fälten, och bara där inget står: det som människan har skrivit står kvar.
         utkast = dict(bas)
         skrivet = {}
+        if steg == "fragor" and fragor_forut:
+            # Fler frågor: de som finns står kvar, de nya läggs till efter (användaren 2026-10-24).
+            sedda = {" ".join(str(r.get("fraga") or "").lower().split()) for r in fragor_forut}
+            nya = [r for r in forslag.get("fragor") or [] if " ".join(str(r.get("fraga") or "").lower().split()) not in sedda]
+            utkast["fragor"] = (fragor_forut + nya)[:8]
+            ai = []
         for f in ai:
             if _tom(utkast.get(f["namn"])):
                 utkast[f["namn"]] = forslag[f["namn"]]
                 if f["typ"] == "text" and forslag[f["namn"]]:
                     skrivet[f["namn"]] = forslag[f["namn"]]
-        data = json.loads(u["data"]) if u["data"] else {}
         # Kontrollen: texten som AI-stödet skrev jämförs med underlaget (ärendet och det människan har skrivit).
         kontroll = None
         if skrivet:
@@ -254,7 +281,7 @@ async def fyll_uppgift(uppgift_id, llm=None, conn=None, ifyllt=None, steg=None):
                 kontroll = {"gjord": False}
             else:
                 utkast.update(ratt)
-                if steg == "svar" and utkast.get("motivering") and "motivering" in ratt:
+                if utkast.get("motivering") and "motivering" in ratt:
                     utkast["motivering"] = rubriker_pa_egen_rad(utkast["motivering"])
                 kontroll = {"gjord": True, "andringar": andringar}
         if ifyllt is None and data.get("utkast_av") == "ANVANDARE":
@@ -262,7 +289,7 @@ async def fyll_uppgift(uppgift_id, llm=None, conn=None, ifyllt=None, steg=None):
         data.update({"utkast": utkast, "utkast_av": "AI", "utkast_at": datetime.now(ZoneInfo("Europe/Stockholm")).isoformat(timespec="seconds")})
         if kontroll is not None:
             data["kontroll"] = kontroll
-        else:
+        elif steg != "fragor":  # frågorna är inte text som kontrolleras: kontrollen av resten står kvar
             data.pop("kontroll", None)
         with conn:
             conn.execute("UPDATE arende_uppgift SET data = ? WHERE id = ?", (json.dumps(data, ensure_ascii=False), uppgift_id))
@@ -474,6 +501,39 @@ async def sortera_alla(llm=None, max_antal=10):
     n = 0
     for aid in ids:
         n += bool(await sortera_anmalan(aid, llm))
+    return n
+
+
+PAGAR = set()  # uppgifterna som AI-stödet fyller i i bakgrunden just nu (sidan säger det)
+
+
+async def fyll_arende(arende_id, llm=None, max_antal=3):
+    """Fyll i stegen i ett elevärende direkt, i bakgrunden (användaren 2026-10-24: "Utred vad som hänt kan direkt
+    fyllas i av AI:n"). Körs när någon tar ärendet eller sätts som ansvarig, och när ett steg är gjort. Utredningen
+    först, sedan stegen i ordning. Ett utkast som AI-stödet skrev och som ingen människa har sparat fylls i igen, med
+    det som de gjorda stegen har lagt till. Returnerar antalet."""
+    from .db import connect, db_sokvag
+    conn = connect(db_sokvag())
+    try:
+        rader = conn.execute(
+            "SELECT u.id, u.mall FROM arende_uppgift u JOIN arende a ON a.id = u.arende_id WHERE u.arende_id = ? "
+            "AND u.klar_at IS NULL AND u.mall IS NOT NULL AND a.status = 'OPPEN' "
+            "AND (u.data IS NULL OR json_extract(u.data, '$.utkast') IS NULL OR json_extract(u.data, '$.utkast_av') = 'AI') "
+            "ORDER BY u.tidsmal_at, u.id", (arende_id,)).fetchall()
+        # Det första formuläret i en anmälan från webben är redan ifyllt av sorteringen (eht.forifyll, ANMALAN).
+        anm = json.loads((conn.execute("SELECT anmalan_data FROM arende WHERE id = ?", (arende_id,)).fetchone() or [None])[0] or "{}")
+        forsta = conn.execute("SELECT MIN(id) FROM arende_uppgift WHERE arende_id = ?", (arende_id,)).fetchone()[0]
+    finally:
+        conn.close()
+    ids = [r["id"] for r in sorted(rader, key=lambda r: not M.SVAR_FALT.get(r["mall"]))
+           if M.grund_falt(r["mall"]) and not (anm.get("sorterad") and r["id"] == forsta)]
+    n = 0
+    for uid in [i for i in ids if i not in PAGAR][:max_antal]:
+        PAGAR.add(uid)
+        try:
+            n += bool(await fyll_uppgift(uid, llm))
+        finally:
+            PAGAR.discard(uid)
     return n
 
 
