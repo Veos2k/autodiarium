@@ -23,10 +23,10 @@ SYSTEM = ("Du hjälper elevhälsoteamet på en svensk skola att dokumentera ett 
           "Svara bara med JSON enligt schemat.")
 
 
-def _schema(mall):
-    """JSON-schemat för de fält som AI-stödet får fylla i (eht_mallar.AI_FALT)."""
+def _schema(mall, falt=None):
+    """JSON-schemat för de fält som AI-stödet får fylla i (eht_mallar.AI_FALT, eller `falt`)."""
     props = {}
-    for f in M.ai_falt(mall):
+    for f in (M.ai_falt(mall) if falt is None else falt):
         if f["typ"] == "val":
             props[f["namn"]] = {"type": "string", "enum": ["", *f["val"]]}
         elif f["typ"] == "flerval":
@@ -159,7 +159,26 @@ def _tom(v):
     return v in (None, "", [], {})
 
 
-async def fyll_uppgift(uppgift_id, llm=None, conn=None, ifyllt=None):
+SVAR_RAD = (
+    "Det här är steg 2 i utredningen. Underlaget är svaren på frågorna och det som sades i samtalen, som en människa "
+    "har skrivit i formuläret, och det som står i ärendet. Skriv bara det som står där: vem som sa vad, och vad som "
+    "stämmer överens och vad som inte gör det. Hitta aldrig på något. Skriv om eleverna med namn, sakligt och utan "
+    "värdeord. Om fälten:\n"
+    "- vad: vad som har hänt enligt utredningen, i den ordning det hände, med vad var och en berättar.\n"
+    "- bedomning: välj det svar i listan som underlaget stöder. Räcker underlaget inte, välj \"Det går inte att "
+    "avgöra\". Trakasserier (diskrimineringslagen) bara om det finns ett samband med en diskrimineringsgrund.\n"
+    "- motivering: varför skolan bedömer så, med rubrikerna \"Det som talar för:\", \"Det som talar emot:\" och "
+    "\"Skolans slutsats:\", och bara med det som står i underlaget.\n")
+
+
+def rubriker_pa_egen_rad(text):
+    """Modellen skriver ofta rubrikerna i motiveringen i löptexten: varje rubrik börjar en ny rad med en tom rad före."""
+    import re
+    text = re.sub(r"\s*(Det som talar för:|Det som talar emot:|Skolans slutsats:)\s*", r"\n\n\1\n", text).strip()
+    return re.sub(r"\n{3,}", "\n\n", text)
+
+
+async def fyll_uppgift(uppgift_id, llm=None, conn=None, ifyllt=None, steg=None):
     """Låt AI-stödet fylla i formuläret för en öppen uppgift. True om ett utkast sparades.
 
     AI-stödet fyller bara i fälten i eht_mallar.AI_FALT, och bara de som är tomma. `ifyllt` är det som människan har
@@ -175,9 +194,11 @@ async def fyll_uppgift(uppgift_id, llm=None, conn=None, ifyllt=None):
         if not u or not u["mall"] or u["mall"] not in M.MALLAR or u["klar_at"]:
             return False
         mall = u["mall"]
-        ai = M.ai_falt(mall)
+        ai = M.svar_falt(mall) if steg == "svar" else M.ai_falt(mall)
         if not ai:
             return False  # här skriver människan själv: AI-stödet har inget underlag att fylla i från
+        if steg == "svar" and not M.har_svar(ifyllt or {}):
+            return False  # steg 2 bygger bara på svaren och samtalen: utan dem finns inget underlag
         text = underlag(conn, u["arende_id"], uppgift_id)
         deltagar_id = {str(r[0]) for r in conn.execute("SELECT id FROM arende_deltagare WHERE arende_id = ?", (u["arende_id"],))}
         falt = "\n".join(f"- {f['namn']}: {f['etikett']}" + (" (val ur listan)" if f["typ"] in ("val", "flerval") else "")
@@ -188,14 +209,16 @@ async def fyll_uppgift(uppgift_id, llm=None, conn=None, ifyllt=None):
         prompt = (f"Formulär: {M.MALLAR[mall]['titel']}. I dag är {idag}. Datum skrivs ÅÅÅÅ-MM-DD.\n"
                   f"Fälten du fyller i:\n{falt}\n\n"
                   + (FRAGOR_RAD + "\n" if any(f["namn"] == "fragor" for f in ai) else "")
+                  + (SVAR_RAD + "\n" if steg == "svar" else "")
                   + (f"Det här har en människa redan skrivit i formuläret. Det står kvar. Använd det som underlag och "
-                     f"upprepa det inte:\n{json.dumps(redan, ensure_ascii=False)[:4000]}\n\n" if redan else "")
+                     f"upprepa det inte:\n{json.dumps(redan, ensure_ascii=False)[:12000 if steg == 'svar' else 4000]}\n\n"
+                     if redan else "")
                   + f"Underlaget (ärendet):\n{text}")
         if llm is None:
             from .agent import ask_llm
             llm = lambda p, s, sc: ask_llm(p, s, sc, tank=False)  # noqa: E731
         try:
-            svar = await asyncio.wait_for(llm(prompt, SYSTEM, _schema(mall)), VANTA)
+            svar = await asyncio.wait_for(llm(prompt, SYSTEM, _schema(mall, ai)), VANTA)
         except Exception as e:  # noqa: BLE001 – AI-stödet är ett stöd: utan svar fyller människan i
             print(f"eht_ai: inget förslag för uppgift {uppgift_id}: {type(e).__name__}: {e}", file=sys.stderr)
             return False
@@ -205,6 +228,8 @@ async def fyll_uppgift(uppgift_id, llm=None, conn=None, ifyllt=None):
             except ValueError:
                 return False
         forslag = stada(mall, svar, deltagar_id)
+        if steg == "svar" and forslag.get("motivering"):
+            forslag["motivering"] = rubriker_pa_egen_rad(forslag["motivering"])
         if isinstance(forslag.get("fragor"), list):
             forslag["fragor"] = sla_ihop_fragor(forslag["fragor"])[:8]
         # Bara AI-fälten, och bara där inget står: det som människan har skrivit står kvar.

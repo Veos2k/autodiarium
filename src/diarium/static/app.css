@@ -2363,3 +2363,10 @@ form:has(.typ-oro:checked) .anmal-oro { display: block; }
 .eht-handelse-lista li:first-child { border-top: 0; }
 .eht-handelse-lista li .eht-meta { flex-basis: 100%; }
 .eht-handelse-har { font-weight: 500; }
+
+/* Utredningen i tre steg: frågor, svar, sedan fyller AI-stödet i resten utifrån svaren (2026-10-24). */
+.eht-tresteg { margin: 0 0 .75rem; }
+.eht-svar-steg { margin: 1rem 0; padding: .85rem 1rem; border: 1px dashed var(--border); border-radius: .6rem; background: var(--surface-2, transparent); }
+.eht-svar-steg p { margin: 0 0 .6rem; }
+.eht-svar-steg .notis.ai-arbetar.skickar { display: none; margin: .6rem 0 0; font-weight: 400; }
+.eht-svar-steg:has(.htmx-request) .notis.ai-arbetar.skickar { display: flex; }

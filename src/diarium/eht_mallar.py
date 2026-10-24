@@ -341,6 +341,28 @@ FRAGEMALLAR = {
 }
 
 
+# Steg 2 i en utredning (användaren 2026-10-24: "när man fyllt i svaren på frågorna så bör AI fylla i vad har hänt,
+# bedömning och motivering utifrån svaren och samtalen"). Svaren och samtalen som människan har skrivit är underlaget,
+# så AI-stödet fyller bara i de här fälten när det finns svar (har_svar).
+SVAR_FALT = {
+    "UTRED": ("vad", "bedomning", "motivering"),
+    "UTRED_SKADA": ("vad", "bedomning"),
+    "UTRED_KLAGOMAL": ("vad", "bedomning"),
+}
+
+
+def svar_falt(mall):
+    """Fälten som AI-stödet fyller i utifrån svaren och samtalen (SVAR_FALT), i formulärets ordning."""
+    namn = SVAR_FALT.get(mall, ())
+    return [f for f in MALLAR.get(mall, {}).get("falt", []) if f["namn"] in namn]
+
+
+def har_svar(ifyllt):
+    """Har människan skrivit något svar på en fråga eller något om ett samtal? Det är underlaget för steg 2."""
+    return any(str(r.get("svar") or "").strip() for r in ifyllt.get("fragor") or [] if isinstance(r, dict)) or \
+        any(str(r.get("text") or "").strip() for r in ifyllt.get("samtal") or [] if isinstance(r, dict))
+
+
 def ai_falt(mall):
     """Fälten (i formulärets ordning) som AI-stödet får fylla i för mallen. Tom lista: ingen AI-knapp."""
     namn = AI_FALT.get(mall, ())

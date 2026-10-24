@@ -533,11 +533,11 @@ def register(app):
                 "active": "eht", "user": user, "arende": arende, "u": u, "mall": M.MALLAR[u["mall"]], "varden": varden,
                 "kalla": kalla, "gjord": bool(u["klar_at"]), "deltagare": deltagare, "personal": personal,
                 "oppet": arende["status"] == "OPPEN", "utkast_at": u["data_"].get("utkast_at"),
-                "idag": _nu().strftime("%Y-%m-%d"), "ai_falt": M.ai_falt(u["mall"]),
+                "idag": _nu().strftime("%Y-%m-%d"), "ai_falt": M.ai_falt(u["mall"]), "svar_falt": M.svar_falt(u["mall"]),
                 "malltexter": {f: t for (m, f), t in M.MALLTEXTER.items() if m == u["mall"]},
                 "skriv_sjalv": M.skriv_sjalv(u["mall"]),
                 "du_skriver": [f for f in M.MALLAR[u["mall"]]["falt"]
-                               if f["namn"] in M.skriv_sjalv(u["mall"])
+                               if f["namn"] in M.skriv_sjalv(u["mall"]) and f["namn"] not in M.SVAR_FALT.get(u["mall"], ())
                                or (f["typ"] == "rader" and any(n.startswith(f["namn"] + "-") for n in M.skriv_sjalv(u["mall"])))],
             })
             return Response(html, media_type="text/html")
@@ -595,19 +595,27 @@ def register(app):
             u = _uppgift(conn, id, uid)
             if u["klar_at"]:
                 raise HTTPException(409, "Uppgiften är redan gjord.")
-            if not M.ai_falt(u["mall"]):
+            form = await request.form()
+            steg = "svar" if form.get("steg") == "svar" else None
+            falt = M.svar_falt(u["mall"]) if steg else M.ai_falt(u["mall"])
+            if not falt:
                 raise HTTPException(400, "Det här fyller du i själv: AI-stödet vet inte vad som har hänt sedan dess. "
                                          "Skriv i fälten och klicka Formulera om med AI-stödet när du är klar.")
             gammal = json.loads(u["data"]) if u["data"] else {}
         finally:
             conn.close()
-        ifyllt, _fel = M.las_formular(u["mall"], await request.form())
+        ifyllt, _fel = M.las_formular(u["mall"], form)
+        if steg and not M.har_svar(ifyllt):
+            raise HTTPException(400, "Skriv först svaren på frågorna eller vad som sades i samtalen. Stödord räcker. "
+                                     "Det är underlaget som AI-stödet fyller i resten utifrån.")
         # "Fyll i igen": det som AI-stödet skrev förra gången räknas inte som människans text, det får skrivas om.
         if gammal.get("utkast_av") == "AI":
-            for f in M.ai_falt(u["mall"]):
+            for f in falt:
+                if f["typ"] == "rader" and M.har_svar({f["namn"]: ifyllt.get(f["namn"])}):
+                    continue  # svaren och samtalen har en människa skrivit: frågorna står kvar med dem
                 if ifyllt.get(f["namn"]) == (gammal.get("utkast") or {}).get(f["namn"]):
                     ifyllt[f["namn"]] = M.tomma_varden(u["mall"])[f["namn"]]
-        ok = await eht_ai.fyll_uppgift(uid, ifyllt=ifyllt)
+        ok = await eht_ai.fyll_uppgift(uid, ifyllt=ifyllt, steg=steg)
         if not ok:
             raise HTTPException(503, "AI-stödet svarade inte. Fyll i själv, eller försök igen om en stund.")
         return Response(status_code=204, headers={"HX-Refresh": "true"})

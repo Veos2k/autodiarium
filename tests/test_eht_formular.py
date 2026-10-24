@@ -302,7 +302,9 @@ def test_formulera_om_far_faltet_formularet_och_arendet(env, monkeypatch):
         return {"text": "Skolan bedömer att eleven har blivit kränkt."}
     monkeypatch.setattr(agent, "ask_llm", ask_llm)
     s = sida(client, aid, uid)
-    assert s.select_one('label[for="f-grund"] .vem-fyller.ai') and s.select_one('label[for="f-motivering"] .vem-fyller.du')
+    # Användaren 2026-10-24: motiveringen fyller AI-stödet i utifrån svaren (steg 3), så märket är inte längre "Du skriver".
+    assert s.select_one('label[for="f-grund"] .vem-fyller.ai') and \
+        s.select_one('label[for="f-motivering"] .vem-fyller.ai').get_text() == "AI-stödet fyller i utifrån svaren"
     r = client.post(f"/api/eht/arenden/{aid}/uppgifter/{uid}/formulera", headers=cid(client),
                     data={"_falt": "motivering", "_text": "hon blev kränkt tycker vi", "bedomning": "Ja, eleven har blivit kränkt"})
     assert r.status_code == 200 and r.json() == {"text": "Skolan bedömer att eleven har blivit kränkt."}
