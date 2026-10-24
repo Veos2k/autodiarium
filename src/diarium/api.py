@@ -1704,6 +1704,9 @@ async def arende_ny(request: Request):
             for pid in pids:
                 deltagare_fran_person(conn, aid, int(pid), ("ANVANDARE", str(user["id"])))
         _via_chatten(conn, form, user, "arende", aid)
+        if typ == "KRANKNING":  # rektorn får en kort notis med länk (användaren 2026-10-24)
+            from .eht import meddela_rektor_krankning
+            meddela_rektor_krankning(conn, aid, user["id"])
         nr = conn.execute("SELECT arende_nr FROM arende WHERE id = ?", (aid,)).fetchone()[0]
         # Till ärendet, där rubriken och processen går att kontrollera och ändra direkt.
         if typ in ELEVARENDE_TYPER and user["roll"] in ELEVARENDE_ROLLER:

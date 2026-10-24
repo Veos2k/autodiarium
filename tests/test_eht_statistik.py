@@ -23,7 +23,7 @@ def test_statistiken_viktigast_forst(env):
     kpi = {k.select_one(".kpi-etikett").get_text(): k.select_one(".kpi-tal").get_text() for k in s.select("#st-nu ~ .kpi-rad .kpi-kort")}
     assert int(kpi["Öppna elevärenden"]) >= 1 and int(kpi["Försenade uppgifter"]) >= 1
     rad = {tr.th.get_text(): [td.get_text(strip=True) for td in tr.select("td")] for tr in s.select("table.eht-lag tbody tr")}
-    assert rad["Informera rektorn eller dokumentera"][2] == "1", rad
+    assert rad["Dokumentera vad som hände"][2] == "1", rad
     assert s.select_one('.nav a[href="/eht/statistik"][aria-current="page"]')
     assert "Kränkande behandling" in s.select_one("#st-typ").parent.get_text()
 

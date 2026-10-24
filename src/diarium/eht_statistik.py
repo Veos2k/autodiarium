@@ -5,7 +5,7 @@ Bara antal, andelar och tider: inga namn, inga rubriker. Ordningen är den som s
 1. Hur läget är nu (öppna ärenden, försenade uppgifter).
 2. Om skolan gör det lagen kräver i tid (informera rektorn, anmäla till huvudmannen, utreda, följa upp).
 3. Hur många ärenden som kommer in, av vilken sort, jämfört med förra läsåret, och när under året.
-4. Var och hur kränkningarna sker (från Informera rektorn), så att skolan kan förebygga.
+4. Var och hur kränkningarna sker (från Dokumentera vad som hände), så att skolan kan förebygga.
 5. Klasserna, och hur lång tid ett ärende tar.
 """
 import json
@@ -15,7 +15,7 @@ from statistics import median
 from .eht_mallar import SORT
 
 # Lagkraven, i den ordning de kommer i ett ärende. (sort i eht_mallar.SORT, text på sidan)
-LAGKRAV = [("informera", "Informera rektorn eller dokumentera"), ("anmala", "Anmäla till huvudmannen"),
+LAGKRAV = [("informera", "Dokumentera vad som hände"), ("anmala", "Anmäla till huvudmannen"),
            ("utreda", "Utreda"), ("besluta", "Besluta åtgärder"), ("folja", "Följa upp"), ("svara", "Bekräfta och svara")]
 MANADER = ["aug", "sep", "okt", "nov", "dec", "jan", "feb", "mar", "apr", "maj", "jun", "jul"]
 
@@ -160,7 +160,7 @@ def berakna(conn, ar, idag, typer, typ_namn, urval=None):
         manad[m] += 1
         manad_per_ar[lasar_for(_dag(a["oppnad_at"]))][m] += 1
 
-    # 4. Var och hur kränkningarna sker (det som skrevs i Informera rektorn).
+    # 4. Var och hur kränkningarna sker (det som skrevs i Dokumentera vad som hände, förut Informera rektorn).
     platser, former = {}, {}
     for u in uppg:
         if u["arende_id"] not in ids or u["mall"] != "INFORMERA_REKTOR" or not u["data"]:

@@ -37,9 +37,9 @@ def test_krankning_far_lagens_steg_som_uppgifter(env):
     assert rader(db, "SELECT tilldelad_id FROM arende WHERE id = ?", (aid,)) == eva, "Den som skapade ärendet ansvarar"
     # Uppgifterna syns på ärendesidan i EHT och i Väntar på dig i EHT.
     sida = BeautifulSoup(client.get(f"/eht/arenden/{aid}").text, "html.parser").find(id="uppgifter")
-    assert sida is not None and "Informera rektorn" in sida.get_text()
+    assert sida is not None and "Dokumentera vad som hände" in sida.get_text()  # förut "Informera rektorn": användaren 2026-10-24 tog bort utskicket, steget dokumenterar
     vantar = BeautifulSoup(client.get("/eht").text, "html.parser").find(id="vantar")
-    assert vantar is not None and "Informera rektorn" in vantar.get_text()
+    assert vantar is not None and "Dokumentera vad som hände" in vantar.get_text()  # förut "Informera rektorn": användaren 2026-10-24 tog bort utskicket, steget dokumenterar
 
 
 def test_krankning_avslutas_forst_nar_alla_steg_ar_gjorda(env):

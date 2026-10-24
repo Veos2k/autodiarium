@@ -46,7 +46,7 @@ def test_uppgifterna_har_nummer_och_nasta_ar_markerad(env):
     s = _sida(client, f"/eht/arenden/{aid}")
     rader_ = s.select("#eht-uppgifter tbody tr")
     assert [r.select_one(".eht-steg").get_text(strip=True) for r in rader_] == [str(n) for n in range(1, len(rader_) + 1)]
-    assert "Informera rektorn" in rader_[0].get_text() and rader_[0].get("aria-current") == "step"
+    assert "Dokumentera vad som hände" in rader_[0].get_text() and rader_[0].get("aria-current") == "step"  # förut "Informera rektorn": användaren 2026-10-24 tog bort utskicket, steget dokumenterar
     assert rader_[0].select_one(".eht-nasta-bricka").get_text(strip=True) == "Nästa"
     assert len(s.select("#eht-uppgifter tr.eht-nasta")) == 1
     assert "Gör uppgifterna i nummerordning" in s.select_one("#uppgifter .ledtext").get_text()
@@ -59,7 +59,7 @@ def test_uppgifterna_har_nummer_och_nasta_ar_markerad(env):
     c.close()
     s = _sida(client, f"/eht/arenden/{aid}")
     rader_ = s.select("#eht-uppgifter tbody tr")
-    assert "Informera rektorn" in rader_[0].get_text() and rader_[0].select_one(".eht-steg").get_text(strip=True) == "✓"
+    assert "Dokumentera vad som hände" in rader_[0].get_text() and rader_[0].select_one(".eht-steg").get_text(strip=True) == "✓"  # förut "Informera rektorn": användaren 2026-10-24 tog bort utskicket, steget dokumenterar
     assert "eht-nasta" in rader_[1]["class"] and rader_[0].get("aria-current") is None
 
 

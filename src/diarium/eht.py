@@ -130,27 +130,43 @@ def _lank(vag):
     return f"{bas}{vag}" if bas else vag
 
 
+KRANKNING_AMNE = "En kränkning har anmälts"
+
+
+def meddela_rektor_krankning(conn, aid, utom=None):
+    """Rektorn får en kort notis om att en kränkning har anmälts, automatiskt (användaren 2026-10-24: "Det ska helst
+    inte finnas någon annan information i själva notismailet än att en kränkning skett och länken till ärendet").
+    En notis i diariet och ett mejl till varje aktiv rektor (BESLUTSFATTARE), utom den som skapade ärendet (utom).
+    En gång per händelse: alla elevernas ärenden gäller samma kränkning. Rektorn loggar in för att läsa mer.
+    Returnerar antal rektorer som fick notisen."""
+    from .service import handelse_arenden
+    lankar = [f"/eht/arenden/{a['id']}" for a in handelse_arenden(conn, aid)]
+    if conn.execute(f"SELECT 1 FROM notis WHERE skal = 'eht_krankning' AND lank IN ({','.join('?' * len(lankar))})",
+                    lankar).fetchone():
+        return 0
+    rektorer = [r for r in conn.execute("SELECT id, epost FROM anvandare WHERE roll = 'BESLUTSFATTARE' AND aktiv = 1")
+                if str(r["id"]) != str(utom)]
+    with conn:
+        for r in rektorer:
+            _notis(conn, r["id"], "BESLUTSFATTARE", "eht_krankning", f"/eht/arenden/{aid}")
+    for r in rektorer:
+        _mejla(r["epost"], KRANKNING_AMNE, f"{KRANKNING_AMNE}.\n\n{_lank(f'/eht/arenden/{aid}')}", "Kränkning")
+    return len(rektorer)
+
+
 def verkan(conn, user, arende, uppgift, data):
     """Det som knappen gör utöver att spara. Returnerar en kort text om vad som hände (visas för användaren)."""
     from .service import arbetsdagar_fram, uppgift_lagg_till
     sort = M.VERKAN.get(uppgift["mall"])
     aid = arende["id"]
     if sort == "informera_rektor":
-        rektorer = conn.execute("SELECT id, epost FROM anvandare WHERE roll = 'BESLUTSFATTARE' AND aktiv = 1").fetchall()
+        # Bara skadegörelsen (Dokumentera skadan): rektorn får en notis i diariet, inget mejl (användaren 2026-10-24:
+        # mejl till rektorn bara om kränkning, och det går automatiskt, eht.meddela_rektor_krankning).
+        rektorer = conn.execute("SELECT id FROM anvandare WHERE roll = 'BESLUTSFATTARE' AND aktiv = 1").fetchall()
         with conn:
             for r in rektorer:
-                _notis(conn, r["id"], "BESLUTSFATTARE", "eht_informera_rektor" + ("_skada" if uppgift["mall"] == "DOKUMENTERA_SKADA" else ""),
-                       f"/eht/arenden/{aid}")
-        for r in rektorer:
-            if uppgift["mall"] == "DOKUMENTERA_SKADA":
-                amne, om = "Skadegörelse", "skadegörelse"
-            else:
-                amne, om = "Kränkande behandling", f"kränkande behandling ({data.get('allvar', '').lower()})"
-            _mejla(r["epost"], f"{amne}: ärende {arende['arende_nr']}",
-                   f"Personal har informerat dig om {om}.\n\n"
-                   f"Läs i diariet: {_lank(f'/eht/arenden/{aid}')}\n\nInga namn står i det här mejlet.",
-                   "Information till rektorn")
-        return f"Rektorn har fått ett meddelande ({len(rektorer)} {'person' if len(rektorer) == 1 else 'personer'})."
+                _notis(conn, r["id"], "BESLUTSFATTARE", "eht_informera_rektor_skada", f"/eht/arenden/{aid}")
+        return f"Rektorn har fått en notis i diariet ({len(rektorer)} {'person' if len(rektorer) == 1 else 'personer'})."
     if sort == "anmal_huvudman":
         from .skolregister import installning
         till = installning(conn, "eht_huvudman_epost")
@@ -491,6 +507,8 @@ def anmal_skapa(conn, store, v, nu=None):
                 _notis(conn, m["id"], m["roll"], "eht_ny_anmalan", f"/eht/arenden/{i}")
     flera = f" Den gäller {len(ids)} elever, och varje elev har ett eget ärende." if len(ids) > 1 else ""
     for m in mottagare:
+        if m["roll"] != "EHT":
+            continue  # rektorn har notisen i diariet; mejl bara om kränkning (användaren 2026-10-24)
         _mejla(m["epost"], f"Ny anmälan: ärende {nr}", f"En anmälan har kommit in via webben.{flera}\n\n"
                f"Ta hand om den i diariet: {_lank(f'/eht/arenden/{aid}')}\n\nInga namn står i det här mejlet.",
                "Ny anmälan")

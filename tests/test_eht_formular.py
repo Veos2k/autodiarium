@@ -44,7 +44,10 @@ INFORMERA = {"datum": "2026-10-20", "allvar": "Upprepad kränkning", "plats": "S
              "direkt": "Rastvakten pratade med eleverna."}
 
 
-def test_informera_rektorn_ar_en_knapp(env):
+def test_dokumentera_vad_som_hande_skickar_inget(env):
+    """Förut "Informera rektorn", en knapp som mejlade rektorn. Användaren 2026-10-24: "Steget att skicka manuellt till
+    rektor tas bort"; rektorn får en kort notis automatiskt när kränkningen anmäls (test_eht_rektor_notis.py). Formuläret
+    finns kvar som dokumentation: statistiken och anmälan till huvudmannen bygger på det."""
     client, db = env
     logga_in(client, "EHT")
     aid = nytt_krankningsarende(client)
@@ -67,13 +70,11 @@ def test_informera_rektorn_ar_en_knapp(env):
     assert data["varden"]["former"] == ["Ord (verbalt)", "Utfrysning"]
     hid = data["handling_id"]
     assert rader(db, "SELECT arende_id FROM handling WHERE id = ?", (hid,)) == aid, "Formuläret är en handling i ärendet"
-    assert rader(db, "SELECT beskrivning FROM handling WHERE id = ?", (hid,)) == "Information till rektorn om kränkande behandling"
+    assert rader(db, "SELECT beskrivning FROM handling WHERE id = ?", (hid,)) == "Dokumentation av kränkande behandling"
     bo = id_for_roll(db, "BESLUTSFATTARE")
-    assert rader(db, "SELECT COUNT(*) FROM notis WHERE anvandare_id = ? AND skal = 'eht_informera_rektor' AND lank = ?",
-                 (bo, f"/eht/arenden/{aid}")) == 1, "Rektorn får ett meddelande med länk till ärendet"
-    # Ärendesidan visar vad som hände.
-    tabell = BeautifulSoup(client.get(f"/eht/arenden/{aid}").text, "html.parser").find(id="eht-uppgifter")
-    assert "Rektorn har fått ett meddelande" in tabell.get_text()
+    assert rader(db, "SELECT COUNT(*) FROM notis WHERE anvandare_id = ? AND lank = ?", (bo, f"/eht/arenden/{aid}")) == 1, \
+        "rektorn har bara notisen från när ärendet skapades, steget skickar inget"
+    assert rader(db, "SELECT COUNT(*) FROM notis WHERE skal = 'eht_informera_rektor'") == 0
     assert skicka(client, aid, uid, INFORMERA).status_code == 409, "En gjord uppgift går inte att skicka igen"
 
 

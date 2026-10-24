@@ -184,7 +184,7 @@ def test_e4_registratorn_ser_bara_nummer_rubrik_och_status(env):
         assert r.status_code == 200, r.text[:200]
         assert nr in r.text and "Kränkande behandling" in r.text and "Avslutat" in r.text
         assert ELEV not in r.text, f"{roll} ser deltagarens namn"
-        assert "Informera rektorn" not in r.text, f"{roll} ser uppgifterna"
+        assert "Dokumentera vad som hände" not in r.text, f"{roll} ser uppgifterna"  # förut "Informera rektorn": användaren 2026-10-24 tog bort utskicket, steget dokumenterar
         assert "åtgärder gjorda" not in r.text, f"{roll} ser avslutsanteckningen"
         assert client.get("/eht").status_code == 403, f"{roll} når EHT-portalen"
         api = client.get(f"/api/arenden/{aid}")
@@ -278,7 +278,7 @@ def test_e7_nytt_elevarende_i_portalen(env):
     assert rader(db, "SELECT COUNT(*) FROM arende_uppgift WHERE arende_id = ? AND ansvarig = ?", (aid, eva)) == 4
     assert rader(db, "SELECT ansvarig FROM arende_uppgift WHERE arende_id = ? AND mall = 'ANMAL_HUVUDMAN'", (aid,)) == \
         id_for_roll(db, "BESLUTSFATTARE")
-    assert "Informera rektorn" in BeautifulSoup(client.get("/eht").text, "html.parser").find(id="vantar").get_text()
+    assert "Dokumentera vad som hände" in BeautifulSoup(client.get("/eht").text, "html.parser").find(id="vantar").get_text()  # förut "Informera rektorn": användaren 2026-10-24 tog bort utskicket, steget dokumenterar
     # En rubrik med personnummer vägras, som i diariet.
     r = client.post("/api/arenden", data={"typ": "KRANKNING", "rubrik": "Elev 120101-1234"}, headers=cid(client))
     assert r.status_code == 400

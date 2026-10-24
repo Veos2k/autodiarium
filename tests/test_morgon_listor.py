@@ -22,17 +22,18 @@ def test_vantar_grupperat_per_arende_med_sort(env):
     assert grupp.select_one(f'h3 a[href="/eht/arenden/{aid}"]') and "Kränkande behandling" in grupp.get_text()
     rader = grupp.select("li.vantar-uppgift")
     sorter = [r.select_one(".sort-markering").get_text(strip=True) for r in rader]
-    assert {"Informera", "Utreda", "Följa upp"} <= set(sorter), sorter
+    assert {"Dokumentera", "Utreda", "Följa upp"} <= set(sorter), sorter  # förut "Informera rektorn": användaren 2026-10-24 tog bort utskicket, steget dokumenterar
     # Raden leder direkt till uppgiftens formulär, och rubriken är formulärets korta titel.
     lank = rader[0].select_one("a.eht-titel")
-    assert re.fullmatch(rf"/eht/arenden/{aid}/uppgifter/\d+", lank["href"]) and lank.get_text(strip=True) == "Informera rektorn"
+    assert re.fullmatch(rf"/eht/arenden/{aid}/uppgifter/\d+", lank["href"]) and lank.get_text(strip=True) == "Dokumentera vad som hände"
     assert "uppgifter klara" in grupp.select_one(".vantar-steg").get_text()
 
 
 def test_uppgift_rad():
     from diarium.eht_mallar import uppgift_rad
-    assert uppgift_rad("Informera rektorn (skollagen 6 kap. 10 §)", "INFORMERA_REKTOR") == (
-        "informera", "Informera", "Informera rektorn", "Skollagen 6 kap. 10 §")
+    # Förut "Informera rektorn"; användaren 2026-10-24 tog bort utskicket, steget dokumenterar.
+    assert uppgift_rad("Dokumentera vad som hände (rektorn har fått en notis)", "INFORMERA_REKTOR") == (
+        "informera", "Dokumentera", "Dokumentera vad som hände", "Rektorn har fått en notis")
     assert uppgift_rad("Utred vad som har hänt: prata med eleven (6 kap. 10 a §)", "UTRED")[3] == "Prata med eleven (6 kap. 10 a §)"
     assert uppgift_rad("Ring föräldern", None) == ("annan", "Uppgift", "Ring föräldern", None)
 

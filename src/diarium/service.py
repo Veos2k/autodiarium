@@ -896,7 +896,7 @@ def far_arbeta_i_arende(roll, typ):
 # 6 kap. 10 § fjärde stycket), och den läggs på en aktiv rektor (BESLUTSFATTARE) om det finns en (användaren 2026-10-21).
 UPPGIFTSMALLAR = {
     "KRANKNING": (
-        ("Informera rektorn (skollagen 6 kap. 10 §)", 0, "INFORMERA_REKTOR", None),
+        ("Dokumentera vad som hände (rektorn har fått en notis)", 0, "INFORMERA_REKTOR", None),
         ("Anmäl till huvudmannen (skollagen 6 kap. 10 §, rektorn gör det)", 1, "ANMAL_HUVUDMAN", "rektor"),
         ("Utred vad som har hänt: prata med eleven, de inblandade och vårdnadshavarna (6 kap. 10 a §)", 5, "UTRED", None),
         ("Bestäm och gör åtgärder som hindrar att det händer igen (6 kap. 10 a §)", 10, "ATGARDER", None),
@@ -2177,6 +2177,7 @@ def begaran_sokord(conn, begaran_id, q):
                     (json.dumps(words, ensure_ascii=False), begaran_id))
 
 NOTIS_TEXT = {
+    "eht_krankning": "En kränkning har anmälts. Läs i ärendet och anmäl till huvudmannen.",
     "eht_informera_rektor": "Elevhälsoteamet informerar dig om kränkande behandling. Anmäl till huvudmannen.",
     "eht_informera_rektor_skada": "Elevhälsoteamet informerar dig om skadegörelse. Se till att saken utreds (skollagen 5 kap. 9 §).",
     "eht_ny_anmalan": "En ny anmälan om en elev har kommit in. Ta ärendet i EHT.",

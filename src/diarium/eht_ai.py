@@ -452,6 +452,8 @@ async def sortera_anmalan(arende_id, llm=None, conn=None, igen=False):
             falt.update(ratt)
         kontroll = {"gjord": False} if ratt is None else {"gjord": True, "andringar": andringar}
         eht.anmal_sortering_spara(conn, arende_id, nyckel, falt, kontroll)
+        if conn.execute("SELECT typ FROM arende WHERE id = ?", (arende_id,)).fetchone()[0] == "KRANKNING":
+            eht.meddela_rektor_krankning(conn, arende_id)  # en gång per händelse (användaren 2026-10-24)
         return True
     finally:
         if egen:

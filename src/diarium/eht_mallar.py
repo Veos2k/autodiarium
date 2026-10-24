@@ -64,7 +64,7 @@ _FRAGOR = {"namn": "fragor", "typ": "rader", "etikett": "Frågor att ställa", "
 # Vilken sorts uppgift det är, för märket i listan Väntar på dig (användaren 2026-10-24: "någon typ av markering om
 # det är en uppföljning, något att bestämma, utreda, informera"). (nyckel för färgen, text på märket).
 SORT = {
-    "INFORMERA_REKTOR": ("informera", "Informera"), "DOKUMENTERA_SKADA": ("informera", "Dokumentera"),
+    "INFORMERA_REKTOR": ("informera", "Dokumentera"), "DOKUMENTERA_SKADA": ("informera", "Dokumentera"),
     "ANMAL_HUVUDMAN": ("anmala", "Anmäla"), "ANMAL_HUVUDMAN_FRANVARO": ("anmala", "Anmäla"),
     "UTRED": ("utreda", "Utreda"), "UTRED_KLAGOMAL": ("utreda", "Utreda"), "UTRED_FRANVARO": ("utreda", "Utreda"),
     "UTRED_SKADA": ("utreda", "Utreda"),
@@ -96,8 +96,12 @@ def uppgift_rad(text, mall):
 
 MALLAR = {
     "INFORMERA_REKTOR": {
-        "titel": "Informera rektorn", "knapp": "Informera rektorn nu", "dokument": "Information till rektorn om kränkande behandling",
-        "hjalp": "Rektorn får ett meddelande i diariet och ett mejl med länk till ärendet. Inga namn står i mejlet.",
+        # Förut "Informera rektorn" med en knapp som mejlade rektorn. Användaren 2026-10-24: rektorn får en kort notis
+        # automatiskt när kränkningen anmäls (eht.meddela_rektor_krankning), så steget skickar inget. Fälten finns kvar:
+        # statistiken (var och hur) och anmälan till huvudmannen bygger på dem.
+        "titel": "Dokumentera vad som hände", "knapp": "Spara", "dokument": "Dokumentation av kränkande behandling",
+        "hjalp": "Skriv ner vad som hände medan det är färskt. Rektorn fick en kort notis med länk när kränkningen "
+                 "anmäldes; det här steget skickar inget.",
         "falt": [
             {"namn": "datum", "typ": "datum", "etikett": "När hände det?", "krav": True},
             {"namn": "allvar", "typ": "val", "etikett": "Vad gäller det?", "val": ALLVAR, "krav": True},
@@ -199,8 +203,8 @@ MALLAR = {
     "DOKUMENTERA_SKADA": {
         "titel": "Dokumentera skadan och informera rektorn", "knapp": "Informera rektorn nu",
         "dokument": "Dokumentation av skadegörelse och information till rektorn",
-        "hjalp": "Skriv ner vad som har skadats medan det är färskt. Rektorn får ett meddelande i diariet och ett mejl med "
-                 "länk till ärendet. Inga namn står i mejlet.",
+        "hjalp": "Skriv ner vad som har skadats medan det är färskt. Rektorn får en notis i diariet med länk till ärendet "
+                 "(inget mejl: mejl till rektorn bara om kränkning).",
         "falt": [
             {"namn": "datum", "typ": "datum", "etikett": "När hände det?", "krav": True},
             {"namn": "plats", "typ": "val", "etikett": "Var hände det?", "val": SKADA_PLATSER},
@@ -370,7 +374,7 @@ def ai_falt(mall):
 
 
 # Mallar vars knapp gör mer än att spara (eht.py utför det).
-VERKAN = {"INFORMERA_REKTOR": "informera_rektor", "ANMAL_HUVUDMAN": "anmal_huvudman",
+VERKAN = {"ANMAL_HUVUDMAN": "anmal_huvudman",
           "ANMAL_HUVUDMAN_FRANVARO": "anmal_huvudman", "ATGARDER": "atgarder", "FOLJ_UPP": "folj_upp",
           "DOKUMENTERA_SKADA": "informera_rektor", "ATGARDER_SKADA": "atgarder", "FOLJ_UPP_SKADA": "folj_upp",
           "FOLJ_UPP_FRANVARO": "folj_upp"}
