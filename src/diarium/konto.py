@@ -45,20 +45,20 @@ class utkorg:
         from . import epost
         for brev in self.brev:
             try:
-                await asyncio.wait_for(asyncio.to_thread(epost.skicka, *brev), sekunder)
+                await asyncio.wait_for(asyncio.to_thread(epost.skicka, *brev[:3], avsandare=brev[3]), sekunder)
             except Exception as e:  # SMTP-fel, nätet, tidsgränsen: personen får veta, servern står kvar
                 logging.getLogger(__name__).warning("Mejlet kunde inte skickas: %s", type(e).__name__)
                 return False
         return True
 
 
-def _posta(till, amne, text):
+def _posta(till, amne, text, avsandare=None):
     lista = getattr(_UT, "brev", None)
     if lista is None:
         from . import epost
-        epost.skicka(till, amne, text)
+        epost.skicka(till, amne, text, avsandare=avsandare)
     else:
-        lista.append((till, amne, text))
+        lista.append((till, amne, text, avsandare))
 
 
 _INNEHALL = os.path.join(os.path.dirname(__file__), "content")
@@ -244,7 +244,7 @@ def starta(conn, anv_id, vem):
                  " VALUES (?, 'LANK', ?, ?, 'LOSEN', ?, ?)", (anv_id, anv["epost"], varde_hash(varde), t, t))
     logg(conn, vem, "ATERSTALLNING_START", "anvandare", anv_id)
     if epost.installd():
-        _posta(anv["epost"], AMNE["LOSEN"], text_losen(anv["namn"], lank_url(varde, epost.publik_url())))
+        _posta(anv["epost"], AMNE["LOSEN"], text_losen(anv["namn"], lank_url(varde, epost.publik_url())), "Ditt konto")
     return varde
 
 
@@ -268,7 +268,7 @@ def glomt_lank(conn, anv_id):
     if epost.installd():
         text = text_losen(anv["namn"], lank_url(varde, epost.publik_url()))
         for adress in {anv["epost"], anv["aterhall_epost"] if anv["aterhall_verifierad_at"] else None} - {None, ""}:
-            _posta(adress, AMNE["LOSEN"], text)
+            _posta(adress, AMNE["LOSEN"], text, "Nytt lösenord")
     return varde
 
 
@@ -310,7 +310,7 @@ def skicka_verifiering(conn, anv, vilken):
                      " VALUES (?, ?, ?, ?, ?, ?, ?)", (anv["id"], typ, adress, varde_hash(v), vilken, t, t))
     if epost.installd():
         _posta(adress, AMNE[vilken].format(kod=kod),
-                     text_verifiering(anv["namn"], kod, lank_url(lank, epost.publik_url())))
+               text_verifiering(anv["namn"], kod, lank_url(lank, epost.publik_url())), "Bekräfta e-post")
     return kod
 
 
@@ -381,7 +381,7 @@ def starta_inlogg(conn, anv):
                  " VALUES (?, ?, ?, ?, ?)", (anv["id"], varde_hash(webb), varde_hash(kod), varde_hash(lank), t))
     if epost.installd():
         url = f"{epost.publik_url().rstrip('/')}/inlogg/lank/{lank}"
-        _posta(anv["epost"], f"Din inloggningskod: {kod}", text_inlogg(anv["namn"], kod, url))
+        _posta(anv["epost"], f"Din inloggningskod: {kod}", text_inlogg(anv["namn"], kod, url), "Inloggningskod")
     return webb, kod
 
 

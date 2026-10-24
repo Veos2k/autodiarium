@@ -296,11 +296,13 @@ def skicka(conn, store, begaran_id, user, text, bas, max_antal=3, hall_oppet=Fal
     4. Markera begäran som expedierad.
     5. Avsluta ärendet, om ingen annan begäran i det är öppen och hall_oppet är falskt.
 
-    epost: funktion (till, amne, text) som skickar. None betyder epost.skicka.
+    epost: funktion (till, amne, text) som skickar. None betyder epost.skicka med avsändaren "Svar på begäran".
     Svar: dict med lank, epost_skickad, handling_id, arende_avslutat.
     """
     from . import epost as epost_mod
-    epost = epost or epost_mod.skicka
+    if epost is None:
+        from functools import partial
+        epost = partial(epost_mod.skicka, avsandare="Svar på begäran")
     text = (text or "").strip()
     if not text:
         raise ValueError("Skriv svaret till personen.")
@@ -415,7 +417,9 @@ def skicka_rattelse(conn, store, begaran_id, user, text, ny_avgift=None, epost=N
     ärendet och skickas med e-post när personen ville ha svaret så. ny_avgift: en lägre avgift som gäller från nu.
     Svar: dict med handling_id och epost_skickad."""
     from . import epost as epost_mod
-    epost = epost or epost_mod.skicka
+    if epost is None:
+        from functools import partial
+        epost = partial(epost_mod.skicka, avsandare="Rättelse av svar")
     text = (text or "").strip()
     if not text:
         raise ValueError("Skriv rättelsen till personen.")

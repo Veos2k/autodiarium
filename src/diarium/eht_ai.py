@@ -358,6 +358,15 @@ def _anmal_deltagare(conn, aid):
         f"LEFT JOIN person p ON p.id = d.person_id WHERE d.arende_id IN ({q}) ORDER BY d.roll, d.namn", ids)]
 
 
+def _anmal_kalla(conn, aid, anm, idag):
+    """Det AI-stödet läser: när och från vem, personerna i registret som är med, och anmälarens egna ord."""
+    delt = _anmal_deltagare(conn, aid)
+    return (f"Anmälan kom in {str(anm.get('at') or '')[:16]} från en {str(anm.get('roll') or 'okänd').lower()}. "
+            f"I dag är {idag}.\n"
+            + ("Personer i skolans register som nämns i anmälan:\n" + "\n".join(delt) + "\n" if delt else "")
+            + f"\nAnmälarens egna ord:\n{anm['original'][:8000]}")
+
+
 async def sortera_anmalan(arende_id, llm=None, conn=None, igen=False):
     """Sortera en anmälan som kom in via /anmal. True om sorteringen sparades. Gör inget om anmälan redan är sorterad
     (utom med igen=True) eller om ärendet inte kom in som en sådan anmälan."""
@@ -375,22 +384,27 @@ async def sortera_anmalan(arende_id, llm=None, conn=None, igen=False):
             from .agent import ask_llm
             llm = lambda p, s, sc: ask_llm(p, s, sc, tank=False)  # noqa: E731
         idag = datetime.now(ZoneInfo("Europe/Stockholm")).strftime("%Y-%m-%d")
-        delt = _anmal_deltagare(conn, arende_id)
-        kalla = (f"Anmälan kom in {str(anm.get('at') or '')[:16]} från en {str(anm.get('roll') or 'okänd').lower()}. "
-                 f"I dag är {idag}.\n"
-                 + ("Personer i skolans register som nämns i anmälan:\n" + "\n".join(delt) + "\n" if delt else "")
-                 + f"\nAnmälarens egna ord:\n{anm['original'][:8000]}")
+        kalla = _anmal_kalla(conn, arende_id, anm, idag)
         sorter = "\n".join(f"{grupp}:\n" + "\n".join(f"- {k}: {t}" for k, t, _, _ in rader) for grupp, rader in eht.ANMAL_GRUPPER)
         # 1. Sorten och en sammanfattning.
         schema1 = {"type": "object", "properties": {
             "sort": {"type": "string", "enum": list(eht.ANMAL_TYPER)},
             "sort_text": {"type": "string", "maxLength": 120},
-            "sammanfattning": {"type": "string", "maxLength": 1500}}, "required": ["sort", "sort_text", "sammanfattning"]}
+            "sammanfattning": {"type": "string", "maxLength": 1500},
+            "personer": {"type": "array", "maxItems": 12, "items": {"type": "object", "properties": {
+                "namn": {"type": "string", "maxLength": 80},
+                "roll": {"type": "string", "enum": ["ELEV", "PERSONAL", "VARDNADSHAVARE", "ANNAN"]},
+                "klass": {"type": "string", "maxLength": 20}}, "required": ["namn", "roll", "klass"]}}},
+            "required": ["personer", "sort", "sort_text", "sammanfattning"]}
         p1 = ("Vilken sort är anmälan? Välj en nyckel ur listan. Gäller den flera saker, välj den allvarligaste (fara för "
               "liv och hälsa, våld, sexuella övergrepp och kränkningar först). Passar ingen, välj OVRIGT och skriv i "
               "'sort_text' kort med egna ord vad den gäller; annars lämna 'sort_text' tomt.\n"
               "Skriv i 'sammanfattning' en saklig sammanfattning på 1–3 meningar: vem det gäller, vad som har hänt, när "
-              "och var, bara det som står i anmälan. Skriv \"Anmälaren berättar att …\".\n\n"
+              "och var, bara det som står i anmälan. Skriv \"Anmälaren berättar att …\".\n"
+              "Skriv i 'personer' varje person som anmälan nämner med namn (inte anmälaren): namnet precis som det står, "
+              "också bara ett förnamn eller ett förnamn och en bokstav (till exempel \"Anton B\"); rollen (ELEV, "
+              "PERSONAL för lärare och annan personal, VARDNADSHAVARE, annars ANNAN); och klassen om den står, till "
+              "exempel \"8B\", annars tomt. Ta inte med någon som inte nämns med namn.\n\n"
               f"Sorterna:\n{sorter}\n\n{kalla}")
         try:
             s1 = await asyncio.wait_for(llm(p1, SORT_SYSTEM, schema1), VANTA)
@@ -404,6 +418,13 @@ async def sortera_anmalan(arende_id, llm=None, conn=None, igen=False):
             return False
         falt = {"sammanfattning": str(s1.get("sammanfattning") or "").strip()[:1500],
                 "sort_text": " ".join(str(s1.get("sort_text") or "").split())[:120]}
+        # Personerna som nämns kopplas till registret (användaren 2026-10-24). Koden matchar, inte AI-stödet: namnet
+        # måste stå i anmälan och passa precis en person. Formuläret nedan får sedan veta vilka som är med.
+        kopplade = eht.anmal_koppla_personer(conn, arende_id, s1.get("personer") if isinstance(s1.get("personer"), list) else [],
+                                             anm["original"])
+        if kopplade:
+            falt["ai_personer"] = kopplade + list(anm.get("ai_personer") or [])
+            kalla = _anmal_kalla(conn, arende_id, anm, idag)
         # 2. Det första formuläret för ärendets typ, enligt mallen.
         mall = _forsta_mall(eht.ANMAL_ARENDETYP[nyckel])
         ai = [f for f in M.ai_falt(mall) if f["typ"] not in ("deltagare", "rader")] if mall else []

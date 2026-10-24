@@ -75,14 +75,14 @@ def test_provmejl_gar_till_den_inloggade(env, monkeypatch):
         c.execute("UPDATE anvandare SET epost = 'rita@skola.se' WHERE roll = 'ADMIN'")
     _spara(client, smtp_host="smtp.gmail.com", smtp_port="587", smtp_user="u@skola.se", smtp_pass=HEMLIGT)
     skickat = []
-    monkeypatch.setattr("diarium.epost.skicka", lambda till, amne, text: skickat.append((till, amne)))
+    monkeypatch.setattr("diarium.epost.skicka", lambda till, amne, text, **k: skickat.append((till, amne)))
     r = client.post("/api/installningar/epost/prov", headers=h)
     assert r.status_code == 200, r.text
     assert skickat == [("rita@skola.se", "Provmejl från Autodiarium")]
     assert client.post("/api/installningar/epost/prov", data={"till": "annan@hemma.se"}, headers=h).status_code == 200
     assert skickat[-1][0] == "annan@hemma.se"
 
-    def fel(*a):
+    def fel(*a, **k):
         raise OSError("535 Username and Password not accepted")
     monkeypatch.setattr("diarium.epost.skicka", fel)
     r = client.post("/api/installningar/epost/prov", headers=h)
@@ -99,8 +99,10 @@ def test_miljovariabeln_vinner(env, monkeypatch):
     assert "satt på servern" in client.get("/installningar").text
 
 
-def test_avsandaren_heter_diarium_logga_in(monkeypatch):
-    """Namnet i inkorgen är Diarium [logga in] (användaren 2026-10-15, förut [automail])."""
+def test_avsandaren_sager_vad_mejlet_galler(monkeypatch):
+    """Namnet i inkorgen är Diarium [vad mejlet gäller]. Användaren 2026-10-24: "Det står nu alltid Diarium [logga in]
+    ... Det borde vara olika beroende på vad för typ av mail som skickas." Förut (2026-10-15) var det alltid
+    [logga in], så det testet är ersatt av det här."""
     monkeypatch.setenv("DIARIUM_SMTP_HOST", "smtp.example")
     monkeypatch.setenv("DIARIUM_SMTP_FROM", "diarium@skola.se")
     skickat = []
@@ -115,5 +117,25 @@ def test_avsandaren_heter_diarium_logga_in(monkeypatch):
         def send_message(self, msg): skickat.append(msg)
     monkeypatch.setattr("smtplib.SMTP", Falsk)
     from diarium import epost
+    epost.skicka("a@b.se", "Ämne", "Text", avsandare="Kvitto på anmälan")
     epost.skicka("a@b.se", "Ämne", "Text")
-    assert skickat[0]["From"] == "\"Diarium [logga in]\" <diarium@skola.se>"
+    assert skickat[0]["From"] == "\"Diarium [Kvitto på anmälan]\" <diarium@skola.se>"
+    assert skickat[1]["From"] == "Diarium <diarium@skola.se>"
+    assert all("logga in" not in str(m["From"]) for m in skickat)
+
+
+def test_varje_slags_mejl_har_sin_avsandare():
+    """Varje ställe som skickar mejl sätter sin egen avsändare (användaren 2026-10-24). Läser källkoden: ett nytt
+    anrop utan avsändare får bara "Diarium", och då syns det här."""
+    import pathlib
+    import diarium
+    src = {p.name: p.read_text(encoding="utf-8") for p in pathlib.Path(diarium.__file__).parent.glob("*.py")}
+    for fil, etikett in [("konto.py", '"Ditt konto"'), ("konto.py", '"Nytt lösenord"'), ("konto.py", '"Inloggningskod"'),
+                         ("konto.py", '"Bekräfta e-post"'), ("api.py", '"Provmejl"'),
+                         ("epostnotis.py", 'avsandare="Påminnelse"'), ("epostnotis.py", 'avsandare="Väntar på dig"'),
+                         ("kalendarium.py", 'avsandare="Kalendariet"'), ("utlamning.py", 'avsandare="Svar på begäran"'),
+                         ("utlamning.py", 'avsandare="Rättelse av svar"'), ("eht.py", '"Ny anmälan")'),
+                         ("eht.py", '"Kvitto på anmälan")'), ("eht.py", '"Anmälan till huvudmannen")'),
+                         ("eht.py", '"Information till rektorn")')]:
+        assert etikett in src[fil], (fil, etikett)
+    assert all("logga in]" not in t for t in src.values())

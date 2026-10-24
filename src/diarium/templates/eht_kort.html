@@ -58,7 +58,7 @@ i det öppna diariet utan ett beslut.{% endcall %}</h2>
             <select id="ny-typ" name="typ" required><option value="" disabled selected>Klicka för att välja</option>
             {% for k, t in typer.items() %}<option value="{{ k }}">{{ t }}</option>{% endfor %}</select></div>
         <div class="form-row"><label for="ny-rubrik">Rubrik (utan namn)</label>
-            <input type="text" id="ny-rubrik" name="rubrik" maxlength="200" autocomplete="off" required
+            <input type="text" id="ny-rubrik" name="rubrik" data-formulera="elevarende_rubrik" maxlength="200" autocomplete="off" required
                    value="{{ ("Elevärende, " ~ p.klass) if p.klass else "" }}"></div>
     </div>
     <button type="submit">Skapa elevärendet</button>

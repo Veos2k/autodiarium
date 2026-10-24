@@ -34,7 +34,7 @@ def _epost_pa(env_, monkeypatch):
     from diarium import epost
     skickade = []
     monkeypatch.setattr(epost, "installd", lambda: True)
-    monkeypatch.setattr(epost, "skicka", lambda till, amne, text: skickade.append((till, amne, text)))
+    monkeypatch.setattr(epost, "skicka", lambda till, amne, text, **k: skickade.append((till, amne, text)))
     return skickade
 
 

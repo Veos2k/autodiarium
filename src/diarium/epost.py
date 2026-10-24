@@ -71,13 +71,19 @@ def imap_konto():
     return (host, user, losenord) if all([host, user, losenord]) else None
 
 
-def skicka(till, amne, text):
-    """Skicka ett vanligt textmejl. Fel från servern går vidare till den som anropar."""
+def avsandarnamn(avsandare=None):
+    """Namnet som syns i inkorgen. Användaren 2026-10-24: hakparentesen säger vad mejlet gäller (förut stod det alltid
+    "logga in" i hakparentesen), till exempel "Diarium [Kvitto på anmälan]"."""
+    return f"Diarium [{avsandare}]" if avsandare else "Diarium"
+
+
+def skicka(till, amne, text, avsandare=None):
+    """Skicka ett vanligt textmejl. avsandare: vad mejlet gäller, i hakparentesen efter Diarium i inkorgen.
+    Fel från servern går vidare till den som anropar."""
     host = varde("host")
     port = int(varde("port") or "587")
     msg = EmailMessage()
-    # Namnet som syns i inkorgen (användaren 2026-10-15).
-    msg["From"] = formataddr(("Diarium [logga in]", varde("from") or varde("user") or "diarium@localhost"))
+    msg["From"] = formataddr((avsandarnamn(avsandare), varde("from") or varde("user") or "diarium@localhost"))
     msg["To"] = till
     msg["Subject"] = amne
     msg.set_content(text)

@@ -2356,8 +2356,8 @@ details.anmal-kontakt[open] > summary { margin-bottom: .6rem; }
 /* Ärendesidan: anmälarens egna ord och AI-stödets sortering. */
 .anmal-original { white-space: pre-wrap; margin: .3rem 0 1rem; padding: .75rem 1rem; border-left: 4px solid var(--border);
   background: var(--surface-2); border-radius: 0 .5rem .5rem 0; font-size: .98rem; }
-.anmal-sortering { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: .35rem 1rem; }
-.anmal-sortering dt { font-weight: 600; color: var(--muted); }
+.anmal-underrubrik { font-size: 1rem; margin: 1rem 0 .3rem; }
+#anmalan form.eht-ai-form { margin-top: .75rem; }
 .anmal-sortering dd { margin: 0; white-space: pre-wrap; }
 
 

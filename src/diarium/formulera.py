@@ -20,6 +20,14 @@ FALT = {
     "anteckning_rubrik": ("rubriken på en tjänsteanteckning", _DIARIET + " Använd anteckningens text (nedan) så att "
                           "rubriken säger vad samtalet eller mötet gällde."),
     "arende_rubrik": ("rubriken på ett ärende", _DIARIET),
+    # Användaren 2026-10-24: rubriken på ett nytt elevärende renskrivs, så att registret blir snyggt och enhetligt och
+    # går att läsa också för den i elevhälsoteamet som har svårt med svenska.
+    "elevarende_rubrik": ("rubriken på ett elevärende i elevhälsans register", _DIARIET + " Skriv rubriken enhetligt: "
+                          "först vad ärendet gäller, sedan ett tankstreck och årskurs eller klass om den står i texten, "
+                          "till exempel \"Kränkande behandling i omklädningsrummet – 7A\", \"Hög frånvaro – åk 8\" eller "
+                          "\"Oro för elevens mående – 9B\". Använd vanliga, enkla ord som är lätta att förstå också för den "
+                          "som inte har svenska som modersmål: inga förkortningar, ingen slang, inga svåra fackord. "
+                          "Behåll vad det gäller; lägg inte till något som inte står i texten."),
     "anteckning": ("texten i en tjänsteanteckning", "Skriv om till en saklig tjänsteanteckning på korrekt svenska: "
                    "kort, tydlig och opersonlig, det viktigaste först, i den ordning det hände. Behåll alla fakta: vem "
                    "som sade vad, namn, datum, tider och vad man kom överens om. Skriv ut talspråk och sms-förkortningar "

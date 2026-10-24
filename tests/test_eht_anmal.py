@@ -27,7 +27,7 @@ FORMULAR = {"datum": "2026-10-20", "allvar": "Eleven upplever sig kränkt", "pla
             "vad": "Anmälaren berättar att Vera Vaskadotter blev kallad fula ord av två elever.", "direkt": "Ola pratade med eleverna."}
 
 
-def falsk_ai(monkeypatch, sort="KRANKNING", sort_text="", formular=None, andringar=(), anrop=None):
+def falsk_ai(monkeypatch, sort="KRANKNING", sort_text="", formular=None, andringar=(), anrop=None, personer=()):
     """AI-stödet i testerna: sorten, det första formuläret enligt mallen, och kontrollen. anrop: lista som får
     (vad, schema) för varje anrop."""
     from diarium import agent
@@ -37,7 +37,8 @@ def falsk_ai(monkeypatch, sort="KRANKNING", sort_text="", formular=None, andring
         if anrop is not None:
             anrop.append(("sort" if "sort" in p else "kontroll" if "pastaenden" in p else "formular", schema, prompt))
         if "sort" in p:
-            return {"sort": sort, "sort_text": sort_text, "sammanfattning": "Anmälaren berättar att en elev blev illa behandlad."}
+            return {"sort": sort, "sort_text": sort_text, "sammanfattning": "Anmälaren berättar att en elev blev illa behandlad.",
+                    "personer": list(personer)}
         if "pastaenden" in p:
             return {"pastaenden": [], "andringar": list(andringar),
                     **({k: "Rättad: " + v for k, v in ((k, "x") for k in p if k not in ("pastaenden", "andringar"))} if andringar else {})}
@@ -310,3 +311,64 @@ def test_vardnadshavarna_foreslas_for_eleverna_i_arendet(env):
     assert rader(db, "SELECT roll FROM arende_deltagare WHERE arende_id = ? AND person_id = ?", (aid, karin)) == "VARDNADSHAVARE"
     forslag = BeautifulSoup(client.get(f"/eht/arenden/{aid}").text, "html.parser").find(id="vh-forslag")
     assert "Karin" not in forslag.get_text() and "Per Vaskadotter" in forslag.get_text()
+
+
+KLOTTER = {"roll": "Personal", "namn": "Ola Idrott", "kontakt": "",
+           "vad": "Någon har klottrat på väggen på våning 3. Jag tror det var Adam A i klass 7A. Bella i 7A såg det också, "
+                  "och Adam i 8A stod bredvid."}
+
+
+def _elever_i_handelsen(db, aid):
+    c = sqlite3.connect(db)
+    try:
+        return {r[0] for r in c.execute(
+            "SELECT p.namn || ' ' || p.klass FROM arende_deltagare d JOIN person p ON p.id = d.person_id JOIN arende a "
+            "ON a.id = d.arende_id WHERE d.roll = 'ELEV' AND (a.id = ? OR a.handelse_id = (SELECT COALESCE(handelse_id, id) "
+            "FROM arende WHERE id = ?))", (aid, aid))}
+    finally:
+        c.close()
+
+
+def test_ai_kopplar_personerna_i_anmalan_till_registret(env, monkeypatch):
+    """Användaren 2026-10-24: "AI ska försöka lägga in så mycket information den kan i ärendet automatiskt, till exempel
+    matcha de inblandade personerna mot rätt elev/personal i systemet." Skärmbilden: "Anton B i klass 8B" och "Lisa i
+    klass 8B" blev inte deltagare. AI-stödet läser ut namnen; koden matchar mot registret."""
+    client, db = env
+    falsk_ai(monkeypatch, sort="SKADEGORELSE", formular={}, personer=[
+        {"namn": "Adam A", "roll": "ELEV", "klass": "klass 7A"},  # förnamn och efternamnets första bokstav, och klassen
+        {"namn": "Bella", "roll": "ELEV", "klass": "7A"},  # bara förnamnet och klassen
+        {"namn": "Adam", "roll": "ELEV", "klass": "8A"},  # samma förnamn i en annan klass
+        {"namn": "Disa", "roll": "ELEV", "klass": "7A"},  # finns i registret men står inte i anmälan: AI-stödet hittade på
+        {"namn": "Kalle Okänd", "roll": "ELEV", "klass": ""}])  # finns inte i registret
+    aid = _skicka(client, db, KLOTTER)
+    assert _elever_i_handelsen(db, aid) == {"Adam Ahlberg 7A", "Bella Berg 7A", "Adam Ahlberg 8A"}
+    assert rader(db, "SELECT count(*) FROM arende WHERE COALESCE(handelse_id, id) = (SELECT COALESCE(handelse_id, id) "
+                     "FROM arende WHERE id = ?)", (aid,)) == 3, "ett ärende per elev"
+    assert rader(db, "SELECT rubrik FROM arende WHERE id = ?", (aid,)).endswith(", 7A")
+    logga_in(client, "EHT")
+    s = BeautifulSoup(client.get(f"/eht/arenden/{aid}").text, "html.parser")
+    sek = s.find(id="anmalan").find(id="anmal-personer")
+    assert sek and "stod som ”Adam A”" in sek.get_text() and "Adam Ahlberg (7A)" in sek.get_text()
+    assert "Disa" not in sek.get_text()
+
+
+def test_ett_namn_som_passar_flera_blir_ett_oklart_namn(env, monkeypatch):
+    """Adam utan klass passar två elever: ingen kopplas, en människa väljer (Oklara namn)."""
+    client, db = env
+    falsk_ai(monkeypatch, sort="SKADEGORELSE", formular={}, personer=[{"namn": "Adam", "roll": "ELEV", "klass": ""}])
+    aid = _skicka(client, db, dict(KLOTTER, vad="Någon har klottrat på väggen på våning 3. Jag tror det var Adam."))
+    assert _elever_i_handelsen(db, aid) == set()
+    oklara = json.loads(rader(db, "SELECT oklara_namn FROM arende WHERE id = ?", (aid,)))
+    assert [o["text"] for o in oklara] == ["Adam"] and len(oklara[0]["kandidater"]) == 2
+
+
+def test_ai_kopplar_ingen_nar_arbetet_har_borjat(env, monkeypatch):
+    """Sortera igen när någon har tagit ärendet: då bestämmer människorna vilka som är med."""
+    client, db = env
+    falsk_ai(monkeypatch, sort="SKADEGORELSE", formular={})
+    aid = _skicka(client, db, KLOTTER)
+    logga_in(client, "EHT")
+    assert client.post(f"/api/eht/arenden/{aid}/ta", headers=cid(client)).status_code == 200
+    falsk_ai(monkeypatch, sort="SKADEGORELSE", formular={}, personer=[{"namn": "Bella", "roll": "ELEV", "klass": "7A"}])
+    assert client.post(f"/api/eht/arenden/{aid}/sortera", headers=cid(client)).status_code == 204
+    assert _elever_i_handelsen(db, aid) == set()

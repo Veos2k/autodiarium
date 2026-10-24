@@ -109,7 +109,7 @@ def _notis(conn, anvandare_id, roll, skal, lank):
                  (_nu().isoformat(timespec="seconds"), roll, anvandare_id, skal, lank))
 
 
-def _mejla(till, amne, text):
+def _mejla(till, amne, text, avsandare="Elevhälsan"):
     """Skicka ett mejl om e-posten är inställd. Ett fel stoppar inget (uppgiften är gjord ändå); det skrivs till stderr
     och returneras."""
     import sys
@@ -117,7 +117,7 @@ def _mejla(till, amne, text):
     if not till or not epost.installd():
         return "E-posten är inte inställd" if till else "Ingen adress"
     try:
-        epost.skicka(till, amne, text)
+        epost.skicka(till, amne, text, avsandare=avsandare)
         return None
     except Exception as e:  # noqa: BLE001 – mejlet är en bonus; uppgiften och notisen finns
         print(f"eht: mejlet kunde inte skickas: {type(e).__name__}: {e}", file=sys.stderr)
@@ -148,14 +148,16 @@ def verkan(conn, user, arende, uppgift, data):
                 amne, om = "Kränkande behandling", f"kränkande behandling ({data.get('allvar', '').lower()})"
             _mejla(r["epost"], f"{amne}: ärende {arende['arende_nr']}",
                    f"Personal har informerat dig om {om}.\n\n"
-                   f"Läs i diariet: {_lank(f'/eht/arenden/{aid}')}\n\nInga namn står i det här mejlet.")
+                   f"Läs i diariet: {_lank(f'/eht/arenden/{aid}')}\n\nInga namn står i det här mejlet.",
+                   "Information till rektorn")
         return f"Rektorn har fått ett meddelande ({len(rektorer)} {'person' if len(rektorer) == 1 else 'personer'})."
     if sort == "anmal_huvudman":
         from .skolregister import installning
         till = installning(conn, "eht_huvudman_epost")
         fel = _mejla(till, f"Anmälan till huvudmannen: ärende {arende['arende_nr']}",
                      f"Rektorn anmäler {M.MALLAR[uppgift['mall']]['dokument'].lower().replace('anmälan till huvudmannen ', '')}.\n\n"
-                     f"Anmälan finns i diariet: {_lank(f'/eht/arenden/{aid}')}\n\nInga namn står i det här mejlet.")
+                     f"Anmälan finns i diariet: {_lank(f'/eht/arenden/{aid}')}\n\nInga namn står i det här mejlet.",
+                     "Anmälan till huvudmannen")
         return "Anmälan är sparad och skickad till huvudmannen." if not fel else \
             f"Anmälan är sparad i ärendet. Den kunde inte mejlas ({fel}): skicka den till huvudmannen själv."
     if sort == "atgarder":
@@ -292,6 +294,79 @@ def _lagg_deltagare(conn, arende_id, personer, oklara, aktor, rubrik=None):
     return ids
 
 
+def _klass(text):
+    """Klassen som den skrivs i registret: "klass 8b" -> "8B". Tom om ingen."""
+    import re
+    m = re.search(r"\b(\d{1,2})\s*([a-zåäö]{1,3})?\b", (text or "").lower())
+    return (m.group(1) + (m.group(2) or "")).upper() if m else ""
+
+
+def matcha_namn(conn, namn, roll, klass, kalla):
+    """Personerna i registret som ett namn ur en anmälan kan vara (användaren 2026-10-24: AI-stödet ska "matcha de
+    inblandade personerna mot rätt elev/personal"). namn står som det skrevs, till exempel "Anton B" eller "Lisa".
+    Första ordet är ett förnamn; ett ord till är ett efternamn eller dess första bokstav. klass ("8B") gör urvalet
+    mindre. Namnet måste stå i kalla (anmälarens ord), så att AI-stödet inte kan hitta på någon. Returnerar id:n."""
+    import re
+    ord_ = re.findall(r"[^\W\d_]+", (namn or "").lower())
+    if not ord_ or len(ord_[0]) < 2:
+        return []
+    ordet_i_texten = set(_ord(kalla)) | {o[:-1] for o in _ord(kalla) if len(o) > 3 and o.endswith("s")}
+    if ord_[0] not in ordet_i_texten:
+        return []
+    typer = (roll,) if roll in ("ELEV", "PERSONAL", "VARDNADSHAVARE") else ("ELEV", "PERSONAL", "VARDNADSHAVARE")
+    kl = _klass(klass)
+    ut = []
+    for p in conn.execute(f"SELECT id, namn, fornamn, efternamn, typ, klass FROM person WHERE aktiv = 1 AND typ IN "
+                          f"({','.join('?' * len(typer))})", typer):
+        f, e = _namndelar(p)
+        if ord_[0] not in f:
+            continue
+        if not all(o in e or o in f or (len(o) == 1 and any(x.startswith(o) for x in e)) for o in ord_[1:]):
+            continue
+        if kl and p["typ"] == "ELEV" and (p["klass"] or "").upper() != kl:
+            continue
+        ut.append(p["id"])
+    return ut
+
+
+def anmal_koppla_personer(conn, aid, personer, kalla, aktor=("AI", "AI")):
+    """Personerna som AI-stödet läste ut ur anmälan ({"namn", "roll", "klass"}) blir deltagare när namnet passar precis
+    en person i registret. Passar det flera blir det ett oklart namn, som en människa väljer. Bara så länge ingen har
+    börjat arbeta i händelsen (inga uppgifter): sedan bestämmer människorna vilka som är med.
+    Returnerar [{"namn": namnet i registret, "som": som det stod}] för dem som kopplades."""
+    from .service import handelse_arenden
+    handelse = [a["id"] for a in handelse_arenden(conn, aid)]
+    q = ",".join("?" * len(handelse))
+    if conn.execute(f"SELECT 1 FROM arende_uppgift WHERE arende_id IN ({q})", handelse).fetchone() or conn.execute(
+            f"SELECT 1 FROM arende WHERE id IN ({q}) AND status != 'OPPEN'", handelse).fetchone():
+        return []
+    med = {r[0] for r in conn.execute(f"SELECT person_id FROM arende_deltagare WHERE arende_id IN ({q}) AND person_id IS NOT NULL",
+                                      handelse)}
+    sakra, oklara, kopplade = {}, [], []
+    for x in personer or []:
+        if not isinstance(x, dict):
+            continue
+        ids = matcha_namn(conn, str(x.get("namn") or "")[:80], x.get("roll"), str(x.get("klass") or "")[:20], kalla)
+        if not ids or med & set(ids):
+            continue
+        if len(ids) == 1:
+            if ids[0] not in sakra:
+                p = conn.execute("SELECT id, namn, typ, klass FROM person WHERE id = ?", (ids[0],)).fetchone()
+                sakra[ids[0]] = dict(p)
+                kopplade.append({"namn": p["namn"] + (f" ({p['klass']})" if p["klass"] else ""), "som": str(x.get("namn"))[:80]})
+        elif not any(set(o["kandidater"]) == set(ids) for o in oklara):
+            oklara.append({"text": str(x.get("namn"))[:80], "kandidater": sorted(ids)})
+    oklara = [o for o in oklara if not set(o["kandidater"]) & sakra.keys()]
+    if not sakra and not oklara:
+        return []
+    forut = json.loads(conn.execute("SELECT oklara_namn FROM arende WHERE id = ?", (aid,)).fetchone()[0] or "[]")
+    # Rubriken får elevens klass, som när anmälan kom in ("Anmälan om kränkande behandling, 8B").
+    nu_rubrik = conn.execute("SELECT rubrik FROM arende WHERE id = ?", (aid,)).fetchone()[0]
+    rubrik = max((r for r in set(ANMAL_RUBRIK.values()) if nu_rubrik.startswith(r)), key=len, default=None)
+    _lagg_deltagare(conn, aid, list(sakra.values()), forut + oklara, aktor, rubrik=rubrik)
+    return kopplade
+
+
 # --- Anmälan utan konto (användaren 2026-10-21): personal, elever och vårdnadshavare anmäler på webben ---------------
 # Vad en anmälan kan gälla (användaren 2026-10-24: "många trovärdiga saker det kan gälla och även en övrigt").
 # (nyckel, text i formuläret, ärendets typ, ärendets rubrik). Rubriken har inga namn. Grupperna är rubriker i formuläret.
@@ -417,7 +492,8 @@ def anmal_skapa(conn, store, v, nu=None):
     flera = f" Den gäller {len(ids)} elever, och varje elev har ett eget ärende." if len(ids) > 1 else ""
     for m in mottagare:
         _mejla(m["epost"], f"Ny anmälan: ärende {nr}", f"En anmälan har kommit in via webben.{flera}\n\n"
-               f"Ta hand om den i diariet: {_lank(f'/eht/arenden/{aid}')}\n\nInga namn står i det här mejlet.")
+               f"Ta hand om den i diariet: {_lank(f'/eht/arenden/{aid}')}\n\nInga namn står i det här mejlet.",
+               "Ny anmälan")
     return aid, nr
 
 
@@ -732,7 +808,8 @@ def register(app):
         if _epost_adress(v["kontakt"]):
             mejlat = _mejla(v["kontakt"], f"Din anmälan har kommit in ({nr})",
                             f"Tack. Din anmälan har kommit in till skolan och har nummer {nr}.\n\n"
-                            "Elevhälsan och rektorn har fått den och hör av sig om de behöver veta mer.") is None
+                            "Elevhälsan och rektorn har fått den och hör av sig om de behöver veta mer.",
+                            "Kvitto på anmälan") is None
         html = render_template("anmal_klar.html", {"active": "anmal", "user": None, "nr": nr, "mejlat": mejlat,
                                                    "kontakt": v["kontakt"]})
         return Response(html, media_type="text/html", headers={"X-Robots-Tag": "noindex"}, background=sortera)

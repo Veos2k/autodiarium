@@ -71,8 +71,8 @@
                 <option value="" disabled selected>Klicka för att välja</option>
                 {% for k, t in typer.items() %}<option value="{{ k }}">{{ t }}</option>{% endfor %}
             </select></div>
-        <div class="form-row"><label for="ny-rubrik">Rubrik (inga namn)</label>
-            <input type="text" id="ny-rubrik" name="rubrik" maxlength="80" autocomplete="off" required></div>
+        <div class="form-row"><label for="ny-rubrik">Rubrik (inga namn; AI-stödet renskriver den)</label>
+            <input type="text" id="ny-rubrik" name="rubrik" data-formulera="elevarende_rubrik" maxlength="80" autocomplete="off" required></div>
     </div>
     {# Eleven väljs här, där rubriken skrivs (användaren 2026-10-23). Eleverna blir deltagare när ärendet skapas. #}
     <div class="form-row eht-elevval" data-elevval>

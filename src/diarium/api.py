@@ -709,7 +709,7 @@ async def installningar_epost_prov_post(request: Request):
     import asyncio
     try:
         # I en egen tråd med tidsgräns: en server som inte svarar får inte låsa hela webbservern (2026-10-15).
-        await asyncio.wait_for(asyncio.to_thread(epost.skicka, till, "Provmejl från Autodiarium", text), 20)
+        await asyncio.wait_for(asyncio.to_thread(epost.skicka, till, "Provmejl från Autodiarium", text, avsandare="Provmejl"), 20)
     except asyncio.TimeoutError:
         raise HTTPException(504, f"E-postservern {epost.varde('host')} svarade inte inom 20 sekunder. "
                                  "Kontrollera servernamnet – för Gmail är det smtp.gmail.com.")

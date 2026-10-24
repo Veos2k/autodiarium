@@ -93,7 +93,7 @@ def test_epost_skickas_och_arendet_kan_hallas_oppet(env, monkeypatch):
     from diarium import epost
     skickat = []
     monkeypatch.setenv("DIARIUM_SMTP_HOST", "smtp.example.se")
-    monkeypatch.setattr(epost, "skicka", lambda till, amne, text: skickat.append((till, amne, text)))
+    monkeypatch.setattr(epost, "skicka", lambda till, amne, text, **k: skickat.append((till, amne, text)))
     bid = _beslutad(client, db)
     _satt(db, "UPDATE begaran SET onskad_form = 'EPOST', sokande_kontakt = 'Lisa Holm <lisa@example.se>' WHERE id = ?", bid)
     logga_in(client, "ADMIN")
@@ -114,7 +114,7 @@ def test_epostfel_sparar_ingenting(env, monkeypatch):
     client, db = env
     from diarium import epost
 
-    def fel(*a):
+    def fel(*a, **k):
         raise OSError("servern svarar inte")
     monkeypatch.setenv("DIARIUM_SMTP_HOST", "smtp.example.se")
     monkeypatch.setattr(epost, "skicka", fel)

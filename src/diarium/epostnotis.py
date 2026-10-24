@@ -132,10 +132,11 @@ def schema_tick(db_path):
     conn = connect(db_path)
     try:
         nu = stockholm_now()
-        n = paminn(conn, nu, epost.skicka)
+        from functools import partial
+        n = paminn(conn, nu, partial(epost.skicka, avsandare="Påminnelse"))
         if _senast_nya[0] is None or time.monotonic() - _senast_nya[0] >= INTERVALL:
             _senast_nya[0] = time.monotonic()
-            n += nya(conn, nu, epost.skicka)
+            n += nya(conn, nu, partial(epost.skicka, avsandare="Väntar på dig"))
         return n
     finally:
         conn.close()

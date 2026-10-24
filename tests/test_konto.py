@@ -255,7 +255,7 @@ def test_webb_koden_visas_inte_med_e_postserver(tmp_path, monkeypatch):
     client.post("/inlogg/kod", data={"kod": re.search(r"Koden är <strong>(\d{6})", r.text).group(1)})
     skickat = []
     monkeypatch.setenv("DIARIUM_SMTP_HOST", "smtp.example")
-    monkeypatch.setattr("diarium.epost.skicka", lambda till, amne, text: skickat.append((till, text)))
+    monkeypatch.setattr("diarium.epost.skicka", lambda till, amne, text, **k: skickat.append((till, text)))
     r = client.post("/epost-verifiera/skicka", data={"vilken": "INLOGGNING"}, headers={"X-CSRF": client.cookies.get("csrf")})
     assert r.status_code == 200 and "Koden är:" not in r.text
     assert skickat and skickat[0][0] == "vera@skola.se"
@@ -287,7 +287,7 @@ def test_admin_aterhallning_behaller_raden_och_nekar_for_administratorer(tmp_pat
     assert client.post(f"/api/anvandare/{aid}/aterhallning", headers=h).status_code == 409   # ingen e-postserver
     monkeypatch.setenv("DIARIUM_SMTP_HOST", "smtp.example")
     skickat = []
-    monkeypatch.setattr("diarium.epost.skicka", lambda till, amne, text: skickat.append(text))
+    monkeypatch.setattr("diarium.epost.skicka", lambda till, amne, text, **k: skickat.append(text))
     assert client.post(f"/api/anvandare/{admin_id}/aterhallning", headers=h).status_code == 403
     with c:
         c.execute("UPDATE anvandare SET aktiverad_at = '2027-01-01T00:00:00Z', losen_hash = 'x' WHERE id = ?", (aid,))
@@ -310,7 +310,7 @@ def test_webben_lagger_till_en_person_med_e_post_och_lank(tmp_path, monkeypatch)
     assert client.post("/api/anvandare", data=data, headers=h).status_code == 409        # ingen e-postserver
     monkeypatch.setenv("DIARIUM_SMTP_HOST", "smtp.example")
     skickat = []
-    monkeypatch.setattr("diarium.epost.skicka", lambda till, amne, text: skickat.append((till, text)))
+    monkeypatch.setattr("diarium.epost.skicka", lambda till, amne, text, **k: skickat.append((till, text)))
     r = client.post("/api/anvandare", data=data, headers=h)
     assert r.status_code < 300, r.text
     assert "/aktivering/" not in r.text
@@ -337,7 +337,7 @@ def test_bara_systemadminen_lagger_till_anvandare(tmp_path, monkeypatch):
     from test_ui_flows import logga_in
     logga_in(client, "ADMIN")
     monkeypatch.setenv("DIARIUM_SMTP_HOST", "smtp.example")
-    monkeypatch.setattr("diarium.epost.skicka", lambda *a: None)
+    monkeypatch.setattr("diarium.epost.skicka", lambda *a, **k: None)
     r = client.post("/api/anvandare", data={"namn": "X", "epost": "x@skola.se", "roll": "SYSADMIN"},
                     headers={"X-CSRF": client.cookies.get("csrf")})
     assert r.status_code == 403
@@ -383,7 +383,7 @@ def test_glomt_skickar_bara_en_lank_och_nollstaller_inget(tmp_path, monkeypatch)
     fore = c.execute("SELECT losen_hash, aktiverad_at FROM anvandare WHERE id = ?", (aid,)).fetchone()
     monkeypatch.setenv("DIARIUM_SMTP_HOST", "smtp.example")
     skickat = []
-    monkeypatch.setattr("diarium.epost.skicka", lambda till, amne, text: skickat.append((till, amne, text)))
+    monkeypatch.setattr("diarium.epost.skicka", lambda till, amne, text, **k: skickat.append((till, amne, text)))
     assert client.post("/glomt", data={"epost": "vera@skola.se"}).status_code == 200
     assert sorted(t for t, _, _ in skickat) == ["vera@hemma.se", "vera@skola.se"]
     assert tuple(c.execute("SELECT losen_hash, aktiverad_at FROM anvandare WHERE id = ?", (aid,)).fetchone()) == tuple(fore)
@@ -407,7 +407,7 @@ def test_tvafaktor_varje_inloggning_kraver_mejlet(tmp_path, monkeypatch):
         losen = konto.visa_losenord(c, konto.hitta_lank(c, lank))
     monkeypatch.setenv("DIARIUM_SMTP_HOST", "smtp.example")
     skickat = []
-    monkeypatch.setattr("diarium.epost.skicka", lambda till, amne, text: skickat.append((till, amne, text)))
+    monkeypatch.setattr("diarium.epost.skicka", lambda till, amne, text, **k: skickat.append((till, amne, text)))
     r = client.post("/inlogg", data={"epost": "vera@skola.se", "losenord": losen}, follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"] == "/inlogg/kod" and "token" not in r.cookies
     # Länken öppnas från Gmail, ett annat webbställe: kakan måste vara lax, annars blir det en inloggningsloop.
@@ -447,7 +447,7 @@ def test_mejlet_som_inte_gar_ger_besked_och_lasser_inte_databasen(tmp_path, monk
     monkeypatch.setenv("DIARIUM_SMTP_HOST", "smtp.example")
     las = []
 
-    def trasig(till, amne, text):
+    def trasig(till, amne, text, **k):
         # Under sändningen ska databasen gå att skriva till: transaktionen är redan klar.
         k = sqlite3.connect(db, timeout=0.1)
         k.execute("BEGIN IMMEDIATE"); k.rollback(); k.close()

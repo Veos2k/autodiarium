@@ -38,7 +38,7 @@
     Av sekretesskäl har varje elev ett eget ärende. <a href="/eht/arenden/{{ eget.id }}">Öppna {{ eget.arende_nr }}</a></p>{% endif %}
 {% if delat %}<p class="notis klar" role="status" id="delat-arende"><strong>Ärendet är delat.</strong> Varje elev har nu ett eget ärende. Handlingarna och det som redan var ifyllt står kvar här.</p>{% endif %}
 {% if handelse | length > 1 %}
-<section class="kort eht-sektion eht-handelse" id="handelse" aria-labelledby="handelse-rubrik">
+<section class="kort eht-sektion fas-ram fas-in eht-handelse" id="handelse" aria-labelledby="handelse-rubrik">
 <h2 id="handelse-rubrik">Samma händelse: {{ handelse | length }} elever{% call hjalp(etikett="Om händelsen") %}När något gäller flera elever har varje elev ett eget ärende, av sekretesskäl. Då kan en handling om en elev lämnas ut, till exempel till vårdnadshavarna, utan att uppgifter om en annan elev följer med. Skriv bara om den här eleven i det här ärendet.{% endcall %}</h2>
 <ul class="eht-handelse-lista">
 {% for h in handelse %}
@@ -57,15 +57,16 @@
 {# Anmälan via webben med AI först (användaren 2026-10-24): anmälarens egna ord ordagrant, så att mottagaren kan
    dubbelkolla, och AI-stödets sortering, märkt som AI. #}
 {% if anm.original %}
-<section class="kort eht-sektion" id="anmalan" aria-labelledby="anmalan-rubrik">
-<h2 id="anmalan-rubrik">Anmälan som kom in via webben</h2>
-<h3 class="stat-underrubrik">Anmälarens egna ord</h3>
-<p class="eht-meta">Från {{ (anm.roll or "okänd").lower() }}, {{ (anm.at | datum) }}. Ordagrant, som det skrevs.</p>
+<section class="kort eht-sektion fas-ram fas-in" id="anmalan" aria-labelledby="anmalan-rubrik">
+<h2 id="anmalan-rubrik">Anmälan från webben{% call hjalp(etikett="Om anmälan") %}Anmälan kom in via formuläret på webben. Överst står anmälarens egna ord, ordagrant. Under står AI-stödets sortering: den är ett förslag, och det är anmälarens ord som gäller.{% endcall %}</h2>
+<p class="ledtext">Från {{ (anm.roll or "okänd").lower() }}, {{ (anm.at | datum) }}. Anmälarens egna ord, ordagrant:</p>
 <blockquote class="anmal-original" id="anmal-original">{{ anm.original }}</blockquote>
 {% if anm.sorterad %}
-<h3 class="stat-underrubrik">AI-stödets sortering <span class="vem-fyller ai">AI</span></h3>
-<p class="ledtext">AI-stödet har sorterat anmälan och fyllt i det första formuläret. Kontrollera mot anmälarens ord ovanför: det är de som gäller.</p>
-<dl class="anmal-sortering" id="anmal-sortering">{% for e, x in anm_rader %}<dt>{{ e }}</dt><dd>{{ x }}</dd>{% endfor %}</dl>
+<h3 class="anmal-underrubrik">AI-stödets sortering <span class="vem-fyller ai">AI</span></h3>
+<p class="ledtext">AI-stödet har sorterat anmälan och fyllt i det första formuläret. Kontrollera mot anmälarens ord ovanför.</p>
+<dl class="uppgifter anmal-sortering" id="anmal-sortering">{% for e, x in anm_rader %}<dt>{{ e }}</dt><dd>{{ x }}</dd>{% endfor %}</dl>
+{% if anm.ai_personer %}<div id="anmal-personer"><p class="ledtext">AI-stödet kopplade {{ "personen" if anm.ai_personer | length == 1 else "personerna" }} i anmälan till skolans register och lade till {{ "henne eller honom" if anm.ai_personer | length == 1 else "dem" }} under <a href="#deltagare">Deltagare</a>. Kontrollera att det är rätt {{ "person" if anm.ai_personer | length == 1 else "personer" }}:</p>
+<ul class="anmal-personer">{% for x in anm.ai_personer %}<li><strong>{{ x.namn }}</strong>, stod som ”{{ x.som }}”</li>{% endfor %}</ul></div>{% endif %}
 {% set k = anm.sorterad.kontroll %}
 {% if k and k.gjord and k.andringar %}<details class="eht-kontroll"><summary>AI-stödet kontrollerade sorteringen mot anmälan och rättade {{ k.andringar | length }} {{ "sak" if k.andringar | length == 1 else "saker" }}</summary>
 <ul>{% for x in k.andringar %}<li>{{ x }}</li>{% endfor %}</ul></details>
@@ -98,8 +99,8 @@
 <p class="notis varning" id="ingen-elev" role="status"><strong>Ingen elev är med i ärendet än.</strong> <a href="#deltagare">Lägg till eleven under Deltagare</a> innan du fyller i uppgifterna, så att AI-stödet och formulären vet vem det gäller.</p>
 {% endif %}
 <section class="kort eht-sektion fas-ram fas-prova" id="uppgifter" aria-labelledby="uppgifter-rubrik">
-<h2 id="uppgifter-rubrik">Uppgifter{% call hjalp(etikett="Om uppgifterna") %}{% if oppna %}Klicka på en uppgift för att fylla i den; AI-stödet har ofta redan gjort ett förslag.{% elif uppgifter %}Skriv resultatet och avsluta ärendet längst ner.{% else %}Lägg till det som ska göras, av vem och till vilken dag.{% endif %}{% endcall %}</h2>
-{% if oppet %}<p class="ledtext">{% if oppna %}Gör uppgifterna i nummerordning. {{ oppna }} av {{ uppgifter | length }} {{ "uppgift är" if oppna == 1 else "uppgifter är" }} kvar.{% elif uppgifter %}Alla uppgifter är gjorda.{% else %}Inga uppgifter än.{% endif %}</p>{% endif %}
+<h2 id="uppgifter-rubrik">Uppgifter{% call hjalp(etikett="Om uppgifterna") %}{% if oppna %}Klicka på en uppgift för att fylla i den; AI-stödet har ofta redan gjort ett förslag.{% elif uppgifter %}Skriv resultatet och avsluta ärendet längst ner.{% elif not arende.tilldelad_id %}Uppgifterna kommer när någon tar ärendet: ärendetypens uppgifter, med datum räknade från den dagen. Sedan går det att lägga till fler. Så blir det inga dubbletter.{% else %}Lägg till det som ska göras, av vem och till vilken dag.{% endif %}{% endcall %}</h2>
+{% if oppet %}<p class="ledtext">{% if oppna %}Gör uppgifterna i nummerordning. {{ oppna }} av {{ uppgifter | length }} {{ "uppgift är" if oppna == 1 else "uppgifter är" }} kvar.{% elif uppgifter %}Alla uppgifter är gjorda.{% elif not arende.tilldelad_id %}Inga uppgifter än. <span id="uppgifter-vantar">De kommer när någon tar ärendet.</span>{% else %}Inga uppgifter än.{% endif %}</p>{% endif %}
 {% if uppgifter %}
 <div class="tabellram"><table class="traffar" id="eht-uppgifter">
     <thead><tr><th scope="col" class="eht-stegcell">Steg</th><th scope="col">Uppgift</th><th scope="col">Ansvarig</th><th scope="col">Klar senast</th><th scope="col"><span class="visually-hidden">Status</span></th></tr></thead>
@@ -120,7 +121,9 @@
 </table></div>
 {% endif %}
 {% if oppet %}
-<details class="lagg-till-del">
+{# Inga uppgifter för hand innan någon har tagit ärendet (användaren 2026-10-24): annars blir det dubbletter. #}
+{% if arende.tilldelad_id or uppgifter %}
+<details class="lagg-till-del" id="lagg-till-uppgift">
 <summary>Lägg till en uppgift</summary>
 <form hx-post="/api/arenden/{{ arende.id }}/uppgift" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
     <div class="form-row"><label for="upp-text">Vad ska göras?</label>
@@ -137,6 +140,7 @@
     <button type="submit">Lägg till uppgiften</button>
 </form>
 </details>
+{% endif %}
 <details class="lagg-till-del" id="ansvarig">
 <summary>Byt ansvarig eller sätt ett tidsmål</summary>
 <form hx-post="/api/arenden/{{ arende.id }}/tilldela" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>

@@ -239,7 +239,7 @@ def schema_tick(db_path):
             f"- {h['datum'].isoformat()}: {h['titel']}" for h in nya) + \
             f"\n\nSe hela kalendariet: {url.rstrip('/')}/kalendarium\n"
         for adress in till:
-            epost.skicka(adress, "Påminnelse från kalendariet", text)
+            epost.skicka(adress, "Påminnelse från kalendariet", text, avsandare="Kalendariet")
         from .service import stockholm_now
         with conn:
             conn.executemany("INSERT OR IGNORE INTO kalender_paminnelse (nyckel, skickad_at) VALUES (?, ?)",

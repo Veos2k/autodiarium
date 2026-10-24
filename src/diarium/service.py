@@ -3974,8 +3974,18 @@ def deltagare_lagg_till(conn, arende_id, roll, namn, enhet=None, aktor=("SYSTEM"
 
 def uppgift_lagg_till(conn, arende_id, text, ansvarig=None, tidsmal_at=None, aktor=("SYSTEM", None)):
     """Lägg till en uppgift i ärendet. Grind 2 (R4 i plan: docs/plan/2026-10-21_elevarende.md): en uppgift utan den som
-    ska göra den eller utan dag den ska vara klar är bara en notering, därför vägrar vi."""
+    ska göra den eller utan dag den ska vara klar är bara en notering, därför vägrar vi.
+
+    Ett elevärende som ingen har tagit och som saknar uppgifter får inga uppgifter för hand (användaren 2026-10-24):
+    "det är lätt hänt att någon fyller i olika uppgifter för att förbereda, sedan tar någon annan ärendet och då läggs
+    föreslagna uppgifter till och det blir dubletter". Uppgiftslistan kommer när någon tar ärendet eller sätts som
+    ansvarig; sedan går det att lägga till fler."""
     typ = _oppet_arende(conn, arende_id)
+    if typ in ELEVARENDE_TYPER and not conn.execute(
+            "SELECT tilldelad_id FROM arende WHERE id = ?", (arende_id,)).fetchone()[0] and not conn.execute(
+            "SELECT 1 FROM arende_uppgift WHERE arende_id = ?", (arende_id,)).fetchone():
+        raise ArendeStangt("Ingen har tagit ärendet än. Uppgifterna kommer när någon tar ärendet; "
+                           "lägg till fler uppgifter efter det.")
     text = " ".join(str(text or "").split())
     if not text:
         raise ValueError("Skriv vad som ska göras.")
@@ -4055,6 +4065,10 @@ def arende_tilldela(conn, arende_id, tilldelad_id, tidsmal_at=None, aktor=("SYST
     with conn:
         conn.execute("UPDATE arende SET tilldelad_id = ?, tidsmal_at = ? WHERE id = ?",
                      (ny_tilldelad, ny_tidsmal, arende_id))
+        if ny_tilldelad and a["typ"] in ELEVARENDE_TYPER:
+            # Den som sätts som ansvarig tar ärendet: typens uppgifter kommer, som med Jag tar ärendet, om ärendet inte
+            # har några än (användaren 2026-10-24).
+            _lagg_uppgiftsmall(conn, arende_id, a["typ"], stockholm_now(), aktor, ansvarig=ny_tilldelad)
         logg(conn, aktor[0], "UPDATE", "arende", arende_id,
              fore=json.dumps({"tilldelad_id": a["tilldelad_id"], "tidsmal_at": a["tidsmal_at"]},
                              ensure_ascii=False),

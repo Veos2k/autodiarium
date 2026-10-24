@@ -111,7 +111,7 @@ def test_paminnelse_med_epost_en_gang(env, monkeypatch):
     from diarium import kalendarium, epost
     skickat = []
     monkeypatch.setattr(epost, "installd", lambda: True)
-    monkeypatch.setattr(epost, "skicka", lambda till, amne, text: skickat.append((till, text)))
+    monkeypatch.setattr(epost, "skicka", lambda till, amne, text, **k: skickat.append((till, text)))
     c = sqlite3.connect(db)
     c.execute("UPDATE anvandare SET epost = 'rita@example.se' WHERE roll = 'ADMIN'")
     c.commit()
