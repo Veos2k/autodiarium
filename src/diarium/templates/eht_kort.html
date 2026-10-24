@@ -20,6 +20,13 @@ i det öppna diariet utan ett beslut.{% endcall %}</h2>
 <dl class="eht-fakta">
     {% if p.typ == "ELEV" %}
     <dt>Klass</dt><dd>{% if p.klass %}<a href="/eht/personer?klass={{ p.klass | urlencode }}">{{ p.klass }}</a> ({{ klasskamrater }} elever){% else %}–{% endif %}</dd>
+    {# Kön, för statistikens urval (användaren 2026-10-24). Från Google eller InfoMentor, annars väljs det här. #}
+    <dt><label for="kort-kon">Kön</label></dt><dd>
+        <form data-autospara hx-post="/api/eht/personer/{{ p.id }}/kon" hx-trigger="change" hx-target="#sparat-kon" class="kon-val">
+            <select id="kort-kon" name="kon"><option value="">Uppgift saknas</option>
+                {% for k, t in KON.items() %}<option value="{{ k }}"{% if p.kon == k %} selected{% endif %}>{{ t }}</option>{% endfor %}
+            </select> <span id="sparat-kon" class="sparat" role="status" aria-live="polite"></span>
+        </form></dd>
     <dt>Mentor</dt><dd>{% for m in mentorer %}<a href="/eht/personer/{{ m.id }}">{{ m.namn }}</a>{% if m.epost %} (<a href="mailto:{{ m.epost }}">{{ m.epost }}</a>){% endif %}{% if not loop.last %}, {% endif %}{% else %}–{% endfor %}</dd>
     {% elif p.typ == "VARDNADSHAVARE" %}
     <dt>Vårdnadshavare till</dt><dd>{% for b in barn %}<a href="/eht/personer/{{ b.id }}">{{ b.namn }}</a>{% if b.klass %} ({{ b.klass }}){% endif %}{% if not loop.last %}, {% endif %}{% else %}–{% endfor %}</dd>

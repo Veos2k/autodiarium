@@ -31,6 +31,28 @@
 </dl>
 {% if user.roll == "BESLUTSFATTARE" %}<p><a href="/arenden/{{ arende.id }}">Visa ärendet i diariet</a></p>{% endif %}
 
+{# Ett ärende per elev (användaren 2026-10-24: "det måste finnas ett ärende per inblandad elev ... av sekretesskäl").
+   Ärendena i samma händelse länkar till varandra. #}
+{% if eget %}<p class="notis klar" role="status" id="eget-arende"><strong>{{ eget.elever or "Eleven" }} har fått ett eget ärende, {{ eget.arende_nr }}.</strong>
+    Av sekretesskäl har varje elev ett eget ärende. <a href="/eht/arenden/{{ eget.id }}">Öppna {{ eget.arende_nr }}</a></p>{% endif %}
+{% if delat %}<p class="notis klar" role="status" id="delat-arende"><strong>Ärendet är delat.</strong> Varje elev har nu ett eget ärende. Handlingarna och det som redan var ifyllt står kvar här.</p>{% endif %}
+{% if handelse | length > 1 %}
+<section class="kort eht-sektion eht-handelse" id="handelse" aria-labelledby="handelse-rubrik">
+<h2 id="handelse-rubrik">Samma händelse: {{ handelse | length }} elever{% call hjalp(etikett="Om händelsen") %}När något gäller flera elever har varje elev ett eget ärende, av sekretesskäl. Då kan en handling om en elev lämnas ut, till exempel till vårdnadshavarna, utan att uppgifter om en annan elev följer med. Skriv bara om den här eleven i det här ärendet.{% endcall %}</h2>
+<ul class="eht-handelse-lista">
+{% for h in handelse %}
+<li{% if h.id == arende.id %} aria-current="page" class="eht-handelse-har"{% endif %}>
+    {% if h.id == arende.id %}<strong>{{ h.arende_nr }}</strong>{% else %}<a href="/eht/arenden/{{ h.id }}">{{ h.arende_nr }}</a>{% endif %}
+    <span>{{ h.elever or "Ingen elev än" }}</span>
+    {% if h.id == arende.id %}<span class="bricka">Det här ärendet</span>{% endif %}
+    {% if h.status == "AVSLUTAD" %}<span class="badge badge-ok">Avslutat</span>{% endif %}
+    {% if h.handlingar %}<small class="eht-meta">{{ h.handlingar }} {{ "handling" if h.handlingar == 1 else "handlingar" }}{% if h.id != arende.id %}, till exempel anmälan{% endif %}</small>{% endif %}
+</li>
+{% endfor %}
+</ul>
+</section>
+{% endif %}
+
 {% if oppet and not arende.tilldelad_id %}
 <section class="kort eht-sektion fas-ram fas-in" id="ta">
 <h2>Ingen har tagit ärendet än{% call hjalp(etikett="Om att ta ärendet") %}Tar du ärendet blir du ansvarig och får ärendetypens uppgifter, med datum räknade från i dag.{% endcall %}</h2>
@@ -120,6 +142,14 @@
 {% else %}
 <p class="tom-text">Inga deltagare i ärendet{% if oppet %} än{% endif %}.</p>
 {% endif %}
+{% if oppet and antal_elever > 1 %}
+<div class="notis varning" id="dela" role="status">
+<p><strong>Ärendet har {{ antal_elever }} elever.</strong> Av sekretesskäl ska varje elev ha ett eget ärende. Dela upp
+    ärendet: den första eleven står kvar här, och de andra får varsitt ärende i samma händelse, med sina vårdnadshavare.</p>
+<form hx-post="/api/eht/arenden/{{ arende.id }}/dela" hx-disabled-elt="find button" class="inline">
+    <button type="submit">Dela upp: ett ärende per elev</button></form>
+</div>
+{% endif %}
 {% if oppet and oklara %}
 <div class="notis varning eht-oklara" id="oklara-namn" role="status">
 <p><strong>Några namn passar flera personer i registret.</strong> De är inte tillagda. Välj rätt person.</p>
@@ -150,6 +180,7 @@
 {% if oppet %}
 <div class="eht-personsok">
     <label for="personsok-q">Lägg till ur elevregistret: sök på namn, eller bläddra per klass</label>
+    <small class="hjalp" id="personsok-hjalp">Har ärendet redan en elev får en elev till ett eget ärende i samma händelse.</small>
     <input type="search" id="personsok-q" name="q" maxlength="80" placeholder="Sök på namn" autocomplete="off"
            hx-get="/eht/personer/val?arende={{ arende.id }}" hx-trigger="input changed delay:300ms, search"
            hx-target="#personval" hx-sync="this:replace">

@@ -2031,11 +2031,16 @@ async def arende_deltagare(request: Request, id: int):
     conn = get_db()
     try:
         try:
-            deltagare_lagg_till(conn, id, roll, namn, enhet=form.get("enhet"), aktor=("ANVANDARE", str(user["id"])))
+            did = deltagare_lagg_till(conn, id, roll, namn, enhet=form.get("enhet"), aktor=("ANVANDARE", str(user["id"])))
         except LookupError:
             raise HTTPException(404, "Ärendet finns inte.")
         except ValueError as e:
             raise HTTPException(409 if isinstance(e, ArendeStangt) else 400, str(e))
+        # En elev till i ett elevärende får ett eget ärende i samma händelse (användaren 2026-10-24): visa det.
+        hamnade = conn.execute("SELECT arende_id FROM arende_deltagare WHERE id = ?", (did,)).fetchone()[0]
+        if hamnade != id:
+            return JSONResponse({"ok": True, "arende_id": hamnade},
+                                headers={"HX-Redirect": f"/eht/arenden/{id}?eget={hamnade}#handelse"})
         return Response(content=json.dumps({"ok": True}), media_type="application/json",
                         headers={"HX-Refresh": "true"})
     finally:

@@ -46,14 +46,61 @@ def lasar_val(conn, typer, idag):
     return sorted(ar, reverse=True)
 
 
-def berakna(conn, ar, idag, typer, typ_namn):
-    """Alla mått för läsåret ar (som börjar 1 juli ar). Returnerar en dict som mallen visar."""
+# Urvalet (användaren 2026-10-24: "begränsas med avseende på klass, kön, årskurs ... i olika kombinationer").
+# Inom en sort betyder flera val "eller" (årskurs 7 eller 8); mellan sorterna "och" (årskurs 8 och flickor).
+KON_URVAL = {"FLICKA": "Flickor", "POJKE": "Pojkar", "ANNAT": "Annat", "SAKNAS": "Uppgift saknas"}
+FA = 5  # färre ärenden än så i urvalet: siffrorna kan peka ut enskilda elever
+
+
+def arskurs(klass):
+    """Årskursen ur klassens namn: "8A" -> "8", "F-klass" -> "F". None om den inte går att läsa."""
+    import re
+    m = re.match(r"\s*(\d{1,2}|F)", str(klass or ""), re.I)
+    return m.group(1).upper() if m else None
+
+
+def elever_per_arende(conn, typer):
+    """{ärende: [(klass, årskurs, kön), ...]} för eleverna i elevärendena."""
+    q = ",".join("?" * len(typer))
+    ut = {}
+    for aid, klass, kon in conn.execute(
+            "SELECT d.arende_id, COALESCE(pe.klass, d.enhet), pe.kon FROM arende_deltagare d JOIN arende a ON a.id = d.arende_id "
+            f"LEFT JOIN person pe ON pe.id = d.person_id WHERE d.roll = 'ELEV' AND a.typ IN ({q})", typer):
+        ut.setdefault(aid, []).append((klass, arskurs(klass), kon or "SAKNAS"))
+    return ut
+
+
+def urval_val(elever):
+    """Det som går att välja: årskurser, klasser och kön som finns bland eleverna i ärendena."""
+    alla = [e for v in elever.values() for e in v]
+    ak = sorted({e[1] for e in alla if e[1]}, key=lambda x: (x != "F", int(x) if x.isdigit() else 0))
+    return {"arskurs": ak, "klass": sorted({e[0] for e in alla if e[0]}),
+            "kon": [k for k in KON_URVAL if any(e[2] == k for e in alla)]}
+
+
+def i_urval(elever, urval):
+    """Ärendena (id) där minst en elev passar hela urvalet. None: inget urval, alla ärenden räknas."""
+    if not any(urval.values()):
+        return None
+    return {aid for aid, lista in elever.items() if any(
+        (not urval["arskurs"] or e[1] in urval["arskurs"]) and (not urval["klass"] or e[0] in urval["klass"])
+        and (not urval["kon"] or e[2] in urval["kon"]) for e in lista)}
+
+
+def berakna(conn, ar, idag, typer, typ_namn, urval=None):
+    """Alla mått för läsåret ar (som börjar 1 juli ar). urval: {"arskurs": [...], "klass": [...], "kon": [...]}.
+    Returnerar en dict som mallen visar."""
     q = ",".join("?" * len(typer))
     arenden = [dict(r) for r in conn.execute(
         f"SELECT id, typ, status, oppnad_at, avslutad_at FROM arende WHERE typ IN ({q})", typer)]
     uppg = [dict(r) for r in conn.execute(
         f"SELECT u.arende_id, u.mall, u.tidsmal_at, u.klar_at, u.data, a.typ FROM arende_uppgift u "
         f"JOIN arende a ON a.id = u.arende_id WHERE a.typ IN ({q})", typer)]
+    elever = elever_per_arende(conn, typer)
+    valda = i_urval(elever, urval or {"arskurs": [], "klass": [], "kon": []})
+    if valda is not None:
+        arenden = [a for a in arenden if a["id"] in valda]
+        uppg = [u for u in uppg if u["arende_id"] in valda]
     i_ar = [a for a in arenden if _i_lasar(a["oppnad_at"], ar)]
     ids = {a["id"] for a in i_ar}
     # Samma tid förra läsåret: fram till samma dag, så att jämförelsen är rättvis mitt i läsåret.
@@ -118,15 +165,13 @@ def berakna(conn, ar, idag, typer, typ_namn):
         for f in v.get("former") or []:
             former[f] = former.get(f, 0) + 1
 
-    # 5. Klasserna (elever i läsårets ärenden) och hur lång tid ett ärende tar (öppnat till avslutat).
-    klasser = {}
-    if ids:
-        for kl, n in conn.execute(
-                "SELECT COALESCE(pe.klass, d.enhet) AS k, COUNT(DISTINCT d.arende_id) FROM arende_deltagare d "
-                "LEFT JOIN person pe ON pe.id = d.person_id WHERE d.roll = 'ELEV' AND d.arende_id IN "
-                f"({','.join('?' * len(ids))}) GROUP BY k", list(ids)):
-            if kl:
-                klasser[kl] = n
+    # 5. Klasserna och könen (elever i läsårets ärenden), och hur lång tid ett ärende tar (öppnat till avslutat).
+    klasser, kon = {}, {}
+    for aid in ids:
+        for kl in {e[0] for e in elever.get(aid, []) if e[0]}:
+            klasser[kl] = klasser.get(kl, 0) + 1
+        for k in {e[2] for e in elever.get(aid, [])}:
+            kon[k] = kon.get(k, 0) + 1
     tider = {}
     for a in i_ar:
         if a["avslutad_at"]:
@@ -140,5 +185,7 @@ def berakna(conn, ar, idag, typer, typ_namn):
         "median_dagar": round(median(alla_tider)) if alla_tider else None,
         "lagkrav": lagkrav, "per_typ": per_typ, "manad": list(zip(MANADER, manad)),
         "platser": sorted(platser.items(), key=lambda x: -x[1]), "former": sorted(former.items(), key=lambda x: -x[1]),
-        "klasser": sorted(klasser.items()), "tid": sorted(tid, key=lambda r: r["typ"]),
+        "klasser": sorted(klasser.items()), "kon": [(KON_URVAL[k], kon[k]) for k in KON_URVAL if k in kon],
+        "tid": sorted(tid, key=lambda r: r["typ"]),
+        "fa": valda is not None and 0 < len(i_ar) < FA,
     }

@@ -6,16 +6,29 @@
 {% block content %}
 <section class="kort eht-sektion fas-ram fas-in" aria-labelledby="anmal-rubrik">
 <h2 id="anmal-rubrik">Vad har hänt?</h2>
-<p class="ledtext">Har en elev blivit kränkt, eller är du orolig för en elev? Skriv det här. Elevhälsan och rektorn får
-anmälan direkt. Du behöver inget konto. Skolan måste utreda kränkningar skyndsamt (skollagen 6 kap. 10 §).</p>
-<p class="ledtext">Är någon i fara just nu? Ring 112.</p>
+<p class="ledtext">Har en elev blivit kränkt, har något hänt, eller är du orolig för en elev? Skriv det här. Elevhälsan och
+rektorn får anmälan direkt. Du behöver inget konto. Skolan måste utreda kränkningar skyndsamt (skollagen 6 kap. 10 §).</p>
+<p class="notis anmal-fara" role="note"><strong>Är någon i fara just nu? Ring 112.</strong> Behöver någon prata med en vuxen
+direkt? Ring BRIS på 116 111 (för barn och unga) eller Mind Självmordslinjen på 90101.</p>
 {% if fel and not falt %}<p class="fel" role="alert">{{ fel }}</p>{% endif %}
 <form method="post" action="/anmal" class="anmal-form" novalidate>
     <div class="visually-hidden" aria-hidden="true"><label for="webbplats">Lämna tomt</label>
         <input type="text" id="webbplats" name="webbplats" tabindex="-1" autocomplete="off"></div>
-    <fieldset class="eht-flerval anmal-typ"><legend>Vad gäller det? *</legend>
-        {% for k, t in typer.items() %}<label><input type="radio" name="typ" value="{{ k }}" required{% if v.typ == k %} checked{% endif %}> {{ t }}</label>{% endfor %}
+    {# Användaren 2026-10-24: många sorter i grupper, och Något annat med egen text. Hur? och rutan för egen text syns
+       bara när de behövs (CSS :has, inget skript; utan :has syns de alltid). #}
+    <fieldset class="anmal-typ"><legend>Vad gäller det? *</legend>
+        {% for grupp, rader in grupper %}
+        <div class="anmal-grupp" role="group" aria-labelledby="anmal-grupp-{{ loop.index }}">
+            <p class="anmal-grupp-rubrik" id="anmal-grupp-{{ loop.index }}">{{ grupp }}</p>
+            {% for k, t, _typ, _r in rader %}<label class="anmal-val"><input type="radio" name="typ" value="{{ k }}" id="typ-{{ k }}" required
+                class="{% if k in hur %}typ-hur{% endif %}{% if k in oro %} typ-oro{% endif %}"{% if v.typ == k %} checked{% endif %}> {{ t }}</label>{% endfor %}
+        </div>
+        {% endfor %}
+        <div class="form-row anmal-ovrigt"><label for="anmal-ovrigt">Om du valde Något annat: vad gäller det?</label>
+            <input type="text" id="anmal-ovrigt" name="ovrigt" value="{{ v.ovrigt or "" }}" maxlength="200" placeholder="Med egna ord, till exempel oro för att en elev spelar om pengar"{% if falt == 'ovrigt' %} aria-invalid="true" aria-describedby="fel-ovrigt"{% endif %}>{{ fel_vid("ovrigt") }}</div>
         {{ fel_vid("typ") }}</fieldset>
+    <p class="notis anmal-oro" role="note">Arbetar du i skolan och tror att ett barn far illa? Då måste du också göra en
+        orosanmälan till socialtjänsten. Den här anmälan ersätter inte den. Elevhälsan kan hjälpa dig.</p>
     <div class="tvakol">
         <div class="form-row"><label for="anmal-roll">Vem är du? *</label>
             <select id="anmal-roll" name="roll" required{% if falt == 'roll' %} aria-invalid="true" aria-describedby="fel-roll"{% endif %}>
@@ -37,7 +50,7 @@ anmälan direkt. Du behöver inget konto. Skolan måste utreda kränkningar skyn
                 {% for p in platser %}<option{% if v.plats == p %} selected{% endif %}>{{ p }}</option>{% endfor %}
             </select>{{ fel_vid("plats") }}</div>
     </div>
-    <fieldset class="eht-flerval"><legend>Hur? (vid kränkning)</legend>
+    <fieldset class="eht-flerval anmal-hur"><legend>Hur? (vid kränkning)</legend>
         {% for f in former %}<label><input type="checkbox" name="former" value="{{ f }}"{% if f in (v.former or []) %} checked{% endif %}> {{ f }}</label>{% endfor %}
     </fieldset>
     <div class="form-row"><label for="anmal-vad">Berätta vad som har hänt *</label>

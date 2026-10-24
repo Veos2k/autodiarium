@@ -4,12 +4,33 @@
 {% block heading %}Statistik{% endblock %}
 {% block content %}
 {# Statistik för elevhälsan (användaren 2026-10-24), det viktigaste först. Bara antal: inga namn eller rubriker. #}
-<form method="get" action="/eht/statistik" class="filtergrid eht-stat-filter">
-    <div class="form-row"><label for="lasar">Läsår</label>
-    <select id="lasar" name="lasar" data-skicka-direkt>
-        {% for a in lasar_val %}<option value="{{ a }}"{% if a == lasar %} selected{% endif %}>{{ lasar_text(a) }}</option>{% endfor %}
-    </select></div>
+{# Urval (användaren 2026-10-24): läsår, årskurs, klass och kön, i alla kombinationer. Flera val i en grupp betyder
+   "eller", grupperna tillsammans "och". Sidan visas på nytt när ett val ändras (data-skicka-direkt); utan skript
+   finns knappen Visa. #}
+<form method="get" action="/eht/statistik" class="kort eht-urval" aria-labelledby="urval-rubrik">
+    <h2 id="urval-rubrik" class="visually-hidden">Urval</h2>
+    <div class="eht-urval-rad">
+        <div class="form-row urval-lasar"><label for="lasar">Läsår</label>
+        <select id="lasar" name="lasar" data-skicka-direkt>
+            {% for a in lasar_val %}<option value="{{ a }}"{% if a == lasar %} selected{% endif %}>{{ lasar_text(a) }}</option>{% endfor %}
+        </select></div>
+        {% for namn, rubrik, lista in (("ak", "Årskurs", val.arskurs), ("klass", "Klass", val.klass), ("kon", "Kön", val.kon)) %}
+        {% if lista %}
+        <fieldset class="urval-grupp"><legend>{{ rubrik }}</legend>
+            <div class="urval-chips">
+            {% for x in lista %}{% set valt = x in urval[{"ak": "arskurs"}.get(namn, namn)] %}
+            <label class="urval-chip"><input type="checkbox" name="{{ namn }}" value="{{ x }}" data-skicka-direkt{% if valt %} checked{% endif %}>
+                <span>{{ ("Åk " ~ x) if namn == "ak" else (kon_namn[x] if namn == "kon" else x) }}</span></label>
+            {% endfor %}
+            </div>
+        </fieldset>
+        {% endif %}
+        {% endfor %}
+    </div>
+    <p class="urval-text" role="status"><strong>Visar:</strong> {{ urval_text }}{% if har_urval %} · <a href="/eht/statistik?lasar={{ lasar }}">Visa alla elever</a>{% endif %}</p>
+    <noscript><button type="submit" class="sekundar">Visa</button></noscript>
 </form>
+{% if s.fa %}<p class="notis" role="note">Få ärenden i urvalet (färre än {{ fa }}). Siffrorna kan peka ut enskilda elever. Visa dem bara för dem som arbetar med ärendena.</p>{% endif %}
 
 <section class="stat-sektion" aria-labelledby="st-nu">
 <h2 id="st-nu">Läget</h2>
@@ -68,11 +89,14 @@
 </section>
 
 <section class="stat-sektion" aria-labelledby="st-klass">
-<h2 id="st-klass">Klasserna och tiden</h2>
+<h2 id="st-klass">Eleverna och tiden</h2>
 <div class="eht-stat-par">
 <div><h3 class="stat-underrubrik" id="stc-3">Elevärenden per klass</h3>
 <table class="tabell eht-stat-tabell" aria-labelledby="stc-3"><thead><tr><th scope="col">Klass</th><th scope="col">Elevärenden</th></tr></thead>
 <tbody>{% for k, n in s.klasser %}<tr><th scope="row">{{ k }}</th><td>{{ n }}</td></tr>{% else %}<tr><td colspan="2">Ingen elev vald i läsårets ärenden.</td></tr>{% endfor %}</tbody></table></div>
+<div><h3 class="stat-underrubrik" id="stc-5">Elevärenden per kön</h3>
+<table class="tabell eht-stat-tabell" aria-labelledby="stc-5"><thead><tr><th scope="col">Kön</th><th scope="col">Elevärenden</th></tr></thead>
+<tbody>{% for k, n in s.kon %}<tr><th scope="row">{{ k }}</th><td>{{ n }}</td></tr>{% else %}<tr><td colspan="2">Ingen elev vald i läsårets ärenden.</td></tr>{% endfor %}</tbody></table></div>
 <div><h3 class="stat-underrubrik" id="stc-4">Från öppnat till avslutat (median, dagar)</h3>
 <table class="tabell eht-stat-tabell" aria-labelledby="stc-4"><thead><tr><th scope="col">Sort</th><th scope="col">Dagar</th><th scope="col">Avslutade</th></tr></thead>
 <tbody>{% for r in s.tid %}<tr><th scope="row">{{ r.typ }}</th><td>{{ r.median }}</td><td>{{ r.antal }}</td></tr>{% else %}<tr><td colspan="3">Inget ärende är avslutat än.</td></tr>{% endfor %}</tbody></table></div>

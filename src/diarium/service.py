@@ -938,11 +938,11 @@ def _elevarende_ansvarig(conn, typ, aktor):
     return int(aktor[1]) if u and u["roll"] in ELEVARENDE_ROLLER else None
 
 
-def _lagg_uppgiftsmall(conn, arende_id, typ, nu, aktor):
+def _lagg_uppgiftsmall(conn, arende_id, typ, nu, aktor, ansvarig=None):
     """Den som skapar eller tar ett elevärende blir ansvarig för det och får ärendetypens fasta uppgifter
     (UPPGIFTSMALLAR). Körs inne i en transaktion. Bara en människa i elevhälsoteamet eller rektorn (E6, E7): skapar
     registratorn ett elevärende i diariet står det utan ansvarig, tills någon i EHT tar det (arende_ta)."""
-    ansvarig = _elevarende_ansvarig(conn, typ, aktor)
+    ansvarig = ansvarig or _elevarende_ansvarig(conn, typ, aktor)
     if not ansvarig:
         return
     conn.execute("UPDATE arende SET tilldelad_id = ? WHERE id = ?", (ansvarig, arende_id))
@@ -3840,19 +3840,120 @@ def person_skydd_satt(conn, user, person_id, skydd):
             logg(conn, "ANVANDARE", "UPDATE", "person", person_id, kanal="EHT", aktor_id=str(user["id"]),
                  orsak="En uppgift på kortet ändrades.")
 
+# --- Ett elevärende per elev (användaren 2026-10-24: "det måste finnas ett ärende per inblandad elev och inte ett
+# gemensamt ärende. detta av sekretesskäl") -------------------------------------------------------------------------
+# Varje elevärende har högst en elev. Händer något som gäller flera elever får varje elev ett eget ärende, och
+# ärendena hör ihop genom arende.handelse_id (id:t för det första ärendet i händelsen). En elev som läggs till i ett
+# elevärende som redan har en elev får därför ett eget ärende i samma händelse, oavsett vägen in: Nytt elevärende,
+# anmälan på webben, larm från AI-stödet, chatten eller Deltagare på ärendets sida. Så kan en handling om en elev
+# lämnas ut (till exempel till vårdnadshavarna) utan att uppgifter om en annan elev följer med.
+
+def handelse_arenden(conn, arende_id):
+    """Ärendena i samma händelse som arende_id, också det självt, äldst först. Ett ärende utan händelse: bara det.
+    Varje rad: id, arende_nr, status, elever (namnen, eller None)."""
+    h = conn.execute("SELECT COALESCE(handelse_id, id) FROM arende WHERE id = ?", (arende_id,)).fetchone()
+    if not h:
+        return []
+    return [dict(r) for r in conn.execute(
+        "SELECT a.id, a.arende_nr, a.status, (SELECT GROUP_CONCAT(d.namn, ', ') FROM arende_deltagare d "
+        "WHERE d.arende_id = a.id AND d.roll = 'ELEV') AS elever FROM arende a WHERE a.id = ? OR a.handelse_id = ? "
+        "ORDER BY a.id", (h[0], h[0]))]
+
+
+def eget_elevarende(conn, arende_id, aktor=("SYSTEM", None)):
+    """Ett nytt elevärende i samma händelse som arende_id, för en elev till. Samma typ, rubrik och process; samma
+    ansvariga (med typens fasta uppgifter); det som anmälan sa (förifyller det första formuläret); och personalen som
+    deltar. Varken eleven, vårdnadshavarna, handlingarna eller det ifyllda följer med: de gäller den andra eleven.
+    Returnerar det nya ärendets id."""
+    a = conn.execute("SELECT * FROM arende WHERE id = ?", (arende_id,)).fetchone()
+    if not a:
+        raise LookupError("arende")
+    hid = a["handelse_id"] or a["id"]
+    ny = arende_skapa(conn, a["rubrik"], typ=a["typ"], process_kod=a["process_kod"], aktor=aktor)
+    with conn:
+        conn.execute("UPDATE arende SET handelse_id = ? WHERE id IN (?, ?)", (hid, a["id"], ny))
+        conn.execute("UPDATE arende SET anmalan_data = ? WHERE id = ?", (a["anmalan_data"], ny))
+        if a["tilldelad_id"] and not conn.execute("SELECT tilldelad_id FROM arende WHERE id = ?", (ny,)).fetchone()[0]:
+            _lagg_uppgiftsmall(conn, ny, a["typ"], stockholm_now(), aktor, ansvarig=a["tilldelad_id"])
+        nu = stockholm_now().isoformat()
+        for d in conn.execute("SELECT roll, namn, enhet, person_id FROM arende_deltagare WHERE arende_id = ? AND roll = 'PERSONAL'",
+                              (a["id"],)).fetchall():
+            cur = conn.execute("INSERT INTO arende_deltagare (arende_id, roll, namn, enhet, tillagd_av, tillagd_at, person_id) "
+                               "VALUES (?, ?, ?, ?, ?, ?, ?)", (ny, d["roll"], d["namn"], d["enhet"], aktor[1], nu, d["person_id"]))
+            logg(conn, aktor[0], "CREATE", "arende_deltagare", cur.lastrowid,
+                 efter=json.dumps({"roll": d["roll"], "enhet": d["enhet"], "person_id": d["person_id"]}, ensure_ascii=False),
+                 kanal="arende_deltagare", aktor_id=aktor[1])
+        logg(conn, aktor[0], "UPDATE", "arende", ny, efter=json.dumps({"handelse_id": hid}),
+             orsak="Ett eget elevärende för varje elev i händelsen (sekretess)", aktor_id=aktor[1])
+    return ny
+
+
+def _elevens_arende(conn, arende_id, person_id, namn, aktor):
+    """Ärendet där en elev ska stå: det här om det inte har någon elev än, ett ärende i händelsen där eleven redan
+    står, annars ett nytt ärende i samma händelse (eget_elevarende)."""
+    elev = conn.execute("SELECT person_id, namn FROM arende_deltagare WHERE arende_id = ? AND roll = 'ELEV' LIMIT 1",
+                        (arende_id,)).fetchone()
+    if not elev:
+        return arende_id
+    for a in handelse_arenden(conn, arende_id):
+        d = conn.execute("SELECT person_id, namn FROM arende_deltagare WHERE arende_id = ? AND roll = 'ELEV' LIMIT 1",
+                         (a["id"],)).fetchone()
+        if d and ((person_id and d["person_id"] == person_id) or (not person_id and not d["person_id"] and d["namn"] == namn)):
+            return a["id"]
+        if not d and a["status"] == "OPPEN" and a["id"] != arende_id:
+            return a["id"]  # ett ärende i händelsen som ännu inte har någon elev
+    return eget_elevarende(conn, arende_id, aktor)
+
+
+def dela_per_elev(conn, arende_id, aktor=("SYSTEM", None)):
+    """Ett äldre elevärende med flera elever delas: den första eleven står kvar, varje annan elev flyttas till ett eget
+    ärende i samma händelse, med sina vårdnadshavare. Handlingarna och de ifyllda formulären står kvar här (de gäller
+    händelsen och kan nämna flera elever). Returnerar de nya ärendenas id."""
+    typ = _oppet_arende(conn, arende_id)
+    if typ not in ELEVARENDE_TYPER:
+        raise ValueError("Bara ett elevärende delas per elev.")
+    elever = conn.execute("SELECT id, person_id FROM arende_deltagare WHERE arende_id = ? AND roll = 'ELEV' ORDER BY id",
+                          (arende_id,)).fetchall()
+    nya = []
+    for e in elever[1:]:
+        ny = eget_elevarende(conn, arende_id, aktor)
+        with conn:
+            flytta = [e["id"]] + ([r[0] for r in conn.execute(
+                "SELECT d.id FROM arende_deltagare d JOIN person_vardnadshavare pv ON pv.vh_id = d.person_id "
+                "WHERE d.arende_id = ? AND d.roll = 'VARDNADSHAVARE' AND pv.elev_id = ?", (arende_id, e["person_id"]))]
+                if e["person_id"] else [])
+            for did in flytta:
+                conn.execute("UPDATE arende_deltagare SET arende_id = ? WHERE id = ?", (ny, did))
+                logg(conn, aktor[0], "UPDATE", "arende_deltagare", did, fore=json.dumps({"arende_id": arende_id}),
+                     efter=json.dumps({"arende_id": ny}), orsak="Ett eget elevärende för varje elev (sekretess)",
+                     kanal="arende_deltagare", aktor_id=aktor[1])
+        nya.append(ny)
+    return nya
+
+
 def deltagare_lagg_till(conn, arende_id, roll, namn, enhet=None, aktor=("SYSTEM", None), person_id=None):
     """Lägg till en deltagare i ärendet. person_id kopplar deltagaren till skolregistret (Elevkortet). AI-stödet får
     lägga till deltagare (användaren 2026-10-21); raden loggas med AI som aktör. Namnet får bara stå i den här tabellen – därför skrivs det inte i loggraden heller,
     som en utomstående (revisorn) kan se. Skyddad identitet markeras inte (beslut av användaren 2026-10-21): eleven
     har redan nytt namn och personnummer, och en markering skulle peka ut hen. Kolumnen skyddad_identitet är kvar
-    i tabellen men är alltid 0."""
-    _oppet_arende(conn, arende_id)
+    i tabellen men är alltid 0.
+
+    En elev i ett elevärende som redan har en elev hamnar i ett eget ärende i samma händelse (_elevens_arende).
+    Raden i arende_deltagare säger vilket ärende det blev."""
+    typ = _oppet_arende(conn, arende_id)
     if str(roll) not in DELTAGAR_ROLLER:
         raise ValueError("Välj en roll i listan.")
     namn = " ".join(str(namn or "").split())
     if not namn:
         raise ValueError("Skriv deltagarens namn.")
     enhet = " ".join(str(enhet or "").split()) or None
+    if str(roll) == "ELEV" and typ in ELEVARENDE_TYPER:
+        arende_id = _elevens_arende(conn, arende_id, person_id, namn, aktor)
+        finns = conn.execute("SELECT id FROM arende_deltagare WHERE arende_id = ? AND roll = 'ELEV' AND "
+                             "(person_id = ? OR (person_id IS NULL AND ? IS NULL AND namn = ?))",
+                             (arende_id, person_id, person_id, namn)).fetchone()
+        if finns:
+            return finns[0]  # eleven står redan i sitt ärende i händelsen
     with conn:
         cur = conn.execute(
             "INSERT INTO arende_deltagare (arende_id, roll, namn, enhet, tillagd_av, tillagd_at, person_id) "

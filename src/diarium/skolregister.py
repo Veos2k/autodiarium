@@ -131,6 +131,25 @@ def _org(u, falt):
     return None
 
 
+# Elevens kön, för statistiken för elevhälsan (användaren 2026-10-24: urval på kön). Från Google (gender), filen från
+# InfoMentor eller för hand på Elevkortet. Inget värde: uppgift saknas.
+KON = {"FLICKA": "Flicka", "POJKE": "Pojke", "ANNAT": "Annat"}
+_KON_ORD = {"FLICKA": ("flicka", "f", "k", "kvinna", "female", "girl", "tjej"),
+            "POJKE": ("pojke", "p", "m", "man", "male", "boy", "kille"),
+            "ANNAT": ("annat", "other", "x", "ickebinar", "ickebinär", "annan")}
+
+
+def tolka_kon(text):
+    """Ett kön ur en text ("Flicka", "female", "K" …). None om texten är tom eller okänd."""
+    t = str(text or "").strip().lower()
+    return next((k for k, ord_ in _KON_ORD.items() if t in ord_), None)
+
+
+def _kon_google(u):
+    g = u.get("gender")
+    return tolka_kon(g.get("type") if isinstance(g, dict) else g)
+
+
 def _klass(u, rot):
     ou = (u.get("orgUnitPath") or "").rstrip("/")
     rot = rot.rstrip("/")
@@ -168,13 +187,15 @@ def synka(conn, google=None, nu=None):
                        "namn": _namn(u), "fornamn": (n.get("givenName") or "").strip() or None,
                        "efternamn": (n.get("familyName") or "").strip() or None,
                        "klass": _klass(u, elev_ou) if typ == "ELEV" else None,
-                       "titel": _org(u, "title") if typ == "PERSONAL" else None}
+                       "titel": _org(u, "title") if typ == "PERSONAL" else None,
+                       "kon": _kon_google(u) if typ == "ELEV" else None}
+                # Kön: det som står i Google gäller; saknas det står det som sattes för hand eller från InfoMentor kvar.
                 conn.execute(
-                    "INSERT INTO person (typ, kalla, extern_id, epost, namn, fornamn, efternamn, klass, titel, aktiv, synkad_at) "
-                    "VALUES (:typ, 'GOOGLE', :extern_id, :epost, :namn, :fornamn, :efternamn, :klass, :titel, 1, :nu) "
+                    "INSERT INTO person (typ, kalla, extern_id, epost, namn, fornamn, efternamn, klass, titel, kon, aktiv, synkad_at) "
+                    "VALUES (:typ, 'GOOGLE', :extern_id, :epost, :namn, :fornamn, :efternamn, :klass, :titel, :kon, 1, :nu) "
                     "ON CONFLICT(kalla, extern_id) DO UPDATE SET typ = excluded.typ, epost = excluded.epost, "
                     "namn = excluded.namn, fornamn = excluded.fornamn, efternamn = excluded.efternamn, klass = excluded.klass, "
-                    "titel = excluded.titel, aktiv = 1, synkad_at = excluded.synkad_at",
+                    "titel = excluded.titel, kon = COALESCE(excluded.kon, person.kon), aktiv = 1, synkad_at = excluded.synkad_at",
                     {**rad, "nu": nu})
                 sedda.add(rad["extern_id"])
         inaktiva = 0
@@ -250,9 +271,21 @@ def _delat(namn):
     return f, e
 
 
+# Demoelevernas kön (statistiken, 2026-10-24). Milo saknas med flit: så ser man "Uppgift saknas" i urvalet.
+DEMO_FLICKOR = ("Vera", "Bella", "Disa", "Freja", "Hanna", "Julia", "Liv", "Nora", "Petra", "Selma", "Ella Maria", "Wilma")
+
+
+def _demo_kon(conn):
+    with conn:
+        for r in conn.execute("SELECT id, fornamn FROM person WHERE kalla = 'DEMO' AND typ = 'ELEV' AND kon IS NULL").fetchall():
+            if r["fornamn"] != "Milo":
+                conn.execute("UPDATE person SET kon = ? WHERE id = ?", ("FLICKA" if r["fornamn"] in DEMO_FLICKOR else "POJKE", r["id"]))
+
+
 def demo_seed(conn, domain="demo.skola.se"):
     """Fyll registret med den påhittade demoskolan (kalla DEMO). Gör inget om demopersonerna redan finns."""
     if conn.execute("SELECT 1 FROM person WHERE kalla = 'DEMO'").fetchone():
+        _demo_kon(conn)
         koppla_deltagare(conn)
         return
     nu = datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -289,4 +322,5 @@ def demo_seed(conn, domain="demo.skola.se"):
             for vh, tel in vhs:
                 vid = ny("VARDNADSHAVARE", vh, telefon=tel)
                 conn.execute("INSERT INTO person_vardnadshavare (elev_id, vh_id, kalla) VALUES (?, ?, 'DEMO')", (elev_id[elev], vid))
+    _demo_kon(conn)
     koppla_deltagare(conn)

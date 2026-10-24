@@ -112,14 +112,19 @@ def test_nytt_elevarende_valjer_eleverna_dar_rubriken_skrivs(env):
     assert [(b["data-valj-elev"], b["data-namn"], b["data-klass"]) for b in knappar] == [(str(vera), "Vilma Provsson", "9Z")]
     assert "Välj" == knappar[0].get_text(strip=True) and knappar[0]["type"] == "button"
     assert len(BeautifulSoup(client.get("/eht/personer/val?ny=1&q=9z").text, "html.parser").select("[data-valj-elev]")) == 2
-    # Skapa med två valda elever: båda blir deltagare.
+    # Skapa med två valda elever. Användaren 2026-10-24: ett ärende per elev (sekretess), så den andra eleven får ett
+    # eget ärende i samma händelse (förut blev båda deltagare i samma ärende).
     r = client.post("/api/arenden", data={"typ": "FRANVARO", "rubrik": "Frånvaro, åk 9", "person_id": [str(vera), str(adam), str(vera)]},
                     headers=cid(client))
     assert r.status_code == 200, r.text
     aid = r.json()["id"]
     s = _sida(client, f"/eht/arenden/{aid}")
     namn = [a.get_text(strip=True) for a in s.select("#eht-deltagare a")]
-    assert sorted(namn) == ["Albin Provsson", "Vilma Provsson"] and s.select_one("#ingen-elev") is None
+    assert namn == ["Vilma Provsson"] and s.select_one("#ingen-elev") is None
+    andra = s.select("#handelse li:not([aria-current]) a")
+    assert len(andra) == 1, "händelsen länkar till den andra elevens ärende"
+    s2 = _sida(client, andra[0]["href"])
+    assert [a.get_text(strip=True) for a in s2.select("#eht-deltagare a")] == ["Albin Provsson"]
 
 
 def test_arende_utan_elev_sager_det(env):

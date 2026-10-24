@@ -2313,7 +2313,20 @@ input[type=search]:focus { border-color: var(--primary); box-shadow: 0 0 0 4px c
 
 /* Statistik för elevhälsan (2026-10-24). */
 .eht-lankar { margin: 0 0 1rem; }
-.eht-stat-filter { max-width: 16rem; }
+/* Urvalet på statistiken: läsår och val som knappar (2026-10-24). */
+.eht-urval { margin: 0 0 1.5rem; }
+.eht-urval-rad { display: flex; flex-wrap: wrap; gap: 1rem 2rem; align-items: flex-start; }
+.urval-lasar { min-width: 10rem; margin: 0; }
+.urval-grupp { border: 0; padding: 0; margin: 0; min-width: 0; }
+.urval-grupp > legend { font-weight: 600; font-size: .9rem; padding: 0; margin-bottom: .35rem; }
+.urval-chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+.urval-chip { position: relative; display: inline-flex; margin: 0; font-weight: 500; cursor: pointer; }
+.urval-chip input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.urval-chip span { display: inline-block; padding: .35rem .8rem; border: 1px solid var(--border-strong, var(--border)); border-radius: 999px;
+  background: var(--surface); font-size: .9rem; line-height: 1.2; }
+.urval-chip input:checked + span { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.urval-chip input:focus-visible + span { outline: 3px solid color-mix(in srgb, var(--focus) 55%, transparent); outline-offset: 2px; }
+.urval-text { margin: 1rem 0 0; color: var(--muted); }
 .kpi-varning { border-color: color-mix(in srgb, var(--danger) 45%, var(--surface)); }
 .kpi-varning .kpi-tal { color: var(--danger); }
 .eht-lag .text-fel { color: var(--danger); }
@@ -2330,3 +2343,23 @@ meter.andel { width: 6rem; height: .7rem; vertical-align: middle; }
 .notis-val input[type=checkbox] { width: 1.15rem; height: 1.15rem; margin: .2rem 0 0; }
 .notis-val strong { display: block; }
 .notis-val small { display: block; color: var(--muted); margin-top: .15rem; }
+
+/* Anmälan: sorterna i grupper, Något annat med egen text (2026-10-24). */
+fieldset.anmal-typ { border: 0; padding: 0; margin: 0 0 1rem; }
+fieldset.anmal-typ > legend { font-weight: 700; margin-bottom: .5rem; }
+.anmal-grupp { margin: 0 0 .9rem; }
+.anmal-grupp-rubrik { font-weight: 600; color: var(--muted); font-size: .85rem; text-transform: uppercase; letter-spacing: .04em; margin: 0 0 .35rem; }
+.anmal-val { display: grid; grid-template-columns: auto 1fr; gap: .6rem; align-items: start; padding: .3rem 0; font-weight: 400; }
+.anmal-val input { margin: .2rem 0 0; }
+.anmal-fara { border-left: 4px solid var(--danger); }
+form:has(input[name=typ]:checked):not(:has(#typ-OVRIGT:checked)) .anmal-ovrigt { display: none; }
+form:has(input[name=typ]:checked):not(:has(.typ-hur:checked)) .anmal-hur { display: none; }
+.anmal-oro { display: none; }
+form:has(.typ-oro:checked) .anmal-oro { display: block; }
+
+/* Samma händelse: ett ärende per elev (2026-10-24). */
+.eht-handelse-lista { list-style: none; margin: 0; padding: 0; }
+.eht-handelse-lista li { display: flex; flex-wrap: wrap; gap: .35rem .75rem; align-items: baseline; padding: .55rem 0; border-top: 1px solid var(--border); }
+.eht-handelse-lista li:first-child { border-top: 0; }
+.eht-handelse-lista li .eht-meta { flex-basis: 100%; }
+.eht-handelse-har { font-weight: 500; }

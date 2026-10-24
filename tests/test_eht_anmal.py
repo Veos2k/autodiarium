@@ -190,7 +190,11 @@ def test_oklara_namn_visas_och_en_manniska_valjer(env):
                        headers=cid(client)).status_code == 200
     s = BeautifulSoup(client.get(f"/eht/arenden/{aid}").text, "html.parser")
     assert s.find(id="oklara-namn") is None, "Rätt person är vald: rutan försvinner"
-    assert rader(db, "SELECT COUNT(*) FROM arende_deltagare WHERE arende_id = ? AND namn = 'Adam Ahlberg'", (aid,)) == 1
+    # Användaren 2026-10-24: ett ärende per elev. Ärendet har redan Vera, så Adam får ett eget ärende i samma händelse
+    # (förut lades han i samma ärende).
+    adam = sqlite3.connect(db).execute("SELECT a.id, a.handelse_id FROM arende_deltagare d JOIN arende a ON a.id = d.arende_id "
+                                       "WHERE d.namn = 'Adam Ahlberg' AND d.person_id = ?", (int(knappar[1]["value"]),)).fetchall()
+    assert len(adam) == 1 and adam[0][0] != aid and adam[0][1] == aid, adam
 
 
 def test_vardnadshavarna_foreslas_for_eleverna_i_arendet(env):
@@ -206,3 +210,34 @@ def test_vardnadshavarna_foreslas_for_eleverna_i_arendet(env):
     assert rader(db, "SELECT roll FROM arende_deltagare WHERE arende_id = ? AND person_id = ?", (aid, karin)) == "VARDNADSHAVARE"
     forslag = BeautifulSoup(client.get(f"/eht/arenden/{aid}").text, "html.parser").find(id="vh-forslag")
     assert "Karin" not in forslag.get_text() and "Per Vaskadotter" in forslag.get_text()
+
+
+def test_fler_sorter_och_nagot_annat(env):
+    """Användaren 2026-10-24: fler sorter i anmälan (bland annat skadegörelse, utpressning, alkohol och droger, sexuella
+    övergrepp) och Något annat där anmälaren skriver själv."""
+    client, db = env
+    s = BeautifulSoup(client.get("/anmal").text, "html.parser")
+    typer = {i["value"] for i in s.select("fieldset.anmal-typ input[name=typ]")}
+    assert {"KRANKNING", "SKADEGORELSE", "UTPRESSNING", "ALKOHOL_DROGER", "SEXUELLT", "OVRIGT"} <= typer and len(typer) >= 15
+    assert len(s.select("fieldset.anmal-typ .anmal-grupp")) == 3 and s.find("input", attrs={"name": "ovrigt"})
+    r = client.post("/anmal", data={**ANMALAN, "typ": "OVRIGT", "ovrigt": ""})
+    assert r.status_code == 400 and BeautifulSoup(r.text, "html.parser").find(id="fel-ovrigt")
+    c = sqlite3.connect(db)
+    for typ, extra, arendetyp, rubrik in (
+            ("OVRIGT", {"ovrigt": "Spelar om pengar på rasterna"}, "ELEVHALSA", "Anmälan till elevhälsan"),
+            ("UTPRESSNING", {}, "KRANKNING", "Anmälan om utpressning eller rån"),
+            ("ALKOHOL_DROGER", {}, "ELEVHALSA", "Anmälan om oro för alkohol eller droger"),
+            ("SKADEGORELSE", {}, "SKADEGORELSE", "Anmälan om skadegörelse eller stöld")):
+        r = client.post("/anmal", data={**ANMALAN, "typ": typ, **extra})
+        assert r.status_code == 200, (typ, r.text[:300])
+        nr = BeautifulSoup(r.text, "html.parser").find(id="anmal-nr").get_text()
+        a = c.execute("SELECT typ, rubrik, anmalan_data FROM arende WHERE arende_nr = ?", (nr,)).fetchone()
+        assert a[0] == arendetyp and a[1].startswith(rubrik) and "Vera" not in a[1], (typ, a)
+        anm = json.loads(a[2])
+        assert anm["sort"] == (extra.get("ovrigt") or eht_typer()[typ])
+        assert anm["former"] == (ANMALAN["former"] if arendetyp == "KRANKNING" else []), "Hur? gäller bara kränkningar"
+
+
+def eht_typer():
+    from diarium.eht import ANMAL_TYPER
+    return ANMAL_TYPER

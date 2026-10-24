@@ -51,6 +51,11 @@ RUBRIKER = {
     "klass": "klass",
     "grupp": "klass",
     "elevklass": "klass",
+    # Elevens kön (för statistiken, användaren 2026-10-24)
+    "kon": "kon",
+    "elevenskon": "kon",
+    "elevkon": "kon",
+    "kansidentitet": "kon",
     # Vårdnadshavare (utan nummer: den första på raden)
     "vardnadshavare": "vh1_namn",
     "vh": "vh1_namn",
@@ -403,6 +408,11 @@ def importera(conn, rader, nu=None, aktor=("SYSTEM", None)):
             # Fel fil (eller fel skola): annars skulle alla vårdnadshavare bli inaktiva. Seniorn 2026-10-22.
             raise ValueError("Ingen rad i filen passar en elev i skolregistret. Inget är ändrat. Kontrollera att "
                              "det är klasslistan med vårdnadshavare och att skolregistret är hämtat.")
+        # Elevens kön, om filen har det (statistiken för elevhälsan, användaren 2026-10-24). Tomt ändrar inget.
+        from .skolregister import tolka_kon
+        for elev_id, rad in rader_med_elev:
+            if k := tolka_kon(rad.get("kon")):
+                conn.execute("UPDATE person SET kon = ? WHERE id = ?", (k, elev_id))
         # Alla INFOMENTOR-länkar byggs om. Länkar som lagts till för hand (MANUELL) rörs inte.
         conn.execute("DELETE FROM person_vardnadshavare WHERE kalla = ?", (KALLA,))
         for elev_id, rad in rader_med_elev:

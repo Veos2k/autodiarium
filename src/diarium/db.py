@@ -339,6 +339,8 @@ CREATE TABLE IF NOT EXISTS person (
     -- Skyddade personuppgifter (sekretessmarkering eller skyddad folkbokföring), bara ja eller nej: varken sorten,
     -- skälet eller adressen sparas (användaren 2026-10-23). Fingerade personuppgifter märks aldrig ut (2026-10-21).
     skydd INTEGER NOT NULL DEFAULT 0,
+    -- Elevens kön för statistiken: FLICKA, POJKE eller ANNAT; tomt: uppgift saknas (användaren 2026-10-24).
+    kon TEXT,
     UNIQUE(kalla, extern_id)
 );
 CREATE INDEX IF NOT EXISTS idx_person_namn ON person(namn);
@@ -655,9 +657,10 @@ def _nya_kolumner(conn):
     # person.skydd: personen har skyddade personuppgifter (användaren 2026-10-23, service.person_skydd_satt).
     # session.visa_som: systemadministratören ser Autodiarium som en annan användare (auth.fran_session).
     for tabell, kolumner in (("arende_deltagare", ("person_id INTEGER REFERENCES person(id)",)),
-                             ("arende_uppgift", ("mall TEXT", "data TEXT")), ("arende", ("anmalan_data TEXT", "oklara_namn TEXT")),
+                             ("arende_uppgift", ("mall TEXT", "data TEXT")),
+                             ("arende", ("anmalan_data TEXT", "oklara_namn TEXT", "handelse_id INTEGER")),
                              ("person", ("fornamn TEXT", "efternamn TEXT", "telefon TEXT",
-                                         "skydd INTEGER NOT NULL DEFAULT 0")),
+                                         "skydd INTEGER NOT NULL DEFAULT 0", "kon TEXT")),
                              ("session", ("visa_som INTEGER REFERENCES anvandare(id)",))):
         finns = [r[1] for r in conn.execute(f"PRAGMA table_info({tabell})")]
         for col in kolumner if finns else ():

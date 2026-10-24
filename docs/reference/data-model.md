@@ -67,9 +67,10 @@ A case. Requests have their own case.
 | `tidsmal_at` | The target time for the case (ISO time) |
 | `avslut_anteckning` | What was investigated and done, written when the case was closed. A new closing adds its note after the old one. For a student case the text is not copied into the audit log |
 | `bevaras_till` | Same rule as for the records in the case's process (Elevhälsa 3.3: 10 years, or empty = kept forever). Without a process: 7 years from `oppnad_at`. Recomputed when the process changes |
-| `anmalan_data` | For a student case that came in through the public report form `/anmal`: what the report said (JSON: `datum`, `plats`, `former`, `vad`, `direkt`, `at`). It pre-fills the case's first task form. The names in the report are not stored here; they become participants |
+| `anmalan_data` | For a student case that came in through the public report form `/anmal`: what the report said (JSON: `datum`, `plats`, `former`, `vad`, `direkt`, `at`). It pre-fills the case's first task form. The names in the report are not stored here; they become participants. `sort` is what the report concerns (the chosen kind, or the reporter's own words for "Något annat") |
+| `handelse_id` | The event the student case belongs to: the id of the first case in the event. Each student has an own case (secrecy), so an event that involves several students has several cases with the same `handelse_id`. Empty: the case stands alone. Set by `service.eget_elevarende` |
 
-All columns: `id`, `arende_nr`, `rubrik`, `typ`, `process_kod`, `status`, `oppnad_at`, `avslutad_at`, `tilldelad_id`, `tidsmal_at`, `sekretess_lagrum`, `bevaras_till`, `avslut_anteckning`, `anmalan_data`
+All columns: `id`, `arende_nr`, `rubrik`, `typ`, `process_kod`, `status`, `oppnad_at`, `avslutad_at`, `tilldelad_id`, `tidsmal_at`, `sekretess_lagrum`, `bevaras_till`, `avslut_anteckning`, `anmalan_data`, `oklara_namn`, `handelse_id`
 
 ### `arende_deltagare`
 
@@ -304,10 +305,11 @@ The card never shows records from the school nurse or psychologist (patientdatal
 | `klass` | A student's class: the innermost organisational unit in Google, or the department field |
 | `titel` | A staff member's title |
 | `aktiv` | `1` while the person is in the register |
+| `kon` | The student's gender for the statistics filter: `FLICKA`, `POJKE`, `ANNAT`, or empty (not known). From Google (`gender`), the InfoMentor file (column "Kön") or set by hand on the student card |
 | `skydd` | `1` if the person has protected personal data (confidentiality marking or protected registration). Only yes or no; never the kind, the reason or an address. Never shown to the auditor or the chat |
 | `synkad_at` | When the row was last fetched (ISO time) |
 
-All columns: `id`, `typ`, `kalla`, `extern_id`, `epost`, `namn`, `klass`, `titel`, `aktiv`, `synkad_at`, `skydd`
+All columns: `id`, `typ`, `kalla`, `extern_id`, `epost`, `namn`, `klass`, `titel`, `aktiv`, `synkad_at`, `skydd`, `kon`
 
 ### `person_mentor`
 
