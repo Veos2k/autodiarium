@@ -79,22 +79,32 @@ def test_dokumentera_vad_som_hande_skickar_inget(env):
 
 
 def test_anmalan_till_huvudmannen_ar_rektorns_och_ifylld(env):
+    """Ändrat medvetet 2026-10-24 kväll (användaren: rektorn "fastnar" i ett formulär; "rektorn ska kunna läsa notisen
+    från EHT, alltså länken till ärendet, utan ytterligare information och skicka notis vidare till Huvudmannen").
+    Rektorn skickar anmälan med ett klick i ärendet; det som anmälan säger hämtas ur ärendet."""
     client, db = env
     logga_in(client, "EHT")
     aid = nytt_krankningsarende(client)
     assert skicka(client, aid, uppgift(db, aid, "INFORMERA_REKTOR"), INFORMERA).status_code == 200
     uid = uppgift(db, aid, "ANMAL_HUVUDMAN")
     assert rader(db, "SELECT ansvarig FROM arende_uppgift WHERE id = ?", (uid,)) == id_for_roll(db, "BESLUTSFATTARE")
+    assert client.post(f"/api/eht/arenden/{aid}/huvudman", headers=cid(client)).status_code == 403, "bara rektorn"
     byt(client, "BESLUTSFATTARE")
-    s = sida(client, aid, uid)
-    assert s.find("textarea", attrs={"name": "sammanfattning"}).get_text() == INFORMERA["vad"], \
-        "Det som redan står i ärendet är ifyllt"
-    assert s.find("select", attrs={"name": "allvar"}).find("option", selected=True).get_text() == "Upprepad kränkning"
-    r = skicka(client, aid, uid, {"datum": "2026-10-20", "allvar": "Upprepad kränkning", "sammanfattning": INFORMERA["vad"],
-                                  "utredning_startad": "Ja"})
+    r = client.get(f"/eht/arenden/{aid}/uppgifter/{uid}", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == f"/eht/arenden/{aid}#huvudman-ruta", "inget formulär"
+    s = BeautifulSoup(client.get(f"/eht/arenden/{aid}").text, "html.parser")
+    assert s.select_one("#huvudman-ruta #huvudman-skicka") and s.select_one("#huvudman-ingen-adress")
+    r = client.post(f"/api/eht/arenden/{aid}/huvudman", headers=cid(client))
     assert r.status_code == 200, r.text[:300]
-    resultat = json.loads(rader(db, "SELECT data FROM arende_uppgift WHERE id = ?", (uid,)))["resultat"]
-    assert "skicka den till huvudmannen själv" in resultat, "Utan e-post: anmälan finns i ärendet och det sägs ärligt"
+    assert "ingen e-postadress än" in r.json()["text"], "Utan adress sägs det ärligt (demodatan har ett konto)"
+    d = json.loads(rader(db, "SELECT data FROM arende_uppgift WHERE id = ?", (uid,)))
+    assert rader(db, "SELECT klar_at FROM arende_uppgift WHERE id = ?", (uid,)) and d["handling_id"]
+    assert d["varden"]["allvar"] == INFORMERA["allvar"] and d["varden"]["datum"] == INFORMERA["datum"]
+    assert rader(db, "SELECT beskrivning FROM handling WHERE id = ?", (d["handling_id"],)) == \
+        "Anmälan till huvudmannen om kränkande behandling"
+    assert client.post(f"/api/eht/arenden/{aid}/huvudman", headers=cid(client)).status_code == 409
+    s = BeautifulSoup(client.get(f"/eht/arenden/{aid}").text, "html.parser")
+    assert "Huvudmannen har inte läst den än" in s.select_one("#huvudman-gjord").get_text()
 
 
 def test_atgarder_blir_uppgifter(env):
@@ -352,19 +362,20 @@ def test_mallen_skrivs_efter_arendet_och_annars_den_vanliga(env, monkeypatch):
     assert client.post(url, headers=cid(client), data={"_falt": "vad"}).status_code == 403
 
 
-def test_skadegorelse_far_fasta_uppgifter_enligt_skollagen_5_kap(env):
-    """Användaren 2026-10-23: Skadegörelse som typ av elevärende. Skollagen 5 kap. 9–10 §§."""
+def test_skadegorelse_ar_inte_elevhalsans(env):
+    """Ersätter testet av skadegörelse som elevärende (2026-10-23). Användaren 2026-10-24 kväll: "skadegörelse är inget
+    för elevhälsan ... Det kan ligga under diariets ärendehantering så länge." Elevhälsan kan inte skapa det, det
+    finns inte i anmälan på webben, och registratorns ärende får inga av elevhälsans uppgifter."""
+    from diarium import eht
     client, db = env
     logga_in(client, "EHT")
     r = client.post("/api/arenden", data={"rubrik": "Skadegörelse, åk 8", "typ": "SKADEGORELSE"}, headers=cid(client))
+    assert r.status_code == 403
+    assert "SKADEGORELSE" not in eht.ANMAL_TYPER and "SKADEGORELSE" not in eht.ANMAL_ARENDETYP.values()
+    logga_in(client, "ADMIN")
+    r = client.post("/api/arenden", data={"rubrik": "Krossat fönster", "typ": "SKADEGORELSE"}, headers=cid(client))
     assert r.status_code == 200, r.text
-    aid = r.json()["id"]
-    mallar = rader(db, "SELECT GROUP_CONCAT(mall, ' ') FROM (SELECT mall FROM arende_uppgift WHERE arende_id = ? ORDER BY id)", (aid,))
-    assert mallar == "DOKUMENTERA_SKADA UTRED_SKADA ATGARDER_SKADA FOLJ_UPP_SKADA"
-    s = sida(client, aid, uppgift(db, aid, "UTRED_SKADA"))
-    assert "5 kap. 9 §" in s.select_one("#form-rubrik").get_text() and s.select_one("select[name=ersattning]")
-    assert "skadeståndslagen 3 kap. 5 §" in s.get_text()
-
+    assert rader(db, "SELECT COUNT(*) FROM arende_uppgift WHERE arende_id = ?", (r.json()["id"],)) == 0
 
 def test_motiveringens_rubriker_star_fast_och_far_arendets_fraga(env, monkeypatch):
     """Motiveringen: skälen för och emot och slutsatsen. AI-stödet skriver bara vad skolan ska ta ställning till."""
@@ -406,7 +417,11 @@ def test_fragorna_ar_rader_och_ai_stodet_slar_ihop_samma_fraga(env, monkeypatch)
     s = sida(client, aid, uid)
     rad = s.select_one("fieldset.eht-rader")
     assert rad.select_one(".eht-rad-rubrik").get_text() == "Fråga 1" and rad.find("input", attrs={"name": "fragor-0-fraga"})
-    assert rad.find("textarea", attrs={"name": "fragor-0-svar"}) and "Fler frågor" in rad.get_text()
+    # Användaren 2026-10-24 kväll: rader läggs till med en knapp och tas bort, så många som behövs (förut "Fler frågor"
+    # med ett fast antal).
+    assert rad.find("textarea", attrs={"name": "fragor-0-svar"}) and rad.select_one("button[data-rad-ny]").get_text() == "Lägg till fråga"
+    assert rad.select_one(".eht-rad button[data-rad-bort]").get_text() == "Ta bort"
+    assert rad.select_one("template#rad-mall-fragor").find("input", attrs={"name": "fragor-__I__-fraga"})
     # Frågorna föreslås under Utökad utredning (steg fragor, användaren 2026-10-24).
     assert client.post(f"/api/eht/arenden/{aid}/uppgifter/{uid}/ai", data={"steg": "fragor"}, headers=cid(client)).status_code == 204
     assert "svar" not in sett["schema"]["properties"]["fragor"]["items"]["properties"], "svaren skriver människan"
@@ -415,8 +430,11 @@ def test_fragorna_ar_rader_och_ai_stodet_slar_ihop_samma_fraga(env, monkeypatch)
     assert s.find("input", attrs={"name": "fragor-0-till"})["value"] == "Lina och Max, var för sig"
     assert s.find("input", attrs={"name": "fragor-0-fraga"})["value"] == "Vad hände precis innan?"
     assert s.find("input", attrs={"name": "fragor-1-fraga"})["value"] == "Vad behöver du för att det ska bli bra igen?"
-    # Samtalsraderna heter Samtal 1, 2 … (förut en siffra i en cirkel).
-    assert [p.get_text() for p in s.select("fieldset.eht-rader")[1].select(".eht-rad-rubrik")][:2] == ["Samtal 1", "Samtal 2"]
+    # Samtalsraderna heter Samtal 1, 2 … (förut en siffra i en cirkel). Inga samtal än: en tom rad och Lägg till samtal.
+    samtal = s.select_one('fieldset[data-rader="samtal"]')
+    assert [p.get_text() for p in samtal.find_all("p", class_="eht-rad-rubrik", recursive=True)
+            if not p.find_parent("template")] == ["Samtal 1"]
+    assert samtal.select_one("button[data-rad-ny]").get_text() == "Lägg till samtal"
 
 
 def test_gammalt_fragetext_blir_rader():

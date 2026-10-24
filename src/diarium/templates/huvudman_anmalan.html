@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}{{ r.sort_text }} {{ r.arende_nr }} - Autodiarium{% endblock %}
+{% block heading %}{% if r.sort == "LARM" %}Larm om ett allvarligt elevärende{% elif r.sort == "FRANVARO" %}Anmälan om en elevs frånvaro{% else %}Anmälan om kränkande behandling{% endif %}{% endblock %}
+{% block content %}
+<p class="ledtext"><a href="/huvudman">Alla anmälningar och larm</a></p>
+<section class="kort" aria-labelledby="anmalan-rubrik" id="huvudman-anmalan">
+<h2 id="anmalan-rubrik">{{ r.sort_text }} · ärende {{ r.arende_nr }}</h2>
+<dl class="uppgifter">
+    <dt>Skickad</dt><dd>{{ r.skickad_at | datum }} av {{ r.av | lower }}</dd>
+    {% if r.skal %}<dt>Varför elevhälsan larmar</dt><dd>{{ r.skal }}</dd>{% endif %}
+    <dt>Sort av ärende</dt><dd>{{ r.typ_text }}</dd>
+    {% for etikett, v in r.falt %}<dt>{{ etikett }}</dt><dd>{{ v }}</dd>{% endfor %}
+    <dt>Läge</dt><dd>{% if r.oppet %}Ärendet pågår{% else %}Ärendet är avslutat {{ r.avslutat }}{% endif %}</dd>
+</dl>
+{% if r.steg %}
+<h3>Skolans steg</h3>
+<ul class="huvudman-steg" id="huvudman-steg">
+{% for s in r.steg %}<li>{% if s.klar %}<span class="badge badge-ok">Gjort {{ s.klar }}</span>{% else %}<span class="badge">Inte gjort än</span>{% endif %} {{ s.titel }}</li>{% endfor %}
+</ul>
+{% endif %}
+<p><small>Namn och vad som har hänt står bara i elevärendet, av hänsyn till sekretessen. Behöver du veta mer för att
+fullgöra huvudmannens ansvar: kontakta rektorn.</small></p>
+{% if r.sedd_at %}<p class="notis klar" role="status" id="huvudman-last">Du läste {{ "larmet" if r.sort == "LARM" else "anmälan" }} {{ r.sedd_at | datum }}. Rektorn ser det i ärendet.</p>
+{% else %}
+<button type="button" hx-post="/api/huvudman/{{ r.id }}/last" hx-disabled-elt="this" id="huvudman-las">Jag har läst {{ "larmet" if r.sort == "LARM" else "anmälan" }}</button>
+{% endif %}
+</section>
+{% endblock %}

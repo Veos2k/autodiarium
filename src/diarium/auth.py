@@ -199,6 +199,13 @@ EHT_VAGAR = re.compile(
     r"|loggut|epost-verifiera(/skicka|/kod)?|tema\.css)$")
 
 
+# Huvudmannen (rollen HUVUDMAN, 2026-10-24 kväll) ser bara anmälningarna och larmen till huvudmannen, och sitt konto.
+HUVUDMAN_VAGAR = re.compile(
+    r"^/(huvudman(/\d+)?|api/huvudman/\d+/last"
+    r"|mitt-konto|api/konto/(tema|rorelse|datumformat|loggut-overallt|notiser)|api/tur(/klar)?"
+    r"|loggut|epost-verifiera(/skicka|/kod)?|tema\.css)$")
+
+
 def eht_far(path):
     """Får en EHT-användare använda vägen?"""
     return bool(EHT_VAGAR.match(path or ""))
@@ -207,15 +214,17 @@ def eht_far(path):
 def eht_grind(user, request):
     """Släpp igenom användaren, utom en EHT-användare på en väg utanför EHT_VAGAR: en sida skickar till /eht,
     ett API-anrop får 403."""
-    if not user or user.get("roll") != "EHT":
+    if not user or user.get("roll") not in ("EHT", "HUVUDMAN"):
         return user
     path = request.scope.get("path", "")
-    if eht_far(path):
+    huvudman = user["roll"] == "HUVUDMAN"
+    if (HUVUDMAN_VAGAR if huvudman else EHT_VAGAR).match(path or ""):
         return user
     from fastapi import HTTPException
     if path.startswith("/api/"):
-        raise HTTPException(403, "Elevhälsoteamet arbetar bara i EHT.")
-    raise HTTPException(303, None, headers={"Location": "/eht"})
+        raise HTTPException(403, "Huvudmannen ser bara anmälningarna till huvudmannen." if huvudman
+                            else "Elevhälsoteamet arbetar bara i EHT.")
+    raise HTTPException(303, None, headers={"Location": "/huvudman" if huvudman else "/eht"})
 
 
 class Sparr:

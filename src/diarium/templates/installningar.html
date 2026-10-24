@@ -9,7 +9,7 @@
 <div class="notis" role="status">Förhandsvisning – temat är inte sparat.</div>
 {% endif %}
 
-{% set ROLLNAMN = {"SYSADMIN": "Systemadmin", "ADMIN": "Registrator", "BESLUTSFATTARE": "Beslutsfattare", "REVISOR": "Revisor (läser loggen)", "EHT": "Elevhälsoteamet (bara EHT)"} %}
+{% set ROLLNAMN = {"SYSADMIN": "Systemadmin", "ADMIN": "Registrator", "BESLUTSFATTARE": "Beslutsfattare", "REVISOR": "Revisor (läser loggen)", "EHT": "Elevhälsoteamet (bara EHT)", "HUVUDMAN": "Huvudmannen (bara anmälningarna)"} %}
 
 <section class="installning-grupp" aria-labelledby="grupp-skolan">
 <h2 class="grupp-rubrik" id="grupp-skolan">Skolan och utseende</h2>
@@ -479,7 +479,25 @@ gröna snabbare. Gula och röda ska alltid granskas noga.</p>
 {% if user.roll in ("ADMIN", "SYSADMIN") %}
 <section class="installning-grupp" aria-labelledby="grupp-elevhalsa">
 <h2 class="grupp-rubrik" id="grupp-elevhalsa">Elevhälsan</h2>
-<p class="grupp-text">Skolregistret: elever, personal och mentorer från Google Workspace.</p>
+<p class="grupp-text">Anmälningar till huvudmannen, och skolregistret: elever, personal och mentorer från Google Workspace.</p>
+{# Användaren 2026-10-24 kväll: huvudmannens adress ska gå att lägga in under inställningarna för systemadmin. Förut
+   stod den i skolregistrets formulär. #}
+<details class="installning" id="huvudman-anmalan">
+<summary><h3>Anmälningar till huvudmannen</h3><span class="kort-om">Vart rektorns anmälningar och larmen går</span></summary>
+<p>Rektorn anmäler kränkningar och frånvaroutredningar till huvudmannen, och elevhälsan eller rektorn kan larma om ett
+allvarligt elevärende. Huvudmannen får ett mejl med bara en länk, inga namn. För att läsa behöver huvudmannen ett konto
+med rollen <strong>Huvudmannen</strong> (under Konton och system). Med det kontot ser hen bara anmälningarna och larmen:
+vad det gäller, när, och hur långt skolan har kommit.</p>
+<form data-autospara hx-post="/api/installningar/skolregister" hx-trigger="change" hx-target="#sparat-huvudman-anmalan" data-kraver-inmatning>
+    <span id="sparat-huvudman-anmalan" class="sparat" role="status" aria-live="polite"></span>
+    <div class="form-row">
+        <label for="eht_huvudman_epost">Huvudmannens e-postadress</label>
+        <input type="email" id="eht_huvudman_epost" name="eht_huvudman_epost" value="{{ skolregister.eht_huvudman_epost }}" placeholder="huvudman@kommunen.se">
+        <small>Mejlen om anmälningar och larm går hit, och till huvudmannens konton som har en e-postadress.</small>
+    </div>
+</form>
+<p id="huvudman-konton">{% set hk = anvandare | selectattr("roll", "equalto", "HUVUDMAN") | selectattr("aktiv") | list %}{% if hk %}Huvudmannens konton: {{ hk | map(attribute="namn") | join(", ") }}.{% else %}Huvudmannen har inget konto än.{% endif %}</p>
+</details>
 <details class="installning" id="skolregister">
 <summary><h3>Skolregister</h3><span class="kort-om">Elever, personal och mentorer från Google</span></summary>
 <p>Skolregistret är en kopia av skolans Google Workspace: eleverna med sin klass, personalen och vem som är
@@ -517,11 +535,6 @@ Tjänstekontot läser bara: det kan inte ändra något i Google.</small></p>
         <label for="google_mentor_prefix">Grupper som betyder mentor</label>
         <input type="text" id="google_mentor_prefix" name="google_mentor_prefix" value="{{ skolregister.google_mentor_prefix }}" placeholder="mentor">
         <small>Mentorerna är personalen i de Google-grupper vars adress eller namn börjar med det här (standard: mentor).</small>
-    </div>
-    <div class="form-row">
-        <label for="eht_huvudman_epost">Huvudmannens e-postadress</label>
-        <input type="email" id="eht_huvudman_epost" name="eht_huvudman_epost" value="{{ skolregister.eht_huvudman_epost }}" placeholder="huvudman@skolan.se">
-        <small>Anmälningar till huvudmannen mejlas hit.</small>
     </div>
     <div class="form-row">
         <label for="google_nyckel">Tjänstekontots nyckel (JSON)</label>

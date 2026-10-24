@@ -163,7 +163,7 @@ CREATE TABLE IF NOT EXISTS anvandare (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     namn TEXT NOT NULL,
     epost TEXT,
-    roll TEXT NOT NULL CHECK(roll IN ('SYSADMIN','ADMIN','BESLUTSFATTARE','REVISOR','EHT')),
+    roll TEXT NOT NULL CHECK(roll IN ('SYSADMIN','ADMIN','BESLUTSFATTARE','REVISOR','EHT','HUVUDMAN')),
     aktiv INTEGER NOT NULL DEFAULT 1,
     delegation_ref TEXT,
     token_hash TEXT,
@@ -379,6 +379,26 @@ CREATE TABLE IF NOT EXISTS arende_uppgift (
 );
 CREATE INDEX IF NOT EXISTS idx_arende_uppgift_ansvarig ON arende_uppgift(ansvarig);
 CREATE INDEX IF NOT EXISTS idx_arende_uppgift_arende ON arende_uppgift(arende_id);
+
+-- Anmälningar och larm till huvudmannen (användaren 2026-10-24 kväll, docs/plan/2026-10-24_natt_huvudman_larm.md).
+-- sort: KRANKNING (rektorns anmälan, skollagen 6 kap. 10 §), FRANVARO (7 kap. 19 a §) eller LARM (elevhälsan eller
+-- rektorn larmar om ett allvarligt elevärende; skal är skälet ur eht.LARM_SKAL). Huvudmannen (roll HUVUDMAN) ser bara
+-- de här raderna och ärendets läge, aldrig namn eller fritext. handling_id: anmälan som handling i ärendet.
+-- sedd_at/sedd_av: huvudmannen har läst den.
+CREATE TABLE IF NOT EXISTS huvudman_anmalan (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    arende_id INTEGER NOT NULL REFERENCES arende(id),
+    sort TEXT NOT NULL CHECK(sort IN ('KRANKNING','FRANVARO','LARM')),
+    skal TEXT,
+    data TEXT,
+    skickad_at TEXT NOT NULL,
+    skickad_av INTEGER REFERENCES anvandare(id),
+    handling_id INTEGER REFERENCES handling(id),
+    sedd_at TEXT,
+    sedd_av INTEGER REFERENCES anvandare(id)
+);
+CREATE INDEX IF NOT EXISTS idx_huvudman_anmalan_arende ON huvudman_anmalan(arende_id);
+
 
 -- Överklagande av ett beslut om avslag eller maskning (overklagande.py). status: OVERKLAGAD (rättidsprövas, yttrande
 -- och paket), OVERLAMNAD (till kammarrätten), AVVISAD, FORFALLEN (skolan ändrade beslutet och lämnade ut allt) eller
@@ -792,16 +812,16 @@ def _nya_kolumner(conn):
 
 
 def _roll_sysadmin(conn):
-    """Rollerna SYSADMIN (systemadmin, 2026-10-03) och EHT (elevhälsoteamet, 2026-10-21). Äldre databaser har en
+    """Rollerna SYSADMIN (systemadmin, 2026-10-03), EHT (elevhälsoteamet, 2026-10-21) och HUVUDMAN (2026-10-25). Äldre databaser har en
     CHECK utan dem: bygg om tabellen anvandare (SQLite kan inte ändra en CHECK). Saknades SYSADMIN blir den första
     aktiva registratorn systemadmin, så att någon kan sköta användarna och säkerhetskopiorna. Det loggas."""
     rad = conn.execute("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'anvandare'").fetchone()
-    if not rad or ("'SYSADMIN'" in rad[0] and "'EHT'" in rad[0]):
+    if not rad or all(f"'{r}'" in rad[0] for r in ("SYSADMIN", "EHT", "HUVUDMAN")):
         return
     utan_sysadmin = "'SYSADMIN'" not in rad[0]
     import re
     ny = re.sub(r"CHECK\s*\(\s*roll IN \([^)]*\)\s*\)",
-                "CHECK(roll IN ('SYSADMIN','ADMIN','BESLUTSFATTARE','REVISOR','EHT'))", rad[0], count=1)
+                "CHECK(roll IN ('SYSADMIN','ADMIN','BESLUTSFATTARE','REVISOR','EHT','HUVUDMAN'))", rad[0], count=1)
     ny = re.sub(r"^CREATE TABLE (IF NOT EXISTS )?\"?anvandare\"?", "CREATE TABLE anvandare_ny", ny, count=1)
     kol = ", ".join(r[1] for r in conn.execute("PRAGMA table_info(anvandare)"))
     conn.commit()

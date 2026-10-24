@@ -32,8 +32,40 @@
     {% endif %}
 </div>
 {% endfor %}
+{# Elevärendena är inte diariets fyra steg (användaren 2026-10-24 kväll). De står för sig och leder till EHT. #}
+{% set eht_punkter = att_gora | selectattr("fas", "equalto", "eht") | list %}
+{% if eht_punkter %}
+<div class="att-gora-fas fas-yta att-gora-eht" id="fas-eht">
+    <h3>Elevärenden</h3>
+    <ul class="att-gora">
+    {% for p in eht_punkter %}
+        <li><a href="{{ p.url }}">{{ p.text }}</a>{% if p.tid %} <span class="bricka {{ 'fel' if p.tid.startswith('Försenad') else ('varning' if p.tid == 'Senast i dag' else 'ok') }}">{{ p.tid }}</span>{% endif %}</li>
+    {% endfor %}
+    </ul>
+</div>
+{% endif %}
 <p class="knapprad"><small>Varje steg har sin färg, på alla sidor. Läs mer i <a href="/sa-arbetar-vi">Så arbetar vi</a>.</small></p>
 </section>
+{% if huvudman_lista is not none %}
+{# Rektorn (användaren 2026-10-24 kväll, som Att granska): kränkningar att anmäla till huvudmannen. #}
+<section class="kort{% if not huvudman_lista %} tom{% endif %}" id="huvudman-kort" aria-labelledby="huvudman-kort-rubrik">
+<div class="rubrik-rad"><h2 id="huvudman-kort-rubrik">Att anmäla till huvudmannen</h2>{% if huvudman_lista %}<span class="antal">{{ huvudman_lista | length }} {{ "anmälan" if huvudman_lista | length == 1 else "anmälningar" }}</span>{% endif %}</div>
+{% if huvudman_lista %}
+<p class="ledtext">{% set n = huvudman_lista | selectattr("sort", "equalto", "Kränkning") | list | length %}{% if n %}Det finns {{ n }} {{ "kränkning" if n == 1 else "kränkningar" }} att anmäla till huvudmannen. {% endif %}Öppna ärendet, läs och klicka Skicka till huvudmannen. Huvudmannen får bara en länk, inga namn.</p>
+<table class="kortlista" id="huvudman-att-anmala" aria-labelledby="huvudman-kort-rubrik">
+<thead><tr><th scope="col">Ärende</th><th scope="col">Vad</th><th scope="col">Sedan</th><th scope="col"><span class="visually-hidden">Öppna</span></th></tr></thead>
+<tbody>
+{% for h in huvudman_lista %}
+<tr><td>{{ h.arende_nr }}</td><td>{{ h.sort }}</td><td class="nowrap">{{ (h.sedan | datum).split(" ")[0] }}</td>
+<td><a class="knapp sekundar" href="{{ h.lank }}">Anmäl</a></td></tr>
+{% endfor %}
+</tbody>
+</table>
+{% else %}
+<p class="tom-text">Inget att anmäla just nu.</p>
+{% endif %}
+</section>
+{% endif %}
 {% if kalender or styrdok %}
 {# Planering: vad som ska göras, när, och var man gör det. En rad per sak (användaren 2026-10-22: förut svårt att
    se vilka dokument det gällde och hur försenat något var). Styrdokumenten finns som rader i kalendariet. #}

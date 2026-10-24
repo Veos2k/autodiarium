@@ -50,7 +50,7 @@ The important columns are explained; the others are named. Times are ISO 8601 st
 
 ### `anvandare`
 
-Users. `token_hash` is the SHA-256 of the login code. `far_besluta = 1` when the person is in the delegation decision in force.
+Users. `roll` is `SYSADMIN`, `ADMIN`, `BESLUTSFATTARE`, `REVISOR`, `EHT` or `HUVUDMAN` (the governing body, 2026-10-24; see [roles](roles.md)). `token_hash` is the SHA-256 of the login code. `far_besluta = 1` when the person is in the delegation decision in force.
 
 All columns: `id`, `namn`, `epost`, `roll`, `passkeys`, `aktiv`, `delegation_ref`, `token_hash`, `far_besluta`, `guide`, `tema`, `datumformat`, `tur_klar_at` (when the person finished or closed the guided tour; empty: it starts by itself at the next page view, `tur.py`), `epost_ny` and `epost_paminn` (1: the person wants an e-mail when something new waits for them, and a daily reminder about what is overdue), `epost_paminn_at` (the day the last reminder check ran, `epostnotis.py`)
 
@@ -61,7 +61,7 @@ A case. Requests have their own case.
 | Column | Meaning |
 |---|---|
 | `arende_nr` | The case number, `YYYY-NNNN` |
-| `typ` | `ARENDE`, a case type such as `KRANKNING` (the student-case types are `KRANKNING`, `KLAGOMAL`, `ELEVHALSA`, `FRANVARO`, `OLYCKA`, `SKADEGORELSE`), or `BEGARAN_TF` / `BEGARAN_GDPR` |
+| `typ` | `ARENDE`, a case type such as `KRANKNING` (the student-case types are `KRANKNING`, `KLAGOMAL`, `ELEVHALSA`, `FRANVARO`, `OLYCKA`; `SKADEGORELSE` is a normal case in the diarium since 2026-10-24), or `BEGARAN_TF` / `BEGARAN_GDPR` |
 | `status` | `OPPEN` or `AVSLUTAD` |
 | `tilldelad_id` | The user the case is assigned to |
 | `tidsmal_at` | The target time for the case (ISO time) |
@@ -111,6 +111,25 @@ is set.
 | `data` | JSON. `utkast` and `utkast_av` (`AI` or `ANVANDARE`): a saved draft; the AI never overwrites a person's draft. `varden`, `handling_id`, `resultat`: what was submitted, the document it was saved as, and what the button did |
 
 All columns: `id`, `arende_id`, `text`, `ansvarig`, `tidsmal_at`, `klar_av`, `klar_at`, `skapad_av`, `skapad_at`, `mall`, `data`
+
+### `huvudman_anmalan`
+
+A report or an alarm to the governing body (user decision 2026-10-24). The principal reports a kränkning
+(`eht.anmal_krankning`, skollagen 6 kap. 10 §) or a truancy investigation (the form Anmäl till huvudmannen, 7 kap.
+19 a §); the student health team or the principal raises an alarm about a serious student case. The governing body
+(role `HUVUDMAN`) sees only these rows and the case's state, at `/huvudman`.
+
+| Column | Meaning |
+|---|---|
+| `arende_id` | The student case |
+| `sort` | `KRANKNING`, `FRANVARO` or `LARM` |
+| `skal` | For an alarm: the reason, one of `eht.LARM_SKAL` |
+| `data` | JSON: only the choices the governing body sees (`datum`, `allvar`, `utredning_startad`, `omfattning`), never free text or names |
+| `skickad_at`, `skickad_av` | When and by whom it was sent |
+| `handling_id` | The report as a document in the case (an alarm has none) |
+| `sedd_at`, `sedd_av` | When the governing body marked it as read |
+
+All columns: `id`, `arende_id`, `sort`, `skal`, `data`, `skickad_at`, `skickad_av`, `handling_id`, `sedd_at`, `sedd_av`
 
 ### `arende_forslag`
 

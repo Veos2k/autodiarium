@@ -516,7 +516,7 @@ jinja_env.globals["sakerhet_text"] = _SAKERHET_TEXT
 # Rollens namn i listor med användare (användaren 2026-10-23). api.ROLLNAMN har samma ord, men api importerar ui,
 # så en import hit skulle bli cirkulär: därför en egen dict här. Håll dem lika.
 ROLL_TEXT = {"SYSADMIN": "systemadmin", "ADMIN": "registrator", "BESLUTSFATTARE": "beslutsfattare",
-             "REVISOR": "revisor", "EHT": "elevhälsoteamet"}
+             "REVISOR": "revisor", "EHT": "elevhälsoteamet", "HUVUDMAN": "huvudmannen"}
 
 
 def roll_text(roll):
@@ -976,6 +976,7 @@ def register_ui_routes(app):
                 "SELECT id, namn, facett, beskrivning FROM tagg WHERE godkand = 0 ORDER BY id").fetchall()
 
             from .guide import att_gora
+            from .eht import att_anmala_huvudman
             from .service import notiser_sedan_sist, auto_godkann_pa as _auto_godkann_pa
             from .idag import pagaende_processer
             html = render_template("idag.html", {
@@ -994,6 +995,7 @@ def register_ui_routes(app):
                                  for r in taggforslag],
                 "sedan_sist": notiser_sedan_sist(conn, user),
                 "att_gora": att_gora(conn, user),
+                "huvudman_lista": att_anmala_huvudman(conn) if user["roll"] == "BESLUTSFATTARE" else None,
                 "styrdok": _styrdok_att_gora(conn) if user["roll"] == "ADMIN" else None,
                 "kalender": _kalender_snart(conn) if user["roll"] in ("ADMIN", "BESLUTSFATTARE") else None,
                 "falt_namn": FALT_NAMN,
@@ -2005,6 +2007,10 @@ def register_ui_routes(app):
                 "handelse": handelse, "eget": eget, "anm": anm, "anm_rader": anm_rader,
                 "anm_oro": anm.get("sort_nyckel") in _eht.ANMAL_OROSANMALAN, "delat": request.query_params.get("delat", "").isdigit(),
                 "antal_elever": sum(1 for d in deltagar_lista(conn, id) if d["roll"] == "ELEV"),
+                # Huvudmannen (2026-10-24 kväll): rektorns anmälan och larmen.
+                "huvudman_anm": _eht.huvudman_anmalan(conn, id), "larm": [dict(r) for r in conn.execute(
+                    "SELECT * FROM huvudman_anmalan WHERE arende_id = ? AND sort = 'LARM' ORDER BY id", (id,))],
+                "larm_skal": _eht.LARM_SKAL, "huvudman_adress": bool(_eht.huvudman_mottagare(conn)),
             })
             return Response(html, media_type="text/html")
         finally:

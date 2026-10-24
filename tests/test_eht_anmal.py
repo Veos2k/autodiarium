@@ -110,16 +110,17 @@ def test_ai_stodet_sorterar_till_ratt_mall(env, monkeypatch):
     """Sorten avgör ärendets typ, och fälten fylls i enligt det första formuläret för den typen."""
     client, db = env
     anrop = []
-    falsk_ai(monkeypatch, sort="SKADEGORELSE", formular={"plats": "Korridoren", "skadat": "Ett fönster", "vad": "Ett fönster krossades."},
+    # Förut skadegörelse; den är inte elevhälsans längre (användaren 2026-10-24 kväll), så kränkningen visar det.
+    falsk_ai(monkeypatch, sort="HOT_VALD", formular={"plats": "Korridoren", "vad": "Max knuffade Vera in i ett skåp."},
              anrop=anrop)
-    aid = _skicka(client, db, {**ANMALAN, "vad": "Någon krossade ett fönster i korridoren i dag."})
-    assert rader(db, "SELECT typ FROM arende WHERE id = ?", (aid,)) == "SKADEGORELSE"
+    aid = _skicka(client, db, {**ANMALAN, "vad": "Max knuffade Vera in i ett skåp i korridoren i dag."})
+    assert rader(db, "SELECT typ FROM arende WHERE id = ?", (aid,)) == "KRANKNING"
     from diarium import eht_mallar as M
     formular = [a for a in anrop if a[0] == "formular"][0]
-    assert set(formular[1]["properties"]) == {f["namn"] for f in M.ai_falt("DOKUMENTERA_SKADA") if f["typ"] != "deltagare"}
-    assert "Någon krossade ett fönster" in formular[2], "underlaget är anmälarens ord"
+    assert set(formular[1]["properties"]) == {f["namn"] for f in M.ai_falt("INFORMERA_REKTOR") if f["typ"] not in ("deltagare", "rader")}
+    assert "Max knuffade Vera" in formular[2], "underlaget är anmälarens ord"
     anm = json.loads(rader(db, "SELECT anmalan_data FROM arende WHERE id = ?", (aid,)))
-    assert anm["skadat"] == "Ett fönster" and anm["plats"] == "Korridoren"
+    assert anm["plats"] == "Korridoren"
     # Något annat: AI-stödets egna ord blir sorten. Oro för självskada: rutan om orosanmälan.
     falsk_ai(monkeypatch, sort="OVRIGT", sort_text="Spelar om pengar")
     aid = _skicka(client, db, {**ANMALAN, "vad": "Några elever spelar om pengar på rasterna varje dag."})
@@ -154,9 +155,10 @@ def test_utan_ai_star_anmalan_kvar_och_kan_sorteras_senare(env, monkeypatch):
     assert rader(db, "SELECT typ FROM arende WHERE id = ?", (aid,)) == "KRANKNING"
     assert rader(db, "SELECT COUNT(*) FROM arende_uppgift WHERE arende_id = ?", (aid,)) == 5, "typens uppgifter kom"
     s = BeautifulSoup(client.get(f"/eht/arenden/{aid}").text, "html.parser")
-    assert "rättade 1 sak" in s.select_one("#anmalan details.eht-kontroll").get_text()
+    # Vad kontrollen rättade visas inte (ändrat medvetet, användaren 2026-10-24 kväll: "Det behöver aldrig informeras om").
+    assert not s.select_one("#anmalan .eht-kontroll") and "rättade" not in s.select_one("#anmalan").get_text()
     # Nu finns uppgifter: en ny sortering ändrar inte typen, den står bara som AI-stödets förslag.
-    falsk_ai(monkeypatch, sort="SKADEGORELSE")
+    falsk_ai(monkeypatch, sort="OLYCKA")
     assert client.post(f"/api/eht/arenden/{aid}/sortera", headers=cid(client)).status_code == 204
     assert rader(db, "SELECT typ FROM arende WHERE id = ?", (aid,)) == "KRANKNING"
 
@@ -334,7 +336,7 @@ def test_ai_kopplar_personerna_i_anmalan_till_registret(env, monkeypatch):
     matcha de inblandade personerna mot rätt elev/personal i systemet." Skärmbilden: "Anton B i klass 8B" och "Lisa i
     klass 8B" blev inte deltagare. AI-stödet läser ut namnen; koden matchar mot registret."""
     client, db = env
-    falsk_ai(monkeypatch, sort="SKADEGORELSE", formular={}, personer=[
+    falsk_ai(monkeypatch, sort="OVRIGT", formular={}, personer=[
         {"namn": "Adam A", "roll": "ELEV", "klass": "klass 7A"},  # förnamn och efternamnets första bokstav, och klassen
         {"namn": "Bella", "roll": "ELEV", "klass": "7A"},  # bara förnamnet och klassen
         {"namn": "Adam", "roll": "ELEV", "klass": "8A"},  # samma förnamn i en annan klass
@@ -355,7 +357,7 @@ def test_ai_kopplar_personerna_i_anmalan_till_registret(env, monkeypatch):
 def test_ett_namn_som_passar_flera_blir_ett_oklart_namn(env, monkeypatch):
     """Adam utan klass passar två elever: ingen kopplas, en människa väljer (Oklara namn)."""
     client, db = env
-    falsk_ai(monkeypatch, sort="SKADEGORELSE", formular={}, personer=[{"namn": "Adam", "roll": "ELEV", "klass": ""}])
+    falsk_ai(monkeypatch, sort="OVRIGT", formular={}, personer=[{"namn": "Adam", "roll": "ELEV", "klass": ""}])
     aid = _skicka(client, db, dict(KLOTTER, vad="Någon har klottrat på väggen på våning 3. Jag tror det var Adam."))
     assert _elever_i_handelsen(db, aid) == set()
     oklara = json.loads(rader(db, "SELECT oklara_namn FROM arende WHERE id = ?", (aid,)))
@@ -365,10 +367,11 @@ def test_ett_namn_som_passar_flera_blir_ett_oklart_namn(env, monkeypatch):
 def test_ai_kopplar_ingen_nar_arbetet_har_borjat(env, monkeypatch):
     """Sortera igen när någon har tagit ärendet: då bestämmer människorna vilka som är med."""
     client, db = env
-    falsk_ai(monkeypatch, sort="SKADEGORELSE", formular={})
+    # En typ med fasta uppgifter (förut skadegörelse, som inte är elevhälsans längre, 2026-10-24 kväll).
+    falsk_ai(monkeypatch, sort="FRANVARO", formular={})
     aid = _skicka(client, db, KLOTTER)
     logga_in(client, "EHT")
     assert client.post(f"/api/eht/arenden/{aid}/ta", headers=cid(client)).status_code == 200
-    falsk_ai(monkeypatch, sort="SKADEGORELSE", formular={}, personer=[{"namn": "Bella", "roll": "ELEV", "klass": "7A"}])
+    falsk_ai(monkeypatch, sort="FRANVARO", formular={}, personer=[{"namn": "Bella", "roll": "ELEV", "klass": "7A"}])
     assert client.post(f"/api/eht/arenden/{aid}/sortera", headers=cid(client)).status_code == 204
     assert _elever_i_handelsen(db, aid) == set()

@@ -1,0 +1,213 @@
+"""Natten 2026-10-24/25 (docs/plan/2026-10-24_natt_huvudman_larm.md). Användaren 2026-10-24 kväll:
+
+- "När rektorn får en uppgift att Anmäla till huvudman ... fastnar rektorn ... rektorn ska kunna läsa notisen från EHT,
+  alltså länken till ärendet, utan ytterligare information och skicka notis vidare till Huvudmannen."
+- "Huvudmannens epostadress ska också gå att registrera i inställningar för systemadmin."
+- "Jag vill inte skicka känslig information över mail, så länk är allt de får."
+- "Ska det finnas en speciell notis för Larm".
+- "skicka vidare till huvudman-notiser [ska] stå under idag också. likt Att granska."
+- "varför kommer http://127.0.0.1:8099/arenden/17#uppgifter-lista om jag ändå inte kan göra något åt saken."
+- Rader går att ta bort och lägga till; självkontrollen visas inte; Utökad utredning i ett gjort steg är inte tom.
+
+Allt via HTTP (AGENTS.md T1), med fel roll (T3), avgränsat till sin del av sidan (T4)."""
+import json
+import os
+import sys
+
+import pytest
+from bs4 import BeautifulSoup
+
+sys.path.insert(0, os.path.dirname(__file__))
+from test_elevarende_p0 import cid, env, id_for_roll, logga_in, rader, skapa_elevarende  # noqa: E402,F401
+from test_eht import byt  # noqa: E402,F401
+from test_eht_formular import INFORMERA, nytt_krankningsarende, sida, skicka, uppgift  # noqa: E402
+
+HUGO = ("Hanna Huvudman", "huvudmannens-kod-123")  # ett konto till, utöver Hugo i demodatan
+
+
+@pytest.fixture
+def mejl(env, monkeypatch):
+    """Mejlen som skickas, och huvudmannens adress under Inställningar."""
+    from diarium import epost
+    client, db = env
+    skickat = []
+    monkeypatch.setattr(epost, "installd", lambda: True)
+    monkeypatch.setattr(epost, "skicka", lambda till, amne, text, **k: skickat.append((till, amne, text, k.get("avsandare"))))
+    logga_in(client, "SYSADMIN")
+    r = client.post("/api/installningar/skolregister", data={"eht_huvudman_epost": "huvudman@kommunen.se"}, headers=cid(client))
+    assert r.status_code in (200, 204), r.text[:200]
+    return skickat
+
+
+def huvudmannen(client):
+    """Ett konto med rollen HUVUDMAN, skapat av systemadmin."""
+    logga_in(client, "SYSADMIN")
+    r = client.post("/api/anvandare", data={"namn": HUGO[0], "roll": "HUVUDMAN", "token": HUGO[1]}, headers=cid(client))
+    assert r.status_code == 200, r.text[:200]
+
+
+def som_huvudmannen(client):
+    r = client.post("/inlogg", data={"namn": HUGO[0], "token": HUGO[1]}, follow_redirects=False)
+    assert r.status_code == 303
+
+
+def html(client, vag):
+    return BeautifulSoup(client.get(vag).text, "html.parser")
+
+
+def test_rektorn_anmaler_med_ett_klick_och_mejlet_har_bara_lanken(env, mejl):
+    client, db = env
+    huvudmannen(client)
+    logga_in(client, "EHT")
+    aid = nytt_krankningsarende(client)
+    assert skicka(client, aid, uppgift(db, aid, "INFORMERA_REKTOR"), INFORMERA).status_code == 200
+    # Elevhälsan ser vem som gör steget, och får inte skicka det.
+    assert "Rektorn anmäler" in html(client, f"/eht/arenden/{aid}").select_one("#huvudman-ruta").get_text()
+    assert client.post(f"/api/eht/arenden/{aid}/huvudman", headers=cid(client)).status_code == 403
+    byt(client, "BESLUTSFATTARE")
+    # Idag: som Att granska, en lista med det som ska anmälas, och en rad i Väntar på dig.
+    idag = html(client, "/")
+    assert "1 kränkning att anmäla" in idag.select_one("#huvudman-kort").get_text()
+    assert idag.select_one("#huvudman-att-anmala a")["href"] == f"/eht/arenden/{aid}#huvudman-ruta"
+    assert "Anmäl 1 kränkning till huvudmannen" in idag.select_one("#fas-eht").get_text()
+    assert "huvudman" not in idag.select_one("#fas-samla").get_text().lower()
+    mejl.clear()
+    r = client.post(f"/api/eht/arenden/{aid}/huvudman", headers=cid(client))
+    assert r.status_code == 200 and "Huvudmannen har fått ett mejl" in r.json()["text"]
+    till, amne, text, avs = next(m for m in mejl if m[0] == "huvudman@kommunen.se")
+    assert amne == "En kränkning har anmälts till huvudmannen" and avs == "Anmälan till huvudmannen"
+    rid = rader(db, "SELECT id FROM huvudman_anmalan WHERE arende_id = ?", (aid,))
+    assert f"/huvudman/{rid}" in text
+    for hemligt in ("Vera", "Vaskadotter", INFORMERA["vad"][:20], rader(db, "SELECT arende_nr FROM arende WHERE id = ?", (aid,))):
+        assert hemligt not in text, "mejlet har bara länken"
+    assert "inget att anmäla" in html(client, "/").select_one("#huvudman-kort").get_text().lower()
+
+
+def test_huvudmannen_ser_bara_anmalan_och_lage(env, mejl):
+    client, db = env
+    huvudmannen(client)
+    logga_in(client, "BESLUTSFATTARE")
+    aid = nytt_krankningsarende(client)
+    assert client.post(f"/api/eht/arenden/{aid}/huvudman", headers=cid(client)).status_code == 200
+    rid = rader(db, "SELECT id FROM huvudman_anmalan WHERE arende_id = ?", (aid,))
+    som_huvudmannen(client)
+    # Inloggningen leder till huvudmannens sida; allt annat är stängt.
+    assert client.get("/", follow_redirects=False).headers["location"] == "/huvudman"
+    for vag in (f"/eht/arenden/{aid}", "/sok", "/eht", "/installningar"):
+        assert client.get(vag, follow_redirects=False).headers.get("location") == "/huvudman", vag
+    assert client.post(f"/api/eht/arenden/{aid}/larm", data={"skal": "Annat allvarligt"}, headers=cid(client)).status_code == 403
+    lista = html(client, "/huvudman")
+    assert "1 ny som du inte har läst" in lista.select_one("#huvudman-olasta").get_text()
+    assert "Kränkande behandling" in lista.select_one("#huvudman-lista").get_text()
+    s = html(client, f"/huvudman/{rid}")
+    text = s.select_one("#huvudman-anmalan").get_text()
+    assert "Har utredningen börjat?" in text and "Utred vad som har hänt" in s.select_one("#huvudman-steg").get_text()
+    for namn in ("Vera", "Vaskadotter", "Max"):
+        assert namn not in s.select_one("main").get_text(), "inga namn för huvudmannen"
+    assert client.post(f"/api/huvudman/{rid}/last", headers=cid(client)).status_code == 204
+    assert html(client, f"/huvudman/{rid}").select_one("#huvudman-last")
+    # Rektorn ser att huvudmannen har läst.
+    logga_in(client, "BESLUTSFATTARE")
+    assert "Huvudmannen läste anmälan" in html(client, f"/eht/arenden/{aid}").select_one("#huvudman-gjord").get_text()
+    # Fel roll: rektorn kan inte läsa huvudmannens sida eller kvittera.
+    assert client.get("/huvudman", follow_redirects=False).status_code in (303, 403)
+    assert client.post(f"/api/huvudman/{rid}/last", headers=cid(client)).status_code == 403
+
+
+def test_anmalan_innan_nagon_tagit_arendet_gor_steget_gjort(env, monkeypatch, mejl):
+    """Rektorn får notisen när kränkningen anmäls på webben, och kan anmäla direkt. När elevhälsan tar ärendet är
+    steget redan gjort."""
+    from test_eht_anmal import _skicka, falsk_ai
+    client, db = env
+    falsk_ai(monkeypatch)
+    aid = _skicka(client, db)
+    assert rader(db, "SELECT typ FROM arende WHERE id = ?", (aid,)) == "KRANKNING"
+    logga_in(client, "BESLUTSFATTARE")
+    assert client.post(f"/api/eht/arenden/{aid}/huvudman", headers=cid(client)).status_code == 200
+    logga_in(client, "EHT")
+    assert client.post(f"/api/eht/arenden/{aid}/ta", headers=cid(client)).status_code == 200
+    assert rader(db, "SELECT klar_at FROM arende_uppgift WHERE arende_id = ? AND mall = 'ANMAL_HUVUDMAN'", (aid,))
+
+
+def test_larm_till_rektorn_och_huvudmannen(env, mejl):
+    client, db = env
+    huvudmannen(client)
+    logga_in(client, "EHT")
+    aid = skapa_elevarende(client, "ELEVHALSA")
+    s = html(client, f"/eht/arenden/{aid}").select_one("details#larm")
+    assert s and not s.has_attr("open") and s.select_one("select[name=skal] option[value='']")
+    assert client.post(f"/api/eht/arenden/{aid}/larm", data={"skal": "Påhittat"}, headers=cid(client)).status_code == 400
+    mejl.clear()
+    r = client.post(f"/api/eht/arenden/{aid}/larm", data={"skal": "Risk för elevens liv eller hälsa"}, headers=cid(client))
+    assert r.status_code == 200 and "Rektorn har fått en notis" in r.json()["text"]
+    amnen = {(m[0], m[1]) for m in mejl}
+    assert ("huvudman@kommunen.se", "Elevhälsan larmar om ett allvarligt elevärende") in amnen
+    assert all("Risk för" not in m[2] for m in mejl), "skälet står inte i mejlet"
+    rektor = id_for_roll(db, "BESLUTSFATTARE")
+    assert rader(db, "SELECT COUNT(*) FROM notis WHERE anvandare_id = ? AND skal = 'eht_larm'", (rektor,)) == 1
+    assert client.post(f"/api/eht/arenden/{aid}/larm", data={"skal": "Annat allvarligt"}, headers=cid(client)).status_code == 409
+    s = html(client, f"/eht/arenden/{aid}").select_one("details#larm")
+    assert s.has_attr("open") and "Huvudmannen har inte läst larmet än" in s.get_text()
+    som_huvudmannen(client)
+    lista = html(client, "/huvudman").select_one("#huvudman-lista")
+    assert "Larm" in lista.get_text() and "Risk för elevens liv eller hälsa" in lista.get_text()
+    for roll in ("ADMIN", "REVISOR"):
+        logga_in(client, roll)
+        assert client.post(f"/api/eht/arenden/{aid}/larm", data={"skal": "Annat allvarligt"},
+                           headers=cid(client)).status_code in (303, 403), roll
+
+
+def test_huvudmannens_adress_och_konton_under_installningar(env):
+    client, db = env
+    huvudmannen(client)
+    logga_in(client, "SYSADMIN")
+    s = html(client, "/installningar").select_one("#huvudman-anmalan")
+    assert s.select_one("input[name=eht_huvudman_epost]") and HUGO[0] in s.select_one("#huvudman-konton").get_text()
+    assert not html(client, "/installningar").select_one("#skolregister input[name=eht_huvudman_epost]"), "en plats"
+    r = client.post("/api/installningar/skolregister", data={"eht_huvudman_epost": "inte en adress"}, headers=cid(client))
+    assert r.status_code == 400
+    logga_in(client, "BESLUTSFATTARE")
+    assert client.post("/api/installningar/skolregister", data={"eht_huvudman_epost": "a@b.se"},
+                       headers=cid(client)).status_code == 403
+
+
+def test_rektorns_lankar_leder_till_eht(env):
+    """Förut ledde en uppgift i ett elevärende till /arenden/17#uppgifter-lista, där rektorn inte kunde göra något."""
+    client, db = env
+    logga_in(client, "EHT")
+    aid = nytt_krankningsarende(client)
+    uid = uppgift(db, aid, "UTRED")
+    rektor = id_for_roll(db, "BESLUTSFATTARE")
+    from test_elevarende_p0 import exekvera
+    exekvera(db, "UPDATE arende_uppgift SET ansvarig = ? WHERE id = ?", (rektor, uid))
+    logga_in(client, "BESLUTSFATTARE")
+    lankar = [a["href"] for a in html(client, "/").select("#att-gora a")]
+    assert f"/eht/arenden/{aid}/uppgifter/{uid}" in lankar
+    assert not [x for x in lankar if x.startswith(f"/arenden/{aid}")]
+
+
+def test_rader_tas_bort_och_laggs_till_utan_tak_pa_fyra(env):
+    client, db = env
+    logga_in(client, "EHT")
+    aid = nytt_krankningsarende(client)
+    uid = uppgift(db, aid, "UTRED")
+    data = {"utkast": "1"}
+    for i in range(7):  # förut högst fyra samtal
+        data.update({f"samtal-{i}-med": f"Person {i}", f"samtal-{i}-text": f"Samtal nummer {i}."})
+    assert client.post(f"/api/eht/arenden/{aid}/uppgifter/{uid}", data=data, headers=cid(client)).status_code == 204
+    s = sida(client, aid, uid).select_one('fieldset[data-rader="samtal"]')
+    rader_ = [r for r in s.select("div.eht-rad[role=group]") if not r.find_parent("template")]
+    assert len(rader_) == 7 and all(r.select_one("button[data-rad-bort]") for r in rader_)
+    assert s.select_one("button[data-rad-ny]").get_text() == "Lägg till samtal"
+
+
+def test_gjort_steg_utan_fragor_visar_ingen_tom_utokad_utredning(env):
+    client, db = env
+    logga_in(client, "EHT")
+    aid = nytt_krankningsarende(client)
+    uid = uppgift(db, aid, "UTRED")
+    r = skicka(client, aid, uid, {"vad": "Max knuffade Vera.", "bedomning": "Det går inte att avgöra",
+                                  "motivering": "Ord står mot ord.", "vardnadshavare": "Ja"})
+    assert r.status_code == 200, r.text[:300]
+    s = sida(client, aid, uid)
+    assert s.select_one("#eht-formular") and not s.select_one("#utokad"), "ingen tom sektion"

@@ -7,7 +7,8 @@ klickar på knappen. Det som fylls i sparas som en upprättad handling (PDF) i �
 huvudmannen, lägger åtgärderna som uppgifter eller öppnar en ny runda åtgärder.
 
 Fälttyper: datum, rad (en rad text), text (flera rader, Formulera om med AI-stödet), val (en i listan), flerval, deltagare (flera av
-ärendets deltagare), rader (en tabell med underfält, `antal` rader att fylla i; tomma rader hoppas över).
+ärendets deltagare), rader (en tabell med underfält; man lägger till och tar bort rader, högst RADER_MAX; `antal` är hur många AI-stödet
+högst föreslår; tomma rader hoppas över).
 """
 import json
 from datetime import datetime
@@ -43,8 +44,12 @@ SKADA_ATGARDER = ("Samtal med eleven", "Samtal med vårdnadshavare", "Kontakt me
                   "Ökad vuxennärvaro på platsen", "Disciplinär åtgärd (skollagen 5 kap.)", "Krav på ersättning för skadan",
                   "Utredning om särskilt stöd (3 kap. 7 §)", "Anmälan till socialtjänsten", "Polisanmälan", "Egen åtgärd")
 
+# Rader (samtal, frågor, åtgärder) går att lägga till och ta bort, så många som behövs (användaren 2026-10-24 kväll).
+# RADER_MAX är bara ett tak mot fel; "antal" är hur många rader AI-stödet högst föreslår.
+RADER_MAX = 30
+
 _SAMTAL = {"namn": "samtal", "typ": "rader", "etikett": "Samtal och möten", "antal": 4, "rad": "Samtal",
-           "fler": "Lägg till fler samtal (upp till 4)",
+           "lagg_till": "Lägg till samtal",
            "hjalp": "En rad per samtal. Skriv det viktigaste som sades; Formulera om med AI-stödet gör texten saklig.",
            "falt": [{"namn": "med", "typ": "rad", "etikett": "Med vem", "lista": "deltagare"},
                     {"namn": "datum", "typ": "datum", "etikett": "Datum"},
@@ -53,7 +58,7 @@ _SAMTAL = {"namn": "samtal", "typ": "rader", "etikett": "Samtal och möten", "an
 
 # Frågorna i utredningen (användaren 2026-10-23): en fråga per rad, med vem den ställs till och ett svar, så att det är
 # lätt att ta dem en i taget. AI-stödet föreslår vem och fråga ("ai": False: svaret skriver bara människan).
-_FRAGOR = {"namn": "fragor", "typ": "rader", "etikett": "Frågor att ställa", "antal": 8, "rad": "Fråga", "fler": "Fler frågor",
+_FRAGOR = {"namn": "fragor", "typ": "rader", "etikett": "Frågor att ställa", "antal": 8, "rad": "Fråga", "lagg_till": "Lägg till fråga",
            "vem": "AI-stödet föreslår frågorna, du skriver svaren",
            "hjalp": "Frågor som hjälper er att förstå varför det hände och vad som skulle göra det bättre för eleverna. "
                     "Ändra, ta bort eller lägg till frågor. Skriv svaret under varje fråga; stödord räcker.",
@@ -141,7 +146,7 @@ MALLAR = {
         "titel": "Bestäm åtgärder", "knapp": "Spara åtgärderna", "dokument": "Beslut om åtgärder mot kränkande behandling",
         "hjalp": "Varje åtgärd blir en uppgift med datum. Vem som gör den kan vara vem som helst i personalen.",
         "falt": [
-            {"namn": "atgarder", "typ": "rader", "etikett": "Åtgärder", "antal": 5, "rad": "Åtgärd", "fler": "Fler åtgärder",
+            {"namn": "atgarder", "typ": "rader", "etikett": "Åtgärder", "antal": 5, "rad": "Åtgärd", "lagg_till": "Lägg till åtgärd",
              "falt": [{"namn": "atgard", "typ": "val", "etikett": "Åtgärd", "val": ATGARDER},
                       {"namn": "egen", "typ": "rad", "etikett": "Beskriv (vid egen åtgärd)"},
                       {"namn": "vem", "typ": "rad", "etikett": "Vem gör det", "lista": "personal"},
@@ -237,7 +242,7 @@ MALLAR = {
         "hjalp": "Skollagen 5 kap. 10 §: utifrån utredningen ser rektorn till att åtgärder görs så att eleven ändrar sitt "
                  "beteende. Varje åtgärd blir en uppgift med datum.",
         "falt": [
-            {"namn": "atgarder", "typ": "rader", "etikett": "Åtgärder", "antal": 5, "rad": "Åtgärd", "fler": "Fler åtgärder",
+            {"namn": "atgarder", "typ": "rader", "etikett": "Åtgärder", "antal": 5, "rad": "Åtgärd", "lagg_till": "Lägg till åtgärd",
              "falt": [{"namn": "atgard", "typ": "val", "etikett": "Åtgärd", "val": SKADA_ATGARDER},
                       {"namn": "egen", "typ": "rad", "etikett": "Beskriv (vid egen åtgärd)"},
                       {"namn": "vem", "typ": "rad", "etikett": "Vem gör det", "lista": "personal"},
@@ -317,7 +322,7 @@ def textfalt(mall, namn):
     ("samtal-0-text"). None om det inte är ett textfält med Formulera om."""
     for f in MALLAR.get(mall, {}).get("falt", []):
         if f["typ"] == "rader":
-            for i in range(f["antal"]):
+            for i in range(RADER_MAX):
                 for u in f["falt"]:
                     if f"{f['namn']}-{i}-{u['namn']}" == namn and u["typ"] == "text" and u.get("renskriv"):
                         syfte = SAMTAL_SYFTE if f["namn"] == "samtal" else SYFTE.get(f"{f['namn']}.{u['namn']}", u["etikett"].lower() + ".")
@@ -333,7 +338,7 @@ def skriv_sjalv(mall):
     också raderna i en tabell ("samtal-0-text")."""
     ut = []
     for f in MALLAR.get(mall, {}).get("falt", []):
-        namn = ([f"{f['namn']}-{i}-{u['namn']}" for i in range(f["antal"]) for u in f["falt"]] if f["typ"] == "rader"
+        namn = ([f"{f['namn']}-{i}-{u['namn']}" for i in range(RADER_MAX) for u in f["falt"]] if f["typ"] == "rader"
                 else [f["namn"]])
         ut += [n for n in namn if (t := textfalt(mall, n)) and t["mall_fran_ai"]]
     return ut
@@ -441,7 +446,7 @@ def las_formular(mall, form):
                 v = [x for x in v if x in f["val"]]
         elif f["typ"] == "rader":
             v = []
-            for i in range(f["antal"]):
+            for i in range(RADER_MAX):
                 rad = {u["namn"]: ett(u, f"{n}-{i}-{u['namn']}") for u in f["falt"]}
                 if any(rad.values()):
                     v.append(rad)

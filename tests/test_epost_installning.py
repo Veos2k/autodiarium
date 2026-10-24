@@ -135,7 +135,7 @@ def test_varje_slags_mejl_har_sin_avsandare():
                          ("epostnotis.py", 'avsandare="Påminnelse"'), ("epostnotis.py", 'avsandare="Väntar på dig"'),
                          ("kalendarium.py", 'avsandare="Kalendariet"'), ("utlamning.py", 'avsandare="Svar på begäran"'),
                          ("utlamning.py", 'avsandare="Rättelse av svar"'), ("eht.py", '"Ny anmälan")'),
-                         ("eht.py", '"Kvitto på anmälan")'), ("eht.py", '"Anmälan till huvudmannen")'),
+                         ("eht.py", '"Kvitto på anmälan")'), ("eht.py", '"Anmälan till huvudmannen",'), ("eht.py", '"LARM": "Larm"'),
                          ("eht.py", '"Kränkning")')]:  # förut "Information till rektorn", borttaget 2026-10-24
         assert etikett in src[fil], (fil, etikett)
     assert all("logga in]" not in t for t in src.values())

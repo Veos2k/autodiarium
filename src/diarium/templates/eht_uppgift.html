@@ -10,12 +10,25 @@
 {% macro falt(f, namn, varde, id) -%}
 {% if f.typ == "datum" %}<input type="date" id="{{ id }}" name="{{ namn }}" value="{{ varde or "" }}"{% if f.krav %} required{% endif %}{% if gjord %} disabled{% endif %}>
 {% elif f.typ == "rad" %}<input type="text" id="{{ id }}" name="{{ namn }}" value="{{ varde or "" }}" maxlength="200" autocomplete="off"{% if f.lista %} list="lista-{{ f.lista }}"{% endif %}{% if gjord %} disabled{% endif %}>
-{% elif f.typ == "text" %}<textarea id="{{ id }}" name="{{ namn }}" rows="{{ 3 if namn.count("-") else 4 }}"{% if f.renskriv and not gjord %} data-formulera="anteckning" data-renskriv data-formulera-url="/api/eht/arenden/{{ arende.id }}/uppgifter/{{ u.id }}/formulera"{% if namn in skriv_sjalv %} data-mall-url="/api/eht/arenden/{{ arende.id }}/uppgifter/{{ u.id }}/mall"{% endif %}{% if malltexter.get(namn) %} data-mall="{{ malltexter[namn] }}"{% endif %}{% endif %}{% if f.krav %} required{% endif %}{% if gjord %} disabled{% endif %}>{{ varde or "" }}</textarea>
+{% elif f.typ == "text" %}<textarea id="{{ id }}" name="{{ namn }}" rows="{{ 3 if namn.count("-") else 4 }}"{% if f.renskriv and not gjord %} data-formulera="anteckning" data-renskriv data-formulera-url="/api/eht/arenden/{{ arende.id }}/uppgifter/{{ u.id }}/formulera"{% set n0 = namn | replace("__I__", "0") %}{% if n0 in skriv_sjalv %} data-mall-url="/api/eht/arenden/{{ arende.id }}/uppgifter/{{ u.id }}/mall"{% endif %}{% if malltexter.get(n0) %} data-mall="{{ malltexter[n0] }}"{% endif %}{% endif %}{% if f.krav %} required{% endif %}{% if gjord %} disabled{% endif %}>{{ varde or "" }}</textarea>
 {% elif f.typ == "val" %}<select id="{{ id }}" name="{{ namn }}"{% if f.krav %} required{% endif %}{% if gjord %} disabled{% endif %}>
     <option value="">{{ "Klicka för att välja" if f.krav else "–" }}</option>
     {% for v in f.val %}<option{% if v == varde %} selected{% endif %}>{{ v }}</option>{% endfor %}
 </select>
 {% endif %}
+{%- endmacro %}
+{% macro rad(f, i, r) -%}
+{# Användaren 2026-10-23: siffran i en cirkel var otydlig. Varje rad har en rubrik: "Samtal 1", "Fråga 2". #}
+<div class="eht-rad" role="group" aria-labelledby="rad-{{ f.namn }}-{{ i }}">
+    <div class="eht-rad-huvud"><p class="eht-rad-rubrik" id="rad-{{ f.namn }}-{{ i }}">{{ f.rad or "Rad" }} <span class="eht-rad-nr">{{ (i + 1) if i is number else "" }}</span></p>
+    {% if not gjord %}<button type="button" class="lankknapp eht-rad-bort" data-rad-bort>Ta bort</button>{% endif %}</div>
+    <div class="eht-rad-falt">
+    {% for uf in f.falt %}
+    <div class="form-row eht-falt eht-{{ uf.typ }} eht-falt-{{ uf.namn }}"><label for="f-{{ f.namn }}-{{ i }}-{{ uf.namn }}">{{ uf.etikett }}</label>
+        {{ falt(uf, f.namn ~ "-" ~ i ~ "-" ~ uf.namn, r.get(uf.namn), "f-" ~ f.namn ~ "-" ~ i ~ "-" ~ uf.namn) }}</div>
+    {% endfor %}
+    </div>
+</div>
 {%- endmacro %}
 {% macro vem(f) -%}
 {% if oppet and not gjord %}{% if f.vem %} <span class="vem-fyller ai">{{ f.vem }}</span>{% elif f in ai_falt %} <span class="vem-fyller ai">AI-stödet fyller i</span>{% elif f in svar_falt %} <span class="vem-fyller ai">AI-stödet fyller i utifrån svaren</span>{% elif f in du_skriver %} <span class="vem-fyller du">Du skriver</span>{% endif %}{% endif %}
@@ -41,13 +54,10 @@
 {% set k = u.data_.kontroll %}
 <div class="ai-utkast eht-ai-rad"><strong>AI-stödet har fyllt i ett förslag</strong> ({{ (utkast_at | datum) }}) utifrån det som står i ärendet{% if svar_falt %}: anmälan och de tidigare stegen, och svaren om det finns några{% endif %}.
 Läs det, ändra det som inte stämmer och klicka {{ mall.knapp }}. Kontrollera särskilt vem som sa och gjorde vad.
-{# Användaren 2026-10-24: AI-stödet dubbelkollar (eht_ai.kontrollera). Det som rättades syns, och att kontrollen inte
-   blev gjord syns också. #}
-{% if k and k.gjord and k.andringar %}
-<details class="eht-kontroll" id="ai-kontroll"><summary>AI-stödet kontrollerade texten mot underlaget och rättade {{ k.andringar | length }} {{ "sak" if k.andringar | length == 1 else "saker" }}</summary>
-<ul>{% for a in k.andringar %}<li>{{ a }}</li>{% endfor %}</ul></details>
-{% elif k and k.gjord %}<p class="eht-kontroll" id="ai-kontroll">AI-stödet har kontrollerat texten mot underlaget och hittade inget att rätta.</p>
-{% elif k %}<p class="eht-kontroll varning" id="ai-kontroll"><strong>AI-stödet kunde inte kontrollera texten.</strong> Läs den extra noga mot underlaget.</p>{% endif %}
+{# AI-stödet dubbelkollar (eht_ai.kontrollera). Vad kontrollen rättade sägs aldrig (användaren 2026-10-24 kväll: "Det
+   behöver aldrig informeras om ... att AI:n självkontroll åtgärdat något"); det sparas i uppgiftens data. Bara att
+   kontrollen inte kunde göras syns, så att man läser extra noga. #}
+{% if k and not k.gjord %}<p class="eht-kontroll varning" id="ai-kontroll"><strong>AI-stödet kunde inte kontrollera texten.</strong> Läs den extra noga mot underlaget.</p>{% endif %}
 </div>
 {% elif kalla == "ANMALAN" %}
 <div class="ai-utkast eht-ai-rad"><strong>Ifyllt från anmälan</strong> som kom in via webben. Läs det, fyll i det som saknas och klicka {{ mall.knapp }}.</div>
@@ -98,7 +108,10 @@ Läs det, ändra det som inte stämmer och klicka {{ mall.knapp }}. Kontrollera 
 <datalist id="lista-personal">{% for p in personal %}<option value="{{ p }}">{% endfor %}</datalist>
 
 <form id="eht-formular" hx-post="/api/eht/arenden/{{ arende.id }}/uppgifter/{{ u.id }}" hx-disabled-elt="find button[type=submit]">
-{% for f in mall.falt %}
+{# Användaren 2026-10-24 kväll: i ett gjort steg utan frågor var Utökad utredning tom när man fällde ut den. Då syns
+   den inte alls. #}
+{% set dolj_fragor = gjord and not ((varden.get("fragor") or []) | selectattr("fraga") | list) %}
+{% for f in mall.falt if not (dolj_fragor and f.namn == "fragor") %}
 {% set v = varden.get(f.namn) %}
 {% if oppet and not gjord and svar_falt and f == svar_falt[0] %}
 {# Steg 3 (användaren 2026-10-24). En knapp i formuläret (type=button): htmx skickar med formulärets värden men
@@ -127,25 +140,17 @@ Läs det, ändra det som inte stämmer och klicka {{ mall.knapp }}. Kontrollera 
 {% endif %}
 {% endif %}
 {% if f.typ == "rader" %}
-<fieldset class="eht-rader"><legend>{{ f.etikett }}{{ vem(f) }}{% if f.hjalp %}{% if f.hjalp | length >= 40 %}{% call hjalp(etikett="Om " ~ (f.etikett | lower)) %}{{ f.hjalp }}{% endcall %}{% endif %}{% endif %}</legend>
+<fieldset class="eht-rader" data-rader="{{ f.namn }}" data-rader-max="{{ rader_max }}"><legend>{{ f.etikett }}{{ vem(f) }}{% if f.hjalp %}{% if f.hjalp | length >= 40 %}{% call hjalp(etikett="Om " ~ (f.etikett | lower)) %}{{ f.hjalp }}{% endcall %}{% endif %}{% endif %}</legend>
     {% if f.hjalp and (f.hjalp | length < 40) %}<p class="ledtext">{{ f.hjalp }}</p>{% endif %}
-    {% set fyllda = (v | length) if v else 0 %}
-    {% for i in range(f.antal) %}{% set r = (v[i] if v and i < v | length else {}) %}
-    {% if i == [fyllda, 1] | max and not gjord %}<details class="eht-fler"><summary>{{ f.fler or "Fler rader" }}</summary>{% endif %}
-    {% if not (gjord and not r) %}
-    {# Användaren 2026-10-23: siffran i en cirkel var otydlig. Varje rad har en rubrik: "Samtal 1", "Fråga 2". #}
-    <div class="eht-rad" role="group" aria-labelledby="rad-{{ f.namn }}-{{ i }}">
-        <p class="eht-rad-rubrik" id="rad-{{ f.namn }}-{{ i }}">{{ f.rad or "Rad" }} {{ i + 1 }}</p>
-        <div class="eht-rad-falt">
-        {% for uf in f.falt %}
-        <div class="form-row eht-falt eht-{{ uf.typ }} eht-falt-{{ uf.namn }}"><label for="f-{{ f.namn }}-{{ i }}-{{ uf.namn }}">{{ uf.etikett }}</label>
-            {{ falt(uf, f.namn ~ "-" ~ i ~ "-" ~ uf.namn, r.get(uf.namn), "f-" ~ f.namn ~ "-" ~ i ~ "-" ~ uf.namn) }}</div>
-        {% endfor %}
-        </div>
-    </div>
+    {# Användaren 2026-10-24 kväll: rader går att ta bort och lägga till, så många som behövs, med en knapp ("Lägg till
+       samtal"). Förut fanns ett fast antal rader under "Fler". Raderna numreras om i app.js när en tas bort. #}
+    {% set fyllda = v or [] %}
+    {% set visas = fyllda if (gjord or fyllda) else [{}] %}
+    {% for r in visas %}{{ rad(f, loop.index0, r) }}{% endfor %}
+    {% if not gjord %}
+    <template id="rad-mall-{{ f.namn }}">{{ rad(f, "__I__", {}) }}</template>
+    <button type="button" class="sekundar eht-rad-ny" data-rad-ny="{{ f.namn }}">{{ f.lagg_till }}</button>
     {% endif %}
-    {% if loop.last and f.antal > ([fyllda, 1] | max) and not gjord %}</details>{% endif %}
-    {% endfor %}
 </fieldset>
 {% elif f.typ in ("flerval", "deltagare") %}
 <fieldset class="eht-flerval"><legend>{{ f.etikett }}{{ vem(f) }}{% if f.hjalp %}{% if f.hjalp | length >= 40 %}{% call hjalp(etikett="Om " ~ (f.etikett | lower)) %}{{ f.hjalp }}{% endcall %}{% endif %}{% endif %}</legend>

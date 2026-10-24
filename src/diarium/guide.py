@@ -8,6 +8,9 @@ from urllib.parse import urlsplit
 # Arbetets faser. Samma färg och samma namn överallt (Idag, Skapa, Begäran, Beslut, Så arbetar vi, guiden).
 FASER = {"in": "Ta emot", "samla": "Samla", "prova": "Pröva och besluta", "skicka": "Skicka", "klar": "Klart",
          "makulerad": "Ingen begäran"}
+# Elevärendena är inte diariets fyra steg (användaren 2026-10-24 kväll: rektorn hamnade på Samla handlingar och kom inte
+# vidare). De står för sig, under Elevärenden.
+FAS_NAMN = {**FASER, "eht": "Elevärenden"}
 
 # Klart-meddelanden som visas efter att ett steg är klart.
 KLART = {
@@ -88,7 +91,7 @@ def att_gora(conn, user, now=None):
     from .delegation import kan_besluta
     now = now or stockholm_now()
     roll, uid = user["roll"], user["id"]
-    if roll == "REVISOR":
+    if roll in ("REVISOR", "HUVUDMAN"):  # huvudmannen ser bara /huvudman (2026-10-24 kväll)
         return []
     far = conn.execute("SELECT far_besluta FROM anvandare WHERE id = ?", (uid,)).fetchone()
     beslutar = kan_besluta(roll, far[0] if far else 0)
@@ -161,6 +164,12 @@ def att_gora(conn, user, now=None):
         tid, prio, niva = _tid(a, now)
         fas_nr = arende_fas(conn, a["id"])
         vad = f"Ärende {a['arende_nr']}: {a['rubrik']}"
+        # Ett elevärende har sin sida under /eht (användaren 2026-10-24 kväll: länken till /arenden/{id} ledde till en
+        # sida där rektorn inte kunde göra något).
+        if a["typ"] in ELEVARENDE_TYPER:
+            ut.append(("eht", vad + ("" if a["tilldelad_id"] else ". Ingen ansvarar för det än"),
+                       f"/eht/arenden/{a['id']}", tid, prio, f"a{a['id']}"))
+            continue
         if fas_nr == 3:
             ut.append(("prova", f"{vad}. Allt är gjort: skriv resultatet och avsluta ärendet", f"/arenden/{a['id']}#avsluta",
                        tid, prio, f"a{a['id']}"))
@@ -168,12 +177,29 @@ def att_gora(conn, user, now=None):
             ut.append(("in" if fas_nr == 1 else "samla",
                        vad + ("" if a["tilldelad_id"] else ". Ingen ansvarar för det än"),
                        f"/arenden/{a['id']}", tid, prio, f"a{a['id']}"))
-    for u in conn.execute("SELECT u.id, u.arende_id, u.text, u.tidsmal_at, a.arende_nr FROM arende_uppgift u "
+    from . import eht_mallar as M
+    huvudman = []
+    for u in conn.execute("SELECT u.id, u.arende_id, u.text, u.tidsmal_at, u.mall, a.arende_nr, a.typ FROM arende_uppgift u "
                           "JOIN arende a ON a.id = u.arende_id WHERE u.ansvarig = ? AND u.klar_at IS NULL "
                           "AND a.status = 'OPPEN' ORDER BY u.tidsmal_at", (uid,)):
         tid, prio, niva = _tid(u, now)
+        # En uppgift i ett elevärende leder till sitt formulär, eller till ärendets uppgifter (användaren 2026-10-24 kväll).
+        if u["typ"] in ELEVARENDE_TYPER:
+            if u["mall"] in M.REKTORNS:
+                huvudman.append(u["id"])  # en rad: "N kränkningar att anmäla till huvudmannen", nedan
+                continue
+            ut.append(("eht", f"Uppgift i ärende {u['arende_nr']}: {u['text']}",
+                       f"/eht/arenden/{u['arende_id']}/uppgifter/{u['id']}" if u["mall"]
+                       else f"/eht/arenden/{u['arende_id']}#eht-uppgifter", tid, prio, f"u{u['id']}"))
+            continue
         ut.append(("samla", f"Uppgift i ärende {u['arende_nr']}: {u['text']}",
                    f"/arenden/{u['arende_id']}#uppgifter-lista", tid, prio, f"u{u['id']}"))
+    if huvudman:
+        # Som Att granska (användaren 2026-10-24 kväll): hur många som väntar, och en länk till listan på Idag. Id:t
+        # har den senaste uppgiften, så att en ny anmälan mejlas (epostnotis) men samma lista inte mejlas igen.
+        n = len(huvudman)
+        ut.append(("eht", f"Anmäl {n} {'kränkning' if n == 1 else 'kränkningar'} till huvudmannen",
+                   "/#huvudman-kort", "", 0, f"huvudman{max(huvudman)}"))
     # Beslutsfattare utan delegation: begärandena syns under Allt som pågår men är inte hens att pröva.
     # Säg varför, så att listan inte bara är tom (användaren 2026-10-15).
     if roll == "BESLUTSFATTARE" and not beslutar:
@@ -211,9 +237,9 @@ def att_gora(conn, user, now=None):
     from .overklagande import att_gora_punkter  # överklaganden som väntar på skolan
     ut += att_gora_punkter(conn, user)
     # Arbetets ordning: Ta emot, Samla, Pröva, Skicka. Inom varje fas kommer det försenade först.
-    ordning = list(FASER)
+    ordning = list(FAS_NAMN)
     ut.sort(key=lambda x: (ordning.index(x[0]), x[4]))
-    return [{"id": i, "fas": f, "fas_namn": FASER[f], "text": t, "url": u, "tid": tid} for f, t, u, tid, _, i in ut]
+    return [{"id": i, "fas": f, "fas_namn": FAS_NAMN[f], "text": t, "url": u, "tid": tid} for f, t, u, tid, _, i in ut]
 
 # Guidens text för varje sida. (mönster, fas, text). Texten beskriver sidan och nästa steg, med knapparnas namn.
 _SIDOR = [
@@ -541,6 +567,9 @@ KLART_API = [
     ("POST", r"/api/arenden/\d+/avsluta", "Klart. Ärendet är avslutat."),
     ("POST", r"/api/arenden/\d+/oppna", "Klart. Ärendet är öppnat igen."),
     ("POST", r"/api/eht/arenden/\d+/ta", "Klart. Du ansvarar nu för ärendet och har fått dess uppgifter."),
+    ("POST", r"/api/eht/arenden/\d+/huvudman", "Klart. Kränkningen är anmäld till huvudmannen."),
+    ("POST", r"/api/eht/arenden/\d+/larm", "Klart. Rektorn och huvudmannen är larmade."),
+    ("POST", r"/api/huvudman/\d+/last", "Klart. Det står att du har läst den."),
     ("POST", r"/api/eht/arenden/\d+/fil", "Klart. Filen är sparad i ärendet."),
     ("POST", r"/api/eht/arenden/\d+/anteckning", "Klart. Anteckningen är sparad i ärendet."),
     ("POST", r"/api/eht/arenden/\d+/uppgifter/\d+", "Klart. Det är sparat i ärendet."),

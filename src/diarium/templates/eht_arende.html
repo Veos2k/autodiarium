@@ -32,6 +32,43 @@
 </dl>
 {% if user.roll == "BESLUTSFATTARE" %}<p><a href="/arenden/{{ arende.id }}">Visa ärendet i diariet</a></p>{% endif %}
 
+{# Anmälan till huvudmannen (användaren 2026-10-24 kväll): rektorn läser ärendet och skickar anmälan med ett klick.
+   Huvudmannen får bara ett mejl med länk och ser, när hen loggar in, valen i anmälan och ärendets läge, inga namn. #}
+{% if arende.typ == "KRANKNING" %}
+<section class="kort eht-sektion fas-ram fas-in" id="huvudman-ruta" aria-labelledby="huvudman-ruta-rubrik">
+<h2 id="huvudman-ruta-rubrik">Anmälan till huvudmannen{% call hjalp(etikett="Om anmälan till huvudmannen") %}Skollagen 6 kap. 10 §: rektorn anmäler en kränkning till huvudmannen, skyndsamt. Huvudmannen får ett mejl med bara en länk. När huvudmannen loggar in ser hen att en kränkning har anmälts, när den hände, vad den gäller och hur långt skolan har kommit. Namn och vad som har hänt står bara här i elevärendet.{% endcall %}</h2>
+{% if huvudman_anm %}
+<p class="notis klar" role="status" id="huvudman-gjord">Rektorn anmälde kränkningen till huvudmannen {{ (huvudman_anm.skickad_at | datum).split(" ")[0] }}.
+{% if huvudman_anm.sedd_at %}Huvudmannen läste anmälan {{ (huvudman_anm.sedd_at | datum).split(" ")[0] }}.{% else %}Huvudmannen har inte läst den än.{% endif %}</p>
+{% elif user.roll == "BESLUTSFATTARE" and oppet %}
+<p>Läs ärendet. Skicka sedan anmälan till huvudmannen. Du behöver inte fylla i något: anmälan säger när det hände,
+vad det gäller och om utredningen har börjat. Den sparas som en handling i ärendet.</p>
+{% if not huvudman_adress %}<p class="notis varning" id="huvudman-ingen-adress">Huvudmannen har ingen e-postadress än. Anmälan sparas ändå, och huvudmannen ser den med ett eget konto. Systemadmin lägger in adressen under Inställningar, Elevhälsan.</p>{% endif %}
+<button type="button" id="huvudman-skicka" hx-post="/api/eht/arenden/{{ arende.id }}/huvudman" hx-disabled-elt="this">Skicka till huvudmannen</button>
+{% else %}
+<p id="huvudman-vantar">Rektorn anmäler kränkningen till huvudmannen. Rektorn har fått en notis.</p>
+{% endif %}
+</section>
+{% endif %}
+
+{# Larm (användaren 2026-10-24 kväll): när något är så allvarligt att rektorn och huvudmannen ska gå igenom ärendet. #}
+{% if oppet or larm %}
+<details class="kort eht-sektion eht-larm" id="larm"{% if larm %} open{% endif %}>
+<summary><h2>{% if larm %}<span class="badge badge-fel">Larm</span> Rektorn och huvudmannen är larmade{% else %}Larma rektorn och huvudmannen{% endif %}</h2></summary>
+{% for l in larm %}<p class="eht-larm-rad">{{ (l.skickad_at | datum) }}: {{ l.skal }}. {% if l.sedd_at %}Huvudmannen läste larmet {{ (l.sedd_at | datum).split(" ")[0] }}.{% else %}Huvudmannen har inte läst larmet än.{% endif %}</p>{% endfor %}
+{% if oppet and not (larm | selectattr("sedd_at", "none") | list) %}
+<p>Använd larmet när något är så allvarligt att rektorn och huvudmannen ska gå igenom ärendet. De får en notis och ett
+mejl med bara en länk. Huvudmannen ser skälet du väljer och ärendets läge, inga namn.</p>
+<form hx-post="/api/eht/arenden/{{ arende.id }}/larm" hx-disabled-elt="find button" class="eht-larm-form">
+    <div class="form-row"><label for="larm-skal">Varför larmar du?</label>
+    <select id="larm-skal" name="skal" required><option value="">Klicka för att välja</option>
+    {% for s in larm_skal %}<option>{{ s }}</option>{% endfor %}</select></div>
+    <button type="submit" class="fara">Larma</button>
+</form>
+{% endif %}
+</details>
+{% endif %}
+
 {# Ett ärende per elev (användaren 2026-10-24: "det måste finnas ett ärende per inblandad elev ... av sekretesskäl").
    Ärendena i samma händelse länkar till varandra. #}
 {% if eget %}<p class="notis klar" role="status" id="eget-arende"><strong>{{ eget.elever or "Eleven" }} har fått ett eget ärende, {{ eget.arende_nr }}.</strong>
@@ -68,9 +105,8 @@
 {% if anm.ai_personer %}<div id="anmal-personer"><p class="ledtext">AI-stödet kopplade {{ "personen" if anm.ai_personer | length == 1 else "personerna" }} i anmälan till skolans register och lade till {{ "henne eller honom" if anm.ai_personer | length == 1 else "dem" }} under <a href="#deltagare">Deltagare</a>. Kontrollera att det är rätt {{ "person" if anm.ai_personer | length == 1 else "personer" }}:</p>
 <ul class="anmal-personer">{% for x in anm.ai_personer %}<li><strong>{{ x.namn }}</strong>, stod som ”{{ x.som }}”</li>{% endfor %}</ul></div>{% endif %}
 {% set k = anm.sorterad.kontroll %}
-{% if k and k.gjord and k.andringar %}<details class="eht-kontroll"><summary>AI-stödet kontrollerade sorteringen mot anmälan och rättade {{ k.andringar | length }} {{ "sak" if k.andringar | length == 1 else "saker" }}</summary>
-<ul>{% for x in k.andringar %}<li>{{ x }}</li>{% endfor %}</ul></details>
-{% elif k and not k.gjord %}<p class="eht-kontroll varning"><strong>AI-stödet kunde inte kontrollera sorteringen.</strong> Läs den extra noga mot anmälan.</p>{% endif %}
+{# Vad kontrollen rättade sägs inte (användaren 2026-10-24 kväll); bara att den inte kunde göras. #}
+{% if k and not k.gjord %}<p class="eht-kontroll varning"><strong>AI-stödet kunde inte kontrollera sorteringen.</strong> Läs den extra noga mot anmälan.</p>{% endif %}
 {% if anm_oro %}<p class="notis varning" id="anmal-oro" role="note">Det här kan vara något som skolan måste anmäla till socialtjänsten (orosanmälan). Gör det redan vid misstanke.</p>{% endif %}
 {% if oppet %}<form hx-post="/api/eht/arenden/{{ arende.id }}/sortera" hx-disabled-elt="find button" class="inline eht-ai-form">
     <button type="submit" class="sekundar">Sortera igen med AI-stödet</button>
@@ -113,7 +149,7 @@
         <td class="partcell nowrap" data-etikett="Ansvarig">{{ namn.get(u.ansvarig, "–") }}</td>
         <td class="datumcell nowrap">{{ (u.tidsmal_at | datum).split(" ")[0] }}{% if u.kvar %}<br><span class="bricka {{ u.kvar.niva }}">{{ u.kvar.text }}</span>{% endif %}</td>
         <td class="statuscell">{% if u.klar_at %}<span class="badge badge-ok">Gjord {{ (u.klar_at | datum).split(" ")[0] }}</span>{% elif oppet %}
-            {% if u.rektorns %}<span class="badge" title="Bara rektorn kan skicka det här steget">Rektorn gör den</span>{% elif u.mall %}<a class="knapp{% if not u.ai_utkast %} sekundar{% endif %}" href="/eht/arenden/{{ arende.id }}/uppgifter/{{ u.id }}">{{ "Granska och skicka" if u.ai_utkast else "Fyll i" }}</a>{% else %}
+            {% if u.rektorns %}<span class="badge" title="Bara rektorn kan skicka det här steget">Rektorn gör den</span>{% elif u.mall == "ANMAL_HUVUDMAN" %}<a class="knapp" href="#huvudman-ruta">Anmäl</a>{% elif u.mall %}<a class="knapp{% if not u.ai_utkast %} sekundar{% endif %}" href="/eht/arenden/{{ arende.id }}/uppgifter/{{ u.id }}">{{ "Granska och skicka" if u.ai_utkast else "Fyll i" }}</a>{% else %}
             <form hx-post="/api/arenden/{{ arende.id }}/uppgift/{{ u.id }}/klar" hx-disabled-elt="find button" class="inline">
                 <button type="submit" class="sekundar">Markera som gjord</button></form>{% endif %}{% else %}<span class="badge">Inte gjord</span>{% endif %}</td></tr>
     {% endfor %}

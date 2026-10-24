@@ -71,7 +71,9 @@ def test_installningarna_sparas_av_systemadmin_och_lases_tillbaka(env):
     assert sektion.find(id="google_elev_ou")["value"] == "/Elever"
     assert sektion.find(id="google_personal_ou")["value"] == "/Personal"
     assert sektion.find(id="google_mentor_prefix")["value"] == "mentor"
-    assert sektion.find(id="eht_huvudman_epost")["value"] == "huvudman@skolan.se"
+    # Adressen står i en egen del, Anmälningar till huvudmannen (användaren 2026-10-24 kväll).
+    soup = BeautifulSoup(client.get("/installningar").text, "html.parser")
+    assert soup.select_one("#huvudman-anmalan #eht_huvudman_epost")["value"] == "huvudman@skolan.se"
     # Knappen "Hämta nu" finns och skickar till rätt väg.
     form = sektion.find("form", attrs={"hx-post": HAMTA})
     assert form is not None and "Hämta" in form.get_text()

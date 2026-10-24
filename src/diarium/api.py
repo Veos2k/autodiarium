@@ -945,7 +945,7 @@ def require_role(request, *roles):
 
 
 _ROLL_VEM = {"SYSADMIN": "systemadministratören", "ADMIN": "registratorn", "BESLUTSFATTARE": "rektorn (beslutsfattaren)",
-             "REVISOR": "revisorn", "EHT": "elevhälsoteamet"}
+             "REVISOR": "revisorn", "EHT": "elevhälsoteamet", "HUVUDMAN": "huvudmannen"}
 
 
 def behorighet_text(user, roles):
@@ -2734,7 +2734,7 @@ async def anvandare_skapa(request: Request):
     namn = str(body.get("namn") or "").strip()
     roll = body.get("roll")
     if roll not in ROLLER:
-        raise HTTPException(400, "Välj en roll: systemadmin, registrator, beslutsfattare, revisor eller elevhälsoteamet (EHT).")
+        raise HTTPException(400, "Välj en roll: systemadmin, registrator, beslutsfattare, revisor, elevhälsoteamet (EHT) eller huvudmannen.")
     epost_adr = konto_norm(body.get("epost"))
     if epost_adr:
         # Människor: e-post och engångslänk, lösenordet hämtas med länken (användarens regelverk 2026-10-12).
@@ -2842,9 +2842,9 @@ async def visa_som(request: Request):
     return Response(status_code=204, headers={"HX-Redirect": "/"})
 
 
-ROLLER = ("SYSADMIN", "ADMIN", "BESLUTSFATTARE", "REVISOR", "EHT")
+ROLLER = ("SYSADMIN", "ADMIN", "BESLUTSFATTARE", "REVISOR", "EHT", "HUVUDMAN")
 ROLLNAMN = {"SYSADMIN": "systemadmin", "ADMIN": "registrator", "BESLUTSFATTARE": "beslutsfattare",
-            "REVISOR": "revisor", "EHT": "elevhälsoteamet (EHT)"}
+            "REVISOR": "revisor", "EHT": "elevhälsoteamet (EHT)", "HUVUDMAN": "huvudmannen"}
 
 
 def _sista_sysadmin(conn, rad):

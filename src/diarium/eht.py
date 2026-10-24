@@ -155,6 +155,150 @@ def meddela_rektor_krankning(conn, aid, utom=None):
     return len(rektorer)
 
 
+
+# Huvudmannen (användaren 2026-10-24 kväll, docs/plan/2026-10-24_natt_huvudman_larm.md). Rektorn anmäler en kränkning
+# till huvudmannen med ett klick; elevhälsan eller rektorn kan larma om ett allvarligt elevärende. Huvudmannen får ett
+# mejl med bara vad det gäller och en länk, och loggar in med rollen HUVUDMAN. Där syns bara anmälan och ärendets läge
+# (stegen och om det är avslutat): inga namn, ingen fritext (dataminimering, OSL 23 kap. 2 §).
+HUVUDMAN_AMNE = {"KRANKNING": "En kränkning har anmälts till huvudmannen",
+                 "FRANVARO": "En utredning av en elevs frånvaro har börjat",
+                 "LARM": "Elevhälsan larmar om ett allvarligt elevärende"}
+HUVUDMAN_SORT = {"KRANKNING": "Kränkande behandling", "FRANVARO": "Frånvaro", "LARM": "Larm"}
+HUVUDMAN_AVSANDARE = {"KRANKNING": "Anmälan till huvudmannen", "FRANVARO": "Anmälan till huvudmannen", "LARM": "Larm"}
+LARM_SKAL = ("Risk för elevens liv eller hälsa", "Våld, hot eller brott", "Sexuella trakasserier eller övergrepp",
+             "Någon i personalen har kränkt en elev", "Allvarlig eller upprepad kränkning", "Annat allvarligt")
+# Fälten i anmälan som huvudmannen ser (valen, aldrig fritexten).
+HUVUDMAN_FALT = (("datum", "När hände det?"), ("allvar", "Vad gäller det?"), ("utredning_startad", "Har utredningen börjat?"),
+                 ("omfattning", "Hur stor är frånvaron?"))
+
+
+def huvudman_mottagare(conn):
+    """Adresserna som får huvudmannens mejl: adressen under Inställningar och huvudmannens aktiva konton."""
+    from .skolregister import installning
+    ut = []
+    for a in [installning(conn, "eht_huvudman_epost")] + [r[0] for r in conn.execute(
+            "SELECT epost FROM anvandare WHERE roll = 'HUVUDMAN' AND aktiv = 1 AND epost IS NOT NULL AND epost != ''")]:
+        if a and a.strip().lower() not in [x.lower() for x in ut]:
+            ut.append(a.strip())
+    return ut
+
+
+def huvudman_anmalan(conn, aid, sort="KRANKNING"):
+    r = conn.execute("SELECT * FROM huvudman_anmalan WHERE arende_id = ? AND sort = ? ORDER BY id LIMIT 1", (aid, sort)).fetchone()
+    return dict(r) if r else None
+
+
+def till_huvudmannen(conn, user, arende, sort, data=None, skal=None, handling_id=None):
+    """Spara anmälan eller larmet, ge huvudmannens konton en notis och mejla huvudmannen: vad det gäller och en länk,
+    inget annat. Ett larm går också till rektorerna (utom den som larmar). Returnerar (id, texten till användaren)."""
+    from .db import logg
+    aid = arende["id"]
+    nu = _nu().isoformat(timespec="seconds")
+    synligt = {k: (data or {}).get(k) for k, _ in HUVUDMAN_FALT if (data or {}).get(k)}
+    with conn:
+        rid = conn.execute("INSERT INTO huvudman_anmalan (arende_id, sort, skal, data, skickad_at, skickad_av, handling_id) "
+                           "VALUES (?, ?, ?, ?, ?, ?, ?)", (aid, sort, skal, json.dumps(synligt, ensure_ascii=False), nu,
+                                                            user["id"], handling_id)).lastrowid
+        logg(conn, "ANVANDARE", "CREATE", "huvudman_anmalan", rid, efter=json.dumps(
+            {"arende_id": aid, "sort": sort, "skal": skal}, ensure_ascii=False), kanal="huvudman", aktor_id=str(user["id"]))
+        for h in conn.execute("SELECT id FROM anvandare WHERE roll = 'HUVUDMAN' AND aktiv = 1").fetchall():
+            _notis(conn, h["id"], "HUVUDMAN", f"huvudman_{sort.lower()}", f"/huvudman/{rid}")
+        rektorer = [] if sort != "LARM" else [r for r in conn.execute(
+            "SELECT id, epost FROM anvandare WHERE roll = 'BESLUTSFATTARE' AND aktiv = 1").fetchall() if r["id"] != user["id"]]
+        for r in rektorer:
+            _notis(conn, r["id"], "BESLUTSFATTARE", "eht_larm", f"/eht/arenden/{aid}")
+    amne = HUVUDMAN_AMNE[sort]
+    till = huvudman_mottagare(conn)
+    fel = [f for f in (_mejla(a, amne, f"{amne}.\n\nLogga in och läs: {_lank(f'/huvudman/{rid}')}\n\n"
+                                       "Av hänsyn till sekretessen står inga namn i mejlet.", HUVUDMAN_AVSANDARE[sort])
+                       for a in till) if f]
+    for r in rektorer:
+        _mejla(r["epost"], amne, f"{amne}.\n\n{_lank(f'/eht/arenden/{aid}')}", "Larm")
+    if not till:
+        text = ("Det är sparat, men huvudmannen har ingen e-postadress än (Inställningar, Elevhälsan). Huvudmannen ser det "
+                "när hen loggar in." if conn.execute("SELECT 1 FROM anvandare WHERE roll = 'HUVUDMAN' AND aktiv = 1").fetchone()
+                else "Det är sparat i ärendet, men huvudmannen har varken e-postadress eller konto än. Be systemadmin lägga "
+                     "in dem under Inställningar, och meddela huvudmannen själv så länge.")
+    elif fel:
+        text = f"Det är sparat, men mejlet till huvudmannen kunde inte skickas ({fel[0]}). Meddela huvudmannen själv."
+    else:
+        text = "Huvudmannen har fått ett mejl med länk. Inga namn står i mejlet."
+    if sort == "LARM" and rektorer:
+        text += " Rektorn har fått en notis."
+    return rid, text
+
+
+def _krankningens_varden(conn, arende):
+    """Det anmälan till huvudmannen säger, ur ärendet: när det hände och vad det gäller (ur Dokumentera vad som hände
+    eller anmälan på webben), och om utredningen har börjat (någon har tagit ärendet)."""
+    varden = M.tomma_varden("ANMAL_HUVUDMAN")
+    kallor = [json.loads(arende["anmalan_data"]) if arende.get("anmalan_data") else {}]
+    for r in conn.execute("SELECT data FROM arende_uppgift WHERE arende_id = ? AND data IS NOT NULL ORDER BY id", (arende["id"],)):
+        d = json.loads(r["data"]) or {}
+        kallor.append(d.get("varden") or d.get("utkast") or {})
+    for k in kallor:
+        for n in ("datum", "allvar"):
+            if k.get(n) and not varden.get(n):
+                varden[n] = k[n]
+    if varden.get("allvar") not in M.ALLVAR:
+        varden["allvar"] = ""
+    varden["utredning_startad"] = "Ja" if arende.get("tilldelad_id") else "Nej"
+    return varden
+
+
+def anmal_krankning(conn, user, aid):
+    """Rektorn anmäler kränkningen till huvudmannen (skollagen 6 kap. 10 §) med ett klick: anmälan blir en handling i
+    ärendet, huvudmannen får mejlet och rektorns uppgift Anmäl till huvudmannen blir gjord."""
+    from .service import uppgift_klar
+    arende = _arende(conn, aid)
+    if arende["typ"] != "KRANKNING":
+        raise HTTPException(400, "Bara en kränkning anmäls till huvudmannen här.")
+    if huvudman_anmalan(conn, aid):
+        raise HTTPException(409, "Kränkningen är redan anmäld till huvudmannen.")
+    data = _krankningens_varden(conn, arende)
+    hid = _spara_handling(conn, user, arende, "ANMAL_HUVUDMAN", data)
+    rid, text = till_huvudmannen(conn, user, arende, "KRANKNING", data, handling_id=hid)
+    for u in conn.execute("SELECT id, data FROM arende_uppgift WHERE arende_id = ? AND mall = 'ANMAL_HUVUDMAN' "
+                          "AND klar_at IS NULL", (aid,)).fetchall():
+        with conn:
+            _spara_data(conn, u["id"], {**(json.loads(u["data"]) if u["data"] else {}), "varden": data, "handling_id": hid,
+                                        "av": user["id"], "at": _nu().isoformat(timespec="seconds"), "resultat": text})
+        uppgift_klar(conn, aid, u["id"], aktor=("ANVANDARE", str(user["id"])))
+    return text
+
+
+def att_anmala_huvudman(conn):
+    """Rektorns lista på Idag (användaren 2026-10-24 kväll, som Att granska): öppna kränkningar som inte är anmälda till
+    huvudmannen, och öppna steg Anmäl till huvudmannen om frånvaro."""
+    ut = [{"arende_id": r["id"], "arende_nr": r["arende_nr"], "sort": "Kränkning", "sedan": r["skapad"],
+           "lank": f"/eht/arenden/{r['id']}#huvudman-ruta"} for r in conn.execute(
+        "SELECT a.id, a.arende_nr, a.oppnad_at AS skapad FROM arende a WHERE a.typ = 'KRANKNING' "
+        "AND a.status = 'OPPEN' AND NOT EXISTS (SELECT 1 FROM huvudman_anmalan h WHERE h.arende_id = a.id "
+        "AND h.sort = 'KRANKNING') ORDER BY a.id")]
+    ut += [{"arende_id": r["arende_id"], "arende_nr": r["arende_nr"], "sort": "Frånvaro", "sedan": r["skapad_at"],
+            "lank": f"/eht/arenden/{r['arende_id']}/uppgifter/{r['id']}"} for r in conn.execute(
+        "SELECT u.id, u.arende_id, u.skapad_at, a.arende_nr FROM arende_uppgift u JOIN arende a ON a.id = u.arende_id "
+        "WHERE u.mall = 'ANMAL_HUVUDMAN_FRANVARO' AND u.klar_at IS NULL AND a.status = 'OPPEN' ORDER BY u.id")]
+    return ut
+
+
+def huvudman_rad(conn, r):
+    """En anmälan eller ett larm som huvudmannen ser: vad, när, vem som skickade (rollen), valen i anmälan och ärendets
+    läge. Inga namn och ingen fritext."""
+    r = dict(r)
+    a = conn.execute("SELECT arende_nr, typ, status, avslutad_at FROM arende WHERE id = ?", (r["arende_id"],)).fetchone()
+    av = conn.execute("SELECT roll FROM anvandare WHERE id = ?", (r["skickad_av"],)).fetchone()
+    from .service import ARENDE_TYPER
+    d = json.loads(r["data"]) if r["data"] else {}
+    steg = [{"titel": M.MALLAR[u["mall"]]["titel"], "klar": (u["klar_at"] or "")[:10] or None}
+            for u in conn.execute("SELECT mall, klar_at FROM arende_uppgift WHERE arende_id = ? AND mall IS NOT NULL "
+                                  "ORDER BY id", (r["arende_id"],)) if u["mall"] in M.MALLAR]
+    return {**r, "sort_text": HUVUDMAN_SORT[r["sort"]], "arende_nr": a["arende_nr"] if a else "",
+            "typ_text": ARENDE_TYPER.get(a["typ"], a["typ"]) if a else "", "oppet": bool(a) and a["status"] == "OPPEN",
+            "avslutat": (a["avslutad_at"] or "")[:10] if a else "",
+            "av": "Rektorn" if av and av["roll"] == "BESLUTSFATTARE" else "Elevhälsan",
+            "falt": [(etikett, d[k]) for k, etikett in HUVUDMAN_FALT if d.get(k)], "steg": steg}
+
 def verkan(conn, user, arende, uppgift, data):
     """Det som knappen gör utöver att spara. Returnerar en kort text om vad som hände (visas för användaren)."""
     from .service import arbetsdagar_fram, uppgift_lagg_till
@@ -169,14 +313,12 @@ def verkan(conn, user, arende, uppgift, data):
                 _notis(conn, r["id"], "BESLUTSFATTARE", "eht_informera_rektor_skada", f"/eht/arenden/{aid}")
         return f"Rektorn har fått en notis i diariet ({len(rektorer)} {'person' if len(rektorer) == 1 else 'personer'})."
     if sort == "anmal_huvudman":
-        from .skolregister import installning
-        till = installning(conn, "eht_huvudman_epost")
-        fel = _mejla(till, f"Anmälan till huvudmannen: ärende {arende['arende_nr']}",
-                     f"Rektorn anmäler {M.MALLAR[uppgift['mall']]['dokument'].lower().replace('anmälan till huvudmannen ', '')}.\n\n"
-                     f"Anmälan finns i diariet: {_lank(f'/eht/arenden/{aid}')}\n\nInga namn står i det här mejlet.",
-                     "Anmälan till huvudmannen")
-        return "Anmälan är sparad och skickad till huvudmannen." if not fel else \
-            f"Anmälan är sparad i ärendet. Den kunde inte mejlas ({fel}): skicka den till huvudmannen själv."
+        # Huvudmannen ser anmälan när hen loggar in (roll HUVUDMAN) och får ett mejl med bara länken (2026-10-24 kväll).
+        hsort = "FRANVARO" if uppgift["mall"] == "ANMAL_HUVUDMAN_FRANVARO" else "KRANKNING"
+        if huvudman_anmalan(conn, aid, hsort):
+            return "Anmälan till huvudmannen var redan gjord."
+        return "Anmälan är sparad. " + till_huvudmannen(conn, user, arende, hsort, data,
+                                                        handling_id=uppgift.get("handling_id"))[1]
     if sort == "atgarder":
         for r in data.get("atgarder", []):
             uppgift_lagg_till(conn, aid, M.atgard_text(r)[:200], arende["tilldelad_id"] or user["id"], r["senast"],
@@ -416,7 +558,7 @@ ANMAL_GRUPPER = (
         ("ELEVHALSA", "Annan oro för en elev", "ELEVHALSA", "Anmälan om oro för en elev"),
     )),
     ("Annat som har hänt", (
-        ("SKADEGORELSE", "Skadegörelse, klotter eller stöld", "SKADEGORELSE", "Anmälan om skadegörelse eller stöld"),
+        # Skadegörelse är inte elevhälsans (användaren 2026-10-24 kväll); den anmäls till registratorn som förut.
         ("OLYCKA", "En olycka eller ett tillbud där en elev skadades eller kunde ha skadats", "OLYCKA",
          "Anmälan om olycka eller tillbud"),
         ("KLAGOMAL", "Klagomål på skolan eller utbildningen", "KLAGOMAL", "Klagomål via webben"),
@@ -629,6 +771,82 @@ def register(app):
     def user_for(request):
         return require_role(request, *ROLLER)
 
+    @app.post("/api/eht/arenden/{id}/huvudman")
+    async def eht_huvudman_anmal(request: Request, id: int):
+        """Rektorn anmäler kränkningen till huvudmannen med ett klick (skollagen 6 kap. 10 §, användaren 2026-10-24
+        kväll). Bara BESLUTSFATTARE."""
+        user = require_role(request, "BESLUTSFATTARE")
+        conn = get_db()
+        try:
+            text = anmal_krankning(conn, user, id)
+            return JSONResponse({"ok": True, "text": text}, headers={"HX-Redirect": f"/eht/arenden/{id}?huvudman=1#huvudman-ruta"})
+        finally:
+            conn.close()
+
+    @app.post("/api/eht/arenden/{id}/larm")
+    async def eht_larm(request: Request, id: int):
+        """Larma om ett allvarligt elevärende: rektorn och huvudmannen får en notis och ett mejl med bara länken
+        (användaren 2026-10-24 kväll). skal är ett av LARM_SKAL."""
+        user = user_for(request)
+        form = await request.form()
+        skal = str(form.get("skal") or "")
+        if skal not in LARM_SKAL:
+            raise HTTPException(400, "Välj varför du larmar.", headers={"X-Fel-Falt": "skal"})
+        conn = get_db()
+        try:
+            arende = _arende(conn, id)
+            if conn.execute("SELECT 1 FROM huvudman_anmalan WHERE arende_id = ? AND sort = 'LARM' AND sedd_at IS NULL",
+                            (id,)).fetchone():
+                raise HTTPException(409, "Det finns redan ett larm om ärendet som huvudmannen inte har läst.")
+            _, text = till_huvudmannen(conn, user, arende, "LARM", skal=skal)
+            return JSONResponse({"ok": True, "text": text}, headers={"HX-Redirect": f"/eht/arenden/{id}?larm=1#larm"})
+        finally:
+            conn.close()
+
+    @app.get("/huvudman")
+    async def huvudman_sida(request: Request):
+        """Huvudmannens sida: anmälningarna och larmen, nyast först. Bara rollen HUVUDMAN."""
+        user = require_role(request, "HUVUDMAN")
+        conn = get_db()
+        try:
+            rader = [huvudman_rad(conn, r) for r in conn.execute("SELECT * FROM huvudman_anmalan ORDER BY id DESC LIMIT 500")]
+            html = render_template("huvudman.html", {"active": "huvudman", "user": user, "rader": rader})
+            return Response(html, media_type="text/html")
+        finally:
+            conn.close()
+
+    @app.get("/huvudman/{rid}")
+    async def huvudman_visa(request: Request, rid: int):
+        user = require_role(request, "HUVUDMAN")
+        conn = get_db()
+        try:
+            r = conn.execute("SELECT * FROM huvudman_anmalan WHERE id = ?", (rid,)).fetchone()
+            if not r:
+                raise HTTPException(404, "Anmälan finns inte.")
+            html = render_template("huvudman_anmalan.html", {"active": "huvudman", "user": user, "r": huvudman_rad(conn, r)})
+            return Response(html, media_type="text/html")
+        finally:
+            conn.close()
+
+    @app.post("/api/huvudman/{rid}/last")
+    async def huvudman_last(request: Request, rid: int):
+        """Huvudmannen har läst anmälan eller larmet. Rektorn ser det i ärendet."""
+        from .db import logg
+        user = require_role(request, "HUVUDMAN")
+        conn = get_db()
+        try:
+            with conn:
+                n = conn.execute("UPDATE huvudman_anmalan SET sedd_at = ?, sedd_av = ? WHERE id = ? AND sedd_at IS NULL",
+                                 (_nu().isoformat(timespec="seconds"), user["id"], rid)).rowcount
+                if n:
+                    logg(conn, "ANVANDARE", "UPDATE", "huvudman_anmalan", rid, efter=json.dumps({"sedd": True}),
+                         kanal="huvudman", aktor_id=str(user["id"]))
+            if not n and not conn.execute("SELECT 1 FROM huvudman_anmalan WHERE id = ?", (rid,)).fetchone():
+                raise HTTPException(404, "Anmälan finns inte.")
+            return Response(status_code=204, headers={"HX-Refresh": "true"})
+        finally:
+            conn.close()
+
     @app.get("/eht/arenden/{id}/uppgifter/{uid}")
     async def eht_uppgift_sida(request: Request, id: int, uid: int):
         from .service import deltagar_lista
@@ -638,6 +856,10 @@ def register(app):
         try:
             arende = _arende(conn, id, oppet=False)
             u = _uppgift(conn, id, uid)
+            # Rektorn anmäler kränkningen med ett klick i ärendet (2026-10-24 kväll), inte med ett formulär.
+            if u["mall"] == "ANMAL_HUVUDMAN" and not u["klar_at"] and user["roll"] == "BESLUTSFATTARE":
+                from fastapi.responses import RedirectResponse
+                return RedirectResponse(f"/eht/arenden/{id}#huvudman-ruta", status_code=303)
             varden, kalla = forifyll(conn, arende, u)
             personal = [r[0] for r in conn.execute(
                 "SELECT namn FROM person WHERE typ = 'PERSONAL' AND aktiv = 1 UNION SELECT namn FROM anvandare "
@@ -648,7 +870,7 @@ def register(app):
                 # gjord: formuläret är låst (gjort, eller rektorns steg för någon annan); klar: uppgiften är gjord.
                 "kalla": kalla, "gjord": bool(u["klar_at"]) or M.bara_rektorn(u["mall"], user), "klar": bool(u["klar_at"]),
                 "rektorns_las": not u["klar_at"] and M.bara_rektorn(u["mall"], user),
-                "pagar": uid in eht_ai.PAGAR, "fragor_falt": M.fragor_falt(u["mall"]),
+                "pagar": uid in eht_ai.PAGAR, "fragor_falt": M.fragor_falt(u["mall"]), "rader_max": M.RADER_MAX,
                 "deltagare": deltagare, "personal": personal,
                 "oppet": arende["status"] == "OPPEN", "utkast_at": u["data_"].get("utkast_at"),
                 "idag": _nu().strftime("%Y-%m-%d"), "ai_falt": M.grund_falt(u["mall"]), "svar_falt": M.svar_falt(u["mall"]),
@@ -695,7 +917,7 @@ def register(app):
                 raise HTTPException(400, text + (f" ({len(fel)} fält behöver fyllas i.)" if len(fel) > 1 else ""),
                                     headers={"X-Fel-Falt": falt})
             hid = _spara_handling(conn, user, arende, u["mall"], data)
-            resultat = verkan(conn, user, arende, u, data)
+            resultat = verkan(conn, user, arende, {**u, "handling_id": hid}, data)
             with conn:
                 _spara_data(conn, uid, {**u["data_"], "varden": data, "handling_id": hid, "av": user["id"],
                                         "at": _nu().isoformat(timespec="seconds"), "resultat": resultat})

@@ -161,7 +161,7 @@ def test_fel_roll_far_inte_be_om_steg_tva(env):
 
 def test_ai_stodet_kontrollerar_vem_som_sa_vad(env, monkeypatch):
     """Användaren 2026-10-24: AI-stödet blandade ihop vem som sa "jag skojade bara". Ett andra anrop kontrollerar texten
-    mot svaren, rättar och visar vad det rättade. Svarar kontrollen inte, säger sidan det."""
+    mot svaren och rättar (vad det rättade visas inte, användaren 2026-10-24 kväll). Svarar kontrollen inte, säger sidan det."""
     from diarium import agent
     client, db = env
     logga_in(client, "EHT")
@@ -185,8 +185,11 @@ def test_ai_stodet_kontrollerar_vem_som_sa_vad(env, monkeypatch):
     assert s.find("textarea", attrs={"name": "vad"}).get_text() == "Max tog Veras mössa. Max sa att han skojade."
     assert s.find("textarea", attrs={"name": "motivering"}).get_text().strip() == "Skolans slutsats:\noklart.", \
         "ett tomt fält i kontrollens svar: texten står kvar"
-    k = s.select_one("details#ai-kontroll")
-    assert "rättade 1 sak" in k.summary.get_text() and "Det var Max, inte Vera" in k.get_text()
+    # Ändrat medvetet 2026-10-24 kväll (användaren: "Det behöver aldrig informeras om ... att AI:n självkontroll
+    # åtgärdat något"): vad kontrollen rättade syns inte på sidan, det står bara i uppgiftens data.
+    assert not s.select_one("#ai-kontroll") and "rättade" not in s.get_text()
+    assert json.loads(rader(db, "SELECT data FROM arende_uppgift WHERE id = ?", (uid,)))["kontroll"]["andringar"] == [
+        "Det var Max, inte Vera, som sa att han skojade."]
 
     async def tyst(prompt, system, schema, tank=False):
         if "pastaenden" in schema["properties"]:

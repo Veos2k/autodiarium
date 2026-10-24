@@ -873,7 +873,7 @@ ARENDE_TYPER = {
 BEGARAN_TYPER = {"BEGARAN_TF": "Begäran om allmän handling", "BEGARAN_GDPR": "Begäran om registerutdrag (GDPR)"}
 # Elevärenden (elevärendemodulen 2026-10-21): ärenden om en elev, som någon ska ta hand om och avsluta med ett
 # skrivet resultat. Allmän, avtal, personal, tillsyn och antagning är inte elevärenden; begäran har sitt eget flöde.
-ELEVARENDE_TYPER = ("KRANKNING", "KLAGOMAL", "ELEVHALSA", "FRANVARO", "OLYCKA", "SKADEGORELSE")  # också i bladdra
+ELEVARENDE_TYPER = ("KRANKNING", "KLAGOMAL", "ELEVHALSA", "FRANVARO", "OLYCKA")  # också i bladdra; SKADEGORELSE är diariets
 # Vem som arbetar i ett elevärende: elevhälsoteamet och rektorn (beslutsfattaren), aldrig registratorn eller revisorn
 # (användaren 2026-10-21, docs/plan/2026-10-21_eht.md E4–E6). Andra ärenden sköts av registratorn och rektorn.
 ELEVARENDE_ROLLER = ("BESLUTSFATTARE", "EHT")
@@ -912,14 +912,8 @@ UPPGIFTSMALLAR = {
         ("Anmäl till huvudmannen att en utredning har börjat (7 kap. 19 a §)", 3, "ANMAL_HUVUDMAN_FRANVARO", "rektor"),
         ("Följ upp att eleven är i skolan igen", 25, "FOLJ_UPP_FRANVARO", None),
     ),
-    # Användaren 2026-10-23. Skollagen 5 kap. 9 § (lag 2025:729): en allvarligare förseelse utreds, i samråd med
-    # vårdnadshavarna; 10 §: åtgärder så att eleven ändrar sitt beteende.
-    "SKADEGORELSE": (
-        ("Dokumentera skadan och informera rektorn", 0, "DOKUMENTERA_SKADA", None),
-        ("Utred vad som har hänt: låt eleven berätta, samråd med vårdnadshavarna (skollagen 5 kap. 9 §)", 5, "UTRED_SKADA", None),
-        ("Bestäm åtgärder så att eleven ändrar sitt beteende (skollagen 5 kap. 10 §)", 10, "ATGARDER_SKADA", None),
-        ("Följ upp att åtgärderna har hjälpt", 25, "FOLJ_UPP_SKADA", None),
-    ),
+    # Skadegörelse (5 kap. 9–10 §§) var ett elevärende 2026-10-23–24. Användaren 2026-10-24 kväll: "skadegörelse är inget
+    # för elevhälsan"; det är ett vanligt ärende i diariet så länge, utan elevhälsans uppgifter.
 }
 
 
@@ -957,6 +951,17 @@ def _lagg_uppgiftsmall(conn, arende_id, typ, nu, aktor, ansvarig=None):
         logg(conn, aktor[0], "CREATE", "arende_uppgift", cur.lastrowid,
              efter=json.dumps({"text": text, "ansvarig": gor, "tidsmal_at": dag, "mall": typ}, ensure_ascii=False),
              kanal="arende_uppgift", aktor_id=aktor[1])
+    # Rektorn kan anmäla kränkningen till huvudmannen innan någon har tagit ärendet (2026-10-24 kväll). Då är steget
+    # gjort redan när det kommer.
+    h = conn.execute("SELECT skickad_at, skickad_av, handling_id, data FROM huvudman_anmalan WHERE arende_id = ? "
+                     "AND sort = 'KRANKNING' ORDER BY id LIMIT 1", (arende_id,)).fetchone()
+    if h:
+        conn.execute("UPDATE arende_uppgift SET klar_at = ?, klar_av = ?, data = ? WHERE arende_id = ? "
+                     "AND mall = 'ANMAL_HUVUDMAN' AND klar_at IS NULL",
+                     (h["skickad_at"], h["skickad_av"], json.dumps({
+                         "varden": json.loads(h["data"] or "{}"), "handling_id": h["handling_id"], "av": h["skickad_av"],
+                         "at": h["skickad_at"], "resultat": f"Rektorn anmälde kränkningen till huvudmannen {h['skickad_at'][:10]}."},
+                         ensure_ascii=False), arende_id))
 
 
 
@@ -2181,6 +2186,10 @@ NOTIS_TEXT = {
     "eht_informera_rektor": "Elevhälsoteamet informerar dig om kränkande behandling. Anmäl till huvudmannen.",
     "eht_informera_rektor_skada": "Elevhälsoteamet informerar dig om skadegörelse. Se till att saken utreds (skollagen 5 kap. 9 §).",
     "eht_ny_anmalan": "En ny anmälan om en elev har kommit in. Ta ärendet i EHT.",
+    "eht_larm": "Elevhälsan larmar om ett allvarligt elevärende. Läs i ärendet.",
+    "huvudman_krankning": "Rektorn har anmält en kränkning till huvudmannen.",
+    "huvudman_franvaro": "Rektorn har anmält att en utredning av en elevs frånvaro har börjat.",
+    "huvudman_larm": "Elevhälsan larmar om ett allvarligt elevärende.",
     "begaran_forslag_misslyckades": "AI-stödet kunde inte ta fram förslag till en begäran. Sök handlingar själv.",
     "klassning_misslyckades": "AI-stödet kunde inte föreslå uppgifterna för en handling. Det försöker igen om en "
                               "stund. Du kan också fylla i uppgifterna själv.",

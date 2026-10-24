@@ -2201,3 +2201,53 @@ document.addEventListener('click', e => {
     if (pagaende) starta(pagaende.nr);
     else if (document.body.dataset.turAuto === '1') starta(0);
 })();
+
+
+// Rader i elevhälsans formulär (samtal, frågor, åtgärder): "Lägg till samtal" lägger till en rad ur en <template>,
+// "Ta bort" tar bort raden, så många som behövs (användaren 2026-10-24 kväll). Raderna numreras om så att namnen
+// alltid är samtal-0-, samtal-1-, ... utan hål, och rubrikerna "Samtal 1", "Samtal 2".
+(function () {
+    const numrera = fs => {
+        const namn = fs.dataset.rader;
+        const re = new RegExp('^(f-)?(rad-)?' + namn + '-(\\d+|__I__)');
+        fs.querySelectorAll(':scope > .eht-rad').forEach((rad, i) => {
+            rad.querySelectorAll('[name], [id], [for], [aria-labelledby]').forEach(el => {
+                ['name', 'id', 'for', 'aria-labelledby'].forEach(a => {
+                    const v = el.getAttribute(a);
+                    if (v) el.setAttribute(a, v.replace(re, (m, f, r) => (f || '') + (r || '') + namn + '-' + i));
+                });
+            });
+            const v = rad.getAttribute('aria-labelledby');
+            if (v) rad.setAttribute('aria-labelledby', v.replace(re, 'rad-' + namn + '-' + i));
+            const nr = rad.querySelector('.eht-rad-nr');
+            if (nr) nr.textContent = i + 1;
+        });
+        const max = +fs.dataset.raderMax || 30;
+        const ny = fs.querySelector('[data-rad-ny]');
+        if (ny) ny.hidden = fs.querySelectorAll(':scope > .eht-rad').length >= max;
+    };
+    document.addEventListener('click', e => {
+        const ny = e.target.closest && e.target.closest('[data-rad-ny]');
+        if (ny) {
+            const fs = ny.closest('fieldset[data-rader]');
+            const mall = document.getElementById('rad-mall-' + fs.dataset.rader);
+            const rad = mall.content.firstElementChild.cloneNode(true);
+            fs.insertBefore(rad, mall);
+            numrera(fs);
+            const f = rad.querySelector('input, select, textarea');
+            if (f) f.focus();
+            return;
+        }
+        const bort = e.target.closest && e.target.closest('[data-rad-bort]');
+        if (bort) {
+            const fs = bort.closest('fieldset[data-rader]');
+            const rad = bort.closest('.eht-rad');
+            const nasta = rad.nextElementSibling;
+            rad.remove();
+            numrera(fs);
+            const fokus = (nasta && nasta.classList.contains('eht-rad') ? nasta.querySelector('input, select, textarea') : null)
+                || fs.querySelector('[data-rad-ny]');
+            if (fokus) fokus.focus();
+        }
+    });
+})();

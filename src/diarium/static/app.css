@@ -2386,3 +2386,9 @@ details.eht-utokad > summary { cursor: pointer; font-weight: 600; }
 details.eht-utokad[open] > summary { margin-bottom: .5rem; }
 .eht-fragor-steg { margin-bottom: .75rem; }
 .notis.eht-ai-pagar { display: flex; align-items: center; gap: .5rem; }
+
+/* Rader som går att lägga till och ta bort (2026-10-24 kväll). */
+.eht-rad-huvud { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; grid-column: 1 / -1; }
+.eht-rad-huvud .eht-rad-rubrik { margin: 0; }
+.eht-rad-bort { font-size: .9rem; }
+.eht-rad-ny { margin-top: .5rem; }

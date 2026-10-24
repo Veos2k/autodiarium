@@ -9,6 +9,7 @@ Every person who logs in has one role. The role decides which pages they see and
 | Registrar | `ADMIN` | Registrator | The person who keeps the diarium: registration, requests, operator details, fees, delegation, plan, law wiki |
 | Decision-maker | `BESLUTSFATTARE` | Beslutsfattare | The principal (*rektor*) or the head of the operator |
 | Student health team | `EHT` | Elevhälsoteamet | Works only with student cases, in its own portal (`/eht`). Sees and decides nothing in the diarium |
+| Governing body | `HUVUDMAN` | Huvudmannen | The person at the operator (*huvudman*) who receives the principal's reports. Sees only the reports and alarms sent to the governing body, at `/huvudman`: what, when and how far the school has come. Never names or free text |
 | Auditor | `REVISOR` | Revisor | Checks the log. Can search and browse the register entries; opens a file only with a stated reason, which is logged. Cannot change anything. |
 
 The AI assistant has **no role** in the web interface. It works only through the [MCP tools](mcp-tools.md), and it
@@ -40,7 +41,7 @@ login code). – = no.
 
 ### Student cases (EHT)
 
-A student case (*elevärende*: KRANKNING, KLAGOMAL, ELEVHALSA, FRANVARO, OLYCKA, SKADEGORELSE) is worked on by the student health team
+A student case (*elevärende*: KRANKNING, KLAGOMAL, ELEVHALSA, FRANVARO, OLYCKA) is worked on by the student health team
 and the principal in the EHT portal (`/eht`), not in the diarium (user decision 2026-10-21,
 [plan](../plan/2026-10-21_eht.md)). The registrar sees the case's number, heading, status and documents, never its
 participants, tasks, owner or closing note.
@@ -56,12 +57,28 @@ participants, tasks, owner or closing note.
 | Close the case when all tasks are done, with a written result (not a decision) | ✓ | ✓ | – | – |
 | Student cards, staff cards and guardians (add by hand, or import from InfoMentor in Settings) | ✓ | ✓ | Import only | – |
 | *Fråga AI* about student cases (`eht_chatt.py`; no diarium content, no free text from the forms) | ✓ | ✓ (on `/eht` pages) | – | – |
+| Report a kränkning to the governing body (*Skicka till huvudmannen*, skollagen 6 kap. 10 §) | – | ✓ | – | – |
+| Raise an alarm about a serious case to the principal and the governing body (*Larma*) | ✓ | ✓ | – | – |
 | Decide anything that can be appealed | – | D | – | – |
 | See the diarium (Idag, Sök, Bläddra, documents outside student cases) | – | ✓ | ✓ | Read only |
+
+Skadegörelse (SKADEGORELSE) is a normal case in the diarium since 2026-10-24 (user: "skadegörelse är inget för
+elevhälsan").
 
 Every other page sends an EHT user to `/eht`, and every other API route answers 403 (`EHT_VAGAR` in `auth.py`). The law
 wiki (`/wiki`) is open to EHT, because the chat cites it. The
 team never gets the right to decide: a person who becomes EHT loses it.
+
+### The governing body (HUVUDMAN)
+
+The principal reports a kränkning to the governing body with one click on the student case (skollagen 6 kap. 10 §), and
+the student health team or the principal can raise an alarm about a serious case (user decision 2026-10-24,
+[plan](../plan/2026-10-24_natt_huvudman_larm.md)). The governing body gets a mail with only a link. With a `HUVUDMAN`
+account it sees, at `/huvudman`: the kind of report or the alarm's reason, the case number, when it happened, what it
+concerns, whether the investigation has started, the school's steps and whether the case is closed. It never sees
+names, free text, documents or participants; to know more it asks the principal. It can mark a report as read; the
+principal sees that in the case. Every other page sends a `HUVUDMAN` user to `/huvudman`, and every other API route
+answers 403 (`HUVUDMAN_VAGAR` in `auth.py`).
 
 ### Requests and decisions
 

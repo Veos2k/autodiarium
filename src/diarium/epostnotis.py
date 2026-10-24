@@ -42,7 +42,7 @@ def _lank(user):
 
 
 def _steg_text(punkter):
-    from .guide import FASER
+    from .guide import FAS_NAMN as FASER
     antal = {}
     for p in punkter:
         antal[p["fas"]] = antal.get(p["fas"], 0) + 1

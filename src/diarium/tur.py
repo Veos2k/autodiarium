@@ -12,7 +12,7 @@ korta meningar, vanliga ord, säg vad man ser och vad man gör ("Klicka …"), i
 """
 
 ROLL_NAMN = {"ADMIN": "registrator", "SYSADMIN": "systemadministratör", "BESLUTSFATTARE": "rektor (beslutsfattare)",
-             "REVISOR": "revisor", "EHT": "elevhälsoteamet"}
+             "REVISOR": "revisor", "EHT": "elevhälsoteamet", "HUVUDMAN": "huvudmannen"}
 
 
 def _s(sida, mal, rubrik, text):

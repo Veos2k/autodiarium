@@ -37,9 +37,10 @@ def test_bara_rektorn_skickar_anmalan_till_huvudmannen(env):
     assert client.post(vag + "/ai", headers=cid(client)).status_code == 403
     assert rader(db, "SELECT klar_at FROM arende_uppgift WHERE id = ?", (uid,)) is None
     # Rektorn skickar.
+    # Rektorn skickar: sidan leder till ärendet, där rektorn skickar med ett klick (2026-10-24 kväll); formulärets
+    # väg tar fortfarande emot det.
     byt(client, "BESLUTSFATTARE")
-    s = sida(client, aid, uid)
-    assert not s.select_one("#rektorns-steg") and s.select_one("#eht-formular button[type=submit]")
+    assert client.get(f"/eht/arenden/{aid}/uppgifter/{uid}", follow_redirects=False).status_code == 303
     assert client.post(vag, data=HUVUDMAN, headers=cid(client)).status_code == 200
     assert rader(db, "SELECT klar_at FROM arende_uppgift WHERE id = ?", (uid,)) is not None
 

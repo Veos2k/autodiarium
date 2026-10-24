@@ -125,7 +125,7 @@ def test_databas_utan_eht_far_rollen(tmp_path):
     with c:
         c.execute("PRAGMA foreign_keys=OFF")
         c.execute("DROP TABLE anvandare")
-        c.execute(sql.replace(",'EHT'", ""))
+        c.execute(sql.replace(",'EHT'", "").replace(",'HUVUDMAN'", ""))
         c.execute("INSERT INTO anvandare (namn, roll) VALUES ('Sam', 'SYSADMIN'), ('Rita', 'ADMIN')")
     c.close()
     c = connect(p)
@@ -134,5 +134,6 @@ def test_databas_utan_eht_far_rollen(tmp_path):
                                                                                          ("Rita", "ADMIN")]
     with c:
         c.execute("INSERT INTO anvandare (namn, roll) VALUES ('Eva', 'EHT')")
+        c.execute("INSERT INTO anvandare (namn, roll) VALUES ('Hugo', 'HUVUDMAN')")  # rollen från 2026-10-24 kväll
     assert c.execute("SELECT COUNT(*) FROM audit_logg WHERE tabell = 'anvandare' AND efter LIKE '%SYSADMIN%'").fetchone()[0] == 0
     c.close()
