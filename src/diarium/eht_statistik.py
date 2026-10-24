@@ -39,7 +39,8 @@ def _i_lasar(s, ar):
 
 
 def lasar_val(conn, typer, idag):
-    ar = {lasar_for(idag)}
+    """Läsåren att välja bland: de som har elevärenden, och alltid det här och förra läsåret (att jämföra med)."""
+    ar = {lasar_for(idag), lasar_for(idag) - 1}
     for (s,) in conn.execute(f"SELECT oppnad_at FROM arende WHERE typ IN ({','.join('?' * len(typer))})", typer):
         if _dag(s):
             ar.add(lasar_for(_dag(s)))
