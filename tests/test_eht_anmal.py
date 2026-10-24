@@ -1,5 +1,7 @@
 """Anmälan utan konto (användaren 2026-10-21): personal utan konto anmäler på webben, ett elevärende skapas och
-anmälan sparas som en handling så att elevhälsan kan agera direkt. Allt via HTTP (AGENTS.md T1)."""
+anmälan sparas som en handling så att elevhälsan kan agera direkt. Användaren 2026-10-24: AI först, så få fält som
+möjligt; AI-stödet sorterar och fyller i enligt mallen, och anmälarens egna ord står kvar ordagrant.
+Allt via HTTP (AGENTS.md T1)."""
 import json
 import os
 import sqlite3
@@ -18,40 +20,84 @@ def nollstall():
     eht._ANMAL_SENASTE.clear()
 
 
-ANMALAN = {"typ": "KRANKNING", "roll": "Personal", "namn": "Ola Idrott", "kontakt": "ola@skola.se", "datum": "2026-10-20",
-           "plats": "Idrottshallen", "former": ["Ord (verbalt)"], "elever": "Vera Vaskadotter 7A",
-           "vad": "Vera blev kallad fula ord i omklädningsrummet av två elever.", "direkt": "Jag pratade med dem."}
+ANMALAN = {"roll": "Personal", "namn": "Ola Idrott", "kontakt": "ola@skola.se",
+           "vad": "Vera Vaskadotter i 7A blev kallad fula ord i omklädningsrummet vid idrottshallen av två elever. "
+                  "Jag pratade med dem direkt."}
+FORMULAR = {"datum": "2026-10-20", "allvar": "Eleven upplever sig kränkt", "plats": "Idrottshallen", "former": ["Ord (verbalt)"],
+            "vad": "Anmälaren berättar att Vera Vaskadotter blev kallad fula ord av två elever.", "direkt": "Ola pratade med eleverna."}
 
 
-def test_anmalan_utan_konto_blir_ett_elevarende(env):
-    client, db = env
-    s = BeautifulSoup(client.get("/anmal").text, "html.parser")
-    assert s.find("form", action="/anmal") and s.find("input", attrs={"name": "webbplats"}), "Formuläret finns utan inloggning"
-    r = client.post("/anmal", data=ANMALAN)
+def falsk_ai(monkeypatch, sort="KRANKNING", sort_text="", formular=None, andringar=(), anrop=None):
+    """AI-stödet i testerna: sorten, det första formuläret enligt mallen, och kontrollen. anrop: lista som får
+    (vad, schema) för varje anrop."""
+    from diarium import agent
+
+    async def ask_llm(prompt, system, schema, tank=False):
+        p = schema["properties"]
+        if anrop is not None:
+            anrop.append(("sort" if "sort" in p else "kontroll" if "pastaenden" in p else "formular", schema, prompt))
+        if "sort" in p:
+            return {"sort": sort, "sort_text": sort_text, "sammanfattning": "Anmälaren berättar att en elev blev illa behandlad."}
+        if "pastaenden" in p:
+            return {"pastaenden": [], "andringar": list(andringar),
+                    **({k: "Rättad: " + v for k, v in ((k, "x") for k in p if k not in ("pastaenden", "andringar"))} if andringar else {})}
+        return {k: v for k, v in (formular if formular is not None else FORMULAR).items() if k in p}
+    monkeypatch.setattr(agent, "ask_llm", ask_llm)
+
+
+def _skicka(client, db, data=None):
+    r = client.post("/anmal", data=data or ANMALAN)
     assert r.status_code == 200, r.text[:300]
     nr = BeautifulSoup(r.text, "html.parser").find(id="anmal-nr").get_text()
-    a = sqlite3.connect(db).execute("SELECT id, typ, rubrik, tilldelad_id FROM arende WHERE arende_nr = ?", (nr,)).fetchone()
-    aid, typ, rubrik, ansvarig = a
-    assert typ == "KRANKNING" and ansvarig is None, "Ett nytt elevärende utan ansvarig: elevhälsan tar det"
+    return rader(db, "SELECT id FROM arende WHERE arende_nr = ?", (nr,))
+
+
+def test_formularet_har_sa_fa_falt_som_mojligt(env):
+    """Användaren 2026-10-24: "väldigt få anmäler något om det ser avancerat och svårt ut"."""
+    client, db = env
+    s = BeautifulSoup(client.get("/anmal").text, "html.parser")
+    form = s.find("form", action="/anmal")
+    assert {f["name"] for f in form.find_all(["input", "textarea", "select"])} == {"webbplats", "vad", "roll", "namn", "kontakt"}
+    assert form.find("textarea", attrs={"name": "vad"}).has_attr("required") and form.find("details", class_="anmal-kontakt")
+    assert "112" in s.select_one(".anmal-fara").get_text()
+
+
+def test_anmalan_utan_konto_blir_ett_elevarende(env, monkeypatch):
+    client, db = env
+    falsk_ai(monkeypatch)
+    s = BeautifulSoup(client.get("/anmal").text, "html.parser")
+    assert s.find("form", action="/anmal") and s.find("input", attrs={"name": "webbplats"}), "Formuläret finns utan inloggning"
+    aid = _skicka(client, db)
+    c = sqlite3.connect(db)
+    typ, rubrik, ansvarig, anm = c.execute("SELECT typ, rubrik, tilldelad_id, anmalan_data FROM arende WHERE id = ?", (aid,)).fetchone()
+    assert typ == "KRANKNING" and ansvarig is None, "AI-stödet sorterade: ett elevärende om kränkning, utan ansvarig"
     assert rubrik == "Anmälan om kränkande behandling, 7A" and "Vera" not in rubrik
-    h = sqlite3.connect(db).execute("SELECT riktning, beskrivning, avsandare, kanal FROM handling WHERE arende_id = ?", (aid,)).fetchall()
+    anm = json.loads(anm)
+    assert anm["original"] == ANMALAN["vad"], "anmälarens egna ord står kvar ordagrant"
+    assert anm["sort_nyckel"] == "KRANKNING" and anm["plats"] == "Idrottshallen" and anm["sorterad"]["kontroll"]["gjord"]
+    h = c.execute("SELECT riktning, beskrivning, avsandare, kanal FROM handling WHERE arende_id = ?", (aid,)).fetchall()
     assert h == [("INKOMMANDE", "Anmälan om kränkande behandling", "Webbformuläret för anmälan", "WEBB")]
-    deltagare = sqlite3.connect(db).execute("SELECT namn, roll, enhet FROM arende_deltagare WHERE arende_id = ? ORDER BY id",
-                                            (aid,)).fetchall()
+    text = rader(db, "SELECT f.extraherad_text FROM fil f JOIN handling h ON h.id = f.handling_id WHERE h.arende_id = ?", (aid,))
+    assert "omklädningsrummet vid idrottshallen" in " ".join((text or "").split()), "handlingen är anmälarens ord"
+    deltagare = c.execute("SELECT namn, roll, enhet FROM arende_deltagare WHERE arende_id = ? ORDER BY id", (aid,)).fetchall()
     assert ("Vera Vaskadotter", "ELEV", "7A") in deltagare and ("Ola Idrott", "PERSONAL", "Lärare i idrott och hälsa") in deltagare
     eva = id_for_roll(db, "EHT")
     assert rader(db, "SELECT COUNT(*) FROM notis WHERE anvandare_id = ? AND skal = 'eht_ny_anmalan' AND lank = ?",
                  (eva, f"/eht/arenden/{aid}")) == 1
-    # Elevhälsan ser ärendet bland dem som väntar och informationen till rektorn är förifylld.
+    # Ärendesidan: anmälarens ord ordagrant och AI-stödets sortering, märkt som AI.
     logga_in(client, "EHT")
+    s = BeautifulSoup(client.get(f"/eht/arenden/{aid}").text, "html.parser")
+    assert s.select_one("#anmal-original").get_text() == ANMALAN["vad"]
+    sortering = dict(zip([x.get_text() for x in s.select("#anmal-sortering dt")], [x.get_text() for x in s.select("#anmal-sortering dd")]))
+    assert sortering["Sort"].startswith("En elev har blivit kränkt") and sortering["Var hände det?"] == "Idrottshallen"
+    assert s.select_one("#anmalan .vem-fyller.ai") and s.select_one("#anmal-oro") is None
     vantar = BeautifulSoup(client.get("/eht").text, "html.parser").find(id="vantar")
-    assert vantar.find("a", href=f"/eht/arenden/{aid}") and vantar.find("form", attrs={"hx-post": f"/api/eht/arenden/{aid}/ta"}), \
-        "Elevhälsan ser anmälan bland ärendena som ingen har tagit"
+    assert vantar.find("a", href=f"/eht/arenden/{aid}") and vantar.find("form", attrs={"hx-post": f"/api/eht/arenden/{aid}/ta"})
     assert client.post(f"/api/eht/arenden/{aid}/ta", headers=cid(client)).status_code == 200
     uid = rader(db, "SELECT id FROM arende_uppgift WHERE arende_id = ? AND mall = 'INFORMERA_REKTOR'", (aid,))
     s = BeautifulSoup(client.get(f"/eht/arenden/{aid}/uppgifter/{uid}").text, "html.parser")
     assert "Ifyllt från anmälan" in s.get_text()
-    assert s.find("textarea", attrs={"name": "vad"}).get_text() == ANMALAN["vad"]
+    assert s.find("textarea", attrs={"name": "vad"}).get_text() == FORMULAR["vad"]
     assert s.find("select", attrs={"name": "plats"}).find("option", selected=True).get_text() == "Idrottshallen"
     vera = rader(db, "SELECT id FROM arende_deltagare WHERE arende_id = ? AND roll = 'ELEV'", (aid,))
     assert s.find("input", attrs={"name": "inblandade", "value": str(vera)}).has_attr("checked")
@@ -59,20 +105,73 @@ def test_anmalan_utan_konto_blir_ett_elevarende(env):
     assert "Vera" not in alla and "Ola" not in alla, "Loggen har inga namn"
 
 
+def test_ai_stodet_sorterar_till_ratt_mall(env, monkeypatch):
+    """Sorten avgör ärendets typ, och fälten fylls i enligt det första formuläret för den typen."""
+    client, db = env
+    anrop = []
+    falsk_ai(monkeypatch, sort="SKADEGORELSE", formular={"plats": "Korridoren", "skadat": "Ett fönster", "vad": "Ett fönster krossades."},
+             anrop=anrop)
+    aid = _skicka(client, db, {**ANMALAN, "vad": "Någon krossade ett fönster i korridoren i dag."})
+    assert rader(db, "SELECT typ FROM arende WHERE id = ?", (aid,)) == "SKADEGORELSE"
+    from diarium import eht_mallar as M
+    formular = [a for a in anrop if a[0] == "formular"][0]
+    assert set(formular[1]["properties"]) == {f["namn"] for f in M.ai_falt("DOKUMENTERA_SKADA") if f["typ"] != "deltagare"}
+    assert "Någon krossade ett fönster" in formular[2], "underlaget är anmälarens ord"
+    anm = json.loads(rader(db, "SELECT anmalan_data FROM arende WHERE id = ?", (aid,)))
+    assert anm["skadat"] == "Ett fönster" and anm["plats"] == "Korridoren"
+    # Något annat: AI-stödets egna ord blir sorten. Oro för självskada: rutan om orosanmälan.
+    falsk_ai(monkeypatch, sort="OVRIGT", sort_text="Spelar om pengar")
+    aid = _skicka(client, db, {**ANMALAN, "vad": "Några elever spelar om pengar på rasterna varje dag."})
+    anm = json.loads(rader(db, "SELECT anmalan_data FROM arende WHERE id = ?", (aid,)))
+    assert anm["sort"] == "Spelar om pengar" and rader(db, "SELECT typ FROM arende WHERE id = ?", (aid,)) == "ELEVHALSA"
+    falsk_ai(monkeypatch, sort="SJALVSKADA")
+    aid = _skicka(client, db, {**ANMALAN, "vad": "En elev har skrivit att hon vill skada sig själv."})
+    logga_in(client, "EHT")
+    assert BeautifulSoup(client.get(f"/eht/arenden/{aid}").text, "html.parser").select_one("#anmal-oro")
+
+
+def test_utan_ai_star_anmalan_kvar_och_kan_sorteras_senare(env, monkeypatch):
+    """AI-stödet svarar inte (testerna når aldrig modellen): anmälan står som en anmälan till elevhälsan, och
+    elevhälsan kan be AI-stödet sortera den senare. Har någon redan tagit ärendet kommer typens uppgifter då."""
+    client, db = env
+    aid = _skicka(client, db)
+    assert sqlite3.connect(db).execute("SELECT typ, rubrik FROM arende WHERE id = ?", (aid,)).fetchone() == \
+        ("ELEVHALSA", "Anmälan till elevhälsan, 7A")
+    logga_in(client, "EHT")
+    s = BeautifulSoup(client.get(f"/eht/arenden/{aid}").text, "html.parser")
+    assert s.select_one("#anmal-osorterad") and s.select_one(f'form[hx-post="/api/eht/arenden/{aid}/sortera"]')
+    assert s.select_one("#anmal-original").get_text() == ANMALAN["vad"]
+    assert client.post(f"/api/eht/arenden/{aid}/ta", headers=cid(client)).status_code == 200
+    assert rader(db, "SELECT COUNT(*) FROM arende_uppgift WHERE arende_id = ?", (aid,)) == 0
+    assert client.post(f"/api/eht/arenden/{aid}/sortera", headers=cid(client)).status_code == 503
+    for roll in ("ADMIN", "REVISOR"):
+        logga_in(client, roll)
+        assert client.post(f"/api/eht/arenden/{aid}/sortera", headers=cid(client)).status_code in (303, 403), roll
+    logga_in(client, "EHT")
+    falsk_ai(monkeypatch, andringar=["Det var två elever, inte en."])
+    assert client.post(f"/api/eht/arenden/{aid}/sortera", headers=cid(client)).status_code == 204
+    assert rader(db, "SELECT typ FROM arende WHERE id = ?", (aid,)) == "KRANKNING"
+    assert rader(db, "SELECT COUNT(*) FROM arende_uppgift WHERE arende_id = ?", (aid,)) == 5, "typens uppgifter kom"
+    s = BeautifulSoup(client.get(f"/eht/arenden/{aid}").text, "html.parser")
+    assert "rättade 1 sak" in s.select_one("#anmalan details.eht-kontroll").get_text()
+    # Nu finns uppgifter: en ny sortering ändrar inte typen, den står bara som AI-stödets förslag.
+    falsk_ai(monkeypatch, sort="SKADEGORELSE")
+    assert client.post(f"/api/eht/arenden/{aid}/sortera", headers=cid(client)).status_code == 204
+    assert rader(db, "SELECT typ FROM arende WHERE id = ?", (aid,)) == "KRANKNING"
+
+
 def test_anmalan_provas(env):
     client, db = env
     fore = rader(db, "SELECT COUNT(*) FROM arende")
-    for andring, falt in (({"typ": "ARENDE"}, "typ"), ({"roll": "Rektor"}, "roll"), ({"namn": ""}, "namn"),
-                          ({"elever": ""}, "elever"), ({"vad": "kort"}, "vad"), ({"datum": "igår"}, "datum"),
-                          ({"plats": "Månen"}, "plats")):
+    for andring, falt in (({"vad": "kort"}, "vad"), ({"roll": "Rektor"}, "roll"), ({"roll": ""}, "roll"), ({"namn": ""}, "namn")):
         r = client.post("/anmal", data={**ANMALAN, **andring})
         assert r.status_code == 400, andring
         assert BeautifulSoup(r.text, "html.parser").find(id=f"fel-{falt}"), andring
     r = client.post("/anmal", data={**ANMALAN, "webbplats": "http://spam"})
     assert r.status_code == 400, "En robot som fyller i det dolda fältet stoppas"
     assert rader(db, "SELECT COUNT(*) FROM arende") == fore, "Inget skapades"
-    # En elev får anmäla utan namn.
-    assert client.post("/anmal", data={**ANMALAN, "roll": "Elev", "namn": "", "kontakt": ""}).status_code == 200
+    # En elev får anmäla utan namn och kontakt.
+    assert client.post("/anmal", data={"roll": "Elev", "vad": ANMALAN["vad"]}).status_code == 200
 
 
 def test_manga_anmalningar_stoppas_och_formularet_kan_stangas_av(env):
@@ -168,6 +267,7 @@ def test_namn_kopplas_med_ett_fornamn_och_ett_efternamn(env):
     assert namn("Det gäller Ulvsdotter, Maria i 8A") == (["Ella Maria Ulvsdotter Lind Berg"], [])
     assert namn("mejl från ella.maria.ulvsdotter.lind.berg@demo.skola.se") == (["Ella Maria Ulvsdotter Lind Berg"], [])
     assert namn("Vera var ledsen") == ([], []), "Bara ett förnamn"
+    assert namn("Gustav tog Vera Vaskadotters mobil") == (["Vera Vaskadotter"], []), "genitiv (2026-10-24)"
     assert namn("Vera Vaskadotter och hennes mamma Karin Vaskadotter") == (["Karin Vaskadotter", "Vera Vaskadotter"], [])
     # Två elever heter Adam Ahlberg: ingen kopplas, namnet är oklart.
     personer, oklara = hitta_personer(c, "Adam Ahlberg slog till Vera Vaskadotter")
@@ -177,7 +277,7 @@ def test_namn_kopplas_med_ett_fornamn_och_ett_efternamn(env):
 
 def test_oklara_namn_visas_och_en_manniska_valjer(env):
     client, db = env
-    r = client.post("/anmal", data={**ANMALAN, "elever": "Adam Ahlberg och Vera Vaskadotter", "vad": "Adam Ahlberg slog Vera på rasten."})
+    r = client.post("/anmal", data={**ANMALAN, "vad": "Adam Ahlberg slog Vera Vaskadotter på rasten."})
     aid = rader(db, "SELECT id FROM arende WHERE arende_nr = ?", (BeautifulSoup(r.text, "html.parser").find(id="anmal-nr").get_text(),))
     namn = [x[0] for x in sqlite3.connect(db).execute("SELECT namn FROM arende_deltagare WHERE arende_id = ?", (aid,))]
     assert "Adam Ahlberg" not in namn and "Vera Vaskadotter" in namn
@@ -210,34 +310,3 @@ def test_vardnadshavarna_foreslas_for_eleverna_i_arendet(env):
     assert rader(db, "SELECT roll FROM arende_deltagare WHERE arende_id = ? AND person_id = ?", (aid, karin)) == "VARDNADSHAVARE"
     forslag = BeautifulSoup(client.get(f"/eht/arenden/{aid}").text, "html.parser").find(id="vh-forslag")
     assert "Karin" not in forslag.get_text() and "Per Vaskadotter" in forslag.get_text()
-
-
-def test_fler_sorter_och_nagot_annat(env):
-    """Användaren 2026-10-24: fler sorter i anmälan (bland annat skadegörelse, utpressning, alkohol och droger, sexuella
-    övergrepp) och Något annat där anmälaren skriver själv."""
-    client, db = env
-    s = BeautifulSoup(client.get("/anmal").text, "html.parser")
-    typer = {i["value"] for i in s.select("fieldset.anmal-typ input[name=typ]")}
-    assert {"KRANKNING", "SKADEGORELSE", "UTPRESSNING", "ALKOHOL_DROGER", "SEXUELLT", "OVRIGT"} <= typer and len(typer) >= 15
-    assert len(s.select("fieldset.anmal-typ .anmal-grupp")) == 3 and s.find("input", attrs={"name": "ovrigt"})
-    r = client.post("/anmal", data={**ANMALAN, "typ": "OVRIGT", "ovrigt": ""})
-    assert r.status_code == 400 and BeautifulSoup(r.text, "html.parser").find(id="fel-ovrigt")
-    c = sqlite3.connect(db)
-    for typ, extra, arendetyp, rubrik in (
-            ("OVRIGT", {"ovrigt": "Spelar om pengar på rasterna"}, "ELEVHALSA", "Anmälan till elevhälsan"),
-            ("UTPRESSNING", {}, "KRANKNING", "Anmälan om utpressning eller rån"),
-            ("ALKOHOL_DROGER", {}, "ELEVHALSA", "Anmälan om oro för alkohol eller droger"),
-            ("SKADEGORELSE", {}, "SKADEGORELSE", "Anmälan om skadegörelse eller stöld")):
-        r = client.post("/anmal", data={**ANMALAN, "typ": typ, **extra})
-        assert r.status_code == 200, (typ, r.text[:300])
-        nr = BeautifulSoup(r.text, "html.parser").find(id="anmal-nr").get_text()
-        a = c.execute("SELECT typ, rubrik, anmalan_data FROM arende WHERE arende_nr = ?", (nr,)).fetchone()
-        assert a[0] == arendetyp and a[1].startswith(rubrik) and "Vera" not in a[1], (typ, a)
-        anm = json.loads(a[2])
-        assert anm["sort"] == (extra.get("ovrigt") or eht_typer()[typ])
-        assert anm["former"] == (ANMALAN["former"] if arendetyp == "KRANKNING" else []), "Hur? gäller bara kränkningar"
-
-
-def eht_typer():
-    from diarium.eht import ANMAL_TYPER
-    return ANMAL_TYPER

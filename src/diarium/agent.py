@@ -1489,6 +1489,7 @@ async def eht_natt_steg(nu=None, llm=None, synk=None):
 
     # b) AI-stödet fyller i utkast i de formulär som saknar ett (människan granskar sedan).
     from . import eht_ai
+    await eht_ai.sortera_alla(llm)  # anmälningar som inte blev sorterade när de kom in (användaren 2026-10-24)
     await eht_ai.fyll_alla(llm)
     return True
 

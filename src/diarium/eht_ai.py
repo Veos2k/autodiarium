@@ -20,6 +20,8 @@ SYSTEM = ("Du hjälper elevhälsoteamet på en svensk skola att dokumentera ett 
           "andra allvarligare förseelser). Du fyller i ett formulär "
           "utifrån det som står i ärendet. Hitta aldrig på fakta: det som inte står i underlaget lämnar du tomt, "
           "utom fältet 'fragor' där du skriver förslag på frågor. Skriv sakligt, kort och på korrekt svenska. "
+          + "Innan du svarar: kontrollera varje uppgift om vem som sa, gjorde, kände eller tyckte något mot underlaget, "
+          "så att det är rätt person och rätt sak. Blanda aldrig ihop personerna. "
           "Svara bara med JSON enligt schemat.")
 
 
@@ -100,7 +102,8 @@ def underlag(conn, arende_id, uppgift_id):
         rader.append("")
     for h in conn.execute("SELECT h.id, h.beskrivning, h.riktning, COALESCE(h.inkom_at, h.upprattad_at) AS datum, "
                           "(SELECT GROUP_CONCAT(f.extraherad_text, ' ') FROM fil f WHERE f.handling_id = h.id AND f.roll = 'ORIGINAL') AS text "
-                          "FROM handling h WHERE h.arende_id = ? AND h.makulerad_at IS NULL ORDER BY datum", (arende_id,)):
+                          "FROM handling h WHERE (h.arende_id = ? OR h.id IN (SELECT handling_id FROM handling_lank WHERE arende_id = ?)) "
+                          "AND h.makulerad_at IS NULL ORDER BY datum", (arende_id, arende_id)):
         rader += [f"## Handling {h['id']} ({h['riktning']}, {str(h['datum'])[:10]}): {h['beskrivning']}",
                   (h["text"] or "")[:4000], ""]
     for u in conn.execute("SELECT mall, data FROM arende_uppgift WHERE arende_id = ? AND id != ? AND data IS NOT NULL",
@@ -234,13 +237,33 @@ async def fyll_uppgift(uppgift_id, llm=None, conn=None, ifyllt=None, steg=None):
             forslag["fragor"] = sla_ihop_fragor(forslag["fragor"])[:8]
         # Bara AI-fälten, och bara där inget står: det som människan har skrivit står kvar.
         utkast = dict(bas)
+        skrivet = {}
         for f in ai:
             if _tom(utkast.get(f["namn"])):
                 utkast[f["namn"]] = forslag[f["namn"]]
+                if f["typ"] == "text" and forslag[f["namn"]]:
+                    skrivet[f["namn"]] = forslag[f["namn"]]
         data = json.loads(u["data"]) if u["data"] else {}
+        # Kontrollen: texten som AI-stödet skrev jämförs med underlaget (ärendet och det människan har skrivit).
+        kontroll = None
+        if skrivet:
+            ratt, andringar = await kontrollera(
+                (f"Det här har en människa skrivit i formuläret:\n{json.dumps(redan, ensure_ascii=False)}\n\n" if redan else "")
+                + f"Ärendet:\n{text}", skrivet, llm)
+            if ratt is None:
+                kontroll = {"gjord": False}
+            else:
+                utkast.update(ratt)
+                if steg == "svar" and utkast.get("motivering") and "motivering" in ratt:
+                    utkast["motivering"] = rubriker_pa_egen_rad(utkast["motivering"])
+                kontroll = {"gjord": True, "andringar": andringar}
         if ifyllt is None and data.get("utkast_av") == "ANVANDARE":
             return False  # natten: en människa har redan sparat ett eget utkast, det skrivs aldrig över
         data.update({"utkast": utkast, "utkast_av": "AI", "utkast_at": datetime.now(ZoneInfo("Europe/Stockholm")).isoformat(timespec="seconds")})
+        if kontroll is not None:
+            data["kontroll"] = kontroll
+        else:
+            data.pop("kontroll", None)
         with conn:
             conn.execute("UPDATE arende_uppgift SET data = ? WHERE id = ?", (json.dumps(data, ensure_ascii=False), uppgift_id))
             logg(conn, "AI", "UPDATE", "arende_uppgift", uppgift_id, efter=json.dumps({"utkast": "i ärendet"}),
@@ -249,6 +272,186 @@ async def fyll_uppgift(uppgift_id, llm=None, conn=None, ifyllt=None, steg=None):
     finally:
         if egen:
             conn.close()
+
+
+# --- Kontrollen (användaren 2026-10-24: "Att AI:n blandade ihop en sådan sak är allvarligt och behöver förebyggas.
+# Instruera AI:n att alltid dubbelkolla sådan viktig information") ---------------------------------------------------
+# Ett andra anrop läser texten som AI-stödet skrev, påstående för påstående, och letar upp var i underlaget det står.
+# Påståendena med citat kommer först i svaret, så att modellen jämför innan den skriver den rättade texten.
+KONTROLL_SYSTEM = ("Du granskar en text som ett AI-stöd har skrivit i ett elevärende på en svensk skola. Du jämför "
+                   "texten med underlaget och rättar fel. Du är noggrann: fel person är ett allvarligt fel. Svara bara "
+                   "med JSON enligt schemat.")
+
+
+def _kontroll_schema(falt):
+    return {"type": "object", "properties": {
+        "pastaenden": {"type": "array", "maxItems": 30, "items": {"type": "object", "properties": {
+            "pastaende": {"type": "string"}, "citat": {"type": "string"}, "stammer": {"type": "boolean"}},
+            "required": ["pastaende", "citat", "stammer"]}},
+        "andringar": {"type": "array", "maxItems": 15, "items": {"type": "string"}},
+        **{f: {"type": "string"} for f in falt}}, "required": ["pastaenden", "andringar", *falt]}
+
+
+async def kontrollera(kalla, texter, llm=None):
+    """Kontrollera texterna ({fält: text}) mot underlaget (kalla). Returnerar (rättade texter, ändringar) eller
+    (None, None) om AI-stödet inte svarade. Ett tomt fält i svaret betyder att texten står kvar."""
+    import asyncio
+    texter = {k: v for k, v in texter.items() if str(v or "").strip()}
+    if not texter:
+        return {}, []
+    prompt = ("Kontrollera texten nedan mot underlaget.\n"
+              "1. Gå igenom texten mening för mening. Skriv i 'pastaenden' varje uppgift om vem som sa, gjorde, kände, "
+              "tyckte eller såg något, och när och var. I 'citat' skriver du ordagrant det ställe i underlaget som "
+              "uppgiften bygger på (tomt om det inte finns). 'stammer' är true bara om citatet säger samma sak om samma "
+              "person.\n"
+              "2. Rätta varje uppgift som inte stämmer: rätt person, rätt ordning, och ta bort det som inte står i "
+              "underlaget. Ta också bort beskrivningar och värderingar av personer som inte står i underlaget, till "
+              "exempel \"oberoende\", \"erkänner\", \"hävdar\" eller \"provocerade\": skriv \"berättar\" eller "
+              "\"säger\" och vad personen gjorde. Ändra inget annat, behåll rubrikerna och radbrytningarna.\n"
+              "3. Skriv i 'andringar' kort varje fakta du rättade, till exempel \"Det var Hanna, inte Gustav, som sa att "
+              "hon skojade\". Bara fakta: rätta inte språket och skriv inte om språk där. Tom lista om alla fakta "
+              "stämmer.\n"
+              "4. Skriv den rättade texten i varje fält (samma text om allt stämmer).\n\n"
+              f"Texten:\n{json.dumps(texter, ensure_ascii=False, indent=1)[:8000]}\n\n"
+              f"Underlaget:\n{kalla[:14000]}")
+    if llm is None:
+        from .agent import ask_llm
+        llm = lambda p, s, sc: ask_llm(p, s, sc, tank=False)  # noqa: E731
+    try:
+        svar = await asyncio.wait_for(llm(prompt, KONTROLL_SYSTEM, _kontroll_schema(list(texter))), VANTA)
+        if isinstance(svar, str):
+            svar = json.loads(svar)
+    except Exception as e:  # noqa: BLE001 – utan kontroll står utkastet kvar, och sidan säger att den inte gjordes
+        print(f"eht_ai: ingen kontroll: {type(e).__name__}: {e}", file=sys.stderr)
+        return None, None
+    if not isinstance(svar, dict):
+        return None, None
+    ratt = {k: (str(svar.get(k) or "").strip() or v) for k, v in texter.items()}
+    andringar = [" ".join(str(x).split())[:300] for x in (svar.get("andringar") or []) if str(x).strip()][:15]
+    if not andringar:
+        ratt = texter  # inget att rätta: texten står som den var (modellen skriver ibland om den ändå)
+    return ratt, andringar
+
+
+# --- Anmälan med AI först (användaren 2026-10-24) --------------------------------------------------------------------
+# Anmälaren skriver bara vad som har hänt. AI-stödet sorterar: (1) vilken sort det är (eht.ANMAL_GRUPPER, som ger
+# ärendets typ och mallar) och en saklig sammanfattning; (2) det första formuläret för ärendets typ fylls i enligt
+# mallen (eht_mallar.AI_FALT), bara med det som står i anmälan; (3) kontrollen jämför texten med anmälarens ord.
+# Anmälarens egna ord står kvar ordagrant (anmalan_data.original och handlingen).
+SORT_SYSTEM = ("Du tar emot anmälningar till elevhälsan på en svensk skola och sorterar dem, så att elevhälsoteamet "
+               "snabbt ser vad det gäller. Hitta aldrig på fakta: det som inte står i anmälan lämnar du tomt. Kontrollera "
+               "att varje uppgift om vem som gjorde eller sa något gäller rätt person. Svara bara med JSON enligt schemat.")
+
+
+def _forsta_mall(typ):
+    from .service import UPPGIFTSMALLAR
+    m = UPPGIFTSMALLAR.get(typ) or ()
+    return m[0][2] if m else None
+
+
+def _anmal_deltagare(conn, aid):
+    from .service import handelse_arenden
+    ids = [h["id"] for h in handelse_arenden(conn, aid)]
+    q = ",".join("?" * len(ids))
+    return [f"- {d['roll']}: {d['namn']}{', ' + d['klass'] if d['klass'] else ''}" for d in conn.execute(
+        f"SELECT DISTINCT d.roll, d.namn, COALESCE(p.klass, d.enhet) AS klass FROM arende_deltagare d "
+        f"LEFT JOIN person p ON p.id = d.person_id WHERE d.arende_id IN ({q}) ORDER BY d.roll, d.namn", ids)]
+
+
+async def sortera_anmalan(arende_id, llm=None, conn=None, igen=False):
+    """Sortera en anmälan som kom in via /anmal. True om sorteringen sparades. Gör inget om anmälan redan är sorterad
+    (utom med igen=True) eller om ärendet inte kom in som en sådan anmälan."""
+    import asyncio
+    from . import eht
+    from .db import connect, db_sokvag
+    egen = conn is None
+    conn = conn or connect(db_sokvag())
+    try:
+        a = conn.execute("SELECT * FROM arende WHERE id = ?", (arende_id,)).fetchone()
+        anm = json.loads(a["anmalan_data"] or "{}") if a else {}
+        if not anm.get("original") or (anm.get("sorterad") and not igen):
+            return False
+        if llm is None:
+            from .agent import ask_llm
+            llm = lambda p, s, sc: ask_llm(p, s, sc, tank=False)  # noqa: E731
+        idag = datetime.now(ZoneInfo("Europe/Stockholm")).strftime("%Y-%m-%d")
+        delt = _anmal_deltagare(conn, arende_id)
+        kalla = (f"Anmälan kom in {str(anm.get('at') or '')[:16]} från en {str(anm.get('roll') or 'okänd').lower()}. "
+                 f"I dag är {idag}.\n"
+                 + ("Personer i skolans register som nämns i anmälan:\n" + "\n".join(delt) + "\n" if delt else "")
+                 + f"\nAnmälarens egna ord:\n{anm['original'][:8000]}")
+        sorter = "\n".join(f"{grupp}:\n" + "\n".join(f"- {k}: {t}" for k, t, _, _ in rader) for grupp, rader in eht.ANMAL_GRUPPER)
+        # 1. Sorten och en sammanfattning.
+        schema1 = {"type": "object", "properties": {
+            "sort": {"type": "string", "enum": list(eht.ANMAL_TYPER)},
+            "sort_text": {"type": "string", "maxLength": 120},
+            "sammanfattning": {"type": "string", "maxLength": 1500}}, "required": ["sort", "sort_text", "sammanfattning"]}
+        p1 = ("Vilken sort är anmälan? Välj en nyckel ur listan. Gäller den flera saker, välj den allvarligaste (fara för "
+              "liv och hälsa, våld, sexuella övergrepp och kränkningar först). Passar ingen, välj OVRIGT och skriv i "
+              "'sort_text' kort med egna ord vad den gäller; annars lämna 'sort_text' tomt.\n"
+              "Skriv i 'sammanfattning' en saklig sammanfattning på 1–3 meningar: vem det gäller, vad som har hänt, när "
+              "och var, bara det som står i anmälan. Skriv \"Anmälaren berättar att …\".\n\n"
+              f"Sorterna:\n{sorter}\n\n{kalla}")
+        try:
+            s1 = await asyncio.wait_for(llm(p1, SORT_SYSTEM, schema1), VANTA)
+            if isinstance(s1, str):
+                s1 = json.loads(s1)
+        except Exception as e:  # noqa: BLE001 – utan sortering står anmälan som en anmälan till elevhälsan
+            print(f"eht_ai: anmälan {arende_id} sorterades inte: {type(e).__name__}: {e}", file=sys.stderr)
+            return False
+        nyckel = (s1 or {}).get("sort") if isinstance(s1, dict) else None
+        if nyckel not in eht.ANMAL_TYPER:
+            return False
+        falt = {"sammanfattning": str(s1.get("sammanfattning") or "").strip()[:1500],
+                "sort_text": " ".join(str(s1.get("sort_text") or "").split())[:120]}
+        # 2. Det första formuläret för ärendets typ, enligt mallen.
+        mall = _forsta_mall(eht.ANMAL_ARENDETYP[nyckel])
+        ai = [f for f in M.ai_falt(mall) if f["typ"] not in ("deltagare", "rader")] if mall else []
+        if ai:
+            lista = "\n".join(f"- {f['namn']}: {f['etikett']}" + (" (val ur listan)" if f["typ"] in ("val", "flerval") else "")
+                              for f in ai)
+            p2 = (f"Anmälan gäller: {eht.ANMAL_TYPER[nyckel]}. Fyll i formuläret \"{M.MALLAR[mall]['titel']}\" utifrån "
+                  f"anmälan. Datum skrivs ÅÅÅÅ-MM-DD; står det \"i går\" eller en veckodag, räkna ut datumet från dagen "
+                  f"anmälan kom in. Det som inte står i anmälan lämnar du tomt. Fälten:\n{lista}\n\n{kalla}")
+            try:
+                s2 = await asyncio.wait_for(llm(p2, SORT_SYSTEM, _schema(mall, ai)), VANTA)
+                if isinstance(s2, str):
+                    s2 = json.loads(s2)
+            except Exception as e:  # noqa: BLE001 – sorten räcker; formuläret fylls i av AI-stödet senare eller av en människa
+                print(f"eht_ai: formuläret för anmälan {arende_id} fylldes inte i: {type(e).__name__}: {e}", file=sys.stderr)
+                s2 = {}
+            ifyllt = stada(mall, s2, set())
+            for f in ai:
+                if not _tom(ifyllt.get(f["namn"])):
+                    falt[f["namn"]] = ifyllt[f["namn"]]
+        # 3. Kontrollen mot anmälarens ord.
+        texter = {k: x for k, x in falt.items() if isinstance(x, str) and len(x) > 20}
+        ratt, andringar = await kontrollera(kalla, texter, llm)
+        if ratt:
+            falt.update(ratt)
+        kontroll = {"gjord": False} if ratt is None else {"gjord": True, "andringar": andringar}
+        eht.anmal_sortering_spara(conn, arende_id, nyckel, falt, kontroll)
+        return True
+    finally:
+        if egen:
+            conn.close()
+
+
+async def sortera_alla(llm=None, max_antal=10):
+    """Natten (agent.py): anmälningar som inte blev sorterade när de kom in (AI-stödet svarade inte)."""
+    from .db import connect, db_sokvag
+    conn = connect(db_sokvag())
+    try:
+        ids = [r[0] for r in conn.execute(
+            "SELECT id FROM arende WHERE status = 'OPPEN' AND json_extract(anmalan_data, '$.original') IS NOT NULL "
+            "AND json_extract(anmalan_data, '$.sorterad') IS NULL AND (handelse_id IS NULL OR handelse_id = id) "
+            "ORDER BY id LIMIT ?", (max_antal,))]
+    finally:
+        conn.close()
+    n = 0
+    for aid in ids:
+        n += bool(await sortera_anmalan(aid, llm))
+    return n
 
 
 async def fyll_alla(llm=None, max_antal=20):
@@ -274,8 +477,9 @@ async def fyll_alla(llm=None, max_antal=20):
 # Mallen (rubriker att skriva under) skriver AI-stödet utifrån det som står i ärendet; den vanliga mallen
 # (eht_mallar.MALLTEXTER) gäller om AI-stödet inte svarar.
 TEXT_SYSTEM = ("Du hjälper elevhälsoteamet på en svensk skola att skriva dokumentationen i ett elevärende. Dokumentet är "
-               "internt och omfattas av sekretess, så namn får stå kvar. Hitta aldrig på fakta. Svara bara med JSON "
-               "enligt schemat.")
+               "internt och omfattas av sekretess, så namn får stå kvar. Hitta aldrig på fakta. Kontrollera innan du "
+               "svarar att varje uppgift om vem som sa, gjorde, kände eller tyckte något gäller rätt person. Svara bara "
+               "med JSON enligt schemat.")
 TEXT_VANTA = 90
 
 
@@ -346,6 +550,12 @@ async def formulera_falt(conn, arende_id, uppgift_id, mall, namn, text, ifyllt=N
     ny = str((svar or {}).get("text") or "").strip()
     if not ny or " ".join(ny.split()) == " ".join(text.split()):
         return None
+    # Kontrollen (användaren 2026-10-24): den nya texten jämförs med det personen skrev, så att ingen uppgift har bytt
+    # person. Svarar AI-stödet inte på kontrollen står den nya texten kvar; pilen i fältet tar tillbaka personens text.
+    ratt, _andringar = await kontrollera(f"Texten som personen skrev (det enda underlaget för fakta):\n{text[:4000]}\n\n"
+                                         f"Ärendet (bara sammanhang, till exempel vem ett förnamn syftar på):\n"
+                                         f"{underlag(conn, arende_id, uppgift_id)[:6000]}", {"text": ny}, llm)
+    ny = (ratt or {}).get("text") or ny
     return ny[:8000]
 
 

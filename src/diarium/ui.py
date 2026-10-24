@@ -1876,8 +1876,9 @@ def register_ui_routes(app):
         try:
             val = ES.lasar_val(conn, ELEVARENDE_TYPER, idag)
             qp = request.query_params
-            p = qp.get("lasar", "")
-            lasar = int(p) if p.isdigit() and int(p) in val else ES.lasar_for(idag)
+            # Ett eller flera läsår (användaren 2026-10-24). Inget valt: det här läsåret.
+            ars = sorted({int(p) for p in qp.getlist("lasar") if p.isdigit() and int(p) in val}) or [ES.lasar_for(idag)]
+            lasar = ars[-1]
             typ_namn = {k: ARENDE_TYPER[k] for k in ELEVARENDE_TYPER}
             mojliga = ES.urval_val(ES.elever_per_arende(conn, ELEVARENDE_TYPER))
             # Bara det som finns att välja räknas; en klass visas bara när den hör till en vald årskurs.
@@ -1886,21 +1887,30 @@ def register_ui_routes(app):
                      "kon": [x for x in qp.getlist("kon") if x in mojliga["kon"]]}
             if urval["arskurs"]:
                 mojliga["klass"] = [k for k in mojliga["klass"] if ES.arskurs(k) in urval["arskurs"] or k in urval["klass"]]
-            s = ES.berakna(conn, lasar, idag, ELEVARENDE_TYPER, typ_namn, urval)
+            s = ES.berakna(conn, ars, idag, ELEVARENDE_TYPER, typ_namn, urval)
         finally:
             conn.close()
-        d_typ = stapel([(ES.lasar_text(lasar), [r["antal"] for r in s["per_typ"]]),
-                        ("Förra läsåret", [r["fjol"] for r in s["per_typ"]])],
-                       [r["typ"] for r in s["per_typ"]], "Nya elevärenden per sort", rubrik=False)
-        d_manad = stapel([("Nya elevärenden", [n for _, n in s["manad"]])], [m for m, _ in s["manad"]],
-                         "Nya elevärenden per månad", rubrik=False)
+        if len(ars) == 1:
+            d_typ = stapel([(ES.lasar_text(lasar), [r["antal"] for r in s["per_typ"]]),
+                            ("Förra läsåret", [r["fjol"] for r in s["per_typ"]])],
+                           [r["typ"] for r in s["per_typ"]], "Nya elevärenden per sort", rubrik=False)
+            d_manad = stapel([("Nya elevärenden", [n for _, n in s["manad"]])], [m for m, _ in s["manad"]],
+                             "Nya elevärenden per månad", rubrik=False)
+        else:  # en stapel per läsår
+            d_typ = stapel([(ES.lasar_text(x), [r["per_ar"][i] for r in s["per_typ"]]) for i, x in enumerate(ars)],
+                           [r["typ"] for r in s["per_typ"]], "Nya elevärenden per sort", rubrik=False)
+            d_manad = stapel([(ES.lasar_text(x), m) for x, m in s["manad_per_ar"]], ES.MANADER,
+                             "Nya elevärenden per månad", rubrik=False)
+        lasar_namn = ("läsåret " if len(ars) == 1 else "läsåren ") + \
+            (" och ".join([", ".join(ES.lasar_text(x) for x in ars[:-1]), ES.lasar_text(ars[-1])]) if len(ars) > 1 else ES.lasar_text(lasar))
         delar = (["årskurs " + " eller ".join(urval["arskurs"])] if urval["arskurs"] else []) \
             + (["klass " + " eller ".join(urval["klass"])] if urval["klass"] else []) \
             + ([" eller ".join(ES.KON_URVAL[k].lower() for k in urval["kon"])] if urval["kon"] else [])
         html = render_template("eht_statistik.html", {
             "val": mojliga, "urval": urval, "kon_namn": ES.KON_URVAL, "fa": ES.FA, "har_urval": bool(delar),
-            "urval_text": (", ".join(delar) if delar else "alla elever") + ", läsåret " + ES.lasar_text(lasar),
-            "active": "eht-statistik", "user": user, "s": s, "lasar": lasar, "lasar_val": val,
+            "urval_text": (", ".join(delar) if delar else "alla elever") + ", " + lasar_namn,
+            "active": "eht-statistik", "user": user, "s": s, "lasar": lasar, "lasar_val": val, "ars": ars,
+            "lasar_namn": lasar_namn, "lasar_qs": "&".join(f"lasar={x}" for x in ars),
             "lasar_text": ES.lasar_text, "d_typ": d_typ, "d_manad": d_manad})
         return Response(html, media_type="text/html")
 
@@ -1927,19 +1937,38 @@ def register_ui_routes(app):
                 u["kvar"] = None if u["klar_at"] else _dag_kvar(u["tidsmal_at"])
                 d = json.loads(u["data"]) if u.get("data") else {}
                 u["resultat"], u["ai_utkast"] = d.get("resultat"), d.get("utkast_av") == "AI"
+            # Också det som kom in i ett annat ärende i samma händelse och gäller den här eleven (handling_lank,
+            # användaren 2026-10-24): anmälan syns i varje elevs ärende.
             handlingar = [dict(r) for r in conn.execute(
                 "SELECT h.id, h.beskrivning, h.riktning, COALESCE(h.inkom_at, h.upprattad_at) AS datum, "
-                "(SELECT f.id FROM fil f WHERE f.handling_id = h.id AND f.roll = 'ORIGINAL' ORDER BY f.id LIMIT 1) AS fil_id "
-                "FROM handling h WHERE h.arende_id = ? AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL "
-                "ORDER BY COALESCE(h.inkom_at, h.upprattad_at) DESC", (id,))]
+                "(SELECT f.id FROM fil f WHERE f.handling_id = h.id AND f.roll = 'ORIGINAL' ORDER BY f.id LIMIT 1) AS fil_id, "
+                "CASE WHEN h.arende_id = ? THEN NULL ELSE (SELECT arende_nr FROM arende WHERE id = h.arende_id) END AS lankad_fran "
+                "FROM handling h WHERE (h.arende_id = ? OR h.id IN (SELECT handling_id FROM handling_lank WHERE arende_id = ?)) "
+                "AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL "
+                "ORDER BY COALESCE(h.inkom_at, h.upprattad_at) DESC", (id, id, id))]
             namn = {r[0]: r[1] for r in conn.execute("SELECT id, namn FROM anvandare")}
             # Händelsen: ett ärende per elev (användaren 2026-10-24). Antal handlingar per ärende, så att man ser var
             # anmälan står.
             from .service import handelse_arenden
             handelse = handelse_arenden(conn, id)
             for h in handelse:
-                h["handlingar"] = conn.execute("SELECT COUNT(*) FROM handling WHERE arende_id = ? AND makulerad_at IS NULL "
-                                               "AND gallrad_at IS NULL", (h["id"],)).fetchone()[0]
+                h["handlingar"] = conn.execute("SELECT COUNT(*) FROM handling WHERE (arende_id = ? OR id IN (SELECT handling_id "
+                                               "FROM handling_lank WHERE arende_id = ?)) AND makulerad_at IS NULL "
+                                               "AND gallrad_at IS NULL", (h["id"], h["id"])).fetchone()[0]
+            # Anmälan via webben (användaren 2026-10-24): anmälarens egna ord och AI-stödets sortering, med fälten i den
+            # ordning som det första formuläret för ärendets typ har dem.
+            from . import eht as _eht, eht_mallar as _M
+            anm = json.loads(a.get("anmalan_data") or "{}")
+            anm_rader = []
+            if anm.get("original") and anm.get("sorterad"):
+                from .eht_ai import _forsta_mall
+                fm = _forsta_mall(a["typ"])
+                anm_rader = [("Sort", anm.get("sort")), ("Sammanfattning", anm.get("sammanfattning"))] + [
+                    (f["etikett"], ", ".join(anm[f["namn"]]) if isinstance(anm[f["namn"]], list) else anm[f["namn"]])
+                    for f in (_M.MALLAR[fm]["falt"] if fm else []) if f["typ"] not in ("deltagare", "rader")
+                    and f["namn"] in anm and anm[f["namn"]] not in ("", [], None)
+                    and not (f["namn"] == "vad" and anm["vad"] == anm["original"])]
+                anm_rader = [r for r in anm_rader if r[1]]
             e = request.query_params.get("eget", "")
             eget = next((h for h in handelse if e.isdigit() and h["id"] == int(e)), None)
             html = render_template("eht_arende.html", {
@@ -1952,7 +1981,8 @@ def register_ui_routes(app):
                 "idag": datetime.now(ZoneInfo("Europe/Stockholm")).strftime("%Y-%m-%d"),
                 "forslag_avslut": _sammanfattning(uppgifter)[:500],
                 "oklara": _forslag[0], "vh_forslag": _forslag[1],
-                "handelse": handelse, "eget": eget, "delat": request.query_params.get("delat", "").isdigit(),
+                "handelse": handelse, "eget": eget, "anm": anm, "anm_rader": anm_rader,
+                "anm_oro": anm.get("sort_nyckel") in _eht.ANMAL_OROSANMALAN, "delat": request.query_params.get("delat", "").isdigit(),
                 "antal_elever": sum(1 for d in deltagar_lista(conn, id) if d["roll"] == "ELEV"),
             })
             return Response(html, media_type="text/html")

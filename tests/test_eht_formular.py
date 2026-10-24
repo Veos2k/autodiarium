@@ -298,6 +298,8 @@ def test_formulera_om_far_faltet_formularet_och_arendet(env, monkeypatch):
     sett = {}
 
     async def ask_llm(prompt, system, schema, tank=False):
+        if "pastaenden" in schema["properties"]:
+            return {"pastaenden": [], "andringar": []}  # kontrollen (2026-10-24): allt stämmer
         sett["prompt"] = prompt
         return {"text": "Skolan bedömer att eleven har blivit kränkt."}
     monkeypatch.setattr(agent, "ask_llm", ask_llm)

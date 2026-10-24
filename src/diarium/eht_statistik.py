@@ -88,8 +88,12 @@ def i_urval(elever, urval):
 
 
 def berakna(conn, ar, idag, typer, typ_namn, urval=None):
-    """Alla mått för läsåret ar (som börjar 1 juli ar). urval: {"arskurs": [...], "klass": [...], "kon": [...]}.
+    """Alla mått för läsåret ar (som börjar 1 juli ar), eller för flera läsår (en lista; användaren 2026-10-24: "välja
+    ett eller flera läsår"). urval: {"arskurs": [...], "klass": [...], "kon": [...]}. Med flera läsår gäller siffrorna
+    alla valda, per_ar och manad_per_ar har en siffra per läsår, och jämförelsen med förra läsåret faller bort.
     Returnerar en dict som mallen visar."""
+    ars = sorted(ar) if isinstance(ar, (list, tuple, set)) else [ar]
+    ar = ars[-1]
     q = ",".join("?" * len(typer))
     arenden = [dict(r) for r in conn.execute(
         f"SELECT id, typ, status, oppnad_at, avslutad_at FROM arende WHERE typ IN ({q})", typer)]
@@ -101,12 +105,13 @@ def berakna(conn, ar, idag, typer, typ_namn, urval=None):
     if valda is not None:
         arenden = [a for a in arenden if a["id"] in valda]
         uppg = [u for u in uppg if u["arende_id"] in valda]
-    i_ar = [a for a in arenden if _i_lasar(a["oppnad_at"], ar)]
+    i_ar = [a for a in arenden if any(_i_lasar(a["oppnad_at"], x) for x in ars)]
     ids = {a["id"] for a in i_ar}
     # Samma tid förra läsåret: fram till samma dag, så att jämförelsen är rättvis mitt i läsåret.
     slut = min(idag, date(ar + 1, 6, 30))
     fjol_slut = date(slut.year - 1, slut.month, min(slut.day, 28))
-    fjol = [a for a in arenden if _dag(a["oppnad_at"]) and date(ar - 1, 7, 1) <= _dag(a["oppnad_at"]) <= fjol_slut]
+    fjol = [a for a in arenden if len(ars) == 1 and _dag(a["oppnad_at"])
+            and date(ar - 1, 7, 1) <= _dag(a["oppnad_at"]) <= fjol_slut]
 
     # 1. Läget nu (oberoende av läsår).
     oppna = sum(1 for a in arenden if a["status"] == "OPPEN")
@@ -144,11 +149,15 @@ def berakna(conn, ar, idag, typer, typ_namn, urval=None):
     for t in typer:
         n, f = sum(1 for a in i_ar if a["typ"] == t), sum(1 for a in fjol if a["typ"] == t)
         if n or f:
-            per_typ.append({"typ": typ_namn.get(t, t), "antal": n, "fjol": f})
+            per_typ.append({"typ": typ_namn.get(t, t), "antal": n, "fjol": f,
+                            "per_ar": [sum(1 for a in i_ar if a["typ"] == t and _i_lasar(a["oppnad_at"], x)) for x in ars]})
     per_typ.sort(key=lambda r: -r["antal"])
     manad = [0] * 12
+    manad_per_ar = {x: [0] * 12 for x in ars}
     for a in i_ar:
-        manad[(_dag(a["oppnad_at"]).month - 8) % 12] += 1
+        m = (_dag(a["oppnad_at"]).month - 8) % 12
+        manad[m] += 1
+        manad_per_ar[lasar_for(_dag(a["oppnad_at"]))][m] += 1
 
     # 4. Var och hur kränkningarna sker (det som skrevs i Informera rektorn).
     platser, former = {}, {}
@@ -183,7 +192,8 @@ def berakna(conn, ar, idag, typer, typ_namn, urval=None):
         "oppna": oppna, "sena_nu": sena_nu, "nya": len(i_ar), "nya_fjol": len(fjol), "i_tid_andel": i_tid_andel,
         "avslutade": sum(1 for a in i_ar if a["status"] == "AVSLUTAD"),
         "median_dagar": round(median(alla_tider)) if alla_tider else None,
-        "lagkrav": lagkrav, "per_typ": per_typ, "manad": list(zip(MANADER, manad)),
+        "lagkrav": lagkrav, "per_typ": per_typ, "manad": list(zip(MANADER, manad)), "ars": ars,
+        "manad_per_ar": [(x, manad_per_ar[x]) for x in ars],
         "platser": sorted(platser.items(), key=lambda x: -x[1]), "former": sorted(former.items(), key=lambda x: -x[1]),
         "klasser": sorted(klasser.items()), "kon": [(KON_URVAL[k], kon[k]) for k in KON_URVAL if k in kon],
         "tid": sorted(tid, key=lambda r: r["typ"]),

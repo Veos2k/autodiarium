@@ -584,6 +584,15 @@ CREATE TABLE IF NOT EXISTS epost_notis (
     PRIMARY KEY (anvandare_id, punkt)
 );
 
+-- En inkommen handling (anmälan, mejlet som larmade) som gäller fler elevärenden i samma händelse än det den hör till
+-- (handling.arende_id). Användaren 2026-10-24: "samma handling länkas in i varje enskild ärende".
+CREATE TABLE IF NOT EXISTS handling_lank (
+    handling_id INTEGER NOT NULL REFERENCES handling(id),
+    arende_id INTEGER NOT NULL REFERENCES arende(id),
+    lankad_at TEXT NOT NULL,
+    PRIMARY KEY (handling_id, arende_id)
+);
+
 
 """
 

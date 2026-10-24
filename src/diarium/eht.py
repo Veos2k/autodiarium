@@ -239,6 +239,8 @@ def hitta_personer(conn, text, typer=("ELEV", "PERSONAL", "VARDNADSHAVARE")):
     pos = {}
     for i, o in enumerate(ord_):
         pos.setdefault(o, []).append(i)
+        if len(o) > 3 and o.endswith("s"):  # genitiv: "Hanna Holms mobil" (prov med riktig anmälan 2026-10-24)
+            pos.setdefault(o[:-1], []).append(i)
     stallen = {}  # (första, sista ordets plats) -> personernas id
     rader = {}
     q = ",".join("?" * len(typer))
@@ -346,62 +348,47 @@ def anmal_pa(conn):
 
 
 def anmal_las(form):
-    """Läs och pröva formuläret. Returnerar (v, fel, falt)."""
-    v = {k: " ".join(str(form.get(k) or "").split()) for k in ("typ", "roll", "namn", "kontakt", "datum", "plats", "elever", "ovrigt")}
-    for k in ("vad", "direkt"):
-        v[k] = str(form.get(k) or "").strip()
-    v["former"] = [x for x in form.getlist("former") if x in M.FORMER] if hasattr(form, "getlist") else []
+    """Läs och pröva formuläret. Returnerar (v, fel, falt).
+
+    Användaren 2026-10-24: "väldigt få anmäler något om det ser avancerat och svårt ut". Bara det som anmälaren måste
+    skriva: vad som har hänt, med egna ord, och vem hen är. Namn och kontakt är frivilligt (personal skriver sitt namn).
+    Allt annat (sort, elever, när, var, hur) sorterar AI-stödet efteråt (eht_ai.sortera_anmalan)."""
+    v = {k: " ".join(str(form.get(k) or "").split()) for k in ("roll", "namn", "kontakt")}
+    v["vad"] = str(form.get("vad") or "").strip()
     if form.get("webbplats"):  # syns inte för människor; bara robotar fyller i det
         return v, "Anmälan kunde inte skickas.", "vad"
-    if v["typ"] not in ANMAL_TYPER:
-        return v, "Välj vad anmälan gäller.", "typ"
-    if v["typ"] != "OVRIGT":
-        v["ovrigt"] = ""
-    elif len(v["ovrigt"]) < 3:
-        return v, "Skriv med egna ord vad anmälan gäller.", "ovrigt"
+    if len(v["vad"]) < 10:
+        return v, "Berätta vad som har hänt. Några meningar räcker.", "vad"
     if v["roll"] not in ANMALARE:
         return v, "Välj vem du är.", "roll"
     if v["roll"] == "Personal" and len(v["namn"]) < 3:
         return v, "Skriv ditt namn, så att elevhälsan kan fråga dig mer.", "namn"
-    if len(v["elever"]) < 2:
-        return v, "Skriv vilken elev det gäller (namn och klass om du vet).", "elever"
-    if len(v["vad"]) < 10:
-        return v, "Berätta vad som har hänt (minst 10 tecken).", "vad"
-    if v["datum"]:
-        try:
-            datetime.strptime(v["datum"], "%Y-%m-%d")
-        except ValueError:
-            return v, "Skriv datumet som ÅÅÅÅ-MM-DD.", "datum"
-    if v["plats"] and v["plats"] not in M.PLATSER:
-        return v, "Välj en plats i listan.", "plats"
-    if v["typ"] not in ANMAL_HUR:
-        v["former"] = []
-    for k, gr in (("namn", 200), ("kontakt", 300), ("elever", 500), ("vad", 6000), ("direkt", 3000), ("ovrigt", 200)):
+    for k, gr in (("namn", 200), ("kontakt", 300), ("vad", 8000)):
         if len(v[k]) > gr:
             return v, "Texten är för lång.", k
     return v, None, None
 
 
 def anmal_markdown(v, nu):
+    """Handlingen är bara det som kom in: anmälarens egna ord, ordagrant. AI-stödets sortering står i ärendet, inte här."""
     rad = lambda e, x: f"**{e}:** {x}  \n" if x else ""  # noqa: E731
-    return (f"# {ANMAL_RUBRIK[v['typ']]}\n\nKom in via webbformuläret {nu.strftime('%Y-%m-%d %H.%M')}.\n\n"
-            + rad("Gäller", ANMAL_TYPER[v["typ"]] if v["typ"] != "OVRIGT" else v.get("ovrigt"))
+    return (f"# Anmälan till elevhälsan\n\nKom in via webbformuläret {nu.strftime('%Y-%m-%d %H.%M')}.\n\n"
             + rad("Anmäld av", (v["namn"] or "Utan namn") + f" ({v['roll'].lower()})") + rad("Kontakt", v["kontakt"])
-            + rad("När", v["datum"]) + rad("Var", v["plats"]) + rad("Hur", ", ".join(v["former"]))
-            + f"\n## Vilka det gäller\n\n{v['elever']}\n\n## Vad har hänt\n\n{v['vad']}\n"
-            + (f"\n## Vad gjordes direkt\n\n{v['direkt']}\n" if v["direkt"] else ""))
+            + f"\n## Anmälarens egna ord\n\n{v['vad']}\n")
 
 
 def anmal_skapa(conn, store, v, nu=None):
-    """Anmälan blir en inkommen handling i ett nytt elevärende utan ansvarig. Elever och personal vars hela namn står i
-    anmälan blir deltagare (hitta_personer); ett namn som passar flera kopplas inte. Elevhälsan och rektorn får ett meddelande; informationen till rektorn är förifylld.
+    """Anmälan blir en inkommen handling i ett nytt elevärende utan ansvarig, först som en anmälan till elevhälsan.
+    Elever och personal vars hela namn står i texten blir deltagare (hitta_personer), och varje elev får ett eget
+    ärende i samma händelse; anmälan länkas in i vart och ett. Elevhälsan och rektorn får ett meddelande. Sedan sorterar
+    AI-stödet anmälan (eht_ai.sortera_anmalan): sorten blir ärendets typ, och det första formuläret fylls i.
     Returnerar (arende_id, arende_nr)."""
     from .intake import ingest
     from .service import arende_skapa, handling_koppla, pdf_fran_markdown, fts_uppdatera
     from .db import logg
     nu = nu or _nu()
-    rubrik = ANMAL_RUBRIK[v["typ"]]
-    sokt = v["elever"] + " " + v["vad"] + (" " + v["namn"] if v["roll"] == "Personal" else "")
+    rubrik = ANMAL_RUBRIK["OVRIGT"]
+    sokt = v["vad"] + (" " + v["namn"] if v["roll"] == "Personal" else "")
     personer, oklara = hitta_personer(conn, sokt)
     klasser = _klasser(conn, personer)
     hid = ingest(conn, store, pdf_fran_markdown(anmal_markdown(v, nu)), f"anmalan_{nu.strftime('%Y-%m-%d')}.pdf",
@@ -413,15 +400,12 @@ def anmal_skapa(conn, store, v, nu=None):
         fts_uppdatera(conn, hid, rubrik)
         logg(conn, "SYSTEM", "UPDATE", "handling", hid, efter=json.dumps({"riktning": "INKOMMANDE", "beskrivning": rubrik},
              ensure_ascii=False), orsak="Anmälan via webben", kanal="WEBB")
-    aid = arende_skapa(conn, rubrik + (", " + ", ".join(klasser) if 0 < len(klasser) <= 2 else ""), typ=ANMAL_ARENDETYP[v["typ"]])
+    aid = arende_skapa(conn, rubrik + (", " + ", ".join(klasser) if 0 < len(klasser) <= 2 else ""), typ=ANMAL_ARENDETYP["OVRIGT"])
     handling_koppla(conn, hid, aid)
-    # Varje elev som nämns får ett eget ärende i samma händelse (användaren 2026-10-24). Anmälan (handlingen) står i
-    # det första; de andra visar en länk till händelsens ärenden.
     ids = _lagg_deltagare(conn, aid, personer, oklara, ("SYSTEM", None), rubrik=rubrik)
-    # Det första formuläret (informationen till rektorn) förifylls med det som anmälan säger när någon tar ärendet och
-    # öppnar det (forifyll). Namnen i "Vilka det gäller" sparas inte här: de är deltagare.
-    anm = {"sort": ANMAL_TYPER[v["typ"]] if v["typ"] != "OVRIGT" else v["ovrigt"], "datum": v["datum"] or nu.strftime("%Y-%m-%d"), "plats": v["plats"], "former": v["former"], "vad": v["vad"],
-           "direkt": v["direkt"], "at": nu.isoformat(timespec="seconds")}
+    # Anmälarens egna ord står kvar ordagrant (original), så att mottagaren kan dubbelkolla AI-stödets sortering.
+    # "vad" förifyller det första formuläret tills AI-stödet har sorterat.
+    anm = {"original": v["vad"], "roll": v["roll"], "vad": v["vad"], "at": nu.isoformat(timespec="seconds")}
     with conn:
         conn.executemany("UPDATE arende SET anmalan_data = ? WHERE id = ?", [(json.dumps(anm, ensure_ascii=False), i) for i in ids])
     nr = conn.execute("SELECT arende_nr FROM arende WHERE id = ?", (aid,)).fetchone()[0]
@@ -432,9 +416,43 @@ def anmal_skapa(conn, store, v, nu=None):
                 _notis(conn, m["id"], m["roll"], "eht_ny_anmalan", f"/eht/arenden/{i}")
     flera = f" Den gäller {len(ids)} elever, och varje elev har ett eget ärende." if len(ids) > 1 else ""
     for m in mottagare:
-        _mejla(m["epost"], f"Ny anmälan: ärende {nr}", f"En anmälan har kommit in via webben ({rubrik.lower()}).{flera}\n\n"
+        _mejla(m["epost"], f"Ny anmälan: ärende {nr}", f"En anmälan har kommit in via webben.{flera}\n\n"
                f"Ta hand om den i diariet: {_lank(f'/eht/arenden/{aid}')}\n\nInga namn står i det här mejlet.")
     return aid, nr
+
+
+def anmal_sortering_spara(conn, aid, nyckel, falt, kontroll, aktor=("AI", "AI")):
+    """Spara AI-stödets sortering i alla ärenden i händelsen. Sorten blir ärendets typ och rubrik, men bara så länge
+    ärendet inte har några uppgifter (ingen har börjat arbeta i det); annars är sorten bara ett förslag på sidan.
+    falt: det som AI-stödet fyllde i enligt det första formuläret, och sammanfattning. Inga namn i loggen."""
+    from .service import handelse_arenden, _lagg_uppgiftsmall, stockholm_now, fts_uppdatera
+    from .db import logg
+    typ, rubrik = ANMAL_ARENDETYP[nyckel], ANMAL_RUBRIK[nyckel]
+    sort = falt.pop("sort_text", "") if nyckel == "OVRIGT" else ANMAL_TYPER[nyckel]
+    with conn:
+        for h in handelse_arenden(conn, aid):
+            a = conn.execute("SELECT * FROM arende WHERE id = ?", (h["id"],)).fetchone()
+            anm = json.loads(a["anmalan_data"] or "{}")
+            anm.update({k: x for k, x in falt.items() if x not in (None, "", [])})
+            anm.update({"sort": sort or ANMAL_TYPER[nyckel], "sort_nyckel": nyckel,
+                        "sorterad": {"av": "AI", "at": stockholm_now().isoformat(timespec="seconds"), "kontroll": kontroll}})
+            conn.execute("UPDATE arende SET anmalan_data = ? WHERE id = ?", (json.dumps(anm, ensure_ascii=False), a["id"]))
+            uppg = conn.execute("SELECT COUNT(*) FROM arende_uppgift WHERE arende_id = ?", (a["id"],)).fetchone()[0]
+            if a["status"] != "OPPEN" or uppg or a["typ"] == typ and a["rubrik"].startswith(rubrik):
+                continue
+            kl = a["rubrik"][len(ANMAL_RUBRIK["OVRIGT"]):] if a["rubrik"].startswith(ANMAL_RUBRIK["OVRIGT"]) else ""
+            conn.execute("UPDATE arende SET typ = ?, rubrik = ? WHERE id = ?", (typ, rubrik + kl, a["id"]))
+            logg(conn, aktor[0], "UPDATE", "arende", a["id"], fore=json.dumps({"typ": a["typ"], "rubrik": a["rubrik"]}, ensure_ascii=False),
+                 efter=json.dumps({"typ": typ, "rubrik": rubrik + kl}, ensure_ascii=False), orsak="AI-stödet sorterade anmälan",
+                 aktor_id=aktor[1])
+            if a["tilldelad_id"]:  # någon har redan tagit ärendet: typens uppgifter kommer nu
+                _lagg_uppgiftsmall(conn, a["id"], typ, stockholm_now(), aktor, ansvarig=a["tilldelad_id"])
+            for (hid,) in conn.execute("SELECT id FROM handling WHERE arende_id = ? AND avsandare = 'Webbformuläret för anmälan' "
+                                       "AND beskrivning = ?", (a["id"], ANMAL_RUBRIK["OVRIGT"])).fetchall():
+                conn.execute("UPDATE handling SET beskrivning = ? WHERE id = ?", (rubrik, hid))
+                fts_uppdatera(conn, hid, rubrik)
+                logg(conn, aktor[0], "UPDATE", "handling", hid, efter=json.dumps({"beskrivning": rubrik}, ensure_ascii=False),
+                     orsak="AI-stödet sorterade anmälan", aktor_id=aktor[1])
 
 
 def elevarende_fran_larm(conn, handling_id):
@@ -669,8 +687,7 @@ def register(app):
     # --- Anmälan utan konto -------------------------------------------------------------------------------------
     def _anmal_sida(request, conn, v=None, fel=None, falt=None, status=200):
         html = render_template("anmal.html", {
-            "active": "anmal", "user": None, "v": v or {}, "fel": fel, "falt": falt, "typer": ANMAL_TYPER, "grupper": ANMAL_GRUPPER,
-            "hur": ANMAL_HUR, "oro": ANMAL_OROSANMALAN, "roller": ANMALARE, "platser": M.PLATSER, "former": M.FORMER, "idag": _nu().strftime("%Y-%m-%d")})
+            "active": "anmal", "user": None, "v": v or {}, "fel": fel, "falt": falt, "roller": ANMALARE})
         return Response(html, media_type="text/html", status_code=status, headers={"X-Robots-Tag": "noindex"})
 
     @app.get("/anmal")
@@ -705,6 +722,10 @@ def register(app):
             aid, nr = anmal_skapa(conn, get_store(), v)
         finally:
             conn.close()
+        # AI-stödet sorterar anmälan när svaret har skickats: anmälaren väntar inte (användaren 2026-10-24).
+        from starlette.background import BackgroundTask
+        from . import eht_ai
+        sortera = BackgroundTask(eht_ai.sortera_anmalan, aid)
         # Mottagningsbevis: på skärmen, och med e-post om anmälaren skrev en adress.
         from .service import _epost_adress
         mejlat = False
@@ -714,7 +735,26 @@ def register(app):
                             "Elevhälsan och rektorn har fått den och hör av sig om de behöver veta mer.") is None
         html = render_template("anmal_klar.html", {"active": "anmal", "user": None, "nr": nr, "mejlat": mejlat,
                                                    "kontakt": v["kontakt"]})
-        return Response(html, media_type="text/html", headers={"X-Robots-Tag": "noindex"})
+        return Response(html, media_type="text/html", headers={"X-Robots-Tag": "noindex"}, background=sortera)
+
+    @app.post("/api/eht/arenden/{id}/sortera")
+    async def eht_sortera(request: Request, id: int):
+        """Låt AI-stödet sortera anmälan nu (om det inte blev gjort när den kom in), eller igen."""
+        from . import eht_ai
+        user = user_for(request)
+        if user.get("visa_som_av"):
+            raise HTTPException(403, "Du ser Autodiarium som någon annan och kan inte ändra ärendet.")
+        conn = get_db()
+        try:
+            a = _arende(conn, id)
+            if not json.loads(a.get("anmalan_data") or "{}").get("original"):
+                raise HTTPException(400, "Ärendet kom inte in som en anmälan på webben.")
+            ok = await eht_ai.sortera_anmalan(id, conn=conn, igen=True)
+        finally:
+            conn.close()
+        if not ok:
+            raise HTTPException(503, "AI-stödet svarade inte. Försök igen om en stund, eller läs anmälan och välj själv.")
+        return Response(status_code=204, headers={"HX-Refresh": "true"})
 
     # --- Elever och personal: skolregistret, Elevkortet och personalkortet (användaren 2026-10-21) ---------------
     def _historik(conn, arende_ids, max_antal=40):

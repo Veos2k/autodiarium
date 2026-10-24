@@ -536,11 +536,11 @@ section.nu h2 {
 :root { --bild: none; --max: 1160px; }
 body { background: var(--bild) no-repeat right top / auto 400px, var(--bg); background-color: var(--bg); }
 @media (max-width: 720px) { body { background-size: auto 220px; } }
-@media (prefers-reduced-transparency: reduce) { .topp { backdrop-filter: none !important; } }
 
-/* Menyn: glas, så att bilden syns igenom */
-.topp { background: color-mix(in srgb, var(--nav-bg) 80%, transparent); border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
-        box-shadow: none; backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4); }
+/* Menyn: nästan tät, så att bilden anas. Ingen backdrop-filter (2026-10-24): suddningen ritas om vid varje
+   scrollning och kostar grafikminne, och när grafikkortet är fullt tappar webbläsaren rutor på sidan (flimret). */
+.topp { background: color-mix(in srgb, var(--nav-bg) 94%, transparent); border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+        box-shadow: none; }
 .topp-inre { padding: .6rem var(--mellan); }
 .marke::before { width: 1.6rem; height: 1.6rem; border-radius: .55rem; box-shadow: 0 4px 14px color-mix(in srgb, var(--primary) 40%, transparent); }
 .nav a { font-weight: 500; }
@@ -643,9 +643,8 @@ details.filtyper[open] > summary { margin-bottom: .5rem; }
 /* Instruktioner under rubriken: en lätt, genomskinlig platta */
 details.instruktion { width: fit-content; max-width: min(100%, 72ch); margin: -.35rem 0 1.25rem;
   padding: .45rem .9rem; border-radius: var(--radie);
-  background: color-mix(in srgb, var(--surface) 50%, transparent);
-  border: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
-  backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+  background: color-mix(in srgb, var(--surface) 75%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
 details.instruktion > summary { font-weight: 600; color: var(--primary); }
 .instruktion-text { margin-top: .5rem; }
 .instruktion-text > p, .instruktion-text > ol { margin: 0 0 .55rem; }
@@ -1469,7 +1468,7 @@ ol.fasflode li.har > a { border-bottom-color: var(--fas-farg); }
 .tillbaka-nav { margin: 0 0 .4rem; position: relative; z-index: 1; }
 .tillbaka-lank { display: inline-flex; align-items: center; gap: .5rem; padding: .3rem .9rem .3rem .35rem; border-radius: 999px;
   background: color-mix(in srgb, var(--surface) 88%, transparent); border: 1px solid var(--border); color: var(--primary);
-  font-weight: 600; font-size: .92rem; text-decoration: none; box-shadow: var(--skugga); backdrop-filter: blur(6px);
+  font-weight: 600; font-size: .92rem; text-decoration: none; box-shadow: var(--skugga);
   transition: border-color .15s, box-shadow .15s; }
 .tillbaka-lank .pil { display: inline-grid; place-items: center; width: 1.55rem; height: 1.55rem; border-radius: 50%;
   background: var(--primary); color: var(--on-primary); font-size: .95rem; line-height: 1; transition: transform .15s ease; }
@@ -1994,6 +1993,7 @@ ol.eht-historik li { padding: .4rem 0 .4rem .9rem; border-left: 3px solid var(--
 ol.eht-historik li + li { border-top: 1px solid var(--border); }
 .eht-personsok { margin: .75rem 0; }
 .eht-personsok label { display: block; font-weight: 600; margin-bottom: .3rem; }
+.eht-personsok > .hjalp { display: block; margin: 0 0 .4rem; }
 .eht-personsok input { width: 100%; max-width: 28rem; }
 ul.eht-personval { list-style: none; padding: 0; margin: .5rem 0 0; max-width: 40rem; }
 ul.eht-personval li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .35rem 0;
@@ -2344,18 +2344,22 @@ meter.andel { width: 6rem; height: .7rem; vertical-align: middle; }
 .notis-val strong { display: block; }
 .notis-val small { display: block; color: var(--muted); margin-top: .15rem; }
 
-/* Anmälan: sorterna i grupper, Något annat med egen text (2026-10-24). */
-fieldset.anmal-typ { border: 0; padding: 0; margin: 0 0 1rem; }
-fieldset.anmal-typ > legend { font-weight: 700; margin-bottom: .5rem; }
-.anmal-grupp { margin: 0 0 .9rem; }
-.anmal-grupp-rubrik { font-weight: 600; color: var(--muted); font-size: .85rem; text-transform: uppercase; letter-spacing: .04em; margin: 0 0 .35rem; }
-.anmal-val { display: grid; grid-template-columns: auto 1fr; gap: .6rem; align-items: start; padding: .3rem 0; font-weight: 400; }
-.anmal-val input { margin: .2rem 0 0; }
+/* Anmälan med AI först (2026-10-24): ett stort textfält, vem du är, resten frivilligt. */
 .anmal-fara { border-left: 4px solid var(--danger); }
-form:has(input[name=typ]:checked):not(:has(#typ-OVRIGT:checked)) .anmal-ovrigt { display: none; }
-form:has(input[name=typ]:checked):not(:has(.typ-hur:checked)) .anmal-hur { display: none; }
-.anmal-oro { display: none; }
-form:has(.typ-oro:checked) .anmal-oro { display: block; }
+.anmal-enkel textarea { min-height: 11rem; font-size: 1.02rem; }
+fieldset.anmal-roll { border: 0; padding: 0; margin: 0 0 1rem; }
+fieldset.anmal-roll > legend { font-weight: 600; margin-bottom: .45rem; }
+details.anmal-kontakt { margin: 0 0 1rem; }
+details.anmal-kontakt > summary { cursor: pointer; font-weight: 600; color: var(--primary); }
+details.anmal-kontakt[open] > summary { margin-bottom: .6rem; }
+.anmal-efter { margin-top: 1rem; font-size: .9rem; }
+/* Ärendesidan: anmälarens egna ord och AI-stödets sortering. */
+.anmal-original { white-space: pre-wrap; margin: .3rem 0 1rem; padding: .75rem 1rem; border-left: 4px solid var(--border);
+  background: var(--surface-2); border-radius: 0 .5rem .5rem 0; font-size: .98rem; }
+.anmal-sortering { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: .35rem 1rem; }
+.anmal-sortering dt { font-weight: 600; color: var(--muted); }
+.anmal-sortering dd { margin: 0; white-space: pre-wrap; }
+
 
 /* Samma händelse: ett ärende per elev (2026-10-24). */
 .eht-handelse-lista { list-style: none; margin: 0; padding: 0; }
@@ -2365,8 +2369,13 @@ form:has(.typ-oro:checked) .anmal-oro { display: block; }
 .eht-handelse-har { font-weight: 500; }
 
 /* Utredningen i tre steg: frågor, svar, sedan fyller AI-stödet i resten utifrån svaren (2026-10-24). */
-.eht-tresteg { margin: 0 0 .75rem; }
+.eht-tresteg { margin: 0 0 .75rem 1.5rem; }
 .eht-svar-steg { margin: 1rem 0; padding: .85rem 1rem; border: 1px dashed var(--border); border-radius: .6rem; background: var(--surface-2, transparent); }
 .eht-svar-steg p { margin: 0 0 .6rem; }
 .eht-svar-steg .notis.ai-arbetar.skickar { display: none; margin: .6rem 0 0; font-weight: 400; }
 .eht-svar-steg:has(.htmx-request) .notis.ai-arbetar.skickar { display: flex; }
+.eht-lankad { display: block; color: var(--muted); font-size: .82rem; margin-top: .15rem; }
+.eht-kontroll { margin: .5rem 0 0; font-size: .92rem; }
+.eht-kontroll summary { cursor: pointer; font-weight: 600; }
+.eht-kontroll ul { margin: .35rem 0 0 1.2rem; padding: 0; }
+.eht-kontroll.varning { color: var(--fel, #b42318); }

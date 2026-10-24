@@ -35,8 +35,17 @@
 {% if gjord %}
 <div class="notis klar">Uppgiften är gjord {{ (u.klar_at | datum).split(" ")[0] }}.{% if u.data_.resultat %} {{ u.data_.resultat }}{% endif %}{% if u.data_.handling_id %} Formuläret är sparat som en handling i ärendet.{% endif %}</div>
 {% elif kalla == "AI" %}
-<div class="ai-utkast eht-ai-rad"><strong>AI-stödet har fyllt i ett förslag</strong> ({{ (utkast_at | datum) }}) utifrån det som står i ärendet.
-Läs det, ändra det som inte stämmer och klicka {{ mall.knapp }}.</div>
+{% set k = u.data_.kontroll %}
+<div class="ai-utkast eht-ai-rad"><strong>AI-stödet har fyllt i ett förslag</strong> ({{ (utkast_at | datum) }}) utifrån det som står i ärendet{% if svar_falt %} och svaren{% endif %}.
+Läs det, ändra det som inte stämmer och klicka {{ mall.knapp }}. Kontrollera särskilt vem som sa och gjorde vad.
+{# Användaren 2026-10-24: AI-stödet dubbelkollar (eht_ai.kontrollera). Det som rättades syns, och att kontrollen inte
+   blev gjord syns också. #}
+{% if k and k.gjord and k.andringar %}
+<details class="eht-kontroll" id="ai-kontroll"><summary>AI-stödet kontrollerade texten mot underlaget och rättade {{ k.andringar | length }} {{ "sak" if k.andringar | length == 1 else "saker" }}</summary>
+<ul>{% for a in k.andringar %}<li>{{ a }}</li>{% endfor %}</ul></details>
+{% elif k and k.gjord %}<p class="eht-kontroll" id="ai-kontroll">AI-stödet har kontrollerat texten mot underlaget och hittade inget att rätta.</p>
+{% elif k %}<p class="eht-kontroll varning" id="ai-kontroll"><strong>AI-stödet kunde inte kontrollera texten.</strong> Läs den extra noga mot underlaget.</p>{% endif %}
+</div>
 {% elif kalla == "ANMALAN" %}
 <div class="ai-utkast eht-ai-rad"><strong>Ifyllt från anmälan</strong> som kom in via webben. Läs det, fyll i det som saknas och klicka {{ mall.knapp }}.</div>
 {% elif kalla == "ARENDET" %}
@@ -98,7 +107,7 @@ Läs det, ändra det som inte stämmer och klicka {{ mall.knapp }}.</div>
     <p><strong>När svaren och samtalen är skrivna:</strong> AI-stödet fyller i {% for f2 in svar_falt %}”{{ f2.etikett }}”{% if loop.revindex == 2 %} och {% elif not loop.last %}, {% endif %}{% endfor %} utifrån dem. Det du redan har skrivit i fälten står kvar.</p>
     <button type="button" hx-post="/api/eht/arenden/{{ arende.id }}/uppgifter/{{ u.id }}/ai" hx-vals='{"steg": "svar"}' hx-disabled-elt="this">Fyll i utifrån svaren</button>
     <p class="notis ai-arbetar skickar" role="status"><span class="snurra" aria-hidden="true"></span>
-    <span>AI-stödet läser svaren och samtalen och skriver. Det tar en dryg minut. Sidan uppdateras själv när det är klart.</span></p>
+    <span>AI-stödet läser svaren och samtalen, skriver och kontrollerar sedan texten mot dem. Det tar en till två minuter. Sidan uppdateras själv när det är klart.</span></p>
 </div>
 {% endif %}
 {% if f.typ == "rader" %}

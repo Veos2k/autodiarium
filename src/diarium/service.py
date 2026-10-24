@@ -3863,7 +3863,8 @@ def handelse_arenden(conn, arende_id):
 def eget_elevarende(conn, arende_id, aktor=("SYSTEM", None)):
     """Ett nytt elevärende i samma händelse som arende_id, för en elev till. Samma typ, rubrik och process; samma
     ansvariga (med typens fasta uppgifter); det som anmälan sa (förifyller det första formuläret); och personalen som
-    deltar. Varken eleven, vårdnadshavarna, handlingarna eller det ifyllda följer med: de gäller den andra eleven.
+    deltar. Det som kom in (anmälan, mejlet) gäller hela händelsen och länkas in (handling_lank, användaren 2026-10-24).
+    Varken eleven, vårdnadshavarna, skolans egna handlingar eller det ifyllda följer med: de gäller den andra eleven.
     Returnerar det nya ärendets id."""
     a = conn.execute("SELECT * FROM arende WHERE id = ?", (arende_id,)).fetchone()
     if not a:
@@ -3885,6 +3886,12 @@ def eget_elevarende(conn, arende_id, aktor=("SYSTEM", None)):
                  kanal="arende_deltagare", aktor_id=aktor[1])
         logg(conn, aktor[0], "UPDATE", "arende", ny, efter=json.dumps({"handelse_id": hid}),
              orsak="Ett eget elevärende för varje elev i händelsen (sekretess)", aktor_id=aktor[1])
+        for (h_id,) in conn.execute(
+                "SELECT id FROM handling WHERE arende_id = ? AND riktning = 'INKOMMANDE' AND makulerad_at IS NULL "
+                "AND gallrad_at IS NULL UNION SELECT handling_id FROM handling_lank WHERE arende_id = ?", (a["id"], a["id"])).fetchall():
+            conn.execute("INSERT OR IGNORE INTO handling_lank (handling_id, arende_id, lankad_at) VALUES (?, ?, ?)", (h_id, ny, nu))
+            logg(conn, aktor[0], "CREATE", "handling_lank", h_id, efter=json.dumps({"arende_id": ny}),
+                 orsak="Det som kom in gäller hela händelsen", aktor_id=aktor[1])
     return ny
 
 

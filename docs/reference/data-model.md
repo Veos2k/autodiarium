@@ -67,7 +67,7 @@ A case. Requests have their own case.
 | `tidsmal_at` | The target time for the case (ISO time) |
 | `avslut_anteckning` | What was investigated and done, written when the case was closed. A new closing adds its note after the old one. For a student case the text is not copied into the audit log |
 | `bevaras_till` | Same rule as for the records in the case's process (Elevhälsa 3.3: 10 years, or empty = kept forever). Without a process: 7 years from `oppnad_at`. Recomputed when the process changes |
-| `anmalan_data` | For a student case that came in through the public report form `/anmal`: what the report said (JSON: `datum`, `plats`, `former`, `vad`, `direkt`, `at`). It pre-fills the case's first task form. The names in the report are not stored here; they become participants. `sort` is what the report concerns (the chosen kind, or the reporter's own words for "Något annat") |
+| `anmalan_data` | For a student case that came in through the public report form `/anmal` (JSON). `original`: the reporter's own words, verbatim (they can name people; only EHT and the principal see them); `roll`, `at`. After the AI has sorted the report (`eht_ai.sortera_anmalan`): `sort_nyckel` (a key in `eht.ANMAL_GRUPPER`), `sort` (its text, or the AI's words for "Något annat"), `sammanfattning`, the fields of the first form of the case type that the report tells (for example `datum`, `plats`, `former`, `allvar`, `vad`, `direkt`), and `sorterad` (`av`, `at`, `kontroll`: whether the AI's check against the report was done and what it corrected). The same-named fields pre-fill the case's first task form. Older reports (before 2026-10-24) have the fields the reporter chose in the form instead of `original` |
 | `handelse_id` | The event the student case belongs to: the id of the first case in the event. Each student has an own case (secrecy), so an event that involves several students has several cases with the same `handelse_id`. Empty: the case stands alone. Set by `service.eget_elevarende` |
 
 All columns: `id`, `arende_nr`, `rubrik`, `typ`, `process_kod`, `status`, `oppnad_at`, `avslutad_at`, `tilldelad_id`, `tidsmal_at`, `sekretess_lagrum`, `bevaras_till`, `avslut_anteckning`, `anmalan_data`, `oklara_namn`, `handelse_id`
@@ -185,6 +185,12 @@ All columns: `id`, `arende_id`, `typ`, `omfattning`, `lagrum`, `motivering`, `be
 What has already been e-mailed to a person about things waiting for them (`epostnotis.py`). `punkt` is the item id from `guide.att_gora` (for example `b12-prova` or `u7`). An item that no longer waits is removed, so it is mailed again if it comes back.
 
 All columns: `anvandare_id`, `punkt`, `skickad_at`
+
+### `handling_lank`
+
+An incoming document (a report from `/anmal`, the e-mail that raised an alarm) that also belongs to the other student cases of the same event (`arende.handelse_id`). The document itself stays in one case (`handling.arende_id`); a link row shows it in each other student's case on the EHT case page, lets EHT open its file, and makes it part of what the AI reads. Only incoming documents are linked: the school's own filled-in forms are about one student. Written by `service.eget_elevarende`.
+
+All columns: `handling_id`, `arende_id`, `lankad_at`
 
 ### `delegation`
 

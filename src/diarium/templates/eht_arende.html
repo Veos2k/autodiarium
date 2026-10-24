@@ -12,7 +12,8 @@
    Användaren 2026-10-22: förklaringarna ligger bakom ?-ikonen (B3); listor med mycket står hopfällda. #}
 {% macro handlingsrad(h) -%}
 <tr><td class="datumcell nowrap">{{ (h.datum | datum).split(" ")[0] }}</td>
-    <td class="beskrcell">{% if h.fil_id %}<a href="/eht/filer/{{ h.fil_id }}">{{ h.beskrivning or "Fil" }}</a>{% else %}{{ h.beskrivning or "Handling" }}{% endif %}</td>
+    <td class="beskrcell">{% if h.fil_id %}<a href="/eht/filer/{{ h.fil_id }}">{{ h.beskrivning or "Fil" }}</a>{% else %}{{ h.beskrivning or "Handling" }}{% endif %}{% if h.lankad_fran %}
+        <small class="eht-lankad">Samma handling som i {{ h.lankad_fran }}: den gäller alla elever i händelsen och kan nämna flera av dem. Pröva sekretessen för varje elev innan den lämnas ut.</small>{% endif %}</td>
     <td class="partcell" data-etikett="Från">{{ "Skolan" if h.riktning == "UPPRATTAD" else "Kom in utifrån" }}</td></tr>
 {%- endmacro %}
 {% block content %}
@@ -46,10 +47,39 @@
     <span>{{ h.elever or "Ingen elev än" }}</span>
     {% if h.id == arende.id %}<span class="bricka">Det här ärendet</span>{% endif %}
     {% if h.status == "AVSLUTAD" %}<span class="badge badge-ok">Avslutat</span>{% endif %}
-    {% if h.handlingar %}<small class="eht-meta">{{ h.handlingar }} {{ "handling" if h.handlingar == 1 else "handlingar" }}{% if h.id != arende.id %}, till exempel anmälan{% endif %}</small>{% endif %}
+    {% if h.handlingar %}<small class="eht-meta">{{ h.handlingar }} {{ "handling" if h.handlingar == 1 else "handlingar" }}</small>{% endif %}
 </li>
 {% endfor %}
 </ul>
+</section>
+{% endif %}
+
+{# Anmälan via webben med AI först (användaren 2026-10-24): anmälarens egna ord ordagrant, så att mottagaren kan
+   dubbelkolla, och AI-stödets sortering, märkt som AI. #}
+{% if anm.original %}
+<section class="kort eht-sektion" id="anmalan" aria-labelledby="anmalan-rubrik">
+<h2 id="anmalan-rubrik">Anmälan som kom in via webben</h2>
+<h3 class="stat-underrubrik">Anmälarens egna ord</h3>
+<p class="eht-meta">Från {{ (anm.roll or "okänd").lower() }}, {{ (anm.at | datum) }}. Ordagrant, som det skrevs.</p>
+<blockquote class="anmal-original" id="anmal-original">{{ anm.original }}</blockquote>
+{% if anm.sorterad %}
+<h3 class="stat-underrubrik">AI-stödets sortering <span class="vem-fyller ai">AI</span></h3>
+<p class="ledtext">AI-stödet har sorterat anmälan och fyllt i det första formuläret. Kontrollera mot anmälarens ord ovanför: det är de som gäller.</p>
+<dl class="anmal-sortering" id="anmal-sortering">{% for e, x in anm_rader %}<dt>{{ e }}</dt><dd>{{ x }}</dd>{% endfor %}</dl>
+{% set k = anm.sorterad.kontroll %}
+{% if k and k.gjord and k.andringar %}<details class="eht-kontroll"><summary>AI-stödet kontrollerade sorteringen mot anmälan och rättade {{ k.andringar | length }} {{ "sak" if k.andringar | length == 1 else "saker" }}</summary>
+<ul>{% for x in k.andringar %}<li>{{ x }}</li>{% endfor %}</ul></details>
+{% elif k and not k.gjord %}<p class="eht-kontroll varning"><strong>AI-stödet kunde inte kontrollera sorteringen.</strong> Läs den extra noga mot anmälan.</p>{% endif %}
+{% if anm_oro %}<p class="notis varning" id="anmal-oro" role="note">Det här kan vara något som skolan måste anmäla till socialtjänsten (orosanmälan). Gör det redan vid misstanke.</p>{% endif %}
+{% if oppet %}<form hx-post="/api/eht/arenden/{{ arende.id }}/sortera" hx-disabled-elt="find button" class="inline eht-ai-form">
+    <button type="submit" class="sekundar">Sortera igen med AI-stödet</button>
+    <p class="notis ai-arbetar skickar" role="status"><span class="snurra" aria-hidden="true"></span><span>AI-stödet läser anmälan. Det tar en till två minuter.</span></p></form>{% endif %}
+{% else %}
+<p class="notis" id="anmal-osorterad">AI-stödet har inte sorterat anmälan än. Det brukar ske inom några minuter efter att den kom in.</p>
+{% if oppet %}<form hx-post="/api/eht/arenden/{{ arende.id }}/sortera" hx-disabled-elt="find button" class="inline eht-ai-form">
+    <button type="submit">Sortera nu med AI-stödet</button>
+    <p class="notis ai-arbetar skickar" role="status"><span class="snurra" aria-hidden="true"></span><span>AI-stödet läser anmälan. Det tar en till två minuter.</span></p></form>{% endif %}
+{% endif %}
 </section>
 {% endif %}
 

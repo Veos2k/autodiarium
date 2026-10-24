@@ -10,10 +10,15 @@
 <form method="get" action="/eht/statistik" class="kort eht-urval" aria-labelledby="urval-rubrik">
     <h2 id="urval-rubrik" class="visually-hidden">Urval</h2>
     <div class="eht-urval-rad">
-        <div class="form-row urval-lasar"><label for="lasar">Läsår</label>
-        <select id="lasar" name="lasar" data-skicka-direkt>
-            {% for a in lasar_val %}<option value="{{ a }}"{% if a == lasar %} selected{% endif %}>{{ lasar_text(a) }}</option>{% endfor %}
-        </select></div>
+        {# Ett eller flera läsår (användaren 2026-10-24). #}
+        <fieldset class="urval-grupp urval-lasar"><legend>Läsår</legend>
+            <div class="urval-chips">
+            {% for a in lasar_val %}
+            <label class="urval-chip"><input type="checkbox" name="lasar" value="{{ a }}" data-skicka-direkt{% if a in ars %} checked{% endif %}>
+                <span>{{ lasar_text(a) }}</span></label>
+            {% endfor %}
+            </div>
+        </fieldset>
         {% for namn, rubrik, lista in (("ak", "Årskurs", val.arskurs), ("klass", "Klass", val.klass), ("kon", "Kön", val.kon)) %}
         {% if lista %}
         <fieldset class="urval-grupp"><legend>{{ rubrik }}</legend>
@@ -27,7 +32,7 @@
         {% endif %}
         {% endfor %}
     </div>
-    <p class="urval-text" role="status"><strong>Visar:</strong> {{ urval_text }}{% if har_urval %} · <a href="/eht/statistik?lasar={{ lasar }}">Visa alla elever</a>{% endif %}</p>
+    <p class="urval-text" role="status"><strong>Visar:</strong> {{ urval_text }}{% if har_urval %} · <a href="/eht/statistik?{{ lasar_qs }}">Visa alla elever</a>{% endif %}</p>
     <noscript><button type="submit" class="sekundar">Visa</button></noscript>
 </form>
 {% if s.fa %}<p class="notis" role="note">Få ärenden i urvalet (färre än {{ fa }}). Siffrorna kan peka ut enskilda elever. Visa dem bara för dem som arbetar med ärendena.</p>{% endif %}
@@ -37,8 +42,8 @@
 <div class="kpi-rad">
     <div class="kort kpi-kort"><span class="kpi-tal">{{ s.oppna }}</span><span class="kpi-etikett">Öppna elevärenden</span><small class="kpi-text">just nu</small></div>
     <div class="kort kpi-kort{% if s.sena_nu %} kpi-varning{% endif %}"><span class="kpi-tal">{{ s.sena_nu }}</span><span class="kpi-etikett">Försenade uppgifter</span><small class="kpi-text">tidsmålet har passerat, just nu</small></div>
-    <div class="kort kpi-kort"><span class="kpi-tal">{{ s.nya }}</span><span class="kpi-etikett">Nya elevärenden</span><small class="kpi-text">läsåret {{ lasar_text(lasar) }}{% if s.nya_fjol or s.nya %} · samma tid förra läsåret: {{ s.nya_fjol }}{% endif %}</small></div>
-    <div class="kort kpi-kort"><span class="kpi-tal">{{ s.i_tid_andel ~ " %" if s.i_tid_andel is not none else "–" }}</span><span class="kpi-etikett">Uppgifter gjorda i tid</span><small class="kpi-text">av lagens steg, läsåret {{ lasar_text(lasar) }}</small></div>
+    <div class="kort kpi-kort"><span class="kpi-tal">{{ s.nya }}</span><span class="kpi-etikett">Nya elevärenden</span><small class="kpi-text">{{ lasar_namn }}{% if ars | length == 1 and (s.nya_fjol or s.nya) %} · samma tid förra läsåret: {{ s.nya_fjol }}{% endif %}</small></div>
+    <div class="kort kpi-kort"><span class="kpi-tal">{{ s.i_tid_andel ~ " %" if s.i_tid_andel is not none else "–" }}</span><span class="kpi-etikett">Uppgifter gjorda i tid</span><small class="kpi-text">av lagens steg, {{ lasar_namn }}</small></div>
 </div>
 </section>
 
@@ -60,18 +65,24 @@
 <h2 id="st-typ">Nya elevärenden per sort</h2>
 {% if s.per_typ %}
 <div class="diagram eht-diagram">{{ d_typ | safe }}</div>
-<table class="tabell eht-stat-tabell"><caption class="visually-hidden">Nya elevärenden per sort, läsåret {{ lasar_text(lasar) }} och samma tid förra läsåret</caption>
+{% if ars | length == 1 %}
+<table class="tabell eht-stat-tabell" id="per-sort"><caption class="visually-hidden">Nya elevärenden per sort, {{ lasar_namn }} och samma tid förra läsåret</caption>
 <thead><tr><th scope="col">Sort</th><th scope="col">{{ lasar_text(lasar) }}</th><th scope="col">Förra läsåret</th></tr></thead>
 <tbody>{% for r in s.per_typ %}<tr><th scope="row">{{ r.typ }}</th><td>{{ r.antal }}</td><td>{{ r.fjol }}</td></tr>{% endfor %}</tbody></table>
-{% else %}<p class="tom-text">Inga elevärenden läsåret {{ lasar_text(lasar) }}.</p>{% endif %}
+{% else %}
+<table class="tabell eht-stat-tabell" id="per-sort"><caption class="visually-hidden">Nya elevärenden per sort, {{ lasar_namn }}</caption>
+<thead><tr><th scope="col">Sort</th>{% for x in ars %}<th scope="col">{{ lasar_text(x) }}</th>{% endfor %}<th scope="col">Totalt</th></tr></thead>
+<tbody>{% for r in s.per_typ %}<tr><th scope="row">{{ r.typ }}</th>{% for n in r.per_ar %}<td>{{ n }}</td>{% endfor %}<td>{{ r.antal }}</td></tr>{% endfor %}</tbody></table>
+{% endif %}
+{% else %}<p class="tom-text">Inga elevärenden {{ lasar_namn }}.</p>{% endif %}
 </section>
 
 <section class="stat-sektion" aria-labelledby="st-manad">
 <h2 id="st-manad">När under läsåret</h2>
 <div class="diagram eht-diagram">{{ d_manad | safe }}</div>
 <table class="tabell visually-hidden"><caption>Nya elevärenden per månad</caption>
-<thead><tr><th scope="col">Månad</th><th scope="col">Antal</th></tr></thead>
-<tbody>{% for m, n in s.manad %}<tr><td>{{ m }}</td><td>{{ n }}</td></tr>{% endfor %}</tbody></table>
+<thead><tr><th scope="col">Månad</th>{% for x, _ in s.manad_per_ar %}<th scope="col">{{ lasar_text(x) }}</th>{% endfor %}</tr></thead>
+<tbody>{% for m, _ in s.manad %}{% set i = loop.index0 %}<tr><td>{{ m }}</td>{% for _, rad in s.manad_per_ar %}<td>{{ rad[i] }}</td>{% endfor %}</tr>{% endfor %}</tbody></table>
 </section>
 
 <section class="stat-sektion" aria-labelledby="st-var">
@@ -85,7 +96,7 @@
 <table class="tabell eht-stat-tabell" aria-labelledby="stc-2"><thead><tr><th scope="col">Form</th><th scope="col">Antal</th></tr></thead>
 <tbody>{% for k, n in s.former %}<tr><th scope="row">{{ k }}</th><td>{{ n }}</td></tr>{% endfor %}</tbody></table></div>
 </div>
-{% else %}<p class="tom-text">Inga uppgifter om plats eller form läsåret {{ lasar_text(lasar) }}.</p>{% endif %}
+{% else %}<p class="tom-text">Inga uppgifter om plats eller form {{ lasar_namn }}.</p>{% endif %}
 </section>
 
 <section class="stat-sektion" aria-labelledby="st-klass">

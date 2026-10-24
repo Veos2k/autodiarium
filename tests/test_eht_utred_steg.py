@@ -55,6 +55,8 @@ def test_steg_tva_fyller_i_utifran_svaren(env, monkeypatch):
     sett = []
 
     async def ask_llm(prompt, system, schema, tank=False):
+        if "pastaenden" in schema["properties"]:
+            return {"pastaenden": [], "andringar": []}  # kontrollen: allt stämmer (den prövas i testet nedanför)
         sett.append((prompt, schema))
         return {"vad": "Vera berättar att Max tog hennes mössa och knuffade henne.",
                 "bedomning": "Ja, eleven har blivit kränkt",
@@ -107,3 +109,59 @@ def test_fel_roll_far_inte_be_om_steg_tva(env):
     for roll in ("ADMIN", "REVISOR"):
         logga_in(client, roll)
         assert _ai(client, aid, uid, {"steg": "svar", **SVAR}).status_code in (303, 403), roll
+
+
+def test_ai_stodet_kontrollerar_vem_som_sa_vad(env, monkeypatch):
+    """Användaren 2026-10-24: AI-stödet blandade ihop vem som sa "jag skojade bara". Ett andra anrop kontrollerar texten
+    mot svaren, rättar och visar vad det rättade. Svarar kontrollen inte, säger sidan det."""
+    from diarium import agent
+    client, db = env
+    logga_in(client, "EHT")
+    aid = nytt_krankningsarende(client)
+    uid = uppgift(db, aid, "UTRED")
+    kontroller = []
+
+    async def ask_llm(prompt, system, schema, tank=False):
+        if "pastaenden" in schema["properties"]:
+            kontroller.append(prompt)
+            assert "Max tog min mössa" in prompt and "Max sa att han skojade" in prompt, "kontrollen läser svaren"
+            assert list(schema["properties"])[:2] == ["pastaenden", "andringar"], "citaten först, sedan texten"
+            return {"pastaenden": [{"pastaende": "Vera skojade", "citat": "", "stammer": False}],
+                    "andringar": ["Det var Max, inte Vera, som sa att han skojade."],
+                    "vad": "Max tog Veras mössa. Max sa att han skojade.", "motivering": ""}
+        return {"vad": "Max tog Veras mössa. Vera sa att hon skojade.", "bedomning": "", "motivering": "Skolans slutsats: oklart."}
+    monkeypatch.setattr(agent, "ask_llm", ask_llm)
+    data = {"steg": "svar", **SVAR, "fragor-1-fraga": "Vad sa Max?", "fragor-1-svar": "Max sa att han skojade."}
+    assert _ai(client, aid, uid, data).status_code == 204 and len(kontroller) == 1
+    s = sida(client, aid, uid)
+    assert s.find("textarea", attrs={"name": "vad"}).get_text() == "Max tog Veras mössa. Max sa att han skojade."
+    assert s.find("textarea", attrs={"name": "motivering"}).get_text().strip() == "Skolans slutsats:\noklart.", \
+        "ett tomt fält i kontrollens svar: texten står kvar"
+    k = s.select_one("details#ai-kontroll")
+    assert "rättade 1 sak" in k.summary.get_text() and "Det var Max, inte Vera" in k.get_text()
+
+    async def tyst(prompt, system, schema, tank=False):
+        if "pastaenden" in schema["properties"]:
+            raise TimeoutError
+        return {"vad": "", "bedomning": "", "motivering": "Ny text."}
+    monkeypatch.setattr(agent, "ask_llm", tyst)
+    assert _ai(client, aid, uid, {**data, "vad": "Min text."}).status_code == 204
+    assert "kunde inte kontrollera texten" in sida(client, aid, uid).select_one("#ai-kontroll").get_text()
+
+
+def test_formulera_om_kontrolleras_ocksa(env, monkeypatch):
+    from diarium import agent
+    client, db = env
+    logga_in(client, "EHT")
+    aid = nytt_krankningsarende(client)
+    uid = uppgift(db, aid, "UTRED")
+
+    async def ask_llm(prompt, system, schema, tank=False):
+        if "pastaenden" in schema["properties"]:
+            assert "max sa att han skojade" in prompt
+            return {"pastaenden": [], "andringar": ["Max, inte Vera, skojade."], "text": "Max sa att han skojade."}
+        return {"text": "Vera sa att hon skojade."}
+    monkeypatch.setattr(agent, "ask_llm", ask_llm)
+    r = client.post(f"/api/eht/arenden/{aid}/uppgifter/{uid}/formulera", headers=cid(client),
+                    data={"_falt": "vad", "_text": "max sa att han skojade"})
+    assert r.status_code == 200 and r.json()["text"] == "Max sa att han skojade."

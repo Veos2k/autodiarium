@@ -99,3 +99,31 @@ def test_kon_fran_google_och_infomentor():
     from diarium.skolregister import tolka_kon, _kon_google
     assert _kon_google({"gender": {"type": "female"}}) == "FLICKA" and _kon_google({}) is None
     assert tolka_kon("Pojke") == "POJKE" and tolka_kon("K") == "FLICKA" and tolka_kon("vet ej") is None
+
+
+def test_ett_eller_flera_lasar(env):
+    """Användaren 2026-10-24: "man ska också kunna välja ett eller flera läsår"."""
+    from diarium.eht_statistik import lasar_for, lasar_text
+    from datetime import date
+    client, db = env
+    logga_in(client, "EHT")
+    nu = lasar_for(date.today())
+    ett, tva = skapa_elevarende(client, "KRANKNING"), skapa_elevarende(client, "KRANKNING")
+    c = sqlite3.connect(db)
+    with c:  # ett av ärendena kom in förra läsåret
+        c.execute("UPDATE arende SET oppnad_at = ? WHERE id = ?", (f"{nu - 1}-10-01T10:00:00+02:00", ett))
+    s = BeautifulSoup(client.get("/eht/statistik").text, "html.parser")
+    valda = [i["value"] for i in s.select('.urval-lasar input[name="lasar"][checked]')]
+    assert valda == [str(nu)] and len(s.select('.urval-lasar input[name="lasar"]')) == 2, "kryssrutor, det här läsåret valt"
+    s = BeautifulSoup(client.get(f"/eht/statistik?lasar={nu - 1}&lasar={nu}").text, "html.parser")
+    assert {i["value"] for i in s.select('.urval-lasar input[checked]')} == {str(nu), str(nu - 1)}
+    kpi = {k.select_one(".kpi-etikett").get_text(): k for k in s.select(".kpi-kort")}
+    assert kpi["Nya elevärenden"].select_one(".kpi-tal").get_text() == "2"
+    assert "samma tid förra läsåret" not in kpi["Nya elevärenden"].get_text()
+    assert f"läsåren {lasar_text(nu - 1)} och {lasar_text(nu)}" in s.select_one(".urval-text").get_text()
+    huvud = [th.get_text() for th in s.select("#per-sort thead th")]
+    assert huvud == ["Sort", lasar_text(nu - 1), lasar_text(nu), "Totalt"]
+    rad = [td.get_text() for td in s.select_one("#per-sort tbody tr").select("td")]
+    assert rad == ["1", "1", "2"]
+    assert f"lasar={nu - 1}&amp;lasar={nu}" in str(s.select_one(".urval-text")) or not s.select_one(".urval-text a")
+    assert client.get("/eht/statistik?lasar=1999&lasar=x").status_code == 200, "okända läsår räknas inte"

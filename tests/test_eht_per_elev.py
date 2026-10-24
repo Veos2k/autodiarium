@@ -29,10 +29,11 @@ def _handelse(db, aid):
         "ORDER BY id", (aid, aid))]
 
 
-def test_anmalan_om_tva_elever_blir_tva_arenden(env):
+def test_anmalan_om_tva_elever_blir_tva_arenden(env, monkeypatch):
+    from test_eht_anmal import falsk_ai
     client, db = env
-    r = client.post("/anmal", data={"typ": "KRANKNING", "roll": "Personal", "namn": "Ola Idrott", "kontakt": "ola@skola.se",
-                                    "elever": "Vera Vaskadotter 7A och Hanna Holm 7B",
+    falsk_ai(monkeypatch, formular={"vad": "Hanna Holm knuffade Vera Vaskadotter i korridoren."})
+    r = client.post("/anmal", data={"roll": "Personal", "namn": "Ola Idrott", "kontakt": "ola@skola.se",
                                     "vad": "Hanna Holm knuffade Vera Vaskadotter i korridoren."})
     assert r.status_code == 200, r.text[:300]
     nr = BeautifulSoup(r.text, "html.parser").find(id="anmal-nr").get_text()
@@ -58,6 +59,18 @@ def test_anmalan_om_tva_elever_blir_tva_arenden(env):
     lankar = [a["href"] for a in s.select("#handelse a")]
     assert lankar == [f"/eht/arenden/{ids[1]}"] and s.select_one('#handelse li[aria-current="page"]')
     assert "1 handling" in s.select("#handelse li")[0].get_text()
+    # Användaren 2026-10-24: anmälan länkas in i varje elevs ärende, så att man kan följa allt från vilken elev som helst.
+    hid = rader(db, "SELECT id FROM handling WHERE arende_id = ? AND beskrivning = 'Anmälan om kränkande behandling'", (aid,))
+    assert rader(db, "SELECT arende_id FROM handling_lank WHERE handling_id = ?", (hid,)) == ids[1]
+    s2 = BeautifulSoup(client.get(f"/eht/arenden/{ids[1]}").text, "html.parser")
+    rad = s2.select_one("#eht-handlingar tbody tr")
+    assert rad.a.get_text() == "Anmälan om kränkande behandling" and f"Samma handling som i {nr}" in rad.get_text()
+    assert client.get(rad.a["href"]).status_code == 200, "filen går att öppna från den andra elevens ärende"
+    from diarium import eht_ai
+    c2 = sqlite3.connect(db); c2.row_factory = sqlite3.Row
+    assert "Hanna Holm knuffade" in eht_ai.underlag(c2, ids[1], 0), "AI-stödet läser anmälan också i det andra ärendet"
+    # Skolans egna handlingar (formulären) länkas inte: de gäller en elev.
+    assert rader(db, "SELECT COUNT(*) FROM handling_lank l JOIN handling h ON h.id = l.handling_id WHERE h.riktning != 'INKOMMANDE'") == 0
 
 
 def test_en_elev_till_far_ett_eget_arende(env):
