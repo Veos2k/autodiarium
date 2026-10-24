@@ -61,6 +61,39 @@ _FRAGOR = {"namn": "fragor", "typ": "rader", "etikett": "Frågor att ställa", "
                     {"namn": "fraga", "typ": "rad", "etikett": "Fråga"},
                     {"namn": "svar", "typ": "text", "etikett": "Svar", "renskriv": True, "ai": False}]}
 
+# Vilken sorts uppgift det är, för märket i listan Väntar på dig (användaren 2026-10-24: "någon typ av markering om
+# det är en uppföljning, något att bestämma, utreda, informera"). (nyckel för färgen, text på märket).
+SORT = {
+    "INFORMERA_REKTOR": ("informera", "Informera"), "DOKUMENTERA_SKADA": ("informera", "Dokumentera"),
+    "ANMAL_HUVUDMAN": ("anmala", "Anmäla"), "ANMAL_HUVUDMAN_FRANVARO": ("anmala", "Anmäla"),
+    "UTRED": ("utreda", "Utreda"), "UTRED_KLAGOMAL": ("utreda", "Utreda"), "UTRED_FRANVARO": ("utreda", "Utreda"),
+    "UTRED_SKADA": ("utreda", "Utreda"),
+    "ATGARDER": ("besluta", "Besluta åtgärder"), "ATGARDER_SKADA": ("besluta", "Besluta åtgärder"),
+    "FOLJ_UPP": ("folja", "Följa upp"), "FOLJ_UPP_FRANVARO": ("folja", "Följa upp"), "FOLJ_UPP_SKADA": ("folja", "Följa upp"),
+    "BEKRAFTA": ("svara", "Bekräfta"), "SVARA": ("svara", "Svara"),
+}
+ANNAN_SORT = ("annan", "Uppgift")
+
+
+def uppgift_rad(text, mall):
+    """En uppgift i listan: (sort, märkets text, rubrik, förklaring). Rubriken är formulärets korta titel; förklaringen
+    är resten av uppgiftens text (det efter kolon, eller lagrummet inom parentes). None när den inte säger mer."""
+    import re
+    sort, etikett = SORT.get(mall or "", ANNAN_SORT)
+    rubrik = MALLAR[mall]["titel"] if mall in MALLAR else text
+    text = (text or "").strip()
+    utan_lag = re.sub(r"\s*\([^)]*\)\s*$", "", text)
+    if ":" in text:
+        rest = text.split(":", 1)[1].strip()
+    elif utan_lag.rstrip(".") != rubrik:
+        rest = text  # uppgiftens hela text säger mer än rubriken
+    else:
+        m = re.search(r"\(([^)]*)\)\s*$", text)
+        rest = m.group(1).strip() if m else ""
+    rest = rest[:1].upper() + rest[1:] if rest else ""
+    return sort, etikett, rubrik, (rest if rest and rest.rstrip(".") != rubrik else None)
+
+
 MALLAR = {
     "INFORMERA_REKTOR": {
         "titel": "Informera rektorn", "knapp": "Informera rektorn nu", "dokument": "Information till rektorn om kränkande behandling",

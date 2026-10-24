@@ -17,7 +17,6 @@
     </div>
     <form class="bladdra-sok" method="get" action="{{ bas }}" role="search">
         <label for="bladdra-q" class="visually-hidden">Sök</label>
-        <span class="sok-ikon">{{ ikon("sok") }}</span>
         <input type="search" id="bladdra-q" name="q" value="{{ q }}" placeholder="Sök på ord, diarienummer eller ärendenummer">
         {% if process %}<input type="hidden" name="process" value="{{ process }}">{% endif %}
         {% if ar %}<input type="hidden" name="ar" value="{{ ar }}">{% endif %}

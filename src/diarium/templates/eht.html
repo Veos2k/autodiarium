@@ -10,13 +10,35 @@
 <section class="kort eht-sektion fas-ram fas-prova" id="vantar" aria-labelledby="vantar-rubrik">
 <h2 id="vantar-rubrik">Väntar på dig{% call hjalp(etikett="Om väntan") %}Dina uppgifter i elevärendena. Det som är mest bråttom står först.{% endcall %}</h2>
 {% if vantar %}
-<ul class="eht-lista">
-{% for v in vantar %}
-    <li><a class="eht-titel" href="/eht/arenden/{{ v.arende_id }}#uppgifter">{{ v.text }}</a>
-        {% if v.kvar %}<span class="bricka {{ v.kvar.niva }}">{{ v.kvar.text }}</span>{% endif %}
-        <span class="eht-meta">{{ v.arende_nr }} · {{ v.rubrik }}</span></li>
+{# Grupperat per elevärende, det mest brådskande först (användaren 2026-10-24). Varje rad har ett märke för sorten
+   (Utreda, Följa upp …) och leder direkt till uppgiftens formulär. #}
+<p class="ledtext vantar-antal">{{ vantar | length }} {{ "uppgift" if vantar | length == 1 else "uppgifter" }} i {{ vantar_grupper | length }} {{ "elevärende" if vantar_grupper | length == 1 else "elevärenden" }}.</p>
+<div class="vantar-grupper">
+{% for g in vantar_grupper %}
+<article class="vantar-grupp" aria-labelledby="vg-{{ g.id }}">
+    <header class="vantar-grupp-topp">
+        <span class="vantar-typ">{{ typer.get(g.typ, g.typ) }}</span>
+        <h3 id="vg-{{ g.id }}"><a href="/eht/arenden/{{ g.id }}">{{ g.arende_nr }} · {{ g.rubrik }}</a></h3>
+        <p class="vantar-grupp-meta">
+            {% if g.elever %}<span class="visually-hidden">Elever: </span>{% for e in g.elever %}<span class="elev-chip">{{ e.namn }}{% if e.klass %} <small>{{ e.klass }}</small>{% endif %}</span>{% endfor %}{% endif %}
+            <span class="vantar-steg">{{ g.klara }} av {{ g.alla }} uppgifter klara</span>
+        </p>
+    </header>
+    <ul class="vantar-uppgifter">
+    {% for v in g.uppgifter %}
+        <li class="vantar-uppgift">
+            <span class="sort-markering sort-{{ v.sort }}">{{ v.sort_text }}</span>
+            <div class="vantar-uppgift-text">
+                <a class="eht-titel" href="{{ '/eht/arenden/%d/uppgifter/%d' % (g.id, v.id) if v.mall else '/eht/arenden/%d#uppgifter' % g.id }}">{{ v.titel }}</a>
+                {% if v.forklaring %}<span class="eht-meta">{{ v.forklaring }}</span>{% endif %}
+            </div>
+            {% if v.kvar %}<span class="bricka {{ v.kvar.niva }}">{{ v.kvar.text }}</span>{% endif %}
+        </li>
+    {% endfor %}
+    </ul>
+</article>
 {% endfor %}
-</ul>
+</div>
 {% else %}
 <p class="tom-text">Inga uppgifter väntar på dig just nu.</p>
 {% endif %}
@@ -55,7 +77,7 @@
     <div class="form-row eht-elevval" data-elevval>
         <label for="ny-elev-q">Vilken elev gäller det?</label>
         <small class="hjalp" id="ny-elev-hjalp">Sök på namn, eller bläddra per klass om du inte vet vad eleven heter. Klicka Välj. Du kan välja flera elever.</small>
-        <input type="search" id="ny-elev-q" name="q" maxlength="80" autocomplete="off" aria-describedby="ny-elev-hjalp"
+        <input type="search" id="ny-elev-q" name="q" maxlength="80" placeholder="Sök på elevens namn" autocomplete="off" aria-describedby="ny-elev-hjalp"
                hx-get="/eht/personer/val?ny=1"
                hx-trigger="input changed delay:300ms, search" hx-target="#ny-elevval" hx-sync="this:replace">
         {{ klass_knappar(klasser, "/eht/personer/val?ny=1&klass=", "#ny-elevval") }}
@@ -72,7 +94,7 @@
 <form class="eht-sok" method="get" action="/eht#arenden">
     <div class="eht-sok-falt eht-sok-text">
         <label for="eht-sok-q">Sök ärende, rubrik eller elev</label>
-        <input type="search" id="eht-sok-q" name="q" value="{{ q }}" autocomplete="off">
+        <input type="search" id="eht-sok-q" name="q" value="{{ q }}" placeholder="Ärendenummer, ord i rubriken eller elevens namn" autocomplete="off">
     </div>
     <div class="eht-sok-falt">
         <label for="eht-sok-typ">Typ</label>

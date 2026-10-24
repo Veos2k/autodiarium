@@ -162,6 +162,30 @@ async def _llm_fragor(texter, namn, llm=None):
     return ut
 
 
+def brave_nyckel(conn):
+    """Nyckeln till Brave Search: den som systemadministratören har sparat under Inställningar, annars miljövariabeln
+    BRAVE_API_KEY. None: ingen webbsökning."""
+    import os
+    r = conn.execute("SELECT varde FROM installning WHERE nyckel = 'brave_api_key'").fetchone()
+    return (r[0] if r and r[0] else None) or os.environ.get("BRAVE_API_KEY") or None
+
+
+async def prova_brave(nyckel):
+    """Fungerar nyckeln? None när Brave svarar, annars en text om felet."""
+    import httpx
+    try:
+        async with httpx.AsyncClient(timeout=10) as c:
+            r = await c.get(BRAVE, params={"q": "Skolverket", "count": 1},
+                            headers={"Accept": "application/json", "X-Subscription-Token": nyckel})
+    except httpx.HTTPError:
+        return "Brave svarade inte. Nyckeln är sparad. Prova igen om en stund."
+    if r.status_code in (401, 403, 422):
+        return "Brave godtog inte nyckeln. Kontrollera att hela nyckeln är kopierad."
+    if r.status_code == 429:
+        return None  # för många sökningar just nu: nyckeln gäller ändå
+    return None if r.status_code < 400 else f"Brave svarade med ett fel ({r.status_code}). Nyckeln är sparad."
+
+
 async def _brave(nyckel, fraga):
     try:
         j = await _json(BRAVE, {"q": fraga, "count": 5, "country": "se", "search_lang": "sv"},

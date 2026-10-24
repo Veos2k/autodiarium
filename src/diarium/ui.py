@@ -1775,12 +1775,31 @@ def register_ui_routes(app):
             _forbered_sok(conn)  # ulower: LIKE som också hittar å, ä och ö
             typer = ",".join("?" * len(ELEVARENDE_TYPER))
             vantar = [dict(r) for r in conn.execute(
-                f"SELECT u.id, u.text, u.tidsmal_at, a.id AS arende_id, a.arende_nr, a.rubrik FROM arende_uppgift u "
+                f"SELECT u.id, u.text, u.tidsmal_at, u.mall, a.id AS arende_id, a.arende_nr, a.rubrik, a.typ, "
+                f"(SELECT COUNT(*) FROM arende_uppgift x WHERE x.arende_id = a.id) AS alla, "
+                f"(SELECT COUNT(*) FROM arende_uppgift x WHERE x.arende_id = a.id AND x.klar_at IS NOT NULL) AS klara "
+                f"FROM arende_uppgift u "
                 f"JOIN arende a ON a.id = u.arende_id WHERE u.ansvarig = ? AND u.klar_at IS NULL "
                 f"AND a.status = 'OPPEN' AND a.typ IN ({typer}) ORDER BY u.tidsmal_at, u.id",
                 (user["id"], *ELEVARENDE_TYPER))]
+            # Grupperade per elevärende (användaren 2026-10-24): ärendet med det som är mest bråttom först. Varje rad
+            # säger vilken sorts uppgift det är, och leder direkt till uppgiftens formulär.
+            from .eht_mallar import uppgift_rad as _uppgift_rad
+            vantar_grupper = {}
             for v in vantar:
                 v["kvar"] = _dag_kvar(v["tidsmal_at"])
+                v["sort"], v["sort_text"], v["titel"], v["forklaring"] = _uppgift_rad(v["text"], v["mall"])
+                g = vantar_grupper.setdefault(v["arende_id"], {
+                    "id": v["arende_id"], "arende_nr": v["arende_nr"], "rubrik": v["rubrik"], "typ": v["typ"],
+                    "alla": v["alla"], "klara": v["klara"], "uppgifter": [], "elever": []})
+                g["uppgifter"].append(v)
+            vantar_grupper = list(vantar_grupper.values())
+            if vantar_grupper:
+                for r in conn.execute(
+                        "SELECT d.arende_id, d.namn, COALESCE(pe.klass, d.enhet) AS klass FROM arende_deltagare d "
+                        "LEFT JOIN person pe ON pe.id = d.person_id WHERE d.roll = 'ELEV' AND d.arende_id IN "
+                        f"({','.join('?' * len(vantar_grupper))}) ORDER BY d.id", [g["id"] for g in vantar_grupper]):
+                    next(g for g in vantar_grupper if g["id"] == r["arende_id"])["elever"].append(dict(r))
             utan = [dict(r) for r in conn.execute(
                 f"SELECT id, arende_nr, rubrik, typ, oppnad_at FROM arende WHERE status = 'OPPEN' AND tilldelad_id IS NULL "
                 f"AND typ IN ({typer}) ORDER BY id", ELEVARENDE_TYPER)]
@@ -1834,7 +1853,8 @@ def register_ui_routes(app):
                 "AND a.oppnad_at IS NOT NULL AND substr(a.oppnad_at, 1, 4) <> '' ORDER BY 1 DESC", ELEVARENDE_TYPER)]
             namn = {r[0]: r[1] for r in conn.execute("SELECT id, namn FROM anvandare")}
             html = render_template("eht.html", {
-                "active": "eht", "user": user, "vantar": vantar, "utan": utan, "arenden": arenden,
+                "active": "eht", "user": user, "vantar": vantar, "vantar_grupper": vantar_grupper, "utan": utan,
+                "arenden": arenden,
                 "namn": namn, "typer": {k: ARENDE_TYPER[k] for k in ELEVARENDE_TYPER},
                 "sokt": sokt, "q": q, "typ": typ, "status": status, "ar": ar, "ansvarig": ansvarig,
                 "ar_koder": ar_koder, "ansvariga": _eht_ansvariga(conn), "antal": len(arenden),
@@ -3891,8 +3911,13 @@ def register_ui_routes(app):
                          for k, n in epost.NYCKEL.items() if k != "pass"}
         epost_env = sorted(n for k, n in epost.NYCKEL.items() if os.environ.get(epost.MILJO[k]))
         epost_pass_sparat = bool(settings.get("smtp_pass"))
+        # Brave Search (2026-10-24): bara om en nyckel finns, och dess sista tecken. Nyckeln skickas aldrig till mallen.
+        _bn = settings.get("brave_api_key") or os.environ.get("BRAVE_API_KEY") or ""
+        brave = {"sparad": bool(settings.get("brave_api_key")), "server": bool(os.environ.get("BRAVE_API_KEY")),
+                 "pa": bool(_bn), "slut": _bn[-4:] if len(_bn) >= 12 else ""}
 
         html = render_template("installningar.html", {
+            "brave": brave,
             "active": "installningar",
             "epost": epost_visning,
             "epost_env": epost_env,

@@ -31,7 +31,7 @@ The simplest is to give all programs the same file.
 | `DIARIUM_SCHEMA` | on | web | `0`: the web server does not run the backup schedule and the law wiki check. Use `diarium-schema.timer` instead. |
 | `DIARIUM_DEMO` | off | web | `1`: the login page has buttons that log in as any user **without a code**. For demos with invented data only. Never in production. The server logs a warning when it is set. |
 | `DIARIUM_JOBB_SYNKRONT` | off | web, mcp | `1`: background jobs (backups, plan review, law wiki check) run while the request waits. For tests. |
-| `BRAVE_API_KEY` | empty | web | Optional. An API key for Brave Search (needs a Brave account; the free tier costs nothing). When set, *Hämta* under Settings → Huvudman also searches the web for the school's opening hours. Without it, only Skolverket's register and the school's own web page are read. |
+| `BRAVE_API_KEY` | empty | web | Optional. An API key for Brave Search (needs a Brave account; the free tier costs nothing). A key saved by the system administrator under Settings → AI-stödet → Webbsökning is used before this one. When a key is set, *Hämta* under Settings → Huvudman also searches the web for the school's opening hours. Without it, only Skolverket's register and the school's own web page are read. |
 
 ### The AI assistant
 

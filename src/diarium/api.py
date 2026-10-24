@@ -423,17 +423,55 @@ async def installningar_huvudman_hamta(request: Request):
     text = str(form.get("orgnr", ""))[:40]
     skolenhet = str(form.get("skolenhet", ""))
     skolenhet = skolenhet if re.fullmatch(r"\d{8}", skolenhet) else None
-    svar = await hamta(text, skolenhet, os.environ.get("BRAVE_API_KEY") or None)
     conn = get_db()
     try:
         nu = {r[0]: r[1] for r in conn.execute("SELECT nyckel, varde FROM installning WHERE nyckel LIKE 'huvudman_%'")}
+        from .huvudman_hamta import brave_nyckel
+        nyckel = brave_nyckel(conn)
     finally:
         conn.close()
+    svar = await hamta(text, skolenhet, nyckel)
     etikett = {n: e for n, _, e in UPPGIFTER}
-    rader = [{"nyckel": k, "etikett": etikett[k], "varde": v, "kalla": kalla, "nu": nu.get(k) or ""}
-             for k, (v, kalla) in svar["forslag"].items() if k in etikett and v]
+    # Har huvudmannen skolor väljer man skola först, och tabellen kommer sedan (användaren 2026-10-24: att välja
+    # skola efter att ha bockat ur ritade om tabellen, och allt var ibockat igen).
+    valj_skola = bool(svar.get("skolor")) and not svar.get("skolenhet") and form.get("hela") != "1"
+    rader = [] if valj_skola else [
+        {"nyckel": k, "etikett": etikett[k], "varde": v, "kalla": kalla, "nu": nu.get(k) or ""}
+        for k, (v, kalla) in svar["forslag"].items() if k in etikett and v]
     html = render_template("_huvudman_forslag.html", {"svar": svar, "rader": rader, "orgnr": text})
     return Response(html, media_type="text/html")  # också ett fel visas i fragmentet, vid sökrutan
+
+
+@app.post("/api/installningar/brave")
+async def installningar_brave(request: Request):
+    """Nyckeln till Brave Search, för webbsökningen när huvudmannens uppgifter hämtas (användaren 2026-10-24).
+    Bara systemadministratören. Nyckeln provas först: en nyckel som Brave inte godtar sparas inte. Den visas aldrig
+    igen och skrivs aldrig i loggen, bara att den ändrades."""
+    from .huvudman_hamta import prova_brave
+    user = require_sysadmin(request)
+    form = await request.form()
+    ta_bort = form.get("ta_bort") == "1"
+    nyckel = re.sub(r"\s", "", str(form.get("brave_api_key", "")))
+    if not ta_bort:
+        if not re.fullmatch(r"[A-Za-z0-9_\-]{10,100}", nyckel):
+            raise HTTPException(400, "Klistra in hela nyckeln från Brave (bokstäver, siffror, - och _).",
+                                headers={"X-Fel-Falt": "brave_api_key"})
+        fel = await prova_brave(nyckel)
+        if fel and "godtog inte" in fel:
+            raise HTTPException(400, fel, headers={"X-Fel-Falt": "brave_api_key"})
+    conn = get_db()
+    try:
+        with conn:
+            fore = conn.execute("SELECT varde FROM installning WHERE nyckel = 'brave_api_key'").fetchone()
+            if ta_bort:
+                conn.execute("DELETE FROM installning WHERE nyckel = 'brave_api_key'")
+            else:
+                conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('brave_api_key', ?)", (nyckel,))
+            logg(conn, "ANVANDARE", "DELETE" if ta_bort else "UPDATE", "installning", "brave_api_key",
+                 aktor_id=str(user["id"]), fore="satt" if fore else None, efter=None if ta_bort else "satt")
+    finally:
+        conn.close()
+    return Response(status_code=204, headers={"HX-Redirect": "/installningar#brave"})
 
 
 @app.post("/api/installningar/uppgifter")

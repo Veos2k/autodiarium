@@ -11,7 +11,7 @@
 {% if senast %}<p class="eht-meta">Registret hämtades från Google {{ (senast | datum) }}.</p>{% endif %}
 <form method="get" action="/eht/personer" class="eht-personsok-rad" role="search">
     <div class="form-row"><label for="person-q">Namn eller e-post</label>
-        <input type="search" id="person-q" name="q" value="{{ q }}" maxlength="80" autocomplete="off"></div>
+        <input type="search" id="person-q" name="q" value="{{ q }}" maxlength="80" placeholder="Sök på namn eller e-post" autocomplete="off"></div>
     <div class="form-row"><label for="person-klass">Klass</label>
         <select id="person-klass" name="klass"><option value="">Alla</option>
         {% for k in klasser %}<option value="{{ k.klass }}"{% if k.klass == klass %} selected{% endif %}>{{ k.klass }}</option>{% endfor %}

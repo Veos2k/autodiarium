@@ -1952,16 +1952,29 @@ document.addEventListener('click', e => {
     const k = e.target.closest && e.target.closest('[data-hamta-fyll]');
     if (!k) return;
     const ruta = k.closest('.hamta-svar');
-    let n = 0;
+    // Bara de ibockade fälten ändras. Alla fylls i först, sedan sparar formuläret en gång: en sparning per fält
+    // kunde skicka de gamla värdena för fälten som inte var ifyllda än, och komma fram sist (2026-10-24).
+    const ifyllt = [];
+    let sista = null;
     ruta.querySelectorAll('[data-hamta-falt]:checked').forEach(c => {
         const f = document.getElementById(c.dataset.hamtaFalt);
-        if (!f) return;
-        f.value = c.value; n++;
-        f.dispatchEvent(new Event('input', {bubbles: true})); f.dispatchEvent(new Event('change', {bubbles: true}));
+        if (!f || f.value === c.value) return;
+        const etikett = (ruta.querySelector(`label[for="${c.id}"]`) || {}).textContent || c.dataset.hamtaFalt;
+        ifyllt.push([etikett, c.value]);
+        f.value = c.value; sista = f;
     });
-    ruta.innerHTML = '';
-    const p = document.createElement('p'); p.className = 'notis klar'; p.setAttribute('role', 'status');
-    p.textContent = n ? `${n} ${n === 1 ? 'uppgift är ifylld' : 'uppgifter är ifyllda'} och sparas nu. Kontrollera dem i formuläret nedanför.` : 'Inget valdes.';
+    if (sista) sista.dispatchEvent(new Event('change', {bubbles: true}));
+    ruta.replaceChildren();
+    const p = document.createElement('div'); p.className = 'notis klar'; p.setAttribute('role', 'status');
+    const n = ifyllt.length;
+    const rub = document.createElement('p');
+    rub.textContent = n ? `${n} ${n === 1 ? 'uppgift är ifylld' : 'uppgifter är ifyllda'} och sparas nu:` : 'Inget ändrades.';
+    p.append(rub);
+    if (n) {
+        const ul = document.createElement('ul');
+        for (const [e, v] of ifyllt) { const li = document.createElement('li'); const b = document.createElement('strong'); b.textContent = e + ': '; li.append(b, v); ul.append(li); }
+        p.append(ul);
+    }
     ruta.append(p);
 });
 
@@ -1969,12 +1982,15 @@ document.addEventListener('click', e => {
 // Stegen kommer från servern (tur.py, GET /api/tur) och kan gå över flera sidor: steget sparas i sessionStorage, och
 // sidan dit steget hör laddas. Startar av sig själv första gången (body data-tur-auto), och med [data-tur-start].
 // Tangentbord: pilarna och Enter går framåt och bakåt, Esc avslutar. Fokus stannar i rutan (aria-modal).
+// 2026-10-24: menyvalet för sidan man är på lyses också upp ("Du är här"). En hög del rullas så att rubriken syns
+// överst under menyraden, och det upplysta slutar vid menyradens underkant: menyn lyses inte upp av misstag.
 (function () {
     const NYCKEL = 'autodiarium-tur';
+    const SVG = 'http://www.w3.org/2000/svg';
     const csrf = () => (document.cookie.match(/(?:^|; )csrf=([^;]+)/) || [])[1] || '';
     const lagrat = () => { try { return JSON.parse(sessionStorage.getItem(NYCKEL)); } catch (_) { return null; } };
     const spara = s => { try { if (s) sessionStorage.setItem(NYCKEL, JSON.stringify(s)); else sessionStorage.removeItem(NYCKEL); } catch (_) {} };
-    let steg = null, nr = 0, d = null, mal = null, forraFokus = null, ram = 0;
+    let steg = null, nr = 0, d = null, mal = null, forraFokus = null, ram = 0, nuHal = {}, tween = 0;
 
     async function hamta() {
         try {
@@ -1985,19 +2001,26 @@ document.addEventListener('click', e => {
     function bygg() {
         const o = document.createElement('div');
         o.className = 'tur';
-        o.innerHTML = '<div class="tur-skugga"></div><div class="tur-ljus" aria-hidden="true"></div>' +
+        const svg = document.createElementNS(SVG, 'svg');
+        svg.setAttribute('class', 'tur-skugga'); svg.setAttribute('aria-hidden', 'true');
+        const path = document.createElementNS(SVG, 'path');
+        path.setAttribute('fill-rule', 'evenodd');
+        svg.append(path);
+        o.append(svg);
+        o.insertAdjacentHTML('beforeend', '<div class="tur-ljus" aria-hidden="true"></div>' +
+            '<div class="tur-har" aria-hidden="true"><span>Du är här</span></div>' +
             '<div class="tur-ruta" role="dialog" aria-modal="true" aria-labelledby="tur-rubrik" aria-describedby="tur-text">' +
             '<div class="tur-topp"><span class="tur-raknare"></span>' +
             '<button type="button" class="tur-stang">Avsluta rundturen</button></div>' +
             '<div class="tur-framsteg" aria-hidden="true"><span></span></div>' +
             '<h2 id="tur-rubrik" tabindex="-1"></h2><div id="tur-text" class="tur-text"></div>' +
             '<div class="tur-knappar"><button type="button" class="sekundar tur-tillbaka">Tillbaka</button>' +
-            '<button type="button" class="tur-nasta">Nästa</button></div></div>';
+            '<button type="button" class="tur-nasta">Nästa</button></div></div>');
         document.body.append(o);
         // Resten av sidan går inte att nå medan rutan är öppen (aria-modal räcker inte i alla skärmläsare).
         for (const c of document.body.children) if (c !== o && !c.inert) { c.inert = true; c.dataset.turInert = '1'; }
         const q = s => o.querySelector(s);
-        const delar = {o, ljus: q('.tur-ljus'), skugga: q('.tur-skugga'), ruta: q('.tur-ruta'), rubrik: q('#tur-rubrik'),
+        const delar = {o, path, svg, ljus: q('.tur-ljus'), har: q('.tur-har'), ruta: q('.tur-ruta'), rubrik: q('#tur-rubrik'),
                        text: q('#tur-text'), raknare: q('.tur-raknare'), framsteg: q('.tur-framsteg span'),
                        tillbaka: q('.tur-tillbaka'), nasta: q('.tur-nasta'), stang: q('.tur-stang')};
         delar.nasta.addEventListener('click', () => ga(1));
@@ -2006,32 +2029,99 @@ document.addEventListener('click', e => {
         return delar;
     }
     const synlig = el => el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
-    function placera() {
-        if (!d) return;
-        const vw = innerWidth, vh = innerHeight, luft = 8;
+    const huvud = () => document.querySelector('header.topp');
+    // Menyvalet för sidan man är på (huvudmenyn eller ikonerna till höger).
+    const aktivtVal = () => document.querySelector('header .nav a[aria-current="page"]');
+    // Var menyraden slutar: det upplysta börjar inte ovanför den, utom när det som visas ligger i menyraden.
+    function toppKant() {
+        const h = huvud();
+        if (!h) return 0;
+        const p = getComputedStyle(h).position;
+        return p === 'sticky' || p === 'fixed' ? Math.max(0, h.getBoundingClientRect().bottom) : 0;
+    }
+    function hal() {
+        const vh = innerHeight, luft = 8, ut = [];
+        let malRuta = null;
         if (mal && synlig(mal)) {
-            const r = mal.getBoundingClientRect();
-            Object.assign(d.ljus.style, {display: 'block', top: (r.top - luft) + 'px', left: (r.left - luft) + 'px',
-                                         width: (r.width + 2 * luft) + 'px', height: (r.height + 2 * luft) + 'px'});
-            d.skugga.classList.remove('mork');
-            // Smal skärm: rutan står längst ner, eller längst upp när delen som visas är i nedre halvan.
-            if (vw <= 640) { d.ruta.removeAttribute('style'); d.ruta.dataset.lage = (r.top + r.bottom) / 2 > vh * .55 ? 'topp' : 'botten'; return; }
+            const R = mal.getBoundingClientRect();
+            const topp = mal.closest('header') ? 0 : toppKant();
+            const top = Math.max(R.top, topp + 2), bottom = Math.min(R.bottom, vh - 2);
+            if (bottom > top) malRuta = {top: top - luft, left: R.left - luft, right: R.right + luft, bottom: bottom + luft, r: 12};
+        }
+        const val = aktivtVal();
+        let valRuta = null;
+        if (val && synlig(val) && !(mal && (mal.contains(val) || val.contains(mal)))) {
+            const R = val.getBoundingClientRect();
+            valRuta = {top: R.top - 4, left: R.left - 4, right: R.right + 4, bottom: R.bottom + 4, r: 10};
+        }
+        if (malRuta) ut.push(malRuta);
+        if (valRuta) ut.push(valRuta);
+        return {malRuta, valRuta, ut};
+    }
+    function hal_d(h) {  // en rundad rektangel som hål i skuggan
+        const {left: x0, top: y0, right: x1, bottom: y1} = h, r = Math.min(h.r, (x1 - x0) / 2, (y1 - y0) / 2);
+        return `M${x0 + r} ${y0}H${x1 - r}A${r} ${r} 0 0 1 ${x1} ${y0 + r}V${y1 - r}A${r} ${r} 0 0 1 ${x1 - r} ${y1}` +
+               `H${x0 + r}A${r} ${r} 0 0 1 ${x0} ${y1 - r}V${y0 + r}A${r} ${r} 0 0 1 ${x0 + r} ${y0}Z`;
+    }
+    function rita(lista, malRuta, valRuta) {
+        const vw = innerWidth, vh = innerHeight;
+        d.svg.setAttribute('width', vw); d.svg.setAttribute('height', vh);
+        d.path.setAttribute('d', `M0 0H${vw}V${vh}H0Z` + lista.map(hal_d).join(''));
+        const satt = (el, h) => {
+            if (!h) { el.style.display = 'none'; return; }
+            Object.assign(el.style, {display: 'block', top: h.top + 'px', left: h.left + 'px',
+                                     width: (h.right - h.left) + 'px', height: (h.bottom - h.top) + 'px'});
+        };
+        satt(d.ljus, malRuta); satt(d.har, valRuta);
+    }
+    function placera(mjukt) {
+        if (!d) return;
+        const vw = innerWidth, vh = innerHeight;
+        const {malRuta, valRuta, ut} = hal();
+        cancelAnimationFrame(tween);
+        // Mellan stegen glider det upplysta till sin nya plats; när sidan rullas följer det med direkt.
+        const fran = nuHal;
+        if (mjukt && !LUGN.matches && (fran.m || fran.v)) {
+            const start = performance.now(), tid = 320;
+            const mellan = (a, b, x) => a && b ? {top: a.top + (b.top - a.top) * x, left: a.left + (b.left - a.left) * x,
+                right: a.right + (b.right - a.right) * x, bottom: a.bottom + (b.bottom - a.bottom) * x, r: b.r} : b;
+            const steg_ = t => {
+                const x = kurva(Math.min(1, (t - start) / tid));
+                const m = mellan(fran.m, malRuta, x), v = mellan(fran.v, valRuta, x);
+                rita([m, v].filter(Boolean), m, v);
+                if (x < 1) tween = requestAnimationFrame(steg_);
+            };
+            tween = requestAnimationFrame(steg_);
+        } else rita(ut, malRuta, valRuta);
+        nuHal = {m: malRuta, v: valRuta};
+        // Rutan: bredvid det upplysta på en bred skärm, annars längst ner (eller längst upp när det upplysta är nere).
+        if (malRuta) {
+            const r = malRuta;
+            if (vw <= 640) {
+                d.ruta.removeAttribute('style');
+                const hog = r.bottom - r.top > vh * .5;
+                d.ruta.dataset.lage = !hog && (r.top + r.bottom) / 2 > vh * .55 ? 'topp' : 'botten';
+                return;
+            }
             const h = d.ruta.offsetHeight, b = d.ruta.offsetWidth;
             let top;
-            if (vh - r.bottom > h + 24) top = r.bottom + luft + 12;
-            else if (r.top > h + 24) top = r.top - luft - 12 - h;
+            if (vh - r.bottom > h + 24) top = r.bottom + 12;
+            else if (r.top - toppKant() > h + 24) top = r.top - 12 - h;
             else top = Math.max(16, vh - h - 16);
             const left = Math.max(16, Math.min(r.left, vw - b - 16));
             d.ruta.dataset.lage = 'vid';
             Object.assign(d.ruta.style, {top: top + 'px', left: left + 'px'});
         } else {
-            d.ljus.style.display = 'none';
-            d.skugga.classList.add('mork');
             d.ruta.removeAttribute('style');
             d.ruta.dataset.lage = vw <= 640 ? 'botten' : 'mitt';
         }
     }
-    const folj = () => { cancelAnimationFrame(ram); ram = requestAnimationFrame(placera); };
+    const folj = () => { cancelAnimationFrame(ram); ram = requestAnimationFrame(() => placera(false)); };
+    // En hög del (en lång lista) rullas så att rubriken står överst under menyraden; en låg del hamnar mitt på skärmen.
+    function visaDel(el) {
+        const r = el.getBoundingClientRect(), plats = innerHeight - toppKant();
+        rulla(el, r.height > plats * .55 ? 'start' : 'center');
+    }
     function visa(i) {
         const s = steg[i];
         nr = i; spara({nr: i});
@@ -2055,9 +2145,10 @@ document.addEventListener('click', e => {
             if (!synlig(mal)) mal = null;
         }
         d.ruta.classList.remove('syns'); void d.ruta.offsetWidth; d.ruta.classList.add('syns');
-        if (mal) rulla(mal, 'center');
-        placera();
-        setTimeout(placera, LUGN.matches ? 0 : 450);
+        if (mal && !mal.closest('header') && getComputedStyle(mal).position !== 'fixed') visaDel(mal);
+        else if (!mal) rulla(document.body, 'start');
+        placera(true);
+        setTimeout(() => placera(false), LUGN.matches ? 0 : 750);
         d.rubrik.focus({preventScroll: true});
     }
     function ga(steg_) {
@@ -2068,7 +2159,9 @@ document.addEventListener('click', e => {
     }
     function avsluta() {
         spara(null);
+        cancelAnimationFrame(tween);
         if (d) { d.o.remove(); d = null; }
+        nuHal = {};
         for (const c of document.querySelectorAll('[data-tur-inert]')) { c.inert = false; delete c.dataset.turInert; }
         removeEventListener('scroll', folj); removeEventListener('resize', folj);
         document.removeEventListener('keydown', tangent, true);
@@ -2078,9 +2171,12 @@ document.addEventListener('click', e => {
     }
     function tangent(e) {
         if (!d) return;
-        if (e.key === 'Escape') { e.preventDefault(); avsluta(); return; }
-        if (e.key === 'ArrowRight' || (e.key === 'Enter' && e.target === d.rubrik)) { e.preventDefault(); ga(1); return; }
-        if (e.key === 'ArrowLeft') { e.preventDefault(); ga(-1); return; }
+        // stopPropagation: sidans egen lyssnare stoppar rullningen vid varje tangent (rulla), och då stannade
+        // sidan när man gick vidare med piltangenten.
+        const klar = () => { e.preventDefault(); e.stopPropagation(); };
+        if (e.key === 'Escape') { klar(); avsluta(); return; }
+        if (e.key === 'ArrowRight' || (e.key === 'Enter' && e.target === d.rubrik)) { klar(); ga(1); return; }
+        if (e.key === 'ArrowLeft') { klar(); ga(-1); return; }
         if (e.key === 'Tab') {  // fokus stannar i rutan
             const f = [...d.ruta.querySelectorAll('button:not([hidden])')];
             const forsta = f[0], sista = f[f.length - 1];

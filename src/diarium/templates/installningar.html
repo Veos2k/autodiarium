@@ -16,21 +16,25 @@
 <p class="grupp-text">Uppgifterna om skolan och hur diariet ser ut.</p>
 <details class="installning">
 <summary><h3>Huvudman</h3><span class="kort-om">Skolans och huvudmannens uppgifter</span></summary>
+<p>Uppgifterna står i besluten och på de publika sidorna under Hjälp (till exempel beskrivningen enligt 29 kap. 16 e §
+    skollagen). Det som saknas visas där som "uppgift saknas".</p>
+<p class="ledtext">Huvudmannens storlek: <strong>{{ huvudman_storlek or "inte satt" }}</strong>. Den styr vilka regler som gäller och
+    ändras bara efter beslut av styrelsen.</p>
 {# Användaren 2026-10-23: AI-stödet hämtar uppgifterna, till exempel från organisationsnumret. #}
+<div class="hamta-ruta">
 <form class="hamta-huvudman" hx-get="/api/installningar/huvudman/hamta" hx-target="#huvudman-forslag" hx-disabled-elt="find button">
-    <div class="form-row"><label for="hamta-orgnr">Hämta uppgifterna: organisationsnummer eller skolenhetskod</label>
-    <small class="hjalp" id="hamta-orgnr-hjalp">Uppgifterna hämtas från Skolverkets register och skolans webbplats. Du ser dem innan något fylls i.</small>
-    <div class="hamta-rad"><input type="text" id="hamta-orgnr" name="orgnr" inputmode="numeric" autocomplete="off" value="{{ huvudman_orgnr }}" placeholder="212000-0142" aria-describedby="hamta-orgnr-hjalp">
+    <div class="form-row"><label for="hamta-orgnr">Hämta uppgifterna automatiskt</label>
+    <small class="hjalp" id="hamta-orgnr-hjalp">Skriv organisationsnumret eller skolenhetskoden. Uppgifterna hämtas från Skolverkets register och skolans webbplats. Du ser dem och väljer innan något fylls i.</small>
+    <div class="hamta-rad"><input type="text" id="hamta-orgnr" name="orgnr" inputmode="numeric" autocomplete="off" value="{{ huvudman_orgnr }}" placeholder="Till exempel 212000-0142" aria-describedby="hamta-orgnr-hjalp">
     <button type="submit" class="sekundar">Hämta</button></div></div>
     <p class="notis ai-arbetar skickar" role="status"><span class="snurra" aria-hidden="true"></span><span>Hämtar från Skolverkets register …</span></p>
 </form>
 <div id="huvudman-forslag" aria-live="polite"></div>
+</div>
 <form data-autospara hx-post="/api/installningar/uppgifter" hx-disabled-elt="button"
       hx-trigger="input delay:800ms, change"
       hx-target="#sparat-huvudman">
     <span id="sparat-huvudman" class="sparat" role="status" aria-live="polite"></span>
-    <p><small>Huvudmannens storlek: <strong>{{ huvudman_storlek or "inte satt" }}</strong>. Den styr vilka regler som gäller och ändras bara efter beslut av styrelsen.</small></p>
-    <p>Uppgifterna står i besluten och på de publika sidorna under Hjälp (till exempel beskrivningen enligt 29 kap. 16 e § skollagen). Det som saknas visas där som "uppgift saknas".</p>
     {% for u in uppgifter %}
     <div class="form-row">
         <label for="{{ u.nyckel }}">{{ u.etikett }}</label>
@@ -444,6 +448,31 @@ gröna snabbare. Gula och röda ska alltid granskas noga.</p>
 <p><small>Siffrorna gäller handlingar som har granskats och godkänts. En handling räknas som ändrad om någon ändrade en uppgift efter AI-stödets förslag och innan den godkändes.</small></p>
 </section>
 </details>
+
+{% if user.sysadmin %}
+<details class="installning" id="brave">
+<summary><h3>Webbsökning</h3><span class="kort-om">Brave Search: {{ "på" if brave.pa else "av" }}</span></summary>
+<p>AI-stödet kan söka på webben med Brave Search, till exempel efter skolans öppettider när huvudmannens uppgifter
+    hämtas. Sökningen skickar bara skolans namn till Brave, aldrig något ur diariet.</p>
+<p class="ledtext">Nyckeln får du på <code>brave.com/search/api</code>. Det finns en gratisnivå. Nyckeln provas innan den sparas.</p>
+{% if brave.sparad %}<p class="notis klar" role="status">En nyckel är sparad (slutar på <code>{{ brave.slut }}</code>).</p>
+{% elif brave.server %}<p class="notis" role="status">En nyckel är satt på servern (slutar på <code>{{ brave.slut }}</code>). En nyckel som sparas här gäller före den.</p>
+{% else %}<p class="notis" role="status">Ingen nyckel: webbsökningen är av. Skolverkets register och skolans egen webbsida används ändå.</p>{% endif %}
+<form hx-post="/api/installningar/brave" hx-disabled-elt="button" data-kraver-inmatning>
+    <div class="form-row">
+        <label for="brave_api_key">{{ "Ny nyckel" if brave.sparad else "Nyckel" }}</label>
+        <input type="password" id="brave_api_key" name="brave_api_key" autocomplete="off" spellcheck="false"
+               placeholder="Klistra in nyckeln från Brave" required>
+    </div>
+    <div class="knapprad"><button type="submit" data-skickar="Provar nyckeln …">Prova och spara</button></div>
+</form>
+{% if brave.sparad %}
+<form hx-post="/api/installningar/brave" hx-vals='{"ta_bort": "1"}' hx-confirm="Ta bort nyckeln? Då är webbsökningen av.">
+    <div class="knapprad"><button type="submit" class="sekundar">Ta bort nyckeln</button></div>
+</form>
+{% endif %}
+</details>
+{% endif %}
 
 </section>
 

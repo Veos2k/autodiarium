@@ -80,7 +80,9 @@ def test_motorn_ar_tillganglig():
     i = src.find("// Rundturen")
     js = src[i:]
     for krav in ('role="dialog"', 'aria-modal="true"', "aria-labelledby", "Escape", "ArrowRight", "ArrowLeft",
-                 "'Tab'", "inert", "Avsluta rundturen", "Steg ${i + 1} av ${steg.length}", "/api/tur/klar"):
+                 "'Tab'", "inert", "Avsluta rundturen", "Steg ${i + 1} av ${steg.length}", "/api/tur/klar",
+                 # 2026-10-24: menyvalet för sidan lyses upp, och det upplysta börjar under menyraden.
+                 "Du är här", 'aria-current="page"', "toppKant()", "rulla(el, r.height > plats * .55 ? 'start' : 'center')"):
         assert krav in js, krav
     css = open(os.path.join(os.path.dirname(__file__), "..", "src", "diarium", "static", "app.css"), encoding="utf-8").read()
     assert ".tur-ruta" in css and "prefers-reduced-motion" in css[css.find(".tur-ruta"):]
