@@ -913,10 +913,28 @@ def register_ui_routes(app):
     # Vägar som får användas medan resan med e-post och bekräftelse pågår (användarens regelverk 2026-10-12).
     RESANS_VAGAR = {"/epost-verifiera", "/epost-verifiera/skicka", "/epost-verifiera/kod"}
 
+    # Efter inloggningen: tillbaka till sidan personen ville se (användaren 2026-10-24: rektorn får en länk till ärendet i
+    # mejlet och måste logga in för att se det). Bara en sökväg på samma webbplats, utan frågetecken eller //.
+    import re as _re_efter
+    _EFTER = _re_efter.compile(r"^/(?!/)(?!inlogg|loggut)[A-Za-z0-9_\-/]{1,150}$")
+
+    def _efter_inlogg(request, standard="/"):
+        vag = request.cookies.get("efter_inlogg", "")
+        return vag if _EFTER.match(vag) else standard
+
+    def _till_inloggningen(request):
+        vag = request.url.path
+        headers = {"Location": "/inlogg"}
+        if request.method == "GET" and vag != "/" and _EFTER.match(vag):
+            saker = os.environ.get("DIARIUM_HTTPS", "") == "1"
+            headers["Set-Cookie"] = (f"efter_inlogg={vag}; Path=/; Max-Age=1800; HttpOnly; SameSite=Lax"
+                                     + ("; Secure" if saker else ""))
+        return HTTPException(303, None, headers=headers)
+
     def require_user(request):
         user = get_user(request)
         if not user:
-            raise HTTPException(303, None, headers={"Location": "/inlogg"})
+            raise _till_inloggningen(request)
         # Ett konto med lösenord är inte använbart förrän båda e-postadresserna är bekräftade (spec 2 och 8).
         if request.scope["path"] not in RESANS_VAGAR:
             conn = get_db()
@@ -2508,7 +2526,9 @@ def register_ui_routes(app):
         anv = conn.execute("SELECT id, aktiverad_at FROM anvandare WHERE id = ?", (rad["anvandare_id"],)).fetchone()
         sid = _inlogga_anvandare(conn, anv, request)
         saker = os.environ.get("DIARIUM_HTTPS", "") == "1"
-        resp = Response(status_code=303, headers={"Location": "/" if anv["aktiverad_at"] else "/epost-verifiera"})
+        resp = Response(status_code=303, headers={"Location": _efter_inlogg(request) if anv["aktiverad_at"] else "/epost-verifiera"})
+        if anv["aktiverad_at"]:
+            resp.delete_cookie("efter_inlogg", path="/")
         resp.set_cookie("token", sid, httponly=True, samesite="strict", secure=saker)
         resp.set_cookie("csrf", secrets.token_urlsafe(), httponly=False, samesite="strict", secure=saker)
         resp.delete_cookie("inlogg2", path="/inlogg")
@@ -2659,7 +2679,8 @@ def register_ui_routes(app):
 
         import secrets
         saker = os.environ.get("DIARIUM_HTTPS", "") == "1"
-        resp = Response(status_code=303, headers={"Location": "/"})
+        resp = Response(status_code=303, headers={"Location": _efter_inlogg(request)})
+        resp.delete_cookie("efter_inlogg", path="/")
         resp.set_cookie("token", sid, httponly=True, samesite="strict", secure=saker)
         resp.set_cookie("csrf", secrets.token_urlsafe(), httponly=False, samesite="strict", secure=saker)
         return resp
@@ -2687,7 +2708,8 @@ def register_ui_routes(app):
 
         import secrets
         saker = os.environ.get("DIARIUM_HTTPS", "") == "1"
-        resp = Response(status_code=303, headers={"Location": "/"})
+        resp = Response(status_code=303, headers={"Location": _efter_inlogg(request)})
+        resp.delete_cookie("efter_inlogg", path="/")
         resp.set_cookie("token", sid, httponly=True, samesite="strict", secure=saker)
         resp.set_cookie("csrf", secrets.token_urlsafe(), httponly=False, samesite="strict", secure=saker)
         return resp

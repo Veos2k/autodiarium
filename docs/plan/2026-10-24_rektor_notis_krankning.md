@@ -27,3 +27,4 @@ eller om det skapas av någon som är inloggad."
   eht_ai.sortera_anmalan när typen blev KRANKNING. INFORMERA_REKTOR heter Dokumentera vad som hände, knappen Spara,
   ingen VERKAN. Dokumentera skadan: bara notis i diariet. Ny anmälan mejlas bara till EHT.
   tests/test_eht_rektor_notis.py; gamla tester uppdaterade med skäl.
+- Klart: 56ad587 driftsatt. Tillägg: efter inloggningen tillbaka till länken (kakan efter_inlogg), så att länken i mejlet leder till ärendet.

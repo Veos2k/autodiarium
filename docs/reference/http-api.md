@@ -74,7 +74,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `GET` | `/hjalp` | public | Help: handbooks, templates, public pages |
 | `GET` | `/hjalp/{mapp}/{namn}` | public (externa), otherwise logged in | A help page |
 | `GET` | `/inlogg` | public | The login page |
-| `POST` | `/inlogg` | public | Log in with a login code |
+| `POST` | `/inlogg` | public | Log in with a login code. After login (also after step two and the demo login) the person goes to the page they tried to open while logged out (cookie `efter_inlogg`, set by the redirect to `/inlogg`, only a same-site path without `?` or `//`, 30 minutes), otherwise to `/` |
 | `POST` | `/inlogg/demo` | public (demo mode only) | One-click login (only with DIARIUM_DEMO=1) |
 | `GET` | `/aktivering/{varde}` | public | The one-time link page: only a button. Opening the link does nothing, because mail programs may open links |
 | `POST` | `/aktivering/{varde}` | public | The click: shows the new password once, or confirms an e-mail address. Never cached, no referrer, no third-party assets |

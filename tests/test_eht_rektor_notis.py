@@ -53,6 +53,30 @@ def test_inloggad_skapar_krankning_rektorn_far_bara_notisen_och_lanken(env, mejl
     client.cookies.clear()
     r = client.get(f"/eht/arenden/{aid}", follow_redirects=False)
     assert r.status_code in (302, 303, 307) and "inlogg" in r.headers["location"]
+    # Efter inloggningen kommer rektorn till ärendet, inte till startsidan.
+    r = logga_in(client, "BESLUTSFATTARE")
+    assert client.get(f"/eht/arenden/{aid}").status_code == 200
+
+
+def test_efter_inloggningen_tillbaka_till_lanken(env):
+    """Länken i mejlet: utloggad -> inloggningen -> ärendet. Bara en sökväg på samma webbplats."""
+    client, db = env
+    logga_in(client, "EHT")
+    aid = skapa_elevarende(client, "KRANKNING")
+    client.cookies.clear()
+    r = client.get(f"/eht/arenden/{aid}", follow_redirects=False)
+    assert r.headers["location"] == "/inlogg" and client.cookies.get("efter_inlogg") == f"/eht/arenden/{aid}"
+    from test_elevarende_p0 import KOD
+    namn, kod = KOD["BESLUTSFATTARE"]
+    r = client.post("/inlogg", data={"namn": namn, "token": kod}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == f"/eht/arenden/{aid}"
+    assert not client.cookies.get("efter_inlogg"), "kakan används en gång"
+    # En adress till en annan webbplats eller med // följs aldrig.
+    for ond in ("//evil.example/x", "/inlogg", "/x?y=1", "https://evil.example"):
+        client.cookies.clear()
+        client.cookies.set("efter_inlogg", ond)
+        r = client.post("/inlogg", data={"namn": namn, "token": kod}, follow_redirects=False)
+        assert r.headers["location"] == "/", ond
 
 
 def test_bara_kranknings_arenden(env, mejl):
