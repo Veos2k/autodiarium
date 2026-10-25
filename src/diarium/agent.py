@@ -1546,6 +1546,17 @@ async def main():
             await eht_natt_steg()
         except Exception as e:
             print(f"eht_natt error: {e}")
+        # Avslutade elevärenden som inte är anonymiserade än (eht_anonym, 2026-10-25).
+        try:
+            from . import eht_anonym
+            from .db import connect, db_sokvag
+            c = connect(db_sokvag())
+            try:
+                await eht_anonym.vantande(c)
+            finally:
+                c.close()
+        except Exception as e:
+            print(f"eht_anonym error: {e}")
         time.sleep(interval)
 
 

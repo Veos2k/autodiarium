@@ -1,0 +1,22 @@
+{# Vid registreringen av ett elevärende (användaren 2026-10-25): vad kränkningen gäller avgör om lagen kräver en notis
+   till rektorn och en anmälan till huvudmannen (skollagen 6 kap. 10 §), och ett larm går alltid till båda. #}
+{% macro allvar_och_larm(allvar_val, larm_skal, id="ny") %}
+<div class="tvakol eht-registrering">
+    <div class="form-row" data-bara-typ="KRANKNING" hidden>
+        <label for="{{ id }}-allvar">Vad gäller kränkningen?</label>
+        <small class="hjalp" id="{{ id }}-allvar-hjalp">Rektorn får en notis och anmäler till huvudmannen när kränkningen är allvarlig, upprepad eller gjord av någon i personalen.</small>
+        <select id="{{ id }}-allvar" name="allvar" aria-describedby="{{ id }}-allvar-hjalp" data-krav-om-synlig>
+            <option value="" disabled selected>Klicka för att välja</option>
+            {% for v in allvar_val %}<option>{{ v }}</option>{% endfor %}
+        </select>
+    </div>
+    <div class="form-row eht-larm-val">
+        <label for="{{ id }}-larm"><span aria-hidden="true">🔔</span> Larm</label>
+        <small class="hjalp" id="{{ id }}-larm-hjalp">Välj ett skäl om ärendet är så allvarligt att rektorn och huvudmannen ska larmas nu. De får en notis och ett mejl med bara en länk.</small>
+        <select id="{{ id }}-larm" name="larm" aria-describedby="{{ id }}-larm-hjalp">
+            <option value="" selected>Inget larm</option>
+            {% for s in larm_skal %}<option>{{ s }}</option>{% endfor %}
+        </select>
+    </div>
+</div>
+{% endmacro %}

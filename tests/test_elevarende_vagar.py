@@ -121,7 +121,8 @@ def test_v02_revisor_far_inte_vara_ansvarig(env):
 
 
 def test_v03_revisor_poster_inte_alls(env):
-    """Revisorn får inte skriva i diariet: 403 på båda vägarna."""
+    """Revisorn får inte skriva i diariet: nekad på båda vägarna.
+    Sedan 2026-10-25 (K4) är svaret 404 i stället för 403: revisorn får inte ens veta att elevärendet finns."""
     client, db = env
     logga_in(client, "EHT")
     aid = skapa_elevarende(client)
@@ -130,9 +131,9 @@ def test_v03_revisor_poster_inte_alls(env):
     logga_in(client, "REVISOR")
     r = client.post(TILLDELA_VAG.format(aid=aid), data={"tilldelad_id": str(id_for_roll(db, "EHT")),
                                                         "tidsmal_at": "2027-05-01"}, headers=cid(client))
-    assert r.status_code == 403, (r.status_code, r.text[:200])
+    assert r.status_code == 404, (r.status_code, r.text[:200])
     r = client.post(KLAR_VAG.format(aid=aid, uid=uid), headers=cid(client))
-    assert r.status_code == 403, (r.status_code, r.text[:200])
+    assert r.status_code == 404, (r.status_code, r.text[:200])
     assert rader(db, "SELECT klar_at FROM arende_uppgift WHERE id = ?", (uid,)) is None
 
 

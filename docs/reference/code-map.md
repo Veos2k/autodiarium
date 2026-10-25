@@ -45,6 +45,7 @@ pyproject.toml, uv.lock the package, its commands and the exact library versions
 | `beslutsvy.py` | The data for the decision page: the request, the AI's assessment, pages and masking boxes |
 | `eht.py` | EHT version 2 routes: the task forms (`/eht/arenden/{id}/uppgifter/{uid}`), their effects (notify the principal, mail the governing body, measures become tasks), and the student and staff cards |
 | `eht_ai.py` | The AI fills in the student-case task forms as drafts (on request and at night); a person reviews and submits |
+| `eht_anonym.py` | The anonymized copy of a closed student case for the governing body and the auditor (`/elevarenden`): code replaces names, classes and contact details, the AI lists what can still identify someone, the code removes it (2026-10-25) |
 | `eht_chatt.py` | **Fråga AI** in EHT: only student-case tools (search, read metadata without free text, what waits, open EHT pages, take a case with Ja/Nej). Used for EHT, and for the principal on `/eht` pages |
 | `eht_mallar.py` | The task form templates for student cases (fields, choices, validation, the document text) |
 | `formulera.py` | The AI rewrites text a person wrote in a form (rubriker, beskrivningar, anteckningar, Vad begärs?); the person can switch back |

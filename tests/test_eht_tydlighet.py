@@ -190,7 +190,9 @@ def test_bladdra_arenden_per_klass_och_se_eleverna(env):
     assert s.select_one("#eht-sok-klass option[value=\"9Z\"]")
     rad = {r.select_one("td.nrcell a")["href"]: r for r in s.select("#eht-arenden tbody tr")}
     assert rad[f"/eht/arenden/{med}"].select_one('td[data-etikett=Elev]').get_text(" ", strip=True) == "Vilma Provsson 9Z"
-    assert "Ingen elev än" in rad[f"/eht/arenden/{utan}"].select_one('td[data-etikett=Elev]').get_text()
+    # Utan elev: ett streck i samma stil som namnen (användaren 2026-10-25: "Ingen elev än" stack ut).
+    tom = rad[f"/eht/arenden/{utan}"].select_one('td[data-etikett=Elev]')
+    assert tom.get_text(strip=True) == "–" and not tom.select(".eht-meta")
     s = _sida(client, "/eht?status=alla&klass=9Z")
     assert [a["href"] for a in s.select("#eht-arenden td.nrcell a")] == [f"/eht/arenden/{med}"]
     assert s.select_one('#arenden .klassval a.klassknapp.vald[aria-current="true"]').get_text(strip=True) == "9Z"

@@ -1227,16 +1227,29 @@ def register_ui_routes(app):
 
         # Diagram
         d1 = stapel(m1["serier"], m1["labels"], "Handlingar per period", staplad=False, rubrik=False)
-        d2 = stapel([("Process", [d[1] for d in m2["delar"]])], [d[0] for d in m2["delar"]], "Handlingar per process", liggande=False, rubrik=False)
+        d2 = stapel([("Process", [d[1] for d in m2["delar"]])], [d[0] for d in m2["delar"]], "Handlingar per process", liggande=False, rubrik=False, bredd=380)
         d3 = ring(m3["delar"], "Kanal")
         d4 = stapel(m4["serier"], m4["labels"], "Begäranden per period", staplad=False, rubrik=False)
-        d12 = stapel([("Gallrade", m12["values"])], m12["labels"], "Gallrade handlingar per period", rubrik=False)
-        d13 = linje([("Kränkande", m13["values"])], m13["labels"], "Kränkande behandling per period", rubrik=False)
+        d12 = stapel([("Gallrade", m12["values"])], m12["labels"], "Gallrade handlingar per period", rubrik=False, bredd=380)
+        d13 = stapel([("Kränkande behandling", m13["values"])], m13["labels"], "Kränkande behandling per period",
+                     rubrik=False, bredd=380)
+        d9 = stapel([("Öppna ärenden", list(m9["aldre"].values()))], [f"{k} dagar" for k in m9["aldre"]],
+                    "Öppna ärenden efter ålder", rubrik=False, bredd=380)
+        from .diagram import period_kort
+
+        def _period(lbl):  # i tabellerna: okt 2026, v. 42 2026
+            t, ar = period_kort(lbl)
+            return f"{t} {ar}" if ar else t
+
+        def _rader(labels, serier):
+            return [[_period(lbl)] + [v[i] if i < len(v) else 0 for _, v in serier] for i, lbl in enumerate(labels)]
 
         # KPI-kort
+        # Nyckeltalen överst. Tidsmålet och handläggningstiden står i rutan Begäranden (förut båda ställena, 2026-10-25).
         kpi = [
-            {"tal": f"{m6['pct']} %", "etikett": "Klara inom tidsmål", "text": f"{m6['inom']} av {m6['total']} begäranden"},
-            {"tal": m5["median"], "etikett": "Median handläggningstid (dagar)", "text": f"P90: {m5['p90']} dagar"},
+            {"tal": sum(m1["serier"][0][1]) + sum(m1["serier"][1][1]), "etikett": "Nya handlingar",
+             "text": "under perioden"},
+            {"tal": m6["total"], "etikett": "Begäranden", "text": f"{m6['pct']} % klara inom tidsmålet"},
             {"tal": f"{m8['pct']} %", "etikett": "Handlingar med sekretess", "text": f"{m8['med']} av {m8['total']}"},
             {"tal": m9["status"].get("OPPEN", 0), "etikett": "Öppna ärenden", "text": f"{m9['status'].get('AVSLUTAD', 0)} avslutade"},
         ]
@@ -1249,7 +1262,14 @@ def register_ui_routes(app):
             "d3": d3, "m3_delar": m3["delar"],
             "d4": d4, "m4_labels": m4["labels"], "m4_serier": m4["serier"],
             "d12": d12, "m12_labels": m12["labels"],
-            "d13": d13, "m13_labels": m13["labels"],
+            "d13": d13, "m13_labels": m13["labels"], "d9": d9,
+            "m1_rader": _rader(m1["labels"], m1["serier"]), "m4_rader": _rader(m4["labels"], m4["serier"]),
+            "m12_rader": _rader(m12["labels"], [("", m12["values"])]),
+            "m13_rader": _rader(m13["labels"], [("", m13["values"])]),
+            "m9_rader": [(f"{k} dagar", v) for k, v in m9["aldre"].items()],
+            "m1_summa": {"inkomna": sum(m1["serier"][0][1]), "upprattade": sum(m1["serier"][1][1])},
+            "skala_namn": {"vecka": "vecka", "manad": "månad", "kvartal": "kvartal", "lasar": "läsår", "ar": "år"}[skala],
+            "period_text": f"från {fran} till {till}",
             "m5": m5, "m6": m6, "m7": m7, "m8": m8, "m9": m9, "m10": m10,
             "skala_val": [("vecka", "Vecka"), ("manad", "Månad"), ("kvartal", "Kvartal"), ("lasar", "Läsår"), ("ar", "År")],
         })
@@ -1765,6 +1785,7 @@ def register_ui_routes(app):
     async def eht_sida(request: Request):
         from .service import ELEVARENDE_TYPER, ARENDE_TYPER
         from .soklista import forbered as _forbered_sok
+        from . import eht as _eht_reg
         user = _eht_user(request)
         p = request.query_params
 
@@ -1879,6 +1900,7 @@ def register_ui_routes(app):
                 "sokt": sokt, "q": q, "typ": typ, "status": status, "ar": ar, "ansvarig": ansvarig,
                 "ar_koder": ar_koder, "ansvariga": _eht_ansvariga(conn), "antal": len(arenden),
                 "klass": klass, "klasser": _klasser(conn),
+                "allvar_val": _eht_reg.M.ALLVAR, "larm_skal": _eht_reg.LARM_SKAL,
             })
             return Response(html, media_type="text/html")
         finally:
@@ -2008,9 +2030,10 @@ def register_ui_routes(app):
                 "anm_oro": anm.get("sort_nyckel") in _eht.ANMAL_OROSANMALAN, "delat": request.query_params.get("delat", "").isdigit(),
                 "antal_elever": sum(1 for d in deltagar_lista(conn, id) if d["roll"] == "ELEV"),
                 # Huvudmannen (2026-10-24 kväll): rektorns anmälan och larmen.
-                "huvudman_anm": _eht.huvudman_anmalan(conn, id), "larm": [dict(r) for r in conn.execute(
-                    "SELECT * FROM huvudman_anmalan WHERE arende_id = ? AND sort = 'LARM' ORDER BY id", (id,))],
-                "larm_skal": _eht.LARM_SKAL, "huvudman_adress": bool(_eht.huvudman_mottagare(conn)),
+                # Larmet syns som en symbol i rutan Anmälan till huvudmannen (användaren 2026-10-25), och lagkrav säger
+                # om lagen kräver en anmälan (True), inte (False) eller om det inte står vad kränkningen gäller (None).
+                "huvudman_anm": _eht.huvudman_anmalan(conn, id), "larm": _eht.larm_rader(conn, id),
+                "lagkrav": _eht.lagen_kraver(conn, id), "huvudman_adress": bool(_eht.huvudman_mottagare(conn)),
             })
             return Response(html, media_type="text/html")
         finally:

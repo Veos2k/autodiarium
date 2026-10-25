@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_hjalp.html" import hjalp %}
 {% from "_klassval.html" import klass_knappar %}
+{% from "_eht_registrering.html" import allvar_och_larm %}
 {% block title %}Elevärenden – Autodiarium{% endblock %}
 {% block heading %}Elevärenden{% endblock %}
 {# Elevhälsoteamets portal (användaren 2026-10-21, docs/plan/2026-10-21_eht.md). Här finns bara elevärenden. Namn på
@@ -85,6 +86,7 @@
         <div id="ny-elevval" aria-live="polite"></div>
         <ul class="valda-elever" id="ny-elever" aria-label="Valda elever"></ul>
     </div>
+    {{ allvar_och_larm(allvar_val, larm_skal) }}
     <button type="submit">Skapa elevärendet</button>
 </form>
 </details>
@@ -144,7 +146,7 @@
     {% for a in arenden %}
     <tr><td class="nrcell nowrap"><a href="/eht/arenden/{{ a.id }}">{{ a.arende_nr }}</a></td>
         <td class="beskrcell"><a href="/eht/arenden/{{ a.id }}">{{ a.rubrik }}</a></td>
-        <td class="partcell" data-etikett="Elev">{% for e in a.elever %}{{ e.namn }}{% if e.klass %} <span class="eht-meta">{{ e.klass }}</span>{% endif %}{% if not loop.last %}<br>{% endif %}{% else %}<span class="eht-meta">Ingen elev än</span>{% endfor %}</td>
+        <td class="partcell" data-etikett="Elev">{% for e in a.elever %}{{ e.namn }}{% if e.klass %} <span class="eht-meta">{{ e.klass }}</span>{% endif %}{% if not loop.last %}<br>{% endif %}{% else %}<span aria-label="Ingen elev än">–</span>{% endfor %}</td>
         <td class="partcell" data-etikett="Typ">{{ typer.get(a.typ, a.typ) }}</td>
         <td class="partcell" data-etikett="Ansvarig">{{ namn.get(a.tilldelad_id) if a.tilldelad_id else "Ingen än" }}</td>
         <td class="datumcell nowrap">{% if a.kvar %}<span class="bricka {{ a.kvar.niva }}">{{ a.kvar.text }}</span>{% elif a.status == "OPPEN" and a.alla %}<span class="bricka ok">Klar att avsluta</span>{% else %}–{% endif %}</td>

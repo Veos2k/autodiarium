@@ -105,8 +105,8 @@ MALLAR = {
         # automatiskt när kränkningen anmäls (eht.meddela_rektor_krankning), så steget skickar inget. Fälten finns kvar:
         # statistiken (var och hur) och anmälan till huvudmannen bygger på dem.
         "titel": "Dokumentera vad som hände", "knapp": "Spara", "dokument": "Dokumentation av kränkande behandling",
-        "hjalp": "Skriv ner vad som hände medan det är färskt. Rektorn fick en kort notis med länk när kränkningen "
-                 "anmäldes; det här steget skickar inget.",
+        "hjalp": "Skriv ner vad som hände medan det är färskt. Det här steget skickar inget. Är kränkningen allvarlig, "
+                 "upprepad eller gjord av någon i personalen får rektorn en kort notis med länk (skollagen 6 kap. 10 §).",
         "falt": [
             {"namn": "datum", "typ": "datum", "etikett": "När hände det?", "krav": True},
             {"namn": "allvar", "typ": "val", "etikett": "Vad gäller det?", "val": ALLVAR, "krav": True},

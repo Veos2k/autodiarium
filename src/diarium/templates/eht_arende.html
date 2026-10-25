@@ -34,12 +34,21 @@
 
 {# Anmälan till huvudmannen (användaren 2026-10-24 kväll): rektorn läser ärendet och skickar anmälan med ett klick.
    Huvudmannen får bara ett mejl med länk och ser, när hen loggar in, valen i anmälan och ärendets läge, inga namn. #}
-{% if arende.typ == "KRANKNING" %}
+{% if arende.typ == "KRANKNING" or larm %}
 <section class="kort eht-sektion fas-ram fas-in" id="huvudman-ruta" aria-labelledby="huvudman-ruta-rubrik">
-<h2 id="huvudman-ruta-rubrik">Anmälan till huvudmannen{% call hjalp(etikett="Om anmälan till huvudmannen") %}Skollagen 6 kap. 10 §: rektorn anmäler en kränkning till huvudmannen, skyndsamt. Huvudmannen får ett mejl med bara en länk. När huvudmannen loggar in ser hen att en kränkning har anmälts, när den hände, vad den gäller och hur långt skolan har kommit. Namn och vad som har hänt står bara här i elevärendet.{% endcall %}</h2>
+<h2 id="huvudman-ruta-rubrik">{% if arende.typ == "KRANKNING" %}Anmälan till huvudmannen{% else %}Larm till rektorn och huvudmannen{% endif %}{% call hjalp(etikett="Om anmälan till huvudmannen") %}Skollagen 6 kap. 10 §: rektorn anmäler en allvarlig eller upprepad kränkning, eller en kränkning från någon i personalen, till huvudmannen, skyndsamt. Huvudmannen får ett mejl med bara en länk. När huvudmannen loggar in ser hen att en kränkning har anmälts, när den hände, vad den gäller och hur långt skolan har kommit. Namn och vad som har hänt står bara här i elevärendet. Ett larm väljs när ärendet registreras.{% endcall %}</h2>
+{# Larmet väljs vid registreringen och syns här som en symbol (användaren 2026-10-25). #}
+{% for l in larm %}<p class="eht-larm-markering" id="larm-markering"><span class="badge badge-fel eht-larm-symbol"><span aria-hidden="true">🔔</span> Larm</span>
+Larmet skickades {{ (l.skickad_at | datum).split(" ")[0] }}: {{ l.skal }}. Rektorn och huvudmannen fick en notis.
+{% if l.sedd_at %}Huvudmannen läste larmet {{ (l.sedd_at | datum).split(" ")[0] }}.{% else %}Huvudmannen har inte läst larmet än.{% endif %}</p>{% endfor %}
+{% if arende.typ == "KRANKNING" %}
 {% if huvudman_anm %}
 <p class="notis klar" role="status" id="huvudman-gjord">Rektorn anmälde kränkningen till huvudmannen {{ (huvudman_anm.skickad_at | datum).split(" ")[0] }}.
 {% if huvudman_anm.sedd_at %}Huvudmannen läste anmälan {{ (huvudman_anm.sedd_at | datum).split(" ")[0] }}.{% else %}Huvudmannen har inte läst den än.{% endif %}</p>
+{% elif lagkrav is sameas false %}
+<p id="huvudman-behovs-inte">Ingen anmälan behövs. Lagen kräver den bara när kränkningen är allvarlig, upprepad eller gjord av någon i personalen. Ändras det, skriv det i steget Dokumentera vad som hände.</p>
+{% elif lagkrav is none %}
+<p id="huvudman-oklart">Det står inte än vad kränkningen gäller. Fyll i Vad gäller det? i steget Dokumentera vad som hände. Är kränkningen allvarlig, upprepad eller gjord av någon i personalen anmäler rektorn den till huvudmannen.</p>
 {% elif user.roll == "BESLUTSFATTARE" and oppet %}
 <p>Läs ärendet. Skicka sedan anmälan till huvudmannen. Du behöver inte fylla i något: anmälan säger när det hände,
 vad det gäller och om utredningen har börjat. Den sparas som en handling i ärendet.</p>
@@ -48,26 +57,10 @@ vad det gäller och om utredningen har börjat. Den sparas som en handling i är
 {% else %}
 <p id="huvudman-vantar">Rektorn anmäler kränkningen till huvudmannen. Rektorn har fått en notis.</p>
 {% endif %}
+{% endif %}
 </section>
 {% endif %}
 
-{# Larm (användaren 2026-10-24 kväll): när något är så allvarligt att rektorn och huvudmannen ska gå igenom ärendet. #}
-{% if oppet or larm %}
-<details class="kort eht-sektion eht-larm" id="larm"{% if larm %} open{% endif %}>
-<summary><h2>{% if larm %}<span class="badge badge-fel">Larm</span> Rektorn och huvudmannen är larmade{% else %}Larma rektorn och huvudmannen{% endif %}</h2></summary>
-{% for l in larm %}<p class="eht-larm-rad">{{ (l.skickad_at | datum) }}: {{ l.skal }}. {% if l.sedd_at %}Huvudmannen läste larmet {{ (l.sedd_at | datum).split(" ")[0] }}.{% else %}Huvudmannen har inte läst larmet än.{% endif %}</p>{% endfor %}
-{% if oppet and not (larm | selectattr("sedd_at", "none") | list) %}
-<p>Använd larmet när något är så allvarligt att rektorn och huvudmannen ska gå igenom ärendet. De får en notis och ett
-mejl med bara en länk. Huvudmannen ser skälet du väljer och ärendets läge, inga namn.</p>
-<form hx-post="/api/eht/arenden/{{ arende.id }}/larm" hx-disabled-elt="find button" class="eht-larm-form">
-    <div class="form-row"><label for="larm-skal">Varför larmar du?</label>
-    <select id="larm-skal" name="skal" required><option value="">Klicka för att välja</option>
-    {% for s in larm_skal %}<option>{{ s }}</option>{% endfor %}</select></div>
-    <button type="submit" class="fara">Larma</button>
-</form>
-{% endif %}
-</details>
-{% endif %}
 
 {# Ett ärende per elev (användaren 2026-10-24: "det måste finnas ett ärende per inblandad elev ... av sekretesskäl").
    Ärendena i samma händelse länkar till varandra. #}
@@ -81,7 +74,7 @@ mejl med bara en länk. Huvudmannen ser skälet du väljer och ärendets läge, 
 {% for h in handelse %}
 <li{% if h.id == arende.id %} aria-current="page" class="eht-handelse-har"{% endif %}>
     {% if h.id == arende.id %}<strong>{{ h.arende_nr }}</strong>{% else %}<a href="/eht/arenden/{{ h.id }}">{{ h.arende_nr }}</a>{% endif %}
-    <span>{{ h.elever or "Ingen elev än" }}</span>
+    <span>{{ h.elever or "–" }}</span>
     {% if h.id == arende.id %}<span class="bricka">Det här ärendet</span>{% endif %}
     {% if h.status == "AVSLUTAD" %}<span class="badge badge-ok">Avslutat</span>{% endif %}
     {% if h.handlingar %}<small class="eht-meta">{{ h.handlingar }} {{ "handling" if h.handlingar == 1 else "handlingar" }}</small>{% endif %}

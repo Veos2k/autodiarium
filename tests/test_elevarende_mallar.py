@@ -26,7 +26,9 @@ def test_krankning_far_lagens_steg_som_uppgifter(env):
     aid = skapa_elevarende(client, "KRANKNING")
     u = _uppgifter(db, aid)
     assert [t for _, t, _, _ in u] == [m[0] for m in UPPGIFTSMALLAR["KRANKNING"]]
-    assert "rektorn" in u[0][1] and "huvudmannen" in u[1][1] and "Utred" in u[2][1]
+    # Det första steget sa förut "(rektorn har fått en notis)"; nu får rektorn notisen bara när lagen kräver det
+    # (användaren 2026-10-25), så texten säger det inte längre.
+    assert u[0][1].startswith("Dokumentera") and "huvudmannen" in u[1][1] and "Utred" in u[2][1]
     eva = id_for_roll(db, "EHT")
     # Anmälan till huvudmannen är rektorns (skollagen 6 kap. 10 § fjärde stycket); seniorn 2026-10-21 på användarens
     # uppdrag ("gör det du tycker är bäst"). De andra stegen ligger på den som skapade ärendet.

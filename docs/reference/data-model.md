@@ -65,12 +65,14 @@ A case. Requests have their own case.
 | `status` | `OPPEN` or `AVSLUTAD` |
 | `tilldelad_id` | The user the case is assigned to |
 | `tidsmal_at` | The target time for the case (ISO time) |
+| `allvar` | For a kränkning: what it concerns (`eht_mallar.ALLVAR`), chosen when the case was created (2026-10-25). Decides, with the step Dokumentera vad som hände and the AI sorting, whether the law requires a notice to the principal and a report to the governing body (`eht.lagen_kraver`) |
+| `anonym`, `anonymiserad_at` | The anonymized copy of a closed student case (JSON, `eht_anonym.py`) and when it was made. The governing body and the auditor read only this copy. Cleared when the case is opened again |
 | `avslut_anteckning` | What was investigated and done, written when the case was closed. A new closing adds its note after the old one. For a student case the text is not copied into the audit log |
 | `bevaras_till` | Same rule as for the records in the case's process (Elevhälsa 3.3: 10 years, or empty = kept forever). Without a process: 7 years from `oppnad_at`. Recomputed when the process changes |
 | `anmalan_data` | For a student case that came in through the public report form `/anmal` (JSON). `original`: the reporter's own words, verbatim (they can name people; only EHT and the principal see them); `roll`, `at`. After the AI has sorted the report (`eht_ai.sortera_anmalan`): `sort_nyckel` (a key in `eht.ANMAL_GRUPPER`), `sort` (its text, or the AI's words for "Något annat"), `sammanfattning`, the fields of the first form of the case type that the report tells (for example `datum`, `plats`, `former`, `allvar`, `vad`, `direkt`), and `sorterad` (`av`, `at`, `kontroll`: whether the AI's check against the report was done and what it corrected). The same-named fields pre-fill the case's first task form. Older reports (before 2026-10-24) have the fields the reporter chose in the form instead of `original` |
 | `handelse_id` | The event the student case belongs to: the id of the first case in the event. Each student has an own case (secrecy), so an event that involves several students has several cases with the same `handelse_id`. Empty: the case stands alone. Set by `service.eget_elevarende` |
 
-All columns: `id`, `arende_nr`, `rubrik`, `typ`, `process_kod`, `status`, `oppnad_at`, `avslutad_at`, `tilldelad_id`, `tidsmal_at`, `sekretess_lagrum`, `bevaras_till`, `avslut_anteckning`, `anmalan_data`, `oklara_namn`, `handelse_id`
+All columns: `id`, `arende_nr`, `rubrik`, `typ`, `process_kod`, `status`, `oppnad_at`, `avslutad_at`, `tilldelad_id`, `tidsmal_at`, `sekretess_lagrum`, `bevaras_till`, `avslut_anteckning`, `anmalan_data`, `oklara_namn`, `handelse_id`, `allvar`, `anonym`, `anonymiserad_at`
 
 ### `arende_deltagare`
 

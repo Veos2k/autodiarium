@@ -74,6 +74,9 @@ _INTE_BEGARAN = (
 def villkor(conn, publik):
     """SQL-villkor (med parametrar) för de handlingar som syns. publik: portalens regler."""
     if not publik:
+        from .soklista import UTAN_ELEVARENDEN, inte_elev_sql
+        if UTAN_ELEVARENDEN.get():  # revisorn: elevärendena bara anonymiserade, i en egen lista (2026-10-25)
+            return "h.gallrad_at IS NULL AND h.makulerad_at IS NULL AND " + inte_elev_sql(), []
         return "h.gallrad_at IS NULL AND h.makulerad_at IS NULL", []
     maskade = list(publika_maskade(conn))
     # En handling i ett ärende där någon har skyddade personuppgifter syns bara som en version som rektorn har prövat

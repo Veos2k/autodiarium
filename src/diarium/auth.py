@@ -183,8 +183,39 @@ def anvandare(conn, request):
         user = fran_kod(conn, auth[7:])
         if user is None:
             SPARR.misslyckad(nyckel)
-        return eht_grind(user, request)
-    return eht_grind(visa_som_grind(fran_session(conn, request.cookies.get("token")), request), request)
+        return revisor_grind(conn, eht_grind(user, request), request)
+    return revisor_grind(conn, eht_grind(visa_som_grind(fran_session(conn, request.cookies.get("token")), request), request),
+                         request)
+
+
+_REV_ARENDE = re.compile(r"^/(api/)?arenden/(\d+)(/|$)")
+_REV_HANDLING = re.compile(r"^/(api/)?handlingar/(\d+)(/|$)")
+_REV_FIL = re.compile(r"^/(api/)?filer/(\d+)(/|$)")
+
+
+def revisor_grind(conn, user, request):
+    """Revisorn kommer inte åt ett elevärende, dess handlingar eller filer direkt (användaren 2026-10-25): elevärendena
+    finns bara anonymiserade under /elevarenden. Ett elevärende skickar dit; en handling eller fil finns inte (404)."""
+    if not user or user.get("roll") != "REVISOR":
+        return user
+    from fastapi import HTTPException
+    from .soklista import _ELEV, elev_handling
+    path = request.scope.get("path", "")
+    m = _REV_ARENDE.match(path)
+    if m and conn.execute(f"SELECT 1 FROM arende WHERE id = ? AND id IN {_ELEV}", (int(m[2]),)).fetchone():
+        if m[1]:
+            raise HTTPException(404, "Ärendet finns inte.")
+        anonym = conn.execute("SELECT 1 FROM arende WHERE id = ? AND anonymiserad_at IS NOT NULL", (int(m[2]),)).fetchone()
+        raise HTTPException(303, None, headers={"Location": f"/elevarenden/{m[2]}" if anonym else "/elevarenden"})
+    m = _REV_HANDLING.match(path)
+    if m and elev_handling(conn, int(m[2])):
+        raise HTTPException(404, "Handlingen finns inte.")
+    m = _REV_FIL.match(path)
+    if m:
+        f = conn.execute("SELECT handling_id FROM fil WHERE id = ?", (int(m[2]),)).fetchone()
+        if f and f[0] and elev_handling(conn, f[0]):
+            raise HTTPException(404, "Filen finns inte.")
+    return user
 
 
 # Elevhälsoteamet (EHT) ser och beslutar aldrig något i diariet (användaren 2026-10-21, docs/plan/2026-10-21_eht.md E1).
@@ -201,7 +232,7 @@ EHT_VAGAR = re.compile(
 
 # Huvudmannen (rollen HUVUDMAN, 2026-10-24 kväll) ser bara anmälningarna och larmen till huvudmannen, och sitt konto.
 HUVUDMAN_VAGAR = re.compile(
-    r"^/(huvudman(/\d+)?|api/huvudman/\d+/last"
+    r"^/(huvudman(/\d+)?|api/huvudman/\d+/last|elevarenden(/\d+)?"
     r"|mitt-konto|api/konto/(tema|rorelse|datumformat|loggut-overallt|notiser)|api/tur(/klar)?"
     r"|loggut|epost-verifiera(/skicka|/kod)?|tema\.css)$")
 
@@ -214,6 +245,10 @@ def eht_far(path):
 def eht_grind(user, request):
     """Släpp igenom användaren, utom en EHT-användare på en väg utanför EHT_VAGAR: en sida skickar till /eht,
     ett API-anrop får 403."""
+    if user and user.get("roll") in ("REVISOR", "HUVUDMAN"):
+        # Elevärendena bara anonymiserade, i en egen lista (användaren 2026-10-25, soklista.UTAN_ELEVARENDEN).
+        from .soklista import UTAN_ELEVARENDEN
+        UTAN_ELEVARENDEN.set(True)
     if not user or user.get("roll") not in ("EHT", "HUVUDMAN"):
         return user
     path = request.scope.get("path", "")

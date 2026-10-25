@@ -33,9 +33,9 @@ def bucket(datum, skala):
     elif skala == "manad":
         return d.strftime("%Y-%m")
     elif skala == "vecka":
-        # ISO week: 2026-W42
+        # ISO-vecka, på svenska (användaren 2026-10-25: "veckor förkortat W istället för v."): 2026 v. 42
         iso = d.isocalendar()
-        return f"{iso[0]}-W{iso[1]:02d}"
+        return f"{iso[0]} v. {iso[1]}"
     elif skala == "kvartal":
         q = (d.month - 1) // 3 + 1
         return f"{d.year} K{q}"
@@ -294,11 +294,11 @@ def gallring_per_period(conn, fran, till, skala):
 def krankande_per_period(conn, fran, till, skala):
     """Mått 13: Kränkande behandling-anmälningar per period."""
     # Process 3.3 or tag
+    # En handling räknas en gång, också med flera taggar (förut räknades den en gång per tagg, 2026-10-25).
     r = conn.execute(
         "SELECT COALESCE(h.inkom_at, h.upprattad_at) AS datum FROM handling h "
-        "LEFT JOIN handling_tagg ht ON ht.handling_id = h.id "
-        "LEFT JOIN tagg t ON t.id = ht.tagg_id "
-        "WHERE (h.process_kod = '3.3' OR t.slug IN ('krankande-behandling', 'larm-kranking')) "
+        "WHERE (h.process_kod = '3.3' OR EXISTS (SELECT 1 FROM handling_tagg ht JOIN tagg t ON t.id = ht.tagg_id "
+        "WHERE ht.handling_id = h.id AND t.slug IN ('krankande-behandling', 'larm-kranking'))) "
         "AND gallrad_at IS NULL "
         "AND COALESCE(h.inkom_at, h.upprattad_at) >= ? AND COALESCE(h.inkom_at, h.upprattad_at) <= ?",
         (fran, dagens_slut(till)))

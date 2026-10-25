@@ -32,7 +32,8 @@
             {# Begäran och Beslut nås från Idag (Att göra nu), inte från menyn (användaren 2026-10-11: mindre är mer). #}
             {% set active = 'idag' if active in ('begaran', 'beslut') else active %}
             <nav class="nav" aria-label="Huvudmeny">
-                {% if huvudman_anv %}<a href="/huvudman" class="active" aria-current="page">Anmälningar och larm</a>
+                {% if huvudman_anv %}<a href="/huvudman" class="{% if active != 'anonyma' %}active{% endif %}"{% if active != 'anonyma' %} aria-current="page"{% endif %}>Anmälningar och larm</a>
+                <a href="/elevarenden" class="{% if active == 'anonyma' %}active{% endif %}"{% if active == 'anonyma' %} aria-current="page"{% endif %}>Elevärenden</a>
                 {% elif eht_anv %}<a href="/eht" class="{% if active not in ('eht-personer', 'eht-statistik') %}active{% endif %}"{% if active not in ('eht-personer', 'eht-statistik') %} aria-current="page"{% endif %}>Elevärenden</a>
                 <a href="/eht/personer" class="{% if active == 'eht-personer' %}active{% endif %}"{% if active == 'eht-personer' %} aria-current="page"{% endif %}>Elever och personal</a>
                 <a href="/eht/statistik" class="{% if active == 'eht-statistik' %}active{% endif %}"{% if active == 'eht-statistik' %} aria-current="page"{% endif %}>Statistik</a>
@@ -49,6 +50,8 @@
                 {% endif %}
                 {% if user.roll == "REVISOR" %}
                 <a href="/granskning" class="{% if active == 'granskning' %}active{% endif %}"{% if active == 'granskning' %} aria-current="page"{% endif %}>Granskning</a>
+                {# Elevärendena anonymiserade, för revisorn och huvudmannen (användaren 2026-10-25). #}
+                <a href="/elevarenden" class="{% if active == 'anonyma' %}active{% endif %}"{% if active == 'anonyma' %} aria-current="page"{% endif %}>Elevärenden</a>
                 {% endif %}
                 {% endif %}
             </nav>

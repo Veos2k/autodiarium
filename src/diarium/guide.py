@@ -568,7 +568,6 @@ KLART_API = [
     ("POST", r"/api/arenden/\d+/oppna", "Klart. Ärendet är öppnat igen."),
     ("POST", r"/api/eht/arenden/\d+/ta", "Klart. Du ansvarar nu för ärendet och har fått dess uppgifter."),
     ("POST", r"/api/eht/arenden/\d+/huvudman", "Klart. Kränkningen är anmäld till huvudmannen."),
-    ("POST", r"/api/eht/arenden/\d+/larm", "Klart. Rektorn och huvudmannen är larmade."),
     ("POST", r"/api/huvudman/\d+/last", "Klart. Det står att du har läst den."),
     ("POST", r"/api/eht/arenden/\d+/fil", "Klart. Filen är sparad i ärendet."),
     ("POST", r"/api/eht/arenden/\d+/anteckning", "Klart. Anteckningen är sparad i ärendet."),

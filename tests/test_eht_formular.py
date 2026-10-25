@@ -16,7 +16,9 @@ from test_eht import byt  # noqa: E402
 
 
 def nytt_krankningsarende(client):
-    r = client.post("/api/arenden", data={"typ": "KRANKNING", "rubrik": "Kränkande behandling, åk 7"}, headers=cid(client))
+    # Upprepad: lagen kräver då anmälan till huvudmannen, så alla fem stegen finns (användaren 2026-10-25).
+    r = client.post("/api/arenden", data={"typ": "KRANKNING", "rubrik": "Kränkande behandling, åk 7",
+                                          "allvar": "Upprepad kränkning"}, headers=cid(client))
     assert r.status_code == 200, r.text[:200]
     aid = r.json()["id"]
     r = client.post(DELTAGARE_VAG.format(aid=aid), data={"roll": "ELEV", "namn": "Vera Vaskadotter", "enhet": "7A"},

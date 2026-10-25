@@ -95,7 +95,8 @@ def test_huvudmannen_ser_bara_anmalan_och_lage(env, mejl):
     assert client.get("/", follow_redirects=False).headers["location"] == "/huvudman"
     for vag in (f"/eht/arenden/{aid}", "/sok", "/eht", "/installningar"):
         assert client.get(vag, follow_redirects=False).headers.get("location") == "/huvudman", vag
-    assert client.post(f"/api/eht/arenden/{aid}/larm", data={"skal": "Annat allvarligt"}, headers=cid(client)).status_code == 403
+    assert client.post("/api/arenden", data={"typ": "ELEVHALSA", "rubrik": "Elevärende, åk 7", "larm": "Annat allvarligt"},
+                       headers=cid(client)).status_code == 403
     lista = html(client, "/huvudman")
     assert "1 ny som du inte har läst" in lista.select_one("#huvudman-olasta").get_text()
     assert "Kränkande behandling" in lista.select_one("#huvudman-lista").get_text()
@@ -129,32 +130,47 @@ def test_anmalan_innan_nagon_tagit_arendet_gor_steget_gjort(env, monkeypatch, me
     assert rader(db, "SELECT klar_at FROM arende_uppgift WHERE arende_id = ? AND mall = 'ANMAL_HUVUDMAN'", (aid,))
 
 
-def test_larm_till_rektorn_och_huvudmannen(env, mejl):
+def test_larm_valjs_vid_registreringen_och_syns_som_symbol(env, mejl):
+    """Användaren 2026-10-25: "Larmfunktionen ska inte finnas där [på elevärendet], utan i steget då man skapar ärendet
+    och som en flagga när rektorns notifikation genereras och skickas. Sedan kan en symbol på elevärendet visa att ett
+    larm har skickats, förslagsvis i fältet Anmälan till huvudmannen." """
     client, db = env
     huvudmannen(client)
     logga_in(client, "EHT")
-    aid = skapa_elevarende(client, "ELEVHALSA")
-    s = html(client, f"/eht/arenden/{aid}").select_one("details#larm")
-    assert s and not s.has_attr("open") and s.select_one("select[name=skal] option[value='']")
-    assert client.post(f"/api/eht/arenden/{aid}/larm", data={"skal": "Påhittat"}, headers=cid(client)).status_code == 400
+    ny = html(client, "/eht").select_one("#ny form")
+    assert [o.get_text() for o in ny.select("select[name=larm] option")][0] == "Inget larm"
+    assert "Risk för elevens liv eller hälsa" in [o.get_text() for o in ny.select("select[name=larm] option")]
+    data = {"typ": "ELEVHALSA", "rubrik": "Elevärende, åk 7"}
+    r = client.post("/api/arenden", data={**data, "larm": "Påhittat"}, headers=cid(client))
+    assert r.status_code == 400 and r.headers.get("X-Fel-Falt") == "larm"
     mejl.clear()
-    r = client.post(f"/api/eht/arenden/{aid}/larm", data={"skal": "Risk för elevens liv eller hälsa"}, headers=cid(client))
-    assert r.status_code == 200 and "Rektorn har fått en notis" in r.json()["text"]
+    r = client.post("/api/arenden", data={**data, "larm": "Risk för elevens liv eller hälsa"}, headers=cid(client))
+    assert r.status_code == 200, r.text[:200]
+    aid = r.json()["id"]
     amnen = {(m[0], m[1]) for m in mejl}
-    assert ("huvudman@kommunen.se", "Elevhälsan larmar om ett allvarligt elevärende") in amnen
-    assert all("Risk för" not in m[2] for m in mejl), "skälet står inte i mejlet"
+    assert ("huvudman@kommunen.se", "Skolan larmar om ett allvarligt elevärende") in amnen
+    rektor_adr = [m for m in mejl if m[1] == "Larm: ett allvarligt elevärende"]
+    assert all("Risk för" not in m[2] for m in mejl), "skälet står inte i mejlen"
     rektor = id_for_roll(db, "BESLUTSFATTARE")
     assert rader(db, "SELECT COUNT(*) FROM notis WHERE anvandare_id = ? AND skal = 'eht_larm'", (rektor,)) == 1
-    assert client.post(f"/api/eht/arenden/{aid}/larm", data={"skal": "Annat allvarligt"}, headers=cid(client)).status_code == 409
-    s = html(client, f"/eht/arenden/{aid}").select_one("details#larm")
-    assert s.has_attr("open") and "Huvudmannen har inte läst larmet än" in s.get_text()
+    assert rektor_adr == [] or all("/eht/arenden/" in m[2] for m in rektor_adr)
+    # Symbolen står i rutan på elevärendet. Rutan Larma och vägen dit finns inte längre.
+    s = html(client, f"/eht/arenden/{aid}")
+    m = s.select_one("#huvudman-ruta #larm-markering")
+    assert m and m.select_one(".eht-larm-symbol") and "Risk för elevens liv eller hälsa" in m.get_text()
+    assert "Huvudmannen har inte läst larmet än" in m.get_text()
+    assert not s.select_one("details#larm") and not s.select_one('form[hx-post$="/larm"]')
+    assert client.post(f"/api/eht/arenden/{aid}/larm", data={"skal": "Annat allvarligt"}, headers=cid(client)).status_code == 404
     som_huvudmannen(client)
     lista = html(client, "/huvudman").select_one("#huvudman-lista")
     assert "Larm" in lista.get_text() and "Risk för elevens liv eller hälsa" in lista.get_text()
-    for roll in ("ADMIN", "REVISOR"):
-        logga_in(client, roll)
-        assert client.post(f"/api/eht/arenden/{aid}/larm", data={"skal": "Annat allvarligt"},
-                           headers=cid(client)).status_code in (303, 403), roll
+    # Registratorn har inget larm: valet finns bara för elevhälsan och rektorn.
+    logga_in(client, "ADMIN")
+    r = client.post("/api/arenden", data={**data, "larm": "Annat allvarligt"}, headers=cid(client))
+    assert r.status_code == 200
+    assert rader(db, "SELECT COUNT(*) FROM huvudman_anmalan WHERE arende_id = ?", (r.json()["id"],)) == 0
+    logga_in(client, "REVISOR")
+    assert client.post("/api/arenden", data={**data, "larm": "Annat allvarligt"}, headers=cid(client)).status_code in (303, 403)
 
 
 def test_huvudmannens_adress_och_konton_under_installningar(env):

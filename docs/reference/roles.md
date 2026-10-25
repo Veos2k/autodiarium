@@ -9,8 +9,8 @@ Every person who logs in has one role. The role decides which pages they see and
 | Registrar | `ADMIN` | Registrator | The person who keeps the diarium: registration, requests, operator details, fees, delegation, plan, law wiki |
 | Decision-maker | `BESLUTSFATTARE` | Beslutsfattare | The principal (*rektor*) or the head of the operator |
 | Student health team | `EHT` | Elevhälsoteamet | Works only with student cases, in its own portal (`/eht`). Sees and decides nothing in the diarium |
-| Governing body | `HUVUDMAN` | Huvudmannen | The person at the operator (*huvudman*) who receives the principal's reports. Sees only the reports and alarms sent to the governing body, at `/huvudman`: what, when and how far the school has come. Never names or free text |
-| Auditor | `REVISOR` | Revisor | Checks the log. Can search and browse the register entries; opens a file only with a stated reason, which is logged. Cannot change anything. |
+| Governing body | `HUVUDMAN` | Huvudmannen | The person at the operator (*huvudman*) who receives the principal's reports. Sees the reports and alarms sent to the governing body, at `/huvudman`: what, when and how far the school has come, never names or free text; and the student cases at `/elevarenden`, readable only when closed and anonymized |
+| Auditor | `REVISOR` | Revisor | Checks the log. Can search and browse the register entries, except student cases and their documents (those only at `/elevarenden`, anonymized when closed); opens a file only with a stated reason, which is logged. Cannot change anything. |
 
 The AI assistant has **no role** in the web interface. It works only through the [MCP tools](mcp-tools.md), and it
 can never decide, release or approve anything. See [People decide, the AI proposes](../explanation/human-in-the-loop.md).
@@ -58,7 +58,7 @@ participants, tasks, owner or closing note.
 | Student cards, staff cards and guardians (add by hand, or import from InfoMentor in Settings) | ✓ | ✓ | Import only | – |
 | *Fråga AI* about student cases (`eht_chatt.py`; no diarium content, no free text from the forms) | ✓ | ✓ (on `/eht` pages) | – | – |
 | Report a kränkning to the governing body (*Skicka till huvudmannen*, skollagen 6 kap. 10 §) | – | ✓ | – | – |
-| Raise an alarm about a serious case to the principal and the governing body (*Larma*) | ✓ | ✓ | – | – |
+| Raise an alarm about a serious case to the principal and the governing body (*Larm*, chosen when the case is created) | ✓ | ✓ | – | – |
 | Decide anything that can be appealed | – | D | – | – |
 | See the diarium (Idag, Sök, Bläddra, documents outside student cases) | – | ✓ | ✓ | Read only |
 
@@ -79,6 +79,20 @@ concerns, whether the investigation has started, the school's steps and whether 
 names, free text, documents or participants; to know more it asks the principal. It can mark a report as read; the
 principal sees that in the case. Every other page sends a `HUVUDMAN` user to `/huvudman`, and every other API route
 answers 403 (`HUVUDMAN_VAGAR` in `auth.py`).
+
+Since 2026-10-25 ([plan](../plan/2026-10-25_larm_anonyma_elevarenden_statistik.md)):
+
+- The principal gets the kränkning notice, and reports to the governing body, only when the law requires it: a serious
+  or repeated kränkning, or one by staff (skollagen 6 kap. 10 § from 1 August 2026), or when *Larm* was chosen when the
+  case was created. What the kränkning concerns is chosen when the case is created, by the AI sorting of `/anmal`, or in
+  the step Dokumentera vad som hände (`eht.folj_lagen`).
+- The alarm is chosen when the case is created and shows as a symbol in the box Anmälan till huvudmannen.
+- The governing body and the auditor see the student cases at `/elevarenden`. A closed case is anonymized
+  (`eht_anonym.py`: the code replaces the participants' names with Elev A, Personal A and so on, removes register
+  names, classes and contact details; the AI lists what can still identify someone, and the code removes it). Until
+  then only the case number, kind, title without class and names, and dates are shown. The auditor does not find
+  student cases or their documents in search, browse or CSV (`soklista.UTAN_ELEVARENDEN`), and cannot open them
+  directly (`auth.revisor_grind`).
 
 ### Requests and decisions
 

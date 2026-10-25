@@ -687,7 +687,11 @@ def _nya_kolumner(conn):
     # session.visa_som: systemadministratören ser Autodiarium som en annan användare (auth.fran_session).
     for tabell, kolumner in (("arende_deltagare", ("person_id INTEGER REFERENCES person(id)",)),
                              ("arende_uppgift", ("mall TEXT", "data TEXT")),
-                             ("arende", ("anmalan_data TEXT", "oklara_namn TEXT", "handelse_id INTEGER")),
+                             # arende.allvar: Vad gäller det? för en kränkning, satt vid registreringen (avgör om lagen
+                             # kräver notis till rektorn och anmälan till huvudmannen). arende.anonym och
+                             # anonymiserad_at: det avslutade elevärendet utan namn (eht_anonym.py, 2026-10-25).
+                             ("arende", ("anmalan_data TEXT", "oklara_namn TEXT", "handelse_id INTEGER", "allvar TEXT",
+                                         "anonym TEXT", "anonymiserad_at TEXT")),
                              ("person", ("fornamn TEXT", "efternamn TEXT", "telefon TEXT",
                                          "skydd INTEGER NOT NULL DEFAULT 0", "kon TEXT")),
                              ("session", ("visa_som INTEGER REFERENCES anvandare(id)",))):

@@ -11,25 +11,43 @@ det, och alltid när Larm har markerats vid registreringen.
 
 ## Punkter
 
-- [ ] K1 Larm flyttas till registreringen: en kryssruta Larm (med skäl) i Nytt elevärende. Rutan Larma på
+- [x] K1 Larm flyttas till registreringen: en kryssruta Larm (med skäl) i Nytt elevärende. Rutan Larma på
   elevärendet och vägen `POST /api/eht/arenden/{id}/larm` tas bort. Ett larm ger rektorn notisen (märkt Larm) och
   huvudmannen ett larm (notis och mejl med bara länk). Elevärendet visar en symbol i rutan Anmälan till huvudmannen.
-- [ ] K2 Notiser bara när lagen kräver det: `arende.allvar` (Vad gäller det?) sätts vid registreringen, av
+- [x] K2 Notiser bara när lagen kräver det: `arende.allvar` (Vad gäller det?) sätts vid registreringen, av
   AI-stödets sortering av /anmal och av steget Dokumentera. Rektorns notis och steget Anmäl till huvudmannen bara om
   allvarlig, upprepad, av personal, eller larm. Användarens svar 7: en kränkning från ett larmat mejl ger rektorn notisen.
-- [ ] K3 Elevlistan i elevhälsan: "Ingen elev än" blir ett streck i samma stil som elevernas namn.
-- [ ] K4 Anonyma elevärenden: när ett elevärende avslutas anonymiseras det (koden byter namn mot Elev A, Personal A;
+- [x] K3 Elevlistan i elevhälsan: "Ingen elev än" blir ett streck i samma stil som elevernas namn.
+- [x] K4 Anonyma elevärenden: när ett elevärende avslutas anonymiseras det (koden byter namn mot Elev A, Personal A;
   AI-stödet hittar fler namn, koden byter ut dem; utan AI-svar väntar anonymiseringen). Huvudmannen och revisorn
   ser då hela ärendet anonymiserat (`/elevarenden/{id}`). Innan dess: en egen lista med bara ärendenummer, rubrik
   (utan klass och namn) och datum. Revisorn hittar inte elevärenden eller deras handlingar i Sök, Bläddra eller
   CSV, och kommer inte åt ärendet, handlingarna eller filerna direkt.
-- [ ] K5 Statistiksidan: veckor heter v. 42 (inte W42); x-axelns texter flyter inte ihop; bättre utseende.
+- [x] K5 Statistiksidan: veckor heter v. 42 (inte W42); x-axelns texter flyter inte ihop; bättre utseende.
   Kontrolleras visuellt.
-- [ ] K6 Skadegörelseärendena tas bort ur demodatan (svar 5).
+- [x] K6 Skadegörelseärendena tas bort ur demodatan (svar 5).
 
 ## Frågor
 
-(fylls i)
+- Ska ett mejl som AI-stödet larmar på (inte personalen) också larma huvudmannen? Nu får bara rektorn notisen.
+- Räcker rubriken med namn och klass bortskurna (bara kod, inget AI) i listan innan ärendet är anonymiserat?
+- Ska rektorn godkänna den anonymiserade kopian innan huvudmannen och revisorn ser den? Nu publiceras den direkt när
+  AI-stödet har svarat.
 
 ## Logg
+
+- K1/K2: Larm är ett val (Inget larm eller ett skäl) i Nytt elevärende, bara för EHT, rektorn och skolsköterskan.
+  `arende.allvar` sparas vid registreringen. `eht.folj_lagen` skickar rektorns notis och lägger steget Anmäl till
+  huvudmannen när lagen kräver det. Steget skapas aldrig i förväg och tas inte bort om kravet försvinner. Rutan Anmälan
+  till huvudmannen visar 🔔 Larm och om lagen kräver anmälan (ja, nej eller inte angivet än).
+- K3: streck i stället för "Ingen elev än" i elevhälsans lista och på elevärendet.
+- K4: `eht_anonym.py`. Kopian sparas i `arende.anonym` (JSON) och ändrar aldrig ärendet. Filer och dokumenttext kommer
+  aldrig med. `/oppna` tar bort kopian. Revisorn får 404 (inte 403) på elevärendets vägar, så att hen inte ens vet att
+  ärendet finns. Testerna som väntade 403 har fått en kommentar om det.
+- K5: `diagram.py` omskriven. Perioder kort på svenska (okt, v. 42, K3) med året under när det byter, bara så många
+  etiketter som får plats, kategorier på två rader. Sidan: nyckeltal, diagram i kort (två och två på bred skärm), siffror
+  under Visa siffrorna. Kränkande behandling räknade förut en handling en gång per tagg; nu en gång.
+- K6: ärende 2026-0016 (skadegörelse, skapat i demon) borttaget ur demons databas med sina 2 handlingar, filer,
+  uppgifter och notiser. Granskningsloggen står kvar. Seed-datan har inga skadegörelseärenden.
+- Fel under arbetet: mallar ändrades medan full71 körde. full71 räknas inte; full72 är den riktiga körningen.
 

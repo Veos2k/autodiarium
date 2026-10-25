@@ -2251,3 +2251,18 @@ document.addEventListener('click', e => {
         }
     });
 })();
+
+// Fält som bara gäller en ärendetyp (användaren 2026-10-25: Vad gäller kränkningen? vid registreringen). Fältet syns
+// och krävs bara när typen är vald; annars skickas det inte.
+document.addEventListener('change', (e) => {
+    const sel = e.target.closest('select[name=typ]');
+    if (!sel || !sel.form) return;
+    sel.form.querySelectorAll('[data-bara-typ]').forEach((rad) => {
+        const visa = rad.dataset.baraTyp === sel.value;
+        rad.hidden = !visa;
+        rad.querySelectorAll('select, input').forEach((f) => {
+            f.disabled = !visa;
+            if (f.hasAttribute('data-krav-om-synlig')) f.required = visa;
+        });
+    });
+});

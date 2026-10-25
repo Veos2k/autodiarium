@@ -27,6 +27,26 @@ SORTERING = {
 }
 FILTER = ("fran", "till", "riktning", "granskning", "allman", "process", "sekretess", "kanal", "arende", "tagg")
 
+# Revisorn och huvudmannen ser elevärendena bara anonymiserade, i en egen lista (användaren 2026-10-25: "det ska inte gå
+# att lista ut vem som finns i ärende genom att till exempel söka efter en elev och se att handlingen/ärendet dyker upp,
+# eller bläddra fram det under en klass"). auth.eht_grind sätter UTAN_ELEVARENDEN för deras anrop; då tar varje sökning
+# och lista här och i bladdra.py bort elevärendena och deras handlingar (också de länkade, handling_lank).
+import contextvars  # noqa: E402
+
+UTAN_ELEVARENDEN = contextvars.ContextVar("utan_elevarenden", default=False)
+_ELEV = "(SELECT id FROM arende WHERE typ IN ('KRANKNING', 'KLAGOMAL', 'ELEVHALSA', 'FRANVARO', 'OLYCKA'))"  # ELEVARENDE_TYPER
+
+
+def inte_elev_sql(h="h"):
+    """SQL: handlingen h hör inte till ett elevärende, varken direkt eller länkad."""
+    return (f"(COALESCE({h}.arende_id, 0) NOT IN {_ELEV} AND {h}.id NOT IN "
+            f"(SELECT handling_id FROM handling_lank WHERE arende_id IN {_ELEV}))")
+
+
+def elev_handling(conn, hid):
+    """Hör handlingen till ett elevärende (direkt eller länkad)?"""
+    return bool(conn.execute(f"SELECT 1 FROM handling h WHERE h.id = ? AND NOT {inte_elev_sql()}", (hid,)).fetchone())
+
 
 def _lokal(iso):
     """ISO-tid -> 'YYYY-MM-DD HH:MM' i svensk tid (för datumfilter, datumsökning och sortering)."""
@@ -278,6 +298,8 @@ def sok_lista(conn, params, sida=1, per_sida=PER_SIDA):
     # Gallrade handlingar visas inte. En makulerad felregistrering visas: numret, datumet, beskrivningen och skälet
     # står kvar i diariet, men filen och dess text är borttagna (användaren 2026-10-02).
     villkor, param = ["(h.gallrad_at IS NULL OR h.makulerad_at IS NOT NULL)"], []
+    if UTAN_ELEVARENDEN.get():
+        villkor.append(inte_elev_sql())
     if trad:
         sql, p = _trad_sql(trad)
         if sql:
@@ -469,6 +491,8 @@ BESLUT_VAL = ("UTLAMNANDE", "DELVIS_AVSLAG", "AVSLAG")
 
 def _arende_villkor(q="", status="", process="", typ="", beslut=""):
     villkor, par = [], []
+    if UTAN_ELEVARENDEN.get():
+        villkor.append(f"a.id NOT IN {_ELEV}")
     # Beslut (användaren 2026-10-11, i stället för listan Senaste beslut): det senaste beslutet i ärendet, eller inget.
     if beslut in BESLUT_VAL:
         villkor.append(_SENASTE_BESLUT + " = ?"); par.append(beslut)

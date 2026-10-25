@@ -1,10 +1,26 @@
 {% extends "base.html" %}
+{% from "_hjalp.html" import hjalp %}
 {% block title %}Statistik - Autodiarium{% endblock %}
 {% block heading %}Statistik{% endblock %}
 {% block content %}
-<form method="get" action="/statistik" class="filtergrid">
+{# Statistiksidan (användaren 2026-10-25: "Se över statistiksidan och implementera ett riktigt bra UI/UX"). Det viktigaste
+   först: nyckeltalen, sedan diariet, begärandena, ärendena och sekretessen. Varje diagram har sina siffror i en tabell
+   under Visa siffrorna (för skärmläsare och för den som vill se exakta tal). #}
+{% macro siffror(rubrik, kolumner, rader, id) -%}
+<details class="stat-siffror" id="{{ id }}">
+<summary>Visa siffrorna</summary>
+<div class="tabellram"><table class="tabell">
+    <caption class="visually-hidden">{{ rubrik }}</caption>
+    <thead><tr>{% for k in kolumner %}<th scope="col">{{ k }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for r in rader %}<tr>{% for c in r %}<td>{{ c }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+</table></div>
+</details>
+{%- endmacro %}
+
+<section class="kort stat-verktyg" aria-label="Urval och nedladdning">
+<form method="get" action="/statistik" class="stat-urval">
     <div class="form-row">
-        <label for="skala">Skala</label>
+        <label for="skala">Visa per</label>
         <select id="skala" name="skala" data-skicka-direkt>
             {% for k, namn in skala_val %}<option value="{{ k }}"{% if skala == k %} selected{% endif %}>{{ namn }}</option>{% endfor %}
         </select>
@@ -12,13 +28,14 @@
     <div class="form-row"><label for="fran">Från</label><input type="date" id="fran" name="fran" value="{{ fran }}" data-skicka-direkt></div>
     <div class="form-row"><label for="till">Till</label><input type="date" id="till" name="till" value="{{ till }}" data-skicka-direkt></div>
 </form>
-<p>Ladda ner statistiken:
+<p class="stat-ladda">Ladda ner:
     {% for f, namn in [("xlsx", "Excel"), ("csv", "CSV"), ("pdf", "PDF"), ("pptx", "PowerPoint"), ("json", "JSON")] %}
     <a href="/statistik/export?format={{ f }}&amp;skala={{ skala }}&amp;fran={{ fran }}&amp;till={{ till }}">{{ namn }}</a>{% if not loop.last %} · {% endif %}
     {% endfor %}
 </p>
+</section>
 
-<div class="kpi-rad">
+<div class="kpi-rad stat-kpi">
     {% for k in kpi %}
     <div class="kort kpi-kort">
         <span class="kpi-tal">{{ k.tal }}</span>
@@ -28,119 +45,68 @@
     {% endfor %}
 </div>
 
-<section class="stat-sektion">
-    <h2>Handlingar per period</h2>
+<section class="kort stat-sektion" aria-labelledby="st-handlingar">
+    <h2 id="st-handlingar">Handlingar per {{ skala_namn }}</h2>
+    <p class="stat-ingress">{{ m1_summa.inkomna }} inkomna och {{ m1_summa.upprattade }} upprättade handlingar {{ period_text }}.</p>
     <div class="diagram">{{ d1 | safe }}</div>
-    <table class="tabell">
-        <caption>Handlingar per period (data till diagrammet ovan)</caption>
-        <thead><tr><th>Period</th>{% for namn, _ in m1_serier %}<th>{{ namn }}</th>{% endfor %}</tr></thead>
-        <tbody>
-            {% for lbl in m1_labels %}{% set i = loop.index0 %}
-            <tr><td>{{ lbl }}</td>{% for _, v in m1_serier %}<td>{{ v[i] if i < v|length else 0 }}</td>{% endfor %}</tr>
-            {% endfor %}
-        </tbody>
-    </table>
+    {{ siffror("Handlingar per period", ["Period"] + (m1_serier | map(attribute=0) | list), m1_rader, "siffror-handlingar") }}
 </section>
 
-<section class="stat-sektion">
-    <h2>Handlingar per process</h2>
+<div class="stat-par">
+<section class="kort stat-sektion" aria-labelledby="st-process">
+    <h2 id="st-process">Per process</h2>
     <div class="diagram">{{ d2 | safe }}</div>
-    <table class="tabell">
-        <caption>Handlingar per process</caption>
-        <thead><tr><th>Process</th><th>Antal</th></tr></thead>
-        <tbody>
-            {% for namn, antal in m2_delar %}
-            <tr><td>{{ namn }}</td><td>{{ antal }}</td></tr>
-            {% endfor %}
-        </tbody>
-    </table>
+    {{ siffror("Handlingar per process", ["Process", "Antal"], m2_delar, "siffror-process") }}
 </section>
-
-<section class="stat-sektion">
-    <h2>Kanal</h2>
-    <div class="diagram">{{ d3 | safe }}</div>
-    <table class="tabell">
-        <caption>Kanal</caption>
-        <thead><tr><th>Kanal</th><th>Antal</th></tr></thead>
-        <tbody>
-            {% for namn, antal in m3_delar %}
-            <tr><td>{{ namn }}</td><td>{{ antal }}</td></tr>
-            {% endfor %}
-        </tbody>
-    </table>
+<section class="kort stat-sektion" aria-labelledby="st-kanal">
+    <h2 id="st-kanal">Hur handlingarna kom in</h2>
+    <div class="diagram diagram-ring">{{ d3 | safe }}</div>
+    {{ siffror("Kanal", ["Kanal", "Antal"], m3_delar, "siffror-kanal") }}
 </section>
+</div>
 
-<section class="stat-sektion">
-    <h2>Begäranden per period</h2>
+<section class="kort stat-sektion" aria-labelledby="st-begaran">
+    <h2 id="st-begaran">Begäranden om allmänna handlingar och personuppgifter</h2>
+    <dl class="stat-fakta">
+        <div><dt>Klara inom tidsmålet</dt><dd><strong>{{ m6.pct }} %</strong> <span>{{ m6.inom }} av {{ m6.total }}</span></dd></div>
+        <div><dt>Handläggningstid, median</dt><dd><strong>{{ m5.median }}</strong> <span>dagar</span></dd></div>
+        <div><dt>Nio av tio klara inom</dt><dd><strong>{{ m5.p90 }}</strong> <span>dagar</span></dd></div>
+        <div><dt>Utfall</dt><dd>{% if m7.delar %}{% for namn, antal in m7.delar %}<span class="stat-utfall">{{ namn }}: <strong>{{ antal }}</strong></span>{% endfor %}{% else %}<span>Inga beslut {{ period_text }}</span>{% endif %}</dd></div>
+    </dl>
     <div class="diagram">{{ d4 | safe }}</div>
-    <table class="tabell">
-        <caption>Begäranden per period</caption>
-        <thead><tr><th>Period</th>{% for namn, _ in m4_serier %}<th>{{ namn }}</th>{% endfor %}</tr></thead>
-        <tbody>
-            {% for lbl in m4_labels %}{% set i = loop.index0 %}
-            <tr><td>{{ lbl }}</td>{% for _, v in m4_serier %}<td>{{ v[i] if i < v|length else 0 }}</td>{% endfor %}</tr>
-            {% endfor %}
-        </tbody>
-    </table>
+    {{ siffror("Begäranden per period", ["Period"] + (m4_serier | map(attribute=0) | list), m4_rader, "siffror-begaran") }}
 </section>
 
-<section class="stat-sektion">
-    <h2>Handläggningstid</h2>
-    <p>Median: <strong>{{ m5.median }}</strong> dagar. 90:e percentilen: <strong>{{ m5.p90 }}</strong> dagar.</p>
+<div class="stat-par">
+<section class="kort stat-sektion" aria-labelledby="st-arenden">
+    <h2 id="st-arenden">Ärenden</h2>
+    <p class="stat-ingress"><strong>{{ m9.status.get("OPPEN", 0) }}</strong> öppna och <strong>{{ m9.status.get("AVSLUTAD", 0) }}</strong> avslutade. Så länge har de öppna varit öppna:</p>
+    <div class="diagram">{{ d9 | safe }}</div>
+    {{ siffror("Ålder på öppna ärenden", ["Ålder", "Antal"], m9_rader, "siffror-arenden") }}
 </section>
-
-<section class="stat-sektion">
-    <h2>Klara inom tidsmål</h2>
-    <p><strong>{{ m6.pct }}%</strong> ({{ m6.inom }} av {{ m6.total }} begäranden).</p>
-</section>
-
-<section class="stat-sektion">
-    <h2>Utfall</h2>
-    <table class="tabell">
-        <caption>Utfall</caption>
-        <thead><tr><th>Utfall</th><th>Antal</th></tr></thead>
-        <tbody>
-            {% for namn, antal in m7.delar %}
-            <tr><td>{{ namn }}</td><td>{{ antal }}</td></tr>
-            {% endfor %}
-        </tbody>
-    </table>
-</section>
-
-<section class="stat-sektion">
-    <h2>Sekretess</h2>
-    <p><strong>{{ m8.pct }}%</strong> av handlingarna har sekretessmarkering ({{ m8.med }} av {{ m8.total }}).</p>
+<section class="kort stat-sektion" aria-labelledby="st-sekretess">
+    <h2 id="st-sekretess">Sekretess och granskning</h2>
+    <dl class="stat-fakta stat-fakta-smal">
+        <div><dt>Handlingar med sekretessmarkering</dt><dd><strong>{{ m8.pct }} %</strong> <span>{{ m8.med }} av {{ m8.total }}</span></dd></div>
+        <div><dt>Från intag till granskad, median</dt><dd><strong>{{ m10.median }}</strong> <span>dagar</span></dd></div>
+    </dl>
     {% if m8.top_lagrum %}
-    <p>Vanligaste lagrum: {% for l, antal in m8.top_lagrum %}{{ l }} ({{ antal }}){% if not loop.last %}, {% endif %}{% endfor %}</p>
+    <h3 class="stat-underrubrik">Vanligaste lagrum</h3>
+    <ul class="stat-lagrum">{% for l, antal in m8.top_lagrum %}<li><span>{{ l }}</span> <strong>{{ antal }}</strong></li>{% endfor %}</ul>
     {% endif %}
 </section>
+</div>
 
-<section class="stat-sektion">
-    <h2>Ärenden</h2>
-    <p>Öppna: <strong>{{ m9.status.get("OPPEN", 0) }}</strong>, Avslutade: <strong>{{ m9.status.get("AVSLUTAD", 0) }}</strong></p>
-    <table class="tabell">
-        <caption>Ålder på öppna ärenden</caption>
-        <thead><tr><th>Ålder</th><th>Antal</th></tr></thead>
-        <tbody>
-            {% for alder, antal in m9.aldre.items() %}
-            <tr><td>{{ alder }} dagar</td><td>{{ antal }}</td></tr>
-            {% endfor %}
-        </tbody>
-    </table>
-</section>
-
-<section class="stat-sektion">
-    <h2>Granskningstid</h2>
-    <p>Median från intag till granskad: <strong>{{ m10.median }}</strong> dagar.</p>
-</section>
-
-<section class="stat-sektion">
-    <h2>Gallring</h2>
-    <div class="diagram">{{ d12 | safe }}</div>
-</section>
-
-<section class="stat-sektion">
-    <h2>Kränkande behandling</h2>
+<div class="stat-par">
+<section class="kort stat-sektion" aria-labelledby="st-krankning">
+    <h2 id="st-krankning">Handlingar om kränkande behandling</h2>
     <div class="diagram">{{ d13 | safe }}</div>
+    {{ siffror("Kränkande behandling per period", ["Period", "Handlingar"], m13_rader, "siffror-krankning") }}
 </section>
+<section class="kort stat-sektion" aria-labelledby="st-gallring">
+    <h2 id="st-gallring">Gallrade handlingar</h2>
+    <div class="diagram">{{ d12 | safe }}</div>
+    {{ siffror("Gallrade handlingar per period", ["Period", "Gallrade"], m12_rader, "siffror-gallring") }}
+</section>
+</div>
 {% endblock %}

@@ -95,7 +95,10 @@ def skapa_elevarende(client, typ="ELEVHALSA"):
     uppgifter, så att testerna själva bestämmer vilka uppgifter som finns. KRANKNING, KLAGOMAL och FRANVARO får
     fasta uppgifter när de skapas (UPPGIFTSMALLAR i service.py; testas i test_elevarende_mallar.py)."""
     rubrik = {"KRANKNING": "Kränkande behandling – åk 4B"}.get(typ, "Elevärende – åk 4B")
-    r = client.post("/api/arenden", data={"rubrik": rubrik, "typ": typ}, headers=cid(client))
+    # En kränkning registreras som upprepad: då kräver lagen alla fem stegen, också Anmäl till huvudmannen
+    # (skollagen 6 kap. 10 §, användaren 2026-10-25). Utan allvar finns det steget inte (test_eht_lagkrav.py).
+    data = {"rubrik": rubrik, "typ": typ, **({"allvar": "Upprepad kränkning"} if typ == "KRANKNING" else {})}
+    r = client.post("/api/arenden", data=data, headers=cid(client))
     assert r.status_code == 200, (r.status_code, r.text[:300])
     return r.json()["id"]
 
@@ -422,7 +425,10 @@ def test_p0_13_revisorn_ser_inte_elevens_namn(env):
     client.cookies.clear()
     logga_in(client, "REVISOR")
     sida = client.get(f"/arenden/{aid}", follow_redirects=False)
-    assert sida.status_code in (200, 403)
+    # Sedan 2026-10-25 (K4) skickas revisorn vidare till den anonyma listan över elevärenden i stället för 403.
+    assert sida.status_code in (200, 303, 403)
+    if sida.status_code == 303:
+        assert sida.headers["location"].startswith("/elevarenden"), sida.headers["location"]
     if sida.status_code == 200:
         assert SKYDDAD_ELEV not in sida.text, "Elevens namn ska inte synas för revisorn"
     sok = client.get("/sok", params={"q": SKYDDAD_ELEV}, follow_redirects=False)

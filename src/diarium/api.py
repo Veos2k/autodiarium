@@ -1691,7 +1691,16 @@ async def arende_ny(request: Request):
             # Elevhälsoteamet skapar bara elevärenden, och ser inga handlingar i diariet (E1, E3).
             if user["roll"] == "EHT" and (typ not in ELEVARENDE_TYPER or hid):
                 raise HTTPException(403, "Elevhälsoteamet skapar bara elevärenden.")
-            aid = arende_skapa(conn, rubrik, typ=typ, process_kod=process, aktor=("ANVANDARE", str(user["id"])))
+            from .eht import LARM_SKAL
+            from .eht_mallar import ALLVAR
+            larm = str(form.get("larm") or "").strip()
+            if larm and larm not in LARM_SKAL:
+                raise HTTPException(400, "Välj ett skäl i listan, eller Inget larm.", headers={"X-Fel-Falt": "larm"})
+            allvar = str(form.get("allvar") or "").strip() if typ == "KRANKNING" else ""
+            if allvar and allvar not in ALLVAR:
+                raise HTTPException(400, "Välj vad kränkningen gäller i listan.", headers={"X-Fel-Falt": "allvar"})
+            aid = arende_skapa(conn, rubrik, typ=typ, process_kod=process, aktor=("ANVANDARE", str(user["id"])),
+                               allvar=allvar)
         except ValueError as e:
             raise HTTPException(400, _rubrik_fel(e))
         if hid:
@@ -1704,9 +1713,19 @@ async def arende_ny(request: Request):
             for pid in pids:
                 deltagare_fran_person(conn, aid, int(pid), ("ANVANDARE", str(user["id"])))
         _via_chatten(conn, form, user, "arende", aid)
-        if typ == "KRANKNING":  # rektorn får en kort notis med länk (användaren 2026-10-24)
-            from .eht import meddela_rektor_krankning
-            meddela_rektor_krankning(conn, aid, user["id"])
+        if typ in ELEVARENDE_TYPER and user["roll"] in ELEVARENDE_ROLLER:
+            # Larm och Vad gäller det? vid registreringen (användaren 2026-10-25). Rektorn får en notis och huvudmannen
+            # en anmälan bara när lagen kräver det (skollagen 6 kap. 10 §), och alltid vid larm (eht.folj_lagen).
+            from . import eht as _eht
+            from .service import handelse_arenden
+            ids_ = [a_["id"] for a_ in handelse_arenden(conn, aid)] or [aid]
+            if allvar:
+                with conn:
+                    conn.executemany("UPDATE arende SET allvar = ? WHERE id = ?", [(allvar, i_) for i_ in ids_])
+            if larm:
+                _eht.larma(conn, user, aid, larm)
+            for i_ in ids_:
+                _eht.folj_lagen(conn, i_, user["id"])
         nr = conn.execute("SELECT arende_nr FROM arende WHERE id = ?", (aid,)).fetchone()[0]
         # Till ärendet, där rubriken och processen går att kontrollera och ändra direkt.
         if typ in ELEVARENDE_TYPER and user["roll"] in ELEVARENDE_ROLLER:
@@ -3693,8 +3712,10 @@ async def arende_avsluta_endpoint(request: Request, id: int):
                                     headers={"X-Fel-Falt": "anteckning"})
         arende_avsluta(conn, id, anteckning or None, aktor=("ANVANDARE", str(user["id"])))
         vidare = f"/eht/arenden/{id}" if a["typ"] in ELEVARENDE_TYPER else f"/arenden/{id}"
+        # Ett avslutat elevärende anonymiseras efter svaret, så att huvudmannen och revisorn kan läsa det (2026-10-25).
         return Response(content=json.dumps({"ok": True}), headers={"HX-Redirect": vidare},
-                        media_type="application/json")
+                        media_type="application/json",
+                        background=_anonymisera(id) if a["typ"] in ELEVARENDE_TYPER else None)
     finally:
         conn.close()
 
@@ -3741,6 +3762,21 @@ async def eht_ta_arende(request: Request, id: int):
                         headers={"HX-Redirect": f"/eht/arenden/{id}"}, background=_fyll_direkt(id))
     finally:
         conn.close()
+
+
+def _anonymisera(arende_id):
+    """Den anonyma kopian av ett avslutat elevärende, efter svaret (eht_anonym.anonymisera; utan AI-svar görs den senare
+    av agentens slinga)."""
+    from starlette.background import BackgroundTask
+
+    async def kor():
+        from . import eht_anonym
+        conn = get_db()
+        try:
+            await eht_anonym.anonymisera(conn, arende_id)
+        finally:
+            conn.close()
+    return BackgroundTask(kor)
 
 
 def _fyll_direkt(arende_id):
@@ -3816,7 +3852,9 @@ async def arende_oppna_endpoint(request: Request, id: int):
         if a["status"] != "AVSLUTAD":
             raise HTTPException(409, "Ärendet är redan öppet.")
         with conn:
-            conn.execute("UPDATE arende SET status = 'OPPEN', avslutad_at = NULL WHERE id = ?", (id,))
+            # Öppnas ett elevärende igen gäller den anonyma kopian inte längre (eht_anonym, 2026-10-25).
+            conn.execute("UPDATE arende SET status = 'OPPEN', avslutad_at = NULL, anonym = NULL, anonymiserad_at = NULL "
+                         "WHERE id = ?", (id,))
             logg(conn, "ANVANDARE", "UPDATE", "arende", id, efter=json.dumps({"status": "OPPEN"}),
                  aktor_id=str(user["id"]))
         return Response(content=json.dumps({"ok": True}), headers={"HX-Redirect": f"/arenden/{id}"},

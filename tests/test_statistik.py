@@ -87,10 +87,10 @@ def test_statistik_rollkontroll(env):
 def test_bucket(env):
     """bucket() ger rätt label för alla skalor och kantdatum."""
     from diarium.statistik import bucket
-    # vecka: ISO week (2026 has 53 ISO weeks; week 53 = Dec 28 - Jan 3)
-    assert bucket("2026-12-28", "vecka") == "2026-W53"  # ISO week 53 of 2026
-    assert bucket("2027-01-04", "vecka") == "2027-W01"  # ISO week 1 of 2027
-    assert bucket("2026-01-01", "vecka") == "2026-W01"
+    # vecka: ISO-vecka på svenska, "v." och inte "W" (användaren 2026-10-25). 2026 har 53 ISO-veckor.
+    assert bucket("2026-12-28", "vecka") == "2026 v. 53"
+    assert bucket("2027-01-04", "vecka") == "2027 v. 1"
+    assert bucket("2026-01-01", "vecka") == "2026 v. 1"
     # manad
     assert bucket("2026-03-15", "manad") == "2026-03"
     # kvartal

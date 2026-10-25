@@ -267,7 +267,9 @@ def test_e7_nytt_elevarende_i_portalen(env):
     form = sida.find("form", attrs={"hx-post": "/api/arenden"})
     assert form is not None and {o["value"] for o in form.find_all("option") if o.get("value")} == \
         {"KRANKNING", "KLAGOMAL", "ELEVHALSA", "FRANVARO", "OLYCKA"}  # skadegörelse bort: användaren 2026-10-24 kväll
-    r = client.post("/api/arenden", data={"typ": "KRANKNING", "rubrik": "Kränkande behandling, åk 7"}, headers=cid(client))
+    # Upprepad: då kräver lagen anmälan till huvudmannen (6 kap. 10 §, användaren 2026-10-25), och steget finns.
+    r = client.post("/api/arenden", data={"typ": "KRANKNING", "rubrik": "Kränkande behandling, åk 7",
+                                          "allvar": "Upprepad kränkning"}, headers=cid(client))
     assert r.status_code == 200, r.text[:200]
     aid = r.json()["id"]
     assert r.headers["HX-Redirect"] == f"/eht/arenden/{aid}"

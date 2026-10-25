@@ -896,7 +896,7 @@ def far_arbeta_i_arende(roll, typ):
 # 6 kap. 10 § fjärde stycket), och den läggs på en aktiv rektor (BESLUTSFATTARE) om det finns en (användaren 2026-10-21).
 UPPGIFTSMALLAR = {
     "KRANKNING": (
-        ("Dokumentera vad som hände (rektorn har fått en notis)", 0, "INFORMERA_REKTOR", None),
+        ("Dokumentera vad som hände", 0, "INFORMERA_REKTOR", None),
         ("Anmäl till huvudmannen (skollagen 6 kap. 10 §, rektorn gör det)", 1, "ANMAL_HUVUDMAN", "rektor"),
         ("Utred vad som har hänt: prata med eleven, de inblandade och vårdnadshavarna (6 kap. 10 a §)", 5, "UTRED", None),
         ("Bestäm och gör åtgärder som hindrar att det händer igen (6 kap. 10 a §)", 10, "ATGARDER", None),
@@ -942,7 +942,13 @@ def _lagg_uppgiftsmall(conn, arende_id, typ, nu, aktor, ansvarig=None):
     conn.execute("UPDATE arende SET tilldelad_id = ? WHERE id = ?", (ansvarig, arende_id))
     if conn.execute("SELECT 1 FROM arende_uppgift WHERE arende_id = ?", (arende_id,)).fetchone():
         return
+    from .eht import lagen_kraver
     for text, dagar, mall, vem in UPPGIFTSMALLAR.get(typ, ()):
+        # Anmäl till huvudmannen bara när lagen kräver det (skollagen 6 kap. 10 §, användaren 2026-10-25), eller när
+        # anmälan redan är gjord. Står det klart senare läggs steget till då (eht.folj_lagen).
+        if mall == "ANMAL_HUVUDMAN" and not lagen_kraver(conn, arende_id) and not conn.execute(
+                "SELECT 1 FROM huvudman_anmalan WHERE arende_id = ? AND sort = 'KRANKNING'", (arende_id,)).fetchone():
+            continue
         dag = arbetsdagar_fram(nu, dagar).strftime("%Y-%m-%d")
         gor = (rektor_id(conn) or ansvarig) if vem == "rektor" else ansvarig
         cur = conn.execute(
@@ -993,8 +999,9 @@ def arende_bevaras_till(conn, process_kod, oppnad_at):
 
 
 def arende_skapa(conn, rubrik, typ="ARENDE", process_kod=None,
-                aktor=("SYSTEM", None)):
-    """Skapa nytt ärende med sekventiellt nummer per år."""
+                aktor=("SYSTEM", None), allvar=None):
+    """Skapa nytt ärende med sekventiellt nummer per år. allvar: vad en kränkning gäller (eht_mallar.ALLVAR), satt
+    innan de fasta uppgifterna läggs, eftersom den avgör om steget Anmäl till huvudmannen behövs (2026-10-25)."""
     fel = validate_beskrivning(rubrik)
     if fel:
         raise ValueError("rubrik ogiltig: " + "; ".join(fel))
@@ -1017,12 +1024,12 @@ def arende_skapa(conn, rubrik, typ="ARENDE", process_kod=None,
 
         conn.execute("""
             INSERT INTO arende (arende_nr, rubrik, typ, process_kod, oppnad_at,
-                bevaras_till)
-            VALUES (?, ?, ?, ?, ?, ?)
+                bevaras_till, allvar)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
         """, (
             arende_nr, rubrik, typ, process_kod,
             nu.isoformat(),
-            bevaras_till
+            bevaras_till, allvar or None
         ))
 
         arende_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
@@ -3880,7 +3887,9 @@ def eget_elevarende(conn, arende_id, aktor=("SYSTEM", None)):
     if not a:
         raise LookupError("arende")
     hid = a["handelse_id"] or a["id"]
-    ny = arende_skapa(conn, a["rubrik"], typ=a["typ"], process_kod=a["process_kod"], aktor=aktor)
+    from .eht import arende_allvar  # vad kränkningen gäller avgör lagens steg (användaren 2026-10-25)
+    ny = arende_skapa(conn, a["rubrik"], typ=a["typ"], process_kod=a["process_kod"], aktor=aktor,
+                      allvar=arende_allvar(conn, a) or None)
     with conn:
         conn.execute("UPDATE arende SET handelse_id = ? WHERE id IN (?, ?)", (hid, a["id"], ny))
         conn.execute("UPDATE arende SET anmalan_data = ? WHERE id = ?", (a["anmalan_data"], ny))

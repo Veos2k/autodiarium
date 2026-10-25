@@ -9,7 +9,7 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(__file__))
 from test_elevarende_p0 import cid, env, id_for_roll, logga_in, rader, skapa_elevarende  # noqa: E402,F401
-from test_eht_anmal import ANMALAN, KLOTTER, _skicka, falsk_ai, nollstall  # noqa: E402,F401
+from test_eht_anmal import ANMALAN, FORMULAR, KLOTTER, _skicka, falsk_ai, nollstall  # noqa: E402,F401
 
 
 @pytest.fixture
@@ -98,8 +98,10 @@ def test_anmal_som_sorteras_som_krankning(env, monkeypatch, mejl):
     """En anmälan om kränkning: rektorn får notisen en gång, också när två elever har var sitt ärende, och inte igen
     när någon sorterar om. Rektorn får inget mejl Ny anmälan (det får elevhälsan)."""
     client, db = env
-    falsk_ai(monkeypatch, personer=[{"namn": "Adam A", "roll": "ELEV", "klass": "7A"},
-                                    {"namn": "Bella", "roll": "ELEV", "klass": "7A"}])
+    # Upprepad: lagen kräver att rektorn får veta (6 kap. 10 §, användaren 2026-10-25). Annars ingen notis
+    # (test_eht_lagkrav.py).
+    falsk_ai(monkeypatch, formular={**FORMULAR, "allvar": "Upprepad kränkning"},
+             personer=[{"namn": "Adam A", "roll": "ELEV", "klass": "7A"}, {"namn": "Bella", "roll": "ELEV", "klass": "7A"}])
     aid = _skicka(client, db, dict(KLOTTER, vad="Adam A i klass 7A och Bella i 7A blev kallade fula ord i matsalen."))
     assert rader(db, "SELECT COUNT(*) FROM arende WHERE handelse_id = ?", (aid,)) == 2
     rek = _rektorns(db, mejl)

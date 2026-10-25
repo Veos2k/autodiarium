@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "_hjalp.html" import hjalp %}
+{% block title %}Elevärenden - Autodiarium{% endblock %}
+{% block heading %}Elevärenden{% endblock %}
+{% block content %}
+{# Huvudmannen och revisorn (användaren 2026-10-25): ett elevärende går att läsa när det är avslutat och anonymiserat
+   (eht_anonym.py). De andra står i en egen lista med bara nummer, rubrik utan klass och namn, sort och datum. Ingen
+   sökning: det ska inte gå att se vilka ärenden en elev finns i. #}
+<section class="kort" aria-labelledby="anonyma-rubrik">
+<h2 id="anonyma-rubrik">Avslutade och anonymiserade{% call hjalp(etikett="Om anonymiserade elevärenden") %}När ett elevärende är avslutat byter diariet ut namnen mot Elev A, Personal A och så vidare, och tar bort klasser, kontaktuppgifter och annat som kan peka ut någon. Först då kan du läsa hela ärendet. Filerna och handlingarnas text visas inte.{% endcall %}</h2>
+{% if klara %}
+<table class="kortlista" id="anonyma-lista" aria-labelledby="anonyma-rubrik">
+<thead><tr><th scope="col">Ärende</th><th scope="col">Sort</th><th scope="col">Rubrik</th><th scope="col">Inkom</th><th scope="col">Avslutat</th></tr></thead>
+<tbody>
+{% for a in klara %}
+<tr><td class="nowrap"><a href="/elevarenden/{{ a.id }}">{{ a.arende_nr }}</a></td><td>{{ a.typ }}</td><td>{{ a.rubrik }}</td>
+    <td class="nowrap">{{ a.inkom }}</td><td class="nowrap">{{ a.avslutad }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{% else %}
+<p class="tom-text">Inga anonymiserade elevärenden än.</p>
+{% endif %}
+</section>
+
+<section class="kort" aria-labelledby="ovriga-rubrik">
+<h2 id="ovriga-rubrik">Pågående och inte anonymiserade än</h2>
+<p class="ledtext">Här står bara ärendenummer, sort, rubrik och datum. Innehållet syns när ärendet är avslutat och anonymiserat.</p>
+{% if ovriga %}
+<table class="kortlista" id="ovriga-lista" aria-labelledby="ovriga-rubrik">
+<thead><tr><th scope="col">Ärende</th><th scope="col">Sort</th><th scope="col">Rubrik</th><th scope="col">Inkom</th><th scope="col">Läge</th></tr></thead>
+<tbody>
+{% for a in ovriga %}
+<tr><td class="nowrap">{{ a.arende_nr }}</td><td>{{ a.typ }}</td><td>{{ a.rubrik }}</td><td class="nowrap">{{ a.inkom }}</td>
+    <td>{% if a.oppet %}Pågår{% else %}Avslutat {{ a.avslutad }}, anonymiseras{% endif %}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{% else %}
+<p class="tom-text">Inga.</p>
+{% endif %}
+</section>
+{% endblock %}

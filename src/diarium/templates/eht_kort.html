@@ -61,6 +61,7 @@ i det öppna diariet utan ett beslut.{% endcall %}</h2>
             <input type="text" id="ny-rubrik" name="rubrik" data-formulera="elevarende_rubrik" maxlength="200" autocomplete="off" required
                    value="{{ ("Elevärende, " ~ p.klass) if p.klass else "" }}"></div>
     </div>
+    {% from "_eht_registrering.html" import allvar_och_larm %}{{ allvar_och_larm(allvar_val, larm_skal) }}
     <button type="submit">Skapa elevärendet</button>
 </form>
 </details>

@@ -153,7 +153,9 @@ def test_utan_ai_star_anmalan_kvar_och_kan_sorteras_senare(env, monkeypatch):
     falsk_ai(monkeypatch, andringar=["Det var två elever, inte en."])
     assert client.post(f"/api/eht/arenden/{aid}/sortera", headers=cid(client)).status_code == 204
     assert rader(db, "SELECT typ FROM arende WHERE id = ?", (aid,)) == "KRANKNING"
-    assert rader(db, "SELECT COUNT(*) FROM arende_uppgift WHERE arende_id = ?", (aid,)) == 5, "typens uppgifter kom"
+    assert rader(db, "SELECT COUNT(*) FROM arende_uppgift WHERE arende_id = ?", (aid,)) == 4, \
+        "typens uppgifter kom, utom Anmäl till huvudmannen: eleven upplever sig kränkt, och lagen kräver anmälan bara " \
+        "vid allvarlig eller upprepad kränkning eller av personal (ändrat medvetet, användaren 2026-10-25)"
     s = BeautifulSoup(client.get(f"/eht/arenden/{aid}").text, "html.parser")
     # Vad kontrollen rättade visas inte (ändrat medvetet, användaren 2026-10-24 kväll: "Det behöver aldrig informeras om").
     assert not s.select_one("#anmalan .eht-kontroll") and "rättade" not in s.select_one("#anmalan").get_text()

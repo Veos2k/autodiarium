@@ -65,4 +65,6 @@ def test_revisorn_kan_inte_lagga_till_uppgifter(env, monkeypatch):
     falsk_ai(monkeypatch)
     aid = _skicka(client, db)
     logga_in(client, "REVISOR")
-    assert _uppgift(client, aid, id_for_roll(db, "EHT")).status_code == 403
+    # 404, inte 403, sedan 2026-10-25 (K4): revisorn får inte ens veta att elevärendet finns.
+    assert _uppgift(client, aid, id_for_roll(db, "EHT")).status_code == 404
+    assert rader(db, "SELECT COUNT(*) FROM arende_uppgift WHERE arende_id = ? AND text = 'Ringa hem'", (aid,)) == 0

@@ -83,7 +83,7 @@ TURER = {
         _s("/eht", "#vantar", "Elevärenden",
            "Här arbetar elevhälsoteamet med elevärenden, till exempel kränkande behandling. Som rektor får du "
            "uppgifter här när lagen kräver det, till exempel att anmäla till huvudmannen."),
-        _s("/statistik", "form.filtergrid", "Statistik",
+        _s("/statistik", "form.stat-urval", "Statistik",
            "Hur många handlingar och begäranden som kommer in, och hur många som blir klara i tid. Välj period här."),
         _FRAGA_AI, _HJALP,
         _klart("a.anvandare"),
@@ -95,7 +95,7 @@ TURER = {
            "Granskning: loggen över allt som har hänt."),
         _s("/sok", "#sok-q", "Sök",
            "Sök på ord, namn eller diarienummer. Du ser diariets uppgifter. Innehållet i handlingarna är dolt för dig."),
-        _s("/statistik", "form.filtergrid", "Statistik",
+        _s("/statistik", "form.stat-urval", "Statistik",
            "Välj en period. Du ser hur många handlingar och begäranden som har kommit in, och om de blev klara inom "
            "tidsmålen."),
         _s("/granskning", "#dra-rubrik", "Granskning",
