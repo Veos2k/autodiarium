@@ -79,10 +79,23 @@ def tvatta_rubrik(conn, rubrik):
     return tvatta(rubrik, karta)
 
 
+def _deltagar_pseudo(conn, aid):
+    """{deltagarens id: pseudonym}, i samma ordning som pseudonymer(). Fältet Vilka är inblandade? sparar deltagarnas
+    id; utan detta stod "1, 2" i den anonymiserade kopian (2026-10-25)."""
+    ut, raknare = {}, {}
+    for d in conn.execute("SELECT id, roll, namn FROM arende_deltagare WHERE arende_id = ? ORDER BY id", (aid,)):
+        if d["roll"] not in _ROLL_NAMN or not (d["namn"] or "").strip():
+            continue
+        n = raknare[d["roll"]] = raknare.get(d["roll"], 0) + 1
+        ut[str(d["id"])] = f"{_ROLL_NAMN[d['roll']]} {chr(64 + n) if n <= 26 else n}"
+    return ut
+
+
 def _texter(conn, a):
     """Allt i ärendet som huvudmannen och revisorn får läsa, som (nyckel, etikett, värde)."""
     from .service import ARENDE_TYPER
     ut = []
+    pseudo = _deltagar_pseudo(conn, a["id"])
     if a["anmalan_data"]:
         d = json.loads(a["anmalan_data"]) or {}
         if d.get("sort"):
@@ -101,6 +114,9 @@ def _texter(conn, a):
                         if (rad or {}).get(uf["namn"]):
                             ut.append((f"u{u['id']}.{f['namn']}.{i}.{uf['namn']}", f"{f.get('rad', f['etikett'])} {i + 1}: "
                                        f"{uf['etikett']}", rad[uf["namn"]]))
+            elif isinstance(v, list) and v and f["typ"] == "deltagare":
+                ut.append((f"u{u['id']}.{f['namn']}", f["etikett"],
+                           ", ".join(pseudo.get(str(x), "en deltagare") for x in v)))
             elif isinstance(v, list) and v:
                 ut.append((f"u{u['id']}.{f['namn']}", f["etikett"], ", ".join(str(x) for x in v)))
             elif v:

@@ -123,3 +123,20 @@ def test_fel_roll_ser_inte_listan(env):
     logga_in(client, "REVISOR")
     nav = html(client, "/elevarenden").select_one("nav.nav")
     assert nav.select_one('a[href="/elevarenden"][aria-current=page]')
+
+
+def test_vilka_ar_inblandade_visar_pseudonymer_inte_id(env):
+    """Demon 2026-10-25: den anonymiserade kopian visade "Vilka är inblandade? 1, 2" (deltagarnas id)."""
+    from test_eht_formular import INFORMERA, nytt_krankningsarende, skicka, uppgift
+    from diarium import eht_anonym
+    from diarium.db import connect
+    client, db = env
+    logga_in(client, "EHT")
+    aid = nytt_krankningsarende(client)
+    did = rader(db, "SELECT id FROM arende_deltagare WHERE arende_id = ?", (aid,))
+    assert skicka(client, aid, uppgift(db, aid, "INFORMERA_REKTOR"), {**INFORMERA, "inblandade": str(did)}).status_code == 200
+    c = connect(db)
+    a = c.execute("SELECT * FROM arende WHERE id = ?", (aid,)).fetchone()
+    inbl = [v for _, etikett, v in eht_anonym._texter(c, a) if etikett == "Vilka är inblandade?"]
+    c.close()
+    assert inbl == ["Elev A"], inbl
