@@ -54,5 +54,8 @@ det, och alltid när Larm har markerats vid registreringen.
   huvudmannen som inte är gjort när lagen inte kräver anmälan (DELETE i granskningsloggen). Ett steg som rektorn har
   börjat skriva på står kvar. Äldre steg som hette Informera rektorn heter nu Dokumentera vad som hände (db.init_db).
   Demons gamla ärenden städades en gång.
+- K8 (användaren 2026-10-25): "Ska de handlingarna ligga där om det ändå inte är något som rektorn kan göra åt dem?"
+  Raden "N handlingar som du lade till väntar på att registratorn granskar dem" är borta ur Väntar på dig (guide.py),
+  för alla roller. Väntar på dig visar bara det man själv kan göra. Handlingssidan visar fortfarande "inte godkänd än".
 - Fel under arbetet: mallar ändrades medan full71 körde. full71 räknas inte; full72 är den riktiga körningen.
 

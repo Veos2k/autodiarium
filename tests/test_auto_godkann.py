@@ -7,7 +7,7 @@
   godkänner den på handlingssidan som vanligt.
 - AI-stödets sekretessmarkering på en egen (upprättad) eller automatiskt godkänd handling sparas direkt och prövas vid
   en begäran. En inkommen handling som en människa har godkänt får ett rättelseförslag som förut.
-- Den som lade till en handling och inte själv granskar ser under Väntar på dig att den väntar på registratorn."""
+- Den som lade till en handling ser inte under Väntar på dig att den väntar på registratorn (ändrat 2026-10-25)."""
 import json
 
 from test_ai_forslag import _anteckning, _db, _h
@@ -116,18 +116,17 @@ def test_sekretess_pa_egen_eller_automatiskt_godkand_handling_sparas_direkt(env)
     assert sekretess_forslag_spara(c, hid, ["OSL 21:1"], [], "Hälsa.", ("AI", "AI")) == "rattelse"
 
 
-def test_den_som_lade_till_ser_att_handlingen_vantar_pa_registratorn(env):
+def test_vantar_pa_dig_visar_inte_det_som_registratorn_ska_gora(env):
+    """Ändrat 2026-10-25. Förut stod det under Väntar på dig att handlingen väntar på registratorn. Användaren: "Ska de
+    handlingarna ligga där om det ändå inte är något som rektorn kan göra åt dem?" Nu står det inte där; registratorn
+    har den under Att granska."""
+    from bs4 import BeautifulSoup
     client, db = env
     logga_in(client, "BESLUTSFATTARE")
     hid = _anteckning(client)
-    idag = client.get("/").text
-    assert "1 handling som du lade till väntar på att registratorn granskar den" in idag
-    assert f"/handlingar/{hid}" in idag
-    # Registratorn ser den under Att granska, inte den raden.
+    att_gora = BeautifulSoup(client.get("/").text, "html.parser").select_one("#att-gora")
+    assert "som du lade till" not in att_gora.get_text() and f"/handlingar/{hid}" not in str(att_gora)
+    assert "inte godkänd än" in BeautifulSoup(client.get(f"/handlingar/{hid}").text, "html.parser").get_text(), \
+        "handlingssidan visar fortfarande att den väntar"
     logga_in(client, "ADMIN")
-    assert "som du lade till väntar" not in client.get("/").text
-    c = _db(db)
-    with c:
-        c.execute("UPDATE handling SET granskad_av = 'Rita Registrator' WHERE id = ?", (hid,))
-    logga_in(client, "BESLUTSFATTARE")
-    assert "som du lade till väntar" not in client.get("/").text
+    assert f"/handlingar/{hid}" in str(BeautifulSoup(client.get("/").text, "html.parser").select_one("#att-granska"))
