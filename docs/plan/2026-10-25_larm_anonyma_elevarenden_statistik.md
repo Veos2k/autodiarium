@@ -38,7 +38,7 @@ det, och alltid när Larm har markerats vid registreringen.
 
 - K1/K2: Larm är ett val (Inget larm eller ett skäl) i Nytt elevärende, bara för EHT, rektorn och skolsköterskan.
   `arende.allvar` sparas vid registreringen. `eht.folj_lagen` skickar rektorns notis och lägger steget Anmäl till
-  huvudmannen när lagen kräver det. Steget skapas aldrig i förväg och tas inte bort om kravet försvinner. Rutan Anmälan
+  huvudmannen när lagen kräver det. Steget skapas aldrig i förväg. Om kravet försvinner tas steget bort (användaren 2026-10-25, se K7). Rutan Anmälan
   till huvudmannen visar 🔔 Larm och om lagen kräver anmälan (ja, nej eller inte angivet än).
 - K3: streck i stället för "Ingen elev än" i elevhälsans lista och på elevärendet.
 - K4: `eht_anonym.py`. Kopian sparas i `arende.anonym` (JSON) och ändrar aldrig ärendet. Filer och dokumenttext kommer
@@ -49,5 +49,10 @@ det, och alltid när Larm har markerats vid registreringen.
   under Visa siffrorna. Kränkande behandling räknade förut en handling en gång per tagg; nu en gång.
 - K6: ärende 2026-0016 (skadegörelse, skapat i demon) borttaget ur demons databas med sina 2 handlingar, filer,
   uppgifter och notiser. Granskningsloggen står kvar. Seed-datan har inga skadegörelseärenden.
+- K7 (användaren 2026-10-25, efter d630963): "När ett ärende inte behöver anmälas till huvudmannen eller rektorn så ska
+  det alternativet försvinna från listan med uppgifter." `eht.ta_bort_onodig_anmalan` tar bort ett steg Anmäl till
+  huvudmannen som inte är gjort när lagen inte kräver anmälan (DELETE i granskningsloggen). Ett steg som rektorn har
+  börjat skriva på står kvar. Äldre steg som hette Informera rektorn heter nu Dokumentera vad som hände (db.init_db).
+  Demons gamla ärenden städades en gång.
 - Fel under arbetet: mallar ändrades medan full71 körde. full71 räknas inte; full72 är den riktiga körningen.
 

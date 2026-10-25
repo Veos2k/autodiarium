@@ -85,7 +85,9 @@ Since 2026-10-25 ([plan](../plan/2026-10-25_larm_anonyma_elevarenden_statistik.m
 - The principal gets the kränkning notice, and reports to the governing body, only when the law requires it: a serious
   or repeated kränkning, or one by staff (skollagen 6 kap. 10 § from 1 August 2026), or when *Larm* was chosen when the
   case was created. What the kränkning concerns is chosen when the case is created, by the AI sorting of `/anmal`, or in
-  the step Dokumentera vad som hände (`eht.folj_lagen`).
+  the step Dokumentera vad som hände (`eht.folj_lagen`). When the law does not require a report, the step Anmäl till
+  huvudmannen is removed from the case's task list (`eht.ta_bort_onodig_anmalan`), unless it is done or the principal
+  has started writing it.
 - The alarm is chosen when the case is created and shows as a symbol in the box Anmälan till huvudmannen.
 - The governing body and the auditor see the student cases at `/elevarenden`. A closed case is anonymized
   (`eht_anonym.py`: the code replaces the participants' names with Elev A, Personal A and so on, removes register

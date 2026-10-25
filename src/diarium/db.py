@@ -893,6 +893,10 @@ def init_db(conn):
     with conn:
         conn.executemany("UPDATE arende_uppgift SET mall = ? WHERE mall IS NULL AND text = ?",
                          [(m[2], m[0]) for steg in UPPGIFTSMALLAR.values() for m in steg])
+        # Steget hette Informera rektorn till 2026-10-24, men det skickar inget till rektorn; rektorn får en notis bara
+        # när lagen kräver det (användaren 2026-10-25). Äldre ärenden får stegets nya namn.
+        conn.execute("UPDATE arende_uppgift SET text = 'Dokumentera vad som hände' WHERE mall = 'INFORMERA_REKTOR' "
+                     "AND text <> 'Dokumentera vad som hände'")
     # Ett mejl blir en handling, också när två vakter läser samma mejl samtidigt (slutgranskningen 2026-10-17).
     # En äldre databas kan redan ha dubbletter; då står de kvar och indexet väntar.
     try:

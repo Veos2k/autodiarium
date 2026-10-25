@@ -126,3 +126,53 @@ def test_larmat_mejl_om_krankning_ger_rektorn_notisen(env, monkeypatch, mejl):
     assert [m[1] for m in _rektorns(db, mejl)] == ["En kränkning har anmälts"]
     assert sqlite3.connect(db).execute("SELECT COUNT(*) FROM huvudman_anmalan").fetchone()[0] == 0, \
         "AI-stödets larm är inget larm till huvudmannen; det väljer en människa vid registreringen"
+
+
+def test_steget_forsvinner_nar_lagen_inte_kraver_anmalan(env, mejl):
+    """Användaren 2026-10-25: "När ett ärende inte behöver anmälas till huvudmannen eller rektorn så ska det alternativet
+    försvinna från listan med uppgifter." Registrerad som upprepad, men Dokumentera visar att den inte är det."""
+    client, db = env
+    logga_in(client, "EHT")
+    aid = _ny(client, allvar="Upprepad kränkning")
+    assert _anmal_steg(db, aid) == 1
+    assert skicka(client, aid, uppgift(db, aid, "INFORMERA_REKTOR"),
+                  {**INFORMERA, "allvar": "Eleven upplever sig kränkt"}).status_code == 200
+    assert _anmal_steg(db, aid) == 0, "steget är borta"
+    s = BeautifulSoup(client.get(f"/eht/arenden/{aid}").text, "html.parser")
+    assert "Anmäl till huvudmannen" not in s.select_one("#uppgifter").get_text()
+    assert s.select_one("#huvudman-behovs-inte")
+    assert rader(db, "SELECT COUNT(*) FROM audit_logg WHERE tabell = 'arende_uppgift' AND atgard = 'DELETE'") == 1
+    logga_in(client, "BESLUTSFATTARE")
+    kort = BeautifulSoup(client.get("/").text, "html.parser").select_one("#huvudman-kort")
+    assert kort is None or "Inget att anmäla just nu" in kort.get_text()
+
+
+def test_steget_star_kvar_om_rektorn_har_borjat_pa_anmalan(env, mejl):
+    client, db = env
+    logga_in(client, "EHT")
+    aid = _ny(client, allvar="Allvarlig kränkning")
+    steg = rader(db, "SELECT id FROM arende_uppgift WHERE arende_id = ? AND mall = 'ANMAL_HUVUDMAN'", (aid,))
+    logga_in(client, "BESLUTSFATTARE")
+    r = client.post(f"/api/eht/arenden/{aid}/uppgifter/{steg}", data={"utkast": "1", "sammanfattning": "Påbörjad"},
+                    headers=cid(client))
+    assert r.status_code == 204, r.text[:200]
+    logga_in(client, "EHT")
+    assert skicka(client, aid, uppgift(db, aid, "INFORMERA_REKTOR"),
+                  {**INFORMERA, "allvar": "Eleven upplever sig kränkt"}).status_code == 200
+    assert _anmal_steg(db, aid) == 1, "rektorn hade börjat skriva: steget tas inte bort under hen"
+
+
+def test_aldre_steg_informera_rektorn_far_nytt_namn(env):
+    """Steget hette Informera rektorn till 2026-10-24, men det skickar inget till rektorn."""
+    client, db = env
+    logga_in(client, "EHT")
+    aid = _ny(client)
+    with sqlite3.connect(db) as c:
+        c.execute("UPDATE arende_uppgift SET text = 'Informera rektorn (skollagen 6 kap. 10 §)' WHERE arende_id = ? "
+                  "AND mall = 'INFORMERA_REKTOR'", (aid,))
+    from diarium.db import connect, init_db
+    c = connect(db)
+    init_db(c)  # som när servern startar
+    c.close()
+    assert rader(db, "SELECT text FROM arende_uppgift WHERE arende_id = ? AND mall = 'INFORMERA_REKTOR'", (aid,)) == \
+        "Dokumentera vad som hände"

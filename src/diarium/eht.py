@@ -201,8 +201,9 @@ def lagen_kraver(conn, aid):
 def folj_lagen(conn, aid, utom=None):
     """Det lagen kräver när det står klart vad kränkningen gäller: rektorns notis och steget Anmäl till huvudmannen
     (om ärendet har sina uppgifter och inte redan är anmält). Körs efter registreringen, AI-stödets sortering och steget
-    Dokumentera. Gör inget när lagen inte kräver det."""
+    Dokumentera. När lagen inte kräver det tas steget bort (ta_bort_onodig_anmalan)."""
     if not lagen_kraver(conn, aid):
+        ta_bort_onodig_anmalan(conn, aid, ("ANVANDARE", str(utom)) if utom else ("SYSTEM", None))
         return False
     a = _arende(conn, aid, oppet=False)
     if a["typ"] == "KRANKNING" and not larm_rader(conn, aid):
@@ -218,6 +219,31 @@ def folj_lagen(conn, aid, utom=None):
                                                           arbetsdagar_fram(_nu(), dagar).strftime("%Y-%m-%d"),
                                                           a["tilldelad_id"], _nu().isoformat(), mall))
     return True
+
+
+def ta_bort_onodig_anmalan(conn, aid, aktor=("SYSTEM", None)):
+    """Steget Anmäl till huvudmannen försvinner när lagen inte kräver anmälan (användaren 2026-10-25: "När ett ärende
+    inte behöver anmälas till huvudmannen eller rektorn så ska det alternativet försvinna från listan med uppgifter").
+    Förut stod steget kvar. Bara ett steg som inte är gjort och som ingen människa har börjat på (AI-stödets utkast
+    räknas inte), och bara när ingen anmälan har skickats. Kommer det fram senare att lagen kräver anmälan läggs steget
+    till igen (folj_lagen). Returnerar antalet borttagna steg."""
+    from .db import logg
+    if lagen_kraver(conn, aid) or huvudman_anmalan(conn, aid):
+        return 0
+    bort = []
+    for r in conn.execute("SELECT id, text, data FROM arende_uppgift WHERE arende_id = ? AND mall = 'ANMAL_HUVUDMAN' "
+                          "AND klar_at IS NULL", (aid,)).fetchall():
+        d = json.loads(r["data"]) if r["data"] else {}
+        if d.get("varden") or (d.get("utkast") and d.get("utkast_av") != "AI"):
+            continue
+        bort.append(r["id"])
+    with conn:
+        for uid in bort:
+            conn.execute("DELETE FROM arende_uppgift WHERE id = ?", (uid,))
+            logg(conn, aktor[0], "DELETE", "arende_uppgift", uid, fore=json.dumps({"mall": "ANMAL_HUVUDMAN"}),
+                 orsak="Lagen kräver ingen anmälan till huvudmannen (skollagen 6 kap. 10 §)", kanal="arende_uppgift",
+                 aktor_id=aktor[1])
+    return len(bort)
 
 
 def larma(conn, user, aid, skal):
