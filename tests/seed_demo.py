@@ -407,6 +407,9 @@ def main(katalog=None):
         # Styrdokument i alla lägen, planen och kalendariet (användaren 2026-10-18).
         from seed_demo_styrdok import fyll as fyll_sd
         print(f"  + {fyll_sd(katalog)} underskrivna styrdokument")
+        # Elevärenden med dagens arbetsgång; det gamla kränkningsärendet i diariet tas bort (användaren 2026-10-25).
+        from seed_demo_eht import fyll as fyll_eht
+        print("  + %d elevärenden (%d gamla handlingar borttagna)" % fyll_eht(katalog))
     for namn, roll, kod, _ in ANVANDARE:
         print(f"  {roll}: namn={namn!r} kod={kod}")
     return 0

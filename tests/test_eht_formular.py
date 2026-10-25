@@ -165,7 +165,8 @@ def test_ai_fyller_i_inom_formularet(env):
     """Ändrat medvetet 2026-10-23 och 2026-10-24 (användaren): AI-stödet fyller bara i det som går att hämta ur ärendet.
     I utredningen är det nu allt utom frågorna (de står under Utökad utredning) och samtalen: platsen, formerna,
     diskrimineringsgrunden, vad som har hänt, bedömningen och motiveringen, utifrån anmälan och de tidigare stegen.
-    Vad som sades i samtalen och om vårdnadshavarna vet skriver människan."""
+    Om vårdnadshavarna vet skriver människan. Ändrat 2026-10-25 (användaren): samtal som redan har ägt rum vid
+    händelsen ("de blev tillsagda av personalen direkt, det räknas som samtal") fyller AI-stödet i."""
     from diarium import eht_ai
     client, db = env
     logga_in(client, "EHT")
@@ -185,7 +186,8 @@ def test_ai_fyller_i_inom_formularet(env):
     assert "Vera Vaskadotter" in sett["prompt"], "AI-stödet läser deltagarna (det lokala AI-stödet, inget lämnar servern)"
     schema = json.dumps(sett["schema"], ensure_ascii=False)
     assert "Funktionsnedsättning" in schema, "Valen står i schemat"
-    assert set(sett["schema"]["properties"]) == {"plats", "former", "grund", "vad", "bedomning", "motivering"}
+    assert set(sett["schema"]["properties"]) == {"samtal", "plats", "former", "grund", "vad", "bedomning", "motivering"}
+    assert "aldrig planerade" in sett["prompt"] and "skriv aldrig att utredningen inte har börjat" in sett["prompt"]
     s = sida(client, aid, uid)
     assert "AI-stödet har fyllt i ett förslag" in s.get_text()
     assert s.find("select", attrs={"name": "plats"}).find("option", selected=True).get_text() == "Skolgården"
@@ -197,12 +199,36 @@ def test_ai_fyller_i_inom_formularet(env):
     assert s.find("textarea", attrs={"name": "vad"}).get_text() == "Eleven blev hånad."
     # Det som bara människan vet fylls aldrig i, också om modellen svarar med det.
     assert s.find("select", attrs={"name": "vardnadshavare"}).find("option", selected=True) is None
-    assert s.find("input", attrs={"name": "samtal-0-med"}).get("value") in ("", None)
+    # Samtalet vid händelsen står i underlaget: det fylls i (förut aldrig, ändrat 2026-10-25).
+    assert s.find("input", attrs={"name": "samtal-0-med"}).get("value") == "Vera Vaskadotter"
+    assert s.find("select", attrs={"name": "samtal-0-satt"}).find("option", selected=True).get_text() == "Samtal"
     assert s.find("input", attrs={"name": "fragor-0-fraga"}).get("value") in ("", None), "frågorna bara under Utökad utredning"
     tabell = BeautifulSoup(client.get(f"/eht/arenden/{aid}").text, "html.parser").find(id="eht-uppgifter")
     assert tabell.find("a", string="Granska och skicka"), "Ärendesidan visar att förslaget väntar på granskning"
     assert rader(db, "SELECT aktor_typ FROM audit_logg WHERE tabell = 'arende_uppgift' AND rad_id = ? AND kanal = 'eht_ai'",
                  (str(uid),)) == "AI"
+
+
+def test_atgarderna_ar_inte_det_som_redan_gjordes_pa_plats(env):
+    """Användaren 2026-10-25: i de flesta fall löser personalen händelsen direkt; det ska inte bli nya åtgärder.
+    AI-stödet får skriva varför inga åtgärder behövs."""
+    from diarium import eht_ai
+    client, db = env
+    logga_in(client, "EHT")
+    aid = nytt_krankningsarende(client)
+    uid = uppgift(db, aid, "ATGARDER")
+    sett = {}
+
+    async def llm(prompt, system, schema):
+        if "pastaenden" in schema["properties"]:
+            return {"pastaenden": [], "andringar": []}
+        sett["prompt"], sett["schema"], sett["system"] = prompt, schema, system
+        return {"atgarder": [], "inga": "Personalen sa till eleverna direkt och de städade upp. Inget mer behövs."}
+    os.environ["DIARIUM_DB"] = db
+    assert asyncio.run(eht_ai.fyll_uppgift(uid, llm)) is True
+    assert set(sett["schema"]["properties"]) == {"atgarder", "inga"}
+    assert "lämna 'atgarder' tom" in sett["prompt"] and "direkt vid händelsen" in sett["system"]
+    assert sida(client, aid, uid).find("textarea", attrs={"name": "inga"}).get_text().startswith("Personalen sa till")
 
 
 def test_fel_roll_och_fel_arende(env):

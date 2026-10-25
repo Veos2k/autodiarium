@@ -266,8 +266,10 @@ MALLAR = {
 AI_FALT = {
     "INFORMERA_REKTOR": ("datum", "allvar", "plats", "former", "inblandade", "vad", "direkt"),
     "ANMAL_HUVUDMAN": ("datum", "allvar", "sammanfattning", "atgarder", "utredning_startad"),
-    "UTRED": ("fragor", "plats", "former", "grund"),
-    "ATGARDER": ("atgarder",),
+    # Samtal och "inga": det som personalen redan gjorde direkt vid händelsen, när det står i ärendet (användaren
+    # 2026-10-25: "om det kan tolkas ifrån beskrivning osv att ett samtal ägt rum ... så ska det plockas upp av AI").
+    "UTRED": ("fragor", "samtal", "plats", "former", "grund"),
+    "ATGARDER": ("atgarder", "inga"),
     "SVARA": ("svar",),
     "UTRED_FRANVARO": ("omfattning", "orsaker"),
     "ANMAL_HUVUDMAN_FRANVARO": ("omfattning", "sammanfattning"),

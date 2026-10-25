@@ -57,8 +57,11 @@ def test_utredningen_fylls_i_utan_fragor_och_fragorna_ar_ihopfallda(env, monkeyp
     # Med ett helt tomt formulär: allt utom frågorna, utifrån ärendet och de tidigare stegen.
     assert _ai(client, aid, uid, {}).status_code == 204
     prompt, schema = sett[-1]
-    assert set(schema["properties"]) == {"plats", "former", "grund", "vad", "bedomning", "motivering"}
-    assert "Utredningen har inte börjat än" in prompt
+    # samtal sedan 2026-10-25: samtal som redan har ägt rum vid händelsen fyller AI-stödet i (användaren).
+    assert set(schema["properties"]) == {"samtal", "plats", "former", "grund", "vad", "bedomning", "motivering"}
+    # Förut stod "Utredningen har inte börjat än" i prompten. Användaren 2026-10-25: frågorna och samtalen vid händelsen
+    # är en utredning som redan är gjord, så AI-stödet får aldrig skriva att den inte har börjat.
+    assert "Fyll i det som anmälan och de tidigare stegen" in prompt and "skriv aldrig att utredningen inte har börjat" in prompt
     s = sida(client, aid, uid)
     assert s.find("textarea", attrs={"name": "vad"}).get_text() == "Enligt anmälan knuffade Max Vera."
     assert not s.select_one("details#utokad").has_attr("open")

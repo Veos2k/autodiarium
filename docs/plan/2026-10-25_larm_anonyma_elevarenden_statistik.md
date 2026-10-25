@@ -57,5 +57,15 @@ det, och alltid när Larm har markerats vid registreringen.
 - K8 (användaren 2026-10-25): "Ska de handlingarna ligga där om det ändå inte är något som rektorn kan göra åt dem?"
   Raden "N handlingar som du lade till väntar på att registratorn granskar dem" är borta ur Väntar på dig (guide.py),
   för alla roller. Väntar på dig visar bara det man själv kan göra. Handlingssidan visar fortfarande "inte godkänd än".
+- K9 (användaren 2026-10-25, ärende 2026-0019): "om det kan tolkas ifrån beskrivning osv att ett samtal ägt rum ...
+  så ska det plockas upp av AI och läggas in som ett samtal", och utredningen vid händelsen räknas: "Ingen ytterligare
+  utredning behövs". `eht_ai`: SYSTEM säger att det personalen gjorde direkt är gjort arbete (samtal, första utredning,
+  åtgärd). UTRED fyller i `samtal` (bara samtal som har ägt rum) och skriver aldrig att utredningen inte har börjat.
+  ATGARDER får fylla i `inga` och föreslår inga nya åtgärder när händelsen löstes på plats.
+- K10 (användaren 2026-10-25): "Du borde ta bort allt och fylla på med relevanta handlingar i systemet." Demon
+  återställs med `tests/seed_demo.py`, som nu också kör `tests/seed_demo_eht.py`: sex elevärenden med dagens
+  arbetsgång via HTTP (löst på plats och avslutat, upprepad med anmälan som väntar på rektorn, larm, kränkning från
+  personal hela vägen, frånvaro, en webbanmälan som AI-stödet sorterar). Det gamla kränkningsärendet i diariet
+  (2026-0004, från tiden före elevärendena) tas bort ur demon. Test: `test_seed_demo_eht.py`.
 - Fel under arbetet: mallar ändrades medan full71 körde. full71 räknas inte; full72 är den riktiga körningen.
 

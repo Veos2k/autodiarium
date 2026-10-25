@@ -19,6 +19,9 @@ SYSTEM = ("Du hjälper elevhälsoteamet på en svensk skola att dokumentera ett 
           "(kränkande behandling), 4 kap. 8 § (klagomål) eller 7 kap. 19 a § (frånvaro). Du fyller i ett formulär "
           "utifrån det som står i ärendet. Hitta aldrig på fakta: det som inte står i underlaget lämnar du tomt, "
           "utom fältet 'fragor' där du skriver förslag på frågor. Skriv sakligt, kort och på korrekt svenska. "
+          + "Det personalen gjorde direkt vid händelsen räknas som gjort arbete: att säga till eleverna, fråga vad som "
+          "hände och prata med dem på plats är ett samtal, en första utredning och en åtgärd. De flesta händelser löses "
+          "så, direkt. Skriv det som gjort, inte som något som ska göras. "
           + "Innan du svarar: kontrollera varje uppgift om vem som sa, gjorde, kände eller tyckte något mot underlaget, "
           "så att det är rätt person och rätt sak. Blanda aldrig ihop personerna. "
           "Svara bara med JSON enligt schemat.")
@@ -179,13 +182,26 @@ FLER_FRAGOR_RAD = ("Det finns redan frågor i formuläret (ovan). Föreslå bara
 # Utredningen fylls i direkt, innan någon har ställt frågor (användaren 2026-10-24): underlaget är anmälan och de
 # tidigare stegen.
 GRUND_RAD = (
-    "Utredningen har inte börjat än. Fyll i det som anmälan och de tidigare stegen i ärendet säger, så att den som "
-    "utreder har det framför sig. Skriv bara det som står där; hitta aldrig på något. Om fälten:\n"
+    "Fyll i det som anmälan och de tidigare stegen i ärendet säger, så att den som utreder har det framför sig. Skriv "
+    "bara det som står där; hitta aldrig på något. Om fälten:\n"
+    "- samtal: ett samtal för varje gång underlaget visar att personal pratade med, sa till eller frågade elever i "
+    "anslutning till händelsen (med vem, händelsens datum, Hur: Samtal, och vad som sades enligt underlaget). Bara "
+    "samtal som har ägt rum, aldrig planerade. Tom lista om underlaget inte visar något samtal.\n"
     "- vad: vad som har hänt enligt det som är känt hittills, i den ordning det hände, och vem som har berättat vad.\n"
     "- bedomning: välj det svar i listan som underlaget stöder. Räcker underlaget inte, välj \"Det går inte att "
     "avgöra\". Trakasserier (diskrimineringslagen) bara om det finns ett samband med en diskrimineringsgrund.\n"
     "- motivering: varför, med rubrikerna \"Det som talar för:\", \"Det som talar emot:\" och \"Skolans "
-    "slutsats:\", och bara med det som står i underlaget.\n")
+    "slutsats:\", och bara med det som står i underlaget. Frågade eller pratade personalen med eleverna vid "
+    "händelsen är det en utredning som redan är gjord: skriv aldrig att utredningen inte har börjat. Löstes händelsen "
+    "på plats och visar underlaget inget mer (ingen säger att det fortsätter, eller det går inte att veta vem som "
+    "kände sig kränkt), skriv i Skolans slutsats att ingen ytterligare utredning behövs, och varför.\n")
+
+# Åtgärderna (användaren 2026-10-25): det som personalen redan gjorde vid händelsen blir inga nya uppgifter.
+ATGARD_RAD = (
+    "Om fälten: 'atgarder' är nya åtgärder som skolan ska göra, var och en med vem som gör den (någon i personalen, "
+    "aldrig eleven) och ett datum. Föreslå bara åtgärder som underlaget visar behövs. Löstes händelsen på plats och "
+    "säger utredningen att inget mer behövs, lämna 'atgarder' tom och skriv i 'inga' vad personalen redan gjorde och "
+    "varför inget mer behövs.\n")
 
 
 def rubriker_pa_egen_rad(text):
@@ -234,6 +250,7 @@ async def fyll_uppgift(uppgift_id, llm=None, conn=None, ifyllt=None, steg=None):
                   + (FLER_FRAGOR_RAD + "\n" if steg == "fragor" and fragor_forut else "")
                   + (SVAR_RAD + "\n" if steg == "svar" else "")
                   + (GRUND_RAD + "\n" if steg is None and M.SVAR_FALT.get(mall) else "")
+                  + (ATGARD_RAD + "\n" if mall in ("ATGARDER", "ATGARDER_SKADA") else "")
                   + (f"Det här har en människa redan skrivit i formuläret. Det står kvar. Använd det som underlag och "
                      f"upprepa det inte:\n{json.dumps(redan, ensure_ascii=False)[:12000 if steg == 'svar' else 4000]}\n\n"
                      if redan else "")

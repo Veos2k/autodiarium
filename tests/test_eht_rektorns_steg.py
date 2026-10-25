@@ -60,7 +60,8 @@ def test_utredningen_fylls_i_direkt_nar_arendet_tas(env, monkeypatch):
     assert data["utkast_av"] == "AI" and data["utkast"]["vad"], "Vad har hänt är ifyllt"
     assert not any(r.get("fraga") for r in data["utkast"].get("fragor") or []), "inga frågor förrän man väljer dem"
     scheman = [set(s["properties"]) for typ, s, _ in anrop[fore:] if typ == "formular"]
-    assert scheman[0] == {"plats", "former", "grund", "vad", "bedomning", "motivering"}, "utredningen först"
+    # samtal sedan 2026-10-25: samtal som redan har ägt rum vid händelsen fyller AI-stödet i (användaren).
+    assert scheman[0] == {"samtal", "plats", "former", "grund", "vad", "bedomning", "motivering"}, "utredningen först"
     forsta = rader(db, "SELECT MIN(id) FROM arende_uppgift WHERE arende_id = ?", (aid,))
     assert rader(db, "SELECT data FROM arende_uppgift WHERE id = ?", (forsta,)) is None, "ifyllt från anmälan redan"
     s = sida(client, aid, utred)
