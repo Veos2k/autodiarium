@@ -78,6 +78,7 @@ class CSRFMiddleware:
         path = scope.get("path")
         # /hamta/ är den öppna sidan där personen hämtar sina handlingar. Den ändrar inget i en inloggad session.
         if (path == "/inlogg" or path == "/inlogg/demo" or path.startswith("/hamta/") or path == "/oppet/begar" or path == "/anmal"
+                or path.startswith("/komplettera/")
                 or path == "/glomt" or path.startswith("/aktivering/") or path.startswith("/inlogg/") or not cookie_header
                 or "token=" not in cookie_header):
             # Not cookie-authenticated, let through
@@ -3711,6 +3712,9 @@ async def arende_avsluta_endpoint(request: Request, id: int):
                 raise HTTPException(400, "Skriv vad som utreddes och vad som gjordes innan du avslutar ärendet.",
                                     headers={"X-Fel-Falt": "anteckning"})
         arende_avsluta(conn, id, anteckning or None, aktor=("ANVANDARE", str(user["id"])))
+        if a["typ"] in ELEVARENDE_TYPER:
+            from . import eht_komplettera
+            eht_komplettera.stang(conn, id)  # länken till anmälaren slutar gälla (2026-10-26)
         vidare = f"/eht/arenden/{id}" if a["typ"] in ELEVARENDE_TYPER else f"/arenden/{id}"
         # Ett avslutat elevärende anonymiseras efter svaret, så att huvudmannen och revisorn kan läsa det (2026-10-25).
         return Response(content=json.dumps({"ok": True}), headers={"HX-Redirect": vidare},
@@ -3779,11 +3783,11 @@ def _anonymisera(arende_id):
     return BackgroundTask(kor)
 
 
-def _fyll_direkt(arende_id):
+def _fyll_direkt(arende_id, bara_tomma=False):
     """AI-stödet fyller i stegen i elevärendet direkt, efter svaret (användaren 2026-10-24; eht_ai.fyll_arende)."""
     from starlette.background import BackgroundTask
     from . import eht_ai
-    return BackgroundTask(eht_ai.fyll_arende, arende_id)
+    return BackgroundTask(eht_ai.fyll_arende, arende_id, bara_tomma=bara_tomma)
 
 
 @app.post("/api/eht/arenden/{id}/fil")

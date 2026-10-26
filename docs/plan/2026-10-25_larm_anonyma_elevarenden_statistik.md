@@ -67,5 +67,25 @@ det, och alltid när Larm har markerats vid registreringen.
   arbetsgång via HTTP (löst på plats och avslutat, upprepad med anmälan som väntar på rektorn, larm, kränkning från
   personal hela vägen, frånvaro, en webbanmälan som AI-stödet sorterar). Det gamla kränkningsärendet i diariet
   (2026-0004, från tiden före elevärendena) tas bort ur demon. Test: `test_seed_demo_eht.py`.
+- L1–L6 (användaren 2026-10-26, ärende 2026-0014):
+  - L1 "Ja, det går inte att avgöra": GRUND_RAD säger att "Det går inte att avgöra" gäller också när eleverna säger
+    olika saker, när det inte framgår om någon kände sig kränkt, eller när underlaget bara är en kort anmälan.
+  - L2 "OM AI-stödet redan har analyserat och fyllt i så ska den inte gå igenom det igen": `eht_ai.grund_nyckel`
+    (SHA-256 av prompten utan dagens datum) sparas som `data.grund`; i bakgrunden fylls ett AI-förslag inte i igen med
+    samma underlag. Sparas ett steg med det som stod ifyllt, utan ändring, fyller `fyll_arende(bara_tomma=True)` bara
+    i steg som saknar förslag.
+  - L3 "slå ihop alla tre rutorna": en ruta `.eht-ai-ruta` (läget, knappen, förklaringen ihopfälld i
+    `details.eht-ai-mer`). Medan AI-stödet fyller i frågar rutan `/ai-lage` var 5:e sekund och sidan laddas om själv.
+  - L4 tillsägelsen och samtalet "borde stå som åtgärd": åtgärdsraderna har Läge (`ATGARD_LAGE`: Ska göras, Redan
+    gjord). En gjord åtgärd blir en uppgift som redan är klar (`eht.verkan`). ATGARD_RAD skriver det personalen gjorde
+    vid händelsen som Redan gjord och "Ingen ytterligare åtgärd behövs" i `inga`. En elev blir aldrig "vem"
+    (`_atgarder_utan_elever`).
+  - L5 ledande frågor i `/anmal`: tips om vad som är bra att ta med, och tre frivilliga frågor (hur, samtal, löst)
+    ihopfällda. Svaren läggs till anmälarens ord (`eht.anmal_text`).
+  - L6 "skickar en länk till lärarens e-post ... på ett säkert sätt": `eht_komplettera.py`, tabellen
+    `anmal_komplettering`. AI-stödet frågar (högst tre frågor, `saknas` i sorteringen) när anmälaren är personal och
+    skrev sin e-post; elevhälsan kan också fråga i ärendet. Länken: 32 slumpade byte, bara SHA-256 sparas, 14 dagar,
+    en gång, stängs när ärendet avslutas; sidan visar bara frågorna (namn utbytta). Svaret blir en inkommen handling.
+  - Tester: `test_eht_ai_ruta.py`, `test_eht_komplettera.py`, `test_eht_formular.py` (åtgärderna).
 - Fel under arbetet: mallar ändrades medan full71 körde. full71 räknas inte; full72 är den riktiga körningen.
 

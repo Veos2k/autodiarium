@@ -27,6 +27,9 @@ ATGARDER = ("Samtal med eleven som kränkt", "Samtal med vårdnadshavare", "Öka
             "Ändrad placering eller ändrade grupper", "Kontakt med elevhälsan (kurator)", "Arbete i klassen om bemötande",
             "Uppföljningssamtal med den utsatta eleven", "Utvecklingssamtal om studiero och trygghet",
             "Disciplinär åtgärd (skollagen 5 kap.)", "Anmälan till socialtjänsten", "Polisanmälan", "Egen åtgärd")
+# Användaren 2026-10-26: tillsägelsen och samtalet direkt vid händelsen är en åtgärd som redan är gjord. Den står bland
+# åtgärderna och blir en uppgift som redan är klar (eht.verkan), inte en uppgift som blir försenad.
+ATGARD_LAGE = ("Ska göras", "Redan gjord")
 SATT = ("Samtal", "Möte", "Mejl", "Telefon", "Brev")
 JA_NEJ = ("Ja", "Nej")
 FUNGERAR = ("Ja, det har slutat", "Delvis", "Nej, det fortsätter")
@@ -147,11 +150,14 @@ MALLAR = {
         "hjalp": "Varje åtgärd blir en uppgift med datum. Vem som gör den kan vara vem som helst i personalen.",
         "falt": [
             {"namn": "atgarder", "typ": "rader", "etikett": "Åtgärder", "antal": 5, "rad": "Åtgärd", "lagg_till": "Lägg till åtgärd",
+             "hjalp": "En åtgärd som redan är gjord, till exempel en tillsägelse och ett samtal direkt vid händelsen, "
+                      "skrivs med Läge Redan gjord och datumet då den gjordes. Den blir en uppgift som redan är klar.",
              "falt": [{"namn": "atgard", "typ": "val", "etikett": "Åtgärd", "val": ATGARDER},
                       {"namn": "egen", "typ": "rad", "etikett": "Beskriv (vid egen åtgärd)"},
                       {"namn": "vem", "typ": "rad", "etikett": "Vem gör det", "lista": "personal"},
-                      {"namn": "senast", "typ": "datum", "etikett": "Klart senast"}]},
-            {"namn": "inga", "typ": "text", "etikett": "Om inga åtgärder behövs: varför?", "renskriv": True},
+                      {"namn": "gjord", "typ": "val", "etikett": "Läge", "val": ATGARD_LAGE},
+                      {"namn": "senast", "typ": "datum", "etikett": "Klart senast, eller när den gjordes"}]},
+            {"namn": "inga", "typ": "text", "etikett": "Om inga fler åtgärder behövs: varför?", "renskriv": True},
         ]},
     "FOLJ_UPP": {
         "titel": "Följ upp", "knapp": "Spara uppföljningen", "dokument": "Uppföljning av åtgärder mot kränkande behandling",
@@ -243,11 +249,14 @@ MALLAR = {
                  "beteende. Varje åtgärd blir en uppgift med datum.",
         "falt": [
             {"namn": "atgarder", "typ": "rader", "etikett": "Åtgärder", "antal": 5, "rad": "Åtgärd", "lagg_till": "Lägg till åtgärd",
+             "hjalp": "En åtgärd som redan är gjord, till exempel en tillsägelse och ett samtal direkt vid händelsen, "
+                      "skrivs med Läge Redan gjord och datumet då den gjordes. Den blir en uppgift som redan är klar.",
              "falt": [{"namn": "atgard", "typ": "val", "etikett": "Åtgärd", "val": SKADA_ATGARDER},
                       {"namn": "egen", "typ": "rad", "etikett": "Beskriv (vid egen åtgärd)"},
                       {"namn": "vem", "typ": "rad", "etikett": "Vem gör det", "lista": "personal"},
-                      {"namn": "senast", "typ": "datum", "etikett": "Klart senast"}]},
-            {"namn": "inga", "typ": "text", "etikett": "Om inga åtgärder behövs: varför?", "renskriv": True},
+                      {"namn": "gjord", "typ": "val", "etikett": "Läge", "val": ATGARD_LAGE},
+                      {"namn": "senast", "typ": "datum", "etikett": "Klart senast, eller när den gjordes"}]},
+            {"namn": "inga", "typ": "text", "etikett": "Om inga fler åtgärder behövs: varför?", "renskriv": True},
         ]},
     "FOLJ_UPP_SKADA": {
         "titel": "Följ upp", "knapp": "Spara uppföljningen", "dokument": "Uppföljning av åtgärder efter skadegörelse",
@@ -462,7 +471,8 @@ def las_formular(mall, form):
             if r.get("atgard") == "Egen åtgärd" and not r.get("egen"):
                 fel[f"atgarder-{i}-egen"] = "Beskriv åtgärden."
             if not r.get("senast"):
-                fel[f"atgarder-{i}-senast"] = "Ange när åtgärden ska vara klar."
+                fel[f"atgarder-{i}-senast"] = ("Ange när åtgärden gjordes." if r.get("gjord") == "Redan gjord"
+                                               else "Ange när åtgärden ska vara klar.")
         if not data["atgarder"] and not data["inga"]:
             fel["inga"] = "Lägg till minst en åtgärd, eller skriv varför inga behövs."
     return data, fel
@@ -471,6 +481,8 @@ def las_formular(mall, form):
 def atgard_text(r):
     """Texten för en åtgärd som blir en uppgift."""
     t = r.get("egen") if r.get("atgard") in ("", "Egen åtgärd", None) else r["atgard"] + (f": {r['egen']}" if r.get("egen") else "")
+    if r.get("gjord") == "Redan gjord":
+        return f"Åtgärd: {t}" + (f" (gjord av {r['vem']})" if r.get("vem") else "")
     return f"Åtgärd: {t}" + (f" (görs av {r['vem']})" if r.get("vem") else "")
 
 

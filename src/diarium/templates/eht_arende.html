@@ -110,6 +110,28 @@ vad det gäller och om utredningen har börjat. Den sparas som en handling i är
     <button type="submit">Sortera nu med AI-stödet</button>
     <p class="notis ai-arbetar skickar" role="status"><span class="snurra" aria-hidden="true"></span><span>AI-stödet läser anmälan. Det tar en till två minuter.</span></p></form>{% endif %}
 {% endif %}
+{% if kompl or not kompl_hinder %}
+{# Komplettering från anmälaren (eht_komplettera.py, användaren 2026-10-26): personalen har inget konto, så frågorna går
+   med en säker länk i ett mejl. Svaret blir en handling i ärendet. #}
+<div class="anmal-kompl" id="komplettering">
+<h3 class="anmal-underrubrik">Frågor till anmälaren</h3>
+{% for x in kompl %}
+<div class="anmal-kompl-rad"><p><strong>{{ "AI-stödet" if x.skapad_av == "AI" else "Elevhälsan" }} frågade {{ x.skapad_at | datum }}</strong> · anmälaren {{ x.lage }}{% if x.besvarad_at %} {{ x.besvarad_at | datum }}{% endif %}{% if x.status == "VANTAR" %} (länken gäller till {{ (x.giltig_till | datum).split(" ")[0] }}){% endif %}.{% if x.handling_id %} Svaret är en handling i ärendet.{% endif %}</p>
+<ul>{% for f in x.fragor_ %}<li>{{ f }}</li>{% endfor %}</ul></div>
+{% endfor %}
+{% if oppet and not kompl_hinder %}
+<details class="anmal-kompl-ny">
+<summary>Be anmälaren om mer information</summary>
+<form hx-post="/api/eht/arenden/{{ arende.id }}/komplettering" hx-disabled-elt="find button" novalidate>
+    <div class="form-row"><label for="kompl-fragor">Frågor, en per rad</label>
+    <small class="hjalp">Anmälaren får ett mejl med en länk som gäller i 14 dagar och en gång. Sidan visas utan inloggning, så skriv utan namn; namn ur skolans register byts ut.</small>
+    <textarea id="kompl-fragor" name="fragor" rows="3" maxlength="1200" placeholder="Vad sa eleverna när du pratade med dem?"></textarea></div>
+    <button type="submit" class="sekundar">Skicka frågorna</button>
+</form>
+</details>
+{% endif %}
+</div>
+{% endif %}
 </section>
 {% endif %}
 

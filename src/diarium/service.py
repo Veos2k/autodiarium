@@ -2193,6 +2193,8 @@ NOTIS_TEXT = {
     "eht_informera_rektor": "Elevhälsoteamet informerar dig om kränkande behandling. Anmäl till huvudmannen.",
     "eht_informera_rektor_skada": "Elevhälsoteamet informerar dig om skadegörelse. Se till att saken utreds (skollagen 5 kap. 9 §).",
     "eht_ny_anmalan": "En ny anmälan om en elev har kommit in. Ta ärendet i EHT.",
+    "eht_komplettering": "Anmälaren har svarat på elevhälsans frågor. Läs svaret i ärendet.",
+    "eht_komplettering_nej": "Anmälaren har inget mer att lägga till i anmälan.",
     "eht_larm": "Elevhälsan larmar om ett allvarligt elevärende. Läs i ärendet.",
     "huvudman_krankning": "Rektorn har anmält en kränkning till huvudmannen.",
     "huvudman_franvaro": "Rektorn har anmält att en utredning av en elevs frånvaro har börjat.",

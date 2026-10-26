@@ -399,6 +399,24 @@ CREATE TABLE IF NOT EXISTS huvudman_anmalan (
 );
 CREATE INDEX IF NOT EXISTS idx_huvudman_anmalan_arende ON huvudman_anmalan(arende_id);
 
+-- Komplettering av en anmälan från personal via en säker länk (eht_komplettera.py, användaren 2026-10-26).
+-- token_hash: SHA-256 av länkens kod (koden själv sparas aldrig). fragor: JSON-lista utan namn. skapad_av: AI eller
+-- användarens id. status: VANTAR, BESVARAD (svaret är handling_id), AVBOJD (inget mer att lägga till) eller STANGD
+-- (ärendet avslutades, eller mejlet gick inte att skicka). Länken gäller till giltig_till och bara en gång.
+CREATE TABLE IF NOT EXISTS anmal_komplettering (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    arende_id INTEGER NOT NULL REFERENCES arende(id),
+    token_hash TEXT NOT NULL UNIQUE,
+    fragor TEXT NOT NULL,
+    skapad_at TEXT NOT NULL,
+    skapad_av TEXT NOT NULL,
+    giltig_till TEXT NOT NULL,
+    status TEXT NOT NULL CHECK(status IN ('VANTAR','BESVARAD','AVBOJD','STANGD')),
+    besvarad_at TEXT,
+    handling_id INTEGER REFERENCES handling(id)
+);
+CREATE INDEX IF NOT EXISTS idx_anmal_komplettering_arende ON anmal_komplettering(arende_id);
+
 
 -- Överklagande av ett beslut om avslag eller maskning (overklagande.py). status: OVERKLAGAD (rättidsprövas, yttrande
 -- och paket), OVERLAMNAD (till kammarrätten), AVVISAD, FORFALLEN (skolan ändrade beslutet och lämnade ut allt) eller

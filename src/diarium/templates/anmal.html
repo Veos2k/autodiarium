@@ -16,10 +16,28 @@ direkt? Ring BRIS på 116 111 (för barn och unga) eller Mind Självmordslinjen 
 <form method="post" action="/anmal" class="anmal-form" novalidate>
     <div class="visually-hidden" aria-hidden="true"><label for="webbplats">Lämna tomt</label>
         <input type="text" id="webbplats" name="webbplats" tabindex="-1" autocomplete="off"></div>
+    {# Användaren 2026-10-26: ledande frågor om vad en anmälan behöver, så att AI-stödet kan fylla i formulären, "men
+       utan att skrämma anmälaren med allt för detaljerade krav". Bara texten är obligatorisk; resten är frivilligt. #}
     <div class="form-row"><label for="anmal-vad">Berätta vad som har hänt *</label>
-        <small class="hjalp" id="anmal-vad-hjalp">Skriv vem det gäller, vad som hände, och när och var om du vet. Det gör inget om du inte vet allt.</small>
+        <div class="hjalp anmal-tips" id="anmal-vad-hjalp"><p>Skriv med egna ord. Bra att ta med, om du vet:</p>
+        <ul><li>vem eller vilka det gäller, gärna med klass</li><li>när och var det hände</li>
+        <li>vad du såg eller hörde, så noga du kan</li><li>vad du eller någon annan vuxen gjorde då</li></ul>
+        <p>Det gör inget om du inte vet allt.</p></div>
         <textarea id="anmal-vad" name="vad" rows="8" maxlength="8000" required aria-describedby="anmal-vad-hjalp{% if falt == 'vad' %} fel-vad{% endif %}"
             {% if falt == 'vad' %}aria-invalid="true"{% endif %} placeholder="Till exempel: I dag på lunchrasten knuffade två elever i 8B Sara i 7A mot ett skåp och kallade henne fula ord.">{{ v.vad or "" }}</textarea>{{ fel_vid("vad") }}</div>
+    <details class="anmal-mer"{% if v.hur or v.samtal or v.lost %} open{% endif %}>
+        <summary>Var du där, eller pratade du med eleverna? Berätta lite mer (frivilligt)</summary>
+        <fieldset class="anmal-val"><legend>Hur fick du veta det?</legend>
+            <div class="urval-chips">
+            {% for x in anmal_hur %}<label class="urval-chip"><input type="radio" name="hur" value="{{ x }}"{% if v.hur == x %} checked{% endif %}> <span>{{ x }}</span></label>{% endfor %}
+            </div></fieldset>
+        <div class="form-row"><label for="anmal-samtal">Pratade du eller någon annan vuxen med eleverna? Vad sa de?</label>
+            <textarea id="anmal-samtal" name="samtal" rows="3" maxlength="4000" placeholder="Till exempel: Jag frågade vad som hände. Sara sa att de har retat henne hela veckan.">{{ v.samtal or "" }}</textarea></div>
+        <fieldset class="anmal-val"><legend>Är det löst nu?</legend>
+            <div class="urval-chips">
+            {% for x in anmal_lost %}<label class="urval-chip"><input type="radio" name="lost" value="{{ x }}"{% if v.lost == x %} checked{% endif %}> <span>{{ x }}</span></label>{% endfor %}
+            </div></fieldset>
+    </details>
     <fieldset class="anmal-roll"><legend>Vem är du? *</legend>
         <div class="urval-chips">
         {% for r in roller %}<label class="urval-chip"><input type="radio" name="roll" value="{{ r }}" required{% if v.roll == r %} checked{% endif %}> <span>{{ r }}</span></label>{% endfor %}
@@ -29,7 +47,7 @@ direkt? Ring BRIS på 116 111 (för barn och unga) eller Mind Självmordslinjen 
         <div class="tvakol">
             <div class="form-row"><label for="anmal-namn">Ditt namn</label>
                 <input type="text" id="anmal-namn" name="namn" value="{{ v.namn or "" }}" maxlength="200" autocomplete="name"{% if falt == 'namn' %} aria-invalid="true" aria-describedby="fel-namn"{% endif %}>{{ fel_vid("namn") }}</div>
-            <div class="form-row"><label for="anmal-kontakt">E-post eller telefon (då får du ett kvitto)</label>
+            <div class="form-row"><label for="anmal-kontakt">E-post eller telefon (då får du ett kvitto, och elevhälsan kan fråga dig om mer)</label>
                 <input type="text" id="anmal-kontakt" name="kontakt" value="{{ v.kontakt or "" }}" maxlength="300" autocomplete="email">{{ fel_vid("kontakt") }}</div>
         </div>
     </details>

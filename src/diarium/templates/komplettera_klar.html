@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Tack – Autodiarium{% endblock %}
+{% block heading %}Tack!{% endblock %}
+{# Efter svaret på kompletteringen (eht_komplettera.py). #}
+{% block content %}
+<section class="kort eht-sektion fas-ram fas-klar anmal-enkel" id="kompl-klar">
+{% if nej %}
+<p>Elevhälsan vet nu att du inte har mer att lägga till. Tack för att du anmälde.</p>
+{% else %}
+<p>Ditt svar har kommit in till elevhälsan. De hör av sig om de behöver veta mer.</p>
+{% endif %}
+</section>
+{% endblock %}

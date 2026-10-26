@@ -58,7 +58,12 @@ def test_formularet_har_sa_fa_falt_som_mojligt(env):
     client, db = env
     s = BeautifulSoup(client.get("/anmal").text, "html.parser")
     form = s.find("form", action="/anmal")
-    assert {f["name"] for f in form.find_all(["input", "textarea", "select"])} == {"webbplats", "vad", "roll", "namn", "kontakt"}
+    # Användaren 2026-10-26 lade till ledande frågor ("utan att skrämma anmälaren"): hur, samtal och lost är frivilliga
+    # och ihopfällda under details.anmal-mer. Bara texten och rollen är obligatoriska, som förut.
+    assert {f["name"] for f in form.find_all(["input", "textarea", "select"])} == {
+        "webbplats", "vad", "roll", "namn", "kontakt", "hur", "samtal", "lost"}
+    assert {f["name"] for f in form.select("details.anmal-mer input, details.anmal-mer textarea")} == {"hur", "samtal", "lost"}
+    assert not form.select("details.anmal-mer [required]"), "de ledande frågorna är frivilliga"
     assert form.find("textarea", attrs={"name": "vad"}).has_attr("required") and form.find("details", class_="anmal-kontakt")
     assert "112" in s.select_one(".anmal-fara").get_text()
 

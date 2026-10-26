@@ -2002,7 +2002,7 @@ def register_ui_routes(app):
                                                "AND gallrad_at IS NULL", (h["id"], h["id"])).fetchone()[0]
             # Anmälan via webben (användaren 2026-10-24): anmälarens egna ord och AI-stödets sortering, med fälten i den
             # ordning som det första formuläret för ärendets typ har dem.
-            from . import eht as _eht, eht_mallar as _M
+            from . import eht as _eht, eht_mallar as _M, eht_komplettera as _kompl
             anm = json.loads(a.get("anmalan_data") or "{}")
             anm_rader = []
             if anm.get("original") and anm.get("sorterad"):
@@ -2034,6 +2034,9 @@ def register_ui_routes(app):
                 # om lagen kräver en anmälan (True), inte (False) eller om det inte står vad kränkningen gäller (None).
                 "huvudman_anm": _eht.huvudman_anmalan(conn, id), "larm": _eht.larm_rader(conn, id),
                 "lagkrav": _eht.lagen_kraver(conn, id), "huvudman_adress": bool(_eht.huvudman_mottagare(conn)),
+                # Komplettering från anmälaren med en säker länk (eht_komplettera, användaren 2026-10-26).
+                "kompl": _kompl.lista(conn, id) if anm.get("original") else [],
+                "kompl_hinder": _kompl.kan_fraga(conn, id)[1] if anm.get("original") else None,
             })
             return Response(html, media_type="text/html")
         finally:

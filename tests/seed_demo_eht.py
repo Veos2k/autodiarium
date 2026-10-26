@@ -150,8 +150,12 @@ def fyll(katalog):
                       "enstaka bråk som löstes direkt. Båda säger att det inte har hänt förut.\n\nSkolans slutsats:\n"
                       "Läraren utredde händelsen direkt med samtal. Ingen ytterligare utredning behövs.",
         "vardnadshavare": "Ja"})
-    d.gor(aid, "ATGARDER", {"inga": "Läraren sa till direkt och eleverna pratade ut och kom överens. Inget tyder på att "
-                                    "det fortsätter, så inga fler åtgärder behövs."})
+    # Det läraren gjorde direkt står som en åtgärd som redan är gjord (användaren 2026-10-26).
+    d.gor(aid, "ATGARDER", {"atgarder-0-atgard": "Egen åtgärd", "atgarder-0-egen": "Tillsägelse och samtal med eleverna "
+                            "direkt", "atgarder-0-vem": "Nils Nordin", "atgarder-0-gjord": "Redan gjord",
+                            "atgarder-0-senast": _dag(12),
+                            "inga": "Ingen ytterligare åtgärd behövs. Läraren sa till direkt och eleverna kom överens. "
+                                    "Inget tyder på att det fortsätter."})
     d.gor(aid, "FOLJ_UPP", {"fungerar": "Ja, det har slutat", "eleven": "Gustav säger att det är bra nu och att de "
                             "har pratat som vanligt sedan dess.", "nasta": "Avsluta ärendet"})
     d.post(f"/api/arenden/{aid}/avsluta", {"anteckning": "Ett enstaka bråk som läraren löste direkt med samtal. Ingen "

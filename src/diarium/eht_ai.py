@@ -164,6 +164,27 @@ def _tom(v):
     return v in (None, "", [], {})
 
 
+def _atgarder_utan_elever(conn, aid, rader):
+    """Den som gör en åtgärd är någon i personalen, aldrig en elev (demon 2026-10-25: AI-stödet skrev eleven som "vem").
+    Koden tar bort ett namn som är en elevs i ärendet."""
+    elever = set()
+    for (namn,) in conn.execute("SELECT namn FROM arende_deltagare WHERE arende_id = ? AND roll = 'ELEV'", (aid,)):
+        elever |= {x.lower() for x in [namn or ""] + (namn or "").split() if len(x) >= 2}
+    for r in rader:
+        vem = str(r.get("vem") or "")
+        if vem and (vem.lower() in elever or any(w.lower().strip(",.") in elever for w in vem.split())):
+            r["vem"] = ""
+    return rader
+
+
+def grund_nyckel(prompt, idag):
+    """Fingeravtrycket för underlaget: samma underlag ger samma förslag, så AI-stödet fyller inte i igen (användaren
+    2026-10-26: "OM AI-stödet redan har analyserat och fyllt i så ska den inte gå igenom det igen ... eftersom inget
+    har ändrats"). Dagens datum räknas inte."""
+    import hashlib
+    return hashlib.sha256(prompt.replace(idag, "").encode("utf-8")).hexdigest()[:32]
+
+
 SVAR_RAD = (
     "Det här är steg 2 i utredningen. Underlaget är svaren på frågorna och det som sades i samtalen, som en människa "
     "har skrivit i formuläret, och det som står i ärendet. Skriv bara det som står där: vem som sa vad, och vad som "
@@ -189,19 +210,27 @@ GRUND_RAD = (
     "samtal som har ägt rum, aldrig planerade. Tom lista om underlaget inte visar något samtal.\n"
     "- vad: vad som har hänt enligt det som är känt hittills, i den ordning det hände, och vem som har berättat vad.\n"
     "- bedomning: välj det svar i listan som underlaget stöder. Räcker underlaget inte, välj \"Det går inte att "
-    "avgöra\". Trakasserier (diskrimineringslagen) bara om det finns ett samband med en diskrimineringsgrund.\n"
+    "avgöra\". Det gäller också när eleverna säger olika saker om vad som hände, när det inte framgår om någon kände "
+    "sig kränkt, eller när underlaget bara är en kort anmälan. Trakasserier (diskrimineringslagen) bara om det finns "
+    "ett samband med en diskrimineringsgrund.\n"
     "- motivering: varför, med rubrikerna \"Det som talar för:\", \"Det som talar emot:\" och \"Skolans "
     "slutsats:\", och bara med det som står i underlaget. Frågade eller pratade personalen med eleverna vid "
     "händelsen är det en utredning som redan är gjord: skriv aldrig att utredningen inte har börjat. Löstes händelsen "
     "på plats och visar underlaget inget mer (ingen säger att det fortsätter, eller det går inte att veta vem som "
     "kände sig kränkt), skriv i Skolans slutsats att ingen ytterligare utredning behövs, och varför.\n")
 
-# Åtgärderna (användaren 2026-10-25): det som personalen redan gjorde vid händelsen blir inga nya uppgifter.
+# Åtgärderna (användaren 2026-10-26): "en åtgärd utfördes direkt vid händelsen och det var tillsägelse och samtalet
+# med eleverna i direkt anslutning till händelsen och de borde stå som åtgärd. Ingen ytterligare åtgärd behöver
+# genomföras." Det som redan är gjort står med Läge "Redan gjord" och blir en uppgift som redan är klar (eht.verkan).
 ATGARD_RAD = (
-    "Om fälten: 'atgarder' är nya åtgärder som skolan ska göra, var och en med vem som gör den (någon i personalen, "
-    "aldrig eleven) och ett datum. Föreslå bara åtgärder som underlaget visar behövs. Löstes händelsen på plats och "
-    "säger utredningen att inget mer behövs, lämna 'atgarder' tom och skriv i 'inga' vad personalen redan gjorde och "
-    "varför inget mer behövs.\n")
+    "Om fälten: 'atgarder' är skolans åtgärder, var och en med 'vem' (namnet på den i personalen som gör eller "
+    "gjorde den, aldrig en elev; tomt om det inte står), 'gjord' och 'senast' (ett datum).\n"
+    "- Det personalen redan gjorde vid händelsen, till exempel en tillsägelse och samtal med eleverna direkt, är en "
+    "åtgärd som redan är gjord: atgard \"Egen åtgärd\", 'egen' kort vad som gjordes, 'gjord' \"Redan gjord\" och "
+    "'senast' händelsens datum.\n"
+    "- Nya åtgärder ('gjord' \"Ska göras\", 'senast' när den ska vara klar) bara om underlaget visar att det behövs, "
+    "till exempel om det fortsätter, är allvarligt eller upprepat.\n"
+    "- Behövs inget mer, skriv i 'inga' \"Ingen ytterligare åtgärd behövs\" och varför, kort. Annars lämna 'inga' tomt.\n")
 
 
 def rubriker_pa_egen_rad(text):
@@ -255,6 +284,9 @@ async def fyll_uppgift(uppgift_id, llm=None, conn=None, ifyllt=None, steg=None):
                      f"upprepa det inte:\n{json.dumps(redan, ensure_ascii=False)[:12000 if steg == 'svar' else 4000]}\n\n"
                      if redan else "")
                   + f"Underlaget (ärendet):\n{text}")
+        nyckel = grund_nyckel(prompt, idag)
+        if ifyllt is None and steg is None and data.get("utkast_av") == "AI" and data.get("grund") == nyckel:
+            return False  # i bakgrunden: inget nytt i ärendet sedan förslaget, så det står kvar
         if llm is None:
             from .agent import ask_llm
             llm = lambda p, s, sc: ask_llm(p, s, sc, tank=False)  # noqa: E731
@@ -269,6 +301,8 @@ async def fyll_uppgift(uppgift_id, llm=None, conn=None, ifyllt=None, steg=None):
             except ValueError:
                 return False
         forslag = stada(mall, svar, deltagar_id)
+        if isinstance(forslag.get("atgarder"), list):
+            forslag["atgarder"] = _atgarder_utan_elever(conn, u["arende_id"], forslag["atgarder"])
         if steg != "fragor" and forslag.get("motivering"):
             forslag["motivering"] = rubriker_pa_egen_rad(forslag["motivering"])
         if isinstance(forslag.get("fragor"), list):
@@ -303,6 +337,10 @@ async def fyll_uppgift(uppgift_id, llm=None, conn=None, ifyllt=None, steg=None):
         if ifyllt is None and data.get("utkast_av") == "ANVANDARE":
             return False  # natten: en människa har redan sparat ett eget utkast, det skrivs aldrig över
         data.update({"utkast": utkast, "utkast_av": "AI", "utkast_at": datetime.now(ZoneInfo("Europe/Stockholm")).isoformat(timespec="seconds")})
+        if steg is None:
+            data["grund"] = nyckel
+        else:
+            data.pop("grund", None)
         if kontroll is not None:
             data["kontroll"] = kontroll
         elif steg != "fragor":  # frågorna är inte text som kontrolleras: kontrollen av resten står kvar
@@ -410,6 +448,15 @@ def _anmal_kalla(conn, aid, anm, idag):
             + f"\nAnmälarens egna ord:\n{anm['original'][:8000]}")
 
 
+# Frågor till anmälaren (användaren 2026-10-26: "om den tycker det saknas information, skickar en länk till lärarens
+# e-post"). Bara när anmälaren är personal och skrev sin e-post (eht_komplettera).
+KOMPL_RAD = ("Skriv i 'saknas' högst tre korta frågor till anmälaren om det som saknas och som skolan behöver för att "
+             "förstå vad som hände: vem det gäller, när och var, vad som hände, vad som sades och gjordes på plats, och "
+             "om det är löst eller behöver följas upp. Fråga bara om det som verkligen saknas, särskilt när händelsen "
+             "verkar allvarlig eller upprepad. Skriv inga namn i frågorna (skriv \"eleven\" eller \"eleverna\"). Tom "
+             "lista om anmälan räcker.\n")
+
+
 async def sortera_anmalan(arende_id, llm=None, conn=None, igen=False):
     """Sortera en anmälan som kom in via /anmal. True om sorteringen sparades. Gör inget om anmälan redan är sorterad
     (utom med igen=True) eller om ärendet inte kom in som en sådan anmälan."""
@@ -437,8 +484,9 @@ async def sortera_anmalan(arende_id, llm=None, conn=None, igen=False):
             "personer": {"type": "array", "maxItems": 12, "items": {"type": "object", "properties": {
                 "namn": {"type": "string", "maxLength": 80},
                 "roll": {"type": "string", "enum": ["ELEV", "PERSONAL", "VARDNADSHAVARE", "ANNAN"]},
-                "klass": {"type": "string", "maxLength": 20}}, "required": ["namn", "roll", "klass"]}}},
-            "required": ["personer", "sort", "sort_text", "sammanfattning"]}
+                "klass": {"type": "string", "maxLength": 20}}, "required": ["namn", "roll", "klass"]}},
+            "saknas": {"type": "array", "maxItems": 3, "items": {"type": "string", "maxLength": 200}}},
+            "required": ["personer", "sort", "sort_text", "sammanfattning"] + (["saknas"] if anm.get("epost") else [])}
         p1 = ("Vilken sort är anmälan? Välj en nyckel ur listan. Gäller den flera saker, välj den allvarligaste (fara för "
               "liv och hälsa, våld, sexuella övergrepp och kränkningar först). Passar ingen, välj OVRIGT och skriv i "
               "'sort_text' kort med egna ord vad den gäller; annars lämna 'sort_text' tomt.\n"
@@ -447,7 +495,8 @@ async def sortera_anmalan(arende_id, llm=None, conn=None, igen=False):
               "Skriv i 'personer' varje person som anmälan nämner med namn (inte anmälaren): namnet precis som det står, "
               "också bara ett förnamn eller ett förnamn och en bokstav (till exempel \"Anton B\"); rollen (ELEV, "
               "PERSONAL för lärare och annan personal, VARDNADSHAVARE, annars ANNAN); och klassen om den står, till "
-              "exempel \"8B\", annars tomt. Ta inte med någon som inte nämns med namn.\n\n"
+              "exempel \"8B\", annars tomt. Ta inte med någon som inte nämns med namn.\n"
+              + (KOMPL_RAD if anm.get("epost") else "") + "\n"
               f"Sorterna:\n{sorter}\n\n{kalla}")
         try:
             s1 = await asyncio.wait_for(llm(p1, SORT_SYSTEM, schema1), VANTA)
@@ -495,6 +544,12 @@ async def sortera_anmalan(arende_id, llm=None, conn=None, igen=False):
             falt.update(ratt)
         kontroll = {"gjord": False} if ratt is None else {"gjord": True, "andringar": andringar}
         eht.anmal_sortering_spara(conn, arende_id, nyckel, falt, kontroll)
+        # Saknas något viktigt får anmälaren (personal) frågorna med en säker länk, en gång per anmälan.
+        saknas = [str(x) for x in (s1.get("saknas") or []) if isinstance(x, str) and x.strip()] if anm.get("epost") else []
+        if saknas and not igen:
+            from . import eht_komplettera
+            if not eht_komplettera.lista(conn, arende_id):
+                eht_komplettera.skapa(conn, arende_id, saknas[:3], av="AI")
         # Rektorn får notisen när lagen kräver det: allvarlig, upprepad eller av personal (användaren 2026-10-25).
         from .service import handelse_arenden
         for a_ in handelse_arenden(conn, arende_id) or [{"id": arende_id}]:
@@ -525,18 +580,20 @@ async def sortera_alla(llm=None, max_antal=10):
 PAGAR = set()  # uppgifterna som AI-stödet fyller i i bakgrunden just nu (sidan säger det)
 
 
-async def fyll_arende(arende_id, llm=None, max_antal=3):
+async def fyll_arende(arende_id, llm=None, max_antal=3, bara_tomma=False):
     """Fyll i stegen i ett elevärende direkt, i bakgrunden (användaren 2026-10-24: "Utred vad som hänt kan direkt
     fyllas i av AI:n"). Körs när någon tar ärendet eller sätts som ansvarig, och när ett steg är gjort. Utredningen
     först, sedan stegen i ordning. Ett utkast som AI-stödet skrev och som ingen människa har sparat fylls i igen, med
-    det som de gjorda stegen har lagt till. Returnerar antalet."""
+    det som de gjorda stegen har lagt till, men bara om underlaget har ändrats (grund_nyckel). bara_tomma: bara steg
+    utan förslag (steget som just sparades lade inget nytt till, användaren 2026-10-26). Returnerar antalet."""
     from .db import connect, db_sokvag
     conn = connect(db_sokvag())
     try:
         rader = conn.execute(
             "SELECT u.id, u.mall FROM arende_uppgift u JOIN arende a ON a.id = u.arende_id WHERE u.arende_id = ? "
             "AND u.klar_at IS NULL AND u.mall IS NOT NULL AND a.status = 'OPPEN' "
-            "AND (u.data IS NULL OR json_extract(u.data, '$.utkast') IS NULL OR json_extract(u.data, '$.utkast_av') = 'AI') "
+            "AND (u.data IS NULL OR json_extract(u.data, '$.utkast') IS NULL"
+            + ("" if bara_tomma else " OR json_extract(u.data, '$.utkast_av') = 'AI'") + ") "
             "ORDER BY u.tidsmal_at, u.id", (arende_id,)).fetchall()
         # Det första formuläret i en anmälan från webben är redan ifyllt av sorteringen (eht.forifyll, ANMALAN).
         anm = json.loads((conn.execute("SELECT anmalan_data FROM arende WHERE id = ?", (arende_id,)).fetchone() or [None])[0] or "{}")

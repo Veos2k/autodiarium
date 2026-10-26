@@ -50,57 +50,48 @@
 {% elif rektorns_las %}
 {# Användaren 2026-10-24: anmälan till huvudmannen görs av rektorn, och kan bara godkännas från rektorns inloggning. #}
 <div class="notis" id="rektorns-steg"><strong>Det här steget gör rektorn.</strong> Du kan läsa formuläret, men bara rektorn kan skicka det. Rektorn loggar in och gör det.</div>
-{% elif kalla == "AI" %}
-{% set k = u.data_.kontroll %}
-<div class="ai-utkast eht-ai-rad"><strong>AI-stödet har fyllt i ett förslag</strong> ({{ (utkast_at | datum) }}) utifrån det som står i ärendet{% if svar_falt %}: anmälan och de tidigare stegen, och svaren om det finns några{% endif %}.
-Läs det, ändra det som inte stämmer och klicka {{ mall.knapp }}. Kontrollera särskilt vem som sa och gjorde vad.
-{# AI-stödet dubbelkollar (eht_ai.kontrollera). Vad kontrollen rättade sägs aldrig (användaren 2026-10-24 kväll: "Det
-   behöver aldrig informeras om ... att AI:n självkontroll åtgärdat något"); det sparas i uppgiftens data. Bara att
-   kontrollen inte kunde göras syns, så att man läser extra noga. #}
-{% if k and not k.gjord %}<p class="eht-kontroll varning" id="ai-kontroll"><strong>AI-stödet kunde inte kontrollera texten.</strong> Läs den extra noga mot underlaget.</p>{% endif %}
-</div>
-{% elif kalla == "ANMALAN" %}
-<div class="ai-utkast eht-ai-rad"><strong>Ifyllt från anmälan</strong> som kom in via webben. Läs det, fyll i det som saknas och klicka {{ mall.knapp }}.</div>
-{% elif kalla == "ARENDET" %}
-<div class="ai-utkast eht-ai-rad">Det som redan står i ärendet är ifyllt. Läs det och fyll i resten.</div>
-{% elif kalla == "ANVANDARE" %}
-<div class="notis">Ditt sparade utkast ({{ (utkast_at | datum) }}).</div>
 {% endif %}
-
-{% if pagar and not gjord %}<p class="notis eht-ai-pagar" id="ai-pagar" role="status"><span class="snurra" aria-hidden="true"></span> <span><strong>AI-stödet fyller i formuläret just nu.</strong> Ladda om sidan om en minut.</span></p>{% endif %}
 
 <section class="kort eht-sektion fas-ram {{ "fas-klar" if klar else "fas-prova" }}" aria-labelledby="form-rubrik">
 <h2 id="form-rubrik">{{ u.text }}{% if mall.hjalp and (mall.hjalp | length >= 40) %}{% call hjalp(etikett="Om uppgiften") %}{{ mall.hjalp }}{% endcall %}{% endif %}</h2>
 {% if mall.hjalp and (mall.hjalp | length < 40) %}<p class="ledtext">{{ mall.hjalp }}</p>{% endif %}
-{% if oppet and not gjord and ai_falt %}
-{# Användaren 2026-10-23: AI-stödet fyller bara i det som går att hämta ur ärendet (eht_mallar.AI_FALT), och det som
-   redan står i formuläret skickas med (hx-include) och står kvar. Snurran syns medan anropet pågår; formuläret
-   nedanför är låst så länge. #}
-{% set hela = ai_falt | length == mall.falt | length %}
-<div class="eht-ai-panel" id="eht-ai">
-    {# Användaren 2026-10-23: "man vet inte vad man måste fylla i för att få hjälp av AI". Två delar: det AI-stödet
-       fyller i ur ärendet, och det du skriver själv, med rubriker från AI-stödet och Formulera om. #}
-    {% if svar_falt %}
-    {# Användaren 2026-10-24: "initialt ska bara allt annat fyllas i med information från tidigare steg". Frågorna står
-       ihopfällda under Utökad utredning. AI-stödet fyller i direkt när någon tar ärendet (eht_ai.fyll_arende). #}
-    <p class="eht-ai-steg"><strong>AI-stödet fyller i</strong> {% for f in ai_falt %}”{{ f.etikett }}”{% if loop.revindex == 2 %} och {% elif not loop.last %}, {% endif %}{% endfor %} utifrån anmälan och de tidigare stegen, direkt när någon har tagit ärendet. Du läser och ändrar.{% if fragor_falt %} Behövs en större utredning, öppna <a href="#utokad">Utökad utredning</a>: där föreslår AI-stödet frågor att ställa.{% endif %}</p>
-    {% else %}
-    <p class="eht-ai-steg"><strong>AI-stödet fyller i</strong> {% if hela %}formuläret{% else %}{% for f in ai_falt %}”{{ f.etikett }}”{% if loop.revindex == 2 %} och {% elif not loop.last %}, {% endif %}{% endfor %}{% endif %} utifrån det som står i ärendet: anmälan, mejl, anteckningar och tidigare formulär.
-    Det du redan har skrivit står kvar och används som underlag. Det tar en dryg minut.</p>
-    {% endif %}
+{% if oppet and not gjord %}
+{# Användaren 2026-10-26: tre rutor om AI-stödet (förslaget, "fyller i just nu" och knappen med hela förklaringen) var
+   "kaka på kaka" och tog mycket plats. Nu en ruta: läget på en rad, knappen till höger, och förklaringen ihopfälld
+   under "Så hjälper AI-stödet till". Medan AI-stödet fyller i frågar rutan var 5:e sekund (ai-lage) och sidan laddas
+   om när förslaget är klart; knappen syns inte då. Det du redan har skrivit skickas med (hx-include) och står kvar. #}
+{% set k = u.data_.kontroll %}
+{% set lista %}{% for f in ai_falt %}”{{ f.etikett }}”{% if loop.revindex == 2 %} och {% elif not loop.last %}, {% endif %}{% endfor %}{% endset %}
+<div class="eht-ai-ruta{{ " pagar" if pagar }}{{ " eht-sjalv" if not ai_falt }}" id="{{ "eht-ai" if ai_falt else "eht-sjalv" }}"{% if pagar %} hx-get="/api/eht/arenden/{{ arende.id }}/uppgifter/{{ u.id }}/ai-lage" hx-trigger="every 5s" hx-swap="none"{% endif %}>
+    <div class="eht-ai-huvud">
+    <p class="eht-ai-lage" role="status">{% if pagar %}<span class="snurra" aria-hidden="true"></span> <span id="ai-pagar"><strong>AI-stödet fyller i formuläret just nu.</strong> Sidan uppdateras själv när det är klart.</span>
+    {%- elif kalla == "AI" %}<span class="eht-ai-ikon" aria-hidden="true">✓</span> <span><strong>AI-stödet har fyllt i ett förslag</strong> <span class="eht-ai-tid">{{ utkast_at | datum }}</span>. Läs det och ändra det som inte stämmer, särskilt vem som sa och gjorde vad.</span>
+    {%- elif kalla == "ANMALAN" %}<span class="eht-ai-ikon" aria-hidden="true">✓</span> <span><strong>Ifyllt från anmälan</strong> som kom in via webben. Läs det och fyll i det som saknas.</span>
+    {%- elif kalla == "ARENDET" %}<span class="eht-ai-ikon" aria-hidden="true">✓</span> <span><strong>Ifyllt från ärendet.</strong> Läs det och fyll i resten.</span>
+    {%- elif kalla == "ANVANDARE" %}<span><strong>Ditt sparade utkast</strong> <span class="eht-ai-tid">{{ utkast_at | datum }}</span>.</span>
+    {%- elif ai_falt %}<span><strong>AI-stödet kan fylla i</strong> {{ lista }} utifrån det som står i ärendet.</span>
+    {%- else %}<span><strong>Här skriver du själv</strong>, med hjälp av AI-stödet. Se hur nedanför.</span>{% endif %}</p>
+    {% if ai_falt and not pagar %}
     {# novalidate: AI-knappen ska fungera fast de obligatoriska fälten är tomma (htmx 2 kontrollerar annars också
        fälten i hx-include, och knappen gjorde ingenting; användaren 2026-10-24). #}
     <form hx-post="/api/eht/arenden/{{ arende.id }}/uppgifter/{{ u.id }}/ai" hx-include="#eht-formular" hx-disabled-elt="find button" class="eht-ai-form" novalidate>
-        <button type="submit" class="{{ "sekundar" if kalla == "AI" else "" }}">{{ "Fyll i igen med AI-stödet" if kalla == "AI" else "Fyll i med AI-stödet" }}</button>
+        <button type="submit" class="{{ "sekundar" if kalla else "" }}">{{ "Fyll i igen med AI-stödet" if kalla == "AI" else "Fyll i med AI-stödet" }}</button>
         <p class="notis ai-arbetar skickar" role="status"><span class="snurra" aria-hidden="true"></span>
         <span>AI-stödet läser ärendet och fyller i formuläret. Det tar en dryg minut. Sidan uppdateras själv när det är klart.</span></p>
     </form>
-    {% if du_skriver and not svar_falt %}<div class="eht-ai-del">{{ sjalv_text() }}</div>{% endif %}
-</div>
-{% elif oppet and not gjord %}
-{# Ny information (ett samtal, hur det är nu): AI-stödet har inget att fylla i från (användaren 2026-10-23). #}
-<div class="eht-ai-panel eht-sjalv" id="eht-sjalv">
-    {{ sjalv_text() }}
+    {% endif %}
+    </div>
+    {# AI-stödet dubbelkollar (eht_ai.kontrollera). Vad kontrollen rättade sägs aldrig (användaren 2026-10-24 kväll: "Det
+       behöver aldrig informeras om ... att AI:n självkontroll åtgärdat något"); bara att kontrollen inte kunde göras. #}
+    {% if kalla == "AI" and k and not k.gjord %}<p class="eht-kontroll varning" id="ai-kontroll"><strong>AI-stödet kunde inte kontrollera texten.</strong> Läs den extra noga mot underlaget.</p>{% endif %}
+    <details class="eht-ai-mer">
+        <summary>Så hjälper AI-stödet till</summary>
+        {% if ai_falt %}
+        <p class="eht-ai-steg"><strong>AI-stödet fyller i</strong> {% if ai_falt | length == mall.falt | length %}formuläret{% else %}{{ lista }}{% endif %} utifrån {% if svar_falt %}anmälan och de tidigare stegen, direkt när någon har tagit ärendet{% else %}det som står i ärendet: anmälan, mejl, anteckningar och tidigare formulär{% endif %}. Det fyller bara i igen när något nytt har kommit in i ärendet. Du läser och ändrar.{% if fragor_falt %} Behövs en större utredning, öppna <a href="#utokad">Utökad utredning</a>: där föreslår AI-stödet frågor att ställa.{% endif %}</p>
+        <p class="eht-ai-steg">Klickar du <strong>Fyll i {{ "igen " if kalla == "AI" }}med AI-stödet</strong> står det du redan har skrivit kvar och används som underlag. Det tar en dryg minut.</p>
+        {% endif %}
+        {% if (du_skriver and not svar_falt) or not ai_falt %}{{ sjalv_text() }}{% endif %}
+    </details>
 </div>
 {% endif %}
 

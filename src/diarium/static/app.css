@@ -2427,3 +2427,42 @@ details.eht-utokad[open] > summary { margin-bottom: .5rem; }
 /* Ett brett diagram blir för litet på mobilen: det får en minsta bredd och kan rullas i sidled. */
 .stat-sektion .diagram { overflow-x: auto; }
 .stat-sektion .diagram svg.diagram-bred { min-width: 32rem; }
+
+/* En ruta för AI-stödet i elevärendenas formulär (användaren 2026-10-26: tre rutor var "kaka på kaka"). Läget på en
+   rad med knappen till höger; förklaringen ihopfälld. */
+.eht-ai-ruta { background: color-mix(in srgb, var(--accent) 7%, var(--surface)); border: 1px solid var(--border);
+  border-left: 4px solid var(--accent); border-radius: calc(var(--radie) * .6); padding: .55rem .9rem; margin: 0 0 1rem; }
+.eht-ai-ruta.eht-sjalv { border-left-color: var(--border-strong); }
+.eht-ai-huvud { display: flex; gap: .75rem; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.eht-ai-lage { margin: 0; flex: 1 1 18rem; display: flex; gap: .5rem; align-items: baseline; }
+.eht-ai-ruta.pagar .eht-ai-lage { align-items: center; }
+.eht-ai-ikon { color: var(--accent); font-weight: 700; }
+.eht-ai-tid { color: var(--muted); font-size: .88em; white-space: nowrap; }
+.eht-ai-ruta .eht-ai-form button { padding: .35rem .8rem; font-size: .9rem; }
+.eht-ai-huvud:has(form.htmx-request) > .eht-ai-lage { display: none; }
+.eht-ai-huvud:has(form.htmx-request) > .eht-ai-form { flex: 1 1 100%; }
+.eht-ai-mer { margin-top: .35rem; }
+.eht-ai-mer > summary { cursor: pointer; color: var(--muted); font-size: .88rem; width: fit-content; }
+.eht-ai-mer[open] > summary { margin-bottom: .4rem; }
+.eht-ai-mer .eht-ai-steg { font-size: .92rem; }
+.eht-ai-ruta .eht-kontroll { margin: .5rem 0 0; }
+
+/* Anmälan: tips om vad som är bra att ta med, och frivilliga frågor (användaren 2026-10-26). */
+.anmal-tips { display: block; margin: .1rem 0 .5rem; }
+.anmal-tips p { margin: 0; }
+.anmal-tips ul { margin: .15rem 0 .25rem 1.2rem; padding: 0; columns: 2 16rem; column-gap: 1.5rem; }
+.anmal-tips li { margin: .05rem 0; break-inside: avoid; }
+details.anmal-mer { margin: 0 0 1rem; }
+details.anmal-mer > summary { cursor: pointer; font-weight: 600; color: var(--primary); }
+details.anmal-mer[open] > summary { margin-bottom: .6rem; }
+fieldset.anmal-val { border: 0; padding: 0; margin: 0 0 .9rem; }
+fieldset.anmal-val > legend { font-weight: 600; margin-bottom: .4rem; }
+details.anmal-mer textarea { min-height: 5rem; }
+
+/* Frågor till anmälaren (eht_komplettera, användaren 2026-10-26). */
+.anmal-kompl { margin: 1rem 0; }
+.anmal-kompl-rad { border-left: 3px solid var(--border); padding: .1rem 0 .1rem .8rem; margin: 0 0 .6rem; }
+.anmal-kompl-rad p { margin: 0; }
+.anmal-kompl-rad ul { margin: .2rem 0 0 1.1rem; padding: 0; }
+details.anmal-kompl-ny > summary { cursor: pointer; font-weight: 600; color: var(--primary); }
+details.anmal-kompl-ny[open] > summary { margin-bottom: .6rem; }

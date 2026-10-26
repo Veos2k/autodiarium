@@ -399,6 +399,17 @@ def huvudman_rad(conn, r):
             "av": "Rektorn" if av and av["roll"] == "BESLUTSFATTARE" else "Elevhälsan",
             "falt": [(etikett, d[k]) for k, etikett in HUVUDMAN_FALT if d.get(k)], "steg": steg}
 
+def _likt(a, b):
+    """Samma ifyllda värden, oavsett tomma fält och mellanslag."""
+    def norm(v):
+        if isinstance(v, dict):
+            return {k: norm(x) for k, x in v.items() if norm(x) not in (None, "", [], {})}
+        if isinstance(v, list):
+            return [norm(x) for x in v if norm(x) not in (None, "", [], {})]
+        return " ".join(str(v).split()) if v is not None else None
+    return norm(a or {}) == norm(b or {})
+
+
 def verkan(conn, user, arende, uppgift, data):
     """Det som knappen gör utöver att spara. Returnerar en kort text om vad som hände (visas för användaren)."""
     from .service import arbetsdagar_fram, uppgift_lagg_till
@@ -420,11 +431,19 @@ def verkan(conn, user, arende, uppgift, data):
         return "Anmälan är sparad. " + till_huvudmannen(conn, user, arende, hsort, data,
                                                         handling_id=uppgift.get("handling_id"))[1]
     if sort == "atgarder":
+        from .service import uppgift_klar
+        gjorda = 0
         for r in data.get("atgarder", []):
-            uppgift_lagg_till(conn, aid, M.atgard_text(r)[:200], arende["tilldelad_id"] or user["id"], r["senast"],
-                              aktor=("ANVANDARE", str(user["id"])))
-        n = len(data.get("atgarder", []))
-        return f"{n} {'åtgärd blev en uppgift' if n == 1 else 'åtgärder blev uppgifter'}." if n else "Inga åtgärder."
+            uid = uppgift_lagg_till(conn, aid, M.atgard_text(r)[:200], arende["tilldelad_id"] or user["id"], r["senast"],
+                                    aktor=("ANVANDARE", str(user["id"])))
+            if r.get("gjord") == "Redan gjord":  # gjord vid händelsen: en klar uppgift, aldrig försenad (2026-10-26)
+                uppgift_klar(conn, aid, uid, aktor=("ANVANDARE", str(user["id"])))
+                gjorda += 1
+        n = len(data.get("atgarder", [])) - gjorda
+        delar = ([f"{n} {'åtgärd blev en uppgift' if n == 1 else 'åtgärder blev uppgifter'}."] if n else []) + \
+            ([f"{gjorda} {'åtgärd var' if gjorda == 1 else 'åtgärder var'} redan {'gjord' if gjorda == 1 else 'gjorda'}."]
+             if gjorda else [])
+        return " ".join(delar) or "Inga åtgärder."
     if sort == "folj_upp" and data.get("nasta") == "Nya åtgärder behövs":
         ny = {"FOLJ_UPP": "ATGARDER", "FOLJ_UPP_SKADA": "ATGARDER_SKADA"}.get(uppgift["mall"], "UTRED_FRANVARO")
         uppf = uppgift["mall"]
@@ -673,6 +692,9 @@ ANMAL_HUR = tuple(k for k, typ in ANMAL_ARENDETYP.items() if typ == "KRANKNING")
 # Sorterna där skolans personal också måste göra en orosanmälan till socialtjänsten om ett barn kan fara illa.
 ANMAL_OROSANMALAN = ("SJALVSKADA", "HEMMET", "HEDER", "SEXUELLT", "ALKOHOL_DROGER", "KRIMINALITET", "EXTREMISM")
 ANMALARE = ("Personal", "Elev", "Vårdnadshavare", "Annan")
+# Frivilliga frågor i anmälan (användaren 2026-10-26): det AI-stödet behöver för att fylla i formulären.
+ANMAL_HUR = ("Jag såg det själv", "En elev berättade", "Någon annan berättade")
+ANMAL_LOST = ("Ja, det löstes på plats", "Nej, det behöver följas upp", "Vet inte")
 _ANMAL_SENASTE = {}  # ip -> tidpunkter (i minnet; en omstart nollställer)
 
 
@@ -687,8 +709,11 @@ def anmal_las(form):
     Användaren 2026-10-24: "väldigt få anmäler något om det ser avancerat och svårt ut". Bara det som anmälaren måste
     skriva: vad som har hänt, med egna ord, och vem hen är. Namn och kontakt är frivilligt (personal skriver sitt namn).
     Allt annat (sort, elever, när, var, hur) sorterar AI-stödet efteråt (eht_ai.sortera_anmalan)."""
-    v = {k: " ".join(str(form.get(k) or "").split()) for k in ("roll", "namn", "kontakt")}
+    v = {k: " ".join(str(form.get(k) or "").split()) for k in ("roll", "namn", "kontakt", "hur", "lost")}
     v["vad"] = str(form.get("vad") or "").strip()
+    v["samtal"] = str(form.get("samtal") or "").strip()
+    v["hur"] = v["hur"] if v["hur"] in ANMAL_HUR else ""
+    v["lost"] = v["lost"] if v["lost"] in ANMAL_LOST else ""
     if form.get("webbplats"):  # syns inte för människor; bara robotar fyller i det
         return v, "Anmälan kunde inte skickas.", "vad"
     if len(v["vad"]) < 10:
@@ -697,7 +722,7 @@ def anmal_las(form):
         return v, "Välj vem du är.", "roll"
     if v["roll"] == "Personal" and len(v["namn"]) < 3:
         return v, "Skriv ditt namn, så att elevhälsan kan fråga dig mer.", "namn"
-    for k, gr in (("namn", 200), ("kontakt", 300), ("vad", 8000)):
+    for k, gr in (("namn", 200), ("kontakt", 300), ("vad", 8000), ("samtal", 4000)):
         if len(v[k]) > gr:
             return v, "Texten är för lång.", k
     return v, None, None
@@ -708,7 +733,14 @@ def anmal_markdown(v, nu):
     rad = lambda e, x: f"**{e}:** {x}  \n" if x else ""  # noqa: E731
     return (f"# Anmälan till elevhälsan\n\nKom in via webbformuläret {nu.strftime('%Y-%m-%d %H.%M')}.\n\n"
             + rad("Anmäld av", (v["namn"] or "Utan namn") + f" ({v['roll'].lower()})") + rad("Kontakt", v["kontakt"])
-            + f"\n## Anmälarens egna ord\n\n{v['vad']}\n")
+            + f"\n## Anmälarens egna ord\n\n{anmal_text(v)}\n")
+
+
+def anmal_text(v):
+    """Anmälarens ord med svaren på de frivilliga frågorna (användaren 2026-10-26). Det är det AI-stödet läser."""
+    return (v["vad"] + (f"\n\nHur anmälaren fick veta det: {v['hur']}" if v.get("hur") else "")
+            + (f"\n\nSamtal med eleverna: {v['samtal']}" if v.get("samtal") else "")
+            + (f"\n\nÄr det löst: {v['lost']}" if v.get("lost") else ""))
 
 
 def anmal_skapa(conn, store, v, nu=None):
@@ -722,7 +754,7 @@ def anmal_skapa(conn, store, v, nu=None):
     from .db import logg
     nu = nu or _nu()
     rubrik = ANMAL_RUBRIK["OVRIGT"]
-    sokt = v["vad"] + (" " + v["namn"] if v["roll"] == "Personal" else "")
+    sokt = anmal_text(v) + (" " + v["namn"] if v["roll"] == "Personal" else "")
     personer, oklara = hitta_personer(conn, sokt)
     klasser = _klasser(conn, personer)
     hid = ingest(conn, store, pdf_fran_markdown(anmal_markdown(v, nu)), f"anmalan_{nu.strftime('%Y-%m-%d')}.pdf",
@@ -739,7 +771,11 @@ def anmal_skapa(conn, store, v, nu=None):
     ids = _lagg_deltagare(conn, aid, personer, oklara, ("SYSTEM", None), rubrik=rubrik)
     # Anmälarens egna ord står kvar ordagrant (original), så att mottagaren kan dubbelkolla AI-stödets sortering.
     # "vad" förifyller det första formuläret tills AI-stödet har sorterat.
-    anm = {"original": v["vad"], "roll": v["roll"], "vad": v["vad"], "at": nu.isoformat(timespec="seconds")}
+    from .service import _epost_adress
+    anm = {"original": anmal_text(v), "roll": v["roll"], "vad": v["vad"], "at": nu.isoformat(timespec="seconds")}
+    if v["roll"] == "Personal" and _epost_adress(v["kontakt"]):
+        # Personalens e-post: AI-stödet kan be om en komplettering med en säker länk (eht_komplettera, 2026-10-26).
+        anm["epost"] = _epost_adress(v["kontakt"])
     with conn:
         conn.executemany("UPDATE arende SET anmalan_data = ? WHERE id = ?", [(json.dumps(anm, ensure_ascii=False), i) for i in ids])
     nr = conn.execute("SELECT arende_nr FROM arende WHERE id = ?", (aid,)).fetchone()[0]
@@ -963,6 +999,22 @@ def register(app):
         finally:
             conn.close()
 
+    @app.get("/api/eht/arenden/{id}/uppgifter/{uid}/ai-lage")
+    async def eht_uppgift_ai_lage(request: Request, id: int, uid: int):
+        """Fyller AI-stödet i formuläret just nu? Sidan frågar var 5:e sekund medan det pågår: 204 så länge, sedan
+        HX-Refresh så att förslaget syns (användaren 2026-10-26, i stället för "Ladda om sidan om en minut")."""
+        from . import eht_ai
+        user_for(request)
+        conn = get_db()
+        try:
+            _arende(conn, id, oppet=False)
+            _uppgift(conn, id, uid)
+        finally:
+            conn.close()
+        if uid in eht_ai.PAGAR:
+            return Response(status_code=204)
+        return Response("", headers={"HX-Refresh": "true"})
+
     @app.get("/eht/arenden/{id}/uppgifter/{uid}")
     async def eht_uppgift_sida(request: Request, id: int, uid: int):
         from .service import deltagar_lista
@@ -1023,6 +1075,10 @@ def register(app):
         conn = get_db()
         try:
             arende = _arende(conn, id)
+            # Sparades det som stod ifyllt (AI-stödets förslag eller anmälan) utan ändring, har steget inget nytt att
+            # lägga till: då fyller AI-stödet inte i nästa steg igen (användaren 2026-10-26: "kaka på kaka").
+            visat, kalla = forifyll(conn, arende, u)
+            oandrat = kalla in ("AI", "ANMALAN", "ARENDET") and _likt(data, visat)
             if utkast:
                 with conn:
                     _spara_data(conn, uid, {**u["data_"], "utkast": data, "utkast_av": "ANVANDARE",
@@ -1042,7 +1098,7 @@ def register(app):
                 folj_lagen(conn, id, user["id"])
             # Nästa steg fylls i igen med det som det här steget lade till (användaren 2026-10-24).
             return JSONResponse({"ok": True, "text": resultat}, headers={"HX-Redirect": f"/eht/arenden/{id}#uppgifter"},
-                                background=_fyll_direkt(id))
+                                background=_fyll_direkt(id, bara_tomma=oandrat))
         finally:
             conn.close()
 
@@ -1134,7 +1190,8 @@ def register(app):
     # --- Anmälan utan konto -------------------------------------------------------------------------------------
     def _anmal_sida(request, conn, v=None, fel=None, falt=None, status=200):
         html = render_template("anmal.html", {
-            "active": "anmal", "user": None, "v": v or {}, "fel": fel, "falt": falt, "roller": ANMALARE})
+            "active": "anmal", "user": None, "v": v or {}, "fel": fel, "falt": falt, "roller": ANMALARE,
+            "anmal_hur": ANMAL_HUR, "anmal_lost": ANMAL_LOST})
         return Response(html, media_type="text/html", status_code=status, headers={"X-Robots-Tag": "noindex"})
 
     @app.get("/anmal")
@@ -1184,6 +1241,83 @@ def register(app):
         html = render_template("anmal_klar.html", {"active": "anmal", "user": None, "nr": nr, "mejlat": mejlat,
                                                    "kontakt": v["kontakt"]})
         return Response(html, media_type="text/html", headers={"X-Robots-Tag": "noindex"}, background=sortera)
+
+    _KOMPL_SENASTE = {}  # ip -> tidpunkter (i minnet)
+
+    def _kompl_sida(mall, ctx, status=200):
+        html = render_template(mall, {"active": "anmal", "user": None, **ctx})
+        # Koden i adressen ska inte följa med till andra sidor eller sparas (Referrer-Policy, Cache-Control).
+        return Response(html, media_type="text/html", status_code=status,
+                        headers={"X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer", "Cache-Control": "no-store"})
+
+    @app.get("/komplettera/{token}")
+    async def komplettera_sida(request: Request, token: str):
+        """Sidan bakom länken i mejlet till anmälaren (eht_komplettera). Utan inloggning; bara frågorna."""
+        from . import eht_komplettera
+        conn = get_db()
+        try:
+            k = eht_komplettera.hitta(conn, token)
+        finally:
+            conn.close()
+        if not k:
+            return _kompl_sida("komplettera.html", {"k": None}, 404)
+        return _kompl_sida("komplettera.html", {"k": k, "token_url": token})
+
+    @app.post("/komplettera/{token}")
+    async def komplettera_svara(request: Request, token: str):
+        """Anmälaren svarar, eller säger att hen inte har mer att lägga till. Länken gäller bara en gång."""
+        import time
+        from . import eht_komplettera, eht_ai
+        from .api import get_store
+        from starlette.background import BackgroundTasks
+        ip = request.client.host if request.client else "?"
+        t = time.time()
+        senaste = [x for x in _KOMPL_SENASTE.get(ip, []) if t - x < 3600]
+        if len(senaste) >= 20:
+            return _kompl_sida("komplettera.html", {"k": None}, 429)
+        _KOMPL_SENASTE[ip] = senaste + [t]
+        form = await request.form()
+        conn = get_db()
+        try:
+            k = eht_komplettera.hitta(conn, token)
+            if not k:
+                return _kompl_sida("komplettera.html", {"k": None}, 404)
+            nej = str(form.get("val") or "") == "nej"
+            svar = [str(form.get(f"svar-{i}") or "").strip()[:4000] for i in range(len(k["fragor_"]))]
+            ovrigt = str(form.get("ovrigt") or "").strip()[:4000]
+            if not nej and not any(svar) and not ovrigt:
+                return _kompl_sida("komplettera.html", {"k": k, "token_url": token, "fel": "Skriv ett svar, eller klicka "
+                                                        "Jag har inget mer att lägga till."}, 400)
+            ids = eht_komplettera.svara(conn, get_store(), k, svar, ovrigt, nej)
+        finally:
+            conn.close()
+        # Svaret är nytt underlag: AI-stödet fyller i formulären igen (bara de som ingen människa har sparat).
+        bg = BackgroundTasks()
+        if not nej:
+            for aid in ids:
+                bg.add_task(eht_ai.fyll_arende, aid)
+        resp = _kompl_sida("komplettera_klar.html", {"nej": nej})
+        resp.background = bg
+        return resp
+
+    @app.post("/api/eht/arenden/{id}/komplettering")
+    async def eht_be_om_komplettering(request: Request, id: int):
+        """Elevhälsan ber anmälaren (personal) om mer information, med en säker länk i ett mejl (eht_komplettera)."""
+        from . import eht_komplettera
+        user = user_for(request)
+        if user.get("visa_som_av"):
+            raise HTTPException(403, "Du ser Autodiarium som någon annan och kan inte ändra ärendet.")
+        form = await request.form()
+        fragor = [x for x in str(form.get("fragor") or "").splitlines() if x.strip()]
+        conn = get_db()
+        try:
+            _arende(conn, id)
+            token, hinder = eht_komplettera.skapa(conn, id, fragor, av="ANVANDARE", aktor_id=user["id"])
+        finally:
+            conn.close()
+        if hinder:
+            raise HTTPException(400, hinder)
+        return Response(status_code=204, headers={"HX-Refresh": "true"})
 
     @app.post("/api/eht/arenden/{id}/sortera")
     async def eht_sortera(request: Request, id: int):

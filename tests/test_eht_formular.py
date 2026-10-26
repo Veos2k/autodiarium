@@ -211,7 +211,9 @@ def test_ai_fyller_i_inom_formularet(env):
 
 def test_atgarderna_ar_inte_det_som_redan_gjordes_pa_plats(env):
     """Användaren 2026-10-25: i de flesta fall löser personalen händelsen direkt; det ska inte bli nya åtgärder.
-    AI-stödet får skriva varför inga åtgärder behövs."""
+    Användaren 2026-10-26: tillsägelsen och samtalet direkt vid händelsen "borde stå som åtgärd. Ingen ytterliagre åtgärd
+    behöver genomföras." Förut lämnade AI-stödet åtgärderna tomma; nu står det som gjordes som en åtgärd med Läge Redan
+    gjord, och den blir en uppgift som redan är klar, aldrig en försenad. En elev blir aldrig den som gör åtgärden."""
     from diarium import eht_ai
     client, db = env
     logga_in(client, "EHT")
@@ -223,12 +225,31 @@ def test_atgarderna_ar_inte_det_som_redan_gjordes_pa_plats(env):
         if "pastaenden" in schema["properties"]:
             return {"pastaenden": [], "andringar": []}
         sett["prompt"], sett["schema"], sett["system"] = prompt, schema, system
-        return {"atgarder": [], "inga": "Personalen sa till eleverna direkt och de städade upp. Inget mer behövs."}
+        return {"atgarder": [{"atgard": "Egen åtgärd", "egen": "Tillsägelse och samtal med eleverna direkt",
+                              "vem": "Ola Idrott", "gjord": "Redan gjord", "senast": "2026-10-20"},
+                             {"atgard": "Egen åtgärd", "egen": "Städa matsalen", "vem": "Vera Vaskadotter",
+                              "gjord": "Ska göras", "senast": "2026-10-30"}],
+                "inga": "Ingen ytterligare åtgärd behövs. Händelsen löstes på plats."}
     os.environ["DIARIUM_DB"] = db
     assert asyncio.run(eht_ai.fyll_uppgift(uid, llm)) is True
     assert set(sett["schema"]["properties"]) == {"atgarder", "inga"}
-    assert "lämna 'atgarder' tom" in sett["prompt"] and "direkt vid händelsen" in sett["system"]
-    assert sida(client, aid, uid).find("textarea", attrs={"name": "inga"}).get_text().startswith("Personalen sa till")
+    assert "Redan gjord" in sett["prompt"] and "Ingen ytterligare åtgärd behövs" in sett["prompt"]
+    assert "direkt vid händelsen" in sett["system"]
+    s = sida(client, aid, uid)
+    assert s.find("textarea", attrs={"name": "inga"}).get_text().startswith("Ingen ytterligare åtgärd")
+    assert s.find("input", attrs={"name": "atgarder-0-vem"})["value"] == "Ola Idrott"
+    assert s.find("select", attrs={"name": "atgarder-0-gjord"}).find("option", selected=True).get_text() == "Redan gjord"
+    assert s.find("input", attrs={"name": "atgarder-1-vem"})["value"] == "", "en elev gör aldrig åtgärden"
+    # Spara: den gjorda åtgärden blir en klar uppgift, den andra en öppen.
+    r = skicka(client, aid, uid, {"inga": "Ingen ytterligare åtgärd behövs.",
+                                  "atgarder-0-atgard": "Egen åtgärd", "atgarder-0-egen": "Tillsägelse och samtal direkt",
+                                  "atgarder-0-vem": "Ola Idrott", "atgarder-0-gjord": "Redan gjord",
+                                  "atgarder-0-senast": "2026-10-20"})
+    assert r.status_code == 200, r.text[:300]
+    assert "1 åtgärd var redan gjord" in r.json()["text"]
+    klar = rader(db, "SELECT klar_at IS NOT NULL FROM arende_uppgift WHERE arende_id = ? AND text LIKE 'Åtgärd: Tillsägelse%'",
+                 (aid,))
+    assert klar == 1, "den gjorda åtgärden är en klar uppgift, inte en försenad"
 
 
 def test_fel_roll_och_fel_arende(env):

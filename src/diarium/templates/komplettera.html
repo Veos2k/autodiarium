@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Komplettera anmälan – Autodiarium{% endblock %}
+{% block heading %}Komplettera din anmälan{% endblock %}
+{# Sidan bakom länken i mejlet till anmälaren (eht_komplettera.py, användaren 2026-10-26). Utan inloggning, och utan
+   anmälan eller ärendet: bara frågorna (namn utbytta), datumet och numret. Fungerar utan JavaScript. #}
+{% block content %}
+<section class="kort eht-sektion fas-ram fas-in anmal-enkel" aria-labelledby="kompl-rubrik">
+{% if not k %}
+<h2 id="kompl-rubrik">Länken gäller inte</h2>
+<p class="notis" id="kompl-ogiltig">Länken är redan använd, för gammal eller fel. Vill du berätta mer, kontakta elevhälsan eller rektorn direkt.</p>
+{% else %}
+<h2 id="kompl-rubrik">Elevhälsan vill veta lite mer</h2>
+<p class="ledtext">Elevhälsan har läst anmälan du skickade {{ k.anmald }} (nummer {{ k.arende_nr }}) och har några frågor.
+Svara på det du vet. Det gör inget om du inte vet allt.</p>
+{% if fel %}<p class="fel" role="alert">{{ fel }}</p>{% endif %}
+<form method="post" action="/komplettera/{{ token_url }}" class="anmal-form" id="kompl-form" novalidate>
+    {% for f in k.fragor_ %}
+    <div class="form-row"><label for="svar-{{ loop.index0 }}">{{ f }}</label>
+        <textarea id="svar-{{ loop.index0 }}" name="svar-{{ loop.index0 }}" rows="3" maxlength="4000"></textarea></div>
+    {% endfor %}
+    <div class="form-row"><label for="ovrigt">Något mer du vill berätta? (frivilligt)</label>
+        <textarea id="ovrigt" name="ovrigt" rows="3" maxlength="4000"></textarea></div>
+    <div class="knapprad">
+        <button type="submit" name="val" value="svara">Skicka svaret</button>
+        <button type="submit" name="val" value="nej" class="sekundar">Jag har inget mer att lägga till</button>
+    </div>
+    <p class="ledtext anmal-efter">Svaret blir en handling hos skolan, precis som anmälan, och bara elevhälsan och rektorn
+    läser det. Länken går bara att använda en gång.</p>
+</form>
+{% endif %}
+</section>
+{% endblock %}
