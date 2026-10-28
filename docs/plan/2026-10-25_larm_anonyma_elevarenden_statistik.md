@@ -105,3 +105,8 @@ det, och alltid när Larm har markerats vid registreringen.
     `eleven`). Sparar elevhälsan Följ upp får anmälaren inga fler påminnelser.
   - Tester: `test_eht_uppfoljning.py`; `test_eht_anmal.py`, `test_eht_ai_ruta.py` och `test_eht_komplettera.py`
     ändrade med skäl.
+- Q5 (användaren 2026-10-28, "Ja, de ska godkännas automatiskt"): handlingar som elevhälsans formulär sparar i ett
+  elevärende godkänns automatiskt när AI-stödet har klassat dem (`service.eht_formular_handling`), också när
+  inställningen `auto_godkann` är av. Registratorn har dem inte under Att granska. Anmälan på webben och svaren från
+  anmälaren granskas som förut, och det öppna diariet kräver fortfarande en människas godkännande. Test:
+  `test_eht_auto_godkann.py`.

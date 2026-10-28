@@ -275,7 +275,7 @@ A document: one row per registered document. The number (`lopnr`/`id`) is never 
 | `handlingstyp` | The type of record in the plan (a row under the process); its retention decides `bevaras_till`. Empty: the longest retention in the process, so nothing is disposed of too early |
 | `kalla_ref` | The e-mail `Message-ID`, used to avoid registering the same e-mail twice |
 | `granskad_av` | Who approved the details; empty means *to review* |
-| `auto_godkand_at` | When the AI's suggestions were approved automatically (setting `auto_godkann`). Then `granskad_av` is `AI-stödet (automatiskt)`, and the document is not shown in the open diary until a person approves it, which clears this column |
+| `auto_godkand_at` | When the AI's suggestions were approved automatically (setting `auto_godkann`, or always for a document saved by a student health form, 2026-10-28). Then `granskad_av` is `AI-stödet (automatiskt)`, and the document is not shown in the open diary until a person approves it, which clears this column |
 | `bevaras_till` | Earliest disposal date; empty means kept forever |
 | `gallrad_at` | When it was disposed of. The row stays; the files and personal data are removed. |
 | `makulerad_at` | When it was voided, with the reason in `makulerad_orsak` |

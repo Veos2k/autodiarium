@@ -523,6 +523,8 @@ def klassa(conn, handling_id, avsikt, allman_status, process_kod,
         begaran_tidsmal_uppdatera_for_handling(conn, handling_id, aktor)
         if aktor[0] == "AI" and auto_godkann_pa(conn):
             auto_godkann(conn, handling_id, aktor)
+        elif aktor[0] == "AI" and eht_formular_handling(conn, handling_id):
+            auto_godkann(conn, handling_id, aktor, "Formulär i elevärende godkänns automatiskt (användaren 2026-10-28).")
     return handling_id
 
 
@@ -538,7 +540,18 @@ def auto_godkann_pa(conn) -> bool:
     return bool(r and r[0] == "pa")
 
 
-def auto_godkann(conn, handling_id, aktor=("AI", "AI")):
+def eht_formular_handling(conn, handling_id) -> bool:
+    """Handlingen är ett formulär som någon i elevhälsan eller rektorn fyllde i och sparade i ett elevärende
+    (eht._spara_handling). Användaren 2026-10-28: de godkänns automatiskt, oavsett inställningen; registratorn behöver
+    inte granska dem. Det öppna diariet kräver ändå en människas godkännande (bladdra.villkor)."""
+    from .eht_mallar import MALLAR
+    r = conn.execute("SELECT h.kanal, h.riktning, h.beskrivning, a.typ FROM handling h JOIN arende a ON a.id = h.arende_id "
+                     "WHERE h.id = ?", (handling_id,)).fetchone()
+    return bool(r and r["kanal"] == "EGEN" and r["riktning"] == "UPPRATTAD" and r["typ"] in ELEVARENDE_TYPER
+                and r["beskrivning"] in {m["dokument"] for m in MALLAR.values() if m.get("dokument")})
+
+
+def auto_godkann(conn, handling_id, aktor=("AI", "AI"), orsak="Automatiskt godkännande är på i Inställningar."):
     """Godkänn AI-stödets förslag automatiskt. Anroparen har en öppen transaktion (with conn)."""
     nu = stockholm_now().isoformat()
     if conn.execute("UPDATE handling SET granskad_av = ?, granskad_at = ?, auto_godkand_at = ? WHERE id = ? "
@@ -546,7 +559,7 @@ def auto_godkann(conn, handling_id, aktor=("AI", "AI")):
                     (AUTO_GODKAND_AV, nu, nu, handling_id)).rowcount:
         logg(conn, aktor[0], "UPDATE", "handling", handling_id,
              efter=json.dumps({"granskad_av": AUTO_GODKAND_AV, "automatiskt": True}, ensure_ascii=False),
-             orsak="Automatiskt godkännande är på i Inställningar.", aktor_id=aktor[1])
+             orsak=orsak, aktor_id=aktor[1])
 
 
 # --- AI:s nattliga sekretessprövning ---------------------------------------------------------------------------
