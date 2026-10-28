@@ -2347,11 +2347,6 @@ meter.andel { width: 6rem; height: .7rem; vertical-align: middle; }
 /* Anmälan med AI först (2026-10-24): ett stort textfält, vem du är, resten frivilligt. */
 .anmal-fara { border-left: 4px solid var(--danger); }
 .anmal-enkel textarea { min-height: 11rem; font-size: 1.02rem; }
-fieldset.anmal-roll { border: 0; padding: 0; margin: 0 0 1rem; }
-fieldset.anmal-roll > legend { font-weight: 600; margin-bottom: .45rem; }
-details.anmal-kontakt { margin: 0 0 1rem; }
-details.anmal-kontakt > summary { cursor: pointer; font-weight: 600; color: var(--primary); }
-details.anmal-kontakt[open] > summary { margin-bottom: .6rem; }
 .anmal-efter { margin-top: 1rem; font-size: .9rem; }
 /* Ärendesidan: anmälarens egna ord och AI-stödets sortering. */
 .anmal-original { white-space: pre-wrap; margin: .3rem 0 1rem; padding: .75rem 1rem; border-left: 4px solid var(--border);
@@ -2466,3 +2461,9 @@ details.anmal-mer textarea { min-height: 5rem; }
 .anmal-kompl-rad ul { margin: .2rem 0 0 1.1rem; padding: 0; }
 details.anmal-kompl-ny > summary { cursor: pointer; font-weight: 600; color: var(--primary); }
 details.anmal-kompl-ny[open] > summary { margin-bottom: .6rem; }
+
+/* Anmälan 2026-10-26: Har det upphört? är obligatoriskt; dagen för uppföljningen bara när det inte har upphört. */
+fieldset.anmal-lost { margin-top: .4rem; }
+.anmal-form:has(input[data-upphort]:checked) .anmal-uppf { display: none; }
+.anmal-uppf input[type=date], .anmal-epost input[type=email] { max-width: 22rem; }
+.anmal-uppf .hjalp, .anmal-epost .hjalp { margin: .1rem 0 .35rem; }

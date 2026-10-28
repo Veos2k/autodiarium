@@ -216,8 +216,8 @@ GRUND_RAD = (
     "- motivering: varför, med rubrikerna \"Det som talar för:\", \"Det som talar emot:\" och \"Skolans "
     "slutsats:\", och bara med det som står i underlaget. Frågade eller pratade personalen med eleverna vid "
     "händelsen är det en utredning som redan är gjord: skriv aldrig att utredningen inte har börjat. Löstes händelsen "
-    "på plats och visar underlaget inget mer (ingen säger att det fortsätter, eller det går inte att veta vem som "
-    "kände sig kränkt), skriv i Skolans slutsats att ingen ytterligare utredning behövs, och varför.\n")
+    "på plats och visar underlaget inget mer (ingen säger att det fortsätter, anmälaren skriver att det har "
+    "upphört, eller det går inte att veta vem som kände sig kränkt), skriv i Skolans slutsats att ingen ytterligare utredning behövs, och varför.\n")
 
 # Åtgärderna (användaren 2026-10-26): "en åtgärd utfördes direkt vid händelsen och det var tillsägelse och samtalet
 # med eleverna i direkt anslutning till händelsen och de borde stå som åtgärd. Ingen ytterligare åtgärd behöver
@@ -451,8 +451,8 @@ def _anmal_kalla(conn, aid, anm, idag):
 # Frågor till anmälaren (användaren 2026-10-26: "om den tycker det saknas information, skickar en länk till lärarens
 # e-post"). Bara när anmälaren är personal och skrev sin e-post (eht_komplettera).
 KOMPL_RAD = ("Skriv i 'saknas' högst tre korta frågor till anmälaren om det som saknas och som skolan behöver för att "
-             "förstå vad som hände: vem det gäller, när och var, vad som hände, vad som sades och gjordes på plats, och "
-             "om det är löst eller behöver följas upp. Fråga bara om det som verkligen saknas, särskilt när händelsen "
+             "förstå vad som hände: vem det gäller, när och var, vad som hände, och vad som sades och gjordes på plats "
+             "(om det har upphört svarar anmälaren alltid i anmälan). Fråga bara om det som verkligen saknas, särskilt när händelsen "
              "verkar allvarlig eller upprepad. Skriv inga namn i frågorna (skriv \"eleven\" eller \"eleverna\"). Tom "
              "lista om anmälan räcker.\n")
 

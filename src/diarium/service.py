@@ -942,14 +942,21 @@ def _lagg_uppgiftsmall(conn, arende_id, typ, nu, aktor, ansvarig=None):
     conn.execute("UPDATE arende SET tilldelad_id = ? WHERE id = ?", (ansvarig, arende_id))
     if conn.execute("SELECT 1 FROM arende_uppgift WHERE arende_id = ?", (arende_id,)).fetchone():
         return
-    from .eht import lagen_kraver
+    from .eht import lagen_kraver, UPPHORT
+    anm = json.loads(conn.execute("SELECT anmalan_data FROM arende WHERE id = ?", (arende_id,)).fetchone()[0] or "{}")
     for text, dagar, mall, vem in UPPGIFTSMALLAR.get(typ, ()):
+        # Anmälan på webben (användaren 2026-10-26): har kränkningen upphört enligt anmälaren behövs ingen uppföljning;
+        # annars är Följ upp klar senast den dag anmälaren valde.
+        if mall.startswith("FOLJ_UPP") and anm.get("lost") == UPPHORT:
+            continue
         # Anmäl till huvudmannen bara när lagen kräver det (skollagen 6 kap. 10 §, användaren 2026-10-25), eller när
         # anmälan redan är gjord. Står det klart senare läggs steget till då (eht.folj_lagen).
         if mall == "ANMAL_HUVUDMAN" and not lagen_kraver(conn, arende_id) and not conn.execute(
                 "SELECT 1 FROM huvudman_anmalan WHERE arende_id = ? AND sort = 'KRANKNING'", (arende_id,)).fetchone():
             continue
         dag = arbetsdagar_fram(nu, dagar).strftime("%Y-%m-%d")
+        if mall.startswith("FOLJ_UPP") and anm.get("uppfoljning"):
+            dag = anm["uppfoljning"]
         gor = (rektor_id(conn) or ansvarig) if vem == "rektor" else ansvarig
         cur = conn.execute(
             "INSERT INTO arende_uppgift (arende_id, text, ansvarig, tidsmal_at, skapad_av, skapad_at, mall) "
@@ -2195,6 +2202,7 @@ NOTIS_TEXT = {
     "eht_ny_anmalan": "En ny anmälan om en elev har kommit in. Ta ärendet i EHT.",
     "eht_komplettering": "Anmälaren har svarat på elevhälsans frågor. Läs svaret i ärendet.",
     "eht_komplettering_nej": "Anmälaren har inget mer att lägga till i anmälan.",
+    "eht_uppfoljning_svar": "Anmälaren har följt upp: svaret står i steget Följ upp.",
     "eht_larm": "Elevhälsan larmar om ett allvarligt elevärende. Läs i ärendet.",
     "huvudman_krankning": "Rektorn har anmält en kränkning till huvudmannen.",
     "huvudman_franvaro": "Rektorn har anmält att en utredning av en elevs frånvaro har börjat.",

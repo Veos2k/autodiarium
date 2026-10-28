@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Komplettera anmälan – Autodiarium{% endblock %}
-{% block heading %}Komplettera din anmälan{% endblock %}
+{% block heading %}{% if k and k.sort == "UPPFOLJNING" %}Följ upp din anmälan{% else %}Komplettera din anmälan{% endif %}{% endblock %}
 {# Sidan bakom länken i mejlet till anmälaren (eht_komplettera.py, användaren 2026-10-26). Utan inloggning, och utan
    anmälan eller ärendet: bara frågorna (namn utbytta), datumet och numret. Fungerar utan JavaScript. #}
 {% block content %}
@@ -8,6 +8,23 @@
 {% if not k %}
 <h2 id="kompl-rubrik">Länken gäller inte</h2>
 <p class="notis" id="kompl-ogiltig">Länken är redan använd, för gammal eller fel. Vill du berätta mer, kontakta elevhälsan eller rektorn direkt.</p>
+{% elif k.sort == "UPPFOLJNING" %}
+{# Uppföljningen (användaren 2026-10-26): anmälaren svarar om det har upphört. Svaret förifyller steget Följ upp. #}
+<h2 id="kompl-rubrik">Hur är det nu?</h2>
+<p class="ledtext">Du anmälde {{ k.anmald }} (nummer {{ k.nr_lista|join(", ") }}) och planerade att följa upp {{ k.planerad }}.
+Elevhälsan vill veta hur det är nu.</p>
+{% if fel %}<p class="fel" role="alert" id="fel-fungerar">{{ fel }}</p>{% endif %}
+<form method="post" action="/komplettera/{{ token_url }}" class="anmal-form" id="kompl-form" novalidate>
+    <fieldset class="anmal-val"><legend>{{ fraga }} *</legend>
+        <div class="urval-chips">
+        {% for x in fungerar %}<label class="urval-chip"><input type="radio" name="fungerar" value="{{ x }}" required> <span>{{ x }}</span></label>{% endfor %}
+        </div></fieldset>
+    <div class="form-row"><label for="ovrigt">Hur är det nu? Vad har du sett eller hört? (frivilligt)</label>
+        <textarea id="ovrigt" name="ovrigt" rows="4" maxlength="4000" placeholder="Till exempel: Jag pratade med Sara i dag. Hon säger att det har slutat."></textarea></div>
+    <div class="knapprad"><button type="submit" name="val" value="svara">Skicka svaret</button></div>
+    <p class="ledtext anmal-efter">Svaret blir en handling hos skolan, och bara elevhälsan och rektorn läser det. Länken går
+    bara att använda en gång.</p>
+</form>
 {% else %}
 <h2 id="kompl-rubrik">Elevhälsan vill veta lite mer</h2>
 <p class="ledtext">Elevhälsan har läst anmälan du skickade {{ k.anmald }} (nummer {{ k.arende_nr }}) och har några frågor.

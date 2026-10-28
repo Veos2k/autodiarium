@@ -4,7 +4,8 @@ Vägarna ligger under /eht och /api/eht, så att EHT-grinden (auth.EHT_VAGAR) sl
 Rektorn (BESLUTSFATTARE) och elevhälsoteamet (EHT) arbetar här; ingen annan roll (E1).
 """
 import json
-from datetime import datetime
+import re
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException, Request, Response
@@ -50,6 +51,16 @@ def forifyll(conn, arende, uppgift):
     d = uppgift["data_"]
     if d.get("varden"):
         return M.normalisera(mall, d["varden"]), "GJORD"
+    # Anmälaren har följt upp med länken i kvittot (eht_komplettera, användaren 2026-10-26): svaret står i Följ upp,
+    # ifyllt av koden (inte AI-stödet), också över AI-stödets utkast. En människas utkast ändras inte.
+    svar = json.loads(arende.get("anmalan_data") or "{}").get("uppfoljning_svar")
+    if (mall.startswith("FOLJ_UPP") and svar and svar.get("fungerar") in M.FUNGERAR
+            and not (d.get("utkast") and d.get("utkast_av") != "AI")):
+        varden = {**M.tomma_varden(mall), **(d.get("utkast") or {})}
+        varden["fungerar"] = svar["fungerar"]
+        varden["eleven"] = (f"Anmälaren svarade {str(svar.get('at') or '')[:10]}: {svar['fungerar']}."
+                            + (f" {svar['text']}" if svar.get("text") else ""))
+        return M.normalisera(mall, varden), "ANMALAN"
     if d.get("utkast"):
         return M.normalisera(mall, {**M.tomma_varden(mall), **d["utkast"]}), d.get("utkast_av")
     varden = M.tomma_varden(mall)
@@ -691,10 +702,11 @@ ANMAL_RUBRIK = {k: r for _, rader in ANMAL_GRUPPER for k, _, _, r in rader}
 ANMAL_HUR = tuple(k for k, typ in ANMAL_ARENDETYP.items() if typ == "KRANKNING")
 # Sorterna där skolans personal också måste göra en orosanmälan till socialtjänsten om ett barn kan fara illa.
 ANMAL_OROSANMALAN = ("SJALVSKADA", "HEMMET", "HEDER", "SEXUELLT", "ALKOHOL_DROGER", "KRIMINALITET", "EXTREMISM")
-ANMALARE = ("Personal", "Elev", "Vårdnadshavare", "Annan")
 # Frivilliga frågor i anmälan (användaren 2026-10-26): det AI-stödet behöver för att fylla i formulären.
 ANMAL_HUR = ("Jag såg det själv", "En elev berättade", "Någon annan berättade")
-ANMAL_LOST = ("Ja, det löstes på plats", "Nej, det behöver följas upp", "Vet inte")
+# Användaren 2026-10-26: anmälan säger alltid om kränkningen har upphört. Har den det behövs ingen uppföljning.
+ANMAL_LOST = ("Ja, det har upphört", "Nej, det behöver följas upp", "Vet inte")
+UPPHORT = ANMAL_LOST[0]
 _ANMAL_SENASTE = {}  # ip -> tidpunkter (i minnet; en omstart nollställer)
 
 
@@ -703,44 +715,102 @@ def anmal_pa(conn):
     return installning(conn, "eht_anmalan") != "av"
 
 
-def anmal_las(form):
+def anmal_las(form, idag=None):
     """Läs och pröva formuläret. Returnerar (v, fel, falt).
 
-    Användaren 2026-10-24: "väldigt få anmäler något om det ser avancerat och svårt ut". Bara det som anmälaren måste
-    skriva: vad som har hänt, med egna ord, och vem hen är. Namn och kontakt är frivilligt (personal skriver sitt namn).
-    Allt annat (sort, elever, när, var, hur) sorterar AI-stödet efteråt (eht_ai.sortera_anmalan)."""
-    v = {k: " ".join(str(form.get(k) or "").split()) for k in ("roll", "namn", "kontakt", "hur", "lost")}
+    Användaren 2026-10-24: "väldigt få anmäler något om det ser avancerat och svårt ut". Användaren 2026-10-26:
+    formuläret finns bara på intranätet för personalen. Vem är du? är bara e-postadressen (fornamn.efternamn@...);
+    namnet hittar koden (anmal_namn). Anmälan säger alltid om kränkningen har upphört: har den det behövs ingen
+    uppföljning, annars väljer anmälaren en dag för uppföljningen. Allt annat (sort, elever, när, var, hur) sorterar
+    AI-stödet efteråt (eht_ai.sortera_anmalan)."""
+    from datetime import date as _date
+    from .service import _epost_adress
+    v = {k: " ".join(str(form.get(k) or "").split()) for k in ("epost", "hur", "lost", "uppfoljning")}
     v["vad"] = str(form.get("vad") or "").strip()
     v["samtal"] = str(form.get("samtal") or "").strip()
     v["hur"] = v["hur"] if v["hur"] in ANMAL_HUR else ""
     v["lost"] = v["lost"] if v["lost"] in ANMAL_LOST else ""
+    v["roll"] = "Personal"
+    idag = idag or _nu().date()
     if form.get("webbplats"):  # syns inte för människor; bara robotar fyller i det
         return v, "Anmälan kunde inte skickas.", "vad"
     if len(v["vad"]) < 10:
         return v, "Berätta vad som har hänt. Några meningar räcker.", "vad"
-    if v["roll"] not in ANMALARE:
-        return v, "Välj vem du är.", "roll"
-    if v["roll"] == "Personal" and len(v["namn"]) < 3:
-        return v, "Skriv ditt namn, så att elevhälsan kan fråga dig mer.", "namn"
-    for k, gr in (("namn", 200), ("kontakt", 300), ("vad", 8000), ("samtal", 4000)):
+    if not v["lost"]:
+        return v, "Svara om det har upphört.", "lost"
+    if v["lost"] == UPPHORT:
+        v["uppfoljning"] = ""
+    else:
+        try:
+            dag = _date.fromisoformat(v["uppfoljning"])
+        except ValueError:
+            return v, "Välj vilken dag du följer upp.", "uppfoljning"
+        if not idag < dag <= idag + timedelta(days=120):
+            return v, "Välj en dag efter i dag och inom fyra månader.", "uppfoljning"
+    if len(v["epost"]) > 200 or _epost_adress(v["epost"]) != v["epost"]:
+        return v, "Skriv din e-postadress på jobbet, till exempel fornamn.efternamn@skolan.se.", "epost"
+    v["epost"] = v["epost"].lower()
+    for k, gr in (("vad", 8000), ("samtal", 4000)):
         if len(v[k]) > gr:
             return v, "Texten är för lång.", k
     return v, None, None
+
+
+def anmal_namn(conn, epost):
+    """Anmälarens namn: personen i skolans register (eller användaren) med e-postadressen, annars ur adressen
+    (fornamn.efternamn@ blir Fornamn Efternamn). Koden gör det, inte AI-stödet: det blir alltid samma svar."""
+    for sql in ("SELECT namn FROM person WHERE lower(epost) = ? AND aktiv = 1", "SELECT namn FROM anvandare WHERE lower(epost) = ?"):
+        r = conn.execute(sql, (epost.lower(),)).fetchone()
+        if r and r[0]:
+            return r[0]
+    lokal = re.sub(r"\d+", "", epost.split("@")[0])
+    delar = [d for d in re.split(r"[._]+", lokal) if d]
+    return " ".join("-".join(x[:1].upper() + x[1:] for x in d.split("-") if x) for d in delar) or epost
+
+
+def _anmal_doman(conn):
+    """Skolans e-postdomän, för exemplet i formuläret (huvudmannens e-post i inställningarna)."""
+    from .skolregister import installning
+    return (installning(conn, "huvudman_epost") or "").partition("@")[2] or "skolan.se"
+
+
+def anmal_kvitto(conn, aid, v):
+    """Kvittot till anmälaren (användaren 2026-10-26): alltid ärendets nummer, så att det är lätt att hänvisa till.
+    Har det inte upphört står den planerade uppföljningen i kvittot, med länken där anmälaren svarar
+    (eht_komplettera.skapa_uppfoljning). Inga namn eller detaljer om händelsen i mejlet. Returnerar (mejlat, nummer)."""
+    from . import eht_komplettera
+    nummer = eht_komplettera.nummer(conn, aid)
+    rad = (f"Ärendets nummer: {nummer[0]}" if len(nummer) == 1 else
+           f"Anmälan gäller {len(nummer)} elever, och varje elev har ett eget ärende. Ärendenas nummer: {', '.join(nummer)}")
+    if v["lost"] == UPPHORT:
+        uppf = "Du skrev att det har upphört. Då behövs ingen uppföljning från dig."
+    else:
+        token = eht_komplettera.skapa_uppfoljning(conn, aid, v["uppfoljning"])
+        uppf = (f"Du följer upp {v['uppfoljning']}. Svara då på en fråga: {eht_komplettera.UPPF_FRAGA.lower()} Du får en "
+                f"påminnelse dagen innan. Svara med den här länken (den går också att använda tidigare, en gång):\n\n"
+                f"{_lank('/komplettera/' + token)}" if token else "")
+    fel = _mejla(v["epost"], f"Kvitto: din anmälan har nummer {nummer[0]}",
+                 f"Tack. Din anmälan har kommit in till elevhälsan och rektorn.\n\n{rad}\n\nHänvisa till numret om du "
+                 f"kontaktar elevhälsan om anmälan.\n\n{uppf}\n\nElevhälsan hör av sig om de behöver veta mer. Svara inte "
+                 "på det här mejlet.", "Kvitto på anmälan")
+    return fel is None, nummer
 
 
 def anmal_markdown(v, nu):
     """Handlingen är bara det som kom in: anmälarens egna ord, ordagrant. AI-stödets sortering står i ärendet, inte här."""
     rad = lambda e, x: f"**{e}:** {x}  \n" if x else ""  # noqa: E731
     return (f"# Anmälan till elevhälsan\n\nKom in via webbformuläret {nu.strftime('%Y-%m-%d %H.%M')}.\n\n"
-            + rad("Anmäld av", (v["namn"] or "Utan namn") + f" ({v['roll'].lower()})") + rad("Kontakt", v["kontakt"])
+            + rad("Anmäld av", (v.get("namn") or "Utan namn") + f" ({v['roll'].lower()})") + rad("E-post", v.get("epost"))
             + f"\n## Anmälarens egna ord\n\n{anmal_text(v)}\n")
 
 
 def anmal_text(v):
-    """Anmälarens ord med svaren på de frivilliga frågorna (användaren 2026-10-26). Det är det AI-stödet läser."""
+    """Anmälarens ord med svaren på frågorna (användaren 2026-10-26). Det är det AI-stödet läser."""
     return (v["vad"] + (f"\n\nHur anmälaren fick veta det: {v['hur']}" if v.get("hur") else "")
             + (f"\n\nSamtal med eleverna: {v['samtal']}" if v.get("samtal") else "")
-            + (f"\n\nÄr det löst: {v['lost']}" if v.get("lost") else ""))
+            + (f"\n\nHar det upphört: {v['lost']}" if v.get("lost") else "")
+            + (f"\n\nUppföljning med anmälaren planerad: {v['uppfoljning']}" if v.get("uppfoljning") else ""))
+
 
 
 def anmal_skapa(conn, store, v, nu=None):
@@ -753,8 +823,9 @@ def anmal_skapa(conn, store, v, nu=None):
     from .service import arende_skapa, handling_koppla, pdf_fran_markdown, fts_uppdatera
     from .db import logg
     nu = nu or _nu()
+    v = {**v, "roll": "Personal", "namn": v.get("namn") or anmal_namn(conn, v["epost"])}
     rubrik = ANMAL_RUBRIK["OVRIGT"]
-    sokt = anmal_text(v) + (" " + v["namn"] if v["roll"] == "Personal" else "")
+    sokt = anmal_text(v) + " " + v["namn"]
     personer, oklara = hitta_personer(conn, sokt)
     klasser = _klasser(conn, personer)
     hid = ingest(conn, store, pdf_fran_markdown(anmal_markdown(v, nu)), f"anmalan_{nu.strftime('%Y-%m-%d')}.pdf",
@@ -771,11 +842,10 @@ def anmal_skapa(conn, store, v, nu=None):
     ids = _lagg_deltagare(conn, aid, personer, oklara, ("SYSTEM", None), rubrik=rubrik)
     # Anmälarens egna ord står kvar ordagrant (original), så att mottagaren kan dubbelkolla AI-stödets sortering.
     # "vad" förifyller det första formuläret tills AI-stödet har sorterat.
-    from .service import _epost_adress
-    anm = {"original": anmal_text(v), "roll": v["roll"], "vad": v["vad"], "at": nu.isoformat(timespec="seconds")}
-    if v["roll"] == "Personal" and _epost_adress(v["kontakt"]):
-        # Personalens e-post: AI-stödet kan be om en komplettering med en säker länk (eht_komplettera, 2026-10-26).
-        anm["epost"] = _epost_adress(v["kontakt"])
+    # Anmälarens e-post: kvittot, uppföljningen och frågor med en säker länk (eht_komplettera, 2026-10-26). lost:
+    # har det upphört; uppfoljning: dagen anmälaren följer upp (bara om det inte har upphört).
+    anm = {"original": anmal_text(v), "roll": v["roll"], "vad": v["vad"], "at": nu.isoformat(timespec="seconds"),
+           "epost": v["epost"], "anmalare": v["namn"], "lost": v["lost"], "uppfoljning": v["uppfoljning"]}
     with conn:
         conn.executemany("UPDATE arende SET anmalan_data = ? WHERE id = ?", [(json.dumps(anm, ensure_ascii=False), i) for i in ids])
     nr = conn.execute("SELECT arende_nr FROM arende WHERE id = ?", (aid,)).fetchone()[0]
@@ -1094,6 +1164,9 @@ def register(app):
                 _spara_data(conn, uid, {**u["data_"], "varden": data, "handling_id": hid, "av": user["id"],
                                         "at": _nu().isoformat(timespec="seconds"), "resultat": resultat})
             uppgift_klar(conn, id, uid, aktor=("ANVANDARE", str(user["id"])))
+            if u["mall"].startswith("FOLJ_UPP"):  # uppföljningen är gjord: anmälaren får inga fler påminnelser
+                from . import eht_komplettera
+                eht_komplettera.stang(conn, id, "UPPFOLJNING")
             if u["mall"] == "INFORMERA_REKTOR":  # nu står det vad kränkningen gäller (användaren 2026-10-25)
                 folj_lagen(conn, id, user["id"])
             # Nästa steg fylls i igen med det som det här steget lade till (användaren 2026-10-24).
@@ -1190,8 +1263,11 @@ def register(app):
     # --- Anmälan utan konto -------------------------------------------------------------------------------------
     def _anmal_sida(request, conn, v=None, fel=None, falt=None, status=200):
         html = render_template("anmal.html", {
-            "active": "anmal", "user": None, "v": v or {}, "fel": fel, "falt": falt, "roller": ANMALARE,
-            "anmal_hur": ANMAL_HUR, "anmal_lost": ANMAL_LOST})
+            "active": "anmal", "user": None, "v": v or {}, "fel": fel, "falt": falt,
+            "anmal_hur": ANMAL_HUR, "anmal_lost": ANMAL_LOST, "upphort": UPPHORT, "doman": _anmal_doman(conn),
+            "idag": _nu().strftime("%Y-%m-%d"), "imorgon": (_nu() + timedelta(days=1)).strftime("%Y-%m-%d"),
+            "om_tva_veckor": (_nu() + timedelta(days=14)).strftime("%Y-%m-%d"),
+            "senast": (_nu() + timedelta(days=120)).strftime("%Y-%m-%d")})
         return Response(html, media_type="text/html", status_code=status, headers={"X-Robots-Tag": "noindex"})
 
     @app.get("/anmal")
@@ -1224,22 +1300,15 @@ def register(app):
                 return _anmal_sida(request, conn, v, fel, falt, 400)
             _ANMAL_SENASTE[ip] = senaste + [t]
             aid, nr = anmal_skapa(conn, get_store(), v)
+            mejlat, nummer = anmal_kvitto(conn, aid, v)
         finally:
             conn.close()
         # AI-stödet sorterar anmälan när svaret har skickats: anmälaren väntar inte (användaren 2026-10-24).
         from starlette.background import BackgroundTask
         from . import eht_ai
         sortera = BackgroundTask(eht_ai.sortera_anmalan, aid)
-        # Mottagningsbevis: på skärmen, och med e-post om anmälaren skrev en adress.
-        from .service import _epost_adress
-        mejlat = False
-        if _epost_adress(v["kontakt"]):
-            mejlat = _mejla(v["kontakt"], f"Din anmälan har kommit in ({nr})",
-                            f"Tack. Din anmälan har kommit in till skolan och har nummer {nr}.\n\n"
-                            "Elevhälsan och rektorn har fått den och hör av sig om de behöver veta mer.",
-                            "Kvitto på anmälan") is None
-        html = render_template("anmal_klar.html", {"active": "anmal", "user": None, "nr": nr, "mejlat": mejlat,
-                                                   "kontakt": v["kontakt"]})
+        html = render_template("anmal_klar.html", {"active": "anmal", "user": None, "nr": nr, "nummer": nummer,
+                                                   "mejlat": mejlat, "epost": v["epost"], "v": v})
         return Response(html, media_type="text/html", headers={"X-Robots-Tag": "noindex"}, background=sortera)
 
     _KOMPL_SENASTE = {}  # ip -> tidpunkter (i minnet)
@@ -1261,7 +1330,7 @@ def register(app):
             conn.close()
         if not k:
             return _kompl_sida("komplettera.html", {"k": None}, 404)
-        return _kompl_sida("komplettera.html", {"k": k, "token_url": token})
+        return _kompl_sida("komplettera.html", {"k": k, "token_url": token, "fungerar": M.FUNGERAR, "fraga": eht_komplettera.UPPF_FRAGA})
 
     @app.post("/komplettera/{token}")
     async def komplettera_svara(request: Request, token: str):
@@ -1285,7 +1354,14 @@ def register(app):
             nej = str(form.get("val") or "") == "nej"
             svar = [str(form.get(f"svar-{i}") or "").strip()[:4000] for i in range(len(k["fragor_"]))]
             ovrigt = str(form.get("ovrigt") or "").strip()[:4000]
-            if not nej and not any(svar) and not ovrigt:
+            if k["sort"] == "UPPFOLJNING":
+                # Uppföljningen: har kränkningen upphört? Ett av svaren i steget Följ upp (eht_mallar.FUNGERAR).
+                nej, svar = False, [str(form.get("fungerar") or "")]
+                if svar[0] not in M.FUNGERAR:
+                    return _kompl_sida("komplettera.html", {"k": k, "token_url": token, "fungerar": M.FUNGERAR,
+                                                            "fraga": eht_komplettera.UPPF_FRAGA,
+                                                            "fel": "Svara om det har upphört."}, 400)
+            elif not nej and not any(svar) and not ovrigt:
                 return _kompl_sida("komplettera.html", {"k": k, "token_url": token, "fel": "Skriv ett svar, eller klicka "
                                                         "Jag har inget mer att lägga till."}, 400)
             ids = eht_komplettera.svara(conn, get_store(), k, svar, ovrigt, nej)
@@ -1293,10 +1369,10 @@ def register(app):
             conn.close()
         # Svaret är nytt underlag: AI-stödet fyller i formulären igen (bara de som ingen människa har sparat).
         bg = BackgroundTasks()
-        if not nej:
+        if not nej and k["sort"] != "UPPFOLJNING":  # uppföljningen förifyller koden (forifyll), inte AI-stödet
             for aid in ids:
                 bg.add_task(eht_ai.fyll_arende, aid)
-        resp = _kompl_sida("komplettera_klar.html", {"nej": nej})
+        resp = _kompl_sida("komplettera_klar.html", {"nej": nej, "sort": k["sort"], "svar": svar})
         resp.background = bg
         return resp
 

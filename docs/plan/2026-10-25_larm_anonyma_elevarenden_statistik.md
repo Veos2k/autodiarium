@@ -88,4 +88,20 @@ det, och alltid när Larm har markerats vid registreringen.
     en gång, stängs när ärendet avslutas; sidan visar bara frågorna (namn utbytta). Svaret blir en inkommen handling.
   - Tester: `test_eht_ai_ruta.py`, `test_eht_komplettera.py`, `test_eht_formular.py` (åtgärderna).
 - Fel under arbetet: mallar ändrades medan full71 körde. full71 räknas inte; full72 är den riktiga körningen.
-
+- Q1–Q4 (användaren 2026-10-26, anmälan bara för personalen och anmälarens uppföljning):
+  - Q1 "/anmal ligger bara på intranätet och är bara för anställda": Vem är du? och namnet är borta. I stället
+    e-postadressen på jobbet, obligatorisk. Namnet tar koden (`eht.anmal_namn`): personen eller användaren med adressen
+    i registret, annars `fornamn.efternamn@` med stor bokstav (också `-` i namnet).
+  - Q2 kvittot skickas alltid (`eht.anmal_kvitto`), med ärendets nummer, och alla nummer när anmälan gäller flera
+    elever. Inga namn eller detaljer i mejlet.
+  - Q3 "Har kränkningen upphört, eller är frågan löst?" är obligatorisk och står utanför de frivilliga frågorna (Ja,
+    det har upphört; Nej, det behöver följas upp; Vet inte). Ja: inget steg Följ upp (`_lagg_uppgiftsmall`), så att
+    ärendet kan avslutas när det är dokumenterat. Annars väljer anmälaren en dag (förslag: om två veckor, högst fyra
+    månader fram), och Följ upp är klart senast den dagen.
+  - Q4 uppföljningen med anmälaren: kvittot har en säker länk (`anmal_komplettering.sort = UPPFOLJNING`, samma säkerhet
+    som L6, giltig 30 dagar efter dagen). Agentens slinga påminner dagen före och dagen efter om svaret inte har kommit
+    (`eht_komplettera.paminn`, högst en gång i kvarten); varje påminnelse har en ny länk och den förra slutar gälla.
+    Svaret blir handlingen "Uppföljning från anmälaren" och förifyller Följ upp med kod, inte AI (`fungerar`,
+    `eleven`). Sparar elevhälsan Följ upp får anmälaren inga fler påminnelser.
+  - Tester: `test_eht_uppfoljning.py`; `test_eht_anmal.py`, `test_eht_ai_ruta.py` och `test_eht_komplettera.py`
+    ändrade med skäl.

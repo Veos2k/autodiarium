@@ -12,6 +12,11 @@ viktigt saknas, får anmälaren ett mejl med en länk. Elevhälsan kan också be
 - Mejlet innehåller bara länken (som alla mejl från elevhälsan).
 - Svaret blir en inkommen handling i ärendet (och i händelsens andra ärenden), som anmälan. Nekar anmälaren sparas
   bara det. Elevhälsan får en notis, och AI-stödet fyller i formulären igen med det nya underlaget.
+
+Uppföljningen (sort UPPFOLJNING, användaren 2026-10-26): skriver anmälaren att det inte har upphört, väljer hen en dag
+för uppföljningen. Kvittot har länken; anmälaren svarar "Har kränkningen upphört, eller är frågan löst?". Påminnelse
+dagen före och dagen efter om svaret inte har kommit (paminn, agentens slinga). Diariet har bara kodens hash, så en
+påminnelse har en ny länk och den gamla slutar gälla. Svaret förifyller steget Följ upp.
 """
 import hashlib
 import json
@@ -24,6 +29,8 @@ GILTIG_DAGAR = 14
 FRAGOR_MAX = 4
 LAGE = {"VANTAR": "väntar på svar", "BESVARAD": "svarade", "AVBOJD": "hade inget mer att lägga till",
         "STANGD": "länken stängdes"}
+UPPF_FRAGA = "Har kränkningen upphört, eller är frågan löst?"
+UPPF_EFTER_DAGAR = 30  # länken för uppföljningen gäller så länge efter den planerade dagen
 
 
 def _nu():
@@ -68,7 +75,7 @@ def kan_fraga(conn, aid):
         return None, "Anmälaren skrev ingen e-postadress, eller är inte personal."
     if a["status"] != "OPPEN":
         return None, "Ärendet är avslutat."
-    if any(k["status"] == "VANTAR" for k in lista(conn, aid)):
+    if any(k["status"] == "VANTAR" and k["sort"] == "KOMPLETTERING" for k in lista(conn, aid)):
         return None, "Anmälaren har redan fått en fråga som väntar på svar."
     return anm["epost"], None
 
@@ -115,7 +122,14 @@ def hitta(conn, token):
     if not r or r["status"] != "VANTAR" or r["arende_status"] != "OPPEN" or r["giltig_till"] < _nu().isoformat(timespec="seconds"):
         return None
     return dict(r) | {"fragor_": json.loads(r["fragor"]),
-                      "anmald": str(json.loads(r["anmalan_data"] or "{}").get("at") or "")[:10]}
+                      "anmald": str(json.loads(r["anmalan_data"] or "{}").get("at") or "")[:10],
+                      "nr_lista": nummer(conn, r["arende_id"])}
+
+
+def nummer(conn, aid):
+    """Ärendenumren i händelsen (en anmälan om flera elever är ett ärende per elev)."""
+    ids = _handelse(conn, aid)
+    return [r[0] for r in conn.execute(f"SELECT arende_nr FROM arende WHERE id IN ({','.join('?' * len(ids))}) ORDER BY id", ids)]
 
 
 def _meddela(conn, aid, skal):
@@ -135,6 +149,8 @@ def svara(conn, store, k, svar, ovrigt, nej):
     from .service import fts_uppdatera, handling_koppla, pdf_fran_markdown
     nu = _nu()
     ids = _handelse(conn, k["arende_id"])
+    if k.get("sort") == "UPPFOLJNING":
+        return _svara_uppfoljning(conn, store, k, svar, ovrigt, nu, ids)
     if nej:
         with conn:
             n = conn.execute("UPDATE anmal_komplettering SET status = 'AVBOJD', besvarad_at = ? WHERE id = ? AND status = 'VANTAR'",
@@ -173,7 +189,111 @@ def svara(conn, store, k, svar, ovrigt, nej):
     return ids
 
 
-def stang(conn, aid):
-    """Ärendet avslutades: länkarna som väntar slutar gälla."""
+def stang(conn, aid, sort=None):
+    """Länkarna som väntar i händelsen slutar gälla: ärendet avslutades (alla), eller elevhälsan har gjort steget Följ
+    upp (sort UPPFOLJNING), så att anmälaren inte får fler påminnelser."""
+    ids = _handelse(conn, aid)
     with conn:
-        conn.execute("UPDATE anmal_komplettering SET status = 'STANGD' WHERE arende_id = ? AND status = 'VANTAR'", (aid,))
+        conn.execute(f"UPDATE anmal_komplettering SET status = 'STANGD' WHERE arende_id IN ({','.join('?' * len(ids))}) "
+                     "AND status = 'VANTAR'" + (" AND sort = ?" if sort else ""), ids + ([sort] if sort else []))
+
+
+def skapa_uppfoljning(conn, aid, planerad):
+    """Länken till anmälarens uppföljning planerad dag. Returnerar koden (den står i kvittot), eller None."""
+    from .db import logg
+    anm = json.loads(conn.execute("SELECT anmalan_data FROM arende WHERE id = ?", (aid,)).fetchone()[0] or "{}")
+    if not anm.get("epost") or not planerad:
+        return None
+    token = secrets.token_urlsafe(32)
+    nu = _nu()
+    giltig = (datetime.strptime(planerad, "%Y-%m-%d") + timedelta(days=UPPF_EFTER_DAGAR)).strftime("%Y-%m-%dT23:59:59")
+    with conn:
+        cur = conn.execute(
+            "INSERT INTO anmal_komplettering (arende_id, token_hash, fragor, skapad_at, skapad_av, giltig_till, status, sort, "
+            "planerad) VALUES (?, ?, ?, ?, 'SYSTEM', ?, 'VANTAR', 'UPPFOLJNING', ?)",
+            (aid, _hash(token), json.dumps([UPPF_FRAGA], ensure_ascii=False), nu.isoformat(timespec="seconds"), giltig,
+             planerad))
+        logg(conn, "SYSTEM", "CREATE", "anmal_komplettering", cur.lastrowid,
+             efter=json.dumps({"sort": "UPPFOLJNING", "planerad": planerad}), kanal="komplettering")
+    return token
+
+
+def _svara_uppfoljning(conn, store, k, svar, ovrigt, nu, ids):
+    """Anmälarens uppföljning: svaret (eht_mallar.FUNGERAR) och hur det är nu. En handling i händelsens ärenden, och
+    det förifyller steget Följ upp (eht.forifyll)."""
+    from .db import logg
+    from .intake import ingest
+    from .service import fts_uppdatera, handling_koppla, pdf_fran_markdown
+    fungerar = svar[0] if svar else ""
+    with conn:
+        if not conn.execute("UPDATE anmal_komplettering SET status = 'BESVARAD', besvarad_at = ? WHERE id = ? AND status = 'VANTAR'",
+                            (nu.isoformat(timespec="seconds"), k["id"])).rowcount:
+            return []
+    md = (f"# Uppföljning från anmälaren\n\nKom in via länken i kvittot {nu.strftime('%Y-%m-%d %H.%M')} "
+          f"(planerad uppföljning {k['planerad']}).\n\n## {UPPF_FRAGA}\n\n{fungerar}\n"
+          + (f"\n## Hur det är nu\n\n{ovrigt}\n" if ovrigt else ""))
+    rubrik = "Uppföljning från anmälaren"
+    hid = ingest(conn, store, pdf_fran_markdown(md), f"uppfoljning_{nu.strftime('%Y-%m-%d')}.pdf", "application/pdf",
+                 aktor=("SYSTEM", None), kanal="WEBB")
+    with conn:
+        conn.execute("UPDATE handling SET riktning = 'INKOMMANDE', inkom_at = ?, beskrivning = ?, avsandare = ?, "
+                     "datum_osaker = 0 WHERE id = ?", (nu.isoformat(timespec="seconds"), rubrik, "Länken för uppföljning", hid))
+        fts_uppdatera(conn, hid, rubrik)
+        conn.execute("UPDATE anmal_komplettering SET handling_id = ? WHERE id = ?", (hid, k["id"]))
+        logg(conn, "SYSTEM", "UPDATE", "anmal_komplettering", k["id"], efter=json.dumps({"status": "BESVARAD", "handling_id": hid}),
+             kanal="komplettering")
+    handling_koppla(conn, hid, ids[0])
+    with conn:
+        for aid in ids:
+            if aid != ids[0]:
+                conn.execute("INSERT OR IGNORE INTO handling_lank (handling_id, arende_id, lankad_at) VALUES (?, ?, ?)",
+                             (hid, aid, nu.isoformat(timespec="seconds")))
+            anm = json.loads(conn.execute("SELECT anmalan_data FROM arende WHERE id = ?", (aid,)).fetchone()[0] or "{}")
+            anm["uppfoljning_svar"] = {"fungerar": fungerar, "text": ovrigt, "at": nu.isoformat(timespec="seconds")}
+            conn.execute("UPDATE arende SET anmalan_data = ? WHERE id = ?", (json.dumps(anm, ensure_ascii=False), aid))
+        _meddela(conn, k["arende_id"], "eht_uppfoljning_svar")
+    return ids
+
+
+_SENAST_PAMINT = [0.0]
+
+
+def paminn(conn, nu=None, tvinga=False):
+    """Påminn anmälaren dagen före den planerade uppföljningen, och dagen efter om den inte är gjord. Körs i agentens
+    slinga (högst en gång i kvarten). Varje påminnelse har en ny länk; den förra slutar gälla. Returnerar antalet mejl."""
+    import time
+    from .eht import _lank, _mejla
+    if not tvinga and time.monotonic() - _SENAST_PAMINT[0] < 900:
+        return 0
+    _SENAST_PAMINT[0] = time.monotonic()
+    nu = nu or _nu()
+    idag = nu.date()
+    n = 0
+    for r in conn.execute("SELECT k.*, a.arende_nr, a.anmalan_data FROM anmal_komplettering k JOIN arende a "
+                          "ON a.id = k.arende_id WHERE k.sort = 'UPPFOLJNING' AND k.status = 'VANTAR' "
+                          "AND a.status = 'OPPEN' AND k.planerad IS NOT NULL").fetchall():
+        dag = datetime.strptime(r["planerad"], "%Y-%m-%d").date()
+        fore = (not r["paminnelse_fore_at"] and dag - timedelta(days=1) <= idag <= dag
+                and r["skapad_at"][:10] < (dag - timedelta(days=1)).isoformat())
+        efter = not r["paminnelse_efter_at"] and idag >= dag + timedelta(days=1)
+        if not (fore or efter):
+            continue
+        epost = json.loads(r["anmalan_data"] or "{}").get("epost")
+        token = secrets.token_urlsafe(32)
+        if efter:
+            amne = f"Uppföljningen av din anmälan är inte gjord ({r['arende_nr']})"
+            inled = f"Uppföljningen av din anmälan ({r['arende_nr']}) var planerad {r['planerad']}, och elevhälsan har inte fått svar än."
+        else:
+            amne = f"Påminnelse: följ upp din anmälan {r['planerad']} ({r['arende_nr']})"
+            inled = f"I {'morgon' if dag > idag else 'dag'} ({r['planerad']}) är uppföljningen av din anmälan {r['arende_nr']} planerad."
+        fel = _mejla(epost, amne, f"Hej!\n\n{inled} Svara på en fråga: {UPPF_FRAGA.lower()}\n\n"
+                     f"{_lank('/komplettera/' + token)}\n\nDen här länken ersätter länken i kvittot. Den går bara att "
+                     "använda en gång. Svara inte på det här mejlet.", "Elevhälsan")
+        if fel:
+            continue
+        kol = "paminnelse_efter_at" if efter else "paminnelse_fore_at"
+        with conn:
+            conn.execute(f"UPDATE anmal_komplettering SET token_hash = ?, {kol} = ? WHERE id = ?",
+                         (_hash(token), nu.isoformat(timespec="seconds"), r["id"]))
+        n += 1
+    return n

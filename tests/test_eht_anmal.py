@@ -20,7 +20,10 @@ def nollstall():
     eht._ANMAL_SENASTE.clear()
 
 
-ANMALAN = {"roll": "Personal", "namn": "Ola Idrott", "kontakt": "ola@skola.se",
+# Användaren 2026-10-26: bara personalen anmäler, med e-postadressen på jobbet (namnet tar koden ur adressen), och
+# anmälan säger alltid om det har upphört; annars en dag för uppföljningen.
+UPPF_DAG = (__import__("datetime").date.today() + __import__("datetime").timedelta(days=14)).isoformat()
+ANMALAN = {"epost": "ola.idrott@skola.se", "lost": "Vet inte", "uppfoljning": UPPF_DAG,
            "vad": "Vera Vaskadotter i 7A blev kallad fula ord i omklädningsrummet vid idrottshallen av två elever. "
                   "Jag pratade med dem direkt."}
 FORMULAR = {"datum": "2026-10-20", "allvar": "Eleven upplever sig kränkt", "plats": "Idrottshallen", "former": ["Ord (verbalt)"],
@@ -58,13 +61,18 @@ def test_formularet_har_sa_fa_falt_som_mojligt(env):
     client, db = env
     s = BeautifulSoup(client.get("/anmal").text, "html.parser")
     form = s.find("form", action="/anmal")
-    # Användaren 2026-10-26 lade till ledande frågor ("utan att skrämma anmälaren"): hur, samtal och lost är frivilliga
-    # och ihopfällda under details.anmal-mer. Bara texten och rollen är obligatoriska, som förut.
+    # Ändrat medvetet (användaren 2026-10-26): formuläret är bara för personalen på intranätet. Vem är du? (roll),
+    # namn och kontakt är borta; i stället e-postadressen på jobbet, obligatorisk. Har det upphört? (lost) är flyttad ut
+    # ur de frivilliga frågorna och är obligatorisk, med en dag för uppföljningen.
     assert {f["name"] for f in form.find_all(["input", "textarea", "select"])} == {
-        "webbplats", "vad", "roll", "namn", "kontakt", "hur", "samtal", "lost"}
-    assert {f["name"] for f in form.select("details.anmal-mer input, details.anmal-mer textarea")} == {"hur", "samtal", "lost"}
+        "webbplats", "vad", "epost", "hur", "samtal", "lost", "uppfoljning"}
+    assert {f["name"] for f in form.select("details.anmal-mer input, details.anmal-mer textarea")} == {"hur", "samtal"}
     assert not form.select("details.anmal-mer [required]"), "de ledande frågorna är frivilliga"
-    assert form.find("textarea", attrs={"name": "vad"}).has_attr("required") and form.find("details", class_="anmal-kontakt")
+    assert form.find("textarea", attrs={"name": "vad"}).has_attr("required")
+    assert form.find("input", attrs={"name": "epost"}).has_attr("required")
+    assert all(x.has_attr("required") for x in form.select("fieldset.anmal-lost input[name=lost]"))
+    assert form.select_one("input[name=uppfoljning]")["type"] == "date"
+    assert not form.find(attrs={"name": "roll"}) and "Vem är du" not in form.get_text()
     assert "112" in s.select_one(".anmal-fara").get_text()
 
 
@@ -79,7 +87,11 @@ def test_anmalan_utan_konto_blir_ett_elevarende(env, monkeypatch):
     assert typ == "KRANKNING" and ansvarig is None, "AI-stödet sorterade: ett elevärende om kränkning, utan ansvarig"
     assert rubrik == "Anmälan om kränkande behandling, 7A" and "Vera" not in rubrik
     anm = json.loads(anm)
-    assert anm["original"] == ANMALAN["vad"], "anmälarens egna ord står kvar ordagrant"
+    # Ändrat medvetet (användaren 2026-10-26): originalet är anmälarens ord följt av svaren på frågorna (Har det
+    # upphört, dagen för uppföljningen); orden står fortfarande kvar ordagrant först.
+    assert anm["original"].startswith(ANMALAN["vad"] + "\n\n"), "anmälarens egna ord står kvar ordagrant"
+    assert "Har det upphört: Vet inte" in anm["original"] and anm["uppfoljning"] == UPPF_DAG
+    assert anm["epost"] == "ola.idrott@skola.se" and anm["anmalare"] == "Ola Idrott", "namnet tar koden ur adressen"
     assert anm["sort_nyckel"] == "KRANKNING" and anm["plats"] == "Idrottshallen" and anm["sorterad"]["kontroll"]["gjord"]
     h = c.execute("SELECT riktning, beskrivning, avsandare, kanal FROM handling WHERE arende_id = ?", (aid,)).fetchall()
     assert h == [("INKOMMANDE", "Anmälan om kränkande behandling", "Webbformuläret för anmälan", "WEBB")]
@@ -93,7 +105,7 @@ def test_anmalan_utan_konto_blir_ett_elevarende(env, monkeypatch):
     # Ärendesidan: anmälarens ord ordagrant och AI-stödets sortering, märkt som AI.
     logga_in(client, "EHT")
     s = BeautifulSoup(client.get(f"/eht/arenden/{aid}").text, "html.parser")
-    assert s.select_one("#anmal-original").get_text() == ANMALAN["vad"]
+    assert s.select_one("#anmal-original").get_text().startswith(ANMALAN["vad"])  # och svaren på frågorna (2026-10-26)
     sortering = dict(zip([x.get_text() for x in s.select("#anmal-sortering dt")], [x.get_text() for x in s.select("#anmal-sortering dd")]))
     assert sortering["Sort"].startswith("En elev har blivit kränkt") and sortering["Var hände det?"] == "Idrottshallen"
     assert s.select_one("#anmalan .vem-fyller.ai") and s.select_one("#anmal-oro") is None
@@ -147,7 +159,7 @@ def test_utan_ai_star_anmalan_kvar_och_kan_sorteras_senare(env, monkeypatch):
     logga_in(client, "EHT")
     s = BeautifulSoup(client.get(f"/eht/arenden/{aid}").text, "html.parser")
     assert s.select_one("#anmal-osorterad") and s.select_one(f'form[hx-post="/api/eht/arenden/{aid}/sortera"]')
-    assert s.select_one("#anmal-original").get_text() == ANMALAN["vad"]
+    assert s.select_one("#anmal-original").get_text().startswith(ANMALAN["vad"])  # och svaren på frågorna (2026-10-26)
     assert client.post(f"/api/eht/arenden/{aid}/ta", headers=cid(client)).status_code == 200
     assert rader(db, "SELECT COUNT(*) FROM arende_uppgift WHERE arende_id = ?", (aid,)) == 0
     assert client.post(f"/api/eht/arenden/{aid}/sortera", headers=cid(client)).status_code == 503
@@ -173,15 +185,20 @@ def test_utan_ai_star_anmalan_kvar_och_kan_sorteras_senare(env, monkeypatch):
 def test_anmalan_provas(env):
     client, db = env
     fore = rader(db, "SELECT COUNT(*) FROM arende")
-    for andring, falt in (({"vad": "kort"}, "vad"), ({"roll": "Rektor"}, "roll"), ({"roll": ""}, "roll"), ({"namn": ""}, "namn")):
+    igar = (__import__("datetime").date.today() - __import__("datetime").timedelta(days=1)).isoformat()
+    for andring, falt in (({"vad": "kort"}, "vad"), ({"epost": ""}, "epost"), ({"epost": "ola idrott"}, "epost"),
+                          ({"lost": ""}, "lost"), ({"lost": "Kanske"}, "lost"), ({"uppfoljning": ""}, "uppfoljning"),
+                          ({"uppfoljning": igar}, "uppfoljning"), ({"uppfoljning": "2099-01-01"}, "uppfoljning")):
         r = client.post("/anmal", data={**ANMALAN, **andring})
         assert r.status_code == 400, andring
         assert BeautifulSoup(r.text, "html.parser").find(id=f"fel-{falt}"), andring
     r = client.post("/anmal", data={**ANMALAN, "webbplats": "http://spam"})
     assert r.status_code == 400, "En robot som fyller i det dolda fältet stoppas"
     assert rader(db, "SELECT COUNT(*) FROM arende") == fore, "Inget skapades"
-    # En elev får anmäla utan namn och kontakt.
-    assert client.post("/anmal", data={"roll": "Elev", "vad": ANMALAN["vad"]}).status_code == 200
+    # Ändrat medvetet (användaren 2026-10-26): elever anmäler inte längre här, bara personalen med sin e-post. Har det
+    # upphört behövs ingen dag för uppföljningen.
+    assert client.post("/anmal", data={"vad": ANMALAN["vad"], "epost": "ola.idrott@skola.se",
+                                       "lost": "Ja, det har upphört"}).status_code == 200
 
 
 def test_manga_anmalningar_stoppas_och_formularet_kan_stangas_av(env):
@@ -322,7 +339,7 @@ def test_vardnadshavarna_foreslas_for_eleverna_i_arendet(env):
     assert "Karin" not in forslag.get_text() and "Per Vaskadotter" in forslag.get_text()
 
 
-KLOTTER = {"roll": "Personal", "namn": "Ola Idrott", "kontakt": "",
+KLOTTER = {"epost": "ola.idrott@skola.se", "lost": "Ja, det har upphört",
            "vad": "Någon har klottrat på väggen på våning 3. Jag tror det var Adam A i klass 7A. Bella i 7A såg det också, "
                   "och Adam i 8A stod bredvid."}
 

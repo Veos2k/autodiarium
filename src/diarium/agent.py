@@ -1557,6 +1557,17 @@ async def main():
                 c.close()
         except Exception as e:
             print(f"eht_anonym error: {e}")
+        # Påminnelser om anmälarens uppföljning, dagen före och dagen efter (eht_komplettera, 2026-10-26).
+        try:
+            from . import eht_komplettera
+            from .db import connect, db_sokvag
+            c = connect(db_sokvag())
+            try:
+                eht_komplettera.paminn(c)
+            finally:
+                c.close()
+        except Exception as e:
+            print(f"eht_paminn error: {e}")
         time.sleep(interval)
 
 

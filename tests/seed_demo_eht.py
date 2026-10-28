@@ -71,6 +71,8 @@ class Demo:
         from fastapi.testclient import TestClient
         from diarium.api import app
         self.c = TestClient(app)
+        from datetime import date, timedelta
+        self.uppf_dag = (date.today() + timedelta(days=7)).isoformat()  # anmälarens uppföljning (2026-10-26)
         import sqlite3
         self.db = sqlite3.connect(os.environ["DIARIUM_DB"])
 
@@ -246,7 +248,7 @@ def fyll(katalog):
 
     # 6. En anmälan på webben från personal som demons AI-stöd sorterar (/anmal): användarens exempel 2026-10-25.
     d.c.cookies.clear()
-    r = d.c.post("/anmal", data={"roll": "Personal", "namn": "Ola Idrott", "kontakt": "",
+    r = d.c.post("/anmal", data={"epost": "ola.idrott@birkaskolan.se", "lost": "Nej, det behöver följas upp", "uppfoljning": d.uppf_dag,
                                  "vad": "Kevin och Liv i 7B kastade mat i matsalen och levde om. Jag sa till dem att "
                                         "lugna ner sig, sätta sig och städa upp efter sig, och frågade vad som hänt. "
                                         "Kevin sa att Liv började, men Liv sa att Kevin kallade henne för miffo först. "

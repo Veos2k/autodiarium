@@ -4,7 +4,9 @@
 {# Efter svaret på kompletteringen (eht_komplettera.py). #}
 {% block content %}
 <section class="kort eht-sektion fas-ram fas-klar anmal-enkel" id="kompl-klar">
-{% if nej %}
+{% if sort == "UPPFOLJNING" %}
+<p>Tack. Elevhälsan har fått ditt svar ({{ svar[0] }}). De hör av sig om de behöver veta mer.</p>
+{% elif nej %}
 <p>Elevhälsan vet nu att du inte har mer att lägga till. Tack för att du anmälde.</p>
 {% else %}
 <p>Ditt svar har kommit in till elevhälsan. De hör av sig om de behöver veta mer.</p>

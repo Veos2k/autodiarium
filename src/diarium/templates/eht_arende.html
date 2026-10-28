@@ -114,10 +114,14 @@ vad det gäller och om utredningen har börjat. Den sparas som en handling i är
 {# Komplettering från anmälaren (eht_komplettera.py, användaren 2026-10-26): personalen har inget konto, så frågorna går
    med en säker länk i ett mejl. Svaret blir en handling i ärendet. #}
 <div class="anmal-kompl" id="komplettering">
-<h3 class="anmal-underrubrik">Frågor till anmälaren</h3>
+<h3 class="anmal-underrubrik">Anmälaren</h3>
 {% for x in kompl %}
+{% if x.sort == "UPPFOLJNING" %}
+<div class="anmal-kompl-rad anmal-uppf-rad"><p><strong>Anmälaren följer upp {{ x.planerad }}</strong> · {{ x.lage }}{% if x.besvarad_at %} {{ x.besvarad_at | datum }}. Svaret står i steget Följ upp och är en handling i ärendet{% elif x.status == "VANTAR" %}. Anmälaren får en påminnelse dagen före, och en till dagen efter om svaret inte har kommit{% endif %}.</p></div>
+{% else %}
 <div class="anmal-kompl-rad"><p><strong>{{ "AI-stödet" if x.skapad_av == "AI" else "Elevhälsan" }} frågade {{ x.skapad_at | datum }}</strong> · anmälaren {{ x.lage }}{% if x.besvarad_at %} {{ x.besvarad_at | datum }}{% endif %}{% if x.status == "VANTAR" %} (länken gäller till {{ (x.giltig_till | datum).split(" ")[0] }}){% endif %}.{% if x.handling_id %} Svaret är en handling i ärendet.{% endif %}</p>
 <ul>{% for f in x.fragor_ %}<li>{{ f }}</li>{% endfor %}</ul></div>
+{% endif %}
 {% endfor %}
 {% if oppet and not kompl_hinder %}
 <details class="anmal-kompl-ny">

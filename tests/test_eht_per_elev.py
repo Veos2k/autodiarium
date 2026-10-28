@@ -33,7 +33,7 @@ def test_anmalan_om_tva_elever_blir_tva_arenden(env, monkeypatch):
     from test_eht_anmal import falsk_ai
     client, db = env
     falsk_ai(monkeypatch, formular={"vad": "Hanna Holm knuffade Vera Vaskadotter i korridoren."})
-    r = client.post("/anmal", data={"roll": "Personal", "namn": "Ola Idrott", "kontakt": "ola@skola.se",
+    r = client.post("/anmal", data={"epost": "ola.idrott@skola.se", "lost": "Ja, det har upphört",
                                     "vad": "Hanna Holm knuffade Vera Vaskadotter i korridoren."})
     assert r.status_code == 200, r.text[:300]
     nr = BeautifulSoup(r.text, "html.parser").find(id="anmal-nr").get_text()

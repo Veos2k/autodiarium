@@ -403,6 +403,8 @@ CREATE INDEX IF NOT EXISTS idx_huvudman_anmalan_arende ON huvudman_anmalan(arend
 -- token_hash: SHA-256 av länkens kod (koden själv sparas aldrig). fragor: JSON-lista utan namn. skapad_av: AI eller
 -- användarens id. status: VANTAR, BESVARAD (svaret är handling_id), AVBOJD (inget mer att lägga till) eller STANGD
 -- (ärendet avslutades, eller mejlet gick inte att skicka). Länken gäller till giltig_till och bara en gång.
+-- sort: KOMPLETTERING (frågor till anmälaren) eller UPPFOLJNING (anmälaren följer upp planerad dag om kränkningen har
+-- upphört, användaren 2026-10-26). paminnelse_fore_at/_efter_at: påminnelsen dagen före och dagen efter planerad.
 CREATE TABLE IF NOT EXISTS anmal_komplettering (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     arende_id INTEGER NOT NULL REFERENCES arende(id),
@@ -413,7 +415,11 @@ CREATE TABLE IF NOT EXISTS anmal_komplettering (
     giltig_till TEXT NOT NULL,
     status TEXT NOT NULL CHECK(status IN ('VANTAR','BESVARAD','AVBOJD','STANGD')),
     besvarad_at TEXT,
-    handling_id INTEGER REFERENCES handling(id)
+    handling_id INTEGER REFERENCES handling(id),
+    sort TEXT NOT NULL DEFAULT 'KOMPLETTERING',
+    planerad TEXT,
+    paminnelse_fore_at TEXT,
+    paminnelse_efter_at TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_anmal_komplettering_arende ON anmal_komplettering(arende_id);
 
@@ -712,7 +718,10 @@ def _nya_kolumner(conn):
                                          "anonym TEXT", "anonymiserad_at TEXT")),
                              ("person", ("fornamn TEXT", "efternamn TEXT", "telefon TEXT",
                                          "skydd INTEGER NOT NULL DEFAULT 0", "kon TEXT")),
-                             ("session", ("visa_som INTEGER REFERENCES anvandare(id)",))):
+                             ("session", ("visa_som INTEGER REFERENCES anvandare(id)",)),
+                             # Uppföljning med anmälaren (eht_komplettera.py, användaren 2026-10-26).
+                             ("anmal_komplettering", ("sort TEXT NOT NULL DEFAULT 'KOMPLETTERING'", "planerad TEXT",
+                                                      "paminnelse_fore_at TEXT", "paminnelse_efter_at TEXT"))):
         finns = [r[1] for r in conn.execute(f"PRAGMA table_info({tabell})")]
         for col in kolumner if finns else ():
             if col.split()[0] not in finns:

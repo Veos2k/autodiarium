@@ -15,7 +15,15 @@ from bs4 import BeautifulSoup
 
 sys.path.insert(0, os.path.dirname(__file__))
 from test_elevarende_p0 import cid, env, logga_in, rader  # noqa: E402,F401
-from test_eht_anmal import ANMALAN, FORMULAR, _skicka, nollstall  # noqa: E402,F401
+from test_eht_anmal import ANMALAN as _ANMALAN, FORMULAR, _skicka as _skicka_anmal, nollstall  # noqa: E402,F401
+
+# Anmälan där kränkningen har upphört: kvittot har då ingen länk för uppföljningen (användaren 2026-10-26), så att
+# länken i mejlet här bara är kompletteringen. Uppföljningen prövas i test_eht_uppfoljning.py.
+ANMALAN = {**_ANMALAN, "lost": "Ja, det har upphört", "uppfoljning": ""}
+
+
+def _skicka(client, db, data=None):
+    return _skicka_anmal(client, db, data or ANMALAN)
 
 FRAGOR = ["Vad sa Vera Vaskadotter när du pratade med henne?", "Har det hänt förut?"]
 
@@ -53,7 +61,7 @@ def test_ai_stodet_fragar_anmalaren_med_en_saker_lank(env, monkeypatch, mejl):
     _ai(monkeypatch)
     aid = _skicka(client, db)
     till, amne, text = [m for m in mejl if "/komplettera/" in m[2]][0]
-    assert till == "ola@skola.se" and "Elevhälsan undrar" in amne
+    assert till == "ola.idrott@skola.se" and "Elevhälsan undrar" in amne
     assert "Vera" not in text and "fula ord" not in text, "mejlet har bara länken"
     lank = _lank(mejl)
     token = lank.rsplit("/", 1)[1]
@@ -107,12 +115,12 @@ def test_anmalaren_har_inget_mer_att_lagga_till(env, monkeypatch, mejl):
     assert client.get(lank).status_code == 404
 
 
-def test_ingen_fraga_nar_anmalan_racker_eller_anmalaren_inte_ar_personal(env, monkeypatch, mejl):
+def test_ingen_fraga_nar_anmalan_racker(env, monkeypatch, mejl):
+    # Ändrat medvetet (användaren 2026-10-26): bara personalen anmäler, alltid med e-post, så fallet "anmälaren är
+    # inte personal" finns inte längre i formuläret.
     client, db = env
     _ai(monkeypatch, saknas=[])
     _skicka(client, db)
-    _ai(monkeypatch)
-    _skicka(client, db, {**ANMALAN, "roll": "Vårdnadshavare"})
     assert not [m for m in mejl if "/komplettera/" in m[2]]
     assert rader(db, "SELECT COUNT(*) FROM anmal_komplettering") == 0
 

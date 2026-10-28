@@ -4,9 +4,18 @@
 {% block content %}
 <section class="kort eht-sektion fas-ram fas-skicka" aria-labelledby="klar-rubrik">
 <h2 id="klar-rubrik">Mottagningsbevis</h2>
-<p>Anmälan har nummer <strong id="anmal-nr">{{ nr }}</strong>. Elevhälsan och rektorn har fått den.</p>
-{% if mejlat %}<p>Ett kvitto är skickat till {{ kontakt }}.</p>
-{% else %}<p>Spara numret. Fråga skolan om anmälan med hjälp av numret.</p>{% endif %}
+{# Användaren 2026-10-26: kvittot har alltid ärendets nummer, alla om anmälan gäller flera elever. #}
+{% if nummer|length > 1 %}
+<p>Anmälan gäller {{ nummer|length }} elever, och varje elev har ett eget ärende. Ärendenas nummer:
+<strong id="anmal-nr">{{ nummer[0] }}</strong>{% for n in nummer[1:] %}, <strong class="anmal-nr-fler">{{ n }}</strong>{% endfor %}.</p>
+{% else %}
+<p>Anmälan har nummer <strong id="anmal-nr">{{ nr }}</strong>.</p>
+{% endif %}
+<p>Elevhälsan och rektorn har fått den.</p>
+{% if mejlat %}<p id="anmal-kvitto">Ett kvitto med numret är skickat till {{ epost }}.</p>
+{% else %}<p id="anmal-kvitto">Kvittot kunde inte mejlas. Spara numret, och hänvisa till det om du kontaktar elevhälsan.</p>{% endif %}
+{% if v.uppfoljning %}<p id="anmal-uppf">Du följer upp {{ v.uppfoljning }}. {% if mejlat %}Länken står i kvittot, och du{% else %}Du{% endif %} får en påminnelse med länken dagen innan.</p>
+{% else %}<p id="anmal-uppf">Du skrev att det har upphört. Då behövs ingen uppföljning från dig.</p>{% endif %}
 <p><a href="/anmal">Gör en anmälan till</a></p>
 </section>
 {% endblock %}
