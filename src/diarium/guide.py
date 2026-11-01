@@ -153,9 +153,11 @@ def att_gora(conn, user, now=None):
     # Ett ärende utan tilldelning syns för alla som får besluta, ett tilldelat bara för den tilldelade.
     # Begärandens ärenden har egna punkter ovan och tas inte med här (de blev dubbletter, granskning 2026-10-21).
     from .service import ELEVARENDE_TYPER, BEGARAN_TYPER
+    # En enstaka kränkning som anmälaren hanterar själv (eht_vanlig, användaren 2026-11-01) väntar inte på någon.
     for a in conn.execute("SELECT id, arende_nr, rubrik, typ, tilldelad_id, tidsmal_at FROM arende "
-                          "WHERE status = 'OPPEN' AND typ NOT IN (%s) ORDER BY tidsmal_at" % ",".join("?" * len(BEGARAN_TYPER)),
-                          tuple(BEGARAN_TYPER)):
+                          "WHERE status = 'OPPEN' AND typ NOT IN (%s) AND NOT (tilldelad_id IS NULL AND "
+                          "COALESCE(json_extract(anmalan_data, '$.spar'), '') = 'ANMALAREN') ORDER BY tidsmal_at"
+                          % ",".join("?" * len(BEGARAN_TYPER)), tuple(BEGARAN_TYPER)):
         if a["tilldelad_id"] is not None:
             if a["tilldelad_id"] != uid:
                 continue

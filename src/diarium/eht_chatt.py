@@ -228,7 +228,8 @@ def vantar_pa_mig(conn, user):
         f"AND u.klar_at IS NULL AND a.status = 'OPPEN' AND a.typ IN ({tt})", (user["id"], *typer)).fetchall()
     from datetime import date
     idag = date.today().isoformat()
-    utan = conn.execute(f"SELECT COUNT(*) FROM arende WHERE status = 'OPPEN' AND tilldelad_id IS NULL AND typ IN ({tt})",
+    utan = conn.execute(f"SELECT COUNT(*) FROM arende WHERE status = 'OPPEN' AND tilldelad_id IS NULL AND typ IN ({tt}) "
+                        "AND COALESCE(json_extract(anmalan_data, '$.spar'), '') <> 'ANMALAREN'",
                         typer).fetchone()[0]
     return {"dina_uppgifter": len(egna), "forsenade": sum(1 for e in egna if e[0] and e[0][:10] < idag),
             "arenden_utan_ansvarig": utan, "sidan": "/eht"}

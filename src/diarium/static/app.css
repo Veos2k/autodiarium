@@ -2483,3 +2483,18 @@ details.anmal-hjalp-allvar ul { margin: .2rem 0 .5rem 1.2rem; }
 .kompl-igen:not(:has(input[data-igen-sjalv]:checked)) .kompl-ny-dag { display: none; }
 .kompl-ny-dag input[type=date] { max-width: 22rem; }
 .plan-text h2 { font-size: 1.15rem; margin-top: 1.2rem; }
+
+/* Mobil (UX-genomgång 2026-11-02): långa filnamn bryts i stället för att göra sidan bredare än skärmen, och
+   kalendariets och huvudmannens listor på Idag får inte rader som skriver över varandra. */
+main a { overflow-wrap: break-word; }
+table.kortlista .k-rubrik a, .tagg-kallor a { overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  table.planering-tabell tr, table#huvudman-att-anmala tr { grid-template-columns: minmax(0, 1fr) auto; row-gap: .3rem; }
+  table.planering-tabell td.planering-vad { grid-column: 1; grid-row: 1; }
+  table.planering-tabell td.planering-nar { grid-column: 1 / span 2; grid-row: 2; white-space: normal; width: auto; padding-top: 0; }
+  table.planering-tabell td.planering-nar small { display: inline-block; margin-left: .4rem; white-space: nowrap; }
+  table.planering-tabell td.planering-knapp { grid-column: 2; grid-row: 1; }
+  table#huvudman-att-anmala td { grid-column: 1; grid-row: auto; padding-top: 0; }
+  table#huvudman-att-anmala td:first-child { font-weight: 600; }
+  table#huvudman-att-anmala td:last-child { grid-column: 2; grid-row: 1 / span 3; }
+}

@@ -193,6 +193,15 @@ def svara(conn, store, k, svar, ovrigt, nej):
         for aid in ids[1:]:
             conn.execute("INSERT OR IGNORE INTO handling_lank (handling_id, arende_id, lankad_at) VALUES (?, ?, ?)",
                          (hid, aid, nu.isoformat(timespec="seconds")))
+        # Svaren står också i anmalan_data, så att AI-stödet läser dem när det sorterar igen och inte frågar samma sak
+        # två gånger (UX-genomgången 2026-11-02: andra frågan var samma som den första).
+        for aid in ids:
+            r = conn.execute("SELECT anmalan_data FROM arende WHERE id = ?", (aid,)).fetchone()
+            anm = json.loads(r[0] or "{}") if r else {}
+            anm["svar"] = list(anm.get("svar") or []) + [{
+                "fragor": list(k["fragor_"]), "svar": [str(x) for x in svar], "ovrigt": ovrigt,
+                "at": nu.isoformat(timespec="seconds")}]
+            conn.execute("UPDATE arende SET anmalan_data = ? WHERE id = ?", (json.dumps(anm, ensure_ascii=False), aid))
         if json.loads(k.get("anmalan_data") or "{}").get("spar") != "ANMALAREN":
             _meddela(conn, k["arende_id"], "eht_komplettering")
     return ids

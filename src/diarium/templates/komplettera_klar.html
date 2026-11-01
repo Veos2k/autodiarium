@@ -11,6 +11,12 @@
 <p id="kompl-svar-vanlig">Tack ({{ svar[0] }}). {% if steg == "AVSLUTAD" %}Anmälan är sparad hos elevhälsan och ärendet är avslutat.{% elif steg == "TILL_EHT" %}Rektorn och elevhälsan får veta och tar över.{% elif steg == "NY_UPPFOLJNING" %}Du följer upp igen {{ ny_dag }}. Länken kommer i ett mejl, och du får en påminnelse dagen innan.{% else %}Svaret är sparat i anmälan.{% endif %}</p>
 {% elif sort == "UPPFOLJNING" %}
 <p>Tack. Elevhälsan har fått ditt svar ({{ svar[0] }}). De hör av sig om de behöver veta mer.</p>
+{% elif vanlig and nej %}
+<p id="kompl-svar-vanlig">Tack. Anmälan sparas och ärendet avslutas när det har upphört.</p>
+{% elif vanlig %}
+{# En enstaka kränkning (eht_vanlig): AI-stödet läser svaret och frågar igen om något fortfarande saknas. #}
+<p id="kompl-svar-vanlig">Ditt svar är sparat i anmälan. AI-stödet läser det och hör av sig med en länk om något
+fortfarande saknas.</p>
 {% elif nej %}
 <p>Elevhälsan vet nu att du inte har mer att lägga till. Tack för att du anmälde.</p>
 {% else %}

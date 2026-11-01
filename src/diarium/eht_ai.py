@@ -439,13 +439,28 @@ def _anmal_deltagare(conn, aid):
         f"LEFT JOIN person p ON p.id = d.person_id WHERE d.arende_id IN ({q}) ORDER BY d.roll, d.namn", ids)]
 
 
+def _anmal_svar(anm):
+    """Anmälarens svar på AI-stödets och elevhälsans frågor (eht_komplettera.svara), som text."""
+    delar = []
+    for s in anm.get("svar") or []:
+        for i, f in enumerate(s.get("fragor") or []):
+            sv = (s.get("svar") or [])[i] if i < len(s.get("svar") or []) else ""
+            delar.append(f"Fråga: {f}\nSvar: {sv or '(inget svar)'}")
+        if s.get("ovrigt"):
+            delar.append(f"Något mer: {s['ovrigt']}")
+    return "\n".join(delar)
+
+
 def _anmal_kalla(conn, aid, anm, idag):
-    """Det AI-stödet läser: när och från vem, personerna i registret som är med, och anmälarens egna ord."""
+    """Det AI-stödet läser: när och från vem, personerna i registret som är med, anmälarens egna ord, och anmälarens
+    svar på frågor (2026-11-02)."""
     delt = _anmal_deltagare(conn, aid)
+    svar = _anmal_svar(anm)
     return (f"Anmälan kom in {str(anm.get('at') or '')[:16]} från en {str(anm.get('roll') or 'okänd').lower()}. "
             f"I dag är {idag}.\n"
             + ("Personer i skolans register som nämns i anmälan:\n" + "\n".join(delt) + "\n" if delt else "")
-            + f"\nAnmälarens egna ord:\n{anm['original'][:8000]}")
+            + f"\nAnmälarens egna ord:\n{anm['original'][:8000]}"
+            + (f"\n\nAnmälaren har svarat på frågor efteråt:\n{svar[:4000]}" if svar else ""))
 
 
 # Frågor till anmälaren (användaren 2026-10-26: "om den tycker det saknas information, skickar en länk till lärarens
@@ -453,7 +468,7 @@ def _anmal_kalla(conn, aid, anm, idag):
 KOMPL_RAD = ("Skriv i 'saknas' högst tre korta frågor till anmälaren om det som saknas och som skolan behöver för att "
              "förstå vad som hände: vem det gäller, när och var, vad som hände, och vad som sades och gjordes på plats "
              "(om det har upphört svarar anmälaren alltid i anmälan). Fråga bara om det som verkligen saknas, särskilt när händelsen "
-             "verkar allvarlig eller upprepad. Skriv inga namn i frågorna (skriv \"eleven\" eller \"eleverna\"). Tom "
+             "verkar allvarlig eller upprepad. Fråga inte om det som anmälaren redan har svarat på. Skriv inga namn i frågorna (skriv \"eleven\" eller \"eleverna\"). Tom "
              "lista om anmälan räcker.\n")
 
 
@@ -514,7 +529,7 @@ async def sortera_anmalan(arende_id, llm=None, conn=None, igen=False, fraga=Fals
         # Personerna som nämns kopplas till registret (användaren 2026-10-24). Koden matchar, inte AI-stödet: namnet
         # måste stå i anmälan och passa precis en person. Formuläret nedan får sedan veta vilka som är med.
         kopplade = eht.anmal_koppla_personer(conn, arende_id, s1.get("personer") if isinstance(s1.get("personer"), list) else [],
-                                             anm["original"])
+                                             anm["original"] + "\n" + _anmal_svar(anm))
         if kopplade:
             falt["ai_personer"] = kopplade + list(anm.get("ai_personer") or [])
             kalla = _anmal_kalla(conn, arende_id, anm, idag)

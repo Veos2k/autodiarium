@@ -6,7 +6,9 @@ nar_anvands: Varje år, för varje verksamhet (förskola, förskoleklass, grunds
 
 # Plan mot kränkande behandling
 
-Gäller för: {{skolenheter}}. Huvudman: {{huvudman}}.
+Gäller för: {{skolenheter}}
+
+Huvudman: {{huvudman}}
 
 ## Syfte
 Planen ska förebygga och förhindra att barn och elever blir kränkta. Den säger vad all personal gör när ett barn eller en

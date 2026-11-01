@@ -1328,6 +1328,7 @@ def register(app):
     def _anmal_sida(request, conn, v=None, fel=None, falt=None, status=200, utkast=None, token=None, valda=()):
         """Formuläret. utkast och token: anmälaren har verifierat sin e-post (eht_utkast), och kan välja personer."""
         from . import styrdokument
+        from .skolregister import klass_ordning
         valda_rader = [dict(r) for r in conn.execute(
             f"SELECT id, namn, klass, titel FROM person WHERE aktiv = 1 AND typ IN ('ELEV', 'PERSONAL') AND id IN "
             f"({','.join('?' * len(valda))})", list(valda))] if valda else []
@@ -1336,9 +1337,9 @@ def register(app):
             "anmal_hur": ANMAL_HUR, "anmal_lost": ANMAL_LOST, "upphort": UPPHORT, "doman": _anmal_doman(conn),
             "anmal_allvar": ANMAL_ALLVAR, "utkast": utkast, "token_url": token, "valda": valda_rader,
             "plan": styrdokument.plan_lage(conn),
-            "klasser": [dict(r) for r in conn.execute(
+            "klasser": sorted([dict(r) for r in conn.execute(
                 "SELECT klass, COUNT(*) AS elever FROM person WHERE typ = 'ELEV' AND aktiv = 1 AND COALESCE(klass, '') <> '' "
-                "GROUP BY klass")] if utkast else [],
+                "GROUP BY klass")], key=lambda k: klass_ordning(k["klass"])) if utkast else [],
             "idag": _nu().strftime("%Y-%m-%d"), "imorgon": (_nu() + timedelta(days=1)).strftime("%Y-%m-%d"),
             "om_tva_veckor": (_nu() + timedelta(days=14)).strftime("%Y-%m-%d"),
             "senast": (_nu() + timedelta(days=120)).strftime("%Y-%m-%d")})

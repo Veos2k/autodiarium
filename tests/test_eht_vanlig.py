@@ -143,6 +143,8 @@ def test_anmalaren_valjer_elever_och_personal_med_lanken(env, mejl, monkeypatch)
     assert client.get("/anmal/bekrafta/" + "x" * 43 + "/personer?q=Vera").status_code == 404, "utan länk: ingen sökning"
     client.post("/anmal", data=ANMALAN)
     lank = _lank(mejl)
+    knappar = [b.get_text(strip=True) for b in BeautifulSoup(client.get(lank).text, "html.parser").select("[data-klassknapp]")]
+    assert knappar[:3] == ["Förskola Ekorren", "Förskola Igelkotten", "FA"] and knappar[-1] == "9A", "förskolan först"
     s = BeautifulSoup(client.get(lank + "/personer?q=vera").text, "html.parser")
     assert "Vera Vaskadotter" in s.get_text()
     s = BeautifulSoup(client.get(lank + "/personer?q=Karl").text, "html.parser")
@@ -373,3 +375,65 @@ def test_demons_register_gar_fran_forskolan_till_arskurs_9(env):
     s = BeautifulSoup(client.get("/eht").text, "html.parser")
     knappar = [b.get_text(strip=True) for b in s.select("[data-klassknapp]")]
     assert knappar.index("Förskola Ekorren") < knappar.index("FA") < knappar.index("1A") < knappar.index("9A")
+
+
+def test_svaret_pa_ai_stodets_fraga_i_en_enstaka_krankning(env, mejl, monkeypatch):
+    """AI-stödet frågar anmälaren efter det som saknas. Kvittot på svaret säger vad som händer nu, inte att
+    elevhälsan hör av sig (ingen i elevhälsan läser en enstaka kränkning)."""
+    from diarium import eht_komplettera
+    from diarium.db import connect
+    client, db = env
+    falsk_ai(monkeypatch)
+    aid = _aid(db, skicka_anmalan(client, {**ENSTAKA, "lost": "Vet inte",
+                                            "uppfoljning": (date.today() + timedelta(days=10)).isoformat()}))
+    c = connect(db)
+    try:
+        eht_komplettera.skapa(c, aid, ["Vem var det?"], "AI", "AI")
+    finally:
+        c.close()
+    client.cookies.clear()
+    r = client.post(_lank(mejl, "En fråga"), data={"val": "svara", "svar-0": "En klasskamrat."})
+    assert r.status_code == 200
+    text = BeautifulSoup(r.text, "html.parser").find(id="kompl-svar-vanlig").get_text()
+    assert "AI-stödet läser det" in text and "elevhälsan" not in text.lower()
+
+
+def test_rektorn_ser_inte_en_enstaka_krankning_i_vantar_pa_dig(env, mejl, monkeypatch):
+    """UX-genomgången 2026-11-02: rektorns Idag visade en enstaka kränkning som "Ingen ansvarar för det än", fast
+    anmälaren hanterar den själv. Elevhälsans lista Anmälaren hanterar själv visar den fortfarande."""
+    client, db = env
+    falsk_ai(monkeypatch)
+    aid = _aid(db, skicka_anmalan(client, {**ENSTAKA, "lost": "Vet inte",
+                                            "uppfoljning": (date.today() + timedelta(days=10)).isoformat()}))
+    nr = rader(db, "SELECT arende_nr FROM arende WHERE id = ?", (aid,))
+    logga_in(client, "BESLUTSFATTARE")
+    assert nr not in BeautifulSoup(client.get("/").text, "html.parser").find(id="att-gora").get_text()
+    assert f"/eht/arenden/{aid}" in str(BeautifulSoup(client.get("/eht").text, "html.parser").find(id="vanliga"))
+
+
+def test_ai_stodet_laser_svaret_och_fragar_inte_samma_sak_igen(env, mejl, monkeypatch):
+    """UX-genomgången 2026-11-02: anmälaren svarade "Det var Felix Fält i 1A", och AI-stödet frågade samma sak igen,
+    för det läste bara anmälan. Nu läser det svaren, och ett namn i svaret kopplas till registret."""
+    from diarium import eht_komplettera
+    from diarium.db import connect
+    client, db = env
+    anrop = []
+    falsk_ai(monkeypatch, anrop=anrop, personer=[{"namn": "Felix Fält", "roll": "ELEV", "klass": "1A"}])
+    aid = _aid(db, skicka_anmalan(client, {**ENSTAKA, "lost": "Vet inte", "vad": "Hugo Hägg i 1A blev kallad fula ord.",
+                                            "uppfoljning": (date.today() + timedelta(days=10)).isoformat()}))
+    assert "Felix" not in str(_anm(db, aid).get("ai_personer")), "namnet står inte i anmälan: inte kopplat"
+    c = connect(db)
+    try:
+        eht_komplettera.skapa(c, aid, ["Vem kallade eleven fula ord?"], "AI", "AI")
+    finally:
+        c.close()
+    client.cookies.clear()
+    fore = len(anrop)
+    assert client.post(_lank(mejl, "En fråga"), data={"val": "svara", "svar-0": "Det var Felix Fält i 1A."}).status_code == 200
+    prompt = [p for typ, _, p in anrop[fore:] if typ == "sort"][0]
+    assert "Fråga: Vem kallade eleven fula ord?" in prompt and "Svar: Det var Felix Fält i 1A." in prompt
+    assert _anm(db, aid)["svar"][0]["svar"] == ["Det var Felix Fält i 1A."]
+    namn = {r[0] for r in sqlite3.connect(db).execute(
+        "SELECT d.namn FROM arende_deltagare d JOIN arende a ON a.id = d.arende_id WHERE COALESCE(a.handelse_id, a.id) = "
+        "(SELECT COALESCE(handelse_id, id) FROM arende WHERE id = ?)", (aid,))}
+    assert "Felix Fält" in namn
