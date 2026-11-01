@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Komplettera anmälan – Autodiarium{% endblock %}
-{% block heading %}{% if k and k.sort == "UPPFOLJNING" %}Följ upp din anmälan{% else %}Komplettera din anmälan{% endif %}{% endblock %}
+{% block heading %}{% if k and k.sort == "UPPFOLJNING" %}Följ upp din anmälan{% elif k and k.sort == "UPPREPAD" %}En fråga om din anmälan{% else %}Komplettera din anmälan{% endif %}{% endblock %}
 {# Sidan bakom länken i mejlet till anmälaren (eht_komplettera.py, användaren 2026-10-26). Utan inloggning, och utan
    anmälan eller ärendet: bara frågorna (namn utbytta), datumet och numret. Fungerar utan JavaScript. #}
 {% block content %}
@@ -17,13 +17,46 @@ Elevhälsan vill veta hur det är nu.</p>
 <form method="post" action="/komplettera/{{ token_url }}" class="anmal-form" id="kompl-form" novalidate>
     <fieldset class="anmal-val"><legend>{{ fraga }} *</legend>
         <div class="urval-chips">
-        {% for x in fungerar %}<label class="urval-chip"><input type="radio" name="fungerar" value="{{ x }}" required> <span>{{ x }}</span></label>{% endfor %}
+        {% for x in fungerar %}<label class="urval-chip"><input type="radio" name="fungerar" value="{{ x }}" required{% if loop.first %} data-slutat{% endif %}> <span>{{ x }}</span></label>{% endfor %}
         </div></fieldset>
+    {% if k.vanlig %}
+    {# En enstaka kränkning som inte har slutat (eht_vanlig, användaren 2026-11-01): anmälaren avgör om rektorn ska få
+       veta, eller följer upp igen. Döljs med CSS (:has) när "Ja, det har slutat" är valt; servern struntar då i det. #}
+    <fieldset class="anmal-val kompl-igen" id="kompl-igen"><legend>Har det inte slutat: ska rektorn få veta? *</legend>
+        {% if falt == "igen" %}<p class="fel" role="alert">{{ fel }}</p>{% endif %}
+        <div class="urval-radlista">
+        {% for x in igen_val %}<label class="urval-rad"><input type="radio" name="igen" value="{{ x }}"{% if loop.last %} data-igen-sjalv{% endif %}> <span>{{ x }}</span></label>{% endfor %}
+        </div>
+        <div class="form-row kompl-ny-dag"><label for="ny_uppfoljning">Vilken dag följer du upp igen?</label>
+            <input type="date" id="ny_uppfoljning" name="ny_uppfoljning" value="{{ om_tva_veckor }}" min="{{ imorgon }}" max="{{ senast }}"></div>
+        {% include "_allvar_hjalp.html" %}
+    </fieldset>
+    {% endif %}
     <div class="form-row"><label for="ovrigt">Hur är det nu? Vad har du sett eller hört? (frivilligt)</label>
         <textarea id="ovrigt" name="ovrigt" rows="4" maxlength="4000" placeholder="Till exempel: Jag pratade med Sara i dag. Hon säger att det har slutat."></textarea></div>
     <div class="knapprad"><button type="submit" name="val" value="svara">Skicka svaret</button></div>
     <p class="ledtext anmal-efter">Svaret blir en handling hos skolan, och bara elevhälsan och rektorn läser det. Länken går
     bara att använda en gång.</p>
+</form>
+{% elif k.sort == "UPPREPAD" %}
+{# Varningen om upprepning (eht_vanlig, användaren 2026-11-01): anmälaren avgör. Sidan visar bara antalet, inga
+   uppgifter ur de andra anmälningarna. #}
+<h2 id="kompl-rubrik">Är det en upprepad kränkning?</h2>
+<p class="ledtext" id="kompl-upprepad">Eleven i din anmälan från {{ k.anmald }} (nummer {{ k.nr_lista|join(", ") }}) finns
+också i {{ k.andra if k.andra > 1 else "en" }} {{ "andra anmälningar" if k.andra > 1 else "annan anmälan" }} om kränkande behandling det här läsåret. Det betyder inte
+säkert att det är en upprepad kränkning. Du avgör.</p>
+{% if fel %}<p class="fel" role="alert">{{ fel }}</p>{% endif %}
+<form method="post" action="/komplettera/{{ token_url }}" class="anmal-form" id="kompl-form" novalidate>
+    <fieldset class="anmal-val"><legend>Är det en upprepad kränkning? *</legend>
+        <div class="urval-radlista">
+        {% for x in upprepad_val %}<label class="urval-rad"><input type="radio" name="upprepad" value="{{ x }}" required> <span>{{ x }}</span></label>{% endfor %}
+        </div>
+        {% include "_allvar_hjalp.html" %}</fieldset>
+    <div class="form-row"><label for="ovrigt">Varför? (frivilligt)</label>
+        <textarea id="ovrigt" name="ovrigt" rows="3" maxlength="1000" placeholder="Till exempel: Det var andra elever och en helt annan sak."></textarea></div>
+    <div class="knapprad"><button type="submit" name="val" value="svara">Skicka svaret</button></div>
+    <p class="ledtext anmal-efter">Ja: rektorn och elevhälsan får veta, och tar över. Nej: du hanterar det själv som förut.
+    Länken går bara att använda en gång.</p>
 </form>
 {% else %}
 <h2 id="kompl-rubrik">Elevhälsan vill veta lite mer</h2>

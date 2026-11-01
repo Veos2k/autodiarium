@@ -573,6 +573,7 @@ KLART_API = [
     ("POST", r"/api/eht/arenden/\d+/sortera", "Klart. AI-stödet har sorterat anmälan. Kontrollera mot anmälarens ord."),
     ("POST", r"/api/eht/arenden/\d+/komplettering", "Klart. Anmälaren har fått frågorna med en länk i ett mejl."),
     ("POST", r"/komplettera/[\w-]+", "Tack. Svaret har kommit in till elevhälsan."),
+    ("POST", r"/anmal/bekrafta/[\w-]+", "Tack. Anmälan har kommit in."),
     ("POST", r"/api/eht/arenden/\d+/dela", "Klart. Varje elev har nu ett eget ärende i samma händelse."),
     ("POST", r"/api/eht/personer/\d+/kon", "Klart. Elevens kön är sparat."),
     ("POST", r"/api/eht/personer/\d+/skydd", "Klart. Uppgiften om skyddade personuppgifter är ändrad."),

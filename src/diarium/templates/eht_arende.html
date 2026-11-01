@@ -84,6 +84,20 @@ vad det gäller och om utredningen har börjat. Den sparas som en handling i är
 </section>
 {% endif %}
 
+{# Varningen om upprepning (eht_vanlig, användaren 2026-11-01: "upptäcka och flagga/varna när en elev utsätts för
+   upprepade kränkningar automatiskt, även om en anmälare inte själv nämner det"). #}
+{% if andra_anm %}
+<p class="notis varning" id="upprepning-varning" role="note"><strong>Kan vara en upprepad kränkning.</strong> Eleven finns
+också i {{ andra_anm | length }} {{ "annan anmälan" if andra_anm | length == 1 else "andra anmälningar" }} om kränkande
+behandling det här läsåret: {% for x in andra_anm %}<a href="/eht/arenden/{{ x.id }}">{{ x.arende_nr }}</a>{{ ", " if not loop.last }}{% endfor %}.
+{% if anm.upprepning and anm.upprepning.svar %}Anmälaren bedömde {{ (anm.upprepning.at | datum).split(" ")[0] }}: {{ anm.upprepning.svar }}.{% elif anm.upprepning %}Anmälaren har fått frågan om det är en upprepad kränkning.{% endif %}</p>
+{% endif %}
+{% if vanlig %}
+{# En enstaka kränkning som anmälaren hanterar själv: elevhälsan behöver inte göra något (användaren 2026-11-01). #}
+<p class="notis" id="vanlig-lage" role="note"><strong>Anmälaren hanterar kränkningen själv.</strong> Anmälaren bedömde
+att det är en enstaka kränkning (skollagen 6 kap. 10 §). {{ vanlig_lage }} Ingen i elevhälsan behöver granska den. Vill ni
+ändå arbeta med den, ta över ärendet.</p>
+{% endif %}
 {# Anmälan via webben med AI först (användaren 2026-10-24): anmälarens egna ord ordagrant, så att mottagaren kan
    dubbelkolla, och AI-stödets sortering, märkt som AI. #}
 {% if anm.original %}
@@ -116,7 +130,10 @@ vad det gäller och om utredningen har börjat. Den sparas som en handling i är
 <div class="anmal-kompl" id="komplettering">
 <h3 class="anmal-underrubrik">Anmälaren</h3>
 {% for x in kompl %}
-{% if x.sort == "UPPFOLJNING" %}
+{% if x.sort == "UPPREPAD" %}
+<div class="anmal-kompl-rad anmal-upprepad-rad"><p><strong>Diariet frågade {{ x.skapad_at | datum }} om det är en upprepad kränkning</strong> · anmälaren {{ x.lage }}{% if x.besvarad_at %} {{ x.besvarad_at | datum }}: {{ anm.upprepning.svar if anm.upprepning else "" }}{% endif %}.</p>
+{% if x.besvarad_at and anm.upprepning and anm.upprepning.varfor %}<p>{{ anm.upprepning.varfor }}</p>{% endif %}</div>
+{% elif x.sort == "UPPFOLJNING" %}
 <div class="anmal-kompl-rad anmal-uppf-rad"><p><strong>Anmälaren följer upp {{ x.planerad }}</strong> · {{ x.lage }}{% if x.besvarad_at %} {{ x.besvarad_at | datum }}. Svaret står i steget Följ upp och är en handling i ärendet{% elif x.status == "VANTAR" %}. Anmälaren får en påminnelse dagen före, och en till dagen efter om svaret inte har kommit{% endif %}.</p></div>
 {% else %}
 <div class="anmal-kompl-rad"><p><strong>{{ "AI-stödet" if x.skapad_av == "AI" else "Elevhälsan" }} frågade {{ x.skapad_at | datum }}</strong> · anmälaren {{ x.lage }}{% if x.besvarad_at %} {{ x.besvarad_at | datum }}{% endif %}{% if x.status == "VANTAR" %} (länken gäller till {{ (x.giltig_till | datum).split(" ")[0] }}){% endif %}.{% if x.handling_id %} Svaret är en handling i ärendet.{% endif %}</p>
@@ -141,9 +158,10 @@ vad det gäller och om utredningen har börjat. Den sparas som en handling i är
 
 {% if oppet and not arende.tilldelad_id %}
 <section class="kort eht-sektion fas-ram fas-in" id="ta">
-<h2>Ingen har tagit ärendet än{% call hjalp(etikett="Om att ta ärendet") %}Tar du ärendet blir du ansvarig och får ärendetypens uppgifter, med datum räknade från i dag.{% endcall %}</h2>
+{% if vanlig %}<h2>Anmälaren hanterar ärendet{% call hjalp(etikett="Om att ta över ärendet") %}Tar du över blir du ansvarig och får ärendetypens uppgifter, med datum räknade från i dag. Då avslutas ärendet inte av sig självt.{% endcall %}</h2>
+{% else %}<h2>Ingen har tagit ärendet än{% call hjalp(etikett="Om att ta ärendet") %}Tar du ärendet blir du ansvarig och får ärendetypens uppgifter, med datum räknade från i dag.{% endcall %}</h2>{% endif %}
 <form hx-post="/api/eht/arenden/{{ arende.id }}/ta" hx-disabled-elt="find button">
-    <button type="submit">Jag tar ärendet</button>
+    <button type="submit"{% if vanlig %} class="sekundar"{% endif %}>{% if vanlig %}Ta över ärendet{% else %}Jag tar ärendet{% endif %}</button>
 </form>
 </section>
 {% endif %}

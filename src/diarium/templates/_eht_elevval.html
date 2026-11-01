@@ -1,14 +1,15 @@
-{# Sökträffar ur elevregistret i Nytt elevärende (eht.py eht_personval med ny=1). Knappen Välj lägger eleven i listan
+{# Sökträffar ur elevregistret i Nytt elevärende (eht.py eht_personval med ny=1), och för anmälaren med en verifierad
+   länk (anmal=True, eht.py anmal_personval: elever och personal, 2026-11-01). Knappen Välj lägger eleven i listan
    över valda elever (app.js, data-valj-elev); inget sparas förrän ärendet skapas (användaren 2026-10-23). #}
 {# Utan sökning visas inget: hjälptexten står redan ovanför sökrutan (användaren 2026-10-23). #}
 {% if not klass and q | length < 2 %}
-{% elif not traffar %}<p class="tom-text">{% if klass %}Inga elever i klass {{ klass }}.{% else %}Ingen elev i registret heter så. Bläddra per klass, eller lägg till eleven för hand på ärendets sida.{% endif %}</p>
+{% elif not traffar %}<p class="tom-text">{% if klass %}Inga elever i klass {{ klass }}.{% elif anmal %}Ingen i registret heter så. Skriv namnet i texten i stället.{% else %}Ingen elev i registret heter så. Bläddra per klass, eller lägg till eleven för hand på ärendets sida.{% endif %}</p>
 {% else %}
 {% if klass %}<p class="eht-personval-rubrik">Klass {{ klass }}, {{ traffar | length }} {{ "elev" if traffar | length == 1 else "elever" }}</p>{% endif %}
 <ul class="eht-personval" id="elevval-lista">
 {% for p in traffar %}
-<li><span><strong>{{ p.namn }}</strong> {{ p.klass or "" }}</span>
-    <button type="button" class="sekundar" data-valj-elev="{{ p.id }}" data-namn="{{ p.namn }}" data-klass="{{ p.klass or "" }}">Välj</button></li>
+<li><span><strong>{{ p.namn }}</strong> {{ p.klass or p.titel or "" }}</span>
+    <button type="button" class="sekundar" data-valj-elev="{{ p.id }}" data-namn="{{ p.namn }}" data-klass="{{ p.klass or p.titel or "" }}">Välj</button></li>
 {% endfor %}
 </ul>
 {% endif %}

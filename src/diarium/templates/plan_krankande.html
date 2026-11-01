@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Plan mot kränkande behandling – Autodiarium{% endblock %}
+{% block heading %}Plan mot kränkande behandling{% endblock %}
+{# Skolans gällande plan (styrdokument plan_krankande, 6 kap. 8 § skollagen), öppen utan inloggning (användaren
+   2026-11-01: "ska finnas tillgänglig vid anmälan och även för eht"). Texten är den som skrevs under. #}
+{% block content %}
+<section class="kort eht-sektion fas-ram fas-in anmal-enkel plan-krankande" id="plan" aria-labelledby="plan-rubrik">
+{% if plan %}
+<p class="ledtext" id="plan-lage">Fastställd {{ (plan.registrerad_at | datum).split(" ")[0] }}. Planen ses över varje år{% if lage.kod == "SASES_OVER" %}, och det är dags nu{% endif %}.</p>
+<div class="plan-text">{{ plan_text | markdown | safe }}</div>
+{% else %}
+<h2 id="plan-rubrik">Planen finns inte i diariet än</h2>
+<p class="notis" id="plan-saknas">Skolan har inte lagt in sin plan mot kränkande behandling än. Fråga rektorn.</p>
+{% endif %}
+<p><a href="/anmal">Anmäl till elevhälsan</a></p>
+</section>
+{% endblock %}

@@ -110,3 +110,31 @@ det, och alltid när Larm har markerats vid registreringen.
   inställningen `auto_godkann` är av. Registratorn har dem inte under Att granska. Anmälan på webben och svaren från
   anmälaren granskas som förut, och det öppna diariet kräver fortfarande en människas godkännande. Test:
   `test_eht_auto_godkann.py`.
+- R (användaren 2026-11-01, anmälan enligt skollagen 6 kap. 10 § från 2026-08-01, prop. 2025/26:196):
+  - Felet: AI-stödets fråga till anmälaren skickades inte när kvittot hade en länk för uppföljningen (66a918e).
+    Knappen "Be anmälaren om mer information" fungerar: provet 2026-11-01 22.20 kom fram (Gmail, Skickat). Före
+    provet fanns ingen POST till knappen i webbens logg. Frågorna i Utreda ("Frågor att ställa") är anteckningar och
+    skickas inte; hjälptexten säger det nu.
+  - R1 två spår. Anmälaren väljer vad det är (`eht.ANMAL_ALLVAR`, obligatoriskt, med hjälptexten om allvarlig och
+    upprepad ur förarbetena). En enstaka kränkning (`anmalan_data.spar = ANMALAREN`, `eht_vanlig.py`): anmälaren
+    hanterar den själv; AI-stödet frågar efter det som saknas (högst två gånger). När allt finns och kränkningen har
+    upphört avslutas ärendet av sig självt, utan att någon i elevhälsan granskar ("ingen granskning ... behövs").
+    Registratorn granskar handlingen som förut. Allvarlig, upprepad, av personalen, osäker eller inte en kränkning:
+    elevhälsan och rektorn, som förut (`spar = ELEVHALSAN`). Anmälarens val gäller; AI-stödet ändrar det inte.
+    Säkerhetsnät: sorterar AI-stödet anmälan som något annat än en kränkning, eller som en kränkning från en vuxen, går
+    den till elevhälsan. Svarar anmälaren inte (länken går ut) går den också till elevhälsan.
+  - R2 upprepning: finns eleven i en annan anmälan om kränkning samma läsår varnar ärendets sida elevhälsan, och i
+    spåret ANMALAREN får anmälaren frågan i ett mejl (`anmal_komplettering.sort = UPPREPAD`). Anmälaren avgör med
+    hjälptexten ("Låt anmälaren avgöra"). Ja: elevhälsan och rektorn. Sidan visar bara antalet, inga andra uppgifter.
+  - R3 uppföljningen i spåret ANMALAREN: har det inte slutat väljer anmälaren om rektorn ska få veta (upprepad eller
+    allvarlig) eller en ny dag för uppföljningen.
+  - R4 e-posten verifieras efter Skicka (tabellen `anmal_utkast`, `eht_utkast.py`): utkastet sparas högst 24 timmar
+    som arbetsmaterial (användaren bekräftade: inte en handling), bara kodens SHA-256. Länken öppnar formuläret ifyllt
+    med "Din e-postadress är verifierad"; anmälaren skickar som det är eller ändrar. Först då blir det en handling.
+    Inställningen `eht_anmal_doman` (demon: birkaskolan.se) godtar bara adresser på domänen.
+  - R5 efter verifieringen kan anmälaren välja elever och personal ur registret (samma sökning som Nytt elevärende);
+    de blir deltagare. Utan verifierad länk går registret inte att söka.
+  - R6 planen mot kränkande behandling (6 kap. 8 §) är ett styrdokument (`plan_krankande`, ses över varje år). Den
+    gällande planen visas på `/plan-mot-krankande-behandling` och länkas från `/anmal` och elevhälsan. Elevhälsans
+    sida varnar när planen saknas eller ska ses över.
+  - R7 demons register: förskola, förskoleklass och årskurs 1–9.

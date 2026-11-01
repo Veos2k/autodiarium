@@ -1765,10 +1765,17 @@ def register_ui_routes(app):
         return user
 
     def _klasser(conn):
-        """Klasserna i elevregistret, för att bläddra fram en elev (användaren 2026-10-23)."""
-        return [dict(r) for r in conn.execute(
+        """Klasserna i elevregistret, för att bläddra fram en elev (användaren 2026-10-23). Förskolan först, sedan
+        förskoleklassen och årskurs 1–9 (skolregister.klass_ordning)."""
+        from .skolregister import klass_ordning
+        return sorted([dict(r) for r in conn.execute(
             "SELECT klass, COUNT(*) AS elever FROM person WHERE typ = 'ELEV' AND aktiv = 1 AND COALESCE(klass, '') <> '' "
-            "GROUP BY klass ORDER BY klass")]
+            "GROUP BY klass")], key=lambda r: klass_ordning(r["klass"]))
+
+    def _plan_lage(conn):
+        """Planen mot kränkande behandling (styrdokument, användaren 2026-11-01): läget, och när den ska ses över."""
+        from . import styrdokument
+        return styrdokument.plan_lage(conn)
 
     def _eht_ansvariga(conn):
         """E6: elevhälsoteamet och rektorn, aldrig registratorn eller revisorn."""
@@ -1841,9 +1848,19 @@ def register_ui_routes(app):
                         "LEFT JOIN person pe ON pe.id = d.person_id WHERE d.roll = 'ELEV' AND d.arende_id IN "
                         f"({','.join('?' * len(vantar_grupper))}) ORDER BY d.id", [g["id"] for g in vantar_grupper]):
                     next(g for g in vantar_grupper if g["id"] == r["arende_id"])["elever"].append(dict(r))
+            # En enstaka kränkning hanterar anmälaren själv (eht_vanlig, användaren 2026-11-01): den står inte bland
+            # ärendena som ingen har tagit, utan för sig, så att elevhälsan ser den utan att behöva göra något.
             utan = [dict(r) for r in conn.execute(
                 f"SELECT id, arende_nr, rubrik, typ, oppnad_at FROM arende WHERE status = 'OPPEN' AND tilldelad_id IS NULL "
-                f"AND typ IN ({typer}) ORDER BY id", ELEVARENDE_TYPER)]
+                f"AND typ IN ({typer}) AND COALESCE(json_extract(anmalan_data, '$.spar'), '') <> 'ANMALAREN' ORDER BY id",
+                ELEVARENDE_TYPER)]
+            from . import eht_vanlig as _vanlig
+            vanliga = [dict(r) for r in conn.execute(
+                "SELECT id, arende_nr, rubrik, oppnad_at, anmalan_data FROM arende WHERE status = 'OPPEN' AND tilldelad_id IS NULL "
+                "AND json_extract(anmalan_data, '$.spar') = 'ANMALAREN' ORDER BY id")]
+            for x in vanliga:
+                x["lage"] = _vanlig.lage_text(conn, x["id"])
+                x.pop("anmalan_data")
             # Villkoren för listan. Användarens text hamnar aldrig i SQL-strängen, bara som parametrar.
             villkor = [f"a.typ IN ({typer})"]
             param = list(ELEVARENDE_TYPER)
@@ -1895,7 +1912,7 @@ def register_ui_routes(app):
             namn = {r[0]: r[1] for r in conn.execute("SELECT id, namn FROM anvandare")}
             html = render_template("eht.html", {
                 "active": "eht", "user": user, "vantar": vantar, "vantar_grupper": vantar_grupper, "utan": utan,
-                "arenden": arenden,
+                "arenden": arenden, "vanliga": vanliga, "plan": _plan_lage(conn),
                 "namn": namn, "typer": {k: ARENDE_TYPER[k] for k in ELEVARENDE_TYPER},
                 "sokt": sokt, "q": q, "typ": typ, "status": status, "ar": ar, "ansvarig": ansvarig,
                 "ar_koder": ar_koder, "ansvariga": _eht_ansvariga(conn), "antal": len(arenden),
@@ -2002,7 +2019,7 @@ def register_ui_routes(app):
                                                "AND gallrad_at IS NULL", (h["id"], h["id"])).fetchone()[0]
             # Anmälan via webben (användaren 2026-10-24): anmälarens egna ord och AI-stödets sortering, med fälten i den
             # ordning som det första formuläret för ärendets typ har dem.
-            from . import eht as _eht, eht_mallar as _M, eht_komplettera as _kompl
+            from . import eht as _eht, eht_mallar as _M, eht_komplettera as _kompl, eht_vanlig as _vanlig2
             anm = json.loads(a.get("anmalan_data") or "{}")
             anm_rader = []
             if anm.get("original") and anm.get("sorterad"):
@@ -2037,6 +2054,10 @@ def register_ui_routes(app):
                 # Komplettering från anmälaren med en säker länk (eht_komplettera, användaren 2026-10-26).
                 "kompl": _kompl.lista(conn, id) if anm.get("original") else [],
                 "kompl_hinder": _kompl.kan_fraga(conn, id)[1] if anm.get("original") else None,
+                # En enstaka kränkning som anmälaren hanterar själv, och varningen om upprepning (eht_vanlig, 2026-11-01).
+                "vanlig": _vanlig2.ar_vanlig(conn, id), "vanlig_lage": _vanlig2.lage_text(conn, id),
+                "andra_anm": _vanlig2.andra_anmalningar(conn, id) if a["typ"] == "KRANKNING" else [],
+                "plan": _plan_lage(conn),
             })
             return Response(html, media_type="text/html")
         finally:
@@ -4024,7 +4045,7 @@ def register_ui_routes(app):
             from . import skolregister as _skolregister
             skolregister_varde = {n: settings.get(n, "") for n in
                                   ("google_admin", "google_elev_ou", "google_personal_ou",
-                                   "google_mentor_prefix", "eht_huvudman_epost")}
+                                   "google_mentor_prefix", "eht_huvudman_epost", "eht_anmal_doman")}
             skolregister_nyckel_sparat = bool(settings.get("google_nyckel"))
             skolregister_senast = _skolregister.senast(conn)
             # Vårdnadshavarna från InfoMentor (import av en fil).

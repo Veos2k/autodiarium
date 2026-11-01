@@ -10,12 +10,14 @@ from bs4 import BeautifulSoup
 
 sys.path.insert(0, os.path.dirname(__file__))
 from test_elevarende_p0 import cid, env, logga_in, rader, skapa_elevarende  # noqa: E402,F401
+from anmal_hjalp import falsk_post, skicka_anmalan  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
-def nollstall():
+def nollstall(monkeypatch):
     from diarium import eht
     eht._ANMAL_SENASTE.clear()
+    falsk_post(monkeypatch)
 
 
 def _elever(db, aid):
@@ -33,7 +35,7 @@ def test_anmalan_om_tva_elever_blir_tva_arenden(env, monkeypatch):
     from test_eht_anmal import falsk_ai
     client, db = env
     falsk_ai(monkeypatch, formular={"vad": "Hanna Holm knuffade Vera Vaskadotter i korridoren."})
-    r = client.post("/anmal", data={"epost": "ola.idrott@skola.se", "lost": "Ja, det har upphört",
+    r = skicka_anmalan(client, {"epost": "ola.idrott@skola.se", "lost": "Ja, det har upphört", "allvar": "VET_INTE",
                                     "vad": "Hanna Holm knuffade Vera Vaskadotter i korridoren."})
     assert r.status_code == 200, r.text[:300]
     nr = BeautifulSoup(r.text, "html.parser").find(id="anmal-nr").get_text()

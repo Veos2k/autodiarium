@@ -8,7 +8,11 @@
    elever står bara bland deltagarna i ärendet, aldrig i rubriken. Samma byggstenar som Idag: kort, ledtext, brickor.
    Användaren 2026-10-22: förklaringarna ligger bakom ?-ikonen, inte som en rad text (B3). #}
 {% block content %}
-{% if user.roll != "EHT" %}<p class="eht-lankar"><a href="/eht/personer">Elever och personal</a> · <a href="/eht/statistik">Statistik för elevhälsan</a></p>{% endif %}
+{% if user.roll != "EHT" %}<p class="eht-lankar"><a href="/eht/personer">Elever och personal</a> · <a href="/eht/statistik">Statistik för elevhälsan</a> · <a href="/plan-mot-krankande-behandling">Plan mot kränkande behandling</a></p>
+{% else %}<p class="eht-lankar"><a href="/plan-mot-krankande-behandling">Plan mot kränkande behandling</a></p>{% endif %}
+{# Planen mot kränkande behandling ses över varje år (6 kap. 8 § skollagen, användaren 2026-11-01). #}
+{% if plan.kod == "SAKNAS" %}<p class="notis varning" id="plan-varning" role="note"><strong>Skolan har ingen plan mot kränkande behandling i diariet.</strong> Den ska finnas och ses över varje år. Registratorn gör ett utkast under Styrdokument.</p>
+{% elif plan.kod == "SASES_OVER" or plan.snart %}<p class="notis varning" id="plan-varning" role="note"><strong>Planen mot kränkande behandling ska ses över {{ "nu" if plan.kod == "SASES_OVER" else "senast " ~ plan.oversyn }}.</strong> Den ses över varje år, tillsammans med eleverna.</p>{% endif %}
 <section class="kort eht-sektion fas-ram fas-prova" id="vantar" aria-labelledby="vantar-rubrik">
 <h2 id="vantar-rubrik">Väntar på dig{% call hjalp(etikett="Om väntan") %}Dina uppgifter i elevärendena. Det som är mest bråttom står först.{% endcall %}</h2>
 {% if vantar %}
@@ -52,6 +56,17 @@
         <form hx-post="/api/eht/arenden/{{ a.id }}/ta" hx-disabled-elt="find button" class="inline">
             <button type="submit" class="sekundar">Jag tar ärendet</button></form>
         <span class="eht-meta">{{ typer.get(a.typ, a.typ) }} · inkom {{ (a.oppnad_at | datum).split(" ")[0] }}</span></li>
+{% endfor %}
+</ul>
+{% endif %}
+{# Enstaka kränkningar som anmälaren hanterar själv (eht_vanlig, användaren 2026-11-01): elevhälsan behöver inte göra
+   något, men ser dem och kan ta över. #}
+{% if vanliga %}
+<h3 class="eht-underrubrik" id="vanliga-rubrik">Anmälaren hanterar själv{% call hjalp(etikett="Om de här ärendena") %}Enstaka kränkningar som anmälaren hanterar själv (skollagen 6 kap. 10 §). AI-stödet frågar anmälaren efter det som saknas, och ärendet avslutas av sig självt när allt finns och det har upphört. Ingen i elevhälsan behöver granska dem. Blir det allvarligt eller upprepat kommer ärendet hit.{% endcall %}</h3>
+<ul class="eht-lista" id="vanliga">
+{% for a in vanliga %}
+    <li><a class="eht-titel" href="/eht/arenden/{{ a.id }}">{{ a.arende_nr }} · {{ a.rubrik }}</a>
+        <span class="eht-meta">inkom {{ (a.oppnad_at | datum).split(" ")[0] }} · {{ a.lage }}</span></li>
 {% endfor %}
 </ul>
 {% endif %}

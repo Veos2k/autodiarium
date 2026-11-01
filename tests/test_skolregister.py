@@ -162,7 +162,7 @@ def test_nyckeln_kontrolleras(nyckel):
 def test_demoskolan(conn):
     skolregister.demo_seed(conn)
     skolregister.demo_seed(conn)
-    assert conn.execute("SELECT COUNT(*) FROM person WHERE typ = 'ELEV'").fetchone()[0] == 24, "Bara en gång"
+    assert conn.execute("SELECT COUNT(*) FROM person WHERE typ = 'ELEV'").fetchone()[0] == 64, "Bara en gång"  # Ändrat medvetet (användaren 2026-11-01): förskolan till åk 9
     m = conn.execute("SELECT m.namn FROM person e JOIN person_mentor pm ON pm.elev_id = e.id JOIN person m ON m.id = pm.mentor_id "
                      "WHERE e.namn = 'Vera Vaskadotter'").fetchone()
     assert m["namn"] == "Maja Mentorsson"

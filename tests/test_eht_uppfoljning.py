@@ -18,6 +18,7 @@ from bs4 import BeautifulSoup
 sys.path.insert(0, os.path.dirname(__file__))
 from test_elevarende_p0 import cid, env, logga_in, rader  # noqa: E402,F401
 from test_eht_anmal import ANMALAN, _skicka, falsk_ai, nollstall  # noqa: E402,F401
+from anmal_hjalp import skicka_anmalan  # noqa: E402
 
 DAG = (date.today() + timedelta(days=10)).isoformat()
 
@@ -56,7 +57,7 @@ def test_har_det_upphort_behovs_ingen_uppfoljning(env, monkeypatch, mejl):
 def test_uppfoljningen_med_lank_svar_och_forifyllt_steg(env, monkeypatch, mejl):
     client, db = env
     falsk_ai(monkeypatch)
-    r = client.post("/anmal", data={**ANMALAN, "uppfoljning": DAG})
+    r = skicka_anmalan(client, {**ANMALAN, "uppfoljning": DAG})
     assert r.status_code == 200
     klar = BeautifulSoup(r.text, "html.parser")
     nr = klar.find(id="anmal-nr").get_text()
@@ -105,7 +106,7 @@ def test_uppfoljningen_med_lank_svar_och_forifyllt_steg(env, monkeypatch, mejl):
 def test_flera_elever_ger_alla_nummer_i_kvittot(env, monkeypatch, mejl):
     client, db = env
     falsk_ai(monkeypatch, formular={"vad": "Hanna Holm knuffade Vera Vaskadotter i korridoren."})
-    r = client.post("/anmal", data={**ANMALAN, "vad": "Hanna Holm knuffade Vera Vaskadotter i korridoren."})
+    r = skicka_anmalan(client, {**ANMALAN, "vad": "Hanna Holm knuffade Vera Vaskadotter i korridoren."})
     assert r.status_code == 200
     klar = BeautifulSoup(r.text, "html.parser")
     nummer = [klar.find(id="anmal-nr").get_text()] + [x.get_text() for x in klar.select(".anmal-nr-fler")]

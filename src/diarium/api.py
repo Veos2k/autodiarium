@@ -78,7 +78,7 @@ class CSRFMiddleware:
         path = scope.get("path")
         # /hamta/ är den öppna sidan där personen hämtar sina handlingar. Den ändrar inget i en inloggad session.
         if (path == "/inlogg" or path == "/inlogg/demo" or path.startswith("/hamta/") or path == "/oppet/begar" or path == "/anmal"
-                or path.startswith("/komplettera/")
+                or path.startswith("/anmal/") or path.startswith("/komplettera/")
                 or path == "/glomt" or path.startswith("/aktivering/") or path.startswith("/inlogg/") or not cookie_header
                 or "token=" not in cookie_header):
             # Not cookie-authenticated, let through
@@ -723,7 +723,7 @@ async def installningar_epost_prov_post(request: Request):
 
 
 SKOLREGISTER_NYCKLAR = ("google_admin", "google_elev_ou", "google_personal_ou", "google_mentor_prefix",
-                         "eht_huvudman_epost")
+                         "eht_huvudman_epost", "eht_anmal_doman")
 
 
 def _skolregister_fel(nyckel, val):
@@ -731,6 +731,9 @@ def _skolregister_fel(nyckel, val):
     if nyckel in ("google_admin", "eht_huvudman_epost") and val:
         if val.count("@") != 1 or "." not in val.split("@")[1] or " " in val:
             return "E-postadressen ser inte rätt ut.", nyckel
+    # Anmälan bara från adresser på skolans domän (användaren 2026-11-01), till exempel birkaskolan.se.
+    if nyckel == "eht_anmal_doman" and val and not re.fullmatch(r"@?[a-z0-9-]+(\.[a-z0-9-]+)+", val.lower()):
+        return "Skriv bara domänen, till exempel birkaskolan.se.", nyckel
     if nyckel in ("google_elev_ou", "google_personal_ou") and val and not val.startswith("/"):
         return "Organisationenheten börjar med ett snedstreck, till exempel /Elever.", nyckel
     return None
@@ -3758,6 +3761,8 @@ async def eht_ta_arende(request: Request, id: int):
         _eht_arende(conn, user, id)
         try:
             arende_ta(conn, id, ("ANVANDARE", str(user["id"])))
+            from . import eht_vanlig
+            eht_vanlig.ta_over(conn, id)  # en enstaka kränkning: nu är den elevhälsans (2026-11-01)
         except ArendeStangt as e:
             raise HTTPException(409, str(e))
         except ValueError as e:

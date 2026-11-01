@@ -54,8 +54,11 @@ FA = 5  # färre ärenden än så i urvalet: siffrorna kan peka ut enskilda elev
 
 
 def arskurs(klass):
-    """Årskursen ur klassens namn: "8A" -> "8", "F-klass" -> "F". None om den inte går att läsa."""
+    """Årskursen ur klassens namn: "8A" -> "8", "F-klass" -> "F", "Förskola Ekorren" -> "Förskola". None om den inte
+    går att läsa."""
     import re
+    if str(klass or "").strip().lower().startswith("förskola"):
+        return "Förskola"
     m = re.match(r"\s*(\d{1,2}|F)", str(klass or ""), re.I)
     return m.group(1).upper() if m else None
 
@@ -74,7 +77,7 @@ def elever_per_arende(conn, typer):
 def urval_val(elever):
     """Det som går att välja: årskurser, klasser och kön som finns bland eleverna i ärendena."""
     alla = [e for v in elever.values() for e in v]
-    ak = sorted({e[1] for e in alla if e[1]}, key=lambda x: (x != "F", int(x) if x.isdigit() else 0))
+    ak = sorted({e[1] for e in alla if e[1]}, key=lambda x: (x != "Förskola", x != "F", int(x) if x.isdigit() else 0))
     return {"arskurs": ak, "klass": sorted({e[0] for e in alla if e[0]}),
             "kon": [k for k in KON_URVAL if any(e[2] == k for e in alla)]}
 
@@ -161,7 +164,7 @@ def berakna(conn, ar, idag, typer, typ_namn, urval=None):
         manad_per_ar[lasar_for(_dag(a["oppnad_at"]))][m] += 1
 
     # 4. Var och hur kränkningarna sker (det som skrevs i Dokumentera vad som hände, förut Informera rektorn).
-    platser, former = {}, {}
+    platser, former, dok = {}, {}, set()
     for u in uppg:
         if u["arende_id"] not in ids or u["mall"] != "INFORMERA_REKTOR" or not u["data"]:
             continue
@@ -170,9 +173,20 @@ def berakna(conn, ar, idag, typer, typ_namn, urval=None):
         except ValueError:
             continue
         v = d.get("varden") or d.get("utkast") or {}
+        dok.add(u["arende_id"])
         if v.get("plats"):
             platser[v["plats"]] = platser.get(v["plats"], 0) + 1
         for f in v.get("former") or []:
+            former[f] = former.get(f, 0) + 1
+    # En enstaka kränkning som anmälaren hanterade själv har inget steg Dokumentera: där räknas AI-stödets sortering av
+    # anmälan (eht_vanlig, användaren 2026-11-01).
+    utan = [i for i in ids if i not in dok]
+    for (aid, data) in conn.execute(f"SELECT id, anmalan_data FROM arende WHERE id IN ({','.join('?' * len(utan))}) "
+                                    "AND json_extract(anmalan_data, '$.spar') IS NOT NULL", utan).fetchall() if utan else []:
+        v = json.loads(data or "{}")
+        if v.get("plats"):
+            platser[v["plats"]] = platser.get(v["plats"], 0) + 1
+        for f in (v["former"] if isinstance(v.get("former"), list) else []):
             former[f] = former.get(f, 0) + 1
 
     # 5. Klasserna och könen (elever i läsårets ärenden), och hur lång tid ett ärende tar (öppnat till avslutat).

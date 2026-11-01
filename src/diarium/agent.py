@@ -1568,6 +1568,19 @@ async def main():
                 c.close()
         except Exception as e:
             print(f"eht_paminn error: {e}")
+        # Enstaka kränkningar som anmälaren hanterar själv: nästa steg, och utkasten som inte blev verifierade inom
+        # 24 timmar tas bort (eht_vanlig, eht_utkast, användaren 2026-11-01).
+        try:
+            from . import eht_utkast, eht_vanlig
+            from .db import connect, db_sokvag
+            c = connect(db_sokvag())
+            try:
+                eht_utkast.rensa(c)
+                eht_vanlig.kontrollera_alla(c)
+            finally:
+                c.close()
+        except Exception as e:
+            print(f"eht_vanlig error: {e}")
         time.sleep(interval)
 
 

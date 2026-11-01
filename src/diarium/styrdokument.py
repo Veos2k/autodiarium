@@ -42,6 +42,10 @@ DOKUMENT = [
      "dokument/rutin_registrerades_rattigheter", 2027, "Styrelsen", "GDPR art. 12 och 15–21"),
     ("rutin_krankning_diarium", "Rutin: anmälan om kränkande behandling till diariet", "dokument/rutin_krankning_diarium",
      2027, "Styrelsen", "6 kap. 10 och 10 a §§ skollagen"),
+    # Planen mot kränkande behandling (användaren 2026-11-01: "ska finnas tillgänglig vid anmälan och även för eht och
+    # den behöver även ses över varje år"). Den gällande planen är öppen på /plan-mot-krankande-behandling.
+    ("plan_krankande", "Plan mot kränkande behandling", "dokument/plan_krankande", 2026,
+     "Rektorn, på uppdrag av huvudmannen", "6 kap. 8 § skollagen"),
     ("incidentrutin", "Rutin: personuppgiftsincident", "dokument/incidentrutin", 2027, "Styrelsen", "GDPR art. 33–34"),
     ("konsekvensbedomning", "Konsekvensbedömning för diariet och AI-stödet", "dokument/konsekvensbedomning", 2027,
      "Styrelsen", "GDPR art. 35"),
@@ -297,3 +301,16 @@ def oversikt(conn):
         ut.append({"nyckel": nyckel, "titel": titel, "kravs": kravs, "beslutas_av": av, "lagstod": lag, **lage(conn, nyckel)})
     return ut
 
+
+
+def plan_lage(conn):
+    """Planen mot kränkande behandling för /anmal och elevhälsan: läget (lage), när den ska ses över senast
+    (oversyn, ÅÅÅÅ-MM-DD) och om det är mindre än 30 dagar kvar (snart)."""
+    d = lage(conn, "plan_krankande")
+    try:
+        nar = (datetime.fromisoformat(d["datum"]) + timedelta(days=OVERSYN_DAGAR)).date() if d["kod"] in ("GALLER", "SASES_OVER") else None
+    except (KeyError, TypeError, ValueError):
+        nar = None
+    d["oversyn"] = nar.isoformat() if nar else None
+    d["snart"] = bool(nar) and (nar - _nu().date()).days <= 30
+    return d

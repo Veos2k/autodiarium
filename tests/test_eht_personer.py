@@ -26,7 +26,9 @@ def test_klasser_och_sokning(env):
     logga_in(client, "EHT")
     s = BeautifulSoup(client.get("/eht/personer").text, "html.parser")
     klasser = [a.find("strong").get_text() for a in s.find(id="klasser").find_all("a")]
-    assert klasser == ["7A", "7B", "8A"]
+    # Ändrat medvetet (användaren 2026-11-01): demons register går från förskolan till årskurs 9, i den ordningen.
+    assert klasser == ["Förskola Ekorren", "Förskola Igelkotten", "FA", "1A", "2A", "3A", "4A", "5A", "6A", "7A", "7B",
+                       "8A", "9A"]
     pid, namn, klass, mentor = en_elev(db)
     s = BeautifulSoup(client.get(f"/eht/personer?klass={klass}").text, "html.parser")
     rad = s.find(id="person-traffar").find("a", href=f"/eht/personer/{pid}").find_parent("tr")

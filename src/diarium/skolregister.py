@@ -16,6 +16,7 @@ gallras med ärendena. Loggen får antal, aldrig namn.
 """
 import base64
 import json
+import re
 import time
 from datetime import datetime, timezone
 
@@ -246,14 +247,32 @@ def senast(conn):
 # --- Demo: en påhittad skola, så att korten och kopplingen går att prova utan Google ----------------------------
 DEMO_PERSONAL = (("Maja Mentorsson", "Lärare, mentor 7A", ("7A",)), ("Nils Nordin", "Lärare, mentor 7B", ("7B",)),
                  ("Lena Lund", "Lärare, mentor 8A", ("8A",)), ("Karl Kurator", "Kurator", ()),
-                 ("Sara Specialpedagog", "Specialpedagog", ()), ("Ola Idrott", "Lärare i idrott och hälsa", ()))
+                 ("Sara Specialpedagog", "Specialpedagog", ()), ("Ola Idrott", "Lärare i idrott och hälsa", ()),
+                 # Förskolan, förskoleklassen och årskurs 1–6 och 9 (användaren 2026-11-01: "förskola till åk 9").
+                 ("Tove Törnqvist", "Förskollärare, Ekorren", ("Förskola Ekorren",)),
+                 ("Greta Gunnarsson", "Förskollärare, Igelkotten", ("Förskola Igelkotten",)),
+                 ("Fredrik Fors", "Lärare i förskoleklass", ("FA",)), ("Ingrid Isberg", "Lärare, mentor 1A", ("1A",)),
+                 ("Jonas Jarl", "Lärare, mentor 2A", ("2A",)), ("Klara Kvist", "Lärare, mentor 3A", ("3A",)),
+                 ("Leo Lindahl", "Lärare, mentor 4A", ("4A",)), ("Mona Mörk", "Lärare, mentor 5A", ("5A",)),
+                 ("Petter Pihl", "Lärare, mentor 6A", ("6A",)), ("Rebecka Rudén", "Lärare, mentor 9A", ("9A",)),
+                 ("Siv Sandberg", "Fritidspedagog", ()), ("Tor Tallberg", "Elevassistent", ()))
 DEMO_ELEVER = {
+    "Förskola Ekorren": ("Alma Asp", "Elton Ek", "Juni Jonsson", "Loke Lövgren"),
+    "Förskola Igelkotten": ("Ines Ivarsson", "Otto Olsson", "Saga Strand", "Vide Vinter"),
+    "FA": ("Agnes Alm", "Bruno Bäck", "Cleo Carlsson", "Dante Dahlberg"),
+    "1A": ("Ebba Ekdahl", "Felix Fält", "Gry Gustavsson", "Hugo Hägg"),
+    "2A": ("Idun Ilander", "Jack Juhlin", "Kajsa Kron", "Lukas Lind"),
+    "3A": ("Maj Malm", "Noah Nord", "Olivia Ohlin", "Pelle Persson"),
+    "4A": ("Ronja Ruth", "Sixten Sund", "Tilda Thor", "Ture Ullberg"),
+    "5A": ("Vilda Wahl", "Wilmer West", "Ylva Ytter", "Zakaria Zaid"),
+    "6A": ("Alice Arvidsson", "Benjamin Borg", "Clara Cederlund", "David Dalin"),
     "7A": ("Vera Vaskadotter", "Adam Ahlberg", "Bella Berg", "Caspar Crona", "Disa Dahl", "Öjvind Åkesson", "Freja Falk", "Gustav Gran"),
     "7B": ("Hanna Holm", "Isak Isaksson", "Julia Jansson", "Kevin Kask", "Liv Lindqvist", "Milo Moberg", "Nora Nyman", "Oskar Ovesen"),
     # Två elever heter Adam Ahlberg (7A och 8A): ett namn som passar flera ska inte kopplas av sig självt.
     # Ella har två förnamn och tre efternamn, som i Google (givenName "Ella Maria", familyName "Ulvsdotter Lind Berg").
     "8A": ("Petra Palm", "Rasmus Rask", "Selma Sjö", "Adam Ahlberg", ("Ella Maria", "Ulvsdotter Lind Berg"), "Viggo Vik",
            "Wilma Wall", "Yusuf Yilmaz"),
+    "9A": ("Elsa Engström", "Frank Fredriksson", "Hedda Hammar", "Melvin Mattsson"),
 }
 DEMO_VARDNADSHAVARE = {
     "Vera Vaskadotter": (("Karin Vaskadotter", "070-123 45 67"), ("Per Vaskadotter", "070-765 43 21")),
@@ -272,7 +291,9 @@ def _delat(namn):
 
 
 # Demoelevernas kön (statistiken, 2026-10-24). Milo saknas med flit: så ser man "Uppgift saknas" i urvalet.
-DEMO_FLICKOR = ("Vera", "Bella", "Disa", "Freja", "Hanna", "Julia", "Liv", "Nora", "Petra", "Selma", "Ella Maria", "Wilma")
+DEMO_FLICKOR = ("Vera", "Bella", "Disa", "Freja", "Hanna", "Julia", "Liv", "Nora", "Petra", "Selma", "Ella Maria", "Wilma",
+                "Alma", "Juni", "Ines", "Saga", "Agnes", "Cleo", "Ebba", "Gry", "Idun", "Kajsa", "Maj", "Olivia", "Ronja",
+                "Tilda", "Vilda", "Ylva", "Alice", "Clara", "Elsa", "Hedda")
 
 
 def _demo_kon(conn):
@@ -282,9 +303,23 @@ def _demo_kon(conn):
                 conn.execute("UPDATE person SET kon = ? WHERE id = ?", ("FLICKA" if r["fornamn"] in DEMO_FLICKOR else "POJKE", r["id"]))
 
 
+def klass_ordning(klass):
+    """Sorteringsnyckel för klasser: förskolan först, sedan förskoleklassen (F...) och årskurs 1–9."""
+    k = str(klass or "")
+    if k.lower().startswith("förskola"):
+        return (0, 0, k)
+    m = re.match(r"\s*(\d{1,2})", k)
+    if m:
+        return (2, int(m.group(1)), k)
+    return (1, 0, k) if k[:1].upper() == "F" else (3, 0, k)
+
+
 def demo_seed(conn, domain="demo.skola.se"):
-    """Fyll registret med den påhittade demoskolan (kalla DEMO). Gör inget om demopersonerna redan finns."""
-    if conn.execute("SELECT 1 FROM person WHERE kalla = 'DEMO'").fetchone():
+    """Fyll registret med den påhittade demoskolan (kalla DEMO). Finns demoskolan redan läggs bara klasserna och
+    personalen som saknas till (användaren 2026-11-01: registret ska gå från förskolan till årskurs 9)."""
+    finns = conn.execute("SELECT 1 FROM person WHERE kalla = 'DEMO'").fetchone()
+    if finns and all(conn.execute("SELECT 1 FROM person WHERE kalla = 'DEMO' AND typ = 'ELEV' AND klass = ?", (k,)).fetchone()
+                     for k in DEMO_ELEVER):
         _demo_kon(conn)
         koppla_deltagare(conn)
         return
@@ -305,22 +340,31 @@ def demo_seed(conn, domain="demo.skola.se"):
                             "VALUES (?, 'DEMO', ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                             (typ, a, a if epost else None, namn, f, e, klass, titel, telefon, nu)).lastrowid
 
+    def har(typ, namn, klass=None):
+        r = conn.execute("SELECT id FROM person WHERE kalla = 'DEMO' AND typ = ? AND namn = ? AND COALESCE(klass, '') = ?",
+                         (typ, namn, klass or "")).fetchone()
+        return r[0] if r else None
+
     with conn:
         mentor = {}
         for namn, titel, klasser in DEMO_PERSONAL:
-            pid = ny("PERSONAL", namn, titel=titel)
+            pid = har("PERSONAL", namn) or ny("PERSONAL", namn, titel=titel)
             for k in klasser:
                 mentor[k] = pid
         elev_id = {}
         for klass, namnen in DEMO_ELEVER.items():
             for namn in namnen:
-                pid = ny("ELEV", namn, klass=klass)
-                elev_id[" ".join(_delat(namn)).strip()] = pid
-                conn.execute("INSERT INTO person_mentor (elev_id, mentor_id, kalla) VALUES (?, ?, 'DEMO')", (pid, mentor[klass]))
+                hela = " ".join(_delat(namn)).strip()
+                pid = har("ELEV", hela, klass)
+                if not pid:
+                    pid = ny("ELEV", namn, klass=klass)
+                    conn.execute("INSERT INTO person_mentor (elev_id, mentor_id, kalla) VALUES (?, ?, 'DEMO')", (pid, mentor[klass]))
+                elev_id[hela] = pid
         # Vårdnadshavarna finns inte i Google; i en riktig skola kommer de från InfoMentor eller läggs till för hand.
-        for elev, vhs in DEMO_VARDNADSHAVARE.items():
-            for vh, tel in vhs:
-                vid = ny("VARDNADSHAVARE", vh, telefon=tel)
-                conn.execute("INSERT INTO person_vardnadshavare (elev_id, vh_id, kalla) VALUES (?, ?, 'DEMO')", (elev_id[elev], vid))
+        if not finns:
+            for elev, vhs in DEMO_VARDNADSHAVARE.items():
+                for vh, tel in vhs:
+                    vid = ny("VARDNADSHAVARE", vh, telefon=tel)
+                    conn.execute("INSERT INTO person_vardnadshavare (elev_id, vh_id, kalla) VALUES (?, ?, 'DEMO')", (elev_id[elev], vid))
     _demo_kon(conn)
     koppla_deltagare(conn)

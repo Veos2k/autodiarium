@@ -64,7 +64,9 @@ _SAMTAL = {"namn": "samtal", "typ": "rader", "etikett": "Samtal och möten", "an
 _FRAGOR = {"namn": "fragor", "typ": "rader", "etikett": "Frågor att ställa", "antal": 8, "rad": "Fråga", "lagg_till": "Lägg till fråga",
            "vem": "AI-stödet föreslår frågorna, du skriver svaren",
            "hjalp": "Frågor som hjälper er att förstå varför det hände och vad som skulle göra det bättre för eleverna. "
-                    "Ändra, ta bort eller lägg till frågor. Skriv svaret under varje fråga; stödord räcker.",
+                    "Ändra, ta bort eller lägg till frågor. Skriv svaret under varje fråga; stödord räcker. Frågorna "
+                    "skickas inte till någon. Vill ni fråga anmälaren, använd Be anmälaren om mer information på "
+                    "ärendets sida.",
            "falt": [{"namn": "till", "typ": "rad", "etikett": "Till vem", "lista": "deltagare"},
                     {"namn": "fraga", "typ": "rad", "etikett": "Fråga"},
                     {"namn": "svar", "typ": "text", "etikett": "Svar", "renskriv": True, "ai": False}]}

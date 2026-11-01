@@ -2467,3 +2467,19 @@ fieldset.anmal-lost { margin-top: .4rem; }
 .anmal-form:has(input[data-upphort]:checked) .anmal-uppf { display: none; }
 .anmal-uppf input[type=date], .anmal-epost input[type=email] { max-width: 22rem; }
 .anmal-uppf .hjalp, .anmal-epost .hjalp { margin: .1rem 0 .35rem; }
+
+/* Anmälan i två spår (eht_vanlig, användaren 2026-11-01): vad det är, hjälptexten, verifieringen, planen. */
+.urval-radlista { display: flex; flex-direction: column; gap: .3rem; }
+.urval-rad { display: flex; gap: .5rem; align-items: flex-start; font-weight: 500; cursor: pointer; }
+.urval-rad input { margin-top: .25rem; flex: none; }
+details.anmal-hjalp-allvar { margin-top: .6rem; }
+details.anmal-hjalp-allvar > summary { cursor: pointer; font-weight: 600; color: var(--primary); }
+details.anmal-hjalp-allvar .hjalp { margin-top: .4rem; }
+details.anmal-hjalp-allvar ul { margin: .2rem 0 .5rem 1.2rem; }
+.anmal-plan { margin: .2rem 0 .8rem; }
+.anmal-personval { margin-bottom: .9rem; }
+.kompl-igen { margin-top: .6rem; }
+.anmal-form:has(input[data-slutat]:checked) .kompl-igen { display: none; }
+.kompl-igen:not(:has(input[data-igen-sjalv]:checked)) .kompl-ny-dag { display: none; }
+.kompl-ny-dag input[type=date] { max-width: 22rem; }
+.plan-text h2 { font-size: 1.15rem; margin-top: 1.2rem; }

@@ -457,9 +457,10 @@ KOMPL_RAD = ("Skriv i 'saknas' högst tre korta frågor till anmälaren om det s
              "lista om anmälan räcker.\n")
 
 
-async def sortera_anmalan(arende_id, llm=None, conn=None, igen=False):
+async def sortera_anmalan(arende_id, llm=None, conn=None, igen=False, fraga=False):
     """Sortera en anmälan som kom in via /anmal. True om sorteringen sparades. Gör inget om anmälan redan är sorterad
-    (utom med igen=True) eller om ärendet inte kom in som en sådan anmälan."""
+    (utom med igen=True) eller om ärendet inte kom in som en sådan anmälan. fraga: anmälaren har svarat på en fråga
+    om en enstaka kränkning; saknas det fortfarande något frågar AI-stödet igen (högst eht_vanlig.FRAGA_RUNDOR gånger)."""
     import asyncio
     from . import eht
     from .db import connect, db_sokvag
@@ -546,15 +547,20 @@ async def sortera_anmalan(arende_id, llm=None, conn=None, igen=False):
         eht.anmal_sortering_spara(conn, arende_id, nyckel, falt, kontroll)
         # Saknas något viktigt får anmälaren (personal) frågorna med en säker länk, en gång per anmälan.
         saknas = [str(x) for x in (s1.get("saknas") or []) if isinstance(x, str) and x.strip()] if anm.get("epost") else []
-        if saknas and not igen:
-            from . import eht_komplettera
+        if saknas and (not igen or fraga):
+            from . import eht_komplettera, eht_vanlig
             # Bara frågor räknas: länken för anmälarens uppföljning (kvittot) hindrar inte en fråga (fel 2026-11-01).
-            if not [k for k in eht_komplettera.lista(conn, arende_id) if k["sort"] == "KOMPLETTERING"]:
+            fragor = [k for k in eht_komplettera.lista(conn, arende_id) if k["sort"] == "KOMPLETTERING"]
+            if not fragor or fraga and eht_vanlig.ar_vanlig(conn, arende_id) and \
+                    sum(k["skapad_av"] == "AI" for k in fragor) < eht_vanlig.FRAGA_RUNDOR:
                 eht_komplettera.skapa(conn, arende_id, saknas[:3], av="AI")
         # Rektorn får notisen när lagen kräver det: allvarlig, upprepad eller av personal (användaren 2026-10-25).
         from .service import handelse_arenden
         for a_ in handelse_arenden(conn, arende_id) or [{"id": arende_id}]:
             eht.folj_lagen(conn, a_["id"])
+        # En enstaka kränkning som anmälaren hanterar själv: nästa steg (eht_vanlig, användaren 2026-11-01).
+        from . import eht_vanlig
+        eht_vanlig.kontrollera(conn, arende_id)
         return True
     finally:
         if egen:

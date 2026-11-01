@@ -12,18 +12,22 @@ from bs4 import BeautifulSoup
 
 sys.path.insert(0, os.path.dirname(__file__))
 from test_elevarende_p0 import cid, env, id_for_roll, logga_in, rader  # noqa: E402,F401
+from anmal_hjalp import falsk_post, skicka_anmalan  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
-def nollstall():
+def nollstall(monkeypatch):
     from diarium import eht
     eht._ANMAL_SENASTE.clear()
+    falsk_post(monkeypatch)
 
 
 # Användaren 2026-10-26: bara personalen anmäler, med e-postadressen på jobbet (namnet tar koden ur adressen), och
 # anmälan säger alltid om det har upphört; annars en dag för uppföljningen.
 UPPF_DAG = (__import__("datetime").date.today() + __import__("datetime").timedelta(days=14)).isoformat()
-ANMALAN = {"epost": "ola.idrott@skola.se", "lost": "Vet inte", "uppfoljning": UPPF_DAG,
+# Ändrat medvetet (användaren 2026-11-01): anmälaren väljer vad det är (allvar), och e-posten verifieras med en länk
+# innan anmälan blir en handling (skicka_anmalan gör båda stegen). VET_INTE ger elevhälsans flöde som förut.
+ANMALAN = {"epost": "ola.idrott@skola.se", "lost": "Vet inte", "uppfoljning": UPPF_DAG, "allvar": "VET_INTE",
            "vad": "Vera Vaskadotter i 7A blev kallad fula ord i omklädningsrummet vid idrottshallen av två elever. "
                   "Jag pratade med dem direkt."}
 FORMULAR = {"datum": "2026-10-20", "allvar": "Eleven upplever sig kränkt", "plats": "Idrottshallen", "former": ["Ord (verbalt)"],
@@ -50,7 +54,7 @@ def falsk_ai(monkeypatch, sort="KRANKNING", sort_text="", formular=None, andring
 
 
 def _skicka(client, db, data=None):
-    r = client.post("/anmal", data=data or ANMALAN)
+    r = skicka_anmalan(client, data or ANMALAN)
     assert r.status_code == 200, r.text[:300]
     nr = BeautifulSoup(r.text, "html.parser").find(id="anmal-nr").get_text()
     return rader(db, "SELECT id FROM arende WHERE arende_nr = ?", (nr,))
@@ -64,8 +68,11 @@ def test_formularet_har_sa_fa_falt_som_mojligt(env):
     # Ändrat medvetet (användaren 2026-10-26): formuläret är bara för personalen på intranätet. Vem är du? (roll),
     # namn och kontakt är borta; i stället e-postadressen på jobbet, obligatorisk. Har det upphört? (lost) är flyttad ut
     # ur de frivilliga frågorna och är obligatorisk, med en dag för uppföljningen.
+    # Ändrat medvetet (användaren 2026-11-01): anmälaren väljer vad det är (allvar, obligatoriskt), eftersom det är
+    # personalen som avgör om kränkningen är allvarlig eller upprepad (skollagen 6 kap. 10 §).
     assert {f["name"] for f in form.find_all(["input", "textarea", "select"])} == {
-        "webbplats", "vad", "epost", "hur", "samtal", "lost", "uppfoljning"}
+        "webbplats", "vad", "epost", "hur", "samtal", "lost", "uppfoljning", "allvar"}
+    assert all(x.has_attr("required") for x in form.select("fieldset.anmal-allvar input[name=allvar]"))
     assert {f["name"] for f in form.select("details.anmal-mer input, details.anmal-mer textarea")} == {"hur", "samtal"}
     assert not form.select("details.anmal-mer [required]"), "de ledande frågorna är frivilliga"
     assert form.find("textarea", attrs={"name": "vad"}).has_attr("required")
@@ -197,7 +204,7 @@ def test_anmalan_provas(env):
     assert rader(db, "SELECT COUNT(*) FROM arende") == fore, "Inget skapades"
     # Ändrat medvetet (användaren 2026-10-26): elever anmäler inte längre här, bara personalen med sin e-post. Har det
     # upphört behövs ingen dag för uppföljningen.
-    assert client.post("/anmal", data={"vad": ANMALAN["vad"], "epost": "ola.idrott@skola.se",
+    assert client.post("/anmal", data={"vad": ANMALAN["vad"], "epost": "ola.idrott@skola.se", "allvar": "VET_INTE",
                                        "lost": "Ja, det har upphört"}).status_code == 200
 
 
@@ -219,7 +226,7 @@ def test_anmalan_syns_i_det_oppna_diariet_forst_nar_en_manniska_har_provat_sekre
     from diarium import bladdra
     from diarium.db import connect, logg
     client, db = env
-    r = client.post("/anmal", data=ANMALAN)
+    r = skicka_anmalan(client, ANMALAN)
     hid = rader(db, "SELECT h.id FROM handling h JOIN arende a ON a.id = h.arende_id WHERE a.arende_nr = ?",
                 (BeautifulSoup(r.text, "html.parser").find(id="anmal-nr").get_text(),))
     c = sqlite3.connect(db)
@@ -275,7 +282,7 @@ def test_inloggad_personal_kan_ocksa_anmala(env):
     """Formuläret är ett vanligt formulär utan CSRF-kod: en inloggad användare får inte stoppas av CSRF-skyddet."""
     client, db = env
     logga_in(client, "ADMIN")
-    r = client.post("/anmal", data=ANMALAN)
+    r = skicka_anmalan(client, ANMALAN)
     assert r.status_code == 200, r.text[:200]
 
 
@@ -304,7 +311,7 @@ def test_namn_kopplas_med_ett_fornamn_och_ett_efternamn(env):
 
 def test_oklara_namn_visas_och_en_manniska_valjer(env):
     client, db = env
-    r = client.post("/anmal", data={**ANMALAN, "vad": "Adam Ahlberg slog Vera Vaskadotter på rasten."})
+    r = skicka_anmalan(client, {**ANMALAN, "vad": "Adam Ahlberg slog Vera Vaskadotter på rasten."})
     aid = rader(db, "SELECT id FROM arende WHERE arende_nr = ?", (BeautifulSoup(r.text, "html.parser").find(id="anmal-nr").get_text(),))
     namn = [x[0] for x in sqlite3.connect(db).execute("SELECT namn FROM arende_deltagare WHERE arende_id = ?", (aid,))]
     assert "Adam Ahlberg" not in namn and "Vera Vaskadotter" in namn
@@ -339,7 +346,7 @@ def test_vardnadshavarna_foreslas_for_eleverna_i_arendet(env):
     assert "Karin" not in forslag.get_text() and "Per Vaskadotter" in forslag.get_text()
 
 
-KLOTTER = {"epost": "ola.idrott@skola.se", "lost": "Ja, det har upphört",
+KLOTTER = {"epost": "ola.idrott@skola.se", "lost": "Ja, det har upphört", "allvar": "ANNAT",
            "vad": "Någon har klottrat på väggen på våning 3. Jag tror det var Adam A i klass 7A. Bella i 7A såg det också, "
                   "och Adam i 8A stod bredvid."}
 

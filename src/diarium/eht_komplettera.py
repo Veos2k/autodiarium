@@ -102,8 +102,11 @@ def skapa(conn, aid, fragor, av="AI", aktor_id=None):
              kanal="komplettering", aktor_id="AI" if av == "AI" else str(aktor_id))
     a = conn.execute("SELECT arende_nr, anmalan_data FROM arende WHERE id = ?", (aid,)).fetchone()
     datum = str(json.loads(a["anmalan_data"] or "{}").get("at") or "")[:10]
-    fel = _mejla(epost, f"Elevhälsan undrar om din anmälan ({a['arende_nr']})",
-                 f"Hej!\n\nElevhälsan har läst anmälan du skickade {datum} och vill veta lite mer. Svara på det du vet, "
+    vem = ("AI-stödet har läst anmälan du skickade {datum} och behöver veta lite mer innan den kan sparas"
+           if json.loads(a["anmalan_data"] or "{}").get("spar") == "ANMALAREN" and av == "AI" else
+           "Elevhälsan har läst anmälan du skickade {datum} och vill veta lite mer").format(datum=datum)
+    fel = _mejla(epost, f"{'En fråga' if 'AI-stödet' in vem else 'Elevhälsan undrar'} om din anmälan ({a['arende_nr']})",
+                 f"Hej!\n\n{vem}. Svara på det du vet, "
                  f"eller säg att du inte har mer att lägga till:\n\n{_lank('/komplettera/' + token)}\n\n"
                  f"Länken gäller i {GILTIG_DAGAR} dagar och går bara att använda en gång. Svara inte på det här mejlet.")
     if fel:
@@ -121,9 +124,13 @@ def hitta(conn, token):
                      "JOIN arende a ON a.id = k.arende_id WHERE k.token_hash = ?", (_hash(token),)).fetchone()
     if not r or r["status"] != "VANTAR" or r["arende_status"] != "OPPEN" or r["giltig_till"] < _nu().isoformat(timespec="seconds"):
         return None
-    return dict(r) | {"fragor_": json.loads(r["fragor"]),
-                      "anmald": str(json.loads(r["anmalan_data"] or "{}").get("at") or "")[:10],
-                      "nr_lista": nummer(conn, r["arende_id"])}
+    from . import eht_vanlig
+    anm = json.loads(r["anmalan_data"] or "{}")
+    return dict(r) | {"fragor_": json.loads(r["fragor"]), "anmald": str(anm.get("at") or "")[:10],
+                      "nr_lista": nummer(conn, r["arende_id"]),
+                      # En enstaka kränkning som anmälaren hanterar själv (eht_vanlig, användaren 2026-11-01).
+                      "vanlig": eht_vanlig.ar_vanlig(conn, r["arende_id"]),
+                      "andra": len(eht_vanlig.andra_anmalningar(conn, r["arende_id"])) if r["sort"] == "UPPREPAD" else 0}
 
 
 def nummer(conn, aid):
@@ -158,7 +165,8 @@ def svara(conn, store, k, svar, ovrigt, nej):
             if n:
                 logg(conn, "SYSTEM", "UPDATE", "anmal_komplettering", k["id"], efter=json.dumps({"status": "AVBOJD"}),
                      kanal="komplettering")
-                _meddela(conn, k["arende_id"], "eht_komplettering_nej")
+                if json.loads(k.get("anmalan_data") or "{}").get("spar") != "ANMALAREN":
+                    _meddela(conn, k["arende_id"], "eht_komplettering_nej")
         return ids if n else []
     md = [f"# Komplettering av anmälan\n\nKom in via länken från elevhälsan {nu.strftime('%Y-%m-%d %H.%M')}.\n"]
     for i, f in enumerate(k["fragor_"]):
@@ -185,7 +193,8 @@ def svara(conn, store, k, svar, ovrigt, nej):
         for aid in ids[1:]:
             conn.execute("INSERT OR IGNORE INTO handling_lank (handling_id, arende_id, lankad_at) VALUES (?, ?, ?)",
                          (hid, aid, nu.isoformat(timespec="seconds")))
-        _meddela(conn, k["arende_id"], "eht_komplettering")
+        if json.loads(k.get("anmalan_data") or "{}").get("spar") != "ANMALAREN":
+            _meddela(conn, k["arende_id"], "eht_komplettering")
     return ids
 
 
@@ -251,7 +260,8 @@ def _svara_uppfoljning(conn, store, k, svar, ovrigt, nu, ids):
             anm = json.loads(conn.execute("SELECT anmalan_data FROM arende WHERE id = ?", (aid,)).fetchone()[0] or "{}")
             anm["uppfoljning_svar"] = {"fungerar": fungerar, "text": ovrigt, "at": nu.isoformat(timespec="seconds")}
             conn.execute("UPDATE arende SET anmalan_data = ? WHERE id = ?", (json.dumps(anm, ensure_ascii=False), aid))
-        _meddela(conn, k["arende_id"], "eht_uppfoljning_svar")
+        if anm.get("spar") != "ANMALAREN":  # en enstaka kränkning sköter anmälaren själv (eht_vanlig)
+            _meddela(conn, k["arende_id"], "eht_uppfoljning_svar")
     return ids
 
 

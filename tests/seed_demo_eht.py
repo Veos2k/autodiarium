@@ -247,8 +247,12 @@ def fyll(katalog):
     antal += 1
 
     # 6. En anmälan på webben från personal som demons AI-stöd sorterar (/anmal): användarens exempel 2026-10-25.
+    #    Från 2026-11-01 i två steg (länken i mejlet fångas, inget mejl skickas), och en enstaka kränkning som
+    #    anmälaren hanterar själv (eht_vanlig).
+    from anmal_hjalp import skicka_anmalan
     d.c.cookies.clear()
-    r = d.c.post("/anmal", data={"epost": "ola.idrott@birkaskolan.se", "lost": "Nej, det behöver följas upp", "uppfoljning": d.uppf_dag,
+    r = skicka_anmalan(d.c, {"epost": "ola.idrott@birkaskolan.se", "lost": "Nej, det behöver följas upp", "uppfoljning": d.uppf_dag,
+                                 "allvar": "ENSTAKA",
                                  "vad": "Kevin och Liv i 7B kastade mat i matsalen och levde om. Jag sa till dem att "
                                         "lugna ner sig, sätta sig och städa upp efter sig, och frågade vad som hänt. "
                                         "Kevin sa att Liv började, men Liv sa att Kevin kallade henne för miffo först. "

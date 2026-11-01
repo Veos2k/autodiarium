@@ -69,7 +69,7 @@ A case. Requests have their own case.
 | `anonym`, `anonymiserad_at` | The anonymized copy of a closed student case (JSON, `eht_anonym.py`) and when it was made. The governing body and the auditor read only this copy. Cleared when the case is opened again |
 | `avslut_anteckning` | What was investigated and done, written when the case was closed. A new closing adds its note after the old one. For a student case the text is not copied into the audit log |
 | `bevaras_till` | Same rule as for the records in the case's process (Elevhälsa 3.3: 10 years, or empty = kept forever). Without a process: 7 years from `oppnad_at`. Recomputed when the process changes |
-| `anmalan_data` | For a student case that came in through the public report form `/anmal` (JSON). `original`: the reporter's own words, verbatim (they can name people; only EHT and the principal see them); `roll`, `at`. From 2026-10-26: `epost`, `anmalare` (name derived from the e-mail), `lost` (has it stopped), `uppfoljning` (planned follow-up date) and, after the reporter answered the follow-up link, `uppfoljning_svar` (`fungerar`, `text`, `at`). After the AI has sorted the report (`eht_ai.sortera_anmalan`): `sort_nyckel` (a key in `eht.ANMAL_GRUPPER`), `sort` (its text, or the AI's words for "Något annat"), `sammanfattning`, the fields of the first form of the case type that the report tells (for example `datum`, `plats`, `former`, `allvar`, `vad`, `direkt`), and `sorterad` (`av`, `at`, `kontroll`: whether the AI's check against the report was done and what it corrected). The same-named fields pre-fill the case's first task form. Older reports (before 2026-10-24) have the fields the reporter chose in the form instead of `original` |
+| `anmalan_data` | For a student case that came in through the public report form `/anmal` (JSON). `original`: the reporter's own words, verbatim (they can name people; only EHT and the principal see them); `roll`, `at`. From 2026-10-26: `epost`, `anmalare` (name derived from the e-mail), `lost` (has it stopped), `uppfoljning` (planned follow-up date) and, after the reporter answered the follow-up link, `uppfoljning_svar` (`fungerar`, `text`, `at`). After the AI has sorted the report (`eht_ai.sortera_anmalan`): `sort_nyckel` (a key in `eht.ANMAL_GRUPPER`), `sort` (its text, or the AI's words for "Något annat"), `sammanfattning`, the fields of the first form of the case type that the report tells (for example `datum`, `plats`, `former`, `allvar`, `vad`, `direkt`), and `sorterad` (`av`, `at`, `kontroll`: whether the AI's check against the report was done and what it corrected). From 2026-11-01: `allvar_val` (the reporter's choice, a key in `eht.ANMAL_ALLVAR`), `allvar` with `allvar_av` `ANMALAREN` (the reporter's assessment; the AI does not change it), `spar` (`ANMALAREN`: a single kränkning the reporter handles alone, `eht_vanlig.py`; `ELEVHALSAN`: the student health team and the principal), `till_elevhalsan` (`at`, `orsak`: when and why a case left the track `ANMALAREN`), `upprepning` (`antal`, `fragad_at`, and after the answer `svar`, `varfor`, `at`) and `avslutad_av_sig_sjalv`. The same-named fields pre-fill the case's first task form. Older reports (before 2026-10-24) have the fields the reporter chose in the form instead of `original` |
 | `handelse_id` | The event the student case belongs to: the id of the first case in the event. Each student has an own case (secrecy), so an event that involves several students has several cases with the same `handelse_id`. Empty: the case stands alone. Set by `service.eget_elevarende` |
 
 All columns: `id`, `arende_nr`, `rubrik`, `typ`, `process_kod`, `status`, `oppnad_at`, `avslutad_at`, `tilldelad_id`, `tidsmal_at`, `sekretess_lagrum`, `bevaras_till`, `avslut_anteckning`, `anmalan_data`, `oklara_namn`, `handelse_id`, `allvar`, `anonym`, `anonymiserad_at`
@@ -127,12 +127,27 @@ The reporter has no account, so the questions go as a link in an e-mail.
 | `skapad_at`, `skapad_av` | When, and `AI` or the user's id |
 | `giltig_till` | The link works until then (14 days), once, and only while the case is open |
 | `status` | `VANTAR`, `BESVARAD`, `AVBOJD` (nothing more to add) or `STANGD` (the case was closed, the e-mail could not be sent, or EHT saved the Följ upp task) |
-| `sort` | `KOMPLETTERING` (questions) or `UPPFOLJNING`: the reporter follows up on the planned date whether it has stopped (2026-10-26; the link is in the receipt) |
+| `sort` | `KOMPLETTERING` (questions) or `UPPFOLJNING`: the reporter follows up on the planned date whether it has stopped (2026-10-26; the link is in the receipt), or `UPPREPAD`: the student is in another kränkning report the same school year, and the reporter decides whether it is a repeated kränkning (`eht_vanlig.fraga_upprepning`, 2026-11-01; `skapad_av` `SYSTEM`) |
 | `planerad` | For `UPPFOLJNING`: the date the reporter chose in `/anmal` |
 | `paminnelse_fore_at`, `paminnelse_efter_at` | When the agent loop (`eht_komplettera.paminn`) sent the reminder the day before, and the one the day after when there was no answer. Each reminder has a new link; `token_hash` is replaced, so the older link stops working |
 | `besvarad_at`, `handling_id` | When the reporter answered, and the answer as an incoming document in the case |
 
 All columns: `id`, `arende_id`, `token_hash`, `fragor`, `skapad_at`, `skapad_av`, `giltig_till`, `status`, `besvarad_at`, `handling_id`, `sort`, `planerad`, `paminnelse_fore_at`, `paminnelse_efter_at`
+
+### `anmal_utkast`
+
+A report from `/anmal` that waits until the reporter has verified the e-mail address (`eht_utkast.py`, user decision
+2026-11-01). It is working material, not an official document (the user confirmed): the row is deleted when the
+reporter sends the report from the link, and by the agent loop (`eht_utkast.rensa`) after 24 hours.
+
+| Column | Meaning |
+|---|---|
+| `token_hash` | SHA-256 of the link's code. The code itself is never stored |
+| `epost` | The address the link was sent to; the report keeps it when sent from the link |
+| `data` | JSON: the form as the reporter filled it in (`eht.anmal_las`) |
+| `skapad_at`, `giltig_till` | When, and until when the link works (24 hours) |
+
+All columns: `id`, `token_hash`, `epost`, `data`, `skapad_at`, `giltig_till`
 
 ### `huvudman_anmalan`
 

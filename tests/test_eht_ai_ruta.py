@@ -137,14 +137,16 @@ def test_anmalan_med_de_frivilliga_fragorna(env, monkeypatch):
                                "lost": "Nej, det behöver följas upp"})
     anm = json.loads(rader(db, "SELECT anmalan_data FROM arende WHERE id = ?", (aid,)))
     # Ändrat medvetet (användaren 2026-10-26): "Är det löst" heter "Har det upphört" och är obligatoriskt; dagen för
-    # uppföljningen står sist.
+    # uppföljningen står sist. Ändrat medvetet (användaren 2026-11-01): anmälarens bedömning (allvar) står med.
     assert anm["original"] == (ANMALAN["vad"] + "\n\nHur anmälaren fick veta det: Jag såg det själv\n\nSamtal med "
-                               "eleverna: Jag frågade, och de sa att det var lek.\n\nHar det upphört: Nej, det behöver "
+                               "eleverna: Jag frågade, och de sa att det var lek.\n\nAnmälarens bedömning: Jag är osäker: "
+                               "elevhälsan och rektorn får bedöma\n\nHar det upphört: Nej, det behöver "
                                f"följas upp\n\nUppföljning med anmälaren planerad: {ANMALAN['uppfoljning']}")
     assert anm["epost"] == "ola.idrott@skola.se", "personalens e-post, för frågor med en säker länk"
     aid = _skicka(client, db, {**ANMALAN, "hur": "Något annat", "lost": "Ja, det har upphört"})
     anm = json.loads(rader(db, "SELECT anmalan_data FROM arende WHERE id = ?", (aid,)))
-    assert anm["original"] == ANMALAN["vad"] + "\n\nHar det upphört: Ja, det har upphört", "svar utanför listan räknas inte"
+    assert anm["original"] == ANMALAN["vad"] + ("\n\nAnmälarens bedömning: Jag är osäker: elevhälsan och rektorn får "
+                                                "bedöma\n\nHar det upphört: Ja, det har upphört"), "svar utanför listan räknas inte"
     assert anm["uppfoljning"] == "", "har det upphört sparas ingen dag för uppföljningen"
     logga_in(client, "EHT")
     s = BeautifulSoup(client.get(f"/eht/arenden/{aid}").text, "html.parser")

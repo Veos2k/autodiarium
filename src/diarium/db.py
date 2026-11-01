@@ -423,6 +423,17 @@ CREATE TABLE IF NOT EXISTS anmal_komplettering (
 );
 CREATE INDEX IF NOT EXISTS idx_anmal_komplettering_arende ON anmal_komplettering(arende_id);
 
+-- Anmälan som väntar på att anmälaren verifierar sin e-post (eht_utkast.py, användaren 2026-11-01). Arbetsmaterial,
+-- inte en handling: raden tas bort när anmälan skickas eller efter 24 timmar. Bara kodens SHA-256 sparas.
+CREATE TABLE IF NOT EXISTS anmal_utkast (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    token_hash TEXT NOT NULL UNIQUE,
+    epost TEXT NOT NULL,
+    data TEXT NOT NULL,
+    skapad_at TEXT NOT NULL,
+    giltig_till TEXT NOT NULL
+);
+
 
 -- Överklagande av ett beslut om avslag eller maskning (overklagande.py). status: OVERKLAGAD (rättidsprövas, yttrande
 -- och paket), OVERLAMNAD (till kammarrätten), AVVISAD, FORFALLEN (skolan ändrade beslutet och lämnade ut allt) eller

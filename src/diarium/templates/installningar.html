@@ -496,6 +496,15 @@ vad det gäller, när, och hur långt skolan har kommit.</p>
         <small>Mejlen om anmälningar och larm går hit, och till huvudmannens konton som har en e-postadress.</small>
     </div>
 </form>
+{# Anmälan på webben bara från skolans e-postdomän (användaren 2026-11-01). Anmälaren verifierar adressen med en länk. #}
+<form data-autospara hx-post="/api/installningar/skolregister" hx-trigger="change" hx-target="#sparat-anmal-doman" data-kraver-inmatning>
+    <span id="sparat-anmal-doman" class="sparat" role="status" aria-live="polite"></span>
+    <div class="form-row">
+        <label for="eht_anmal_doman">Anmälan till elevhälsan: bara e-postadresser på domänen</label>
+        <input type="text" id="eht_anmal_doman" name="eht_anmal_doman" value="{{ skolregister.eht_anmal_doman }}" placeholder="birkaskolan.se" autocomplete="off">
+        <small>Personalen anmäler med sin e-postadress på jobbet och bekräftar den med en länk. Tomt: alla adresser godtas.</small>
+    </div>
+</form>
 <p id="huvudman-konton">{% set hk = anvandare | selectattr("roll", "equalto", "HUVUDMAN") | selectattr("aktiv") | list %}{% if hk %}Huvudmannens konton: {{ hk | map(attribute="namn") | join(", ") }}.{% else %}Huvudmannen har inget konto än.{% endif %}</p>
 </details>
 <details class="installning" id="skolregister">
