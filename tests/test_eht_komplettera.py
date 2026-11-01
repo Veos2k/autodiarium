@@ -178,3 +178,15 @@ def test_avslutat_arende_stanger_lanken(env, monkeypatch, mejl):
     eht_komplettera.stang(c, aid)
     c.close()
     assert rader(db, "SELECT status FROM anmal_komplettering") == "STANGD"
+
+
+def test_ai_stodet_fragar_ocksa_nar_kvittot_har_en_lank_for_uppfoljningen(env, monkeypatch, mejl):
+    """Fel 2026-11-01: anmälan som inte hade upphört fick en länk för uppföljningen i kvittot, och då frågade AI-stödet
+    aldrig anmälaren (lista räknade uppföljningen som en fråga). Inget mejl kom fram."""
+    client, db = env
+    _ai(monkeypatch)
+    _skicka(client, db, _ANMALAN)  # Vet inte, med en dag för uppföljningen
+    sorter = sqlite3.connect(db).execute("SELECT sort, status FROM anmal_komplettering ORDER BY id").fetchall()
+    assert sorter == [("UPPFOLJNING", "VANTAR"), ("KOMPLETTERING", "VANTAR")]
+    fragor = [m for m in mejl if "Elevhälsan undrar" in m[1]]
+    assert len(fragor) == 1 and fragor[0][0] == "ola.idrott@skola.se" and "/komplettera/" in fragor[0][2]

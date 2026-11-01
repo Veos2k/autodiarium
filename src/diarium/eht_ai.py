@@ -548,7 +548,8 @@ async def sortera_anmalan(arende_id, llm=None, conn=None, igen=False):
         saknas = [str(x) for x in (s1.get("saknas") or []) if isinstance(x, str) and x.strip()] if anm.get("epost") else []
         if saknas and not igen:
             from . import eht_komplettera
-            if not eht_komplettera.lista(conn, arende_id):
+            # Bara frågor räknas: länken för anmälarens uppföljning (kvittot) hindrar inte en fråga (fel 2026-11-01).
+            if not [k for k in eht_komplettera.lista(conn, arende_id) if k["sort"] == "KOMPLETTERING"]:
                 eht_komplettera.skapa(conn, arende_id, saknas[:3], av="AI")
         # Rektorn får notisen när lagen kräver det: allvarlig, upprepad eller av personal (användaren 2026-10-25).
         from .service import handelse_arenden
