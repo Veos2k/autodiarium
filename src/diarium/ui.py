@@ -785,7 +785,9 @@ def _tid_kvar_filter(v):
         text, niva, _ = tid_kvar(v, stockholm_now())
     except (TypeError, ValueError):
         return None
-    return {"text": text, "niva": niva}
+    # "Senast i dag" har en egen färg (orange), skild från andra varningar (användaren 2026-11-02: samma bruna färg
+    # betydde både "Senast i dag" och "utan ansvarig").
+    return {"text": text, "niva": "idag" if niva == "varning" else niva}
 
 
 jinja_env.filters["tid_kvar"] = _tid_kvar_filter
@@ -1872,7 +1874,15 @@ def register_ui_routes(app):
                     (user["id"], *ELEVARENDE_TYPER)):
                 if r["id"] not in vantar_grupper:
                     vantar_grupper[r["id"]] = {**dict(r), "uppgifter": [], "elever": []}
-            vantar_grupper = list(vantar_grupper.values())
+            # Alla uppgifter är gjorda: kvar är att avsluta ärendet (användaren 2026-11-02: "7 av 7 uppgifter klara" stod
+            # längst ner med "Inga uppgifter för dig"). Det står först, med knappen och ett förslag till texten.
+            from .eht_mallar import sammanfattning as _sammanf
+            for g in vantar_grupper.values():
+                if not g["uppgifter"] and g["alla"] and g["klara"] == g["alla"]:
+                    g["avsluta"] = True
+                    g["forslag"] = _sammanf([dict(r) for r in conn.execute(
+                        "SELECT mall, data FROM arende_uppgift WHERE arende_id = ? ORDER BY id", (g["id"],))])[:500]
+            vantar_grupper = sorted(vantar_grupper.values(), key=lambda g: not g.get("avsluta"))
             if vantar_grupper:
                 for r in conn.execute(
                         "SELECT d.arende_id, d.namn, COALESCE(pe.klass, d.enhet) AS klass FROM arende_deltagare d "
@@ -1958,9 +1968,11 @@ def register_ui_routes(app):
             def _niva(rader, niva):
                 return sum(1 for x in rader if x.get("kvar") and x["kvar"]["niva"] == niva)
             tal = {
-                "vantar_sena": _niva(vantar, "fel"), "vantar_idag": _niva(vantar, "varning"),
+                "vantar_sena": _niva(vantar, "fel"), "vantar_idag": _niva(vantar, "idag"),
+                "vantar_avsluta": sum(1 for g in vantar_grupper if g.get("avsluta")),
                 "utan_aldsta": max((a.get("dagar") or 0 for a in utan), default=0),
                 "oppna_sena": _niva([a for a in arenden if a["status"] == "OPPEN"], "fel"),
+                "oppna_idag": _niva([a for a in arenden if a["status"] == "OPPEN"], "idag"),
                 "oppna": sum(1 for a in arenden if a["status"] == "OPPEN"),
                 # Samma ärenden som under Ingen har tagit de här ärendena (användaren 2026-11-02: "Betyder det inte
                 # samma sak?"). Ett ärende som anmälaren hanterar själv har en ansvarig: anmälaren.

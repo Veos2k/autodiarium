@@ -47,22 +47,25 @@
 </form>
 </details>
 </div>
-{% macro fall_tal(n, ord_ett, ord_flera, sena=0, idag=0, extra="") -%}
+{# Samma färg betyder samma sak i rubriken och i listan (användaren 2026-11-02): röd försenad, orange senast i dag,
+   grön klar att avsluta, blå annat att veta (utan ansvarig). #}
+{% macro fall_tal(n, ord_ett, ord_flera, sena=0, idag=0, extra="", avsluta=0) -%}
 <span class="eht-fall-tal"><span class="bricka neutral eht-fall-antal">{{ n }} {{ ord_ett if n == 1 else ord_flera }}</span>
 {%- if sena %} <span class="bricka fel">{{ sena }} försenad{{ "e" if sena != 1 }}</span>{% endif %}
-{%- if idag %} <span class="bricka varning">{{ idag }} senast i dag</span>{% endif %}
-{%- if extra %} <span class="bricka varning">{{ extra }}</span>{% endif %}</span>
+{%- if idag %} <span class="bricka idag">{{ idag }} senast i dag</span>{% endif %}
+{%- if avsluta %} <span class="bricka ok">{{ avsluta }} klar{{ "a" if avsluta != 1 }} att avsluta</span>{% endif %}
+{%- if extra %} <span class="bricka info">{{ extra }}</span>{% endif %}</span>
 {%- endmacro %}
 <details class="kort eht-sektion eht-fall fas-ram fas-prova" id="vantar" data-minns="eht-vantar"{% if minns("eht-vantar") %} open{% endif %}>
-<summary><h2 id="vantar-rubrik">Väntar på dig{% call hjalp(etikett="Om väntan") %}Dina uppgifter i elevärendena. Det som är mest bråttom står först.{% endcall %}</h2>{{ fall_tal(vantar | length, "uppgift", "uppgifter", tal.vantar_sena, tal.vantar_idag) }}</summary>
+<summary><h2 id="vantar-rubrik">Väntar på dig{% call hjalp(etikett="Om väntan") %}Dina uppgifter i elevärendena. Det som är mest bråttom står först.{% endcall %}</h2>{{ fall_tal(vantar | length, "uppgift", "uppgifter", tal.vantar_sena, tal.vantar_idag, avsluta=tal.vantar_avsluta) }}</summary>
 <div class="eht-fall-innehall">
 {% if vantar_grupper %}
 {# Grupperat per elevärende, det mest brådskande först (användaren 2026-10-24). Varje rad har ett märke för sorten
    (Utreda, Följa upp …) och leder direkt till uppgiftens formulär. #}
-<p class="ledtext vantar-antal">{% set med = vantar_grupper | selectattr("uppgifter") | list | length %}{{ vantar | length }} {{ "uppgift" if vantar | length == 1 else "uppgifter" }} i {{ med }} {{ "elevärende" if med == 1 else "elevärenden" }}.{% if vantar_grupper | length > med %} Du ansvarar för {{ vantar_grupper | length }}.{% endif %}</p>
+<p class="ledtext vantar-antal">{% set med = vantar_grupper | selectattr("uppgifter") | list | length %}{{ vantar | length }} {{ "uppgift" if vantar | length == 1 else "uppgifter" }} i {{ med }} {{ "elevärende" if med == 1 else "elevärenden" }}.{% if vantar_grupper | length > med %} Du ansvarar för {{ vantar_grupper | length }}.{% endif %}{% if tal.vantar_avsluta %} {{ tal.vantar_avsluta }} {{ "är klart" if tal.vantar_avsluta == 1 else "är klara" }} att avsluta.{% endif %}</p>
 <div class="vantar-grupper">
 {% for g in vantar_grupper %}
-<article class="vantar-grupp" id="kort-{{ g.id }}" aria-labelledby="vg-{{ g.id }}">
+<article class="vantar-grupp{{ " vantar-klar" if g.avsluta }}" id="kort-{{ g.id }}" aria-labelledby="vg-{{ g.id }}">
     <header class="vantar-grupp-topp">
         <span class="vantar-typ">{{ typer.get(g.typ, g.typ) }}</span>
         <h3 id="vg-{{ g.id }}"><a href="/eht/arenden/{{ g.id }}">{{ g.arende_nr }} · {{ g.rubrik }}</a></h3>
@@ -71,7 +74,18 @@
             <span class="vantar-steg">{{ g.klara }} av {{ g.alla }} uppgifter klara</span>
         </p>
     </header>
-    {% if not g.uppgifter %}<p class="vantar-inga">Inga uppgifter för dig i ärendet just nu. <a href="/eht/arenden/{{ g.id }}#uppgifter">Lägg till en uppgift</a>, eller avsluta ärendet när det är klart.</p>{% else %}
+    {% if g.avsluta %}
+    <div class="vantar-avsluta">
+        <p class="vantar-avsluta-text"><span class="bricka ok">Klar att avsluta</span> <strong>Alla uppgifter är gjorda.</strong> Kvar är att avsluta ärendet. Läs förslaget och ändra om något saknas.</p>
+        <form hx-post="/api/arenden/{{ g.id }}/avsluta?stanna=1" hx-disabled-elt="find button" hx-confirm="Ärende {{ g.arende_nr }} avslutas. Fortsätt?">
+            <div class="form-row">
+                <label for="avsluta-{{ g.id }}">Vad utreddes, och vad gjordes? (inga namn)</label>
+                <textarea id="avsluta-{{ g.id }}" name="anteckning" maxlength="500" minlength="10" rows="3" required data-formulera="anteckning" data-renskriv>{{ g.forslag or "" }}</textarea>
+            </div>
+            <button type="submit" class="vantar-avsluta-knapp">Avsluta ärendet</button>
+        </form>
+    </div>
+    {% elif not g.uppgifter %}<p class="vantar-inga">Inga uppgifter för dig i ärendet just nu. <a href="/eht/arenden/{{ g.id }}#uppgifter">Lägg till en uppgift</a>, eller avsluta ärendet när det är klart.</p>{% else %}
     <ul class="vantar-uppgifter">
     {% for v in g.uppgifter %}
         <li class="vantar-uppgift">
@@ -137,7 +151,7 @@
 
 {# En sökning visar alltid träffarna, också när listan annars är hopfälld. #}
 <details class="kort eht-sektion eht-fall fas-ram fas-samla" id="arenden" data-minns="eht-arenden"{% if sokt or minns("eht-arenden") %} open{% endif %}>
-<summary><h2 id="arenden-rubrik">{{ "Sökresultat" if sokt else "Öppna elevärenden" }}</h2>{% if sokt %}{{ fall_tal(antal, "träff", "träffar") }}{% else %}{{ fall_tal(tal.oppna, "öppet", "öppna", tal.oppna_sena, extra=(tal.oppna_utan ~ " utan ansvarig") if tal.oppna_utan else "") }}{% endif %}</summary>
+<summary><h2 id="arenden-rubrik">{{ "Sökresultat" if sokt else "Öppna elevärenden" }}</h2>{% if sokt %}{{ fall_tal(antal, "träff", "träffar") }}{% else %}{{ fall_tal(tal.oppna, "öppet", "öppna", tal.oppna_sena, tal.oppna_idag, extra=(tal.oppna_utan ~ " utan ansvarig") if tal.oppna_utan else "") }}{% endif %}</summary>
 <div class="eht-fall-innehall">
 {% if sokt %}
 <p class="eht-sok-rad">{{ antal }} träff{{ "" if antal == 1 else "ar" }} · <a href="/eht">Rensa sökningen</a></p>

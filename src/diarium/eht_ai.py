@@ -261,6 +261,11 @@ async def fyll_uppgift(uppgift_id, llm=None, conn=None, ifyllt=None, steg=None):
         if not u or not u["mall"] or u["mall"] not in M.MALLAR or u["klar_at"]:
             return False
         mall = u["mall"]
+        # Rektorn anmäler en kränkning till huvudmannen med ett klick (eht.anmal_krankning), som tar det den behöver ur de
+        # andra stegen: formuläret används inte, så ett förslag i det vore två anrop i onödan.
+        if mall == "ANMAL_HUVUDMAN" and conn.execute("SELECT typ FROM arende WHERE id = ?",
+                                                     (u["arende_id"],)).fetchone()[0] == "KRANKNING":
+            return False
         ai = M.svar_falt(mall) if steg == "svar" else M.fragor_falt(mall) if steg == "fragor" else M.grund_falt(mall)
         if not ai:
             return False  # här skriver människan själv: AI-stödet har inget underlag att fylla i från
@@ -341,19 +346,34 @@ async def fyll_uppgift(uppgift_id, llm=None, conn=None, ifyllt=None, steg=None):
                 if utkast.get("motivering") and "motivering" in ratt:
                     utkast["motivering"] = rubriker_pa_egen_rad(utkast["motivering"])
                 kontroll = {"gjord": True, "andringar": andringar}
-        if ifyllt is None and data.get("utkast_av") == "ANVANDARE":
-            return False  # natten: en människa har redan sparat ett eget utkast, det skrivs aldrig över
-        data.update({"utkast": utkast, "utkast_av": "AI", "utkast_at": datetime.now(ZoneInfo("Europe/Stockholm")).isoformat(timespec="seconds")})
-        if steg is None:
-            data["grund"] = nyckel
-        else:
-            data.pop("grund", None)
-        if kontroll is not None:
-            data["kontroll"] = kontroll
-        elif steg != "fragor":  # frågorna är inte text som kontrolleras: kontrollen av resten står kvar
-            data.pop("kontroll", None)
+        # Svaret tar en stund (upp till VANTA s). Under tiden kan en människa ha sparat ett utkast eller skickat formuläret
+        # (fel 2026-11-02, ärende 2026-0022: ett förslag som blev klart efter att Åtgärder var skickat skrev över det
+        # inskickade). Läs uppgiften igen i samma transaktion som skrivningen, och skriv bara utkastets fält.
         with conn:
-            conn.execute("UPDATE arende_uppgift SET data = ? WHERE id = ?", (json.dumps(data, ensure_ascii=False), uppgift_id))
+            if not conn.in_transaction:
+                conn.execute("BEGIN IMMEDIATE")
+            nu_rad = conn.execute("SELECT klar_at, data FROM arende_uppgift WHERE id = ?", (uppgift_id,)).fetchone()
+            if not nu_rad or nu_rad["klar_at"]:
+                return False  # uppgiften är gjord: det inskickade gäller
+            nu_data = json.loads(nu_rad["data"]) if nu_rad["data"] else {}
+            if nu_data.get("varden"):
+                return False
+            if nu_data.get("utkast_av") == "ANVANDARE" and (nu_data.get("utkast"), nu_data.get("utkast_at")) != (
+                    data.get("utkast"), data.get("utkast_at")):
+                return False  # en människa sparade ett utkast medan AI-stödet skrev: hennes text gäller
+            if ifyllt is None and nu_data.get("utkast_av") == "ANVANDARE":
+                return False  # i bakgrunden: en människas utkast skrivs aldrig över
+            nu_data.update({"utkast": utkast, "utkast_av": "AI",
+                            "utkast_at": datetime.now(ZoneInfo("Europe/Stockholm")).isoformat(timespec="seconds")})
+            if steg is None:
+                nu_data["grund"] = nyckel
+            else:
+                nu_data.pop("grund", None)
+            if kontroll is not None:
+                nu_data["kontroll"] = kontroll
+            elif steg != "fragor":  # frågorna är inte text som kontrolleras: kontrollen av resten står kvar
+                nu_data.pop("kontroll", None)
+            conn.execute("UPDATE arende_uppgift SET data = ? WHERE id = ?", (json.dumps(nu_data, ensure_ascii=False), uppgift_id))
             logg(conn, "AI", "UPDATE", "arende_uppgift", uppgift_id, efter=json.dumps({"utkast": "i ärendet"}),
                  kanal="eht_ai")
         return True

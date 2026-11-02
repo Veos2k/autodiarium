@@ -3744,8 +3744,11 @@ async def arende_avsluta_endpoint(request: Request, id: int):
             from . import eht_komplettera
             eht_komplettera.stang(conn, id)  # länken till anmälaren slutar gälla (2026-10-26)
         vidare = f"/eht/arenden/{id}" if a["typ"] in ELEVARENDE_TYPER else f"/arenden/{id}"
+        # Från Väntar på dig på /eht (stanna=1) stannar man på listan (användaren 2026-11-02: avsluta utan att öppna
+        # ärendet). Annars går man till ärendet som förut.
+        vart = {"HX-Refresh": "true"} if request.query_params.get("stanna") == "1" else {"HX-Redirect": vidare}
         # Ett avslutat elevärende anonymiseras efter svaret, så att huvudmannen och revisorn kan läsa det (2026-10-25).
-        return Response(content=json.dumps({"ok": True}), headers={"HX-Redirect": vidare},
+        return Response(content=json.dumps({"ok": True}), headers=vart,
                         media_type="application/json",
                         background=_anonymisera(id) if a["typ"] in ELEVARENDE_TYPER else None)
     finally:

@@ -2540,6 +2540,17 @@ details.eht-fall > summary h2 { margin: 0; font-size: 1.2rem; flex: 0 1 auto; mi
 details.eht-fall[open] > summary { margin-bottom: .8rem; }
 .eht-fall-tal { display: inline-flex; flex-wrap: wrap; gap: .35rem; margin-left: auto; }
 .bricka.neutral { color: var(--muted); }
+/* Senast i dag: orange och ifylld, skild från försenad (röd) och utan ansvarig (blå). Fasta färger med mörk text, så
+   att den syns lika bra i ljusa och mörka teman (användaren 2026-11-02). */
+.bricka.idag { color: #431407; background: #fdba74; border-color: #f97316; }
+/* Klart att avsluta i Väntar på dig: knappen och texten direkt i listan (användaren 2026-11-02). */
+.vantar-grupp.vantar-klar { border-color: color-mix(in srgb, var(--ok) 45%, var(--border)); }
+.vantar-avsluta { padding: .7rem 1rem .9rem; background: color-mix(in srgb, var(--ok) 7%, var(--surface)); }
+.vantar-avsluta-text { margin: 0 0 .6rem; }
+.vantar-avsluta-text .bricka { margin-left: 0; }
+.vantar-avsluta form { margin: 0; }
+.vantar-avsluta textarea { width: 100%; }
+.vantar-avsluta-knapp { font-size: 1.05rem; padding: .65rem 1.4rem; }
 .eht-fall-innehall > .ledtext:first-child { margin-top: 0; }
 .eht-ny-ram { padding-top: .8rem; padding-bottom: .8rem; }
 .eht-ny-ram > details.eht-ny { margin: 0; padding: 0; border: 0; }

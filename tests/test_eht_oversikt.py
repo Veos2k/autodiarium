@@ -97,7 +97,8 @@ def test_utan_ansvarig_ar_samma_arenden_som_ingen_har_tagit(env):
         c.execute("UPDATE arende SET anmalan_data = ? WHERE id = ?", (json.dumps({"spar": "ANMALAREN"}), vanlig))
     s = _eht(client)
     assert s.select_one("#utan-del > summary .eht-fall-antal").get_text() == "1 ärende"
-    assert s.select_one("#arenden > summary .bricka.varning").get_text() == "1 utan ansvarig"
+    # Ändrat medvetet (användaren 2026-11-02): "utan ansvarig" är blå (info), inte samma bruna färg som "Senast i dag".
+    assert s.select_one("#arenden > summary .bricka.info").get_text() == "1 utan ansvarig"
     rad = s.find(id="eht-arenden").find("a", href=f"/eht/arenden/{vanlig}").find_parent("tr")
     assert rad.find(attrs={"data-etikett": "Ansvarig"}).get_text().strip() == "Anmälaren"
 

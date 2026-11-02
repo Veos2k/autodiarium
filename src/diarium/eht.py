@@ -393,6 +393,13 @@ def anmal_krankning(conn, user, aid):
             _spara_data(conn, u["id"], {**(json.loads(u["data"]) if u["data"] else {}), "varden": data, "handling_id": hid,
                                         "av": user["id"], "at": _nu().isoformat(timespec="seconds"), "resultat": text})
         uppgift_klar(conn, aid, u["id"], aktor=("ANVANDARE", str(user["id"])))
+    # Den som ansvarar för ärendet får veta det (användaren 2026-11-02), och om allt nu är gjort: avsluta ärendet.
+    agare = conn.execute("SELECT id, roll FROM anvandare WHERE id = ? AND aktiv = 1", (arende.get("tilldelad_id"),)).fetchone()
+    if agare and agare["id"] != user["id"]:
+        kvar = conn.execute("SELECT 1 FROM arende_uppgift WHERE arende_id = ? AND klar_at IS NULL", (aid,)).fetchone()
+        with conn:
+            _notis(conn, agare["id"], agare["roll"], "eht_huvudman_anmald" if kvar else "eht_klar_att_avsluta",
+                   f"/eht/arenden/{aid}" + ("" if kvar else "#avsluta"))
     return text
 
 
@@ -1399,7 +1406,15 @@ def register(app):
                     continue  # svaren och samtalen har en människa skrivit: frågorna står kvar med dem
                 if ifyllt.get(f["namn"]) == (gammal.get("utkast") or {}).get(f["namn"]):
                     ifyllt[f["namn"]] = M.tomma_varden(u["mall"])[f["namn"]]
-        ok = await eht_ai.fyll_uppgift(uid, ifyllt=ifyllt, steg=steg)
+        # AI-stödet fyller redan i formuläret i bakgrunden (ett steg blev gjort): vänta på det i stället för att fråga
+        # en gång till (fel 2026-11-02: två svar samtidigt, och det sista skrev över ett inskickat formulär).
+        if uid in eht_ai.PAGAR:
+            raise HTTPException(409, "AI-stödet fyller redan i formuläret. Sidan visar förslaget när det är klart.")
+        eht_ai.PAGAR.add(uid)
+        try:
+            ok = await eht_ai.fyll_uppgift(uid, ifyllt=ifyllt, steg=steg)
+        finally:
+            eht_ai.PAGAR.discard(uid)
         if not ok:
             raise HTTPException(503, "AI-stödet svarade inte. Fyll i själv, eller försök igen om en stund.")
         return Response(status_code=204, headers={"HX-Refresh": "true"})

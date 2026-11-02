@@ -2290,6 +2290,8 @@ NOTIS_TEXT = {
     "eht_uppfoljning_svar": "Anmälaren har följt upp: svaret står i steget Följ upp.",
     "eht_larm": "Elevhälsan larmar om ett allvarligt elevärende. Läs i ärendet.",
     "huvudman_krankning": "Rektorn har anmält en kränkning till huvudmannen.",
+    "eht_huvudman_anmald": "Rektorn har anmält kränkningen i ditt ärende till huvudmannen.",
+    "eht_klar_att_avsluta": "Rektorn har anmält kränkningen till huvudmannen. Alla uppgifter är gjorda: avsluta ärendet.",
     "huvudman_franvaro": "Rektorn har anmält att en utredning av en elevs frånvaro har börjat.",
     "huvudman_larm": "Elevhälsan larmar om ett allvarligt elevärende.",
     "begaran_forslag_misslyckades": "AI-stödet kunde inte ta fram förslag till en begäran. Sök handlingar själv.",
