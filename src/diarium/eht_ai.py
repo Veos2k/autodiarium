@@ -511,6 +511,20 @@ async def sortera_anmalan(arende_id, llm=None, conn=None, igen=False, fraga=Fals
                 "del": {"type": "string", "enum": ["UTSATT", "UTOVARE", "ANNAN"]}}, "required": ["namn", "roll", "klass", "del"]}},
             "saknas": {"type": "array", "maxItems": 3, "items": {"type": "string", "maxLength": 200}}},
             "required": ["personer", "sort", "sort_text", "sammanfattning"] + (["saknas"] if anm.get("epost") else [])}
+        # Personerna som anmälaren valde ur registret, utan del (användaren 2026-11-02: anmälaren väljer inte delen).
+        okanda = eht.anmal_delar_okanda(conn, arende_id)
+        if okanda:
+            schema1["properties"]["delar"] = {"type": "array", "maxItems": len(okanda), "items": {"type": "object", "properties": {
+                "id": {"type": "integer", "enum": [d["id"] for d in okanda]},
+                "del": {"type": "string", "enum": ["UTSATT", "UTOVARE", "ANNAN", "OKANT"]}}, "required": ["id", "del"]}}
+            schema1["required"].append("delar")
+        delar_rad = ("De här personerna i skolans register är med i anmälan:\n" + "\n".join(
+            f"- id {d['id']}: {d['namn']} ({'elev' if d['roll'] == 'ELEV' else 'personal'}{', ' + d['klass'] if d['klass'] else ''})"
+            for d in okanda) + "\nSkriv i 'delar' varje persons del i det som hände, med id ur listan: UTSATT för den som "
+            "blev utsatt eller som oron gäller, UTOVARE för den som utsatte någon, ANNAN för den som såg det eller var med, "
+            "och OKANT om anmälan inte säger det. Bråkade eller slogs eleverna med varandra, eller blev flera illa "
+            "behandlade, är var och en UTSATT: var och en kan uppleva sig kränkt och har rätt till en egen utredning. "
+            "Personal är aldrig UTSATT.\n") if okanda else ""
         p1 = ("Vilken sort är anmälan? Välj en nyckel ur listan. Gäller den flera saker, välj den allvarligaste (fara för "
               "liv och hälsa, våld, sexuella övergrepp och kränkningar först). Passar ingen, välj OVRIGT och skriv i "
               "'sort_text' kort med egna ord vad den gäller; annars lämna 'sort_text' tomt.\n"
@@ -522,7 +536,7 @@ async def sortera_anmalan(arende_id, llm=None, conn=None, igen=False, fraga=Fals
               "exempel \"8B\", annars tomt; och personens del i det som hände ('del'): UTSATT för den som blev utsatt eller som "
               "oron gäller, UTOVARE för den som utsatte någon, annars ANNAN (till exempel den som såg det). "
               "Ta inte med någon som inte nämns med namn.\n"
-              + (KOMPL_RAD if anm.get("epost") else "") + "\n"
+              + delar_rad + (KOMPL_RAD if anm.get("epost") else "") + "\n"
               f"Sorterna:\n{sorter}\n\n{kalla}")
         try:
             s1 = await asyncio.wait_for(llm(p1, SORT_SYSTEM, schema1), VANTA)
@@ -542,6 +556,8 @@ async def sortera_anmalan(arende_id, llm=None, conn=None, igen=False, fraga=Fals
                                              anm["original"] + "\n" + _anmal_svar(anm))
         if kopplade:
             falt["ai_personer"] = kopplade + list(anm.get("ai_personer") or [])
+        # Delen för personerna som anmälaren valde; varje utsatt elev får ett eget ärende (eht.anmal_delar).
+        if (eht.anmal_delar(conn, arende_id, s1.get("delar")) if okanda else 0) or kopplade:
             kalla = _anmal_kalla(conn, arende_id, anm, idag)
         # 2. Det första formuläret för ärendets typ, enligt mallen.
         mall = _forsta_mall(eht.ANMAL_ARENDETYP[nyckel])

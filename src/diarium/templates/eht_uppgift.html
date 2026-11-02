@@ -154,7 +154,7 @@
 <fieldset class="eht-inblandade" id="inblandade-{{ f.namn }}"><legend>{{ f.etikett }}</legend>
     {% if visas %}<ul class="inblandade-lista">
     {% for d in visas %}<li>{% if not gjord %}<input type="hidden" name="{{ f.namn }}" value="{{ d.id }}">{% endif %}<span class="inblandad-namn">{{ d.namn }}</span>{% if d.klass %} <small class="eht-meta">{{ d.klass }}</small>{% endif %}
-        <span class="del-bricka del-{{ (d.del_roll or ("UTSATT" if d.roll == "ELEV" else "ANNAN")) | lower }}">{{ d.del_text }}</span></li>{% endfor %}
+        {% if d.del_text %}<span class="del-bricka del-{{ (d.del_roll or ("UTSATT" if d.roll == "ELEV" else "ANNAN")) | lower }}">{{ d.del_text }}</span>{% endif %}</li>{% endfor %}
     </ul>{% else %}<p class="ledtext">Ingen är med i ärendet än.</p>{% endif %}
     {% if not gjord %}
     {% if not (inblandade | selectattr("roll", "equalto", "ELEV") | rejectattr("del_roll", "in", ["UTOVARE", "ANNAN"]) | list) %}<p class="notis varning inblandade-varning">Den {{ "utsatta eleven" if arende.typ == "KRANKNING" else "elev det gäller" }} är inte med i ärendet än. Lägg till hen under <a href="/eht/arenden/{{ arende.id }}#deltagare">Deltagare</a>.</p>{% endif %}

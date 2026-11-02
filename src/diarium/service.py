@@ -3846,12 +3846,19 @@ DELTAGAR_ROLLER = {"ELEV": "Elev", "VARDNADSHAVARE": "Vårdnadshavare", "PERSONA
 # var sitt "utsatt"-ärende). Tomt betyder den det gäller. Bara den det gäller får ett eget elevärende; de andra står med
 # i ärendet med sin del.
 DEL_ROLLER = {"UTSATT": "Utsatt", "UTOVARE": "Utsatte någon", "ANNAN": "Såg det eller var med"}
+# MED: personen är med i händelsen, men ingen har sagt vilken del hen hade. Anmälaren väljer inte delen (användaren
+# 2026-11-02: "ytterligare information som kommer att göra det svårare att anmäla"). När anmälan nämner flera elever
+# står de först med i samma ärende (MED); AI-stödet sätter delen när det sorterar anmälan (eht.anmal_delar), annars
+# står de bara med. En elev som är MED räknas som ärendets elev tills delen är känd.
+MED = "MED"
 # SQL: ärendets egen elev (den det gäller), inte de andra eleverna i händelsen.
-ARENDETS_ELEV = "roll = 'ELEV' AND COALESCE(del_roll, 'UTSATT') = 'UTSATT'"
+ARENDETS_ELEV = "roll = 'ELEV' AND COALESCE(del_roll, 'UTSATT') IN ('UTSATT', 'MED')"
 
 
 def del_text(del_roll, typ=None):
     """Delen i händelsen i text. Utsatt heter "Den det gäller" när ärendet inte är en kränkning (oro, frånvaro)."""
+    if del_roll == MED:
+        return ""
     if not del_roll or del_roll == "UTSATT":
         return "Utsatt" if typ in (None, "KRANKNING") else "Den det gäller"
     return DEL_ROLLER.get(del_roll, del_roll)
@@ -3981,7 +3988,7 @@ def handelse_arenden(conn, arende_id):
         return []
     return [dict(r) for r in conn.execute(
         "SELECT a.id, a.arende_nr, a.status, (SELECT GROUP_CONCAT(d.namn, ', ') FROM arende_deltagare d "
-        "WHERE d.arende_id = a.id AND d.roll = 'ELEV' AND COALESCE(d.del_roll, 'UTSATT') = 'UTSATT') AS elever FROM arende a WHERE a.id = ? OR a.handelse_id = ? "
+        "WHERE d.arende_id = a.id AND d.roll = 'ELEV' AND COALESCE(d.del_roll, 'UTSATT') IN ('UTSATT', 'MED')) AS elever FROM arende a WHERE a.id = ? OR a.handelse_id = ? "
         "ORDER BY a.id", (h[0], h[0]))]
 
 
@@ -4048,21 +4055,24 @@ def dela_per_elev(conn, arende_id, aktor=("SYSTEM", None)):
         raise ValueError("Bara ett elevärende delas per elev.")
     elever = conn.execute(f"SELECT id, person_id FROM arende_deltagare WHERE arende_id = ? AND {ARENDETS_ELEV} ORDER BY id",
                           (arende_id,)).fetchall()
-    nya = []
-    for e in elever[1:]:
-        ny = eget_elevarende(conn, arende_id, aktor)
-        with conn:
-            flytta = [e["id"]] + ([r[0] for r in conn.execute(
-                "SELECT d.id FROM arende_deltagare d JOIN person_vardnadshavare pv ON pv.vh_id = d.person_id "
-                "WHERE d.arende_id = ? AND d.roll = 'VARDNADSHAVARE' AND pv.elev_id = ?", (arende_id, e["person_id"]))]
-                if e["person_id"] else [])
-            for did in flytta:
-                conn.execute("UPDATE arende_deltagare SET arende_id = ? WHERE id = ?", (ny, did))
-                logg(conn, aktor[0], "UPDATE", "arende_deltagare", did, fore=json.dumps({"arende_id": arende_id}),
-                     efter=json.dumps({"arende_id": ny}), orsak="Ett eget elevärende för varje elev (sekretess)",
-                     kanal="arende_deltagare", aktor_id=aktor[1])
-        nya.append(ny)
-    return nya
+    return [elev_till_eget_arende(conn, arende_id, e, aktor) for e in elever[1:]]
+
+
+def elev_till_eget_arende(conn, arende_id, e, aktor=("SYSTEM", None)):
+    """Flytta eleven (deltagarraden e: id, person_id) och hennes vårdnadshavare till ett nytt ärende i samma händelse.
+    Returnerar det nya ärendets id."""
+    ny = eget_elevarende(conn, arende_id, aktor)
+    with conn:
+        flytta = [e["id"]] + ([r[0] for r in conn.execute(
+            "SELECT d.id FROM arende_deltagare d JOIN person_vardnadshavare pv ON pv.vh_id = d.person_id "
+            "WHERE d.arende_id = ? AND d.roll = 'VARDNADSHAVARE' AND pv.elev_id = ?", (arende_id, e["person_id"]))]
+            if e["person_id"] else [])
+        for did in flytta:
+            conn.execute("UPDATE arende_deltagare SET arende_id = ? WHERE id = ?", (ny, did))
+            logg(conn, aktor[0], "UPDATE", "arende_deltagare", did, fore=json.dumps({"arende_id": arende_id}),
+                 efter=json.dumps({"arende_id": ny}), orsak="Ett eget elevärende för varje elev (sekretess)",
+                 kanal="arende_deltagare", aktor_id=aktor[1])
+    return ny
 
 
 def deltagare_lagg_till(conn, arende_id, roll, namn, enhet=None, aktor=("SYSTEM", None), person_id=None, del_roll=None):
@@ -4079,13 +4089,13 @@ def deltagare_lagg_till(conn, arende_id, roll, namn, enhet=None, aktor=("SYSTEM"
     if str(roll) not in DELTAGAR_ROLLER:
         raise ValueError("Välj en roll i listan.")
     del_roll = del_roll or None
-    if del_roll is not None and (del_roll not in DEL_ROLLER or str(roll) not in ("ELEV", "PERSONAL")):
+    if del_roll is not None and (del_roll not in (*DEL_ROLLER, MED) or str(roll) not in ("ELEV", "PERSONAL")):
         raise ValueError("Välj vad personen har för del i det som hände.")
     namn = " ".join(str(namn or "").split())
     if not namn:
         raise ValueError("Skriv deltagarens namn.")
     enhet = " ".join(str(enhet or "").split()) or None
-    if str(roll) == "ELEV" and typ in ELEVARENDE_TYPER and del_roll in ("UTOVARE", "ANNAN"):
+    if str(roll) == "ELEV" and typ in ELEVARENDE_TYPER and del_roll in ("UTOVARE", "ANNAN", MED):
         handelse = [a["id"] for a in handelse_arenden(conn, arende_id)]
         finns = conn.execute(f"SELECT id FROM arende_deltagare WHERE roll = 'ELEV' AND arende_id IN ({','.join('?' * len(handelse))}) "
                              "AND (person_id = ? OR (person_id IS NULL AND ? IS NULL AND namn = ?))",

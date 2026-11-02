@@ -264,8 +264,10 @@ def bekrafta(conn, user, sida, namn, args):
         return {"fel": "Ärendet är avslutat."}, None
     nr = f"{a['arende_nr']} – {a['rubrik']}"
     if namn == "ta_arende":
+        if a["tilldelad_id"] == user["id"]:
+            return {"fel": "Du ansvarar redan för ärendet. Fråga inte igen."}, None
         if a["tilldelad_id"]:
-            return {"fel": "Någon ansvarar redan för ärendet."}, None
+            return {"fel": "Någon annan ansvarar redan för ärendet."}, None
         return {}, {"action": f"/api/eht/arenden/{a['id']}/ta", "falt": {},
                     "fraga": f"Vill du ta ärende {nr}? Du blir ansvarig och får ärendets uppgifter."}
     if namn == "lagg_till_deltagare":

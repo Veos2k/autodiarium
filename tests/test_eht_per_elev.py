@@ -32,9 +32,12 @@ def _handelse(db, aid):
 
 
 def test_anmalan_om_tva_elever_blir_tva_arenden(env, monkeypatch):
-    from test_eht_anmal import falsk_ai
+    # Ändrat medvetet (användaren 2026-11-02): bara en utsatt elev får ett eget ärende, och AI-stödet avgör delen när
+    # det sorterar anmälan. Här säger AI-stödet att båda blev utsatta ("om två bråkar kommer båda att anse sig utsatta").
+    from test_eht_delar import ai_med_delar
     client, db = env
-    falsk_ai(monkeypatch, formular={"vad": "Hanna Holm knuffade Vera Vaskadotter i korridoren."})
+    ai_med_delar(monkeypatch, {"Hanna Holm": "UTSATT", "Vera Vaskadotter": "UTSATT"},
+                 formular={"vad": "Hanna Holm knuffade Vera Vaskadotter i korridoren."})
     r = skicka_anmalan(client, {"epost": "ola.idrott@skola.se", "lost": "Ja, det har upphört", "allvar": "VET_INTE",
                                     "vad": "Hanna Holm knuffade Vera Vaskadotter i korridoren."})
     assert r.status_code == 200, r.text[:300]
@@ -54,7 +57,9 @@ def test_anmalan_om_tva_elever_blir_tva_arenden(env, monkeypatch):
             "personalen som anmälde är med i båda"
     assert c.execute("SELECT arende_id FROM handling WHERE beskrivning = 'Anmälan om kränkande behandling'").fetchall()[-1][0] == aid
     eva = rader(db, "SELECT id FROM anvandare WHERE roll = 'EHT' LIMIT 1")
-    assert rader(db, "SELECT COUNT(*) FROM notis WHERE anvandare_id = ? AND skal = 'eht_ny_anmalan'", (eva,)) >= 2
+    # Ändrat medvetet (användaren 2026-11-02): eleverna står först i ett ärende, och AI-stödet delar upp händelsen efteråt.
+    # Elevhälsan får en notis om anmälan; ärendet visar det andra ärendet under Samma händelse.
+    assert rader(db, "SELECT COUNT(*) FROM notis WHERE anvandare_id = ? AND skal = 'eht_ny_anmalan'", (eva,)) == 1
     # Ärendesidan visar händelsen och länkar till den andra elevens ärende.
     logga_in(client, "EHT")
     s = BeautifulSoup(client.get(f"/eht/arenden/{aid}").text, "html.parser")

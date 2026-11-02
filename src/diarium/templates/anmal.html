@@ -12,9 +12,6 @@
     {% if klar %}<button type="button" data-ga-till="granska">Klar</button>
     {% else %}{% if not forsta %}<button type="button" class="sekundar" data-steg-bak>Tillbaka</button>{% endif %}
     <button type="button" data-steg-fram>Nästa</button>{% endif %}</div>{% endmacro %}
-{% macro del_val(p) %}<span class="del-val" role="radiogroup" aria-label="Vad hade {{ p.namn }} för del i det som hände?">
-{%- for k, t in (del_roller_personal if p.typ == "PERSONAL" else del_roller_elev) %}<label class="urval-chip"><input type="radio" name="del-{{ p.id }}" value="{{ k }}"{% if p.del == k %} checked{% endif %} required> <span>{{ t }}</span></label>{% endfor -%}
-</span>{% endmacro %}
 {% block content %}
 {% set extra = ' data-extra' if utkast else '' %}
 <section class="kort eht-sektion fas-ram fas-in anmal-enkel anmal-guide" aria-labelledby="anmal-rubrik">
@@ -44,12 +41,12 @@ och du behöver inte logga in.</p>
     <h2 class="stegvis-rubrik" tabindex="-1">Vilka gäller det?</h2>
     <div class="form-row eht-elevval anmal-personval" data-elevval>
         <label for="anmal-person-q">Sök i skolans register (frivilligt)</label>
-        <small class="hjalp" id="anmal-person-hjalp">Sök på namn, eller bläddra per klass. Klicka Välj, och välj sedan vad personen har för del i det som hände. Hittar du inte personen räcker det att namnet står i texten.</small>
+        <small class="hjalp" id="anmal-person-hjalp">Sök på namn, eller bläddra per klass. Klicka Välj på alla som var med. Hittar du inte personen räcker det att namnet står i texten.</small>
         <input type="search" id="anmal-person-q" name="q" maxlength="80" placeholder="Sök på namn" autocomplete="off" aria-describedby="anmal-person-hjalp"
                hx-get="/anmal/bekrafta/{{ token_url }}/personer" hx-trigger="input changed delay:300ms, search" hx-target="#ny-elevval" hx-sync="this:replace">
         {{ klass_knappar(klasser, "/anmal/bekrafta/" ~ token_url ~ "/personer?klass=", "#ny-elevval") }}
         <div id="ny-elevval" aria-live="polite"></div>
-        <ul class="valda-elever valda-med-del" id="anmal-valda" aria-label="Valda personer" data-del-mall="del-mall">{% for p in valda %}<li><input type="hidden" name="person_id" value="{{ p.id }}"><span>{{ p.namn }}{% if p.klass %} {{ p.klass }}{% endif %}</span>{{ del_val(p) }}<button type="button" class="ta-bort-elev" aria-label="Ta bort {{ p.namn }}" title="Ta bort">×</button></li>{% endfor %}</ul>
+        <ul class="valda-elever" id="anmal-valda" aria-label="Valda personer">{% for p in valda %}<li><input type="hidden" name="person_id" value="{{ p.id }}"><span>{{ p.namn }}{% if p.klass %} {{ p.klass }}{% endif %}</span><button type="button" class="ta-bort-elev" aria-label="Ta bort {{ p.namn }}" title="Ta bort">×</button></li>{% endfor %}</ul>
         {{ fel_vid("personer") }}
     </div>
     {{ knappar(forsta=True) }}
@@ -127,11 +124,6 @@ och du behöver inte logga in.</p>
     </div>
     {% endif %}
 </form>
-{% if utkast %}
-{# Mallen för delen i händelsen, som app.js lägger vid varje vald person (__ID__ byts mot personens id). #}
-<template id="del-mall">{{ del_val({"id": "__ID__", "namn": "__NAMN__", "typ": "ELEV"}) }}</template>
-<template id="del-mall-personal">{{ del_val({"id": "__ID__", "namn": "__NAMN__", "typ": "PERSONAL"}) }}</template>
-{% endif %}
 {# Planen mot kränkande behandling (användaren 2026-11-01: "ska finnas tillgänglig vid anmälan"). #}
 <p class="anmal-plan" id="anmal-plan">{% if plan.kod in ("GALLER", "SASES_OVER") %}<a href="/plan-mot-krankande-behandling">Skolans plan mot kränkande behandling</a>{% else %}Skolans plan mot kränkande behandling finns inte i diariet än. Fråga rektorn.{% endif %}</p>
 </section>

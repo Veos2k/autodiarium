@@ -180,7 +180,9 @@ main h2[id], main h3[id] { scroll-margin-top: 5rem; }
 .chatt[open] > summary { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 .chatt-inre { padding: .75rem 1rem 1rem; display: grid; gap: .6rem; max-height: calc(100vh - 6rem); overflow-y: auto; }
 .chatt-info { font-size: .85rem; color: var(--muted); margin: 0; }
-#chatt-logg { max-height: 45vh; overflow-y: auto; display: grid; gap: .5rem; }
+/* grid-auto-rows: max-content: varje rad får hela sitt svars höjd. Med auto krympte raderna till den fria höjden när
+   svaret hade min-height och loggen max-height, och texten låg över nästa svar (användaren 2026-11-02). */
+#chatt-logg { max-height: 45vh; overflow-y: auto; display: grid; grid-auto-rows: max-content; gap: .5rem; }
 #chatt-logg:empty { display: none; }
 .chatt-fraga { justify-self: end; max-width: 85%; background: var(--surface-2); padding: .5rem .75rem; border-radius: var(--radie); white-space: pre-wrap; }
 .chatt-svar { border-left: 3px solid var(--accent); padding: .25rem .75rem; }
@@ -2523,15 +2525,6 @@ table.kortlista .k-rubrik a, .tagg-kallor a { overflow-wrap: anywhere; }
 details.anmal-tips-ruta { margin-top: .4rem; }
 details.anmal-tips-ruta > summary { cursor: pointer; color: var(--primary); font-size: .92rem; }
 .anmal-guide .anmal-plan { font-size: .9rem; margin: 1.2rem 0 0; }
-ul.valda-med-del { display: block; }
-/* Namnet och krysset på första raden, delen på en egen rad under: samma utseende för korta och långa namn. */
-ul.valda-med-del li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .45rem .6rem;
-  border-radius: var(--radie); padding: .55rem .5rem .6rem .8rem; margin-bottom: .45rem; }
-ul.valda-med-del li > span:first-of-type { font-weight: 600; grid-column: 1; grid-row: 1; min-width: 0; }
-ul.valda-med-del li > .ta-bort-elev { grid-column: 2; grid-row: 1; }
-ul.valda-med-del li > .del-val { grid-column: 1 / -1; grid-row: 2; }
-.del-val { display: flex; flex-wrap: wrap; gap: .3rem; }
-.del-val .urval-chip span { padding: .25rem .65rem; font-size: .85rem; }
 @media (max-width: 640px) {
   .stegvis-sammanfattning > div { grid-template-columns: minmax(0, 1fr) auto; }
   .stegvis-sammanfattning dd[data-sammanfatta] { grid-column: 1 / -1; grid-row: 2; }
@@ -2551,7 +2544,8 @@ details.eht-fall[open] > summary { margin-bottom: .8rem; }
 .eht-ny-ram { padding-top: .8rem; padding-bottom: .8rem; }
 .eht-ny-ram > details.eht-ny { margin: 0; padding: 0; border: 0; }
 .vantar-inga { margin: 0; padding: .7rem 1rem; color: var(--muted); font-size: .92rem; }
-.ta-kort .ta-form { margin: .6rem 0 0; }
+/* Luft runt knappen: kortet har overflow: hidden och rundade hörn (användaren 2026-11-02: hörnet klipptes). */
+.ta-kort .ta-form { margin: 0; padding: .7rem 1rem .8rem; }
 .badge.badge-vantar { color: var(--muted); border-style: dashed; }
 .vantar-grupp.nyss-tagen { animation: nyss-tagen 2.6s ease-out; }
 @keyframes nyss-tagen {

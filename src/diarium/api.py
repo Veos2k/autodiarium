@@ -3784,6 +3784,12 @@ async def eht_ta_arende(request: Request, id: int):
     conn = get_db()
     try:
         _eht_arende(conn, user, id)
+        a = conn.execute("SELECT tilldelad_id FROM arende WHERE id = ?", (id,)).fetchone()
+        vart = {"HX-Refresh": "true"} if request.query_params.get("stanna") == "1" else {"HX-Redirect": f"/eht/arenden/{id}"}
+        if a["tilldelad_id"] == user["id"]:
+            # Redan ditt (användaren 2026-11-02: chatten frågade två gånger, och andra Ja sa "Någon annan ansvarar
+            # redan"). Inget ändras och inget loggas.
+            return Response(content=json.dumps({"ok": True, "redan": True}), media_type="application/json", headers=vart)
         try:
             arende_ta(conn, id, ("ANVANDARE", str(user["id"])))
             from . import eht_vanlig
@@ -3794,7 +3800,6 @@ async def eht_ta_arende(request: Request, id: int):
             raise HTTPException(400, str(e))
         # Från listan på /eht (stanna=1) stannar man på sidan, och kortet flyttar upp till Väntar på dig (app.js,
         # användaren 2026-11-02). Från ärendets sida går man till ärendet som förut.
-        vart = {"HX-Refresh": "true"} if request.query_params.get("stanna") == "1" else {"HX-Redirect": f"/eht/arenden/{id}"}
         return Response(content=json.dumps({"ok": True}), media_type="application/json",
                         headers=vart, background=_fyll_direkt(id))
     finally:

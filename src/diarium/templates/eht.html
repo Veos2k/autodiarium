@@ -197,7 +197,7 @@
         <td class="beskrcell"><a href="/eht/arenden/{{ a.id }}">{{ a.rubrik }}</a></td>
         <td class="partcell" data-etikett="Elev">{% for e in a.elever %}{{ e.namn }}{% if e.klass %} <span class="eht-meta">{{ e.klass }}</span>{% endif %}{% if not loop.last %}<br>{% endif %}{% else %}<span aria-label="Ingen elev än">–</span>{% endfor %}</td>
         <td class="partcell" data-etikett="Typ">{{ typer.get(a.typ, a.typ) }}</td>
-        <td class="partcell" data-etikett="Ansvarig">{{ namn.get(a.tilldelad_id) if a.tilldelad_id else "Ingen än" }}</td>
+        <td class="partcell" data-etikett="Ansvarig">{{ namn.get(a.tilldelad_id) if a.tilldelad_id else ("Anmälaren" if a.spar == "ANMALAREN" and a.status == "OPPEN" else "Ingen än") }}</td>
         <td class="datumcell nowrap">{% if a.kvar %}<span class="bricka {{ a.kvar.niva }}">{{ a.kvar.text }}</span>{% elif a.status == "OPPEN" and a.alla %}<span class="bricka ok">Klar att avsluta</span>{% else %}–{% endif %}</td>
         <td class="statuscell">{% if a.status == "AVSLUTAD" %}<span class="badge badge-ok">Avslutat</span>{% else %}<span class="badge">Öppet{% if a.oppna %} · {{ a.oppna }} {{ "uppgift" if a.oppna == 1 else "uppgifter" }}{% endif %}</span>{% endif %}</td></tr>
     {% endfor %}

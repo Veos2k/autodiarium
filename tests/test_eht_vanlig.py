@@ -155,12 +155,9 @@ def test_anmalaren_valjer_elever_och_personal_med_lanken(env, mejl, monkeypatch)
     assert "Skriv namnet i texten" in client.get(lank + "/personer?q=Zzzz").text
     hanna = rader(db, "SELECT id FROM person WHERE namn = 'Hanna Holm'")
     karl = rader(db, "SELECT id FROM person WHERE namn = 'Karl Kurator'")
-    # Ändrat medvetet (användaren 2026-11-02): varje vald person har en del i det som hände. Utan den skickas inget.
+    # Ändrat medvetet (användaren 2026-11-02, kväll): anmälaren väljer bara personerna, inte deras del (det gjorde det
+    # svårare att anmäla). AI-stödet sätter delen (test_eht_delar).
     r = client.post(lank, data={**ANMALAN, "person_id": [str(hanna), str(karl), "nej"]})
-    assert r.status_code == 400
-    assert "har för del i det som hände" in BeautifulSoup(r.text, "html.parser").find(id="fel-personer").get_text()
-    r = client.post(lank, data={**ANMALAN, "person_id": [str(hanna), str(karl), "nej"], f"del-{hanna}": "UTSATT",
-                                f"del-{karl}": "ANNAN"})
     assert r.status_code == 200
     aid = _aid(db, r)
     namn = {x[0] for x in sqlite3.connect(db).execute(

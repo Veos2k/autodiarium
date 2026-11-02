@@ -105,16 +105,18 @@ def test_uppfoljningen_med_lank_svar_och_forifyllt_steg(env, monkeypatch, mejl):
     assert client.get(f"/eht/arenden/{aid}").status_code in (403, 404)
 
 
-def test_flera_elever_ger_alla_nummer_i_kvittot(env, monkeypatch, mejl):
+def test_flera_elever_ger_ett_nummer_i_kvittot(env, monkeypatch, mejl):
+    # Ändrat medvetet (användaren 2026-11-02): eleverna står först i samma ärende, utan del; AI-stödet delar upp
+    # händelsen efteråt om flera blev utsatta. Anmälaren får ett nummer för sin anmälan.
     client, db = env
     falsk_ai(monkeypatch, formular={"vad": "Hanna Holm knuffade Vera Vaskadotter i korridoren."})
     r = skicka_anmalan(client, {**ANMALAN, "vad": "Hanna Holm knuffade Vera Vaskadotter i korridoren."})
     assert r.status_code == 200
     klar = BeautifulSoup(r.text, "html.parser")
-    nummer = [klar.find(id="anmal-nr").get_text()] + [x.get_text() for x in klar.select(".anmal-nr-fler")]
-    assert len(nummer) == 2 and len(set(nummer)) == 2
+    nummer = klar.find(id="anmal-nr").get_text()
+    assert not klar.select(".anmal-nr-fler")
     kvitto = [m for m in mejl if m[1].startswith("Kvitto")][0]
-    assert all(n in kvitto[2] for n in nummer) and "2 elever" in kvitto[2]
+    assert nummer in kvitto[2]
 
 
 def test_paminnelser_dagen_fore_och_efter(env, monkeypatch, mejl):

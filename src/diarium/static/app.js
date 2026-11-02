@@ -596,6 +596,10 @@ document.body.addEventListener('htmx:afterRequest', e => {
                 throw new Error(d);
             }
             const dit = r.headers.get('HX-Redirect');
+            // Samma fråga kan stå två gånger i samtalet (användaren 2026-11-02): den är gjord nu, också där.
+            const lika = g => g.getAttribute('action') === f.getAttribute('action') &&
+                new URLSearchParams(new FormData(g)).toString() === new URLSearchParams(new FormData(f)).toString();
+            [...logg.querySelectorAll('form.chatt-bekrafta')].filter(g => g !== f && lika(g)).forEach(g => spara(g, 'Klart. Det är redan gjort.'));
             spara(f, 'Klart. Du svarade ja.');
             sessionStorage.setItem(KEY + '-oppen', '1');
             if (dit && dit.startsWith('/') && !dit.startsWith('//')) location.assign(dit); else location.reload();
@@ -1978,16 +1982,7 @@ document.addEventListener('keydown', e => {
                 const bort = document.createElement('button');
                 bort.type = 'button'; bort.className = 'ta-bort-elev'; bort.textContent = '×';
                 bort.setAttribute('aria-label', 'Ta bort ' + v.dataset.namn); bort.title = 'Ta bort';
-                li.append(dolt, namn);
-                // Anmälan (användaren 2026-11-02): vid varje vald person väljer anmälaren vad hen hade för del.
-                const mall = valda.dataset.delMall && document.getElementById(valda.dataset.delMall + (v.dataset.typ === 'PERSONAL' ? '-personal' : ''));
-                if (mall) {
-                    const esc = s => s.replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
-                    const t = document.createElement('template');
-                    t.innerHTML = mall.innerHTML.replaceAll('__ID__', esc(id)).replaceAll('__NAMN__', esc(v.dataset.namn));
-                    li.append(t.content);
-                }
-                li.append(bort);
+                li.append(dolt, namn, bort);
                 valda.append(li);
             }
             sok.value = ''; traffar.textContent = ''; sok.focus();
@@ -2021,10 +2016,7 @@ document.addEventListener('keydown', e => {
         s('allvar', vald('allvar') && text(vald('allvar').closest('label')));
         const lost = vald('lost'), dag = form.querySelector('[name=uppfoljning]');
         s('lost', lost ? text(lost.closest('label')) + (lost.hasAttribute('data-upphort') || !dag || !dag.value ? '' : '. Du följer upp ' + dag.value + '.') : '');
-        const personer = [...form.querySelectorAll('.valda-elever li')].map(li => {
-            const d = li.querySelector('.del-val input:checked');
-            return text(li.querySelector('span')) + (d ? ' (' + text(d.closest('label')).toLowerCase() + ')' : '');
-        });
+        const personer = [...form.querySelectorAll('.valda-elever li')].map(li => text(li.querySelector('span')));
         s('personer', personer.length ? personer.join(', ') : 'Ingen vald. Namnen i texten räcker.');
     };
     const visa = (namn, fokus = true) => {

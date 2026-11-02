@@ -303,7 +303,9 @@ def test_e7_registratorns_elevarende_tas_av_eht(env):
     assert rader(db, "SELECT tilldelad_id FROM arende WHERE id = ?", (aid,)) == eva
     assert rader(db, "SELECT COUNT(*) FROM arende_uppgift WHERE arende_id = ? AND ansvarig = ?", (aid, eva)) == 4, \
         "Fyra till den som tog ärendet, anmälan till huvudmannen till rektorn"
-    assert client.post(f"/api/eht/arenden/{aid}/ta", headers=cid(client)).status_code == 409
+    # Ändrat medvetet (användaren 2026-11-02): den som redan ansvarar får inget fel när hen tar ärendet igen (chatten
+    # frågade två gånger); inget ändras och inget loggas. Någon annan får fortfarande 409 (test_eht_oversikt).
+    assert client.post(f"/api/eht/arenden/{aid}/ta", headers=cid(client)).status_code == 200
     assert rader(db, "SELECT COUNT(*) FROM audit_logg WHERE tabell = 'arende' AND rad_id = ? AND kanal = 'arende_ta'",
                  (str(aid),)) == 1
 

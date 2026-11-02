@@ -3,14 +3,19 @@
 Anmälaren valde två elever i 8A som knuffade en elev i 7A. Diariet visste inte vilka som var utsatta: varje vald elev
 fick ett eget ärende som om hen var den utsatta, och "Vilka är inblandade?" visade en ensam kryssruta. Nu:
 
-- Vid varje vald person väljer anmälaren delen: utsatt, utsatte någon, eller såg det eller var med.
-- Bara den utsatta eleven får ett eget ärende. De andra står med i ärendet med sin del.
-- "Vilka är inblandade?" visar alla i händelsen med sin del, och delen ändras under Deltagare på ärendets sida.
+- Anmälaren väljer bara personerna, inte deras del (användaren 2026-11-02, samma kväll: "ytterligare information som
+  kommer att göra det svårare ... att anmäla. Ta bort alternativen och lös det på något annat sätt som är automatiserat.
+  annars räcker det med att personerna finns med i ärendet utan att det står vad de gör").
+- Flera elever står först med i samma ärende, utan del (MED). AI-stödet sätter delen när det sorterar anmälan.
+- Bara en utsatt elev får ett eget ärende. Bråkade två elever är båda utsatta ("om två bråkar kommer båda att anse sig
+  utsatta") och får var sitt ärende i samma händelse.
+- "Vilka är inblandade?" visar alla i händelsen, med delen när den är känd. Delen ändras under Deltagare.
 
 Allt via HTTP (AGENTS.md T1), med fel roll (T3), avgränsat till sin del av sidan (T4). AI-stödet och e-posten är falska.
 """
 import os
 import re
+import sqlite3
 import sys
 
 import pytest
@@ -32,18 +37,36 @@ def mejl(monkeypatch):
     return falsk_post(monkeypatch)
 
 
+def ai_med_delar(monkeypatch, delar=None, prompter=None, **kw):
+    """falsk_ai, och delen för varje person som anmälaren valde: delar = {namn: UTSATT/UTOVARE/ANNAN/OKANT}. Namnen
+    och deltagarnas id står i prompten ("- id 12: Namn (elev, 8A)"). delar=None: AI-stödet svarar inte."""
+    from diarium import agent
+    falsk_ai(monkeypatch, **kw)
+    fore = agent.ask_llm
+
+    async def ask_llm(prompt, system, schema, tank=False):
+        if delar is None:
+            raise TimeoutError("AI-stödet svarar inte")
+        svar = await fore(prompt, system, schema, tank)
+        if "delar" in schema["properties"]:
+            if prompter is not None:
+                prompter.append(prompt)
+            svar["delar"] = [{"id": int(i), "del": delar.get(n.strip(), "OKANT")}
+                             for i, n in re.findall(r"^- id (\d+): ([^(]+)\(", prompt, re.M)]
+        return svar
+    monkeypatch.setattr(agent, "ask_llm", ask_llm)
+
+
 def _lank(mejl):
     return re.search(r"/anmal/bekrafta/[\w-]+", mejl[-1][2]).group(0)
 
 
 def _tva_elever(db):
-    import sqlite3
-    return [r[0] for r in sqlite3.connect(db).execute(
-        "SELECT id FROM person WHERE typ = 'ELEV' AND aktiv = 1 AND namn NOT LIKE 'Vera%' ORDER BY id LIMIT 2")]
+    return [tuple(r) for r in sqlite3.connect(db).execute(
+        "SELECT id, namn FROM person WHERE typ = 'ELEV' AND aktiv = 1 AND namn NOT LIKE 'Vera%' ORDER BY id LIMIT 2")]
 
 
 def _handelse(db, aid):
-    import sqlite3
     return sqlite3.connect(db).execute(
         "SELECT d.arende_id, d.person_id, d.del_roll FROM arende_deltagare d JOIN arende a ON a.id = d.arende_id "
         "WHERE COALESCE(a.handelse_id, a.id) = (SELECT COALESCE(handelse_id, id) FROM arende WHERE id = ?) "
@@ -53,43 +76,79 @@ def _handelse(db, aid):
 def _skicka(client, db, mejl, data, valda):
     client.post("/anmal", data=data)
     lank = _lank(mejl)
-    r = client.post(lank, data={**data, "person_id": [str(i) for i, _ in valda], **{f"del-{i}": d for i, d in valda}})
+    r = client.post(lank, data={**data, "person_id": [str(i) for i in valda]})
     assert r.status_code == 200, r.text[:300]
     nr = BeautifulSoup(r.text, "html.parser").find(id="anmal-nr").get_text()
     return rader(db, "SELECT id FROM arende WHERE arende_nr = ?", (nr,))
 
 
-def test_elever_som_utsatte_nagon_far_inget_eget_arende(env, mejl, monkeypatch):
+def test_anmalaren_valjer_bara_personerna(env, mejl, monkeypatch):
+    """Inget val av del. AI-stödet svarar inte: eleverna står med i samma ärende, utan del."""
     client, db = env
-    falsk_ai(monkeypatch)
-    a, b = _tva_elever(db)
-    aid = _skicka(client, db, mejl, KNUFF, [(a, "UTOVARE"), (b, "UTOVARE")])
-    assert _handelse(db, aid) == [(aid, a, "UTOVARE"), (aid, b, "UTOVARE")], "ett ärende, båda med sin del"
+    ai_med_delar(monkeypatch, None)
+    (a, _), (b, _) = _tva_elever(db)
+    client.post("/anmal", data=KNUFF)
+    s = BeautifulSoup(client.get(_lank(mejl)).text, "html.parser")
+    val = s.find(id="anmal-valda").find_parent(class_="anmal-personval")
+    assert val and not s.select("input[type=radio][name^=del-]") and not s.select(".del-val, template#del-mall")
+    assert "har för del" not in val.get_text()
+    aid = _skicka(client, db, mejl, KNUFF, [a, b])
+    assert _handelse(db, aid) == [(aid, a, "MED"), (aid, b, "MED")], "ett ärende, ingen del"
+    logga_in(client, "EHT")
+    s = BeautifulSoup(client.get(f"/eht/arenden/{aid}").text, "html.parser")
+    delt = s.find(id="eht-deltagare")
+    assert not delt.select(".del-bricka")
+    elever = [tr for tr in delt.select("tbody tr") if tr.find(attrs={"data-etikett": "Roll"}).get_text().strip().startswith("Elev")]
+    assert [tr.select_one("option[selected]").get_text() for tr in elever] == ["Inte känd än", "Inte känd än"]
+    assert not s.find(id="ingen-elev"), "eleverna står med i ärendet"
+    kort = BeautifulSoup(client.get("/eht").text, "html.parser").find(id=f"kort-{aid}")
+    assert len(kort.select(".elev-chip")) == 2, "båda eleverna syns på kortet"
+
+
+def test_ai_stodet_satter_delen(env, mejl, monkeypatch):
+    """Eleverna utsatte någon som inte finns i registret: ett ärende, båda med sin del, ingen elev som är utsatt."""
+    client, db = env
+    (a, na), (b, nb) = _tva_elever(db)
+    prompter = []
+    ai_med_delar(monkeypatch, {na: "UTOVARE", nb: "UTOVARE"}, prompter)
+    aid = _skicka(client, db, mejl, KNUFF, [a, b])
+    assert "var och en UTSATT" in prompter[0] and na in prompter[0], "prompten tar upp bråk och personerna"
+    assert _handelse(db, aid) == [(aid, a, "UTOVARE"), (aid, b, "UTOVARE")]
     assert rader(db, "SELECT COUNT(*) FROM arende WHERE handelse_id = ?", (aid,)) == 0
     assert not re.search(r", \d", rader(db, "SELECT rubrik FROM arende WHERE id = ?", (aid,))), \
         "rubriken får inte de andra elevernas klass"
+    assert rader(db, "SELECT aktor_typ FROM audit_logg WHERE tabell = 'arende_deltagare' AND atgard = 'UPDATE' "
+                     "ORDER BY id DESC LIMIT 1") == "AI"
     logga_in(client, "EHT")
     s = BeautifulSoup(client.get(f"/eht/arenden/{aid}").text, "html.parser")
     assert "Den utsatta eleven är inte med i ärendet än" in s.find(id="ingen-elev").get_text()
     assert not s.find(id="dela"), "inga elever att dela upp"
-    # Formuläret: alla inblandade med sin del, inga kryssrutor, och var man ändrar.
     assert client.post(f"/api/eht/arenden/{aid}/ta", headers=cid(client)).status_code == 200
     uid = rader(db, "SELECT id FROM arende_uppgift WHERE arende_id = ? AND mall = 'INFORMERA_REKTOR'", (aid,))
-    s = BeautifulSoup(client.get(f"/eht/arenden/{aid}/uppgifter/{uid}").text, "html.parser")
-    inbl = s.find(id="inblandade-inblandade")
+    inbl = BeautifulSoup(client.get(f"/eht/arenden/{aid}/uppgifter/{uid}").text, "html.parser").find(id="inblandade-inblandade")
     assert not inbl.select("input[type=checkbox]")
     assert [x.get_text() for x in inbl.select(".del-bricka")] == ["Utsatte någon", "Utsatte någon"]
     assert inbl.find("a", href=f"/eht/arenden/{aid}#deltagare") and inbl.select_one(".inblandade-varning")
 
 
+def test_tva_som_brakar_far_var_sitt_arende(env, mejl, monkeypatch):
+    """Användaren 2026-11-02: "om två bråkar kommer båda att anse sig utsatta". Båda är utsatta: två ärenden."""
+    client, db = env
+    (a, na), (b, nb) = _tva_elever(db)
+    ai_med_delar(monkeypatch, {na: "UTSATT", nb: "UTSATT"})
+    aid = _skicka(client, db, mejl, {**KNUFF, "vad": "Två elever bråkade och slog varandra på rasten."}, [a, b])
+    h = _handelse(db, aid)
+    assert h[0] == (aid, a, "UTSATT") and h[1][1:] == (b, "UTSATT") and h[1][0] != aid
+    assert rader(db, "SELECT handelse_id FROM arende WHERE id = ?", (h[1][0],)) == aid
+
+
 def test_den_utsatta_far_arendet_och_de_andra_star_med(env, mejl, monkeypatch):
     client, db = env
-    falsk_ai(monkeypatch)
-    a, b = _tva_elever(db)
-    aid = _skicka(client, db, mejl, KNUFF, [(b, "UTOVARE"), (a, "UTSATT")])
+    (a, na), (b, nb) = _tva_elever(db)
+    ai_med_delar(monkeypatch, {na: "UTSATT", nb: "UTOVARE"})
+    aid = _skicka(client, db, mejl, KNUFF, [b, a])
     assert sorted(_handelse(db, aid)) == sorted([(aid, a, "UTSATT"), (aid, b, "UTOVARE")])
     # En elev till som var utsatt: ett eget ärende i samma händelse. En som såg det: i det här ärendet.
-    import sqlite3
     c, d = [r[0] for r in sqlite3.connect(db).execute(
         "SELECT id FROM person WHERE typ = 'ELEV' AND aktiv = 1 AND id NOT IN (?, ?) ORDER BY id LIMIT 2", (a, b))]
     logga_in(client, "EHT")
@@ -110,9 +169,9 @@ def test_den_utsatta_far_arendet_och_de_andra_star_med(env, mejl, monkeypatch):
 
 def test_delen_andras_pa_arendets_sida(env, mejl, monkeypatch):
     client, db = env
-    falsk_ai(monkeypatch)
-    a, b = _tva_elever(db)
-    aid = _skicka(client, db, mejl, KNUFF, [(a, "UTSATT"), (b, "UTSATT")])
+    (a, na), (b, nb) = _tva_elever(db)
+    ai_med_delar(monkeypatch, {na: "UTSATT", nb: "UTSATT"})
+    aid = _skicka(client, db, mejl, KNUFF, [a, b])
     eget = [x for x, _, _ in _handelse(db, aid) if x != aid][0]
     did = rader(db, "SELECT id FROM arende_deltagare WHERE arende_id = ? AND person_id = ?", (eget, b))
     vag = f"/api/eht/arenden/{eget}/deltagare/{did}/del"
@@ -126,6 +185,7 @@ def test_delen_andras_pa_arendets_sida(env, mejl, monkeypatch):
     assert client.post(vag, data={"del_roll": "UTOVARE"}, headers=cid(client)).status_code == 204
     assert rader(db, "SELECT del_roll FROM arende_deltagare WHERE id = ?", (did,)) == "UTOVARE"
     assert client.post(vag, data={"del_roll": "NAGOT"}, headers=cid(client)).status_code == 400
+    assert client.post(vag, data={"del_roll": "MED"}, headers=cid(client)).status_code == 400, "MED sätts inte av en människa"
     assert client.post(f"/api/eht/arenden/{eget}/deltagare/999999/del", data={"del_roll": "ANNAN"},
                        headers=cid(client)).status_code == 404
     assert "UTOVARE" in str(rader(db, "SELECT efter FROM audit_logg WHERE tabell = 'arende_deltagare' AND atgard = 'UPDATE' "

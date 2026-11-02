@@ -12,7 +12,7 @@ from fastapi import HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 
 from . import eht_mallar as M
-from .service import DEL_ROLLER
+from .service import DEL_ROLLER, MED
 
 ROLLER = ("EHT", "BESLUTSFATTARE")
 
@@ -576,7 +576,7 @@ def hitta_personer(conn, text, typer=("ELEV", "PERSONAL", "VARDNADSHAVARE")):
 
 
 def _klasser(conn, personer):
-    ids = [p["id"] for p in personer if p["typ"] == "ELEV" and (p.get("del") or "UTSATT") == "UTSATT"]
+    ids = [p["id"] for p in personer if p["typ"] == "ELEV" and (p.get("del") or "UTSATT") in ("UTSATT", MED)]
     return sorted({r[0] for r in conn.execute(
         f"SELECT klass FROM person WHERE klass IS NOT NULL AND id IN ({','.join('?' * len(ids)) or 'NULL'})", ids)})
 
@@ -596,13 +596,65 @@ def _lagg_deltagare(conn, arende_id, personer, oklara, aktor, rubrik=None):
             conn.execute("UPDATE arende SET oklara_namn = ? WHERE id = ?", (json.dumps(oklara, ensure_ascii=False), arende_id))
     ids = [a["id"] for a in handelse_arenden(conn, arende_id)]
     if rubrik:
-        with conn:
-            for aid in ids:
-                kl = conn.execute("SELECT COALESCE(p.klass, d.enhet) FROM arende_deltagare d LEFT JOIN person p ON p.id = d.person_id "
-                                  "WHERE d.arende_id = ? AND d.roll = 'ELEV' AND COALESCE(d.del_roll, 'UTSATT') = 'UTSATT' "
-                                  "LIMIT 1", (aid,)).fetchone()
-                conn.execute("UPDATE arende SET rubrik = ? WHERE id = ?", (rubrik + (f", {kl[0]}" if kl and kl[0] else ""), aid))
+        _rubrik_med_klass(conn, ids, rubrik)
     return ids
+
+
+def _rubrik_med_klass(conn, ids, rubrik):
+    """Varje ärende i händelsen får rubriken med sin elevs klass ("Anmälan om kränkande behandling, 8B")."""
+    with conn:
+        for aid in ids:
+            kl = conn.execute("SELECT COALESCE(p.klass, d.enhet) FROM arende_deltagare d LEFT JOIN person p ON p.id = d.person_id "
+                              "WHERE d.arende_id = ? AND d.roll = 'ELEV' AND COALESCE(d.del_roll, 'UTSATT') IN ('UTSATT', 'MED') "
+                              "ORDER BY COALESCE(d.del_roll, 'UTSATT') = 'MED', d.id LIMIT 1", (aid,)).fetchone()
+            conn.execute("UPDATE arende SET rubrik = ? WHERE id = ?", (rubrik + (f", {kl[0]}" if kl and kl[0] else ""), aid))
+
+
+def anmal_delar_okanda(conn, aid):
+    """Personerna i händelsen vars del ingen har sagt: eleverna som är MED, och personalen som anmälan lade till utan
+    del. AI-stödet får dem med id när det sorterar anmälan (eht_ai.sortera_anmalan, anmal_delar)."""
+    from .service import handelse_arenden
+    ids = [a["id"] for a in handelse_arenden(conn, aid)] or [aid]
+    return [dict(r) for r in conn.execute(
+        "SELECT d.id, d.roll, d.namn, COALESCE(p.klass, d.enhet) AS klass FROM arende_deltagare d "
+        "LEFT JOIN person p ON p.id = d.person_id WHERE d.arende_id IN (%s) AND ((d.roll = 'ELEV' AND d.del_roll = 'MED') "
+        "OR (d.roll = 'PERSONAL' AND d.del_roll IS NULL AND d.tillagd_av IS NULL)) ORDER BY d.id" % ",".join("?" * len(ids)), ids)]
+
+
+def anmal_delar(conn, aid, svar, aktor=("AI", None)):
+    """AI-stödets del för varje person som anmal_delar_okanda gav (användaren 2026-11-02: delen ska lösas automatiskt,
+    inte av anmälaren). svar: [{"id": deltagarens id, "del": UTSATT, UTOVARE, ANNAN eller OKANT}]. OKANT lämnar personen
+    som MED: då står hen bara med i ärendet. Varje elev som blev utsatt får ett eget ärende i samma händelse; bråkade
+    två elever med varandra är båda utsatta (användaren: "om två bråkar kommer båda att anse sig utsatta"). Returnerar
+    antalet ändrade personer."""
+    from .service import handelse_arenden, elev_till_eget_arende
+    from .db import logg
+    okanda = {d["id"]: d for d in anmal_delar_okanda(conn, aid)}
+    n = 0
+    with conn:
+        for x in svar if isinstance(svar, list) else []:
+            d = okanda.get(x.get("id") if isinstance(x, dict) and isinstance(x.get("id"), int) else None)
+            ny = x.get("del") if d else None
+            if ny not in DEL_ROLLER or (d["roll"] == "PERSONAL" and ny == "UTSATT"):
+                continue
+            conn.execute("UPDATE arende_deltagare SET del_roll = ? WHERE id = ?", (ny, d["id"]))
+            logg(conn, aktor[0], "UPDATE", "arende_deltagare", d["id"], fore=json.dumps({"del_roll": None if d["roll"] == "PERSONAL" else MED}),
+                 efter=json.dumps({"del_roll": ny}), orsak="AI-stödet läste anmälan", kanal="arende_deltagare", aktor_id=aktor[1])
+            okanda.pop(d["id"])
+            n += 1
+    if not n:
+        return 0
+    # Ett ärende per utsatt elev (sekretess, användaren 2026-10-24). Eleverna vars del är okänd står kvar.
+    ids = [a["id"] for a in handelse_arenden(conn, aid)] or [aid]
+    for a_id in list(ids):
+        utsatta = conn.execute("SELECT id, person_id FROM arende_deltagare WHERE arende_id = ? AND roll = 'ELEV' "
+                               "AND COALESCE(del_roll, 'UTSATT') = 'UTSATT' ORDER BY id", (a_id,)).fetchall()
+        ids += [elev_till_eget_arende(conn, a_id, e, aktor) for e in utsatta[1:]]
+    nu_rubrik = conn.execute("SELECT rubrik FROM arende WHERE id = ?", (aid,)).fetchone()[0]
+    rubrik = max((r for r in set(ANMAL_RUBRIK.values()) if nu_rubrik.startswith(r)), key=len, default=None)
+    if rubrik:
+        _rubrik_med_klass(conn, ids, rubrik)
+    return n
 
 
 def handelse_inblandade(conn, aid):
@@ -624,7 +676,7 @@ def handelse_inblandade(conn, aid):
         rad = {**dict(d), "ids": [d["id"]]}
         sett[nyckel] = rad
         ut.append(rad)
-    ordning = {"UTSATT": 0, "UTOVARE": 1, "ANNAN": 2}
+    ordning = {"UTSATT": 0, "MED": 0, "UTOVARE": 1, "ANNAN": 2}
     return sorted(ut, key=lambda d: (d["roll"] != "ELEV", ordning.get(d["del_roll"] or "UTSATT", 0) if d["roll"] == "ELEV"
                                      else ordning.get(d["del_roll"] or "ANNAN", 2)))
 
@@ -778,24 +830,12 @@ _ANMAL_SENASTE = {}  # ip -> tidpunkter (i minnet; en omstart nollställer)
 
 
 def anmal_del_roller(allvar, typ):
-    """Delarna i händelsen som anmälaren väljer för en vald person (användaren 2026-11-02). Personalen är aldrig den
-    utsatta i ett elevärende."""
+    """Delarna i händelsen som går att välja för en person på ärendets sida (användaren 2026-11-02). Personalen är aldrig
+    den utsatta i ett elevärende."""
     if typ == "PERSONAL":
         return (("UTOVARE", "Utsatte en elev"), ("ANNAN", "Såg det eller var med"))
     return (("UTSATT", "Den det gäller" if allvar == "ANNAT" else "Utsatt"), ("UTOVARE", "Utsatte någon"),
             ("ANNAN", "Såg det eller var med"))
-
-
-def anmal_del_fel(conn, valda, allvar):
-    """Felet om en vald person saknar sin del i händelsen, annars None. valda: [(person.id, del)]."""
-    if not valda:
-        return None
-    typ = {r[0]: r[1] for r in conn.execute(
-        f"SELECT id, typ FROM person WHERE id IN ({','.join('?' * len(valda))})", [i for i, _ in valda])}
-    for i, d in valda:
-        if d not in {k for k, _ in anmal_del_roller(allvar, typ.get(i))}:
-            return "Välj vad varje person du valde har för del i det som hände."
-    return None
 
 
 def anmal_pa(conn):
@@ -946,6 +986,10 @@ def anmal_skapa(conn, store, v, nu=None, valda=()):
         personer = [p for p in personer if p["id"] not in delar] + [{**dict(r), "del": delar[r["id"]]} for r in conn.execute(
             f"SELECT id, namn, typ FROM person WHERE aktiv = 1 AND typ IN ('ELEV', 'PERSONAL') AND id IN ({','.join('?' * len(valda))})",
             valda)]
+    # Flera elever: de står med i samma ärende tills delen är känd (MED). AI-stödet sätter delen när det sorterar
+    # anmälan, och varje elev som blev utsatt får då ett eget ärende (anmal_delar, användaren 2026-11-02).
+    if sum(1 for p in personer if p["typ"] == "ELEV" and not p.get("del")) > 1:
+        personer = [{**p, "del": MED} if p["typ"] == "ELEV" and not p.get("del") else p for p in personer]
     klasser = _klasser(conn, personer)
     hid = ingest(conn, store, pdf_fran_markdown(anmal_markdown(v, nu)), f"anmalan_{nu.strftime('%Y-%m-%d')}.pdf",
                  "application/pdf", aktor=("SYSTEM", None), kanal="WEBB")
@@ -1421,8 +1465,6 @@ def register(app):
             "active": "anmal", "user": None, "v": v or {}, "fel": fel, "falt": falt,
             "anmal_hur": ANMAL_HUR, "anmal_lost": ANMAL_LOST, "upphort": UPPHORT, "doman": _anmal_doman(conn),
             "anmal_allvar": ANMAL_ALLVAR, "utkast": utkast, "token_url": token, "valda": valda_rader,
-            "del_roller_elev": anmal_del_roller((v or {}).get("allvar"), "ELEV"),
-            "del_roller_personal": anmal_del_roller((v or {}).get("allvar"), "PERSONAL"),
             "plan": styrdokument.plan_lage(conn),
             "klasser": sorted([dict(r) for r in conn.execute(
                 "SELECT klass, COUNT(*) AS elever FROM person WHERE typ = 'ELEV' AND aktiv = 1 AND COALESCE(klass, '') <> '' "
@@ -1499,13 +1541,10 @@ def register(app):
             u = eht_utkast.hitta(conn, token) if anmal_pa(conn) else None
             if not u:
                 return _anmal_klar({"ogiltig": True}, 404)
-            # Varje vald person har en del i det som hände (användaren 2026-11-02).
-            valda = [(int(x), str(form.get(f"del-{x}") or "")) for x in dict.fromkeys(form.getlist("person_id"))
-                     if str(x).isdecimal()][:20]
+            # Anmälaren väljer bara personerna, inte deras del (användaren 2026-11-02: "ytterligare information som
+            # kommer att göra det svårare att anmäla"). AI-stödet sätter delen när det sorterar anmälan (anmal_delar).
+            valda = [int(x) for x in dict.fromkeys(form.getlist("person_id")) if str(x).isdecimal()][:20]
             v, fel, falt = anmal_las(form, epost=u["epost"])
-            if not fel:
-                fel = anmal_del_fel(conn, valda, v.get("allvar"))
-                falt = "personer" if fel else None
             if fel:
                 return _anmal_sida(request, conn, v, fel, falt, 400, utkast=u, token=token, valda=valda)
             if not eht_utkast.anvand(conn, u["id"]):

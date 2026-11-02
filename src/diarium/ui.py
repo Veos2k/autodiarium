@@ -1876,7 +1876,7 @@ def register_ui_routes(app):
             if vantar_grupper:
                 for r in conn.execute(
                         "SELECT d.arende_id, d.namn, COALESCE(pe.klass, d.enhet) AS klass FROM arende_deltagare d "
-                        "LEFT JOIN person pe ON pe.id = d.person_id WHERE d.roll = 'ELEV' AND COALESCE(d.del_roll, 'UTSATT') = 'UTSATT' AND d.arende_id IN "
+                        "LEFT JOIN person pe ON pe.id = d.person_id WHERE d.roll = 'ELEV' AND COALESCE(d.del_roll, 'UTSATT') IN ('UTSATT', 'MED') AND d.arende_id IN "
                         f"({','.join('?' * len(vantar_grupper))}) ORDER BY d.id", [g["id"] for g in vantar_grupper]):
                     next(g for g in vantar_grupper if g["id"] == r["arende_id"])["elever"].append(dict(r))
             # En enstaka kränkning hanterar anmälaren själv (eht_vanlig, användaren 2026-11-01): den står inte bland
@@ -1897,7 +1897,7 @@ def register_ui_routes(app):
             if utan:
                 for r in conn.execute(
                         "SELECT d.arende_id, d.namn, COALESCE(pe.klass, d.enhet) AS klass FROM arende_deltagare d "
-                        "LEFT JOIN person pe ON pe.id = d.person_id WHERE d.roll = 'ELEV' AND COALESCE(d.del_roll, 'UTSATT') = 'UTSATT' "
+                        "LEFT JOIN person pe ON pe.id = d.person_id WHERE d.roll = 'ELEV' AND COALESCE(d.del_roll, 'UTSATT') IN ('UTSATT', 'MED') "
                         f"AND d.arende_id IN ({','.join('?' * len(utan))}) ORDER BY d.id", [a["id"] for a in utan]):
                     next(a for a in utan if a["id"] == r["arende_id"]).setdefault("elever", []).append(dict(r))
                 from .service import stockholm_now as _nu
@@ -1938,7 +1938,8 @@ def register_ui_routes(app):
                 f"SELECT a.id, a.arende_nr, a.rubrik, a.typ, a.status, a.tilldelad_id, a.oppnad_at, a.avslutad_at, "
                 f"(SELECT COUNT(*) FROM arende_uppgift u WHERE u.arende_id = a.id AND u.klar_at IS NULL) AS oppna, "
                 f"(SELECT MIN(u.tidsmal_at) FROM arende_uppgift u WHERE u.arende_id = a.id AND u.klar_at IS NULL) AS nasta, "
-                f"(SELECT COUNT(*) FROM arende_uppgift u WHERE u.arende_id = a.id) AS alla "
+                f"(SELECT COUNT(*) FROM arende_uppgift u WHERE u.arende_id = a.id) AS alla, "
+                f"json_extract(a.anmalan_data, '$.spar') AS spar "
                 f"FROM arende a WHERE {' AND '.join(villkor)}"
                 " ORDER BY a.status = 'AVSLUTAD', a.id DESC", param)]
             # Eleverna i varje ärende, så att man ser vem det gäller (användaren 2026-10-23). Bara här i portalen.
@@ -1946,7 +1947,7 @@ def register_ui_routes(app):
             if arenden:
                 for r in conn.execute(
                         "SELECT d.arende_id, d.namn, COALESCE(pe.klass, d.enhet) AS klass FROM arende_deltagare d "
-                        "LEFT JOIN person pe ON pe.id = d.person_id WHERE d.roll = 'ELEV' AND COALESCE(d.del_roll, 'UTSATT') = 'UTSATT' AND d.arende_id IN "
+                        "LEFT JOIN person pe ON pe.id = d.person_id WHERE d.roll = 'ELEV' AND COALESCE(d.del_roll, 'UTSATT') IN ('UTSATT', 'MED') AND d.arende_id IN "
                         f"({','.join('?' * len(arenden))}) ORDER BY d.id", [a["id"] for a in arenden]):
                     elever.setdefault(r["arende_id"], []).append(dict(r))
             for a in arenden:
@@ -1961,7 +1962,10 @@ def register_ui_routes(app):
                 "utan_aldsta": max((a.get("dagar") or 0 for a in utan), default=0),
                 "oppna_sena": _niva([a for a in arenden if a["status"] == "OPPEN"], "fel"),
                 "oppna": sum(1 for a in arenden if a["status"] == "OPPEN"),
-                "oppna_utan": sum(1 for a in arenden if a["status"] == "OPPEN" and not a["tilldelad_id"]),
+                # Samma ärenden som under Ingen har tagit de här ärendena (användaren 2026-11-02: "Betyder det inte
+                # samma sak?"). Ett ärende som anmälaren hanterar själv har en ansvarig: anmälaren.
+                "oppna_utan": sum(1 for a in arenden if a["status"] == "OPPEN" and not a["tilldelad_id"]
+                                  and a["spar"] != "ANMALAREN"),
             }
             ar_koder = [r[0] for r in conn.execute(
                 f"SELECT DISTINCT substr(a.oppnad_at, 1, 4) FROM arende a WHERE a.typ IN ({typer}) "
@@ -2112,7 +2116,7 @@ def register_ui_routes(app):
                 "anm_oro": anm.get("sort_nyckel") in _eht.ANMAL_OROSANMALAN, "delat": request.query_params.get("delat", "").isdigit(),
                 # Bara de utsatta eleverna: de som utsatte någon eller såg det står med i ärendet (2026-11-02).
                 "antal_elever": sum(1 for d in deltagar_lista(conn, id) if d["roll"] == "ELEV"
-                                    and (d["del_roll"] or "UTSATT") == "UTSATT"),
+                                    and (d["del_roll"] or "UTSATT") in ("UTSATT", "MED")),
                 # Huvudmannen (2026-10-24 kväll): rektorns anmälan och larmen.
                 # Larmet syns som en symbol i rutan Anmälan till huvudmannen (användaren 2026-10-25), och lagkrav säger
                 # om lagen kräver en anmälan (True), inte (False) eller om det inte står vad kränkningen gäller (None).

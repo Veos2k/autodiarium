@@ -314,8 +314,9 @@ CREATE TABLE IF NOT EXISTS arende_deltagare (
     tillagd_at TEXT,
     person_id INTEGER REFERENCES person(id),
     -- del_roll: elevens del i händelsen (användaren 2026-11-02): UTSATT (den det gäller; tomt betyder samma sak),
-    -- UTOVARE (utsatte någon) eller ANNAN (såg det eller var med). Bara den utsatta eleven får ett eget ärende.
-    del_roll TEXT CHECK(del_roll IN ('UTSATT','UTOVARE','ANNAN'))
+    -- UTOVARE (utsatte någon), ANNAN (såg det eller var med) eller MED (med i händelsen, delen är inte känd än).
+    -- Bara den utsatta eleven får ett eget ärende.
+    del_roll TEXT CHECK(del_roll IN ('UTSATT','UTOVARE','ANNAN','MED'))
 );
 CREATE INDEX IF NOT EXISTS idx_arende_deltagare_arende ON arende_deltagare(arende_id);
 -- ui_minne: vilka hopfällbara rutor användaren har öppna (användaren 2026-11-02: "systemet ska komma ihåg om man har
@@ -732,7 +733,7 @@ def _nya_kolumner(conn):
     # person.skydd: personen har skyddade personuppgifter (användaren 2026-10-23, service.person_skydd_satt).
     # session.visa_som: systemadministratören ser Autodiarium som en annan användare (auth.fran_session).
     for tabell, kolumner in (("arende_deltagare", ("person_id INTEGER REFERENCES person(id)",
-                                                   "del_roll TEXT CHECK(del_roll IN ('UTSATT','UTOVARE','ANNAN'))")),
+                                                   "del_roll TEXT CHECK(del_roll IN ('UTSATT','UTOVARE','ANNAN','MED'))")),
                              ("arende_uppgift", ("mall TEXT", "data TEXT")),
                              # arende.allvar: Vad gäller det? för en kränkning, satt vid registreringen (avgör om lagen
                              # kräver notis till rektorn och anmälan till huvudmannen). arende.anonym och
@@ -749,6 +750,14 @@ def _nya_kolumner(conn):
         for col in kolumner if finns else ():
             if col.split()[0] not in finns:
                 conn.execute(f"ALTER TABLE {tabell} ADD COLUMN {col}")
+    # del_roll fick värdet MED (användaren 2026-11-02, samma dag som kolumnen kom): SQLite ändrar inte en CHECK, så
+    # kolumnen tas bort och läggs till igen med värdena kvar.
+    sql = (conn.execute("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'arende_deltagare'").fetchone() or [""])[0]
+    if "'ANNAN'))" in (sql or "") and "'MED'" not in sql:
+        varden = conn.execute("SELECT id, del_roll FROM arende_deltagare WHERE del_roll IS NOT NULL").fetchall()
+        conn.execute("ALTER TABLE arende_deltagare DROP COLUMN del_roll")
+        conn.execute("ALTER TABLE arende_deltagare ADD COLUMN del_roll TEXT CHECK(del_roll IN ('UTSATT','UTOVARE','ANNAN','MED'))")
+        conn.executemany("UPDATE arende_deltagare SET del_roll = ? WHERE id = ?", [(r[1], r[0]) for r in varden])
     beg_cols = [r[1] for r in conn.execute("PRAGMA table_info(begaran)")]
     if beg_cols:
         for col in ("kalla_handling_id INTEGER", "sokande TEXT", "lamnad_at TEXT",

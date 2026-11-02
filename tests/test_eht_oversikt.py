@@ -83,3 +83,58 @@ def test_systemet_minns_om_listan_ar_oppen_for_personen(env):
     assert client.post(VAG, data={"nyckel": "eht-vantar", "oppen": "1"}).status_code == 403
     client.cookies.clear()
     assert client.post(VAG, data={"nyckel": "eht-vantar", "oppen": "1"}).status_code == 401
+
+
+def test_utan_ansvarig_ar_samma_arenden_som_ingen_har_tagit(env):
+    """Användaren 2026-11-02: "Ingen har tagit de här ärendena" sa 1 ärende och Öppna elevärenden "3 utan ansvarig".
+    Ett ärende som anmälaren hanterar själv har en ansvarig: anmälaren."""
+    import json
+    import sqlite3
+    client, db = env
+    _otaget(client)
+    vanlig = _otaget(client, "Anmälaren hanterar den")
+    with sqlite3.connect(db) as c:  # förutsättning: en enstaka kränkning som anmälaren hanterar själv (eht_vanlig)
+        c.execute("UPDATE arende SET anmalan_data = ? WHERE id = ?", (json.dumps({"spar": "ANMALAREN"}), vanlig))
+    s = _eht(client)
+    assert s.select_one("#utan-del > summary .eht-fall-antal").get_text() == "1 ärende"
+    assert s.select_one("#arenden > summary .bricka.varning").get_text() == "1 utan ansvarig"
+    rad = s.find(id="eht-arenden").find("a", href=f"/eht/arenden/{vanlig}").find_parent("tr")
+    assert rad.find(attrs={"data-etikett": "Ansvarig"}).get_text().strip() == "Anmälaren"
+
+
+def test_ta_ett_arende_som_redan_ar_ditt_andrar_inget(env):
+    """Användaren 2026-11-02: chatten frågade två gånger om personen ville ta ärendet. Andra Ja gav "Någon annan
+    ansvarar redan för ärendet", fast det var hen själv."""
+    client, db = env
+    aid = _otaget(client)
+    assert client.post(f"/api/eht/arenden/{aid}/ta", headers=cid(client)).status_code == 200
+    rader_fore = rader(db, "SELECT COUNT(*) FROM audit_logg")
+    r = client.post(f"/api/eht/arenden/{aid}/ta", headers=cid(client))
+    assert r.status_code == 200 and r.headers.get("HX-Redirect") == f"/eht/arenden/{aid}"
+    assert rader(db, "SELECT COUNT(*) FROM audit_logg") == rader_fore, "inget ändras, inget loggas"
+    byt(client, "BESLUTSFATTARE")
+    r = client.post(f"/api/eht/arenden/{aid}/ta", headers=cid(client))
+    assert r.status_code == 409 and "Någon annan" in r.json()["detail"], "någon annan får fortfarande nej"
+    # Chatten frågar inte den som redan ansvarar.
+    import sqlite3
+    from diarium import eht_chatt
+    c = sqlite3.connect(db)
+    c.row_factory = sqlite3.Row
+    eva = {"id": id_for_roll(db, "EHT"), "roll": "EHT"}
+    svar, fraga = eht_chatt.bekrafta(c, eva, f"/eht/arenden/{aid}", "ta_arende", {})
+    assert fraga is None and "Du ansvarar redan" in svar["fel"]
+    # Två likadana frågor i samtalet: ett Ja gör båda klara (app.js).
+    js = open(os.path.join(os.path.dirname(__file__), "..", "src", "diarium", "static", "app.js"), encoding="utf-8").read()
+    assert "Klart. Det är redan gjort." in js
+
+
+def test_chattens_svar_ligger_inte_over_varandra_och_knappen_har_luft():
+    """Användaren 2026-11-02 (skärmbilder): i Fråga AI låg ett långt svar över nästa fråga, och hörnet på knappen Jag
+    tar ärendet klipptes. Raderna i chattens logg ska vara så höga som sitt innehåll (grid-auto-rows: max-content), och
+    knappen ska ha luft inne i kortet, som har overflow: hidden."""
+    import re
+    css = open(os.path.join(os.path.dirname(__file__), "..", "src", "diarium", "static", "app.css"), encoding="utf-8").read()
+    logg = re.search(r"#chatt-logg \{([^}]*)\}", css).group(1)
+    assert "grid-auto-rows: max-content" in logg
+    ta = re.search(r"\.ta-kort \.ta-form \{([^}]*)\}", css).group(1)
+    assert "padding" in ta and "margin: 0" in ta
