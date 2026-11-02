@@ -19,7 +19,8 @@ def test_statistiken_viktigast_forst(env):
     r = client.get("/eht/statistik")
     assert r.status_code == 200
     s = BeautifulSoup(r.text, "html.parser")
-    assert [h["id"] for h in s.select("main section.stat-sektion > h2")] == ["st-nu", "st-lag", "st-typ", "st-manad", "st-var", "st-klass"]
+    # Ändrat medvetet (användaren 2026-11-02): "När under läsåret" är nu "Nya elevärenden per <Visa per>" (st-period).
+    assert [h["id"] for h in s.select("main section.stat-sektion > h2")] == ["st-nu", "st-lag", "st-typ", "st-period", "st-var", "st-klass"]
     kpi = {k.select_one(".kpi-etikett").get_text(): k.select_one(".kpi-tal").get_text() for k in s.select("#st-nu ~ .kpi-rad .kpi-kort")}
     assert int(kpi["Öppna elevärenden"]) >= 1 and int(kpi["Försenade uppgifter"]) >= 1
     rad = {tr.th.get_text(): [td.get_text(strip=True) for td in tr.select("td")] for tr in s.select("table.eht-lag tbody tr")}
@@ -74,8 +75,11 @@ def test_urval_pa_arskurs_klass_och_kon_i_kombination(env):
     assert _nya(client, "?kon=FLICKA")[0] == 2
     assert _nya(client, "?klass=7A&klass=8A&kon=POJKE")[0] == 1, "flera klasser är eller, kön och klass är och"
     n, s = _nya(client, "?ak=8&kon=FLICKA")
-    assert "årskurs 8, flickor" in s.select_one(".urval-text").get_text() and s.select_one('.urval-text a[href^="/eht/statistik?lasar="]')
+    # Ändrat medvetet (användaren 2026-11-02): länken behåller perioden (skala, fran, till) i stället för läsåren.
+    assert "årskurs 8, flickor" in s.select_one(".urval-text").get_text() and s.select_one('.urval-text a[href^="/eht/statistik?skala="]')
     assert "Få ärenden" in s.get_text(), "litet urval: varning för att siffrorna kan peka ut elever"
+    assert "Få ärenden" in client.get("/eht/statistik/export?format=csv&ak=8&kon=FLICKA").content.decode("utf-8-sig"), \
+        "varningen följer med i filen (2026-11-02)"
     assert [c["value"] for c in s.select("input[name=klass]")] == ["8A"], "bara klasserna i vald årskurs"
     assert _nya(client, "?kon=OKANT")[0] == alla, "ett okänt val räknas inte"
 
@@ -101,10 +105,11 @@ def test_kon_fran_google_och_infomentor():
     assert tolka_kon("Pojke") == "POJKE" and tolka_kon("K") == "FLICKA" and tolka_kon("vet ej") is None
 
 
-def test_ett_eller_flera_lasar(env):
-    """Användaren 2026-10-24: "man ska också kunna välja ett eller flera läsår"."""
-    from diarium.eht_statistik import lasar_for, lasar_text
+def test_visa_per_och_period_som_diariets_statistik(env):
+    """Ändrat medvetet (användaren 2026-11-02): "Visa per" och "Från–Till" som diariets statistik, i stället för
+    kryssrutor för läsår ("ett eller flera läsår", 2026-10-24, går nu med Visa per Läsår och en längre period)."""
     from datetime import date
+    from diarium.eht_statistik import lasar_for
     client, db = env
     logga_in(client, "EHT")
     nu = lasar_for(date.today())
@@ -113,17 +118,20 @@ def test_ett_eller_flera_lasar(env):
     with c:  # ett av ärendena kom in förra läsåret
         c.execute("UPDATE arende SET oppnad_at = ? WHERE id = ?", (f"{nu - 1}-10-01T10:00:00+02:00", ett))
     s = BeautifulSoup(client.get("/eht/statistik").text, "html.parser")
-    valda = [i["value"] for i in s.select('.urval-lasar input[name="lasar"][checked]')]
-    assert valda == [str(nu)] and len(s.select('.urval-lasar input[name="lasar"]')) == 2, "kryssrutor, det här läsåret valt"
-    s = BeautifulSoup(client.get(f"/eht/statistik?lasar={nu - 1}&lasar={nu}").text, "html.parser")
-    assert {i["value"] for i in s.select('.urval-lasar input[checked]')} == {str(nu), str(nu - 1)}
+    form = s.select_one("form.eht-urval")
+    assert form.select_one("select[name=skala] option[selected]")["value"] == "manad"
+    assert form.select_one("input[name=fran]")["value"] == f"{nu}-07-01", "standard: det här läsåret"
+    assert not form.select('input[name="lasar"]')
+    kpi = {k.select_one(".kpi-etikett").get_text(): k for k in s.select(".kpi-kort")}
+    assert kpi["Nya elevärenden"].select_one(".kpi-tal").get_text() == "1"
+    # Två läsår, per läsår: en stapel per läsår och en rad per läsår i siffrorna.
+    s = BeautifulSoup(client.get(f"/eht/statistik?skala=lasar&fran={nu - 1}-07-01&till={nu + 1}-06-30").text, "html.parser")
+    assert s.select_one("#st-period").get_text(strip=True) == "Nya elevärenden per läsår"
+    rader_ = {tr.select("td")[0].get_text(): tr.select("td")[-1].get_text() for tr in s.select("#siffror-period tbody tr")}
+    assert rader_ == {f"{nu - 1}/{nu}": "1", f"{nu}/{nu + 1}": "1"}, rader_
     kpi = {k.select_one(".kpi-etikett").get_text(): k for k in s.select(".kpi-kort")}
     assert kpi["Nya elevärenden"].select_one(".kpi-tal").get_text() == "2"
-    assert "samma tid förra läsåret" not in kpi["Nya elevärenden"].get_text()
-    assert f"läsåren {lasar_text(nu - 1)} och {lasar_text(nu)}" in s.select_one(".urval-text").get_text()
-    huvud = [th.get_text() for th in s.select("#per-sort thead th")]
-    assert huvud == ["Sort", lasar_text(nu - 1), lasar_text(nu), "Totalt"]
-    rad = [td.get_text() for td in s.select_one("#per-sort tbody tr").select("td")]
-    assert rad == ["1", "1", "2"]
-    assert f"lasar={nu - 1}&amp;lasar={nu}" in str(s.select_one(".urval-text")) or not s.select_one(".urval-text a")
-    assert client.get("/eht/statistik?lasar=1999&lasar=x").status_code == 200, "okända läsår räknas inte"
+    huvud = [th.get_text(" ", strip=True) for th in s.select("#per-sort thead th")]
+    assert huvud[:2] == ["Sort", "Perioden"] and huvud[2].startswith("Ett år tidigare")
+    assert [a.get_text() for a in s.select(".stat-snabb a")] == ["Det här läsåret", "Förra läsåret", "Senaste 12 månaderna"]
+    assert client.get("/eht/statistik?skala=x&fran=nej&till=2026-13-40").status_code == 200, "okända värden räknas inte"

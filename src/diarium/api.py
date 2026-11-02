@@ -1008,6 +1008,23 @@ async def sakerhetskopia_installning_post(request: Request):
         conn.close()
 
 
+def _period_ur(form, kravs):
+    """Från och till (ISO-datum) ur formuläret. Tomma: (None, None), eller 400 när perioden krävs."""
+    from datetime import date as _date
+    ut = []
+    for k in ("fran", "till"):
+        v = str(form.get(k, "")).strip()
+        try:
+            ut.append(_date.fromisoformat(v).isoformat() if v else None)
+        except ValueError:
+            raise HTTPException(400, "Skriv datumen som ÅÅÅÅ-MM-DD.")
+    if kravs and not all(ut):
+        raise HTTPException(400, "Välj både från och till.")
+    if all(ut) and ut[0] > ut[1]:
+        ut.reverse()
+    return ut[0], ut[1]
+
+
 @app.post("/api/sakerhetskopia/jobb")
 async def sakerhetskopia_jobb_post(request: Request):
     """Starta ett backup-jobb (bara systemadminen)."""
@@ -1040,8 +1057,21 @@ async def sakerhetskopia_jobb_post(request: Request):
     elif typ == "EARKIV":
         args["ar"] = int(ar_str) if ar_str.isdecimal() else None
         args["pdfa"] = pdfa == "1"
+        args["fran"], args["till"] = _period_ur(form, kravs=False)
     elif typ == "ATERSTALL":
         args["kopia"] = kopia
+        if str(form.get("export", "")).strip():  # en hel export i stället för en kopia (användaren 2026-11-02)
+            args = {"export": str(form.get("export")).strip()}
+    elif typ == "UTDRAG":
+        from .utdrag import FORMAT as UTDRAG_FORMAT
+        args["fran"], args["till"] = _period_ur(form, kravs=True)
+        args["format"] = str(form.get("format", "paket"))
+        if args["format"] not in UTDRAG_FORMAT:
+            raise HTTPException(400, "Välj ett format.")
+        maskning = str(form.get("maskning", ""))
+        if maskning not in ("1", "0"):
+            raise HTTPException(400, "Välj med eller utan maskning.")
+        args["maskning"] = maskning == "1"
     
     # Resolve db_path like get_db() does
     db_path = db_sokvag()
@@ -1055,7 +1085,8 @@ async def sakerhetskopia_jobb_post(request: Request):
         if request.headers.get("HX-Request"):
             vad = {"KOPIA": "Kopian är startad", "PROVLAS": "Provläsningen är startad", "EXPORT": "Exporten är startad",
                    "EARKIV": "Arkivpaketet görs nu", "RENSA": "Gamla kopior tas bort nu",
-                   "TESTA_MOLN": "Molntjänsten testas nu", "ATERSTALL": "Återställningen är startad"}.get(typ, "Jobbet är startat")
+                   "TESTA_MOLN": "Molntjänsten testas nu", "ATERSTALL": "Återställningen är startad",
+                   "UTDRAG": "Utdraget görs nu"}.get(typ, "Jobbet är startat")
             return Response(status_code=204, headers=kvitto(
                 f"{vad}. Du ser hur det går under Gör nu.", **{"HX-Redirect": f"/sakerhetskopia?jobb={jid}#gor-nu"}))
         return {"jobb_id": jid}

@@ -109,14 +109,36 @@
 <button type="submit" class="sekundar"{% if jobbar_pa or utan_mapp %} disabled{% endif %}>Gör en export</button>
 <small>Allt i diariet i öppna format (JSON, CSV och filerna).</small>
 </form>
+{# Utdrag för en period, med eller utan maskning (användaren 2026-11-02: export i hela systemet, i ett vanligt format
+   som kommunen kan läsa in, för en vald period, med eller utan maskningar). #}
+<form hx-post="/api/sakerhetskopia/jobb" hx-disabled-elt="button" class="utdrag-form{% if jobbar_pa %} inaktiv{% endif %}" id="utdrag">
+<input type="hidden" name="typ" value="UTDRAG">
+<fieldset class="utdrag-falt"><legend>Utdrag ur diariet för en period</legend>
+<div class="stat-urval">
+<div class="form-row"><label for="utdrag-fran">Från</label><input type="date" id="utdrag-fran" name="fran" value="{{ period_fran }}" required></div>
+<div class="form-row"><label for="utdrag-till">Till</label><input type="date" id="utdrag-till" name="till" value="{{ period_till }}" required></div>
+</div>
+<fieldset class="utdrag-val"><legend>Format</legend>
+{% for k, text in utdrag_format.items() %}<label><input type="radio" name="format" value="{{ k }}"{% if loop.first %} checked{% endif %}> {{ text }}</label>{% endfor %}
+</fieldset>
+<fieldset class="utdrag-val"><legend>Maskning</legend>
+<label><input type="radio" name="maskning" value="1" checked> Med maskning: som det offentliga diariet. Sekretess döljs, och filer med sekretess följer bara med när en maskning är godkänd.</label>
+<label><input type="radio" name="maskning" value="0"> Utan maskning: allt följer med, också sekretess och personuppgifter.</label>
+</fieldset>
+<button type="submit" class="sekundar"{% if jobbar_pa or utan_mapp %} disabled{% endif %}>Gör ett utdrag</button>
+<small>Handlingarna med datum i perioden och deras ärenden. Excel och CSV går att läsa in i de flesta diarie- och ärendesystem; JSON har ärendena med sina handlingar och filer.</small>
+</fieldset>
+</form>
 <form hx-post="/api/sakerhetskopia/jobb" hx-disabled-elt="button"{% if jobbar_pa %} class="inaktiv"{% endif %}>
 <input type="hidden" name="typ" value="EARKIV">
-<label for="earkiv-ar">År (valfritt)</label>
-<input type="number" id="earkiv-ar" name="ar" min="1900" max="2100">
+<div class="stat-urval">
+<div class="form-row"><label for="earkiv-fran">Från (valfritt)</label><input type="date" id="earkiv-fran" name="fran"></div>
+<div class="form-row"><label for="earkiv-till">Till (valfritt)</label><input type="date" id="earkiv-till" name="till"></div>
+</div>
 <input type="hidden" name="pdfa" value="0">
 <label for="pdfa"><input type="checkbox" id="pdfa" name="pdfa" value="1" checked> PDF/A</label>
 <button type="submit" class="sekundar"{% if jobbar_pa or utan_mapp %} disabled{% endif %}>Gör ett arkivpaket</button>
-<small>Ett E-ARK-paket enligt Riksarkivets FGS för leverans till ett e-arkiv.</small>
+<small>Ett E-ARK-paket enligt Riksarkivets FGS för leverans till ett e-arkiv, för hela diariet eller en period. Arkivet tar emot handlingarna som de är; sekretessen står i paketet.</small>
 </form>
 <form hx-post="/api/sakerhetskopia/jobb" hx-disabled-elt="button"{% if jobbar_pa %} class="inaktiv"{% endif %}>
 <input type="hidden" name="typ" value="TESTA_MOLN">
@@ -193,13 +215,27 @@
 {% for e in exporter %}
 <tr>
 <td>{{ e.tid | datum }}</td>
-<td>{% if e.typ == "EXPORT" %}Export{% elif e.typ == "EXPORT_KRYPTERAD" %}Krypterad export{% else %}Arkivpaket{% endif %}</td>
+<td>{% if e.typ == "EXPORT" %}Export{% elif e.typ == "EXPORT_KRYPTERAD" %}Krypterad export{% elif e.typ == "UTDRAG" %}Utdrag {{ e.period }}{% if e.excel %}, Excel{% endif %} <span class="bricka {{ 'ok' if e.maskat else 'varning' }}">{{ "maskat" if e.maskat else "utan maskning" }}</span>{% else %}Arkivpaket{% endif %}</td>
 <td>{{ "%.1f"|format(e.storlek / 1048576) }} MB</td>
 <td><a href="/sakerhetskopia/ladda-ner?namn={{ e.namn }}">Ladda ner</a>
 <form hx-post="/api/sakerhetskopia/ta-bort" hx-disabled-elt="button" class="inline" hx-confirm="Ta bort {{ e.namn }}?">
 <input type="hidden" name="namn" value="{{ e.namn }}">
 {{ tabort_knapp("Ta bort " ~ e.namn) }}
-</form></td>
+</form>
+{% if e.typ == "EXPORT" or (e.typ == "EXPORT_KRYPTERAD" and kan_kryptera) %}
+{# Läs in en hel export (användaren 2026-11-02: import i hela systemet). Som en återställning: först en kopia. #}
+<details class="aterstall">
+<summary>Läs in den här exporten</summary>
+<p class="varning">Diariet blir som i exporten: allt som har hänt efter den försvinner. Först tas en kopia av diariet som det är nu, så att det går att ångra. Exporten kontrolleras först (kontrollsummor och loggkedjan).</p>
+<form hx-post="/api/sakerhetskopia/jobb" hx-disabled-elt="button">
+<input type="hidden" name="typ" value="ATERSTALL">
+<input type="hidden" name="export" value="{{ e.namn }}">
+<label for="las-in-{{ e.namn }}">Skriv ÅTERSTÄLL för att bekräfta</label>
+<input type="text" id="las-in-{{ e.namn }}" name="bekraftelse" required autocomplete="off">
+<button type="submit" class="fara">Läs in</button>
+</form>
+</details>
+{% endif %}</td>
 </tr>
 {% endfor %}
 </tbody>
@@ -207,7 +243,7 @@
 {% else %}
 <p>Inga exporter eller arkivpaket ännu.</p>
 {% endif %}
-<p><small>En export innehåller personuppgifter och sekretessuppgifter. Ladda bara ner den till en dator som är skyddad, och ta bort den när den inte behövs.</small></p>
+<p><small>En export, ett arkivpaket och ett utdrag utan maskning innehåller personuppgifter och sekretessuppgifter. Ladda bara ner den till en dator som är skyddad, och ta bort den när den inte behövs.</small></p>
 </section>
 </details>
 

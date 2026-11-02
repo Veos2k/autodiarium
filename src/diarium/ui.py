@@ -1202,14 +1202,11 @@ def register_ui_routes(app):
         })
         return Response(html, media_type="text/html")
 
-    @app.get("/statistik")
-    async def statistik_page(request: Request):
-        """Statistik: aggregerade nyckeltal. Rollerna REVISOR, BESLUTSFATTARE och SYSADMIN."""
+    def _statistik_urval(request):
+        """Rollen och urvalet för diariets statistik: (user, skala, fran, till)."""
         user = require_user(request)
         if user["roll"] not in ("REVISOR", "BESLUTSFATTARE") and not user.get("sysadmin"):
             raise HTTPException(403, "Statistiken är för rektorn (beslutsfattaren), revisorn och systemadministratören.")
-        from .statistik import handlingar_per_period, handlingar_per_process, kanal_fordelning,             begaran_per_period, handlangningstid, tidsmal_andel, utfall_fordelning, sekretess_andel,             arenden_status, granskningstid, gallring_per_period, krankande_per_period
-        from .diagram import stapel, linje, ring
         qp = request.query_params
         skala = qp.get("skala", "manad")
         if skala not in ("vecka", "manad", "kvartal", "lasar", "ar"):
@@ -1219,36 +1216,30 @@ def register_ui_routes(app):
         nu = datetime.now()
         till = datum_param(qp.get("till"), nu.strftime("%Y-%m-%d"))
         fran = datum_param(qp.get("fran"), (nu - timedelta(days=365)).strftime("%Y-%m-%d"))
+        return user, skala, fran, till
+
+    def _statistik_data(skala, fran, till):
+        """Allt som statistiksidan visar, och som Ladda ner lägger i filen (samma siffror, användaren 2026-11-02)."""
+        from .statistik import handlingar_per_period, handlingar_per_process, kanal_fordelning, \
+            begaran_per_period, handlangningstid, tidsmal_andel, utfall_fordelning, sekretess_andel, \
+            arenden_status, granskningstid, gallring_per_period, krankande_per_period
+        from .diagram import stapel, ring, period_kort
         conn = get_db()
         try:
-            # Mått 1: Handlingar per period
             m1 = handlingar_per_period(conn, fran, till, skala)
-            # Mått 2: Handlingar per process
             m2 = handlingar_per_process(conn, fran, till)
-            # Mått 3: Kanal
             m3 = kanal_fordelning(conn, fran, till)
-            # Mått 4: Begäranden per period
             m4 = begaran_per_period(conn, fran, till, skala)
-            # Mått 5: Handläggningstid
             m5 = handlangningstid(conn, fran, till)
-            # Mått 6: Tidsmål
             m6 = tidsmal_andel(conn, fran, till)
-            # Mått 7: Utfall
             m7 = utfall_fordelning(conn, fran, till)
-            # Mått 8: Sekretess
             m8 = sekretess_andel(conn, fran, till)
-            # Mått 9: Ärenden
             m9 = arenden_status(conn)
-            # Mått 10: Granskningstid
             m10 = granskningstid(conn, fran, till)
-            # Mått 12: Gallring
             m12 = gallring_per_period(conn, fran, till, skala)
-            # Mått 13: Kränkande
             m13 = krankande_per_period(conn, fran, till, skala)
         finally:
             conn.close()
-
-        # Diagram
         d1 = stapel(m1["serier"], m1["labels"], "Handlingar per period", staplad=False, rubrik=False)
         d2 = stapel([("Process", [d[1] for d in m2["delar"]])], [d[0] for d in m2["delar"]], "Handlingar per process", liggande=False, rubrik=False, bredd=380)
         d3 = ring(m3["delar"], "Kanal")
@@ -1258,7 +1249,6 @@ def register_ui_routes(app):
                      rubrik=False, bredd=380)
         d9 = stapel([("Öppna ärenden", list(m9["aldre"].values()))], [f"{k} dagar" for k in m9["aldre"]],
                     "Öppna ärenden efter ålder", rubrik=False, bredd=380)
-        from .diagram import period_kort
 
         def _period(lbl):  # i tabellerna: okt 2026, v. 42 2026
             t, ar = period_kort(lbl)
@@ -1267,7 +1257,6 @@ def register_ui_routes(app):
         def _rader(labels, serier):
             return [[_period(lbl)] + [v[i] if i < len(v) else 0 for _, v in serier] for i, lbl in enumerate(labels)]
 
-        # KPI-kort
         # Nyckeltalen överst. Tidsmålet och handläggningstiden står i rutan Begäranden (förut båda ställena, 2026-10-25).
         kpi = [
             {"tal": sum(m1["serier"][0][1]) + sum(m1["serier"][1][1]), "etikett": "Nya handlingar",
@@ -1276,10 +1265,9 @@ def register_ui_routes(app):
             {"tal": f"{m8['pct']} %", "etikett": "Handlingar med sekretess", "text": f"{m8['med']} av {m8['total']}"},
             {"tal": m9["status"].get("OPPEN", 0), "etikett": "Öppna ärenden", "text": f"{m9['status'].get('AVSLUTAD', 0)} avslutade"},
         ]
-
-        html = render_template("statistik.html", {
-            "active": "statistik", "user": user, "skala": skala, "fran": fran, "till": till,
-            "kpi": kpi,
+        skala_namn = {"vecka": "vecka", "manad": "månad", "kvartal": "kvartal", "lasar": "läsår", "ar": "år"}[skala]
+        return {
+            "skala": skala, "fran": fran, "till": till, "kpi": kpi,
             "d1": d1, "m1_labels": m1["labels"], "m1_serier": m1["serier"],
             "d2": d2, "m2_delar": m2["delar"],
             "d3": d3, "m3_delar": m3["delar"],
@@ -1291,169 +1279,71 @@ def register_ui_routes(app):
             "m13_rader": _rader(m13["labels"], [("", m13["values"])]),
             "m9_rader": [(f"{k} dagar", v) for k, v in m9["aldre"].items()],
             "m1_summa": {"inkomna": sum(m1["serier"][0][1]), "upprattade": sum(m1["serier"][1][1])},
-            "skala_namn": {"vecka": "vecka", "manad": "månad", "kvartal": "kvartal", "lasar": "läsår", "ar": "år"}[skala],
+            "skala_namn": skala_namn,
             "period_text": f"från {fran} till {till}",
             "m5": m5, "m6": m6, "m7": m7, "m8": m8, "m9": m9, "m10": m10,
+            "matt": {"handlingar_per_period": m1, "handlingar_per_process": m2, "kanal_fordelning": m3,
+                     "begaran_per_period": m4, "handlangningstid": m5, "tidsmal_andel": m6, "utfall_fordelning": m7,
+                     "sekretess_andel": m8, "arenden_status": m9, "granskningstid": m10, "gallring_per_period": m12,
+                     "krankande_per_period": m13},
+        }
+
+    def _statistik_rapport(c):
+        """Sidan som en rapport, del för del i samma ordning (statistik_rapport)."""
+        from . import statistik_rapport as R
+        T = R.tabell
+        utfall = [(n, a) for n, a in c["m7"]["delar"]]
+        return R.rapport(
+            "Statistik för diariet", f"{c['fran']} – {c['till']}, per {c['skala_namn']}", "",
+            [(k["etikett"], k["tal"], k["text"]) for k in c["kpi"]],
+            [R.del_(f"Handlingar per {c['skala_namn']}",
+                    f"{c['m1_summa']['inkomna']} inkomna och {c['m1_summa']['upprattade']} upprättade handlingar {c['period_text']}.",
+                    c["d1"], [T("Handlingar per period", ["Period"] + [n for n, _ in c["m1_serier"]], c["m1_rader"])]),
+             R.del_("Per process", None, c["d2"], [T("Handlingar per process", ["Process", "Antal"], c["m2_delar"])]),
+             R.del_("Hur handlingarna kom in", None, c["d3"], [T("Kanal", ["Kanal", "Antal"], c["m3_delar"])]),
+             R.del_("Begäranden om allmänna handlingar och personuppgifter", None, c["d4"],
+                    [T("Begäranden per period", ["Period"] + [n for n, _ in c["m4_serier"]], c["m4_rader"]),
+                     T("Utfall", ["Utfall", "Antal"], utfall) if utfall else None],
+                    [("Klara inom tidsmålet", f"{c['m6']['pct']} % ({c['m6']['inom']} av {c['m6']['total']})"),
+                     ("Handläggningstid, median (dagar)", c["m5"]["median"]),
+                     ("Nio av tio klara inom (dagar)", c["m5"]["p90"])]),
+             R.del_("Ärenden", f"{c['m9']['status'].get('OPPEN', 0)} öppna och {c['m9']['status'].get('AVSLUTAD', 0)} "
+                               "avslutade. Så länge har de öppna varit öppna:", c["d9"],
+                    [T("Ålder på öppna ärenden", ["Ålder", "Antal"], c["m9_rader"])]),
+             R.del_("Sekretess och granskning", None, None,
+                    [T("Vanligaste lagrum", ["Lagrum", "Antal"], c["m8"].get("top_lagrum") or []) if c["m8"].get("top_lagrum") else None],
+                    [("Handlingar med sekretessmarkering", f"{c['m8']['pct']} % ({c['m8']['med']} av {c['m8']['total']})"),
+                     ("Från intag till granskad, median (dagar)", c["m10"]["median"])]),
+             R.del_("Handlingar om kränkande behandling", None, c["d13"],
+                    [T("Kränkande behandling per period", ["Period", "Handlingar"], c["m13_rader"])]),
+             R.del_("Gallrade handlingar", None, c["d12"],
+                    [T("Gallrade handlingar per period", ["Period", "Gallrade"], c["m12_rader"])])])
+
+    @app.get("/statistik")
+    async def statistik_page(request: Request):
+        """Statistik: aggregerade nyckeltal. Rollerna REVISOR, BESLUTSFATTARE och SYSADMIN."""
+        from .statistik_rapport import FORMAT, SIDAN
+        user, skala, fran, till = _statistik_urval(request)
+        c = _statistik_data(skala, fran, till)
+        html = render_template("statistik.html", {
+            **c, "active": "statistik", "user": user, "ladda_ner": [(f, FORMAT[f][0]) for f in SIDAN],
             "skala_val": [("vecka", "Vecka"), ("manad", "Månad"), ("kvartal", "Kvartal"), ("lasar", "Läsår"), ("ar", "År")],
         })
         return Response(html, media_type="text/html")
 
     @app.get("/statistik/export")
     async def statistik_export(request: Request):
-        """Statistik export: CSV, XLSX, PPTX, PDF, PNG, SVG, JSON."""
-        user = require_user(request)
-        if user["roll"] not in ("REVISOR", "BESLUTSFATTARE") and not user.get("sysadmin"):
-            raise HTTPException(403, "Statistiken är för rektorn (beslutsfattaren), revisorn och systemadministratören.")
-        from .statistik import alla_maten, handlingar_per_period
-        from .diagram import stapel
-        import csv, io, json as json_mod
-        qp = request.query_params
-        format_ = qp.get("format", "csv")
-        mat_id = qp.get("matt", "alla")
-        skala = qp.get("skala", "manad")
-        if skala not in ("vecka", "manad", "kvartal", "lasar", "ar"):
-            skala = "manad"
-        from datetime import datetime, timedelta
-        nu = datetime.now()
-        till = datum_param(qp.get("till"), nu.strftime("%Y-%m-%d"))
-        fran = datum_param(qp.get("fran"), (nu - timedelta(days=365)).strftime("%Y-%m-%d"))
-
-        conn = get_db()
-        try:
-            if mat_id == "alla":
-                mat = alla_maten(conn, fran, till, skala)
-            else:
-                # Single metric
-                if mat_id == "handlingar_per_period":
-                    m = handlingar_per_period(conn, fran, till, skala)
-                    mat = {mat_id: m}
-                else:
-                    raise HTTPException(400, f"Okänd mått: {mat_id}")
-        finally:
-            conn.close()
-
-        # CSV export
-        if format_ == "csv":
-            buf = io.StringIO()
-            writer = csv.writer(buf, delimiter=";")
-            if mat_id == "alla":
-                # Export handlingar_per_period as CSV
-                m1 = mat["handlingar_per_period"]
-                writer.writerow(["Period", "Inkomna", "Upprättade"])
-                for i, lbl in enumerate(m1["labels"]):
-                    ink = m1["serier"][0][1][i] if i < len(m1["serier"][0][1]) else 0
-                    upp = m1["serier"][1][1][i] if i < len(m1["serier"][1][1]) else 0
-                    writer.writerow([lbl, ink, upp])
-            elif mat_id == "handlingar_per_period":
-                m1 = mat[mat_id]
-                writer.writerow(["Period", "Inkomna", "Upprättade"])
-                for i, lbl in enumerate(m1["labels"]):
-                    ink = m1["serier"][0][1][i] if i < len(m1["serier"][0][1]) else 0
-                    upp = m1["serier"][1][1][i] if i < len(m1["serier"][1][1]) else 0
-                    writer.writerow([lbl, ink, upp])
-            else:
-                writer.writerow(["Error"])
-            content = ("\ufeff" + buf.getvalue()).encode("utf-8")
-            return Response(content, media_type="text/csv", headers={
-                "Content-Disposition": f'attachment; filename="statistik-{mat_id}-{fran}-{till}.csv"'
-            })
-
-        # JSON export
-        if format_ == "json":
-            return Response(json_mod.dumps(mat, default=str), media_type="application/json", headers={
-                "Content-Disposition": f'attachment; filename="statistik-{mat_id}-{fran}-{till}.json"'
-            })
-
-        # SVG export (diagram)
-        if format_ == "svg":
-            m1 = mat["handlingar_per_period"]
-            svg = stapel(m1["serier"], m1["labels"], "Handlingar per period")
-            return Response(svg.encode(), media_type="image/svg+xml", headers={
-                "Content-Disposition": f'attachment; filename="statistik-{mat_id}-{fran}-{till}.svg"'
-            })
-
-        # XLSX export
-        if format_ == "xlsx":
-            import xlsxwriter
-            import tempfile
-            with tempfile.NamedTemporaryFile(suffix=".xlsx", delete=False) as tmp:
-                wb = xlsxwriter.Workbook(tmp.name)
-                ws = wb.add_worksheet("Handlingar")
-                m1 = mat["handlingar_per_period"]
-                ws.write(0, 0, "Period")
-                for j, (namn, values) in enumerate(m1["serier"]):
-                    ws.write(0, j + 1, namn)
-                for i, lbl in enumerate(m1["labels"]):
-                    ws.write(i + 1, 0, lbl)
-                    for j, (namn, values) in enumerate(m1["serier"]):
-                        val = values[i] if i < len(values) else 0
-                        ws.write(i + 1, j + 1, val)
-                wb.close()
-                with open(tmp.name, "rb") as f:
-                    content = f.read()
-            return Response(content, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", headers={
-                "Content-Disposition": f'attachment; filename="statistik-{mat_id}-{fran}-{till}.xlsx"'
-            })
-
-        # PNG export (via PyMuPDF)
-        if format_ == "png":
-            import fitz
-            m1 = mat["handlingar_per_period"]
-            svg = stapel(m1["serier"], m1["labels"], "Handlingar per period")
-            doc = fitz.open(stream=svg.encode(), filetype="svg")
-            page = doc[0]
-            pix = page.get_pixmap(dpi=200)
-            png_bytes = pix.tobytes("png")
-            return Response(png_bytes, media_type="image/png", headers={
-                "Content-Disposition": f'attachment; filename="statistik-{mat_id}-{fran}-{till}.png"'
-            })
-
-        # PDF export
-        if format_ == "pdf":
-            import fitz
-            m1 = mat["handlingar_per_period"]
-            svg = stapel(m1["serier"], m1["labels"], "Handlingar per period")
-            # Convert SVG to PDF via PyMuPDF
-            pdf_svg = fitz.open(stream=svg.encode(), filetype="svg")
-            pdf_bytes = pdf_svg.convert_to_pdf()
-            return Response(pdf_bytes, media_type="application/pdf", headers={
-                "Content-Disposition": f'attachment; filename="statistik-{mat_id}-{fran}-{till}.pdf"'
-            })
-
-        # PPTX export
-        if format_ == "pptx":
-            from pptx import Presentation
-            from pptx.util import Inches
-            import tempfile
-            prs = Presentation()
-            # Title slide
-            slide = prs.slides.add_slide(prs.slide_layouts[0])
-            slide.shapes.title.text = "Statistik - Autodiarium"
-            slide.placeholders[1].text = f"Period: {fran} – {till}"
-            # One slide per metric (simple)
-            m1 = mat["handlingar_per_period"]
-            slide = prs.slides.add_slide(prs.slide_layouts[1])
-            slide.shapes.title.text = "Handlingar per period"
-            # Add data table
-            tbl = slide.shapes.add_table(len(m1["labels"]) + 1, 3, Inches(1), Inches(2), Inches(8), Inches(4)).table
-            tbl.cell(0, 0).text = "Period"
-            tbl.cell(0, 1).text = "Inkomna"
-            tbl.cell(0, 2).text = "Upprättade"
-            for i, lbl in enumerate(m1["labels"][:10]):  # Max 10 rows
-                tbl.cell(i + 1, 0).text = lbl
-                ink = m1["serier"][0][1][i] if i < len(m1["serier"][0][1]) else 0
-                upp = m1["serier"][1][1][i] if i < len(m1["serier"][1][1]) else 0
-                tbl.cell(i + 1, 1).text = str(ink)
-                tbl.cell(i + 1, 2).text = str(upp)
-            with tempfile.NamedTemporaryFile(suffix=".pptx", delete=False) as tmp:
-                prs.save(tmp.name)
-                with open(tmp.name, "rb") as f:
-                    content = f.read()
-            return Response(content, media_type="application/vnd.openxmlformats-officedocument.presentationml.presentation", headers={
-                "Content-Disposition": f'attachment; filename="statistik-{mat_id}-{fran}-{till}.pptx"'
-            })
-
-        raise HTTPException(400, f"Okänt format: {format_}")
+        """Ladda ner statistiken: allt som sidan visar för urvalet (alla diagram, tabeller och nyckeltal), som Excel,
+        CSV, PDF, PowerPoint, JSON, SVG eller PNG (användaren 2026-11-02)."""
+        from . import statistik_rapport as R
+        _user, skala, fran, till = _statistik_urval(request)
+        format_ = request.query_params.get("format", "csv")
+        if format_ not in R.FORMAT:
+            raise HTTPException(400, f"Okänt format: {format_}")
+        c = _statistik_data(skala, fran, till)
+        innehall, mime = R.fil(_statistik_rapport(c), format_, extra_json={"matt": c["matt"]})
+        return Response(innehall, media_type=mime, headers={
+            "Content-Disposition": f'attachment; filename="statistik-{skala}-{fran}-{till}.{format_}"'})
 
     @app.get("/granskning")
     async def granskning_page(request: Request):
@@ -1996,21 +1886,26 @@ def register_ui_routes(app):
         finally:
             conn.close()
 
-    @app.get("/eht/statistik")
-    async def eht_statistik_sida(request: Request):
-        """Statistik för elevhälsan, det viktigaste först (användaren 2026-10-24). Bara antal, inga namn."""
+    def _eht_statistik_data(request):
+        """Urvalet och alla mått för elevhälsans statistik: samma för sidan och för Ladda ner (användaren 2026-11-02:
+        "Visa per" och "Från–Till" som diariets statistik, och filen ska ha allt som sidan visar)."""
+        from datetime import date as _date
         from .service import ELEVARENDE_TYPER, ARENDE_TYPER, stockholm_now
         from . import eht_statistik as ES
         from .diagram import stapel
         user = _eht_user(request)
         idag = stockholm_now().date()
+        qp = request.query_params
+        skala = qp.get("skala", "manad")
+        if skala not in ("vecka", "manad", "kvartal", "lasar", "ar"):
+            skala = "manad"
+        s_fran, s_till = ES.standard_period(idag)
+        till = _date.fromisoformat(datum_param(qp.get("till"), s_till.isoformat()))
+        fran = _date.fromisoformat(datum_param(qp.get("fran"), s_fran.isoformat()))
+        if fran > till:
+            fran, till = till, fran
         conn = get_db()
         try:
-            val = ES.lasar_val(conn, ELEVARENDE_TYPER, idag)
-            qp = request.query_params
-            # Ett eller flera läsår (användaren 2026-10-24). Inget valt: det här läsåret.
-            ars = sorted({int(p) for p in qp.getlist("lasar") if p.isdigit() and int(p) in val}) or [ES.lasar_for(idag)]
-            lasar = ars[-1]
             typ_namn = {k: ARENDE_TYPER[k] for k in ELEVARENDE_TYPER}
             mojliga = ES.urval_val(ES.elever_per_arende(conn, ELEVARENDE_TYPER))
             # Bara det som finns att välja räknas; en klass visas bara när den hör till en vald årskurs.
@@ -2019,32 +1914,86 @@ def register_ui_routes(app):
                      "kon": [x for x in qp.getlist("kon") if x in mojliga["kon"]]}
             if urval["arskurs"]:
                 mojliga["klass"] = [k for k in mojliga["klass"] if ES.arskurs(k) in urval["arskurs"] or k in urval["klass"]]
-            s = ES.berakna(conn, ars, idag, ELEVARENDE_TYPER, typ_namn, urval)
+            s = ES.berakna(conn, fran, till, skala, idag, ELEVARENDE_TYPER, typ_namn, urval)
         finally:
             conn.close()
-        if len(ars) == 1:
-            d_typ = stapel([(ES.lasar_text(lasar), [r["antal"] for r in s["per_typ"]]),
-                            ("Förra läsåret", [r["fjol"] for r in s["per_typ"]])],
-                           [r["typ"] for r in s["per_typ"]], "Nya elevärenden per sort", rubrik=False)
-            d_manad = stapel([("Nya elevärenden", [n for _, n in s["manad"]])], [m for m, _ in s["manad"]],
-                             "Nya elevärenden per månad", rubrik=False)
-        else:  # en stapel per läsår
-            d_typ = stapel([(ES.lasar_text(x), [r["per_ar"][i] for r in s["per_typ"]]) for i, x in enumerate(ars)],
-                           [r["typ"] for r in s["per_typ"]], "Nya elevärenden per sort", rubrik=False)
-            d_manad = stapel([(ES.lasar_text(x), m) for x, m in s["manad_per_ar"]], ES.MANADER,
-                             "Nya elevärenden per månad", rubrik=False)
-        lasar_namn = ("läsåret " if len(ars) == 1 else "läsåren ") + \
-            (" och ".join([", ".join(ES.lasar_text(x) for x in ars[:-1]), ES.lasar_text(ars[-1])]) if len(ars) > 1 else ES.lasar_text(lasar))
+        skala_namn = {"vecka": "vecka", "manad": "månad", "kvartal": "kvartal", "lasar": "läsår", "ar": "år"}[skala]
+        jamfor = f"{s['fjol_fran']} – {s['fjol_till']}"
+        d_typ = stapel([("Perioden", [r["antal"] for r in s["per_typ"]]), ("Ett år tidigare", [r["fjol"] for r in s["per_typ"]])],
+                       [r["typ"] for r in s["per_typ"]], "Nya elevärenden per sort", rubrik=False)
+        d_period = stapel(s["serier"], s["labels"], f"Nya elevärenden per {skala_namn}", staplad=True, rubrik=False)
         delar = (["årskurs " + " eller ".join(urval["arskurs"])] if urval["arskurs"] else []) \
             + (["klass " + " eller ".join(urval["klass"])] if urval["klass"] else []) \
             + ([" eller ".join(ES.KON_URVAL[k].lower() for k in urval["kon"])] if urval["kon"] else [])
+        period_text = f"från {fran} till {till}"
+        # Snabbval: det här läsåret, förra läsåret och det senaste året.
+        lasar = ES.lasar_for(idag)
+        snabb = [("Det här läsåret", _date(lasar, 7, 1), idag), ("Förra läsåret", _date(lasar - 1, 7, 1), _date(lasar, 6, 30)),
+                 ("Senaste 12 månaderna", ES.ett_ar_innan(idag), idag)]
+        from urllib.parse import urlencode
+        urval_qs = [("ak", x) for x in urval["arskurs"]] + [("klass", x) for x in urval["klass"]] + [("kon", x) for x in urval["kon"]]
+        period_qs = urlencode([("skala", skala), ("fran", fran.isoformat()), ("till", till.isoformat())])
+        return {
+            "user": user, "s": s, "val": mojliga, "urval": urval, "kon_namn": ES.KON_URVAL, "fa": ES.FA,
+            "har_urval": bool(delar), "urval_text": (", ".join(delar) if delar else "alla elever") + ", " + period_text,
+            "urval_kort": ", ".join(delar) if delar else "alla elever",
+            "skala": skala, "skala_namn": skala_namn, "fran": fran.isoformat(), "till": till.isoformat(),
+            "period_text": period_text, "jamfor": jamfor, "d_typ": d_typ, "d_period": d_period,
+            "snabb": [(t, urlencode([("skala", skala), ("fran", f.isoformat()), ("till", x.isoformat())] + urval_qs))
+                      for t, f, x in snabb],
+            "period_qs": period_qs, "alla_qs": urlencode([("skala", skala), ("fran", fran.isoformat()), ("till", till.isoformat())] + urval_qs),
+        }
+
+    def _eht_statistik_rapport(c):
+        """Elevhälsans statistik som en rapport, del för del i sidans ordning (statistik_rapport)."""
+        from . import statistik_rapport as R
+        T, s = R.tabell, c["s"]
+        lag = [[r["text"], r["i_tid"], r["sent"], r["forsenad"], r["pagar"], "–" if r["andel"] is None else f"{r['andel']} %"]
+               for r in s["lagkrav"]]
+        return R.rapport(
+            "Statistik för elevhälsan", f"{c['fran']} – {c['till']}, per {c['skala_namn']}",
+            c["urval_kort"] + (f". Få ärenden i urvalet (färre än {c['fa']}): siffrorna kan peka ut enskilda elever. "
+                               "Visa dem bara för dem som arbetar med ärendena." if s["fa"] else ""),
+            [("Öppna elevärenden", s["oppna"], "just nu"), ("Försenade uppgifter", s["sena_nu"], "tidsmålet har passerat, just nu"),
+             ("Nya elevärenden", s["nya"], f"{c['period_text']} · samma period ett år tidigare: {s['nya_fjol']}"),
+             ("Uppgifter gjorda i tid", "–" if s["i_tid_andel"] is None else f"{s['i_tid_andel']} %", "av lagens steg")],
+            [R.del_("Gör skolan det lagen kräver i tid?", None, None,
+                    [T("Lagens steg", ["Steg", "I tid", "Sent", "Försenade nu", "Pågår", "Andel i tid"], lag)]),
+             R.del_("Nya elevärenden per sort", None, c["d_typ"] if s["per_typ"] else None,
+                    [T("Per sort", ["Sort", "Perioden", f"Ett år tidigare ({c['jamfor']})"],
+                       [[r["typ"], r["antal"], r["fjol"]] for r in s["per_typ"]])]),
+             R.del_(f"Nya elevärenden per {c['skala_namn']}", None, c["d_period"],
+                    [T("Över tiden", ["Period"] + [n for n, _ in s["serier"]] + ["Totalt"], s["per_period"])]),
+             R.del_("Var och hur kränkningarna sker", None, None,
+                    [T("Var", ["Plats", "Antal"], s["platser"]), T("Hur", ["Form", "Antal"], s["former"])]),
+             R.del_("Eleverna och tiden", None, None,
+                    [T("Elevärenden per klass", ["Klass", "Elevärenden"], s["klasser"]),
+                     T("Elevärenden per kön", ["Kön", "Elevärenden"], s["kon"]),
+                     T("Från öppnat till avslutat (median, dagar)", ["Sort", "Dagar", "Avslutade"],
+                       [[r["typ"], r["median"], r["antal"]] for r in s["tid"]])])])
+
+    @app.get("/eht/statistik")
+    async def eht_statistik_sida(request: Request):
+        """Statistik för elevhälsan, det viktigaste först (användaren 2026-10-24). Bara antal, inga namn."""
+        from .statistik_rapport import FORMAT, SIDAN
+        c = _eht_statistik_data(request)
         html = render_template("eht_statistik.html", {
-            "val": mojliga, "urval": urval, "kon_namn": ES.KON_URVAL, "fa": ES.FA, "har_urval": bool(delar),
-            "urval_text": (", ".join(delar) if delar else "alla elever") + ", " + lasar_namn,
-            "active": "eht-statistik", "user": user, "s": s, "lasar": lasar, "lasar_val": val, "ars": ars,
-            "lasar_namn": lasar_namn, "lasar_qs": "&".join(f"lasar={x}" for x in ars),
-            "lasar_text": ES.lasar_text, "d_typ": d_typ, "d_manad": d_manad})
+            **c, "active": "eht-statistik", "ladda_ner": [(f, FORMAT[f][0]) for f in SIDAN],
+            "skala_val": [("vecka", "Vecka"), ("manad", "Månad"), ("kvartal", "Kvartal"), ("lasar", "Läsår"), ("ar", "År")]})
         return Response(html, media_type="text/html")
+
+    @app.get("/eht/statistik/export")
+    async def eht_statistik_export(request: Request):
+        """Ladda ner elevhälsans statistik för urvalet: allt som sidan visar (användaren 2026-11-02). Bara antal."""
+        from . import statistik_rapport as R
+        format_ = request.query_params.get("format", "xlsx")
+        if format_ not in R.FORMAT:
+            _eht_user(request)
+            raise HTTPException(400, f"Okänt format: {format_}")
+        c = _eht_statistik_data(request)
+        innehall, mime = R.fil(_eht_statistik_rapport(c), format_)
+        return Response(innehall, media_type=mime, headers={
+            "Content-Disposition": f'attachment; filename="elevhalsan-statistik-{c["fran"]}-{c["till"]}.{format_}"'})
 
     @app.get("/eht/arenden/{id}")
     async def eht_arende_sida(request: Request, id: int):
@@ -3837,6 +3786,7 @@ def register_ui_routes(app):
         if tema["mork"]:
             # Fasfärgerna i ljusare toner, så att texten syns på mörk bakgrund (WCAG 1.4.3).
             css += "--fas-in:#93c5fd;--fas-samla:#c4b5fd;--fas-prova:#fcd34d;--fas-skicka:#86efac;--fas-klar:#cbd5e1;\n"
+            css += "--idag:#fdba74;\n"  # Senast i dag (.bricka.idag), orange som syns på mörk bakgrund
         if tema.get("bild"):
             # --bild står still (arbetssidorna), --bild-levande rör sig (bara inloggningssidan).
             v = statisk_ver("teman/" + tema["bild"])
@@ -4239,6 +4189,8 @@ def register_ui_routes(app):
             godk_vantande = vantande(conn)
             godk_senaste = [g for g in lista(conn, 5) if g["status"] != "VANTAR"]
             from .sakerhetskopia import krypterar_med
+            from .service import stockholm_now
+            from .utdrag import FORMAT as UTDRAG_FORMAT
             html = render_template("sakerhetskopia.html", {
                 "active": "installningar",
                 # En nyckel kan stå i inställningarna (Säkerhetskopia) eller i miljön.
@@ -4247,6 +4199,8 @@ def register_ui_routes(app):
                 "o": o,
                 "kopior": kopior,
                 "exporter": exporter,
+                "utdrag_format": UTDRAG_FORMAT,
+                "period_fran": f"{stockholm_now().year}-01-01", "period_till": stockholm_now().date().isoformat(),
                 "nycklar": nycklar,
                 "molnmal": molnmal,
                 "jobb_id": jobb_id,
@@ -4304,6 +4258,10 @@ def register_ui_routes(app):
             if typ == "EXPORT_KRYPTERAD":
                 return FileResponse(sokvag, media_type="application/pgp-encrypted",
                                     headers={"Content-Disposition": f'attachment; filename="{namn}"'})
+            if typ == "UTDRAG":
+                mime = ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" if namn.endswith(".xlsx")
+                        else "application/zip")
+                return FileResponse(sokvag, media_type=mime, headers={"Content-Disposition": f'attachment; filename="{namn}"'})
             else:
                 # Make a tar.gz of the folder
                 import tarfile

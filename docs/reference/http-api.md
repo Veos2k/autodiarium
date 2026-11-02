@@ -102,12 +102,12 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `GET` | `/sa-arbetar-vi` | logged in | How we work (the flows) |
 | `GET` | `/sakerhetskopia` | SYSADMIN | Backups |
 | `GET` | `/sakerhetskopia/jobb/{id}` | SYSADMIN | The state of a backup job |
-| `GET` | `/sakerhetskopia/ladda-ner` | SYSADMIN | Download an export or archive package |
+| `GET` | `/sakerhetskopia/ladda-ner` | SYSADMIN | Download an export, archive package or extract (`utdrag-…zip` or `.xlsx`, as is). Logged |
 | `GET` | `/skapa` | ADMIN, BESLUTSFATTARE | Skapa: register new documents and file them |
 | `GET` | `/sok` | logged in (REVISOR reads) | Search documents and cases |
 | `GET` | `/sok.csv` | logged in (REVISOR reads) | The search result as CSV (logged) |
 | `GET` | `/statistik` | REVISOR, BESLUTSFATTARE, SYSADMIN | Aggregated statistics and charts (no personal data). Query: `skala` (vecka/manad/kvartal/lasar/ar), `fran`, `till` (ISO dates) |
-| `GET` | `/statistik/export` | REVISOR, BESLUTSFATTARE, SYSADMIN | Export statistics in various formats. Query: `format` (csv/json/svg/png/pdf/xlsx/pptx), `skala`, `fran`, `till` |
+| `GET` | `/statistik/export` | REVISOR, BESLUTSFATTARE, SYSADMIN | Download everything the page shows for the same selection: key figures, every section with its chart and tables (`statistik_rapport.py`). Query: `format` (xlsx: one sheet per section with the chart; csv; pdf; pptx: one slide per section; json: the report plus the raw measures under `matt`; svg/png: all charts in one image), `skala`, `fran`, `till`. Unknown format: 400 |
 | `GET` | `/granskning` | REVISOR | Stickprov-granskning: drag ett slumpmässigt stickprov av handlingar för granskning. Query: `fran`, `till`, `antal`, `process`, `seed` |
 | `POST` | `/granskning/spara` | REVISOR | Spara granskningsbedömning som audit_logg-rader |
 | `GET` | `/granskning/export` | REVISOR | Exportera granskningsrapport som CSV |
@@ -280,7 +280,8 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/arenden/{id}/lank/{lank_id}/ta-bort` | ADMIN | Remove a related link |
 | `POST` | `/api/konto/datumformat` | logged in | Save my date format |
 | `POST` | `/api/konto/loggut-overallt` | logged in | Log me out everywhere |
-| `GET` | `/eht/statistik` | EHT, BESLUTSFATTARE | Statistics for student health, most important first: the situation now, the legal steps in time, new cases per type and month (vs the same time last school year), where and how (from Dokumentera vad som hände, formerly Informera rektorn), per class, time to close. `?lasar=YYYY` (school year starting 1 July); filters `?ak=8&klass=8A&kon=FLICKA` (repeat a key for "or"; different keys combine with "and"). Warns when fewer than 5 cases match. Counts only, no names (`eht_statistik.py`) |
+| `GET` | `/eht/statistik` | EHT, BESLUTSFATTARE | Statistics for student health, most important first: the situation now, the legal steps in time, new cases per type (vs the same period one year earlier) and per period, where and how (from Dokumentera vad som hände, formerly Informera rektorn), per class, time to close. `?skala=` (vecka/manad/kvartal/lasar/ar), `fran`, `till` (ISO dates; default: from 1 July of this school year to today), as on `/statistik`; filters `?ak=8&klass=8A&kon=FLICKA` (repeat a key for "or"; different keys combine with "and"). Warns when fewer than 5 cases match. Counts only, no names (`eht_statistik.py`) |
+| `GET` | `/eht/statistik/export` | EHT, BESLUTSFATTARE | Download everything `/eht/statistik` shows for the same query (period, scale and filters), in the formats of `/statistik/export`. Counts only |
 | `GET` | `/api/tur` | logged in | The guided tour for the user's role (`tur.py`): `{roll, steg: [{sida, mal, rubrik, text}]}`. Read by the tour engine in `app.js` |
 | `POST` | `/api/tur/klar` | logged in | The tour is finished or closed: sets `anvandare.tur_klar_at`, so it no longer starts by itself at login. 204 |
 | `POST` | `/api/konto/notiser` | logged in (not REVISOR) | The person's e-mail choices: `epost_ny` (mail when something new waits for them) and `epost_paminn` (a reminder each working day about what is overdue), `1` or `0`. Turning on `epost_ny` marks what already waits as seen (`epostnotis.py`) |
@@ -348,7 +349,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/sakerhetskopia/godkannande/{gid}/avsla` | SYSADMIN | Reject an AI request about backups |
 | `POST` | `/api/sakerhetskopia/godkannande/{gid}/godkann` | SYSADMIN | Approve an AI request about backups |
 | `POST` | `/api/sakerhetskopia/installning` | SYSADMIN | Save backup settings |
-| `POST` | `/api/sakerhetskopia/jobb` | SYSADMIN | Start a backup job: copy, test restore, export, archive package, cloud test, cleanup or restore |
+| `POST` | `/api/sakerhetskopia/jobb` | SYSADMIN | Start a backup job: copy, test restore, export, archive package, cloud test, cleanup, restore or extract. `typ=EARKIV`: optional `fran`, `till` (ISO dates; the documents dated in the period and their cases). `typ=UTDRAG` (`utdrag.py`): `fran`, `till` (required), `format` (`paket`: zip with Excel, CSV, JSON, the files and MANIFEST.sha256; `xlsx`: the register only), `maskning` (`1`: as the public register, secret fields and files withheld unless an approved masking exists; `0`: everything) — 400 when a value is missing or wrong. `typ=ATERSTALL` with `export=<name>` instead of `kopia`: read in a whole export (checked against its manifest and the log chain; a copy is taken first; extracts and archive packages are refused) |
 | `POST` | `/api/sakerhetskopia/nyckel` | SYSADMIN | Add a public gpg key |
 | `POST` | `/api/sakerhetskopia/ta-bort` | SYSADMIN | Delete an export or archive package |
 

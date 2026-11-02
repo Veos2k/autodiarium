@@ -15,7 +15,8 @@ from test_ui_flows import KOD, env, htmx_post, hx_element, logga_in, rader, sekr
 
 FILTYPER = {"/filer/": ("application/pdf", "image/", "message/", "text/plain", "text/html", "application/octet-stream"),
             "/api/logg/export": ("text/csv",), "/sok.csv": ("text/csv",), "/diarieutdrag.csv": ("text/csv",), "/api/beslut/": ("application/zip",),
-            "/granskning/export": ("text/csv",), "/statistik/export": ("text/", "application/", "image/")}
+            "/granskning/export": ("text/csv",), "/statistik/export": ("text/", "application/", "image/"),
+            "/eht/statistik/export": ("text/", "application/", "image/")}  # Ladda ner i elevhälsans statistik (2026-11-02)
 
 
 def kryp(client, start="/", max_sidor=200):

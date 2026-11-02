@@ -171,7 +171,10 @@ def test_numbers_match_db(env):
     import json
     data = json.loads(r.text)
     # handlingar_per_period is {labels: [...], serier: [[name, [values]]]}
-    hpp = data.get("handlingar_per_period", {})
+    # Ändrat medvetet (användaren 2026-11-02): JSON-filen har hela rapporten (alla delar på sidan); måtten står under
+    # "matt". Förut stod bara måtten där, och data.get gav {} tyst om nyckeln saknades.
+    hpp = data["matt"]["handlingar_per_period"]
+    assert hpp["labels"] and [n for n, _ in hpp["serier"]] == ["Inkomna", "Upprättade"]
     labels = hpp.get("labels", [])
     serier = hpp.get("serier", [])
     # Sum the "Inkomna" series

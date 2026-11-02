@@ -373,6 +373,16 @@ def exporter(conn):
                 storlek = 0
             resultat.append({"namn": namn, "sokvag": p, "typ": typ, "tid": tid,
                             "storlek": storlek, "ok": None})
+        elif namn.startswith("utdrag-") and namn.endswith((".zip", ".xlsx")) and os.path.isfile(p):
+            try:
+                mtime, storlek = os.path.getmtime(p), os.path.getsize(p)
+            except OSError:
+                mtime, storlek = 0, 0
+            tid = datetime.fromtimestamp(mtime, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            m = re.match(r"utdrag-[^-]+-\d\d-\d\dT\d+-(\d{4}-\d\d-\d\d)-(\d{4}-\d\d-\d\d)-(maskat|omaskat)\.", namn)
+            resultat.append({"namn": namn, "sokvag": p, "typ": "UTDRAG", "tid": tid, "storlek": storlek, "ok": None,
+                             "period": f"{m[1]} – {m[2]}" if m else "", "maskat": bool(m) and m[3] == "maskat",
+                             "excel": namn.endswith(".xlsx")})
         elif namn.startswith("autodiarium-") and not namn.endswith(".tmp") and os.path.isdir(p):
             typ = "EARKIV"
             try:
@@ -408,7 +418,7 @@ from . import earkiv
 
 JOBBTYPER = {"KOPIA": "Ta en kopia", "PROVLAS": "Provläs en kopia", "EXPORT": "Gör en export",
              "EARKIV": "Gör ett arkivpaket", "RENSA": "Ta bort gamla kopior", "TESTA_MOLN": "Testa molntjänsten",
-             "ATERSTALL": "Återställ diariet från en kopia"}
+             "ATERSTALL": "Återställ diariet från en kopia", "UTDRAG": "Gör ett utdrag för en period"}
 
 _kor_lock = threading.Lock()
 _schema_trad_startad = False
@@ -560,6 +570,8 @@ def _kor_innen(db_path, store, jobb_id):
             _jobb_testa_moln(db_path, store, jobb_id, args)
         elif typ == "ATERSTALL":
             _jobb_aterstall(db_path, store, jobb_id, args, j["startad_av"])
+        elif typ == "UTDRAG":
+            _jobb_utdrag(db_path, store, jobb_id, args, j["startad_av"])
         else:
             raise ValueError("Okänd jobbtyp.")
     finally:
@@ -681,12 +693,29 @@ def _jobb_earkiv(db_path, store, jobb_id, args):
         conn.close()
 
     _steg(db_path, jobb_id, "Bygger arkivpaketet")
-    path = earkiv.skapa_sip(db_path, store, exp_mapp,
-                           ar=args.get("ar"), pdfa=args.get("pdfa", True))
+    path = earkiv.skapa_sip(db_path, store, exp_mapp, ar=args.get("ar"), pdfa=args.get("pdfa", True),
+                           fran=args.get("fran"), till=args.get("till"))
     _steg(db_path, jobb_id, "Kontrollerar paketet med de officiella verktygen")
     officiell = earkiv.officiell_validering(path)
     resultat = {"sokvag": path, "namn": os.path.basename(path), "officiell": officiell}
     _klar(db_path, jobb_id, resultat)
+
+
+def _jobb_utdrag(db_path, store, jobb_id, args, startad_av):
+    """Gör ett utdrag för en period, med eller utan maskning (utdrag.py, användaren 2026-11-02)."""
+    from .db import connect
+    from . import utdrag
+    conn = connect(db_path)
+    try:
+        exp_mapp = export_mapp(conn)
+        if not exp_mapp:
+            raise ValueError("Välj först var exporterna ska sparas (Säkerhetskopia → Inställningar).")
+    finally:
+        conn.close()
+    _steg(db_path, jobb_id, "Gör utdraget" + (" och maskar" if args.get("maskning", True) else ""))
+    path = utdrag.skapa(db_path, store, exp_mapp, args["fran"], args["till"], maskning=args.get("maskning", True),
+                        format_=args.get("format", "paket"), aktor_id=startad_av)
+    _klar(db_path, jobb_id, {"sokvag": path, "namn": os.path.basename(path)})
 
 
 def _jobb_rensa(db_path, store, jobb_id, args):
@@ -736,22 +765,29 @@ def _jobb_aterstall(db_path, store, jobb_id, args, startad_av):
         conn.close()
 
     kopia_namn = args.get("kopia")
-    if not kopia_namn:
+    export_namn = args.get("export")  # eller en hel export (användaren 2026-11-02: import i hela systemet)
+    if not kopia_namn and not export_namn:
         raise ValueError("Välj en kopia i listan.")
 
-    # Kontrollera att kopian finns och är en KOPIA-mapp
     conn = connect(db_path)
     try:
-        kopior_lista = kopior(conn)
+        kopior_lista = kopior(conn) if kopia_namn else []
+        exp = next((e for e in exporter(conn) if e["namn"] == export_namn and e["typ"] in ("EXPORT", "EXPORT_KRYPTERAD")),
+                   None) if export_namn else None
     finally:
         conn.close()
-    kopia = None
-    for k in kopior_lista:
-        if k["namn"] == kopia_namn and k["typ"] == "KOPIA":
-            kopia = k
-            break
-    if kopia is None:
-        raise ValueError("Välj en kopia i listan. En krypterad kopia kan bara läsas på en dator som har den hemliga nyckeln.")
+    if export_namn:
+        if exp is None:
+            raise ValueError("Välj en hel export i listan (ett utdrag eller ett arkivpaket går inte att läsa in).")
+    else:
+        # Kontrollera att kopian finns och är en KOPIA-mapp
+        kopia = None
+        for k in kopior_lista:
+            if k["namn"] == kopia_namn and k["typ"] == "KOPIA":
+                kopia = k
+                break
+        if kopia is None:
+            raise ValueError("Välj en kopia i listan. En krypterad kopia kan bara läsas på en dator som har den hemliga nyckeln.")
 
     # Steg 1: Ta en kopia av diariet som det är nu (för ångra)
     _steg(db_path, jobb_id, "Tar en kopia av diariet som det är nu, så att det går att ångra")
@@ -761,12 +797,16 @@ def _jobb_aterstall(db_path, store, jobb_id, args, startad_av):
     sakerhetskopia_fore = os.path.basename(nu_kopia)
     resultat = {"sakerhetskopia_fore": sakerhetskopia_fore}
 
-    # Steg 2: Läs in den valda kopian
-    kopia_path = os.path.join(mapp, kopia_namn)
-    _steg(db_path, jobb_id, "Läser in den valda kopian")
+    # Steg 2: Läs in den valda kopian eller exporten (exporten kontrolleras mot MANIFEST.sha256 och loggkedjan)
     with tempfile.TemporaryDirectory() as tmp:
         tmp_db = os.path.join(tmp, "d.db")
-        aterlas_res = sakerhetskopia.aterlas(kopia_path, tmp_db, store)
+        if export_namn:
+            _steg(db_path, jobb_id, "Kontrollerar och läser in exporten")
+            export.importera(exp["sokvag"], tmp_db, store, skriv_over=True)
+            aterlas_res = {"gallrat_igen": []}
+        else:
+            _steg(db_path, jobb_id, "Läser in den valda kopian")
+            aterlas_res = sakerhetskopia.aterlas(os.path.join(mapp, kopia_namn), tmp_db, store)
         resultat["gallrat_igen"] = aterlas_res.get("gallrat_igen", [])
 
         # Steg 3: Spara session och jobb från den levande databasen
@@ -790,6 +830,9 @@ def _jobb_aterstall(db_path, store, jobb_id, args, startad_av):
                 if rad:
                     senaste_loggar.append((kanal, tuple(rad)))
             behall = list(NYCKLAR) + ["schema_senast"]
+            # En okrypterad export har inte mejllösenordet (export.py): behåll det som gäller nu.
+            smtp = levande_conn.execute("SELECT varde FROM installning WHERE nyckel = 'smtp_pass'").fetchone() \
+                if export_namn else None
             backup_inst = levande_conn.execute(
                 f"SELECT nyckel, varde FROM installning WHERE nyckel IN ({', '.join('?' * len(behall))})", behall).fetchall()
         finally:
@@ -822,6 +865,8 @@ def _jobb_aterstall(db_path, store, jobb_id, args, startad_av):
                 conn.execute(f"DELETE FROM installning WHERE nyckel IN ({', '.join('?' * len(behall))})", behall)
                 for rad in backup_inst:
                     conn.execute("INSERT INTO installning (nyckel, varde) VALUES (?, ?)", (rad[0], rad[1]))
+                if smtp and not conn.execute("SELECT 1 FROM installning WHERE nyckel = 'smtp_pass'").fetchone():
+                    conn.execute("INSERT INTO installning (nyckel, varde) VALUES ('smtp_pass', ?)", (smtp[0],))
                 if godk_kol:
                     conn.execute("DELETE FROM godkannande")
                     for g in godkannanden:
@@ -834,7 +879,8 @@ def _jobb_aterstall(db_path, store, jobb_id, args, startad_av):
                 logg(conn, "ANVANDARE" if str(startad_av).isdecimal() else "SYSTEM",
                     "UPDATE", "backup", None,
                     kanal="aterstallning", aktor_id=startad_av,
-                    efter=json.dumps({"kopia": kopia_namn, "sakerhetskopia_fore": sakerhetskopia_fore,
+                    efter=json.dumps({"kopia": kopia_namn or None, "export": export_namn or None,
+                                     "sakerhetskopia_fore": sakerhetskopia_fore,
                                      "gallrat_igen": aterlas_res.get("gallrat_igen", [])},
                                     ensure_ascii=False))
         finally:
@@ -848,7 +894,7 @@ def _jobb_aterstall(db_path, store, jobb_id, args, startad_av):
         src.close()
         dst.close()
 
-    resultat["kopia"] = kopia_namn
+    resultat["kopia" if kopia_namn else "export"] = kopia_namn or export_namn
     _klar(db_path, jobb_id, resultat)
 
 

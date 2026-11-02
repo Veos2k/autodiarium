@@ -25,8 +25,34 @@ Until then, and for smaller operators, the documents are kept in Autodiarium for
 | The files | The original files, unchanged, plus a PDF/A-2b copy of every PDF |
 | Schemas | The XML schemas the package uses, so that it can be checked without internet |
 
-Documents that are not official (*inte allmän*) are left out. Choose a year to get only documents that came in or
-were drawn up that year, and their cases.
+Documents that are not official (*inte allmän*) are left out. Choose a period (**From** and **To**) to get only
+documents that came in or were drawn up in the period, and their cases. The period is written in the package
+information (`startDate`, `endDate`). On the command line: `diarium-earkiv /mål --fran 2026-07-01 --till 2027-06-30`
+(or `--ar 2027` for a calendar year).
+
+## An extract for someone else (Excel, CSV, JSON)
+
+When the municipality or another system wants the register in an everyday format instead, use **Utdrag ur diariet
+för en period** on the **Säkerhetskopia** page, under *Gör nu*:
+
+1. Choose **From** and **To**. The extract has the documents dated in the period and their cases.
+2. Choose the format:
+   - **Zip-fil**: `diarieforteckning.xlsx` (sheets *Om utdraget*, *Ärenden*, *Handlingar*, *Filer*), the same as
+     CSV (UTF-8 with BOM, semicolon), `diarium.json` (each case with its documents and files), the files under
+     `filer/<case number>/`, `README.txt` and `MANIFEST.sha256` (check with `sha256sum -c MANIFEST.sha256`).
+   - **Bara diarieförteckningen i Excel**: the register only, the files are listed but not included.
+3. Choose **Med maskning** or **Utan maskning**:
+   - *Med maskning* gives the register as the public sees it: documents that are not official are left out, hidden
+     fields read `[sekretess]`, student cases always hide sender and recipient and show only their kind as the title.
+     A file in a document with secrecy is included masked when a masking is approved, otherwise a one-page PDF
+     says that the document is secret and not included.
+   - *Utan maskning* gives everything as it is in the diarium, including secret information. Store it like the
+     diarium itself.
+4. Click **Gör ett utdrag**. The extract shows up under *Exporter och arkivpaket*, where you download or delete it.
+   Every extract is logged, without its contents.
+
+An extract cannot be read back into Autodiarium. Use a whole export for that (see
+[Back up and restore](backup-restore.md)).
 
 The package holds personal data and secret information. Store and move it like the diarium itself.
 

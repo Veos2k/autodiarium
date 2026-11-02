@@ -1,0 +1,94 @@
+"""Ladda ner på båda statistiksidorna (användaren 2026-11-02: "They always only show the first chart. It should show
+all the charts and numbers that are available on the current statistics view"). Filen har varje del som sidan visar:
+rubrik, diagram och siffror, i alla format. Via HTTP (AGENTS.md T1), med fel roll (T3)."""
+import io
+import json
+import os
+import sys
+import zipfile
+
+import pymupdf
+from bs4 import BeautifulSoup
+from pptx import Presentation
+
+sys.path.insert(0, os.path.dirname(__file__))
+from test_elevarende_p0 import cid, env, logga_in, rader, skapa_elevarende  # noqa: E402,F401
+
+FORMAT = ("xlsx", "csv", "pdf", "pptx", "json", "svg", "png")
+
+
+def _rubriker(client, sida):
+    s = BeautifulSoup(client.get(sida).text, "html.parser")
+    return [next(h.stripped_strings) for h in s.select("main section.stat-sektion > h2")], s  # utan ?-hjälpen
+
+
+def _filer(client, vag):
+    ut = {}
+    for f in FORMAT:
+        r = client.get(f"{vag}{'&' if '?' in vag else '?'}format={f}")
+        assert r.status_code == 200, (f, r.text[:300])
+        assert "attachment" in r.headers["content-disposition"]
+        ut[f] = r.content
+    return ut
+
+
+def _text(filer):
+    """Texten i varje format."""
+    pdf = "".join(p.get_text() for p in pymupdf.open(stream=filer["pdf"], filetype="pdf"))
+    prs = Presentation(io.BytesIO(filer["pptx"]))
+    pptx = "\n".join(sh.text_frame.text for sl in prs.slides for sh in sl.shapes if sh.has_text_frame)
+    pptx += "\n".join(c.text for sl in prs.slides for sh in sl.shapes if sh.has_table for r in sh.table.rows for c in r.cells)
+    z = zipfile.ZipFile(io.BytesIO(filer["xlsx"]))
+    xlsx = z.read("xl/sharedStrings.xml").decode() if "xl/sharedStrings.xml" in z.namelist() else ""
+    return {"csv": filer["csv"].decode("utf-8-sig"), "pdf": " ".join(pdf.split()), "pptx": pptx, "xlsx": xlsx,
+            "json": filer["json"].decode(), "svg": filer["svg"].decode()}
+
+
+def _alla_delar(rubriker, filer, diagram):
+    text = _text(filer)
+    for f in ("csv", "pdf", "pptx", "xlsx", "json"):
+        for h in rubriker:
+            assert h in text[f] or h.replace("Visa per ", "") in text[f], (f, h)
+    data = json.loads(filer["json"])
+    assert [d["rubrik"] for d in data["delar"] if d["rubrik"] in rubriker] == [h for h in rubriker if h in [d["rubrik"] for d in data["delar"]]]
+    assert all(d["tabeller"] or d["fakta"] for d in data["delar"]), "varje del har sina siffror"
+    z = zipfile.ZipFile(io.BytesIO(filer["xlsx"]))
+    assert len([n for n in z.namelist() if n.startswith("xl/media/")]) == diagram, "ett diagram per del med diagram"
+    assert len([n for n in z.namelist() if n.startswith("xl/worksheets/sheet")]) == len(data["delar"]) + 1
+    assert filer["svg"].decode().count('<g transform="translate(0 ') == diagram, "alla diagram i bilden, under varandra"
+    assert filer["png"][:8] == b"\x89PNG\r\n\x1a\n" and filer["pdf"][:4] == b"%PDF"
+    assert len(Presentation(io.BytesIO(filer["pptx"])).slides) >= len(data["delar"]) + 2
+
+
+def test_diariets_statistik_laddas_ner_hel(env):
+    client, db = env
+    logga_in(client, "BESLUTSFATTARE")
+    rubriker, s = _rubriker(client, "/statistik?skala=kvartal")
+    assert len(rubriker) == 8 and rubriker[1] == "Per process"
+    lankar = [a["href"] for a in s.select(".stat-ladda a")]
+    assert len(lankar) == 5 and all("skala=kvartal" in h and "fran=" in h for h in lankar)
+    filer = _filer(client, "/statistik/export?skala=kvartal")
+    _alla_delar([h.replace("Handlingar per kvartal", "Handlingar per kvartal") for h in rubriker], filer, diagram=7)
+    assert "Klara inom tidsmålet" in _text(filer)["csv"], "fakta under rubrikerna kommer med"
+    logga_in(client, "ADMIN")
+    assert client.get("/statistik/export?format=pdf").status_code == 403
+
+
+def test_elevhalsans_statistik_laddas_ner_hel(env):
+    client, db = env
+    logga_in(client, "EHT")
+    skapa_elevarende(client, "KRANKNING")
+    rubriker, s = _rubriker(client, "/eht/statistik?skala=vecka")
+    rubriker = [h for h in rubriker if h != "Läget"]  # Läget är nyckeltalen överst i filen
+    lankar = [a["href"] for a in s.select(".stat-ladda a")]
+    assert len(lankar) == 5 and all(h.startswith("/eht/statistik/export?format=") and "skala=vecka" in h for h in lankar)
+    filer = _filer(client, "/eht/statistik/export?skala=vecka")
+    _alla_delar(rubriker, filer, diagram=2)
+    text = _text(filer)["csv"]
+    assert "Öppna elevärenden" in text and "Dokumentera vad som hände" in text
+    namn = rader(db, "SELECT namn FROM person WHERE typ = 'ELEV' LIMIT 1")
+    assert namn not in text, "bara antal, inga namn"
+    for roll in ("ADMIN", "REVISOR"):
+        logga_in(client, roll)
+        r = client.get("/eht/statistik/export?format=csv", follow_redirects=False)
+        assert r.status_code in (303, 403), (roll, r.status_code)

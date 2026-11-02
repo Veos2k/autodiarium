@@ -348,8 +348,13 @@ def _erms_handling(h, arende_nr, processer, handling_filer, pdfa_filer):
     return r
 
 
-def skapa_sip(db_path, store, mal, ar=None, pdfa=True):
-    """Skapa ett E-ARK SIP-paket. Returnerar sökvägen till paketmappen."""
+def skapa_sip(db_path, store, mal, ar=None, pdfa=True, fran=None, till=None):
+    """Skapa ett E-ARK SIP-paket. Returnerar sökvägen till paketmappen. ar, eller fran och till (ISO-datum, båda med):
+    bara handlingarna med datum i perioden och deras ärenden (användaren 2026-11-02: välja en period)."""
+    if ar and not (fran or till):
+        fran, till = f"{int(ar):04d}-01-01", f"{int(ar):04d}-12-31"
+    fran, till = fran or "0000-01-01", till or "9999-12-31"
+    period = (fran, till) != ("0000-01-01", "9999-12-31")
     # Ögonblicksbild av databasen
     med_tmp = tempfile.mkdtemp()
     snapshot = os.path.join(med_tmp, "snapshot.db")
@@ -379,11 +384,11 @@ def skapa_sip(db_path, store, mal, ar=None, pdfa=True):
             processer[r[0]] = r[1]
 
         # Välj ut handlingar
-        if ar:
+        if period:
             handlings = [dict(r) for r in med_snapshot.execute(
                 "SELECT * FROM handling WHERE allman_status != 'EJ_ALLMAN' "
-                "AND substr(COALESCE(inkom_at, upprattad_at), 1, 4) = ? ORDER BY id",
-                (str(ar),)
+                "AND substr(COALESCE(inkom_at, upprattad_at), 1, 10) BETWEEN ? AND ? ORDER BY id",
+                (fran, till)
             ).fetchall()]
         else:
             handlings = [dict(r) for r in med_snapshot.execute(
@@ -391,7 +396,7 @@ def skapa_sip(db_path, store, mal, ar=None, pdfa=True):
             ).fetchall()]
 
         # Välj ut ärenden
-        if ar:
+        if period:
             arende_ids = set(h["arende_id"] for h in handlings if h["arende_id"])
             if arende_ids:
                 arenden = [dict(r) for r in med_snapshot.execute(
@@ -672,9 +677,9 @@ def skapa_sip(db_path, store, mal, ar=None, pdfa=True):
         ET.SubElement(ap_use, f"{{{NS_APINFO}}}useRestrictDesc").text = (
             "Paketet innehåller personuppgifter."
         )
-        if ar:
-            ET.SubElement(ap_pkg, f"{{{NS_APINFO}}}startDate").text = f"{ar}-01-01"
-            ET.SubElement(ap_pkg, f"{{{NS_APINFO}}}endDate").text = f"{ar}-12-31"
+        if period:
+            ET.SubElement(ap_pkg, f"{{{NS_APINFO}}}startDate").text = fran
+            ET.SubElement(ap_pkg, f"{{{NS_APINFO}}}endDate").text = till
         else:
             if handlings:
                 datum = []
@@ -707,6 +712,7 @@ def skapa_sip(db_path, store, mal, ar=None, pdfa=True):
             _logga(db_path, "earkiv", {
                 "paket": objid,
                 "ar": ar,
+                "period": [fran, till] if period else None,
                 "arenden": len(arenden),
                 "handlingar": len(handlings),
                 "filer": len(fil_filer),
@@ -1164,6 +1170,8 @@ def main(argv=None):
         help="sökväg till filförrådet",
     )
     p.add_argument("--ar", type=int, help="endast handlingar från detta år")
+    p.add_argument("--fran", help="endast handlingar från och med detta datum (ÅÅÅÅ-MM-DD), med --till")
+    p.add_argument("--till", help="endast handlingar till och med detta datum (ÅÅÅÅ-MM-DD)")
     p.add_argument("--utan-pdfa", action="store_true", dest="utan_pdfa",
                    help="skapa inte PDF/A-renditioner")
     p.add_argument("--kontrollera", metavar="MAPP",
@@ -1187,7 +1195,7 @@ def main(argv=None):
         return 2
 
     try:
-        mapp = skapa_sip(a.db, a.filer, a.mal, ar=a.ar, pdfa=not a.utan_pdfa)
+        mapp = skapa_sip(a.db, a.filer, a.mal, ar=a.ar, pdfa=not a.utan_pdfa, fran=a.fran, till=a.till)
     except OSError as e:
         print(str(e), file=sys.stderr)
         return 1

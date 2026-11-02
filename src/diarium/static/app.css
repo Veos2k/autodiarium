@@ -2,7 +2,7 @@
 :root {
   --bg:#f5f7fa; --surface:#fff; --surface-2:#eef2f7; --text:#111827; --muted:#4b5563;
   --primary:#1d4ed8; --on-primary:#fff; --accent:#0ea5e9; --border:#e5e7eb; --border-strong:#8a94a6;
-  --danger:#b91c1c; --warn:#92400e; --ok:#166534; --nav-bg:#fff; --nav-text:#1f2937; --focus:#2563eb;
+  --danger:#b91c1c; --warn:#92400e; --ok:#166534; --idag:#c2410c; --nav-bg:#fff; --nav-text:#1f2937; --focus:#2563eb;
   --font:system-ui, sans-serif; --font-rubrik:var(--font); --radie:12px; --skugga:0 1px 2px rgba(0,0,0,.06);
   --mellan:1rem; --max:1180px;
 }
@@ -2026,6 +2026,9 @@ fieldset.eht-flerval.anmal-typ { display: block; }
 /* Etiketten ska stå ovanför fältet i raderna (t.ex. "Med vem" i samtalen). Klassen .eht-rad är också rutnätet
    för själva raden, så underfältet måste säga till att det inte är det. */
 .eht-rad-falt .form-row.eht-falt { display: block; padding: 0; border-top: 0; gap: 0; margin-bottom: .7rem; }
+/* En lång etikett ("Klart senast, eller när den gjordes") bryts på två rader. Fälten i samma rad står ändå på samma
+   höjd: cellerna ligger mot radens nederkant (användaren 2026-11-02: datumrutan puttades ned). */
+.eht-rad-falt > .form-row.eht-falt { align-self: end; }
 
 /* ?-ikonen i ett fält med kryssrutor (rutnät) ska ta hela raden. */
 fieldset.eht-flerval > details.hjalp { grid-column: 1 / -1; }
@@ -2401,6 +2404,19 @@ details.eht-utokad[open] > summary { margin-bottom: .5rem; }
 .stat-urval { display: flex; flex-wrap: wrap; gap: 0 1rem; }
 .stat-urval .form-row { margin-bottom: 0; min-width: 10rem; }
 .stat-ladda { margin: 0 0 .4rem; color: var(--muted); }
+/* Elevhälsans statistik: perioden överst, snabbval under (användaren 2026-11-02). */
+.eht-urval .stat-urval { margin-bottom: .4rem; }
+.stat-snabb { margin: 0 0 .8rem; font-size: .92rem; }
+.eht-urval .stat-ladda { margin: .6rem 0 0; }
+/* Utdrag för en period på Säkerhetskopia (2026-11-02). */
+.gor-nu form.utdrag-form { display: block; }
+.utdrag-falt { border: 1px solid var(--border); border-radius: 8px; padding: .6rem .9rem .8rem; margin: 0; }
+.gor-nu .stat-urval .form-row label { display: block; margin: 0 0 .25rem; font-weight: 600; }
+.gor-nu .stat-urval { margin-bottom: .3rem; }
+.utdrag-val { border: 0; padding: 0; margin: .4rem 0 .6rem; }
+.gor-nu .utdrag-val label { display: flex; align-items: flex-start; gap: .45rem; margin: .2rem 0; font-weight: normal; }
+.gor-nu .utdrag-val input { margin-top: .2rem; }
+.utdrag-falt small { display: block; margin-top: .4rem; color: var(--muted); }
 .stat-sektion h2 { margin-top: 0; }
 .stat-ingress { color: var(--muted); margin: -.25rem 0 .75rem; }
 .stat-par { display: grid; gap: 0 1.25rem; grid-template-columns: repeat(auto-fit, minmax(min(24rem, 100%), 1fr)); align-items: stretch; }
@@ -2540,9 +2556,9 @@ details.eht-fall > summary h2 { margin: 0; font-size: 1.2rem; flex: 0 1 auto; mi
 details.eht-fall[open] > summary { margin-bottom: .8rem; }
 .eht-fall-tal { display: inline-flex; flex-wrap: wrap; gap: .35rem; margin-left: auto; }
 .bricka.neutral { color: var(--muted); }
-/* Senast i dag: orange och ifylld, skild från försenad (röd) och utan ansvarig (blå). Fasta färger med mörk text, så
-   att den syns lika bra i ljusa och mörka teman (användaren 2026-11-02). */
-.bricka.idag { color: #431407; background: #fdba74; border-color: #f97316; }
+/* Senast i dag: orange, skild från försenad (röd) och utan ansvarig (blå). Samma mönster som de andra brickorna: ram
+   och text i färgen, ingen fyllning (användaren 2026-11-02). Ljusare orange i mörka teman (tema.css). */
+.bricka.idag { color: var(--idag); }
 /* Klart att avsluta i Väntar på dig: knappen och texten direkt i listan (användaren 2026-11-02). */
 .vantar-grupp.vantar-klar { border-color: color-mix(in srgb, var(--ok) 45%, var(--border)); }
 .vantar-avsluta { padding: .7rem 1rem .9rem; background: color-mix(in srgb, var(--ok) 7%, var(--surface)); }
