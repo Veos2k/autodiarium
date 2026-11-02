@@ -13,6 +13,7 @@ import ssl
 from .db import connect
 from .store import get_store
 from .intake import ingest
+from .epost import eget_utskick
 
 
 VILA = 10  # sekunder: en fil som ändrats nyss kan skannern fortfarande skriva, den tas nästa varv
@@ -262,6 +263,9 @@ def poll_imap():
             message_id = msg.get("Message-ID")
 
             try:
+                if eget_utskick(msg):  # diariets eget mejl registreras aldrig (användaren 2026-11-02)
+                    imap.store(msg_id, "+FLAGS", r"\Seen")
+                    continue
                 ingest(conn, store, raw, f"imap-{message_id or 'unknown'}.eml",
                        "application/eml", aktor=("SYSTEM", "imap"), inkom=inkom)
                 # Mark as seen
@@ -311,11 +315,17 @@ def _imap_hamta(conn, store, imap, senaste):
         msg = email.message_from_bytes(raw, policy=email.policy.default)
         message_id = msg.get("Message-ID")
         try:
-            ingest(conn, store, raw, f"imap-{message_id or 'unknown'}.eml", "application/eml",
-                   aktor=("SYSTEM", "imap"), inkom=inkom)
-            imap.uid("store", uid, "+FLAGS", r"\Seen")
-            print(f"Ingested IMAP: {message_id or 'unknown'}")
-            nya += 1
+            if eget_utskick(msg):
+                # Diariets eget mejl (till exempel ett kvitto till en anmälare med skolans adress): ett
+                # funktionsdokument, registreras inte (användaren 2026-11-02).
+                imap.uid("store", uid, "+FLAGS", r"\Seen")
+                print(f"Skipped own IMAP: {message_id or 'unknown'}")
+            else:
+                ingest(conn, store, raw, f"imap-{message_id or 'unknown'}.eml", "application/eml",
+                       aktor=("SYSTEM", "imap"), inkom=inkom)
+                imap.uid("store", uid, "+FLAGS", r"\Seen")
+                print(f"Ingested IMAP: {message_id or 'unknown'}")
+                nya += 1
         except Exception as e:
             # Gick det inte att registrera mejlet flyttar vi inte fram senaste: nästa varv försöker igen.
             # Efter tre försök hoppar vi över det, så att ett trasigt mejl inte stoppar alla andra

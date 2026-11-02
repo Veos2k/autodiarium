@@ -270,7 +270,9 @@ def test_sokningen_paverar_inte_vantan_pa_dig_och_de_otaggade(env):
     sida = BeautifulSoup(client.get(sokad(client, q="ingenting")).text, "html.parser")
     vantar = sida.find(id="vantar").get_text()
     assert "Ring föräldern" in vantar, "Sökningen ska inte tömma listan 'Väntar på dig'"
-    assert "Ett otaget elevärende" in vantar, "Sökningen ska inte tömma listan 'Ingen har tagit de här ärendena'"
+    # Ändrat medvetet (användaren 2026-11-02): listorna är egna hopfällbara delar; de otagna står i #utan-del, och "Jag tar ärendet" stannar på /eht (?stanna=1).
+    assert "Ett otaget elevärende" in sida.find(id="utan-del").get_text(), \
+        "Sökningen ska inte tömma listan 'Ingen har tagit de här ärendena'"
 
 
 def test_admin_och_revisor_far_inte_eht(env):

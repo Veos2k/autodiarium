@@ -96,11 +96,16 @@ def underlag(conn, arende_id, uppgift_id):
     """Texten som AI-stödet läser: ärendet, deltagarna (id och namn), handlingarnas text och tidigare formulär."""
     a = conn.execute("SELECT arende_nr, rubrik, typ, oppnad_at FROM arende WHERE id = ?", (arende_id,)).fetchone()
     rader = [f"Ärende {a['arende_nr']}: {a['rubrik']} (typ {a['typ']}, öppnat {str(a['oppnad_at'])[:10]})", ""]
+    from .eht import inblandade_lista
     delt = conn.execute("SELECT d.id, d.roll, d.namn, d.enhet, p.klass FROM arende_deltagare d "
                         "LEFT JOIN person p ON p.id = d.person_id WHERE d.arende_id = ? ORDER BY d.id", (arende_id,)).fetchall()
-    if delt:
-        rader.append("Deltagare (id: roll, namn, klass):")
-        rader += [f"- {d['id']}: {d['roll']}, {d['namn']}, {d['klass'] or d['enhet'] or ''}" for d in delt]
+    # Alla inblandade i händelsen med sin del (användaren 2026-11-02): vem som blev utsatt och vem som utsatte någon.
+    inbl = inblandade_lista(conn, arende_id, a["typ"])
+    sedda = {i for d in inbl for i in d["ids"]}
+    if delt or inbl:
+        rader.append("Deltagare (id: roll, namn, klass, del i det som hände):")
+        rader += [f"- {d['id']}: {d['roll']}, {d['namn']}, {d['klass'] or ''}, {d['del_text'].lower()}" for d in inbl]
+        rader += [f"- {d['id']}: {d['roll']}, {d['namn']}, {d['klass'] or d['enhet'] or ''}" for d in delt if d["id"] not in sedda]
         rader.append("")
     for h in conn.execute("SELECT h.id, h.beskrivning, h.riktning, COALESCE(h.inkom_at, h.upprattad_at) AS datum, "
                           "(SELECT GROUP_CONCAT(f.extraherad_text, ' ') FROM fil f WHERE f.handling_id = h.id AND f.roll = 'ORIGINAL') AS text "
@@ -262,7 +267,9 @@ async def fyll_uppgift(uppgift_id, llm=None, conn=None, ifyllt=None, steg=None):
         if steg == "svar" and not M.har_svar(ifyllt or {}):
             return False  # steg 2 bygger bara på svaren och samtalen: utan dem finns inget underlag
         text = underlag(conn, u["arende_id"], uppgift_id)
+        from .eht import inblandade_lista
         deltagar_id = {str(r[0]) for r in conn.execute("SELECT id FROM arende_deltagare WHERE arende_id = ?", (u["arende_id"],))}
+        deltagar_id |= {str(i) for d in inblandade_lista(conn, u["arende_id"]) for i in d["ids"]}
         falt = "\n".join(f"- {f['namn']}: {f['etikett']}" + (" (val ur listan)" if f["typ"] in ("val", "flerval") else "")
                          + (" (deltagarnas id)" if f["typ"] == "deltagare" else "") for f in ai)
         idag = datetime.now(ZoneInfo("Europe/Stockholm")).strftime("%Y-%m-%d")
@@ -500,7 +507,8 @@ async def sortera_anmalan(arende_id, llm=None, conn=None, igen=False, fraga=Fals
             "personer": {"type": "array", "maxItems": 12, "items": {"type": "object", "properties": {
                 "namn": {"type": "string", "maxLength": 80},
                 "roll": {"type": "string", "enum": ["ELEV", "PERSONAL", "VARDNADSHAVARE", "ANNAN"]},
-                "klass": {"type": "string", "maxLength": 20}}, "required": ["namn", "roll", "klass"]}},
+                "klass": {"type": "string", "maxLength": 20},
+                "del": {"type": "string", "enum": ["UTSATT", "UTOVARE", "ANNAN"]}}, "required": ["namn", "roll", "klass", "del"]}},
             "saknas": {"type": "array", "maxItems": 3, "items": {"type": "string", "maxLength": 200}}},
             "required": ["personer", "sort", "sort_text", "sammanfattning"] + (["saknas"] if anm.get("epost") else [])}
         p1 = ("Vilken sort är anmälan? Välj en nyckel ur listan. Gäller den flera saker, välj den allvarligaste (fara för "
@@ -511,7 +519,9 @@ async def sortera_anmalan(arende_id, llm=None, conn=None, igen=False, fraga=Fals
               "Skriv i 'personer' varje person som anmälan nämner med namn (inte anmälaren): namnet precis som det står, "
               "också bara ett förnamn eller ett förnamn och en bokstav (till exempel \"Anton B\"); rollen (ELEV, "
               "PERSONAL för lärare och annan personal, VARDNADSHAVARE, annars ANNAN); och klassen om den står, till "
-              "exempel \"8B\", annars tomt. Ta inte med någon som inte nämns med namn.\n"
+              "exempel \"8B\", annars tomt; och personens del i det som hände ('del'): UTSATT för den som blev utsatt eller som "
+              "oron gäller, UTOVARE för den som utsatte någon, annars ANNAN (till exempel den som såg det). "
+              "Ta inte med någon som inte nämns med namn.\n"
               + (KOMPL_RAD if anm.get("epost") else "") + "\n"
               f"Sorterna:\n{sorter}\n\n{kalla}")
         try:
@@ -602,7 +612,7 @@ async def sortera_alla(llm=None, max_antal=10):
 PAGAR = set()  # uppgifterna som AI-stödet fyller i i bakgrunden just nu (sidan säger det)
 
 
-async def fyll_arende(arende_id, llm=None, max_antal=3, bara_tomma=False):
+async def fyll_arende(arende_id, llm=None, max_antal=4, bara_tomma=False):
     """Fyll i stegen i ett elevärende direkt, i bakgrunden (användaren 2026-10-24: "Utred vad som hänt kan direkt
     fyllas i av AI:n"). Körs när någon tar ärendet eller sätts som ansvarig, och när ett steg är gjort. Utredningen
     först, sedan stegen i ordning. Ett utkast som AI-stödet skrev och som ingen människa har sparat fylls i igen, med
@@ -617,13 +627,14 @@ async def fyll_arende(arende_id, llm=None, max_antal=3, bara_tomma=False):
             "AND (u.data IS NULL OR json_extract(u.data, '$.utkast') IS NULL"
             + ("" if bara_tomma else " OR json_extract(u.data, '$.utkast_av') = 'AI'") + ") "
             "ORDER BY u.tidsmal_at, u.id", (arende_id,)).fetchall()
-        # Det första formuläret i en anmälan från webben är redan ifyllt av sorteringen (eht.forifyll, ANMALAN).
-        anm = json.loads((conn.execute("SELECT anmalan_data FROM arende WHERE id = ?", (arende_id,)).fetchone() or [None])[0] or "{}")
         forsta = conn.execute("SELECT MIN(id) FROM arende_uppgift WHERE arende_id = ?", (arende_id,)).fetchone()[0]
     finally:
         conn.close()
-    ids = [r["id"] for r in sorted(rader, key=lambda r: not M.SVAR_FALT.get(r["mall"]))
-           if M.grund_falt(r["mall"]) and not (anm.get("sorterad") and r["id"] == forsta)]
+    # Användaren 2026-11-02: också det första formuläret, fast sorteringen redan har fyllt i det som anmälan sa ("Ingenting
+    # är heller automatiskt ifyllt av AI utan jag var tvungen att själv klicka på fyll i"). Utredningen först
+    # (2026-10-24), sedan det första formuläret.
+    ids = [r["id"] for r in sorted(rader, key=lambda r: (not M.SVAR_FALT.get(r["mall"]), r["id"] != forsta))
+           if M.grund_falt(r["mall"])]
     n = 0
     for uid in [i for i in ids if i not in PAGAR][:max_antal]:
         PAGAR.add(uid)

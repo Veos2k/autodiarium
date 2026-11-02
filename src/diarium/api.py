@@ -2699,6 +2699,31 @@ async def konto_rorelse(request: Request):
     return resp
 
 
+@app.post("/api/konto/oppna-delar")
+async def konto_oppna_delar(request: Request):
+    """Kom ihåg om en hopfällbar del är öppen eller stängd, för personen och mellan inloggningarna (användaren
+    2026-11-02). nyckel: delens namn (details[data-minns="…"], till exempel eht-vantar), oppen: 1 eller 0. Ett val om
+    hur sidan ser ut, inte en uppgift i diariet: det loggas inte."""
+    user = get_user(request)
+    form = await request.form()
+    nyckel, oppen = str(form.get("nyckel", "")).strip(), str(form.get("oppen", "")).strip()
+    if not re.fullmatch(r"[a-z0-9-]{1,60}", nyckel) or oppen not in ("0", "1"):
+        raise HTTPException(400, "Okänd del.")
+    conn = get_db()
+    try:
+        with conn:
+            # Högst 200 delar per person, så att tabellen inte kan växa utan gräns.
+            if conn.execute("SELECT COUNT(*) FROM ui_minne WHERE anvandare_id = ? AND nyckel <> ?",
+                            (user["id"], nyckel)).fetchone()[0] >= 200:
+                raise HTTPException(400, "För många sparade delar.")
+            conn.execute("INSERT INTO ui_minne (anvandare_id, nyckel, oppen) VALUES (?, ?, ?) "
+                         "ON CONFLICT (anvandare_id, nyckel) DO UPDATE SET oppen = excluded.oppen",
+                         (user["id"], nyckel, int(oppen)))
+    finally:
+        conn.close()
+    return Response(status_code=204)
+
+
 @app.post("/api/konto/datumformat")
 async def konto_datumformat(request: Request):
     """Spara användarens datumformat."""
@@ -3767,8 +3792,11 @@ async def eht_ta_arende(request: Request, id: int):
             raise HTTPException(409, str(e))
         except ValueError as e:
             raise HTTPException(400, str(e))
+        # Från listan på /eht (stanna=1) stannar man på sidan, och kortet flyttar upp till Väntar på dig (app.js,
+        # användaren 2026-11-02). Från ärendets sida går man till ärendet som förut.
+        vart = {"HX-Refresh": "true"} if request.query_params.get("stanna") == "1" else {"HX-Redirect": f"/eht/arenden/{id}"}
         return Response(content=json.dumps({"ok": True}), media_type="application/json",
-                        headers={"HX-Redirect": f"/eht/arenden/{id}"}, background=_fyll_direkt(id))
+                        headers=vart, background=_fyll_direkt(id))
     finally:
         conn.close()
 

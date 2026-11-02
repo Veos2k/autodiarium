@@ -54,6 +54,20 @@ Users. `roll` is `SYSADMIN`, `ADMIN`, `BESLUTSFATTARE`, `REVISOR`, `EHT` or `HUV
 
 All columns: `id`, `namn`, `epost`, `roll`, `passkeys`, `aktiv`, `delegation_ref`, `token_hash`, `far_besluta`, `guide`, `tema`, `datumformat`, `tur_klar_at` (when the person finished or closed the guided tour; empty: it starts by itself at the next page view, `tur.py`), `epost_ny` and `epost_paminn` (1: the person wants an e-mail when something new waits for them, and a daily reminder about what is overdue), `epost_paminn_at` (the day the last reminder check ran, `epostnotis.py`)
 
+
+### `ui_minne`
+
+Which collapsible parts of a page a person has open (user 2026-11-02: "the system should remember next time you log
+in"). One row per person and part. A display choice, not diary data: not audit-logged. Written by
+`POST /api/konto/oppna-delar`, read for every page (`ui._minns`, `{{ minns("eht-vantar") }}` in the templates). At
+most 200 rows per person.
+
+| Column | Meaning |
+|---|---|
+| `anvandare_id` | The person |
+| `nyckel` | The part, the value of `details[data-minns]` (for example `eht-vantar`, `eht-utan`, `eht-arenden`) |
+| `oppen` | `1` open, `0` closed |
+
 ### `arende`
 
 A case. Requests have their own case.
@@ -93,8 +107,9 @@ per participant. The rules of the pupil case module:
 | `skyddad_identitet` | Not used (always `0`); see above |
 | `tillagd_av`, `tillagd_at` | Who added the participant and when (ISO time) |
 | `person_id` | The person in the school register (`person`), if the participant was added from it. The student card lists the cases through this link |
+| `del_roll` | The pupil's or staff member's part in what happened (user 2026-11-02, case 2026-0021): `UTSATT` (was harmed), `UTOVARE` (harmed someone) or `ANNAN` (saw it or took part). Empty counts as `UTSATT` for a pupil (older rows). Only a harmed pupil gets an own case in the event (`service.ARENDETS_ELEV`); the others stay in the case with their part. Staff are never `UTSATT`. The reporter chooses it in the picker on `/anmal`; it can be changed on the case page (`POST /api/eht/arenden/{id}/deltagare/{did}/del`) |
 
-All columns: `id`, `arende_id`, `roll`, `namn`, `enhet`, `skyddad_identitet`, `tillagd_av`, `tillagd_at`, `person_id`
+All columns: `id`, `arende_id`, `roll`, `namn`, `enhet`, `skyddad_identitet`, `tillagd_av`, `tillagd_at`, `person_id`, `del_roll`
 
 ### `arende_uppgift`
 

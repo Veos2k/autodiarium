@@ -101,7 +101,8 @@ def test_anmalan_utan_konto_blir_ett_elevarende(env, monkeypatch):
     assert anm["epost"] == "ola.idrott@skola.se" and anm["anmalare"] == "Ola Idrott", "namnet tar koden ur adressen"
     assert anm["sort_nyckel"] == "KRANKNING" and anm["plats"] == "Idrottshallen" and anm["sorterad"]["kontroll"]["gjord"]
     h = c.execute("SELECT riktning, beskrivning, avsandare, kanal FROM handling WHERE arende_id = ?", (aid,)).fetchall()
-    assert h == [("INKOMMANDE", "Anmälan om kränkande behandling", "Webbformuläret för anmälan", "WEBB")]
+    # Ändrat medvetet (2026-11-02): riktningen heter INKOMMEN i hela diariet; INKOMMANDE var fel värde (klassa godtar det inte).
+    assert h == [("INKOMMEN", "Anmälan om kränkande behandling", "Webbformuläret för anmälan", "WEBB")]
     text = rader(db, "SELECT f.extraherad_text FROM fil f JOIN handling h ON h.id = f.handling_id WHERE h.arende_id = ?", (aid,))
     assert "omklädningsrummet vid idrottshallen" in " ".join((text or "").split()), "handlingen är anmälarens ord"
     deltagare = c.execute("SELECT namn, roll, enhet FROM arende_deltagare WHERE arende_id = ? ORDER BY id", (aid,)).fetchall()
@@ -116,16 +117,22 @@ def test_anmalan_utan_konto_blir_ett_elevarende(env, monkeypatch):
     sortering = dict(zip([x.get_text() for x in s.select("#anmal-sortering dt")], [x.get_text() for x in s.select("#anmal-sortering dd")]))
     assert sortering["Sort"].startswith("En elev har blivit kränkt") and sortering["Var hände det?"] == "Idrottshallen"
     assert s.select_one("#anmalan .vem-fyller.ai") and s.select_one("#anmal-oro") is None
-    vantar = BeautifulSoup(client.get("/eht").text, "html.parser").find(id="vantar")
-    assert vantar.find("a", href=f"/eht/arenden/{aid}") and vantar.find("form", attrs={"hx-post": f"/api/eht/arenden/{aid}/ta"})
+    # Ändrat medvetet (användaren 2026-11-02): listorna är egna hopfällbara delar; de otagna står i #utan-del, och "Jag tar ärendet" stannar på /eht (?stanna=1).
+    vantar = BeautifulSoup(client.get("/eht").text, "html.parser").find(id="utan-del")
+    assert vantar.find("a", href=f"/eht/arenden/{aid}") and vantar.find("form", attrs={"hx-post": f"/api/eht/arenden/{aid}/ta?stanna=1"})
     assert client.post(f"/api/eht/arenden/{aid}/ta", headers=cid(client)).status_code == 200
     uid = rader(db, "SELECT id FROM arende_uppgift WHERE arende_id = ? AND mall = 'INFORMERA_REKTOR'", (aid,))
     s = BeautifulSoup(client.get(f"/eht/arenden/{aid}/uppgifter/{uid}").text, "html.parser")
-    assert "Ifyllt från anmälan" in s.get_text()
+    # Ändrat medvetet (användaren 2026-11-02: "Ingenting är heller automatiskt ifyllt av AI"): AI-stödet fyller också i
+    # det första formuläret när någon tar ärendet, med anmälan som underlag.
+    assert "AI-stödet har fyllt i ett förslag" in s.get_text()
     assert s.find("textarea", attrs={"name": "vad"}).get_text() == FORMULAR["vad"]
     assert s.find("select", attrs={"name": "plats"}).find("option", selected=True).get_text() == "Idrottshallen"
     vera = rader(db, "SELECT id FROM arende_deltagare WHERE arende_id = ? AND roll = 'ELEV'", (aid,))
-    assert s.find("input", attrs={"name": "inblandade", "value": str(vera)}).has_attr("checked")
+    # Ändrat medvetet (användaren 2026-11-02): de inblandade står som en lista med sin del, inte som kryssrutor.
+    inbl = s.find(id="inblandade-inblandade")
+    assert inbl.find("input", attrs={"type": "hidden", "name": "inblandade", "value": str(vera)})
+    assert "Vera Vaskadotter" in inbl.get_text() and "Utsatt" in inbl.select_one(".del-bricka").get_text()
     alla = " ".join(str(v) for r in sqlite3.connect(db).execute("SELECT * FROM audit_logg") for v in r)
     assert "Vera" not in alla and "Ola" not in alla, "Loggen har inga namn"
 
@@ -275,7 +282,8 @@ def test_mejl_om_krankning_blir_ett_elevarende(env, monkeypatch):
         datum="2026-10-21T08:14:00+02:00", avsandare="Mentor", mottagare="Skolan",
         beskrivning="Mejl om kränkande behandling av elev", larm="krankning")["elevarende_id"] is None
     logga_in(client, "EHT")
-    assert BeautifulSoup(client.get("/eht").text, "html.parser").find(id="vantar").find("a", href=f"/eht/arenden/{aid}")
+    # Ändrat medvetet (användaren 2026-11-02): listorna är egna hopfällbara delar; de otagna står i #utan-del, och "Jag tar ärendet" stannar på /eht (?stanna=1).
+    assert BeautifulSoup(client.get("/eht").text, "html.parser").find(id="utan-del").find("a", href=f"/eht/arenden/{aid}")
 
 
 def test_inloggad_personal_kan_ocksa_anmala(env):

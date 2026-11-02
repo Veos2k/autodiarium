@@ -18,6 +18,7 @@ from bs4 import BeautifulSoup
 sys.path.insert(0, os.path.dirname(__file__))
 from test_elevarende_p0 import cid, env, logga_in, rader  # noqa: E402,F401
 from test_eht_anmal import ANMALAN, _skicka, falsk_ai, nollstall  # noqa: E402,F401
+from test_eht_formular import stegen_fore_gjorda  # noqa: E402
 from anmal_hjalp import skicka_anmalan  # noqa: E402
 
 DAG = (date.today() + timedelta(days=10)).isoformat()
@@ -88,8 +89,9 @@ def test_uppfoljningen_med_lank_svar_och_forifyllt_steg(env, monkeypatch, mejl):
     assert client.get(lank).status_code == 404, "länken gäller bara en gång"
     c = sqlite3.connect(db)
     hid = c.execute("SELECT handling_id FROM anmal_komplettering").fetchone()[0]
+    # Ändrat medvetet (2026-11-02): riktningen heter INKOMMEN i hela diariet; INKOMMANDE var fel värde (klassa godtar det inte).
     assert c.execute("SELECT riktning, beskrivning, arende_id FROM handling WHERE id = ?", (hid,)).fetchone() == (
-        "INKOMMANDE", "Uppföljning från anmälaren", aid)
+        "INKOMMEN", "Uppföljning från anmälaren", aid)
     assert rader(db, "SELECT COUNT(*) FROM notis WHERE skal = 'eht_uppfoljning_svar'") >= 1
     # Steget Följ upp är förifyllt av koden med anmälarens svar.
     logga_in(client, "EHT")
@@ -153,6 +155,7 @@ def test_ingen_paminnelse_nar_elevhalsan_har_foljt_upp(env, monkeypatch, mejl):
     falsk_ai(monkeypatch)
     aid = _skicka(client, db, {**ANMALAN, "uppfoljning": DAG})
     _ta(client, db, aid)
+    stegen_fore_gjorda(db, aid, "FOLJ_UPP")
     uid = rader(db, "SELECT id FROM arende_uppgift WHERE arende_id = ? AND mall = 'FOLJ_UPP'", (aid,))
     r = client.post(f"/api/eht/arenden/{aid}/uppgifter/{uid}", headers=cid(client), data={
         "fungerar": "Ja, det har slutat", "eleven": "Vera säger att det har slutat.", "nasta": "Avsluta ärendet"})

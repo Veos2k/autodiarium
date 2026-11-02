@@ -9,7 +9,7 @@
 <ul class="eht-personval" id="elevval-lista">
 {% for p in traffar %}
 <li><span><strong>{{ p.namn }}</strong> {{ p.klass or p.titel or "" }}</span>
-    <button type="button" class="sekundar" data-valj-elev="{{ p.id }}" data-namn="{{ p.namn }}" data-klass="{{ p.klass or p.titel or "" }}">Välj</button></li>
+    <button type="button" class="sekundar" data-valj-elev="{{ p.id }}" data-namn="{{ p.namn }}" data-klass="{{ p.klass or p.titel or "" }}"{% if p.typ %} data-typ="{{ p.typ }}"{% endif %}>Välj</button></li>
 {% endfor %}
 </ul>
 {% endif %}

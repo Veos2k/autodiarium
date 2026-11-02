@@ -20,7 +20,7 @@ from bs4 import BeautifulSoup
 sys.path.insert(0, os.path.dirname(__file__))
 from test_elevarende_p0 import cid, env, id_for_roll, logga_in, rader, skapa_elevarende  # noqa: E402,F401
 from test_eht import byt  # noqa: E402,F401
-from test_eht_formular import INFORMERA, nytt_krankningsarende, sida, skicka, uppgift  # noqa: E402
+from test_eht_formular import INFORMERA, nytt_krankningsarende, sida, skicka, stegen_fore_gjorda, uppgift  # noqa: E402
 
 HUGO = ("Hanna Huvudman", "huvudmannens-kod-123")  # ett konto till, utöver Hugo i demodatan
 
@@ -221,6 +221,7 @@ def test_gjort_steg_utan_fragor_visar_ingen_tom_utokad_utredning(env):
     client, db = env
     logga_in(client, "EHT")
     aid = nytt_krankningsarende(client)
+    stegen_fore_gjorda(db, aid, "UTRED")
     uid = uppgift(db, aid, "UTRED")
     r = skicka(client, aid, uid, {"vad": "Max knuffade Vera.", "bedomning": "Det går inte att avgöra",
                                   "motivering": "Ord står mot ord.", "vardnadshavare": "Ja"})

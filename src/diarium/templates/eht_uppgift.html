@@ -47,6 +47,9 @@
 
 {% if klar %}
 <div class="notis klar">Uppgiften är gjord {{ (u.klar_at | datum).split(" ")[0] }}.{% if u.data_.resultat %} {{ u.data_.resultat }}{% endif %}{% if u.data_.handling_id %} Formuläret är sparat som en handling i ärendet.{% endif %}</div>
+{% elif vantar and oppet %}
+{# Användaren 2026-11-02: "Steg 4 och 5 är ju beroende av steg 1-3". Formuläret går att förbereda och spara som utkast. #}
+<div class="notis" id="steg-vantar" role="status"><strong>{{ vantar_text }}</strong> Du kan förbereda formuläret och spara ett utkast.</div>
 {% elif rektorns_las %}
 {# Användaren 2026-10-24: anmälan till huvudmannen görs av rektorn, och kan bara godkännas från rektorns inloggning. #}
 <div class="notis" id="rektorns-steg"><strong>Det här steget gör rektorn.</strong> Du kan läsa formuläret, men bara rektorn kan skicka det. Rektorn loggar in och gör det.</div>
@@ -143,14 +146,26 @@
     <button type="button" class="sekundar eht-rad-ny" data-rad-ny="{{ f.namn }}">{{ f.lagg_till }}</button>
     {% endif %}
 </fieldset>
-{% elif f.typ in ("flerval", "deltagare") %}
+{% elif f.typ == "deltagare" %}
+{# Användaren 2026-11-02 (ärende 2026-0021): en ensam kryssruta med en elevs namn sa ingenting. Nu står alla
+   inblandade i händelsen med sin del (utsatt, utsatte någon, såg det); delen ändras under Deltagare på ärendets sida. #}
+{% set visas = [] if gjord else inblandade %}
+{% if gjord %}{% for x in v or [] %}{% if inblandade_id.get(x | string) %}{% set _ = visas.append(inblandade_id[x | string]) %}{% endif %}{% endfor %}{% endif %}
+<fieldset class="eht-inblandade" id="inblandade-{{ f.namn }}"><legend>{{ f.etikett }}</legend>
+    {% if visas %}<ul class="inblandade-lista">
+    {% for d in visas %}<li>{% if not gjord %}<input type="hidden" name="{{ f.namn }}" value="{{ d.id }}">{% endif %}<span class="inblandad-namn">{{ d.namn }}</span>{% if d.klass %} <small class="eht-meta">{{ d.klass }}</small>{% endif %}
+        <span class="del-bricka del-{{ (d.del_roll or ("UTSATT" if d.roll == "ELEV" else "ANNAN")) | lower }}">{{ d.del_text }}</span></li>{% endfor %}
+    </ul>{% else %}<p class="ledtext">Ingen är med i ärendet än.</p>{% endif %}
+    {% if not gjord %}
+    {% if not (inblandade | selectattr("roll", "equalto", "ELEV") | rejectattr("del_roll", "in", ["UTOVARE", "ANNAN"]) | list) %}<p class="notis varning inblandade-varning">Den {{ "utsatta eleven" if arende.typ == "KRANKNING" else "elev det gäller" }} är inte med i ärendet än. Lägg till hen under <a href="/eht/arenden/{{ arende.id }}#deltagare">Deltagare</a>.</p>{% endif %}
+    <p class="ledtext inblandade-andra"><a href="/eht/arenden/{{ arende.id }}#deltagare">Stämmer det inte? Ändra under Deltagare</a></p>
+    {% endif %}
+</fieldset>
+{% elif f.typ == "flerval" %}
 <fieldset class="eht-flerval"><legend>{{ f.etikett }}{{ vem(f) }}{% if f.hjalp %}{% if f.hjalp | length >= 40 %}{% call hjalp(etikett="Om " ~ (f.etikett | lower)) %}{{ f.hjalp }}{% endcall %}{% endif %}{% endif %}</legend>
     {% if f.hjalp and (f.hjalp | length < 40) %}<p class="ledtext">{{ f.hjalp }}</p>{% endif %}
-    {% set val = f.val if f.typ == "flerval" else (deltagare | map(attribute="id") | map("string") | list) %}
-    {% if f.typ == "deltagare" and not deltagare %}<p class="ledtext">Inga deltagare i ärendet än. Lägg till dem på ärendets sida.</p>{% endif %}
-    {% for x in val %}
-    {% set etikett = x if f.typ == "flerval" else (deltagare | selectattr("id", "equalto", x | int) | map(attribute="namn") | first) %}
-    <label class="eht-kryss"><input type="checkbox" name="{{ f.namn }}" value="{{ x }}"{% if v and x in v %} checked{% endif %}{% if gjord %} disabled{% endif %}> {{ etikett }}</label>
+    {% for x in f.val %}
+    <label class="eht-kryss"><input type="checkbox" name="{{ f.namn }}" value="{{ x }}"{% if v and x in v %} checked{% endif %}{% if gjord %} disabled{% endif %}> {{ x }}</label>
     {% endfor %}
 </fieldset>
 {% else %}
@@ -162,7 +177,7 @@
 {% endfor %}
 {% if oppet and not gjord %}
 <div class="knapprad">
-    <button type="submit">{{ mall.knapp }}</button>
+    <button type="submit"{% if vantar %} disabled title="{{ vantar_text }}"{% endif %}>{{ mall.knapp }}</button>
     <button type="button" class="sekundar" hx-post="/api/eht/arenden/{{ arende.id }}/uppgifter/{{ u.id }}" hx-include="#eht-formular" hx-vals='{"utkast": "1"}'>Spara utkast</button>
 </div>
 {% endif %}

@@ -294,8 +294,9 @@ def test_e7_registratorns_elevarende_tas_av_eht(env):
     assert rader(db, "SELECT COUNT(*) FROM arende_uppgift WHERE arende_id = ?", (aid,)) == 0, \
         "Registratorn får inga uppgifter i ett elevärende"
     byt(client, "EHT")
-    utan = BeautifulSoup(client.get("/eht").text, "html.parser").find(id="vantar")
-    assert utan.find("form", attrs={"hx-post": f"/api/eht/arenden/{aid}/ta"}), "Ärendet ska stå bland dem ingen har tagit"
+    # Ändrat medvetet (användaren 2026-11-02): listorna är egna hopfällbara delar; de otagna står i #utan-del, och "Jag tar ärendet" stannar på /eht (?stanna=1).
+    utan = BeautifulSoup(client.get("/eht").text, "html.parser").find(id="utan-del")
+    assert utan.find("form", attrs={"hx-post": f"/api/eht/arenden/{aid}/ta?stanna=1"}), "Ärendet ska stå bland dem ingen har tagit"
     r = client.post(f"/api/eht/arenden/{aid}/ta", headers=cid(client))
     assert r.status_code == 200, r.text[:200]
     eva = id_for_roll(db, "EHT")

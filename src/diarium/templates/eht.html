@@ -13,70 +13,11 @@
 {# Planen mot kränkande behandling ses över varje år (6 kap. 8 § skollagen, användaren 2026-11-01). #}
 {% if plan.kod == "SAKNAS" %}<p class="notis varning" id="plan-varning" role="note"><strong>Skolan har ingen plan mot kränkande behandling i diariet.</strong> Den ska finnas och ses över varje år. Registratorn gör ett utkast under Styrdokument.</p>
 {% elif plan.kod == "SASES_OVER" or plan.snart %}<p class="notis varning" id="plan-varning" role="note"><strong>Planen mot kränkande behandling ska ses över {{ "nu" if plan.kod == "SASES_OVER" else "senast " ~ plan.oversyn }}.</strong> Den ses över varje år, tillsammans med eleverna.</p>{% endif %}
-<section class="kort eht-sektion fas-ram fas-prova" id="vantar" aria-labelledby="vantar-rubrik">
-<h2 id="vantar-rubrik">Väntar på dig{% call hjalp(etikett="Om väntan") %}Dina uppgifter i elevärendena. Det som är mest bråttom står först.{% endcall %}</h2>
-{% if vantar %}
-{# Grupperat per elevärende, det mest brådskande först (användaren 2026-10-24). Varje rad har ett märke för sorten
-   (Utreda, Följa upp …) och leder direkt till uppgiftens formulär. #}
-<p class="ledtext vantar-antal">{{ vantar | length }} {{ "uppgift" if vantar | length == 1 else "uppgifter" }} i {{ vantar_grupper | length }} {{ "elevärende" if vantar_grupper | length == 1 else "elevärenden" }}.</p>
-<div class="vantar-grupper">
-{% for g in vantar_grupper %}
-<article class="vantar-grupp" aria-labelledby="vg-{{ g.id }}">
-    <header class="vantar-grupp-topp">
-        <span class="vantar-typ">{{ typer.get(g.typ, g.typ) }}</span>
-        <h3 id="vg-{{ g.id }}"><a href="/eht/arenden/{{ g.id }}">{{ g.arende_nr }} · {{ g.rubrik }}</a></h3>
-        <p class="vantar-grupp-meta">
-            {% if g.elever %}<span class="visually-hidden">Elever: </span>{% for e in g.elever %}<span class="elev-chip">{{ e.namn }}{% if e.klass %} <small>{{ e.klass }}</small>{% endif %}</span>{% endfor %}{% endif %}
-            <span class="vantar-steg">{{ g.klara }} av {{ g.alla }} uppgifter klara</span>
-        </p>
-    </header>
-    <ul class="vantar-uppgifter">
-    {% for v in g.uppgifter %}
-        <li class="vantar-uppgift">
-            <span class="sort-markering sort-{{ v.sort }}">{{ v.sort_text }}</span>
-            <div class="vantar-uppgift-text">
-                <a class="eht-titel" href="{{ '/eht/arenden/%d/uppgifter/%d' % (g.id, v.id) if v.mall else '/eht/arenden/%d#uppgifter' % g.id }}">{{ v.titel }}</a>
-                {% if v.forklaring %}<span class="eht-meta">{{ v.forklaring }}</span>{% endif %}
-            </div>
-            {% if v.kvar %}<span class="bricka {{ v.kvar.niva }}">{{ v.kvar.text }}</span>{% endif %}
-        </li>
-    {% endfor %}
-    </ul>
-</article>
-{% endfor %}
-</div>
-{% else %}
-<p class="tom-text">Inga uppgifter väntar på dig just nu.</p>
-{% endif %}
-{% if utan %}
-<h3 class="eht-underrubrik">Ingen har tagit de här ärendena{% call hjalp(etikett="Om de här ärendena") %}De har kommit in som en anmälan på webben, eller så har registratorn lagt upp dem i diariet. Den som tar ett ärende blir ansvarig och får ärendetypens uppgifter.{% endcall %}</h3>
-<ul class="eht-lista">
-{% for a in utan %}
-    <li><a class="eht-titel" href="/eht/arenden/{{ a.id }}">{{ a.arende_nr }} · {{ a.rubrik }}</a>
-        <form hx-post="/api/eht/arenden/{{ a.id }}/ta" hx-disabled-elt="find button" class="inline">
-            <button type="submit" class="sekundar">Jag tar ärendet</button></form>
-        <span class="eht-meta">{{ typer.get(a.typ, a.typ) }} · inkom {{ (a.oppnad_at | datum).split(" ")[0] }}</span></li>
-{% endfor %}
-</ul>
-{% endif %}
-{# Enstaka kränkningar som anmälaren hanterar själv (eht_vanlig, användaren 2026-11-01): elevhälsan behöver inte göra
-   något, men ser dem och kan ta över. #}
-{% if vanliga %}
-<h3 class="eht-underrubrik" id="vanliga-rubrik">Anmälaren hanterar själv{% call hjalp(etikett="Om de här ärendena") %}Enstaka kränkningar som anmälaren hanterar själv (skollagen 6 kap. 10 §). AI-stödet frågar anmälaren efter det som saknas, och ärendet avslutas av sig självt när allt finns och det har upphört. Ingen i elevhälsan behöver granska dem. Blir det allvarligt eller upprepat kommer ärendet hit.{% endcall %}</h3>
-<ul class="eht-lista" id="vanliga">
-{% for a in vanliga %}
-    <li><a class="eht-titel" href="/eht/arenden/{{ a.id }}">{{ a.arende_nr }} · {{ a.rubrik }}</a>
-        <span class="eht-meta">inkom {{ (a.oppnad_at | datum).split(" ")[0] }} · {{ a.lage }}</span></li>
-{% endfor %}
-</ul>
-{% endif %}
-</section>
-
-<section class="kort eht-sektion fas-ram fas-samla" id="arenden" aria-labelledby="arenden-rubrik">
-<div class="eht-kort-huvud">
-    <h2 id="arenden-rubrik">{{ "Sökresultat" if sokt else "Öppna elevärenden" }}</h2>
-</div>
-{# Nytt elevärende står överst bland de öppna ärendena, inte som en egen sektion (användaren 2026-10-23). #}
+{# Användaren 2026-11-02: listorna är hopfällda från början, med det viktigaste i rubriken (hur många, försenat, i dag),
+   och systemet kommer ihåg för varje person om en lista är öppen (details[data-minns], ui_minne). Nytt elevärende står
+   för sig, så att det alltid går att hitta. #}
+<div class="kort eht-ny-ram">
+{# Nytt elevärende står överst (användaren 2026-10-23), sedan 2026-11-02 för sig ovanför listorna. #}
 <details class="lagg-till-del eht-ny" id="ny">
 <summary>Nytt elevärende</summary>
 <p class="ledtext">Välj vad ärendet gäller, skriv en kort rubrik utan namn, till exempel "Kränkande behandling, åk 7", och välj vilken elev det gäller. Gäller det flera elever, välj alla: varje elev får ett eget ärende i samma händelse, av sekretesskäl. Du blir ansvarig och får ärendetypens uppgifter. Fler deltagare, till exempel vårdnadshavare, lägger du till på ärendets sida.</p>
@@ -105,6 +46,99 @@
     <button type="submit">Skapa elevärendet</button>
 </form>
 </details>
+</div>
+{% macro fall_tal(n, ord_ett, ord_flera, sena=0, idag=0, extra="") -%}
+<span class="eht-fall-tal"><span class="bricka neutral eht-fall-antal">{{ n }} {{ ord_ett if n == 1 else ord_flera }}</span>
+{%- if sena %} <span class="bricka fel">{{ sena }} försenad{{ "e" if sena != 1 }}</span>{% endif %}
+{%- if idag %} <span class="bricka varning">{{ idag }} senast i dag</span>{% endif %}
+{%- if extra %} <span class="bricka varning">{{ extra }}</span>{% endif %}</span>
+{%- endmacro %}
+<details class="kort eht-sektion eht-fall fas-ram fas-prova" id="vantar" data-minns="eht-vantar"{% if minns("eht-vantar") %} open{% endif %}>
+<summary><h2 id="vantar-rubrik">Väntar på dig{% call hjalp(etikett="Om väntan") %}Dina uppgifter i elevärendena. Det som är mest bråttom står först.{% endcall %}</h2>{{ fall_tal(vantar | length, "uppgift", "uppgifter", tal.vantar_sena, tal.vantar_idag) }}</summary>
+<div class="eht-fall-innehall">
+{% if vantar_grupper %}
+{# Grupperat per elevärende, det mest brådskande först (användaren 2026-10-24). Varje rad har ett märke för sorten
+   (Utreda, Följa upp …) och leder direkt till uppgiftens formulär. #}
+<p class="ledtext vantar-antal">{% set med = vantar_grupper | selectattr("uppgifter") | list | length %}{{ vantar | length }} {{ "uppgift" if vantar | length == 1 else "uppgifter" }} i {{ med }} {{ "elevärende" if med == 1 else "elevärenden" }}.{% if vantar_grupper | length > med %} Du ansvarar för {{ vantar_grupper | length }}.{% endif %}</p>
+<div class="vantar-grupper">
+{% for g in vantar_grupper %}
+<article class="vantar-grupp" id="kort-{{ g.id }}" aria-labelledby="vg-{{ g.id }}">
+    <header class="vantar-grupp-topp">
+        <span class="vantar-typ">{{ typer.get(g.typ, g.typ) }}</span>
+        <h3 id="vg-{{ g.id }}"><a href="/eht/arenden/{{ g.id }}">{{ g.arende_nr }} · {{ g.rubrik }}</a></h3>
+        <p class="vantar-grupp-meta">
+            {% if g.elever %}<span class="visually-hidden">Elever: </span>{% for e in g.elever %}<span class="elev-chip">{{ e.namn }}{% if e.klass %} <small>{{ e.klass }}</small>{% endif %}</span>{% endfor %}{% endif %}
+            <span class="vantar-steg">{{ g.klara }} av {{ g.alla }} uppgifter klara</span>
+        </p>
+    </header>
+    {% if not g.uppgifter %}<p class="vantar-inga">Inga uppgifter för dig i ärendet just nu. <a href="/eht/arenden/{{ g.id }}#uppgifter">Lägg till en uppgift</a>, eller avsluta ärendet när det är klart.</p>{% else %}
+    <ul class="vantar-uppgifter">
+    {% for v in g.uppgifter %}
+        <li class="vantar-uppgift">
+            <span class="sort-markering sort-{{ v.sort }}">{{ v.sort_text }}</span>
+            <div class="vantar-uppgift-text">
+                <a class="eht-titel" href="{{ '/eht/arenden/%d/uppgifter/%d' % (g.id, v.id) if v.mall else '/eht/arenden/%d#uppgifter' % g.id }}">{{ v.titel }}</a>
+                {% if v.forklaring %}<span class="eht-meta">{{ v.forklaring }}</span>{% endif %}
+            </div>
+            {% if v.kvar %}<span class="bricka {{ v.kvar.niva }}">{{ v.kvar.text }}</span>{% endif %}
+        </li>
+    {% endfor %}
+    </ul>{% endif %}
+</article>
+{% endfor %}
+</div>
+{% else %}
+<p class="tom-text">Inga uppgifter väntar på dig just nu.</p>
+{% endif %}
+</div>
+</details>
+{% if utan %}
+{# Samma kort som Väntar på dig, utan uppgifterna (användaren 2026-11-02). "Jag tar ärendet" stannar på sidan, och kortet
+   flyttar upp till Väntar på dig med uppgifterna (app.js). #}
+<details class="kort eht-sektion eht-fall fas-ram fas-prova" id="utan-del" data-minns="eht-utan"{% if minns("eht-utan") %} open{% endif %}>
+<summary><h2 id="utan-rubrik">Ingen har tagit de här ärendena{% call hjalp(etikett="Om de här ärendena") %}De har kommit in som en anmälan på webben, eller så har registratorn lagt upp dem i diariet. Den som tar ett ärende blir ansvarig och får ärendetypens uppgifter.{% endcall %}</h2>{{ fall_tal(utan | length, "ärende", "ärenden", extra=("äldsta inkom för " ~ tal.utan_aldsta ~ " dagar sedan") if tal.utan_aldsta >= 2 else "") }}</summary>
+<div class="eht-fall-innehall">
+<p class="ledtext">Den som tar ett ärende blir ansvarig och får ärendetypens uppgifter.</p>
+<div class="vantar-grupper" id="utan">
+{% for a in utan %}
+<article class="vantar-grupp ta-kort" id="kort-{{ a.id }}" aria-labelledby="ut-{{ a.id }}">
+    <header class="vantar-grupp-topp">
+        <span class="vantar-typ">{{ typer.get(a.typ, a.typ) }}</span>
+        <h3 id="ut-{{ a.id }}"><a class="eht-titel" href="/eht/arenden/{{ a.id }}">{{ a.arende_nr }} · {{ a.rubrik }}</a></h3>
+        <p class="vantar-grupp-meta">
+            {% if a.elever %}<span class="visually-hidden">Elever: </span>{% for e in a.elever %}<span class="elev-chip">{{ e.namn }}{% if e.klass %} <small>{{ e.klass }}</small>{% endif %}</span>{% endfor %}{% endif %}
+            <span class="vantar-steg">Inkom {{ (a.oppnad_at | datum).split(" ")[0] }}</span>
+        </p>
+    </header>
+    <form hx-post="/api/eht/arenden/{{ a.id }}/ta?stanna=1" hx-disabled-elt="find button" class="ta-form" data-ta-kort="{{ a.id }}">
+        <button type="submit" class="sekundar">Jag tar ärendet</button></form>
+</article>
+{% endfor %}
+</div>
+</div>
+</details>
+{% endif %}
+{# Enstaka kränkningar som anmälaren hanterar själv (eht_vanlig, användaren 2026-11-01): elevhälsan behöver inte göra
+   något, men ser dem och kan ta över. #}
+{% if vanliga %}
+<details class="kort eht-sektion eht-fall fas-ram fas-prova" id="vanliga-del" data-minns="eht-vanliga"{% if minns("eht-vanliga") %} open{% endif %}>
+<summary><h2 id="vanliga-rubrik">Anmälaren hanterar själv{% call hjalp(etikett="Om de här ärendena") %}Enstaka kränkningar som anmälaren hanterar själv (skollagen 6 kap. 10 §). AI-stödet frågar anmälaren efter det som saknas, och ärendet avslutas av sig självt när allt finns och det har upphört. Ingen i elevhälsan behöver granska dem. Blir det allvarligt eller upprepat kommer ärendet hit.{% endcall %}</h2>{{ fall_tal(vanliga | length, "ärende", "ärenden") }}</summary>
+<div class="eht-fall-innehall">
+<p class="ledtext">Ingen i elevhälsan behöver göra något här.</p>
+<ul class="eht-lista" id="vanliga">
+{% for a in vanliga %}
+    <li><a class="eht-titel" href="/eht/arenden/{{ a.id }}">{{ a.arende_nr }} · {{ a.rubrik }}</a>
+        <span class="eht-meta">inkom {{ (a.oppnad_at | datum).split(" ")[0] }} · {{ a.lage }}</span></li>
+{% endfor %}
+</ul>
+</div>
+</details>
+{% endif %}
+
+{# En sökning visar alltid träffarna, också när listan annars är hopfälld. #}
+<details class="kort eht-sektion eht-fall fas-ram fas-samla" id="arenden" data-minns="eht-arenden"{% if sokt or minns("eht-arenden") %} open{% endif %}>
+<summary><h2 id="arenden-rubrik">{{ "Sökresultat" if sokt else "Öppna elevärenden" }}</h2>{% if sokt %}{{ fall_tal(antal, "träff", "träffar") }}{% else %}{{ fall_tal(tal.oppna, "öppet", "öppna", tal.oppna_sena, extra=(tal.oppna_utan ~ " utan ansvarig") if tal.oppna_utan else "") }}{% endif %}</summary>
+<div class="eht-fall-innehall">
 {% if sokt %}
 <p class="eht-sok-rad">{{ antal }} träff{{ "" if antal == 1 else "ar" }} · <a href="/eht">Rensa sökningen</a></p>
 {% endif %}
@@ -172,5 +206,6 @@
 {% else %}
 <p class="tom-text">{{ "Inga elevärenden matchar sökningen." if sokt else "Inga öppna elevärenden." }}</p>
 {% endif %}
-</section>
+</div>
+</details>
 {% endblock %}

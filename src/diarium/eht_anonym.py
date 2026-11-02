@@ -44,13 +44,8 @@ def _ersatt_ord(text, ord_, med):
 def pseudonymer(conn, aid):
     """{namn eller namndel: pseudonym}: ärendets deltagare får Elev A, Personal A osv. (samma bokstav för hela namnet,
     förnamnet och efternamnet), alla andra i skolregistret [namn]. Längst först, så att hela namn byts före delar."""
-    karta, raknare = {}, {}
-    for d in conn.execute("SELECT d.roll, d.namn, p.fornamn, p.efternamn FROM arende_deltagare d LEFT JOIN person p "
-                          "ON p.id = d.person_id WHERE d.arende_id = ? ORDER BY d.id", (aid,)):
-        if d["roll"] not in _ROLL_NAMN or not (d["namn"] or "").strip():
-            continue
-        n = raknare[d["roll"]] = raknare.get(d["roll"], 0) + 1
-        pseudo = f"{_ROLL_NAMN[d['roll']]} {chr(64 + n) if n <= 26 else n}"
+    karta = {}
+    for d, pseudo in _med_pseudo(conn, aid):
         delar = [d["namn"].strip()] + [x for x in re.split(r"[\s-]+", d["namn"].strip()) if len(x) >= 2]
         delar += [x for x in (d["fornamn"], d["efternamn"]) if x and len(x) >= 2]
         for x in delar:
@@ -82,12 +77,32 @@ def tvatta_rubrik(conn, rubrik):
 def _deltagar_pseudo(conn, aid):
     """{deltagarens id: pseudonym}, i samma ordning som pseudonymer(). Fältet Vilka är inblandade? sparar deltagarnas
     id; utan detta stod "1, 2" i den anonymiserade kopian (2026-10-25)."""
-    ut, raknare = {}, {}
-    for d in conn.execute("SELECT id, roll, namn FROM arende_deltagare WHERE arende_id = ? ORDER BY id", (aid,)):
+    return {str(i): pseudo for d, pseudo in _med_pseudo(conn, aid) for i in d["ids"]}
+
+
+def _med_pseudo(conn, aid):
+    """[(deltagaren, pseudonym)]: ärendets deltagare i tur och ordning, sedan de andra inblandade i händelsen (eleverna
+    som utsatte någon eller såg det står i den utsatta elevens ärende, användaren 2026-11-02). Samma person en gång."""
+    if not aid:
+        return []
+    from .eht import handelse_inblandade
+    andra = {i: d for d in handelse_inblandade(conn, aid) for i in d["ids"]}
+    ut, raknare, sedda = [], {}, set()
+    rader = [dict(d) for d in conn.execute("SELECT d.id, d.roll, d.namn, d.person_id, p.fornamn, p.efternamn FROM arende_deltagare d "
+                                           "LEFT JOIN person p ON p.id = d.person_id WHERE d.arende_id = ? ORDER BY d.id", (aid,))]
+    for d in handelse_inblandade(conn, aid):
+        if d["arende_id"] != aid:
+            p = conn.execute("SELECT fornamn, efternamn FROM person WHERE id = ?", (d["person_id"],)).fetchone() if d["person_id"] else None
+            rader.append({**d, "fornamn": p["fornamn"] if p else None, "efternamn": p["efternamn"] if p else None})
+    for d in rader:
         if d["roll"] not in _ROLL_NAMN or not (d["namn"] or "").strip():
             continue
+        ids = andra[d["id"]]["ids"] if d["id"] in andra else [d["id"]]
+        if any(i in sedda for i in ids):
+            continue
+        sedda.update(ids)
         n = raknare[d["roll"]] = raknare.get(d["roll"], 0) + 1
-        ut[str(d["id"])] = f"{_ROLL_NAMN[d['roll']]} {chr(64 + n) if n <= 26 else n}"
+        ut.append(({**d, "ids": ids}, f"{_ROLL_NAMN[d['roll']]} {chr(64 + n) if n <= 26 else n}"))
     return ut
 
 

@@ -168,8 +168,8 @@ att det är en enstaka kränkning (skollagen 6 kap. 10 §). {{ vanlig_lage }} In
 
 {# Ett ärende utan elev (skapat utan att någon valdes, eller från en anmälan): säg det innan uppgifterna fylls i
    (användaren 2026-10-23). #}
-{% if oppet and not (deltagare | selectattr("roll", "equalto", "ELEV") | list) %}
-<p class="notis varning" id="ingen-elev" role="status"><strong>Ingen elev är med i ärendet än.</strong> <a href="#deltagare">Lägg till eleven under Deltagare</a> innan du fyller i uppgifterna, så att AI-stödet och formulären vet vem det gäller.</p>
+{% if oppet and not (deltagare | selectattr("roll", "equalto", "ELEV") | rejectattr("del_roll", "in", ["UTOVARE", "ANNAN"]) | list) %}
+<p class="notis varning" id="ingen-elev" role="status"><strong>{% if deltagare | selectattr("roll", "equalto", "ELEV") | list %}Den {{ "utsatta eleven" if arende.typ == "KRANKNING" else "elev det gäller" }} är inte med i ärendet än.{% else %}Ingen elev är med i ärendet än.{% endif %}</strong> <a href="#deltagare">Lägg till eleven under Deltagare</a> innan du fyller i uppgifterna, så att AI-stödet och formulären vet vem det gäller.</p>
 {% endif %}
 <section class="kort eht-sektion fas-ram fas-prova" id="uppgifter" aria-labelledby="uppgifter-rubrik">
 <h2 id="uppgifter-rubrik">Uppgifter{% call hjalp(etikett="Om uppgifterna") %}{% if oppna %}Klicka på en uppgift för att fylla i den; AI-stödet har ofta redan gjort ett förslag.{% elif uppgifter %}Skriv resultatet och avsluta ärendet längst ner.{% elif not arende.tilldelad_id %}Uppgifterna kommer när någon tar ärendet: ärendetypens uppgifter, med datum räknade från den dagen. Sedan går det att lägga till fler. Så blir det inga dubbletter.{% else %}Lägg till det som ska göras, av vem och till vilken dag.{% endif %}{% endcall %}</h2>
@@ -186,7 +186,8 @@ att det är en enstaka kränkning (skollagen 6 kap. 10 §). {{ vanlig_lage }} In
         <td class="partcell nowrap" data-etikett="Ansvarig">{{ namn.get(u.ansvarig, "–") }}</td>
         <td class="datumcell nowrap">{{ (u.tidsmal_at | datum).split(" ")[0] }}{% if u.kvar %}<br><span class="bricka {{ u.kvar.niva }}">{{ u.kvar.text }}</span>{% endif %}</td>
         <td class="statuscell">{% if u.klar_at %}<span class="badge badge-ok">Gjord {{ (u.klar_at | datum).split(" ")[0] }}</span>{% elif oppet %}
-            {% if u.rektorns %}<span class="badge" title="Bara rektorn kan skicka det här steget">Rektorn gör den</span>{% elif u.mall == "ANMAL_HUVUDMAN" %}<a class="knapp" href="#huvudman-ruta">Anmäl</a>{% elif u.mall %}<a class="knapp{% if not u.ai_utkast %} sekundar{% endif %}" href="/eht/arenden/{{ arende.id }}/uppgifter/{{ u.id }}">{{ "Granska och skicka" if u.ai_utkast else "Fyll i" }}</a>{% else %}
+            {% if u.vantar %}<span class="badge badge-vantar" title="Ett steg blir klart först när stegen före är klara">Efter steg {{ u.vantar | map(attribute="steg") | join(", ") }}</span>{% if u.mall %} <a class="lankknapp" href="/eht/arenden/{{ arende.id }}/uppgifter/{{ u.id }}">Förbered</a>{% endif %}
+            {% elif u.rektorns %}<span class="badge" title="Bara rektorn kan skicka det här steget">Rektorn gör den</span>{% elif u.mall == "ANMAL_HUVUDMAN" %}<a class="knapp" href="#huvudman-ruta">Anmäl</a>{% elif u.mall %}<a class="knapp{% if not u.ai_utkast %} sekundar{% endif %}" href="/eht/arenden/{{ arende.id }}/uppgifter/{{ u.id }}">{{ "Granska och skicka" if u.ai_utkast else "Fyll i" }}</a>{% else %}
             <form hx-post="/api/arenden/{{ arende.id }}/uppgift/{{ u.id }}/klar" hx-disabled-elt="find button" class="inline">
                 <button type="submit" class="sekundar">Markera som gjord</button></form>{% endif %}{% else %}<span class="badge">Inte gjord</span>{% endif %}</td></tr>
     {% endfor %}
@@ -240,7 +241,13 @@ att det är en enstaka kränkning (skollagen 6 kap. 10 §). {{ vanlig_lage }} In
     <tbody>
     {% for d in deltagare %}
     <tr><td class="beskrcell">{% if d.person_id %}<a href="/eht/personer/{{ d.person_id }}">{{ d.namn }}</a>{% else %}{{ d.namn }}{% endif %}{% if d.skydd %} <span class="skydd-markor" title="Skyddade personuppgifter">{{ ikon("skold") }}<span class="dold">Skyddade personuppgifter</span></span>{% endif %}</td>
-        <td class="partcell nowrap" data-etikett="Roll">{{ deltagar_roller.get(d.roll, d.roll) }}</td>
+        <td class="partcell nowrap" data-etikett="Roll">{{ deltagar_roller.get(d.roll, d.roll) }}
+        {# Delen i det som hände (användaren 2026-11-02), och den går att ändra här. #}
+        {% if d.roll in ("ELEV", "PERSONAL") %}{% if oppet %}<form hx-post="/api/eht/arenden/{{ arende.id }}/deltagare/{{ d.id }}/del" hx-trigger="change" class="del-andra">
+            <select name="del_roll" aria-label="Vad hade {{ d.namn }} för del i det som hände?">
+            {% if d.roll == "PERSONAL" and not d.del_roll %}<option value="" selected disabled>Ingen del</option>{% endif %}
+            {% for k, t in (del_val_personal if d.roll == "PERSONAL" else del_val_elev) %}<option value="{{ k }}"{% if (d.del_roll or ("UTSATT" if d.roll == "ELEV" else "")) == k %} selected{% endif %}>{{ t }}</option>{% endfor %}
+            </select></form>{% elif d.del_roll or d.roll == "ELEV" %}<br><span class="del-bricka del-{{ (d.del_roll or "UTSATT") | lower }}">{{ (del_val_elev if d.roll == "ELEV" else del_val_personal) | selectattr(0, "equalto", d.del_roll or "UTSATT") | map(attribute=1) | first }}</span>{% endif %}{% endif %}</td>
         <td class="partcell" data-etikett="Enhet">{{ d.enhet or "–" }}</td>
         <td class="datumcell nowrap">{{ (d.tillagd_at | datum).split(" ")[0] }}</td></tr>
     {% endfor %}
@@ -285,8 +292,12 @@ att det är en enstaka kränkning (skollagen 6 kap. 10 §). {{ vanlig_lage }} In
 </div>
 {% endif %}
 {% if oppet %}
+{# Användaren 2026-11-02: hopfällt där det ger bättre översikt. Sökningen behövs sällan när deltagarna finns; utan en
+   elev är den öppen, för då är det nästa steg. Personen bestämmer, och systemet minns (data-minns). #}
+<details class="lagg-till-del" id="personsok-del" data-minns="eht-arende-personsok"{% if minns("eht-arende-personsok", not antal_elever) %} open{% endif %}>
+<summary>Lägg till ur elevregistret</summary>
 <div class="eht-personsok">
-    <label for="personsok-q">Lägg till ur elevregistret: sök på namn, eller bläddra per klass</label>
+    <label for="personsok-q">Sök på namn, eller bläddra per klass</label>
     <small class="hjalp" id="personsok-hjalp">Har ärendet redan en elev får en elev till ett eget ärende i samma händelse.</small>
     <input type="search" id="personsok-q" name="q" maxlength="80" placeholder="Sök på namn" autocomplete="off"
            hx-get="/eht/personer/val?arende={{ arende.id }}" hx-trigger="input changed delay:300ms, search"
@@ -294,6 +305,7 @@ att det är en enstaka kränkning (skollagen 6 kap. 10 §). {{ vanlig_lage }} In
     {{ klass_knappar(klasser, "/eht/personer/val?arende=" ~ arende.id ~ "&q=", "#personval") }}
     <div id="personval" aria-live="polite"></div>
 </div>
+</details>
 <details class="lagg-till-del">
 <summary>Lägg till en deltagare för hand (vårdnadshavare, någon utanför skolan)</summary>
 <form hx-post="/api/arenden/{{ arende.id }}/deltagare" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>

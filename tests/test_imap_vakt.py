@@ -132,3 +132,53 @@ def test_laget_visar_aldrig_losenordet(env):
     watch._imap_lage(conn, 3, "[AUTHENTICATIONFAILED] Invalid credentials", False)
     lage = json.loads(conn.execute("SELECT varde FROM installning WHERE nyckel = 'imap_lage'").fetchone()[0])
     assert lage["antal"] == 3 and lage["ansluten"] is False and HEMLIGT not in json.dumps(lage)
+
+
+def test_diariets_egna_mejl_registreras_aldrig(env, tmp_path, monkeypatch):
+    """Användaren 2026-11-02: diariets egna mejl (bekräftelsen, kvittot, frågan) är funktionsdokument och ska inte
+    sparas alls. Förut registrerades de när en anmälare skrev diariets egen adress (UX-genomgången, handlingarna 70–72).
+    De känns igen på rubriken som diariet sätter, eller på att avsändaren är diariets egen adress."""
+    client, db = env
+    from email.message import EmailMessage
+    from diarium import epost, watch
+    from diarium.store import Store
+    monkeypatch.setenv("DIARIUM_SMTP_USER", "diarium@skola.se")
+    eget = (b"From: Diarium [Kvitto] <diarium@skola.se>\r\nTo: diarium@skola.se\r\nSubject: Kvitto\r\n"
+            b"Message-ID: <e%d@skola.se>\r\n\r\nKvitto.\r\n")
+    rubrik = (b"From: Diarium <noreply@skola.se>\r\nX-Autodiarium-Utskick: 1\r\nSubject: Fraga\r\n"
+              b"Message-ID: <r%d@skola.se>\r\n\r\nFraga.\r\n")
+
+    class Brevlada(FalskImap):
+        def uid(self, kommando, *arg):
+            if kommando == "fetch":
+                u = int(arg[0])
+                mejl = {1: eget, 2: rubrik}.get(u, MEJL)
+                return "OK", [(b'%d (UID %d INTERNALDATE "15-Oct-2026 20:00:01 +0200" BODY[] {99}' % (u, u), mejl % u)]
+            return super().uid(kommando, *arg)
+    conn = watch.connect(db)
+    fore = conn.execute("SELECT COUNT(*) FROM handling").fetchone()[0]
+    b = Brevlada([1, 2, 3], uidnext=4)
+    assert watch._imap_hamta(conn, Store(str(tmp_path / "obj")), b, 0) == (3, 1), "bara det tredje är ett riktigt mejl"
+    assert conn.execute("SELECT COUNT(*) FROM handling").fetchone()[0] == fore + 1 and b.sett == [1, 2, 3]
+    # Det diariet skickar har rubriken.
+    sant = []
+
+    class Smtp:
+        def __init__(self, *a, **k): pass
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def ehlo(self): pass
+        def has_extn(self, x): return False
+        def starttls(self, **k): pass
+        def login(self, *a): pass
+        def send_message(self, m): sant.append(m)
+    import smtplib
+    monkeypatch.setenv("DIARIUM_SMTP_HOST", "smtp.skola.se")
+    monkeypatch.setenv("DIARIUM_SMTP_PORT", "25")
+    monkeypatch.delenv("DIARIUM_SMTP_USER")
+    monkeypatch.setattr(smtplib, "SMTP", Smtp)
+    epost.skicka("ola@skola.se", "Kvitto", "Hej")
+    assert sant and epost.eget_utskick(sant[0])
+    m = EmailMessage()
+    m["From"] = "Karin <karin@example.se>"
+    assert not epost.eget_utskick(m)

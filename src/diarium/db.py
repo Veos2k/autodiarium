@@ -312,9 +312,20 @@ CREATE TABLE IF NOT EXISTS arende_deltagare (
     skyddad_identitet INTEGER NOT NULL DEFAULT 0,
     tillagd_av INTEGER,
     tillagd_at TEXT,
-    person_id INTEGER REFERENCES person(id)
+    person_id INTEGER REFERENCES person(id),
+    -- del_roll: elevens del i händelsen (användaren 2026-11-02): UTSATT (den det gäller; tomt betyder samma sak),
+    -- UTOVARE (utsatte någon) eller ANNAN (såg det eller var med). Bara den utsatta eleven får ett eget ärende.
+    del_roll TEXT CHECK(del_roll IN ('UTSATT','UTOVARE','ANNAN'))
 );
 CREATE INDEX IF NOT EXISTS idx_arende_deltagare_arende ON arende_deltagare(arende_id);
+-- ui_minne: vilka hopfällbara rutor användaren har öppna (användaren 2026-11-02: "systemet ska komma ihåg om man har
+-- det utfällt eller ihopfällt nästa gång man loggar in"). nyckel: rutans namn, till exempel eht-vantar.
+CREATE TABLE IF NOT EXISTS ui_minne (
+    anvandare_id INTEGER NOT NULL REFERENCES anvandare(id),
+    nyckel TEXT NOT NULL,
+    oppen INTEGER NOT NULL,
+    PRIMARY KEY (anvandare_id, nyckel)
+);
 
 -- Skolregistret (användaren 2026-10-21, skolregister.py): elever, lärare och mentorer hämtade från Google Workspace,
 -- och vårdnadshavare (finns inte i Google: importeras från InfoMentor eller läggs till för hand, användaren 2026-10-22).
@@ -720,7 +731,8 @@ def _nya_kolumner(conn):
     # att en människa väljer rätt person (användaren 2026-10-22).
     # person.skydd: personen har skyddade personuppgifter (användaren 2026-10-23, service.person_skydd_satt).
     # session.visa_som: systemadministratören ser Autodiarium som en annan användare (auth.fran_session).
-    for tabell, kolumner in (("arende_deltagare", ("person_id INTEGER REFERENCES person(id)",)),
+    for tabell, kolumner in (("arende_deltagare", ("person_id INTEGER REFERENCES person(id)",
+                                                   "del_roll TEXT CHECK(del_roll IN ('UTSATT','UTOVARE','ANNAN'))")),
                              ("arende_uppgift", ("mall TEXT", "data TEXT")),
                              # arende.allvar: Vad gäller det? för en kränkning, satt vid registreringen (avgör om lagen
                              # kräver notis till rektorn och anmälan till huvudmannen). arende.anonym och
@@ -824,6 +836,9 @@ def _nya_kolumner(conn):
     # godkände, eller handlingen är inte godkänd. En automatiskt godkänd handling syns inte i det öppna diariet.
     if h_cols and "auto_godkand_at" not in h_cols:
         conn.execute("ALTER TABLE handling ADD COLUMN auto_godkand_at TEXT")
+    # Riktningen heter INKOMMEN; anmälan på webben skrev INKOMMANDE till 2026-11-02.
+    if h_cols:
+        conn.execute("UPDATE handling SET riktning = 'INKOMMEN' WHERE riktning = 'INKOMMANDE'")
     # nya kolumner för maskning
     mask_cols = [r[1] for r in conn.execute("PRAGMA table_info(maskning)")]
     if mask_cols and "skapad_av" not in mask_cols:

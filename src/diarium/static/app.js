@@ -393,7 +393,8 @@ const valideringsText = (form, fel) => {
     let etikett = fel.id ? (form.querySelector('label[for="' + fel.id + '"]')?.textContent || '') : '';
     if (!etikett && fel.type === 'radio') etikett = fel.closest('fieldset')?.querySelector('legend')?.textContent || '';
     if (!etikett && fel.type === 'checkbox') etikett = fel.closest('label')?.textContent || '';
-    etikett = etikett.trim().replace(/\s+/g, ' ');
+    // Stjärnan som visar att fältet krävs hör inte till namnet (2026-11-02: ”Berätta med egna ord *”).
+    etikett = etikett.trim().replace(/\s+/g, ' ').replace(/\s*\*$/, '');
     // En lång etikett kortas vid ett ord, så att felet ändå säger vilket fält det gäller (nattestet 2026-10-03).
     if (etikett.length > 60) etikett = etikett.slice(0, 57).replace(/\s+\S*$/, '') + ' …';
     return (autospara(form) ? 'Inte sparat' : 'Kontrollera fältet') + (etikett ? ' ”' + etikett + '”' : '') + ': ' + orsak;
@@ -1592,12 +1593,63 @@ document.addEventListener('change', e => {
 
 
 // <details data-minns>: öppet eller stängt följer med mellan besöken, per sida (användaren 2026-10-15).
+// data-minns="nyckel" (användaren 2026-11-02): servern minns valet för personen, också nästa gång hen loggar in
+// (POST /api/konto/oppna-delar); sidan kommer redan rätt öppen eller stängd. Utan nyckel: i webbläsaren som förut.
 (() => {
-    for (const d of document.querySelectorAll('details[data-minns][id]')) {
+    const csrf = () => (document.cookie.match(/(?:^|; )csrf=([^;]+)/) || [])[1] || '';
+    for (const d of document.querySelectorAll('details[data-minns]')) {
+        const nyckel = d.dataset.minns;
+        if (nyckel) {
+            d.addEventListener('toggle', () => {
+                if (d.dataset.tyst) { delete d.dataset.tyst; return; }  // öppnad av sidan själv, inte av personen
+                const body = new URLSearchParams({nyckel, oppen: d.open ? '1' : '0'});
+                fetch('/api/konto/oppna-delar', {method: 'POST', body, headers: {'X-CSRF': csrf()}}).catch(() => {});
+            });
+            continue;
+        }
+        if (!d.id) continue;
         const k = 'diarium-oppen-' + location.pathname + '#' + d.id;
         try { const v = localStorage.getItem(k); if (v !== null) d.open = v === '1'; } catch (_) {}
         d.addEventListener('toggle', () => { try { localStorage.setItem(k, d.open ? '1' : '0'); } catch (_) {} });
     }
+})();
+
+
+// "Jag tar ärendet" på /eht (användaren 2026-11-02): kortet flyttar upp till Väntar på dig och får sina uppgifter.
+// Sidan laddas om (HX-Refresh); kortets plats sparas innan, och efteråt glider det nya kortet från den platsen till
+// sin nya (FLIP). Med mindre rörelse i systemet (prefers-reduced-motion) lyser kortet bara upp.
+(() => {
+    const NYCKEL = 'diarium-ta-kort';
+    document.body.addEventListener('htmx:beforeRequest', e => {
+        const f = e.target.closest && e.target.closest('form[data-ta-kort]');
+        if (!f) return;
+        const r = f.closest('.ta-kort').getBoundingClientRect();
+        try { sessionStorage.setItem(NYCKEL, JSON.stringify({id: f.dataset.taKort, x: r.left, y: r.top, h: r.height, s: window.scrollY})); } catch (_) {}
+    });
+    let fore = null;
+    try { fore = JSON.parse(sessionStorage.getItem(NYCKEL) || 'null'); sessionStorage.removeItem(NYCKEL); } catch (_) {}
+    if (!fore) return;
+    const kort = document.getElementById('kort-' + fore.id);
+    if (!kort || kort.classList.contains('ta-kort')) return;
+    const del = kort.closest('details');
+    if (del && !del.open) { del.dataset.tyst = '1'; del.open = true; }
+    const flytta = () => {
+        // Samma läge på sidan som när personen klickade, så att kortet börjar där det var.
+        window.scrollTo({top: fore.s, behavior: 'instant'});
+        kort.classList.add('nyss-tagen');
+        let klar = Promise.resolve();
+        if (!LUGN.matches && kort.animate) {
+            const r = kort.getBoundingClientRect();
+            klar = kort.animate([
+                {transform: `translate(${fore.x - r.left}px, ${fore.y - r.top}px)`,
+                 clipPath: `inset(0 0 ${Math.max(0, r.height - fore.h)}px 0 round 12px)`},
+                {transform: 'translate(0, 0)', clipPath: 'inset(0 0 0 0 round 12px)'}
+            ], {duration: 650, easing: KURVA}).finished.catch(() => {});
+        }
+        klar.then(() => rulla(kort, 'center'));
+    };
+    if (document.readyState === 'complete') requestAnimationFrame(flytta);
+    else window.addEventListener('load', () => requestAnimationFrame(flytta), {once: true});
 })();
 
 
@@ -1926,7 +1978,16 @@ document.addEventListener('keydown', e => {
                 const bort = document.createElement('button');
                 bort.type = 'button'; bort.className = 'ta-bort-elev'; bort.textContent = '×';
                 bort.setAttribute('aria-label', 'Ta bort ' + v.dataset.namn); bort.title = 'Ta bort';
-                li.append(dolt, namn, bort);
+                li.append(dolt, namn);
+                // Anmälan (användaren 2026-11-02): vid varje vald person väljer anmälaren vad hen hade för del.
+                const mall = valda.dataset.delMall && document.getElementById(valda.dataset.delMall + (v.dataset.typ === 'PERSONAL' ? '-personal' : ''));
+                if (mall) {
+                    const esc = s => s.replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+                    const t = document.createElement('template');
+                    t.innerHTML = mall.innerHTML.replaceAll('__ID__', esc(id)).replaceAll('__NAMN__', esc(v.dataset.namn));
+                    li.append(t.content);
+                }
+                li.append(bort);
                 valda.append(li);
             }
             sok.value = ''; traffar.textContent = ''; sok.focus();
@@ -1937,6 +1998,76 @@ document.addEventListener('keydown', e => {
     });
     // Formuläret töms efter att ärendet har skapats: listan också.
     ruta.closest('form').addEventListener('reset', () => { valda.textContent = ''; traffar.textContent = ''; });
+})();
+
+// Ett formulär i steg (form[data-stegvis], anmal.html; användaren 2026-11-02: "så lite information på en gång som
+// möjligt"). En fråga i taget med Nästa och Tillbaka; Nästa kontrollerar bara stegets obligatoriska fält. Steg med
+// data-extra nås bara med Ändra (data-ga-till) från sammanfattningen. Utan JavaScript syns alla stegen.
+(() => {
+    const form = document.querySelector('form[data-stegvis]');
+    if (!form) return;
+    const steg = [...form.querySelectorAll('[data-steg]')];
+    const huvud = steg.filter(s => !s.hasAttribute('data-extra')).map(s => s.dataset.steg);
+    const rad = document.querySelector('[data-stegrad]');
+    document.querySelectorAll('[data-bara-js]').forEach(e => { e.hidden = false; });
+    form.classList.add('stegvis-pa');
+    let nu = null;
+    const text = el => (el ? el.textContent.replace(/\s+/g, ' ').trim() : '');
+    const sammanfatta = () => {
+        const s = (k, v) => { const dd = form.querySelector('[data-sammanfatta="' + k + '"]'); if (dd) dd.textContent = v || '–'; };
+        const vad = form.querySelector('[name=vad]');
+        s('vad', vad && vad.value.trim().length > 220 ? vad.value.trim().slice(0, 220) + ' …' : vad && vad.value.trim());
+        const vald = n => form.querySelector('input[name="' + n + '"]:checked');
+        s('allvar', vald('allvar') && text(vald('allvar').closest('label')));
+        const lost = vald('lost'), dag = form.querySelector('[name=uppfoljning]');
+        s('lost', lost ? text(lost.closest('label')) + (lost.hasAttribute('data-upphort') || !dag || !dag.value ? '' : '. Du följer upp ' + dag.value + '.') : '');
+        const personer = [...form.querySelectorAll('.valda-elever li')].map(li => {
+            const d = li.querySelector('.del-val input:checked');
+            return text(li.querySelector('span')) + (d ? ' (' + text(d.closest('label')).toLowerCase() + ')' : '');
+        });
+        s('personer', personer.length ? personer.join(', ') : 'Ingen vald. Namnen i texten räcker.');
+    };
+    const visa = (namn, fokus = true) => {
+        nu = namn;
+        steg.forEach(s => s.classList.toggle('aktiv', s.dataset.steg === namn));
+        if (rad) {
+            const i = huvud.indexOf(namn);
+            rad.querySelectorAll('li').forEach(li => {
+                const j = huvud.indexOf(li.dataset.for);
+                li.classList.toggle('klar', i >= 0 && j < i);
+                if (li.dataset.for === namn) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
+            });
+        }
+        if (form.querySelector('[data-sammanfatta]') && namn === 'granska') sammanfatta();
+        if (fokus) {
+            const r = form.querySelector('[data-steg="' + namn + '"] .stegvis-rubrik');
+            if (r) { r.focus({preventScroll: true}); }
+            const topp = (rad || form).getBoundingClientRect().top + window.scrollY - 90;
+            if (window.scrollY > topp) window.scrollTo({top: topp, behavior: 'smooth'});
+        }
+    };
+    // Stegets obligatoriska fält som syns; det första som saknas visar webbläsarens egen ruta.
+    const giltigt = namn => {
+        for (const el of form.querySelectorAll('[data-steg="' + namn + '"] [required]')) {
+            if (el.disabled || (el.type !== 'radio' && !el.offsetParent)) continue;
+            if (!el.checkValidity()) { el.reportValidity(); return false; }
+        }
+        return true;
+    };
+    form.addEventListener('click', e => {
+        const fram = e.target.closest('[data-steg-fram]'), bak = e.target.closest('[data-steg-bak]'), till = e.target.closest('[data-ga-till]');
+        if (fram) { if (giltigt(nu)) visa(huvud[Math.min(huvud.indexOf(nu) + 1, huvud.length - 1)]); }
+        else if (bak) visa(huvud[Math.max(huvud.indexOf(nu) - 1, 0)]);
+        else if (till) { if (!huvud.includes(nu) && !giltigt(nu)) return; visa(till.dataset.gaTill); }
+    });
+    // Enter i ett enradsfält går vidare i stället för att skicka formuläret för tidigt.
+    form.addEventListener('keydown', e => {
+        if (e.key !== 'Enter' || e.target.tagName !== 'INPUT' || ['search', 'email'].includes(e.target.type)) return;
+        if (e.target.closest('[data-steg]') && nu !== huvud[huvud.length - 1]) { e.preventDefault(); form.querySelector('.aktiv [data-steg-fram], .aktiv [data-ga-till]')?.click(); }
+    });
+    // Fel från servern: börja i steget med felet.
+    const fel = form.querySelector('[aria-invalid=true], .fel');
+    visa(fel ? fel.closest('[data-steg]').dataset.steg : huvud[0], !!fel);
 })();
 
 // Bläddra per klass: den valda klassen är markerad (aria-pressed).

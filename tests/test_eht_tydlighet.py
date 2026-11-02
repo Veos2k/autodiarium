@@ -70,10 +70,12 @@ def test_nytt_elevarende_star_bland_de_oppna(env):
     client, db = env
     logga_in(client, "EHT")
     s = _sida(client, "/eht")
-    ny = s.select_one("section#arenden > details#ny.lagg-till-del")
+    # Ändrat medvetet (användaren 2026-11-02): listorna är hopfällda, så Nytt elevärende står för sig överst, alltid
+    # synligt. Varje lista är en egen hopfällbar del.
+    ny = s.select_one("main .eht-ny-ram > details#ny.lagg-till-del")
     assert ny is not None and ny.select_one("summary").get_text(strip=True) == "Nytt elevärende"
     assert ny.select_one('form[hx-post="/api/arenden"] #ny-rubrik')
-    assert [x.get("id") for x in s.select("main section.kort.eht-sektion")] == ["vantar", "arenden"]
+    assert [x.get("id") for x in s.select("main details.kort.eht-sektion")] == ["vantar", "arenden"]
 
 
 def test_renskriv_och_fel_vid_faltet_i_app_js():

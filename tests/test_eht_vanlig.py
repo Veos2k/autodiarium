@@ -155,7 +155,12 @@ def test_anmalaren_valjer_elever_och_personal_med_lanken(env, mejl, monkeypatch)
     assert "Skriv namnet i texten" in client.get(lank + "/personer?q=Zzzz").text
     hanna = rader(db, "SELECT id FROM person WHERE namn = 'Hanna Holm'")
     karl = rader(db, "SELECT id FROM person WHERE namn = 'Karl Kurator'")
+    # Ändrat medvetet (användaren 2026-11-02): varje vald person har en del i det som hände. Utan den skickas inget.
     r = client.post(lank, data={**ANMALAN, "person_id": [str(hanna), str(karl), "nej"]})
+    assert r.status_code == 400
+    assert "har för del i det som hände" in BeautifulSoup(r.text, "html.parser").find(id="fel-personer").get_text()
+    r = client.post(lank, data={**ANMALAN, "person_id": [str(hanna), str(karl), "nej"], f"del-{hanna}": "UTSATT",
+                                f"del-{karl}": "ANNAN"})
     assert r.status_code == 200
     aid = _aid(db, r)
     namn = {x[0] for x in sqlite3.connect(db).execute(
@@ -345,6 +350,15 @@ def test_planen_mot_krankande_behandling(env):
         c.execute("UPDATE styrdokument SET registrerad_at = ?", ((nu - timedelta(days=400)).isoformat(timespec="seconds"),))
     c.close()
     assert "ses över nu" in BeautifulSoup(client.get("/eht").text, "html.parser").find(id="plan-varning").get_text()
+    # Användaren 2026-11-02: från Elevärenden fanns ingen väg tillbaka. Inloggad syns menyn och länken tillbaka.
+    s = BeautifulSoup(client.get("/plan-mot-krankande-behandling").text, "html.parser")
+    assert s.select_one(".tillbaka-nav a")["href"] == "/eht" and s.select_one("nav a[href='/eht']")
+    logga_in(client, "REVISOR")
+    s = BeautifulSoup(client.get("/plan-mot-krankande-behandling").text, "html.parser")
+    assert s.select_one(".tillbaka-nav a")["href"] == "/" and s.select_one(".plan-text"), "fel roll: startsidan"
+    client.cookies.clear()
+    s = BeautifulSoup(client.get("/plan-mot-krankande-behandling").text, "html.parser")
+    assert s.select_one(".tillbaka-nav a")["href"] == "/anmal"
 
 
 def test_demons_register_gar_fran_forskolan_till_arskurs_9(env):

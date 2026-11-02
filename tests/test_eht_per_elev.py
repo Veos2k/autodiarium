@@ -72,7 +72,8 @@ def test_anmalan_om_tva_elever_blir_tva_arenden(env, monkeypatch):
     c2 = sqlite3.connect(db); c2.row_factory = sqlite3.Row
     assert "Hanna Holm knuffade" in eht_ai.underlag(c2, ids[1], 0), "AI-stödet läser anmälan också i det andra ärendet"
     # Skolans egna handlingar (formulären) länkas inte: de gäller en elev.
-    assert rader(db, "SELECT COUNT(*) FROM handling_lank l JOIN handling h ON h.id = l.handling_id WHERE h.riktning != 'INKOMMANDE'") == 0
+    # Ändrat medvetet (2026-11-02): riktningen heter INKOMMEN i hela diariet; INKOMMANDE var fel värde (klassa godtar det inte).
+    assert rader(db, "SELECT COUNT(*) FROM handling_lank l JOIN handling h ON h.id = l.handling_id WHERE h.riktning != 'INKOMMEN'") == 0
 
 
 def test_en_elev_till_far_ett_eget_arende(env):

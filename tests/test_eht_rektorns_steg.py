@@ -46,8 +46,8 @@ def test_bara_rektorn_skickar_anmalan_till_huvudmannen(env):
 
 
 def test_utredningen_fylls_i_direkt_nar_arendet_tas(env, monkeypatch):
-    """En anmälan från webben tas: AI-stödet fyller i utredningen direkt (i bakgrunden), utom frågorna. Det första
-    formuläret är redan ifyllt från anmälan och fylls inte i igen."""
+    """En anmälan från webben tas: AI-stödet fyller i utredningen direkt (i bakgrunden), utom frågorna. Sedan det
+    första formuläret (användaren 2026-11-02), fast sorteringen redan har fyllt i det som anmälan sa."""
     client, db = env
     anrop = []
     falsk_ai(monkeypatch, anrop=anrop)
@@ -63,7 +63,9 @@ def test_utredningen_fylls_i_direkt_nar_arendet_tas(env, monkeypatch):
     # samtal sedan 2026-10-25: samtal som redan har ägt rum vid händelsen fyller AI-stödet i (användaren).
     assert scheman[0] == {"samtal", "plats", "former", "grund", "vad", "bedomning", "motivering"}, "utredningen först"
     forsta = rader(db, "SELECT MIN(id) FROM arende_uppgift WHERE arende_id = ?", (aid,))
-    assert rader(db, "SELECT data FROM arende_uppgift WHERE id = ?", (forsta,)) is None, "ifyllt från anmälan redan"
+    # Ändrat medvetet (användaren 2026-11-02: "Ingenting är heller automatiskt ifyllt av AI utan jag var tvungen att
+    # själv klicka på fyll i med AI-stödet"): det första formuläret fylls också i, efter utredningen.
+    assert json.loads(rader(db, "SELECT data FROM arende_uppgift WHERE id = ?", (forsta,)))["utkast_av"] == "AI"
     s = sida(client, aid, utred)
     assert "AI-stödet har fyllt i ett förslag" in s.get_text()
 

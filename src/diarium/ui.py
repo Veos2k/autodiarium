@@ -600,6 +600,8 @@ def render_template(name, context):
             kod = params.get("klart", [""])[0]
             ctx["klart_text"] = KLART.get(kod)
     ctx.setdefault("tillbaka", _tillbaka)
+    if "minns" not in ctx:
+        ctx["minns"] = _minns(ctx.get("user"))
     if "instruktion" not in ctx:
         ctx["instruktion"] = _instruktion(ctx.get("user"))
     if not ctx.get("user") and "portal_pa" not in ctx:
@@ -616,6 +618,25 @@ def render_template(name, context):
             ctx["portal_pa"] = False
     template = jinja_env.get_template(name)
     return template.render(**ctx)
+
+
+def _minns(user):
+    """{{ "open" if minns("eht-vantar") }}: är delen öppen för personen (ui_minne, användaren 2026-11-02: "systemet ska
+    komma ihåg om man har det utfällt eller ihopfällt nästa gång man loggar in")? minns(nyckel, standard) ger standard
+    när personen inte har valt. Fel här får aldrig stoppa sidan."""
+    sparat = {}
+    if user and user.get("id"):
+        try:
+            from .api import get_db
+            conn = get_db()
+            try:
+                sparat = {r[0]: bool(r[1]) for r in conn.execute(
+                    "SELECT nyckel, oppen FROM ui_minne WHERE anvandare_id = ?", (user["id"],))}
+            finally:
+                conn.close()
+        except Exception:
+            sparat = {}
+    return lambda nyckel, standard=False: sparat.get(nyckel, standard)
 
 
 def _instruktion(user):
@@ -1841,11 +1862,21 @@ def register_ui_routes(app):
                     "id": v["arende_id"], "arende_nr": v["arende_nr"], "rubrik": v["rubrik"], "typ": v["typ"],
                     "alla": v["alla"], "klara": v["klara"], "uppgifter": [], "elever": []})
                 g["uppgifter"].append(v)
+            # Ett ärende personen ansvarar för står här också när hen inte har någon uppgift i det (användaren
+            # 2026-11-02: när man tar ett ärende flyttar det upp till ens egen lista, också om typen saknar fasta steg).
+            for r in conn.execute(
+                    f"SELECT a.id, a.arende_nr, a.rubrik, a.typ, "
+                    f"(SELECT COUNT(*) FROM arende_uppgift x WHERE x.arende_id = a.id) AS alla, "
+                    f"(SELECT COUNT(*) FROM arende_uppgift x WHERE x.arende_id = a.id AND x.klar_at IS NOT NULL) AS klara "
+                    f"FROM arende a WHERE a.tilldelad_id = ? AND a.status = 'OPPEN' AND a.typ IN ({typer}) ORDER BY a.id",
+                    (user["id"], *ELEVARENDE_TYPER)):
+                if r["id"] not in vantar_grupper:
+                    vantar_grupper[r["id"]] = {**dict(r), "uppgifter": [], "elever": []}
             vantar_grupper = list(vantar_grupper.values())
             if vantar_grupper:
                 for r in conn.execute(
                         "SELECT d.arende_id, d.namn, COALESCE(pe.klass, d.enhet) AS klass FROM arende_deltagare d "
-                        "LEFT JOIN person pe ON pe.id = d.person_id WHERE d.roll = 'ELEV' AND d.arende_id IN "
+                        "LEFT JOIN person pe ON pe.id = d.person_id WHERE d.roll = 'ELEV' AND COALESCE(d.del_roll, 'UTSATT') = 'UTSATT' AND d.arende_id IN "
                         f"({','.join('?' * len(vantar_grupper))}) ORDER BY d.id", [g["id"] for g in vantar_grupper]):
                     next(g for g in vantar_grupper if g["id"] == r["arende_id"])["elever"].append(dict(r))
             # En enstaka kränkning hanterar anmälaren själv (eht_vanlig, användaren 2026-11-01): den står inte bland
@@ -1861,6 +1892,21 @@ def register_ui_routes(app):
             for x in vanliga:
                 x["lage"] = _vanlig.lage_text(conn, x["id"])
                 x.pop("anmalan_data")
+            # Ärendena som ingen har tagit ser ut som de egna, utan uppgifter (användaren 2026-11-02): eleven syns, och
+            # när någon tar ärendet flyttar kortet upp till Väntar på dig.
+            if utan:
+                for r in conn.execute(
+                        "SELECT d.arende_id, d.namn, COALESCE(pe.klass, d.enhet) AS klass FROM arende_deltagare d "
+                        "LEFT JOIN person pe ON pe.id = d.person_id WHERE d.roll = 'ELEV' AND COALESCE(d.del_roll, 'UTSATT') = 'UTSATT' "
+                        f"AND d.arende_id IN ({','.join('?' * len(utan))}) ORDER BY d.id", [a["id"] for a in utan]):
+                    next(a for a in utan if a["id"] == r["arende_id"]).setdefault("elever", []).append(dict(r))
+                from .service import stockholm_now as _nu
+                idag = _nu().date()
+                for a in utan:
+                    try:
+                        a["dagar"] = (idag - datetime.fromisoformat(str(a["oppnad_at"])[:10]).date()).days
+                    except (TypeError, ValueError):
+                        a["dagar"] = None
             # Villkoren för listan. Användarens text hamnar aldrig i SQL-strängen, bara som parametrar.
             villkor = [f"a.typ IN ({typer})"]
             param = list(ELEVARENDE_TYPER)
@@ -1900,19 +1946,30 @@ def register_ui_routes(app):
             if arenden:
                 for r in conn.execute(
                         "SELECT d.arende_id, d.namn, COALESCE(pe.klass, d.enhet) AS klass FROM arende_deltagare d "
-                        "LEFT JOIN person pe ON pe.id = d.person_id WHERE d.roll = 'ELEV' AND d.arende_id IN "
+                        "LEFT JOIN person pe ON pe.id = d.person_id WHERE d.roll = 'ELEV' AND COALESCE(d.del_roll, 'UTSATT') = 'UTSATT' AND d.arende_id IN "
                         f"({','.join('?' * len(arenden))}) ORDER BY d.id", [a["id"] for a in arenden]):
                     elever.setdefault(r["arende_id"], []).append(dict(r))
             for a in arenden:
                 a["kvar"] = _dag_kvar(a["nasta"])
                 a["elever"] = elever.get(a["id"], [])
+            # Det viktigaste syns i rubriken också när listan är hopfälld (användaren 2026-11-02): hur många, och det
+            # som är försenat eller ska vara klart i dag.
+            def _niva(rader, niva):
+                return sum(1 for x in rader if x.get("kvar") and x["kvar"]["niva"] == niva)
+            tal = {
+                "vantar_sena": _niva(vantar, "fel"), "vantar_idag": _niva(vantar, "varning"),
+                "utan_aldsta": max((a.get("dagar") or 0 for a in utan), default=0),
+                "oppna_sena": _niva([a for a in arenden if a["status"] == "OPPEN"], "fel"),
+                "oppna": sum(1 for a in arenden if a["status"] == "OPPEN"),
+                "oppna_utan": sum(1 for a in arenden if a["status"] == "OPPEN" and not a["tilldelad_id"]),
+            }
             ar_koder = [r[0] for r in conn.execute(
                 f"SELECT DISTINCT substr(a.oppnad_at, 1, 4) FROM arende a WHERE a.typ IN ({typer}) "
                 "AND a.oppnad_at IS NOT NULL AND substr(a.oppnad_at, 1, 4) <> '' ORDER BY 1 DESC", ELEVARENDE_TYPER)]
             namn = {r[0]: r[1] for r in conn.execute("SELECT id, namn FROM anvandare")}
             html = render_template("eht.html", {
                 "active": "eht", "user": user, "vantar": vantar, "vantar_grupper": vantar_grupper, "utan": utan,
-                "arenden": arenden, "vanliga": vanliga, "plan": _plan_lage(conn),
+                "arenden": arenden, "vanliga": vanliga, "plan": _plan_lage(conn), "tal": tal,
                 "namn": namn, "typer": {k: ARENDE_TYPER[k] for k in ELEVARENDE_TYPER},
                 "sokt": sokt, "q": q, "typ": typ, "status": status, "ar": ar, "ansvarig": ansvarig,
                 "ar_koder": ar_koder, "ansvariga": _eht_ansvariga(conn), "antal": len(arenden),
@@ -1989,10 +2046,15 @@ def register_ui_routes(app):
             _forslag = deltagar_forslag(conn, a)
             # I den ordning de ska göras, också de som är gjorda, med ett nummer (användaren 2026-10-23: markera
             # tydligt i vilken ordning uppgifterna fylls i). Den första som inte är gjord är nästa.
-            uppgifter = sorted(uppgift_lista(conn, id), key=lambda u: (u["tidsmal_at"] or "9999", u["id"]))
+            # Användaren 2026-11-02: typens steg i mallens ordning, och ett steg väntar på stegen före (uppgift_vantar_pa).
+            from .service import uppgifter_i_ordning, uppgift_vantar_pa
+            uppgifter = uppgifter_i_ordning(conn, id)
             # Rektorns steg (anmälan till huvudmannen) är aldrig nästa för någon annan (användaren 2026-10-24).
             from .eht_mallar import bara_rektorn
-            nasta = next((u["id"] for u in uppgifter if not u["klar_at"] and not bara_rektorn(u["mall"], user)), None)
+            for u in uppgifter:
+                u["vantar"] = [] if u["klar_at"] else uppgift_vantar_pa(conn, id, u["id"])
+            nasta = next((u["id"] for u in uppgifter if not u["klar_at"] and not bara_rektorn(u["mall"], user)
+                          and not u["vantar"]), None)
             for n, u in enumerate(uppgifter, 1):
                 u["steg"], u["nasta"] = n, u["id"] == nasta
                 u["rektorns"] = bara_rektorn(u["mall"], user)
@@ -2039,13 +2101,18 @@ def register_ui_routes(app):
                 "oppna": sum(1 for u in uppgifter if not u["klar_at"]), "handlingar": handlingar,
                 "deltagar_roller": DELTAGAR_ROLLER, "ansvariga": _eht_ansvariga(conn), "namn": namn,
                 "klasser": _klasser(conn),
+                # Delen i det som hände (användaren 2026-11-02).
+                "del_val_elev": _eht.anmal_del_roller("ANNAT" if a["typ"] != "KRANKNING" else "", "ELEV"),
+                "del_val_personal": _eht.anmal_del_roller("", "PERSONAL"),
                 "riktningar": _skapa.RIKTNINGAR, "anteckningar": _skapa.ANTECKNINGAR,
                 "idag": datetime.now(ZoneInfo("Europe/Stockholm")).strftime("%Y-%m-%d"),
                 "forslag_avslut": _sammanfattning(uppgifter)[:500],
                 "oklara": _forslag[0], "vh_forslag": _forslag[1],
                 "handelse": handelse, "eget": eget, "anm": anm, "anm_rader": anm_rader,
                 "anm_oro": anm.get("sort_nyckel") in _eht.ANMAL_OROSANMALAN, "delat": request.query_params.get("delat", "").isdigit(),
-                "antal_elever": sum(1 for d in deltagar_lista(conn, id) if d["roll"] == "ELEV"),
+                # Bara de utsatta eleverna: de som utsatte någon eller såg det står med i ärendet (2026-11-02).
+                "antal_elever": sum(1 for d in deltagar_lista(conn, id) if d["roll"] == "ELEV"
+                                    and (d["del_roll"] or "UTSATT") == "UTSATT"),
                 # Huvudmannen (2026-10-24 kväll): rektorns anmälan och larmen.
                 # Larmet syns som en symbol i rutan Anmälan till huvudmannen (användaren 2026-10-25), och lagkrav säger
                 # om lagen kräver en anmälan (True), inte (False) eller om det inte står vad kränkningen gäller (None).

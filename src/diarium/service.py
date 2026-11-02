@@ -359,6 +359,72 @@ def validate_beskrivning(beskrivning, handling=None):
     return fel
 
 
+# Sekretess i elevärenden (användaren 2026-11-02, UX-genomgången): varje handling i ett elevärende har minst OSL 23:2
+# andra stycket (särskilt elevstöd, kränkande behandling). AI-stödet får lägga till en markering, men bara en människa
+# får ta bort en. Ett skollagrum som redan står där (förskola 23:1, elevhälsan 23:2, fritidshem 23:3, skolsköterskan
+# 25:1) räcker: det är mer precist.
+SKOLANS_LAGRUM = ("OSL 23:1", "OSL 23:2", "OSL 23:2 st.2", "OSL 23:3", "OSL 25:1")
+ELEVARENDE_LAGRUM = "OSL 23:2 st.2"
+
+
+def elevarende_lagrum(conn, arende_id, lagrum):
+    """lagrum, med ELEVARENDE_LAGRUM tillagt när ärendet är ett elevärende och inget skollagrum står där."""
+    lagrum = list(lagrum or [])
+    if not arende_id or set(lagrum) & set(SKOLANS_LAGRUM):
+        return lagrum
+    a = conn.execute("SELECT typ FROM arende WHERE id = ?", (arende_id,)).fetchone()
+    return lagrum + [ELEVARENDE_LAGRUM] if a and a["typ"] in ELEVARENDE_TYPER else lagrum
+
+
+def sekretess_golv(conn, handling_id, aktor=("SYSTEM", None)):
+    """Ge handlingen elevärendets sekretess (elevarende_lagrum), om en människa inte redan har bestämt markeringen.
+    Körs inne i en transaktion eller för sig. Returnerar True om markeringen ändrades."""
+    h = conn.execute("SELECT arende_id, sekretess_lagrum FROM handling WHERE id = ?", (handling_id,)).fetchone()
+    if not h or not h["arende_id"] or "sekretess_lagrum" in person_satta_falt(conn, handling_id):
+        return False
+    fore = json.loads(h["sekretess_lagrum"] or "[]")
+    efter = elevarende_lagrum(conn, h["arende_id"], fore)
+    if efter == fore:
+        return False
+    conn.execute("UPDATE handling SET sekretess_lagrum = ? WHERE id = ?", (json.dumps(efter), handling_id))
+    logg(conn, aktor[0], "UPDATE", "handling", handling_id, fore=json.dumps({"sekretess_lagrum": fore}),
+         efter=json.dumps({"sekretess_lagrum": efter}), orsak="Handling i ett elevärende: minst OSL 23:2 andra stycket",
+         aktor_id=aktor[1])
+    return True
+
+
+def arv_fran_arendet(conn, handling_id, arende_id, aktor=("SYSTEM", None)):
+    """En handling som kommer in till ett befintligt ärende utan att någon klassar den (anmälarens komplettering och
+    uppföljning) får ärendets process, allmänna status och sekretess, som anmälan (användaren 2026-11-02). Källan är
+    ärendets första klassade handling, annars ärendets process. Sekretessen läggs till, aldrig bort."""
+    k = conn.execute("SELECT process_kod, allman_status, sekretess_lagrum FROM handling WHERE arende_id = ? AND id <> ? "
+                     "AND process_kod IS NOT NULL AND makulerad_at IS NULL ORDER BY id LIMIT 1",
+                     (arende_id, handling_id)).fetchone()
+    a = conn.execute("SELECT process_kod FROM arende WHERE id = ?", (arende_id,)).fetchone()
+    process = (k and k["process_kod"]) or (a and a["process_kod"])
+    h = conn.execute("SELECT * FROM handling WHERE id = ?", (handling_id,)).fetchone()
+    if not h:
+        return
+    lagrum = list(dict.fromkeys(json.loads(h["sekretess_lagrum"] or "[]") + json.loads((k and k["sekretess_lagrum"]) or "[]")))
+    lagrum = elevarende_lagrum(conn, arende_id, lagrum)
+    status = (k and k["allman_status"]) or h["allman_status"]
+    if h["inkom_at"]:
+        try:
+            if fore_2027(datetime.fromisoformat(h["inkom_at"])):
+                status = "FORE_2027"
+        except ValueError:
+            pass
+    andrat = {"process_kod": process or h["process_kod"], "allman_status": status, "sekretess_lagrum": lagrum}
+    bevaras = berakna_bevaras_till(conn, andrat["process_kod"], h["inkom_at"] or h["upprattad_at"]) \
+        if andrat["process_kod"] else h["bevaras_till"]
+    with conn:
+        conn.execute("UPDATE handling SET process_kod = ?, allman_status = ?, sekretess_lagrum = ?, bevaras_till = ? "
+                     "WHERE id = ?", (andrat["process_kod"], status, json.dumps(lagrum) if lagrum else None, bevaras,
+                                      handling_id))
+        logg(conn, aktor[0], "UPDATE", "handling", handling_id, efter=json.dumps(andrat, ensure_ascii=False),
+             orsak="Samma process, status och sekretess som ärendet", aktor_id=aktor[1])
+
+
 def person_satta_falt(conn, handling_id):
     """Fälten i en handling som en människa har fyllt i eller ändrat (enligt loggen). Nyckeln datum betyder
     inkom_at eller upprattad_at."""
@@ -411,7 +477,9 @@ def klassa(conn, handling_id, avsikt, allman_status, process_kod,
     # Det som en människa redan har fyllt i (på Skapa, i en tjänsteanteckning eller i formuläret) skriver AI:n aldrig
     # över: det är fakta, eller ett val som någon har gjort. AI:n föreslår bara resten (beslut av användaren 2026-09-27).
     person = person_satta_falt(conn, handling_id)
-    if "riktning" in person:
+    # Det som kom in via webbformulären för anmälan (kanal WEBB: anmälan, komplettering, uppföljning) kom alltid in
+    # utifrån: AI-stödet gjorde två kompletteringar till upprättade (UX-genomgången 2026-11-02).
+    if "riktning" in person or (row["kanal"] == "WEBB" and row["riktning"] == "INKOMMEN"):
         riktning = row["riktning"]
     if "avsandare" in person:
         avsandare = row["avsandare"]
@@ -434,6 +502,9 @@ def klassa(conn, handling_id, avsikt, allman_status, process_kod,
         upprattad_av = row["upprattad_av"]
     elif riktning != "UPPRATTAD":
         upprattad_av = None
+    # Elevärende: minst OSL 23:2 andra stycket, om ingen människa har bestämt markeringen (användaren 2026-11-02).
+    if "sekretess_lagrum" not in person:
+        sekretess_lagrum = elevarende_lagrum(conn, row["arende_id"], sekretess_lagrum)
     # En beskrivning som döljs sedan tidigare ska fortsätta döljas tills registratorn skriver om den (ej AI:n).
     if "beskrivning" in json.loads(row["sekretess_falt"] or "[]"):
         sekretess_falt = sorted(set(sekretess_falt or []) | {"beskrivning"})
@@ -1071,6 +1142,7 @@ def handling_koppla(conn, handling_id, arende_id, aktor=("SYSTEM", None)):
         logg(conn, aktor[0], "UPDATE", "handling", handling_id,
              efter=json.dumps({"arende_id": arende_id}),
              aktor_id=aktor[1])
+        sekretess_golv(conn, handling_id)  # i ett elevärende: minst OSL 23:2 andra stycket (2026-11-02)
 
 
 def begaran_ingen(conn, begaran_id, skal, aktor=("ANVANDARE", None)):
@@ -3770,6 +3842,19 @@ def arende_andra(conn, arende_id, rubrik=None, process_kod=None, aktor=("SYSTEM"
 
 DELTAGAR_ROLLER = {"ELEV": "Elev", "VARDNADSHAVARE": "Vårdnadshavare", "PERSONAL": "Personal",
                    "MOTPART": "Motpart", "ENHET": "Enhet", "KLASS": "Klass"}
+# Elevens (eller personalens) del i händelsen (användaren 2026-11-02, ärende 2026-0021: två elever som knuffade blev
+# var sitt "utsatt"-ärende). Tomt betyder den det gäller. Bara den det gäller får ett eget elevärende; de andra står med
+# i ärendet med sin del.
+DEL_ROLLER = {"UTSATT": "Utsatt", "UTOVARE": "Utsatte någon", "ANNAN": "Såg det eller var med"}
+# SQL: ärendets egen elev (den det gäller), inte de andra eleverna i händelsen.
+ARENDETS_ELEV = "roll = 'ELEV' AND COALESCE(del_roll, 'UTSATT') = 'UTSATT'"
+
+
+def del_text(del_roll, typ=None):
+    """Delen i händelsen i text. Utsatt heter "Den det gäller" när ärendet inte är en kränkning (oro, frånvaro)."""
+    if not del_roll or del_roll == "UTSATT":
+        return "Utsatt" if typ in (None, "KRANKNING") else "Den det gäller"
+    return DEL_ROLLER.get(del_roll, del_roll)
 
 
 class ArendeStangt(ValueError):
@@ -3896,7 +3981,7 @@ def handelse_arenden(conn, arende_id):
         return []
     return [dict(r) for r in conn.execute(
         "SELECT a.id, a.arende_nr, a.status, (SELECT GROUP_CONCAT(d.namn, ', ') FROM arende_deltagare d "
-        "WHERE d.arende_id = a.id AND d.roll = 'ELEV') AS elever FROM arende a WHERE a.id = ? OR a.handelse_id = ? "
+        "WHERE d.arende_id = a.id AND d.roll = 'ELEV' AND COALESCE(d.del_roll, 'UTSATT') = 'UTSATT') AS elever FROM arende a WHERE a.id = ? OR a.handelse_id = ? "
         "ORDER BY a.id", (h[0], h[0]))]
 
 
@@ -3929,7 +4014,7 @@ def eget_elevarende(conn, arende_id, aktor=("SYSTEM", None)):
         logg(conn, aktor[0], "UPDATE", "arende", ny, efter=json.dumps({"handelse_id": hid}),
              orsak="Ett eget elevärende för varje elev i händelsen (sekretess)", aktor_id=aktor[1])
         for (h_id,) in conn.execute(
-                "SELECT id FROM handling WHERE arende_id = ? AND riktning = 'INKOMMANDE' AND makulerad_at IS NULL "
+                "SELECT id FROM handling WHERE arende_id = ? AND riktning = 'INKOMMEN' AND makulerad_at IS NULL "
                 "AND gallrad_at IS NULL UNION SELECT handling_id FROM handling_lank WHERE arende_id = ?", (a["id"], a["id"])).fetchall():
             conn.execute("INSERT OR IGNORE INTO handling_lank (handling_id, arende_id, lankad_at) VALUES (?, ?, ?)", (h_id, ny, nu))
             logg(conn, aktor[0], "CREATE", "handling_lank", h_id, efter=json.dumps({"arende_id": ny}),
@@ -3940,12 +4025,12 @@ def eget_elevarende(conn, arende_id, aktor=("SYSTEM", None)):
 def _elevens_arende(conn, arende_id, person_id, namn, aktor):
     """Ärendet där en elev ska stå: det här om det inte har någon elev än, ett ärende i händelsen där eleven redan
     står, annars ett nytt ärende i samma händelse (eget_elevarende)."""
-    elev = conn.execute("SELECT person_id, namn FROM arende_deltagare WHERE arende_id = ? AND roll = 'ELEV' LIMIT 1",
+    elev = conn.execute(f"SELECT person_id, namn FROM arende_deltagare WHERE arende_id = ? AND {ARENDETS_ELEV} LIMIT 1",
                         (arende_id,)).fetchone()
     if not elev:
         return arende_id
     for a in handelse_arenden(conn, arende_id):
-        d = conn.execute("SELECT person_id, namn FROM arende_deltagare WHERE arende_id = ? AND roll = 'ELEV' LIMIT 1",
+        d = conn.execute(f"SELECT person_id, namn FROM arende_deltagare WHERE arende_id = ? AND {ARENDETS_ELEV} LIMIT 1",
                          (a["id"],)).fetchone()
         if d and ((person_id and d["person_id"] == person_id) or (not person_id and not d["person_id"] and d["namn"] == namn)):
             return a["id"]
@@ -3961,7 +4046,7 @@ def dela_per_elev(conn, arende_id, aktor=("SYSTEM", None)):
     typ = _oppet_arende(conn, arende_id)
     if typ not in ELEVARENDE_TYPER:
         raise ValueError("Bara ett elevärende delas per elev.")
-    elever = conn.execute("SELECT id, person_id FROM arende_deltagare WHERE arende_id = ? AND roll = 'ELEV' ORDER BY id",
+    elever = conn.execute(f"SELECT id, person_id FROM arende_deltagare WHERE arende_id = ? AND {ARENDETS_ELEV} ORDER BY id",
                           (arende_id,)).fetchall()
     nya = []
     for e in elever[1:]:
@@ -3980,7 +4065,7 @@ def dela_per_elev(conn, arende_id, aktor=("SYSTEM", None)):
     return nya
 
 
-def deltagare_lagg_till(conn, arende_id, roll, namn, enhet=None, aktor=("SYSTEM", None), person_id=None):
+def deltagare_lagg_till(conn, arende_id, roll, namn, enhet=None, aktor=("SYSTEM", None), person_id=None, del_roll=None):
     """Lägg till en deltagare i ärendet. person_id kopplar deltagaren till skolregistret (Elevkortet). AI-stödet får
     lägga till deltagare (användaren 2026-10-21); raden loggas med AI som aktör. Namnet får bara stå i den här tabellen – därför skrivs det inte i loggraden heller,
     som en utomstående (revisorn) kan se. Skyddad identitet markeras inte (beslut av användaren 2026-10-21): eleven
@@ -3988,30 +4073,61 @@ def deltagare_lagg_till(conn, arende_id, roll, namn, enhet=None, aktor=("SYSTEM"
     i tabellen men är alltid 0.
 
     En elev i ett elevärende som redan har en elev hamnar i ett eget ärende i samma händelse (_elevens_arende).
-    Raden i arende_deltagare säger vilket ärende det blev."""
+    Raden i arende_deltagare säger vilket ärende det blev. del_roll (DEL_ROLLER): en elev som utsatte någon eller som
+    såg det får inget eget ärende; den står med i ärendet (användaren 2026-11-02)."""
     typ = _oppet_arende(conn, arende_id)
     if str(roll) not in DELTAGAR_ROLLER:
         raise ValueError("Välj en roll i listan.")
+    del_roll = del_roll or None
+    if del_roll is not None and (del_roll not in DEL_ROLLER or str(roll) not in ("ELEV", "PERSONAL")):
+        raise ValueError("Välj vad personen har för del i det som hände.")
     namn = " ".join(str(namn or "").split())
     if not namn:
         raise ValueError("Skriv deltagarens namn.")
     enhet = " ".join(str(enhet or "").split()) or None
-    if str(roll) == "ELEV" and typ in ELEVARENDE_TYPER:
+    if str(roll) == "ELEV" and typ in ELEVARENDE_TYPER and del_roll in ("UTOVARE", "ANNAN"):
+        handelse = [a["id"] for a in handelse_arenden(conn, arende_id)]
+        finns = conn.execute(f"SELECT id FROM arende_deltagare WHERE roll = 'ELEV' AND arende_id IN ({','.join('?' * len(handelse))}) "
+                             "AND (person_id = ? OR (person_id IS NULL AND ? IS NULL AND namn = ?))",
+                             (*handelse, person_id, person_id, namn)).fetchone()
+        if finns:
+            return finns[0]  # eleven är redan med i händelsen
+    elif str(roll) == "ELEV" and typ in ELEVARENDE_TYPER:
         arende_id = _elevens_arende(conn, arende_id, person_id, namn, aktor)
-        finns = conn.execute("SELECT id FROM arende_deltagare WHERE arende_id = ? AND roll = 'ELEV' AND "
+        finns = conn.execute(f"SELECT id FROM arende_deltagare WHERE arende_id = ? AND {ARENDETS_ELEV} AND "
                              "(person_id = ? OR (person_id IS NULL AND ? IS NULL AND namn = ?))",
                              (arende_id, person_id, person_id, namn)).fetchone()
         if finns:
             return finns[0]  # eleven står redan i sitt ärende i händelsen
     with conn:
         cur = conn.execute(
-            "INSERT INTO arende_deltagare (arende_id, roll, namn, enhet, tillagd_av, tillagd_at, person_id) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (arende_id, str(roll), namn, enhet, aktor[1], stockholm_now().isoformat(), person_id))
+            "INSERT INTO arende_deltagare (arende_id, roll, namn, enhet, tillagd_av, tillagd_at, person_id, del_roll) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (arende_id, str(roll), namn, enhet, aktor[1], stockholm_now().isoformat(), person_id, del_roll))
         logg(conn, aktor[0], "CREATE", "arende_deltagare", cur.lastrowid,
-             efter=json.dumps({"roll": str(roll), "enhet": enhet, "person_id": person_id}, ensure_ascii=False),
+             efter=json.dumps({"roll": str(roll), "enhet": enhet, "person_id": person_id,
+                               **({"del_roll": del_roll} if del_roll else {})}, ensure_ascii=False),
              kanal="arende_deltagare", aktor_id=aktor[1])
     return cur.lastrowid
+
+
+def deltagare_del_satt(conn, arende_id, deltagare_id, del_roll, aktor=("SYSTEM", None)):
+    """Ändra en elevs eller en personals del i händelsen (DEL_ROLLER), till exempel när anmälaren valde fel (användaren
+    2026-11-02: "hur ändrar man den om den inte stämmer"). Eleverna flyttas inte mellan ärendena: blir två elever
+    utsatta i samma ärende visar ärendet knappen Dela upp."""
+    _oppet_arende(conn, arende_id)
+    if del_roll not in DEL_ROLLER:
+        raise ValueError("Välj vad personen har för del i det som hände.")
+    d = conn.execute("SELECT id, roll, del_roll FROM arende_deltagare WHERE id = ? AND arende_id = ?",
+                     (deltagare_id, arende_id)).fetchone()
+    if not d:
+        raise LookupError("Deltagaren finns inte i ärendet.")
+    if d["roll"] not in ("ELEV", "PERSONAL"):
+        raise ValueError("Bara elever och personal har en del i det som hände.")
+    with conn:
+        conn.execute("UPDATE arende_deltagare SET del_roll = ? WHERE id = ?", (del_roll, deltagare_id))
+        logg(conn, aktor[0], "UPDATE", "arende_deltagare", deltagare_id, fore=json.dumps({"del_roll": d["del_roll"]}),
+             efter=json.dumps({"del_roll": del_roll}), kanal="arende_deltagare", aktor_id=aktor[1])
 
 
 def uppgift_lagg_till(conn, arende_id, text, ansvarig=None, tidsmal_at=None, aktor=("SYSTEM", None)):
@@ -4058,7 +4174,7 @@ def uppgift_lagg_till(conn, arende_id, text, ansvarig=None, tidsmal_at=None, akt
 def deltagar_lista(conn, arende_id):
     """Deltagarna i ärendet, i den ordning de lades till. Namnet får bara stå här (db.py)."""
     return [dict(r) for r in conn.execute(
-        "SELECT d.id, d.roll, d.namn, d.enhet, d.tillagd_at, d.person_id, COALESCE(p.skydd, 0) AS skydd "
+        "SELECT d.id, d.roll, d.namn, d.enhet, d.tillagd_at, d.person_id, COALESCE(p.skydd, 0) AS skydd, d.del_roll "
         "FROM arende_deltagare d LEFT JOIN person p ON p.id = d.person_id "
         "WHERE d.arende_id = ? ORDER BY d.id", (arende_id,))]
 
@@ -4119,14 +4235,60 @@ def arende_tilldela(conn, arende_id, tilldelad_id, tidsmal_at=None, aktor=("SYST
     return {"tilldelad_id": ny_tilldelad, "tidsmal_at": ny_tidsmal}
 
 
+def uppgifter_i_ordning(conn, arende_id):
+    """Uppgifterna i den ordning de ska göras (användaren 2026-11-02): typens fasta steg i mallens ordning
+    (UPPGIFTSMALLAR), sedan de andra efter datum. Förut efter datum, och Följ upp kunde hamna före Utred.
+    En ny runda (Följ upp: nya åtgärder) kommer efter den förra."""
+    typ = (conn.execute("SELECT typ FROM arende WHERE id = ?", (arende_id,)).fetchone() or [None])[0]
+    mallar = [m[2] for m in UPPGIFTSMALLAR.get(typ, ())]
+    alla, runda = sorted(uppgift_lista(conn, arende_id), key=lambda u: u["id"]), {}
+    for u in alla:
+        if u["mall"] in mallar:
+            u["_runda"] = runda[u["mall"]] = runda.get(u["mall"], -1) + 1
+    return sorted(alla, key=lambda u: (0, u["_runda"], mallar.index(u["mall"]), "", u["id"])
+                  if u["mall"] in mallar else (1, 0, 0, u["tidsmal_at"] or "9999", u["id"]))
+
+
+def uppgift_vantar_pa(conn, arende_id, uppgift_id):
+    """Stegen före som inte är gjorda, när uppgiften är ett av typens fasta steg (användaren 2026-11-02: "Steg 4 och 5
+    är ju beroende av steg 1-3"). Ett steg blir klart först när stegen före är klara. Rektorns anmälan till
+    huvudmannen väntar aldrig (skyndsamt, också innan någon har tagit ärendet), och inget steg väntar på den: skolan
+    ska utreda och göra åtgärder utan att vänta på rektorn (6 kap. 10 a §). Ärendet avslutas ändå inte utan den (R5).
+    Uppgifter som lades till för hand väntar inte. Returnerar [{"steg", "id", "text"}]."""
+    typ = (conn.execute("SELECT typ FROM arende WHERE id = ?", (arende_id,)).fetchone() or [None])[0]
+    mallar = [m[2] for m in UPPGIFTSMALLAR.get(typ, ())]
+    alla = uppgifter_i_ordning(conn, arende_id)
+    u = next((x for x in alla if x["id"] == uppgift_id), None)
+    if not u or u["mall"] not in mallar or u["mall"].startswith("ANMAL_HUVUDMAN"):
+        return []
+    plats = alla.index(u)
+    return [{"steg": n, "id": x["id"], "text": x["text"]} for n, x in enumerate(alla, 1)
+            if n - 1 < plats and x["mall"] in mallar and not x["klar_at"] and not x["mall"].startswith("ANMAL_HUVUDMAN")]
+
+
+def steg_text(vantar):
+    """"Steg 1 och 3 måste vara gjorda först." för uppgift_vantar_pa."""
+    n = [str(v["steg"]) for v in vantar]
+    lista = n[0] if len(n) == 1 else ", ".join(n[:-1]) + " och " + n[-1]
+    return f"Gör steg {lista} först. Det här steget bygger på {'det' if len(n) == 1 else 'dem'}."
+
+
+class StegIOrdning(ValueError):
+    """Ett steg före är inte gjort (uppgift_vantar_pa); vägarna svarar 409."""
+
+
 def uppgift_klar(conn, arende_id, uppgift_id, aktor=("SYSTEM", None)):
     """Markera en uppgift i ärendet som gjord: när (klar_at) och vem (klar_av). Uppgiften ska höra till
-    ärendet, och en uppgift som redan är gjord går inte att markera igen (beslut: docs/plan/2026-10-21_elevarende.md, P0.6)."""
+    ärendet, och en uppgift som redan är gjord går inte att markera igen (beslut: docs/plan/2026-10-21_elevarende.md, P0.6).
+    Typens fasta steg görs i ordning (uppgift_vantar_pa, användaren 2026-11-02)."""
     u = conn.execute("SELECT id, arende_id, klar_at FROM arende_uppgift WHERE id = ?", (uppgift_id,)).fetchone()
     if not u or str(u["arende_id"]) != str(arende_id):
         raise LookupError("uppgift")
     if u["klar_at"]:
         raise ValueError("Uppgiften är redan gjord.")
+    vantar = uppgift_vantar_pa(conn, arende_id, uppgift_id)
+    if vantar:
+        raise StegIOrdning(steg_text(vantar))
     _oppet_arende(conn, arende_id)
     nu = stockholm_now().isoformat()
     klar_av = int(aktor[1]) if str(aktor[1] or "").isdigit() else None

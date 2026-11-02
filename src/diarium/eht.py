@@ -12,6 +12,7 @@ from fastapi import HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 
 from . import eht_mallar as M
+from .service import DEL_ROLLER
 
 ROLLER = ("EHT", "BESLUTSFATTARE")
 
@@ -44,6 +45,18 @@ def _spara_data(conn, uid, data):
 
 
 def forifyll(conn, arende, uppgift):
+    """Som _forifyll, men Vilka är inblandade? är alltid de inblandade i händelsen just nu (användaren 2026-11-02): de
+    ändras under Deltagare, inte i formuläret."""
+    varden, kalla = _forifyll(conn, arende, uppgift)
+    if kalla != "GJORD":
+        falt = [f["namn"] for f in M.MALLAR[uppgift["mall"]]["falt"] if f["typ"] == "deltagare"]
+        if falt:
+            ids = [str(d["id"]) for d in inblandade_lista(conn, arende["id"], arende.get("typ"))]
+            varden = {**varden, **{f: ids for f in falt}}
+    return varden, kalla
+
+
+def _forifyll(conn, arende, uppgift):
     """Värdena som formuläret visar: sparat utkast (människans eller AI-stödets), annars det som redan står i ärendets
     tidigare formulär (samma fältnamn), annars tomt. Returnerar (varden, kalla) där kalla är AI, ANVANDARE, ARENDET
     eller None."""
@@ -74,8 +87,7 @@ def forifyll(conn, arende, uppgift):
             if k in namn and x:
                 varden[k] = x
         if "inblandade" in namn:
-            varden["inblandade"] = [str(r[0]) for r in conn.execute(
-                "SELECT id FROM arende_deltagare WHERE arende_id = ? AND roll = 'ELEV' ORDER BY id", (arende["id"],))]
+            varden["inblandade"] = [str(d["id"]) for d in inblandade_lista(conn, arende["id"], arende.get("typ"))]
         return varden, "ANMALAN"
     for r in conn.execute("SELECT data FROM arende_uppgift WHERE arende_id = ? AND id != ? AND data IS NOT NULL ORDER BY id",
                           (arende["id"], uppgift["id"])):
@@ -99,6 +111,9 @@ def _spara_handling(conn, user, arende, mall, data):
     from .db import logg
     from .api import get_store
     namn = {str(d["id"]): d["namn"] for d in deltagar_lista(conn, arende["id"])}
+    # Vilka är inblandade?: hela händelsen, med klass och del (användaren 2026-11-02).
+    namn.update({str(i): d["namn"] + " (" + ", ".join(x for x in (d["klass"], d["del_text"].lower()) if x) + ")"
+                 for d in inblandade_lista(conn, arende["id"], arende.get("typ")) for i in d["ids"]})
     datum = _nu().strftime("%Y-%m-%d")
     md = M.markdown(mall, data, namn, arende) + f"\nUpprättad {datum} av {user['namn']}.\n"
     rubrik = M.MALLAR[mall]["dokument"]
@@ -474,9 +489,9 @@ def verkan(conn, user, arende, uppgift, data):
 
 
 
-def deltagare_fran_person(conn, arende_id, person_id, aktor, roll=None):
+def deltagare_fran_person(conn, arende_id, person_id, aktor, roll=None, del_roll=None):
     """Lägg till en person ur skolregistret som deltagare (eleven med klass, personal med titel). Returnerar id, eller
-    None om personen redan är med eller inte finns."""
+    None om personen redan är med eller inte finns. del_roll: delen i händelsen (service.DEL_ROLLER)."""
     from .service import deltagare_lagg_till
     p = conn.execute("SELECT * FROM person WHERE id = ?", (person_id,)).fetchone()
     if not p:
@@ -501,7 +516,8 @@ def deltagare_fran_person(conn, arende_id, person_id, aktor, roll=None):
             if conn.execute("SELECT 1 FROM arende_deltagare WHERE arende_id = ? AND person_id = ?", (arende_id, person_id)).fetchone():
                 return None
     return deltagare_lagg_till(conn, arende_id, roll, p["namn"], p["klass"] if p["typ"] == "ELEV" else p["titel"],
-                               aktor=aktor, person_id=person_id)
+                               aktor=aktor, person_id=person_id,
+                               del_roll=del_roll if roll == "ELEV" or (roll == "PERSONAL" and del_roll != "UTSATT") else None)
 
 
 _PARTIKLAR = {"van", "von", "der", "den", "de", "af", "la", "le", "di", "da", "del", "du"}
@@ -560,7 +576,7 @@ def hitta_personer(conn, text, typer=("ELEV", "PERSONAL", "VARDNADSHAVARE")):
 
 
 def _klasser(conn, personer):
-    ids = [p["id"] for p in personer if p["typ"] == "ELEV"]
+    ids = [p["id"] for p in personer if p["typ"] == "ELEV" and (p.get("del") or "UTSATT") == "UTSATT"]
     return sorted({r[0] for r in conn.execute(
         f"SELECT klass FROM person WHERE klass IS NOT NULL AND id IN ({','.join('?' * len(ids)) or 'NULL'})", ids)})
 
@@ -572,8 +588,9 @@ def _lagg_deltagare(conn, arende_id, personer, oklara, aktor, rubrik=None):
     rubrik: varje ärende i händelsen får rubriken med sin elevs klass. Returnerar ärendena i händelsen (id)."""
     from .service import handelse_arenden
     ordning = {"PERSONAL": 0, "ELEV": 1, "VARDNADSHAVARE": 2}
-    for p in sorted(personer, key=lambda p: ordning.get(p.get("typ"), 0)):
-        deltagare_fran_person(conn, arende_id, p["id"], aktor)
+    # Den utsatta eleven först (användaren 2026-11-02): eleverna som utsatte någon eller såg det står med i hennes ärende.
+    for p in sorted(personer, key=lambda p: (ordning.get(p.get("typ"), 0), (p.get("del") or "UTSATT") != "UTSATT")):
+        deltagare_fran_person(conn, arende_id, p["id"], aktor, del_roll=p.get("del"))
     if oklara:
         with conn:
             conn.execute("UPDATE arende SET oklara_namn = ? WHERE id = ?", (json.dumps(oklara, ensure_ascii=False), arende_id))
@@ -582,9 +599,43 @@ def _lagg_deltagare(conn, arende_id, personer, oklara, aktor, rubrik=None):
         with conn:
             for aid in ids:
                 kl = conn.execute("SELECT COALESCE(p.klass, d.enhet) FROM arende_deltagare d LEFT JOIN person p ON p.id = d.person_id "
-                                  "WHERE d.arende_id = ? AND d.roll = 'ELEV' LIMIT 1", (aid,)).fetchone()
+                                  "WHERE d.arende_id = ? AND d.roll = 'ELEV' AND COALESCE(d.del_roll, 'UTSATT') = 'UTSATT' "
+                                  "LIMIT 1", (aid,)).fetchone()
                 conn.execute("UPDATE arende SET rubrik = ? WHERE id = ?", (rubrik + (f", {kl[0]}" if kl and kl[0] else ""), aid))
     return ids
+
+
+def handelse_inblandade(conn, aid):
+    """Eleverna och personalen i hela händelsen, med sin del (användaren 2026-11-02: "Vilka är inblandade?" visade bara
+    ärendets egen elev, fast två elever knuffade). En person en gång, den utsatta eleven först. Varje rad: id (en av
+    personens rader i arende_deltagare), ids (alla), roll, namn, klass, del_roll, person_id, arende_id."""
+    from .service import handelse_arenden
+    handelse = [a["id"] for a in handelse_arenden(conn, aid)] or [aid]
+    ut, sett = [], {}
+    for d in conn.execute(
+            f"SELECT d.id, d.arende_id, d.roll, d.namn, COALESCE(p.klass, d.enhet) AS klass, d.del_roll, d.person_id "
+            f"FROM arende_deltagare d LEFT JOIN person p ON p.id = d.person_id WHERE d.roll IN ('ELEV', 'PERSONAL') "
+            f"AND d.arende_id IN ({','.join('?' * len(handelse))}) ORDER BY d.arende_id = ? DESC, d.id",
+            (*handelse, aid)):
+        nyckel = ("p", d["person_id"]) if d["person_id"] else ("n", d["roll"], d["namn"])
+        if nyckel in sett:
+            sett[nyckel]["ids"].append(d["id"])
+            continue
+        rad = {**dict(d), "ids": [d["id"]]}
+        sett[nyckel] = rad
+        ut.append(rad)
+    ordning = {"UTSATT": 0, "UTOVARE": 1, "ANNAN": 2}
+    return sorted(ut, key=lambda d: (d["roll"] != "ELEV", ordning.get(d["del_roll"] or "UTSATT", 0) if d["roll"] == "ELEV"
+                                     else ordning.get(d["del_roll"] or "ANNAN", 2)))
+
+
+def inblandade_lista(conn, aid, typ=None):
+    """De inblandade i händelsen (handelse_inblandade): eleverna, och personalen som har en del i det som hände. Med
+    delen i text (del_text). Fältet Vilka är inblandade? visar dem (användaren 2026-11-02)."""
+    from .service import del_text
+    return [{**d, "del_text": del_text(d["del_roll"], typ) if d["roll"] == "ELEV" else
+             {"UTOVARE": "Utsatte en elev", "ANNAN": "Såg det eller var med"}.get(d["del_roll"], "Personal")}
+            for d in handelse_inblandade(conn, aid) if d["roll"] == "ELEV" or d["del_roll"]]
 
 
 def _klass(text):
@@ -645,7 +696,7 @@ def anmal_koppla_personer(conn, aid, personer, kalla, aktor=("AI", "AI")):
         if len(ids) == 1:
             if ids[0] not in sakra:
                 p = conn.execute("SELECT id, namn, typ, klass FROM person WHERE id = ?", (ids[0],)).fetchone()
-                sakra[ids[0]] = dict(p)
+                sakra[ids[0]] = {**dict(p), "del": x.get("del") if x.get("del") in DEL_ROLLER else None}
                 kopplade.append({"namn": p["namn"] + (f" ({p['klass']})" if p["klass"] else ""), "som": str(x.get("namn"))[:80]})
         elif not any(set(o["kandidater"]) == set(ids) for o in oklara):
             oklara.append({"text": str(x.get("namn"))[:80], "kandidater": sorted(ids)})
@@ -724,6 +775,27 @@ ANMAL_ALLVAR = (
 )
 ANMAL_ALLVAR_VAL = {k: (t, a) for k, t, a in ANMAL_ALLVAR}
 _ANMAL_SENASTE = {}  # ip -> tidpunkter (i minnet; en omstart nollställer)
+
+
+def anmal_del_roller(allvar, typ):
+    """Delarna i händelsen som anmälaren väljer för en vald person (användaren 2026-11-02). Personalen är aldrig den
+    utsatta i ett elevärende."""
+    if typ == "PERSONAL":
+        return (("UTOVARE", "Utsatte en elev"), ("ANNAN", "Såg det eller var med"))
+    return (("UTSATT", "Den det gäller" if allvar == "ANNAT" else "Utsatt"), ("UTOVARE", "Utsatte någon"),
+            ("ANNAN", "Såg det eller var med"))
+
+
+def anmal_del_fel(conn, valda, allvar):
+    """Felet om en vald person saknar sin del i händelsen, annars None. valda: [(person.id, del)]."""
+    if not valda:
+        return None
+    typ = {r[0]: r[1] for r in conn.execute(
+        f"SELECT id, typ FROM person WHERE id IN ({','.join('?' * len(valda))})", [i for i, _ in valda])}
+    for i, d in valda:
+        if d not in {k for k, _ in anmal_del_roller(allvar, typ.get(i))}:
+            return "Välj vad varje person du valde har för del i det som hände."
+    return None
 
 
 def anmal_pa(conn):
@@ -866,21 +938,23 @@ def anmal_skapa(conn, store, v, nu=None, valda=()):
     rubrik = ANMAL_RUBRIK["OVRIGT"]
     sokt = anmal_text(v) + " " + v["namn"]
     personer, oklara = hitta_personer(conn, sokt)
-    valda = [int(x) for x in valda if str(x).isdecimal()][:20]
+    # valda: person.id, eller (person.id, delen i händelsen) från personvalet (användaren 2026-11-02).
+    delar = dict((int(x[0]), x[1] if x[1] in DEL_ROLLER else None) if isinstance(x, (tuple, list)) else (int(x), None)
+                 for x in valda if str(x[0] if isinstance(x, (tuple, list)) else x).isdecimal())
+    valda = list(delar)[:20]
     if valda:
-        med = {p["id"] for p in personer}
-        personer = list(personer) + [dict(r) for r in conn.execute(
+        personer = [p for p in personer if p["id"] not in delar] + [{**dict(r), "del": delar[r["id"]]} for r in conn.execute(
             f"SELECT id, namn, typ FROM person WHERE aktiv = 1 AND typ IN ('ELEV', 'PERSONAL') AND id IN ({','.join('?' * len(valda))})",
-            valda) if r["id"] not in med]
+            valda)]
     klasser = _klasser(conn, personer)
     hid = ingest(conn, store, pdf_fran_markdown(anmal_markdown(v, nu)), f"anmalan_{nu.strftime('%Y-%m-%d')}.pdf",
                  "application/pdf", aktor=("SYSTEM", None), kanal="WEBB")
     with conn:
         # Inga namn i diariets rader: namnen står i själva anmälan (PDF:en), som bara elevhälsan och rektorn ser.
-        conn.execute("UPDATE handling SET riktning = 'INKOMMANDE', inkom_at = ?, beskrivning = ?, avsandare = ?, "
+        conn.execute("UPDATE handling SET riktning = 'INKOMMEN', inkom_at = ?, beskrivning = ?, avsandare = ?, "
                      "datum_osaker = 0 WHERE id = ?", (nu.isoformat(timespec="seconds"), rubrik, "Webbformuläret för anmälan", hid))
         fts_uppdatera(conn, hid, rubrik)
-        logg(conn, "SYSTEM", "UPDATE", "handling", hid, efter=json.dumps({"riktning": "INKOMMANDE", "beskrivning": rubrik},
+        logg(conn, "SYSTEM", "UPDATE", "handling", hid, efter=json.dumps({"riktning": "INKOMMEN", "beskrivning": rubrik},
              ensure_ascii=False), orsak="Anmälan via webben", kanal="WEBB")
     aid = arende_skapa(conn, rubrik + (", " + ", ".join(klasser) if 0 < len(klasser) <= 2 else ""), typ=ANMAL_ARENDETYP["OVRIGT"])
     handling_koppla(conn, hid, aid)
@@ -1165,7 +1239,12 @@ def register(app):
                 "SELECT namn FROM person WHERE typ = 'PERSONAL' AND aktiv = 1 UNION SELECT namn FROM anvandare "
                 "WHERE aktiv = 1 AND roll IN ('EHT', 'BESLUTSFATTARE') ORDER BY 1")]
             deltagare = deltagar_lista(conn, id)
+            inblandade = inblandade_lista(conn, id, arende["typ"])
+            from .service import uppgift_vantar_pa, steg_text
+            vantar = [] if u["klar_at"] else uppgift_vantar_pa(conn, id, uid)
             html = render_template("eht_uppgift.html", {
+                "vantar": vantar, "vantar_text": steg_text(vantar) if vantar else "",
+                "inblandade": inblandade, "inblandade_id": {str(i): d for d in inblandade for i in d["ids"]},
                 "active": "eht", "user": user, "arende": arende, "u": u, "mall": M.MALLAR[u["mall"]], "varden": varden,
                 # gjord: formuläret är låst (gjort, eller rektorns steg för någon annan); klar: uppgiften är gjord.
                 "kalla": kalla, "gjord": bool(u["klar_at"]) or M.bara_rektorn(u["mall"], user), "klar": bool(u["klar_at"]),
@@ -1220,6 +1299,11 @@ def register(app):
                 falt, text = next(iter(fel.items()))
                 raise HTTPException(400, text + (f" ({len(fel)} fält behöver fyllas i.)" if len(fel) > 1 else ""),
                                     headers={"X-Fel-Falt": falt})
+            # Stegen görs i ordning (användaren 2026-11-02): kolla innan något sparas som en handling.
+            from .service import uppgift_vantar_pa, steg_text
+            vantar = uppgift_vantar_pa(conn, id, uid)
+            if vantar:
+                raise HTTPException(409, steg_text(vantar))
             hid = _spara_handling(conn, user, arende, u["mall"], data)
             resultat = verkan(conn, user, arende, {**u, "handling_id": hid}, data)
             with conn:
@@ -1329,13 +1413,16 @@ def register(app):
         """Formuläret. utkast och token: anmälaren har verifierat sin e-post (eht_utkast), och kan välja personer."""
         from . import styrdokument
         from .skolregister import klass_ordning
-        valda_rader = [dict(r) for r in conn.execute(
-            f"SELECT id, namn, klass, titel FROM person WHERE aktiv = 1 AND typ IN ('ELEV', 'PERSONAL') AND id IN "
-            f"({','.join('?' * len(valda))})", list(valda))] if valda else []
+        delar = dict(valda) if valda and isinstance(valda[0], (tuple, list)) else {x: None for x in valda}
+        valda_rader = [{**dict(r), "del": delar.get(r["id"])} for r in conn.execute(
+            f"SELECT id, namn, klass, titel, typ FROM person WHERE aktiv = 1 AND typ IN ('ELEV', 'PERSONAL') AND id IN "
+            f"({','.join('?' * len(delar))})", list(delar))] if delar else []
         html = render_template("anmal.html", {
             "active": "anmal", "user": None, "v": v or {}, "fel": fel, "falt": falt,
             "anmal_hur": ANMAL_HUR, "anmal_lost": ANMAL_LOST, "upphort": UPPHORT, "doman": _anmal_doman(conn),
             "anmal_allvar": ANMAL_ALLVAR, "utkast": utkast, "token_url": token, "valda": valda_rader,
+            "del_roller_elev": anmal_del_roller((v or {}).get("allvar"), "ELEV"),
+            "del_roller_personal": anmal_del_roller((v or {}).get("allvar"), "PERSONAL"),
             "plan": styrdokument.plan_lage(conn),
             "klasser": sorted([dict(r) for r in conn.execute(
                 "SELECT klass, COUNT(*) AS elever FROM person WHERE typ = 'ELEV' AND aktiv = 1 AND COALESCE(klass, '') <> '' "
@@ -1412,10 +1499,15 @@ def register(app):
             u = eht_utkast.hitta(conn, token) if anmal_pa(conn) else None
             if not u:
                 return _anmal_klar({"ogiltig": True}, 404)
-            valda = [x for x in form.getlist("person_id") if str(x).isdecimal()][:20]
+            # Varje vald person har en del i det som hände (användaren 2026-11-02).
+            valda = [(int(x), str(form.get(f"del-{x}") or "")) for x in dict.fromkeys(form.getlist("person_id"))
+                     if str(x).isdecimal()][:20]
             v, fel, falt = anmal_las(form, epost=u["epost"])
+            if not fel:
+                fel = anmal_del_fel(conn, valda, v.get("allvar"))
+                falt = "personer" if fel else None
             if fel:
-                return _anmal_sida(request, conn, v, fel, falt, 400, utkast=u, token=token, valda=[int(x) for x in valda])
+                return _anmal_sida(request, conn, v, fel, falt, 400, utkast=u, token=token, valda=valda)
             if not eht_utkast.anvand(conn, u["id"]):
                 return _anmal_klar({"ogiltig": True}, 404)
             aid, nr = anmal_skapa(conn, get_store(), v, valda=valda)
@@ -1443,12 +1535,12 @@ def register(app):
             traffar = []
             if klass:
                 traffar = [dict(r) for r in conn.execute(
-                    "SELECT id, namn, klass, titel FROM person WHERE aktiv = 1 AND typ = 'ELEV' AND klass = ? ORDER BY namn LIMIT 60",
+                    "SELECT id, namn, klass, titel, typ FROM person WHERE aktiv = 1 AND typ = 'ELEV' AND klass = ? ORDER BY namn LIMIT 60",
                     (klass,))]
             elif len(q) >= 2:
                 esc = "%" + q.lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
                 traffar = [dict(r) for r in conn.execute(
-                    "SELECT id, namn, klass, titel FROM person WHERE aktiv = 1 AND typ IN ('ELEV', 'PERSONAL') AND "
+                    "SELECT id, namn, klass, titel, typ FROM person WHERE aktiv = 1 AND typ IN ('ELEV', 'PERSONAL') AND "
                     "(ulower(namn) LIKE ? ESCAPE '\\' OR ulower(COALESCE(klass, '')) = ?) ORDER BY typ, klass, namn LIMIT 15",
                     (esc, q.lower()))]
         finally:
@@ -1469,8 +1561,23 @@ def register(app):
             conn.close()
         # Rubriken står redan på sidan; texten börjar med den.
         text = re.sub(r"\A\s*# .*\n", "", g["text_md"], count=1) if g else ""
-        html = render_template("plan_krankande.html", {"active": "anmal", "user": None, "plan": g, "lage": lage,
-                                                       "plan_text": text})
+        # Tillbaka dit man kom ifrån (användaren 2026-11-02: från Elevärenden fanns ingen väg tillbaka). Sidan är öppen;
+        # är man inloggad syns menyn och länken går till elevärendena eller startsidan.
+        from .api import get_user
+        try:
+            user = get_user(request)
+        except HTTPException:
+            user = None
+        if not user:
+            tillbaka, active = ("/anmal", "Till anmälan"), "anmal"
+        elif user["roll"] in ("EHT", "BESLUTSFATTARE"):
+            tillbaka, active = ("/eht", "Till Elevärenden"), "eht"
+        elif user["roll"] == "HUVUDMAN":
+            tillbaka, active = ("/huvudman", "Till anmälningarna"), None
+        else:
+            tillbaka, active = ("/", "Till Idag"), None
+        html = render_template("plan_krankande.html", {"active": active, "user": user, "plan": g, "lage": lage,
+                                                       "plan_text": text, "tillbaka_till": tillbaka})
         # Utan plan: 200 med texten att den saknas, eftersom /anmal och /eht alltid länkar hit.
         return Response(html, media_type="text/html")
 
@@ -1637,7 +1744,7 @@ def register(app):
                               f"FROM handling h JOIN arende a ON a.id = h.arende_id WHERE h.arende_id IN ({q}) "
                               f"AND h.makulerad_at IS NULL AND h.gallrad_at IS NULL", arende_ids):
             h.append({"at": d["at"], "arende": d["arende_nr"], "arende_id": d["arende_id"],
-                      "text": ("Inkom: " if d["riktning"] == "INKOMMANDE" else "") + (d["beskrivning"] or "Handling"), "slag": "prova"})
+                      "text": ("Inkom: " if d["riktning"] == "INKOMMEN" else "") + (d["beskrivning"] or "Handling"), "slag": "prova"})
         h.sort(key=lambda x: str(x["at"] or ""), reverse=True)
         return h[:max_antal]
 
@@ -1790,15 +1897,19 @@ def register(app):
         form = await request.form()
         pid = str(form.get("person_id", "") or "")
         roll = str(form.get("roll", "") or "") or None
+        # Delen i det som hände (användaren 2026-11-02): bara den utsatta eleven får ett eget ärende.
+        del_roll = str(form.get("del_roll", "") or "") or None
         from .service import DELTAGAR_ROLLER
         if not pid.isdecimal():
             raise HTTPException(400, "Välj en person i listan.")
         if roll and roll not in DELTAGAR_ROLLER:
             raise HTTPException(400, "Välj en roll i listan.")
+        if del_roll and del_roll not in DEL_ROLLER:
+            raise HTTPException(400, "Välj vad personen har för del i det som hände.")
         conn = get_db()
         try:
             _arende(conn, id)
-            did = deltagare_fran_person(conn, id, int(pid), ("ANVANDARE", str(user["id"])), roll)
+            did = deltagare_fran_person(conn, id, int(pid), ("ANVANDARE", str(user["id"])), roll, del_roll=del_roll)
             if did is None:
                 raise HTTPException(409, "Personen finns inte i registret eller är redan med i ärendet eller händelsen.")
             # En elev till får ett eget ärende i samma händelse (användaren 2026-10-24): visa vilket.
@@ -1807,6 +1918,28 @@ def register(app):
                 return JSONResponse({"id": did, "arende_id": hamnade},
                                     headers={"HX-Redirect": f"/eht/arenden/{id}?eget={hamnade}#handelse"})
             return JSONResponse({"id": did}, headers={"HX-Refresh": "true"})
+        finally:
+            conn.close()
+
+    @app.post("/api/eht/arenden/{id}/deltagare/{did}/del")
+    async def eht_deltagare_del(request: Request, id: int, did: int):
+        """Ändra en deltagares del i det som hände (utsatt, utsatte någon, såg det). Användaren 2026-11-02: "hur ändrar
+        man den om den inte stämmer"."""
+        from .service import deltagare_del_satt, ArendeStangt
+        user = user_for(request)
+        form = await request.form()
+        conn = get_db()
+        try:
+            _arende(conn, id)
+            try:
+                deltagare_del_satt(conn, id, did, str(form.get("del_roll") or ""), ("ANVANDARE", str(user["id"])))
+            except LookupError as e:
+                raise HTTPException(404, str(e))
+            except ArendeStangt as e:
+                raise HTTPException(409, str(e))
+            except ValueError as e:
+                raise HTTPException(400, str(e))
+            return Response(status_code=204, headers={"HX-Refresh": "true"})
         finally:
             conn.close()
 

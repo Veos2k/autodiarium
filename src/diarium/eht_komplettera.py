@@ -153,7 +153,7 @@ def svara(conn, store, k, svar, ovrigt, nej):
     ärendenas id."""
     from .db import logg
     from .intake import ingest
-    from .service import fts_uppdatera, handling_koppla, pdf_fran_markdown
+    from .service import arv_fran_arendet, fts_uppdatera, handling_koppla, pdf_fran_markdown
     nu = _nu()
     ids = _handelse(conn, k["arende_id"])
     if k.get("sort") == "UPPFOLJNING":
@@ -182,13 +182,14 @@ def svara(conn, store, k, svar, ovrigt, nej):
     hid = ingest(conn, store, pdf_fran_markdown("\n".join(md)), f"komplettering_{nu.strftime('%Y-%m-%d')}.pdf",
                  "application/pdf", aktor=("SYSTEM", None), kanal="WEBB")
     with conn:
-        conn.execute("UPDATE handling SET riktning = 'INKOMMANDE', inkom_at = ?, beskrivning = ?, avsandare = ?, "
+        conn.execute("UPDATE handling SET riktning = 'INKOMMEN', inkom_at = ?, beskrivning = ?, avsandare = ?, "
                      "datum_osaker = 0 WHERE id = ?", (nu.isoformat(timespec="seconds"), rubrik, "Länken för komplettering", hid))
         fts_uppdatera(conn, hid, rubrik)
         conn.execute("UPDATE anmal_komplettering SET handling_id = ? WHERE id = ?", (hid, k["id"]))
         logg(conn, "SYSTEM", "UPDATE", "anmal_komplettering", k["id"], efter=json.dumps({"status": "BESVARAD", "handling_id": hid}),
              kanal="komplettering")
     handling_koppla(conn, hid, ids[0])
+    arv_fran_arendet(conn, hid, ids[0])  # ärendets process, status och sekretess (användaren 2026-11-02)
     with conn:
         for aid in ids[1:]:
             conn.execute("INSERT OR IGNORE INTO handling_lank (handling_id, arende_id, lankad_at) VALUES (?, ?, ?)",
@@ -241,7 +242,7 @@ def _svara_uppfoljning(conn, store, k, svar, ovrigt, nu, ids):
     det förifyller steget Följ upp (eht.forifyll)."""
     from .db import logg
     from .intake import ingest
-    from .service import fts_uppdatera, handling_koppla, pdf_fran_markdown
+    from .service import arv_fran_arendet, fts_uppdatera, handling_koppla, pdf_fran_markdown
     fungerar = svar[0] if svar else ""
     with conn:
         if not conn.execute("UPDATE anmal_komplettering SET status = 'BESVARAD', besvarad_at = ? WHERE id = ? AND status = 'VANTAR'",
@@ -254,13 +255,14 @@ def _svara_uppfoljning(conn, store, k, svar, ovrigt, nu, ids):
     hid = ingest(conn, store, pdf_fran_markdown(md), f"uppfoljning_{nu.strftime('%Y-%m-%d')}.pdf", "application/pdf",
                  aktor=("SYSTEM", None), kanal="WEBB")
     with conn:
-        conn.execute("UPDATE handling SET riktning = 'INKOMMANDE', inkom_at = ?, beskrivning = ?, avsandare = ?, "
+        conn.execute("UPDATE handling SET riktning = 'INKOMMEN', inkom_at = ?, beskrivning = ?, avsandare = ?, "
                      "datum_osaker = 0 WHERE id = ?", (nu.isoformat(timespec="seconds"), rubrik, "Länken för uppföljning", hid))
         fts_uppdatera(conn, hid, rubrik)
         conn.execute("UPDATE anmal_komplettering SET handling_id = ? WHERE id = ?", (hid, k["id"]))
         logg(conn, "SYSTEM", "UPDATE", "anmal_komplettering", k["id"], efter=json.dumps({"status": "BESVARAD", "handling_id": hid}),
              kanal="komplettering")
     handling_koppla(conn, hid, ids[0])
+    arv_fran_arendet(conn, hid, ids[0])  # ärendets process, status och sekretess (användaren 2026-11-02)
     with conn:
         for aid in ids:
             if aid != ids[0]:

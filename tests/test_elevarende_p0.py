@@ -141,8 +141,13 @@ def hela_idag(client):
 
 
 def tidsmal_tre_dagar_sen():
-    from diarium.service import stockholm_now
-    return (stockholm_now() - timedelta(days=3)).strftime("%Y-%m-%d")
+    # Tre arbetsdagar sedan (förseningen räknas i arbetsdagar). Förut tre kalenderdagar: en måndag blev det en dag sen.
+    from diarium.service import stockholm_now, ar_arbetsdag
+    d, n = stockholm_now().date(), 0
+    while n < 3:
+        d -= timedelta(days=1)
+        n += ar_arbetsdag(d)
+    return d.strftime("%Y-%m-%d")
 
 
 # ---------------------------------------------------------------- Krav 1

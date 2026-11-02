@@ -77,6 +77,30 @@ def avsandarnamn(avsandare=None):
     return f"Diarium [{avsandare}]" if avsandare else "Diarium"
 
 
+UTSKICK_RUBRIK = "X-Autodiarium-Utskick"
+
+
+def eget_utskick(msg):
+    """Är mejlet diariets eget utskick (en bekräftelse, ett kvitto, en fråga)? Det är ett funktionsdokument och
+    registreras aldrig (användaren 2026-11-02: "de ska inte sparas alls"). Känns igen på rubriken som skicka sätter,
+    eller på att avsändaren är diariets egen adress."""
+    import re
+    if msg.get(UTSKICK_RUBRIK):
+        return True
+    # Den råa rubriken: tolkningen ger upp vid ett visningsnamn med hakparentes utan citattecken.
+    try:
+        fran_rad = " ".join(str(v) for k, v in msg.raw_items() if k.lower() == "from")
+    except AttributeError:
+        fran_rad = str(msg.get("From") or "")
+    adresser = re.findall(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", fran_rad)
+    fran = adresser[-1].lower() if adresser else ""
+    egna = {str(v).strip().lower() for v in (varde("from"), varde("user")) if v and "@" in str(v)}
+    imap = os.environ.get("IMAP_USER") or ""
+    if "@" in imap:
+        egna.add(imap.strip().lower())
+    return bool(fran) and fran in egna
+
+
 def skicka(till, amne, text, avsandare=None):
     """Skicka ett vanligt textmejl. avsandare: vad mejlet gäller, i hakparentesen efter Diarium i inkorgen.
     Fel från servern går vidare till den som anropar."""
@@ -86,6 +110,7 @@ def skicka(till, amne, text, avsandare=None):
     msg["From"] = formataddr((avsandarnamn(avsandare), varde("from") or varde("user") or "diarium@localhost"))
     msg["To"] = till
     msg["Subject"] = amne
+    msg[UTSKICK_RUBRIK] = "1"  # så att diariet aldrig registrerar sitt eget mejl (eget_utskick)
     msg.set_content(text)
     # Serverns certifikat kontrolleras alltid (utan context kontrollerar smtplib inte certifikatet).
     tls = ssl.create_default_context()

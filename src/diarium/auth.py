@@ -226,14 +226,16 @@ EHT_VAGAR = re.compile(
     r"|api/eht/.*|api/formulera|api/chat|api/sidhjalp|wiki(/[\w-]+)?"
     r"|api/arenden"
     r"|api/arenden/\d+/(deltagare|uppgift|uppgift/\d+/klar|tilldela|avsluta)"
-    r"|mitt-konto|api/konto/(tema|rorelse|datumformat|loggut-overallt|notiser)|api/visa-som|api/tur(/klar)?"
+    r"|mitt-konto|api/konto/(tema|rorelse|datumformat|loggut-overallt|notiser|oppna-delar)|api/visa-som|api/tur(/klar)?"
+    r"|plan-mot-krankande-behandling"
     r"|loggut|epost-verifiera(/skicka|/kod)?|tema\.css)$")
 
 
 # Huvudmannen (rollen HUVUDMAN, 2026-10-24 kväll) ser bara anmälningarna och larmen till huvudmannen, och sitt konto.
 HUVUDMAN_VAGAR = re.compile(
     r"^/(huvudman(/\d+)?|api/huvudman/\d+/last|elevarenden(/\d+)?"
-    r"|mitt-konto|api/konto/(tema|rorelse|datumformat|loggut-overallt|notiser)|api/tur(/klar)?"
+    r"|mitt-konto|api/konto/(tema|rorelse|datumformat|loggut-overallt|notiser|oppna-delar)|api/tur(/klar)?"
+    r"|plan-mot-krankande-behandling"
     r"|loggut|epost-verifiera(/skicka|/kod)?|tema\.css)$")
 
 

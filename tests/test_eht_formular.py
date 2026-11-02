@@ -31,6 +31,21 @@ def uppgift(db, aid, mall):
     return rader(db, "SELECT id FROM arende_uppgift WHERE arende_id = ? AND mall = ? AND klar_at IS NULL ORDER BY id", (aid, mall))
 
 
+def stegen_fore_gjorda(db, aid, mall):
+    """Förutsättning: typens steg före mall är gjorda. Ändrat medvetet (användaren 2026-11-02): stegen görs i ordning
+    ("Steg 4 och 5 är ju beroende av steg 1-3"), så ett test av ett senare steg börjar med de tidigare gjorda. Stegen
+    före prövas var för sig; här sätts de som gjorda direkt."""
+    import sqlite3
+    from diarium.service import UPPGIFTSMALLAR
+    mallar = [m[2] for m in UPPGIFTSMALLAR["KRANKNING"]]
+    fore = mallar[:mallar.index(mall)]
+    c = sqlite3.connect(db)
+    with c:
+        c.execute(f"UPDATE arende_uppgift SET klar_at = '2026-10-20T08:00:00' WHERE arende_id = ? AND klar_at IS NULL "
+                  f"AND mall IN ({','.join('?' * len(fore))})", (aid, *fore))
+    c.close()
+
+
 def sida(client, aid, uid):
     r = client.get(f"/eht/arenden/{aid}/uppgifter/{uid}")
     assert r.status_code == 200, r.text[:300]
@@ -113,6 +128,7 @@ def test_atgarder_blir_uppgifter(env):
     client, db = env
     logga_in(client, "EHT")
     aid = nytt_krankningsarende(client)
+    stegen_fore_gjorda(db, aid, "ATGARDER")
     uid = uppgift(db, aid, "ATGARDER")
     s = sida(client, aid, uid)
     assert s.find("select", attrs={"name": "atgarder-0-atgard"}) and s.find("datalist", id="lista-personal")
@@ -132,12 +148,16 @@ def test_uppfoljning_kan_starta_en_ny_runda(env):
     client, db = env
     logga_in(client, "EHT")
     aid = nytt_krankningsarende(client)
+    stegen_fore_gjorda(db, aid, "FOLJ_UPP")
     uid = uppgift(db, aid, "FOLJ_UPP")
     r = skicka(client, aid, uid, {"fungerar": "Delvis", "eleven": "Eleven känner sig tryggare men inte helt.",
                                   "nasta": "Nya åtgärder behövs"})
     assert r.status_code == 200, r.text[:300]
-    assert rader(db, "SELECT COUNT(*) FROM arende_uppgift WHERE arende_id = ? AND klar_at IS NULL AND mall = 'ATGARDER'",
+    # Ändrat medvetet (användaren 2026-11-02): stegen görs i ordning, så den ursprungliga rundan är redan gjord.
+    assert rader(db, "SELECT COUNT(*) FROM arende_uppgift WHERE arende_id = ? AND mall = 'ATGARDER'",
                  (aid,)) == 2, "Den ursprungliga och den nya rundan"
+    assert rader(db, "SELECT COUNT(*) FROM arende_uppgift WHERE arende_id = ? AND klar_at IS NULL AND mall = 'ATGARDER'",
+                 (aid,)) == 1, "den nya rundan väntar"
     assert rader(db, "SELECT COUNT(*) FROM arende_uppgift WHERE arende_id = ? AND klar_at IS NULL AND mall = 'FOLJ_UPP'",
                  (aid,)) == 1
 
@@ -171,6 +191,7 @@ def test_ai_fyller_i_inom_formularet(env):
     client, db = env
     logga_in(client, "EHT")
     aid = nytt_krankningsarende(client)
+    stegen_fore_gjorda(db, aid, "UTRED")
     uid = uppgift(db, aid, "UTRED")
     sett = {}
 
@@ -218,6 +239,7 @@ def test_atgarderna_ar_inte_det_som_redan_gjordes_pa_plats(env):
     client, db = env
     logga_in(client, "EHT")
     aid = nytt_krankningsarende(client)
+    stegen_fore_gjorda(db, aid, "ATGARDER")
     uid = uppgift(db, aid, "ATGARDER")
     sett = {}
 
@@ -490,3 +512,38 @@ def test_gammalt_fragetext_blir_rader():
     from diarium.eht_mallar import normalisera
     v = normalisera("UTRED", {"fragor": "Vad hände? Var det första gången?\nHur mår du nu?"})
     assert [r["fraga"] for r in v["fragor"]] == ["Vad hände?", "Var det första gången?", "Hur mår du nu?"]
+
+
+def test_stegen_gors_i_ordning(env):
+    """Användaren 2026-11-02: "Steg 4 och 5 är ju beroende av steg 1-3". Ett av typens steg blir klart först när stegen
+    före är klara. Formuläret går att förbereda och spara som utkast. Rektorns anmälan till huvudmannen väntar inte och
+    hindrar inget annat steg: skolan utreder och gör åtgärder utan att vänta på den."""
+    client, db = env
+    logga_in(client, "EHT")
+    aid = nytt_krankningsarende(client)
+    atg = uppgift(db, aid, "ATGARDER")
+    data = {"inga": "", "atgarder-0-atgard": "Samtal med vårdnadshavare", "atgarder-0-senast": "2027-01-10"}
+    r = skicka(client, aid, atg, data)
+    assert r.status_code == 409 and "Gör steg 1 och 3 först" in r.json()["detail"], r.text
+    assert client.post(f"/api/arenden/{aid}/uppgift/{atg}/klar", headers=cid(client)).status_code == 409, "inte förbi formuläret"
+    assert rader(db, "SELECT klar_at FROM arende_uppgift WHERE id = ?", (atg,)) is None
+    assert rader(db, "SELECT COUNT(*) FROM handling WHERE arende_id = ?", (aid,)) == 0, "inget sparas som en handling"
+    s = sida(client, aid, atg)
+    assert "Gör steg 1 och 3 först" in s.find(id="steg-vantar").get_text()
+    assert s.find(id="eht-formular").find("button", attrs={"type": "submit", "disabled": True})
+    assert client.post(f"/api/eht/arenden/{aid}/uppgifter/{atg}", data={**data, "utkast": "1"},
+                       headers=cid(client)).status_code == 204, "ett utkast går att spara"
+    rad = BeautifulSoup(client.get(f"/eht/arenden/{aid}").text, "html.parser").find(id="eht-uppgifter")
+    assert [x.get_text() for x in rad.select(".badge-vantar")] == ["Efter steg 1", "Efter steg 1, 3", "Efter steg 1, 3, 4"]
+    assert "Utred" in rad.select_one("tr:not(.eht-gjord) .eht-nasta-bricka").find_parent("td").get_text() is False or \
+        rad.select_one("tr.eht-nasta") and "Dokumentera" in rad.select_one("tr.eht-nasta").get_text()
+    # I ordning: 1, sedan 3 (utan rektorns steg 2), sedan 4.
+    assert skicka(client, aid, uppgift(db, aid, "INFORMERA_REKTOR"), INFORMERA).status_code == 200
+    assert skicka(client, aid, uppgift(db, aid, "UTRED"), {
+        "vad": "Två elever har kallat Vera fula ord.", "bedomning": "Ja, eleven har blivit kränkt",
+        "motivering": "Flera har berättat samma sak.", "vardnadshavare": "Ja"}).status_code == 200
+    assert uppgift(db, aid, "ANMAL_HUVUDMAN"), "rektorns steg är inte gjort"
+    assert skicka(client, aid, atg, data).status_code == 200
+    # Fel roll: revisorn kommer inte åt steget alls.
+    byt(client, "REVISOR")
+    assert skicka(client, aid, uppgift(db, aid, "FOLJ_UPP"), {"fungerar": "Ja, det har slutat"}).status_code in (403, 404)

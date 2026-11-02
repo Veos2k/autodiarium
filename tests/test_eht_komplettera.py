@@ -86,8 +86,9 @@ def test_ai_stodet_fragar_anmalaren_med_en_saker_lank(env, monkeypatch, mejl):
     assert r.status_code == 200 and BeautifulSoup(r.text, "html.parser").find(id="kompl-klar")
     hid, status = c.execute("SELECT handling_id, status FROM anmal_komplettering").fetchone()
     assert status == "BESVARAD"
+    # Ändrat medvetet (2026-11-02): riktningen heter INKOMMEN i hela diariet; INKOMMANDE var fel värde (klassa godtar det inte).
     assert c.execute("SELECT riktning, beskrivning, arende_id FROM handling WHERE id = ?", (hid,)).fetchone() == (
-        "INKOMMANDE", "Komplettering av anmälan", aid)
+        "INKOMMEN", "Komplettering av anmälan", aid)
     text = c.execute("SELECT extraherad_text FROM fil WHERE handling_id = ? AND roll = 'ORIGINAL'", (hid,)).fetchone()[0]
     assert "pågått en vecka" in text
     assert c.execute("SELECT COUNT(*) FROM notis WHERE skal = 'eht_komplettering'").fetchone()[0] >= 1

@@ -9,8 +9,13 @@
 {% for p in traffar %}
 <li><span><strong>{{ p.namn }}</strong> {{ p.klass or p.titel or "" }}{% if p.typ == "PERSONAL" %} · personal{% elif p.typ == "VARDNADSHAVARE" %} · vårdnadshavare{% endif %}</span>
 {% if p.med %}<span class="eht-markor">Redan med</span>{% else %}
-<form hx-post="/api/eht/arenden/{{ aid }}/deltagare-person" hx-disabled-elt="find button" class="inline">
+<form hx-post="/api/eht/arenden/{{ aid }}/deltagare-person" hx-disabled-elt="find button" class="inline personval-lagg">
     <input type="hidden" name="person_id" value="{{ p.id }}">
+    {# Användaren 2026-11-02: delen i det som hände. Bara den utsatta eleven får ett eget ärende. #}
+    {% if p.typ in ("ELEV", "PERSONAL") %}<select name="del_roll" aria-label="Vad hade {{ p.namn }} för del i det som hände?">
+        {% if p.typ == "ELEV" %}<option value="UTSATT">Utsatt</option><option value="UTOVARE">Utsatte någon</option><option value="ANNAN">Såg det eller var med</option>
+        {% else %}<option value="">Ingen del (till exempel mentor)</option><option value="UTOVARE">Utsatte en elev</option><option value="ANNAN">Såg det eller var med</option>{% endif %}
+    </select>{% endif %}
     <button type="submit" class="sekundar">Lägg till</button></form>{% endif %}</li>
 {% endfor %}
 </ul>
