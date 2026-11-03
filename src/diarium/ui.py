@@ -1892,7 +1892,7 @@ def register_ui_routes(app):
         from datetime import date as _date
         from .service import ELEVARENDE_TYPER, ARENDE_TYPER, stockholm_now
         from . import eht_statistik as ES
-        from .diagram import stapel
+        from .diagram import stapel, period_kort
         user = _eht_user(request)
         idag = stockholm_now().date()
         qp = request.query_params
@@ -1919,9 +1919,13 @@ def register_ui_routes(app):
             conn.close()
         skala_namn = {"vecka": "vecka", "manad": "månad", "kvartal": "kvartal", "lasar": "läsår", "ar": "år"}[skala]
         jamfor = f"{s['fjol_fran']} – {s['fjol_till']}"
+        # Perioden i tabellen som i diariets statistik: jul 2025, v. 42 2026 (inte 2025-07).
+        s["per_period"] = [[" ".join(x for x in period_kort(r[0]) if x)] + r[1:] for r in s["per_period"]]
         d_typ = stapel([("Perioden", [r["antal"] for r in s["per_typ"]]), ("Ett år tidigare", [r["fjol"] for r in s["per_typ"]])],
-                       [r["typ"] for r in s["per_typ"]], "Nya elevärenden per sort", rubrik=False)
-        d_period = stapel(s["serier"], s["labels"], f"Nya elevärenden per {skala_namn}", staplad=True, rubrik=False)
+                       [r["typ"] for r in s["per_typ"]], "Nya elevärenden per sort", rubrik=False, bredd=900)
+        # Hela rutans bredd, med text i samma storlek (användaren 2026-11-03: diagrammen var smalare än tabellerna).
+        d_period = stapel(s["serier"], s["labels"], f"Nya elevärenden per {skala_namn}", staplad=True, rubrik=False,
+                          bredd=900)
         delar = (["årskurs " + " eller ".join(urval["arskurs"])] if urval["arskurs"] else []) \
             + (["klass " + " eller ".join(urval["klass"])] if urval["klass"] else []) \
             + ([" eller ".join(ES.KON_URVAL[k].lower() for k in urval["kon"])] if urval["kon"] else [])

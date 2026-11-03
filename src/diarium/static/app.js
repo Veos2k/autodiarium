@@ -893,7 +893,57 @@ document.addEventListener('input', e => {
         nat.addEventListener('change', () => { text.value = visa(nat.value, tid); text.setCustomValidity(''); nat.dispatchEvent(new Event('input', {bubbles: true})); });
         knapp.addEventListener('click', () => { try { nat.showPicker(); } catch (_) { nat.focus(); } });
     };
-    const alla = (rot) => rot.querySelectorAll('input[type=date], input[type=datetime-local]').forEach(bygg);
+    // Klockslag på samma sätt: ett textfält tt:mm (alltid 24 timmar) med en klockknapp i fältet. Webbläsarens eget
+    // fält visade 02:00 AM med engelska inställningar och såg inte ut som de andra fälten (användaren 2026-11-03).
+    const tolkaTid = (s) => {
+        s = (s || '').trim();
+        if (!s) return '';
+        const m = s.match(/^(\d{1,2})(?:[:.]?(\d{2}))?$/);
+        if (!m || +m[1] > 23 || +(m[2] || 0) > 59) return null;
+        return tva(m[1]) + ':' + (m[2] || '00');
+    };
+    const byggTid = (nat) => {
+        if (nat.dataset.datumKlar) return;
+        nat.dataset.datumKlar = '1';
+        const text = document.createElement('input');
+        text.type = 'text';
+        text.inputMode = 'numeric';
+        text.autocomplete = 'off';
+        text.className = 'datum-text tid-text';
+        text.placeholder = 'tt:mm';
+        text.title = 'Skriv klockslaget som tt:mm, till exempel 02:00, eller välj med klockan.';
+        if (nat.id) { text.id = nat.id; nat.id = nat.id + '-iso'; }
+        if (nat.required) { text.required = true; nat.required = false; }
+        text.value = nat.value ? nat.value.slice(0, 5) : '';
+        const knapp = document.createElement('button');
+        knapp.type = 'button';
+        knapp.className = 'sekundar datum-kalender';
+        knapp.innerHTML = '<svg class="ikon-svg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>';
+        knapp.setAttribute('aria-label', 'Välj klockslag');
+        const ram = document.createElement('span');
+        ram.className = 'datum-ram tid-ram';
+        nat.replaceWith(ram);
+        nat.classList.add('datum-dold');
+        nat.tabIndex = -1;
+        nat.setAttribute('aria-hidden', 'true');
+        ram.append(text, knapp, nat);
+        const kontrollera = () => {
+            const v = tolkaTid(text.value);
+            if (v === null) { text.setCustomValidity('Skriv klockslaget som tt:mm, till exempel 02:00.'); return; }
+            text.setCustomValidity('');
+            nat.value = v;
+        };
+        text.addEventListener('input', kontrollera);
+        const snygga = () => { kontrollera(); if (!text.validationMessage && nat.value) text.value = nat.value.slice(0, 5); };
+        text.addEventListener('change', snygga);
+        text.addEventListener('blur', snygga);
+        nat.addEventListener('change', () => { text.value = nat.value.slice(0, 5); text.setCustomValidity(''); text.dispatchEvent(new Event('change', {bubbles: true})); });
+        knapp.addEventListener('click', () => { try { nat.showPicker(); } catch (_) { text.focus(); } });
+    };
+    const alla = (rot) => {
+        rot.querySelectorAll('input[type=date], input[type=datetime-local]').forEach(bygg);
+        rot.querySelectorAll('input[type=time]').forEach(byggTid);
+    };
     alla(document);
     document.body.addEventListener('htmx:afterSettle', e => alla(e.target));
 })();
@@ -1719,7 +1769,8 @@ document.addEventListener('change', e => {
         visa(falt && falt.value.startsWith('/') ? falt.value : '');
     });
     dlg.querySelector('.mv-valj').addEventListener('click', () => {
-        if (falt) { falt.value = nu; falt.dispatchEvent(new Event('input', {bubbles: true})); }
+        // change också: inställningarna på Säkerhetskopia sparas när ett fält ändras (data-autospara, 2026-11-03).
+        if (falt) { falt.value = nu; ['input', 'change'].forEach(t => falt.dispatchEvent(new Event(t, {bubbles: true}))); }
         dlg.close();
         const b = document.getElementById('mapp-beskrivning'); if (b) b.focus();
     });

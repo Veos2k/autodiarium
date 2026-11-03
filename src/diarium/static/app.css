@@ -515,9 +515,21 @@ ol.flodessteg li p { margin: .3rem 0; }
 .form-row > small { display: block; color: var(--muted); margin-top: .25rem; }
 
 /* Datumfält i användarens format (app.js). Det riktiga fältet ligger dolt bakom och bär ISO-värdet. */
-.datum-ram { position: relative; display: inline-flex; gap: .35rem; align-items: stretch; max-width: 100%; }
-.datum-ram .datum-text { min-width: 11ch; }
-.datum-ram .datum-kalender { padding: .3rem .6rem; line-height: 1; }
+/* Ett fält med kalenderknappen inne i fältet, lagom brett för ett datum (användaren 2026-11-03: datumfälten var för
+   breda, och knappen bredvid såg inte ut att höra till fältet). */
+.datum-ram { position: relative; display: inline-flex; align-items: stretch; width: 11.5rem; max-width: 100%; vertical-align: middle; }
+.datum-ram:has(input[type=datetime-local]) { width: 15rem; }
+.datum-ram.tid-ram { width: 8.5rem; }
+.datum-ram .datum-text { width: 100%; min-width: 0; max-width: none; padding-right: 2.6rem; }
+.datum-ram .datum-kalender { position: absolute; top: 1px; right: 1px; bottom: 1px; min-height: 0 !important; padding: 0 .6rem;
+        background: transparent; border: 0; border-left: 1px solid var(--border); color: var(--muted);
+        border-radius: 0 calc(var(--radie) * .6) calc(var(--radie) * .6) 0; }
+.datum-ram .datum-kalender:hover { color: var(--primary); background: var(--surface-2); filter: none; }
+.datum-ram .datum-kalender:active { transform: none; }
+/* Klockslag: samma ram som de andra fälten, lagom brett (förut webbläsarens egen stil). */
+input[type=time] { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border-strong);
+        border-radius: calc(var(--radie) * .6); padding: .6rem .75rem; width: 8.5rem; max-width: 100%; color-scheme: light dark; }
+input[type=time]:focus-visible, .datum-ram .datum-text:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
 .datum-dold { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }
 
 /* Klart-meddelande */
@@ -1437,6 +1449,16 @@ section.steg-2 > .rubrik-hjalp { margin-bottom: .25rem; }
 ul.pagaende-lista li[class*="fas-"] { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .6rem; }
 ul.pagaende-lista a.pagaende-titel { flex: 1 1 18rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 ul.pagaende-lista li[class*="fas-"] .fas { margin: 0; }
+/* Kolumner som står rakt under varandra (användaren 2026-11-03: "the eyes want to follow the dots and text in the
+   middle column and it is very not straight"): listan är ett rutnät, varje rad delar dess kolumner (subgrid).
+   Titeln tar det som blir över; status, bricka och tid står vänsterställda i egna kolumner. */
+@media (min-width: 761px) {
+    ul.pagaende-lista { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, max-content); column-gap: 1rem; }
+    ul.pagaende-lista li[class*="fas-"] { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid;
+        align-items: center; gap: 0; column-gap: 1rem; }
+    ul.pagaende-lista a.pagaende-titel { flex: none; }
+    ul.pagaende-lista li > .bricka { justify-self: start; }
+}
 @media (max-width: 640px) {
   .steg-yta, details.begaran-hel.steg-yta, form.beslut.kort.steg-yta { padding: .75rem .7rem; border-left-width: 4px; }
   section.steg-2 details.handling { padding: .5rem .55rem; }
@@ -2341,7 +2363,7 @@ meter.andel { width: 6rem; height: .7rem; vertical-align: middle; }
 .stat-underrubrik { font-size: 1rem; margin: 0 0 .5rem; }
 .eht-stat-tabell tbody th[scope=row] { text-transform: none; letter-spacing: 0; font-size: inherit; font-weight: 600;
   background: none; color: var(--text); }
-.eht-diagram { max-width: 40rem; }
+.eht-diagram svg { width: 100%; }
 
 /* Val om e-post under Mitt konto (2026-10-24). */
 .notis-val { display: grid; grid-template-columns: auto 1fr; gap: .75rem; align-items: start; padding: .6rem 0; font-weight: 400; }

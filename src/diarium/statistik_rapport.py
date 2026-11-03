@@ -294,64 +294,189 @@ def till_pdf(rapp):
 
 
 def till_pptx(rapp):
+    """PowerPoint i 16:9 med egen design (användaren 2026-11-03: "make the powerpoint export template way better
+    looking"): titelbild, nyckeltal som kort, en bild per del med rubrikrad, diagram och tabell sida vid sida,
+    tabeller i appens färger och sidfot med sidnummer."""
+    from datetime import date
     from pptx import Presentation
-    from pptx.util import Inches, Pt
+    from pptx.dml.color import RGBColor
+    from pptx.enum.shapes import MSO_SHAPE
+    from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
+    from pptx.util import Emu, Inches, Pt
+
+    FARG = {"primar": "1D4ED8", "mork": "1E3A8A", "text": "1F2937", "dov": "64748B", "ljus": "EFF6FF",
+            "rand": "F8FAFC", "linje": "E2E8F0", "vit": "FFFFFF"}
+    rgb = lambda k: RGBColor.from_string(FARG.get(k, k))  # noqa: E731
+    B, H = Inches(13.333), Inches(7.5)
+    M = Inches(0.6)
     prs = Presentation()
-    prs.slide_width, prs.slide_height = Inches(13.333), Inches(7.5)
-    tom = prs.slide_layouts[5]  # bara rubrik
-    s = prs.slides.add_slide(prs.slide_layouts[0])
-    s.shapes.title.text = rapp["rubrik"]
-    s.placeholders[1].text = rapp["period"] + (f"\n{rapp['urval']}" if rapp.get("urval") else "")
+    prs.slide_width, prs.slide_height = B, H
+    tom = prs.slide_layouts[6]
+    nr = [0]
 
-    def bild(rubrik):
-        b = prs.slides.add_slide(tom)
-        b.shapes.title.text = rubrik
-        b.shapes.title.text_frame.paragraphs[0].font.size = Pt(28)
-        return b
+    def ruta(s, x, y, w, h, farg, form=MSO_SHAPE.RECTANGLE, kant=None):
+        r = s.shapes.add_shape(form, x, y, w, h)
+        r.fill.solid()
+        r.fill.fore_color.rgb = rgb(farg)
+        if kant:
+            r.line.color.rgb = rgb(kant)
+            r.line.width = Pt(0.75)
+        else:
+            r.line.fill.background()
+        r.shadow.inherit = False
+        if form == MSO_SHAPE.ROUNDED_RECTANGLE:
+            r.adjustments[0] = 0.08
+        return r
 
-    def lagg_tabell(b, kolumner, rader, x, y, bredd):
-        t = b.shapes.add_table(len(rader) + 1, len(kolumner), x, y, bredd, Inches(0.3) * (len(rader) + 1)).table
-        for j, k in enumerate(kolumner):
-            t.cell(0, j).text = str(k)
-        for i, r in enumerate(rader, 1):
-            for j, c in enumerate(r):
-                t.cell(i, j).text = str(c)
-        for r in t.rows:
-            for c in r.cells:
+    def text(s, x, y, w, h, rader, storlek=14, fet=False, farg="text", jus=PP_ALIGN.LEFT, ankare=MSO_ANCHOR.TOP):
+        tf = s.shapes.add_textbox(x, y, w, h).text_frame
+        tf.word_wrap = True
+        tf.vertical_anchor = ankare
+        tf.margin_left = tf.margin_right = Inches(0.05)
+        for i, rad in enumerate([rader] if isinstance(rader, str) else rader):
+            if isinstance(rad, str):
+                rad = (rad, storlek, fet, farg)
+            p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
+            p.alignment = jus
+            run = p.add_run()
+            run.text = str(rad[0])
+            run.font.size, run.font.bold = Pt(rad[1]), rad[2]
+            run.font.color.rgb = rgb(rad[3])
+            run.font.name = "Calibri"
+        return tf
+
+    def bild(rubrik, under=None):
+        nr[0] += 1
+        s = prs.slides.add_slide(tom)
+        ruta(s, 0, 0, Inches(0.18), H, "primar")
+        text(s, M, Inches(0.35), B - 2 * M, Inches(0.7), rubrik, 28 if len(rubrik) <= 45 else 22, True, "text",
+             ankare=MSO_ANCHOR.MIDDLE)
+        if under:
+            text(s, M, Inches(1.0), B - 2 * M, Inches(0.4), under, 14, False, "dov")
+        ruta(s, M, Inches(1.45), B - 2 * M, Emu(12700), "linje")
+        text(s, M, H - Inches(0.5), Inches(9), Inches(0.3), f"{rapp['rubrik']} · {rapp['period']}", 10, False, "dov")
+        text(s, B - M - Inches(1), H - Inches(0.5), Inches(1), Inches(0.3), str(nr[0] + 1), 10, False, "dov",
+             PP_ALIGN.RIGHT)
+        return s
+
+    def tal(c):
+        return isinstance(c, (int, float)) or bool(re.fullmatch(r"[\d\s.,–-]+ ?%?", str(c)))
+
+    def tabell_(s, t, x, y, w, rader):
+        kol, n = t["kolumner"], len(t["kolumner"])
+        hojd = Inches(0.3)
+        tb = s.shapes.add_table(len(rader) + 1, n, x, y, w, hojd * (len(rader) + 1)).table
+        tb.first_row = True
+        forsta = 0.46 if n > 2 else 0.6
+        tb.columns[0].width = int(w * forsta)
+        for j in range(1, n):
+            tb.columns[j].width = int(w * (1 - forsta) / (n - 1))
+        for i, rad in enumerate([kol] + rader):
+            for j in range(n):
+                c = tb.cell(i, j)
+                c.text = "" if j >= len(rad) else str(rad[j])
+                c.fill.solid()
+                c.fill.fore_color.rgb = rgb("primar" if i == 0 else ("rand" if i % 2 == 0 else "vit"))
+                c.margin_left = c.margin_right = Inches(0.1)
+                c.vertical_anchor = MSO_ANCHOR.MIDDLE
                 for p in c.text_frame.paragraphs:
-                    p.font.size = Pt(11)
+                    p.alignment = PP_ALIGN.RIGHT if j and i and tal(rad[j] if j < len(rad) else "") else PP_ALIGN.LEFT
+                    for r in p.runs:
+                        r.font.size = Pt(11)
+                        r.font.bold = i == 0
+                        r.font.name = "Calibri"
+                        r.font.color.rgb = rgb("vit" if i == 0 else "text")
+        return tb
 
-    b = bild("Nyckeltal")
-    lagg_tabell(b, ["Mått", "Värde", "Förklaring"], rapp["nyckeltal"], Inches(0.6), Inches(1.5), Inches(12))
-    PER = 14
+    def kort(s, poster, y, hojd=Inches(1.55)):
+        """Nyckeltal som kort: (etikett, tal, text)."""
+        per = min(len(poster), 4) or 1
+        gap = Inches(0.25)
+        bredd = int((B - 2 * M - gap * (per - 1)) / per)
+        for i, (etikett, v, forkl) in enumerate(poster):
+            rad, kol = divmod(i, per)
+            x, yy = M + kol * (bredd + gap), y + rad * (hojd + gap)
+            ruta(s, x, yy, bredd, hojd, "ljus", MSO_SHAPE.ROUNDED_RECTANGLE)
+            ruta(s, x, yy + Inches(0.2), Inches(0.07), hojd - Inches(0.4), "primar")
+            text(s, x + Inches(0.25), yy + Inches(0.12), bredd - Inches(0.4), hojd - Inches(0.2),
+                 [(v, 32 if len(str(v)) < 12 else 20, True, "primar"), (etikett, 14, True, "text"), (forkl, 11, False, "dov")])
+        return y + ((len(poster) - 1) // per + 1) * (hojd + gap)
+
+    # Titelbild
+    s = prs.slides.add_slide(tom)
+    ruta(s, 0, 0, B, H, "mork")
+    ruta(s, 0, Inches(5.2), B, Inches(0.12), "primar")
+    text(s, Inches(0.9), Inches(2.0), B - Inches(1.8), Inches(1.2), rapp["rubrik"], 44, True, "vit")
+    text(s, Inches(0.9), Inches(3.2), B - Inches(1.8), Inches(1.5),
+         [(rapp["period"], 20, False, "vit")] + ([(rapp["urval"], 16, False, "BFDBFE")] if rapp.get("urval") else []))
+    text(s, Inches(0.9), Inches(5.6), B - Inches(1.8), Inches(0.5),
+         f"Autodiarium · skapad {date.today().isoformat()} · bara antal, inga namn", 12, False, "BFDBFE")
+
+    # Nyckeltal
+    s = bild("Nyckeltal", rapp["period"])
+    kort(s, rapp["nyckeltal"], Inches(1.8))
+
+    PER = 15  # tabellrader per bild (en period på ett år per månad är 13)
+
+    def dela(rader):
+        """Lika stora delar om högst PER rader: aldrig en bild med en enda rad kvar."""
+        n = max(1, -(-len(rader) // PER))
+        steg = -(-len(rader) // n) if rader else 1
+        return [rader[i:i + steg] for i in range(0, max(len(rader), 1), steg)]
     for d in rapp["delar"]:
-        b = bild(d["rubrik"])
-        y = Inches(1.4)
-        rader_text = ([d["text"]] if d.get("text") else []) + [f"{e}: {v}" for e, v in d["fakta"]]
-        if rader_text:
-            tf = b.shapes.add_textbox(Inches(0.6), y, Inches(12), Inches(0.4 * len(rader_text))).text_frame
-            tf.word_wrap = True
-            for i, r in enumerate(rader_text):
-                p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
-                p.text = r
-                p.font.size = Pt(14)
-            y += Inches(0.4 * len(rader_text) + 0.1)
+        s = bild(d["rubrik"], d.get("text"))
+        y = Inches(1.7)
+        if d["fakta"]:
+            y = kort(s, [(e, v, "") for e, v in d["fakta"]], y, Inches(1.15))
         tabeller = list(d["tabeller"])
-        if d.get("diagram"):
+        plats = H - Inches(0.7) - y
+        tomt = bool(d.get("diagram")) and "inga data" in d["diagram"]
+        if tomt:
+            text(s, M, y, B - 2 * M, Inches(0.5), "Inga uppgifter under perioden.", 16, False, "dov")
+            y += Inches(0.6)
+        if d.get("diagram") and not tomt:
             bb, hh = _matt(d["diagram"])
-            bredd = Inches(7.2) if tabeller else Inches(10)
-            b.shapes.add_picture(io.BytesIO(png(d["diagram"], 2)), Inches(0.6), y, width=bredd)
-            # Tabellen bredvid diagrammet om den är liten, annars på egna bilder.
-            if tabeller and len(tabeller[0]["rader"]) <= 12 and len(tabeller[0]["kolumner"]) <= 4:
+            liten = tabeller and len(tabeller[0]["rader"]) <= PER and len(tabeller[0]["kolumner"]) <= 4
+            if bb / hh > 2.6:
+                # Ett brett och lågt diagram: hela bredden överst, tabellen under om den får plats.
+                bredd = B - 2 * M
+                hojd = min(int(plats * 0.6), int(bredd * hh / bb))
+                bredd = int(hojd * bb / hh)
+                s.shapes.add_picture(io.BytesIO(png(d["diagram"], 2)), M, y, width=bredd, height=hojd)
+                kvar = plats - hojd - Inches(0.3)
+                if tabeller and (len(tabeller[0]["rader"]) + 1) * Inches(0.3) <= kvar:
+                    t = tabeller.pop(0)
+                    tabell_(s, t, M, y + hojd + Inches(0.3), B - 2 * M, t["rader"])
+            else:
+                bredd = Inches(7.6) if liten else B - 2 * M
+                hojd = min(plats, int(bredd * hh / bb))
+                bredd = int(hojd * bb / hh)
+                s.shapes.add_picture(io.BytesIO(png(d["diagram"], 2)), M, y, width=bredd, height=hojd)
+                if liten:
+                    t = tabeller.pop(0)
+                    tabell_(s, t, M + bredd + Inches(0.35), y, B - 2 * M - bredd - Inches(0.35), t["rader"])
+        elif tabeller:
+            # Utan diagram: upp till två små tabeller bredvid varandra, annars en bred.
+            sma = [t for t in tabeller[:2] if len(t["rader"]) <= PER]
+            if len(tabeller) >= 2 and len(sma) == 2:
+                w = int((B - 2 * M - Inches(0.4)) / 2)
+                for i, t in enumerate(sma):
+                    x = M + i * (w + Inches(0.4))
+                    text(s, x, y, w, Inches(0.4), t["rubrik"], 14, True)
+                    tabell_(s, t, x, y + Inches(0.45), w, t["rader"])
+                tabeller = tabeller[2:]
+            elif len(tabeller[0]["rader"]) <= PER:
                 t = tabeller.pop(0)
-                lagg_tabell(b, t["kolumner"], t["rader"], Inches(8.1), y, Inches(4.8))
-        elif tabeller and len(tabeller[0]["rader"]) <= PER:
-            t = tabeller.pop(0)
-            lagg_tabell(b, t["kolumner"], t["rader"], Inches(0.6), y, Inches(12))
+                if t["rubrik"] and t["rubrik"] != d["rubrik"]:
+                    text(s, M, y, B - 2 * M, Inches(0.4), t["rubrik"], 14, True)
+                    y += Inches(0.45)
+                tabell_(s, t, M, y, B - 2 * M, t["rader"])
         for t in tabeller:
-            for i in range(0, max(len(t["rader"]), 1), PER):
-                b = bild(t["rubrik"] or d["rubrik"])
-                lagg_tabell(b, t["kolumner"], t["rader"][i:i + PER], Inches(0.6), Inches(1.4), Inches(12))
+            if tomt and not any(any(c not in (0, "0", "") for c in r[1:]) for r in t["rader"]):
+                continue  # bara nollor: texten ovan räcker
+            for k, rader in enumerate(dela(t["rader"])):
+                s = bild(f"{d['rubrik']}" + (" (forts.)" if k else ""), t["rubrik"] if t["rubrik"] != d["rubrik"] else None)
+                tabell_(s, t, M, Inches(1.7), B - 2 * M, rader)
     buf = io.BytesIO()
     prs.save(buf)
     return buf.getvalue()

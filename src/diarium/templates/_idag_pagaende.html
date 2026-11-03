@@ -10,7 +10,7 @@
     <li class="fas-{{ b.fas }}">
         <a class="pagaende-titel" href="{{ b.url }}" title="{{ b.vad }}">{{ b.nr }} {{ b.vad if b.vad else b.rubrik }}{% if b.gdpr %} (GDPR){% endif %}</a>
         <span class="fas fas-{{ b.fas }}">{{ b.fas_namn }}</span>
-        {% if b.tid %}<span class="bricka {{ 'fel' if b.tid.startswith('Försenad') else ('varning' if b.tid == 'Senast i dag' else 'ok') }}">{{ b.tid }}</span>{% endif %}
+        {% if b.tid %}<span class="bricka {{ 'fel' if b.tid.startswith('Försenad') else ('idag' if b.tid == 'Senast i dag' else 'ok') }}">{{ b.tid }}</span>{% else %}<span></span>{% endif %}
         <small>Mottagen {{ b.oppnad | datum }}</small>
     </li>
 {% endfor %}

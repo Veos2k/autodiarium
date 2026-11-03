@@ -165,6 +165,8 @@ def stapel(serier, labels, titel, staplad=False, liggande=False, palette=None, r
     top = ticks[-1] or 1
     slot = plot_w / n_labels
     grupp = slot * (0.72 if n_labels > 1 else 0.4)
+    # Högst 56 punkter per stapel: i ett brett diagram med få grupper blev staplarna klumpiga (2026-11-03).
+    grupp = min(grupp, 56 if staplad else 56 * n_serier)
     bar_w = grupp if staplad else grupp / n_serier
 
     svg = _ram(width, height, titel, f"{titel}. Stapeldiagram med {n_serier} {'serie' if n_serier == 1 else 'serier'}.")
