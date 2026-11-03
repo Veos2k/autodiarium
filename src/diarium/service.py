@@ -2335,6 +2335,8 @@ NOTIS_TEXT = {
     "eht_ny_anmalan": "En ny anmälan om en elev har kommit in. Ta ärendet i EHT.",
     "eht_inbjuden": "Rektorn har bjudit in dig till ett ärende. Du kan läsa handlingarna och lägga till anteckningar och filer.",
     "eht_komplettering": "Anmälaren har svarat på elevhälsans frågor. Läs svaret i ärendet.",
+    "eht_komplettering_efter_steg": "Anmälaren har svarat på frågorna efter att ett eller flera steg gjordes. Se över stegen som är markerade i ärendet.",
+    "eht_komplettering_avslutat": "Anmälaren har svarat på frågorna efter att ärendet avslutades. Svaret finns i ärendet. Behöver ärendet öppnas igen ber du registratorn.",
     "eht_komplettering_nej": "Anmälaren har inget mer att lägga till i anmälan.",
     "eht_uppfoljning_svar": "Anmälaren har följt upp: svaret står i steget Följ upp.",
     "eht_larm": "Elevhälsan larmar om ett allvarligt elevärende. Läs i ärendet.",

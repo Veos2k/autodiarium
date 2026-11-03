@@ -131,7 +131,8 @@ att det är en enstaka kränkning (skollagen 6 kap. 10 §). {{ vanlig_lage }} In
 {% elif x.sort == "UPPFOLJNING" %}
 <div class="anmal-kompl-rad anmal-uppf-rad"><p><strong>Anmälaren följer upp {{ x.planerad }}</strong> · {{ x.lage }}{% if x.besvarad_at %} {{ x.besvarad_at | datum }}. Svaret står i steget Följ upp och är en handling i ärendet{% elif x.status == "VANTAR" %}. Anmälaren får en påminnelse dagen före, och en till dagen efter om svaret inte har kommit{% endif %}.</p></div>
 {% else %}
-<div class="anmal-kompl-rad"><p><strong>{{ "AI-stödet" if x.skapad_av == "AI" else "Elevhälsan" }} frågade {{ x.skapad_at | datum }}</strong> · anmälaren {{ x.lage }}{% if x.besvarad_at %} {{ x.besvarad_at | datum }}{% endif %}{% if x.status == "VANTAR" %} (länken gäller till {{ (x.giltig_till | datum).split(" ")[0] }}){% endif %}.{% if x.handling_id %} Svaret är en handling i ärendet.{% endif %}</p>
+<div class="anmal-kompl-rad"><p><strong>{{ "AI-stödet" if x.skapad_av == "AI" else "Elevhälsan" }} frågade {{ x.skapad_at | datum }}</strong> · anmälaren {{ x.lage }}{% if x.besvarad_at %} {{ x.besvarad_at | datum }}{% endif %}{% if x.status == "VANTAR" %} (länken gäller till {{ (x.giltig_till | datum).split(" ")[0] }}{% if x.paminnelse_fore_at %}, påmind {{ (x.paminnelse_fore_at | datum).split(" ")[0] }}{% endif %}){% endif %}.{% if x.handling_id %} Svaret är en handling i ärendet.{% endif %}</p>
+{% if x.status == "VANTAR" and oppet %}<p class="ledtext">Ni kan gå vidare utan svar. Anmälaren får en påminnelse efter en arbetsdag. Kommer svaret läggs det in i ärendet, AI-stödet fyller i stegen som inte är gjorda, och ett steg som redan är gjort får en markering att se över.</p>{% endif %}
 <ul>{% for f in x.fragor_ %}<li>{{ f }}</li>{% endfor %}</ul></div>
 {% endif %}
 {% endfor %}
@@ -140,7 +141,7 @@ att det är en enstaka kränkning (skollagen 6 kap. 10 §). {{ vanlig_lage }} In
 <summary>Be anmälaren om mer information</summary>
 <form hx-post="/api/eht/arenden/{{ arende.id }}/komplettering" hx-disabled-elt="find button" novalidate>
     <div class="form-row"><label for="kompl-fragor">Frågor, en per rad</label>
-    <small class="hjalp">Anmälaren får ett mejl med en länk som gäller i 14 dagar och en gång. Sidan visas utan inloggning, så skriv utan namn; namn ur skolans register byts ut.</small>
+    <small class="hjalp">Anmälaren får ett mejl med en länk som gäller i 14 dagar och en gång, och en påminnelse efter en arbetsdag. Ni kan arbeta vidare under tiden. Sidan visas utan inloggning, så skriv utan namn; namn ur skolans register byts ut.</small>
     <textarea id="kompl-fragor" name="fragor" rows="3" maxlength="1200" placeholder="Vad sa eleverna när du pratade med dem?"></textarea></div>
     <button type="submit" class="sekundar">Skicka frågorna</button>
 </form>
@@ -177,7 +178,10 @@ att det är en enstaka kränkning (skollagen 6 kap. 10 §). {{ vanlig_lage }} In
     <tr class="{{ "eht-gjord" if u.klar_at }}{{ " eht-nasta" if u.nasta and oppet }}"{% if u.nasta and oppet %} aria-current="step"{% endif %}>
         <td class="eht-stegcell"><span class="eht-steg" aria-label="Steg {{ u.steg }}{{ ", gjord" if u.klar_at }}">{% if u.klar_at %}✓{% else %}{{ u.steg }}{% endif %}</span></td>
         <td class="beskrcell">{% if u.mall %}<a href="/eht/arenden/{{ arende.id }}/uppgifter/{{ u.id }}">{{ u.text }}</a>{% else %}{{ u.text }}{% endif %}{% if u.nasta and oppet %} <span class="bricka eht-nasta-bricka">Nästa</span>{% endif %}
-        {% if u.resultat %}<br><small class="eht-meta">{{ u.resultat }}</small>{% elif u.ai_utkast and not u.klar_at %}<br><small class="eht-meta">AI-stödet har fyllt i ett förslag. Granska det.</small>{% endif %}</td>
+        {% if u.resultat %}<br><small class="eht-meta">{{ u.resultat }}</small>{% elif u.ai_utkast and not u.klar_at %}<br><small class="eht-meta">AI-stödet har fyllt i ett förslag. Granska det.</small>{% endif %}
+        {% if u.nytt_underlag %}<p class="notis varning eht-nytt-underlag" id="nytt-underlag-{{ u.id }}"><strong>Nytt underlag efter att steget gjordes.</strong> Anmälaren svarade {{ (u.nytt_underlag | datum).split(" ")[0] }} (<a href="#handlingar">Komplettering av anmälan</a>). Se över om steget behöver göras om, eller lägg till en uppgift.{% if oppet %}
+            <form hx-post="/api/eht/arenden/{{ arende.id }}/uppgifter/{{ u.id }}/underlag-sett" hx-disabled-elt="find button" class="inline">
+            <button type="submit" class="sekundar">Jag har sett över det</button></form>{% endif %}</p>{% endif %}</td>
         <td class="partcell nowrap" data-etikett="Ansvarig">{{ namn.get(u.ansvarig, "–") }}</td>
         <td class="datumcell nowrap">{{ (u.tidsmal_at | datum).split(" ")[0] }}{% if u.kvar %}<br><span class="bricka {{ u.kvar.niva }}">{{ u.kvar.text }}</span>{% endif %}</td>
         <td class="statuscell">{% if u.klar_at %}<span class="badge badge-ok">Gjord {{ (u.klar_at | datum).split(" ")[0] }}</span>{% elif oppet %}

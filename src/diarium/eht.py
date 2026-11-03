@@ -1370,6 +1370,27 @@ def register(app):
         finally:
             conn.close()
 
+    @app.post("/api/eht/arenden/{id}/uppgifter/{uid}/underlag-sett")
+    async def eht_underlag_sett(request: Request, id: int, uid: int):
+        """Någon har sett över ett gjort steg efter anmälarens sena svar (användaren 2026-11-03). Markeringen försvinner
+        tills ett nytt svar kommer."""
+        from .db import logg
+        user = user_for(request)
+        conn = get_db()
+        try:
+            _arende(conn, id)
+            u = _uppgift(conn, id, uid)
+            if not u["klar_at"]:
+                raise HTTPException(409, "Uppgiften är inte gjord.")
+            nu = _nu().isoformat(timespec="seconds")
+            with conn:
+                _spara_data(conn, uid, {**u["data_"], "underlag_sett_at": nu, "underlag_sett_av": user["id"]})
+                logg(conn, "ANVANDARE", "UPDATE", "arende_uppgift", uid, efter=json.dumps({"underlag_sett_at": nu}),
+                     aktor_id=str(user["id"]))
+            return Response(status_code=204, headers={"HX-Refresh": "true"})
+        finally:
+            conn.close()
+
     @app.post("/api/eht/arenden/{id}/uppgifter/{uid}/ai")
     async def eht_uppgift_ai(request: Request, id: int, uid: int):
         """Be AI-stödet fylla i formuläret nu (annars gör det det själv under natten). Människan granskar sedan.

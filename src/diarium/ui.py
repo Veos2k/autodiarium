@@ -2069,6 +2069,11 @@ def register_ui_routes(app):
                 u["kvar"] = None if u["klar_at"] else _dag_kvar(u["tidsmal_at"])
                 d = json.loads(u["data"]) if u.get("data") else {}
                 u["resultat"], u["ai_utkast"] = d.get("resultat"), d.get("utkast_av") == "AI"
+            # Anmälarens svar kom efter att steget gjordes (användaren 2026-11-03): steget står kvar som gjort, och
+            # människan ser över det.
+            from .eht_komplettera import nytt_underlag as _nytt_underlag
+            for uid_, at_ in _nytt_underlag(conn, id, uppgifter).items():
+                next(u for u in uppgifter if u["id"] == uid_)["nytt_underlag"] = at_
             # Också det som kom in i ett annat ärende i samma händelse och gäller den här eleven (handling_lank,
             # användaren 2026-10-24): anmälan syns i varje elevs ärende.
             handlingar = _eht_handlingar(conn, id)

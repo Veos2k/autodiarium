@@ -31,6 +31,12 @@ LAGE = {"VANTAR": "väntar på svar", "BESVARAD": "svarade", "AVBOJD": "hade ing
         "STANGD": "länken stängdes"}
 UPPF_FRAGA = "Har kränkningen upphört, eller är frågan löst?"
 UPPF_EFTER_DAGAR = 30  # länken för uppföljningen gäller så länge efter den planerade dagen
+# Användaren 2026-11-03: en vecka eller två är för länge att vänta. Svaret är alltid extra underlag och hindrar aldrig
+# arbetet. Påminnelse efter en arbetsdag utan svar. Länken gäller ändå i GILTIG_DAGAR, och efter att ärendet har
+# avslutats i EFTER_AVSLUT_DAGAR till: svaret diarieförs i det avslutade ärendet, och den ansvariga avgör om det ska
+# öppnas igen (val A).
+PAMINN_ARBETSDAGAR = 1
+EFTER_AVSLUT_DAGAR = 14
 
 
 def _nu():
@@ -122,7 +128,8 @@ def hitta(conn, token):
         return None
     r = conn.execute("SELECT k.*, a.arende_nr, a.status AS arende_status, a.anmalan_data FROM anmal_komplettering k "
                      "JOIN arende a ON a.id = k.arende_id WHERE k.token_hash = ?", (_hash(token),)).fetchone()
-    if not r or r["status"] != "VANTAR" or r["arende_status"] != "OPPEN" or r["giltig_till"] < _nu().isoformat(timespec="seconds"):
+    oppet = r and (r["arende_status"] == "OPPEN" or r["sort"] == "KOMPLETTERING")  # frågorna: också efter avslutet
+    if not r or r["status"] != "VANTAR" or not oppet or r["giltig_till"] < _nu().isoformat(timespec="seconds"):
         return None
     from . import eht_vanlig
     anm = json.loads(r["anmalan_data"] or "{}")
@@ -140,6 +147,7 @@ def nummer(conn, aid):
 
 
 def _meddela(conn, aid, skal):
+    """Notisen till den ansvariga, annars till alla i elevhälsan."""
     from .eht import _notis
     ansvarig = conn.execute("SELECT tilldelad_id FROM arende WHERE id = ?", (aid,)).fetchone()[0]
     mottagare = [ansvarig] if ansvarig else [r[0] for r in conn.execute(
@@ -203,15 +211,53 @@ def svara(conn, store, k, svar, ovrigt, nej):
                 "fragor": list(k["fragor_"]), "svar": [str(x) for x in svar], "ovrigt": ovrigt,
                 "at": nu.isoformat(timespec="seconds")}]
             conn.execute("UPDATE arende SET anmalan_data = ? WHERE id = ?", (json.dumps(anm, ensure_ascii=False), aid))
-        if json.loads(k.get("anmalan_data") or "{}").get("spar") != "ANMALAREN":
-            _meddela(conn, k["arende_id"], "eht_komplettering")
+        if json.loads(k.get("anmalan_data") or "{}").get("spar") != "ANMALAREN" or k.get("arende_status") == "AVSLUTAD":
+            _meddela(conn, k["arende_id"], skal_for_svar(conn, ids, nu.isoformat(timespec="seconds")))
     return ids
 
 
-def stang(conn, aid, sort=None):
+def skal_for_svar(conn, ids, nu):
+    """Notisen när anmälaren har svarat: ärendet är avslutat, ett steg är redan gjort (se över det), eller vanlig."""
+    q = ",".join("?" * len(ids))
+    if conn.execute(f"SELECT 1 FROM arende WHERE id IN ({q}) AND status = 'AVSLUTAD'", ids).fetchone():
+        return "eht_komplettering_avslutat"
+    if conn.execute(f"SELECT 1 FROM arende_uppgift WHERE arende_id IN ({q}) AND mall IS NOT NULL AND klar_at IS NOT NULL "
+                    "AND klar_at <= ?", (*ids, nu)).fetchone():
+        return "eht_komplettering_efter_steg"
+    return "eht_komplettering"
+
+
+def nytt_underlag(conn, aid, uppgifter):
+    """Gjorda steg som anmälarens svar kom efter (användaren 2026-11-03): {uppgift-id: svarets datum}. Steget står
+    som gjort; människan ser över det. Borta när någon har markerat steget som genomgånget efter svaret."""
+    svar = [k["besvarad_at"] for k in lista(conn, aid) if k["sort"] == "KOMPLETTERING" and k["status"] == "BESVARAD"
+            and k["besvarad_at"]]
+    ut = {}
+    for u in uppgifter:
+        if not u.get("klar_at") or not u.get("mall"):
+            continue
+        d = u.get("data_") if isinstance(u.get("data_"), dict) else json.loads(u.get("data") or "{}")
+        sett = d.get("underlag_sett_at") or ""
+        senare = [s for s in svar if s > u["klar_at"] and s > sett]
+        if senare:
+            ut[u["id"]] = max(senare)
+    return ut
+
+
+def stang(conn, aid, sort=None, avslut=False):
     """Länkarna som väntar i händelsen slutar gälla: ärendet avslutades (alla), eller elevhälsan har gjort steget Följ
-    upp (sort UPPFOLJNING), så att anmälaren inte får fler påminnelser."""
+    upp (sort UPPFOLJNING), så att anmälaren inte får fler påminnelser. avslut: ärendet avslutades av en människa;
+    frågorna till anmälaren gäller då i EFTER_AVSLUT_DAGAR till (val A, användaren 2026-11-03), resten slutar gälla."""
     ids = _handelse(conn, aid)
+    if avslut and sort is None:
+        till = (_nu() + timedelta(days=EFTER_AVSLUT_DAGAR)).isoformat(timespec="seconds")
+        q = ",".join("?" * len(ids))
+        with conn:
+            conn.execute(f"UPDATE anmal_komplettering SET giltig_till = MAX(giltig_till, ?) WHERE arende_id IN ({q}) "
+                         "AND status = 'VANTAR' AND sort = 'KOMPLETTERING'", (till, *ids))
+            conn.execute(f"UPDATE anmal_komplettering SET status = 'STANGD' WHERE arende_id IN ({q}) "
+                         "AND status = 'VANTAR' AND sort <> 'KOMPLETTERING'", ids)
+        return
     with conn:
         conn.execute(f"UPDATE anmal_komplettering SET status = 'STANGD' WHERE arende_id IN ({','.join('?' * len(ids))}) "
                      "AND status = 'VANTAR'" + (" AND sort = ?" if sort else ""), ids + ([sort] if sort else []))
@@ -289,7 +335,7 @@ def paminn(conn, nu=None, tvinga=False):
     _SENAST_PAMINT[0] = time.monotonic()
     nu = nu or _nu()
     idag = nu.date()
-    n = 0
+    n = paminn_fragor(conn, nu)
     for r in conn.execute("SELECT k.*, a.arende_nr, a.anmalan_data FROM anmal_komplettering k JOIN arende a "
                           "ON a.id = k.arende_id WHERE k.sort = 'UPPFOLJNING' AND k.status = 'VANTAR' "
                           "AND a.status = 'OPPEN' AND k.planerad IS NOT NULL").fetchall():
@@ -315,6 +361,37 @@ def paminn(conn, nu=None, tvinga=False):
         kol = "paminnelse_efter_at" if efter else "paminnelse_fore_at"
         with conn:
             conn.execute(f"UPDATE anmal_komplettering SET token_hash = ?, {kol} = ? WHERE id = ?",
+                         (_hash(token), nu.isoformat(timespec="seconds"), r["id"]))
+        n += 1
+    return n
+
+
+def paminn_fragor(conn, nu=None):
+    """En påminnelse om frågorna (och frågan om upprepning) efter PAMINN_ARBETSDAGAR arbetsdagar utan svar, en gång,
+    medan ärendet är öppet (användaren 2026-11-03). Ny länk; den förra slutar gälla, giltig_till är densamma.
+    paminnelse_fore_at är när påminnelsen gick. Returnerar antalet mejl."""
+    from .eht import _lank, _mejla
+    from .service import arbetsdagar_fram
+    nu = nu or _nu()
+    n = 0
+    for r in conn.execute("SELECT k.*, a.arende_nr, a.anmalan_data FROM anmal_komplettering k JOIN arende a "
+                          "ON a.id = k.arende_id WHERE k.sort IN ('KOMPLETTERING', 'UPPREPAD') AND k.status = 'VANTAR' "
+                          "AND a.status = 'OPPEN' AND k.paminnelse_fore_at IS NULL AND k.giltig_till > ?",
+                          (nu.isoformat(timespec="seconds"),)).fetchall():
+        skapad = datetime.fromisoformat(r["skapad_at"])
+        if arbetsdagar_fram(skapad, PAMINN_ARBETSDAGAR) > nu.date() or (nu - skapad).total_seconds() < 12 * 3600:
+            continue
+        token = secrets.token_urlsafe(32)
+        datum = str(json.loads(r["anmalan_data"] or "{}").get("at") or "")[:10]
+        fel = _mejla(json.loads(r["anmalan_data"] or "{}").get("epost"), f"Påminnelse: en fråga om din anmälan ({r['arende_nr']})",
+                     f"Hej!\n\nElevhälsan har frågat om något i anmälan du skickade {datum} och har inte fått svar än. "
+                     f"Ärendet går vidare ändå, men ditt svar hjälper. Svara på det du vet, eller säg att du inte har mer "
+                     f"att lägga till:\n\n{_lank('/komplettera/' + token)}\n\nDen här länken ersätter den förra och går "
+                     "bara att använda en gång. Svara inte på det här mejlet.")
+        if fel:
+            continue
+        with conn:
+            conn.execute("UPDATE anmal_komplettering SET token_hash = ?, paminnelse_fore_at = ? WHERE id = ?",
                          (_hash(token), nu.isoformat(timespec="seconds"), r["id"]))
         n += 1
     return n

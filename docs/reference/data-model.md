@@ -125,7 +125,7 @@ is set.
 | `klar_av`, `klar_at` | Who marked the task as done and when (ISO time) |
 | `skapad_av`, `skapad_at` | Who created the task and when (ISO time) |
 | `mall` | The task's form in `eht_mallar.py` (for example `INFORMERA_REKTOR`, `UTRED`, `ATGARDER`, `FOLJ_UPP`), or empty for a task without a form |
-| `data` | JSON. `utkast` and `utkast_av` (`AI` or `ANVANDARE`): a saved draft; the AI never overwrites a person's draft. `grund`: a fingerprint of what the AI read for its draft; in the background the AI does not fill the form again while it is the same (2026-10-26). `varden`, `handling_id`, `resultat`: what was submitted, the document it was saved as, and what the button did |
+| `data` | JSON. `utkast` and `utkast_av` (`AI` or `ANVANDARE`): a saved draft; the AI never overwrites a person's draft. `grund`: a fingerprint of what the AI read for its draft; in the background the AI does not fill the form again while it is the same (2026-10-26). `varden`, `handling_id`, `resultat`: what was submitted, the document it was saved as, and what the button did. `underlag_sett_at`, `underlag_sett_av`: someone looked over the done step after the reporter answered late (2026-11-03) |
 
 All columns: `id`, `arende_id`, `text`, `ansvarig`, `tidsmal_at`, `klar_av`, `klar_at`, `skapad_av`, `skapad_at`, `mall`, `data`
 
@@ -155,11 +155,11 @@ The reporter has no account, so the questions go as a link in an e-mail.
 | `token_hash` | SHA-256 of the link's code. The code itself is never stored |
 | `fragor` | JSON list of the questions, with names from the school register replaced by `[namn]` |
 | `skapad_at`, `skapad_av` | When, and `AI` or the user's id |
-| `giltig_till` | The link works until then (14 days), once, and only while the case is open |
+| `giltig_till` | The link works until then (14 days), once, and only while the case is open. Questions (`KOMPLETTERING`) also work 14 days after a person closed the case; the answer is then registered in the closed case (user decision 2026-11-03) |
 | `status` | `VANTAR`, `BESVARAD`, `AVBOJD` (nothing more to add) or `STANGD` (the case was closed, the e-mail could not be sent, or EHT saved the Följ upp task) |
 | `sort` | `KOMPLETTERING` (questions) or `UPPFOLJNING`: the reporter follows up on the planned date whether it has stopped (2026-10-26; the link is in the receipt), or `UPPREPAD`: the student is in another kränkning report the same school year, and the reporter decides whether it is a repeated kränkning (`eht_vanlig.fraga_upprepning`, 2026-11-01; `skapad_av` `SYSTEM`) |
 | `planerad` | For `UPPFOLJNING`: the date the reporter chose in `/anmal` |
-| `paminnelse_fore_at`, `paminnelse_efter_at` | When the agent loop (`eht_komplettera.paminn`) sent the reminder the day before, and the one the day after when there was no answer. Each reminder has a new link; `token_hash` is replaced, so the older link stops working |
+| `paminnelse_fore_at`, `paminnelse_efter_at` | When the agent loop (`eht_komplettera.paminn`) sent the reminder the day before, and the one the day after when there was no answer. For `KOMPLETTERING` and `UPPREPAD`, `paminnelse_fore_at` is the one reminder after 1 working day without an answer (`paminn_fragor`, 2026-11-03). Each reminder has a new link; `token_hash` is replaced, so the older link stops working |
 | `besvarad_at`, `handling_id` | When the reporter answered, and the answer as an incoming document in the case |
 
 All columns: `id`, `arende_id`, `token_hash`, `fragor`, `skapad_at`, `skapad_av`, `giltig_till`, `status`, `besvarad_at`, `handling_id`, `sort`, `planerad`, `paminnelse_fore_at`, `paminnelse_efter_at`

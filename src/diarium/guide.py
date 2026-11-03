@@ -472,6 +472,7 @@ KLART_API = [
     ("POST", r"/api/arenden/\d+/uppgift", "Klart. Uppgiften är tillagd i ärendet."),
     ("POST", r"/api/arenden/\d+/tilldela", "Klart. Ansvarig och tidsmål är sparade."),
     ("POST", r"/api/arenden/\d+/eht-inbjudan/\d+/ta-bort", "Klart. Inbjudan är borttagen."),
+    ("POST", r"/api/eht/arenden/\d+/uppgifter/\d+/underlag-sett", "Klart. Steget är markerat som genomgånget."),
     ("POST", r"/api/arenden/\d+/eht-inbjudan", "Klart. Personen i elevhälsan är inbjuden och har fått en notis."),
     ("POST", r"/api/handlingar/\d+/arende", "Klart. Handlingen är kopplad till ärendet."),
     ("POST", r"/api/handlingar/\d+/chatt-andring", "Ändringen är sparad."),

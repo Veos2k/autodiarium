@@ -141,9 +141,14 @@ def test_fel_kod_gammal_lank_och_avslutat_arende(env, monkeypatch, mejl):
     with c:
         c.execute("UPDATE anmal_komplettering SET giltig_till = '2999-01-01T00:00:00+01:00'")
     assert client.get(lank).status_code == 200
+    # Ändrat medvetet (användaren 2026-11-03, val A): frågorna tar emot svar också när ärendet är avslutat, i 14 dagar
+    # till; svaret diarieförs i det avslutade ärendet (test_eht_komplettera_snabb.py). En annan sorts länk gör det inte.
     with c:
         c.execute("UPDATE arende SET status = 'AVSLUTAD' WHERE id = ?", (aid,))
-    assert client.get(lank).status_code == 404, "ett avslutat ärende tar inte emot svar"
+    assert client.get(lank).status_code == 200, "frågorna tar emot svar efter avslutet"
+    with c:
+        c.execute("UPDATE anmal_komplettering SET sort = 'UPPREPAD'")
+    assert client.get(lank).status_code == 404, "frågan om upprepning gäller bara medan ärendet är öppet"
 
 
 def test_elevhalsan_ber_om_mer_och_fel_roll_far_inte(env, monkeypatch, mejl):

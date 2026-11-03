@@ -3607,7 +3607,9 @@ async def arende_avsluta_endpoint(request: Request, id: int):
         arende_avsluta(conn, id, anteckning or None, aktor=("ANVANDARE", str(user["id"])))
         if a["typ"] in ELEVARENDE_TYPER:
             from . import eht_komplettera
-            eht_komplettera.stang(conn, id)  # länken till anmälaren slutar gälla (2026-10-26)
+            # Länkarna till anmälaren slutar gälla (2026-10-26), utom frågorna: de gäller 14 dagar till, och ett sent
+            # svar diarieförs i det avslutade ärendet (val A, användaren 2026-11-03).
+            eht_komplettera.stang(conn, id, avslut=True)
         vidare = f"/eht/arenden/{id}" if a["typ"] in ELEVARENDE_TYPER else f"/arenden/{id}"
         # Från Väntar på dig på /eht (stanna=1) stannar man på listan (användaren 2026-11-02: avsluta utan att öppna
         # ärendet). Annars går man till ärendet som förut.

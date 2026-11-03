@@ -21,10 +21,13 @@ agentens slinga:
 """
 import json
 import secrets
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 ANMALAREN, ELEVHALSAN = "ANMALAREN", "ELEVHALSAN"
 FRAGA_RUNDOR = 2  # så många gånger frågar AI-stödet anmälaren efter det som saknas
+# Svarar anmälaren inte inom så här många arbetsdagar går ärendet till elevhälsan (användaren 2026-11-03: förut väntade
+# det tills länken gick ut, 14 dagar). Länken gäller ändå, och ett sent svar läggs in i ärendet.
+VANTA_ARBETSDAGAR = 2
 UPPREPAD_FRAGA = "Är det en upprepad kränkning?"
 UPPREPAD_VAL = ("Ja, det är en upprepad kränkning", "Nej, det är inte en upprepad kränkning")
 # Uppföljningen när det inte har slutat: rektorn ska få veta, eller anmälaren följer upp igen.
@@ -94,11 +97,16 @@ def till_elevhalsan(conn, aid, orsak, allvar=None):
     kräver det (eht.folj_lagen). allvar: anmälarens bedömning (eht_mallar.ALLVAR). orsak står i loggen (inga namn)."""
     from . import eht
     from .db import logg
-    andra = {"spar": ELEVHALSAN, "till_elevhalsan": {"at": _nu().isoformat(timespec="seconds"), "orsak": orsak}}
+    redan = _anm(conn, aid).get("spar") == ELEVHALSAN  # ett sent svar på frågan om upprepning: ingen ny anmälan-notis
+    andra = {} if redan else {"spar": ELEVHALSAN, "till_elevhalsan": {"at": _nu().isoformat(timespec="seconds"), "orsak": orsak}}
     if allvar:
         andra.update(allvar=allvar, allvar_av="ANMALAREN")
     _uppdatera(conn, aid, andra)
     ids = _ids(conn, aid)
+    if redan:
+        for i in ids:
+            eht.folj_lagen(conn, i)
+        return "TILL_EHT"
     with conn:
         logg(conn, "SYSTEM", "UPDATE", "arende", aid, efter=json.dumps({"spar": ELEVHALSAN}), orsak=orsak, kanal="eht_vanlig")
     eht.anmal_meddela(conn, ids)
@@ -227,6 +235,11 @@ def kontrollera(conn, aid):
     if any(k["status"] == "VANTAR" and k["giltig_till"] < nu for k in rader):
         eht_komplettera.stang(conn, aid)
         return till_elevhalsan(conn, aid, "Anmälaren svarade inte innan länken gick ut")
+    from .service import arbetsdagar_fram
+    idag = _nu().date()
+    if any(k["status"] == "VANTAR" and k["sort"] in ("KOMPLETTERING", "UPPREPAD")
+           and arbetsdagar_fram(datetime.fromisoformat(k["skapad_at"]), VANTA_ARBETSDAGAR) <= idag for k in rader):
+        return till_elevhalsan(conn, aid, f"Anmälaren svarade inte på {VANTA_ARBETSDAGAR} arbetsdagar")
     if any(k["status"] == "VANTAR" and k["sort"] in ("KOMPLETTERING", "UPPREPAD") for k in rader):
         return None
     if not anm.get("upprepning"):
