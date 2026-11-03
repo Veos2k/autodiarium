@@ -107,3 +107,14 @@ def test_korta_falt_pa_sakerhetskopian_star_bredvid_varandra(env):
     assert "kort-val" in s.select_one("#provlas_dag")["class"]
     hjalp = s.select_one("#backup_dagar")["aria-describedby"]
     assert s.select_one(f"#{hjalp}"), "förklaringen under raden hör till fältet"
+
+
+def test_installningsrubrikerna_har_egna_runda_horn(env):
+    """Användaren 2026-11-03 (två gånger): färgen vid hovring gick ut över rutans runda hörn på Inställningar.
+    "border-radius: inherit" ger 0 på summary i Chromium (den ärver från details skuggträd), så värdet ska stå
+    utskrivet. Webbläsaren testas inte här (AGENTS.md); regeln i stilmallen gör det."""
+    client, db = env
+    css = client.get("/static/app.css").text
+    regler = re.findall(r"details\.installning > summary \{([^}]*)\}", css)
+    radier = [m for r in regler for m in re.findall(r"border-radius:\s*([^;]+);", r)]
+    assert radier and "inherit" not in radier and any("var(--radie" in v for v in radier), radier

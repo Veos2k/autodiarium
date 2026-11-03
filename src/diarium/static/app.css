@@ -614,15 +614,17 @@ body:has(.inlogg) { background: var(--bild-levande) no-repeat center bottom / co
 details.installning { border: 1px solid var(--border); border-radius: var(--radie, 12px); background: var(--surface);
   margin: 0 0 .75rem; box-shadow: var(--skugga, none); }
 details.installning > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: .6rem;
-  padding: .85rem 1.1rem; border-radius: inherit; }
+  padding: .85rem 1.1rem; }
 details.installning > summary::-webkit-details-marker { display: none; }
 details.installning > summary::before { content: ""; width: .55rem; height: .55rem; flex: none;
   border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg);
   transition: transform .15s ease; }
 details.installning[open] > summary::before { transform: rotate(45deg); }
 details.installning > summary:hover { background: var(--surface-2); }
-/* Rubrikraden följer rutans runda hörn när man hovrar (användaren 2026-11-03). Öppen: bara de övre hörnen. */
-details.installning > summary { border-radius: inherit; }
+/* Rubrikraden följer rutans runda hörn när man hovrar (användaren 2026-11-03). Öppen: bara de övre hörnen.
+   Inte "inherit": i Chromium ärver summary från details skuggträd (en slot utan hörn), så det blev 0 och
+   färgen gick ut över hörnen. Rutans radie minus ramen. */
+details.installning > summary { border-radius: calc(var(--radie, 12px) - 1px); }
 details.installning[open] > summary { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 details.installning > summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 details.installning > summary h2, details.installning > summary h3 { margin: 0; font-size: 1.15rem; }
