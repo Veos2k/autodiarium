@@ -38,6 +38,11 @@ KON_URVAL = {"FLICKA": "Flickor", "POJKE": "Pojkar", "ANNAT": "Annat", "SAKNAS":
 FA = 5  # färre ärenden än så i urvalet: siffrorna kan peka ut enskilda elever
 
 
+def fa_text(n):
+    """Ett litet antal (1 till FA - 1) som text, så att det inte pekar ut en elev. 0 och större tal står kvar."""
+    return f"färre än {FA}" if 0 < n < FA else n
+
+
 def arskurs(klass):
     """Årskursen ur klassens namn: "8A" -> "8", "F-klass" -> "F", "Förskola Ekorren" -> "Förskola". None om den inte
     går att läsa."""
@@ -206,7 +211,10 @@ def berakna(conn, fran, till, skala, idag, typer, typ_namn, urval=None):
         "lagkrav": lagkrav, "per_typ": per_typ, "labels": labels, "serier": serier,
         "per_period": [[lbl] + [v[i] for _, v in serier] + [sum(v[i] for _, v in serier)] for i, lbl in enumerate(labels)],
         "platser": sorted(platser.items(), key=lambda x: -x[1]), "former": sorted(former.items(), key=lambda x: -x[1]),
-        "klasser": sorted(klasser.items()), "kon": [(KON_URVAL[k], kon[k]) for k in KON_URVAL if k in kon],
+        # 1–4 elevärenden i en klass eller för ett kön kan peka ut en elev: de visas som "färre än 5", på sidan och i
+        # filen (analysen 2026-11-02, 1.2).
+        "klasser": [(k, fa_text(n)) for k, n in sorted(klasser.items())],
+        "kon": [(KON_URVAL[k], fa_text(kon[k])) for k in KON_URVAL if k in kon],
         "tid": sorted(tid, key=lambda r: r["typ"]),
         "fa": valda is not None and 0 < len(i_per) < FA,
     }

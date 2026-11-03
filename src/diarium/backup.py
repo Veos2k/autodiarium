@@ -899,6 +899,55 @@ def _jobb_aterstall(db_path, store, jobb_id, args, startad_av):
 
 
 
+def ta_emot_export(conn, filnamn, kalla, aktor_id):
+    """Ta emot en uppladdad export (analysen 2026-11-02, 2.2) och lägg den i exportmappen. Där går den att läsa in som
+    en export som gjordes här (Läs in den här exporten: kontroll och en kopia först). En krypterad export
+    (export-….tar.gz.gpg) sparas som den är. En okrypterad export kommer som tar.gz (som Ladda ner ger) eller zip med
+    mappen export-…; den packas upp och kontrolleras mot MANIFEST.sha256 innan den sparas. Returnerar namnet."""
+    import tarfile
+    import zipfile
+    from .db import logg
+    mapp = export_mapp(conn)
+    if not mapp:
+        raise ValueError("Välj först var kopiorna ska sparas (Säkerhetskopia → Inställningar).")
+    os.makedirs(mapp, exist_ok=True)
+    namn = os.path.basename(str(filnamn or "").replace("\\", "/"))
+    if re.fullmatch(r"export-[\w.-]+\.tar\.gz\.gpg", namn):
+        mal = os.path.join(mapp, namn)
+        if os.path.exists(mal):
+            raise ValueError("Det finns redan en export med det namnet.")
+        shutil.copyfile(kalla, mal)
+    elif namn.endswith((".tar.gz", ".tgz", ".zip")):
+        with tempfile.TemporaryDirectory(dir=mapp, prefix=".uppladdad-") as tmp:
+            try:
+                if namn.endswith(".zip"):
+                    with zipfile.ZipFile(kalla) as z:
+                        z.extractall(tmp)  # zipfile tar bort ../ och / i början av namnen
+                else:
+                    with tarfile.open(kalla) as t:
+                        t.extractall(tmp, filter="data")
+            except (zipfile.BadZipFile, tarfile.TarError, OSError) as e:
+                raise ValueError(f"Filen gick inte att packa upp ({type(e).__name__}).")
+            under = [d for d in os.listdir(tmp) if d.startswith("export-") and os.path.isdir(os.path.join(tmp, d))]
+            if len(under) != 1 or not re.fullmatch(r"export-[\w.-]+", under[0]):
+                raise ValueError("Filen har ingen mapp export-…: det är inte en hel export.")
+            res = export.kontrollera_export(os.path.join(tmp, under[0]))
+            if not res["ok"]:
+                raise ValueError("Exporten stämmer inte med sina kontrollsummor och sparas inte: " + "; ".join(res["fel"][:3]))
+            namn = under[0]
+            mal = os.path.join(mapp, namn)
+            if os.path.exists(mal):
+                raise ValueError("Det finns redan en export med det namnet.")
+            os.rename(os.path.join(tmp, namn), mal)
+    else:
+        raise ValueError("Välj en export: filen export-….tar.gz från Ladda ner, en zip-fil med mappen export-…, "
+                         "eller en krypterad export-….tar.gz.gpg.")
+    with conn:
+        logg(conn, "ANVANDARE", "CREATE", "backup", None, kanal="export", aktor_id=str(aktor_id),
+             efter=json.dumps({"namn": namn, "uppladdad": True}))
+    return namn
+
+
 def ta_bort_paket(conn, namn, aktor_id):
     """Ta bort ett export- eller arkivpaket. Loggas."""
     paket_lista = exporter(conn)
@@ -1105,6 +1154,19 @@ def starta_schema_trad(db_path, store):
     return True
 
 
+def schema_kor(conn, nu=None):
+    """Har schemat för kopian och provläsningen gått de senaste fem minuterna? None när inget ska köras (ingen
+    mapp, eller både kopian och provläsningen är avstängda). Används av sidan och av /halsa."""
+    if not ((varde(conn, "backup_pa") == "1" or varde(conn, "provlas_pa") == "1") and varde(conn, "backup_mapp")):
+        return None
+    r = conn.execute("SELECT varde FROM installning WHERE nyckel = 'schema_senast'").fetchone()
+    try:
+        senast = datetime.strptime(r[0], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    except (TypeError, ValueError):
+        return False
+    return ((nu or datetime.now(timezone.utc)) - senast).total_seconds() <= 300
+
+
 def oversikt(conn, nu=None):
     """Allt som webbsidan behöver i ett anrop."""
     from . import sakerhetskopia as sk
@@ -1115,8 +1177,6 @@ def oversikt(conn, nu=None):
 
     conn2 = conn
     mapp = varde(conn2, "backup_mapp")
-    backup_pa = varde(conn2, "backup_pa")
-    provlas_pa = varde(conn2, "provlas_pa")
     backup_skicka = varde(conn2, "backup_skicka")
     fjarr = varde(conn2, "backup_fjarr")
     mottagare = varde(conn2, "backup_mottagare")
@@ -1139,23 +1199,10 @@ def oversikt(conn, nu=None):
             pass
 
     # Schemat körs?
-    if (backup_pa == "1" or provlas_pa == "1") and mapp:
-        schema_igang = True
-        if schema_senast is None:
-            schema_igang = False
-            varningar.append("Schemat körs inte: kopian tas inte av sig själv. Starta om webbservern, eller se hjälpen.")
-        else:
-            try:
-                senast = datetime.strptime(schema_senast, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
-                nu_t = nu or datetime.now(timezone.utc)
-                if (nu_t - senast).total_seconds() > 300:
-                    schema_igang = False
-                    varningar.append("Schemat körs inte: kopian tas inte av sig själv. Starta om webbservern, eller se hjälpen.")
-            except ValueError:
-                schema_igang = False
-                varningar.append("Schemat körs inte: kopian tas inte av sig själv. Starta om webbservern, eller se hjälpen.")
-    else:
-        schema_igang = False
+    schema_igang = schema_kor(conn2, nu)
+    if schema_igang is False:
+        varningar.append("Schemat körs inte: kopian tas inte av sig själv. Starta om webbservern, eller se hjälpen.")
+    schema_igang = bool(schema_igang)
 
     # Uppladdningen: en varning räcker. Är den avstängd, eller saknas molntjänst och nyckel, säger nästa varning det.
     if backup_skicka != "1" or not fjarr or not mottagare:

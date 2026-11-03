@@ -45,6 +45,7 @@ The simplest is to give all programs the same file.
 | `DIARIUM_AI_TANK` | `1` | agent | `0`: the model answers without reasoning first. Faster, less precise. |
 | `DIARIUM_AI_NIVA` | (empty) | agent | How much the model thinks: `none`, `low`, `medium` or `high` (sent as `reasoning_effort`). Empty: the model's own default (high on Strata). `tools/ai_prov` measures the levels. |
 | `DIARIUM_CHATT_TANKE` | `medium` | web | How much the chat reasons: `low`, `medium`, `xhigh`, or `av` (off). |
+| `DIARIUM_CHATT_TIMEOUT` | `240` | web | Longest wait in seconds for one answer from the model in the chat (at least 10). After that the person gets an error (`504`) instead of waiting. Was 900 before 2026-11-03. |
 
 ### E-mail out
 

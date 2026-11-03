@@ -388,13 +388,23 @@ def sok_lista(conn, params, sida=1, per_sida=PER_SIDA):
         + fran + f" ORDER BY {order} LIMIT ? OFFSET ?",
         param + order_param + [per_sida, (sida - 1) * per_sida])]
     antal = rader[0]["_antal"] if rader else conn.execute("SELECT COUNT(*) " + fran, param).fetchone()[0]
+    # Brickor och dokumentets text för hela sidan i en fråga var, inte en per rad (analysen 2026-11-02, 3.2).
+    ids = [r["id"] for r in rader]
+    ph = ",".join("?" * len(ids))
+    taggar, texter = {}, {}
+    if ids:
+        for t in conn.execute("SELECT ht.handling_id, tg.id, tg.namn FROM handling_tagg ht JOIN tagg tg ON tg.id = ht.tagg_id "
+                              f"WHERE ht.handling_id IN ({ph}) AND tg.godkand = 1 ORDER BY tg.namn", ids):
+            taggar.setdefault(t[0], []).append({"id": t[1], "namn": t[2]})
+        if alla_pos_term:
+            # Sökindexet har texten ur filerna (intake.handling_text); den behöver inte läsas ur lagret igen.
+            texter = {t[0]: t[1] or "" for t in conn.execute(
+                f"SELECT rowid, extraherad_text FROM fts_handling WHERE rowid IN ({ph})", ids)}
     for r in rader:
-        r["taggar"] = [dict(t) for t in conn.execute(
-            "SELECT tg.id, tg.namn FROM handling_tagg ht JOIN tagg tg ON tg.id = ht.tagg_id "
-            "WHERE ht.handling_id = ? AND tg.godkand = 1 ORDER BY tg.namn", (r["id"],))]
+        r["taggar"] = taggar.get(r["id"], [])
         r["lagrum"] = json.loads(r["sekretess_lagrum"] or "[]")
         r["dolda"] = json.loads(r["sekretess_falt"] or "[]")
-        r["utdrag"] = _utdrag(conn, r["id"], alla_pos_term) if alla_pos_term else None
+        r["utdrag"] = _utdrag(conn, r["id"], alla_pos_term, texter.get(r["id"])) if alla_pos_term else None
     if alla_pos_term and rader:
         _traff_i_for_rader(conn, rader, alla_pos_term)
     return {"rader": rader, "antal": antal, "sida": sida, "sidor": max(1, -(-antal // per_sida)),
@@ -423,6 +433,11 @@ def _traff_i_for_rader(conn, rader, termer):
         except Exception:
             pass  # FTS-fråga misslyckades: hoppa över dokumentets_text
 
+    # Filnamnen: en fråga per term för hela sidan.
+    filnamn = {t: {row[0] for row in conn.execute(
+        f"SELECT DISTINCT handling_id FROM fil WHERE handling_id IN ({','.join('?' for _ in ids)}) "
+        "AND ulower(COALESCE(ursprungsnamn, '')) LIKE ? ESCAPE '\\'", ids + [_like(t)])} for t in termer}
+
     # För varje rad: alla fält där varje term finns (inte bara det första). Inget av dem: "ovrigt"
     # (lagrum, process, koder, datum eller handlingsnummer).
     for r in rader:
@@ -439,19 +454,18 @@ def _traff_i_for_rader(conn, rader, termer):
                 falt.add("arende")
             if any(t in (tagg.get("namn") or "").lower() for tagg in r.get("taggar", [])):
                 falt.add("tagg")
-            if conn.execute(
-                "SELECT 1 FROM fil WHERE handling_id = ? AND ulower(COALESCE(ursprungsnamn, '')) LIKE ? ESCAPE '\\'",
-                (r["id"], _like(t))).fetchone():
+            if r["id"] in filnamn[t]:
                 falt.add("filnamn")
             traff_i |= falt or {"ovrigt"}
         r["traff_i"] = sorted(traff_i)
 
 
-def _utdrag(conn, handling_id, termer):
-    """Ett kort utdrag ur dokumentets text där första termen finns, med termerna markerade."""
+def _utdrag(conn, handling_id, termer, text=None):
+    """Ett kort utdrag ur dokumentets text där första termen finns, med termerna markerade. text: texten ur
+    sökindexet om den redan är hämtad."""
     from markupsafe import Markup, escape
     from .intake import handling_text
-    text = re.sub(r"\s+", " ", handling_text(conn, handling_id))
+    text = re.sub(r"\s+", " ", handling_text(conn, handling_id) if text is None else text)
     text = re.sub(r"\s+", " ", text)
     lag = text.lower()
     for t in termer:

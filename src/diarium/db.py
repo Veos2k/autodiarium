@@ -984,6 +984,17 @@ def init_db(conn):
             if not satta:
                 conn.executemany("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES (?, ?)", STATENS_AVGIFTER.items())
             conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('avgift_standard_satt', '1')")
+    # Handlingar i elevärenden från före 2026-11-02 saknar elevärendets sekretess (OSL 23 kap. 2 § andra stycket).
+    # Ge dem den en gång, loggat som SYSTEM, utom där en människa har bestämt markeringen (analysen 2026-11-02, 1.1).
+    if not conn.execute("SELECT 1 FROM installning WHERE nyckel = 'elevarende_sekretess_satt'").fetchone():
+        from .service import ELEVARENDE_TYPER, sekretess_golv
+        with conn:
+            typer = list(ELEVARENDE_TYPER)
+            for (hid,) in conn.execute(
+                    f"SELECT h.id FROM handling h JOIN arende a ON a.id = h.arende_id WHERE a.typ IN ({','.join('?' * len(typer))}) "
+                    "AND h.gallrad_at IS NULL ORDER BY h.id", typer).fetchall():
+                sekretess_golv(conn, hid)
+            conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('elevarende_sekretess_satt', '1')")
     # Migrera gamla FORSLAG_KLART till NY (överlämningen är borttagen).
     conn.execute("UPDATE begaran SET status = 'NY' WHERE status = 'FORSLAG_KLART'")
     # FTS v2: dokumentets text följer med även efter klassning (äldre versioner tappade den).

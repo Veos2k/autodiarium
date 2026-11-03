@@ -50,8 +50,11 @@ def _csv(z, namn):
 def _hemlig(db):
     """En handling med en dold avsändare i seeden, och dess datum."""
     c = sqlite3.connect(db)
+    # Ändrat medvetet (analysen 2026-11-02, 1.3): seeden har nu en godkänd maskning i den första sådana handlingen.
+    # Här behövs en handling utan godkänd maskning; den maskade prövas i test_utdrag_med_godkand_maskning.
     r = c.execute("SELECT id, avsandare, substr(COALESCE(inkom_at, upprattad_at), 1, 10) FROM handling "
-                  "WHERE sekretess_falt LIKE '%avsandare%' AND avsandare != '' ORDER BY id LIMIT 1").fetchone()
+                  "WHERE sekretess_falt LIKE '%avsandare%' AND avsandare != '' AND id NOT IN (SELECT f.handling_id "
+                  "FROM maskning m JOIN fil f ON f.id = m.fil_id WHERE m.status = 'GODKAND') ORDER BY id LIMIT 1").fetchone()
     c.close()
     assert r, "seeden har en handling med dold avsändare"
     return r
@@ -202,3 +205,85 @@ def test_las_in_en_hel_export(env, tmp_path):
     namn, _ = _utdrag(client, db, fran="2000-01-01", till="2100-12-31", format="xlsx", maskning="1")
     _post(client, {"typ": "ATERSTALL", "export": namn, "bekraftelse": "ÅTERSTÄLL"})
     assert "hel export" in rader(db, "SELECT fel FROM jobb WHERE typ = 'ATERSTALL' ORDER BY id DESC LIMIT 1")
+
+
+def test_utdrag_med_godkand_maskning(env, tmp_path):
+    """Demon har en godkänd maskning (telefonnumret i anmälan om kränkande behandling): i det maskade utdraget följer
+    filen med, maskad (analysen 2026-11-02, 1.3)."""
+    client, db = env
+    _redo(client, tmp_path)
+    hid = rader(db, "SELECT f.handling_id FROM maskning m JOIN fil f ON f.id = m.fil_id WHERE m.status = 'GODKAND' LIMIT 1")
+    assert hid, "seeden har en godkänd maskning"
+    nr = rader(db, f"SELECT substr(lopnr, 6) FROM handling WHERE id = {hid}")
+    namn, data = _utdrag(client, db, fran="2000-01-01", till="2100-12-31", format="paket", maskning="1")
+    z = zipfile.ZipFile(io.BytesIO(data))
+    pre = z.namelist()[0].split("/")[0]
+    filer = [f for f in _csv(z, "filer.csv") if f["Diarienummer"].endswith(nr)]
+    maskad = [f for f in filer if f["Fil i paketet"].endswith("-maskad.pdf")]
+    assert maskad, filer
+    pdf = pymupdf.open(stream=z.read(f"{pre}/{maskad[0]['Fil i paketet']}"), filetype="pdf")
+    text = "".join(p.get_text() for p in pdf)
+    # Den maskade sidan sparas som bild (ingen text kvar under rutan); den är inte platshållaren.
+    assert "070-214 55 18" not in text and "omfattas av sekretess" not in text, "maskad, inte undantagen"
+    assert len(pdf) >= 1 and pdf[0].get_images(), "sidan finns med"
+    logga_in(client, "ADMIN")
+    assert _post(client, {"typ": "UTDRAG", "fran": "2000-01-01", "till": "2100-12-31"}).status_code in (303, 403)
+
+
+def _ladda_upp(client, namn, data):
+    return client.post("/api/sakerhetskopia/ladda-upp-export", files={"fil": (namn, data, "application/octet-stream")},
+                       headers={"HX-Request": "true", "X-CSRF": client.cookies.get("csrf")}, follow_redirects=False)
+
+
+def test_ladda_upp_en_export(env, tmp_path):
+    """En export går att ladda upp på sidan (analysen 2026-11-02, 2.2), till exempel vid en flytt till en ny server.
+    Den kontrolleras och hamnar i listan, där den läses in som förut."""
+    import tarfile
+    client, db = env
+    _redo(client, tmp_path)
+    assert _post(client, {"typ": "EXPORT", "krypterad": "0"}).status_code in (200, 204)
+    exp = rader(db, "SELECT json_extract(resultat, '$.namn') FROM jobb WHERE typ = 'EXPORT'")
+    r = client.get(f"/sakerhetskopia/ladda-ner?namn={exp}")
+    assert r.status_code == 200
+    targz = r.content
+    s = BeautifulSoup(client.get("/sakerhetskopia").text, "html.parser")
+    form = s.select_one("#exporter form[hx-post='/api/sakerhetskopia/ladda-upp-export']")
+    assert form and form["hx-encoding"] == "multipart/form-data" and form.select_one("input[type=file][name=fil][required]")
+    r = client.post("/api/sakerhetskopia/ta-bort", data={"namn": exp}, headers={"HX-Request": "true", "X-CSRF": client.cookies.get("csrf")})
+    assert r.status_code == 204 and exp not in client.get("/sakerhetskopia").text
+
+    # Fel fil, och en export som inte stämmer med sina kontrollsummor: 400, inget sparas.
+    assert _ladda_upp(client, "anteckning.txt", b"hej").status_code == 400
+    assert _ladda_upp(client, "export-x.tar.gz", b"inte en tar").status_code == 400
+    with tarfile.open(fileobj=io.BytesIO(targz)) as t:
+        medlemmar = {m.name: (m, t.extractfile(m).read() if m.isfile() else None) for m in t.getmembers()}
+    andrad = io.BytesIO()
+    with tarfile.open(fileobj=andrad, mode="w:gz") as t:
+        for namn, (m, innehall) in medlemmar.items():
+            if innehall is not None and namn.endswith(".csv"):
+                innehall = innehall + b"\nfusk"
+                m.size = len(innehall)
+            t.addfile(m, io.BytesIO(innehall) if innehall is not None else None)
+    r = _ladda_upp(client, f"{exp}.tar.gz", andrad.getvalue())
+    assert r.status_code == 400 and "kontrollsummor" in r.json()["detail"]
+    assert exp not in client.get("/sakerhetskopia").text
+
+    # Rätt export, som zip: den hamnar i listan med Läs in.
+    zbuf = io.BytesIO()
+    with zipfile.ZipFile(zbuf, "w") as z:
+        for namn, (m, innehall) in medlemmar.items():
+            if innehall is not None:
+                z.writestr(namn, innehall)
+    r = _ladda_upp(client, "flytt.zip", zbuf.getvalue())
+    assert r.status_code == 204, r.text
+    s = BeautifulSoup(client.get("/sakerhetskopia").text, "html.parser")
+    assert s.select_one(f'#exporter form:has(input[name=export][value="{exp}"]) input[name=typ][value=ATERSTALL]')
+    assert _ladda_upp(client, f"{exp}.tar.gz", targz).status_code == 400, "samma namn två gånger"
+    logg = json.loads(rader(db, "SELECT efter FROM audit_logg WHERE kanal = 'export' ORDER BY id DESC LIMIT 1"))
+    assert logg == {"namn": exp, "uppladdad": True}
+    r = _post(client, {"typ": "ATERSTALL", "export": exp, "bekraftelse": "ÅTERSTÄLL"})
+    assert r.status_code in (200, 204), r.text
+    assert rader(db, "SELECT status FROM jobb WHERE typ = 'ATERSTALL' ORDER BY id DESC LIMIT 1") == "KLAR"
+    for roll in ("ADMIN", "BESLUTSFATTARE"):
+        logga_in(client, roll)
+        assert _ladda_upp(client, f"{exp}.tar.gz", targz).status_code == 403, roll

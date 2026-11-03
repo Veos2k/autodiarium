@@ -233,7 +233,7 @@ def seed(katalog, tom=False):
     db_path = os.path.join(katalog, "d.db")
     os.environ["DIARIUM_DB"] = db_path
     os.environ["DIARIUM_STORE"] = os.path.join(katalog, "obj")
-    from diarium.db import connect, init_db
+    from diarium.db import connect, init_db, logg
     from diarium.intake import ingest
     from diarium.store import Store
     from diarium import service as s
@@ -350,6 +350,16 @@ def seed(katalog, tom=False):
     bo = conn.execute("SELECT id FROM anvandare WHERE roll = 'BESLUTSFATTARE' ORDER BY id LIMIT 1").fetchone()[0]
     s.begaran_kommentera(conn, b3, rita, text="Jag har också letat i rektors e-post. Där fanns inget mer. "
                          "Utredningen har en annan elevs namn. Kan du pröva maskningen?", tilldela=bo)
+    # En godkänd maskning (analysen 2026-11-02, 1.3): telefonnumret i anmälan om kränkande behandling. Då går det att
+    # visa hur en maskad handling ser ut i utlämningen och i det maskade utdraget. Beslutsfattaren har godkänt den.
+    anm_pdf = conn.execute("SELECT id FROM fil WHERE handling_id = ? AND mime = 'application/pdf' ORDER BY id DESC LIMIT 1",
+                           (ids[0],)).fetchone()
+    if anm_pdf:
+        s.maskning_foresla(conn, anm_pdf[0], [{"text": "070-214 55 18", "lagrum": "OSL 23:2 st.2"}], store=store)
+        with conn:
+            for (mid,) in conn.execute("SELECT id FROM maskning WHERE fil_id = ? AND status = 'FORSLAG'", (anm_pdf[0],)).fetchall():
+                conn.execute("UPDATE maskning SET status = 'GODKAND' WHERE id = ?", (mid,))
+                logg(conn, "ANVANDARE", "UPDATE", "maskning", mid, efter=json.dumps({"status": "GODKAND"}), aktor_id=str(bo))
     s.tagg_foresla(conn, "Simundervisning", "amne", "Flera handlingar om simskola saknar ämnestagg.")
     s.tagg_foresla(conn, "Läxhjälp", "amne", "Återkommande frågor om läxhjälp.")
     # Ärenden: anmälan + utredning, och frånvaron (för rättelseflödet på ärendesidan).

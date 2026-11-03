@@ -3,9 +3,11 @@
 Chatten får bara läsa, aldrig mer än användaren själv får se.
 Frågor och svar sparas inte på servern (meddelarskydd) – bara metadata loggas.
 """
+import contextvars
 import json
 import os
 import re
+import time
 
 import httpx
 
@@ -305,15 +307,70 @@ def kontaktperson(conn):
     return row["varde"] if row and row["varde"] else "registratorn"
 
 
+# Vad AI-stödet gör just nu med en fråga i chatten (analysen 2026-11-02, 3.1: "visa vad AI-stödet gör"). Sidan
+# frågar /api/chat/steg medan den väntar. Bara personen som ställde frågan får läsa sitt steg.
+STEG_ID = contextvars.ContextVar("chatt_steg_id", default=None)  # (id, användarens id) för frågan som körs nu
+_STEG = {}  # id -> (användarens id, text, tid)
+VERKTYG_TEXT = {
+    "sok": "sökt i diariet", "vantar_pa_mig": "sökt i diariet", "wiki_sok": "läst i lagtexterna",
+    "hjalp_sok": "läst i hjälpen", "las_sida": "läst i hjälpen", "mall_sok": "letat bland mallarna",
+    "sakerhetskopia_status": "tittat på säkerhetskopian",
+}
+
+
+def steg_satt(text):
+    """Spara vad frågan som körs nu gör (inget om sidan inte frågar)."""
+    sid = STEG_ID.get()
+    if not sid:
+        return
+    nu = time.monotonic()
+    for k in [k for k, v in _STEG.items() if nu - v[2] > 1800]:
+        _STEG.pop(k, None)
+    _STEG[sid[0]] = (sid[1], text, nu)
+
+
+def steg_las(sid, anvandare_id):
+    """Steget för en fråga, bara för personen som ställde den."""
+    v = _STEG.get(sid)
+    return v[1] if v and v[0] == anvandare_id else ""
+
+
+def steg_klar(sid):
+    _STEG.pop(sid, None)
+
+
+def _steg_text(messages, tools):
+    """Vad AI-stödet gör nu, ur samtalet så här långt: vilka verktyg det redan har använt."""
+    if not tools:
+        return "Skriver svaret …"
+    gjort = [VERKTYG_TEXT.get((tc.get("function") or {}).get("name"), "hämtat uppgifter")
+             for m in messages if m.get("role") == "assistant" for tc in (m.get("tool_calls") or [])]
+    if not gjort:
+        return "Läser frågan och tänker …"
+    olika = list(dict.fromkeys(gjort))
+    lista = olika[0] if len(olika) == 1 else ", ".join(olika[:-1]) + " och " + olika[-1]
+    return f"Har {lista} ({len(gjort)} uppslag). Tänker vidare …"
+
+
+def chatt_timeout():
+    """Längsta tid för ett anrop till modellen, i sekunder (DIARIUM_CHATT_TIMEOUT, standard 240). Förut 900 s: en fråga
+    som hänger ska ge ett fel som personen ser, inte en kvarts väntan."""
+    try:
+        return max(10.0, float(os.environ.get("DIARIUM_CHATT_TIMEOUT", "240")))
+    except ValueError:
+        return 240.0
+
+
 async def anropa_llm(messages, tools):
     """Anropa lokal LLM via OpenAI-kompatibel API."""
+    steg_satt(_steg_text(messages, tools))
     url = get_llm_url()
     # Modellen tänker först och svarar sedan. "medium" är en avvägning: svaret blir mer genomtänkt
     # och tar några tiotals sekunder. Tanken kommer i reasoning_content och visas inte för personen.
     tank = {"enable_thinking": True, "reasoning_effort": os.environ.get("DIARIUM_CHATT_TANKE", "medium")}
     if os.environ.get("DIARIUM_CHATT_TANKE") == "av":
         tank = {"enable_thinking": False}
-    async with httpx.AsyncClient(timeout=900) as client:
+    async with httpx.AsyncClient(timeout=httpx.Timeout(chatt_timeout(), connect=10)) as client:
         r = await client.post(
             f"{url}/v1/chat/completions",
             json={"model": "local", "temperature": 0, "messages": messages, "chat_template_kwargs": tank,

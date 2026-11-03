@@ -46,7 +46,7 @@ def inga_rester(t):
 
 def test_delvis_avslag_23_2_st2_fran_mallen(env):
     client, db = env
-    mid = rader(db, "SELECT id FROM maskning LIMIT 1")
+    mid = rader(db, "SELECT id FROM maskning WHERE status = 'FORSLAG' ORDER BY id LIMIT 1")  # Ändrat medvetet (analysen 2026-11-02, 1.3, godkänd av användaren 2026-11-03): seeden har också en godkänd maskning utan begäran; här behövs begärans förslag.
     bid = fatta(client, 3, "DELVIS_AVSLAG", BF, [mid], filer(db, 3), ["OSL 23:2 st.2"],
                 "Namnet på eleven kan skada eleven om det lämnas ut.")
     t = beslutstext(client, bid, BF)
@@ -77,7 +77,7 @@ def test_utlamnande_helt_av_registrator(env):
 
 def test_flera_lagrum_ger_allman_mall_med_hela_lagrumstexten(env):
     client, db = env
-    mid = rader(db, "SELECT id FROM maskning LIMIT 1")
+    mid = rader(db, "SELECT id FROM maskning WHERE status = 'FORSLAG' ORDER BY id LIMIT 1")  # Ändrat medvetet (analysen 2026-11-02, 1.3, godkänd av användaren 2026-11-03): seeden har också en godkänd maskning utan begäran; här behövs begärans förslag.
     bid = fatta(client, 3, "DELVIS_AVSLAG", BF, [mid], filer(db, 3), ["OSL 23:2 st.2", "OSL 21:1"], "Två grunder.")
     t = beslutstext(client, bid, BF)
     inga_rester(t)
@@ -92,7 +92,7 @@ def test_saknade_uppgifter_syns_i_beslutet(env):
     c.execute("DELETE FROM installning WHERE nyckel = 'huvudman_postadress'")
     c.commit()
     c.close()
-    mid = rader(db, "SELECT id FROM maskning LIMIT 1")
+    mid = rader(db, "SELECT id FROM maskning WHERE status = 'FORSLAG' ORDER BY id LIMIT 1")  # Ändrat medvetet (analysen 2026-11-02, 1.3, godkänd av användaren 2026-11-03): seeden har också en godkänd maskning utan begäran; här behövs begärans förslag.
     bid = fatta(client, 3, "DELVIS_AVSLAG", BF, [mid], filer(db, 3), ["OSL 23:2 st.2"], "x")
     assert "[uppgift saknas: postadress – fyll i under Inställningar]" in beslutstext(client, bid, BF)
 

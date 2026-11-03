@@ -971,211 +971,6 @@ def require_sysadmin(request):
     return user
 
 
-@app.post("/api/sakerhetskopia/installning")
-async def sakerhetskopia_installning_post(request: Request):
-    """Spara en eller flera säkerhetskopia-inställningar (bara systemadminen)."""
-    user = require_sysadmin(request)
-    form = await request.form()
-    conn = get_db()
-    try:
-        from . import backup
-        for nyckel in backup.NYCKLAR:
-            if nyckel not in form:
-                continue
-            # For checkboxes: getlist returns ["0", "1"] if checked, ["0"] if unchecked
-            values = form.getlist(nyckel)
-            if not values:
-                continue
-            # Sista värdet gäller (en ikryssad ruta kommer efter det dolda "0").
-            varde = str(values[-1]).strip()
-            # Formuläret skickar alla fält. Bara det som har ändrats sparas och loggas, så att värden från
-            # serverns inställningsfil inte skrivs in i diariet i onödan.
-            if varde == backup.varde(conn, nyckel):
-                continue
-            try:
-                backup.spara(conn, nyckel, varde, user["id"])
-            except ValueError as e:
-                raise HTTPException(400, str(e))
-        _via_chatten(conn, form, user, "installning", None)
-        is_htmx = request.headers.get("hx-request") == "true"
-        if is_htmx:
-            from datetime import datetime
-            from fastapi.responses import HTMLResponse
-            tid = datetime.now().strftime("%H.%M")
-            return HTMLResponse(f"Sparat kl. {tid}.", status_code=200)
-        return Response(status_code=204, headers={"HX-Redirect": "/sakerhetskopia"})
-    finally:
-        conn.close()
-
-
-def _period_ur(form, kravs):
-    """Från och till (ISO-datum) ur formuläret. Tomma: (None, None), eller 400 när perioden krävs."""
-    from datetime import date as _date
-    ut = []
-    for k in ("fran", "till"):
-        v = str(form.get(k, "")).strip()
-        try:
-            ut.append(_date.fromisoformat(v).isoformat() if v else None)
-        except ValueError:
-            raise HTTPException(400, "Skriv datumen som ÅÅÅÅ-MM-DD.")
-    if kravs and not all(ut):
-        raise HTTPException(400, "Välj både från och till.")
-    if all(ut) and ut[0] > ut[1]:
-        ut.reverse()
-    return ut[0], ut[1]
-
-
-@app.post("/api/sakerhetskopia/jobb")
-async def sakerhetskopia_jobb_post(request: Request):
-    """Starta ett backup-jobb (bara systemadminen)."""
-    user = require_sysadmin(request)
-    form = await request.form()
-    typ = str(form.get("typ", "")).strip()
-    if typ not in backup.JOBBTYPER:
-        raise HTTPException(400, "Okänt jobb.")
-    
-    kopia = str(form.get("kopia", "")).strip()
-    krypterad = str(form.get("krypterad", "1")).strip()
-    ar_str = str(form.get("ar", "")).strip()
-    pdfa = str(form.get("pdfa", "1")).strip()
-    bekraftelse = str(form.get("bekraftelse", "")).strip()
-    via = str(form.get("via", "")).strip()
-    
-    # ATERSTALL validation
-    if typ == "ATERSTALL":
-        if via == "chatten":
-            raise HTTPException(400, "Återställningen görs på sidan Säkerhetskopia, inte i chatten.")
-        if bekraftelse != "ÅTERSTÄLL":
-            raise HTTPException(400, "Skriv ÅTERSTÄLL med stora bokstäver för att bekräfta.")
-    
-    # Build args
-    args = {}
-    if typ == "PROVLAS" and kopia:
-        args["kopia"] = kopia
-    elif typ == "EXPORT":
-        args["krypterad"] = krypterad == "1"
-    elif typ == "EARKIV":
-        args["ar"] = int(ar_str) if ar_str.isdecimal() else None
-        args["pdfa"] = pdfa == "1"
-        args["fran"], args["till"] = _period_ur(form, kravs=False)
-    elif typ == "ATERSTALL":
-        args["kopia"] = kopia
-        if str(form.get("export", "")).strip():  # en hel export i stället för en kopia (användaren 2026-11-02)
-            args = {"export": str(form.get("export")).strip()}
-    elif typ == "UTDRAG":
-        from .utdrag import FORMAT as UTDRAG_FORMAT
-        args["fran"], args["till"] = _period_ur(form, kravs=True)
-        args["format"] = str(form.get("format", "paket"))
-        if args["format"] not in UTDRAG_FORMAT:
-            raise HTTPException(400, "Välj ett format.")
-        maskning = str(form.get("maskning", ""))
-        if maskning not in ("1", "0"):
-            raise HTTPException(400, "Välj med eller utan maskning.")
-        args["maskning"] = maskning == "1"
-    
-    # Resolve db_path like get_db() does
-    db_path = db_sokvag()
-    store = os.environ.get("DIARIUM_STORE", "data/objects")
-    
-    conn = get_db()
-    try:
-        jid = backup.starta_jobb(db_path, store, typ, args, startad_av=str(user["id"]),
-                                vanta=os.environ.get("DIARIUM_JOBB_SYNKRONT") == "1")
-        _via_chatten(conn, form, user, "jobb", jid)
-        if request.headers.get("HX-Request"):
-            vad = {"KOPIA": "Kopian är startad", "PROVLAS": "Provläsningen är startad", "EXPORT": "Exporten är startad",
-                   "EARKIV": "Arkivpaketet görs nu", "RENSA": "Gamla kopior tas bort nu",
-                   "TESTA_MOLN": "Molntjänsten testas nu", "ATERSTALL": "Återställningen är startad",
-                   "UTDRAG": "Utdraget görs nu"}.get(typ, "Jobbet är startat")
-            return Response(status_code=204, headers=kvitto(
-                f"{vad}. Du ser hur det går under Gör nu.", **{"HX-Redirect": f"/sakerhetskopia?jobb={jid}#gor-nu"}))
-        return {"jobb_id": jid}
-    finally:
-        conn.close()
-
-
-@app.post("/api/sakerhetskopia/nyckel")
-async def sakerhetskopia_nyckel_post(request: Request):
-    """Lägg till en publik GPG-nyckel (bara systemadminen)."""
-    user = require_sysadmin(request)
-    form = await request.form()
-    text = str(form.get("text", "")).strip()
-    conn = get_db()
-    try:
-        from . import backup
-        try:
-            fp = backup.importera_nyckel(text)
-        except ValueError as e:
-            raise HTTPException(400, str(e))
-        with conn:
-            logg(conn, "ANVANDARE", "CREATE", "gpg_nyckel", fp, aktor_id=str(user["id"]))
-        return Response(status_code=204, headers={"HX-Redirect": "/sakerhetskopia#backup-installningar"})
-    finally:
-        conn.close()
-
-
-@app.post("/api/sakerhetskopia/ta-bort")
-async def sakerhetskopia_ta_bort_post(request: Request):
-    """Ta bort en export eller ett arkivpaket (bara systemadminen)."""
-    user = require_sysadmin(request)
-    form = await request.form()
-    namn = str(form.get("namn", "")).strip()
-    conn = get_db()
-    try:
-        from . import backup
-        try:
-            backup.ta_bort_paket(conn, namn, user["id"])
-        except ValueError:
-            raise HTTPException(404, "Paketet finns inte.")
-        return Response(status_code=204, headers={"HX-Redirect": "/sakerhetskopia#exporter"})
-    finally:
-        conn.close()
-
-
-@app.post("/api/sakerhetskopia/godkannande/{gid}/godkann")
-async def sakerhetskopia_godkannande_godkann(request: Request, gid: int):
-    """Systemadminen godkänner ett AI-förslag."""
-    user = require_sysadmin(request)
-    form = dict(await request.form())
-    via = str(form.get("via", "")).strip()
-    if via == "chatten":
-        raise HTTPException(400, "Förslag från AI godkänns på sidan Säkerhetskopia, inte i chatten.")
-    bekraftelse = str(form.get("bekraftelse", "")).strip()
-    db_path = db_sokvag()
-    store = os.environ.get("DIARIUM_STORE", "data/objects")
-    try:
-        from .godkannande import godkann
-        godkann(db_path, store, gid, user, bekraftelse)
-    except ValueError as e:
-        raise HTTPException(400, str(e))
-    if request.headers.get("HX-Request"):
-        return Response(status_code=204, headers={"HX-Redirect": "/sakerhetskopia#godkannanden"})
-    return {"ok": True}
-
-
-@app.post("/api/sakerhetskopia/godkannande/{gid}/avsla")
-async def sakerhetskopia_godkannande_avsla(request: Request, gid: int):
-    """Systemadminen avslår ett AI-förslag."""
-    user = require_sysadmin(request)
-    form = dict(await request.form())
-    via = str(form.get("via", "")).strip()
-    if via == "chatten":
-        raise HTTPException(400, "Förslag från AI godkänns på sidan Säkerhetskopia, inte i chatten.")
-    orsak = str(form.get("orsak", "")).strip()
-    db_path = db_sokvag()
-    conn = get_db()
-    try:
-        from .godkannande import avsla
-        avsla(conn, gid, user, orsak)
-    except ValueError as e:
-        raise HTTPException(400, str(e))
-    finally:
-        conn.close()
-    if request.headers.get("HX-Request"):
-        return Response(status_code=204, headers={"HX-Redirect": "/sakerhetskopia#godkannanden"})
-    return {"ok": True}
-
-
 @app.get("/api/idag")
 async def idag(request: Request):
     """Ogranskade handlingar och öppna begäranden med tidsmål."""
@@ -4704,8 +4499,9 @@ app.add_middleware(RequestCtxMiddleware)
 
 from . import eht as _eht  # noqa: E402  EHT version 2: formulär, Elevkort, skolregistret (användaren 2026-10-21)
 _eht.register(app)  # före ui-vägarna, som har en väg som fångar allt annat
+from .sakerhetskopia_rutter import registrera_rutter as _sakerhetskopia_rutter  # noqa: E402  säkerhetskopians API
+_sakerhetskopia_rutter(app)
 from .ui import register_ui_routes
-from . import backup
 register_ui_routes(app)
 from .overklagande_rutter import registrera_rutter as _overklagande_rutter  # överklagande och korshänvisningar
 _overklagande_rutter(app)
@@ -4736,6 +4532,48 @@ async def sidhjalp(request: Request):
         conn.close()
 
 
+@app.get("/halsa")
+async def halsa():
+    """Hälsokontroll för kommunens övervakning (analysen 2026-11-02, 5.1). Utan inloggning, och därför bara ok eller
+    fel per del: inga tal, namn eller felmeddelanden. Svaret är 503 när databasen inte svarar, för då fungerar
+    ingenting. Jobben: det senaste jobbet misslyckades eller schemat för kopian går inte. AI-stödet: den lokala
+    modellen svarar på /health inom två sekunder."""
+    delar = {"tjansten": "ok", "databasen": "fel", "jobben": "fel", "ai": "fel"}
+    try:
+        conn = get_db()
+        try:
+            conn.execute("SELECT 1 FROM handling LIMIT 1").fetchall()
+            delar["databasen"] = "ok"
+            from . import backup
+            senaste = conn.execute("SELECT status FROM jobb ORDER BY id DESC LIMIT 1").fetchone()
+            if backup.schema_kor(conn) is not False and not (senaste and senaste[0] == "FEL"):
+                delar["jobben"] = "ok"
+        finally:
+            conn.close()
+    except Exception as e:  # noqa: BLE001 – bara ok eller fel ut
+        import sys
+        print(f"halsa: {type(e).__name__}: {e}", file=sys.stderr)
+    try:
+        from .agent import get_llm_url
+        async with httpx.AsyncClient(timeout=2) as client:
+            if (await client.get(f"{get_llm_url()}/health")).status_code == 200:
+                delar["ai"] = "ok"
+    except httpx.HTTPError:
+        pass
+    status = "ok" if all(v == "ok" for v in delar.values()) else "fel"
+    return JSONResponse({"status": status, "delar": delar}, status_code=200 if delar["databasen"] == "ok" else 503,
+                        headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/chat/steg")
+async def chat_steg(request: Request):
+    """Vad AI-stödet gör just nu med personens fråga (sidan frågar medan den väntar). Tom text när inget pågår."""
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE", "REVISOR", "EHT")
+    from .chatt import steg_las
+    return JSONResponse({"text": steg_las(str(request.query_params.get("id", "")), user["id"])},
+                        headers={"Cache-Control": "no-store"})
+
+
 @app.post("/api/chat")
 async def chat_post(request: Request):
     """Hjälpchatt 'Fråga AI-handläggaren'. EHT får chatten för elevärenden (eht_chatt)."""
@@ -4756,12 +4594,22 @@ async def chat_post(request: Request):
             historik = []
 
     conn = get_db()
+    from . import chatt as _chatt
+    # Sidan frågar /api/chat/steg?id=<steg> medan den väntar (analysen 2026-11-02, 3.1).
+    steg = str(form.get("steg", ""))
+    steg = steg if re.fullmatch(r"[A-Za-z0-9-]{8,64}", steg) else None
+    steg_token = _chatt.STEG_ID.set((steg, user["id"]) if steg else None)
     try:
-        from .chatt import svara
         try:
-            svar_text, verktygsanrop, effekt = await svara(conn, user, fraga, historik, sida=form.get("sida"))
+            svar_text, verktygsanrop, effekt = await _chatt.svara(conn, user, fraga, historik, sida=form.get("sida"))
+        except httpx.TimeoutException:
+            raise HTTPException(504, "AI-handläggaren tog för lång tid på sig. Försök med en kortare fråga, eller läs i hjälpen.")
         except httpx.HTTPError:
             raise HTTPException(503, "AI-handläggaren svarar inte just nu. Försök igen senare eller läs i hjälpen.")
+        finally:
+            _chatt.STEG_ID.reset(steg_token)
+            if steg:
+                _chatt.steg_klar(steg)
 
         # Logga metadata (inte fråga/svar)
         logg(conn, "ANVANDARE", "CHATT", aktor_id=str(user["id"]),

@@ -240,8 +240,11 @@ lines; systemd and `sh` then read them the same way. Quote values that contain s
 **Logs.** `journalctl -u diarium-web -u diarium-mcp -u diarium-agent`. The audit log of what people and the AI did
 is in the database, not in the journal. A user with the role revisor sees it on their start page and can download it as CSV. `sudo diarium verifiera` checks its hash chain.
 
-**Health check for monitoring.** `GET /inlogg` returns `200` when the web server runs and can read its templates.
-The AI assistant is alive when the MCP server has heard from it in the last 90 seconds (the setting `ai_puls`,
+**Health check for monitoring.** Point the monitoring at `GET /halsa`. It needs no login and answers JSON with
+`ok` or `fel` for each part: the service, the database, the jobs (the latest job and the backup schedule) and the
+local AI model. It shows no details. It returns `503` when the database does not answer, otherwise `200`; alert on
+`"status": "fel"` as well. See [Web routes](../reference/http-api.md). `GET /inlogg` returns `200` when the web
+server runs and can read its templates. The AI assistant is alive when the MCP server has heard from it in the last 90 seconds (the setting `ai_puls`,
 see [Turn on the AI assistant](local-ai.md)). Otherwise a new document's page says *AI-stödet är inte igång just nu*.
 
 **Without internet access.** If `/hamta/` shall not be public, leave out the `@publik` block. Released documents

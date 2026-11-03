@@ -607,6 +607,7 @@ KLART_API = [
     ("POST", r"/api/sakerhetskopia/jobb", "Jobbet är startat. Du ser hur det går under Gör nu."),
     ("POST", r"/api/sakerhetskopia/nyckel", "Klart. Nyckeln är tillagd. Välj den under Inställningar."),
     ("POST", r"/api/sakerhetskopia/ta-bort", "Klart. Paketet är borttaget."),
+    ("POST", r"/api/sakerhetskopia/ladda-upp-export", "Klart. Exporten finns nu i listan. Läs in den därifrån."),
     ("POST", r"/api/sakerhetskopia/godkannande/\d+/godkann", "Klart. Förslaget är godkänt och genomfört."),
     ("POST", r"/api/sakerhetskopia/godkannande/\d+/avsla", "Klart. Förslaget är avslaget. Inget ändrades."),
 ]

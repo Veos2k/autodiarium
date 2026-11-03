@@ -316,7 +316,7 @@ def test_anonym_paminnelse_bara_nar_den_behovs(env):
 
 def test_beslut_har_skal_och_skolans_overvaganden(env):
     client, db = env
-    mid = rader(db, "SELECT id FROM maskning LIMIT 1")
+    mid = rader(db, "SELECT id FROM maskning WHERE status = 'FORSLAG' ORDER BY id LIMIT 1")  # Ändrat medvetet (analysen 2026-11-02, 1.3, godkänd av användaren 2026-11-03): seeden har också en godkänd maskning utan begäran; här behövs begärans förslag.
     bid = fatta(client, 3, "DELVIS_AVSLAG", BF, [mid], filer(db, 3), ["OSL 23:2 st.2"],
                 "Vi har vägt elevens skydd mot allmänhetens insyn och funnit att namnet måste döljas.")
     t = beslutstext(client, bid, BF)

@@ -52,6 +52,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | Method | Path | Who | Does |
 |---|---|---|---|
 | `GET` | `/` | logged in | Idag: to do now, ongoing processes, since last time, and documents to review (the auditor sees the log) |
+| `GET` | `/halsa` | anyone (no login) | Health check for monitoring: JSON `{"status": "ok"\|"fel", "delar": {"tjansten", "databasen", "jobben", "ai"}}`, only `ok` or `fel` per part, no details. `503` when the database does not answer, otherwise `200`. `jobben` is `fel` when the latest job failed or the backup schedule has not run for five minutes; `ai` is `fel` when the local model does not answer `/health` within 2 s |
 | `GET` | `/hamtlankar` | ADMIN, BESLUTSFATTARE | Download links: a list of all links (active first, inactive kept for reactivation and statistics), what is in it, how many times it was downloaded, days left; extend days or downloads |
 | `GET` | `/sedan-sist` | logged in | Since last time: all notices and what other users have done since your previous login |
 | `GET` | `/arenden/{id}` | logged in (REVISOR reads) | A case. For a student case the diarium shows number, heading, status and documents only; the principal gets a link to EHT |
@@ -242,7 +243,8 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 
 | Method | Path | Who | Does |
 |---|---|---|---|
-| `POST` | `/api/chat` | ADMIN, BESLUTSFATTARE, REVISOR, EHT | Ask the AI (the help chat). EHT, and the principal on `/eht` pages, get the student-case chat (`eht_chatt.py`) |
+| `POST` | `/api/chat` | ADMIN, BESLUTSFATTARE, REVISOR, EHT | Ask the AI (the help chat). EHT, and the principal on `/eht` pages, get the student-case chat (`eht_chatt.py`). Optional `steg` (8–64 letters, digits or `-`): an id the page uses to ask what the AI is doing. `504` when the model takes longer than `DIARIUM_CHATT_TIMEOUT` |
+| `GET` | `/api/chat/steg` | ADMIN, BESLUTSFATTARE, REVISOR, EHT | What the AI is doing now with your question `id` (the `steg` you sent), as `{"text": "Har sökt i diariet (2 uppslag). Tänker vidare …"}`; empty when nothing runs or the question is someone else's |
 | `GET` | `/api/sidhjalp` | ADMIN, BESLUTSFATTARE, REVISOR, EHT | Fixed help text for the current page and step (no AI) |
 
 ## Users, account and delegation
@@ -352,6 +354,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/sakerhetskopia/jobb` | SYSADMIN | Start a backup job: copy, test restore, export, archive package, cloud test, cleanup, restore or extract. `typ=EARKIV`: optional `fran`, `till` (ISO dates; the documents dated in the period and their cases). `typ=UTDRAG` (`utdrag.py`): `fran`, `till` (required), `format` (`paket`: zip with Excel, CSV, JSON, the files and MANIFEST.sha256; `xlsx`: the register only), `maskning` (`1`: as the public register, secret fields and files withheld unless an approved masking exists; `0`: everything) — 400 when a value is missing or wrong. `typ=ATERSTALL` with `export=<name>` instead of `kopia`: read in a whole export (checked against its manifest and the log chain; a copy is taken first; extracts and archive packages are refused) |
 | `POST` | `/api/sakerhetskopia/nyckel` | SYSADMIN | Add a public gpg key |
 | `POST` | `/api/sakerhetskopia/ta-bort` | SYSADMIN | Delete an export or archive package |
+| `POST` | `/api/sakerhetskopia/ladda-upp-export` | SYSADMIN | Upload a whole export (multipart field `fil`): `export-….tar.gz` from *Ladda ner*, a zip with the folder `export-…`, or an encrypted `export-….tar.gz.gpg`. An unencrypted export is unpacked and checked against `MANIFEST.sha256` before it is saved in the export folder; `400` when it is not an export or does not match. Read it in with `ATERSTALL` and `export=<name>` |
 
 ## Log
 

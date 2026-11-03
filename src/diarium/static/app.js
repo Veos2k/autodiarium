@@ -486,7 +486,18 @@ document.body.addEventListener('htmx:afterRequest', e => {
         if (topp) logg.scrollTop += topp.getBoundingClientRect().top - logg.getBoundingClientRect().top - 8;
     };
     // Medan AI:n tänker: frågan syns direkt och ett smalt visir med en glidande ljuspunkt visar att arbetet pågår (2026-10-08).
-    let tanker = null, tid = null;
+    // Vad AI-stödet gör just nu ("Har sökt i diariet …"): sidan frågar /api/chat/steg varannan sekund medan den
+    // väntar (analysen 2026-11-02, 3.1).
+    let tanker = null, tid = null, stegText = null, stegTimer = null;
+    const folj = id => {
+        stegTimer = setInterval(async () => {
+            try {
+                const r = await fetch('/api/chat/steg?id=' + encodeURIComponent(id));
+                const t = r.ok ? (await r.json()).text : '';
+                if (t && stegText) { stegText.className = 'tanker-text'; stegText.textContent = t; }
+            } catch (_) {}
+        }, 2000);
+    };
     const borja = fraga => {
         const f = document.createElement('div');
         f.className = 'chatt-fraga'; f.textContent = fraga;
@@ -498,11 +509,13 @@ document.body.addEventListener('htmx:afterRequest', e => {
         visir.append(document.createElement('span'));
         const text = document.createElement('span');
         text.className = 'visually-hidden'; text.textContent = 'Tänker';
+        stegText = text;
         tanker.append(visir, text);
         logg.append(f, tanker);
         logg.scrollTop = logg.scrollHeight;
         // Efter 10 s: en kort förklaring. Den försvinner med visiret när svaret kommer.
         tid = setTimeout(() => {
+            if (text.className === 'tanker-text') return;  // steget visas redan
             text.className = 'tanker-text';
             text.textContent = 'AI:n letar i diariet och i lagtexterna. En svår fråga kan ta en stund.';
             logg.scrollTop = logg.scrollHeight;
@@ -510,7 +523,7 @@ document.body.addEventListener('htmx:afterRequest', e => {
         knapp.disabled = true; knapp.classList.add('upptagen'); knapp.setAttribute('aria-busy', 'true');
     };
     const klar = () => {
-        clearTimeout(tid); tanker?.remove(); tanker = null;
+        clearTimeout(tid); clearInterval(stegTimer); tanker?.remove(); tanker = null; stegText = null;
         knapp.disabled = false; knapp.classList.remove('upptagen'); knapp.removeAttribute('aria-busy');
     };
     visa();
@@ -529,8 +542,11 @@ document.body.addEventListener('htmx:afterRequest', e => {
         fd.append('fraga', fraga);
         fd.append('historik', JSON.stringify(hist.filter(t => !t.fast).map(t => ({roll: t.roll, text: t.text}))));
         fd.append('sida', location.pathname + location.search);
+        const stegId = window.crypto?.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2);
+        fd.append('steg', stegId);
         const m = document.cookie.match(/(?:^|; )csrf=([^;]+)/);
         borja(fraga);
+        folj(stegId);
         form.fraga.value = '';
         try { sessionStorage.removeItem(FRAGA_KEY); } catch (_) {}
         try {

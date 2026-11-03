@@ -176,9 +176,11 @@ diarium-agent`), and restore that copy on the new server as above. Or use an exp
 
 ### Read in a whole export
 
-A whole export (**Gör en export**) can be read back on the page too. Put the export folder (or the encrypted
-`.tar.gz.gpg`, when this server has the secret key) in the export folder, open **Exporter och arkivpaket**, and
-use **Läs in den här exporten** on its row. Type `ÅTERSTÄLL` to confirm. Autodiarium checks the export against
+A whole export (**Gör en export**) can be read back on the page too. Get it into the export folder first: either
+open **Exporter och arkivpaket → Ladda upp en export** and choose the file (`export-….tar.gz` from **Ladda ner**,
+a zip with the folder `export-…`, or the encrypted `.tar.gz.gpg` when this server has the secret key), or put the
+export folder there yourself. An uploaded unencrypted export is checked against `MANIFEST.sha256` before it is
+saved. Then use **Läs in den här exporten** on its row. Type `ÅTERSTÄLL` to confirm. Autodiarium checks the export against
 `MANIFEST.sha256` and the log chain, takes a copy of the diarium as it is now, and then replaces the content with
 the export. Logins, jobs and the backup settings stay. An unencrypted export has no mail password: the current one is
 kept. An extract (*utdrag*) or an archive package cannot be read in: they are not the whole diarium.

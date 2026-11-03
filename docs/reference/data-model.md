@@ -299,7 +299,7 @@ A document: one row per registered document. The number (`lopnr`/`id`) is never 
 | `inkom_at` | When it came in (ISO time). A date set on Skapa is stored as `YYYY-MM-DDT12:00:00` without time zone. |
 | `upprattad_at` | When it was drawn up |
 | `kanal` | How it came in: `MEJL`, `BREV`, `SKANNER`, `UPLOAD`, `TELEFON`, `BESOK`, `DIGITAL`, `USB`, `EGEN` (drawn up), `INTAKE` |
-| `sekretess_lagrum` | JSON list of legal provisions in the secrecy marking (a marking, not a decision) |
+| `sekretess_lagrum` | JSON list of legal provisions in the secrecy marking (a marking, not a decision). A document in a student case has at least `OSL 23:2 st.2` unless a person decided the marking (`service.sekretess_golv`); older documents got it once when the database was opened (setting `elevarende_sekretess_satt`, logged as `SYSTEM`) |
 | `sekretess_falt` | JSON list of fields hidden in the public registry because of the marking (`avsandare`, `mottagare`, `beskrivning`) |
 | `process_kod` | The process in the information management plan; decides `bevaras_till` |
 | `handlingstyp` | The type of record in the plan (a row under the process); its retention decides `bevaras_till`. Empty: the longest retention in the process, so nothing is disposed of too early |

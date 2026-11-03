@@ -44,7 +44,7 @@ def test_lagrumsvalen_forklarar_varje_lagrum(env):
     client, db = env
     from diarium.katalog import LAGRUM
     logga_in(client, "BESLUTSFATTARE")
-    s = _sida(client, db, rader(db, "SELECT fil_id FROM maskning LIMIT 1"))  # en begäran med en maskning
+    s = _sida(client, db, rader(db, "SELECT fil_id FROM maskning WHERE status = 'FORSLAG' ORDER BY id LIMIT 1"))  # en begäran med en maskning. Ändrat medvetet (analysen 2026-11-02, 1.3, godkänd av användaren 2026-11-03): seeden har också en godkänd maskning utan begäran; här behövs begärans förslag.
     select = s.find("select", attrs={"name": "lagrum"})
     assert select is not None
     for opt in select.find_all("option"):

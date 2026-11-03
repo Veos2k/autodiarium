@@ -244,6 +244,16 @@
 <p>Inga exporter eller arkivpaket ännu.</p>
 {% endif %}
 <p><small>En export, ett arkivpaket och ett utdrag utan maskning innehåller personuppgifter och sekretessuppgifter. Ladda bara ner den till en dator som är skyddad, och ta bort den när den inte behövs.</small></p>
+{# Ladda upp en export från en annan server (analysen 2026-11-02, 2.2). Den hamnar i listan ovan och läses in därifrån. #}
+<details class="aterstall" id="ladda-upp-export">
+<summary>Ladda upp en export</summary>
+<p>Till exempel vid en flytt till en ny server. Välj filen som <strong>Ladda ner</strong> gav (<code>export-….tar.gz</code>), en zip-fil med mappen <code>export-…</code>, eller en krypterad export. Exporten kontrolleras mot sina kontrollsummor och hamnar i listan. Där läser du in den.</p>
+<form hx-post="/api/sakerhetskopia/ladda-upp-export" hx-encoding="multipart/form-data" hx-disabled-elt="find button[type=submit]">
+<label for="export-fil">Exporten</label>
+<input type="file" id="export-fil" name="fil" required accept=".gz,.tgz,.zip,.gpg">
+<button type="submit">Ladda upp</button>
+</form>
+</details>
 </section>
 </details>
 
