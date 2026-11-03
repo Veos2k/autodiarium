@@ -523,9 +523,18 @@ ol.flodessteg li p { margin: .3rem 0; }
 .datum-ram .datum-text { width: 100%; min-width: 0; max-width: none; padding-right: 2.6rem; }
 .datum-ram .datum-kalender { position: absolute; top: 1px; right: 1px; bottom: 1px; min-height: 0 !important; padding: 0 .6rem;
         background: transparent; border: 0; border-left: 1px solid var(--border); color: var(--muted);
-        border-radius: 0 calc(var(--radie) * .6) calc(var(--radie) * .6) 0; }
-.datum-ram .datum-kalender:hover { color: var(--primary); background: var(--surface-2); filter: none; }
+        border-radius: 0 calc(var(--radie) * .6 - 1px) calc(var(--radie) * .6 - 1px) 0; }
+/* Hovring: knappen står still (inte translateY som andra knappar) och följer fältets runda hörn innanför ramen
+   (användaren 2026-11-03: hörnet syntes inte). */
+.datum-ram .datum-kalender:hover { color: var(--primary); background: var(--surface-2); filter: none; transform: none; }
 .datum-ram .datum-kalender:active { transform: none; }
+.datum-ram.tid-ram .datum-kalender .ikon-svg { width: 22px; height: 22px; }
+/* Korta fält bredvid varandra: klockslag, antal dagar, veckodag. */
+.falt-rad { display: flex; flex-wrap: wrap; gap: 0 1.25rem; align-items: flex-end; }
+.falt-rad > .form-row { margin-bottom: .5rem; }
+.falt-rad + .falt-hjalp { margin: 0 0 1rem; }
+input[type=number].kort-tal { width: 7rem; }
+select.kort-val { width: 11rem; }
 /* Klockslag: samma ram som de andra fälten, lagom brett (förut webbläsarens egen stil). */
 input[type=time] { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border-strong);
         border-radius: calc(var(--radie) * .6); padding: .6rem .75rem; width: 8.5rem; max-width: 100%; color-scheme: light dark; }
@@ -612,6 +621,9 @@ details.installning > summary::before { content: ""; width: .55rem; height: .55r
   transition: transform .15s ease; }
 details.installning[open] > summary::before { transform: rotate(45deg); }
 details.installning > summary:hover { background: var(--surface-2); }
+/* Rubrikraden följer rutans runda hörn när man hovrar (användaren 2026-11-03). Öppen: bara de övre hörnen. */
+details.installning > summary { border-radius: inherit; }
+details.installning[open] > summary { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 details.installning > summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 details.installning > summary h2, details.installning > summary h3 { margin: 0; font-size: 1.15rem; }
 details.installning > :not(summary) { margin-left: 1.1rem; margin-right: 1.1rem; }

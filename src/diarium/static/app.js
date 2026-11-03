@@ -934,7 +934,7 @@ document.addEventListener('input', e => {
         const knapp = document.createElement('button');
         knapp.type = 'button';
         knapp.className = 'sekundar datum-kalender';
-        knapp.innerHTML = '<svg class="ikon-svg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>';
+        knapp.innerHTML = '<svg class="ikon-svg" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>';
         knapp.setAttribute('aria-label', 'Välj klockslag');
         const ram = document.createElement('span');
         ram.className = 'datum-ram tid-ram';

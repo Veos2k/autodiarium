@@ -286,23 +286,27 @@
 <input type="checkbox" name="backup_pa" value="1" id="backup_pa"{% if o.installningar.backup_pa.varde == "1" %} checked{% endif %}>
 <label for="backup_pa">Ta en kopia varje natt</label>
 </div>
+{# Korta fält bredvid varandra (användaren 2026-11-03: "waaay to wide for the number"). #}
+<div class="falt-rad">
 <div class="form-row">
 <label for="backup_tid">Klockslag</label>
 <input type="time" id="backup_tid" name="backup_tid" value="{{ o.installningar.backup_tid.varde }}">
 </div>
 <div class="form-row">
 <label for="backup_dagar">Spara i antal dagar</label>
-<input type="number" id="backup_dagar" name="backup_dagar" value="{{ o.installningar.backup_dagar.varde }}" min="7" max="3650">
-<small>Äldre kopior tas bort, så att gallring och radering får effekt även i kopiorna.</small>
+<input type="number" id="backup_dagar" name="backup_dagar" value="{{ o.installningar.backup_dagar.varde }}" min="7" max="3650" class="kort-tal" aria-describedby="backup_dagar_hjalp">
 </div>
+</div>
+<p class="falt-hjalp"><small id="backup_dagar_hjalp">Äldre kopior tas bort, så att gallring och radering får effekt även i kopiorna.</small></p>
 <div class="form-row kryss">
 <input type="hidden" name="provlas_pa" value="0">
 <input type="checkbox" name="provlas_pa" value="1" id="provlas_pa"{% if o.installningar.provlas_pa.varde == "1" %} checked{% endif %}>
 <label for="provlas_pa">Provläs den senaste kopian varje vecka</label>
 </div>
+<div class="falt-rad">
 <div class="form-row">
 <label for="provlas_dag">Veckodag</label>
-<select id="provlas_dag" name="provlas_dag">
+<select id="provlas_dag" name="provlas_dag" class="kort-val">
 <option value="0"{% if o.installningar.provlas_dag.varde == "0" %} selected{% endif %}>Måndag</option>
 <option value="1"{% if o.installningar.provlas_dag.varde == "1" %} selected{% endif %}>Tisdag</option>
 <option value="2"{% if o.installningar.provlas_dag.varde == "2" %} selected{% endif %}>Onsdag</option>
@@ -315,6 +319,7 @@
 <div class="form-row">
 <label for="provlas_tid">Klockslag</label>
 <input type="time" id="provlas_tid" name="provlas_tid" value="{{ o.installningar.provlas_tid.varde }}">
+</div>
 </div>
 </fieldset>
 <fieldset>

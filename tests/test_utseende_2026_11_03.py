@@ -74,3 +74,36 @@ def test_elevhalsans_perioder_skrivs_som_i_diariet(env):
     assert all(re.fullmatch(r"[a-zåäö]{3} \d{4}", str(p)) for p in forsta), forsta
     logga_in(client, "ADMIN")  # rektorn (BESLUTSFATTARE) får se elevhälsans statistik, registratorn inte
     assert client.get("/eht/statistik/export?format=json").status_code in (303, 403)
+
+
+def test_klagomal_heter_arende_och_inte_elevarende(env):
+    """Användaren 2026-11-03: ett klagomål som rektorn skapar under Skapa hamnade på en sida som hette Elevärende.
+    Sidan heter Ärende, som i diariet, och typen står i uppgifterna."""
+    client, db = env
+    logga_in(client, "BESLUTSFATTARE")
+    aid = skapa_elevarende(client, "KLAGOMAL")
+    r = client.get(f"/eht/arenden/{aid}")
+    assert r.status_code == 200
+    s = BeautifulSoup(r.text, "html.parser")
+    nr = client.get(f"/api/arenden/{aid}").json()["arende_nr"]
+    assert s.title.get_text().startswith(f"Ärende {nr}")
+    assert s.select_one("h1").get_text(" ", strip=True) == f"Ärende {nr}"
+    typ = s.select_one("dl.uppgifter")
+    assert "Klagomål" in typ.get_text(" ", strip=True)
+    logga_in(client, "ADMIN")
+    assert client.get(f"/eht/arenden/{aid}", follow_redirects=False).status_code in (303, 403)
+
+
+def test_korta_falt_pa_sakerhetskopian_star_bredvid_varandra(env):
+    """Användaren 2026-11-03: "Spara i antal dagar" och "Veckodag" var alldeles för breda; de står nu bredvid
+    klockslaget."""
+    client, db = env
+    logga_in(client, "SYSADMIN")
+    s = BeautifulSoup(client.get("/sakerhetskopia").text, "html.parser")
+    rader = s.select("#backup-installningar .falt-rad")
+    falt = [sorted(e["id"] for e in r.select("input, select")) for r in rader]
+    assert falt == [["backup_dagar", "backup_tid"], ["provlas_dag", "provlas_tid"]]
+    assert "kort-tal" in s.select_one("#backup_dagar")["class"]
+    assert "kort-val" in s.select_one("#provlas_dag")["class"]
+    hjalp = s.select_one("#backup_dagar")["aria-describedby"]
+    assert s.select_one(f"#{hjalp}"), "förklaringen under raden hör till fältet"

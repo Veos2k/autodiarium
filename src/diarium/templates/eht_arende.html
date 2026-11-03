@@ -4,8 +4,9 @@
 {% from "_hjalp.html" import hjalp %}
 {% from "_ikoner.html" import ikon %}
 {% from "_klassval.html" import klass_knappar %}
-{% block title %}Elevärende {{ arende.arende_nr }} – Autodiarium{% endblock %}
-{% block heading %}Elevärende {{ arende.arende_nr }}{% endblock %}
+{# "Ärende", som i diariet (användaren 2026-11-03: ett klagomål är inget elevärende i vardagligt tal). Typen står under. #}
+{% block title %}Ärende {{ arende.arende_nr }} – Autodiarium{% endblock %}
+{% block heading %}Ärende {{ arende.arende_nr }}{% endblock %}
 {% block tillbaka %}{{ tillbaka_lank("/eht", "Till elevärendena") }}{% endblock %}
 {# Ett elevärende i EHT (docs/plan/2026-10-21_eht.md). EHT beslutar inget här och ser inte diariets granskning (E2, E8).
    Samma byggstenar som diariets ärendesida: stegraden, uppgiftslistan, kort och tabeller.
