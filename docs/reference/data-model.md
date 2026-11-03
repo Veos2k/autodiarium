@@ -316,6 +316,7 @@ A document: one row per registered document. The number (`lopnr`/`id`) is never 
 | `kanal` | How it came in: `MEJL`, `BREV`, `SKANNER`, `UPLOAD`, `TELEFON`, `BESOK`, `DIGITAL`, `USB`, `EGEN` (drawn up), `INTAKE` |
 | `sekretess_lagrum` | JSON list of legal provisions in the secrecy marking (a marking, not a decision). A document in a student case has at least `OSL 23:2 st.2` unless a person decided the marking (`service.sekretess_golv`); older documents got it once when the database was opened (setting `elevarende_sekretess_satt`, logged as `SYSTEM`) |
 | `sekretess_falt` | JSON list of fields hidden in the public registry because of the marking (`avsandare`, `mottagare`, `beskrivning`) |
+| `avsandare`, `upprattad_av` | Who sent an incoming document, and who wrote an upprättad one (an upprättad document has no sender; the lists show `upprattad_av`, or else the user who added it). A name or a function, never a role in brackets: `service.utan_roll` removes "(personal)", "(elev)" and similar that the AI wrote. For what came in through the web forms (`kanal` `WEBB`) the sender is the reporter (`eht.anmalare_text`), and the AI does not change it (user decision 2026-11-03) |
 | `process_kod` | The process in the information management plan; decides `bevaras_till` |
 | `handlingstyp` | The type of record in the plan (a row under the process); its retention decides `bevaras_till`. Empty: the longest retention in the process, so nothing is disposed of too early |
 | `kalla_ref` | The e-mail `Message-ID`, used to avoid registering the same e-mail twice |

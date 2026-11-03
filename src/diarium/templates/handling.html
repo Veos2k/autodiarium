@@ -140,7 +140,8 @@
     <tr><th scope="row">Beskrivning</th><td>{{ handling.beskrivning or "–" }}</td></tr>
     <tr><th scope="row">Datum</th><td>{{ (handling.inkom_at or handling.upprattad_at or "") | datum }}{% if handling.datum_osaker %} <span class="badge badge-varning">osäkert datum</span>{% endif %}</td></tr>
     <tr><th scope="row">Riktning</th><td>{{ handling.riktning or "–" }}</td></tr>
-    <tr><th scope="row">Avsändare</th><td>{{ handling.avsandare or "–" }}{% if "avsandare" in handling.dolda %} <span class="badge badge-info">dold i diariet</span>{% endif %}</td></tr>
+    {% if handling.riktning_kod == "UPPRATTAD" %}<tr><th scope="row">Upprättad av</th><td>{{ handling.upprattad_av or "–" }}</td></tr>
+    {% else %}<tr><th scope="row">Avsändare</th><td>{{ handling.avsandare or "–" }}{% if "avsandare" in handling.dolda %} <span class="badge badge-info">dold i diariet</span>{% endif %}</td></tr>{% endif %}
     {% if handling.mottagare %}<tr><th scope="row">Mottagare</th><td>{{ handling.mottagare }}{% if "mottagare" in handling.dolda %} <span class="badge badge-info">dold i diariet</span>{% endif %}</td></tr>{% endif %}
     <tr><th scope="row">Allmän handling</th><td>{{ handling.allman_status or "–" }}</td></tr>
     <tr><th scope="row">Process</th><td>{% if handling.process_kod %}{{ handling.process_kod }} {{ handling.process_namn }}{% else %}–{% endif %}</td></tr>

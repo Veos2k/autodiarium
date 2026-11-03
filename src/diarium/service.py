@@ -425,6 +425,17 @@ def arv_fran_arendet(conn, handling_id, arende_id, aktor=("SYSTEM", None)):
              orsak="Samma process, status och sekretess som ärendet", aktor_id=aktor[1])
 
 
+# En roll inom parentes efter ett namn ("Ola Idrott (personal)") är ingen del av avsändaren (användaren 2026-11-03).
+# AI-stödet kopierade den ibland från sin instruktion, där personerna står som "namn (personal, klass)".
+_ROLL_EFTER_NAMN = re.compile(r"\s*\((?:personal|elev|elever|vårdnadshavare|vardnadshavare|eht|elevhälsan|"
+                              r"elevhälsoteamet|anmälaren|anmälare|lärare|rektor|registrator)\)\s*$", re.I)
+
+
+def utan_roll(namn):
+    """Namnet utan en roll inom parentes på slutet: "Ola Idrott (personal)" -> "Ola Idrott"."""
+    return _ROLL_EFTER_NAMN.sub("", namn) if isinstance(namn, str) else namn
+
+
 def person_satta_falt(conn, handling_id):
     """Fälten i en handling som en människa har fyllt i eller ändrat (enligt loggen). Nyckeln datum betyder
     inkom_at eller upprattad_at."""
@@ -481,7 +492,11 @@ def klassa(conn, handling_id, avsikt, allman_status, process_kod,
     # utifrån: AI-stödet gjorde två kompletteringar till upprättade (UX-genomgången 2026-11-02).
     if "riktning" in person or (row["kanal"] == "WEBB" and row["riktning"] == "INKOMMEN"):
         riktning = row["riktning"]
+    avsandare, mottagare = utan_roll(avsandare), utan_roll(mottagare)
     if "avsandare" in person:
+        avsandare = row["avsandare"]
+    elif row["kanal"] == "WEBB" and row["riktning"] == "INKOMMEN" and row["avsandare"]:
+        # Avsändaren av det som kom via webbformulären är anmälaren, som koden redan vet (användaren 2026-11-03).
         avsandare = row["avsandare"]
     if "mottagare" in person:
         mottagare = row["mottagare"]
@@ -497,7 +512,7 @@ def klassa(conn, handling_id, avsikt, allman_status, process_kod,
         allman_status = row["allman_status"]
     if "datum" in person:
         datum = row["inkom_at"] or row["upprattad_at"] or datum
-    upprattad_av = " ".join(str(upprattad_av or "").split())[:120] or None
+    upprattad_av = utan_roll(" ".join(str(upprattad_av or "").split())[:120]) or None
     if "upprattad_av" in person or row["upprattad_av"]:
         upprattad_av = row["upprattad_av"]
     elif riktning != "UPPRATTAD":

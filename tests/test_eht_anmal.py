@@ -102,7 +102,8 @@ def test_anmalan_utan_konto_blir_ett_elevarende(env, monkeypatch):
     assert anm["sort_nyckel"] == "KRANKNING" and anm["plats"] == "Idrottshallen" and anm["sorterad"]["kontroll"]["gjord"]
     h = c.execute("SELECT riktning, beskrivning, avsandare, kanal FROM handling WHERE arende_id = ?", (aid,)).fetchall()
     # Ändrat medvetet (2026-11-02): riktningen heter INKOMMEN i hela diariet; INKOMMANDE var fel värde (klassa godtar det inte).
-    assert h == [("INKOMMEN", "Anmälan om kränkande behandling", "Webbformuläret för anmälan", "WEBB")]
+    # Ändrat medvetet (användaren 2026-11-03): avsändaren är anmälaren, inte "Webbformuläret för anmälan".
+    assert h == [("INKOMMEN", "Anmälan om kränkande behandling", "Ola Idrott", "WEBB")]
     text = rader(db, "SELECT f.extraherad_text FROM fil f JOIN handling h ON h.id = f.handling_id WHERE h.arende_id = ?", (aid,))
     assert "omklädningsrummet vid idrottshallen" in " ".join((text or "").split()), "handlingen är anmälarens ord"
     deltagare = c.execute("SELECT namn, roll, enhet FROM arende_deltagare WHERE arende_id = ? ORDER BY id", (aid,)).fetchall()

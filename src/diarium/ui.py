@@ -984,7 +984,13 @@ def register_ui_routes(app):
                 return Response(html, media_type="text/html")
             ogranskade = conn.execute("""
                 SELECT h.id, h.inkom_at, h.upprattad_at, h.beskrivning, h.avsandare, h.sekretess_lagrum, h.process_kod,
-                       h.ai_sakerhet, h.ai_sakerhet_skal,
+                       h.ai_sakerhet, h.ai_sakerhet_skal, h.riktning,
+                       -- En upprättad handling har ingen avsändare: den som skrev den, annars den som lade in den
+                       -- (användaren 2026-11-03, som Upprättad av 2026-10-10).
+                       CASE WHEN h.riktning = 'UPPRATTAD' THEN COALESCE(NULLIF(h.upprattad_av, ''),
+                           (SELECT an.namn FROM audit_logg l JOIN anvandare an ON CAST(an.id AS TEXT) = l.aktor_id
+                            WHERE l.tabell = 'handling' AND l.rad_id = CAST(h.id AS TEXT) AND l.aktor_typ = 'ANVANDARE'
+                            ORDER BY l.id LIMIT 1)) END AS upprattad_av,
                        (SELECT f.ursprungsnamn FROM fil f WHERE f.handling_id = h.id ORDER BY f.id LIMIT 1) AS filnamn
                 FROM handling h
                 WHERE h.granskad_av IS NULL AND h.allman_status IS NOT 'EJ_ALLMAN' AND h.gallrad_at IS NULL

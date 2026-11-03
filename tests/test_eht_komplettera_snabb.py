@@ -130,6 +130,7 @@ def test_svar_efter_avslutet_diarifors_i_det_avslutade_arendet(env, monkeypatch,
     assert c2.post(lank, data={"val": "svara", "svar-0": "Eleven sa mer i dag.", "svar-1": "Nej."}).status_code == 200
     hid = rader(db, "SELECT handling_id FROM anmal_komplettering")
     assert rader(db, "SELECT arende_id FROM handling WHERE id = ?", (hid,)) == aid
+    assert rader(db, "SELECT avsandare FROM handling WHERE id = ?", (hid,)) == "Ola Idrott", "avsändaren är anmälaren"
     assert rader(db, "SELECT status FROM arende WHERE id = ?", (aid,)) == "AVSLUTAD", "människan avgör om det öppnas igen"
     eva = rader(db, "SELECT id FROM anvandare WHERE roll = 'EHT' ORDER BY id LIMIT 1")
     assert rader(db, "SELECT COUNT(*) FROM notis WHERE skal = 'eht_komplettering_avslutat' AND anvandare_id = ?", (eva,)) == 1

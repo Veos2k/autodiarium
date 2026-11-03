@@ -957,6 +957,11 @@ def anmal_markdown(v, nu):
             + f"\n## Anmälarens egna ord\n\n{anmal_text(v)}\n")
 
 
+def anmalare_text(v):
+    """Avsändaren i diariet för det som anmälaren skickar: namnet (ur adressen), annars adressen. Ingen roll efter."""
+    return " ".join(str(v.get("anmalare") or v.get("namn") or "").split()) or v.get("epost") or "Anmälaren"
+
+
 def anmal_text(v):
     """Anmälarens ord med svaren på frågorna (användaren 2026-10-26). Det är det AI-stödet läser."""
     return (v["vad"] + (f"\n\nHur anmälaren fick veta det: {v['hur']}" if v.get("hur") else "")
@@ -999,9 +1004,10 @@ def anmal_skapa(conn, store, v, nu=None, valda=()):
     hid = ingest(conn, store, pdf_fran_markdown(anmal_markdown(v, nu)), f"anmalan_{nu.strftime('%Y-%m-%d')}.pdf",
                  "application/pdf", aktor=("SYSTEM", None), kanal="WEBB")
     with conn:
-        # Inga namn i diariets rader: namnen står i själva anmälan (PDF:en), som bara elevhälsan och rektorn ser.
+        # Inga elevnamn i diariets rader: de står i själva anmälan (PDF:en), som bara elevhälsan och rektorn ser.
+        # Avsändaren är anmälaren, som är personal i tjänst (användaren 2026-11-03; förut "Webbformuläret för anmälan").
         conn.execute("UPDATE handling SET riktning = 'INKOMMEN', inkom_at = ?, beskrivning = ?, avsandare = ?, "
-                     "datum_osaker = 0 WHERE id = ?", (nu.isoformat(timespec="seconds"), rubrik, "Webbformuläret för anmälan", hid))
+                     "datum_osaker = 0 WHERE id = ?", (nu.isoformat(timespec="seconds"), rubrik, anmalare_text(v), hid))
         fts_uppdatera(conn, hid, rubrik)
         logg(conn, "SYSTEM", "UPDATE", "handling", hid, efter=json.dumps({"riktning": "INKOMMEN", "beskrivning": rubrik},
              ensure_ascii=False), orsak="Anmälan via webben", kanal="WEBB")
@@ -1075,7 +1081,7 @@ def anmal_sortering_spara(conn, aid, nyckel, falt, kontroll, aktor=("AI", "AI"))
                  aktor_id=aktor[1])
             if a["tilldelad_id"]:  # någon har redan tagit ärendet: typens uppgifter kommer nu
                 _lagg_uppgiftsmall(conn, a["id"], typ, stockholm_now(), aktor, ansvarig=a["tilldelad_id"])
-            for (hid,) in conn.execute("SELECT id FROM handling WHERE arende_id = ? AND avsandare = 'Webbformuläret för anmälan' "
+            for (hid,) in conn.execute("SELECT id FROM handling WHERE arende_id = ? AND kanal = 'WEBB' AND riktning = 'INKOMMEN' "
                                        "AND beskrivning = ?", (a["id"], ANMAL_RUBRIK["OVRIGT"])).fetchall():
                 conn.execute("UPDATE handling SET beskrivning = ? WHERE id = ?", (rubrik, hid))
                 fts_uppdatera(conn, hid, rubrik)

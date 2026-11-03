@@ -146,6 +146,13 @@ def nummer(conn, aid):
     return [r[0] for r in conn.execute(f"SELECT arende_nr FROM arende WHERE id IN ({','.join('?' * len(ids))}) ORDER BY id", ids)]
 
 
+def _anmalaren(conn, aid):
+    """Avsändaren av svaret: anmälaren (användaren 2026-11-03), som i anmälan."""
+    from .eht import anmalare_text
+    r = conn.execute("SELECT anmalan_data FROM arende WHERE id = ?", (aid,)).fetchone()
+    return anmalare_text(json.loads((r and r[0]) or "{}"))
+
+
 def _meddela(conn, aid, skal):
     """Notisen till den ansvariga, annars till alla i elevhälsan."""
     from .eht import _notis
@@ -191,7 +198,7 @@ def svara(conn, store, k, svar, ovrigt, nej):
                  "application/pdf", aktor=("SYSTEM", None), kanal="WEBB")
     with conn:
         conn.execute("UPDATE handling SET riktning = 'INKOMMEN', inkom_at = ?, beskrivning = ?, avsandare = ?, "
-                     "datum_osaker = 0 WHERE id = ?", (nu.isoformat(timespec="seconds"), rubrik, "Länken för komplettering", hid))
+                     "datum_osaker = 0 WHERE id = ?", (nu.isoformat(timespec="seconds"), rubrik, _anmalaren(conn, ids[0]), hid))
         fts_uppdatera(conn, hid, rubrik)
         conn.execute("UPDATE anmal_komplettering SET handling_id = ? WHERE id = ?", (hid, k["id"]))
         logg(conn, "SYSTEM", "UPDATE", "anmal_komplettering", k["id"], efter=json.dumps({"status": "BESVARAD", "handling_id": hid}),
@@ -302,7 +309,7 @@ def _svara_uppfoljning(conn, store, k, svar, ovrigt, nu, ids):
                  aktor=("SYSTEM", None), kanal="WEBB")
     with conn:
         conn.execute("UPDATE handling SET riktning = 'INKOMMEN', inkom_at = ?, beskrivning = ?, avsandare = ?, "
-                     "datum_osaker = 0 WHERE id = ?", (nu.isoformat(timespec="seconds"), rubrik, "Länken för uppföljning", hid))
+                     "datum_osaker = 0 WHERE id = ?", (nu.isoformat(timespec="seconds"), rubrik, _anmalaren(conn, ids[0]), hid))
         fts_uppdatera(conn, hid, rubrik)
         conn.execute("UPDATE anmal_komplettering SET handling_id = ? WHERE id = ?", (hid, k["id"]))
         logg(conn, "SYSTEM", "UPDATE", "anmal_komplettering", k["id"], efter=json.dumps({"status": "BESVARAD", "handling_id": hid}),
