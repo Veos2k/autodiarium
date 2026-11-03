@@ -1163,6 +1163,39 @@ def deltagar_forslag(conn, arende):
         (arende["id"],)) if r["id"] not in egna]
     return oklara, vh
 
+def personer_sok(conn, q="", klass=""):
+    """Elever och personal i skolregistret: sök på namn eller e-post, eller välj en klass (användaren 2026-10-21). Utan
+    sökning bara klasserna, med antal elever med öppet elevärende. Returnerar (klasser, traffar)."""
+    from .soklista import forbered
+    from .skolregister import klass_ordning
+    forbered(conn)  # ulower: hittar också Å, Ä och Ö
+    t, typer = _typer_sql()
+    oppna_sql = (f"(SELECT COUNT(DISTINCT a.id) FROM arende_deltagare d JOIN arende a ON a.id = d.arende_id "
+                 f"WHERE d.person_id = p.id AND a.status = 'OPPEN' AND a.typ IN ({t}))")
+    alla_sql = (f"(SELECT COUNT(DISTINCT a.id) FROM arende_deltagare d JOIN arende a ON a.id = d.arende_id "
+                f"WHERE d.person_id = p.id AND a.typ IN ({t}))")
+    klasser = [dict(r) for r in conn.execute(
+        f"SELECT p.klass, COUNT(*) AS elever, SUM({oppna_sql} > 0) AS med_oppna FROM person p "
+        f"WHERE p.typ = 'ELEV' AND p.aktiv = 1 AND p.klass IS NOT NULL GROUP BY p.klass ORDER BY p.klass", typer)]
+    klasser.sort(key=lambda k: klass_ordning(k["klass"]))  # förskolan först, sedan F–9
+    traffar = []
+    if q or klass:
+        villkor, param = ["p.aktiv = 1"], []
+        if q:
+            villkor.append("(ulower(p.namn) LIKE ? ESCAPE '\\' OR ulower(p.epost) LIKE ? ESCAPE '\\')")
+            esc = "%" + q.lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+            param += [esc, esc]
+        if klass:
+            villkor.append("p.klass = ?")
+            param.append(klass)
+        traffar = [dict(r) for r in conn.execute(
+            f"SELECT p.id, p.typ, p.namn, p.klass, p.titel, {oppna_sql} AS oppna, {alla_sql} AS alla, "
+            f"(SELECT GROUP_CONCAT(m.namn, ', ') FROM person_mentor pm JOIN person m ON m.id = pm.mentor_id "
+            f"WHERE pm.elev_id = p.id) AS mentorer FROM person p WHERE {' AND '.join(villkor)} "
+            f"ORDER BY p.typ, p.klass, p.namn LIMIT 200", (*typer, *typer, *param))]
+    return klasser, traffar
+
+
 def register(app):
     from .api import require_role, get_db
     from .ui import render_template
@@ -1827,50 +1860,6 @@ def register(app):
         h.sort(key=lambda x: str(x["at"] or ""), reverse=True)
         return h[:max_antal]
 
-    @app.get("/eht/personer")
-    async def eht_personer(request: Request):
-        """Elever och personal: sök på namn, eller välj en klass. Utan sökning: klasserna med antal öppna elevärenden."""
-        user = user_for(request)
-        q = " ".join(str(request.query_params.get("q", "")).split())[:80]
-        klass = str(request.query_params.get("klass", "")).strip()[:20]
-        conn = get_db()
-        try:
-            from .soklista import forbered
-            forbered(conn)  # ulower: hittar också Å, Ä och Ö
-            t, typer = _typer_sql()
-            oppna_sql = (f"(SELECT COUNT(DISTINCT a.id) FROM arende_deltagare d JOIN arende a ON a.id = d.arende_id "
-                         f"WHERE d.person_id = p.id AND a.status = 'OPPEN' AND a.typ IN ({t}))")
-            alla_sql = (f"(SELECT COUNT(DISTINCT a.id) FROM arende_deltagare d JOIN arende a ON a.id = d.arende_id "
-                        f"WHERE d.person_id = p.id AND a.typ IN ({t}))")
-            klasser = [dict(r) for r in conn.execute(
-                f"SELECT p.klass, COUNT(*) AS elever, SUM({oppna_sql} > 0) AS med_oppna FROM person p "
-                f"WHERE p.typ = 'ELEV' AND p.aktiv = 1 AND p.klass IS NOT NULL GROUP BY p.klass ORDER BY p.klass", typer)]
-            from .skolregister import klass_ordning
-            klasser.sort(key=lambda k: klass_ordning(k["klass"]))  # förskolan först, sedan F–9
-            traffar = []
-            if q or klass:
-                villkor, param = ["p.aktiv = 1"], []
-                if q:
-                    villkor.append("(ulower(p.namn) LIKE ? ESCAPE '\\' OR ulower(p.epost) LIKE ? ESCAPE '\\')")
-                    esc = "%" + q.lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-                    param += [esc, esc]
-                if klass:
-                    villkor.append("p.klass = ?")
-                    param.append(klass)
-                traffar = [dict(r) for r in conn.execute(
-                    f"SELECT p.id, p.typ, p.namn, p.klass, p.titel, {oppna_sql} AS oppna, {alla_sql} AS alla, "
-                    f"(SELECT GROUP_CONCAT(m.namn, ', ') FROM person_mentor pm JOIN person m ON m.id = pm.mentor_id "
-                    f"WHERE pm.elev_id = p.id) AS mentorer FROM person p WHERE {' AND '.join(villkor)} "
-                    f"ORDER BY p.typ, p.klass, p.namn LIMIT 200", (*typer, *typer, *param))]
-            from .skolregister import senast
-            html = render_template("eht_personer.html", {
-                "active": "eht-personer", "user": user, "q": q, "klass": klass, "klasser": klasser, "traffar": traffar,
-                "senast": senast(conn), "har_register": conn.execute("SELECT 1 FROM person LIMIT 1").fetchone() is not None,
-            })
-            return Response(html, media_type="text/html")
-        finally:
-            conn.close()
-
     @app.get("/eht/personer/val")
     async def eht_personval(request: Request):
         """Sökträffar för att lägga till en deltagare ur registret (htmx, på ärendesidan). Med ny=1: elever att välja
@@ -1954,7 +1943,7 @@ def register(app):
                 logg(conn, "ANVANDARE", "READ", "person", pid, kanal="EHT", aktor_id=str(user["id"]))
             from .skolregister import KON
             html = render_template("eht_kort.html", {
-                "active": "eht-personer", "user": user, "p": p, "KON": KON, "mentorer": mentorer, "elever": elever, "arenden": arenden,
+                "active": "eht-sok", "user": user, "p": p, "KON": KON, "mentorer": mentorer, "elever": elever, "arenden": arenden,
                 "mentors_arenden": mentors_arenden, "historik": historik, "vardnadshavare": vardnadshavare, "barn": barn, "klasskamrater": klasskamrater,
                 "typer": {k: ARENDE_TYPER[k] for k in ELEVARENDE_TYPER}, "deltagar_roller": DELTAGAR_ROLLER,
                 "allvar_val": M.ALLVAR, "larm_skal": LARM_SKAL,

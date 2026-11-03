@@ -34,14 +34,15 @@
             <nav class="nav" aria-label="Huvudmeny">
                 {% if huvudman_anv %}<a href="/huvudman" class="{% if active != 'anonyma' %}active{% endif %}"{% if active != 'anonyma' %} aria-current="page"{% endif %}>Anmälningar och larm</a>
                 <a href="/elevarenden" class="{% if active == 'anonyma' %}active{% endif %}"{% if active == 'anonyma' %} aria-current="page"{% endif %}>Elevärenden</a>
-                {% elif eht_anv %}<a href="/eht" class="{% if active not in ('eht-personer', 'eht-statistik') %}active{% endif %}"{% if active not in ('eht-personer', 'eht-statistik') %} aria-current="page"{% endif %}>Elevärenden</a>
-                <a href="/eht/personer" class="{% if active == 'eht-personer' %}active{% endif %}"{% if active == 'eht-personer' %} aria-current="page"{% endif %}>Elever och personal</a>
+                {% elif eht_anv %}<a href="/eht" class="{% if active not in ('eht-sok', 'eht-statistik') %}active{% endif %}"{% if active not in ('eht-sok', 'eht-statistik') %} aria-current="page"{% endif %}>Elevärenden</a>
+                {# Sök: ärenden, handlingar och skolregistret (användaren 2026-11-03; förut Elever och personal). #}
+                <a href="/eht/sok" class="{% if active == 'eht-sok' %}active{% endif %}"{% if active == 'eht-sok' %} aria-current="page"{% endif %}>Sök</a>
                 <a href="/eht/statistik" class="{% if active == 'eht-statistik' %}active{% endif %}"{% if active == 'eht-statistik' %} aria-current="page"{% endif %}>Statistik</a>
                 {% elif user %}<a href="/" class="{% if active == 'idag' %}active{% endif %}"{% if active == 'idag' %} aria-current="page"{% endif %}>Idag</a>
                 {% elif portal_pa %}<a href="/oppet" class="{% if active == 'bladdra' %}active{% endif %}"{% if active == 'bladdra' %} aria-current="page"{% endif %}>Öppet diarium</a>{% endif %}
                 {# Revisorn ser Sök, Bläddra, Statistik och Granskning (läsåtkomst, användaren 2026-10-11). #}
                 {% if user and not eht_anv and not huvudman_anv %}
-                {% if user.roll == "BESLUTSFATTARE" %}<a href="/eht" class="{% if active in ('eht', 'eht-personer', 'eht-statistik') %}active{% endif %}"{% if active in ('eht', 'eht-personer', 'eht-statistik') %} aria-current="page"{% endif %}>EHT</a>{% endif %}
+                {% if user.roll == "BESLUTSFATTARE" %}<a href="/eht" class="{% if active in ('eht', 'eht-sok', 'eht-statistik') %}active{% endif %}"{% if active in ('eht', 'eht-sok', 'eht-statistik') %} aria-current="page"{% endif %}>EHT</a>{% endif %}
                 {% if user.roll in ("ADMIN", "BESLUTSFATTARE") %}<a href="/skapa" class="{% if active == 'skapa' %}active{% endif %}"{% if active == 'skapa' %} aria-current="page"{% endif %}>Skapa</a>{% endif %}
                 <a href="/sok" class="{% if active == 'sok' %}active{% endif %}"{% if active == 'sok' %} aria-current="page"{% endif %}>Sök</a>
                 <a href="/bladdra" class="{% if active == 'bladdra' %}active{% endif %}"{% if active == 'bladdra' %} aria-current="page"{% endif %}>Bläddra</a>

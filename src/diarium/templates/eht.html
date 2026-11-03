@@ -8,7 +8,7 @@
    elever står bara bland deltagarna i ärendet, aldrig i rubriken. Samma byggstenar som Idag: kort, ledtext, brickor.
    Användaren 2026-10-22: förklaringarna ligger bakom ?-ikonen, inte som en rad text (B3). #}
 {% block content %}
-{% if user.roll != "EHT" %}<p class="eht-lankar"><a href="/eht/personer">Elever och personal</a> · <a href="/eht/statistik">Statistik för elevhälsan</a> · <a href="/plan-mot-krankande-behandling">Plan mot kränkande behandling</a></p>
+{% if user.roll != "EHT" %}<p class="eht-lankar"><a href="/eht/sok">Sök</a> · <a href="/eht/statistik">Statistik för elevhälsan</a> · <a href="/plan-mot-krankande-behandling">Plan mot kränkande behandling</a></p>
 {% else %}<p class="eht-lankar"><a href="/plan-mot-krankande-behandling">Plan mot kränkande behandling</a></p>{% endif %}
 {# Planen mot kränkande behandling ses över varje år (6 kap. 8 § skollagen, användaren 2026-11-01). #}
 {% if plan.kod == "SAKNAS" %}<p class="notis varning" id="plan-varning" role="note"><strong>Skolan har ingen plan mot kränkande behandling i diariet.</strong> Den ska finnas och ses över varje år. Registratorn gör ett utkast under Styrdokument.</p>
@@ -169,6 +169,7 @@
 {% if sokt %}
 <p class="eht-sok-rad">{{ antal }} träff{{ "" if antal == 1 else "ar" }} · <a href="/eht">Rensa sökningen</a></p>
 {% endif %}
+<p class="ledtext">Vill du söka i handlingarna också, eller bland elever och personal? Använd <a href="/eht/sok{% if q %}?q={{ q | urlencode }}&amp;status=alla{% endif %}">Sök</a>.</p>
 {# Sökningen (uppdrag A1 2026-10-21). Formuläret är ett vanligt GET-formulär (ingen JavaScript, CSP). #}
 <form class="eht-sok" method="get" action="/eht#arenden">
     <div class="eht-sok-falt eht-sok-text">

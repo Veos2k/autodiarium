@@ -53,7 +53,8 @@ def test_rollerna_ser_bara_sina_egna_delar(env):
     # Statistik finns också för EHT sedan 2026-10-24 (/eht/statistik); diariets Skapa gör det inte.
     assert "Elevärenden" in texter and "Skapa" not in texter and "/statistik" not in texter
     sidor = {s["sida"] for s in client.get("/api/tur").json()["steg"]} - {None}
-    assert sidor <= {"/eht", "/eht/personer"}, "EHT ser aldrig diariet"
+    # Ändrat medvetet (användaren 2026-11-03): Elever och personal blev Sök, /eht/sok (elevhälsans egen sökning).
+    assert sidor <= {"/eht", "/eht/sok"}, "EHT ser aldrig diariet"
     logga_in(client, "REVISOR")
     sidor = {s["sida"] for s in client.get("/api/tur").json()["steg"]} - {None}
     assert "/skapa" not in sidor and "/installningar" not in sidor

@@ -286,8 +286,9 @@ def _term_sql(t):
     return "(" + " OR ".join(delar) + ")", param
 
 
-def sok_lista(conn, params, sida=1, per_sida=PER_SIDA):
-    """Sök handlingar. params: q, filter (se FILTER), sort, ordning. Returnerar dict med rader och antal."""
+def sok_lista(conn, params, sida=1, per_sida=PER_SIDA, inom=None):
+    """Sök handlingar. params: q, filter (se FILTER), sort, ordning. inom: (SQL-villkor på h, parametrar) som begränsar
+    till vissa handlingar, till exempel elevhälsans (/eht/sok). Returnerar dict med rader och antal."""
     from .ui import KODER
     forbered(conn)
     conn.create_function("kodtext", 1, lambda k: KODER.get(k, k or "") if k else "", deterministic=True)
@@ -300,6 +301,9 @@ def sok_lista(conn, params, sida=1, per_sida=PER_SIDA):
     villkor, param = ["(h.gallrad_at IS NULL OR h.makulerad_at IS NOT NULL)"], []
     if UTAN_ELEVARENDEN.get():
         villkor.append(inte_elev_sql())
+    if inom:
+        villkor.append(inom[0])
+        param += list(inom[1])
     if trad:
         sql, p = _trad_sql(trad)
         if sql:

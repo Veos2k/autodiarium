@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% from "_hjalp.html" import hjalp %}
+{% block title %}Sök – Autodiarium{% endblock %}
+{% block heading %}Sök{% endblock %}
+{# Sök för elevhälsan (användaren 2026-11-03): elevärendena, öppna och avslutade, handlingarna i dem och elever och
+   personal ur skolregistret, på en sida. Ett vanligt GET-formulär (ingen JavaScript, CSP). #}
+{% block content %}
+<section class="kort eht-sektion fas-ram fas-in" id="personsok" aria-labelledby="personsok-rubrik">
+<h2 id="personsok-rubrik">Sök i elevhälsan{% call hjalp(etikett="Om sökningen") %}Sök på ärendenummer, ett ord i rubriken, en elevs namn eller ett ord i handlingarna, också texten i filerna. Du hittar också elever och personal i skolregistret. Utan sökord ser du alla elevärenden, de nyaste först.{% endcall %}</h2>
+<form class="eht-sok" method="get" action="/eht/sok" role="search">
+    <div class="eht-sok-falt eht-sok-text">
+        <label for="person-q">Sök</label>
+        <input type="search" id="person-q" name="q" value="{{ q }}" maxlength="80" placeholder="Ärende, namn eller ord" autocomplete="off">
+    </div>
+    <div class="eht-sok-falt">
+        <label for="sok-typ">Typ</label>
+        <select id="sok-typ" name="typ">
+            <option value=""{% if not typ %} selected{% endif %}>Alla typer</option>
+            {% for k, t in typer.items() %}<option value="{{ k }}"{% if typ == k %} selected{% endif %}>{{ t }}</option>{% endfor %}
+        </select>
+    </div>
+    <div class="eht-sok-falt">
+        <label for="sok-status">Status</label>
+        <select id="sok-status" name="status">
+            <option value="alla"{% if status == "alla" %} selected{% endif %}>Öppna och avslutade</option>
+            <option value="oppen"{% if status == "oppen" %} selected{% endif %}>Öppna</option>
+            <option value="avslutad"{% if status == "avslutad" %} selected{% endif %}>Avslutade</option>
+        </select>
+    </div>
+    <div class="eht-sok-falt">
+        <label for="sok-ar">År</label>
+        <select id="sok-ar" name="ar">
+            <option value=""{% if not ar %} selected{% endif %}>Alla år</option>
+            {% for a in ar_koder %}<option value="{{ a }}"{% if ar == a %} selected{% endif %}>{{ a }}</option>{% endfor %}
+        </select>
+    </div>
+    <div class="eht-sok-falt">
+        <label for="person-klass">Klass</label>
+        <select id="person-klass" name="klass"><option value="">Alla klasser</option>
+        {% for k in klasser %}<option value="{{ k.klass }}"{% if k.klass == klass %} selected{% endif %}>{{ k.klass }}</option>{% endfor %}
+        </select>
+    </div>
+    <div class="eht-sok-falt">
+        <label for="sok-ansvarig">Ansvarig</label>
+        <select id="sok-ansvarig" name="ansvarig">
+            <option value=""{% if not ansvarig %} selected{% endif %}>Alla</option>
+            {% for a in ansvariga %}<option value="{{ a.id }}"{% if ansvarig and ansvarig | int == a.id %} selected{% endif %}>{{ a.namn }} ({{ a.roll | roll_text }})</option>{% endfor %}
+        </select>
+    </div>
+    <button type="submit" class="eht-sok-knapp">Sök</button>
+</form>
+{% if sokt %}<p class="eht-sok-rad"><a href="/eht/sok">Rensa sökningen</a></p>{% endif %}
+</section>
+
+<section class="kort eht-sektion fas-ram fas-samla" id="sok-arenden-del" aria-labelledby="sok-arenden-rubrik">
+<h2 id="sok-arenden-rubrik">{% if sokt %}Ärenden: {{ arenden | length }}{% if fler %}+{% endif %} träff{{ "" if arenden | length == 1 else "ar" }}{% else %}Alla elevärenden{% endif %}</h2>
+{% if fler %}<p class="ledtext">Visar de {{ grans }} senaste. Sök eller välj typ, år eller klass för att se andra.</p>{% endif %}
+{% if arenden %}
+<div class="tabellram"><table class="traffar" id="sok-arenden">
+    <thead><tr><th scope="col">Ärende</th><th scope="col">Rubrik</th><th scope="col">Elev</th><th scope="col">Typ</th><th scope="col">Ansvarig</th><th scope="col">Öppnat</th><th scope="col">Status</th></tr></thead>
+    <tbody>
+    {% for a in arenden %}
+    <tr><td class="nrcell nowrap"><a href="/eht/arenden/{{ a.id }}">{{ a.arende_nr }}</a></td>
+        <td class="beskrcell"><a href="/eht/arenden/{{ a.id }}">{{ a.rubrik }}</a>{% if a.typ not in typer %} <span class="eht-markor">Inbjuden</span>{% endif %}</td>
+        <td class="partcell" data-etikett="Elev">{% for e in a.elever %}{{ e.namn }}{% if e.klass %} <span class="eht-meta">{{ e.klass }}</span>{% endif %}{% if not loop.last %}<br>{% endif %}{% else %}<span aria-label="Ingen elev">–</span>{% endfor %}</td>
+        <td class="partcell" data-etikett="Typ">{{ typer_alla.get(a.typ, a.typ) }}</td>
+        <td class="partcell" data-etikett="Ansvarig">{{ namn.get(a.tilldelad_id) if a.tilldelad_id else ("Anmälaren" if a.spar == "ANMALAREN" and a.status == "OPPEN" else "Ingen") }}</td>
+        <td class="datumcell nowrap" data-etikett="Öppnat">{{ (a.oppnad_at | datum).split(" ")[0] if a.oppnad_at else "–" }}</td>
+        <td class="statuscell">{% if a.status == "AVSLUTAD" %}<span class="badge badge-ok">Avslutat {{ (a.avslutad_at | datum).split(" ")[0] if a.avslutad_at else "" }}</span>{% else %}<span class="badge">Öppet{% if a.oppna %} · {{ a.oppna }} {{ "uppgift" if a.oppna == 1 else "uppgifter" }}{% endif %}</span>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+</table></div>
+{% else %}
+<p class="tom-text">{{ "Inga ärenden matchar sökningen." if sokt else "Inga elevärenden än." }}</p>
+{% endif %}
+</section>
+
+{% if handlingar is not none %}
+<section class="kort eht-sektion fas-ram fas-samla" id="sok-handlingar-del" aria-labelledby="sok-handlingar-rubrik">
+<h2 id="sok-handlingar-rubrik">Handlingar: {{ handlingar.antal }} träff{{ "" if handlingar.antal == 1 else "ar" }}{% call hjalp(etikett="Om handlingarna") %}Handlingarna i elevärendena och i ärendena du är inbjuden till: anmälningar, formulären som stegen sparade, filer och anteckningar. Sökningen läser också texten i filerna.{% endcall %}</h2>
+{% if handlingar.antal > handlingar.rader | length %}<p class="ledtext">Visar de {{ handlingar.rader | length }} bästa träffarna. Skriv fler ord för att få färre.</p>{% endif %}
+{% if handlingar.rader %}
+<div class="tabellram"><table class="traffar" id="sok-handlingar">
+    <thead><tr><th scope="col">Datum</th><th scope="col">Handling</th><th scope="col">Ärende</th><th scope="col">Fil</th></tr></thead>
+    <tbody>
+    {% for h in handlingar.rader %}
+    <tr><td class="datumcell nowrap">{{ (h.datum | datum).split(" ")[0] if h.datum else "–" }}</td>
+        <td class="beskrcell"><a href="/eht/arenden/{{ h.arende_id }}#handlingar">{{ h.beskrivning or ("Handling " ~ h.id) }}</a>{% if h.utdrag %}<br><small class="eht-meta">{{ h.utdrag }}</small>{% endif %}</td>
+        <td class="nrcell nowrap" data-etikett="Ärende">{% if h.arende_id %}<a href="/eht/arenden/{{ h.arende_id }}">{{ h.arende_nr }}</a>{% else %}–{% endif %}</td>
+        <td class="partcell" data-etikett="Fil">{% if h.fil_id %}<a href="/eht/filer/{{ h.fil_id }}">Öppna</a>{% else %}–{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+</table></div>
+{% else %}
+<p class="tom-text">Inga handlingar matchar sökningen.</p>
+{% endif %}
+</section>
+{% endif %}
+
+{% if personer is not none %}
+<section class="kort eht-sektion fas-ram fas-samla" id="personer" aria-labelledby="personer-rubrik">
+<h2 id="personer-rubrik">Elever och personal: {{ personer | length }} träff{{ "ar" if personer | length != 1 else "" }}{% if klass %} i klass {{ klass }}{% endif %}</h2>
+{% if senast %}<p class="eht-meta">Registret hämtades från Google {{ (senast | datum) }}.</p>{% endif %}
+{% if personer %}
+<div class="tabellram"><table class="traffar" id="person-traffar">
+    <thead><tr><th scope="col">Namn</th><th scope="col">Klass eller titel</th><th scope="col">Mentor</th><th scope="col">Elevärenden</th></tr></thead>
+    <tbody>
+    {% for p in personer %}
+    <tr><td class="beskrcell"><a href="/eht/personer/{{ p.id }}">{{ p.namn }}</a>{% if p.typ == "PERSONAL" %} <span class="eht-markor">Personal</span>{% elif p.typ == "VARDNADSHAVARE" %} <span class="eht-markor">Vårdnadshavare</span>{% endif %}</td>
+        <td class="partcell" data-etikett="Klass">{{ p.klass or p.titel or "–" }}</td>
+        <td class="partcell" data-etikett="Mentor">{{ p.mentorer or "–" }}</td>
+        <td class="partcell nowrap" data-etikett="Elevärenden">{% if p.oppna %}<span class="eht-markor varning">{{ p.oppna }} öppna</span>{% endif %}
+            {% if p.alla %}{{ p.alla }} totalt{% else %}–{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+</table></div>
+{% elif har_register %}
+<p class="tom-text">Ingen i registret matchar sökningen.</p>
+{% else %}
+<p class="tom-text">Skolregistret är tomt. Systemadministratören hämtar elever och personal från Google Workspace under Inställningar.</p>
+{% endif %}
+</section>
+{% elif klasser %}
+<section class="kort eht-sektion fas-ram fas-samla" id="klasser" aria-labelledby="klasser-rubrik">
+<h2 id="klasser-rubrik">Klasser{% call hjalp(etikett="Om klasserna") %}Klicka på en klass för att se eleverna och elevärendena i klassen. Raden längst ner visar hur många elever i klassen som har ett öppet elevärende, så att du ser var elevhälsoteamet arbetar just nu.{% endcall %}</h2>
+<ul class="eht-klasser">
+{% for k in klasser %}
+<li><a href="/eht/sok?klass={{ k.klass | urlencode }}"><strong>{{ k.klass }}</strong>
+    <span>{{ k.elever }} elever</span>
+    {# Användaren 2026-10-23: alla kort lika höga. Raden visar var elevhälsoteamet har pågående arbete. #}
+    {% if k.med_oppna %}<span class="klass-oppna">{{ k.med_oppna }} {{ "elev har" if k.med_oppna == 1 else "elever har" }} öppet elevärende</span>
+    {% else %}<span class="klass-oppna inga">Inget öppet elevärende</span>{% endif %}</a></li>
+{% endfor %}
+</ul>
+</section>
+{% endif %}
+{% endblock %}

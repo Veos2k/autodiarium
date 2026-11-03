@@ -1725,6 +1725,77 @@ def register_ui_routes(app):
             return None
         return _tid_kvar_filter(str(dag)[:10] + "T23:59:59")
 
+    def _eht_urval(p, standard="oppen"):
+        """Urvalet i sökningen bland elevärendena (uppdrag A1, 2026-10-21). Alla villkor gäller samtidigt. Ett värde som
+        inte stämmer ignoreras (till exempel en okänd typ eller ett år som inte är fyra siffror)."""
+        from .service import ELEVARENDE_TYPER
+        typ = p.get("typ") or ""
+        status = p.get("status") or ""
+        if status not in ("oppen", "avslutad", "alla"):
+            status = "alla" if p.get("visa") == "alla" else standard  # den gamla länken ?visa=alla betyder alla
+        ar = (p.get("ar") or "").strip()
+        ansvarig = (p.get("ansvarig") or "").strip()
+        return {"q": " ".join((p.get("q") or "").split())[:80], "typ": typ if typ in ELEVARENDE_TYPER else "",
+                "status": status, "ar": ar if len(ar) == 4 and ar.isdigit() else "",
+                "ansvarig": ansvarig if ansvarig.isdigit() else "",
+                "klass": (p.get("klass") or "").strip()[:20]}  # per klass: ärenden där en elev i klassen är med
+
+    def _eht_arenden(conn, user, u, inbjudna=False, grans=None):
+        """Elevärendena i urvalet u (_eht_urval), öppna först och sedan de nyaste, med eleverna. inbjudna: också
+        ärendena i diariet som rektorn har bjudit in användaren till (användaren 2026-11-03, Sök). grans: högst så
+        många. Användarens text hamnar aldrig i SQL-strängen, bara som parametrar."""
+        from .service import ELEVARENDE_TYPER
+        from .soklista import _like
+        typer = ",".join("?" * len(ELEVARENDE_TYPER))
+        villkor = [f"(a.typ IN ({typer}) OR a.id IN (SELECT arende_id FROM arende_inbjudan WHERE anvandare_id = ?))"
+                   if inbjudna else f"a.typ IN ({typer})"]
+        param = list(ELEVARENDE_TYPER) + ([user["id"]] if inbjudna else [])
+        if u["status"] == "oppen":
+            villkor.append("a.status = 'OPPEN'")
+        elif u["status"] == "avslutad":
+            villkor.append("a.status = 'AVSLUTAD'")
+        if u["typ"]:
+            villkor.append("a.typ = ?")
+            param.append(u["typ"])
+        if u["ar"]:
+            villkor.append("a.oppnad_at LIKE ?")
+            param.append(u["ar"] + "%")
+        if u["ansvarig"]:
+            villkor.append("a.tilldelad_id = ?")
+            param.append(int(u["ansvarig"]))
+        if u["klass"]:
+            villkor.append("EXISTS (SELECT 1 FROM arende_deltagare d LEFT JOIN person pe ON pe.id = d.person_id "
+                           "WHERE d.arende_id = a.id AND d.roll = 'ELEV' AND COALESCE(pe.klass, d.enhet) = ?)")
+            param.append(u["klass"])
+        if u["q"]:
+            villkor.append("(ulower(COALESCE(a.arende_nr, '')) LIKE ? ESCAPE '\\' "
+                           "OR ulower(COALESCE(a.rubrik, '')) LIKE ? ESCAPE '\\' "
+                           "OR EXISTS (SELECT 1 FROM arende_deltagare d WHERE d.arende_id = a.id "
+                           "AND ulower(COALESCE(d.namn, '')) LIKE ? ESCAPE '\\'))")
+            m = _like(u["q"].lower())
+            param += [m, m, m]
+        arenden = [dict(r) for r in conn.execute(
+            f"SELECT a.id, a.arende_nr, a.rubrik, a.typ, a.status, a.tilldelad_id, a.oppnad_at, a.avslutad_at, "
+            f"(SELECT COUNT(*) FROM arende_uppgift u WHERE u.arende_id = a.id AND u.klar_at IS NULL) AS oppna, "
+            f"(SELECT MIN(u.tidsmal_at) FROM arende_uppgift u WHERE u.arende_id = a.id AND u.klar_at IS NULL) AS nasta, "
+            f"(SELECT COUNT(*) FROM arende_uppgift u WHERE u.arende_id = a.id) AS alla, "
+            f"json_extract(a.anmalan_data, '$.spar') AS spar "
+            f"FROM arende a WHERE {' AND '.join(villkor)}"
+            " ORDER BY a.status = 'AVSLUTAD', a.id DESC" + (" LIMIT ?" if grans else ""),
+            param + ([grans] if grans else []))]
+        # Eleverna i varje ärende, så att man ser vem det gäller (användaren 2026-10-23). Bara här i portalen.
+        elever = {}
+        if arenden:
+            for r in conn.execute(
+                    "SELECT d.arende_id, d.namn, COALESCE(pe.klass, d.enhet) AS klass FROM arende_deltagare d "
+                    "LEFT JOIN person pe ON pe.id = d.person_id WHERE d.roll = 'ELEV' AND COALESCE(d.del_roll, 'UTSATT') IN ('UTSATT', 'MED') AND d.arende_id IN "
+                    f"({','.join('?' * len(arenden))}) ORDER BY d.id", [a["id"] for a in arenden]):
+                elever.setdefault(r["arende_id"], []).append(dict(r))
+        for a in arenden:
+            a["kvar"] = _dag_kvar(a["nasta"])
+            a["elever"] = elever.get(a["id"], [])
+        return arenden
+
     @app.get("/eht")
     async def eht_sida(request: Request):
         from .service import ELEVARENDE_TYPER, ARENDE_TYPER
@@ -1733,26 +1804,8 @@ def register_ui_routes(app):
         user = _eht_user(request)
         p = request.query_params
 
-        def _like(text):
-            """LIKE-mönster där % och _ i användarens egen text inte är jokertecken."""
-            return "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-
-        # Sökningen bland elevärendena (uppdrag A1, 2026-10-21). Alla villkor gäller samtidigt. Ett värde som inte
-        # stämmer ignoreras (till exempel en okänd typ eller ett år som inte är fyra siffror).
-        q = (p.get("q") or "").strip()
-        typ = p.get("typ") or ""
-        if typ not in ELEVARENDE_TYPER:
-            typ = ""
-        status = p.get("status") or ""
-        if status not in ("oppen", "avslutad", "alla"):
-            status = "alla" if p.get("visa") == "alla" else "oppen"  # den gamla länken ?visa=alla betyder alla
-        ar = (p.get("ar") or "").strip()
-        if len(ar) != 4 or not ar.isdigit():
-            ar = ""
-        ansvarig = (p.get("ansvarig") or "").strip()
-        if not ansvarig.isdigit():
-            ansvarig = ""
-        klass = (p.get("klass") or "").strip()[:20]  # bläddra per klass: ärenden där en elev i klassen är med
+        u_ = _eht_urval(p)
+        q, typ, status, ar, ansvarig, klass = (u_[k] for k in ("q", "typ", "status", "ar", "ansvarig", "klass"))
         # En sökning är gjord om något filter skilde listan från de öppna ärendena.
         sokt = bool(q or typ or ar or ansvarig or klass) or status != "oppen"
         conn = get_db()
@@ -1831,52 +1884,7 @@ def register_ui_routes(app):
                         a["dagar"] = (idag - datetime.fromisoformat(str(a["oppnad_at"])[:10]).date()).days
                     except (TypeError, ValueError):
                         a["dagar"] = None
-            # Villkoren för listan. Användarens text hamnar aldrig i SQL-strängen, bara som parametrar.
-            villkor = [f"a.typ IN ({typer})"]
-            param = list(ELEVARENDE_TYPER)
-            if status == "oppen":
-                villkor.append("a.status = 'OPPEN'")
-            elif status == "avslutad":
-                villkor.append("a.status = 'AVSLUTAD'")
-            if typ:
-                villkor.append("a.typ = ?")
-                param.append(typ)
-            if ar:
-                villkor.append("a.oppnad_at LIKE ?")
-                param.append(ar + "%")
-            if ansvarig:
-                villkor.append("a.tilldelad_id = ?")
-                param.append(int(ansvarig))
-            if klass:
-                villkor.append("EXISTS (SELECT 1 FROM arende_deltagare d LEFT JOIN person pe ON pe.id = d.person_id "
-                               "WHERE d.arende_id = a.id AND d.roll = 'ELEV' AND COALESCE(pe.klass, d.enhet) = ?)")
-                param.append(klass)
-            if q:
-                villkor.append("(ulower(COALESCE(a.arende_nr, '')) LIKE ? ESCAPE '\\' "
-                               "OR ulower(COALESCE(a.rubrik, '')) LIKE ? ESCAPE '\\' "
-                               "OR EXISTS (SELECT 1 FROM arende_deltagare d WHERE d.arende_id = a.id "
-                               "AND ulower(COALESCE(d.namn, '')) LIKE ? ESCAPE '\\'))")
-                m = _like(q.lower())
-                param += [m, m, m]
-            arenden = [dict(r) for r in conn.execute(
-                f"SELECT a.id, a.arende_nr, a.rubrik, a.typ, a.status, a.tilldelad_id, a.oppnad_at, a.avslutad_at, "
-                f"(SELECT COUNT(*) FROM arende_uppgift u WHERE u.arende_id = a.id AND u.klar_at IS NULL) AS oppna, "
-                f"(SELECT MIN(u.tidsmal_at) FROM arende_uppgift u WHERE u.arende_id = a.id AND u.klar_at IS NULL) AS nasta, "
-                f"(SELECT COUNT(*) FROM arende_uppgift u WHERE u.arende_id = a.id) AS alla, "
-                f"json_extract(a.anmalan_data, '$.spar') AS spar "
-                f"FROM arende a WHERE {' AND '.join(villkor)}"
-                " ORDER BY a.status = 'AVSLUTAD', a.id DESC", param)]
-            # Eleverna i varje ärende, så att man ser vem det gäller (användaren 2026-10-23). Bara här i portalen.
-            elever = {}
-            if arenden:
-                for r in conn.execute(
-                        "SELECT d.arende_id, d.namn, COALESCE(pe.klass, d.enhet) AS klass FROM arende_deltagare d "
-                        "LEFT JOIN person pe ON pe.id = d.person_id WHERE d.roll = 'ELEV' AND COALESCE(d.del_roll, 'UTSATT') IN ('UTSATT', 'MED') AND d.arende_id IN "
-                        f"({','.join('?' * len(arenden))}) ORDER BY d.id", [a["id"] for a in arenden]):
-                    elever.setdefault(r["arende_id"], []).append(dict(r))
-            for a in arenden:
-                a["kvar"] = _dag_kvar(a["nasta"])
-                a["elever"] = elever.get(a["id"], [])
+            arenden = _eht_arenden(conn, user, u_)
             # Det viktigaste syns i rubriken också när listan är hopfälld (användaren 2026-11-02): hur många, och det
             # som är försenat eller ska vara klart i dag.
             def _niva(rader, niva):
@@ -1911,6 +1919,62 @@ def register_ui_routes(app):
                     "ON a.id = i.arende_id WHERE i.anvandare_id = ? AND a.status = 'OPPEN' ORDER BY i.inbjuden_at DESC",
                     (user["id"],))],
                 "typer_alla": ARENDE_TYPER,
+            })
+            return Response(html, media_type="text/html")
+        finally:
+            conn.close()
+
+    @app.get("/eht/sok")
+    @app.get("/eht/personer")
+    async def eht_sok_sida(request: Request):
+        """Sök för elevhälsan (användaren 2026-11-03): alla elevärenden, öppna och avslutade, handlingarna i dem (också
+        texten i filerna) och elever och personal i skolregistret, på en sida. /eht/personer är samma sida (förut bara
+        skolregistret). Utan sökning: ärendena, de nyaste först, och klasserna."""
+        from .service import ELEVARENDE_TYPER, ARENDE_TYPER
+        from .soklista import forbered, sok_lista
+        from . import eht as _eht_reg
+        from .skolregister import senast
+        user = _eht_user(request)
+        u_ = _eht_urval(request.query_params, standard="alla")
+        sokt = any(u_[k] for k in ("q", "typ", "ar", "ansvarig", "klass")) or u_["status"] != "alla"
+        conn = get_db()
+        try:
+            forbered(conn)
+            grans = 200
+            arenden = _eht_arenden(conn, user, u_, inbjudna=user["roll"] == "EHT", grans=grans + 1)
+            handlingar = None
+            if u_["q"]:
+                # Handlingarna i elevärendena och i ärendena man är inbjuden till, också de som är länkade dit
+                # (_eht_handlingar). Samma sökmotor som diariets Sök: orden, frasen och texten i filerna.
+                typer = ",".join("?" * len(ELEVARENDE_TYPER))
+                ar_ok = (f"(SELECT id FROM arende WHERE typ IN ({typer}) OR id IN "
+                         "(SELECT arende_id FROM arende_inbjudan WHERE anvandare_id = ?))")
+                inom = (f"(h.makulerad_at IS NULL AND (h.arende_id IN {ar_ok} OR h.id IN "
+                        f"(SELECT handling_id FROM handling_lank WHERE arende_id IN {ar_ok})))",
+                        [*ELEVARENDE_TYPER, user["id"]] * 2)
+                handlingar = sok_lista(conn, {"q": u_["q"]}, per_sida=50, inom=inom)
+                if handlingar["rader"]:
+                    ids = [h["id"] for h in handlingar["rader"]]
+                    filer = {r[0]: r[1] for r in conn.execute(
+                        "SELECT handling_id, MIN(id) FROM fil WHERE roll = 'ORIGINAL' AND handling_id IN "
+                        f"({','.join('?' * len(ids))}) GROUP BY handling_id", ids)}
+                    for h in handlingar["rader"]:
+                        h["fil_id"] = filer.get(h["id"])
+            personer = None
+            klasser, traffar = _eht_reg.personer_sok(conn, u_["q"], u_["klass"])
+            if u_["q"] or u_["klass"]:
+                personer = traffar
+            ar_koder = [r[0] for r in conn.execute(
+                f"SELECT DISTINCT substr(oppnad_at, 1, 4) FROM arende WHERE typ IN ({','.join('?' * len(ELEVARENDE_TYPER))}) "
+                "AND oppnad_at IS NOT NULL AND substr(oppnad_at, 1, 4) <> '' ORDER BY 1 DESC", ELEVARENDE_TYPER)]
+            html = render_template("eht_sok.html", {
+                "active": "eht-sok", "user": user, **u_, "sokt": sokt,
+                "arenden": arenden[:grans], "fler": len(arenden) > grans, "grans": grans,
+                "handlingar": handlingar, "personer": personer, "klasser": klasser,
+                "typer": {k: ARENDE_TYPER[k] for k in ELEVARENDE_TYPER}, "typer_alla": ARENDE_TYPER,
+                "namn": {r[0]: r[1] for r in conn.execute("SELECT id, namn FROM anvandare")},
+                "ar_koder": ar_koder, "ansvariga": _eht_ansvariga(conn), "senast": senast(conn),
+                "har_register": conn.execute("SELECT 1 FROM person LIMIT 1").fetchone() is not None,
             })
             return Response(html, media_type="text/html")
         finally:

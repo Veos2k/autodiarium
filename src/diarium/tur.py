@@ -107,8 +107,8 @@ TURER = {
     "EHT": [
         _valkommen("EHT", 3),
         _s("/eht", ".nav[aria-label=Huvudmeny]", "Menyn",
-           "Elevärenden: ärendena du arbetar med. Elever och personal: skolans register, med klasser, mentorer och "
-           "vårdnadshavare. Statistik: hur många ärenden som kommer in, och om lagens steg görs i tid."),
+           "Elevärenden: ärendena du arbetar med. Sök: alla elevärenden, öppna och avslutade, handlingarna i dem och "
+           "skolans register med elever, personal, klasser och mentorer. Statistik: hur många ärenden som kommer in, och om lagens steg görs i tid."),
         _s("/eht", "#vantar", "Väntar på dig",
            "Här står dina uppgifter, den som ska göras först överst. Varje uppgift är ett steg som lagen kräver, till "
            "exempel att utreda eller följa upp.\nKlicka på en uppgift för att öppna dess formulär."),
@@ -121,8 +121,9 @@ TURER = {
            "Varje uppgift har ett formulär. AI-stödet fyller i det som redan står i ärendet. Det som bara du vet, "
            "till exempel vad som sades i ett samtal, skriver du själv.\nSkriv med stödord och klicka Formulera om "
            "med AI-stödet. Då blir det hela, sakliga meningar."),
-        _s("/eht/personer", "#klasser", "Elever och personal",
-           "Klicka på en klass för att se eleverna, eller sök på ett namn. Elevkortet visar mentor, vårdnadshavare "
+        _s("/eht/sok", "#klasser", "Sök",
+           "Sök på ärendenummer, en elev, någon i personalen eller ett ord i handlingarna. Eller klicka på en klass för "
+           "att se eleverna och ärendena där. Elevkortet visar mentor, vårdnadshavare "
            "och elevens tidigare ärenden."),
         _s(None, "#chatt > summary", "Fråga AI",
            "AI-stödet kan söka, läsa och skriva i elevärendena, precis som du. Det frågar dig innan något ändras. "

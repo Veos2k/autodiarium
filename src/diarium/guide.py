@@ -243,8 +243,8 @@ _SIDOR = [
                                    "och filer. När alla uppgifter är gjorda skriver du resultatet och avslutar ärendet."),
     (r"/eht/arenden/\d+/uppgifter/\d+", "samla", "Här fyller du i uppgiftens formulär. AI-stödet kan fylla i ett förslag "
                                                 "ur det som står i ärendet; läs det, ändra det som är fel och skicka."),
-    (r"/eht/personer", "samla", "Här finns skolregistret: elever, personal och vårdnadshavare. Sök på namn eller välj en "
-                                "klass och öppna kortet."),
+    (r"/eht/(?:sok|personer)", "samla", "Här söker du i elevhälsan: alla elevärenden, öppna och avslutade, handlingarna "
+                                        "i dem och skolregistret med elever och personal. Sök, eller välj en klass."),
     (r"/eht/personer/\d+", "samla", "Kortet visar klass, mentor, vårdnadshavare och elevens elevärenden. Varje visning "
                                     "loggas, utan namn."),
     (r"/", "in", "Det här är Idag. Överst står det du ska göra, i ordning, med det som är mest bråttom först. "
@@ -366,7 +366,7 @@ _STEG = [
                                          "skrivit står kvar. Det som bara du vet, som ett samtal, skriver du själv.",
                                          "Läs det som står och ändra det som är fel. Formulera om med AI-stödet gör en text saklig.",
                                          "Klicka knappen längst ner. Formuläret sparas som en handling i ärendet."]),
-    (r"/eht/personer", ["Sök på namn eller e-post, eller klicka på en klass.",
+    (r"/eht/(?:sok|personer)", ["Sök på ärendenummer, elev, personal eller ett ord i handlingarna, eller klicka på en klass.",
                         "Klicka på ett namn för att öppna Elevkortet eller personalkortet."]),
     (r"/eht/personer/\d+", ["Nytt elevärende: eleven blir deltagare direkt.",
                             "Vårdnadshavare kommer från InfoMentor. Saknas någon kan du lägga till hen här.",

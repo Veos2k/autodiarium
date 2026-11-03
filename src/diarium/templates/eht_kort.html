@@ -3,7 +3,7 @@
 {% from "_hjalp.html" import hjalp %}
 {% block title %}{{ p.namn }} – Autodiarium{% endblock %}
 {% block heading %}{{ p.namn }}{% endblock %}
-{% block tillbaka %}{{ tillbaka_lank("/eht/personer" ~ ("?klass=" ~ (p.klass | urlencode) if p.klass else ""), "Till elever och personal") }}{% endblock %}
+{% block tillbaka %}{{ tillbaka_lank("/eht/sok" ~ ("?klass=" ~ (p.klass | urlencode) if p.klass else ""), "Till Sök") }}{% endblock %}
 {# Elevkortet och personalkortet. Bara uppgifter ur skolregistret och elevärendena här; aldrig journaler från
    skolsköterskan eller psykologen (patientdatalagen). Varje visning loggas.
    Användaren 2026-10-22: förklaringarna ligger bakom ?-ikonen (B3); en lång historik fälls ihop. #}

@@ -16,7 +16,7 @@ MAX_UPPSLAG = 20
 _EHT_SIDOR = [
     (r"/eht", "Elevärenden (listan och sökningen)"),
     (r"/eht/arenden/(\d+)", "elevärende {0}"),
-    (r"/eht/personer", "Elever och personal (skolregistret)"),
+    (r"/eht/(?:sok|personer)", "Sök (elevärenden, handlingar och skolregistret)"),
     (r"/eht/personer/(\d+)", "Elevkort eller personalkort {0}"),
     (r"/eht/arenden/(\d+)/uppgifter/(\d+)", "uppgift {1} i elevärende {0}"),
     (r"/wiki(?:/([\w-]+))?", "lagwikin {0}"),
