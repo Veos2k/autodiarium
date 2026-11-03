@@ -12,9 +12,10 @@
         <input type="file" id="sd-fil-{{ sd.id }}" name="file" accept=".pdf,.jpg,.jpeg,.png" required></div>
     <label><input type="checkbox" name="bekraftar" value="1"> Dokumentet är underskrivet på papper, och kontrollkoden {{ sd.kod }} står på det.</label>
     <p><small>En digitalt signerad PDF känner diariet igen själv. Då behöver du inte kryssa i rutan.</small></p>
-    <div class="knapprad"><button type="submit">Registrera det underskrivna dokumentet</button></div>
+    {# Båda knapparna på samma rad med avstånd (användaren 2026-11-03: de låg för nära varandra). Ta bort hör till
+       ett eget formulär (form-attributet), så att filen inte skickas med. #}
+    <div class="knapprad underskrift-knappar"><button type="submit">Registrera det underskrivna dokumentet</button>
+        <button type="submit" class="fara" form="sd-bort-{{ sd.id }}" id="sd-bort-knapp-{{ sd.id }}">Ta bort utkastet</button></div>
 </form>
-<form hx-post="/api/styrdokument/{{ sd.id }}/ta-bort" hx-disabled-elt="button" hx-confirm="Ta bort utkastet?" class="inline">
-    <button type="submit" class="fara">Ta bort utkastet</button>
-</form>
+<form id="sd-bort-{{ sd.id }}" hx-post="/api/styrdokument/{{ sd.id }}/ta-bort" hx-disabled-elt="#sd-bort-knapp-{{ sd.id }}" hx-confirm="Ta bort utkastet?" hidden></form>
 </div>

@@ -2620,3 +2620,38 @@ details.eht-fall[open] > summary { margin-bottom: .8rem; }
   .eht-fall-tal { margin-left: 1.1rem; width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) { .vantar-grupp.nyss-tagen { animation: none; outline: 3px solid var(--primary); } }
+
+/* Styrdokument: Registrera och Ta bort på samma rad, Ta bort längst till höger (användaren 2026-11-03). */
+.underskrift-knappar { gap: .75rem; margin-top: .75rem; }
+.underskrift-knappar .fara { margin-left: auto; }
+
+/* Markdown-redigeraren (app.js MKD, användaren 2026-11-03): hela kortets bredd, verktygsraden står kvar överst när man
+   rullar, och texten ser ut som det färdiga dokumentet. */
+.mkd { border: 1px solid var(--border); border-radius: var(--radie-kontroll, 10px); background: var(--surface); overflow: hidden; }
+.mkd:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent); }
+.mkd-verktyg { display: flex; flex-wrap: wrap; gap: .3rem; padding: .45rem .5rem; border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 92%, var(--text)); position: sticky; top: 0; z-index: 1; }
+.mkd-verktyg .mkd-knapp { min-height: 0; padding: .3rem .65rem; font-size: .85rem; font-weight: 600; background: transparent;
+  color: var(--text); border: 1px solid transparent; box-shadow: none; }
+.mkd-verktyg .mkd-knapp:hover { background: color-mix(in srgb, var(--primary) 10%, transparent); transform: none; }
+.mkd-verktyg .mkd-knapp[aria-pressed="true"] { background: color-mix(in srgb, var(--primary) 16%, transparent);
+  border-color: color-mix(in srgb, var(--primary) 40%, transparent); }
+.mkd-verktyg .mkd-bold { font-weight: 800; }
+.mkd-verktyg .mkd-italic { font-style: italic; }
+.mkd-verktyg .mkd-kalla { margin-left: auto; }
+.mkd-yta { min-height: 24rem; max-height: 70vh; overflow-y: auto; padding: 1rem 1.25rem; line-height: 1.55; outline: none; }
+.mkd-yta > :first-child { margin-top: 0; }
+.mkd-yta h1 { font-size: 1.5rem; margin: 1.2rem 0 .6rem; }
+.mkd-yta h2 { font-size: 1.2rem; margin: 1.2rem 0 .5rem; }
+.mkd-yta h3 { font-size: 1.05rem; margin: 1rem 0 .4rem; }
+.mkd-yta p { margin: 0 0 .7rem; }
+.mkd-yta ul, .mkd-yta ol { margin: 0 0 .7rem; padding-left: 1.5rem; }
+.mkd-yta table { border-collapse: collapse; margin: 0 0 .8rem; font-size: .92rem; }
+.mkd-yta th, .mkd-yta td { border: 1px solid var(--border); padding: .3rem .5rem; text-align: left; vertical-align: top; }
+.mkd-yta hr { border: 0; border-top: 1px solid var(--border); margin: 1rem 0; }
+.mkd-yta .mkd-lucka { background: color-mix(in srgb, var(--warning, #d97706) 22%, transparent); color: inherit; border-radius: 4px; padding: 0 .15rem; }
+.mkd textarea.mkd-kalla-text { display: none; }
+.mkd.visar-kalla .mkd-yta { display: none; }
+.mkd.visar-kalla textarea.mkd-kalla-text { display: block; width: 100%; max-width: none; min-height: 24rem; border: 0; border-radius: 0;
+  box-sizing: border-box; padding: 1rem 1.25rem; font-family: var(--font-mono, monospace); font-size: .88rem; resize: vertical; }
+.mkd.visar-kalla .mkd-verktyg .mkd-knapp:not(.mkd-kalla) { opacity: .4; pointer-events: none; }

@@ -24,8 +24,9 @@
 {% if luckor %}<p class="notis varning" role="status">Fyll i det här innan dokumentet kan skrivas ut: {% for l in luckor %}<code>{{ "{{" }}{{ l }}{{ "}}" }}</code>{% if not loop.last %}, {% endif %}{% endfor %}. Byt varje rad med klamrar mot rätt uppgift. Uppgifter om huvudmannen fylls i av sig själva när de finns under Inställningar.</p>{% endif %}
 <p>Läs texten och ändra det som inte stämmer för er. Diariet lägger till underskrifter och kontrollkod på PDF:en.{% if sd %} Gör du ett nytt utkast, tas det som väntar bort.{% endif %}</p>
 <form hx-post="/api/styrdokument/{{ d.nyckel }}/utkast" hx-disabled-elt="find button" data-kraver-inmatning>
-    <div class="form-row"><label for="sd-text">Text (markdown: # och ## är rubriker)</label>
-        <textarea id="sd-text" name="text" rows="24" maxlength="100000" required>{{ text }}</textarea></div>
+    {# Redigeraren (app.js MKD, användaren 2026-11-03) ersätter textrutan; Markdown visar texten som den sparas. #}
+    <div class="form-row"><label for="sd-text">Texten</label>
+        <textarea id="sd-text" name="text" rows="24" maxlength="100000" required data-mkd>{{ text }}</textarea></div>
     <div class="knapprad"><button type="submit">Gör dokumentet för underskrift</button></div>
 </form>
 </section>
