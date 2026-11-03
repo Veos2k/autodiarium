@@ -957,10 +957,61 @@ ARENDE_TYPER = {
 BEGARAN_TYPER = {"BEGARAN_TF": "Begäran om allmän handling", "BEGARAN_GDPR": "Begäran om registerutdrag (GDPR)"}
 # Elevärenden (elevärendemodulen 2026-10-21): ärenden om en elev, som någon ska ta hand om och avsluta med ett
 # skrivet resultat. Allmän, avtal, personal, tillsyn och antagning är inte elevärenden; begäran har sitt eget flöde.
-ELEVARENDE_TYPER = ("KRANKNING", "KLAGOMAL", "ELEVHALSA", "FRANVARO", "OLYCKA")  # också i bladdra; SKADEGORELSE är diariets
+# Användaren 2026-11-03: elevhälsan arbetar bara med elevernas hälsa, kränkande behandling och frånvaro. Klagomål och
+# olycka/tillbud är vanliga ärenden i diariet sedan dess (som skadegörelse sedan 2026-10-24). Rektorn kan bjuda in
+# någon i elevhälsan till vilket ärende som helst (arende_inbjudan).
+ELEVARENDE_TYPER = ("KRANKNING", "ELEVHALSA", "FRANVARO")  # också i bladdra och soklista; SKADEGORELSE, KLAGOMAL och OLYCKA är diariets
 # Vem som arbetar i ett elevärende: elevhälsoteamet och rektorn (beslutsfattaren), aldrig registratorn eller revisorn
 # (användaren 2026-10-21, docs/plan/2026-10-21_eht.md E4–E6). Andra ärenden sköts av registratorn och rektorn.
 ELEVARENDE_ROLLER = ("BESLUTSFATTARE", "EHT")
+
+
+def eht_inbjuden(conn, arende_id, anvandare_id):
+    """Är användaren i elevhälsan inbjuden till ärendet (arende_inbjudan, användaren 2026-11-03)?"""
+    return bool(anvandare_id and conn.execute("SELECT 1 FROM arende_inbjudan WHERE arende_id = ? AND anvandare_id = ?",
+                                              (arende_id, anvandare_id)).fetchone())
+
+
+def eht_bjud_in(conn, arende_id, anvandare_id, aktor_id):
+    """Rektorn bjuder in en aktiv användare i elevhälsan till ett ärende som inte är ett elevärende (de ser elevhälsan
+    redan). Den inbjudna får en notis och ett mejl med bara länken. ValueError om det inte går; False om hen redan
+    var inbjuden."""
+    from .eht import _notis, _mejla, _lank
+    a = conn.execute("SELECT typ, status, arende_nr FROM arende WHERE id = ?", (arende_id,)).fetchone()
+    if not a:
+        raise LookupError("Ärendet finns inte.")
+    if a["typ"] in ELEVARENDE_TYPER:
+        raise ValueError("Elevhälsan ser redan alla elevärenden.")
+    if a["typ"] in BEGARAN_TYPER:
+        raise ValueError("En begäran sköts av registratorn och beslutsfattaren.")
+    if a["status"] == "AVSLUTAD":
+        raise ArendeStangt("Ärendet är avslutat.")
+    u = conn.execute("SELECT id, epost FROM anvandare WHERE id = ? AND roll = 'EHT' AND aktiv = 1", (anvandare_id,)).fetchone()
+    if not u:
+        raise ValueError("Välj någon i elevhälsan.")
+    if eht_inbjuden(conn, arende_id, u["id"]):
+        return False
+    with conn:
+        conn.execute("INSERT INTO arende_inbjudan (arende_id, anvandare_id, inbjuden_av, inbjuden_at) VALUES (?, ?, ?, ?)",
+                     (arende_id, u["id"], aktor_id, stockholm_now().isoformat(timespec="seconds")))
+        logg(conn, "ANVANDARE", "CREATE", "arende_inbjudan", f"{arende_id}:{u['id']}",
+             efter=json.dumps({"arende_id": arende_id, "anvandare_id": u["id"]}), aktor_id=str(aktor_id))
+        _notis(conn, u["id"], "EHT", "eht_inbjuden", f"/eht/arenden/{arende_id}")
+    _mejla(u["epost"], f"Du är inbjuden till ärende {a['arende_nr']}",
+           f"Rektorn har bjudit in dig till ett ärende.\n\nÖppna det: {_lank(f'/eht/arenden/{arende_id}')}\n\n"
+           "Inga namn står i det här mejlet.", "Inbjudan till ett ärende")
+    return True
+
+
+def eht_ta_bort_inbjudan(conn, arende_id, anvandare_id, aktor_id):
+    """Rektorn tar bort inbjudan. Det som den inbjudna redan har lagt till står kvar i ärendet."""
+    with conn:
+        n = conn.execute("DELETE FROM arende_inbjudan WHERE arende_id = ? AND anvandare_id = ?",
+                         (arende_id, anvandare_id)).rowcount
+        if n:
+            logg(conn, "ANVANDARE", "DELETE", "arende_inbjudan", f"{arende_id}:{anvandare_id}",
+                 fore=json.dumps({"arende_id": arende_id, "anvandare_id": anvandare_id}), aktor_id=str(aktor_id))
+    return bool(n)
 
 
 def far_arbeta_i_arende(roll, typ):
@@ -986,11 +1037,6 @@ UPPGIFTSMALLAR = {
         ("Bestäm och gör åtgärder som hindrar att det händer igen (6 kap. 10 a §)", 10, "ATGARDER", None),
         ("Följ upp att åtgärderna fungerar, och prata med eleven igen", 25, "FOLJ_UPP", None),
     ),
-    "KLAGOMAL": (
-        ("Bekräfta till den som klagar att klagomålet har kommit in (skollagen 4 kap. 8 §)", 1, "BEKRAFTA", None),
-        ("Utred klagomålet", 10, "UTRED_KLAGOMAL", None),
-        ("Svara den som klagade: vad som utreddes och vad skolan gör (4 kap. 8 §)", 15, "SVARA", None),
-    ),
     "FRANVARO": (
         ("Börja utreda frånvaron med eleven, vårdnadshavarna och elevhälsan (skollagen 7 kap. 19 a §)", 2, "UTRED_FRANVARO", None),
         ("Anmäl till huvudmannen att en utredning har börjat (7 kap. 19 a §)", 3, "ANMAL_HUVUDMAN_FRANVARO", "rektor"),
@@ -998,6 +1044,8 @@ UPPGIFTSMALLAR = {
     ),
     # Skadegörelse (5 kap. 9–10 §§) var ett elevärende 2026-10-23–24. Användaren 2026-10-24 kväll: "skadegörelse är inget
     # för elevhälsan"; det är ett vanligt ärende i diariet så länge, utan elevhälsans uppgifter.
+    # Klagomål (4 kap. 8 §) var ett elevärende till 2026-11-03 (användaren: "den typen av ärenden borde inte finnas
+    # där"). Formulären BEKRAFTA, UTRED_KLAGOMAL och SVARA finns kvar i eht_mallar för uppgifter som redan är skapade.
 }
 
 
@@ -2285,6 +2333,7 @@ NOTIS_TEXT = {
     "eht_informera_rektor": "Elevhälsoteamet informerar dig om kränkande behandling. Anmäl till huvudmannen.",
     "eht_informera_rektor_skada": "Elevhälsoteamet informerar dig om skadegörelse. Se till att saken utreds (skollagen 5 kap. 9 §).",
     "eht_ny_anmalan": "En ny anmälan om en elev har kommit in. Ta ärendet i EHT.",
+    "eht_inbjuden": "Rektorn har bjudit in dig till ett ärende. Du kan läsa handlingarna och lägga till anteckningar och filer.",
     "eht_komplettering": "Anmälaren har svarat på elevhälsans frågor. Läs svaret i ärendet.",
     "eht_komplettering_nej": "Anmälaren har inget mer att lägga till i anmälan.",
     "eht_uppfoljning_svar": "Anmälaren har följt upp: svaret står i steget Följ upp.",

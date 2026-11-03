@@ -392,6 +392,16 @@ CREATE TABLE IF NOT EXISTS arende_uppgift (
 CREATE INDEX IF NOT EXISTS idx_arende_uppgift_ansvarig ON arende_uppgift(ansvarig);
 CREATE INDEX IF NOT EXISTS idx_arende_uppgift_arende ON arende_uppgift(arende_id);
 
+-- Rektorn bjuder in någon i elevhälsan till ett ärende som inte är ett elevärende (användaren 2026-11-03). Den
+-- inbjudna ser just det ärendet i EHT, läser handlingarna och lägger till anteckningar och filer.
+CREATE TABLE IF NOT EXISTS arende_inbjudan (
+    arende_id INTEGER NOT NULL REFERENCES arende(id),
+    anvandare_id INTEGER NOT NULL REFERENCES anvandare(id),
+    inbjuden_av INTEGER REFERENCES anvandare(id),
+    inbjuden_at TEXT NOT NULL,
+    PRIMARY KEY (arende_id, anvandare_id)
+);
+
 -- Anmälningar och larm till huvudmannen (användaren 2026-10-24 kväll, docs/plan/2026-10-24_natt_huvudman_larm.md).
 -- sort: KRANKNING (rektorns anmälan, skollagen 6 kap. 10 §), FRANVARO (7 kap. 19 a §) eller LARM (elevhälsan eller
 -- rektorn larmar om ett allvarligt elevärende; skal är skälet ur eht.LARM_SKAL). Huvudmannen (roll HUVUDMAN) ser bara
@@ -995,6 +1005,21 @@ def init_db(conn):
                     "AND h.gallrad_at IS NULL ORDER BY h.id", typer).fetchall():
                 sekretess_golv(conn, hid)
             conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('elevarende_sekretess_satt', '1')")
+    # Klagomål och olycka/tillbud är diariets ärenden sedan 2026-11-03 (användaren). Den i elevhälsan som redan arbetade
+    # i ett öppet sådant ärende (ansvarig eller med en uppgift) bjuds in, så att hen inte tappar ärendet. En gång.
+    if not conn.execute("SELECT 1 FROM installning WHERE nyckel = 'klagomal_olycka_ut'").fetchone():
+        with conn:
+            from datetime import datetime, timezone
+            nu = datetime.now(timezone.utc).isoformat(timespec="seconds")
+            for aid, uid in conn.execute(
+                    "SELECT DISTINCT a.id, u.id FROM arende a JOIN anvandare u ON u.roll = 'EHT' AND u.aktiv = 1 "
+                    "AND (u.id = a.tilldelad_id OR u.id IN (SELECT ansvarig FROM arende_uppgift WHERE arende_id = a.id)) "
+                    "WHERE a.typ IN ('KLAGOMAL', 'OLYCKA') AND a.status = 'OPPEN' ORDER BY a.id, u.id").fetchall():
+                conn.execute("INSERT OR IGNORE INTO arende_inbjudan (arende_id, anvandare_id, inbjuden_at) VALUES (?, ?, ?)",
+                             (aid, uid, nu))
+                logg(conn, "SYSTEM", "CREATE", "arende_inbjudan", f"{aid}:{uid}", efter=json.dumps({"arende_id": aid,
+                     "anvandare_id": uid}), orsak="Klagomål och olyckor sköts i diariet; elevhälsan behåller ärendet")
+            conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('klagomal_olycka_ut', '1')")
     # Migrera gamla FORSLAG_KLART till NY (överlämningen är borttagen).
     conn.execute("UPDATE begaran SET status = 'NY' WHERE status = 'FORSLAG_KLART'")
     # FTS v2: dokumentets text följer med även efter klassning (äldre versioner tappade den).

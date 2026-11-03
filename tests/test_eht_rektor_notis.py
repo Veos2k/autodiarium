@@ -83,7 +83,7 @@ def test_bara_kranknings_arenden(env, mejl):
     client, db = env
     logga_in(client, "EHT")
     skapa_elevarende(client, "ELEVHALSA")
-    skapa_elevarende(client, "OLYCKA")  # förut SKADEGORELSE, som inte är ett elevärende längre (2026-10-24 kväll)
+    skapa_elevarende(client, "FRANVARO")  # förut SKADEGORELSE (2026-10-24 kväll) och OLYCKA. Ändrat medvetet (användaren 2026-11-03): klagomål och olycka är diariets ärenden, inte elevhälsans.
     assert _rektorns(db, mejl) == []
 
 

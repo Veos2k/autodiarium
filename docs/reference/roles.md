@@ -41,9 +41,12 @@ login code). – = no.
 
 ### Student cases (EHT)
 
-A student case (*elevärende*: KRANKNING, KLAGOMAL, ELEVHALSA, FRANVARO, OLYCKA) is worked on by the student health team
+A student case (*elevärende*: KRANKNING, ELEVHALSA, FRANVARO) is worked on by the student health team
 and the principal in the EHT portal (`/eht`), not in the diarium (user decision 2026-10-21,
-[plan](../plan/2026-10-21_eht.md)). The registrar sees the case's number, heading, status and documents, never its
+[plan](../plan/2026-10-21_eht.md)). Complaints (KLAGOMAL) and accidents (OLYCKA) are normal cases in the diarium since
+2026-11-03: the student health team works only with the students' health, kränkande behandling and absence. The
+principal can invite a user in the student health team to any other case (`arende_inbjudan`): that user sees only that
+case in EHT, reads its documents and adds notes and files. The registrar sees the case's number, heading, status and documents, never its
 participants, tasks, owner or closing note.
 
 | Action | Student health team | Decision-maker | Registrar | Auditor |
@@ -58,6 +61,7 @@ participants, tasks, owner or closing note.
 | Student cards, staff cards and guardians (add by hand, or import from InfoMentor in Settings) | ✓ | ✓ | Import only | – |
 | *Fråga AI* about student cases (`eht_chatt.py`; no diarium content, no free text from the forms) | ✓ | ✓ (on `/eht` pages) | – | – |
 | Report a kränkning to the governing body (*Skicka till huvudmannen*, skollagen 6 kap. 10 §) | – | ✓ | – | – |
+| Invite someone in the student health team to a case that is not a student case (they then see that case, its documents, and add notes and files) | – (invited: see and add) | ✓ | sees who is invited | – |
 | Raise an alarm about a serious case to the principal and the governing body (*Larm*, chosen when the case is created) | ✓ | ✓ | – | – |
 | Decide anything that can be appealed | – | D | – | – |
 | See the diarium (Idag, Sök, Bläddra, documents outside student cases) | – | ✓ | ✓ | Read only |

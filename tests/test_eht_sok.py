@@ -165,7 +165,7 @@ def test_typ_ar_och_ansvarig_filtrerar(env):
 
     nrs, _ = arenden_i_kortet(client, sokad(client, typ="ELEVHALSA"))
     assert nr in nrs, "Rätt typ ska hitta ärendet"
-    nrs, _ = arenden_i_kortet(client, sokad(client, typ="KLAGOMAL"))
+    nrs, _ = arenden_i_kortet(client, sokad(client, typ="FRANVARO"))  # Ändrat medvetet (användaren 2026-11-03): klagomål och olycka är diariets ärenden, inte elevhälsans.
     assert nr not in nrs, "En annan typ ska inte hitta ärendet"
 
     nrs, _ = arenden_i_kortet(client, sokad(client, ar=ar))

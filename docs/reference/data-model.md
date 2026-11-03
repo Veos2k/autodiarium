@@ -75,7 +75,7 @@ A case. Requests have their own case.
 | Column | Meaning |
 |---|---|
 | `arende_nr` | The case number, `YYYY-NNNN` |
-| `typ` | `ARENDE`, a case type such as `KRANKNING` (the student-case types are `KRANKNING`, `KLAGOMAL`, `ELEVHALSA`, `FRANVARO`, `OLYCKA`; `SKADEGORELSE` is a normal case in the diarium since 2026-10-24), or `BEGARAN_TF` / `BEGARAN_GDPR` |
+| `typ` | `ARENDE`, a case type such as `KRANKNING` (the student-case types are `KRANKNING`, `ELEVHALSA`, `FRANVARO`; `SKADEGORELSE` is a normal case in the diarium since 2026-10-24, and `KLAGOMAL` and `OLYCKA` since 2026-11-03), or `BEGARAN_TF` / `BEGARAN_GDPR` |
 | `status` | `OPPEN` or `AVSLUTAD` |
 | `tilldelad_id` | The user the case is assigned to |
 | `tidsmal_at` | The target time for the case (ISO time) |
@@ -128,6 +128,21 @@ is set.
 | `data` | JSON. `utkast` and `utkast_av` (`AI` or `ANVANDARE`): a saved draft; the AI never overwrites a person's draft. `grund`: a fingerprint of what the AI read for its draft; in the background the AI does not fill the form again while it is the same (2026-10-26). `varden`, `handling_id`, `resultat`: what was submitted, the document it was saved as, and what the button did |
 
 All columns: `id`, `arende_id`, `text`, `ansvarig`, `tidsmal_at`, `klar_av`, `klar_at`, `skapad_av`, `skapad_at`, `mall`, `data`
+
+### `arende_inbjudan`
+
+The principal invites a user in the student health team to a case that is not a student case (user decision
+2026-11-03). The invited user sees only that case in EHT, reads its documents and adds notes and files. A one-time
+migration (`installning` key `klagomal_olycka_ut`) invited the EHT users who were already working in an open
+`KLAGOMAL` or `OLYCKA` case when those types left EHT.
+
+| Column | Meaning |
+|---|---|
+| `arende_id` | The case |
+| `anvandare_id` | The invited user (role `EHT`) |
+| `inbjuden_av`, `inbjuden_at` | Who invited them and when (empty `inbjuden_av` for the migration) |
+
+All columns: `arende_id`, `anvandare_id`, `inbjuden_av`, `inbjuden_at`
 
 ### `anmal_komplettering`
 

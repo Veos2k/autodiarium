@@ -268,7 +268,7 @@ def test_e7_nytt_elevarende_i_portalen(env):
     sida = BeautifulSoup(client.get("/eht").text, "html.parser")
     form = sida.find("form", attrs={"hx-post": "/api/arenden"})
     assert form is not None and {o["value"] for o in form.find_all("option") if o.get("value")} == \
-        {"KRANKNING", "KLAGOMAL", "ELEVHALSA", "FRANVARO", "OLYCKA"}  # skadegörelse bort: användaren 2026-10-24 kväll
+        {"KRANKNING", "ELEVHALSA", "FRANVARO"}  # skadegörelse bort: användaren 2026-10-24 kväll. Ändrat medvetet (användaren 2026-11-03): klagomål och olycka är diariets ärenden, inte elevhälsans.
     # Upprepad: då kräver lagen anmälan till huvudmannen (6 kap. 10 §, användaren 2026-10-25), och steget finns.
     r = client.post("/api/arenden", data={"typ": "KRANKNING", "rubrik": "Kränkande behandling, åk 7",
                                           "allvar": "Upprepad kränkning"}, headers=cid(client))
@@ -349,7 +349,7 @@ def test_e8_fil_och_anteckning_blir_handlingar_i_arendet(env):
 def test_e9_eht_avslutar_nar_allt_ar_gjort(env):
     client, db = env
     logga_in(client, "EHT")
-    aid = skapa_elevarende(client, "KLAGOMAL")
+    aid = skapa_elevarende(client, "FRANVARO")  # Ändrat medvetet (användaren 2026-11-03): klagomål och olycka är diariets ärenden, inte elevhälsans.
     r = client.post(f"/api/arenden/{aid}/avsluta", data=RESULTAT, headers=cid(client))
     assert r.status_code == 409, "Uppgifterna är inte gjorda"
     avsluta = BeautifulSoup(client.get(f"/eht/arenden/{aid}").text, "html.parser").find(id="avsluta")

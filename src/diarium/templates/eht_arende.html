@@ -11,12 +11,6 @@
 {# Ett elevärende i EHT (docs/plan/2026-10-21_eht.md). EHT beslutar inget här och ser inte diariets granskning (E2, E8).
    Samma byggstenar som diariets ärendesida: stegraden, uppgiftslistan, kort och tabeller.
    Användaren 2026-10-22: förklaringarna ligger bakom ?-ikonen (B3); listor med mycket står hopfällda. #}
-{% macro handlingsrad(h) -%}
-<tr><td class="datumcell nowrap">{{ (h.datum | datum).split(" ")[0] }}</td>
-    <td class="beskrcell">{% if h.fil_id %}<a href="/eht/filer/{{ h.fil_id }}">{{ h.beskrivning or "Fil" }}</a>{% else %}{{ h.beskrivning or "Handling" }}{% endif %}{% if h.lankad_fran %}
-        <small class="eht-lankad">Samma handling som i {{ h.lankad_fran }}: den gäller alla elever i händelsen och kan nämna flera av dem. Pröva sekretessen för varje elev innan den lämnas ut.</small>{% endif %}</td>
-    <td class="partcell" data-etikett="Från">{{ "Skolan" if h.riktning == "UPPRATTAD" else "Kom in utifrån" }}</td></tr>
-{%- endmacro %}
 {% block content %}
 {% set nu = 4 if not oppet else (1 if not arende.tilldelad_id else (3 if uppgifter and not oppna else 2)) %}
 {{ stegrad(["Ta emot", "Utred och åtgärda", "Avsluta ärendet"], nu, "Var ärendet är", "samla") }}
@@ -328,70 +322,7 @@ att det är en enstaka kränkning (skollagen 6 kap. 10 §). {{ vanlig_lage }} In
 {% endif %}
 </section>
 
-<section class="kort eht-sektion fas-ram fas-samla" id="handlingar" aria-labelledby="handlingar-rubrik">
-<h2 id="handlingar-rubrik">Filer och anteckningar{% call hjalp(etikett="Om filer och anteckningar") %}Allt som läggs här sparas i ärendet i diariet{% if oppet %}, som en handling{% endif %}.{% endcall %}</h2>
-{% if handlingar %}
-{% set synliga = handlingar[:3] %}
-<div class="tabellram"><table class="traffar" id="eht-handlingar">
-    <thead><tr><th scope="col">Datum</th><th scope="col">Beskrivning</th><th scope="col">Från</th></tr></thead>
-    <tbody>
-    {% for h in synliga %}{{ handlingsrad(h) }}{% endfor %}
-    </tbody>
-</table></div>
-{% if handlingar | length > 3 %}
-<details class="lagg-till-del eht-visa-alla">
-<summary>Visa alla ({{ handlingar | length }})</summary>
-<div class="tabellram"><table class="traffar">
-    <thead><tr><th scope="col">Datum</th><th scope="col">Beskrivning</th><th scope="col">Från</th></tr></thead>
-    <tbody>
-    {% for h in handlingar[3:] %}{{ handlingsrad(h) }}{% endfor %}
-    </tbody>
-</table></div>
-</details>
-{% endif %}
-{% else %}
-<p class="tom-text">Inga filer eller anteckningar i ärendet{% if oppet %} än{% endif %}.</p>
-{% endif %}
-{% if oppet %}
-<details class="lagg-till-del">
-<summary>Skriv en anteckning (samtal, möte, besök)</summary>
-<form hx-post="/api/eht/arenden/{{ arende.id }}/anteckning" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
-    <div class="tvakol">
-        <div class="form-row"><label for="ant-typ">Vad gäller den?</label>
-            <select id="ant-typ" name="typ" required>
-                {% for k, t in anteckningar.items() %}<option value="{{ k }}"{% if k == "MOTE" %} selected{% endif %}>{{ t }}</option>{% endfor %}
-            </select></div>
-        <div class="form-row"><label for="ant-datum">Datum</label>
-            <input type="date" id="ant-datum" name="datum" value="{{ idag }}" max="{{ idag }}"></div>
-    </div>
-    <div class="form-row"><label for="ant-rubrik">Rubrik (inga namn)</label>
-        <input type="text" id="ant-rubrik" name="rubrik" maxlength="80" autocomplete="off" required></div>
-    <div class="form-row"><label for="ant-med">Med vem (frivilligt)</label>
-        <input type="text" id="ant-med" name="med_vem" maxlength="200" autocomplete="off"></div>
-    <div class="form-row"><label for="ant-text">Vad sades eller hände?</label>
-        <textarea id="ant-text" name="text" rows="6" required></textarea></div>
-    <button type="submit">Spara anteckningen</button>
-</form>
-</details>
-<details class="lagg-till-del">
-<summary>Lägg till en fil</summary>
-<form hx-post="/api/eht/arenden/{{ arende.id }}/fil" hx-encoding="multipart/form-data" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
-    <label class="slapp" for="eht-fil">
-        <strong>Dra filen hit</strong> eller klicka och välj den.<br>
-        <small>Till exempel en plan, ett protokoll eller ett brev. Alla filtyper sparas.</small>
-        <input type="file" id="eht-fil" name="fil" required>
-    </label>
-    <fieldset class="form-row">
-        <legend>Var kommer filen ifrån?</legend>
-        {% for k, t in riktningar.items() %}
-        <label class="val"><input type="radio" name="riktning" value="{{ k }}"{% if k == "UPPRATTAD" %} checked{% endif %}> {{ t }}</label>
-        {% endfor %}
-    </fieldset>
-    <button type="submit">Lägg till filen</button>
-</form>
-</details>
-{% endif %}
-</section>
+{% include "_eht_handlingar.html" %}
 
 <section class="kort eht-sektion fas-ram {% if oppet and uppgifter and not oppna %}fas-skicka{% else %}fas-klar{% endif %}" id="avsluta" aria-labelledby="avsluta-rubrik">
 {% if oppet %}

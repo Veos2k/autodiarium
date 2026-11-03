@@ -34,7 +34,7 @@ FILTER = ("fran", "till", "riktning", "granskning", "allman", "process", "sekret
 import contextvars  # noqa: E402
 
 UTAN_ELEVARENDEN = contextvars.ContextVar("utan_elevarenden", default=False)
-_ELEV = "(SELECT id FROM arende WHERE typ IN ('KRANKNING', 'KLAGOMAL', 'ELEVHALSA', 'FRANVARO', 'OLYCKA'))"  # ELEVARENDE_TYPER
+_ELEV = "(SELECT id FROM arende WHERE typ IN ('KRANKNING', 'ELEVHALSA', 'FRANVARO'))"  # ELEVARENDE_TYPER
 
 
 def inte_elev_sql(h="h"):

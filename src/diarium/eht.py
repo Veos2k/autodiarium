@@ -802,10 +802,8 @@ ANMAL_GRUPPER = (
         ("ELEVHALSA", "Annan oro för en elev", "ELEVHALSA", "Anmälan om oro för en elev"),
     )),
     ("Annat som har hänt", (
-        # Skadegörelse är inte elevhälsans (användaren 2026-10-24 kväll); den anmäls till registratorn som förut.
-        ("OLYCKA", "En olycka eller ett tillbud där en elev skadades eller kunde ha skadats", "OLYCKA",
-         "Anmälan om olycka eller tillbud"),
-        ("KLAGOMAL", "Klagomål på skolan eller utbildningen", "KLAGOMAL", "Klagomål via webben"),
+        # Skadegörelse är inte elevhälsans (användaren 2026-10-24 kväll), och inte heller olyckor och klagomål
+        # (användaren 2026-11-03): de anmäls till registratorn som förut.
         ("OVRIGT", "Något annat (skriv själv vad det gäller)", "ELEVHALSA", "Anmälan till elevhälsan"),
     )),
 )

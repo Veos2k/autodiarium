@@ -285,6 +285,44 @@
 </section>
 {% endif %}
 
+{# Elevhälsan i ärendet (användaren 2026-11-03): rektorn bjuder in någon i elevhälsan till ärendet. Den inbjudna ser
+   bara det här ärendet i EHT, läser handlingarna och lägger till anteckningar och filer. Registratorn ser vilka som är
+   inbjudna. #}
+{% if not elev and not arende_ar_begaran and user.roll in ("ADMIN", "BESLUTSFATTARE") and (inbjudna or (user.roll == "BESLUTSFATTARE" and arende.status_kod != "AVSLUTAD")) %}
+<section class="kort" id="eht-inbjudan" aria-labelledby="eht-inbjudan-rubrik">
+<h2 id="eht-inbjudan-rubrik">Elevhälsan i ärendet</h2>
+{% if inbjudna %}
+<ul class="inbjudna">
+{% for i in inbjudna %}
+<li>{{ i.namn }} <small>inbjuden {{ (i.inbjuden_at | datum).split(" ")[0] }}</small>{% if user.roll == "BESLUTSFATTARE" %}
+    <form hx-post="/api/arenden/{{ arende.id }}/eht-inbjudan/{{ i.id }}/ta-bort" hx-disabled-elt="find button" class="inline"
+          hx-confirm="{{ i.namn }} ser inte längre ärendet. Det hen har lagt till står kvar. Fortsätt?">
+    <button type="submit" class="sekundar" aria-label="Ta bort inbjudan för {{ i.namn }}">Ta bort</button></form>{% endif %}</li>
+{% endfor %}
+</ul>
+{% else %}
+<p>Ingen i elevhälsan är inbjuden.</p>
+{% endif %}
+{% if user.roll == "BESLUTSFATTARE" and arende.status_kod != "AVSLUTAD" %}
+{% if eht_anvandare %}
+<form hx-post="/api/arenden/{{ arende.id }}/eht-inbjudan" hx-disabled-elt="find button" data-kraver-inmatning>
+<div class="form-row">
+<label for="eht-inbjud-vem">Bjud in någon i elevhälsan</label>
+<small class="hjalp" id="eht-inbjud-hjalp">Hen ser bara det här ärendet, läser handlingarna och kan lägga till anteckningar och filer. Hen får en notis och ett mejl med bara länken.</small>
+<select id="eht-inbjud-vem" name="anvandare_id" class="kort-val" required aria-describedby="eht-inbjud-hjalp">
+<option value="">Välj …</option>
+{% for u in eht_anvandare %}<option value="{{ u.id }}">{{ u.namn }}</option>{% endfor %}
+</select>
+</div>
+<button type="submit">Bjud in</button>
+</form>
+{% else %}
+<p><small>Alla i elevhälsan är redan inbjudna, eller så finns ingen användare med rollen Elevhälsoteamet.</small></p>
+{% endif %}
+{% endif %}
+</section>
+{% endif %}
+
 {% if user.roll in ("ADMIN", "BESLUTSFATTARE") and arende.typ_kod in arende_typer %}
 {# Rubriken och processen går att ändra (fel hittat av användaren 2026-09-27: en rubrik som blev fel gick inte att rätta). #}
 <details class="installning" id="uppgifter"{% if visa_uppgifter %} open{% endif %}>

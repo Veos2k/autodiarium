@@ -191,7 +191,8 @@ def test_utan_ai_star_anmalan_kvar_och_kan_sorteras_senare(env, monkeypatch):
     # Vad kontrollen rättade visas inte (ändrat medvetet, användaren 2026-10-24 kväll: "Det behöver aldrig informeras om").
     assert not s.select_one("#anmalan .eht-kontroll") and "rättade" not in s.select_one("#anmalan").get_text()
     # Nu finns uppgifter: en ny sortering ändrar inte typen, den står bara som AI-stödets förslag.
-    falsk_ai(monkeypatch, sort="OLYCKA")
+    # Ändrat medvetet (användaren 2026-11-03): olycka är ingen sort i anmälan längre, så en annan sort här.
+    falsk_ai(monkeypatch, sort="FRANVARO")
     assert client.post(f"/api/eht/arenden/{aid}/sortera", headers=cid(client)).status_code == 204
     assert rader(db, "SELECT typ FROM arende WHERE id = ?", (aid,)) == "KRANKNING"
 

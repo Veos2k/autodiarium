@@ -60,16 +60,17 @@ def test_krankning_avslutas_forst_nar_alla_steg_ar_gjorda(env):
     assert r.status_code == 200, r.text[:200]
 
 
-def test_klagomal_och_franvaro_far_sina_steg_men_inte_elevhalsa(env):
+def test_franvaro_far_sina_steg_men_inte_elevhalsa_klagomal_eller_olycka(env):
+    """Ändrat medvetet (användaren 2026-11-03): klagomål och olycka är diariets ärenden, inte elevhälsans. De får inga fasta steg från elevhälsan."""
     from diarium.service import UPPGIFTSMALLAR
     client, db = env
     logga_in(client, "BESLUTSFATTARE")
-    for typ, ord_ in (("KLAGOMAL", "Bekräfta"), ("FRANVARO", "huvudmannen")):
+    for typ, ord_ in (("FRANVARO", "huvudmannen"),):
         aid = skapa_elevarende(client, typ)
         u = _uppgifter(db, aid)
         assert len(u) == len(UPPGIFTSMALLAR[typ]) and any(ord_ in t for _, t, _, _ in u), typ
         assert {a for _, _, a, _ in u} == {id_for_roll(db, "BESLUTSFATTARE")}
-    for typ in ("ELEVHALSA", "OLYCKA"):
+    for typ in ("ELEVHALSA", "OLYCKA", "KLAGOMAL"):
         assert _uppgifter(db, skapa_elevarende(client, typ)) == [], typ
     r = client.post("/api/arenden", data={"rubrik": "Avtal med leverantör", "typ": "AVTAL"}, headers=cid(client))
     assert _uppgifter(db, r.json()["id"]) == []

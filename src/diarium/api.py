@@ -1955,6 +1955,45 @@ async def tilldela_arende(request: Request, id: int):
         conn.close()
 
 
+@app.post("/api/arenden/{id}/eht-inbjudan")
+async def eht_bjud_in_endpoint(request: Request, id: int):
+    """Rektorn bjuder in någon i elevhälsan till ett ärende som inte är ett elevärende (användaren 2026-11-03)."""
+    from .service import eht_bjud_in, ArendeStangt
+    user = require_role(request, "BESLUTSFATTARE")
+    form = await request.form()
+    uid = str(form.get("anvandare_id", "")).strip()
+    if not uid.isdecimal():
+        raise HTTPException(400, "Välj någon i elevhälsan.", headers={"X-Fel-Falt": "anvandare_id"})
+    conn = get_db()
+    try:
+        try:
+            ny = eht_bjud_in(conn, id, int(uid), user["id"])
+        except LookupError as e:
+            raise HTTPException(404, str(e))
+        except ArendeStangt as e:
+            raise HTTPException(409, str(e))
+        except ValueError as e:
+            raise HTTPException(400, str(e), headers={"X-Fel-Falt": "anvandare_id"})
+        return Response(content=json.dumps({"ok": True, "redan": not ny}), media_type="application/json",
+                        headers={"HX-Refresh": "true"})
+    finally:
+        conn.close()
+
+
+@app.post("/api/arenden/{id}/eht-inbjudan/{uid}/ta-bort")
+async def eht_ta_bort_inbjudan_endpoint(request: Request, id: int, uid: int):
+    """Rektorn tar bort en inbjudan. Det som den inbjudna har lagt till står kvar i ärendet."""
+    from .service import eht_ta_bort_inbjudan
+    user = require_role(request, "BESLUTSFATTARE")
+    conn = get_db()
+    try:
+        if not eht_ta_bort_inbjudan(conn, id, uid, user["id"]):
+            raise HTTPException(404, "Inbjudan finns inte.")
+        return Response(content=json.dumps({"ok": True}), media_type="application/json", headers={"HX-Refresh": "true"})
+    finally:
+        conn.close()
+
+
 @app.post("/api/arenden/{id}/uppgift/{uppgift_id}/klar")
 async def markera_uppgift_klar(request: Request, id: int, uppgift_id: int):
     """Markera en uppgift i ärendet som gjord, så att den inte längre står som väntande (P0.6 i docs/plan/2026-10-21_elevarende.md)."""
@@ -3583,22 +3622,24 @@ async def arende_avsluta_endpoint(request: Request, id: int):
 
 # --- EHT: elevhälsoteamets portal (användaren 2026-10-21, docs/plan/2026-10-21_eht.md) ------------------------------
 
-def _eht_arende_forst(user, id):
+def _eht_arende_forst(user, id, inbjuden=False):
     """Behörighet före kontroll av indata (slutgranskningen 2026-10-17)."""
     conn = get_db()
     try:
-        return _eht_arende(conn, user, id)
+        return _eht_arende(conn, user, id, inbjuden)
     finally:
         conn.close()
 
 
-def _eht_arende(conn, user, id):
-    """Ett öppet elevärende som användaren (EHT eller rektorn) får arbeta i. 404 annars (E3)."""
-    from .service import ELEVARENDE_TYPER, ELEVARENDE_ROLLER
+def _eht_arende(conn, user, id, inbjuden=False):
+    """Ett öppet elevärende som användaren (EHT eller rektorn) får arbeta i. 404 annars (E3). inbjuden: också ett
+    annat ärende som rektorn har bjudit in användaren i elevhälsan till (anteckningar och filer, användaren 2026-11-03)."""
+    from .service import ELEVARENDE_TYPER, ELEVARENDE_ROLLER, eht_inbjuden
     if user["roll"] not in ELEVARENDE_ROLLER:
         raise HTTPException(403, "Bara elevhälsoteamet och rektorn arbetar i EHT.")
     a = conn.execute("SELECT id, typ, status FROM arende WHERE id = ?", (id,)).fetchone()
-    if not a or a["typ"] not in ELEVARENDE_TYPER:
+    if not a or a["typ"] not in ELEVARENDE_TYPER and not (
+            inbjuden and user["roll"] == "EHT" and eht_inbjuden(conn, id, user["id"])):
         raise HTTPException(404, "Elevärendet finns inte.")
     if a["status"] == "AVSLUTAD":
         raise HTTPException(409, "Ärendet är avslutat.")
@@ -3663,7 +3704,7 @@ async def eht_fil(request: Request, id: int):
     from . import skapa
     from .service import handling_koppla
     user = require_role(request, "BESLUTSFATTARE", "EHT")
-    _eht_arende_forst(user, id)
+    _eht_arende_forst(user, id, inbjuden=True)
     form = await request.form()
     f = form.get("fil")
     if f is None or not getattr(f, "filename", ""):
@@ -3676,7 +3717,7 @@ async def eht_fil(request: Request, id: int):
     riktning = str(form.get("riktning", "") or "UPPRATTAD")
     conn = get_db()
     try:
-        _eht_arende(conn, user, id)
+        _eht_arende(conn, user, id, inbjuden=True)
         try:
             hid, finns = skapa.registrera_fil(conn, get_store(), data, f.filename, f.content_type, user,
                                               riktning=riktning, kanal="UPLOAD")
@@ -3695,12 +3736,12 @@ async def eht_anteckning(request: Request, id: int):
     """Skriv en tjänsteanteckning i elevärendet (E8): samtal, möte eller besök. Den blir en handling i ärendet."""
     from . import skapa
     user = require_role(request, "BESLUTSFATTARE", "EHT")
-    _eht_arende_forst(user, id)
+    _eht_arende_forst(user, id, inbjuden=True)
     form = await request.form()
     datum = _skapa_datum(form.get("datum"))
     conn = get_db()
     try:
-        _eht_arende(conn, user, id)
+        _eht_arende(conn, user, id, inbjuden=True)
         try:
             hid = skapa.anteckning(conn, get_store(), user, form.get("rubrik", ""), form.get("text", ""), datum,
                                    str(form.get("typ", "") or "MOTE"), str(form.get("med_vem", "")), id)

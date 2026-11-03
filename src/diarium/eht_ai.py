@@ -16,7 +16,7 @@ from . import eht_mallar as M
 VANTA = 240  # sekunder: ett formulär med samtal och frågor är en lång text för den lokala modellen
 
 SYSTEM = ("Du hjälper elevhälsoteamet på en svensk skola att dokumentera ett elevärende enligt skollagen 6 kap. "
-          "(kränkande behandling), 4 kap. 8 § (klagomål) eller 7 kap. 19 a § (frånvaro). Du fyller i ett formulär "
+          "(kränkande behandling) eller 7 kap. 19 a § (frånvaro). Du fyller i ett formulär "
           "utifrån det som står i ärendet. Hitta aldrig på fakta: det som inte står i underlaget lämnar du tomt, "
           "utom fältet 'fragor' där du skriver förslag på frågor. Skriv sakligt, kort och på korrekt svenska. "
           + "Det personalen gjorde direkt vid händelsen räknas som gjort arbete: att säga till eleverna, fråga vad som "

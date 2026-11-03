@@ -149,6 +149,19 @@
 </details>
 {% endif %}
 
+{# Ärenden i diariet som rektorn har bjudit in mig till (användaren 2026-11-03). #}
+{% if inbjudna %}
+<section class="kort eht-sektion fas-ram fas-in" id="inbjudna" aria-labelledby="inbjudna-rubrik">
+<h2 id="inbjudna-rubrik">Du är inbjuden till{% call hjalp(etikett="Om inbjudningarna") %}Ärenden i diariet, till exempel ett klagomål, som rektorn har bjudit in dig till. Du läser handlingarna och lägger till anteckningar och filer. Ärendet sköts av rektorn och registratorn.{% endcall %}</h2>
+<ul class="eht-lista">
+{% for a in inbjudna %}
+    <li><a class="eht-titel" href="/eht/arenden/{{ a.id }}">{{ a.arende_nr }} · {{ a.rubrik }}</a>
+        <span class="eht-meta">{{ typer_alla.get(a.typ, a.typ) }} · inbjuden {{ (a.inbjuden_at | datum).split(" ")[0] }}</span></li>
+{% endfor %}
+</ul>
+</section>
+{% endif %}
+
 {# En sökning visar alltid träffarna, också när listan annars är hopfälld. #}
 <details class="kort eht-sektion eht-fall fas-ram fas-samla" id="arenden" data-minns="eht-arenden"{% if sokt or minns("eht-arenden") %} open{% endif %}>
 <summary><h2 id="arenden-rubrik">{{ "Sökresultat" if sokt else "Öppna elevärenden" }}</h2>{% if sokt %}{{ fall_tal(antal, "träff", "träffar") }}{% else %}{{ fall_tal(tal.oppna, "öppet", "öppna", tal.oppna_sena, tal.oppna_idag, extra=(tal.oppna_utan ~ " utan ansvarig") if tal.oppna_utan else "") }}{% endif %}</summary>

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% from "_tillbaka.html" import tillbaka_lank %}
+{# Ett ärende i diariet som rektorn har bjudit in någon i elevhälsan till (användaren 2026-11-03). Den inbjudna läser
+   handlingarna och lägger till anteckningar och filer. Ärendet sköts i diariet: inga uppgifter, deltagare eller avslut här. #}
+{% block title %}Ärende {{ arende.arende_nr }} – Autodiarium{% endblock %}
+{% block heading %}Ärende {{ arende.arende_nr }}{% endblock %}
+{% block tillbaka %}{{ tillbaka_lank("/eht", "Till elevärendena") }}{% endblock %}
+{% block content %}
+<p class="notis" role="note" id="inbjuden-notis">Rektorn har bjudit in dig till ärendet. Det sköts i diariet av rektorn och registratorn. Du kan läsa handlingarna{% if oppet %} och lägga till anteckningar och filer{% endif %}.</p>
+<h2>{{ arende.rubrik }}</h2>
+<dl class="uppgifter">
+    <dt>Typ</dt><dd>{{ typ_text }}</dd>
+    <dt>Status</dt><dd>{% if oppet %}Öppet{% else %}<span class="badge badge-ok">Avslutat</span>{% endif %}</dd>
+    <dt>Inkom</dt><dd>{{ (arende.oppnad_at | datum).split(" ")[0] }}</dd>
+    {% if ansvarig %}<dt>Ansvarig</dt><dd>{{ ansvarig.namn }}</dd>{% endif %}
+</dl>
+{% include "_eht_handlingar.html" %}
+{% endblock %}

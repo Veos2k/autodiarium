@@ -1650,6 +1650,13 @@ def register_ui_routes(app):
                 "deltagare": deltagar_lista(conn, id), "uppgifter": uppgift_lista(conn, id),
                 "deltagar_roller": DELTAGAR_ROLLER, "elevarende_typer": ELEVARENDE_TYPER, "a_nu": arende_fas(conn, id, arende_dict["status_kod"]),
                 "ansvariga": ansvariga, "ansvarig_namn": {r[0]: r[1] for r in conn.execute("SELECT id, namn FROM anvandare")},  # även avstängda
+                # Elevhälsan i ärendet (användaren 2026-11-03): rektorn bjuder in någon i elevhälsan.
+                "inbjudna": [dict(r) for r in conn.execute(
+                    "SELECT u.id, u.namn, i.inbjuden_at FROM arende_inbjudan i JOIN anvandare u ON u.id = i.anvandare_id "
+                    "WHERE i.arende_id = ? ORDER BY u.namn", (id,))],
+                "eht_anvandare": [dict(r) for r in conn.execute(
+                    "SELECT id, namn FROM anvandare WHERE aktiv = 1 AND roll = 'EHT' AND id NOT IN "
+                    "(SELECT anvandare_id FROM arende_inbjudan WHERE arende_id = ?) ORDER BY namn", (id,))],
                 "user": user,
                 "arende": arende_dict,
                 "handlings": handlings,
@@ -1676,6 +1683,17 @@ def register_ui_routes(app):
         if user["roll"] not in ("EHT", "BESLUTSFATTARE"):
             raise HTTPException(403, "Bara elevhälsoteamet och rektorn arbetar i EHT.")
         return user
+
+    def _eht_handlingar(conn, id):
+        """Ärendets handlingar för sidan i EHT. Också det som kom in i ett annat ärende i samma händelse och gäller den
+        här eleven (handling_lank, användaren 2026-10-24): anmälan syns i varje elevs ärende."""
+        return [dict(r) for r in conn.execute(
+            "SELECT h.id, h.beskrivning, h.riktning, COALESCE(h.inkom_at, h.upprattad_at) AS datum, "
+            "(SELECT f.id FROM fil f WHERE f.handling_id = h.id AND f.roll = 'ORIGINAL' ORDER BY f.id LIMIT 1) AS fil_id, "
+            "CASE WHEN h.arende_id = ? THEN NULL ELSE (SELECT arende_nr FROM arende WHERE id = h.arende_id) END AS lankad_fran "
+            "FROM handling h WHERE (h.arende_id = ? OR h.id IN (SELECT handling_id FROM handling_lank WHERE arende_id = ?)) "
+            "AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL "
+            "ORDER BY COALESCE(h.inkom_at, h.upprattad_at) DESC", (id, id, id))]
 
     def _klasser(conn):
         """Klasserna i elevregistret, för att bläddra fram en elev (användaren 2026-10-23). Förskolan först, sedan
@@ -1881,6 +1899,12 @@ def register_ui_routes(app):
                 "ar_koder": ar_koder, "ansvariga": _eht_ansvariga(conn), "antal": len(arenden),
                 "klass": klass, "klasser": _klasser(conn),
                 "allvar_val": _eht_reg.M.ALLVAR, "larm_skal": _eht_reg.LARM_SKAL,
+                # Öppna ärenden i diariet som rektorn har bjudit in mig till (användaren 2026-11-03).
+                "inbjudna": [dict(r) for r in conn.execute(
+                    "SELECT a.id, a.arende_nr, a.rubrik, a.typ, i.inbjuden_at FROM arende_inbjudan i JOIN arende a "
+                    "ON a.id = i.arende_id WHERE i.anvandare_id = ? AND a.status = 'OPPEN' ORDER BY i.inbjuden_at DESC",
+                    (user["id"],))],
+                "typer_alla": ARENDE_TYPER,
             })
             return Response(html, media_type="text/html")
         finally:
@@ -2008,6 +2032,21 @@ def register_ui_routes(app):
         conn = get_db()
         try:
             a = conn.execute("SELECT * FROM arende WHERE id = ?", (id,)).fetchone()
+            if a and a["typ"] not in ELEVARENDE_TYPER:
+                # Ett ärende i diariet: rektorn arbetar där (användaren 2026-11-03; gamla länkar till klagomål och
+                # olyckor). Den i elevhälsan som rektorn har bjudit in ser ärendet, handlingarna och kan lägga till
+                # anteckningar och filer.
+                from .service import eht_inbjuden
+                from fastapi.responses import RedirectResponse
+                if user["roll"] == "BESLUTSFATTARE":
+                    return RedirectResponse(f"/arenden/{id}", status_code=303)
+                if eht_inbjuden(conn, id, user["id"]):
+                    return Response(render_template("eht_inbjuden.html", {
+                        "active": "eht", "user": user, "arende": dict(a), "typ_text": ARENDE_TYPER.get(a["typ"], a["typ"]),
+                        "oppet": a["status"] == "OPPEN", "handlingar": _eht_handlingar(conn, id),
+                        "ansvarig": conn.execute("SELECT namn FROM anvandare WHERE id = ?", (a["tilldelad_id"],)).fetchone(),
+                        "riktningar": _skapa.RIKTNINGAR, "anteckningar": _skapa.ANTECKNINGAR,
+                        "idag": datetime.now(ZoneInfo("Europe/Stockholm")).strftime("%Y-%m-%d")}), media_type="text/html")
             if not a or a["typ"] not in ELEVARENDE_TYPER:  # E3: bara elevärenden
                 raise HTTPException(404, "Elevärendet finns inte.")
             a = dict(a)
@@ -2032,13 +2071,7 @@ def register_ui_routes(app):
                 u["resultat"], u["ai_utkast"] = d.get("resultat"), d.get("utkast_av") == "AI"
             # Också det som kom in i ett annat ärende i samma händelse och gäller den här eleven (handling_lank,
             # användaren 2026-10-24): anmälan syns i varje elevs ärende.
-            handlingar = [dict(r) for r in conn.execute(
-                "SELECT h.id, h.beskrivning, h.riktning, COALESCE(h.inkom_at, h.upprattad_at) AS datum, "
-                "(SELECT f.id FROM fil f WHERE f.handling_id = h.id AND f.roll = 'ORIGINAL' ORDER BY f.id LIMIT 1) AS fil_id, "
-                "CASE WHEN h.arende_id = ? THEN NULL ELSE (SELECT arende_nr FROM arende WHERE id = h.arende_id) END AS lankad_fran "
-                "FROM handling h WHERE (h.arende_id = ? OR h.id IN (SELECT handling_id FROM handling_lank WHERE arende_id = ?)) "
-                "AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL "
-                "ORDER BY COALESCE(h.inkom_at, h.upprattad_at) DESC", (id, id, id))]
+            handlingar = _eht_handlingar(conn, id)
             namn = {r[0]: r[1] for r in conn.execute("SELECT id, namn FROM anvandare")}
             # Händelsen: ett ärende per elev (användaren 2026-10-24). Antal handlingar per ärende, så att man ser var
             # anmälan står.
@@ -2108,10 +2141,12 @@ def register_ui_routes(app):
         user = _eht_user(request)
         conn = get_db()
         try:
+            # Också en fil i ett ärende som rektorn har bjudit in användaren i elevhälsan till (2026-11-03).
             fil = conn.execute(
                 "SELECT f.* FROM fil f JOIN handling h ON h.id = f.handling_id JOIN arende a ON a.id = h.arende_id "
-                "WHERE f.id = ? AND a.typ IN (%s)" % ",".join("?" * len(ELEVARENDE_TYPER)),
-                (fil_id, *ELEVARENDE_TYPER)).fetchone()
+                "WHERE f.id = ? AND (a.typ IN (%s) OR (? = 'EHT' AND a.id IN (SELECT arende_id FROM arende_inbjudan "
+                "WHERE anvandare_id = ?)))" % ",".join("?" * len(ELEVARENDE_TYPER)),
+                (fil_id, *ELEVARENDE_TYPER, user["roll"], user["id"])).fetchone()
             if not fil:
                 raise HTTPException(404, "Filen finns inte.")
             try:
