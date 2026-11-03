@@ -1,15 +1,16 @@
-{# Ett styrdokument som väntar på underskrift: ladda ner, skriv under (papper eller digitalt), ladda upp. sd: utkastet. #}
+{# Ett styrdokument som väntar på underskrift: ladda ner, skriv under (papper eller digitalt), ladda upp. sd: utkastet.
+   Samma steg och knappar för alla styrdokument och informationshanteringsplanen (genomgången 2026-11-03). #}
 <div class="delegation-utkast" id="underskrift">
-<h4><span class="badge badge-varning">Väntar på underskrift</span> {{ sd.titel }}</h4>
-<p>Kontrollkod: <strong>{{ sd.kod }}</strong>. Dokumentet gäller först när det underskrivna dokumentet är registrerat här.</p>
+<h3><span class="badge badge-varning">Väntar på underskrift</span> {{ sd.titel }}</h3>
+<p>Kontrollkod: <strong>{{ sd.kod }}</strong>. Dokumentet gäller när det underskrivna dokumentet är registrerat här.</p>
 <ol>
     <li><a href="/api/styrdokument/{{ sd.id }}/pdf">Ladda ner dokumentet (PDF)</a>.</li>
-    <li>{{ sd.beslutas_av }} skriver under. Antingen på papper, eller digitalt i en tjänst för e-underskrift, till exempel med BankID.</li>
-    <li>Ladda upp det underskrivna dokumentet här: det skannade pappret, eller den signerade PDF:en.</li>
+    <li>{{ sd.beslutas_av }} skriver under, på papper eller digitalt (till exempel med BankID).</li>
+    <li>Ladda upp det underskrivna dokumentet och klicka <strong>Registrera det underskrivna dokumentet</strong>.</li>
 </ol>
 <form hx-post="/api/styrdokument/{{ sd.id }}/underskriven" hx-encoding="multipart/form-data" hx-disabled-elt="button" data-kraver-inmatning>
-    <div class="form-row"><label for="sd-fil-{{ sd.id }}">Det underskrivna dokumentet (PDF, JPG eller PNG)</label>
-        <input type="file" id="sd-fil-{{ sd.id }}" name="file" accept=".pdf,.jpg,.jpeg,.png" required></div>
+    <div class="form-row"><label for="sd-fil-{{ sd.id }}">Det underskrivna dokumentet (PDF, Word, JPG eller PNG)</label>
+        <input type="file" id="sd-fil-{{ sd.id }}" name="file" accept=".pdf,.docx,.odt,.jpg,.jpeg,.png" required></div>
     <label><input type="checkbox" name="bekraftar" value="1"> Dokumentet är underskrivet på papper, och kontrollkoden {{ sd.kod }} står på det.</label>
     <p><small>En digitalt signerad PDF känner diariet igen själv. Då behöver du inte kryssa i rutan.</small></p>
     {# Båda knapparna på samma rad med avstånd (användaren 2026-11-03: de låg för nära varandra). Ta bort hör till

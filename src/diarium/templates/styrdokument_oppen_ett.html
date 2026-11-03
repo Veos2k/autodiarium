@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% from "_tillbaka.html" import tillbaka_lank %}
+{% from "_ikoner.html" import ikon %}
+{% block title %}{{ d.titel }} – Autodiarium{% endblock %}
+{% block heading %}{{ d.titel }}{% endblock %}
+{# Ett gällande styrdokument på den öppna sidan: texten som skrevs under och det underskrivna dokumentet. #}
+{% block tillbaka %}{{ tillbaka_lank("/styrdokument", "Till Styrdokument") }}{% endblock %}
+{% block content %}
+<section class="kort" id="dokumentet">
+<p class="ledtext" id="dokumentet-lage">Fastställt {{ d.datum | dag }} av {{ (d.beslutas_av[:1] | lower) ~ d.beslutas_av[1:] }}.{% if d.kod == "SASES_OVER" %} Dokumentet ses över varje år, och det är dags nu. Det gäller tills ett nytt är fastställt.{% endif %}</p>
+{% if d.fil %}<p><a class="knapp sekundar" href="/styrdokument/{{ d.nyckel }}/fil">{{ ikon("dokument") }} Öppna det underskrivna dokumentet</a></p>{% endif %}
+<div class="plan-text">{{ text | markdown | safe }}</div>
+</section>
+{% endblock %}

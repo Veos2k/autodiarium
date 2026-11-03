@@ -187,7 +187,9 @@ def test_avregistrera_gor_utkast_utan_att_ta_bort_ratten(env):
     # Det gällande delegationsbeslutet påverkas inte av utkastet.
     assert rader(db, "SELECT COUNT(*) FROM delegation WHERE typ = 'DELEGATION' AND status = 'GALLER'") == 1
     s = BeautifulSoup(rita.get("/installningar").text, "html.parser").find(id="beslutsratt")
-    assert "Utkast till beslut om återkallelse" in s.get_text() and "Återkallelse väntar på underskrift" in s.get_text()
+    # Ändrat medvetet (genomgången 2026-11-03): rubriken är "Väntar på underskrift" + "Beslut om återkallelse", som för
+    # styrdokumenten, i stället för "Utkast till beslut om återkallelse som väntar på underskrift".
+    assert "Beslut om återkallelse" in s.get_text() and "Återkallelse väntar på underskrift" in s.get_text()
     assert s.find("a", href=f"/api/delegation/aterkallelse/{did}/pdf")
     assert s.find("form", attrs={"hx-post": f"/api/delegation/aterkallelse/{did}/underskriven"})
     assert not s.find("form", attrs={"hx-post": f"/api/anvandare/{bo_id}/behorighet"})

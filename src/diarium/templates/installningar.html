@@ -177,7 +177,7 @@
 <section id="beslutsratt">
 <p>Alla som arbetar med begäran kan samla handlingar, föreslå maskning och lämna ut handlingar utan sekretess. Ett beslut om maskning eller avslag kan överklagas. Därför får bara de besluta om det som finns med i styrelsens underskrivna delegationsbeslut.</p>
 {% if deleg %}
-<p><strong>Gäller nu:</strong> delegationsbeslutet som registrerades {{ deleg.registrerad_at | datum }}{% if deleg.galler_fran %} och gäller från {{ deleg.galler_fran }}{% endif %}. <a href="/handlingar/{{ deleg.handling_id }}">Öppna det underskrivna beslutet</a>.</p>
+<p><span class="badge badge-ok">Gäller</span> Delegationsbeslutet registrerades {{ deleg.registrerad_at | dag }}{% if deleg.galler_fran %} och gäller från {{ deleg.galler_fran }}{% endif %}. <a href="/handlingar/{{ deleg.handling_id }}">Det underskrivna beslutet</a>.</p>
 <p>Får besluta om maskning och avslag nu:{% if not med_ratt %} <strong>ingen</strong>.{% endif %}</p>
 {% if med_ratt %}<ul class="med-ratt">
 {% for p in med_ratt %}<li><span><strong>{{ p.namn }}</strong>, {{ ROLLNAMN.get(p.roll, p.roll) | lower }}</span>
@@ -195,43 +195,42 @@
 {% endfor %}
 {% if aterk %}
 <div class="delegation-utkast">
-<h4>Utkast till beslut om återkallelse som väntar på underskrift</h4>
+<h4><span class="badge badge-varning">Väntar på underskrift</span> Beslut om återkallelse</h4>
 <p>Ska förlora rätten att besluta: <strong>{{ aterk.personer | map(attribute="namn") | join(", ") }}</strong>. Kontrollkod: <strong>{{ aterk.kod }}</strong>. De får besluta tills det underskrivna beslutet är registrerat.</p>
 <ol>
-    <li><a href="/api/delegation/aterkallelse/{{ aterk.id }}/pdf">Ladda ner beslutet (PDF)</a> och skriv ut det.</li>
-    <li>Styrelsen skriver under.</li>
-    <li>Skanna beslutet och registrera det här.</li>
+    <li><a href="/api/delegation/aterkallelse/{{ aterk.id }}/pdf">Ladda ner beslutet (PDF)</a>.</li>
+    <li>Styrelsen skriver under, på papper.</li>
+    <li>Skanna beslutet, ladda upp det och klicka <strong>Registrera det underskrivna beslutet</strong>.</li>
 </ol>
 <form hx-post="/api/delegation/aterkallelse/{{ aterk.id }}/underskriven" hx-encoding="multipart/form-data" hx-disabled-elt="button" data-kraver-inmatning>
     <div class="form-row"><label for="aterk-fil">Det skannade beslutet (PDF, JPG eller PNG)</label>
         <input type="file" id="aterk-fil" name="file" accept=".pdf,.jpg,.jpeg,.png" required></div>
     <label><input type="checkbox" name="bekraftar" value="1" required> Styrelsen har skrivit under, och kontrollkoden {{ aterk.kod }} står på beslutet.</label>
-    <div class="knapprad"><button type="submit">Registrera det underskrivna beslutet</button></div>
+    {# Samma knapprad som för styrdokumenten (genomgången 2026-11-03). #}
+    <div class="knapprad underskrift-knappar"><button type="submit">Registrera det underskrivna beslutet</button>
+        <button type="submit" class="fara" form="aterk-bort" id="aterk-bort-knapp">Ta bort utkastet</button></div>
 </form>
-<form hx-post="/api/delegation/aterkallelse/{{ aterk.id }}/ta-bort" hx-disabled-elt="button" hx-confirm="Ta bort utkastet?" class="inline">
-    <button type="submit" class="fara">Ta bort utkastet</button>
-</form>
+<form id="aterk-bort" hx-post="/api/delegation/aterkallelse/{{ aterk.id }}/ta-bort" hx-disabled-elt="#aterk-bort-knapp" hx-confirm="Ta bort utkastet?" hidden></form>
 <p><small>När beslutet är registrerat får personerna i det inte längre besluta. Alla andra behåller rätten. Det underskrivna beslutet sparas i diariet i ett eget ärende, och alla användare får en notis. Lägger du till fler personer med Avregistrera ändras kontrollkoden, och beslutet ska laddas ner på nytt.</small></p>
 </div>
 {% endif %}
 {% if utkast %}
 <div class="delegation-utkast">
-<h4>Utkast som väntar på underskrift</h4>
+<h4><span class="badge badge-varning">Väntar på underskrift</span> Delegationsbeslut</h4>
 <p>Ska få besluta: <strong>{{ utkast.personer | map(attribute="namn") | join(", ") }}</strong>{% if utkast.galler_fran %}, från {{ utkast.galler_fran }}{% endif %}. Kontrollkod: <strong>{{ utkast.kod }}</strong>.</p>
 <ol>
-    <li><a href="/api/delegation/{{ utkast.id }}/pdf">Ladda ner beslutet (PDF)</a> och skriv ut det.</li>
-    <li>Styrelsen och personerna i beslutet skriver under.</li>
-    <li>Skanna beslutet och registrera det här.</li>
+    <li><a href="/api/delegation/{{ utkast.id }}/pdf">Ladda ner beslutet (PDF)</a>.</li>
+    <li>Styrelsen och personerna i beslutet skriver under, på papper.</li>
+    <li>Skanna beslutet, ladda upp det och klicka <strong>Registrera det underskrivna beslutet</strong>.</li>
 </ol>
 <form hx-post="/api/delegation/{{ utkast.id }}/underskriven" hx-encoding="multipart/form-data" hx-disabled-elt="button" data-kraver-inmatning>
     <div class="form-row"><label for="deleg-fil">Det skannade beslutet (PDF, JPG eller PNG)</label>
         <input type="file" id="deleg-fil" name="file" accept=".pdf,.jpg,.jpeg,.png" required></div>
     <label><input type="checkbox" name="bekraftar" value="1" required> Styrelsen och personerna har skrivit under, och kontrollkoden {{ utkast.kod }} står på beslutet.</label>
-    <div class="knapprad"><button type="submit">Registrera det underskrivna beslutet</button></div>
+    <div class="knapprad underskrift-knappar"><button type="submit">Registrera det underskrivna beslutet</button>
+        <button type="submit" class="fara" form="deleg-bort" id="deleg-bort-knapp">Ta bort utkastet</button></div>
 </form>
-<form hx-post="/api/delegation/{{ utkast.id }}/ta-bort" hx-disabled-elt="button" hx-confirm="Ta bort utkastet?" class="inline">
-    <button type="submit" class="fara">Ta bort utkastet</button>
-</form>
+<form id="deleg-bort" hx-post="/api/delegation/{{ utkast.id }}/ta-bort" hx-disabled-elt="#deleg-bort-knapp" hx-confirm="Ta bort utkastet?" hidden></form>
 <p><small>När beslutet är registrerat får personerna i det besluta. Alla andra förlorar rätten. Det underskrivna beslutet sparas i diariet, och alla användare får en notis.</small></p>
 </div>
 {% endif %}
@@ -333,7 +332,21 @@
 <summary><h3>Styrdokument</h3><span class="kort-om">Planer, rutiner och beslut som styrelsen skriver under</span><span class="del-status">{% if sd_lage.SAKNAS %}<span class="badge badge-fel">{{ sd_lage.SAKNAS }} saknas</span> {% endif %}{% if sd_lage.UNDERSKRIFT %}<span class="badge badge-varning">{{ sd_lage.UNDERSKRIFT }} väntar på underskrift</span> {% endif %}{% if not sd_lage.SAKNAS and not sd_lage.UNDERSKRIFT %}<span class="badge badge-ok">Alla gäller</span>{% endif %}</span></summary>
 <section>
 <p>Översikten visar vad som är underskrivet och gäller, vad som väntar på styrelsens underskrift och vad som saknas. Varje dokument har en mall. Styrelsen skriver under på papper eller digitalt, och du laddar upp det underskrivna dokumentet.</p>
-<p><a class="knapp" href="/installningar/styrdokument">Öppna styrdokumenten</a> <a href="/kalendarium">Kalendarium: när dokumenten och avtalen ska ses över</a></p>
+<p>Alla dokument som gäller visas för alla, utan inloggning, på <a href="/styrdokument">den öppna sidan Styrdokument</a>.</p>
+<p class="knapprad"><a class="knapp" href="/installningar/styrdokument">Öppna styrdokumenten</a> <a href="/kalendarium">Kalendarium: när dokumenten och avtalen ska ses över</a></p>
+{% if user.sysadmin %}
+{# Mappen på filservern väljs när systemet installeras; det finns ingen standard (användaren 2026-11-03). #}
+<form data-autospara hx-post="/api/installningar/styrdokument-mapp" hx-trigger="change" hx-target="#sparat-sd-mapp" class="sd-mapp">
+<div class="form-row">
+<label for="sd-mapp">Kopior på filservern</label>
+<span class="falt-med-knapp"><input type="text" id="sd-mapp" name="sokvag" value="{{ sd_mapp }}" autocomplete="off" spellcheck="false" placeholder="Ingen mapp: inga kopior">
+<button type="button" class="sekundar" data-valj-mapp="sd-mapp">{{ ikon("mapp") }} Välj mapp …</button></span>
+<small>Diariet sparar en kopia av varje dokument som visas på den öppna sidan, med titeln och datumet i filnamnet. En äldre version flyttas till undermappen Tidigare. Lämna tomt om ni inte vill ha kopior.</small>
+<span id="sparat-sd-mapp" class="sparat" role="status" aria-live="polite"></span>
+{% if sd_mapp_fel %}<p class="notis varning" role="status">{{ sd_mapp_fel }}</p>{% endif %}
+</div>
+</form>
+{% endif %}
 </section>
 </details>
 

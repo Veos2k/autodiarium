@@ -15,7 +15,12 @@ from .db import logg
 from .service import stockholm_now, berakna_bevaras_till, fts_uppdatera, pdf_fran_markdown
 
 CONTENT = os.path.join(os.path.dirname(__file__), "content")
-FILTYPER = {"application/pdf", "image/jpeg", "image/png"}
+# Det underskrivna dokumentet: en PDF, en skanning, eller ett färdigt dokument från Word eller LibreOffice (användaren
+# 2026-11-03: "uppladdade signerade dokument i andra filtyper").
+FILTYPER = {"application/pdf", "image/jpeg", "image/png",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.oasis.opendocument.text"}
+FILTYPER_TEXT = "en PDF, ett Word-dokument (DOCX eller ODT) eller en bild (JPG eller PNG)"
+ACCEPT = ".pdf,.docx,.odt,.jpg,.jpeg,.png"
 OVERSYN_DAGAR = 365  # styrdokumenten ses över varje år
 
 # (nyckel, titel, mall i content/, krävs från, beslutas av, lagstöd). Ordningen är den i översikten.
@@ -207,8 +212,9 @@ def _pdf_text(data):
         return ""
 
 
-def registrera(conn, store, sid, data, filnamn, mime, user, bekraftar):
-    """Registrera det underskrivna dokumentet i diariet. Då gäller det. Returnerar handlingens id."""
+def registrera(conn, store, sid, data, filnamn, mime, user, bekraftar, fardigt=False):
+    """Registrera det underskrivna dokumentet i diariet. Då gäller det. Returnerar handlingens id. fardigt: ett dokument
+    som skrevs utanför diariet (registrera_fardigt), utan kontrollkod."""
     from .intake import ingest
     d = _rad(conn.execute("SELECT * FROM styrdokument WHERE id = ? AND status = 'UTKAST'", (sid,)).fetchone())
     if not d:
@@ -216,15 +222,15 @@ def registrera(conn, store, sid, data, filnamn, mime, user, bekraftar):
     if not data:
         raise ValueError("Välj filen med det underskrivna dokumentet.")
     if mime not in FILTYPER:
-        raise ValueError("Filen ska vara en PDF eller en bild (JPG eller PNG).")
-    if d.get("utkast_sha") and hashlib.sha256(data).hexdigest() == d["utkast_sha"]:
+        raise ValueError(f"Filen ska vara {FILTYPER_TEXT}.")
+    if not fardigt and d.get("utkast_sha") and hashlib.sha256(data).hexdigest() == d["utkast_sha"]:
         raise ValueError("Det här är utkastet utan underskrifter. Låt styrelsen skriva under det först.")
     digital = mime == "application/pdf" and digitalt_signerad(data)
-    if digital:
+    if digital and not fardigt:
         if kontrollkod(d) not in " ".join(_pdf_text(data).split()):
             raise ValueError(f"Den signerade PDF:en har inte kontrollkoden {kontrollkod(d)}. Ladda upp det dokument som "
                              "styrelsen har signerat.")
-    elif not bekraftar:
+    elif not digital and not bekraftar:
         raise ValueError("Bekräfta att dokumentet är underskrivet.")
     nyckel = d["nyckel"]
     nu = _nu()
@@ -301,6 +307,169 @@ def oversikt(conn):
         ut.append({"nyckel": nyckel, "titel": titel, "kravs": kravs, "beslutas_av": av, "lagstod": lag, **lage(conn, nyckel)})
     return ut
 
+
+
+def registrera_fardigt(conn, store, nyckel, data, filnamn, mime, user, bekraftar):
+    """Ett styrdokument som redan är skrivet och underskrivet utanför diariet, till exempel i Word och med BankID
+    (användaren 2026-11-03). Det registreras och gäller direkt, och ersätter ett utkast som väntar. Returnerar handlingens
+    id. Delegationsbeslutet och informationshanteringsplanen styr diariet och görs alltid i diariet."""
+    if nyckel in ("ihp", "delegation") or nyckel not in NAMN:
+        raise LookupError("Dokumentet finns inte.")
+    if not data:
+        raise ValueError("Välj filen med det underskrivna dokumentet.")
+    if mime not in FILTYPER:
+        raise ValueError(f"Filen ska vara {FILTYPER_TEXT}.")
+    if not (mime == "application/pdf" and digitalt_signerad(data)) and not bekraftar:
+        raise ValueError("Bekräfta att dokumentet är underskrivet.")
+    forbered(conn)
+    with conn:
+        # Texten finns i filen. En tom text betyder att dokumentet skrevs utanför diariet.
+        sid = conn.execute("INSERT INTO styrdokument (nyckel, status, text_md, skapad_at, skapad_av) VALUES (?, 'UTKAST', '', ?, ?)",
+                           (nyckel, _nu().isoformat(), str(user["id"]))).lastrowid
+    try:
+        hid = registrera(conn, store, sid, data, filnamn, mime, user, bekraftar, fardigt=True)
+    except Exception:
+        with conn:
+            conn.execute("UPDATE styrdokument SET status = 'BORTTAGET' WHERE id = ?", (sid,))
+        raise
+    with conn:
+        conn.execute("UPDATE styrdokument SET status = 'BORTTAGET' WHERE nyckel = ? AND status = 'UTKAST'", (nyckel,))
+    return hid
+
+
+# --- Publicering (användaren 2026-11-03) ---
+# "Alla styrdokument ska vara allmänna." De gällande visas för alla på /styrdokument, utan inloggning. Undantaget är
+# personuppgiftsbiträdesavtalet med en extern aktör: det publiceras bara om skolan väljer det. Annars finns det i diariet
+# och lämnas ut efter en begäran. En kopia kan också sparas i en mapp på skolans filserver. Mappen väljs när systemet
+# installeras; det finns ingen standard.
+VALBAR_PUBLICERING = {"personuppgiftsbitradesavtal"}
+_MIME_EXT = {"application/pdf": ".pdf", "image/jpeg": ".jpg", "image/png": ".png",
+             "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
+             "application/vnd.oasis.opendocument.text": ".odt"}
+
+
+def _installning(conn, nyckel):
+    r = conn.execute("SELECT varde FROM installning WHERE nyckel = ?", (nyckel,)).fetchone()
+    return (r[0] or "") if r else ""
+
+
+def publiceras(conn, nyckel):
+    """Visas dokumentet på den öppna sidan när det gäller?"""
+    return nyckel not in VALBAR_PUBLICERING or _installning(conn, "publicera_" + nyckel) == "pa"
+
+
+def satt_publicering(conn, nyckel, pa, user):
+    if nyckel not in VALBAR_PUBLICERING:
+        raise LookupError("Det här dokumentet visas alltid på den öppna sidan när det gäller.")
+    fore, efter = ("pa" if publiceras(conn, nyckel) else "av"), ("pa" if pa else "av")
+    if fore == efter:
+        return
+    with conn:
+        conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES (?, ?)", ("publicera_" + nyckel, efter))
+        logg(conn, "ANVANDARE", "UPDATE", "installning", "publicera_" + nyckel, aktor_id=str(user["id"]), fore=fore, efter=efter)
+
+
+def gallande_alla(conn):
+    """De dokument som gäller nu, med filen: oversikt() och lopnr, fil (id, sha256, mime, ursprungsnamn), text_md
+    (tom om dokumentet skrevs utanför diariet) och publik."""
+    ut = []
+    for d in oversikt(conn):
+        if d["kod"] not in ("GALLER", "SASES_OVER") or not d.get("handling_id"):
+            continue
+        h = conn.execute("SELECT lopnr, makulerad_at FROM handling WHERE id = ?", (d["handling_id"],)).fetchone()
+        if not h or h["makulerad_at"]:
+            continue
+        f = conn.execute("SELECT id, sha256, mime, ursprungsnamn FROM fil WHERE handling_id = ? AND roll = 'ORIGINAL' "
+                         "ORDER BY id LIMIT 1", (d["handling_id"],)).fetchone()
+        g = gallande(conn, d["nyckel"]) if d["nyckel"] != "delegation" else None
+        ut.append({**d, "lopnr": h["lopnr"], "fil": dict(f) if f else None, "text_md": (g or {}).get("text_md") or "",
+                   "publik": publiceras(conn, d["nyckel"])})
+    return ut
+
+
+def _titel_for_fil(titel):
+    # Filnamnet ska fungera också på en Windows-server: inga kolon eller snedstreck.
+    return re.sub(r'[\\/:*?"<>|]+', "-", titel.replace(": ", " – ")).strip()
+
+
+def kopians_namn(d):
+    ext = os.path.splitext((d["fil"] or {}).get("ursprungsnamn") or "")[1].lower()
+    ext = ext if ext in _MIME_EXT.values() else _MIME_EXT.get((d["fil"] or {}).get("mime"), ".pdf")
+    return f"{_titel_for_fil(d['titel'])} (gäller från {str(d['datum'])[:10]}){ext}"
+
+
+_KOPIA = re.compile(r"^(?P<titel>.+) \(gäller från \d{4}-\d{2}-\d{2}\)\.\w+$")
+
+
+def kontrollera_mapp(conn, sokvag):
+    """Mappen för kopiorna, normaliserad, eller ValueError. Den får inte vara en inlämningsmapp: då läser diariet in
+    sina egna kopior."""
+    from .kallor import kontrollera_sokvag, mappar
+    try:
+        sokvag = kontrollera_sokvag(sokvag)
+    except ValueError:
+        raise ValueError("Välj en egen mapp för styrdokumenten, till exempel /srv/delat/Styrdokument. Inte en systemmapp "
+                         "eller diariets egen mapp.")
+    for m in mappar(conn):
+        i = os.path.normpath(m["sokvag"])
+        if sokvag == i or sokvag.startswith(i + "/") or i.startswith(sokvag + "/"):
+            raise ValueError("Mappen är en inlämningsmapp, eller ligger i en. Då skulle diariet läsa in kopiorna igen. "
+                             "Välj en annan mapp.")
+    if not os.path.isdir(sokvag):
+        raise ValueError("Mappen finns inte på servern.")
+    if not os.access(sokvag, os.W_OK):
+        raise ValueError("Diariet får inte skriva i mappen. Be den som sköter servern ge diariet skrivrätt.")
+    return sokvag
+
+
+def kopiera_till_mappen(conn, store):
+    """Spara de publicerade, gällande dokumenten i mappen på filservern. En äldre version flyttas till undermappen
+    Tidigare. Ett dokument som inte längre ska publiceras tas bort ur mappen. Bara filer som diariet har sparat rörs.
+    Returnerar antalet nya filer, eller None utan mapp. OSError om mappen inte går att skriva i."""
+    mapp = _installning(conn, "styrdokument_mapp")
+    if not mapp:
+        return None
+    if not os.path.isdir(mapp):
+        raise OSError(f"Mappen {mapp} finns inte.")
+    nu = {kopians_namn(d): d for d in gallande_alla(conn) if d["publik"] and d["fil"]}
+    titlar = {_titel_for_fil(t): n for n, t in NAMN.items()}
+    stangda = {_titel_for_fil(NAMN[n]) for n in NAMN if not publiceras(conn, n)}
+    nya = 0
+    for namn, d in nu.items():
+        mal = os.path.join(mapp, namn)
+        if not os.path.exists(mal):
+            with open(mal + ".tmp", "wb") as fh:
+                fh.write(store.read(d["fil"]["sha256"]))
+            os.replace(mal + ".tmp", mal)
+            nya += 1
+    tidigare = os.path.join(mapp, "Tidigare")
+    for namn in os.listdir(mapp):
+        m, full = _KOPIA.match(namn), os.path.join(mapp, namn)
+        if not m or namn in nu or m["titel"] not in titlar or not os.path.isfile(full):
+            continue
+        if m["titel"] in stangda:
+            os.remove(full)
+        else:
+            os.makedirs(tidigare, exist_ok=True)
+            os.replace(full, os.path.join(tidigare, namn))
+    if os.path.isdir(tidigare):
+        for namn in os.listdir(tidigare):
+            m = _KOPIA.match(namn)
+            if m and m["titel"] in stangda and os.path.isfile(os.path.join(tidigare, namn)):
+                os.remove(os.path.join(tidigare, namn))
+    return nya
+
+
+def kopiera_tyst(conn, store):
+    """Som kopiera_till_mappen, efter en registrering: ett fel i mappen stoppar inte registreringen. Felet sparas och
+    visas under Inställningar."""
+    try:
+        kopiera_till_mappen(conn, store)
+        fel = ""
+    except OSError as e:
+        fel = f"Kopian kunde inte sparas i mappen ({e.strerror or e})."
+    with conn:
+        conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('styrdokument_mapp_fel', ?)", (fel,))
 
 
 def plan_lage(conn):

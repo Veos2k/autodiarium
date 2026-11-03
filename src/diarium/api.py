@@ -4034,6 +4034,8 @@ async def delegation_registrera_endpoint(request: Request, id: int, file: Upload
             raise HTTPException(404, str(e))
         except ValueError as e:
             raise HTTPException(400, str(e))
+        from . import styrdokument
+        styrdokument.kopiera_tyst(conn, get_store())  # kopian på filservern (användaren 2026-11-03)
         return JSONResponse({"handling_id": hid}, headers={"HX-Refresh": "true"})
     finally:
         conn.close()
@@ -4109,6 +4111,7 @@ async def styrdokument_registrera_endpoint(request: Request, id: int, file: Uplo
             raise HTTPException(404, str(e))
         except ValueError as e:
             raise HTTPException(400, str(e))
+        styrdokument.kopiera_tyst(conn, get_store())  # kopian på filservern (användaren 2026-11-03)
         return JSONResponse({"handling_id": hid}, headers={"HX-Refresh": "true"})
     finally:
         conn.close()
@@ -4542,6 +4545,8 @@ app.add_middleware(RequestCtxMiddleware)
 
 from . import eht as _eht  # noqa: E402  EHT version 2: formulär, Elevkort, skolregistret (användaren 2026-10-21)
 _eht.register(app)  # före ui-vägarna, som har en väg som fångar allt annat
+from .styrdokument_rutter import registrera_rutter as _styrdokument_rutter  # noqa: E402  den öppna sidan och kopiorna
+_styrdokument_rutter(app)
 from .sakerhetskopia_rutter import registrera_rutter as _sakerhetskopia_rutter  # noqa: E402  säkerhetskopians API
 _sakerhetskopia_rutter(app)
 from .ui import register_ui_routes

@@ -4019,14 +4019,18 @@ def register_ui_routes(app):
         conn = get_db()
         try:
             alla = styrdokument.oversikt(conn)
+            mapp = styrdokument._installning(conn, "styrdokument_mapp")
+            mapp_fel = styrdokument._installning(conn, "styrdokument_mapp_fel")
+            stangda = [styrdokument.NAMN[n] for n in styrdokument.VALBAR_PUBLICERING if not styrdokument.publiceras(conn, n)]
         finally:
             conn.close()
-        grupper = [("Att göra: saknas", [d for d in alla if d["kod"] == "SAKNAS"]),
+        # Samma namn som lägena i tabellen (genomgången 2026-11-03).
+        grupper = [("Saknas", [d for d in alla if d["kod"] == "SAKNAS"]),
                    ("Väntar på underskrift", [d for d in alla if d["kod"] == "UNDERSKRIFT"]),
                    ("Dags att se över", [d for d in alla if d["kod"] == "SASES_OVER"]),
-                   ("Klart: underskrivet och gäller", [d for d in alla if d["kod"] == "GALLER"])]
+                   ("Gäller", [d for d in alla if d["kod"] == "GALLER"])]
         html = render_template("styrdokument.html", {"active": "installningar", "user": user, "grupper": grupper,
-                                                     "alla": alla})
+                                                     "alla": alla, "mapp": mapp, "mapp_fel": mapp_fel, "stangda": stangda})
         return Response(html, media_type="text/html")
 
     @app.get("/kalendarium")
@@ -4071,10 +4075,12 @@ def register_ui_routes(app):
             g = styrdokument.gallande(conn, nyckel)
             sd = styrdokument.vantar(conn, nyckel)
             text = (sd or g or {}).get("text_md") or styrdokument.mall_text(conn, nyckel)
+            publik = styrdokument.publiceras(conn, nyckel)
         finally:
             conn.close()
-        html = render_template("styrdokument_sida.html", {"active": "installningar", "user": user, "d": d, "g": g, "sd": sd,
-                                                          "text": text, "luckor": styrdokument.luckor(text)})
+        html = render_template("styrdokument_sida.html", {
+            "active": "installningar", "user": user, "d": d, "g": g, "sd": sd, "text": text, "luckor": styrdokument.luckor(text),
+            "publik": publik, "valbar": nyckel in styrdokument.VALBAR_PUBLICERING, "accept": styrdokument.ACCEPT})
         return Response(html, media_type="text/html")
 
     @app.get("/installningar/lagwiki")
@@ -4175,6 +4181,7 @@ def register_ui_routes(app):
             ihp_gallande = ihp_modul.gallande(conn)
             from . import styrdokument as _sd
             sd_lage = Counter(d["kod"] for d in _sd.oversikt(conn))
+            sd_mapp, sd_mapp_fel = _sd._installning(conn, "styrdokument_mapp"), _sd._installning(conn, "styrdokument_mapp_fel")
             from . import lagkallor as _lk
             _lk.forbered(conn)
             lagwiki_forslag = conn.execute("SELECT COUNT(*) FROM wiki_forslag WHERE status = 'VANTAR'").fetchone()[0]
@@ -4242,7 +4249,7 @@ def register_ui_routes(app):
             "mapp_idag": mapp_idag, "mapp_idag_inlasta": sum(d["inlasta"] for d in mapp_idag.values()),
             "mapp_idag_fel": sum(len(d["fel"]) for d in mapp_idag.values()), "mapp_skylt_pa": _kallor.SKYLT_PA,
             "mapp_skylt_av": _kallor.SKYLT_AV, "mapp_index": _kallor.INDEX,
-            "ihp_gallande": ihp_gallande, "sd_lage": sd_lage,
+            "ihp_gallande": ihp_gallande, "sd_lage": sd_lage, "sd_mapp": sd_mapp, "sd_mapp_fel": sd_mapp_fel,
             "lagwiki_forslag": lagwiki_forslag, "lagwiki_senast": lagwiki_senast,
             "teman": teman["teman"],
             "standard_id": teman["standard"],

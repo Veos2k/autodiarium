@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "_tillbaka.html" import tillbaka_lank %}
+{% from "_ikoner.html" import ikon %}
+{% block title %}Styrdokument – Autodiarium{% endblock %}
+{% block heading %}Styrdokument{% endblock %}
+{# Den öppna sidan (användaren 2026-11-03: "Alla styrdokument ska vara allmänna"). Bara det som är underskrivet och gäller.
+   Personuppgiftsbiträdesavtalet visas bara om skolan har valt det; annars finns det i diariet och lämnas ut efter en begäran. #}
+{% block tillbaka %}{% if user %}{% if user.roll in ("EHT", "BESLUTSFATTARE") and not diariet %}{{ tillbaka_lank("/eht", "Till Elevärenden") }}{% elif user.roll == "HUVUDMAN" %}{{ tillbaka_lank("/huvudman", "Till anmälningarna") }}{% elif admin %}{{ tillbaka_lank("/installningar/styrdokument", "Till Styrdokument i Inställningar") }}{% else %}{{ tillbaka_lank("/", "Till Idag") }}{% endif %}{% endif %}{% endblock %}
+{% block content %}
+<p class="ledtext">Skolans planer, rutiner och beslut som gäller nu. Huvudmannen har fastställt dem, och de är allmänna handlingar.</p>
+<section class="kort" id="gallande" aria-labelledby="gallande-rubrik">
+<h2 id="gallande-rubrik">Gäller nu</h2>
+{% if dok %}
+<div class="tabellram"><table class="styrdokument styrdokument-oppen">
+<thead><tr><th scope="col">Dokument</th><th scope="col">Gäller sedan</th><th scope="col">Beslutat av</th><th scope="col">Det underskrivna dokumentet</th></tr></thead>
+<tbody>{% for d in dok %}
+<tr data-nyckel="{{ d.nyckel }}">
+{% if d.publik %}
+<td>{% if d.text_md %}<a href="/styrdokument/{{ d.nyckel }}">{{ d.titel }}</a>{% else %}{{ d.titel }}{% endif %}</td>
+<td>{{ d.datum | dag }}</td><td>{{ d.beslutas_av }}</td>
+<td>{% if d.fil %}<a href="/styrdokument/{{ d.nyckel }}/fil">{{ ikon("dokument") }} Öppna</a>{% endif %}</td>
+{% else %}
+<td>{{ d.titel }}</td><td>{{ d.datum | dag }}</td><td>{{ d.beslutas_av }}</td>
+<td>{% if diariet %}<a href="/handlingar/{{ d.handling_id }}">Handling {{ d.lopnr or d.handling_id }} i diariet</a>{% else %}Finns i diariet. {% if portal %}<a href="/oppet/begar">Begär att få ta del av det</a>.{% else %}Du kan begära att få ta del av det hos skolan.{% endif %}{% endif %}</td>
+{% endif %}
+</tr>{% endfor %}</tbody></table></div>
+{% else %}
+<p class="notis" id="inga-styrdokument">Skolan har inga underskrivna styrdokument i diariet än.</p>
+{% endif %}
+</section>
+{% endblock %}

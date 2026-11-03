@@ -227,7 +227,7 @@ EHT_VAGAR = re.compile(
     r"|api/arenden"
     r"|api/arenden/\d+/(deltagare|uppgift|uppgift/\d+/klar|tilldela|avsluta)"
     r"|mitt-konto|api/konto/(tema|rorelse|datumformat|loggut-overallt|notiser|oppna-delar)|api/visa-som|api/tur(/klar)?"
-    r"|plan-mot-krankande-behandling"
+    r"|plan-mot-krankande-behandling|styrdokument(/[a-z_0-9]+(/fil)?)?"
     r"|loggut|epost-verifiera(/skicka|/kod)?|tema\.css)$")
 
 
@@ -235,7 +235,7 @@ EHT_VAGAR = re.compile(
 HUVUDMAN_VAGAR = re.compile(
     r"^/(huvudman(/\d+)?|api/huvudman/\d+/last|elevarenden(/\d+)?"
     r"|mitt-konto|api/konto/(tema|rorelse|datumformat|loggut-overallt|notiser|oppna-delar)|api/tur(/klar)?"
-    r"|plan-mot-krankande-behandling"
+    r"|plan-mot-krankande-behandling|styrdokument(/[a-z_0-9]+(/fil)?)?"
     r"|loggut|epost-verifiera(/skicka|/kod)?|tema\.css)$")
 
 

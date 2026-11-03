@@ -1,14 +1,29 @@
 {% extends "base.html" %}
 {% from "_tillbaka.html" import tillbaka_lank %}
+{% from "_ikoner.html" import ikon %}
 {% block title %}{{ d.titel }} - Autodiarium{% endblock %}
 {% block heading %}{{ d.titel }}{% endblock %}
 {% block tillbaka %}{{ tillbaka_lank("/installningar/styrdokument", "Till Styrdokument") }}{% endblock %}
 {% block content %}
+{# Genomgången 2026-11-03: Läget, Nästa steg: underskrift, texten och ett färdigt dokument, med samma namn som översikten. #}
 <section class="kort" id="lage">
 <h2>Läget</h2>
-{% if g %}<p><span class="badge badge-ok">Gäller</span> Registrerat {{ g.registrerad_at | datum }}. <a href="/handlingar/{{ g.handling_id }}">Öppna det underskrivna dokumentet</a>{% if g.signering == "DIGITAL" %} (underskrivet digitalt){% endif %}.</p>
-{% if d.kod == "SASES_OVER" %}<p><span class="badge badge-varning">Dags att se över</span> Det är mer än ett år sedan dokumentet fastställdes. Läs det och gör ett nytt om något har ändrats.</p>{% endif %}
+{% if g %}<p><span class="badge badge-ok">Gäller</span> sedan {{ g.registrerad_at | dag }}{% if g.signering == "DIGITAL" %}, underskrivet digitalt{% endif %}.{% if d.kod == "SASES_OVER" %} <span class="badge badge-varning">Dags att se över</span> Det är mer än ett år sedan dokumentet fastställdes. Läs det och gör en ny version om något har ändrats.{% endif %}</p>
+<p class="knapprad"><a class="knapp sekundar" href="/handlingar/{{ g.handling_id }}">{{ ikon("dokument") }} Det underskrivna dokumentet</a>{% if publik %}
+    <a class="knapp sekundar" href="{{ '/styrdokument/' ~ d.nyckel if g.text_md else '/styrdokument' }}">{{ ikon("oga") }} Visa på den öppna sidan</a>{% endif %}</p>
+{% elif sd %}<p><span class="badge badge-varning">Väntar på underskrift</span> Det finns inget underskrivet dokument än. Utkastet nedan väntar på underskrift.</p>
 {% else %}<p><span class="badge badge-fel">Saknas</span> Det finns inget underskrivet dokument än. Det krävs från {{ d.kravs }}.</p>{% endif %}
+{% if g and sd %}<p><span class="badge badge-varning">Väntar på underskrift</span> En ny version väntar på underskrift. Den gällande gäller tills den nya är registrerad.</p>{% endif %}
+{% if valbar %}
+<form data-autospara hx-post="/api/styrdokument/{{ d.nyckel }}/publicera" hx-trigger="change" hx-target="#sparat-publicera" class="sd-publicera">
+<fieldset><legend>Den öppna sidan</legend>
+<p><small>Ett personuppgiftsbiträdesavtal behövs när en extern aktör behandlar personuppgifter åt skolan, till exempel en molntjänst eller en leverantör som ger support. Avtalet är en allmän handling, men det kan innehålla affärsuppgifter. Därför visas det bara om du väljer det. Annars finns det i diariet och lämnas ut efter en begäran.</small></p>
+<label><input type="radio" name="publicera" value="av"{% if not publik %} checked{% endif %}> Visa inte. Lämna ut det efter en begäran</label>
+<label><input type="radio" name="publicera" value="pa"{% if publik %} checked{% endif %}> Visa på den öppna sidan</label>
+<span id="sparat-publicera" class="sparat" role="status" aria-live="polite"></span>
+</fieldset>
+</form>
+{% elif not g %}<p><small>När dokumentet gäller visas det för alla på <a href="/styrdokument">den öppna sidan Styrdokument</a>.</small></p>{% endif %}
 <p><small>Beslutas av: {{ d.beslutas_av }}. Lagstöd: {{ d.lagstod }}.</small></p>
 </section>
 
@@ -20,14 +35,26 @@
 {% endif %}
 
 <section class="kort" id="text">
-<h2>{% if sd %}Texten som väntar på underskrift{% elif g %}Gör en ny version{% else %}Texten{% endif %}</h2>
-{% if luckor %}<p class="notis varning" role="status">Fyll i det här innan dokumentet kan skrivas ut: {% for l in luckor %}<code>{{ "{{" }}{{ l }}{{ "}}" }}</code>{% if not loop.last %}, {% endif %}{% endfor %}. Byt varje rad med klamrar mot rätt uppgift. Uppgifter om huvudmannen fylls i av sig själva när de finns under Inställningar.</p>{% endif %}
-<p>Läs texten och ändra det som inte stämmer för er. Diariet lägger till underskrifter och kontrollkod på PDF:en.{% if sd %} Gör du ett nytt utkast, tas det som väntar bort.{% endif %}</p>
+<h2>{% if sd %}Texten som väntar på underskrift{% elif g %}Gör en ny version{% else %}Skriv dokumentet{% endif %}</h2>
+{% if luckor %}<p class="notis varning" role="status">Fyll i det här innan dokumentet kan skrivas ut: {% for l in luckor %}<code>{{ "{{" }}{{ l }}{{ "}}" }}</code>{% if not loop.last %}, {% endif %}{% endfor %}. Det står markerat i texten. Uppgifter om huvudmannen fylls i av sig själva när de finns under Inställningar.</p>{% endif %}
+<p>{% if g or sd %}Ändra det som behöver ändras.{% else %}Mallen är ett förslag. Ändra det som inte stämmer för er.{% endif %} Diariet lägger till underskrifter och kontrollkod på PDF:en.{% if sd %} Gör du dokumentet för underskrift igen, tas utkastet som väntar bort.{% endif %}</p>
 <form hx-post="/api/styrdokument/{{ d.nyckel }}/utkast" hx-disabled-elt="find button" data-kraver-inmatning>
     {# Redigeraren (app.js MKD, användaren 2026-11-03) ersätter textrutan; Markdown visar texten som den sparas. #}
-    <div class="form-row"><label for="sd-text">Texten</label>
+    <div class="form-row"><label for="sd-text" class="dold">Texten</label>
         <textarea id="sd-text" name="text" rows="24" maxlength="100000" required data-mkd>{{ text }}</textarea></div>
     <div class="knapprad"><button type="submit">Gör dokumentet för underskrift</button></div>
 </form>
 </section>
+
+<details class="kort" id="fardigt">
+<summary>Har ni redan ett underskrivet dokument?</summary>
+<p>Har {{ (d.beslutas_av[:1] | lower) ~ d.beslutas_av[1:] }} skrivit under ett dokument som ni har gjort någon annanstans, till exempel i Word? Ladda upp det här. Det registreras i diariet och gäller direkt{% if g %}, i stället för det som gäller nu{% endif %}{% if sd %}. Utkastet som väntar tas bort{% endif %}.</p>
+<form hx-post="/api/styrdokument/{{ d.nyckel }}/fardigt" hx-encoding="multipart/form-data" hx-disabled-elt="find button" data-kraver-inmatning>
+    <div class="form-row"><label for="sd-fardigt">Det underskrivna dokumentet (PDF, Word, JPG eller PNG)</label>
+        <input type="file" id="sd-fardigt" name="file" accept="{{ accept }}" required></div>
+    <label><input type="checkbox" name="bekraftar" value="1"> Dokumentet är underskrivet.</label>
+    <p><small>En digitalt signerad PDF känner diariet igen själv. Då behöver du inte kryssa i rutan.</small></p>
+    <div class="knapprad"><button type="submit">Registrera det underskrivna dokumentet</button></div>
+</form>
+</details>
 {% endblock %}

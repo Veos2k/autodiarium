@@ -4,13 +4,15 @@
 {% block heading %}Styrdokument{% endblock %}
 {% block tillbaka %}{{ tillbaka_lank("/installningar", "Till Inställningar") }}{% endblock %}
 {% block content %}
-<p>Planer, rutiner och beslut som styrelsen fastställer. Ett dokument gäller först när det är underskrivet och registrerat i diariet. Så gör du:</p>
+{# Genomgången 2026-11-03: samma namn på stegen, knapparna och lägena på alla sidor om styrdokumenten. #}
+<p>Planer, rutiner och beslut som huvudmannen fastställer. Ett dokument gäller när det underskrivna dokumentet är registrerat i diariet. Då visas det också för alla på den öppna sidan <a href="/styrdokument">Styrdokument</a>. Så gör du:</p>
 <ol>
-    <li>Öppna dokumentet, läs mallen och fyll i det som saknas.</li>
+    <li>Öppna dokumentet. Mallen är ett förslag: ändra det som inte stämmer för er, och fyll i det som saknas.</li>
     <li>Klicka <strong>Gör dokumentet för underskrift</strong> och ladda ner PDF:en.</li>
     <li>Styrelsen skriver under, på papper eller digitalt (till exempel med BankID).</li>
-    <li>Ladda upp det underskrivna dokumentet. Då registreras det i diariet och gäller.</li>
+    <li>Ladda upp det underskrivna dokumentet och klicka <strong>Registrera det underskrivna dokumentet</strong>. Då gäller det.</li>
 </ol>
+<p><small>Har ni redan ett dokument som är underskrivet, till exempel ett som ni har gjort i Word? Ladda upp det på dokumentets sida, under <strong>Har ni redan ett underskrivet dokument?</strong></small></p>
 
 <section class="kort" id="sammanfattning">
 <h2>Läget</h2>
@@ -27,13 +29,21 @@
 <tbody>{% for d in lista %}
 <tr data-lage="{{ d.kod }}">
 <td><a href="{{ d.lank }}">{{ d.titel }}</a></td>
-<td>{% if d.kod == "GALLER" %}<span class="badge badge-ok">Gäller</span> sedan {{ d.datum | datum }}{% if d.handling_id %}, <a href="/handlingar/{{ d.handling_id }}">underskrivet{% if d.signering == "DIGITAL" %} digitalt{% endif %}</a>{% endif %}
-{% elif d.kod == "UNDERSKRIFT" %}<span class="badge badge-varning">Väntar på underskrift</span> sedan {{ d.datum | datum }}
-{% elif d.kod == "SASES_OVER" %}<span class="badge badge-varning">Dags att se över</span> fastställt {{ d.datum | datum }}{% if d.handling_id %}, <a href="/handlingar/{{ d.handling_id }}">underskrivet</a>{% endif %}
+<td>{% if d.kod == "GALLER" %}<span class="badge badge-ok">Gäller</span> sedan {{ d.datum | dag }}{% if d.signering == "DIGITAL" %}, <small>underskrivet digitalt</small>{% endif %}
+{% elif d.kod == "UNDERSKRIFT" %}<span class="badge badge-varning">Väntar på underskrift</span> sedan {{ d.datum | dag }}
+{% elif d.kod == "SASES_OVER" %}<span class="badge badge-varning">Dags att se över</span> fastställt {{ d.datum | dag }}
 {% else %}<span class="badge badge-fel">Saknas</span>{% endif %}</td>
 <td>{{ d.kravs }}</td><td>{{ d.beslutas_av }}</td><td><small>{{ d.lagstod }}</small></td>
 </tr>{% endfor %}</tbody></table></div>
 </section>
 {% endif %}{% endfor %}
+
+<section class="kort" id="publicering">
+<h2>Den öppna sidan och filservern</h2>
+<p>Alla dokument som gäller visas för alla, utan inloggning, på <a href="/styrdokument">den öppna sidan Styrdokument</a>.{% if stangda %} Undantaget är {{ stangda | join(", ") | lower }}: det visas inte, men finns i diariet och lämnas ut efter en begäran. Du ändrar det på dokumentets sida.{% endif %}</p>
+{% if mapp %}<p>En kopia av varje dokument som visas sparas också i mappen <code>{{ mapp }}</code> på filservern. En äldre version flyttas till undermappen <code>Tidigare</code>.</p>
+{% else %}<p>Inga kopior sparas på filservern. Systemadministratören väljer mappen under <a href="/installningar#styrdokument">Inställningar, Styrdokument</a>.</p>{% endif %}
+{% if mapp_fel %}<p class="notis varning" role="status" id="mapp-fel">{{ mapp_fel }} Kontrollera mappen under Inställningar.</p>{% endif %}
+</section>
 <p><small>Datumen för översyn står i <a href="/kalendarium">kalendariet</a>, med påminnelser. Styrdokumenten ses över minst en gång om året. Ett dokument som fastställdes för mer än ett år sedan står under Dags att se över. Det gäller ändå tills ett nytt är registrerat.</small></p>
 {% endblock %}

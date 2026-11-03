@@ -2370,6 +2370,7 @@ document.addEventListener('click', e => {
         if (e.key === 'Tab') {  // fokus stannar i rutan
             const f = [...d.ruta.querySelectorAll('button:not([hidden])')];
             const forsta = f[0], sista = f[f.length - 1];
+            if (!forsta) return;  // rutan är borta (till exempel borttagen ur sidan)
             if (!d.ruta.contains(document.activeElement)) { e.preventDefault(); forsta.focus(); }
             else if (e.shiftKey && document.activeElement === forsta) { e.preventDefault(); sista.focus(); }
             else if (!e.shiftKey && document.activeElement === sista) { e.preventDefault(); forsta.focus(); }
@@ -2462,20 +2463,31 @@ document.addEventListener('change', (e) => {
    knappen Markdown visar den igen. Bara det som styrdokumenten använder: rubriker, stycken, fet och kursiv text,
    listor, tabeller, länkar, linjer. */
 var MKD = (function () {
+    // Markdown-redigeraren (användaren 2026-11-03: "minimalistisk och snabb wysiwyg", sedan "betydligt snyggare med
+    // ikoner och även stöd för tabeller och allt annat som mkd stödjer"). Textrutan är kvar som formulärets fält och får
+    // markdown vid varje ändring. Knappen Markdown visar och ändrar källtexten.
     function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+    function saker(u) { return /^(https?:|mailto:|\/|#)/i.test(u); }
     function inline(s) {
+        var sparat = [];
+        function spara(html) { sparat.push(html); return "\u0001" + (sparat.length - 1) + "\u0002"; }
+        s = s.replace(/\\([\\`*_{}\[\]()#+\-.!|~>])/g, function (_, c) { return spara(esc(c)); });
+        s = s.replace(/`([^`]+)`/g, function (_, k) { return spara("<code>" + esc(k) + "</code>"); });
         s = esc(s);
-        s = s.replace(/`([^`]+)`/g, "<code>$1</code>");
+        s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, function (m, t, u) { return saker(u) ? spara('<img src="' + u + '" alt="' + t + '">') : m; });
+        s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function (_, t, u) { return saker(u) ? '<a href="' + u + '">' + t + "</a>" : t; });
         s = s.replace(/\{\{\s*\w+\s*\}\}/g, '<mark class="mkd-lucka">$&</mark>');  // det som ska fyllas i syns
-        s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function (_, t, u) {
-            return /^(https?:|mailto:|\/|#)/.test(u) ? '<a href="' + u + '">' + t + "</a>" : t;
-        });
-        s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+        s = s.replace(/\*\*([^*]+)\*\*|__([^_]+)__/g, function (_, a, b) { return "<strong>" + (a || b) + "</strong>"; });
         s = s.replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?![*\w])/g, "$1<em>$2</em>");
+        s = s.replace(/(^|[^_\w])_([^_\s][^_]*?)_(?![_\w])/g, "$1<em>$2</em>");
+        s = s.replace(/~~([^~]+)~~/g, "<del>$1</del>");
         s = s.replace(/ *\n/g, "<br>");  // en radbrytning står kvar: PDF:en har samma rader som texten
-        return s;
+        return s.replace(/\u0001(\d+)\u0002/g, function (_, n) { return sparat[+n]; });
     }
-    function celler(rad) { return rad.trim().replace(/^\||\|$/g, "").split("|").map(function (c) { return c.trim(); }); }
+    function celler(rad) {
+        return rad.trim().replace(/^\|/, "").replace(/(^|[^\\])\|$/, "$1").split(/(?<!\\)\|/).map(function (c) { return c.trim(); });
+    }
+    var SKILJE = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
     function lista(rader) {
         // rader: [{nivå, ordnad, text}] -> nästlade listor
         var html = "", stack = [];
@@ -2491,22 +2503,39 @@ var MKD = (function () {
         while (stack.length) { html += "</li></" + stack.pop().tag + ">"; }
         return html;
     }
+    var BLOCKSTART = /^(#{1,6}\s|\s*\||\s*([-*+]|\d+[.)])\s+|\s*(-{3,}|\*{3,}|_{3,})\s*$|\s*>|\s*```)/;
     function tillHtml(md) {
         var rader = md.replace(/\r\n?/g, "\n").split("\n"), ut = [], i = 0;
         while (i < rader.length) {
             var l = rader[i];
             if (!l.trim()) { i++; continue; }
-            var h = /^(#{1,6})\s+(.*)$/.exec(l);
-            if (h) { ut.push("<h" + h[1].length + ">" + inline(h[2].trim()) + "</h" + h[1].length + ">"); i++; continue; }
-            if (/^\s*(-{3,}|\*{3,})\s*$/.test(l)) { ut.push("<hr>"); i++; continue; }
+            var h = /^(#{1,6})\s+(.*?)(?:\s+#+)?\s*$/.exec(l);
+            if (h) { ut.push("<h" + h[1].length + ">" + inline(h[2]) + "</h" + h[1].length + ">"); i++; continue; }
+            if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(l)) { ut.push("<hr>"); i++; continue; }
+            if (/^\s*```/.test(l)) {
+                var kod = []; i++;
+                while (i < rader.length && !/^\s*```\s*$/.test(rader[i])) { kod.push(rader[i]); i++; }
+                i++;
+                ut.push("<pre><code>" + esc(kod.join("\n")) + "</code></pre>"); continue;
+            }
+            if (/^\s*>/.test(l)) {
+                var citat = [];
+                while (i < rader.length && /^\s*>/.test(rader[i])) { citat.push(rader[i].replace(/^\s*> ?/, "")); i++; }
+                ut.push("<blockquote>" + tillHtml(citat.join("\n")) + "</blockquote>"); continue;
+            }
             if (/^\s*\|/.test(l)) {
                 var t = [];
                 while (i < rader.length && /^\s*\|/.test(rader[i])) { t.push(rader[i]); i++; }
-                var kropp = t.filter(function (r) { return !/^\s*\|?\s*:?-{2,}/.test(r.replace(/\|/g, "|")) || /[^\s|:-]/.test(r); });
+                var rubrik = t.length > 1 && SKILJE.test(t[1]), just = rubrik ? celler(t[1]).map(function (c) {
+                    return /^:-+:$/.test(c) ? "center" : /-:$/.test(c) ? "right" : /^:-/.test(c) ? "left" : "";
+                }) : [];
                 var tab = "<table>";
-                kropp.forEach(function (r, n) {
-                    var tg = n === 0 && t.length > 1 && /^\s*\|?\s*:?-{2,}/.test(t[1]) ? "th" : "td";
-                    tab += "<tr>" + celler(r).map(function (c) { return "<" + tg + ">" + inline(c) + "</" + tg + ">"; }).join("") + "</tr>";
+                t.forEach(function (r, n) {
+                    if (rubrik && n === 1) return;
+                    var tg = rubrik && n === 0 ? "th" : "td";
+                    tab += "<tr>" + celler(r).map(function (c, k) {
+                        return "<" + tg + (just[k] ? ' data-just="' + just[k] + '"' : "") + ">" + (inline(c.replace(/\\\|/g, "|")) || "<br>") + "</" + tg + ">";
+                    }).join("") + "</tr>";
                 });
                 ut.push(tab + "</table>"); continue;
             }
@@ -2515,14 +2544,14 @@ var MKD = (function () {
                 while (i < rader.length && rader[i].trim()) {
                     var m = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/.exec(rader[i]);
                     if (m) poster.push({ niva: m[1].replace(/\t/g, "    ").length, ordnad: /\d/.test(m[2]), text: m[3] });
-                    else if (poster.length) poster[poster.length - 1].text += " " + rader[i].trim();
+                    else if (poster.length && !BLOCKSTART.test(rader[i])) poster[poster.length - 1].text += " " + rader[i].trim();
                     else break;
                     i++;
                 }
                 ut.push(lista(poster)); continue;
             }
             var st = [];
-            while (i < rader.length && rader[i].trim() && !/^(#{1,6}\s|\s*\||\s*([-*+]|\d+[.)])\s+|\s*-{3,}\s*$)/.test(rader[i])) { st.push(rader[i]); i++; }
+            while (i < rader.length && rader[i].trim() && !BLOCKSTART.test(rader[i])) { st.push(rader[i]); i++; }
             // En lång rad som fortsätter på nästa är samma mening (texten är radbruten i mallen): ett mellanslag. En kort
             // rad är en egen rad, till exempel namnet under strecket för underskriften.
             var p = st[0].trim();
@@ -2531,18 +2560,35 @@ var MKD = (function () {
         }
         return ut.join("\n");
     }
+    function rak(n) {  // texten i ett kodblock: <br> och <div> blir radbrytningar
+        var s = "";
+        n.childNodes.forEach(function (c) {
+            if (c.nodeType === 3) s += c.nodeValue;
+            else if (c.nodeType === 1 && c.tagName === "BR") s += "\n";
+            else if (c.nodeType === 1) s += (c.tagName === "DIV" && s && !/\n$/.test(s) ? "\n" : "") + rak(c);
+        });
+        return s;
+    }
+    function omge(x, m) {  // **fet** med mellanslagen utanför markeringen
+        var t = x.trim();
+        if (!t) return x;
+        return (/^\s/.test(x) ? " " : "") + m + t + m + (/\s$/.test(x) ? " " : "");
+    }
     function inl(n) {
         var s = "";
         n.childNodes.forEach(function (c) {
             if (c.nodeType === 3) { s += c.nodeValue.replace(/\s+/g, " "); return; }
             if (c.nodeType !== 1) return;
-            var t = c.tagName, x = inl(c);
-            if (t === "BR") s += "\n";
-            else if (t === "STRONG" || t === "B") s += x.trim() ? "**" + x.trim() + "**" + (/\s$/.test(x) ? " " : "") : x;
-            else if (t === "EM" || t === "I") s += x.trim() ? "*" + x.trim() + "*" + (/\s$/.test(x) ? " " : "") : x;
-            else if (t === "CODE") s += "`" + x + "`";
+            var t = c.tagName;
+            if (t === "BR") { s += "\n"; return; }
+            if (t === "IMG") { s += "![" + (c.getAttribute("alt") || "") + "](" + c.getAttribute("src") + ")"; return; }
+            if (t === "CODE") { s += "`" + c.textContent + "`"; return; }
+            if (/^(UL|OL|TABLE|H\d|P|HR|PRE|BLOCKQUOTE)$/.test(t)) return;
+            var x = inl(c);
+            if (t === "STRONG" || t === "B") s += omge(x, "**");
+            else if (t === "EM" || t === "I") s += omge(x, "*");
+            else if (t === "DEL" || t === "S" || t === "STRIKE") s += omge(x, "~~");
             else if (t === "A") s += c.getAttribute("href") ? "[" + x + "](" + c.getAttribute("href") + ")" : x;
-            else if (/^(UL|OL|TABLE|H\d|P|DIV|HR)$/.test(t)) s += "";
             else s += x;
         });
         return s;
@@ -2550,9 +2596,11 @@ var MKD = (function () {
     function listMd(n, djup) {
         var ut = [], nr = 1;
         n.childNodes.forEach(function (li) {
-            if (li.nodeType !== 1 || li.tagName !== "LI") return;
+            if (li.nodeType !== 1) return;
+            if (li.tagName === "UL" || li.tagName === "OL") { ut = ut.concat(listMd(li, djup + 1)); return; }  // indrag i Chrome
+            if (li.tagName !== "LI") return;
             var markor = n.tagName === "OL" ? (nr++) + ". " : "- ";
-            var text = inl(li).trim(), under = [];
+            var text = inl(li).replace(/\s*\n\s*/g, " ").trim(), under = [];
             li.childNodes.forEach(function (c) {
                 if (c.nodeType === 1 && (c.tagName === "UL" || c.tagName === "OL")) under = under.concat(listMd(c, djup + 1));
                 else if (c.nodeType === 1 && /^(P|DIV)$/.test(c.tagName)) text = (text + " " + inl(c).trim()).trim();
@@ -2562,33 +2610,101 @@ var MKD = (function () {
         });
         return ut;
     }
+    function cell(td) { return inl(td).replace(/\s*\n\s*/g, " ").trim().replace(/\|/g, "\\|"); }
+    function tabellMd(tab) {
+        var trs = Array.prototype.slice.call(tab.querySelectorAll("tr"));
+        if (!trs.length) return "";
+        var n = Math.max.apply(null, trs.map(function (tr) { return tr.children.length; }));
+        var rader = trs.map(function (tr) {
+            var c = Array.prototype.map.call(tr.children, cell);
+            while (c.length < n) c.push("");
+            return "| " + c.join(" | ") + " |";
+        });
+        var forsta = trs[0].children, sk = [];
+        for (var k = 0; k < n; k++) {
+            var j = forsta[k] && forsta[k].dataset.just;
+            sk.push(j === "center" ? ":---:" : j === "right" ? "---:" : j === "left" ? ":---" : "---");
+        }
+        rader.splice(1, 0, "| " + sk.join(" | ") + " |");
+        return rader.join("\n");
+    }
     function tillMd(rot) {
         var block = [];
         rot.childNodes.forEach(function (c) {
             if (c.nodeType === 3) { if (c.nodeValue.trim()) block.push(c.nodeValue.trim()); return; }
             if (c.nodeType !== 1) return;
             var t = c.tagName, h = /^H([1-6])$/.exec(t);
-            if (h) { var x = inl(c).trim(); if (x) block.push("#".repeat(+h[1]) + " " + x); }
+            if (h) { var x = inl(c).replace(/\s*\n\s*/g, " ").trim(); if (x) block.push("#".repeat(+h[1]) + " " + x); }
             else if (t === "UL" || t === "OL") { var l = listMd(c, 0); if (l.length) block.push(l.join("\n")); }
             else if (t === "HR") block.push("---");
-            else if (t === "TABLE") {
-                var rader = Array.prototype.map.call(c.querySelectorAll("tr"), function (tr) {
-                    return "| " + Array.prototype.map.call(tr.children, function (td) { return inl(td).trim().replace(/\|/g, "\\|"); }).join(" | ") + " |";
-                });
-                if (rader.length) {
-                    var n = c.querySelector("tr").children.length;
-                    rader.splice(1, 0, "|" + " --- |".repeat(n));
-                    block.push(rader.join("\n"));
-                }
+            else if (t === "PRE") block.push("```\n" + rak(c).replace(/\n+$/, "") + "\n```");
+            else if (t === "BLOCKQUOTE") {
+                var inre = c.querySelector("p,h1,h2,h3,h4,h5,h6,ul,ol,table,pre,blockquote,hr") ? tillMd(c) : inl(c).trim();
+                if (inre.trim()) block.push(inre.trim().split("\n").map(function (r) { return r ? "> " + r : ">"; }).join("\n"));
             }
+            else if (t === "TABLE") { var tm = tabellMd(c); if (tm) block.push(tm); }
             else if (t === "BR") return;
-            else { var p = inl(c).replace(/[ \t]*\n[ \t]*/g, "\n").trim(); if (p) block.push(p); }
+            // Webbläsaren lägger ibland en lista i ett stycke (<p><ul>…</ul></p>): då är stycket bara ett skal.
+            else if (c.querySelector(":scope > ul, :scope > ol, :scope > p, :scope > table, :scope > pre, :scope > blockquote, :scope > h1, :scope > h2, :scope > h3, :scope > h4, :scope > div")) {
+                var inre2 = tillMd(c).trim(); if (inre2) block.push(inre2);
+            }
+            else {
+                var p = inl(c).replace(/[ \t]*\n[ \t]*/g, "\n").trim();
+                // Ett stycke som börjar som markdown för ett block (# , > , - , 1. , |) ska stå kvar som text.
+                if (p) block.push(p.replace(/^(#{1,6}\s|>|[-*+]\s|\|)/, "\\$1").replace(/^(\d+)([.)]\s)/, "$1\\$2"));
+            }
         });
         return block.join("\n\n") + "\n";
     }
-    var KNAPPAR = [["p", "Text", "Vanlig text"], ["h1", "Rubrik", "Dokumentets rubrik (#)"], ["h2", "Mellanrubrik", "Mellanrubrik (##)"],
-                   ["h3", "Underrubrik", "Underrubrik (###)"], ["bold", "Fet", "Fet text (Ctrl+B)"], ["italic", "Kursiv", "Kursiv text (Ctrl+I)"],
-                   ["ul", "Punktlista", "Punktlista"], ["ol", "Numrerad lista", "Numrerad lista"]];
+
+    // Ikonerna: samma linjer som de andra ikonerna i diariet (_ikoner.html), i textens färg.
+    var IKON = {
+        bold: '<path d="M7 5h5.5a3.5 3.5 0 0 1 0 7H7z"/><path d="M7 12h6.5a3.5 3.5 0 0 1 0 7H7z"/>',
+        italic: '<path d="M10 5h8"/><path d="M6 19h8"/><path d="M14 5l-4 14"/>',
+        strike: '<path d="M4 12h16"/><path d="M16.5 7.5C16 6 14.3 5 12 5c-2.6 0-4.5 1.3-4.5 3.3 0 1.5 1 2.4 2.8 3"/><path d="M8 16.5c.5 1.5 2.2 2.5 4.3 2.5 2.6 0 4.5-1.3 4.5-3.3 0-.7-.2-1.3-.6-1.7"/>',
+        kod: '<path d="M9 8l-4 4 4 4"/><path d="M15 8l4 4-4 4"/>',
+        lank: '<path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"/>',
+        ul: '<path d="M9 6h11"/><path d="M9 12h11"/><path d="M9 18h11"/><circle cx="4.5" cy="6" r=".9"/><circle cx="4.5" cy="12" r=".9"/><circle cx="4.5" cy="18" r=".9"/>',
+        ol: '<path d="M10 6h10"/><path d="M10 12h10"/><path d="M10 18h10"/><path d="M4 4.5h1.2V9"/><path d="M3.8 13.2a1.3 1.3 0 0 1 2.4.6c0 .9-2.4 1.6-2.4 2.9h2.6"/>',
+        indrag: '<path d="M4 5h16"/><path d="M11 10h9"/><path d="M11 14h9"/><path d="M4 19h16"/><path d="M4 9.5l3 2.5-3 2.5"/>',
+        utdrag: '<path d="M4 5h16"/><path d="M11 10h9"/><path d="M11 14h9"/><path d="M4 19h16"/><path d="M7 9.5L4 12l3 2.5"/>',
+        citat: '<path d="M5 18c2.5-.8 4-2.8 4-5.5V7H5v5h4"/><path d="M15 18c2.5-.8 4-2.8 4-5.5V7h-4v5h4"/>',
+        kodblock: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M10 10l-2 2 2 2"/><path d="M14 10l2 2-2 2"/>',
+        linje: '<path d="M3 12h18"/><path d="M8 7h8" opacity=".45"/><path d="M8 17h8" opacity=".45"/>',
+        tabell: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17"/><path d="M3.5 14.5h17"/><path d="M9.5 9.5v10"/><path d="M15 9.5v10"/>',
+        angra: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+        gorom: '<path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
+        markdown: '<rect x="2.5" y="5.5" width="19" height="13" rx="2"/><path d="M6 15V9l2.5 3L11 9v6"/><path d="M16.5 9v6"/><path d="M14.5 13l2 2 2-2"/>',
+        radUnder: '<rect x="3.5" y="4.5" width="17" height="9" rx="1.5"/><path d="M12 16.5v5"/><path d="M9.5 19h5"/>',
+        kolHoger: '<rect x="3.5" y="3.5" width="9" height="17" rx="1.5"/><path d="M16.5 12h5"/><path d="M19 9.5v5"/>',
+        radBort: '<rect x="3.5" y="4.5" width="17" height="9" rx="1.5"/><path d="M9.5 19h5"/>',
+        kolBort: '<rect x="3.5" y="3.5" width="9" height="17" rx="1.5"/><path d="M16.5 12h5"/>',
+        tabellBort: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M9 10l6 6"/><path d="M15 10l-6 6"/>'
+    };
+    function svg(namn) {
+        return '<svg class="ikon-svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" ' +
+               'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + IKON[namn] + "</svg>";
+    }
+    // [kommando, namn på knappen, ikon, kortkommando]. null: ett avstånd mellan grupperna.
+    var KNAPPAR = [
+        ["bold", "Fet", "bold", "Ctrl+B"], ["italic", "Kursiv", "italic", "Ctrl+I"], ["strike", "Genomstruken", "strike"],
+        ["kod", "Kod i texten", "kod"], ["lank", "Länk", "lank", "Ctrl+K"], null,
+        ["ul", "Punktlista", "ul"], ["ol", "Numrerad lista", "ol"], ["utdrag", "Minska indraget", "utdrag", "Shift+Tab"],
+        ["indrag", "Öka indraget", "indrag", "Tab"], null,
+        ["citat", "Citat", "citat"], ["kodblock", "Kodblock", "kodblock"], ["linje", "Avdelare", "linje"], ["tabell", "Tabell", "tabell"], null,
+        ["undo", "Ångra", "angra", "Ctrl+Z"], ["redo", "Gör om", "gorom", "Ctrl+Y"]
+    ];
+    var STILAR = [["p", "Text"], ["h1", "Rubrik"], ["h2", "Mellanrubrik"], ["h3", "Underrubrik"], ["h4", "Rubrik 4"]];
+    var TABELLKNAPPAR = [["radUnder", "Ny rad under", "Ny rad"], ["kolHoger", "Ny kolumn till höger", "Ny kolumn"],
+                         ["radBort", "Ta bort raden", "Ta bort rad"], ["kolBort", "Ta bort kolumnen", "Ta bort kolumn"],
+                         ["tabellBort", "Ta bort tabellen", "Ta bort tabell"]];
+
+    function knapp(namn, ikon, kort, klass) {
+        var b = document.createElement("button"); b.type = "button"; b.className = "mkd-knapp" + (klass ? " " + klass : "");
+        b.innerHTML = svg(ikon); b.setAttribute("aria-label", namn); b.title = namn + (kort ? " (" + kort + ")" : "");
+        b.addEventListener("mousedown", function (e) { e.preventDefault(); });  // markeringen i ytan står kvar
+        return b;
+    }
     function starta(ta) {
         if (ta.dataset.mkdKlar) return;
         ta.dataset.mkdKlar = "1";
@@ -2596,57 +2712,231 @@ var MKD = (function () {
         var rad = document.createElement("div"); rad.className = "mkd-verktyg"; rad.setAttribute("role", "toolbar");
         rad.setAttribute("aria-label", "Formatera texten");
         var yta = document.createElement("div"); yta.className = "mkd-yta"; yta.contentEditable = "true";
-        yta.setAttribute("role", "textbox"); yta.setAttribute("aria-multiline", "true");
+        yta.setAttribute("role", "textbox"); yta.setAttribute("aria-multiline", "true"); yta.spellcheck = true;
         var etikett = ta.id && document.querySelector('label[for="' + ta.id + '"]');
         if (etikett) { etikett.id = etikett.id || ta.id + "-etikett"; yta.setAttribute("aria-labelledby", etikett.id); }
         yta.innerHTML = tillHtml(ta.value);
-        function synka() { ta.value = tillMd(yta); ta.dispatchEvent(new Event("input", { bubbles: true })); }
+        var fot = document.createElement("div"); fot.className = "mkd-fot";
+        function rakna() { fot.textContent = (yta.textContent.match(/\S+/g) || []).length + " ord"; }
+        function synka() { ta.value = tillMd(yta); ta.dispatchEvent(new Event("input", { bubbles: true })); rakna(); }
+        function kor(c, v) { yta.focus(); document.execCommand(c, false, v === undefined ? null : v); }
+        function blockFor(n) {
+            while (n && n !== yta) { if (n.nodeType === 1 && /^(P|H[1-6]|PRE|BLOCKQUOTE|LI|DIV|TD|TH)$/.test(n.tagName)) return n; n = n.parentNode; }
+            return null;
+        }
+        function inne(tag) {
+            var s = window.getSelection(); if (!s.rangeCount) return null;
+            var n = s.getRangeAt(0).startContainer;
+            while (n && n !== yta) { if (n.nodeType === 1 && n.tagName === tag) return n; n = n.parentNode; }
+            return null;
+        }
+        function cellNu() { return inne("TD") || inne("TH"); }
+        function iCell(td) {
+            var r = document.createRange(); r.selectNodeContents(td); r.collapse(false);
+            var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+        }
+
+        // Stil: Text, Rubrik, Mellanrubrik, Underrubrik.
+        var stil = document.createElement("select"); stil.className = "mkd-stil"; stil.setAttribute("aria-label", "Stil");
+        STILAR.forEach(function (s) { var o = document.createElement("option"); o.value = s[0]; o.textContent = s[1]; stil.appendChild(o); });
+        stil.addEventListener("change", function () {
+            if (sparad) { var s = window.getSelection(); s.removeAllRanges(); s.addRange(sparad); }
+            kor("formatBlock", "<" + stil.value + ">"); synka(); lage();
+        });
+        rad.appendChild(stil);
+        var avst = document.createElement("span"); avst.className = "mkd-avstand"; rad.appendChild(avst);
+
+        // Länken: en liten ruta under verktygsraden, i stället för en ruta från webbläsaren.
+        var lankRuta = document.createElement("div"); lankRuta.className = "mkd-lankruta"; lankRuta.hidden = true;
+        lankRuta.innerHTML = '<label>Adress <input type="url" placeholder="https://…" autocomplete="off"></label>' +
+            '<button type="button" class="liten mkd-lank-ok">Lägg till länken</button>' +
+            '<button type="button" class="liten sekundar mkd-lank-bort">Ta bort länken</button>' +
+            '<button type="button" class="liten sekundar mkd-lank-avbryt">Avbryt</button>';
+        var lankFalt = lankRuta.querySelector("input"), sparad = null;
+        function oppnaLank() {
+            var s = window.getSelection(); sparad = s.rangeCount ? s.getRangeAt(0).cloneRange() : null;
+            var a = inne("A"); lankFalt.value = a ? a.getAttribute("href") : "";
+            lankRuta.querySelector(".mkd-lank-bort").hidden = !a;
+            lankRuta.hidden = false; lankFalt.focus(); lankFalt.select();
+        }
+        function stangLank() { lankRuta.hidden = true; if (sparad) { yta.focus(); var s = window.getSelection(); s.removeAllRanges(); s.addRange(sparad); } }
+        function laggLank() {
+            var u = lankFalt.value.trim();
+            if (u && !saker(u) && !/^[\w.-]+\.[a-z]{2,}/i.test(u)) { lankFalt.setCustomValidity("Skriv en adress som börjar med https://"); lankFalt.reportValidity(); return; }
+            if (u && !saker(u)) u = "https://" + u;
+            stangLank();
+            if (!u) return;
+            if (sparad && sparad.collapsed && !inne("A")) document.execCommand("insertHTML", false, '<a href="' + esc(u) + '">' + esc(u) + "</a>");
+            else kor("createLink", u);
+            synka();
+        }
+        lankFalt.addEventListener("input", function () { lankFalt.setCustomValidity(""); });
+        lankFalt.addEventListener("keydown", function (e) {
+            if (e.key === "Enter") { e.preventDefault(); laggLank(); }
+            if (e.key === "Escape") { e.preventDefault(); stangLank(); }
+        });
+        lankRuta.querySelector(".mkd-lank-ok").addEventListener("click", laggLank);
+        lankRuta.querySelector(".mkd-lank-avbryt").addEventListener("click", stangLank);
+        lankRuta.querySelector(".mkd-lank-bort").addEventListener("click", function () { stangLank(); kor("unlink"); synka(); });
+
+        function vaxla(tag) {  // citat och kodblock: på och av
+            var b = inne(tag.toUpperCase());
+            if (!b) { kor("formatBlock", "<" + tag + ">"); return; }
+            var p;
+            if (tag === "pre") { p = document.createElement("p"); p.innerHTML = esc(rak(b)).replace(/\n/g, "<br>") || "<br>"; b.replaceWith(p); }
+            else if (b.querySelector("p,h1,h2,h3,h4,h5,h6,ul,ol,table,pre")) { p = b.firstElementChild; b.replaceWith.apply(b, Array.prototype.slice.call(b.childNodes)); }
+            else { p = document.createElement("p"); while (b.firstChild) p.appendChild(b.firstChild); if (!p.firstChild) p.innerHTML = "<br>"; b.replaceWith(p); }
+            if (p) iCell(p);
+        }
+        function kodITexten() {
+            var c = inne("CODE");
+            if (c && c.parentNode.tagName !== "PRE") { c.replaceWith(document.createTextNode(c.textContent)); return; }
+            var t = window.getSelection().toString();
+            document.execCommand("insertHTML", false, "<code>" + esc(t || "kod") + "</code>&#8203;");
+        }
+        function nyTabell() {
+            var td = "<td><br></td>";
+            kor("insertHTML", '<table data-ny="1"><tr><th><br></th><th><br></th><th><br></th></tr><tr>' + td + td + td + "</tr><tr>" +
+                td + td + td + "</tr></table><p><br></p>");
+            var ny = yta.querySelector("table[data-ny]");
+            if (ny) { ny.removeAttribute("data-ny"); iCell(ny.querySelector("th")); }
+        }
+        var GOR = {
+            bold: function () { kor("bold"); }, italic: function () { kor("italic"); }, strike: function () { kor("strikeThrough"); },
+            kod: kodITexten, lank: oppnaLank,
+            ul: function () { kor("insertUnorderedList"); }, ol: function () { kor("insertOrderedList"); },
+            // Indrag bara i listor: utanför en lista gör webbläsaren ett citat av det.
+            indrag: function () { if (inne("LI")) kor("indent"); }, utdrag: function () { if (inne("LI")) kor("outdent"); },
+            citat: function () { vaxla("blockquote"); }, kodblock: function () { vaxla("pre"); },
+            linje: function () { kor("insertHorizontalRule"); }, tabell: nyTabell,
+            undo: function () { kor("undo"); }, redo: function () { kor("redo"); }
+        };
         KNAPPAR.forEach(function (k) {
-            var b = document.createElement("button"); b.type = "button"; b.className = "mkd-knapp mkd-" + k[0];
-            b.textContent = k[1]; b.title = k[2]; b.dataset.mkd = k[0];
-            b.addEventListener("mousedown", function (e) { e.preventDefault(); });  // markeringen i ytan står kvar
-            b.addEventListener("click", function () {
-                yta.focus();
-                if (k[0] === "bold" || k[0] === "italic") document.execCommand(k[0]);
-                else if (k[0] === "ul") document.execCommand("insertUnorderedList");
-                else if (k[0] === "ol") document.execCommand("insertOrderedList");
-                else document.execCommand("formatBlock", false, "<" + k[0] + ">");
-                synka(); lage();
-            });
+            if (!k) { var a = document.createElement("span"); a.className = "mkd-avstand"; rad.appendChild(a); return; }
+            var b = knapp(k[1], k[2], k[3], "mkd-" + k[0]); b.dataset.mkd = k[0];
+            if (!/^(undo|redo|lank|linje|tabell|indrag|utdrag)$/.test(k[0])) b.setAttribute("aria-pressed", "false");
+            b.addEventListener("click", function () { GOR[k[0]](); if (k[0] !== "lank") { synka(); lage(); } });
             rad.appendChild(b);
         });
-        var kalla = document.createElement("button"); kalla.type = "button"; kalla.className = "mkd-knapp mkd-kalla";
-        kalla.textContent = "Markdown"; kalla.title = "Visa och ändra texten som markdown"; kalla.setAttribute("aria-pressed", "false");
+        var kalla = knapp("Markdown", "markdown", null, "mkd-kalla");
+        kalla.insertAdjacentHTML("beforeend", '<span class="mkd-kalla-namn">Markdown</span>');
+        kalla.title = "Visa och ändra texten som markdown"; kalla.setAttribute("aria-pressed", "false");
         kalla.addEventListener("click", function () {
             var visa = ram.classList.toggle("visar-kalla");
             kalla.setAttribute("aria-pressed", visa ? "true" : "false");
-            if (visa) { synka(); ta.focus(); } else { yta.innerHTML = tillHtml(ta.value); yta.focus(); }
+            if (visa) { synka(); ta.focus(); } else { yta.innerHTML = tillHtml(ta.value); synka(); yta.focus(); }
         });
         rad.appendChild(kalla);
+
+        // Tabellens verktyg syns när markören står i en tabell.
+        var tabRad = document.createElement("div"); tabRad.className = "mkd-tabellrad"; tabRad.hidden = true;
+        tabRad.setAttribute("role", "toolbar"); tabRad.setAttribute("aria-label", "Tabellen");
+        tabRad.insertAdjacentHTML("beforeend", '<span class="mkd-tabellrad-namn">Tabellen</span>');
+        var TAB = {
+            radUnder: function (td) {
+                var tr = td.parentNode, ny = document.createElement("tr");
+                for (var k = 0; k < tr.children.length; k++) { var c = document.createElement("td"); c.innerHTML = "<br>"; ny.appendChild(c); }
+                tr.after(ny); iCell(ny.children[Math.min(td.cellIndex, ny.children.length - 1)]);
+            },
+            kolHoger: function (td) {
+                var i = td.cellIndex;
+                td.closest("table").querySelectorAll("tr").forEach(function (tr) {
+                    var c = document.createElement(tr.children[0] && tr.children[0].tagName === "TH" ? "th" : "td"); c.innerHTML = "<br>";
+                    if (tr.children[i]) tr.children[i].after(c); else tr.appendChild(c);
+                });
+                iCell(td.nextElementSibling);
+            },
+            radBort: function (td) {
+                var tr = td.parentNode, tab = tr.closest("table");
+                if (tab.querySelectorAll("tr").length < 2) { TAB.tabellBort(td); return; }
+                var ny = tr.nextElementSibling || tr.previousElementSibling; tr.remove();
+                if (ny) iCell(ny.children[Math.min(td.cellIndex, ny.children.length - 1)] || ny.children[0]);
+            },
+            kolBort: function (td) {
+                var i = td.cellIndex, tab = td.closest("table");
+                if (td.parentNode.children.length < 2) { TAB.tabellBort(td); return; }
+                tab.querySelectorAll("tr").forEach(function (tr) { if (tr.children[i]) tr.children[i].remove(); });
+                var forsta = tab.querySelector("tr").children[Math.max(0, i - 1)]; if (forsta) iCell(forsta);
+            },
+            tabellBort: function (td) {
+                var tab = td.closest("table"), p = document.createElement("p"); p.innerHTML = "<br>";
+                tab.replaceWith(p); iCell(p);
+            }
+        };
+        TABELLKNAPPAR.forEach(function (k) {
+            var b = knapp(k[1], k[0], null, "mkd-" + k[0]);
+            b.insertAdjacentHTML("beforeend", "<span>" + k[2] + "</span>");
+            b.addEventListener("click", function () { var td = cellNu(); if (td) { TAB[k[0]](td); synka(); lage(); } });
+            tabRad.appendChild(b);
+        });
+
         function lage() {
-            rad.querySelectorAll("[data-mkd]").forEach(function (b) {
+            var s = window.getSelection();
+            if (!s.rangeCount || !yta.contains(s.anchorNode)) return;
+            sparad = s.getRangeAt(0).cloneRange();
+            rad.querySelectorAll("[aria-pressed][data-mkd]").forEach(function (b) {
                 var k = b.dataset.mkd, pa = false;
                 try {
                     if (k === "bold" || k === "italic") pa = document.queryCommandState(k);
+                    else if (k === "strike") pa = document.queryCommandState("strikeThrough");
                     else if (k === "ul") pa = document.queryCommandState("insertUnorderedList");
                     else if (k === "ol") pa = document.queryCommandState("insertOrderedList");
-                    else pa = String(document.queryCommandValue("formatBlock")).toLowerCase() === k;
+                    else if (k === "kod") pa = !!inne("CODE") && !inne("PRE");
+                    else if (k === "citat") pa = !!inne("BLOCKQUOTE");
+                    else if (k === "kodblock") pa = !!inne("PRE");
                 } catch (e) { pa = false; }
                 b.setAttribute("aria-pressed", pa ? "true" : "false");
             });
+            var b = blockFor(s.anchorNode), v = b && /^H[1-4]$/.test(b.tagName) ? b.tagName.toLowerCase() : "p";
+            stil.value = v; stil.disabled = !!cellNu() || !!inne("PRE");
+            tabRad.hidden = !cellNu();
         }
+        // Markdown medan man skriver: "## " blir en mellanrubrik, "- " en punktlista, "1. " en numrerad lista, "> " ett citat.
+        function genvag() {
+            var s = window.getSelection(); if (!s.rangeCount || !s.isCollapsed) return false;
+            var b = blockFor(s.anchorNode); if (!b || /^(LI|TD|TH|PRE)$/.test(b.tagName)) return false;
+            var t = b.textContent.replace(/\u00a0/g, " "), m = /^(#{1,4}|[-*+]|1[.)]|>|```)$/.exec(t);
+            if (!m) return false;
+            b.innerHTML = "<br>"; iCell(b);
+            var g = m[1];
+            if (g[0] === "#") kor("formatBlock", "<h" + g.length + ">");
+            else if (g === ">") kor("formatBlock", "<blockquote>");
+            else if (g === "```") kor("formatBlock", "<pre>");
+            else if (/\d/.test(g)) kor("insertOrderedList"); else kor("insertUnorderedList");
+            return true;
+        }
+        yta.addEventListener("keydown", function (e) {
+            var mod = e.ctrlKey || e.metaKey;
+            if (mod && e.key.toLowerCase() === "k") { e.preventDefault(); oppnaLank(); return; }
+            if (mod && e.altKey && /^[0-4]$/.test(e.key)) {
+                e.preventDefault(); kor("formatBlock", e.key === "0" ? "<p>" : "<h" + e.key + ">"); synka(); lage(); return;
+            }
+            if (e.key === " " && !mod && genvag()) { e.preventDefault(); synka(); lage(); return; }
+            if (e.key === "Tab") {
+                var td = cellNu();
+                if (td) {
+                    e.preventDefault();
+                    var alla = Array.prototype.slice.call(td.closest("table").querySelectorAll("th,td")), i = alla.indexOf(td);
+                    if (e.shiftKey) { if (i > 0) iCell(alla[i - 1]); }
+                    else if (i < alla.length - 1) iCell(alla[i + 1]); else { TAB.radUnder(td); synka(); }
+                    lage(); return;
+                }
+                if (inne("LI")) { e.preventDefault(); kor(e.shiftKey ? "outdent" : "indent"); synka(); lage(); }
+            }
+        });
         yta.addEventListener("input", synka);
-        yta.addEventListener("keyup", lage);
-        yta.addEventListener("mouseup", lage);
+        document.addEventListener("selectionchange", lage);
         // Klistras något in blir det vanlig text: ingen formatering eller kod från andra program följer med.
         yta.addEventListener("paste", function (e) {
             e.preventDefault();
             document.execCommand("insertText", false, (e.clipboardData || window.clipboardData).getData("text/plain"));
         });
+        try { document.execCommand("defaultParagraphSeparator", false, "p"); } catch (e) { /* äldre webbläsare */ }
         ta.parentNode.insertBefore(ram, ta);
-        ram.appendChild(rad); ram.appendChild(yta); ram.appendChild(ta);
+        ram.appendChild(rad); ram.appendChild(lankRuta); ram.appendChild(tabRad); ram.appendChild(yta); ram.appendChild(ta); ram.appendChild(fot);
         ta.classList.add("mkd-kalla-text");
         ta.removeAttribute("required");  // en dold ruta kan inte visa felet; servern säger till om texten är tom
+        rakna();
         var form = ta.closest("form");
         if (form) form.addEventListener("submit", function () { if (!ram.classList.contains("visar-kalla")) synka(); }, true);
     }

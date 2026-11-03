@@ -40,5 +40,9 @@ def test_texten_redigeras_i_markdown_redigeraren(env):
     assert ta.has_attr("data-mkd") and ta["name"] == "text", "textrutan finns kvar som fältet; redigeraren tar över den"
     js = open(APP_JS, encoding="utf-8").read()
     assert 'querySelectorAll("textarea[data-mkd]")' in js and "contentEditable" in js
-    for knapp in ("Rubrik", "Mellanrubrik", "Fet", "Kursiv", "Punktlista", "Numrerad lista", "Markdown"):
+    # Ikoner och allt i markdown (användaren 2026-11-03): stilar, tecken, listor, citat, kod, avdelare, tabeller, länkar.
+    for knapp in ("Rubrik", "Mellanrubrik", "Underrubrik", "Fet", "Kursiv", "Genomstruken", "Kod i texten", "Länk", "Punktlista",
+                  "Numrerad lista", "Citat", "Kodblock", "Avdelare", "Tabell", "Ny rad under", "Ta bort kolumnen", "Ångra",
+                  "Markdown"):
         assert re.search(r'"%s"' % knapp, js), knapp
+    assert "<blockquote>" in js and "<pre><code>" in js and "~~" in js and "data-just" in js
