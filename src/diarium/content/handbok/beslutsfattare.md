@@ -100,7 +100,7 @@ Det nya beslutet ska skickas till sökanden på nytt. Det som registrerades för
 ## Gallringsbeslut
 AI-stödet föreslår gallring. Du beslutar.
 - **2027–2028:** handlingar ska bevaras i minst sju år, eller får gallras tidigare om det gäller för motsvarande kommunal verksamhet (29 kap. 16 f § skollagen).
-- **Från 2029-01-01, om huvudmannen har fler än 450 barn och elever:** gallring får bara ske med stöd av arkivmyndighetens föreskrifter eller beslut. Arkivmyndighet är kommunen där verksamheten bedrivs. Systemet stoppar gallring utan hänvisning till ett gallringsbeslut.
+- **Från 2029-01-01:** gallring får bara ske med stöd av arkivmyndighetens föreskrifter eller beslut. Arkivmyndighet är kommunen där verksamheten bedrivs. Systemet stoppar gallring utan hänvisning till ett gallringsbeslut.
 - Gallra aldrig handlingar som ingår i ett öppet ärende, en pågående begäran eller en GDPR-begäran.
 
 ## Fastställa dokument

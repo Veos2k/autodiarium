@@ -7,7 +7,7 @@ nar_anvands: En översikt över huvudmannens arkiv: innehåll, ordning, förvari
 # Arkivbeskrivning
 
 ## Syfte
-Beskrivningen ger en översikt över vilka slags handlingar arkivet innehåller och hur det är ordnat. Kravet finns i arkivlagen 6 § 2 och gäller oss från 2029, om vi då har fler än 450 barn och elever. Beskrivningen är ändå nyttig redan från 2027, när offentlighetsprincipen börjar gälla hos oss.
+Beskrivningen ger en översikt över vilka slags handlingar arkivet innehåller och hur det är ordnat. Kravet finns i arkivlagen 6 § 2 och gäller oss från 2029. Beskrivningen är ändå nyttig redan från 2027, när offentlighetsprincipen börjar gälla hos oss.
 
 ## Huvudmannen och verksamheten
 {{huvudman}}, organisationsnummer {{organisationsnummer}}, bedriver förskola och skola i {{kommun}}. Verksamheten består av: {{skolenheter}}.

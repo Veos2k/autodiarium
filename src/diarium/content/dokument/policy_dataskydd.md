@@ -41,7 +41,7 @@ Vi använder tekniska och organisatoriska åtgärder som passar risken. Det hand
 - **återkommande kontroll:** säkerhetskopiorna provläses och loggen verifieras med jämna mellanrum.
 
 ## Från 2029
-Från 2029 gäller arkivlagen hos oss om vi har fler än 450 barn och elever. Vi ska då också skydda arkivet mot förstörelse, skada, tillgrepp och obehörig åtkomst (arkivlagen 6 § 3).
+Från 2029 gäller arkivlagen hos oss. Vi ska då också skydda arkivet mot förstörelse, skada, tillgrepp och obehörig åtkomst (arkivlagen 6 § 3).
 
 ## Uppföljning
 Styrelsen ser över policyn minst en gång per år, och när verksamheten, systemen eller lagen ändras. Dataskyddsombudet följer upp att den följs.

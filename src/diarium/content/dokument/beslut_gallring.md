@@ -18,7 +18,7 @@ Beslutet bestämmer när vi får gallra allmänna handlingar. Gallring betyder a
 Styrelsen för {{huvudman}} beslutar
 1. att vi bevarar allmänna handlingar i minst sju år under 2027 och 2028;
 2. att vi under 2027 och 2028 gallrar tidigare än sju år bara i samma utsträckning som är föreskrivet för motsvarande kommunala verksamhet i {{kommun}}, och att kommunens gallringsbeslut finns i {{gallringsbeslut_kommun}};
-3. att vi från 2029, om vi då har fler än 450 barn och elever, gallrar enligt arkivmyndighetens föreskrifter och beslut, och annars fortsätter att bevara i minst sju år och gallrar tidigare bara som för motsvarande kommunal verksamhet;
+3. att vi från 2029 gallrar enligt arkivmyndighetens föreskrifter och beslut;
 4. att gallring sker per process och handlingstyp enligt informationshanteringsplanen;
 5. att gallringen verkställs av den som har delegation enligt delegationsordningen;
 6. att varje gallring loggas i diariet med vad som gallrades, med stöd av vilket beslut, när och av vem;
