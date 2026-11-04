@@ -8,7 +8,7 @@ from bs4 import BeautifulSoup
 sys.path.insert(0, os.path.dirname(__file__))
 from test_elevarende_p0 import cid, env, logga_in, rader  # noqa: E402,F401
 
-ROLLER = ("ADMIN", "BESLUTSFATTARE", "REVISOR", "EHT", "SYSADMIN")
+ROLLER = ("ADMIN", "BESLUTSFATTARE", "REVISOR", "EHT", "SYSADMIN", "HUVUDMAN")
 
 
 def test_startar_forsta_gangen_och_inte_sedan(env):
@@ -37,7 +37,7 @@ def test_varje_roll_far_sina_steg_och_malen_finns(env):
         d = r.json()
         assert d["roll"] == roll and d["steg"][0]["rubrik"] == "Välkommen till Autodiarium"
         assert tur.ROLL_NAMN[roll] in d["steg"][0]["text"]
-        sida_nu = "/eht" if roll == "EHT" else "/"
+        sida_nu = {"EHT": "/eht", "HUVUDMAN": "/huvudman"}.get(roll, "/")
         for st in d["steg"]:
             sida_nu = st["sida"] or sida_nu
             assert st["rubrik"] and st["text"] and len(st["text"]) < 420, (roll, st["rubrik"])
@@ -58,6 +58,12 @@ def test_rollerna_ser_bara_sina_egna_delar(env):
     logga_in(client, "REVISOR")
     sidor = {s["sida"] for s in client.get("/api/tur").json()["steg"]} - {None}
     assert "/skapa" not in sidor and "/installningar" not in sidor
+    # Huvudmannen får sin egen rundtur, bara med sidor som rollen får öppna (2026-11-04; förut registratorns).
+    logga_in(client, "HUVUDMAN")
+    sidor = {s["sida"] for s in client.get("/api/tur").json()["steg"]} - {None}
+    assert sidor == {"/huvudman", "/elevarenden"}
+    for s_ in sidor:
+        assert client.get(s_).status_code == 200, s_
     logga_in(client, "ADMIN")
     assert "/installningar" not in {s["sida"] for s in client.get("/api/tur").json()["steg"]}, "bara systemadmin"
 

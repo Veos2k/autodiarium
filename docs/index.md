@@ -19,7 +19,6 @@ Swedish words are explained in the [glossary](reference/glossary.md).
 | Document | For | You learn to |
 |---|---|---|
 | [Your first Autodiarium](tutorials/first-run.md) | Operator | Install, try the demo, create a real diarium, register and file a document |
-| [Your first change](tutorials/first-change.md) *(being written)* | Developer | Add a small feature the Autodiarium way, with tests |
 
 ## How-to guides
 
@@ -53,12 +52,21 @@ Swedish words are explained in the [glossary](reference/glossary.md).
 
 | Document | Explains |
 |---|---|
-| [How Autodiarium is built](explanation/architecture.md) *(being written)* | The web server, the MCP server, the AI agent and the language model, and why they are separate |
-| [The legal model](explanation/legal-model.md) *(being written)* | The rules from 2027 in brief, and how Autodiarium follows them |
-| [People decide, the AI proposes](explanation/human-in-the-loop.md) *(being written)* | What the AI may and may not do, and how that is enforced |
-| [Security](explanation/security.md) *(being written)* | Login, confirmation codes, logs, backups and update sources |
-| [Personal data and GDPR](explanation/privacy.md) *(being written)* | For the data protection officer: what personal data Autodiarium holds and how it is protected |
-| [Design decisions](explanation/design-decisions.md) *(being written)* | The most important choices, and why |
+| [How Autodiarium is built](explanation/architecture.md) | The web server, the MCP server, the AI agent and the language model, and why they are separate |
+| [The legal model](explanation/legal-model.md) | The rules from 2027 in brief, and how Autodiarium follows them |
+| [People decide, the AI proposes](explanation/human-in-the-loop.md) | What the AI may and may not do, and how that is enforced |
+| [Security](explanation/security.md) | Login, confirmation codes, logs, backups and update sources |
+| [Personal data and GDPR](explanation/privacy.md) | For the data protection officer: what personal data Autodiarium holds and how it is protected |
+| [Design decisions](explanation/design-decisions.md) | The most important choices, and why |
+
+## For developers and agents
+
+- [AGENTS.md](../AGENTS.md): how every change is made here: tests first, the conventions checklist, deploy to the demo.
+  A developer tutorial (*Your first change*) is not written yet; AGENTS.md section 3 is the short version.
+- [Recovery guide for the development machine](ATERSTALL.md).
+- [Legal questions for a lawyer](juridik/kontrollista.md): provisions and statements that a lawyer should check.
+- [Revision i diariet](explanation/revision.md) (Swedish): research behind the auditor's page.
+- Plans: `docs/plan/`, one file per piece of work, with its rules and status.
 
 ## Older documents
 

@@ -29,7 +29,7 @@ Ingen får behandla personuppgifter utan att en uppgift kräver det. Behörighet
 - Avsändare och mottagare kan döljas i diariet när det behövs för att resten av diariet ska kunna visas.
 - Vid utlämnande maskas uppgifter som omfattas av sekretess. Varje maskning har ett lagrum.
 - Tillgången till diariet styrs av roller. Bara den som behöver en uppgift för sitt arbete kommer åt den.
-- Alla ändringar, beslut, utlämnanden och gallringar loggas. Loggen går inte att ändra i efterhand.
+- Alla ändringar, beslut, utlämnanden och gallringar loggas. Loggen är en kedja där varje rad bygger på raden före, så en ändring i efterhand syns när loggen kontrolleras.
 - Säkerhetskopior skyddas. Den kopia som lämnar huset är krypterad, och nyckeln stannar hos oss.
 - AI-stödet föreslår text, klassning och maskning. En människa granskar och beslutar. AI-stödet fattar inga beslut och lämnar inte ut något.
 
@@ -41,7 +41,7 @@ Vi använder tekniska och organisatoriska åtgärder som passar risken. Det hand
 - **återkommande kontroll:** säkerhetskopiorna provläses och loggen verifieras med jämna mellanrum.
 
 ## Från 2029
-Från 2029 gäller arkivlagen hos oss. Vi ska då också skydda arkivet mot förstörelse, skada, tillgrepp och obehörig åtkomst (arkivlagen 6 § 3).
+Från 2029 gäller arkivlagen hos oss om vi har fler än 450 barn och elever. Vi ska då också skydda arkivet mot förstörelse, skada, tillgrepp och obehörig åtkomst (arkivlagen 6 § 3).
 
 ## Uppföljning
 Styrelsen ser över policyn minst en gång per år, och när verksamheten, systemen eller lagen ändras. Dataskyddsombudet följer upp att den följs.

@@ -51,7 +51,7 @@ The local model (Strata on port 8080) belongs to the autodiarium app (AI-stödet
 
 | What | Where |
 |---|---|
-| Plans and their rules | `docs/plan/` — current: `2026-10-21_elevarende.md` |
+| Plans and their rules | `docs/plan/` — the student cases: `2026-10-21_elevarende.md` and `2026-10-21_eht.md`; the newest plans are the ones with the latest dates |
 | HTTP routes | `src/diarium/api.py` (JSON/POST), `src/diarium/ui.py` (pages) |
 | Business rules | `src/diarium/service.py` |
 | Idag page: "Väntar på dig" | `src/diarium/guide.py` → `att_gora()`; "Allt som pågår": `src/diarium/idag.py` |
@@ -61,7 +61,7 @@ The local model (Strata on port 8080) belongs to the autodiarium app (AI-stödet
 | Route list (docs gate) | `docs/reference/http-api.md` — `tests/test_docs.py` fails if a route is missing |
 | Data model docs | `docs/reference/data-model.md` |
 | Law texts | `docs/lagkallor/*.txt` (quote these, not memory) |
-| Demo seed and users | `tests/seed_demo.py` — Rita Registrator (ADMIN), Bo Beslutsfattare (BESLUTSFATTARE, may decide), Rut Revisor (REVISOR), Sam Systemadmin (SYSADMIN) |
+| Demo seed and users | `tests/seed_demo.py` — Rita Registrator (ADMIN), Bo Beslutsfattare (BESLUTSFATTARE, may decide), Rut Revisor (REVISOR), Sam Systemadmin (SYSADMIN), Eva Elevhälsa (EHT), Hugo Huvudman (HUVUDMAN) |
 
 ---------------------------------------------------------------------------------------------------------------
 ## 3. How to make a change (follow in order)
@@ -85,8 +85,8 @@ If you fail three times on the same error: stop, write what you tried, and ask.
 ```bash
 # focused (seconds)
 PATH=.venv/bin:$PATH .venv/bin/python -m pytest tests/test_elevarende_p0.py tests/test_elevarende_vagar.py -q
-# full suite (about 14 minutes; senior only; .venv/bin must be on PATH for the CLI tests)
-PATH=.venv/bin:$PATH nohup .venv/bin/python -m pytest -q > /tmp/natt/full.log 2>&1 &
+# full suite (about 4 minutes; senior only; .venv/bin must be on PATH for the CLI tests)
+PATH=.venv/bin:$PATH timeout 1500 .venv/bin/python -m pytest -q -p no:cacheprovider > /tmp/natt/full.log 2>&1
 ```
 
 Fixtures: `env` (seeded demo DB + TestClient) and `logga_in(client, roll)` from `tests/test_ui_flows.py`.
@@ -114,7 +114,9 @@ Idag assertions: `soup.find(id="att-gora")` (Väntar på dig) and `soup.find(id=
 - [ ] An audit row via `logg(...)` for every change. **No personal names in the audit row.**
 - [ ] No inline JavaScript. Forms use `hx-post` + `hx-disabled-elt`.
 - [ ] Swedish UI text: short sentences, common words, no names in examples. Jinja has no `str()`: use `| string`.
-- [ ] Dates in templates: `(x | datum).split(" ")[0]` for a day.
+- [ ] Dates in templates: `x | dag` for a day, `x | datum` for a day and a time.
+- [ ] New modules: a row in `docs/reference/code-map.md`. New tables or columns: `db.SCHEMA`, the migration in `db.py` and `docs/reference/data-model.md`. New settings: `docs/reference/configuration.md`. Role changes: `docs/reference/roles.md`.
+- [ ] Public POST routes (no login): the CSRF exception in `api.py`. Routes for EHT or HUVUDMAN: `EHT_VAGAR` / `HUVUDMAN_VAGAR` in `auth.py`.
 
 ---------------------------------------------------------------------------------------------------------------
 ## 6. Decisions and memory
@@ -131,6 +133,7 @@ Idag assertions: `soup.find(id="att-gora")` (Väntar på dig) and `soup.find(id=
 git push origin master
 cd ~/projects/autodiarium-demo && git fetch -q && git checkout -q --detach origin/master
 systemctl --user restart autodiarium-demo-web autodiarium-demo-watch autodiarium-demo-agent autodiarium-demo-mcp
+curl -s https://alien.1-up.se/halsa
 systemctl --user is-active autodiarium-demo-web autodiarium-demo-watch autodiarium-demo-agent autodiarium-demo-mcp
 ```
 Then check the change on https://alien.1-up.se (log in as the right role). Always restart after deploying.

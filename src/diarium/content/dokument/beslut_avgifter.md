@@ -27,7 +27,7 @@ Beloppen i punkt 1 kommer från inställningarna i diariet när beslutet skrevs 
 Att ta betalt för en kopia får inte bli ett hinder för att ta del av en allmän handling. Den som inte vill betala kan alltid läsa handlingen på plats hos oss, utan avgift.
 
 ## Från 2029
-Från 2029 gäller 2 kap. 15 och 16 §§ tryckfrihetsförordningen för oss i stället. De innebär samma sak: att läsa på stället är gratis, och en avskrift eller kopia lämnas mot en fastställd avgift.
+Från 2029 gäller 2 kap. 15 och 16 §§ tryckfrihetsförordningen för oss i stället, om vi har fler än 450 barn och elever (en mindre huvudman följer 29 kap. 16 b § skollagen även efter 2028). De innebär samma sak: att läsa på stället är gratis, och en avskrift eller kopia lämnas mot en fastställd avgift.
 
 ## Översyn
 Beslutet ses över när regeringen meddelar föreskrifter om avgifter, och när beloppen i diariet ändras.

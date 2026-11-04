@@ -187,3 +187,26 @@ def test_revisor_ser_ihp_och_registreringstid(env):
     assert r.status_code == 200 and "Informationshanteringsplan" in r.text
     t = client.get("/granskning?fran=2020-01-01&till=2030-12-31&antal=2&seed=1").text
     assert "Registrerad" in t and "Ej relevant" in t and 'href="/ihp"' in t
+
+
+def test_revisor_sparar_granskning_via_formularet(env):
+    """Genomgången 2026-11-04: Spara bedömningen gav 403 i webbläsaren (vanligt formulär utan CSRF-koden) och 500
+    efteråt (RedirectResponse saknades). Formuläret går nu via htmx, som skickar koden."""
+    from bs4 import BeautifulSoup
+    client, db = env
+    logga_in(client, "REVISOR")
+    sida = BeautifulSoup(client.get("/granskning?antal=3&seed=7").text, "html.parser")
+    form = sida.select_one("form.granskning-checklista")
+    assert form is not None and form.get("hx-post") == "/granskning/spara"
+    hid = form.select_one("input[name=handling_id]")["value"]
+    csrf = {"X-CSRF": client.cookies.get("csrf", "")}
+    r = client.post("/granskning/spara", data={"handling_id": hid, "seed": "7", "check_1": "OK", "kommentar": "Bra"},
+                    headers=csrf, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"].startswith("/granskning?")
+    n = sqlite3.connect(db).execute("SELECT COUNT(*) FROM audit_logg WHERE atgard = 'BEDOMNING' AND rad_id = ?",
+                                    (str(hid),)).fetchone()[0]
+    assert n == 1
+    # Negativt (T3): registratorn får inte spara en granskning.
+    logga_in(client, "ADMIN")
+    r = client.post("/granskning/spara", data={"handling_id": hid}, headers={"X-CSRF": client.cookies.get("csrf", "")})
+    assert r.status_code == 403

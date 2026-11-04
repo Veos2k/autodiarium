@@ -58,7 +58,7 @@
             {% else %}<p class="tom-text">Visas inte. Den är inte granskad, inte allmän, eller har sekretess som inte är prövad.</p>{% endif %}
         </div>
     </div>
-    <form method="post" action="/granskning/spara" class="granskning-checklista">
+    <form method="post" action="/granskning/spara" hx-post="/granskning/spara" hx-disabled-elt="find button" class="granskning-checklista">
         <input type="hidden" name="handling_id" value="{{ h.id }}">
         <input type="hidden" name="seed" value="{{ seed }}">
         <table>

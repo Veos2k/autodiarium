@@ -1572,6 +1572,19 @@ def _verkstall_gallring(conn, handling_ids, orsak, aktor, store=None):
                     pass
 
 
+def _yngre_an_sju_ar(conn, hid):
+    """Har det gått mindre än sju år sedan handlingen kom in eller upprättades? Då gallras den aldrig, oavsett planen
+    (29 kap. 16 f § skollagen; beslut_gallring). Genomgången 2026-11-04: förut räknades bara inkom_at, så en upprättad
+    handling utan inkom_at saknade spärren, och förslaget till gallring kontrollerade den inte alls."""
+    r = conn.execute("SELECT COALESCE(inkom_at, upprattad_at) FROM handling WHERE id = ?", (hid,)).fetchone()
+    if not r or not r[0]:
+        return False
+    dt = datetime.fromisoformat(r[0])
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=ZoneInfo("Europe/Stockholm"))
+    return stockholm_now() - dt < timedelta(days=365 * 7)
+
+
 def gallra(conn, handling_ids, beslut_id, store=None, aktor=("SYSTEM", None)):
     """Gallra handlingar. Kräver beslut_id. Refuserar om bevaras_till ej passerat."""
     if not beslut_id:
@@ -1612,16 +1625,8 @@ def gallra(conn, handling_ids, beslut_id, store=None, aktor=("SYSTEM", None)):
             raise ValueError(
                 f"handling {hid} kan inte gallras före bevaras_till {bevaras_till}"
             )
-        # Kontrollera att minst 7 år har gått sedan inkom_at
-        row2 = conn.execute(
-            "SELECT inkom_at FROM handling WHERE id = ?", (hid,)
-        ).fetchone()
-        if row2 and row2["inkom_at"]:
-            inkom_dt = datetime.fromisoformat(row2["inkom_at"])
-            if inkom_dt.tzinfo is None:
-                inkom_dt = inkom_dt.replace(tzinfo=ZoneInfo("Europe/Stockholm"))
-            if (stockholm_now() - inkom_dt) < timedelta(days=365 * 7):
-                raise ValueError(f"handling {hid} kan inte gallras före 7 år")
+        if _yngre_an_sju_ar(conn, hid):
+            raise ValueError(f"handling {hid} kan inte gallras före 7 år")
 
     # Verkställ gallringen
     _verkstall_gallring(conn, handling_ids, f"beslut {beslut_id}", aktor, store)
@@ -3011,6 +3016,8 @@ def gallring_foresla(conn, handling_ids, aktor=("AI", None),
             dt = dt.replace(tzinfo=ZoneInfo("Europe/Stockholm"))
         if stockholm_now() < dt:
             raise ValueError(f"handling {hid} kan inte gallras före {row['bevaras_till']}")
+        if _yngre_an_sju_ar(conn, hid):
+            raise ValueError(f"handling {hid} kan inte gallras före 7 år")
 
     with conn:
         logg(conn, aktor[0], "CREATE", "gallringsforslag", str(handling_ids),

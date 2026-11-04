@@ -105,6 +105,14 @@ Changed in the browser by a registrar, unless the table says otherwise. Every ch
 |---|---|---|
 | `huvudman_namn`, `huvudman_orgnr`, `huvudman_postadress`, `huvudman_besoksadress`, `huvudman_oppettider`, `huvudman_epost`, `huvudman_telefon`, `huvudman_dso`, `huvudman_kommuner`, `huvudman_enheter`, `huvudman_utbyten` | Inställningar → Huvudman | The operator's details. Used in decisions, replies, the information management plan and the public help pages. |
 | `avgift_kopia_kr_per_sida`, `avgift_fri_sidor`, `swish_nummer` | Inställningar → Avgifter för kopior | The fee for copies set by the board. Empty: no fee. |
+| `avgift_grund_kr` | Inställningar → Avgifter för kopior | The fee when the free pages are passed (the state's rule: 50 kronor for page 10, then 2 kronor per page). Empty: the price per page. |
+| `mal_utan_sekretess_dagar`, `mal_med_sekretess_dagar` | Inställningar → Tidsmål för begäran | The school's own target, in working days, for a request without and with a confidentiality assessment (0 = the same working day). Default `2` for both. A goal, not the law: the law says within reasonable time (29 kap. 16 a § skollagen, 2027–2028) and, from 2029, at once or promptly (2 kap. 15–16 §§ TF). |
+| `portal` | Inställningar → Öppet diarium | `av` (default) or `pa`: the public diary `/oppet`, without login. |
+| `sekretess_tid`, `ai_arbetstid_fran`, `ai_arbetstid_till` | Inställningar → AI-stödets arbetstid | When the AI assesses confidentiality in new documents: `direkt` (default, at intake) or `arbetstid` (only between the two times, `HH:MM`, for example at night). A person can always ask for it at once. |
+| `brave_api_key` | Inställningar → AI-stödet → Webbsökning (system administrator) | A Brave Search key (a secret). It is tried first, never shown again and never written to the log. Used before the environment variable `BRAVE_API_KEY`. |
+| `smtp_host`, `smtp_port`, `smtp_user`, `smtp_pass`, `smtp_from`, `publik_url`, `imap_pa`, `imap_host` | Inställningar → E-post (SMTP) | The same values as the environment variables under *E-post out* and *Intake*. The environment wins. `imap_pa` `1`: read the mail that comes to the diary's address. The password is never shown again. |
+| `inlamningsmappar` | Inställningar → Inlämningsmappar | The intake folders as JSON: path, description (a hint to the AI), channel, time, keep the file, active. |
+| `eht_anmalan` | No page (set in the database) | `av` closes the report form `/anmal`. Empty or anything else: open. |
 | `kammarratt` | Inställningar → Kammarrätt för överklaganden | The court of appeal named in appeal instructions, the dismissal decision, the cover letter and the public help. Default (empty) `Kammarrätten i Stockholm`: the school is in Ekerö kommun, Stockholms län, within the district of Förvaltningsrätten i Stockholm (förordningen (1977:937)). Up to 100 characters. |
 | `eht_anmal_doman` | Inställningar → Elevhälsan → Anmälningar till huvudmannen → Anmälan till elevhälsan: bara e-postadresser på domänen | A domain, for example `birkaskolan.se` (user decision 2026-11-01). `/anmal` accepts only reporters' addresses on it, and the form's example uses it. Empty (default): any address; the reporter still verifies it with a link (`eht_utkast.py`). |
 | `auto_godkann` | Inställningar → AI-stödet → Godkänna automatiskt | `av` (default) or `pa`. `pa`: the AI's suggestions are approved at once for everything that comes in or is created (`granskad_av` = `AI-stödet (automatiskt)`, `handling.auto_godkand_at`). Such a document is not shown in the open diary until a person approves it, and a release always goes through a person's prövning. Documents saved by the student health forms in a student case (`service.eht_formular_handling`) are always approved this way, whatever the setting (user decision 2026-10-28). |
@@ -129,7 +137,10 @@ Autodiarium manages these itself; they cannot be set through the API: `ai_puls` 
 `schema_senast` (when the schedule last ran), `lagwiki_senast_koll` and `fts_version`,
 `skolregister_senast` (the numbers and the time of the last fetch from Google),
 `infomentor_senast` (the numbers and the time of the last import of guardians from InfoMentor) and `eht_natt_senast`
-(the day the night job for the student health team last ran).
+(the day the night job for the student health team last ran), `imap_senaste_uid` and `imap_lage` (the last mail read and
+the state of the mail intake), `inlamningsmappar_lage` and `inlamningsmappar_tidigare` (the state of each intake folder,
+and folders removed from the list), `antal_barn_elever`, and the one-time markers `bevaras_alltid_rattat`,
+`avgift_standard_satt`, `elevarende_sekretess_satt` and `klagomal_olycka_ut` (a migration has run once).
 
 ### Operator size (`huvudman_storlek`)
 

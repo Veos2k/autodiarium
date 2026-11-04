@@ -274,6 +274,27 @@ def test_gallra_krav_beslut(db):
         gallra(db, [hid], None)
 
 
+def test_gallra_sju_ar_galler_ocksa_upprattade(db):
+    """Genomgången 2026-11-04: spärren på sju år (29 kap. 16 f § skollagen) räknades bara från inkom_at, så en upprättad
+    handling (bara upprattad_at) med en kort bevarandetid gick att gallra för tidigt."""
+    nu = stockholm_now()
+    db.execute("INSERT INTO handling (upprattad_at, bevaras_till, beskrivning, riktning) VALUES (?, ?, 'Test', 'UPPRATTAD')",
+               ((nu - timedelta(days=365 * 3)).isoformat(), (nu - timedelta(days=1)).date().isoformat()))
+    db.commit()
+    hid = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+    db.execute("INSERT INTO beslut (arende_id, typ, beslutsfattare, beslutat_at) VALUES (1, 'GALLRING', 'admin', ?)",
+               (nu.isoformat(),))
+    db.commit()
+    bid = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+    with pytest.raises(ValueError, match="före 7 år"):
+        gallra(db, [hid], bid)
+    assert db.execute("SELECT gallrad_at FROM handling WHERE id = ?", (hid,)).fetchone()[0] is None
+    # AI-stödets förslag till gallring har samma spärr.
+    from diarium.service import gallring_foresla
+    with pytest.raises(ValueError, match="före 7 år"):
+        gallring_foresla(db, [hid])
+
+
 def test_gallra_ok(db, store):
     """Gallra ska lyckas om bevaras_till passerat."""
     db.execute("""

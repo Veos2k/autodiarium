@@ -6,7 +6,7 @@ Den här informationen lämnar vi enligt artikel 13 och 14 i dataskyddsförordni
 {{huvudman}}, organisationsnummer {{orgnr}}. Dataskyddsombud: {{kontaktperson_dso}}.
 
 ## Varför vi behandlar uppgifterna
-- Vi måste registrera eller hålla ordning på allmänna handlingar, lämna ut dem efter sekretessprövning och bevara dem. Det följer av offentlighets- och sekretesslagen, skollagen och från 2029 arkivlagen.
+- Vi måste registrera eller hålla ordning på allmänna handlingar, lämna ut dem efter sekretessprövning och bevara dem. Det följer av offentlighets- och sekretesslagen, skollagen och från 2029 arkivlagen om vi har fler än 450 barn och elever.
 - Rättslig grund: rättslig förpliktelse (artikel 6.1 c) och uppgift av allmänt intresse (artikel 6.1 e).
 
 ## Vilka uppgifter

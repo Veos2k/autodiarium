@@ -52,7 +52,7 @@ The important columns are explained; the others are named. Times are ISO 8601 st
 
 Users. `roll` is `SYSADMIN`, `ADMIN`, `BESLUTSFATTARE`, `REVISOR`, `EHT` or `HUVUDMAN` (the governing body, 2026-10-24; see [roles](roles.md)). `token_hash` is the SHA-256 of the login code. `far_besluta = 1` when the person is in the delegation decision in force.
 
-All columns: `id`, `namn`, `epost`, `roll`, `passkeys`, `aktiv`, `delegation_ref`, `token_hash`, `far_besluta`, `guide`, `tema`, `datumformat`, `tur_klar_at` (when the person finished or closed the guided tour; empty: it starts by itself at the next page view, `tur.py`), `epost_ny` and `epost_paminn` (1: the person wants an e-mail when something new waits for them, and a daily reminder about what is overdue), `epost_paminn_at` (the day the last reminder check ran, `epostnotis.py`)
+All columns: `id`, `namn`, `epost`, `roll`, `aktiv`, `delegation_ref`, `token_hash`, `far_besluta`, `guide`, `tema`, `datumformat`, `tur_klar_at` (when the person finished or closed the guided tour; empty: it starts by itself at the next page view, `tur.py`), `epost_ny` and `epost_paminn` (1: the person wants an e-mail when something new waits for them, and a daily reminder about what is overdue), `epost_paminn_at` (the day the last reminder check ran, `epostnotis.py`), `rorelse` (`PA`, `AV` or empty: as the theme says), `notiser_lasta_at` (when the person last clicked Markera som lästa; older role notices are hidden), `losen_hash` (the password, only as a hash; login is e-mail and password plus a code or link from the e-mail, see `inlogg_steg2`), `aterhall_epost` (a second address for a lost password), `epost_verifierad_at` and `aterhall_verifierad_at` (when each address was verified), `aktiverad_at` (when the person set a password the first time; until then the account is not active). An old database may still have the unused column `passkeys`
 
 
 ### `ui_minne`
@@ -144,6 +144,12 @@ migration (`installning` key `klagomal_olycka_ut`) invited the EHT users who wer
 
 All columns: `arende_id`, `anvandare_id`, `inbjuden_av`, `inbjuden_at`
 
+### `arende_lank`
+
+A cross-reference between cases (`overklagande.py`). `typ` `OVERKLAGANDE_AV`: `from_id` is the appeal's case and `till_id` the case with the decision. `RELATERAT` applies both ways.
+
+All columns: `id`, `from_id`, `till_id`, `typ`, `skapad_at`, `skapad_av`
+
 ### `anmal_komplettering`
 
 Follow-up questions to the staff member who reported through `/anmal` (`eht_komplettera.py`, user decision 2026-10-26).
@@ -227,7 +233,7 @@ A request for official documents (TF) or personal data (GDPR).
 | `legitimation_kontrollerad_av`, `legitimation_kontrollerad_at` | ID checked when secret documents are collected or read on site: who and when, never the ID number |
 | `tilldelad_id` | The person the request is assigned to |
 
-All columns: `id`, `arende_id`, `mottagen_at`, `kanal`, `begaran_text`, `kalla_handling_id`, `sokande`, `sokande_kontakt`, `onskad_form`, `tidsmal_at`, `status`, `expedierad_at`, `avgift_kr`, `identitet_verifierad`, `lamnad_at`, `kontroll_notering`, `sokord`, `kommentar`, `ai_forslag_at`, `ai_sokord`, `ai_fel`, `tilldelad_id`, `svar_handling_id`, `svar_epost_at`, `ombud_namn`, `ombud_foretrader`, `fullmakt_handling_id`, `fullmakt_kontrollerad_av`, `fullmakt_kontrollerad_at`, `adress_kontrollerad_at`, `leverans_skickad_at`, `mottagningsbevis_at`, `mottagningsbevis_handling_id`, `legitimation_kontrollerad_av`, `legitimation_kontrollerad_at`
+All columns: `id`, `arende_id`, `mottagen_at`, `kanal`, `begaran_text`, `kalla_handling_id`, `sokande`, `sokande_kontakt`, `onskad_form`, `tidsmal_at`, `status`, `expedierad_at`, `avgift_kr`, `identitet_verifierad`, `lamnad_at`, `kontroll_notering`, `sokord`, `kommentar`, `ai_forslag_at`, `ai_sokord`, `ai_fel`, `tilldelad_id`, `svar_handling_id`, `svar_epost_at`, `ombud_namn`, `ombud_foretrader`, `fullmakt_handling_id`, `fullmakt_kontrollerad_av`, `fullmakt_kontrollerad_at`, `adress_kontrollerad_at`, `leverans_skickad_at`, `mottagningsbevis_at`, `mottagningsbevis_handling_id`, `legitimation_kontrollerad_av`, `legitimation_kontrollerad_at`, `ai_sokplatser` (where the AI suggests looking), `svar_utkast` (the reply being written), `ingar_av` (the person who searched and found nothing: they may not also send the reply "inget finns", `api._far_skicka`), `sokning_intygad_av`, `sokning_intygad_at` and `sokning_platser` (who certified that the search is complete, when, and where they looked), `tillbaka_at`, `tillbaka_av` and `tillbaka_skal` (sent back from the assessment to Samla handlingar, with the reason), `postadress` (the address for a registered letter)
 
 ### `overklagande`
 
@@ -252,7 +258,7 @@ An appeal of a decision to refuse or mask (`overklagande.py`). One row per appea
 
 The documents that answer a request, with the assessment for each (`status`, `lagrum`, `motivering`) and who proposed it (`kalla`: `AI` or `ANVANDARE`).
 
-All columns: `begaran_id`, `handling_id`, `status`, `lagrum`, `motivering`, `kalla`, `skal`, `tillagd_av`, `tillagd_at`
+All columns: `begaran_id`, `handling_id`, `status`, `lagrum`, `motivering`, `kalla`, `skal`, `tillagd_av`, `tillagd_at`, `ai_granskad_at`, `ai_passar` (`JA`, `NEJ` or `OSAKER`: does a document a person added belong to the request) and `ai_kommentar` (the AI's note, for example sensitive details that may need masking)
 
 ### `begaran_kommentar`
 
@@ -282,7 +288,9 @@ All columns: `handling_id`, `arende_id`, `lankad_at`
 
 Delegation decisions: `UTKAST` (draft), `GALLER` (in force), `UPPHORD` (ended by a newer decision) or `BORTTAGET` (a deleted draft). `personer` is the JSON list of people; `handling_id` is the registered signed copy.
 
-All columns: `id`, `status`, `personer`, `galler_fran`, `skapad_av`, `skapad_at`, `utkast_sha`, `handling_id`, `registrerad_av`, `registrerad_at`
+`typ` is `DELEGATION` or `ATERKALLELSE` (a decision that takes the right away from some people). `borttagen_at` is when a draft was deleted, and `ersatt_i_arende` the case number of the decision that made a draft out of date (the diary deleted it).
+
+All columns: `id`, `typ`, `status`, `personer`, `galler_fran`, `skapad_av`, `skapad_at`, `utkast_sha`, `handling_id`, `registrerad_av`, `registrerad_at`, `borttagen_at`, `ersatt_i_arende`
 
 ### `fil`
 
@@ -296,6 +304,12 @@ A file of a document. Append-only: a trigger stops deletes and changes, except t
 | `extraherad_text` | The text, for search |
 
 All columns: `id`, `handling_id`, `sha256`, `mime`, `storlek`, `ursprungsnamn`, `roll`, `harledd_fran`, `extraherad_text`, `ocr_konfidens`, `skapad_at`
+
+### `mapp_fil`
+
+The files `diarium-watch` has read in the intake folders, so the same file is never registered twice (2026-10-19).
+
+All columns: `sokvag`, `storlek`, `mtime`, `sha256`, `handling_id`, `hamtad_at`
 
 ### `godkannande`
 
@@ -327,7 +341,7 @@ A document: one row per registered document. The number (`lopnr`/`id`) is never 
 | `makulerad_at` | When it was voided, with the reason in `makulerad_orsak` |
 | `datum_osaker` | `1` when the date of receipt is not known for sure |
 
-All columns: `id`, `arende_id`, `lopnr`, `riktning`, `allman_status`, `inkom_at`, `upprattad_at`, `kanal`, `avsandare`, `mottagare`, `beskrivning`, `sekretess_lagrum`, `sekretess_falt`, `process_kod`, `kalla_ref`, `granskad_av`, `granskad_at`, `bevaras_till`, `gallrad_at`, `fts`, `embedding`, `datum_osaker`, `makulerad_at`, `makulerad_orsak`, `auto_godkand_at`
+All columns: `id`, `arende_id`, `lopnr`, `riktning`, `allman_status`, `inkom_at`, `upprattad_at`, `kanal`, `avsandare`, `mottagare`, `beskrivning`, `sekretess_lagrum`, `sekretess_falt`, `process_kod`, `kalla_ref`, `granskad_av`, `granskad_at`, `bevaras_till`, `gallrad_at`, `fts`, `embedding`, `datum_osaker`, `makulerad_at`, `makulerad_orsak`, `auto_godkand_at`, `ai_sakerhet` and `ai_sakerhet_skal` (how sure the AI is of its suggestion: `GRON`, `GUL` or `ROD`, with the reasons), `sekretess_ai_at` (when the AI suggested confidentiality; empty: not yet) and `sekretess_ai_begard_at` (someone asked for it now, outside the AI's working hours), `handlingstyp` (the type of document in the information management plan; it sets the retention), `inlamning` (the description of the intake folder the file came from, a hint to the AI), `upprattad_av` (who at the school wrote a document the school drew up; such a document has no sender)
 
 ### `handling_tagg`
 
@@ -346,6 +360,12 @@ All columns: `id`, `version_id`, `typ`, `status`, `fraga`, `plan_hash`, `resulta
 Versions of the information management plan: `UTKAST` (draft), `GALLER` (adopted, in force) or `ERSATT` (replaced), the plan as JSON, who adopted it, and whether findings of the AI review were accepted.
 
 All columns: `id`, `skapad_at`, `skapad_av`, `kalla`, `status`, `plan_json`, `handling_id`, `fastslagen_at`, `fastslagen_av`, `granskning_accepterad`
+
+### `styrdokument`
+
+The governing documents the board adopts (`styrdokument.py`, 2026-10-17). One row per version. `nyckel` is the document (`plan_krankande`, `beslut_gallring` …), `status` is `UTKAST` (waits for signing), `GALLER` (in force), `ERSATT` (replaced by a newer version) or `BORTTAGET` (a deleted draft). `text_md` is the text that was signed (empty for a document written and signed outside the diary). `utkast_sha` is the SHA-256 of the PDF for signing, so the unsigned draft cannot be registered. `handling_id` is the registered signed document, `signering` `DIGITAL` or `PAPPER`. `ref_id` points to the information management plan version for `nyckel = 'ihp'`. All documents in force are public on `/styrdokument`, except a personuppgiftsbiträdesavtal unless the setting `publicera_personuppgiftsbitradesavtal` is `pa` (2026-11-03).
+
+All columns: `id`, `nyckel`, `status`, `text_md`, `ref_id`, `skapad_at`, `skapad_av`, `utkast_sha`, `handling_id`, `signering`, `registrerad_at`, `registrerad_av`
 
 ### `installning`
 
@@ -377,6 +397,12 @@ A masking box on a page of a file (`x0`–`y1` in PDF points). `status`: `FORSLA
 
 All columns: `id`, `fil_id`, `sida`, `x0`, `y0`, `x1`, `y1`, `lagrum`, `kalla`, `status`, `beslut_id`, `skapad_av`
 
+### `sekretess_kontroll`
+
+The AI's check before a person changes a document's confidentiality marking (Låt AI-stödet kontrollera). `fore` and `efter` are the marking before and after, `skal` the person's reason, `ai_instammer` and `ai_kommentar` the AI's answer. `anvand_at` is set when the change is saved with this check; a check is used once.
+
+All columns: `id`, `handling_id`, `anvandare_id`, `fore`, `efter`, `skal`, `ai_instammer`, `ai_kommentar`, `skapad_at`, `anvand_at`
+
 ### `notis`
 
 Notices to a role or a person, shown in the bell.
@@ -385,16 +411,18 @@ All columns: `id`, `ts`, `roll`, `handling_id`, `skal`, `lank`, `lest`, `anvanda
 
 ### `person`
 
-The school register: students and staff, fetched from Google Workspace (`skolregister.py`, Settings → School register) or
-the demo school (`kalla = 'DEMO'`). The fetch never deletes a row: a person who is no longer in Google gets `aktiv = 0`,
+The school register: students, staff and guardians. Students and staff are fetched from Google Workspace (`skolregister.py`, Settings → School register) or
+the demo school (`kalla = 'DEMO'`). Guardians are not in Google: they are imported from InfoMentor (`kalla = 'INFOMENTOR'`) or added by hand on the student card (`kalla = 'MANUELL'`). The fetch never deletes a row: a person who is no longer in Google gets `aktiv = 0`,
 so the student card and earlier cases stay readable. Every view of a card is logged (`READ`, table `person`, no name).
 The card never shows records from the school nurse or psychologist (patientdatalagen).
 
 | Column | Meaning |
 |---|---|
-| `typ` | `ELEV` or `PERSONAL` |
+| `typ` | `ELEV`, `PERSONAL` or `VARDNADSHAVARE` |
 | `kalla`, `extern_id` | Where the row comes from (`GOOGLE`, `DEMO`) and its id there. Unique together |
 | `epost`, `namn` | E-mail address and full name |
+| `fornamn`, `efternamn` | Given and family name (each can have several words, from Google `givenName` and `familyName`). Used to link a name in a report to a person |
+| `telefon` | A guardian's phone number |
 | `klass` | A student's class: the innermost organisational unit in Google, or the department field |
 | `titel` | A staff member's title |
 | `aktiv` | `1` while the person is in the register |
@@ -402,7 +430,7 @@ The card never shows records from the school nurse or psychologist (patientdatal
 | `skydd` | `1` if the person has protected personal data (confidentiality marking or protected registration). Only yes or no; never the kind, the reason or an address. Never shown to the auditor or the chat |
 | `synkad_at` | When the row was last fetched (ISO time) |
 
-All columns: `id`, `typ`, `kalla`, `extern_id`, `epost`, `namn`, `klass`, `titel`, `aktiv`, `synkad_at`, `skydd`, `kon`
+All columns: `id`, `typ`, `kalla`, `extern_id`, `epost`, `namn`, `fornamn`, `efternamn`, `telefon`, `klass`, `titel`, `aktiv`, `synkad_at`, `skydd`, `kon`
 
 ### `person_mentor`
 
@@ -410,6 +438,12 @@ Which staff member is a student's mentor. Built from the Google groups whose add
 `google_mentor_prefix` (standard `mentor`). Rebuilt at every fetch.
 
 All columns: `elev_id`, `mentor_id`, `kalla`
+
+### `person_vardnadshavare`
+
+A student's guardians. `kalla` is `INFOMENTOR` (the import rebuilds these rows each time) or `MANUELL` (added on the student card).
+
+All columns: `elev_id`, `vh_id`, `kalla`
 
 ### `process`
 
@@ -430,6 +464,18 @@ Login sessions. `id_hash` is the SHA-256 of the cookie. Never exported.
 `visa_som`: the user the system administrator is viewing the app as (read only), or `NULL`.
 
 All columns: `id_hash`, `anvandare_id`, `skapad_at`, `senast_at`, `visa_som`
+
+### `aktivering`
+
+One-time links and codes for setting a password, logging in and recovering an account (2026-10-12). The link or code is stored only as a hash. `typ` is `LANK` or `KOD`; `gjord_for` is `LOSEN`, `INLOGGNING` or `ATERHALL`. `forsoek` counts wrong tries.
+
+All columns: `id`, `anvandare_id`, `typ`, `epost`, `hash`, `gjord_for`, `skapad_at`, `foresl_at`, `forbrukad_at`, `forsoek`
+
+### `inlogg_steg2`
+
+The second step of a password login: a code or a link from the e-mail (two-factor, 2026-10-15). `webblasare_hash` binds the step to the browser where the password was typed. Only hashes are stored.
+
+All columns: `id`, `anvandare_id`, `webblasare_hash`, `kod_hash`, `lank_hash`, `skapad_at`, `forbrukad_at`, `forsoek`
 
 ### `tagg`
 

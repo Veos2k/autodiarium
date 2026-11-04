@@ -21,7 +21,17 @@ Dokumenterar behandlingen av personuppgifter i diariet.
 - **Mottagare:** behöriga anställda; allmänheten efter sekretessprövning; myndigheter enligt lag; personuppgiftsbiträden.
 - **Överföring till tredje land:** ingen i diariet självt. För säkerhetskopiorna, se nedan.
 - **Lagringstid:** enligt informationshanteringsplanen.
-- **Säkerhet:** personlig inloggning, roller, bekräftelse vid beslut, loggning med hashkedja, krypterade säkerhetskopior.
+- **Säkerhet:** personlig inloggning (med en kod från e-posten när någon loggar in med lösenord), roller, bekräftelse vid beslut, loggning med hashkedja, krypterade säkerhetskopior. Inga personnummer sparas.
+
+## Behandling: elevärenden och skolregistret
+- **Ändamål:** ta emot anmälningar och arbeta med elevärenden om kränkande behandling, elevhälsa och frånvaro, anmäla till huvudmannen, och ta fram statistik över ärendena.
+- **Rättslig grund:** rättslig förpliktelse och uppgift av allmänt intresse (artikel 6.1 c och e), med stöd av skollagen.
+- **Registrerade:** elever, vårdnadshavare, personal och den som anmäler.
+- **Uppgifter:** namn, e-post, klass, titel, mentor, vårdnadshavare och deras telefon, elevens kön (bara för statistiken), om personen har skyddade personuppgifter (bara ja eller nej, aldrig sorten eller adressen), och det som står i anmälan och ärendet. Det kan vara känsliga uppgifter. Journaler från skolsköterskan eller psykologen finns inte i diariet.
+- **Varifrån:** Google Workspace (elever, personal och mentorer), en fil från InfoMentor (vårdnadshavare) och personalen.
+- **Mottagare:** elevhälsan och rektorn. Huvudmannen får anmälan utan namn. Huvudmannen och revisorn kan läsa ett avslutat ärende först när namnen är utbytta. Registratorn ser ärendets nummer, rubrik och handlingar, men inte deltagarna.
+- **Lagringstid:** enligt informationshanteringsplanen.
+- **Säkerhet:** varje visning av ett elevärende eller ett elevkort loggas. Mejl från diariet innehåller bara en länk.
 
 ## Behandling: säkerhetskopior
 - **Ändamål:** kunna återställa diariet efter ett haveri. Kopiorna används inte för något annat och är inte allmänna handlingar.
@@ -32,8 +42,8 @@ Dokumenterar behandlingen av personuppgifter i diariet.
 - **Loggning:** varje kopia, uppladdning, provläsning, export, nedladdning och återställning loggas.
 
 ## Behandling: AI-stöd
-- **Ändamål:** föreslå beskrivning, klassning, taggar, sekretess och svar, och skicka larm.
-- **Var:** lokal modell på egen server; inga uppgifter lämnar huvudmannen.
+- **Ändamål:** föreslå beskrivning, klassning, taggar, sekretess och svar, och skicka larm. I elevärendena: sortera anmälningar, fylla i formulären med det som redan står i ärendet, och formulera om text.
+- **Var:** lokal modell på egen server; inga uppgifter lämnar huvudmannen. Webbsökningen (om den är på) söker bara efter skolans egna uppgifter, till exempel öppettider.
 - **Modell och version:** {{ai_modell}}.
 - **Mänsklig kontroll:** alla förslag granskas; AI-stödet fattar inga beslut.
 

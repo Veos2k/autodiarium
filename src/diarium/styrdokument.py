@@ -472,6 +472,24 @@ def kopiera_tyst(conn, store):
         conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('styrdokument_mapp_fel', ?)", (fel,))
 
 
+def avgifter_i_beslutet(conn):
+    """Stämmer avgiften i Inställningar med styrelsens beslut om avgifter (genomgången 2026-11-04)? Beslutet säger att
+    beloppen kommer från inställningarna och att ett nytt beslut behövs när de ändras.
+    Returnerar {"lage": ..., "beslut": lage(...)}: SAKNAS (inget beslut gäller), ANDRAD (beslutets text har inte den
+    avgift som gäller nu), OK, eller OKANT (beslutet laddades upp färdigt, utan text att jämföra med)."""
+    from .ui import avgift_text
+    d = lage(conn, "beslut_avgifter")
+    if d["kod"] not in ("GALLER", "SASES_OVER"):
+        return {"lage": "SAKNAS", "beslut": d}
+    g = gallande(conn, "beslut_avgifter")
+    text = " ".join((g.get("text_md") or "").split())
+    if not text:
+        return {"lage": "OKANT", "beslut": d}
+    s = {r[0]: r[1] for r in conn.execute("SELECT nyckel, varde FROM installning WHERE nyckel LIKE 'avgift_%'")}
+    nu = avgift_text(s) or "ingen avgift"
+    return {"lage": "OK" if nu.lower() in text.lower() else "ANDRAD", "beslut": d}
+
+
 def plan_lage(conn):
     """Planen mot kränkande behandling för /anmal och elevhälsan: läget (lage), när den ska ses över senast
     (oversyn, ÅÅÅÅ-MM-DD) och om det är mindre än 30 dagar kvar (snart)."""

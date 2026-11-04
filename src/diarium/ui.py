@@ -1460,6 +1460,7 @@ def register_ui_routes(app):
             
             # Redirect tillbaka till granskningssidan
             from urllib.parse import urlencode
+            from fastapi.responses import RedirectResponse  # genomgången 2026-11-04: importen saknades (NameError, 500)
             params = urlencode({"fran": "", "till": "", "antal": "", "seed": seed})
             return RedirectResponse(f"/granskning?{params}", status_code=303)
         finally:
@@ -4182,6 +4183,7 @@ def register_ui_routes(app):
             from . import styrdokument as _sd
             sd_lage = Counter(d["kod"] for d in _sd.oversikt(conn))
             sd_mapp, sd_mapp_fel = _sd._installning(conn, "styrdokument_mapp"), _sd._installning(conn, "styrdokument_mapp_fel")
+            avgift_beslut = _sd.avgifter_i_beslutet(conn)
             from . import lagkallor as _lk
             _lk.forbered(conn)
             lagwiki_forslag = conn.execute("SELECT COUNT(*) FROM wiki_forslag WHERE status = 'VANTAR'").fetchone()[0]
@@ -4264,6 +4266,7 @@ def register_ui_routes(app):
             "avgift_statens": all(settings.get(k) == v for k, v in STATENS_AVGIFTER.items()),
             "statens_avgifter": STATENS_AVGIFTER,
             "avgift_exempel": _avgift_exempel(settings),
+            "avgift_beslut": avgift_beslut,
             "swish_nummer": settings.get("swish_nummer", ""),
             "mal_utan": mal["utan"], "mal_med": mal["med"],
             "ai_arbetstid_fran": settings.get("ai_arbetstid_fran", "22:00"),

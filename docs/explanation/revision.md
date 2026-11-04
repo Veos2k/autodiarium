@@ -6,13 +6,12 @@ av granskningssida (stickprov) och åtkomstkontroll för revisorsrollen.
 
 ## Offentlighetsprincipen och fristående skolor
 
-**Viktig ny lagändring:** Regeringen har föreslagit att offentlighetsprincipen
-ska införas för fristående skolor. De nya reglerna är planerade att gälla
-från och med **1 januari 2027**.
+Offentlighetsprincipen gäller enskilda huvudmän inom skolväsendet från **1 januari 2027**
+(OSL 2 kap. 3 a §, SFS 2026:714). Under 2027 och 2028 gäller skollagen 29 kap. 15–16 f §§ för alla
+enskilda huvudmän; från 2029 gäller TF, registreringen i OSL 5 kap. och arkivlagen fullt för en
+huvudman med fler än 450 barn och elever. Lagtexten finns i `docs/lagkallor/`.
 
-Källa: [Regeringens pressmeddelande 2026-01-19](https://www.regeringen.se/pressmeddelanden/2026/01/regeringen-foreslar-att-offentlighetsprincipen-infors-for-fristaende-skolor/)
-
-*(osäkert – kontrollera med jurist)*
+(Genomgången 2026-11-04: förut stod här att lagen bara var föreslagen.)
 
 ## OSL 5 kap. – Registrering av allmänna handlingar
 
@@ -80,7 +79,7 @@ Källa: [IMY: Behörighetsstyrning](https://www.imy.se/verksamhet/dataskydd/det-
 
 Baserat på ovanstående källor kan följande kontroller göras vid stickprov:
 
-1. **Registrerad utan dröjsmål** – inkom -> registrerad inom 24h (OSL 5 kap, Regionarkivet)
+1. **Registrerad utan dröjsmål** – inkom -> registrerad inom 24h (OSL 5 kap, Regionarkivet). Krav från 2029 för en större huvudman; under 2027–2028 räcker att handlingarna hålls ordnade (29 kap. 16 e § skollagen), men kontrollen är ändå ett bra mått
 2. **Rätt process enligt IHP** – handlingen är placerad i rätt process enligt informationshanteringsplanen (Riksarkivet)
 3. **Rimlig sekretessmarkering** – sekretessmarkering finns och är motiverad (OSL)
 4. **Beskrivningen röjer inget sekretessbelagt** – beskrivning i diariet innehåller inte sekretessbelagda uppgifter

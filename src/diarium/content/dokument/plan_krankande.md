@@ -89,8 +89,9 @@ Barnen och eleverna är med när planen tas fram, följs upp och ses över, på 
 klassråd, elevråd och trygghetsenkäten.
 
 ## Uppföljning och översyn
-Planen följs upp och ses över varje år, före den 30 september. Elevhälsan och rektorn går igenom läsårets anmälningar
-och statistiken i diariet, och vad barnen och eleverna har sagt. Diariet påminner när det är dags.
+Planen följs upp och ses över varje år, senast ett år efter att den fastställdes. Elevhälsan och rektorn går igenom
+läsårets anmälningar och statistiken i diariet, och vad barnen och eleverna har sagt. Diariet påminner två månader
+innan, i kalendariet och på Idag.
 
 ## Underskrift
 {{ort}} den {{datum}}

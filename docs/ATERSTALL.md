@@ -45,40 +45,34 @@ timeout 900 uv run pytest -q -p no:randomly  # all tests must pass
 ```bash
 cd /home/villjam/projects/autodiarium
 uv run diarium-sakerhetskopia --aterlas <kopia eller blob> \
-    --db /tmp/demo/d.db --filer /tmp/demo/obj --skriv-over
+    --db /tmp/diarium-demo/d.db --filer /tmp/diarium-demo/obj --skriv-over
 ```
 
 Or make a completely new demo, which is often simpler:
 
 ```bash
-rm -rf /tmp/demo && uv run python tests/seed_demo.py /tmp/demo
+systemctl --user stop autodiarium-demo-web autodiarium-demo-agent autodiarium-demo-mcp autodiarium-demo-watch
+rm -rf /tmp/diarium-demo && uv run python tests/seed_demo.py /tmp/diarium-demo
+systemctl --user start autodiarium-demo-web autodiarium-demo-agent autodiarium-demo-mcp autodiarium-demo-watch
 ```
 
 ## 4. Start the servers again
 
 Check what is running: `ss -ltnp | grep 80`
 
+The public demo (:8099, https://alien.1-up.se) runs from its own checkout, `~/projects/autodiarium-demo`, as four
+systemd user services (since 2026-10; the database is `/tmp/diarium-demo/d.db`, the settings are in
+`~/.config/autodiarium/demo-*.env`). Do not start a second :8099 server by hand: it fails with "address in use".
+
 ```bash
-cd /home/villjam/projects/autodiarium
-
-# :8099 the demo for the user
-DIARIUM_DB=/tmp/demo/d.db DIARIUM_STORE=/tmp/demo/obj DIARIUM_DEMO=1 LOCAL_LLM_URL=http://127.0.0.1:8080 \
-  uv run uvicorn diarium.api:app --host 127.0.0.1 --port 8099 > /tmp/demo_api.log 2>&1 &
-
-# the AI parts for :8099 (without them, new documents get no suggestions and the page says "AI-stödet är inte igång")
-DIARIUM_DB=/tmp/demo/d.db DIARIUM_STORE=/tmp/demo/obj uv run diarium-mcp > /tmp/demo_mcp.log 2>&1 &
-DIARIUM_DB=/tmp/demo/d.db DIARIUM_STORE=/tmp/demo/obj DIARIUM_MCP_TOKEN=demo-mcp-token \
-  LOCAL_LLM_URL=http://127.0.0.1:8080 uv run diarium-agent > /tmp/demo_agent.log 2>&1 &
-
-# :8098 the walkthrough
-DIARIUM_DB=/tmp/demo2/d.db DIARIUM_STORE=/tmp/demo2/obj DIARIUM_DEMO=1 LOCAL_LLM_URL=http://127.0.0.1:8080 \
-  uv run uvicorn diarium.api:app --host 127.0.0.1 --port 8098 > /tmp/demo2_api.log 2>&1 &
-
-# the AI parts for :8098
-DIARIUM_DB=/tmp/demo2/d.db DIARIUM_STORE=/tmp/demo2/obj DIARIUM_MCP_PORT=8764 uv run diarium-mcp &
-DIARIUM_MCP_TOKEN=demo-mcp-token MCP_SERVER_URL=http://127.0.0.1:8764/mcp \
-  LOCAL_LLM_URL=http://127.0.0.1:8080 uv run diarium-agent &
+systemctl --user restart autodiarium-demo-web autodiarium-demo-agent autodiarium-demo-mcp autodiarium-demo-watch
+systemctl --user is-active autodiarium-demo-web autodiarium-demo-agent autodiarium-demo-mcp autodiarium-demo-watch
+curl -s https://alien.1-up.se/halsa        # {"status": "ok", ...}
+tail -50 /tmp/diarium-web.log              # the web server's log
 ```
+
+A new version goes to the demo like this, from `~/projects/autodiarium-demo`:
+`git fetch -q && git checkout -q --detach origin/master`, then restart the four services as above.
 
 To kill a server that hangs on a port:
 
@@ -103,8 +97,7 @@ The machine has 24 GB of video memory and can hold only this one model. Never st
 
 ```bash
 cd /home/villjam/projects/autodiarium
-git log --oneline -1                            # should be a45aff2 or later
 timeout 900 uv run pytest -q -p no:randomly     # all tests pass
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8099/inlogg   # 200
-uv run diarium-verifiera                        # the log hash chain is unbroken
+DIARIUM_DB=/tmp/diarium-demo/d.db uv run diarium-verifiera   # the log hash chain is unbroken
 ```

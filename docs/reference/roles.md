@@ -131,6 +131,8 @@ The auditor's start page is the log. Everyone's actions are in the log, includin
 | Draft the delegation decision, register the signed copy, remove the right to decide | ✓ | ✓ | – | – |
 | The information management plan: edit, AI review, adopt | ✓ | ✓ | – | – |
 | The law wiki: settings, check now, approve updates | ✓ | ✓ | – | – |
+| Governing documents (*styrdokument*): write the text, make the PDF for signing, register the signed copy, upload a document signed elsewhere, show or hide the personuppgiftsbiträdesavtal on the public page | ✓ | ✓ | – | – |
+| The folder on the file server for copies of the governing documents | ✓ | – | – | – |
 | Users: add, deactivate, new login code, **change role** (logged with before and after) | ✓ | – | – | – |
 | The default theme for everyone | ✓ | – | – | – |
 | **Säkerhetskopia**: copies, restore, exports, archive packages, settings, approve AI requests | ✓ | – | – | – |
@@ -146,6 +148,7 @@ active registrar becomes system administrator, and the change is written to the 
 |---|---|---|---|---|
 | Handbooks, templates, *Så arbetar vi* | ✓ | ✓ | ✓ | – |
 | Public help pages (*För allmänheten*) | ✓ | ✓ | ✓ | ✓ |
+| Governing documents in force (`/styrdokument`: the text and the signed original; also for EHT and the governing body) | ✓ | ✓ | ✓ | ✓ |
 | Law wiki | ✓ | ✓ | ✓ | – |
 | **Fråga AI** (the chat) | ✓ | ✓ | ✓ | – |
 
@@ -168,7 +171,10 @@ show its own login code. Ten wrong codes in 15 minutes lock that person's confir
 
 ## Accounts
 
-- Each person has their own login code, at least 8 characters. Codes are stored only as SHA-256 hashes.
+- Each person has their own login code, at least 8 characters. Codes are stored only as hashes (an HMAC with
+  `DIARIUM_KOD_NYCKEL` when it is set).
+- An account can instead log in with its e-mail address and a password. Every password login also needs a code or a
+  link from a mail to that address (two-factor, `inlogg_steg2`). See [Create an account and recover it](../how-to/konto.md).
 - The registrar adds users, gives new codes, and deactivates users under **Inställningar → Användare**. A new code
   or a deactivation logs the person out everywhere. A deactivated user's history stays in the log.
 - Sessions end after 2 hours without activity, and after 12 hours at most.

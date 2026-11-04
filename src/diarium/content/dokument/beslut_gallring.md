@@ -18,18 +18,18 @@ Beslutet bestämmer när vi får gallra allmänna handlingar. Gallring betyder a
 Styrelsen för {{huvudman}} beslutar
 1. att vi bevarar allmänna handlingar i minst sju år under 2027 och 2028;
 2. att vi under 2027 och 2028 gallrar tidigare än sju år bara i samma utsträckning som är föreskrivet för motsvarande kommunala verksamhet i {{kommun}}, och att kommunens gallringsbeslut finns i {{gallringsbeslut_kommun}};
-3. att vi från 2029 gallrar enligt arkivmyndighetens föreskrifter och beslut;
+3. att vi från 2029, om vi då har fler än 450 barn och elever, gallrar enligt arkivmyndighetens föreskrifter och beslut, och annars fortsätter att bevara i minst sju år och gallrar tidigare bara som för motsvarande kommunal verksamhet;
 4. att gallring sker per process och handlingstyp enligt informationshanteringsplanen;
 5. att gallringen verkställs av den som har delegation enligt delegationsordningen;
-6. att varje gallring loggas i diariet med vad som gallrades och varför;
+6. att varje gallring loggas i diariet med vad som gallrades, med stöd av vilket beslut, när och av vem;
 7. att beslutet gäller allmänna handlingar som har kommit in till eller upprättats hos oss från och med 2027-01-01.
 
 ## Gallring i praktiken
 1. Informationshanteringsplanen anger för varje process och handlingstyp om handlingen bevaras eller får gallras, och efter hur lång tid.
-2. Diariet räknar ut ett datum då handlingen tidigast får gallras. Före det datumet är gallringen spärrad. Under 2027 och 2028 gäller spärren alltid i minst sju år.
+2. Diariet räknar ut ett datum då handlingen tidigast får gallras. Före det datumet är gallringen spärrad. Diariet gallrar heller aldrig en handling förrän sju år har gått sedan den kom in eller upprättades. Det gäller också när kommunens gallringsbeslut eller planen tillåter en kortare tid. Det är strängare än lagen kräver, och gör att ingenting gallras för tidigt.
 3. Den som har delegation beslutar att gallringen ska verkställas. Det sker bara för de slag av handlingar som planen anger.
-4. Gallringen utförs i diariet. Systemet loggar vilka handlingar som gallrades, när och av vem.
-5. Om en handling behöver gallras tidigare än planen medger, prövas det mot kommunens gallringsbeslut eller, från 2029, mot arkivmyndighetens föreskrifter.
+4. Gallringen utförs i diariet. Systemet loggar vilka handlingar som gallrades, när och av vem. Eftersom inget gallras före sju år kan den första gallringen ske tidigast 2034. Kalendariet visar när handlingar kan gallras.
+5. Om en handling behöver gallras tidigare än planen medger, eller före sju år, prövas det mot kommunens gallringsbeslut eller, från 2029, mot arkivmyndighetens föreskrifter. Diariet kan inte göra en sådan gallring. Ta upp frågan med styrelsen.
 
 ## Översyn
 Beslutet ses över när lagen, kommunens gallringsbeslut eller verksamheten ändras. Från 2029 följer vi arkivmyndighetens föreskrifter när vi ändrar en gallringsregel.

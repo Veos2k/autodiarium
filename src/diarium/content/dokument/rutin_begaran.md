@@ -16,12 +16,12 @@ Varje begäran ska tas emot, prövas och besvaras rättssäkert och utan onödig
 
 ## Lagstöd
 - 29 kap. 16 a–16 c §§ skollagen (2027–2028): rimlig tid, och vi får inte efterforska vem sökanden är.
-- 2 kap. 15, 16 och 18 §§ TF (från 2029): genast eller skyndsamt, och ingen efterforskning.
+- 2 kap. 15, 16 och 18 §§ TF (från 2029, för en huvudman med fler än 450 barn och elever): genast eller skyndsamt, och ingen efterforskning. En mindre huvudman följer skollagen även efter 2028.
 - 2 kap. 4 och 12 §§ TF: vad som är en allmän handling.
 - 6 kap. 3, 7, 8 och 11 §§ OSL samt 43–46 §§ förvaltningslagen: beslut och överklagande.
 
 ## Tider
-Lagen säger att vi ska svara inom rimlig tid 2027–2028 (29 kap. 16 a § skollagen), och genast eller skyndsamt från 2029 (2 kap. 15–16 §§ TF). Skolans egna mål är en ambition och räknas i arbetsdagar. De ställs in under Inställningar:
+Lagen säger att vi ska svara inom rimlig tid 2027–2028 (29 kap. 16 a § skollagen), och genast eller skyndsamt från 2029 om vi har fler än 450 barn och elever (2 kap. 15–16 §§ TF). Skolans egna mål är en ambition och räknas i arbetsdagar. De ställs in under Inställningar:
 - Utan sekretessprövning: {{mal_utan}}.
 - Med sekretessprövning: {{mal_med}}. Systemet byter till det här målet så fort en handling i begäran har en sekretessmarkering eller maskning har påbörjats.
 

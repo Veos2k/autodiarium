@@ -1,6 +1,6 @@
 # Beskrivning av våra allmänna handlingar (utkast)
 
-Utkast till beskrivning enligt 29 kap. 16 e § skollagen (2027–2028). Från 2029-01-01 gäller i stället kraven på beskrivning för myndigheter i offentlighets- och sekretesslagen. Då läggs avsnitten om sökmedel och tekniska hjälpmedel till. Fastställs av styrelsen innan den publiceras.
+Utkast till beskrivning enligt 29 kap. 16 e § skollagen (2027–2028). Från 2029-01-01 gäller i stället, för en huvudman med fler än 450 barn och elever, kraven på beskrivning för myndigheter i offentlighets- och sekretesslagen. Då läggs avsnitten om sökmedel och tekniska hjälpmedel till. Fastställs av styrelsen innan den publiceras.
 
 ## Organisation och verksamhet
 {{huvudman}} är huvudman för förskola, förskoleklass, grundskola och fritidshem. Verksamheten bedrivs i {{kommuner}} på följande enheter: {{enheter}}.

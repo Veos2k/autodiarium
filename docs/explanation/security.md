@@ -1,0 +1,44 @@
+# Security
+
+How Autodiarium protects the register, and why each measure is there.
+
+## Login
+
+- **Login codes.** Each person has their own code. It is stored only as a hash: an HMAC with the server secret
+  `DIARIUM_KOD_NYCKEL` when it is set, so a stolen database or backup is not enough to guess weak codes.
+- **E-mail and password.** An account can log in with its e-mail address and a password instead. Every password login
+  also needs a code or a link from a mail to that address (two-factor). The password is stored only as a hash.
+- **Lockout.** Ten wrong tries within 15 minutes lock the login for 15 minutes.
+- **Sessions.** The cookie holds only a random session id; the database stores only its hash. A session ends after two
+  hours without activity and after twelve hours at most, and when the person logs out or is deactivated.
+- **Step-up.** A decision to mask or refuse is confirmed by the person again before it is saved.
+
+See [Create an account and recover it](../how-to/konto.md).
+
+## In the browser
+
+- **CSRF.** Every POST from a logged-in page must carry the token from the `csrf` cookie in the `X-CSRF` header. Only
+  the public forms (login, the report form, the public request form, the download page) are exempt.
+- **No inline code.** The Content Security Policy forbids inline JavaScript and CSS. Pages also send
+  `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: same-origin`, and HSTS when
+  `DIARIUM_HTTPS=1`.
+- **Uploaded files** are shown in a sandbox or as a download, never as a page of the site.
+
+## On the server
+
+- The four services run as the `diarium` user with systemd hardening (`NoNewPrivileges`, `ProtectSystem=full`,
+  `ProtectHome`, `PrivateTmp`). The code folder can be read-only.
+- The MCP server listens only on `127.0.0.1` and needs its own key. The AI agent has no access to the database.
+- `/halsa` tells monitoring whether the parts work, without any details.
+
+## The audit log
+
+Every change, decision, release, export, disposal, login and AI call is a row in the audit log. Each row holds a hash of
+the row before, so a row changed or removed afterwards breaks the chain. The auditor checks the chain on their page,
+and the system administrator with `diarium-verifiera`. Rows never contain personal names.
+
+## Backups
+
+Nightly copies, a weekly test restore, and an optional cloud copy that is encrypted before it leaves the building.
+A restore replays the disposal journal, so a disposed document does not come back. See
+[Back up and restore](../how-to/backup-restore.md).

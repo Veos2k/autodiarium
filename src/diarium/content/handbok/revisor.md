@@ -24,8 +24,8 @@ En cell som börjar med `=`, `+`, `-` eller `@` får en apostrof först i export
 
 ## Verifiera kedjan
 Klicka **Verifiera loggen nu** på startsidan. Svaret visar antal rader och om kedjan är hel. Systemadminen kan också köra kommandot `diarium-verifiera`.
-- **Hel kedja:** inget har ändrats i efterhand.
-- **Bruten kedja:** skriv ned radnumret, kontakta systemadminen och styrelsen samma dag. Behandla det som en möjlig säkerhetsincident.
+- **Loggen är hel:** inget har ändrats i efterhand.
+- **Kedjan är bruten:** skriv ned radnumren som visas, kontakta systemadminen och styrelsen samma dag. Behandla det som en möjlig säkerhetsincident.
 
 Verifiera minst en gång i månaden och alltid efter återläsning av säkerhetskopia.
 
@@ -33,7 +33,7 @@ Verifiera minst en gång i månaden och alltid efter återläsning av säkerhets
 Du får aldrig använda loggen för att ta reda på vem som har lämnat uppgifter till media eller vem som har begärt ut handlingar. Huvudmannen får inte efterforska meddelare (13 kap. 2 § OSL) och inte heller den som begär en handling, mer än vad som behövs för sekretessprövningen (29 kap. 16 c § skollagen). Det gäller också dig. Om någon ber dig om en sådan sökning: säg nej och dokumentera frågan.
 
 ## Kontroller enligt dataskyddsförordningen
-Gå igenom detta minst en gång per termin:
+Gå igenom detta minst en gång per termin. De gällande styrdokumenten (registerförteckningen, konsekvensbedömningen, policyn och rutinerna) finns på den öppna sidan [Styrdokument](/styrdokument), med den underskrivna originalfilen.
 - [ ] **Registerförteckningen** (artikel 30) stämmer med hur systemet faktiskt används.
 - [ ] **Konsekvensbedömningen** (artikel 35) är uppdaterad efter byte av AI-modell eller nya funktioner.
 - [ ] **GDPR-begäran** har besvarats inom en månad, eller förlängts med skäl (artikel 12.3).

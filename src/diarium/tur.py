@@ -92,7 +92,7 @@ TURER = {
         _valkommen("REVISOR", 2),
         _s("/", ".nav[aria-label=Huvudmeny]", "Menyn",
            "Som revisor kan du läsa men inte ändra. Sök och Bläddra: diariet. Statistik: hur arbetet går. "
-           "Granskning: loggen över allt som har hänt."),
+           "Granskning: loggen över allt som har hänt. Elevärenden: avslutade elevärenden, utan namn."),
         _s("/sok", "#sok-q", "Sök",
            "Sök på ord, namn eller diarienummer. Du ser diariets uppgifter. Innehållet i handlingarna är dolt för dig."),
         _s("/statistik", "form.stat-urval", "Statistik",
@@ -134,6 +134,22 @@ TURER = {
         _klart("a.anvandare"),
     ],
 }
+# Huvudmannen (2026-11-04): bara anmälningarna, larmen och de anonymiserade elevärendena. Förut fick rollen
+# registratorns rundtur, med sidor som huvudmannen inte får öppna.
+TURER["HUVUDMAN"] = [
+    _valkommen("HUVUDMAN", 2),
+    _s("/huvudman", ".nav[aria-label=Huvudmeny]", "Menyn",
+       "Anmälningar och larm: det skolan skickar till dig. Elevärenden: avslutade elevärenden, där namnen är "
+       "utbytta."),
+    _s("/huvudman", "#huvudman-rubrik", "Anmälningar och larm",
+       "Här kommer rektorns anmälningar, till exempel om kränkande behandling, och larm om allvarliga elevärenden.\n"
+       "Du ser vad det gäller, när, och hur långt skolan har kommit. Namn står inte här. Klicka på en rad för att "
+       "läsa den."),
+    _s("/elevarenden", "#anonyma-rubrik", "Elevärenden",
+       "När ett elevärende är avslutat byts namnen ut mot Elev A, Personal A och så vidare. Då kan du läsa hela "
+       "ärendet och se hur skolan har arbetat, utan att se vem det gällde."),
+    _klart("a.anvandare"),
+]
 # Systemadministratören: registratorns rundtur, med inställningarna och Visa som.
 TURER["SYSADMIN"] = [_valkommen("SYSADMIN", 4)] + TURER["ADMIN"][1:-3] + [
     _s("/installningar", "#grupp-skolan", "Inställningar",
