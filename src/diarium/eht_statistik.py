@@ -35,12 +35,9 @@ def _dag(s):
 # Urvalet (användaren 2026-10-24: "begränsas med avseende på klass, kön, årskurs ... i olika kombinationer").
 # Inom en sort betyder flera val "eller" (årskurs 7 eller 8); mellan sorterna "och" (årskurs 8 och flickor).
 KON_URVAL = {"FLICKA": "Flickor", "POJKE": "Pojkar", "ANNAT": "Annat", "SAKNAS": "Uppgift saknas"}
-FA = 5  # färre ärenden än så i urvalet: siffrorna kan peka ut enskilda elever
-
-
-def fa_text(n):
-    """Ett litet antal (1 till FA - 1) som text, så att det inte pekar ut en elev. 0 och större tal står kvar."""
-    return f"färre än {FA}" if 0 < n < FA else n
+FA = 5  # färre ärenden än så i urvalet: sidan påminner om att siffrorna kan peka ut enskilda elever
+# Små tal visas exakt (användaren 2026-11-04): förut stod 1–4 som "färre än 5" per klass och kön (analysen 2026-11-02,
+# 1.2). Risken att knyta en elev till en händelse är liten, och värdet av de exakta talen väger tyngre.
 
 
 def arskurs(klass):
@@ -211,10 +208,8 @@ def berakna(conn, fran, till, skala, idag, typer, typ_namn, urval=None):
         "lagkrav": lagkrav, "per_typ": per_typ, "labels": labels, "serier": serier,
         "per_period": [[lbl] + [v[i] for _, v in serier] + [sum(v[i] for _, v in serier)] for i, lbl in enumerate(labels)],
         "platser": sorted(platser.items(), key=lambda x: -x[1]), "former": sorted(former.items(), key=lambda x: -x[1]),
-        # 1–4 elevärenden i en klass eller för ett kön kan peka ut en elev: de visas som "färre än 5", på sidan och i
-        # filen (analysen 2026-11-02, 1.2).
-        "klasser": [(k, fa_text(n)) for k, n in sorted(klasser.items())],
-        "kon": [(KON_URVAL[k], fa_text(kon[k])) for k in KON_URVAL if k in kon],
+        "klasser": sorted(klasser.items()),
+        "kon": [(KON_URVAL[k], kon[k]) for k in KON_URVAL if k in kon],
         "tid": sorted(tid, key=lambda r: r["typ"]),
         "fa": valda is not None and 0 < len(i_per) < FA,
     }
