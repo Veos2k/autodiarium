@@ -71,6 +71,12 @@ curl -s https://alien.1-up.se/halsa        # {"status": "ok", ...}
 tail -50 /tmp/diarium-web.log              # the web server's log
 ```
 
+The logs are `/tmp/diarium-web.log`, `-agent.log`, `-mcp.log` and `-watch.log`. Every line starts with the time
+(`loggtid.py`; the web server through `--log-config deploy/uvicorn-logg.json` in its unit). The timer
+`autodiarium-demo-loggrotation.timer` rotates them every hour when a file is larger than 50 MB, and once a day:
+seven old copies are kept, compressed (`deploy/logrotate-demo.conf`). `/tmp` is in memory, so the logs must not grow
+without limit.
+
 A new version goes to the demo like this, from `~/projects/autodiarium-demo`:
 `git fetch -q && git checkout -q --detach origin/master`, then restart the four services as above.
 

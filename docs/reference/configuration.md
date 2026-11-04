@@ -41,6 +41,7 @@ The simplest is to give all programs the same file.
 | `DIARIUM_MCP_TOKEN` | – | agent | The MCP key from `diarium-init`. Required by the agent. |
 | `MCP_SERVER_URL` | `http://127.0.0.1:8765/mcp` | agent | Where the agent finds the MCP server. |
 | `DIARIUM_MCP_PORT` | `8765` | mcp | The MCP server's port. It always listens on `127.0.0.1`. |
+| `JOURNAL_STREAM` | – | agent, mcp, watch | Set by systemd when the output goes to the journal. Then the services do not put the time first on each line, because the journal does (`loggtid.py`). |
 | `AGENT_INTERVAL` | `5` | agent | Seconds between the agent's questions for new work. |
 | `DIARIUM_AI_TANK` | `1` | agent | `0`: the model answers without reasoning first. Faster, less precise. |
 | `DIARIUM_AI_NIVA` | (empty) | agent | How much the model thinks: `none`, `low`, `medium` or `high` (sent as `reasoning_effort`). Empty: the model's own default (high on Strata). `tools/ai_prov` measures the levels. |

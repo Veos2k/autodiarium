@@ -775,6 +775,8 @@ def main(argv=None):
         description="MCP-servern för AI-stödet, på 127.0.0.1:DIARIUM_MCP_PORT (standard 8765). Kräver MCP-nyckeln "
                     "från diarium-init (Authorization: Bearer). Databasen är DIARIUM_DB.").parse_args(argv)
     import uvicorn
+    from .loggtid import tidsstampla
+    tidsstampla()  # före uvicorn.run, så att också uvicorns loggrader får tiden
     app = AuthMiddleware(mcp.streamable_http_app())
     uvicorn.run(app, host="127.0.0.1", port=int(os.environ.get("DIARIUM_MCP_PORT", "8765")))
 

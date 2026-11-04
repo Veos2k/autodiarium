@@ -415,6 +415,8 @@ def main(argv=None):
         description="Hämtar filer i skannermappen var 30:e sekund (DIARIUM_SCAN_DIR) och mejl som kommer in, direkt "
                     "(IMAP IDLE, med IMAP_HOST, IMAP_USER, IMAP_PASS eller Inställningar -> E-post). Skolans egna dokument, till exempel tjänsteanteckningar, läggs i "
                     "DIARIUM_EGNA_DIR. Databasen är DIARIUM_DB och filförrådet DIARIUM_STORE.").parse_args(argv)
+    from .loggtid import tidsstampla
+    tidsstampla()
     scan_dir = os.environ.get("DIARIUM_SCAN_DIR")
     egna_dir = os.environ.get("DIARIUM_EGNA_DIR")
     for d in (scan_dir, egna_dir):

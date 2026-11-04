@@ -1586,6 +1586,8 @@ async def main():
 
 def run():
     """Sync entry point for script."""
+    from .loggtid import tidsstampla
+    tidsstampla()
     asyncio.run(main())
 
 

@@ -106,6 +106,7 @@ pyproject.toml, uv.lock the package, its commands and the exact library versions
 | `verifiera.py` | `diarium-verifiera` |
 | `backup.py` | Backup settings, jobs, the schedule thread, the page's data |
 | `sakerhetskopia.py` | Copies, checks, encryption, upload, cleanup, test restore and restore (also `diarium-sakerhetskopia`) |
+| `loggtid.py` | Puts the time first on every line the services print, when they write to a file (the demo's `/tmp/diarium-*.log`); not when systemd's journal receives the output (2026-11-04) |
 | `gallring.py` | The page `/gallring` and `POST /api/gallring`: which documents may be culled now, and the person with delegation culls them under the board's decision (2026-11-04) |
 | `sakerhetskopia_rutter.py` | The backup API routes (`/api/sakerhetskopia/…`: settings, jobs, key, packages, uploaded exports, AI proposals). Moved out of `api.py` 2026-11-03 as the first step in splitting the large modules by area |
 | `export.py` | Export and import in open formats |

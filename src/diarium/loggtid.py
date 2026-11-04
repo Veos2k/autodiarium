@@ -1,0 +1,42 @@
+"""Tiden först på varje rad som en tjänst skriver ut (användaren 2026-11-04: "lägg till tider").
+
+Demon skriver tjänsternas utskrifter till filer (/tmp/diarium-*.log), och de hade inga tider. Det gick inte att se
+när ett fel hände. Skriver tjänsten till journalen (systemd sätter då JOURNAL_STREAM) sätter journalen själv tiden,
+och då görs inget här.
+"""
+import os
+import sys
+import time
+
+
+class _MedTid:
+    """Skriver tiden först på varje ny rad, och lämnar resten till den riktiga strömmen."""
+
+    def __init__(self, ut):
+        self._ut = ut
+        self._ny_rad = True
+
+    def write(self, text):
+        if not text:
+            return 0
+        delar = []
+        for bit in text.splitlines(keepends=True):
+            if self._ny_rad:
+                delar.append(time.strftime("%Y-%m-%d %H:%M:%S "))
+            delar.append(bit)
+            self._ny_rad = bit.endswith("\n")
+        self._ut.write("".join(delar))
+        return len(text)
+
+    def __getattr__(self, namn):
+        return getattr(self._ut, namn)
+
+
+def tidsstampla():
+    """Sätt tiden först på raderna i stdout och stderr. Anropas först i tjänsternas startpunkter."""
+    if os.environ.get("JOURNAL_STREAM"):
+        return
+    for namn in ("stdout", "stderr"):
+        strom = getattr(sys, namn)
+        if strom is not None and not isinstance(strom, _MedTid):
+            setattr(sys, namn, _MedTid(strom))
