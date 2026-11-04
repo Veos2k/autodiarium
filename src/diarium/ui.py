@@ -2033,7 +2033,7 @@ def register_ui_routes(app):
         urval_qs = [("ak", x) for x in urval["arskurs"]] + [("klass", x) for x in urval["klass"]] + [("kon", x) for x in urval["kon"]]
         period_qs = urlencode([("skala", skala), ("fran", fran.isoformat()), ("till", till.isoformat())])
         return {
-            "user": user, "s": s, "val": mojliga, "urval": urval, "kon_namn": ES.KON_URVAL, "fa": ES.FA,
+            "user": user, "s": s, "val": mojliga, "urval": urval, "kon_namn": ES.KON_URVAL,
             "har_urval": bool(delar), "urval_text": (", ".join(delar) if delar else "alla elever") + ", " + period_text,
             "urval_kort": ", ".join(delar) if delar else "alla elever",
             "skala": skala, "skala_namn": skala_namn, "fran": fran.isoformat(), "till": till.isoformat(),
@@ -2051,8 +2051,7 @@ def register_ui_routes(app):
                for r in s["lagkrav"]]
         return R.rapport(
             "Statistik för elevhälsan", f"{c['fran']} – {c['till']}, per {c['skala_namn']}",
-            c["urval_kort"] + (f". Få ärenden i urvalet (färre än {c['fa']}): siffrorna kan peka ut enskilda elever. "
-                               "Visa dem bara för dem som arbetar med ärendena." if s["fa"] else ""),
+            c["urval_kort"],
             [("Öppna elevärenden", s["oppna"], "just nu"), ("Försenade uppgifter", s["sena_nu"], "tidsmålet har passerat, just nu"),
              ("Nya elevärenden", s["nya"], f"{c['period_text']} · samma period ett år tidigare: {s['nya_fjol']}"),
              ("Uppgifter gjorda i tid", "–" if s["i_tid_andel"] is None else f"{s['i_tid_andel']} %", "av lagens steg")],

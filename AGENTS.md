@@ -9,7 +9,7 @@ The rules here come from real mistakes. Section 9 lists them. Do not skip a step
 ## 0. Capability check — main agent, at the start of every session and before every new kind of task
 
 ```bash
-python3 ~/.prime/agent/tools/modellniva.py      # prints: MODEL <provider/model> TIER STRONG | LESS_CAPABLE
+python3 ~/.prime/agent/scripts/modellniva.py      # prints: MODEL <provider/model> TIER STRONG | LESS_CAPABLE
 ```
 
 If the tier is **LESS_CAPABLE** and the task is on the **high-judgment list**, do NOT start. First write this to the user:
@@ -143,13 +143,13 @@ The demo DB (`/tmp/diarium-demo/d.db`) is live: the background services change i
 ## 8. Juniors
 
 - Roster with status and evidence: `~/.prime/agent/juniorer.json` (ok / probation / banned).
-- Start a junior only with `python3 ~/.prime/agent/tools/junior.py <name> <model> <brief.md> <report.md>`.
+- Start a junior only with `python3 ~/.prime/agent/scripts/junior.py <name> <model> <brief.md> <report.md>`.
   It refuses banned models and the local model.
 - **Report as you go (always).** A junior can be cut off at any moment. `junior.py` creates the report file from a
   template before the junior starts (STATUS, a running log, findings, test result, "left to do"), and tells the junior
   to add a line after every step, finding or change, the first within 5 minutes, and to keep "left to do" current so
   someone else can take over. Restarting with the same report file continues it.
-- Check progress with `python3 ~/.prime/agent/tools/junior.py status` (alive, STATUS, minutes since the report changed).
+- Check progress with `python3 ~/.prime/agent/scripts/junior.py status` (alive, STATUS, minutes since the report changed).
   A live junior whose report has not changed for 10+ minutes is not following the rule: read its `.log`, and count it in
   the rating. If a junior dies, its report and log are what you salvage; give the rest to another junior with the same report.
 - A brief says: the goal, the failing tests that define done, the exact files the junior may edit, and the test command.

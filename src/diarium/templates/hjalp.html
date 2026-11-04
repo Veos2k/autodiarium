@@ -6,6 +6,7 @@
 {% block content %}
 {% if user %}<p class="notis tur-start"><button type="button" class="sekundar" data-tur-start>Visa rundturen</button> Det viktigaste för din roll, en sak i taget.</p>{% endif %}
 {% if user %}<p class="notis"><a href="/sa-arbetar-vi">Så arbetar vi</a>: de tre flödena i diariet, steg för steg, med färgerna som används på alla sidor.</p>{% endif %}
+<p class="notis"><a href="/styrdokument">Styrdokument</a>: skolans planer, rutiner och beslut som gäller, med de underskrivna dokumenten, utan att logga in.</p>
 {% if portal %}<p class="notis"><a href="/oppet">Öppet diarium</a>: sök och bläddra bland skolans allmänna handlingar, utan att logga in.</p>{% endif %}
 <div class="sidor hjalp-sektioner">
 {% for bred in [false, true] %}{% for section in sections if (section.file_items | length > 8) == bred %}

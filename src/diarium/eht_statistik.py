@@ -35,7 +35,6 @@ def _dag(s):
 # Urvalet (användaren 2026-10-24: "begränsas med avseende på klass, kön, årskurs ... i olika kombinationer").
 # Inom en sort betyder flera val "eller" (årskurs 7 eller 8); mellan sorterna "och" (årskurs 8 och flickor).
 KON_URVAL = {"FLICKA": "Flickor", "POJKE": "Pojkar", "ANNAT": "Annat", "SAKNAS": "Uppgift saknas"}
-FA = 5  # färre ärenden än så i urvalet: sidan påminner om att siffrorna kan peka ut enskilda elever
 # Små tal visas exakt (användaren 2026-11-04): förut stod 1–4 som "färre än 5" per klass och kön (analysen 2026-11-02,
 # 1.2). Risken att knyta en elev till en händelse är liten, och värdet av de exakta talen väger tyngre.
 
@@ -211,5 +210,4 @@ def berakna(conn, fran, till, skala, idag, typer, typ_namn, urval=None):
         "klasser": sorted(klasser.items()),
         "kon": [(KON_URVAL[k], kon[k]) for k in KON_URVAL if k in kon],
         "tid": sorted(tid, key=lambda r: r["typ"]),
-        "fa": valda is not None and 0 < len(i_per) < FA,
     }

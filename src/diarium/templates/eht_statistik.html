@@ -40,7 +40,6 @@
         {% for f, namn in ladda_ner %}<a href="/eht/statistik/export?format={{ f }}&amp;{{ alla_qs }}">{{ namn }}</a>{% if not loop.last %} · {% endif %}{% endfor %}
     </p>
 </form>
-{% if s.fa %}<p class="notis" role="note">Få ärenden i urvalet (färre än {{ fa }}). Siffrorna kan peka ut enskilda elever. Visa dem bara för dem som arbetar med ärendena.</p>{% endif %}
 
 <section class="stat-sektion" aria-labelledby="st-nu">
 <h2 id="st-nu">Läget</h2>

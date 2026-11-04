@@ -279,3 +279,16 @@ def test_ai_stodets_verktyg_ror_inte_en_begransad_handling(env, monkeypatch):
     with pytest.raises(ValueError, match="artikel 18"):
         mcp_server.tool_handling_klassa(hid, "x", "ALLMAN", "", "IN", "2010-03-01", "", "", "Xenonmätning")
     assert all(x.get("id") != hid for x in mcp_server.tool_sok("Xenonmätning"))
+
+
+def test_gallring_och_styrdokument_gar_att_hitta(env):
+    """Användaren 2026-11-04: varifrån länkas /gallring och /styrdokument? Gallring från Kalendariet och
+    Inställningar, de öppna styrdokumenten från inloggningssidan och den öppna hjälpen."""
+    client, _db = env
+    for sida in ("/inlogg", "/hjalp"):
+        s = BeautifulSoup(client.get(sida).text, "html.parser")
+        assert s.select_one("main a[href='/styrdokument']"), sida
+    logga_in(client, "BESLUTSFATTARE")
+    assert BeautifulSoup(client.get("/kalendarium").text, "html.parser").select_one("main a[href='/gallring']")
+    logga_in(client, "ADMIN")
+    assert BeautifulSoup(client.get("/installningar").text, "html.parser").select_one("#ihp a[href='/gallring']")

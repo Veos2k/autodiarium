@@ -77,9 +77,10 @@ def test_urval_pa_arskurs_klass_och_kon_i_kombination(env):
     n, s = _nya(client, "?ak=8&kon=FLICKA")
     # Ändrat medvetet (användaren 2026-11-02): länken behåller perioden (skala, fran, till) i stället för läsåren.
     assert "årskurs 8, flickor" in s.select_one(".urval-text").get_text() and s.select_one('.urval-text a[href^="/eht/statistik?skala="]')
-    assert "Få ärenden" in s.get_text(), "litet urval: varning för att siffrorna kan peka ut elever"
-    assert "Få ärenden" in client.get("/eht/statistik/export?format=csv&ak=8&kon=FLICKA").content.decode("utf-8-sig"), \
-        "varningen följer med i filen (2026-11-02)"
+    # Ändrat medvetet (användaren 2026-11-04, "Ta bort varningen också"): ett litet urval gav förut varningen
+    # "Få ärenden i urvalet" på sidan och i filen. Små tal visas exakt sedan samma dag, och varningen är borttagen.
+    assert "Få ärenden" not in s.get_text()
+    assert "Få ärenden" not in client.get("/eht/statistik/export?format=csv&ak=8&kon=FLICKA").content.decode("utf-8-sig")
     assert [c["value"] for c in s.select("input[name=klass]")] == ["8A"], "bara klasserna i vald årskurs"
     assert _nya(client, "?kon=OKANT")[0] == alla, "ett okänt val räknas inte"
 
