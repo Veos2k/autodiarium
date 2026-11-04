@@ -34,3 +34,20 @@ def test_tidsstampla_lindar_bara_en_gang(monkeypatch):
     forsta = sys.stdout
     loggtid.tidsstampla()
     assert sys.stdout is forsta and isinstance(forsta, loggtid._MedTid)
+
+
+def test_loggare_som_redan_skriver_till_stderr_far_tiden(monkeypatch):
+    import logging
+    monkeypatch.delenv("JOURNAL_STREAM", raising=False)
+    ut = io.StringIO()
+    monkeypatch.setattr(sys, "stderr", ut)
+    monkeypatch.setattr(sys, "stdout", io.StringIO())
+    logg = logging.getLogger("test_loggtid")
+    h = logging.StreamHandler(ut)
+    logg.addHandler(h)
+    try:
+        loggtid.tidsstampla()
+        logg.warning("Terminating session: x")
+    finally:
+        logg.removeHandler(h)
+    assert re.match(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d Terminating session: x", ut.getvalue()), ut.getvalue()

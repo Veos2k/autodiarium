@@ -36,7 +36,15 @@ def tidsstampla():
     """Sätt tiden först på raderna i stdout och stderr. Anropas först i tjänsternas startpunkter."""
     if os.environ.get("JOURNAL_STREAM"):
         return
+    import logging
     for namn in ("stdout", "stderr"):
         strom = getattr(sys, namn)
         if strom is not None and not isinstance(strom, _MedTid):
-            setattr(sys, namn, _MedTid(strom))
+            ny = _MedTid(strom)
+            setattr(sys, namn, ny)
+            # Loggare som redan skriver till strömmen (till exempel MCP-bibliotekets) får också tiden.
+            for h in [*logging.root.handlers, *(l.handlers for l in logging.root.manager.loggerDict.values()
+                                                 if isinstance(l, logging.Logger))]:
+                for x in (h if isinstance(h, list) else [h]):
+                    if isinstance(x, logging.StreamHandler) and getattr(x, "stream", None) is strom:
+                        x.setStream(ny)
