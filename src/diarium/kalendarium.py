@@ -82,11 +82,12 @@ def _system(conn, idag):
                    "lank": "/installningar/lagwiki"})
     # Gallring: den första handlingen vars bevarandetid går ut.
     g = conn.execute("SELECT MIN(bevaras_till), COUNT(*) FROM handling WHERE gallrad_at IS NULL AND makulerad_at IS NULL "
-                     "AND bevaras_till IS NOT NULL").fetchone()
+                     "AND begransad_at IS NULL AND bevaras_till IS NOT NULL").fetchone()
     if g[0] and _datum(g[0]):
         ut.append({"datum": _datum(g[0]), "titel": "Handlingar kan gallras", "kalla": "Gallring", "paminn": 60,
-                   "text": "Bevarandetiden går ut för den första handlingen. Gallra bara enligt informationshanteringsplanen "
-                           "och styrelsens beslut om gallring.", "lank": "/ihp"})
+                   "text": "Bevarandetiden går ut för den första handlingen. Den som har delegation att besluta gallrar "
+                           "på sidan Gallring, enligt informationshanteringsplanen och styrelsens beslut om gallring.",
+                   "lank": "/gallring"})
     # Arkivpaketet för förra året, och övergången till de fulla reglerna 2029.
     feb = date(idag.year if idag <= date(idag.year, 2, 1) else idag.year + 1, 2, 1)
     if feb.year - 1 < 2027:

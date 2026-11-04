@@ -194,6 +194,14 @@ def att_gora(conn, user, now=None):
                        f"/eht/arenden/{u['arende_id']}/uppgifter/{u['id']}" if u["mall"]
                        else f"/eht/arenden/{u['arende_id']}#eht-uppgifter", tid, prio, f"u{u['id']}"))
             continue
+        if u["mall"] == "IMY_72H":
+            # Personuppgiftsincident (användaren 2026-11-04): timmar, inte arbetsdagar, och alltid överst.
+            from .service import incident_tid_kvar
+            tid, _niva = incident_tid_kvar(u["tidsmal_at"], now)
+            ut.append(("in", f"Personuppgiftsincident i ärende {u['arende_nr']}: anmäl till IMY senast "
+                             f"{u['tidsmal_at'][:16].replace('T', ' kl. ')}, eller skriv varför det inte behövs",
+                       f"/arenden/{u['arende_id']}#uppgifter-lista", tid, -1, f"u{u['id']}"))
+            continue
         ut.append(("samla", f"Uppgift i ärende {u['arende_nr']}: {u['text']}",
                    f"/arenden/{u['arende_id']}#uppgifter-lista", tid, prio, f"u{u['id']}"))
     if huvudman:
@@ -543,6 +551,9 @@ KLART_API = [
     ("POST", r"/api/arenden/\d+/ta-bort-handling", "Klart. Handlingen är borttagen ur ärendet. Den finns kvar i diariet."),
     ("POST", r"/api/lagwiki/kontrollera", "Diariet hämtar lagtexten nu och jämför den med wikin. Det tar någon minut."),
     ("POST", r"/granskning/spara", "Klart. Granskningsbedömningen är sparad i loggen."),
+    ("POST", r"/api/begaran/\d+/gdpr-forlang", "Klart. Tiden är förlängd med två månader. Skicka mallen Vi behöver mer tid till personen."),
+    ("POST", r"/api/handlingar/\d+/begransa", "Klart. Begränsningen är sparad."),
+    ("POST", r"/api/gallring", "Klart. Handlingarna är gallrade och gallringen är loggad."),
     ("POST", r"/api/lagwiki/intervall", "Klart. Inställningen är sparad."),
     ("POST", r"/api/lagwiki/forslag/\d+/godkann", "Klart. Sidan är uppdaterad i lagwikin."),
     ("POST", r"/api/lagwiki/forslag/\d+/avsla", "Klart. Sidan behålls som den är, och kontrollen är klar."),

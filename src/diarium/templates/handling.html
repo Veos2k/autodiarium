@@ -174,13 +174,16 @@
 </section>
 
 {% set kan_begaran = user.roll in ("ADMIN", "BESLUTSFATTARE") and not handling.gallrad_at and handling.riktning_kod != "UPPRATTAD" and not (begaranden | selectattr("ar_kalla") | list) %}
+{% set kan_begransa = user.roll in ("ADMIN", "BESLUTSFATTARE") and not handling.gallrad_at and not handling.makulerad_at %}
 <section class="handling-mer">
 <p id="arende"><strong>Ärende:</strong> {% if arende %}<a href="/arenden/{{ arende.id }}">{{ arende.arende_nr }} – {{ arende.rubrik }}</a>{% elif begaranden %}Se nedan (begäran){% else %}Handlingen hör inte till något ärende.{% endif %}</p>
 {% if begaranden %}<div id="begaran"><strong>Ärende av typen Begäran:</strong>
 <ul class="lista">{% for b in begaranden %}<li>{% if user.roll == "REVISOR" %}Ärende {{ b.arende_nr or b.id }}{% else %}<a href="/begaran/{{ b.id }}">Ärende {{ b.arende_nr or b.id }}</a>{% endif %}: {% if b.ar_kalla %}den här handlingen är själva begäran{% else %}handlingen är med bland de begärda{% endif %}. <small>{{ begaran_status.get(b.status, b.status) }}</small></li>{% endfor %}</ul></div>{% endif %}
-{% if kan_begaran or (user.roll == "ADMIN" and not handling.gallrad_at) %}
+{% if handling.begransad_at %}<p class="notis varning" id="begransad" role="note"><strong>Behandlingen är begränsad (artikel 18 dataskyddsförordningen) sedan {{ handling.begransad_at | dag }}.</strong> Skäl: {{ handling.begransad_skal }}. Handlingen bevaras och kan begäras ut, och varje utlämnande prövas. Den gallras inte, och AI-stödet använder den inte, förrän begränsningen upphör.</p>{% endif %}
+{% if kan_begaran or kan_begransa or (user.roll == "ADMIN" and not handling.gallrad_at) %}
 <div class="flikrad" data-flikar>
 {% if kan_begaran %}<button type="button" class="flik" aria-expanded="false" aria-controls="starta-begaran">Det är en begäran</button>{% endif %}
+{% if kan_begransa %}<button type="button" class="flik" aria-expanded="false" aria-controls="begransa">{{ "Begränsningen" if handling.begransad_at else "Begränsa behandlingen" }}</button>{% endif %}
 {% if user.roll == "ADMIN" and not handling.gallrad_at %}<button type="button" class="flik" aria-expanded="false" aria-controls="makulera">Makulera felregistrering</button>{% endif %}
 </div>
 {% if kan_begaran %}<div class="flikpanel" id="starta-begaran" hidden>
@@ -238,6 +241,23 @@ Vill personen ha handlingar och inte en lista över sina uppgifter, välj Allmä
 {% endif %}
 </div>
 {% endif %}
+{% if kan_begransa %}<div class="flikpanel" id="begransa" hidden>
+{% if handling.begransad_at %}
+<p>Behandlingen är begränsad sedan {{ handling.begransad_at | dag }}. Skäl: {{ handling.begransad_skal }}</p>
+<p>Låt begränsningen upphöra när skälet inte finns längre, till exempel när uppgiften är kontrollerad. Säg till personen innan (artikel 18.3, mallen gdpr_begransning).</p>
+<form hx-post="/api/handlingar/{{ handling.id }}/begransa" hx-disabled-elt="find button">
+    <input type="hidden" name="upphor" value="1">
+    <button type="submit" class="sekundar">Begränsningen upphör</button>
+</form>
+{% else %}
+<p>Har en person begärt att behandlingen av sina uppgifter begränsas (artikel 18 dataskyddsförordningen), till exempel medan ni kontrollerar om en uppgift är rätt? Då bevaras handlingen och kan fortfarande begäras ut, men den gallras inte och AI-stödet använder den inte.</p>
+<form hx-post="/api/handlingar/{{ handling.id }}/begransa" hx-disabled-elt="find button" data-kraver-inmatning>
+    <div class="form-row"><label for="begr-skal">Varför begränsas behandlingen? (inga namn)</label>
+        <textarea id="begr-skal" name="skal" rows="2" maxlength="500" required minlength="5" placeholder="Till exempel: GDPR-begäran 2027-0012, uppgiften kontrolleras"></textarea></div>
+    <button type="submit">Begränsa behandlingen</button>
+</form>
+{% endif %}
+</div>{% endif %}
 {% endif %}
 </section>
 

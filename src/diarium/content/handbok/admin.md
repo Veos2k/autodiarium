@@ -129,6 +129,11 @@ På varje ärende finns **Hör ihop med**. Där kan du också koppla ihop två �
 
 Riktlinjen säger att sekretessbelagda uppgifter inte får skickas med vanlig e-post, utan med rekommenderat brev med mottagningsbevis eller hämtas personligen mot legitimation. Diariet stoppar därför e-post, länk och vanligt brev när uppgifterna är sekretessbelagda. Svarsmallarna heter **Beslutet och handlingarna skickas med rekommenderat brev**, **Du kan hämta det du begärde hos oss** och **Kvitto: handlingarna är lämnade ut**. Den som vill bli klar med en vårdnadshavares begäran utan att visa legitimation prövas som vem som helst. Se lagwikin, sidan om 12 kap. OSL, frågan **Hur vet vi att personen är vårdnadshavare?**.
 
+### Dataskydd: mer tid, begränsning och incidenter
+- **Mer tid för ett registerutdrag:** på begäransidan, **Förläng tiden med två månader** med skälet (artikel 12.3). En gång, inom den första månaden. Skicka mallen *Vi behöver mer tid*.
+- **Begränsad behandling:** på handlingens sida, **Begränsa behandlingen** med skälet (artikel 18). Handlingen gallras inte och AI-stödet använder den inte, tills begränsningen upphör.
+- **Personuppgiftsincident:** Skapa, Starta ett ärende, typen **Personuppgiftsincident**, med tiden då skolan fick veta. De 72 timmarna till anmälan hos IMY syns under Väntar på dig på Idag. Se rutinen för personuppgiftsincidenter.
+
 ## Användare, roller och ersättare
 Det finns fyra roller:
 - **Systemadmin:** gör allt som registratorn gör. Sköter dessutom användare och roller, säkerhetskopian och standardtemat för alla.

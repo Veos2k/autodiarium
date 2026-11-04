@@ -542,7 +542,7 @@ async def svara(conn, user, fraga, historik, sida=None):
         text = None
     if text:
         return text, verktygsanrop, effekt
-    vem = ("fråga en jurist" if roll == "ADMIN" else f"fråga {kontaktperson(conn)}")
+    vem = ("läs lagwikin eller fråga beslutsfattaren" if roll == "ADMIN" else f"fråga {kontaktperson(conn)}")
     return f"Jag kunde inte ge ett säkert svar. Försök ställa frågan kortare, eller {vem}.", verktygsanrop, effekt
 
 

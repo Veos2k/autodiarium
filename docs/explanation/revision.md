@@ -56,7 +56,6 @@ Källor:
 
 ## Sekretess mot revisor/DSO
 
-*(osäkert – kontrollera med jurist)*
 
 OSL 10 kap. innehåller regler om sekretess. DSO (dataskyddsombud) har
 tystnadsplikt enligt GDPR och patientdatalagen (vid vårdverksamhet).

@@ -111,6 +111,8 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `GET` | `/statistik/export` | REVISOR, BESLUTSFATTARE, SYSADMIN | Download everything the page shows for the same selection: key figures, every section with its chart and tables (`statistik_rapport.py`). Query: `format` (xlsx: one sheet per section with the chart; csv; pdf; pptx: one slide per section; json: the report plus the raw measures under `matt`; svg/png: all charts in one image), `skala`, `fran`, `till`. Unknown format: 400 |
 | `GET` | `/granskning` | REVISOR | Stickprov-granskning: drag ett slumpmässigt stickprov av handlingar för granskning. Query: `fran`, `till`, `antal`, `process`, `seed` |
 | `POST` | `/granskning/spara` | REVISOR | Spara granskningsbedömning som audit_logg-rader |
+| `GET` | `/gallring` | ADMIN, BESLUTSFATTARE | Documents that may be culled now (retention passed, seven years, not in an open request, not restricted), and culls done |
+| `POST` | `/api/gallring` | ADMIN, BESLUTSFATTARE with delegation (`kan_besluta`) | Cull the chosen documents (`handling_id` repeated, `bekraftar=1`, step-up for programs). Needs the signed board decision `beslut_gallring`; saves a `beslut` row (typ `GALLRING`) and calls `service.gallra` |
 | `GET` | `/granskning/export` | REVISOR | Exportera granskningsrapport som CSV |
 | `GET` | `/bladdra` | logged in (REVISOR reads) | Browse the diarium as a tree: process → year → case → documents. Query: `process`, `ar`, `tagg` (repeatable), `q` |
 | `GET` | `/oppet` | public (when `portal` is `pa`) | The open diarium: same tree and search, only reviewed public documents with tested secrecy, masked versions only. The search does not look in document text (a hit would reveal that a name is in a document). 404 when off |
@@ -143,6 +145,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/handlingar/{id}/arende` | ADMIN, BESLUTSFATTARE | File a document in an existing case |
 | `POST` | `/api/handlingar/{id}/chatt-andring` | ADMIN | Save a change that the chat proposed and the person accepted |
 | `POST` | `/api/handlingar/{id}/makulera` | ADMIN | Void a registration |
+| `POST` | `/api/handlingar/{id}/begransa` | ADMIN, BESLUTSFATTARE | Restrict processing (GDPR article 18, `skal` required), or lift the restriction (`upphor=1`) |
 | `POST` | `/api/handlingar/{id}/sekretess-forslag` | ADMIN, BESLUTSFATTARE | Ask the AI to reclassify the document and review confidentiality |
 | `GET` | `/api/handlingar/{id}/sekretess-status` | ADMIN, BESLUTSFATTARE | Get the current confidentiality review status (HTML fragment for htmx) |
 | `POST` | `/api/arenden/{id}/sekretess-forslag` | ADMIN, BESLUTSFATTARE | Ask the AI to propose confidentiality for all documents in the case now |
@@ -226,6 +229,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/begaran/{id}/fullmakt-kontroll` | ADMIN, BESLUTSFATTARE | Confirm that the power of attorney is checked (who and when are logged). Needed before a decision or release when there is a representative |
 | `POST` | `/api/begaran/{id}/handlingar` | ADMIN, BESLUTSFATTARE | Set the documents that answer the request |
 | `POST` | `/api/begaran/{id}/inga-handlingar` | ADMIN, BESLUTSFATTARE | No documents exist: close, or refuse formally (step-up) |
+| `POST` | `/api/begaran/{id}/gdpr-forlang` | ADMIN, BESLUTSFATTARE | GDPR request: extend the time by two months (article 12.3), once, within the first month, with `skal` |
 | `POST` | `/api/begaran/{id}/kommentar` | ADMIN, BESLUTSFATTARE | Comment on a request and/or assign it to a colleague |
 | `POST` | `/api/begaran/{id}/diarieutdrag` | ADMIN, BESLUTSFATTARE | The person wants the whole diary: adds a public diary extract (CSV, optional `fran`/`till`) as a drawn-up document in the request, replacing an earlier one. Documents the AI has not checked for confidentiality are queued for it |
 | `POST` | `/api/begaran/{id}/lagg-till` | ADMIN, BESLUTSFATTARE | Add documents to the request (while it is new) |

@@ -786,7 +786,9 @@ def _nya_kolumner(conn):
                     # säker leverans: adress, rekommenderat brev, mottagningsbevis och legitimation (2026-10-06)
                     "adress_kontrollerad_at TEXT", "leverans_skickad_at TEXT", "mottagningsbevis_at TEXT",
                     "mottagningsbevis_handling_id INTEGER", "legitimation_kontrollerad_av INTEGER",
-                    "legitimation_kontrollerad_at TEXT", "postadress TEXT"):
+                    "legitimation_kontrollerad_at TEXT", "postadress TEXT",
+                    # GDPR: tiden förlängd med två månader (artikel 12.3), med skälet (användaren 2026-11-04)
+                    "forlangd_at TEXT", "forlangd_av INTEGER", "forlangd_skal TEXT"):
             if col.split()[0] not in beg_cols:
                 conn.execute(f"ALTER TABLE begaran ADD COLUMN {col}")
     # överklagande: andra undantaget i 45 § FL och omprövning (2026-10-06)
@@ -844,6 +846,11 @@ def _nya_kolumner(conn):
     # Inlämningsmappens beskrivning: vad som läggs i mappen, en ledtråd till AI-stödet (användaren 2026-10-19).
     if h_cols and "inlamning" not in h_cols:
         conn.execute("ALTER TABLE handling ADD COLUMN inlamning TEXT")
+    # Begränsad behandling (artikel 18 GDPR, användaren 2026-11-04): handlingen bevaras och kan begäras ut, men gallras
+    # inte och används inte av AI-stödet så länge begränsningen gäller.
+    if h_cols and "begransad_at" not in h_cols:
+        for col in ("begransad_at TEXT", "begransad_av INTEGER", "begransad_skal TEXT"):
+            conn.execute(f"ALTER TABLE handling ADD COLUMN {col}")
     if h_cols and "sekretess_ai_at" not in h_cols:
         conn.execute("ALTER TABLE handling ADD COLUMN sekretess_ai_at TEXT")
         conn.execute("ALTER TABLE handling ADD COLUMN sekretess_ai_begard_at TEXT")

@@ -1529,8 +1529,23 @@ async def arende_ny(request: Request):
             allvar = str(form.get("allvar") or "").strip() if typ == "KRANKNING" else ""
             if allvar and allvar not in ALLVAR:
                 raise HTTPException(400, "Välj vad kränkningen gäller i listan.", headers={"X-Fel-Falt": "allvar"})
+            kannedom = None
+            if typ == "PU_INCIDENT" and str(form.get("kannedom_at") or "").strip():
+                # När skolan fick veta om incidenten: där börjar de 72 timmarna (artikel 33).
+                from datetime import datetime, timedelta
+                from zoneinfo import ZoneInfo
+                from .service import stockholm_now as _nu
+                try:
+                    kannedom = datetime.fromisoformat(str(form.get("kannedom_at")).strip().replace(" ", "T"))
+                except ValueError:
+                    raise HTTPException(400, "Skriv när ni fick veta om incidenten, till exempel 2026-11-04 09:30.",
+                                        headers={"X-Fel-Falt": "kannedom_at"})
+                if kannedom.tzinfo is None:
+                    kannedom = kannedom.replace(tzinfo=ZoneInfo("Europe/Stockholm"))
+                if kannedom > _nu() + timedelta(minutes=5):
+                    raise HTTPException(400, "Tiden kan inte vara i framtiden.", headers={"X-Fel-Falt": "kannedom_at"})
             aid = arende_skapa(conn, rubrik, typ=typ, process_kod=process, aktor=("ANVANDARE", str(user["id"])),
-                               allvar=allvar)
+                               allvar=allvar, kannedom=kannedom)
         except ValueError as e:
             raise HTTPException(400, _rubrik_fel(e))
         if hid:
@@ -3796,6 +3811,47 @@ async def arende_sekretess_forslag(request: Request, id: int):
         conn.close()
 
 
+@app.post("/api/begaran/{id}/gdpr-forlang")
+async def begaran_gdpr_forlang_endpoint(request: Request, id: int):
+    """GDPR-begäran: förläng tiden med två månader (artikel 12.3), med skälet (användaren 2026-11-04)."""
+    from .service import begaran_gdpr_forlang
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    form = await request.form()
+    conn = get_db()
+    try:
+        try:
+            begaran_gdpr_forlang(conn, id, form.get("skal", ""), user["id"])
+        except LookupError as e:
+            raise HTTPException(404, str(e))
+        except ValueError as e:
+            raise HTTPException(400, str(e), headers={"X-Fel-Falt": "skal"})
+    finally:
+        conn.close()
+    return Response(status_code=204, headers={"HX-Refresh": "true"})
+
+
+@app.post("/api/handlingar/{id}/begransa")
+async def handling_begransa_endpoint(request: Request, id: int):
+    """Begränsa behandlingen av en handling (artikel 18), eller låt begränsningen upphöra (upphor=1)."""
+    from .service import handling_begransa, handling_begransning_upphor
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    form = await request.form()
+    conn = get_db()
+    try:
+        try:
+            if form.get("upphor") == "1":
+                handling_begransning_upphor(conn, id, user["id"])
+            else:
+                handling_begransa(conn, id, form.get("skal", ""), user["id"])
+        except LookupError as e:
+            raise HTTPException(404, str(e))
+        except ValueError as e:
+            raise HTTPException(400, str(e), headers={"X-Fel-Falt": "skal"})
+    finally:
+        conn.close()
+    return Response(status_code=204, headers={"HX-Refresh": "true"})
+
+
 @app.post("/api/begaran/{id}/inga-handlingar")
 async def begaran_inga_handlingar_endpoint(request: Request, id: int):
     """Inga handlingar finns: spara svaret, eller fatta beslut om avslag om personen vill kunna överklaga."""
@@ -4549,6 +4605,8 @@ from .styrdokument_rutter import registrera_rutter as _styrdokument_rutter  # no
 _styrdokument_rutter(app)
 from .sakerhetskopia_rutter import registrera_rutter as _sakerhetskopia_rutter  # noqa: E402  säkerhetskopians API
 _sakerhetskopia_rutter(app)
+from .gallring import registrera_rutter as _gallring_rutter  # noqa: E402  gallringen (användaren 2026-11-04)
+_gallring_rutter(app)
 from .ui import register_ui_routes
 register_ui_routes(app)
 from .overklagande_rutter import registrera_rutter as _overklagande_rutter  # överklagande och korshänvisningar

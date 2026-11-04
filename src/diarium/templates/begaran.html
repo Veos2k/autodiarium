@@ -582,7 +582,16 @@ Sök efter {{ "personuppgifter om personen" if b.arende_typ == "BEGARAN_GDPR" el
 <dl class="uppgifter">
     <dt>Typ</dt><dd>{{ b.typ }}</dd>
     <dt>Kom in</dt><dd>{{ b.mottagen_at | datum }}, {{ b.kanal_text | lower }}</dd>
-    <dt>Klart senast</dt><dd>{{ b.tidsmal_at | dag }}{% if b.tidsmal_text and b.kod != "EXPEDIERAD" %} <span class="bricka {{ {"tidsmal-rod": "fel", "tidsmal-gul": "varning"}.get(b.tidsmal_klass, "ok") }}">{{ b.tidsmal_text }}</span>{% endif %} {% call hjalp() %}Skolans gräns för när begäran ska vara klar: utan sekretessprövning {{ "samma arbetsdag" if mal.utan == 0 else mal.utan ~ " arbetsdagar" }}, med sekretessprövning {{ "samma arbetsdag" if mal.med == 0 else mal.med ~ " arbetsdagar" }}. Vårt mål är ändå att lämna ut samma arbetsdag. Lagen säger att det ska gå skyndsamt. Är det många handlingar eller en svår sekretessprövning kan det ta någon dag till: säg då till personen. Helger räknas inte. Gränserna ställs in under Inställningar.{% endcall %}</dd>
+    <dt>Klart senast</dt><dd>{{ b.tidsmal_at | dag }}{% if b.tidsmal_text and b.kod != "EXPEDIERAD" %} <span class="bricka {{ {"tidsmal-rod": "fel", "tidsmal-gul": "varning"}.get(b.tidsmal_klass, "ok") }}">{{ b.tidsmal_text }}</span>{% endif %} {% if b.arende_typ == "BEGARAN_GDPR" %}{% call hjalp() %}En månad från att begäran kom in (artikel 12.3 dataskyddsförordningen). Är begäran komplicerad eller omfattande får tiden förlängas med två månader. Det ska göras, och personen ska få veta det med skälen, inom den första månaden.{% endcall %}
+        {% if b.forlangd_at %}<p id="gdpr-forlangd"><small>Förlängd med två månader {{ b.forlangd_at | dag }}. Skäl: {{ b.forlangd_skal }}</small></p>
+        {% elif b.kod == "NY" and user.roll in ("ADMIN", "BESLUTSFATTARE") %}
+        <details id="gdpr-forlang" class="registrering"><summary>Förläng tiden med två månader</summary>
+        <form hx-post="/api/begaran/{{ b.id }}/gdpr-forlang" hx-disabled-elt="find button" data-kraver-inmatning>
+            <div class="form-row"><label for="gdpr-forlang-skal">Varför behövs mer tid?</label>
+                <textarea id="gdpr-forlang-skal" name="skal" rows="2" maxlength="1000" required placeholder="Till exempel: begäran gäller många handlingar under flera år"></textarea></div>
+            <p><small>Skicka sedan mallen Vi behöver mer tid (gdpr_forlangning) till personen, inom den första månaden.</small></p>
+            <button type="submit" class="sekundar">Förläng tiden</button>
+        </form></details>{% endif %}{% else %}{% call hjalp() %}Skolans gräns för när begäran ska vara klar: utan sekretessprövning {{ "samma arbetsdag" if mal.utan == 0 else mal.utan ~ " arbetsdagar" }}, med sekretessprövning {{ "samma arbetsdag" if mal.med == 0 else mal.med ~ " arbetsdagar" }}. Vårt mål är ändå att lämna ut samma arbetsdag. Lagen säger att det ska gå skyndsamt. Är det många handlingar eller en svår sekretessprövning kan det ta någon dag till: säg då till personen. Helger räknas inte. Gränserna ställs in under Inställningar.{% endcall %}{% endif %}</dd>
     <dt>Läge</dt><dd>{{ b.status }}</dd>
     {% if overk and overk.lista %}<dt>Överklagande</dt><dd><span class="badge {{ overk.lista[0].status_klass }}">{{ overk.lista[0].status_text }}</span> <a href="#overklagande">Se överklagandet</a></dd>{% endif %}
     <dt>Ansvarig</dt><dd id="tilldelad" class="med-knapp">{{ b.tilldelad_namn or ("Ingen än" if b.kod == "NY" else "–") }}{% if b.kod == "NY" and b.tilldelad_id != user.id and kan_samla %}

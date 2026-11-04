@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "_tillbaka.html" import tillbaka_lank %}
+{% block title %}Gallring - Autodiarium{% endblock %}
+{% block heading %}Gallring{% endblock %}
+{% block tillbaka %}{{ tillbaka_lank("/kalendarium", "Till Kalendarium") }}{% endblock %}
+{% block content %}
+<p>Här står handlingarna vars bevarandetid enligt informationshanteringsplanen har gått ut. Den som har delegation att besluta gallrar dem. Gallringen loggas, skrivs i gallringsjournalen och går inte att ångra. Numret står kvar i diariet, märkt gallrad.</p>
+<p><small>Diariet visar bara handlingar som får gallras: det har gått minst sju år sedan de kom in eller upprättades (29 kap. 16 f § skollagen), de ingår inte i en öppen begäran, och deras behandling är inte begränsad (artikel 18). Från 2029 krävs också arkivmyndighetens gallringsbeslut för processen.</small></p>
+
+{% if not styrelsen %}
+<p class="notis varning" id="inget-beslut" role="status"><strong>Styrelsens beslut om gallring är inte underskrivet än.</strong> Inget gallras förrän det gäller. <a href="/installningar/styrdokument">Öppna styrdokumenten</a></p>
+{% endif %}
+
+<section class="kort" id="kan-gallras">
+<h2>Kan gallras nu ({{ antal }})</h2>
+{% if not antal %}
+<p>Inga handlingar kan gallras nu.</p>
+{% elif styrelsen and kan_besluta %}
+<form hx-post="/api/gallring" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning
+      hx-confirm="Gallra de valda handlingarna? Filerna tas bort, och det går inte att ångra.">
+{% for process, typ, hs in grupper %}
+<fieldset class="gallring-grupp">
+    <legend>{{ process }}{% if typ %}, {{ typ }}{% endif %} ({{ hs | length }})</legend>
+    {% for h in hs %}<label><input type="checkbox" name="handling_id" value="{{ h.id }}" checked> <a href="/handlingar/{{ h.id }}">{{ h.lopnr or h.id }}</a> <small>från {{ (h.datum or "")[:10] }}, bevaras till {{ h.bevaras_till[:10] }}</small></label>{% endfor %}
+</fieldset>
+{% endfor %}
+    <label><input type="checkbox" name="bekraftar" value="1" required> Jag har kontrollerat att handlingarna inte behövs längre, till exempel i ett ärende som pågår.</label>
+    <div class="knapprad"><button type="submit" class="fara">Gallra de valda handlingarna</button></div>
+</form>
+{% else %}
+{% for process, typ, hs in grupper %}
+<h3>{{ process }}{% if typ %}, {{ typ }}{% endif %} ({{ hs | length }})</h3>
+<ul class="lista">{% for h in hs %}<li><a href="/handlingar/{{ h.id }}">{{ h.lopnr or h.id }}</a> <small>bevaras till {{ h.bevaras_till[:10] }}</small></li>{% endfor %}</ul>
+{% endfor %}
+{% if styrelsen %}<p><small>Bara den som har delegation att besluta kan gallra.</small></p>{% endif %}
+{% endif %}
+</section>
+
+<section class="kort" id="gjorda">
+<h2>Gjorda gallringar</h2>
+{% if gjorda %}
+<ul class="lista">{% for g in gjorda %}<li><strong>{{ g.beslutat_at | dag }}</strong> {{ g.handlingar | length }} {{ "handling" if g.handlingar | length == 1 else "handlingar" }}{% if g.namn %}, beslut av {{ g.namn }}{% endif %}<br><small>{{ g.handlingar | map(attribute="lopnr") | map("string") | join(", ") }}</small></li>{% endfor %}</ul>
+{% else %}<p>Inga gallringar är gjorda än.</p>{% endif %}
+</section>
+{% endblock %}

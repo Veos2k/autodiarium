@@ -98,16 +98,21 @@ Omprövningen får inte fördröja överlämnandet. Överklagandet ska skickas s
 Det nya beslutet ska skickas till sökanden på nytt. Det som registrerades för det första beslutet (till exempel rekommenderat brev och mottagningsbevis) nollställs, och det står i loggen.
 
 ## Gallringsbeslut
-AI-stödet föreslår gallring. Du beslutar.
+Du gallrar på sidan **Gallring** (länken finns i Kalendariet). Sidan visar bara de handlingar som får gallras nu: bevarandetiden enligt informationshanteringsplanen har gått ut, det har gått minst sju år, och handlingen ingår inte i en begäran som inte är besvarad och har inte begränsad behandling. Styrelsens beslut om gallring ska vara underskrivet, och du ska ha delegation. Välj handlingarna, kryssa i att du har kontrollerat dem och klicka **Gallra de valda handlingarna**. Beslutet sparas, gallringen loggas och skrivs i gallringsjournalen. Det går inte att ångra.
 - **2027–2028:** handlingar ska bevaras i minst sju år, eller får gallras tidigare om det gäller för motsvarande kommunal verksamhet (29 kap. 16 f § skollagen).
 - **Från 2029-01-01:** gallring får bara ske med stöd av arkivmyndighetens föreskrifter eller beslut. Arkivmyndighet är kommunen där verksamheten bedrivs. Systemet stoppar gallring utan hänvisning till ett gallringsbeslut.
 - Gallra aldrig handlingar som ingår i ett öppet ärende, en pågående begäran eller en GDPR-begäran.
+
+### Dataskydd: mer tid, begränsning och incidenter
+- **Mer tid för ett registerutdrag.** Är en GDPR-begäran komplicerad eller omfattande får tiden förlängas med två månader (artikel 12.3). På begäransidan: **Förläng tiden med två månader**, med skälet. Det går en gång och bara inom den första månaden. Skicka sedan mallen *Vi behöver mer tid* till personen.
+- **Begränsa behandlingen.** Ber en person att behandlingen av hens uppgifter begränsas (artikel 18), till exempel medan ni kontrollerar en uppgift: på handlingens sida, **Begränsa behandlingen**, med skälet. Handlingen bevaras och kan begäras ut, men den gallras inte och AI-stödet använder den inte. Säg till personen innan begränsningen upphör.
+- **Personuppgiftsincident.** Skapa, Starta ett ärende, typen **Personuppgiftsincident**, med tiden då skolan fick veta. Diariet visar timmarna som är kvar av de 72 under Väntar på dig. Anmäl till IMY, eller skriv i ärendet varför det inte behövs, och markera uppgiften klar.
 
 ## Fastställa dokument
 Det gäller beskrivningen enligt 29 kap. 16 e § skollagen, informationshanteringsplanen och nya versioner av AI-manualen. Läs ändringarna. Fatta sedan beslutet i diariet, så att det blir en egen handling.
 
 ## Om du är osäker
-Fatta inte beslut på en gissning. Begär mer tid genom att meddela sökanden, fråga en kollega med samma delegation eller en jurist. Tidsmålet är viktigt, men ett felaktigt utlämnande går inte att ta tillbaka.
+Fatta inte beslut på en gissning. Begär mer tid genom att meddela sökanden, eller fråga en kollega med samma delegation. Tidsmålet är viktigt, men ett felaktigt utlämnande går inte att ta tillbaka.
 
 ## Lagwikin och hjälpchatten
 I menyn finns **Lagwiki**. Där finns korta förklaringar av de lagar vi arbetar efter, med länk till lagtexten. Du kan söka i wikin. Varje lagrum i diariet är en länk till rätt paragraf i wikin.

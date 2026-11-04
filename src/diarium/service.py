@@ -968,7 +968,14 @@ ARENDE_TYPER = {
     "ANTAGNING": "Antagning och skolplacering",
     "PERSONAL": "Personal och arbetsmiljö",
     "AVTAL": "Avtal och inköp",
+    "PU_INCIDENT": "Personuppgiftsincident",
 }
+# Personuppgiftsincident (användaren 2026-11-04, incidentrutin): ärendet får en uppgift att anmäla till IMY inom
+# 72 timmar från att skolan fick kännedom (artikel 33), eller skriva varför det inte behövs. Klockan räknar timmar,
+# inte arbetsdagar.
+INCIDENT_TIMMAR = 72
+INCIDENT_UPPGIFT = ("Anmäl incidenten till IMY inom 72 timmar, eller skriv varför det inte behövs "
+                    "(artikel 33 dataskyddsförordningen)")
 BEGARAN_TYPER = {"BEGARAN_TF": "Begäran om allmän handling", "BEGARAN_GDPR": "Begäran om registerutdrag (GDPR)"}
 # Elevärenden (elevärendemodulen 2026-10-21): ärenden om en elev, som någon ska ta hand om och avsluta med ett
 # skrivet resultat. Allmän, avtal, personal, tillsyn och antagning är inte elevärenden; begäran har sitt eget flöde.
@@ -1153,7 +1160,7 @@ def arende_bevaras_till(conn, process_kod, oppnad_at):
 
 
 def arende_skapa(conn, rubrik, typ="ARENDE", process_kod=None,
-                aktor=("SYSTEM", None), allvar=None):
+                aktor=("SYSTEM", None), allvar=None, kannedom=None):
     """Skapa nytt ärende med sekventiellt nummer per år. allvar: vad en kränkning gäller (eht_mallar.ALLVAR), satt
     innan de fasta uppgifterna läggs, eftersom den avgör om steget Anmäl till huvudmannen behövs (2026-10-25)."""
     fel = validate_beskrivning(rubrik)
@@ -1192,7 +1199,36 @@ def arende_skapa(conn, rubrik, typ="ARENDE", process_kod=None,
              efter=json.dumps({"nr": arende_nr, "typ": typ, **({"tilldelad_id": ansvarig} if ansvarig else {})}),
              aktor_id=aktor[1])
         _lagg_uppgiftsmall(conn, arende_id, typ, nu, aktor)
+        if typ == "PU_INCIDENT":
+            _incident_klocka(conn, arende_id, kannedom or nu, aktor)
     return arende_id
+
+
+def _incident_klocka(conn, arende_id, kannedom, aktor):
+    """72 timmar från kännedom: ärendets tidsmål och en uppgift till den som registrerade incidenten."""
+    sthlm = ZoneInfo("Europe/Stockholm")
+    kannedom = kannedom.astimezone(sthlm) if kannedom.tzinfo else kannedom.replace(tzinfo=sthlm)
+    slut = (kannedom + timedelta(hours=INCIDENT_TIMMAR)).isoformat(timespec="minutes")
+    vem = int(aktor[1]) if aktor[0] == "ANVANDARE" and str(aktor[1] or "").isdigit() else None
+    conn.execute("UPDATE arende SET tidsmal_at = ?, tilldelad_id = COALESCE(tilldelad_id, ?) WHERE id = ?",
+                 (slut, vem, arende_id))
+    cur = conn.execute("INSERT INTO arende_uppgift (arende_id, text, ansvarig, tidsmal_at, skapad_av, skapad_at, mall) "
+                       "VALUES (?, ?, ?, ?, ?, ?, 'IMY_72H')",
+                       (arende_id, INCIDENT_UPPGIFT, vem, slut, vem, stockholm_now().isoformat()))
+    logg(conn, aktor[0], "CREATE", "arende_uppgift", cur.lastrowid, aktor_id=aktor[1],
+         efter=json.dumps({"text": INCIDENT_UPPGIFT, "ansvarig": vem, "tidsmal_at": slut,
+                           "kannedom_at": kannedom.isoformat(timespec="minutes")}, ensure_ascii=False))
+
+
+def incident_tid_kvar(tidsmal, nu=None):
+    """Timmar kvar till 72-timmarsgränsen, som text: (text, nivå)."""
+    nu = nu or stockholm_now()
+    t = datetime.fromisoformat(tidsmal)
+    t = t if t.tzinfo else t.replace(tzinfo=ZoneInfo("Europe/Stockholm"))
+    h = int((t - nu).total_seconds() // 3600)
+    if h < 0:
+        return (f"{-h} {'timme' if -h == 1 else 'timmar'} för sent", "fel")
+    return (f"{h} {'timme' if h == 1 else 'timmar'} kvar", "fel" if h < 24 else "varning")
 
 
 def handling_koppla(conn, handling_id, arende_id, aktor=("SYSTEM", None)):
@@ -1323,8 +1359,9 @@ def begaran_andra_registrering(conn, begaran_id, text, kanal, typ, mottagen_at, 
     if mottagen > stockholm_now() + timedelta(minutes=5):
         raise ValueError("Begäran kan inte ha kommit in i framtiden.")
     arende_typ = "BEGARAN_GDPR" if typ == "GDPR" else "BEGARAN_TF"
-    tidsmal = gdpr_tidsmal(mottagen) if typ == "GDPR" else tidsmal_for(
-        conn, mottagen, begaran_behover_sekretessprovning(conn, begaran_id))
+    forlangd = conn.execute("SELECT forlangd_at FROM begaran WHERE id = ?", (begaran_id,)).fetchone()[0]
+    tidsmal = ((_plus_manader(mottagen, 3) if forlangd else gdpr_tidsmal(mottagen)) if typ == "GDPR" else tidsmal_for(
+        conn, mottagen, begaran_behover_sekretessprovning(conn, begaran_id)))
     ny_text = text != (b["begaran_text"] or "")
     fore = {"begaran_text": b["begaran_text"], "kanal": b["kanal"], "typ": b["arende_typ"],
             "mottagen_at": b["mottagen_at"], "tidsmal_at": b["tidsmal_at"]}
@@ -1627,6 +1664,8 @@ def gallra(conn, handling_ids, beslut_id, store=None, aktor=("SYSTEM", None)):
             )
         if _yngre_an_sju_ar(conn, hid):
             raise ValueError(f"handling {hid} kan inte gallras före 7 år")
+        if conn.execute("SELECT begransad_at FROM handling WHERE id = ?", (hid,)).fetchone()[0]:
+            raise ValueError(f"handling {hid} har begränsad behandling (artikel 18) och gallras inte")
 
     # Verkställ gallringen
     _verkstall_gallring(conn, handling_ids, f"beslut {beslut_id}", aktor, store)
@@ -3018,6 +3057,8 @@ def gallring_foresla(conn, handling_ids, aktor=("AI", None),
             raise ValueError(f"handling {hid} kan inte gallras före {row['bevaras_till']}")
         if _yngre_an_sju_ar(conn, hid):
             raise ValueError(f"handling {hid} kan inte gallras före 7 år")
+        if hid in begransade(conn):
+            raise ValueError(f"handling {hid} har begränsad behandling (artikel 18) och gallras inte")
 
     with conn:
         logg(conn, aktor[0], "CREATE", "gallringsforslag", str(handling_ids),
@@ -3233,6 +3274,7 @@ def prejudikat_sok(conn, handling_id=None, text=None, limit=5):
         WHERE granskad_av IS NOT NULL
           AND beskrivning IS NOT NULL
           AND gallrad_at IS NULL
+          AND begransad_at IS NULL
         ORDER BY id DESC
         LIMIT 50
     """).fetchall()
@@ -4560,3 +4602,88 @@ def handling_ur_arende(conn, handling_id, aktor=("SYSTEM", None)):
         logg(conn, aktor[0], "UPDATE", "handling", handling_id, fore=json.dumps({"arende_id": fore}),
              efter=json.dumps({"arende_id": None}), kanal="ur_arende", aktor_id=aktor[1])
     return fore
+
+
+# --- Dataskydd: förlängd tid för en GDPR-begäran, begränsad behandling (användaren 2026-11-04) ---------------------
+
+def _plus_manader(t, n):
+    """Samma dag n månader senare, eller månadens sista dag."""
+    import calendar
+    m = t.month - 1 + n
+    year, month = t.year + m // 12, m % 12 + 1
+    return t.replace(year=year, month=month, day=min(t.day, calendar.monthrange(year, month)[1]))
+
+
+def begaran_gdpr_forlang(conn, begaran_id, skal, aktor_id, now=None):
+    """Förläng tiden för en GDPR-begäran med två månader (artikel 12.3): tre månader från att den kom in. Bara en
+    gång, medan begäran är öppen och inom den första månaden. Skälet sparas och loggas. Personen ska få veta det inom
+    den första månaden (mallen gdpr_forlangning). Returnerar det nya tidsmålet."""
+    now = now or stockholm_now()
+    b = conn.execute("SELECT b.mottagen_at, b.tidsmal_at, b.status, b.forlangd_at, a.typ FROM begaran b "
+                     "JOIN arende a ON a.id = b.arende_id WHERE b.id = ?", (begaran_id,)).fetchone()
+    if not b:
+        raise LookupError("Begäran finns inte.")
+    if b["typ"] != "BEGARAN_GDPR":
+        raise ValueError("Bara en begäran enligt GDPR kan förlängas så här.")
+    if b["status"] != "NY":
+        raise ValueError("Begäran är redan besvarad.")
+    if b["forlangd_at"]:
+        raise ValueError("Tiden är redan förlängd. Den kan bara förlängas en gång.")
+    mottagen = datetime.fromisoformat(b["mottagen_at"])
+    if now > gdpr_tidsmal(mottagen if mottagen.tzinfo else mottagen.replace(tzinfo=ZoneInfo("Europe/Stockholm"))):
+        raise ValueError("Den första månaden har gått. Tiden kan bara förlängas inom den första månaden.")
+    skal = " ".join(str(skal or "").split())
+    if len(skal) < 10:
+        raise ValueError("Skriv varför ni behöver mer tid, till exempel att begäran är omfattande.")
+    if len(skal) > 1000:
+        raise ValueError("Skälet får vara högst 1000 tecken.")
+    ny = _plus_manader(mottagen, 3)
+    with conn:
+        conn.execute("UPDATE begaran SET tidsmal_at = ?, forlangd_at = ?, forlangd_av = ?, forlangd_skal = ? WHERE id = ?",
+                     (ny.isoformat(), now.isoformat(timespec="seconds"), int(aktor_id), skal, begaran_id))
+        logg(conn, "ANVANDARE", "UPDATE", "begaran", begaran_id, aktor_id=str(aktor_id), orsak="GDPR artikel 12.3",
+             fore=json.dumps({"tidsmal_at": b["tidsmal_at"]}),
+             efter=json.dumps({"tidsmal_at": ny.isoformat(), "forlangd": True, "skal": skal}, ensure_ascii=False))
+    return ny
+
+
+def handling_begransa(conn, handling_id, skal, aktor_id, now=None):
+    """Begränsa behandlingen av en handling (artikel 18): den bevaras och kan begäras ut (varje utlämnande prövas),
+    men den gallras inte och AI-stödet använder den inte, tills begränsningen upphör."""
+    skal = " ".join(str(skal or "").split())
+    if len(skal) < 5:
+        raise ValueError("Skriv varför behandlingen begränsas, till exempel ärendenumret för GDPR-begäran.")
+    if len(skal) > 500:
+        raise ValueError("Skälet får vara högst 500 tecken.")
+    h = conn.execute("SELECT gallrad_at, makulerad_at, begransad_at FROM handling WHERE id = ?", (handling_id,)).fetchone()
+    if not h:
+        raise LookupError("Handlingen finns inte.")
+    if h["gallrad_at"] or h["makulerad_at"]:
+        raise ValueError("Handlingen är gallrad eller makulerad.")
+    if h["begransad_at"]:
+        raise ValueError("Behandlingen är redan begränsad.")
+    with conn:
+        conn.execute("UPDATE handling SET begransad_at = ?, begransad_av = ?, begransad_skal = ? WHERE id = ?",
+                     ((now or stockholm_now()).isoformat(timespec="seconds"), int(aktor_id), skal, handling_id))
+        logg(conn, "ANVANDARE", "UPDATE", "handling", handling_id, aktor_id=str(aktor_id), orsak="GDPR artikel 18",
+             efter=json.dumps({"begransad": True, "skal": skal}, ensure_ascii=False))
+
+
+def handling_begransning_upphor(conn, handling_id, aktor_id):
+    """Begränsningen upphör. Personen ska ha fått veta det innan (artikel 18.3)."""
+    h = conn.execute("SELECT begransad_at, begransad_skal FROM handling WHERE id = ?", (handling_id,)).fetchone()
+    if not h:
+        raise LookupError("Handlingen finns inte.")
+    if not h["begransad_at"]:
+        raise ValueError("Behandlingen är inte begränsad.")
+    with conn:
+        conn.execute("UPDATE handling SET begransad_at = NULL, begransad_av = NULL, begransad_skal = NULL WHERE id = ?",
+                     (handling_id,))
+        logg(conn, "ANVANDARE", "UPDATE", "handling", handling_id, aktor_id=str(aktor_id), orsak="GDPR artikel 18.3",
+             fore=json.dumps({"begransad_at": h["begransad_at"], "skal": h["begransad_skal"]}, ensure_ascii=False),
+             efter=json.dumps({"begransad": False}))
+
+
+def begransade(conn):
+    """Id för handlingar med begränsad behandling (artikel 18). AI-stödet använder dem inte (mcp_server, prejudikat_sok)."""
+    return {r[0] for r in conn.execute("SELECT id FROM handling WHERE begransad_at IS NOT NULL")}

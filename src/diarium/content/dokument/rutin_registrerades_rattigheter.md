@@ -29,13 +29,13 @@ Felaktiga uppgifter ska rättas utan onödigt dröjsmål. Ofullständiga uppgift
 Rätten till radering har gränser. Allmänna handlingar får inte raderas, utan gallras enligt informationshanteringsplanen. Vi behöver inte radera uppgifter som vi måste behandla för att följa en rättslig förpliktelse eller utföra en uppgift av allmänt intresse (artikel 17.3 b), eller för arkivändamål av allmänt intresse (artikel 17.3 d). Ett avslag ska vara skriftligt, motiverat och hänvisa till lagrum.
 
 ## Begränsning – artikel 18
-Den registrerade får begära att behandlingen begränsas, till exempel medan vi kontrollerar om en uppgift är korrekt eller medan en tvist prövas. Då markerar vi uppgifterna så att de bara används för det som begränsningen tillåter.
+Den registrerade får begära att behandlingen begränsas, till exempel medan vi kontrollerar om en uppgift är korrekt eller medan en tvist prövas. Då markerar vi uppgifterna så att de bara används för det som begränsningen tillåter. I diariet görs det på handlingens sida, med Begränsa behandlingen och skälet. Handlingen bevaras och kan fortfarande begäras ut, men den gallras inte och AI-stödet använder den inte. Innan begränsningen upphör säger vi det till personen (artikel 18.3, mallen gdpr_begransning).
 
 ## Invändning – artikel 21
 Den registrerade får invända mot behandling som grundar sig på artikel 6.1 e eller f. Vi prövar då om vi har tvingande skäl som väger tyngre. Ett beslut att inte tillmötesgå en invändning ska motiveras.
 
 ## Tidsfrister
-Vi svarar utan onödigt dröjsmål och senast en månad efter att vi fick begäran (artikel 12.3). Är begäran komplicerad eller kommer det många begäranden får vi förlänga med två månader. Vi ska då säga det till personen inom den första månaden och förklara varför. Kan vi inte göra det personen ber om, säger vi det inom en månad, med skäl och med upplysning om att hen kan klaga till Integritetsskyddsmyndigheten (IMY) och begära rättslig prövning (artikel 12.4).
+Vi svarar utan onödigt dröjsmål och senast en månad efter att vi fick begäran (artikel 12.3). Är begäran komplicerad eller kommer det många begäranden får vi förlänga med två månader. Vi ska då säga det till personen inom den första månaden och förklara varför. I diariet görs det på begäransidan, med Förläng tiden med två månader och skälet. Tidsmålet blir då tre månader från att begäran kom in. Personen får beskedet med mallen gdpr_forlangning. Kan vi inte göra det personen ber om, säger vi det inom en månad, med skäl och med upplysning om att hen kan klaga till Integritetsskyddsmyndigheten (IMY) och begära rättslig prövning (artikel 12.4).
 
 ## Gränser i dataskyddslagen
 Enligt 5 kap. 1 § dataskyddslagen behöver vi inte lämna ut uppgifter som vi inte får lämna ut enligt lag eller författning. Enligt 5 kap. 2 § gäller rätten till tillgång inte personuppgifter i löpande text som ännu inte har fått sin slutliga utformning, eller i en minnesanteckning eller liknande.

@@ -19,7 +19,7 @@ Vid klassning (P1) när AI:n identifierar larmkriterier.
 ## Specialfall
 - Skyddad identitet: hantera extra försiktigt
 - Tillsyn: notifiera även diariet
-- Delgivning: notifiera jurist
+- Delgivning: notifiera beslutsfattaren
 - Flertalet larm om samma elev: samla i samlingsärende
 - Larm utan åtgärd inom 24h: eskalera
 

@@ -39,8 +39,9 @@ logged. Mail from Autodiarium contains only counts and links, never names or det
 ## Retention
 
 Documents are kept as the information management plan (*informationshanteringsplan*) says, and never disposed of
-earlier than seven years after they came in or were made. Disposal (*gallring*) needs a decision, and every disposal is
-logged. A public document is not deleted because someone asks for erasure: the right to erasure does not apply when
+earlier than seven years after they came in or were made. Disposal (*gallring*) needs the board's signed decision and
+a person with delegation, who disposes on the page `/gallring`. Each disposal is saved as a decision, logged and
+written in the disposal journal. A public document is not deleted because someone asks for erasure: the right to erasure does not apply when
 the law requires the school to keep it (GDPR art. 17.3 b).
 
 ## The rights of the data subject
@@ -48,3 +49,12 @@ the law requires the school to keep it (GDPR art. 17.3 b).
 A request about one's own data is registered as its own kind of case (*Begäran enligt GDPR*) with a one-month target.
 The templates under Hjälp cover access, rectification, erasure, restriction and extension. A correction never changes
 a public document afterwards: a new, correct detail is added, and the old one stays in the document and the log.
+
+The target can be extended once by two months (art. 12.3), within the first month and with a reason. A document can
+be marked as restricted (art. 18): it is kept and can still be requested, but it is not disposed of and the AI does
+not use it until the restriction is lifted.
+
+## Personal data breaches
+
+A breach is registered as a case of the type *Personuppgiftsincident*, with the time the school learned of it. The
+case gets a task with a deadline 72 hours later (art. 33), shown in hours on Idag until it is done.

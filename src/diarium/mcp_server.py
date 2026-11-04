@@ -275,6 +275,9 @@ def tool_handling_hamta(id: int) -> dict:
     conn = connect(_get_db_path())  # auth done in AuthMiddleware
     try:
         _audit(conn, "handling_hamta", {"id": id}, "AI")
+        from .service import begransade
+        if id in begransade(conn):
+            raise ValueError(f"handling {id} har begränsad behandling (artikel 18): AI-stödet använder den inte")
         return handling_hamta(conn, id)
     finally:
         conn.close()
@@ -299,6 +302,9 @@ def tool_handling_klassa(id: int, avsikt: str, allman_status: str,
                 "avsandare": avsandare, "mottagare": mottagare, "beskrivning": beskrivning,
                 "larm": larm}
         _audit(conn, "handling_klassa", args, "AI")
+        from .service import begransade
+        if id in begransade(conn):
+            raise ValueError(f"handling {id} har begränsad behandling (artikel 18): AI-stödet ändrar den inte")
         klassa(conn, id, avsikt, allman_status, process_kod, riktning, datum,
                avsandare, mottagare, beskrivning,
                sekretess_lagrum or [], sekretess_falt or [],
@@ -329,7 +335,10 @@ def tool_sok(fraga: str, filter: dict | None = None) -> list:
         if filter:
             args["filter"] = filter
         _audit(conn, "sok", args, "AI")
-        return sok(conn, fraga, filter)
+        # En handling med begränsad behandling (artikel 18) används inte av AI-stödet (användaren 2026-11-04).
+        from .service import begransade
+        begr = begransade(conn)
+        return [x for x in sok(conn, fraga, filter) if not (isinstance(x, dict) and x.get("id") in begr)]
     finally:
         conn.close()
 

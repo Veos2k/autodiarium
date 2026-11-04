@@ -2945,3 +2945,13 @@ var MKD = (function () {
     document.addEventListener("htmx:load", function (e) { alla(e.target); });
     return { tillHtml: tillHtml, tillMd: tillMd };
 })();
+
+// Fält som bara gäller en viss typ av ärende (personuppgiftsincident: när skolan fick veta, användaren 2026-11-04).
+document.querySelectorAll('select[data-visa-for-typ]').forEach(sel => {
+    const form = sel.closest('form');
+    const visa = () => form.querySelectorAll('[data-bara-for-typ]').forEach(el => {
+        el.hidden = el.dataset.baraForTyp !== sel.value;
+    });
+    sel.addEventListener('change', visa);
+    visa();
+});

@@ -35,6 +35,9 @@ login code). – = no.
 | Change a case's heading and process, close a case (not a student case: see below) | ✓ | ✓ | – |
 | Reopen a closed case | ✓ | – | – |
 | Void a registration (*makulera*) | ✓ | – | – |
+| Restrict processing of a document (GDPR article 18), or lift it | ✓ | ✓ | – |
+| Register a personal data breach (case type Personuppgiftsincident, 72-hour clock on Idag) | ✓ | ✓ | – |
+| Cull documents whose retention has passed (`/gallring`), under the board's signed decision | D | D | – |
 | Approve or reject correction proposals and new tags | ✓ | – | – |
 | Export the search result as CSV | ✓ | ✓ | ✓ (logged; hidden fields show as `[sekretess]`) |
 | Make a registry extract for the public (`diarieutdrag.csv`) | ✓ | – | – |
@@ -109,6 +112,7 @@ Since 2026-10-25 ([plan](../plan/2026-10-25_larm_anonyma_elevarenden_statistik.m
 | Decide to release documents **in full** | ✓ | ✓ | – |
 | Decide to **mask** or **refuse** (in part or in full) | D | D | – |
 | Close a request because no documents exist | ✓ | ✓ | – |
+| Extend the time for a GDPR request by two months (article 12.3), with the reason | ✓ | ✓ | – |
 | … with a formal refusal that can be appealed | D | D | – |
 | Send the reply and the download link, mark as dispatched (*expediera*) | ✓ | ✓ | – |
 

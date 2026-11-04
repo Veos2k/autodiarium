@@ -19,8 +19,8 @@ När en begäran gäller en sammanställning.
 - Sammanställning från flera källor: kontrollera alla
 - Sammanställning med personuppgifter: sekretessprövning
 - Sammanställning som svar på begäran: hantera som begäran
-- Från 2029: osäkert –
-- STOR vs MINDRE: olika regler
+- Från 2029: TF 2 kap. gäller fullt ut, också för sammanställningar (6 § andra stycket)
+- Vi är en stor huvudman: samma regler som för en myndighet, utan undantag
 
 ## Mallar
 - `svar_sammanstallning_gors_inte`

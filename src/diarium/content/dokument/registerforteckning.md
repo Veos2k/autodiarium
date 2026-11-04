@@ -25,7 +25,7 @@ Dokumenterar behandlingen av personuppgifter i diariet.
 
 ## Behandling: elevärenden och skolregistret
 - **Ändamål:** ta emot anmälningar och arbeta med elevärenden om kränkande behandling, elevhälsa och frånvaro, anmäla till huvudmannen, och ta fram statistik över ärendena.
-- **Rättslig grund:** rättslig förpliktelse och uppgift av allmänt intresse (artikel 6.1 c och e), med stöd av skollagen.
+- **Rättslig grund:** rättslig förpliktelse och uppgift av allmänt intresse (artikel 6.1 c och e), med stöd av skollagen (bland annat 6 kap. 10 och 10 a §§, elevhälsan i 2 kap., 3 kap. och 7 kap.). Känsliga uppgifter, till exempel om hälsa, behandlas för att det behövs av hänsyn till ett viktigt allmänt intresse (artikel 9.2 g) och för att ge elevhälsa (artikel 9.2 h), med de skyddsåtgärder som står under Säkerhet.
 - **Registrerade:** elever, vårdnadshavare, personal och den som anmäler.
 - **Uppgifter:** namn, e-post, klass, titel, mentor, vårdnadshavare och deras telefon, elevens kön (bara för statistiken), om personen har skyddade personuppgifter (bara ja eller nej, aldrig sorten eller adressen), och det som står i anmälan och ärendet. Det kan vara känsliga uppgifter. Journaler från skolsköterskan eller psykologen finns inte i diariet.
 - **Varifrån:** Google Workspace (elever, personal och mentorer), en fil från InfoMentor (vårdnadshavare) och personalen.

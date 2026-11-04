@@ -125,7 +125,10 @@
     <div class="form-row"><label for="nytt-arende-rubrik">Rubrik (högst 80 tecken, inga namn)</label>
         <input type="text" id="nytt-arende-rubrik" name="rubrik" data-formulera="arende_rubrik" maxlength="80" required autocomplete="off"></div>
     <div class="form-row"><label for="nytt-arende-typ">Typ</label>
-        <select id="nytt-arende-typ" name="typ">{% for k, namn in arende_typer.items() %}<option value="{{ k }}">{{ namn }}</option>{% endfor %}</select></div>
+        <select id="nytt-arende-typ" name="typ" data-visa-for-typ>{% for k, namn in arende_typer.items() %}<option value="{{ k }}">{{ namn }}</option>{% endfor %}</select></div>
+    <div class="form-row" data-bara-for-typ="PU_INCIDENT" hidden><label for="nytt-arende-kannedom">När fick ni veta om incidenten? (tomt: nu)</label>
+        <input type="text" id="nytt-arende-kannedom" name="kannedom_at" inputmode="numeric" autocomplete="off" placeholder="2026-11-04 09:30" aria-describedby="nytt-arende-kannedom-tips">
+        <small id="nytt-arende-kannedom-tips">De 72 timmarna för att anmäla till IMY räknas härifrån (artikel 33). Skriv inga namn i rubriken.</small></div>
     <button type="submit">Starta ärendet</button>
 </form>
 </section>

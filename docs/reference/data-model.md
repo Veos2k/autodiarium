@@ -75,7 +75,7 @@ A case. Requests have their own case.
 | Column | Meaning |
 |---|---|
 | `arende_nr` | The case number, `YYYY-NNNN` |
-| `typ` | `ARENDE`, a case type such as `KRANKNING` (the student-case types are `KRANKNING`, `ELEVHALSA`, `FRANVARO`; `SKADEGORELSE` is a normal case in the diarium since 2026-10-24, and `KLAGOMAL` and `OLYCKA` since 2026-11-03), or `BEGARAN_TF` / `BEGARAN_GDPR` |
+| `typ` | `ARENDE`, a case type such as `KRANKNING` (the student-case types are `KRANKNING`, `ELEVHALSA`, `FRANVARO`; `SKADEGORELSE` is a normal case in the diarium since 2026-10-24, and `KLAGOMAL` and `OLYCKA` since 2026-11-03), `PU_INCIDENT` (a personal data breach: `tidsmal_at` is 72 hours after the school learned of it, with a task `mall` `IMY_72H`), or `BEGARAN_TF` / `BEGARAN_GDPR` |
 | `status` | `OPPEN` or `AVSLUTAD` |
 | `tilldelad_id` | The user the case is assigned to |
 | `tidsmal_at` | The target time for the case (ISO time) |
@@ -233,7 +233,7 @@ A request for official documents (TF) or personal data (GDPR).
 | `legitimation_kontrollerad_av`, `legitimation_kontrollerad_at` | ID checked when secret documents are collected or read on site: who and when, never the ID number |
 | `tilldelad_id` | The person the request is assigned to |
 
-All columns: `id`, `arende_id`, `mottagen_at`, `kanal`, `begaran_text`, `kalla_handling_id`, `sokande`, `sokande_kontakt`, `onskad_form`, `tidsmal_at`, `status`, `expedierad_at`, `avgift_kr`, `identitet_verifierad`, `lamnad_at`, `kontroll_notering`, `sokord`, `kommentar`, `ai_forslag_at`, `ai_sokord`, `ai_fel`, `tilldelad_id`, `svar_handling_id`, `svar_epost_at`, `ombud_namn`, `ombud_foretrader`, `fullmakt_handling_id`, `fullmakt_kontrollerad_av`, `fullmakt_kontrollerad_at`, `adress_kontrollerad_at`, `leverans_skickad_at`, `mottagningsbevis_at`, `mottagningsbevis_handling_id`, `legitimation_kontrollerad_av`, `legitimation_kontrollerad_at`, `ai_sokplatser` (where the AI suggests looking), `svar_utkast` (the reply being written), `ingar_av` (the person who searched and found nothing: they may not also send the reply "inget finns", `api._far_skicka`), `sokning_intygad_av`, `sokning_intygad_at` and `sokning_platser` (who certified that the search is complete, when, and where they looked), `tillbaka_at`, `tillbaka_av` and `tillbaka_skal` (sent back from the assessment to Samla handlingar, with the reason), `postadress` (the address for a registered letter)
+All columns: `id`, `arende_id`, `mottagen_at`, `kanal`, `begaran_text`, `kalla_handling_id`, `sokande`, `sokande_kontakt`, `onskad_form`, `tidsmal_at`, `status`, `expedierad_at`, `avgift_kr`, `identitet_verifierad`, `lamnad_at`, `kontroll_notering`, `sokord`, `kommentar`, `ai_forslag_at`, `ai_sokord`, `ai_fel`, `tilldelad_id`, `svar_handling_id`, `svar_epost_at`, `ombud_namn`, `ombud_foretrader`, `fullmakt_handling_id`, `fullmakt_kontrollerad_av`, `fullmakt_kontrollerad_at`, `adress_kontrollerad_at`, `leverans_skickad_at`, `mottagningsbevis_at`, `mottagningsbevis_handling_id`, `legitimation_kontrollerad_av`, `legitimation_kontrollerad_at`, `ai_sokplatser` (where the AI suggests looking), `svar_utkast` (the reply being written), `ingar_av` (the person who searched and found nothing: they may not also send the reply "inget finns", `api._far_skicka`), `sokning_intygad_av`, `sokning_intygad_at` and `sokning_platser` (who certified that the search is complete, when, and where they looked), `tillbaka_at`, `tillbaka_av` and `tillbaka_skal` (sent back from the assessment to Samla handlingar, with the reason), `postadress` (the address for a registered letter), `forlangd_at`, `forlangd_av` and `forlangd_skal` (a GDPR request whose time was extended by two months, article 12.3, with the reason)
 
 ### `overklagande`
 
@@ -268,7 +268,7 @@ All columns: `id`, `begaran_id`, `anvandare_id`, `skapad_at`, `text`, `tilldelad
 
 ### `beslut`
 
-A decision on a request: `typ` is `UTLAMNANDE`, `DELVIS_AVSLAG` or `AVSLAG`, with the legal provisions and the reasons. `dokument_fil_id` is the decision document.
+A decision on a request: `typ` is `UTLAMNANDE`, `DELVIS_AVSLAG` or `AVSLAG`, with the legal provisions and the reasons. `dokument_fil_id` is the decision document. A cull on `/gallring` is also a decision: `typ` `GALLRING`, no `arende_id`, and `omfattning` is a JSON list of the culled documents (`id`, `lopnr`, `process`, `typ`, never personal data).
 
 All columns: `id`, `arende_id`, `typ`, `omfattning`, `lagrum`, `motivering`, `beslutsfattare`, `webauthn_assertion`, `beslutat_at`, `dokument_fil_id`
 
@@ -341,7 +341,7 @@ A document: one row per registered document. The number (`lopnr`/`id`) is never 
 | `makulerad_at` | When it was voided, with the reason in `makulerad_orsak` |
 | `datum_osaker` | `1` when the date of receipt is not known for sure |
 
-All columns: `id`, `arende_id`, `lopnr`, `riktning`, `allman_status`, `inkom_at`, `upprattad_at`, `kanal`, `avsandare`, `mottagare`, `beskrivning`, `sekretess_lagrum`, `sekretess_falt`, `process_kod`, `kalla_ref`, `granskad_av`, `granskad_at`, `bevaras_till`, `gallrad_at`, `fts`, `embedding`, `datum_osaker`, `makulerad_at`, `makulerad_orsak`, `auto_godkand_at`, `ai_sakerhet` and `ai_sakerhet_skal` (how sure the AI is of its suggestion: `GRON`, `GUL` or `ROD`, with the reasons), `sekretess_ai_at` (when the AI suggested confidentiality; empty: not yet) and `sekretess_ai_begard_at` (someone asked for it now, outside the AI's working hours), `handlingstyp` (the type of document in the information management plan; it sets the retention), `inlamning` (the description of the intake folder the file came from, a hint to the AI), `upprattad_av` (who at the school wrote a document the school drew up; such a document has no sender)
+All columns: `id`, `arende_id`, `lopnr`, `riktning`, `allman_status`, `inkom_at`, `upprattad_at`, `kanal`, `avsandare`, `mottagare`, `beskrivning`, `sekretess_lagrum`, `sekretess_falt`, `process_kod`, `kalla_ref`, `granskad_av`, `granskad_at`, `bevaras_till`, `gallrad_at`, `fts`, `embedding`, `datum_osaker`, `makulerad_at`, `makulerad_orsak`, `auto_godkand_at`, `ai_sakerhet` and `ai_sakerhet_skal` (how sure the AI is of its suggestion: `GRON`, `GUL` or `ROD`, with the reasons), `sekretess_ai_at` (when the AI suggested confidentiality; empty: not yet) and `sekretess_ai_begard_at` (someone asked for it now, outside the AI's working hours), `handlingstyp` (the type of document in the information management plan; it sets the retention), `inlamning` (the description of the intake folder the file came from, a hint to the AI), `upprattad_av` (who at the school wrote a document the school drew up; such a document has no sender), `begransad_at`, `begransad_av` and `begransad_skal` (restricted processing, GDPR article 18: the document is kept and can be requested, but it is not culled and the AI does not use it)
 
 ### `handling_tagg`
 
