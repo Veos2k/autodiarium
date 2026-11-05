@@ -26,6 +26,8 @@ class _MedTid:
             delar.append(bit)
             self._ny_rad = bit.endswith("\n")
         self._ut.write("".join(delar))
+        if self._ny_rad:
+            self._ut.flush()  # en hel rad syns direkt i filen, också när Python buffrar utskriften (diarium-watch)
         return len(text)
 
     def __getattr__(self, namn):

@@ -125,6 +125,39 @@ def test_idle_vantar_med_select_och_kan_lasa_efterat(monkeypatch):
     assert watch._idle(i) is False and not i.rader
 
 
+def test_idle_slutar_nar_servern_stanger_forbindelsen(monkeypatch):
+    """Stängd förbindelse: readline ger b"" varje gång. Förut snurrade _idle då för alltid med en hel kärna
+    (2026-11-05, diarium-watch på 100 % CPU i 21 timmar). Nu blir det IMAP4.abort, och imap_vakt kopplar upp igen."""
+    import imaplib
+    import select
+    from diarium import watch
+
+    class Stangd:
+        sock = object()
+
+        def _new_tag(self):
+            return b"A1"
+
+        def send(self, b):
+            pass
+
+        def readline(self):
+            return b""
+
+    monkeypatch.setattr(select, "select", lambda r, w, x, t: ([], [], []))
+    with pytest.raises(imaplib.IMAP4.abort):
+        watch._idle(Stangd())
+
+    class StangdEfterDone(Stangd):
+        rader = [b"+ idling\r\n"]
+
+        def readline(self):
+            return self.rader.pop(0) if self.rader else b""
+
+    with pytest.raises(imaplib.IMAP4.abort):
+        watch._idle(StangdEfterDone())
+
+
 def test_laget_visar_aldrig_losenordet(env):
     client, db = env
     from diarium import watch

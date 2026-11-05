@@ -364,13 +364,22 @@ def _idle(imap, sekunder=60):
     igen (OSError: cannot read from timed out object). Efter högst en minut läser vi brevlådan ändå, så ett mejl
     kommer in även om servern inte säger till."""
     import select
+
+    def rad():
+        # Stänger servern förbindelsen ger readline b"" varje gång. Förut snurrade slingan då i all evighet och
+        # tog en hel kärna (sett 2026-11-05: fläkten gick). Nu blir det ett fel, och imap_vakt kopplar upp igen.
+        r = imap.readline()
+        if not r:
+            raise imaplib.IMAP4.abort("IMAP-servern stängde förbindelsen")
+        return r
+
     tag = imap._new_tag()
     imap.send(tag + b" IDLE\r\n")
-    while not imap.readline().startswith(b"+"):
+    while not rad().startswith(b"+"):
         pass
     nytt = bool(select.select([imap.sock], [], [], sekunder)[0])
     imap.send(b"DONE\r\n")
-    while not imap.readline().startswith(tag):
+    while not rad().startswith(tag):
         pass
     return nytt
 
