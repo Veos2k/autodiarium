@@ -11,6 +11,27 @@ Den här handboken är för dig som är registrator eller systemadmin. Du ser ti
 6. En handling som skolan har skrivit och inte har skickat får ingen avsändare eller mottagare. Skickas den senare, fyller du i mottagaren då.
 7. Beslut om att lämna ut eller inte lämna ut fattas av en beslutsfattare, aldrig av dig i den rollen och aldrig av AI-stödet.
 
+### Vägarna in i diariet
+
+En handling kan komma in på flera sätt. Alla hamnar i samma inkorg och granskas på samma sätt, men kanalen skiljer dem åt i diariet.
+
+| Väg in | Kanal | Vad som händer |
+|---|---|---|
+| Skolans e-post, till exempel arkiv@ | MEJL | Vakten hämtar mejlet och bilagorna. Två kopior av samma mejl blir en handling, för mejlets eget id kontrolleras. |
+| Skannermappen | SKANNER | Filer som skannern lägger där hämtas automatiskt. |
+| Inlämningsmapparna | UPLOAD | Mappens beskrivning sparas som ledtråd till AI-stödet, till exempel "skannade brev". |
+| Skolans egen mapp | EGEN | Dokument som skolan själv har lagt där. |
+| **Skapa**, uppladdning | UPLOAD eller den kanal du väljer | Du väljer riktning, kanal och datum för filerna. |
+| **Skapa**, tjänsteanteckning | EGEN | Anteckningen blir en upprättad handling, med dig som upprättad av. |
+| Anmälan på webben | WEBB | Anmälan blir ett ärende med en handling i, deltagarna kopplas in och elevhälsan och rektorn får ett meddelande. |
+| Brev, telefon, besök, USB, Google Drive, Google Chat, Nextcloud, Infomentor | motsvarande kanal | Du registrerar själv och fyller i allt. |
+
+### Numret och tiden sätts direkt
+
+Handlingen får sitt diarienummer, ÅÅÅÅ-NNNNN, i samma stund den kommer in, innan någon har granskat den. Det är därför en felregistrering makuleras i stället för att tas bort: numret står kvar i diariet, märkt makulerad.
+
+Datumet tas från mejlets egen datumrad när handlingen kommer med e-post, annars från serverns klocka. Går datumet inte att läsa märks handlingen **osäkert datum – kontrollera**, och då rättar du det.
+
 ## Daglig rutin
 
 ![Sidan Idag med listan Att granska och knappen Godkänn markerade](/static/hjalp/admin_idag.png)
@@ -27,6 +48,36 @@ Massgranskning är tillåten för enkla handlingar, till exempel fakturor och ka
 AI-stödet läser varje ny handling av sig självt: filer, e-post och tjänsteanteckningar. Godkänner du innan AI-stödet är klart, ändrar AI-stödet inget. Fyller AI-stödet i förslag medan du arbetar, sparas det du själv har ändrat, men handlingen godkänns inte förrän du har sett förslagen. Medan det läser står det **AI-stödet läser handlingen** överst, och fälten fylls i när det är klart (oftast inom en minut). Det du själv har fyllt i, till exempel riktning, datum och rubriken på en tjänsteanteckning, ändrar AI-stödet aldrig. Står det **AI-stödet är inte igång**, fyller du i uppgifterna själv.
 
 **Blev registreringen fel?** Det kan vara att samma handling har registrerats två gånger, att fel fil registrerades eller att det inte är en handling hos skolan (till exempel ett privat meddelande). Det kan också vara ett utkast som registrerades av misstag, eller en provregistrering. Öppna då **Makulera felregistrering** längst ned på handlingens sida. Välj skäl, eller **Annat skäl**, och skriv vad som blev fel. Efteråt visar sidan att registreringen är makulerad, när och av vem, skälet och vad som finns kvar. Numret står kvar i diariet, märkt makulerad, med skälet. Filen och personuppgifterna tas bort, och det går inte att ångra. En allmän handling som hör till skolan tar du aldrig bort: den bevaras och gallras bara enligt informationshanteringsplanen. En handling som är själva begäran, eller som har prövats i en begäran, går inte att makulera.
+
+### Det här föreslår AI-stödet
+
+AI-stödet fyller i samma uppgifter som du annars fyller i själv, och skriver aldrig över det du redan har skrivit.
+
+| Uppgift | Vad förslaget bygger på |
+|---|---|
+| Riktning, och upprättad av | Vem som skrev, och ur vems perspektiv: "vi" och "eleven" betyder att personalen skrev den. |
+| Datum, avsändare, mottagare | Mejlrubrikerna och texten. Ett osäkert datum märks. |
+| Allmän eller inte | Om det är ett utkast, ett privat meddelande eller en handling från före 2027. |
+| Process och typ av handling | Informationshanteringsplanen. Typen styr hur länge handlingen bevaras. |
+| Beskrivning | Handlingens innehåll, skriven neutralt och utan namn. |
+| Taggar | 1–8 taggar ur tagglistan. |
+| Larm | Kränkning, hot, våld, oro, skyddad identitet, tillsyn eller delgivning. Ett larm är en påminnelse, inte ett beslut. |
+| Sekretess och lagrum | Ett andra steg, som kan ske under AI-stödets arbetstid. Förslaget döljer bara avsändare och mottagare, aldrig beskrivningen. |
+
+AI-stödet skriver också vilka uppgifter det är osäker på. Då tittar du extra på dem.
+
+### Innan du godkänner
+
+| Uppgift | Krav | Om det saknas |
+|---|---|---|
+| Datum | krävs | du kan inte spara |
+| Riktning och kanal | krävs | du kan inte spara |
+| Allmän eller inte | krävs | du kan inte spara |
+| **Process** | inte formellt krävt, men välj den | utan process räknas ingen bevarandetid fram, och handlingen gallras då aldrig |
+| Typ av handling | frivilligt | utan typ gäller processens längsta tid |
+| Beskrivning | bör vara neutral | en tom beskrivning går igenom, men gör handlingen svår att hitta |
+| Sekretess | ett ställningstagande | krävs bara när något ska döljas, och då med lagrum |
+| Ärende | frivilligt | handlingen står ensam, utan samband med andra |
 
 Kontrollera:
 - **Beskrivningen** följer mönstret i beskrivningsmallarna och avslöjar ingen sekretessbelagd uppgift.
