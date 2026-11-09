@@ -593,8 +593,8 @@ def klassa(conn, handling_id, avsikt, allman_status, process_kod,
         ))
 
         niva, skal = ai_sakerhet(conn, handling_id, allman_status, sekretess_lagrum or [], larm, sakerhet)
-        conn.execute("UPDATE handling SET ai_sakerhet = ?, ai_sakerhet_skal = ? WHERE id = ?",
-                     (niva, json.dumps(skal, ensure_ascii=False), handling_id))
+        conn.execute("UPDATE handling SET ai_sakerhet = ?, ai_sakerhet_skal = ?, ai_larm = ? WHERE id = ?",
+                     (niva, json.dumps(skal, ensure_ascii=False), larm or None, handling_id))
         # Logga
         logg(conn, aktor[0], "UPDATE", "handling", handling_id,
              efter=json.dumps({"status": allman_status, "process": process_kod,

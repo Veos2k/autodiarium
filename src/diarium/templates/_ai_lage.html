@@ -9,6 +9,8 @@
     <li class="{{ 'klart' if lage.steg > 1 else 'pagar' }}">{{ "✓ " if lage.steg > 1 }}Läser och fyller i uppgifterna</li>
     <li class="{{ 'pagar' if lage.steg == 2 else 'kommer' }}">Prövar sekretessen</li>
 </ol>
-<div class="ai-stapel" aria-hidden="true"><span></span></div>{% endif %}{% endif %}
+<div class="ai-stapel" aria-hidden="true"><span></span></div>{% endif %}
+{% if lage.stang %}{# AI-stödet har varit tyst länge: rutan går att stänga, så att sidan inte ser trasig ut (2026-11-09). #}
+<button type="button" class="lankknapp" data-dolj-narmaste=".ai-lage">Fyll i själv</button>{% endif %}{% endif %}
 </div>
 {% endif %}

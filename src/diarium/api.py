@@ -1311,15 +1311,61 @@ async def handling_spara(request: Request, id: int):
             if not t:
                 raise HTTPException(400, f"Taggen \"{namn}\" finns inte. Välj en tagg i listan.")
             nya["taggar"].append(t["id"])
+        # Godkännande utan process varnar och släpper igenom först när registratorn väljer det (användaren 2026-11-09).
+        # Utan process räknas ingen bevarandetid fram, och handlingen gallras då aldrig.
+        vill_godkanna = request.query_params.get("godkann") == "1" and not ai_efter
+        utan_process = str(form.get("utan_process", "")) == "1"
+        efter_process = nya.get("process_kod", conn.execute(
+            "SELECT process_kod FROM handling WHERE id = ?", (id,)).fetchone()["process_kod"])
+        varna_process = bool(vill_godkanna and not (efter_process or "").strip() and not utan_process)
+        if varna_process:
+            vill_godkanna = False
+        # AI:n har larmat (till exempel hot eller oro för ett barn) men har inte prövat sekretessen än. Då krävs ett
+        # ställningstagande från en människa innan handlingen godkänns (användaren 2026-11-09). Larmet självt sköts av
+        # rektorn, precis som förut; det här gäller bara sekretessen.
+        jag_har_provat = str(form.get("jag_har_provat", "")) == "1"
+        rad = conn.execute("SELECT ai_larm, sekretess_ai_at FROM handling WHERE id = ?", (id,)).fetchone()
+        varna_sekretess = bool(vill_godkanna and rad["ai_larm"] and not rad["sekretess_ai_at"] and not jag_har_provat)
+        if varna_sekretess:
+            vill_godkanna = False
         try:
             # Sparas beskrivningen här tas en äldre markering "dold beskrivning" bort (registratorn har sett varningen).
             sekretess_kontroll_id = str(form.get("sekretess_kontroll_id", "")).strip() or None
             andrat = handling_andra(conn, id, nya, aktor=("ANVANDARE", str(user["id"])),
                                     rensa_dold_beskrivning="beskrivning" in nya,
-                                    godkann_av=user["namn"] if request.query_params.get("godkann") == "1" and not ai_efter else None,
+                                    godkann_av=user["namn"] if vill_godkanna else None,
                                     sekretess_kontroll_id=int(sekretess_kontroll_id) if sekretess_kontroll_id else None)
         except ValueError as e:
             raise HTTPException(400, str(e))
+        if utan_process and vill_godkanna and not (efter_process or "").strip():
+            # Valet sparas i loggen, så att en revisor kan se vilka handlingar som godkändes utan process.
+            logg(conn, "ANVANDARE", "UPDATE", "handling", id,
+                 orsak="Godkänd utan process: registratorn valde det", aktor_id=str(user["id"]))
+            conn.commit()
+        if jag_har_provat and vill_godkanna and rad["ai_larm"] and not rad["sekretess_ai_at"]:
+            logg(conn, "ANVANDARE", "UPDATE", "handling", id,
+                 orsak=f"Godkänd med eget ställningstagande till sekretessen, före AI:ns prövning (larm: {rad['ai_larm']})",
+                 aktor_id=str(user["id"]))
+            conn.commit()
+        if varna_sekretess and request.headers.get("HX-Request"):
+            skapa = str(form.get("skapa", ""))
+            fa = str(form.get("arende_tillbaka", ""))
+            tillbaka = (f"/handlingar/{id}" + (f"?skapa={skapa}" if re.fullmatch(r"\d+(,\d+)*", skapa)
+                                               else (f"?arende={fa}" if fa.isdecimal() else "")))
+            return Response(content=json.dumps({"andrade_falt": sorted(andrat)}), media_type="application/json",
+                            headers=kvitto("Uppgifterna är sparade, men handlingen är inte godkänd: AI-stödet har larmat "
+                                           "och sekretessen är inte prövad än. Pröva sekretessen, eller klicka Jag har "
+                                           "prövat sekretessen själv.", **{"HX-Redirect": tillbaka}))
+        if varna_process and request.headers.get("HX-Request"):
+            from .guide import nasta_ogranskad
+            skapa = str(form.get("skapa", ""))
+            fa = str(form.get("arende_tillbaka", ""))
+            tillbaka = (f"/handlingar/{id}" + (f"?skapa={skapa}" if re.fullmatch(r"\d+(,\d+)*", skapa)
+                                               else (f"?arende={fa}" if fa.isdecimal() else "")))
+            return Response(content=json.dumps({"andrade_falt": sorted(andrat)}), media_type="application/json",
+                            headers=kvitto("Uppgifterna är sparade, men handlingen är inte godkänd: den saknar process. "
+                                           "Välj process ovan, eller klicka Godkänn utan process.",
+                                           **{"HX-Redirect": tillbaka}))
         if ai_efter and request.headers.get("HX-Request"):
             skapa = str(form.get("skapa", ""))
             fa = str(form.get("arende_tillbaka", ""))
@@ -4644,7 +4690,7 @@ async def halsa():
     fel per del: inga tal, namn eller felmeddelanden. Svaret är 503 när databasen inte svarar, för då fungerar
     ingenting. Jobben: det senaste jobbet misslyckades eller schemat för kopian går inte. AI-stödet: den lokala
     modellen svarar på /health inom två sekunder."""
-    delar = {"tjansten": "ok", "databasen": "fel", "jobben": "fel", "ai": "fel"}
+    delar = {"tjansten": "ok", "databasen": "fel", "jobben": "fel", "ai": "fel", "ai_agent": "fel"}
     try:
         conn = get_db()
         try:
@@ -4654,6 +4700,11 @@ async def halsa():
             senaste = conn.execute("SELECT status FROM jobb ORDER BY id DESC LIMIT 1").fetchone()
             if backup.schema_kor(conn) is not False and not (senaste and senaste[0] == "FEL"):
                 delar["jobben"] = "ok"
+            # AI-stödet hör av sig var femte sekund. Tyst i tio minuter: inga förslag kommer in (2026-11-09).
+            from .guide import ai_puls_minuter
+            puls = ai_puls_minuter(conn)
+            if puls is not None and puls <= 10:
+                delar["ai_agent"] = "ok"
         finally:
             conn.close()
     except Exception as e:  # noqa: BLE001 – bara ok eller fel ut

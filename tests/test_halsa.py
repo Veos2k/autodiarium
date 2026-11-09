@@ -13,7 +13,9 @@ def test_halsa_utan_inloggning_bara_ok_eller_fel(env, monkeypatch):
     r = client.get("/halsa")
     assert r.status_code == 200, r.text
     d = r.json()
-    assert set(d["delar"]) == {"tjansten", "databasen", "jobben", "ai"}
+    # Ändrat medvetet (2026-11-09): ai_agent är en egen del, så att en övervakning ser att AI-stödet står stilla
+    # (docs/reference/http-api.md).
+    assert set(d["delar"]) == {"tjansten", "databasen", "jobben", "ai", "ai_agent"}
     assert set(d["delar"].values()) <= {"ok", "fel"} and d["status"] in ("ok", "fel")
     assert d["delar"]["databasen"] == "ok" and r.headers["cache-control"] == "no-store"
     # I testerna finns ingen AI-modell: då är AI-stödet fel och hela tjänsten fel, men sidan svarar 200.

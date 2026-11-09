@@ -838,6 +838,10 @@ def _nya_kolumner(conn):
     if h_cols and "makulerad_at" not in h_cols:
         conn.execute("ALTER TABLE handling ADD COLUMN makulerad_at TEXT")
         conn.execute("ALTER TABLE handling ADD COLUMN makulerad_orsak TEXT")
+    # Larmet AI-stödet satte vid intaget (kränkning, hot, oro ...). Sparas på handlingen, så att godkännandet kan kräva
+    # ett ställningstagande till sekretessen när AI:n har larmat (användaren 2026-11-09).
+    if h_cols and "ai_larm" not in h_cols:
+        conn.execute("ALTER TABLE handling ADD COLUMN ai_larm TEXT")
     # AI:ns sekretessförslag görs i AI:ns arbetstid (natten) eller direkt när någon ber om det (användaren 2026-10-08).
     # sekretess_ai_at: när AI:n föreslog sekretess (NULL = inte ännu). sekretess_ai_begard_at: någon bad om det nu.
     # Typ av handling ur informationshanteringsplanen: styr bevarandetiden (användaren 2026-10-18).

@@ -2955,3 +2955,12 @@ document.querySelectorAll('select[data-visa-for-typ]').forEach(sel => {
     sel.addEventListener('change', visa);
     visa();
 });
+
+// Stänger en ruta som inte längre gäller, till exempel AI-stödets läge när AI-stödet har varit nere länge
+// (användaren 2026-11-09). data-dolj-narmaste är väljaren för rutan som ska bort.
+document.addEventListener('click', e => {
+    const k = e.target.closest && e.target.closest('[data-dolj-narmaste]');
+    if (!k) return;
+    const ruta = k.closest(k.dataset.doljNarmaste);
+    if (ruta) ruta.remove();
+});

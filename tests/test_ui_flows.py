@@ -63,7 +63,9 @@ def falt(el):
             if n not in ("sekretess_falt", "sekretess_lagrum") or i.has_attr("checked"):
                 data.append((n, i.get("value", "on")))
         elif i.name == "select":
-            opt = i.find("option")
+            # Som webbläsaren: den förvalda optionen, annars den första (ändrat 2026-11-09: förut togs alltid den
+            # första, vilket skickade "Välj process" även när en process var förvald).
+            opt = i.find("option", selected=True) or i.find("option")
             data.append((n, opt.get("value", opt.text) if opt else ""))
         elif i.get("list") and el.find("datalist", id=i["list"]) and el.find("datalist", id=i["list"]).find("option"):
             # Fält med förslagslista: användaren väljer ett alternativ i listan.

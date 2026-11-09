@@ -695,7 +695,54 @@ def ai_lage(conn, handling, kan_fylla_i=True):
     if igang:
         return {"kod": "arbetar", "steg": 1, "text": "AI-stödet läser handlingen och föreslår uppgifterna. Fälten fylls i när det "
                                                     "är klart, oftast inom ett par minuter. Du kan vänta här eller göra något annat."}
+    # Har AI-stödet varit tyst länge (eller aldrig hörts av) får rutan en knapp som stänger den: annars ser sidan
+    # trasig ut när tjänsten ligger nere (användaren 2026-11-09).
+    tyst = ai_puls_minuter(conn)
+    stang = tyst is None or tyst > 60
     if not kan_fylla_i:  # bara registratorn fyller i uppgifterna (användaren 2026-10-22: det fanns inget att fylla i)
-        return {"kod": "av", "text": "AI-stödet är inte igång just nu. Registratorn fyller i uppgifterna när hon eller han "
-                                     "granskar handlingen."}
-    return {"kod": "av", "text": "AI-stödet är inte igång just nu, så det kommer inga förslag. Fyll i uppgifterna själv."}
+        return {"kod": "av", "stang": stang,
+                "text": "AI-stödet är inte igång just nu. Registratorn fyller i uppgifterna när hon eller han "
+                        "granskar handlingen."}
+    return {"kod": "av", "stang": stang,
+            "text": "AI-stödet är inte igång just nu, så det kommer inga förslag. Fyll i uppgifterna själv."}
+
+
+def ai_ko(conn, nu=None):
+    """Handlingar som väntar på AI-stödets förslag: de saknar process och är inte godkända (användaren 2026-11-09).
+
+    Returnerar {"antal": n, "aldsta_min": minuter} eller None när kön är tom. Kön behövs för att ett stopp i AI-stödet
+    ska synas direkt, i stället för att en registrator upptäcker det."""
+    from datetime import datetime, timezone
+    rader = conn.execute(
+        "SELECT COALESCE(inkom_at, upprattad_at) FROM handling WHERE process_kod IS NULL AND granskad_av IS NULL "
+        "AND gallrad_at IS NULL AND makulerad_at IS NULL").fetchall()
+    if not rader:
+        return None
+    nu = nu or datetime.now(timezone.utc)
+    aldst = None
+    for (t,) in rader:
+        try:
+            d = datetime.fromisoformat(str(t))
+        except (TypeError, ValueError):
+            continue
+        if d.tzinfo is None:
+            d = d.replace(tzinfo=timezone.utc)
+        minuter = (nu - d).total_seconds() / 60
+        aldst = minuter if aldst is None else max(aldst, minuter)
+    return {"antal": len(rader), "aldsta_min": int(aldst) if aldst is not None else None}
+
+
+def ai_puls_minuter(conn, nu=None):
+    """Hur många minuter sedan AI-stödet senast hörde av sig. None: det har aldrig gjort det."""
+    from datetime import datetime, timezone
+    rad = conn.execute("SELECT varde FROM installning WHERE nyckel = 'ai_puls'").fetchone()
+    if not rad or not rad["varde"]:
+        return None
+    try:
+        d = datetime.fromisoformat(rad["varde"])
+    except ValueError:
+        return None
+    if d.tzinfo is None:
+        d = d.replace(tzinfo=timezone.utc)
+    nu = nu or datetime.now(timezone.utc)
+    return int((nu - d).total_seconds() / 60)

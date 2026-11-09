@@ -509,6 +509,13 @@ def statisk_ver(rel):
 
 jinja_env.globals["statisk"] = lambda rel: f"/static/{rel}?v={statisk_ver(rel)}"
 from .service import sekretess_direkt as _sekretess_direkt  # noqa: E402
+
+
+def _larm_namn():
+    """Larmets namn i klartext, från notismallens rubrik. Används i varningen före godkännandet (2026-11-09)."""
+    from .agent import LARM
+    from .service import notis_text
+    return {k: notis_text(k) for k in LARM}
 from .service import SAKERHET_TEXT as _SAKERHET_TEXT, SAKERHET_FORKLARING as _SAKERHET_FORKLARING  # noqa: E402
 jinja_env.globals["sakerhet_text"] = _SAKERHET_TEXT
 
@@ -1004,7 +1011,7 @@ def register_ui_routes(app):
             taggforslag = conn.execute(
                 "SELECT id, namn, facett, beskrivning FROM tagg WHERE godkand = 0 ORDER BY id").fetchall()
 
-            from .guide import att_gora
+            from .guide import ai_ko, ai_puls_minuter, att_gora
             from .eht import att_anmala_huvudman
             from .service import notiser_sedan_sist, auto_godkann_pa as _auto_godkann_pa
             from .idag import pagaende_processer
@@ -1018,6 +1025,10 @@ def register_ui_routes(app):
                                                     "AND gallrad_at IS NULL AND makulerad_at IS NULL").fetchone()[0]
                                        if user["roll"] == "ADMIN" and _auto_godkann_pa(conn) else None),
                 "rattelser": [dict(r) for r in rattelser],
+                # Kön som väntar på AI-stödets förslag, och hur länge sedan AI-stödet hörde av sig. Då syns ett stopp
+                # i AI-stödet direkt på Idag, i stället för att en registrator upptäcker det (användaren 2026-11-09).
+                "ai_ko": ai_ko(conn),
+                "ai_puls_min": ai_puls_minuter(conn),
                 "taggforslag": [dict(r, kallor=[dict(k) for k in conn.execute(
                     "SELECT h.id, h.beskrivning FROM tagg_kalla k JOIN handling h ON h.id = k.handling_id WHERE k.tagg_id = ? "
                     "AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL ORDER BY h.id", (r["id"],))])
@@ -3592,6 +3603,8 @@ def register_ui_routes(app):
                 # "Klart" visas bara i stunden (när sidan väntade på förslagen). Sedan säger märket samma sak.
                 "ai_lage": (lambda l: l if l and l["kod"] != "klar" else None)(ai_lage(conn, handling, kan_fylla_i=user["roll"] == "ADMIN")),
                 "makulera_skal": MAKULERA_SKAL,
+                # Larmets namn i klartext till varningen före godkännandet (användaren 2026-11-09).
+                "larm_namn": _larm_namn(),
                 "makulera_hinder": makulera_hinder(conn, id),
                 # När sidan visades (samma form som loggen): ändrade AI-stödet något efter det, sparas bara det man
                 # själv ändrade, och inget godkänns blint (se api.handling_spara).

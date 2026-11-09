@@ -118,11 +118,29 @@
     <div class="knapprad"><button type="button" id="btn-sekretess-kontroll" class="sekundar forst">Låt AI-stödet kontrollera</button></div>
 </div>
 <div id="sekretess-kontroll-svar" class="notis info" hidden aria-live="polite"></div>
+{% if handling.ai_larm and not handling.sekretess_ai_at and not handling.granskad_av %}
+{# AI:n har larmat men inte prövat sekretessen: en människa måste ta ställning först (användaren 2026-11-09). #}
+<p class="notis varning" role="note" id="sekretess-vantar"><strong>AI-stödet har larmat om den här handlingen
+({{ larm_namn.get(handling.ai_larm, handling.ai_larm) }}), och sekretessen är inte prövad än.</strong>
+Pröva sekretessen först, eller klicka <strong>Jag har prövat sekretessen själv</strong>. Det sparas i loggen med ditt namn.</p>
+{% endif %}
+{% if not handling.process_kod and not handling.granskad_av %}
+{# Utan process räknas ingen bevarandetid fram, så godkännandet varnar och kräver ett eget val (användaren 2026-11-09). #}
+<p class="notis varning" role="note" id="process-saknas"><strong>Handlingen saknar process.</strong>
+Välj process i tabellen ovan, så får handlingen en bevarandetid. Utan process gallras den aldrig. Vill du godkänna ändå,
+klicka <strong>Godkänn utan process</strong>. Det sparas i loggen.</p>
+{% endif %}
 <div class="knapprad">
 {% if handling.granskad_av %}
     <button type="submit">Spara ändringar</button> <span class="sparlage" role="status" aria-live="polite"></span>
 {% else %}
     <button type="submit" hx-post="/api/handlingar/{{ handling.id }}?godkann=1">Spara och godkänn</button>
+    {% if not handling.process_kod %}
+    <button type="submit" class="sekundar" name="utan_process" value="1" hx-post="/api/handlingar/{{ handling.id }}?godkann=1">Godkänn utan process</button>
+    {% endif %}
+    {% if handling.ai_larm and not handling.sekretess_ai_at %}
+    <button type="submit" class="sekundar" name="jag_har_provat" value="1" hx-post="/api/handlingar/{{ handling.id }}?godkann=1">Jag har prövat sekretessen själv</button>
+    {% endif %}
     <button type="submit" class="sekundar">Spara utan att godkänna</button>
     {% if skapa_lista %}<a href="/skapa?nya={{ skapa_lista }}#steg2" class="knapp sekundar">Tillbaka till listan</a>
     {% elif arende_tillbaka %}<a href="/arenden/{{ arende_tillbaka }}#handlingar" class="knapp sekundar">Tillbaka till ärendet</a>

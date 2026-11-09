@@ -41,7 +41,13 @@ def _utan_handlingar(db):
 
 
 def _ogranskade(db):
+    """Ogranskade handlingar. Ändrat medvetet (2026-11-09): godkännande utan process varnar nu och kräver ett eget val
+    (api.handling_spara), så de här flödestesterna ger handlingarna en process först: det är flödet mellan handlingar
+    som testas, inte processvalet."""
     c = sqlite3.connect(db)
+    c.execute("UPDATE handling SET process_kod = COALESCE(process_kod, '9.9') "
+              "WHERE granskad_av IS NULL AND gallrad_at IS NULL")
+    c.commit()
     return [r[0] for r in c.execute("SELECT id FROM handling WHERE granskad_av IS NULL AND allman_status IS NOT 'EJ_ALLMAN' "
                                     "AND gallrad_at IS NULL ORDER BY id")]
 

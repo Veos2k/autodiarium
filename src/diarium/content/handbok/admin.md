@@ -79,6 +79,13 @@ AI-stödet skriver också vilka uppgifter det är osäker på. Då tittar du ext
 | Sekretess | ett ställningstagande | krävs bara när något ska döljas, och då med lagrum |
 | Ärende | frivilligt | handlingen står ensam, utan samband med andra |
 
+Två saker kan stoppa ett godkännande. Sidan sparar uppgifterna men godkänner inte förrän du har valt:
+
+- **Handlingen saknar process.** Utan process räknas ingen bevarandetid fram. Välj process, eller klicka **Godkänn utan process**. Valet sparas i loggen.
+- **AI-stödet har larmat men inte prövat sekretessen.** Då klickar du **Jag har prövat sekretessen själv**, och det sparas i loggen med ditt namn. Larmet självt går till rektorn, precis som förut.
+
+På **Idag**, ovanför listan Att granska, står hur många handlingar som väntar på AI-stödets förslag och hur länge sedan AI-stödet hörde av sig. Står det att AI-stödet inte är igång fyller du i uppgifterna själv.
+
 Kontrollera:
 - **Beskrivningen** följer mönstret i beskrivningsmallarna och avslöjar ingen sekretessbelagd uppgift.
 - **Allmän eller inte:** utkast, privata meddelanden och handlingar från före 2027 är inte allmänna.

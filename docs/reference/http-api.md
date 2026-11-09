@@ -52,7 +52,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | Method | Path | Who | Does |
 |---|---|---|---|
 | `GET` | `/` | logged in | Idag: to do now, ongoing processes, since last time, and documents to review (the auditor sees the log) |
-| `GET` | `/halsa` | anyone (no login) | Health check for monitoring: JSON `{"status": "ok"\|"fel", "delar": {"tjansten", "databasen", "jobben", "ai"}}`, only `ok` or `fel` per part, no details. `503` when the database does not answer, otherwise `200`. `jobben` is `fel` when the latest job failed or the backup schedule has not run for five minutes; `ai` is `fel` when the local model does not answer `/health` within 2 s |
+| `GET` | `/halsa` | anyone (no login) | Health check for monitoring: JSON `{"status": "ok"\|"fel", "delar": {"tjansten", "databasen", "jobben", "ai", "ai_agent"}}`, only `ok` or `fel` per part, no details. `ai_agent` is `fel` when the AI support has not checked in for ten minutes (`ai_puls`). `503` when the database does not answer, otherwise `200`. `jobben` is `fel` when the latest job failed or the backup schedule has not run for five minutes; `ai` is `fel` when the local model does not answer `/health` within 2 s |
 | `GET` | `/hamtlankar` | ADMIN, BESLUTSFATTARE | Download links: a list of all links (active first, inactive kept for reactivation and statistics), what is in it, how many times it was downloaded, days left; extend days or downloads |
 | `GET` | `/sedan-sist` | logged in | Since last time: all notices and what other users have done since your previous login |
 | `GET` | `/arenden/{id}` | logged in (REVISOR reads) | A case. For a student case the diarium shows number, heading, status and documents only; the principal gets a link to EHT |

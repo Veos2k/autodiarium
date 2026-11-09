@@ -188,6 +188,14 @@ def test_beslut_delvis_avslag_fran_vyn(env):
             del radio["checked"]
     typ = [r for r in form.select("input[name=typ]") if r.has_attr("checked")]
     assert [r["value"] for r in typ] == ["DELVIS_AVSLAG"]
+    # Ändrat medvetet (2026-11-09): testhjälparen skickar nu det som är förvalt i listorna, som en webbläsare. Då är
+    # "Lämnar du ut uppgifter som omfattas av sekretess?" förvalt till Ja, och då får svaret inte gå med e-post. En
+    # beslutsfattare väljer leverans, precis som i det riktiga flödet.
+    for val in form.select("select[name=onskad_form] option"):
+        if val.get("value") == "REKOMMENDERAT":
+            val["selected"] = ""
+        else:
+            val.attrs.pop("selected", None)
     r = htmx_post(client, str(soup), form)
     assert r.status_code == 200, r.text[:300]
     assert rader(db, "SELECT COUNT(*) FROM beslut WHERE typ = 'DELVIS_AVSLAG'") == 1
