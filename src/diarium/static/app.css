@@ -209,7 +209,7 @@ main img:not(.sida) { max-width: 100%; height: auto; border: 1px solid var(--bor
 
 /* Idag, handling och ärende: knappar, märken och två kolumner */
 .visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.badge { display: inline-block; font-size: .75rem; font-weight: 600; padding: .1rem .5rem; border-radius: 999px;
+.badge { display: inline-block; font-size: .75rem; font-weight: 600; padding: .1rem .5rem; border-radius: 999px; text-indent: 0;
   background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); white-space: nowrap; }
 .badge-varning { color: var(--warn); background: color-mix(in srgb, var(--warn) 10%, var(--surface)); border-color: color-mix(in srgb, var(--warn) 40%, var(--surface)); }
 .badge-ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 10%, var(--surface)); border-color: color-mix(in srgb, var(--ok) 40%, var(--surface)); }
@@ -1090,6 +1090,12 @@ details.begaran:not(.chatt):not(.installning) > summary::before, details.handlin
   margin-right: .6rem; }
 details.begaran:not(.chatt):not(.installning) > summary .begaran-meta { display: inline; margin: 0 0 0 .5rem; }
 details.handling:not(.chatt):not(.installning) > summary .handling-meta { margin-left: .5rem; }
+/* Indraget (text-indent) gäller bara radens början, men den ärvs. En inline-block i raden, som märket "Inget maskat än",
+   flyttade då sin egen text utanför sin ruta och lade den över texten före (användaren 2026-11-09). Nollställ den där. */
+details.begaran:not(.chatt):not(.installning) > summary > *,
+details.handling:not(.chatt):not(.installning) > summary > *,
+.handling-meta, .begaran-meta,
+.handling-meta *, .begaran-meta * { text-indent: 0; }
 
 /* Inställningar, Vem får besluta: namnet och knappen Ta bort rätten på samma rad. */
 .med-ratt { list-style: none; margin: .5rem 0 1rem; padding: 0; display: grid; grid-template-columns: auto auto; column-gap: 2rem;
