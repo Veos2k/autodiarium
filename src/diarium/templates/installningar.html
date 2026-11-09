@@ -325,7 +325,6 @@
         <button type="submit">Lägg till mappen</button>
     </div>
 </form>
-{% include "_mappvaljare.html" %}
 <div id="tidvaljare" class="tidvaljare" popover aria-label="Välj klockslag">
     <p class="tv-rubrik">Timme</p><div class="tv-rutnat tv-timmar"></div>
     <p class="tv-rubrik">Minut</p><div class="tv-rutnat tv-minuter"></div>
@@ -823,5 +822,7 @@ för appar på <code>myaccount.google.com/apppasswords</code>. Skriv <code>smtp.
 </section>
 {% endif %}
 
-
+{% if user.sysadmin %}{# dialogen ligger utanför <details>, annars får den ingen yta när den öppnas (2026-11-09) #}
+{% include "_mappvaljare.html" %}
+{% endif %}
 {% endblock %}

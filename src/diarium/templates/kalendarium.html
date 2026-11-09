@@ -31,7 +31,7 @@
 <h2>Lägg till en egen händelse</h2>
 <p>Till exempel ett avtal som ska förnyas eller sägas upp, eller en återkommande genomgång. <strong>Klar</strong> flyttar en upprepad händelse till nästa gång.</p>
 <form hx-post="/api/kalendarium" hx-disabled-elt="find button" data-kraver-inmatning>
-    <div class="form-row"><label for="k-titel">Rubrik</label><input id="k-titel" name="titel" maxlength="120" required placeholder="till exempel Hyresavtalet ska sägas upp eller förlängas"></div>
+    <div class="form-row"><label for="k-titel">Rubrik</label><input id="k-titel" name="titel" type="text" maxlength="120" required placeholder="till exempel Hyresavtalet ska sägas upp eller förlängas"></div>
     <div class="form-row"><label for="k-datum">Datum</label><input id="k-datum" name="datum" type="date" required></div>
     <div class="form-row"><label for="k-upprepa">Upprepa</label><select id="k-upprepa" name="upprepa">{% for m, t in upprepa.items() %}<option value="{{ m }}"{% if m == 12 %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></div>
     <div class="form-row"><label for="k-paminn">Påminn</label><select id="k-paminn" name="paminn"><option value="14">2 veckor före</option><option value="30" selected>1 månad före</option><option value="60">2 månader före</option><option value="90">3 månader före</option><option value="180">6 månader före</option></select></div>

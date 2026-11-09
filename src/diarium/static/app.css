@@ -64,7 +64,7 @@ td:first-child:has(input[type=checkbox]) { width: 2.5rem; }
 /* Formulär */
 .form-row { margin-bottom: 1rem; }
 label, .form-row label { display: block; font-size: .9rem; font-weight: 600; margin-bottom: .3rem; }
-input[type=text], input[type=password], input[type=email], input[type=search], input[type=date],
+input[type=text], input:not([type]), input[type=password], input[type=email], input[type=search], input[type=date],
 input[type=datetime-local], input[type=number], textarea, select { width: 100%; max-width: 32rem; font: inherit; color: var(--text); background: var(--surface);
         border: 1px solid var(--border-strong); border-radius: calc(var(--radie) * .6); padding: .6rem .75rem; }
 textarea { min-height: 6rem; }
