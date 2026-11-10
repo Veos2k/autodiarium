@@ -1161,8 +1161,13 @@ def arende_gallringstid(conn, arende_id):
     a = conn.execute("SELECT oppnad_at FROM arende WHERE id = ?", (arende_id,)).fetchone()
     if a is None:
         return None, "minsta"
-    rader = conn.execute("SELECT bevaras_till FROM handling WHERE arende_id = ? AND gallrad_at IS NULL "
-                         "AND makulerad_at IS NULL AND bevaras_till IS NOT NULL", (arende_id,)).fetchall()
+    # Handlingarna i ärendet. En begäran har sina handlingar i begaran_handling, inte i arende_id.
+    rader = conn.execute(
+        "SELECT bevaras_till FROM handling WHERE arende_id = ? AND gallrad_at IS NULL "
+        "AND makulerad_at IS NULL AND bevaras_till IS NOT NULL "
+        "UNION SELECT h.bevaras_till FROM begaran_handling bh JOIN begaran b ON b.id = bh.begaran_id "
+        "JOIN handling h ON h.id = bh.handling_id WHERE b.arende_id = ? AND h.gallrad_at IS NULL "
+        "AND h.makulerad_at IS NULL AND h.bevaras_till IS NOT NULL", (arende_id, arende_id)).fetchall()
     if not rader:
         return arende_bevaras_till(conn, None, a["oppnad_at"]), "minsta"
     langst = max(r["bevaras_till"] for r in rader)
