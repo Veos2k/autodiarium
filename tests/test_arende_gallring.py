@@ -33,9 +33,12 @@ def test_nytt_arende_utan_handling_sager_att_det_ar_en_struktur(env):
     r = client.post("/api/arenden", data={"rubrik": "Ännu ett klagomål", "typ": "KLAGOMAL"}, headers=_h(client))
     assert "klart=ny-arende-tom" in r.headers["HX-Redirect"], r.headers["HX-Redirect"]
     s = BeautifulSoup(client.get(f"/arenden/{aid}").text, "html.parser")
-    text = s.select_one("#a-bevaras").get_text(" ", strip=True)
-    assert "7 år" in text, text
-    assert "ingen" in text.lower() and "handling" in text.lower(), text
+    # Förklaringen ligger bakom ?-ikonen, inte som liten text under datumet (användaren 2026-11-10).
+    cell = s.select_one("#a-bevaras")
+    forklaring = cell.select_one("details.hjalp .hjalp-text")
+    assert forklaring and "7 år" in forklaring.get_text(" ", strip=True), cell
+    # Ingen liten förklaringstext kvar direkt i cellen.
+    assert not [b for b in cell.find_all("small", recursive=False)], "förklaringen ska bara stå i ?-ikonen"
     # Rubriken står i huvudet, tillsammans med typ, status och öppnat (användaren 2026-11-10).
     rubriker = [d.get_text(strip=True) for d in s.select("dl.uppgifter dt")]
     assert "Bevaras till" in rubriker, rubriker
