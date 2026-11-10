@@ -27,6 +27,10 @@
     <dt>Typ</dt><dd>{{ arende.typ }}</dd>
     <dt>Status</dt><dd>{{ arende.status }}</dd>
     <dt>Öppnat</dt><dd>{{ arende.oppnad_at | datum }}</dd>
+    {# Ärendets bevarandetid hör hemma i huvudet, tillsammans med typ, status och öppnat (användaren 2026-11-10). #}
+    <dt>Bevaras till</dt><dd id="a-bevaras">{{ arende.bevaras_till | dag if arende.bevaras_till else "för alltid" }}
+        <br><small>{% if arende_gallring == "handlingar" %}Den längsta tiden bland handlingarna i ärendet.{% else %}Ingen
+        handling än: den minsta tiden, 7 år. Räknas om när handlingar läggs i ärendet.{% endif %}</small></dd>
     {% if not arende_ar_begaran and not elev and arende.tilldelad_id %}<dt>Ansvarig</dt><dd>{{ ansvarig_namn.get(arende.tilldelad_id, "–") }}</dd>{% endif %}
     {% if not arende_ar_begaran and not elev and arende.tidsmal_at %}<dt>Klart senast</dt><dd>{{ (arende.tidsmal_at | datum).split(" ")[0] }}</dd>{% endif %}
     {% if arende.avslutad_at %}<dt>Avslutat</dt><dd>{{ arende.avslutad_at | datum }}</dd>{% endif %}
@@ -339,10 +343,6 @@
         <select id="a-typ" name="typ">{% for k, namn in arende_typer.items() %}<option value="{{ k }}"{% if arende.typ_kod == k %} selected{% endif %}>{{ namn }}</option>{% endfor %}</select>
         <small>Vad ärendet gäller. Allmän när ingen annan typ passar. Typen går att välja i Sök.</small>
     </div>
-    <p id="a-bevaras"><strong>Bevaras till {{ arende.bevaras_till | dag if arende.bevaras_till else "tills vidare" }}.</strong>
-    {% if arende_gallring == "handlingar" %}Tiden är den längsta bland handlingarna i ärendet, så att ärendet finns kvar
-    så länge någon av dem finns.{% else %}Ärendet har ingen handling än, så den minsta tiden gäller: 7 år. Den räknas om när
-    handlingar läggs i ärendet.{% endif %}</p>
     <p class="knapprad"><button type="submit">Spara</button> <span class="sparlage" role="status" aria-live="polite"></span></p>
 </form>
 </section>

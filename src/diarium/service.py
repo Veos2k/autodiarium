@@ -3998,10 +3998,8 @@ def arende_andra(conn, arende_id, rubrik=None, process_kod=None, aktor=("SYSTEM"
         if a["typ"] not in ARENDE_TYPER or str(typ) not in ARENDE_TYPER:
             raise ValueError("Välj en typ i listan. En begäran byter inte typ.")
         nya["typ"] = str(typ)
-    # Tiden räknas alltid om, så att ärendet följer sina handlingar (användaren 2026-11-10).
-    ny_tid, _ = arende_gallringstid(conn, arende_id)
-    if ny_tid != a["bevaras_till"]:
-        nya["bevaras_till"] = ny_tid
+    # Tiden räknas inte om här. Bara handlingarna styr den, och de räknas om när de ändras (användaren 2026-11-10:
+    # ärendet ska endast spegla sina handlingar, inte räknas om för att rubriken eller typen ändras).
     if not nya:
         return {}
     with conn:
@@ -4660,6 +4658,7 @@ def handling_ur_arende(conn, handling_id, aktor=("SYSTEM", None)):
         conn.execute("UPDATE handling SET arende_id = NULL WHERE id = ?", (handling_id,))
         logg(conn, aktor[0], "UPDATE", "handling", handling_id, fore=json.dumps({"arende_id": fore}),
              efter=json.dumps({"arende_id": None}), kanal="ur_arende", aktor_id=aktor[1])
+        arende_bevaras_till_uppdatera(conn, fore)  # ärendet speglar sina handlingar (2026-11-10)
     return fore
 
 

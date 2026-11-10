@@ -34,8 +34,12 @@ def test_nytt_arende_utan_handling_sager_att_det_ar_en_struktur(env):
     assert "klart=ny-arende-tom" in r.headers["HX-Redirect"], r.headers["HX-Redirect"]
     s = BeautifulSoup(client.get(f"/arenden/{aid}").text, "html.parser")
     text = s.select_one("#a-bevaras").get_text(" ", strip=True)
-    assert "Bevaras till" in text and "7 år" in text, text
-    assert "ingen handling" in text.lower(), text
+    assert "7 år" in text, text
+    assert "ingen" in text.lower() and "handling" in text.lower(), text
+    # Rubriken står i huvudet, tillsammans med typ, status och öppnat (användaren 2026-11-10).
+    rubriker = [d.get_text(strip=True) for d in s.select("dl.uppgifter dt")]
+    assert "Bevaras till" in rubriker, rubriker
+    assert "#uppgifter" not in (s.select_one("#a-bevaras").get("id") or "")
 
 
 def test_processvalet_ar_borta_men_tiden_star_kvar(env):
