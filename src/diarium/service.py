@@ -423,6 +423,8 @@ def arv_fran_arendet(conn, handling_id, arende_id, aktor=("SYSTEM", None)):
                                       handling_id))
         logg(conn, aktor[0], "UPDATE", "handling", handling_id, efter=json.dumps(andrat, ensure_ascii=False),
              orsak="Samma process, status och sekretess som ärendet", aktor_id=aktor[1])
+        if h["arende_id"]:
+            arende_bevaras_till_uppdatera(conn, h["arende_id"])
 
 
 # En roll inom parentes efter ett namn ("Ola Idrott (personal)") är ingen del av avsändaren (användaren 2026-11-03).
@@ -595,6 +597,8 @@ def klassa(conn, handling_id, avsikt, allman_status, process_kod,
         niva, skal = ai_sakerhet(conn, handling_id, allman_status, sekretess_lagrum or [], larm, sakerhet)
         conn.execute("UPDATE handling SET ai_sakerhet = ?, ai_sakerhet_skal = ?, ai_larm = ? WHERE id = ?",
                      (niva, json.dumps(skal, ensure_ascii=False), larm or None, handling_id))
+        if row["arende_id"]:
+            arende_bevaras_till_uppdatera(conn, row["arende_id"])  # ärendet följer sin längsta handling
         # Logga
         logg(conn, aktor[0], "UPDATE", "handling", handling_id,
              efter=json.dumps({"status": allman_status, "process": process_kod,
@@ -1146,6 +1150,38 @@ def arende_ta(conn, arende_id, aktor):
         logg(conn, aktor[0], "UPDATE", "arende", arende_id, fore=json.dumps({"tilldelad_id": None}),
              efter=json.dumps({"tilldelad_id": int(aktor[1])}), kanal="arende_ta", aktor_id=aktor[1])
 
+def arende_gallringstid(conn, arende_id):
+    """När ärendeposten tidigast får tas bort, och varifrån tiden kommer.
+
+    Ärendet är en struktur, inte en handling: det har ingen egen process. Tiden är den längsta av handlingarnas
+    bevarandetider, så att ärendet finns kvar så länge någon handling i det finns. Innehåller ärendet ingen handling
+    gäller den minsta tiden, 7 år från att ärendet öppnades, och den räknas om när handlingar kommer in
+    (användaren 2026-11-10). Returnerar (datum, "handlingar"|"minsta").
+    """
+    a = conn.execute("SELECT oppnad_at FROM arende WHERE id = ?", (arende_id,)).fetchone()
+    if a is None:
+        return None, "minsta"
+    rader = conn.execute("SELECT bevaras_till FROM handling WHERE arende_id = ? AND gallrad_at IS NULL "
+                         "AND makulerad_at IS NULL AND bevaras_till IS NOT NULL", (arende_id,)).fetchall()
+    if not rader:
+        return arende_bevaras_till(conn, None, a["oppnad_at"]), "minsta"
+    langst = max(r["bevaras_till"] for r in rader)
+    # En handling som bevaras för evigt (bevaras_till NULL) finns inte i listan ovan: då bevaras ärendet också.
+    evig = conn.execute("SELECT 1 FROM handling WHERE arende_id = ? AND gallrad_at IS NULL AND makulerad_at IS NULL "
+                        "AND bevaras_till IS NULL AND process_kod IS NOT NULL", (arende_id,)).fetchone()
+    return (None if evig else langst), "handlingar"
+
+
+def arende_bevaras_till_uppdatera(conn, arende_id):
+    """Skriv ärendets bevarandetid igen, efter att handlingar kommit in, tagits bort eller gallrats."""
+    if not arende_id:
+        return None
+    datum, _ = arende_gallringstid(conn, arende_id)
+    with conn:
+        conn.execute("UPDATE arende SET bevaras_till = ? WHERE id = ?", (datum, arende_id))
+    return datum
+
+
 def arende_bevaras_till(conn, process_kod, oppnad_at):
     """Senast vilken dag ärendet ska bevaras. Med en process gäller samma regel som för handlingarna i processen
     (berakna_bevaras_till: Elevhälsa 3.3 är 10 år, och None betyder att det bevaras för alltid). Utan process,
@@ -1242,6 +1278,7 @@ def handling_koppla(conn, handling_id, arende_id, aktor=("SYSTEM", None)):
              efter=json.dumps({"arende_id": arende_id}),
              aktor_id=aktor[1])
         sekretess_golv(conn, handling_id)  # i ett elevärende: minst OSL 23:2 andra stycket (2026-11-02)
+        arende_bevaras_till_uppdatera(conn, arende_id)  # ärendet sparas lika länge som sina handlingar (2026-11-10)
 
 
 def begaran_ingen(conn, begaran_id, skal, aktor=("ANVANDARE", None)):
@@ -1667,8 +1704,15 @@ def gallra(conn, handling_ids, beslut_id, store=None, aktor=("SYSTEM", None)):
         if conn.execute("SELECT begransad_at FROM handling WHERE id = ?", (hid,)).fetchone()[0]:
             raise ValueError(f"handling {hid} har begränsad behandling (artikel 18) och gallras inte")
 
+    # Ärendena som handlingarna låg i: deras tid räknas om när handlingarna är borta.
+    berorda = {r[0] for r in conn.execute(
+        "SELECT DISTINCT arende_id FROM handling WHERE arende_id IS NOT NULL AND id IN (%s)"
+        % ",".join("?" * len(handling_ids)), list(handling_ids)).fetchall()}
+
     # Verkställ gallringen
     _verkstall_gallring(conn, handling_ids, f"beslut {beslut_id}", aktor, store)
+    for aid in berorda:
+        arende_bevaras_till_uppdatera(conn, aid)
 
     # Skriv post till gallringsjournalen utanför databasen
     journal = gallringsjournal_sokvag()
@@ -1920,6 +1964,8 @@ def handling_andra(conn, handling_id, nya, aktor=("ANVANDARE", None), godkann_av
                                  [(handling_id, t) for t in efter["taggar"]])
             if "beskrivning" in andrat:
                 fts_uppdatera(conn, handling_id, efter["beskrivning"])
+            if h["arende_id"]:
+                arende_bevaras_till_uppdatera(conn, h["arende_id"])  # ärendet följer sin längsta handling
             kanal = ("andring efter granskning" if h["granskad_av"] and not h["auto_godkand_at"] else "granskning") + (
                 f" via {via}" if via else "")
             orsak = None
@@ -3917,8 +3963,12 @@ def expediera(conn, begaran_id, user):
 
 
 def arende_andra(conn, arende_id, rubrik=None, process_kod=None, aktor=("SYSTEM", None), typ=None):
-    """Ändra ärendets rubrik, process och typ (till exempel en rubrik som blev fel). Returnerar de ändrade fälten.
-    En begäran byter inte typ här: den är en begäran tills den makuleras."""
+    """Ändra ärendets rubrik och typ (till exempel en rubrik som blev fel). Returnerar de ändrade fälten.
+    En begäran byter inte typ här: den är en begäran tills den makuleras.
+
+    Ärendet har ingen egen process (användaren 2026-11-10): det är en struktur, och tiden kommer från handlingarna.
+    process_kod tas emot men används inte längre; bevarandetiden räknas alltid om med arende_gallringstid."""
+    process_kod = None
     a = conn.execute("SELECT * FROM arende WHERE id = ?", (arende_id,)).fetchone()
     if not a:
         raise LookupError("arende")
@@ -3943,6 +3993,10 @@ def arende_andra(conn, arende_id, rubrik=None, process_kod=None, aktor=("SYSTEM"
         if a["typ"] not in ARENDE_TYPER or str(typ) not in ARENDE_TYPER:
             raise ValueError("Välj en typ i listan. En begäran byter inte typ.")
         nya["typ"] = str(typ)
+    # Tiden räknas alltid om, så att ärendet följer sina handlingar (användaren 2026-11-10).
+    ny_tid, _ = arende_gallringstid(conn, arende_id)
+    if ny_tid != a["bevaras_till"]:
+        nya["bevaras_till"] = ny_tid
     if not nya:
         return {}
     with conn:
@@ -4687,3 +4741,50 @@ def handling_begransning_upphor(conn, handling_id, aktor_id):
 def begransade(conn):
     """Id för handlingar med begränsad behandling (artikel 18). AI-stödet använder dem inte (mcp_server, prejudikat_sok)."""
     return {r[0] for r in conn.execute("SELECT id FROM handling WHERE begransad_at IS NOT NULL")}
+
+
+def arende_ta_bort(conn, arende_id, aktor=("ANVANDARE", None)):
+    """Ta bort ett ärende: strukturen, inte handlingarna (användaren 2026-11-10).
+
+    Ärendet är en struktur (rubrik, typ, nummer), inte en handling. Handlingarna i det ligger kvar i diariet med sina
+    diarienummer och bevarandetider; de kopplas loss (arende_id blir NULL). Det som bara hörde till strukturen
+    (deltagare, uppgifter, inbjudningar, ärendeförslag, koppling till en händelse) tas bort. Allt loggas, med antalet
+    handlingar som släpptes.
+
+    En begäran tas inte bort här: den har sitt eget flöde. Inte heller ett ärende som en begäran, ett överklagande, en
+    anmälan till huvudmannen eller en komplettering hänger på: då ligger en juridisk process i ärendet, och den ska
+    hanteras i sitt eget flöde. Returnerar antalet lossade handlingar."""
+    a = conn.execute("SELECT * FROM arende WHERE id = ?", (arende_id,)).fetchone()
+    if a is None:
+        raise LookupError("ärendet finns inte")
+    if a["typ"] in BEGARAN_TYPER:
+        raise ValueError("En begäran tas inte bort här. Makulera den i stället, så att numret och skälet står kvar.")
+    # Det som bara hör till strukturen får tas bort. Allt annat som pekar på ärendet är en egen process: då stoppar vi.
+    struktur = {"arende_deltagare", "arende_uppgift", "arende_inbjudan", "arende_forslag", "handelse_arende"}
+    barn = {r[2] for r in conn.execute("PRAGMA foreign_key_list(handling)").fetchall() if r[2] == "arende"}
+    tabeller = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()}
+    for tabell in sorted(tabeller):
+        if tabell in ("handling", "arende"):
+            continue
+        if not conn.execute(f"PRAGMA table_info({tabell})").fetchall():
+            continue
+        kolumner = {r[1] for r in conn.execute(f"PRAGMA table_info({tabell})").fetchall()}
+        if "arende_id" not in kolumner:
+            continue
+        if not conn.execute(f"SELECT 1 FROM {tabell} WHERE arende_id = ? LIMIT 1", (arende_id,)).fetchone():
+            continue
+        if tabell not in struktur:
+            raise ValueError(f"Ärendet har en {tabell.replace('_', ' ')} som hör till ett eget flöde. "
+                             "Ta hand om den först, eller avsluta ärendet i stället.")
+    handlingar = [r[0] for r in conn.execute("SELECT id FROM handling WHERE arende_id = ?", (arende_id,))]
+    with conn:
+        conn.execute("UPDATE handling SET arende_id = NULL WHERE arende_id = ?", (arende_id,))
+        for tabell in sorted(struktur):
+            if tabell in tabeller:
+                conn.execute(f"DELETE FROM {tabell} WHERE arende_id = ?", (arende_id,))
+        conn.execute("DELETE FROM arende WHERE id = ?", (arende_id,))
+        logg(conn, aktor[0], "DELETE", "arende", arende_id,
+             fore=json.dumps({"arende_nr": a["arende_nr"], "rubrik": a["rubrik"], "typ": a["typ"],
+                              "handlingar_slappta": handlingar}, ensure_ascii=False),
+             orsak="Ärendet borttaget: strukturen togs bort, handlingarna ligger kvar i diariet", aktor_id=aktor[1])
+    return len(handlingar)

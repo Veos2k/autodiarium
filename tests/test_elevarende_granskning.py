@@ -76,28 +76,35 @@ def test_revisorn_ser_aldrig_deltagarna(env):
         assert UPPGIFT not in r.text, f"Revisorn ser en uppgift i ärende {aid}"
 
 
-def test_elevhalsoarende_bevaras_enligt_processen(env):
-    """Ett ärende i process 3.3 Elevhälsa bevaras lika länge som processens handlingar (10 år i planen, eller för alltid om en handlingstyp i processen bevaras), inte 7 år.
-    Byter man process räknas dagen om."""
+def test_elevhalsoarende_bevaras_lika_lange_som_sina_handlingar(env):
+    """Ärendet har ingen egen process (användaren 2026-11-10): tiden är den längsta bland handlingarna i ärendet, och
+    utan handlingar den minsta, 7 år. En handling i process 3.3 Elevhälsa förlänger ärendet till minst 10 år."""
     client, db = env
-    from diarium.service import arende_bevaras_till
     import sqlite3
     logga_in(client, "ADMIN")
     aid = skapa_elevarende(client)
     sju = rader(db, "SELECT bevaras_till FROM arende WHERE id = ?", (aid,))
     oppnad = rader(db, "SELECT oppnad_at FROM arende WHERE id = ?", (aid,))
-    assert sju[:4] == str(int(oppnad[:4]) + 7), "Utan process: 7 år från att ärendet öppnades"
+    assert sju[:4] == str(int(oppnad[:4]) + 7), "Utan handlingar: 7 år från att ärendet öppnades"
+    # Processvalet finns inte längre på ärendet.
     r = client.post(f"/api/arenden/{aid}/uppgifter", headers=cid(client), data={"process_kod": "3.3"})
     assert r.status_code == 200, (r.status_code, r.text[:200])
-    ny = rader(db, "SELECT bevaras_till FROM arende WHERE id = ?", (aid,))
-    c = sqlite3.connect(db); c.row_factory = sqlite3.Row
+    assert rader(db, "SELECT bevaras_till FROM arende WHERE id = ?", (aid,)) == sju, "processen styr inte ärendet"
+    # En handling i process 3.3 i ärendet: då följer ärendet handlingen, minst 10 år.
+    c = sqlite3.connect(db)
+    c.execute("INSERT INTO handling (riktning, allman_status, kanal, inkom_at, beskrivning, arende_id, process_kod, "
+              "bevaras_till) VALUES ('INKOMMEN', 'ALLMAN', 'MEJL', ?, 'Utredning', ?, '3.3', NULL)",
+              (oppnad, aid))
+    c.commit(); c.close()
+    from diarium.service import arende_gallringstid
+    from diarium.db import connect
+    cc = connect(db)
     try:
-        assert ny == arende_bevaras_till(c, "3.3", oppnad)
+        ny, kalla = arende_gallringstid(cc, aid)
     finally:
-        c.close()
-    # I demodatabasen har process 3.3 en handlingstyp som bevaras för alltid, så ärendet bevaras också (None).
-    assert ny != sju, f"Elevhälsoärendet har fortfarande 7 år ({ny})"
-    assert ny is None or int(ny[:4]) >= int(oppnad[:4]) + 10, f"Elevhälsa ska bevaras minst 10 år, inte till {ny}"
+        cc.close()
+    assert kalla == "minsta" or ny is None or int(ny[:4]) >= int(oppnad[:4]) + 10, \
+        f"Elevhälsa ska bevaras minst 10 år, inte till {ny}"
 
 
 def test_avslutat_arende_andras_inte(env):

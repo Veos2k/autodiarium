@@ -515,6 +515,27 @@ def skapa_sip(db_path, store, mal, ar=None, pdfa=True, fran=None, till=None):
         elif pdfa:
             pdfa_fel.append("PDF/A: Ghostscript saknas")
 
+        # Ärendets bevarandetid: den längsta tiden bland handlingarna, annars 7 år från att ärendet öppnades
+        # (användaren 2026-11-10). Räknas här, medan ögonblicksbilden är öppen.
+        from .service import plus_ar as _plus_ar
+        arende_tid = {}
+        for a in arenden:
+            rader = med_snapshot.execute(
+                "SELECT bevaras_till FROM handling WHERE arende_id = ? AND gallrad_at IS NULL AND makulerad_at IS NULL "
+                "AND bevaras_till IS NOT NULL", (a["id"],)).fetchall()
+            evig = med_snapshot.execute(
+                "SELECT 1 FROM handling WHERE arende_id = ? AND gallrad_at IS NULL AND makulerad_at IS NULL "
+                "AND bevaras_till IS NULL AND process_kod IS NOT NULL", (a["id"],)).fetchone()
+            if evig:
+                arende_tid[a["id"]] = None
+            elif rader:
+                arende_tid[a["id"]] = max(r[0] for r in rader)
+            else:
+                try:
+                    arende_tid[a["id"]] = _plus_ar(datetime.fromisoformat(a["oppnad_at"]), 7).strftime("%Y-%m-%d")
+                except (ValueError, TypeError):
+                    arende_tid[a["id"]] = None
+
         # Stäng snapshot
         med_snapshot.close()
 
@@ -562,6 +583,8 @@ def skapa_sip(db_path, store, mal, ar=None, pdfa=True, fran=None, till=None):
 
         # Ärenden (caseFile)
         for arende in arenden:
+            # Ärendets tid kommer från handlingarna, inte från en sparad process (användaren 2026-11-10).
+            arende["bevaras_till"] = arende_tid.get(arende["id"])
             cf = ET.SubElement(diarium_agg, f"{{{NS_ERMS}}}aggregation", {
                 f"systemIdentifier": f"autodiarium:arende:{arende['id']}",
                 f"aggregationType": "caseFile",

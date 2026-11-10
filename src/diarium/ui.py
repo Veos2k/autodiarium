@@ -1659,7 +1659,8 @@ def register_ui_routes(app):
                 "SELECT COUNT(*) FROM handling WHERE arende_id = ? AND gallrad_at IS NULL AND makulerad_at IS NULL "
                 "AND sekretess_ai_at IS NULL AND sekretess_ai_begard_at IS NULL "
                 "AND COALESCE(sekretess_lagrum, '') IN ('', '[]', 'null')", (id,)).fetchone()[0]
-            from .service import deltagar_lista, uppgift_lista, arende_fas, DELTAGAR_ROLLER, ELEVARENDE_TYPER
+            from .service import (deltagar_lista, uppgift_lista, arende_fas, arende_gallringstid, DELTAGAR_ROLLER,
+                                  ELEVARENDE_TYPER)
             ansvariga = [dict(r) for r in conn.execute(  # R4: aldrig revisorn; E6: elevhälsoteamet bara i elevärenden
                 "SELECT id, namn, roll FROM anvandare WHERE aktiv = 1 AND roll IN ('SYSADMIN', 'ADMIN', 'BESLUTSFATTARE') "
                 "ORDER BY namn")]
@@ -1676,7 +1677,10 @@ def register_ui_routes(app):
                     "SELECT id, namn FROM anvandare WHERE aktiv = 1 AND roll = 'EHT' AND id NOT IN "
                     "(SELECT anvandare_id FROM arende_inbjudan WHERE arende_id = ?) ORDER BY namn", (id,))],
                 "user": user,
-                "arende": arende_dict,
+                # Ärendets bevarandetid kommer från handlingarna, inte från en process (användaren 2026-11-10).
+                "arende_gallring": arende_gallringstid(conn, id)[1],
+                # Samma datum som räknas fram, inte det som råkade sparas när ärendet skapades.
+                "arende": {**arende_dict, "bevaras_till": arende_gallringstid(conn, id)[0]},
                 "handlings": handlings,
                 "rattelser": [dict(r) for r in rattelser],
                 "begaran": begaran,

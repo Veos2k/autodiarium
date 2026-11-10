@@ -1557,8 +1557,8 @@ async def arende_ny(request: Request):
         if hid and (not hid.isdecimal() or not conn.execute(
                 "SELECT 1 FROM handling WHERE id = ? AND gallrad_at IS NULL", (int(hid),)).fetchone()):
             raise HTTPException(400, "Handlingen finns inte.")
-        # Ärendet får handlingens process (den går att ändra på ärendesidan).
-        process = conn.execute("SELECT process_kod FROM handling WHERE id = ?", (int(hid),)).fetchone()[0] if hid else None
+        # Ärendet har ingen egen process: det är en struktur, och bevarandetiden kommer från handlingarna
+        # (användaren 2026-11-10). Handlingens process följer med handlingen, inte ärendet.
         try:
             from .service import ARENDE_TYPER, ELEVARENDE_TYPER, ELEVARENDE_ROLLER
             typ = str(form.get("typ", "") or "ARENDE")
@@ -1590,7 +1590,7 @@ async def arende_ny(request: Request):
                     kannedom = kannedom.replace(tzinfo=ZoneInfo("Europe/Stockholm"))
                 if kannedom > _nu() + timedelta(minutes=5):
                     raise HTTPException(400, "Tiden kan inte vara i framtiden.", headers={"X-Fel-Falt": "kannedom_at"})
-            aid = arende_skapa(conn, rubrik, typ=typ, process_kod=process, aktor=("ANVANDARE", str(user["id"])),
+            aid = arende_skapa(conn, rubrik, typ=typ, process_kod=None, aktor=("ANVANDARE", str(user["id"])),
                                allvar=allvar, kannedom=kannedom)
         except ValueError as e:
             raise HTTPException(400, _rubrik_fel(e))
@@ -1622,7 +1622,10 @@ async def arende_ny(request: Request):
         if typ in ELEVARENDE_TYPER and user["roll"] in ELEVARENDE_ROLLER:
             return JSONResponse({"id": aid, "arende_nr": nr}, headers={"HX-Redirect": f"/eht/arenden/{aid}"},
                                 background=_fyll_direkt(aid))
-        return JSONResponse({"id": aid, "arende_nr": nr}, headers={"HX-Redirect": f"/arenden/{aid}?klart=ny-arende#uppgifter"})
+        # Utan handling är ärendet bara en struktur: då säger kvittot det, och inte att en handling ligger i det
+        # (användaren 2026-11-10).
+        return JSONResponse({"id": aid, "arende_nr": nr},
+                            headers={"HX-Redirect": f"/arenden/{aid}?klart={'ny-arende' if hid else 'ny-arende-tom'}#uppgifter"})
     finally:
         conn.close()
 
@@ -1892,13 +1895,14 @@ async def arende_uppgifter(request: Request, id: int):
     conn = get_db()
     try:
         try:
-            andrat = arende_andra(conn, id, rubrik=form.get("rubrik"), process_kod=form.get("process_kod"),
+            # Ingen process: ärendets tid kommer från handlingarna (användaren 2026-11-10).
+            andrat = arende_andra(conn, id, rubrik=form.get("rubrik"),
                                   typ=form.get("typ"), aktor=("ANVANDARE", str(user["id"])))
         except LookupError:
             raise HTTPException(404, "Ärendet finns inte.")
         except ValueError as e:
             raise HTTPException(400, _rubrik_fel(e) if "rubrik ogiltig" in str(e) else str(e),
-                                headers={"X-Fel-Falt": "rubrik" if "rubrik" in str(e) else ("typ" if "typ" in str(e) else "process_kod")})
+                                headers={"X-Fel-Falt": "rubrik" if "rubrik" in str(e) else "typ"})
         return Response(content=json.dumps({"andrade_falt": sorted(andrat)}), media_type="application/json",
                         headers=kvitto("Klart. Ärendets uppgifter är sparade." if andrat else "Inget ändrades.",
                                        **{"HX-Refresh": "true"}))
@@ -2071,6 +2075,27 @@ async def markera_uppgift_klar(request: Request, id: int, uppgift_id: int):
             raise HTTPException(409, str(e))
         return Response(content=json.dumps({"ok": True}), media_type="application/json",
                         headers={"HX-Refresh": "true"})
+    finally:
+        conn.close()
+
+
+@app.post("/api/arenden/{id}/ta-bort")
+async def arende_ta_bort_endpoint(request: Request, id: int):
+    """Ta bort ärendet. Handlingarna i det ligger kvar i diariet, utan ärende (användaren 2026-11-10)."""
+    from .service import arende_ta_bort
+    user = require_role(request, "ADMIN", "SYSADMIN")
+    conn = get_db()
+    try:
+        try:
+            antal = arende_ta_bort(conn, id, aktor=("ANVANDARE", str(user["id"])))
+        except LookupError:
+            raise HTTPException(404, "Ärendet finns inte.")
+        except ValueError as e:
+            raise HTTPException(409, str(e))
+        svar = ("Ärendet är borttaget. " + (f"{antal} handlingar ligger kvar i diariet, utan ärende."
+                                            if antal else "Det fanns inga handlingar i det."))
+        return Response(content=json.dumps({"ok": True, "handlingar": antal}), media_type="application/json",
+                        headers=kvitto(svar, **{"HX-Redirect": "/"}))
     finally:
         conn.close()
 

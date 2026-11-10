@@ -54,11 +54,14 @@ def test_arendets_uppgifter_gar_att_andra(env):
     logga_in(client, "ADMIN")
     r = client.post("/api/arenden", data={"rubrik": "Fel rubrik"}, headers=_h(client), follow_redirects=False)
     aid = r.json()["id"]
-    assert "klart=ny-arende" in r.headers["HX-Redirect"]
+    # Utan handling är ärendet bara en struktur: kvittot säger det (användaren 2026-11-10).
+    assert "klart=ny-arende-tom" in r.headers["HX-Redirect"]
     s = BeautifulSoup(client.get(f"/arenden/{aid}").text, "html.parser")
     form = s.select_one("#uppgifter form")
-    assert form and form.select_one("#a-rubrik")["value"] == "Fel rubrik" and form.select_one("#a-process")
-    r = client.post(f"/api/arenden/{aid}/uppgifter", data={"rubrik": "Rätt rubrik", "process_kod": "3.1"},
+    assert form and form.select_one("#a-rubrik")["value"] == "Fel rubrik"
+    # Processvalet är borta: ärendets tid kommer från handlingarna (användaren 2026-11-10).
+    assert form.select_one("#a-process") is None and s.select_one("#a-bevaras")
+    r = client.post(f"/api/arenden/{aid}/uppgifter", data={"rubrik": "Rätt rubrik"},
                     headers=_h(client), follow_redirects=False)
     assert r.status_code == 200, r.text
     assert rader(db, f"SELECT rubrik FROM arende WHERE id = {aid}") == "Rätt rubrik"
