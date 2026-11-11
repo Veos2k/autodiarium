@@ -1587,6 +1587,12 @@ def register_ui_routes(app):
         try:
             arende = conn.execute("SELECT * FROM arende WHERE id = ?", (id,)).fetchone()
             if not arende:
+                # Ett borttaget ärende: numret står kvar, och sidan säger vad som hände (beslut B3 2026-11-11).
+                bort = conn.execute("SELECT arende_nr, borttagen_at FROM arende_borttaget WHERE arende_id = ?",
+                                    (id,)).fetchone()
+                if bort:
+                    raise HTTPException(404, f"Ärende {bort['arende_nr']} är borttaget ({bort['borttagen_at'][:10]}). "
+                                             "Handlingarna som låg i det finns kvar i diariet. Numret används inte igen.")
                 raise HTTPException(404, "Ärendet finns inte.")
             handlings = conn.execute("""
                 SELECT h.id, h.inkom_at, h.upprattad_at, h.riktning, h.beskrivning, h.granskad_av, h.gallrad_at,
@@ -1660,7 +1666,7 @@ def register_ui_routes(app):
                 "AND sekretess_ai_at IS NULL AND sekretess_ai_begard_at IS NULL "
                 "AND COALESCE(sekretess_lagrum, '') IN ('', '[]', 'null')", (id,)).fetchone()[0]
             from .service import (deltagar_lista, uppgift_lista, arende_fas, arende_gallringstid, DELTAGAR_ROLLER,
-                                  ELEVARENDE_TYPER)
+                                  ELEVARENDE_TYPER, arende_ta_bort_hinder as _ta_bort_hinder)
             # Klagomålsprocessen (skollagen 4 kap. 8 §, användaren 2026-11-10).
             from . import klagomal as _kl
             klagomal_vy = None
@@ -1695,6 +1701,8 @@ def register_ui_routes(app):
                 "user": user,
                 # Ärendets bevarandetid kommer från handlingarna, inte från en process (användaren 2026-11-10).
                 "arende_gallring": arende_gallringstid(conn, id)[1],
+                # Knappen Ta bort ärendet visas bara när ärendet får tas bort (beslut B2 2026-11-11).
+                "kan_ta_bort": user["roll"] == "ADMIN" and _ta_bort_hinder(conn, id) is None,
                 "klagomal": klagomal_vy,
                 # Samma datum som räknas fram, inte det som råkade sparas när ärendet skapades.
                 "arende": {**arende_dict, "bevaras_till": arende_gallringstid(conn, id)[0]},

@@ -78,8 +78,8 @@ Varje steg: test som går rött först, sedan koden, sedan de riktade testerna (
 | Steg | Fynd | Läge |
 |---|---|---|
 | A. Bevarandetiden | F4, F5, F6, F7, F8, F16, F28, F29 | **Klar** (commit120). Riktade tester gröna, hela sviten inte körd än |
-| B. Ta bort ärende | F1, F2, F3, F13 | **Pågår** |
-| C. Godkännande | F14, F17 | Inte påbörjad |
+| B. Ta bort ärende | F1, F2, F3, F13 | **Klar** (commit121). Riktade tester gröna |
+| C. Godkännande | F14, F17 | **Pågår** |
 | D. Klagomålet: åtkomst och logg | F9, F10, F11, F18, F19, F31 | Inte påbörjad |
 | E. Klagomålet: roller och lägen | F20, F21, F22, F23, F24, F25, F26, F27 | Inte påbörjad |
 | F. Tester genom sidorna, handbok, hela sviten, driftsättning | F30 | Inte påbörjad |
@@ -116,3 +116,4 @@ Användaren fick de sex frågorna och svarade 2026-11-11: "Do what you think is 
   **Granskningen är klar: 30 fynd, 6 frågor.** Provfilen `tests/test_zz_prob.py` är borttagen. Inget i koden är ändrat.
 - 2026-11-11: Användaren överlät frågorna ("Do what you think is best"). Besluten B1–B7 skrivna. Rättningarna börjar med steg A.
 - 2026-11-11: Steg A klart (F4, F5, F6, F7, F8, F16, F28, F29). `service.arende_gallringstid` är den enda källan: ärendesidan, det sparade datumet och arkivpaketet. Golv enligt B1 (`ARENDE_GOLV_PROCESS`), begärans handlingar räknas inte (B7). Sök, fliken Ärenden: kolumnen och filtret Process gäller handlingarnas processer. Nya tester genom sidorna i `tests/test_arende_gallring.py`. Nästa: steg B.
+- 2026-11-11: Steg B klart (F1, F2, F3, F13). `service.arende_ta_bort_hinder` avgör vad som får tas bort (B2); knappen visas bara då. Ny tabell `arende_borttaget`: numret används aldrig igen (B3), och sidan för ett borttaget ärende säger det. Loggraden har inte rubriken längre. Ny testfil `tests/test_arende_ta_bort.py` (8 tester, via HTTP). Kvar i demon: 2026-0030 har redan använts två gånger (går inte att rätta i efterhand). Nästa: steg C.

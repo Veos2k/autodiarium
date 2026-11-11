@@ -508,6 +508,10 @@ Approved wiki pages. They replace the shipped page with the same id.
 
 All columns: `sida`, `text`, `godkand_at`, `godkand_av`, `forslag_id`
 
+### `arende_borttaget`
+
+One row per deleted case (`POST /api/arenden/{id}/ta-bort`): `arende_nr` (primary key), `arende_id`, `typ`, `borttagen_at` and `roll` (the role that deleted it). No heading and no names. `service.arende_skapa` reads it when it picks the next number, so a case number is never used twice.
+
 ### `klagomal`
 
 The process around a klagomål to the huvudman (skollagen 4 kap. 7–8 §§). One row per case of type `KLAGOMAL`; the case itself is in `arende`, and the documents are ordinary `handling` rows linked to it.

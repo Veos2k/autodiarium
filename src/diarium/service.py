@@ -1233,9 +1233,10 @@ def arende_skapa(conn, rubrik, typ="ARENDE", process_kod=None,
     with conn:
         # Sekventiellt nummer: YYYY-NNNN
         year = nu.year
+        # Också numren på borttagna ärenden: ett nummer används aldrig igen (beslut B3 2026-11-11).
         row = conn.execute(
-            "SELECT COALESCE(MAX(CAST(SUBSTR(arende_nr, 6) AS INTEGER)), 0) "
-            "FROM arende WHERE arende_nr LIKE ?",
+            "SELECT COALESCE(MAX(CAST(SUBSTR(arende_nr, 6) AS INTEGER)), 0) FROM "
+            "(SELECT arende_nr FROM arende UNION ALL SELECT arende_nr FROM arende_borttaget) WHERE arende_nr LIKE ?",
             (f"{year}-%",)
         ).fetchone()
         seq = row[0] + 1
@@ -4769,55 +4770,80 @@ def begransade(conn):
     return {r[0] for r in conn.execute("SELECT id FROM handling WHERE begransad_at IS NOT NULL")}
 
 
-def arende_ta_bort(conn, arende_id, aktor=("ANVANDARE", None)):
-    """Ta bort ett ärende: strukturen, inte handlingarna (användaren 2026-11-10).
+# Det som bara hör till ärendets struktur och får följa med när ärendet tas bort. Allt annat som pekar på ärendet är
+# egen dokumentation eller en egen process, och stoppar borttagningen (arende_ta_bort_hinder).
+_ARENDE_STRUKTUR = ("arende_uppgift", "arende_inbjudan", "arende_forslag", "klagomal", "klagomal_fraga", "klagomal_handelse")
+_KLAGOMAL_STEG = ("bekraftad_at", "beredare_id", "jav_kontrollerat_at", "yttrande_begart_at", "yttrande_at",
+                  "underlag_handling_id", "beslut_typ", "aterkoppling_at", "atgardad_at")
 
-    Ärendet är en struktur (rubrik, typ, nummer), inte en handling. Handlingarna i det ligger kvar i diariet med sina
-    diarienummer och bevarandetider; de kopplas loss (arende_id blir NULL). Det som bara hörde till strukturen
-    (deltagare, uppgifter, inbjudningar, ärendeförslag, koppling till en händelse) tas bort. Allt loggas, med antalet
-    handlingar som släpptes.
 
-    En begäran tas inte bort här: den har sitt eget flöde. Inte heller ett ärende som en begäran, ett överklagande, en
-    anmälan till huvudmannen eller en komplettering hänger på: då ligger en juridisk process i ärendet, och den ska
-    hanteras i sitt eget flöde. Returnerar antalet lossade handlingar."""
+def arende_ta_bort_hinder(conn, arende_id):
+    """Varför ärendet inte får tas bort, som en mening till användaren. None: det får tas bort.
+
+    Bara ett ärende utan egen dokumentation tas bort (beslut B2 2026-11-11, granskningen samma dag: förut gick ett
+    avslutat kränkningsärende med deltagare och ifyllda uppgifter att ta bort). Att ta bort är till för ärenden som
+    skapades fel. Handlingarna är aldrig ett hinder: de ligger kvar i diariet."""
     a = conn.execute("SELECT * FROM arende WHERE id = ?", (arende_id,)).fetchone()
     if a is None:
         raise LookupError("ärendet finns inte")
     if a["typ"] in BEGARAN_TYPER:
-        raise ValueError("En begäran tas inte bort här. Makulera den i stället, så att numret och skälet står kvar.")
-    # Det som bara hör till strukturen får tas bort. Allt annat som pekar på ärendet är en egen process: då stoppar vi.
-    struktur = {"arende_deltagare", "arende_uppgift", "arende_inbjudan", "arende_forslag", "handelse_arende",
-                # Klagomålsprocessen hör till strukturen. Ett beslut i den stoppar borttagningen (se nedan).
-                "klagomal", "klagomal_fraga", "klagomal_handelse"}
-    barn = {r[2] for r in conn.execute("PRAGMA foreign_key_list(handling)").fetchall() if r[2] == "arende"}
-    tabeller = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()}
-    for tabell in sorted(tabeller):
-        if tabell in ("handling", "arende"):
+        return "En begäran tas inte bort här. Makulera den i stället, så att numret och skälet står kvar."
+    if a["typ"] in ELEVARENDE_TYPER:
+        return "Ett elevärende tas inte bort. Dokumentationen ska finnas kvar. Avsluta ärendet i stället."
+    if a["typ"] == "PU_INCIDENT":
+        return "En personuppgiftsincident tas inte bort. Den ska vara dokumenterad. Avsluta ärendet i stället."
+    if a["status"] == "AVSLUTAD":
+        return "Ärendet är avslutat. Ett avslutat ärende tas inte bort."
+    if (a["avslut_anteckning"] or "").strip():
+        return "Ärendet har ett skrivet resultat. Det tas inte bort."
+    if conn.execute("SELECT 1 FROM arende_deltagare WHERE arende_id = ?", (arende_id,)).fetchone():
+        return "Ärendet har deltagare. Ta bort dem först, eller avsluta ärendet i stället."
+    if conn.execute("SELECT 1 FROM arende_uppgift WHERE arende_id = ? AND klar_at IS NOT NULL", (arende_id,)).fetchone():
+        return "Ärendet har en uppgift som är gjord. Avsluta ärendet i stället."
+    if conn.execute("SELECT 1 FROM arende_lank WHERE from_id = ? OR till_id = ?", (arende_id, arende_id)).fetchone():
+        return "Ärendet hör ihop med ett annat ärende. Ta bort kopplingen först."
+    k = conn.execute("SELECT * FROM klagomal WHERE arende_id = ?", (arende_id,)).fetchone()
+    if k is not None and (
+            any(k[kol] for kol in _KLAGOMAL_STEG) or (k["jav"] or "[]") not in ("", "[]")
+            or conn.execute("SELECT 1 FROM klagomal_fraga WHERE arende_id = ?", (arende_id,)).fetchone()
+            or conn.execute("SELECT 1 FROM klagomal_handelse WHERE arende_id = ?", (arende_id,)).fetchone()):
+        return "Klagomålet har börjat hanteras. Det tas inte bort. Avsluta ärendet i stället."
+    # Allt annat som pekar på ärendet (begäran, beslut, överklagande, anmälan till huvudmannen, komplettering och det
+    # som kommer senare): varje främmande nyckel till arende, vad kolumnen än heter.
+    for (tabell,) in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall():
+        if tabell in ("handling", "arende", "arende_deltagare", "arende_lank", *_ARENDE_STRUKTUR):
             continue
-        if not conn.execute(f"PRAGMA table_info({tabell})").fetchall():
-            continue
-        kolumner = {r[1] for r in conn.execute(f"PRAGMA table_info({tabell})").fetchall()}
-        if "arende_id" not in kolumner:
-            continue
-        if not conn.execute(f"SELECT 1 FROM {tabell} WHERE arende_id = ? LIMIT 1", (arende_id,)).fetchone():
-            continue
-        if tabell not in struktur:
-            raise ValueError(f"Ärendet har en {tabell.replace('_', ' ')} som hör till ett eget flöde. "
-                             "Ta hand om den först, eller avsluta ärendet i stället.")
-    # Ett beslut i ett klagomål är styrelsens, inte strukturen: det tas inte bort här.
-    if conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'klagomal'").fetchone():
-        k = conn.execute("SELECT beslut_typ FROM klagomal WHERE arende_id = ?", (arende_id,)).fetchone()
-        if k is not None and k["beslut_typ"]:
-            raise ValueError("Styrelsen har beslutat i klagomålet. Beslutet tas inte bort med ärendet.")
+        for fk in conn.execute(f'PRAGMA foreign_key_list("{tabell}")').fetchall():
+            if fk[2] == "arende" and conn.execute(
+                    f'SELECT 1 FROM "{tabell}" WHERE "{fk[3]}" = ? LIMIT 1', (arende_id,)).fetchone():
+                return (f"Ärendet har en {tabell.replace('_', ' ')} som hör till ett eget flöde. "
+                        "Ta hand om den först, eller avsluta ärendet i stället.")
+    return None
+
+
+def arende_ta_bort(conn, arende_id, aktor=("ANVANDARE", None), roll=None):
+    """Ta bort ett ärende: strukturen, inte handlingarna (användaren 2026-11-10).
+
+    Ärendet är en struktur (rubrik, typ, nummer), inte en handling. Handlingarna i det ligger kvar i diariet med sina
+    diarienummer och bevarandetider; de kopplas loss (arende_id blir NULL). Det som bara hörde till strukturen
+    (uppgifter som inte är gjorda, inbjudningar, ärendeförslag, ett klagomål utan gjorda steg) tas bort.
+    Ett ärende med egen dokumentation tas inte bort (arende_ta_bort_hinder: ValueError med skälet).
+    Numret används aldrig igen: det sparas i arende_borttaget (beslut B3 2026-11-11). Loggraden har numret, typen och
+    handlingarna som släpptes, inte rubriken. Returnerar antalet lossade handlingar."""
+    hinder = arende_ta_bort_hinder(conn, arende_id)
+    if hinder:
+        raise ValueError(hinder)
+    a = conn.execute("SELECT arende_nr, typ FROM arende WHERE id = ?", (arende_id,)).fetchone()
     handlingar = [r[0] for r in conn.execute("SELECT id FROM handling WHERE arende_id = ?", (arende_id,))]
     with conn:
         conn.execute("UPDATE handling SET arende_id = NULL WHERE arende_id = ?", (arende_id,))
-        for tabell in sorted(struktur):
-            if tabell in tabeller:
-                conn.execute(f"DELETE FROM {tabell} WHERE arende_id = ?", (arende_id,))
+        for tabell in _ARENDE_STRUKTUR:
+            conn.execute(f"DELETE FROM {tabell} WHERE arende_id = ?", (arende_id,))
         conn.execute("DELETE FROM arende WHERE id = ?", (arende_id,))
+        conn.execute("INSERT INTO arende_borttaget (arende_nr, arende_id, typ, borttagen_at, roll) VALUES (?, ?, ?, ?, ?)",
+                     (a["arende_nr"], arende_id, a["typ"], stockholm_now().isoformat(), roll))
         logg(conn, aktor[0], "DELETE", "arende", arende_id,
-             fore=json.dumps({"arende_nr": a["arende_nr"], "rubrik": a["rubrik"], "typ": a["typ"],
-                              "handlingar_slappta": handlingar}, ensure_ascii=False),
+             fore=json.dumps({"arende_nr": a["arende_nr"], "typ": a["typ"], "handlingar_slappta": handlingar},
+                             ensure_ascii=False),
              orsak="Ärendet borttaget: strukturen togs bort, handlingarna ligger kvar i diariet", aktor_id=aktor[1])
     return len(handlingar)

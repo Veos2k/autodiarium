@@ -449,6 +449,16 @@ CREATE TABLE IF NOT EXISTS klagomal_handelse (
     skapad_at TEXT NOT NULL
 );
 
+-- Borttagna ärenden (beslut B3 2026-11-11): numret används aldrig igen. Raden säger att ärendet har funnits, när det
+-- togs bort och vilken roll som gjorde det. Ingen rubrik och inget namn.
+CREATE TABLE IF NOT EXISTS arende_borttaget (
+    arende_nr TEXT PRIMARY KEY,
+    arende_id INTEGER NOT NULL,
+    typ TEXT NOT NULL,
+    borttagen_at TEXT NOT NULL,
+    roll TEXT
+);
+
 -- Anmälningar och larm till huvudmannen (användaren 2026-10-24 kväll, docs/plan/2026-10-24_natt_huvudman_larm.md).
 -- sort: KRANKNING (rektorns anmälan, skollagen 6 kap. 10 §), FRANVARO (7 kap. 19 a §) eller LARM (elevhälsan eller
 -- rektorn larmar om ett allvarligt elevärende; skal är skälet ur eht.LARM_SKAL). Huvudmannen (roll HUVUDMAN) ser bara

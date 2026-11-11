@@ -2092,7 +2092,8 @@ async def arende_ta_bort_endpoint(request: Request, id: int):
     conn = get_db()
     try:
         try:
-            antal = arende_ta_bort(conn, id, aktor=("ANVANDARE", str(user["id"])))
+            antal = arende_ta_bort(conn, id, aktor=("ANVANDARE", str(user["id"])),
+                                   roll=user.get("rollkod") or user["roll"])
         except LookupError:
             raise HTTPException(404, "Ärendet finns inte.")
         except ValueError as e:
