@@ -97,6 +97,26 @@ Ett klagomål som styrelsen behöver behandla tas upp på ett styrelsemöte.</p>
 </form>
 </details>
 
+<details class="installning" id="klagomal-bilagor">
+<summary><h3>Dokument i klagomålet</h3></summary>
+<p>Ladda upp ett dokument, eller koppla en handling som redan finns i diariet. Allt som hör till klagomålet ska ligga i ärendet.</p>
+{% if bilagor %}
+<ul class="klagomal-bilagor">
+{% for b in bilagor %}<li><a href="/handlingar/{{ b.id }}">{{ b.diarienr }} {{ b.beskrivning or "Handling" }}</a></li>{% endfor %}
+</ul>
+{% else %}<p><em>Inga handlingar i ärendet än.</em></p>{% endif %}
+<form hx-post="/api/arenden/{{ arende_id }}/bilaga" hx-encoding="multipart/form-data" hx-disabled-elt="find button[type=submit]" class="klagomal-jav-form">
+    <div class="form-row"><label for="bl-fil">Ladda upp en fil</label><input type="file" id="bl-fil" name="file" required></div>
+    <p class="knapprad"><button type="submit">Lägg filen i ärendet</button></p>
+</form>
+<form hx-post="/api/arenden/{{ arende_id }}/koppla-handling" hx-disabled-elt="find button[type=submit]" class="klagomal-jav-form">
+    <div class="form-row"><label for="bl-nr">Koppla en handling som redan finns</label>
+        <input type="text" id="bl-nr" name="handling" maxlength="40" required placeholder="Diarienummer, till exempel 2026-0031-00099">
+        <small>Handlingen ligger kvar i diariet och kopplas till ärendet.</small></div>
+    <p class="knapprad"><button type="submit">Koppla handlingen</button></p>
+</form>
+</details>
+
 <details class="installning" id="klagomal-kronologi">
 <summary><h3>Datum och händelse</h3></summary>
 <p>Handlingarna i ärendet står med automatiskt. Skriv det som inte är en handling, till exempel ett telefonsamtal.</p>

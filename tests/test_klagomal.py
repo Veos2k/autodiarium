@@ -198,3 +198,18 @@ def test_huvudmannens_sida_visar_alla_steg_aven_beredare_och_underlag(env):
     s = BeautifulSoup(r.text, "html.parser")
     steg = s.select("#klagomal .klagomal-steg li")
     assert len(steg) >= 9, len(steg)
+
+
+def test_arendesidan_har_formularen_for_att_bifoga_dokument(env):
+    """Det ska gå att bifoga dokument från sidan, inte bara via API:t."""
+    client, db = env
+    logga_in(client, "ADMIN")
+    aid = _klagomal(client)
+    s = BeautifulSoup(client.get(f"/arenden/{aid}").text, "html.parser")
+    assert s.select_one(f'form[hx-post="/api/arenden/{aid}/bilaga"] input[type=file]')
+    assert s.select_one(f'form[hx-post="/api/arenden/{aid}/koppla-handling"] input[name=handling]')
+    # Huvudmannen har samma formulär på sin sida.
+    client.cookies.clear()
+    logga_in(client, "HUVUDMAN")
+    s = BeautifulSoup(client.get(f"/klagomal/{aid}").text, "html.parser")
+    assert s.select_one(f'form[hx-post="/api/arenden/{aid}/bilaga"] input[type=file]')

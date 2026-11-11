@@ -5,5 +5,5 @@
 <p><a href="/klagomal">← Alla klagomål</a></p>
 {% with k = klagomal.k, arende_id = klagomal.arende_id, arende_nr = klagomal.arende_nr, laget = klagomal.laget,
         kronologi = klagomal.kronologi, beslut_typer = klagomal.beslut_typer, idag = klagomal.idag,
-        kan_redigera = klagomal.kan_redigera, tider = klagomal.tider %}{% include "_klagomal.html" %}{% endwith %}
+        kan_redigera = klagomal.kan_redigera, tider = klagomal.tider, bilagor = klagomal.k.bilagor %}{% include "_klagomal.html" %}{% endwith %}
 {% endblock %}

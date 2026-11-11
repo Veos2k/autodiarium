@@ -73,6 +73,12 @@ def hamta(conn, arende_id):
         k["jav_lista"] = []
     k["fragor"] = [dict(f) for f in conn.execute(
         "SELECT * FROM klagomal_fraga WHERE arende_id = ? ORDER BY id", (arende_id,))]
+    a = conn.execute("SELECT arende_nr FROM arende WHERE id = ?", (arende_id,)).fetchone()
+    from .service import diarienummer
+    k["bilagor"] = [{"id": h["id"], "beskrivning": h["beskrivning"],
+                     "diarienr": diarienummer(h["lopnr"], a["arende_nr"] if a else None)}
+                    for h in conn.execute("SELECT id, lopnr, beskrivning FROM handling WHERE arende_id = ? "
+                                          "AND gallrad_at IS NULL AND makulerad_at IS NULL ORDER BY id", (arende_id,))]
     return k
 
 
