@@ -246,9 +246,15 @@ def lage(conn, arende_id):
     for nyckel, text, vem, villkor in STEG:
         if nyckel == "emot":
             klar, datum = True, k["inkom_at"]
+        elif nyckel == "beredare":
+            # Beredaren är en person, inte ett datum: steget är klart när någon är utsedd.
+            klar, datum = bool(k["beredare_id"]), None
         elif nyckel == "jav":
             # Jäv är kontrollerat när någon har kvitterat det, också när svaret blev "inget jäv".
             klar, datum = bool(k["jav_kontrollerat_at"]), k["jav_kontrollerat_at"]
+        elif nyckel == "underlag":
+            # Underlaget är en handling, inte ett datum.
+            klar, datum = bool(k["underlag_handling_id"]), None
         elif nyckel == "atgard":
             if k.get("beslut_typ") != "BRIST":
                 continue  # bara när styrelsen har konstaterat en brist

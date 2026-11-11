@@ -175,3 +175,26 @@ def test_arendet_utan_beslut_kan_tas_bort_och_klagomalet_gar_med(env):
     c = sqlite3.connect(db)
     assert c.execute("SELECT COUNT(*) FROM klagomal WHERE arende_id = ?", (aid,)).fetchone()[0] == 0
     c.close()
+
+
+def test_huvudmannens_sida_visar_alla_steg_aven_beredare_och_underlag(env):
+    """Beredaren är en person och underlaget en handling: stegen får inte skickas till datumfiltret."""
+    client, db = env
+    logga_in(client, "ADMIN")
+    aid = _klagomal(client)
+    hdr = _h(client)
+    client.post(f"/api/klagomal/{aid}/falt", data={"vad": "Undervisning", "beredare_id": ""}, headers=hdr)
+    c = sqlite3.connect(db)
+    beredare = c.execute("SELECT id FROM anvandare WHERE roll = 'BESLUTSFATTARE' AND aktiv = 1 LIMIT 1").fetchone()[0]
+    c.close()
+    assert client.post(f"/api/klagomal/{aid}/falt", data={"vad": "Undervisning", "beredare_id": str(beredare)},
+                       headers=hdr).status_code == 200
+    assert client.post(f"/api/klagomal/{aid}/steg", data={"steg": "yttrande"}, headers=hdr).status_code == 200
+    assert client.post(f"/api/klagomal/{aid}/steg", data={"steg": "underlag"}, headers=hdr).status_code == 200
+    client.cookies.clear()
+    logga_in(client, "HUVUDMAN")
+    r = client.get(f"/klagomal/{aid}")
+    assert r.status_code == 200, r.text[:200]
+    s = BeautifulSoup(r.text, "html.parser")
+    steg = s.select("#klagomal .klagomal-steg li")
+    assert len(steg) >= 9, len(steg)
