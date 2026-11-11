@@ -11,7 +11,7 @@ skrev koden, nu på en starkare modell.
 - Underlag: `git diff e1f9ed2..4e58443` (13 commits, 36 filer, +2177/−55). `e1f9ed2` är sista commit före söndagen.
 - Ordning: läs källkoden rad för rad först, testerna sist. Kontrollera varje fynd mot koden, och pröva det mot en
   **kopia** av demodatabasen (`cp /tmp/diarium-demo/d.db /tmp/granska/t.db`). Rör inte den riktiga demodatabasen.
-- Inget är ändrat i koden än. Granskningen kommer först, sedan rättningarna. Varje rättning följer AGENTS.md avsnitt 3
+- **Granskningen är klar (2026-11-11).** Inget är ändrat i koden än. Nästa steg är rättningarna. Varje rättning följer AGENTS.md avsnitt 3
   (test som går rött först).
 - Frågorna under **Frågor till användaren** får ingen agent avgöra själv. De rör bevarandetid och vad som får tas bort.
 - Nästa lediga nummer: `/tmp/natt/v3/commit120.txt` och `/tmp/natt/v3/full128.log`.
@@ -27,10 +27,10 @@ skrev koden, nu på en starkare modell.
 | `ui.py`, `guide.py`, `eht.py`, mallar, `app.js`, `app.css` | cirka 400 | Granskad och prövad. Fynd F12–F14 |
 | `klagomal.py` | 431 (ny) | Granskad och prövad. Fynd F18–F27 |
 | `_klagomal.html`, `klagomal_lista.html`, `klagomal_sida.html` | cirka 250 | Granskad. Fynd F19, F21, F27 |
-| `earkiv.py`, `agent.py`, `idag.py`, övriga små ändringar | små | **Inte granskad** |
-| Testerna (`test_klagomal.py`, `test_arende_gallring.py` med flera) | – | **Inte granskad** (regel T1–T4) |
-| Dokumentationen (`http-api.md`, `data-model.md`, `roles.md`, `admin.md`) | – | **Inte granskad** |
-| Rättningar | – | Inte påbörjade |
+| `earkiv.py` och övriga små ändringar | små | Granskad. Fynd F28, F29 |
+| Testerna (`test_klagomal.py`, `test_arende_gallring.py` med flera) | – | Granskad mot T1–T4. Fynd F16, F30 |
+| Dokumentationen (`http-api.md`, `data-model.md`, `roles.md`, `admin.md`) | – | Granskad. Den beskriver koden som den är, också felen (F9, F20). Ändras med rättningarna. Fynd F29 |
+| Rättningar | – | **Inte påbörjade.** Väntar på svar från användaren, se Förslag till ordning |
 
 ## Fynd
 
@@ -65,7 +65,26 @@ Allvar: **A** = kan förstöra eller visa uppgifter fel, rätta först. **B** = 
 | F25 | B | `klagomal.for_huvudman`, `att_gora_rektor` | Ett ärende som byter typ från Klagomål står kvar i huvudmannens lista och går att öppna där | Ja, prov via HTTP |
 | F26 | B, se fråga 5 | `arende.html`, `eht.klagomal_sida` | Revisorn ser inget av klagomålsprocessen: inte på ärendesidan (rutan ligger i ett villkor för ADMIN och BESLUTSFATTARE) och inte på `/klagomal` (403) | Ja, prov via HTTP |
 | F27 | C | `_klagomal.html`, `klagomal.py`, `api.py` | Småfel: `k.tider` finns inte, så raden med datum visas aldrig. Ett formulär ligger inne i en `<p>`. Kronologin visar datum utan filtret `dag`. Datum i händelser och "yttrandet senast" kontrolleras inte. `beredare_id` kontrolleras inte mot listan. Loggen har ärendets id för nya frågor men frågans id för svar. Fliken "Anmälningar och larm" visas för ADMIN, som inte får öppna den | Läst |
-| F16 | B | `tests/test_arende_gallring.py` | En kontroll är försvagad till `kalla == "minsta" or ...`. Den döljer F4 (regel T2) | Läst |
+| F28 | B | `earkiv.skapa_sip` | Regeln för ärendets bevarandetid finns i en egen kopia här. Den ger andra svar än `service.arende_gallringstid`: här prövas "för alltid" först (rätt), och begärans handlingar räknas inte med. Arkivpaketet och ärendesidan kan visa olika datum. Rättning: en funktion, som båda använder | Läst |
+| F29 | B | `soklista.py`, `_arende_rader.html`, `admin.md` rad 127, `service.arende_skapa`, `overklagande.py` rad 331 | Processen på ärendet är borttagen till hälften. Sök, fliken Ärenden, har kvar kolumnen Process, sorteringen och filtret. Nya ärenden har ingen process, så filtret hittar dem inte. Handboken beskriver kolumnen. `arende_skapa` räknar fortfarande en tid från en process. Hör ihop med fråga 1 | Läst |
+| F30 | B | `tests/test_arende_gallring.py`, `tests/test_elevarende_granskning.py`, `tests/test_kalendarium_rubrik.py` | Regel T1: testerna för bevarandetiden lägger in handlingar med SQL. Inget test går genom sidorna (ladda upp, välj process, se ärendets datum ändras), så vägarna som räknar om tiden är inte prövade. "En gallrad handling kortar tiden" står i testets beskrivning men prövas inte. Rad 45 i `test_arende_gallring.py` kan aldrig bli falsk. Testerna för godkännande, larm och AI-kön ligger i `test_kalendarium_rubrik.py`, där ingen letar | Läst |
+| F31 | C | `auth.HUVUDMAN_VAGAR`, `klagomal.py` | `api/klagomal/\d+/bilaga` i vägarna finns inte som väg. En rad i kronologin går inte att ta bort eller rätta | Läst |
+| F16 | B | `tests/test_elevarende_granskning.py::test_elevhalsoarende_bevaras_lika_lange_som_sina_handlingar` | Testet lägger in en handling som bevaras för alltid och får svaret 7 år (felet F4). Kontrollen ändrades till `kalla == "minsta" or ...` så att den går igenom, utan anteckning (regel T2). Rätt kontroll: `ny is None` | Läst |
+
+## Förslag till ordning för rättningarna
+
+Varje punkt: test som går rött först, sedan koden, sedan de riktade testerna (AGENTS.md avsnitt 3).
+
+1. **Behöver inget beslut, rätta först:** F18 (namn i loggen), F17 (godkännande förbi kravet), F3, F4, F5, F28, F16
+   (bevarandetiden räknas fel), F10, F11, F14, F23, F24, F25, F27, F31.
+2. **Efter svar på fråga 6:** F9 (huvudmannen och handlingarna), sedan F19 (huvudmannen ska kunna läsa dokumenten).
+3. **Efter svar på fråga 2 och 3:** F1, F2, F13 (ta bort ärende).
+4. **Efter svar på fråga 1:** F6, F7, F8, F29 (processen på ärendet).
+5. **Efter svar på fråga 4 och 5:** F20, F21, F22, F26 (klagomålets roller och lägen).
+6. Sist: F30 (tester genom sidorna), en hjälptext om klagomål i handboken, hela sviten, driftsättning.
+
+Loggraderna som redan finns i demon (F18) går inte att ta bort: loggen är låst med en kedja. Demon har bara påhittade
+uppgifter. Efter rättningen kan demon återställas, så försvinner de.
 
 ## Frågor till användaren (inte beslutade)
 
@@ -84,6 +103,11 @@ Allvar: **A** = kan förstöra eller visa uppgifter fel, rätta först. **B** = 
 5. **Ska revisorn se klagomålen?** I dag ser revisorn ingenting av processen. Förslag, inte beslutat: revisorn får
    läsa, utan att ändra, som i andra ärenden.
 
+6. **Får huvudmannen koppla en handling som redan finns i diariet?** Du bad om det 2026-11-10 (ladda upp, eller koppla
+   med diarienummer). Det öppnar felet F9: huvudmannen kan dra in vilken handling som helst. Förslag, inte beslutat:
+   huvudmannen laddar bara upp nya filer, och bara i klagomål. Registratorn och rektorn kopplar handlingar som redan
+   finns.
+
 ## Logg
 
 - 2026-11-11: Modellnivå kontrollerad (STRONG). Underlaget avgränsat. `service.py`, `db.py`, `auth.py` granskade:
@@ -94,3 +118,5 @@ Allvar: **A** = kan förstöra eller visa uppgifter fel, rätta först. **B** = 
   F9 är bekräftad och allvarlig. F14 och F17 lästa i koden. F15 var inget fel. Nästa: `klagomal.py` och dess mallar.
 - 2026-11-11: `klagomal.py`, klagomålets mallar och vägarna i `api.py` granskade och prövade via HTTP: F18–F27.
   F3 och F17 bekräftade via HTTP. Kvar: `earkiv.py`, `agent.py`, `idag.py`, småändringar, testerna, dokumentationen.
+- 2026-11-11: `earkiv.py`, småändringarna, testerna och dokumentationen granskade: F28–F31, F16 preciserad.
+  **Granskningen är klar: 30 fynd, 6 frågor.** Provfilen `tests/test_zz_prob.py` är borttagen. Inget i koden är ändrat.
