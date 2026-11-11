@@ -213,3 +213,22 @@ def test_arendesidan_har_formularen_for_att_bifoga_dokument(env):
     logga_in(client, "HUVUDMAN")
     s = BeautifulSoup(client.get(f"/klagomal/{aid}").text, "html.parser")
     assert s.select_one(f'form[hx-post="/api/arenden/{aid}/bilaga"] input[type=file]')
+
+
+def test_klagomal_som_vantar_pa_yttrande_star_pa_idag(env):
+    """Rektorns lista på Idag: yttrandet till styrelsen och en brist som ska åtgärdas."""
+    client, db = env
+    logga_in(client, "ADMIN")
+    aid = _klagomal(client)
+    hdr = _h(client)
+    client.post(f"/api/klagomal/{aid}/steg", data={"steg": "begar_yttrande", "yttrande_senast": "2026-12-01"},
+                headers=hdr)
+    s = BeautifulSoup(client.get("/").text, "html.parser")
+    punkter = s.select_one("#att-gora")
+    assert punkter and "Rektors yttrande till styrelsen" in punkter.get_text(), punkter.get_text()[:400] if punkter else ""
+    # Efter yttrandet, och med ett beslut om brist, står åtgärden kvar.
+    client.post(f"/api/klagomal/{aid}/steg", data={"steg": "yttrande"}, headers=hdr)
+    client.post(f"/api/klagomal/{aid}/steg", data={"steg": "beslut", "beslut_typ": "BRIST",
+                                                   "beslut_motivering": "Brist i undervisningen."}, headers=hdr)
+    s = BeautifulSoup(client.get("/").text, "html.parser")
+    assert "Åtgärda det styrelsen har beslutat" in s.select_one("#att-gora").get_text()
