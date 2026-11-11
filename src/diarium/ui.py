@@ -991,7 +991,7 @@ def register_ui_routes(app):
                 return Response(html, media_type="text/html")
             ogranskade = conn.execute("""
                 SELECT h.id, h.inkom_at, h.upprattad_at, h.beskrivning, h.avsandare, h.sekretess_lagrum, h.process_kod,
-                       h.ai_sakerhet, h.ai_sakerhet_skal, h.riktning,
+                       h.ai_sakerhet, h.ai_sakerhet_skal, h.riktning, h.ai_larm, h.sekretess_ai_at,
                        -- En upprättad handling har ingen avsändare: den som skrev den, annars den som lade in den
                        -- (användaren 2026-11-03, som Upprättad av 2026-10-10).
                        CASE WHEN h.riktning = 'UPPRATTAD' THEN COALESCE(NULLIF(h.upprattad_av, ''),
@@ -1013,13 +1013,14 @@ def register_ui_routes(app):
 
             from .guide import ai_ko, ai_puls_minuter, att_gora
             from .eht import att_anmala_huvudman
-            from .service import notiser_sedan_sist, auto_godkann_pa as _auto_godkann_pa
+            from .service import notiser_sedan_sist, auto_godkann_pa as _auto_godkann_pa, godkann_hinder as _godkann_hinder
             from .idag import pagaende_processer
             html = render_template("idag.html", {
                 "active": "idag",
                 "user": user,
                 "pagaende": pagaende_processer(conn, user=user),
-                "ogranskade": [dict(r) for r in ogranskade],
+                # hinder: handlingen måste öppnas för att godkännas (larm utan prövad sekretess, eller ingen process).
+                "ogranskade": [dict(r, hinder=_godkann_hinder(r)) for r in ogranskade],
                 # Automatiskt godkännande är på: hur många ingen människa har granskat (None: av).
                 "auto_godkann_antal": (conn.execute("SELECT COUNT(*) FROM handling WHERE auto_godkand_at IS NOT NULL "
                                                     "AND gallrad_at IS NULL AND makulerad_at IS NULL").fetchone()[0]

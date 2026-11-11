@@ -125,12 +125,14 @@ Du kan fylla i uppgifterna själv genom att öppna handlingen.</p>
     <tbody>
     {% for h in ogranskade %}
     <tr>
-        {% set enkel = h.beskrivning and h.process_kod and h.ai_sakerhet == "GRON" %}
-        <td>{% if h.beskrivning %}<input type="checkbox" name="handling_ids" value="{{ h.id }}" class="granska-check"{% if enkel %} checked{% endif %} aria-label="Välj {{ h.beskrivning }}">{% endif %}</td>
+        {# En handling med larm utan prövad sekretess, eller utan process, öppnas och godkänns på sin sida
+           (användaren 2026-11-09; granskningen 2026-11-11: Godkänn markerade gick förbi kravet). #}
+        {% set enkel = h.beskrivning and not h.hinder and h.ai_sakerhet == "GRON" %}
+        <td>{% if h.beskrivning and not h.hinder %}<input type="checkbox" name="handling_ids" value="{{ h.id }}" class="granska-check"{% if enkel %} checked{% endif %} aria-label="Välj {{ h.beskrivning }}">{% endif %}</td>
         <td class="nowrap k-datum">{{ (h.inkom_at or h.upprattad_at or "") | datum }}</td>
         <td class="k-fran">{% if h.riktning == "UPPRATTAD" %}{% if h.upprattad_av %}{{ h.upprattad_av }} <small class="eht-meta">upprättad</small>{% else %}–{% endif %}{% else %}{{ (h.avsandare | kort_adress) or "–" }}{% endif %}</td>
         <td class="k-sakerhet">{% if h.ai_sakerhet %}<span class="sakerhet sakerhet-{{ h.ai_sakerhet }}" title="{{ (h.ai_sakerhet_skal | fran_json) | join(' ') }}">{{ sakerhet_text[h.ai_sakerhet] }}</span>{% else %}–{% endif %}</td>
-        <td class="k-rubrik"><a href="/handlingar/{{ h.id }}">{% if h.beskrivning %}{{ h.beskrivning }}{% else %}{{ h.filnamn or ("Handling " ~ h.id) }} <span class="badge">inget AI-förslag än</span>{% endif %}</a></td>
+        <td class="k-rubrik"><a href="/handlingar/{{ h.id }}">{% if h.beskrivning %}{{ h.beskrivning }}{% else %}{{ h.filnamn or ("Handling " ~ h.id) }} <span class="badge">inget AI-förslag än</span>{% endif %}</a>{% if h.beskrivning and h.hinder == "larm" %} <span class="badge badge-varning">larm: öppna och pröva sekretessen</span>{% elif h.beskrivning and h.hinder == "process" %} <span class="badge badge-varning">saknar process: öppna</span>{% endif %}</td>
         <td class="k-sekr">{% for l in h.sekretess_lagrum | fran_json %}<span class="badge badge-varning" title="AI:ns förslag – inte ett beslut">{{ l }}</span> {% else %}–{% endfor %}</td>
     </tr>
     {% endfor %}

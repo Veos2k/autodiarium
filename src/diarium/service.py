@@ -614,7 +614,8 @@ def klassa(conn, handling_id, avsikt, allman_status, process_kod,
         if aktor[0] == "AI" and auto_godkann_pa(conn):
             auto_godkann(conn, handling_id, aktor)
         elif aktor[0] == "AI" and eht_formular_handling(conn, handling_id):
-            auto_godkann(conn, handling_id, aktor, "Formulär i elevärende godkänns automatiskt (användaren 2026-10-28).")
+            auto_godkann(conn, handling_id, aktor, "Formulär i elevärende godkänns automatiskt (användaren 2026-10-28).",
+                         med_larm=True)
     return handling_id
 
 
@@ -641,8 +642,28 @@ def eht_formular_handling(conn, handling_id) -> bool:
                 and r["beskrivning"] in {m["dokument"] for m in MALLAR.values() if m.get("dokument")})
 
 
-def auto_godkann(conn, handling_id, aktor=("AI", "AI"), orsak="Automatiskt godkännande är på i Inställningar."):
-    """Godkänn AI-stödets förslag automatiskt. Anroparen har en öppen transaktion (with conn)."""
+def godkann_hinder(h):
+    """Varför handlingen inte får godkännas utan att någon öppnar den, eller None (användaren 2026-11-09).
+    "larm": AI-stödet har larmat och sekretessen är inte prövad än; en människa tar ställning först.
+    "process": handlingen saknar process, så den får ingen bevarandetid; godkännandet kräver ett eget val.
+    Samma regel på handlingssidan (api.handling_spara), för Godkänn markerade på Idag (granska) och för automatiskt
+    godkännande (auto_godkann). Förut gällde den bara handlingssidan (granskningen 2026-11-11, F17)."""
+    if h["ai_larm"] and not h["sekretess_ai_at"]:
+        return "larm"
+    if not (h["process_kod"] or "").strip():
+        return "process"
+    return None
+
+
+def auto_godkann(conn, handling_id, aktor=("AI", "AI"), orsak="Automatiskt godkännande är på i Inställningar.",
+                 med_larm=False):
+    """Godkänn AI-stödets förslag automatiskt. Anroparen har en öppen transaktion (with conn).
+    En handling som AI-stödet har larmat om, och inte prövat sekretessen för, väntar på en människa (med_larm=False).
+    Formulären i elevärenden godkänns ändå (med_larm=True): de har redan elevärendets sekretess som golv, och
+    registratorn arbetar inte i elevärenden."""
+    h = conn.execute("SELECT ai_larm, sekretess_ai_at, process_kod FROM handling WHERE id = ?", (handling_id,)).fetchone()
+    if h is None or (not med_larm and godkann_hinder(h) == "larm"):
+        return
     nu = stockholm_now().isoformat()
     if conn.execute("UPDATE handling SET granskad_av = ?, granskad_at = ?, auto_godkand_at = ? WHERE id = ? "
                     "AND granskad_av IS NULL AND gallrad_at IS NULL AND makulerad_at IS NULL",
@@ -3372,19 +3393,28 @@ def prejudikat_sok(conn, handling_id=None, text=None, limit=5):
 
 
 def granska(conn, handling_ids, granskad_av):
-    """Granska en eller flera handlingar. Bara handlingar som finns och inte är gallrade eller makulerade
-    (slutgranskningen 2026-10-17). Returnerar id:n som blev granskade."""
+    """Granska en eller flera handlingar utan att öppna dem (Godkänn markerade på Idag). Bara handlingar som finns och
+    inte är gallrade eller makulerade (slutgranskningen 2026-10-17), och inte de som måste öppnas först
+    (godkann_hinder: larm utan prövad sekretess, eller ingen process). Returnerar (granskade id:n, {id: hinder})."""
     now = stockholm_now().isoformat()
-    klara = []
+    klara, kvar = [], {}
     with conn:
         for hid in handling_ids:
+            h = conn.execute("SELECT ai_larm, sekretess_ai_at, process_kod FROM handling WHERE id = ? "
+                             "AND gallrad_at IS NULL AND makulerad_at IS NULL", (hid,)).fetchone()
+            if h is None:
+                continue
+            hinder = godkann_hinder(h)
+            if hinder:
+                kvar[hid] = hinder
+                continue
             if conn.execute("UPDATE handling SET granskad_av = ?, granskad_at = ?, auto_godkand_at = NULL WHERE id = ? "
                             "AND gallrad_at IS NULL AND makulerad_at IS NULL", (granskad_av, now, hid)).rowcount:
                 klara.append(hid)
         if klara:
             logg(conn, "ANVANDARE", "UPDATE", "handling", str(klara),
                  efter=json.dumps({"granskad_av": granskad_av}))
-    return klara
+    return klara, kvar
 
 
 def rakna_sidor(conn, store, fil_ids):

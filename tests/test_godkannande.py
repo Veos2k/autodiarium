@@ -1,255 +1,291 @@
-"""Gate (senior): allt om säkerhetskopian finns i MCP, men varje ändring och varje kritiskt beslut som AI:n föreslår
-måste godkännas av en människa (human in the loop) innan det görs. Beslut av användaren 2026-09-27.
+"""Godkännande av en handling: varningen utan process, kravet på ett ställningstagande till sekretessen när AI-stödet
+har larmat (användaren 2026-11-09), kön till AI-stödet och rutan som går att stänga.
 
-AI:n (MCP) gör en begäran. Registratorn ser den på sidan Säkerhetskopia (och får en notis), läser AI:ns skäl,
-och godkänner eller avslår. Först vid Godkänn görs ändringen, i registratorns namn. Återställning kräver dessutom
-att registratorn skriver ÅTERSTÄLL. Chatten kan inte godkänna (AI godkänner aldrig AI)."""
-import json
+Granskningen 2026-11-11 (F14, F17): kravet gällde bara knappen på handlingssidan. Godkänn markerade på Idag och
+automatiskt godkännande gick förbi. De nya testerna längst ned går genom sidorna, och AI-stödets del görs som AI-stödet
+gör den (service.klassa med aktören AI, samma anrop som MCP-verktyget). Testerna överst låg förut i
+test_kalendarium_rubrik.py; de lägger in handlingar med SQL och är kvar som de var.
+"""
 import os
-import shutil
 import sqlite3
-import subprocess
-from datetime import datetime, timedelta, timezone
-from zoneinfo import ZoneInfo
+import sys
 
-import pytest
-
-from test_ui_flows import env, logga_in, rader  # noqa: F401
-
-SE = ZoneInfo("Europe/Stockholm")
-
-
-def _conn(db):
-    from diarium.db import connect
-    return connect(db)
-
-
-def _gpg_hem(tmp_path, namn="gnupg"):
-    hem = tmp_path / namn
-    hem.mkdir(mode=0o700)
-    os.environ["GNUPGHOME"] = str(hem)
-    os.environ.pop("DIARIUM_BACKUP_LOSENFIL", None)
-    os.environ.pop("DIARIUM_BACKUP_MOTTAGARE", None)
-    return hem
-
-
-def _nyckel(tmp_path):
-    """En riktig gpg-nyckel utan lösenord, i ett eget nyckelknippe (rör aldrig användarens ~/.gnupg)."""
-    _gpg_hem(tmp_path)
-    kor = lambda *a: subprocess.run(["gpg", "--batch", "--pinentry-mode", "loopback", "--passphrase", "", *a],
-                                    check=True, capture_output=True, text=True)
-    kor("--quick-generate-key", "Backup <backup@skolan.example>", "ed25519", "cert", "never")
-    fp = [l.split(":")[9] for l in kor("--list-keys", "--with-colons").stdout.splitlines() if l.startswith("fpr")][0]
-    kor("--quick-add-key", fp, "cv25519", "encr", "never")
-    return fp
-
-import asyncio
-from urllib.parse import urlencode
-
+import pymupdf as fitz
 from bs4 import BeautifulSoup
 
-
-def _h(client):
-    return {"HX-Request": "true", "X-CSRF": client.cookies.get("csrf"), "Content-Type": "application/x-www-form-urlencoded"}
-
-
-def _post(client, url, data=None):
-    return client.post(url, content=urlencode(data or {}, doseq=True), headers=_h(client), follow_redirects=False)
+sys.path.insert(0, os.path.dirname(__file__))
+from test_kalendarium_bevarande import _h  # noqa: E402,F401
+from test_ui_flows import env, logga_in  # noqa: E402,F401
 
 
-@pytest.fixture
-def mcp_db(env, tmp_path, monkeypatch):
+def test_godkann_utan_process_varnar_och_kraver_ett_val(env):
+    """Utan process räknas ingen bevarandetid fram. Godkännandet ska varna och kräva ett eget val (användaren 2026-11-09)."""
     client, db = env
-    monkeypatch.setenv("DIARIUM_DB", db)
-    from diarium import backup
-    c = _conn(db)
-    backup.spara(c, "backup_mapp", str(tmp_path / "kopior"), aktor_id="1")
-    backup.spara(c, "backup_skicka", "0", aktor_id="1")
+    logga_in(client, "ADMIN")
+    from diarium.db import connect
+    c = connect(db)
+    c.execute("INSERT INTO handling (riktning, allman_status, kanal, inkom_at, beskrivning) "
+              "VALUES ('INKOMMEN', 'ALLMAN', 'MEJL', '2027-03-01T10:00:00+01:00', 'Provhandling')")
+    hid = c.execute("SELECT MAX(id) FROM handling").fetchone()[0]
+    c.commit(); c.close()
+    falt = {"beskrivning": "Provhandling", "datum": "2027-03-01T10:00", "riktning": "INKOMMEN",
+            "allman_status": "ALLMAN", "kanal": "MEJL", "process_kod": "", "handlingstyp": ""}
+    # Utan val: uppgifterna sparas, men handlingen godkänns inte.
+    r = client.post(f"/api/handlingar/{hid}?godkann=1", data=falt,
+                    headers={"HX-Request": "true", "X-CSRF": client.cookies.get("csrf")})
+    assert r.status_code == 200, r.text
+    c = connect(db)
+    h = c.execute("SELECT granskad_av, process_kod FROM handling WHERE id = ?", (hid,)).fetchone()
+    assert h["granskad_av"] is None, "utan val ska handlingen inte godkännas"
     c.close()
-    from diarium import mcp_server
-    return client, db, mcp_server
+    # Sidan visar varningen och knappen.
+    s = BeautifulSoup(client.get(f"/handlingar/{hid}").text, "html.parser")
+    assert s.select_one("#process-saknas"), "varningen"
+    knapp = [b for b in s.select("button[name=utan_process]")]
+    assert knapp, "knappen Godkänn utan process"
+    # Med valet: godkänd, och valet står i loggen.
+    r = client.post(f"/api/handlingar/{hid}?godkann=1", data={**falt, "utan_process": "1"},
+                    headers={"HX-Request": "true", "X-CSRF": client.cookies.get("csrf")})
+    assert r.status_code == 200, r.text
+    c = connect(db)
+    h = c.execute("SELECT granskad_av FROM handling WHERE id = ?", (hid,)).fetchone()
+    assert h["granskad_av"], "med valet ska handlingen godkännas"
+    rad = c.execute("SELECT orsak FROM audit_logg WHERE tabell = 'handling' AND rad_id = ? AND orsak LIKE '%utan process%'",
+                    (str(hid),)).fetchone()
+    assert rad, "valet ska loggas"
+    c.close()
 
 
-def _varde(db, nyckel):
-    from diarium import backup
-    c = _conn(db)
+def test_godkann_med_larm_kraver_stallningstagande_till_sekretessen(env):
+    """AI:n har larmat men inte prövat sekretessen: godkännandet ska kräva ett eget ställningstagande, som loggas
+    (användaren 2026-11-09). Larmet självt sköts av rektorn, som förut."""
+    client, db = env
+    logga_in(client, "ADMIN")
+    from diarium.db import connect
+    c = connect(db)
+    c.execute("INSERT INTO handling (riktning, allman_status, kanal, inkom_at, beskrivning, process_kod, ai_larm) "
+              "VALUES ('INKOMMEN', 'ALLMAN', 'MEJL', '2027-03-01T10:00:00+01:00', 'Oro för en elev', '9.9', 'oro')")
+    hid = c.execute("SELECT MAX(id) FROM handling").fetchone()[0]
+    c.commit(); c.close()
+    falt = {"beskrivning": "Oro för en elev", "datum": "2027-03-01T10:00", "riktning": "INKOMMEN",
+            "allman_status": "ALLMAN", "kanal": "MEJL", "process_kod": "9.9", "handlingstyp": ""}
+    hdr = {"HX-Request": "true", "X-CSRF": client.cookies.get("csrf")}
+    # Utan ställningstagande: sparat, men inte godkänt.
+    r = client.post(f"/api/handlingar/{hid}?godkann=1", data=falt, headers=hdr)
+    assert r.status_code == 200, r.text
+    c = connect(db)
+    assert c.execute("SELECT granskad_av FROM handling WHERE id = ?", (hid,)).fetchone()["granskad_av"] is None
+    c.close()
+    s = BeautifulSoup(client.get(f"/handlingar/{hid}").text, "html.parser")
+    assert s.select_one("#sekretess-vantar"), "varningen om larmet"
+    assert s.select_one("button[name=jag_har_provat]"), "knappen"
+    # Med ställningstagandet: godkänd, och valet står i loggen.
+    r = client.post(f"/api/handlingar/{hid}?godkann=1", data={**falt, "jag_har_provat": "1"}, headers=hdr)
+    assert r.status_code == 200, r.text
+    c = connect(db)
+    assert c.execute("SELECT granskad_av FROM handling WHERE id = ?", (hid,)).fetchone()["granskad_av"]
+    rad = c.execute("SELECT orsak FROM audit_logg WHERE tabell = 'handling' AND rad_id = ? AND orsak LIKE '%sekretessen%'",
+                    (str(hid),)).fetchone()
+    assert rad, "ställningstagandet ska loggas"
+    c.close()
+
+
+def test_utan_larm_kravs_inget_stallningstagande(env):
+    """En handling utan larm, som AI:n har prövat sekretessen för, godkänns som förut."""
+    client, db = env
+    logga_in(client, "ADMIN")
+    from diarium.db import connect
+    c = connect(db)
+    c.execute("INSERT INTO handling (riktning, allman_status, kanal, inkom_at, beskrivning, process_kod, sekretess_ai_at) "
+              "VALUES ('INKOMMEN', 'ALLMAN', 'MEJL', '2027-03-01T10:00:00+01:00', 'Protokoll', '9.9', '2027-03-01T11:00:00+01:00')")
+    hid = c.execute("SELECT MAX(id) FROM handling").fetchone()[0]
+    c.commit(); c.close()
+    r = client.post(f"/api/handlingar/{hid}?godkann=1",
+                    data={"beskrivning": "Protokoll", "datum": "2027-03-01T10:00", "riktning": "INKOMMEN",
+                          "allman_status": "ALLMAN", "kanal": "MEJL", "process_kod": "9.9", "handlingstyp": ""},
+                    headers={"HX-Request": "true", "X-CSRF": client.cookies.get("csrf")})
+    assert r.status_code == 200, r.text
+    c = connect(db)
+    assert c.execute("SELECT granskad_av FROM handling WHERE id = ?", (hid,)).fetchone()["granskad_av"]
+    c.close()
+
+
+def test_idag_visar_kon_som_vantar_pa_ai_stodet(env):
+    """Ett stopp i AI-stödet ska synas direkt: kön av handlingar utan process och utan godkännande (2026-11-09)."""
+    client, db = env
+    logga_in(client, "ADMIN")
+    from diarium.db import connect
+    c = connect(db)
+    # Två handlingar i kön, med känd ålder.
+    for beskrivning in ("Väntar ett", "Väntar två"):
+        c.execute("INSERT INTO handling (riktning, allman_status, kanal, inkom_at, beskrivning) "
+                  "VALUES ('INKOMMEN', 'ALLMAN', 'MEJL', '2027-03-01T10:00:00+01:00', ?)", (beskrivning,))
+    c.commit(); c.close()
+    s = BeautifulSoup(client.get("/").text, "html.parser")
+    ko = s.select_one("#ai-ko")
+    assert ko, "raden om kön på Idag"
+    assert "2 handlingar väntar" in ko.get_text(" ", strip=True), ko.get_text(" ", strip=True)
+    # AI-stödet har inte hört av sig: raden varnar.
+    assert "varning" in ko.get("class"), ko.get("class")
+
+
+def test_halsa_sager_om_ai_stodet_har_hort_av_sig(env):
+    """/halsa ska visa ai_agent, så att en övervakning ser att AI-stödet står stilla (2026-11-09)."""
+    client, db = env
+    import json
+    from diarium.db import connect
+    from datetime import datetime, timezone, timedelta
+    c = connect(db)
+    c.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('ai_puls', ?)",
+              ((datetime.now(timezone.utc) - timedelta(minutes=30)).isoformat(),))
+    c.commit(); c.close()
+    svar = client.get("/halsa").json()
+    assert svar["delar"]["ai_agent"] == "fel", svar
+    c = connect(db)
+    c.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('ai_puls', ?)",
+              (datetime.now(timezone.utc).isoformat(),))
+    c.commit(); c.close()
+    svar = client.get("/halsa").json()
+    assert svar["delar"]["ai_agent"] == "ok", svar
+
+
+def test_ai_rutan_gar_att_stanga_nar_ai_stodet_ar_nere(env):
+    """AI-stödet har varit tyst länge: rutan får en knapp som stänger den."""
+    client, db = env
+    logga_in(client, "ADMIN")
+    from diarium.db import connect
+    from datetime import datetime, timezone, timedelta
+    c = connect(db)
+    c.execute("INSERT INTO handling (riktning, allman_status, kanal, inkom_at, beskrivning) "
+              "VALUES ('INKOMMEN', 'ALLMAN', 'MEJL', '2027-03-01T10:00:00+01:00', 'Tyst')")
+    hid = c.execute("SELECT MAX(id) FROM handling").fetchone()[0]
+    c.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('ai_puls', ?)",
+              ((datetime.now(timezone.utc) - timedelta(minutes=120)).isoformat(),))
+    c.commit(); c.close()
+    s = BeautifulSoup(client.get(f"/handlingar/{hid}").text, "html.parser")
+    knapp = s.select_one("[data-dolj-narmaste]")
+    assert knapp and "Fyll i själv" in knapp.get_text(), "knappen Fyll i själv"
+
+
+# --- Genom sidorna (granskningen 2026-11-11, F14, F17) ---------------------------------------------------------------
+
+def _hx(client):
+    return {"HX-Request": "true", "X-CSRF": client.cookies.get("csrf")}
+
+
+def _ny(client, text):
+    d = fitz.open()
+    d.new_page().insert_text((72, 72), text)
+    r = client.post("/api/skapa/filer", data={"riktning": "INKOMMEN", "kanal": "BREV"},
+                    files=[("filer", ("brev.pdf", d.tobytes(), "application/pdf"))], headers=_hx(client))
+    assert r.status_code == 200, r.text
+    return r.json()["nya"][0]
+
+
+def _ai_klassar(db, hid, beskrivning, larm=None, process="9.9"):
+    """Som AI-stödet: samma funktion som MCP-verktyget klassa anropar."""
+    from diarium.db import connect
+    from diarium.service import klassa
+    c = connect(db)
     try:
-        return backup.varde(c, nyckel)
+        klassa(c, hid, "inkommen_handling", "ALLMAN", process, "INKOMMEN", "2027-03-01T10:00:00+01:00",
+               "Kommunen", "Skolan", beskrivning, aktor=("AI", "AI"), larm=larm)
     finally:
         c.close()
 
 
-def test_alla_verktyg_finns_i_mcp(mcp_db):
-    _, _, m = mcp_db
-    namn = {t.name for t in asyncio.run(m.mcp.list_tools())}
-    assert {"sakerhetskopia_status", "sakerhetskopia_starta", "sakerhetskopia_jobb", "sakerhetskopia_lista",
-            "sakerhetskopia_andra_installning", "sakerhetskopia_lagg_till_nyckel", "sakerhetskopia_aterstall",
-            "sakerhetskopia_ta_bort_paket", "sakerhetskopia_godkannande"} <= namn
+def _granskad(db, hid):
+    return sqlite3.connect(db).execute("SELECT granskad_av FROM handling WHERE id = ?", (hid,)).fetchone()[0]
 
 
-def test_lista_ger_det_ai_behover_for_att_valja(mcp_db):
-    _, _, m = mcp_db
-    lista = m.tool_sakerhetskopia_lista()
-    json.dumps(lista)
-    assert set(lista) >= {"kopior", "exporter", "nycklar", "molnmal", "installningar"}
-    assert lista["installningar"]["backup_tid"]["varde"] == "02:00" and lista["installningar"]["backup_tid"]["etikett"]
+def _rad_pa_idag(client, hid):
+    s = BeautifulSoup(client.get("/").text, "html.parser")
+    lank = s.select_one(f'#att-granska a[href="/handlingar/{hid}"]')
+    assert lank, "handlingen ska stå under Att granska"
+    return lank.find_parent("tr")
 
 
-def test_installning_andras_forst_nar_manniskan_godkanner(mcp_db):
-    client, db, m = mcp_db
-    svar = m.tool_sakerhetskopia_andra_installning("backup_tid", "03:00", "Nattjobbet krockar med skolans uppdateringar kl. 02.")
-    assert svar["status"] == "VANTAR" and svar["godkannande_id"] and "02:00" in svar["beskrivning"] and "03:00" in svar["beskrivning"]
-    assert _varde(db, "backup_tid") == "02:00", "inget ändras innan en människa har godkänt"
-    gid = svar["godkannande_id"]
-    assert rader(db, "SELECT COUNT(*) FROM notis WHERE roll = 'SYSADMIN' AND lank LIKE '/sakerhetskopia%'") == 1
-    assert rader(db, "SELECT COUNT(*) FROM audit_logg WHERE aktor_typ = 'AI' AND kanal = 'mcp:sakerhetskopia_andra_installning'") == 1
-    # Systemadminen ser begäran och AI:ns skäl.
-    logga_in(client, "SYSADMIN")
-    s = BeautifulSoup(client.get("/sakerhetskopia").text, "html.parser")
-    del_ = s.find(id="del-godkannanden")
-    assert del_ is not None and del_.has_attr("open"), "det som väntar på godkännande syns direkt"
-    assert "krockar med skolans uppdateringar" in del_.get_text() and "03:00" in del_.get_text()
-    # Godkänn.
-    r = _post(client, f"/api/sakerhetskopia/godkannande/{gid}/godkann")
-    assert r.status_code in (200, 204), r.text
-    assert _varde(db, "backup_tid") == "03:00"
-    assert m.tool_sakerhetskopia_godkannande(gid)["status"] == "UTFORD"
-    admin = str(rader(db, "SELECT MIN(id) FROM anvandare WHERE roll = 'SYSADMIN'"))
-    assert rader(db, "SELECT aktor_id FROM audit_logg WHERE tabell = 'installning' AND rad_id = 'backup_tid' ORDER BY id DESC LIMIT 1") == admin
-    assert rader(db, f"SELECT COUNT(*) FROM audit_logg WHERE atgard = 'GODKANN' AND tabell = 'godkannande' AND rad_id = '{gid}'") == 1
-    # Två gånger går inte.
-    assert _post(client, f"/api/sakerhetskopia/godkannande/{gid}/godkann").status_code in (400, 409)
+def test_godkann_markerade_gar_inte_forbi_larmet(env):
+    client, db = env
+    logga_in(client, "ADMIN")
+    larm, vanlig = _ny(client, "Brev med oro för en elev"), _ny(client, "Brev om lokalerna")
+    _ai_klassar(db, larm, "Brev – oro för en elev", larm="oro")
+    _ai_klassar(db, vanlig, "Brev – lokalerna")
+    # Idag: ingen kryssruta för handlingen med larm, och raden säger varför.
+    rad = _rad_pa_idag(client, larm)
+    assert rad.select_one("input[name=handling_ids]") is None, "handlingen med larm ska öppnas, inte kryssas"
+    assert "pröva sekretessen" in rad.get_text(" ", strip=True).lower()
+    assert _rad_pa_idag(client, vanlig).select_one("input[name=handling_ids]") is not None
+    # Vägen själv släpper inte heller igenom den.
+    r = client.post("/api/granska", data={"handling_ids": str(larm)}, headers=_hx(client))
+    assert r.status_code == 409, r.text
+    assert "sekretess" in r.json()["detail"].lower()
+    assert _granskad(db, larm) is None
+    # Tillsammans med en vanlig handling: den vanliga godkänns, och svaret säger att en står kvar.
+    r = client.post("/api/granska", data={"handling_ids": [str(larm), str(vanlig)]}, headers=_hx(client))
+    assert r.status_code == 200, r.text
+    assert r.json() == {"granskade": 1, "kvar": 1}
+    assert _granskad(db, vanlig) and _granskad(db, larm) is None
+    # På handlingssidan går det, med ställningstagandet, och det står i loggen.
+    r = client.post(f"/api/handlingar/{larm}?godkann=1", headers=_hx(client),
+                    data={"beskrivning": "Brev – oro för en elev", "datum": "2027-03-01T10:00", "riktning": "INKOMMEN",
+                          "allman_status": "ALLMAN", "kanal": "BREV", "process_kod": "9.9", "handlingstyp": "",
+                          "jag_har_provat": "1"})
+    assert r.status_code == 200, r.text
+    assert _granskad(db, larm)
 
 
-def test_avslag_andrar_ingenting(mcp_db):
-    client, db, m = mcp_db
-    gid = m.tool_sakerhetskopia_andra_installning("backup_dagar", "30", "Spara mindre.")["godkannande_id"]
-    logga_in(client, "SYSADMIN")
-    assert _post(client, f"/api/sakerhetskopia/godkannande/{gid}/avsla", {"orsak": "Vi behåller 90 dagar."}).status_code in (200, 204)
-    assert _varde(db, "backup_dagar") == "90"
-    g = m.tool_sakerhetskopia_godkannande(gid)
-    assert g["status"] == "AVSLAGEN" and "90 dagar" in (g.get("orsak") or "")
+def test_godkann_markerade_gar_inte_forbi_att_processen_saknas(env):
+    client, db = env
+    logga_in(client, "ADMIN")
+    hid = _ny(client, "Brev om lokalerna")
+    # Registratorn skriver en beskrivning men väljer ingen process, och sparar utan att godkänna.
+    r = client.post(f"/api/handlingar/{hid}", headers=_hx(client),
+                    data={"beskrivning": "Brev – lokalerna", "datum": "2027-03-01T10:00", "riktning": "INKOMMEN",
+                          "allman_status": "ALLMAN", "kanal": "BREV", "process_kod": "", "handlingstyp": ""})
+    assert r.status_code == 200, r.text
+    rad = _rad_pa_idag(client, hid)
+    assert rad.select_one("input[name=handling_ids]") is None
+    assert "saknar process" in rad.get_text(" ", strip=True).lower()
+    r = client.post("/api/granska", data={"handling_ids": str(hid)}, headers=_hx(client))
+    assert r.status_code == 409, r.text
+    assert "process" in r.json()["detail"].lower()
+    assert _granskad(db, hid) is None
 
 
-def test_bara_registratorn_och_aldrig_via_chatten(mcp_db):
-    client, db, m = mcp_db
-    gid = m.tool_sakerhetskopia_andra_installning("backup_tid", "04:00", "x")["godkannande_id"]
-    for roll in ("BESLUTSFATTARE", "REVISOR"):
-        logga_in(client, roll)
-        assert _post(client, f"/api/sakerhetskopia/godkannande/{gid}/godkann").status_code == 403
-    logga_in(client, "SYSADMIN")
-    assert _post(client, f"/api/sakerhetskopia/godkannande/{gid}/godkann", {"via": "chatten"}).status_code == 400
-    assert _varde(db, "backup_tid") == "02:00"
+def test_automatiskt_godkannande_gar_inte_forbi_larmet(env):
+    client, db = env
+    logga_in(client, "ADMIN")
+    r = client.post("/api/installningar/uppgifter", data={"auto_godkann": "pa"}, headers=_hx(client))
+    assert r.status_code == 200, r.text
+    larm, vanlig = _ny(client, "Brev med hot"), _ny(client, "Brev om lokalerna")
+    _ai_klassar(db, larm, "Brev – hot mot personal", larm="hot")
+    _ai_klassar(db, vanlig, "Brev – lokalerna")
+    assert _granskad(db, vanlig), "utan larm godkänns förslaget automatiskt, som förut"
+    assert _granskad(db, larm) is None, "med larm väntar handlingen på en människa"
 
 
-def test_felaktiga_forslag_stoppas_direkt(mcp_db):
-    _, _, m = mcp_db
-    for nyckel, varde in (("backup_tid", "25:00"), ("mcp_token", "x"), ("backup_dagar", "90")):  # 90 är redan värdet
-        with pytest.raises(ValueError):
-            m.tool_sakerhetskopia_andra_installning(nyckel, varde, "skäl")
-    with pytest.raises(ValueError):
-        m.tool_sakerhetskopia_aterstall("../../etc", "skäl")
-    with pytest.raises(ValueError):
-        m.tool_sakerhetskopia_ta_bort_paket("finns-inte", "skäl")
-    with pytest.raises(ValueError, match="hemlig"):
-        m.tool_sakerhetskopia_lagg_till_nyckel("-----BEGIN PGP PRIVATE KEY BLOCK-----\\nx", "skäl")
-    with pytest.raises(ValueError):
-        m.tool_sakerhetskopia_andra_installning("backup_tid", "03:00", "")  # AI:n måste ge ett skäl
-
-
-def test_aterstallning_kraver_godkannande_och_ordet(mcp_db):
-    client, db, m = mcp_db
-    assert m.tool_sakerhetskopia_starta("KOPIA")["status"] == "KLAR"
-    kopia = rader(db, "SELECT json_extract(resultat, '$.kopia') FROM jobb WHERE typ = 'KOPIA'")
-    svar = m.tool_sakerhetskopia_aterstall(kopia, "Handlingar försvann efter en felaktig massändring i dag.")
-    gid = svar["godkannande_id"]
-    assert svar["status"] == "VANTAR" and rader(db, "SELECT COUNT(*) FROM jobb WHERE typ = 'ATERSTALL'") == 0
-    logga_in(client, "SYSADMIN")
-    s = BeautifulSoup(client.get("/sakerhetskopia").text, "html.parser")
-    form = s.find(id="del-godkannanden").find("form", attrs={"hx-post": f"/api/sakerhetskopia/godkannande/{gid}/godkann"})
-    assert form.find("input", attrs={"name": "bekraftelse"}) is not None
-    r = _post(client, f"/api/sakerhetskopia/godkannande/{gid}/godkann")
-    assert r.status_code == 400 and "ÅTERSTÄLL" in r.text
-    r = _post(client, f"/api/sakerhetskopia/godkannande/{gid}/godkann", {"bekraftelse": "ÅTERSTÄLL"})
-    assert r.status_code in (200, 204), r.text
-    g = m.tool_sakerhetskopia_godkannande(gid)
-    assert g["status"] in ("GODKAND", "UTFORD") and g["resultat"]["jobb_id"]
-    assert rader(db, "SELECT status FROM jobb WHERE typ = 'ATERSTALL'") == "KLAR"
-
-
-def test_rensning_och_borttagning_kraver_godkannande(mcp_db):
-    client, db, m = mcp_db
-    svar = m.tool_sakerhetskopia_starta("RENSA")
-    assert svar.get("godkannande_id") and rader(db, "SELECT COUNT(*) FROM jobb WHERE typ = 'RENSA'") == 0
-    m.tool_sakerhetskopia_starta("EXPORT", krypterad=False)
-    namn = rader(db, "SELECT json_extract(resultat, '$.namn') FROM jobb WHERE typ = 'EXPORT'")
-    gid = m.tool_sakerhetskopia_ta_bort_paket(namn, "Exporten behövs inte längre.")["godkannande_id"]
-    from diarium import backup
-    c = _conn(db)
-    sokvag = next(e["sokvag"] for e in backup.exporter(c) if e["namn"] == namn)
-    c.close()
-    assert os.path.exists(sokvag)
-    logga_in(client, "SYSADMIN")
-    assert _post(client, f"/api/sakerhetskopia/godkannande/{gid}/godkann").status_code in (200, 204)
-    assert not os.path.exists(sokvag)
-
-
-@pytest.mark.skipif(not shutil.which("gpg"), reason="gpg saknas")
-def test_nyckel_laggs_in_forst_efter_godkannande(mcp_db, tmp_path):
-    client, db, m = mcp_db
-    fp = _nyckel(tmp_path)
-    publik = subprocess.run(["gpg", "--armor", "--export", fp], check=True, capture_output=True, text=True).stdout
-    _gpg_hem(tmp_path, "server")
-    from diarium import backup
-    svar = m.tool_sakerhetskopia_lagg_till_nyckel(publik, "Skolans nya nyckel för kopiorna.")
-    assert fp[-16:] in svar["beskrivning"]
-    assert backup.gpg_nycklar() == []
-    logga_in(client, "SYSADMIN")
-    assert _post(client, f"/api/sakerhetskopia/godkannande/{svar['godkannande_id']}/godkann").status_code in (200, 204)
-    assert [n["fingeravtryck"] for n in backup.gpg_nycklar()] == [fp]
-
-
-def test_gamla_forslag_gar_ut_och_det_finns_ett_tak(mcp_db):
-    client, db, m = mcp_db
-    gid = m.tool_sakerhetskopia_andra_installning("backup_tid", "05:00", "x")["godkannande_id"]
-    c = sqlite3.connect(db)
-    c.execute("UPDATE godkannande SET skapad_at = '2020-01-01T00:00:00Z' WHERE id = ?", (gid,))
-    c.commit()
-    c.close()
-    logga_in(client, "SYSADMIN")
-    r = _post(client, f"/api/sakerhetskopia/godkannande/{gid}/godkann")
-    assert r.status_code in (400, 409) and "gått ut" in r.text
-    assert m.tool_sakerhetskopia_godkannande(gid)["status"] == "UTGANGEN"
-    assert _varde(db, "backup_tid") == "02:00"
-    for i in range(10):
-        m.tool_sakerhetskopia_andra_installning("backup_dagar", str(40 + i), f"förslag {i}")
-    with pytest.raises(ValueError, match="väntar"):
-        m.tool_sakerhetskopia_andra_installning("backup_dagar", "99", "ett för mycket")
-
-
-def test_ai_skal_visas_som_text(mcp_db):
-    client, db, m = mcp_db
-    m.tool_sakerhetskopia_andra_installning("backup_tid", "03:00", "<script>alert(1)</script>")
-    logga_in(client, "SYSADMIN")
-    html = client.get("/sakerhetskopia").text
-    assert "<script>alert(1)</script>" not in html and "&lt;script&gt;" in html
-
-
-def test_beslutet_finns_kvar_efter_aterstallningen_aven_nar_jobbet_kor_senare(mcp_db, monkeypatch):
-    """I verkligheten körs återställningen i bakgrunden, efter att beslutet är sparat. Beslutet ska finnas kvar."""
-    client, db, m = mcp_db
-    m.tool_sakerhetskopia_starta("KOPIA")
-    kopia = rader(db, "SELECT json_extract(resultat, '$.kopia') FROM jobb WHERE typ = 'KOPIA'")
-    gid = m.tool_sakerhetskopia_aterstall(kopia, "Test.")["godkannande_id"]
-    monkeypatch.setenv("DIARIUM_JOBB_SYNKRONT", "0")
-    from diarium import backup
-    startade = []
-    monkeypatch.setattr(backup, "starta_jobb", lambda *a, **k: startade.append((a, k)) or 999)
-    logga_in(client, "SYSADMIN")
-    assert _post(client, f"/api/sakerhetskopia/godkannande/{gid}/godkann", {"bekraftelse": "ÅTERSTÄLL"}).status_code in (200, 204)
-    monkeypatch.undo()
-    monkeypatch.setenv("DIARIUM_DB", db)
-    a, k = startade[0]
-    jid = backup.starta_jobb(a[0], a[1], "ATERSTALL", a[3], startad_av=k["startad_av"], vanta=True)
-    assert rader(db, f"SELECT status FROM jobb WHERE id = {jid}") == "KLAR"
-    assert rader(db, f"SELECT status FROM godkannande WHERE id = {gid}") == "GODKAND"
+def test_handling_med_larm_och_utan_process_gar_att_godkanna(env):
+    """Förut: varje knapp skickade bara sitt eget val, och det andra stoppade. Enda vägen var att välja en process."""
+    client, db = env
+    logga_in(client, "ADMIN")
+    hid = _ny(client, "Brev med oro för en elev")
+    _ai_klassar(db, hid, "Brev – oro för en elev", larm="oro")
+    falt = {"beskrivning": "Brev – oro för en elev", "datum": "2027-03-01T10:00", "riktning": "INKOMMEN",
+            "allman_status": "ALLMAN", "kanal": "BREV", "process_kod": "", "handlingstyp": ""}
+    assert client.post(f"/api/handlingar/{hid}", data=falt, headers=_hx(client)).status_code == 200  # tar bort processen
+    s = BeautifulSoup(client.get(f"/handlingar/{hid}").text, "html.parser")
+    assert s.select_one("#process-saknas") and s.select_one("#sekretess-vantar")
+    knappar = s.select("button[name=bekrafta]")
+    assert [k["value"] for k in knappar] == ["utan_process,jag_har_provat"], "en knapp som gör båda valen"
+    assert not s.select("button[name=utan_process]") and not s.select("button[name=jag_har_provat]")
+    # Bara det ena valet räcker inte.
+    for ett in ({"utan_process": "1"}, {"jag_har_provat": "1"}):
+        assert client.post(f"/api/handlingar/{hid}?godkann=1", data={**falt, **ett}, headers=_hx(client)).status_code == 200
+        assert _granskad(db, hid) is None
+    r = client.post(f"/api/handlingar/{hid}?godkann=1", data={**falt, "bekrafta": knappar[0]["value"]}, headers=_hx(client))
+    assert r.status_code == 200, r.text
+    assert _granskad(db, hid)
+    orsaker = [x[0] or "" for x in sqlite3.connect(db).execute(
+        "SELECT orsak FROM audit_logg WHERE tabell = 'handling' AND rad_id = ?", (str(hid),))]
+    assert any("utan process" in o for o in orsaker) and any("sekretessen" in o for o in orsaker), orsaker

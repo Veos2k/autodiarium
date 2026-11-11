@@ -1022,11 +1022,26 @@ async def granska_endpoint(request: Request):
             handling_ids = [int(x) for x in handling_ids]
         except ValueError:
             raise HTTPException(400, "Ogiltig handling.")
-        klara = granska(conn, handling_ids, user["namn"])
+        klara, kvar = granska(conn, handling_ids, user["namn"])
+        # Handlingar som måste öppnas först (användaren 2026-11-09; förut gick Godkänn markerade förbi kravet).
+        varfor = []
+        if "larm" in kvar.values():
+            varfor.append("AI-stödet har larmat och sekretessen är inte prövad än")
+        if "process" in kvar.values():
+            varfor.append("processen saknas")
+        oppna = (" och ".join(varfor) + ". Öppna handlingen och godkänn den där.") if varfor else ""
+        if not klara and kvar:
+            raise HTTPException(409, ("Handlingen är inte godkänd: " if len(kvar) == 1 else
+                                      "Handlingarna är inte godkända: ") + oppna)
         if not klara:
             raise HTTPException(400, "Handlingen finns inte, eller är gallrad eller makulerad.")
         for hid in klara:
             _via_chatten(conn, form, user, "handling", hid)
+        if kvar:
+            en = len(klara) == 1
+            return JSONResponse({"granskade": len(klara), "kvar": len(kvar)}, headers=kvitto(
+                f"Klart. {len(klara)} {'handling är godkänd' if en else 'handlingar är godkända'}. "
+                f"{len(kvar)} står kvar: {oppna}", **{"HX-Refresh": "true"}))
         return {"granskade": len(klara)}
     finally:
         conn.close()
@@ -1314,7 +1329,10 @@ async def handling_spara(request: Request, id: int):
         # Godkännande utan process varnar och släpper igenom först när registratorn väljer det (användaren 2026-11-09).
         # Utan process räknas ingen bevarandetid fram, och handlingen gallras då aldrig.
         vill_godkanna = request.query_params.get("godkann") == "1" and not ai_efter
-        utan_process = str(form.get("utan_process", "")) == "1"
+        # En handling som både saknar process och har ett larm har en knapp som gör båda valen (bekrafta): förut
+        # skickade varje knapp bara sitt eget val, och det andra stoppade (granskningen 2026-11-11, F14).
+        bekrafta = {x for x in str(form.get("bekrafta", "")).split(",") if x}
+        utan_process = str(form.get("utan_process", "")) == "1" or "utan_process" in bekrafta
         efter_process = nya.get("process_kod", conn.execute(
             "SELECT process_kod FROM handling WHERE id = ?", (id,)).fetchone()["process_kod"])
         varna_process = bool(vill_godkanna and not (efter_process or "").strip() and not utan_process)
@@ -1323,7 +1341,7 @@ async def handling_spara(request: Request, id: int):
         # AI:n har larmat (till exempel hot eller oro för ett barn) men har inte prövat sekretessen än. Då krävs ett
         # ställningstagande från en människa innan handlingen godkänns (användaren 2026-11-09). Larmet självt sköts av
         # rektorn, precis som förut; det här gäller bara sekretessen.
-        jag_har_provat = str(form.get("jag_har_provat", "")) == "1"
+        jag_har_provat = str(form.get("jag_har_provat", "")) == "1" or "jag_har_provat" in bekrafta
         rad = conn.execute("SELECT ai_larm, sekretess_ai_at FROM handling WHERE id = ?", (id,)).fetchone()
         varna_sekretess = bool(vill_godkanna and rad["ai_larm"] and not rad["sekretess_ai_at"] and not jag_har_provat)
         if varna_sekretess:

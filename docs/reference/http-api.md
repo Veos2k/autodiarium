@@ -140,8 +140,8 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 
 | Method | Path | Who | Does |
 |---|---|---|---|
-| `POST` | `/api/granska` | ADMIN, BESLUTSFATTARE | Approve documents' details |
-| `POST` | `/api/handlingar/{id}` | ADMIN | Save a document's details. `upprattad_av`: who at the school wrote a document with direction `UPPRATTAD` |
+| `POST` | `/api/granska` | ADMIN, BESLUTSFATTARE | Approve documents' details without opening them (`handling_ids`). A document that has to be opened first is left unapproved (`service.godkann_hinder`): the AI raised an alarm and secrecy is not assessed yet, or the process is missing. `409` when none could be approved; otherwise `{"granskade": n}`, with `"kvar": m` when some were left |
+| `POST` | `/api/handlingar/{id}` | ADMIN | Save a document's details. `upprattad_av`: who at the school wrote a document with direction `UPPRATTAD`. With `?godkann=1` the document is also approved, unless the process is missing (needs `utan_process=1`) or the AI raised an alarm and secrecy is not assessed yet (needs `jag_har_provat=1`); `bekrafta=utan_process,jag_har_provat` makes both choices. Each choice is logged |
 | `POST` | `/api/handlingar/{id}/arende` | ADMIN, BESLUTSFATTARE | File a document in an existing case |
 | `POST` | `/api/handlingar/{id}/chatt-andring` | ADMIN | Save a change that the chat proposed and the person accepted |
 | `POST` | `/api/handlingar/{id}/makulera` | ADMIN | Void a registration |
