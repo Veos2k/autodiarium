@@ -13,7 +13,7 @@ skrev koden, nu på en starkare modell.
   **kopia** av demodatabasen (`cp /tmp/diarium-demo/d.db /tmp/granska/t.db`). Rör inte den riktiga demodatabasen.
 - **Granskningen är klar (2026-11-11).** Inget är ändrat i koden än. Nästa steg är rättningarna. Varje rättning följer AGENTS.md avsnitt 3
   (test som går rött först).
-- Frågorna under **Frågor till användaren** får ingen agent avgöra själv. De rör bevarandetid och vad som får tas bort.
+- Frågorna är avgjorda, se **Beslut 2026-11-11**. Följ dem. Ändra dem bara om användaren säger det.
 - Nästa lediga nummer: `/tmp/natt/v3/commit120.txt` och `/tmp/natt/v3/full128.log`.
 
 ## Läget
@@ -30,7 +30,7 @@ skrev koden, nu på en starkare modell.
 | `earkiv.py` och övriga små ändringar | små | Granskad. Fynd F28, F29 |
 | Testerna (`test_klagomal.py`, `test_arende_gallring.py` med flera) | – | Granskad mot T1–T4. Fynd F16, F30 |
 | Dokumentationen (`http-api.md`, `data-model.md`, `roles.md`, `admin.md`) | – | Granskad. Den beskriver koden som den är, också felen (F9, F20). Ändras med rättningarna. Fynd F29 |
-| Rättningar | – | **Inte påbörjade.** Väntar på svar från användaren, se Förslag till ordning |
+| Rättningar | – | **Pågår.** Se Ordning för rättningarna |
 
 ## Fynd
 
@@ -71,42 +71,36 @@ Allvar: **A** = kan förstöra eller visa uppgifter fel, rätta först. **B** = 
 | F31 | C | `auth.HUVUDMAN_VAGAR`, `klagomal.py` | `api/klagomal/\d+/bilaga` i vägarna finns inte som väg. En rad i kronologin går inte att ta bort eller rätta | Läst |
 | F16 | B | `tests/test_elevarende_granskning.py::test_elevhalsoarende_bevaras_lika_lange_som_sina_handlingar` | Testet lägger in en handling som bevaras för alltid och får svaret 7 år (felet F4). Kontrollen ändrades till `kalla == "minsta" or ...` så att den går igenom, utan anteckning (regel T2). Rätt kontroll: `ny is None` | Läst |
 
-## Förslag till ordning för rättningarna
+## Ordning för rättningarna
 
-Varje punkt: test som går rött först, sedan koden, sedan de riktade testerna (AGENTS.md avsnitt 3).
+Varje steg: test som går rött först, sedan koden, sedan de riktade testerna (AGENTS.md avsnitt 3). En commit per steg.
 
-1. **Behöver inget beslut, rätta först:** F18 (namn i loggen), F17 (godkännande förbi kravet), F3, F4, F5, F28, F16
-   (bevarandetiden räknas fel), F10, F11, F14, F23, F24, F25, F27, F31.
-2. **Efter svar på fråga 6:** F9 (huvudmannen och handlingarna), sedan F19 (huvudmannen ska kunna läsa dokumenten).
-3. **Efter svar på fråga 2 och 3:** F1, F2, F13 (ta bort ärende).
-4. **Efter svar på fråga 1:** F6, F7, F8, F29 (processen på ärendet).
-5. **Efter svar på fråga 4 och 5:** F20, F21, F22, F26 (klagomålets roller och lägen).
-6. Sist: F30 (tester genom sidorna), en hjälptext om klagomål i handboken, hela sviten, driftsättning.
+| Steg | Fynd | Läge |
+|---|---|---|
+| A. Bevarandetiden | F4, F5, F6, F7, F8, F16, F28, F29 | **Pågår** |
+| B. Ta bort ärende | F1, F2, F3, F13 | Inte påbörjad |
+| C. Godkännande | F14, F17 | Inte påbörjad |
+| D. Klagomålet: åtkomst och logg | F9, F10, F11, F18, F19, F31 | Inte påbörjad |
+| E. Klagomålet: roller och lägen | F20, F21, F22, F23, F24, F25, F26, F27 | Inte påbörjad |
+| F. Tester genom sidorna, handbok, hela sviten, driftsättning | F30 | Inte påbörjad |
 
 Loggraderna som redan finns i demon (F18) går inte att ta bort: loggen är låst med en kedja. Demon har bara påhittade
 uppgifter. Efter rättningen kan demon återställas, så försvinner de.
 
-## Frågor till användaren (inte beslutade)
+## Beslut 2026-11-11
 
-1. **Elevärenden och 7 år.** Du bestämde 2026-11-10 att ärendets tid kommer från handlingarna. Före det hade
-   elevärenden en egen längre tid genom processen (10 år för elevhälsa). Förslag, inte beslutat: handlingarna styr,
-   men ett elevärende får aldrig kortare tid än sin typ kräver.
-2. **Vad får tas bort?** Förslag, inte beslutat: bara ärenden utan egen dokumentation går att ta bort (inga deltagare,
-   inga ifyllda uppgifter, inget resultat, ingen anmälan). Elevärenden avslutas eller makuleras i stället.
-3. **Numret efter ett borttaget ärende.** Förslag, inte beslutat: numret används aldrig igen. En rad står kvar som
-   säger att ärendet är borttaget, när och av vilken roll.
+Användaren fick de sex frågorna och svarade 2026-11-11: "Do what you think is best." Besluten nedan är alltså
+**seniorns beslut på användarens uppdrag**, inte användarens egna ord. Användaren kan ändra vart och ett.
 
-4. **Vem får göra styrelsens steg i ett klagomål?** I dag får rektorn, registratorn, huvudmannen och
-   systemadministratören göra allt. Förslag, inte beslutat: styrelsens steg (kvitto, beredare, jäv, frågor, begära
-   yttrande, underlag, beslut, besked) görs av huvudmannen. Registratorn får föra in dem åt styrelsen, och det loggas.
-   Rektorn gör bara sina egna steg (svaren, yttrandet, åtgärden).
-5. **Ska revisorn se klagomålen?** I dag ser revisorn ingenting av processen. Förslag, inte beslutat: revisorn får
-   läsa, utan att ändra, som i andra ärenden.
-
-6. **Får huvudmannen koppla en handling som redan finns i diariet?** Du bad om det 2026-11-10 (ladda upp, eller koppla
-   med diarienummer). Det öppnar felet F9: huvudmannen kan dra in vilken handling som helst. Förslag, inte beslutat:
-   huvudmannen laddar bara upp nya filer, och bara i klagomål. Registratorn och rektorn kopplar handlingar som redan
-   finns.
+| # | Fråga | Beslut (seniorn) | Varför |
+|---|---|---|---|
+| B1 | Elevärenden och 7 år | Handlingarna styr ärendets tid, som användaren bestämde 2026-11-10. Men ärendet får ett golv: ett elevhälsoärende (typ ELEVHALSA) får aldrig kortare tid än process 3.3 ger, och ett ärende som redan har en sparad process får aldrig kortare tid än den processen ger. Golvet går inte att välja på sidan | Ärendet har egen dokumentation (deltagare, uppgifter, resultat). Granskningen 2026-10-21 (K4) rättade just att elevhälsa fick 7 år. Ingen tid som redan gällde ska bli kortare utan beslut |
+| B2 | Vad får tas bort? | Bara ett ärende utan egen dokumentation. Det går inte att ta bort ett elevärende (KRANKNING, ELEVHALSA, FRANVARO), en personuppgiftsincident, ett avslutat ärende, ett ärende med deltagare, med en uppgift som är gjord, med ett skrivet resultat, med en koppling till ett annat ärende, eller ett klagomål där något steg är gjort | Skollagen kräver dokumentationen. Att ta bort är till för ärenden som skapades fel |
+| B3 | Numret efter ett borttaget ärende | Numret används aldrig igen. Tabellen `arende_borttaget` sparar numret, när det togs bort och vilken roll som gjorde det. Sidan för ett borttaget ärende säger att det är borttaget | PLAN.md: numret återanvänds aldrig. Två ärenden med samma nummer gör diariet tvetydigt |
+| B4 | Vem gör styrelsens steg? | Rektorn (BESLUTSFATTARE) får inte göra styrelsens steg: utse beredare, jäv, frågor, begära yttrande, underlag och beslut. Huvudmannen får inte skriva rektorns svar. Registratorn och systemadministratören får föra in båda sidornas steg; loggen visar vem. Beslutet går att ändra tills klaganden har fått beskedet, sedan är det låst. Inget går att ändra i ett avslutat ärende | Rektorn ska inte kunna besluta i ett klagomål mot sin egen skola. Ett besked som är lämnat ska inte kunna skrivas om |
+| B5 | Ska revisorn se klagomålen? | Ja, läsa: stegen, datumen och beslutet på ärendesidan. Inga formulär, och inte hur klaganden nås | Som i andra ärenden (beslut Q4 2026-10-21) |
+| B6 | Huvudmannen och handlingarna | Huvudmannen laddar bara upp nya filer, och bara i klagomål. Att koppla en handling som redan finns kräver ADMIN eller BESLUTSFATTARE, och går bara i klagomål. En handling i ett elevärende går inte att flytta den vägen. Huvudmannen får en egen väg för att läsa filerna i klagomålets handlingar, och varje läsning loggas | Rättar F9. Huvudmannen ska kunna läsa underlaget och yttrandet (F19), men inget annat i diariet |
+| B7 | Begärans bevarandetid (F6) | En begäran får inte tid från de handlingar som begärs ut. Bara handlingarna i begärans eget ärende räknas. Commit 563a358 backas i den delen | De begärda handlingarna hör till andra ärenden och sparas där. Begäran har sökandens namn och adress, och ska inte sparas för alltid av den anledningen (katalog.py: "Den begärda handlingen behåller sin egen process") |
 
 ## Logg
 
@@ -120,3 +114,4 @@ uppgifter. Efter rättningen kan demon återställas, så försvinner de.
   F3 och F17 bekräftade via HTTP. Kvar: `earkiv.py`, `agent.py`, `idag.py`, småändringar, testerna, dokumentationen.
 - 2026-11-11: `earkiv.py`, småändringarna, testerna och dokumentationen granskade: F28–F31, F16 preciserad.
   **Granskningen är klar: 30 fynd, 6 frågor.** Provfilen `tests/test_zz_prob.py` är borttagen. Inget i koden är ändrat.
+- 2026-11-11: Användaren överlät frågorna ("Do what you think is best"). Besluten B1–B7 skrivna. Rättningarna börjar med steg A.
