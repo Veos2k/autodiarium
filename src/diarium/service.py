@@ -1150,40 +1150,59 @@ def arende_ta(conn, arende_id, aktor):
         logg(conn, aktor[0], "UPDATE", "arende", arende_id, fore=json.dumps({"tilldelad_id": None}),
              efter=json.dumps({"tilldelad_id": int(aktor[1])}), kanal="arende_ta", aktor_id=aktor[1])
 
-def arende_gallringstid(conn, arende_id):
-    """När ärendeposten tidigast får tas bort, och varifrån tiden kommer.
+# Ärendetyper med ett eget golv för bevarandetiden: ärendet får aldrig kortare tid än processen ger (beslut B1
+# 2026-11-11, docs/plan/2026-11-11_granskning_sondag_till_onsdag.md). Elevhälsa: process 3.3, 10 år i planen
+# (granskningen 2026-10-21, K4). Ärendet har egen dokumentation (deltagare, uppgifter, resultat) utöver handlingarna.
+ARENDE_GOLV_PROCESS = {"ELEVHALSA": "3.3"}
 
-    Ärendet är en struktur, inte en handling: det har ingen egen process. Tiden är den längsta av handlingarnas
-    bevarandetider, så att ärendet finns kvar så länge någon handling i det finns. Innehåller ärendet ingen handling
-    gäller den minsta tiden, 7 år från att ärendet öppnades, och den räknas om när handlingar kommer in
-    (användaren 2026-11-10). Returnerar (datum, "handlingar"|"minsta").
-    """
-    a = conn.execute("SELECT oppnad_at FROM arende WHERE id = ?", (arende_id,)).fetchone()
+
+def arende_gallringstid(conn, arende_id):
+    """När ärendeposten tidigast får tas bort, och varifrån tiden kommer. Den enda källan: ärendesidan, det sparade
+    datumet (arende.bevaras_till) och arkivpaketet (earkiv) använder den.
+
+    Ärendet är en struktur, inte en handling: det har ingen egen process att välja (användaren 2026-11-10). Tiden är
+    den längsta av handlingarnas bevarandetider, så att ärendet finns kvar så länge någon handling i det finns. En
+    handling utan datum (den bevaras, eller den saknar process och gallras därför aldrig) gör att ärendet bevaras.
+    Golv (beslut B1 2026-11-11): aldrig kortare än 7 år från att ärendet öppnades, och aldrig kortare än processen ger
+    för ett ärende som har en sparad process sedan förut eller en typ i ARENDE_GOLV_PROCESS.
+    Bara handlingarna i ärendet räknas. Handlingarna som begärs ut i en begäran hör till andra ärenden (beslut B7).
+
+    Returnerar (datum eller None för alltid, "handlingar" | "golv" | "minsta")."""
+    a = conn.execute("SELECT oppnad_at, typ, process_kod FROM arende WHERE id = ?", (arende_id,)).fetchone()
     if a is None:
         return None, "minsta"
-    # Handlingarna i ärendet. En begäran har sina handlingar i begaran_handling, inte i arende_id.
-    rader = conn.execute(
-        "SELECT bevaras_till FROM handling WHERE arende_id = ? AND gallrad_at IS NULL "
-        "AND makulerad_at IS NULL AND bevaras_till IS NOT NULL "
-        "UNION SELECT h.bevaras_till FROM begaran_handling bh JOIN begaran b ON b.id = bh.begaran_id "
-        "JOIN handling h ON h.id = bh.handling_id WHERE b.arende_id = ? AND h.gallrad_at IS NULL "
-        "AND h.makulerad_at IS NULL AND h.bevaras_till IS NOT NULL", (arende_id, arende_id)).fetchall()
-    if not rader:
-        return arende_bevaras_till(conn, None, a["oppnad_at"]), "minsta"
-    langst = max(r["bevaras_till"] for r in rader)
-    # En handling som bevaras för evigt (bevaras_till NULL) finns inte i listan ovan: då bevaras ärendet också.
-    evig = conn.execute("SELECT 1 FROM handling WHERE arende_id = ? AND gallrad_at IS NULL AND makulerad_at IS NULL "
-                        "AND bevaras_till IS NULL AND process_kod IS NOT NULL", (arende_id,)).fetchone()
-    return (None if evig else langst), "handlingar"
+    tider = [r[0] for r in conn.execute(
+        "SELECT bevaras_till FROM handling WHERE arende_id = ? AND gallrad_at IS NULL AND makulerad_at IS NULL",
+        (arende_id,))]
+    if any(t is None for t in tider):
+        return None, "handlingar"
+    sju = arende_bevaras_till(conn, None, a["oppnad_at"])
+    golv_kod = a["process_kod"] or ARENDE_GOLV_PROCESS.get(a["typ"])
+    if golv_kod and conn.execute("SELECT 1 FROM process WHERE kod = ?", (golv_kod,)).fetchone():
+        golv = arende_bevaras_till(conn, golv_kod, a["oppnad_at"])
+        if golv is None:
+            return None, "golv"
+    else:
+        golv = None
+    # Datumen jämförs som dagar (ÅÅÅÅ-MM-DD): handlingarnas bevaras_till kan ha klockslag.
+    kandidater = [(str(t)[:10], "handlingar") for t in tider]
+    kandidater += [(golv[:10], "golv")] if golv else []
+    kandidater += [(sju[:10], "minsta")] if sju else []
+    if not kandidater:
+        return None, "minsta"
+    # Lika datum: handlingarna först, sedan golvet, så att förklaringen på sidan säger det mest konkreta.
+    ordning = {"handlingar": 2, "golv": 1, "minsta": 0}
+    return max(kandidater, key=lambda k: (k[0], ordning[k[1]]))
 
 
 def arende_bevaras_till_uppdatera(conn, arende_id):
-    """Skriv ärendets bevarandetid igen, efter att handlingar kommit in, tagits bort eller gallrats."""
+    """Skriv ärendets bevarandetid igen, efter att handlingar kommit in, ändrats, tagits bort eller gallrats.
+    Anroparen äger transaktionen (with conn): förut hade funktionen en egen, som sparade anroparens ändring innan
+    loggraden var skriven (granskningen 2026-11-11, F5)."""
     if not arende_id:
         return None
     datum, _ = arende_gallringstid(conn, arende_id)
-    with conn:
-        conn.execute("UPDATE arende SET bevaras_till = ? WHERE id = ?", (datum, arende_id))
+    conn.execute("UPDATE arende SET bevaras_till = ? WHERE id = ?", (datum, arende_id))
     return datum
 
 
@@ -1235,6 +1254,7 @@ def arende_skapa(conn, rubrik, typ="ARENDE", process_kod=None,
         ))
 
         arende_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+        arende_bevaras_till_uppdatera(conn, arende_id)  # samma regel som överallt annars (golvet för typen, B1)
         ansvarig = _elevarende_ansvarig(conn, typ, aktor)
         logg(conn, aktor[0], "CREATE", "arende", arende_id,
              efter=json.dumps({"nr": arende_nr, "typ": typ, **({"tilldelad_id": ansvarig} if ansvarig else {})}),
@@ -1273,17 +1293,22 @@ def incident_tid_kvar(tidsmal, nu=None):
 
 
 def handling_koppla(conn, handling_id, arende_id, aktor=("SYSTEM", None)):
-    """Koppla en handling till ett ärende."""
+    """Koppla en handling till ett ärende. Låg den i ett annat ärende flyttas den, och båda ärendenas tid räknas om."""
+    fore = conn.execute("SELECT arende_id FROM handling WHERE id = ?", (handling_id,)).fetchone()
+    fore = fore[0] if fore else None
     with conn:
         conn.execute(
             "UPDATE handling SET arende_id = ? WHERE id = ?",
             (arende_id, handling_id)
         )
         logg(conn, aktor[0], "UPDATE", "handling", handling_id,
+             fore=json.dumps({"arende_id": fore}) if fore and fore != arende_id else None,
              efter=json.dumps({"arende_id": arende_id}),
              aktor_id=aktor[1])
         sekretess_golv(conn, handling_id)  # i ett elevärende: minst OSL 23:2 andra stycket (2026-11-02)
         arende_bevaras_till_uppdatera(conn, arende_id)  # ärendet sparas lika länge som sina handlingar (2026-11-10)
+        if fore and fore != arende_id:
+            arende_bevaras_till_uppdatera(conn, fore)  # det gamla ärendet speglar också sina handlingar
 
 
 def begaran_ingen(conn, begaran_id, skal, aktor=("ANVANDARE", None)):
@@ -1313,6 +1338,7 @@ def begaran_ingen(conn, begaran_id, skal, aktor=("ANVANDARE", None)):
             logg(conn, aktor[0], "UPDATE", "handling", b["kalla_handling_id"], aktor_id=aktor[1],
                  fore=json.dumps({"arende_id": b["arende_id"]}), efter=json.dumps({"arende_id": None}),
                  orsak="Handlingen var ingen begäran")
+            arende_bevaras_till_uppdatera(conn, b["arende_id"])
         if b["arende_id"]:
             conn.execute("UPDATE arende SET status = 'AVSLUTAD', avslutad_at = ? WHERE id = ?", (nu, b["arende_id"]))
             logg(conn, aktor[0], "UPDATE", "arende", b["arende_id"], aktor_id=aktor[1],
@@ -1716,8 +1742,9 @@ def gallra(conn, handling_ids, beslut_id, store=None, aktor=("SYSTEM", None)):
 
     # Verkställ gallringen
     _verkstall_gallring(conn, handling_ids, f"beslut {beslut_id}", aktor, store)
-    for aid in berorda:
-        arende_bevaras_till_uppdatera(conn, aid)
+    with conn:
+        for aid in berorda:
+            arende_bevaras_till_uppdatera(conn, aid)
 
     # Skriv post till gallringsjournalen utanför databasen
     journal = gallringsjournal_sokvag()
@@ -3967,13 +3994,12 @@ def expediera(conn, begaran_id, user):
              aktor_id=user_id_str)
 
 
-def arende_andra(conn, arende_id, rubrik=None, process_kod=None, aktor=("SYSTEM", None), typ=None):
+def arende_andra(conn, arende_id, rubrik=None, aktor=("SYSTEM", None), typ=None):
     """Ändra ärendets rubrik och typ (till exempel en rubrik som blev fel). Returnerar de ändrade fälten.
     En begäran byter inte typ här: den är en begäran tills den makuleras.
 
-    Ärendet har ingen egen process (användaren 2026-11-10): det är en struktur, och tiden kommer från handlingarna.
-    process_kod tas emot men används inte längre; bevarandetiden räknas alltid om med arende_gallringstid."""
-    process_kod = None
+    Ärendet har ingen egen process att välja (användaren 2026-11-10): det är en struktur, och tiden kommer från
+    handlingarna (arende_gallringstid). Byter ärendet typ räknas tiden om, eftersom typen kan ha ett golv (B1)."""
     a = conn.execute("SELECT * FROM arende WHERE id = ?", (arende_id,)).fetchone()
     if not a:
         raise LookupError("arende")
@@ -3987,19 +4013,10 @@ def arende_andra(conn, arende_id, rubrik=None, process_kod=None, aktor=("SYSTEM"
             raise ValueError("rubrik ogiltig: " + "; ".join(fel))
         if rubrik != a["rubrik"]:
             nya["rubrik"] = rubrik
-    if process_kod is not None:
-        process_kod = str(process_kod).strip() or None
-        if process_kod and not conn.execute("SELECT 1 FROM process WHERE kod = ?", (process_kod,)).fetchone():
-            raise ValueError("Välj en process i listan.")
-        if process_kod != a["process_kod"]:
-            nya["process_kod"] = process_kod
-            nya["bevaras_till"] = arende_bevaras_till(conn, process_kod, a["oppnad_at"])
     if typ is not None and str(typ) != a["typ"]:
         if a["typ"] not in ARENDE_TYPER or str(typ) not in ARENDE_TYPER:
             raise ValueError("Välj en typ i listan. En begäran byter inte typ.")
         nya["typ"] = str(typ)
-    # Tiden räknas inte om här. Bara handlingarna styr den, och de räknas om när de ändras (användaren 2026-11-10:
-    # ärendet ska endast spegla sina handlingar, inte räknas om för att rubriken eller typen ändras).
     if not nya:
         return {}
     with conn:
@@ -4007,6 +4024,8 @@ def arende_andra(conn, arende_id, rubrik=None, process_kod=None, aktor=("SYSTEM"
         logg(conn, aktor[0], "UPDATE", "arende", arende_id,
              fore=json.dumps({k: a[k] for k in nya}, ensure_ascii=False), efter=json.dumps(nya, ensure_ascii=False),
              kanal="arende_andra", aktor_id=aktor[1])
+        if "typ" in nya:
+            arende_bevaras_till_uppdatera(conn, arende_id)
     return nya
 
 
@@ -4620,6 +4639,9 @@ def makulera(conn, handling_id, skal, text, ersatt_av=None, store=None, aktor=("
                      (nu, json.dumps(orsak, ensure_ascii=False), handling_id))
         logg(conn, aktor[0], "UPDATE", "handling", handling_id, efter=json.dumps({"makulerad": orsak}, ensure_ascii=False),
              orsak="Makulerad felregistrering", kanal="makulering", aktor_id=aktor[1])
+        # En makulerad handling räknas inte längre i ärendets bevarandetid.
+        arende_bevaras_till_uppdatera(conn, conn.execute("SELECT arende_id FROM handling WHERE id = ?",
+                                                         (handling_id,)).fetchone()[0])
     _skriv_journal(conn, gallringsjournal_sokvag(), {
         "ts": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "handling_ids": [handling_id],
         "beslut_id": None, "makulering": orsak, "aktor": list(aktor)})

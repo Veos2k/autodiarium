@@ -30,9 +30,11 @@
     {# Ärendets bevarandetid hör hemma i huvudet, tillsammans med typ, status och öppnat (användaren 2026-11-10). #}
     <dt>Bevaras till</dt><dd id="a-bevaras">{{ arende.bevaras_till | dag if arende.bevaras_till else "för alltid" }}
         {% call hjalp("bevaras-tid", "Hur räknas bevarandetiden?") %}{% if arende_gallring == "handlingar" %}Den längsta
-        tiden bland handlingarna i ärendet, så att ärendet finns kvar så länge någon av dem finns.{% else %}Ärendet har
-        ingen handling än. Då gäller den minsta tiden, 7 år från att ärendet öppnades. Tiden räknas om när handlingar läggs
-        i ärendet, och bara handlingarna styr den.{% endif %}{% endcall %}</dd>
+        tiden bland handlingarna i ärendet, så att ärendet finns kvar så länge någon av dem finns. En handling som
+        bevaras, eller som saknar process, gör att ärendet bevaras för alltid.{% elif arende_gallring == "golv" %}Ett
+        ärende av den här sorten sparas minst så länge som dess process i informationshanteringsplanen säger. Handlingar
+        som sparas längre förlänger tiden.{% else %}Den minsta tiden, 7 år från att ärendet öppnades. Handlingar som
+        sparas längre förlänger tiden. Tiden räknas om när handlingarna i ärendet ändras.{% endif %}{% endcall %}</dd>
     {% if not arende_ar_begaran and not elev and arende.tilldelad_id %}<dt>Ansvarig</dt><dd>{{ ansvarig_namn.get(arende.tilldelad_id, "–") }}</dd>{% endif %}
     {% if not arende_ar_begaran and not elev and arende.tidsmal_at %}<dt>Klart senast</dt><dd>{{ (arende.tidsmal_at | datum).split(" ")[0] }}</dd>{% endif %}
     {% if arende.avslutad_at %}<dt>Avslutat</dt><dd>{{ arende.avslutad_at | datum }}</dd>{% endif %}

@@ -515,26 +515,10 @@ def skapa_sip(db_path, store, mal, ar=None, pdfa=True, fran=None, till=None):
         elif pdfa:
             pdfa_fel.append("PDF/A: Ghostscript saknas")
 
-        # Ärendets bevarandetid: den längsta tiden bland handlingarna, annars 7 år från att ärendet öppnades
-        # (användaren 2026-11-10). Räknas här, medan ögonblicksbilden är öppen.
-        from .service import plus_ar as _plus_ar
-        arende_tid = {}
-        for a in arenden:
-            rader = med_snapshot.execute(
-                "SELECT bevaras_till FROM handling WHERE arende_id = ? AND gallrad_at IS NULL AND makulerad_at IS NULL "
-                "AND bevaras_till IS NOT NULL", (a["id"],)).fetchall()
-            evig = med_snapshot.execute(
-                "SELECT 1 FROM handling WHERE arende_id = ? AND gallrad_at IS NULL AND makulerad_at IS NULL "
-                "AND bevaras_till IS NULL AND process_kod IS NOT NULL", (a["id"],)).fetchone()
-            if evig:
-                arende_tid[a["id"]] = None
-            elif rader:
-                arende_tid[a["id"]] = max(r[0] for r in rader)
-            else:
-                try:
-                    arende_tid[a["id"]] = _plus_ar(datetime.fromisoformat(a["oppnad_at"]), 7).strftime("%Y-%m-%d")
-                except (ValueError, TypeError):
-                    arende_tid[a["id"]] = None
+        # Ärendets bevarandetid: samma regel som ärendesidan (service.arende_gallringstid; förut en egen kopia här,
+        # som gav andra svar, granskningen 2026-11-11 F28). Räknas här, medan ögonblicksbilden är öppen.
+        from .service import arende_gallringstid as _arende_tid
+        arende_tid = {a["id"]: _arende_tid(med_snapshot, a["id"])[0] for a in arenden}
 
         # Stäng snapshot
         med_snapshot.close()

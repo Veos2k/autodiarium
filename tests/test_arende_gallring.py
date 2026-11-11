@@ -7,6 +7,7 @@ import os
 import sqlite3
 import sys
 
+import pymupdf as fitz
 from bs4 import BeautifulSoup
 
 sys.path.insert(0, os.path.dirname(__file__))
@@ -42,7 +43,6 @@ def test_nytt_arende_utan_handling_sager_att_det_ar_en_struktur(env):
     # Rubriken står i huvudet, tillsammans med typ, status och öppnat (användaren 2026-11-10).
     rubriker = [d.get_text(strip=True) for d in s.select("dl.uppgifter dt")]
     assert "Bevaras till" in rubriker, rubriker
-    assert "#uppgifter" not in (s.select_one("#a-bevaras").get("id") or "")
 
 
 def test_processvalet_ar_borta_men_tiden_star_kvar(env):
@@ -121,3 +121,147 @@ def test_bara_admin_och_systemadmin_tar_bort_arende(env):
     if aid:
         r = client.post(f"/api/arenden/{aid[0]}/ta-bort", headers=_h(client))
         assert r.status_code == 403, r.text
+
+
+# --- Genom sidorna (AGENTS.md T1; granskningen 2026-11-11, F4, F6, F7, F30) ------------------------------------------
+# Testerna ovan lägger in handlingar med SQL. De här går samma väg som registratorn: ladda upp filen i ärendet, välj
+# process och typ på handlingssidan, och läs ärendets tid på ärendesidan.
+
+def _pdf(text):
+    d = fitz.open()
+    d.new_page().insert_text((72, 72), text)
+    return d.tobytes()
+
+
+def _ny_handling(client, aid, text="Protokoll ledningsgruppen"):
+    r = client.post("/api/skapa/filer", data={"riktning": "UPPRATTAD", "arende_id": str(aid)},
+                    files=[("filer", ("p.pdf", _pdf(text), "application/pdf"))], headers=_h(client))
+    assert r.status_code == 200, r.text
+    return r.json()["nya"][0]
+
+
+def _klassa(client, hid, process, typ=""):
+    r = client.post(f"/api/handlingar/{hid}?godkann=1", headers=_h(client), follow_redirects=False,
+                    data={"beskrivning": "Protokoll – ledningsgruppen", "riktning": "UPPRATTAD", "allman_status": "ALLMAN",
+                          "process_kod": process, "handlingstyp": typ, "kanal": "EGEN", "datum": "2026-09-01T10:00"})
+    assert r.status_code == 200, r.text
+
+
+def _bevaras(client, aid):
+    s = BeautifulSoup(client.get(f"/arenden/{aid}").text, "html.parser")
+    cell = s.select_one("#a-bevaras")
+    for d in cell.select("details"):  # förklaringen bakom ?-ikonen hör inte till värdet
+        d.decompose()
+    return cell.get_text(" ", strip=True)
+
+
+def _sju_ar(db, aid):
+    oppnad = sqlite3.connect(db).execute("SELECT oppnad_at FROM arende WHERE id = ?", (aid,)).fetchone()[0]
+    return f"{int(oppnad[:4]) + 7}{oppnad[4:10]}"
+
+
+def test_arendets_tid_foljer_handlingen_genom_sidorna(env):
+    client, db = env
+    logga_in(client, "ADMIN")
+    aid = _nytt_arende(client, db, rubrik="Ledningsgruppens protokoll", typ="ARENDE")
+    assert _bevaras(client, aid) == _sju_ar(db, aid), "utan handlingar: 7 år från att ärendet öppnades"
+    hid = _ny_handling(client, aid)
+    # 10 år för typen, räknat från handlingens datum: längre än ärendets 7 år.
+    _klassa(client, hid, "3.1", "Individuell utvecklingsplan (IUP) med omdömen")
+    assert _bevaras(client, aid) == "2036-09-01"
+    # 7 år från handlingens datum är kortare än 7 år från att ärendet öppnades: ärendet får aldrig kortare tid än så.
+    _klassa(client, hid, "9.9", "Korrespondens av tillfällig betydelse")
+    assert _bevaras(client, aid) == _sju_ar(db, aid)
+    # Utan typ gäller den längsta tiden i processen, och i 9.9 finns typer som bevaras. Då bevaras ärendet också.
+    # (Förut: 7 år, eftersom kontrollen "för alltid" bara kördes när någon annan handling hade ett datum.)
+    _klassa(client, hid, "9.9")
+    assert _bevaras(client, aid) == "för alltid"
+    assert sqlite3.connect(db).execute("SELECT bevaras_till FROM arende WHERE id = ?", (aid,)).fetchone()[0] is None
+
+
+def test_handling_som_flyttas_ur_arendet_raknas_inte_langre(env):
+    client, db = env
+    logga_in(client, "ADMIN")
+    aid = _nytt_arende(client, db, rubrik="Ledningsgruppens protokoll", typ="ARENDE")
+    hid = _ny_handling(client, aid)
+    _klassa(client, hid, "9.9")
+    assert _bevaras(client, aid) == "för alltid"
+    r = client.post(f"/api/arenden/{aid}/ta-bort-handling", data={"handling_id": str(hid)}, headers=_h(client))
+    assert r.status_code == 200, r.text
+    assert _bevaras(client, aid) == _sju_ar(db, aid)
+
+
+def test_begaran_far_inte_tid_fran_handlingarna_som_begars_ut(env):
+    """De begärda handlingarna hör till andra ärenden och sparas där (beslut B7 2026-11-11). Begäran har sökandens namn
+    och adress, och ska inte bevaras för alltid för att en begärd handling gör det."""
+    client, db = env
+    logga_in(client, "ADMIN")
+    aid = _nytt_arende(client, db, rubrik="Ledningsgruppens protokoll", typ="ARENDE")
+    hid = _ny_handling(client, aid)
+    _klassa(client, hid, "9.9")  # bevaras för alltid
+    r = client.post("/api/begaran", data={"text": "Jag vill ha protokollet.", "kanal": "TELEFON", "typ": "TF",
+                                          "handling_ids": str(hid)}, headers=_h(client), follow_redirects=False)
+    assert r.status_code in (200, 303), r.text
+    c = sqlite3.connect(db)
+    bid, b_aid = c.execute("SELECT id, arende_id FROM begaran ORDER BY id DESC LIMIT 1").fetchone()
+    assert c.execute("SELECT COUNT(*) FROM begaran_handling WHERE begaran_id = ? AND handling_id = ?",
+                     (bid, hid)).fetchone()[0] == 1, "handlingen ska ligga i begäran"
+    assert _bevaras(client, b_aid) == _sju_ar(db, b_aid)
+
+
+def test_arende_med_sparad_process_far_aldrig_kortare_tid_an_processen(env):
+    """Ärenden som fick en process före 2026-11-10 har den kvar som golv (beslut B1 2026-11-11). Processen går inte
+    längre att välja på sidan, så raden sätts med SQL här: läget finns i riktiga databaser, men ingen sida skapar det."""
+    client, db = env
+    logga_in(client, "ADMIN")
+    aid = _nytt_arende(client, db, rubrik="Betyg och omdömen", typ="ARENDE")
+    c = sqlite3.connect(db)
+    c.execute("UPDATE arende SET process_kod = '3.3' WHERE id = ?", (aid,))
+    c.commit(); c.close()
+    from diarium.db import connect
+    from diarium.service import arende_bevaras_till, arende_gallringstid
+    cc = connect(db)
+    oppnad = cc.execute("SELECT oppnad_at FROM arende WHERE id = ?", (aid,)).fetchone()[0]
+    golv = arende_bevaras_till(cc, "3.3", oppnad)
+    assert arende_gallringstid(cc, aid) == (golv, "golv")
+    cc.close()
+    assert _bevaras(client, aid) == (golv or "för alltid")
+    # En handling med kort tid ändrar inte golvet.
+    hid = _ny_handling(client, aid)
+    _klassa(client, hid, "9.9", "Korrespondens av tillfällig betydelse")
+    assert _bevaras(client, aid) == (golv or "för alltid")
+
+
+def test_arkivpaketet_har_samma_tid_som_arendesidan(env, tmp_path):
+    """E-arkivet räknade ärendets tid med en egen kopia av regeln (granskningen 2026-11-11, F28)."""
+    client, db = env
+    logga_in(client, "ADMIN")
+    aid = _nytt_arende(client, db, rubrik="Ledningsgruppens protokoll", typ="ARENDE")
+    hid = _ny_handling(client, aid)
+    _klassa(client, hid, "3.1", "Individuell utvecklingsplan (IUP) med omdömen")
+    assert _bevaras(client, aid) == "2036-09-01"
+    from diarium.earkiv import skapa_sip
+    ut = skapa_sip(db, os.environ["DIARIUM_STORE"], str(tmp_path / "ut"), pdfa=False)
+    import glob
+    erms = "".join(open(f, encoding="utf-8").read() for f in glob.glob(str(tmp_path / "ut" / "**" / "*.xml"), recursive=True))
+    nr = sqlite3.connect(db).execute("SELECT arende_nr FROM arende WHERE id = ?", (aid,)).fetchone()[0]
+    i = erms.find(f"autodiarium:arende:{aid}\"")
+    assert i > 0, ut
+    assert "2036-09-01" in erms[i:i + 3000], erms[i:i + 1500]
+
+
+def test_sok_arenden_visar_handlingarnas_processer(env):
+    """Ärendet har ingen egen process. Kolumnen och filtret Process på Sök, fliken Ärenden, gäller handlingarna i
+    ärendet (granskningen 2026-11-11, F29: nya ärenden hittades aldrig med filtret)."""
+    client, db = env
+    logga_in(client, "ADMIN")
+    aid = _nytt_arende(client, db, rubrik="Ledningsgruppens protokoll", typ="ARENDE")
+    hid = _ny_handling(client, aid)
+    _klassa(client, hid, "3.1", "Individuell utvecklingsplan (IUP) med omdömen")
+    nr = sqlite3.connect(db).execute("SELECT arende_nr FROM arende WHERE id = ?", (aid,)).fetchone()[0]
+    s = BeautifulSoup(client.get("/sok?visa=arenden&process=3.1").text, "html.parser")
+    rad = [tr for tr in s.select("table.arenden tbody tr") if tr.select_one(".nrcell") and nr in tr.select_one(".nrcell").get_text()]
+    assert rad, "ärendet ska hittas på processen som dess handling har"
+    assert "3.1" in rad[0].select_one(".processcell").get_text()
+    s = BeautifulSoup(client.get("/sok?visa=arenden&process=7.7").text, "html.parser")
+    assert nr not in s.select_one("#resultat").get_text()

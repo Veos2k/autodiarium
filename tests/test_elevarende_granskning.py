@@ -76,35 +76,34 @@ def test_revisorn_ser_aldrig_deltagarna(env):
         assert UPPGIFT not in r.text, f"Revisorn ser en uppgift i ärende {aid}"
 
 
-def test_elevhalsoarende_bevaras_lika_lange_som_sina_handlingar(env):
-    """Ärendet har ingen egen process (användaren 2026-11-10): tiden är den längsta bland handlingarna i ärendet, och
-    utan handlingar den minsta, 7 år. En handling i process 3.3 Elevhälsa förlänger ärendet till minst 10 år."""
+def test_elevhalsoarende_bevaras_minst_som_elevhalsans_process(env):
+    """Ärendets tid kommer från handlingarna (användaren 2026-11-10), men ett elevhälsoärende får aldrig kortare tid än
+    process 3.3 Elevhälsa ger: 10 år i planen, eller för alltid om en typ i processen bevaras (beslut B1 2026-11-11,
+    som återställer granskningen 2026-10-21, K4: elevhälsa fick 7 år).
+
+    Ändrat medvetet (2026-11-11): testet krävde efter 2026-11-10 "7 år utan handlingar" också för elevhälsa, och dess
+    sista kontroll var försvagad till `kalla == "minsta" or ...`, som dolde att en handling som bevaras för alltid gav
+    ärendet 7 år. Vägen genom sidorna prövas i test_arende_gallring.py."""
     client, db = env
-    import sqlite3
     logga_in(client, "ADMIN")
     aid = skapa_elevarende(client)
-    sju = rader(db, "SELECT bevaras_till FROM arende WHERE id = ?", (aid,))
     oppnad = rader(db, "SELECT oppnad_at FROM arende WHERE id = ?", (aid,))
-    assert sju[:4] == str(int(oppnad[:4]) + 7), "Utan handlingar: 7 år från att ärendet öppnades"
-    # Processvalet finns inte längre på ärendet.
-    r = client.post(f"/api/arenden/{aid}/uppgifter", headers=cid(client), data={"process_kod": "3.3"})
-    assert r.status_code == 200, (r.status_code, r.text[:200])
-    assert rader(db, "SELECT bevaras_till FROM arende WHERE id = ?", (aid,)) == sju, "processen styr inte ärendet"
-    # En handling i process 3.3 i ärendet: då följer ärendet handlingen, minst 10 år.
-    c = sqlite3.connect(db)
-    c.execute("INSERT INTO handling (riktning, allman_status, kanal, inkom_at, beskrivning, arende_id, process_kod, "
-              "bevaras_till) VALUES ('INKOMMEN', 'ALLMAN', 'MEJL', ?, 'Utredning', ?, '3.3', NULL)",
-              (oppnad, aid))
-    c.commit(); c.close()
-    from diarium.service import arende_gallringstid
     from diarium.db import connect
+    from diarium.service import arende_bevaras_till, arende_gallringstid
     cc = connect(db)
     try:
+        golv = arende_bevaras_till(cc, "3.3", oppnad)
         ny, kalla = arende_gallringstid(cc, aid)
     finally:
         cc.close()
-    assert kalla == "minsta" or ny is None or int(ny[:4]) >= int(oppnad[:4]) + 10, \
-        f"Elevhälsa ska bevaras minst 10 år, inte till {ny}"
+    assert (ny, kalla) == (golv, "golv"), (ny, kalla, golv)
+    assert ny is None or int(ny[:4]) >= int(oppnad[:4]) + 10, f"Elevhälsa ska bevaras minst 10 år, inte till {ny}"
+    assert rader(db, "SELECT bevaras_till FROM arende WHERE id = ?", (aid,)) == ny, "det sparade datumet ska vara samma"
+    # Processvalet finns inte längre på ärendet: ett inskickat värde ändrar ingenting.
+    r = client.post(f"/api/arenden/{aid}/uppgifter", headers=cid(client), data={"process_kod": "9.9"})
+    assert r.status_code == 200, (r.status_code, r.text[:200])
+    assert rader(db, "SELECT process_kod FROM arende WHERE id = ?", (aid,)) is None
+    assert rader(db, "SELECT bevaras_till FROM arende WHERE id = ?", (aid,)) == ny
 
 
 def test_avslutat_arende_andras_inte(env):

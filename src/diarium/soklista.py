@@ -490,7 +490,12 @@ def _utdrag(conn, handling_id, termer, text=None):
 
 
 ARENDE_SORT = {"beslut": "COALESCE(beslut_typ, '')", "nr": "a.arende_nr", "rubrik": "ulower(a.rubrik)", "oppnad": "a.oppnad_at", "status": "a.status",
-               "antal": "antal", "process": "COALESCE(a.process_kod, '')"}
+               "antal": "antal", "process": "COALESCE(processer, '')"}
+# Ärendet har ingen egen process (användaren 2026-11-10): kolumnen och filtret Process gäller handlingarna i ärendet.
+# Ett ärende med en sparad process sedan förut har den kvar (granskningen 2026-11-11, F29).
+_ARENDE_PROCESSER = ("(SELECT GROUP_CONCAT(kod, ', ') FROM (SELECT DISTINCT h.process_kod AS kod FROM handling h "
+                     "WHERE h.arende_id = a.id AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL "
+                     "AND h.process_kod IS NOT NULL UNION SELECT a.process_kod WHERE a.process_kod IS NOT NULL ORDER BY 1))")
 
 
 _SENASTE_BESLUT = "(SELECT s.typ FROM beslut s WHERE s.arende_id = a.id ORDER BY s.beslutat_at DESC, s.id DESC LIMIT 1)"
@@ -526,7 +531,8 @@ def _arende_villkor(q="", status="", process="", typ="", beslut=""):
     if status in ("OPPEN", "AVSLUTAD"):
         villkor.append("a.status = ?"); par.append(status)
     if process:
-        villkor.append("a.process_kod = ?"); par.append(process)
+        villkor.append("(a.process_kod = ? OR EXISTS (SELECT 1 FROM handling h WHERE h.arende_id = a.id AND h.process_kod = ? "
+                       "AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL))"); par += [process, process]
     # Typen (användaren 2026-10-09): begaran = båda sorternas begäran, annars en kod ur ARENDE_TYPER.
     # arende är det gamla namnet på Allmän (ARENDE) och fungerar fortfarande i sparade länkar.
     from .service import ARENDE_TYPER, BEGARAN_TYPER
@@ -556,6 +562,7 @@ def arende_lista(conn, q="", status="", process="", typ="", sort="nr", ordning="
     grans = f" LIMIT {int(per_sida)} OFFSET {(max(1, int(sida)) - 1) * int(per_sida)}" if per_sida else ""
     rader = conn.execute(
         "SELECT a.id, a.arende_nr, a.rubrik, a.typ, a.status, a.process_kod, a.oppnad_at, a.avslutad_at, "
+        + _ARENDE_PROCESSER + " AS processer, "
         + handlingar_i_arendet("a.id") + " AS antal, "
         + _SENASTE_BESLUT + " AS beslut_typ, (SELECT MAX(s.beslutat_at) FROM beslut s WHERE s.arende_id = a.id) AS beslutat_at "
         "FROM arende a" + sql + f" ORDER BY {kol} {rikt}, a.arende_nr DESC" + grans, par).fetchall()
