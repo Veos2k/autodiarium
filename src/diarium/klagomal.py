@@ -224,11 +224,13 @@ def kronologi(conn, arende_id):
     """Datum och händelse: handlingar i ärendet och de antecknade händelserna, i tidsordning."""
     from .service import diarienummer
     rader = []
+    a = conn.execute("SELECT arende_nr FROM arende WHERE id = ?", (arende_id,)).fetchone()
     for h in conn.execute(
             "SELECT id, lopnr, COALESCE(inkom_at, upprattad_at) AS datum, beskrivning, riktning FROM handling "
             "WHERE arende_id = ? AND gallrad_at IS NULL AND makulerad_at IS NULL", (arende_id,)):
         rader.append({"datum": (h["datum"] or "")[:10], "text": h["beskrivning"] or "Handling",
-                      "handling_id": h["id"], "diarienr": diarienummer(h["lopnr"])})
+                      "handling_id": h["id"],
+                      "diarienr": diarienummer(h["lopnr"], a["arende_nr"] if a else None)})
     for e in conn.execute("SELECT * FROM klagomal_handelse WHERE arende_id = ?", (arende_id,)):
         rader.append({"datum": (e["datum"] or "")[:10], "text": e["text"], "handling_id": e["handling_id"],
                       "diarienr": ""})
@@ -309,8 +311,8 @@ def underlag_markdown(conn, arende_id, idag=None):
     h = conn.execute("SELECT varde FROM installning WHERE nyckel = 'huvudman_namn'").fetchone()
     huvudman = h["varde"] if h else "Huvudmannen"
     idag = idag or _nu().date().isoformat()
-    L = [f"# Underlag till styrelsen – klagomål", "",
-         f"{huvudman}. Styrelsen i rollen som huvudman.", "",
+    L = ["# Underlag till styrelsen – klagomål", "",
+         f"{huvudman.rstrip('.')}. Styrelsen i rollen som huvudman.", "",
          f"Underlag daterat {idag}", "", f"## {a['rubrik']}", "",
          f"Ärende: {a['arende_nr']}. Klagomål till huvudmannen, inkom {_datum(k['inkom_at'])}"
          + (f" via {k['kanal']}" if k["kanal"] else "") + ".", ""]
@@ -336,9 +338,9 @@ def underlag_markdown(conn, arende_id, idag=None):
         L += ["Ingen ledamot har anmält jäv."]
     L += [""]
     # Bilagor
-    bilagor = [f"{diarienummer(x['lopnr'])} {x['beskrivning']}" for x in conn.execute(
+    bilagor = [f"{diarienummer(x['lopnr'], a['arende_nr'])} {x['beskrivning']}" for x in conn.execute(
         "SELECT id, lopnr, beskrivning FROM handling WHERE arende_id = ? AND gallrad_at IS NULL "
-        "AND makulerad_at IS NULL ORDER BY id", (arende_id,))]
+        "AND makulerad_at IS NULL AND id IS NOT ? ORDER BY id", (arende_id, k["underlag_handling_id"]))]
     L += ["## Bilagor", ("; ".join(bilagor) if bilagor else "Inga."), ""]
     # Förslag till beslut om hanteringen
     L += ["## Förslag till beslut om hanteringen", "Styrelsen beslutar", ""]
@@ -360,8 +362,8 @@ def underlag_markdown(conn, arende_id, idag=None):
     rader = kronologi(conn, arende_id)
     L += ["## Datum och händelse"]
     if rader:
-        L += ["| Datum | Händelse |", "|---|---|"]
-        L += [f"| {r['datum']} | {r['text']}" + (f" ({r['diarienr']})" if r["diarienr"] else "") + " |" for r in rader]
+        # En rad per händelse: PDF-skrivaren gör text, inte tabeller.
+        L += [f"- {r['datum']} {r['text']}" + (f" ({r['diarienr']})" if r["diarienr"] else "") for r in rader]
     else:
         L += ["Inga handlingar eller händelser än."]
     L += [""]
