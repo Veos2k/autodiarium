@@ -402,6 +402,53 @@ CREATE TABLE IF NOT EXISTS arende_inbjudan (
     PRIMARY KEY (arende_id, anvandare_id)
 );
 
+-- Klagomål till huvudmannen (användaren 2026-11-10, skollagen 4 kap. 7-8 §§). Ett klagomål är ett ärende av typen
+-- KLAGOMAL, och den här raden håller processen: vad klagomålet gäller, vem som bereder det, jäv, rektors yttrande och
+-- beslutet. Handlingarna i klagomålet ligger som vanliga handlingar i ärendet.
+CREATE TABLE IF NOT EXISTS klagomal (
+    arende_id INTEGER PRIMARY KEY REFERENCES arende(id),
+    vad TEXT NOT NULL DEFAULT '',          -- vad klagomålet gäller, till exempel ämnet eller enheten
+    enhet TEXT NOT NULL DEFAULT '',        -- skolenhet
+    arskurs TEXT NOT NULL DEFAULT '',
+    kanal TEXT NOT NULL DEFAULT '',        -- hur klagomålet kom in (mejl, brev, webb, telefon)
+    kontakt TEXT NOT NULL DEFAULT '',      -- hur klaganden nås. Aldrig namn i det öppna diariet
+    inkom_at TEXT,                         -- när klagomålet kom till huvudmannen
+    bekraftad_at TEXT,                     -- när klaganden fick kvitto (4 kap. 8 §)
+    beredare_id INTEGER REFERENCES anvandare(id),
+    jav TEXT,                              -- JSON: [{"namn": ..., "skal": ...}] ledamöter som inte deltar
+    jav_kontrollerat_at TEXT,              -- när jävet kontrollerades (också när svaret blev "inget jäv")
+    underlag_handling_id INTEGER REFERENCES handling(id),  -- underlaget till styrelsen, som handling
+    yttrande_begart_at TEXT,               -- när rektors yttrande begärdes
+    yttrande_senast TEXT,                  -- sista dag för yttrandet
+    yttrande_at TEXT,                      -- när yttrandet kom in
+    beslut_typ TEXT,                       -- INGA_BRISTER eller BRIST
+    beslut_at TEXT,
+    beslut_motivering TEXT,
+    aterkoppling_at TEXT,                  -- när klaganden fick det skriftliga beskedet
+    atgardad_at TEXT,                      -- när rektorn har åtgärdat och återrapporterat
+    skapad_at TEXT NOT NULL
+);
+
+-- De numrerade frågorna till rektor (a, b, c ... som i underlaget till styrelsen), med rektors svar.
+CREATE TABLE IF NOT EXISTS klagomal_fraga (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    arende_id INTEGER NOT NULL REFERENCES arende(id),
+    nr TEXT NOT NULL,                      -- a, b, c ...
+    text TEXT NOT NULL,
+    svar TEXT,
+    svar_at TEXT
+);
+
+-- Kronologin i ärendet utöver handlingarna: vad som hände och när. handling_id när händelsen är en handling i diariet.
+CREATE TABLE IF NOT EXISTS klagomal_handelse (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    arende_id INTEGER NOT NULL REFERENCES arende(id),
+    datum TEXT NOT NULL,                   -- ÅÅÅÅ-MM-DD
+    text TEXT NOT NULL,
+    handling_id INTEGER REFERENCES handling(id),
+    skapad_at TEXT NOT NULL
+);
+
 -- Anmälningar och larm till huvudmannen (användaren 2026-10-24 kväll, docs/plan/2026-10-24_natt_huvudman_larm.md).
 -- sort: KRANKNING (rektorns anmälan, skollagen 6 kap. 10 §), FRANVARO (7 kap. 19 a §) eller LARM (elevhälsan eller
 -- rektorn larmar om ett allvarligt elevärende; skal är skälet ur eht.LARM_SKAL). Huvudmannen (roll HUVUDMAN) ser bara

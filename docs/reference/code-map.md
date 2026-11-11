@@ -45,6 +45,7 @@ pyproject.toml, uv.lock the package, its commands and the exact library versions
 | `diagram.py` | Server-side SVG charts (bar, line, donut), no JS; WCAG-accessible with titles and data tables |
 | `beslutsvy.py` | The data for the decision page: the request, the AI's assessment, pages and masking boxes |
 | `eht.py` | EHT version 2 routes: the task forms (`/eht/arenden/{id}/uppgifter/{uid}`), their effects (notify the principal, mail the governing body, measures become tasks), and the student and staff cards |
+| `klagomal.py` | Klagomål till huvudmannen (skollagen 4 kap. 7–8 §§): the steps (kvitto, beredare, jäv, frågor till rektor, yttrande, underlag, beslut, besked, åtgärd), the board memo (`underlag_markdown`, saved as an upprättad handling), and the lists for the rektor and the board |
 | `eht_ai.py` | The AI fills in the student-case task forms as drafts (on request and at night); a person reviews and submits |
 | `eht_utkast.py` | A report from `/anmal` waits as working material (table `anmal_utkast`, at most 24 hours) until the reporter opens the link in the e-mail and sends it, as it is or changed (2026-11-01) |
 | `eht_vanlig.py` | A single kränkning the reporter handles alone (skollagen 6 kap. 10 §, 2026-11-01): the next step (`kontrollera`), the warning about repetition (`andra_anmalningar`, the reporter decides), the move to the student health team and the principal (`till_elevhalsan`), and the case closing by itself when everything is there and it has stopped (`avsluta`) |

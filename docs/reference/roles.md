@@ -9,7 +9,7 @@ Every person who logs in has one role. The role decides which pages they see and
 | Registrar | `ADMIN` | Registrator | The person who keeps the diarium: registration, requests, operator details, fees, delegation, plan, law wiki |
 | Decision-maker | `BESLUTSFATTARE` | Beslutsfattare | The principal (*rektor*) or the head of the operator |
 | Student health team | `EHT` | Elevhälsoteamet | Works only with student cases, in its own portal (`/eht`). Sees and decides nothing in the diarium |
-| Governing body | `HUVUDMAN` | Huvudmannen | The person at the operator (*huvudman*) who receives the principal's reports. Sees the reports and alarms sent to the governing body, at `/huvudman`: what, when and how far the school has come, never names or free text; and the student cases at `/elevarenden`, readable only when closed and anonymized |
+| Governing body | `HUVUDMAN` | Huvudmannen | The person at the operator (*huvudman*) who receives the principal's reports. Sees the reports and alarms sent to the governing body, at `/huvudman`: what, when and how far the school has come, never names or free text; the student cases at `/elevarenden`, readable only when closed and anonymized; and the klagomål to the governing body at `/klagomal`, where the board also notes jäv, requests the rektor's statement, writes the board memo and records the decision (skollagen 4 kap. 7–8 §§) |
 | Auditor | `REVISOR` | Revisor | Checks the log. Can search and browse the register entries, except student cases and their documents (those only at `/elevarenden`, anonymized when closed); opens a file only with a stated reason, which is logged. Cannot change anything. |
 
 The AI assistant has **no role** in the web interface. It works only through the [MCP tools](mcp-tools.md), and it
@@ -84,8 +84,9 @@ the student health team or the principal can raise an alarm about a serious case
 account it sees, at `/huvudman`: the kind of report or the alarm's reason, the case number, when it happened, what it
 concerns, whether the investigation has started, the school's steps and whether the case is closed. It never sees
 names, free text, documents or participants; to know more it asks the principal. It can mark a report as read; the
-principal sees that in the case. Every other page sends a `HUVUDMAN` user to `/huvudman`, and every other API route
-answers 403 (`HUVUDMAN_VAGAR` in `auth.py`).
+principal sees that in the case. The klagomål pages `/klagomal` and `/klagomal/{id}`, and their API routes, are open to the
+role as well. Every other page sends a `HUVUDMAN` user to `/huvudman`, and every other API route answers 403
+(`HUVUDMAN_VAGAR` in `auth.py`).
 
 Since 2026-10-25 ([plan](../plan/2026-10-25_larm_anonyma_elevarenden_statistik.md)):
 

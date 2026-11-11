@@ -1,0 +1,417 @@
+"""Klagomål till huvudmannen (skollagen 4 kap. 7 och 8 §§, användaren 2026-11-10).
+
+Ett klagomål är ett ärende av typen KLAGOMAL. Ärendet håller handlingarna; den här modulen håller processen omkring dem:
+kvittot till klaganden, beredaren, jävet, frågorna till rektor, yttrandet, underlaget till styrelsen, beslutet och
+återkopplingen. Underlaget skrivs som markdown och sparas som en upprättad handling i ärendet, så att det finns i diariet.
+
+Rektorns steg: kvittera, utreda, yttrandet till styrelsen, åtgärda och återrapportera, återkoppla till klaganden.
+Huvudmannens steg: ta emot, utse beredare, kontrollera jäv, begära yttrande, fatta beslut, ge skriftligt besked.
+"""
+from __future__ import annotations
+
+import json
+from datetime import datetime, timedelta
+
+from .db import logg
+
+TYP = "KLAGOMAL"
+BESLUT = {"INGA_BRISTER": "Inga brister", "BRIST": "Brist konstaterad"}
+
+# Stegen i processen: nyckel, text, vem som gör det, och när det räknas som klart.
+STEG = (
+    ("emot", "Ta emot och diarieföra klagomålet", "HUVUDMAN", "alltid"),
+    ("kvittera", "Kvittera klaganden", "HUVUDMAN", "bekraftad_at"),
+    ("beredare", "Utse den som bereder ärendet", "HUVUDMAN", "beredare_id"),
+    ("jav", "Kontrollera jäv", "HUVUDMAN", "jav"),
+    ("yttrande", "Begära yttrande från rektor", "HUVUDMAN", "yttrande_begart_at"),
+    ("svar", "Rektors yttrande till styrelsen", "REKTOR", "yttrande_at"),
+    ("underlag", "Ta fram underlag till styrelsen", "HUVUDMAN", "underlag_handling_id"),
+    ("beslut", "Fatta beslut", "HUVUDMAN", "beslut_at"),
+    ("besked", "Skriftligt besked till klaganden", "HUVUDMAN", "aterkoppling_at"),
+    ("atgard", "Åtgärda och återrapportera", "REKTOR", "atgardad_at"),
+)
+
+
+def _nu():
+    from .service import stockholm_now
+    return stockholm_now()
+
+
+def finns(conn, arende_id):
+    return conn.execute("SELECT 1 FROM klagomal WHERE arende_id = ?", (arende_id,)).fetchone() is not None
+
+
+def oppna(conn, arende_id, aktor=("SYSTEM", None), **falt):
+    """Skapa processen för ett klagomål. Gör inget om den redan finns."""
+    if finns(conn, arende_id):
+        return hamta(conn, arende_id)
+    a = conn.execute("SELECT typ, oppnad_at FROM arende WHERE id = ?", (arende_id,)).fetchone()
+    if a is None:
+        raise LookupError("ärendet finns inte")
+    if a["typ"] != TYP:
+        raise ValueError("Ärendet är inte ett klagomål.")
+    nu = _nu().isoformat()
+    with conn:
+        conn.execute(
+            "INSERT INTO klagomal (arende_id, vad, enhet, arskurs, kanal, kontakt, inkom_at, skapad_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (arende_id, falt.get("vad", ""), falt.get("enhet", ""), falt.get("arskurs", ""), falt.get("kanal", ""),
+             falt.get("kontakt", ""), falt.get("inkom_at") or a["oppnad_at"], nu))
+        logg(conn, aktor[0], "CREATE", "klagomal", arende_id, efter=json.dumps(falt, ensure_ascii=False),
+             aktor_id=aktor[1])
+    return hamta(conn, arende_id)
+
+
+def hamta(conn, arende_id):
+    r = conn.execute("SELECT * FROM klagomal WHERE arende_id = ?", (arende_id,)).fetchone()
+    if r is None:
+        return None
+    k = dict(r)
+    try:
+        k["jav_lista"] = json.loads(k["jav"] or "[]")
+    except ValueError:
+        k["jav_lista"] = []
+    k["fragor"] = [dict(f) for f in conn.execute(
+        "SELECT * FROM klagomal_fraga WHERE arende_id = ? ORDER BY id", (arende_id,))]
+    return k
+
+
+def uppdatera(conn, arende_id, aktor=("ANVANDARE", None), **falt):
+    """Ändra uppgifterna om klagomålet. Bara kända fält, och allt loggas."""
+    tillatna = ("vad", "enhet", "arskurs", "kanal", "kontakt", "inkom_at", "beredare_id",
+                "yttrande_senast", "beslut_motivering")
+    nya = {k: v for k, v in falt.items() if k in tillatna}
+    if not nya:
+        return {}
+    fore = conn.execute(f"SELECT {', '.join(nya)} FROM klagomal WHERE arende_id = ?", (arende_id,)).fetchone()
+    if fore is None:
+        raise LookupError("klagomålet finns inte")
+    with conn:
+        conn.execute("UPDATE klagomal SET " + ", ".join(f"{k} = ?" for k in nya) + " WHERE arende_id = ?",
+                     (*nya.values(), arende_id))
+        logg(conn, aktor[0], "UPDATE", "klagomal", arende_id,
+             fore=json.dumps(dict(fore), ensure_ascii=False), efter=json.dumps(nya, ensure_ascii=False),
+             aktor_id=aktor[1])
+    return nya
+
+
+def _satt(conn, arende_id, kolumn, varde, aktor, orsak=None):
+    with conn:
+        conn.execute(f"UPDATE klagomal SET {kolumn} = ? WHERE arende_id = ?", (varde, arende_id))
+        logg(conn, aktor[0], "UPDATE", "klagomal", arende_id, efter=json.dumps({kolumn: varde}, ensure_ascii=False),
+             orsak=orsak, aktor_id=aktor[1])
+
+
+def kvittera(conn, arende_id, aktor=("ANVANDARE", None), nar=None):
+    """Klaganden har fått ett kvitto på att klagomålet tagits emot (4 kap. 8 § skollagen)."""
+    _satt(conn, arende_id, "bekraftad_at", nar or _nu().isoformat(), aktor, orsak="Kvitto till klaganden")
+    return hamta(conn, arende_id)
+
+
+def begar_yttrande(conn, arende_id, senast=None, aktor=("ANVANDARE", None)):
+    """Huvudmannen begär rektors yttrande (4 kap. 8 §): skyndsam utredning, med ett datum."""
+    nu = _nu()
+    if not senast:
+        senast = (nu + timedelta(days=14)).date().isoformat()
+    with conn:
+        conn.execute("UPDATE klagomal SET yttrande_begart_at = ?, yttrande_senast = ? WHERE arende_id = ?",
+                     (nu.isoformat(), senast, arende_id))
+        logg(conn, aktor[0], "UPDATE", "klagomal", arende_id,
+             efter=json.dumps({"yttrande_begart_at": nu.isoformat(), "yttrande_senast": senast}, ensure_ascii=False),
+             orsak="Yttrande begärt från rektor", aktor_id=aktor[1])
+    return hamta(conn, arende_id)
+
+
+def yttrande_inkommet(conn, arende_id, aktor=("ANVANDARE", None), nar=None):
+    _satt(conn, arende_id, "yttrande_at", nar or _nu().isoformat(), aktor, orsak="Rektors yttrande inkommet")
+    return hamta(conn, arende_id)
+
+
+def beslut(conn, arende_id, typ, motivering="", aktor=("ANVANDARE", None)):
+    """Styrelsens beslut: inga brister, eller brist konstaterad med uppdrag att åtgärda (4 kap. 7 §)."""
+    if typ not in BESLUT:
+        raise ValueError("Välj ett beslut i listan.")
+    if typ == "BRIST" and not (motivering or "").strip():
+        raise ValueError("Skriv vad bristen består i, så att rektorn vet vad som ska åtgärdas.")
+    with conn:
+        conn.execute("UPDATE klagomal SET beslut_typ = ?, beslut_motivering = ?, beslut_at = ? WHERE arende_id = ?",
+                     (typ, (motivering or "").strip(), _nu().isoformat(), arende_id))
+        logg(conn, aktor[0], "UPDATE", "klagomal", arende_id,
+             efter=json.dumps({"beslut_typ": typ, "motivering": (motivering or "")[:2000]}, ensure_ascii=False),
+             orsak="Beslut i klagomålet", aktor_id=aktor[1])
+    return hamta(conn, arende_id)
+
+
+def aterkoppla(conn, arende_id, aktor=("ANVANDARE", None), nar=None):
+    _satt(conn, arende_id, "aterkoppling_at", nar or _nu().isoformat(), aktor, orsak="Skriftligt besked till klaganden")
+
+
+def atgardad(conn, arende_id, aktor=("ANVANDARE", None), nar=None):
+    _satt(conn, arende_id, "atgardad_at", nar or _nu().isoformat(), aktor, orsak="Rektorn har åtgärdat och återrapporterat")
+
+
+def jav_kontrollera(conn, arende_id, aktor=("ANVANDARE", None)):
+    """Jävet är kontrollerat. Antecknas också när svaret är att ingen ledamot har jäv."""
+    _satt(conn, arende_id, "jav_kontrollerat_at", _nu().isoformat(), aktor, orsak="Jäv kontrollerat")
+
+
+def jav_lagg_till(conn, arende_id, namn, skal, aktor=("ANVANDARE", None)):
+    """En ledamot som inte deltar i beredning eller beslut, och varför."""
+    k = hamta(conn, arende_id)
+    if k is None:
+        raise LookupError("klagomålet finns inte")
+    namn, skal = (namn or "").strip(), (skal or "").strip()
+    if not namn:
+        raise ValueError("Skriv namnet på den som inte deltar.")
+    lista = k["jav_lista"] + [{"namn": namn[:120], "skal": skal[:300]}]
+    _satt(conn, arende_id, "jav", json.dumps(lista, ensure_ascii=False), aktor, orsak="Jäv antecknat")
+    _satt(conn, arende_id, "jav_kontrollerat_at", _nu().isoformat(), aktor, orsak="Jäv kontrollerat")
+
+
+def jav_ta_bort(conn, arende_id, index, aktor=("ANVANDARE", None)):
+    k = hamta(conn, arende_id)
+    if k is None:
+        raise LookupError("klagomålet finns inte")
+    lista = k["jav_lista"]
+    if not (0 <= index < len(lista)):
+        raise ValueError("Posten finns inte.")
+    lista.pop(index)
+    _satt(conn, arende_id, "jav", json.dumps(lista, ensure_ascii=False), aktor, orsak="Jäv borttaget")
+
+
+def fraga_lagg_till(conn, arende_id, text, aktor=("ANVANDARE", None)):
+    """En numrerad fråga till rektor (a, b, c ...), som i underlaget till styrelsen."""
+    text = (text or "").strip()
+    if not text:
+        raise ValueError("Skriv frågan.")
+    n = conn.execute("SELECT COUNT(*) FROM klagomal_fraga WHERE arende_id = ?", (arende_id,)).fetchone()[0]
+    nr = chr(ord("a") + n) if n < 26 else str(n + 1)
+    with conn:
+        conn.execute("INSERT INTO klagomal_fraga (arende_id, nr, text) VALUES (?, ?, ?)", (arende_id, nr, text[:1000]))
+        logg(conn, aktor[0], "CREATE", "klagomal_fraga", arende_id,
+             efter=json.dumps({"nr": nr, "text": text[:1000]}, ensure_ascii=False), aktor_id=aktor[1])
+    return nr
+
+
+def fraga_svara(conn, arende_id, fraga_id, svar, aktor=("ANVANDARE", None)):
+    svar = (svar or "").strip()
+    with conn:
+        conn.execute("UPDATE klagomal_fraga SET svar = ?, svar_at = ? WHERE id = ? AND arende_id = ?",
+                     (svar, _nu().isoformat(), fraga_id, arende_id))
+        logg(conn, aktor[0], "UPDATE", "klagomal_fraga", fraga_id, efter=json.dumps({"svar": svar[:2000]},
+                                                                                     ensure_ascii=False),
+             aktor_id=aktor[1])
+
+
+def fraga_ta_bort(conn, arende_id, fraga_id, aktor=("ANVANDARE", None)):
+    with conn:
+        conn.execute("DELETE FROM klagomal_fraga WHERE id = ? AND arende_id = ?", (fraga_id, arende_id))
+        logg(conn, aktor[0], "DELETE", "klagomal_fraga", fraga_id, aktor_id=aktor[1])
+
+
+def handelse(conn, arende_id, datum, text, handling_id=None, aktor=("ANVANDARE", None)):
+    """En rad i kronologin, utöver handlingarna i ärendet."""
+    if not (text or "").strip():
+        raise ValueError("Skriv vad som hände.")
+    with conn:
+        conn.execute("INSERT INTO klagomal_handelse (arende_id, datum, text, handling_id, skapad_at) "
+                     "VALUES (?, ?, ?, ?, ?)", (arende_id, datum, text.strip()[:500], handling_id, _nu().isoformat()))
+        logg(conn, aktor[0], "CREATE", "klagomal_handelse", arende_id,
+             efter=json.dumps({"datum": datum, "text": text[:500]}, ensure_ascii=False), aktor_id=aktor[1])
+
+
+def kronologi(conn, arende_id):
+    """Datum och händelse: handlingar i ärendet och de antecknade händelserna, i tidsordning."""
+    from .service import diarienummer
+    rader = []
+    for h in conn.execute(
+            "SELECT id, lopnr, COALESCE(inkom_at, upprattad_at) AS datum, beskrivning, riktning FROM handling "
+            "WHERE arende_id = ? AND gallrad_at IS NULL AND makulerad_at IS NULL", (arende_id,)):
+        rader.append({"datum": (h["datum"] or "")[:10], "text": h["beskrivning"] or "Handling",
+                      "handling_id": h["id"], "diarienr": diarienummer(h["lopnr"])})
+    for e in conn.execute("SELECT * FROM klagomal_handelse WHERE arende_id = ?", (arende_id,)):
+        rader.append({"datum": (e["datum"] or "")[:10], "text": e["text"], "handling_id": e["handling_id"],
+                      "diarienr": ""})
+    return sorted(rader, key=lambda r: (r["datum"] or "", r["text"]))
+
+
+def lage(conn, arende_id):
+    """Stegen med läge: (nyckel, text, vem, klar, datum)."""
+    k = hamta(conn, arende_id)
+    if k is None:
+        return []
+    ut = []
+    for nyckel, text, vem, villkor in STEG:
+        if nyckel == "emot":
+            klar, datum = True, k["inkom_at"]
+        elif nyckel == "jav":
+            # Jäv är kontrollerat när någon har kvitterat det, också när svaret blev "inget jäv".
+            klar, datum = bool(k["jav_kontrollerat_at"]), k["jav_kontrollerat_at"]
+        elif nyckel == "atgard":
+            if k.get("beslut_typ") != "BRIST":
+                continue  # bara när styrelsen har konstaterat en brist
+            klar, datum = bool(k["atgardad_at"]), k["atgardad_at"]
+        else:
+            klar, datum = bool(k[villkor]), k[villkor]
+        ut.append((nyckel, text, vem, klar, datum))
+    return ut
+
+
+def nasta_steg(conn, arende_id):
+    for nyckel, text, vem, klar, _datum in lage(conn, arende_id):
+        if not klar:
+            return nyckel, text, vem
+    return None, None, None
+
+
+def att_gora_rektor(conn):
+    """Klagomål där rektorn har något att göra: yttrandet till styrelsen, eller att åtgärda en brist."""
+    ut = []
+    for r in conn.execute(
+            "SELECT a.id, a.arende_nr, a.oppnad_at, k.yttrande_begart_at, k.yttrande_at, k.yttrande_senast, "
+            "k.beslut_typ, k.atgardad_at, k.vad FROM klagomal k JOIN arende a ON a.id = k.arende_id "
+            "WHERE a.status <> 'AVSLUTAD' ORDER BY a.id"):
+        if r["yttrande_begart_at"] and not r["yttrande_at"]:
+            ut.append({"arende_id": r["id"], "arende_nr": r["arende_nr"], "sort": "Yttrande",
+                       "text": "Rektors yttrande till styrelsen", "senast": r["yttrande_senast"],
+                       "sedan": r["yttrande_begart_at"], "lank": f"/arenden/{r['id']}#klagomal"})
+        elif r["beslut_typ"] == "BRIST" and not r["atgardad_at"]:
+            ut.append({"arende_id": r["id"], "arende_nr": r["arende_nr"], "sort": "Åtgärda",
+                       "text": "Åtgärda det styrelsen har beslutat och återrapportera", "senast": None,
+                       "sedan": r["oppnad_at"], "lank": f"/arenden/{r['id']}#klagomal"})
+    return ut
+
+
+def for_huvudman(conn):
+    """Klagomålen till styrelsen, med läget."""
+    ut = []
+    for r in conn.execute("SELECT k.*, a.arende_nr, a.rubrik, a.oppnad_at, a.status FROM klagomal k "
+                          "JOIN arende a ON a.id = k.arende_id ORDER BY a.id DESC"):
+        rad = dict(r)
+        nyckel, text, vem = nasta_steg(conn, r["arende_id"])
+        rad["nasta"] = text
+        rad["nasta_vem"] = vem
+        ut.append(rad)
+    return ut
+
+
+def _datum(v):
+    return (v or "")[:10]
+
+
+def underlag_markdown(conn, arende_id, idag=None):
+    """Underlaget till styrelsen, med samma rubriker som dokumentet användaren förberedde 2026-11-05."""
+    from .service import diarienummer
+    k = hamta(conn, arende_id)
+    a = conn.execute("SELECT * FROM arende WHERE id = ?", (arende_id,)).fetchone()
+    if k is None or a is None:
+        raise LookupError("klagomålet finns inte")
+    h = conn.execute("SELECT varde FROM installning WHERE nyckel = 'huvudman_namn'").fetchone()
+    huvudman = h["varde"] if h else "Huvudmannen"
+    idag = idag or _nu().date().isoformat()
+    L = [f"# Underlag till styrelsen – klagomål", "",
+         f"{huvudman}. Styrelsen i rollen som huvudman.", "",
+         f"Underlag daterat {idag}", "", f"## {a['rubrik']}", "",
+         f"Ärende: {a['arende_nr']}. Klagomål till huvudmannen, inkom {_datum(k['inkom_at'])}"
+         + (f" via {k['kanal']}" if k["kanal"] else "") + ".", ""]
+    L += [f"Vad det gäller: {k['vad'] or '[ … ]'}"
+          + (f", {k['enhet']}" if k["enhet"] else "") + (f", årskurs {k['arskurs']}" if k["arskurs"] else "") + ".", ""]
+    # Status
+    nyckel, text, vem = nasta_steg(conn, arende_id)
+    status = "Klar" if not nyckel else f"Nästa steg: {text} ({'rektorn' if vem == 'REKTOR' else 'styrelsen'})"
+    if k["beslut_typ"]:
+        status = BESLUT[k["beslut_typ"]] + (f", {_datum(k['beslut_at'])}" if k["beslut_at"] else "")
+    L += ["## Status", status, ""]
+    # Beredning och jäv
+    beredare = ""
+    if k["beredare_id"]:
+        b = conn.execute("SELECT namn FROM anvandare WHERE id = ?", (k["beredare_id"],)).fetchone()
+        beredare = b["namn"] if b else ""
+    L += ["## Beredning", beredare or "Inte utsedd. Föreslås på mötet.", ""]
+    L += ["## Jäv"]
+    if k["jav_lista"]:
+        L += [f"{j['namn']} deltar inte i beredning, bedömning eller beslut"
+              + (f": {j['skal']}" if j.get("skal") else "") + "." for j in k["jav_lista"]]
+    else:
+        L += ["Ingen ledamot har anmält jäv."]
+    L += [""]
+    # Bilagor
+    bilagor = [f"{diarienummer(x['lopnr'])} {x['beskrivning']}" for x in conn.execute(
+        "SELECT id, lopnr, beskrivning FROM handling WHERE arende_id = ? AND gallrad_at IS NULL "
+        "AND makulerad_at IS NULL ORDER BY id", (arende_id,))]
+    L += ["## Bilagor", ("; ".join(bilagor) if bilagor else "Inga."), ""]
+    # Förslag till beslut om hanteringen
+    L += ["## Förslag till beslut om hanteringen", "Styrelsen beslutar", ""]
+    att = []
+    if k["jav_lista"]:
+        att.append("att notera att " + ", ".join(j["namn"] for j in k["jav_lista"])
+                   + " inte deltar i beredning eller beslut i ärendet")
+    if not k["beredare_id"]:
+        att.append("att utse [ … ] att bereda ärendet och lägga fram förslag till beslut")
+    if k["yttrande_begart_at"] and not k["yttrande_at"]:
+        att.append("att ge rektor i uppdrag att lämna yttrandet"
+                   + (f" senast {_datum(k['yttrande_senast'])}" if k["yttrande_senast"] else ""))
+    att.append("att ärendet avgörs [ på styrelsemöte / per capsulam ] när yttrandet och beredningen är klara")
+    L += [f"- {x}" for x in att] + ["", "Förslaget gäller bara hur ärendet ska hanteras. Förslag i sak tas fram av den som "
+                                     "bereder ärendet.", ""]
+    # Bakgrund och kronologi
+    if k["vad"]:
+        L += ["## Bakgrund", k["vad"], ""]
+    rader = kronologi(conn, arende_id)
+    L += ["## Datum och händelse"]
+    if rader:
+        L += ["| Datum | Händelse |", "|---|---|"]
+        L += [f"| {r['datum']} | {r['text']}" + (f" ({r['diarienr']})" if r["diarienr"] else "") + " |" for r in rader]
+    else:
+        L += ["Inga handlingar eller händelser än."]
+    L += [""]
+    # Rektors yttrande
+    L += ["## Rektors yttrande"]
+    if k["yttrande_at"]:
+        L += [f"Yttrandet kom in {_datum(k['yttrande_at'])}. Det ligger som handling i ärendet.", ""]
+    else:
+        L += ["Yttrandet har inte kommit in." + (f" Det begärdes {_datum(k['yttrande_begart_at'])}"
+                                                 + (f", senast {_datum(k['yttrande_senast'])}." if k["yttrande_senast"] else ".")
+                                                 if k["yttrande_begart_at"] else ""), ""]
+    # Frågorna till rektor
+    if k["fragor"]:
+        L += ["## Frågor till rektor"]
+        for f in k["fragor"]:
+            L += [f"{f['nr']}. {f['text']}", f"   Svar: {f['svar'] or '[ … ]'}", ""]
+    # Beslut
+    L += ["## Beslut"]
+    if k["beslut_typ"]:
+        L += [f"{BESLUT[k['beslut_typ']]}, {_datum(k['beslut_at'])}.", k["beslut_motivering"] or "", ""]
+    else:
+        L += ["Inte beslutat. Två alternativ: inga brister, eller brist konstaterad med uppdrag till rektor att "
+              "åtgärda och återrapportera (skollagen 4 kap. 7 §).", ""]
+    L += ["## Nästa steg"]
+    if k["aterkoppling_at"]:
+        L += [f"Klaganden fick det skriftliga beskedet {_datum(k['aterkoppling_at'])}."]
+    else:
+        L += ["Klaganden får ett skriftligt besked med motivering när styrelsen har beslutat (skollagen 4 kap. 8 §)."]
+    if k["beslut_typ"] == "BRIST":
+        L += [f"Rektorn ska åtgärda och återrapportera. "
+              + (f"Klart {_datum(k['atgardad_at'])}." if k["atgardad_at"] else "Det återstår.")]
+    L += ["", f"Underlaget innehåller inga namn på klagande, elever eller lärare.", ""]
+    return "\n".join(L)
+
+
+def skapa_underlag(conn, store, arende_id, user, aktor=None):
+    """Skriv underlaget som en upprättad handling i ärendet, så att det finns i diariet."""
+    from .intake import ingest
+    from .service import handling_koppla, pdf_fran_markdown
+    text = underlag_markdown(conn, arende_id)
+    a = conn.execute("SELECT arende_nr FROM arende WHERE id = ?", (arende_id,)).fetchone()
+    data = pdf_fran_markdown(text, sidfot=f"Underlag till styrelsen · {a['arende_nr']}")
+    hid = ingest(conn, store, data, f"underlag_styrelsen_{a['arende_nr']}.pdf", "application/pdf",
+                 aktor=("ANVANDARE", str(user["id"])), kanal="EGEN")
+    handling_koppla(conn, hid, arende_id, aktor=("ANVANDARE", str(user["id"])))
+    with conn:
+        conn.execute("UPDATE handling SET riktning = 'UPPRATTAD', beskrivning = ?, upprattad_av = ?, "
+                     "allman_status = 'ALLMAN', process_kod = COALESCE(process_kod, '9.9') WHERE id = ?",
+                     (f"Underlag till styrelsen – {a['arende_nr']}", user.get("namn") or "", hid))
+        conn.execute("UPDATE klagomal SET underlag_handling_id = ? WHERE arende_id = ?", (hid, arende_id))
+        logg(conn, "ANVANDARE", "UPDATE", "klagomal", arende_id, efter=json.dumps({"underlag_handling_id": hid}),
+             orsak="Underlag till styrelsen skapat", aktor_id=str(user["id"]))
+    return hid

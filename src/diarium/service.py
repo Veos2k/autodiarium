@@ -4764,7 +4764,9 @@ def arende_ta_bort(conn, arende_id, aktor=("ANVANDARE", None)):
     if a["typ"] in BEGARAN_TYPER:
         raise ValueError("En begäran tas inte bort här. Makulera den i stället, så att numret och skälet står kvar.")
     # Det som bara hör till strukturen får tas bort. Allt annat som pekar på ärendet är en egen process: då stoppar vi.
-    struktur = {"arende_deltagare", "arende_uppgift", "arende_inbjudan", "arende_forslag", "handelse_arende"}
+    struktur = {"arende_deltagare", "arende_uppgift", "arende_inbjudan", "arende_forslag", "handelse_arende",
+                # Klagomålsprocessen hör till strukturen. Ett beslut i den stoppar borttagningen (se nedan).
+                "klagomal", "klagomal_fraga", "klagomal_handelse"}
     barn = {r[2] for r in conn.execute("PRAGMA foreign_key_list(handling)").fetchall() if r[2] == "arende"}
     tabeller = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()}
     for tabell in sorted(tabeller):
@@ -4780,6 +4782,11 @@ def arende_ta_bort(conn, arende_id, aktor=("ANVANDARE", None)):
         if tabell not in struktur:
             raise ValueError(f"Ärendet har en {tabell.replace('_', ' ')} som hör till ett eget flöde. "
                              "Ta hand om den först, eller avsluta ärendet i stället.")
+    # Ett beslut i ett klagomål är styrelsens, inte strukturen: det tas inte bort här.
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'klagomal'").fetchone():
+        k = conn.execute("SELECT beslut_typ FROM klagomal WHERE arende_id = ?", (arende_id,)).fetchone()
+        if k is not None and k["beslut_typ"]:
+            raise ValueError("Styrelsen har beslutat i klagomålet. Beslutet tas inte bort med ärendet.")
     handlingar = [r[0] for r in conn.execute("SELECT id FROM handling WHERE arende_id = ?", (arende_id,))]
     with conn:
         conn.execute("UPDATE handling SET arende_id = NULL WHERE arende_id = ?", (arende_id,))

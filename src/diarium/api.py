@@ -1592,6 +1592,11 @@ async def arende_ny(request: Request):
                     raise HTTPException(400, "Tiden kan inte vara i framtiden.", headers={"X-Fel-Falt": "kannedom_at"})
             aid = arende_skapa(conn, rubrik, typ=typ, process_kod=None, aktor=("ANVANDARE", str(user["id"])),
                                allvar=allvar, kannedom=kannedom)
+            if typ == "KLAGOMAL":
+                # Klagomålet får sin process direkt, så att kvittot och yttrandet kan göras på en gång
+                # (skollagen 4 kap. 8 §, användaren 2026-11-10).
+                from . import klagomal as _klagomal
+                _klagomal.oppna(conn, aid, aktor=("ANVANDARE", str(user["id"])))
         except ValueError as e:
             raise HTTPException(400, _rubrik_fel(e))
         if hid:
@@ -2096,6 +2101,270 @@ async def arende_ta_bort_endpoint(request: Request, id: int):
                                             if antal else "Det fanns inga handlingar i det."))
         return Response(content=json.dumps({"ok": True, "handlingar": antal}), media_type="application/json",
                         headers=kvitto(svar, **{"HX-Redirect": "/"}))
+    finally:
+        conn.close()
+
+
+# --- Klagomål till huvudmannen (skollagen 4 kap. 7 och 8 §§, användaren 2026-11-10) ---------------------------------
+
+_KLAGOMAL_ROLES = ("ADMIN", "BESLUTSFATTARE", "HUVUDMAN", "SYSADMIN")
+
+
+def _klagomal_jour(conn, arende_id):
+    """Klagomålet, eller 404. Ser till att processen finns för ärenden som skapades före den här funktionen."""
+    from . import klagomal
+    if not klagomal.finns(conn, arende_id):
+        try:
+            klagomal.oppna(conn, arende_id)
+        except (LookupError, ValueError):
+            raise HTTPException(404, "Klagomålet finns inte.")
+    return klagomal.hamta(conn, arende_id)
+
+
+@app.post("/api/klagomal/{arende_id}/falt")
+async def klagomal_falt(request: Request, arende_id: int):
+    """Uppgifterna om klagomålet: vad det gäller, enhet, årskurs, kanal, kontakt och beredare."""
+    from . import klagomal
+    user = require_role(request, *_KLAGOMAL_ROLES)
+    form = await request.form()
+    conn = get_db()
+    try:
+        _klagomal_jour(conn, arende_id)
+        falt = {k: str(form.get(k, "")).strip()[:200] for k in ("vad", "enhet", "arskurs", "kanal", "kontakt")
+                if k in form}
+        if "yttrande_senast" in form:
+            falt["yttrande_senast"] = str(form.get("yttrande_senast", "")).strip()[:10] or None
+        if "beredare_id" in form:
+            val = str(form.get("beredare_id", "")).strip()
+            falt["beredare_id"] = int(val) if val.isdecimal() else None
+        try:
+            klagomal.uppdatera(conn, arende_id, aktor=("ANVANDARE", str(user["id"])), **falt)
+        except LookupError:
+            raise HTTPException(404, "Klagomålet finns inte.")
+        return Response(content=json.dumps({"ok": True}), media_type="application/json",
+                        headers=kvitto("Klart. Uppgifterna är sparade.", **{"HX-Refresh": "true"}))
+    finally:
+        conn.close()
+
+
+@app.post("/api/klagomal/{arende_id}/steg")
+async def klagomal_steg(request: Request, arende_id: int):
+    """Ett steg i klagomålsprocessen: kvittot, jävet, yttrandet, underlaget, beslutet, beskedet eller åtgärden."""
+    from . import klagomal
+    user = require_role(request, *_KLAGOMAL_ROLES)
+    form = await request.form()
+    steg = str(form.get("steg", "")).strip()
+    aktor = ("ANVANDARE", str(user["id"]))
+    conn = get_db()
+    try:
+        _klagomal_jour(conn, arende_id)
+        if steg == "kvittera":
+            klagomal.kvittera(conn, arende_id, aktor=aktor)
+            svar = "Klart. Klaganden har fått ett kvitto."
+        elif steg == "jav_kontrollera":
+            klagomal.jav_kontrollera(conn, arende_id, aktor=aktor)
+            svar = "Klart. Jävet är kontrollerat."
+        elif steg == "begar_yttrande":
+            senast = str(form.get("yttrande_senast", "")).strip()[:10] or None
+            klagomal.begar_yttrande(conn, arende_id, senast=senast, aktor=aktor)
+            svar = "Klart. Yttrandet är begärt från rektor."
+        elif steg == "yttrande":
+            klagomal.yttrande_inkommet(conn, arende_id, aktor=aktor)
+            svar = "Klart. Rektors yttrande är registrerat som inkommet."
+        elif steg == "underlag":
+            try:
+                klagomal.skapa_underlag(conn, get_store(), arende_id, user, aktor=aktor)
+            except LookupError:
+                raise HTTPException(404, "Klagomålet finns inte.")
+            svar = "Klart. Underlaget till styrelsen är sparat som handling i ärendet."
+        elif steg == "beslut":
+            try:
+                klagomal.beslut(conn, arende_id, str(form.get("beslut_typ", "")).strip(),
+                                str(form.get("beslut_motivering", "")), aktor=aktor)
+            except ValueError as e:
+                raise HTTPException(400, str(e), headers={"X-Fel-Falt": "beslut_typ"})
+            svar = "Klart. Beslutet är sparat."
+        elif steg == "aterkoppling":
+            klagomal.aterkoppla(conn, arende_id, aktor=aktor)
+            svar = "Klart. Klaganden har fått det skriftliga beskedet."
+        elif steg == "atgardad":
+            klagomal.atgardad(conn, arende_id, aktor=aktor)
+            svar = "Klart. Åtgärden är återrapporterad."
+        else:
+            raise HTTPException(400, "Okänt steg.")
+        return Response(content=json.dumps({"ok": True}), media_type="application/json",
+                        headers=kvitto(svar, **{"HX-Refresh": "true"}))
+    finally:
+        conn.close()
+
+
+@app.post("/api/klagomal/{arende_id}/fraga")
+async def klagomal_fraga(request: Request, arende_id: int):
+    """En fråga till rektor, numrerad a, b, c ..."""
+    from . import klagomal
+    user = require_role(request, *_KLAGOMAL_ROLES)
+    form = await request.form()
+    conn = get_db()
+    try:
+        _klagomal_jour(conn, arende_id)
+        try:
+            nr = klagomal.fraga_lagg_till(conn, arende_id, str(form.get("text", "")), aktor=("ANVANDARE", str(user["id"])))
+        except ValueError as e:
+            raise HTTPException(400, str(e), headers={"X-Fel-Falt": "text"})
+        return Response(content=json.dumps({"ok": True, "nr": nr}), media_type="application/json",
+                        headers=kvitto(f"Klart. Fråga {nr} är tillagd.", **{"HX-Refresh": "true"}))
+    finally:
+        conn.close()
+
+
+@app.post("/api/klagomal/{arende_id}/fraga/{fraga_id}/svar")
+async def klagomal_fraga_svar(request: Request, arende_id: int, fraga_id: int):
+    """Rektors svar på en fråga."""
+    from . import klagomal
+    user = require_role(request, *_KLAGOMAL_ROLES)
+    form = await request.form()
+    conn = get_db()
+    try:
+        klagomal.fraga_svara(conn, arende_id, fraga_id, str(form.get("svar", "")),
+                             aktor=("ANVANDARE", str(user["id"])))
+        return Response(content=json.dumps({"ok": True}), media_type="application/json",
+                        headers=kvitto("Klart. Svaret är sparat.", **{"HX-Refresh": "true"}))
+    finally:
+        conn.close()
+
+
+@app.post("/api/klagomal/{arende_id}/fraga/{fraga_id}/ta-bort")
+async def klagomal_fraga_ta_bort(request: Request, arende_id: int, fraga_id: int):
+    from . import klagomal
+    user = require_role(request, *_KLAGOMAL_ROLES)
+    conn = get_db()
+    try:
+        klagomal.fraga_ta_bort(conn, arende_id, fraga_id, aktor=("ANVANDARE", str(user["id"])))
+        return Response(content=json.dumps({"ok": True}), media_type="application/json",
+                        headers=kvitto("Klart. Frågan är borttagen.", **{"HX-Refresh": "true"}))
+    finally:
+        conn.close()
+
+
+@app.post("/api/klagomal/{arende_id}/jav")
+async def klagomal_jav(request: Request, arende_id: int):
+    """En ledamot som inte deltar i beredning eller beslut, och varför."""
+    from . import klagomal
+    user = require_role(request, *_KLAGOMAL_ROLES)
+    form = await request.form()
+    conn = get_db()
+    try:
+        _klagomal_jour(conn, arende_id)
+        try:
+            klagomal.jav_lagg_till(conn, arende_id, str(form.get("namn", "")), str(form.get("skal", "")),
+                                   aktor=("ANVANDARE", str(user["id"])))
+        except ValueError as e:
+            raise HTTPException(400, str(e), headers={"X-Fel-Falt": "namn"})
+        return Response(content=json.dumps({"ok": True}), media_type="application/json",
+                        headers=kvitto("Klart. Jävet är antecknat.", **{"HX-Refresh": "true"}))
+    finally:
+        conn.close()
+
+
+@app.post("/api/klagomal/{arende_id}/jav/{index}/ta-bort")
+async def klagomal_jav_ta_bort(request: Request, arende_id: int, index: int):
+    from . import klagomal
+    user = require_role(request, *_KLAGOMAL_ROLES)
+    conn = get_db()
+    try:
+        try:
+            klagomal.jav_ta_bort(conn, arende_id, index, aktor=("ANVANDARE", str(user["id"])))
+        except ValueError as e:
+            raise HTTPException(404, str(e))
+        return Response(content=json.dumps({"ok": True}), media_type="application/json",
+                        headers=kvitto("Klart. Posten är borttagen.", **{"HX-Refresh": "true"}))
+    finally:
+        conn.close()
+
+
+@app.post("/api/klagomal/{arende_id}/handelse")
+async def klagomal_handelse(request: Request, arende_id: int):
+    """En rad i kronologin, utöver handlingarna."""
+    from . import klagomal
+    user = require_role(request, *_KLAGOMAL_ROLES)
+    form = await request.form()
+    datum = str(form.get("datum", "")).strip()[:10] or _time.strftime("%Y-%m-%d")
+    conn = get_db()
+    try:
+        _klagomal_jour(conn, arende_id)
+        try:
+            klagomal.handelse(conn, arende_id, datum, str(form.get("text", "")), aktor=("ANVANDARE", str(user["id"])))
+        except ValueError as e:
+            raise HTTPException(400, str(e), headers={"X-Fel-Falt": "text"})
+        return Response(content=json.dumps({"ok": True}), media_type="application/json",
+                        headers=kvitto("Klart. Händelsen är tillagd i kronologin.", **{"HX-Refresh": "true"}))
+    finally:
+        conn.close()
+
+
+@app.post("/api/arenden/{id}/bilaga")
+async def arende_bilaga(request: Request, id: int):
+    """Ladda upp en fil till ärendet: den blir en handling i diariet och kopplas till ärendet."""
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE", "HUVUDMAN", "SYSADMIN")
+    form = await request.form()
+    fil = form.get("file")
+    if not fil or not hasattr(fil, "read"):
+        raise HTTPException(400, "Välj en fil.")
+    data = await fil.read(MAX_FIL + 1)
+    if len(data) > MAX_FIL:
+        raise HTTPException(413, f"Filen är för stor. Största tillåtna storlek är {MAX_FIL // 1_000_000} MB.")
+    if not data:
+        raise HTTPException(400, "Filen är tom.")
+    conn = get_db()
+    try:
+        a = conn.execute("SELECT status FROM arende WHERE id = ?", (id,)).fetchone()
+        if a is None:
+            raise HTTPException(404, "Ärendet finns inte.")
+        if a["status"] == "AVSLUTAD":
+            raise HTTPException(409, "Ärendet är avslutat. Det går inte att lägga till handlingar i det.")
+        from .intake import ingest
+        from .service import handling_koppla
+        try:
+            hid = ingest(conn, get_store(), data, fil.filename or "bilaga", fil.content_type or "application/octet-stream",
+                         aktor=("ANVANDARE", str(user["id"])), kanal="UPLOAD")
+            handling_koppla(conn, hid, id, aktor=("ANVANDARE", str(user["id"])))
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        return JSONResponse({"handling_id": hid},
+                            headers=kvitto("Klart. Filen är registrerad och ligger i ärendet.",
+                                           **{"HX-Refresh": "true"}))
+    finally:
+        conn.close()
+
+
+@app.post("/api/arenden/{id}/koppla-handling")
+async def arende_koppla_handling(request: Request, id: int):
+    """Koppla en handling som redan finns i diariet till ärendet (diarienummer eller id)."""
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE", "HUVUDMAN", "SYSADMIN")
+    form = await request.form()
+    nyckel = str(form.get("handling", "")).strip()
+    conn = get_db()
+    try:
+        a = conn.execute("SELECT status FROM arende WHERE id = ?", (id,)).fetchone()
+        if a is None:
+            raise HTTPException(404, "Ärendet finns inte.")
+        if a["status"] == "AVSLUTAD":
+            raise HTTPException(409, "Ärendet är avslutad. Det går inte att lägga till handlingar i det.")
+        from .service import handling_koppla
+        rad = None
+        if nyckel.isdecimal() and len(nyckel) <= 6:
+            rad = conn.execute("SELECT id FROM handling WHERE id = ?", (int(nyckel),)).fetchone()
+        if rad is None and nyckel:
+            siffror = "".join(c for c in nyckel if c.isdigit())
+            if len(siffror) >= 5:
+                rad = conn.execute(
+                    "SELECT id FROM handling WHERE lopnr IS NOT NULL AND CAST(substr(lopnr, 6) AS INTEGER) = ? "
+                    "AND gallrad_at IS NULL ORDER BY id DESC LIMIT 1", (int(siffror[-5:]),)).fetchone()
+        if rad is None:
+            raise HTTPException(400, "Hittar ingen handling med det numret.", headers={"X-Fel-Falt": "handling"})
+        handling_koppla(conn, rad["id"], id, aktor=("ANVANDARE", str(user["id"])))
+        return Response(content=json.dumps({"ok": True, "handling_id": rad["id"]}), media_type="application/json",
+                        headers=kvitto("Klart. Handlingen ligger nu i ärendet.", **{"HX-Refresh": "true"}))
     finally:
         conn.close()
 

@@ -350,6 +350,12 @@
 </section>
 </details>
 
+{% if klagomal %}
+{% with k = klagomal.k, arende_id = klagomal.arende_id, arende_nr = klagomal.arende_nr, laget = klagomal.laget,
+        kronologi = klagomal.kronologi, beslut_typer = klagomal.beslut_typer, idag = klagomal.idag,
+        kan_redigera = klagomal.kan_redigera, tider = klagomal.tider %}{% include "_klagomal.html" %}{% endwith %}
+{% endif %}
+
 {% if user.roll in ("ADMIN", "SYSADMIN") %}
 {# Ärendet är en struktur, inte en handling: det går att ta bort direkt, och handlingarna ligger kvar i diariet
    (användaren 2026-11-10). #}

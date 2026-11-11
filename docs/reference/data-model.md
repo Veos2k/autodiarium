@@ -507,3 +507,29 @@ All columns: `id`, `koll_id`, `sida`, `kalla`, `andringar_json`, `gammal_text`, 
 Approved wiki pages. They replace the shipped page with the same id.
 
 All columns: `sida`, `text`, `godkand_at`, `godkand_av`, `forslag_id`
+
+### `klagomal`
+
+The process around a klagomål to the huvudman (skollagen 4 kap. 7–8 §§). One row per case of type `KLAGOMAL`; the case itself is in `arende`, and the documents are ordinary `handling` rows linked to it.
+
+| Column | Meaning |
+|---|---|
+| `arende_id` | The case (primary key) |
+| `vad`, `enhet`, `arskurs`, `kanal`, `kontakt` | What the complaint is about, the school unit, the year group, how it came in, and how the complainant can be reached. Never names in the open diary |
+| `inkom_at` | When the complaint reached the huvudman |
+| `bekraftad_at` | When the complainant got a receipt (4 kap. 8 §) |
+| `beredare_id` | The person who prepares the case for the board |
+| `jav`, `jav_kontrollerat_at` | JSON list of board members who do not take part (name and reason), and when jäv was checked (also when the answer was "no one") |
+| `yttrande_begart_at`, `yttrande_senast`, `yttrande_at` | When the rektor's statement was requested, the deadline, and when it came in |
+| `underlag_handling_id` | The board memo, as an upprättad handling in the case |
+| `beslut_typ`, `beslut_at`, `beslut_motivering` | `INGA_BRISTER` or `BRIST`, with the reasoning. A BRIST needs a motivering |
+| `aterkoppling_at`, `atgardad_at` | When the complainant got the written answer, and when the rektor had fixed the fault and reported back |
+
+### `klagomal_fraga`
+
+The numbered questions to the rektor (`nr` = a, b, c …), with `svar` and `svar_at`.
+
+### `klagomal_handelse`
+
+The chronology in a klagomål, besides the documents: `datum`, `text` and `handling_id` when the event is a document in the diary.
+

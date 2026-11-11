@@ -205,6 +205,14 @@ def att_gora(conn, user, now=None):
             continue
         ut.append(("samla", f"Uppgift i ärende {u['arende_nr']}: {u['text']}",
                    f"/arenden/{u['arende_id']}#uppgifter-lista", tid, prio, f"u{u['id']}"))
+    # Klagomål där rektorn har något att göra (skollagen 4 kap. 8 §, användaren 2026-11-10): yttrandet till styrelsen,
+    # eller att åtgärda det styrelsen har beslutat.
+    from .klagomal import att_gora_rektor
+    if roll in ("ADMIN", "BESLUTSFATTARE"):
+        for k in att_gora_rektor(conn):
+            ut.append(("prova", f"Klagomål {k['arende_nr']}: {k['text']}"
+                                + (f" senast {k['senast']}" if k["senast"] else ""),
+                       k["lank"], "", 0, f"k{k['arende_id']}"))
     if huvudman:
         # Som Att granska (användaren 2026-10-24 kväll): hur många som väntar, och en länk till listan på Idag. Id:t
         # har den senaste uppgiften, så att en ny anmälan mejlas (epostnotis) men samma lista inte mejlas igen.
@@ -551,6 +559,16 @@ KLART_API = [
     ("POST", r"/api/arenden/\d+/lank/\d+/ta-bort", "Klart. Kopplingen är borttagen."),
     ("POST", r"/api/arenden/\d+/ta-bort-handling", "Klart. Handlingen är borttagen ur ärendet. Den finns kvar i diariet."),
     ("POST", r"/api/arenden/\d+/ta-bort", "Klart. Ärendet är borttaget. Handlingarna ligger kvar i diariet."),
+    ("POST", r"/api/arenden/\d+/bilaga", "Klart. Filen är registrerad och ligger i ärendet."),
+    ("POST", r"/api/arenden/\d+/koppla-handling", "Klart. Handlingen ligger nu i ärendet."),
+    ("POST", r"/api/klagomal/\d+/falt", "Klart. Uppgifterna är sparade."),
+    ("POST", r"/api/klagomal/\d+/steg", "Klart. Steget är sparat."),
+    ("POST", r"/api/klagomal/\d+/fraga", "Klart. Frågan är tillagd."),
+    ("POST", r"/api/klagomal/\d+/fraga/\d+/svar", "Klart. Svaret är sparat."),
+    ("POST", r"/api/klagomal/\d+/fraga/\d+/ta-bort", "Klart. Frågan är borttagen."),
+    ("POST", r"/api/klagomal/\d+/jav", "Klart. Jävet är antecknat."),
+    ("POST", r"/api/klagomal/\d+/jav/\d+/ta-bort", "Klart. Posten är borttagen."),
+    ("POST", r"/api/klagomal/\d+/handelse", "Klart. Händelsen är tillagd i kronologin."),
     ("POST", r"/api/lagwiki/kontrollera", "Diariet hämtar lagtexten nu och jämför den med wikin. Det tar någon minut."),
     ("POST", r"/granskning/spara", "Klart. Granskningsbedömningen är sparad i loggen."),
     ("POST", r"/api/begaran/\d+/gdpr-forlang", "Klart. Tiden är förlängd med två månader. Skicka mallen Vi behöver mer tid till personen."),

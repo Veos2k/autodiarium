@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Klagomål - Autodiarium{% endblock %}
+{% block heading %}Klagomål{% endblock %}
+{% block content %}
+<nav class="flikar" aria-label="Huvudmannens sidor">
+<a href="/huvudman">Anmälningar och larm</a> <a href="/klagomal" class="aktiv">Klagomål</a> <a href="/elevarenden">Elevärenden</a>
+</nav>
+<section class="kort">
+<h2>Klagomål till huvudmannen</h2>
+<p class="ledtext">Huvudmannen ska ta emot och utreda klagomål mot utbildningen, bekräfta dem, utreda skyndsamt och
+återkoppla till den som klagat (skollagen 4 kap. 8 §). Ett klagomål som styrelsen behöver behandla tas upp på ett
+styrelsemöte.</p>
+{% if rader %}
+<table class="kortlista">
+    <thead><tr><th scope="col">Ärende</th><th scope="col">Vad det gäller</th><th scope="col">Inkom</th>
+        <th scope="col">Nästa steg</th><th scope="col">Läge</th></tr></thead>
+    <tbody>
+    {% for r in rader %}
+        <tr>
+            <td><a href="/klagomal/{{ r.arende_id }}">{{ r.arende_nr }}</a></td>
+            <td>{{ r.rubrik }}{% if r.vad and r.vad != r.rubrik %}<br><small>{{ r.vad }}</small>{% endif %}</td>
+            <td>{{ r.inkom_at | dag }}</td>
+            <td>{{ r.nasta or "Klart" }}{% if r.nasta_vem %} <small>({{ "styrelsen" if r.nasta_vem == "HUVUDMAN" else "rektorn" }})</small>{% endif %}</td>
+            <td>{% if r.beslut_typ %}<span class="badge {{ 'badge-varning' if r.beslut_typ == 'BRIST' else 'badge-ok' }}">{{ beslut_typer[r.beslut_typ] }}</span>{% else %}<span class="badge">Pågår</span>{% endif %}</td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p>Det finns inga klagomål än.</p>
+{% endif %}
+</section>
+{% endblock %}

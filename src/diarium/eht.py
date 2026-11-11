@@ -3,6 +3,7 @@
 Vägarna ligger under /eht och /api/eht, så att EHT-grinden (auth.EHT_VAGAR) släpper in dem utan ändring.
 Rektorn (BESLUTSFATTARE) och elevhälsoteamet (EHT) arbetar här; ingen annan roll (E1).
 """
+import datetime as _dt
 import json
 import re
 from datetime import date, datetime, timedelta
@@ -1223,6 +1224,51 @@ def register(app):
         try:
             rader = [huvudman_rad(conn, r) for r in conn.execute("SELECT * FROM huvudman_anmalan ORDER BY id DESC LIMIT 500")]
             html = render_template("huvudman.html", {"active": "huvudman", "user": user, "rader": rader})
+            return Response(html, media_type="text/html")
+        finally:
+            conn.close()
+
+    @app.get("/klagomal")
+    async def klagomal_lista(request: Request):
+        """Klagomålen till huvudmannen: vad de gäller och var de står (skollagen 4 kap. 8 §, användaren 2026-11-10)."""
+        from . import klagomal as _kl
+        user = require_role(request, "HUVUDMAN", "ADMIN", "SYSADMIN")
+        conn = get_db()
+        try:
+            rader = _kl.for_huvudman(conn)
+            html = render_template("klagomal_lista.html", {"active": "klagomal", "user": user, "rader": rader,
+                                                           "beslut_typer": _kl.BESLUT})
+            return Response(html, media_type="text/html")
+        finally:
+            conn.close()
+
+    @app.get("/klagomal/{arende_id}")
+    async def klagomal_sida(request: Request, arende_id: int):
+        """Ett klagomål för huvudmannen."""
+        from . import klagomal as _kl
+        user = require_role(request, "HUVUDMAN", "ADMIN", "SYSADMIN")
+        conn = get_db()
+        try:
+            if not _kl.finns(conn, arende_id):
+                raise HTTPException(404, "Klagomålet finns inte.")
+            k = _kl.hamta(conn, arende_id)
+            a = conn.execute("SELECT arende_nr, rubrik, status FROM arende WHERE id = ?", (arende_id,)).fetchone()
+            if a is None:
+                raise HTTPException(404, "Klagomålet finns inte.")
+            ansvariga = [dict(r) for r in conn.execute(
+                "SELECT id, namn FROM anvandare WHERE aktiv = 1 AND roll IN ('SYSADMIN', 'ADMIN', 'BESLUTSFATTARE') "
+                "ORDER BY namn")]
+            html = render_template("klagomal_sida.html", {
+                "active": "klagomal", "user": user, "arende": dict(a), "ansvariga": ansvariga,
+                "klagomal": {
+                    "k": k, "arende_id": arende_id, "arende_nr": a["arende_nr"],
+                    "laget": _kl.lage(conn, arende_id), "kronologi": _kl.kronologi(conn, arende_id),
+                    "beslut_typer": _kl.BESLUT, "idag": _dt.date.today().isoformat(), "kan_redigera": True,
+                    "tider": [("Kvitterat", k["bekraftad_at"]), ("Yttrande begärt", k["yttrande_begart_at"]),
+                              ("Yttrande inkommet", k["yttrande_at"]), ("Beslut", k["beslut_at"]),
+                              ("Besked till klaganden", k["aterkoppling_at"]), ("Åtgärdat", k["atgardad_at"])],
+                },
+            })
             return Response(html, media_type="text/html")
         finally:
             conn.close()
