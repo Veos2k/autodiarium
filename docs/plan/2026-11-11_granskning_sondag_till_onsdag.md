@@ -23,10 +23,10 @@ skrev koden, nu på en starkare modell.
 | `service.py` (bevarandetid, ta bort ärende) | +120 | Granskad. Fynd F1–F8 |
 | `db.py` (tabeller, migreringar) | +51 | Granskad. Inga egna fynd |
 | `auth.py` (`HUVUDMAN_VAGAR`) | liten | Granskad. Ser rätt ut, se F9 om vad vägarna släpper in |
-| `api.py` | +361 | Granskad. Fynd F9–F11 ska prövas |
-| `ui.py`, `guide.py`, `eht.py`, mallar, `app.js`, `app.css` | cirka 400 | Läst. Fynd F12–F15 ska prövas |
-| `klagomal.py` | 431 (ny) | **Inte granskad** |
-| `_klagomal.html`, `klagomal_lista.html`, `klagomal_sida.html` | cirka 250 | **Inte granskad** |
+| `api.py` | +361 | Granskad och prövad. Fynd F9–F11, F17 |
+| `ui.py`, `guide.py`, `eht.py`, mallar, `app.js`, `app.css` | cirka 400 | Granskad och prövad. Fynd F12–F14 |
+| `klagomal.py` | 431 (ny) | Granskad och prövad. Fynd F18–F27 |
+| `_klagomal.html`, `klagomal_lista.html`, `klagomal_sida.html` | cirka 250 | Granskad. Fynd F19, F21, F27 |
 | `earkiv.py`, `agent.py`, `idag.py`, övriga små ändringar | små | **Inte granskad** |
 | Testerna (`test_klagomal.py`, `test_arende_gallring.py` med flera) | – | **Inte granskad** (regel T1–T4) |
 | Dokumentationen (`http-api.md`, `data-model.md`, `roles.md`, `admin.md`) | – | **Inte granskad** |
@@ -41,19 +41,30 @@ Allvar: **A** = kan förstöra eller visa uppgifter fel, rätta först. **B** = 
 |---|---|---|---|---|
 | F1 | A | `service.arende_ta_bort`, `POST /api/arenden/{id}/ta-bort` | Ett elevärende (KRANKNING, ELEVHALSA, FRANVARO) går att ta bort helt, med deltagare, elevnamn och ifyllda uppgifter. Det är dokumentation som skollagen kräver. Spärrarna gäller bara begäran, anmälan till huvudmannen och klagomål med beslut | Ja: 2026-0009 (KRANKNING, avslutat, 2 deltagare, 4 uppgifter) togs bort i kopian |
 | F2 | A | samma | Ärendenumret återanvänds. När det nyaste ärendet tas bort får nästa ärende samma nummer. Loggen i demon visar det: 2026-0030 skapades (id 30), togs bort, och gavs till id 31. PLAN.md säger "never reused" | Ja, i demons logg |
-| F3 | B | samma | `arende_lank` (`from_id`, `till_id`) finns inte i spärrlistan. Ett länkat ärende ger ett databasfel (500) i stället för ett svar. `handelse_arende` i listan är ingen tabell | Läst, inte körd |
+| F3 | B | samma | `arende_lank` (`from_id`, `till_id`) finns inte i spärrlistan. Ett länkat ärende ger fel 500 i stället för ett svar, från båda hållen. `handelse_arende` i listan är ingen tabell | Ja, prov via HTTP |
 | F4 | B | `service.arende_gallringstid` | Kontrollen "bevaras för alltid" körs bara i en gren. Ett ärende där alla handlingar bevaras för alltid får 7 år. En handling utan process (inget datum) räknas inte som bevarad, fast den aldrig gallras | Läst |
 | F5 | B | `service.arende_bevaras_till_uppdatera` | Har ett eget `with conn:` inne i anroparens transaktion. Den yttre ändringen kan sparas innan loggraden är skriven | Läst |
 | F6 | B | `service.arende_gallringstid`, commit 563a358 | En begäran får bevarandetid från de handlingar som begärs ut. De hör till andra ärenden. 2026-0029 visar "för alltid". `earkiv.py` räknar inte på samma sätt | Ja, i demon |
 | F7 | B | elevärenden | Ärenden med process 3.3 (10 år, eller för alltid) visar nu 7 år, eftersom processen på ärendet inte längre räknas. I demon: 3 ARENDE, 1 ELEVHALSA, 1 PERSONAL. Granskningen 2026-10-21 (K4) rättade just detta | Ja, i demon. Se fråga 1 |
 | F8 | C | `service.arende_andra` | Rester efter att processen togs bort: `process_kod = None` och kod som aldrig körs | Läst |
-| F9 | A? | `POST /api/arenden/{id}/bilaga`, `/koppla-handling` | Rollerna HUVUDMAN och SYSADMIN får lägga handlingar i **vilket ärende som helst**, inte bara i klagomål. `koppla-handling` tar ett id: pröva om huvudmannen kan dra in en handling som den inte får se, och sedan läsa den på klagomålssidan | **Ska prövas** |
-| F10 | B | `koppla-handling` | Sökningen på diarienummer tar bara de fem sista siffrorna och väljer den nyaste. Fel handling när numret finns i flera år. Makulerade handlingar utesluts inte, och inte gallrade när man anger id | **Ska prövas** |
+| F9 | A | `POST /api/arenden/{id}/bilaga`, `/koppla-handling`, `auth.HUVUDMAN_VAGAR` | Huvudmannen får lägga handlingar i **vilket ärende som helst**, och flytta **vilken handling som helst** med dess id. I provet flyttade huvudmannen handling 14 (kränkningsutredning, OSL 23:2 st.2) från ärende 4 till ett klagomål. Beskrivningen syntes sedan på huvudmannens sida och kom med i underlaget. Det gamla ärendets bevarandetid räknades inte om. Rättning: huvudmannen får bara ladda upp nya filer, och bara i klagomål. Att koppla en handling som redan finns kräver ADMIN eller BESLUTSFATTARE | Ja, prov via HTTP |
+| F10 | B | `koppla-handling` | Fem siffror eller färre tolkas först som id, inte som löpnummer (`00070` ger handling med id 70). Diarienummer söks bara på de fem sista siffrorna, utan år, och den nyaste väljs. Med id utesluts inte gallrade och makulerade handlingar | Läst mot demodata (`lopnr` = `ÅÅÅÅ-NNNNN`) |
 | F11 | C | `koppla-handling` | Texten "Ärendet är avslutad." ska vara "avslutat". Felsvaren i `bilaga` saknar `X-Fel-Falt` | Läst |
-| F12 | B | `ui.py`, ärendesidan | `klagomal.oppna()` körs när sidan **visas** (GET). Då skriver också en revisor som bara tittar. Pröva vem loggraden får som aktör | **Ska prövas** |
-| F13 | B | `arende.html` | Rutan "Ta bort ärendet" ligger inne i ett villkor för ADMIN och BESLUTSFATTARE, men kräver ADMIN eller SYSADMIN. Pröva vilka som ser knappen, och om elevärenden visar den | **Ska prövas** |
-| F14 | B | `handling.html`, `api.handling_spara` | En handling som både saknar process och har ett AI-larm har två knappar som skickar var sitt fält. Pröva om det då går att godkänna alls | **Ska prövas** |
-| F15 | B | `guide.ai_ko`, Idag | Kön räknar alla handlingar utan process. Är AI-stödet avstängt med flit visas en varning för alltid. Pröva mot inställningen | **Ska prövas** |
+| F12 | C | `ui.py`, ärendesidan | `klagomal.oppna()` körs när sidan visas, om raden saknas. I normalfallet skapas raden när ärendet skapas, så en revisor som tittar skriver inget (prövat). Kvar att pröva: ärende som byter typ till eller från KLAGOMAL | Delvis |
+| F13 | A | `arende.html` | Knappen **Ta bort ärendet** visas för ADMIN och SYSADMIN på alla ärendetyper, också KRANKNING, ELEVHALSA, FRANVARO och PERSONAL. Hör ihop med F1 | Ja, mot kopia av demon |
+| F14 | B | `handling.html`, `api.handling_spara` | En handling som både saknar process och har ett AI-larm går inte att godkänna utan process: varje knapp skickar bara sitt eget fält, och den andra kontrollen stoppar. Enda vägen är att välja en process först | Läst hela kodvägen |
+| F15 | – | `guide.ai_ko`, Idag | Inget fel. Kön räknar samma handlingar som AI-stödets egen kö (`service.inkorg_lista`). Varningen när AI-stödet aldrig har hörts av är beställd | Läst |
+| F17 | A | `POST /api/granska` (Godkänn markerade på Idag), `service.auto_godkann` | Kravet från 2026-11-09 (ta ställning till sekretessen när AI-stödet har larmat, och varna när processen saknas) gäller bara knappen på handlingssidan. Idag visar kryssrutan också för en handling med larm och utan process, och **Godkänn markerade** godkänner den utan varning och utan loggrad om valet. Automatiskt godkännande går förbi på samma sätt | Ja, prov via HTTP (larmet sattes med SQL i provet; det riktiga testet ska gå genom AI-stödets väg) |
+| F18 | A | `klagomal.py`: `oppna`, `uppdatera`, `jav_lagg_till`, `beslut`, `fraga_*`, `handelse` | Loggraderna innehåller namn och fri text: ledamotens namn och skälet till jävet, hur klaganden nås, motiveringen, frågor och svar. Loggen går inte att ändra, och revisorn läser den. Bryter mot regeln "inga personnamn i loggraden" (AGENTS.md avsnitt 5). Rättning: logga vilka fält som ändrades, inte innehållet | Ja, prov via HTTP |
+| F19 | B | `_klagomal.html`, `auth.HUVUDMAN_VAGAR` | Huvudmannen kan inte öppna något dokument i klagomålet. Länkarna går till `/handlingar/{id}`, som huvudmannen inte får se (303). Det gäller också underlaget till styrelsen och rektorns yttrande. En funktion utan dörr. Rättning: en egen väg som bara visar filer i handlingar som ligger i klagomålet (kräver F9 först) | Ja, prov via HTTP |
+| F20 | B, se fråga 4 | `api.py` `_KLAGOMAL_ROLES` | Alla fyra roller får göra alla steg. Rektorn kan spara styrelsens beslut om sin egen skola, ta bort styrelsens frågor och anteckna jäv. Huvudmannen kan skriva rektorns svar. `STEG` säger vem som gör vad, men inget kontrollerar det | Ja, prov via HTTP |
+| F21 | B | `api.klagomal_steg` med flera | Inga kontroller av läget: beslutet går att spara en gång till (det gamla skrivs över, loggen saknar "före"), stegen går att göra i vilken ordning som helst, och allt går att ändra i ett avslutat ärende. I mallen är "Inga brister" förvalt och sparas med ett klick, utan fråga | Ja, prov via HTTP |
+| F22 | B | `klagomal.skapa_underlag`, `underlag_markdown` | (1) Underlaget slutar med "innehåller inga namn på klagande, elever eller lärare", men det byggs av fri text: beskrivningar av handlingar, frågor, svar, motivering, händelser och jävsnamn. Påståendet kan inte hållas. (2) Handlingen får `ALLMAN`, process 9.9 och ingen bevarandetid (`bevaras_till` tomt), med SQL utan loggrad. I demon: handling 99 och 100. (3) Varje klick skapar en ny diarieförd handling; den gamla ligger kvar | Ja, i demon |
+| F23 | B | `klagomal.fraga_svara`, `fraga_ta_bort`, `api.klagomal_jav_ta_bort` | Svar på en fråga som inte finns ger 200 och en loggrad. Ta bort jäv i ett ärende som inte är ett klagomål ger fel 500 | Ja, prov via HTTP |
+| F24 | B | `klagomal.fraga_lagg_till` | Bokstaven räknas från antalet frågor. Efter en borttagen fråga får två frågor samma bokstav (a, c, d, d) | Ja, prov via HTTP |
+| F25 | B | `klagomal.for_huvudman`, `att_gora_rektor` | Ett ärende som byter typ från Klagomål står kvar i huvudmannens lista och går att öppna där | Ja, prov via HTTP |
+| F26 | B, se fråga 5 | `arende.html`, `eht.klagomal_sida` | Revisorn ser inget av klagomålsprocessen: inte på ärendesidan (rutan ligger i ett villkor för ADMIN och BESLUTSFATTARE) och inte på `/klagomal` (403) | Ja, prov via HTTP |
+| F27 | C | `_klagomal.html`, `klagomal.py`, `api.py` | Småfel: `k.tider` finns inte, så raden med datum visas aldrig. Ett formulär ligger inne i en `<p>`. Kronologin visar datum utan filtret `dag`. Datum i händelser och "yttrandet senast" kontrolleras inte. `beredare_id` kontrolleras inte mot listan. Loggen har ärendets id för nya frågor men frågans id för svar. Fliken "Anmälningar och larm" visas för ADMIN, som inte får öppna den | Läst |
 | F16 | B | `tests/test_arende_gallring.py` | En kontroll är försvagad till `kalla == "minsta" or ...`. Den döljer F4 (regel T2) | Läst |
 
 ## Frågor till användaren (inte beslutade)
@@ -66,9 +77,20 @@ Allvar: **A** = kan förstöra eller visa uppgifter fel, rätta först. **B** = 
 3. **Numret efter ett borttaget ärende.** Förslag, inte beslutat: numret används aldrig igen. En rad står kvar som
    säger att ärendet är borttaget, när och av vilken roll.
 
+4. **Vem får göra styrelsens steg i ett klagomål?** I dag får rektorn, registratorn, huvudmannen och
+   systemadministratören göra allt. Förslag, inte beslutat: styrelsens steg (kvitto, beredare, jäv, frågor, begära
+   yttrande, underlag, beslut, besked) görs av huvudmannen. Registratorn får föra in dem åt styrelsen, och det loggas.
+   Rektorn gör bara sina egna steg (svaren, yttrandet, åtgärden).
+5. **Ska revisorn se klagomålen?** I dag ser revisorn ingenting av processen. Förslag, inte beslutat: revisorn får
+   läsa, utan att ändra, som i andra ärenden.
+
 ## Logg
 
 - 2026-11-11: Modellnivå kontrollerad (STRONG). Underlaget avgränsat. `service.py`, `db.py`, `auth.py` granskade:
   F1–F8, F16. F1, F2, F6, F7 prövade mot kopian `/tmp/granska/t.db`.
 - 2026-11-11: `api.py`, `ui.py`, `guide.py`, `eht.py`, mallarna utom klagomålets, `app.js`, `app.css` lästa: F9–F15
   noterade, inte prövade än. Den här filen skapad.
+- 2026-11-11: F9, F12, F13 prövade via HTTP (tillfällig fil `tests/test_zz_prob.py`, inte incheckad, ska tas bort).
+  F9 är bekräftad och allvarlig. F14 och F17 lästa i koden. F15 var inget fel. Nästa: `klagomal.py` och dess mallar.
+- 2026-11-11: `klagomal.py`, klagomålets mallar och vägarna i `api.py` granskade och prövade via HTTP: F18–F27.
+  F3 och F17 bekräftade via HTTP. Kvar: `earkiv.py`, `agent.py`, `idag.py`, småändringar, testerna, dokumentationen.
