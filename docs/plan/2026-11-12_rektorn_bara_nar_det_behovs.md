@@ -69,6 +69,7 @@ står inte hos rektorn; lista med sekretess gör det; flyttad till honom gör de
 | Delegationsbeslutet angavs som databasens id "(handling 18)" | delegation.ref_text: diarienumret (också i beslutet om avvisning av överklagande) |
 
 Tester: tests/test_beslut_finns_ej_text.py (4, röda först). Ändrade medvetet: test_beslut_dokument, test_svarsmall_sokt.
+ea354f3: full143 grön (1737 passed), driftsatt, fyra tjänster aktiva, /halsa ok. Begäran 3 i demot är redan expedierad med den gamla texten. Begäran 2 har kvar ett sparat fält med "(sökord: anders)" från förut; det ändras om någon sparar svaret igen.
 Gamla data: kontroll_notering på begäran i demot kan redan ha sökorden från det gamla förifyllda fältet. Det fattade
 beslutet i begäran 3 (demot) har de gamla felen; det ändras inte (ett fattat beslut är en handling).
 
