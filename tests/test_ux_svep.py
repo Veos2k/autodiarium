@@ -140,3 +140,19 @@ def test_instruktionen_pa_arendet_lovar_inte_revisorn_knappar(env):
     t = _soup(client, f"/arenden/{aid}").find(id="instruktion").get_text(" ", strip=True)
     assert "Godkänn och avsluta" not in t and "Lägg till fler handlingar" not in t, t
     assert "läsa" in t, t
+
+
+
+def test_klar_begaran_har_inga_steg_kvar_och_inga_knappar_som_saknas(env):
+    """X20 (junioren jr_visuell, flöde E4): på en klar begäran stod stegen kvar, och de nämnde Markera som expedierad,
+    som bara finns under Annat sätt."""
+    client, db = env
+    logga_in(client, "ADMIN")
+    c = sqlite3.connect(db)
+    c.execute("UPDATE begaran SET status = 'EXPEDIERAD' WHERE id = 3")  # bara läget på sidan prövas här
+    c.commit()
+    c.close()
+    ins = _soup(client, "/begaran/3").select_one(".rubrik-med-hjalp")  # begäran har instruktionen bakom en ikon
+    assert ins and "Begäran är klar" in ins.get_text() and not ins.find("ol"), ins
+    ins1 = _soup(client, "/begaran/1").select_one(".rubrik-med-hjalp")
+    assert ins1.find("ol") and "Markera som expedierad" not in ins1.get_text(), ins1.get_text()

@@ -344,8 +344,8 @@ def sidtext(conn, user, sida):
                 # Svaret "inga handlingar" är sparat; den som skrev det skickar det själv (regel M1, 2026-11-12).
                 text = "Svaret att inga handlingar finns är sparat. Läs det en gång till och klicka Skicka svaret."
             elif fas == "skicka":
-                text = ("Beslutet är fattat. Skicka beslutet och handlingarna till personen på det sätt hen vill, "
-                        "och klicka Markera som expedierad.")
+                # Samma ord som knapparna i steget (UX-svepet 2026-11-13): Markera som expedierad finns bara under Annat sätt.
+                text = "Beslutet är fattat. Läs svaret till personen nedan, ändra det om du vill och skicka det."
             elif fas == "samla" and not b["antal"]:
                 text = ("Ta fram handlingarna som begärs: sök, och klicka Lägg till på varje handling som hör hit. "
                         "Fråga aldrig vem personen är eller varför hen vill ha handlingarna. När listan är klar klickar du "
@@ -397,7 +397,7 @@ _STEG = [
     (r"/begaran/\d+", ["Sök fram handlingarna som begärs och klicka Lägg till på varje.",
                         "När listan är klar: klicka Listan är klar – pröva nu.",
                         "Vill du att någon annan prövar? Välj personen under Vill du att någon annan prövar.",
-                        "När beslutet är fattat: skicka handlingarna och klicka Markera som expedierad."]),
+                        "När beslutet är fattat: läs svaret till personen och skicka det."]),
     (r"/beslut/\d+", ["Gå igenom varje handling: lämna ut, maska eller avslå.",
                   "Kryssa i att du har sökt i andra system och prövat sekretessen.",
                   "Klicka Fatta beslut. Beslutet blir en PDF.",
@@ -443,6 +443,8 @@ def instruktion(conn, user, sida):
     steg = next((s for monster, s in _STEG if re.fullmatch(monster, vag)), [])
     if vag == "/" and (user or {}).get("roll") != "ADMIN":  # Att granska finns bara för registratorn
         steg = [s for s in steg if "granska" not in s.lower() and "Spara och godkänn" not in s]
+    if re.fullmatch(r"/begaran/\d+", vag) and (bas := sidtext(conn, user, sida)) and bas.get("fas") in ("klar", "makulerad"):
+        steg = []  # en klar begäran: stegen är gjorda (junioren jr_visuell)
     if (user or {}).get("roll") == "REVISOR":  # revisorn läser: inga steg som kräver knappar hen inte har
         if vag == "/":
             steg = []
