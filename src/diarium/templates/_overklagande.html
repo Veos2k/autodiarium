@@ -100,10 +100,17 @@
 {% if o.status == "OVERKLAGAD" and o.rp.skickas_vidare %}
 {% if o.kan_besluta %}
 {{ nytt_beslut_ruta(o) }}
+{# Stegen följer läget (X25, junioren 2026-11-13): under omprövningen väntar yttrandet, och utan handlingar finns inget
+   att ompröva. #}
 <ol class="steg-lista">
-<li><strong>Ompröva beslutet</strong>, om skolan kan lämna ut mer. Det är valfritt.</li>
+{% if o.omprovning_pagar %}
+<li><strong>Fatta det nya beslutet</strong> på sidan Beslut, eller avbryt omprövningen.</li>
+<li>Sedan: <strong>skriv skolans yttrande</strong> och <strong>skapa paketet</strong>. Skicka det skyndsamt.</li>
+{% else %}
+{% if not o.utan_handlingar %}<li><strong>Ompröva beslutet</strong>, om skolan kan lämna ut mer. Det är valfritt.</li>{% endif %}
 <li><strong>Skriv skolans yttrande.</strong> Det följer med till kammarrätten.</li>
 <li><strong>Skapa paketet</strong> och skicka det skyndsamt.</li>
+{% endif %}
 </ol>
 {{ omprovning_ruta(o) }}
 {% if not o.omprovning_pagar %}

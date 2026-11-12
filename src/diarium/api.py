@@ -5028,10 +5028,19 @@ async def fel_som_sida(request: Request, exc: StarletteHTTPException):
     from .ui import render_template
     # Ett 403 säger varför, med serverns egen text när den finns (användaren 2026-10-23).
     egen = exc.detail if exc.status_code == 403 and isinstance(exc.detail, str) and exc.detail and exc.detail != "Forbidden" else None
+    # Inte "fråga registratorn" till registratorn, och inte två gånger (X24, junioren 2026-11-13).
+    roll = None
+    if exc.status_code == 403:
+        try:
+            roll = get_user(request).get("roll")
+        except Exception:
+            roll = None
+    fraga_vem = ("" if egen and "Fråga " in egen else
+                 " Behöver du den? Fråga systemadministratören." if roll == "ADMIN" else
+                 " Behöver du den? Fråga registratorn eller systemadministratören.")
     rubrik, text = {
         401: ("Du är inte inloggad", "Logga in för att se sidan."),
-        403: ("Den här sidan är inte för din roll", (egen or "Din roll får inte se den här sidan.")
-              + " Behöver du den? Fråga registratorn eller systemadministratören."),
+        403: ("Den här sidan är inte för din roll", (egen or "Din roll får inte se den här sidan.") + fraga_vem),
         404: ("Sidan finns inte.", "Kontrollera adressen, eller gå till startsidan."),
     }.get(exc.status_code, ("Något gick fel", "Försök igen. Kontakta registratorn om felet finns kvar."))
     return Response(render_template("fel.html", {"rubrik": rubrik, "text": text}), status_code=exc.status_code,

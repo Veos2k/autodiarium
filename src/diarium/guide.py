@@ -337,7 +337,8 @@ def sidtext(conn, user, sida):
             from .service import begaran_fas
             fas = begaran_fas(conn, user, b)
             if fas == "klar":
-                text = "Begäran är klar och expedierad. Inget mer att göra här."
+                # "expedierad" bara när det stämmer: ett svar som sparas skickar personen själv (X24, junioren).
+                text = "Begäran är klar. Inget mer att göra här."
             elif fas == "makulerad":
                 text = "Det här var ingen begäran. Inget mer att göra."
             elif fas == "skicka" and b["status"] == "NY" and b["ingar_av"] is not None:

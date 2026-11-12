@@ -792,6 +792,10 @@ def ar_helt_utlamnande(conn, begaran_id, beslut):
     return alla <= set(om.get("fil_ids", []))
 
 
+def _har_handlingar(conn, begaran_id):
+    return conn.execute("SELECT 1 FROM begaran_handling WHERE begaran_id = ?", (begaran_id,)).fetchone() is not None
+
+
 def starta_omprovning(conn, ov_id, user):
     """Den som får besluta börjar pröva beslutet på nytt. Maskningarna i det gällande beslutet läggs som förslag igen, så
     att rutor kan tas bort på sidan Beslut. Loggas."""
@@ -803,6 +807,8 @@ def starta_omprovning(conn, ov_id, user):
         raise ValueError("Överklagandet kom in för sent och ska avvisas. Då omprövas inte beslutet.")
     if ov["omprovning_pagar"]:
         raise ValueError("Omprövningen är redan påbörjad.")
+    if not _har_handlingar(conn, ov["begaran_id"]):
+        raise ValueError("Begäran har inga handlingar. Då finns det inget att lämna ut, och beslutet omprövas inte.")
     gammalt = _gallande_beslut(conn, ov)
     om = json.loads(gammalt["omfattning"] or "{}")
     fil_ids = [r[0] for r in conn.execute(
@@ -1089,8 +1095,10 @@ def arende_vy(conn, user, arende_id):
     d["kan_andra"] = user["roll"] in ("ADMIN", "BESLUTSFATTARE") and d["status"] == "OVERKLAGAD"
     d["kan_besluta"] = bool(user.get("kan_besluta"))
     # Ompröva beslutet: bara den som får besluta, medan överklagandet är i tid och inte avgjort.
+    # Utan handlingar i begäran finns inget att lämna ut, och sidan Beslut kräver handlingar: ingen omprövning (X25).
+    d["utan_handlingar"] = not _har_handlingar(conn, d["begaran_id"])
     d["kan_omprova"] = (d["kan_besluta"] and d["status"] in ("OVERKLAGAD", "OVERLAMNAD") and d["rp"]["skickas_vidare"]
-                        and not d["omprovning_pagar"])
+                        and not d["omprovning_pagar"] and not d["utan_handlingar"])
     d["kan_underratta"] = bool(d["kr_underrattelse"]) and (user["roll"] == "ADMIN" or d["kan_besluta"])
     d["kan_dom"] = d["status"] == "OVERLAMNAD" and (user["roll"] == "ADMIN" or bool(user.get("kan_besluta")))
     from .delegation import personer_med_ratt

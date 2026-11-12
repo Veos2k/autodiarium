@@ -219,3 +219,57 @@ def test_nytt_satt_efter_beslutet_laddar_om_svaret(env):
     r = client.post("/api/begaran/1/uppgifter", headers=_h(client), data={**f, "onskad_form": "PAPPER"})
     assert r.status_code == 200 and r.headers.get("HX-Refresh") == "true", r.headers
     assert "Här är kopior av handlingarna" in _soup(client, "/begaran/1").select_one("#svar-text").get_text()
+
+
+
+def test_403_sidan_ber_inte_registratorn_fraga_sig_sjalv(env):
+    """X24 (junioren): "Fråga registratorn" till registratorn, och samma råd två gånger."""
+    client, db = env
+    logga_in(client, "ADMIN")
+    r = client.get("/statistik", headers={"accept": "text/html"})
+    assert r.status_code == 403
+    t = BeautifulSoup(r.text, "html.parser").get_text(" ", strip=True)
+    assert "Fråga registratorn" not in t and "Fråga systemadministratören." in t, t[-400:]
+    logga_in(client, "REVISOR")
+    t = BeautifulSoup(client.get("/begaran/1", headers={"accept": "text/html"}).text, "html.parser").get_text(" ", strip=True)
+    assert t.count("Fråga ") == 1, t[-400:]
+
+
+def test_klar_begaran_sager_inte_expedierad_och_en_hamtning_ar_ental(env):
+    """X24 (junioren): "klar och expedierad" fast inget skickats; "1 hämtningar"."""
+    from diarium.guide import sidtext
+    client, db = env
+    c = sqlite3.connect(db)
+    c.row_factory = sqlite3.Row
+    c.execute("UPDATE begaran SET status = 'EXPEDIERAD' WHERE id = 3")
+    t = sidtext(c, {"roll": "ADMIN", "id": 1}, "/begaran/3")["text"]
+    c.close()
+    assert t == "Begäran är klar. Inget mer att göra här.", t
+
+
+
+def test_avslag_utan_handlingar_far_ingen_omprovning_som_leder_ingenstans(env):
+    """X25 (junioren, flöde G): ett avslag när inga handlingar fanns gick att ompröva, men sidan Beslut kräver handlingar i
+    listan och skickade tillbaka. Nu erbjuds ingen omprövning, och sidan säger varför."""
+    import datetime
+    import pymupdf as fitz
+    from test_inga_handlingar import _tom_tf
+    client, db = env
+    bid = _tom_tf(db)
+    logga_in(client, "BESLUTSFATTARE")
+    r = client.post(f"/api/begaran/{bid}/inga-handlingar", headers=_h(client), follow_redirects=False,
+                    data={"beslut": "1", "sokta": "Diariet och pärmen i expeditionen"})
+    assert r.status_code == 200, r.text
+    logga_in(client, "ADMIN")
+    d = fitz.open()
+    d.new_page().insert_text((50, 72), "Jag överklagar beslutet.")
+    idag = datetime.date.today().isoformat()
+    r = client.post(f"/api/begaran/{bid}/overklagande", files={"fil": ("overklagande.pdf", d.tobytes(), "application/pdf")},
+                    data={"kom_in": idag, "fick_del": idag, "kanal": "BREV"}, headers=_h(client), follow_redirects=False)
+    assert r.status_code == 200, r.text
+    oid, aid = r.json()["overklagande_id"], r.json()["arende_id"]
+    logga_in(client, "BESLUTSFATTARE")
+    s = _soup(client, f"/arenden/{aid}")
+    assert not s.find("form", attrs={"hx-post": f"/api/overklaganden/{oid}/omprovning"})
+    assert "Ompröva beslutet" not in s.find("ol", class_="steg-lista").get_text()
+    assert client.post(f"/api/overklaganden/{oid}/omprovning", headers=_h(client)).status_code == 400

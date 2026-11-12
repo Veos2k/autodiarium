@@ -11,7 +11,7 @@
 <ul class="lank-statistik" aria-label="Statistik">
     <li><strong>{{ stat.aktiva }}</strong> aktiva</li>
     <li><strong>{{ stat.alla - stat.aktiva }}</strong> inaktiva</li>
-    <li><strong>{{ stat.hamtningar }}</strong> hämtningar</li>
+    <li><strong>{{ stat.hamtningar }}</strong> {{ "hämtning" if stat.hamtningar == 1 else "hämtningar" }}</li>
     <li><strong>{{ stat.andel }} %</strong> av länkarna har hämtats</li>
 </ul>
 {% set ORSAK = {"SLUT": "alla hämtningar använda", "UTGANGEN": "tiden har gått ut", "ATERKALLAD": "stängd",

@@ -4853,7 +4853,12 @@ def arende_ta_bort_hinder(conn, arende_id):
         return "Ärendet har deltagare. Ta bort dem först, eller avsluta ärendet i stället."
     if conn.execute("SELECT 1 FROM arende_uppgift WHERE arende_id = ? AND klar_at IS NOT NULL", (arende_id,)).fetchone():
         return "Ärendet har en uppgift som är gjord. Avsluta ärendet i stället."
-    if conn.execute("SELECT 1 FROM arende_lank WHERE from_id = ? OR till_id = ?", (arende_id, arende_id)).fetchone():
+    lank = conn.execute("SELECT typ FROM arende_lank WHERE from_id = ? OR till_id = ? ORDER BY typ = 'RELATERAT'",
+                        (arende_id, arende_id)).fetchone()
+    if lank and lank["typ"] != "RELATERAT":
+        # Kopplingen till ett överklagande går inte att ta bort (overklagande.lankar): säg det (X24, junioren 2026-11-13).
+        return "Ärendet hör ihop med ett överklagande. Det tas inte bort."
+    if lank:
         return "Ärendet hör ihop med ett annat ärende. Ta bort kopplingen först."
     from . import klagomal
     if klagomal.paborjat(conn, arende_id):
