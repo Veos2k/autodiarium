@@ -436,7 +436,7 @@ def att_gora_rektor(conn):
         if r["yttrande_begart_at"] and not r["yttrande_at"]:
             ut.append({"arende_id": r["id"], "arende_nr": r["arende_nr"], "sort": "Yttrande",
                        "text": "Rektors yttrande till styrelsen", "senast": r["yttrande_senast"],
-                       "sedan": r["yttrande_begart_at"], "lank": f"/arenden/{r['id']}#klagomal"})
+                       "sedan": r["yttrande_begart_at"], "lank": f"/arenden/{r['id']}#klagomal-fragor"})  # rektorn svarar där
         elif r["beslut_typ"] == "BRIST" and not r["atgardad_at"]:
             ut.append({"arende_id": r["id"], "arende_nr": r["arende_nr"], "sort": "Åtgärda",
                        "text": "Åtgärda det styrelsen har beslutat och återrapportera", "senast": None,

@@ -16,7 +16,7 @@
 <p>Autodiarium kan mejla dig när något nytt väntar på dig, och påminna dig varje morgon om det som är försenat.
     Mejlet säger bara hur många saker det gäller och i vilket steg. Inga namn eller rubriker står i mejlet.</p>
 {% if notiser.adress %}<p class="ledtext">Mejlen går till <strong>{{ notiser.adress }}</strong>.</p>
-{% else %}<p class="notis" role="status">Ditt konto har ingen e-postadress. Be registratorn lägga till den.</p>{% endif %}
+{% else %}<p class="notis" role="status">Ditt konto har ingen e-postadress. Be systemadministratören lägga till den.</p>{% endif %}
 {% if not notiser.server %}<p class="notis" role="status">E-postservern är inte inställd än. Mejlen skickas när den är det.</p>{% endif %}
 <form data-autospara hx-post="/api/konto/notiser" hx-trigger="change" hx-target="#sparat-konto-notiser">
     <span id="sparat-konto-notiser" class="sparat" role="status" aria-live="polite"></span>

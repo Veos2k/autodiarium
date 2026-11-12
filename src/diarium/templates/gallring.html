@@ -8,7 +8,7 @@
 <p><small>Diariet visar bara handlingar som får gallras: det har gått minst sju år sedan de kom in eller upprättades (29 kap. 16 f § skollagen), de ingår inte i en öppen begäran, och deras behandling är inte begränsad (artikel 18). Från 2029 krävs också arkivmyndighetens gallringsbeslut för processen.</small></p>
 
 {% if not styrelsen %}
-<p class="notis varning" id="inget-beslut" role="status"><strong>Styrelsens beslut om gallring är inte underskrivet än.</strong> Inget gallras förrän det gäller. <a href="/installningar/styrdokument">Öppna styrdokumenten</a></p>
+<p class="notis varning" id="inget-beslut" role="status"><strong>Styrelsens beslut om gallring är inte underskrivet än.</strong> Inget gallras förrän det gäller. <a href="{{ '/installningar/styrdokument' if user.roll in ('ADMIN', 'SYSADMIN') or user.sysadmin else '/styrdokument' }}">Öppna styrdokumenten</a></p>
 {% endif %}
 
 <section class="kort" id="kan-gallras">

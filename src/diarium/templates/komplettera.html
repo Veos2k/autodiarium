@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Komplettera anmälan – Autodiarium{% endblock %}
+{% block title %}Komplettera anmälan - Autodiarium{% endblock %}
 {% block heading %}{% if k and k.sort == "UPPFOLJNING" %}Följ upp din anmälan{% elif k and k.sort == "UPPREPAD" %}En fråga om din anmälan{% else %}Komplettera din anmälan{% endif %}{% endblock %}
 {# Sidan bakom länken i mejlet till anmälaren (eht_komplettera.py, användaren 2026-10-26). Utan inloggning, och utan
    anmälan eller ärendet: bara frågorna (namn utbytta), datumet och numret. Fungerar utan JavaScript. #}

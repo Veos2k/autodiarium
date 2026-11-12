@@ -1,5 +1,5 @@
 {% from "_ikoner.html" import ikon %}{% from "_hjalp.html" import hjalp as hjalp_ikon %}<!DOCTYPE html>
-<html lang="sv" data-datumformat="{{ user.datumformat if user else "ISO" }}">
+<html lang="sv" data-datumformat="{{ (user.datumformat if user else "") or "ISO" }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">

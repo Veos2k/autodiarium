@@ -119,8 +119,9 @@ def att_gora(conn, user, now=None):
                 # Beslutet är fattat: registratorn och den som fattade beslutet skickar (användaren 2026-10-20).
                 if roll == "ADMIN" or b["beslutsfattare"] == str(uid):
                     # "och handlingarna" bara när något dokument följer med; ett avslag utan handlingar har bara beslutet.
-                    text = ("skicka beslutet och handlingarna, och markera som expedierad" if b["antal"]
-                            else "skicka beslutet och markera som expedierad")
+                    # Samma verb som steget och knappen på sidan (UX-svepet 2026-11-13): "expedierad" finns inte som knapp.
+                    text = ("skicka beslutet och handlingarna till personen" if b["antal"]
+                            else "skicka beslutet till personen")
                     ut.append(("skicka", f"{vad}: {text}",
                                f"/begaran/{b['id']}", tid, prio, f"b{b['id']}-skicka"))
             elif b["ingar_av"]:
@@ -204,7 +205,7 @@ def att_gora(conn, user, now=None):
                        vad + ("" if a["tilldelad_id"] else ". Ingen ansvarar för det än"),
                        f"/arenden/{a['id']}", tid, prio, f"a{a['id']}"))
     from . import eht_mallar as M
-    huvudman = []
+    huvudman, huvudman_typer = [], set()
     for u in conn.execute("SELECT u.id, u.arende_id, u.text, u.tidsmal_at, u.mall, a.arende_nr, a.typ FROM arende_uppgift u "
                           "JOIN arende a ON a.id = u.arende_id WHERE u.ansvarig = ? AND u.klar_at IS NULL "
                           "AND a.status = 'OPPEN' ORDER BY u.tidsmal_at", (uid,)):
@@ -213,6 +214,7 @@ def att_gora(conn, user, now=None):
         if u["typ"] in ELEVARENDE_TYPER:
             if u["mall"] in M.REKTORNS:
                 huvudman.append(u["id"])  # en rad: "N kränkningar att anmäla till huvudmannen", nedan
+                huvudman_typer.add(u["typ"])
                 continue
             ut.append(("eht", f"Uppgift i ärende {u['arende_nr']}: {u['text']}",
                        f"/eht/arenden/{u['arende_id']}/uppgifter/{u['id']}" if u["mall"]
@@ -240,7 +242,9 @@ def att_gora(conn, user, now=None):
         # Som Att granska (användaren 2026-10-24 kväll): hur många som väntar, och en länk till listan på Idag. Id:t
         # har den senaste uppgiften, så att en ny anmälan mejlas (epostnotis) men samma lista inte mejlas igen.
         n = len(huvudman)
-        ut.append(("eht", f"Anmäl {n} {'kränkning' if n == 1 else 'kränkningar'} till huvudmannen",
+        # "kränkning" bara när alla är kränkningar: listan kan också ha frånvaro (UX-svepet 2026-11-13).
+        ord_ = ("kränkning", "kränkningar") if huvudman_typer <= {"KRANKNING"} else ("ärende", "ärenden")
+        ut.append(("eht", f"Anmäl {n} {ord_[0] if n == 1 else ord_[1]} till huvudmannen",
                    "/#huvudman-kort", "", 0, f"huvudman{max(huvudman)}"))
     # Beslutsfattare utan delegation: begärandena syns under Allt som pågår men är inte hens att pröva.
     # Säg varför, så att listan inte bara är tom (användaren 2026-10-15).

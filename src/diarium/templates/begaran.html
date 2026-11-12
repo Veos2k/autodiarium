@@ -208,7 +208,7 @@ AI-stödet söker efter fler handlingar. Du kan lämna sidan och komma tillbaka 
 <p><strong>{% if ai_valda %}Föreslår {{ ai_valda | length }} {{ "handling" if ai_valda | length == 1 else "handlingar" }}.{% else %}Hittade inga handlingar.{% endif %}</strong>
 {# Rutan säger alltid vad AI-stödet sökte på, eller varför det inte hade något att söka på (regel L3). #}
 {% if b.ai_sokord %}AI-stödet sökte på {% for s in b.ai_sokord %}{% if kan_samla %}<a class="sokord" href="/begaran/{{ b.id }}?q={{ s | urlencode }}#sok">{{ s }}</a>{% else %}<span class="sokord">{{ s }}</span>{% endif %}{% if not loop.last %} {% endif %}{% endfor %}
-i {{ b.ai_sokplatser or "diariets uppgifter och i dokumentens text" }}.{% else %}<span id="ai-inga-sokord">AI-stödet hade inget att söka på: {{ "begäran har inget namn och ingen e-postadress" if b.arende_typ == "BEGARAN_GDPR" else "begäran säger inte vilka handlingar det gäller" }}.</span>{% endif %}</p>
+i {{ b.ai_sokplatser or "diariets uppgifter och i dokumentens text" }}.{% else %}<span id="ai-inga-sokord">AI-stödet hade inget att söka på: {{ ("begäran hade inget namn och ingen e-postadress när det sökte. Sök själv nedan" if b.sokande or b.sokande_kontakt else "begäran har inget namn och ingen e-postadress") if b.arende_typ == "BEGARAN_GDPR" else "begäran säger inte vilka handlingar det gäller" }}.</span>{% endif %}</p>
 <p class="hjalptext">{% if ai_valda %}Kontrollera förslagen i listan. Ta bort det som inte hör hit.{% elif kan_samla %}Sök själv också.{% if b.ai_sokord %} Klicka på ett sökord för att se träffarna, eller skriv egna sökord nedan.{% else %} Skriv sökord nedan.{% endif %}{% endif %}
 Sökningarna kommer med i svaret till personen.</p>
 </div>
@@ -362,7 +362,7 @@ Hämtad {{ x.antal }} av {{ x.max_antal }} {{ "gång" if x.max_antal == 1 else "
 {% if lev.kanslig %}<p class="notis varning" role="note">{{ lev.kort }} Valt sätt: {{ ONSKAD_FORMER.get(b.onskad_form, "läsa på plats") | lower }}. Du kan byta under Uppgifter om den som begär.</p>{% endif %}
 <form hx-post="/api/begaran/{{ b.id }}/skicka" hx-disabled-elt="button" id="skicka-svar">
 <p>{% if lev.steg == "REKOMMENDERAT" %}Handlingarna skickas med rekommenderat brev med mottagningsbevis. AI-stödet har skrivit brevet.{% elif lev.steg == "LEGITIMATION" %}Personen hämtar handlingarna eller läser dem på plats, mot legitimation. AI-stödet har skrivit meddelandet till personen.{% elif svar_skicka.med_lank %}AI-stödet har skrivit svaret. Personen får en egen länk och hämtar {{ "beslutet" if beslut[-1].typ == "AVSLAG" else "beslutet och handlingarna" }} där.{% else %}Personen vill läsa handlingarna på plats. AI-stödet har skrivit svaret.{% endif %}
-Läs {{ "brevet" if lev.steg == "REKOMMENDERAT" else ("meddelandet" if lev.steg == "LEGITIMATION" else "svaret") }} och ändra det om du vill. Fyll i det som står inom [hakparentes].</p>
+Läs {{ "brevet" if lev.steg == "REKOMMENDERAT" else ("meddelandet" if lev.steg == "LEGITIMATION" else "svaret") }} och ändra det om du vill. Fyll i det som står inom [hakparentes]{% if "[länken" in (svar_skicka.text or "") %}, utom länken: diariet lägger in den när du skickar{% endif %}.</p>
 <label for="svar-text">{{ "Brevet" if lev.steg == "REKOMMENDERAT" else ("Meddelandet" if lev.steg == "LEGITIMATION" else "Svaret") }} till {{ b.sokande or "personen" }}{% if svar_skicka.till %} ({{ svar_skicka.till }}){% endif %}</label>
 <textarea id="svar-text" name="text" rows="14">{{ svar_skicka.text }}</textarea>
 <p class="avgift-svar"><small><strong>Avgift i svaret:</strong> {% if svar_skicka.avgift is none %}ingen (ingen avgift är fastställd){% elif svar_skicka.avgift == 0 %}ingen{% else %}{{ "%.2f" | format(svar_skicka.avgift) | replace(".", ",") }} kr{% endif %}.
@@ -418,7 +418,8 @@ Du kan lämna sidan och komma tillbaka senare.
 Sidan uppdateras själv när AI-stödet är klart.</p>
 {% endif %}
 {# Listan och sökningen står ovanför (regel U1): här bara hur man går vidare. #}
-{% if kan_samla %}<p>Lägg till {{ "personuppgifterna om personen" if b.arende_typ == "BEGARAN_GDPR" else "det som begärs" }} i listan ovan. Då kan {{ "de" if b.arende_typ == "BEGARAN_GDPR" else "det" }} prövas.</p>
+{% if kan_samla and b.svar_utkast %}<p>Svaret är sparat. Läs det och skicka det under {{ "Inga personuppgifter finns" if b.arende_typ == "BEGARAN_GDPR" else "Inga handlingar finns" }}.</p>
+{% elif kan_samla %}<p>Lägg till {{ "personuppgifterna om personen" if b.arende_typ == "BEGARAN_GDPR" else "det som begärs" }} i listan. Då kan {{ "de" if b.arende_typ == "BEGARAN_GDPR" else "det" }} prövas.</p>
 <p class="hjalptext">Finns det inget? Välj {{ "Inga personuppgifter finns" if b.arende_typ == "BEGARAN_GDPR" else "Inga handlingar finns" }}. Då skriver du svaret till personen.</p>
 {% else %}<p>Sök efter {{ "personuppgifter om personen" if b.arende_typ == "BEGARAN_GDPR" else "det som begärs" }} och lägg till det du hittar.</p>
 <p class="knapprad"><a class="knapp" href="#sok">Sök efter handlingar</a></p>{% endif %}
@@ -442,7 +443,6 @@ Sidan uppdateras själv när AI-stödet är klart.</p>
     <p class="knapprad"><button type="submit" name="skicka" value="1" data-skicka-svar>Skicka svaret</button>
     <button type="submit" class="sekundar">Spara svaret</button></p>
 </form>
-{% if b.svar_utkast and b.kontroll_notering %}<p>Så här har vi letat: {{ b.kontroll_notering }}</p>{% endif %}
 </details>
 {% elif kan_samla %}
 {# Stängd tills man väljer den, eller tills ett svar är sparat (regel U1, 2026-11-12). Förut var den öppen så fort

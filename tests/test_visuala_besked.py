@@ -38,19 +38,21 @@ def test_idag_talar_inte_om_handlingar_som_inte_finns(env):
         _besluta(c, bid)
     admin = dict(c.execute("SELECT id, roll FROM anvandare WHERE roll = 'ADMIN' ORDER BY id").fetchone())
     skicka = {p["url"]: p["text"] for p in att_gora(c, admin) if p["fas"] == "skicka"}
-    assert "skicka beslutet och markera som expedierad" in skicka[f"/begaran/{utan}"]
+    # Ändrat medvetet (UX-svepet 2026-11-13): "markera som expedierad" fanns inte som knapp. Texten säger nu samma
+    # sak som steget Skicka: skicka till personen.
+    assert "skicka beslutet till personen" in skicka[f"/begaran/{utan}"]
     assert "handlingarna" not in skicka[f"/begaran/{utan}"], "beslutet har inga handlingar att skicka"
-    assert "skicka beslutet och handlingarna, och markera som expedierad" in skicka[f"/begaran/{med}"]
+    assert "skicka beslutet och handlingarna till personen" in skicka[f"/begaran/{med}"]
 
     logga_in(client, "ADMIN")
     soup = BeautifulSoup(client.get("/", follow_redirects=False).text, "html.parser")
     rad = soup.select_one(f'#fas-skicka a[href="/begaran/{utan}"]')
     assert rad is not None, "begäran ska stå under 4. Skicka på Idag"
     text = rad.get_text(" ", strip=True)
-    assert "skicka beslutet och markera som expedierad" in text
+    assert "skicka beslutet till personen" in text
     assert "handlingarna" not in text
     assert soup.select_one(f'#fas-skicka a[href="/begaran/{med}"]').get_text(" ", strip=True).endswith(
-        "skicka beslutet och handlingarna, och markera som expedierad")
+        "skicka beslutet och handlingarna till personen")
 
 
 def test_lanken_till_beslutet_nar_begaran_saknar_handlingar(env):

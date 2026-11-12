@@ -2929,7 +2929,7 @@ def register_ui_routes(app):
         kvar = SPARR.spärrad(adress)
         if kvar:
             return fel(f"För många felaktiga försök. Vänta {max(1, kvar // 60)} minuter och försök igen. "
-                       "Har du glömt koden? Kontakta registratorn.", 429)
+                       "Har du glömt koden? Kontakta systemadministratören.", 429)
         conn = get_db()
         try:
             row = fran_kod(conn, token)
@@ -2939,7 +2939,7 @@ def register_ui_routes(app):
                     with conn:
                         logg(conn, "SYSTEM", "INLOGG_SPARRAD", kanal="webb", efter=json.dumps({"adress": adress}))
                 return fel("Koden stämmer inte. Kontrollera koden och försök igen. "
-                           "Har du glömt koden? Kontakta registratorn.", 401)
+                           "Har du glömt koden? Kontakta systemadministratören.", 401)
             sid = _inlogga_anvandare(conn, row, request)
         finally:
             conn.close()
@@ -3635,6 +3635,7 @@ def register_ui_routes(app):
             aktiv = _aktiv_fran_referer(request)
             from .guide import ai_lage
             from .service import MAKULERA_SKAL, makulera_hinder
+            from .service import BEGARAN_TYPER as BEGARAN_TYPER_, ELEVARENDE_TYPER as ELEVARENDE_TYPER_
             import time as _time
             if handling.get("makulerad_at"):
                 # En makulerad registrering har en egen sida: vad som hände och vad som finns kvar.
@@ -3648,6 +3649,12 @@ def register_ui_routes(app):
                 "active": aktiv,
                 "user": user,
                 "handling": handling,
+                # "Lägg i ett ärende" (UX-svepet 2026-11-13): de öppna ärendena att välja bland, nyast först.
+                # Bara vanliga ärenden: en begäran och ett elevärende har egna vägar in.
+                "oppna_arenden": [dict(r) for r in conn.execute(
+                    "SELECT arende_nr, rubrik, typ FROM arende WHERE status <> 'AVSLUTAD' AND arende_nr IS NOT NULL "
+                    "ORDER BY id DESC LIMIT 300") if r["typ"] not in (*BEGARAN_TYPER_, *ELEVARENDE_TYPER_)][:200]
+                    if not arende and user["roll"] in ("ADMIN", "BESLUTSFATTARE") else [],
                 "ai_arbetstid_fran": ai_fran["varde"] if ai_fran else "22:00",
                 "ai_arbetstid_till": ai_till["varde"] if ai_till else "06:00",
                 "sekretess_direkt": _sekretess_direkt(conn),

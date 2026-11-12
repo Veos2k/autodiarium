@@ -15,10 +15,10 @@ styrelsemöte.</p>
     <tbody>
     {% for r in rader %}
         <tr>
-            <td><a href="/klagomal/{{ r.arende_id }}">{{ r.arende_nr }}</a></td>
+            <td class="nowrap"><a href="/klagomal/{{ r.arende_id }}">{{ r.arende_nr }}</a></td>
             <td>{{ r.rubrik }}{% if r.vad and r.vad != r.rubrik %}<br><small>{{ r.vad }}</small>{% endif %}</td>
             {% if user.roll == "HUVUDMAN" %}<td>{{ alias_lankar(r.personer) }}</td>{% endif %}
-            <td>{{ r.inkom_at | dag }}</td>
+            <td class="nowrap">{{ r.inkom_at | dag }}</td>
             <td>{{ r.nasta or "Klart" }}{% if r.nasta_vem %} <small>({{ "styrelsen" if r.nasta_vem == "HUVUDMAN" else "rektorn" }})</small>{% endif %}</td>
             <td>{% if r.beslut_typ %}<span class="badge {{ 'badge-varning' if r.beslut_typ == 'BRIST' else 'badge-ok' }}">{{ beslut_typer[r.beslut_typ] }}</span>{% else %}<span class="badge">Pågår</span>{% endif %}</td>
         </tr>

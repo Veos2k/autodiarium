@@ -1,0 +1,117 @@
+"""UX-svepet natten 2026-11-12/13 (docs/plan/2026-11-13_ux_svep.md): små fel som en granskning av alla sidor hittade."""
+import sqlite3
+
+import pytest
+from bs4 import BeautifulSoup
+
+from test_ui_flows import env, logga_in  # noqa: F401
+
+
+def _h(c):
+    return {"X-CSRF": c.cookies.get("csrf", ""), "HX-Request": "true"}
+
+
+def _soup(c, url):
+    r = c.get(url, follow_redirects=False)
+    assert r.status_code == 200, (url, r.status_code)
+    return BeautifulSoup(r.text, "html.parser")
+
+
+@pytest.mark.parametrize("roll,url", [("HUVUDMAN", "/huvudman"), ("ADMIN", "/styrdokument"), ("ADMIN", "/gallring"),
+                                      ("EHT", "/eht")])
+def test_datumformatet_finns_pa_alla_sidor(env, roll, url):
+    """X1: utan värde använde webbläsaren sitt eget format (MM/DD/ÅÅÅÅ i en amerikansk webbläsare)."""
+    client, db = env
+    logga_in(client, roll)
+    assert _soup(client, url).html.get("data-datumformat"), url
+
+
+def test_rektorn_far_ingen_lank_som_ger_403_fran_gallring(env):
+    """X2: Öppna styrdokumenten pekade på Inställningar, som rektorn inte får öppna."""
+    client, db = env
+    logga_in(client, "BESLUTSFATTARE")
+    s = _soup(client, "/gallring")
+    for a in s.select("main a[href]"):
+        if a["href"].startswith("/"):
+            assert client.get(a["href"], follow_redirects=False).status_code != 403, a["href"]
+
+
+def test_mitt_konto_namnger_ratt_roll_for_e_postadressen(env):
+    """X3: konton sköts av systemadministratören, inte registratorn."""
+    client, db = env
+    c = sqlite3.connect(db)
+    c.execute("UPDATE anvandare SET epost = NULL WHERE roll = 'ADMIN'")
+    c.commit()
+    c.close()
+    logga_in(client, "ADMIN")
+    t = _soup(client, "/mitt-konto").get_text(" ", strip=True)
+    assert "Be systemadministratören lägga till den." in t and "Be registratorn" not in t
+
+
+@pytest.mark.usefixtures("klagomal_ai")
+def test_rektorns_yttrande_leder_till_fragorna(env):
+    """X5: länken på Idag går direkt till frågorna som rektorn svarar på, inte till toppen av klagomålet."""
+    client, db = env
+    logga_in(client, "ADMIN")
+    aid = client.post("/api/arenden", data={"rubrik": "Klagomål om läxor", "typ": "KLAGOMAL"}, headers=_h(client)).json()["id"]
+    client.post(f"/api/klagomal/{aid}/steg", data={"steg": "begar_yttrande", "yttrande_senast": "2026-12-01"},
+                headers=_h(client))
+    logga_in(client, "BESLUTSFATTARE")
+    a = _soup(client, "/").select_one(f'#att-gora a[href^="/arenden/{aid}"]')
+    assert a and a["href"] == f"/arenden/{aid}#klagomal-fragor", a
+    assert _soup(client, f"/arenden/{aid}").find(id="klagomal-fragor")
+
+
+def test_gdpr_sidan_sager_inte_ovan_och_inte_att_namnet_saknas(env):
+    """X7: listan står inte alltid ovanför, och AI-stödet sökte innan namnet fanns."""
+    client, db = env
+    logga_in(client, "ADMIN")
+    t = _soup(client, "/begaran/2").get_text(" ", strip=True)
+    assert "listan ovan" not in t
+    assert "begäran har inget namn och ingen e-postadress" not in t, "begäran 2 har både namn och e-postadress"
+
+
+def test_oppet_begar_lovar_inte_fel_om_avgiften(env):
+    """X8: "när de är många sidor" stämmer inte när gränsen för gratis kopior är noll."""
+    client, db = env
+    r = client.get("/oppet/begar")
+    if r.status_code == 200:
+        assert "när de är många sidor" not in r.text
+
+
+def test_felet_i_beslutet_pekar_pa_rutan(env):
+    """X13: felet säger vilken ruta, och fältet markeras (AGENTS.md 5: X-Fel-Falt)."""
+    client, db = env
+    logga_in(client, "ADMIN")
+    r = client.post("/api/begaran/1/beslut", headers={"Authorization": "Bearer admin-token"}, json={
+        "typ": "UTLAMNANDE", "fil_ids": [], "maskning_ids": [], "lagrum": [], "motivering": "",
+        "checklista": {"andra_system": True, "lagrum_varje_ruta": True, "resten_lamnas_ut": False}})
+    assert r.status_code == 400
+    assert r.headers.get("X-Fel-Falt") == "resten_lamnas_ut"
+    assert "sista rutan" in r.json()["detail"]
+
+
+def test_en_handling_kan_laggas_i_ett_arende_fran_handlingens_sida(env):
+    """X16: dörren från handlingen till ett öppet ärende. Revisorn ser den inte."""
+    client, db = env
+    c = sqlite3.connect(db)
+    hid = c.execute("SELECT h.id FROM handling h WHERE h.arende_id IS NULL AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL "
+                    "AND NOT EXISTS (SELECT 1 FROM begaran_handling bh WHERE bh.handling_id = h.id) "
+                    "AND NOT EXISTS (SELECT 1 FROM begaran b WHERE b.kalla_handling_id = h.id) ORDER BY h.id").fetchone()[0]
+    c.close()
+    logga_in(client, "REVISOR")
+    assert not _soup(client, f"/handlingar/{hid}").select_one("#lagg-arende-nr")
+    logga_in(client, "ADMIN")
+    val = _soup(client, f"/handlingar/{hid}").select_one("#lagg-arende-nr")
+    assert val, "Lägg i ett ärende"
+    nr = [o["value"] for o in val.select("option") if o["value"]][0]
+    r = client.post(f"/api/handlingar/{hid}/arende", data={"arende_nr": nr}, headers=_h(client))
+    assert r.status_code == 200, r.text
+    assert nr in _soup(client, f"/handlingar/{hid}").select_one("#arende").get_text()
+
+
+def test_fel_kod_namnger_ratt_roll(env):
+    """X3b: den som glömt koden ska till systemadministratören, som sköter kontona (junioren jr_visuell, flöde A)."""
+    client, db = env
+    r = client.post("/inlogg", data={"token": "fel-kod"}, follow_redirects=False)
+    assert "Kontakta systemadministratören." in r.text and "Kontakta registratorn" not in r.text

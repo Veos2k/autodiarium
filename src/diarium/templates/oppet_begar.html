@@ -20,7 +20,7 @@
         {% for kod, namn in former.items() %}
         <label class="val"><input type="radio" name="onskad_form" value="{{ kod }}"{% if v.onskad_form == kod %} checked{% endif %}> {{ namn }}</label>
         {% endfor %}
-        <small>Kopior kan kosta en avgift när de är många sidor. Att läsa på plats är alltid gratis.</small>
+        <small>Kopior kan kosta en avgift. Att läsa på plats är alltid gratis.</small>
     </fieldset>
     <div class="form-row">
         <label for="begar-kontakt">E-postadress eller postadress</label>

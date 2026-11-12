@@ -3638,6 +3638,9 @@ def lagrum_text(lagrum):
     return f"{kap} kap. {par} §{stycke} offentlighets- och sekretesslagen (2009:400)"
 
 
+RESTEN_KRAVS = "Kryssa i den sista rutan i checklistan: att du har prövat resten av handlingarna."
+
+
 def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
                  motivering, user, onskad_form="PA_STALLET", body=None, mall_id=None, extra=None):
     """Fatta beslut om begäran.
@@ -3678,7 +3681,7 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
     if not checklista.get("lagrum_varje_ruta"):
         raise ValueError("Kryssa i att varje maskning har rätt lagrum.")
     if not checklista.get("resten_lamnas_ut"):
-        raise ValueError("Kryssa i att du har prövat resten av handlingarna.")
+        raise ValueError(RESTEN_KRAVS)
 
 
     # Endast användare med kan_besluta får besluta om maskning/avslag

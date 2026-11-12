@@ -201,12 +201,25 @@ klicka <strong>Godkänn utan process</strong>. Det sparas i loggen.</p>
 {% if begaranden %}<div id="begaran"><strong>Ärende av typen Begäran:</strong>
 <ul class="lista">{% for b in begaranden %}<li>{% if user.roll == "REVISOR" %}Ärende {{ b.arende_nr or b.id }}{% else %}<a href="/begaran/{{ b.id }}">Ärende {{ b.arende_nr or b.id }}</a>{% endif %}: {% if b.ar_kalla %}den här handlingen är själva begäran{% else %}handlingen är med bland de begärda{% endif %}. <small>{{ begaran_status.get(b.status, b.status) }}</small></li>{% endfor %}</ul></div>{% endif %}
 {% if handling.begransad_at %}<p class="notis varning" id="begransad" role="note"><strong>Behandlingen är begränsad (artikel 18 dataskyddsförordningen) sedan {{ handling.begransad_at | dag }}.</strong> Skäl: {{ handling.begransad_skal }}. Handlingen bevaras och kan begäras ut, och varje utlämnande prövas. Den gallras inte, och AI-stödet använder den inte, förrän begränsningen upphör.</p>{% endif %}
-{% if kan_begaran or kan_begransa or (user.roll == "ADMIN" and not handling.gallrad_at) %}
+{% set kan_arende = oppna_arenden and not begaranden and not handling.gallrad_at %}
+{% if kan_arende or kan_begaran or kan_begransa or (user.roll == "ADMIN" and not handling.gallrad_at) %}
 <div class="flikrad" data-flikar>
+{% if kan_arende %}<button type="button" class="flik" aria-expanded="false" aria-controls="lagg-i-arende">Lägg i ett ärende</button>{% endif %}
 {% if kan_begaran %}<button type="button" class="flik" aria-expanded="false" aria-controls="starta-begaran">Det är en begäran</button>{% endif %}
 {% if kan_begransa %}<button type="button" class="flik" aria-expanded="false" aria-controls="begransa">{{ "Begränsningen" if handling.begransad_at else "Begränsa behandlingen" }}</button>{% endif %}
 {% if user.roll == "ADMIN" and not handling.gallrad_at %}<button type="button" class="flik" aria-expanded="false" aria-controls="makulera">Makulera felregistrering</button>{% endif %}
 </div>
+{% if kan_arende %}<div class="flikpanel" id="lagg-i-arende" hidden>
+{# En dörr från handlingen till ärendet (UX-svepet 2026-11-13): förut fick man gå till ärendet och söka fram handlingen. #}
+<form hx-post="/api/handlingar/{{ handling.id }}/arende" hx-disabled-elt="find button">
+    <div class="form-row"><label for="lagg-arende-nr">Ärende</label>
+        <select id="lagg-arende-nr" name="arende_nr" required>
+            <option value="">Välj ett öppet ärende</option>
+            {% for a in oppna_arenden %}<option value="{{ a.arende_nr }}">{{ a.arende_nr }} – {{ a.rubrik }}</option>{% endfor %}
+        </select></div>
+    <button type="submit">Lägg i ärendet</button>
+</form>
+</div>{% endif %}
 {% if kan_begaran %}<div class="flikpanel" id="starta-begaran" hidden>
 <div class="statusrad"><small>Om handlingen är en begäran och AI-stödet inte har upptäckt det.</small> {% call hjalp() %}Använd det här om handlingen är en begäran om allmän handling eller ett registerutdrag, och AI-stödet inte har upptäckt det. Handlingen visas i sin helhet på begäransidan.{% endcall %}</div>
 <form hx-post="/api/begaran" hx-disabled-elt="button">

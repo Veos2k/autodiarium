@@ -2788,3 +2788,7 @@ details.kort.fallbar.ingen-begaran[open] { border-color: var(--danger); }
 summary.knapp.huvudknapp, .knapp.huvudknapp { background: var(--fas-samla, #7c3aed); color: #fff; border: 0;
   font-size: 1.05rem; padding: .75rem 1.4rem; box-shadow: 0 0 0 3px color-mix(in srgb, var(--fas-samla, #7c3aed) 25%, transparent); }
 details.kort.fallbar.ingen-begaran > summary { color: inherit; }
+
+/* UX-svepet 2026-11-13: brickan i sammanfattningen får brytas (kalendariet var 811 px brett på mobil). */
+.kalender-lista > summary { flex-wrap: wrap; }
+.kalender-lista > summary .badge { white-space: normal; }

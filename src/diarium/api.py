@@ -2729,7 +2729,9 @@ async def begaran_beslut(request: Request, id: int):
                 utfall = _ov.efter_omprovning(conn, store, omprovning, user, bid) if omprovning else None
         except ValueError as e:
             from .leverans import SVAR_KRAVS
-            raise HTTPException(400, str(e), headers={"X-Fel-Falt": "sekretess_utlamnas"} if str(e) == SVAR_KRAVS else None)
+            from .service import RESTEN_KRAVS
+            falt = {SVAR_KRAVS: "sekretess_utlamnas", RESTEN_KRAVS: "resten_lamnas_ut"}.get(str(e))
+            raise HTTPException(400, str(e), headers={"X-Fel-Falt": falt} if falt else None)
         except PermissionError as e:
             raise HTTPException(403, str(e))
         if omprovning and request.headers.get("HX-Request"):
