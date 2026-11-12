@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Klagomål - Autodiarium{% endblock %}
 {% block heading %}Klagomål{% endblock %}
+{% from "_alias.html" import alias_lankar %}
 {% block content %}
 <section class="kort">
 <h2>Klagomål till huvudmannen</h2>
@@ -9,13 +10,14 @@
 styrelsemöte.</p>
 {% if rader %}
 <table class="kortlista">
-    <thead><tr><th scope="col">Ärende</th><th scope="col">Vad det gäller</th><th scope="col">Inkom</th>
+    <thead><tr><th scope="col">Ärende</th><th scope="col">Vad det gäller</th>{% if user.roll == "HUVUDMAN" %}<th scope="col">Personer</th>{% endif %}<th scope="col">Inkom</th>
         <th scope="col">Nästa steg</th><th scope="col">Läge</th></tr></thead>
     <tbody>
     {% for r in rader %}
         <tr>
             <td><a href="/klagomal/{{ r.arende_id }}">{{ r.arende_nr }}</a></td>
             <td>{{ r.rubrik }}{% if r.vad and r.vad != r.rubrik %}<br><small>{{ r.vad }}</small>{% endif %}</td>
+            {% if user.roll == "HUVUDMAN" %}<td>{{ alias_lankar(r.personer) }}</td>{% endif %}
             <td>{{ r.inkom_at | dag }}</td>
             <td>{{ r.nasta or "Klart" }}{% if r.nasta_vem %} <small>({{ "styrelsen" if r.nasta_vem == "HUVUDMAN" else "rektorn" }})</small>{% endif %}</td>
             <td>{% if r.beslut_typ %}<span class="badge {{ 'badge-varning' if r.beslut_typ == 'BRIST' else 'badge-ok' }}">{{ beslut_typer[r.beslut_typ] }}</span>{% else %}<span class="badge">Pågår</span>{% endif %}</td>

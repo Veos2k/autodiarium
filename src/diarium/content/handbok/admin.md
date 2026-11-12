@@ -140,9 +140,10 @@ Ett ärende av typen **Klagomål** har en egen ruta på ärendesidan med stegen 
 
 Du som registrator kan föra in stegen åt båda sidorna, till exempel efter ett styrelsemöte. Loggen visar att det var du. Rektorn kan inte göra styrelsens steg, och huvudmannen kan inte skriva rektorns svar.
 
-- **Dokument:** ladda upp filen i rutan **Dokument i klagomålet**, eller lägg en handling som redan finns i diariet i ärendet med dess diarienummer. Huvudmannen kan ladda upp, men inte hämta handlingar ur diariet. Huvudmannen läser dokumenten i klagomålet från sin sida.
+- **Dokument:** ladda upp filen i rutan **Dokument i klagomålet**, eller lägg en handling som redan finns i diariet i ärendet med dess diarienummer. Huvudmannen kan ladda upp, men inte hämta handlingar ur diariet.
+- **Huvudmannen ser klagomålet utan namn.** Lägg till dem klagomålet gäller som deltagare i ärendet. Då byter diariet deras namn mot ett alias, till exempel Elev 17, i allt huvudmannen läser. Samma person har samma alias i alla ärenden, så huvudmannen ser när någon återkommer. AI-stödet kontrollerar texten innan huvudmannen ser den, och tar bort annat som kan peka ut någon. Huvudmannen ser aldrig hur klaganden nås, och öppnar inga handlingar utom underlaget.
 - **Beslutet** går att ändra tills klaganden har fått beskedet. Sedan är det låst.
-- **Underlaget** byggs av texten i ärendet. Läs det innan det delas, och skriv inga namn i fälten.
+- **Underlaget** byggs av den kontrollerade texten, utan namn. Det går att skapa när AI-stödet har kontrollerat texten. Läs det ändå innan det delas.
 - I ett avslutat ärende går inget att ändra. Öppna ärendet igen om något ska rättas.
 
 ## Taggar

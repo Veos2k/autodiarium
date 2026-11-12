@@ -81,3 +81,15 @@ def _ingen_riktig_sekretesskontroll(monkeypatch):
     async def fejk(handling_text, fore, efter, skal, sekretess_text, llm=None):
         return {"instammer": True, "kommentar": "Ändringen stämmer med sekretesskatalogen."}
     monkeypatch.setattr(agent, "granska_sekretessandring", fejk)
+
+
+@pytest.fixture
+def klagomal_ai(monkeypatch):
+    """AI-stödet som kontrollerar klagomålets text innan huvudmannen ser den (klagomal.anonymisera, användaren
+    2026-11-12): det svarar, och hittar inget mer att ta bort. Utan det väntar texten, och underlaget till styrelsen går
+    inte att skapa. tests/test_klagomal_anonymt.py har sitt eget AI-stöd och prövar också när det inte svarar."""
+    from diarium import agent
+
+    async def ask_llm(prompt, system, schema, tank=False):
+        return {"strangar": []} if "strangar" in (schema or {}).get("properties", {}) else {}
+    monkeypatch.setattr(agent, "ask_llm", ask_llm)

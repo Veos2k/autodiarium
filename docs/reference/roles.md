@@ -86,7 +86,8 @@ concerns, whether the investigation has started, the school's steps and whether 
 names, free text, documents or participants; to know more it asks the principal. It can mark a report as read; the
 principal sees that in the case. The klagomål pages `/klagomal` and `/klagomal/{id}`, and their API routes, are open to the
 role as well. In a klagomål the role may upload new files (`/api/arenden/{id}/bilaga`, klagomål cases only) and read the
-files of the documents that lie in that klagomål (`/klagomal/{id}/fil/{fil_id}`, logged). It may not fetch a document
+board memo (`/klagomal/{id}/fil/{fil_id}`, logged). It sees the klagomål anonymized: washed text, aliases for the
+persons, never the complainant's contact details, and no other documents (they are in clear text). It may not fetch a document
 that is already in the diary into the klagomål: the registrar or the principal does that. In the klagomål process the role
 does the board's steps (appoint who prepares the case, jäv, the questions to the principal, request the statement, the
 memo, the decision); it cannot write the principal's answers. The principal (`BESLUTSFATTARE`) cannot do the board's

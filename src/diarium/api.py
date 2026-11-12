@@ -1643,7 +1643,8 @@ async def arende_ny(request: Request):
         # Utan handling är ärendet bara en struktur: då säger kvittot det, och inte att en handling ligger i det
         # (användaren 2026-11-10).
         return JSONResponse({"id": aid, "arende_nr": nr},
-                            headers={"HX-Redirect": f"/arenden/{aid}?klart={'ny-arende' if hid else 'ny-arende-tom'}#uppgifter"})
+                            headers={"HX-Redirect": f"/arenden/{aid}?klart={'ny-arende' if hid else 'ny-arende-tom'}#uppgifter"},
+                            background=_klagomal_tvatta(aid) if typ == "KLAGOMAL" else None)
     finally:
         conn.close()
 
@@ -1923,7 +1924,8 @@ async def arende_uppgifter(request: Request, id: int):
                                 headers={"X-Fel-Falt": "rubrik" if "rubrik" in str(e) else "typ"})
         return Response(content=json.dumps({"andrade_falt": sorted(andrat)}), media_type="application/json",
                         headers=kvitto("Klart. Ärendets uppgifter är sparade." if andrat else "Inget ändrades.",
-                                       **{"HX-Refresh": "true"}))
+                                       **{"HX-Refresh": "true"}),
+                        background=_klagomal_tvatta(id) if andrat else None)  # rubriken för huvudmannen (2026-11-12)
     finally:
         conn.close()
 
@@ -1950,6 +1952,21 @@ def _far_arbeta(conn, user, id):
     return a["typ"]
 
 
+def _person_i_registret(conn, arende_id, roll, namn):
+    """Personen i skolregistret för en deltagare som skrivs in med namn i ett diarieärende, eller None. Bara när namnet
+    finns exakt en gång bland de aktiva med samma sort (elev, personal, vårdnadshavare): två med samma namn slås aldrig
+    ihop. Kopplingen ger personen sitt alias för huvudmannen (användaren 2026-11-12, regel H2 och H4). Elevärenden
+    kopplar personer på elevhälsans sidor, och ändras inte här."""
+    from .service import ELEVARENDE_TYPER
+    a = conn.execute("SELECT typ FROM arende WHERE id = ?", (arende_id,)).fetchone()
+    if a is None or a["typ"] in ELEVARENDE_TYPER or roll not in ("ELEV", "PERSONAL", "VARDNADSHAVARE"):
+        return None
+    sokt = " ".join(namn.split()).casefold()
+    traffar = [r[0] for r in conn.execute("SELECT id, namn FROM person WHERE typ = ? AND aktiv = 1", (roll,))
+               if " ".join((r[1] or "").split()).casefold() == sokt]
+    return traffar[0] if len(traffar) == 1 else None
+
+
 @app.post("/api/arenden/{id}/deltagare")
 async def arende_deltagare(request: Request, id: int):
     """Lägg till en deltagare i ärendet. Bara en människa gör det: AI-stödet lägger aldrig till deltagare
@@ -1967,7 +1984,8 @@ async def arende_deltagare(request: Request, id: int):
     conn = get_db()
     try:
         try:
-            did = deltagare_lagg_till(conn, id, roll, namn, enhet=form.get("enhet"), aktor=("ANVANDARE", str(user["id"])))
+            did = deltagare_lagg_till(conn, id, roll, namn, enhet=form.get("enhet"), aktor=("ANVANDARE", str(user["id"])),
+                                      person_id=_person_i_registret(conn, id, roll, namn))
         except LookupError:
             raise HTTPException(404, "Ärendet finns inte.")
         except ValueError as e:
@@ -1978,7 +1996,7 @@ async def arende_deltagare(request: Request, id: int):
             return JSONResponse({"ok": True, "arende_id": hamnade},
                                 headers={"HX-Redirect": f"/eht/arenden/{id}?eget={hamnade}#handelse"})
         return Response(content=json.dumps({"ok": True}), media_type="application/json",
-                        headers={"HX-Refresh": "true"})
+                        headers={"HX-Refresh": "true"}, background=_klagomal_tvatta(id))  # namnet byts mot alias
     finally:
         conn.close()
 
@@ -2146,9 +2164,27 @@ def _klagomal_fel(e, saknas="Klagomålet finns inte."):
     return HTTPException(400, str(e), headers={"X-Fel-Falt": e.falt} if isinstance(e, klagomal.Fel) else None)
 
 
-def _klagomal_svar(text, **data):
+def _klagomal_tvatta(arende_id):
+    """Tvätta klagomålets text för huvudmannen, efter svaret (klagomal.anonymisera, användaren 2026-11-12). Utan AI-svar
+    görs det senare: nästa ändring, nästa gång huvudmannen öppnar sidan, eller agentens slinga."""
+    from starlette.background import BackgroundTask
+
+    async def kor():
+        from . import klagomal
+        conn = get_db()
+        try:
+            await klagomal.anonymisera(conn, arende_id)
+        except Exception as e:  # noqa: BLE001 – kontrollen görs om senare; svaret till användaren är redan skickat
+            print(f"klagomal: tvätten för ärende {arende_id} gick inte: {type(e).__name__}: {e}", file=sys.stderr)
+        finally:
+            conn.close()
+    return BackgroundTask(kor)
+
+
+def _klagomal_svar(text, arende_id=None, **data):
     return Response(content=json.dumps({"ok": True, **data}), media_type="application/json",
-                    headers=kvitto(text, **{"HX-Refresh": "true"}))
+                    headers=kvitto(text, **{"HX-Refresh": "true"}),
+                    background=_klagomal_tvatta(arende_id) if arende_id else None)
 
 
 @app.post("/api/klagomal/{arende_id}/falt")
@@ -2160,6 +2196,10 @@ async def klagomal_falt(request: Request, arende_id: int):
     form = await request.form()
     if any(f in form for f in klagomal.STYRELSENS_FALT):
         _klagomal_roll(request, *klagomal.STYRELSE)
+    if user["roll"] == "HUVUDMAN" and any(f in form for f in ("vad", "enhet", "arskurs", "kanal", "kontakt")):
+        # Huvudmannen ser skolans text tvättad, och ska inte kunna spara den tvättade texten över originalet
+        # (användaren 2026-11-12). Skolan för in uppgifterna om klagomålet.
+        raise HTTPException(403, "Uppgifterna om klagomålet för rektorn eller registratorn in.")
     conn = get_db()
     try:
         _klagomal_jour(conn, arende_id)
@@ -2176,7 +2216,7 @@ async def klagomal_falt(request: Request, arende_id: int):
             klagomal.uppdatera(conn, arende_id, aktor=("ANVANDARE", str(user["id"])), **falt)
         except (ValueError, LookupError) as e:
             raise _klagomal_fel(e)
-        return _klagomal_svar("Klart. Uppgifterna är sparade.")
+        return _klagomal_svar("Klart. Uppgifterna är sparade.", arende_id)
     finally:
         conn.close()
 
@@ -2208,6 +2248,8 @@ async def klagomal_steg(request: Request, arende_id: int):
                 klagomal.yttrande_inkommet(conn, arende_id, aktor=aktor)
                 svar = "Klart. Rektors yttrande är registrerat som inkommet."
             elif steg == "underlag":
+                # Underlaget byggs av den tvättade texten: kontrollera först det som väntar (användaren 2026-11-12).
+                await klagomal.anonymisera(conn, arende_id)
                 klagomal.skapa_underlag(conn, get_store(), arende_id, user)
                 svar = "Klart. Underlaget till styrelsen är sparat som handling i ärendet."
             elif steg == "beslut":
@@ -2224,7 +2266,7 @@ async def klagomal_steg(request: Request, arende_id: int):
                 raise HTTPException(400, "Okänt steg.")
         except (ValueError, LookupError) as e:
             raise _klagomal_fel(e)
-        return _klagomal_svar(svar)
+        return _klagomal_svar(svar, arende_id)
     finally:
         conn.close()
 
@@ -2242,7 +2284,7 @@ async def klagomal_fraga(request: Request, arende_id: int):
             nr = klagomal.fraga_lagg_till(conn, arende_id, str(form.get("text", "")), aktor=("ANVANDARE", str(user["id"])))
         except (ValueError, LookupError) as e:
             raise _klagomal_fel(e)
-        return _klagomal_svar(f"Klart. Fråga {nr} är tillagd.", nr=nr)
+        return _klagomal_svar(f"Klart. Fråga {nr} är tillagd.", arende_id, nr=nr)
     finally:
         conn.close()
 
@@ -2261,7 +2303,7 @@ async def klagomal_fraga_svar(request: Request, arende_id: int, fraga_id: int):
                                  aktor=("ANVANDARE", str(user["id"])))
         except (ValueError, LookupError) as e:
             raise _klagomal_fel(e, "Frågan finns inte.")
-        return _klagomal_svar("Klart. Svaret är sparat.")
+        return _klagomal_svar("Klart. Svaret är sparat.", arende_id)
     finally:
         conn.close()
 
@@ -2278,7 +2320,7 @@ async def klagomal_fraga_ta_bort(request: Request, arende_id: int, fraga_id: int
             klagomal.fraga_ta_bort(conn, arende_id, fraga_id, aktor=("ANVANDARE", str(user["id"])))
         except (ValueError, LookupError) as e:
             raise _klagomal_fel(e, "Frågan finns inte.")
-        return _klagomal_svar("Klart. Frågan är borttagen.")
+        return _klagomal_svar("Klart. Frågan är borttagen.", arende_id)
     finally:
         conn.close()
 
@@ -2297,7 +2339,7 @@ async def klagomal_jav(request: Request, arende_id: int):
                                    aktor=("ANVANDARE", str(user["id"])))
         except (ValueError, LookupError) as e:
             raise _klagomal_fel(e)
-        return _klagomal_svar("Klart. Jävet är antecknat.")
+        return _klagomal_svar("Klart. Jävet är antecknat.", arende_id)
     finally:
         conn.close()
 
@@ -2313,7 +2355,7 @@ async def klagomal_jav_ta_bort(request: Request, arende_id: int, index: int):
             klagomal.jav_ta_bort(conn, arende_id, index, aktor=("ANVANDARE", str(user["id"])))
         except (ValueError, LookupError) as e:
             raise _klagomal_fel(e, "Posten finns inte.")
-        return _klagomal_svar("Klart. Posten är borttagen.")
+        return _klagomal_svar("Klart. Posten är borttagen.", arende_id)
     finally:
         conn.close()
 
@@ -2332,7 +2374,7 @@ async def klagomal_handelse(request: Request, arende_id: int):
                               aktor=("ANVANDARE", str(user["id"])))
         except (ValueError, LookupError) as e:
             raise _klagomal_fel(e)
-        return _klagomal_svar("Klart. Händelsen är tillagd i kronologin.")
+        return _klagomal_svar("Klart. Händelsen är tillagd i kronologin.", arende_id)
     finally:
         conn.close()
 
@@ -2349,7 +2391,7 @@ async def klagomal_handelse_ta_bort(request: Request, arende_id: int, handelse_i
             klagomal.handelse_ta_bort(conn, arende_id, handelse_id, aktor=("ANVANDARE", str(user["id"])))
         except (ValueError, LookupError) as e:
             raise _klagomal_fel(e, "Händelsen finns inte.")
-        return _klagomal_svar("Klart. Raden är borttagen ur kronologin.")
+        return _klagomal_svar("Klart. Raden är borttagen ur kronologin.", arende_id)
     finally:
         conn.close()
 
@@ -2397,7 +2439,7 @@ async def arende_bilaga(request: Request, id: int):
             raise HTTPException(400, str(e), headers=fel_fil)
         return JSONResponse({"handling_id": hid},
                             headers=kvitto("Klart. Filen är registrerad och ligger i ärendet.",
-                                           **{"HX-Refresh": "true"}))
+                                           **{"HX-Refresh": "true"}), background=_klagomal_tvatta(id))
     finally:
         conn.close()
 
@@ -2435,7 +2477,8 @@ async def arende_koppla_handling(request: Request, id: int):
                 raise HTTPException(409, f"Handlingen ligger i ärende {rad['arende_nr']} och kan inte flyttas. {hinder}")
         handling_koppla(conn, rad["id"], id, aktor=("ANVANDARE", str(user["id"])))
         return Response(content=json.dumps({"ok": True, "handling_id": rad["id"]}), media_type="application/json",
-                        headers=kvitto("Klart. Handlingen ligger nu i ärendet.", **{"HX-Refresh": "true"}))
+                        headers=kvitto("Klart. Handlingen ligger nu i ärendet.", **{"HX-Refresh": "true"}),
+                        background=_klagomal_tvatta(id))
     finally:
         conn.close()
 

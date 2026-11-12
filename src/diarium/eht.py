@@ -4,6 +4,7 @@ Vägarna ligger under /eht och /api/eht, så att EHT-grinden (auth.EHT_VAGAR) sl
 Rektorn (BESLUTSFATTARE) och elevhälsoteamet (EHT) arbetar här; ingen annan roll (E1).
 """
 import json
+import sys
 import re
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -1268,35 +1269,53 @@ def register(app):
         finally:
             conn.close()
 
+    def _klagomal_tvatta_bakgrund(arende_ids):
+        """Tvätta text som väntar, efter svaret: huvudmannen öppnade en sida där något inte var kontrollerat än."""
+        from starlette.background import BackgroundTask
+
+        async def kor():
+            from . import klagomal as _kl
+            conn = get_db()
+            try:
+                for aid in arende_ids[:3]:
+                    await _kl.anonymisera(conn, aid)
+            except Exception as fel:  # noqa: BLE001 – görs om senare (agentens slinga)
+                print(f"klagomal: tvätten gick inte: {type(fel).__name__}: {fel}", file=sys.stderr)
+            finally:
+                conn.close()
+        return BackgroundTask(kor) if arende_ids else None
+
     @app.get("/klagomal")
     async def klagomal_lista(request: Request):
-        """Klagomålen till huvudmannen: vad de gäller och var de står (skollagen 4 kap. 8 §, användaren 2026-11-10)."""
+        """Klagomålen till huvudmannen: vad de gäller och var de står (skollagen 4 kap. 8 §, användaren 2026-11-10).
+        Huvudmannen ser rubriken och texten tvättade, och personerna som alias (användaren 2026-11-12)."""
         from . import klagomal as _kl
         user = require_role(request, "HUVUDMAN", "ADMIN", "SYSADMIN")
         conn = get_db()
         try:
-            rader = _kl.for_huvudman(conn)
+            rader = _kl.for_huvudman(conn, user["roll"])
             html = render_template("klagomal_lista.html", {"active": "klagomal", "user": user, "rader": rader,
                                                            "beslut_typer": _kl.BESLUT})
-            return Response(html, media_type="text/html")
+            return Response(html, media_type="text/html",
+                            background=_klagomal_tvatta_bakgrund([r["arende_id"] for r in rader if r.get("vantar")]))
         finally:
             conn.close()
 
     @app.get("/klagomal/{arende_id}")
     async def klagomal_sida(request: Request, arende_id: int):
-        """Ett klagomål för huvudmannen."""
+        """Ett klagomål för huvudmannen: tvättad text, alias för personerna, och inga handlingar utom underlaget."""
         from . import klagomal as _kl
         user = require_role(request, "HUVUDMAN", "ADMIN", "SYSADMIN")
         conn = get_db()
         try:
             if not _kl.finns(conn, arende_id):
                 raise HTTPException(404, "Klagomålet finns inte.")
-            a = conn.execute("SELECT arende_nr, rubrik, status FROM arende WHERE id = ?", (arende_id,)).fetchone()
-            html = render_template("klagomal_sida.html", {
-                "active": "klagomal", "user": user, "arende": dict(a),
-                "klagomal": _kl.vy(conn, arende_id, user["roll"]),
-            })
-            return Response(html, media_type="text/html")
+            a = conn.execute("SELECT arende_nr, status FROM arende WHERE id = ?", (arende_id,)).fetchone()
+            vy = _kl.vy(conn, arende_id, user["roll"])
+            html = render_template("klagomal_sida.html", {"active": "klagomal", "user": user, "arende": dict(a),
+                                                          "klagomal": vy})
+            return Response(html, media_type="text/html",
+                            background=_klagomal_tvatta_bakgrund([arende_id] if vy["vantar"] else []))
         finally:
             conn.close()
 

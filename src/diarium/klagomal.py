@@ -146,14 +146,15 @@ def _las_fil(conn, handling_id):
 
 
 def fil_i_klagomalet(conn, arende_id, fil_id):
-    """Filen, om den hör till en handling som ligger i klagomålet (och inte är gallrad eller makulerad). Annars None.
-    Det är hela behörigheten för huvudmannens läsning: inget annat i diariet går att nå den vägen."""
+    """Filen, om den är klagomålets underlag till styrelsen och underlaget är byggt av den tvättade texten. Annars None.
+    Det är hela behörigheten för huvudmannens läsning: handlingarna i klagomålet är i klartext, och dem öppnar
+    huvudmannen inte (användaren 2026-11-12, regel H6). Inget annat i diariet går att nå den vägen."""
     if not finns(conn, arende_id):
         return None
     return conn.execute(
-        "SELECT f.* FROM fil f JOIN handling h ON h.id = f.handling_id JOIN arende a ON a.id = h.arende_id "
-        "WHERE f.id = ? AND h.arende_id = ? AND a.typ = ? AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL "
-        "AND f.roll != 'OCR'", (fil_id, arende_id, TYP)).fetchone()
+        "SELECT f.* FROM fil f JOIN handling h ON h.id = f.handling_id JOIN klagomal k ON k.arende_id = h.arende_id "
+        "WHERE f.id = ? AND h.arende_id = ? AND h.id = k.underlag_handling_id AND k.underlag_anonymt = 1 "
+        "AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL AND f.roll != 'OCR'", (fil_id, arende_id)).fetchone()
 
 
 # Loggen går inte att ändra, och revisorn läser den: inga personnamn och ingen fritext i loggraderna (AGENTS.md avsnitt 5;
@@ -443,6 +444,122 @@ def att_gora_rektor(conn):
     return ut
 
 
+# --- Det huvudmannen ser: tvättad text (användaren 2026-11-12, docs/plan/2026-11-12_huvudmannen_anonymt.md) ----------
+# Huvudmannen ser aldrig namn eller fritext som inte är tvättad (regel H1). Varje text i klagomålet tvättas i två steg
+# (eht_anonym.tvatta_texter, regel H5) och sparas i klagomal.anonym tillsammans med en kontrollsumma av originalet och
+# namnkartan. Ändras originalet, eller läggs en deltagare till, stämmer summan inte längre: då visas texten inte
+# förrän den är tvättad igen. Originalet ändras aldrig, och alla andra roller ser det som förut (regel H9).
+VANTAR = "Texten kontrolleras innan den visas."
+
+
+def _kallor(conn, arende_id):
+    """Klagomålets fritext som huvudmannen ska kunna läsa: [(nyckel, etikett, text)]. Inte hur klaganden nås (aldrig för
+    huvudmannen, regel H6) och inte ledamöternas namn i jävet (styrelsens egna, regel H7)."""
+    k = hamta(conn, arende_id)
+    a = conn.execute("SELECT rubrik FROM arende WHERE id = ?", (arende_id,)).fetchone()
+    ut = [("rubrik", "Rubrik", a["rubrik"]), ("vad", "Vad klagomålet gäller", k["vad"]), ("enhet", "Enhet", k["enhet"]),
+          ("arskurs", "Årskurs", k["arskurs"]), ("motivering", "Beslutets motivering", k["beslut_motivering"])]
+    for i, j in enumerate(k["jav_lista"]):
+        ut.append((f"j{i}", "Jäv, skäl", j.get("skal")))
+    for f in k["fragor"]:
+        ut += [(f"f{f['id']}.text", "Fråga till rektor", f["text"]), (f"f{f['id']}.svar", "Rektorns svar", f["svar"])]
+    for e in conn.execute("SELECT id, text FROM klagomal_handelse WHERE arende_id = ? ORDER BY id", (arende_id,)):
+        ut.append((f"h{e['id']}", "Händelse", e["text"]))
+    for h in conn.execute("SELECT id, beskrivning FROM handling WHERE arende_id = ? AND gallrad_at IS NULL "
+                          "AND makulerad_at IS NULL ORDER BY id", (arende_id,)):
+        ut.append((f"d{h['id']}", "Handling", h["beskrivning"]))
+    return [(n, e, str(v)) for n, e, v in ut if str(v or "").strip()]
+
+
+def _summa(text, karta_summa):
+    import hashlib
+    return hashlib.sha256((karta_summa + "\x00" + text).encode("utf-8")).hexdigest()[:32]
+
+
+def _karta(conn, arende_id):
+    """Namnkartan för ärendet och dess kontrollsumma. Summan gäller ärendets egna deltagare: en ny deltagare, eller ett
+    nytt alias, gör att texterna tvättas om. Ett nytt namn i skolregistret gör det inte (då skulle varje synkning av
+    registret dölja all text i alla klagomål tills den var tvättad igen); sådana namn tar AI-stödets steg."""
+    import hashlib
+    from . import eht_anonym
+    karta = eht_anonym.alias_karta(conn, arende_id)
+    egna = sorted((n, p) for n, p in karta.items() if p != "[namn]")
+    return karta, hashlib.sha256(json.dumps(egna, ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
+def tvattad(conn, arende_id):
+    """({nyckel: tvättad text, eller None när texten väntar på kontroll}, väntar något?) för klagomålets texter."""
+    r = conn.execute("SELECT anonym FROM klagomal WHERE arende_id = ?", (arende_id,)).fetchone()
+    try:
+        kopia = json.loads(r["anonym"]) if r and r["anonym"] else {}
+    except ValueError:
+        kopia = {}
+    _, ks = _karta(conn, arende_id)
+    ut = {}
+    for nyckel, _e, text in _kallor(conn, arende_id):
+        rad = kopia.get(nyckel) or {}
+        ut[nyckel] = rad.get("t") if rad.get("h") == _summa(text, ks) else None
+    return ut, any(v is None for v in ut.values())
+
+
+async def anonymisera(conn, arende_id, llm=None):
+    """Tvätta klagomålets texter för huvudmannen. Sant när allt är tvättat, falskt när AI-stödet inte svarade (då görs
+    det senare: nästa ändring, nästa gång huvudmannen öppnar sidan, eller agentens slinga)."""
+    from . import eht_anonym
+    if not conn.execute("SELECT 1 FROM klagomal WHERE arende_id = ?", (arende_id,)).fetchone() or not finns(conn, arende_id):
+        return False
+    if not tvattad(conn, arende_id)[1]:
+        return True
+    kallor = _kallor(conn, arende_id)
+    karta, ks = _karta(conn, arende_id)
+    ny = await eht_anonym.tvatta_texter(kallor, karta, llm, vad="ett klagomål till skolans huvudman")
+    if ny is None:
+        return False
+    # Texterna kan ha ändrats medan AI-stödet arbetade: summan är av den text som tvättades, så en nyare text väntar.
+    kopia = {n: {"h": _summa(text, ks), "t": ny[n]} for n, _e, text in kallor}
+    with conn:
+        conn.execute("UPDATE klagomal SET anonym = ?, anonym_at = ? WHERE arende_id = ?",
+                     (json.dumps(kopia, ensure_ascii=False), _nu().isoformat(timespec="seconds"), arende_id))
+        logg(conn, "AI", "UPDATE", "klagomal", arende_id, efter=json.dumps({"anonymiserad": len(kopia)}),
+             kanal="anonym", aktor_id="AI")
+    return True
+
+
+async def vantande_anonym(conn, llm=None, max_antal=3):
+    """Öppna klagomål med text som väntar på kontroll (agentens slinga). Returnerar antalet som blev klara."""
+    klara = 0
+    for (aid,) in conn.execute("SELECT k.arende_id FROM klagomal k JOIN arende a ON a.id = k.arende_id "
+                               "WHERE a.typ = ? ORDER BY k.arende_id DESC", (TYP,)).fetchall():
+        if klara >= max_antal:
+            break
+        if tvattad(conn, aid)[1] and await anonymisera(conn, aid, llm):
+            klara += 1
+    return klara
+
+
+def _for_huvudmannen(conn, arende_id, k, kron):
+    """Klagomålet och kronologin som huvudmannen ser dem: tvättad text, eller VANTAR. Aldrig kontaktuppgiften, och
+    ingen väg till handlingarnas filer. Returnerar (k, kronologi, väntar något?)."""
+    tv, vantar = tvattad(conn, arende_id)
+
+    def t(nyckel, original):
+        if not str(original or "").strip():
+            return ""
+        return tv.get(nyckel) if tv.get(nyckel) is not None else VANTAR
+    k = dict(k)
+    k.update(vad=t("vad", k["vad"]), enhet=t("enhet", k["enhet"]), arskurs=t("arskurs", k["arskurs"]), kontakt="",
+             beslut_motivering=t("motivering", k["beslut_motivering"]))
+    k["jav_lista"] = [{"namn": j["namn"], "skal": t(f"j{i}", j.get("skal"))} for i, j in enumerate(k["jav_lista"])]
+    k["fragor"] = [{**f, "text": t(f"f{f['id']}.text", f["text"]), "svar": t(f"f{f['id']}.svar", f["svar"])}
+                   for f in k["fragor"]]
+    k["bilagor"] = [{**b, "beskrivning": t(f"d{b['id']}", b["beskrivning"]), "fil_id": None} for b in k["bilagor"]]
+    if not k.get("underlag_anonymt"):
+        k["underlag_fil_id"] = None  # ett underlag från före 2026-11-12 är byggt av otvättad text
+    kron = [{**r, "text": t(f"h{r['handelse_id']}" if r.get("handelse_id") else f"d{r['handling_id']}", r["text"])}
+            for r in kron]
+    return k, kron, vantar
+
+
 def vy(conn, arende_id, roll):
     """Allt mallen _klagomal.html behöver, för ärendesidan och för huvudmannens sida. roll: användarens roll.
     Vem som ser vilket formulär följer STYRELSE, REKTOR och ALLA. I ett avslutat ärende, och för den som bara läser
@@ -450,9 +567,16 @@ def vy(conn, arende_id, roll):
     k = hamta(conn, arende_id)
     a = conn.execute("SELECT arende_nr, status FROM arende WHERE id = ?", (arende_id,)).fetchone()
     oppet = a["status"] != "AVSLUTAD"
+    kron, vantar, personer = kronologi(conn, arende_id), False, []
+    if roll == "HUVUDMAN":
+        from . import eht_anonym
+        k, kron, vantar = _for_huvudmannen(conn, arende_id, k, kron)
+        personer = eht_anonym.arende_alias(conn, [arende_id])[arende_id]
     return {
         "k": k, "arende_id": arende_id, "arende_nr": a["arende_nr"], "laget": lage(conn, arende_id),
-        "kronologi": kronologi(conn, arende_id), "beslut_typer": BESLUT, "idag": _nu().date().isoformat(),
+        "kronologi": kron, "beslut_typer": BESLUT, "idag": _nu().date().isoformat(),
+        # Huvudmannen: tvättad text, alias för personerna, och skolans uppgifter går inte att ändra (2026-11-12).
+        "huvudman": roll == "HUVUDMAN", "vantar": vantar, "personer": personer,
         "kan_redigera": oppet and roll in ALLA, "far_styrelse": oppet and roll in STYRELSE,
         "far_rektor": oppet and roll in REKTOR,
         "beredare": [dict(r) for r in conn.execute(
@@ -464,8 +588,9 @@ def vy(conn, arende_id, roll):
     }
 
 
-def for_huvudman(conn):
-    """Klagomålen till styrelsen, med läget."""
+def for_huvudman(conn, roll=None):
+    """Klagomålen till styrelsen, med läget. För rollen HUVUDMAN: tvättad rubrik och text, och personernas alias."""
+    from . import eht_anonym
     ut = []
     for r in conn.execute("SELECT k.*, a.arende_nr, a.rubrik, a.oppnad_at, a.status FROM klagomal k "
                           "JOIN arende a ON a.id = k.arende_id WHERE a.typ = 'KLAGOMAL' ORDER BY a.id DESC"):
@@ -473,6 +598,12 @@ def for_huvudman(conn):
         nyckel, text, vem = nasta_steg(conn, r["arende_id"])
         rad["nasta"] = text
         rad["nasta_vem"] = vem
+        if roll == "HUVUDMAN":
+            tv, rad["vantar"] = tvattad(conn, r["arende_id"])
+            rad["rubrik"] = tv.get("rubrik") or VANTAR
+            rad["vad"] = (tv.get("vad") or VANTAR) if (r["vad"] or "").strip() else ""
+            rad["kontakt"] = rad["beslut_motivering"] = ""
+            rad["personer"] = eht_anonym.arende_alias(conn, [r["arende_id"]])[r["arende_id"]]
         ut.append(rad)
     return ut
 
@@ -482,12 +613,18 @@ def _datum(v):
 
 
 def underlag_markdown(conn, arende_id, idag=None):
-    """Underlaget till styrelsen, med samma rubriker som dokumentet användaren förberedde 2026-11-05."""
-    from .service import diarienummer
+    """Underlaget till styrelsen, med samma rubriker som dokumentet användaren förberedde 2026-11-05. Det byggs av den
+    tvättade texten, vem som än skapar det: underlaget är till styrelsen, och styrelsen ser inga namn (användaren
+    2026-11-12). Väntar någon text på kontroll går underlaget inte att skapa (Last)."""
     k = hamta(conn, arende_id)
     a = conn.execute("SELECT * FROM arende WHERE id = ?", (arende_id,)).fetchone()
     if k is None or a is None:
         raise LookupError("klagomålet finns inte")
+    underlag_id = k["underlag_handling_id"]
+    k, rader, vantar = _for_huvudmannen(conn, arende_id, k, kronologi(conn, arende_id))
+    if vantar:
+        raise Last("AI-stödet har inte kontrollerat texten i klagomålet än. Försök igen om en stund.")
+    a = {**dict(a), "rubrik": tvattad(conn, arende_id)[0].get("rubrik") or ""}
     h = conn.execute("SELECT varde FROM installning WHERE nyckel = 'huvudman_namn'").fetchone()
     huvudman = h["varde"] if h else "Huvudmannen"
     idag = idag or _nu().date().isoformat()
@@ -518,9 +655,7 @@ def underlag_markdown(conn, arende_id, idag=None):
         L += ["Ingen ledamot har anmält jäv."]
     L += [""]
     # Bilagor
-    bilagor = [f"{diarienummer(x['lopnr'], a['arende_nr'])} {x['beskrivning']}" for x in conn.execute(
-        "SELECT id, lopnr, beskrivning FROM handling WHERE arende_id = ? AND gallrad_at IS NULL "
-        "AND makulerad_at IS NULL AND id IS NOT ? ORDER BY id", (arende_id, k["underlag_handling_id"]))]
+    bilagor = [f"{b['diarienr']} {b['beskrivning']}" for b in k["bilagor"] if b["id"] != underlag_id]
     L += ["## Bilagor", ("; ".join(bilagor) if bilagor else "Inga."), ""]
     # Förslag till beslut om hanteringen
     L += ["## Förslag till beslut om hanteringen", "Styrelsen beslutar", ""]
@@ -539,7 +674,7 @@ def underlag_markdown(conn, arende_id, idag=None):
     # Bakgrund och kronologi
     if k["vad"]:
         L += ["## Bakgrund", k["vad"], ""]
-    rader = kronologi(conn, arende_id)
+    rader = [r for r in rader if r.get("handling_id") != underlag_id or r.get("handelse_id")]
     L += ["## Datum och händelse"]
     if rader:
         # En rad per händelse: PDF-skrivaren gör text, inte tabeller.
@@ -575,10 +710,8 @@ def underlag_markdown(conn, arende_id, idag=None):
     if k["beslut_typ"] == "BRIST":
         L += [f"Rektorn ska åtgärda och återrapportera. "
               + (f"Klart {_datum(k['atgardad_at'])}." if k["atgardad_at"] else "Det återstår.")]
-    # Underlaget byggs av texten i ärendet (rubriker, frågor, svar, händelser), så det kan innehålla namn. Förut stod här
-    # att det inte gör det, vilket ingen kunde lova (granskningen 2026-11-11, F22).
-    L += ["", "Kontrollera underlaget innan det delas. Det är byggt av texten i ärendet. Namn på klagande, elever och "
-              "lärare ska inte stå i protokollet.", ""]
+    L += ["", "Underlaget är byggt av tvättad text: namnen på dem som klagomålet gäller är utbytta mot alias, och det som "
+              "kan peka ut någon är borttaget. Kontrollera ändå underlaget innan det delas.", ""]
     return "\n".join(L)
 
 
@@ -595,7 +728,8 @@ def skapa_underlag(conn, store, arende_id, user):
     hid = _upprattad(conn, store, user, arende_id, data, f"underlag_styrelsen_{a['arende_nr']}.pdf",
                      f"Underlag till styrelsen – {a['arende_nr']}")
     with conn:
-        conn.execute("UPDATE klagomal SET underlag_handling_id = ? WHERE arende_id = ?", (hid, arende_id))
+        conn.execute("UPDATE klagomal SET underlag_handling_id = ?, underlag_anonymt = 1 WHERE arende_id = ?",
+                     (hid, arende_id))
         logg(conn, "ANVANDARE", "UPDATE", "handling", hid, efter=json.dumps(
             {"riktning": "UPPRATTAD", "process_kod": "9.9", "granskad": True}), orsak="Underlag till styrelsen",
             aktor_id=str(user["id"]))

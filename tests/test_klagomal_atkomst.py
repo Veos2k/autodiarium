@@ -8,12 +8,18 @@ import sqlite3
 import sys
 
 import pymupdf as fitz
+import pytest
 from bs4 import BeautifulSoup
 
 sys.path.insert(0, os.path.dirname(__file__))
 from test_elevarende_p0 import skapa_elevarende  # noqa: E402
 from test_klagomal import _h, _klagomal  # noqa: E402
 from test_ui_flows import env, logga_in  # noqa: E402,F401
+
+# Ändrat medvetet (2026-11-12): huvudmannen ser klagomålets text först när AI-stödet har kontrollerat den, och underlaget
+# till styrelsen byggs av den kontrollerade texten (docs/plan/2026-11-12_huvudmannen_anonymt.md). Testerna här har därför
+# ett AI-stöd som svarar (conftest.klagomal_ai). Vad som händer utan svar prövas i test_klagomal_anonymt.py.
+pytestmark = pytest.mark.usefixtures("klagomal_ai")
 
 
 def _pdf(text):
@@ -138,15 +144,21 @@ def test_handling_i_ett_elevarende_flyttas_inte_till_klagomalet(env):
     assert _rad(db, "SELECT arende_id FROM handling WHERE id = ?", (hid,))[0] == elev
 
 
-def test_huvudmannen_kan_lasa_dokumenten_i_klagomalet(env):
-    """Förut gick länkarna till /handlingar/{id}, som huvudmannen inte får öppna: inte ens underlaget till styrelsen
-    gick att läsa."""
+def test_huvudmannen_laser_underlaget_men_inga_handlingar_i_klartext(env):
+    """Förut (före 2026-11-11) gick länkarna till /handlingar/{id}, som huvudmannen inte får öppna: inte ens underlaget
+    till styrelsen gick att läsa.
+
+    Ändrat medvetet (2026-11-12): testet hette test_huvudmannen_kan_lasa_dokumenten_i_klagomalet och krävde att
+    huvudmannen kunde öppna varje fil i klagomålet. Användaren bestämde 2026-11-12 att allt huvudmannen ser ska vara
+    anonymt. Handlingarna är i klartext, så huvudmannen öppnar nu bara underlaget, som byggs av tvättad text
+    (docs/plan/2026-11-12_huvudmannen_anonymt.md, regel H6). Innehållet i underlaget prövas i test_klagomal_anonymt.py."""
     client, db = env
     logga_in(client, "ADMIN")
     aid = _klagomal(client)
     r = client.post(f"/api/arenden/{aid}/bilaga", files={"file": ("klagomal.pdf", _pdf("Klagomålet"), "application/pdf")},
                     headers=_h(client))
     hid = r.json()["handling_id"]
+    bilaga_fil = _rad(db, "SELECT id FROM fil WHERE handling_id = ? ORDER BY id LIMIT 1", (hid,))[0]
     assert client.post(f"/api/klagomal/{aid}/steg", data={"steg": "underlag"}, headers=_h(client)).status_code == 200
     underlag = _rad(db, "SELECT underlag_handling_id FROM klagomal WHERE arende_id = ?", (aid,))[0]
     annan = _ny_handling(client, "Hör inte hit")
@@ -155,25 +167,25 @@ def test_huvudmannen_kan_lasa_dokumenten_i_klagomalet(env):
     s = BeautifulSoup(client.get(f"/klagomal/{aid}").text, "html.parser")
     lankar = [a["href"] for a in s.select("#klagomal a[href]")]
     assert not [l for l in lankar if l.startswith("/handlingar/")], "huvudmannen får inte länkar som inte går att öppna"
-    fil_lankar = [l for l in lankar if l.startswith(f"/klagomal/{aid}/fil/")]
-    assert len(set(fil_lankar)) >= 2, lankar  # bilagan och underlaget
-    for l in set(fil_lankar):
-        r = client.get(l)
-        assert r.status_code == 200 and r.content[:4] == b"%PDF", (l, r.status_code)
+    fil_lankar = sorted({l for l in lankar if l.startswith(f"/klagomal/{aid}/fil/")})
+    assert len(fil_lankar) == 1, lankar  # bara underlaget
+    r = client.get(fil_lankar[0])
+    assert r.status_code == 200 and r.content[:4] == b"%PDF"
+    fil_id = int(fil_lankar[0].rsplit("/", 1)[1])
+    assert _rad(db, "SELECT handling_id FROM fil WHERE id = ?", (fil_id,))[0] == underlag
     # Läsningen står i loggen, med huvudmannen som aktör.
     hm = _rad(db, "SELECT id FROM anvandare WHERE roll = 'HUVUDMAN'")[0]
-    fil_id = int(sorted(set(fil_lankar))[0].rsplit("/", 1)[1])
     assert _rad(db, "SELECT COUNT(*) FROM audit_logg WHERE tabell = 'fil' AND rad_id = ? AND atgard = 'READ' AND aktor_id = ?",
                 (str(fil_id), str(hm)))[0] >= 1
-    # En fil som inte ligger i klagomålet går inte att nå den vägen, och inte den vanliga vägen heller.
+    # Bilagan ligger i klagomålet men är i klartext: den öppnar huvudmannen inte. Inte heller något annat i diariet.
+    assert client.get(f"/klagomal/{aid}/fil/{bilaga_fil}").status_code == 404
     assert client.get(f"/klagomal/{aid}/fil/{annan_fil}").status_code == 404
     assert client.get(f"/filer/{annan_fil}", follow_redirects=False).status_code == 303
     assert client.get(f"/handlingar/{hid}", follow_redirects=False).status_code == 303
-    assert underlag
     # Andra roller har inte den vägen.
     for roll, kod in (("REVISOR", 403), ("EHT", 303)):
         _byt(client, roll)
-        assert client.get(sorted(set(fil_lankar))[0], follow_redirects=False).status_code == kod, roll
+        assert client.get(fil_lankar[0], follow_redirects=False).status_code == kod, roll
 
 
 def test_loggen_har_inga_namn_och_ingen_fritext(env):

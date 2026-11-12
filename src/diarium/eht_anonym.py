@@ -141,15 +141,15 @@ def _texter(conn, a):
     return ut
 
 
-async def _ai_strangar(texter, llm=None):
+async def _ai_strangar(texter, llm=None, vad="ett avslutat elevärende"):
     """Steg 2: AI-stödet listar text som fortfarande kan peka ut någon. None om det inte svarade."""
     import asyncio
     if not texter:
         return []
-    prompt = ("Texten nedan är ur ett avslutat elevärende. Namn på deltagarna är redan utbytta mot Elev A, Personal A, "
+    prompt = (f"Texten nedan är ur {vad}. Namn på deltagarna är redan utbytta mot Elev A, Elev 17, Personal A, "
               "[namn] och liknande. Lista varje ord eller fras som fortfarande kan peka ut en person: namn, smeknamn, "
               "initialer med namn, klass, adress, telefon, en namngiven plats utanför skolan, eller en ovanlig detalj "
-              "som bara gäller en person. Skriv varje sak exakt som den står i texten. Lista inte Elev A, Personal A, "
+              "som bara gäller en person. Skriv varje sak exakt som den står i texten. Lista inte Elev A, Elev 17, Personal A, "
               "[namn], [klass], vanliga ord, datum eller platser i skolan (matsalen, skolgården). Tom lista om inget "
               "finns.\n\n" + "\n".join(f"- {v}" for _, _, v in texter)[:12000])
     schema = {"type": "object", "properties": {"strangar": {"type": "array", "items": {"type": "string"}}},
@@ -169,6 +169,45 @@ async def _ai_strangar(texter, llm=None):
     return [s.strip() for s in svar.get("strangar") or [] if isinstance(s, str) and len(s.strip()) >= 2][:200]
 
 
+def _rensare(strangar, skydd):
+    """Funktionen som tar bort det AI-stödet hittade. Varje sak byts ut, och dess ord med stor bokstav var för sig:
+    koden kan redan ha bytt en del av den (till exempel efternamnet), och då hittas resten bara som ett eget ord.
+    skydd: pseudonymerna och märkena som ska stå kvar."""
+    ord_ = {w for s in strangar for w in re.findall(r"[A-ZÅÄÖ][\wåäöÅÄÖ-]{2,}", s)}
+    skydd_ord = {w for p in skydd for w in p.split()}
+
+    def rensa(t):
+        for s in sorted(set(strangar), key=len, reverse=True):
+            if s not in skydd:
+                t = t.replace(s, BORTTAGET)
+        for w in sorted(ord_ - skydd_ord, key=len, reverse=True):
+            t = _ersatt_ord(t, w, BORTTAGET)
+        return t
+    return rensa
+
+
+async def tvatta_texter(texter, karta, llm=None, vad="ett avslutat elevärende"):
+    """De två stegen för fritext som huvudmannen ska läsa (regel H5): koden byter namnen i karta och tar bort klasser och
+    kontaktuppgifter, AI-stödet listar det som fortfarande kan peka ut någon, och koden tar bort det. texter:
+    [(nyckel, etikett, text)]. Returnerar {nyckel: tvättad text}, eller None när AI-stödet inte svarade: då visas ingen
+    text."""
+    tvattat = [(k, e, tvatta(v, karta)) for k, e, v in texter]
+    strangar = await _ai_strangar(tvattat, llm, vad)
+    if strangar is None:
+        return None
+    rensa = _rensare(strangar, set(karta.values()) | {"[klass]", BORTTAGET, "[namn]"})
+    return {k: rensa(v) for k, _, v in tvattat}
+
+
+def alias_karta(conn, aid):
+    """Som pseudonymer(), men deltagarna som finns i skolregistret får sitt alias för huvudmannen (Elev 17) i stället
+    för bokstaven som bara gäller i ärendet. De andra deltagarna behåller bokstaven, och övriga namn i registret blir
+    [namn]."""
+    alias = {r["person_id"]: _alias(r["typ"], r["nr"])["text"] for r in conn.execute("SELECT * FROM huvudman_alias")}
+    byt = {pseudo: alias[d["person_id"]] for d, pseudo in _med_pseudo(conn, aid) if d.get("person_id") in alias}
+    return {namn: byt.get(p, p) for namn, p in pseudonymer(conn, aid).items()}
+
+
 async def anonymisera(conn, aid, llm=None):
     """Gör den anonyma kopian av ett avslutat elevärende. Returnerar True när den är sparad, False när AI-stödet inte
     svarade (då görs det senare)."""
@@ -182,18 +221,7 @@ async def anonymisera(conn, aid, llm=None):
     if strangar is None:
         return False
     skydd = set(karta.values()) | {"[klass]", BORTTAGET, "[namn]"}
-    # Varje sak AI-stödet hittade byts ut, och dess ord med stor bokstav var för sig: koden kan redan ha bytt en del av
-    # den (till exempel efternamnet), och då hittas resten bara som ett eget ord.
-    ord_ = {w for s in strangar for w in re.findall(r"[A-ZÅÄÖ][\wåäöÅÄÖ-]{2,}", s)}
-    skydd_ord = {w for p in skydd for w in p.split()}
-
-    def rensa(t):
-        for s in sorted(set(strangar), key=len, reverse=True):
-            if s not in skydd:
-                t = t.replace(s, BORTTAGET)
-        for w in sorted(ord_ - skydd_ord, key=len, reverse=True):
-            t = _ersatt_ord(t, w, BORTTAGET)
-        return t
+    rensa = _rensare(strangar, skydd)
     rensat = {k: rensa(v) for k, _, v in texter}
     etiketter = {k: e for k, e, _ in texter}
     steg = []

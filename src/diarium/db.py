@@ -426,7 +426,12 @@ CREATE TABLE IF NOT EXISTS klagomal (
     beslut_motivering TEXT,
     aterkoppling_at TEXT,                  -- när klaganden fick det skriftliga beskedet
     atgardad_at TEXT,                      -- när rektorn har åtgärdat och återrapporterat
-    skapad_at TEXT NOT NULL
+    skapad_at TEXT NOT NULL,
+    -- Den tvättade texten som huvudmannen ser (2026-11-12, docs/plan/2026-11-12_huvudmannen_anonymt.md, regel H5):
+    -- JSON {nyckel: {"h": kontrollsumma av originalet och namnkartan, "t": tvättad text}}. Originalet ändras aldrig.
+    anonym TEXT,
+    anonym_at TEXT,
+    underlag_anonymt INTEGER NOT NULL DEFAULT 0   -- 1: underlaget är byggt av den tvättade texten (huvudmannen får öppna det)
 );
 
 -- De numrerade frågorna till rektor (a, b, c ... som i underlaget till styrelsen), med rektors svar.
@@ -1112,6 +1117,11 @@ def init_db(conn):
                 logg(conn, "SYSTEM", "CREATE", "arende_inbjudan", f"{aid}:{uid}", efter=json.dumps({"arende_id": aid,
                      "anvandare_id": uid}), orsak="Klagomål och olyckor sköts i diariet; elevhälsan behåller ärendet")
             conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('klagomal_olycka_ut', '1')")
+    # Klagomålets tvättade kopia för huvudmannen (2026-11-12).
+    kl_cols = [r[1] for r in conn.execute("PRAGMA table_info(klagomal)")]
+    for kol, sql in (("anonym", "TEXT"), ("anonym_at", "TEXT"), ("underlag_anonymt", "INTEGER NOT NULL DEFAULT 0")):
+        if kl_cols and kol not in kl_cols:
+            conn.execute(f"ALTER TABLE klagomal ADD COLUMN {kol} {sql}")
     # Alias för huvudmannen (2026-11-12): de som redan är deltagare i ett ärende får sitt alias här, i den ordning de
     # lades in. Nya deltagare får det av utlösarna i schemat.
     utan_alias = conn.execute(

@@ -531,6 +531,7 @@ The process around a klagomål to the huvudman (skollagen 4 kap. 7–8 §§). On
 | `yttrande_begart_at`, `yttrande_senast`, `yttrande_at` | When the rektor's statement was requested, the deadline, and when it came in |
 | `underlag_handling_id` | The board memo, as an upprättad handling in the case |
 | `beslut_typ`, `beslut_at`, `beslut_motivering` | `INGA_BRISTER` or `BRIST`, with the reasoning. A BRIST needs a motivering |
+| `anonym`, `anonym_at`, `underlag_anonymt` | The washed copy of the free text that the governing body sees: JSON `{key: {"h": checksum of the original and the case's name map, "t": washed text}}`, and when it was made. A changed original or a new participant no longer matches the checksum, and the text is hidden until it is washed again (`klagomal.anonymisera`). The original is never changed. `underlag_anonymt` = 1 when the board memo was built from the washed copy |
 | `aterkoppling_at`, `atgardad_at` | When the complainant got the written answer, and when the rektor had fixed the fault and reported back |
 
 ### `klagomal_fraga`

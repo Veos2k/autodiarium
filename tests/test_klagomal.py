@@ -7,10 +7,16 @@ import os
 import sqlite3
 import sys
 
+import pytest
 from bs4 import BeautifulSoup
 
 sys.path.insert(0, os.path.dirname(__file__))
 from test_ui_flows import env, logga_in  # noqa: E402,F401
+
+# Ändrat medvetet (2026-11-12): huvudmannen ser klagomålets text först när AI-stödet har kontrollerat den, och underlaget
+# till styrelsen byggs av den kontrollerade texten (docs/plan/2026-11-12_huvudmannen_anonymt.md). Testerna här har därför
+# ett AI-stöd som svarar (conftest.klagomal_ai). Vad som händer utan svar prövas i test_klagomal_anonymt.py.
+pytestmark = pytest.mark.usefixtures("klagomal_ai")
 
 
 def _h(client):

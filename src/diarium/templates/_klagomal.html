@@ -1,5 +1,6 @@
 {# Klagomålsprocessen (skollagen 4 kap. 7 och 8 §§, användaren 2026-11-10). Visas på ärendesidan och hos huvudmannen. #}
 {% from "_hjalp.html" import hjalp %}
+{% from "_alias.html" import alias_lankar %}
 <section class="kort klagomal" id="klagomal">
 <h2>Klagomålet hos huvudmannen</h2>
 <p class="ledtext">Klagomål ska tas emot, bekräftas, utredas skyndsamt och besvaras (skollagen 4 kap. 8 §).
@@ -14,6 +15,14 @@ Ett klagomål som styrelsen behöver behandla tas upp på ett styrelsemöte.</p>
     </li>
 {% endfor %}
 </ol>
+{# Huvudmannen (användaren 2026-11-12, docs/plan/2026-11-12_huvudmannen_anonymt.md): texten är tvättad, personerna står
+   som alias, och skolans uppgifter går inte att ändra härifrån. #}
+{% if huvudman %}
+<p id="klagomal-personer"><strong>Personer:</strong> {{ alias_lankar(personer) }}
+<small>Namnen står inte här, av hänsyn till sekretessen. Samma person har samma alias i alla ärenden.</small></p>
+{% if vantar %}<p class="notis info" role="status" id="klagomal-vantar">AI-stödet kontrollerar en del av texten innan den
+visas, så att inga namn står här. Det tar oftast någon minut. Ladda om sidan.</p>{% endif %}
+{% endif %}
 {% set nasta = laget | rejectattr(3) | list %}
 {% if nasta %}
 <p class="notis info" role="status">Nästa steg: <strong>{{ nasta[0][1] }}</strong> ({{ "styrelsen" if nasta[0][2] == "HUVUDMAN" else "rektorn" }}).</p>
@@ -24,6 +33,27 @@ Ett klagomål som styrelsen behöver behandla tas upp på ett styrelsemöte.</p>
 {# Vem som ser vilket formulär (beslut B4 2026-11-11): far_styrelse = huvudmannen och registratorn, far_rektor = rektorn
    och registratorn. kan_redigera är falskt för revisorn och i ett avslutat ärende: då visas bara stegen och beslutet. #}
 {% if kan_redigera %}
+{% if huvudman %}
+<section id="klagomal-uppgifter">
+<h3>Uppgifterna om klagomålet</h3>
+<dl class="uppgifter">
+    <dt>Vad gäller klagomålet?</dt><dd>{{ k.vad or "Inte ifyllt än" }}</dd>
+    {% if k.enhet %}<dt>Enhet</dt><dd>{{ k.enhet }}</dd>{% endif %}
+    {% if k.arskurs %}<dt>Årskurs</dt><dd>{{ k.arskurs }}</dd>{% endif %}
+    {% if k.kanal %}<dt>Hur kom klagomålet in?</dt><dd>{{ k.kanal }}</dd>{% endif %}
+</dl>
+<p><small>Rektorn eller registratorn för in uppgifterna. Hur klaganden nås står bara hos skolan.</small></p>
+{% if far_styrelse %}
+<form hx-post="/api/klagomal/{{ arende_id }}/falt" hx-disabled-elt="find button[type=submit]">
+    <div class="form-row"><label for="k-beredare">Den som bereder ärendet</label>
+        <select id="k-beredare" name="beredare_id"><option value="">Ingen vald</option>
+        {% for a in ansvariga %}<option value="{{ a.id }}"{% if k.beredare_id == a.id %} selected{% endif %}>{{ a.namn }}</option>{% endfor %}
+        </select></div>
+    <p class="knapprad"><button type="submit">Spara</button></p>
+</form>
+{% endif %}
+</section>
+{% else %}
 <details class="installning" id="klagomal-uppgifter"{% if not k.vad %} open{% endif %}>
 <summary><h3>Uppgifterna om klagomålet</h3></summary>
 <form hx-post="/api/klagomal/{{ arende_id }}/falt" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
@@ -51,6 +81,7 @@ Ett klagomål som styrelsen behöver behandla tas upp på ett styrelsemöte.</p>
     <p class="knapprad"><button type="submit">Spara uppgifterna</button> <span class="sparlage" role="status" aria-live="polite"></span></p>
 </form>
 </details>
+{% endif %}
 
 <details class="installning" id="klagomal-jav"{% if far_styrelse and not k.jav_kontrollerat_at %} open{% endif %}>
 <summary><h3>Jäv</h3></summary>
@@ -112,7 +143,7 @@ Ett klagomål som styrelsen behöver behandla tas upp på ett styrelsemöte.</p>
 
 <details class="installning" id="klagomal-bilagor">
 <summary><h3>Dokument i klagomålet</h3></summary>
-<p>{% if user.roll == "HUVUDMAN" %}Ladda upp ett dokument. Finns handlingen redan i diariet lägger registratorn eller rektorn den i ärendet.{% else %}Ladda upp ett dokument, eller lägg en handling som redan finns i diariet i ärendet.{% endif %} Allt som hör till klagomålet ska ligga i ärendet.</p>
+<p>{% if user.roll == "HUVUDMAN" %}Ladda upp ett dokument. Handlingarna i ärendet öppnar du inte härifrån: de har namn. Det du behöver står i underlaget till styrelsen. Behöver du se en handling: kontakta rektorn eller registratorn.{% else %}Ladda upp ett dokument, eller lägg en handling som redan finns i diariet i ärendet.{% endif %} Allt som hör till klagomålet ska ligga i ärendet.</p>
 {% if bilagor %}
 <ul class="klagomal-bilagor">
 {# Huvudmannen ser inte diariets handlingssidor: länken går till filen i klagomålet (granskningen 2026-11-11). #}
@@ -172,7 +203,7 @@ Ett klagomål som styrelsen behöver behandla tas upp på ett styrelsemöte.</p>
 {% endif %}
 </div>
 {% if k.underlag_handling_id %}
-<p class="klagomal-underlag">Underlaget ligger som handling i ärendet: <a href="{% if user.roll == "HUVUDMAN" %}/klagomal/{{ arende_id }}/fil/{{ k.underlag_fil_id }}{% else %}/handlingar/{{ k.underlag_handling_id }}{% endif %}">öppna det</a>.</p>
+<p class="klagomal-underlag">Underlaget ligger som handling i ärendet{% if user.roll != "HUVUDMAN" %}: <a href="/handlingar/{{ k.underlag_handling_id }}">öppna det</a>.{% elif k.underlag_fil_id %}: <a href="/klagomal/{{ arende_id }}/fil/{{ k.underlag_fil_id }}">öppna det</a>.{% else %}. Det är från innan texten tvättades. Skapa ett nytt underlag för att kunna öppna det.{% endif %}</p>
 {% if far_styrelse %}
 <form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button" class="inline"
       hx-confirm="Skapa ett nytt underlag? Det gamla ligger kvar som handling i ärendet.">
@@ -200,7 +231,8 @@ Ett klagomål som styrelsen behöver behandla tas upp på ett styrelsemöte.</p>
         <label class="kryss"><input type="radio" name="beslut_typ" value="{{ kod }}" required> {{ namn }}</label>
         {% endfor %}</fieldset>
     <div class="form-row"><label for="bs-mot">Motivering</label>
-        <textarea id="bs-mot" name="beslut_motivering" rows="3" maxlength="2000">{{ k.beslut_motivering or "" }}</textarea>
+        {# För huvudmannen är texten tvättad. Väntar den på kontroll står inget här: annars sparades väntetexten som motivering. #}
+        <textarea id="bs-mot" name="beslut_motivering" rows="3" maxlength="2000">{{ "" if (huvudman and vantar) else (k.beslut_motivering or "") }}</textarea>
         <small>Krävs när styrelsen konstaterar en brist: skriv vad bristen består i (skollagen 4 kap. 7 §). Skriv inga namn.</small></div>
     <p class="knapprad"><button type="submit">Spara beslutet</button></p>
 </form>

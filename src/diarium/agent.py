@@ -1557,6 +1557,17 @@ async def main():
                 c.close()
         except Exception as e:
             print(f"eht_anonym error: {e}")
+        # Klagomål med text som inte är tvättad för huvudmannen än (klagomal.anonymisera, användaren 2026-11-12).
+        try:
+            from . import klagomal
+            from .db import connect, db_sokvag
+            c = connect(db_sokvag())
+            try:
+                await klagomal.vantande_anonym(c)
+            finally:
+                c.close()
+        except Exception as e:
+            print(f"klagomal anonym error: {e}")
         # Påminnelser om anmälarens uppföljning, dagen före och dagen efter (eht_komplettera, 2026-10-26).
         try:
             from . import eht_komplettera

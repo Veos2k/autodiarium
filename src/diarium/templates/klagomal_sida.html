@@ -6,5 +6,6 @@
 {% with k = klagomal.k, arende_id = klagomal.arende_id, arende_nr = klagomal.arende_nr, laget = klagomal.laget,
         kronologi = klagomal.kronologi, beslut_typer = klagomal.beslut_typer, idag = klagomal.idag,
         kan_redigera = klagomal.kan_redigera, far_styrelse = klagomal.far_styrelse, far_rektor = klagomal.far_rektor,
-        ansvariga = klagomal.beredare, tider = klagomal.tider, bilagor = klagomal.k.bilagor %}{% include "_klagomal.html" %}{% endwith %}
+        ansvariga = klagomal.beredare, tider = klagomal.tider, bilagor = klagomal.k.bilagor,
+        huvudman = klagomal.huvudman, vantar = klagomal.vantar, personer = klagomal.personer %}{% include "_klagomal.html" %}{% endwith %}
 {% endblock %}
