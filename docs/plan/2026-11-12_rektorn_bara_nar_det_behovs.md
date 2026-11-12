@@ -46,6 +46,7 @@ står inte hos rektorn; lista med sekretess gör det; flyttad till honom gör de
 | Röda tester | klara: tests/test_rektorn_bara_nar.py (3 röda av rätt skäl; sekretessfallet var redan grönt och står kvar som vakt) |
 | Kod | klar: guide.att_gora (M1, M3), api._far_skicka och /inga-handlingar med skicka=1, utlamning.skicka, ui, begaran.html, handböckerna (M5). Mallarna sa redan att personen kan få ett beslut (TF) eller klaga hos IMY (GDPR). Äldre tester ändrade och märkta "Ändrat medvetet" |
 | Fullständig körning | full138: 2 äldre tester förväntade firögat; ändrade och märkta. full139 grön (1730 passed) |
+| Uppföljning | ca72e97: fas Skicka och lagtexterna i mallarna. full140 grön (1730 passed). Driftsatt, kontrollerat live: begäran 2 står i steget Skicka med knappen Skicka svaret, sidhjälpen säger fas skicka. |
 | Deploy och kontroll live | 34fa060 driftsatt, fyra tjänster aktiva, /halsa ok. Live: Bo har bara begäran 2 i Väntar på dig (han sparade svaret själv och kan nu skicka det); begäran 1, 3 och 4 står bara hos registratorn. Begäran 2 visar Skicka svaret för båda. REVISOR får 403. Den gamla kommentaren "En annan kontrollerar …" på begäran 2 står kvar som historik. |
 
 ## Öppet
