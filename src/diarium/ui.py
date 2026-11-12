@@ -1702,8 +1702,9 @@ def register_ui_routes(app):
                 "user": user,
                 # Ärendets bevarandetid kommer från handlingarna, inte från en process (användaren 2026-11-10).
                 "arende_gallring": arende_gallringstid(conn, id)[1],
-                # Knappen Ta bort ärendet visas bara när ärendet får tas bort (beslut B2 2026-11-11).
-                "kan_ta_bort": user["roll"] == "ADMIN" and _ta_bort_hinder(conn, id) is None,
+                # Ta bort ärendet (beslut B2 2026-11-11): får ärendet inte tas bort är knappen avstängd, och skälet står
+                # bredvid, så att ingen undrar varför (användaren 2026-11-11).
+                "ta_bort_hinder": _ta_bort_hinder(conn, id) if user["roll"] == "ADMIN" else None,
                 "klagomal": klagomal_vy,
                 # Samma datum som räknas fram, inte det som råkade sparas när ärendet skapades.
                 "arende": {**arende_dict, "bevaras_till": arende_gallringstid(conn, id)[0]},

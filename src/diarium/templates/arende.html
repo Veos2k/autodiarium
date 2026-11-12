@@ -358,18 +358,25 @@
         kan_redigera = klagomal.kan_redigera, tider = klagomal.tider, bilagor = klagomal.k.bilagor %}{% include "_klagomal.html" %}{% endwith %}
 {% endif %}
 
-{% if kan_ta_bort %}
+{% if user.roll == "ADMIN" %}
 {# Ärendet är en struktur, inte en handling: det går att ta bort, och handlingarna ligger kvar i diariet
-   (användaren 2026-11-10). Bara ett ärende utan egen dokumentation (beslut B2 2026-11-11). #}
+   (användaren 2026-11-10). Bara ett ärende utan egen dokumentation (beslut B2 2026-11-11). Annars är knappen avstängd,
+   och skälet står i text och som knappens titel (användaren 2026-11-11). #}
 <details class="installning" id="ta-bort-arende">
 <summary><h2>Ta bort ärendet</h2></summary>
 <section>
+{% if ta_bort_hinder %}
+<p>Ett ärende som skapades av misstag går att ta bort. Det här ärendet går inte att ta bort:</p>
+<p class="notis info" id="ta-bort-hinder" role="note">{{ ta_bort_hinder }}</p>
+<p class="knapprad"><button type="button" class="fara" disabled aria-describedby="ta-bort-hinder" title="{{ ta_bort_hinder }}">Ta bort ärendet</button></p>
+{% else %}
 <p>Använd det här när ärendet skapades av misstag. Ett ärende är en struktur: rubriken, typen och numret. Handlingarna
 i det är egna handlingar i diariet. De ligger kvar med sina diarienummer och bevarandetider, men blir utan ärende.
 Uppgifter som inte är gjorda tas bort.</p>
 <p>Det går inte att ångra. Numret används inte igen, och loggen visar att ärendet togs bort.</p>
 <p class="knapprad"><button type="button" class="fara" hx-post="/api/arenden/{{ arende.id }}/ta-bort" hx-disabled-elt="this"
   hx-confirm="Ta bort ärendet {{ arende.arende_nr }}? {% if handlings %}Handlingarna ({{ handlings | length }}) ligger kvar i diariet, utan ärende.{% else %}Det finns inga handlingar i ärendet.{% endif %}">Ta bort ärendet</button></p>
+{% endif %}
 </section>
 </details>
 {% endif %}

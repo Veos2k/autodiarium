@@ -34,6 +34,19 @@ def _knapp(client, aid):
     return s.select_one(f'button[hx-post="/api/arenden/{aid}/ta-bort"]')
 
 
+def _skal(client, aid):
+    """Skälet som står vid den avstängda knappen (användaren 2026-11-11: knappen ska synas men vara avstängd, och säga
+    varför, så att ingen undrar varför ärendet inte går att ta bort)."""
+    s = BeautifulSoup(client.get(f"/arenden/{aid}", follow_redirects=True).text, "html.parser")
+    ruta = s.select_one("#ta-bort-arende")
+    assert ruta, "rutan Ta bort ärendet ska finnas för registratorn"
+    knapp = ruta.select_one("button.fara")
+    assert knapp is not None and knapp.has_attr("disabled") and not knapp.get("hx-post"), knapp
+    skal = ruta.select_one("#ta-bort-hinder")
+    assert skal and knapp.get("aria-describedby") == "ta-bort-hinder" and knapp.get("title"), "skälet ska stå i text"
+    return skal.get_text(" ", strip=True)
+
+
 def _ta_bort(client, aid):
     return client.post(f"/api/arenden/{aid}/ta-bort", headers=_h(client))
 
@@ -49,7 +62,8 @@ def test_elevarende_gar_inte_att_ta_bort(env, typ):
     assert r.status_code == 409, r.text
     assert "elevärende" in r.json()["detail"].lower()
     assert _finns(db, aid)
-    assert _knapp(client, aid) is None, "knappen ska inte visas på ett elevärende"
+    assert _knapp(client, aid) is None, "knappen ska vara avstängd på ett elevärende"
+    assert "elevärende" in _skal(client, aid).lower()
     client.cookies.clear()
     logga_in(client, "SYSADMIN")
     assert _ta_bort(client, aid).status_code == 409 and _finns(db, aid)
@@ -66,6 +80,7 @@ def test_arende_med_egen_dokumentation_gar_inte_att_ta_bort(env):
     r = _ta_bort(client, a)
     assert r.status_code == 409 and "deltagare" in r.json()["detail"], r.text
     assert _finns(db, a) and _knapp(client, a) is None
+    assert "deltagare" in _skal(client, a)
     # En uppgift som är gjord.
     b = _nytt(client, "Tillsyn av lekplatsen")["id"]
     r = client.post(UPPGIFT_VAG.format(aid=b), headers=_h(client),
@@ -85,6 +100,7 @@ def test_arende_med_egen_dokumentation_gar_inte_att_ta_bort(env):
     r = _ta_bort(client, c)
     assert r.status_code == 409 and "avslutat" in r.json()["detail"], r.text
     assert _finns(db, c) and _knapp(client, c) is None
+    assert "avslutat" in _skal(client, c)
     # En personuppgiftsincident.
     d = _nytt(client, "Mejl med elevlista skickades till fel mottagare", "PU_INCIDENT")["id"]
     r = _ta_bort(client, d)
@@ -103,6 +119,7 @@ def test_arende_som_hor_ihop_med_ett_annat_ger_ett_svar_inte_ett_fel(env):
         r = _ta_bort(client, aid)
         assert r.status_code == 409 and "hör ihop" in r.json()["detail"], r.text
         assert _finns(db, aid) and _knapp(client, aid) is None
+        assert "hör ihop" in _skal(client, aid)
     lid = sqlite3.connect(db).execute("SELECT id FROM arende_lank WHERE from_id = ?", (a["id"],)).fetchone()[0]
     assert client.post(f"/api/arenden/{a['id']}/lank/{lid}/ta-bort", headers=_h(client)).status_code == 200
     assert _knapp(client, a["id"]) is not None
@@ -141,6 +158,7 @@ def test_klagomal_dar_ett_steg_ar_gjort_gar_inte_att_ta_bort(env):
     r = _ta_bort(client, aid)
     assert r.status_code == 409 and "klagomål" in r.json()["detail"].lower(), r.text
     assert _finns(db, aid) and _knapp(client, aid) is None
+    assert "Klagomålet har börjat hanteras" in _skal(client, aid)
 
 
 def test_revisorn_och_rektorn_tar_inte_bort(env):
@@ -152,3 +170,5 @@ def test_revisorn_och_rektorn_tar_inte_bort(env):
         logga_in(client, roll)
         assert _ta_bort(client, aid).status_code == 403, roll
         assert _finns(db, aid)
+        sida = client.get(f"/arenden/{aid}", follow_redirects=True).text
+        assert 'id="ta-bort-arende"' not in sida, f"{roll} ska inte se rutan alls"
