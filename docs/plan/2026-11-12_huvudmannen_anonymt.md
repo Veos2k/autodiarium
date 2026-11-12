@@ -30,6 +30,11 @@ Läs **Ta över** först. Planen är skriven av seniorn (stark modell) på anvä
   (`eht_anonym.huvudmannens_namn`): de pekar inte ut någon person, och styrelsen behöver veta vilken enhet klagomålet
   gäller. En handling utan beskrivning heter "Handling" och väntar inte. Underlaget går inte att skapa om väntetexten
   står någonstans i det. Test `test_huvudmannens_enhet_star_kvar_och_handling_utan_beskrivning_vantar_inte`.
+- Demon nollställd en gång till efter rättningarna (bf431da, full133: 1694 passed), så att underlaget i det avslutade
+  klagomålet är byggt av den rättade koden. Den förra demon ligger i `/tmp/diarium-demo-2026-11-12b`. Klagomålen är nu
+  2026-0015 (avslutat, brist), 2026-0016 (väntar på rektorns yttrande) och 2026-0017 (nytt). Kontroll som Hugo Huvudman:
+  29 sidor utan namn, underlaget utan namn och utan väntetext, enheten står kvar. Nästa lediga nummer:
+  `/tmp/natt/v3/commit134.txt` och `/tmp/natt/v3/full134.log`.
 
 ## Varför
 
