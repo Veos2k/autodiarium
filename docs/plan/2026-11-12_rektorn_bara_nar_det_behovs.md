@@ -32,6 +32,14 @@ Användaren godkände punkterna M1–M6 och beslutade att den andra kontrollen t
 - **M6 Insyn finns kvar.** Rektorn ser allt under Allt som pågår och på varje begäran, kan kommentera, ta över och bli
   ombedd.
 
+- **M7 Med delegation blir svaret ett beslut (beslut av användaren 2026-11-12, alternativ B).** Gäller begäran enligt TF
+  när inget finns. Har den som svarar rätt att besluta, blir svaret alltid ett skriftligt beslut om avslag ("handlingen
+  finns inte") med skäl och besvärshänvisning (32–33 §§ förvaltningslagen), och det skickas i samma klick (Fatta beslut
+  och skicka). Ett vanligt svar utan beslut går inte att skicka då. Har den som svarar inte rätt att besluta, gäller M1:
+  svaret säger att personen kan be om huvudmannens prövning och att bara ett skriftligt beslut går att överklaga
+  (6 kap. 3 § tredje stycket OSL). GDPR berörs inte: där finns inget beslut om avslag enligt TF; svaret nämner IMY och
+  domstol (artikel 12.4).
+
 ## Tester (röda först)
 
 `tests/test_rektorn_bara_nar.py`: M1 över HTTP (registratorn sparar och skickar själv, TF och GDPR), M3 (offentlig lista
@@ -47,6 +55,7 @@ står inte hos rektorn; lista med sekretess gör det; flyttad till honom gör de
 | Kod | klar: guide.att_gora (M1, M3), api._far_skicka och /inga-handlingar med skicka=1, utlamning.skicka, ui, begaran.html, handböckerna (M5). Mallarna sa redan att personen kan få ett beslut (TF) eller klaga hos IMY (GDPR). Äldre tester ändrade och märkta "Ändrat medvetet" |
 | Fullständig körning | full138: 2 äldre tester förväntade firögat; ändrade och märkta. full139 grön (1730 passed) |
 | Uppföljning | ca72e97: fas Skicka och lagtexterna i mallarna. full140 grön (1730 passed). Driftsatt, kontrollerat live: begäran 2 står i steget Skicka med knappen Skicka svaret, sidhjälpen säger fas skicka. |
+| M7 (alternativ B) | kod klar: begaran.html (Fatta beslut och skicka för den som får besluta), /api/begaran/{id}/inga-handlingar (beslut=1 och skicka=1 i ett klick; 409 för svar utan beslut), utlamning.skicka (samma regel), handböckerna. Tester: 3 nya i tests/test_rektorn_bara_nar.py, röda först; test_begaran_samla_ux ändrat medvetet. full141: 1 röd (hx-include); full142 grön (1733 passed) |
 | Deploy och kontroll live | 34fa060 driftsatt, fyra tjänster aktiva, /halsa ok. Live: Bo har bara begäran 2 i Väntar på dig (han sparade svaret själv och kan nu skicka det); begäran 1, 3 och 4 står bara hos registratorn. Begäran 2 visar Skicka svaret för båda. REVISOR får 403. Den gamla kommentaren "En annan kontrollerar …" på begäran 2 står kvar som historik. |
 
 ## Öppet

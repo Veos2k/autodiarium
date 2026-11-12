@@ -4315,10 +4315,17 @@ async def begaran_inga_handlingar_endpoint(request: Request, id: int):
         if not user.get("kan_besluta"):
             raise HTTPException(403, "Bara den som har delegation får besluta om avslag. Be någon som får besluta.")
         steg_bekrafta(request, user, form.get("step_up"))
+    skicka = str(form.get("skicka", "")) == "1"
     conn = get_db()
     try:
-        if not conn.execute("SELECT 1 FROM begaran WHERE id = ?", (id,)).fetchone():
+        typ = conn.execute("SELECT a.typ FROM begaran b LEFT JOIN arende a ON a.id = b.arende_id WHERE b.id = ?",
+                           (id,)).fetchone()
+        if not typ:
             raise HTTPException(404, "Begäran finns inte.")
+        # Regel M7 (beslut av användaren 2026-11-12, alternativ B): den som får besluta svarar med ett beslut om avslag
+        # (TF), aldrig med ett svar utan beslut.
+        if skicka and not med_beslut and typ[0] == "BEGARAN_TF" and user.get("kan_besluta"):
+            raise HTTPException(409, "Du får besluta. Svaret blir ett beslut om avslag: klicka Fatta beslut och skicka.")
         try:
             begaran_inga_handlingar(conn, get_store(), id, user, sokta=str(form.get("sokta", "")), beslut=med_beslut,
                                     svar=str(form.get("svar", "")))
@@ -4327,21 +4334,30 @@ async def begaran_inga_handlingar_endpoint(request: Request, id: int):
         except ValueError as e:
             raise HTTPException(400, str(e))
         # Spara och skicka i ett steg (regel M1, beslut av användaren 2026-11-12): den som letade skickar själv.
-        if not med_beslut and str(form.get("skicka", "")) == "1":
+        # Med beslut (regel M7): beslutet skickas med svarsmallen för avslag, som länkar till beslutet.
+        if skicka:
             from . import utlamning
+            text = str(form.get("svar", ""))
+            if med_beslut:
+                rad = dict(conn.execute("SELECT b.*, a.arende_nr FROM begaran b LEFT JOIN arende a ON a.id = b.arende_id "
+                                        "WHERE b.id = ?", (id,)).fetchone())
+                text = utlamning.svar_utkast(conn, rad, utlamning.senaste_beslut(conn, id), [])["text"]
             try:
-                res = utlamning.skicka(conn, get_store(), id, user, str(form.get("svar", "")),
-                                       utlamning.bas_url(str(request.base_url)))
+                res = utlamning.skicka(conn, get_store(), id, user, text, utlamning.bas_url(str(request.base_url)))
             except ValueError as e:
                 raise HTTPException(400, str(e))
             except OSError as e:
                 raise HTTPException(502, f"E-posten gick inte att skicka ({e}). Svaret är sparat. Försök igen, "
                                          "eller välj Annat sätt och skicka själv.")
-            klart = ("Klart. Svaret är sparat i ärendet. Skicka det och registrera sedan leveransen."
+            vad = "Beslutet" if med_beslut else "Svaret"
+            klart = (f"Klart. {vad} är sparat i ärendet. Skicka det och registrera sedan leveransen."
                      if res.get("forberett") else
-                     "Klart. Svaret är skickat och begäran är avslutad." if res.get("epost_skickad") else
-                     "Klart. Svaret är sparat i ärendet och begäran är avslutad. Skicka svaret till personen själv.")
-            return Response(content=json.dumps({"ok": True}), headers=kvitto(klart, **{"HX-Redirect": f"/begaran/{id}#nu"}),
+                     f"Klart. {vad} är skickat och begäran är avslutad." if res.get("epost_skickad") else
+                     f"Klart. {vad} är sparat i ärendet och begäran är avslutad. Skicka det till personen själv.")
+            # Med beslut och utan e-post: länken till beslutet visas under Skicka själv (som efter /skicka).
+            mal = (f"/begaran/{id}?klart=sparat#skicka-sjalv" if med_beslut and not res.get("forberett")
+                   and not res.get("epost_skickad") else f"/begaran/{id}#nu")
+            return Response(content=json.dumps({"ok": True}), headers=kvitto(klart, **{"HX-Redirect": mal}),
                             media_type="application/json")
         # Efter att svaret sparats stannar man på begärans sida (användaren 2026-10-20).
         mal = f"/begaran/{id}"

@@ -444,6 +444,24 @@ Sidan uppdateras själv när AI-stödet är klart.</p>
 <details class="inga-handlingar" id="inga-handlingar"{% if b.svar_utkast or b.kontroll_notering %} open{% endif %}>
 {# Det man troligen gör när AI-stödet har sökt och listan är tom står ut (regel L7). #}
 <summary class="knapp {{ 'huvudknapp' if b.nu == 'samla' and b.ai_forslag_at and not b.svar_utkast else 'sekundar' }}">Inga handlingar finns</summary>
+{% if kan_besluta_jag %}
+{# Regel M7 (beslut av användaren 2026-11-12, alternativ B): den som får besluta svarar alltid med ett skriftligt beslut
+   om avslag, med skäl och besvärshänvisning. Personen kan överklaga direkt. #}
+<p>Du får besluta. Därför blir svaret ett beslut om avslag: handlingen finns inte. Beslutet säger var ni har letat och hur personen överklagar. Personen får det på det sätt hen har valt.</p>
+{% if b.svar_utkast %}<p class="hjalptext">Ett svar utan beslut är sparat. Beslutet ersätter det.</p>{% endif %}
+<form hx-post="/api/begaran/{{ b.id }}/inga-handlingar" hx-disabled-elt="button" data-kraver-inmatning
+      hx-confirm="Fatta beslutet om avslag? Det går inte att ångra.">
+    <input type="hidden" name="beslut" value="1">
+    <div class="form-row">
+        <label for="inga-sokta">Var har du letat?</label>
+        <small class="hjalptext" id="inga-sokta-tips">AI-stödet har fyllt i var det har letat. Skriv till de ställen du har letat på.</small>
+        <textarea id="inga-sokta" name="sokta" rows="2" maxlength="1000" data-sok-plats aria-describedby="inga-sokta-tips"
+                  placeholder="Till exempel: diariet, rektors e-post och pärmen i expeditionen.">{{ b.kontroll_notering or sokta_prefill }}</textarea>
+    </div>
+    <p class="knapprad"><button type="submit" name="skicka" value="1" data-beslut-skicka>Fatta beslut och skicka</button>
+    <button type="submit" class="sekundar">Fatta beslut och skicka senare</button></p>
+</form>
+{% else %}
 <p>Då skriver du svaret till personen här och skickar det själv. Personen kan be om ett skriftligt beslut, som går att överklaga. Det står i svaret.</p>
 {# Ingen andra kontroll: den som letade skickar svaret (beslut av användaren 2026-11-12, regel M1). #}
 <form hx-post="/api/begaran/{{ b.id }}/inga-handlingar" hx-disabled-elt="button">
@@ -461,16 +479,6 @@ Sidan uppdateras själv när AI-stödet är klart.</p>
     <button type="submit" class="sekundar">Spara svaret</button></p>
 </form>
 <h3>Vill personen ha ett beslut som går att överklaga?</h3>
-{% if kan_besluta_jag %}
-{# Huvudsteget är att skicka svaret (regel M1, 2026-11-12). Beslutet är för den som ber om det. #}
-{# Samma fält Var har du letat? som svaret: det fylls i en gång (regel U6). #}
-<form hx-post="/api/begaran/{{ b.id }}/inga-handlingar" hx-disabled-elt="button" hx-include="#inga-sokta" data-kraver-inmatning
-      hx-confirm="Fatta beslutet? Det går inte att ångra.">
-    <input type="hidden" name="beslut" value="1">
-    <p class="hjalptext">Beslutet säger att handlingen inte finns, och var ni har letat (fältet ovan). Det går att överklaga.</p>
-    <button type="submit" class="sekundar">Fatta beslut om avslag: handlingen finns inte</button>
-</form>
-{% else %}
 {# Regel M4 (2026-11-12): beslutet fattas av den som har delegation. Bara om personen ber om det. #}
 <p>Bara den som får besluta om avslag kan fatta beslutet. Behövs det? Välj hen under <a href="#kommentarer">Kommentarer</a>, i rutan Be någon ta hand om begäran.</p>
 {% endif %}

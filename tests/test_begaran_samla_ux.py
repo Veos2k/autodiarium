@@ -114,7 +114,10 @@ def test_inga_handlingar_ar_en_knapp_tills_man_valjer_den(tom_begaran):
     # Ett fält för var man har letat: svaret och beslutet använder samma.
     assert len(s.select("textarea[name=sokta]")) == 1
     beslut = s.select_one('form[hx-post$="/inga-handlingar"] input[name=beslut]').find_parent("form")
-    assert beslut.get("hx-include") == "#inga-sokta"
+    # Ändrat medvetet (beslut av användaren 2026-11-12, regel M7 i docs/plan/2026-11-12_rektorn_bara_nar_det_behovs.md):
+    # för den som får besluta är beslutet nu det enda formuläret, och fältet ligger i det. Förut pekade hx-include på
+    # fältet i svarsformuläret. Kravet är detsamma: beslutet skickar det enda fältet.
+    assert beslut.select_one("textarea#inga-sokta[name=sokta]") is s.select_one("textarea[name=sokta]")
 
 
 def test_beslutet_utan_handlingar_far_platserna_fran_det_enda_faltet(tom_begaran):

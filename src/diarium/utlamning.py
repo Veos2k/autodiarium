@@ -316,6 +316,10 @@ def skicka(conn, store, begaran_id, user, text, bas, max_antal=3, hall_oppet=Fal
         raise ValueError("Begäran kan skickas först när beslutet är fattat.")
     beslut = senaste_beslut(conn, begaran_id)
     # Ingen andra kontroll: den som letade skickar själv (beslut av användaren 2026-11-12, regel M1).
+    # Regel M7 (alternativ B): den som får besluta svarar på en begäran enligt TF med ett beslut, inte utan.
+    if not beslut and user.get("kan_besluta") and conn.execute(
+            "SELECT 1 FROM arende WHERE id = ? AND typ = 'BEGARAN_TF'", (b["arende_id"],)).fetchone():
+        raise ValueError("Du får besluta. Svaret blir ett beslut om avslag: klicka Fatta beslut och skicka.")
     b = dict(b)
     leverans.kontrollera_fullmakt(conn, begaran_id)
     kanslig = leverans.beslut_ar_kanslig(conn, begaran_id, beslut)

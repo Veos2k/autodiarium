@@ -45,7 +45,7 @@ Du får fråga efter sökandens identitet eller syfte bara om det behövs för a
    Välj lagrum och klicka **Spara**. Raden under lagrummet säger vad det valda lagrummet skyddar. **Jämför alla lagrum** visar alla lagrum bredvid varandra.
 5. Varje ruta måste ha ett lagrum. Utan lagrum kan du inte fatta beslut.
 6. Kontrollera den maskerade versionen: texten under maskningen ska vara borta, inte bara överstruken.
-7. Finns det inga handlingar, men personen vill ha ett beslut som går att överklaga? Öppna begäransidan. I kortet **Nästa steg** klickar du **Inga handlingar finns**. Fältet **Var har ni letat?** är fyllt med det AI-stödet har letat: skriv på om ni har letat fler ställen. Klicka **Fatta beslut om avslag: handlingen finns inte** (bekräfta med din kod). Vill personen inte ha något beslut skickar registratorn svaret själv. Du behöver inte kontrollera det. Beslutet skrivs från en mall. Sedan skickar du det, som vanligt.
+7. Finns det inga handlingar? Öppna begäransidan. I kortet **Nästa steg** klickar du **Inga handlingar finns**. Eftersom du får besluta blir svaret alltid ett beslut om avslag: handlingen finns inte. Fältet **Var har du letat?** är fyllt med det AI-stödet har letat: skriv på om ni har letat fler ställen. Klicka **Fatta beslut och skicka**. Beslutet skrivs från en mall, med skäl och hur personen överklagar, och skickas direkt. Vill du läsa svaret först, klicka **Fatta beslut och skicka senare**. Har registratorn redan skickat ett svar utan beslut, behöver du inte göra något.
 8. Saknas en handling, eller är något med som inte ska vara det? Öppna begäransidan och ändra listan själv, eller skriv en kommentar och be en kollega ta över. Du kan också ta en begäran själv med **Jag tar den**.
 
 ## Checklistan

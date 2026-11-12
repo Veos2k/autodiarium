@@ -133,3 +133,46 @@ def test_revisorn_kan_inte_skicka(env):
     logga_in(client, "REVISOR")
     r = client.post(f"/api/begaran/{bid}/inga-handlingar", data={"sokta": "x", "svar": "y", "skicka": "1"}, headers=_h(client))
     assert r.status_code == 403
+
+
+# ---------- M7 (beslut av användaren 2026-11-12, alternativ B): med delegation blir svaret ett beslut ----------
+
+def test_m7_med_delegation_blir_svaret_ett_beslut_som_skickas(env):
+    client, db = env
+    logga_in(client, "ADMIN")
+    bid = _tom(client, db, "BEGARAN_TF")
+    logga_in(client, "BESLUTSFATTARE")
+    kort = _soup(client, f"/begaran/{bid}").select_one("details#inga-handlingar")
+    assert kort.select_one("button[data-beslut-skicka]").get_text(strip=True) == "Fatta beslut och skicka"
+    assert not kort.select_one("button[data-skicka-svar]"), "med delegation finns inget svar utan beslut"
+    assert "besvärshänvisning" in kort.get_text().lower() or "överklagar" in kort.get_text().lower()
+    r = client.post(f"/api/begaran/{bid}/inga-handlingar",
+                    data={"sokta": "Diariet och rektors e-post", "beslut": "1", "skicka": "1"}, headers=_h(client))
+    assert r.status_code == 200, r.text[:300]
+    typ, text = _rad(db, "SELECT b.typ, f.extraherad_text FROM beslut b JOIN fil f ON f.id = b.dokument_fil_id "
+                         "WHERE b.arende_id = (SELECT arende_id FROM begaran WHERE id = ?) ORDER BY b.id DESC", bid)
+    assert typ == "AVSLAG" and "överklaga" in text.lower() and "Diariet och rektors e-post" in text
+    status, svar_hid = _rad(db, "SELECT status, svar_handling_id FROM begaran WHERE id = ?", bid)
+    assert status == "EXPEDIERAD" and svar_hid, "beslutet är skickat i samma klick"
+    assert _soup(client, f"/begaran/{bid}").select_one("section#nu")["data-steg"] == "klar"
+
+
+def test_m7_med_delegation_gar_ett_svar_utan_beslut_inte_att_skicka(env):
+    client, db = env
+    logga_in(client, "ADMIN")
+    bid = _tom(client, db, "BEGARAN_TF")
+    logga_in(client, "BESLUTSFATTARE")
+    r = client.post(f"/api/begaran/{bid}/inga-handlingar", data={"svar": "Vi hittar inte handlingen.", "skicka": "1"},
+                    headers=_h(client))
+    assert r.status_code == 409, r.text[:300]
+    assert _rad(db, "SELECT status FROM begaran WHERE id = ?", bid)[0] == "NY"
+
+
+def test_m7_utan_delegation_sager_svaret_hur_man_far_ett_beslut(env):
+    client, db = env
+    logga_in(client, "ADMIN")
+    bid = _tom(client, db, "BEGARAN_TF")
+    kort = _soup(client, f"/begaran/{bid}").select_one("details#inga-handlingar")
+    assert kort.select_one("button[data-skicka-svar]") and not kort.select_one("button[data-beslut-skicka]")
+    svar = kort.select_one("textarea#inga-svar-tf").get_text()
+    assert "Det är bara ett skriftligt beslut som går att överklaga." in svar
