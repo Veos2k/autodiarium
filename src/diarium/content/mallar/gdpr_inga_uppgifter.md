@@ -13,6 +13,6 @@ Du har bett om ett registerutdrag, ärende {{diarienummer}}. Vi har sökt efter 
 
 Vi har inte hittat några personuppgifter om dig, utöver din begäran och vårt svar. Dem sparar vi för att kunna visa att vi har svarat.
 
-Tycker du att vi har gjort fel? Hör av dig till oss. Du kan också klaga hos Integritetsskyddsmyndigheten (IMY), www.imy.se.
+Tycker du att vi har gjort fel? Hör av dig till oss. Du kan också klaga hos Integritetsskyddsmyndigheten (IMY), www.imy.se, eller be en domstol pröva saken.
 
 Frågor? Kontakta {{kontaktperson}}. Du kan också kontakta vårt dataskyddsombud: {{kontaktperson_dso}}.

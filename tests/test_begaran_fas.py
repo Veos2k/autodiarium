@@ -35,8 +35,10 @@ FALL = [
     ("1 makulerad", _b("MAKULERAD"), "admin", "makulerad"),
     ("1 beslutad", _b("BESLUTAD", 2), "admin", "skicka"),
     ("1 annan status än NY", _b("OKAND", 2), "admin", "samla"),
-    ("2 inga handlingar sparade, svar sparat", _b("NY", 0, ingar=1), "admin", "prova"),
-    ("2 svar sparat vinner över intygad lista", _b("NY", 2, intygad="2026-10-01T09:00:00", ingar=1), "admin", "prova"),
+    # Ändrat medvetet (2026-11-12, öppen punkt i docs/plan/2026-11-12_rektorn_bara_nar_det_behovs.md): förut "prova".
+    # Utan andra kontroll är nästa steg att skicka svaret.
+    ("2 inga handlingar sparade, svar sparat", _b("NY", 0, ingar=1), "admin", "skicka"),
+    ("2 svar sparat vinner över intygad lista", _b("NY", 2, intygad="2026-10-01T09:00:00", ingar=1), "admin", "skicka"),  # Ändrat medvetet 2026-11-12: förut "prova"
     ("3 ny utan handlingar", _b("NY", 0), "admin", "samla"),
     ("3 ny utan handlingar, beslutsfattare", _b("NY", 0), "bo", "samla"),
     ("4 listan intygad, registrator", _b("NY", 2, intygad="2026-10-01T09:00:00"), "admin", "prova"),
@@ -65,7 +67,7 @@ def test_fungerar_pa_en_databasrad(enhet):
     conn.execute("INSERT INTO begaran VALUES (2, 'NY', 0, NULL, 7)")
     rader = conn.execute("SELECT status, antal, sokning_intygad_at, ingar_av FROM begaran ORDER BY id").fetchall()
     assert begaran_fas(conn, admin, rader[0]) == "samla"
-    assert begaran_fas(conn, admin, rader[1]) == "prova"
+    assert begaran_fas(conn, admin, rader[1]) == "skicka"  # Ändrat medvetet 2026-11-12: förut "prova" (svaret skickas utan andra kontroll)
     # Ett fält som saknas (bara status) kraschar inte: antal räknas som 0.
     assert begaran_fas(conn, admin, {"status": "NY"}) == "samla"
 
@@ -183,8 +185,11 @@ def test_makulerad_begaran_ber_inte_att_samla(env):
     assert _steg(client, bid) is None
 
 
-def test_ingar_av_gor_begaran_till_prova(env):
-    """Svaret "inga handlingar" är sparat: då finns inget att samla, det väntar på att skickas (2026-10-20, M1 2026-11-12)."""
+def test_ingar_av_gor_begaran_till_skicka(env):
+    """Svaret "inga handlingar" är sparat: då finns inget att samla eller pröva, det väntar på att skickas (2026-10-20, M1 2026-11-12).
+
+    Ändrat medvetet (2026-11-12, öppen punkt i docs/plan/2026-11-12_rektorn_bara_nar_det_behovs.md): förut stod begäran
+    i fasen Pröva och besluta. Utan andra kontroll finns inget att pröva; nästa steg är att skicka svaret."""
     client, db = env
     bid = _oppen_utan_handlingar(db)
     logga_in(client, "ADMIN")
@@ -197,11 +202,14 @@ def test_ingar_av_gor_begaran_till_prova(env):
     assert r.status_code == 200, r.text
 
     s = _sidhjalp(client, bid)
-    assert s["fas"] == "prova"
+    assert s["fas"] == "skicka"
     # Ändrat medvetet (beslut av användaren 2026-11-12, regel M1 i docs/plan/2026-11-12_rektorn_bara_nar_det_behovs.md): förut "Någon med rätt att besluta kontrollerar det och skickar svaret."
     assert s["text"] == "Svaret att inga handlingar finns är sparat. Läs det en gång till och klicka Skicka svaret."
-    assert _idag(client, bid) == "prova"
-    assert _steg(client, bid) == "Pröva och besluta"
+    assert _idag(client, bid) == "skicka"
+    assert _steg(client, bid) == "Skicka"
+    nu = BeautifulSoup(client.get(f"/begaran/{bid}").text, "html.parser").select_one("section#nu")
+    assert nu["data-steg"] == "skicka" and nu.select_one("details#inga-handlingar button[data-skicka-svar]")
+    assert "Beslutet är fattat" not in nu.get_text(), "det finns inget beslut"
 
 
 def test_revisorn_far_inte_se_begaran(env):

@@ -336,6 +336,9 @@ def sidtext(conn, user, sida):
                 text = "Begäran är klar och expedierad. Inget mer att göra här."
             elif fas == "makulerad":
                 text = "Det här var ingen begäran. Inget mer att göra."
+            elif fas == "skicka" and b["status"] == "NY" and b["ingar_av"] is not None:
+                # Svaret "inga handlingar" är sparat; den som skrev det skickar det själv (regel M1, 2026-11-12).
+                text = "Svaret att inga handlingar finns är sparat. Läs det en gång till och klicka Skicka svaret."
             elif fas == "skicka":
                 text = ("Beslutet är fattat. Skicka beslutet och handlingarna till personen på det sätt hen vill, "
                         "och klicka Markera som expedierad.")
@@ -345,9 +348,6 @@ def sidtext(conn, user, sida):
                         "Listan är klar – pröva nu.")
             elif fas == "samla":
                 text = "Gå igenom listan och klicka Listan är klar."
-            elif b["ingar_av"] is not None:
-                # Svaret "inga handlingar" är sparat; den som skrev det skickar det själv (regel M1, 2026-11-12).
-                text = ("Svaret att inga handlingar finns är sparat. Läs det en gång till och klicka Skicka svaret.")
             else:
                 text = ("Handlingarna är samlade. Nu ska någon med rätt att besluta pröva dem. Klicka Listan är klar – pröva nu. "
                         "Ska någon annan pröva? Välj personen under Vill du att någon annan prövar och klicka Skicka till prövning. "

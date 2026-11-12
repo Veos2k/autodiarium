@@ -50,5 +50,13 @@ står inte hos rektorn; lista med sekretess gör det; flyttad till honom gör de
 
 ## Öppet
 
-- Begäran 2 i demot: svaret är sparat men inte skickat. Den som vill kan skicka det (förslag, inte beslutat).
-- Fasen heter fortfarande "Pröva och besluta" när svaret "inget finns" är sparat men inte skickat (begaran_fas ger "prova"). Det kan bli "Skicka" i en senare runda (förslag, inte beslutat).
+- Klart 2026-11-12: fasen är Skicka (inte Pröva och besluta) när svaret "inget finns" är sparat men inte skickat
+  (service.begaran_fas). Begäransidan, Idag och sidhjälpen följer med.
+- Klart 2026-11-12: svarsmallarna säger det lagen kräver. TF (6 kap. 3 § tredje stycket OSL): personen kan be att
+  huvudmannen prövar begäran, får då ett skriftligt beslut, och bara det går att överklaga. GDPR (artikel 12.4): klaga
+  hos IMY eller be en domstol pröva saken.
+- Begäran 2 i demot: svaret är sparat men inte skickat. Den står nu i Väntar på dig hos registratorn och hos den som
+  sparade den, och visar Skicka svaret. Den får stå kvar som exempel (förslag, inte beslutat).
+- Den gamla kommentaren "En annan kontrollerar …" på begäran 2 står kvar: kommentarer är historik och ändras inte.
+- Fråga till användaren: ska svaret "inget finns" alltid vara ett skriftligt beslut med besvärshänvisning när den som
+  skickar har delegation? Se svaret i sessionen 2026-11-12 (förslag, inte beslutat).

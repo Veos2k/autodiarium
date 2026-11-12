@@ -387,10 +387,10 @@ begäran blir klar och ärendet avslutas.{% if not svar_skicka.epost %} Sedan sk
         hx-confirm="Har du skickat handlingarna eller bokat tid för läsning på plats?">Markera som expedierad</button>
 </details>
 {% endif %}
-{% elif b.nu == "skicka" and b.ingar_av %}
+{% elif b.nu == "skicka" and b.ingar_av and b.kod == "BESLUTAD" %}
 <p>Registratorn har letat så här: {{ b.kontroll_notering }}</p>
 <p>Beslutet är fattat. Den som fattade beslutet skickar svaret till personen. Du behöver inte göra något nu.</p>
-{% elif b.nu == "skicka" %}
+{% elif b.nu == "skicka" and not b.ingar_av %}
 <p>Beslutet är fattat. Registratorn skickar svaret till personen. Du behöver inte göra något nu.</p>
 {% elif b.nu == "prova" and kan_besluta_jag and not b.ingar_av %}
 <p>Listan har {{ valda | length }} {{ "handling" if valda | length == 1 else "handlingar" }}. Pröva {{ "den" if valda | length == 1 else "dem" }} och fatta beslut.</p>

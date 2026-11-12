@@ -4569,9 +4569,9 @@ def begaran_fas(conn, user, b):
     if status != "NY":
         return "samla"
     # Svaret "inga handlingar" är sparat och väntar på att skickas (användaren 2026-10-20; den som skrev det skickar
-    # det själv, regel M1 2026-11-12). Det finns inget kvar att samla.
+    # det själv, regel M1 2026-11-12). Det finns inget kvar att samla eller pröva: fasen är Skicka.
     if _begaran_falt(b, "ingar_av") is not None:
-        return "prova"
+        return "skicka"
     if not _begaran_falt(b, "antal", 0):
         return "samla"
     # Listan är klar (sökintyget sparat): begäran väntar på prövning, oavsett vem som tittar.
