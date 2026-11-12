@@ -3,7 +3,6 @@
 Vägarna ligger under /eht och /api/eht, så att EHT-grinden (auth.EHT_VAGAR) släpper in dem utan ändring.
 Rektorn (BESLUTSFATTARE) och elevhälsoteamet (EHT) arbetar här; ingen annan roll (E1).
 """
-import datetime as _dt
 import json
 import re
 from datetime import date, datetime, timedelta
@@ -1251,23 +1250,10 @@ def register(app):
         try:
             if not _kl.finns(conn, arende_id):
                 raise HTTPException(404, "Klagomålet finns inte.")
-            k = _kl.hamta(conn, arende_id)
             a = conn.execute("SELECT arende_nr, rubrik, status FROM arende WHERE id = ?", (arende_id,)).fetchone()
-            if a is None:
-                raise HTTPException(404, "Klagomålet finns inte.")
-            ansvariga = [dict(r) for r in conn.execute(
-                "SELECT id, namn FROM anvandare WHERE aktiv = 1 AND roll IN ('SYSADMIN', 'ADMIN', 'BESLUTSFATTARE') "
-                "ORDER BY namn")]
             html = render_template("klagomal_sida.html", {
-                "active": "klagomal", "user": user, "arende": dict(a), "ansvariga": ansvariga,
-                "klagomal": {
-                    "k": k, "arende_id": arende_id, "arende_nr": a["arende_nr"],
-                    "laget": _kl.lage(conn, arende_id), "kronologi": _kl.kronologi(conn, arende_id),
-                    "beslut_typer": _kl.BESLUT, "idag": _dt.date.today().isoformat(), "kan_redigera": True,
-                    "tider": [("Kvitterat", k["bekraftad_at"]), ("Yttrande begärt", k["yttrande_begart_at"]),
-                              ("Yttrande inkommet", k["yttrande_at"]), ("Beslut", k["beslut_at"]),
-                              ("Besked till klaganden", k["aterkoppling_at"]), ("Åtgärdat", k["atgardad_at"])],
-                },
+                "active": "klagomal", "user": user, "arende": dict(a),
+                "klagomal": _kl.vy(conn, arende_id, user["roll"]),
             })
             return Response(html, media_type="text/html")
         finally:

@@ -1686,22 +1686,10 @@ def register_ui_routes(app):
                 "AND COALESCE(sekretess_lagrum, '') IN ('', '[]', 'null')", (id,)).fetchone()[0]
             from .service import (deltagar_lista, uppgift_lista, arende_fas, arende_gallringstid, DELTAGAR_ROLLER,
                                   ELEVARENDE_TYPER, arende_ta_bort_hinder as _ta_bort_hinder)
-            # Klagomålsprocessen (skollagen 4 kap. 8 §, användaren 2026-11-10).
+            # Klagomålsprocessen (skollagen 4 kap. 8 §, användaren 2026-11-10). Sidan skriver ingenting: processen skapas
+            # när ärendet skapas eller får typen Klagomål (service), och för äldre ärenden av migreringen i db.py.
             from . import klagomal as _kl
-            klagomal_vy = None
-            if arende_dict.get("typ_kod") == _kl.TYP:
-                if not _kl.finns(conn, id):
-                    _kl.oppna(conn, id)
-                k = _kl.hamta(conn, id)
-                klagomal_vy = {
-                    "k": k, "arende_id": id, "arende_nr": arende_dict["arende_nr"],
-                    "laget": _kl.lage(conn, id), "kronologi": _kl.kronologi(conn, id),
-                    "beslut_typer": _kl.BESLUT, "idag": datetime.now().date().isoformat(),
-                    "kan_redigera": user["roll"] in ("ADMIN", "BESLUTSFATTARE", "HUVUDMAN", "SYSADMIN"),
-                    "tider": [("Kvitterat", k["bekraftad_at"]), ("Yttrande begärt", k["yttrande_begart_at"]),
-                              ("Yttrande inkommet", k["yttrande_at"]), ("Beslut", k["beslut_at"]),
-                              ("Besked till klaganden", k["aterkoppling_at"]), ("Åtgärdat", k["atgardad_at"])],
-                }
+            klagomal_vy = _kl.vy(conn, id, user["roll"]) if _kl.finns(conn, id) else None
             ansvariga = [dict(r) for r in conn.execute(  # R4: aldrig revisorn; E6: elevhälsoteamet bara i elevärenden
                 "SELECT id, namn, roll FROM anvandare WHERE aktiv = 1 AND roll IN ('SYSADMIN', 'ADMIN', 'BESLUTSFATTARE') "
                 "ORDER BY namn")]

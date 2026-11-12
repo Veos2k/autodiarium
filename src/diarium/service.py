@@ -1284,6 +1284,10 @@ def arende_skapa(conn, rubrik, typ="ARENDE", process_kod=None,
         _lagg_uppgiftsmall(conn, arende_id, typ, nu, aktor)
         if typ == "PU_INCIDENT":
             _incident_klocka(conn, arende_id, kannedom or nu, aktor)
+    if typ == "KLAGOMAL":
+        # Klagomålet får sin process direkt, vilken väg ärendet än skapas (skollagen 4 kap. 8 §, användaren 2026-11-10).
+        from . import klagomal
+        klagomal.oppna(conn, arende_id, aktor=aktor)
     return arende_id
 
 
@@ -4047,6 +4051,9 @@ def arende_andra(conn, arende_id, rubrik=None, aktor=("SYSTEM", None), typ=None)
     if typ is not None and str(typ) != a["typ"]:
         if a["typ"] not in ARENDE_TYPER or str(typ) not in ARENDE_TYPER:
             raise ValueError("Välj en typ i listan. En begäran byter inte typ.")
+        from . import klagomal
+        if a["typ"] == klagomal.TYP and klagomal.paborjat(conn, arende_id):
+            raise ValueError("Klagomålet har börjat hanteras. Då byter ärendet inte typ.")
         nya["typ"] = str(typ)
     if not nya:
         return {}
@@ -4057,6 +4064,9 @@ def arende_andra(conn, arende_id, rubrik=None, aktor=("SYSTEM", None), typ=None)
              kanal="arende_andra", aktor_id=aktor[1])
         if "typ" in nya:
             arende_bevaras_till_uppdatera(conn, arende_id)
+    if nya.get("typ") == "KLAGOMAL":
+        from . import klagomal
+        klagomal.oppna(conn, arende_id, aktor=aktor)  # processen finns direkt, inte först när någon öppnar sidan
     return nya
 
 
@@ -4803,8 +4813,6 @@ def begransade(conn):
 # Det som bara hör till ärendets struktur och får följa med när ärendet tas bort. Allt annat som pekar på ärendet är
 # egen dokumentation eller en egen process, och stoppar borttagningen (arende_ta_bort_hinder).
 _ARENDE_STRUKTUR = ("arende_uppgift", "arende_inbjudan", "arende_forslag", "klagomal", "klagomal_fraga", "klagomal_handelse")
-_KLAGOMAL_STEG = ("bekraftad_at", "beredare_id", "jav_kontrollerat_at", "yttrande_begart_at", "yttrande_at",
-                  "underlag_handling_id", "beslut_typ", "aterkoppling_at", "atgardad_at")
 
 
 def arende_ta_bort_hinder(conn, arende_id):
@@ -4832,11 +4840,8 @@ def arende_ta_bort_hinder(conn, arende_id):
         return "Ärendet har en uppgift som är gjord. Avsluta ärendet i stället."
     if conn.execute("SELECT 1 FROM arende_lank WHERE from_id = ? OR till_id = ?", (arende_id, arende_id)).fetchone():
         return "Ärendet hör ihop med ett annat ärende. Ta bort kopplingen först."
-    k = conn.execute("SELECT * FROM klagomal WHERE arende_id = ?", (arende_id,)).fetchone()
-    if k is not None and (
-            any(k[kol] for kol in _KLAGOMAL_STEG) or (k["jav"] or "[]") not in ("", "[]")
-            or conn.execute("SELECT 1 FROM klagomal_fraga WHERE arende_id = ?", (arende_id,)).fetchone()
-            or conn.execute("SELECT 1 FROM klagomal_handelse WHERE arende_id = ?", (arende_id,)).fetchone()):
+    from . import klagomal
+    if klagomal.paborjat(conn, arende_id):
         return "Klagomålet har börjat hanteras. Det tas inte bort. Avsluta ärendet i stället."
     # Allt annat som pekar på ärendet (begäran, beslut, överklagande, anmälan till huvudmannen, komplettering och det
     # som kommer senare): varje främmande nyckel till arende, vad kolumnen än heter.

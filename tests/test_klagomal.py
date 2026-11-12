@@ -189,6 +189,9 @@ def test_huvudmannens_sida_visar_alla_steg_aven_beredare_och_underlag(env):
     c.close()
     assert client.post(f"/api/klagomal/{aid}/falt", data={"vad": "Undervisning", "beredare_id": str(beredare)},
                        headers=hdr).status_code == 200
+    # Ändrat medvetet (2026-11-11): yttrandet kan inte ha kommit in innan det är begärt (granskningen, F21). Testet
+    # gör nu stegen i den ordning sidan visar dem. Kontrollerna är samma som förut.
+    assert client.post(f"/api/klagomal/{aid}/steg", data={"steg": "begar_yttrande"}, headers=hdr).status_code == 200
     assert client.post(f"/api/klagomal/{aid}/steg", data={"steg": "yttrande"}, headers=hdr).status_code == 200
     assert client.post(f"/api/klagomal/{aid}/steg", data={"steg": "underlag"}, headers=hdr).status_code == 200
     client.cookies.clear()

@@ -81,8 +81,8 @@ Varje steg: test som går rött först, sedan koden, sedan de riktade testerna (
 | B. Ta bort ärende | F1, F2, F3, F13 | **Klar** (commit121). Riktade tester gröna |
 | C. Godkännande | F14, F17 | **Klar** (commit122). Riktade tester gröna |
 | D. Klagomålet: åtkomst och logg | F9, F10, F11, F18, F19, F31 | **Klar** (commit124). Riktade tester gröna |
-| E. Klagomålet: roller och lägen | F20, F21, F22, F23, F24, F25, F26, F27 | **Pågår** |
-| F. Tester genom sidorna, handbok, hela sviten, driftsättning | F30 | Inte påbörjad |
+| E. Klagomålet: roller och lägen | F20, F21, F22, F23, F24, F25, F26, F27 | **Klar** (commit125). Riktade tester gröna |
+| F. Tester genom sidorna, handbok, hela sviten, driftsättning | F30 | **Pågår** |
 
 Loggraderna som redan finns i demon (F18) går inte att ta bort: loggen är låst med en kedja. Demon har bara påhittade
 uppgifter. Efter rättningen kan demon återställas, så försvinner de.
@@ -121,3 +121,5 @@ Användaren fick de sex frågorna och svarade 2026-11-11: "Do what you think is 
 - 2026-11-11: **Eget fel i steg C, rättat.** `tests/test_godkannande.py` fanns redan (12 tester för säkerhetskopians godkännande) och skrevs över av de nya testerna i commit a957157. Hela sviten (full128: 1652 passed) visade det genom att antalet var för lågt. Filen är återställd ur 4e58443, och de nya testerna heter `tests/test_godkann_larm_process.py`. Lärdom: kontrollera att filnamnet är ledigt innan en ny fil skrivs.
 - 2026-11-11: Användaren: knappen Ta bort ärendet ska synas men vara avstängd, och säga varför. Gjort: rutan visas alltid för registratorn; får ärendet inte tas bort är knappen avstängd och skälet står i text (och som knappens titel). F10 rättad i tabellen: löpnumret är unikt för alla år.
 - 2026-11-11: Steg D klart (F9, F10, F11, F18, F19, F31 första delen). Huvudmannen laddar bara upp, bara i klagomål; koppla en befintlig handling kräver ADMIN eller BESLUTSFATTARE, går bara i klagomål och aldrig ur ett elevärende. Ny väg `GET /klagomal/{id}/fil/{fil_id}` så att huvudmannen kan läsa klagomålets dokument (loggas). Loggraderna i `klagomal.py` har inga namn och ingen fritext längre. Ny testfil `tests/test_klagomal_atkomst.py` (6 tester). Nästa: steg E.
+- 2026-11-11: Steg E påbörjat. Testerna är skrivna och röda: `tests/test_klagomal_roller.py` (11 tester). Kvar: koden i `klagomal.py`, vägarna i `api.py`, mallen `_klagomal.html`, `ui.py`/`eht.py` (flaggorna `far_styrelse`, `far_rektor`), migreringen i `db.py` för gamla klagomål utan rad.
+- 2026-11-11: Steg E klart (F12, F20–F27, F31). Roller enligt B4 i `klagomal.py` (`STYRELSE`, `REKTOR`, `ALLA`); lägena kontrolleras där (`Last` ger 409, `Fel` ger 400 med fältet). Beslutet går att ändra tills beskedet är givet. Avslutat ärende: 409. Revisorn läser stegen och beslutet på ärendesidan (B5). Processen skapas i `service.arende_skapa` och `arende_andra`, och för äldre ärenden av migreringen i `db.init_db`; sidan skriver inget längre. Underlaget går samma väg som andra upprättade handlingar (`overklagande._upprattad`) och lovar inte längre att det saknar namn. Mallen `_klagomal.html` är omskriven efter flaggorna `far_styrelse` och `far_rektor`. Ny testfil `tests/test_klagomal_roller.py` (12 tester). Nästa: steg F (handbok, hela sviten, driftsättning, kontroll på demon).

@@ -568,6 +568,7 @@ KLART_API = [
     ("POST", r"/api/klagomal/\d+/fraga/\d+/ta-bort", "Klart. Frågan är borttagen."),
     ("POST", r"/api/klagomal/\d+/jav", "Klart. Jävet är antecknat."),
     ("POST", r"/api/klagomal/\d+/jav/\d+/ta-bort", "Klart. Posten är borttagen."),
+    ("POST", r"/api/klagomal/\d+/handelse/\d+/ta-bort", "Klart. Raden är borttagen ur kronologin."),
     ("POST", r"/api/klagomal/\d+/handelse", "Klart. Händelsen är tillagd i kronologin."),
     ("POST", r"/api/lagwiki/kontrollera", "Diariet hämtar lagtexten nu och jämför den med wikin. Det tar någon minut."),
     ("POST", r"/granskning/spara", "Klart. Granskningsbedömningen är sparad i loggen."),

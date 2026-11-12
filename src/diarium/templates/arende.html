@@ -331,6 +331,15 @@
 </section>
 {% endif %}
 
+{# Klagomålet: stegen och beslutet för alla som ser ärendet, också revisorn (beslut B5 2026-11-11). Formulären visas
+   efter roll, se _klagomal.html. #}
+{% if klagomal %}
+{% with k = klagomal.k, arende_id = klagomal.arende_id, arende_nr = klagomal.arende_nr, laget = klagomal.laget,
+        kronologi = klagomal.kronologi, beslut_typer = klagomal.beslut_typer, idag = klagomal.idag,
+        kan_redigera = klagomal.kan_redigera, far_styrelse = klagomal.far_styrelse, far_rektor = klagomal.far_rektor,
+        ansvariga = klagomal.beredare, tider = klagomal.tider, bilagor = klagomal.k.bilagor %}{% include "_klagomal.html" %}{% endwith %}
+{% endif %}
+
 {% if user.roll in ("ADMIN", "BESLUTSFATTARE") and arende.typ_kod in arende_typer %}
 {# Rubriken och processen går att ändra (fel hittat av användaren 2026-09-27: en rubrik som blev fel gick inte att rätta). #}
 <details class="installning" id="uppgifter"{% if visa_uppgifter %} open{% endif %}>
@@ -351,12 +360,6 @@
 </form>
 </section>
 </details>
-
-{% if klagomal %}
-{% with k = klagomal.k, arende_id = klagomal.arende_id, arende_nr = klagomal.arende_nr, laget = klagomal.laget,
-        kronologi = klagomal.kronologi, beslut_typer = klagomal.beslut_typer, idag = klagomal.idag,
-        kan_redigera = klagomal.kan_redigera, tider = klagomal.tider, bilagor = klagomal.k.bilagor %}{% include "_klagomal.html" %}{% endwith %}
-{% endif %}
 
 {% if user.roll == "ADMIN" %}
 {# Ärendet är en struktur, inte en handling: det går att ta bort, och handlingarna ligger kvar i diariet

@@ -1088,6 +1088,15 @@ def init_db(conn):
                 logg(conn, "SYSTEM", "CREATE", "arende_inbjudan", f"{aid}:{uid}", efter=json.dumps({"arende_id": aid,
                      "anvandare_id": uid}), orsak="Klagomål och olyckor sköts i diariet; elevhälsan behåller ärendet")
             conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('klagomal_olycka_ut', '1')")
+    # Klagomål som skapades innan klagomålsprocessen fanns får sin rad här. Förut skapades den när någon öppnade
+    # ärendesidan, så att också en revisor som bara tittade skrev i databasen (granskningen 2026-11-11, F12).
+    saknar = conn.execute("SELECT id, oppnad_at FROM arende WHERE typ = 'KLAGOMAL' AND id NOT IN "
+                          "(SELECT arende_id FROM klagomal)").fetchall()
+    if saknar:
+        with conn:
+            for aid, oppnad in saknar:
+                conn.execute("INSERT INTO klagomal (arende_id, inkom_at, skapad_at) VALUES (?, ?, ?)", (aid, oppnad, oppnad))
+                logg(conn, "SYSTEM", "CREATE", "klagomal", aid, orsak="Klagomålet fick sin process (äldre ärende)")
     # Migrera gamla FORSLAG_KLART till NY (överlämningen är borttagen).
     conn.execute("UPDATE begaran SET status = 'NY' WHERE status = 'FORSLAG_KLART'")
     # FTS v2: dokumentets text följer med även efter klassning (äldre versioner tappade den).
