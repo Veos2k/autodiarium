@@ -55,6 +55,15 @@ Det här arbetet gjordes av en modell som inte är stark (AGENTS.md avsnitt 0). 
 - **K1:** att länken till `/handlingar/{id}` inte läcker en handling som rollen inte får se (behörigheten prövas på
   handlingens sida).
 
+### Granskat av en stark modell (2026-11-12 eftermiddag)
+
+- **K5:** rätt. En begäran utan ansvarig syns för alla som får besluta. En flyttad begäran syns bara hos den den är
+  flyttad till tills sökningen är intygad, sedan också hos rektorn (regel B). Registratorn ser allt i Samla.
+  Kvar som förut, inte ett nytt fel: en BESLUTSFATTARE utan beslutsrätt som får en tom begäran flyttad till sig ser den
+  inte i Väntar på dig (grenen `antal == 0` kräver beslutsrätt). Det var likadant före 2075af2.
+- **K3:** rätt. API:t för rättelser kräver ADMIN, så ingen annan roll hade en väg som nu försvann.
+- **K1:** rätt. Länken går till handlingens sida, som själv prövar behörigheten.
+
 ## Läget
 
 - 2026-11-12 kväll: alla sex punkterna gjorda. Sju nya tester i `test_kalendarium_fallbar.py`,

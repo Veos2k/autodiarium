@@ -6,6 +6,8 @@
 {# Ärendets nummer, inte begärans interna nummer (användaren 2026-10-09: en begäran är ett ärende av typen Begäran). #}
 {% block title %}Begäran {{ b.arende_nr or b.id }} - Autodiarium{% endblock %}
 {% block heading %}Begäran {{ b.arende_nr or b.id }}{% endblock %}
+{# Instruktionerna bakom ?-ikonen vid rubriken, inte som en rad över sidan (regel N1, docs/plan/2026-11-12_begaran_i_niva.md). #}
+{% set instruktion_ikon = true %}
 {% macro rad_handling(t) -%}
 <a href="/handlingar/{{ t.id }}">{{ t.beskrivning or ("Handling " ~ t.id) }}</a>
 {%- if t.riktning == "UPPRATTAD" %}{% if t.mottagare %}<br><small>Till {{ t.mottagare | kort_adress }}</small>{% endif %}
@@ -100,8 +102,9 @@
 {% set steg_nu = {"samla": 2, "prova": 3, "skicka": 4, "klar": 5, "makulerad": 5}.get(b.nu, b.steg) %}
 {# Fakta om begäran under rubriken: tidsgränsen och vem som är ansvarig är det första man behöver (plan
    docs/plan/2026-11-12_samla_handlingar_ux.md, regel U3). #}
+<p class="under-rubrik" id="typ-rad">{{ b.typ }} · <a href="/arenden/{{ b.arende_id }}">Öppna ärendet</a></p>
+{# Bara det man behöver först: när den kom, när den ska vara klar och vem som har den. Läget visar stegraden (regel N2). #}
 <dl class="uppgifter fakta-rad" id="fakta">
-    <div><dt>Typ</dt><dd>{{ b.typ }}</dd></div>
     <div><dt>Kom in</dt><dd>{{ b.mottagen_at | datum }}, {{ b.kanal_text | lower }}</dd></div>
     <div class="fakta-tid"><dt>Klart senast</dt><dd>{{ b.tidsmal_at | dag }}{% if b.tidsmal_text and b.kod != "EXPEDIERAD" %} <span class="bricka {{ {"tidsmal-rod": "fel", "tidsmal-gul": "varning"}.get(b.tidsmal_klass, "ok") }}">{{ b.tidsmal_text }}</span>{% endif %} {% if b.arende_typ == "BEGARAN_GDPR" %}{% call hjalp() %}En månad från att begäran kom in (artikel 12.3 dataskyddsförordningen). Är begäran komplicerad eller omfattande får tiden förlängas med två månader. Det ska göras, och personen ska få veta det med skälen, inom den första månaden.{% endcall %}
         {% if b.forlangd_at %}<p id="gdpr-forlangd"><small>Förlängd med två månader {{ b.forlangd_at | dag }}. Skäl: {{ b.forlangd_skal }}</small></p>
@@ -113,11 +116,9 @@
             <p><small>Skicka sedan mallen Vi behöver mer tid (gdpr_forlangning) till personen, inom den första månaden.</small></p>
             <button type="submit" class="sekundar">Förläng tiden</button>
         </form></details>{% endif %}{% else %}{% call hjalp() %}Skolans gräns för när begäran ska vara klar: utan sekretessprövning {{ "samma arbetsdag" if mal.utan == 0 else mal.utan ~ " arbetsdagar" }}, med sekretessprövning {{ "samma arbetsdag" if mal.med == 0 else mal.med ~ " arbetsdagar" }}. Vårt mål är ändå att lämna ut samma arbetsdag. Lagen säger att det ska gå skyndsamt. Är det många handlingar eller en svår sekretessprövning kan det ta någon dag till: säg då till personen. Helger räknas inte. Gränserna ställs in under Inställningar.{% endcall %}{% endif %}</dd></div>
-    <div><dt>Läge</dt><dd>{{ b.status }}</dd></div>
     {% if overk and overk.lista %}<div><dt>Överklagande</dt><dd><span class="badge {{ overk.lista[0].status_klass }}">{{ overk.lista[0].status_text }}</span> <a href="#overklagande">Se överklagandet</a></dd></div>{% endif %}
     <div><dt>Ansvarig</dt><dd id="tilldelad" class="med-knapp">{{ b.tilldelad_namn or ("Ingen än" if b.kod == "NY" else "–") }}{% if b.kod == "NY" and b.tilldelad_id != user.id and kan_samla %}
         <form hx-post="/api/begaran/{{ b.id }}/kommentar" hx-disabled-elt="button" class="inline"><input type="hidden" name="tilldela" value="{{ user.id }}"><button type="submit" class="sekundar liten">Jag tar den</button></form>{% endif %}</dd></div>
-    <div><dt>Ärende</dt><dd><a href="/arenden/{{ b.arende_id }}">{{ b.arende_nr }}</a></dd></div>
 </dl>
 {{ stegrad(["Ta emot", "Samla handlingar", "Pröva och besluta", "Skicka"], steg_nu, "Var begäran är i processen") }}
 {# Skyddade personuppgifter (användaren 2026-10-23): säger att skydd finns, aldrig vem eller varför. #}
@@ -205,14 +206,16 @@ Sökningarna kommer med i svaret till personen.</p>
 AI-stödet granskar {{ "handlingen" if b.ogranskade | length == 1 else "handlingarna" }} som du lade till: hör {{ "den" if b.ogranskade | length == 1 else "de" }} till begäran, och finns det något att maska? Sidan uppdateras själv.</p>
 {% endif %}
 {% if valda %}
+{# Kolumnen Ärende bara när någon handling ligger i ett annat ärende (regel N3). #}
+{% set ns_ar = namespace(visa=false) %}{% for t in valda %}{% if t.arende_id and t.arende_id != b.arende_id %}{% set ns_ar.visa = true %}{% endif %}{% endfor %}
 <div class="tabellram"><table>
-    <thead><tr><th scope="col">Datum</th><th scope="col">Handling</th><th scope="col">Ärende</th><th scope="col">Sekretessmarkering</th><th scope="col">Varför med</th>{% if kan_samla %}<th scope="col"><span class="visually-hidden">Åtgärd</span></th>{% endif %}</tr></thead>
+    <thead><tr><th scope="col">Datum</th><th scope="col">Handling</th>{% if ns_ar.visa %}<th scope="col">Ärende</th>{% endif %}<th scope="col">Sekretessmarkering</th><th scope="col">Varför med</th>{% if kan_samla %}<th scope="col"><span class="visually-hidden">Åtgärd</span></th>{% endif %}</tr></thead>
     <tbody>
     {% for t in valda %}
     <tr>
         <td class="nowrap">{{ (t.datum | datum).split(" ")[0] }}</td>
         <td>{{ rad_handling(t) }}</td>
-        <td>{% if t.arende_id and t.arende_id != b.arende_id %}<a href="/arenden/{{ t.arende_id }}">{{ t.arende_nr }}</a><br><small>{{ t.arende_rubrik }}</small>{% else %}–{% endif %}</td>
+        {% if ns_ar.visa %}<td>{% if t.arende_id and t.arende_id != b.arende_id %}<a href="/arenden/{{ t.arende_id }}">{{ t.arende_nr }}</a><br><small>{{ t.arende_rubrik }}</small>{% else %}–{% endif %}</td>{% endif %}
         <td>{{ markering(t) }}</td>
         <td>{% if t.kalla == "AI" %}<span class="badge">Förslag från AI:n</span>{% else %}<span class="badge">{{ t.tillagd_namn or "Registratorn" }}</span>{% endif %}{% if t.skal %}<br><small>{{ t.skal }}</small>{% endif %}{% if t.kalla != "AI" %}{{ ai_granskning(t) }}{% endif %}{% if t.fran_personen %}<br><span class="badge badge-varning">Personen skickade den själv</span><br><small>Behövs den i svaret?</small>{% endif %}</td>
         {% if kan_samla %}<td>
@@ -284,7 +287,7 @@ AI-stödet granskar {{ "handlingen" if b.ogranskade | length == 1 else "handling
 {% endif %}
 {% if valda_forst %}{{ valda_html }}{% endif %}
 
-<section class="kort nu fas-{{ b.nu }}" id="nu" data-steg="{{ b.nu }}">
+<section class="kort nu fas-ram fas-{{ b.nu }}" id="nu" data-steg="{{ b.nu }}">
 <h2>Nästa steg</h2>
 {% if ombud and not ombud.kontrollerad and b.nu not in ("klar", "makulerad") %}{{ fullmakt_varning(b, ombud, "nu") }}{% endif %}
 {% if b.nu == "makulerad" %}
@@ -485,12 +488,14 @@ Sidan uppdateras själv när AI-stödet är klart.</p>
 {% else %}
 <fieldset>
     <legend>Var har du sökt, förutom i diariet?</legend>
+    <div class="kryss-rad">
     <label><input type="checkbox" name="sokt_i" value="E-post"> E-post</label>
     <label><input type="checkbox" name="sokt_i" value="Lärplattform"> Lärplattform</label>
     <label><input type="checkbox" name="sokt_i" value="Papper"> Papper</label>
-    <label for="sokt_annat">Annat system</label>
-    <input type="text" id="sokt_annat" name="sokt_annat" maxlength="200" placeholder="Till exempel elevhälsans journalsystem">
-    <label><input type="checkbox" name="sokning_intyg" value="1"> Jag har sökt i diariet och på de ställen jag har angett.</label>
+    </div>
+    <div class="form-row annat-system"><label for="sokt_annat">Annat system</label>
+    <input type="text" id="sokt_annat" name="sokt_annat" maxlength="200" placeholder="Till exempel elevhälsans journalsystem"></div>
+    <label class="intyg"><input type="checkbox" name="sokning_intyg" value="1"> Jag har sökt i diariet och på de ställen jag har angett.</label>
 </fieldset>
 {% endif %}
 <button type="submit">Listan är klar – pröva nu</button>
@@ -530,7 +535,7 @@ Sidan uppdateras själv när AI-stödet är klart.</p>
 </details>
 {% endif %}
 {% if b.nu not in ("klar", "makulerad") %}
-<p><a href="/">Fortsätt senare</a>. <small>Begäran står kvar under Väntar på dig på Idag.</small></p>
+<p class="fortsatt-senare hjalptext"><a href="/">Fortsätt senare</a>. Begäran står kvar under Väntar på dig på Idag.</p>
 {% endif %}
 </section>
 
@@ -684,9 +689,10 @@ Sidan uppdateras själv när AI-stödet är klart.</p>
 </section>
 
 {% if bakgrund %}
-<section class="kort" id="bakgrund">
-<h2>Tidigare kontakt med {{ adress }}</h2>
-<p>Andra handlingar från eller till samma adress. De kan visa vem eller vad begäran gäller.</p>
+{# Hopfälld med antal i rubriken: hjälp för sökningen, inte huvudsaken (regel N5). #}
+<details class="kort fallbar" id="bakgrund">
+<summary><h2>Tidigare kontakt med {{ adress }}</h2> <span class="begaran-meta">{{ bakgrund | length }} {{ "handling" if bakgrund | length == 1 else "handlingar" }}</span></summary>
+<p class="hjalptext">Andra handlingar från eller till samma adress. De kan visa vem eller vad begäran gäller.</p>
 <div class="tabellram"><table>
     <thead><tr><th scope="col">Datum</th><th scope="col">Handling</th><th scope="col">Ärende</th><th scope="col">Sekretessmarkering</th><th scope="col"><span class="visually-hidden">Åtgärd</span></th></tr></thead>
     <tbody>
@@ -701,7 +707,7 @@ Sidan uppdateras själv när AI-stödet är klart.</p>
     {% endfor %}
     </tbody>
 </table></div>
-</section>
+</details>
 {% endif %}
 
 {% if not valda_forst %}{{ valda_html }}{% endif %}
@@ -736,9 +742,10 @@ Vänta med att lämna ut diarieutdraget. När AI-stödet är klart står det hä
 {% endif %}
 
 {% if arenden and b.kod == "NY" %}
-<section class="kort" id="kontroll">
-<h2>Finns allt med?</h2>
-<p>De här handlingarna ligger i samma ärende som en handling ovan, men de är inte med i begäran. Kontrollera om de ska vara med.</p>
+{% set ns_k = namespace(n=0) %}{% for a in arenden %}{% set ns_k.n = ns_k.n + a.saknas | length %}{% endfor %}
+<details class="kort fallbar" id="kontroll">
+<summary><h2>Finns allt med?</h2> <span class="begaran-meta"><span class="badge badge-varning">{{ ns_k.n }} {{ "handling" if ns_k.n == 1 else "handlingar" }} att kontrollera</span></span></summary>
+<p class="hjalptext">De här handlingarna ligger i samma ärende som en handling i begäran, men de är inte med. Kontrollera om de ska vara med.</p>
 {% for a in arenden %}
 <h3><a href="/arenden/{{ a.id }}">{{ a.arende_nr }}</a> {{ a.rubrik }}</h3>
 <div class="tabellram"><table>
@@ -755,7 +762,7 @@ Vänta med att lämna ut diarieutdraget. När AI-stödet är klart står det hä
     </tbody>
 </table></div>
 {% endfor %}
-</section>
+</details>
 {% endif %}
 
 
@@ -771,6 +778,9 @@ Vänta med att lämna ut diarieutdraget. När AI-stödet är klart står det hä
 <p>Inga kommentarer ännu.</p>
 {% endfor %}
 {% if kan_kommentera %}
+{# Läsa först, skriva vid behov (regel N6). #}
+<details class="ny-kommentar" id="ny-kommentar">
+<summary class="knapp sekundar">Skriv en kommentar</summary>
 <form hx-post="/api/begaran/{{ b.id }}/kommentar" hx-disabled-elt="button">
     <div class="form-row">
         <label for="k-text">Ny kommentar</label>
@@ -787,6 +797,7 @@ Vänta med att lämna ut diarieutdraget. När AI-stödet är klart står det hä
     {# Knappen säger vad den sparar. app.js byter text när en person är vald (ingen inline-JS, CSP). #}
     <button type="submit" id="k-spara" data-tilldela-knapp data-standard="Spara kommentaren">Spara kommentaren</button>
 </form>
+</details>
 {% endif %}
 </section>
 

@@ -2755,3 +2755,15 @@ details.kort.fallbar.begaran-vad > summary::before { margin-right: .5rem; }
 .kalender-lista > summary .del-status .badge { font-weight: 600; }
 .kalender-manad { margin: 0 0 1rem; }
 .kalender-manad h2 { font-size: 1rem; color: var(--muted); margin: .75rem 0 .25rem; }
+
+/* Begäran i nivåer (docs/plan/2026-11-12_begaran_i_niva.md, regel N2–N6). */
+.under-rubrik { margin: -.5rem 0 .75rem; color: var(--muted); font-size: .92rem; }
+section.kort.nu.fas-ram { border-left: 6px solid var(--fas-farg, var(--primary)); }
+#sok-intyg .kryss-rad { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin: .25rem 0 .5rem; }
+#sok-intyg .kryss-rad label { display: inline-flex; align-items: center; gap: .35rem; margin: 0; }
+#sok-intyg .annat-system { max-width: 28rem; }
+#sok-intyg label.intyg { font-weight: 600; }
+.fortsatt-senare { margin-top: 1rem; }
+details.ny-kommentar > summary { display: inline-block; list-style: none; cursor: pointer; margin-top: .5rem; }
+details.ny-kommentar > summary::-webkit-details-marker { display: none; }
+details.ny-kommentar[open] > summary { display: none; }
