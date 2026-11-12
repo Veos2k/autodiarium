@@ -321,7 +321,7 @@ def sokta_system_text(b, extra=None, med_sokord=True):
     med sökord om de finns, i de system som är intygade, och i kontrollnoteringar.
     med_sokord=False i allt som går till personen (svaret, beslutet): AI-stödets sökord kan innehålla en elevs namn och
     klass, och ett beslut säger aldrig vem det gäller (granskning av användaren 2026-11-12)."""
-    delar = ["diariet, både uppgifterna och dokumentens text"]
+    delar = ["diariet (uppgifterna om handlingarna och texten i dem)"]
 
     # Sökord: från AI och användare, deduplicerat, AI först
     sokord = []
@@ -345,7 +345,7 @@ def sokta_system_text(b, extra=None, med_sokord=True):
         sedda.add(nyckel)
         unika_sokord.append(w)
     if unika_sokord and med_sokord:
-        delar[0] = "diariet, både uppgifterna och dokumentens text (sökord: " + ", ".join(unika_sokord[:10]) + ")"
+        delar[0] = "diariet (uppgifterna om handlingarna och texten i dem, sökord: " + ", ".join(unika_sokord[:10]) + ")"
 
     # Sökplatser från sökintyg
     raw_platser = b["sokning_platser"] if "sokning_platser" in b.keys() else None
@@ -404,6 +404,7 @@ def svarsmall(conn, mall_id, arende_nr, b, extra=None):
     text = ladda_mallar().get(mall_id, {}).get("text", "")
     varden = {
         "{{diarienummer}}": arende_nr or "[diarienummer]",
+        "{{arendenummer}}": arende_nr or "[diarienummer]",  # GDPR-mallarna kallar det så
         "{{sokande_eller_anonym}}": (b.get("sokande") or "").strip(),
         "{{sokta_system}}": sokta_system_text(b, med_sokord=False),
         "{{kontaktperson}}": kontaktperson(conn),
@@ -2500,12 +2501,24 @@ def register_ui_routes(app):
                 x["typ_text"] = KODER.get(x["typ"], x["typ"])
             svar_finns_ej = svarsmall(conn, "gdpr_inga_uppgifter" if b.get("arende_typ") == "BEGARAN_GDPR"
                                      else "svar_handling_finns_ej", b.get("arende_nr"), b) if not valda else ""
+            # Rubriken står inte först i svaret: ämnesraden säger redan vad det gäller (som i de andra svaren).
+            if svar_finns_ej:
+                svar_finns_ej = svar_finns_ej.partition("\n")[2].strip()
             # Var AI-stödet har letat: fylls i i fältet "Var har du letat?" (användaren 2026-10-20).
             sokta_prefill = sokta_system_text(b, med_sokord=False)
             demo_kod_ = demo_kod(conn, user)
             from . import utlamning, epost
             svar_skicka, skicka_sjalv, lankar_, far_skicka, ny_lank_hinder = None, None, [], False, None
             rattelse = None
+            # GDPR: beskedet om mer tid, ifyllt, så att det kan skickas direkt (granskningen 2026-11-12).
+            forlang_brev = None
+            if b.get("forlangd_at") and user["roll"] in ("ADMIN", "BESLUTSFATTARE"):
+                forlang_text = svarsmall(conn, "gdpr_forlangning", b.get("arende_nr"), b, {
+                    "{{begaran_datum}}": str(b.get("mottagen_at") or "")[:10], "{{skal}}": b.get("forlangd_skal") or "",
+                    "{{nytt_datum}}": str(b.get("tidsmal_at") or "")[:10]})
+                forlang_rubrik, _, forlang_text = forlang_text.partition("\n")
+                forlang_brev = {"text": forlang_text.strip(), "amne": f"{forlang_rubrik.strip()} ({b.get('arende_nr')})",
+                                "till": utlamning._epost_adress(b.get("sokande_kontakt") or "")}
             from . import leverans as leverans_mod
             ombud = leverans_mod.ombud_info(conn, id)
             lev = leverans_mod.vy(conn, id) if beslut else None
@@ -2528,7 +2541,8 @@ def register_ui_routes(app):
                                                 and epost.installd())
                 if far_skicka and b.get("svar_handling_id"):
                     # Rättelse till ett skickat svar, med förslag om avgiften har sänkts (användaren 2026-10-09).
-                    rattelse = utlamning.rattelse_forslag(conn, b, senaste) or {"text": "", "ny_avgift": None}
+                    rattelse = utlamning.rattelse_forslag(conn, b, senaste) or {"text": utlamning.rattelse_ram(conn, b),
+                                                                                "ny_avgift": None}
                 if far_skicka and (b["kod"] == "EXPEDIERAD" or (b["kod"] == "BESLUTAD" and lev["steg"] and lev["svar_sparat"])):
                     bas = utlamning.bas_url(str(request.base_url))
                     lankar_ = utlamning.lankar(conn, id)
@@ -2580,7 +2594,7 @@ def register_ui_routes(app):
             "svar_finns_ej": svar_finns_ej, "demo_kod": demo_kod_, "svar_skicka": svar_skicka,
             "sokta_prefill": sokta_prefill,
             "skicka_sjalv": skicka_sjalv, "lankar": lankar_, "ny_lank_hinder": ny_lank_hinder, "far_skicka": far_skicka, "ombud": ombud, "lev": lev,
-            "overk": overk_b, "rattelse": rattelse,
+            "overk": overk_b, "rattelse": rattelse, "forlang_brev": forlang_brev,
             "sok_filter_aktiva": sok_filter_aktiva, "sok_tagg_grupper": sok_tagg_grupper,
             "sok_valda_taggar": {int(t) for t in sok["tagg"]}, "koder": KODER, "lagrum": LAGRUM_KAT,
             "processer": [{"kod": k, "namn": v["namn"]} for k, v in IHP_KAT.items()],

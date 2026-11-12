@@ -127,7 +127,8 @@ def svar_utkast(conn, b, beslut, valda):
     extra = {
         "{{handlingar}}": ", ".join(v.get("beskrivning") or f"handling {v['id']}" for v in valda) or "–",
         "{{maskningsinfo}}": ("Vissa uppgifter är maskade. Beslutet med skälen och hur du överklagar finns "
-                              + ("bland filerna." if med_lank(b, beslut) else "bland handlingarna.")
+                              + ("med i brevet." if b.get("onskad_form") == "PAPPER" else
+                                 "bland filerna." if med_lank(b, beslut) else "bland handlingarna.")
                               if beslut and beslut["typ"] == "DELVIS_AVSLAG" else ""),
         "{{avgift}}": avgift_rad(conn, avg, b.get("arende_nr")),
         "{{lank}}": LANK_HAR,
@@ -141,8 +142,12 @@ def svar_utkast(conn, b, beslut, valda):
         mall, titel = "svar_hamtas", "Du kan hämta det du begärde hos oss"
     elif beslut and beslut["typ"] == "AVSLAG":
         mall, titel = "svar_beslut_lank", "Beslut om din begäran"
+    elif b.get("onskad_form") == "PAPPER":  # kopiorna i brevet, länken som extra (granskningen 2026-11-12)
+        mall, titel = "svar_papper", "Här är handlingarna du begärde"
     elif med_lank(b, beslut):
         mall, titel = "svar_lank", "Här är handlingarna du begärde"
+    elif b.get("onskad_form") == "HAMTAS":  # offentligt: kopior att hämta, ingen legitimation
+        mall, titel = "svar_hamta_kopior", "Du kan hämta kopiorna hos oss"
     else:
         mall, titel = "svar_las_pa_stallet", "Du kan läsa det du begärde hos oss"
     text = svarsmall(conn, mall, b.get("arende_nr"), b, extra)
@@ -426,6 +431,8 @@ def skicka_rattelse(conn, store, begaran_id, user, text, ny_avgift=None, epost=N
     text = (text or "").strip()
     if not text:
         raise ValueError("Skriv rättelsen till personen.")
+    if RATTELSE_PLATS in text:
+        raise ValueError("Skriv vad som var fel och vad som gäller nu, i stället för texten inom hakparentes.")
     if len(text) > 20000:
         raise ValueError("Rättelsen är för lång.")
     b = conn.execute("""SELECT b.*, a.arende_nr FROM begaran b LEFT JOIN arende a ON a.id = b.arende_id
@@ -486,12 +493,29 @@ def rattelse_forslag(conn, b, beslut):
         return None
     gammal = f"{b['avgift_kr']:.2f}".replace(".", ",")
     ny = f"{nu:.2f}".replace(".", ",")
-    text = (f"Hej!\n\nI vårt svar på din begäran{' (' + b['arende_nr'] + ')' if b.get('arende_nr') else ''} stod att "
+    namn = (b.get("sokande") or "").strip()
+    text = (f"Hej{' ' + namn if namn else ''},\n\nI vårt svar på din begäran{' (' + b['arende_nr'] + ')' if b.get('arende_nr') else ''} stod att "
             f"avgiften är {gammal} kr. Det var fel. " +
             ("Ingen avgift tas ut. Du behöver inte betala något." if not nu else
              f"Avgiften är {ny} kr.") +
             " Har du redan betalat får du tillbaka det du betalat för mycket.\n\nVi ber om ursäkt för felet.")
+    from .chatt import kontaktperson
+    text += f"\n\nFrågor? Kontakta {kontaktperson(conn)}."
     return {"text": text, "ny_avgift": nu}
+
+
+RATTELSE_PLATS = "[Skriv vad som var fel och vad som gäller nu.]"
+
+
+def rattelse_ram(conn, b):
+    """Rättelsen när ingen avgift ska rättas: hälsning, ärendet och kontakten. Personen skriver det som var fel
+    i hakparentesen (granskningen av utgående texter 2026-11-12: förut var rutan tom, och rättelsen saknade både
+    hälsning och ärendenummer)."""
+    from .chatt import kontaktperson
+    namn = (b.get("sokande") or "").strip()
+    nr = f" i ärende {b['arende_nr']}" if b.get("arende_nr") else ""
+    return (f"Hej{' ' + namn if namn else ''},\n\nVi rättar vårt svar på din begäran{nr}.\n\n{RATTELSE_PLATS}\n\n"
+            f"Vi ber om ursäkt för felet.\n\nFrågor? Kontakta {kontaktperson(conn)}.")
 
 
 FORLANG_DAGAR = (7, 14, 30)

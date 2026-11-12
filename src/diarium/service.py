@@ -3438,8 +3438,8 @@ def rakna_sidor(conn, store, fil_ids):
 def avgift_rad(conn, avgift, arende_nr=None):
     """Raden om avgift i beslut och svar. Med belopp: hur man betalar med Swish (nummer under Inställningar).
     Utan fastställd avgift tas ingen avgift ut."""
-    if avgift is None:
-        return "Avgift: ingen. Styrelsen har inte fastställt någon avgift för kopior."
+    if avgift is None:  # ingen fastställd avgift: personen behöver inte veta varför
+        return "Avgift: ingen."
     if avgift <= 0:
         return "Avgift: ingen."
     belopp = f"{avgift:.2f} kr".replace(".", ",")
@@ -3804,7 +3804,8 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
     arende = conn.execute("SELECT * FROM arende WHERE id = ?", (beg["arende_id"],)).fetchone()
     
     # Fyll i variabler
-    sokande = "Sökanden är anonym" if not beg["sokande_kontakt"] else beg["sokande_kontakt"]
+    # Namnet om personen har uppgett det, annars kontakten (granskningen av utgående texter 2026-11-12).
+    sokande = (beg["sokande"] or "").strip() or beg["sokande_kontakt"] or "anonym"
     
     # Hämta beskrivningar för filerna
     utlamnas_parts = []
@@ -3843,6 +3844,8 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
     besvarshanvisning = besvarshanvisning.replace("{{postadress}}", huvudman_post or "[uppgift saknas: postadress – fyll i under Inställningar]")
     besvarshanvisning = besvarshanvisning.replace("{{epost}}", huvudman_epost or "[uppgift saknas: epost – fyll i under Inställningar]")
     besvarshanvisning = besvarshanvisning.replace("{{kammarratt}}", kammarratt(conn))
+    if arende_nr_ := conn.execute("SELECT arende_nr FROM arende WHERE id = ?", (beg["arende_id"],)).fetchone():
+        besvarshanvisning = besvarshanvisning.replace("(ärendenummer)", f"(ärende {arende_nr_[0]})")
     
     # Fyll i mallvariabler
     ersattningar = {

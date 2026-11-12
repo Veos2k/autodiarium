@@ -4033,7 +4033,7 @@ async def begaran_brev(request: Request, id: int):
         if sj["token"]:
             text = text.replace(utlamning.DOLD_LANK, utlamning.lank_url(utlamning.bas_url(str(request.base_url)), sj["token"]))
         b = conn.execute("SELECT * FROM begaran WHERE id = ?", (id,)).fetchone()
-        if b["onskad_form"] == "REKOMMENDERAT":  # mottagarens adress överst i brevet
+        if b["onskad_form"] in ("REKOMMENDERAT", "PAPPER"):  # mottagarens adress överst, för fönsterkuvertet
             from . import leverans
             adress = leverans.postadress(b)
             if adress:

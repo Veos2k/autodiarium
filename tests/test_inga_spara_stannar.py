@@ -95,7 +95,9 @@ def test_sidan_visar_ai_sokningen_i_forifyllningen(env):
     sokta = s.select_one("textarea#inga-sokta")
     assert sokta is not None, "fältet saknas"
     assert not sokta.has_attr("required"), "var du har letat är valfritt"
-    assert "diariet, både uppgifterna och dokumentens text" in sokta.get_text(), sokta.get_text()
+    # Ändrat medvetet (granskningen av utgående texter 2026-11-12): "diariet, både uppgifterna och dokumentens text"
+    # blev en lista med kommatecken i en lista med kommatecken. Nu står det som förklaring inom parentes.
+    assert "diariet (uppgifterna om handlingarna och texten i dem)" in sokta.get_text(), sokta.get_text()
     # Svaret har raden som ska skrivas om, och resten av svaret står kvar.
     svar = s.select_one("textarea#inga-svar")
     assert svar.get("data-svar-linje") == "Vi har sökt efter personuppgifter om dig i:"

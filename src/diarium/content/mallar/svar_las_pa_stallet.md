@@ -16,7 +16,7 @@ Tider: {{tider}}
 
 Du behöver inte visa legitimation eller berätta vem du är. Du får skriva av eller fotografera det du läser.
 
-Vill du hellre ha en kopia? Då tar vi ut en avgift enligt vår fastställda avgift.
+Vill du hellre ha kopior? Säg till, så berättar vi vad de kostar.
 
 Frågor? Kontakta {{kontaktperson}}.
 

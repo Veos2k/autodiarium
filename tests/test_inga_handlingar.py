@@ -71,7 +71,9 @@ def test_gdpr_utan_uppgifter_har_egen_mall_och_inget_tf_beslut(env):
                      (bid,)).fetchone()[0] == "BEGARAN_GDPR"
     logga_in(client, "BESLUTSFATTARE")
     s = BeautifulSoup(client.get(f"/begaran/{bid}").text, "html.parser")
-    assert "inga personuppgifter" in s.select_one("textarea#inga-svar").get_text().lower()
+    # Ändrat medvetet (granskningen av utgående texter 2026-11-12): rubriken "Vi har inga personuppgifter om dig" står inte
+    # längre först i svaret (ämnesraden säger vad det gäller). Mallen känns igen på brödtexten.
+    assert "inte hittat några personuppgifter om dig" in s.select_one("textarea#inga-svar").get_text()
     assert not s.find("input", attrs={"name": "beslut", "value": "1"}), "GDPR får inget beslut enligt TF"
     r = client.post(f"/api/begaran/{bid}/inga-handlingar", data={"beslut": "1", "step_up": "beslutsfattare-token"},
                     headers=_h(client), follow_redirects=False)

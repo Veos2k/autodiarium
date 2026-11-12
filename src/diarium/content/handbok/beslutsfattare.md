@@ -108,7 +108,7 @@ Du gallrar på sidan **Gallring** (länken finns i Kalendariet). Sidan visar bar
 - Gallra aldrig handlingar som ingår i ett öppet ärende, en pågående begäran eller en GDPR-begäran.
 
 ### Dataskydd: mer tid, begränsning och incidenter
-- **Mer tid för ett registerutdrag.** Är en GDPR-begäran komplicerad eller omfattande får tiden förlängas med två månader (artikel 12.3). På begäransidan: **Förläng tiden med två månader**, med skälet. Det går en gång och bara inom den första månaden. Skicka sedan mallen *Vi behöver mer tid* till personen.
+- **Mer tid för ett registerutdrag.** Är en GDPR-begäran komplicerad eller omfattande får tiden förlängas med två månader (artikel 12.3). På begäransidan: **Förläng tiden med två månader**, med skälet. Det går en gång och bara inom den första månaden. Sedan står beskedet till personen ifyllt på sidan. Skicka det.
 - **Begränsa behandlingen.** Ber en person att behandlingen av hens uppgifter begränsas (artikel 18), till exempel medan ni kontrollerar en uppgift: på handlingens sida, **Begränsa behandlingen**, med skälet. Handlingen bevaras och kan begäras ut, men den gallras inte och AI-stödet använder den inte. Säg till personen innan begränsningen upphör.
 - **Personuppgiftsincident.** Skapa, Starta ett ärende, typen **Personuppgiftsincident**, med tiden då skolan fick veta. Diariet visar timmarna som är kvar av de 72 under Väntar på dig. Anmäl till IMY, eller skriv i ärendet varför det inte behövs, och markera uppgiften klar.
 

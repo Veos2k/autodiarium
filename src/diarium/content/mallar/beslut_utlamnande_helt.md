@@ -24,4 +24,4 @@ Sättet att lämna ut: {{utlamningssatt}}
 Beslutet har fattats av {{beslutsfattare}} med stöd av delegationsbeslut {{delegationsbeslut_ref}}.
 Datum: {{beslutsdatum}}
 
-Ett beslut att lämna ut handlingar kan inte överklagas av sökanden. {{besvarshanvisning}}
+Ett beslut att lämna ut handlingar kan inte överklagas av sökanden.

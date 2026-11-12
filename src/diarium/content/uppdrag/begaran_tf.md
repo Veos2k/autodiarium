@@ -39,6 +39,8 @@ Sök först med `mall_sok`, hämta med `mall_hamta`. Skriv ny text bara om ingen
 - `svar_las_pa_stallet`
 - `svar_kopia_mot_avgift`
 - `svar_handlingar_bifogas`
+- `svar_papper`
+- `svar_hamta_kopior`
 - `svar_finns_hos_annan_system`
 - `svar_vidarebefordrat`
 - `svar_handling_finns_ej`

@@ -39,8 +39,8 @@
 <section id="skicka-sjalv" class="svarsmall">
 <h3>{{ "Skicka brevet" if lev and lev.steg == "REKOMMENDERAT" else ("Meddela personen" if lev and lev.steg == "LEGITIMATION" else "Skicka svaret nu") }}</h3>
 {% if lev and lev.steg == "REKOMMENDERAT" %}<p>Brevet är sparat i ärendet. Skriv ut det och skicka det tillsammans med beslutet och handlingarna med rekommenderat brev. Begär mottagningsbevis.</p>
-{% elif lev and lev.steg == "LEGITIMATION" %}<p>Meddelandet är sparat i ärendet. Skicka det till personen, så att hen vet var och när hen kan hämta handlingarna. Diariet skickar inte e-post.</p>
-{% else %}<p>Svaret är sparat i ärendet{% if lankar %} och länken fungerar{% endif %}. Diariet skickar inte e-post, så du skickar svaret själv{% if skicka_sjalv.papper %}. Personen vill ha brev: skriv ut svaret och skicka det{% endif %}.</p>{% endif %}
+{% elif lev and lev.steg == "LEGITIMATION" %}<p>Meddelandet är sparat i ärendet. Skicka det till personen, så att hen vet var och när hen kan hämta handlingarna.</p>
+{% else %}<p>Svaret är sparat i ärendet{% if lankar %} och länken fungerar{% endif %}. Skicka det till personen själv{% if skicka_sjalv.papper %}. Personen vill ha brev: skriv ut svaret och lägg det i kuvertet med kopiorna{% endif %}.</p>{% endif %}
 <textarea id="svar-sjalv" readonly rows="12" aria-label="Svaret till personen">{{ skicka_sjalv.text }}</textarea>
 {# Huvudsteget är fyllt: e-post om det finns en adress, annars brev om personen vill ha papper, annars Kopiera. #}
 {% set huvud = "epost" if skicka_sjalv.till and not (lev and lev.steg == "REKOMMENDERAT") else ("papper" if skicka_sjalv.papper else "kopiera") %}
@@ -116,13 +116,19 @@
     {% if overk and overk.lista %}<div class="fakta-ruta"><dt>Överklagande</dt><dd><span class="fakta-varde"><span class="badge {{ overk.lista[0].status_klass }}">{{ overk.lista[0].status_text }}</span></span> <a class="fakta-mer" href="#overklagande">Se överklagandet</a></dd></div>{% endif %}
 </dl>
 {% if b.arende_typ == "BEGARAN_GDPR" %}
-{% if b.forlangd_at %}<p id="gdpr-forlangd" class="fakta-extra"><small>Tiden är förlängd med två månader {{ b.forlangd_at | dag }}. Skäl: {{ b.forlangd_skal }}</small></p>
+{% if b.forlangd_at %}<div id="gdpr-forlangd" class="fakta-extra"><p><small>Tiden är förlängd med två månader {{ b.forlangd_at | dag }}. Skäl: {{ b.forlangd_skal }}</small></p>
+{% if forlang_brev %}<details class="registrering"{% if b.kod == "NY" %} open{% endif %}><summary>Beskedet till personen</summary>
+    <p><small>Skicka beskedet inom den första månaden. Det är ifyllt med skälet och det nya datumet.</small></p>
+    <textarea id="forlang-brev" readonly rows="10" aria-label="Beskedet om mer tid">{{ forlang_brev.text }}</textarea>
+    <p class="knapprad"><button type="button" class="{{ 'sekundar' if forlang_brev.till else '' }}" data-kopiera="forlang-brev" data-kopierat="Texten är kopierad. Klistra in den i ditt svar.">Kopiera</button>
+    {% if forlang_brev.till %}<a class="knapp" href="mailto:{{ forlang_brev.till }}?subject={{ forlang_brev.amne | urlencode }}&amp;body={{ forlang_brev.text | urlencode }}" title="Öppnar beskedet i ditt e-postprogram">Skicka e-post</a>{% endif %}</p>
+</details>{% endif %}</div>
 {% elif b.kod == "NY" and user.roll in ("ADMIN", "BESLUTSFATTARE") %}
 <details id="gdpr-forlang" class="registrering fakta-extra"><summary>Förläng tiden med två månader</summary>
 <form hx-post="/api/begaran/{{ b.id }}/gdpr-forlang" hx-disabled-elt="find button" data-kraver-inmatning>
     <div class="form-row"><label for="gdpr-forlang-skal">Varför behövs mer tid?</label>
         <textarea id="gdpr-forlang-skal" name="skal" rows="2" maxlength="1000" required placeholder="Till exempel: begäran gäller många handlingar under flera år"></textarea></div>
-    <p><small>Skicka sedan mallen Vi behöver mer tid (gdpr_forlangning) till personen, inom den första månaden.</small></p>
+    <p><small>Sedan visas beskedet till personen här, ifyllt. Skicka det inom den första månaden.</small></p>
     <button type="submit" class="sekundar">Förläng tiden</button>
 </form></details>{% endif %}
 {% endif %}
