@@ -3900,7 +3900,8 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
     """, (now.isoformat(), beg["arende_id"], "9.9",
           plus_ar(now, 7).strftime("%Y-%m-%d"),
           # Skolan skrev beslutet själv, och beslutsfattaren har granskat det: det ska inte vänta i Att granska.
-          f"{huvudman_namn or 'Skolan'} ({user['namn']})", user_id_str, now.isoformat()))
+          # granskad_av är namnet, inte numret (X21, 2026-11-13; db.py rättar gamla rader).
+          f"{huvudman_namn or 'Skolan'} ({user['namn']})", user.get("namn") or user_id_str, now.isoformat()))
     beslut_handling_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
 
     conn.execute("""

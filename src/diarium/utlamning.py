@@ -358,7 +358,7 @@ def skicka(conn, store, begaran_id, user, text, bas, max_antal=3, hall_oppet=Fal
                      (nu.isoformat(), beskrivning, b["arende_id"], plus_ar(nu, 7).strftime("%Y-%m-%d"),
                       b.get("sokande_kontakt") or b.get("sokande") or None,
                       "MEJL" if b.get("onskad_form") == "EPOST" else ("BREV" if b.get("onskad_form") in ("PAPPER", "REKOMMENDERAT") else "EGEN"),
-                      user_id, nu.isoformat()))
+                      user.get("namn") or user_id, nu.isoformat()))  # namnet, inte numret (X21)
         hid = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
         conn.execute("""INSERT INTO fil (handling_id, sha256, mime, storlek, ursprungsnamn, roll, extraherad_text, skapad_at)
                         VALUES (?, ?, 'application/pdf', ?, 'svar.pdf', 'ORIGINAL', ?, ?)""",
@@ -458,7 +458,7 @@ def skicka_rattelse(conn, store, begaran_id, user, text, ny_avgift=None, epost=N
                         VALUES ('UPPRATTAD', 'ALLMAN', ?, ?, ?, '9.9', ?, ?, ?, ?, ?)""",
                      (nu.isoformat(), beskrivning, b["arende_id"], plus_ar(nu, 7).strftime("%Y-%m-%d"),
                       b.get("sokande_kontakt") or b.get("sokande") or None, "MEJL" if ska_mejla else "EGEN",
-                      user_id, nu.isoformat()))
+                      user.get("namn") or user_id, nu.isoformat()))  # namnet, inte numret (X21)
         hid = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
         conn.execute("""INSERT INTO fil (handling_id, sha256, mime, storlek, ursprungsnamn, roll, extraherad_text, skapad_at)
                         VALUES (?, ?, 'application/pdf', ?, 'rattelse.pdf', 'ORIGINAL', ?, ?)""",
@@ -486,6 +486,8 @@ def rattelse_forslag(conn, b, beslut):
     """Förslag till rättelse när svaret angav en högre avgift än den som gäller nu. None annars.
     Svar: dict med text och ny_avgift."""
     if not b.get("svar_handling_id") or not b.get("avgift_kr"):
+        return None
+    if b.get("onskad_form") == "PA_STALLET":  # svaret om att läsa på plats nämner ingen avgift (X22, junioren)
         return None
     nu = avgift_nu(conn, {**b, "avgift_kr": None}, beslut)
     nu = 0.0 if nu is None else nu

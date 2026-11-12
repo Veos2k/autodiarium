@@ -156,3 +156,42 @@ def test_klar_begaran_har_inga_steg_kvar_och_inga_knappar_som_saknas(env):
     assert ins and "Begäran är klar" in ins.get_text() and not ins.find("ol"), ins
     ins1 = _soup(client, "/begaran/1").select_one(".rubrik-med-hjalp")
     assert ins1.find("ol") and "Markera som expedierad" not in ins1.get_text(), ins1.get_text()
+
+
+
+def test_beslutet_och_svaret_visar_namnet_pa_den_som_godkande(env):
+    """X21 (junioren jr_visuell2, flöde E6): "Granskad och godkänd av 2" — numret i stället för namnet.
+    Beslutet, svaret och rättelsen skrev användarens nummer i granskad_av. Hela vägen via HTTP (T1)."""
+    client, db = env
+    logga_in(client, "BESLUTSFATTARE")
+    c = sqlite3.connect(db)
+    namn = c.execute("SELECT namn FROM anvandare WHERE roll = 'BESLUTSFATTARE' ORDER BY id").fetchone()[0]
+    fil_ids = [r[0] for r in c.execute("SELECT f.id FROM begaran_handling bh JOIN fil f ON f.handling_id = bh.handling_id "
+                                       "WHERE bh.begaran_id = 1 AND f.roll = 'ORIGINAL'")]
+    c.close()
+    r = client.post("/api/begaran/1/beslut", headers=_h(client), json={
+        "typ": "UTLAMNANDE", "fil_ids": fil_ids, "maskning_ids": [], "lagrum": [], "motivering": "",
+        "checklista": {"andra_system": True, "lagrum_varje_ruta": True, "resten_lamnas_ut": True}})
+    assert r.status_code in (200, 303), r.text
+    r = client.post("/api/begaran/1/skicka", headers=_h(client), data={"text": "Hej. Här är handlingarna. [länken läggs automatiskt in här]"})
+    assert r.status_code == 200, r.text
+    c = sqlite3.connect(db)
+    nya = [h for (h,) in c.execute("SELECT h.id FROM handling h JOIN begaran b ON b.arende_id = h.arende_id "
+                                   "WHERE b.id = 1 AND h.riktning = 'UPPRATTAD' AND h.granskad_av IS NOT NULL")]
+    c.close()
+    assert len(nya) >= 2, nya  # beslutet och svaret
+    for hid in nya:
+        t = _soup(client, f"/handlingar/{hid}").get_text(" ", strip=True)
+        assert f"Granskad och godkänd av {namn}" in t, (hid, t[:600])
+
+
+
+def test_ingen_rattelse_av_avgiften_nar_svaret_inte_namnde_nagon(env):
+    """X22 (junioren jr_visuell2, flöde E6): "Svaret angav 55,00 kr", men svaret om att läsa på plats nämner ingen avgift."""
+    from diarium import utlamning
+    client, db = env
+    c = sqlite3.connect(db)
+    c.row_factory = sqlite3.Row
+    b = {"svar_handling_id": 1, "avgift_kr": 55.0, "onskad_form": "PA_STALLET", "sokande": "", "arende_nr": "2026-0001"}
+    assert utlamning.rattelse_forslag(c, b, None) is None
+    c.close()
