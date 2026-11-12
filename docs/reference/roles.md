@@ -85,7 +85,10 @@ account it sees, at `/huvudman`: the kind of report or the alarm's reason, the c
 concerns, whether the investigation has started, the school's steps and whether the case is closed. It never sees
 names, free text, documents or participants; to know more it asks the principal. It can mark a report as read; the
 principal sees that in the case. The klagomål pages `/klagomal` and `/klagomal/{id}`, and their API routes, are open to the
-role as well. Every other page sends a `HUVUDMAN` user to `/huvudman`, and every other API route answers 403
+role as well. In a klagomål the role may upload new files (`/api/arenden/{id}/bilaga`, klagomål cases only) and read the
+files of the documents that lie in that klagomål (`/klagomal/{id}/fil/{fil_id}`, logged). It may not fetch a document
+that is already in the diary into the klagomål: the registrar or the principal does that. Every other page sends a
+`HUVUDMAN` user to `/huvudman`, and every other API route answers 403
 (`HUVUDMAN_VAGAR` in `auth.py`).
 
 Since 2026-10-25 ([plan](../plan/2026-10-25_larm_anonyma_elevarenden_statistik.md)):

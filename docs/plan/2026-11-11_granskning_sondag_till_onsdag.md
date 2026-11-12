@@ -80,8 +80,8 @@ Varje steg: test som går rött först, sedan koden, sedan de riktade testerna (
 | A. Bevarandetiden | F4, F5, F6, F7, F8, F16, F28, F29 | **Klar** (commit120). Riktade tester gröna, hela sviten inte körd än |
 | B. Ta bort ärende | F1, F2, F3, F13 | **Klar** (commit121). Riktade tester gröna |
 | C. Godkännande | F14, F17 | **Klar** (commit122). Riktade tester gröna |
-| D. Klagomålet: åtkomst och logg | F9, F10, F11, F18, F19, F31 | **Pågår** |
-| E. Klagomålet: roller och lägen | F20, F21, F22, F23, F24, F25, F26, F27 | Inte påbörjad |
+| D. Klagomålet: åtkomst och logg | F9, F10, F11, F18, F19, F31 | **Klar** (commit124). Riktade tester gröna |
+| E. Klagomålet: roller och lägen | F20, F21, F22, F23, F24, F25, F26, F27 | **Pågår** |
 | F. Tester genom sidorna, handbok, hela sviten, driftsättning | F30 | Inte påbörjad |
 
 Loggraderna som redan finns i demon (F18) går inte att ta bort: loggen är låst med en kedja. Demon har bara påhittade
@@ -120,3 +120,4 @@ Användaren fick de sex frågorna och svarade 2026-11-11: "Do what you think is 
 - 2026-11-11: Steg C klart (F14, F17). `service.godkann_hinder` är regeln på alla tre vägarna: handlingssidan, Godkänn markerade (`/api/granska` hoppar över och säger varför, 409 om ingen gick) och automatiskt godkännande (larm väntar på en människa; formulären i elevärenden godkänns som förut). Idag visar ingen kryssruta för sådana handlingar. En knapp gör båda valen när både process och prövad sekretess saknas. Testerna flyttade till `tests/test_godkann_larm_process.py`. Hela sviten körs nu (full128). Nästa: steg D.
 - 2026-11-11: **Eget fel i steg C, rättat.** `tests/test_godkannande.py` fanns redan (12 tester för säkerhetskopians godkännande) och skrevs över av de nya testerna i commit a957157. Hela sviten (full128: 1652 passed) visade det genom att antalet var för lågt. Filen är återställd ur 4e58443, och de nya testerna heter `tests/test_godkann_larm_process.py`. Lärdom: kontrollera att filnamnet är ledigt innan en ny fil skrivs.
 - 2026-11-11: Användaren: knappen Ta bort ärendet ska synas men vara avstängd, och säga varför. Gjort: rutan visas alltid för registratorn; får ärendet inte tas bort är knappen avstängd och skälet står i text (och som knappens titel). F10 rättad i tabellen: löpnumret är unikt för alla år.
+- 2026-11-11: Steg D klart (F9, F10, F11, F18, F19, F31 första delen). Huvudmannen laddar bara upp, bara i klagomål; koppla en befintlig handling kräver ADMIN eller BESLUTSFATTARE, går bara i klagomål och aldrig ur ett elevärende. Ny väg `GET /klagomal/{id}/fil/{fil_id}` så att huvudmannen kan läsa klagomålets dokument (loggas). Loggraderna i `klagomal.py` har inga namn och ingen fritext längre. Ny testfil `tests/test_klagomal_atkomst.py` (6 tester). Nästa: steg E.

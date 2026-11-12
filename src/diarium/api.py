@@ -2321,26 +2321,39 @@ async def klagomal_handelse(request: Request, arende_id: int):
         conn.close()
 
 
+def _klagomalsarende(conn, id):
+    """Ärendet för vägarna som lägger dokument i ett klagomål: bara ett öppet ärende av typen Klagomål. Andra ärenden
+    får sina handlingar från ärendesidan (Lägg till), och elevärenden från elevhälsans sidor (beslut B6 2026-11-11:
+    förut gällde vägarna alla ärenden, också för huvudmannen)."""
+    from . import klagomal
+    a = conn.execute("SELECT status, typ FROM arende WHERE id = ?", (id,)).fetchone()
+    if a is None:
+        raise HTTPException(404, "Ärendet finns inte.")
+    if a["typ"] != klagomal.TYP:
+        raise HTTPException(409, "Här läggs bara dokument i ett klagomål. I andra ärenden: Lägg till på ärendesidan.")
+    if a["status"] == "AVSLUTAD":
+        raise HTTPException(409, "Ärendet är avslutat. Det går inte att lägga till handlingar i det.")
+    return a
+
+
 @app.post("/api/arenden/{id}/bilaga")
 async def arende_bilaga(request: Request, id: int):
-    """Ladda upp en fil till ärendet: den blir en handling i diariet och kopplas till ärendet."""
-    user = require_role(request, "ADMIN", "BESLUTSFATTARE", "HUVUDMAN", "SYSADMIN")
+    """Ladda upp en fil till ett klagomål: den blir en handling i diariet och läggs i ärendet."""
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE", "HUVUDMAN")
     form = await request.form()
     fil = form.get("file")
+    fel_fil = {"X-Fel-Falt": "file"}
     if not fil or not hasattr(fil, "read"):
-        raise HTTPException(400, "Välj en fil.")
+        raise HTTPException(400, "Välj en fil.", headers=fel_fil)
     data = await fil.read(MAX_FIL + 1)
     if len(data) > MAX_FIL:
-        raise HTTPException(413, f"Filen är för stor. Största tillåtna storlek är {MAX_FIL // 1_000_000} MB.")
+        raise HTTPException(413, f"Filen är för stor. Största tillåtna storlek är {MAX_FIL // 1_000_000} MB.",
+                            headers=fel_fil)
     if not data:
-        raise HTTPException(400, "Filen är tom.")
+        raise HTTPException(400, "Filen är tom.", headers=fel_fil)
     conn = get_db()
     try:
-        a = conn.execute("SELECT status FROM arende WHERE id = ?", (id,)).fetchone()
-        if a is None:
-            raise HTTPException(404, "Ärendet finns inte.")
-        if a["status"] == "AVSLUTAD":
-            raise HTTPException(409, "Ärendet är avslutat. Det går inte att lägga till handlingar i det.")
+        _klagomalsarende(conn, id)
         from .intake import ingest
         from .service import handling_koppla
         try:
@@ -2348,7 +2361,7 @@ async def arende_bilaga(request: Request, id: int):
                          aktor=("ANVANDARE", str(user["id"])), kanal="UPLOAD")
             handling_koppla(conn, hid, id, aktor=("ANVANDARE", str(user["id"])))
         except ValueError as e:
-            raise HTTPException(400, str(e))
+            raise HTTPException(400, str(e), headers=fel_fil)
         return JSONResponse({"handling_id": hid},
                             headers=kvitto("Klart. Filen är registrerad och ligger i ärendet.",
                                            **{"HX-Refresh": "true"}))
@@ -2358,29 +2371,35 @@ async def arende_bilaga(request: Request, id: int):
 
 @app.post("/api/arenden/{id}/koppla-handling")
 async def arende_koppla_handling(request: Request, id: int):
-    """Koppla en handling som redan finns i diariet till ärendet (diarienummer eller id)."""
-    user = require_role(request, "ADMIN", "BESLUTSFATTARE", "HUVUDMAN", "SYSADMIN")
+    """Lägg en handling som redan finns i diariet i ett klagomål, med dess diarienummer (2026-0031-00099, eller bara
+    löpnumret 00099). Registratorn och rektorn: huvudmannen ser inte diariet och får inte hämta handlingar ur det
+    (beslut B6 2026-11-11). En handling i ett elevärende flyttas inte den här vägen."""
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
     form = await request.form()
     nyckel = str(form.get("handling", "")).strip()
     conn = get_db()
     try:
-        a = conn.execute("SELECT status FROM arende WHERE id = ?", (id,)).fetchone()
-        if a is None:
-            raise HTTPException(404, "Ärendet finns inte.")
-        if a["status"] == "AVSLUTAD":
-            raise HTTPException(409, "Ärendet är avslutad. Det går inte att lägga till handlingar i det.")
-        from .service import handling_koppla
-        rad = None
-        if nyckel.isdecimal() and len(nyckel) <= 6:
-            rad = conn.execute("SELECT id FROM handling WHERE id = ?", (int(nyckel),)).fetchone()
-        if rad is None and nyckel:
-            siffror = "".join(c for c in nyckel if c.isdigit())
-            if len(siffror) >= 5:
-                rad = conn.execute(
-                    "SELECT id FROM handling WHERE lopnr IS NOT NULL AND CAST(substr(lopnr, 6) AS INTEGER) = ? "
-                    "AND gallrad_at IS NULL ORDER BY id DESC LIMIT 1", (int(siffror[-5:]),)).fetchone()
+        _klagomalsarende(conn, id)
+        from .service import ELEVARENDE_TYPER, handling_koppla, ur_arende_hinder
+        # 2026-0031-00099, 2026-00099 (som löpnumret sparas) eller bara 00099.
+        m = re.fullmatch(r"\s*(?:\d{4}-(?:\d{4}-)?)?(\d{5,})\s*", nyckel)
+        # Löpnumret är unikt för alla år (service.diarienummer). Ett kortare tal är inget diarienummer: förut togs
+        # det som handlingens id (granskningen 2026-11-11, F10).
+        rad = conn.execute(
+            "SELECT h.id, h.arende_id, a.typ, a.arende_nr FROM handling h LEFT JOIN arende a ON a.id = h.arende_id "
+            "WHERE h.lopnr IS NOT NULL AND CAST(substr(h.lopnr, 6) AS INTEGER) = ? AND h.gallrad_at IS NULL "
+            "AND h.makulerad_at IS NULL", (int(m.group(1)),)).fetchone() if m else None
         if rad is None:
-            raise HTTPException(400, "Hittar ingen handling med det numret.", headers={"X-Fel-Falt": "handling"})
+            raise HTTPException(400, "Hittar ingen handling med det diarienumret. Skriv till exempel 2026-0031-00099.",
+                                headers={"X-Fel-Falt": "handling"})
+        if rad["arende_id"] == id:
+            raise HTTPException(409, "Handlingen ligger redan i ärendet.")
+        if rad["typ"] in ELEVARENDE_TYPER:
+            raise HTTPException(409, "Handlingen ligger i ett elevärende. Den flyttas inte härifrån.")
+        if rad["arende_id"]:
+            hinder = ur_arende_hinder(conn, rad["id"])  # till exempel en begäran eller ett beslut i sitt ärende
+            if hinder:
+                raise HTTPException(409, f"Handlingen ligger i ärende {rad['arende_nr']} och kan inte flyttas. {hinder}")
         handling_koppla(conn, rad["id"], id, aktor=("ANVANDARE", str(user["id"])))
         return Response(content=json.dumps({"ok": True, "handling_id": rad["id"]}), media_type="application/json",
                         headers=kvitto("Klart. Handlingen ligger nu i ärendet.", **{"HX-Refresh": "true"}))

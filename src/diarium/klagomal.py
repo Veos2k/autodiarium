@@ -57,8 +57,7 @@ def oppna(conn, arende_id, aktor=("SYSTEM", None), **falt):
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             (arende_id, falt.get("vad", ""), falt.get("enhet", ""), falt.get("arskurs", ""), falt.get("kanal", ""),
              falt.get("kontakt", ""), falt.get("inkom_at") or a["oppnad_at"], nu))
-        logg(conn, aktor[0], "CREATE", "klagomal", arende_id, efter=json.dumps(falt, ensure_ascii=False),
-             aktor_id=aktor[1])
+        logg(conn, aktor[0], "CREATE", "klagomal", arende_id, efter=_logg_falt(falt), aktor_id=aktor[1])
     return hamta(conn, arende_id)
 
 
@@ -75,11 +74,42 @@ def hamta(conn, arende_id):
         "SELECT * FROM klagomal_fraga WHERE arende_id = ? ORDER BY id", (arende_id,))]
     a = conn.execute("SELECT arende_nr FROM arende WHERE id = ?", (arende_id,)).fetchone()
     from .service import diarienummer
-    k["bilagor"] = [{"id": h["id"], "beskrivning": h["beskrivning"],
+    k["bilagor"] = [{"id": h["id"], "beskrivning": h["beskrivning"], "fil_id": _las_fil(conn, h["id"]),
                      "diarienr": diarienummer(h["lopnr"], a["arende_nr"] if a else None)}
                     for h in conn.execute("SELECT id, lopnr, beskrivning FROM handling WHERE arende_id = ? "
                                           "AND gallrad_at IS NULL AND makulerad_at IS NULL ORDER BY id", (arende_id,))]
+    k["underlag_fil_id"] = _las_fil(conn, k["underlag_handling_id"]) if k["underlag_handling_id"] else None
     return k
+
+
+def _las_fil(conn, handling_id):
+    """Filen att öppna för att läsa handlingen: en PDF om det finns en (originalet eller kopian), annars originalet.
+    Huvudmannen läser klagomålets dokument den vägen, eftersom huvudmannen inte ser diariets handlingssidor."""
+    r = conn.execute("SELECT id FROM fil WHERE handling_id = ? AND roll IN ('ORIGINAL', 'PDF') "
+                     "ORDER BY (mime = 'application/pdf') DESC, (roll = 'ORIGINAL') DESC, id LIMIT 1",
+                     (handling_id,)).fetchone()
+    return r[0] if r else None
+
+
+def fil_i_klagomalet(conn, arende_id, fil_id):
+    """Filen, om den hör till en handling som ligger i klagomålet (och inte är gallrad eller makulerad). Annars None.
+    Det är hela behörigheten för huvudmannens läsning: inget annat i diariet går att nå den vägen."""
+    if not finns(conn, arende_id):
+        return None
+    return conn.execute(
+        "SELECT f.* FROM fil f JOIN handling h ON h.id = f.handling_id JOIN arende a ON a.id = h.arende_id "
+        "WHERE f.id = ? AND h.arende_id = ? AND a.typ = ? AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL "
+        "AND f.roll != 'OCR'", (fil_id, arende_id, TYP)).fetchone()
+
+
+# Loggen går inte att ändra, och revisorn läser den: inga personnamn och ingen fritext i loggraderna (AGENTS.md avsnitt 5;
+# granskningen 2026-11-11, F18). Fälten nedan är fritext eller kontaktuppgifter: loggraden säger att de ändrades, inte
+# vad som står i dem. Texten själv finns i klagomålet.
+_FRITEXT = ("vad", "kontakt", "beslut_motivering")
+
+
+def _logg_falt(falt):
+    return json.dumps({k: ("ändrad" if k in _FRITEXT else v) for k, v in falt.items()}, ensure_ascii=False)
 
 
 def uppdatera(conn, arende_id, aktor=("ANVANDARE", None), **falt):
@@ -96,15 +126,17 @@ def uppdatera(conn, arende_id, aktor=("ANVANDARE", None), **falt):
         conn.execute("UPDATE klagomal SET " + ", ".join(f"{k} = ?" for k in nya) + " WHERE arende_id = ?",
                      (*nya.values(), arende_id))
         logg(conn, aktor[0], "UPDATE", "klagomal", arende_id,
-             fore=json.dumps(dict(fore), ensure_ascii=False), efter=json.dumps(nya, ensure_ascii=False),
+             fore=_logg_falt({k: v for k, v in dict(fore).items() if k not in _FRITEXT}), efter=_logg_falt(nya),
              aktor_id=aktor[1])
     return nya
 
 
-def _satt(conn, arende_id, kolumn, varde, aktor, orsak=None):
+def _satt(conn, arende_id, kolumn, varde, aktor, orsak=None, i_loggen=None):
+    """i_loggen: det som står i loggraden i stället för värdet, när värdet har namn eller fritext."""
     with conn:
         conn.execute(f"UPDATE klagomal SET {kolumn} = ? WHERE arende_id = ?", (varde, arende_id))
-        logg(conn, aktor[0], "UPDATE", "klagomal", arende_id, efter=json.dumps({kolumn: varde}, ensure_ascii=False),
+        logg(conn, aktor[0], "UPDATE", "klagomal", arende_id,
+             efter=json.dumps({kolumn: varde if i_loggen is None else i_loggen}, ensure_ascii=False),
              orsak=orsak, aktor_id=aktor[1])
 
 
@@ -139,12 +171,16 @@ def beslut(conn, arende_id, typ, motivering="", aktor=("ANVANDARE", None)):
         raise ValueError("Välj ett beslut i listan.")
     if typ == "BRIST" and not (motivering or "").strip():
         raise ValueError("Skriv vad bristen består i, så att rektorn vet vad som ska åtgärdas.")
+    fore = conn.execute("SELECT beslut_typ FROM klagomal WHERE arende_id = ?", (arende_id,)).fetchone()
+    fore = fore[0] if fore else None
     with conn:
         conn.execute("UPDATE klagomal SET beslut_typ = ?, beslut_motivering = ?, beslut_at = ? WHERE arende_id = ?",
                      (typ, (motivering or "").strip(), _nu().isoformat(), arende_id))
         logg(conn, aktor[0], "UPDATE", "klagomal", arende_id,
-             efter=json.dumps({"beslut_typ": typ, "motivering": (motivering or "")[:2000]}, ensure_ascii=False),
-             orsak="Beslut i klagomålet", aktor_id=aktor[1])
+             fore=json.dumps({"beslut_typ": fore}) if fore else None,
+             efter=json.dumps({"beslut_typ": typ, "motivering": "i klagomålet" if (motivering or "").strip() else None},
+                              ensure_ascii=False),
+             orsak="Beslut i klagomålet" if not fore else "Beslutet i klagomålet ändrat", aktor_id=aktor[1])
     return hamta(conn, arende_id)
 
 
@@ -170,7 +206,8 @@ def jav_lagg_till(conn, arende_id, namn, skal, aktor=("ANVANDARE", None)):
     if not namn:
         raise ValueError("Skriv namnet på den som inte deltar.")
     lista = k["jav_lista"] + [{"namn": namn[:120], "skal": skal[:300]}]
-    _satt(conn, arende_id, "jav", json.dumps(lista, ensure_ascii=False), aktor, orsak="Jäv antecknat")
+    _satt(conn, arende_id, "jav", json.dumps(lista, ensure_ascii=False), aktor, orsak="Jäv antecknat",
+          i_loggen=f"{len(lista)} antecknade")
     _satt(conn, arende_id, "jav_kontrollerat_at", _nu().isoformat(), aktor, orsak="Jäv kontrollerat")
 
 
@@ -182,7 +219,8 @@ def jav_ta_bort(conn, arende_id, index, aktor=("ANVANDARE", None)):
     if not (0 <= index < len(lista)):
         raise ValueError("Posten finns inte.")
     lista.pop(index)
-    _satt(conn, arende_id, "jav", json.dumps(lista, ensure_ascii=False), aktor, orsak="Jäv borttaget")
+    _satt(conn, arende_id, "jav", json.dumps(lista, ensure_ascii=False), aktor, orsak="Jäv borttaget",
+          i_loggen=f"{len(lista)} antecknade")
 
 
 def fraga_lagg_till(conn, arende_id, text, aktor=("ANVANDARE", None)):
@@ -193,9 +231,10 @@ def fraga_lagg_till(conn, arende_id, text, aktor=("ANVANDARE", None)):
     n = conn.execute("SELECT COUNT(*) FROM klagomal_fraga WHERE arende_id = ?", (arende_id,)).fetchone()[0]
     nr = chr(ord("a") + n) if n < 26 else str(n + 1)
     with conn:
-        conn.execute("INSERT INTO klagomal_fraga (arende_id, nr, text) VALUES (?, ?, ?)", (arende_id, nr, text[:1000]))
-        logg(conn, aktor[0], "CREATE", "klagomal_fraga", arende_id,
-             efter=json.dumps({"nr": nr, "text": text[:1000]}, ensure_ascii=False), aktor_id=aktor[1])
+        fid = conn.execute("INSERT INTO klagomal_fraga (arende_id, nr, text) VALUES (?, ?, ?)",
+                           (arende_id, nr, text[:1000])).lastrowid
+        logg(conn, aktor[0], "CREATE", "klagomal_fraga", fid,
+             efter=json.dumps({"arende_id": arende_id, "nr": nr}, ensure_ascii=False), aktor_id=aktor[1])
     return nr
 
 
@@ -204,15 +243,16 @@ def fraga_svara(conn, arende_id, fraga_id, svar, aktor=("ANVANDARE", None)):
     with conn:
         conn.execute("UPDATE klagomal_fraga SET svar = ?, svar_at = ? WHERE id = ? AND arende_id = ?",
                      (svar, _nu().isoformat(), fraga_id, arende_id))
-        logg(conn, aktor[0], "UPDATE", "klagomal_fraga", fraga_id, efter=json.dumps({"svar": svar[:2000]},
-                                                                                     ensure_ascii=False),
+        logg(conn, aktor[0], "UPDATE", "klagomal_fraga", fraga_id,
+             efter=json.dumps({"arende_id": arende_id, "svar": "sparat" if svar else "tomt"}, ensure_ascii=False),
              aktor_id=aktor[1])
 
 
 def fraga_ta_bort(conn, arende_id, fraga_id, aktor=("ANVANDARE", None)):
     with conn:
         conn.execute("DELETE FROM klagomal_fraga WHERE id = ? AND arende_id = ?", (fraga_id, arende_id))
-        logg(conn, aktor[0], "DELETE", "klagomal_fraga", fraga_id, aktor_id=aktor[1])
+        logg(conn, aktor[0], "DELETE", "klagomal_fraga", fraga_id, fore=json.dumps({"arende_id": arende_id}),
+             aktor_id=aktor[1])
 
 
 def handelse(conn, arende_id, datum, text, handling_id=None, aktor=("ANVANDARE", None)):
@@ -220,10 +260,11 @@ def handelse(conn, arende_id, datum, text, handling_id=None, aktor=("ANVANDARE",
     if not (text or "").strip():
         raise ValueError("Skriv vad som hände.")
     with conn:
-        conn.execute("INSERT INTO klagomal_handelse (arende_id, datum, text, handling_id, skapad_at) "
-                     "VALUES (?, ?, ?, ?, ?)", (arende_id, datum, text.strip()[:500], handling_id, _nu().isoformat()))
-        logg(conn, aktor[0], "CREATE", "klagomal_handelse", arende_id,
-             efter=json.dumps({"datum": datum, "text": text[:500]}, ensure_ascii=False), aktor_id=aktor[1])
+        hid = conn.execute("INSERT INTO klagomal_handelse (arende_id, datum, text, handling_id, skapad_at) "
+                           "VALUES (?, ?, ?, ?, ?)",
+                           (arende_id, datum, text.strip()[:500], handling_id, _nu().isoformat())).lastrowid
+        logg(conn, aktor[0], "CREATE", "klagomal_handelse", hid,
+             efter=json.dumps({"arende_id": arende_id, "datum": datum}, ensure_ascii=False), aktor_id=aktor[1])
 
 
 def kronologi(conn, arende_id):

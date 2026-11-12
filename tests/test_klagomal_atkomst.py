@@ -115,7 +115,7 @@ def test_registratorn_kopplar_med_diarienummer(env):
     # En makulerad handling går inte att koppla.
     borta = _ny_handling(client, "Fel fil")
     nr = _dnr(db, borta)
-    r = client.post(f"/api/handlingar/{borta}/makulera", data={"skal": "FEL", "text": "Fel fil laddades upp."},
+    r = client.post(f"/api/handlingar/{borta}/makulera", data={"skal": "FEL_FIL", "text": "Fel fil laddades upp."},
                     headers=_h(client))
     assert r.status_code == 200, r.text
     assert post(nr).status_code == 400

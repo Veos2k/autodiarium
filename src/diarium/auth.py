@@ -234,10 +234,12 @@ EHT_VAGAR = re.compile(
 # Huvudmannen (rollen HUVUDMAN, 2026-10-24 kväll) ser bara anmälningarna och larmen till huvudmannen, och sitt konto.
 # Klagomålen till huvudmannen (användaren 2026-11-10): sidan, ärendet och stegen i processen.
 HUVUDMAN_VAGAR = re.compile(
-    r"^/(huvudman(/\d+)?|klagomal(/\d+)?|api/huvudman/\d+/last"
-    r"|api/klagomal/\d+/(falt|steg|fraga|jav|handelse|bilaga)"
-    r"|api/klagomal/\d+/(fraga|jav)/\d+/(svar|ta-bort)"
-    r"|api/arenden/\d+/(bilaga|koppla-handling)"
+    r"^/(huvudman(/\d+)?|klagomal(/\d+(/fil/\d+)?)?|api/huvudman/\d+/last"
+    r"|api/klagomal/\d+/(falt|steg|fraga|jav|handelse)"
+    r"|api/klagomal/\d+/(fraga|jav|handelse)/\d+/(svar|ta-bort)"
+    # Ladda upp en ny fil i ett klagomål, och läsa filerna i klagomålets handlingar (klagomal/N/fil/N). Att koppla en
+    # handling som redan finns i diariet gör registratorn eller rektorn (beslut B6 2026-11-11).
+    r"|api/arenden/\d+/bilaga"
     r"|elevarenden(/\d+)?"
     r"|mitt-konto|api/konto/(tema|rorelse|datumformat|loggut-overallt|notiser|oppna-delar)|api/tur(/klar)?"
     r"|plan-mot-krankande-behandling|styrdokument(/[a-z_0-9]+(/fil)?)?"

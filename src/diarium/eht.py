@@ -1273,6 +1273,32 @@ def register(app):
         finally:
             conn.close()
 
+    @app.get("/klagomal/{arende_id}/fil/{fil_id}")
+    async def klagomal_fil(request: Request, arende_id: int, fil_id: int):
+        """Huvudmannen läser en fil i en handling som ligger i klagomålet: underlaget, yttrandet, klagomålet självt.
+        Huvudmannen ser inte diariets handlingssidor, så förut gick inget dokument att öppna (granskningen 2026-11-11,
+        F19). Bara filer i klagomålets handlingar, och varje läsning loggas."""
+        from . import klagomal as _kl
+        from .db import logg
+        from .store import get_store
+        from .ui import fil_svar
+        user = require_role(request, "HUVUDMAN")
+        conn = get_db()
+        try:
+            fil = _kl.fil_i_klagomalet(conn, arende_id, fil_id)
+            if fil is None:
+                raise HTTPException(404, "Filen finns inte i klagomålet.")
+            try:
+                data = get_store().read(fil["sha256"])
+            except FileNotFoundError:
+                raise HTTPException(404, "Filen är borttagen (makulerad eller gallrad).")
+            logg(conn, "ANVANDARE", "READ", "fil", fil_id, kanal="WEBB", aktor_id=str(user["id"]),
+                 orsak=f"Huvudmannen läste en fil i klagomålet (ärende {arende_id})")
+            conn.commit()
+            return fil_svar(dict(fil), data)
+        finally:
+            conn.close()
+
     @app.get("/huvudman/{rid}")
     async def huvudman_visa(request: Request, rid: int):
         user = require_role(request, "HUVUDMAN")

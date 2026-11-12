@@ -99,22 +99,25 @@ Ett klagomål som styrelsen behöver behandla tas upp på ett styrelsemöte.</p>
 
 <details class="installning" id="klagomal-bilagor">
 <summary><h3>Dokument i klagomålet</h3></summary>
-<p>Ladda upp ett dokument, eller koppla en handling som redan finns i diariet. Allt som hör till klagomålet ska ligga i ärendet.</p>
+<p>{% if user.roll == "HUVUDMAN" %}Ladda upp ett dokument. Finns handlingen redan i diariet lägger registratorn eller rektorn den i ärendet.{% else %}Ladda upp ett dokument, eller lägg en handling som redan finns i diariet i ärendet.{% endif %} Allt som hör till klagomålet ska ligga i ärendet.</p>
 {% if bilagor %}
 <ul class="klagomal-bilagor">
-{% for b in bilagor %}<li><a href="/handlingar/{{ b.id }}">{{ b.diarienr }} {{ b.beskrivning or "Handling" }}</a></li>{% endfor %}
+{# Huvudmannen ser inte diariets handlingssidor: länken går till filen i klagomålet (granskningen 2026-11-11). #}
+{% for b in bilagor %}<li>{% if user.roll == "HUVUDMAN" %}{% if b.fil_id %}<a href="/klagomal/{{ arende_id }}/fil/{{ b.fil_id }}">{{ b.diarienr }} {{ b.beskrivning or "Handling" }}</a>{% else %}{{ b.diarienr }} {{ b.beskrivning or "Handling" }}{% endif %}{% else %}<a href="/handlingar/{{ b.id }}">{{ b.diarienr }} {{ b.beskrivning or "Handling" }}</a>{% endif %}</li>{% endfor %}
 </ul>
 {% else %}<p><em>Inga handlingar i ärendet än.</em></p>{% endif %}
 <form hx-post="/api/arenden/{{ arende_id }}/bilaga" hx-encoding="multipart/form-data" hx-disabled-elt="find button[type=submit]" class="klagomal-jav-form">
     <div class="form-row"><label for="bl-fil">Ladda upp en fil</label><input type="file" id="bl-fil" name="file" required></div>
     <p class="knapprad"><button type="submit">Lägg filen i ärendet</button></p>
 </form>
+{% if user.roll in ("ADMIN", "BESLUTSFATTARE") %}
 <form hx-post="/api/arenden/{{ arende_id }}/koppla-handling" hx-disabled-elt="find button[type=submit]" class="klagomal-jav-form">
-    <div class="form-row"><label for="bl-nr">Koppla en handling som redan finns</label>
+    <div class="form-row"><label for="bl-nr">Lägg en handling som redan finns i ärendet</label>
         <input type="text" id="bl-nr" name="handling" maxlength="40" required placeholder="Diarienummer, till exempel 2026-0031-00099">
-        <small>Handlingen ligger kvar i diariet och kopplas till ärendet.</small></div>
-    <p class="knapprad"><button type="submit">Koppla handlingen</button></p>
+        <small>Handlingens diarienummer. Ligger den i ett annat ärende flyttas den hit.</small></div>
+    <p class="knapprad"><button type="submit">Lägg handlingen i ärendet</button></p>
 </form>
+{% endif %}
 </details>
 
 <details class="installning" id="klagomal-kronologi">
@@ -154,7 +157,7 @@ Ett klagomål som styrelsen behöver behandla tas upp på ett styrelsemöte.</p>
     <input type="hidden" name="steg" value="underlag"><button type="submit">Skapa underlag till styrelsen</button></form>
 {% endif %}
 {% if kan_redigera and k.underlag_handling_id %}
-<p class="klagomal-underlag">Underlaget ligger som handling i ärendet: <a href="/handlingar/{{ k.underlag_handling_id }}">öppna det</a>.
+<p class="klagomal-underlag">Underlaget ligger som handling i ärendet: <a href="{% if user.roll == "HUVUDMAN" %}/klagomal/{{ arende_id }}/fil/{{ k.underlag_fil_id }}{% else %}/handlingar/{{ k.underlag_handling_id }}{% endif %}">öppna det</a>.
 <form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button" class="inline">
     <input type="hidden" name="steg" value="underlag"><button type="submit" class="sekundar liten">Skapa ett nytt underlag</button></form></p>
 {% endif %}
