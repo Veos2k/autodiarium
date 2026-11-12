@@ -2721,3 +2721,30 @@ details.eht-fall[open] > summary { margin-bottom: .8rem; }
 /* Personens alias för huvudmannen (Elev 17): en länk som ser ut som ett märke. */
 a.badge.alias { text-decoration: none; color: var(--primary); }
 a.badge.alias:hover, a.badge.alias:focus-visible { text-decoration: underline; }
+
+
+/* ===== Begäran, Samla handlingar: tydligare sida (2026-11-12, docs/plan/2026-11-12_samla_handlingar_ux.md) ===== */
+/* U3: fakta om begäran på en rad under rubriken. */
+dl.uppgifter.fakta-rad { display: flex; flex-wrap: wrap; gap: .35rem 1.5rem; align-items: baseline;
+    padding: .6rem .9rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radie); }
+dl.fakta-rad > div { display: flex; gap: .4rem; align-items: baseline; flex-wrap: wrap; }
+dl.fakta-rad dt { font-size: .85rem; }
+dl.fakta-rad dt::after { content: ":"; }
+dl.fakta-rad .fakta-tid dd { font-weight: 600; }
+dl.fakta-rad form.inline { display: inline; }
+/* U4: kollegans senaste kommentar. */
+.kollega-notis { border-left: 4px solid var(--accent); }
+.kollega-notis p { margin: 0 0 .35rem; }
+.kollega-text { white-space: pre-line; font-size: 1.02rem; }
+/* U2: det AI-stödet har gjort, i en egen ruta med etikett. */
+.ai-ruta { margin: .75rem 0 1rem; padding: .7rem .9rem; border: 1px dashed var(--border-strong); border-radius: var(--radie);
+    background: color-mix(in srgb, var(--primary) 5%, var(--surface)); }
+.ai-ruta p { margin: .3rem 0 0; }
+.ai-etikett { display: inline-block; font-size: .72rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+    padding: .1rem .5rem; border-radius: 999px; background: var(--primary); color: var(--on-primary); }
+.sokord { display: inline-block; padding: 0 .45rem; margin: 0 .1rem; border-radius: 999px; border: 1px solid var(--border-strong);
+    background: var(--surface); font-size: .9rem; }
+/* U5: förklarande text: liten och grå, direkt under det den förklarar. */
+.hjalptext { display: block; color: var(--muted); font-size: .88rem; margin: .2rem 0 .5rem; font-weight: 400; }
+.tom-lista { color: var(--muted); }
+summary .sammanfattning { color: var(--muted); font-weight: 400; margin-left: .5rem; }

@@ -77,8 +77,12 @@ def test_lanken_till_beslutet_nar_begaran_saknar_handlingar(env):
 
 
 def test_inga_handlingar_oppnas_nar_ai_stodet_har_letat(env):
-    """Details-rutan ska vara öppen efter AI-sökningen, så att det förifyllda fältet syns.
-    Svaret som redan är sparat ska fortfarande öppna rutan."""
+    """Fältet Var har du letat? är förifyllt med AI-stödets sökning. Svaret som redan är sparat öppnar rutan.
+
+    Ändrat medvetet (2026-11-12, docs/plan/2026-11-12_samla_handlingar_ux.md, regel U1): förut skulle rutan vara öppen
+    så fort AI-stödet hade sökt. Användaren 2026-11-12 tyckte att sidan inte visade vad man ska göra nu: den öppna rutan
+    fick undantaget "inga handlingar" att se ut som huvudvägen. Nu är rutan stängd tills man väljer den eller har
+    sparat ett svar. Fältet är fortfarande förifyllt."""
     client, db = env
     c = sqlite3.connect(db)
     c.row_factory = sqlite3.Row
@@ -92,7 +96,7 @@ def test_inga_handlingar_oppnas_nar_ai_stodet_har_letat(env):
     logga_in(client, "ADMIN")
     soup = BeautifulSoup(client.get(f"/begaran/{bid}").text, "html.parser")
     ruta = soup.select_one("details#inga-handlingar")
-    assert ruta is not None and ruta.has_attr("open"), "rutan ska vara öppen när AI-stödet har letat färdigt"
+    assert ruta is not None and not ruta.has_attr("open"), "rutan är stängd tills man väljer den (regel U1)"
     letat = soup.select_one("details#inga-handlingar textarea#inga-sokta")
     assert "diariet" in letat.get_text(), "fältet Var har du letat? ska vara förifyllt med AI-stödets sökning"
 

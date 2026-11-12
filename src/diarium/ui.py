@@ -2365,7 +2365,7 @@ def register_ui_routes(app):
             # Kommentarer (alla, äldsta först)
             kommentarer = []
             for k in conn.execute(
-                    "SELECT k.id, k.text, k.skapad_at, k.tilldelad_id, a.namn FROM begaran_kommentar k "
+                    "SELECT k.id, k.text, k.skapad_at, k.tilldelad_id, k.anvandare_id, a.namn FROM begaran_kommentar k "
                     "LEFT JOIN anvandare a ON a.id = k.anvandare_id WHERE k.begaran_id = ? ORDER BY k.id",
                     (id,)):
                 t = k["tilldelad_id"]
@@ -2374,7 +2374,7 @@ def register_ui_routes(app):
                     tu = conn.execute("SELECT namn FROM anvandare WHERE id = ?", (t,)).fetchone()
                     t_namn = tu["namn"] if tu else ""
                 kommentarer.append({"id": k["id"], "namn": k["namn"], "skapad_at": k["skapad_at"],
-                                     "text": k["text"], "tilldelad_namn": t_namn})
+                                     "text": k["text"], "tilldelad_namn": t_namn, "fran_id": k["anvandare_id"]})
             # Kan användaren kommentera? (inte REVISOR)
             kan_kommentera = user["roll"] != "REVISOR"
             # Kollegor som kan ta en begäran (aktiva ADMIN/BESLUTSFATTARE)
