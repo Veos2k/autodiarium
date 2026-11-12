@@ -108,6 +108,16 @@ Du gallrar på sidan **Gallring** (länken finns i Kalendariet). Sidan visar bar
 - **Begränsa behandlingen.** Ber en person att behandlingen av hens uppgifter begränsas (artikel 18), till exempel medan ni kontrollerar en uppgift: på handlingens sida, **Begränsa behandlingen**, med skälet. Handlingen bevaras och kan begäras ut, men den gallras inte och AI-stödet använder den inte. Säg till personen innan begränsningen upphör.
 - **Personuppgiftsincident.** Skapa, Starta ett ärende, typen **Personuppgiftsincident**, med tiden då skolan fick veta. Diariet visar timmarna som är kvar av de 72 under Väntar på dig. Anmäl till IMY, eller skriv i ärendet varför det inte behövs, och markera uppgiften klar.
 
+### Klagomål till huvudmannen: dina steg
+
+När någon klagar till huvudmannen sköter styrelsen klagomålet, och du svarar. På **Idag** står klagomålet under Väntar på dig när styrelsen har begärt ditt yttrande, eller när du ska åtgärda en brist.
+
+- Öppna ärendet. I rutan **Klagomålet hos huvudmannen** svarar du på styrelsens frågor, en i taget.
+- Lägg ditt yttrande i ärendet som ett dokument, och klicka **Yttrandet har kommit in**.
+- Har styrelsen konstaterat en brist åtgärdar du den och klickar **Rektorn har åtgärdat och återrapporterat**.
+
+Du kan inte göra styrelsens steg: utse beredare, anteckna jäv, ställa frågorna, ta fram underlaget eller fatta beslutet. Klagomålet gäller din skola, och därför beslutar styrelsen.
+
 ## Fastställa dokument
 Det gäller beskrivningen enligt 29 kap. 16 e § skollagen, informationshanteringsplanen och nya versioner av AI-manualen. Läs ändringarna. Fatta sedan beslutet i diariet, så att det blir en egen handling.
 

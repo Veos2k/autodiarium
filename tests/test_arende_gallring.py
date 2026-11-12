@@ -55,7 +55,8 @@ def test_processvalet_ar_borta_men_tiden_star_kvar(env):
 
 
 def test_tiden_kommer_fran_den_handling_som_sparas_langst(env):
-    """En handling i ärendet med lång tid ska förlänga ärendets tid, och en gallrad handling ska korta den igen."""
+    """En handling i ärendet med lång tid ska förlänga ärendets tid. (Att tiden blir kortare igen när handlingen
+    lämnar ärendet prövas genom sidorna i test_handling_som_flyttas_ur_arendet_raknas_inte_langre.)"""
     client, db = env
     logga_in(client, "ADMIN")
     aid = _nytt_arende(client, db)

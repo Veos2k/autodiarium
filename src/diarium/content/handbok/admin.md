@@ -82,7 +82,9 @@ AI-stödet skriver också vilka uppgifter det är osäker på. Då tittar du ext
 Två saker kan stoppa ett godkännande. Sidan sparar uppgifterna men godkänner inte förrän du har valt:
 
 - **Handlingen saknar process.** Utan process räknas ingen bevarandetid fram. Välj process, eller klicka **Godkänn utan process**. Valet sparas i loggen.
-- **AI-stödet har larmat men inte prövat sekretessen.** Då klickar du **Jag har prövat sekretessen själv**, och det sparas i loggen med ditt namn. Larmet självt går till rektorn, precis som förut.
+- **AI-stödet har larmat men inte prövat sekretessen.** Då klickar du **Jag har prövat sekretessen själv**, och det sparas i loggen. Larmet självt går till rektorn, precis som förut.
+
+Gäller båda sakerna finns en knapp som gör båda valen. De här handlingarna har ingen kryssruta i listan Att granska på **Idag**: du öppnar dem och godkänner dem på deras sida. **Godkänn markerade** hoppar över dem och säger varför. Automatiskt godkännande väntar också på dig när AI-stödet har larmat.
 
 På **Idag**, ovanför listan Att granska, står hur många handlingar som väntar på AI-stödets förslag och hur länge sedan AI-stödet hörde av sig. Står det att AI-stödet inte är igång fyller du i uppgifterna själv.
 
@@ -110,6 +112,38 @@ Har AI-stödet föreslagit en ändring i en granskad handling syns förslaget un
 Själva filen ändras aldrig.
 
 **Zooma in i filen:** texten på handlingens sida kan vara liten. Ovanför filen finns knappar för att zooma in och ut (50–300 procent). Klicka på procentsiffran för att gå tillbaka till 100 procent.
+
+### Ärendets bevarandetid, och att ta bort ett ärende
+
+Ett ärende har ingen egen process. På ärendesidan står **Bevaras till**: den längsta bevarandetiden bland handlingarna i ärendet. Frågetecknet bredvid förklarar hur tiden räknades.
+
+- En handling som bevaras, eller som saknar process, gör att ärendet bevaras för alltid.
+- Ärendet sparas aldrig kortare än 7 år från att det öppnades.
+- Ett elevhälsoärende sparas aldrig kortare än processen Elevhälsa i informationshanteringsplanen säger.
+- Handlingarna som begärs ut i en begäran räknas inte. De hör till sina egna ärenden.
+
+**Ta bort ärendet** längst ned på ärendesidan är till för ett ärende som skapades av misstag. Handlingarna ligger kvar i diariet, utan ärende. Numret används inte igen. Har ärendet egen dokumentation är knappen avstängd, och skälet står bredvid. Det gäller elevärenden, personuppgiftsincidenter, avslutade ärenden, ärenden med deltagare eller en gjord uppgift, ärenden som hör ihop med ett annat ärende, och klagomål som har börjat hanteras. Avsluta ett sådant ärende i stället.
+
+### Klagomål till huvudmannen
+
+Ett ärende av typen **Klagomål** har en egen ruta på ärendesidan med stegen i klagomålet (skollagen 4 kap. 7 och 8 §§). Huvudmannen ser samma ruta på sin sida **Klagomål**.
+
+| Steg | Vem gör det |
+|---|---|
+| Ta emot klagomålet och ge klaganden ett kvitto | huvudmannen, rektorn eller du |
+| Utse den som bereder ärendet, kontrollera jäv | huvudmannen |
+| Ställa frågor till rektorn och begära yttrande | huvudmannen |
+| Svara på frågorna | rektorn |
+| Ta fram underlaget till styrelsen, fatta beslut | huvudmannen |
+| Ge klaganden det skriftliga beskedet | huvudmannen, rektorn eller du |
+| Åtgärda och återrapportera, när styrelsen har konstaterat en brist | rektorn |
+
+Du som registrator kan föra in stegen åt båda sidorna, till exempel efter ett styrelsemöte. Loggen visar att det var du. Rektorn kan inte göra styrelsens steg, och huvudmannen kan inte skriva rektorns svar.
+
+- **Dokument:** ladda upp filen i rutan **Dokument i klagomålet**, eller lägg en handling som redan finns i diariet i ärendet med dess diarienummer. Huvudmannen kan ladda upp, men inte hämta handlingar ur diariet. Huvudmannen läser dokumenten i klagomålet från sin sida.
+- **Beslutet** går att ändra tills klaganden har fått beskedet. Sedan är det låst.
+- **Underlaget** byggs av texten i ärendet. Läs det innan det delas, och skriv inga namn i fälten.
+- I ett avslutat ärende går inget att ändra. Öppna ärendet igen om något ska rättas.
 
 ## Taggar
 Välj taggar i fältet **Taggar** på handlingen. Skriv några bokstäver i sökrutan, så visas bara taggar som innehåller just den texten. Mellanslag räknas. Klicka **Visa alla taggar** för att se alla taggar grupperade, till exempel Dokumenttyp, Ämne och Verksamhet. De valda taggarna syns överst. Klicka på × för att ta bort en tagg.
