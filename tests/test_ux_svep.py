@@ -115,3 +115,28 @@ def test_fel_kod_namnger_ratt_roll(env):
     client, db = env
     r = client.post("/inlogg", data={"token": "fel-kod"}, follow_redirects=False)
     assert "Kontakta systemadministratören." in r.text and "Kontakta registratorn" not in r.text
+
+
+
+@pytest.mark.parametrize("roll", ["REVISOR", "BESLUTSFATTARE"])
+def test_instruktionen_pa_idag_talar_om_det_som_finns_for_rollen(env, roll):
+    """X17 (junioren jr_visuell, flöde B): revisorn och rektorn har ingen Att granska, men instruktionen sa att den fanns."""
+    client, db = env
+    logga_in(client, roll)
+    s = _soup(client, "/")
+    ins = s.find(id="instruktion")
+    if ins:
+        t = ins.get_text(" ", strip=True)
+        assert "Att granska" not in t, t
+        if roll == "REVISOR":
+            assert "Väntar på dig" not in t, t
+
+
+def test_instruktionen_pa_arendet_lovar_inte_revisorn_knappar(env):
+    """X17: revisorn läser ärendet. Den kan inte lägga till handlingar eller avsluta."""
+    client, db = env
+    logga_in(client, "REVISOR")
+    aid = sqlite3.connect(db).execute("SELECT id FROM arende WHERE typ = 'ARENDE' ORDER BY id").fetchone()[0]
+    t = _soup(client, f"/arenden/{aid}").find(id="instruktion").get_text(" ", strip=True)
+    assert "Godkänn och avsluta" not in t and "Lägg till fler handlingar" not in t, t
+    assert "läsa" in t, t

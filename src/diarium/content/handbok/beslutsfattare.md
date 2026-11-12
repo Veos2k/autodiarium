@@ -56,8 +56,8 @@ Knappen **Fatta beslut** går inte att trycka på förrän alla tre punkter är 
 - **Varje ruta har lagrum:** ingen maskning utan stöd i lag.
 - **Resten lämnas ut:** allt som inte är maskat lämnas ut.
 
-## Bekräftelse (step-up)
-Innan beslutet sparas bekräftar du med din inloggningskod igen. Det visar att det är du, och ingen annan vid din dator, som fattar beslutet.
+## Bekräftelse
+Innan beslutet sparas frågar sidan om du vill fatta beslutet. Klicka OK. Du har redan loggat in med e-post och lösenord, så du skriver ingen kod. Ett program (API eller MCP) har ingen sådan fråga och bekräftar med sin egen inloggningskod.
 
 Har registratorn slagit på **fyra ögon**, får du inte besluta om maskningar som du själv har lagt till. Be då en kollega med beslutsrätt att besluta.
 

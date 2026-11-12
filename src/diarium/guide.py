@@ -327,7 +327,7 @@ def sidtext(conn, user, sida):
                                "och klicka Spara och godkänn. Hör den till en sak som redan har ett ärende? Lägg till den från ärendets sida.")
         elif h:
             fas, text = "samla", ("Handlingen är granskad." + ("" if h["arende_id"] else " Den hör inte till något ärende än. "
-                                  "Hör den till en sak? Lägg till den från ärendets sida."))
+                                  "Hör den till en sak? Klicka Lägg i ett ärende."))
     m = re.fullmatch(r"/begaran/(\d+)", vag)
     if m:
         b = conn.execute("SELECT b.*, (SELECT COUNT(*) FROM begaran_handling bh WHERE bh.begaran_id = b.id) AS antal "
@@ -366,6 +366,16 @@ def sidtext(conn, user, sida):
                 break
     if text is None:
         return None
+    # Texten följer rollen (UX-svepet 2026-11-13, junioren jr_visuell): Att granska finns bara för registratorn, och
+    # revisorn läser men ändrar inget.
+    roll = (user or {}).get("roll")
+    if vag == "/" and roll == "REVISOR":
+        text = ("Det här är din startsida. Här kontrollerar du att loggen är hel och exporterar den. "
+                "Diariet läser du under Sök och Bläddra.")
+    elif vag == "/" and roll != "ADMIN":
+        text = "Det här är Idag. Överst står det du ska göra, i ordning, med det som är mest bråttom först."
+    elif roll == "REVISOR" and re.fullmatch(r"/arenden/\d+", vag):
+        text = "Ett ärende samlar allt om en sak. Här ser du handlingarna och besluten i ordning. Du kan läsa, men inte ändra."
     return {"fas": fas, "fas_namn": FASER[fas], "text": text}
 
 
@@ -433,6 +443,12 @@ def instruktion(conn, user, sida):
     steg = next((s for monster, s in _STEG if re.fullmatch(monster, vag)), [])
     if vag == "/" and (user or {}).get("roll") != "ADMIN":  # Att granska finns bara för registratorn
         steg = [s for s in steg if "granska" not in s.lower() and "Spara och godkänn" not in s]
+    if (user or {}).get("roll") == "REVISOR":  # revisorn läser: inga steg som kräver knappar hen inte har
+        if vag == "/":
+            steg = []
+        elif re.fullmatch(r"/arenden/\d+", vag):
+            steg = ["Här ser du ärendets handlingar och beslut i ordning.",
+                    "Öppna en handling för att läsa den. Du kan läsa, men inte ändra."]
     if re.fullmatch(r"/handlingar/\d+", vag) and (user or {}).get("roll") != "ADMIN":
         steg = ["Öppna filen och läs uppgifterna.", "Registratorn granskar och rättar uppgifterna.",
                 "Har du en fråga om handlingen? Klicka Fråga AI, eller fråga registratorn."]
