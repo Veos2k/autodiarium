@@ -39,4 +39,11 @@ Användaren 2026-11-12, efter 432166d. Sju punkter. Bygger på `2026-11-12_begar
 | Ändrat test | `test_inga_spara_stannar.py::test_nyskapad_begaran_utan_handlingar_syns_for_den_som_far_besluta`: vänt, märkt Ändrat medvetet (L6) |
 | Fokuserade tester | gröna: 452 i filerna för begäran, Idag och kalendariet |
 | Fullständig körning | full137: 1725 gröna |
-| Deploy och kontroll live | – |
+| Deploy och kontroll live | klar: 33b9362 deployad, fyra tjänster aktiva, /halsa ok. Live: Ritas kalendarium har 12 länkar, sidan Kalendarium 10 länkade namn; Bo har inga länkar till Inställningar, bara till dokumenten (/handlingar/43, /handlingar/44); Bo har ingen begäran i Väntar på dig; begäran 1 har tre faktarutor och fyra hopfällda kort; revisorn får 403. |
+
+## Öppet (inte gjort här)
+
+- Begäran 2026-0002 på demon: Bo (ende som får besluta) sparade svaret Inga personuppgifter själv. Regeln säger att en
+  annan som får besluta kontrollerar och skickar. Då finns ingen som har den i Väntar på dig. Så var det också före
+  33b9362. Förslag, inte beslutat: när ingen annan får besluta ska registratorn få punkten "kontrollera och skicka".
+- Begäran 2026-0002 har kvar tomma AI-sökord: reservsökningen på e-postadressen gäller nya sökningar.
