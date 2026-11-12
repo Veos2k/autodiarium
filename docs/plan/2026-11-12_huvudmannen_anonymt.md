@@ -16,6 +16,15 @@ Läs **Ta över** först. Planen är skriven av seniorn (stark modell) på anvä
 - Varje steg: test som går rött först, via HTTP (AGENTS.md T1), med riktiga namn i ärendet och en kontroll att de
   inte står på någon av huvudmannens sidor (T3, T4).
 - **Läget 2026-11-12: allt i planen är byggt, testat och driftsatt.** Nästa lediga nummer: `/tmp/natt/v3/commit132.txt` och `/tmp/natt/v3/full132.log`.
+- 2026-11-12, efter S4: demon är nollställd (användarens ord i dag). Den gamla demon ligger kvar i
+  `/tmp/diarium-demo-2026-11-12`. Tre klagomål är skapade genom sidorna, med personer ur registret: 2026-0016 (hela kedjan,
+  brist konstaterad, åtgärdat), 2026-0017 (väntar på rektorns yttrande), 2026-0018 (nytt, inte kvitterat). Idrottsläraren
+  finns i tre kränkningsärenden och i 2026-0018, så samma alias syns i fyra ärenden.
+- Fel som demon visade: en äldre tvätt skrev över en nyare. Varje ändring startar en tvätt, och AI-stödet är långsamt, så
+  en tvätt som började före en ny fråga blev klar sist och sparade sin kopia utan frågan. Nu sparar `klagomal.anonymisera`
+  bara det som stämmer med texten när den skriver, och behåller det som redan är sparat och stämmer (`BEGIN IMMEDIATE`).
+  Test `test_en_aldre_tvatt_skriver_inte_over_en_nyare`. Hjälptexten vid "Hur nås klaganden?" sa "Syns för styrelsen";
+  rättad.
 
 ## Varför
 

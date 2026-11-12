@@ -515,9 +515,23 @@ async def anonymisera(conn, arende_id, llm=None):
     ny = await eht_anonym.tvatta_texter(kallor, karta, llm, vad="ett klagomål till skolans huvudman")
     if ny is None:
         return False
-    # Texterna kan ha ändrats medan AI-stödet arbetade: summan är av den text som tvättades, så en nyare text väntar.
-    kopia = {n: {"h": _summa(text, ks), "t": ny[n]} for n, _e, text in kallor}
+    # Texterna kan ha ändrats medan AI-stödet arbetade, och en annan tvätt kan ha blivit klar under tiden (varje ändring
+    # startar en). Spara därför bara det som stämmer med texten nu, och behåll det som redan är sparat och stämmer: en
+    # äldre tvätt skriver aldrig över en nyare (demon 2026-11-12).
+    egen = {_summa(text, ks): {"h": _summa(text, ks), "t": ny[n]} for n, _e, text in kallor}
     with conn:
+        if not conn.in_transaction:
+            conn.execute("BEGIN IMMEDIATE")  # ingen annan skriver mellan läsningen och skrivningen
+        rad = conn.execute("SELECT anonym FROM klagomal WHERE arende_id = ?", (arende_id,)).fetchone()
+        sparad = json.loads((rad[0] if rad else None) or "{}")
+        _k, ks_nu = _karta(conn, arende_id)
+        kopia = {}
+        for n, _e, text in _kallor(conn, arende_id):
+            h = _summa(text, ks_nu)
+            if h in egen:
+                kopia[n] = egen[h]
+            elif (sparad.get(n) or {}).get("h") == h:
+                kopia[n] = sparad[n]
         conn.execute("UPDATE klagomal SET anonym = ?, anonym_at = ? WHERE arende_id = ?",
                      (json.dumps(kopia, ensure_ascii=False), _nu().isoformat(timespec="seconds"), arende_id))
         logg(conn, "AI", "UPDATE", "klagomal", arende_id, efter=json.dumps({"anonymiserad": len(kopia)}),

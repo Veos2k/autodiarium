@@ -196,3 +196,48 @@ def test_deltagare_kopplas_till_registret_bara_nar_namnet_ar_entydigt(env):
     r = client.post(DELTAGARE_VAG.format(aid=aid), data={"roll": "ELEV", "namn": namn}, headers=_h(client))
     assert r.status_code == 200
     assert c.execute("SELECT person_id FROM arende_deltagare WHERE arende_id = ? ORDER BY id DESC LIMIT 1", (aid,)).fetchone()[0] is None
+
+
+def test_en_aldre_tvatt_skriver_inte_over_en_nyare(env):
+    """Varje ändring startar en tvätt i bakgrunden, och AI-stödet svarar långsamt. En tvätt som började före en ny fråga
+    blev klar sist och skrev över den nyare kopian: frågan väntade igen, fast den var kontrollerad (demon 2026-11-12)."""
+    import asyncio
+    from diarium import agent, klagomal
+    from diarium.db import connect
+    client, db = env
+    logga_in(client, "ADMIN")
+    aid = _klagomal(client, rubrik="Klagomål på skolmaten")
+    _p(client, aid, "fraga", text="Vem lagar maten?")
+    c, c2 = connect(db), connect(db)
+    langsam = [True]
+
+    async def ask_llm(prompt, system, schema, tank=False):
+        if langsam[0]:
+            # Medan den första tvätten väntar på AI-stödet kommer en fråga till, och en annan tvätt blir klar.
+            langsam[0] = False
+            klagomal.fraga_lagg_till(c2, aid, "Hur många portioner lagas varje dag?")
+            assert await klagomal.anonymisera(c2, aid)
+        return {"strangar": []}
+    agent_ask = agent.ask_llm
+    agent.ask_llm = ask_llm
+    try:
+        asyncio.run(klagomal.anonymisera(c, aid))
+    finally:
+        agent.ask_llm = agent_ask
+    tv, vantar = klagomal.tvattad(c, aid)
+    c.close(), c2.close()
+    assert not vantar, "båda frågorna är kontrollerade"
+    _byt(client, "HUVUDMAN")
+    text = _huvudmannens_text(client, f"/klagomal/{aid}").get_text(" ", strip=True)
+    assert "Hur många portioner lagas varje dag?" in text and "Vem lagar maten?" in text
+    assert VANTAR not in text
+
+
+def test_hjalptexten_sager_inte_att_styrelsen_ser_kontakten(env):
+    """Hjälptexten vid "Hur nås klaganden?" sa "Syns för styrelsen" efter regel H6 (2026-11-12)."""
+    client, db = env
+    logga_in(client, "ADMIN")
+    aid = _klagomal(client)
+    falt = BeautifulSoup(client.get(f"/arenden/{aid}").text, "html.parser").select_one("#k-kontakt").find_parent("div")
+    text = falt.get_text(" ", strip=True)
+    assert "Aldrig för styrelsen" in text and "Syns för styrelsen" not in text, text
