@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_tillbaka.html" import tillbaka_lank %}
+{% from "_alias.html" import alias_lankar %}
 {% block title %}Ärende {{ a.arende_nr }} - Autodiarium{% endblock %}
 {% block heading %}Ärende {{ a.arende_nr }}{% endblock %}
 {% block tillbaka %}{{ tillbaka_lank("/elevarenden", "Till elevärendena") }}{% endblock %}
@@ -7,11 +8,12 @@
 {# Det anonymiserade elevärendet (eht_anonym.py, användaren 2026-10-25). Bara kopian visas, aldrig ärendet självt. #}
 <section class="kort" id="anonymt" aria-labelledby="anonymt-rubrik">
 <h2 id="anonymt-rubrik">{{ a.typ }} · {{ a.rubrik }}</h2>
-<p class="notis" role="note">Anonymiserat: namnen är utbytta mot Elev A, Personal A och så vidare, och det som kan peka ut någon är borttaget.</p>
+<p class="notis" role="note">{% if personer %}Anonymiserat: namnen är utbytta mot alias, till exempel Elev 17, och det som kan peka ut någon är borttaget. Samma person har samma alias i alla ärenden.{% else %}Anonymiserat: namnen är utbytta mot Elev A, Personal A och så vidare, och det som kan peka ut någon är borttaget.{% endif %}</p>
 <dl class="uppgifter">
     <dt>Inkom</dt><dd>{{ a.inkom }}</dd>
     <dt>Avslutat</dt><dd>{{ a.avslutad }}</dd>
     {% if a.deltagare %}<dt>Deltagare</dt><dd>{{ a.deltagare | join(", ") }}</dd>{% endif %}
+    {% if personer %}<dt>Personer</dt><dd>{{ alias_lankar(personer, med_del=true) }}</dd>{% endif %}
     <dt>Handlingar</dt><dd>{{ a.handlingar }} (visas inte här)</dd>
 </dl>
 {% if a.anmalan %}

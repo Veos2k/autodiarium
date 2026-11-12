@@ -459,6 +459,30 @@ CREATE TABLE IF NOT EXISTS arende_borttaget (
     roll TEXT
 );
 
+-- Personens alias för huvudmannen (användaren 2026-11-12, docs/plan/2026-11-12_huvudmannen_anonymt.md, regel H2):
+-- Elev 17, Personal 4. Huvudmannen ser aldrig namn, men känner igen samma person i flera ärenden. Numret sätts när
+-- personen första gången läggs i ett ärende (utlösarna nedan) och ändras aldrig. typ är personens typ i registret.
+CREATE TABLE IF NOT EXISTS huvudman_alias (
+    person_id INTEGER PRIMARY KEY REFERENCES person(id),
+    typ TEXT NOT NULL,
+    nr INTEGER NOT NULL,
+    UNIQUE(typ, nr)
+);
+CREATE TRIGGER IF NOT EXISTS huvudman_alias_ny AFTER INSERT ON arende_deltagare
+WHEN NEW.person_id IS NOT NULL
+BEGIN
+    INSERT OR IGNORE INTO huvudman_alias (person_id, typ, nr)
+    SELECT p.id, p.typ, (SELECT COALESCE(MAX(nr), 0) + 1 FROM huvudman_alias WHERE typ = p.typ)
+    FROM person p WHERE p.id = NEW.person_id;
+END;
+CREATE TRIGGER IF NOT EXISTS huvudman_alias_kopplad AFTER UPDATE OF person_id ON arende_deltagare
+WHEN NEW.person_id IS NOT NULL
+BEGIN
+    INSERT OR IGNORE INTO huvudman_alias (person_id, typ, nr)
+    SELECT p.id, p.typ, (SELECT COALESCE(MAX(nr), 0) + 1 FROM huvudman_alias WHERE typ = p.typ)
+    FROM person p WHERE p.id = NEW.person_id;
+END;
+
 -- Anmälningar och larm till huvudmannen (användaren 2026-10-24 kväll, docs/plan/2026-10-24_natt_huvudman_larm.md).
 -- sort: KRANKNING (rektorns anmälan, skollagen 6 kap. 10 §), FRANVARO (7 kap. 19 a §) eller LARM (elevhälsan eller
 -- rektorn larmar om ett allvarligt elevärende; skal är skälet ur eht.LARM_SKAL). Huvudmannen (roll HUVUDMAN) ser bara
@@ -1088,6 +1112,16 @@ def init_db(conn):
                 logg(conn, "SYSTEM", "CREATE", "arende_inbjudan", f"{aid}:{uid}", efter=json.dumps({"arende_id": aid,
                      "anvandare_id": uid}), orsak="Klagomål och olyckor sköts i diariet; elevhälsan behåller ärendet")
             conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('klagomal_olycka_ut', '1')")
+    # Alias för huvudmannen (2026-11-12): de som redan är deltagare i ett ärende får sitt alias här, i den ordning de
+    # lades in. Nya deltagare får det av utlösarna i schemat.
+    utan_alias = conn.execute(
+        "SELECT d.person_id, p.typ FROM arende_deltagare d JOIN person p ON p.id = d.person_id "
+        "WHERE d.person_id NOT IN (SELECT person_id FROM huvudman_alias) GROUP BY d.person_id ORDER BY MIN(d.id)").fetchall()
+    if utan_alias:
+        with conn:
+            for pid, typ in utan_alias:
+                conn.execute("INSERT OR IGNORE INTO huvudman_alias (person_id, typ, nr) VALUES (?, ?, "
+                             "(SELECT COALESCE(MAX(nr), 0) + 1 FROM huvudman_alias WHERE typ = ?))", (pid, typ, typ))
     # Klagomål som skapades innan klagomålsprocessen fanns får sin rad här. Förut skapades den när någon öppnade
     # ärendesidan, så att också en revisor som bara tittade skrev i databasen (granskningen 2026-11-11, F12).
     saknar = conn.execute("SELECT id, oppnad_at FROM arende WHERE typ = 'KLAGOMAL' AND id NOT IN "

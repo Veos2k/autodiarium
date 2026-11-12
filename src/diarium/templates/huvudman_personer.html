@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "_alias.html" import alias_lankar %}
+{% block title %}Personer - Autodiarium{% endblock %}
+{% block heading %}Personer{% endblock %}
+{% block content %}
+{# Huvudmannen känner igen samma person i flera ärenden, utan att se vem det är (användaren 2026-11-12). #}
+<section class="kort" aria-labelledby="personer-rubrik">
+<h2 id="personer-rubrik">Personer i ärendena</h2>
+<p class="ledtext">Varje person har ett alias, till exempel Elev 17. Samma person har samma alias i alla ärenden, så att du
+ser när någon återkommer. Namnen står inte här, av hänsyn till sekretessen. Den som finns i flest ärenden står först.
+Klicka på ett alias för att se ärendena.</p>
+{% if rader %}
+<table class="kortlista" id="personer-lista" aria-labelledby="personer-rubrik">
+<thead><tr><th scope="col">Person</th><th scope="col">Ärenden</th><th scope="col">Senaste ärendet</th><th scope="col">Läge</th></tr></thead>
+<tbody>
+{% for p in rader %}
+<tr><td>{{ alias_lankar([p]) }}</td><td class="antal">{{ p.antal }}</td><td class="nowrap">{{ p.senast | dag }}</td>
+    <td>{% if p.oppet %}Har ett ärende som pågår{% else %}Alla ärenden är avslutade{% endif %}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{% else %}
+<p class="tom-text">Inga personer i ärendena än.</p>
+{% endif %}
+<p><small>En person som inte finns i skolans register har inget alias. Den står med en bokstav i sitt ärende, till
+exempel Elev A, och bokstaven gäller bara i det ärendet.</small></p>
+</section>
+{% endblock %}

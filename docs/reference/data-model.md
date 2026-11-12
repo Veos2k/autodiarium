@@ -508,6 +508,10 @@ Approved wiki pages. They replace the shipped page with the same id.
 
 All columns: `sida`, `text`, `godkand_at`, `godkand_av`, `forslag_id`
 
+### `huvudman_alias`
+
+The alias the governing body sees instead of a person's name (plan `docs/plan/2026-11-12_huvudmannen_anonymt.md`): `person_id` (primary key), `typ` (the person's type in the register) and `nr`, shown as `Elev 17`, `Personal 4`, `Vårdnadshavare 9`. Set by triggers when a person is first added to a case (`arende_deltagare.person_id`) and never changed, so the same person has the same alias in every case. Only the role `HUVUDMAN` sees aliases; the auditor keeps the per-case letters in the anonymized copy. This is pseudonymization: the school can still link the alias to the person.
+
 ### `arende_borttaget`
 
 One row per deleted case (`POST /api/arenden/{id}/ta-bort`): `arende_nr` (primary key), `arende_id`, `typ`, `borttagen_at` and `roll` (the role that deleted it). No heading and no names. `service.arende_skapa` reads it when it picks the next number, so a case number is never used twice.

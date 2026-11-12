@@ -45,9 +45,9 @@ skola kan sammanhanget ibland räcka för att förstå vem det gäller. Det går
 
 | Steg | Vad | Väg, sida, test | Läge |
 |---|---|---|---|
-| S1 | Alias (H2, H4): tabellen `huvudman_alias`, funktionerna i `eht_anonym.py`. Sidorna **Personer** `GET /huvudman/personer` och `GET /huvudman/personer/{alias}` (H3). Kolumnen Personer på Anmälningar och larm och på Elevärenden | `tests/test_huvudman_alias.py` | **Pågår** |
-| S2 | Det anonymiserade elevärendet visar alias i stället för bokstäver för huvudmannen (H2). Kopian i `arende.anonym` ändras inte: bytet görs när sidan visas, så revisorn ser bokstäverna som förut (H8) | samma testfil | Inte påbörjad |
-| S3 | Klagomålet (H5, H6, H7): tvättad kopia per klagomål (`klagomal.anonym`, `anonym_nyckel`), gjord i bakgrunden efter varje ändring och av agentens slinga. Huvudmannens sida visar bara kopian. Kontaktuppgiften visas inte. Filvägen släpper bara igenom ett underlag som är byggt av kopian | `tests/test_klagomal_anonymt.py`; ändrar `tests/test_klagomal_atkomst.py` (huvudmannen läser inte längre bilagor) | Inte påbörjad |
+| S1 | Alias (H2, H4): tabellen `huvudman_alias`, funktionerna i `eht_anonym.py`. Sidorna **Personer** `GET /huvudman/personer` och `GET /huvudman/personer/{alias}` (H3). Kolumnen Personer på Anmälningar och larm och på Elevärenden | `tests/test_huvudman_alias.py` | **Klar** (commit129). Riktade tester gröna |
+| S2 | Det anonymiserade elevärendet visar alias i stället för bokstäver för huvudmannen (H2). Kopian i `arende.anonym` ändras inte: bytet görs när sidan visas, så revisorn ser bokstäverna som förut (H8) | samma testfil | **Klar** (commit129). Riktade tester gröna |
+| S3 | Klagomålet (H5, H6, H7): tvättad kopia per klagomål (`klagomal.anonym`, `anonym_nyckel`), gjord i bakgrunden efter varje ändring och av agentens slinga. Huvudmannens sida visar bara kopian. Kontaktuppgiften visas inte. Filvägen släpper bara igenom ett underlag som är byggt av kopian | `tests/test_klagomal_anonymt.py`; ändrar `tests/test_klagomal_atkomst.py` (huvudmannen läser inte längre bilagor) | **Pågår** |
 | S4 | `docs/reference/` (http-api, data-model, roles, code-map), hela sviten, driftsättning, kontroll på demon som Hugo Huvudman | – | Inte påbörjad |
 
 ## Inte med nu
@@ -61,3 +61,4 @@ skola kan sammanhanget ibland räcka för att förstå vem det gäller. Det går
 - 2026-11-12: Planen skriven efter genomgång av vad huvudmannen ser i dag: `/huvudman` (inga namn, ingen fritext),
   `/elevarenden` (anonymiserade kopior med bokstäver per ärende), `/klagomal` (fritext, kontaktuppgift och filer i
   klartext: bryter mot kravet).
+- 2026-11-12: S1 och S2 klara. Tabellen `huvudman_alias` fylls av utlösare när en person läggs i ett ärende (ingen skrivning när huvudmannen tittar), och av en migrering för dem som redan fanns. Funktionerna ligger sist i `eht_anonym.py` (`arende_alias`, `personer`, `person_arenden`, `med_alias`). Nya sidor `/huvudman/personer` och `/huvudman/personer/{alias}`, makrot `_alias.html`, kolumnen Personer på Anmälningar och larm och på Elevärenden. Det anonymiserade elevärendet visar alias för huvudmannen genom ett byte när sidan visas; kopian är oförändrad och revisorn ser bokstäverna. Testfil `tests/test_huvudman_alias.py` (4 tester). Nästa: S3, klagomålet.

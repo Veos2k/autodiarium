@@ -248,21 +248,130 @@ def nollstall(conn, aid):
         conn.execute("UPDATE arende SET anonym = NULL, anonymiserad_at = NULL WHERE id = ?", (aid,))
 
 
-def lista(conn):
+def lista(conn, alias=False):
     """Elevärendena för huvudmannen och revisorn: (anonymiserade, övriga). De övriga bara med nummer, tvättad rubrik,
-    typ och datum."""
+    typ och datum. alias: för huvudmannen, personernas alias i varje ärende (regel H2), och rubriken med alias."""
     from .service import ARENDE_TYPER, ELEVARENDE_TYPER
     karta = {k: "[namn]" for k in pseudonymer(conn, 0)}
     rader = conn.execute(f"SELECT id, arende_nr, rubrik, typ, status, oppnad_at, avslutad_at, anonymiserad_at, anonym "
                          f"FROM arende WHERE typ IN ({','.join('?' * len(ELEVARENDE_TYPER))}) ORDER BY id DESC",
                          ELEVARENDE_TYPER).fetchall()
     klara, ovriga = [], []
+    personer_i = arende_alias(conn, [r["id"] for r in rader]) if alias else {}
     for r in rader:
         rad = {"id": r["id"], "arende_nr": r["arende_nr"], "typ": ARENDE_TYPER.get(r["typ"], r["typ"]),
                "inkom": (r["oppnad_at"] or "")[:10], "avslutad": (r["avslutad_at"] or "")[:10],
-               "oppet": r["status"] == "OPPEN"}
+               "oppet": r["status"] == "OPPEN", "personer": personer_i.get(r["id"], [])}
         if r["anonymiserad_at"]:
-            klara.append({**rad, "rubrik": (json.loads(r["anonym"]) or {}).get("rubrik", "")})
+            kopia = json.loads(r["anonym"]) or {}
+            klara.append({**rad, "rubrik": (med_alias(conn, r["id"], {"rubrik": kopia.get("rubrik", "")})["rubrik"]
+                                            if alias else kopia.get("rubrik", ""))})
         else:
             ovriga.append({**rad, "rubrik": tvatta(r["rubrik"], karta)})
     return klara, ovriga
+
+
+# --- Alias för huvudmannen (användaren 2026-11-12, docs/plan/2026-11-12_huvudmannen_anonymt.md) ----------------------
+# Huvudmannen ser aldrig namn, men ska känna igen samma person i flera ärenden över tid. Varje person i skolregistret
+# som finns i ett ärende har därför ett alias (tabellen huvudman_alias): Elev 17, Personal 4. Samma alias på alla
+# huvudmannens sidor. Revisorn får inga alias (regel H8), och ingen annan roll ser dem (H9).
+ALIAS_TYP = {"ELEV": "Elev", "PERSONAL": "Personal", "VARDNADSHAVARE": "Vårdnadshavare"}
+_ALIAS_KOD = {"ELEV": "elev", "PERSONAL": "personal", "VARDNADSHAVARE": "vardnadshavare"}
+# Personens del i ärendet, som huvudmannen ser den.
+_DEL = {"UTSATT": "Utsatt", "UTOVARE": "Utsatte någon", "ANNAN": "Såg det eller var med", "MED": "Med i händelsen"}
+
+
+def huvudmannens_typer():
+    """Ärendena som huvudmannen ser något av: elevärendena (/elevarenden) och klagomålen (/klagomal)."""
+    from .service import ELEVARENDE_TYPER
+    return (*ELEVARENDE_TYPER, "KLAGOMAL")
+
+
+def _alias(typ, nr):
+    return {"text": f"{ALIAS_TYP.get(typ, 'Person')} {nr}", "kod": f"{_ALIAS_KOD.get(typ, 'person')}-{nr}"}
+
+
+def arende_alias(conn, arende_ids):
+    """{ärendets id: [alias]} för deltagarna som finns i skolregistret, i den ordning de lades in. En person en gång.
+    En deltagare utan koppling till registret har inget alias (regel H4)."""
+    ids = [int(i) for i in arende_ids]
+    ut = {i: [] for i in ids}
+    if not ids:
+        return ut
+    for r in conn.execute(
+            f"SELECT d.arende_id, a.typ, a.nr, d.roll, d.del_roll FROM arende_deltagare d JOIN huvudman_alias a "
+            f"ON a.person_id = d.person_id WHERE d.arende_id IN ({','.join('?' * len(ids))}) ORDER BY d.id", ids):
+        al = {**_alias(r["typ"], r["nr"]), "del": _DEL.get(r["del_roll"] or "", "") if r["roll"] == "ELEV" else ""}
+        if al["kod"] not in [x["kod"] for x in ut[r["arende_id"]]]:
+            ut[r["arende_id"]].append(al)
+    return ut
+
+
+def personer(conn):
+    """Sidan Personer: varje alias som finns i ett ärende som huvudmannen ser, med antalet ärenden och det senaste
+    datumet. Flest ärenden först, så att den som återkommer syns (regel H3)."""
+    typer = huvudmannens_typer()
+    rader = conn.execute(
+        f"SELECT a.typ, a.nr, COUNT(DISTINCT d.arende_id) AS antal, MAX(ar.oppnad_at) AS senast, "
+        f"SUM(ar.status = 'OPPEN') > 0 AS oppet FROM huvudman_alias a JOIN arende_deltagare d ON d.person_id = a.person_id "
+        f"JOIN arende ar ON ar.id = d.arende_id WHERE ar.typ IN ({','.join('?' * len(typer))}) "
+        f"GROUP BY a.person_id ORDER BY antal DESC, senast DESC", typer).fetchall()
+    return [{**_alias(r["typ"], r["nr"]), "antal": r["antal"], "senast": (r["senast"] or "")[:10], "oppet": bool(r["oppet"])}
+            for r in rader]
+
+
+def alias_person(conn, kod):
+    """Personens id för ett alias i en adress (elev-17), eller None."""
+    m = re.fullmatch(r"([a-z]+)-(\d{1,9})", kod or "")
+    typ = {v: k for k, v in _ALIAS_KOD.items()}.get(m.group(1)) if m else None
+    if not typ:
+        return None
+    r = conn.execute("SELECT person_id FROM huvudman_alias WHERE typ = ? AND nr = ?", (typ, int(m.group(2)))).fetchone()
+    return r[0] if r else None
+
+
+def person_arenden(conn, person_id):
+    """Ärendena där personen finns, som huvudmannen ser dem: nummer, sort, personens del, datum, läge, och länkar till
+    det huvudmannen får öppna (det anonymiserade elevärendet, klagomålet, anmälningarna till huvudmannen). Nyast först.
+    Aldrig rubriken: den kan ha namn, och står tvättad på ärendets egen sida."""
+    from .service import ARENDE_TYPER
+    typer = huvudmannens_typer()
+    ut = []
+    for r in conn.execute(
+            f"SELECT ar.id, ar.arende_nr, ar.typ, ar.status, ar.oppnad_at, ar.avslutad_at, ar.anonymiserad_at, "
+            f"MIN(d.roll) AS roll, MIN(d.del_roll) AS del_roll FROM arende_deltagare d JOIN arende ar ON ar.id = d.arende_id "
+            f"WHERE d.person_id = ? AND ar.typ IN ({','.join('?' * len(typer))}) GROUP BY ar.id ORDER BY ar.oppnad_at DESC",
+            (person_id, *typer)):
+        klagomal = r["typ"] == "KLAGOMAL"
+        ut.append({
+            "arende_nr": r["arende_nr"], "typ": ARENDE_TYPER.get(r["typ"], r["typ"]),
+            "del": (_DEL.get(r["del_roll"] or "", "Den ärendet gäller") if r["roll"] == "ELEV" and not klagomal else ""),
+            "inkom": (r["oppnad_at"] or "")[:10], "oppet": r["status"] == "OPPEN", "avslutad": (r["avslutad_at"] or "")[:10],
+            "lank": f"/klagomal/{r['id']}" if klagomal else (f"/elevarenden/{r['id']}" if r["anonymiserad_at"] else None),
+            "anmalningar": [{"id": h["id"], "larm": h["sort"] == "LARM"} for h in conn.execute(
+                "SELECT id, sort FROM huvudman_anmalan WHERE arende_id = ? ORDER BY id", (r["id"],))],
+        })
+    return ut
+
+
+def med_alias(conn, aid, kopia):
+    """Den anonymiserade kopian som huvudmannen ser den: bokstäverna som bara gäller i ärendet (Elev A) byts mot
+    personens alias (Elev 17), för de deltagare som finns i skolregistret. Kopian i databasen ändras inte, så revisorn
+    ser bokstäverna som förut (regel H8). Bytet görs i ett svep, så att ett nytt alias aldrig byts en gång till."""
+    alias = {r["person_id"]: _alias(r["typ"], r["nr"])["text"] for r in conn.execute("SELECT * FROM huvudman_alias")}
+    karta = {pseudo: alias[d["person_id"]] for d, pseudo in _med_pseudo(conn, aid)
+             if d.get("person_id") in alias}
+    if not karta:
+        return kopia
+    monster = re.compile(r"(?<![\wÅÄÖåäö])(" + "|".join(re.escape(p) for p in sorted(karta, key=len, reverse=True))
+                         + r")(?![\wÅÄÖåäö])")
+
+    def byt(v):
+        if isinstance(v, str):
+            return monster.sub(lambda m: karta[m.group(1)], v)
+        if isinstance(v, (list, tuple)):
+            return [byt(x) for x in v]
+        if isinstance(v, dict):
+            return {k: byt(x) for k, x in v.items()}
+        return v
+    return byt(kopia)

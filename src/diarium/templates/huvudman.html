@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Anmälningar och larm - Autodiarium{% endblock %}
 {% block heading %}Anmälningar och larm till huvudmannen{% endblock %}
+{% from "_alias.html" import alias_lankar %}
 {% block content %}
 {# Huvudmannens sida (användaren 2026-10-24 kväll). Bara det huvudmannen behöver för sitt ansvar (skollagen 6 kap.
    10 §, 7 kap. 19 a §): vad, när och var utredningen står. Namn och vad som har hänt står bara i elevärendet. #}
@@ -8,18 +9,20 @@
 <h2 id="huvudman-rubrik">Från skolan</h2>
 <p class="ledtext">Rektorn anmäler kränkningar och frånvaroutredningar hit, och elevhälsan eller rektorn larmar om ett
 allvarligt elevärende. Här står vad det gäller, när, och hur långt skolan har kommit. Namn och vad som har hänt står
-inte här, av hänsyn till sekretessen. Behöver du veta mer: kontakta rektorn.</p>
+inte här, av hänsyn till sekretessen. Personerna står med ett alias, till exempel Elev 17: samma person har samma alias i
+alla ärenden. Behöver du veta mer: kontakta rektorn.</p>
 {% set olasta = rader | selectattr("sedd_at", "none") | list %}
 {% if olasta %}<p class="notis varning" role="status" id="huvudman-olasta">{{ olasta | length }} {{ "ny som du inte har läst" if olasta | length == 1 else "nya som du inte har läst" }}.</p>{% endif %}
 {% if rader %}
 <table class="kortlista" id="huvudman-lista" aria-labelledby="huvudman-rubrik">
-<thead><tr><th scope="col">Skickad</th><th scope="col">Vad</th><th scope="col">Ärende</th><th scope="col">Läge</th><th scope="col">Läst</th></tr></thead>
+<thead><tr><th scope="col">Skickad</th><th scope="col">Vad</th><th scope="col">Ärende</th><th scope="col">Personer</th><th scope="col">Läge</th><th scope="col">Läst</th></tr></thead>
 <tbody>
 {% for r in rader %}
 <tr{% if not r.sedd_at %} class="olast"{% endif %}>
     <td class="nowrap">{{ r.skickad_at | datum }}</td>
     <td><a href="/huvudman/{{ r.id }}">{% if r.sort == "LARM" %}<span class="badge badge-fel">Larm</span> {{ r.skal }}{% else %}{{ r.sort_text }}{% endif %}</a></td>
     <td>{{ r.arende_nr }}</td>
+    <td>{{ alias_lankar(r.personer) }}</td>
     <td>{% if r.oppet %}Pågår{% else %}Avslutat {{ r.avslutat }}{% endif %}</td>
     <td>{% if r.sedd_at %}{{ (r.sedd_at | datum).split(" ")[0] }}{% else %}<span class="badge badge-varning">Inte läst</span>{% endif %}</td>
 </tr>

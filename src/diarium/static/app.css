@@ -2718,3 +2718,6 @@ details.eht-fall[open] > summary { margin-bottom: .8rem; }
 .klagomal-fragor li, .klagomal-jav li { margin-bottom: .6rem; }
 .klagomal-svar { margin: .35rem 0; }
 .klagomal-tider { color: var(--muted); font-size: .9rem; }
+/* Personens alias för huvudmannen (Elev 17): en länk som ser ut som ett märke. */
+a.badge.alias { text-decoration: none; color: var(--primary); }
+a.badge.alias:hover, a.badge.alias:focus-visible { text-decoration: underline; }

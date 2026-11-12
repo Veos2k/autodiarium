@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "_tillbaka.html" import tillbaka_lank %}
+{% block title %}{{ alias.text }} - Autodiarium{% endblock %}
+{% block heading %}{{ alias.text }}{% endblock %}
+{% block tillbaka %}{{ tillbaka_lank("/huvudman/personer", "Till personerna") }}{% endblock %}
+{% block content %}
+{# Ärendena där en person finns, utan namn (användaren 2026-11-12). Rubrikerna står inte här: de kan ha namn. #}
+<section class="kort" aria-labelledby="person-rubrik">
+<h2 id="person-rubrik">Ärenden där {{ alias.text }} finns</h2>
+<p class="ledtext">Du ser vilken sort av ärende det är, när det kom in, hur långt skolan har kommit och personens del.
+Vem personen är står inte här. Behöver du veta mer för att fullgöra huvudmannens ansvar: kontakta rektorn.</p>
+{% if rader %}
+<table class="kortlista" id="person-arenden" aria-labelledby="person-rubrik">
+<thead><tr><th scope="col">Ärende</th><th scope="col">Sort</th><th scope="col">Personens del</th><th scope="col">Inkom</th><th scope="col">Läge</th><th scope="col">Till huvudmannen</th></tr></thead>
+<tbody>
+{% for r in rader %}
+<tr><td class="nowrap">{% if r.lank %}<a href="{{ r.lank }}">{{ r.arende_nr }}</a>{% else %}{{ r.arende_nr }}{% endif %}</td>
+    <td>{{ r.typ }}</td><td>{{ r.del or "–" }}</td><td class="nowrap">{{ r.inkom | dag }}</td>
+    <td>{% if r.oppet %}Pågår{% else %}Avslutat {{ r.avslutad | dag }}{% endif %}</td>
+    <td>{% for h in r.anmalningar %}<a href="/huvudman/{{ h.id }}">{{ "Larm" if h.larm else "Anmälan" }}</a>{{ ", " if not loop.last }}{% else %}–{% endfor %}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+<p><small>Ett elevärende går att öppna när det är avslutat och anonymiserat. Fram till dess står bara raden här.</small></p>
+{% else %}
+<p class="tom-text">Inga ärenden.</p>
+{% endif %}
+</section>
+{% endblock %}

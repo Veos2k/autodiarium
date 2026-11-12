@@ -434,7 +434,14 @@ def huvudman_rad(conn, r):
             "typ_text": ARENDE_TYPER.get(a["typ"], a["typ"]) if a else "", "oppet": bool(a) and a["status"] == "OPPEN",
             "avslutat": (a["avslutad_at"] or "")[:10] if a else "", "anonymiserat": bool(a and a["anonymiserad_at"]),
             "av": "Rektorn" if av and av["roll"] == "BESLUTSFATTARE" else "Elevhälsan",
-            "falt": [(etikett, d[k]) for k, etikett in HUVUDMAN_FALT if d.get(k)], "steg": steg}
+            "falt": [(etikett, d[k]) for k, etikett in HUVUDMAN_FALT if d.get(k)], "steg": steg,
+            # Personerna i ärendet som alias: huvudmannen känner igen den som återkommer (användaren 2026-11-12).
+            "personer": eht_anonym_alias(conn, r["arende_id"])}
+
+
+def eht_anonym_alias(conn, arende_id):
+    from . import eht_anonym
+    return eht_anonym.arende_alias(conn, [arende_id])[arende_id]
 
 def _likt(a, b):
     """Samma ifyllda värden, oavsett tomma fält och mellanslag."""
@@ -1227,6 +1234,40 @@ def register(app):
         finally:
             conn.close()
 
+    @app.get("/huvudman/personer")
+    async def huvudman_personer(request: Request):
+        """Personerna i huvudmannens ärenden, som alias: den som finns i flest ärenden först (användaren 2026-11-12)."""
+        from . import eht_anonym
+        user = require_role(request, "HUVUDMAN")
+        conn = get_db()
+        try:
+            html = render_template("huvudman_personer.html", {"active": "personer", "user": user,
+                                                              "rader": eht_anonym.personer(conn)})
+            return Response(html, media_type="text/html")
+        finally:
+            conn.close()
+
+    @app.get("/huvudman/personer/{kod}")
+    async def huvudman_person(request: Request, kod: str):
+        """Ärendena där en person finns, utan namn: sort, nummer, datum, läge och personens del."""
+        from . import eht_anonym
+        from .db import logg
+        user = require_role(request, "HUVUDMAN")
+        conn = get_db()
+        try:
+            pid = eht_anonym.alias_person(conn, kod)
+            if pid is None:
+                raise HTTPException(404, "Personen finns inte.")
+            a = conn.execute("SELECT typ, nr FROM huvudman_alias WHERE person_id = ?", (pid,)).fetchone()
+            with conn:
+                logg(conn, "ANVANDARE", "READ", "huvudman_alias", kod, kanal="anonym", aktor_id=str(user["id"]))
+            html = render_template("huvudman_person.html", {
+                "active": "personer", "user": user, "alias": eht_anonym._alias(a["typ"], a["nr"]),
+                "rader": eht_anonym.person_arenden(conn, pid)})
+            return Response(html, media_type="text/html")
+        finally:
+            conn.close()
+
     @app.get("/klagomal")
     async def klagomal_lista(request: Request):
         """Klagomålen till huvudmannen: vad de gäller och var de står (skollagen 4 kap. 8 §, användaren 2026-11-10)."""
@@ -1306,9 +1347,12 @@ def register(app):
         user = require_role(request, "HUVUDMAN", "REVISOR")
         conn = get_db()
         try:
-            klara, ovriga = eht_anonym.lista(conn)
+            # Huvudmannen ser personernas alias, och känner igen samma person i flera ärenden (användaren 2026-11-12).
+            # Revisorn får inga alias (docs/plan/2026-11-12_huvudmannen_anonymt.md, regel H8).
+            visa_alias = user["roll"] == "HUVUDMAN"
+            klara, ovriga = eht_anonym.lista(conn, alias=visa_alias)
             html = render_template("elevarenden_anonyma.html", {"active": "anonyma", "user": user, "klara": klara,
-                                                                 "ovriga": ovriga})
+                                                                 "ovriga": ovriga, "visa_alias": visa_alias})
             return Response(html, media_type="text/html")
         finally:
             conn.close()
@@ -1327,7 +1371,13 @@ def register(app):
             with conn:
                 logg(conn, "ANVANDARE", "READ", "arende", id, efter=json.dumps({"anonym": True}), kanal="anonym",
                      aktor_id=str(user["id"]))
-            html = render_template("elevarende_anonymt.html", {"active": "anonyma", "user": user, "a": json.loads(r["anonym"])})
+            from . import eht_anonym
+            kopia, personer = json.loads(r["anonym"]), []
+            if user["roll"] == "HUVUDMAN":  # alias i stället för bokstäver, bara för huvudmannen (2026-11-12)
+                kopia = eht_anonym.med_alias(conn, id, kopia)
+                personer = eht_anonym.arende_alias(conn, [id])[id]
+            html = render_template("elevarende_anonymt.html", {"active": "anonyma", "user": user, "a": kopia,
+                                                               "personer": personer})
             return Response(html, media_type="text/html")
         finally:
             conn.close()
