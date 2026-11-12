@@ -61,4 +61,6 @@ Nästa steg längst ned (2026-09-27), uppgifterna om personen sparas direkt (202
   rutan Inga handlingar är stängd tills man väljer den (ändrat medvetet, regel U1). Granskat med skärmbilder: rektorn
   på 2026-0003 (Samla, ingen träff) och 2026-0001 (Pröva), registratorn på 2026-0002 (GDPR). Sidan i Samla är nu
   ungefär en och en halv skärm, förut mer än tre.
-- Kvar: hela sviten, commit, deploy, kontroll på demon.
+- 2026-11-12: hela sviten 1702 gröna (full134). Committad som 42a30eb, pushad, deployad på demon. Kontrollerat live
+  som Bo på 2026-0003 och 2026-0001, som Rita på 2026-0002 och 2026-0003. Revisorn får 403 (oförändrat). Alla fyra
+  tjänsterna aktiva, /halsa 200, inga fel i loggen.
