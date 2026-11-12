@@ -30,7 +30,7 @@ skrev koden, nu på en starkare modell.
 | `earkiv.py` och övriga små ändringar | små | Granskad. Fynd F28, F29 |
 | Testerna (`test_klagomal.py`, `test_arende_gallring.py` med flera) | – | Granskad mot T1–T4. Fynd F16, F30 |
 | Dokumentationen (`http-api.md`, `data-model.md`, `roles.md`, `admin.md`) | – | Granskad. Den beskriver koden som den är, också felen (F9, F20). Ändras med rättningarna. Fynd F29 |
-| Rättningar | – | **Pågår.** Se Ordning för rättningarna |
+| Rättningar | – | **Klara och driftsatta** (steg A–F). Fortsättning: `docs/plan/2026-11-12_huvudmannen_anonymt.md` |
 
 ## Fynd
 
@@ -82,7 +82,7 @@ Varje steg: test som går rött först, sedan koden, sedan de riktade testerna (
 | C. Godkännande | F14, F17 | **Klar** (commit122). Riktade tester gröna |
 | D. Klagomålet: åtkomst och logg | F9, F10, F11, F18, F19, F31 | **Klar** (commit124). Riktade tester gröna |
 | E. Klagomålet: roller och lägen | F20, F21, F22, F23, F24, F25, F26, F27 | **Klar** (commit125). Riktade tester gröna |
-| F. Tester genom sidorna, handbok, hela sviten, driftsättning | F30 | **Pågår** |
+| F. Tester genom sidorna, handbok, hela sviten, driftsättning | F30 | **Klar.** full129: 1682 passed, driftsatt ff09205 och kontrollerat på demon |
 
 Loggraderna som redan finns i demon (F18) går inte att ta bort: loggen är låst med en kedja. Demon har bara påhittade
 uppgifter. Efter rättningen kan demon återställas, så försvinner de.
