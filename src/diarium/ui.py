@@ -4091,8 +4091,25 @@ def register_ui_routes(app):
             if not manader or manader[-1][0] != nyckel:
                 manader.append((nyckel, []))
             manader[-1][1].append(h)
+        # Brickan i den stängda rutan: nästa åtgärd och tiden dit (K2, 2026-11-12).
+        idag = kalendarium._idag()
+        nasta = None
+        if alla:
+            h = alla[0]
+            dagar = (h["datum"] - idag).days
+            if dagar < 0:
+                tid = "försenat sedan 1 dag" if dagar == -1 else f"försenat sedan {-dagar} dagar"
+            elif dagar == 0:
+                tid = "i dag"
+            elif dagar == 1:
+                tid = "i morgon"
+            else:
+                tid = f"om {dagar} dagar"
+            nasta = {"datum": h["datum"].isoformat(), "titel": h["titel"], "tid": tid,
+                     "klass": "badge-fel" if h["sen"] else ("badge-varning" if h["snart"] else "")}
         html = render_template("kalendarium.html", {"active": "idag", "user": user, "manader": manader,
                                                     "snart": [h for h in alla if h["snart"]],
+                                                    "nasta": nasta, "antal": len(alla),
                                                     "upprepa": kalendarium.UPPREPA})
         return Response(html, media_type="text/html")
 

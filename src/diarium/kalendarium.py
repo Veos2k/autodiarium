@@ -50,6 +50,12 @@ def _datum(s):
         return None
 
 
+def _fil(d):
+    """Länken till själva dokumentet: handlingen i diariet. Ett utkast har ingen handling ännu."""
+    hid = d.get("handling_id")
+    return f"/handlingar/{hid}" if hid else None
+
+
 def _system(conn, idag):
     """Händelserna som följer av lagarna och läget i diariet."""
     from . import styrdokument, lagkallor
@@ -59,10 +65,12 @@ def _system(conn, idag):
         if d["kod"] in ("GALLER", "SASES_OVER") and _datum(d.get("datum")):
             nar = _datum(d["datum"]) + timedelta(days=OVERSYN_DAGAR)
             ut.append({"datum": nar, "titel": f"Se över: {d['titel']}", "kalla": "Styrdokument", "paminn": 60,
-                       "text": f"Styrelsen ser över dokumentet varje år. Lagstöd: {d['lagstod']}.", "lank": d["lank"]})
+                       "text": f"Styrelsen ser över dokumentet varje år. Lagstöd: {d['lagstod']}.", "lank": d["lank"],
+                       # Raden länkar till dokumentet självt, inte bara till sidan där det ändras (K1, 2026-11-12).
+                       "fil": _fil(d)})
         elif d["kod"] == "UNDERSKRIFT":
             ut.append({"datum": max(date(d["kravs"], 1, 1), idag), "titel": f"Skriv under: {d['titel']}",
-                       "kalla": "Styrdokument", "paminn": 120, "lank": d["lank"],
+                       "kalla": "Styrdokument", "paminn": 120, "lank": d["lank"], "fil": _fil(d),
                        "text": f"Utkastet väntar på styrelsens underskrift. Krävs från {d['kravs']}."})
         elif d["kod"] == "SAKNAS":
             saknas.setdefault(d["kravs"], []).append(d["titel"])

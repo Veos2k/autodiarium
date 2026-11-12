@@ -2964,3 +2964,17 @@ document.addEventListener('click', e => {
     const ruta = k.closest(k.dataset.doljNarmaste);
     if (ruta) ruta.remove();
 });
+
+// ===== Kommentarer på en begäran: knappen säger att den också flyttar begäran (användaren 2026-11-12) =====
+// Väljer man en person sparas kommentaren OCH begäran flyttas, men knappen sade bara "Spara kommentaren".
+// Ingen inline-JS i mallen (CSP): texten byts här.
+document.addEventListener('change', e => {
+    const val = e.target.closest && e.target.closest('#k-tilldela');
+    if (!val) return;
+    const knapp = document.querySelector('[data-tilldela-knapp]');
+    if (!knapp) return;
+    const standard = knapp.dataset.standard || knapp.textContent;
+    const opt = val.options[val.selectedIndex];
+    const namn = opt && opt.value ? opt.text.split(' (')[0].trim() : '';
+    knapp.textContent = namn ? `Spara kommentaren och be ${namn} ta hand om begäran` : standard;
+});

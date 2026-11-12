@@ -719,7 +719,7 @@ Välj datum om personen bara vill ha en viss period.</p>
 Vänta med att lämna ut diarieutdraget. När AI-stödet är klart står det här, och du klickar <strong>Uppdatera diarieutdraget</strong>.</p>
 {% elif du.rattelser %}
 <p class="notis" role="status">AI-stödet föreslår att fler uppgifter döljs i {{ du.rattelser }} handlingar.
-Godkänn eller avslå förslagen under <a href="/#att-gora">Rättelser att godkänna</a>. Klicka sedan <strong>Uppdatera diarieutdraget</strong>.</p>
+{% if user.roll == "ADMIN" %}Godkänn eller avslå förslagen under <a href="/#att-gora">Rättelser att godkänna</a>.{% else %}Registratorn godkänner eller avslår förslagen.{% endif %} Klicka sedan <strong>Uppdatera diarieutdraget</strong>.</p>
 {% elif du.andrat %}
 <p class="notis" role="status">AI-stödet är klart. Klicka <strong>Uppdatera diarieutdraget</strong>, så kommer det som har dolts med.</p>
 {% else %}
@@ -778,12 +778,14 @@ Godkänn eller avslå förslagen under <a href="/#att-gora">Rättelser att godk�
     </div>
     <div class="form-row">
         <label for="k-tilldela">Be någon ta hand om begäran (frivilligt)</label>
-        <select id="k-tilldela" name="tilldela">
+        <small class="hjalptext" id="k-tilldela-tips">Väljer du en person sparas kommentaren och begäran flyttas till personen. Då står den bara hos den personen.</small>
+        <select id="k-tilldela" name="tilldela" aria-describedby="k-tilldela-tips">
             <option value="">Ingen ändring</option>
             {% for a in kollegor %}<option value="{{ a.id }}">{{ a.namn }} ({{ a.roll | roll_text }}{% if a.kan_besluta %}, får besluta om maskning och avslag{% endif %})</option>{% endfor %}
         </select>
     </div>
-    <button type="submit">Spara kommentaren</button>
+    {# Knappen säger vad den sparar. app.js byter text när en person är vald (ingen inline-JS, CSP). #}
+    <button type="submit" id="k-spara" data-tilldela-knapp data-standard="Spara kommentaren">Spara kommentaren</button>
 </form>
 {% endif %}
 </section>

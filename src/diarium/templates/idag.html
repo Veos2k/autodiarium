@@ -148,7 +148,9 @@ Du kan fylla i uppgifterna själv genom att öppna handlingen.</p>
 {% include "_idag_pagaende.html" %}
 {% include "_idag_sedan_sist.html" %}
 
-{% if rattelser %}
+{# Rättelser godkänns bara av registratorn (/api/rattelser/{id}/godkann kräver ADMIN). Användaren 2026-11-12:
+   beslutsfattaren ska inte se dem. #}
+{% if rattelser and user.roll == "ADMIN" %}
 <section class="kort fas-yta fas-in" aria-labelledby="rattelser">
 <p class="fas fas-in">Ta emot</p>
 <h2 id="rattelser">Rättelser att godkänna</h2>

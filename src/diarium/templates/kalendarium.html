@@ -11,20 +11,29 @@
 {% if snart %}
 <section class="kort" id="snart">
 <h2>Snart dags</h2>
-<ul class="lista">{% for h in snart %}<li>{% if h.sen %}<span class="badge badge-fel">Försenat</span>{% else %}<span class="badge badge-varning">{{ h.datum.isoformat() }}</span>{% endif %} {% if h.lank %}<a href="{{ h.lank }}">{{ h.titel }}</a>{% else %}{{ h.titel }}{% endif %}</li>{% endfor %}</ul>
+<ul class="lista">{% for h in snart %}<li>{% if h.sen %}<span class="badge badge-fel">Försenat</span>{% else %}<span class="badge badge-varning">{{ h.datum.isoformat() }}</span>{% endif %} {% if h.fil or h.lank %}<a href="{{ h.fil or h.lank }}">{{ h.titel }}</a>{% else %}{{ h.titel }}{% endif %}</li>{% endfor %}</ul>
 </section>
 {% endif %}
 
+{# Rutan är stängd när man kommer till sidan, och brickan i sammanfattningen säger vad som är näst (K2, 2026-11-12). #}
+{% if manader %}
+<details class="kort fallbar kalender-lista" id="kalender-lista">
+<summary><h2>Alla datum framöver</h2>
+<span class="kort-om">{{ antal }} händelser, månad för månad</span>
+<span class="del-status">{% if nasta %}<span class="badge {{ nasta.klass }}">Nästa: {{ nasta.datum | dag }} – {{ nasta.titel }}, {{ nasta.tid }}</span>{% endif %}</span></summary>
 {% for rubrik, lista in manader %}
-<section class="kort kalender-manad">
+<section class="kalender-manad">
 <h2>{{ rubrik }}</h2>
 <ul class="lista">{% for h in lista %}
-<li data-kalla="{{ h.kalla }}"><strong>{{ h.datum.isoformat() }}</strong> {% if h.lank %}<a href="{{ h.lank }}">{{ h.titel }}</a>{% else %}{{ h.titel }}{% endif %} <span class="badge">{{ h.kalla }}</span>{% if h.upprepa %} <small>({{ h.upprepa | lower }})</small>{% endif %}
+{# Rubriken länkar till dokumentet självt. Finns också en sida där det ändras står den som en mindre länk (K1). #}
+<li data-kalla="{{ h.kalla }}"><strong>{{ h.datum.isoformat() }}</strong> {% if h.fil or h.lank %}<a href="{{ h.fil or h.lank }}">{{ h.titel }}</a>{% else %}{{ h.titel }}{% endif %}{% if h.fil and h.lank %} <small><a href="{{ h.lank }}">Ändra dokumentet</a></small>{% endif %} <span class="badge">{{ h.kalla }}</span>{% if h.upprepa %} <small>({{ h.upprepa | lower }})</small>{% endif %}
 {% if h.text %}<br><small>{{ h.text }}</small>{% endif %}
 {% if h.id and user.roll == "ADMIN" %}<span class="knapprad"><button type="button" class="sekundar" hx-post="/api/kalendarium/{{ h.id }}/klar">Klar</button> <button type="button" class="sekundar" hx-post="/api/kalendarium/{{ h.id }}/ta-bort" hx-confirm="Ta bort händelsen?">Ta bort</button></span>{% endif %}</li>
 {% endfor %}</ul>
 </section>
 {% endfor %}
+</details>
+{% endif %}
 
 {% if user.roll == "ADMIN" %}
 <section class="kort" id="ny-handelse">

@@ -2748,3 +2748,10 @@ dl.fakta-rad form.inline { display: inline; }
 .hjalptext { display: block; color: var(--muted); font-size: .88rem; margin: .2rem 0 .5rem; font-weight: 400; }
 .tom-lista { color: var(--muted); }
 summary .sammanfattning { color: var(--muted); font-weight: 400; margin-left: .5rem; }
+
+/* Pilen framför rubriken på en ihopfälld begäran satt tätt på texten (användaren 2026-11-12). */
+details.kort.fallbar.begaran-vad > summary::before { margin-right: .5rem; }
+/* Kalendariet: månadslistorna ligger i en ihopfälld ruta, inne i kortet. */
+.kalender-lista > summary .del-status .badge { font-weight: 600; }
+.kalender-manad { margin: 0 0 1rem; }
+.kalender-manad h2 { font-size: 1rem; color: var(--muted); margin: .75rem 0 .25rem; }
