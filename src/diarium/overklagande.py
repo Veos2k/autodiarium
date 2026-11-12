@@ -647,6 +647,7 @@ def avvisa(conn, store, ov_id, user):
     överklagandets ärende och som beslut. Avvisningen har en egen besvärshänvisning: den kan överklagas till kammarrätten
     inom tre veckor, och domstolen prövar bara om överklagandet kom in i tid. Avvisas inte om förseningen beror på en
     fel besvärshänvisning eller om överklagandet kom in till kammarrätten i tid. Returnerar handlingens id."""
+    from .delegation import ref_text
     _krav_beslutsratt(user)
     ov = hamta(conn, ov_id)
     if ov["status"] != "OVERKLAGAD":
@@ -669,7 +670,7 @@ def avvisa(conn, store, ov_id, user):
         "diarienummer": nr_beslut, "overklagande_nr": nr,
         "overklagat_beslut_datum": beslut["beslutat_at"][:10], "fick_del": ov["fick_del_at"], "sista_dag": rp["sista_dag"],
         "inkom": ov["inkom_at"], "beslutsfattare": user["namn"],
-        "delegationsbeslut_ref": (anv["delegation_ref"] if anv and anv["delegation_ref"]
+        "delegationsbeslut_ref": (ref_text(conn, anv["delegation_ref"]) if anv and anv["delegation_ref"]
                                   else "[uppgift saknas: delegationsbeslut – fyll i under Inställningar]"),
         "beslutsdatum": _idag().isoformat(), "kammarratt": kammarratt(conn),
         "huvudman": huvudman or "[uppgift saknas: huvudman – fyll i under Inställningar]",

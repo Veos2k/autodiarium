@@ -17,7 +17,7 @@ Begärda handlingar: {{begarda_handlingar}}
 Begäran avslås.
 
 ## Skäl
-Vi har sökt efter den begärda handlingen i diariet och i de system där den skulle kunna finnas: {{sokta_system}}. Handlingen finns inte hos oss. En handling som inte finns kan inte lämnas ut, och vi är inte skyldiga att skapa en ny handling.
+Vi har sökt efter den begärda handlingen där den skulle kunna finnas: {{sokta_system}}. Handlingen finns inte hos oss. En handling som inte finns kan inte lämnas ut, och vi är inte skyldiga att skapa en ny handling.
 
 Om du har uppgifter som kan hjälpa oss att hitta handlingen, till exempel datum eller avsändare, är du välkommen att höra av dig.
 

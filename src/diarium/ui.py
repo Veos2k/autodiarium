@@ -316,9 +316,11 @@ def demo_kod(conn, user):
     return next((k for k in DEMO_KODER if rad and rad[0] == hashlib.sha256(k.encode()).hexdigest()), None)
 
 
-def sokta_system_text(b, extra=None):
+def sokta_system_text(b, extra=None, med_sokord=True):
     """Bygg en kort text på svenska som säger var diariet har sökt: alltid i diariets uppgifter och dokumentens text,
-    med sökord om de finns, i de system som är intygade, och i kontrollnoteringar."""
+    med sökord om de finns, i de system som är intygade, och i kontrollnoteringar.
+    med_sokord=False i allt som går till personen (svaret, beslutet): AI-stödets sökord kan innehålla en elevs namn och
+    klass, och ett beslut säger aldrig vem det gäller (granskning av användaren 2026-11-12)."""
     delar = ["diariet, både uppgifterna och dokumentens text"]
 
     # Sökord: från AI och användare, deduplicerat, AI först
@@ -342,7 +344,7 @@ def sokta_system_text(b, extra=None):
             continue
         sedda.add(nyckel)
         unika_sokord.append(w)
-    if unika_sokord:
+    if unika_sokord and med_sokord:
         delar[0] = "diariet, både uppgifterna och dokumentens text (sökord: " + ", ".join(unika_sokord[:10]) + ")"
 
     # Sökplatser från sökintyg
@@ -403,7 +405,7 @@ def svarsmall(conn, mall_id, arende_nr, b, extra=None):
     varden = {
         "{{diarienummer}}": arende_nr or "[diarienummer]",
         "{{sokande_eller_anonym}}": (b.get("sokande") or "").strip(),
-        "{{sokta_system}}": sokta_system_text(b),
+        "{{sokta_system}}": sokta_system_text(b, med_sokord=False),
         "{{kontaktperson}}": kontaktperson(conn),
     }
     s = {r["nyckel"]: r["varde"] for r in conn.execute("SELECT nyckel, varde FROM installning")}
@@ -2499,7 +2501,7 @@ def register_ui_routes(app):
             svar_finns_ej = svarsmall(conn, "gdpr_inga_uppgifter" if b.get("arende_typ") == "BEGARAN_GDPR"
                                      else "svar_handling_finns_ej", b.get("arende_nr"), b) if not valda else ""
             # Var AI-stödet har letat: fylls i i fältet "Var har du letat?" (användaren 2026-10-20).
-            sokta_prefill = sokta_system_text(b)
+            sokta_prefill = sokta_system_text(b, med_sokord=False)
             demo_kod_ = demo_kod(conn, user)
             from . import utlamning, epost
             svar_skicka, skicka_sjalv, lankar_, far_skicka, ny_lank_hinder = None, None, [], False, None

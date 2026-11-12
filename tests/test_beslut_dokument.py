@@ -52,11 +52,13 @@ def test_delvis_avslag_23_2_st2_fran_mallen(env):
     t = beslutstext(client, bid, BF)
     inga_rester(t)
     nr = rader(db, "SELECT a.arende_nr FROM begaran b JOIN arende a ON a.id = b.arende_id WHERE b.id = 3")
-    deleg = rader(db, "SELECT handling_id FROM delegation WHERE status = 'GALLER'")  # fri handling (2026-10-08)
+    # Ändrat medvetet (granskning av användaren 2026-11-12): beslutet hänvisar till delegationsbeslutets diarienummer,
+    # inte databasens id "(handling N)".
+    deleg = rader(db, "SELECT h.lopnr FROM delegation d JOIN handling h ON h.id = d.handling_id WHERE d.status = 'GALLER'")
     for maste in ("Beslut om delvis utlämnande – 23 kap. 2 § andra stycket OSL", f"Beslut i ärende {nr}",
                   "Begäran inkom:", "utredningen om min dotter", "Utredning – kränkande behandling – åk 4B",
                   "rakt skaderekvisit", "Namnet på eleven kan skada eleven",
-                  "Bo Beslutsfattare", f"med stöd av delegationsbeslut (handling {deleg})",
+                  "Bo Beslutsfattare", f"med stöd av delegationsbeslut {deleg}",
                   "Så överklagar du", "Kammarrätten i Stockholm", "Exempelskolan AB", "Box 123, 123 45 Exempelstad",
                   "registrator@skolan.example"):
         assert maste in t, maste

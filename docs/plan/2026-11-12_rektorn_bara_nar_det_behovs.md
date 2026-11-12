@@ -58,6 +58,20 @@ står inte hos rektorn; lista med sekretess gör det; flyttad till honom gör de
 | M7 (alternativ B) | kod klar: begaran.html (Fatta beslut och skicka för den som får besluta), /api/begaran/{id}/inga-handlingar (beslut=1 och skicka=1 i ett klick; 409 för svar utan beslut), utlamning.skicka (samma regel), handböckerna. Tester: 3 nya i tests/test_rektorn_bara_nar.py, röda först; test_begaran_samla_ux ändrat medvetet. full141: 1 röd (hx-include); full142 grön (1733 passed). ab31d31 driftsatt, kontrollerat live på begäran 3 (TF, tom lista): Bo ser bara Fatta beslut och skicka, Rita ser Skicka svaret och texten om skriftligt beslut, Bo får 409 för svar utan beslut och inget ändras. Inget skickat i demot. |
 | Deploy och kontroll live | 34fa060 driftsatt, fyra tjänster aktiva, /halsa ok. Live: Bo har bara begäran 2 i Väntar på dig (han sparade svaret själv och kan nu skicka det); begäran 1, 3 och 4 står bara hos registratorn. Begäran 2 visar Skicka svaret för båda. REVISOR får 403. Den gamla kommentaren "En annan kontrollerar …" på begäran 2 står kvar som historik. |
 
+## Granskning av beslutet "handlingen finns inte" (användaren 2026-11-12)
+
+| Fel | Rättat |
+|---|---|
+| Platserna stod två gånger: fältet Var har du letat? lades till efter diariets standardtext | service.begaran_inga_handlingar använder fältet som det står; standardtexten bara när fältet är tomt |
+| AI-stödets sökord (en elevs namn och klass) stod i beslutet och i svaret | ui.sokta_system_text(med_sokord=False) i allt som går till personen; sökorden syns bara på begärans sida |
+| "i diariet och i de system … : diariet" | Mallen: "där den skulle kunna finnas: …" |
+| Skolans överväganden upprepade skälen ("Handlingen finns inte hos oss.") | Egen text: ingen sekretess att pröva |
+| Delegationsbeslutet angavs som databasens id "(handling 18)" | delegation.ref_text: diarienumret (också i beslutet om avvisning av överklagande) |
+
+Tester: tests/test_beslut_finns_ej_text.py (4, röda först). Ändrade medvetet: test_beslut_dokument, test_svarsmall_sokt.
+Gamla data: kontroll_notering på begäran i demot kan redan ha sökorden från det gamla förifyllda fältet. Det fattade
+beslutet i begäran 3 (demot) har de gamla felen; det ändras inte (ett fattat beslut är en handling).
+
 ## Öppet
 
 - Klart 2026-11-12: fasen är Skicka (inte Pröva och besluta) när svaret "inget finns" är sparat men inte skickat

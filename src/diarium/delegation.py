@@ -439,3 +439,16 @@ def registrera_aterkallelse(conn, store, did, data, filnamn, mime, user, bekraft
                           f"{user['namn']} har registrerat ett beslut om återkallelse. Nu får de här inte längre besluta om maskning och avslag: {namn}.",
                           f"/handlingar/{hid}"))
     return hid
+
+
+def ref_text(conn, ref):
+    """Hänvisningen till delegationsbeslutet som den står i ett beslut. Registreringen sparar "(handling N)"; i beslutet
+    står delegationsbeslutets diarienummer, som personen kan begära ut (granskning av användaren 2026-11-12).
+    Utan diarienummer, eller med en egen text, står hänvisningen kvar som den är."""
+    import re
+    m = re.fullmatch(r"\(handling (\d+)\)", (ref or "").strip())
+    if m:
+        nr = conn.execute("SELECT lopnr FROM handling WHERE id = ?", (int(m.group(1)),)).fetchone()
+        if nr and nr[0]:
+            return nr[0]
+    return ref

@@ -3873,6 +3873,8 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
     if not delegation_ref:
         doc_text = doc_text.replace("{{delegationsbeslut_ref}}", "[uppgift saknas: delegationsbeslut – fyll i under Inställningar]")
     else:
+        from .delegation import ref_text
+        delegation_ref = ref_text(conn, delegation_ref)  # diarienumret i stället för "(handling N)" (2026-11-12)
         doc_text = doc_text.replace("{{delegationsbeslut_ref}}", delegation_ref)
     
     # Avgift
@@ -3987,9 +3989,16 @@ def begaran_inga_handlingar(conn, store, begaran_id, user, sokta="", beslut=Fals
                 raise ValueError("En begäran enligt GDPR får inget beslut om avslag enligt tryckfrihetsförordningen.")
             if not user.get("kan_besluta"):
                 raise PermissionError("Bara den som har delegation får besluta om avslag.")
-            from .ui import sokta_system_text
-            text = sokta_system_text(beg, sokta)
-            beslut_fatta(conn, store, begaran_id, "AVSLAG", [], [], [], "Handlingen finns inte hos oss.", user,
+            # Platserna står som personen skrev dem i fältet Var har du letat? (förifyllt). Förut lades fältet till
+            # efter diariets standardtext, så att platserna stod två gånger (granskning av användaren 2026-11-12).
+            text = ", ".join(x.strip() for x in sokta.splitlines() if x.strip())
+            if not text:
+                from .ui import sokta_system_text
+                hel = conn.execute("SELECT * FROM begaran WHERE id = ?", (begaran_id,)).fetchone()
+                text = sokta_system_text(hel, med_sokord=False)
+            # Skolans överväganden upprepar inte skälen (granskningen 2026-11-12).
+            beslut_fatta(conn, store, begaran_id, "AVSLAG", [], [], [],
+                         "Begäran gäller en handling som vi inte har. Därför finns det ingen sekretess att pröva.", user,
                          body={"checklista": {"andra_system": True, "lagrum_varje_ruta": True, "resten_lamnas_ut": True}},
                          mall_id="beslut_avslag_finns_ej", extra={"{{sokta_system}}": text})
             kommentar = "Inga handlingar finns. Beslut om avslag är fattat."

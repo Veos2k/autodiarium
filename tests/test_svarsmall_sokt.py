@@ -26,7 +26,10 @@ def test_svarsmall_fyller_i_sokt_och_dso(tmp_path, monkeypatch):
     c.row_factory = sqlite3.Row
     b = {"sokande": "Anna", "ai_sokord": json.dumps(["Anna Lindström"]), "sokning_platser": json.dumps(["Lärplattform"])}
     text = svarsmall(c, "gdpr_inga_uppgifter", "2026-0009", b)
-    assert "diariet, både uppgifterna och dokumentens text (sökord: Anna Lindström) och lärplattform" in text and "[skriv var" not in text
+    # Ändrat medvetet (granskning av användaren 2026-11-12): sökorden står inte i det som går till personen. AI-stödets
+    # sökord kan innehålla en elevs namn och klass. Platserna står kvar.
+    assert "diariet, både uppgifterna och dokumentens text och lärplattform" in text and "[skriv var" not in text
+    assert "sökord" not in text and "Lindström" not in text
     assert "[dataskyddsombud, namn och e-post]" in text
     with c:
         c.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('huvudman_dso', 'Dana Ombud')")
