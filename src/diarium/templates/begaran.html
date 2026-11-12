@@ -400,8 +400,8 @@ begäran blir klar och ärendet avslutas.{% if not svar_skicka.epost %} Sedan sk
    "någon" i stället för att skriva "av ." när ingen är vald. #}
 <p>{% if b.tilldelad_namn %}Begäran väntar på beslut av {{ b.tilldelad_namn }}.{% else %}Begäran väntar på att någon med rätt att besluta prövar den.{% endif %} Du behöver inte göra något nu.</p>
 {% elif (b.nu == "samla" or b.ingar_av) and not valda %}
-{# Svaret "inga handlingar" är sparat (fasen prova sedan granskningen N2): samma ruta, där den som får besluta
-   kontrollerar och skickar svaret. #}
+{# Svaret "inga handlingar" är sparat (fasen prova sedan granskningen N2): samma ruta, där den som skrev svaret
+   skickar det själv (regel M1, 2026-11-12). #}
 {# Två vägar härifrån, båda synliga (hittat av användaren 2026-09-27: att avsluta en begäran utan handlingar
    låg gömt, och begäran blev stående under Samla handlingar). #}
 {% if ai_aktiv and not b.ai_forslag_at and not b.ai_fel %}
@@ -420,7 +420,8 @@ Sidan uppdateras själv när AI-stödet är klart.</p>
 <details class="inga-handlingar" id="inga-handlingar"{% if b.svar_utkast or b.kontroll_notering %} open{% endif %}>
 {# Det man troligen gör när AI-stödet har sökt och listan är tom står ut (regel L7). #}
 <summary class="knapp {{ 'huvudknapp' if b.nu == 'samla' and b.ai_forslag_at and not b.svar_utkast else 'sekundar' }}">Inga personuppgifter finns</summary>
-<p>Då skriver du svaret till personen här. Svaret sparas i ärendet och en annan kontrollerar och skickar det. Ett nej enligt GDPR överklagas inte. Personen kan i stället klaga hos Integritetsskyddsmyndigheten (IMY).</p>
+<p>Då skriver du svaret till personen här och skickar det själv. Ett nej enligt GDPR överklagas inte. Personen kan i stället klaga hos Integritetsskyddsmyndigheten (IMY). Det står i svaret.</p>
+{# Ingen andra kontroll: den som letade skickar svaret (beslut av användaren 2026-11-12, regel M1). #}
 <form hx-post="/api/begaran/{{ b.id }}/inga-handlingar" hx-disabled-elt="button">
     <div class="form-row">
         <label for="inga-sokta">Var har du letat?</label>
@@ -432,23 +433,10 @@ Sidan uppdateras själv när AI-stödet är klart.</p>
         <label for="inga-svar">Svar till personen</label>
         <textarea id="inga-svar" name="svar" rows="8" required data-svar-linje="Vi har sökt efter personuppgifter om dig i:">{{ b.svar_utkast or svar_finns_ej }}</textarea>
     </div>
-    <button type="submit"{% if b.svar_utkast %} class="sekundar"{% endif %}>Spara svaret</button>
+    <p class="knapprad"><button type="submit" name="skicka" value="1" data-skicka-svar>Skicka svaret</button>
+    <button type="submit" class="sekundar">Spara svaret</button></p>
 </form>
-{# Svaret är sparat (användaren 2026-10-20): en som får besluta kontrollerar det och skickar det. Den som sparade gör inget mer. #}
-{% if b.svar_utkast %}
-{% if b.kontroll_notering %}<p>Registratorn har letat så här: {{ b.kontroll_notering }}</p>{% endif %}
-{% if kan_skicka_inga %}
-<form hx-post="/api/begaran/{{ b.id }}/skicka" hx-disabled-elt="button" id="skicka-svar">
-    <div class="form-row"><label for="svar-text">Svaret till {{ b.sokande or "personen" }}</label>
-    <textarea id="svar-text" name="text" rows="14">{{ b.svar_utkast }}</textarea></div>
-    <button type="submit">Kontrollera och skicka svaret</button>
-</form>
-{% elif b.ingar_av and b.ingar_av | string == user.id | string %}
-<p>Tack. En annan kontrollerar och skickar svaret.</p>
-{% else %}
-<p>Begäran väntar på att en som får besluta kontrollerar och skickar svaret. Du behöver inte göra något nu.</p>
-{% endif %}
-{% endif %}
+{% if b.svar_utkast and b.kontroll_notering %}<p>Så här har vi letat: {{ b.kontroll_notering }}</p>{% endif %}
 </details>
 {% elif kan_samla %}
 {# Stängd tills man väljer den, eller tills ett svar är sparat (regel U1, 2026-11-12). Förut var den öppen så fort
@@ -456,7 +444,8 @@ Sidan uppdateras själv när AI-stödet är klart.</p>
 <details class="inga-handlingar" id="inga-handlingar"{% if b.svar_utkast or b.kontroll_notering %} open{% endif %}>
 {# Det man troligen gör när AI-stödet har sökt och listan är tom står ut (regel L7). #}
 <summary class="knapp {{ 'huvudknapp' if b.nu == 'samla' and b.ai_forslag_at and not b.svar_utkast else 'sekundar' }}">Inga handlingar finns</summary>
-<p>Då skriver du svaret till personen här. Svaret sparas i ärendet och en annan kontrollerar och skickar det. Personen kan be om ett skriftligt beslut, som går att överklaga.</p>
+<p>Då skriver du svaret till personen här och skickar det själv. Personen kan be om ett skriftligt beslut, som går att överklaga. Det står i svaret.</p>
+{# Ingen andra kontroll: den som letade skickar svaret (beslut av användaren 2026-11-12, regel M1). #}
 <form hx-post="/api/begaran/{{ b.id }}/inga-handlingar" hx-disabled-elt="button">
     <div class="form-row">
         <label for="inga-sokta">Var har du letat?</label>
@@ -468,24 +457,22 @@ Sidan uppdateras själv när AI-stödet är klart.</p>
         <label for="inga-svar-tf">Svar till personen</label>
         <textarea id="inga-svar-tf" name="svar" rows="8" required data-svar-linje="Vi har sökt i:">{{ b.svar_utkast or svar_finns_ej }}</textarea>
     </div>
-    <button type="submit"{% if b.svar_utkast %} class="sekundar"{% endif %}>Spara svaret</button>
+    <p class="knapprad"><button type="submit" name="skicka" value="1" data-skicka-svar>Skicka svaret</button>
+    <button type="submit" class="sekundar">Spara svaret</button></p>
 </form>
 <h3>Vill personen ha ett beslut som går att överklaga?</h3>
 {% if kan_besluta_jag %}
-{# När svaret är sparat är beslutet huvudsteget: bara en knapp i taget är fylld (användaren 2026-10-20). #}
+{# Huvudsteget är att skicka svaret (regel M1, 2026-11-12). Beslutet är för den som ber om det. #}
 {# Samma fält Var har du letat? som svaret: det fylls i en gång (regel U6). #}
 <form hx-post="/api/begaran/{{ b.id }}/inga-handlingar" hx-disabled-elt="button" hx-include="#inga-sokta" data-kraver-inmatning
       hx-confirm="Fatta beslutet? Det går inte att ångra.">
     <input type="hidden" name="beslut" value="1">
     <p class="hjalptext">Beslutet säger att handlingen inte finns, och var ni har letat (fältet ovan). Det går att överklaga.</p>
-    <button type="submit"{% if not b.svar_utkast %} class="sekundar"{% endif %}>Fatta beslut om avslag: handlingen finns inte</button>
+    <button type="submit" class="sekundar">Fatta beslut om avslag: handlingen finns inte</button>
 </form>
-{% elif b.ingar_av and b.ingar_av | string == user.id | string %}
-<p>Tack. Svaret är sparat. En annan fattar beslutet och skickar svaret.</p>
-{% elif b.svar_utkast %}
-<p>Begäran väntar på att en som får besluta tar ställning. Du behöver inte göra något nu.</p>
 {% else %}
-<p>Bara den som får besluta om avslag kan fatta beslutet. Välj hen under <a href="#kommentarer">Kommentarer</a>, i rutan Be någon ta hand om begäran.</p>
+{# Regel M4 (2026-11-12): beslutet fattas av den som har delegation. Bara om personen ber om det. #}
+<p>Bara den som får besluta om avslag kan fatta beslutet. Behövs det? Välj hen under <a href="#kommentarer">Kommentarer</a>, i rutan Be någon ta hand om begäran.</p>
 {% endif %}
 </details>
 {% endif %}

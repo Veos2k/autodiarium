@@ -94,4 +94,9 @@ def test_ansvarig_utan_ratt_att_besluta_ser_begaran(tmp_path):
                     "(SELECT 1 FROM begaran_handling bh WHERE bh.begaran_id = b.id)").fetchone()[0]
     c.execute("UPDATE begaran SET tilldelad_id = ? WHERE id = ?", (eva["id"], bid))
     punkter = att_gora(c, eva)
+    # Ändrat medvetet (beslut av användaren 2026-11-12, regel M2/M3 i docs/plan/2026-11-12_rektorn_bara_nar_det_behovs.md): listan är helt offentlig, så Eva lämnar ut den själv; hon behöver ingen delegation för det.
+    assert any(p["url"] == f"/beslut/{bid}" and "allt är offentligt" in p["text"] for p in punkter), punkter
+    # Med sekretess i listan behöver hon lämna över (texten från förut).
+    c.execute("UPDATE begaran_handling SET status = 'SEKRETESS', lagrum = 'OSL 23:2' WHERE begaran_id = ?", (bid,))
+    punkter = att_gora(c, eva)
     assert any(p["url"].startswith(f"/begaran/{bid}") and "inte rätt att besluta" in p["text"] for p in punkter), punkter

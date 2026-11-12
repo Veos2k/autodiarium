@@ -55,7 +55,9 @@ def test_tom_lista_kan_avslutas_utan_beslut(env):
     assert c.execute("SELECT COUNT(*) FROM begaran_kommentar WHERE begaran_id = ? "
                      "AND text LIKE 'Inga personuppgifter finns%'", (bid,)).fetchone()[0] == 1
     nu = BeautifulSoup(client.get(f"/begaran/{bid}").text, "html.parser").select_one("section#nu")
-    assert "En annan kontrollerar och skickar svaret" in nu.get_text(), "registratorn är klar, inte begäran"
+    # Ändrat medvetet (beslut av användaren 2026-11-12, regel M1 i docs/plan/2026-11-12_rektorn_bara_nar_det_behovs.md): förut stod "En annan kontrollerar och skickar svaret". Nu skickar den som letade själv.
+    assert nu.select_one("details#inga-handlingar button[data-skicka-svar]"), "registratorn skickar svaret själv"
+    assert "en annan kontrollerar" not in nu.get_text().lower()
     # Utan svar går det inte.
     r = client.post(f"/api/begaran/{bid}/inga-handlingar", data={}, headers=_h(client), follow_redirects=False)
     assert r.status_code == 400

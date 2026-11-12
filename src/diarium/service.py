@@ -3962,8 +3962,8 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
 
 
 def begaran_inga_handlingar(conn, store, begaran_id, user, sokta="", beslut=False, svar=""):
-    """Inga handlingar finns. Utan beslut: svaret sparas som utkast i ärendet, men begäran går inte vidare.
-    En annan kontrollerar svaret och skickar det, eller fattar beslut om avslag (användaren 2026-10-20).
+    """Inga handlingar finns. Utan beslut: svaret sparas som utkast i ärendet. Den som skrev det skickar det själv
+    (ingen andra kontroll, beslut av användaren 2026-11-12, regel M1), eller någon fattar beslut om avslag.
     Med beslut: ett beslut om avslag skrivs från mallen "handlingen finns inte", och begäran går till steget Skicka."""
     beg = conn.execute("SELECT b.status, b.kontroll_notering, a.typ FROM begaran b "
                        "LEFT JOIN arende a ON a.id = b.arende_id WHERE b.id = ?", (begaran_id,)).fetchone()
@@ -3994,8 +3994,8 @@ def begaran_inga_handlingar(conn, store, begaran_id, user, sokta="", beslut=Fals
                          mall_id="beslut_avslag_finns_ej", extra={"{{sokta_system}}": text})
             kommentar = "Inga handlingar finns. Beslut om avslag är fattat."
         else:
-            # Spara svaret utan beslut (användaren 2026-10-20): svaret sparas som utkast, men begäran står kvar
-            # i NY. En annan kontrollerar svaret och skickar det, eller fattar beslut om avslag.
+            # Spara svaret utan beslut (användaren 2026-10-20): svaret sparas som utkast och begäran står kvar i NY
+            # tills svaret är skickat. Den som skrev det skickar det själv (regel M1, 2026-11-12).
             svar = (svar or "").strip()
             if not svar:
                 raise ValueError("Skriv svaret till personen.")
@@ -4005,9 +4005,8 @@ def begaran_inga_handlingar(conn, store, begaran_id, user, sokta="", beslut=Fals
                          (svar, user["id"], begaran_id))
             logg(conn, "ANVANDARE", "UPDATE", "begaran", begaran_id,
                  efter=json.dumps({"status": beg["status"], "svar_sparat": True, "inga_handlingar": True}), aktor_id=uid)
-            kommentar = ("Inga personuppgifter finns. Svaret är sparat. En annan kontrollerar och skickar det."
-                         if beg["typ"] == "BEGARAN_GDPR"
-                         else "Inga handlingar finns. Svaret är sparat. En annan kontrollerar och skickar det.")
+            kommentar = ("Inga personuppgifter finns. Svaret är sparat." if beg["typ"] == "BEGARAN_GDPR"
+                         else "Inga handlingar finns. Svaret är sparat.")
         conn.execute("INSERT INTO begaran_kommentar (begaran_id, anvandare_id, text, skapad_at) VALUES (?, ?, ?, ?)",
                      (begaran_id, user["id"], kommentar + (f" Har letat här: {sokta}" if sokta else ""), now.isoformat()))
 
@@ -4569,8 +4568,8 @@ def begaran_fas(conn, user, b):
         return "skicka"
     if status != "NY":
         return "samla"
-    # Svaret "inga handlingar" är sparat och väntar på att någon med rätt att besluta kontrollerar det
-    # (användaren 2026-10-20). Det finns inget kvar att samla.
+    # Svaret "inga handlingar" är sparat och väntar på att skickas (användaren 2026-10-20; den som skrev det skickar
+    # det själv, regel M1 2026-11-12). Det finns inget kvar att samla.
     if _begaran_falt(b, "ingar_av") is not None:
         return "prova"
     if not _begaran_falt(b, "antal", 0):

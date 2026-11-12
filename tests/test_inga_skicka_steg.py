@@ -1,6 +1,7 @@
-"""Gate (senior): "Inget finns" avslutas inte av den som sökte. Svaret sparas, och en annan
-kontrollerar och skickar det (firöga, beslut av användaren 2026-10-20). Svaret sparas utan beslut:
-begäran står kvar (NY), och nästa steg gör den som får besluta."""
+"""Gate (senior): "Inget finns". Svaret sparas utan beslut och begäran står kvar (NY) tills svaret är skickat.
+
+Ändrat medvetet (beslut av användaren 2026-11-12, regel M1 i docs/plan/2026-11-12_rektorn_bara_nar_det_behovs.md): förut fick den som sökte inte skicka svaret själv (firöga, 2026-10-20). Användaren tog bort den andra
+kontrollen: den som sökte skickar själv. Den som får besluta kan fortfarande skicka, om den är ombedd."""
 import sqlite3
 
 from bs4 import BeautifulSoup
@@ -43,39 +44,43 @@ def test_svaret_sparas_och_begaran_star_kvar(env):
     c = sqlite3.connect(db)
     status, utkast, av, svar_at = c.execute(
         "SELECT status, svar_utkast, ingar_av, svar_epost_at FROM begaran WHERE id = ?", (bid,)).fetchone()
-    assert status == "NY", "begäran står kvar: ingen hoppar över steget"
+    assert status == "NY", "begäran står kvar tills svaret är skickat"
     assert "personuppgifter" in utkast and av == _anv(db, "ADMIN")
     assert not svar_at, "svaret är inte skickat än"
-    # Registratorn är klar. Det är beslutsfattaren som kontrollerar och skickar.
-    assert not BeautifulSoup(client.get("/").text, "html.parser").select_one(f'#att-gora a[href="/begaran/{bid}"]'), \
-        "den som sökte ska inte skicka själv"
+    # Ändrat medvetet (beslut av användaren 2026-11-12, regel M1 i docs/plan/2026-11-12_rektorn_bara_nar_det_behovs.md): förut var det beslutsfattaren som kontrollerade och skickade. Nu är det den som sökte.
+    a = BeautifulSoup(client.get("/").text, "html.parser").select_one(f'#att-gora a[href="/begaran/{bid}#inga-handlingar"]')
+    assert a and "skicka svaret" in a.get_text().lower(), "den som sökte skickar själv"
     client.cookies.clear()
     logga_in(client, "BESLUTSFATTARE")
     soup = BeautifulSoup(client.get("/").text, "html.parser")
-    assert soup.select_one(f'#fas-prova a[href="/begaran/{bid}#inga-handlingar"]'), "beslutsfattaren ska se steget"
-    assert "kontrollera" in soup.select_one(f'#fas-prova a[href="/begaran/{bid}#inga-handlingar"]').get_text().lower()
+    assert not soup.select(f'#att-gora a[href^="/begaran/{bid}"]'), "rektorn behövs inte"
 
 
-def test_den_som_sokte_far_inte_skicka(env):
+def test_den_som_sokte_skickar_sjalv(env):
+    """Ändrat medvetet (beslut av användaren 2026-11-12, regel M1 i docs/plan/2026-11-12_rektorn_bara_nar_det_behovs.md): förut 403 här."""
     client, db = env
     bid = _spara(client, db)
     r = client.post(f"/api/begaran/{bid}/skicka", data={"text": "Vi har inga personuppgifter om dig."},
                     headers=_h(client), follow_redirects=False)
-    assert r.status_code == 403, "registratorn som sökte får inte skicka svaret själv"
+    assert r.status_code == 200, r.text
+    status, hid = sqlite3.connect(db).execute("SELECT status, svar_handling_id FROM begaran WHERE id = ?", (bid,)).fetchone()
+    assert status == "EXPEDIERAD" and hid
 
 
-def test_beslutsfattaren_kontrollerar_och_skickar(env):
+def test_beslutsfattaren_kan_ocksa_skicka(env):
+    """Rektorn ser var registratorn letade och kan skicka svaret, om han är ombedd (regel M6)."""
     client, db = env
     bid = _spara(client, db)
     client.cookies.clear()
     logga_in(client, "BESLUTSFATTARE")
     nu = BeautifulSoup(client.get(f"/begaran/{bid}").text, "html.parser").select_one("section#nu")
     assert "Diariet, elevregistret och e-posten" in nu.get_text(), "beslutsfattaren ska se var registratorn letat"
-    form = nu.find("form", attrs={"hx-post": f"/api/begaran/{bid}/skicka"})
-    assert form is not None, "beslutsfattaren ska kunna skicka svaret"
-    text = form.find("textarea", attrs={"name": "text"}).get_text().strip()
+    knapp = nu.select_one("details#inga-handlingar button[data-skicka-svar]")
+    assert knapp is not None, "beslutsfattaren ska kunna skicka svaret"
+    text = nu.select_one("textarea#inga-svar").get_text().strip()
     assert "personuppgifter" in text, "svaret ska vara ifyllt från steget dessförinnan"
-    r = client.post(f"/api/begaran/{bid}/skicka", data={"text": text}, headers=_h(client), follow_redirects=False)
+    r = client.post(f"/api/begaran/{bid}/inga-handlingar", data={"svar": text, "skicka": "1"},
+                    headers=_h(client), follow_redirects=False)
     assert r.status_code == 200, r.text
     c = sqlite3.connect(db)
     status, hid = c.execute("SELECT status, svar_handling_id FROM begaran WHERE id = ?", (bid,)).fetchone()

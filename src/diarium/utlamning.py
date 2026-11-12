@@ -315,8 +315,7 @@ def skicka(conn, store, begaran_id, user, text, bas, max_antal=3, hall_oppet=Fal
     if not kan_skicka_svar(b):
         raise ValueError("Begäran kan skickas först när beslutet är fattat.")
     beslut = senaste_beslut(conn, begaran_id)
-    if b["ingar_av"] and str(b["ingar_av"]) == str(user["id"]) and not beslut:
-        raise ValueError("Du letade själv. En annan måste kontrollera och skicka svaret.")
+    # Ingen andra kontroll: den som letade skickar själv (beslut av användaren 2026-11-12, regel M1).
     b = dict(b)
     leverans.kontrollera_fullmakt(conn, begaran_id)
     kanslig = leverans.beslut_ar_kanslig(conn, begaran_id, beslut)

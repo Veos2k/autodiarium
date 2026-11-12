@@ -3833,22 +3833,20 @@ async def begaran_mottagningsbevis(request: Request, id: int):
 
 def _far_skicka(conn, user, begaran_id):
     """Registratorn och den som fattade beslutet får skicka svaret och se länken.
-    Vägen "inget finns" utan beslut: då är det den som får besluta som skickar, aldrig den som sökte
-    (användaren 2026-10-20). Med beslut får både den som sparade svaret och den som beslutade skicka."""
+    Vägen "inget finns" utan beslut: den som skrev svaret skickar det själv, och registratorn kan också göra det.
+    Ingen andra kontroll (beslut av användaren 2026-11-12, regel M1; ersätter firögat från 2026-10-20)."""
     from .utlamning import senaste_beslut
     b = conn.execute("SELECT ingar_av FROM begaran WHERE id = ?", (begaran_id,)).fetchone()
     ingar_av = str(b["ingar_av"]) if b and b["ingar_av"] else ""
+    if ingar_av and ingar_av == str(user["id"]):
+        return True
     beslut = senaste_beslut(conn, begaran_id)
     if beslut is not None:
-        # Med beslut: den som sparade svaret (registratorn) och den som fattade beslutet.
-        if ingar_av and ingar_av == str(user["id"]):
-            return True
         return user["roll"] == "ADMIN" or beslut["beslutsfattare"] == str(user["id"])
-    # Utan beslut (vägen "inget finns"): den som får besluta, men inte den som letade.
     if ingar_av:
         from .delegation import kan_besluta
         far = conn.execute("SELECT far_besluta FROM anvandare WHERE id = ?", (user["id"],)).fetchone()
-        return kan_besluta(user["roll"], far[0] if far else 0) and ingar_av != str(user["id"])
+        return user["roll"] == "ADMIN" or kan_besluta(user["roll"], far[0] if far else 0)
     return False
 
 
@@ -4328,10 +4326,27 @@ async def begaran_inga_handlingar_endpoint(request: Request, id: int):
             raise HTTPException(403, str(e))
         except ValueError as e:
             raise HTTPException(400, str(e))
+        # Spara och skicka i ett steg (regel M1, beslut av användaren 2026-11-12): den som letade skickar själv.
+        if not med_beslut and str(form.get("skicka", "")) == "1":
+            from . import utlamning
+            try:
+                res = utlamning.skicka(conn, get_store(), id, user, str(form.get("svar", "")),
+                                       utlamning.bas_url(str(request.base_url)))
+            except ValueError as e:
+                raise HTTPException(400, str(e))
+            except OSError as e:
+                raise HTTPException(502, f"E-posten gick inte att skicka ({e}). Svaret är sparat. Försök igen, "
+                                         "eller välj Annat sätt och skicka själv.")
+            klart = ("Klart. Svaret är sparat i ärendet. Skicka det och registrera sedan leveransen."
+                     if res.get("forberett") else
+                     "Klart. Svaret är skickat och begäran är avslutad." if res.get("epost_skickad") else
+                     "Klart. Svaret är sparat i ärendet och begäran är avslutad. Skicka svaret till personen själv.")
+            return Response(content=json.dumps({"ok": True}), headers=kvitto(klart, **{"HX-Redirect": f"/begaran/{id}#nu"}),
+                            media_type="application/json")
         # Efter att svaret sparats stannar man på begärans sida (användaren 2026-10-20).
         mal = f"/begaran/{id}"
         svar = ("Klart. Beslutet om avslag är fattat. Skicka det till personen." if med_beslut
-                else "Klart. Svaret är sparat i ärendet. En annan kontrollerar och skickar det.")
+                else "Klart. Svaret är sparat i ärendet. Skicka det när du är klar.")
         return Response(content=json.dumps({"ok": True}), headers=kvitto(svar, **{"HX-Redirect": mal}),
                         media_type="application/json")
     finally:

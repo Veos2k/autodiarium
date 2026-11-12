@@ -1,7 +1,7 @@
 """Inga data: svaret sparas utan att hoppa vidare (användaren 2026-10-20).
 
-Registratorn letar, skriver svaret och sparar det. Begäran står kvar (NY): en annan kontrollerar
-svaret och skickar det, eller fattar beslut om avslag. Sidan stannar där svaret sparades.
+Registratorn letar, skriver svaret och sparar det. Begäran står kvar (NY) tills svaret är skickat. Sidan stannar där
+svaret sparades. Ändrat medvetet (beslut av användaren 2026-11-12, regel M1 i docs/plan/2026-11-12_rektorn_bara_nar_det_behovs.md): förut kontrollerade och skickade en annan svaret. Nu skickar den som letade själv.
 """
 import sqlite3
 
@@ -62,9 +62,11 @@ def test_spara_utan_beslut_lar_begaran_sta_kvar(env):
     assert "Diariet, elevregistret och e-posten" in notering, "var hen har letat sparas"
     assert utkast == "Vi har inga personuppgifter om dig.", "svaret sparas som utkast"
     assert av == _anv(db, "ADMIN"), "den som letade står som ansvarig"
-    # Den som sparade gör inget mer: en annan kontrollerar och skickar.
+    # Ändrat medvetet (beslut av användaren 2026-11-12, regel M1 i docs/plan/2026-11-12_rektorn_bara_nar_det_behovs.md): förut "Tack. En annan kontrollerar och skickar svaret." Nu skickar den som sparade själv.
     nu = BeautifulSoup(client.get(f"/begaran/{bid}").text, "html.parser").select_one("section#nu")
-    assert "Tack. En annan kontrollerar och skickar svaret." in nu.get_text(" ", strip=True)
+    knapp = nu.select_one("details#inga-handlingar button[data-skicka-svar]")
+    assert knapp and knapp.get_text(strip=True) == "Skicka svaret"
+    assert nu.select_one("textarea#inga-svar").get_text() == "Vi har inga personuppgifter om dig."
 
 
 def test_sokta_ar_valfritt_och_svar_kravs(env):
@@ -100,26 +102,28 @@ def test_sidan_visar_ai_sokningen_i_forifyllningen(env):
     assert "Vi har inte hittat några personuppgifter" in svar.get_text()
 
 
-def test_den_som_far_besluta_seer_punkten_under_prova_och_den_som_sparade_inte(env):
-    """4. Idag: den som får besluta ser punkten under Pröva och besluta (TF och GDPR). Den som sparade ser den inte."""
+def test_den_som_sparade_ser_punkten_skicka_och_beslutsfattaren_inte(env):
+    """4. Idag: den som sparade ser punkten Skicka svaret (TF och GDPR). Den som får besluta behövs inte.
+
+    Ändrat medvetet (beslut av användaren 2026-11-12, regel M1 i docs/plan/2026-11-12_rektorn_bara_nar_det_behovs.md): förut såg den som får besluta punkten under Pröva och besluta, och den som sparade såg ingen."""
     client, db = env
     gdpr = _gdpr(db)
     tf = _tf(db)
     for bid in (gdpr, tf):
         assert _spara(client, db, bid).status_code == 200
-    # Den som sparade ser ingen punkt för begäran.
     idag = _idag(client)
-    for bid in (gdpr, tf):
-        assert not idag.select_one(f'#att-gora a[href="/begaran/{bid}"]'), "den som sparade ska inte se något"
-    # Beslutsfattaren ser den, under Pröva och besluta.
+    for bid, text in ((gdpr, "skicka svaret att inga personuppgifter finns"),
+                      (tf, "skicka svaret att inga handlingar finns")):
+        a = idag.select_one(f'#att-gora a[href="/begaran/{bid}#inga-handlingar"]')
+        assert a is not None, f"begäran {bid} ska stå hos den som sparade"
+        assert text in a.get_text().lower(), a.get_text()
     client.cookies.clear()
     logga_in(client, "BESLUTSFATTARE")
     idag = _idag(client)
-    for bid, text in ((gdpr, "kontrollera att inget finns och skicka svaret"),
-                       (tf, "fatta beslut om avslag: handlingen finns inte")):
-        a = idag.select_one(f'#fas-prova a[href="/begaran/{bid}#inga-handlingar"]')
-        assert a is not None, f"begäran {bid} ska ligga under Pröva och besluta"
-        assert text in a.get_text().lower(), a.get_text()
+    # GDPR-begäran har ingen ansvarig: rektorn behövs inte. TF-begäran (2026-0003) är flyttad till honom i seed,
+    # så den står också hos honom (regel M3).
+    assert not idag.select(f'#att-gora a[href^="/begaran/{gdpr}"]'), "rektorn behövs inte"
+    assert idag.select(f'#att-gora a[href="/begaran/{tf}#inga-handlingar"]'), "flyttad till honom"
 
 
 def test_nyskapad_begaran_utan_handlingar_syns_for_den_som_far_besluta(env):

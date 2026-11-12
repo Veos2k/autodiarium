@@ -2435,9 +2435,10 @@ def register_ui_routes(app):
             from .delegation import kan_besluta as _kan_besluta
             far = conn.execute("SELECT far_besluta FROM anvandare WHERE id = ?", (user["id"],)).fetchone()
             kan_besluta_jag = _kan_besluta(user["roll"], far[0] if far else 0)
-            # Vägen "inget finns" utan beslut: den som får besluta kontrollerar och skickar svaret,
-            # aldrig den som letade (användaren 2026-10-20).
-            kan_skicka_inga = kan_besluta_jag and str(b.get("ingar_av") or "") != str(user["id"])
+            # Vägen "inget finns" utan beslut: den som letade skickar svaret själv, och registratorn kan också göra det.
+            # Ingen andra kontroll (beslut av användaren 2026-11-12, regel M1).
+            kan_skicka_inga = (user["roll"] == "ADMIN" or kan_besluta_jag
+                               or str(b.get("ingar_av") or "") == str(user["id"]))
             from .service import skydd_i_begaran, SKYDD_TEXT
             skydd = SKYDD_TEXT if skydd_i_begaran(conn, b["id"]) else ""
             # b["status"] är redan översatt till svensk text i begaran_rad: ge fasen koden.

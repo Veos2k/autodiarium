@@ -63,7 +63,8 @@ def test_ny_begaran_utan_ansvarig_star_bara_hos_registratorn(env):
     assert r.status_code == 200, r.text[:300]
     logga_in(client, "BESLUTSFATTARE")
     assert _vantar(client, utan), "flyttad till Bo"
-    assert _vantar(client, med), "klar för prövning"
+    # Ändrat medvetet (beslut av användaren 2026-11-12, regel M3 i docs/plan/2026-11-12_rektorn_bara_nar_det_behovs.md): förut stod en intygad lista hos beslutsfattaren. Är allt offentligt lämnar registratorn ut själv.
+    assert not _vantar(client, med), "allt är offentligt: registratorn lämnar ut själv"
     # Revisorn har ingen Väntar på dig med begäranden (T3).
     logga_in(client, "REVISOR")
     s = _soup(client, "/")

@@ -184,7 +184,7 @@ def test_makulerad_begaran_ber_inte_att_samla(env):
 
 
 def test_ingar_av_gor_begaran_till_prova(env):
-    """Svaret "inga handlingar" är sparat: då finns inget att samla, det väntar på kontroll (2026-10-20)."""
+    """Svaret "inga handlingar" är sparat: då finns inget att samla, det väntar på att skickas (2026-10-20, M1 2026-11-12)."""
     client, db = env
     bid = _oppen_utan_handlingar(db)
     logga_in(client, "ADMIN")
@@ -198,8 +198,8 @@ def test_ingar_av_gor_begaran_till_prova(env):
 
     s = _sidhjalp(client, bid)
     assert s["fas"] == "prova"
-    assert s["text"] == ("Svaret att inga handlingar finns är sparat. Någon med rätt att besluta "
-                         "kontrollerar det och skickar svaret.")
+    # Ändrat medvetet (beslut av användaren 2026-11-12, regel M1 i docs/plan/2026-11-12_rektorn_bara_nar_det_behovs.md): förut "Någon med rätt att besluta kontrollerar det och skickar svaret."
+    assert s["text"] == "Svaret att inga handlingar finns är sparat. Läs det en gång till och klicka Skicka svaret."
     assert _idag(client, bid) == "prova"
     assert _steg(client, bid) == "Pröva och besluta"
 

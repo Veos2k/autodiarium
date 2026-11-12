@@ -245,7 +245,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/begaran/{id}/fullmakt` | ADMIN, BESLUTSFATTARE | Upload the power of attorney; it is stored as an incoming document in the case |
 | `POST` | `/api/begaran/{id}/fullmakt-kontroll` | ADMIN, BESLUTSFATTARE | Confirm that the power of attorney is checked (who and when are logged). Needed before a decision or release when there is a representative |
 | `POST` | `/api/begaran/{id}/handlingar` | ADMIN, BESLUTSFATTARE | Set the documents that answer the request |
-| `POST` | `/api/begaran/{id}/inga-handlingar` | ADMIN, BESLUTSFATTARE | No documents exist: close, or refuse formally (step-up) |
+| `POST` | `/api/begaran/{id}/inga-handlingar` | ADMIN, BESLUTSFATTARE | No documents exist: save the reply (`svar`, `sokta`); with `skicka=1` also send it and close (the writer sends it, no second check); with `beslut=1` refuse formally (step-up) |
 | `POST` | `/api/begaran/{id}/gdpr-forlang` | ADMIN, BESLUTSFATTARE | GDPR request: extend the time by two months (article 12.3), once, within the first month, with `skal` |
 | `POST` | `/api/begaran/{id}/kommentar` | ADMIN, BESLUTSFATTARE | Comment on a request and/or assign it to a colleague |
 | `POST` | `/api/begaran/{id}/diarieutdrag` | ADMIN, BESLUTSFATTARE | The person wants the whole diary: adds a public diary extract (CSV, optional `fran`/`till`) as a drawn-up document in the request, replacing an earlier one. Documents the AI has not checked for confidentiality are queued for it |
@@ -255,7 +255,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/begaran/{id}/mottagningsbevis` | ADMIN, BESLUTSFATTARE | Record that the receipt for a registered letter is back (date, optional file saved as a document) |
 | `POST` | `/api/begaran/{id}/ny-lank` | ADMIN, BESLUTSFATTARE | Make a new download link; the old one stops working (409 for sensitive material and for registered letter, pick-up and reading on site) |
 | `POST` | `/api/begaran/{id}/ombud` | ADMIN, BESLUTSFATTARE | Save the representative (name and who they represent), or remove them with `ta_bort=1` |
-| `POST` | `/api/begaran/{id}/skicka` | ADMIN, BESLUTSFATTARE | Send the reply: link, reply saved in the diarium, e-mail, dispatch and close the case |
+| `POST` | `/api/begaran/{id}/skicka` | ADMIN, BESLUTSFATTARE | Send the reply: link, reply saved in the diarium, e-mail, dispatch and close the case. Without a decision ("nothing found") the writer of the reply, an ADMIN or a decider may send |
 | `POST` | `/api/begaran/{id}/ta-bort` | ADMIN, BESLUTSFATTARE | Remove a document from the request (while it is new) |
 | `POST` | `/api/begaran/{id}/till-provning` | ADMIN, BESLUTSFATTARE | The list is complete: send the request for assessment |
 | `POST` | `/api/begaran/{id}/registrering` | ADMIN, BESLUTSFATTARE | Go back to step 1: change text, channel, type and received time (status NY only; a new text makes the AI search again) |

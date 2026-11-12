@@ -71,7 +71,8 @@ def test_begaran_star_bara_hos_den_som_den_ar_flyttad_till(env):
 
 
 def test_den_som_far_besluta_ser_begaran_nar_listan_ar_klar(env):
-    """Regel B: också när någon annan ansvarar ser den som får besluta begäran, men först när listan är klar."""
+    """Regel B och M3: medan listan samlas ser den som får besluta inte begäran. När den är klar och allt är offentligt
+    lämnar registratorn ut själv. Ändrat medvetet (beslut av användaren 2026-11-12, regel M3 i docs/plan/2026-11-12_rektorn_bara_nar_det_behovs.md)."""
     client, db = env
     bo, rita, utan, med = _personer(db)
     assert med, "seed har en begäran med handlingar som registratorn samlar i"
@@ -85,4 +86,8 @@ def test_den_som_far_besluta_ser_begaran_nar_listan_ar_klar(env):
               {"sokt_i": "E-post", "sokning_intyg": "1", "beslutsfattare": ""})
     assert r.status_code == 200, r.text[:300]
     logga_in(client, "BESLUTSFATTARE")
-    assert _vanta_pa_dig(client, med), "listan är klar: nu ska han pröva den"
+    # Ändrat medvetet (beslut av användaren 2026-11-12, regel M3 i docs/plan/2026-11-12_rektorn_bara_nar_det_behovs.md): förut såg han den när listan var klar. Är allt offentligt behövs han inte. Med sekretess: se
+    # tests/test_rektorn_bara_nar.py::test_m3_lista_med_sekretess_star_hos_den_som_far_besluta.
+    assert not _vanta_pa_dig(client, med), "allt är offentligt: registratorn lämnar ut själv"
+    logga_in(client, "ADMIN")
+    assert _vanta_pa_dig(client, med), "registratorn prövar och lämnar ut"

@@ -11,6 +11,10 @@ Den här handboken är för dig som har rollen BESLUTSFATTARE. Du prövar om han
 ## Registrera och göra allt själv
 Du kan också registrera. Du har **Skapa** i menyn: lägg in filer och tjänsteanteckningar, starta ärenden och registrera en begäran som kommer in per telefon eller vid ett besök. På en liten skola gör ofta en person hela arbetet: tar emot begäran, tar fram handlingarna, prövar och skickar. Klicka då **Listan är klar – pröva nu** på begäran, så kommer du direkt till prövningen. Vill du att någon annan tittar på en svår fråga öppnar du **Vill du att någon annan prövar** och väljer den personen. Det finns inget krav på att två personer ska vara med.
 
+Registratorn gör det mesta utan dig: samlar handlingarna, lämnar ut det som är offentligt och svarar när inget finns. Du får en begäran bara när någon ber dig ta hand om den, eller när den behöver ett beslut som bara du får fatta, till exempel sekretess, maskning eller avslag. Allt som pågår ser du ändå under **Allt som pågår** på Idag. Du kan öppna varje begäran, skriva en kommentar och ta den själv med **Jag tar den**.
+
+Vill styrelsen att du ska ha ännu mindre att göra kan den ge registratorn rätt att besluta om avslag när handlingen inte finns. Det skrivs i delegationsordningen.
+
 Du får bara besluta inom din delegation. Du får besluta om maskning och avslag först när du finns med i styrelsens underskrivna delegationsbeslut, som registratorn har registrerat i diariet. Hänvisningen till delegationsbeslutet sparas med varje beslut. Efter beslutet skickar du handlingarna (eller bokar tid för läsning på plats) och markerar begäran som expedierad. Begäran visar vad som återstår. Fattade beslut hittar du i **Sök**, med filtret **Beslut**.
 
 ## Pröva uppgift för uppgift
@@ -31,7 +35,7 @@ Du får fråga efter sökandens identitet eller syfte bara om det behövs för a
 ## Maskning i Beslut-vyn
 
 ![Beslut-vyn med en begäran, AI:ns bedömning och en föreslagen maskningsruta på sidan](/static/hjalp/bf_beslut.png)
-1. En begäran står i **Väntar på dig** när den är klar för prövning, eller när någon har bett dig ta hand om den. Medan registratorn samlar handlingarna står den bara hos registratorn. Klicka på en begäran under **Pröva och besluta** i **Väntar på dig** på Idag. Då kommer du till sidan **Beslut** för just den begäran. Där finns bara det ärendet: fatta beslut, eller gå tillbaka till Idag med **Till Idag** överst. Överst ser du hela begäran, sökorden och de senaste kommentarerna. Klicka på ärendenumret för att se begäransidan med bakgrunden.
+1. En begäran står i **Väntar på dig** när listan är klar och behöver ditt beslut (sekretess, maskning eller avslag), eller när någon har bett dig ta hand om den. Medan registratorn samlar handlingarna, och när allt är offentligt, står den bara hos registratorn. Klicka på en begäran under **Pröva och besluta** i **Väntar på dig** på Idag. Då kommer du till sidan **Beslut** för just den begäran. Där finns bara det ärendet: fatta beslut, eller gå tillbaka till Idag med **Till Idag** överst. Överst ser du hela begäran, sökorden och de senaste kommentarerna. Klicka på ärendenumret för att se begäransidan med bakgrunden.
 2. Under varje handling ser du AI-stödets bedömning och maskningsförslag. Ett förslag är inte ett beslut.
 3. Ta bort en ruta som inte behövs i listan **Maskningsrutor**: klicka på papperskorgen på raden.
 4. Lägg till en maskning i rutan **Maska mer**. Den har två sätt:
@@ -41,7 +45,7 @@ Du får fråga efter sökandens identitet eller syfte bara om det behövs för a
    Välj lagrum och klicka **Spara**. Raden under lagrummet säger vad det valda lagrummet skyddar. **Jämför alla lagrum** visar alla lagrum bredvid varandra.
 5. Varje ruta måste ha ett lagrum. Utan lagrum kan du inte fatta beslut.
 6. Kontrollera den maskerade versionen: texten under maskningen ska vara borta, inte bara överstruken.
-7. Finns det inga handlingar, men personen vill ha ett beslut som går att överklaga? Öppna begäransidan. I kortet **Nästa steg** klickar du **Inga handlingar finns**. Fältet **Var har ni letat?** är fyllt med det AI-stödet har letat: skriv på om ni har letat fler ställen. Har någon redan skrivit svaret klickar du **Spara svaret**, annars **Fatta beslut om avslag: handlingen finns inte** (bekräfta med din kod). Beslutet skrivs från en mall. Sedan skickar du det, som vanligt.
+7. Finns det inga handlingar, men personen vill ha ett beslut som går att överklaga? Öppna begäransidan. I kortet **Nästa steg** klickar du **Inga handlingar finns**. Fältet **Var har ni letat?** är fyllt med det AI-stödet har letat: skriv på om ni har letat fler ställen. Klicka **Fatta beslut om avslag: handlingen finns inte** (bekräfta med din kod). Vill personen inte ha något beslut skickar registratorn svaret själv. Du behöver inte kontrollera det. Beslutet skrivs från en mall. Sedan skickar du det, som vanligt.
 8. Saknas en handling, eller är något med som inte ska vara det? Öppna begäransidan och ändra listan själv, eller skriv en kommentar och be en kollega ta över. Du kan också ta en begäran själv med **Jag tar den**.
 
 ## Checklistan

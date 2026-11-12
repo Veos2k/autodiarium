@@ -1,0 +1,49 @@
+# Rektorn bara när det behövs (2026-11-12, eftermiddag)
+
+Användaren 2026-11-12: rektorn ska bara göra det han måste och bör, till exempel rapportera till huvudmannen och ta emot
+klagomål. Så mycket som möjligt ska gå utan honom, men han ska kunna se, kontrollera och delta när någon ber honom.
+Användaren godkände punkterna M1–M6 och beslutade att den andra kontrollen tas bort helt (beslut av användaren 2026-11-12).
+
+## Lagen (citerad ur docs/lagkallor/)
+
+- OSL 2 kap. 3 a § (från 2027-01-01): huvudmannen jämställs med en myndighet. Under 2027–2028 gäller 29 kap. 16–16 e §§
+  skollagen i stället för bland annat 2 kap. 15–16 §§ TF (övergångsbestämmelse 3 till lag 2026:714).
+- OSL 6 kap. 3 §: den anställde som har ansvar för handlingen prövar i första hand om den ska lämnas ut. I tveksamma fall,
+  och när den anställde vägrar och personen begär det, prövar huvudmannen. Personen ska få veta det, och att ett
+  skriftligt beslut behövs för att kunna överklaga.
+- OSL 6 kap. 7 §: ett beslut att inte lämna ut går att överklaga.
+- GDPR art. 12: svar inom en månad; ett nej med skälen och rätten att klaga hos IMY.
+- Ingen regel kräver att rektorn eller en andra person deltar. Vem som beslutar för huvudmannen avgör styrelsens
+  delegationsbeslut. Den andra kontrollen var vårt eget val 2026-10-20, inte ett lagkrav.
+
+## Regler
+
+- **M1 Ingen andra kontroll.** Den som har letat och skrivit svaret "inga handlingar finns" eller "inga personuppgifter
+  finns" skickar det själv. Svaret säger att personen kan begära ett skriftligt beslut som går att överklaga (TF) eller
+  klaga hos IMY (GDPR).
+- **M2 Offentligt lämnar registratorn ut själv.** Rektorn får det inte i sin lista.
+- **M3 Rektorn får en begäran i Väntar på dig bara när** den är flyttad till honom, eller när den behöver ett beslut
+  som bara den med delegation får fatta (sekretess, maskning, skyddade personuppgifter eller avslag) och ingen som
+  ansvarar för den får fatta det. Att sökningen är intygad räcker inte längre.
+- **M4 Ett skriftligt beslut på begäran** fattas av den som har delegation: registratorn om styrelsen har gett henne
+  det, annars rektorn.
+- **M5 Handboken föreslår** att styrelsen delegerar de vanliga besluten (avslag för att handlingen inte finns) till
+  registratorn och behåller sekretessprövningen hos rektorn. Styrelsen väljer.
+- **M6 Insyn finns kvar.** Rektorn ser allt under Allt som pågår och på varje begäran, kan kommentera, ta över och bli
+  ombedd.
+
+## Tester (röda först)
+
+`tests/test_rektorn_bara_nar.py`: M1 över HTTP (registratorn sparar och skickar själv, TF och GDPR), M3 (offentlig lista
+står inte hos rektorn; lista med sekretess gör det; flyttad till honom gör det), REVISOR får 403.
+Äldre tester som prövar den andra kontrollen ändras och märks "Ändrat medvetet (beslut av användaren 2026-11-12, M1)".
+
+## Läget
+
+| Steg | Status |
+|---|---|
+| Plan | klar |
+| Röda tester | klara: tests/test_rektorn_bara_nar.py (3 röda av rätt skäl; sekretessfallet var redan grönt och står kvar som vakt) |
+| Kod | klar: guide.att_gora (M1, M3), api._far_skicka och /inga-handlingar med skicka=1, utlamning.skicka, ui, begaran.html, handböckerna (M5). Mallarna sa redan att personen kan få ett beslut (TF) eller klaga hos IMY (GDPR). Äldre tester ändrade och märkta "Ändrat medvetet" |
+| Fullständig körning | full138: 2 äldre tester förväntade firögat; ändrade och märkta. full139 grön (1730 passed) |
+| Deploy och kontroll live | – |

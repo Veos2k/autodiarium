@@ -24,7 +24,7 @@ KLART = {
     "ny-lank": "Den nya länken är klar. Den gamla fungerar inte längre. Skicka den nya länken till personen.",
     "stangd": "Länken är stängd. Ingen kan hämta handlingarna med den.",
     "skickat": "Svaret är skickat med e-post, och begäran är klar. Här är nästa sak att göra.",
-    "inga-handlingar": "Svaret är sparat i ärendet. En annan kontrollerar och skickar det.",
+    "inga-handlingar": "Svaret är sparat i ärendet. Skicka det när du är klar.",
     "granskad": "Handlingen är granskad. Här är nästa handling att granska.",
     "granskad-alla": "Alla handlingar är granskade.",
     "ny-arende": "Ärendet är skapat, och handlingen ligger i det. Kontrollera rubriken och typen nedan. Ändra dem om de inte stämmer.",
@@ -103,8 +103,13 @@ def att_gora(conn, user, now=None):
     for b in conn.execute(
             "SELECT b.id, b.status, b.mottagen_at, b.tidsmal_at, b.tilldelad_id, b.sokning_intygad_at, b.ingar_av, a.arende_nr, a.typ, "
             "(SELECT COUNT(*) FROM begaran_handling bh WHERE bh.begaran_id = b.id) AS antal, "
-            "(SELECT beslutsfattare FROM beslut WHERE arende_id = b.arende_id ORDER BY id DESC LIMIT 1) AS beslutsfattare "
-            "FROM begaran b LEFT JOIN arende a ON a.id = b.arende_id WHERE b.status IN ('NY', 'BESLUTAD') "
+            "(SELECT beslutsfattare FROM beslut WHERE arende_id = b.arende_id ORDER BY id DESC LIMIT 1) AS beslutsfattare, "
+            # Behöver listan ett beslut som kräver delegation? (regel M3)
+            "EXISTS (SELECT 1 FROM begaran_handling bh JOIN handling h ON h.id = bh.handling_id WHERE bh.begaran_id = b.id "
+            "AND (bh.status != 'OFFENTLIG' OR COALESCE(bh.lagrum, '') != '' OR COALESCE(h.sekretess_lagrum, '') != '')) AS kraver, "
+            "u.roll AS ansv_roll, u.far_besluta AS ansv_far "
+            "FROM begaran b LEFT JOIN arende a ON a.id = b.arende_id LEFT JOIN anvandare u ON u.id = b.tilldelad_id "
+            "WHERE b.status IN ('NY', 'BESLUTAD') "
             "ORDER BY b.tidsmal_at"):
         tid, prio, niva = _tid(b, now)
         vad = "Begäran " + (b["arende_nr"] or str(b["id"])) + (" (GDPR)" if b["typ"] == "BEGARAN_GDPR" else "")
@@ -119,17 +124,18 @@ def att_gora(conn, user, now=None):
                     ut.append(("skicka", f"{vad}: {text}",
                                f"/begaran/{b['id']}", tid, prio, f"b{b['id']}-skicka"))
             elif b["ingar_av"]:
-                # Svaret sparat och begäran avslutad utan beslut: den som får besluta kontrollerar och skickar.
-                if beslutar and str(b["ingar_av"]) != str(uid):
-                    ut.append(("skicka", f"{vad}: kontrollera att inget finns och skicka svaret",
+                # Svaret "inget finns" är sparat och väntar på leveransen: den som skrev det och registratorn sköter
+                # det. Ingen andra kontroll (beslut av användaren 2026-11-12, regel M1).
+                if roll == "ADMIN" or str(b["ingar_av"]) == str(uid):
+                    ut.append(("skicka", f"{vad}: registrera hur svaret lämnades och avsluta",
                                f"/begaran/{b['id']}", tid, prio, f"b{b['id']}-skicka"))
         elif b["ingar_av"]:
-            # Svaret är sparat utan beslut (användaren 2026-10-20): nästa steg är att fatta beslut om avslag (TF)
-            # eller att kontrollera och skicka svaret (GDPR). Det gör den som får besluta, inte den som sparade.
-            if beslutar and str(b["ingar_av"]) != str(uid) and (mig or not b["tilldelad_id"]):
-                nasta_text = (f"{vad}: kontrollera att inget finns och skicka svaret" if b["typ"] == "BEGARAN_GDPR"
-                              else f"{vad}: fatta beslut om avslag: handlingen finns inte")
-                ut.append(("prova", nasta_text, f"/begaran/{b['id']}#inga-handlingar", tid, prio, f"b{b['id']}-prova"))
+            # Svaret "inget finns" är sparat men inte skickat: den som skrev det skickar det själv, eller registratorn.
+            # Rektorn behövs inte (beslut av användaren 2026-11-12, regel M1 i docs/plan/2026-11-12_rektorn_bara_nar_det_behovs.md).
+            if roll == "ADMIN" or mig or str(b["ingar_av"]) == str(uid):
+                vad_finns = "inga personuppgifter" if b["typ"] == "BEGARAN_GDPR" else "inga handlingar"
+                ut.append(("skicka", f"{vad}: skicka svaret att {vad_finns} finns", f"/begaran/{b['id']}#inga-handlingar",
+                           tid, prio, f"b{b['id']}-skicka"))
         elif b["antal"] == 0:
             # En ny begäran utan handlingar syns för registratorn och för den som får besluta
             # (användaren 2026-10-20: en nyskapad begäran ska synas på Idag). Den som får besluta ser den bara när den
@@ -142,18 +148,31 @@ def att_gora(conn, user, now=None):
             # Samma fas som på begärans sida (ui.begaran_nu): registratorn samlar tills listan är klar (2026-10-11).
             ut.append(("samla", f"{vad}: gå igenom listan och klicka Listan är klar", f"/begaran/{b['id']}", tid, prio,
                        f"b{b['id']}-samla"))
-        # Regel B och L6 (beslut av användaren 2026-11-12): den som får besluta ser en begäran först när listan är klar
-        # för prövning, inte medan någon samlar, om den inte är flyttad till hen.
-        elif beslutar and (mig or (b["sokning_intygad_at"] and (not b["tilldelad_id"] or roll == "BESLUTSFATTARE"))):
-            ut.append(("prova", f"{vad}: pröva handlingarna och besluta", f"/beslut/{b['id']}", tid, prio,
-                       f"b{b['id']}-prova"))
-        elif mig:
-            ut.append(("prova", f"{vad}: du är ansvarig men har inte rätt att besluta. Lämna över till någon som har det",
-                       f"/begaran/{b['id']}#kommentarer", tid, prio, f"b{b['id']}-lamna"))
-        elif roll == "ADMIN":
-            vem = namn.get(str(b["tilldelad_id"])) if b["tilldelad_id"] else None
-            ut.append(("prova", f"{vad}: väntar på beslut" + (f" av {vem}" if vem else ". Be någon med rätt att besluta pröva den"),
-                       f"/begaran/{b['id']}", tid, prio + 3, f"b{b['id']}-vantar"))
+        else:
+            # Regel M3 (beslut av användaren 2026-11-12): den som får besluta får en begäran bara när den är flyttad till
+            # hen, eller när listan behöver ett beslut som kräver delegation (sekretess, maskning, skyddade
+            # personuppgifter) och den som ansvarar inte får fatta det. Är allt offentligt lämnar registratorn ut själv.
+            intygad = bool(b["sokning_intygad_at"])
+            kraver = bool(b["kraver"])
+            if intygad and not kraver:
+                from .service import skydd_i_begaran
+                kraver = skydd_i_begaran(conn, b["id"])
+            ansv_far = bool(b["tilldelad_id"]) and kan_besluta(b["ansv_roll"], b["ansv_far"] or 0)
+            prova_ = (f"/beslut/{b['id']}", f"{vad}: pröva handlingarna och besluta" if kraver
+                     else f"{vad}: allt är offentligt. Pröva och lämna ut")
+            if mig and (beslutar or not kraver):
+                ut.append(("prova", prova_[1], prova_[0], tid, prio, f"b{b['id']}-prova"))
+            elif mig:
+                ut.append(("prova", f"{vad}: du är ansvarig men har inte rätt att besluta. Lämna över till någon som har det",
+                           f"/begaran/{b['id']}#kommentarer", tid, prio, f"b{b['id']}-lamna"))
+            elif intygad and kraver and beslutar and not ansv_far:
+                ut.append(("prova", prova_[1], prova_[0], tid, prio, f"b{b['id']}-prova"))
+            elif intygad and not kraver and roll == "ADMIN" and not b["tilldelad_id"]:
+                ut.append(("prova", prova_[1], prova_[0], tid, prio, f"b{b['id']}-prova"))
+            elif roll == "ADMIN" and intygad:
+                vem = namn.get(str(b["tilldelad_id"])) if b["tilldelad_id"] else None
+                ut.append(("prova", f"{vad}: väntar på beslut" + (f" av {vem}" if vem else ". Be någon med rätt att besluta pröva den"),
+                           f"/begaran/{b['id']}", tid, prio + 3, f"b{b['id']}-vantar"))
     # Elevärendemodulen (R6 i plan: docs/plan/2026-10-21_elevarende.md): det tilldelade ärendet och uppgifterna hör hit.
     # Ett ärende utan tilldelning syns för alla som får besluta, ett tilldelat bara för den tilldelade.
     # Begärandens ärenden har egna punkter ovan och tas inte med här (de blev dubbletter, granskning 2026-10-21).
@@ -327,9 +346,8 @@ def sidtext(conn, user, sida):
             elif fas == "samla":
                 text = "Gå igenom listan och klicka Listan är klar."
             elif b["ingar_av"] is not None:
-                # Svaret "inga handlingar" väntar på kontroll; den som får besluta skickar det (användaren 2026-10-20).
-                text = ("Svaret att inga handlingar finns är sparat. Någon med rätt att besluta kontrollerar det "
-                        "och skickar svaret.")
+                # Svaret "inga handlingar" är sparat; den som skrev det skickar det själv (regel M1, 2026-11-12).
+                text = ("Svaret att inga handlingar finns är sparat. Läs det en gång till och klicka Skicka svaret.")
             else:
                 text = ("Handlingarna är samlade. Nu ska någon med rätt att besluta pröva dem. Klicka Listan är klar – pröva nu. "
                         "Ska någon annan pröva? Välj personen under Vill du att någon annan prövar och klicka Skicka till prövning. "

@@ -1,5 +1,5 @@
 """Avslutad begäran utan uppgifter: svaret ska vara registrerat som skickat (användaren 2026-10-20).
-Vägen går via att svaret sparas: registratorn sparar svaret, en annan kontrollerar och skickar det.
+Vägen går via att svaret sparas: registratorn sparar svaret och skickar det själv (regel M1, 2026-11-12).
 För en begäran enligt TF fattas först ett beslut om avslag."""
 import sqlite3
 
@@ -49,15 +49,19 @@ def _spara(client, db, bid, svar):
 
 
 def _spara_och_skicka(client, db, bid, svar, roll):
-    """Registratorn sparar svaret. Beslutsfattaren kontrollerar och skickar det."""
+    """Registratorn sparar svaret. Sedan skickar den som är inloggad som roll det med knappen Skicka svaret.
+
+    Ändrat medvetet (beslut av användaren 2026-11-12, regel M1 i docs/plan/2026-11-12_rektorn_bara_nar_det_behovs.md): förut kontrollerade beslutsfattaren och skickade i ett eget formulär. Nu skickar den som skrev svaret
+    (eller någon annan som öppnar begäran) med samma formulär."""
     _spara(client, db, bid, svar)
     client.cookies.clear()
     logga_in(client, roll)
     nu = BeautifulSoup(client.get(f"/begaran/{bid}").text, "html.parser").select_one("section#nu")
-    text = nu.find("form", attrs={"hx-post": f"/api/begaran/{bid}/skicka"}).find(
-        "textarea", attrs={"name": "text"}).get_text().strip()
+    assert nu.select_one("details#inga-handlingar button[data-skicka-svar]"), "knappen Skicka svaret saknas"
+    text = nu.select_one("textarea#inga-svar").get_text().strip()
     assert text == svar, "svaret ska vara ifyllt från steget dessförinnan"
-    r = client.post(f"/api/begaran/{bid}/skicka", data={"text": text}, headers=_h(client), follow_redirects=False)
+    r = client.post(f"/api/begaran/{bid}/inga-handlingar", data={"svar": text, "skicka": "1"}, headers=_h(client),
+                    follow_redirects=False)
     assert r.status_code == 200, r.text
 
 
@@ -65,7 +69,8 @@ def test_gdpr_registrerar_svaret_nar_det_skickas(env, monkeypatch):
     client, db = env
     skickade = _epost_pa(env, monkeypatch)
     bid = _gdpr(db)
-    _spara_och_skicka(client, db, bid, "Vi har inga personuppgifter om dig.", "BESLUTSFATTARE")
+    # Ändrat medvetet (beslut av användaren 2026-11-12, regel M1 i docs/plan/2026-11-12_rektorn_bara_nar_det_behovs.md): förut skickade BESLUTSFATTARE. Nu skickar registratorn som skrev svaret.
+    _spara_och_skicka(client, db, bid, "Vi har inga personuppgifter om dig.", "ADMIN")
     assert skickade, "e-posten ska skickas i steget"
     c = sqlite3.connect(db)
     status, svar_at = c.execute("SELECT status, svar_epost_at FROM begaran WHERE id = ?", (bid,)).fetchone()
