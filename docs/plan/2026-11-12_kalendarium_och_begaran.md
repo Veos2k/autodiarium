@@ -64,7 +64,10 @@ Det här arbetet gjordes av en modell som inte är stark (AGENTS.md avsnitt 0). 
   begäran" när en person väljs.
 - Regel B kontrollerad mot demots data: Bo ser inte längre begäran 3 och 4 (Ritas), men ser 1 och 2 som ingen ansvarar
   för. Rita ser alla fyra.
-- Kvar: hela sviten, commit, deploy, kontroll på demon.
+- Hela sviten 1709 grön (full135). Committad som 2075af2, pushad, deployad. Kontrollerat live: kalendariet stängt med
+  bricka för båda rollerna, beslutsfattarens rader länkar till /handlingar/{id} och aldrig till /installningar, Bo ser
+  bara begäran 2 och beslut 1 (3 och 4 är Ritas), Bo ser ingen Rättelser att godkänna trots 2 väntande förslag, Rita
+  ser både dem och alla fyra begäranden. Alla fyra tjänsterna aktiva, /halsa 200.
 
 ## Öppet för en starkare modell (utöver granskningen ovan)
 
