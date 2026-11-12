@@ -1,0 +1,63 @@
+# Huvudmannen ser allt anonymt, men känner igen samma person i flera ärenden
+
+Beställning (användaren 2026-11-12, i sessionen): "make sure anything the board/styrelse/huvudman (same entity) sees is
+anonymized, but that it is still able to see cases associated to each person. This is to be able to recognize when the
+same person is involved in different cases over time."
+
+Den här filen är planen och arbetsläget. Den uppdateras efter varje steg, så att en annan agent kan ta över.
+Läs **Ta över** först. Planen är skriven av seniorn (stark modell) på användarens beställning.
+
+## Ta över
+
+- Föregående arbete: `docs/plan/2026-11-11_granskning_sondag_till_onsdag.md` (klart och driftsatt, HEAD `06a2f7c`).
+- Det här kravet ändrar två saker som fanns: (1) klagomålets sida för huvudmannen visade fritext och filer i klartext
+  (byggt 2026-11-10 och 2026-11-11), (2) beslutet 2026-10-25 att det inte ska gå att se vilka ärenden en elev finns i.
+  Det andra gäller kvar för revisorn. För huvudmannen gäller nu regel H2 och H3.
+- Varje steg: test som går rött först, via HTTP (AGENTS.md T1), med riktiga namn i ärendet och en kontroll att de
+  inte står på någon av huvudmannens sidor (T3, T4).
+- Nästa lediga nummer: `/tmp/natt/v3/commit128.txt` och `/tmp/natt/v3/full130.log`.
+
+## Varför
+
+Huvudmannen ansvarar för verksamheten och ska följa upp kränkningar, frånvaro och klagomål (skollagen 4 kap. 7–8 §§,
+6 kap. 10 §, 7 kap. 19 a §). För det behövs vad som hände, hur skolan hanterade det, och om samma person återkommer.
+Det behövs inte vem personen är. Uppgifterna omfattas av sekretess (OSL 23 kap. 2 §), och färre ska se namn än i dag.
+
+Ärligt om ordet: det här är **pseudonymisering**, inte anonymisering i dataskyddsförordningens mening. Samma person har
+samma alias, och skolan kan koppla aliaset till personen. Uppgifterna är alltså fortfarande personuppgifter. I en liten
+skola kan sammanhanget ibland räcka för att förstå vem det gäller. Det går inte att bygga bort.
+
+## Regler
+
+| # | Regel |
+|---|---|
+| H1 | Rollen HUVUDMAN ser aldrig ett namn, en kontaktuppgift, en klass eller en fritext som inte är tvättad. Det gäller varje sida och varje fil som rollen når (`auth.HUVUDMAN_VAGAR`). Hellre ingen text än en text med namn: en text som inte är kontrollerad än visas inte |
+| H2 | Varje person i skolregistret (`person`) har ett **alias** för huvudmannen: *Elev 17*, *Personal 4*, *Vårdnadshavare 9*. Numret sätts första gången personen syns för huvudmannen och ändras aldrig (tabellen `huvudman_alias`). Samma alias på alla huvudmannens sidor |
+| H3 | Huvudmannen kan öppna ett alias och se ärendena där personen finns: sort, ärendenummer, datum, läge och personens del (utsatt, utsatte någon, såg det). Sidan **Personer** listar alias som finns i flera ärenden först |
+| H4 | En deltagare som inte är kopplad till skolregistret har ingen säker identitet. Den får en bokstav som bara gäller i det ärendet (*Elev A*), som i dag, och finns inte på sidan Personer. Två personer med samma namn ska aldrig slås ihop |
+| H5 | Fritext tvättas i två steg, som de anonymiserade elevärendena (`eht_anonym.py`): koden byter deltagarnas namn mot alias, andra namn i registret mot `[namn]`, och tar bort klasser, e-post, telefon och personnummer. Sedan listar AI-stödet det som fortfarande kan peka ut någon, och koden tar bort det. AI-stödet skriver aldrig om texten. Svarar AI-stödet inte visas texten inte |
+| H6 | Klagomål: huvudmannen ser stegen, datumen, alias för de inblandade, tvättad text (rubrik, vad det gäller, frågor, svar, händelser, motivering, handlingarnas beskrivningar) och underlaget. Aldrig hur klaganden nås. Huvudmannen öppnar inga filer utom underlaget, och underlaget byggs av den tvättade texten |
+| H7 | Undantag, medvetna: namnen på styrelsens egna ledamöter i jävsanteckningen (styrelsen skriver dem själv), och namnet på den som bereder ärendet (en användare i sin roll). De är inte personer i ärendet |
+| H8 | Revisorn ser de anonymiserade elevärendena som förut, med bokstäver per ärende. Revisorn får inget alias och ingen sida Personer (beslutet 2026-10-25 gäller kvar där) |
+| H9 | Inget av det här ändrar vad rektorn, elevhälsan och registratorn ser. Alias visas inte för dem och sparas inte i ärendet |
+
+## Steg
+
+| Steg | Vad | Väg, sida, test | Läge |
+|---|---|---|---|
+| S1 | Alias (H2, H4): tabellen `huvudman_alias`, funktionerna i `eht_anonym.py`. Sidorna **Personer** `GET /huvudman/personer` och `GET /huvudman/personer/{alias}` (H3). Kolumnen Personer på Anmälningar och larm och på Elevärenden | `tests/test_huvudman_alias.py` | **Pågår** |
+| S2 | Det anonymiserade elevärendet visar alias i stället för bokstäver för huvudmannen (H2). Kopian i `arende.anonym` ändras inte: bytet görs när sidan visas, så revisorn ser bokstäverna som förut (H8) | samma testfil | Inte påbörjad |
+| S3 | Klagomålet (H5, H6, H7): tvättad kopia per klagomål (`klagomal.anonym`, `anonym_nyckel`), gjord i bakgrunden efter varje ändring och av agentens slinga. Huvudmannens sida visar bara kopian. Kontaktuppgiften visas inte. Filvägen släpper bara igenom ett underlag som är byggt av kopian | `tests/test_klagomal_anonymt.py`; ändrar `tests/test_klagomal_atkomst.py` (huvudmannen läser inte längre bilagor) | Inte påbörjad |
+| S4 | `docs/reference/` (http-api, data-model, roles, code-map), hela sviten, driftsättning, kontroll på demon som Hugo Huvudman | – | Inte påbörjad |
+
+## Inte med nu
+
+- Maskade kopior av klagomålets handlingar för huvudmannen. I dag: huvudmannen läser underlaget, och ber rektorn eller
+  registratorn om mer. Maskningsverktyget för utlämnande finns och kan återanvändas senare.
+- Alias för personer som inte finns i skolregistret (H4).
+
+## Logg
+
+- 2026-11-12: Planen skriven efter genomgång av vad huvudmannen ser i dag: `/huvudman` (inga namn, ingen fritext),
+  `/elevarenden` (anonymiserade kopior med bokstäver per ärende), `/klagomal` (fritext, kontaktuppgift och filer i
+  klartext: bryter mot kravet).
