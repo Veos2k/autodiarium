@@ -2,10 +2,6 @@
 {% block title %}Klagomål - Autodiarium{% endblock %}
 {% block heading %}Klagomål{% endblock %}
 {% block content %}
-{% if user.roll == "HUVUDMAN" %}{# De andra sidorna är bara huvudmannens: registratorn fick flikar som inte gick att öppna. #}
-<nav class="flikar" aria-label="Huvudmannens sidor">
-<a href="/huvudman">Anmälningar och larm</a> <a href="/klagomal" class="aktiv">Klagomål</a> <a href="/elevarenden">Elevärenden</a>
-</nav>{% endif %}
 <section class="kort">
 <h2>Klagomål till huvudmannen</h2>
 <p class="ledtext">Huvudmannen ska ta emot och utreda klagomål mot utbildningen, bekräfta dem, utreda skyndsamt och

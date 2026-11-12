@@ -2704,3 +2704,17 @@ details.eht-fall[open] > summary { margin-bottom: .8rem; }
 .sd-mapp { margin-top: 1rem; padding-top: .75rem; border-top: 1px solid var(--border); }
 .styrdokument-oppen td:last-child a { display: inline-flex; align-items: center; gap: .3rem; white-space: nowrap; }
 .styrdokument-oppen .ikon-svg { width: 18px; height: 18px; }
+
+/* Klagomålet (ärendesidan och huvudmannens sida): stegen med vem som gör dem och datumet, och listorna i rutan.
+   Klasserna fanns i mallen utan stil, så steget, rollen och datumet stod ihop som en rad text (2026-11-11). */
+.klagomal-steg { padding-left: 1.4rem; margin: .5rem 0 1rem; }
+.klagomal-steg li { padding: .15rem 0; }
+.klagomal-steg li.klar .steg-text::before { content: "✓ "; color: var(--ok); font-weight: 700; }
+.klagomal-steg .steg-vem { font-size: .8rem; color: var(--muted); border: 1px solid var(--border); border-radius: 999px;
+  padding: 0 .45rem; margin-left: .4rem; white-space: nowrap; }
+.klagomal-steg .steg-datum { color: var(--muted); margin-left: .4rem; white-space: nowrap; }
+.klagomal-knappar { flex-wrap: wrap; gap: .5rem; align-items: end; }
+.klagomal-fragor, .klagomal-jav, .klagomal-bilagor { padding-left: 1.2rem; }
+.klagomal-fragor li, .klagomal-jav li { margin-bottom: .6rem; }
+.klagomal-svar { margin: .35rem 0; }
+.klagomal-tider { color: var(--muted); font-size: .9rem; }
