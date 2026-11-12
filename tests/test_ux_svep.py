@@ -195,3 +195,27 @@ def test_ingen_rattelse_av_avgiften_nar_svaret_inte_namnde_nagon(env):
     b = {"svar_handling_id": 1, "avgift_kr": 55.0, "onskad_form": "PA_STALLET", "sokande": "", "arende_nr": "2026-0001"}
     assert utlamning.rattelse_forslag(c, b, None) is None
     c.close()
+
+
+
+def test_nytt_satt_efter_beslutet_laddar_om_svaret(env):
+    """X23 (junioren jr_visuell2, flöde E4): byttes "Hur vill personen få handlingarna?" efter beslutet, stod det gamla
+    utkastet kvar i rutan, och det var det som skickades. Nu laddas sidan om, och svaret skrivs för det nya sättet."""
+    client, db = env
+    logga_in(client, "BESLUTSFATTARE")
+    c = sqlite3.connect(db)
+    fil_ids = [r[0] for r in c.execute("SELECT f.id FROM begaran_handling bh JOIN fil f ON f.handling_id = bh.handling_id "
+                                       "WHERE bh.begaran_id = 1 AND f.roll = 'ORIGINAL'")]
+    c.close()
+    r = client.post("/api/begaran/1/beslut", headers=_h(client), json={
+        "typ": "UTLAMNANDE", "fil_ids": fil_ids, "maskning_ids": [], "lagrum": [], "motivering": "", "onskad_form": "EPOST",
+        "checklista": {"andra_system": True, "lagrum_varje_ruta": True, "resten_lamnas_ut": True}})
+    assert r.status_code in (200, 303), r.text
+    s = _soup(client, "/begaran/1")
+    f = {"autospara": "1", "sokande": s.select_one("#b-sokande")["value"], "kontakt": s.select_one("#b-kontakt")["value"]}
+    # Bara namnet: ingen omladdning mitt i skrivandet.
+    r = client.post("/api/begaran/1/uppgifter", headers=_h(client), data={**f, "onskad_form": "EPOST"})
+    assert r.status_code == 200 and not r.headers.get("HX-Refresh")
+    r = client.post("/api/begaran/1/uppgifter", headers=_h(client), data={**f, "onskad_form": "PAPPER"})
+    assert r.status_code == 200 and r.headers.get("HX-Refresh") == "true", r.headers
+    assert "Här är kopior av handlingarna" in _soup(client, "/begaran/1").select_one("#svar-text").get_text()

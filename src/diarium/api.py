@@ -3526,9 +3526,12 @@ async def begaran_uppgifter_endpoint(request: Request, id: int):
 
     conn = get_db()
     try:
-        b = conn.execute("SELECT status FROM begaran WHERE id = ?", (id,)).fetchone()
+        b = conn.execute("SELECT status, onskad_form FROM begaran WHERE id = ?", (id,)).fetchone()
         if not b:
             raise HTTPException(404, "Begäran finns inte.")
+        # Efter beslutet skrivs svaret för sättet personen vill få handlingarna. Byts sättet, laddas sidan om så att
+        # rutan får det nya svaret (X23, junioren 2026-11-13: förut skickades det gamla utkastet).
+        nytt_satt = bool(onskad_form) and onskad_form != b["onskad_form"] and b["status"] == "BESLUTAD"
         try:
             from .service import begaran_uppgifter
             begaran_uppgifter(conn, id, sokande=sokande, kontakt=kontakt,
@@ -3538,6 +3541,9 @@ async def begaran_uppgifter_endpoint(request: Request, id: int):
             raise HTTPException(400, str(e))
         except BegaranLast:
             raise HTTPException(409, "Uppgifterna kan inte ändras när begäran är expedierad.")
+        if nytt_satt and request.headers.get("HX-Request"):
+            return Response(content="Sparat.", media_type="text/html", headers=kvitto(
+                "Klart. Svaret nedan är nu skrivet för det nya sättet. Läs det innan du skickar.", **{"HX-Refresh": "true"}))
         if form.get("autospara") == "1" and request.headers.get("HX-Request"):
             from datetime import datetime as _dt
             from zoneinfo import ZoneInfo as _Zi
