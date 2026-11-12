@@ -34,4 +34,4 @@ Inga regler för vem som får se eller göra något ändras. Inga data ändras.
 | Mallar och CSS | klar: `base.html` (flaggan `instruktion_ikon`), `begaran.html`, `app.css`, handboken `admin.md` |
 | Fokuserade tester | gröna: 7 nya + 273 i alla filer som öppnar en begäran |
 | Fullständig körning | full136: 1716 gröna |
-| Deploy och kontroll live | – |
+| Deploy och kontroll live | klar: 432166d deployad, fyra tjänster aktiva, /halsa ok. Live: Rita (begäran 1) och Bo (begäran 2) ser ?-ikonen, faktaraden Kom in/Klart senast/Ansvarig, typraden, färgad kant och hopfälld kommentar. Revisorn får 403. |
