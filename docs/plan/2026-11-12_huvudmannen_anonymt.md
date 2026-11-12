@@ -25,6 +25,11 @@ Läs **Ta över** först. Planen är skriven av seniorn (stark modell) på anvä
   bara det som stämmer med texten när den skriver, och behåller det som redan är sparat och stämmer (`BEGIN IMMEDIATE`).
   Test `test_en_aldre_tvatt_skriver_inte_over_en_nyare`. Hjälptexten vid "Hur nås klaganden?" sa "Syns för styrelsen";
   rättad.
+- Fler fel som demon visade (samma dag): AI-stödet tog bort skolenhetens namn, och en handling utan beskrivning stod som
+  "Texten kontrolleras innan den visas." i underlaget. Nu står huvudmannens namn och enheter (Inställningar) kvar
+  (`eht_anonym.huvudmannens_namn`): de pekar inte ut någon person, och styrelsen behöver veta vilken enhet klagomålet
+  gäller. En handling utan beskrivning heter "Handling" och väntar inte. Underlaget går inte att skapa om väntetexten
+  står någonstans i det. Test `test_huvudmannens_enhet_star_kvar_och_handling_utan_beskrivning_vantar_inte`.
 
 ## Varför
 

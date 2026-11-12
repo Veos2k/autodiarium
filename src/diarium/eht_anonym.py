@@ -186,16 +186,26 @@ def _rensare(strangar, skydd):
     return rensa
 
 
-async def tvatta_texter(texter, karta, llm=None, vad="ett avslutat elevärende"):
+def huvudmannens_namn(conn):
+    """Huvudmannens namn och enheter (Inställningar). De pekar inte ut någon person, och styrelsen behöver veta vilken
+    enhet saken gäller: AI-stödet får inte ta bort dem (demon 2026-11-12, "[borttaget], årskurs 7")."""
+    ut = []
+    for nyckel in ("huvudman_namn", "huvudman_enheter"):
+        r = conn.execute("SELECT varde FROM installning WHERE nyckel = ?", (nyckel,)).fetchone()
+        ut += [d.strip() for d in ((r[0] if r else "") or "").split(",") if d.strip()]
+    return ut
+
+
+async def tvatta_texter(texter, karta, llm=None, vad="ett avslutat elevärende", skydd=()):
     """De två stegen för fritext som huvudmannen ska läsa (regel H5): koden byter namnen i karta och tar bort klasser och
     kontaktuppgifter, AI-stödet listar det som fortfarande kan peka ut någon, och koden tar bort det. texter:
-    [(nyckel, etikett, text)]. Returnerar {nyckel: tvättad text}, eller None när AI-stödet inte svarade: då visas ingen
-    text."""
+    [(nyckel, etikett, text)]. skydd: det som ska stå kvar även om AI-stödet listar det (huvudmannens_namn).
+    Returnerar {nyckel: tvättad text}, eller None när AI-stödet inte svarade: då visas ingen text."""
     tvattat = [(k, e, tvatta(v, karta)) for k, e, v in texter]
     strangar = await _ai_strangar(tvattat, llm, vad)
     if strangar is None:
         return None
-    rensa = _rensare(strangar, set(karta.values()) | {"[klass]", BORTTAGET, "[namn]"})
+    rensa = _rensare(strangar, set(karta.values()) | {"[klass]", BORTTAGET, "[namn]"} | set(skydd))
     return {k: rensa(v) for k, _, v in tvattat}
 
 

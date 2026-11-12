@@ -241,3 +241,51 @@ def test_hjalptexten_sager_inte_att_styrelsen_ser_kontakten(env):
     falt = BeautifulSoup(client.get(f"/arenden/{aid}").text, "html.parser").select_one("#k-kontakt").find_parent("div")
     text = falt.get_text(" ", strip=True)
     assert "Aldrig för styrelsen" in text and "Syns för styrelsen" not in text, text
+
+
+@pytest.fixture
+def ai_enhet(monkeypatch):
+    """AI-stödet listar både en person och skolenheten (det hände på demon 2026-11-12)."""
+    from diarium import agent
+
+    async def ask_llm(prompt, system, schema, tank=False):
+        return {"strangar": ["Exempelskolan F–9", "Olle Olsson"]} if "strangar" in schema["properties"] else {}
+    monkeypatch.setattr(agent, "ask_llm", ask_llm)
+
+
+def _pdf_fil(text):
+    d = fitz.open()
+    d.new_page().insert_text((72, 72), text)
+    return d.tobytes()
+
+
+def test_huvudmannens_enhet_star_kvar_och_handling_utan_beskrivning_vantar_inte(env, ai_enhet):
+    """Demon 2026-11-12: AI-stödet tog bort skolenhetens namn ("[borttaget], årskurs 7"), och en handling utan
+    beskrivning stod som "Texten kontrolleras innan den visas." i underlaget, fast inget väntade. Huvudmannens egna enheter
+    pekar inte ut någon person: styrelsen behöver veta vilken enhet klagomålet gäller."""
+    client, db = env
+    logga_in(client, "ADMIN")
+    aid = _klagomal(client, rubrik="Klagomål på tillsynen")
+    _p(client, aid, "falt", vad="Tillsynen på rasterna", enhet="Exempelskolan F–9", arskurs="7")
+    _p(client, aid, "handelse", datum="2026-11-03", text="Olle Olsson ringde om rasten.")
+    _p(client, aid, "jav", namn="Kalle Karlsson", skal="Har ett barn i samma klass.")
+    r = client.post(f"/api/arenden/{aid}/bilaga", files={"file": ("brev.pdf", _pdf_fil("Brevet"), "application/pdf")},
+                    headers=_h(client))
+    assert r.status_code == 200, r.text[:200]
+    # Ett uppladdat dokument har ingen beskrivning förrän AI-stödet eller registratorn har fyllt i den.
+    assert not sqlite3.connect(db).execute("SELECT beskrivning FROM handling WHERE id = ?",
+                                           (r.json()["handling_id"],)).fetchone()[0]
+    _byt(client, "HUVUDMAN")
+    client.get(f"/klagomal/{aid}")  # tvätten körs i bakgrunden
+    text = _huvudmannens_text(client, f"/klagomal/{aid}").get_text(" ", strip=True)
+    assert "Exempelskolan F–9" in text, "enheten står kvar"
+    assert "Olle" not in text and "Olsson" not in text, "personen tas bort"
+    assert VANTAR not in text, "en handling utan beskrivning väntar inte"
+    assert client.post(f"/api/klagomal/{aid}/steg", data={"steg": "underlag"}, headers=_h(client)).status_code == 200
+    from diarium.db import connect
+    from diarium.klagomal import underlag_markdown
+    c = connect(db)
+    md = underlag_markdown(c, aid)
+    c.close()
+    assert VANTAR not in md and "Exempelskolan F–9" in md, md
+    assert "Har ett barn i samma klass." in md and "klass.." not in md, "en punkt efter skälet, inte två"

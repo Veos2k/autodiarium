@@ -383,7 +383,7 @@ def kronologi(conn, arende_id):
             "SELECT id, lopnr, COALESCE(inkom_at, upprattad_at) AS datum, beskrivning, riktning FROM handling "
             "WHERE arende_id = ? AND gallrad_at IS NULL AND makulerad_at IS NULL", (arende_id,)):
         rader.append({"datum": (h["datum"] or "")[:10], "text": h["beskrivning"] or "Handling",
-                      "handling_id": h["id"],
+                      "kalla": h["beskrivning"] or "", "handling_id": h["id"],
                       "diarienr": diarienummer(h["lopnr"], a["arende_nr"] if a else None)})
     for e in conn.execute("SELECT * FROM klagomal_handelse WHERE arende_id = ?", (arende_id,)):
         rader.append({"datum": (e["datum"] or "")[:10], "text": e["text"], "handling_id": e["handling_id"],
@@ -512,7 +512,8 @@ async def anonymisera(conn, arende_id, llm=None):
         return True
     kallor = _kallor(conn, arende_id)
     karta, ks = _karta(conn, arende_id)
-    ny = await eht_anonym.tvatta_texter(kallor, karta, llm, vad="ett klagomål till skolans huvudman")
+    ny = await eht_anonym.tvatta_texter(kallor, karta, llm, vad="ett klagomål till skolans huvudman",
+                                        skydd=eht_anonym.huvudmannens_namn(conn))
     if ny is None:
         return False
     # Texterna kan ha ändrats medan AI-stödet arbetade, och en annan tvätt kan ha blivit klar under tiden (varje ändring
@@ -569,8 +570,9 @@ def _for_huvudmannen(conn, arende_id, k, kron):
     k["bilagor"] = [{**b, "beskrivning": t(f"d{b['id']}", b["beskrivning"]), "fil_id": None} for b in k["bilagor"]]
     if not k.get("underlag_anonymt"):
         k["underlag_fil_id"] = None  # ett underlag från före 2026-11-12 är byggt av otvättad text
-    kron = [{**r, "text": t(f"h{r['handelse_id']}" if r.get("handelse_id") else f"d{r['handling_id']}", r["text"])}
-            for r in kron]
+    # En handling utan beskrivning heter "Handling": det ordet behöver ingen kontroll, och tvätten har ingen text för den.
+    kron = [{**r, "text": t(f"h{r['handelse_id']}", r["text"]) if r.get("handelse_id")
+             else (t(f"d{r['handling_id']}", r.get("kalla", r["text"])) or "Handling")} for r in kron]
     return k, kron, vantar
 
 
@@ -664,7 +666,7 @@ def underlag_markdown(conn, arende_id, idag=None):
     L += ["## Jäv"]
     if k["jav_lista"]:
         L += [f"{j['namn']} deltar inte i beredning, bedömning eller beslut"
-              + (f": {j['skal']}" if j.get("skal") else "") + "." for j in k["jav_lista"]]
+              + (f": {j['skal'].rstrip('.')}" if j.get("skal") else "") + "." for j in k["jav_lista"]]
     else:
         L += ["Ingen ledamot har anmält jäv."]
     L += [""]
@@ -726,7 +728,10 @@ def underlag_markdown(conn, arende_id, idag=None):
               + (f"Klart {_datum(k['atgardad_at'])}." if k["atgardad_at"] else "Det återstår.")]
     L += ["", "Underlaget är byggt av tvättad text: namnen på dem som klagomålet gäller är utbytta mot alias, och det som "
               "kan peka ut någon är borttaget. Kontrollera ändå underlaget innan det delas.", ""]
-    return "\n".join(L)
+    text = "\n".join(L)
+    if VANTAR in text:  # sista spärren: väntetexten står aldrig i ett underlag (demon 2026-11-12)
+        raise Last("AI-stödet har inte kontrollerat texten i klagomålet än. Försök igen om en stund.")
+    return text
 
 
 def skapa_underlag(conn, store, arende_id, user):
