@@ -3,6 +3,7 @@ import logging
 import os
 import sys
 import json
+import re
 import time
 import asyncio
 import argparse
@@ -722,9 +723,16 @@ sokande: namnet som personen skriver under med eller presenterar sig med i texte
 namn: en begäran får vara anonym. Gissa aldrig ett namn ur e-postadressen."""
             
             sok_sv = await llm(sok_prompt, BEGARAN_SYSTEM, sok_schema)
-            sokord = sok_sv.get("sokord", [])
+            sokord = [str(x).strip() for x in sok_sv.get("sokord", []) if str(x).strip()]
             form = sok_sv.get("onskad_form") or None
             sokande = str(sok_sv.get("sokande") or "").strip()
+            if typ == "BEGARAN_GDPR":
+                # Registerutdrag: sök alltid på avsändarens adress och på namnet när det står i brevet, också när
+                # modellen inte gav några sökord (regel L3, docs/plan/2026-11-12_lankar_och_begaran_vy.md).
+                adr = re.search(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", fran or "")
+                for extra in ((adr.group(0) if adr else ""), sokande):
+                    if extra and extra.lower() not in {s.lower() for s in sokord}:
+                        sokord.append(extra)
             klar = {"begaran_id": bid, "sokord": sokord, "ai_sokplatser": "diariets uppgifter och i dokumentens text",
                     **({"onskad_form": form} if form else {}), **({"sokande": sokande} if sokande else {})}
             

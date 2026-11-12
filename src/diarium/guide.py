@@ -132,19 +132,19 @@ def att_gora(conn, user, now=None):
                 ut.append(("prova", nasta_text, f"/begaran/{b['id']}#inga-handlingar", tid, prio, f"b{b['id']}-prova"))
         elif b["antal"] == 0:
             # En ny begäran utan handlingar syns för registratorn och för den som får besluta
-            # (användaren 2026-10-20: en nyskapad begäran ska synas på Idag). Är den flyttad till en annan person
-            # står den bara hos den personen (användaren 2026-11-12, regel B).
-            if roll == "ADMIN" or (beslutar and (mig or not b["tilldelad_id"])):
+            # (användaren 2026-10-20: en nyskapad begäran ska synas på Idag). Den som får besluta ser den bara när den
+            # är flyttad till hen: ingen ansvarar för den, så den är registratorns (beslut av användaren 2026-11-12,
+            # regel L6 i docs/plan/2026-11-12_lankar_och_begaran_vy.md).
+            if roll == "ADMIN" or (beslutar and mig):
                 ut.append(("samla", f"{vad}: ta fram de handlingar som begärs", f"/begaran/{b['id']}", tid, prio,
                            f"b{b['id']}-samla"))
         elif roll == "ADMIN" and not b["sokning_intygad_at"]:
             # Samma fas som på begärans sida (ui.begaran_nu): registratorn samlar tills listan är klar (2026-10-11).
             ut.append(("samla", f"{vad}: gå igenom listan och klicka Listan är klar", f"/begaran/{b['id']}", tid, prio,
                        f"b{b['id']}-samla"))
-        # Regel B (användaren 2026-11-12): den som får besluta ser en begäran som hör till någon annan först när
-        # listan är klar för prövning, inte medan någon samlar. Annars står den bara hos den den är flyttad till.
-        elif beslutar and (mig or not b["tilldelad_id"]
-                           or (roll == "BESLUTSFATTARE" and b["sokning_intygad_at"])):
+        # Regel B och L6 (beslut av användaren 2026-11-12): den som får besluta ser en begäran först när listan är klar
+        # för prövning, inte medan någon samlar, om den inte är flyttad till hen.
+        elif beslutar and (mig or (b["sokning_intygad_at"] and (not b["tilldelad_id"] or roll == "BESLUTSFATTARE"))):
             ut.append(("prova", f"{vad}: pröva handlingarna och besluta", f"/beslut/{b['id']}", tid, prio,
                        f"b{b['id']}-prova"))
         elif mig:

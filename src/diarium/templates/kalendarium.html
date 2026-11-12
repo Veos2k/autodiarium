@@ -11,7 +11,7 @@
 {% if snart %}
 <section class="kort" id="snart">
 <h2>Snart dags</h2>
-<ul class="lista">{% for h in snart %}<li>{% if h.sen %}<span class="badge badge-fel">Försenat</span>{% else %}<span class="badge badge-varning">{{ h.datum.isoformat() }}</span>{% endif %} {% if h.fil or h.lank %}<a href="{{ h.fil or h.lank }}">{{ h.titel }}</a>{% else %}{{ h.titel }}{% endif %}</li>{% endfor %}</ul>
+<ul class="lista">{% for h in snart %}<li>{% if h.sen %}<span class="badge badge-fel">Försenat</span>{% else %}<span class="badge badge-varning">{{ h.datum.isoformat() }}</span>{% endif %} {% if h.fil or h.lank %}<a href="{{ h.fil or h.lank }}">{{ h.titel }}</a>{% else %}{{ h.titel }}{% endif %}{% if h.lista and h.lista | length > 1 %}<ul class="planering-namn">{% for t in h.lista %}<li>{% if t.lank %}<a href="{{ t.lank }}">{{ t.titel }}</a>{% else %}{{ t.titel }}{% endif %}</li>{% endfor %}</ul>{% endif %}</li>{% endfor %}</ul>
 </section>
 {% endif %}
 
@@ -27,7 +27,7 @@
 <ul class="lista">{% for h in lista %}
 {# Rubriken länkar till dokumentet självt. Finns också en sida där det ändras står den som en mindre länk (K1). #}
 <li data-kalla="{{ h.kalla }}"><strong>{{ h.datum.isoformat() }}</strong> {% if h.fil or h.lank %}<a href="{{ h.fil or h.lank }}">{{ h.titel }}</a>{% else %}{{ h.titel }}{% endif %}{% if h.fil and h.lank %} <small><a href="{{ h.lank }}">Ändra dokumentet</a></small>{% endif %} <span class="badge">{{ h.kalla }}</span>{% if h.upprepa %} <small>({{ h.upprepa | lower }})</small>{% endif %}
-{% if h.text %}<br><small>{{ h.text }}</small>{% endif %}
+{% if h.lista and h.lista | length > 1 %}<ul class="planering-namn">{% for t in h.lista %}<li>{% if t.lank %}<a href="{{ t.lank }}">{{ t.titel }}</a>{% else %}{{ t.titel }}{% endif %}</li>{% endfor %}</ul>{% elif h.text %}<br><small>{{ h.text }}</small>{% endif %}
 {% if h.id and user.roll == "ADMIN" %}<span class="knapprad"><button type="button" class="sekundar" hx-post="/api/kalendarium/{{ h.id }}/klar">Klar</button> <button type="button" class="sekundar" hx-post="/api/kalendarium/{{ h.id }}/ta-bort" hx-confirm="Ta bort händelsen?">Ta bort</button></span>{% endif %}</li>
 {% endfor %}</ul>
 </section>

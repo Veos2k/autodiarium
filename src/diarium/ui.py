@@ -141,11 +141,11 @@ def _styrdok_att_gora(conn):
     return dict(n) if n else None
 
 
-def _kalender_snart(conn):
-    """Det i kalendariet som är dags för påminnelse, för kortet på Idag."""
+def _kalender_snart(conn, roll):
+    """Det i kalendariet som är dags för påminnelse, för kortet på Idag. Länkar bara till sidor rollen får öppna (L1)."""
     from . import kalendarium
     try:
-        ut = kalendarium.snart(conn)
+        ut = kalendarium.for_roll(kalendarium.snart(conn), roll)
         idag = kalendarium._idag()
         for h in ut:  # hur många dagar kvar (negativt: försenat), för texten på Idag
             h["dagar"] = (h["datum"] - idag).days
@@ -1056,7 +1056,7 @@ def register_ui_routes(app):
                 "att_gora": att_gora(conn, user),
                 "huvudman_lista": att_anmala_huvudman(conn) if user["roll"] == "BESLUTSFATTARE" else None,
                 "styrdok": _styrdok_att_gora(conn) if user["roll"] == "ADMIN" else None,
-                "kalender": _kalender_snart(conn) if user["roll"] in ("ADMIN", "BESLUTSFATTARE") else None,
+                "kalender": _kalender_snart(conn, user["roll"]) if user["roll"] in ("ADMIN", "BESLUTSFATTARE") else None,
                 "falt_namn": FALT_NAMN,
             })
             return Response(html, media_type="text/html")

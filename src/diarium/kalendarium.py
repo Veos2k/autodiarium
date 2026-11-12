@@ -73,11 +73,14 @@ def _system(conn, idag):
                        "kalla": "Styrdokument", "paminn": 120, "lank": d["lank"], "fil": _fil(d),
                        "text": f"Utkastet väntar på styrelsens underskrift. Krävs från {d['kravs']}."})
         elif d["kod"] == "SAKNAS":
-            saknas.setdefault(d["kravs"], []).append(d["titel"])
-    for ar, titlar in sorted(saknas.items()):
-        ut.append({"datum": date(ar, 1, 1), "kalla": "Styrdokument", "paminn": 120, "lank": "/installningar/styrdokument",
+            # Varje saknat dokument länkar till sin sida, där mallen finns och dokumentet görs (regel L1).
+            saknas.setdefault(d["kravs"], []).append({"titel": d["titel"], "lank": d["lank"]})
+    for ar, lista in sorted(saknas.items()):
+        titlar = [x["titel"] for x in lista]
+        ut.append({"datum": date(ar, 1, 1), "kalla": "Styrdokument", "paminn": 120,
+                   "lank": "/installningar/styrdokument" if len(lista) > 1 else lista[0]["lank"],
                    "titel": f"{len(titlar)} styrdokument ska finnas" if len(titlar) > 1 else f"Ska finnas: {titlar[0]}",
-                   "text": f"Krävs från 1 januari {ar}: " + ", ".join(titlar) + ".", "lista": titlar})
+                   "text": f"Krävs från 1 januari {ar}: " + ", ".join(titlar) + ".", "lista": lista})
     # Lagwikin kontrolleras mot lagtexten i januari (och juli), enligt inställningen.
     lagkallor.forbered(conn)
     rad = conn.execute("SELECT varde FROM installning WHERE nyckel = 'lagwiki_intervall'").fetchone()
@@ -116,10 +119,17 @@ def _system(conn, idag):
 LANK_ROLLER = {"/installningar": ("ADMIN",), "/sakerhetskopia": ("SYSADMIN",)}
 
 
+def _far_oppna(lank, roll):
+    return not any(lank.startswith(p) and roll not in r for p, r in LANK_ROLLER.items())
+
+
 def for_roll(handelser_, roll):
     for h in handelser_:
-        if h.get("lank") and any(h["lank"].startswith(p) and roll not in r for p, r in LANK_ROLLER.items()):
+        if h.get("lank") and not _far_oppna(h["lank"], roll):
             h["lank"] = None
+        for x in h.get("lista") or []:
+            if x.get("lank") and not _far_oppna(x["lank"], roll):
+                x["lank"] = None
     return handelser_
 
 

@@ -74,15 +74,15 @@
 {% if kalender %}
 <div id="kalender-snart">
 <table class="kortlista planering-tabell" aria-labelledby="planering-rubrik">
-<thead><tr><th scope="col">När</th><th scope="col">Vad som ska göras</th>{% if user.roll == "ADMIN" %}<th scope="col"><span class="visually-hidden">Öppna</span></th>{% endif %}</tr></thead>
+<thead><tr><th scope="col">När</th><th scope="col">Vad som ska göras</th></tr></thead>
 <tbody>
 {% for h in kalender[:8] %}
 <tr class="{{ 'sen' if h.sen else 'snart' }}">
     <td class="planering-nar">{% if h.sen %}<span class="badge badge-fel">Försenat {{ -h.dagar }} {{ "dag" if h.dagar == -1 else "dagar" }}</span>{% elif h.dagar == 0 %}<span class="badge badge-varning">I dag</span>{% else %}<span class="badge badge-varning">Om {{ h.dagar }} {{ "dag" if h.dagar == 1 else "dagar" }}</span>{% endif %}
         <small>{{ "skulle vara klart" if h.sen else "senast" }} {{ h.datum.isoformat() }}</small></td>
-    <td class="planering-vad"><strong>{{ h.titel }}</strong>
-        {% if h.lista %}<ul class="planering-namn">{% for t in h.lista %}<li>{{ t }}</li>{% endfor %}</ul>{% elif h.text %}<small>{{ h.text }}</small>{% endif %}</td>
-    {% if user.roll == "ADMIN" %}<td class="planering-knapp">{% if h.lank %}<a class="knapp sekundar" href="{{ h.lank }}">Öppna</a>{% endif %}</td>{% endif %}
+    {# Rubriken länkar till det som ska göras: dokumentet, annars sidan där det görs (regel L1). #}
+    <td class="planering-vad">{% if h.fil or h.lank %}<a class="planering-titel" href="{{ h.fil or h.lank }}">{{ h.titel }}</a>{% else %}<strong>{{ h.titel }}</strong>{% endif %}{% if h.fil and h.lank %} <small><a href="{{ h.lank }}">Ändra dokumentet</a></small>{% endif %}
+        {% if h.lista and h.lista | length > 1 %}<ul class="planering-namn">{% for t in h.lista %}<li>{% if t.lank %}<a href="{{ t.lank }}">{{ t.titel }}</a>{% else %}{{ t.titel }}{% endif %}</li>{% endfor %}</ul>{% elif h.text %}<small>{{ h.text }}</small>{% endif %}</td>
 </tr>
 {% endfor %}
 </tbody>

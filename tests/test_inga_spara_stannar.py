@@ -123,7 +123,11 @@ def test_den_som_far_besluta_seer_punkten_under_prova_och_den_som_sparade_inte(e
 
 
 def test_nyskapad_begaran_utan_handlingar_syns_for_den_som_far_besluta(env):
-    """5. En nyskapad begäran utan handlingar syns på Idag för den som får besluta."""
+    """5. En nyskapad begäran utan handlingar syns på Idag hos registratorn, inte hos den som får besluta.
+
+    Ändrat medvetet (beslut av användaren 2026-11-12, regel L6 i docs/plan/2026-11-12_lankar_och_begaran_vy.md): förut
+    skulle den synas för den som får besluta (användaren 2026-10-20). Nu ser beslutsfattaren den först när den är flyttad
+    till hen eller klar för prövning."""
     client, db = env
     logga_in(client, "ADMIN")
     r = client.post("/api/begaran", data={"text": "Jag begär att få ta del av en handling.",
@@ -131,10 +135,11 @@ def test_nyskapad_begaran_utan_handlingar_syns_for_den_som_far_besluta(env):
                     headers={"HX-Request": "true", "X-CSRF": client.cookies.get("csrf")}, follow_redirects=False)
     assert r.status_code == 200, r.text
     bid = int(r.headers["HX-Redirect"].rsplit("/", 1)[1])
+    assert _idag(client).select_one(f'#att-gora a[href="/begaran/{bid}"]'), "den nyskapade begäran syns hos registratorn"
     client.cookies.clear()
     logga_in(client, "BESLUTSFATTARE")
     idag = _idag(client)
-    assert idag.select_one(f'#att-gora a[href="/begaran/{bid}"]'), "den nyskapade begäran ska synas på Idag"
+    assert not idag.select_one(f'#att-gora a[href="/begaran/{bid}"]'), "inte hos beslutsfattaren medan ingen har bett hen"
 
 
 def test_fortsatt_senare_raden_har_skiljetecken(env):
