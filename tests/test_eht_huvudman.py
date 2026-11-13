@@ -93,8 +93,10 @@ def test_huvudmannen_ser_bara_anmalan_och_lage(env, mejl):
     som_huvudmannen(client)
     # Inloggningen leder till huvudmannens sida; allt annat är stängt.
     assert client.get("/", follow_redirects=False).headers["location"] == "/huvudman"
+    # Ändrat medvetet (S4, docs/plan/2026-11-13_sex_beslut.md): andra sidor förklarar i stället för att tyst skicka vidare.
     for vag in (f"/eht/arenden/{aid}", "/sok", "/eht", "/installningar"):
-        assert client.get(vag, follow_redirects=False).headers.get("location") == "/huvudman", vag
+        r = client.get(vag, follow_redirects=False, headers={"accept": "text/html"})
+        assert r.status_code == 403 and "Huvudmannen arbetar på sin egen sida" in r.text and 'href="/"' in r.text, vag
     assert client.post("/api/arenden", data={"typ": "ELEVHALSA", "rubrik": "Elevärende, åk 7", "larm": "Annat allvarligt"},
                        headers=cid(client)).status_code == 403
     lista = html(client, "/huvudman")

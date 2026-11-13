@@ -246,6 +246,12 @@ HUVUDMAN_VAGAR = re.compile(
     r"|loggut|epost-verifiera(/skicka|/kod)?|tema\.css)$")
 
 
+ROLL_ARBETAR = {
+    "EHT": "Elevhälsoteamet arbetar i Elevärenden. Där finns ärendena, uppgifterna och sökningen.",
+    "HUVUDMAN": "Huvudmannen arbetar på sin egen sida: anmälningarna till huvudmannen och klagomålen.",
+}
+
+
 def eht_far(path):
     """Får en EHT-användare använda vägen?"""
     return bool(EHT_VAGAR.match(path or ""))
@@ -268,7 +274,10 @@ def eht_grind(user, request):
     if path.startswith("/api/"):
         raise HTTPException(403, "Huvudmannen ser bara anmälningarna till huvudmannen." if huvudman
                             else "Elevhälsoteamet arbetar bara i EHT.")
-    raise HTTPException(303, None, headers={"Location": "/huvudman" if huvudman else "/eht"})
+    if path in ("", "/"):  # startsidan: rollens egen startsida
+        raise HTTPException(303, None, headers={"Location": "/huvudman" if huvudman else "/eht"})
+    # Andra sidor: samma förklaring som revisorn får, inte en tyst omdirigering (S4, docs/plan/2026-11-13_sex_beslut.md).
+    raise HTTPException(403, ROLL_ARBETAR["HUVUDMAN" if huvudman else "EHT"])
 
 
 class Sparr:

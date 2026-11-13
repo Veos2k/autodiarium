@@ -12,8 +12,10 @@
 <div class="plan-text">{{ plan_text | markdown | safe }}</div>
 {% else %}
 <h2 id="plan-rubrik">Planen finns inte i diariet än</h2>
-<p class="notis" id="plan-saknas">Skolan har inte lagt in sin plan mot kränkande behandling än. Fråga rektorn.</p>
+<p class="notis" id="plan-saknas">Skolan har inte lagt in sin plan mot kränkande behandling än.{% if skriva %} <a href="/installningar/styrdokument/plan_krankande">Skriv planen</a>.{% else %} Fråga rektorn.{% endif %}</p>
 {% endif %}
+{% if plan and skriva %}<p class="knapprad"><a class="knapp sekundar" href="/installningar/styrdokument/plan_krankande">{% if lage.kod == "UNDERSKRIFT" %}Planen som väntar på underskrift{% else %}Gör en ny version av planen{% endif %}</a></p>
+{% elif not plan and skriva and lage.kod == "UNDERSKRIFT" %}<p>Ett utkast väntar på underskrift.</p>{% endif %}
 {% if not user %}<p><a href="/anmal">Anmäl till elevhälsan</a></p>{% endif %}
 </section>
 {% endblock %}

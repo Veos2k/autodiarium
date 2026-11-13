@@ -176,7 +176,8 @@ def test_underlaget_byggs_av_den_tvattade_texten_och_ar_det_enda_huvudmannen_opp
     assert re.search(r"Elev \d+", pdf) and "Kalle Karlsson" in pdf and "Underlag till styrelsen" in pdf
     # Bilagan är en handling i klartext: den öppnar huvudmannen inte.
     assert client.get(f"/klagomal/{aid}/fil/{bilaga_fil}").status_code == 404
-    assert client.get(f"/filer/{bilaga_fil}", follow_redirects=False).status_code == 303
+    # Ändrat medvetet (S4, docs/plan/2026-11-13_sex_beslut.md): grinden förklarar med 403 i stället för att skicka vidare.
+    assert client.get(f"/filer/{bilaga_fil}", follow_redirects=False).status_code == 403
 
 
 def test_deltagare_kopplas_till_registret_bara_nar_namnet_ar_entydigt(env):

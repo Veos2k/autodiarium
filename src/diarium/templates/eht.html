@@ -11,8 +11,8 @@
 {% if user.roll != "EHT" %}<p class="eht-lankar"><a href="/eht/sok">Sök</a> · <a href="/eht/statistik">Statistik för elevhälsan</a> · <a href="/plan-mot-krankande-behandling">Plan mot kränkande behandling</a></p>
 {% else %}<p class="eht-lankar"><a href="/plan-mot-krankande-behandling">Plan mot kränkande behandling</a></p>{% endif %}
 {# Planen mot kränkande behandling ses över varje år (6 kap. 8 § skollagen, användaren 2026-11-01). #}
-{% if plan.kod == "SAKNAS" %}<p class="notis varning" id="plan-varning" role="note"><strong>Skolan har ingen plan mot kränkande behandling i diariet.</strong> Den ska finnas och ses över varje år. Registratorn gör ett utkast under Styrdokument.</p>
-{% elif plan.kod == "SASES_OVER" or plan.snart %}<p class="notis varning" id="plan-varning" role="note"><strong>Planen mot kränkande behandling ska ses över {{ "nu" if plan.kod == "SASES_OVER" else "senast " ~ plan.oversyn }}.</strong> Den ses över varje år, tillsammans med eleverna.</p>{% endif %}
+{% if plan.kod == "SAKNAS" %}<p class="notis varning" id="plan-varning" role="note"><strong>Skolan har ingen plan mot kränkande behandling i diariet.</strong> Den ska finnas och ses över varje år. {% if user.roll in ("ADMIN", "BESLUTSFATTARE") %}<a href="/installningar/styrdokument/plan_krankande">Skriv planen</a>.{% else %}Rektorn skriver den.{% endif %}</p>
+{% elif plan.kod == "SASES_OVER" or plan.snart %}<p class="notis varning" id="plan-varning" role="note"><strong>Planen mot kränkande behandling ska ses över {{ "nu" if plan.kod == "SASES_OVER" else "senast " ~ plan.oversyn }}.</strong> Den ses över varje år, tillsammans med eleverna.{% if user.roll in ("ADMIN", "BESLUTSFATTARE") %} <a href="/installningar/styrdokument/plan_krankande">Gör en ny version</a>.{% endif %}</p>{% endif %}
 {# Användaren 2026-11-02: listorna är hopfällda från början, med det viktigaste i rubriken (hur många, försenat, i dag),
    och systemet kommer ihåg för varje person om en lista är öppen (details[data-minns], ui_minne). Nytt elevärende står
    för sig, så att det alltid går att hitta. #}

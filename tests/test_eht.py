@@ -339,7 +339,8 @@ def test_e8_fil_och_anteckning_blir_handlingar_i_arendet(env):
     # En fil utanför elevärendena finns inte för EHT.
     annan = rader(db, "SELECT MIN(f.id) FROM fil f JOIN handling h ON h.id = f.handling_id WHERE h.arende_id IS NULL")
     assert client.get(f"/eht/filer/{annan}").status_code == 404
-    assert client.get(f"/filer/{fil_id}", follow_redirects=False).headers.get("location") == "/eht"
+    # Ändrat medvetet (S4): en sida utanför EHT förklarar i stället för att tyst skicka till /eht.
+    assert client.get(f"/filer/{fil_id}", follow_redirects=False).status_code == 403
     # Registratorn granskar handlingarna som vanligt.
     byt(client, "ADMIN")
     assert "Samtal med eleven" in client.get(f"/arenden/{aid}").text

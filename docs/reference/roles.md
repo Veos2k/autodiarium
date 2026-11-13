@@ -145,6 +145,7 @@ The auditor's start page is the log. Everyone's actions are in the log, includin
 | The information management plan: edit, AI review, adopt | ✓ | ✓ | – | – |
 | The law wiki: settings, check now, approve updates | ✓ | ✓ | – | – |
 | Governing documents (*styrdokument*): write the text, make the PDF for signing, register the signed copy, upload a document signed elsewhere, show or hide the personuppgiftsbiträdesavtal on the public page | ✓ | ✓ | – | – |
+| The plan against abusive treatment (`plan_krankande`, adopted by the rektor): write it, make the PDF, register the signed copy (S1, `docs/plan/2026-11-13_sex_beslut.md`) | ✓ | ✓ | ✓ | – |
 | The folder on the file server for copies of the governing documents | ✓ | – | – | – |
 | Users: add, deactivate, new login code, **change role** (logged with before and after) | ✓ | – | – | – |
 | The default theme for everyone | ✓ | – | – | – |

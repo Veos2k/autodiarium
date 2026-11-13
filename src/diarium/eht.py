@@ -1816,7 +1816,8 @@ def register(app):
         else:
             tillbaka, active = ("/", "Till Idag"), None
         html = render_template("plan_krankande.html", {"active": active, "user": user, "plan": g, "lage": lage,
-                                                       "plan_text": text, "tillbaka_till": tillbaka})
+                                                       "plan_text": text, "tillbaka_till": tillbaka,
+                                                       "skriva": styrdokument.far_arbeta(user, "plan_krankande")})
         # Utan plan: 200 med texten att den saknas, eftersom /anmal och /eht alltid länkar hit.
         return Response(html, media_type="text/html")
 

@@ -97,7 +97,8 @@ def test_samma_person_har_samma_alias_i_alla_arenden(env):
             assert hemligt not in text, (vag, hemligt)
         assert klass1 not in re.findall(r"\b\d{1,2}[A-Z]\b", text), (vag, klass1)
     assert client.get("/huvudman/personer/elev-99999").status_code == 404
-    assert client.get("/huvudman/personer/nagot-annat", follow_redirects=False).status_code in (303, 404)
+    # Ändrat medvetet (S4): en väg utanför huvudmannens sidor ger en förklaring (403), inte en omdirigering (303).
+    assert client.get("/huvudman/personer/nagot-annat", follow_redirects=False).status_code in (403, 404)
 
 
 def test_aliaset_andras_aldrig(env):

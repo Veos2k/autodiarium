@@ -576,6 +576,23 @@ def _for_huvudmannen(conn, arende_id, k, kron):
     return k, kron, vantar
 
 
+def avslut_hinder(conn, arende_id):
+    """Varför klagomålet inte kan avslutas än, eller None. Ett klagomål är utrett och besvarat när styrelsen har
+    beslutat och klaganden har fått beskedet, och en brist är åtgärdad (skollagen 4 kap. 7–8 §§; S3a i
+    docs/plan/2026-11-13_sex_beslut.md)."""
+    k = conn.execute("SELECT beslut_typ, aterkoppling_at, atgardad_at FROM klagomal WHERE arende_id = ?",
+                     (arende_id,)).fetchone()
+    if k is None:
+        return None
+    if not k["beslut_typ"]:
+        return "Styrelsen har inte beslutat i klagomålet än."
+    if not k["aterkoppling_at"]:
+        return "Klaganden har inte fått beskedet än."
+    if k["beslut_typ"] == "BRIST" and not k["atgardad_at"]:
+        return "Rektorn har inte åtgärdat bristen och återrapporterat än."
+    return None
+
+
 def vy(conn, arende_id, roll):
     """Allt mallen _klagomal.html behöver, för ärendesidan och för huvudmannens sida. roll: användarens roll.
     Vem som ser vilket formulär följer STYRELSE, REKTOR och ALLA. I ett avslutat ärende, och för den som bara läser
@@ -588,8 +605,18 @@ def vy(conn, arende_id, roll):
         from . import eht_anonym
         k, kron, vantar = _for_huvudmannen(conn, arende_id, k, kron)
         personer = eht_anonym.arende_alias(conn, [arende_id])[arende_id]
+    laget = lage(conn, arende_id)
+    # Steget som är nu: det första som inte är klart efter det senaste klara. Styrelsen kan hoppa över ett steg (till
+    # exempel beredaren); då står det kvar som inte klart, men det är inte det som är nu.
+    sist = max((n for n, s in enumerate(laget) if s[3]), default=-1)
+    nasta = next((s[0] for s in laget[sist + 1:] if not s[3]), None)
     return {
-        "k": k, "arende_id": arende_id, "arende_nr": a["arende_nr"], "laget": lage(conn, arende_id),
+        "k": k, "arende_id": arende_id, "arende_nr": a["arende_nr"], "laget": laget,
+        # Steget som är nu (S3b): bara det har huvudknappen, och senare steg är stängda.
+        "nasta": nasta, "steg_nr": {s[0]: n for n, s in enumerate(laget, 1)},
+        # Rektorns tur: frågorna står först och öppna (S3c).
+        "rektor_tur": oppet and nasta == "svar" and roll == "BESLUTSFATTARE",
+        "avslut_hinder": avslut_hinder(conn, arende_id),
         "kronologi": kron, "beslut_typer": BESLUT, "idag": _nu().date().isoformat(),
         # Huvudmannen: tvättad text, alias för personerna, och skolans uppgifter går inte att ändra (2026-11-12).
         "huvudman": roll == "HUVUDMAN", "vantar": vantar, "personer": personer,

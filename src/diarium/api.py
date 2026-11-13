@@ -4068,6 +4068,9 @@ async def arende_avsluta_endpoint(request: Request, id: int):
             raise HTTPException(409, "Ärendet är redan avslutat.")
         if conn.execute("SELECT 1 FROM begaran WHERE arende_id = ? AND status NOT IN ('EXPEDIERAD', 'MAKULERAD')", (id,)).fetchone():
             raise HTTPException(409, "Begäran i ärendet är inte klar. Gör klart begäran först.")
+        from . import klagomal
+        if a["typ"] == klagomal.TYP and (hinder := klagomal.avslut_hinder(conn, id)):
+            raise HTTPException(409, hinder + " Klagomålet avslutas när det är gjort.")
         anteckning = str(form.get("anteckning", "")).strip()[:500]
         # Grind 1 för elevärenden (2026-10-21): ett elevärende avslutas med ett skrivet resultat (vad som
         # utreddes och vad som gjordes) och utan öppna uppgifter. Förut krävdes ett beslut, men ett elevärende
@@ -4607,13 +4610,23 @@ async def delegation_ta_bort_endpoint(request: Request, id: int):
 
 # --- Styrdokument: utkast, PDF för underskrift och registrering (användaren 2026-10-18) ---
 
+def _sd_far(conn, user, sid):
+    """Rektorn får bara utkasten av sina egna dokument (S1). Okänt id: 404 längre fram, som förut."""
+    from . import styrdokument
+    nyckel = styrdokument.nyckel_for(conn, sid)
+    if nyckel and not styrdokument.far_arbeta(user, nyckel):
+        raise HTTPException(403, "Bara registratorn arbetar med det här styrdokumentet.")
+
+
 @app.post("/api/styrdokument/{nyckel}/utkast")
 async def styrdokument_utkast_endpoint(request: Request, nyckel: str):
     """Registratorn gör ett utkast av texten, för underskrift."""
     from . import styrdokument
-    user = require_role(request, "ADMIN")
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
     if nyckel in ("ihp", "delegation") or nyckel not in styrdokument.NAMN:
         raise HTTPException(404, "Dokumentet finns inte.")
+    if not styrdokument.far_arbeta(user, nyckel):  # rektorn: bara planen mot kränkande behandling (S1)
+        raise HTTPException(403, "Bara registratorn arbetar med det här styrdokumentet.")
     form = await request.form()
     conn = get_db()
     try:
@@ -4629,9 +4642,10 @@ async def styrdokument_utkast_endpoint(request: Request, nyckel: str):
 @app.get("/api/styrdokument/{id}/pdf")
 async def styrdokument_pdf_endpoint(request: Request, id: int):
     from . import styrdokument
-    require_role(request, "ADMIN")
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
     conn = get_db()
     try:
+        _sd_far(conn, user, id)
         try:
             data = styrdokument.pdf(conn, id)
         except LookupError as e:
@@ -4646,13 +4660,14 @@ async def styrdokument_pdf_endpoint(request: Request, id: int):
 async def styrdokument_registrera_endpoint(request: Request, id: int, file: UploadFile = File(None)):
     """Registrera det underskrivna dokumentet (skannat eller digitalt signerat). Först då gäller det."""
     from . import styrdokument
-    user = require_role(request, "ADMIN")
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
     form = await request.form()
     data = await file.read(MAX_FIL + 1) if file else b""
     if len(data) > MAX_FIL:
         raise HTTPException(413, f"Filen är för stor. Största tillåtna storlek är {MAX_FIL // 1_000_000} MB.")
     conn = get_db()
     try:
+        _sd_far(conn, user, id)
         try:
             hid = styrdokument.registrera(conn, get_store(), id, data, file.filename if file else None,
                                           (file.content_type if file else "") or "", user, form.get("bekraftar") == "1")
@@ -4669,9 +4684,10 @@ async def styrdokument_registrera_endpoint(request: Request, id: int, file: Uplo
 @app.post("/api/styrdokument/{id}/ta-bort")
 async def styrdokument_ta_bort_endpoint(request: Request, id: int):
     from . import styrdokument
-    user = require_role(request, "ADMIN")
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
     conn = get_db()
     try:
+        _sd_far(conn, user, id)
         try:
             styrdokument.ta_bort(conn, id, user)
         except LookupError as e:

@@ -338,7 +338,8 @@
         kronologi = klagomal.kronologi, beslut_typer = klagomal.beslut_typer, idag = klagomal.idag,
         kan_redigera = klagomal.kan_redigera, far_styrelse = klagomal.far_styrelse, far_rektor = klagomal.far_rektor,
         ansvariga = klagomal.beredare, tider = klagomal.tider, bilagor = klagomal.k.bilagor,
-        huvudman = klagomal.huvudman, vantar = klagomal.vantar, personer = klagomal.personer %}{% include "_klagomal.html" %}{% endwith %}
+        huvudman = klagomal.huvudman, vantar = klagomal.vantar, personer = klagomal.personer,
+        nu_steg = klagomal.nasta, steg_nr = klagomal.steg_nr, rektor_tur = klagomal.rektor_tur %}{% include "_klagomal.html" %}{% endwith %}
 {% endif %}
 
 {% if user.roll in ("ADMIN", "BESLUTSFATTARE") and arende.typ_kod in arende_typer %}
@@ -397,6 +398,12 @@ Uppgifter som inte är gjorda tas bort.</p>
         hx-confirm="Öppna ärendet igen?">Öppna ärendet igen</button>
 {% endif %}
 </section>
+{% elif klagomal and klagomal.avslut_hinder %}
+{# Ett klagomål avslutas först när det är besvarat (S3a, docs/plan/2026-11-13_sex_beslut.md). #}
+<section class="kort" id="avsluta">
+<h3>Avsluta klagomålet</h3>
+<p>Du kan avsluta klagomålet när styrelsen har beslutat och klaganden har fått beskedet. Har styrelsen konstaterat en brist, ska den också vara åtgärdad. Nu: {{ klagomal.avslut_hinder }}</p>
+</section>
 {% elif not begaran or begaran.nu == "klar" %}
 <section class="kort" id="avsluta">
 <h3>Godkänn och avsluta ärendet</h3>
@@ -416,14 +423,14 @@ Uppgifter som inte är gjorda tas bort.</p>
         <input type="text" id="avsluta-anteckning" name="anteckning" maxlength="500" placeholder="Till exempel: svaret skickat per e-post.">
     </div>
     {% endif %}
-    <button type="submit">Godkänn och avsluta ärendet</button>
+    <button type="submit"{% if not handlings %} class="sekundar"{% endif %}>Godkänn och avsluta ärendet</button>
 </form>
 </section>
 {% endif %}
 {% endif %}
 
-<h3>Rättelseförslag</h3>
 {% if rattelser %}
+<h3>Rättelseförslag</h3>
 {% for r in rattelser %}
 <div class="rattelse kort">
     <p><a href="/handlingar/{{ r.handling_id }}">{{ r.beskrivning or ("Handling " ~ r.handling_id) }}</a>:
@@ -437,7 +444,5 @@ Uppgifter som inte är gjorda tas bort.</p>
     {% endif %}
 </div>
 {% endfor %}
-{% else %}
-<p>Inga rättelseförslag.</p>
 {% endif %}
 {% endblock %}

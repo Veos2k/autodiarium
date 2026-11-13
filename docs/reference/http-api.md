@@ -93,7 +93,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `GET` | `/installningar/ihp` | ADMIN | The information management plan |
 | `GET` | `/installningar/ihp/ai/{jid}` | ADMIN | The AI's state while it reviews or changes the plan |
 | `GET` | `/installningar/styrdokument` | ADMIN | Governing documents: what applies, what awaits signing, what is missing |
-| `GET` | `/installningar/styrdokument/{nyckel}` | ADMIN | One governing document: state, text and signing |
+| `GET` | `/installningar/styrdokument/{nyckel}` | ADMIN, BESLUTSFATTARE (only `plan_krankande`) | One governing document: state, text and signing |
 | `GET` | `/kalendarium` | ADMIN, BESLUTSFATTARE | Calendar: reviews of governing documents, the plan and contracts, law wiki checks, gallring, own events |
 | `GET` | `/installningar/lagwiki` | ADMIN | Law wiki updates |
 | `GET` | `/installningar/lagwiki/lage` | ADMIN | The state of a running law text check |
@@ -354,11 +354,11 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/ihp/mall` | ADMIN | Replace the draft with the template |
 | `POST` | `/api/ihp/underskrift` | ADMIN | Turn the reviewed plan draft into a governing document for the board to sign (the plan applies once the signed copy is registered) |
 | `POST` | `/api/ihp/utkast` | ADMIN | Save the plan draft (starts an AI review) |
-| `POST` | `/api/styrdokument/{nyckel}/utkast` | ADMIN | Make a draft of a governing document for signing |
-| `GET` | `/api/styrdokument/{id}/pdf` | ADMIN | The draft as a PDF with a control code |
-| `POST` | `/api/styrdokument/{id}/underskriven` | ADMIN | Register the signed document (scanned, or a digitally signed PDF); it then applies |
-| `POST` | `/api/styrdokument/{id}/ta-bort` | ADMIN | Delete a draft that awaits signing |
-| `POST` | `/api/styrdokument/{nyckel}/fardigt` | ADMIN | Register a document that was written and signed outside the diary (PDF, DOCX, ODT, JPG, PNG; `bekraftar=1` unless a digitally signed PDF). It applies at once and replaces a waiting draft. Not for `ihp` or `delegation` (404) |
+| `POST` | `/api/styrdokument/{nyckel}/utkast` | ADMIN, BESLUTSFATTARE (only `plan_krankande`) | Make a draft of a governing document for signing |
+| `GET` | `/api/styrdokument/{id}/pdf` | ADMIN, BESLUTSFATTARE (only `plan_krankande`) | The draft as a PDF with a control code |
+| `POST` | `/api/styrdokument/{id}/underskriven` | ADMIN, BESLUTSFATTARE (only `plan_krankande`) | Register the signed document (scanned, or a digitally signed PDF); it then applies |
+| `POST` | `/api/styrdokument/{id}/ta-bort` | ADMIN, BESLUTSFATTARE (only `plan_krankande`) | Delete a draft that awaits signing |
+| `POST` | `/api/styrdokument/{nyckel}/fardigt` | ADMIN, BESLUTSFATTARE (only `plan_krankande`) | Register a document that was written and signed outside the diary (PDF, DOCX, ODT, JPG, PNG; `bekraftar=1` unless a digitally signed PDF). It applies at once and replaces a waiting draft. Not for `ihp` or `delegation` (404) |
 | `POST` | `/api/styrdokument/{nyckel}/publicera` | ADMIN | `publicera=pa|av`: show the personuppgiftsbiträdesavtal on the public page (off by default). 404 for other documents, which are always public |
 | `POST` | `/api/installningar/styrdokument-mapp` | SYSADMIN | `sokvag`: the file-server folder for copies of the public documents in force (no default; empty = no copies). Not an intake folder. Copies now; older versions move to `Tidigare/` |
 | `GET` | `/kalendarium.ics` | ADMIN, BESLUTSFATTARE | The calendar as an iCalendar file with reminders |

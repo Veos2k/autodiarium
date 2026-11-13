@@ -122,9 +122,10 @@ def test_huvudmannen_ser_klagomalen_men_inte_diariet(env):
     assert r.status_code == 200 and "Klagomål på skolmåltiderna" in r.text, r.status_code
     r = client.get(f"/klagomal/{aid}")
     assert r.status_code == 200 and "klagomal" in r.text
-    # Huvudmannen ser inte diariets ärendesida: grinden skickar till huvudmannens sida.
-    r = client.get(f"/arenden/{aid}", follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"] == "/huvudman", r.status_code
+    # Huvudmannen ser inte diariets ärendesida. Ändrat medvetet (S4): sidan förklarar varför, i stället för att tyst
+    # skicka till huvudmannens sida.
+    r = client.get(f"/arenden/{aid}", follow_redirects=False, headers={"accept": "text/html"})
+    assert r.status_code == 403 and "Huvudmannen arbetar på sin egen sida" in r.text, r.status_code
 
 
 def test_bara_huvudman_och_skolan_ser_klagomalssidan(env):

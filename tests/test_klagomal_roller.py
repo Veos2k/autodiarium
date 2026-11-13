@@ -152,6 +152,10 @@ def test_avslutat_klagomal_andras_inte(env):
     c = sqlite3.connect(db)
     c.execute("DELETE FROM arende_uppgift WHERE arende_id = ?", (aid,))  # mallens uppgifter hör inte till det här testet
     c.commit(); c.close()
+    # Ändrat medvetet (S3a, docs/plan/2026-11-13_sex_beslut.md): ett klagomål avslutas först när styrelsen har beslutat
+    # och klaganden har fått beskedet.
+    assert _steg(client, aid, "beslut", beslut_typ="INGA_BRISTER").status_code == 200
+    assert _steg(client, aid, "aterkoppling").status_code == 200
     r = client.post(f"/api/arenden/{aid}/avsluta", data={"anteckning": "Klagomålet är besvarat."}, headers=_h(client))
     assert r.status_code == 200, r.text
     for svar in (_steg(client, aid, "kvittera"), _steg(client, aid, "beslut", beslut_typ="INGA_BRISTER"),

@@ -238,6 +238,18 @@ def att_gora(conn, user, now=None):
             ut.append(("prova", f"Klagomål {k['arende_nr']}: {k['text']}"
                                 + (f" senast {k['senast']}" if k["senast"] else ""),
                        k["lank"], "", 0, f"k{k['arende_id']}"))
+    if roll == "BESLUTSFATTARE":
+        # Planen mot kränkande behandling (6 kap. 8 § skollagen) fastställer rektorn, och skriver den själv (S1,
+        # docs/plan/2026-11-13_sex_beslut.md). En punkt när den saknas, väntar på underskrift eller ska ses över snart.
+        from . import styrdokument
+        p = styrdokument.plan_lage(conn)
+        text = {"SAKNAS": "Skriv skolans plan mot kränkande behandling. Den ska finnas och ses över varje år",
+                "UNDERSKRIFT": "Planen mot kränkande behandling väntar på underskrift. Skriv under och registrera den",
+                "SASES_OVER": "Se över planen mot kränkande behandling. Den ses över varje år"}.get(p["kod"])
+        if not text and p.get("snart"):
+            text = f"Se över planen mot kränkande behandling senast {p['oversyn']}"
+        if text:
+            ut.append(("eht", text, "/installningar/styrdokument/plan_krankande", "", 5, "plan-krankande"))
     if huvudman:
         # Som Att granska (användaren 2026-10-24 kväll): hur många som väntar, och en länk till listan på Idag. Id:t
         # har den senaste uppgiften, så att en ny anmälan mejlas (epostnotis) men samma lista inte mejlas igen.

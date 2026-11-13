@@ -387,7 +387,7 @@ def sok_lista(conn, params, sida=1, per_sida=PER_SIDA, inom=None):
     rader = [dict(r) for r in conn.execute(
         "SELECT h.id, h.lopnr, h.beskrivning, h.avsandare, h.mottagare, h.riktning, h.allman_status, h.kanal, "
         "h.process_kod, p.namn AS process_namn, h.sekretess_lagrum, h.sekretess_falt, h.granskad_av, "
-        "COALESCE(h.inkom_at, h.upprattad_at) AS datum, h.arende_id, a.arende_nr, a.rubrik AS arende_rubrik, "
+        "COALESCE(h.inkom_at, h.upprattad_at) AS datum, h.arende_id, a.arende_nr, a.rubrik AS arende_rubrik, a.typ AS arende_typ, "
         "CASE WHEN h.allman_status = 'FORE_2027' THEN 1 ELSE 0 END AS fore_2027, h.makulerad_at, COUNT(*) OVER () AS _antal "
         + fran + f" ORDER BY {order} LIMIT ? OFFSET ?",
         param + order_param + [per_sida, (sida - 1) * per_sida])]

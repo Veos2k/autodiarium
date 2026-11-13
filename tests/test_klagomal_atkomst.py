@@ -180,10 +180,12 @@ def test_huvudmannen_laser_underlaget_men_inga_handlingar_i_klartext(env):
     # Bilagan ligger i klagomålet men är i klartext: den öppnar huvudmannen inte. Inte heller något annat i diariet.
     assert client.get(f"/klagomal/{aid}/fil/{bilaga_fil}").status_code == 404
     assert client.get(f"/klagomal/{aid}/fil/{annan_fil}").status_code == 404
-    assert client.get(f"/filer/{annan_fil}", follow_redirects=False).status_code == 303
-    assert client.get(f"/handlingar/{hid}", follow_redirects=False).status_code == 303
+    # Ändrat medvetet (S4, docs/plan/2026-11-13_sex_beslut.md): grinden förklarar med 403 i stället för att skicka vidare.
+    assert client.get(f"/filer/{annan_fil}", follow_redirects=False).status_code == 403
+    assert client.get(f"/handlingar/{hid}", follow_redirects=False).status_code == 403  # Ändrat medvetet (S4)
     # Andra roller har inte den vägen.
-    for roll, kod in (("REVISOR", 403), ("EHT", 303)):
+    # Ändrat medvetet (S4, docs/plan/2026-11-13_sex_beslut.md): EHT får 403 med en förklaring, inte en omdirigering.
+    for roll, kod in (("REVISOR", 403), ("EHT", 403)):
         _byt(client, roll)
         assert client.get(fil_lankar[0], follow_redirects=False).status_code == kod, roll
 

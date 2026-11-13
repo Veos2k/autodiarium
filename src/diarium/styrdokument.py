@@ -60,6 +60,22 @@ DOKUMENT = [
     ("arkivforteckning", "Systematisk arkivförteckning", "dokument/arkivforteckning", 2029, "Styrelsen", "arkivlagen 6 §"),
 ]
 NAMN = {d[0]: d[1] for d in DOKUMENT}
+# Dokument som rektorn fastställer. Rektorn skriver och registrerar dem själv, som registratorn (S1,
+# docs/plan/2026-11-13_sex_beslut.md). Andra styrdokument sköter bara registratorn.
+REKTORNS = {"plan_krankande"}
+
+
+def far_arbeta(user, nyckel):
+    """Får personen skriva, ladda ner och registrera dokumentet?"""
+    roll = (user or {}).get("roll")
+    return roll == "ADMIN" or (roll == "BESLUTSFATTARE" and nyckel in REKTORNS)
+
+
+def nyckel_for(conn, sid):
+    """Vilket dokument ett utkast hör till, eller None."""
+    forbered(conn)
+    r = conn.execute("SELECT nyckel FROM styrdokument WHERE id = ?", (sid,)).fetchone()
+    return r[0] if r else None
 MALL = {d[0]: d[2] for d in DOKUMENT}
 BESLUTAS_AV = {d[0]: d[4] for d in DOKUMENT}
 

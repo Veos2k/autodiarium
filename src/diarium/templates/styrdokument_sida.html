@@ -3,7 +3,7 @@
 {% from "_ikoner.html" import ikon %}
 {% block title %}{{ d.titel }} - Autodiarium{% endblock %}
 {% block heading %}{{ d.titel }}{% endblock %}
-{% block tillbaka %}{{ tillbaka_lank("/installningar/styrdokument", "Till Styrdokument") }}{% endblock %}
+{% block tillbaka %}{{ tillbaka_lank(tillbaka_till[0], tillbaka_till[1]) }}{% endblock %}
 {% block content %}
 {# Genomgången 2026-11-03: Läget, Nästa steg: underskrift, texten och ett färdigt dokument, med samma namn som översikten. #}
 <section class="kort" id="lage">

@@ -2365,6 +2365,17 @@ def begaran_ta_bort(conn, begaran_id, handling_id, aktor=("SYSTEM", None)):
 
 
 
+def utdrag_dolda(r):
+    """Fälten som blir [sekretess] i diarieutdraget för allmänheten: de dolda, och i ett ärende om begäran enligt GDPR
+    också avsändaren och mottagaren. Att någon har begärt ut sina personuppgifter är en uppgift om personen, och
+    utdraget är en färdig lista (21 kap. 7 § OSL; S2 i docs/plan/2026-11-13_sex_beslut.md). En enskild begäran om
+    uppgiften prövas som vanligt."""
+    dolda = set(r.get("dolda") or ())
+    if r.get("arende_typ") == "BEGARAN_GDPR":
+        dolda |= {"avsandare", "mottagare"}
+    return dolda
+
+
 def diarieutdrag_bygg(conn, fran=None, till=None):
     """Utdrag ur diariet för allmänheten med samma regler som /diarieutdrag.csv: dolda uppgifter blir [sekretess],
     handlingar som inte är allmänna följer inte med. fran och till är ÅÅÅÅ-MM-DD eller None.
@@ -2380,7 +2391,8 @@ def diarieutdrag_bygg(conn, fran=None, till=None):
     w = csv.writer(ut, delimiter=";")
     w.writerow(["Diarienummer", "Ärende", "Datum", "Riktning", "Avsändare", "Mottagare", "Beskrivning"])
     for r in rader:
-        dolt = lambda f, v: "[sekretess]" if f in r["dolda"] else v  # noqa: E731
+        dolda = utdrag_dolda(r)
+        dolt = lambda f, v: "[sekretess]" if f in dolda else v  # noqa: E731
         w.writerow([csv_cell(x) for x in [
             diarienummer(r["lopnr"], r["arende_nr"]), r["arende_nr"] or "", (r["datum"] or "")[:10], KODER.get(r["riktning"], r["riktning"] or ""),
             dolt("avsandare", bara_namn(r["avsandare"])), dolt("mottagare", bara_namn(r["mottagare"])),

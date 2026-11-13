@@ -2713,7 +2713,13 @@ details.eht-fall[open] > summary { margin-bottom: .8rem; }
 .klagomal-steg .steg-vem { font-size: .8rem; color: var(--muted); border: 1px solid var(--border); border-radius: 999px;
   padding: 0 .45rem; margin-left: .4rem; white-space: nowrap; }
 .klagomal-steg .steg-datum { color: var(--muted); margin-left: .4rem; white-space: nowrap; }
-.klagomal-knappar { flex-wrap: wrap; gap: .5rem; align-items: end; }
+/* Stegens knappar har samma storlek som andra knappar: form.inline gör annars knappen mindre (skärmbilden 2026-11-13).
+   Avstånd till korten ovanför, så att knappen inte ser fastklistrad ut. */
+.klagomal-knappar { flex-wrap: wrap; gap: .5rem; align-items: center; margin: 1rem 0 .5rem; }
+.klagomal-knappar form.inline button:not(.liten) { padding: .6rem 1.2rem; font-size: 1rem; }
+/* Rektorns svar: etiketten, textrutan och knappen under varandra, i linje till vänster (skärmbilden 2026-11-13). */
+form.klagomal-svar { display: grid; gap: .35rem; justify-items: start; max-width: 42rem; }
+form.klagomal-svar textarea { justify-self: stretch; width: 100%; max-width: none; box-sizing: border-box; }
 .klagomal-fragor, .klagomal-jav, .klagomal-bilagor { padding-left: 1.2rem; }
 .klagomal-fragor li, .klagomal-jav li { margin-bottom: .6rem; }
 .klagomal-svar { margin: .35rem 0; }

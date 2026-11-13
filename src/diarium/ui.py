@@ -1592,8 +1592,10 @@ def register_ui_routes(app):
         ut = io.StringIO()
         w = csv.writer(ut, delimiter=";")
         w.writerow(["Diarienummer", "Ärende", "Datum", "Riktning", "Avsändare", "Mottagare", "Beskrivning"])
+        from .service import utdrag_dolda
         for r in rader:
-            dolt = lambda falt, v: "[sekretess]" if falt in r["dolda"] else v  # noqa: E731
+            dolda = utdrag_dolda(r)
+            dolt = lambda falt, v: "[sekretess]" if falt in dolda else v  # noqa: E731
             w.writerow([csv_cell(x) for x in [
                 _dnr(r["lopnr"], r["arende_nr"]), r["arende_nr"] or "", datum_filter(r["datum"]).split(" ")[0],
                 KODER.get(r["riktning"], r["riktning"] or ""),
@@ -4139,10 +4141,11 @@ def register_ui_routes(app):
 
     @app.get("/installningar/styrdokument/{nyckel}")
     async def styrdokument_sida(request: Request, nyckel: str):
-        """Ett styrdokument: läget, texten att skriva under och det som väntar på underskrift."""
+        """Ett styrdokument: läget, texten att skriva under och det som väntar på underskrift. Rektorn arbetar här med
+        planen mot kränkande behandling (S1, docs/plan/2026-11-13_sex_beslut.md)."""
         from . import styrdokument
         user = require_user(request)
-        if user["roll"] != "ADMIN":
+        if not styrdokument.far_arbeta(user, nyckel):
             raise HTTPException(403, "Bara registratorn arbetar med styrdokumenten.")
         if nyckel == "ihp":
             return Response(status_code=303, headers={"Location": "/installningar/ihp"})
@@ -4160,8 +4163,12 @@ def register_ui_routes(app):
         finally:
             conn.close()
         html = render_template("styrdokument_sida.html", {
-            "active": "installningar", "user": user, "d": d, "g": g, "sd": sd, "text": text, "luckor": styrdokument.luckor(text),
-            "publik": publik, "valbar": nyckel in styrdokument.VALBAR_PUBLICERING, "accept": styrdokument.ACCEPT})
+            "active": "installningar" if user["roll"] == "ADMIN" else "eht", "user": user, "d": d, "g": g, "sd": sd, "text": text, "luckor": styrdokument.luckor(text),
+            "publik": publik, "valbar": nyckel in styrdokument.VALBAR_PUBLICERING and user["roll"] == "ADMIN",
+            "accept": styrdokument.ACCEPT,
+            # Rektorn har ingen översikt över styrdokumenten: tillbaka till planen.
+            "tillbaka_till": ("/installningar/styrdokument", "Till Styrdokument") if user["roll"] == "ADMIN"
+            else ("/plan-mot-krankande-behandling", "Till planen")})
         return Response(html, media_type="text/html")
 
     @app.get("/installningar/lagwiki")

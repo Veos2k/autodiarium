@@ -85,7 +85,9 @@ def registrera_rutter(app):
     @app.post("/api/styrdokument/{nyckel}/fardigt")
     async def styrdokument_fardigt(request: Request, nyckel: str, file: UploadFile = File(None)):
         """Registrera ett styrdokument som redan är skrivet och underskrivet, utan att skriva det i diariet."""
-        user = require_role(request, "ADMIN")
+        user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+        if not sd.far_arbeta(user, nyckel):  # rektorn: bara planen mot kränkande behandling (S1)
+            raise HTTPException(403, "Bara registratorn arbetar med det här styrdokumentet.")
         form = await request.form()
         data = await file.read(MAX_FIL + 1) if file else b""
         if len(data) > MAX_FIL:
