@@ -144,7 +144,8 @@ def test_beslut_leder_till_skicka_och_expediera_till_nasta(env):
     assert r.status_code == 200, r.text
     ut = r.headers["HX-Redirect"]
     assert "klart=expedierad" in ut and f"/begaran/{bid}" not in ut
-    assert "expedierad" in _soup(client, ut).select_one(".notis.klar").get_text()
+    # Ändrat medvetet (S5a, docs/plan/2026-11-13_sex_beslut.md): ordet "expedierad" finns inte längre i texterna.
+    assert "Svaret är skickat" in _soup(client, ut).select_one(".notis.klar").get_text()
     s = _soup(client, f"/begaran/{bid}")
     assert s.select_one("section#nu")["data-steg"] == "klar"
     assert len(s.select("ol.steg li.klar")) == 4

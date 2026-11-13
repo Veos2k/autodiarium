@@ -308,7 +308,7 @@ AI-stödet granskar {{ "handlingen" if b.ogranskade | length == 1 else "handling
 {% elif b.nu == "klar" and not valda and not beslut %}
 <p>Begäran är avslutad. {{ "Inga personuppgifter fanns." if b.arende_typ == "BEGARAN_GDPR" else "Inga handlingar fanns." }}{% if b.svar_epost_at %} Svaret skickades till personen {{ b.svar_epost_at | datum }}.{% endif %} Den avslutades {{ b.expedierad_at | datum }}.</p>
 {% elif b.nu == "klar" %}
-<p>Begäran är klar. Den expedierades {{ b.expedierad_at | datum }}.{% if b.svar_epost_at %} Svaret skickades med e-post {{ b.svar_epost_at | datum }}.{% endif %}</p>
+<p>Begäran är klar.{% if b.svar_epost_at %} Svaret skickades med e-post {{ b.svar_epost_at | datum }}.{% else %} Svaret skickades {{ b.expedierad_at | datum }}.{% endif %}</p>
 {% if lev and lev.steg == "REKOMMENDERAT" %}
 <section id="leverans">
 <h3>Rekommenderat brev</h3>
@@ -377,20 +377,21 @@ Avgiften räknas från inställningarna (<a href="/installningar#avgifter">Avgif
 <button type="submit">{{ "Spara brevet" if lev.steg == "REKOMMENDERAT" else "Spara meddelandet" }}</button>
 {% else %}
 <label><input type="checkbox" name="hall_oppet" value="1"> Håll ärendet öppet (till exempel om mer ska hända i ärendet)</label>
-<p><small>När du klickar {{ "Skicka svaret" if svar_skicka.epost else "Spara svaret" }}:
+<p><small>När du klickar {{ "Skicka svaret" if svar_skicka.epost else "Spara och avsluta" }}:
 {% if svar_skicka.med_lank %}personen får en egen länk,{% endif %}
 svaret sparas i ärendet (utan länken){% if svar_skicka.epost %}, svaret skickas med e-post{% endif %},
 begäran blir klar och ärendet avslutas.{% if not svar_skicka.epost %} Sedan skickar du svaret själv. Texten och länken visas här.{% endif %}</small></p>
-<button type="submit">{{ "Skicka svaret" if svar_skicka.epost else "Spara svaret" }}</button>
+{# Ett verb per sätt (S5a, docs/plan/2026-11-13_sex_beslut.md): diariet skickar, eller du sparar och skickar själv. #}
+<button type="submit">{{ "Skicka svaret" if svar_skicka.epost else "Spara och avsluta" }}</button>
 {% endif %}
 </form>
 {% if lev.steg == "LEGITIMATION" %}{{ leverans_form() }}{% elif not lev.steg and not lev.kanslig %}
 <details class="annat-satt">
 <summary>Annat sätt</summary>
-<p>Skicka beslutet och handlingarna på ett annat sätt, till exempel på ett USB-minne. Markera sedan begäran som expedierad.</p>
+<p>Skicka beslutet och handlingarna på ett annat sätt, till exempel på ett USB-minne. Klicka sedan <strong>Markera som skickad</strong>.</p>
 {% for x in beslut %}{% if x.beslutsfattare == user.id|string or user.roll == "ADMIN" %}<p><a class="knapp sekundar" href="/api/beslut/{{ x.id }}/paket">{% if x.typ == "AVSLAG" %}Hämta beslutet (zip){% else %}Hämta beslut och handlingar (zip){% endif %}</a></p>{% endif %}{% endfor %}
 <button type="button" class="sekundar" hx-post="/api/begaran/{{ b.id }}/expediera" hx-disabled-elt="this"
-        hx-confirm="Har du skickat handlingarna eller bokat tid för läsning på plats?">Markera som expedierad</button>
+        hx-confirm="Har du skickat handlingarna eller bokat tid för läsning på plats?">Markera som skickad</button>
 </details>
 {% endif %}
 {% elif b.nu == "skicka" and b.ingar_av and b.kod == "BESLUTAD" %}
@@ -629,7 +630,7 @@ Sidan uppdateras själv när AI-stödet är klart.</p>
         {% if bar == "samla" %}{{ valda | length }} {{ "handling" if valda | length == 1 else "handlingar" }} i begäran. Är listan klar?
         {% elif bar == "tom" %}Sök efter det som begärs och lägg till det, eller avsluta begäran om inget finns.
         {% elif bar == "prova" %}Pröva handlingarna och fatta beslut.
-        {% else %}Beslutet är fattat. Spara svaret till personen.{% endif %}</p>
+        {% else %}Beslutet är fattat. Skicka svaret till personen.{% endif %}</p>
         {% if bar == "samla" %}<button type="button" hx-post="/api/begaran/{{ b.id }}/till-provning" hx-disabled-elt="this"{% if ai_fraga %} hx-confirm="{{ ai_fraga }}"{% endif %}>Listan är klar – pröva nu</button>
         {% elif bar == "prova" %}<a class="knapp" href="/beslut/{{ b.id }}">Pröva nu</a>
         {% elif bar == "skicka" %}<a class="knapp" href="#skicka-svar">Till svaret</a>
@@ -816,7 +817,7 @@ Vänta med att lämna ut diarieutdraget. När AI-stödet är klart står det hä
 <h2>Beslut</h2>
 <ul class="lista">{% for x in beslut %}<li>{{ x.typ_text }} {{ x.beslutat_at | datum }}{% if x.beslutsfattare == user.id|string or user.roll == "ADMIN" %} – <a href="/api/beslut/{{ x.id }}/paket">hämta beslut och handlingar (zip)</a>{% endif %}</li>{% endfor %}</ul>
 {% if b.kod == "EXPEDIERAD" %}
-<p>Expedierad {{ b.expedierad_at | datum }}.</p>
+<p>Svaret skickades {{ b.expedierad_at | datum }}.</p>
 {% endif %}
 </section>
 {% endif %}

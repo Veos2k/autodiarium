@@ -242,6 +242,58 @@ def _fts(t):
     return '"' + " ".join(ord_) + '"*'
 
 
+# Sök i sammansatta ord (S5d, docs/plan/2026-11-13_sex_beslut.md). sok_lista räknar ut ett utökat FTS-uttryck per
+# term ur orden i sökindexet (fts_handling_ord) och lägger dem här, så att _term_sql kan använda dem.
+_UTOKAD = contextvars.ContextVar("fts_utokad", default={})
+MIN_INFIX = 4  # kortare ord utökas inte: "tor" skulle hitta "kontor", "motor" …
+MAX_ORD = 60
+BOJNING = ("", "n", "en", "et", "t", "r", "ar", "er", "or", "na", "s", "ns", "ens", "arna", "erna", "orna")
+
+
+def _vikt(t):
+    """Som sökindexets tokenizer (unicode61): gemener och utan accenter, så att "gård" blir "gard"."""
+    import unicodedata
+    return "".join(c for c in unicodedata.normalize("NFKD", t.lower()) if not unicodedata.combining(c))
+
+
+def utoka(conn, t):
+    """Ett FTS-uttryck för termen t som också hittar sammansatta ord, eller None. Ett ord (4 bokstäver eller fler):
+    ord i indexet som innehåller det ("protokoll" -> "styrelseprotokoll"), och delarna av ett sammansatt ord när
+    båda finns i indexet ("styrelseprotokoll" -> "styrelse" och "protokoll", med eller utan fogen -s-)."""
+    ord_ = re.findall(r"\w+", t)
+    if len(ord_) != 1 or len(ord_[0]) < MIN_INFIX:
+        return None
+    w = _vikt(ord_[0])
+    q = lambda s: '"' + s.replace('"', '""') + '"'  # noqa: E731
+    delar = [q(w) + "*"]
+    try:
+        inne = [r[0] for r in conn.execute(
+            "SELECT term FROM fts_handling_ord WHERE term LIKE ? ESCAPE '\\' AND term NOT LIKE ? ESCAPE '\\' LIMIT ?",
+            (_like(w), _like(w)[1:], MAX_ORD))]
+    except Exception:  # sqlite3.OperationalError: ingen fts5vocab (gammal databas utan tabellen)
+        return None
+    delar += [q(x) for x in inne]
+    # Delarna av ett sammansatt ord: alla sätt att dela ordet, med eller utan fogen -s-. Varje del prövas i en enda
+    # fråga mot sökindexet (en fråga per del gjorde sökningen långsam, test_sok_fragor).
+    delningar = []
+    for i in range(3, len(w) - 2):
+        vanster, hoger = w[:i], w[i:]
+        for v in {vanster, vanster[:-1] if vanster.endswith("s") and len(vanster) > 3 else vanster}:
+            delningar.append((v, hoger))
+    # En del räknas bara om den är ett ord i indexet, som det är eller böjt ("styrelse" -> "styrelsen"). Annars blir
+    # "protokoll" till "proto" och "koll". Alla former prövas i en enda fråga (test_sok_fragor).
+    former = {x: {x + e for e in BOJNING} for d in delningar for x in d}
+    alla = sorted({f for fs in former.values() for f in fs})
+    finns = set()
+    if alla:
+        finns = {r[0] for r in conn.execute(
+            "SELECT term FROM fts_handling_ord WHERE term IN (" + ",".join(["?"] * len(alla)) + ")", alla)}
+    for v, hoger in delningar:
+        if former[v] & finns and former[hoger] & finns:
+            delar.append(f"({q(v)}* AND {q(hoger)}*)")
+    return " OR ".join(dict.fromkeys(delar)) if len(delar) > 1 else None
+
+
 # Handlingens diarienummer (2026-0004-00017) eller bara löpnumret (00017, fem siffror eller fler).
 DIARIENR = r"(?:\d{4}-\d{4}-)?(\d{5,})"
 
@@ -271,7 +323,7 @@ def _term_sql(t):
     ]
     param = [p] * len(delar)
     # Billiga villkor först: SQLite slutar pröva när ett villkor i OR-listan är sant.
-    fts = _fts(t)
+    fts = _UTOKAD.get().get(t) or _fts(t)
     if fts:
         delar.insert(0, "h.id IN (SELECT rowid FROM fts_handling WHERE fts_handling MATCH ?)")
         param.insert(0, fts)
@@ -305,7 +357,13 @@ def sok_lista(conn, params, sida=1, per_sida=PER_SIDA, inom=None):
         villkor.append(inom[0])
         param += list(inom[1])
     if trad:
-        sql, p = _trad_sql(trad)
+        # Sammansatta ord (S5d): utöka varje term ur sökindexets ord. Gäller bara den här sökningen.
+        utokat = {t: u for t, _ in tolka(q) if (u := utoka(conn, t))}
+        token = _UTOKAD.set(utokat)
+        try:
+            sql, p = _trad_sql(trad)
+        finally:
+            _UTOKAD.reset(token)
         if sql:
             villkor.append(sql)
             param += p

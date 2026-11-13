@@ -155,7 +155,7 @@ def test_klar_begaran_har_inga_steg_kvar_och_inga_knappar_som_saknas(env):
     ins = _soup(client, "/begaran/3").select_one(".rubrik-med-hjalp")  # begäran har instruktionen bakom en ikon
     assert ins and "Begäran är klar" in ins.get_text() and not ins.find("ol"), ins
     ins1 = _soup(client, "/begaran/1").select_one(".rubrik-med-hjalp")
-    assert ins1.find("ol") and "Markera som expedierad" not in ins1.get_text(), ins1.get_text()
+    assert ins1.find("ol") and "Markera som skickad" not in ins1.get_text()  # Ändrat medvetet (S5a): nytt namn, ins1.get_text()
 
 
 

@@ -10,13 +10,13 @@ FASER = {"in": "Ta emot", "samla": "Samla", "prova": "Pröva och besluta", "skic
          "makulerad": "Ingen begäran"}
 # Elevärendena är inte diariets fyra steg (användaren 2026-10-24 kväll: rektorn hamnade på Samla handlingar och kom inte
 # vidare). De står för sig, under Elevärenden.
-FAS_NAMN = {**FASER, "eht": "Elevärenden"}
+FAS_NAMN = {**FASER, "eht": "Elevärenden", "system": "Systemet"}
 
 # Klart-meddelanden som visas efter att ett steg är klart.
 KLART = {
     "till-provning": "Klart. Begäran väntar nu på beslut. Här är nästa sak att göra.",
     "beslut": "Beslutet är fattat och sparat. Nästa steg: skicka svaret till personen.",
-    "expedierad": "Begäran är expedierad och klar. Här är nästa sak att göra.",
+    "expedierad": "Svaret är skickat och begäran är klar. Här är nästa sak att göra.",
     "sparat": "Svaret är sparat i ärendet, och begäran är klar. Skicka nu svaret till personen. Texten och länken står nedan.",
     # Utan beslut (vägen "inga personuppgifter finns") visas varken texten eller länken på sidan: säg bara det som händer.
     "sparat-avslutat": "Svaret är sparat i ärendet. Begäran är avslutad.",
@@ -94,6 +94,10 @@ def att_gora(conn, user, now=None):
     roll, uid = user["roll"], user["id"]
     if roll in ("REVISOR", "HUVUDMAN"):  # huvudmannen ser bara /huvudman (2026-10-24 kväll)
         return []
+    if user.get("sysadmin"):
+        # Systemadministratören har egna punkter, inte registratorns lista (S5e, docs/plan/2026-11-13_sex_beslut.md).
+        return [{"id": i, "fas": "system", "fas_namn": FAS_NAMN["system"], "text": t, "url": u, "tid": ""}
+                for t, u, i in system_punkter(conn, now)]
     far = conn.execute("SELECT far_besluta FROM anvandare WHERE id = ?", (uid,)).fetchone()
     beslutar = kan_besluta(roll, far[0] if far else 0)
     namn = {str(r[0]): r[1] for r in conn.execute("SELECT id, namn FROM anvandare")}
@@ -443,7 +447,7 @@ _STEG = [
                            "När allt är gjort: skriv vad som utreddes och gjordes, och klicka Avsluta ärendet."]),
     (r"/mitt-konto", ["Klicka på en rubrik för att öppna den.",
                       "Tema och datumformat sparas direkt när du väljer.",
-                      "Kan någon annan känna till ditt lösenord? Klicka Logga ut på alla enheter, och byt lösenord med Glömt lösenordet? på inloggningssidan."]),
+                      "Kan någon annan känna till ditt lösenord? Öppna Lösenord och klicka Ge mig ett nytt lösenord. Då avslutas dina andra inloggningar."]),
 ]
 
 
@@ -505,8 +509,8 @@ FLODEN = [
          {"fas": "prova", "rubrik": "Pröva och besluta", "text": "Varje handling prövas: lämna ut, maska det som omfattas av "
           "sekretess, eller avslå. Beslutet blir en PDF med besvärshänvisning.", "vem": "den som har rätt att besluta",
           "lank": "/", "var": "Beslut, från Idag"},
-         {"fas": "skicka", "rubrik": "Skicka", "text": "Skicka beslutet och handlingarna på det sätt personen vill, och markera "
-          "begäran som expedierad.", "vem": "den som har beslutat, eller registratorn", "lank": "/", "var": "begärans sida, från Idag"},
+         {"fas": "skicka", "rubrik": "Skicka", "text": "Skicka svaret, beslutet och handlingarna på det sätt personen vill. "
+          "Då är begäran klar.", "vem": "den som har beslutat, eller registratorn", "lank": "/", "var": "begärans sida, från Idag"},
          {"fas": "klar", "rubrik": "Klart", "text": "Begäran är avslutad. Allt finns kvar i ärendet.", "vem": "–",
           "lank": None, "var": ""},
      ]},
@@ -566,6 +570,7 @@ KLART_API = [
     ("POST", r"/api/installningar/inlamningsmappar/ny-mapp", "Klart. Mappen är skapad."),
     ("POST", r"/api/installningar/provlasning", "Klart. Provläsningen är registrerad."),
     ("POST", r"/api/installningar/fyra-ogon", "Klart. Inställningen för fyra ögon är sparad."),
+    ("POST", r"/api/konto/nytt-losenord", "Klart. Du har ett nytt lösenord. Skriv upp det."),
     ("POST", r"/api/konto/datumformat", "Klart. Datumformatet är sparat."),
     ("POST", r"/api/konto/rorelse", "Klart. Valet om rörelse är sparat."),
     ("POST", r"/api/konto/oppna-delar", "Klart. Sidan kommer ihåg om delen är öppen."),
@@ -591,7 +596,7 @@ KLART_API = [
     ("POST", r"/api/begaran/\d+/lagg-till", "Klart. Handlingen är tillagd i begäran."),
     ("POST", r"/api/begaran/\d+/ta-bort", "Klart. Handlingen är borttagen ur begäran."),
     ("POST", r"/api/begaran/\d+/uppgifter", "Klart. Uppgifterna om begäran är sparade."),
-    ("POST", r"/api/begaran/\d+/expediera", "Klart. Begäran är expedierad."),
+    ("POST", r"/api/begaran/\d+/expediera", "Klart. Begäran är markerad som skickad."),
     ("POST", r"/api/begaran/\d+/skicka", "Klart. Svaret är sparat och klart att skicka."),
     ("POST", r"/api/begaran/\d+/ny-lank", "Klart. En ny länk är skapad. Den gamla fungerar inte längre."),
     ("POST", r"/api/begaran/\d+/aterkalla", "Klart. Länken är stängd."),
@@ -808,6 +813,48 @@ def ai_ko(conn, nu=None):
         minuter = (nu - d).total_seconds() / 60
         aldst = minuter if aldst is None else max(aldst, minuter)
     return {"antal": len(rader), "aldsta_min": int(aldst) if aldst is not None else None}
+
+
+def _sedan(minuter):
+    if minuter < 120:
+        return f"{minuter} minuter"
+    if minuter < 48 * 60:
+        return f"{minuter // 60} timmar"
+    return f"{minuter // (24 * 60)} dagar"
+
+
+def system_punkter(conn, now=None):
+    """Systemadministratörens punkter på Idag (S5e, docs/plan/2026-11-13_sex_beslut.md): e-posten, säkerhetskopian,
+    konton som inte är aktiverade och AI-stödet. [(text, länk, id)]. Billiga kontroller: Idag ska laddas snabbt."""
+    from . import backup, epost
+    ut = []
+    if not epost.installd():
+        ut.append(("Ställ in e-posten. Utan den skickas inga mejl: inga svar, inga inloggningskoder och inga anmälningar.",
+                   "/installningar#epost", "sys-epost"))
+    if not backup.varde(conn, "backup_mapp"):
+        ut.append(("Välj var säkerhetskopiorna ska sparas. Utan det tas ingen kopia.", "/sakerhetskopia", "sys-kopia"))
+    elif backup.schema_kor(conn) is False:
+        ut.append(("Säkerhetskopian tas inte av sig själv: schemat körs inte.", "/sakerhetskopia", "sys-kopia"))
+    else:
+        senaste = conn.execute("SELECT status FROM jobb ORDER BY id DESC LIMIT 1").fetchone()
+        if senaste and senaste[0] == "FEL":
+            ut.append(("Det senaste jobbet för säkerhetskopian misslyckades.", "/sakerhetskopia", "sys-kopia"))
+    # Inte aktiverat: länken är skickad men lösenordet inte hämtat, eller reservadressen saknas (samma som Användare).
+    n = conn.execute(
+        "SELECT COUNT(*) FROM anvandare a WHERE a.aktiv = 1 AND a.aktiverad_at IS NULL AND (a.losen_hash IS NOT NULL "
+        "OR EXISTS (SELECT 1 FROM aktivering k WHERE k.anvandare_id = a.id AND k.forbrukad_at IS NULL "
+        "AND k.gjord_for = 'LOSEN'))").fetchone()[0]
+    if n:
+        ut.append((f"{n} {'konto är inte aktiverat' if n == 1 else 'konton är inte aktiverade'} än. "
+                   "Se efter om personen behöver hjälp att logga in.", "/installningar#anvandare-sektion", "sys-konton"))
+    puls = ai_puls_minuter(conn)
+    if puls is None:
+        ut.append(("AI-stödet har inte hört av sig än. Nya handlingar får inga förslag. Starta AI-stödet.",
+                   "/installningar#grupp-ai", "sys-ai"))
+    elif puls > 10:
+        ut.append((f"AI-stödet har inte hört av sig på {_sedan(puls)}. Nya handlingar får inga förslag. "
+                   "Se efter att det är igång.", "/installningar#grupp-ai", "sys-ai"))
+    return ut
 
 
 def ai_puls_minuter(conn, nu=None):

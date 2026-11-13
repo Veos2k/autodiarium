@@ -249,9 +249,10 @@ def test_generell_expediering_stoppas_for_kanslig_begaran_med_epost(env):
     bid = _beslutad(client, db)
     logga_in(client, "ADMIN")
     _satt(db, "UPDATE begaran SET onskad_form = 'EPOST' WHERE id = ?", bid)
-    assert "Markera som expedierad" in _soup(client, f"/begaran/{bid}").select_one("#nu").get_text()
+    # Ändrat medvetet (S5a, docs/plan/2026-11-13_sex_beslut.md): knappen heter Markera som skickad, inte expedierad.
+    assert "Markera som skickad" in _soup(client, f"/begaran/{bid}").select_one("#nu").get_text()
     _gor_kanslig(db, bid)
-    assert "Markera som expedierad" not in _soup(client, f"/begaran/{bid}").select_one("#nu").get_text()
+    assert "Markera som skickad" not in _soup(client, f"/begaran/{bid}").select_one("#nu").get_text()
     r = _post(client, f"/api/begaran/{bid}/expediera")
     assert r.status_code == 409 and "e-post går inte" in r.json()["detail"].lower()
     assert rader(db, f"SELECT status FROM begaran WHERE id = {bid}") == "BESLUTAD"

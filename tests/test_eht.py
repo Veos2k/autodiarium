@@ -63,7 +63,9 @@ def test_e1_eht_hamnar_i_portalen(env):
     assert soup.find(id="instruktion") is None and soup.select_one(".rubrik-med-hjalp details.hjalp")
     hjalp = client.get("/api/sidhjalp", params={"sida": "/eht"})
     assert hjalp.status_code == 200 and "elevhälsoteamet" in hjalp.json()["sida"]["text"]
-    for lank in ("/sok", "/bladdra", "/skapa", "/statistik", "/wiki", "/hjalp", "/installningar"):
+    # Ändrat medvetet (S5c, docs/plan/2026-11-13_sex_beslut.md): /hjalp finns i menyn och leder till elevhälsans egen
+    # handbok (test_sex_beslut.test_s5c_...); den visar inget ur diariet.
+    for lank in ("/sok", "/bladdra", "/skapa", "/statistik", "/wiki", "/installningar"):
         assert not soup.find("a", href=lank), f"EHT ser en länk till {lank}"
 
 
@@ -79,7 +81,8 @@ def test_e1_ingen_diarievag_ar_oppen_for_eht(env):
     # Rundturen (2026-10-23) är personens egen och har inget ur diariet: EHT får sina egna steg (tests/test_tur.py).
     # Ändrat medvetet (analysen 2026-11-02, 3.1, godkänd av användaren 2026-11-03): /api/chat/steg säger bara vad
     # AI-stödet gör med personens egen fråga i chatten (EHT har chatten), inget ur diariet (tests/test_chatt_steg.py).
-    tillatna = {"/mitt-konto", "/loggut", "/tema.css", "/epost-verifiera", "/wiki", "/api/tur", "/api/chat/steg"}
+    # Ändrat medvetet (S5c): /hjalp skickar EHT till sin egen handbok, som inte har något ur diariet.
+    tillatna = {"/mitt-konto", "/loggut", "/tema.css", "/epost-verifiera", "/wiki", "/api/tur", "/api/chat/steg", "/hjalp"}
     oppna = []
     for vag in _get_vagar():
         if vag in tillatna or vag.startswith("/wiki/"):

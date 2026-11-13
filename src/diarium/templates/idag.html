@@ -6,6 +6,17 @@
 <section class="kort" id="att-gora" aria-labelledby="att-gora-rubrik">
 <h2 id="att-gora-rubrik">Väntar på dig</h2>
 <p class="ledtext">Det som du ska göra, efter din roll och det som är tilldelat dig. Det som är mest bråttom står först. Allt annat som pågår på skolan står längre ned.</p>
+{% if user.sysadmin %}
+{# Systemadministratören: systemets punkter, inte registratorns lista (S5e, docs/plan/2026-11-13_sex_beslut.md). #}
+<div class="att-gora-fas fas-yta att-gora-system" id="fas-system">
+    <h3>Systemet</h3>
+    {% if att_gora %}
+    <ul class="att-gora">
+    {% for p in att_gora %}<li><a href="{{ p.url }}">{{ p.text }}</a></li>{% endfor %}
+    </ul>
+    {% else %}<p class="tom-text">Systemet är i ordning: e-posten, säkerhetskopian, kontona och AI-stödet.</p>{% endif %}
+</div>
+{% else %}
 {% set FASLISTA = [("in", "Ta emot"), ("samla", "Samla handlingar"), ("prova", "Pröva och besluta"), ("skicka", "Skicka")] %}
 {# Överblick först (2026-10-11): arbetets fyra steg, utan antal (stora siffror tog fokus från 1-2-3-4, användaren 2026-10-11), i samma färger som på Begäran och Beslut.
    Under: bara de steg där något väntar. Ett klick på ett steg leder till dess lista. #}
@@ -45,6 +56,7 @@
 </div>
 {% endif %}
 <p class="knapprad"><small>Varje steg har sin färg, på alla sidor. Läs mer i <a href="/sa-arbetar-vi">Så arbetar vi</a>.</small></p>
+{% endif %}
 </section>
 {% if huvudman_lista is not none %}
 {# Rektorn (användaren 2026-10-24 kväll, som Att granska): kränkningar att anmäla till huvudmannen. #}

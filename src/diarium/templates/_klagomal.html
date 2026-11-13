@@ -9,8 +9,10 @@ Ett klagomål som styrelsen behöver behandla tas upp på ett styrelsemöte.</p>
 <ol class="klagomal-steg" aria-label="Stegen i klagomålet">
 {% for nyckel, text, vem, klar, datum in laget %}
     <li class="{{ 'klar' if klar else 'kvar' }}">
-        <span class="steg-text">{{ text }}</span>
-        <span class="steg-vem">{{ "styrelsen" if vem == "HUVUDMAN" else "rektorn" }}</span>
+        {# Rektorn ser sitt eget steg med "du" (användaren 2026-11-13: styrelsen ställer frågorna till rektorn). #}
+        {% set du = vem != "HUVUDMAN" and user and user.roll == "BESLUTSFATTARE" %}
+        <span class="steg-text">{{ "Ditt yttrande till styrelsen" if du and nyckel == "svar" else text }}</span>
+        <span class="steg-vem">{{ "styrelsen" if vem == "HUVUDMAN" else ("du" if du else "rektorn") }}</span>
         {% if datum %}<span class="steg-datum">{{ datum | dag }}</span>{% endif %}
     </li>
 {% endfor %}

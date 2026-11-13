@@ -19,6 +19,10 @@ def skicka_anmalan(client, data, andra=None):
     eht._mejla = fang
     try:
         r = client.post("/anmal", data=data)
+        # I demon utan e-postserver står länken på sidan i stället för i mejlet (S6, docs/plan/2026-11-13_sex_beslut.md).
+        m = re.search(r'id="anmal-demo-lank" href="(/anmal/bekrafta/[\w-]+)"', r.text) if r.status_code == 200 else None
+        if m and not lankar:
+            lankar.append(m.group(1))
         if r.status_code != 200 or not lankar:
             return r
         return client.post(lankar[-1], data={**data, **(andra or {})})

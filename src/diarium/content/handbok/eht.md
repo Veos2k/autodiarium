@@ -1,0 +1,58 @@
+# Handbok för elevhälsan
+
+Den här handboken är för dig som har rollen EHT: du arbetar i elevhälsoteamet. Du arbetar bara med elevärenden: kränkande behandling, frånvaro och elevhälsa. Resten av diariet ser du inte.
+
+## Din startsida: Elevärenden
+
+När du loggar in kommer du till **Elevärenden**. Överst står **Väntar på dig**: dina uppgifter, med det som är mest bråttom först. Klicka på en uppgift för att öppna den.
+
+Under står de ärenden som pågår. Där kan du också se:
+- **Ingen har tagit de här ärendena:** ärenden som har kommit in som en anmälan på webben, eller som registratorn har lagt upp. Klicka **Jag tar ärendet**. Då blir du ansvarig och får ärendetypens uppgifter, med datum räknade från i dag.
+- **Anmälaren hanterar själv:** enstaka kränkningar som läraren hanterar själv. AI-stödet frågar anmälaren efter det som saknas. Blir det allvarligt eller upprepat kommer ärendet till dig.
+- **Du är inbjuden till:** ärenden i diariet som rektorn har bjudit in dig till, till exempel ett klagomål. Du läser och lägger till anteckningar och filer.
+
+## Starta ett elevärende
+
+1. Öppna **Nytt elevärende** på startsidan.
+2. Välj vad det gäller.
+3. Skriv en rubrik utan namn. AI-stödet renskriver den.
+4. Välj eleven. Gäller det flera elever får varje elev ett eget ärende, av sekretesskäl.
+5. Klicka **Skapa elevärendet**. Uppgifterna läggs till av sig själva.
+
+Du kan också börja från en elev: sök fram eleven under **Sök**, öppna Elevkortet och starta ärendet där. Då blir eleven deltagare direkt.
+
+## Arbeta i ärendet
+
+- **Uppgifter:** klicka på en uppgift för att fylla i den. AI-stödet har ofta redan gjort ett förslag. Läs det och ändra det som är fel. Det som bara du vet, till exempel vad som sades i ett samtal, skriver du själv. När du klickar knappen längst ner sparas formuläret som en handling i ärendet.
+- **Deltagare:** skriv in eleven och andra som hör till ärendet. Namnen står bara här, aldrig i rubriken eller i anteckningarnas rubriker.
+- **Anteckningar:** skriv en anteckning efter varje samtal eller möte.
+- **Lägg till uppgiften:** lägg till det som ska göras, av vem och till vilken dag.
+
+Skolsköterskans och psykologens journaler finns inte i Autodiarium. De hör till patientdatalagen.
+
+## Anmälan till huvudmannen
+
+En allvarlig eller upprepad kränkning, eller en kränkning från någon i personalen, anmäler rektorn till huvudmannen, skyndsamt (skollagen 6 kap. 10 §). Rektorn gör det i ärendet med knappen **Skicka till huvudmannen**. Du behöver inte göra något, men säg till rektorn om du ser att det behövs. Huvudmannen ser vad det gäller, när det hände och hur långt skolan har kommit. Namn och vad som har hänt står bara i elevärendet.
+
+## Avsluta ärendet
+
+När allt är gjort skriver du vad som utreddes och vad som gjordes, och klickar **Avsluta ärendet**. Alla uppgifter ska vara gjorda först. Det är ett avslut, inte ett beslut. Ett beslut som går att överklaga fattar rektorn.
+
+När ärendet är avslutat byter diariet ut namnen mot Elev A, Personal A och så vidare.
+
+## Sök och statistik
+
+- **Sök:** sök på ärendenummer, elev, personal eller ett ord i handlingarna, eller klicka på en klass. Klicka på ett namn för att öppna Elevkortet.
+- **Statistik:** hur många ärenden det finns, per sort och per månad. Små tal visas inte, så att ingen kan pekas ut.
+
+## Planen mot kränkande behandling
+
+Länken **Plan mot kränkande behandling** står överst på Elevärenden. Planen ses över varje år, tillsammans med eleverna. Rektorn skriver den.
+
+## Hjälpchatten
+
+Klicka **Fråga AI** längst ner till höger. AI-stödet kan söka bland elevärendena, läsa ett ärende, formulera om en text och svara på frågor om lagen. Det gör inget förrän du klickar **Ja**. Det fattar inga beslut.
+
+## Mitt konto
+
+Klicka på ditt namn uppe till höger och välj **Mitt konto**. Där väljer du tema och datumformat, får ett nytt lösenord och kan logga ut på alla enheter.

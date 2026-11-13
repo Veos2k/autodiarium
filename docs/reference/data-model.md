@@ -43,6 +43,8 @@ The log contains personal data (names in `fore` and `efter`). It is kept like th
 
 `fts_handling` is an SQLite FTS5 table with each document's description and the text of all its files. Autodiarium maintains it
 itself (`service.fts_uppdatera`); `diarium-import` rebuilds it.
+`fts_handling_ord` is an FTS5 `fts5vocab` view of the words in `fts_handling`. It holds no data of its own. The search
+(`soklista.utoka`) uses it to find compound words: a word inside longer words, and the parts of a compound word.
 
 ## Tables
 

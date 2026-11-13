@@ -296,6 +296,24 @@ def visa_losenord(conn, rad):
     return l
 
 
+def byt_losenord(conn, anv_id, nuvarande, behall=None):
+    """Nytt lösenord från Mitt konto (S5b, docs/plan/2026-11-13_sex_beslut.md). Regeln från 2026-10-12 gäller: sex
+    slumpade ord, som visas en gång. Personen visar sitt nuvarande lösenord. Andra inloggningar avslutas, sessionen
+    `behall` fortsätter. Returnerar det nya lösenordet i klartext. LookupError: kontot har inget lösenord;
+    ValueError: fel lösenord. Ingen commit."""
+    rad = conn.execute("SELECT losen_hash FROM anvandare WHERE id = ? AND aktiv = 1", (anv_id,)).fetchone()
+    if not rad or not rad["losen_hash"]:
+        raise LookupError("Ditt konto har inget lösenord än. Be systemadministratören om en länk för att hämta ett.")
+    if not stammer_losenord(nuvarande or "", rad["losen_hash"]):
+        raise ValueError("Lösenordet stämmer inte. Skriv ditt nuvarande lösenord.")
+    l = slumpa_losenord()
+    from . import auth
+    auth.avsluta_alla(conn, anv_id, utom=behall)
+    conn.execute("UPDATE anvandare SET losen_hash = ? WHERE id = ?", (losen_hash(l), anv_id))
+    logg(conn, "ANVANDARE", "LOSENORD_BYTT", "anvandare", anv_id, aktor_id=str(anv_id))
+    return l
+
+
 def skicka_verifiering(conn, anv, vilken):
     """Kod och länk till en av adresserna, i samma mejl (spec 2 steg 8 och 10). Returen är koden i klartext."""
     from . import epost

@@ -1455,12 +1455,26 @@ def register_ui_routes(app):
             
             from .katalog import IHP
             processer = [{"kod": k, "namn": v["namn"]} for k, v in IHP.items()]
+            # En handling i taget, med Föregående och Nästa (S5f, docs/plan/2026-11-13_sex_beslut.md). Utan nr: den
+            # första som inte är bedömd i det här stickprovet.
+            bedomda = {r[0] for r in conn.execute(
+                "SELECT rad_id FROM audit_logg WHERE atgard = 'BEDOMNING' AND tabell = 'handling' AND orsak LIKE ?",
+                (f"seed={seed} %",))}
+            for h in stickprov:
+                h["bedomd"] = str(h["id"]) in bedomda
+            nr = heltal(qp.get("nr"), 0, 0, len(stickprov))
+            if not nr:
+                nr = next((k for k, h in enumerate(stickprov, 1) if not h["bedomd"]), 1)
+            from urllib.parse import urlencode
+            lank = lambda n: "/granskning?" + urlencode({"fran": fran, "till": till, "antal": antal,  # noqa: E731
+                                                          "process": process, "seed": seed, "nr": n})
             
             html = render_template("granskning.html", {
                 "active": "granskning", "user": user,
                 "fran": fran, "till": till, "antal": antal, "process": process,
                 "stickprov": stickprov, "antal_totalt": len(alla_ids),
                 "seed": seed, "processer": processer, "portal": portal,
+                "nr": nr, "lank": lank,
             })
             return Response(html, media_type="text/html")
         finally:
@@ -1478,6 +1492,12 @@ def register_ui_routes(app):
         handling_id = form.get("handling_id")
         seed = form.get("seed", "")
         kommentar = form.get("kommentar", "").strip()
+        # Tillbaka till samma stickprov, nästa handling (S5f). Förut gick perioden och antalet förlorade.
+        f = lambda k: str(form.get(k) or "")  # noqa: E731
+        nr = heltal(f("nr"), 0, 0, 1000)
+        nasta = {"fran": f("fran"), "till": f("till"), "antal": f("antal"), "process": f("process"), "seed": seed}
+        if nr:
+            nasta["nr"] = min(nr + 1, heltal(f("antal"), nr, 1, 1000))
         
         conn = get_db()
         try:
@@ -1494,8 +1514,10 @@ def register_ui_routes(app):
             # Redirect tillbaka till granskningssidan
             from urllib.parse import urlencode
             from fastapi.responses import RedirectResponse  # genomgången 2026-11-04: importen saknades (NameError, 500)
-            params = urlencode({"fran": "", "till": "", "antal": "", "seed": seed})
-            return RedirectResponse(f"/granskning?{params}", status_code=303)
+            url = "/granskning?" + urlencode({k: v for k, v in nasta.items() if v != ""})
+            if request.headers.get("HX-Request"):  # htmx: hela sidan byts, inte bara formuläret
+                return Response(status_code=204, headers={"HX-Redirect": url})
+            return RedirectResponse(url, status_code=303)
         finally:
             conn.close()
 
@@ -3188,7 +3210,8 @@ def register_ui_routes(app):
             with open(os.path.join(CONTENT_DIR, "teman.json"), encoding="utf-8") as fh:
                 teman = json.load(fh)
             # Hämta användarens spara val
-            row = conn.execute("SELECT tema, rorelse, datumformat, epost, epost_ny, epost_paminn FROM anvandare WHERE id = ?",
+            row = conn.execute("SELECT tema, rorelse, datumformat, epost, epost_ny, epost_paminn, "
+                               "losen_hash IS NOT NULL AS har_losen FROM anvandare WHERE id = ?",
                                (user["id"],)).fetchone()
             from . import epost as _epost
             notiser = {"ny": bool(row["epost_ny"]), "paminn": bool(row["epost_paminn"]), "adress": row["epost"] or "",
@@ -3208,6 +3231,7 @@ def register_ui_routes(app):
             "notiser": notiser,
             "valt_datumformat": valt_datumformat,
             "datumformater": df.FORMAT,
+            "har_losen": bool(row["har_losen"]),
         })
         return Response(html, media_type="text/html")
 
@@ -3404,6 +3428,8 @@ def register_ui_routes(app):
             "Content-Disposition": f"inline; filename*=UTF-8''{quote(namn)}", "Cache-Control": "no-store",
             "X-Robots-Tag": "noindex"})
 
+    ROLL_HANDBOK = {"EHT": "eht", "HUVUDMAN": "huvudman"}
+
     @app.get("/hjalp")
     async def hjalp_index(request: Request):
         # Publik sida: utan inloggning visas bara externa.
@@ -3411,6 +3437,9 @@ def register_ui_routes(app):
         from .katalog import CONTENT_DIR
         user = get_user(request)
         inloggad = user is not None
+        # Elevhälsan och huvudmannen har en egen handbok, och bara den (S5c, docs/plan/2026-11-13_sex_beslut.md).
+        if user and user["roll"] in ROLL_HANDBOK:
+            return Response(status_code=303, headers={"Location": f"/hjalp/handbok/{ROLL_HANDBOK[user['roll']]}"})
 
         section_titlar = {
             "handbok": "Handböcker",

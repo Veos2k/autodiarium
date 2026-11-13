@@ -75,5 +75,11 @@ har vanlig storlek; knappen heter "Rektorn har lämnat yttrandet" hos registrato
 | S2 | gjort | test_sex_beslut.py (s2) | – (CSV) |
 | S3 | gjort: S3a–S3d | test_sex_beslut.py (s3); test_klagomal_roller "Ändrat medvetet" | ja, /arenden/16 som registratorn och rektorn (2026-11-13) |
 | S4 | gjort | test_sex_beslut.py (s4); fem tester "Ändrat medvetet" (303 → 403) | ja, texten kontrollerad |
-| S5a–f | planerad | | |
-| S6 | planerad | | |
+| S3 tilltal | gjort: rektorn ser "Ditt svar", "Styrelsen har ställt frågorna till dig" och i steglistan "Ditt yttrande till styrelsen – du" (användaren 2026-11-13) | test_sex_beslut.py | ja |
+| S5a | gjort: "Skicka svaret" / "Spara och avsluta"; "Svaret skickades" i stället för "expedierad" | test_sex_beslut.py; test_utlamning, test_ux_svep "Ändrat medvetet" | ja (Beslut-kortet) |
+| S5b | gjort: Mitt konto, Lösenord, sex slumpade ord en gång, andra inloggningar avslutas. Svaret har X-Ingen-Omladdning: förut laddade app.js om sidan och lösenordet försvann (hittat i den visuella kontrollen) | test_sex_beslut.py | ja |
+| S5c | gjort: handbok/eht.md och handbok/huvudman.md, Hjälp i menyn leder till den egna; Tillbaka leder till startsidan | test_sex_beslut.py; test_eht "Ändrat medvetet" | ja |
+| S5d | gjort: soklista.utoka, fts_handling_ord (fts5vocab); en fråga för delarna | test_sex_beslut.py; test_sok_fragor grön | – (sök) |
+| S5e | gjort: guide.system_punkter; Idag visar blocket Systemet för systemadministratören | test_sex_beslut.py (s5e x2) | ja, som systemadministratören |
+| S5f | gjort: listan och en handling i taget, Föregående/Nästa, Spara går till nästa; perioden försvinner inte längre efter Spara | test_sex_beslut.py | ja, som revisorn |
+| S6 | gjort: eht_utkast.skapa(mejla=False) bara när DIARIUM_DEMO=1 och ingen e-postserver | test_sex_beslut.py (drift 503, demo länk) | ja, /anmal i förhandsvisningen |

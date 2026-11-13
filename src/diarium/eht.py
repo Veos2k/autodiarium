@@ -4,6 +4,7 @@ Vägarna ligger under /eht och /api/eht, så att EHT-grinden (auth.EHT_VAGAR) sl
 Rektorn (BESLUTSFATTARE) och elevhälsoteamet (EHT) arbetar här; ingen annan roll (E1).
 """
 import json
+import os
 import sys
 import re
 from datetime import date, datetime, timedelta
@@ -1709,13 +1710,18 @@ def register(app):
             if fel:
                 return _anmal_sida(request, conn, v, fel, falt, 400)
             _ANMAL_SENASTE[ip] = senaste + [t]
-            mejlfel, _ = eht_utkast.skapa(conn, v)
+            # Demon har ingen e-postserver: länken visas på sidan i stället (S6, docs/plan/2026-11-13_sex_beslut.md).
+            # I drift ändras inget: utan e-post går anmälan inte att skicka.
+            from . import epost
+            demo = os.environ.get("DIARIUM_DEMO") == "1" and not epost.installd()
+            mejlfel, token = eht_utkast.skapa(conn, v, mejla=not demo)
             if mejlfel:
                 return _anmal_sida(request, conn, v, "Mejlet med länken kunde inte skickas. Försök igen om en stund, eller "
                                    "kontakta elevhälsan direkt.", None, 503)
         finally:
             conn.close()
-        return _anmal_klar({"verifiera": True, "epost": v["epost"], "timmar": eht_utkast.GILTIG_TIMMAR})
+        return _anmal_klar({"verifiera": True, "epost": v["epost"], "timmar": eht_utkast.GILTIG_TIMMAR,
+                            "demo_lank": f"/anmal/bekrafta/{token}" if demo else None})
 
     @app.get("/anmal/bekrafta/{token}")
     async def anmal_bekrafta_sida(request: Request, token: str):

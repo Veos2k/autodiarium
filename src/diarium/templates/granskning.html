@@ -27,10 +27,26 @@
 {% set CHECKS = ["Registrerad utan dröjsmål", "Rätt process enligt informationshanteringsplanen", "Rimlig sekretessmarkering",
                  "Beskrivningen röjer inget sekretessbelagt", "Visningen i Öppet diarium stämmer", "Maskningen täcker det som ska döljas",
                  "Gallrad enligt informationshanteringsplanen (om gallrad)"] %}
-{% for h in stickprov %}
+{# Listan visar raderna; granskningen görs på en handling åt gången (S5f, docs/plan/2026-11-13_sex_beslut.md). #}
+<div class="tabellram">
+<table id="stickprov-lista" class="kortlista">
+    <caption class="visually-hidden">Handlingarna i stickprovet</caption>
+    <thead><tr><th scope="col">Nr</th><th scope="col">Handling</th><th scope="col">Beskrivning</th><th scope="col">Bedömd</th></tr></thead>
+    <tbody>
+    {% for h in stickprov %}
+    <tr{% if loop.index == nr %} aria-current="true" class="aktuell"{% endif %}><td>{{ loop.index }}</td>
+        <td><a href="{{ lank(loop.index) }}">{{ h.lopnr or ("Handling " ~ h.id) }}</a></td>
+        <td>{{ h.beskrivning or "–" }}</td>
+        <td>{% if h.bedomd %}<span class="badge badge-ok">Bedömd</span>{% else %}–{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+{% set h = stickprov[nr - 1] %}
 {% set lagrum = (h.sekretess_lagrum or "[]") | fran_json %}
 <section class="kort granskning-item" aria-labelledby="g-{{ h.id }}">
-    <h3 id="g-{{ h.id }}"><span class="steg-nr" aria-hidden="true">{{ loop.index }}</span> <a href="/handlingar/{{ h.id }}">{{ h.lopnr or ("Handling " ~ h.id) }}</a></h3>
+    <p class="ledtext">Handling {{ nr }} av {{ stickprov | length }}{% if h.bedomd %} <span class="badge badge-ok">Bedömd</span>{% endif %}</p>
+    <h3 id="g-{{ h.id }}"><span class="steg-nr" aria-hidden="true">{{ nr }}</span> <a href="/handlingar/{{ h.id }}">{{ h.lopnr or ("Handling " ~ h.id) }}</a></h3>
     <div class="granskning-jamforelse">
         <div>
             <h4>I diariet</h4>
@@ -61,6 +77,11 @@
     <form method="post" action="/granskning/spara" hx-post="/granskning/spara" hx-disabled-elt="find button" class="granskning-checklista">
         <input type="hidden" name="handling_id" value="{{ h.id }}">
         <input type="hidden" name="seed" value="{{ seed }}">
+        <input type="hidden" name="fran" value="{{ fran }}">
+        <input type="hidden" name="till" value="{{ till }}">
+        <input type="hidden" name="antal" value="{{ antal }}">
+        <input type="hidden" name="process" value="{{ process }}">
+        <input type="hidden" name="nr" value="{{ nr }}">
         <table>
             <caption class="visually-hidden">Kontrollpunkter för {{ h.lopnr or h.id }}</caption>
             <thead><tr><th scope="col">Kontroll</th><th scope="col" class="val">OK</th><th scope="col" class="val">Avvikelse</th><th scope="col" class="val">Ej relevant</th></tr></thead>
@@ -76,10 +97,13 @@
         <div class="form-row"><label for="kommentar_{{ h.id }}">Kommentar</label>
             <textarea id="kommentar_{{ h.id }}" name="kommentar" rows="2" aria-describedby="kommentar-tips-{{ h.id }}"></textarea>
             <small id="kommentar-tips-{{ h.id }}">Beskriv avvikelsen. Skriv inga personuppgifter.</small></div>
-        <p class="knapprad"><button type="submit">Spara bedömningen</button></p>
+        <p class="knapprad"><button type="submit">Spara bedömningen{% if nr < stickprov | length %} och gå till nästa{% endif %}</button></p>
     </form>
+    <nav class="stickprov-nav knapprad" aria-label="Handlingarna i stickprovet">
+        {% if nr > 1 %}<a class="knapp sekundar" href="{{ lank(nr - 1) }}">Föregående</a>{% endif %}
+        {% if nr < stickprov | length %}<a class="knapp sekundar" href="{{ lank(nr + 1) }}">Nästa</a>{% endif %}
+    </nav>
 </section>
-{% endfor %}
 {% elif meddelande %}
 <p class="tom-text">{{ meddelande }}</p>
 {% endif %}

@@ -3086,6 +3086,39 @@ async def konto_datumformat(request: Request):
     return resp
 
 
+@app.post("/api/konto/nytt-losenord")
+async def konto_nytt_losenord(request: Request):
+    """Ett nytt lösenord, när personen visar sitt nuvarande (S5b). Svaret visar det en gång och sparas inte."""
+    from html import escape
+    from . import konto
+    from .auth import SPARR
+    user = get_user(request)
+    form = await request.form()
+    nyckel = f"losen:{user['id']}"  # samma spärr som inloggningen, per konto
+    kvar = SPARR.spärrad(nyckel)
+    if kvar:
+        raise HTTPException(429, f"För många felaktiga försök. Vänta {max(1, kvar // 60)} minuter och försök igen.")
+    conn = get_db()
+    try:
+        try:
+            with conn:
+                nytt = konto.byt_losenord(conn, user["id"], str(form.get("nuvarande", "")),
+                                          behall=request.cookies.get("token"))
+        except LookupError as e:
+            raise HTTPException(409, str(e))
+        except ValueError as e:
+            SPARR.misslyckad(nyckel)
+            raise HTTPException(400, str(e), headers={"X-Fel-Falt": "nuvarande"})
+    finally:
+        conn.close()
+    SPARR.lyckad(nyckel)
+    html = (f'<p class="notis klar" role="status">Ditt nya lösenord: <strong><code id="nytt-losenord">{escape(nytt)}'
+            '</code></strong></p><p>Skriv upp det nu. Det visas inte igen. Andra inloggningar är avslutade. '
+            'Du är fortfarande inloggad här.</p>')
+    # Ingen omladdning efteråt (app.js): lösenordet visas bara här, en gång.
+    return Response(html, media_type="text/html", headers={"Cache-Control": "no-store", "X-Ingen-Omladdning": "1"})
+
+
 @app.post("/api/konto/loggut-overallt")
 async def konto_loggut_overallt(request: Request):
     """Logga ut användaren från alla enheter, inklusive denna."""

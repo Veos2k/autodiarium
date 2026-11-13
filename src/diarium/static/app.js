@@ -80,7 +80,9 @@ const autospara = el => el && el.closest && el.closest('form[data-autospara]');
 document.body.addEventListener('htmx:beforeSwap', e => {
     // En GET byter bara ut sin egen del av sidan (till exempel ett jobb eller AI-stödets läge som frågar om och om igen).
     const get = (e.detail.requestConfig || {}).verb === 'get';
-    e.detail.shouldSwap = (!!autospara(e.detail.elt) || get) && e.detail.xhr.status < 400;
+    // Ett svar med X-Ingen-Omladdning visar något en gång (ett nytt lösenord, S5b): det ska in i sidan.
+    const visa = !!e.detail.xhr.getResponseHeader('X-Ingen-Omladdning');
+    e.detail.shouldSwap = (!!autospara(e.detail.elt) || get || visa) && e.detail.xhr.status < 400;
 });
 
 // AI-stödet har föreslagit uppgifterna i en handling (se _ai_lage.html). Visa dem direkt, om man inte redan har
@@ -431,6 +433,8 @@ document.body.addEventListener('htmx:afterRequest', e => {
         // Sidan laddas om först när svaret ber om det (HX-Refresh), annars skulle den blinka och fälla ihop allt.
         if ((e.detail.requestConfig || {}).verb === 'get' && !x.getResponseHeader('HX-Refresh')) return;
         if (autospara(el) && !x.getResponseHeader('HX-Refresh')) return;
+        // Svaret visar något som bara visas en gång (ett nytt lösenord, S5b): en omladdning skulle sudda ut det.
+        if (x.getResponseHeader('X-Ingen-Omladdning')) return;
         const dit = x.getResponseHeader('HX-Redirect');
         if (dit) {
             // Samma sida med bara ett nytt #ankare laddas inte om av webbläsaren. Då blev sidan stående med

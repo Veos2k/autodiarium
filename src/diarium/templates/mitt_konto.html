@@ -107,6 +107,21 @@
 </form>
 </details>
 
+<details class="installning" id="losenord">
+<summary><h2>Lösenord</h2></summary>
+{# S5b (docs/plan/2026-11-13_sex_beslut.md): lösenordet är sex slumpade ord och visas en gång (regeln 2026-10-12). #}
+{% if not har_losen %}<p>Ditt konto har inget lösenord. Du loggar in på ett annat sätt. Behöver du ett lösenord: be systemadministratören om en länk.</p>
+{% else %}<p>Vill du ha ett nytt lösenord? Skriv ditt nuvarande lösenord. Du får sex nya ord, som visas en gång. Andra inloggningar avslutas.</p>
+<form hx-post="/api/konto/nytt-losenord" hx-target="#losenord-svar" hx-disabled-elt="find button" data-kraver-inmatning>
+    <div class="form-row"><label for="nuvarande">Ditt nuvarande lösenord</label>
+        <input type="password" id="nuvarande" name="nuvarande" autocomplete="current-password" required></div>
+    <p class="knapprad"><button type="submit">Ge mig ett nytt lösenord</button></p>
+</form>
+<div id="losenord-svar" aria-live="polite"></div>
+<p><small>Har du glömt lösenordet? Logga ut och klicka <strong>Glömt lösenordet?</strong> på inloggningssidan.</small></p>
+{% endif %}
+</details>
+
 <details class="installning" id="inloggningar">
 <summary><h2>Inloggningar</h2></summary>
 <p>Har du loggat in på en annan dator och glömt att logga ut? Då kan du logga ut överallt.</p>

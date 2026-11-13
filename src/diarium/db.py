@@ -249,6 +249,8 @@ CREATE VIRTUAL TABLE IF NOT EXISTS fts_handling USING fts5(
     beskrivning,
     extraherad_text
 );
+-- Orden i sökindexet, för sökning i sammansatta ord (S5d, docs/plan/2026-11-13_sex_beslut.md). Ingen egen data.
+CREATE VIRTUAL TABLE IF NOT EXISTS fts_handling_ord USING fts5vocab(fts_handling, 'row');
 
 -- Notis tabell (inre larm)
 CREATE TABLE IF NOT EXISTS notis (

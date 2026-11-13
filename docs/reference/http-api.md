@@ -109,8 +109,8 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `GET` | `/sok.csv` | logged in (REVISOR reads) | The search result as CSV (logged) |
 | `GET` | `/statistik` | REVISOR, BESLUTSFATTARE, SYSADMIN | Aggregated statistics and charts (no personal data). Query: `skala` (vecka/manad/kvartal/lasar/ar), `fran`, `till` (ISO dates) |
 | `GET` | `/statistik/export` | REVISOR, BESLUTSFATTARE, SYSADMIN | Download everything the page shows for the same selection: key figures, every section with its chart and tables (`statistik_rapport.py`). Query: `format` (xlsx: one sheet per section with the chart; csv; pdf; pptx: one slide per section; json: the report plus the raw measures under `matt`; svg/png: all charts in one image), `skala`, `fran`, `till`. Unknown format: 400 |
-| `GET` | `/granskning` | REVISOR | Stickprov-granskning: drag ett slumpmässigt stickprov av handlingar för granskning. Query: `fran`, `till`, `antal`, `process`, `seed` |
-| `POST` | `/granskning/spara` | REVISOR | Spara granskningsbedömning som audit_logg-rader |
+| `GET` | `/granskning` | REVISOR | Stickprov-granskning: drag ett slumpmässigt stickprov av handlingar för granskning, en handling i taget. Query: `fran`, `till`, `antal`, `process`, `seed`, `nr` (vilken handling; utan nr den första som inte är bedömd) |
+| `POST` | `/granskning/spara` | REVISOR | Spara granskningsbedömning som audit_logg-rader. Leder till nästa handling i samma stickprov (`HX-Redirect`, annars 303) |
 | `GET` | `/gallring` | ADMIN, BESLUTSFATTARE | Documents that may be culled now (retention passed, seven years, not in an open request, not restricted), and culls done |
 | `POST` | `/api/gallring` | ADMIN, BESLUTSFATTARE with delegation (`kan_besluta`) | Cull the chosen documents (`handling_id` repeated, `bekraftar=1`, step-up for programs). Needs the signed board decision `beslut_gallring`; saves a `beslut` row (typ `GALLRING`) and calls `service.gallra` |
 | `GET` | `/granskning/export` | REVISOR | Exportera granskningsrapport som CSV |
@@ -310,6 +310,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/arenden/{id}/lank/{lank_id}/ta-bort` | ADMIN | Remove a related link |
 | `POST` | `/api/konto/datumformat` | logged in | Save my date format |
 | `POST` | `/api/konto/loggut-overallt` | logged in | Log me out everywhere |
+| `POST` | `/api/konto/nytt-losenord` | logged in | `nuvarande`: a new six-word password, shown once in the reply (`no-store`). Other sessions end, this one stays. 400 wrong password (`X-Fel-Falt: nuvarande`), 409 no password yet, 429 after too many tries (S5b) |
 | `GET` | `/eht/statistik` | EHT, BESLUTSFATTARE | Statistics for student health, most important first: the situation now, the legal steps in time, new cases per type (vs the same period one year earlier) and per period, where and how (from Dokumentera vad som hände, formerly Informera rektorn), per class, time to close. `?skala=` (vecka/manad/kvartal/lasar/ar), `fran`, `till` (ISO dates; default: from 1 July of this school year to today), as on `/statistik`; filters `?ak=8&klass=8A&kon=FLICKA` (repeat a key for "or"; different keys combine with "and"). Warns when fewer than 5 cases match. Counts only, no names (`eht_statistik.py`) |
 | `GET` | `/eht/statistik/export` | EHT, BESLUTSFATTARE | Download everything `/eht/statistik` shows for the same query (period, scale and filters), in the formats of `/statistik/export`. Counts only |
 | `GET` | `/api/tur` | logged in | The guided tour for the user's role (`tur.py`): `{roll, steg: [{sida, mal, rubrik, text}]}`. Read by the tour engine in `app.js` |

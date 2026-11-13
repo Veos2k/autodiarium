@@ -6,10 +6,19 @@
 {# Användaren 2026-11-01: e-posten verifieras efter Skicka (eht_utkast). Inget är en handling förrän anmälaren skickar
    från länken. #}
 <section class="kort eht-sektion fas-ram fas-in anmal-enkel" id="anmal-verifiera" aria-labelledby="verifiera-rubrik">
+{% if demo_lank %}
+{# Demon har ingen e-postserver (S6, docs/plan/2026-11-13_sex_beslut.md). I drift kommer länken bara med e-post. #}
+<h2 id="verifiera-rubrik">Öppna länken</h2>
+<p class="notis" role="note">Det här är en demo utan e-postserver. I drift kommer länken med e-post till
+<strong>{{ epost }}</strong>, så att skolan vet att adressen är din. Här står den på sidan i stället.</p>
+<p><a class="knapp" id="anmal-demo-lank" href="{{ demo_lank }}">Öppna länken</a></p>
+<p>Länken gäller i {{ timmar }} timmar. Skolan sparar ingenting förrän du har skickat anmälan från länken.</p>
+{% else %}
 <h2 id="verifiera-rubrik">Öppna länken i mejlet</h2>
 <p>Vi har skickat ett mejl till <strong>{{ epost }}</strong>. Öppna länken i mejlet inom {{ timmar }} timmar. Då ser du
 anmälan igen och skickar den, som den är eller med ändringar.</p>
 <p>Skolan sparar ingenting förrän du har skickat anmälan från länken. Hittar du inte mejlet, titta i skräpposten.</p>
+{% endif %}
 <p><a href="/anmal">Skrev du fel adress? Börja om</a></p>
 </section>
 {% elif ogiltig %}

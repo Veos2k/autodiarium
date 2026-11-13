@@ -26,9 +26,10 @@ def _hash(token):
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def skapa(conn, v):
+def skapa(conn, v, mejla=True):
     """Spara formuläret och mejla länken. Returnerar (felet från e-postservern eller None, länkens kod). Går mejlet
-    inte att skicka tas utkastet bort."""
+    inte att skicka tas utkastet bort. mejla=False: bara i demon utan e-postserver, där sidan visar länken (S6,
+    docs/plan/2026-11-13_sex_beslut.md)."""
     from .db import logg
     from .eht import _lank, _mejla
     token = secrets.token_urlsafe(32)
@@ -38,6 +39,8 @@ def skapa(conn, v):
                            (_hash(token), v["epost"], json.dumps(v, ensure_ascii=False), nu.isoformat(timespec="seconds"),
                             (nu + timedelta(hours=GILTIG_TIMMAR)).isoformat(timespec="seconds")))
         logg(conn, "SYSTEM", "CREATE", "anmal_utkast", cur.lastrowid, kanal="WEBB")
+    if not mejla:
+        return None, token
     fel = _mejla(v["epost"], BEKRAFTA_AMNE,
                  "Hej!\n\nDu har skrivit en anmälan till elevhälsan. Öppna länken för att visa att e-postadressen är din. "
                  "Sedan skickar du anmälan, som den är eller med ändringar:\n\n"

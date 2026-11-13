@@ -3,14 +3,16 @@
 <details class="installning" id="klagomal-fragor"{% if rektor_tur or (far_rektor and not far_styrelse and k.fragor) %} open{% endif %}>
 <summary><h3>{% if rektor_tur %}Steg {{ steg_nr.svar }}: Ditt yttrande till styrelsen{% else %}Frågor till rektor{% endif %}</h3></summary>
 {% if rektor_tur %}<p class="notis info" role="status">Styrelsen vill ha ditt yttrande{% if k.yttrande_senast %} senast {{ k.yttrande_senast | dag }}{% endif %}. Svara på frågorna och klicka <strong>Yttrandet är klart</strong>.</p>{% endif %}
-<p>Styrelsen ställer frågorna. De numreras a, b, c … och rektorn svarar på dem i yttrandet till styrelsen.</p>
+{# Rektorn läser i andra person: frågorna är ställda till hen (användaren 2026-11-13). #}
+{% if user.roll == "BESLUTSFATTARE" %}<p>Styrelsen har ställt frågorna till dig. Svara på varje fråga. Svaren blir ditt yttrande till styrelsen.</p>
+{% else %}<p>Styrelsen ställer frågorna. De numreras a, b, c … och rektorn svarar på dem i yttrandet till styrelsen.</p>{% endif %}
 {% if k.fragor %}
 <ul class="klagomal-fragor">
 {% for f in k.fragor %}
     <li><strong>{{ f.nr }}.</strong> {{ f.text }}
         {% if far_rektor %}
         <form hx-post="/api/klagomal/{{ arende_id }}/fraga/{{ f.id }}/svar" hx-disabled-elt="find button[type=submit]" class="klagomal-svar">
-            <label for="sv-{{ f.id }}">Rektorns svar</label>
+            <label for="sv-{{ f.id }}">{{ "Ditt svar" if user.roll == "BESLUTSFATTARE" else "Rektorns svar" }}</label>
             <textarea id="sv-{{ f.id }}" name="svar" rows="2" maxlength="2000">{{ f.svar or "" }}</textarea>
             {# Spara och Ta bort på samma rad (skärmbilden 2026-11-13). #}
             <span class="knapprad"><button type="submit" class="sekundar liten">Spara svaret</button>
