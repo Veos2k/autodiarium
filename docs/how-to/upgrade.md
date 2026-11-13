@@ -6,19 +6,42 @@ while the services restart, for a few seconds.
 
 Upgrade outside working hours, and not while a backup job runs (by default at 02:00 and on Sundays at 03:30).
 
+**Install released versions only.** A release is a git tag such as `v2026.11.13` (a second release on the same day
+is `v2026.11.13.2`). A version is tagged only after the whole test suite passes and the change has been checked on
+the demo. The branch `master` can hold changes that are not released yet: do not install from it.
+
+## The quick way
+
+```bash
+sudo install -m 755 /opt/diarium/deploy/diarium-uppdatera /usr/local/sbin/diarium-uppdatera   # once
+sudo diarium-uppdatera --lista        # the versions, newest first
+sudo diarium-uppdatera                # update to the newest version
+sudo diarium-uppdatera v2026.11.13    # or to a given version (also an older one: that is how you go back)
+```
+
+The command does steps 2, 3, 5 and 6 below: a backup (it stops if the backup fails), the new version, the libraries,
+a restart of the services that are enabled, and a check of `/halsa`. It prints the version you had, so that you can
+go back. When files in `deploy/` changed, it lists them: then do step 4 by hand. Read what changed (step 1) first.
+
+If the web server does not listen on `127.0.0.1:8000`, set `DIARIUM_HALSA_URL` for the check, for example
+`sudo DIARIUM_HALSA_URL=http://10.0.0.5:8000/halsa diarium-uppdatera`.
+
+The steps below do the same by hand.
+
 ## Step 1: Read what changed
 
 ```bash
 cd /opt/diarium
-sudo git rev-parse --short HEAD
-sudo git fetch
-sudo git log --oneline HEAD..origin/master
-sudo git diff --stat HEAD origin/master -- deploy/
+sudo git describe --tags --always
+sudo git fetch --tags
+sudo git tag -l 'v*' --sort=-v:refname | head -n 5
+sudo git log --oneline HEAD..<new version>
+sudo git diff --stat HEAD <new version> -- deploy/
 ```
 
 Run `git` with `sudo`: the code belongs to root, and git refuses to work in another user's folder.
 
-- `git rev-parse` prints the version you have now. **Write it down.** You need it if you go back.
+- `git describe` prints the version you have now. **Write it down.** You need it if you go back.
 - `git log` lists the new changes. The commit messages are in Swedish.
 - `git diff` shows changes to the files in `deploy/`: the systemd units, the example settings and the Caddy
   example. If something changed there, you do step 4.
@@ -37,12 +60,12 @@ The copy goes to the backup folder chosen on the page. The answer shows `"ok": t
 
 ```bash
 cd /opt/diarium
-sudo git pull --ff-only
+sudo git checkout --detach <new version>
 sudo env UV_PYTHON_INSTALL_DIR=/opt/diarium-python uv sync --no-dev --frozen
 ```
 
-`--ff-only` stops if the code folder has local changes. Do not edit files in `/opt/diarium`; put settings in
-`/etc/diarium/diarium.env`.
+`git checkout` stops if the code folder has local changes. Do not edit files in `/opt/diarium`; put settings in
+`/etc/diarium/diarium.env`, and changes to the services in drop-in files (`sudo systemctl edit diarium-web`).
 
 ## Step 4: Update changed service files (only if `deploy/` changed)
 
@@ -91,7 +114,8 @@ The older version usually works with the updated database, because upgrades only
 does not, restore the copy from step 2 as described in [Back up and restore](backup-restore.md). Work done after the
 copy must then be registered again.
 
-To go back to the newest version later: `sudo git checkout master` and continue from step 3.
+To go back to the newest version later: `sudo diarium-uppdatera`, or check out the newest tag and continue from
+step 3.
 
 <details>
 <summary><strong>Notes for experienced administrators</strong></summary>

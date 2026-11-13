@@ -7,7 +7,7 @@
 set -e
 if [ -z "$1" ] || [ "$1" = "-h" ] || [ "$1" = "--help" ]; then
     echo "Usage: sudo diarium <command> [options]"
-    echo "Commands: init verifiera sakerhetskopia export import earkiv mcp agent watch"
+    echo "Commands: init verifiera sakerhetskopia export import earkiv konto mcp agent watch"
     exit 0
 fi
 kommando="/opt/diarium/.venv/bin/diarium-$1"

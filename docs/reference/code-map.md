@@ -12,7 +12,7 @@ src/diarium/            the application (Python package)
   content/              texts that are data: handbooks, law wiki, templates, the AI's instructions, themes, tags
 tests/                  pytest tests, the demo data (seed_demo.py) and the end-to-end test with a real model
 docs/                   this documentation, the law sources the wiki is written from, research notes
-deploy/                 systemd units, example settings, Caddy example, the helper `diarium`
+deploy/                 systemd units, example settings, Caddy example, the helpers `diarium` and `diarium-uppdatera`
 pyproject.toml, uv.lock the package, its commands and the exact library versions
 ```
 

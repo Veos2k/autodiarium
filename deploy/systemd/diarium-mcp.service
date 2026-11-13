@@ -7,7 +7,7 @@ User=diarium
 Group=diarium
 EnvironmentFile=/etc/diarium/diarium.env
 WorkingDirectory=/var/lib/diarium
-# Listens on 127.0.0.1 only (port DIARIUM_MCP_PORT, default 8765) and needs the MCP key.
+# Listens on 127.0.0.1 (DIARIUM_MCP_HOST, port DIARIUM_MCP_PORT, default 8765) and needs an MCP key.
 ExecStart=/opt/diarium/.venv/bin/diarium-mcp
 Restart=on-failure
 RestartSec=5

@@ -38,9 +38,13 @@ The simplest is to give all programs the same file.
 | Variable | Default | Read by | Meaning |
 |---|---|---|---|
 | `LOCAL_LLM_URL` | `http://127.0.0.1:8080` | web, agent | The language model server (OpenAI-compatible API). |
+| `LOCAL_LLM_KEY` | – | web, agent | An API key for the model server, sent as `Authorization: Bearer`. Only needed when the server asks for one, for example a server that other agents share. |
+| `LOCAL_LLM_MODEL` | `local` | web, agent | The model name that Autodiarium sends. Set it when the model server checks the name (vLLM, or a server with several models). |
 | `DIARIUM_MCP_TOKEN` | – | agent | The MCP key from `diarium-init`. Required by the agent. |
 | `MCP_SERVER_URL` | `http://127.0.0.1:8765/mcp` | agent | Where the agent finds the MCP server. |
-| `DIARIUM_MCP_PORT` | `8765` | mcp | The MCP server's port. It always listens on `127.0.0.1`. |
+| `DIARIUM_MCP_PORT` | `8765` | mcp | The MCP server's port. |
+| `DIARIUM_MCP_HOST` | `127.0.0.1` | mcp | The address the MCP server listens on. Change it only to let an external AI agent in through a proxy, and let the firewall accept the port only from the proxy. See [Install on several servers](../how-to/deploy-servers.md). |
+| `DIARIUM_MCP_NAMN` | – | mcp | Host names (comma-separated) that may stand in the `Host` header, besides `127.0.0.1` and `localhost`. Behind a proxy, the school's name is there, for example `diarium.skolan.se`. Other names get `421`. |
 | `JOURNAL_STREAM` | – | agent, mcp, watch | Set by systemd when the output goes to the journal. Then the services do not put the time first on each line, because the journal does (`loggtid.py`). |
 | `AGENT_INTERVAL` | `5` | agent | Seconds between the agent's questions for new work. |
 | `DIARIUM_AI_TANK` | `1` | agent | `0`: the model answers without reasoning first. Faster, less precise. |

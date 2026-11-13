@@ -13,7 +13,7 @@ import httpx
 
 from .katalog import wiki_sok, ladda_mallar, ladda_wiki, CONTENT_DIR, LAGRUM
 from . import service
-from .agent import get_llm_url
+from .agent import get_llm_url, llm_huvud, llm_modell
 
 
 def verktyg_for(roll):
@@ -372,8 +372,8 @@ async def anropa_llm(messages, tools):
         tank = {"enable_thinking": False}
     async with httpx.AsyncClient(timeout=httpx.Timeout(chatt_timeout(), connect=10)) as client:
         r = await client.post(
-            f"{url}/v1/chat/completions",
-            json={"model": "local", "temperature": 0, "messages": messages, "chat_template_kwargs": tank,
+            f"{url}/v1/chat/completions", headers=llm_huvud(),
+            json={"model": llm_modell(), "temperature": 0, "messages": messages, "chat_template_kwargs": tank,
                   **({"tools": tools} if tools else {})}
         )
         r.raise_for_status()

@@ -1,0 +1,71 @@
+#!/bin/sh
+# Update Autodiarium to a released version (a git tag), in one command. See docs/how-to/upgrade.md.
+# Install:  sudo install -m 755 /opt/diarium/deploy/diarium-uppdatera /usr/local/sbin/diarium-uppdatera
+# Use:      sudo diarium-uppdatera              the newest version
+#           sudo diarium-uppdatera v2026.11.13   a given version (also an older one: that is how you go back)
+#           sudo diarium-uppdatera --lista       list the versions
+# Steps: backup, fetch, switch version, install the libraries, restart, check /halsa. It stops at the first error.
+set -eu
+KOD=${DIARIUM_KOD:-/opt/diarium}
+HALSA=${DIARIUM_HALSA_URL:-http://127.0.0.1:8000/halsa}
+cd "$KOD"
+git fetch --quiet --tags origin
+if [ "${1:-}" = "--lista" ]; then
+    git tag -l 'v*' --sort=-v:refname | head -n 20
+    exit 0
+fi
+ny=${1:-$(git tag -l 'v*' --sort=-v:refname | head -n 1)}
+if [ -z "$ny" ] || ! git rev-parse -q --verify "$ny^{commit}" >/dev/null; then
+    echo "No such version: '${ny}'. List them with: sudo diarium-uppdatera --lista" >&2
+    exit 2
+fi
+nu=$(git describe --tags --always)
+if [ "$(git rev-parse HEAD)" = "$(git rev-parse "$ny^{commit}")" ]; then
+    echo "Already on $ny. Nothing to do."
+    exit 0
+fi
+echo "Updating from $nu to $ny. To go back: sudo diarium-uppdatera $nu"
+
+echo "1/5 Backup"
+diarium sakerhetskopia >/tmp/diarium-uppdatera-kopia.json || {
+    cat /tmp/diarium-uppdatera-kopia.json >&2
+    echo "The backup failed, so nothing was changed. Set a backup folder on the page Säkerhetskopia." >&2
+    exit 1
+}
+
+echo "2/5 Switch version"
+andrade=$(git diff --name-only HEAD "$ny" -- deploy/)
+git checkout --quiet --detach "$ny"
+
+echo "3/5 Install the libraries"
+env UV_PYTHON_INSTALL_DIR=/opt/diarium-python uv sync --no-dev --frozen --quiet
+
+echo "4/5 Restart"
+for tjanst in diarium-web diarium-mcp diarium-agent diarium-watch; do
+    if systemctl is-enabled --quiet "$tjanst" 2>/dev/null; then
+        systemctl restart "$tjanst"
+    fi
+done
+
+echo "5/5 Check $HALSA"
+i=0
+until svar=$(curl -fsS "$HALSA" 2>/dev/null); do
+    i=$((i + 1))
+    if [ "$i" -ge 30 ]; then
+        echo "The web server does not answer. Read: journalctl -u diarium-web -n 50" >&2
+        echo "To go back: sudo diarium-uppdatera $nu" >&2
+        exit 1
+    fi
+    sleep 1
+done
+echo "$svar"
+if [ -n "$andrade" ]; then
+    echo ""
+    echo "Files in deploy/ changed in this version:"
+    echo "$andrade"
+    echo "Compare them with your copies (docs/how-to/upgrade.md, step 4)."
+    case "$andrade" in
+        *deploy/diarium-uppdatera*) echo "This script changed too. Install it again (see the top of the file)." ;;
+    esac
+fi
+echo "Done: $ny."

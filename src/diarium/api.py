@@ -2833,7 +2833,8 @@ async def installningar_get(request: Request):
     conn = get_db()
     try:
         rows = conn.execute("SELECT * FROM installning").fetchall()
-        return {r["nyckel"]: r["varde"] for r in rows}
+        from .db import HEMLIGA_INSTALLNINGAR  # nycklar och lösenord visas aldrig, inte ens som hash (2026-11-13)
+        return {r["nyckel"]: r["varde"] for r in rows if r["nyckel"] not in HEMLIGA_INSTALLNINGAR}
     finally:
         conn.close()
 
@@ -2849,9 +2850,9 @@ async def installningar_put(request: Request):
     if not isinstance(body, dict):
         raise HTTPException(400, "Skicka inställningarna som ett JSON-objekt.")
     from . import backup
-    if "mcp_token" in body:
-        # AI-stödets nyckel byts bara med diarium-init på servern, aldrig via webben.
-        raise HTTPException(400, "Inställningen mcp_token kan inte ändras här.")
+    if "mcp_token" in body or "mcp_token_extern" in body:
+        # MCP-nycklarna byts bara med diarium-init på servern, aldrig via webben.
+        raise HTTPException(400, "MCP-nycklarna kan inte ändras här.")
     if "smtp_pass" in body:
         # Lösenordet sparas bara på sidan E-post, som aldrig visar eller loggar det.
         raise HTTPException(400, "Lösenordet till e-posten sparas under Inställningar → E-post.")
@@ -5216,9 +5217,9 @@ async def halsa():
         import sys
         print(f"halsa: {type(e).__name__}: {e}", file=sys.stderr)
     try:
-        from .agent import get_llm_url
+        from .agent import get_llm_url, llm_huvud
         async with httpx.AsyncClient(timeout=2) as client:
-            if (await client.get(f"{get_llm_url()}/health")).status_code == 200:
+            if (await client.get(f"{get_llm_url()}/health", headers=llm_huvud())).status_code == 200:
                 delar["ai"] = "ok"
     except httpx.HTTPError:
         pass

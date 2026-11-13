@@ -16,7 +16,7 @@ All commands find the database in `DIARIUM_DB` (default `data/diarium.db`) and t
 
 | Command | Does |
 |---|---|
-| [`diarium-init`](#diarium-init) | Creates a new diarium; changes the AI key; gives a registrar a new login code |
+| [`diarium-init`](#diarium-init) | Creates a new diarium; changes the AI key; creates or removes an external agent's key; gives a registrar a new login code |
 | [`diarium-verifiera`](#diarium-verifiera) | Checks the audit log's hash chain |
 | [`diarium-sakerhetskopia`](#diarium-sakerhetskopia) | Takes, checks, encrypts, uploads, cleans and restores backup copies |
 | [`diarium-export`](#diarium-export) | Exports everything in open formats |
@@ -31,7 +31,7 @@ All commands find the database in `DIARIUM_DB` (default `data/diarium.db`) and t
 ## diarium-init
 
 ```
-diarium-init [--namn NAMN] [--ny-mcp-nyckel] [--ny-kod NAMN]
+diarium-init [--namn NAMN] [--ny-mcp-nyckel] [--ny-extern-nyckel] [--ta-bort-extern-nyckel] [--ny-kod NAMN]
 ```
 
 Without options: creates the database with its tables, the first user, a system administrator (role `SYSADMIN`), and the key
@@ -42,6 +42,8 @@ Runs only on a database without users; otherwise it changes nothing and exits wi
 |---|---|
 | `--namn NAMN` | The first user's name (the system administrator). Default `Admin`. |
 | `--ny-mcp-nyckel` | Only makes a new MCP key in an existing diarium, and prints it. The old key stops working at once. |
+| `--ny-extern-nyckel` | Creates (or replaces) the key for an external AI agent, for example the school's own agent, and prints it. Without this key no external agent gets in. The key gives the same tools as the AI assistant's key, so it can read every document, also the secret ones. Its calls are logged with the actor `AI-extern`. The AI assistant's key is not changed. |
+| `--ta-bort-extern-nyckel` | Removes the external agent's key. The agent cannot get in any more. |
 | `--ny-kod NAMN` | Gives the active system administrator or registrar named `NAMN` a new random login code, and prints it. The old code stops working, and the person is logged out everywhere. For when no other registrar can do it under **Inställningar**. |
 
 Every change is written to the audit log with the actor `diarium-init`.
@@ -51,6 +53,7 @@ Exit codes: `0` done, `1` nothing was changed (the diarium already exists, it do
 ```bash
 sudo diarium init --namn "Rita Registrator"
 sudo diarium init --ny-mcp-nyckel
+sudo diarium init --ny-extern-nyckel
 sudo diarium init --ny-kod "Rita Registrator"
 ```
 

@@ -25,6 +25,7 @@ Swedish words are explained in the [glossary](reference/glossary.md).
 | Document | Solves |
 |---|---|
 | [Deploy Autodiarium on a school server](how-to/deploy-production.md) | Run Autodiarium for real: server, HTTPS, automatic start, first users |
+| [Install on several servers](how-to/deploy-servers.md) | A web proxy, a diarium server, a shared model server and the school's own AI agent |
 | [Turn on the AI assistant](how-to/local-ai.md) | Connect the local language model so that new documents get proposals |
 | [Receive documents automatically](how-to/intake.md) | Scanner folder and e-mail intake |
 | [Back up and restore](how-to/backup-restore.md) | Nightly copies, encrypted cloud copies, test restores, full restore, move to a new server |

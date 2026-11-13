@@ -1,7 +1,8 @@
 """MCP-server för AI-agent.
 
 15 verktyg + 5 resurser enligt design doc.
-Streamable HTTP, bound to 127.0.0.1.
+Streamable HTTP, bound to 127.0.0.1 (DIARIUM_MCP_HOST). Two keys: the AI assistant's and, if created,
+an external agent's (docs/plan/2026-11-13_drift_flera_servrar.md).
 """
 import json
 import hashlib
@@ -30,20 +31,31 @@ from .katalog import (
 
 mcp = FastMCP("diarium", host="127.0.0.1", port=8765)
 
-# Rate limiter (ponytail: per-process counter)
-_rate_window_start = time.time()
-_rate_count = 0
+# Tak för anrop per minut, ett per nyckel: en extern agent ska inte kunna ta AI-stödets tak (D2b, 2026-11-13).
+_rate = {}  # aktör -> [fönstrets start, antal]
 RATE_LIMIT = 60  # per minute
+
+# Nycklarna i installning, och aktören som loggen visar för var och en
+# (docs/plan/2026-11-13_drift_flera_servrar.md, D2). AI-stödets nyckel först.
+NYCKLAR = (("mcp_token", "AI"), ("mcp_token_extern", "AI-extern"))
+
+
+def _vem():
+    """Aktören för anropet: "AI" (Autodiarium's AI-stöd) eller "AI-extern" (skolans egen agent, med den egna
+    nyckeln). AuthMiddleware lägger aktören i anropets scope."""
+    try:
+        return mcp.get_context().request_context.request.scope.get("diarium_aktor", "AI")
+    except Exception:  # noqa: BLE001  utanför ett anrop (testerna anropar verktygen direkt)
+        return "AI"
 
 
 def _check_rate():
-    global _rate_window_start, _rate_count
     now = time.time()
-    if now - _rate_window_start > 60:
-        _rate_window_start = now
-        _rate_count = 0
-    _rate_count += 1
-    if _rate_count > RATE_LIMIT:
+    f = _rate.setdefault(_vem(), [now, 0])
+    if now - f[0] > 60:
+        f[0], f[1] = now, 0
+    f[1] += 1
+    if f[1] > RATE_LIMIT:
         raise ValueError("rate limit exceeded")
 
 
@@ -65,7 +77,10 @@ from datetime import datetime, timezone  # noqa: E402
 
 def _puls(conn):
     """AI-stödet frågar ofta efter nytt arbete. Spara när det senast frågade (webbsidan visar då att AI-stödet
-    är igång och läser nya handlingar). Frågor utan svar loggas inte, så att loggen inte fylls av dem."""
+    är igång och läser nya handlingar). Frågor utan svar loggas inte, så att loggen inte fylls av dem.
+    En extern agents anrop räknas inte: de visar inte att AI-stödet är igång (D2b)."""
+    if _vem() != "AI":
+        return
     with conn:
         conn.execute("INSERT INTO installning (nyckel, varde) VALUES ('ai_puls', ?) "
                      "ON CONFLICT(nyckel) DO UPDATE SET varde = excluded.varde", (datetime.now(timezone.utc).isoformat(),))
@@ -124,23 +139,28 @@ class AuthMiddleware:
             })
             return
 
-        # Verify token
+        # Verify token: AI-stödets nyckel eller den externa agentens (D2a). Bara hashar sparas.
         conn = None
         try:
             conn = connect(_get_db_path())
-            row = conn.execute("SELECT varde FROM installning WHERE nyckel = 'mcp_token'").fetchone()
-            if not row:
+            lagrade = dict(conn.execute("SELECT nyckel, varde FROM installning WHERE nyckel IN (?, ?)",
+                                        tuple(n for n, _ in NYCKLAR)).fetchall())
+            if "mcp_token" not in lagrade:
                 await self._send_401(send, "mcp_token not configured")
                 return
-            stored_hash = row["varde"]
             token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
-            if not hmac.compare_digest(stored_hash, token_hash):
+            aktor = None
+            for nyckel, vem in NYCKLAR:
+                if lagrade.get(nyckel) and hmac.compare_digest(lagrade[nyckel], token_hash):
+                    aktor = vem
+            if aktor is None:
                 await self._send_401(send, "invalid token")
                 return
         finally:
             if conn:
                 conn.close()
 
+        scope["diarium_aktor"] = aktor
         await self.app(scope, receive, send)
 
     async def _send_401(self, send, message):
@@ -262,7 +282,7 @@ def tool_inkorg_lista() -> list:
         rader = inkorg_lista(conn)
         if rader:  # en tom lista är bara en fråga om nytt arbete: ingen rad i loggen, och den räknas inte i taket
             _check_rate()
-            _audit(conn, "inkorg_lista", {}, "AI")
+            _audit(conn, "inkorg_lista", {}, _vem())
         return rader
     finally:
         conn.close()
@@ -274,7 +294,7 @@ def tool_handling_hamta(id: int) -> dict:
     _check_rate()
     conn = connect(_get_db_path())  # auth done in AuthMiddleware
     try:
-        _audit(conn, "handling_hamta", {"id": id}, "AI")
+        _audit(conn, "handling_hamta", {"id": id}, _vem())
         from .service import begransade
         if id in begransade(conn):
             raise ValueError(f"handling {id} har begränsad behandling (artikel 18): AI-stödet använder den inte")
@@ -301,14 +321,14 @@ def tool_handling_klassa(id: int, avsikt: str, allman_status: str,
                 "process_kod": process_kod, "riktning": riktning, "datum": datum,
                 "avsandare": avsandare, "mottagare": mottagare, "beskrivning": beskrivning,
                 "larm": larm}
-        _audit(conn, "handling_klassa", args, "AI")
+        _audit(conn, "handling_klassa", args, _vem())
         from .service import begransade
         if id in begransade(conn):
             raise ValueError(f"handling {id} har begränsad behandling (artikel 18): AI-stödet ändrar den inte")
         klassa(conn, id, avsikt, allman_status, process_kod, riktning, datum,
                avsandare, mottagare, beskrivning,
                sekretess_lagrum or [], sekretess_falt or [],
-               motivering, aktor=("AI", "AI"), larm=larm, sakerhet=sakerhet, upprattad_av=upprattad_av,
+               motivering, aktor=("AI", _vem()), larm=larm, sakerhet=sakerhet, upprattad_av=upprattad_av,
                handlingstyp=handlingstyp)
         if larm == "krankning":
             # Ett mejl om kränkning blir ett elevärende som elevhälsan kan ta direkt (användaren 2026-10-21).
@@ -334,7 +354,7 @@ def tool_sok(fraga: str, filter: dict | None = None) -> list:
         args = {"fraga": fraga}
         if filter:
             args["filter"] = filter
-        _audit(conn, "sok", args, "AI")
+        _audit(conn, "sok", args, _vem())
         # En handling med begränsad behandling (artikel 18) används inte av AI-stödet (användaren 2026-11-04).
         from .service import begransade
         begr = begransade(conn)
@@ -349,7 +369,7 @@ def tool_arende_sok(fraga: str) -> list:
     _check_rate()
     conn = connect(_get_db_path())  # auth done in AuthMiddleware
     try:
-        _audit(conn, "arende_sok", {"fraga": fraga}, "AI")
+        _audit(conn, "arende_sok", {"fraga": fraga}, _vem())
         return arende_sok(conn, fraga)
     finally:
         conn.close()
@@ -372,9 +392,9 @@ def tool_begaran_skapa(kalla_handling_id: int | None = None,
             args["kalla_handling_id"] = kalla_handling_id
         if text:
             args["text"] = text
-        _audit(conn, "begaran_skapa", args, "AI")
+        _audit(conn, "begaran_skapa", args, _vem())
         bid, aid = begaran_skapa(conn, kalla_handling_id, text, kanal, typ,
-                                aktor=("AI", "AI"))
+                                aktor=("AI", _vem()))
         return {"id": bid, "arende_id": aid}
     finally:
         conn.close()
@@ -391,8 +411,8 @@ def tool_begaran_foresla(begaran_id: int, provning: list) -> dict:
     conn = connect(_get_db_path())  # auth done in AuthMiddleware
     try:
         args = {"begaran_id": begaran_id, "provning": provning}
-        _audit(conn, "begaran_foresla", args, "AI")
-        begaran_foresla(conn, begaran_id, provning, aktor=("AI", "AI"))
+        _audit(conn, "begaran_foresla", args, _vem())
+        begaran_foresla(conn, begaran_id, provning, aktor=("AI", _vem()))
         return {"begaran_id": begaran_id}
     except (BegaranLast, ValueError, LookupError) as e:
         return {"fel": str(e)}
@@ -410,7 +430,7 @@ def tool_begaran_att_granska() -> list:
         rader = begaran_att_granska(conn)
         if rader:
             _check_rate()
-            _audit(conn, "begaran_att_granska", {}, "AI")
+            _audit(conn, "begaran_att_granska", {}, _vem())
         return rader
     finally:
         conn.close()
@@ -426,9 +446,9 @@ def tool_begaran_handling_granskad(begaran_id: int, handling_id: int, passar: st
     try:
         from .service import begaran_handling_granskad
         args = {"begaran_id": begaran_id, "handling_id": handling_id, "passar": passar, "lagrum": lagrum}
-        _audit(conn, "begaran_handling_granskad", args, "AI")
+        _audit(conn, "begaran_handling_granskad", args, _vem())
         begaran_handling_granskad(conn, begaran_id, handling_id, passar, kommentar, lagrum or None, motivering,
-                                  aktor=("AI", "AI"))
+                                  aktor=("AI", _vem()))
         return {"begaran_id": begaran_id, "handling_id": handling_id}
     finally:
         conn.close()
@@ -442,7 +462,7 @@ def tool_begaran_vantande() -> list:
         rader = begaran_vantande(conn)
         if rader:
             _check_rate()
-            _audit(conn, "begaran_vantande", {}, "AI")
+            _audit(conn, "begaran_vantande", {}, _vem())
         return rader
     finally:
         conn.close()
@@ -466,8 +486,8 @@ def tool_begaran_ai_klar(begaran_id: int, sokord: list | None = None, fel: str |
             args["ai_sokplatser"] = ai_sokplatser
         if onskad_form:
             args["onskad_form"] = onskad_form
-        _audit(conn, "begaran_ai_klar", args, "AI")
-        begaran_ai_klar(conn, begaran_id, sokord=sokord, fel=fel, ai_sokplatser=ai_sokplatser, aktor=("AI", "AI"),
+        _audit(conn, "begaran_ai_klar", args, _vem())
+        begaran_ai_klar(conn, begaran_id, sokord=sokord, fel=fel, ai_sokplatser=ai_sokplatser, aktor=("AI", _vem()),
                         onskad_form=onskad_form, sokande=sokande)
         return {"begaran_id": begaran_id}
     finally:
@@ -483,8 +503,8 @@ def tool_maskning_foresla(fil_id: int, rutor: list) -> dict:
     conn = connect(_get_db_path())  # auth done in AuthMiddleware
     try:
         args = {"fil_id": fil_id, "rutor": rutor}
-        _audit(conn, "maskning_foresla", args, "AI")
-        maskning_foresla(conn, fil_id, rutor, aktor=("AI", "AI"), store=store)
+        _audit(conn, "maskning_foresla", args, _vem())
+        maskning_foresla(conn, fil_id, rutor, aktor=("AI", _vem()), store=store)
         return {"fil_id": fil_id}
     finally:
         conn.close()
@@ -497,8 +517,8 @@ def tool_utkast_skapa(typ: str, arende_id: int, text: str) -> dict:
     conn = connect(_get_db_path())  # auth done in AuthMiddleware
     try:
         args = {"typ": typ, "arende_id": arende_id, "text": text}
-        _audit(conn, "utkast_skapa", args, "AI")
-        utkast_skapa(conn, typ, arende_id, text, aktor=("AI", "AI"))
+        _audit(conn, "utkast_skapa", args, _vem())
+        utkast_skapa(conn, typ, arende_id, text, aktor=("AI", _vem()))
         return {"typ": typ}
     finally:
         conn.close()
@@ -513,9 +533,9 @@ def tool_rattelse_foresla(handling_id: int, falt: str,
     try:
         args = {"handling_id": handling_id, "falt": falt,
                 "nytt_varde": nytt_varde, "orsak": orsak}
-        _audit(conn, "rattelse_foresla", args, "AI")
+        _audit(conn, "rattelse_foresla", args, _vem())
         rattelse_foresla(conn, handling_id, falt, nytt_varde, orsak,
-                        aktor=("AI", "AI"))
+                        aktor=("AI", _vem()))
         return {"handling_id": handling_id}
     finally:
         conn.close()
@@ -529,7 +549,7 @@ def tool_sekretess_att_prova(max_antal: int = 10) -> list:
         ids = sekretess_att_prova(conn, max_antal=max_antal)
         if ids:
             _check_rate()
-            _audit(conn, "sekretess_att_prova", {"max_antal": max_antal}, "AI")
+            _audit(conn, "sekretess_att_prova", {"max_antal": max_antal}, _vem())
         return ids
     finally:
         conn.close()
@@ -544,9 +564,9 @@ def tool_sekretess_forslag_spara(id: int, lagrum: list, falt: list,
     try:
         args = {"id": id, "lagrum": lagrum, "falt": falt,
                 "motivering": motivering}
-        _audit(conn, "sekretess_forslag_spara", args, "AI")
+        _audit(conn, "sekretess_forslag_spara", args, _vem())
         resultat = sekretess_forslag_spara(conn, id, lagrum, falt,
-                                           motivering, aktor=("AI", "AI"))
+                                           motivering, aktor=("AI", _vem()))
         return {"id": id, "resultat": resultat}
     finally:
         conn.close()
@@ -558,8 +578,8 @@ def tool_gallring_foresla(handling_ids: list) -> dict:
     conn = connect(_get_db_path())  # auth done in AuthMiddleware
     try:
         args = {"handling_ids": handling_ids}
-        _audit(conn, "gallring_foresla", args, "AI")
-        gallring_foresla(conn, handling_ids, aktor=("AI", "AI"))
+        _audit(conn, "gallring_foresla", args, _vem())
+        gallring_foresla(conn, handling_ids, aktor=("AI", _vem()))
         return {"handling_ids": handling_ids}
     finally:
         conn.close()
@@ -572,8 +592,8 @@ def tool_notifiera(roll: str, handling_id: int, skal: str) -> dict:
     conn = connect(_get_db_path())  # auth done in AuthMiddleware
     try:
         args = {"roll": roll, "handling_id": handling_id, "skal": skal}
-        _audit(conn, "notifiera", args, "AI")
-        notifiera(conn, roll, handling_id, skal, aktor=("AI", "AI"))
+        _audit(conn, "notifiera", args, _vem())
+        notifiera(conn, roll, handling_id, skal, aktor=("AI", _vem()))
         return {"roll": roll}
     finally:
         conn.close()
@@ -673,7 +693,7 @@ def tool_klassa_kontrollera(id: int, avsikt: str, allman_status: str,
                 "process_kod": process_kod, "riktning": riktning, "datum": datum,
                 "avsandare": avsandare, "mottagare": mottagare, "beskrivning": beskrivning,
                 "larm": larm}
-        _audit(conn, "klassa_kontrollera", args, "AI")
+        _audit(conn, "klassa_kontrollera", args, _vem())
         from .service import klassa_kontrollera as klassa_kontrollera_svc
         fel = klassa_kontrollera_svc(conn, id, avsikt, allman_status, process_kod,
                                       riktning, datum, avsandare, mottagare, beskrivning,
@@ -703,9 +723,9 @@ def tool_tagg_satt(handling_id: int, taggar: list) -> dict:
     conn = connect(_get_db_path())  # auth done in AuthMiddleware
     try:
         args = {"handling_id": handling_id, "taggar": taggar}
-        _audit(conn, "tagg_satt", args, "AI")
+        _audit(conn, "tagg_satt", args, _vem())
         from .service import tagg_satt as tagg_satt_svc
-        tagg_satt_svc(conn, handling_id, taggar, aktor=("AI", "AI"))
+        tagg_satt_svc(conn, handling_id, taggar, aktor=("AI", _vem()))
         return {"handling_id": handling_id, "taggar": taggar}
     finally:
         conn.close()
@@ -719,9 +739,9 @@ def tool_tagg_foresla(namn: str, facett: str, motivering: str, handling_id: int 
     conn = connect(_get_db_path())  # auth done in AuthMiddleware
     try:
         args = {"namn": namn, "facett": facett, "motivering": motivering, "handling_id": handling_id}
-        _audit(conn, "tagg_foresla", args, "AI")
+        _audit(conn, "tagg_foresla", args, _vem())
         from .service import tagg_foresla as tagg_foresla_svc
-        return tagg_foresla_svc(conn, namn, facett, motivering, aktor=("AI", "AI"), handling_id=handling_id)
+        return tagg_foresla_svc(conn, namn, facett, motivering, aktor=("AI", _vem()), handling_id=handling_id)
     finally:
         conn.close()
 
@@ -738,7 +758,7 @@ def tool_ocr_vantande() -> list:
         rader = ocr.vantande(conn, store, max_filer=1)
         if rader:
             _check_rate()
-            _audit(conn, "ocr_vantande", {}, "AI")
+            _audit(conn, "ocr_vantande", {}, _vem())
         return rader
     finally:
         conn.close()
@@ -754,7 +774,7 @@ def tool_ocr_spara(fil_id: int, text: str) -> dict:
     conn = connect(_get_db_path())
     try:
         args = {"fil_id": fil_id, "tecken": len(text or "")}  # aldrig texten i loggen: den kan innehålla personuppgifter
-        _audit(conn, "ocr_spara", args, "AI")
+        _audit(conn, "ocr_spara", args, _vem())
         ocr.spara(conn, store, fil_id, text)
         return {"ok": True}
     except ValueError as e:
@@ -767,18 +787,35 @@ def tool_ocr_spara(fil_id: int, text: str) -> dict:
 # Entrypoint
 # ============================================================
 
+def lyssna_pa():
+    """Adressen som servern lyssnar på (DIARIUM_MCP_HOST, standard 127.0.0.1). En annan adress behövs bara när en
+    extern agent ska komma in genom en proxy; brandväggen släpper då bara in proxyn (D2c)."""
+    return os.environ.get("DIARIUM_MCP_HOST") or "127.0.0.1"
+
+
+def bygg_app():
+    """MCP-appen med nyckelkontrollen. Värdnamnen i DIARIUM_MCP_NAMN (kommaseparerade) får stå i Host, utöver
+    127.0.0.1 och localhost: bakom en proxy står skolans namn där (D2c). Andra namn ger 421."""
+    from mcp.server.transport_security import TransportSecuritySettings
+    namn = [n.strip() for n in os.environ.get("DIARIUM_MCP_NAMN", "").split(",") if n.strip()]
+    mcp.settings.transport_security = TransportSecuritySettings(
+        enable_dns_rebinding_protection=True,
+        allowed_hosts=["127.0.0.1:*", "localhost:*", "[::1]:*"] + [v for n in namn for v in (n, f"{n}:*")],
+        allowed_origins=["http://127.0.0.1:*", "http://localhost:*", "http://[::1]:*"])
+    return AuthMiddleware(mcp.streamable_http_app())
+
+
 def main(argv=None):
     """Kör MCP-servern."""
     import argparse
     argparse.ArgumentParser(
         prog="diarium-mcp",
-        description="MCP-servern för AI-stödet, på 127.0.0.1:DIARIUM_MCP_PORT (standard 8765). Kräver MCP-nyckeln "
-                    "från diarium-init (Authorization: Bearer). Databasen är DIARIUM_DB.").parse_args(argv)
+        description="MCP-servern för AI-stödet, på DIARIUM_MCP_HOST:DIARIUM_MCP_PORT (standard 127.0.0.1:8765). "
+                    "Kräver MCP-nyckeln från diarium-init (Authorization: Bearer). Databasen är DIARIUM_DB.").parse_args(argv)
     import uvicorn
     from .loggtid import tidsstampla
     tidsstampla()  # före uvicorn.run, så att också uvicorns loggrader får tiden
-    app = AuthMiddleware(mcp.streamable_http_app())
-    uvicorn.run(app, host="127.0.0.1", port=int(os.environ.get("DIARIUM_MCP_PORT", "8765")))
+    uvicorn.run(bygg_app(), host=lyssna_pa(), port=int(os.environ.get("DIARIUM_MCP_PORT", "8765")))
 
 
 from .katalog import ladda_wiki, wiki_sok
@@ -791,7 +828,7 @@ def tool_sakerhetskopia_status() -> dict:
     conn = connect(_get_db_path())
     try:
         args = {}
-        _audit(conn, "sakerhetskopia_status", args, "AI")
+        _audit(conn, "sakerhetskopia_status", args, _vem())
         return backup.oversikt_json(conn)
     finally:
         conn.close()
@@ -807,7 +844,7 @@ def tool_sakerhetskopia_starta(typ: str, ar: int | None = None, krypterad: bool 
     conn = connect(_get_db_path())
     try:
         args = {"typ": typ, "krypterad": krypterad, "ar": ar}
-        _audit(conn, "sakerhetskopia_starta", args, "AI")
+        _audit(conn, "sakerhetskopia_starta", args, _vem())
         if typ == "RENSA":
             # Rensning kräver godkännande.
             from .godkannande import begar
@@ -837,7 +874,7 @@ def tool_sakerhetskopia_jobb(id: int) -> dict:
     conn = connect(_get_db_path())
     try:
         args = {"id": id}
-        _audit(conn, "sakerhetskopia_jobb", args, "AI")
+        _audit(conn, "sakerhetskopia_jobb", args, _vem())
         job = backup.jobb(conn, id)
         if job is None:
             raise ValueError("Jobbet finns inte.")
@@ -850,7 +887,7 @@ def tool_sakerhetskopia_lista() -> dict:
     _check_rate()
     conn = connect(_get_db_path())
     try:
-        _audit(conn, "sakerhetskopia_lista", {}, "AI")
+        _audit(conn, "sakerhetskopia_lista", {}, _vem())
         installningar = backup.installningar(conn)
         installningar_ut = {}
         for k, v in installningar.items():
@@ -880,7 +917,7 @@ def tool_sakerhetskopia_andra_installning(nyckel: str, varde: str, skal: str) ->
     conn = connect(_get_db_path())
     try:
         args = {"nyckel": nyckel, "varde": varde, "skal": skal}
-        _audit(conn, "sakerhetskopia_andra_installning", args, "AI")
+        _audit(conn, "sakerhetskopia_andra_installning", args, _vem())
         from .godkannande import begar
         return begar(conn, "INSTALLNING", {"nyckel": nyckel, "varde": varde}, skal)
     finally:
@@ -894,7 +931,7 @@ def tool_sakerhetskopia_lagg_till_nyckel(text: str, skal: str) -> dict:
     conn = connect(_get_db_path())
     try:
         args = {"text": text, "skal": skal}
-        _audit(conn, "sakerhetskopia_lagg_till_nyckel", {"skal": skal}, "AI")
+        _audit(conn, "sakerhetskopia_lagg_till_nyckel", {"skal": skal}, _vem())
         from .godkannande import begar
         return begar(conn, "NYCKEL", {"text": text}, skal)
     finally:
@@ -908,7 +945,7 @@ def tool_sakerhetskopia_aterstall(kopia: str, skal: str) -> dict:
     conn = connect(_get_db_path())
     try:
         args = {"kopia": kopia, "skal": skal}
-        _audit(conn, "sakerhetskopia_aterstall", args, "AI")
+        _audit(conn, "sakerhetskopia_aterstall", args, _vem())
         from .godkannande import begar
         return begar(conn, "ATERSTALL", {"kopia": kopia}, skal)
     finally:
@@ -922,7 +959,7 @@ def tool_sakerhetskopia_ta_bort_paket(namn: str, skal: str) -> dict:
     conn = connect(_get_db_path())
     try:
         args = {"namn": namn, "skal": skal}
-        _audit(conn, "sakerhetskopia_ta_bort_paket", args, "AI")
+        _audit(conn, "sakerhetskopia_ta_bort_paket", args, _vem())
         from .godkannande import begar
         return begar(conn, "TA_BORT", {"namn": namn}, skal)
     finally:
@@ -935,7 +972,7 @@ def tool_sakerhetskopia_godkannande(id: int) -> dict:
     _check_rate()
     conn = connect(_get_db_path())
     try:
-        _audit(conn, "sakerhetskopia_godkannande", {"id": id}, "AI")
+        _audit(conn, "sakerhetskopia_godkannande", {"id": id}, _vem())
         from .godkannande import hamta
         g = hamta(conn, id)
         if g is None:

@@ -1249,7 +1249,7 @@ def get_last_hash(conn):
     return row[0] if row else None
 
 
-HEMLIGA_INSTALLNINGAR = ("smtp_pass", "mcp_token", "google_nyckel")
+HEMLIGA_INSTALLNINGAR = ("smtp_pass", "mcp_token", "mcp_token_extern", "google_nyckel")
 
 
 def logg(conn, aktor_typ, atgard, tabell=None, rad_id=None,

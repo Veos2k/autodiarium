@@ -5,6 +5,8 @@ automatic start. At the end, staff log in from the school's network, and people 
 the documents that the school releases to them.
 
 Do this after the tutorial [Your first Autodiarium](../tutorials/first-run.md), so that you know what the parts are.
+If the school splits the work over several machines (a web proxy, a diarium server, a model server), read
+[Install on several servers](deploy-servers.md) as well.
 
 ## What you need
 
@@ -72,9 +74,12 @@ On GitHub, open the repository → **Settings** → **Deploy keys** → **Add de
 ```bash
 sudo git clone git@github.com:Veos2k/autodiarium.git /opt/diarium
 cd /opt/diarium
+sudo git checkout --detach "$(sudo git tag -l 'v*' --sort=-v:refname | head -n 1)"
 sudo env UV_PYTHON_INSTALL_DIR=/opt/diarium-python uv sync --no-dev --frozen
 ```
 
+- `git checkout` picks the newest released version (a tag). Install only released versions: see
+  [Upgrade Autodiarium](upgrade.md).
 - The code belongs to `root`. The `diarium` user can read it but not change it.
 - `--frozen` installs exactly the library versions that Autodiarium is tested with (from `uv.lock`).
 - uv uses the system's Python if it is 3.13 or later (Ubuntu 26.04 has 3.14). Otherwise it downloads Python into
@@ -214,7 +219,7 @@ If the proxy runs on another machine, start uvicorn with `--forwarded-allow-ips=
 | Service | Program | Listens on | Needs |
 |---|---|---|---|
 | `diarium-web` | `uvicorn diarium.api:app` | 127.0.0.1:8000 | The database and the files. Also runs the backup schedule. |
-| `diarium-mcp` | `diarium-mcp` | 127.0.0.1:8765 (`DIARIUM_MCP_PORT`) | The database and the files. Bearer key: `DIARIUM_MCP_TOKEN`. |
+| `diarium-mcp` | `diarium-mcp` | 127.0.0.1:8765 (`DIARIUM_MCP_HOST`, `DIARIUM_MCP_PORT`) | The database and the files. Bearer key: `DIARIUM_MCP_TOKEN`. |
 | `diarium-agent` | `diarium-agent` | – | The MCP server and the language model. No access to the database. |
 | `diarium-watch` | `diarium-watch` | – | The database and the files. Optional; see [Receive documents automatically](intake.md). |
 

@@ -88,6 +88,20 @@ def get_llm_url():
     return os.environ.get("LOCAL_LLM_URL", "http://127.0.0.1:8080")
 
 
+def llm_modell():
+    """Modellnamnet som skickas till modellservern (LOCAL_LLM_MODEL, standard local). En delad server kan kräva ett
+    visst namn (docs/plan/2026-11-13_drift_flera_servrar.md, D1)."""
+    return os.environ.get("LOCAL_LLM_MODEL") or "local"
+
+
+def llm_huvud():
+    """Huvuden till modellservern: JSON, och LOCAL_LLM_KEY som Bearer när den är satt (D1)."""
+    huvud = {"Content-Type": "application/json"}
+    if os.environ.get("LOCAL_LLM_KEY"):
+        huvud["Authorization"] = f"Bearer {os.environ['LOCAL_LLM_KEY']}"
+    return huvud
+
+
 # Det modellen själv säger att den är osäker på. Osäkerhet om sekretess eller om handlingen är allmän ger röd färg,
 # annat gul. Modellen kan bara göra färgen sämre, aldrig bättre (se service.ai_sakerhet).
 OSAKERHETER = {
@@ -150,7 +164,7 @@ async def ask_llm(prompt, system_prompt=None, schema=None, tank=None):
     """Ask the local LLM via OpenAI-compatible API."""
     import httpx
     url = get_llm_url()
-    headers = {"Content-Type": "application/json"}
+    headers = llm_huvud()
 
     messages = []
     if system_prompt:
@@ -158,7 +172,7 @@ async def ask_llm(prompt, system_prompt=None, schema=None, tank=None):
     messages.append({"role": "user", "content": prompt})
 
     body = {
-        "model": "local",
+        "model": llm_modell(),
         "messages": messages,
         "temperature": 0,
         "max_tokens": MAX_TOKENS,
@@ -224,7 +238,7 @@ async def ask_vision(bild_b64, prompt):
     """Ask the local vision model via OpenAI-compatible API."""
     import httpx
     url = get_llm_url()
-    headers = {"Content-Type": "application/json"}
+    headers = llm_huvud()
 
     messages = [{
         "role": "user",
@@ -235,7 +249,7 @@ async def ask_vision(bild_b64, prompt):
     }]
 
     body = {
-        "model": "local",
+        "model": llm_modell(),
         "messages": messages,
         "temperature": 0,
     }

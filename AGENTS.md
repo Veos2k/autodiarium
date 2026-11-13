@@ -137,6 +137,9 @@ curl -s https://alien.1-up.se/halsa
 systemctl --user is-active autodiarium-demo-web autodiarium-demo-watch autodiarium-demo-agent autodiarium-demo-mcp
 ```
 Then check the change on https://alien.1-up.se (log in as the right role). Always restart after deploying.
+**Release for schools:** tag only after the full suite is green and the change is checked on the demo:
+`git tag -a v<YYYY.MM.DD> -m "<what changed, Swedish>" && git push origin v<YYYY.MM.DD>` (a second release the same
+day: `.2`). Schools install tags only, with `deploy/diarium-uppdatera` (beslut: `docs/plan/2026-11-13_drift_flera_servrar.md`, D3).
 The demo DB (`/tmp/diarium-demo/d.db`) is live: the background services change it between your checks.
 
 ---------------------------------------------------------------------------------------------------------------

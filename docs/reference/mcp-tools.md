@@ -5,11 +5,17 @@ everything the server offers. Anything not listed, the AI cannot do. The test `t
 list of tools is exactly this one.
 
 **Connection.** Streamable HTTP at `http://127.0.0.1:8765/mcp` (the port is `DIARIUM_MCP_PORT`), with the header
-`Authorization: Bearer <MCP key>`. The server listens only on `127.0.0.1`.
+`Authorization: Bearer <MCP key>`. The server listens on `127.0.0.1` unless `DIARIUM_MCP_HOST` says otherwise.
 
-**Limits.** At most 60 tool calls per minute. Every tool call is written to the audit log with the actor `AI`, a hash
-of the arguments, the model name (setting `llm_modell`) and the version of the AI's instructions. Questions for new
-work that find nothing are not logged; they only update the heartbeat `ai_puls`.
+**Keys.** There are two keys. The AI assistant's key comes from `diarium-init`. An external AI agent (for example the
+school's own agent) needs its own key, from `diarium-init --ny-extern-nyckel`. That key does not exist until someone
+creates it. Both keys give the same tools. How to let an external agent in:
+[Install on several servers](../how-to/deploy-servers.md#let-an-external-ai-agent-in).
+
+**Limits.** At most 60 tool calls per minute for each key. Every tool call is written to the audit log with the actor
+`AI` (the AI assistant) or `AI-extern` (the external agent), a hash of the arguments, the model name (setting
+`llm_modell`) and the version of the AI's instructions. Questions for new work that find nothing are not logged; they
+only update the heartbeat `ai_puls`. The external agent's calls never update the heartbeat.
 
 **The rule.** The AI reads, proposes and registers. It never decides, releases, approves, deletes or overwrites
 what a person has set. How that is enforced is explained in

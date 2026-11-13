@@ -35,7 +35,8 @@ Autodiarium talks to any server with an OpenAI-compatible API at `LOCAL_LLM_URL`
 | Images in messages (`image_url`) | Reading scanned pages and images (OCR) |
 | `chat_template_kwargs: {"enable_thinking": true}` | Letting the model reason before it answers. Ignored by servers without it. |
 
-Autodiarium sends the model name `local`, and no API key.
+Autodiarium sends the model name `local` (`LOCAL_LLM_MODEL`), and an API key only when `LOCAL_LLM_KEY` is set. A model server that
+other agents share is described in [Install on several servers](deploy-servers.md#step-3-the-shared-model-server).
 
 **Tested setup:** [llama.cpp](https://github.com/ggml-org/llama.cpp) `llama-server` with Qwen3.8 27B (a 3-bit GGUF
 quantisation) and its vision projector (`mmproj`), on one graphics card with 24 GB memory, context 262 144 tokens,
@@ -108,9 +109,11 @@ journalctl -u diarium-agent -f
 | Setting | Default | Effect |
 |---|---|---|
 | `LOCAL_LLM_URL` | `http://127.0.0.1:8080` | Where the model server is. Read by the web server and the agent. |
+| `LOCAL_LLM_KEY` | – | An API key for the model server (`Authorization: Bearer`), when it asks for one |
+| `LOCAL_LLM_MODEL` | `local` | The model name that Autodiarium sends |
 | `DIARIUM_MCP_TOKEN` | – | The agent's key to the MCP server. Required. |
 | `MCP_SERVER_URL` | `http://127.0.0.1:8765/mcp` | Where the agent finds the MCP server |
-| `DIARIUM_MCP_PORT` | `8765` | The port the MCP server listens on (always on 127.0.0.1) |
+| `DIARIUM_MCP_PORT` | `8765` | The port the MCP server listens on (on 127.0.0.1, unless `DIARIUM_MCP_HOST` says otherwise) |
 | `AGENT_INTERVAL` | `5` | Seconds between the agent's questions for new work. Asking is cheap; the model is used only when there is work. |
 | `DIARIUM_AI_TANK` | `1` | `0` turns off the model's reasoning for proposals. Faster (seconds instead of about 30 per document), but the model picks the right legal provision less often. |
 | `DIARIUM_AI_NIVA` | (empty) | Thinking level: `none`, `low`, `medium` or `high`. In the test bench (120 mails, 2026-10-16) `low` was as precise as `high` at less than half the time. |
@@ -147,7 +150,7 @@ delays proposals but does not break anything.
 other. The chat is limited to 40 tool calls per question.
 
 **Other servers.** vLLM and others work if they meet the table above. vLLM checks the model name: start it with
-`--served-model-name local`.
+`--served-model-name local`, or set `LOCAL_LLM_MODEL` to its name.
 
 **What the model sees.** The agent sends document text and page images to the model. Nothing is sent outside the
 school as long as the model server is on the school's hardware. The chat sends the question and the results of the
