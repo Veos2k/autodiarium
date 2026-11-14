@@ -45,7 +45,8 @@
     <div class="form-row"><label for="k-datum">Datum</label><input id="k-datum" name="datum" type="date" required></div>
     <div class="form-row"><label for="k-upprepa">Upprepa</label><select id="k-upprepa" name="upprepa">{% for m, t in upprepa.items() %}<option value="{{ m }}"{% if m == 12 %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></div>
     <div class="form-row"><label for="k-paminn">Påminn</label><select id="k-paminn" name="paminn"><option value="14">2 veckor före</option><option value="30" selected>1 månad före</option><option value="60">2 månader före</option><option value="90">3 månader före</option><option value="180">6 månader före</option></select></div>
-    <div class="form-row"><label for="k-beskr">Anteckning (valfri)</label><textarea id="k-beskr" name="beskrivning" rows="3" maxlength="2000"></textarea></div>
+    <div class="form-row"><label for="k-beskr">Anteckning (valfri)</label><textarea id="k-beskr" name="beskrivning" rows="3" maxlength="2000" aria-describedby="k-beskr-tips"></textarea>
+        <small id="k-beskr-tips">Skriv inga namn. Händelsen kommer med i styrelsens kalender.</small></div>
     <div class="knapprad"><button type="submit">Lägg till</button></div>
 </form>
 </section>

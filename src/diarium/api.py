@@ -2730,8 +2730,9 @@ async def begaran_beslut(request: Request, id: int):
                 utfall = _ov.efter_omprovning(conn, store, omprovning, user, bid) if omprovning else None
         except ValueError as e:
             from .leverans import SVAR_KRAVS
-            from .service import RESTEN_KRAVS
-            falt = {SVAR_KRAVS: "sekretess_utlamnas", RESTEN_KRAVS: "resten_lamnas_ut"}.get(str(e))
+            from .service import RESTEN_KRAVS, NAMN_I_BESLUTET
+            falt = {SVAR_KRAVS: "sekretess_utlamnas", RESTEN_KRAVS: "resten_lamnas_ut",
+                    NAMN_I_BESLUTET: "motivering"}.get(str(e))
             raise HTTPException(400, str(e), headers={"X-Fel-Falt": falt} if falt else None)
         except PermissionError as e:
             raise HTTPException(403, str(e))
@@ -2806,6 +2807,8 @@ async def logg_export(request: Request):
         with conn:  # även exporten av loggen loggas
             logg(conn, "ANVANDARE", "EXPORT", "audit_logg", None, kanal="logg.csv", aktor_id=str(user["id"]),
                  efter=json.dumps({"antal": len(rows)}))
+        from .service import logg_utan_namn
+        rensa = logg_utan_namn(conn)
     finally:
         conn.close()
     buf = io.StringIO()
@@ -2813,7 +2816,7 @@ async def logg_export(request: Request):
     if rows:
         writer.writerow(rows[0].keys())
     for row in rows:
-        writer.writerow([csv_cell(v) for v in row])
+        writer.writerow([csv_cell(v) for v in rensa(dict(row)).values()])
     # BOM och semikolon: svenska Excel läser då å, ä, ö och kolumnerna rätt.
     return Response(content="\ufeff" + buf.getvalue(), media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": 'attachment; filename="audit_logg.csv"'})

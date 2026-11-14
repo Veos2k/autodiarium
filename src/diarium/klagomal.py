@@ -55,6 +55,9 @@ class Last(ValueError):
     """Steget går inte att göra i det läge klagomålet är i (svaret blir 409)."""
 
 
+KANALER = ("", "E-post", "Brev", "Webbformulär", "Telefon", "Möte")
+
+
 class Fel(ValueError):
     """Fel i ett fält (svaret blir 400 och pekar ut fältet)."""
     def __init__(self, text, falt):
@@ -169,6 +172,9 @@ def _logg_falt(falt):
 
 def uppdatera(conn, arende_id, aktor=("ANVANDARE", None), **falt):
     """Ändra uppgifterna om klagomålet. Bara kända fält, och allt loggas."""
+    if "kanal" in falt and (falt["kanal"] or "") not in KANALER:
+        # Kanalen är ett val i en lista: fritext kunde bära ett namn till styrelsen (T21, 2026-11-14).
+        raise Fel("Välj hur klagomålet kom in i listan.", "kanal")
     tillatna = ("vad", "enhet", "arskurs", "kanal", "kontakt", "inkom_at", "beredare_id",
                 "yttrande_senast", "beslut_motivering")
     nya = {k: v for k, v in falt.items() if k in tillatna}

@@ -2664,6 +2664,17 @@ def register_ui_routes(app):
                         "SELECT 1 FROM audit_logg WHERE tabell = 'handling' AND atgard = 'UPDATE' AND ts >= ? "
                         "AND efter LIKE '%sekretess_falt%' LIMIT 1", (datetime.fromisoformat(du[0]).astimezone(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),)).fetchone())}
             mal = svc_mal_dagar(conn)
+            # Texter som går till personen och har en elevs namn: en varning vid texten, inte en spärr. Ibland måste namnet
+            # stå där (T20, användaren 2026-11-14). Bara för den som skriver texterna.
+            namn_varning = {}
+            if user["roll"] in ("ADMIN", "BESLUTSFATTARE"):
+                from .service import elevnamn_i_text
+                namn_varning = {k: v for k, v in {
+                    "forlang": elevnamn_i_text(conn, b.get("forlangd_skal")),
+                    "sokta": elevnamn_i_text(conn, b.get("kontroll_notering")),
+                    "svar": elevnamn_i_text(conn, b.get("svar_utkast")),
+                    "sjalv": elevnamn_i_text(conn, (skicka_sjalv or {}).get("text")),
+                }.items() if v}
         finally:
             conn.close()
         for lista in (valda, bakgrund, traffar):
@@ -2680,6 +2691,7 @@ def register_ui_routes(app):
             "valda_id": valda_id, "provning": {"OFFENTLIG": "Offentlig", "DELVIS": "Pröva sekretess", "SEKRETESS": "Sekretess"},
             "beslutsfattare": beslutsfattare, "kan_besluta_jag": kan_besluta_jag, "ai_aktiv": ai_aktiv,
             "kan_skicka_inga": kan_skicka_inga, "skydd": skydd,
+            "namn_varning": namn_varning,
             "svar_finns_ej": svar_finns_ej, "demo_kod": demo_kod_, "svar_skicka": svar_skicka,
             "sokta_prefill": sokta_prefill,
             "skicka_sjalv": skicka_sjalv, "lankar": lankar_, "ny_lank_hinder": ny_lank_hinder, "far_skicka": far_skicka, "ombud": ombud, "lev": lev,

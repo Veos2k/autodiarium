@@ -45,6 +45,22 @@ def _unikt_namn(namn, upptagna):
     return kandidat
 
 
+def _neutralt_namn(f, fid):
+    """Filens namn i zip-filen: diarienumret och filtypen. Namnet som filen laddades upp med kan ha en elevs namn
+    ("Anmalan_<namn>_7B.pdf"), och det maskas inte (T13, användaren 2026-11-14). Det öppna diariet gör likadant."""
+    from .service import diarienummer
+    slut = os.path.splitext(str(f["ursprungsnamn"] or ""))[1].lower()
+    slut = slut if re.fullmatch(r"\.[a-z0-9]{1,8}", slut) else ""
+    nr = diarienummer(f["lopnr"], f["arende_nr"]) if f["lopnr"] else f"handling-{f['handling_id'] or fid}"
+    return _sakert_namn(f"{nr}{slut}")
+
+
+def _mottagare(b):
+    """Mottagaren i diariet: personens namn, aldrig adressen. Adressen står på begäran; i diariet kan den gå ut i ett
+    utdrag, och en anonym persons e-post pekar ofta ut hen (T17, användaren 2026-11-14)."""
+    return (b.get("sokande") or "").strip() or "Den som begärde"
+
+
 def paket_zip(conn, store, beslut):
     """Beslutet och de handlingar som lämnas ut (maskade där beslutet säger det), som en zip-fil."""
     fil_ids = json.loads(beslut["omfattning"] or "{}").get("fil_ids", [])
@@ -54,11 +70,13 @@ def paket_zip(conn, store, beslut):
     sedda, namn_ = set(), set()
     with zipfile.ZipFile(buf, "w") as zf:
         for fid in fil_ids:
-            f = conn.execute("SELECT sha256, ursprungsnamn, handling_id FROM fil WHERE id = ?", (fid,)).fetchone()
+            f = conn.execute("SELECT f.sha256, f.ursprungsnamn, f.handling_id, h.lopnr, a.arende_nr FROM fil f "
+                             "LEFT JOIN handling h ON h.id = f.handling_id LEFT JOIN arende a ON a.id = h.arende_id "
+                             "WHERE f.id = ?", (fid,)).fetchone()
             if not f or f["sha256"] in sedda:
                 continue  # samma innehåll en gång räcker
             sedda.add(f["sha256"])
-            namn = _unikt_namn(f"{f['handling_id']}-{_sakert_namn(f['ursprungsnamn'] or f'fil_{fid}')}", namn_)
+            namn = _unikt_namn(_neutralt_namn(f, fid), namn_)
             try:
                 zf.writestr(namn, store.read(f["sha256"]))
             except FileNotFoundError:
@@ -361,7 +379,7 @@ def skicka(conn, store, begaran_id, user, text, bas, max_antal=3, hall_oppet=Fal
                             bevaras_till, mottagare, kanal, granskad_av, granskad_at)
                         VALUES ('UPPRATTAD', 'ALLMAN', ?, ?, ?, '9.9', ?, ?, ?, ?, ?)""",
                      (nu.isoformat(), beskrivning, b["arende_id"], plus_ar(nu, 7).strftime("%Y-%m-%d"),
-                      b.get("sokande_kontakt") or b.get("sokande") or None,
+                      _mottagare(b),
                       "MEJL" if b.get("onskad_form") == "EPOST" else ("BREV" if b.get("onskad_form") in ("PAPPER", "REKOMMENDERAT") else "EGEN"),
                       user.get("namn") or user_id, nu.isoformat()))  # namnet, inte numret (X21)
         hid = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
@@ -465,7 +483,7 @@ def skicka_rattelse(conn, store, begaran_id, user, text, ny_avgift=None, epost=N
                             bevaras_till, mottagare, kanal, granskad_av, granskad_at)
                         VALUES ('UPPRATTAD', 'ALLMAN', ?, ?, ?, '9.9', ?, ?, ?, ?, ?)""",
                      (nu.isoformat(), beskrivning, b["arende_id"], plus_ar(nu, 7).strftime("%Y-%m-%d"),
-                      b.get("sokande_kontakt") or b.get("sokande") or None, "MEJL" if ska_mejla else "EGEN",
+                      _mottagare(b), "MEJL" if ska_mejla else "EGEN",
                       user.get("namn") or user_id, nu.isoformat()))  # namnet, inte numret (X21)
         hid = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
         conn.execute("""INSERT INTO fil (handling_id, sha256, mime, storlek, ursprungsnamn, roll, extraherad_text, skapad_at)

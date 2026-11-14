@@ -94,6 +94,21 @@ def _datum_sql():
     return "COALESCE(h.inkom_at, h.upprattad_at)"
 
 
+# Klagomål och elevärenden: rubriken är fritext, och den kan ha ett namn eller en klass. Det öppna diariet visar
+# ärendets sort i stället, och söker inte på rubriken (T15, användaren 2026-11-14). Styrelsen får klagomålets tvättade
+# rubrik; i elevärenden räcker sorten, som i utdraget till kommunen.
+_DOLD_RUBRIK = ("KRANKNING", "ELEVHALSA", "FRANVARO", "KLAGOMAL")  # service.ELEVARENDE_TYPER och klagomål
+
+
+def publik_rubrik(typ, rubrik):
+    """Ärendets rubrik i det öppna diariet."""
+    from .service import ARENDE_TYPER, BEGARAN_TYPER, ELEVARENDE_TYPER
+    if typ in _DOLD_RUBRIK:
+        namn = {**ARENDE_TYPER, **BEGARAN_TYPER}.get(typ, "Ärende")
+        return f"{namn} (elevärende)" if typ in ELEVARENDE_TYPER else namn
+    return rubrik
+
+
 def _filter(conn, publik, process=None, ar=None, taggar=(), q=""):
     sql, par = villkor(conn, publik)
     if process:
@@ -111,7 +126,9 @@ def _filter(conn, publik, process=None, ar=None, taggar=(), q=""):
         text = ("EXISTS (SELECT 1 FROM fil f WHERE f.handling_id = h.id AND f.roll IN ('ORIGINAL', 'BILAGA') "
                 "AND f.extraherad_text LIKE ?)")
         sql += (" AND (h.beskrivning LIKE ? OR h.lopnr LIKE ? OR a.arende_nr LIKE ? OR "
-                + ("(a.sekretess_lagrum IS NULL OR a.sekretess_lagrum IN ('[]', '')) AND a.rubrik LIKE ?" if publik
+                + ("(a.sekretess_lagrum IS NULL OR a.sekretess_lagrum IN ('[]', '')) "
+                   f"AND COALESCE(a.typ, '') NOT IN ({', '.join(repr(t) for t in _DOLD_RUBRIK)}) AND a.rubrik LIKE ?"
+                   if publik
                    else "a.rubrik LIKE ?")
                 + ("" if publik else " OR " + text) + ")")
         par += [lik, lik, lik, lik] + ([] if publik else [lik])
@@ -158,7 +175,8 @@ def trad(conn, publik=False, process=None, ar=None, taggar=(), q=""):
         r["markerad"] = bool(json.loads(r["sekretess_lagrum"] or "[]"))
         # Portalen visar inte ett ärende med egen sekretessmarkering: handlingen står då utan ärende.
         if r["a_id"] and not (publik and json.loads(r["a_sekretess"] or "[]")):
-            a = arenden.setdefault(r["a_id"], {"id": r["a_id"], "arende_nr": r["arende_nr"], "rubrik": r["a_rubrik"],
+            rubrik = publik_rubrik(r["a_typ"], r["a_rubrik"]) if publik else r["a_rubrik"]
+            a = arenden.setdefault(r["a_id"], {"id": r["a_id"], "arende_nr": r["arende_nr"], "rubrik": rubrik,
                                                "typ": typer.get(r["a_typ"], r["a_typ"]), "status": r["a_status"],
                                                "handlingar": []})
             a["handlingar"].append(r)
@@ -172,13 +190,14 @@ def publik_handling(conn, hid):
     """En handling i portalen, med de filer som får visas, eller None."""
     sql, par = villkor(conn, True)
     h = conn.execute("SELECT h.id, h.lopnr, h.beskrivning, h.riktning, h.process_kod, h.sekretess_lagrum, "
-                     + _datum_sql() + " AS datum, a.id AS a_id, a.arende_nr, a.rubrik AS a_rubrik, "
+                     + _datum_sql() + " AS datum, a.id AS a_id, a.arende_nr, a.rubrik AS a_rubrik, a.typ AS a_typ, "
                      "a.sekretess_lagrum AS a_sekretess, p.namn AS process_namn "
                      "FROM handling h LEFT JOIN arende a ON a.id = h.arende_id LEFT JOIN process p ON p.kod = h.process_kod "
                      "WHERE h.id = ? AND " + sql, (hid, *par)).fetchone()
     if not h:
         return None
     h = dict(h)
+    h["a_rubrik"] = publik_rubrik(h["a_typ"], h["a_rubrik"])
     if json.loads(h["a_sekretess"] or "[]"):
         h["a_id"] = h["arende_nr"] = h["a_rubrik"] = None
     h["filer"] = [f for f in publika_filer(conn, hid) if publik_pdf(conn, f["id"])]
@@ -225,7 +244,8 @@ def publik_arende(conn, aid):
     alla = conn.execute("SELECT COUNT(*) FROM handling WHERE arende_id = ? AND gallrad_at IS NULL "
                         "AND makulerad_at IS NULL", (aid,)).fetchone()[0]
     from .service import ARENDE_TYPER, BEGARAN_TYPER
-    return {**dict(a), "typ_text": {**ARENDE_TYPER, **BEGARAN_TYPER}.get(a["typ"], a["typ"]),
+    return {**dict(a), "rubrik": publik_rubrik(a["typ"], a["rubrik"]),
+            "typ_text": {**ARENDE_TYPER, **BEGARAN_TYPER}.get(a["typ"], a["typ"]),
             "handlingar": synliga, "dolda": alla - len(synliga)}
 
 

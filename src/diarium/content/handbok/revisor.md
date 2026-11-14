@@ -12,7 +12,7 @@ Varje händelse i systemet loggas: vem eller vad som gjorde något (människa, A
 Loggen går inte att ändra eller radera. Varje rad innehåller en kontrollsumma (hash) som bygger på föregående rad. Om någon ändrar en gammal rad går kedjan sönder, och det syns vid verifiering.
 
 ## Exportera loggen
-Klicka **Ladda ner loggen (CSV)** på startsidan. Öppna den i ett kalkylprogram. Spara exporten på ett säkert ställe: loggen innehåller personuppgifter och kan innehålla uppgifter som omfattas av sekretess.
+Klicka **Ladda ner loggen (CSV)** på startsidan. Öppna den i ett kalkylprogram. I filen står "ändrad" i stället för värdet där ett fält kan ha en persons namn, till exempel avsändare, mottagare och beskrivning. Namn ur skolans register i annan text står som [namn], och e-postadresser som [e-post]. Loggen i diariet har allt kvar. Spara exporten på ett säkert ställe: den kan ändå innehålla uppgifter som omfattas av sekretess.
 
 ### Kolumnerna i loggen
 - **ts:** tid (UTC). **aktor_typ:** ANVANDARE (en människa), AI (AI-stödet) eller SYSTEM. **aktor_id:** användarens nummer (se Inställningar hos registratorn).

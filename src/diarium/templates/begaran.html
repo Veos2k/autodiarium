@@ -100,6 +100,14 @@
 {% block tillbaka %}{% if fran == "beslut" %}{{ tillbaka_lank("/beslut/" ~ b.id, "Till beslutet") }}{% else %}{% set tb = tillbaka("/", "Till Idag") %}{{ tillbaka_lank(tb[0], tb[1]) }}{% endif %}{% endblock %}
 {% block content %}
 
+{% if namn_varning %}
+{# Texter till personen med en elevs namn: en varning, ingen spärr (T20, användaren 2026-11-14). Namnen visas inte här. #}
+<div class="notis varning" id="namn-varning" role="status"><p><strong>En text till personen har ett namn från elevregistret.</strong>
+Läs texten igen innan du skickar den. Ta bort namnet om det inte måste stå där:
+{% set delar = {"forlang": "skälet för mer tid", "sokta": "var du har letat", "svar": "svaret", "sjalv": "svaret att skicka"} %}
+{% for k in namn_varning %}{{ delar[k] }}{% if not loop.last %}, {% endif %}{% endfor %}.</p></div>
+{% endif %}
+
 {% if overk and overk.dom_notis %}
 <div class="notis varning" role="status"><p><strong>{{ overk.dom_notis.nasta_steg }}</strong> Domen kom {{ overk.dom_notis.dom_at | dag }} (<a href="/arenden/{{ overk.dom_notis.arende_id }}#overklagande">ärende {{ overk.dom_notis.arende_nr }}</a>). <a href="#overklagande">Till överklagandet</a></p></div>
 {% endif %}

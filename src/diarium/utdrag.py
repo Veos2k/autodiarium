@@ -13,6 +13,9 @@ Med maskning blir utdraget som det offentliga diariet (v_diarium):
 - handlingar som inte är allmänna (EJ_ALLMAN) följer inte med;
 - uppgifter som är dolda (sekretess_falt) står som [sekretess];
 - elevärenden: rubriken blir ärendets sort, och avsändare och mottagare döljs alltid (OSL 23 kap. 2 §);
+- klagomål: rubriken blir "Klagomål" (den är fritext och kan ha ett namn); begäran enligt GDPR och ärenden med en
+  person med skyddade personuppgifter: avsändare och mottagare döljs (T18, användaren 2026-11-14);
+- filerna heter diarienumret och ett löpnummer, inte som de laddades upp (namnet kan ha en elevs namn);
 - en fil i en handling med sekretess följer med maskad när det finns godkända maskningar; annars följer en
   PDF med som säger att handlingen omfattas av sekretess och inte följer med (det går inte att veta vad som ska
   döljas utan en prövning).
@@ -87,11 +90,13 @@ def _undantag_pdf(dnr, lagrum):
 def urval(conn, fran, till, maskning):
     """Ärendena och handlingarna för perioden (handlingens datum: inkom eller upprättad). Med maskning som det offentliga
     diariet. Returnerar (arenden, handlingar), listor av dict med de kolumner som exporten visar."""
-    from .service import ARENDE_TYPER as _AT, BEGARAN_TYPER, ELEVARENDE_TYPER, diarienummer
+    from .service import ARENDE_TYPER as _AT, BEGARAN_TYPER, ELEVARENDE_TYPER, diarienummer, skydd_sql, utdrag_dolda
+    from .bladdra import publik_rubrik
     ARENDE_TYPER = {**_AT, **BEGARAN_TYPER}
     conn.row_factory = sqlite3.Row
     rader = [dict(r) for r in conn.execute(
-        "SELECT h.*, a.arende_nr, a.typ AS arende_typ, a.sekretess_lagrum AS arende_lagrum FROM handling h "
+        f"SELECT h.*, a.arende_nr, a.typ AS arende_typ, a.sekretess_lagrum AS arende_lagrum, {skydd_sql()} AS skydd "
+        "FROM handling h "
         "LEFT JOIN arende a ON a.id = h.arende_id "
         "WHERE substr(COALESCE(h.inkom_at, h.upprattad_at), 1, 10) BETWEEN ? AND ? ORDER BY h.lopnr, h.id",
         (fran, till))]
@@ -106,6 +111,9 @@ def urval(conn, fran, till, maskning):
             if elev:
                 dolda |= {"avsandare", "mottagare"}
                 lagrum = lagrum or _lagrum(h["arende_lagrum"]) or ELEV_LAGRUM
+            dolda = utdrag_dolda({"dolda": dolda, "arende_typ": h["arende_typ"]})  # GDPR: S2
+            if h["skydd"]:
+                dolda |= {"avsandare", "mottagare"}
         r = {"id": h["id"], "arende_id": h["arende_id"], "diarienummer": diarienummer(h["lopnr"], h["arende_nr"]),
              "arende_nr": h["arende_nr"] or "", "datum": _datum(h["inkom_at"] or h["upprattad_at"]),
              "riktning": h["riktning"], "allman_status": h["allman_status"], "kanal": h["kanal"],
@@ -131,6 +139,8 @@ def urval(conn, fran, till, maskning):
         if maskning and elev:
             r["rubrik"] = f"{ARENDE_TYPER.get(a['typ'], a['typ'])} (elevärende)"
             r["sekretess_lagrum"] = r["sekretess_lagrum"] or ELEV_LAGRUM
+        elif maskning:
+            r["rubrik"] = publik_rubrik(a["typ"], r.get("rubrik"))  # klagomål
         arenden.append(r)
     return arenden, handlingar
 
@@ -143,10 +153,16 @@ def _filer(conn, store, handlingar, maskning, med_innehall):
         filer = conn.execute(f"SELECT * FROM fil WHERE handling_id = ? AND roll NOT IN ({','.join('?' * len(UTAN_KOPIOR))}) "
                              "ORDER BY id", (h["id"], *UTAN_KOPIOR)).fetchall()
         h["antal_filer"] = len(filer)
-        for f in filer:
+        for nr_, f in enumerate(filer, 1):
             mapp = _sakert(h["arende_nr"] or "utan-arende")
             namn = f"{h['diarienummer']}-{_sakert(f['ursprungsnamn'] or f'fil-{f['id']}')}"
-            rad = {"diarienummer": h["diarienummer"], "ursprungsnamn": f["ursprungsnamn"], "roll": f["roll"],
+            ursprung = f["ursprungsnamn"]
+            if maskning:
+                # Filens namn kan ha en elevs namn ("Anmalan_<namn>_7B.pdf"): diarienumret och filtypen räcker (T18).
+                slut = os.path.splitext(str(f["ursprungsnamn"] or ""))[1].lower()
+                namn = f"{h['diarienummer'] or 'handling'}-{nr_}{slut if re.fullmatch(r'[.][a-z0-9]{1,8}', slut) else ''}"
+                ursprung = None
+            rad = {"diarienummer": h["diarienummer"], "ursprungsnamn": ursprung, "roll": f["roll"],
                    "mime": f["mime"], "storlek": f["storlek"], "sha256": f["sha256"], "lage": "ORIGINAL"}
             data = None
             if maskning and h["sekretess_lagrum"]:
@@ -251,7 +267,9 @@ def _readme(info):
     if info["maskning"]:
         rader += ["Maskning: uppgifter som är dolda i diariet står som [sekretess]. En fil i en handling med sekretess",
                   "är maskad när en maskning är prövad och godkänd. Annars står en PDF i dess ställe som säger att",
-                  "handlingen inte följer med. Handlingar som inte är allmänna följer inte med.", ""]
+                  "handlingen inte följer med. Handlingar som inte är allmänna följer inte med.",
+                  "Filerna heter diarienumret och ett löpnummer. En fil utan sekretess följer med som den står i",
+                  "diariet: namn i texten är inte svärtade, som de är i det öppna diariet på webben.", ""]
     else:
         rader += ["OBS: utdraget är utan maskning och kan innehålla sekretessuppgifter och personuppgifter.",
                   "Förvara det skyddat och ta bort det när det inte behövs.", ""]

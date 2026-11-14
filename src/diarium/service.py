@@ -25,6 +25,96 @@ _SOKORD_FRITT = re.compile(r",?\s*\bsökord\s*:[^\n.;()]*", re.I)
 _TOM_PARENTES = re.compile(r"\s*\(\s*\)")
 
 
+_KLASS = re.compile(r"(?<![\wåäöÅÄÖ-])[1-9][A-ZÅÄÖa-zåäö](?![\wåäöÅÄÖ-])")
+
+
+def begarda_text(conn, begaran_id, begaran_text):
+    """Raden Begärda handlingar i beslutet: begärans text, med namn ur registret och klasser bortplockade. Beslutet är
+    en allmän handling, och begärans text har ofta elevens namn och klass ("allt om min son <namn> i 7B"; T16,
+    2026-11-14). Begärans egna ord står kvar (grindtestet test_beslut_dokument kräver dem). Utan text: handlingarnas
+    beskrivningar, som alltid är neutrala."""
+    from .eht_komplettera import utan_namn
+    text = " ".join(str(begaran_text or "").split())
+    if text:
+        return _KLASS.sub("[klass]", utan_namn(conn, text)).strip()
+    rader = [r[0] for r in conn.execute(
+        "SELECT h.beskrivning FROM begaran_handling bh JOIN handling h ON h.id = bh.handling_id "
+        "WHERE bh.begaran_id = ? AND COALESCE(h.beskrivning, '') != '' ORDER BY h.lopnr, h.id", (begaran_id,))]
+    unika = list(dict.fromkeys(rader))
+    return "; ".join(unika[:20]) + (f" och {len(unika) - 20} till" if len(unika) > 20 else "")
+
+
+# Fält i loggens före/efter som kan ha ett namn eller fritext om en person (T19, användaren 2026-11-14, val (a)).
+LOGG_NAMNFALT = frozenset({"avsandare", "mottagare", "beskrivning", "upprattad_av", "motivering", "sokande",
+                           "sokande_kontakt", "rubrik", "namn", "fornamn", "efternamn", "epost", "kontakt", "telefon",
+                           "granskad_av", "kontroll_notering", "begaran_text", "svar", "svar_utkast", "skal",
+                           "forlangd_skal", "text", "kommentar", "vad", "titel", "personnummer", "adress"})
+
+
+def logg_utan_namn(conn):
+    """Funktion som gör en rad i loggen redo för exporten: värdena i fälten med namn blir "ändrad", och namn ur
+    skolans register i annan text blir [namn]. Loggen själv behåller allt (den visar vad som ändrades, och kedjan
+    verifieras på den); bara filen som lämnar diariet är utan namn."""
+    namn = set()
+    for p in conn.execute("SELECT namn, fornamn, efternamn FROM person"):
+        for x in [p["namn"], p["fornamn"], p["efternamn"]] + (p["namn"] or "").split():
+            if x and len(x.strip()) >= 2 and x.strip()[:1].isupper():
+                namn.add(x.strip())
+    for a in conn.execute("SELECT namn FROM anvandare"):
+        for x in [a["namn"]] + (a["namn"] or "").split():
+            if x and len(x.strip()) >= 2 and x.strip()[:1].isupper():
+                namn.add(x.strip())
+    monster = (re.compile("(?<![\\wåäöÅÄÖ])(?:" + "|".join(re.escape(x) for x in sorted(namn, key=len, reverse=True))
+                          + ")(?![\\wåäöÅÄÖ])") if namn else None)
+    epost = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+
+    def text(v):
+        if not isinstance(v, str) or not v:
+            return v
+        v = epost.sub("[e-post]", v)
+        return monster.sub("[namn]", v) if monster else v
+
+    def varde(v):
+        if isinstance(v, dict):
+            return {k: ("ändrad" if k in LOGG_NAMNFALT and x not in (None, "", [], {}) else varde(x)) for k, x in v.items()}
+        if isinstance(v, list):
+            return [varde(x) for x in v]
+        return text(v)
+
+    def rad(r):
+        for k in ("fore", "efter"):
+            if r.get(k):
+                try:
+                    r[k] = json.dumps(varde(json.loads(r[k])), ensure_ascii=False)
+                except (ValueError, TypeError):
+                    r[k] = text(r[k])
+        if r.get("orsak"):
+            r["orsak"] = text(r["orsak"])
+        return r
+    return rad
+
+
+NAMN_I_BESLUTET = ("Skolans överväganden har en elevs namn. Beslutet är en allmän handling: skriv \"eleven\" i "
+                   "stället för namnet.")
+
+
+def elevnamn_i_text(conn, *texter, bara_hela=False):
+    """Namnen på elever i registret som står i texterna: hela namnet, eller efternamnet (utan bara_hela). Förnamnet
+    ensamt räknas inte: det blir för många falska träffar ("Maj", "Vilja"). För varningar och spärrar i texter som
+    lämnar diariet (T20, användaren 2026-11-14)."""
+    text = " ".join(str(t) for t in texter if t)
+    if not text.strip():
+        return []
+    hittade = set()
+    for p in conn.execute("SELECT namn, efternamn FROM person WHERE typ = 'ELEV'"):
+        for x in [p["namn"]] + ([] if bara_hela else [p["efternamn"]]):
+            x = (x or "").strip()
+            if len(x) >= 3 and re.search(rf"(?<![\wåäöÅÄÖ]){re.escape(x)}(?![\wåäöÅÄÖ])", text):
+                hittade.add(p["namn"])
+                break
+    return sorted(hittade)
+
+
 def utan_sokord(text):
     """Ta bort "sökord: …" ur en text som går till personen eller i ett beslut. Sökorden är ofta en elevs namn och
     klass (användaren 2026-11-14: "keep the names out of the answer"). Den interna noteringen behåller dem. Äldre
@@ -2390,6 +2480,10 @@ def utdrag_dolda(r):
     dolda = set(r.get("dolda") or ())
     if r.get("arende_typ") == "BEGARAN_GDPR":
         dolda |= {"avsandare", "mottagare"}
+    # Elevärenden: avsändaren och mottagaren är nästan alltid eleven eller vårdnadshavaren, och bredvid "Anmälan om
+    # kränkande behandling" pekar namnet ut eleven (OSL 23 kap. 2 §). Utdraget till kommunen gör redan så (T14).
+    if r.get("arende_typ") in ELEVARENDE_TYPER:
+        dolda |= {"avsandare", "mottagare"}
     return dolda
 
 
@@ -3702,6 +3796,9 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
     beg = conn.execute("SELECT * FROM begaran WHERE id = ?", (begaran_id,)).fetchone()
     if not beg:
         raise ValueError("Begäran finns inte.")
+    # Beslutet är en allmän handling: en elevs hela namn i skolans överväganden sparas inte (T20, 2026-11-14).
+    if elevnamn_i_text(conn, motivering, bara_hela=True):
+        raise ValueError(NAMN_I_BESLUTET)
     from . import leverans
     leverans.kontrollera_fullmakt(conn, begaran_id)  # ombud: fullmakten ska vara kontrollerad före beslutet
     if not checklista.get("andra_system"):
@@ -3837,7 +3934,8 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
     
     # Fyll i variabler
     # Namnet om personen har uppgett det, annars kontakten (granskningen av utgående texter 2026-11-12).
-    sokande = (beg["sokande"] or "").strip() or beg["sokande_kontakt"] or "anonym"
+    # Aldrig adressen: beslutet är en allmän handling, och en anonym persons e-post pekar ofta ut hen (T17, 2026-11-14).
+    sokande = (beg["sokande"] or "").strip() or "anonym"
     
     # Hämta beskrivningar för filerna
     utlamnas_parts = []
@@ -3884,7 +3982,7 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
         "{{diarienummer}}": arende["arende_nr"] if arende else "[saknas]",
         "{{sokande_eller_anonym}}": sokande,
         "{{begaran_datum}}": beg["mottagen_at"][:10],
-        "{{begarda_handlingar}}": beg["begaran_text"] or "",
+        "{{begarda_handlingar}}": begarda_text(conn, begaran_id, beg["begaran_text"]),
         "{{utlamnas}}": utlamnas,
         "{{maskerat}}": maskerat,
         # Skolans överväganden skrivs av beslutsfattaren i beslutsformuläret och sparas i beslut.motivering.

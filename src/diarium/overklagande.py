@@ -229,7 +229,8 @@ def _upprattad(conn, store, user, arende_id, pdf, filnamn, beskrivning, mottagar
         conn.execute("""UPDATE handling SET riktning = 'UPPRATTAD', allman_status = 'ALLMAN', kanal = 'EGEN', inkom_at = NULL,
             upprattad_at = ?, avsandare = ?, mottagare = ?, beskrivning = ?, process_kod = '9.9', bevaras_till = ?,
             granskad_av = ?, granskad_at = ?, datum_osaker = 0 WHERE id = ?""",
-                     (nu.isoformat(), f"{_inst(conn, 'huvudman_namn', 'Skolan')} ({user['namn']})", mottagare, beskrivning,
+                     # Avsändaren är huvudmannen. Den som skrev handlingen står i Granskad av och i loggen (T21).
+                     (nu.isoformat(), _inst(conn, 'huvudman_namn', 'Skolan'), mottagare, beskrivning,
                       berakna_bevaras_till(conn, "9.9", nu.isoformat()), user["namn"], nu.isoformat(), hid))
         fts_uppdatera(conn, hid, beskrivning)
     return hid
@@ -680,7 +681,7 @@ def avvisa(conn, store, ov_id, user):
     beg = conn.execute("SELECT sokande, sokande_kontakt FROM begaran WHERE id = ?", (ov["begaran_id"],)).fetchone()
     hid = _upprattad(conn, store, user, ov["arende_id"], pdf, "beslut_avvisning.pdf",
                      f"Beslut – avvisning av överklagande, ärende {nr_beslut}",
-                     mottagare=(beg["sokande_kontakt"] or beg["sokande"] or "Den som har överklagat"))
+                     mottagare=((beg["sokande"] or "").strip() or "Den som har överklagat"))  # aldrig adressen (T17)
     nu = stockholm_now()
     with conn:
         fil_id = _fil_id(conn, hid)
@@ -920,7 +921,7 @@ def efter_omprovning(conn, store, ov, user, beslut_id):
         "datum": _idag().isoformat()}), sidfot=f"Svar till den som överklagade · ärende {nr}")
     hid = _upprattad(conn, store, user, ov["arende_id"], brev, "svar_overklagande_forfallet.pdf",
                      f"Svar till den som överklagade – skolan lämnade ut allt, ärende {nr_beslut}",
-                     mottagare=(beg["sokande_kontakt"] or beg["sokande"] or "Den som har överklagat"))
+                     mottagare=((beg["sokande"] or "").strip() or "Den som har överklagat"))  # aldrig adressen (T17)
     with conn:
         conn.execute("UPDATE overklagande SET status = 'FORFALLEN', forfallen_at = ?, forfallen_handling_id = ? WHERE id = ?",
                      (nu.strftime("%Y-%m-%d"), hid, ov["id"]))
