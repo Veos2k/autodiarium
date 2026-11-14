@@ -23,21 +23,24 @@
 </p>
 {% endif %}
 <h2>{{ arende.rubrik }}</h2>
-<dl class="uppgifter">
-    <dt>Typ</dt><dd>{{ arende.typ }}</dd>
-    <dt>Status</dt><dd>{{ arende.status }}</dd>
-    <dt>Öppnat</dt><dd>{{ arende.oppnad_at | datum }}</dd>
+{# Rutor som på begäransidan (U11, användaren 2026-11-14): etiketten överst och värdet stort under. #}
+{% set oppnat = (arende.oppnad_at | datum).split(" ") %}
+<dl class="uppgifter fakta-rad" id="a-fakta">
+    <div class="fakta-ruta"><dt>Typ</dt><dd><span class="fakta-varde">{{ arende.typ }}</span></dd></div>
+    <div class="fakta-ruta"><dt>Status</dt><dd><span class="fakta-varde">{{ arende.status }}</span>{% if arende.avslutad_at %}
+        <span class="fakta-mer">Avslutat {{ arende.avslutad_at | datum }}</span>{% endif %}</dd></div>
+    <div class="fakta-ruta"><dt>Öppnat</dt><dd><span class="fakta-varde">{{ oppnat[0] }}</span>{% if oppnat | length > 1 %}
+        <span class="fakta-mer">kl. {{ oppnat[1] }}</span>{% endif %}</dd></div>
     {# Ärendets bevarandetid hör hemma i huvudet, tillsammans med typ, status och öppnat (användaren 2026-11-10). #}
-    <dt>Bevaras till</dt><dd id="a-bevaras">{{ arende.bevaras_till | dag if arende.bevaras_till else "för alltid" }}
-        {% call hjalp("bevaras-tid", "Hur räknas bevarandetiden?") %}{% if arende_gallring == "handlingar" %}Den längsta
+    <div class="fakta-ruta"><dt>Bevaras till</dt><dd id="a-bevaras"><span class="fakta-varde">{{ arende.bevaras_till | dag if arende.bevaras_till else "för alltid" }}</span>
+        <span class="fakta-mer">{% call hjalp("bevaras-tid", "Hur räknas bevarandetiden?") %}{% if arende_gallring == "handlingar" %}Den längsta
         tiden bland handlingarna i ärendet, så att ärendet finns kvar så länge någon av dem finns. En handling som
         bevaras, eller som saknar process, gör att ärendet bevaras för alltid.{% elif arende_gallring == "golv" %}Ett
         ärende av den här sorten sparas minst så länge som dess process i informationshanteringsplanen säger. Handlingar
         som sparas längre förlänger tiden.{% else %}Den minsta tiden, 7 år från att ärendet öppnades. Handlingar som
-        sparas längre förlänger tiden. Tiden räknas om när handlingarna i ärendet ändras.{% endif %}{% endcall %}</dd>
-    {% if not arende_ar_begaran and not elev and arende.tilldelad_id %}<dt>Ansvarig</dt><dd>{{ ansvarig_namn.get(arende.tilldelad_id, "–") }}</dd>{% endif %}
-    {% if not arende_ar_begaran and not elev and arende.tidsmal_at %}<dt>Klart senast</dt><dd>{{ (arende.tidsmal_at | datum).split(" ")[0] }}</dd>{% endif %}
-    {% if arende.avslutad_at %}<dt>Avslutat</dt><dd>{{ arende.avslutad_at | datum }}</dd>{% endif %}
+        sparas längre förlänger tiden. Tiden räknas om när handlingarna i ärendet ändras.{% endif %}{% endcall %}</span></dd></div>
+    {% if not arende_ar_begaran and not elev and arende.tilldelad_id %}<div class="fakta-ruta"><dt>Ansvarig</dt><dd><span class="fakta-varde">{{ ansvarig_namn.get(arende.tilldelad_id, "–") }}</span></dd></div>{% endif %}
+    {% if not arende_ar_begaran and not elev and arende.tidsmal_at %}<div class="fakta-ruta"><dt>Klart senast</dt><dd><span class="fakta-varde">{{ (arende.tidsmal_at | datum).split(" ")[0] }}</span></dd></div>{% endif %}
 </dl>
 {% include "_hor_ihop.html" %}
 {% if overk %}{% include "_overklagande.html" %}{% endif %}
@@ -45,7 +48,7 @@
 
 {% if begaran %}
 <section class="kort">
-<h3>Begäran</h3>
+<h2><span class="del-ikon">{{ ikon("begaran") }}</span>Begäran</h2>
 <blockquote>{{ begaran.begaran_text }}</blockquote>
 <dl class="uppgifter">
     <dt>Kom in via</dt><dd>{{ begaran.kanal }}</dd>
@@ -62,11 +65,15 @@
 {% endif %}
 
 {% if beslut %}
-<h3>Beslut</h3>
+<section class="kort" id="arende-beslut">
+<h2><span class="del-ikon">{{ ikon("klubba") }}</span>Beslut</h2>
 <ul class="lista">{% for b in beslut %}<li>{{ b.typ_text }} {{ b.beslutat_at | datum }}{% if b.beslutsfattare == user.id|string or user.roll == "ADMIN" %} – <a href="/api/beslut/{{ b.id }}/paket">hämta beslut och handlingar (zip)</a>{% endif %}</li>{% endfor %}</ul>
+</section>
 {% endif %}
 
-<h3 id="handlingar">Handlingar i ärendet ({{ handlings | length }})</h3>
+{# Handlingarna i ett eget kort med ikon och antal (U11). Ankaret #handlingar är kvar: flera vägar leder hit. #}
+<section class="kort" id="handlingar-kort">
+<h2 id="handlingar"><span class="del-ikon">{{ ikon("dokument") }}</span>Handlingar i ärendet <span class="badge antal">{{ handlings | length }}</span></h2>
 {% if handlings %}
 <div class="tabellram"><table>
     <thead><tr><th scope="col">Nr</th><th scope="col">Datum</th><th scope="col">Riktning</th><th scope="col">Beskrivning</th><th scope="col">Status</th>{% if kan_lagga_till %}<th scope="col"><span class="visually-hidden">Ta bort ur ärendet</span></th>{% endif %}</tr></thead>
@@ -90,8 +97,9 @@
     </tbody>
 </table></div>
 {% else %}
-<p>{% if begaran %}Ärendet har inga egna handlingar. De begärda handlingarna finns under Begäran ovan.{% else %}Inga handlingar i ärendet.{% endif %}</p>
+<p class="tom-text tom-ruta">{% if begaran %}Ärendet har inga egna handlingar. De begärda handlingarna finns under Begäran ovan.{% else %}Inga handlingar i ärendet.{% endif %}</p>
 {% endif %}
+</section>
 
 {% if kan_lagga_till %}
 {# Lägg till i ärendet härifrån (önskemål från användaren 2026-09-28): man ser vad som redan finns, och lägger till
@@ -103,7 +111,7 @@
    Utan ansvarig syns inte ärendet i någons "Väntar på dig". En begäran har sin egen tilldelning. #}
 {% if not arende_ar_begaran and not elev %}
 <details class="lagg-till-del" id="ansvarig">
-<summary>Ansvarig och tidsmål</summary>
+<summary><span class="rad-ikon">{{ ikon("person") }}</span>Ansvarig och tidsmål</summary>
 <p>Bestäm vem som ansvarar för ärendet, och senast vilken dag det ska vara klart. Välj Ingen för att ta bort ansvarigen.</p>
 <form hx-post="/api/arenden/{{ arende.id }}/tilldela" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
     <div class="tvakol">
@@ -120,8 +128,9 @@
 </form>
 </details>
 {% endif %}
-<details class="lagg-till-del"{% if not lt_sokt %} open{% endif %}>
-<summary>Nya filer</summary>
+{# I ett klagomål är klagomålets steg arbetet: Nya filer är stängt där, så att stegen syns utan att man rullar (U11). #}
+<details class="lagg-till-del"{% if not lt_sokt and not klagomal %} open{% endif %}>
+<summary><span class="rad-ikon">{{ ikon("ladda_upp") }}</span>Nya filer</summary>
 <form hx-post="/api/skapa/filer" hx-encoding="multipart/form-data" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
     <input type="hidden" name="arende_id" value="{{ arende.id }}">
     <label class="slapp" for="skapa-filer" id="slapp">
@@ -157,7 +166,7 @@
 </form>
 </details>
 <details class="lagg-till-del">
-<summary>Tjänsteanteckning (telefonsamtal, möte, besök)</summary>
+<summary><span class="rad-ikon">{{ ikon("anteckning") }}</span>Tjänsteanteckning (telefonsamtal, möte, besök)</summary>
 <form hx-post="/api/skapa/anteckning" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
     <input type="hidden" name="arende_id" value="{{ arende.id }}">
     <div class="form-row"><label for="ant-typ">Vad gäller det?</label>
@@ -174,7 +183,7 @@
 </form>
 </details>
 <details class="lagg-till-del" id="finns"{% if lt_sokt %} open{% endif %}>
-<summary>Handlingar som redan finns i diariet</summary>
+<summary><span class="rad-ikon">{{ ikon("sok") }}</span>Handlingar som redan finns i diariet</summary>
 <form method="get" action="/arenden/{{ arende.id }}#finns" role="search" class="sokform">
     <input type="hidden" name="sok" value="1">
     <div class="form-row"><label for="lt-q">Sök på vad som helst</label>
@@ -219,7 +228,7 @@
 {# Deltagarna (R2, R3 i plan: docs/plan/2026-10-21_elevarende.md): namnen får bara stå här, inte i rubrik eller beskrivning,
    för de senare syns för allmänheten. Det är en människa som lägger till en deltagare, aldrig AI-stödet. #}
 <details class="lagg-till-del" id="deltagare">
-<summary>Deltagare i ärendet</summary>
+<summary><span class="rad-ikon">{{ ikon("personer") }}</span>Deltagare i ärendet</summary>
 <p>Här står de som hör ärendet till. Namnen syns bara för dem som arbetar i diariet, inte i rubriken eller i beskrivningarna.</p>
 {% if kan_lagga_till %}
 <form hx-post="/api/arenden/{{ arende.id }}/deltagare" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
@@ -255,7 +264,7 @@
 </details>
 {# Uppgifterna (R4 i plan: docs/plan/2026-10-21_elevarende.md): uppgiften bär ärendet. Utan den är ärendet en pärm med ett nummer. #}
 <details class="lagg-till-del" id="uppgifter-lista">
-<summary>Uppgifter i ärendet (vem gör vad, och till vilken dag)</summary>
+<summary><span class="rad-ikon">{{ ikon("lista_bock") }}</span>Uppgifter i ärendet (vem gör vad, och till vilken dag)</summary>
 {% if kan_lagga_till %}
 <form hx-post="/api/arenden/{{ arende.id }}/uppgift" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
     <div class="form-row"><label for="upp-text">Vad ska göras?</label>
@@ -391,7 +400,7 @@ Uppgifter som inte är gjorda tas bort.</p>
 {% if user.roll in ("ADMIN", "BESLUTSFATTARE") and not elev %}
 {% if arende.status_kod == "AVSLUTAD" %}
 <section class="kort" id="avsluta">
-<h3>Ärendet är avslutat</h3>
+<h2><span class="del-ikon">{{ ikon("arkiv") }}</span>Ärendet är avslutat</h2>
 <p>Ärendet avslutades {{ arende.avslutad_at | datum }}. Det går inte att lägga till fler handlingar i det.</p>
 {% if arende.avslut_anteckning %}<p class="avslut-anteckning">Anteckning: {{ arende.avslut_anteckning }}</p>{% endif %}
 {% if user.roll == "ADMIN" %}
@@ -402,12 +411,13 @@ Uppgifter som inte är gjorda tas bort.</p>
 {% elif klagomal and klagomal.avslut_hinder %}
 {# Ett klagomål avslutas först när det är besvarat (S3a, docs/plan/2026-11-13_sex_beslut.md). #}
 <section class="kort" id="avsluta">
-<h3>Avsluta klagomålet</h3>
-<p>Du kan avsluta klagomålet när styrelsen har beslutat och klaganden har fått beskedet. Har styrelsen konstaterat en brist, ska den också vara åtgärdad. Nu: {{ klagomal.avslut_hinder }}</p>
+<h2><span class="del-ikon">{{ ikon("bock") }}</span>Avsluta klagomålet</h2>
+<p>Du kan avsluta klagomålet när styrelsen har beslutat och klaganden har fått beskedet. Har styrelsen konstaterat en brist, ska den också vara åtgärdad.</p>
+<p class="avslut-hinder"><span class="rad-ikon">{{ ikon("klocka") }}</span><span>Nu: {{ klagomal.avslut_hinder }}</span></p>
 </section>
 {% elif not begaran or begaran.nu == "klar" %}
 <section class="kort" id="avsluta">
-<h3>Godkänn och avsluta ärendet</h3>
+<h2><span class="del-ikon">{{ ikon("bock") }}</span>Godkänn och avsluta ärendet</h2>
 <p>{% if begaran %}Begäran är klar. Har du skickat ett svar eller ett beslut? Lägg in det i ärendet först, under <a href="/skapa">Skapa</a>. Godkänn sedan ärendet som klart.{% else %}Är allt klart i ärendet? Godkänn det som klart. Ärendet arkiveras som avslutat och det går inte att lägga till fler handlingar. Ingenting tas bort.{% endif %}</p>
 <form hx-post="/api/arenden/{{ arende.id }}/avsluta" hx-disabled-elt="button" hx-confirm="Ärende {{ arende.arende_nr }} är klart och avslutas. Fortsätt?">
     {% if arende.typ_kod in elevarende_typer %}

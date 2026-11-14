@@ -2877,6 +2877,53 @@ tr.nasta-att-granska.nasta-markerad > td:first-child { box-shadow: inset 4px 0 0
   tr.nasta-att-granska > td { transition: none; }
 }
 
+/* U11 (användaren 2026-11-14): ärendesidan och klagomålet i samma formspråk som resten.
+   Stegen i klagomålet som en tidslinje: klara steg med en grön bock (status, F4), steget som är nu markerat i
+   textens färg (ingen stegfärg: klagomålets steg är inte diariets fyra steg, F1–F2), senare steg ljusa. */
+ol.steg-tidslinje { list-style: none; padding: 0; margin: .75rem 0 1rem; }
+ol.steg-tidslinje > li { --pt: .3rem; position: relative; display: flex; align-items: center; flex-wrap: wrap;
+  gap: .25rem .6rem; min-height: 1.75rem; padding: var(--pt) .6rem var(--pt) calc(.6rem + 1.75rem + .6rem);
+  margin: 0 -.6rem; border-radius: 10px; }
+/* Cirkeln står till vänster och linjen går ned till nästa steg. Det som bryts till en ny rad står under texten. */
+ol.steg-tidslinje > li:not(:last-child)::after { content: ""; position: absolute; left: calc(.6rem + .875rem - 1px);
+  top: calc(var(--pt) + 1.75rem); bottom: -.3rem; width: 2px; background: var(--border); }
+ol.steg-tidslinje > li.klar:not(:last-child)::after { background: color-mix(in srgb, var(--ok) 40%, var(--border)); }
+ol.steg-tidslinje .steg-punkt { position: absolute; left: .6rem; top: var(--pt); z-index: 1; display: grid; place-items: center; width: 1.75rem; height: 1.75rem;
+  border-radius: 50%; border: 2px solid var(--border); background: var(--surface); color: var(--muted);
+  font-size: .8rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+ol.steg-tidslinje .steg-punkt svg { width: 1rem; height: 1rem; }
+ol.steg-tidslinje li.klar .steg-punkt { color: var(--ok); border-color: transparent;
+  background: color-mix(in srgb, var(--ok) 12%, var(--surface)); }
+ol.steg-tidslinje li.klar .steg-punkt svg { width: 1.75rem; height: 1.75rem; }
+ol.steg-tidslinje li.klar .steg-text::before { content: none; }
+ol.steg-tidslinje li.klar .steg-text, ol.steg-tidslinje li.kvar:not(.nu) .steg-text { color: var(--muted); }
+ol.steg-tidslinje li.nu { --pt: .5rem; background: color-mix(in srgb, var(--text) 6%, var(--surface)); }
+ol.steg-tidslinje li.nu .steg-punkt { border-color: var(--text); color: var(--text); }
+ol.steg-tidslinje li.nu .steg-text { font-weight: 700; color: var(--text); }
+ol.steg-tidslinje .steg-nu { font-size: .7rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+  padding: .1rem .5rem; border-radius: 999px; background: var(--text); color: var(--surface); }
+ol.steg-tidslinje .steg-datum { margin-left: auto; font-size: .85rem; font-variant-numeric: tabular-nums; }
+.klagomal-lage { margin: -.25rem 0 .5rem; display: flex; gap: .4rem; flex-wrap: wrap; }
+/* Frågorna till rektorn: ett kort per fråga, med bokstaven i en liten ruta. */
+ul.klagomal-fragor { list-style: none; padding: 0; display: grid; gap: .75rem; }
+ul.klagomal-fragor > li { border: 1px solid var(--border); border-radius: var(--radie, 12px); padding: .8rem 1rem;
+  background: var(--surface); margin: 0; }
+ul.klagomal-fragor .fraga-huvud { display: flex; align-items: flex-start; gap: .65rem; }
+ul.klagomal-fragor .fraga-nr { flex: none; display: grid; place-items: center; width: 1.75rem; height: 1.75rem;
+  border-radius: 8px; background: var(--surface-2); color: var(--text); font-weight: 800; }
+ul.klagomal-fragor .fraga-text { flex: 1; font-weight: 600; padding-top: .15rem; }
+ul.klagomal-fragor form.klagomal-svar { margin: .6rem 0 0 2.4rem; max-width: none; }
+ul.klagomal-fragor p.klagomal-svar { margin: .5rem 0 0 2.4rem; }
+/* Rutorna inne i ett ärende: en liten ikon framför raden. */
+.rad-ikon { display: inline-grid; place-items: center; vertical-align: -.15em; margin-right: .35rem; color: var(--muted); }
+.rad-ikon svg { width: 1rem; height: 1rem; }
+section.kort > h2 .badge, section.kort > h2 .antal { margin-left: .5rem; font-size: .8rem; vertical-align: .2em; }
+p.avslut-hinder { display: flex; gap: .6rem; align-items: flex-start; background: var(--surface-2); border-radius: 10px;
+  padding: .7rem .9rem; color: var(--text); }
+p.avslut-hinder .rad-ikon { margin: .1rem 0 0; }
+@media (max-width: 40rem) { ol.steg-tidslinje .steg-datum { margin-left: 0; }
+  ul.klagomal-fragor form.klagomal-svar, ul.klagomal-fragor p.klagomal-svar { margin-left: 0; } }
+
 /* Utseende på hela webbplatsen (användaren 2026-11-14, docs/plan/2026-11-14_utseende.md, regler F1–F6).
    --ton är delens färg: färgen för delens steg (--fas-farg), annars textens färg (en del utan steg är grå, F2).
    Allt inne i en del får delens färg (F3). Statusfärgerna används inte här (F4). */

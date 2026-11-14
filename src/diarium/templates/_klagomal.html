@@ -4,17 +4,28 @@
 {% from "_alias.html" import alias_lankar %}
 <section class="kort klagomal" id="klagomal">
 <h2><span class="del-ikon">{{ ikon("chatt") }}</span>Klagomålet hos huvudmannen</h2>
+{% set k_klara = laget | selectattr(3) | list | length %}
+<p class="lage-rad klagomal-lage" id="klagomal-lage"><span class="badge">{{ k_klara }} av {{ laget | length }} steg klara</span>
+{% if k.yttrande_senast and not k.yttrande_at %} <span class="badge badge-varning">Yttrandet senast {{ k.yttrande_senast | dag }}</span>{% endif %}</p>
 <p class="ledtext">Klagomål ska tas emot, bekräftas, utredas skyndsamt och besvaras (skollagen 4 kap. 8 §).
 Ett klagomål som styrelsen behöver behandla tas upp på ett styrelsemöte.</p>
 
-<ol class="klagomal-steg" aria-label="Stegen i klagomålet">
+{# Stegen som en tidslinje (U11, användaren 2026-11-14): klara steg med bock och datum, steget som är nu markerat och
+   med en länk till där man gör det, senare steg ljusa. Ersätter rutan "Nästa steg" och raden med datum under. #}
+{% set k_ankare = {"beredare": "klagomal-uppgifter", "jav": "klagomal-jav", "svar": "klagomal-fragor",
+                   "beslut": "klagomal-beslut-steg"} %}
+<ol class="klagomal-steg steg-tidslinje" aria-label="Stegen i klagomålet">
 {% for nyckel, text, vem, klar, datum in laget %}
-    <li class="{{ 'klar' if klar else 'kvar' }}">
+    {% set nu = nyckel == nu_steg and not klar %}
+    <li class="{{ 'klar' if klar else 'kvar' }}{% if nu %} nu{% endif %}"{% if nu %} aria-current="step"{% endif %}>
         {# Rektorn ser sitt eget steg med "du" (användaren 2026-11-13: styrelsen ställer frågorna till rektorn). #}
         {% set du = vem != "HUVUDMAN" and user and user.roll == "BESLUTSFATTARE" %}
-        <span class="steg-text">{{ "Ditt yttrande till styrelsen" if du and nyckel == "svar" else text }}</span>
+        <span class="steg-punkt" aria-hidden="true">{% if klar %}{{ ikon("bock") }}{% else %}{{ loop.index }}{% endif %}</span>
+        {% set st = "Ditt yttrande till styrelsen" if du and nyckel == "svar" else text %}
+        <span class="steg-text">{% if klar %}<span class="visually-hidden">Klart: </span>{% endif %}{% set gar = (nyckel in k_ankare and (nyckel != "beslut" or far_styrelse)) or nyckel in ("kvittera", "besked", "atgard") or (nyckel in ("yttrande", "underlag") and far_styrelse) %}{% if nu and kan_redigera and gar %}<a href="#{{ k_ankare.get(nyckel, 'klagomal-knappar') }}">{{ st }}</a>{% else %}{{ st }}{% endif %}</span>
         <span class="steg-vem">{{ "styrelsen" if vem == "HUVUDMAN" else ("du" if du else "rektorn") }}</span>
-        {% if datum %}<span class="steg-datum">{{ datum | dag }}</span>{% endif %}
+        {% if nu %}<span class="steg-nu">Nu</span>{% endif %}
+        {% if datum %}<span class="steg-datum tid">{{ datum | dag }}</span>{% endif %}
     </li>
 {% endfor %}
 </ol>
@@ -26,10 +37,7 @@ Ett klagomål som styrelsen behöver behandla tas upp på ett styrelsemöte.</p>
 {% if vantar %}<p class="notis info" role="status" id="klagomal-vantar">AI-stödet kontrollerar en del av texten innan den
 visas, så att inga namn står här. Det tar oftast någon minut. Ladda om sidan.</p>{% endif %}
 {% endif %}
-{% set nasta = laget | rejectattr(3) | list %}
-{% if nasta %}
-<p class="notis info" role="status">Nästa steg: <strong>{{ nasta[0][1] }}</strong> ({{ "styrelsen" if nasta[0][2] == "HUVUDMAN" else "rektorn" }}).</p>
-{% else %}
+{% if not laget | rejectattr(3) | list %}
 <p class="notis klar" role="status">Alla steg är klara.</p>
 {% endif %}
 
@@ -59,7 +67,7 @@ visas, så att inga namn står här. Det tar oftast någon minut. Ladda om sidan
 </section>
 {% else %}
 <details class="installning" id="klagomal-uppgifter"{% if not k.vad %} open{% endif %}>
-<summary><h3>Uppgifterna om klagomålet</h3></summary>
+<summary><span class="del-ikon">{{ ikon("dokument") }}</span><h3>Uppgifterna om klagomålet</h3><span class="kort-om">{{ k.vad or "Inte ifyllt än" }}</span></summary>
 <form hx-post="/api/klagomal/{{ arende_id }}/falt" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
     <div class="form-row"><label for="k-vad">Vad gäller klagomålet?</label>
         <input type="text" id="k-vad" name="vad" value="{{ k.vad }}" maxlength="200" required
@@ -88,7 +96,7 @@ visas, så att inga namn står här. Det tar oftast någon minut. Ladda om sidan
 {% endif %}
 
 <details class="installning" id="klagomal-jav"{% if far_styrelse and not k.jav_kontrollerat_at %} open{% endif %}>
-<summary><h3>Jäv</h3></summary>
+<summary><span class="del-ikon">{{ ikon("skold") }}</span><h3>Jäv</h3><span class="kort-om">{% if k.jav_lista %}{{ k.jav_lista | length }} {{ "ledamot deltar" if k.jav_lista | length == 1 else "ledamöter deltar" }} inte{% elif k.jav_kontrollerat_at %}Kontrollerat {{ k.jav_kontrollerat_at | dag }}, inget jäv{% else %}Inte kontrollerat än{% endif %}</span></summary>
 <p>En ledamot som har koppling till saken deltar inte i beredning, bedömning eller beslut. Det antecknas i protokollet.</p>
 {% if k.jav_lista %}
 <ul class="klagomal-jav">
@@ -119,14 +127,14 @@ visas, så att inga namn står här. Det tar oftast någon minut. Ladda om sidan
 {% if not rektor_tur %}{% include "_klagomal_fragor.html" %}{% endif %}
 
 <details class="installning" id="klagomal-bilagor">
-<summary><h3>Dokument i klagomålet</h3></summary>
+<summary><span class="del-ikon">{{ ikon("mapp") }}</span><h3>Dokument i klagomålet</h3><span class="kort-om">{{ bilagor | length }} {{ "dokument" }}</span></summary>
 <p>{% if user.roll == "HUVUDMAN" %}Ladda upp ett dokument. Handlingarna i ärendet öppnar du inte härifrån: de har namn. Det du behöver står i underlaget till styrelsen. Behöver du se en handling: kontakta rektorn eller registratorn.{% else %}Ladda upp ett dokument, eller lägg en handling som redan finns i diariet i ärendet.{% endif %} Allt som hör till klagomålet ska ligga i ärendet.</p>
 {% if bilagor %}
 <ul class="klagomal-bilagor">
 {# Huvudmannen ser inte diariets handlingssidor: länken går till filen i klagomålet (granskningen 2026-11-11). #}
 {% for b in bilagor %}<li>{% if user.roll == "HUVUDMAN" %}{% if b.fil_id %}<a href="/klagomal/{{ arende_id }}/fil/{{ b.fil_id }}">{{ b.diarienr }} {{ b.beskrivning or "Handling" }}</a>{% else %}{{ b.diarienr }} {{ b.beskrivning or "Handling" }}{% endif %}{% else %}<a href="/handlingar/{{ b.id }}">{{ b.diarienr }} {{ b.beskrivning or "Handling" }}</a>{% endif %}</li>{% endfor %}
 </ul>
-{% else %}<p><em>Inga handlingar i ärendet än.</em></p>{% endif %}
+{% else %}<p class="tom-text tom-ruta">Inga handlingar i ärendet än.</p>{% endif %}
 <form hx-post="/api/arenden/{{ arende_id }}/bilaga" hx-encoding="multipart/form-data" hx-disabled-elt="find button[type=submit]" class="klagomal-jav-form">
     <div class="form-row"><label for="bl-fil">Ladda upp en fil</label><input type="file" id="bl-fil" name="file" required></div>
     <p class="knapprad"><button type="submit">Lägg filen i ärendet</button></p>
@@ -142,7 +150,7 @@ visas, så att inga namn står här. Det tar oftast någon minut. Ladda om sidan
 </details>
 
 <details class="installning" id="klagomal-kronologi">
-<summary><h3>Datum och händelse</h3></summary>
+<summary><span class="del-ikon">{{ ikon("kalender") }}</span><h3>Datum och händelse</h3><span class="kort-om">{{ kronologi | length }} {{ "händelse" if kronologi | length == 1 else "händelser" }}</span></summary>
 <p>Handlingarna i ärendet står med automatiskt. Skriv det som inte är en handling, till exempel ett telefonsamtal. Skriv inga namn.</p>
 {% if kronologi %}
 <table class="fakta klagomal-tid">
@@ -159,7 +167,7 @@ visas, så att inga namn står här. Det tar oftast någon minut. Ladda om sidan
 </form>
 </details>
 
-<div class="knapprad klagomal-knappar">
+<div class="knapprad klagomal-knappar" id="klagomal-knappar">
 {% if not k.bekraftad_at %}
 <form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button" class="inline">
     <input type="hidden" name="steg" value="kvittera"><button type="submit"{% if nu_steg != "kvittera" %} class="sekundar"{% endif %}>Klaganden har fått kvittot</button></form>
@@ -198,10 +206,10 @@ visas, så att inga namn står här. Det tar oftast någon minut. Ladda om sidan
 {% endif %}
 {# Beslutet går att ändra tills klaganden har fått beskedet. Inget är förvalt: styrelsen väljer (granskningen 2026-11-11). #}
 {% if kan_redigera and far_styrelse and not k.aterkoppling_at %}
-{% if k.beslut_typ %}<details class="installning" id="klagomal-andra-beslut"><summary><h3>Ändra beslutet</h3></summary>
+{% if k.beslut_typ %}<details class="installning" id="klagomal-andra-beslut"><summary><span class="del-ikon">{{ ikon("klubba") }}</span><h3>Ändra beslutet</h3></summary>
 <p>Beslutet går att ändra tills klaganden har fått beskedet. Ändringen står i loggen.</p>
 {% else %}{# Ett senare steg är stängt tills det är dess tur (S3b, docs/plan/2026-11-13_sex_beslut.md). #}
-<details class="installning" id="klagomal-beslut-steg"{% if nu_steg == "beslut" %} open{% endif %}><summary><h3>Steg {{ steg_nr.beslut }}: Styrelsens beslut</h3></summary>
+<details class="installning" id="klagomal-beslut-steg"{% if nu_steg == "beslut" %} open{% endif %}><summary><span class="del-ikon">{{ ikon("klubba") }}</span><h3>Steg {{ steg_nr.beslut }}: Styrelsens beslut</h3></summary>
 {% if nu_steg != "beslut" %}<p class="steg-efter">Efter steg {{ steg_nr.beslut - 1 }}, underlaget till styrelsen. Har styrelsen redan beslutat på ett annat underlag? Då kan du registrera beslutet här.</p>{% endif %}{% endif %}
 <form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button[type=submit]" class="klagomal-beslut"
       hx-confirm="Spara styrelsens beslut i klagomålet?">
@@ -233,7 +241,5 @@ visas, så att inga namn står här. Det tar oftast någon minut. Ladda om sidan
 </div>
 {% endif %}
 
-{% if tider %}
-<p class="klagomal-tider">{% for text, datum in tider if datum %}{{ text }}: {{ datum | dag }}. {% endfor %}</p>
-{% endif %}
+{# Datumen står vid stegen i tidslinjen ovan (U11): förut stod de en gång till här. #}
 </section>

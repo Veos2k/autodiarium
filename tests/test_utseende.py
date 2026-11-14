@@ -223,3 +223,53 @@ def test_nyss_bara_for_godkanda_och_bara_for_registratorn(env):
     assert not _sida(client, "/?nyss=abc").select_one("tr[data-nyss-godkand]")
     logga_in(client, "BESLUTSFATTARE")
     assert not _sida(client, f"/?nyss={hid}").select_one("#att-granska")
+
+
+def test_klagomalets_steg_ar_en_tidslinje_med_steget_som_ar_nu(env):
+    """U11 (användaren 2026-11-14): stegen i klagomålet är en tidslinje. Ett steg är nu och länkar dit man gör det.
+    Rutan "Nästa steg" och raden med datum under är borta: det står vid stegen. Hela vägen över HTTP (T1)."""
+    from test_klagomal import _klagomal
+    client, _ = env
+    logga_in(client, "ADMIN")
+    aid = _klagomal(client)
+    h = {"HX-Request": "true", "X-CSRF": client.cookies.get("csrf", "")}
+    for st, d in (("kvittera", {}), ("jav_kontrollera", {})):
+        assert client.post(f"/api/klagomal/{aid}/steg", data={"steg": st, **d}, headers=h).status_code == 200
+    assert client.post(f"/api/klagomal/{aid}/fraga", data={"text": "Vilken tid gäller?"}, headers=h).status_code == 200
+    assert client.post(f"/api/klagomal/{aid}/steg", data={"steg": "begar_yttrande", "yttrande_senast": "2027-12-01"},
+                       headers=h).status_code == 200
+    logga_in(client, "BESLUTSFATTARE")
+    s = _sida(client, f"/arenden/{aid}")
+    k = s.select_one("#klagomal")
+    steg = k.select("ol.steg-tidslinje > li")
+    assert len(steg) >= 9
+    nu = k.select("ol.steg-tidslinje > li.nu")
+    assert len(nu) == 1 and nu[0].get("aria-current") == "step"
+    assert nu[0].select_one('a[href="#klagomal-fragor"]').get_text(strip=True) == "Ditt yttrande till styrelsen"
+    assert "Nu" in nu[0].select_one(".steg-nu").get_text()
+    klara = k.select("ol.steg-tidslinje > li.klar")
+    assert klara and all(li.select_one(".steg-punkt svg") for li in klara)
+    assert "Klart:" in klara[0].get_text(" ")                       # skärmläsaren hör att steget är klart
+    assert "steg klara" in k.select_one("#klagomal-lage").get_text() and "2027-12-01" in k.select_one("#klagomal-lage").get_text()
+    assert "Nästa steg:" not in k.get_text(" ") and not k.select_one(".klagomal-tider")
+    # Frågan i ett eget kort med bokstaven, och delarna med ikon och läge i rubrikraden.
+    assert k.select_one("#klagomal-fragor ul.klagomal-fragor .fraga-nr").get_text(strip=True) == "a"
+    for del_id in ("klagomal-fragor", "klagomal-jav", "klagomal-bilagor", "klagomal-kronologi"):
+        assert k.select_one(f"#{del_id} > summary > .del-ikon svg"), del_id
+        assert k.select_one(f"#{del_id} > summary > .kort-om").get_text(strip=True), del_id
+    # Ärendets uppgifter i rutor, handlingarna i ett kort med ikon.
+    assert [dt.get_text(strip=True) for dt in s.select("dl#a-fakta > div.fakta-ruta > dt")][:4] == [
+        "Typ", "Status", "Öppnat", "Bevaras till"]
+    assert s.select_one("#handlingar-kort > h2#handlingar > .del-ikon svg")
+
+
+def test_revisorn_ser_tidslinjen_utan_lankar(env):
+    """T3: revisorn ser stegen men kan inte göra något: ingen länk i steget som är nu."""
+    from test_klagomal import _klagomal
+    client, _ = env
+    logga_in(client, "ADMIN")
+    aid = _klagomal(client)
+    logga_in(client, "REVISOR")
+    s = _sida(client, f"/arenden/{aid}")
+    nu = s.select_one("#klagomal ol.steg-tidslinje > li.nu")
+    assert nu is not None and not nu.select("a")

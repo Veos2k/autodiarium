@@ -1,7 +1,9 @@
+{% from "_ikoner.html" import ikon %}
 {# Frågorna till rektor och rektorns svar. När det är rektorns tur står kortet först och öppet, med knappen som säger
    att yttrandet är klart (S3c i docs/plan/2026-11-13_sex_beslut.md). #}
 <details class="installning" id="klagomal-fragor"{% if rektor_tur or (far_rektor and not far_styrelse and k.fragor) %} open{% endif %}>
-<summary><h3>{% if rektor_tur %}Steg {{ steg_nr.svar }}: Ditt yttrande till styrelsen{% else %}Frågor till rektor{% endif %}</h3></summary>
+{% set f_svar = k.fragor | selectattr("svar") | list | length %}
+<summary><span class="del-ikon">{{ ikon("person_fraga") }}</span><h3>{% if rektor_tur %}Steg {{ steg_nr.svar }}: Ditt yttrande till styrelsen{% else %}Frågor till rektor{% endif %}</h3><span class="kort-om">{% if k.fragor %}{{ k.fragor | length }} {{ "fråga" if k.fragor | length == 1 else "frågor" }}, {{ f_svar }} {{ "besvarad" if f_svar == 1 else "besvarade" }}{% else %}Inga frågor än{% endif %}</span></summary>
 {% if rektor_tur %}<p class="notis info" role="status">Styrelsen vill ha ditt yttrande{% if k.yttrande_senast %} senast {{ k.yttrande_senast | dag }}{% endif %}. Svara på frågorna och klicka <strong>Yttrandet är klart</strong>.</p>{% endif %}
 {# Rektorn läser i andra person: frågorna är ställda till hen (användaren 2026-11-13). #}
 {% if user.roll == "BESLUTSFATTARE" %}<p>Styrelsen har ställt frågorna till dig. Svara på varje fråga. Svaren blir ditt yttrande till styrelsen.</p>
@@ -9,7 +11,7 @@
 {% if k.fragor %}
 <ul class="klagomal-fragor">
 {% for f in k.fragor %}
-    <li><strong>{{ f.nr }}.</strong> {{ f.text }}
+    <li><div class="fraga-huvud"><span class="fraga-nr" aria-hidden="true">{{ f.nr }}</span><span class="fraga-text"><span class="visually-hidden">{{ f.nr }}. </span>{{ f.text }}</span>{% if f.svar %}<span class="badge badge-ok">Besvarad</span>{% endif %}</div>
         {% if far_rektor %}
         <form hx-post="/api/klagomal/{{ arende_id }}/fraga/{{ f.id }}/svar" hx-disabled-elt="find button[type=submit]" class="klagomal-svar">
             <label for="sv-{{ f.id }}">{{ "Ditt svar" if user.roll == "BESLUTSFATTARE" else "Rektorns svar" }}</label>
