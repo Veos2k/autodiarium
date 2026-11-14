@@ -46,7 +46,7 @@ Guidens namn står inom parentes. Test: `tests/test_modern_webb.py` (W1–W19) o
 - Invoker commands (`command`, `commandfor`): kräver polyfill. Ta upp igen omkring 2028.
 - Förhämtning och speculation rules: aldrig. Att öppna en sida loggas som läsning.
 - `::details-content` i stället för skriptet som animerar `<details>`: Firefox och Safari skulle tappa animationen som
-  användaren bad om (2026-10-23). Användaren beslutar.
+  användaren bad om (2026-10-23). Beslut av användaren 2026-11-14: animationerna stannar som de är.
 - Rubriker inne i `<summary>` (58 ställen): skärmläsare tappar rubriken, men en ändring rör många test och sidor. Görs sida
   för sida efter ett beslut (förslag, inte beslutat).
 - Namn på 41 tabeller (`<caption>`), `title` som enda förklaring (cirka 50 ställen), `<search>`-elementet,
