@@ -57,8 +57,9 @@
 {%- if extra %} <span class="bricka info">{{ extra }}</span>{% endif %}</span>
 {%- endmacro %}
 <details class="kort eht-sektion eht-fall fas-ram fas-prova" id="vantar" data-minns="eht-vantar"{% if minns("eht-vantar") %} open{% endif %}>
-<summary><h2 id="vantar-rubrik">Väntar på dig{% call hjalp(etikett="Om väntan") %}Dina uppgifter i elevärendena. Det som är mest bråttom står först.{% endcall %}</h2>{{ fall_tal(vantar | length, "uppgift", "uppgifter", tal.vantar_sena, tal.vantar_idag, avsluta=tal.vantar_avsluta) }}</summary>
+<summary><h2 id="vantar-rubrik">Väntar på dig</h2>{{ fall_tal(vantar | length, "uppgift", "uppgifter", tal.vantar_sena, tal.vantar_idag, avsluta=tal.vantar_avsluta) }}</summary>
 <div class="eht-fall-innehall">
+<p class="sektion-om">Om listan {% call hjalp(etikett="Om väntan") %}Dina uppgifter i elevärendena. Det som är mest bråttom står först.{% endcall %}</p>
 {% if vantar_grupper %}
 {# Grupperat per elevärende, det mest brådskande först (användaren 2026-10-24). Varje rad har ett märke för sorten
    (Utreda, Följa upp …) och leder direkt till uppgiftens formulär. #}
@@ -110,8 +111,9 @@
 {# Samma kort som Väntar på dig, utan uppgifterna (användaren 2026-11-02). "Jag tar ärendet" stannar på sidan, och kortet
    flyttar upp till Väntar på dig med uppgifterna (app.js). #}
 <details class="kort eht-sektion eht-fall fas-ram fas-prova" id="utan-del" data-minns="eht-utan"{% if minns("eht-utan") %} open{% endif %}>
-<summary><h2 id="utan-rubrik">Ingen har tagit de här ärendena{% call hjalp(etikett="Om de här ärendena") %}De har kommit in som en anmälan på webben, eller så har registratorn lagt upp dem i diariet. Den som tar ett ärende blir ansvarig och får ärendetypens uppgifter.{% endcall %}</h2>{{ fall_tal(utan | length, "ärende", "ärenden", extra=("äldsta inkom för " ~ tal.utan_aldsta ~ " dagar sedan") if tal.utan_aldsta >= 2 else "") }}</summary>
+<summary><h2 id="utan-rubrik">Ingen har tagit de här ärendena</h2>{{ fall_tal(utan | length, "ärende", "ärenden", extra=("äldsta inkom för " ~ tal.utan_aldsta ~ " dagar sedan") if tal.utan_aldsta >= 2 else "") }}</summary>
 <div class="eht-fall-innehall">
+<p class="sektion-om">Om listan {% call hjalp(etikett="Om de här ärendena") %}De har kommit in som en anmälan på webben, eller så har registratorn lagt upp dem i diariet. Den som tar ett ärende blir ansvarig och får ärendetypens uppgifter.{% endcall %}</p>
 <p class="ledtext">Den som tar ett ärende blir ansvarig och får ärendetypens uppgifter.</p>
 <div class="vantar-grupper" id="utan">
 {% for a in utan %}
@@ -136,8 +138,9 @@
    något, men ser dem och kan ta över. #}
 {% if vanliga %}
 <details class="kort eht-sektion eht-fall fas-ram fas-prova" id="vanliga-del" data-minns="eht-vanliga"{% if minns("eht-vanliga") %} open{% endif %}>
-<summary><h2 id="vanliga-rubrik">Anmälaren hanterar själv{% call hjalp(etikett="Om de här ärendena") %}Enstaka kränkningar som anmälaren hanterar själv (skollagen 6 kap. 10 §). AI-stödet frågar anmälaren efter det som saknas, och ärendet avslutas av sig självt när allt finns och det har upphört. Ingen i elevhälsan behöver granska dem. Blir det allvarligt eller upprepat kommer ärendet hit.{% endcall %}</h2>{{ fall_tal(vanliga | length, "ärende", "ärenden") }}</summary>
+<summary><h2 id="vanliga-rubrik">Anmälaren hanterar själv</h2>{{ fall_tal(vanliga | length, "ärende", "ärenden") }}</summary>
 <div class="eht-fall-innehall">
+<p class="sektion-om">Om listan {% call hjalp(etikett="Om de här ärendena") %}Enstaka kränkningar som anmälaren hanterar själv (skollagen 6 kap. 10 §). AI-stödet frågar anmälaren efter det som saknas, och ärendet avslutas av sig självt när allt finns och det har upphört. Ingen i elevhälsan behöver granska dem. Blir det allvarligt eller upprepat kommer ärendet hit.{% endcall %}</p>
 <p class="ledtext">Ingen i elevhälsan behöver göra något här.</p>
 <ul class="eht-lista" id="vanliga">
 {% for a in vanliga %}

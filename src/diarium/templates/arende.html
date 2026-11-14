@@ -345,7 +345,7 @@
 {% if user.roll in ("ADMIN", "BESLUTSFATTARE") and arende.typ_kod in arende_typer %}
 {# Rubriken och processen går att ändra (fel hittat av användaren 2026-09-27: en rubrik som blev fel gick inte att rätta). #}
 <details class="installning" id="uppgifter"{% if visa_uppgifter %} open{% endif %}>
-<summary><h2>Ändra rubrik och typ</h2></summary>
+<summary><span class="sum-rubrik">Ändra rubrik och typ</span></summary>
 <section>
 <form hx-post="/api/arenden/{{ arende.id }}/uppgifter" hx-disabled-elt="button" data-kraver-inmatning data-spara-vid-andring>
     <div class="form-row">
@@ -368,7 +368,7 @@
    (användaren 2026-11-10). Bara ett ärende utan egen dokumentation (beslut B2 2026-11-11). Annars är knappen avstängd,
    och skälet står i text och som knappens titel (användaren 2026-11-11). #}
 <details class="installning" id="ta-bort-arende">
-<summary><h2>Ta bort ärendet</h2></summary>
+<summary><span class="sum-rubrik">Ta bort ärendet</span></summary>
 <section>
 {% if ta_bort_hinder %}
 <p>Ett ärende som skapades av misstag går att ta bort. Det här ärendet går inte att ta bort:</p>

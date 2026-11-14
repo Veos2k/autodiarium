@@ -40,6 +40,8 @@ Guidens namn står inom parentes. Test: `tests/test_modern_webb.py` (W1–W19) o
 | W17 | Inloggningen: e-post och lösenord är `required`; koden har en egen form. | autofill-sign-in-form |
 | W18 | Sida 1 av en PDF har `fetchpriority="high"`, de andra `loading="lazy"`. | optimize-image-priority |
 | W19 | Tabellrutor som rullar i sidled går att nå med Tab och har ett namn. Rutor som inte rullar får inget tabbstopp. | responsive-table |
+| W20 | Elevärenden: ?-ikonen för en hel del står först i delens innehåll (`p.sektion-om`), inte i rubrikraden. En knapp i en `<summary>` var ogiltig HTML. Beslut av användaren 2026-11-14. | accordion |
+| W21 | Rubriktext i `<summary>` utan h2 där ingen hoppar mellan delarna: Kalendariet (Alla datum framöver) och ärendets Ändra rubrik och typ och Ta bort ärendet. Samma utseende (`.sum-rubrik`). Beslut av användaren 2026-11-14. Inställningar, begäran, Idag, klagomålets steg och beslutets steg har kvar sina rubriker: där hoppar man mellan delarna, och NVDA och VoiceOver läser rubrikerna. | accordion |
 
 ### Inte nu (skäl)
 - Popover för kontomenyn och hjälprutorna: bara "newly available"; reserven kräver ett nytt beroende. Ta upp igen 2027-07.
@@ -47,8 +49,7 @@ Guidens namn står inom parentes. Test: `tests/test_modern_webb.py` (W1–W19) o
 - Förhämtning och speculation rules: aldrig. Att öppna en sida loggas som läsning.
 - `::details-content` i stället för skriptet som animerar `<details>`: Firefox och Safari skulle tappa animationen som
   användaren bad om (2026-10-23). Beslut av användaren 2026-11-14: animationerna stannar som de är.
-- Rubriker inne i `<summary>` (58 ställen): skärmläsare tappar rubriken, men en ändring rör många test och sidor. Görs sida
-  för sida efter ett beslut (förslag, inte beslutat).
+- Övriga rubriker inne i `<summary>` (55 ställen, se W21): tas upp om en skärmläsaranvändare behöver det.
 - Namn på 41 tabeller (`<caption>`), `title` som enda förklaring (cirka 50 ställen), `<search>`-elementet,
   `scrollbar-gutter`, `prefers-contrast: more`, vytransitioner mellan sidor, animationer med `transform` i stället för
   `left`/`width`. Förslag, inte beslutat.
@@ -56,4 +57,5 @@ Guidens namn står inom parentes. Test: `tests/test_modern_webb.py` (W1–W19) o
 ## Läget
 | Punkt | Läget |
 |---|---|
+| W20–W21 | Gjort 2026-11-14 på morgonen. |
 | W1–W19 | Gjort 2026-11-14 i natt. Fokustester gröna, Playwright i Chromium och Firefox grönt. Helsviten 1809 gröna. Driftsatt på demon. |

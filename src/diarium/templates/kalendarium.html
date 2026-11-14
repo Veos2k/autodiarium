@@ -18,7 +18,7 @@
 {# Rutan är stängd när man kommer till sidan, och brickan i sammanfattningen säger vad som är näst (K2, 2026-11-12). #}
 {% if manader %}
 <details class="kort fallbar kalender-lista" id="kalender-lista">
-<summary><h2>Alla datum framöver</h2>
+<summary><span class="sum-rubrik stor">Alla datum framöver</span>
 <span class="kort-om">{{ antal }} händelser, månad för månad</span>
 <span class="del-status">{% if nasta %}<span class="badge {{ nasta.klass }}">Nästa: {{ nasta.datum | dag }} – {{ nasta.titel }}, {{ nasta.tid }}</span>{% endif %}</span></summary>
 {% for rubrik, lista in manader %}

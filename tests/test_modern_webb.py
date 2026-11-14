@@ -215,3 +215,38 @@ def test_breda_tabeller_gar_att_rulla_med_tangentbordet():
     for bit in ("r.tabIndex = 0", "setAttribute('role', 'region')", "setAttribute('aria-label'", "new ResizeObserver",
                 "removeAttribute(a)", "htmx:afterSettle"):
         assert bit in del_, bit
+
+
+def test_ingen_knapp_i_rubrikraden_pa_elevarenden(env):
+    """W20: ?-ikonen för en hel del står först i delens innehåll. En <details> i en <summary> är ogiltig HTML."""
+    client, _ = env
+    logga_in(client, "EHT")
+    s = BeautifulSoup(client.get("/eht").text, "html.parser")
+    assert not s.select("summary details, summary button, summary a"), "inget klickbart i en rubrikrad"
+    om = s.select("p.sektion-om details.hjalp")
+    assert om and all(d.find_parent("details", class_="eht-fall") for d in om)
+
+
+def test_rubrikrader_utan_rubriktagg_dar_ingen_hoppar_mellan_delar(env):
+    """W21: Kalendariet och ärendets två åtgärdsdelar har texten i <summary> utan h2 (JAWS och TalkBack tappar den).
+    Texten syns som förut."""
+    client, db = env
+    logga_in(client, "ADMIN")
+    s = BeautifulSoup(client.get("/kalendarium").text, "html.parser")
+    sm = s.select_one("#kalender-lista > summary")
+    assert sm is not None and sm.find(["h1", "h2", "h3"]) is None
+    assert sm.select_one(".sum-rubrik").get_text(strip=True) == "Alla datum framöver"
+    logga_in(client, "SYSADMIN")
+    sedda = 0
+    import sqlite3
+    with sqlite3.connect(db) as c:
+        ids = [r[0] for r in c.execute("SELECT id FROM arende ORDER BY id")]
+    for aid in ids:
+        a = BeautifulSoup(client.get(f"/arenden/{aid}").text, "html.parser")
+        for sel, text in (("#uppgifter > summary", "Ändra rubrik och typ"), ("#ta-bort-arende > summary", "Ta bort ärendet")):
+            sm = a.select_one(sel)
+            if sm is None:
+                continue
+            sedda += 1
+            assert sm.find(["h1", "h2", "h3"]) is None and sm.select_one(".sum-rubrik").get_text(strip=True) == text
+    assert sedda >= 2

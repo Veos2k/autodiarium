@@ -2837,3 +2837,14 @@ details.kort.fallbar.ingen-begaran > summary { color: inherit; }
   .snurra, #chatt-form button.upptagen::before, button[data-skickar].htmx-request::before,
   form.htmx-request button[data-skickar]::before, button.renskriv.arbetar::before { animation-duration: 3s; }
 }
+
+/* ?-ikonen för en hel del står först i delens innehåll, inte i rubrikraden: en knapp i en <summary> är ogiltig HTML
+   och skärmläsaren hör två knappar i en (Modern Web Guidance: accordion, 2026-11-14). */
+.sektion-om { display: flex; justify-content: flex-end; align-items: center; gap: .1rem; margin: 0 0 .5rem;
+  font-size: .85rem; color: var(--muted); }
+.sektion-om .hjalp-text { left: auto; right: 0; }
+/* Rubriktext i en <summary> utan rubriktagg. JAWS och TalkBack läser en summary som en knapp och tappar rubriken i
+   den, så på sidor där ingen behöver hoppa mellan delarna står texten utan h2 (accordion, 2026-11-14). Samma utseende. */
+.sum-rubrik { font-family: var(--font-rubrik); font-weight: 700; line-height: 1.2; letter-spacing: -.01em;
+  font-size: 1.15rem; text-wrap: balance; }
+.sum-rubrik.stor { font-size: 1.25rem; }
