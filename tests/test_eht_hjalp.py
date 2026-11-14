@@ -75,8 +75,8 @@ def test_varje_eht_sida_har_en_hjalp_ikon_bredvid_rubriken(env):
         assert hjalp_ikoner(s), f"Sidan {url} saknar ?-ikon i innehållet"
         # Ikonen ska sitta i en rubrik (eller i en sammanfattning), inte lös på sidan.
         # Ändrat medvetet (Modern Web Guidance, accordion, 2026-11-14, användaren godkände): en ?-ikon för en hel
-        # utfällbar del står först i delens innehåll (p.sektion-om). I rubrikraden (<summary>) var den ogiltig HTML.
-        assert all(d.find_parent(["h2", "h3", "legend", "summary"]) or d.find_parent("p", class_="sektion-om")
+        # utfällbar del står först i delens innehåll (div.sektion-om). I rubrikraden (<summary>) var den ogiltig HTML.
+        assert all(d.find_parent(["h2", "h3", "legend", "summary"]) or d.find_parent("div", class_="sektion-om")
                    for d in hjalp_ikoner(s)), \
             f"Alla ?-ikoner på {url} ska sitta vid en rubrik"
 

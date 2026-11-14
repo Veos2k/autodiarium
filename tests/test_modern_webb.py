@@ -218,12 +218,13 @@ def test_breda_tabeller_gar_att_rulla_med_tangentbordet():
 
 
 def test_ingen_knapp_i_rubrikraden_pa_elevarenden(env):
-    """W20: ?-ikonen för en hel del står först i delens innehåll. En <details> i en <summary> är ogiltig HTML."""
+    """W20: ?-ikonen för en hel del står först i delens innehåll (div.sektion-om). En <details> i en <summary> är ogiltig HTML."""
     client, _ = env
     logga_in(client, "EHT")
     s = BeautifulSoup(client.get("/eht").text, "html.parser")
     assert not s.select("summary details, summary button, summary a"), "inget klickbart i en rubrikrad"
-    om = s.select("p.sektion-om details.hjalp")
+    # En div, inte ett p: webbläsaren stänger ett <p> före en <details>, och ikonen hamnade då utanför raden.
+    om = s.select("div.sektion-om > details.hjalp")
     assert om and all(d.find_parent("details", class_="eht-fall") for d in om)
 
 

@@ -40,7 +40,7 @@ Guidens namn står inom parentes. Test: `tests/test_modern_webb.py` (W1–W19) o
 | W17 | Inloggningen: e-post och lösenord är `required`; koden har en egen form. | autofill-sign-in-form |
 | W18 | Sida 1 av en PDF har `fetchpriority="high"`, de andra `loading="lazy"`. | optimize-image-priority |
 | W19 | Tabellrutor som rullar i sidled går att nå med Tab och har ett namn. Rutor som inte rullar får inget tabbstopp. | responsive-table |
-| W20 | Elevärenden: ?-ikonen för en hel del står först i delens innehåll (`p.sektion-om`), inte i rubrikraden. En knapp i en `<summary>` var ogiltig HTML. Beslut av användaren 2026-11-14. | accordion |
+| W20 | Elevärenden: ?-ikonen för en hel del står först i delens innehåll (`div.sektion-om`), inte i rubrikraden. En knapp i en `<summary>` var ogiltig HTML. Beslut av användaren 2026-11-14. | accordion |
 | W21 | Rubriktext i `<summary>` utan h2 där ingen hoppar mellan delarna: Kalendariet (Alla datum framöver) och ärendets Ändra rubrik och typ och Ta bort ärendet. Samma utseende (`.sum-rubrik`). Beslut av användaren 2026-11-14. Inställningar, begäran, Idag, klagomålets steg och beslutets steg har kvar sina rubriker: där hoppar man mellan delarna, och NVDA och VoiceOver läser rubrikerna. | accordion |
 
 ### Inte nu (skäl)
