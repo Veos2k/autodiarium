@@ -273,3 +273,10 @@ def test_revisorn_ser_tidslinjen_utan_lankar(env):
     s = _sida(client, f"/arenden/{aid}")
     nu = s.select_one("#klagomal ol.steg-tidslinje > li.nu")
     assert nu is not None and not nu.select("a")
+
+
+def test_faktarutorna_ar_lika_hoga():
+    """Rutorna med ärendets och begärans uppgifter är lika höga på en rad (användaren 2026-11-14). dl.uppgifter har
+    align-items: baseline; fakta-rad måste sätta stretch, annars blir en ruta med en extra rad högre."""
+    regler = re.findall(r"dl\.uppgifter\.fakta-rad \{([^}]*)\}", CSS)
+    assert regler and "align-items: stretch" in regler[-1]              # den sista regeln gäller

@@ -2785,7 +2785,9 @@ details.ny-kommentar[open] > summary { display: none; }
 /* Kalendariet länkar och begäransidan (docs/plan/2026-11-12_lankar_och_begaran_vy.md, regel L1, L2, L4, L5, L7). */
 a.planering-titel { font-weight: 700; }
 .planering-namn a { font-weight: 600; }
-dl.uppgifter.fakta-rad { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .75rem;
+/* align-items: stretch: rutorna på en rad är lika höga. dl.uppgifter har baseline, och då blev en ruta med en rad till
+   högre än de andra (användaren 2026-11-14, ärende 2026-0016). */
+dl.uppgifter.fakta-rad { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .75rem; align-items: stretch;
   padding: 0; background: none; border: 0; box-shadow: none; margin: 0 0 .75rem; }
 dl.fakta-rad > div.fakta-ruta { display: flex; flex-direction: column; gap: .2rem; align-items: flex-start;
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radie, 12px); padding: .7rem 1rem; }
