@@ -142,6 +142,8 @@ def test_temat_sparas_i_webblasaren_men_fragar_om_det_andrats(env):
     etag = r.headers["etag"]
     r2 = client.get("/tema.css", headers={"If-None-Match": etag})
     assert r2.status_code == 304 and r2.text == ""
+    # Bakom Cloudflare blir ETag svag (W/"…"); webbläsaren skickar då tillbaka den svaga formen.
+    assert client.get("/tema.css", headers={"If-None-Match": "W/" + etag}).status_code == 304
     andra = client.get("/tema.css?tema=enhorning")
     assert andra.headers["etag"] != etag
     assert client.get("/tema.css?tema=enhorning", headers={"If-None-Match": etag}).status_code == 200

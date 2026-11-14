@@ -4010,7 +4010,9 @@ def register_ui_routes(app):
         # sidan inte väntar på hela filen vid varje laddning (Modern Web Guidance: performance, 2026-11-14).
         etag = '"' + hashlib.sha1(css.encode()).hexdigest()[:16] + '"'
         huvud = {"ETag": etag, "Cache-Control": "private, no-cache"}
-        if request.headers.get("if-none-match") == etag:
+        # Cloudflare gör ETag svag (W/"…") när den komprimerar. If-None-Match jämförs svagt (RFC 9110 13.1.2).
+        fragade = {e.strip().removeprefix("W/") for e in request.headers.get("if-none-match", "").split(",")}
+        if etag in fragade:
             return Response(status_code=304, headers=huvud)
         return Response(css, media_type="text/css", headers=huvud)
 
