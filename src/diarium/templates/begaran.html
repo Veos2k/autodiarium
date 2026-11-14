@@ -267,7 +267,7 @@ AI-stödet granskar {{ "handlingen" if b.ogranskade | length == 1 else "handling
     </div>
     {{ sokfilter(sok, processer, lagrum, kanaler, koder, sok_tagg_grupper, sok_valda_taggar, "/begaran/" ~ b.id ~ "#sok", sok_filter_aktiva, oppen=sok_filter_aktiva > 0, pf="bf") }}
 </form>
-{% if b.sokord %}<p><small>Sökord som har använts (de kommer med i svaret till personen): {% for s in b.sokord %}<a href="/begaran/{{ b.id }}?q={{ s | urlencode }}#sok">{{ s }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</small></p>{% endif %}
+{% if b.sokord %}<p><small>Sökord som har använts (de står inte i svaret till personen): {% for s in b.sokord %}<a href="/begaran/{{ b.id }}?q={{ s | urlencode }}#sok">{{ s }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</small></p>{% endif %}
 {% if sok.q or sok_filter_aktiva %}
 {% if traffar %}
 <p><strong>{{ antal }} {{ "träff" if antal == 1 else "träffar" }}</strong>{% if valda %} <small>(det som redan är med visas inte)</small>{% endif %}</p>
@@ -445,11 +445,11 @@ Sidan uppdateras själv när AI-stödet är klart.</p>
         <label for="inga-sokta">Var har du letat?</label>
         <small class="hjalptext" id="inga-sokta-tips">AI-stödet har fyllt i var det har letat. Skriv till de ställen du har letat på.</small>
         <textarea id="inga-sokta" name="sokta" rows="2" maxlength="1000" data-sok-plats aria-describedby="inga-sokta-tips"
-                  placeholder="Till exempel: diariet, elevregistret, lärplattformen och e-posten.">{{ b.kontroll_notering or sokta_prefill }}</textarea>
+                  placeholder="Till exempel: diariet, elevregistret, lärplattformen och e-posten.">{{ (b.kontroll_notering | utan_sokord) or sokta_prefill }}</textarea>
     </div>
     <div class="form-row">
         <label for="inga-svar">Svar till personen</label>
-        <textarea id="inga-svar" name="svar" rows="8" required data-svar-linje="Vi har sökt efter personuppgifter om dig i:">{{ b.svar_utkast or svar_finns_ej }}</textarea>
+        <textarea id="inga-svar" name="svar" rows="8" required data-svar-linje="Vi har sökt efter personuppgifter om dig i:">{{ (b.svar_utkast | utan_sokord) or svar_finns_ej }}</textarea>
     </div>
     <p class="knapprad"><button type="submit" name="skicka" value="1" data-skicka-svar>Skicka svaret</button>
     <button type="submit" class="sekundar">Spara svaret</button></p>
@@ -473,7 +473,7 @@ Sidan uppdateras själv när AI-stödet är klart.</p>
         <label for="inga-sokta">Var har du letat?</label>
         <small class="hjalptext" id="inga-sokta-tips">AI-stödet har fyllt i var det har letat. Skriv till de ställen du har letat på.</small>
         <textarea id="inga-sokta" name="sokta" rows="2" maxlength="1000" data-sok-plats aria-describedby="inga-sokta-tips"
-                  placeholder="Till exempel: diariet, rektors e-post och pärmen i expeditionen.">{{ b.kontroll_notering or sokta_prefill }}</textarea>
+                  placeholder="Till exempel: diariet, rektors e-post och pärmen i expeditionen.">{{ (b.kontroll_notering | utan_sokord) or sokta_prefill }}</textarea>
     </div>
     <p class="knapprad"><button type="submit" name="skicka" value="1" data-beslut-skicka>Fatta beslut och skicka</button>
     <button type="submit" class="sekundar">Fatta beslut och skicka senare</button></p>
@@ -486,11 +486,11 @@ Sidan uppdateras själv när AI-stödet är klart.</p>
         <label for="inga-sokta">Var har du letat?</label>
         <small class="hjalptext" id="inga-sokta-tips">AI-stödet har fyllt i var det har letat. Skriv till de ställen du har letat på.</small>
         <textarea id="inga-sokta" name="sokta" rows="2" maxlength="1000" data-sok-plats aria-describedby="inga-sokta-tips"
-                  placeholder="Till exempel: diariet, rektors e-post och pärmen i expeditionen.">{{ b.kontroll_notering or sokta_prefill }}</textarea>
+                  placeholder="Till exempel: diariet, rektors e-post och pärmen i expeditionen.">{{ (b.kontroll_notering | utan_sokord) or sokta_prefill }}</textarea>
     </div>
     <div class="form-row">
         <label for="inga-svar-tf">Svar till personen</label>
-        <textarea id="inga-svar-tf" name="svar" rows="8" required data-svar-linje="Vi har sökt i:">{{ b.svar_utkast or svar_finns_ej }}</textarea>
+        <textarea id="inga-svar-tf" name="svar" rows="8" required data-svar-linje="Vi har sökt i:">{{ (b.svar_utkast | utan_sokord) or svar_finns_ej }}</textarea>
     </div>
     <p class="knapprad"><button type="submit" name="skicka" value="1" data-skicka-svar>Skicka svaret</button>
     <button type="submit" class="sekundar">Spara svaret</button></p>

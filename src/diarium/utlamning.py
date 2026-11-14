@@ -308,7 +308,9 @@ def skicka(conn, store, begaran_id, user, text, bas, max_antal=3, hall_oppet=Fal
     if epost is None:
         from functools import partial
         epost = partial(epost_mod.skicka, avsandare="Svar på begäran")
-    text = (text or "").strip()
+    from .service import utan_sokord
+    # Inga sökord i svaret till personen (användaren 2026-11-14): de är ofta en elevs namn.
+    text = utan_sokord((text or "").strip())
     if not text:
         raise ValueError("Skriv svaret till personen.")
     if len(text) > 20000:
@@ -414,7 +416,10 @@ def svar_att_skicka_sjalv(conn, begaran_id):
                      (b["svar_handling_id"],)).fetchone()
     if not f:
         return None
-    text = f["extraherad_text"] or ""
+    # Ett svar som sparades innan sökorden togs bort kan ha dem: de visas inte i texten att skicka (2026-11-14).
+    # Handlingen i diariet ändras inte.
+    from .service import utan_sokord
+    text = utan_sokord(f["extraherad_text"] or "")
     lank = next((x for x in lankar(conn, begaran_id) if x["status"] == "GILTIG"), None)
     if DOLD_LANK in text and not lank:
         return None

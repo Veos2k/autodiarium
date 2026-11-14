@@ -38,3 +38,11 @@ Tester: `tests/test_utgaende_texter.py`. Ändrat medvetet: `test_svarsmall_sokt`
 
 ## Läget
 - 2026-11-13: T1–T11 klara. Fokuserade tester gröna (321), full144: 1746 passed. Committat och deployat.
+- 2026-11-14: T12 (användaren 2026-11-14: "keep the names out of the answer"). Sökorden är ofta en elevs namn. En
+  notering från före T1–T11 hade "(sökord: anders)", och den följde med in i svaret på begäran 2026-0002.
+  `service.utan_sokord()` tar bort "sökord: …" där texten till personen byggs: förslaget i Var har du letat?, svaret
+  utan beslut, platserna i beslutet om avslag, `utlamning.skicka` och texten att skicka själv. Handlingen i diariet
+  ändras inte. Sökorden står kvar på sidan för den som arbetar med begäran. Sidan sa förut att sökorden "kommer med i
+  svaret": nu "står inte i svaret". Test: `tests/test_sokord_inte_i_svaret.py`.
+- 2026-11-14: granskning av alla utgående texter och dokument efter namn (till personen, styrelsen, det öppna
+  diariet): pågår, rapporter i /tmp/natt/v3/audit_namn_*.md.

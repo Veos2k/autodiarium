@@ -366,17 +366,20 @@ def sokta_system_text(b, extra=None, med_sokord=True):
             pass
 
     # Kontrollnotering
+    # Utan sökord också i noteringen och i extra: en äldre notering kan ha dem (användaren 2026-11-14).
+    from .service import utan_sokord
+    rensa = (lambda t: t) if med_sokord else utan_sokord
     kontroll = b["kontroll_notering"] if "kontroll_notering" in b.keys() else None
     if kontroll:
         for linje in str(kontroll).splitlines():
-            linje = linje.strip()
+            linje = rensa(linje.strip())
             if linje:
                 delar.append(linje)
 
     # Extra text
     if extra:
         for linje in str(extra).splitlines():
-            linje = linje.strip()
+            linje = rensa(linje.strip())
             if linje:
                 delar.append(linje)
 
@@ -554,6 +557,15 @@ def roll_text(roll):
 
 jinja_env.globals["roll_text"] = roll_text
 jinja_env.filters["roll_text"] = roll_text
+
+
+def _utan_sokord_filter(text):
+    from .service import utan_sokord
+    return utan_sokord(text)
+
+
+# Text som går vidare till personen (fältet Var har du letat? fyller i svaret): inga sökord (användaren 2026-11-14).
+jinja_env.filters["utan_sokord"] = _utan_sokord_filter
 
 
 def _visa_som_lista(user):

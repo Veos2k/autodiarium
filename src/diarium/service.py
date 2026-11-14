@@ -19,6 +19,23 @@ class BegaranLast(Exception):
     pass
 
 
+
+_SOKORD_I_PARENTES = re.compile(r",?\s*\bsökord\s*:[^()\n]*(?=\))", re.I)
+_SOKORD_FRITT = re.compile(r",?\s*\bsökord\s*:[^\n.;()]*", re.I)
+_TOM_PARENTES = re.compile(r"\s*\(\s*\)")
+
+
+def utan_sokord(text):
+    """Ta bort "sökord: …" ur en text som går till personen eller i ett beslut. Sökorden är ofta en elevs namn och
+    klass (användaren 2026-11-14: "keep the names out of the answer"). Den interna noteringen behåller dem. Äldre
+    noteringar, och det man själv skriver i Var har du letat?, kan ha sökorden med: därför tas de bort här, där texten
+    till personen byggs, och inte bara där förslaget skrivs."""
+    if not text:
+        return text
+    ut = _SOKORD_I_PARENTES.sub("", str(text))
+    ut = _SOKORD_FRITT.sub("", ut)
+    return _TOM_PARENTES.sub("", ut)
+
 def stockholm_now():
     """Nuvarande tid i Europe/Stockholm."""
     return datetime.now(ZoneInfo("Europe/Stockholm"))
@@ -4010,7 +4027,7 @@ def begaran_inga_handlingar(conn, store, begaran_id, user, sokta="", beslut=Fals
                 raise PermissionError("Bara den som har delegation får besluta om avslag.")
             # Platserna står som personen skrev dem i fältet Var har du letat? (förifyllt). Förut lades fältet till
             # efter diariets standardtext, så att platserna stod två gånger (granskning av användaren 2026-11-12).
-            text = ", ".join(x.strip() for x in sokta.splitlines() if x.strip())
+            text = utan_sokord(", ".join(x.strip() for x in sokta.splitlines() if x.strip()))
             if not text:
                 from .ui import sokta_system_text
                 hel = conn.execute("SELECT * FROM begaran WHERE id = ?", (begaran_id,)).fetchone()
@@ -4024,7 +4041,7 @@ def begaran_inga_handlingar(conn, store, begaran_id, user, sokta="", beslut=Fals
         else:
             # Spara svaret utan beslut (användaren 2026-10-20): svaret sparas som utkast och begäran står kvar i NY
             # tills svaret är skickat. Den som skrev det skickar det själv (regel M1, 2026-11-12).
-            svar = (svar or "").strip()
+            svar = utan_sokord((svar or "").strip())
             if not svar:
                 raise ValueError("Skriv svaret till personen.")
             if len(svar) > 20000:
