@@ -320,6 +320,9 @@ VERKTYG_TEXT = {
 
 def steg_satt(text):
     """Spara vad frågan som körs nu gör (inget om sidan inte frågar)."""
+    skicka = STROM.get()
+    if skicka:
+        skicka("steg", text)
     sid = STEG_ID.get()
     if not sid:
         return
@@ -370,16 +373,167 @@ async def anropa_llm(messages, tools):
     tank = {"enable_thinking": True, "reasoning_effort": os.environ.get("DIARIUM_CHATT_TANKE", "medium")}
     if os.environ.get("DIARIUM_CHATT_TANKE") == "av":
         tank = {"enable_thinking": False}
-    async with httpx.AsyncClient(timeout=httpx.Timeout(chatt_timeout(), connect=10)) as client:
-        r = await client.post(
-            f"{url}/v1/chat/completions", headers=llm_huvud(),
-            json={"model": llm_modell(), "temperature": 0, "messages": messages, "chat_template_kwargs": tank,
-                  **({"tools": tools} if tools else {})}
-        )
+    body = {"model": llm_modell(), "temperature": 0, "messages": messages, "chat_template_kwargs": tank,
+            **({"tools": tools} if tools else {})}
+    skicka = STROM.get()
+    if skicka:
+        return await _anropa_llm_strom(body, skicka)
+    async with httpx.AsyncClient(timeout=httpx.Timeout(chatt_timeout(), connect=10), transport=LLM_TRANSPORT) as client:
+        r = await client.post(f"{url}/v1/chat/completions", headers=llm_huvud(), json=body)
         r.raise_for_status()
         data = r.json()
         return data["choices"][0]["message"]
 
+
+# --- Svaret strömmas (användaren 2026-11-14: "add streaming output to the Fraga AI-chat, but not the thinking token,
+# only stream the actual answer to the user"). Plan: docs/plan/2026-11-14_chatt_strom.md. ---------------------------
+# STROM är en funktion skicka(typ, data) för frågan som körs nu, eller None (då är allt som förut, utan ström).
+STROM = contextvars.ContextVar("chatt_strom", default=None)
+LLM_TRANSPORT = None  # httpx-transport för tester (MockTransport); None = nätverket
+
+
+def strom_pa():
+    """Strömmas svaret? DIARIUM_CHATT_STROM=0 stänger av (då väntar sidan på hela svaret, som förut)."""
+    return os.environ.get("DIARIUM_CHATT_STROM", "1") != "0"
+
+
+class TankeFilter:
+    """Tar bort modellens tankar ur texten som strömmas. Modellservern lägger tankarna i reasoning_content, och den
+    läses aldrig. Det här filtret är för en server som lägger dem i texten: <think>…</think>, också när en tagg delas
+    mellan två bitar. Står bara </think> (utan början) var allt före den en tanke: då börjar svaret om (nollstall).
+    mata(bit) ger en lista med ("text", t) och ("nollstall", ""). slut() ger det som hölls kvar."""
+    OPPNA, STANG = "<think>", "</think>"
+
+    def __init__(self):
+        self.buf, self.i_tanke, self.svar, self.sett_tagg = "", False, "", False
+
+    def _kanske_tagg(self, s):
+        """Hur många tecken i slutet av s som kan vara början på en tagg (de hålls kvar tills nästa bit)."""
+        for n in range(min(len(s), len(self.STANG) - 1), 0, -1):
+            slut = s[-n:]
+            if self.OPPNA.startswith(slut) or self.STANG.startswith(slut):
+                return n
+        return 0
+
+    def mata(self, bit):
+        ut = []
+        self.buf += bit or ""
+        while self.buf:
+            if self.i_tanke:
+                j = self.buf.find(self.STANG)
+                if j < 0:
+                    hall = self._kanske_tagg(self.buf)
+                    self.buf = self.buf[len(self.buf) - hall:] if hall else ""
+                    break
+                self.buf, self.i_tanke, self.sett_tagg = self.buf[j + len(self.STANG):], False, True
+                continue
+            o, s = self.buf.find(self.OPPNA), self.buf.find(self.STANG)
+            if s >= 0 and (o < 0 or s < o):  # </think> utan början: det före var en tanke
+                self.buf, self.svar, self.sett_tagg = self.buf[s + len(self.STANG):], "", True
+                ut.append(("nollstall", ""))
+                continue
+            if o >= 0:
+                if o:
+                    ut.append(("text", self.buf[:o]))
+                    self.svar += self.buf[:o]
+                self.buf, self.i_tanke, self.sett_tagg = self.buf[o + len(self.OPPNA):], True, True
+                continue
+            hall = self._kanske_tagg(self.buf)
+            text = self.buf[:len(self.buf) - hall]
+            if text:
+                ut.append(("text", text))
+                self.svar += text
+            self.buf = self.buf[len(self.buf) - hall:] if hall else ""
+            break
+        return ut
+
+    def slut(self):
+        ut = [] if self.i_tanke or not self.buf else [("text", self.buf)]
+        if ut:
+            self.svar += self.buf
+        self.buf = ""
+        return ut
+
+
+async def _sse_rader(r):
+    """Händelserna från modellservern: varje data:-rad som JSON. Kommentarer (": keep-alive") hoppas över."""
+    async for rad in r.aiter_lines():
+        if not rad.startswith("data:"):
+            continue
+        data = rad[5:].strip()
+        if data == "[DONE]":
+            return
+        try:
+            yield json.loads(data)
+        except ValueError:
+            continue
+
+
+async def _anropa_llm_strom(body, skicka):
+    """Som anropa_llm, men modellens svar kommer i bitar. Bara svarstexten (content) går till skicka(); tankarna
+    (reasoning_content) läses aldrig. Verktygsanropen samlas ihop som i ett vanligt svar.
+    När modellen tänker visas texten först när det är säkert att den är svaret: servern har skickat tankarna för sig
+    (reasoning_content), eller en tagg <think>/</think> har visat var tanken slutar. Annars kommer svaret i slutet,
+    som förut. Så syns aldrig en tanke, inte heller med en server som lägger tankarna i texten."""
+    import asyncio
+    filt, tools, text_skickad = TankeFilter(), {}, False
+    saker = not ((body.get("chat_template_kwargs") or {}).get("enable_thinking"))
+    vantar = []
+
+    def ut(typ, bit):
+        nonlocal text_skickad
+        if not saker:
+            vantar.append((typ, bit))
+            return
+        skicka(typ, bit)
+        text_skickad = typ == "text" or (text_skickad and typ != "nollstall")
+    try:
+        async with asyncio.timeout(chatt_timeout()):
+            async with httpx.AsyncClient(timeout=httpx.Timeout(chatt_timeout(), connect=10),
+                                         transport=LLM_TRANSPORT) as client:
+                async with client.stream("POST", f"{get_llm_url()}/v1/chat/completions", headers=llm_huvud(),
+                                         json={**body, "stream": True}) as r:
+                    r.raise_for_status()
+                    async for d in _sse_rader(r):
+                        if d.get("error"):
+                            raise httpx.RemoteProtocolError(str((d["error"] or {}).get("message") or "fel i modellen"))
+                        for val in d.get("choices") or []:
+                            delta = val.get("delta") or {}
+                            if delta.get("reasoning_content") and not saker:
+                                saker = True  # tankarna kommer för sig: texten är svaret
+                                for e in vantar:
+                                    ut(*e)
+                                vantar.clear()
+                            for tc in delta.get("tool_calls") or []:
+                                if not tools and text_skickad:
+                                    skicka("nollstall", "")  # texten var inget svar: modellen hämtar uppgifter
+                                    text_skickad = False
+                                vantar.clear()
+                                t = tools.setdefault(tc.get("index", 0), {"id": "", "type": "function",
+                                                                          "function": {"name": "", "arguments": ""}})
+                                t["id"] = tc.get("id") or t["id"]
+                                f = tc.get("function") or {}
+                                t["function"]["name"] += f.get("name") or ""
+                                t["function"]["arguments"] += f.get("arguments") or ""
+                            if delta.get("content"):
+                                for typ, bit in filt.mata(delta["content"]):
+                                    if filt.sett_tagg and not saker:
+                                        saker = True  # taggen visar var tanken slutar: det som hölls var en tanke
+                                        vantar.clear()
+                                        if typ == "nollstall":
+                                            continue
+                                    if not tools:
+                                        ut(typ, bit)
+    except TimeoutError:
+        raise httpx.ReadTimeout("AI-handläggaren tog för lång tid på sig.")
+    saker = True
+    if not tools:
+        for e in vantar + filt.slut():
+            ut(*e)
+    msg = {"role": "assistant", "content": filt.svar}
+    if tools:
+        msg["tool_calls"] = [tools[k] for k in sorted(tools)]
+    return msg
 
 MAX_UPPSLAG = 40  # verktygsanrop per fråga; servern delas av alla och tar en fråga i taget
 

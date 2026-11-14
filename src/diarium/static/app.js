@@ -562,6 +562,50 @@ document.body.addEventListener('htmx:afterRequest', e => {
         document.getElementById('chatt').open = true;
         logg.scrollTop = logg.scrollHeight;
     }
+    // Strömmen från /api/chat: steg, text, nollstall, klar och fel (plan docs/plan/2026-11-14_chatt_strom.md).
+    // Texten visas som vanlig text medan den kommer (textContent: inget tolkas som HTML). När svaret är klart byts den
+    // mot serverns färdiga, säkra HTML.
+    const lasStrom = async r => {
+        const lasare = r.body.getReader(), avkod = new TextDecoder();
+        let buf = '', live = null, svar = null;
+        const nara = () => logg.scrollHeight - logg.scrollTop - logg.clientHeight < 60;
+        const hantera = (typ, data) => {
+            if (typ === 'steg' && stegText && data) { stegText.className = 'tanker-text'; stegText.textContent = data; }
+            else if (typ === 'text' && data) {
+                const ner = nara();
+                if (!live) {
+                    live = document.createElement('div');
+                    live.className = 'chatt-svar chatt-strom'; live.setAttribute('aria-busy', 'true');
+                    logg.insertBefore(live, tanker);
+                }
+                live.textContent += data;
+                if (ner) logg.scrollTop = logg.scrollHeight;
+            } else if (typ === 'nollstall' && live) live.textContent = '';
+            else if (typ === 'klar') svar = data.html;
+            else if (typ === 'fel') throw new Error(data.detail || 'Något gick fel.');
+        };
+        try {
+            for (;;) {
+                const {done, value} = await lasare.read();
+                buf += avkod.decode(value || new Uint8Array(), {stream: !done});
+                let i;
+                while ((i = buf.indexOf('\n\n')) >= 0) {
+                    const block = buf.slice(0, i); buf = buf.slice(i + 2);
+                    let typ = null, data = '';
+                    for (const rad of block.split('\n')) {
+                        if (rad.startsWith('event: ')) typ = rad.slice(7);
+                        else if (rad.startsWith('data: ')) data += rad.slice(6);
+                    }
+                    if (typ) hantera(typ, data ? JSON.parse(data) : null);
+                }
+                if (done) break;
+            }
+        } finally {
+            live?.remove();
+        }
+        if (svar === null) throw new Error('Svaret kom inte fram. Försök igen.');
+        return svar;
+    };
     form.addEventListener('submit', async e => {
         e.preventDefault();
         const fraga = form.fraga.value.trim();
@@ -578,14 +622,17 @@ document.body.addEventListener('htmx:afterRequest', e => {
         form.fraga.value = '';
         try { sessionStorage.removeItem(FRAGA_KEY); } catch (_) {}
         try {
-            const r = await fetch('/api/chat', {method: 'POST', body: fd, headers: m ? {'X-CSRF': m[1]} : {}});
+            // Svaret strömmas (användaren 2026-11-14): bara svarstexten, aldrig modellens tankar (servern tar bort dem).
+            const r = await fetch('/api/chat', {method: 'POST', body: fd,
+                headers: Object.assign({'Accept': 'text/event-stream'}, m ? {'X-CSRF': m[1]} : {})});
             if (!r.ok) {
                 let d = 'Något gick fel (' + r.status + ').';
                 try { d = (await r.json()).detail || d; } catch (_) {}
                 throw new Error(d);
             }
+            const strom = (r.headers.get('content-type') || '').startsWith('text/event-stream');
             // Läs svaret i ett eget dokument: inget i det laddas eller körs här (security, 2026-11-14).
-            const html = await r.text(), tmp = new DOMParser().parseFromString(html, 'text/html').body;
+            const html = strom ? await lasStrom(r) : await r.text(), tmp = new DOMParser().parseFromString(html, 'text/html').body;
             tmp.querySelector('.ai-markering')?.remove();
             hist.push({roll: 'user', text: fraga}, {roll: 'assistant', text: tmp.textContent.trim(), html});
             skriv(hist);

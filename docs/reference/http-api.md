@@ -271,7 +271,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 
 | Method | Path | Who | Does |
 |---|---|---|---|
-| `POST` | `/api/chat` | ADMIN, BESLUTSFATTARE, REVISOR, EHT | Ask the AI (the help chat). EHT, and the principal on `/eht` pages, get the student-case chat (`eht_chatt.py`). Optional `steg` (8–64 letters, digits or `-`): an id the page uses to ask what the AI is doing. `504` when the model takes longer than `DIARIUM_CHATT_TIMEOUT` |
+| `POST` | `/api/chat` | ADMIN, BESLUTSFATTARE, REVISOR, EHT | Ask the AI (the help chat). EHT, and the principal on `/eht` pages, get the student-case chat (`eht_chatt.py`). Optional `steg` (8–64 letters, digits or `-`): an id the page uses to ask what the AI is doing. `504` when the model takes longer than `DIARIUM_CHATT_TIMEOUT`. With `Accept: text/event-stream` the answer is streamed (events `steg`, `text`, `nollstall`, `klar` with the safe HTML, `fel`); only the answer, never the model's thinking (plan `docs/plan/2026-11-14_chatt_strom.md`) |
 | `GET` | `/api/chat/steg` | ADMIN, BESLUTSFATTARE, REVISOR, EHT | What the AI is doing now with your question `id` (the `steg` you sent), as `{"text": "Har sökt i diariet (2 uppslag). Tänker vidare …"}`; empty when nothing runs or the question is someone else's |
 | `GET` | `/api/sidhjalp` | ADMIN, BESLUTSFATTARE, REVISOR, EHT | Fixed help text for the current page and step (no AI) |
 

@@ -10,7 +10,7 @@ import io
 
 import httpx
 from fastapi import FastAPI, Request, HTTPException, UploadFile, File
-from fastapi.responses import Response, JSONResponse
+from fastapi.responses import Response, JSONResponse, StreamingResponse
 
 from .db import connect, logg, db_sokvag
 from .service import (
@@ -5260,8 +5260,10 @@ async def chat_post(request: Request):
         except Exception:
             historik = []
 
-    conn = get_db()
     from . import chatt as _chatt
+    if "text/event-stream" in request.headers.get("accept", "") and _chatt.strom_pa():
+        return _chatt_strom(user, fraga, historik, form.get("sida"))
+    conn = get_db()
     # Sidan frågar /api/chat/steg?id=<steg> medan den väntar (analysen 2026-11-02, 3.1).
     steg = str(form.get("steg", ""))
     steg = steg if re.fullmatch(r"[A-Za-z0-9-]{8,64}", steg) else None
@@ -5270,45 +5272,105 @@ async def chat_post(request: Request):
         try:
             svar_text, verktygsanrop, effekt = await _chatt.svara(conn, user, fraga, historik, sida=form.get("sida"))
         except httpx.TimeoutException:
-            raise HTTPException(504, "AI-handläggaren tog för lång tid på sig. Försök med en kortare fråga, eller läs i hjälpen.")
+            raise HTTPException(504, TIMEOUT_TEXT)
         except httpx.HTTPError:
-            raise HTTPException(503, "AI-handläggaren svarar inte just nu. Försök igen senare eller läs i hjälpen.")
+            raise HTTPException(503, NERE_TEXT)
         finally:
             _chatt.STEG_ID.reset(steg_token)
             if steg:
                 _chatt.steg_klar(steg)
 
-        # Logga metadata (inte fråga/svar)
-        logg(conn, "ANVANDARE", "CHATT", aktor_id=str(user["id"]),
-             efter=json.dumps({"verktygsanrop": verktygsanrop, "visade_lista": bool(effekt["visa"]),
-                               "andrade": effekt["ladda_om"], "fragor": len(effekt["bekrafta"])}))
-        conn.commit()
-
-        # Rendera svar. Chatten visar sidor och listor på sidan, inte i chatten (data-visa läses av app.js).
-        # Frågor med Ja och Nej: inget görs förrän personen klickar Ja. Då skickas formuläret till den vanliga
-        # funktionen, med personens egna rättigheter.
-        from html import escape
-        from .ui import render_markdown
-        html = render_markdown(svar_text, bara_interna_lankar=True)
-        for b in effekt["bekrafta"]:
-            falt = "".join(f'<input type="hidden" name="{escape(k)}" value="{escape(str(v))}">'
-                           for k, v in b["falt"].items())
-            html += (f'<form class="chatt-bekrafta" method="post" action="{escape(b["action"])}">{falt}'
-                     '<input type="hidden" name="via" value="chatten">'
-                     f'<p>{escape(b["fraga"])}</p><button type="submit">Ja</button> '
-                     '<button type="button" class="sekundar chatt-nej">Nej</button></form>')
-        visa = ""
-        if effekt["visa"]:
-            # Sidan öppnas direkt (app.js läser data-visa). En länk till samma sida behövs inte i chatten.
-            text = "Träfflistan visas nu i fönstret." if effekt["visa"].startswith("/sok?") else "Sidan visas nu i fönstret."
-            html += f'<p class="chatt-lista"><small>{text}</small></p>'
-            visa = f' data-visa="{escape(effekt["visa"])}"'
-        elif effekt["ladda_om"]:
-            visa = ' data-ladda-om="1"'
-        return Response(
-            f'<div class="chatt-svar-inre"{visa}><p class="ai-markering">AI-svar – kontrollera källan</p>' + html + '</div>',
-            media_type="text/html"
-        )
+        _chatt_logg(conn, user, verktygsanrop, effekt)
+        return Response(_chatt_html(svar_text, effekt), media_type="text/html")
     finally:
         conn.close()
+
+
+def _chatt_logg(conn, user, verktygsanrop, effekt):
+    """Loggen: bara hur frågan gick (inte frågan eller svaret)."""
+    logg(conn, "ANVANDARE", "CHATT", aktor_id=str(user["id"]),
+         efter=json.dumps({"verktygsanrop": verktygsanrop, "visade_lista": bool(effekt["visa"]),
+                           "andrade": effekt["ladda_om"], "fragor": len(effekt["bekrafta"])}))
+    conn.commit()
+
+
+def _chatt_html(svar_text, effekt):
+    """Svaret som HTML, som servern har gjort säkert. Också efter en ström: sidan byter då den strömmade texten mot
+    den här."""
+    # Rendera svar. Chatten visar sidor och listor på sidan, inte i chatten (data-visa läses av app.js).
+    # Frågor med Ja och Nej: inget görs förrän personen klickar Ja. Då skickas formuläret till den vanliga
+    # funktionen, med personens egna rättigheter.
+    from html import escape
+    from .ui import render_markdown
+    html = render_markdown(svar_text, bara_interna_lankar=True)
+    for b in effekt["bekrafta"]:
+        falt = "".join(f'<input type="hidden" name="{escape(k)}" value="{escape(str(v))}">'
+                       for k, v in b["falt"].items())
+        html += (f'<form class="chatt-bekrafta" method="post" action="{escape(b["action"])}">{falt}'
+                 '<input type="hidden" name="via" value="chatten">'
+                 f'<p>{escape(b["fraga"])}</p><button type="submit">Ja</button> '
+                 '<button type="button" class="sekundar chatt-nej">Nej</button></form>')
+    visa = ""
+    if effekt["visa"]:
+        # Sidan öppnas direkt (app.js läser data-visa). En länk till samma sida behövs inte i chatten.
+        text = "Träfflistan visas nu i fönstret." if effekt["visa"].startswith("/sok?") else "Sidan visas nu i fönstret."
+        html += f'<p class="chatt-lista"><small>{text}</small></p>'
+        visa = f' data-visa="{escape(effekt["visa"])}"'
+    elif effekt["ladda_om"]:
+        visa = ' data-ladda-om="1"'
+    return f'<div class="chatt-svar-inre"{visa}><p class="ai-markering">AI-svar – kontrollera källan</p>' + html + '</div>'
+
+
+TIMEOUT_TEXT = "AI-handläggaren tog för lång tid på sig. Försök med en kortare fråga, eller läs i hjälpen."
+NERE_TEXT = "AI-handläggaren svarar inte just nu. Försök igen senare eller läs i hjälpen."
+
+
+def _chatt_strom(user, fraga, historik, sida):
+    """Svaret i bitar medan modellen skriver (text/event-stream). Bara svarstexten strömmas, aldrig tankarna
+    (chatt._anropa_llm_strom). Händelser: steg (vad AI-stödet gör), text (en bit av svaret), nollstall (börja om),
+    klar (svaret som säker HTML, som byter ut texten) och fel (status och text). En kommentar var 15:e sekund håller
+    förbindelsen öppen. Stänger personen sidan, avbryts frågan, och modellen slutar (plan 2026-11-14_chatt_strom)."""
+    import asyncio
+    from . import chatt as _chatt
+    ko = asyncio.Queue()
+
+    def skicka(typ, data):
+        ko.put_nowait((typ, data))
+
+    async def kor():
+        _chatt.STROM.set(skicka)
+        conn = get_db()
+        try:
+            svar_text, verktygsanrop, effekt = await _chatt.svara(conn, user, fraga, historik, sida=sida)
+            _chatt_logg(conn, user, verktygsanrop, effekt)
+            skicka("klar", {"html": _chatt_html(svar_text, effekt)})
+        except httpx.TimeoutException:
+            skicka("fel", {"status": 504, "detail": TIMEOUT_TEXT})
+        except httpx.HTTPError:
+            skicka("fel", {"status": 503, "detail": NERE_TEXT})
+        except Exception:
+            logging.getLogger(__name__).exception("chatten")
+            skicka("fel", {"status": 500, "detail": "Något gick fel. Försök igen."})
+        finally:
+            conn.close()
+            skicka(None, None)
+
+    async def handelser():
+        uppgift = asyncio.create_task(kor())  # egen kopia av sammanhanget: STROM gäller bara den här frågan
+        try:
+            while True:
+                try:
+                    typ, data = await asyncio.wait_for(ko.get(), 15)
+                except asyncio.TimeoutError:
+                    yield ": ping\n\n"
+                    continue
+                if typ is None:
+                    return
+                yield f"event: {typ}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+        finally:
+            if not uppgift.done():
+                uppgift.cancel()
+
+    return StreamingResponse(handelser(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
 

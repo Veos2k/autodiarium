@@ -206,6 +206,8 @@ Any reverse proxy works if it does these things:
   one request. In nginx: `client_max_body_size 0;` or a large value.
 - Waits long enough for answers. A question to **Fråga AI** can take several minutes. In nginx:
   `proxy_read_timeout 600s;`.
+- Passes streamed answers on at once. The chat streams its answer (`text/event-stream`). The app sends
+  `X-Accel-Buffering: no`, so nginx does not hold it back, and Caddy passes it on by itself.
 - Exposes only the paths in the table in step 7 to the internet.
 
 If the proxy runs on another machine, start uvicorn with `--forwarded-allow-ips=<the proxy's address>` and

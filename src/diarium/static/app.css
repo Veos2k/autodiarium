@@ -3046,3 +3046,6 @@ table.traffar > tbody > tr:not(.fler-rad):hover { background: color-mix(in srgb,
   .sok-panel .knapprad button[type=submit] { padding: .75rem 1rem; }
   table.traffar td.datumcell .tid { display: inline; }
 }
+
+/* Chatten: svaret medan det strömmas (vanlig text, radbrytningarna som de kommer; plan 2026-11-14_chatt_strom). */
+.chatt-svar.chatt-strom { white-space: pre-wrap; }

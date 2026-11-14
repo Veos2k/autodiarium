@@ -51,6 +51,7 @@ The simplest is to give all programs the same file.
 | `DIARIUM_AI_NIVA` | (empty) | agent | How much the model thinks: `none`, `low`, `medium` or `high` (sent as `reasoning_effort`). Empty: the model's own default (high on Strata). `tools/ai_prov` measures the levels. |
 | `DIARIUM_CHATT_TANKE` | `medium` | web | How much the chat reasons: `low`, `medium`, `xhigh`, or `av` (off). |
 | `DIARIUM_CHATT_TIMEOUT` | `240` | web | Longest wait in seconds for one answer from the model in the chat (at least 10). After that the person gets an error (`504`) instead of waiting. Was 900 before 2026-11-03. |
+| `DIARIUM_CHATT_STROM` | `1` | web | `0` turns off streaming in the chat: the page then waits for the whole answer, as before 2026-11-14. Only the answer is streamed, never the model's thinking. |
 
 ### E-mail out
 
