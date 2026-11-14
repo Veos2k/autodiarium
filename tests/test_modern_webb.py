@@ -251,3 +251,18 @@ def test_rubrikrader_utan_rubriktagg_dar_ingen_hoppar_mellan_delar(env):
             sedda += 1
             assert sm.find(["h1", "h2", "h3"]) is None and sm.select_one(".sum-rubrik").get_text(strip=True) == text
     assert sedda >= 2
+
+
+def test_fragetecknet_tar_ingen_egen_rad():
+    """W22: ?-ikonen står bredvid etiketten eller på samma rad som texten, inte ensam på en rad under ett fält
+    (användaren 2026-11-14: "Om listan ? trycker ner allt en rad")."""
+    mallar = os.path.join(STATIC, "..", "templates")
+    for namn in os.listdir(mallar):
+        t = open(os.path.join(mallar, namn), encoding="utf-8").read()
+        assert not re.search(r"</select>\s*\{% call hjalp", t), namn
+    css = _js("app.css")
+    assert re.search(r"\.sektion-om \{ float: right;", css), "Om listan står till höger på delens första rad"
+    h = open(os.path.join(mallar, "handling.html"), encoding="utf-8").read()
+    assert '<th scope="row">Sekretess {% call hjalp(etikett="Om sekretessmarkeringen")' in h
+    s = open(os.path.join(mallar, "skapa.html"), encoding="utf-8").read()
+    assert '<div class="etikett-rad"><label for="ny-begaran-typ">Typ</label>{% call hjalp(' in s

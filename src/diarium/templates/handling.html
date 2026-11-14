@@ -92,14 +92,14 @@
     <tr><th scope="row"><label for="f-typ">Typ av handling</label></th>
         <td><select id="f-typ" name="handlingstyp"><option value="">Ingen typ: längsta tiden i processen gäller</option>{% for p, ts in typer %}{% if ts %}<optgroup label="{{ p.kod }} {{ p.namn }}">{% for namn, tid in ts %}<option value="{{ namn }}"{% if handling.handlingstyp == namn and handling.process_kod == p.kod %} selected{% endif %}>{{ namn }} ({{ tid }})</option>{% endfor %}</optgroup>{% endif %}{% endfor %}</select>
         <p class="hint">Typen styr hur länge handlingen bevaras, enligt <a href="/ihp">informationshanteringsplanen</a>. {% if handling.process_kod %}Nu: {% if handling.bevaras_till %}bevaras till {{ handling.bevaras_till }}{% else %}bevaras för alltid{% endif %}.{% endif %}</p></td></tr>
-    <tr><th scope="row">Sekretess</th>
+    <tr><th scope="row">Sekretess {% call hjalp(etikett="Om sekretessmarkeringen") %}Markering, inte ett beslut. Håll musen över ett lagrum för att se vad det skyddar.
+            Rutorna Dölj under avsändare och mottagare döljer bara det fältet i det offentliga diariet. Handlingen syns ändå där. Beskrivningen visas alltid: skriv den utan namn och känsliga uppgifter. <a href="/wiki/osl-5#dolj">Vad ska döljas?</a>{% endcall %}</th>
         <td><fieldset class="lagrumval"><legend class="visually-hidden">Sekretessmarkering (lagrum)</legend>
             <label class="ingen-sekretess"><input type="checkbox" id="ingen-sekretess"{% if not handling.lagrum_lista and not sekr_forslag and (handling.sekretess_ai_at or handling.granskad_av) %} checked{% endif %}> Ingen sekretess</label>
             {% for l, info in lagrum.items() %}<label title="{{ info.skyddar }}"{% if l in ns.foreslagna %} class="foreslas"{% endif %}><input type="checkbox" name="sekretess_lagrum" value="{{ l }}"{% if l in handling.lagrum_lista %} checked{% endif %}> {{ l }}{% if l in ns.foreslagna %} <small>föreslås</small>{% endif %}</label>{% endfor %}
             </fieldset>
             {% if sekr_forslag %}<p class="foreslas-text">AI-stödet föreslår en ändring av sekretessen som väntar på ditt beslut. <a href="#rattelser">Godkänn eller avslå förslaget</a>. Tills dess gäller markeringen som är ikryssad.</p>{% endif %}
-            <div class="sekretess-under">{% if not handling.lagrum_lista and not handling.sekretess_ai_at and not handling.granskad_av %}<small>Inte prövad än.</small> {% endif %}{% call hjalp(etikett="Om sekretessmarkeringen") %}Markering, inte ett beslut. Håll musen över ett lagrum för att se vad det skyddar.
-            Rutorna Dölj under avsändare och mottagare döljer bara det fältet i det offentliga diariet. Handlingen syns ändå där. Beskrivningen visas alltid: skriv den utan namn och känsliga uppgifter. <a href="/wiki/osl-5#dolj">Vad ska döljas?</a>{% endcall %}</div>
+            {% if not handling.lagrum_lista and not handling.sekretess_ai_at and not handling.granskad_av %}<div class="sekretess-under"><small>Inte prövad än.</small></div>{% endif %}
             {% if handling.ai_skal %}<details class="ai-skal"><summary>Visa AI:ns anledning</summary><p>{{ handling.ai_skal }}</p></details>{% endif %}</td></tr>
     <tr><th scope="row">Taggar</th>
         <td>{{ taggval(tagg_grupper, valda_taggar, "taggar", "f-taggar") }}</td></tr>
@@ -225,14 +225,13 @@ klicka <strong>Godkänn utan process</strong>. Det sparas i loggen.</p>
 <form hx-post="/api/begaran" hx-disabled-elt="button">
     <input type="hidden" name="kalla_handling_id" value="{{ handling.id }}">
     <div class="form-row">
-        <label for="sb-typ">Typ</label>
+        <div class="etikett-rad"><label for="sb-typ">Typ</label>{% call hjalp("sb-typ-tips", "Vad är skillnaden?") %}<strong>Allmän handling:</strong> vem som helst vill läsa eller få kopior av handlingar hos skolan. Personen behöver inte säga vem hen är eller varför. Svaret ska komma snabbt. Sekretessen prövas för varje handling.<br>
+<strong>Registerutdrag:</strong> en person vill veta vilka personuppgifter skolan har om just hen (artikel 15 i dataskyddsförordningen). Kontrollera vem personen är innan du lämnar ut något. Svaret ska komma inom en månad.<br>
+Vill personen ha handlingar och inte en lista över sina uppgifter, välj Allmän handling.{% endcall %}</div>
         <select id="sb-typ" name="typ" aria-describedby="sb-typ-tips">
             <option value="TF">Allmän handling (tryckfrihetsförordningen)</option>
             <option value="GDPR">Registerutdrag (dataskyddsförordningen)</option>
         </select>
-        {% call hjalp("sb-typ-tips", "Vad är skillnaden?") %}<strong>Allmän handling:</strong> vem som helst vill läsa eller få kopior av handlingar hos skolan. Personen behöver inte säga vem hen är eller varför. Svaret ska komma snabbt. Sekretessen prövas för varje handling.<br>
-<strong>Registerutdrag:</strong> en person vill veta vilka personuppgifter skolan har om just hen (artikel 15 i dataskyddsförordningen). Kontrollera vem personen är innan du lämnar ut något. Svaret ska komma inom en månad.<br>
-Vill personen ha handlingar och inte en lista över sina uppgifter, välj Allmän handling.{% endcall %}
     </div>
     <div class="form-row">
         <label for="sb-kanal">Hur kom begäran in?</label>

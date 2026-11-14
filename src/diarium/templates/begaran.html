@@ -588,12 +588,11 @@ Sidan uppdateras själv när AI-stödet är klart.</p>
         <input type="datetime-local" id="reg-mottagen" name="mottagen_at" required value="{{ b.mottagen_lokal }}">
     </div>
     <div class="form-row">
-        <label for="reg-typ">Typ</label>
+        <div class="etikett-rad"><label for="reg-typ">Typ</label>{% call hjalp("reg-typ-tips") %}Tiden för svaret räknas om från när begäran kom in. Ändrar du vad som begärs söker AI-stödet efter handlingar igen. Handlingarna som redan finns i begäran står kvar. Ändringen loggas.{% endcall %}</div>
         <select id="reg-typ" name="typ" aria-describedby="reg-typ-tips">
             <option value="TF"{% if b.arende_typ != "BEGARAN_GDPR" %} selected{% endif %}>Allmän handling (tryckfrihetsförordningen)</option>
             <option value="GDPR"{% if b.arende_typ == "BEGARAN_GDPR" %} selected{% endif %}>Registerutdrag (dataskyddsförordningen)</option>
         </select>
-        {% call hjalp("reg-typ-tips") %}Tiden för svaret räknas om från när begäran kom in. Ändrar du vad som begärs söker AI-stödet efter handlingar igen. Handlingarna som redan finns i begäran står kvar. Ändringen loggas.{% endcall %}
     </div>
     <button type="submit">Spara registreringen</button>
 </form>

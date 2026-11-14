@@ -2840,8 +2840,11 @@ details.kort.fallbar.ingen-begaran > summary { color: inherit; }
 
 /* ?-ikonen för en hel del står först i delens innehåll, inte i rubrikraden: en knapp i en <summary> är ogiltig HTML
    och skärmläsaren hör två knappar i en (Modern Web Guidance: accordion, 2026-11-14). */
-.sektion-om { display: flex; justify-content: flex-end; align-items: center; gap: .1rem; margin: 0 0 .5rem;
+.sektion-om { float: right; display: flex; align-items: center; gap: .1rem; margin: -.2rem 0 .25rem 1rem;
   font-size: .85rem; color: var(--muted); }
+/* "Om listan ?" står på samma rad som delens första textrad, inte på en egen rad (användaren 2026-11-14). */
+.eht-fall-innehall > .sektion-om + .ledtext { margin-top: 0; }
+@media (max-width: 640px) { .sektion-om-text { display: none; } }  /* på mobil bara ?-ikonen (den har ett eget namn) */
 /* Rubriktext i en <summary> utan rubriktagg. JAWS och TalkBack läser en summary som en knapp och tappar rubriken i
    den, så på sidor där ingen behöver hoppa mellan delarna står texten utan h2 (accordion, 2026-11-14). Samma utseende. */
 .sum-rubrik { font-family: var(--font-rubrik); font-weight: 700; line-height: 1.2; letter-spacing: -.01em;
