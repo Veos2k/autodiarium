@@ -1508,8 +1508,6 @@ ul.pagaende-lista li[class*="fas-"] .fas { margin: 0; }
 ol.fasflode li > a, ol.fasflode li > span { border-bottom: 4px solid color-mix(in srgb, var(--fas-farg) 28%, var(--surface)); min-height: 3.4rem; }
 ol.fasflode li:not(.har) > span { background: var(--surface); }
 ol.fasflode li.har > a { border-bottom-color: var(--fas-farg); }
-#granska-kort > .rubrik-hjalp { margin-top: .1rem; align-items: center; }
-#granska-kort > .rubrik-hjalp > h2 { margin: 0; }
 .att-gora-fas.tom .fas-nr, ol.fasflode li:not(.har) .fas-nr { background: color-mix(in srgb, var(--fas-farg) 40%, var(--surface)); }
 
 /* Tillbaka: samma ruta, på samma plats, på alla sidor (2026-10-11) */
@@ -2935,3 +2933,10 @@ details.kort.skapa-del > ol.steg.fasflode { margin-top: 0; }
   details.kort[open]:has(> summary > .del-ikon) { padding-bottom: 1rem; }
   .del-ikon { width: 2.3rem; height: 2.3rem; }
 }
+
+/* U6: Kalendarium och Att granska på Idag är hopfällda. Läget står i rubrikraden: små rutor med antal. */
+details:is(.kort, .installning) > summary:has(> .del-ikon) > .lage-rad { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin-top: .35rem; }
+.lage-rad .badge, .lage-rad .sakerhet { font-size: .8rem; }
+details.kort > summary:has(> .del-ikon) > .fas { margin: 0 0 .1rem; }
+/* U7: rubriker med ikon behöver inte stegets prick framför: ikonen har redan stegets färg. */
+.eht-sektion > h2:has(> .del-ikon)::before, .eht-sektion > .eht-kort-huvud h2:has(> .del-ikon)::before { display: none; }

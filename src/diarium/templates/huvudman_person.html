@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_ikoner.html" import ikon %}
 {% from "_tillbaka.html" import tillbaka_lank %}
 {% block title %}{{ alias.text }} - Autodiarium{% endblock %}
 {% block heading %}{{ alias.text }}{% endblock %}
@@ -6,7 +7,7 @@
 {% block content %}
 {# Ärendena där en person finns, utan namn (användaren 2026-11-12). Rubrikerna står inte här: de kan ha namn. #}
 <section class="kort" aria-labelledby="person-rubrik">
-<h2 id="person-rubrik">Ärenden där {{ alias.text }} finns</h2>
+<h2 id="person-rubrik"><span class="del-ikon">{{ ikon("mapp") }}</span>Ärenden där {{ alias.text }} finns</h2>
 <p class="ledtext">Du ser vilken sort av ärende det är, när det kom in, hur långt skolan har kommit och personens del.
 Vem personen är står inte här. Behöver du veta mer för att fullgöra huvudmannens ansvar: kontakta rektorn.</p>
 {% if rader %}

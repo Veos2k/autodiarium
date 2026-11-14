@@ -10,7 +10,7 @@
 {% if nya or fanns %}
 {{ stegrad(["Lägg till", "Granska"], 3 if alla_klara else 2, "Steg") }}
 <section class="kort fas-ram fas-in" id="steg2">
-<h2>2. Granska det som kom in</h2>
+<h2><span class="del-ikon">{{ ikon("oga") }}</span>2. Granska det som kom in</h2>
 {% if fanns %}
 <div class="notis varning" role="status">
     <p><strong>{{ fanns|length }} {{ "fil fanns" if fanns|length == 1 else "filer fanns" }} redan i diariet.</strong> Samma fil registreras inte två gånger.</p>

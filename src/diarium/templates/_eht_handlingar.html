@@ -10,7 +10,7 @@
     <td class="partcell" data-etikett="Från">{{ "Skolan" if h.riktning == "UPPRATTAD" else "Kom in utifrån" }}</td></tr>
 {%- endmacro %}
 <section class="kort eht-sektion fas-ram fas-samla" id="handlingar" aria-labelledby="handlingar-rubrik">
-<h2 id="handlingar-rubrik">Filer och anteckningar{% call hjalp(etikett="Om filer och anteckningar") %}Allt som läggs här sparas i ärendet i diariet{% if oppet %}, som en handling{% endif %}.{% endcall %}</h2>
+<h2 id="handlingar-rubrik"><span class="del-ikon">{{ ikon("dokument") }}</span>Filer och anteckningar{% call hjalp(etikett="Om filer och anteckningar") %}Allt som läggs här sparas i ärendet i diariet{% if oppet %}, som en handling{% endif %}.{% endcall %}</h2>
 {% if handlingar %}
 {% set synliga = handlingar[:3] %}
 <div class="tabellram"><table class="traffar" id="eht-handlingar">

@@ -12,7 +12,9 @@ def test_planering_ar_en_tabell_med_nar_vad_och_vilka(env):
     client, db = env
     logga_in(client, "ADMIN")
     s = BeautifulSoup(client.get("/").text, "html.parser")
-    kort = s.select_one("section#planering")
+    # Ändrat medvetet (användaren 2026-11-14, docs/plan/2026-11-14_utseende.md U6): kortet är en hopfälld <details>,
+    # inte en <section>. Innehållet är detsamma.
+    kort = s.select_one("details#planering")
     assert kort and kort.find("h2").get_text(strip=True) == "Kalendarium"
     rader = kort.select("#kalender-snart table tbody tr")
     assert 0 < len(rader) <= 8

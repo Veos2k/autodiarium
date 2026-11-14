@@ -1,8 +1,9 @@
+{% from "_ikoner.html" import ikon %}
 {# Klagomålsprocessen (skollagen 4 kap. 7 och 8 §§, användaren 2026-11-10). Visas på ärendesidan och hos huvudmannen. #}
 {% from "_hjalp.html" import hjalp %}
 {% from "_alias.html" import alias_lankar %}
 <section class="kort klagomal" id="klagomal">
-<h2>Klagomålet hos huvudmannen</h2>
+<h2><span class="del-ikon">{{ ikon("chatt") }}</span>Klagomålet hos huvudmannen</h2>
 <p class="ledtext">Klagomål ska tas emot, bekräftas, utredas skyndsamt och besvaras (skollagen 4 kap. 8 §).
 Ett klagomål som styrelsen behöver behandla tas upp på ett styrelsemöte.</p>
 

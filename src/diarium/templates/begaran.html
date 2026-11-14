@@ -192,7 +192,7 @@
 {# I Samla handlingar står listan och sökningen alltid före Nästa steg, också när listan är tom (regel U1). #}
 {% set valda_forst = b.nu == "samla" and kan_samla %}
 {% set valda_html %}<section class="kort" id="valda">
-<h2>Handlingar i begäran ({{ valda | length }})</h2>
+<h2><span class="del-ikon">{{ ikon("dokument") }}</span>Handlingar i begäran ({{ valda | length }})</h2>
 {% if b.kod == "NY" and b.ai_fel %}
 <p class="notis" role="status"><strong>AI-stödet avbröt den här gången. Den har inte sökt efter några handlingar.</strong> {{ " " ~ b.ai_fel }} Sök själv nedan, eller använd knappen högst upp på sidan.</p>
 {% elif b.kod == "NY" and not b.ai_forslag_at and not ai_aktiv %}
@@ -302,7 +302,7 @@ AI-stödet granskar {{ "handlingen" if b.ogranskade | length == 1 else "handling
 {% if valda_forst %}{{ valda_html }}{% endif %}
 
 <section class="kort nu fas-ram fas-{{ b.nu }}" id="nu" data-steg="{{ b.nu }}">
-<h2>Nästa steg</h2>
+<h2><span class="del-ikon">{{ ikon("spela") }}</span>Nästa steg</h2>
 {% if ombud and not ombud.kontrollerad and b.nu not in ("klar", "makulerad") %}{{ fullmakt_varning(b, ombud, "nu") }}{% endif %}
 {% if b.nu == "makulerad" %}
 <p id="ingen-begaran-klar"><strong>Det här var ingen begäran.</strong> Den registrerades av misstag och är makulerad. Ärendet är avslutat. Numret står kvar i diariet med anledningen{% if b.kontroll_notering %}: {{ b.kontroll_notering }}{% endif %}.</p>
@@ -779,7 +779,7 @@ Vänta med att lämna ut diarieutdraget. När AI-stödet är klart står det hä
 
 
 <section class="kort" id="kommentarer">
-<h2>Kommentarer</h2>
+<h2><span class="del-ikon">{{ ikon("chatt") }}</span>Kommentarer</h2>
 {% for k in kommentarer %}
 <article class="kommentar">
     <p><strong>{{ k.namn or "Okänd" }}</strong> <small>{{ k.skapad_at | datum }}</small>{% if k.tilldelad_namn %} <span class="badge">Tilldelade {{ k.tilldelad_namn }}</span>{% endif %}</p>
@@ -814,7 +814,7 @@ Vänta med att lämna ut diarieutdraget. När AI-stödet är klart står det hä
 
 {% if beslut %}
 <section class="kort" id="beslut">
-<h2>Beslut</h2>
+<h2><span class="del-ikon">{{ ikon("klubba") }}</span>Beslut</h2>
 <ul class="lista">{% for x in beslut %}<li>{{ x.typ_text }} {{ x.beslutat_at | datum }}{% if x.beslutsfattare == user.id|string or user.roll == "ADMIN" %} – <a href="/api/beslut/{{ x.id }}/paket">hämta beslut och handlingar (zip)</a>{% endif %}</li>{% endfor %}</ul>
 {% if b.kod == "EXPEDIERAD" %}
 <p>Svaret skickades {{ b.expedierad_at | datum }}.</p>

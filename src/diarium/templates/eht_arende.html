@@ -31,7 +31,7 @@
    Huvudmannen får bara ett mejl med länk och ser, när hen loggar in, valen i anmälan och ärendets läge, inga namn. #}
 {% if arende.typ == "KRANKNING" or larm %}
 <section class="kort eht-sektion fas-ram fas-in" id="huvudman-ruta" aria-labelledby="huvudman-ruta-rubrik">
-<h2 id="huvudman-ruta-rubrik">{% if arende.typ == "KRANKNING" %}Anmälan till huvudmannen{% else %}Larm till rektorn och huvudmannen{% endif %}{% call hjalp(etikett="Om anmälan till huvudmannen") %}Skollagen 6 kap. 10 §: rektorn anmäler en allvarlig eller upprepad kränkning, eller en kränkning från någon i personalen, till huvudmannen, skyndsamt. Huvudmannen får ett mejl med bara en länk. När huvudmannen loggar in ser hen att en kränkning har anmälts, när den hände, vad den gäller och hur långt skolan har kommit. Namn och vad som har hänt står bara här i elevärendet. Ett larm väljs när ärendet registreras.{% endcall %}</h2>
+<h2 id="huvudman-ruta-rubrik"><span class="del-ikon">{{ ikon("skicka") }}</span>{% if arende.typ == "KRANKNING" %}Anmälan till huvudmannen{% else %}Larm till rektorn och huvudmannen{% endif %}{% call hjalp(etikett="Om anmälan till huvudmannen") %}Skollagen 6 kap. 10 §: rektorn anmäler en allvarlig eller upprepad kränkning, eller en kränkning från någon i personalen, till huvudmannen, skyndsamt. Huvudmannen får ett mejl med bara en länk. När huvudmannen loggar in ser hen att en kränkning har anmälts, när den hände, vad den gäller och hur långt skolan har kommit. Namn och vad som har hänt står bara här i elevärendet. Ett larm väljs när ärendet registreras.{% endcall %}</h2>
 {# Larmet väljs vid registreringen och syns här som en symbol (användaren 2026-10-25). #}
 {% for l in larm %}<p class="eht-larm-markering" id="larm-markering"><span class="badge badge-fel eht-larm-symbol"><span aria-hidden="true">🔔</span> Larm</span>
 Larmet skickades {{ (l.skickad_at | datum).split(" ")[0] }}: {{ l.skal }}. Rektorn och huvudmannen fick en notis.
@@ -64,7 +64,7 @@ vad det gäller och om utredningen har börjat. Den sparas som en handling i är
 {% if delat %}<p class="notis klar" role="status" id="delat-arende"><strong>Ärendet är delat.</strong> Varje elev har nu ett eget ärende. Handlingarna och det som redan var ifyllt står kvar här.</p>{% endif %}
 {% if handelse | length > 1 %}
 <section class="kort eht-sektion fas-ram fas-in eht-handelse" id="handelse" aria-labelledby="handelse-rubrik">
-<h2 id="handelse-rubrik">Samma händelse: {{ handelse | length }} elever{% call hjalp(etikett="Om händelsen") %}När något gäller flera elever har varje elev ett eget ärende, av sekretesskäl. Då kan en handling om en elev lämnas ut, till exempel till vårdnadshavarna, utan att uppgifter om en annan elev följer med. Skriv bara om den här eleven i det här ärendet.{% endcall %}</h2>
+<h2 id="handelse-rubrik"><span class="del-ikon">{{ ikon("lank") }}</span>Samma händelse: {{ handelse | length }} elever{% call hjalp(etikett="Om händelsen") %}När något gäller flera elever har varje elev ett eget ärende, av sekretesskäl. Då kan en handling om en elev lämnas ut, till exempel till vårdnadshavarna, utan att uppgifter om en annan elev följer med. Skriv bara om den här eleven i det här ärendet.{% endcall %}</h2>
 <ul class="eht-handelse-lista">
 {% for h in handelse %}
 <li{% if h.id == arende.id %} aria-current="page" class="eht-handelse-har"{% endif %}>
@@ -97,7 +97,7 @@ att det är en enstaka kränkning (skollagen 6 kap. 10 §). {{ vanlig_lage }} In
    dubbelkolla, och AI-stödets sortering, märkt som AI. #}
 {% if anm.original %}
 <section class="kort eht-sektion fas-ram fas-in" id="anmalan" aria-labelledby="anmalan-rubrik">
-<h2 id="anmalan-rubrik">Anmälan från webben{% call hjalp(etikett="Om anmälan") %}Anmälan kom in via formuläret på webben. Överst står anmälarens egna ord, ordagrant. Under står AI-stödets sortering: den är ett förslag, och det är anmälarens ord som gäller.{% endcall %}</h2>
+<h2 id="anmalan-rubrik"><span class="del-ikon">{{ ikon("glob") }}</span>Anmälan från webben{% call hjalp(etikett="Om anmälan") %}Anmälan kom in via formuläret på webben. Överst står anmälarens egna ord, ordagrant. Under står AI-stödets sortering: den är ett förslag, och det är anmälarens ord som gäller.{% endcall %}</h2>
 <p class="ledtext">Från {{ (anm.roll or "okänd").lower() }}, {{ (anm.at | datum) }}. Anmälarens egna ord, ordagrant:</p>
 <blockquote class="anmal-original" id="anmal-original">{{ anm.original }}</blockquote>
 {% if anm.sorterad %}
@@ -168,7 +168,7 @@ att det är en enstaka kränkning (skollagen 6 kap. 10 §). {{ vanlig_lage }} In
 <p class="notis varning" id="ingen-elev" role="status"><strong>{% if deltagare | selectattr("roll", "equalto", "ELEV") | list %}Den {{ "utsatta eleven" if arende.typ == "KRANKNING" else "elev det gäller" }} är inte med i ärendet än.{% else %}Ingen elev är med i ärendet än.{% endif %}</strong> <a href="#deltagare">Lägg till eleven under Deltagare</a> innan du fyller i uppgifterna, så att AI-stödet och formulären vet vem det gäller.</p>
 {% endif %}
 <section class="kort eht-sektion fas-ram fas-prova" id="uppgifter" aria-labelledby="uppgifter-rubrik">
-<h2 id="uppgifter-rubrik">Uppgifter{% call hjalp(etikett="Om uppgifterna") %}{% if oppna %}Klicka på en uppgift för att fylla i den; AI-stödet har ofta redan gjort ett förslag.{% elif uppgifter %}Skriv resultatet och avsluta ärendet längst ner.{% elif not arende.tilldelad_id %}Uppgifterna kommer när någon tar ärendet: ärendetypens uppgifter, med datum räknade från den dagen. Sedan går det att lägga till fler. Så blir det inga dubbletter.{% else %}Lägg till det som ska göras, av vem och till vilken dag.{% endif %}{% endcall %}</h2>
+<h2 id="uppgifter-rubrik"><span class="del-ikon">{{ ikon("lista_bock") }}</span>Uppgifter{% call hjalp(etikett="Om uppgifterna") %}{% if oppna %}Klicka på en uppgift för att fylla i den; AI-stödet har ofta redan gjort ett förslag.{% elif uppgifter %}Skriv resultatet och avsluta ärendet längst ner.{% elif not arende.tilldelad_id %}Uppgifterna kommer när någon tar ärendet: ärendetypens uppgifter, med datum räknade från den dagen. Sedan går det att lägga till fler. Så blir det inga dubbletter.{% else %}Lägg till det som ska göras, av vem och till vilken dag.{% endif %}{% endcall %}</h2>
 {% if oppet %}<p class="ledtext">{% if oppna %}Gör uppgifterna i nummerordning. {{ oppna }} av {{ uppgifter | length }} {{ "uppgift är" if oppna == 1 else "uppgifter är" }} kvar.{% elif uppgifter %}Alla uppgifter är gjorda.{% elif not arende.tilldelad_id %}Inga uppgifter än. <span id="uppgifter-vantar">De kommer när någon tar ärendet.</span>{% else %}Inga uppgifter än.{% endif %}</p>{% endif %}
 {% if uppgifter %}
 <div class="tabellram"><table class="traffar" id="eht-uppgifter">
@@ -233,7 +233,7 @@ att det är en enstaka kränkning (skollagen 6 kap. 10 §). {{ vanlig_lage }} In
 </section>
 
 <section class="kort eht-sektion fas-ram fas-in" id="deltagare" aria-labelledby="deltagare-rubrik">
-<h2 id="deltagare-rubrik">Deltagare{% call hjalp(etikett="Om deltagarna") %}De som hör till ärendet. Namnen står bara här, aldrig i rubriken eller i anteckningarnas rubriker.{% endcall %}</h2>
+<h2 id="deltagare-rubrik"><span class="del-ikon">{{ ikon("personer") }}</span>Deltagare{% call hjalp(etikett="Om deltagarna") %}De som hör till ärendet. Namnen står bara här, aldrig i rubriken eller i anteckningarnas rubriker.{% endcall %}</h2>
 {% if deltagare %}
 <div class="tabellram"><table class="traffar" id="eht-deltagare">
     <thead><tr><th scope="col">Namn</th><th scope="col">Roll</th><th scope="col">Enhet eller klass</th><th scope="col">Tillagd</th></tr></thead>

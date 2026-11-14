@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_ikoner.html" import ikon %}
 {% from "_tillbaka.html" import tillbaka_lank %}
 {% block title %}Gallring - Autodiarium{% endblock %}
 {% block heading %}Gallring{% endblock %}
@@ -12,7 +13,7 @@
 {% endif %}
 
 <section class="kort" id="kan-gallras">
-<h2>Kan gallras nu ({{ antal }})</h2>
+<h2><span class="del-ikon">{{ ikon("papperskorg") }}</span>Kan gallras nu ({{ antal }})</h2>
 {% if not antal %}
 <p>Inga handlingar kan gallras nu.</p>
 {% elif styrelsen and kan_besluta %}
@@ -37,7 +38,7 @@
 </section>
 
 <section class="kort" id="gjorda">
-<h2>Gjorda gallringar</h2>
+<h2><span class="del-ikon">{{ ikon("klocka") }}</span>Gjorda gallringar</h2>
 {% if gjorda %}
 <ul class="lista">{% for g in gjorda %}<li><strong>{{ g.beslutat_at | dag }}</strong> {{ g.handlingar | length }} {{ "handling" if g.handlingar | length == 1 else "handlingar" }}{% if g.namn %}, beslut av {{ g.namn }}{% endif %}<br><small>{{ g.handlingar | map(attribute="lopnr") | map("string") | join(", ") }}</small></li>{% endfor %}</ul>
 {% else %}<p>Inga gallringar är gjorda än.</p>{% endif %}

@@ -39,7 +39,7 @@
 {% if pagaende.hamtlankar_alla %}<p class="pagaende-lankar"><a href="/hamtlankar">Hämtlänkar: {{ pagaende.hamtlankar }} {{ "aktiv" if pagaende.hamtlankar == 1 else "aktiva" }}</a> – se hur många gånger de är hämtade, förläng eller aktivera igen.</p>{% endif %}
 </details>
 {% else %}
-<section class="kort tom" id="pagaende" aria-labelledby="pagaende-rubrik"><h2 id="pagaende-rubrik">Allt som pågår</h2> <span class="tom-text">Inga öppna begäranden eller ärenden.</span>
+<section class="kort tom" id="pagaende" aria-labelledby="pagaende-rubrik"><h2 id="pagaende-rubrik"><span class="del-ikon">{{ ikon("lista") }}</span>Allt som pågår</h2> <span class="tom-text">Inga öppna begäranden eller ärenden.</span>
 {% if pagaende.hamtlankar_alla %}<p class="pagaende-lankar"><a href="/hamtlankar">Hämtlänkar: {{ pagaende.hamtlankar }} {{ "aktiv" if pagaende.hamtlankar == 1 else "aktiva" }}</a> – se hur många gånger de är hämtade, förläng eller aktivera igen.</p>{% endif %}
 </section>
 {% endif %}

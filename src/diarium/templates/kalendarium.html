@@ -11,7 +11,7 @@
 
 {% if snart %}
 <section class="kort" id="snart">
-<h2>Snart dags</h2>
+<h2><span class="del-ikon">{{ ikon("klocka") }}</span>Snart dags</h2>
 <ul class="lista">{% for h in snart %}<li>{% if h.sen %}<span class="badge badge-fel">Försenat</span>{% else %}<span class="badge badge-varning">{{ h.datum.isoformat() }}</span>{% endif %} {% if h.fil or h.lank %}<a href="{{ h.fil or h.lank }}">{{ h.titel }}</a>{% else %}{{ h.titel }}{% endif %}{% if h.lista and h.lista | length > 1 %}<ul class="planering-namn">{% for t in h.lista %}<li>{% if t.lank %}<a href="{{ t.lank }}">{{ t.titel }}</a>{% else %}{{ t.titel }}{% endif %}</li>{% endfor %}</ul>{% endif %}</li>{% endfor %}</ul>
 </section>
 {% endif %}
@@ -38,7 +38,7 @@
 
 {% if user.roll == "ADMIN" %}
 <section class="kort" id="ny-handelse">
-<h2>Lägg till en egen händelse</h2>
+<h2><span class="del-ikon">{{ ikon("plus") }}</span>Lägg till en egen händelse</h2>
 <p>Till exempel ett avtal som ska förnyas eller sägas upp, eller en återkommande genomgång. <strong>Klar</strong> flyttar en upprepad händelse till nästa gång.</p>
 <form hx-post="/api/kalendarium" hx-disabled-elt="find button" data-kraver-inmatning>
     <div class="form-row"><label for="k-titel">Rubrik</label><input id="k-titel" name="titel" type="text" maxlength="120" required placeholder="till exempel Hyresavtalet ska sägas upp eller förlängas"></div>

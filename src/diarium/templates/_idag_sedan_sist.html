@@ -14,5 +14,5 @@
 <button type="button" class="sekundar" hx-post="/api/notiser/lasta" hx-disabled-elt="this">Markera som lästa</button>
 </details>
 {% else %}
-<section class="kort tom" id="sedan-sist" aria-labelledby="sedan-sist-rubrik"><h2 id="sedan-sist-rubrik">Sedan sist</h2> <span class="tom-text">Inget nytt sedan sist.</span></section>
+<section class="kort tom" id="sedan-sist" aria-labelledby="sedan-sist-rubrik"><h2 id="sedan-sist-rubrik"><span class="del-ikon">{{ ikon("klocka") }}</span>Sedan sist</h2> <span class="tom-text">Inget nytt sedan sist.</span></section>
 {% endif %}

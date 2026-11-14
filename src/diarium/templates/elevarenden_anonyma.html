@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_ikoner.html" import ikon %}
 {% from "_hjalp.html" import hjalp %}
 {% from "_alias.html" import alias_lankar %}
 {% block title %}Elevärenden - Autodiarium{% endblock %}
@@ -9,7 +10,7 @@
    sökning: det ska inte gå att se vilka ärenden en elev finns i. Det gäller revisorn. Huvudmannen ser personernas alias
    (visa_alias), och känner igen samma person i flera ärenden utan att se vem det är (användaren 2026-11-12). #}
 <section class="kort" aria-labelledby="anonyma-rubrik">
-<h2 id="anonyma-rubrik">Avslutade och anonymiserade{% call hjalp(etikett="Om anonymiserade elevärenden") %}När ett elevärende är avslutat byter diariet ut namnen mot Elev A, Personal A och så vidare, och tar bort klasser, kontaktuppgifter och annat som kan peka ut någon. Först då kan du läsa hela ärendet. Filerna och handlingarnas text visas inte.{% endcall %}</h2>
+<h2 id="anonyma-rubrik"><span class="del-ikon">{{ ikon("arkiv") }}</span>Avslutade och anonymiserade{% call hjalp(etikett="Om anonymiserade elevärenden") %}När ett elevärende är avslutat byter diariet ut namnen mot Elev A, Personal A och så vidare, och tar bort klasser, kontaktuppgifter och annat som kan peka ut någon. Först då kan du läsa hela ärendet. Filerna och handlingarnas text visas inte.{% endcall %}</h2>
 {% if klara %}
 <table class="kortlista" id="anonyma-lista" aria-labelledby="anonyma-rubrik">
 <thead><tr><th scope="col">Ärende</th><th scope="col">Sort</th><th scope="col">Rubrik</th>{% if visa_alias %}<th scope="col">Personer</th>{% endif %}<th scope="col">Inkom</th><th scope="col">Avslutat</th></tr></thead>
@@ -26,7 +27,7 @@
 </section>
 
 <section class="kort" aria-labelledby="ovriga-rubrik">
-<h2 id="ovriga-rubrik">Pågående och inte anonymiserade än</h2>
+<h2 id="ovriga-rubrik"><span class="del-ikon">{{ ikon("mapp") }}</span>Pågående och inte anonymiserade än</h2>
 <p class="ledtext">Här står bara ärendenummer, sort, rubrik, datum och vilka slags personer som finns i ärendet, utan namn. Innehållet syns när ärendet är avslutat och anonymiserat.</p>
 {% if ovriga %}
 <table class="kortlista" id="ovriga-lista" aria-labelledby="ovriga-rubrik">

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_ikoner.html" import ikon %}
 {% block title %}Anmälningar och larm - Autodiarium{% endblock %}
 {% block heading %}Anmälningar och larm till huvudmannen{% endblock %}
 {% from "_alias.html" import alias_lankar %}
@@ -6,7 +7,7 @@
 {# Huvudmannens sida (användaren 2026-10-24 kväll). Bara det huvudmannen behöver för sitt ansvar (skollagen 6 kap.
    10 §, 7 kap. 19 a §): vad, när och var utredningen står. Namn och vad som har hänt står bara i elevärendet. #}
 <section class="kort" aria-labelledby="huvudman-rubrik">
-<h2 id="huvudman-rubrik">Från skolan</h2>
+<h2 id="huvudman-rubrik"><span class="del-ikon">{{ ikon("inkorg") }}</span>Från skolan</h2>
 <p class="ledtext">Rektorn anmäler kränkningar och frånvaroutredningar hit, och elevhälsan eller rektorn larmar om ett
 allvarligt elevärende. Här står vad det gäller, när, och hur långt skolan har kommit. Namn och vad som har hänt står
 inte här, av hänsyn till sekretessen. Personerna står med ett alias, till exempel Elev 17: samma person har samma alias i

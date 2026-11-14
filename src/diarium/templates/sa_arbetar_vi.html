@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_ikoner.html" import ikon %}
 {% block title %}Så arbetar vi - Autodiarium{% endblock %}
 {% block heading %}Så arbetar vi{% endblock %}
 {% block content %}
@@ -26,7 +27,7 @@
 {% endfor %}
 
 <section class="kort">
-<h2>Vem gör vad</h2>
+<h2><span class="del-ikon">{{ ikon("personer") }}</span>Vem gör vad</h2>
 <ul>
     <li><strong>Registratorn</strong> tar emot, granskar och ordnar handlingar, tar fram handlingar till en begäran och skickar det som är beslutat.</li>
     <li><strong>Den som har rätt att besluta</strong> (enligt ett registrerat delegationsbeslut) prövar begäran och beslutar om maskning och avslag.</li>

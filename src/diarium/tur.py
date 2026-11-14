@@ -53,7 +53,8 @@ TURER = {
            "ska vara klart.\nKlicka på en rad för att börja."),
         _s("/", "#granska-kort", "Att granska",
            "När en handling kommer in läser AI-stödet den och föreslår beskrivning, process och sekretess.\nDu "
-           "kontrollerar förslaget och klickar Godkänn. Inget blir klart utan att en människa har tittat."),
+           "kontrollerar förslaget och klickar Godkänn. Inget blir klart utan att en människa har tittat.\nRubriken visar hur "
+           "många som är gröna, gula och röda. Klicka på rubriken för att fälla ut listan."),
         _s("/", "#sedan-sist", "Sedan sist",
            "Här ser du vad andra har gjort sedan du var inloggad senast. Klicka på rubriken för att fälla ut listan."),
         _s("/skapa", "#steg1", "Skapa: registrera en handling",

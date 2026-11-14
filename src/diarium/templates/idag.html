@@ -82,8 +82,11 @@
 {% if kalender or styrdok %}
 {# Planering: vad som ska göras, när, och var man gör det. En rad per sak (användaren 2026-10-22: förut svårt att
    se vilka dokument det gällde och hur försenat något var). Styrdokumenten finns som rader i kalendariet. #}
-<section class="kort planering" id="planering" aria-labelledby="planering-rubrik">
-<div class="rubrik-rad"><h2 id="planering-rubrik"><span class="del-ikon">{{ ikon("kalender") }}</span>Kalendarium</h2>{% if kalender %}<span class="antal">{{ kalender | length }} {{ "sak" if kalender | length == 1 else "saker" }} att göra</span>{% endif %}</div>
+{# Hopfällt från början (användaren 2026-11-14). Rubrikraden visar hur många saker som är försenade och hur många
+   som kommer snart, så att man ser läget utan att öppna (docs/plan/2026-11-14_utseende.md, U6). #}
+{% set k_sena = kalender | selectattr("sen") | list | length %}{% set k_snart = kalender | length - k_sena %}
+<details class="kort fallbar planering" id="planering">
+<summary><span class="del-ikon">{{ ikon("kalender") }}</span><h2 id="planering-rubrik">Kalendarium</h2><span class="kort-om lage-rad" id="planering-lage">{% if k_sena %}<span class="badge badge-fel">{{ k_sena }} {{ "försenad" if k_sena == 1 else "försenade" }}</span> {% endif %}{% if k_snart %}<span class="badge badge-varning">{{ k_snart }} på gång</span> {% endif %}{% if styrdok and styrdok.SAKNAS %}<span class="badge">{{ styrdok.SAKNAS }} {{ "styrdokument saknas" if styrdok.SAKNAS == 1 else "styrdokument saknas" }}</span>{% endif %}{% if not kalender and not (styrdok and styrdok.SAKNAS) %}Inget som är bråttom{% endif %}</span></summary>
 {% if kalender %}
 <div id="kalender-snart">
 <table class="kortlista planering-tabell" aria-labelledby="planering-rubrik">
@@ -107,12 +110,15 @@
 <p class="planering-mer" id="styrdokument-att-gora"><strong>Styrdokument som krävs:</strong>
 {% set delar = [] %}{% if styrdok.SAKNAS %}{% set _ = delar.append(styrdok.SAKNAS ~ " saknas") %}{% endif %}{% if styrdok.UNDERSKRIFT %}{% set _ = delar.append(styrdok.UNDERSKRIFT ~ " väntar på underskrift") %}{% endif %}{% if styrdok.SASES_OVER %}{% set _ = delar.append(styrdok.SASES_OVER ~ " ska ses över") %}{% endif %}{{ delar | join(", ") }}. <a href="/installningar/styrdokument">Öppna styrdokumenten</a></p>
 {% endif %}
-</section>
+</details>
 {% endif %}
 {% if user.roll == "ADMIN" %}
-<section class="kort fas-yta fas-in{% if not ogranskade %} tom{% endif %}" id="granska-kort" aria-labelledby="att-granska-rubrik">
-<p class="fas fas-in">Ta emot</p>
-<div class="rubrik-hjalp"><h2 id="att-granska-rubrik"><span class="del-ikon">{{ ikon("oga") }}</span>Att granska</h2>{% if ogranskade %}{% call hjalp("granska-tips", "Hur granskar jag?") %}{% if not ogranskade|selectattr("ai_sakerhet")|list %}Öppna handlingarna en och en, kontrollera uppgifterna och godkänn. AI-stödet har inte föreslagit något för dem.{% else %}AI-stödet har föreslagit uppgifter för de här handlingarna. Färgen visar hur noga du behöver granska: <span class="sakerhet sakerhet-GRON">Grön</span> AI-stödet var säkert, <span class="sakerhet sakerhet-GUL">Gul</span> kontrollera det som står på handlingen, <span class="sakerhet sakerhet-ROD">Röd</span> granska noga. De gröna är redan markerade. Titta igenom dem och klicka <strong>Godkänn markerade</strong>. Gula och röda öppnar du och kontrollerar en och en.{% endif %}{% endcall %}{% endif %}</div>
+{# Hopfällt från början (användaren 2026-11-14). Rubrikraden visar hur många som är gröna, gula och röda, så att man
+   ser hur mycket som väntar (U6). Färgen är stegets (Ta emot); de små rutorna är AI-stödets säkerhet (status, F4). #}
+{% set g_antal = {} %}{% for h in ogranskade %}{% set _ = g_antal.update({(h.ai_sakerhet or "INGEN"): g_antal.get(h.ai_sakerhet or "INGEN", 0) + 1}) %}{% endfor %}
+<details class="kort fallbar fas-yta fas-in{% if not ogranskade %} tom{% endif %}" id="granska-kort">
+<summary><span class="del-ikon">{{ ikon("oga") }}</span><span class="fas fas-in">Ta emot</span><h2 id="att-granska-rubrik">Att granska</h2><span class="kort-om lage-rad" id="granska-lage">{% if ogranskade %}{% for k, en, fler in (("GRON", "grön", "gröna"), ("GUL", "gul", "gula"), ("ROD", "röd", "röda")) %}{% if g_antal[k] %}<span class="sakerhet sakerhet-{{ k }}">{{ g_antal[k] }} {{ en if g_antal[k] == 1 else fler }}</span> {% endif %}{% endfor %}{% if g_antal.INGEN %}<span class="badge">{{ g_antal.INGEN }} utan AI-förslag</span>{% endif %}{% else %}Inget att granska just nu{% endif %}{% if ai_ko %} <span class="badge">{{ ai_ko.antal }} väntar på AI-stödet</span>{% endif %}</span></summary>
+{% if ogranskade %}<div class="sektion-om"><span class="sektion-om-text">Hur granskar jag?</span> {% call hjalp("granska-tips", "Hur granskar jag?") %}{% if not ogranskade|selectattr("ai_sakerhet")|list %}Öppna handlingarna en och en, kontrollera uppgifterna och godkänn. AI-stödet har inte föreslagit något för dem.{% else %}AI-stödet har föreslagit uppgifter för de här handlingarna. Färgen visar hur noga du behöver granska: <span class="sakerhet sakerhet-GRON">Grön</span> AI-stödet var säkert, <span class="sakerhet sakerhet-GUL">Gul</span> kontrollera det som står på handlingen, <span class="sakerhet sakerhet-ROD">Röd</span> granska noga. De gröna är redan markerade. Titta igenom dem och klicka <strong>Godkänn markerade</strong>. Gula och röda öppnar du och kontrollerar en och en.{% endif %}{% endcall %}</div>{% endif %}
 {% if auto_godkann_antal is not none %}<p class="ledtext" id="auto-godkann-rad">Automatiskt godkännande är på: AI-stödets förslag godkänns direkt. {% if auto_godkann_antal %}<a href="/sok?granskning=auto">{{ auto_godkann_antal }} {{ "handling" if auto_godkann_antal == 1 else "handlingar" }}</a> har ingen människa granskat än. De syns inte i det öppna diariet förrän du har granskat dem.{% endif %} <a href="/installningar#auto-godkann">Ändra</a></p>{% endif %}
 {% if ai_ko %}
 {# Kön som väntar på AI-stödets förslag. Då syns ett stopp i AI-stödet direkt (användaren 2026-11-09). #}
@@ -156,7 +162,7 @@ Du kan fylla i uppgifterna själv genom att öppna handlingen.</p>
 {% else %}
 <p class="tom-text tom-ruta">Inget att granska just nu.</p>
 {% endif %}
-</section>
+</details>
 {% endif %}
 {% include "_idag_pagaende.html" %}
 {% include "_idag_sedan_sist.html" %}

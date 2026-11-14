@@ -1,3 +1,4 @@
+{% from "_ikoner.html" import ikon %}
 {# Överklagandets ärende: status, rättidsprövning och nästa steg (overklagande.py). #}
 {% set o = overk %}
 {# Ompröva beslutet och påminnelsen till kammarrätten (overklagande.py) #}
@@ -53,7 +54,7 @@
 {% endif %}
 {%- endmacro %}
 <section class="kort" id="overklagande">
-<h2>Överklagande <span class="badge {{ o.status_klass }}">{{ o.status_text }}</span></h2>
+<h2><span class="del-ikon">{{ ikon("vag") }}</span>Överklagande <span class="badge {{ o.status_klass }}">{{ o.status_text }}</span></h2>
 <p>Sökanden har överklagat beslutet i ärende <a href="/begaran/{{ o.begaran.id }}#overklagande">{{ o.begaran.arende_nr }}</a>
 ({{ o.beslut.typ_text | lower }} {{ o.beslut.datum }}{% if o.beslut.av %}, beslutat av {{ o.beslut.av }}{% endif %}).
 Överklagandet finns som <a href="/handlingar/{{ o.handling_id }}">handling {{ o.handling_id | diarienr }}</a>.</p>

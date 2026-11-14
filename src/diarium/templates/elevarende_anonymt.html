@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_ikoner.html" import ikon %}
 {% from "_tillbaka.html" import tillbaka_lank %}
 {% from "_alias.html" import alias_lankar %}
 {% block title %}Ärende {{ a.arende_nr }} - Autodiarium{% endblock %}
@@ -7,7 +8,7 @@
 {% block content %}
 {# Det anonymiserade elevärendet (eht_anonym.py, användaren 2026-10-25). Bara kopian visas, aldrig ärendet självt. #}
 <section class="kort" id="anonymt" aria-labelledby="anonymt-rubrik">
-<h2 id="anonymt-rubrik">{{ a.typ }} · {{ a.rubrik }}</h2>
+<h2 id="anonymt-rubrik"><span class="del-ikon">{{ ikon("mapp") }}</span>{{ a.typ }} · {{ a.rubrik }}</h2>
 <p class="notis" role="note">{% if personer %}Anonymiserat: namnen är utbytta mot alias, till exempel Elev 17, och det som kan peka ut någon är borttaget. Samma person har samma alias i alla ärenden.{% else %}Anonymiserat: namnen är utbytta mot Elev A, Personal A och så vidare, och det som kan peka ut någon är borttaget.{% endif %}</p>
 <dl class="uppgifter">
     <dt>Inkom</dt><dd>{{ a.inkom }}</dd>
@@ -23,7 +24,7 @@
 </section>
 
 <section class="kort" id="anonymt-steg" aria-labelledby="steg-rubrik">
-<h2 id="steg-rubrik">Skolans steg</h2>
+<h2 id="steg-rubrik"><span class="del-ikon">{{ ikon("lista_bock") }}</span>Skolans steg</h2>
 {% for s in a.steg %}
 <article class="anonymt-steg">
 <h3>{{ s.titel }} {% if s.klar %}<span class="badge badge-ok">Gjort {{ s.klar }}</span>{% else %}<span class="badge">Inte gjort</span>{% endif %}</h3>
@@ -36,7 +37,7 @@
 
 {% if a.avslut %}
 <section class="kort" id="anonymt-avslut" aria-labelledby="avslut-rubrik">
-<h2 id="avslut-rubrik">Vad som utreddes och gjordes</h2>
+<h2 id="avslut-rubrik"><span class="del-ikon">{{ ikon("anteckning") }}</span>Vad som utreddes och gjordes</h2>
 <p>{{ a.avslut }}</p>
 </section>
 {% endif %}

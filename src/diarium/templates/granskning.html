@@ -1,10 +1,11 @@
 {% extends "base.html" %}
+{% from "_ikoner.html" import ikon %}
 {% block title %}Granskning - Autodiarium{% endblock %}
 {% block heading %}Granskning{% endblock %}
 {% block content %}
 {% set pnamn = {} %}{% for p in processer %}{% set _ = pnamn.update({p.kod: p.namn}) %}{% endfor %}
 <section class="kort" aria-labelledby="dra-rubrik">
-<h2 id="dra-rubrik">Dra ett stickprov</h2>
+<h2 id="dra-rubrik"><span class="del-ikon">{{ ikon("sok") }}</span>Dra ett stickprov</h2>
 <p class="tom-text"><a href="/ihp">Informationshanteringsplanen</a> visar vilken process varje sorts handling hör till. Registrering ska ske utan dröjsmål (OSL 5 kap. 1 §), normalt samma eller nästa arbetsdag. Systemet väljer handlingar slumpvis ur perioden. Samma seed ger samma stickprov, så att granskningen kan göras om.</p>
 <form method="get" action="/granskning">
     <div class="filtergrid">

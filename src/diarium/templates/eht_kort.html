@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_ikoner.html" import ikon %}
 {% from "_tillbaka.html" import tillbaka_lank %}
 {% from "_hjalp.html" import hjalp %}
 {% block title %}{{ p.namn }} - Autodiarium{% endblock %}
@@ -13,7 +14,7 @@
 {%- endmacro %}
 {% block content %}
 <section class="kort eht-sektion fas-ram fas-in" id="bakgrund" aria-labelledby="bakgrund-rubrik">
-<h2 id="bakgrund-rubrik">{{ {"ELEV": "Elevkort", "VARDNADSHAVARE": "Vårdnadshavare"}.get(p.typ, "Personalkort") }}{% call hjalp(etikett="Om kortet") %}Kortet visar klass, mentor och tidigare elevärenden. Skyddade personuppgifter:
+<h2 id="bakgrund-rubrik"><span class="del-ikon">{{ ikon("person") }}</span>{{ {"ELEV": "Elevkort", "VARDNADSHAVARE": "Vårdnadshavare"}.get(p.typ, "Personalkort") }}{% call hjalp(etikett="Om kortet") %}Kortet visar klass, mentor och tidigare elevärenden. Skyddade personuppgifter:
 markera Ja när personen har sekretessmarkering eller skyddad folkbokföring. Skriv aldrig sorten, skälet eller adressen.
 Då föreslås inga vårdnadshavare automatiskt, den som har delegation prövar varje utlämnande, och handlingarna syns inte
 i det öppna diariet utan ett beslut.{% endcall %}</h2>
@@ -70,7 +71,7 @@ i det öppna diariet utan ett beslut.{% endcall %}</h2>
 
 {% if p.typ == "ELEV" %}
 <section class="kort eht-sektion fas-ram fas-in" id="vardnadshavare" aria-labelledby="vh-rubrik">
-<h2 id="vh-rubrik">Vårdnadshavare{% call hjalp(etikett="Om vårdnadshavarna") %}Vårdnadshavarna finns inte i Google. De kommer från InfoMentor (registratorn importerar under Inställningar) eller läggs till här.{% endcall %}</h2>
+<h2 id="vh-rubrik"><span class="del-ikon">{{ ikon("personer") }}</span>Vårdnadshavare{% call hjalp(etikett="Om vårdnadshavarna") %}Vårdnadshavarna finns inte i Google. De kommer från InfoMentor (registratorn importerar under Inställningar) eller läggs till här.{% endcall %}</h2>
 {% if vardnadshavare %}
 <div class="tabellram"><table class="traffar" id="vh-lista">
     <thead><tr><th scope="col">Namn</th><th scope="col">Kontakt</th><th scope="col">Källa</th><th scope="col"><span class="visually-hidden">Ta bort</span></th></tr></thead>
@@ -105,7 +106,7 @@ i det öppna diariet utan ett beslut.{% endcall %}</h2>
 {% endif %}
 
 <section class="kort eht-sektion fas-ram fas-samla" id="kort-arenden" aria-labelledby="kort-arenden-rubrik">
-<h2 id="kort-arenden-rubrik">Elevärenden</h2>
+<h2 id="kort-arenden-rubrik"><span class="del-ikon">{{ ikon("mapp") }}</span>Elevärenden</h2>
 {% if arenden %}
 <div class="tabellram"><table class="traffar" id="kort-arendelista">
     <thead><tr><th scope="col">Ärende</th><th scope="col">Rubrik</th><th scope="col">Roll i ärendet</th><th scope="col">Status</th></tr></thead>
@@ -125,7 +126,7 @@ i det öppna diariet utan ett beslut.{% endcall %}</h2>
 
 {% if mentors_arenden %}
 <section class="kort eht-sektion fas-ram fas-prova" id="mentors-arenden" aria-labelledby="mentors-arenden-rubrik">
-<h2 id="mentors-arenden-rubrik">Öppna elevärenden för mentorseleverna</h2>
+<h2 id="mentors-arenden-rubrik"><span class="del-ikon">{{ ikon("mapp") }}</span>Öppna elevärenden för mentorseleverna</h2>
 <ul class="eht-lista">
 {% for a in mentors_arenden %}<li><a href="/eht/arenden/{{ a.id }}">{{ a.arende_nr }}</a> {{ a.rubrik }} · <a href="/eht/personer/{{ a.elev_id }}">{{ a.elev }}</a></li>{% endfor %}
 </ul>
@@ -134,7 +135,7 @@ i det öppna diariet utan ett beslut.{% endcall %}</h2>
 
 {% if historik %}
 <section class="kort eht-sektion fas-ram fas-klar" id="historik" aria-labelledby="historik-rubrik">
-<h2 id="historik-rubrik">Historik{% call hjalp(etikett="Om historiken") %}Det som har hänt i elevärendena, nyast först.{% endcall %}</h2>
+<h2 id="historik-rubrik"><span class="del-ikon">{{ ikon("klocka") }}</span>Historik{% call hjalp(etikett="Om historiken") %}Det som har hänt i elevärendena, nyast först.{% endcall %}</h2>
 <ol class="eht-historik">
 {% for h in historik[:5] %}{{ historikrad(h) }}{% endfor %}
 </ol>

@@ -1,11 +1,12 @@
 {% extends "base.html" %}
+{% from "_ikoner.html" import ikon %}
 {% block title %}{{ r.sort_text }} {{ r.arende_nr }} - Autodiarium{% endblock %}
 {% block heading %}{% if r.sort == "LARM" %}Larm om ett allvarligt elevärende{% elif r.sort == "FRANVARO" %}Anmälan om en elevs frånvaro{% else %}Anmälan om kränkande behandling{% endif %}{% endblock %}
 {% from "_alias.html" import alias_lankar %}
 {% block content %}
 <p class="ledtext"><a href="/huvudman">Alla anmälningar och larm</a></p>
 <section class="kort" aria-labelledby="anmalan-rubrik" id="huvudman-anmalan">
-<h2 id="anmalan-rubrik">{{ r.sort_text }} · ärende {{ r.arende_nr }}</h2>
+<h2 id="anmalan-rubrik"><span class="del-ikon">{{ ikon("skicka") }}</span>{{ r.sort_text }} · ärende {{ r.arende_nr }}</h2>
 <dl class="uppgifter">
     <dt>Skickad</dt><dd>{{ r.skickad_at | datum }} av {{ r.av | lower }}</dd>
     {% if r.skal %}<dt>Varför skolan larmar</dt><dd>{{ r.skal }}</dd>{% endif %}

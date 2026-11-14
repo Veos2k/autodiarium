@@ -7,7 +7,7 @@
 {% block content %}
 {# Genomgången 2026-11-03: Läget, Nästa steg: underskrift, texten och ett färdigt dokument, med samma namn som översikten. #}
 <section class="kort" id="lage">
-<h2>Läget</h2>
+<h2><span class="del-ikon">{{ ikon("puls") }}</span>Läget</h2>
 {% if g %}<p><span class="badge badge-ok">Gäller</span> sedan {{ g.registrerad_at | dag }}{% if g.signering == "DIGITAL" %}, underskrivet digitalt{% endif %}.{% if d.kod == "SASES_OVER" %} <span class="badge badge-varning">Dags att se över</span> Det är mer än ett år sedan dokumentet fastställdes. Läs det och gör en ny version om något har ändrats.{% endif %}</p>
 <p class="knapprad"><a class="knapp sekundar" href="/handlingar/{{ g.handling_id }}">{{ ikon("dokument") }} Det underskrivna dokumentet</a>{% if publik %}
     <a class="knapp sekundar" href="{{ '/styrdokument/' ~ d.nyckel if g.text_md else '/styrdokument' }}">{{ ikon("oga") }} Visa på den öppna sidan</a>{% endif %}</p>
@@ -29,7 +29,7 @@
 
 {% if sd %}
 <section class="kort" id="vantar">
-<h2>Nästa steg: underskrift</h2>
+<h2><span class="del-ikon">{{ ikon("penna") }}</span>Nästa steg: underskrift</h2>
 {% include "_underskrift.html" %}
 </section>
 {% endif %}

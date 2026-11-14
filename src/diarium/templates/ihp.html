@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_ikoner.html" import ikon %}
 {% from "_tillbaka.html" import tillbaka_lank %}
 {% block title %}Informationshanteringsplan - Autodiarium{% endblock %}
 {% block heading %}Informationshanteringsplan{% endblock %}
@@ -7,7 +8,7 @@
 <p>Informationshanteringsplanen beskriver vilka handlingar skolan har, hur de hanteras och hur länge de bevaras. Styrelsen fastställer den. Den gällande planen styr bevarandetiderna i diariet. Mallen nedan är ett förslag för en ny skola. Har skolan redan en plan, kan ni behålla den och bara ange bevarandetiderna här. Läs om reglerna i <a href="/wiki/skollagen-29#p16f">29 kap. 16 f § skollagen</a> och <a href="/wiki/arkivlagen">arkivlagen</a>.</p>
 
 <section class="kort" id="lage">
-<h2>Läget</h2>
+<h2><span class="del-ikon">{{ ikon("puls") }}</span>Läget</h2>
 {% if g %}
 <p><span class="badge badge-ok">Gäller</span> Version {{ g.id }}, fastställd {{ g.fastslagen_at | datum }} av {{ g.fastslagen_av or "–" }}.
 {% if g.granskning_accepterad %}<span class="badge badge-varning">Fastställd trots AI-stödets synpunkter</span>{% endif %}
@@ -23,7 +24,7 @@
 
 {% if forslag %}
 <section class="kort" id="ai-forslag">
-<h2>AI-stödets förslag på ändringar</h2>
+<h2><span class="del-ikon">{{ ikon("gnista") }}</span>AI-stödets förslag på ändringar</h2>
 <p><strong>Din instruktion:</strong> {{ forslag.fraga }}</p>
 {% if forslag.res.andringar %}<p>{{ forslag.res.andringar }}</p>{% endif %}
 {% if forslag.skillnader %}
@@ -43,7 +44,7 @@
 
 {% if fragor %}
 <section class="kort" id="fragor">
-<h2>Det här behöver planen veta</h2>
+<h2><span class="del-ikon">{{ ikon("lista") }}</span>Det här behöver planen veta</h2>
 <ul class="lista">{% for falt, fraga in fragor %}<li><a href="#u-{{ falt }}">{{ fraga }}</a></li>{% endfor %}</ul>
 </section>
 {% endif %}
@@ -54,7 +55,7 @@
 
 <form id="ihp-form" hx-post="/api/ihp/utkast" hx-disabled-elt="find button" data-spara-vid-andring>
 <section class="kort">
-<h2>Vilken plan?</h2>
+<h2><span class="del-ikon">{{ ikon("tabell") }}</span>Vilken plan?</h2>
 <label><input type="radio" name="egen_plan" value="0"{% if not plan.egen_plan %} checked{% endif %}> Vi använder planen här (mallen, med våra ändringar)</label>
 <label><input type="radio" name="egen_plan" value="1"{% if plan.egen_plan %} checked{% endif %}> Vi har en egen plan och behåller den. Här anger vi bara bevarandetiderna som diariet använder.</label>
 <div class="form-row"><label for="u-egen_plan_ref">Var finns er egen plan? (handlingsnummer, eller dokumentets namn och datum)</label>
@@ -62,7 +63,7 @@
 </section>
 
 <section class="kort">
-<h2>Uppgifter om huvudmannen</h2>
+<h2><span class="del-ikon">{{ ikon("skola") }}</span>Uppgifter om huvudmannen</h2>
 {% for k, namn, fraga in uppgifter %}
 <div class="form-row"><label for="u-{{ k }}">{{ namn }}</label>
     {% if k in ("skolenheter", "system", "utbyte") %}<textarea id="u-{{ k }}" name="{{ k }}" rows="2" maxlength="1000">{{ plan.uppgifter[k] }}</textarea>
@@ -72,7 +73,7 @@
 </section>
 
 <section class="kort">
-<h2>Processer och bevarandetider</h2>
+<h2><span class="del-ikon">{{ ikon("timglas") }}</span>Processer och bevarandetider</h2>
 <p><small>Tom bevarandetid: handlingarna bevaras för alltid. Minst sju år gäller (29 kap. 16 f § skollagen), om inte en kortare tid gäller för motsvarande kommunal verksamhet. Då anger du kommunens gallringsbeslut. Bevarandetiden för processen är den som diariet använder. Raderna under den visar varje typ av handling.</small></p>
 <details class="hjalp-ruta"><summary>Så fyller du i raderna</summary>
 <dl>{% for f, rub in [("namn", "Handling"), ("hantering", "Hantering"), ("forvaring", "Var"), ("sekretess", "Sekretess"), ("personuppgifter", "Personuppgifter"), ("bevarande", "Bevarande"), ("stod", "Stöd")] %}<dt>{{ rub }}</dt><dd>{{ hjalp[f] }}</dd>{% endfor %}</dl>
@@ -118,7 +119,7 @@
 </section>
 
 <section class="kort">
-<h2>Rutiner</h2>
+<h2><span class="del-ikon">{{ ikon("lista_bock") }}</span>Rutiner</h2>
 {% for k, namn, _ in rutiner %}
 <div class="form-row"><label for="r-{{ k }}">{{ namn }}</label>
     <textarea id="r-{{ k }}" name="r_{{ k }}" rows="3" maxlength="3000">{{ plan.rutiner.get(k, "") }}</textarea></div>
@@ -129,7 +130,7 @@
 </form>
 
 <section class="kort" id="fastsla">
-<h2>Nästa steg: granska och låt styrelsen skriva under</h2>
+<h2><span class="del-ikon">{{ ikon("penna") }}</span>Nästa steg: granska och låt styrelsen skriva under</h2>
 {% if sd %}
 {% include "_underskrift.html" %}
 <p><small>Ändrar du planen ovan och sparar, tas det här utkastet bort. Då gör du ett nytt för underskrift.</small></p>
@@ -166,7 +167,7 @@
 
 
 <section class="kort" id="ai-andra">
-<h2>Be AI-stödet ändra planen</h2>
+<h2><span class="del-ikon">{{ ikon("gnista") }}</span>Be AI-stödet ändra planen</h2>
 {% if jobb and jobb.status == "KOR" and jobb.typ == "ANDRA" %}
 {% with lage = {"kod": "arbetar", "text": "AI-stödet ändrar planen enligt din instruktion. Förslaget visas överst när det är klart."}, hid = "ihp-andra", liten = False, url = "/installningar/ihp/ai/" ~ jobb.id, form = "ihp-form" %}{% include "_ai_lage.html" %}{% endwith %}
 {% endif %}

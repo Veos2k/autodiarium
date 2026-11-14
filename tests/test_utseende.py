@@ -71,7 +71,7 @@ def test_idag_pagaende_har_ingen_stegfarg_men_en_ikon(env):
     assert pag is not None and pag.select_one("summary > .del-ikon") is not None
     assert not STEGFARG & set(pag.get("class", []))
     assert s.select_one("#att-gora-rubrik > .del-ikon svg") is not None
-    assert s.select_one("#planering-rubrik > .del-ikon svg") is not None
+    assert s.select_one("#planering > summary > .del-ikon svg") is not None
 
 
 def test_tomt_lage_star_i_en_gra_ruta(env):
@@ -92,3 +92,48 @@ def test_revisorn_far_inte_installningarna(env):
     r = client.get("/installningar", follow_redirects=False)
     assert r.status_code in (302, 303, 403)
     assert "del-ikon" not in r.text
+
+
+def test_kalendarium_och_att_granska_ar_hopfallda_med_laget_i_rubriken(env):
+    """U6 (användaren 2026-11-14): Kalendarium och Att granska är hopfällda från början. Rubrikraden visar antalet
+    försenade och kommande, och antalet gröna, gula och röda. Att granska behåller stegets färg (Ta emot)."""
+    client, _ = env
+    logga_in(client, "ADMIN")
+    s = _sida(client, "/")
+    kal, gr = s.find(id="planering"), s.find(id="granska-kort")
+    assert kal.name == "details" and not kal.has_attr("open")
+    assert gr.name == "details" and not gr.has_attr("open")
+    assert "fas-in" in gr["class"] and gr.select_one("summary > .fas.fas-in").get_text(strip=True) == "Ta emot"
+    rader = kal.select("#kalender-snart tbody tr")
+    sena = len([tr for tr in rader if "sen" in tr.get("class", [])])
+    lage = kal.select_one("#planering-lage").get_text(" ", strip=True)
+    if sena:
+        assert re.search(rf"\b{sena} försenad(e)?\b", lage), lage
+    if len(rader) - sena:
+        assert f"{len(rader) - sena} på gång" in lage, lage
+    # Antalet per färg i rubriken är detsamma som i tabellen.
+    tabell = [sp["class"][1] for sp in gr.select("#att-granska td.k-sakerhet .sakerhet")]
+    assert tabell, "demon har handlingar att granska"
+    lage = {sp["class"][1]: int(sp.get_text().split()[0]) for sp in gr.select("#granska-lage .sakerhet")}
+    assert lage == {k: tabell.count(k) for k in set(tabell)}
+    # Ingen knapp i rubrikraden (ogiltig HTML i en summary): hjälpen står i innehållet.
+    assert not gr.select("summary details.hjalp") and gr.select_one(".sektion-om details.hjalp")
+
+
+def test_revisorn_ser_inte_att_granska(env):
+    """T3: revisorn har inget att granska och ser inte kortet."""
+    client, _ = env
+    logga_in(client, "REVISOR")
+    s = _sida(client, "/")
+    assert s.find(id="granska-kort") is None
+
+
+def test_rubrikerna_pa_arbetssidorna_har_ikoner(env):
+    """U7: korten på arbetssidorna har en ikon i rubriken. Samma sak har samma ikon (F6)."""
+    client, _ = env
+    logga_in(client, "ADMIN")
+    for url in ("/kalendarium", "/gallring", "/arenden/1"):
+        s = _sida(client, url)
+        rubriker = s.select("section.kort > h2")
+        assert rubriker and all(h.select_one(":scope > .del-ikon svg") for h in rubriker), \
+            (url, [h.get_text(strip=True) for h in rubriker if not h.select_one(".del-ikon")])

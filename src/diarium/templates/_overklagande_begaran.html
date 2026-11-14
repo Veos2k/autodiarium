@@ -1,7 +1,8 @@
+{% from "_ikoner.html" import ikon %}
 {# Överklagande av beslutet i den här begäran: status, länk till överklagandets ärende och knappen Registrera överklagande (overklagande.py). #}
 {% if overk and (overk.lista or overk.finns_beslut) %}
 <section class="kort" id="overklagande">
-<h2>Överklagande</h2>
+<h2><span class="del-ikon">{{ ikon("vag") }}</span>Överklagande</h2>
 {% for o in overk.lista %}
 <p><span class="badge {{ o.status_klass }}">{{ o.status_text }}</span>
     Beslutet överklagades: <a href="/arenden/{{ o.arende_id }}#overklagande">ärende {{ o.arende_nr }}</a>.
