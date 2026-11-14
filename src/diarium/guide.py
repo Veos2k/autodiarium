@@ -25,7 +25,7 @@ KLART = {
     "stangd": "Länken är stängd. Ingen kan hämta handlingarna med den.",
     "skickat": "Svaret är skickat med e-post, och begäran är klar. Här är nästa sak att göra.",
     "inga-handlingar": "Svaret är sparat i ärendet. Skicka det när du är klar.",
-    "granskad": "Handlingen är granskad. Här är nästa handling att granska.",
+    "granskad": "Handlingen är granskad. Här är listan med det som är kvar att granska.",
     "granskad-alla": "Alla handlingar är granskade.",
     "ny-arende": "Ärendet är skapat, och handlingen ligger i det. Kontrollera rubriken och typen nedan. Ändra dem om de inte stämmer.",
     "ny-arende-tom": "Ärendet är skapat. Kontrollera rubriken och typen nedan. Ändra dem om de inte stämmer, eller ta bort ärendet om det blev fel.",
@@ -273,14 +273,15 @@ def att_gora(conn, user, now=None):
     # Förut (2026-10-22–25) stod här "N handlingar som du lade till väntar på att registratorn granskar dem". Användaren
     # 2026-10-25: "Ska de handlingarna ligga där om det ändå inte är något som rektorn kan göra åt dem?" Väntar på dig
     # visar bara det som du själv kan göra. Handlingssidan visar fortfarande att handlingen väntar på granskning.
-    # Granska: led direkt till den första granskningen
+    # Granska: led till listan Att granska på Idag, som fälls ut (användaren 2026-11-14). Förut ledde punkten direkt
+    # till den första handlingen; då såg man inte listan med gröna, gula och röda.
     # Bara registratorn granskar. Beslutsfattaren ser handlingarna men ändrar inte uppgifterna.
     first_ogranskad = nasta_ogranskad(conn) if roll == "ADMIN" else None
     if first_ogranskad is not None:
         n = conn.execute("SELECT COUNT(*) FROM handling WHERE granskad_av IS NULL AND allman_status IS NOT 'EJ_ALLMAN' "
                          "AND gallrad_at IS NULL").fetchone()[0]
         ut.append(("in", f"Granska {n} {'ny handling' if n == 1 else 'nya handlingar'} som AI-stödet har föreslagit uppgifter för",
-                   f"/handlingar/{first_ogranskad}", "", 3, "granska"))
+                   "/#granska-kort", "", 3, "granska"))
     if roll == "ADMIN":
         n = conn.execute("SELECT COUNT(*) FROM rattelse WHERE status = 'FORSLAG'").fetchone()[0]
         if n:

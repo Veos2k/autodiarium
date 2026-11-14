@@ -156,17 +156,24 @@ def test_granska_leder_till_nasta_handling(env):
     logga_in(client, "ADMIN")
     kvar = _ogranskade(db)
     assert len(kvar) >= 2
-    # Idag: punkten Granska leder direkt till den första handlingen.
+    # Ändrat medvetet (användaren 2026-11-14): punkten Granska leder till listan Att granska på Idag, som fälls ut.
+    # Förut ledde den direkt till den första handlingen.
     idag = _soup(client, "/")
-    assert idag.select_one(f'#att-gora a[href="/handlingar/{kvar[0]}"]')
+    assert idag.select_one('#att-gora #fas-in a[href="/#granska-kort"]')
+    assert idag.select_one(f'details#granska-kort #att-granska a[href="/handlingar/{kvar[0]}"]')
     s = _soup(client, f"/handlingar/{kvar[0]}")
     assert s.find("a", href="/") and "Fortsätt senare" in s.get_text()
     html = client.get(f"/handlingar/{kvar[0]}").text
     el = BeautifulSoup(html, "html.parser").find(attrs={"hx-post": f"/api/handlingar/{kvar[0]}?godkann=1"})
     r = htmx_post(client, html, el)
     assert r.status_code == 200, r.text
-    assert r.headers["HX-Redirect"] == f"/handlingar/{kvar[1]}?klart=granskad"
-    assert "granskad" in _soup(client, r.headers["HX-Redirect"]).select_one(".notis.klar").get_text()
+    # Ändrat medvetet (användaren 2026-11-14): efter Spara och godkänn tillbaka till listan på Idag, inte till nästa
+    # handling. Den granskade handlingen står inte kvar i listan; nästa gör det.
+    assert r.headers["HX-Redirect"] == "/?klart=granskad#granska-kort"
+    efter = _soup(client, r.headers["HX-Redirect"])
+    assert "listan med det som är kvar att granska" in efter.select_one(".notis.klar").get_text()
+    assert not efter.select_one(f'#att-granska a[href="/handlingar/{kvar[0]}"]')
+    assert efter.select_one(f'#att-granska a[href="/handlingar/{kvar[1]}"]')
     # Den sista: tillbaka till Idag.
     c = sqlite3.connect(db)
     c.execute("UPDATE handling SET granskad_av = 'x', granskad_at = '2026-01-01' WHERE id IN (%s)"
@@ -187,7 +194,9 @@ def test_okand_notis_visas_inte(env):
 
 
 def test_granska_foljer_samma_arende_forst(env):
-    """Efter Ordna granskar registratorn omgången i följd, inte den äldsta handlingen i hela listan."""
+    """Efter Ordna granskar registratorn omgången i följd, inte den äldsta handlingen i hela listan.
+    Ändrat medvetet (användaren 2026-11-14): Spara och godkänn leder alltid tillbaka till listan på Idag. Där står
+    handlingarna i samma ärende kvar och väljs därifrån."""
     client, db = env
     logga_in(client, "ADMIN")
     c = sqlite3.connect(db)
@@ -198,7 +207,8 @@ def test_granska_foljer_samma_arende_forst(env):
     html = client.get(f"/handlingar/{kvar[-2]}").text
     el = BeautifulSoup(html, "html.parser").find(attrs={"hx-post": f"/api/handlingar/{kvar[-2]}?godkann=1"})
     r = htmx_post(client, html, el)
-    assert r.headers["HX-Redirect"] == f"/handlingar/{kvar[-1]}?klart=granskad"
+    assert r.headers["HX-Redirect"] == "/?klart=granskad#granska-kort"
+    assert _soup(client, "/").select_one(f'#att-granska a[href="/handlingar/{kvar[-1]}"]')
 
 
 def test_tillbaka_gar_till_sidan_man_kom_ifran(env):

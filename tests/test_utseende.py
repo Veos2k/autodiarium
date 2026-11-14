@@ -137,3 +137,33 @@ def test_rubrikerna_pa_arbetssidorna_har_ikoner(env):
         rubriker = s.select("section.kort > h2")
         assert rubriker and all(h.select_one(":scope > .del-ikon svg") for h in rubriker), \
             (url, [h.get_text(strip=True) for h in rubriker if not h.select_one(".del-ikon")])
+
+
+def test_sok_utan_rad_for_riktning_och_med_ikoner(env):
+    """U8 (användaren 2026-11-14): Inkommen/Upprättad står inte i datumkolumnen (en egen rad som inte hjälper).
+    Sökrutan står i en egen ruta, snabbvalen har ikoner och ärendenumret står i en liten ruta med ärendets färg."""
+    client, _ = env
+    logga_in(client, "ADMIN")
+    s = _sida(client, "/sok")
+    celler = s.select("table.traffar td.datumcell")
+    assert celler
+    for c in celler:
+        text = c.get_text(" ", strip=True)
+        assert "Inkommen" not in text and "Upprättad" not in text, text
+        assert re.fullmatch(r"\d{4}-\d{2}-\d{2}( \d{2}:\d{2})?", text), text
+    assert s.select_one("form.sokform.sok-panel")
+    chips = s.select(".snabbval a.chip")
+    assert chips and all(c.select_one("svg.ikon-svg") for c in chips)
+    assert s.select_one("td.nrcell a.arende-chip[href^='/arenden/'] svg")
+    # Riktningen går fortfarande att välja i filtret.
+    assert s.select_one("select[name=riktning]")
+    tom = _sida(client, "/sok?q=xyzzyfinnsinte")
+    assert tom.select_one("#resultat p.tom-ruta").get_text(strip=True).startswith("Inga handlingar matchar")
+
+
+def test_revisorn_far_inte_diarieutdraget_i_sok(env):
+    """T3: knappen för diarieutdraget är bara registratorns, också med det nya utseendet."""
+    client, _ = env
+    logga_in(client, "REVISOR")
+    s = _sida(client, "/sok")
+    assert s.select_one(".ladda-rad a.knapp") and "Diarieutdrag" not in s.select_one(".ladda-rad").get_text()

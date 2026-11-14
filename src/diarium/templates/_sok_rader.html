@@ -1,8 +1,10 @@
+{% from "_ikoner.html" import ikon %}
 {# Rader i söklistan. Sidan visar den första sidan; resten laddas när man rullar ned (se ui.sok_page). #}
         {% for r in res.rader %}
         <tr>
-            <td class="nowrap nrcell"><a href="/handlingar/{{ r.id }}" aria-label="Handling {{ r | diarienr }}">{{ r | diarienr }}</a>{% if r.arende_nr %}<br><small><a href="/arenden/{{ r.arende_id }}" title="{{ r.arende_rubrik }}">{{ r.arende_nr }}</a></small>{% endif %}</td>
-            {% set dt = (r.datum | datum).split(" ", 1) %}<td class="datumcell"><span class="nowrap">{{ dt[0] }}</span> <span class="nowrap">{{ dt[1] if dt | length > 1 else "" }}</span><br><small>{{ r.riktning_text }}</small></td>
+            <td class="nowrap nrcell"><a href="/handlingar/{{ r.id }}" aria-label="Handling {{ r | diarienr }}">{{ r | diarienr }}</a>{% if r.arende_nr %}<br><small><a class="arende-chip" href="/arenden/{{ r.arende_id }}" title="{{ r.arende_rubrik }}">{{ ikon("mapp") }}{{ r.arende_nr }}</a></small>{% endif %}</td>
+            {% set dt = (r.datum | datum).split(" ", 1) %}{# Inkommen/Upprättad står inte här: en egen rad som inte hjälper i sökningen (användaren 2026-11-14). Filtret Riktning finns kvar. #}
+            <td class="datumcell"><span class="nowrap">{{ dt[0] }}</span>{% if dt | length > 1 %} <small class="nowrap tid">{{ dt[1] }}</small>{% endif %}</td>
             <td class="beskrcell"><a href="/handlingar/{{ r.id }}">{{ r.beskrivning or ("Handling " ~ r.id) }}</a>{% if r.fore_2027 %} <span class="badge">före 2027</span>{% endif %}
                 {% if r.utdrag %}<p class="utdrag">{{ r.utdrag }}</p>{% endif %}
                 {# Taggarna visas inte i träfflistan, bara på handlingen (användaren 2026-10-11). #}</td>

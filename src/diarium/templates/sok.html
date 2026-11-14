@@ -2,11 +2,12 @@
 {% from "_taggval.html" import taggval %}
 {% from "_sokfilter.html" import sokfilter %}
 {% from "_hjalp.html" import hjalp %}
+{% from "_ikoner.html" import ikon %}
 {% block title %}Sök{% if q %}: {{ q }}{% endif %} - Autodiarium{% endblock %}
 {% block heading %}{{ "Sök ärenden" if visa == "arenden" else "Sök handlingar" }}{% endblock %}
 {% block content %}
 {% macro th(kol, text) %}<th scope="col"{% if res.sort == kol %} aria-sort="{{ 'ascending' if res.ordning == 'stigande' else 'descending' }}"{% endif %}><a class="sortera" href="{{ sortlank(kol) }}">{{ text }}{% if res.sort == kol %} <span aria-hidden="true">{{ "▲" if res.ordning == "stigande" else "▼" }}</span>{% endif %}</a></th>{% endmacro %}
-<form method="get" action="/sok" role="search" class="sokform">
+<form method="get" action="/sok" role="search" class="sokform sok-panel">
     <div class="form-row">
         <div class="etikett-rad"><label for="sok-q">Sök på vad som helst</label>{% call hjalp("sok-tips", "Hur söker jag?") %}
             Söker i beskrivning, dokumenttext (även skannade papper), avsändare, diarienummer (2026-0004-00017 eller 00017), ärendenummer (2026-0004), datum (2027-02-11), tagg, lagrum (23:2) och process.
@@ -21,11 +22,13 @@
     {% if visa == "arenden" %}<input type="hidden" name="visa" value="arenden">{% endif %}
     {# Handlingar och ärenden är var sin lista (beslut av användaren 2026-09-28: ärendena syntes inte i Sök). #}
     <nav class="flikar" aria-label="Vad som visas">
-        <a href="{{ flik_handlingar }}"{% if visa != "arenden" %} aria-current="page"{% endif %}>Handlingar <span class="antal">{{ res.antal }}</span></a>
-        <a href="{{ flik_arenden }}"{% if visa == "arenden" %} aria-current="page"{% endif %}>Ärenden <span class="antal">{{ arenden_antal }}</span></a>
+        <a href="{{ flik_handlingar }}"{% if visa != "arenden" %} aria-current="page"{% endif %}>{{ ikon("dokument") }}Handlingar <span class="antal">{{ res.antal }}</span></a>
+        <a href="{{ flik_arenden }}"{% if visa == "arenden" %} aria-current="page"{% endif %}>{{ ikon("mapp") }}Ärenden <span class="antal">{{ arenden_antal }}</span></a>
     </nav>
     {% if visa != "arenden" %}
-    <p class="snabbval">Snabbval: {% for namn, url, aktiv in snabb %}{% if aktiv %}<a class="chip aktiv" href="/sok{% if q %}?q={{ q | urlencode }}{% endif %}" aria-current="true" title="Visa alla igen">{{ namn }} <span aria-hidden="true">×</span><span class="visually-hidden"> (valt, klicka för att visa alla)</span></a>{% else %}<a class="chip" href="{{ url }}">{{ namn }}</a>{% endif %} {% endfor %}</p>
+    {# Samma ikon som samma sak på andra sidor (F6): Att granska = öga, tid = klocka, år = kalender, ärende = mapp. #}
+    {% set snabb_ikon = {"Att granska": "oga", "Sekretessmarkerade": "las", "Senaste 7 dagarna": "klocka", "I år": "kalender", "Utan ärende": "mapp"} %}
+    <p class="snabbval">Snabbval: {% for namn, url, aktiv in snabb %}{% if aktiv %}<a class="chip aktiv" href="/sok{% if q %}?q={{ q | urlencode }}{% endif %}" aria-current="true" title="Visa alla igen">{% if snabb_ikon[namn] %}{{ ikon(snabb_ikon[namn]) }}{% endif %}{{ namn }} <span aria-hidden="true">×</span><span class="visually-hidden"> (valt, klicka för att visa alla)</span></a>{% else %}<a class="chip" href="{{ url }}">{% if snabb_ikon[namn] %}{{ ikon(snabb_ikon[namn]) }}{% endif %}{{ namn }}</a>{% endif %} {% endfor %}</p>
     {# Filtret öppnas bara av sig självt när man har valt något i det. Ett snabbval syns redan på sin knapp. #}
     {{ sokfilter(p, processer, lagrum, kanaler, koder, tagg_grupper, valda_taggar, "/sok", filter_aktiva, oppen=(filter_aktiva and not snabb_aktiv)) }}
     {% else %}
@@ -47,7 +50,7 @@
 {% if visa == "arenden" %}
 {% macro ath(kol, text) %}<th scope="col"{% if a_sort == kol %} aria-sort="{{ 'ascending' if a_ordning == 'stigande' else 'descending' }}"{% endif %}><a class="sortera" href="{{ asortlank(kol) }}">{{ text }}{% if a_sort == kol %} <span aria-hidden="true">{{ "▲" if a_ordning == "stigande" else "▼" }}</span>{% endif %}</a></th>{% endmacro %}
 <div id="resultat">
-    <div class="resultathuvud"><h2>{% if a_typ == "begaran" %}{% if q or a_status or a_beslut or p.process %}{{ arenden_antal }} {{ "begäran" if arenden_antal == 1 else "begäranden" }}{% else %}Alla begäranden ({{ arenden_antal }}){% endif %}{% elif q or a_status or a_beslut or a_typ or p.process %}{{ arenden_antal }} {{ "ärende" if arenden_antal == 1 else "ärenden" }}{% if not a_typ and typ_antal.get("begaran") %}, varav {{ typ_antal.begaran }} {{ "begäran" if typ_antal.begaran == 1 else "begäranden" }}{% endif %}{% else %}Alla ärenden ({{ arenden_antal }}){% if typ_antal.get("begaran") %}, varav {{ typ_antal.begaran }} {{ "begäran" if typ_antal.begaran == 1 else "begäranden" }}{% endif %}{% endif %}</h2></div>
+    <div class="resultathuvud"><h2><span class="del-ikon">{{ ikon("mapp") }}</span>{% if a_typ == "begaran" %}{% if q or a_status or a_beslut or p.process %}{{ arenden_antal }} {{ "begäran" if arenden_antal == 1 else "begäranden" }}{% else %}Alla begäranden ({{ arenden_antal }}){% endif %}{% elif q or a_status or a_beslut or a_typ or p.process %}{{ arenden_antal }} {{ "ärende" if arenden_antal == 1 else "ärenden" }}{% if not a_typ and typ_antal.get("begaran") %}, varav {{ typ_antal.begaran }} {{ "begäran" if typ_antal.begaran == 1 else "begäranden" }}{% endif %}{% else %}Alla ärenden ({{ arenden_antal }}){% if typ_antal.get("begaran") %}, varav {{ typ_antal.begaran }} {{ "begäran" if typ_antal.begaran == 1 else "begäranden" }}{% endif %}{% endif %}</h2></div>
     {% if arenden_lista %}
     <div class="tabellram"><table class="traffar arenden">
         <caption class="visually-hidden">Ärenden. Klicka på en kolumnrubrik för att sortera.</caption>
@@ -57,15 +60,15 @@
         </tbody>
     </table></div>
     {% else %}
-    <p>Inga ärenden matchar. Pröva färre ord eller <a href="/sok?visa=arenden">visa alla ärenden</a>.</p>
+    <p class="tom-ruta">Inga ärenden matchar. Pröva färre ord eller <a href="/sok?visa=arenden">visa alla ärenden</a>.</p>
     {% endif %}
 </div>
 {% else %}
 <div id="resultat">
     <div class="resultathuvud">
-        <h2>{% if q or filter_aktiva %}{{ res.antal }} {{ "träff" if res.antal == 1 else "träffar" }}{% else %}Alla handlingar ({{ res.antal }}){% endif %}</h2>
-        {% if res.antal %}<span class="knapprad"><a href="{{ csv }}">Ladda ner listan (CSV)</a>{% if user.roll == "ADMIN" %}
-        <a href="{{ utdrag }}" title="Dolda uppgifter ersätts med [sekretess]. Handlingar som inte är allmänna och interna kolumner tas bort.">Diarieutdrag för allmänheten (CSV)</a>{% endif %}</span>{% endif %}
+        <h2><span class="del-ikon">{{ ikon("dokument") }}</span>{% if q or filter_aktiva %}{{ res.antal }} {{ "träff" if res.antal == 1 else "träffar" }}{% else %}Alla handlingar ({{ res.antal }}){% endif %}</h2>
+        {% if res.antal %}<span class="knapprad ladda-rad"><a class="knapp sekundar liten" href="{{ csv }}">{{ ikon("ladda_ner") }}Ladda ner listan (CSV)</a>{% if user.roll == "ADMIN" %}
+        <a class="knapp sekundar liten" href="{{ utdrag }}" title="Dolda uppgifter ersätts med [sekretess]. Handlingar som inte är allmänna och interna kolumner tas bort.">{{ ikon("glob") }}Diarieutdrag för allmänheten (CSV)</a>{% endif %}</span>{% endif %}
     </div>
     {% if res.antal > max_visa and (q or filter_aktiva) %}<p class="notis manga-traffar" role="status">{{ res.antal }} träffar är för många att gå igenom. De första {{ max_visa }} går att visa här. Lägg till ett ord, använd <kbd>+ord</kbd>, eller välj ett filter (datum, process eller tagg) så hittar du rätt snabbare.</p>{% endif %}
     {% if res.rader %}
@@ -82,7 +85,7 @@
     </div>
 
     {% else %}
-    <p>Inga handlingar matchar. Pröva färre ord, ta bort ett filter eller <a href="/sok">rensa allt</a>.</p>
+    <p class="tom-ruta">Inga handlingar matchar. Pröva färre ord, ta bort ett filter eller <a href="/sok">rensa allt</a>.</p>
     {% endif %}
 </div>
 {% endif %}

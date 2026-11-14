@@ -1405,7 +1405,8 @@ async def handling_spara(request: Request, id: int):
                 # Från listan på Skapa: tillbaka dit, där nästa handling och ärendet väntar (beslut 2026-09-27).
                 redirect = f"/skapa?nya={skapa}&klart=granskad-skapa#steg2"
             elif n is not None:
-                redirect = f"/handlingar/{n}?klart=granskad"
+                # Tillbaka till listan Att granska på Idag, utfälld (användaren 2026-11-14). Förut: nästa handling.
+                redirect = "/?klart=granskad#granska-kort"
             else:
                 redirect = "/?klart=granskad-alla"
             return Response(content=json.dumps({"andrade_falt": sorted(andrat)}),

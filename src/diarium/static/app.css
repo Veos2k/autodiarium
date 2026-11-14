@@ -2940,3 +2940,37 @@ details:is(.kort, .installning) > summary:has(> .del-ikon) > .lage-rad { display
 details.kort > summary:has(> .del-ikon) > .fas { margin: 0 0 .1rem; }
 /* U7: rubriker med ikon behöver inte stegets prick framför: ikonen har redan stegets färg. */
 .eht-sektion > h2:has(> .del-ikon)::before, .eht-sektion > .eht-kort-huvud h2:has(> .del-ikon)::before { display: none; }
+
+/* U8: Sök (användaren 2026-11-14: sidan var blek). Sökrutan står i en egen ruta med stor sökrad som i Bläddra.
+   Flikarna och snabbvalen har samma ikoner som samma sak på andra sidor (F6). Ingen stegfärg: sökningen är inget steg (F2),
+   utom ärendenumret, som har ärendets färg (Samla, F1) som på Skapa. */
+.sokform.sok-panel { background: linear-gradient(color-mix(in srgb, var(--text) 3%, var(--surface)), var(--surface) 7rem);
+  border: 1px solid var(--border); border-radius: var(--radie); box-shadow: var(--skugga); padding: 1.25rem 1.5rem 1rem; margin: 0 0 1.75rem; }
+.sok-panel .etikett-rad label { font-family: var(--font-rubrik); font-size: 1.15rem; }
+.sok-panel .knapprad { flex-wrap: nowrap; }
+.sok-panel .knapprad input[type=search] { flex: 1 1 auto; width: 100%; max-width: none; min-width: 0; padding: .85rem 1rem .85rem 2.6rem; font-size: 1.05rem; border-radius: 999px; }
+.sok-panel .knapprad button[type=submit] { border-radius: 999px; padding: .75rem 1.6rem; }
+.sok-panel .flikar a { display: inline-flex; align-items: center; gap: .4rem; }
+.sok-panel .flikar .ikon-svg, .sok-panel .chip .ikon-svg { width: 1rem; height: 1rem; flex: none; }
+.sok-panel .chip { display: inline-flex; align-items: center; gap: .35rem; padding: .3rem .8rem; }
+.sok-panel .chip:not(.aktiv) .ikon-svg { color: var(--muted); }
+.sok-panel details.filter.kort { box-shadow: none; margin: .75rem 0 0; padding: .65rem 1rem; background: color-mix(in srgb, var(--text) 2%, var(--surface)); }
+#resultat > .resultathuvud { align-items: center; margin-bottom: .75rem; }
+#resultat > .resultathuvud h2 { margin: 0; }
+.ladda-rad { display: flex; flex-wrap: wrap; gap: .5rem; }
+a.knapp.liten { display: inline-flex; align-items: center; gap: .4rem; padding: .35rem .85rem; font-size: .875rem; }
+a.knapp.liten .ikon-svg { width: 1rem; height: 1rem; }
+table.traffar td.nrcell > a:first-child { font-weight: 600; font-variant-numeric: tabular-nums; }
+table.traffar td.datumcell { font-variant-numeric: tabular-nums; }
+table.traffar td.datumcell .tid { display: block; color: var(--muted); font-size: .85rem; }
+table.traffar > tbody > tr:not(.fler-rad):hover { background: color-mix(in srgb, var(--text) 3%, var(--surface)); }
+.arende-chip { display: inline-flex; align-items: center; gap: .25rem; margin-top: .3rem; padding: .05rem .5rem .05rem .35rem;
+  border-radius: 999px; font-size: .8rem; text-decoration: none; color: var(--text);
+  background: color-mix(in srgb, var(--fas-samla) 10%, var(--surface)); border: 1px solid color-mix(in srgb, var(--fas-samla) 25%, var(--border)); }
+.arende-chip .ikon-svg { width: .9rem; height: .9rem; color: var(--fas-samla); }
+.arende-chip:hover { background: color-mix(in srgb, var(--fas-samla) 18%, var(--surface)); }
+@media (max-width: 640px) {
+  .sokform.sok-panel { padding: 1rem; }
+  .sok-panel .knapprad button[type=submit] { padding: .75rem 1rem; }
+  table.traffar td.datumcell .tid { display: inline; }
+}
