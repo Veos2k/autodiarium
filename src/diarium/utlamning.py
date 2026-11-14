@@ -313,7 +313,7 @@ def skicka(conn, store, begaran_id, user, text, bas, max_antal=3, hall_oppet=Fal
         raise ValueError("Skriv svaret till personen.")
     if len(text) > 20000:
         raise ValueError("Svaret är för långt.")
-    b = conn.execute("""SELECT b.*, a.arende_nr, a.status AS arende_status FROM begaran b
+    b = conn.execute("""SELECT b.*, a.arende_nr, a.status AS arende_status, a.typ AS arende_typ FROM begaran b
                         LEFT JOIN arende a ON a.id = b.arende_id WHERE b.id = ?""", (begaran_id,)).fetchone()
     if not b:
         raise LookupError("Begäran finns inte.")
@@ -351,7 +351,10 @@ def skicka(conn, store, begaran_id, user, text, bas, max_antal=3, hall_oppet=Fal
         # Svaret som handling i ärendet.
         pdf = pdf_fran_markdown(f"# {amne}\n\n{diariet}")
         sha = store.write(pdf)
-        beskrivning = "Svar på begäran om allmän handling" + (" – med länk till handlingarna" if url else "")
+        # En begäran om registerutdrag heter det i diariet också (användaren 2026-11-14: svaret på en GDPR-begäran
+        # hette "Svar på begäran om allmän handling" och var svårt att känna igen).
+        beskrivning = ("Svar på begäran om registerutdrag" if b["arende_typ"] == "BEGARAN_GDPR"
+                       else "Svar på begäran om allmän handling") + (" – med länk till handlingarna" if url else "")
         conn.execute("""INSERT INTO handling (riktning, allman_status, upprattad_at, beskrivning, arende_id, process_kod,
                             bevaras_till, mottagare, kanal, granskad_av, granskad_at)
                         VALUES ('UPPRATTAD', 'ALLMAN', ?, ?, ?, '9.9', ?, ?, ?, ?, ?)""",

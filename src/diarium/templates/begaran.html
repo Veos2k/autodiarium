@@ -35,12 +35,16 @@
 {% from "_steg.html" import stegrad %}
 {% from "_fullmakt.html" import kontrollruta, varning as fullmakt_varning %}
 {# Svaret med knappar för att skriva ut, kopiera och skicka e-post, när registratorn skickar det själv. #}
+{# Var svaret finns: som handling i ärendet (användaren 2026-11-14: "var hittar jag svaret?"). #}
+{% macro svar_i_arendet() -%}
+{% if b.svar_handling_id %}<p class="svar-i-arendet" id="svaret"><span class="rad-ikon">{{ ikon("dokument") }}</span>Svaret till personen ligger som handling i ärendet: <a href="/handlingar/{{ b.svar_handling_id }}">öppna svaret</a>.</p>{% endif %}
+{%- endmacro %}
 {% macro sjalv_panel() -%}
 <section id="skicka-sjalv" class="svarsmall">
 <h3>{{ "Skicka brevet" if lev and lev.steg == "REKOMMENDERAT" else ("Meddela personen" if lev and lev.steg == "LEGITIMATION" else "Skicka svaret nu") }}</h3>
 {% if lev and lev.steg == "REKOMMENDERAT" %}<p>Brevet är sparat i ärendet. Skriv ut det och skicka det tillsammans med beslutet och handlingarna med rekommenderat brev. Begär mottagningsbevis.</p>
 {% elif lev and lev.steg == "LEGITIMATION" %}<p>Meddelandet är sparat i ärendet. Skicka det till personen, så att hen vet var och när hen kan hämta handlingarna.</p>
-{% else %}<p>Svaret är sparat i ärendet{% if lankar %} och länken fungerar{% endif %}. Skicka det till personen själv{% if skicka_sjalv.papper %}. Personen vill ha brev: skriv ut svaret och lägg det i kuvertet med kopiorna{% endif %}.</p>{% endif %}
+{% else %}<p>Svaret är sparat i ärendet{% if lankar %} och länken fungerar{% endif %}. Skicka det till personen själv{% if skicka_sjalv.papper %}. Personen vill ha brev: skriv ut svaret och lägg det i kuvertet med kopiorna{% endif %}.{% if b.kod == "EXPEDIERAD" %} Diariet har inte skickat det med e-post. Har du redan skickat det på ett annat sätt, behöver du inte göra något mer.{% endif %}</p>{% endif %}
 <textarea id="svar-sjalv" readonly rows="12" aria-label="Svaret till personen">{{ skicka_sjalv.text }}</textarea>
 {# Huvudsteget är fyllt: e-post om det finns en adress, annars brev om personen vill ha papper, annars Kopiera. #}
 {% set huvud = "epost" if skicka_sjalv.till and not (lev and lev.steg == "REKOMMENDERAT") else ("papper" if skicka_sjalv.papper else "kopiera") %}
@@ -308,8 +312,13 @@ AI-stödet granskar {{ "handlingen" if b.ogranskade | length == 1 else "handling
 <p id="ingen-begaran-klar"><strong>Det här var ingen begäran.</strong> Den registrerades av misstag och är makulerad. Ärendet är avslutat. Numret står kvar i diariet med anledningen{% if b.kontroll_notering %}: {{ b.kontroll_notering }}{% endif %}.</p>
 {% elif b.nu == "klar" and not valda and not beslut %}
 <p>Begäran är avslutad. {{ "Inga personuppgifter fanns." if b.arende_typ == "BEGARAN_GDPR" else "Inga handlingar fanns." }}{% if b.svar_epost_at %} Svaret skickades till personen {{ b.svar_epost_at | datum }}.{% endif %} Den avslutades {{ b.expedierad_at | datum }}.</p>
+{{ svar_i_arendet() }}
+{# Svaret skickades inte med e-post från diariet: texten står här, så att den går att skicka också i efterhand
+   (användaren 2026-11-14). #}
+{% if skicka_sjalv %}{{ sjalv_panel() }}{% endif %}
 {% elif b.nu == "klar" %}
 <p>Begäran är klar.{% if b.svar_epost_at %} Svaret skickades med e-post {{ b.svar_epost_at | datum }}.{% else %} Svaret skickades {{ b.expedierad_at | datum }}.{% endif %}</p>
+{{ svar_i_arendet() }}
 {% if lev and lev.steg == "REKOMMENDERAT" %}
 <section id="leverans">
 <h3>Rekommenderat brev</h3>

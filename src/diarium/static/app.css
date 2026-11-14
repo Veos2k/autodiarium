@@ -2957,6 +2957,9 @@ details.kort:has(> summary > .del-ikon) { padding: 0; }
 details.kort:has(> summary > .del-ikon) > summary { --px: 1.5rem; --py: 1rem; margin: 0; border-radius: calc(var(--radie) - 1px); }
 details.kort[open]:has(> summary > .del-ikon) > summary { margin-bottom: 1rem; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 details.kort:has(> summary > .del-ikon) > :not(summary) { margin-left: 1.5rem; margin-right: 1.5rem; }
+/* En tabell har width: 100%. Med marginalerna ovan gick den 3rem utanför kortet (användaren 2026-11-14, begäran
+   2026-0002, Vad begär personen?). */
+details.kort:has(> summary > .del-ikon) > table { width: calc(100% - 3rem); }
 details.kort[open]:has(> summary > .del-ikon) { padding-bottom: 1.25rem; }
 details.kort:has(> summary > .del-ikon) > summary:hover { background: color-mix(in srgb, var(--ton) 5%, var(--surface)); }
 details:is(.kort, .installning):not([open]):has(> summary > .del-ikon) { transition: box-shadow .15s; }

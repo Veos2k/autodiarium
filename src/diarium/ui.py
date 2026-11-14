@@ -2596,6 +2596,13 @@ def register_ui_routes(app):
                 lev["kvitto"] = svarsmall(conn, "kvittens_hamtat", b.get("arende_nr"), b, {
                     "{{handlingar}}": ", ".join(v.get("beskrivning") or f"handling {v['id']}" for v in valda) or "–",
                     "{{datum}}": lev["idag"], "{{kontrollerad_av}}": user["namn"]})
+            if not beslut and b["kod"] == "EXPEDIERAD" and user["roll"] in ("ADMIN", "BESLUTSFATTARE"):
+                # Avslutad utan beslut ("inga personuppgifter/handlingar finns") och inte skickad med e-post från
+                # diariet: texten står på sidan så att den går att skicka i efterhand (användaren 2026-11-14).
+                skicka_sjalv = utlamning.svar_att_skicka_sjalv(conn, id)
+                if skicka_sjalv:
+                    skicka_sjalv.pop("token", None)
+                    skicka_sjalv["amne"] = f"Svar på din begäran ({b.get('arende_nr')})"
             if beslut:
                 senaste = utlamning.senaste_beslut(conn, id)
                 far_skicka = (user["roll"] == "ADMIN" or senaste["beslutsfattare"] == str(user["id"])

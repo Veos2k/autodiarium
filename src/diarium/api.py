@@ -3928,7 +3928,7 @@ async def begaran_skicka(request: Request, id: int):
                 return JSONResponse(res, headers=kvitto("Klart. Svaret är sparat i ärendet. Skicka det och registrera sedan leveransen.",
                                                         **{"HX-Redirect": f"/begaran/{id}?klart=forberett#nu"}))
             vart = (nasta(conn, user, "skickat", utom=f"/begaran/{id}") if res["epost_skickad"]
-                    else (f"/begaran/{id}?klart=sparat-avslutat" if utlamning.senaste_beslut(conn, id) is None
+                    else (f"/begaran/{id}?klart=sparat-avslutat#skicka-sjalv" if utlamning.senaste_beslut(conn, id) is None
                           else f"/begaran/{id}?klart=sparat#skicka-sjalv"))
             return JSONResponse(res, headers={"HX-Redirect": vart})
         return res

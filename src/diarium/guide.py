@@ -18,8 +18,9 @@ KLART = {
     "beslut": "Beslutet är fattat och sparat. Nästa steg: skicka svaret till personen.",
     "expedierad": "Svaret är skickat och begäran är klar. Här är nästa sak att göra.",
     "sparat": "Svaret är sparat i ärendet, och begäran är klar. Skicka nu svaret till personen. Texten och länken står nedan.",
-    # Utan beslut (vägen "inga personuppgifter finns") visas varken texten eller länken på sidan: säg bara det som händer.
-    "sparat-avslutat": "Svaret är sparat i ärendet. Begäran är avslutad.",
+    # Utan beslut (vägen "inga personuppgifter finns") finns ingen länk, men texten står på sidan så att man kan skicka
+    # den (användaren 2026-11-14: förut stod svaret ingenstans, och man kunde glömma att skicka det).
+    "sparat-avslutat": "Svaret är sparat i ärendet, och begäran är avslutad. Skicka nu svaret till personen. Texten står nedan.",
     "forberett": "Svaret är sparat i ärendet. Skicka det till personen. Begäran blir klar när du har registrerat leveransen.",
     "ny-lank": "Den nya länken är klar. Den gamla fungerar inte längre. Skicka den nya länken till personen.",
     "stangd": "Länken är stängd. Ingen kan hämta handlingarna med den.",

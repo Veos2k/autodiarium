@@ -132,13 +132,18 @@ def test_kvittot_lovar_inte_text_och_lank_som_inte_visas(env):
                     headers=_h(client), follow_redirects=False)
     assert r.status_code == 200, r.text
     vart = r.headers["HX-Redirect"]
-    assert vart == f"/begaran/{bid}?klart=sparat-avslutat", "utan beslut finns ingen text eller länk att visa"
-    sida = BeautifulSoup(client.get(vart).text, "html.parser")
+    # Ändrat medvetet (användaren 2026-11-14): förut visades inte svaret på den här vägen, och den som avslutade utan
+    # att ha skickat hittade det inte. Nu står texten på sidan (utan länk: det finns inget beslut), och kvittot säger det.
+    assert vart == f"/begaran/{bid}?klart=sparat-avslutat#skicka-sjalv"
+    sida = BeautifulSoup(client.get(vart.split("#")[0]).text, "html.parser")
     kvitto = sida.select_one(".notis.klar")
     assert kvitto is not None, "kvittot ska synas på sidan"
-    assert kvitto.get_text(" ", strip=True) == "Svaret är sparat i ärendet. Begäran är avslutad."
+    assert kvitto.get_text(" ", strip=True) == ("Svaret är sparat i ärendet, och begäran är avslutad. "
+                                                "Skicka nu svaret till personen. Texten står nedan.")
     assert "Texten och länken" not in sida.get_text()
-    assert sida.select_one("#skicka-sjalv") is None, "panelen med text och länk finns inte på den här vägen"
+    panel = sida.select_one("#skicka-sjalv")
+    assert panel is not None and "Vi har inga personuppgifter om dig." in panel.select_one("textarea#svar-sjalv").get_text()
+    assert "länken fungerar" not in panel.get_text(), "ingen länk utan beslut"
 
     # Med beslut renderas panelen "Skicka svaret själv": där står texten och länken kvar i kvittot.
     bid = c.execute("SELECT b.id FROM begaran b JOIN arende a ON a.id = b.arende_id WHERE a.typ = 'BEGARAN_TF' "
