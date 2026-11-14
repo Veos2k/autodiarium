@@ -1036,6 +1036,9 @@ def register_ui_routes(app):
         user = require_user(request)
         conn = get_db()
         try:
+            from .service import godkann_hinder as _godkann_hinder_rad, stockholm_now as _sthlm_nu
+            _n = request.query_params.get("nyss", "")
+            nyss = int(_n) if _n.isdecimal() and len(_n) < 12 and user["roll"] == "ADMIN" else None
             if user["roll"] == "REVISOR":
                 # REVISOR sees a different page
                 html = render_template("revisor.html", {
@@ -1053,10 +1056,20 @@ def register_ui_routes(app):
                             WHERE l.tabell = 'handling' AND l.rad_id = CAST(h.id AS TEXT) AND l.aktor_typ = 'ANVANDARE'
                             ORDER BY l.id LIMIT 1)) END AS upprattad_av,
                        (SELECT f.ursprungsnamn FROM fil f WHERE f.handling_id = h.id ORDER BY f.id LIMIT 1) AS filnamn
+                       , h.granskad_av IS NOT NULL AS nyss_godkand
                 FROM handling h
-                WHERE h.granskad_av IS NULL AND h.allman_status IS NOT 'EJ_ALLMAN' AND h.gallrad_at IS NULL
+                WHERE (h.granskad_av IS NULL OR (h.id = :nyss AND h.granskad_at >= :sedan))
+                  AND h.allman_status IS NOT 'EJ_ALLMAN' AND h.gallrad_at IS NULL
                 ORDER BY COALESCE(h.inkom_at, h.upprattad_at) DESC
-            """).fetchall()
+            """, {"nyss": nyss, "sedan": (_sthlm_nu() - timedelta(minutes=10)).isoformat()}).fetchall()
+            # Den nyss godkända handlingen står kvar en kort stund på sin plats i listan och försvinner sedan
+            # (användaren 2026-11-14, U10). Den räknas inte: listan och antalen gäller det som är kvar.
+            granska_rader = [dict(r, hinder=_godkann_hinder_rad(r)) for r in ogranskade]
+            # Nästa att granska: raden efter den godkända (eller före, om den var sist). Den markeras efteråt.
+            _i = next((i for i, r in enumerate(granska_rader) if r["nyss_godkand"]), None)
+            if _i is not None and len(granska_rader) > 1:
+                granska_rader[_i + 1 if _i + 1 < len(granska_rader) else _i - 1]["nasta"] = True
+            ogranskade = [r for r in ogranskade if not r["nyss_godkand"]]
             rattelser = conn.execute("""
                 SELECT r.id, r.handling_id, r.falt, r.nytt_varde, r.orsak, h.beskrivning
                 FROM rattelse r JOIN handling h ON h.id = r.handling_id
@@ -1075,6 +1088,7 @@ def register_ui_routes(app):
                 "pagaende": pagaende_processer(conn, user=user),
                 # hinder: handlingen måste öppnas för att godkännas (larm utan prövad sekretess, eller ingen process).
                 "ogranskade": [dict(r, hinder=_godkann_hinder(r)) for r in ogranskade],
+                "granska_rader": granska_rader,
                 # Automatiskt godkännande är på: hur många ingen människa har granskat (None: av).
                 "auto_godkann_antal": (conn.execute("SELECT COUNT(*) FROM handling WHERE auto_godkand_at IS NOT NULL "
                                                     "AND gallrad_at IS NULL AND makulerad_at IS NULL").fetchone()[0]

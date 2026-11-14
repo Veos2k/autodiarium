@@ -167,3 +167,59 @@ def test_revisorn_far_inte_diarieutdraget_i_sok(env):
     logga_in(client, "REVISOR")
     s = _sida(client, "/sok")
     assert s.select_one(".ladda-rad a.knapp") and "Diarieutdrag" not in s.select_one(".ladda-rad").get_text()
+
+
+def _godkann(client, hid):
+    from test_ui_flows import htmx_post
+    html = client.get(f"/handlingar/{hid}").text
+    el = BeautifulSoup(html, "html.parser").find(attrs={"hx-post": f"/api/handlingar/{hid}?godkann=1"})
+    r = htmx_post(client, html, el)
+    assert r.status_code == 200, r.text
+    return r.headers["HX-Redirect"]
+
+
+def test_nyss_godkand_star_kvar_avbockad_och_nasta_ar_markerad(env):
+    """U10 (användaren 2026-11-14): efter Spara och godkänn står handlingen kvar en stund i Att granska, avbockad,
+    och raden efter är markerad som nästa. Den räknas inte i antalen. Hela vägen över HTTP (T1)."""
+    import sqlite3
+    client, db = env
+    logga_in(client, "ADMIN")
+    s = _sida(client, "/")
+    rader = [tr for tr in s.select("#att-granska tbody tr") if tr.select_one("td.k-rubrik a")]
+    hrefs = [tr.select_one("td.k-rubrik a")["href"] for tr in rader]
+    enkla = [i for i, tr in enumerate(rader[:-1]) if tr.select_one("input.granska-check")]
+    assert enkla, "en handling som går att godkänna direkt"
+    i = enkla[0]
+    hid = int(hrefs[i].rsplit("/", 1)[1])
+    gront_fore = sum(1 for sp in s.select("#granska-lage .sakerhet"))
+    ut = _godkann(client, hid)
+    assert ut.endswith(f"nyss={hid}#granska-kort")
+    s2 = _sida(client, ut.split("#")[0])
+    spok = s2.select_one("#att-granska tr[data-nyss-godkand]")
+    assert spok and "Godkänd nu" in spok.get_text() and spok.select_one(f'a[href="/handlingar/{hid}"]')
+    assert not spok.select("input")                               # går inte att välja igen
+    nasta = s2.select_one("#att-granska tr[data-nasta]")
+    assert nasta and nasta.select_one("td.k-rubrik a")["href"] == hrefs[i + 1]
+    # Antalet i rubriken räknar inte den godkända.
+    tal = sum(int(sp.get_text().split()[0]) for sp in s2.select("#granska-lage .sakerhet"))
+    fore = sum(int(sp.get_text().split()[0]) for sp in s.select("#granska-lage .sakerhet"))
+    assert tal == fore - 1 and gront_fore
+    # En gammal godkännande visas inte som nyss godkänd (bara de senaste tio minuterna).
+    c = sqlite3.connect(db)
+    c.execute("UPDATE handling SET granskad_at = '2020-01-01T00:00:00+01:00' WHERE id = ?", (hid,))
+    c.commit()
+    assert not _sida(client, f"/?nyss={hid}").select_one("tr[data-nyss-godkand]")
+
+
+def test_nyss_bara_for_godkanda_och_bara_for_registratorn(env):
+    """T3: ?nyss= med en handling som inte är godkänd ger ingen extra rad, och beslutsfattaren ser ingen lista."""
+    client, _ = env
+    logga_in(client, "ADMIN")
+    s = _sida(client, "/")
+    hid = s.select_one("#att-granska td.k-rubrik a")["href"].rsplit("/", 1)[1]
+    s2 = _sida(client, f"/?nyss={hid}")
+    assert not s2.select_one("tr[data-nyss-godkand]")
+    assert len(s2.select(f'#att-granska a[href="/handlingar/{hid}"]')) == 1
+    assert not _sida(client, "/?nyss=abc").select_one("tr[data-nyss-godkand]")
+    logga_in(client, "BESLUTSFATTARE")
+    assert not _sida(client, f"/?nyss={hid}").select_one("#att-granska")

@@ -3067,3 +3067,27 @@ document.addEventListener('change', e => {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', leta); else leta();
     document.addEventListener('htmx:afterSettle', leta);
 })();
+
+
+// U10 (användaren 2026-11-14): efter Spara och godkänn står handlingen kvar en stund i listan Att granska med en bock,
+// glider sedan ut och försvinner. Nästa handling lyser upp och får fokus, så att man ser var man fortsätter.
+// Med minskad rörelse: ingen glidning, bara en kort toning. Kvittot ("Klart. …") läses upp som förut.
+(() => {
+    const rad = document.querySelector('tr[data-nyss-godkand]');
+    const u = new URL(location.href);
+    if (u.searchParams.has('nyss')) { u.searchParams.delete('nyss'); history.replaceState(history.state, '', u.toString()); }
+    if (!rad) return;
+    const lugn = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const nasta = document.querySelector('tr[data-nasta]');
+    setTimeout(() => {
+        rad.classList.add('bort');
+        setTimeout(() => {
+            rad.remove();
+            if (!nasta) return;
+            nasta.classList.add('nasta-markerad');
+            const lank = nasta.querySelector('td.k-rubrik a');
+            if (lank) lank.focus({ preventScroll: true });
+            setTimeout(() => nasta.classList.remove('nasta-markerad'), 2600);
+        }, lugn ? 250 : 520);
+    }, lugn ? 1400 : 1100);
+})();

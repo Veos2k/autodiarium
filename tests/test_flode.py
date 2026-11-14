@@ -2,6 +2,8 @@
 är nästa steg. Efter varje steg kommer man till nästa steg, och efter sista steget till nästa sak i listan Att göra.
 ”Fortsätt senare” leder alltid tillbaka till Idag, och det som inte är klart står kvar i Att göra nu.
 Ändra inte den här filen. Gör koden rätt i stället.
+Undantag, ändrat av användaren 2026-11-14 (docs/plan/2026-11-14_utseende.md, U9–U10): efter Spara och godkänn på en
+handling kommer man tillbaka till listan Att granska på Idag, inte till nästa handling. Listan är nästa steg.
 """
 import sqlite3
 from urllib.parse import urlencode
@@ -169,10 +171,11 @@ def test_granska_leder_till_nasta_handling(env):
     assert r.status_code == 200, r.text
     # Ändrat medvetet (användaren 2026-11-14): efter Spara och godkänn tillbaka till listan på Idag, inte till nästa
     # handling. Den granskade handlingen står inte kvar i listan; nästa gör det.
-    assert r.headers["HX-Redirect"] == "/?klart=granskad#granska-kort"
+    assert r.headers["HX-Redirect"] == f"/?klart=granskad&nyss={kvar[0]}#granska-kort"
     efter = _soup(client, r.headers["HX-Redirect"])
     assert "listan med det som är kvar att granska" in efter.select_one(".notis.klar").get_text()
-    assert not efter.select_one(f'#att-granska a[href="/handlingar/{kvar[0]}"]')
+    # Den godkända står kvar en stund som avbockad (U10), inte som en rad att granska.
+    assert not efter.select_one(f'#att-granska tr:not([data-nyss-godkand]) a[href="/handlingar/{kvar[0]}"]')
     assert efter.select_one(f'#att-granska a[href="/handlingar/{kvar[1]}"]')
     # Den sista: tillbaka till Idag.
     c = sqlite3.connect(db)
@@ -182,7 +185,7 @@ def test_granska_leder_till_nasta_handling(env):
     html = client.get(f"/handlingar/{kvar[1]}").text
     el = BeautifulSoup(html, "html.parser").find(attrs={"hx-post": f"/api/handlingar/{kvar[1]}?godkann=1"})
     r = htmx_post(client, html, el)
-    assert r.headers["HX-Redirect"] == "/?klart=granskad-alla"
+    assert r.headers["HX-Redirect"] == f"/?klart=granskad-alla&nyss={kvar[1]}#granska-kort"
     assert "Alla handlingar är granskade" in _soup(client, "/?klart=granskad-alla").select_one(".notis.klar").get_text()
 
 
@@ -207,7 +210,7 @@ def test_granska_foljer_samma_arende_forst(env):
     html = client.get(f"/handlingar/{kvar[-2]}").text
     el = BeautifulSoup(html, "html.parser").find(attrs={"hx-post": f"/api/handlingar/{kvar[-2]}?godkann=1"})
     r = htmx_post(client, html, el)
-    assert r.headers["HX-Redirect"] == "/?klart=granskad#granska-kort"
+    assert r.headers["HX-Redirect"] == f"/?klart=granskad&nyss={kvar[-2]}#granska-kort"
     assert _soup(client, "/").select_one(f'#att-granska a[href="/handlingar/{kvar[-1]}"]')
 
 

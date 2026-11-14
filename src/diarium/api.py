@@ -1406,9 +1406,9 @@ async def handling_spara(request: Request, id: int):
                 redirect = f"/skapa?nya={skapa}&klart=granskad-skapa#steg2"
             elif n is not None:
                 # Tillbaka till listan Att granska på Idag, utfälld (användaren 2026-11-14). Förut: nästa handling.
-                redirect = "/?klart=granskad#granska-kort"
+                redirect = f"/?klart=granskad&nyss={id}#granska-kort"
             else:
-                redirect = "/?klart=granskad-alla"
+                redirect = f"/?klart=granskad-alla&nyss={id}#granska-kort"
             return Response(content=json.dumps({"andrade_falt": sorted(andrat)}),
                             headers=kvitto("Klart. Handlingen är granskad och godkänd.", **{"HX-Redirect": redirect}),
                             media_type="application/json")

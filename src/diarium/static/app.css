@@ -2857,6 +2857,26 @@ details.skapa-del > ol.steg { margin: 0 0 1rem; }
 .skapa-del:has(#skapa-filer:invalid) :is(.efter-filer, ol.steg) { display: none; }
 .skapa-andra { margin: .75rem 0 0; color: var(--muted); }
 
+/* U10: den nyss godkända handlingen i Att granska. Grön bock (status, F4), sedan glider den ut och raden krymper.
+   Nästa rad lyser upp i stegets färg (Ta emot, F3). */
+tr.nyss-godkand > td { background: color-mix(in srgb, var(--ok) 11%, var(--surface)); transition: padding .45s ease, background .45s; }
+tr.nyss-godkand .krymp { max-height: 6rem; overflow: hidden; transition: max-height .45s ease, opacity .3s ease, translate .45s ease; }
+tr.nyss-godkand.bort > td { padding-top: 0; padding-bottom: 0; }
+tr.nyss-godkand.bort .krymp { max-height: 0; opacity: 0; translate: 2.5rem 0; }
+tr.nyss-godkand a { color: var(--muted); text-decoration: line-through; }
+.nyss-bock { display: inline-grid; place-items: center; color: var(--ok); }
+.nyss-bock .ikon-svg { width: 1.4rem; height: 1.4rem; animation: bock-in .45s ease-out both; }
+@keyframes bock-in { from { scale: .3; opacity: 0; } 60% { scale: 1.15; opacity: 1; } to { scale: 1; } }
+tr.nasta-att-granska > td { transition: background 1.2s ease, box-shadow 1.2s ease; }
+tr.nasta-att-granska.nasta-markerad > td { background: color-mix(in srgb, var(--fas-in) 12%, var(--surface)); transition: none; }
+tr.nasta-att-granska.nasta-markerad > td:first-child { box-shadow: inset 4px 0 0 var(--fas-in); }
+@media (prefers-reduced-motion: reduce) {
+  .nyss-bock .ikon-svg { animation: none; }
+  tr.nyss-godkand > td, tr.nyss-godkand .krymp { transition: opacity .25s linear; }
+  tr.nyss-godkand.bort .krymp { translate: none; max-height: 6rem; }
+  tr.nasta-att-granska > td { transition: none; }
+}
+
 /* Utseende på hela webbplatsen (användaren 2026-11-14, docs/plan/2026-11-14_utseende.md, regler F1–F6).
    --ton är delens färg: färgen för delens steg (--fas-farg), annars textens färg (en del utan steg är grå, F2).
    Allt inne i en del får delens färg (F3). Statusfärgerna används inte här (F4). */
