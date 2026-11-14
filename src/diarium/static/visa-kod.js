@@ -8,7 +8,6 @@
 
   const sattLage = (synlig) => {
     falt.type = synlig ? 'text' : 'password';
-    knapp.setAttribute('aria-pressed', synlig ? 'true' : 'false');
     const text = synlig ? 'Dölj koden' : 'Visa koden';
     knapp.setAttribute('aria-label', text);
     knapp.title = text;

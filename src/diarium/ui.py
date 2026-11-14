@@ -628,6 +628,8 @@ def render_template(name, context):
             kod = params.get("klart", [""])[0]
             ctx["klart_text"] = KLART.get(kod)
     ctx.setdefault("tillbaka", _tillbaka)
+    if "tema_mork" not in ctx:
+        ctx["tema_mork"] = _tema_mork(ctx.get("user"), ctx.get("tema_forhand") or "")
     if "minns" not in ctx:
         ctx["minns"] = _minns(ctx.get("user"))
     if "instruktion" not in ctx:
@@ -646,6 +648,37 @@ def render_template(name, context):
             ctx["portal_pa"] = False
     template = jinja_env.get_template(name)
     return template.render(**ctx)
+
+
+def _valt_tema(user, forhand=""):
+    """Temat som sidan visas med: forhand (?tema= för förhandsvisning), annars personens tema, annars skolans, annars
+    standard. Används av /tema.css och av färgschemat i sidhuvudet."""
+    from .katalog import CONTENT_DIR
+    from .api import get_db
+    with open(os.path.join(CONTENT_DIR, "teman.json"), encoding="utf-8") as fh:
+        teman = json.load(fh)
+    teman_dict = {t["id"]: t for t in teman["teman"]}
+    if forhand in teman_dict:
+        return teman_dict[forhand]
+    conn = get_db()
+    try:
+        if user and user.get("id"):
+            row = conn.execute("SELECT tema FROM anvandare WHERE id = ?", (user["id"],)).fetchone()
+            if row and row["tema"] in teman_dict:
+                return teman_dict[row["tema"]]
+        row = conn.execute("SELECT varde FROM installning WHERE nyckel = 'tema'").fetchone()
+        return teman_dict[row["varde"]] if row and row["varde"] in teman_dict else teman_dict[teman["standard"]]
+    finally:
+        conn.close()
+
+
+def _tema_mork(user, forhand=""):
+    """<meta name="color-scheme">: webbläsaren vet om temat är mörkt innan /tema.css har kommit, så att en mörk sida
+    inte blinkar vit (dark-mode, 2026-11-14). Fel här får aldrig stoppa sidan."""
+    try:
+        return bool(_valt_tema(user, forhand).get("mork"))
+    except Exception:
+        return False
 
 
 def _minns(user):
@@ -3932,46 +3965,7 @@ def register_ui_routes(app):
     @app.get("/tema.css")
     async def tema_css(request: Request):
         """Generera CSS för valt tema. ?tema=id för förhandsvisning, annars användarens tema, annars standard."""
-        import os
-        from .katalog import CONTENT_DIR
-        
-        # Läs teman.json
-        with open(os.path.join(CONTENT_DIR, "teman.json"), encoding="utf-8") as fh:
-            teman = json.load(fh)
-        
-        standard_id = teman["standard"]
-        teman_dict = {t["id"]: t for t in teman["teman"]}
-        
-        # Bestäm vilket tema som ska användas
-        tema_id = request.query_params.get("tema", "")
-        if tema_id and tema_id in teman_dict:
-            # Förhandsvisning
-            pass
-        else:
-            # Använd användarens spara tema, annars systemtemat
-            conn = get_db()
-            try:
-                user = get_user(request)
-                if user:
-                    row = conn.execute("SELECT tema FROM anvandare WHERE id = ?", (user["id"],)).fetchone()
-                    if row and row["tema"] and row["tema"] in teman_dict:
-                        tema_id = row["tema"]
-                    else:
-                        row = conn.execute("SELECT varde FROM installning WHERE nyckel = 'tema'").fetchone()
-                        if row and row["varde"] in teman_dict:
-                            tema_id = row["varde"]
-                        else:
-                            tema_id = standard_id
-                else:
-                    row = conn.execute("SELECT varde FROM installning WHERE nyckel = 'tema'").fetchone()
-                    if row and row["varde"] in teman_dict:
-                        tema_id = row["varde"]
-                    else:
-                        tema_id = standard_id
-            finally:
-                conn.close()
-        
-        tema = teman_dict[tema_id]
+        tema = _valt_tema(get_user(request), request.query_params.get("tema", ""))
 
         # Användarens val under Mitt konto: PA = bilden rör sig på alla sidor, AV = aldrig, inget = som temat säger.
         rorelse = None
@@ -4012,7 +4006,13 @@ def register_ui_routes(app):
         css += "--skugga:" + tema['skugga'] + ";}\n"
         
         # Temat är personligt: Cloudflare får inte spara det (förut fick alla samma tema i upp till fyra timmar).
-        return Response(css, media_type="text/css", headers={"Cache-Control": "private, no-store"})
+        # "private" räcker för det. Webbläsaren får spara filen men frågar varje gång om den har ändrats (ETag), så att
+        # sidan inte väntar på hela filen vid varje laddning (Modern Web Guidance: performance, 2026-11-14).
+        etag = '"' + hashlib.sha1(css.encode()).hexdigest()[:16] + '"'
+        huvud = {"ETag": etag, "Cache-Control": "private, no-cache"}
+        if request.headers.get("if-none-match") == etag:
+            return Response(status_code=304, headers=huvud)
+        return Response(css, media_type="text/css", headers=huvud)
 
     @app.get("/ihp")
     async def ihp_las(request: Request):

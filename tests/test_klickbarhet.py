@@ -461,4 +461,7 @@ def test_tema_och_statiska_filer_far_ny_adress_nar_de_andras(env):
     logga_in(client, "ADMIN")
     html = client.get("/").text
     assert re.search(r'/static/app\.css\?v=[0-9a-f]{10}"', html)
-    assert client.get("/tema.css").headers["cache-control"] == "private, no-store"
+    # Ändrat medvetet (Modern Web Guidance, performance, 2026-11-14): förut "private, no-store". "private" håller
+    # temat borta från Cloudflare; "no-cache" + ETag gör att webbläsaren alltid frågar servern om filen har ändrats.
+    # Ett nytt tema ger alltid en ny ETag (test_modern_webb.py).
+    assert client.get("/tema.css").headers["cache-control"] == "private, no-cache"

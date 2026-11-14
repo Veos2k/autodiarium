@@ -1,19 +1,22 @@
-{# Dialogen Välj mapp på servern (app.js, data-valj-mapp). Bara för systemadminen: Inställningar och Säkerhetskopia. #}
+{# Dialogen Välj mapp på servern (app.js, data-valj-mapp). Bara för systemadminen: Inställningar och Säkerhetskopia.
+   closedby="any": klick utanför eller Esc stänger. Stäng och Avbryt stänger genom form method="dialog", utan skript. #}
 {% from "_ikoner.html" import ikon %}
-<dialog id="mappvaljare" class="mappvaljare" aria-labelledby="mappvaljare-rubrik">
+<dialog id="mappvaljare" class="mappvaljare" closedby="any" aria-labelledby="mappvaljare-rubrik">
+  <form method="dialog">
     <div class="mv-huvud">
         <h3 id="mappvaljare-rubrik">{{ ikon("mapp") }} Välj mapp på servern</h3>
-        <button type="button" class="mv-avbryt mv-stang" aria-label="Stäng">×</button>
+        <button class="mv-avbryt mv-stang" value="" aria-label="Stäng">×</button>
     </div>
     <nav class="mv-stig" aria-label="Var du är"></nav>
     <ul class="mv-lista" role="list"></ul>
     <p class="mv-fel notis varning" hidden></p>
     <div class="mv-ny">
         <label for="mv-ny">Ny mapp här</label>
-        <span class="falt-med-knapp"><input type="text" id="mv-ny" maxlength="100" autocomplete="off" placeholder="Namn på mappen"><button type="button" class="sekundar mv-skapa">Skapa</button></span>
+        <span class="falt-med-knapp"><input type="text" id="mv-ny" maxlength="100" autocomplete="off" enterkeyhint="done" placeholder="Namn på mappen"><button type="button" class="sekundar mv-skapa">Skapa</button></span>
     </div>
     <div class="mv-fot">
         <span class="mv-vald"></span>
-        <span class="knapprad"><button type="button" class="sekundar mv-avbryt">Avbryt</button><button type="button" class="mv-valj">Välj mappen</button></span>
+        <span class="knapprad"><button class="sekundar mv-avbryt" value="">Avbryt</button><button type="button" class="mv-valj">Välj mappen</button></span>
     </div>
+  </form>
 </dialog>

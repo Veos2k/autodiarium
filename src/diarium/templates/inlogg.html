@@ -3,6 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="{{ 'dark' if tema_mork else 'light' }}">
     <title>Logga in - Autodiarium</title>
     <link rel="icon" href="{{ statisk('favicon.svg') }}" type="image/svg+xml">
     <link rel="icon" href="{{ statisk('favicon-32.png') }}" sizes="32x32" type="image/png">
@@ -20,30 +21,33 @@
         <form method="post" action="/inlogg" data-skickar="Loggar in …">
             <div class="form-row">
                 <label for="epost">E-postadress</label>
-                <input type="email" id="epost" name="epost" autocomplete="username" value="{{ epost or '' }}"{% if not epost %} autofocus{% endif %}>
+                <input type="email" id="epost" name="epost" autocomplete="username" required value="{{ epost or '' }}"{% if not epost %} autofocus{% endif %}>
             </div>
             <div class="form-row">
                 <label for="losenord">Lösenord</label>
-                <input type="password" id="losenord" name="losenord" autocomplete="current-password"{% if epost %} autofocus{% endif %}>
+                <input type="password" id="losenord" name="losenord" autocomplete="current-password" required{% if epost %} autofocus{% endif %}>
             </div>
             <p class="glomt-lank"><a href="/glomt">Glömt lösenordet?</a></p>
             <button type="submit" class="stor">Logga in</button>
-            <details class="kod-inlogg"{% if fel and not epost %} open{% endif %}>
-                <summary>Logga in med kod i stället</summary>
+        </form>
+        {# Koden har en egen form, så att e-post och lösenord kan vara required (autofill-sign-in-form, 2026-11-14). #}
+        <details class="kod-inlogg"{% if fel and not epost %} open{% endif %}>
+            <summary>Logga in med kod i stället</summary>
+            <form method="post" action="/inlogg" data-skickar="Loggar in …">
                 <p><small>För konton som har fått en inloggningskod, till exempel program och demon.</small></p>
                 <div class="form-row">
                     <label for="token">Inloggningskod</label>
                     <div class="kod-falt">
-                        <input type="password" id="token" name="token" autocomplete="off">
-                        <button type="button" class="kod-visa" id="visa-kod" aria-controls="token" aria-pressed="false" aria-label="Visa koden" title="Visa koden">
+                        <input type="password" id="token" name="token" autocomplete="off" required>
+                        <button type="button" class="kod-visa" id="visa-kod" aria-controls="token" aria-label="Visa koden" title="Visa koden">
                             <svg class="kod-ikon-visa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2.06 12.35a1 1 0 0 1 0-.7C3.42 7.51 7.36 4.5 12 4.5s8.58 3.01 9.94 7.15a1 1 0 0 1 0 .7C20.58 16.49 16.64 19.5 12 19.5s-8.58-3.01-9.94-7.15z"/><circle cx="12" cy="12" r="3"/></svg>
                             <svg class="kod-ikon-dolj" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" hidden><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c4.64 0 8.58 3.01 9.94 7.15a1 1 0 0 1 0 .7 10.75 10.75 0 0 1-1.67 3.03"/><path d="M6.61 6.61A10.75 10.75 0 0 0 2.06 11.65a1 1 0 0 0 0 .7C3.42 16.49 7.36 19.5 12 19.5a10.4 10.4 0 0 0 5.39-1.61"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><path d="m2 2 20 20"/></svg>
                         </button>
                     </div>
                 </div>
                 <button type="submit" class="sekundar">Logga in med kod</button>
-            </details>
-        </form>
+            </form>
+        </details>
         {% if demo_anvandare %}
         <section class="demo-inlogg-lista" aria-labelledby="demo-rubrik">
             <h2 id="demo-rubrik">Demo: logga in med ett klick</h2>

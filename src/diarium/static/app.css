@@ -12,7 +12,11 @@ body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 var
        -webkit-font-smoothing: antialiased; }
 a { color: var(--primary); text-underline-offset: .18em; }
 a:hover { text-decoration-thickness: 2px; }
-h1, h2, h3 { font-family: var(--font-rubrik); line-height: 1.2; letter-spacing: -.01em; }
+h1, h2, h3 { font-family: var(--font-rubrik); line-height: 1.2; letter-spacing: -.01em; text-wrap: balance; }
+/* Jämna radbrytningar: rubriker utan en ensam sista rad, och brödtext utan ett ensamt sista ord (typography). Webbläsare
+   utan stöd bryter som förut. */
+thead th { text-wrap: balance; }
+.prosa :is(p, li, blockquote), .instruktion-text p, .ledtext { text-wrap: pretty; }
 h1 { font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem); margin: 0 0 1rem; }
 h2 { font-size: 1.25rem; margin: 2rem 0 .75rem; }
 h3 { font-size: 1.05rem; margin: 1.5rem 0 .5rem; }
@@ -178,11 +182,13 @@ main h2[id], main h3[id] { scroll-margin-top: 5rem; }
   border-radius: calc(var(--radie) - 1px); list-style: none; }
 .chatt > summary::-webkit-details-marker { display: none; }
 .chatt[open] > summary { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
-.chatt-inre { padding: .75rem 1rem 1rem; display: grid; gap: .6rem; max-height: calc(100vh - 6rem); overflow-y: auto; }
+/* dvh: den synliga höjden på en mobil, också när adressfältet syns; rullningen stannar i rutan (2026-11-14). */
+.chatt-inre { padding: .75rem 1rem 1rem; display: grid; gap: .6rem; max-height: calc(100vh - 6rem); max-height: calc(100dvh - 6rem);
+  overflow-y: auto; overscroll-behavior: contain; }
 .chatt-info { font-size: .85rem; color: var(--muted); margin: 0; }
 /* grid-auto-rows: max-content: varje rad får hela sitt svars höjd. Med auto krympte raderna till den fria höjden när
    svaret hade min-height och loggen max-height, och texten låg över nästa svar (användaren 2026-11-02). */
-#chatt-logg { max-height: 45vh; overflow-y: auto; display: grid; grid-auto-rows: max-content; gap: .5rem; }
+#chatt-logg { max-height: 45vh; max-height: 45dvh; overflow-y: auto; overscroll-behavior: contain; display: grid; grid-auto-rows: max-content; gap: .5rem; }
 #chatt-logg:empty { display: none; }
 .chatt-fraga { justify-self: end; max-width: 85%; background: var(--surface-2); padding: .5rem .75rem; border-radius: var(--radie); white-space: pre-wrap; }
 .chatt-svar { border-left: 3px solid var(--accent); padding: .25rem .75rem; }
@@ -445,8 +451,7 @@ details.sok-fler form { margin-top: .75rem; }
 #chatt-form button.upptagen::before { content: ""; width: .9rem; height: .9rem; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: chatt-snurr .8s linear infinite; }
 @keyframes chatt-snurr { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
-    .chatt-tanker .visir span, .chatt-tanker .visir span::before, .chatt-tanker .tanker-text,
-    #chatt-form button.upptagen::before { animation: none; }
+    .chatt-tanker .visir span, .chatt-tanker .visir span::before, .chatt-tanker .tanker-text { animation: none; }
     .chatt-tanker .visir span { left: calc(50% - .25rem); }
 }
 
@@ -537,7 +542,7 @@ input[type=number].kort-tal { width: 7rem; }
 select.kort-val { width: 11rem; }
 /* Klockslag: samma ram som de andra fälten, lagom brett (förut webbläsarens egen stil). */
 input[type=time] { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border-strong);
-        border-radius: calc(var(--radie) * .6); padding: .6rem .75rem; width: 8.5rem; max-width: 100%; color-scheme: light dark; }
+        border-radius: calc(var(--radie) * .6); padding: .6rem .75rem; width: 8.5rem; max-width: 100%; }  /* färgschemat ärvs från temat (:root i /tema.css) */
 input[type=time]:focus-visible, .datum-ram .datum-text:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
 .datum-dold { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }
 
@@ -600,7 +605,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
 tbody tr:hover > td { background: color-mix(in srgb, var(--primary) 5%, var(--surface)); }
 
 /* Inloggning: hela bilden bakom rutan */
-body:has(.inlogg) { background: var(--bild-levande) no-repeat center bottom / cover, var(--bg); min-height: 100vh; }
+body:has(.inlogg) { background: var(--bild-levande) no-repeat center bottom / cover, var(--bg); min-height: 100vh; min-height: 100dvh; }
 .inlogg { box-shadow: 0 20px 60px rgba(0,0,0,.18); }
 
 /* Chattknappen */
@@ -918,7 +923,7 @@ button.fara:hover, .knapp.fara:hover { background: color-mix(in srgb, var(--dang
 .ai-rad { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem; margin-top:.3rem; }
 .ai-rad .ai-lage.liten { margin:0; }
 @keyframes snurra { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .snurra { animation-duration: 3s; } }
+
 
 /* Skapa: listan med valda filer, med en papperskorg på varje rad. */
 #skapa-fillista li { display: flex; align-items: center; justify-content: space-between; gap: .5rem; max-width: 36rem;
@@ -1298,7 +1303,7 @@ details.rattelse[open] { background: var(--surface); border: 1px solid var(--bor
 /* I en textruta: i hörnet nere till höger. Rutan växer med texten och dras inte större för hand (användaren 2026-10-10). */
 .formulera-falt.flera-rader .formulera-vaxla { top: auto; bottom: .3rem; right: .3rem; transform: none; }
 /* display: block: en textruta är annars inline, och raden under den gjorde ramen högre än rutan (pilen hamnade på kanten). */
-.formulera-falt > textarea { resize: none; overflow: hidden; display: block; margin: 0; }
+.formulera-falt > textarea { resize: none; overflow: hidden; display: block; margin: 0; field-sizing: content; }
 /* Pilen syns först när AI-stödet har skrivit något (användaren 2026-10-10: tomma ringar i alla fält). */
 .formulera-vaxla[hidden] { display: none; }
 .formulera-vaxla:hover, .formulera-vaxla:active { background: color-mix(in srgb, var(--primary) 12%, var(--surface)); filter: none; color: var(--primary); }
@@ -1306,7 +1311,7 @@ details.rattelse[open] { background: var(--surface); border: 1px solid var(--bor
 .formulera-falt:not(.flera-rader) .formulera-vaxla:hover { transform: translateY(-50%); }
 .formulera-vaxla:focus-visible { outline: 3px solid var(--focus); outline-offset: 0; }
 .formulera-vaxla svg { width: 1.15rem; height: 1.15rem; display: block; pointer-events: none; transition: transform .2s ease; }
-.formulera-vaxla:not(.ai)[aria-pressed="true"] svg { transform: scaleX(-1); }  /* din egen text: pilen pekar fram till förslaget */
+.formulera-vaxla:not(.ai)[data-lage="egen"] svg { transform: scaleX(-1); }  /* din egen text: pilen pekar fram till förslaget */
 .formulera-vaxla.nytt { background: var(--primary); color: var(--surface); border-color: var(--primary); }  /* ändrad: formulera om */
 .formulera-falt.flera-rader > textarea { padding-bottom: 2.6rem; }
 .formulera-falt.ai-yta { max-width: 32rem; }
@@ -1765,7 +1770,8 @@ button[data-skickar].htmx-request::after, form.htmx-request button[data-skickar]
 .konto-skickat { display: flex; gap: .9rem; align-items: flex-start; margin: .4rem 0 1.1rem; padding: .9rem 1rem;
   border-radius: var(--radie); background: color-mix(in srgb, var(--ok) 8%, var(--surface));
   border: 1px solid color-mix(in srgb, var(--ok) 35%, var(--border)); }
-.konto-skickat .konto-ikon { width: 2.6rem; height: 2.6rem; flex: none; animation: meddelande-in .35s ease-out; }
+.konto-skickat .konto-ikon { width: 2.6rem; height: 2.6rem; flex: none; }
+@media (prefers-reduced-motion: no-preference) { .konto-skickat .konto-ikon { animation: meddelande-in .35s ease-out; } }
 .konto-skickat p { margin: 0; }
 .konto-andra { margin-top: .6rem; text-align: left; }
 .konto-andra > summary { cursor: pointer; color: var(--primary); text-align: center; list-style: none; }
@@ -1822,7 +1828,7 @@ details.begaran-vad[open] .begaran-kort, details.begaran-vad[open] .begaran-mer 
 
 /* AI-stödets förslag i ett tomt fält: AI-ikonen och en tydlig rad om att texten kommer från AI-stödet (2026-10-17). */
 .formulera-vaxla.ai { color: var(--primary); }
-.formulera-falt:has(.formulera-vaxla.ai[aria-pressed="false"]) + .formulera-notis { display: block; font-weight: 600; color: var(--text); }
+.formulera-falt:has(.formulera-vaxla.ai[data-lage="ai"]) + .formulera-notis { display: block; font-weight: 600; color: var(--text); }
 
 /* Inlämningsmappar: kort per mapp, reglage för aktiv/pausad och dialogen Välj mapp (2026-10-19) */
 .falt-med-knapp { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
@@ -1872,6 +1878,11 @@ button.liten { padding: .35rem .75rem; font-size: .88rem; }
 .mappvaljare { border: 1px solid var(--border); border-radius: var(--radie); padding: 0; width: min(38rem, 94vw);
     background: var(--surface); color: var(--text); box-shadow: 0 18px 50px rgba(0,0,0,.25); }
 .mappvaljare::backdrop { background: rgba(15, 23, 30, .45); }
+/* Formen (method="dialog") stänger dialogen; den påverkar inte utseendet. Rullning i listan eller över bakgrunden
+   flyttar inte sidan bakom (Modern Web Guidance: dialog, 2026-11-14). */
+.mappvaljare > form { display: contents; }
+.mappvaljare:modal, .mv-lista { overscroll-behavior: contain; }
+.mappvaljare::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .mv-huvud { display: flex; align-items: center; justify-content: space-between; padding: .9rem 1.1rem;
     border-bottom: 1px solid var(--border); }
 .mv-huvud h3 { margin: 0; font-size: 1.1rem; display: inline-flex; align-items: center; gap: .5rem; }
@@ -2179,7 +2190,7 @@ p.fel[data-vid-falt]::before { content: "!"; display: inline-grid; place-items: 
 .renskriv-rad { display: flex; align-items: center; gap: .3rem .75rem; flex-wrap: wrap; margin-top: .35rem; }
 .renskriv-rad button.renskriv { margin: 0; flex: none; }
 .renskriv-rad .formulera-notis { margin: 0; flex: 1 1 16rem; }
-.formulera-falt:has(.formulera-vaxla.ai[aria-pressed="false"]) + .renskriv-rad .formulera-notis { font-weight: 600; color: var(--text); }
+.formulera-falt:has(.formulera-vaxla.ai[data-lage="ai"]) + .renskriv-rad .formulera-notis { font-weight: 600; color: var(--text); }
 button.renskriv.arbetar { display: inline-flex; align-items: center; gap: .45rem; cursor: progress; }
 button.renskriv.arbetar::before { content: ""; width: .8rem; height: .8rem; border-radius: 50%; flex: none; animation: snurra .9s linear infinite;
   border: 2px solid color-mix(in srgb, currentColor 30%, transparent); border-top-color: currentColor; }
@@ -2803,3 +2814,26 @@ details.kort.fallbar.ingen-begaran > summary { color: inherit; }
 #stickprov-lista tr.aktuell td { background: color-mix(in srgb, var(--primary) 10%, var(--surface)); font-weight: 600; }
 #stickprov-lista tr.aktuell td:first-child { box-shadow: inset 3px 0 0 var(--primary); }
 .stickprov-nav { margin-top: 1rem; }
+
+/* Windows kontrastteman (forced colors): webbläsaren tar bort skuggor och byter färger. Fokus, vald sida, steg och
+   reglage får då en kant eller en ram i systemets färger, så att de syns (Modern Web Guidance: color, accessibility,
+   2026-11-14). Påverkar inget annat läge. */
+@media (forced-colors: active) {
+  input[type=search]:focus, .mkd:focus-within { outline: 3px solid Highlight; outline-offset: 2px; }
+  .nav a[aria-current="page"] { outline: 2px solid Highlight; outline-offset: -2px; }
+  .flikar a { border-bottom-color: Canvas; }
+  .flikar a[aria-current="page"] { border-bottom-color: Highlight; }
+  .stegvis-rad li { border-top-color: GrayText; }
+  .stegvis-rad li.klar, .stegvis-rad li[aria-current] { border-top-color: Highlight; }
+  .mkd .mkd-knapp[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
+  .reglage-spar { border: 1px solid CanvasText; }
+  .reglage-spar::after { forced-color-adjust: none; background: CanvasText; }
+  .reglage input:checked + .reglage-spar { forced-color-adjust: none; background: Highlight; }
+}
+
+/* Mindre rörelse: snurrorna går långsamt i stället för att stanna, så att man ser att något pågår (spinner, 2026-11-14).
+   Står sist i filen: reglerna för snurrorna står längre upp och har samma specificitet. */
+@media (prefers-reduced-motion: reduce) {
+  .snurra, #chatt-form button.upptagen::before, button[data-skickar].htmx-request::before,
+  form.htmx-request button[data-skickar]::before, button.renskriv.arbetar::before { animation-duration: 3s; }
+}

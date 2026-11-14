@@ -71,7 +71,8 @@
     <div class="form-row"><label for="skickat-datum">Brevet skickades</label>
         <input type="date" id="skickat-datum" name="skickat_datum" value="{{ lev.idag }}" max="{{ lev.idag }}"></div>
     <label><input type="checkbox" name="hall_oppet" value="1"> Håll ärendet öppet</label>
-    <button type="submit"{% if not lev.postadress %} disabled title="Spara postadressen först"{% endif %}>Brevet är skickat</button>
+    {% if not lev.postadress %}<p class="notis info" id="brev-hinder">Spara postadressen först. Sedan går brevet att markera som skickat.</p>{% endif %}
+    <button type="submit"{% if not lev.postadress %} disabled aria-describedby="brev-hinder"{% endif %}>Brevet är skickat</button>
 </form>
 {% else %}
 <h3>När personen hämtar eller läser</h3>

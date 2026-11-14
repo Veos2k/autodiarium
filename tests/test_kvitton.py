@@ -56,7 +56,11 @@ def test_fel_kod_vid_beslut_pekar_ut_faltet(env):
 def test_sidans_skript_visar_kvitton_och_fel():
     import os
     js = open(os.path.join(os.path.dirname(__file__), "..", "src", "diarium", "static", "app.js"), encoding="utf-8").read()
-    for bit in ("X-Fel-Falt", "lasKaka('klart')", "role', typ === 'ok' ? 'status' : 'alert'", "aria-invalid", "fel-hel-rad", "glomMeddelanden()"):
+    # Ändrat medvetet (Modern Web Guidance, accessible-error-announcement, 2026-11-14): förut fick ett kvitto
+    # role=status. Nu är meddelanderutan en artig live-region från början (eller ariaNotify), och bara ett fel får
+    # role=alert. Ett kvitto läses alltså fortfarande upp. Se också tests/test_modern_webb.py.
+    for bit in ("X-Fel-Falt", "lasKaka('klart')", "if (typ !== 'ok') m.setAttribute('role', 'alert')",
+                "setAttribute('aria-live', 'polite')", "aria-invalid", "fel-hel-rad", "glomMeddelanden()"):
         assert bit in js, bit
 
 

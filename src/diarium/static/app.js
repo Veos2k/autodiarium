@@ -1,3 +1,7 @@
+// Enter som bara bekräftar ett ord i en inmatningsmetod (IME, till exempel japanska eller kinesiska) ska inte skicka
+// något (Modern Web Guidance: ime-safe-enter-submit, 2026-11-14). Safari skickar keyCode 229 i stället för isComposing.
+function komponerar(e) { return e.isComposing || e.keyCode === 229; }
+
 // Taggväljare: filtrera taggarna medan man skriver och visa valda taggar som knappar.
 (function () {
     function valda(box) {
@@ -37,6 +41,7 @@
             if (e.key === "Escape") { sok.value = ""; filtrera(box); box.querySelector(".taggval-meny").open = false; }
             if (e.key !== "Enter") return;
             e.preventDefault();  // Enter i tagg-sökningen ska inte skicka formuläret.
+            if (komponerar(e)) return;
             var syns = Array.prototype.filter.call(box.querySelectorAll("label"), function (l) {
                 return !l.hidden && !l.closest("fieldset").hidden; });
             if (syns.length === 1) { var cb = syns[0].querySelector("input"); cb.checked = true; sok.value = ""; filtrera(box); valda(box); }
@@ -113,14 +118,23 @@ document.body.addEventListener('ai-klar', e => {
 
 // Kvitto överst på skärmen efter varje lyckad åtgärd (beslut av användaren 2026-09-27). Ett fel visas i stället vid
 // fältet som ska rättas (visaFel nedan): sidan rullar dit och markerar fältet.
+// Rutan finns från början och har ett namn, så att skärmläsaren hör kvittot (persistent-toast-notifications,
+// 2026-11-14). Läser webbläsaren upp med ariaNotify gör den det; annars är rutan själv en artig live-region.
+const TALAR_SJALV = 'ariaNotify' in document;
 const meddelanden = (() => {
     let ruta = null;
+    const skapa = () => {
+        if (ruta || !document.body) return;
+        ruta = document.createElement('div');
+        ruta.className = 'meddelanden';
+        ruta.setAttribute('role', 'region');
+        ruta.setAttribute('aria-label', 'Meddelanden');
+        if (!TALAR_SJALV) ruta.setAttribute('aria-live', 'polite');
+        document.body.append(ruta);
+    };
+    if (document.body) skapa(); else document.addEventListener('DOMContentLoaded', skapa);
     return () => {
-        if (!ruta) {
-            ruta = document.createElement('div');
-            ruta.className = 'meddelanden';
-            document.body.append(ruta);
-        }
+        skapa();
         // Under sidhuvudet, som är högre på en mobil (menyn får en egen rad): kvittot får inte dölja menyn.
         const huvud = document.querySelector('header');
         if (huvud) {
@@ -136,7 +150,7 @@ const meddela = (text, typ) => {
     glomMeddelanden();  // ett gammalt kvitto eller fel är inaktuellt när något nytt har hänt
     const m = document.createElement('div');
     m.className = 'meddelande ' + (typ === 'ok' ? 'ok-meddelande' : 'fel-meddelande');
-    m.setAttribute('role', typ === 'ok' ? 'status' : 'alert');
+    if (typ !== 'ok') m.setAttribute('role', 'alert');  // ett fel läses upp direkt; ett kvitto artigt (rutan)
     const p = document.createElement('p');
     p.textContent = text;
     m.append(p);
@@ -145,7 +159,10 @@ const meddela = (text, typ) => {
     stang.addEventListener('click', () => m.remove());
     m.append(stang);
     lista.append(m);
-    if (typ === 'ok') setTimeout(() => m.remove(), 8000);  // ett fel står kvar tills man stänger det eller rättar
+    if (typ === 'ok' && TALAR_SJALV) document.ariaNotify(text);
+    // Ett kvitto går bort efter 8 s, men inte medan man står på dess stängknapp. Ett fel står kvar tills man stänger det.
+    const bort = () => { if (!m.isConnected) return; if (m.contains(document.activeElement)) setTimeout(bort, 2000); else m.remove(); };
+    if (typ === 'ok') setTimeout(bort, 8000);
 };
 const lasKaka = namn => { const k = document.cookie.match(new RegExp('(?:^|; )' + namn + '=([^;]*)')); return k ? k[1] : null; };
 const glomKvitto = () => { document.cookie = 'klart=; Max-Age=0; Path=/; SameSite=Strict'; };
@@ -295,10 +312,17 @@ const felFalt = (form, namn, text) => {
     }
     return null;
 };
+// Felets id läggs till bland fältets beskrivningar och tas bort igen. Förut ersatte det fältets hjälptext, som då var
+// borta för skärmläsaren tills sidan laddades om (Modern Web Guidance: accessible-error-announcement, 2026-11-14).
+const lankaFel = (f, id, med) => {
+    const ids = (f.getAttribute('aria-describedby') || '').split(/\s+/).filter(x => x && x !== id);
+    if (med) ids.push(id);
+    if (ids.length) f.setAttribute('aria-describedby', ids.join(' ')); else f.removeAttribute('aria-describedby');
+};
 const rensaFalt = f => {
     f.removeAttribute('aria-invalid');
     const id = f.dataset.felId;
-    if (id) { document.getElementById(id)?.remove(); delete f.dataset.felId; }
+    if (id) { document.getElementById(id)?.remove(); lankaFel(f, id, false); delete f.dataset.felId; }
 };
 // Visa felet vid fältet (eller vid knappen som man klickade på) och ett meddelande överst som inte går att missa.
 const visaFel = (el, text, faltnamn, knapp) => {
@@ -327,7 +351,7 @@ const visaFel = (el, text, faltnamn, knapp) => {
         } else plats.after(ruta);
         if (falt.matches && falt.matches('input, select, textarea')) {
             falt.setAttribute('aria-invalid', 'true');
-            falt.setAttribute('aria-describedby', ruta.id);
+            lankaFel(falt, ruta.id, true);
             falt.dataset.felId = ruta.id;
             falt.addEventListener('input', () => rensaFalt(falt), {once: true});
             falt.addEventListener('change', () => rensaFalt(falt), {once: true});
@@ -560,8 +584,8 @@ document.body.addEventListener('htmx:afterRequest', e => {
                 try { d = (await r.json()).detail || d; } catch (_) {}
                 throw new Error(d);
             }
-            const html = await r.text(), tmp = document.createElement('div');
-            tmp.innerHTML = html;
+            // Läs svaret i ett eget dokument: inget i det laddas eller körs här (security, 2026-11-14).
+            const html = await r.text(), tmp = new DOMParser().parseFromString(html, 'text/html').body;
             tmp.querySelector('.ai-markering')?.remove();
             hist.push({roll: 'user', text: fraga}, {roll: 'assistant', text: tmp.textContent.trim(), html});
             skriv(hist);
@@ -631,7 +655,11 @@ document.body.addEventListener('htmx:afterRequest', e => {
             f.append(p);
         }
     });
-    form.fraga.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } });
+    form.fraga.addEventListener('keydown', e => {
+        if (e.key !== 'Enter' || e.shiftKey) return;
+        e.preventDefault();
+        if (!komponerar(e)) form.requestSubmit();
+    });
     document.getElementById('chatt-rensa').addEventListener('click', () => { lager.removeItem(LOGG); visa(); });
     // Hjälp med den här sidan: fast text från servern, ingen AI. Följer inte med som historik till AI:n.
     document.getElementById('chatt-sidhjalp')?.addEventListener('click', async () => {
@@ -1048,16 +1076,23 @@ document.addEventListener('input', e => {
 })();
 
 // Kopiera text ur en ruta, till exempel en svarsmall.
-document.addEventListener('click', (e) => {
+// Knappen står still (texten byts inte, så att den inte ändrar storlek). Ett kvitto överst säger att det gick, och ett
+// fel säger det när det inte gick (Modern Web Guidance: copy-button, 2026-11-14). Förut stod det "kopierad" ändå.
+document.addEventListener('click', async (e) => {
     const k = e.target.closest('[data-kopiera]');
     if (!k) return;
     const ruta = document.getElementById(k.dataset.kopiera);
     if (!ruta) return;
-    // Knappen står still (texten byts inte, så att den inte ändrar storlek). Ett kvitto överst säger att det gick.
-    const klart = () => meddela(k.dataset.kopierat || 'Klart. Texten är kopierad.', 'ok');
-    if (navigator.clipboard && window.isSecureContext) {
-        navigator.clipboard.writeText(ruta.value || ruta.textContent).then(klart, () => { ruta.select(); document.execCommand('copy'); klart(); });
-    } else { ruta.select(); document.execCommand('copy'); klart(); }
+    const falt = ruta.matches('input, textarea');
+    const text = falt ? ruta.value : ruta.innerText.trim();
+    // Utan säker anslutning (http) finns inte navigator.clipboard: då kastar anropet, och den gamla vägen prövas.
+    const gammal = () => { if (!falt) return false; ruta.select(); return document.execCommand('copy'); };
+    try { await navigator.clipboard.writeText(text); }
+    catch {
+        if (!gammal()) { meddela(falt ? 'Det gick inte att kopiera. Texten är markerad: tryck Ctrl+C.'
+                                      : 'Det gick inte att kopiera. Markera texten och kopiera den själv.', 'fel'); return; }
+    }
+    meddela(k.dataset.kopierat || 'Klart. Texten är kopierad.', 'ok');
 });
 
 // Svaret med länk: texten följer valet av hur många gånger länken fungerar.
@@ -1251,7 +1286,7 @@ document.addEventListener('submit', e => {
         if (!/^sekretess_(lagrum|falt)$/.test(e.target.name || '')) return;
         rad.hidden = las() === start;
         // En kontroll gäller bara exakt de värden som kontrollerades.
-        svar.hidden = true; svar.innerHTML = ''; knapp.hidden = false; knapp.disabled = false;
+        svar.hidden = true; svar.replaceChildren(); knapp.hidden = false; knapp.disabled = false;
         kontrollerad = false; lasSpara();
     });
     const kontrollera = async () => {
@@ -1269,7 +1304,7 @@ document.addEventListener('submit', e => {
         if (yta) yta.classList.add('arbetar');
         skal.readOnly = true; skal.setAttribute('aria-busy', 'true');
         svar.hidden = true;
-        svar.innerHTML = '';
+        svar.replaceChildren();
         const m = document.cookie.match(/(?:^|; )csrf=([^;]+)/);
         try {
             const r = await fetch(form.getAttribute('hx-post') + '/sekretess-kontroll', {method: 'POST', body: new FormData(form),
@@ -1285,7 +1320,7 @@ document.addEventListener('submit', e => {
             kontrollerad = true; lasSpara();
         } catch (err) {
             klar(); svar.hidden = false;
-            svar.innerHTML = '';
+            svar.replaceChildren();
             const p = document.createElement('p'); p.className = 'fel'; p.textContent = err.message || 'Något gick fel. Försök igen.';
             svar.appendChild(p);
             knapp.disabled = false;
@@ -1440,8 +1475,11 @@ document.querySelectorAll('[data-flikar]').forEach(rad => {
     }
 
     // Textrutor växer nedåt med texten i stället för att dras större för hand (användaren 2026-10-10).
+    // Där webbläsaren kan (field-sizing: content i app.css) växer rutan av sig själv; skriptet behövs bara annars, och
+    // dess höjd i style skulle då gå före CSS:en (Modern Web Guidance: form-fields-automatically-fit-contents).
+    const VAXER_SJALV = CSS.supports('field-sizing', 'content');
     function vaxt(t) {
-        if (!t || t.tagName !== 'TEXTAREA' || !t.offsetParent) return;
+        if (VAXER_SJALV || !t || t.tagName !== 'TEXTAREA' || !t.offsetParent) return;
         t.style.height = 'auto';
         t.style.height = (t.scrollHeight + t.offsetHeight - t.clientHeight) + 'px';
     }
@@ -1465,8 +1503,9 @@ document.querySelectorAll('[data-flikar]').forEach(rad => {
         const etikett = forslag ? (lage === 'ai' ? 'Förslaget är skrivet av AI-stödet. Klicka för att tömma fältet'
                                                  : 'Visa AI-stödets förslag igen')
                       : lage === 'ai' ? 'Byt tillbaka till din egen text' : 'Använd AI-stödets formulering';
+        // Etiketten säger vad knappen gör. Då ingen aria-pressed: "tryckt" på en etikett som byts blir fel (motion).
         knapp.setAttribute('aria-label', etikett); knapp.title = etikett;
-        knapp.setAttribute('aria-pressed', lage === 'egen' ? 'true' : 'false');
+        knapp.dataset.lage = lage;  // för CSS: pilen och notisen
         notis.textContent = lage === 'ai' && !f.dataset.egenText ? 'Förslag från AI-stödet. Läs och ändra det innan du fattar beslutet. AI-ikonen i fältet tömmer fältet.'
                           : lage === 'ai' ? 'AI-stödet har formulerat om din text. Pilen i fältet tar tillbaka din egen.'
                                           : f.dataset.egenText ? 'Din egen text. Pilen i fältet visar AI-stödets formulering igen.'
@@ -1794,8 +1833,16 @@ document.addEventListener('change', e => {
         dlg.close();
         const b = document.getElementById('mapp-beskrivning'); if (b) b.focus();
     });
-    dlg.querySelectorAll('.mv-avbryt').forEach(b => b.addEventListener('click', () => dlg.close()));
-    dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });  // klick utanför stänger
+    // Stäng och Avbryt är knappar i <form method="dialog">: webbläsaren stänger själv. Klick utanför stänger med
+    // closedby="any". Webbläsare utan closedby (Safari): bara när både tryck och släpp är utanför rutan, så att en
+    // markering av texten som slutar utanför inte stänger (Modern Web Guidance: dialog, 2026-11-14).
+    if (!('closedBy' in HTMLDialogElement.prototype)) {
+        const utanfor = e => { const r = dlg.getBoundingClientRect();
+            return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom; };
+        let ute = false;
+        dlg.addEventListener('pointerdown', e => { ute = utanfor(e); });
+        dlg.addEventListener('pointerup', e => { if (ute && utanfor(e)) dlg.close(); ute = false; });
+    }
     const skapa = async () => {
         const namn = dlg.querySelector('#mv-ny');
         const r = await fetch('/api/installningar/inlamningsmappar/ny-mapp', {method: 'POST',
@@ -1807,7 +1854,7 @@ document.addEventListener('change', e => {
         visa(d.sokvag);
     };
     dlg.querySelector('.mv-skapa').addEventListener('click', skapa);
-    dlg.querySelector('#mv-ny').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); skapa(); } });
+    dlg.querySelector('#mv-ny').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (!komponerar(e)) skapa(); } });
 })();
 
 // Kommer man till sidan med en ankarlänk, öppna detaljen som ankaret pekar på.
@@ -2105,8 +2152,9 @@ document.addEventListener('keydown', e => {
         if (fokus) {
             const r = form.querySelector('[data-steg="' + namn + '"] .stegvis-rubrik');
             if (r) { r.focus({preventScroll: true}); }
-            const topp = (rad || form).getBoundingClientRect().top + window.scrollY - 90;
-            if (window.scrollY > topp) window.scrollTo({top: topp, behavior: 'smooth'});
+            // Som all annan rullning: under menyraden (scroll-padding-top) och direkt för den som vill ha mindre rörelse.
+            const mal = rad || form, sp = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+            if (mal.getBoundingClientRect().top < sp) rulla(mal, 'start');
         }
     };
     // Stegets obligatoriska fält som syns; det första som saknas visar webbläsarens egen ruta.
@@ -2125,7 +2173,7 @@ document.addEventListener('keydown', e => {
     });
     // Enter i ett enradsfält går vidare i stället för att skicka formuläret för tidigt.
     form.addEventListener('keydown', e => {
-        if (e.key !== 'Enter' || e.target.tagName !== 'INPUT' || ['search', 'email'].includes(e.target.type)) return;
+        if (e.key !== 'Enter' || komponerar(e) || e.target.tagName !== 'INPUT' || ['search', 'email'].includes(e.target.type)) return;
         if (e.target.closest('[data-steg]') && nu !== huvud[huvud.length - 1]) { e.preventDefault(); form.querySelector('.aktiv [data-steg-fram], .aktiv [data-ga-till]')?.click(); }
     });
     // Fel från servern: börja i steget med felet.
@@ -2776,7 +2824,7 @@ var MKD = (function () {
         }
         lankFalt.addEventListener("input", function () { lankFalt.setCustomValidity(""); });
         lankFalt.addEventListener("keydown", function (e) {
-            if (e.key === "Enter") { e.preventDefault(); laggLank(); }
+            if (e.key === "Enter") { e.preventDefault(); if (!komponerar(e)) laggLank(); }
             if (e.key === "Escape") { e.preventDefault(); stangLank(); }
         });
         lankRuta.querySelector(".mkd-lank-ok").addEventListener("click", laggLank);
@@ -2982,3 +3030,40 @@ document.addEventListener('change', e => {
     const namn = opt && opt.value ? opt.text.split(' (')[0].trim() : '';
     knapp.textContent = namn ? `Spara kommentaren och be ${namn} ta hand om begäran` : standard;
 });
+
+// Tabeller som är bredare än sin ruta (oftast på en mobil): rutan går att nå med Tab och rulla med piltangenterna, och
+// skärmläsaren hör vad den innehåller. Rutor som inte rullar får inget extra tabbstopp (responsive-table, 2026-11-14).
+(function () {
+    const rubrikFore = el => {
+        let namn = '';
+        document.querySelectorAll('main h1, main h2, main h3').forEach(h => {
+            if (h.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) namn = h.textContent;
+        });
+        return namn.replace(/\s+/g, ' ').trim();
+    };
+    const kolla = r => {
+        const rullar = r.clientWidth > 0 && r.scrollWidth > r.clientWidth + 1;
+        if (rullar && !r.dataset.rullbar) {
+            r.dataset.rullbar = '1';
+            r.tabIndex = 0;
+            r.setAttribute('role', 'region');
+            const t = r.querySelector('caption')?.textContent.trim() || rubrikFore(r);
+            r.setAttribute('aria-label', (t ? t + '. ' : '') + 'Tabellen går att rulla i sidled.');
+        } else if (!rullar && r.dataset.rullbar) {
+            delete r.dataset.rullbar;
+            ['tabindex', 'role', 'aria-label'].forEach(a => r.removeAttribute(a));
+        }
+    };
+    // Både rutan och tabellen bevakas: rutan ändras med fönstret, tabellen när innehållet ändras.
+    const vakt = 'ResizeObserver' in window ? new ResizeObserver(poster => poster.forEach(p =>
+        kolla(p.target.closest('.tabellram, .tabellrull')))) : null;
+    const leta = () => document.querySelectorAll('.tabellram, .tabellrull').forEach(r => {
+        if (!vakt) return kolla(r);
+        if (r.dataset.vaktad) return;
+        r.dataset.vaktad = '1';
+        vakt.observe(r);
+        if (r.firstElementChild) vakt.observe(r.firstElementChild);
+    });
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', leta); else leta();
+    document.addEventListener('htmx:afterSettle', leta);
+})();

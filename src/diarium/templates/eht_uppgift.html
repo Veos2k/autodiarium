@@ -177,7 +177,7 @@
 {% endfor %}
 {% if oppet and not gjord %}
 <div class="knapprad">
-    <button type="submit"{% if vantar %} disabled title="{{ vantar_text }}"{% endif %}>{{ mall.knapp }}</button>
+    <button type="submit"{% if vantar %} disabled aria-describedby="steg-vantar"{% endif %}>{{ mall.knapp }}</button>
     <button type="button" class="sekundar" hx-post="/api/eht/arenden/{{ arende.id }}/uppgifter/{{ u.id }}" hx-include="#eht-formular" hx-vals='{"utkast": "1"}'>Spara utkast</button>
 </div>
 {% endif %}

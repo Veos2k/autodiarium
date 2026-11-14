@@ -3,13 +3,14 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="{{ 'dark' if tema_mork else 'light' }}">
     <title>{% block title %}Autodiarium{% endblock %}</title>
     <link rel="icon" href="{{ statisk('favicon.svg') }}" type="image/svg+xml">
     <link rel="icon" href="{{ statisk('favicon-32.png') }}" sizes="32x32" type="image/png">
     <link rel="apple-touch-icon" href="{{ statisk('apple-touch-icon.png') }}">
     <link rel="stylesheet" href="{{ statisk('app.css') }}">
     <link id="tema-css" rel="stylesheet" href="/tema.css{% if tema_forhand %}?tema={{ tema_forhand }}{% endif %}">
-    <script src="{{ statisk('htmx.min.js') }}"></script>
+    <script src="{{ statisk('htmx.min.js') }}" defer></script>
     <script src="{{ statisk('app.js') }}" defer></script>
 </head>
 <body{% if tur_auto(user) %} data-tur-auto="1"{% endif %}{% if user and user.inlogg %} data-inlogg="{{ user.inlogg }}"{% endif %}{% if user and user.visa_som_av %} class="visa-som" data-visa-som="{{ user.namn }}"{% endif %}>
@@ -129,7 +130,7 @@
             <div id="chatt-logg" aria-live="polite"></div>
             <form id="chatt-form" action="/api/chat" method="post">
                 <label for="chatt-fraga">Din fråga</label>
-                <textarea id="chatt-fraga" name="fraga" rows="3" maxlength="2000" required></textarea>
+                <textarea id="chatt-fraga" name="fraga" rows="3" maxlength="2000" required enterkeyhint="send"></textarea>
                 <div class="chatt-knappar">
                     <button type="submit">{{ ikon("skicka") }}Skicka</button>
                     <button type="button" id="chatt-sidhjalp" class="ikonknapp" aria-label="Hjälp med den här sidan" aria-describedby="sidhjalp-tips">?</button>
