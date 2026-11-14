@@ -156,13 +156,20 @@ def test_skapa_lagger_inte_i_arende_och_begaran_bara_pa_handlingen(env):
     assert not h.select_one('[aria-controls="starta-begaran"]')
 
 
-def test_kallor_visas_som_kommer_senare(env):
+def test_kallor_visas_under_installningar_utan_kommer_senare(env):
+    """Ändrat medvetet (docs/plan/2026-11-14_skapa.md, D, beslut av användaren 2026-11-14): förut stod tabellen på
+    Skapa med fyra rader "Kommer senare". Nu står den under Inställningar och visar bara vägar som finns."""
     client, _ = env
     logga_in(client, "ADMIN")
-    t = BeautifulSoup(client.get("/skapa", follow_redirects=False).text, "html.parser").select_one("#kallor").get_text()
-    for namn in ("Google Drive", "Google Chat", "InfoMentor", "Nextcloud", "E-post", "Inlämningsmappar"):  # skannermappen heter Inlämningsmappar sedan 2026-10-10
+    skapa_sida = BeautifulSoup(client.get("/skapa", follow_redirects=False).text, "html.parser")
+    assert skapa_sida.select_one("#kallor") is None
+    assert skapa_sida.select_one('a[href="/installningar#kallor"]').get_text(strip=True) == "Alla vägar in"
+    t = BeautifulSoup(client.get("/installningar").text, "html.parser").select_one("#kallor").get_text()
+    for namn in ("Uppladdning i Skapa", "E-post", "Inlämningsmappar"):  # skannermappen heter Inlämningsmappar sedan 2026-10-10
         assert namn in t, namn
-    assert "Kommer senare" in t and "Aktiv" in t
+    for namn in ("Google Drive", "Google Chat", "InfoMentor", "Nextcloud", "Kommer senare"):
+        assert namn not in t, namn
+    assert "Aktiv" in t
 
 
 def test_ocr_text_blir_sokbar_och_markeras(env):

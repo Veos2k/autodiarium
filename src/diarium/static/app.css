@@ -2850,3 +2850,14 @@ details.kort.fallbar.ingen-begaran > summary { color: inherit; }
 .sum-rubrik { font-family: var(--font-rubrik); font-weight: 700; line-height: 1.2; letter-spacing: -.01em;
   font-size: 1.15rem; text-wrap: balance; }
 .sum-rubrik.stor { font-size: 1.25rem; }
+
+/* Skapa: en fråga och en del i taget (användaren 2026-11-14, docs/plan/2026-11-14_skapa.md). */
+.skapa-fraga { margin: 0 0 .75rem; font-size: 1.15rem; }
+details.skapa-del { margin: 0 0 .75rem; }
+details.skapa-del > summary .sum-rubrik.stor, details.skapa-del > summary .sum-rubrik { font-size: 1.15rem; }
+details.skapa-del > ol.steg { margin: 0 0 1rem; }
+/* Frågorna om filerna och stegraden syns först när filerna är valda. Utan :has syns allt direkt, som förut. */
+.skapa-del:has(#skapa-filer:invalid) :is(.efter-filer, ol.steg) { display: none; }
+.skapa-andra { margin: .75rem 0 0; color: var(--muted); }
+details.skapa-del > summary { flex-wrap: wrap; }
+@media (max-width: 640px) { details.skapa-del > summary .kort-om { flex-basis: 100%; margin: .2rem 0 0 1.1rem; } }

@@ -1,5 +1,6 @@
 """Vägar in i diariet (källor). Uppladdning i Skapa, e-post och skannermapp finns i dag.
-De andra är platshållare: de visas i Skapa och Inställningar som "Kommer senare" och kan byggas ut en i taget.
+De andra är platshållare: de visas inte för användaren (Inställningar visar bara vägar som finns, 2026-11-14) och kan
+byggas ut en i taget.
 
 Så lägger en utvecklare till en källa:
 1. Skriv en underklass till Kalla med hamta(), som ger nya filer som (filnamn, bytes, mime, metadata).

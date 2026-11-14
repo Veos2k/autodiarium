@@ -2351,7 +2351,7 @@ def register_ui_routes(app):
 
     @app.get("/skapa")
     async def skapa_sida(request: Request):
-        from . import skapa, kallor
+        from . import skapa
         from .intake import FILTYPER
         from .service import stockholm_now
         user = require_user(request)
@@ -2366,7 +2366,6 @@ def register_ui_routes(app):
             fanns = [dict(r) for r in conn.execute(
                 "SELECT id, beskrivning FROM handling WHERE id IN (%s)" % ",".join("?" * len(idlista("fanns"))),
                 idlista("fanns"))] if idlista("fanns") else []
-            kallor_lista = kallor.lista(conn)
         finally:
             conn.close()
         typer = {}
@@ -2375,8 +2374,8 @@ def register_ui_routes(app):
         html = render_template("skapa.html", {
             "active": "skapa", "user": user, "nya": nya, "fanns": fanns,
             "riktningar": skapa.RIKTNINGAR, "kanaler_in": skapa.KANALER_IN, "anteckningar": skapa.ANTECKNINGAR,
-            "filtyper": typer, "kallor": kallor_lista, "idag": stockholm_now().strftime("%Y-%m-%d"),
-            "max_filer": skapa.MAX_FILER,
+            "filtyper": typer, "idag": stockholm_now().strftime("%Y-%m-%d"),
+            "max_filer": skapa.MAX_FILER, "vad": request.query_params.get("vad", ""),
         })
         return Response(html, media_type="text/html")
 
@@ -4311,6 +4310,8 @@ def register_ui_routes(app):
             traffsakerhet = ai_traffsakerhet(conn)
             from . import kallor as _kallor
             inlamningsmappar, mapp_lage = _kallor.mappar(conn), _kallor.lage(conn)
+            # Vägar in i diariet, flyttad hit från Skapa (docs/plan/2026-11-14_skapa.md, D). "Kommer senare" visas inte.
+            kallor_lista = [k for k in _kallor.lista(conn) if k["status"] != "KOMMER"]
             from datetime import datetime as _dtm
             from zoneinfo import ZoneInfo as _ZI
             _datum = _dtm.now(_ZI("Europe/Stockholm")).date().isoformat()
@@ -4365,6 +4366,7 @@ def register_ui_routes(app):
             "user": user,
             "backup": backup,
             "inlamningsmappar": inlamningsmappar, "mapp_lage": mapp_lage,
+            "kallor": kallor_lista,
             "mapp_fel": [k for k, v in mapp_lage.items() if (v or {}).get("fel")], "mapp_spara_dagar": _kallor.SPARA_DAGAR,
             "mapp_idag": mapp_idag, "mapp_idag_inlasta": sum(d["inlasta"] for d in mapp_idag.values()),
             "mapp_idag_fel": sum(len(d["fel"]) for d in mapp_idag.values()), "mapp_skylt_pa": _kallor.SKYLT_PA,

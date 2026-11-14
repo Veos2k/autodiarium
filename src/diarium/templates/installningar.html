@@ -267,6 +267,20 @@
 <section class="installning-grupp" aria-labelledby="grupp-diariet">
 <h2 class="grupp-rubrik" id="grupp-diariet">Diariet och handlingarna</h2>
 <p class="grupp-text">Var handlingarna kommer in, hur länge de sparas och vad allmänheten ser.</p>
+{# Vägar in i diariet (flyttad från Skapa 2026-11-14, docs/plan/2026-11-14_skapa.md). Bara vägar som finns visas. #}
+<details class="installning" id="kallor">
+<summary><h3>Vägar in i diariet</h3><span class="kort-om">Hur handlingar kommer in av sig själva</span><span class="del-status">{% if kallor | selectattr("status", "equalto", "EJ_INSTALLD") | list %}<span class="badge badge-varning">Något är inte inställt</span>{% else %}<span class="badge badge-ok">Alla aktiva</span>{% endif %}</span></summary>
+<p>Förutom på sidan Skapa kommer handlingar in på de här vägarna.</p>
+<table>
+    <thead><tr><th scope="col">Väg in</th><th scope="col">Vad</th><th scope="col">Läge</th></tr></thead>
+    <tbody>
+    {% for k in kallor %}
+    <tr><td>{{ k.namn }}</td><td>{{ k.beskrivning }}</td>
+        <td><span class="bricka {{ 'ok' if k.status == 'AKTIV' else 'varning' }}">{{ k.status_text }}</span></td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+</details>
 {% if user.sysadmin %}
 <details class="installning" id="inlamningsmappar">
 {% set m_fel = inlamningsmappar | selectattr("sokvag", "in", mapp_fel) | list %}

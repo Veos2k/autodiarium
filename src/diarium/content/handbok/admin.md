@@ -13,7 +13,7 @@ Den här handboken är för dig som är registrator eller systemadmin. Du ser ti
 
 ### Vägarna in i diariet
 
-En handling kan komma in på flera sätt. Alla hamnar i samma inkorg och granskas på samma sätt, men kanalen skiljer dem åt i diariet.
+En handling kan komma in på flera sätt. Alla hamnar i samma inkorg och granskas på samma sätt, men kanalen skiljer dem åt i diariet. Under **Inställningar → Vägar in i diariet** ser du vilka vägar som är aktiva och vilka som inte är inställda än.
 
 | Väg in | Kanal | Vad som händer |
 |---|---|---|
@@ -304,7 +304,7 @@ Har ni redan ett underskrivet dokument, till exempel ett som ni har skrivit i Wo
 ## Intag
 - **arkiv@:** hämtas automatiskt. Kontrollera varje morgon att det har kommit in mejl det senaste dygnet. Kommer inget: se felsökning.
 - **Skannermappen:** skanna papper samma dag som de kommer in. Datumet på pappret är det som gäller, inte skanningsdatumet.
-- **Skapa:** för allt annat, till exempel papper som du har skannat, filer från USB eller lärplattform, och handlingar som skolan själv har skrivit. Klicka **Skapa** i menyn, dra in filerna och klicka **Registrera filerna**. Kontrollera sedan listan och lägg handlingarna i ett ärende. Du kommer direkt till den första handlingen att granska, och efter **Spara och godkänn** till nästa. Finns samma fil redan i en annan handling visas det överst på sidan. Har AI-stödet inte hunnit ge ett förslag står det "inget AI-förslag ännu": fyll då i uppgifterna direkt på handlingens sida. Ett samtal eller ett möte skriver du som en tjänsteanteckning på samma sida.
+- **Skapa:** för allt annat, till exempel papper som du har skannat, filer från USB eller lärplattform, och handlingar som skolan själv har skrivit. Klicka **Skapa** i menyn. Sidan frågar vad du vill lägga in: **Filer**, **Tjänsteanteckning**, **Nytt ärende** eller **Begäran om handlingar**. Bara den del du väljer är öppen, och sidan minns ditt senaste val. Dra in filerna. Sedan visas frågorna om filerna: var de kommer ifrån, hur de kom in och datumet. Klicka **Registrera filerna**. Kontrollera sedan listan och lägg handlingarna i ett ärende. Du kommer direkt till den första handlingen att granska, och efter **Spara och godkänn** till nästa. Finns samma fil redan i en annan handling visas det överst på sidan. Har AI-stödet inte hunnit ge ett förslag står det "inget AI-förslag ännu": fyll då i uppgifterna direkt på handlingens sida. Ett samtal eller ett möte skriver du under **Tjänsteanteckning** på samma sida.
 
 ## Säkerhetskopia, export och arkivleverans
 Allt om säkerhetskopian sköter systemadminen på sidan **Säkerhetskopia** (Inställningar → Öppna Säkerhetskopia). Där ser du läget, tar kopior, provläser, gör exporter och arkivpaket, återställer diariet och väljer var och när kopiorna tas. Förklaringen steg för steg står i [Säkerhetskopia – så fungerar den](/hjalp/handbok/sakerhetskopia). Du kan också be AI-handläggaren, till exempel "Ta en kopia nu".
