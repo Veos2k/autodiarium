@@ -1,7 +1,8 @@
+{% from "_ikoner.html" import ikon %}
 {% if pagaende.antal_begaranden > 0 or pagaende.antal_arenden > 0 %}
 {# Hopfälld när Väntar på dig har något: samma begäranden står där. Överblicken finns ett klick bort (2026-10-11). #}
 <details class="kort fallbar" id="pagaende"{% if not att_gora %} open{% endif %}>
-<summary><h2 id="pagaende-rubrik">Allt som pågår</h2> <span class="begaran-meta">{{ pagaende.antal_begaranden }} {{ "begäran" if pagaende.antal_begaranden == 1 else "begäranden" }} · {{ pagaende.antal_arenden }} {{ "ärende" if pagaende.antal_arenden == 1 else "ärenden" }}</span></summary>
+<summary><span class="del-ikon">{{ ikon("lista") }}</span><h2 id="pagaende-rubrik">Allt som pågår</h2> <span class="begaran-meta">{{ pagaende.antal_begaranden }} {{ "begäran" if pagaende.antal_begaranden == 1 else "begäranden" }} · {{ pagaende.antal_arenden }} {{ "ärende" if pagaende.antal_arenden == 1 else "ärenden" }}</span></summary>
 <p class="ledtext">Hela skolans öppna begäranden och ärenden, också det som andra ska göra. Det som är ditt står under Väntar på dig. Varje begäran är också ett ärende med eget nummer.</p>
 {% if pagaende.begaranden %}
 <h3>Begäranden ({{ pagaende.antal_begaranden }})</h3>

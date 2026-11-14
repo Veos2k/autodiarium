@@ -62,7 +62,7 @@
     <td>{% if r.andel is not none %}<meter class="andel" min="0" max="100" low="70" high="90" optimum="100" value="{{ r.andel }}" aria-hidden="true"></meter> {{ r.andel }} %{% else %}–{% endif %}</td></tr>
 {% endfor %}
 </tbody></table>
-{% else %}<p class="tom-text">Inga steg i periodens elevärenden än.</p>{% endif %}
+{% else %}<p class="tom-text tom-ruta">Inga steg i periodens elevärenden än.</p>{% endif %}
 </section>
 
 <section class="stat-sektion" aria-labelledby="st-typ">
@@ -72,7 +72,7 @@
 <table class="tabell eht-stat-tabell" id="per-sort"><caption class="visually-hidden">Nya elevärenden per sort, {{ period_text }} och samma period ett år tidigare</caption>
 <thead><tr><th scope="col">Sort</th><th scope="col">Perioden</th><th scope="col">Ett år tidigare <small>({{ jamfor }})</small></th></tr></thead>
 <tbody>{% for r in s.per_typ %}<tr><th scope="row">{{ r.typ }}</th><td>{{ r.antal }}</td><td>{{ r.fjol }}</td></tr>{% endfor %}</tbody></table>
-{% else %}<p class="tom-text">Inga elevärenden {{ period_text }}.</p>{% endif %}
+{% else %}<p class="tom-text tom-ruta">Inga elevärenden {{ period_text }}.</p>{% endif %}
 </section>
 
 <section class="stat-sektion" aria-labelledby="st-period">
@@ -97,7 +97,7 @@
 <table class="tabell eht-stat-tabell" aria-labelledby="stc-2"><thead><tr><th scope="col">Form</th><th scope="col">Antal</th></tr></thead>
 <tbody>{% for k, n in s.former %}<tr><th scope="row">{{ k }}</th><td>{{ n }}</td></tr>{% endfor %}</tbody></table></div>
 </div>
-{% else %}<p class="tom-text">Inga uppgifter om plats eller form {{ period_text }}.</p>{% endif %}
+{% else %}<p class="tom-text tom-ruta">Inga uppgifter om plats eller form {{ period_text }}.</p>{% endif %}
 </section>
 
 <section class="stat-sektion" aria-labelledby="st-klass">

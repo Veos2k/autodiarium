@@ -10,7 +10,7 @@
 
 {% if godk_vantande or godk_senaste %}
 <details class="installning backup-del" id="del-godkannanden"{% if godk_vantande %} open{% endif %}>
-<summary><h2>Förslag från AI</h2><span class="del-status">{% if godk_vantande %}<span class="badge badge-varning">{{ godk_vantande | length }} väntar på ditt godkännande</span>{% else %}<span class="badge">Inga förslag</span>{% endif %}</span></summary>
+<summary><span class="del-ikon">{{ ikon("gnista") }}</span><h2>Förslag från AI</h2><span class="del-status">{% if godk_vantande %}<span class="badge badge-varning">{{ godk_vantande | length }} väntar på ditt godkännande</span>{% else %}<span class="badge">Inga förslag</span>{% endif %}</span></summary>
 <section class="backup-inre" id="godkannanden">
 {% for g in godk_vantande %}
 <div class="godkannande">
@@ -45,7 +45,7 @@
 </details>
 {% endif %}
 <details class="installning backup-del" id="del-laget">
-<summary><h2>Läget just nu</h2><span class="del-status">{% if not o.installningar.backup_mapp.varde %}<span class="badge badge-varning">Kom igång</span>{% elif not o.varningar %}<span class="badge badge-ok">Allt är i ordning</span>{% else %}<span class="badge badge-varning">{{ o.varningar | length }} {{ "sak" if o.varningar | length == 1 else "saker" }} att åtgärda</span>{% endif %}</span></summary>
+<summary><span class="del-ikon">{{ ikon("puls") }}</span><h2>Läget just nu</h2><span class="del-status">{% if not o.installningar.backup_mapp.varde %}<span class="badge badge-varning">Kom igång</span>{% elif not o.varningar %}<span class="badge badge-ok">Allt är i ordning</span>{% else %}<span class="badge badge-varning">{{ o.varningar | length }} {{ "sak" if o.varningar | length == 1 else "saker" }} att åtgärda</span>{% endif %}</span></summary>
 <section class="backup-inre" id="laget">
 {% set mapp = o.installningar.backup_mapp.varde %}
 {% if not mapp %}
@@ -82,7 +82,7 @@
 </details>
 
 <details class="installning backup-del" id="del-gor-nu"{% if visa_jobb %} open{% endif %}>
-<summary><h2>Gör nu</h2><span class="del-status">{% if o.aktivt_jobb %}<span class="badge">{{ o.aktivt_jobb.namn }} pågår</span>{% endif %}</span></summary>
+<summary><span class="del-ikon">{{ ikon("spela") }}</span><h2>Gör nu</h2><span class="del-status">{% if o.aktivt_jobb %}<span class="badge">{{ o.aktivt_jobb.namn }} pågår</span>{% endif %}</span></summary>
 <section class="backup-inre gor-nu" id="gor-nu">
 {% if visa_jobb %}{% set j = visa_jobb %}{% include "_jobb.html" %}{% endif %}
 {% set jobbar_pa = o.aktivt_jobb is not none %}
@@ -153,7 +153,7 @@
 </details>
 
 <details class="installning backup-del" id="del-kopior">
-<summary><h2>Kopior</h2><span class="del-status">{{ kopior | length }} {{ "kopia" if kopior | length == 1 else "kopior" }}{% if kopior %}, senast {{ kopior[0].tid | datum }}{% endif %}</span></summary>
+<summary><span class="del-ikon">{{ ikon("arkiv") }}</span><h2>Kopior</h2><span class="del-status">{{ kopior | length }} {{ "kopia" if kopior | length == 1 else "kopior" }}{% if kopior %}, senast {{ kopior[0].tid | datum }}{% endif %}</span></summary>
 <section class="backup-inre" id="kopior">
 {% if kopior %}
 <ul class="kopialista">
@@ -206,7 +206,7 @@
 </details>
 
 <details class="installning backup-del" id="del-exporter">
-<summary><h2>Exporter och arkivpaket</h2><span class="del-status">{{ exporter | length }} st.</span></summary>
+<summary><span class="del-ikon">{{ ikon("ladda_ner") }}</span><h2>Exporter och arkivpaket</h2><span class="del-status">{{ exporter | length }} st.</span></summary>
 <section class="backup-inre" id="exporter">
 {% if exporter %}
 <table class="staplad">
@@ -258,7 +258,7 @@
 </details>
 
 <details class="installning backup-del" id="del-backup-installningar">
-<summary><h2>Inställningar</h2></summary>
+<summary><span class="del-ikon">{{ ikon("installningar") }}</span><h2>Inställningar</h2></summary>
 <section class="backup-inre" id="backup-installningar">
 <form data-autospara hx-post="/api/sakerhetskopia/installning" hx-trigger="change, keyup delay:800ms from:input[type=text]" hx-target="#sparat-backup" hx-disabled-elt="button">
 <span id="sparat-backup" class="sparat" role="status" aria-live="polite"></span>

@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_hjalp.html" import hjalp %}
 {% from "_steg.html" import stegrad %}
+{% from "_ikoner.html" import ikon %}
 {% block title %}Skapa - Autodiarium{% endblock %}
 {% block heading %}Skapa{% endblock %}
 {% block content %}
@@ -63,12 +64,14 @@
 {% elif minns("skapa-begaran") %}{% set oppen = "begaran" %}
 {% else %}{% set oppen = "filer" %}{% endif %}
 <h2 class="skapa-fraga">Vad vill du lägga in?</h2>
+<p class="skapa-under">Välj det som passar. De andra stängs, och du kan byta när du vill.</p>
 
 <details class="kort fallbar fas-ram fas-in skapa-del" id="steg1" name="skapa" data-minns="skapa-filer"{% if oppen == "filer" %} open{% endif %}>
-<summary><span class="sum-rubrik">Filer</span><span class="kort-om">Brev, mejl eller papper som har kommit in, eller något som skolan har skrivit.</span></summary>
+<summary><span class="del-ikon">{{ ikon("ladda_upp") }}</span><span class="sum-rubrik">Filer</span><span class="kort-om">Brev, mejl eller papper som har kommit in, eller något som skolan har skrivit.</span></summary>
 {{ stegrad(["Lägg till", "Granska"], 1, "Steg") }}
 <form hx-post="/api/skapa/filer" hx-encoding="multipart/form-data" hx-disabled-elt="button" data-kraver-inmatning>
     <label class="slapp" for="skapa-filer" id="slapp">
+        <span class="slapp-ikon">{{ ikon("ladda_upp") }}</span>
         <strong>Dra filerna hit</strong> eller klicka och välj dem.<br>
         <small>Du kan välja många filer på en gång (högst {{ max_filer }}). Alla filtyper sparas.</small>
         <input type="file" id="skapa-filer" name="filer" multiple required>
@@ -108,7 +111,7 @@
 </details>
 
 <details class="kort fallbar fas-ram fas-in skapa-del" id="anteckning" name="skapa" data-minns="skapa-anteckning"{% if oppen == "anteckning" %} open{% endif %}>
-<summary><span class="sum-rubrik">Tjänsteanteckning</span><span class="kort-om">Det viktiga från ett samtal, ett möte eller ett besök. Den blir en handling som skolan har skrivit.</span></summary>
+<summary><span class="del-ikon">{{ ikon("anteckning") }}</span><span class="sum-rubrik">Tjänsteanteckning</span><span class="kort-om">Det viktiga från ett samtal, ett möte eller ett besök. Den blir en handling som skolan har skrivit.</span></summary>
 <form hx-post="/api/skapa/anteckning" hx-disabled-elt="button" data-kraver-inmatning>
     <div class="form-row"><label for="ant-typ">Vad gäller det?</label>
         <select id="ant-typ" name="typ">{% for k, t in anteckningar.items() %}<option value="{{ k }}">{{ t }}</option>{% endfor %}</select></div>
@@ -125,7 +128,7 @@
 </details>
 
 <details class="kort fallbar fas-ram fas-samla skapa-del" id="nytt-arende" name="skapa" data-minns="skapa-arende"{% if oppen == "arende" %} open{% endif %}>
-<summary><span class="sum-rubrik">Nytt ärende</span><span class="kort-om">Samlar allt som hör till en sak, till exempel en anmälan och det som sedan händer.</span></summary>
+<summary><span class="del-ikon">{{ ikon("mapp") }}</span><span class="sum-rubrik">Nytt ärende</span><span class="kort-om">Samlar allt som hör till en sak, till exempel en anmälan och det som sedan händer.</span></summary>
 <form hx-post="/api/arenden" hx-disabled-elt="button" data-kraver-inmatning>
     <div class="form-row"><label for="nytt-arende-rubrik">Rubrik (högst 80 tecken, inga namn)</label>
         <input type="text" id="nytt-arende-rubrik" name="rubrik" data-formulera="arende_rubrik" maxlength="80" required autocomplete="off"></div>
@@ -139,7 +142,7 @@
 </details>
 
 <details class="kort fallbar fas-ram fas-in skapa-del" id="ny-begaran" name="skapa" data-minns="skapa-begaran"{% if oppen == "begaran" %} open{% endif %}>
-<summary><span class="sum-rubrik">Begäran om handlingar</span><span class="kort-om">Någon vill ta del av handlingar och frågade per telefon, vid ett besök eller i ett brev.</span></summary>
+<summary><span class="del-ikon">{{ ikon("begaran") }}</span><span class="sum-rubrik">Begäran om handlingar</span><span class="kort-om">Någon vill ta del av handlingar och frågade per telefon, vid ett besök eller i ett brev.</span></summary>
 <p class="ledtext">Kom begäran med e-post? Öppna mejlet i diariet och välj Starta begäran.</p>
 <form hx-post="/api/begaran" hx-disabled-elt="button" data-kraver-inmatning>
     <div class="form-row">

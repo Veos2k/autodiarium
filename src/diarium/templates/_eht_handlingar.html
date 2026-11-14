@@ -1,3 +1,4 @@
+{% from "_ikoner.html" import ikon %}
 {# Filer och anteckningar i ett ärende i EHT: elevärendet (eht_arende.html) och ett ärende som rektorn har bjudit in
    någon i elevhälsan till (eht_inbjuden.html, användaren 2026-11-03). Kräver arende, oppet, handlingar, anteckningar,
    riktningar och idag. #}
@@ -30,7 +31,7 @@
 </details>
 {% endif %}
 {% else %}
-<p class="tom-text">Inga filer eller anteckningar i ärendet{% if oppet %} än{% endif %}.</p>
+<p class="tom-text tom-ruta">Inga filer eller anteckningar i ärendet{% if oppet %} än{% endif %}.</p>
 {% endif %}
 {% if oppet %}
 <details class="lagg-till-del">
@@ -57,6 +58,7 @@
 <summary>Lägg till en fil</summary>
 <form hx-post="/api/eht/arenden/{{ arende.id }}/fil" hx-encoding="multipart/form-data" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
     <label class="slapp" for="eht-fil">
+        <span class="slapp-ikon">{{ ikon("ladda_upp") }}</span>
         <strong>Dra filen hit</strong> eller klicka och välj den.<br>
         <small>Till exempel en plan, ett protokoll eller ett brev. Alla filtyper sparas.</small>
         <input type="file" id="eht-fil" name="fil" required>

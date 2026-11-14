@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_ikoner.html" import ikon %}
 {% block title %}Mitt konto - Autodiarium{% endblock %}
 {% block heading %}Mitt konto{% endblock %}
 {% block content %}
@@ -12,7 +13,7 @@
 
 {% if notiser.visas %}
 <details class="installning" id="notiser">
-<summary><h2>E-post när något väntar</h2><span class="kort-om">{{ "På" if notiser.ny or notiser.paminn else "Av" }}</span></summary>
+<summary><span class="del-ikon">{{ ikon("ringklocka") }}</span><h2>E-post när något väntar</h2><span class="kort-om">{{ "På" if notiser.ny or notiser.paminn else "Av" }}</span></summary>
 <p>Autodiarium kan mejla dig när något nytt väntar på dig, och påminna dig varje morgon om det som är försenat.
     Mejlet säger bara hur många saker det gäller och i vilket steg. Inga namn eller rubriker står i mejlet.</p>
 {% if notiser.adress %}<p class="ledtext">Mejlen går till <strong>{{ notiser.adress }}</strong>.</p>
@@ -30,7 +31,7 @@
 {% endif %}
 
 <details class="installning" id="utseende">
-<summary><h2>Utseende</h2></summary>
+<summary><span class="del-ikon">{{ ikon("palett") }}</span><h2>Utseende</h2></summary>
 <p>Välj hur diariet ska se ut för dig. Valet sparas på ditt konto.</p>
 <form data-autospara hx-post="/api/konto/tema" data-kraver-inmatning hx-trigger="change" hx-target="#sparat-konto-tema">
     <span id="sparat-konto-tema" class="sparat" role="status" aria-live="polite"></span>
@@ -59,7 +60,7 @@
 </details>
 
 <details class="installning" id="rorelse">
-<summary><h2>Rörelse</h2></summary>
+<summary><span class="del-ikon">{{ ikon("rorelse") }}</span><h2>Rörelse</h2></summary>
 <p>Temabilden rör sig alltid på inloggningssidan. På de andra sidorna står den still, utom i Enhörning. Rörelsen tar
     datorkraft, så välj den bara om din dator är snabb. Har du valt minskad rörelse i datorn står bilden alltid still.</p>
 <form data-autospara hx-post="/api/konto/rorelse" data-kraver-inmatning hx-trigger="change" hx-target="#sparat-konto-rorelse">
@@ -80,7 +81,7 @@
 </details>
 
 <details class="installning" id="datum">
-<summary><h2>Datum</h2></summary>
+<summary><span class="del-ikon">{{ ikon("kalender") }}</span><h2>Datum</h2></summary>
 <p>Välj hur datum visas. Standard är svenskt datum, till exempel 2026-09-25. Datumfält som du fyller i visas ändå på webbläsarens språk.</p>
 <form data-autospara hx-post="/api/konto/datumformat" data-kraver-inmatning hx-trigger="change" hx-target="#sparat-konto-datum">
     <span id="sparat-konto-datum" class="sparat" role="status" aria-live="polite"></span>
@@ -108,7 +109,7 @@
 </details>
 
 <details class="installning" id="losenord">
-<summary><h2>Lösenord</h2></summary>
+<summary><span class="del-ikon">{{ ikon("las") }}</span><h2>Lösenord</h2></summary>
 {# S5b (docs/plan/2026-11-13_sex_beslut.md): lösenordet är sex slumpade ord och visas en gång (regeln 2026-10-12). #}
 {% if not har_losen %}<p>Ditt konto har inget lösenord. Du loggar in på ett annat sätt. Behöver du ett lösenord: be systemadministratören om en länk.</p>
 {% else %}<p>Vill du ha ett nytt lösenord? Skriv ditt nuvarande lösenord. Du får sex nya ord, som visas en gång. Andra inloggningar avslutas.</p>
@@ -123,7 +124,7 @@
 </details>
 
 <details class="installning" id="inloggningar">
-<summary><h2>Inloggningar</h2></summary>
+<summary><span class="del-ikon">{{ ikon("skarm") }}</span><h2>Inloggningar</h2></summary>
 <p>Har du loggat in på en annan dator och glömt att logga ut? Då kan du logga ut överallt.</p>
 <form hx-post="/api/konto/loggut-overallt">
     <button type="submit" class="fara">Logga ut på alla enheter</button>

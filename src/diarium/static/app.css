@@ -476,8 +476,7 @@ details.sok-fler form { margin-top: .75rem; }
 /* Släpp filer här */
 .slapp { display: block; border: 2px dashed var(--border-strong); border-radius: var(--radie); padding: 1.5rem;
          text-align: center; background: var(--surface-2); cursor: pointer; margin-bottom: .75rem; }
-.slapp.over { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 8%, var(--surface)); }
-.slapp input[type=file] { display: block; margin: .75rem auto 0; max-width: 100%; }
+.slapp input[type=file] { max-width: 100%; }
 .fillista { margin: 0 0 1rem; padding-left: 1.2rem; }
 .fillista small { color: var(--muted); }
 fieldset.form-row { border: 0; padding: 0; margin: 0 0 1rem; }
@@ -1792,7 +1791,7 @@ button[data-skickar].htmx-request::after, form.htmx-request button[data-skickar]
 .kod-inlogg button.sekundar { width: 100%; }
 
 /* Begäran: vad den gäller, först och hopfälld (2026-10-15). */
-details.kort.fallbar.begaran-vad > summary { display: block; }
+details.kort.fallbar.begaran-vad > summary:not(:has(> .del-ikon)) { display: block; }
 details.kort.fallbar.begaran-vad > summary h2 { display: inline; }
 details.begaran-vad .begaran-kort { display: block; margin: .35rem 0 0 1rem; color: var(--text); max-width: 60rem; }
 details.begaran-vad .begaran-mer { display: block; margin: .3rem 0 0 1rem; color: var(--primary); font-size: .9rem; }
@@ -2859,5 +2858,80 @@ details.skapa-del > ol.steg { margin: 0 0 1rem; }
 /* Frågorna om filerna och stegraden syns först när filerna är valda. Utan :has syns allt direkt, som förut. */
 .skapa-del:has(#skapa-filer:invalid) :is(.efter-filer, ol.steg) { display: none; }
 .skapa-andra { margin: .75rem 0 0; color: var(--muted); }
-details.skapa-del > summary { flex-wrap: wrap; }
-@media (max-width: 640px) { details.skapa-del > summary .kort-om { flex-basis: 100%; margin: .2rem 0 0 1.1rem; } }
+
+/* Utseende på hela webbplatsen (användaren 2026-11-14, docs/plan/2026-11-14_utseende.md, regler F1–F6).
+   --ton är delens färg: färgen för delens steg (--fas-farg), annars textens färg (en del utan steg är grå, F2).
+   Allt inne i en del får delens färg (F3). Statusfärgerna används inte här (F4). */
+details, section, .slapp, .del-ikon, .slapp-ikon { --ton: var(--fas-farg, var(--text)); }
+.del-ikon { flex: none; display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: calc(var(--radie) * .8);
+  color: var(--ton); background: color-mix(in srgb, var(--ton) 11%, var(--surface)); }
+.del-ikon .ikon-svg { width: 1.4rem; height: 1.4rem; }
+
+/* U1: rubrikraden i en utfällbar del. Ikonen till vänster, rubriken och beskrivningen under varandra och mitt för
+   ikonen, pilen till höger. Ikonen och pilen står utanför flödet, så att texten alltid hamnar i mitten. */
+details:is(.kort, .installning) > summary:has(> .del-ikon) { --px: 1.1rem; --py: .85rem; --ik: 2.6rem;
+  position: relative; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 0;
+  width: auto; max-width: none; min-height: calc(var(--ik) + 2 * var(--py));
+  padding: var(--py) calc(var(--px) + 1.75rem) var(--py) calc(var(--px) + var(--ik) + 1rem); }
+details:is(.kort, .installning) > summary:has(> .del-ikon) > .del-ikon { position: absolute; left: var(--px); top: 50%;
+  translate: 0 -50%; width: var(--ik); height: var(--ik); }
+details:is(.kort, .installning) > summary:has(> .del-ikon)::before { display: none; }
+details:is(.kort, .installning) > summary:has(> .del-ikon)::after { content: ""; position: absolute; right: calc(var(--px) + .3rem);
+  top: 50%; width: .55rem; height: .55rem; margin-top: -.35rem; border: solid var(--muted); border-width: 0 2px 2px 0;
+  rotate: -45deg; transition: rotate .15s; }
+details:is(.kort, .installning)[open] > summary:has(> .del-ikon)::after { rotate: 45deg; }
+details:is(.kort, .installning) > summary:has(> .del-ikon) > * { flex: none; max-width: 100%; }
+details:is(.kort, .installning) > summary:has(> .del-ikon) :is(h2, h3, .sum-rubrik) { display: block; margin: 0; flex: none; }
+details:is(.kort, .installning) > summary:has(> .del-ikon) > :is(.kort-om, .begaran-meta, .del-status, .eht-fall-tal) {
+  display: block; margin: .15rem 0 0; font-size: .9rem; color: var(--muted); font-weight: 400; }
+details:is(.kort, .installning) > summary:has(> .del-ikon) > .eht-fall-tal { display: flex; width: auto; margin-left: 0; }
+/* Kortet: rubrikraden går ut till kanten, så att tonen fyller hela raden. */
+details.kort:has(> summary > .del-ikon) { padding: 0; }
+details.kort:has(> summary > .del-ikon) > summary { --px: 1.5rem; --py: 1rem; margin: 0; border-radius: calc(var(--radie) - 1px); }
+details.kort[open]:has(> summary > .del-ikon) > summary { margin-bottom: 1rem; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+details.kort:has(> summary > .del-ikon) > :not(summary) { margin-left: 1.5rem; margin-right: 1.5rem; }
+details.kort[open]:has(> summary > .del-ikon) { padding-bottom: 1.25rem; }
+details.kort:has(> summary > .del-ikon) > summary:hover { background: color-mix(in srgb, var(--ton) 5%, var(--surface)); }
+details:is(.kort, .installning):not([open]):has(> summary > .del-ikon) { transition: box-shadow .15s; }
+details:is(.kort, .installning):not([open]):has(> summary > .del-ikon):hover { box-shadow: 0 6px 18px color-mix(in srgb, var(--ton) 13%, transparent); }
+
+/* U2: den öppna delen har en svag ton överst i delens färg och en tunn linje under rubriken. */
+details:is(.kort:has(> summary > .del-ikon), .installning)[open] > summary {
+  background: linear-gradient(color-mix(in srgb, var(--ton) 8%, var(--surface)), color-mix(in srgb, var(--ton) 3%, var(--surface)));
+  border-bottom: 1px solid color-mix(in srgb, var(--ton) 16%, var(--border)); }
+details.installning[open] > summary { margin-bottom: .25rem; }
+
+/* U5: rubriken på ett kort (Idag) med samma ikonplatta, lite mindre. */
+:is(h2, h3):has(> .del-ikon) { display: flex; align-items: center; gap: .75rem; }
+:is(h2, h3) > .del-ikon { width: 2.3rem; height: 2.3rem; }
+:is(h2, h3) > .del-ikon .ikon-svg { width: 1.25rem; height: 1.25rem; }
+
+/* U3: tomma lägen i en lugn grå ruta med en liten inkorg. Grått, inte grönt: grönt betyder Skicka (F1, F4). */
+.tom-ruta { display: flex; align-items: center; gap: .65rem; padding: .8rem 1rem; margin: .25rem 0 0; border-radius: var(--radie);
+  background: color-mix(in srgb, var(--text) 4%, var(--surface)); color: var(--muted); font-size: .95rem; }
+.tom-ruta::before { content: ""; flex: none; width: 1.35rem; height: 1.35rem; background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 13l2.5-7.5A2 2 0 0 1 7.4 4h9.2a2 2 0 0 1 1.9 1.5L21 13'/%3E%3Cpath d='M3 13v5a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5h-5l-1.5 2.5h-5L8 13z'/%3E%3C/svg%3E") center / contain no-repeat; }
+
+/* U4: rutan för filer. En stor ikon och en yta i delens färg (F3). */
+.slapp { border-color: color-mix(in srgb, var(--ton) 35%, var(--border-strong)); background: color-mix(in srgb, var(--ton) 4%, var(--surface));
+  padding: 1.75rem 1rem; transition: background .15s, border-color .15s; }
+.slapp:hover, .slapp:focus-within, .slapp.over { border-color: var(--ton); background: color-mix(in srgb, var(--ton) 9%, var(--surface)); }
+.slapp strong { font-size: 1.05rem; }
+.slapp .filval { justify-content: center; margin-top: .9rem; }
+.slapp-ikon { display: grid; place-items: center; width: 3.4rem; height: 3.4rem; border-radius: 50%; margin: 0 auto .6rem;
+  color: var(--ton); background: color-mix(in srgb, var(--ton) 13%, var(--surface)); }
+.slapp-ikon .ikon-svg { width: 1.7rem; height: 1.7rem; }
+
+/* Skapa: delarna har ingen tjock kant till vänster. Ikonen visar steget. */
+.skapa-under { margin: -.4rem 0 1rem; color: var(--muted); }
+details.skapa-del { border-left-width: 1px; border-left-color: color-mix(in srgb, var(--ton) 25%, var(--border)); }
+details.skapa-del[open] { border-color: color-mix(in srgb, var(--ton) 35%, var(--border)); }
+details.kort.skapa-del > ol.steg.fasflode { margin-top: 0; }
+
+@media (max-width: 640px) {
+  details:is(.kort, .installning) > summary:has(> .del-ikon) { --px: 1rem; --py: .8rem; --ik: 2.3rem;
+    padding-left: calc(var(--px) + var(--ik) + .75rem); }
+  details.kort:has(> summary > .del-ikon) > :not(summary) { margin-left: 1rem; margin-right: 1rem; }
+  details.kort[open]:has(> summary > .del-ikon) { padding-bottom: 1rem; }
+  .del-ikon { width: 2.3rem; height: 2.3rem; }
+}

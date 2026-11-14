@@ -1,10 +1,11 @@
 {% extends "base.html" %}
+{% from "_ikoner.html" import ikon %}
 {% from "_hjalp.html" import hjalp %}
 {% block title %}Idag - Autodiarium{% endblock %}
 {% block heading %}Idag{% endblock %}
 {% block content %}
 <section class="kort" id="att-gora" aria-labelledby="att-gora-rubrik">
-<h2 id="att-gora-rubrik">Väntar på dig</h2>
+<h2 id="att-gora-rubrik"><span class="del-ikon">{{ ikon("inkorg") }}</span>Väntar på dig</h2>
 <p class="ledtext">Det som du ska göra, efter din roll och det som är tilldelat dig. Det som är mest bråttom står först. Allt annat som pågår på skolan står längre ned.</p>
 {% if user.sysadmin %}
 {# Systemadministratören: systemets punkter, inte registratorns lista (S5e, docs/plan/2026-11-13_sex_beslut.md). #}
@@ -61,7 +62,7 @@
 {% if huvudman_lista is not none %}
 {# Rektorn (användaren 2026-10-24 kväll, som Att granska): kränkningar att anmäla till huvudmannen. #}
 <section class="kort{% if not huvudman_lista %} tom{% endif %}" id="huvudman-kort" aria-labelledby="huvudman-kort-rubrik">
-<div class="rubrik-rad"><h2 id="huvudman-kort-rubrik">Att anmäla till huvudmannen</h2>{% if huvudman_lista %}<span class="antal">{{ huvudman_lista | length }} {{ "anmälan" if huvudman_lista | length == 1 else "anmälningar" }}</span>{% endif %}</div>
+<div class="rubrik-rad"><h2 id="huvudman-kort-rubrik"><span class="del-ikon">{{ ikon("skicka") }}</span>Att anmäla till huvudmannen</h2>{% if huvudman_lista %}<span class="antal">{{ huvudman_lista | length }} {{ "anmälan" if huvudman_lista | length == 1 else "anmälningar" }}</span>{% endif %}</div>
 {% if huvudman_lista %}
 <p class="ledtext">{% set n = huvudman_lista | selectattr("sort", "equalto", "Kränkning") | list | length %}{% if n %}Det finns {{ n }} {{ "kränkning" if n == 1 else "kränkningar" }} att anmäla till huvudmannen. {% endif %}Öppna ärendet, läs och klicka Skicka till huvudmannen. Huvudmannen får bara en länk, inga namn.</p>
 <table class="kortlista" id="huvudman-att-anmala" aria-labelledby="huvudman-kort-rubrik">
@@ -74,7 +75,7 @@
 </tbody>
 </table>
 {% else %}
-<p class="tom-text">Inget att anmäla just nu.</p>
+<p class="tom-text tom-ruta">Inget att anmäla just nu.</p>
 {% endif %}
 </section>
 {% endif %}
@@ -82,7 +83,7 @@
 {# Planering: vad som ska göras, när, och var man gör det. En rad per sak (användaren 2026-10-22: förut svårt att
    se vilka dokument det gällde och hur försenat något var). Styrdokumenten finns som rader i kalendariet. #}
 <section class="kort planering" id="planering" aria-labelledby="planering-rubrik">
-<div class="rubrik-rad"><h2 id="planering-rubrik">Kalendarium</h2>{% if kalender %}<span class="antal">{{ kalender | length }} {{ "sak" if kalender | length == 1 else "saker" }} att göra</span>{% endif %}</div>
+<div class="rubrik-rad"><h2 id="planering-rubrik"><span class="del-ikon">{{ ikon("kalender") }}</span>Kalendarium</h2>{% if kalender %}<span class="antal">{{ kalender | length }} {{ "sak" if kalender | length == 1 else "saker" }} att göra</span>{% endif %}</div>
 {% if kalender %}
 <div id="kalender-snart">
 <table class="kortlista planering-tabell" aria-labelledby="planering-rubrik">
@@ -111,7 +112,7 @@
 {% if user.roll == "ADMIN" %}
 <section class="kort fas-yta fas-in{% if not ogranskade %} tom{% endif %}" id="granska-kort" aria-labelledby="att-granska-rubrik">
 <p class="fas fas-in">Ta emot</p>
-<div class="rubrik-hjalp"><h2 id="att-granska-rubrik">Att granska</h2>{% if ogranskade %}{% call hjalp("granska-tips", "Hur granskar jag?") %}{% if not ogranskade|selectattr("ai_sakerhet")|list %}Öppna handlingarna en och en, kontrollera uppgifterna och godkänn. AI-stödet har inte föreslagit något för dem.{% else %}AI-stödet har föreslagit uppgifter för de här handlingarna. Färgen visar hur noga du behöver granska: <span class="sakerhet sakerhet-GRON">Grön</span> AI-stödet var säkert, <span class="sakerhet sakerhet-GUL">Gul</span> kontrollera det som står på handlingen, <span class="sakerhet sakerhet-ROD">Röd</span> granska noga. De gröna är redan markerade. Titta igenom dem och klicka <strong>Godkänn markerade</strong>. Gula och röda öppnar du och kontrollerar en och en.{% endif %}{% endcall %}{% endif %}</div>
+<div class="rubrik-hjalp"><h2 id="att-granska-rubrik"><span class="del-ikon">{{ ikon("oga") }}</span>Att granska</h2>{% if ogranskade %}{% call hjalp("granska-tips", "Hur granskar jag?") %}{% if not ogranskade|selectattr("ai_sakerhet")|list %}Öppna handlingarna en och en, kontrollera uppgifterna och godkänn. AI-stödet har inte föreslagit något för dem.{% else %}AI-stödet har föreslagit uppgifter för de här handlingarna. Färgen visar hur noga du behöver granska: <span class="sakerhet sakerhet-GRON">Grön</span> AI-stödet var säkert, <span class="sakerhet sakerhet-GUL">Gul</span> kontrollera det som står på handlingen, <span class="sakerhet sakerhet-ROD">Röd</span> granska noga. De gröna är redan markerade. Titta igenom dem och klicka <strong>Godkänn markerade</strong>. Gula och röda öppnar du och kontrollerar en och en.{% endif %}{% endcall %}{% endif %}</div>
 {% if auto_godkann_antal is not none %}<p class="ledtext" id="auto-godkann-rad">Automatiskt godkännande är på: AI-stödets förslag godkänns direkt. {% if auto_godkann_antal %}<a href="/sok?granskning=auto">{{ auto_godkann_antal }} {{ "handling" if auto_godkann_antal == 1 else "handlingar" }}</a> har ingen människa granskat än. De syns inte i det öppna diariet förrän du har granskat dem.{% endif %} <a href="/installningar#auto-godkann">Ändra</a></p>{% endif %}
 {% if ai_ko %}
 {# Kön som väntar på AI-stödets förslag. Då syns ett stopp i AI-stödet direkt (användaren 2026-11-09). #}
@@ -153,7 +154,7 @@ Du kan fylla i uppgifterna själv genom att öppna handlingen.</p>
     <button type="submit">Godkänn markerade</button>
 </form>
 {% else %}
-<p class="tom-text">Inget att granska just nu.</p>
+<p class="tom-text tom-ruta">Inget att granska just nu.</p>
 {% endif %}
 </section>
 {% endif %}
@@ -165,7 +166,7 @@ Du kan fylla i uppgifterna själv genom att öppna handlingen.</p>
 {% if rattelser and user.roll == "ADMIN" %}
 <section class="kort fas-yta fas-in" aria-labelledby="rattelser">
 <p class="fas fas-in">Ta emot</p>
-<h2 id="rattelser">Rättelser att godkänna</h2>
+<h2 id="rattelser"><span class="del-ikon">{{ ikon("penna") }}</span>Rättelser att godkänna</h2>
 <ul class="lista">
 {% for r in rattelser %}
     <li><a href="/handlingar/{{ r.handling_id }}#rattelser">{{ r.beskrivning or ("Handling " ~ r.handling_id) }}</a>:
@@ -178,7 +179,7 @@ Du kan fylla i uppgifterna själv genom att öppna handlingen.</p>
 {% if taggforslag and user.roll == "ADMIN" %}
 <section class="kort fas-yta fas-in" aria-labelledby="taggar">
 <p class="fas fas-in">Ta emot</p>
-<h2 id="taggar">Nya taggar att godkänna</h2>
+<h2 id="taggar"><span class="del-ikon">{{ ikon("tagg") }}</span>Nya taggar att godkänna</h2>
 <p>Godkänn bara allmänna ord som inte pekar ut en person. Liknar förslaget en tagg som redan finns: avslå det. När du godkänner en tagg får handlingarna under <strong>Får taggen</strong> den.</p>
 <table id="taggforslag" class="staplad">
     <thead><tr><th scope="col">Tagg</th><th scope="col">Grupp</th><th scope="col">AI:ns motivering</th><th scope="col">Får taggen</th><th scope="col">Åtgärd</th></tr></thead>

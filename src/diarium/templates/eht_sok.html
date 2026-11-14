@@ -71,7 +71,7 @@
     </tbody>
 </table></div>
 {% else %}
-<p class="tom-text">{{ "Inga ärenden matchar sökningen." if sokt else "Inga elevärenden än." }}</p>
+<p class="tom-text tom-ruta">{{ "Inga ärenden matchar sökningen." if sokt else "Inga elevärenden än." }}</p>
 {% endif %}
 </section>
 
@@ -92,7 +92,7 @@
     </tbody>
 </table></div>
 {% else %}
-<p class="tom-text">Inga handlingar matchar sökningen.</p>
+<p class="tom-text tom-ruta">Inga handlingar matchar sökningen.</p>
 {% endif %}
 </section>
 {% endif %}
@@ -115,9 +115,9 @@
     </tbody>
 </table></div>
 {% elif har_register %}
-<p class="tom-text">Ingen i registret matchar sökningen.</p>
+<p class="tom-text tom-ruta">Ingen i registret matchar sökningen.</p>
 {% else %}
-<p class="tom-text">Skolregistret är tomt. Systemadministratören hämtar elever och personal från Google Workspace under Inställningar.</p>
+<p class="tom-text tom-ruta">Skolregistret är tomt. Systemadministratören hämtar elever och personal från Google Workspace under Inställningar.</p>
 {% endif %}
 </section>
 {% elif klasser %}

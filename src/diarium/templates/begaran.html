@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_tillbaka.html" import tillbaka_lank %}
 {% from "_sokfilter.html" import sokfilter %}
-{% from "_ikoner.html" import tabort_knapp %}
+{% from "_ikoner.html" import tabort_knapp, ikon %}
 {% from "_hjalp.html" import hjalp %}
 {# Ärendets nummer, inte begärans interna nummer (användaren 2026-10-09: en begäran är ett ärende av typen Begäran). #}
 {% block title %}Begäran {{ b.arende_nr or b.id }} - Autodiarium{% endblock %}
@@ -148,7 +148,7 @@
 {# Vad begäran gäller står först, hopfälld till en kort sammanfattning. Hela brevet fälls ut med ett klick,
    och sidan minns valet (användaren 2026-10-15: förr låg texten långt ned och man fick rulla fram och tillbaka). #}
 <details class="kort fallbar begaran-vad" id="begaran-text" data-minns>
-<summary><h2>Vad begär personen?</h2>
+<summary><span class="del-ikon">{{ ikon("begaran") }}</span><h2>Vad begär personen?</h2>
 <p class="begaran-kort">{% if b.begaran_text %}{{ b.begaran_text | truncate(240, true, " …") }}{% else %}Ingen sammanfattning ännu. Fäll ut för att läsa hela begäran.{% endif %}</p>
 <span class="begaran-mer" aria-hidden="true">Visa hela begäran</span></summary>
 {% if kalla %}
@@ -558,7 +558,7 @@ Sidan uppdateras själv när AI-stödet är klart.</p>
    är där: att någon har fått begäran att ta hand om betyder inte att den är skickad till prövning (2026-11-12). #}
 {% if b.nu != "samla" and (b.sokning_intygad_at or (b.tilldelad_id and not b.tillbaka_at)) %}
 <details class="kort fallbar" id="tillbaka">
-<summary><h2>Tillbaka till Samla handlingar</h2><span class="kort-om">Stämmer något inte i listan? Skicka tillbaka begäran och ändra listan.</span></summary>
+<summary><span class="del-ikon">{{ ikon("tillbaka") }}</span><h2>Tillbaka till Samla handlingar</h2><span class="kort-om">Stämmer något inte i listan? Skicka tillbaka begäran och ändra listan.</span></summary>
 <form hx-post="/api/begaran/{{ b.id }}/tillbaka" hx-disabled-elt="button">
     <p><small>Sökintyget och vem som ska pröva tas bort. Listan kan ändras: ta bort, lägg till eller maska om. Sedan intygas sökningen igen.</small></p>
     <div class="form-row">
@@ -570,7 +570,7 @@ Sidan uppdateras själv när AI-stödet är klart.</p>
 </details>
 {% else %}
 <details class="kort fallbar" id="registrering">
-<summary><h2>Ändra registreringen</h2><span class="kort-om">Vad som begärs, hur och när begäran kom in, och vilken typ den är.</span></summary>
+<summary><span class="del-ikon">{{ ikon("penna") }}</span><h2>Ändra registreringen</h2><span class="kort-om">Vad som begärs, hur och när begäran kom in, och vilken typ den är.</span></summary>
 <form hx-post="/api/begaran/{{ b.id }}/registrering" hx-disabled-elt="button" data-kraver-inmatning>
     <div class="form-row">
         <label for="reg-text">Vad begärs?</label>
@@ -600,7 +600,7 @@ Sidan uppdateras själv när AI-stödet är klart.</p>
 {% endif %}
 {# AI-stödet (eller någon) tog en handling för en begäran. Då makuleras begäran här (användaren 2026-10-09). #}
 <details class="kort fallbar ingen-begaran" id="ingen-begaran">
-<summary><h2>Det här är ingen begäran</h2><span class="kort-om">Registrerades den av misstag? Makulera den och avsluta ärendet.</span></summary>
+<summary><span class="del-ikon">{{ ikon("kryss") }}</span><h2>Det här är ingen begäran</h2><span class="kort-om">Registrerades den av misstag? Makulera den och avsluta ärendet.</span></summary>
 <form hx-post="/api/begaran/{{ b.id }}/ingen-begaran" hx-disabled-elt="button" data-kraver-inmatning
       hx-confirm="Makulera begäran som felregistrering och avsluta ärendet?">
     <p><small>Begäran makuleras och ärendet avslutas. Numret står kvar i diariet med anledningen.{% if b.kalla_handling_id %} Handlingen som togs för en begäran blir en vanlig handling igen, utan ärende. Du kommer till den och kan lägga den i rätt ärende.{% endif %}</small></p>
@@ -645,7 +645,7 @@ Sidan uppdateras själv när AI-stödet är klart.</p>
 <div id="sokande-kort">
 {# Behövs när svaret skickas. Annars stängd, med vem och hur i en rad under rubriken (regel U1 och L5). #}
 <details class="kort fallbar sokande-uppgifter" id="sokande"{% if b.nu == "skicka" or (ombud and not ombud.kontrollerad) %} open{% endif %}>
-<summary><h2>Uppgifter om den som begär</h2><span class="kort-om sammanfattning">{{ b.sokande or "Inget namn" }}{% if b.onskad_form %} · {{ ONSKAD_FORMER.get(b.onskad_form, "") | lower }}{% endif %}</span></summary>
+<summary><span class="del-ikon">{{ ikon("person") }}</span><h2>Uppgifter om den som begär</h2><span class="kort-om sammanfattning">{{ b.sokande or "Inget namn" }}{% if b.onskad_form %} · {{ ONSKAD_FORMER.get(b.onskad_form, "") | lower }}{% endif %}</span></summary>
 <p><small>Personen får vara anonym. Fråga inte vem hen är eller varför hen vill ha handlingarna. Fråga bara om det behövs för att pröva sekretessen eller för att kunna skicka svaret (29 kap. 16 c § skollagen). Fyll bara i det som personen själv har lämnat.</small></p>
 {% if kan_samla or (user.roll in ("ADMIN", "BESLUTSFATTARE") and b.kod != "EXPEDIERAD") %}
 {# Sparas direkt (fel hittat av användaren 2026-09-27: knappen Spara uppgifterna såg ut som ett steg man måste ta). #}
@@ -702,7 +702,7 @@ Sidan uppdateras själv när AI-stödet är klart.</p>
 {% if bakgrund %}
 {# Hopfälld med antal i rubriken: hjälp för sökningen, inte huvudsaken (regel N5). #}
 <details class="kort fallbar" id="bakgrund">
-<summary><h2>Tidigare kontakt med {{ adress }}</h2> <span class="begaran-meta">{{ bakgrund | length }} {{ "handling" if bakgrund | length == 1 else "handlingar" }}</span></summary>
+<summary><span class="del-ikon">{{ ikon("brev") }}</span><h2>Tidigare kontakt med {{ adress }}</h2> <span class="begaran-meta">{{ bakgrund | length }} {{ "handling" if bakgrund | length == 1 else "handlingar" }}</span></summary>
 <p class="hjalptext">Andra handlingar från eller till samma adress. De kan visa vem eller vad begäran gäller.</p>
 <div class="tabellram"><table>
     <thead><tr><th scope="col">Datum</th><th scope="col">Handling</th><th scope="col">Ärende</th><th scope="col">Sekretessmarkering</th><th scope="col"><span class="visually-hidden">Åtgärd</span></th></tr></thead>
@@ -726,7 +726,7 @@ Sidan uppdateras själv när AI-stödet är klart.</p>
 
 {% if b.kod == "NY" and kan_samla and b.arende_typ != "BEGARAN_GDPR" %}
 <details class="installning" id="diarieutdrag"{% if diarieutdrag %} open{% endif %}>
-<summary><h2>Vill personen ha hela diariet?</h2></summary>
+<summary><span class="del-ikon">{{ ikon("tabell") }}</span><h2>Vill personen ha hela diariet?</h2></summary>
 {% set du = diarieutdrag %}
 {% if not du %}
 <p>Lägg till ett diarieutdrag. Det lämnas ut som till vem som helst. Uppgifter som är dolda i diariet står som [sekretess].
@@ -755,7 +755,7 @@ Vänta med att lämna ut diarieutdraget. När AI-stödet är klart står det hä
 {% if arenden and b.kod == "NY" %}
 {% set ns_k = namespace(n=0) %}{% for a in arenden %}{% set ns_k.n = ns_k.n + a.saknas | length %}{% endfor %}
 <details class="kort fallbar" id="kontroll">
-<summary><h2>Finns allt med?</h2> <span class="begaran-meta"><span class="badge badge-varning">{{ ns_k.n }} {{ "handling" if ns_k.n == 1 else "handlingar" }} att kontrollera</span></span></summary>
+<summary><span class="del-ikon">{{ ikon("lista_bock") }}</span><h2>Finns allt med?</h2> <span class="begaran-meta"><span class="badge badge-varning">{{ ns_k.n }} {{ "handling" if ns_k.n == 1 else "handlingar" }} att kontrollera</span></span></summary>
 <p class="hjalptext">De här handlingarna ligger i samma ärende som en handling i begäran, men de är inte med. Kontrollera om de ska vara med.</p>
 {% for a in arenden %}
 <h3><a href="/arenden/{{ a.id }}">{{ a.arende_nr }}</a> {{ a.rubrik }}</h3>

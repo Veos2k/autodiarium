@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_tillbaka.html" import tillbaka_lank %}
-{% from "_ikoner.html" import tabort_knapp %}
+{% from "_ikoner.html" import tabort_knapp, ikon %}
 {% from "_hjalp.html" import hjalp %}
 {% block title %}Ärende {{ arende.arende_nr }} - Autodiarium{% endblock %}
 {% block heading %}Ärende {{ arende.arende_nr }}{% endblock %}
@@ -125,6 +125,7 @@
 <form hx-post="/api/skapa/filer" hx-encoding="multipart/form-data" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
     <input type="hidden" name="arende_id" value="{{ arende.id }}">
     <label class="slapp" for="skapa-filer" id="slapp">
+        <span class="slapp-ikon">{{ ikon("ladda_upp") }}</span>
         <strong>Dra filerna hit</strong> eller klicka och välj dem.<br>
         <small>Du kan välja många filer på en gång (högst {{ max_filer }}). Alla filtyper sparas.</small>
         <input type="file" id="skapa-filer" name="filer" multiple required>
@@ -345,7 +346,7 @@
 {% if user.roll in ("ADMIN", "BESLUTSFATTARE") and arende.typ_kod in arende_typer %}
 {# Rubriken och processen går att ändra (fel hittat av användaren 2026-09-27: en rubrik som blev fel gick inte att rätta). #}
 <details class="installning" id="uppgifter"{% if visa_uppgifter %} open{% endif %}>
-<summary><span class="sum-rubrik">Ändra rubrik och typ</span></summary>
+<summary><span class="del-ikon">{{ ikon("penna") }}</span><span class="sum-rubrik">Ändra rubrik och typ</span></summary>
 <section>
 <form hx-post="/api/arenden/{{ arende.id }}/uppgifter" hx-disabled-elt="button" data-kraver-inmatning data-spara-vid-andring>
     <div class="form-row">
@@ -368,7 +369,7 @@
    (användaren 2026-11-10). Bara ett ärende utan egen dokumentation (beslut B2 2026-11-11). Annars är knappen avstängd,
    och skälet står i text och som knappens titel (användaren 2026-11-11). #}
 <details class="installning" id="ta-bort-arende">
-<summary><span class="sum-rubrik">Ta bort ärendet</span></summary>
+<summary><span class="del-ikon">{{ ikon("papperskorg") }}</span><span class="sum-rubrik">Ta bort ärendet</span></summary>
 <section>
 {% if ta_bort_hinder %}
 <p>Ett ärende som skapades av misstag går att ta bort. Det här ärendet går inte att ta bort:</p>

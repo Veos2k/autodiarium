@@ -1,7 +1,8 @@
+{% from "_ikoner.html" import ikon %}
 {% if sedan_sist %}
 {# Hopfälld från början (användaren 2026-10-23); antalet står i rubriken. #}
 <details class="kort fallbar" id="sedan-sist">
-<summary><h2 id="sedan-sist-rubrik">Sedan sist</h2> <span class="begaran-meta">{{ sedan_sist | length }} {{ "händelse" if sedan_sist | length == 1 else "händelser" }}</span></summary>
+<summary><span class="del-ikon">{{ ikon("klocka") }}</span><h2 id="sedan-sist-rubrik">Sedan sist</h2> <span class="begaran-meta">{{ sedan_sist | length }} {{ "händelse" if sedan_sist | length == 1 else "händelser" }}</span></summary>
 <ul class="handelser">
 {% for n in sedan_sist[:10] %}
 <li>{% if n.lank %}<a href="{{ n.lank }}">{{ n.skal }}</a>{% else %}{{ n.skal }}{% endif %}<small class="handelse-tid">{{ n.ts | datum }}</small></li>
