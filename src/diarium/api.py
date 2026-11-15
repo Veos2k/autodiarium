@@ -2195,13 +2195,17 @@ def _klagomal_svar(text, arende_id=None, **data):
 
 @app.post("/api/klagomal/{arende_id}/falt")
 async def klagomal_falt(request: Request, arende_id: int):
-    """Uppgifterna om klagomålet: vad det gäller, enhet, årskurs, kanal och kontakt. Styrelsens fält (vem som bereder,
+    """Uppgifterna om klagomålet: vad det gäller, enhet, årskurs, kanal, kontakt och när det kom in (bara registratorn
+    och rektorn, D4). Styrelsens fält (vem som bereder,
     och när yttrandet ska vara inne) sparar inte rektorn."""
     from . import klagomal
     user = _klagomal_roll(request, *klagomal.ALLA)
     form = await request.form()
     if any(f in form for f in klagomal.STYRELSENS_FALT):
         _klagomal_roll(request, *klagomal.STYRELSE)
+    if "inkom_at" in form and user["roll"] not in klagomal.REKTOR:
+        # D4 (användaren 2026-11-15): datumet sätter registratorn, som datumet på en handling. Inte styrelsen.
+        raise HTTPException(403, "Datumet när klagomålet kom in sätter registratorn.")
     if user["roll"] == "HUVUDMAN" and any(f in form for f in ("vad", "enhet", "arskurs", "kanal", "kontakt")):
         # Huvudmannen ser skolans text tvättad, och ska inte kunna spara den tvättade texten över originalet
         # (användaren 2026-11-12). Skolan för in uppgifterna om klagomålet.
@@ -2213,6 +2217,11 @@ async def klagomal_falt(request: Request, arende_id: int):
                 if k in form}
         if "yttrande_senast" in form:
             falt["yttrande_senast"] = str(form.get("yttrande_senast", "")).strip()
+        if "inkom_at" in form:
+            ny = str(form.get("inkom_at", "")).strip()
+            # Formuläret skickar alltid datumet: bara ett ändrat datum räknas som satt för hand.
+            if ny != (klagomal.hamta(conn, arende_id)["inkom_at"] or "")[:10]:
+                falt["inkom_at"] = ny
         if "beredare_id" in form:
             val = str(form.get("beredare_id", "")).strip()
             if val and not val.isdecimal():

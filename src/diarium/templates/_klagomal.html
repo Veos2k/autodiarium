@@ -77,6 +77,11 @@ visas, så att inga namn står här. Det tar oftast någon minut. Ladda om sidan
         <input type="text" id="k-enhet" name="enhet" value="{{ k.enhet }}" maxlength="120"></div>
     <div class="form-row"><label for="k-arskurs">Årskurs</label>
         <input type="text" id="k-arskurs" name="arskurs" value="{{ k.arskurs }}" maxlength="40"></div>
+    {% if far_rektor %}
+    <div class="form-row"><label for="k-inkom">När kom klagomålet in?</label>
+        <input type="date" id="k-inkom" name="inkom_at" value="{{ (k.inkom_at or "")[:10] }}" max="{{ idag }}" required>
+        <small>Dagen när det kom till skolan eller till någon i styrelsen, också när det vidarebefordrades senare. Datumet hämtas från mejlet. Ändra det om det är fel.</small></div>
+    {% endif %}
     <div class="form-row"><label for="k-kanal">Hur kom klagomålet in?</label>
         <select id="k-kanal" name="kanal">{% for m in ("", "E-post", "Brev", "Webbformulär", "Telefon", "Möte") %}
             <option value="{{ m }}"{% if k.kanal == m %} selected{% endif %}>{{ m or "Välj" }}</option>{% endfor %}</select></div>

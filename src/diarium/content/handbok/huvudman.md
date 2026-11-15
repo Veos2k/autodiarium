@@ -49,6 +49,16 @@ Texten i klagomålet är kontrollerad av AI-stödet innan du ser den, så att in
 
 Rektorn gör aldrig styrelsens steg: klagomålet gäller rektorns skola. Registratorn eller rektorn avslutar klagomålet när styrelsen har beslutat och klaganden har fått beskedet.
 
+## Kom ett klagomål direkt till dig?
+
+Ibland mejlar någon ett klagomål direkt till dig, till exempel till ordföranden. Klagomålet har då kommit in till huvudmannen den dagen du fick det. Tiden för att bekräfta det räknas därifrån.
+
+1. **Vidarebefordra mejlet samma dag** till diariets adress. Skriv inte om texten och ta inte bort något: diariet ska ha klagomålet som det kom. Du kan också bifoga mejlet, då följer allt med.
+2. **Registratorn tar emot det** och gör ett klagomål av det. Datumet när du fick mejlet står i det vidarebefordrade mejlet, och Autodiarium hämtar det därifrån. Registratorn kan ändra datumet om det blev fel.
+3. **Klagomålet kommer till dig** under **Klagomål**, och du får ett mejl. Då kan du radera ditt eget exemplar.
+
+Fick du klagomålet på papper eller i ett samtal: lämna eller berätta det för registratorn samma dag, och säg vilken dag det kom.
+
 ## Personuppgiftsincidenter
 
 Huvudmannen är personuppgiftsansvarig. När skolan registrerar en personuppgiftsincident får du ett mejl med en länk. Längst ner på startsidan står incidenterna: när de registrerades, när 72 timmar har gått och om steget till IMY är gjort (anmälan, eller varför den inte behövs). Registratorn gör steget. Vad incidenten gäller står inte här, av hänsyn till sekretessen.

@@ -1,5 +1,6 @@
 """Intake: mottag bytes/.eml -> filer + oklassificerad handling i inkorg."""
 import email
+import email.message
 import email.utils
 import email.policy
 import io
@@ -10,7 +11,7 @@ import sys
 import json
 import zipfile
 import xml.etree.ElementTree as ET
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from html.parser import HTMLParser
 from html import unescape
 
@@ -635,6 +636,106 @@ def _rubrik(msg, namn):
         return None
 
 
+# Vidarebefordrade mejl (docs/plan/2026-11-15_huvudmannens_ansvar.md, D1 och D2, användaren 2026-11-15). En handling är
+# inkommen när den kom till en behörig befattningshavare (TF 2 kap. 9 §): datumet är originalets, inte vidarebefordrans.
+_VB_AMNE = re.compile(r"^\s*(fwd?|vb|vs|wg|tr|enc)\s*:", re.I)
+_VB_MARKOR = re.compile(r"(forwarded message|vidarebefordrat (meddelande|brev|e-?postmeddelande)|begin forwarded|"
+                        r"ursprungligt meddelande|original message)", re.I)
+_FRAN_RAD = re.compile(r"^[\s>*]*(från|from|fra)\s*:", re.I)
+_DATUM_RAD = re.compile(r"^[\s>*]*(skickat|datum|sent|date)\s*:\**\s*(.+?)\s*$", re.I)
+_MANADER = {"jan": 1, "feb": 2, "mar": 3, "apr": 4, "maj": 5, "may": 5, "jun": 6, "jul": 7, "aug": 8, "sep": 9,
+            "okt": 10, "oct": 10, "nov": 11, "dec": 12}
+
+
+def _datum_ur_text(text):
+    """Ett datum ur raden Skickat/Datum/Sent/Date i ett citerat mejlhuvud, på svenska eller engelska, eller None.
+    Utan tidszon gäller svensk tid."""
+    from zoneinfo import ZoneInfo
+    try:
+        d = email.utils.parsedate_to_datetime(text)
+        if d:
+            return d if d.tzinfo else d.replace(tzinfo=ZoneInfo("Europe/Stockholm"))
+    except (TypeError, ValueError, IndexError):
+        pass
+    t = text.lower()
+    tid = lambda rest: re.search(r"(\d{1,2})[:.](\d{2})(?:[:.]\d{2})?\s*(am|pm|fm|em)?", rest)
+    m = re.search(r"(\d{4})-(\d{1,2})-(\d{1,2})", t)
+    if m:
+        ar, man, dag, rest = int(m[1]), int(m[2]), int(m[3]), t[m.end():]
+    else:
+        m = (re.search(r"(\d{1,2})\.?\s+([a-zåäö]{3,})\.?,?\s+(\d{4})", t)
+             or re.search(r"([a-zåäö]{3,})\.?\s+(\d{1,2}),?\s+(\d{4})", t))
+        if not m:
+            return None
+        dag_forst = m[1].isdigit()
+        manad = _MANADER.get((m[2] if dag_forst else m[1])[:3])
+        if not manad:
+            return None
+        ar, man, dag, rest = int(m[3]), manad, int(m[1] if dag_forst else m[2]), t[m.end():]
+    k = tid(rest)
+    tim, minut = (int(k[1]), int(k[2])) if k else (12, 0)
+    if k and k[3] in ("pm", "em") and tim < 12:
+        tim += 12
+    if k and k[3] in ("am", "fm") and tim == 12:
+        tim = 0
+    try:
+        return datetime(ar, man, dag, tim, minut, tzinfo=ZoneInfo("Europe/Stockholm"))
+    except ValueError:
+        return None
+
+
+def originalets_datum(msg, data):
+    """(datum, vidarebefordrat) för ett mejl. vidarebefordrat är sant för ett bifogat mejl (message/rfc822), eller när
+    ämnet börjar med VB:/Fwd: eller texten har en markör för vidarebefordran. datum är originalets Date, eller None när
+    det inte går att läsa. Ett svar (Sv:/Re:) med citerad historik räknas inte: det nya i svaret kom in nu."""
+    for part in msg.walk():
+        if part.get_content_type() == "message/rfc822":
+            try:
+                inre = part.get_content()
+                d = inre.get("Date") if hasattr(inre, "get") else None
+                return (email.utils.parsedate_to_datetime(str(d)) if d else None), True
+            except (TypeError, ValueError, IndexError, KeyError) as e:
+                _varna("originalets_datum", e)
+                return None, True
+    text = ""
+    for part in msg.walk():
+        if part.get_content_type() == "text/plain" and not part.get_filename():
+            try:
+                text = part.get_content()
+                break
+            except Exception as e:
+                _varna("originalets_datum (text)", e)
+    if not text:
+        try:
+            from .ui import las_epost
+            text = las_epost(data)["text"] or ""
+        except Exception as e:
+            _varna("originalets_datum (html)", e)
+    marker = _VB_MARKOR.search(text)
+    if not (_VB_AMNE.match(str(msg.get("Subject") or "")) or marker):
+        return None, False
+    rader = text[marker.start() if marker else 0:].splitlines()
+    for i, rad in enumerate(rader):
+        if _FRAN_RAD.match(rad):
+            for nasta in rader[i + 1:i + 6]:
+                m = _DATUM_RAD.match(nasta)
+                if m:
+                    return _datum_ur_text(m[2]), True
+            break
+    return None, True
+
+
+def _kand_avsandare(conn, msg):
+    """Den som vidarebefordrade är en användare, eller har samma domän som diariets adress (mejlets mottagare)."""
+    fran = (email.utils.parseaddr(str(msg.get("From") or ""))[1] or "").lower()
+    till = [a.lower() for _, a in email.utils.getaddresses([str(msg.get("To") or "")]) if "@" in a]
+    if "@" not in fran:
+        return False
+    if any(a.split("@")[1] == fran.split("@")[1] for a in till):
+        return True
+    return bool(conn.execute("SELECT 1 FROM anvandare WHERE lower(epost) = ?", (fran,)).fetchone())
+
+
 def ingest(conn, store, data, ursprungsnamn="handling.eml", mime="application/eml",
            aktor=("SYSTEM", None), kanal=None, inkom=None):
     """Motta rådata, skapa filer och en oklassificerad handling.
@@ -680,6 +781,21 @@ def ingest(conn, store, data, ursprungsnamn="handling.eml", mime="application/em
         date_hdr = None
     if inkom:
         inkom_at, datum_osaker = inkom, 0
+    if msg is not None:
+        orig, vidare = originalets_datum(msg, data)
+        if vidare:
+            try:
+                bas = datetime.fromisoformat(inkom_at)
+                bas = bas if bas.tzinfo else bas.replace(tzinfo=timezone.utc)
+            except (TypeError, ValueError):
+                bas = datetime.now(timezone.utc)
+            if orig is not None and orig.tzinfo is None:
+                orig = orig.replace(tzinfo=timezone.utc)
+            if orig is not None and bas - timedelta(days=365) <= orig <= bas + timedelta(minutes=5):
+                inkom_at = orig.isoformat()
+                datum_osaker = 0 if _kand_avsandare(conn, msg) else 1
+            else:
+                datum_osaker = 1  # D2: vidarebefordrat, men originalets datum går inte att lita på
 
     if len(data) > MAX_MEJL:  # inget tak gav minnesbrist på stora mejl (slutgranskningen 2026-10-17)
         raise ValueError(f"Filen är för stor ({len(data) // 1_000_000} MB). Högst {MAX_MEJL // 1_000_000} MB.")
@@ -727,13 +843,17 @@ def ingest(conn, store, data, ursprungsnamn="handling.eml", mime="application/em
             for part in msg.walk():
                 if part.get_content_disposition() == "attachment":
                     bilaga_data = part.get_content()
+                    if isinstance(bilaga_data, email.message.Message):
+                        # Ett bifogat mejl (vidarebefordrat som bilaga) är ett Message, inte byte: spara det som .eml.
+                        bilaga_data = bilaga_data.as_bytes()
                     if isinstance(bilaga_data, str):
                         bilaga_data = bilaga_data.encode("utf-8")
                     bilaga_sha = store.write(bilaga_data)
 
                     # Extrahera text från bilaga (nu med fullt filtext-stöd)
                     bilaga_mine = part.get_content_type()
-                    bilaga_namn = part.get_filename() or "bilaga"
+                    bilaga_namn = part.get_filename() or (
+                        "bifogat-mejl.eml" if bilaga_mine == "message/rfc822" else "bilaga")
                     if not bilaga_mine or bilaga_mine == "application/octet-stream":
                         bilaga_mine = gissa_mime(bilaga_namn, bilaga_data)
                     bilaga_text = filtext(bilaga_data, bilaga_mine, bilaga_namn)

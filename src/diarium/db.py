@@ -443,7 +443,8 @@ CREATE TABLE IF NOT EXISTS klagomal (
     atgard_senast TEXT,                    -- sista dag för återrapporten när styrelsen har konstaterat en brist
     beslutsform TEXT CHECK(beslutsform IN ('SAMMANTRADE','DELEGATION')),
     beslut_protokoll TEXT,                 -- protokollet eller paragrafen, valfritt
-    beslut_av INTEGER REFERENCES anvandare(id)  -- den som förde in beslutet ("Införd av" när det inte är styrelsen)
+    beslut_av INTEGER REFERENCES anvandare(id),  -- den som förde in beslutet ("Införd av" när det inte är styrelsen)
+    inkom_satt_av INTEGER REFERENCES anvandare(id)  -- den som satte inkom_at för hand: datumet följer då inte handlingarna (D4)
 );
 
 -- De numrerade frågorna till rektor (a, b, c ... som i underlaget till styrelsen), med rektors svar.
@@ -1170,7 +1171,9 @@ def init_db(conn):
                      ("yttrande_text", "TEXT"), ("atgard_text", "TEXT"), ("atgard_kommentar", "TEXT"),
                      ("atgard_senast", "TEXT"),
                      ("beslutsform", "TEXT CHECK(beslutsform IN ('SAMMANTRADE','DELEGATION'))"),
-                     ("beslut_protokoll", "TEXT"), ("beslut_av", "INTEGER REFERENCES anvandare(id)")):
+                     ("beslut_protokoll", "TEXT"), ("beslut_av", "INTEGER REFERENCES anvandare(id)"),
+                     # D4 (2026-11-15): datumet som registratorn satte för hand.
+                     ("inkom_satt_av", "INTEGER REFERENCES anvandare(id)")):
         if kl_cols and kol not in kl_cols:
             conn.execute(f"ALTER TABLE klagomal ADD COLUMN {kol} {sql}")
     # Alias för huvudmannen (2026-11-12): de som redan är deltagare i ett ärende får sitt alias här, i den ordning de

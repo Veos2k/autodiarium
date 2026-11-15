@@ -119,8 +119,47 @@ def oppna(conn, arende_id, aktor=("SYSTEM", None), **falt):
             (arende_id, falt.get("vad", ""), falt.get("enhet", ""), falt.get("arskurs", ""), falt.get("kanal", ""),
              falt.get("kontakt", ""), falt.get("inkom_at") or a["oppnad_at"], nu))
         logg(conn, aktor[0], "CREATE", "klagomal", arende_id, efter=_logg_falt(falt), aktor_id=aktor[1])
+    if not falt.get("inkom_at"):
+        inkom_fran_handlingar(conn, arende_id)  # ett ärende som blev ett klagomål har redan sina handlingar (D3)
     till_styrelsen(conn, arende_id, "klagomal_nytt", "Ett klagomål till huvudmannen har kommit in")
     return hamta(conn, arende_id)
+
+
+def _tid(v):
+    """En tid ur databasen som en jämförbar tid (utan tidszon: svensk tid), eller None."""
+    from zoneinfo import ZoneInfo
+    try:
+        t = datetime.fromisoformat(str(v))
+    except (TypeError, ValueError):
+        return None
+    return t if t.tzinfo else t.replace(tzinfo=ZoneInfo("Europe/Stockholm"))
+
+
+def inkom_fran_handlingar(conn, arende_id):
+    """D3: klagomålets datum är det tidigaste datumet bland ärendets inkomna handlingar, så att ett mejl som en ledamot
+    vidarebefordrade räknas från originalet (TF 2 kap. 9 §). Det ändras aldrig när en människa har satt det
+    (inkom_satt_av). Utan inkomna handlingar står datumet kvar. Kanalen blir E-post om den är tom och en handling kom med mejl."""
+    k = conn.execute("SELECT inkom_at, kanal, inkom_satt_av FROM klagomal WHERE arende_id = ?", (arende_id,)).fetchone()
+    if k is None:
+        return
+    rader = conn.execute("SELECT inkom_at, kanal FROM handling WHERE arende_id = ? AND riktning = 'INKOMMEN' "
+                         "AND inkom_at IS NOT NULL AND gallrad_at IS NULL AND makulerad_at IS NULL",
+                         (arende_id,)).fetchall()
+    nya = {}
+    if k["inkom_satt_av"] is None:
+        tider = [(t, r["inkom_at"]) for r in rader if (t := _tid(r["inkom_at"])) is not None]
+        nu = _tid(k["inkom_at"])
+        if tider and (nu is None or min(tider)[0] != nu):
+            nya["inkom_at"] = min(tider)[1]
+    if not k["kanal"] and any(r["kanal"] == "MEJL" for r in rader):
+        nya["kanal"] = "E-post"
+    if nya:
+        with conn:
+            conn.execute("UPDATE klagomal SET " + ", ".join(f"{c} = ?" for c in nya) + " WHERE arende_id = ?",
+                         (*nya.values(), arende_id))
+            logg(conn, "SYSTEM", "UPDATE", "klagomal", arende_id,
+                 fore=json.dumps({c: k[c] for c in nya}, ensure_ascii=False), efter=json.dumps(nya, ensure_ascii=False),
+                 orsak="Datumet och kanalen från ärendets handlingar")
 
 
 def hamta(conn, arende_id):
@@ -187,6 +226,14 @@ def uppdatera(conn, arende_id, aktor=("ANVANDARE", None), **falt):
         return {}
     if "yttrande_senast" in nya:
         nya["yttrande_senast"] = _dag(nya["yttrande_senast"], "yttrande_senast")
+    if "inkom_at" in nya:
+        # D4: registratorn sätter datumet för hand. Det följer sedan inte ärendets handlingar.
+        nya["inkom_at"] = _dag(nya["inkom_at"], "inkom_at")
+        if not nya["inkom_at"]:
+            raise Fel("Skriv datumet när klagomålet kom in.", "inkom_at")
+        if nya["inkom_at"] > _nu().date().isoformat():
+            raise Fel("Datumet kan inte vara senare än i dag.", "inkom_at")
+        nya["inkom_satt_av"] = int(aktor[1]) if str(aktor[1] or "").isdecimal() else None
     if nya.get("beredare_id") is not None and not conn.execute(
             f"SELECT 1 FROM anvandare WHERE id = ? AND aktiv = 1 AND roll IN ({','.join('?' * len(BEREDARE_ROLLER))})",
             (nya["beredare_id"], *BEREDARE_ROLLER)).fetchone():

@@ -1479,6 +1479,14 @@ def handling_koppla(conn, handling_id, arende_id, aktor=("SYSTEM", None)):
         arende_bevaras_till_uppdatera(conn, arende_id)  # ärendet sparas lika länge som sina handlingar (2026-11-10)
         if fore and fore != arende_id:
             arende_bevaras_till_uppdatera(conn, fore)  # det gamla ärendet speglar också sina handlingar
+    _klagomal_datum(conn, arende_id)
+
+
+def _klagomal_datum(conn, arende_id):
+    """D3 (docs/plan/2026-11-15_huvudmannens_ansvar.md): ett klagomål får datumet från sina inkomna handlingar."""
+    if arende_id and conn.execute("SELECT 1 FROM arende WHERE id = ? AND typ = 'KLAGOMAL'", (arende_id,)).fetchone():
+        from . import klagomal
+        klagomal.inkom_fran_handlingar(conn, arende_id)
 
 
 def begaran_ingen(conn, begaran_id, skal, aktor=("ANVANDARE", None)):
@@ -2187,6 +2195,8 @@ def handling_andra(conn, handling_id, nya, aktor=("ANVANDARE", None), godkann_av
                          (godkann_av, stockholm_now().isoformat(), handling_id))
             logg(conn, aktor[0], "UPDATE", "handling", handling_id,
                  efter=json.dumps({"granskad_av": godkann_av}, ensure_ascii=False), aktor_id=aktor[1])
+    if spara and "datum" in andrat:
+        _klagomal_datum(conn, h["arende_id"])  # D3: registratorn rättade datumet på en handling i ett klagomål
     return andrat
 
 

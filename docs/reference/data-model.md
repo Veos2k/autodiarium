@@ -561,6 +561,7 @@ The process around a klagomål to the huvudman (skollagen 4 kap. 7–8 §§). On
 | `atgard_kommentar` | The board's reason when the report is not enough (`atgard_bedomd` with `RACKER_INTE`). The step goes back to the rektor |
 | `atgard_senast` | Last day for the report when the board found a fault (K3) |
 | `beslutsform`, `beslut_protokoll`, `beslut_av` | How the board decided (`SAMMANTRADE` or `DELEGATION`, as `huvudman_steg.beslutsform`), the minutes, and who entered the decision. The decision document says "Införd av" only when that was not the board (K4) |
+| `inkom_satt_av` | Who set `inkom_at` by hand (D4). Without it, `inkom_at` is the earliest date among the case's incoming documents, so a complaint that a board member forwarded counts from the original email (D3, `klagomal.inkom_fran_handlingar`) |
 
 ### `klagomal_fraga`
 

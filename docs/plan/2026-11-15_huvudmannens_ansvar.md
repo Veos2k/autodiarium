@@ -107,6 +107,29 @@ Inte ändrat: Fråga AI-knappen ligger över texten medan man rullar på en tele
 och sidan har plats under innehållet så att knappen aldrig täcker något längst ned. C12 och C9(3) följer beslut B4
 2026-11-11: styrelsen och registratorn får föra in rektorns steg i klagomål, med "Införd av".
 
+## Klagomål som kom direkt till en ledamot (användaren 2026-11-15)
+
+Ett klagomål kommer ibland med e-post direkt till ordföranden eller en annan ledamot. Användaren bestämde 2026-11-15:
+ledamoten vidarebefordrar mejlet till diariets adress samma dag. Datumet när originalet kom in står i det
+vidarebefordrade mejlets huvud, och det ska bli klagomålets datum. Registratorn ska kunna sätta och ändra datumet för
+hand. Handboken för styrelsen ska säga hur man gör. Ingen ny ärendetyp och ingen ruta: varje Klagomål går redan till
+styrelsen (`klagomal.oppna`).
+
+Varför datumet räknas från ledamoten (lagen): en handling är inkommen när den har kommit till myndigheten eller till
+en behörig befattningshavare (TF 2 kap. 9 §). Ordföranden är behörig att ta emot ett klagomål till huvudmannen. Tiden för
+kvittot (skollagen 4 kap. 8 §) ska därför inte börja när mejlet vidarebefordrades.
+
+| # | Regel |
+|---|---|
+| D1 | Intaget läser originalets datum i ett vidarebefordrat mejl: ett bifogat mejl (`message/rfc822`) eller ett citerat huvud ("Från:"/"From:" och sedan "Skickat:"/"Datum:"/"Sent:"/"Date:"), på svenska eller engelska. Det datumet blir handlingens `inkom_at`. Datumet godtas bara om det är före det vidarebefordrade mejlets datum och högst 365 dagar före |
+| D2 | Ett mejl som ser vidarebefordrat ut men där datumet inte går att läsa får `datum_osaker = 1`: registratorn ser "osäkert datum – kontrollera". Detsamma när den som vidarebefordrade varken har samma domän som diariets adress (mejlets mottagare) eller är en användare med den adressen: då kan originalet ha kommit till någon utanför skolan. Datumet är då originalets, men registratorn kontrollerar det |
+| D3 | När en inkommen handling kopplas till ett klagomål (`handling_koppla`), när ett ärende blir ett klagomål (`klagomal.oppna`) och när registratorn ändrar datumet på en handling i klagomålet, sätts klagomålets `inkom_at` till det tidigaste datumet bland ärendets inkomna handlingar (utan sådana står datumet kvar). Kanalen blir E-post om den är tom och handlingen kom med mejl |
+| D4 | Registratorn och beslutsfattaren (samma roller som ändrar en handlings datum) sätter klagomålets datum för hand i "Uppgifterna om klagomålet". Ett datum i framtiden ger 400. Styrelsen och revisorn får 403. Ett datum som en människa har satt (`klagomal.inkom_satt_av`) ändras aldrig av D3 |
+| D5 | Handboken för styrelsen har avsnittet "Kom ett klagomål direkt till dig?": vidarebefordra samma dag till diariet, skriv inte om texten, radera din kopia när klagomålet syns under Klagomål |
+
+Test: `tests/test_klagomal_datum.py` (röda före ändringen), via HTTP: ett vidarebefordrat mejl laddas upp, kopplas till ett
+klagomål, och datumet syns på ärendesidan.
+
 ## Läget
 
 - 2026-11-15 natt: planen skriven. HA1–HA5 byggs först.
@@ -127,3 +150,4 @@ och sidan har plats under innehållet så att knappen aldrig täcker något län
   säger inte att styrelsen beslutade). C12 och C9(3) följer beslut B4 2026-11-11 (alla tre får föra in kvittot och
   åtgärden).
 - 2026-11-15 kväll: K1–K6 byggda och prövade på en kopia av demon (:8201, inget skickat): yttrandet, beslutet med beslutsform, återrapporten, Räcker inte, mobilen. Test: `tests/test_klagomal_k.py` (röda före ändringen). full181: 1907 passed. Committat och driftsatt.
+- 2026-11-15 kväll: D1–D5 byggda. `intake.originalets_datum` (bifogat mejl eller citerat huvud, svenska och engelska), `klagomal.inkom_fran_handlingar` (från `handling_koppla`, `klagomal.oppna` och `handling_andra`), kolumnen `klagomal.inkom_satt_av`, fältet *När kom klagomålet in?* för registratorn och rektorn. Rättat på vägen: ett mejl som var bifogat i ett mejl gick inte att ta emot (intaget fick ett Message, inte byte). Handböckerna för styrelsen och registratorn. Test: `tests/test_klagomal_datum.py` (12, röda före ändringen).
