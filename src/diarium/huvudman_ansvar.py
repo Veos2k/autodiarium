@@ -1,0 +1,413 @@
+"""Huvudmannens ansvar: styrelsen begär en redovisning av rektorn, läser svaret och skriver sin bedömning
+(docs/plan/2026-11-15_huvudmannens_ansvar.md, HA1–HA5).
+
+Skollagen 6 kap. 10 a § ger huvudmannen skyldigheten att utreda och vidta åtgärder; rektorn gör arbetet. Här kontrollerar
+och följer styrelsen upp det, i stället för att "kontakta rektorn". Varje sak styrelsen gör blir en rad i huvudman_steg,
+en upprättad handling i ärendet, en rad i loggen utan namn och fritext, och en notis och ett mejl med bara en länk (R1).
+Styrelsen ser aldrig namn (H1): rektorns svar tvättas i två steg innan styrelsen ser det (H5). Ett alias som styrelsen
+skriver blir personens namn för rektorn och i handlingen (H9).
+"""
+import json
+import re
+
+from fastapi import HTTPException
+
+BEDOMNING = {"RACKER": "Räcker: utredningen och åtgärderna räcker",
+             "RACKER_INTE": "Räcker inte: mer behöver göras",
+             "BRIST": "Brist i verksamheten (skollagen 4 kap. 7 §)"}
+BESLUTSFORM = {"SAMMANTRADE": "Styrelsen beslutade på ett sammanträde", "DELEGATION": "Beslutat enligt delegation"}
+BEGARAN_DAGAR = 10  # förslag i formuläret; lagen säger "skyndsamt" (val (c) i planen)
+TEXT_MAX = 2000
+VANTAR = "Texten kontrolleras innan den visas."
+
+
+def _nu():
+    from .service import stockholm_now
+    return stockholm_now()
+
+
+def anmalan(conn, rid):
+    r = conn.execute("SELECT * FROM huvudman_anmalan WHERE id = ?", (rid,)).fetchone()
+    if not r:
+        raise HTTPException(404, "Anmälan finns inte.")
+    return dict(r)
+
+
+def _arende(conn, aid):
+    return dict(conn.execute("SELECT * FROM arende WHERE id = ?", (aid,)).fetchone())
+
+
+def alias_till_namn(conn, aid, text):
+    """Styrelsens text för skolan: varje alias för en person i ärendet (Elev 17, Elev A) blir personens namn (H9)."""
+    from . import eht_anonym
+    namn_for = {}
+    for namn, alias in eht_anonym.alias_karta(conn, aid).items():
+        if alias != "[namn]" and len(namn) > len(namn_for.get(alias, "")):
+            namn_for[alias] = namn
+    for alias in sorted(namn_for, key=len, reverse=True):
+        text = re.sub(r"(?<!\w)" + re.escape(alias) + r"(?!\w)", namn_for[alias], text)
+    return text
+
+
+def _handling(conn, user, arende, rubrik, md):
+    """En upprättad handling (PDF) i ärendet, med ärendets sekretess (handling_koppla, sekretess_golv). Rubriken har inga
+    namn. Också i ett avslutat ärende (R6)."""
+    from .intake import ingest
+    from .service import pdf_fran_markdown, fts_uppdatera, handling_koppla
+    from .db import logg
+    from .api import get_store
+    nu = _nu()
+    md += f"\n\nUpprättad {nu.strftime('%Y-%m-%d')} av {user['namn']} (huvudmannen).\n"
+    hid = ingest(conn, get_store(), pdf_fran_markdown(md), f"huvudman_{nu.strftime('%Y-%m-%d')}.pdf", "application/pdf",
+                 aktor=("ANVANDARE", str(user["id"])))
+    with conn:
+        conn.execute("UPDATE handling SET riktning = 'UPPRATTAD', upprattad_at = ?, inkom_at = NULL, kanal = 'EGEN', "
+                     "beskrivning = ?, avsandare = NULL, mottagare = NULL, upprattad_av = ?, datum_osaker = 0 WHERE id = ?",
+                     (nu.isoformat(timespec="seconds"), rubrik, user["namn"], hid))
+        fts_uppdatera(conn, hid, rubrik)
+        logg(conn, "ANVANDARE", "UPDATE", "handling", hid, efter=json.dumps({"riktning": "UPPRATTAD", "beskrivning": rubrik},
+             ensure_ascii=False), orsak="Huvudmannens uppföljning", aktor_id=str(user["id"]))
+    handling_koppla(conn, hid, arende["id"], aktor=("ANVANDARE", str(user["id"])))
+    return hid
+
+
+def _logga(conn, user, sid, sort, **varden):
+    """Loggen: vad och när, aldrig styrelsens eller rektorns text (inga namn i loggen)."""
+    from .db import logg
+    logg(conn, "ANVANDARE", "CREATE", "huvudman_steg", sid, efter=json.dumps({"sort": sort, **varden}, ensure_ascii=False),
+         kanal="huvudman", aktor_id=str(user["id"]))
+
+
+def _till_rektorn(conn, aid, skal, lank, amne):
+    from .eht import _notis, _mejla, _lank
+    rektorer = conn.execute("SELECT id, epost FROM anvandare WHERE roll = 'BESLUTSFATTARE' AND aktiv = 1").fetchall()
+    with conn:
+        for r in rektorer:
+            _notis(conn, r["id"], "BESLUTSFATTARE", skal, lank)
+    for r in rektorer:
+        _mejla(r["epost"], amne, f"{amne}.\n\n{_lank(lank)}\n\nAv hänsyn till sekretessen står inga namn i mejlet.",
+               "Huvudmannen")
+
+
+def _till_styrelsen(conn, rid, skal, amne):
+    from .eht import _notis, _mejla, _lank, huvudman_mottagare
+    lank = f"/huvudman/{rid}#uppfoljning"
+    with conn:
+        for h in conn.execute("SELECT id FROM anvandare WHERE roll = 'HUVUDMAN' AND aktiv = 1").fetchall():
+            _notis(conn, h["id"], "HUVUDMAN", skal, lank)
+    for a in huvudman_mottagare(conn):
+        _mejla(a, amne, f"{amne}.\n\nLogga in och läs: {_lank(lank)}\n\nAv hänsyn till sekretessen står inga namn i mejlet.",
+               "Till huvudmannen")
+
+
+def _oppen_begaran(conn, rid):
+    return conn.execute("SELECT * FROM huvudman_steg WHERE anmalan_id = ? AND sort = 'BEGARAN' AND svar_at IS NULL",
+                        (rid,)).fetchone()
+
+
+def _datum(v, falt="senast"):
+    from datetime import date
+    v = str(v or "").strip()
+    try:
+        d = date.fromisoformat(v)
+    except ValueError:
+        raise HTTPException(400, "Välj ett datum.", headers={"X-Fel-Falt": falt})
+    if d < _nu().date():
+        raise HTTPException(400, "Datumet har redan varit. Välj ett senare datum.", headers={"X-Fel-Falt": falt})
+    return d.isoformat()
+
+
+def _text(v, falt="text", krav=True):
+    v = str(v or "").strip()
+    if krav and not v:
+        raise HTTPException(400, "Skriv vad du vill att rektorn ska svara på." if falt == "text" else "Fyll i fältet.",
+                            headers={"X-Fel-Falt": falt})
+    if len(v) > TEXT_MAX:
+        raise HTTPException(400, f"Texten är för lång. Högst {TEXT_MAX} tecken.", headers={"X-Fel-Falt": falt})
+    return v
+
+
+def begara(conn, user, rid, text, senast, rubrik="Huvudmannens begäran om redovisning", sort_text=None):
+    """HA1: styrelsen begär en redovisning av rektorn senast ett datum. Rektorn får uppgiften Svara huvudmannen (R4).
+    Returnerar texten till styrelsen."""
+    from .db import logg
+    from .service import rektor_id
+    a = anmalan(conn, rid)
+    text, senast = _text(text), _datum(senast)
+    arende = _arende(conn, a["arende_id"])
+    if arende["status"] != "OPPEN":
+        raise HTTPException(409, "Ärendet är avslutat. Skriv din bedömning i stället.")
+    if a.get("avslutad_at"):
+        raise HTTPException(409, "Din uppföljning av ärendet är redan klar.")
+    rektor = rektor_id(conn)
+    if not rektor:
+        raise HTTPException(409, "Skolan har ingen rektor med konto i diariet än. Be systemadmin lägga in rektorn.")
+    for_skolan = alias_till_namn(conn, arende["id"], text)
+    nu = _nu().isoformat(timespec="seconds")
+    hid = _handling(conn, user, arende, rubrik, f"# {rubrik}\n\nÄrende: {arende['arende_nr']} – {arende['rubrik']}\n\n"
+                    f"{for_skolan}\n\nRektorn svarar senast {senast}.")
+    with conn:
+        uid = conn.execute("INSERT INTO arende_uppgift (arende_id, text, ansvarig, tidsmal_at, skapad_av, skapad_at, mall, data) "
+                           "VALUES (?, ?, ?, ?, ?, ?, 'SVAR_HUVUDMAN', ?)",
+                           (arende["id"], sort_text or "Svara huvudmannen: redovisa det huvudmannen frågar om", rektor,
+                            senast, user["id"], nu, json.dumps({"huvudmannens_fraga": for_skolan}, ensure_ascii=False))
+                           ).lastrowid
+        logg(conn, "ANVANDARE", "CREATE", "arende_uppgift", uid, efter=json.dumps(
+            {"mall": "SVAR_HUVUDMAN", "ansvarig": rektor, "tidsmal_at": senast}), kanal="arende_uppgift",
+            aktor_id=str(user["id"]))
+        sid = conn.execute("INSERT INTO huvudman_steg (anmalan_id, arende_id, sort, text, senast, uppgift_id, handling_id, "
+                           "skapad_at, skapad_av) VALUES (?, ?, 'BEGARAN', ?, ?, ?, ?, ?, ?)",
+                           (rid, arende["id"], text, senast, uid, hid, nu, user["id"])).lastrowid
+        _logga(conn, user, sid, "BEGARAN", anmalan_id=rid, arende_id=arende["id"], senast=senast, uppgift_id=uid)
+        if not a.get("sedd_at"):  # den som begär något har läst anmälan
+            conn.execute("UPDATE huvudman_anmalan SET sedd_at = ?, sedd_av = ? WHERE id = ?", (nu, user["id"], rid))
+    _till_rektorn(conn, arende["id"], "huvudman_begaran", f"/eht/arenden/{arende['id']}/uppgifter/{uid}",
+                  "Huvudmannen begär en redovisning")
+    return f"Rektorn har fått en uppgift att svara senast {senast}. Begäran är sparad som en handling i ärendet."
+
+
+def svar_mottaget(conn, user, uppgift, hid):
+    """HA2: rektorn har svarat i uppgiften Svara huvudmannen (eht.verkan). Styrelsen får veta det."""
+    s = conn.execute("SELECT * FROM huvudman_steg WHERE uppgift_id = ?", (uppgift["id"],)).fetchone()
+    if not s:
+        return "Svaret är sparat i ärendet."
+    with conn:
+        conn.execute("UPDATE huvudman_steg SET svar_at = ?, svar_handling_id = ? WHERE id = ?",
+                     (_nu().isoformat(timespec="seconds"), hid, s["id"]))
+    _till_styrelsen(conn, s["anmalan_id"], "huvudman_svar", "Rektorn har svarat huvudmannen")
+    return "Huvudmannen har fått ett mejl med länk. Huvudmannen ser svaret utan namn."
+
+
+def bedoma(conn, user, rid, form):
+    """HA3: styrelsens bedömning, en upprättad handling i ärendet. Räcker: uppföljningen är klar. Räcker inte eller brist:
+    i ett pågående ärende får rektorn en ny begäran att åtgärda och återrapportera; i ett avslutat ärende en notis (R6)."""
+    a = anmalan(conn, rid)
+    bed = str(form.get("bedomning") or "")
+    if bed not in BEDOMNING:
+        raise HTTPException(400, "Välj en bedömning.", headers={"X-Fel-Falt": "bedomning"})
+    text = _text(form.get("text"), krav=bed != "RACKER")
+    form_ = str(form.get("beslutsform") or "")
+    if form_ not in BESLUTSFORM:
+        raise HTTPException(400, "Välj hur beslutet fattades.", headers={"X-Fel-Falt": "beslutsform"})
+    protokoll = " ".join(str(form.get("protokoll") or "").split())[:100]
+    arende = _arende(conn, a["arende_id"])
+    oppet = arende["status"] == "OPPEN"
+    senast = _datum(form.get("senast")) if bed != "RACKER" and oppet else None
+    if a.get("avslutad_at"):
+        raise HTTPException(409, "Din uppföljning av ärendet är redan klar.")
+    if _oppen_begaran(conn, rid):
+        raise HTTPException(409, "Rektorn har inte svarat på din begäran än. Bedöm när svaret har kommit.")
+    md = [f"# Huvudmannens bedömning", "", f"Ärende: {arende['arende_nr']} – {arende['rubrik']}", "",
+          f"Bedömning: {BEDOMNING[bed]}", ""]
+    if text:
+        md += [alias_till_namn(conn, arende["id"], text), ""]
+    md.append(BESLUTSFORM[form_] + (f", {protokoll}" if protokoll else "") + ".")
+    if senast:
+        md.append(f"\nRektorn åtgärdar och återrapporterar senast {senast}.")
+    hid = _handling(conn, user, arende, "Huvudmannens bedömning", "\n".join(md))
+    nu = _nu().isoformat(timespec="seconds")
+    with conn:
+        sid = conn.execute("INSERT INTO huvudman_steg (anmalan_id, arende_id, sort, text, bedomning, beslutsform, protokoll, "
+                           "handling_id, skapad_at, skapad_av) VALUES (?, ?, 'BEDOMNING', ?, ?, ?, ?, ?, ?, ?)",
+                           (rid, arende["id"], text, bed, form_, protokoll or None, hid, nu, user["id"])).lastrowid
+        _logga(conn, user, sid, "BEDOMNING", anmalan_id=rid, arende_id=arende["id"], bedomning=bed, beslutsform=form_)
+        if bed == "RACKER":
+            conn.execute("UPDATE huvudman_anmalan SET avslutad_at = ?, avslutad_av = ?, sedd_at = COALESCE(sedd_at, ?), "
+                         "sedd_av = COALESCE(sedd_av, ?) WHERE id = ?", (nu, user["id"], nu, user["id"], rid))
+            from .db import logg
+            logg(conn, "ANVANDARE", "UPDATE", "huvudman_anmalan", rid, efter=json.dumps({"avslutad": True}),
+                 kanal="huvudman", aktor_id=str(user["id"]))
+    if senast:
+        begara(conn, user, rid, "Åtgärda och återrapportera: " + text, senast, rubrik="Huvudmannens begäran om åtgärder",
+               sort_text="Svara huvudmannen: åtgärda och återrapportera")
+        return f"Bedömningen är sparad som en handling. Rektorn ska åtgärda och återrapportera senast {senast}."
+    _till_rektorn(conn, arende["id"], "huvudman_bedomning", f"/eht/arenden/{arende['id']}", "Huvudmannen har bedömt ärendet")
+    if bed == "RACKER":
+        return "Bedömningen är sparad som en handling. Din uppföljning av ärendet är klar."
+    return "Bedömningen är sparad som en handling. Rektorn har fått en notis."
+
+
+# --- Rektorns svar, tvättat för styrelsen (H5, samma sätt som klagomal.anonym) -------------------------------------
+def _kallor(conn, s):
+    u = conn.execute("SELECT data FROM arende_uppgift WHERE id = ?", (s["uppgift_id"],)).fetchone() if s["uppgift_id"] else None
+    v = ((json.loads(u["data"]) if u and u["data"] else {}) or {}).get("varden") or {}
+    return [(n, e, str(v.get(n) or "")) for n, e in (("svar", "Svar till huvudmannen"),
+                                                       ("atgarder", "Åtgärder och uppföljning")) if str(v.get(n) or "").strip()]
+
+
+def tvattat(conn, s):
+    """({nyckel: tvättad text eller None}, väntar något?) för rektorns svar på en begäran."""
+    from .klagomal import _karta, _summa
+    try:
+        kopia = json.loads(s["anonym"] or "{}")
+    except ValueError:
+        kopia = {}
+    _k, ks = _karta(conn, s["arende_id"])
+    ut = {}
+    for n, _e, text in _kallor(conn, s):
+        rad = kopia.get(n) or {}
+        ut[n] = rad.get("t") if rad.get("h") == _summa(text, ks) else None
+    return ut, any(v is None for v in ut.values())
+
+
+async def anonymisera(conn, sid, llm=None):
+    """Tvätta rektorns svar för styrelsen. Sant när allt är tvättat; falskt när AI-stödet inte svarade (görs senare)."""
+    from . import eht_anonym
+    from .db import logg
+    from .klagomal import _karta, _summa
+    s = conn.execute("SELECT * FROM huvudman_steg WHERE id = ?", (sid,)).fetchone()
+    if not s or not s["svar_at"]:
+        return False
+    if not tvattat(conn, s)[1]:
+        return True
+    kallor = _kallor(conn, s)
+    karta, ks = _karta(conn, s["arende_id"])
+    ny = await eht_anonym.tvatta_texter(kallor, karta, llm, vad="rektorns svar till skolans huvudman",
+                                        skydd=eht_anonym.huvudmannens_namn(conn))
+    if ny is None:
+        return False
+    with conn:
+        conn.execute("UPDATE huvudman_steg SET anonym = ? WHERE id = ?", (json.dumps(
+            {n: {"h": _summa(text, ks), "t": ny[n]} for n, _e, text in kallor}, ensure_ascii=False), sid))
+        logg(conn, "AI", "UPDATE", "huvudman_steg", sid, efter=json.dumps({"anonymiserad": len(kallor)}),
+             kanal="anonym", aktor_id="AI")
+    return True
+
+
+async def vantande(conn, llm=None, max_antal=3):
+    """Svar som väntar på tvätten (agentens slinga). Returnerar antalet som blev klara."""
+    klara = 0
+    for s in conn.execute("SELECT * FROM huvudman_steg WHERE sort = 'BEGARAN' AND svar_at IS NOT NULL ORDER BY id DESC "
+                          "LIMIT 50").fetchall():
+        if klara >= max_antal:
+            break
+        if tvattat(conn, s)[1] and await anonymisera(conn, s["id"], llm):
+            klara += 1
+    return klara
+
+
+# --- Det styrelsen ser -------------------------------------------------------------------------------------------
+def uppfoljning(conn, rid):
+    """Styrelsens uppföljning av en anmälan, för sidan /huvudman/{rid}: stegen (begäran med rektorns svar tvättat,
+    bedömningar), om något väntar på tvätten, och vad styrelsen kan göra nu."""
+    a = anmalan(conn, rid)
+    arende = conn.execute("SELECT status FROM arende WHERE id = ?", (a["arende_id"],)).fetchone()
+    steg, vantar = [], []
+    for s in conn.execute("SELECT * FROM huvudman_steg WHERE anmalan_id = ? ORDER BY id", (rid,)).fetchall():
+        d = {k: s[k] for k in s.keys() if k != "anonym"}
+        if s["sort"] == "BEGARAN" and s["svar_at"]:
+            tv, v = tvattat(conn, s)
+            d["svar"] = [(e, tv.get(n) if tv.get(n) is not None else VANTAR) for n, e, _t in _kallor(conn, s)]
+            if v:
+                vantar.append(s["id"])
+        d["bedomning_text"] = BEDOMNING.get(s["bedomning"] or "", "")
+        d["beslutsform_text"] = BESLUTSFORM.get(s["beslutsform"] or "", "")
+        steg.append(d)
+    oppen = _oppen_begaran(conn, rid)
+    oppet = bool(arende) and arende["status"] == "OPPEN"
+    return {"steg": steg, "vantar": vantar, "klar": bool(a.get("avslutad_at")), "avslutad_at": a.get("avslutad_at"),
+            "oppen_begaran": bool(oppen), "kan_begara": oppet and not oppen and not a.get("avslutad_at"),
+            "kan_bedoma": not oppen and not a.get("avslutad_at"), "oppet": oppet,
+            "forslag_senast": _forslag_senast()}
+
+
+def _forslag_senast():
+    from .service import arbetsdagar_fram
+    return arbetsdagar_fram(_nu(), BEGARAN_DAGAR).strftime("%Y-%m-%d")
+
+
+def att_gora(conn):
+    """HA4: det som väntar på styrelsen, äldst först. [{"sort", "text", "lank", "arende_nr", "sedan"}]."""
+    from . import klagomal
+    ut = []
+    idag = _nu().strftime("%Y-%m-%d")
+    for a in conn.execute("SELECT h.*, a.arende_nr, a.status FROM huvudman_anmalan h JOIN arende a ON a.id = h.arende_id "
+                          "WHERE h.avslutad_at IS NULL ORDER BY h.id").fetchall():
+        lank = f"/huvudman/{a['id']}"
+        sista = conn.execute("SELECT * FROM huvudman_steg WHERE anmalan_id = ? ORDER BY id DESC LIMIT 1", (a["id"],)).fetchone()
+        n = len(ut)
+        if sista and sista["sort"] == "BEGARAN" and sista["svar_at"]:
+            ut.append({"sort": "Bedöma", "text": "Rektorn har svarat: läs svaret och skriv din bedömning", "lank": lank + "#uppfoljning",
+                       "arende_nr": a["arende_nr"], "sedan": sista["svar_at"]})
+        elif sista and sista["sort"] == "BEGARAN" and (sista["senast"] or "9999") < idag:
+            ut.append({"sort": "Försenat", "text": f"Rektorn har inte svarat. Svaret skulle komma senast {sista['senast']}",
+                       "lank": lank + "#uppfoljning", "arende_nr": a["arende_nr"], "sedan": sista["senast"]})
+        elif a["status"] == "AVSLUTAD" and not (sista and sista["sort"] == "BEGARAN" and not sista["svar_at"]):
+            ut.append({"sort": "Bedöma", "text": "Ärendet är avslutat: skriv din bedömning", "lank": lank + "#uppfoljning",
+                       "arende_nr": a["arende_nr"], "sedan": a["skickad_at"]})
+        if len(ut) == n and not a["sedd_at"]:  # inget annat att göra med anmälan: läs den
+            ut.append({"sort": "Läsa", "text": "Läs anmälan" if a["sort"] != "LARM" else "Läs larmet", "lank": lank,
+                       "arende_nr": a["arende_nr"], "sedan": a["skickad_at"]})
+    for i in incidenter(conn):
+        if i["oppet"] and not i["imy_klar"]:
+            ut.append({"sort": "Personuppgiftsincident", "text": f"IMY-steget är inte gjort: {i['tid']}",
+                       "lank": "/huvudman#incidenter", "arende_nr": i["arende_nr"], "sedan": i["inkom"]})
+    for k in conn.execute("SELECT a.id, a.arende_nr, a.oppnad_at FROM arende a WHERE a.typ = ? AND a.status <> 'AVSLUTAD' "
+                          "ORDER BY a.id", (klagomal.TYP,)).fetchall():
+        # Steget efter det senaste som är gjort: styrelsen kan ha beslutat utan ett tidigare steg (beslut B4).
+        lage = klagomal.lage(conn, k["id"])
+        sist = max([i for i, s in enumerate(lage) if s[3]] or [-1])
+        nasta = next((s for s in lage[sist + 1:] if not s[3]), None) or next((s for s in lage if not s[3]), None)
+        _n, text, vem = nasta[:3] if nasta else (None, None, None)
+        if vem == "HUVUDMAN" and text:
+            ut.append({"sort": "Klagomål", "text": text, "lank": f"/klagomal/{k['id']}", "arende_nr": k["arende_nr"],
+                       "sedan": k["oppnad_at"]})
+    return ut
+
+
+# --- Personuppgiftsincidenter (HA7): huvudmannen är personuppgiftsansvarig (GDPR art. 5.2, 24, 33) ----------------
+def incident_till_styrelsen(conn, aid):
+    """Styrelsen får en notis och ett mejl med bara länken när en personuppgiftsincident registreras."""
+    from .eht import _notis, _mejla, _lank, huvudman_mottagare
+    with conn:
+        for h in conn.execute("SELECT id FROM anvandare WHERE roll = 'HUVUDMAN' AND aktiv = 1").fetchall():
+            _notis(conn, h["id"], "HUVUDMAN", "huvudman_incident", "/huvudman#incidenter")
+    amne = "En personuppgiftsincident har registrerats"
+    for a in huvudman_mottagare(conn):
+        _mejla(a, amne, f"{amne}.\n\nLogga in och läs: {_lank('/huvudman#incidenter')}", "Till huvudmannen")
+
+
+def incidenter(conn, antal=50):
+    """Incidenterna för styrelsen: nummer, när, 72-timmarsgränsen och om IMY-steget är gjort. Inte rubriken (den kan
+    ha namn) och ingen fritext."""
+    from .service import incident_tid_kvar
+    ut = []
+    for a in conn.execute("SELECT id, arende_nr, oppnad_at, tidsmal_at, status, avslutad_at FROM arende "
+                          "WHERE typ = 'PU_INCIDENT' ORDER BY id DESC LIMIT ?", (antal,)).fetchall():
+        u = conn.execute("SELECT klar_at FROM arende_uppgift WHERE arende_id = ? AND mall = 'IMY_72H' ORDER BY id LIMIT 1",
+                         (a["id"],)).fetchone()
+        klar = (u["klar_at"] or "")[:10] if u else ""
+        tid = incident_tid_kvar(a["tidsmal_at"])[0] if a["tidsmal_at"] and not klar and a["status"] == "OPPEN" else ""
+        ut.append({"arende_nr": a["arende_nr"], "inkom": a["oppnad_at"], "grans": a["tidsmal_at"], "imy_klar": klar,
+                   "tid": tid, "oppet": a["status"] == "OPPEN", "avslutat": (a["avslutad_at"] or "")[:10]})
+    return ut
+
+
+def register(app):
+    from fastapi import Request
+    from fastapi.responses import JSONResponse
+    from .api import require_role, get_db
+
+    @app.post("/api/huvudman/{rid}/begaran")
+    async def huvudman_begaran(request: Request, rid: int):
+        """HA1: styrelsen begär en redovisning av rektorn senast ett datum. Bara HUVUDMAN."""
+        user = require_role(request, "HUVUDMAN")
+        form = await request.form()
+        conn = get_db()
+        try:
+            text = begara(conn, user, rid, form.get("text"), form.get("senast"))
+            return JSONResponse({"ok": True, "text": text}, headers={"HX-Refresh": "true"})
+        finally:
+            conn.close()
+
+    @app.post("/api/huvudman/{rid}/bedomning")
+    async def huvudman_bedomning(request: Request, rid: int):
+        """HA3: styrelsens bedömning av ärendet, en handling i ärendet. Bara HUVUDMAN."""
+        user = require_role(request, "HUVUDMAN")
+        form = await request.form()
+        conn = get_db()
+        try:
+            text = bedoma(conn, user, rid, form)
+            return JSONResponse({"ok": True, "text": text}, headers={"HX-Refresh": "true"})
+        finally:
+            conn.close()

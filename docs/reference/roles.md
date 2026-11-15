@@ -83,7 +83,10 @@ the student health team or the principal can raise an alarm about a serious case
 [plan](../plan/2026-10-24_natt_huvudman_larm.md)). The governing body gets a mail with only a link. With a `HUVUDMAN`
 account it sees, at `/huvudman`: the kind of report or the alarm's reason, the case number, when it happened, what it
 concerns, whether the investigation has started, the school's steps and whether the case is closed. It never sees
-names, free text, documents or participants; to know more it asks the principal. It can mark a report as read; the
+names, free text, documents or participants. To know more it asks the principal with a request on the report's page
+(`huvudman_ansvar.py`, 2026-11-15): the request and the board's assessment become handlings in the case, the principal
+answers in the task Svara huvudmannen (only the principal), and the board reads the answer washed. Only `HUVUDMAN`
+may make requests and assessments; the principal, the student health team, the registrar and the auditor get 403. It can mark a report as read; the
 principal sees that in the case. The klagomål pages `/klagomal` and `/klagomal/{id}`, and their API routes, are open to the
 role as well. In a klagomål the role may upload new files (`/api/arenden/{id}/bilaga`, klagomål cases only) and read the
 board memo (`/klagomal/{id}/fil/{fil_id}`, logged). It sees the klagomål anonymized: washed text, aliases for the

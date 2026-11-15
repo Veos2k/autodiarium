@@ -29,6 +29,8 @@ STEG = (
     ("beslut", "Fatta beslut", "HUVUDMAN", "beslut_at"),
     ("besked", "Skriftligt besked till klaganden", "HUVUDMAN", "aterkoppling_at"),
     ("atgard", "Åtgärda och återrapportera", "REKTOR", "atgardad_at"),
+    # Huvudmannen ska se till att bristen åtgärdas (4 kap. 7 §): styrelsen bedömer återrapporten (HA6, 2026-11-15).
+    ("atgard_bedomd", "Bedöma att bristen är åtgärdad", "HUVUDMAN", "atgard_bedomd_at"),
 )
 
 
@@ -45,7 +47,7 @@ def _nu():
 STYRELSE = ("ADMIN", "HUVUDMAN")
 REKTOR = ("ADMIN", "BESLUTSFATTARE")
 ALLA = ("ADMIN", "BESLUTSFATTARE", "HUVUDMAN")
-STYRELSENS_STEG = ("jav_kontrollera", "begar_yttrande", "underlag", "beslut")
+STYRELSENS_STEG = ("jav_kontrollera", "begar_yttrande", "underlag", "beslut", "atgard_bedomd")
 STYRELSENS_FALT = ("beredare_id", "yttrande_senast")
 # Den som bereder ärendet åt styrelsen väljs bland dem.
 BEREDARE_ROLLER = ("SYSADMIN", "ADMIN", "BESLUTSFATTARE", "HUVUDMAN")
@@ -115,6 +117,7 @@ def oppna(conn, arende_id, aktor=("SYSTEM", None), **falt):
             (arende_id, falt.get("vad", ""), falt.get("enhet", ""), falt.get("arskurs", ""), falt.get("kanal", ""),
              falt.get("kontakt", ""), falt.get("inkom_at") or a["oppnad_at"], nu))
         logg(conn, aktor[0], "CREATE", "klagomal", arende_id, efter=_logg_falt(falt), aktor_id=aktor[1])
+    till_styrelsen(conn, arende_id, "klagomal_nytt", "Ett klagomål till huvudmannen har kommit in")
     return hamta(conn, arende_id)
 
 
@@ -245,6 +248,7 @@ def yttrande_inkommet(conn, arende_id, aktor=("ANVANDARE", None), nar=None):
     _en_gang(conn, arende_id, "yttrande_at", "Yttrandet är redan registrerat som inkommet.",
              kraver="yttrande_begart_at", saknas="Begär yttrandet från rektorn först.")
     _satt(conn, arende_id, "yttrande_at", nar or _nu().isoformat(), aktor, orsak="Rektors yttrande inkommet")
+    till_styrelsen(conn, arende_id, "klagomal_yttrande", "Rektorns yttrande i ett klagomål har kommit in")
     return hamta(conn, arende_id)
 
 
@@ -284,6 +288,52 @@ def atgardad(conn, arende_id, aktor=("ANVANDARE", None), nar=None):
     if k["beslut_typ"] != "BRIST":
         raise Last("Styrelsen har inte konstaterat någon brist. Då finns inget att åtgärda.")
     _satt(conn, arende_id, "atgardad_at", nar or _nu().isoformat(), aktor, orsak="Rektorn har åtgärdat och återrapporterat")
+    till_styrelsen(conn, arende_id, "klagomal_atgardad", "Rektorn har återrapporterat åtgärden i ett klagomål")
+
+
+def atgard_bedomd(conn, arende_id, aktor=("ANVANDARE", None)):
+    """Styrelsen bedömer att bristen är åtgärdad (4 kap. 7 §, HA6 i docs/plan/2026-11-15_huvudmannens_ansvar.md). Förut
+    var rektorns återrapport sista steget, och styrelsen bekräftade aldrig att åtgärden räckte."""
+    _en_gang(conn, arende_id, "atgard_bedomd_at", "Styrelsen har redan bedömt att bristen är åtgärdad.",
+             kraver="atgardad_at", saknas="Rektorn har inte återrapporterat åtgärden än.")
+    _satt(conn, arende_id, "atgard_bedomd_at", _nu().isoformat(), aktor, orsak="Styrelsen bedömer att bristen är åtgärdad")
+
+
+def till_styrelsen(conn, arende_id, skal, amne):
+    """Styrelsen får veta att något har hänt i ett klagomål: en notis och ett mejl med bara länken (HA6)."""
+    from .eht import _notis, _mejla, _lank, huvudman_mottagare
+    lank = f"/klagomal/{arende_id}"
+    with conn:
+        for h in conn.execute("SELECT id FROM anvandare WHERE roll = 'HUVUDMAN' AND aktiv = 1").fetchall():
+            _notis(conn, h["id"], "HUVUDMAN", skal, lank)
+    for a in huvudman_mottagare(conn):
+        _mejla(a, amne, f"{amne}.\n\nLogga in och läs: {_lank(lank)}\n\nAv hänsyn till sekretessen står inga namn i mejlet.",
+               "Klagomål till huvudmannen")
+
+
+def beslut_handling(conn, store, arende_id, user):
+    """Styrelsens beslut blir en upprättad handling när klaganden får beskedet (TF 2 kap. 10 §: ett beslut är upprättat
+    när det har expedierats; HA6). Förut fanns beslutet bara som kolumner. Ett alias i motiveringen blir namnet (H9)."""
+    from .overklagande import _upprattad
+    from .service import pdf_fran_markdown
+    from .huvudman_ansvar import alias_till_namn
+    k = hamta(conn, arende_id)
+    if not k or not k["beslut_typ"] or k.get("beslut_handling_id"):
+        return None
+    a = conn.execute("SELECT arende_nr FROM arende WHERE id = ?", (arende_id,)).fetchone()
+    md = [f"# Styrelsens beslut i klagomål {a['arende_nr']}", "", f"Beslut: {BESLUT[k['beslut_typ']]}", ""]
+    if (k["beslut_motivering"] or "").strip():
+        md += ["## Motivering", "", alias_till_namn(conn, arende_id, k["beslut_motivering"].strip()), ""]
+    md += [f"Beslutat {str(k['beslut_at'] or '')[:10]}. Klaganden fick beskedet {str(k['aterkoppling_at'] or '')[:10]}.",
+           "", f"Registrerat av {user['namn']}."]
+    data = pdf_fran_markdown("\n".join(md), sidfot=f"Styrelsens beslut · {a['arende_nr']}")
+    hid = _upprattad(conn, store, user, arende_id, data, f"beslut_styrelsen_{a['arende_nr']}.pdf",
+                     f"Styrelsens beslut i klagomål {a['arende_nr']}")
+    with conn:
+        conn.execute("UPDATE klagomal SET beslut_handling_id = ? WHERE arende_id = ?", (hid, arende_id))
+        logg(conn, "ANVANDARE", "UPDATE", "klagomal", arende_id, efter=json.dumps({"beslut_handling_id": hid}),
+             orsak="Styrelsens beslut sparat som handling", aktor_id=str(user["id"]))
+    return hid
 
 
 def jav_kontrollera(conn, arende_id, aktor=("ANVANDARE", None)):
@@ -415,10 +465,10 @@ def lage(conn, arende_id):
         elif nyckel == "underlag":
             # Underlaget är en handling, inte ett datum.
             klar, datum = bool(k["underlag_handling_id"]), None
-        elif nyckel == "atgard":
+        elif nyckel in ("atgard", "atgard_bedomd"):
             if k.get("beslut_typ") != "BRIST":
                 continue  # bara när styrelsen har konstaterat en brist
-            klar, datum = bool(k["atgardad_at"]), k["atgardad_at"]
+            klar, datum = bool(k[villkor]), k[villkor]
         else:
             klar, datum = bool(k[villkor]), k[villkor]
         ut.append((nyckel, text, vem, klar, datum))
@@ -586,7 +636,7 @@ def avslut_hinder(conn, arende_id):
     """Varför klagomålet inte kan avslutas än, eller None. Ett klagomål är utrett och besvarat när styrelsen har
     beslutat och klaganden har fått beskedet, och en brist är åtgärdad (skollagen 4 kap. 7–8 §§; S3a i
     docs/plan/2026-11-13_sex_beslut.md)."""
-    k = conn.execute("SELECT beslut_typ, aterkoppling_at, atgardad_at FROM klagomal WHERE arende_id = ?",
+    k = conn.execute("SELECT beslut_typ, aterkoppling_at, atgardad_at, atgard_bedomd_at FROM klagomal WHERE arende_id = ?",
                      (arende_id,)).fetchone()
     if k is None:
         return None
@@ -596,6 +646,8 @@ def avslut_hinder(conn, arende_id):
         return "Klaganden har inte fått beskedet än."
     if k["beslut_typ"] == "BRIST" and not k["atgardad_at"]:
         return "Rektorn har inte åtgärdat bristen och återrapporterat än."
+    if k["beslut_typ"] == "BRIST" and not k["atgard_bedomd_at"]:
+        return "Styrelsen har inte bedömt att bristen är åtgärdad än."
     return None
 
 

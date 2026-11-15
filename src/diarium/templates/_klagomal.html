@@ -238,6 +238,11 @@ visas, så att inga namn står här. Det tar oftast någon minut. Ladda om sidan
 <form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button" class="inline">
     <input type="hidden" name="steg" value="atgardad"><button type="submit"{% if nu_steg != "atgard" %} class="sekundar"{% endif %}>Rektorn har åtgärdat och återrapporterat</button></form>
 {% endif %}
+{% if k.beslut_typ == "BRIST" and k.atgardad_at and not k.atgard_bedomd_at and far_styrelse %}
+<form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button" class="inline" id="klagomal-atgard-bedomd"
+      hx-confirm="Har skolan åtgärdat bristen så att det räcker?">
+    <input type="hidden" name="steg" value="atgard_bedomd"><button type="submit"{% if nu_steg != "atgard_bedomd" %} class="sekundar"{% endif %}>Styrelsen bedömer att bristen är åtgärdad</button></form>
+{% endif %}
 </div>
 {% endif %}
 

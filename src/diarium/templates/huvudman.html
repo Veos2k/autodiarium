@@ -4,6 +4,15 @@
 {% block heading %}Anmälningar och larm till huvudmannen{% endblock %}
 {% from "_alias.html" import alias_lankar %}
 {% block content %}
+{# Det som väntar på styrelsen (huvudman_ansvar.att_gora, 2026-11-15): läsa, bedöma, påminna, klagomålens steg. #}
+<section class="kort" id="att-gora" aria-labelledby="att-gora-rubrik">
+<h2 id="att-gora-rubrik"><span class="del-ikon">{{ ikon("lista_bock") }}</span>Att göra</h2>
+{% if att_gora %}
+<ul class="att-gora" id="huvudman-att-gora">
+{% for p in att_gora %}<li><span class="badge">{{ p.sort }}</span> <a href="{{ p.lank }}">{{ p.text }}</a> · ärende {{ p.arende_nr }}</li>{% endfor %}
+</ul>
+{% else %}<p class="tom-text">Inget väntar på dig just nu.</p>{% endif %}
+</section>
 {# Huvudmannens sida (användaren 2026-10-24 kväll). Bara det huvudmannen behöver för sitt ansvar (skollagen 6 kap.
    10 §, 7 kap. 19 a §): vad, när och var utredningen står. Namn och vad som har hänt står bara i elevärendet. #}
 <section class="kort" aria-labelledby="huvudman-rubrik">
@@ -11,7 +20,7 @@
 <p class="ledtext">Rektorn anmäler kränkningar och frånvaroutredningar hit, och elevhälsan eller rektorn larmar om ett
 allvarligt elevärende. Här står vad det gäller, när, och hur långt skolan har kommit. Namn och vad som har hänt står
 inte här, av hänsyn till sekretessen. Personerna står med ett alias, till exempel Elev 17: samma person har samma alias i
-alla ärenden. Behöver du veta mer: kontakta rektorn.</p>
+alla ärenden. Behöver du veta mer: öppna anmälan och begär en redovisning av rektorn.</p>
 {% set olasta = rader | selectattr("sedd_at", "none") | list %}
 {% if olasta %}<p class="notis varning" role="status" id="huvudman-olasta">{{ olasta | length }} {{ "ny som du inte har läst" if olasta | length == 1 else "nya som du inte har läst" }}.</p>{% endif %}
 {% if rader %}
@@ -33,5 +42,25 @@ alla ärenden. Behöver du veta mer: kontakta rektorn.</p>
 {% else %}
 <p class="tom-text tom-ruta">Inga anmälningar eller larm än.</p>
 {% endif %}
+</section>
+
+{# Personuppgiftsincidenter (HA7, 2026-11-15): huvudmannen är personuppgiftsansvarig. Rubriken står inte här: den kan ha namn. #}
+<section class="kort" aria-labelledby="incidenter-rubrik" id="incidenter">
+<h2 id="incidenter-rubrik"><span class="del-ikon">{{ ikon("skold") }}</span>Personuppgiftsincidenter</h2>
+<p class="ledtext">Huvudmannen är personuppgiftsansvarig. En incident ska anmälas till IMY inom 72 timmar, eller så skrivs
+det ner varför det inte behövs (dataskyddsförordningen artikel 33). Registratorn gör det; här ser du att det blir gjort.</p>
+{% if incidenter %}
+<table class="kortlista" aria-labelledby="incidenter-rubrik">
+<thead><tr><th scope="col">Ärende</th><th scope="col">Registrerad</th><th scope="col">72 timmar</th><th scope="col">IMY-steget</th><th scope="col">Läge</th></tr></thead>
+<tbody>
+{% for i in incidenter %}
+<tr><td class="nowrap">{{ i.arende_nr }}</td><td class="nowrap">{{ i.inkom | datum }}</td>
+<td class="nowrap">{{ i.grans | datum }}{% if i.tid %} <span class="badge badge-varning">{{ i.tid }}</span>{% endif %}</td>
+<td>{% if i.imy_klar %}<span class="badge badge-ok">Gjort {{ i.imy_klar }}</span>{% else %}<span class="badge">Inte gjort</span>{% endif %}</td>
+<td>{% if i.oppet %}Pågår{% else %}Avslutat {{ i.avslutat }}{% endif %}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{% else %}<p class="tom-text">Inga personuppgiftsincidenter.</p>{% endif %}
 </section>
 {% endblock %}

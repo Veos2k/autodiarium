@@ -1395,6 +1395,10 @@ def arende_skapa(conn, rubrik, typ="ARENDE", process_kod=None,
         # Klagomålet får sin process direkt, vilken väg ärendet än skapas (skollagen 4 kap. 8 §, användaren 2026-11-10).
         from . import klagomal
         klagomal.oppna(conn, arende_id, aktor=aktor)
+    if typ == "PU_INCIDENT":
+        # Huvudmannen är personuppgiftsansvarig och ska veta om incidenten (GDPR art. 5.2, 24, 33; HA7 2026-11-15).
+        from . import huvudman_ansvar
+        huvudman_ansvar.incident_till_styrelsen(conn, arende_id)
     return arende_id
 
 
@@ -2631,6 +2635,14 @@ NOTIS_TEXT = {
     "eht_klar_att_avsluta": "Rektorn har anmält kränkningen till huvudmannen. Alla uppgifter är gjorda: avsluta ärendet.",
     "huvudman_franvaro": "Rektorn har anmält att en utredning av en elevs frånvaro har börjat.",
     "huvudman_larm": "Elevhälsan larmar om ett allvarligt elevärende.",
+    # Styrelsens uppföljning (huvudman_ansvar.py, 2026-11-15).
+    "huvudman_begaran": "Huvudmannen begär en redovisning. Svara i uppgiften.",
+    "huvudman_svar": "Rektorn har svarat på din begäran. Läs svaret och skriv din bedömning.",
+    "huvudman_bedomning": "Huvudmannen har skrivit sin bedömning av ärendet. Den finns bland handlingarna.",
+    "klagomal_nytt": "Ett klagomål till huvudmannen har kommit in.",
+    "huvudman_incident": "En personuppgiftsincident har registrerats. Se 72-timmarsgränsen på din startsida.",
+    "klagomal_yttrande": "Rektorns yttrande i ett klagomål har kommit in. Ta fram underlaget till styrelsen.",
+    "klagomal_atgardad": "Rektorn har återrapporterat åtgärden i ett klagomål. Bedöm om bristen är åtgärdad.",
     "begaran_forslag_misslyckades": "AI-stödet kunde inte ta fram förslag till en begäran. Sök handlingar själv.",
     "klassning_misslyckades": "AI-stödet kunde inte föreslå uppgifterna för en handling. Det försöker igen om en "
                               "stund. Du kan också fylla i uppgifterna själv.",

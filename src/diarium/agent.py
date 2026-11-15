@@ -1590,6 +1590,17 @@ async def main():
                 c.close()
         except Exception as e:
             print(f"klagomal anonym error: {e}")
+        # Rektorns svar till styrelsen som inte är tvättat än (huvudman_ansvar.anonymisera, 2026-11-15).
+        try:
+            from . import huvudman_ansvar
+            from .db import connect, db_sokvag
+            c = connect(db_sokvag())
+            try:
+                await huvudman_ansvar.vantande(c)
+            finally:
+                c.close()
+        except Exception as e:
+            print(f"huvudman svar anonym error: {e}")
         # Påminnelser om anmälarens uppföljning, dagen före och dagen efter (eht_komplettera, 2026-10-26).
         try:
             from . import eht_komplettera

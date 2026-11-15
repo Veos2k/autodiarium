@@ -433,7 +433,9 @@ CREATE TABLE IF NOT EXISTS klagomal (
     -- JSON {nyckel: {"h": kontrollsumma av originalet och namnkartan, "t": tvättad text}}. Originalet ändras aldrig.
     anonym TEXT,
     anonym_at TEXT,
-    underlag_anonymt INTEGER NOT NULL DEFAULT 0   -- 1: underlaget är byggt av den tvättade texten (huvudmannen får öppna det)
+    underlag_anonymt INTEGER NOT NULL DEFAULT 0,  -- 1: underlaget är byggt av den tvättade texten (huvudmannen får öppna det)
+    beslut_handling_id INTEGER REFERENCES handling(id),  -- styrelsens beslut som handling, skapad vid beskedet (2026-11-15)
+    atgard_bedomd_at TEXT                  -- när styrelsen bedömde att bristen är åtgärdad (4 kap. 7 §, 2026-11-15)
 );
 
 -- De numrerade frågorna till rektor (a, b, c ... som i underlaget till styrelsen), med rektors svar.
@@ -505,9 +507,37 @@ CREATE TABLE IF NOT EXISTS huvudman_anmalan (
     skickad_av INTEGER REFERENCES anvandare(id),
     handling_id INTEGER REFERENCES handling(id),
     sedd_at TEXT,
-    sedd_av INTEGER REFERENCES anvandare(id)
+    sedd_av INTEGER REFERENCES anvandare(id),
+    -- Styrelsens uppföljning är klar: bedömningen Räcker (huvudman_ansvar.py, 2026-11-15).
+    avslutad_at TEXT,
+    avslutad_av INTEGER REFERENCES anvandare(id)
 );
 CREATE INDEX IF NOT EXISTS idx_huvudman_anmalan_arende ON huvudman_anmalan(arende_id);
+
+-- Det styrelsen gör med en anmälan (docs/plan/2026-11-15_huvudmannens_ansvar.md): BEGARAN = en begäran om redovisning
+-- till rektorn (uppgift_id är rektorns uppgift SVAR_HUVUDMAN, svar_at när rektorn svarade); BEDOMNING = styrelsens
+-- bedömning (RACKER, RACKER_INTE, BRIST). text: styrelsens text som styrelsen skrev den (alias, aldrig namn för
+-- styrelsen). handling_id: styrelsens handling i ärendet. anonym: rektorns svar tvättat för styrelsen, JSON
+-- {nyckel: {"h": kontrollsumma, "t": text}} som klagomal.anonym (regel H5).
+CREATE TABLE IF NOT EXISTS huvudman_steg (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    anmalan_id INTEGER NOT NULL REFERENCES huvudman_anmalan(id),
+    arende_id INTEGER NOT NULL REFERENCES arende(id),
+    sort TEXT NOT NULL CHECK(sort IN ('BEGARAN','BEDOMNING')),
+    text TEXT NOT NULL DEFAULT '',
+    bedomning TEXT CHECK(bedomning IN ('RACKER','RACKER_INTE','BRIST')),
+    senast TEXT,
+    beslutsform TEXT CHECK(beslutsform IN ('SAMMANTRADE','DELEGATION')),
+    protokoll TEXT,
+    uppgift_id INTEGER REFERENCES arende_uppgift(id),
+    handling_id INTEGER REFERENCES handling(id),
+    svar_at TEXT,
+    svar_handling_id INTEGER REFERENCES handling(id),
+    anonym TEXT,
+    skapad_at TEXT NOT NULL,
+    skapad_av INTEGER REFERENCES anvandare(id)
+);
+CREATE INDEX IF NOT EXISTS idx_huvudman_steg_anmalan ON huvudman_steg(anmalan_id);
 
 -- Komplettering av en anmälan från personal via en säker länk (eht_komplettera.py, användaren 2026-10-26).
 -- token_hash: SHA-256 av länkens kod (koden själv sparas aldrig). fragor: JSON-lista utan namn. skapad_av: AI eller
@@ -841,6 +871,8 @@ def _nya_kolumner(conn):
                              ("person", ("fornamn TEXT", "efternamn TEXT", "telefon TEXT",
                                          "skydd INTEGER NOT NULL DEFAULT 0", "kon TEXT")),
                              ("session", ("visa_som INTEGER REFERENCES anvandare(id)",)),
+                             # Styrelsens uppföljning är klar (huvudman_ansvar.py, 2026-11-15).
+                             ("huvudman_anmalan", ("avslutad_at TEXT", "avslutad_av INTEGER REFERENCES anvandare(id)")),
                              # Uppföljning med anmälaren (eht_komplettera.py, användaren 2026-10-26).
                              ("anmal_komplettering", ("sort TEXT NOT NULL DEFAULT 'KOMPLETTERING'", "planerad TEXT",
                                                       "paminnelse_fore_at TEXT", "paminnelse_efter_at TEXT"))):
@@ -1121,7 +1153,9 @@ def init_db(conn):
             conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('klagomal_olycka_ut', '1')")
     # Klagomålets tvättade kopia för huvudmannen (2026-11-12).
     kl_cols = [r[1] for r in conn.execute("PRAGMA table_info(klagomal)")]
-    for kol, sql in (("anonym", "TEXT"), ("anonym_at", "TEXT"), ("underlag_anonymt", "INTEGER NOT NULL DEFAULT 0")):
+    # beslut_handling_id och atgard_bedomd_at: styrelsens beslut som handling, och styrelsens bedömning av åtgärden (2026-11-15).
+    for kol, sql in (("anonym", "TEXT"), ("anonym_at", "TEXT"), ("underlag_anonymt", "INTEGER NOT NULL DEFAULT 0"),
+                     ("beslut_handling_id", "INTEGER REFERENCES handling(id)"), ("atgard_bedomd_at", "TEXT")):
         if kl_cols and kol not in kl_cols:
             conn.execute(f"ALTER TABLE klagomal ADD COLUMN {kol} {sql}")
     # Alias för huvudmannen (2026-11-12): de som redan är deltagare i ett ärende får sitt alias här, i den ordning de

@@ -501,6 +501,9 @@ def verkan(conn, user, arende, uppgift, data):
         return "En ny runda åtgärder och en ny uppföljning är tillagda."
     if sort == "folj_upp":
         return "Klart. Avsluta ärendet längst ner när du har läst resultatet."
+    if sort == "svar_huvudman":  # rektorns svar på styrelsens begäran (huvudman_ansvar.py, 2026-11-15)
+        from . import huvudman_ansvar
+        return huvudman_ansvar.svar_mottaget(conn, user, uppgift, uppgift.get("handling_id"))
     return "Sparat i ärendet."
 
 
@@ -1208,6 +1211,8 @@ def personer_sok(conn, q="", klass=""):
 def register(app):
     from .api import require_role, get_db
     from .ui import render_template
+    from . import huvudman_ansvar
+    huvudman_ansvar.register(app)  # styrelsens begäran och bedömning (2026-11-15)
 
     def user_for(request):
         return require_role(request, *ROLLER)
@@ -1231,7 +1236,9 @@ def register(app):
         conn = get_db()
         try:
             rader = [huvudman_rad(conn, r) for r in conn.execute("SELECT * FROM huvudman_anmalan ORDER BY id DESC LIMIT 500")]
-            html = render_template("huvudman.html", {"active": "huvudman", "user": user, "rader": rader})
+            html = render_template("huvudman.html", {"active": "huvudman", "user": user, "rader": rader,
+                                                     "att_gora": huvudman_ansvar.att_gora(conn),
+                                                     "incidenter": huvudman_ansvar.incidenter(conn)})
             return Response(html, media_type="text/html")
         finally:
             conn.close()
@@ -1285,6 +1292,21 @@ def register(app):
             finally:
                 conn.close()
         return BackgroundTask(kor) if arende_ids else None
+
+    def _svar_tvatta_bakgrund(steg_ids):
+        """Tvätta rektorns svar till styrelsen efter svaret, när styrelsen öppnade sidan innan det var tvättat."""
+        from starlette.background import BackgroundTask
+
+        async def kor():
+            conn = get_db()
+            try:
+                for sid in steg_ids[:3]:
+                    await huvudman_ansvar.anonymisera(conn, sid)
+            except Exception as fel:  # noqa: BLE001 – görs om senare (agentens slinga)
+                print(f"huvudman: tvätten gick inte: {type(fel).__name__}: {fel}", file=sys.stderr)
+            finally:
+                conn.close()
+        return BackgroundTask(kor) if steg_ids else None
 
     @app.get("/klagomal")
     async def klagomal_lista(request: Request):
@@ -1354,8 +1376,11 @@ def register(app):
             r = conn.execute("SELECT * FROM huvudman_anmalan WHERE id = ?", (rid,)).fetchone()
             if not r:
                 raise HTTPException(404, "Anmälan finns inte.")
-            html = render_template("huvudman_anmalan.html", {"active": "huvudman", "user": user, "r": huvudman_rad(conn, r)})
-            return Response(html, media_type="text/html")
+            upp = huvudman_ansvar.uppfoljning(conn, rid)
+            html = render_template("huvudman_anmalan.html", {"active": "huvudman", "user": user, "r": huvudman_rad(conn, r),
+                                                             "upp": upp, "bedomningar": huvudman_ansvar.BEDOMNING,
+                                                             "beslutsformer": huvudman_ansvar.BESLUTSFORM})
+            return Response(html, media_type="text/html", background=_svar_tvatta_bakgrund(upp["vantar"]))
         finally:
             conn.close()
 

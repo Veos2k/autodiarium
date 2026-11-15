@@ -203,6 +203,26 @@ A report or an alarm to the governing body (user decision 2026-10-24). The princ
 | `skickad_at`, `skickad_av` | When and by whom it was sent |
 | `handling_id` | The report as a document in the case (an alarm has none) |
 | `sedd_at`, `sedd_av` | When the governing body marked it as read |
+| `avslutad_at`, `avslutad_av` | When the board ended its follow-up (the assessment `RACKER`, `huvudman_ansvar.py`, 2026-11-15) |
+
+### `huvudman_steg`
+
+What the board does with a report (`huvudman_ansvar.py`, plan `docs/plan/2026-11-15_huvudmannens_ansvar.md`). Each row
+also has an upprättad handling in the case and an audit row without names or free text.
+
+| Column | Meaning |
+|---|---|
+| `anmalan_id`, `arende_id` | The report and its case |
+| `sort` | `BEGARAN` (a request for an account from the principal) or `BEDOMNING` (the board's assessment) |
+| `text` | The board's text as the board wrote it (aliases, never shown to the school as such: the handling has the names) |
+| `bedomning` | For `BEDOMNING`: `RACKER`, `RACKER_INTE` or `BRIST` |
+| `senast` | For `BEGARAN`: the last day for the principal's answer |
+| `beslutsform`, `protokoll` | For `BEDOMNING`: `SAMMANTRADE` or `DELEGATION`, and the minutes reference |
+| `uppgift_id` | For `BEGARAN`: the principal's task (mall `SVAR_HUVUDMAN`) |
+| `handling_id` | The board's handling in the case |
+| `svar_at`, `svar_handling_id` | When the principal answered, and the answer as a handling |
+| `anonym` | The principal's answer washed for the board, JSON `{key: {"h": checksum, "t": text}}` like `klagomal.anonym` (rule H5) |
+| `skapad_at`, `skapad_av` | When and by whom |
 
 All columns: `id`, `arende_id`, `sort`, `skal`, `data`, `skickad_at`, `skickad_av`, `handling_id`, `sedd_at`, `sedd_av`
 
@@ -535,6 +555,8 @@ The process around a klagomål to the huvudman (skollagen 4 kap. 7–8 §§). On
 | `beslut_typ`, `beslut_at`, `beslut_motivering` | `INGA_BRISTER` or `BRIST`, with the reasoning. A BRIST needs a motivering |
 | `anonym`, `anonym_at`, `underlag_anonymt` | The washed copy of the free text that the governing body sees: JSON `{key: {"h": checksum of the original and the case's name map, "t": washed text}}`, and when it was made. A changed original or a new participant no longer matches the checksum, and the text is hidden until it is washed again (`klagomal.anonymisera`). The original is never changed. `underlag_anonymt` = 1 when the board memo was built from the washed copy |
 | `aterkoppling_at`, `atgardad_at` | When the complainant got the written answer, and when the rektor had fixed the fault and reported back |
+| `beslut_handling_id` | The board's decision as an upprättad handling, made when the complainant gets the answer (TF 2 kap. 10 §, `klagomal.beslut_handling`, 2026-11-15) |
+| `atgard_bedomd_at` | When the board judged that the fault is fixed (skollagen 4 kap. 7 §). A klagomål with `BRIST` is not closed before it (`klagomal.avslut_hinder`) |
 
 ### `klagomal_fraga`
 

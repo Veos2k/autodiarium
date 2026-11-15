@@ -23,3 +23,4 @@ _chatt_logg), `static/app.js` (lasStrom), `static/app.css`. Test: `tests/test_ch
 
 ## Läget
 - 2026-11-14 natt: byggt. tests/test_chatt_strom.py (8) gröna; prövat i chromium och firefox mot en falsk modellserver som strömmar (texten växer bit för bit, ingen tanke syns, det färdiga svaret har fet stil och länkar).
+- 2026-11-15 natt: committat 750da26 (full172: 1853 passed), driftsatt på demon. Prövat live över HTTPS: händelserna steg kommer medan modellen söker, texten kommer i 212 bitar, inga tankar i texten, klar har den rensade HTML:en. Kvar: ett test för att uppgiften stoppas när webbläsaren stänger anslutningen.

@@ -80,7 +80,7 @@ SORT = {
     "UTRED_SKADA": ("utreda", "Utreda"),
     "ATGARDER": ("besluta", "Besluta åtgärder"), "ATGARDER_SKADA": ("besluta", "Besluta åtgärder"),
     "FOLJ_UPP": ("folja", "Följa upp"), "FOLJ_UPP_FRANVARO": ("folja", "Följa upp"), "FOLJ_UPP_SKADA": ("folja", "Följa upp"),
-    "BEKRAFTA": ("svara", "Bekräfta"), "SVARA": ("svara", "Svara"),
+    "BEKRAFTA": ("svara", "Bekräfta"), "SVARA": ("svara", "Svara"), "SVAR_HUVUDMAN": ("anmala", "Svara huvudmannen"),
 }
 ANNAN_SORT = ("annan", "Uppgift")
 
@@ -131,6 +131,16 @@ MALLAR = {
             {"namn": "sammanfattning", "typ": "text", "etikett": "Kort om vad som hänt", "renskriv": True, "krav": True},
             {"namn": "atgarder", "typ": "text", "etikett": "Vad skolan har gjort hittills", "renskriv": True},
             {"namn": "utredning_startad", "typ": "val", "etikett": "Har utredningen börjat?", "val": JA_NEJ},
+        ]},
+    # Styrelsen begär en redovisning (huvudman_ansvar.py, docs/plan/2026-11-15_huvudmannens_ansvar.md). Rektorn svarar
+    # här; styrelsen läser svaret tvättat, utan namn (regel H5).
+    "SVAR_HUVUDMAN": {
+        "titel": "Svara huvudmannen", "knapp": "Skicka svaret till huvudmannen", "dokument": "Redovisning till huvudmannen",
+        "hjalp": "Huvudmannen har bett om en redovisning. Svaret sparas som en handling i ärendet, och huvudmannen får ett "
+                 "mejl med länk. Huvudmannen ser svaret utan namn och klasser: AI-stödet tar bort dem först.",
+        "falt": [
+            {"namn": "svar", "typ": "text", "etikett": "Svar till huvudmannen", "renskriv": True, "krav": True},
+            {"namn": "atgarder", "typ": "text", "etikett": "Åtgärder och uppföljning", "renskriv": True},
         ]},
     "UTRED": {
         "titel": "Utred vad som har hänt", "knapp": "Spara utredningen", "dokument": "Utredning om kränkande behandling",
@@ -397,7 +407,7 @@ def fragor_falt(mall):
 # Steg som bara rektorn gör (användaren 2026-10-24: "Steget där det står att det ska anmälas till huvudmannen är inte
 # EHT:s uppgift utan det måste göras av rektorn. Den kan stå kvar i Uppgifter, men kan enbart godkännas från rektorns
 # login.")
-REKTORNS = {"ANMAL_HUVUDMAN", "ANMAL_HUVUDMAN_FRANVARO"}
+REKTORNS = {"ANMAL_HUVUDMAN", "ANMAL_HUVUDMAN_FRANVARO", "SVAR_HUVUDMAN"}  # svaret till styrelsen: rektorn (2026-11-15)
 
 
 def bara_rektorn(mall, user):
@@ -421,7 +431,7 @@ def ai_falt(mall):
 VERKAN = {"ANMAL_HUVUDMAN": "anmal_huvudman",
           "ANMAL_HUVUDMAN_FRANVARO": "anmal_huvudman", "ATGARDER": "atgarder", "FOLJ_UPP": "folj_upp",
           "DOKUMENTERA_SKADA": "informera_rektor", "ATGARDER_SKADA": "atgarder", "FOLJ_UPP_SKADA": "folj_upp",
-          "FOLJ_UPP_FRANVARO": "folj_upp"}
+          "FOLJ_UPP_FRANVARO": "folj_upp", "SVAR_HUVUDMAN": "svar_huvudman"}
 
 
 def _datum(v):

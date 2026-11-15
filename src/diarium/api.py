@@ -2104,6 +2104,10 @@ async def markera_uppgift_klar(request: Request, id: int, uppgift_id: int):
     _far_arbeta_forst(user, id)
     conn = get_db()
     try:
+        # Styrelsens begäran besvaras i formuläret, så att svaret blir en handling och styrelsen får det (2026-11-15).
+        if conn.execute("SELECT 1 FROM arende_uppgift WHERE id = ? AND arende_id = ? AND mall = 'SVAR_HUVUDMAN'",
+                        (uppgift_id, id)).fetchone():
+            raise HTTPException(409, "Svara huvudmannen i uppgiftens formulär. Då blir svaret en handling.")
         try:
             uppgift_klar(conn, id, uppgift_id, aktor=("ANVANDARE", str(user["id"])))
         except LookupError:
@@ -2259,10 +2263,14 @@ async def klagomal_steg(request: Request, arende_id: int):
                 svar = "Klart. Beslutet är sparat."
             elif steg == "aterkoppling":
                 klagomal.aterkoppla(conn, arende_id, aktor=aktor)
-                svar = "Klart. Klaganden har fått det skriftliga beskedet."
+                klagomal.beslut_handling(conn, get_store(), arende_id, user)  # beslutet är expedierat (TF 2:10, HA6)
+                svar = "Klart. Klaganden har fått det skriftliga beskedet. Styrelsens beslut är sparat som handling."
             elif steg == "atgardad":
                 klagomal.atgardad(conn, arende_id, aktor=aktor)
-                svar = "Klart. Åtgärden är återrapporterad."
+                svar = "Klart. Åtgärden är återrapporterad. Styrelsen bedömer den."
+            elif steg == "atgard_bedomd":
+                klagomal.atgard_bedomd(conn, arende_id, aktor=aktor)
+                svar = "Klart. Styrelsen har bedömt att bristen är åtgärdad."
             else:
                 raise HTTPException(400, "Okänt steg.")
         except (ValueError, LookupError) as e:

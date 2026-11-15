@@ -235,7 +235,7 @@ EHT_VAGAR = re.compile(
 # Huvudmannen (rollen HUVUDMAN, 2026-10-24 kväll) ser bara anmälningarna och larmen till huvudmannen, och sitt konto.
 # Klagomålen till huvudmannen (användaren 2026-11-10): sidan, ärendet och stegen i processen.
 HUVUDMAN_VAGAR = re.compile(
-    r"^/(huvudman(/\d+|/personer(/[a-z]+-\d+)?)?|klagomal(/\d+(/fil/\d+)?)?|api/huvudman/\d+/last"
+    r"^/(huvudman(/\d+|/personer(/[a-z]+-\d+)?)?|klagomal(/\d+(/fil/\d+)?)?|api/huvudman/\d+/(last|begaran|bedomning)"
     r"|api/klagomal/\d+/(falt|steg|fraga|jav|handelse)"
     r"|api/klagomal/\d+/(fraga|jav|handelse)/\d+/(svar|ta-bort)"
     # Ladda upp en ny fil i ett klagomål, och läsa filerna i klagomålets handlingar (klagomal/N/fil/N). Att koppla en

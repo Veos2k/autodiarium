@@ -1,0 +1,69 @@
+# Huvudmannens ansvar i autodiarium (2026-11-15)
+
+Uppdrag (användaren 2026-11-14, nattjobbet): styrelsen (rollen HUVUDMAN) ska kunna fullgöra alla sina skyldigheter enligt
+lagen i autodiarium, med sin inloggning: göra, besluta, kontrollera och följa upp, med ett fullständigt spår i diariet.
+Förut fick styrelsen bara notiser, och texten "Behöver du veta mer nu för att fullgöra huvudmannens ansvar: kontakta
+rektorn."
+
+Underlag: utredningen /tmp/natt/v3/huvudman_research.md (lagtexterna i docs/lagkallor/). Regler om anonymitet:
+docs/plan/2026-11-12_huvudmannen_anonymt.md (H1–H9) gäller oförändrade.
+
+## Vad lagen kräver av huvudmannen
+
+| Lagrum | Skyldighet | Hur styrelsen gör det i autodiarium |
+|---|---|---|
+| Skollagen 6 kap. 10 § | Få veta om kränkningar (rektorn anmäler) | Finns: anmälan, mejl med länk, Jag har läst |
+| Skollagen 6 kap. 10 a § | Skyndsamt utreda och vidta skäliga åtgärder (huvudmannens egen skyldighet, som rektorn gör) | HA1–HA4: begära redovisning, läsa svaret, bedöma, följa upp |
+| Skollagen 4 kap. 7 § | Se till att brister åtgärdas | HA3 (Brist i verksamheten), HA6 (klagomål) |
+| Skollagen 4 kap. 8 § | Klagomål: ta emot, utreda, återkoppla | Finns; HA6 gör beslutet och beskedet till handlingar |
+| Skollagen 7 kap. 19 a § | Få veta om frånvaroutredningar | Finns; HA1–HA4 gäller också dem |
+| Skollagen 7 kap. 22 § | Underrätta hemkommunen | HA8 (inte byggt än) |
+| Skollagen 4 kap. 3–6 §§ | Systematiskt kvalitetsarbete, dokumenterat | HA9 (inte byggt än) |
+| GDPR art. 5.2, 24, 33 | Den personuppgiftsansvarige ska veta om incidenter | HA7 (inte byggt än) |
+| TF 2 kap. 10 §, OSL 5 kap. 1 § | Styrelsens beslut är allmänna handlingar och ska registreras | Varje begäran och bedömning blir en upprättad handling i ärendet |
+
+## Regler
+
+- **R1** Varje sak styrelsen gör blir (1) en rad i `huvudman_steg`, (2) en upprättad handling i samma ärende (sekretessen
+  följer ärendet: `sekretess_golv`), (3) en rad i loggen utan namn och utan fritext, (4) en notis och ett mejl med bara
+  en länk till den som ska göra något.
+- **R2** Styrelsen ser aldrig namn (H1). Rektorns svar tvättas i två steg innan styrelsen ser det (H5), med en
+  kontrollsumma som i klagomålen. Tills dess: "Texten kontrolleras innan den visas."
+- **R3** Skriver styrelsen ett alias (Elev 17) blir det personens namn för rektorn och i handlingen (H9). Styrelsens egen
+  sida visar texten som styrelsen skrev den.
+- **R4** En begäran blir en uppgift för rektorn (mallen SVAR_HUVUDMAN) med ett datum. Den står i rektorns Väntar på dig,
+  och ärendet går inte att avsluta förrän rektorn har svarat (R5 i docs/plan/2026-10-21_elevarende.md).
+- **R5** Bara rollen HUVUDMAN begär och bedömer i elevärenden. Rektorn, elevhälsan, registratorn och revisorn får 403.
+- **R6** Styrelsens bedömning kan skrivas också efter att ärendet är avslutat. Handlingen läggs då i det avslutade ärendet.
+
+## Val som nattjobbet gjorde (omdöme, inte beslutat av användaren)
+
+- **(a) Får ett anmält ärende avslutas före styrelsens bedömning?** Ja (R6). Skolan ska inte vänta på ett
+  styrelsemöte för att avsluta en utredning som är klar. Styrelsen får i stället en rad i Att göra: "Ärendet är avslutat:
+  skriv din bedömning". En begäran som rektorn inte har svarat på stoppar däremot avslutet (R4). Vill användaren att
+  bedömningen ska krävas före avslutet är det en rad i `api.arende_avsluta_endpoint`.
+- **(b)** Registratorn får fortfarande göra styrelsens steg i klagomål (beslut B4, 2026-11-11). De nya vägarna i
+  elevärenden är bara för HUVUDMAN.
+- **(c)** Lagen säger "skyndsamt", inget antal dagar. Förslaget i formuläret är 10 arbetsdagar; styrelsen väljer datum.
+- **(d)** H1 gäller: styrelsen ser inga namn. Behöver styrelsen veta mer, frågar den med en begäran (spårbart), i
+  stället för att ringa rektorn.
+
+## Delar
+
+| # | Del | Väg och formulär | Test | Läge |
+|---|---|---|---|---|
+| HA1 | Styrelsen begär en redovisning av rektorn, med ett datum | `POST /api/huvudman/{rid}/begaran` (text, senast), formuläret på `/huvudman/{rid}` | tests/test_huvudman_ansvar.py | Byggt 2026-11-15 |
+| HA2 | Rektorn svarar i uppgiften Svara huvudmannen; styrelsen läser svaret tvättat | `/eht/arenden/{id}/uppgifter/{uid}` (mall SVAR_HUVUDMAN) | tests/test_huvudman_ansvar.py | Byggt 2026-11-15 (tvätten: när styrelsen öppnar sidan och i agentens slinga) |
+| HA3 | Styrelsens bedömning: räcker, räcker inte, brist i verksamheten | `POST /api/huvudman/{rid}/bedomning` (bedomning, text, senast, beslutsform, protokoll) | tests/test_huvudman_ansvar.py | Byggt 2026-11-15 |
+| HA4 | Att göra för styrelsen på `/huvudman` | `#att-gora` | tests/test_huvudman_ansvar.py | Byggt 2026-11-15 |
+| HA5 | Texten "kontakta rektorn" bort; handboken | huvudman.html, huvudman_anmalan.html, huvudman_person.html, handbok/huvudman.md | tests/test_huvudman_ansvar.py | Byggt 2026-11-15 |
+| HA6 | Klagomål: styrelsens beslut och beskedet blir handlingar; styrelsen bekräftar att en brist är åtgärdad; notiser till styrelsen | klagomal.py, `steg=atgard_bedomd` | tests/test_huvudman_ansvar.py | Byggt 2026-11-15: beslutet blir en handling vid beskedet; nytt steg Bedöma att bristen är åtgärdad (styrelsen) före avslutet; notis och mejl med länk vid nytt klagomål, inkommet yttrande och återrapporterad åtgärd. Ett separat dokument Besked till klaganden görs inte: beskedet är beslutet som skickas; skickas ett eget brev läggs det in som fil |
+| HA7 | Personuppgiftsincident: styrelsen får notis och mejl med länk, ser 72-timmarsgränsen och IMY-steget (inte rubriken) | `/huvudman#incidenter`, Att göra | tests/test_huvudman_ansvar.py | Byggt 2026-11-15 (bara läsa: styrelsen begär inget i en incident än) |
+| HA8 | Frånvaro: underrätta hemkommunen (7 kap. 22 §) | | | Inte byggt |
+| HA9 | Statistik utan klasser, och årlig uppföljning och analys (4 kap. 3–6 §§) | | | Inte byggt |
+| HA10 | Styrelsen fastställer styrdokument i appen | | | Inte byggt (kräver beslut: ersätter ett loggat klick underskriften?) |
+
+## Läget
+
+- 2026-11-15 natt: planen skriven. HA1–HA5 byggs först.
+- 2026-11-15 natt: HA1–HA7 byggda, tests/test_huvudman_ansvar.py (13 tester, röda före ändringen). Kvar: HA8–HA10.

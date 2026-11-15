@@ -123,6 +123,10 @@ När någon klagar till huvudmannen sköter styrelsen klagomålet, och du svarar
 
 Du kan inte göra styrelsens steg: utse beredare, anteckna jäv, ställa frågorna, ta fram underlaget eller fatta beslutet. Klagomålet gäller din skola, och därför beslutar styrelsen.
 
+### Huvudmannen begär en redovisning
+
+Styrelsen kan begära en redovisning i ett ärende som du har anmält till huvudmannen. Då får du uppgiften **Svara huvudmannen** under Väntar på dig, med ett datum. Öppna uppgiften. Överst står vad huvudmannen frågar. Skriv svaret och klicka **Skicka svaret till huvudmannen**. Svaret blir en handling i ärendet, och huvudmannen läser det utan namn. Ärendet kan inte avslutas förrän du har svarat. Bara du som rektor kan svara.
+
 ## Fastställa dokument
 Det gäller beskrivningen enligt 29 kap. 16 e § skollagen, informationshanteringsplanen och nya versioner av AI-manualen. Läs ändringarna. Fatta sedan beslutet i diariet, så att det blir en egen handling.
 

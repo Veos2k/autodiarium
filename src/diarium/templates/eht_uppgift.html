@@ -58,6 +58,10 @@
 <section class="kort eht-sektion fas-ram {{ "fas-klar" if klar else "fas-prova" }}" aria-labelledby="form-rubrik">
 <h2 id="form-rubrik">{{ u.text }}{% if mall.hjalp and (mall.hjalp | length >= 40) %}{% call hjalp(etikett="Om uppgiften") %}{{ mall.hjalp }}{% endcall %}{% endif %}</h2>
 {% if mall.hjalp and (mall.hjalp | length < 40) %}<p class="ledtext">{{ mall.hjalp }}</p>{% endif %}
+{% if u.data_.huvudmannens_fraga %}
+{# Styrelsens begäran (huvudman_ansvar.py, 2026-11-15). Aliasen är bytta mot namnen: skolan ser aldrig aliasen (H9). #}
+<div class="notis" id="huvudmannens-fraga"><strong>Huvudmannen frågar:</strong> {{ u.data_.huvudmannens_fraga }}</div>
+{% endif %}
 {% if oppet and not gjord %}
 {# Användaren 2026-10-26: tre rutor om AI-stödet (förslaget, "fyller i just nu" och knappen med hela förklaringen) var
    "kaka på kaka" och tog mycket plats. Nu en ruta: läget på en rad, knappen till höger, och förklaringen ihopfälld

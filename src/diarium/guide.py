@@ -217,7 +217,7 @@ def att_gora(conn, user, now=None):
         tid, prio, niva = _tid(u, now)
         # En uppgift i ett elevärende leder till sitt formulär, eller till ärendets uppgifter (användaren 2026-10-24 kväll).
         if u["typ"] in ELEVARENDE_TYPER:
-            if u["mall"] in M.REKTORNS:
+            if u["mall"] in M.REKTORNS and u["mall"].startswith("ANMAL_HUVUDMAN"):  # inte Svara huvudmannen
                 huvudman.append(u["id"])  # en rad: "N kränkningar att anmäla till huvudmannen", nedan
                 huvudman_typer.add(u["typ"])
                 continue
@@ -666,6 +666,8 @@ KLART_API = [
     ("POST", r"/api/eht/arenden/\d+/ta", "Klart. Du ansvarar nu för ärendet och har fått dess uppgifter."),
     ("POST", r"/api/eht/arenden/\d+/huvudman", "Klart. Kränkningen är anmäld till huvudmannen."),
     ("POST", r"/api/huvudman/\d+/last", "Klart. Det står att du har läst den."),
+    ("POST", r"/api/huvudman/\d+/begaran", "Klart. Begäran är skickad till rektorn och sparad som en handling."),
+    ("POST", r"/api/huvudman/\d+/bedomning", "Klart. Bedömningen är sparad som en handling i ärendet."),
     ("POST", r"/api/eht/arenden/\d+/fil", "Klart. Filen är sparad i ärendet."),
     ("POST", r"/api/eht/arenden/\d+/anteckning", "Klart. Anteckningen är sparad i ärendet."),
     ("POST", r"/api/eht/arenden/\d+/uppgifter/\d+", "Klart. Det är sparat i ärendet."),
