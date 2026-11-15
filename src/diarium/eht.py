@@ -1254,6 +1254,44 @@ def register(app):
         finally:
             conn.close()
 
+    @app.get("/huvudman/statistik")
+    async def huvudman_statistik_sida(request: Request):
+        """Statistik för styrelsen (docs/plan/2026-11-15_styrelsens_statistik.md, användaren 2026-11-15). Bara antal,
+        andelar och dagar (ST6). Samma roller som /huvudman (ST1)."""
+        from . import huvudman_statistik as HS
+        from .statistik_rapport import FORMAT, SIDAN
+        from .service import stockholm_now
+        user = require_role(request, *huvudman_ansvar.STYRELSEN)
+        conn = get_db()
+        try:
+            c = HS.vy(conn, request.query_params, stockholm_now().date())
+        finally:
+            conn.close()
+        html = render_template("huvudman_statistik.html", {
+            **c, "active": "huvudman-statistik", "user": user, "nyckeltal": HS.nyckeltal(c),
+            "ladda_ner": [(f, FORMAT[f][0]) for f in ["pptx", "pdf"] + [x for x in SIDAN if x not in ("pptx", "pdf")]],
+            "skala_val": list(HS.SKALOR.items())})
+        return Response(html, media_type="text/html")
+
+    @app.get("/huvudman/statistik/export")
+    async def huvudman_statistik_export(request: Request):
+        """ST7: allt som sidan visar, som fil (PowerPoint till styrelsemötet, PDF, Excel, CSV eller JSON)."""
+        from . import huvudman_statistik as HS
+        from . import statistik_rapport as R
+        from .service import stockholm_now
+        require_role(request, *huvudman_ansvar.STYRELSEN)
+        format_ = request.query_params.get("format", "xlsx")
+        if format_ not in R.FORMAT:
+            raise HTTPException(400, f"Okänt format: {format_}")
+        conn = get_db()
+        try:
+            c = HS.vy(conn, request.query_params, stockholm_now().date())
+        finally:
+            conn.close()
+        innehall, mime = R.fil(HS.rapport(c), format_)
+        return Response(innehall, media_type=mime, headers={
+            "Content-Disposition": f'attachment; filename="styrelsen-statistik-{c["fran"]}-{c["till"]}.{format_}"'})
+
     @app.get("/huvudman/personer")
     async def huvudman_personer(request: Request):
         """Personerna i huvudmannens ärenden, som alias: den som finns i flest ärenden först (användaren 2026-11-12)."""

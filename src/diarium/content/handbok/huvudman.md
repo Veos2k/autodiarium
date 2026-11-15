@@ -59,6 +59,16 @@ Ibland mejlar någon ett klagomål direkt till dig, till exempel till ordförand
 
 Fick du klagomålet på papper eller i ett samtal: lämna eller berätta det för registratorn samma dag, och säg vilken dag det kom.
 
+## Statistik för styrelsen
+
+Under **Statistik** ser du hur det går, för den period du väljer. Överst står perioden i korthet, i några meningar, och det som väntar på styrelsen just nu. Sedan kommer anmälningarna till huvudmannen och styrelsens uppföljning, kränkande behandling i skolan, klagomålen, begäran om allmänna handlingar och personuppgiftsincidenterna.
+
+- **Välj period** med *Visa per*, *Från* och *Till*, eller med ett snabbval, till exempel *Det här läsåret*. Siffrorna jämförs med samma period ett år tidigare.
+- **I tid** betyder att steget gjordes före sista dagen. *Försenade nu* är steg som inte är gjorda fast sista dagen har passerat.
+- **Ladda ner** allt som visas, som PowerPoint till styrelsemötet, eller som PDF eller Excel.
+
+Statistiken har bara antal, andelar och dagar. Inga namn, och ingen fördelning per klass eller kön: ett litet tal i en klass kan peka ut ett barn.
+
 ## Personuppgiftsincidenter
 
 Huvudmannen är personuppgiftsansvarig. När skolan registrerar en personuppgiftsincident får du ett mejl med en länk. Längst ner på startsidan står incidenterna: när de registrerades, när 72 timmar har gått och om steget till IMY är gjort (anmälan, eller varför den inte behövs). Registratorn gör steget. Vad incidenten gäller står inte här, av hänsyn till sekretessen.

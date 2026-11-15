@@ -8,6 +8,7 @@
 {# Det som väntar på styrelsen (huvudman_ansvar.att_gora, 2026-11-15): läsa, bedöma, påminna, klagomålens steg. #}
 <section class="kort" id="att-gora" aria-labelledby="att-gora-rubrik">
 <h2 id="att-gora-rubrik"><span class="del-ikon">{{ ikon("lista_bock") }}</span>{{ "Att göra" if styrelsen else "Styrelsens att göra" }}</h2>
+{% if not styrelsen %}<p class="ledtext"><a href="/huvudman/statistik">Statistik för styrelsen</a>: det som kommer in, och om lagens tider hålls.</p>{% endif %}
 {% if not styrelsen %}<p class="ledtext" id="for-in-styrelsen">Har styrelsen beslutat på ett sammanträde? Öppna raden och för in det styrelsen beslutade. Handlingen visar att du förde in det.</p>{% endif %}
 {% if att_gora %}
 <ul class="att-gora" id="huvudman-att-gora">

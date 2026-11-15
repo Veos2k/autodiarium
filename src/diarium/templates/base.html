@@ -33,12 +33,14 @@
             {# Begäran och Beslut nås från Idag (Att göra nu), inte från menyn (användaren 2026-10-11: mindre är mer). #}
             {% set active = 'idag' if active in ('begaran', 'beslut') else active %}
             <nav class="nav" aria-label="Huvudmeny">
-                {% if huvudman_anv %}<a href="/huvudman" class="{% if active not in ('anonyma', 'klagomal', 'personer') %}active{% endif %}"{% if active not in ('anonyma', 'klagomal', 'personer') %} aria-current="page"{% endif %}>Anmälningar och larm</a>
+                {% if huvudman_anv %}<a href="/huvudman" class="{% if active not in ('anonyma', 'klagomal', 'personer', 'huvudman-statistik') %}active{% endif %}"{% if active not in ('anonyma', 'klagomal', 'personer', 'huvudman-statistik') %} aria-current="page"{% endif %}>Anmälningar och larm</a>
                 {# Klagomålen till huvudmannen (användaren 2026-11-10). Förut nåddes de bara från flikar på sidan. #}
                 <a href="/klagomal" class="{% if active == 'klagomal' %}active{% endif %}"{% if active == 'klagomal' %} aria-current="page"{% endif %}>Klagomål</a>
                 {# Personerna som alias: huvudmannen känner igen den som återkommer (användaren 2026-11-12). #}
                 <a href="/huvudman/personer" class="{% if active == 'personer' %}active{% endif %}"{% if active == 'personer' %} aria-current="page"{% endif %}>Personer</a>
                 <a href="/elevarenden" class="{% if active == 'anonyma' %}active{% endif %}"{% if active == 'anonyma' %} aria-current="page"{% endif %}>Elevärenden</a>
+                {# Statistik för styrelsen (docs/plan/2026-11-15_styrelsens_statistik.md). #}
+                <a href="/huvudman/statistik" class="{% if active == 'huvudman-statistik' %}active{% endif %}"{% if active == 'huvudman-statistik' %} aria-current="page"{% endif %}>Statistik</a>
                 {% elif eht_anv %}<a href="/eht" class="{% if active not in ('eht-sok', 'eht-statistik') %}active{% endif %}"{% if active not in ('eht-sok', 'eht-statistik') %} aria-current="page"{% endif %}>Elevärenden</a>
                 {# Sök: ärenden, handlingar och skolregistret (användaren 2026-11-03; förut Elever och personal). #}
                 <a href="/eht/sok" class="{% if active == 'eht-sok' %}active{% endif %}"{% if active == 'eht-sok' %} aria-current="page"{% endif %}>Sök</a>
