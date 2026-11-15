@@ -175,7 +175,7 @@ def svar_mottaget(conn, user, uppgift, hid):
         conn.execute("UPDATE huvudman_steg SET svar_at = ?, svar_handling_id = ? WHERE id = ?",
                      (_nu().isoformat(timespec="seconds"), hid, s["id"]))
     _till_styrelsen(conn, s["anmalan_id"], "huvudman_svar", "Rektorn har svarat huvudmannen")
-    return "Huvudmannen har fått ett mejl med länk. Huvudmannen ser svaret utan namn."
+    return "Svaret är skickat till huvudmannen. Huvudmannen ser det utan namn och klasser."
 
 
 def bedoma(conn, user, rid, form):
