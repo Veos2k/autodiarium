@@ -163,10 +163,12 @@ MALLAR = {
         "falt": [
             {"namn": "atgarder", "typ": "rader", "etikett": "Åtgärder", "antal": 5, "rad": "Åtgärd", "lagg_till": "Lägg till åtgärd",
              "hjalp": "En åtgärd som redan är gjord, till exempel en tillsägelse och ett samtal direkt vid händelsen, "
-                      "skrivs med Läge Redan gjord och datumet då den gjordes. Den blir en uppgift som redan är klar.",
+                      "skrivs med Läge Redan gjord och datumet då den gjordes. Den blir en uppgift som redan är klar. "
+                      "Vem ser till att den görs: den som ansvarar för att åtgärden blir gjord. Det kan vara en annan än "
+                      "den som gör den, till exempel rektorn när en lärare ska be en elev om ursäkt.",
              "falt": [{"namn": "atgard", "typ": "val", "etikett": "Åtgärd", "val": ATGARDER},
                       {"namn": "egen", "typ": "rad", "etikett": "Beskriv (vid egen åtgärd)"},
-                      {"namn": "vem", "typ": "rad", "etikett": "Vem gör det", "lista": "personal"},
+                      {"namn": "vem", "typ": "rad", "etikett": "Vem ser till att den görs", "lista": "personal"},
                       {"namn": "gjord", "typ": "val", "etikett": "Läge", "val": ATGARD_LAGE},
                       {"namn": "senast", "typ": "datum", "etikett": "Klart senast, eller när den gjordes"}]},
             {"namn": "inga", "typ": "text", "etikett": "Om inga fler åtgärder behövs: varför?", "renskriv": True},
@@ -262,10 +264,12 @@ MALLAR = {
         "falt": [
             {"namn": "atgarder", "typ": "rader", "etikett": "Åtgärder", "antal": 5, "rad": "Åtgärd", "lagg_till": "Lägg till åtgärd",
              "hjalp": "En åtgärd som redan är gjord, till exempel en tillsägelse och ett samtal direkt vid händelsen, "
-                      "skrivs med Läge Redan gjord och datumet då den gjordes. Den blir en uppgift som redan är klar.",
+                      "skrivs med Läge Redan gjord och datumet då den gjordes. Den blir en uppgift som redan är klar. "
+                      "Vem ser till att den görs: den som ansvarar för att åtgärden blir gjord. Det kan vara en annan än "
+                      "den som gör den, till exempel rektorn när en lärare ska be en elev om ursäkt.",
              "falt": [{"namn": "atgard", "typ": "val", "etikett": "Åtgärd", "val": SKADA_ATGARDER},
                       {"namn": "egen", "typ": "rad", "etikett": "Beskriv (vid egen åtgärd)"},
-                      {"namn": "vem", "typ": "rad", "etikett": "Vem gör det", "lista": "personal"},
+                      {"namn": "vem", "typ": "rad", "etikett": "Vem ser till att den görs", "lista": "personal"},
                       {"namn": "gjord", "typ": "val", "etikett": "Läge", "val": ATGARD_LAGE},
                       {"namn": "senast", "typ": "datum", "etikett": "Klart senast, eller när den gjordes"}]},
             {"namn": "inga", "typ": "text", "etikett": "Om inga fler åtgärder behövs: varför?", "renskriv": True},
@@ -494,8 +498,9 @@ def atgard_text(r):
     """Texten för en åtgärd som blir en uppgift."""
     t = r.get("egen") if r.get("atgard") in ("", "Egen åtgärd", None) else r["atgard"] + (f": {r['egen']}" if r.get("egen") else "")
     if r.get("gjord") == "Redan gjord":
-        return f"Åtgärd: {t}" + (f" (gjord av {r['vem']})" if r.get("vem") else "")
-    return f"Åtgärd: {t}" + (f" (görs av {r['vem']})" if r.get("vem") else "")
+        return f"Åtgärd: {t}" + (f" ({r['vem']} såg till att den gjordes)" if r.get("vem") else "")
+    # "Vem ser till att den görs", inte "görs av" (användaren 2026-11-15, ärende 2026-0012).
+    return f"Åtgärd: {t}" + (f" ({r['vem']} ser till att den görs)" if r.get("vem") else "")
 
 
 def markdown(mall, data, deltagare_namn=None, arende=None):

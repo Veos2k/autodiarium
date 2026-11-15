@@ -140,7 +140,10 @@ def test_atgarder_blir_uppgifter(env):
     assert r.status_code == 200, r.text[:300]
     nya = rader(db, "SELECT text || '|' || tidsmal_at FROM arende_uppgift WHERE arende_id = ? AND text LIKE 'Åtgärd:%' "
                     "ORDER BY id LIMIT 1", (aid,))
-    assert nya == "Åtgärd: Ökad vuxennärvaro på platsen (görs av Ola Idrott)|2027-01-10"
+    # Ändrat medvetet (användaren 2026-11-15, ärende 2026-0012): "Vem gör det" var otydligt när rektorn ser till att en
+    # lärare ber om ursäkt. Fältet gäller den som ser till att åtgärden blir gjord, och texten säger det.
+    assert nya == "Åtgärd: Ökad vuxennärvaro på platsen (Ola Idrott ser till att den görs)|2027-01-10"
+    assert "Vem ser till att den görs" in s.get_text() and "Vem gör det" not in s.get_text()
     assert rader(db, "SELECT COUNT(*) FROM arende_uppgift WHERE arende_id = ? AND text LIKE 'Åtgärd:%'", (aid,)) == 2
 
 

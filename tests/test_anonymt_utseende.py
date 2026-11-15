@@ -88,3 +88,14 @@ def test_huvudmannen_och_revisorn_ser_den_nya_sidan(env, ai):
         client.cookies.clear()
         logga_in(client, roll)
         assert client.get(f"/elevarenden/{aid}").status_code in (403, 404), roll
+
+
+def test_gamla_kopior_far_den_nya_etiketten():
+    """Kopior gjorda före 2026-11-15 har etiketten "Vem gör det". Sidan visar den nya, tydligare (ärende 2026-0012:
+    rektorn stod som den som gjorde åtgärden när läraren bad om ursäkt). Kopian själv ändras inte."""
+    from diarium.eht_anonym import visning
+    kopia = {"steg": [{"titel": "Bestäm åtgärder", "klar": "2026-11-12",
+                       "falt": [["Åtgärd 1: Beskriv (vid egen åtgärd)", "Läraren ber Elev 4 om ursäkt"],
+                                ["Åtgärd 1: Vem gör det", "Rektorn"]]}]}
+    korta = visning(kopia)["steg"][0]["delar"][0]["korta"]
+    assert ("Vem ser till att den görs", "Rektorn") in korta and kopia["steg"][0]["falt"][1][0] == "Åtgärd 1: Vem gör det"

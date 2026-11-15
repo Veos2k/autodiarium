@@ -402,6 +402,8 @@ def person_arenden(conn, person_id):
 _TA_EMOT = {M.MALLAR[k]["titel"] for k in ("INFORMERA_REKTOR", "DOKUMENTERA_SKADA", "BEKRAFTA") if k in M.MALLAR}
 _RAD = re.compile(r"^(.+? \d+): (.+)$")
 _KORT_SVAR = 60
+# Kopior gjorda före 2026-11-15 har den gamla etiketten. Sidan visar den nya; kopian ändras inte.
+_NY_ETIKETT = {"Vem gör det": "Vem ser till att den görs"}
 
 
 def _delar(falt):
@@ -410,6 +412,7 @@ def _delar(falt):
     for etikett, varde in falt or []:
         m = _RAD.match(etikett)
         rubrik, etikett = (m.group(1), m.group(2)) if m else (None, etikett)
+        etikett = _NY_ETIKETT.get(etikett, etikett)
         if not delar or delar[-1]["rubrik"] != rubrik:
             delar.append({"rubrik": rubrik, "korta": [], "langa": []})
         lang = len(str(varde)) > _KORT_SVAR or "\n" in str(varde)
