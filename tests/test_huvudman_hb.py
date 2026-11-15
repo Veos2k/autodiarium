@@ -125,6 +125,7 @@ def test_bedomning_inford_av_registratorn_ar_en_handling(env, klagomal_ai):
     att = html(client, "/").find(id="att-gora")
     lank = att and att.select_one('a[href="/huvudman"]')
     assert lank and "styrelsen" in lank.get_text().lower(), att and att.get_text(" ", strip=True)
+    assert "steg att göra" in lank.get_text(), "inte bara beslut: också till exempel att kvittera ett klagomål"
     assert html(client, "/huvudman").find(id="att-gora")
     r = bedom(client, rid, bedomning="RACKER", beslutsform="SAMMANTRADE", protokoll="2026-11-20 § 3")
     assert r.status_code == 200, r.text[:300]

@@ -4559,6 +4559,11 @@ async def begaran_diarieutdrag_endpoint(request: Request, id: int):
 
     conn = get_db()
     try:
+        # Valet sparas (användaren 2026-11-15). Bara formuläret för den som får besluta har valet (visa_parter_valt);
+        # annars gäller det sparade valet, så att en uppdatering inte döljer parterna igen av sig själv.
+        if not (user.get("kan_besluta") and (form.get("visa_parter_valt") or visa_parter)):
+            sparat = conn.execute("SELECT utdrag_visa_parter FROM begaran WHERE id = ?", (id,)).fetchone()
+            visa_parter = bool(sparat and sparat[0])
         from .service import diarieutdrag_for_begaran
         handling_id, oklar = diarieutdrag_for_begaran(conn, id, fran, till, user, visa_parter=visa_parter)
     except LookupError as e:

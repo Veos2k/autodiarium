@@ -764,7 +764,8 @@ Vänta med att lämna ut diarieutdraget. När AI-stödet är klart står det hä
     <div class="form-row"><label for="di-fran">Från (valfritt)</label> <input type="date" id="di-fran" name="fran"></div>
     <div class="form-row"><label for="di-till">Till (valfritt)</label> <input type="date" id="di-till" name="till"></div>
     {% if kan_besluta_jag %}
-    <div class="form-row"><label><input type="checkbox" name="visa_parter" value="1" aria-describedby="di-parter-hjalp">
+    <input type="hidden" name="visa_parter_valt" value="1">
+    <div class="form-row"><label><input type="checkbox" name="visa_parter" value="1" aria-describedby="di-parter-hjalp"{% if b.utdrag_visa_parter %} checked{% endif %}>
         Visa avsändare och mottagare i elevärenden</label>
         <small id="di-parter-hjalp">Välj bara om det inte kan antas att eleven eller någon närstående lider men
         (23 kap. 2 § OSL). För elevhälsan krävs mer: det ska stå klart att ingen lider men. Uppgifter som är dolda i

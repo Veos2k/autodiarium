@@ -249,8 +249,8 @@ def att_gora(conn, user, now=None):
         from .huvudman_ansvar import att_gora as styrelsens
         n = sum(1 for s in styrelsens(conn) if s["sort"] in ("Bedöma", "Klagomål"))
         if n:
-            ut.append(("prova", f"Styrelsen har {n} {'beslut' if n == 1 else 'beslut'} att fatta. Har styrelsen beslutat "
-                                "på ett sammanträde? För in beslutet", "/huvudman", "", 8, "styrelsen"))
+            ut.append(("prova", f"Styrelsen har {n} steg att göra. Har styrelsen beslutat på ett sammanträde? För in "
+                                "det", "/huvudman", "", 8, "styrelsen"))
     if roll == "BESLUTSFATTARE":
         # Planen mot kränkande behandling (6 kap. 8 § skollagen) fastställer rektorn, och skriver den själv (S1,
         # docs/plan/2026-11-13_sex_beslut.md). En punkt när den saknas, väntar på underskrift eller ska ses över snart.

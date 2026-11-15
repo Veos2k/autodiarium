@@ -896,6 +896,8 @@ def _nya_kolumner(conn):
                     "tilldelad_id INTEGER REFERENCES anvandare(id)",
                     "svar_handling_id INTEGER", "svar_epost_at TEXT",
                     "svar_utkast TEXT", "ingar_av INTEGER REFERENCES anvandare(id)",
+                    # Beslutsfattarens val för diarieutdraget: visa avsändare och mottagare i elevärenden (L1, 2026-11-15)
+                    "utdrag_visa_parter INTEGER NOT NULL DEFAULT 0",
                     "sokning_intygad_av INTEGER REFERENCES anvandare(id)",
                     "sokning_intygad_at TEXT", "sokning_platser TEXT",
                     # Skickad tillbaka till Samla handlingar från prövningen, med skälet (användaren 2026-10-09)

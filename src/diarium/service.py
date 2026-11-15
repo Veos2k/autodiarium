@@ -2595,6 +2595,8 @@ def diarieutdrag_for_begaran(conn, begaran_id, fran=None, till=None, user=None, 
         begaran_ta_bort(conn, begaran_id, gammal, aktor=aktor)
     begaran_lagg_till(conn, begaran_id, [hid], skal="Diarieutdrag. Uppgifter som är dolda i diariet står som [sekretess].",
                       aktor=aktor)
+    with conn:
+        conn.execute("UPDATE begaran SET utdrag_visa_parter = ? WHERE id = ?", (1 if visa_parter else 0, begaran_id))
     lagrum = sorted({x for v in dolt.values() for x in v})
     if dolt:
         # Elevhälsans uppgifter först: det starkaste skyddet (omvänt skaderekvisit).

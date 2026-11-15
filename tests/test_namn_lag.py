@@ -270,3 +270,28 @@ def test_l5_namnen_star_kvar_i_begarans_text_nar_provningen_bygger_pa_12_kap(env
     assert r.status_code == 200, r.text
     besl = " ".join(_beslutstext(db, KARIN).split())
     assert f"Begärda handlingar: Allt om min dotter {ELEV} i 7A." in besl, besl
+
+
+
+def test_l1_valet_att_visa_parterna_sparas(env):
+    """Användaren 2026-11-15: valet sparas. Uppdateras utdraget senare, döljs parterna inte igen av sig själva."""
+    client, db = env
+    elev_avs = _elevhalsa(db)
+    logga_in(client, "BESLUTSFATTARE")
+    assert _post(client, f"/api/begaran/{JOURNALIST}/diarieutdrag", {"visa_parter": "1"}).status_code == 200
+    assert elev_avs in (_utdraget(db, JOURNALIST)["extraherad_text"] or "")
+    # Sidan visar valet som det är sparat.
+    s = BeautifulSoup(client.get(f"/begaran/{JOURNALIST}").text, "html.parser")
+    assert s.select_one("input[name=visa_parter]").has_attr("checked")
+    client.cookies.clear()
+    # Registratorn utan beslutsrätt uppdaterar utdraget: beslutsfattarens val gäller.
+    logga_in(client, "ADMIN")
+    assert _post(client, f"/api/begaran/{JOURNALIST}/diarieutdrag").status_code == 200
+    assert elev_avs in (_utdraget(db, JOURNALIST)["extraherad_text"] or ""), "valet ska följa med"
+    client.cookies.clear()
+    # Beslutsfattaren tar bort krysset: parterna döljs igen.
+    logga_in(client, "BESLUTSFATTARE")
+    assert _post(client, f"/api/begaran/{JOURNALIST}/diarieutdrag", {"visa_parter_valt": "1"}).status_code == 200
+    assert elev_avs not in (_utdraget(db, JOURNALIST)["extraherad_text"] or "")
+    s = BeautifulSoup(client.get(f"/begaran/{JOURNALIST}").text, "html.parser")
+    assert not s.select_one("input[name=visa_parter]").has_attr("checked")
