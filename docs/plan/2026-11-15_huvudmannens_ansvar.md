@@ -67,3 +67,4 @@ docs/plan/2026-11-12_huvudmannen_anonymt.md (H1–H9) gäller oförändrade.
 
 - 2026-11-15 natt: planen skriven. HA1–HA5 byggs först.
 - 2026-11-15 natt: HA1–HA7 byggda, tests/test_huvudman_ansvar.py (13 tester, röda före ändringen). Kvar: HA8–HA10.
+- 2026-11-15 morgon: committat 524dc0a och 187c216 (full173 och full174: 1866 passed), driftsatt på demon. Prövat hela kedjan på en kopia av demons databas (:8198): begäran, rektorns svar, svaret tvättat (Elev 3 i stället för namnet), bedömningen Räcker. Live: Att göra och formulären syns för huvudmannen, revisorn får 403. Val (a)–(d) väntar på användarens besked.
