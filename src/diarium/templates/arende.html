@@ -24,7 +24,7 @@
 </p>
 {% endif %}
 <h2>{{ arende.rubrik }}</h2>
-{% if arende.avslutad_at %}{{ lage_ruta(true, (arende.avslutad_at | datum).split(" ")[0], "Ärendet är klart.") }}{% else %}{{ lage_ruta(false, text="Ärendet är inte avslutat än.") }}{% endif %}
+{% if arende.avslutad_at %}{{ lage_ruta(true, (arende.avslutad_at | datum).split(" ")[0]) }}{% else %}{{ lage_ruta(false, text="Ärendet är inte avslutat än.") }}{% endif %}
 {# Rutor som på begäransidan (U11, användaren 2026-11-14): etiketten överst och värdet stort under. #}
 {% set oppnat = (arende.oppnad_at | datum).split(" ") %}
 <dl class="uppgifter fakta-rad" id="a-fakta">

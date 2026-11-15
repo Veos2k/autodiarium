@@ -15,44 +15,45 @@
 {% if d.rubrik %}</div>{% endif %}
 {% endfor %}
 {% endmacro %}
+{% macro gjort(klar) %}{% if klar %}Gjort {{ klar }}{% else %}Inte gjort{% endif %}{% endmacro %}
 {% block content %}
 {# Det anonymiserade elevärendet (eht_anonym.py, användaren 2026-10-25). Bara kopian visas, aldrig ärendet självt.
-   Formspråket som på ärendesidan (U13 i docs/plan/2026-11-14_utseende.md). #}
+   Formspråket som på ärendesidan, och toppen tät (U13–U15 i docs/plan/2026-11-14_utseende.md). #}
+<div class="anonymt-topp">
+{{ lage_ruta(true, a.avslutad) }}
 <p class="under-rubrik" id="anonymt-rubrik">{{ a.rubrik }}</p>
-{% set ogjorda = v.steg | rejectattr("klar") | list %}
-{{ lage_ruta(true, a.avslutad, "Alla skolans steg är gjorda." if v.steg and not ogjorda else "") }}
-<dl class="uppgifter fakta-rad anonymt-fakta" id="fakta">
-    <div class="fakta-ruta"><dt>Sort</dt><dd><span class="fakta-varde">{{ a.typ }}</span></dd></div>
-    <div class="fakta-ruta"><dt>Inkom</dt><dd><span class="fakta-varde">{{ a.inkom }}</span></dd></div>
-    {% if a.deltagare %}<div class="fakta-ruta"><dt>Deltagare</dt><dd><span class="fakta-varde">{{ a.deltagare | join(", ") }}</span></dd></div>{% endif %}
-    <div class="fakta-ruta"><dt>Handlingar</dt><dd><span class="fakta-varde">{{ a.handlingar }}</span><span class="fakta-mer">Visas inte här</span></dd></div>
-    {% if personer %}<div class="fakta-ruta"><dt>Personer</dt><dd>{{ alias_lankar(personer, med_del=true) }}</dd></div>{% endif %}
+</div>
+<dl class="kompakt-fakta" id="fakta">
+    <div><dt>Sort</dt><dd>{{ a.typ }}</dd></div>
+    <div><dt>Inkom</dt><dd>{{ a.inkom }}</dd></div>
+    {% if a.deltagare %}<div><dt>Deltagare</dt><dd>{{ a.deltagare | join(", ") }}</dd></div>{% endif %}
+    <div><dt>Handlingar</dt><dd>{{ a.handlingar }} <small>(visas inte här)</small></dd></div>
+    {% if personer %}<div><dt>Personer</dt><dd>{{ alias_lankar(personer, med_del=true) }}</dd></div>{% endif %}
 </dl>
-<p class="notis" role="note" id="anonymt">{% if personer %}Anonymiserat: namnen är utbytta mot alias, till exempel Elev 17, och det som kan peka ut någon är borttaget. Samma person har samma alias i alla ärenden.{% else %}Anonymiserat: namnen är utbytta mot Elev A, Personal A och så vidare, och det som kan peka ut någon är borttaget.{% endif %}</p>
+<p class="anonymt-not" role="note" id="anonymt"><span aria-hidden="true">{{ ikon("skold") }}</span>{% if personer %}Anonymiserat: namnen är alias (samma i alla ärenden), och det som kan peka ut någon är borttaget.{% else %}Anonymiserat: namnen är bytta mot Elev A, Personal A och så vidare, och det som kan peka ut någon är borttaget.{% endif %}</p>
 
 {% if a.avslut %}
-<section class="kort eht-sektion fas-ram fas-klar" id="anonymt-avslut" aria-labelledby="avslut-rubrik">
-<h2 id="avslut-rubrik"><span class="del-ikon">{{ ikon("bock") }}</span>Resultat</h2>
+<details class="installning fas-ram resultat-ok" id="anonymt-avslut" open>
+<summary><span class="del-ikon">{{ ikon("bock") }}</span><h2>Resultat</h2></summary>
 <p class="avslut-anteckning anonymt-resultat">{{ a.avslut }}</p>
-</section>
+</details>
 {% endif %}
 
 {% if v.anmalan %}
-<section class="kort eht-sektion fas-ram fas-in" id="anonymt-anmalan" aria-labelledby="anmalan-rubrik">
-<h2 id="anmalan-rubrik"><span class="del-ikon">{{ ikon("brev") }}</span>Anmälan</h2>
+<details class="installning fas-ram fas-in" id="anonymt-anmalan" open>
+<summary><span class="del-ikon">{{ ikon("brev") }}</span><h2>Anmälan</h2></summary>
 {{ delar(v.anmalan) }}
-</section>
+</details>
 {% endif %}
 
-<section class="kort" id="anonymt-steg" aria-labelledby="steg-rubrik">
-<h2 id="steg-rubrik"><span class="del-ikon">{{ ikon("lista_bock") }}</span>Skolans steg</h2>
+<details class="installning" id="anonymt-steg" open>
+<summary><span class="del-ikon">{{ ikon("lista_bock") }}</span><h2>Skolans steg</h2><span class="kort-om">{{ v.steg | selectattr("klar") | list | length }} av {{ v.steg | length }} gjorda</span></summary>
 {% if v.steg %}
 <ol class="steg-tidslinje" aria-label="Skolans steg i ärendet">
 {% for s in v.steg %}
     <li class="{{ 'klar' if s.klar else 'kvar' }}">
         <span class="steg-punkt" aria-hidden="true">{% if s.klar %}{{ ikon("bock") }}{% else %}{{ loop.index }}{% endif %}</span>
-        {% set t = s.antal ~ " uppgifter" if s.antal > 1 else s.titel %}
-        <span class="steg-text">{% if s.klar %}<span class="visually-hidden">Gjort: </span>{% endif %}{% if s.delar %}<a href="#steg-{{ loop.index }}">{{ t }}</a>{% else %}{{ t }}{% endif %}</span>
+        <span class="steg-text">{% if s.klar %}<span class="visually-hidden">Gjort: </span>{% endif %}{% if s.delar %}<a href="#steg-{{ loop.index }}">{{ s.titel }}</a>{% else %}{{ s.titel }}{% endif %}</span>
         <span class="steg-datum tid">{{ s.klar or "Inte gjort" }}</span>
     </li>
 {% endfor %}
@@ -60,13 +61,14 @@
 {% else %}
 <p class="tom-text tom-ruta">Inga steg.</p>
 {% endif %}
-</section>
+{% set u = v.utan_text %}
+{% if u.antal %}<p class="hjalptext" id="anonymt-utan-text">Dessutom {{ u.antal }} {{ "uppgift" if u.antal == 1 else "uppgifter" }} utan text här, till exempel åtgärder som blev egna uppgifter.{% if v.steg | selectattr("titel", "equalto", "Bestäm åtgärder") | list %} Åtgärderna står under Bestäm åtgärder.{% endif %} {% if u.gjorda == u.antal %}Alla är gjorda.{% else %}{{ u.antal - u.gjorda }} är inte gjorda.{% endif %}</p>{% endif %}
+</details>
 
 {% for s in v.steg %}{% if s.delar %}
-<section class="kort eht-sektion fas-ram fas-{{ s.fas }} anonymt-del" id="steg-{{ loop.index }}" aria-labelledby="steg-{{ loop.index }}-rubrik">
-<h2 id="steg-{{ loop.index }}-rubrik"><span class="del-ikon">{{ ikon("anteckning" if s.fas == "in" else "lista") }}</span>{{ s.titel }}
-    {% if s.klar %}<span class="badge badge-ok">Gjort {{ s.klar }}</span>{% else %}<span class="badge">Inte gjort</span>{% endif %}</h2>
+<details class="installning fas-ram fas-{{ s.fas }} anonymt-del" id="steg-{{ loop.index }}"{% if s.fas == "in" %} open{% endif %}>
+<summary><span class="del-ikon">{{ ikon("anteckning" if s.fas == "in" else "lista") }}</span><h2>{{ s.titel }}</h2><span class="kort-om">{{ gjort(s.klar) }}</span></summary>
 {{ delar(s.delar) }}
-</section>
+</details>
 {% endif %}{% endfor %}
 {% endblock %}

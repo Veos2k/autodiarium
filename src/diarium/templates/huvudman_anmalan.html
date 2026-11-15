@@ -7,7 +7,7 @@
 {% block content %}
 {% set styrelsen = user.roll == "HUVUDMAN" %}
 <p class="ledtext"><a href="/huvudman">Alla anmälningar och larm</a></p>
-{% if r.oppet %}{{ lage_ruta(false, text="Skolan arbetar med ärendet.") }}{% else %}{{ lage_ruta(true, r.avslutat, "Ärendet är klart.") }}{% endif %}
+{% if r.oppet %}{{ lage_ruta(false, text="Skolan arbetar med ärendet.") }}{% else %}{{ lage_ruta(true, r.avslutat) }}{% endif %}
 <section class="kort" aria-labelledby="anmalan-rubrik" id="huvudman-anmalan">
 <h2 id="anmalan-rubrik"><span class="del-ikon">{{ ikon("skicka") }}</span>{{ r.sort_text }} · ärende {{ r.arende_nr }}</h2>
 <dl class="uppgifter">

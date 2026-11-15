@@ -421,16 +421,17 @@ def _delar(falt):
 
 
 def visning(kopia):
-    """Kopian ordnad för sidan (U13). Tomma uppgifter i följd blir ett steg med antal. Ändrar inte vad som visas."""
-    steg = []
+    """Kopian ordnad för sidan (U13, U15). Uppgifter utan text i kopian (till exempel åtgärder som blev egna uppgifter;
+    deras text kan ha namn och följer inte med) står inte som steg utan räknas. Ändrar inte vad som visas."""
+    steg, utan = [], {"antal": 0, "gjorda": 0}
     for s in kopia.get("steg") or []:
-        if not s.get("falt") and steg and not steg[-1]["delar"] and steg[-1]["titel"] == s["titel"]:
-            steg[-1]["antal"] += 1
-            steg[-1]["klar"] = max(steg[-1]["klar"] or "", s.get("klar") or "") or None
+        if not s.get("falt") and s["titel"] == "Uppgift":
+            utan["antal"] += 1
+            utan["gjorda"] += 1 if s.get("klar") else 0
             continue
-        steg.append({"titel": s["titel"], "klar": s.get("klar"), "antal": 1, "delar": _delar(s.get("falt")),
+        steg.append({"titel": s["titel"], "klar": s.get("klar"), "delar": _delar(s.get("falt")),
                      "fas": "in" if s["titel"] in _TA_EMOT else "prova"})
-    return {"steg": steg, "anmalan": _delar(kopia.get("anmalan"))}
+    return {"steg": steg, "anmalan": _delar(kopia.get("anmalan")), "utan_text": utan}
 
 
 def med_alias(conn, aid, kopia):

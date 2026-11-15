@@ -33,9 +33,11 @@ def test_visning_grupperar_falten_och_ger_stegen_farg():
     from diarium.eht_anonym import visning
     v = visning(KOPIA)
     steg = v["steg"]
-    assert [s["titel"] for s in steg] == ["Dokumentera vad som hände", "Utred vad som har hänt", "Uppgift"]
-    assert [s["fas"] for s in steg] == ["in", "prova", "prova"], "F1: händelsen är Ta emot, utredningen Pröva"
-    assert steg[2]["antal"] == 2 and not steg[2]["delar"], "två tomma uppgifter blir en rad"
+    # Ändrat medvetet (U15, användaren 2026-11-15): uppgifter utan text står inte i tidslinjen ("2 uppgifter" sade
+    # inget och var ingen länk) utan räknas i en kort rad under den.
+    assert [s["titel"] for s in steg] == ["Dokumentera vad som hände", "Utred vad som har hänt"]
+    assert [s["fas"] for s in steg] == ["in", "prova"], "F1: händelsen är Ta emot, utredningen Pröva"
+    assert v["utan_text"] == {"antal": 2, "gjorda": 2}
     d0 = steg[0]["delar"]
     assert d0 == [{"rubrik": None, "korta": [("När hände det?", "2026-10-03"), ("Var hände det?", "Klassrummet")],
                    "langa": [("Vad har hänt?", LANG)]}]
@@ -53,24 +55,35 @@ def test_sidan_har_rutor_tidslinje_och_kort_i_stegets_farg():
         "active": "anonyma", "user": {"roll": "HUVUDMAN", "namn": "Hugo"}, "a": KOPIA, "v": visning(KOPIA),
         "personer": []}), "html.parser")
     fakta = s.select_one("#fakta")
-    # Ändrat medvetet (U14, användaren 2026-11-15): datumet för Avslutat står i rutan för läget, inte i en egen faktaruta.
+    # Ändrat medvetet (U14, U15, användaren 2026-11-15): datumet för Avslutat står i etiketten för läget, och toppen är
+    # tät: fakta på en rad, anonymiseringen en kort rad, ingen extra text i läget.
     assert fakta and {dt.get_text(strip=True) for dt in fakta.select("dt")} >= {"Inkom", "Handlingar"}
     lage = s.select_one("#arende-lage")
-    assert "klar" in lage["class"] and "Avslutat 2026-11-12" in lage.get_text(" ", strip=True)
+    assert "klar" in lage["class"] and lage.get_text(" ", strip=True) == "Avslutat 2026-11-12"
+    assert len(s.select_one("#anonymt").get_text(" ", strip=True)) < 130
     main = s.select_one("main")
-    ids = [x.get("id") for x in main.select("section[id]")]
+    ids = [x.get("id") for x in main.select("details[id]")]
     assert ids.index("anonymt-avslut") < ids.index("anonymt-steg"), "resultatet står först"
-    assert "fas-klar" in s.select_one("#anonymt-avslut")["class"]
+    # Resultat är grönt som Avslutat, inte grått (användaren 2026-11-15: grått läses som stelt).
+    avslut = s.select_one("#anonymt-avslut")
+    assert "resultat-ok" in avslut["class"] and "fas-klar" not in avslut["class"]
     linje = s.select("#anonymt-steg ol.steg-tidslinje > li")
     assert all(li.select_one(".visually-hidden").get_text() == "Gjort: " for li in linje), "skärmläsaren hör att steget är gjort"
     for dold in s.select("#anonymt-steg .visually-hidden"):
         dold.decompose()
     assert [li.select_one(".steg-text").get_text(" ", strip=True) for li in linje] == [
-        "Dokumentera vad som hände", "Utred vad som har hänt", "2 uppgifter"]
-    assert linje[0].select_one("a")["href"] == "#steg-1" and "2026-11-12" in linje[0].get_text()
-    kort = s.select("section.anonymt-del")
+        "Dokumentera vad som hände", "Utred vad som har hänt"]
+    assert [li.select_one("a")["href"] for li in linje] == ["#steg-1", "#steg-2"], "alla steg i tidslinjen är länkar"
+    assert "2026-11-12" in linje[0].get_text()
+    utan = s.select_one("#anonymt-utan-text").get_text(" ", strip=True)
+    assert "2 uppgifter" in utan and "Alla är gjorda" in utan
+    kort = s.select("details.anonymt-del")
     assert [k["id"] for k in kort] == ["steg-1", "steg-2"], "en uppgift utan text får inget eget kort"
     assert "fas-in" in kort[0]["class"] and "fas-prova" in kort[1]["class"]
+    # Hopfällda som på ärendesidan; Resultat, Skolans steg och Dokumentera vad som hände är öppna (användaren).
+    assert avslut.has_attr("open") and s.select_one("#anonymt-steg").has_attr("open")
+    assert kort[0].has_attr("open") and not kort[1].has_attr("open")
+    assert kort[1].select_one("summary .kort-om").get_text(strip=True) == "Gjort 2026-11-12"
     assert kort[0].select_one("dl.fakta-rad"), "korta svar i rutor"
     assert LANG in kort[0].select_one(".anonymt-text").get_text(" ", strip=True), "långa svar som text"
     grupper = kort[1].select(".anonymt-grupp")

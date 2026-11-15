@@ -1,5 +1,5 @@
-"""Läget syns direkt på ärendet (U14 i docs/plan/2026-11-14_utseende.md, användaren 2026-11-15): en ruta under
-rubriken som säger Avslutat (med datum) eller Pågår. Via HTTP (T1), med text och inte bara färg (F5, T4)."""
+"""Läget syns direkt på ärendet (U14 och U15 i docs/plan/2026-11-14_utseende.md, användaren 2026-11-15): en liten
+etikett under rubriken som säger Avslutat (med datum) eller Pågår. Via HTTP (T1), med text och inte bara färg (F5, T4)."""
 import os
 import sys
 

@@ -19,7 +19,7 @@
 
 <h2>{{ arende.rubrik }}</h2>
 {% if oppet %}{{ lage_ruta(false, text=(oppna ~ " av " ~ (uppgifter | length) ~ (" uppgift är kvar." if oppna == 1 else " uppgifter är kvar.")) if oppna else ("Alla uppgifter är gjorda. Skriv resultatet och avsluta ärendet längst ned." if uppgifter else ("Inga uppgifter än." if arende.tilldelad_id else "Ingen har tagit ärendet än."))) }}
-{% else %}{{ lage_ruta(true, (arende.avslutad_at | datum).split(" ")[0], "Ärendet är klart.") }}{% endif %}
+{% else %}{{ lage_ruta(true, (arende.avslutad_at | datum).split(" ")[0]) }}{% endif %}
 <dl class="uppgifter">
     <dt>Typ</dt><dd>{{ typ_text }}</dd>
     <dt>Inkom</dt><dd>{{ (arende.oppnad_at | datum).split(" ")[0] }}</dd>
@@ -329,7 +329,7 @@ att det är en enstaka kränkning (skollagen 6 kap. 10 §). {{ vanlig_lage }} In
 
 {% include "_eht_handlingar.html" %}
 
-<section class="kort eht-sektion fas-ram {% if oppet and uppgifter and not oppna %}fas-skicka{% else %}fas-klar{% endif %}" id="avsluta" aria-labelledby="avsluta-rubrik">
+<section class="kort eht-sektion fas-ram {% if oppet and uppgifter and not oppna %}fas-skicka{% elif not oppet %}resultat-ok{% else %}fas-klar{% endif %}" id="avsluta" aria-labelledby="avsluta-rubrik">
 {% if oppet %}
 <h2 id="avsluta-rubrik">Avsluta ärendet{% call hjalp(etikett="Om att avsluta") %}Skriv vad som utreddes och vad som gjordes. Det är ett avslut, inte ett beslut.{% if user.roll != "BESLUTSFATTARE" %} Ett beslut som går att överklaga fattar rektorn.{% endif %}{% endcall %}</h2>
 {% if oppna %}

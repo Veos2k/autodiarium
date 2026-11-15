@@ -2934,21 +2934,21 @@ p.avslut-hinder .rad-ikon { margin: .1rem 0 0; }
 @media (max-width: 40rem) { ol.steg-tidslinje .steg-datum { margin-left: 0; }
   ul.klagomal-fragor form.klagomal-svar, ul.klagomal-fragor p.klagomal-svar { margin-left: 0; } }
 
-/* Läget på ärendet (U14): Avslutat i statusfärgen ok (F4), Pågår neutralt. Texten står alltid med (F5). */
-.lage-ruta { display: flex; align-items: center; gap: .85rem; margin: .25rem 0 1rem; padding: .8rem 1.1rem;
-  border-radius: var(--radie, 12px); border: 1px solid var(--border); border-left: 6px solid var(--muted);
-  background: color-mix(in srgb, var(--text) 4%, var(--surface)); }
-.lage-ruta .lage-ikon { flex: none; display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 50%;
-  background: var(--surface); color: var(--muted); box-shadow: inset 0 0 0 2px currentColor; }
-.lage-ruta .lage-ikon svg { width: 1.3rem; height: 1.3rem; }
-.lage-ruta .lage-text { display: flex; flex-direction: column; gap: .1rem; }
-.lage-ruta .lage-titel { font-size: 1.15rem; font-weight: 800; color: var(--text); }
-.lage-ruta .lage-mer { font-size: .9rem; color: var(--muted); }
-.lage-ruta.klar { border-color: color-mix(in srgb, var(--ok) 40%, var(--border)); border-left-color: var(--ok);
-  background: color-mix(in srgb, var(--ok) 9%, var(--surface)); }
-.lage-ruta.klar .lage-ikon { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, var(--surface)); box-shadow: none; }
-.lage-ruta.klar .lage-ikon svg { width: 2.4rem; height: 2.4rem; }
-.lage-ruta.klar .lage-titel { color: color-mix(in srgb, var(--ok) 75%, var(--text)); }
+/* Läget på ärendet (U14, U15): en liten etikett, Avslutat i statusfärgen ok (F4), Pågår neutral. Texten står alltid
+   med (F5). Resultat är grönt som Avslutat (användaren 2026-11-15: grått läses som stelt och "inte tillgängligt"). */
+.lage-rad { display: flex; align-items: center; flex-wrap: wrap; gap: .3rem .6rem; margin: .1rem 0 .6rem; }
+.lage-etikett { display: inline-flex; align-items: center; gap: .35rem; padding: .2rem .7rem .2rem .3rem; border-radius: 999px;
+  font-size: .9rem; font-weight: 700; color: var(--text); background: color-mix(in srgb, var(--text) 7%, var(--surface));
+  border: 1px solid var(--border); }
+.lage-ikon { display: inline-grid; place-items: center; width: 1.35rem; height: 1.35rem; }
+.lage-ikon svg { width: 1.1rem; height: 1.1rem; }
+.lage-rad .lage-mer { font-size: .9rem; color: var(--muted); }
+.lage-rad.klar .lage-etikett { color: color-mix(in srgb, var(--ok) 80%, var(--text)); background: color-mix(in srgb, var(--ok) 12%, var(--surface));
+  border-color: color-mix(in srgb, var(--ok) 35%, var(--border)); }
+.lage-rad.klar .lage-ikon svg { width: 1.35rem; height: 1.35rem; color: var(--ok); }
+.resultat-ok { --fas-farg: var(--ok); }
+details.installning.resultat-ok { background: color-mix(in srgb, var(--ok) 6%, var(--surface)); border-color: color-mix(in srgb, var(--ok) 35%, var(--border));
+  border-left: 6px solid var(--ok); }
 
 /* Utseende på hela webbplatsen (användaren 2026-11-14, docs/plan/2026-11-14_utseende.md, regler F1–F6).
    --ton är delens färg: färgen för delens steg (--fas-farg), annars textens färg (en del utan steg är grå, F2).
@@ -3089,13 +3089,19 @@ dl.anonymt-text > dd { margin: -.4rem 0 0; padding: .7rem 1rem; background: var(
   background: color-mix(in srgb, var(--fas-farg, var(--text)) 4%, var(--surface));
   border: 1px solid color-mix(in srgb, var(--fas-farg, var(--text)) 22%, var(--border)); }
 .anonymt-grupp > h3 { margin: 0 0 .6rem; font-size: 1rem; color: var(--text); }
-.anonymt-del h2 .badge { margin-left: .4rem; }
 #fakta dd:has(.alias) { flex-direction: row; flex-wrap: wrap; gap: .3rem; }
 @media (max-width: 640px) {
   dl.uppgifter.fakta-rad.anonymt-fakta { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
   dl.fakta-rad.anonymt-fakta > div.fakta-ruta { padding: .55rem .7rem; overflow-wrap: anywhere; }
 }
-@media (max-width: 640px) {
-  .anonymt-del > h2 { flex-wrap: wrap; row-gap: .3rem; hyphens: manual; }
-  .anonymt-del > h2 .badge { margin-left: 0; }
-}
+
+/* Det anonyma elevärendet, tät topp (U15): läget och rubriken på en rad, fakta på en rad, anonymiseringen en kort rad. */
+.anonymt-topp { display: flex; align-items: center; flex-wrap: wrap; gap: .3rem .8rem; margin: 0 0 .4rem; }
+.anonymt-topp .lage-rad, .anonymt-topp .under-rubrik { margin: 0; }
+dl.kompakt-fakta { display: flex; flex-wrap: wrap; gap: .3rem 1.4rem; margin: 0 0 .4rem; padding: 0; }
+dl.kompakt-fakta > div { display: flex; align-items: baseline; gap: .4rem; }
+dl.kompakt-fakta dt { font-size: .72rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin: 0; }
+dl.kompakt-fakta dd { margin: 0; font-weight: 600; }
+dl.kompakt-fakta dd small { font-weight: 400; color: var(--muted); }
+.anonymt-not { display: flex; align-items: center; gap: .4rem; margin: 0 0 1rem; font-size: .85rem; color: var(--muted); }
+.anonymt-not svg { width: 1rem; height: 1rem; flex: none; }
