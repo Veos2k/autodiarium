@@ -53,7 +53,10 @@ def test_sidan_har_rutor_tidslinje_och_kort_i_stegets_farg():
         "active": "anonyma", "user": {"roll": "HUVUDMAN", "namn": "Hugo"}, "a": KOPIA, "v": visning(KOPIA),
         "personer": []}), "html.parser")
     fakta = s.select_one("#fakta")
-    assert fakta and {dt.get_text(strip=True) for dt in fakta.select("dt")} >= {"Inkom", "Avslutat", "Handlingar"}
+    # Ändrat medvetet (U14, användaren 2026-11-15): datumet för Avslutat står i rutan för läget, inte i en egen faktaruta.
+    assert fakta and {dt.get_text(strip=True) for dt in fakta.select("dt")} >= {"Inkom", "Handlingar"}
+    lage = s.select_one("#arende-lage")
+    assert "klar" in lage["class"] and "Avslutat 2026-11-12" in lage.get_text(" ", strip=True)
     main = s.select_one("main")
     ids = [x.get("id") for x in main.select("section[id]")]
     assert ids.index("anonymt-avslut") < ids.index("anonymt-steg"), "resultatet står först"
@@ -91,11 +94,11 @@ def test_huvudmannen_och_revisorn_ser_den_nya_sidan(env, ai):
 
 
 def test_gamla_kopior_far_den_nya_etiketten():
-    """Kopior gjorda före 2026-11-15 har etiketten "Vem gör det". Sidan visar den nya, tydligare (ärende 2026-0012:
+    """Kopior gjorda före 2026-11-15 har etiketten "Vem gör det". Sidan visar den nya, Ansvarig (ärende 2026-0012:
     rektorn stod som den som gjorde åtgärden när läraren bad om ursäkt). Kopian själv ändras inte."""
     from diarium.eht_anonym import visning
     kopia = {"steg": [{"titel": "Bestäm åtgärder", "klar": "2026-11-12",
                        "falt": [["Åtgärd 1: Beskriv (vid egen åtgärd)", "Läraren ber Elev 4 om ursäkt"],
                                 ["Åtgärd 1: Vem gör det", "Rektorn"]]}]}
     korta = visning(kopia)["steg"][0]["delar"][0]["korta"]
-    assert ("Vem ser till att den görs", "Rektorn") in korta and kopia["steg"][0]["falt"][1][0] == "Åtgärd 1: Vem gör det"
+    assert ("Ansvarig", "Rektorn") in korta and kopia["steg"][0]["falt"][1][0] == "Åtgärd 1: Vem gör det"

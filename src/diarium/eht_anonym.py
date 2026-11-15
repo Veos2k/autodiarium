@@ -403,7 +403,7 @@ _TA_EMOT = {M.MALLAR[k]["titel"] for k in ("INFORMERA_REKTOR", "DOKUMENTERA_SKAD
 _RAD = re.compile(r"^(.+? \d+): (.+)$")
 _KORT_SVAR = 60
 # Kopior gjorda före 2026-11-15 har den gamla etiketten. Sidan visar den nya; kopian ändras inte.
-_NY_ETIKETT = {"Vem gör det": "Vem ser till att den görs"}
+_NY_ETIKETT = {"Vem gör det": "Ansvarig", "Vem ser till att den görs": "Ansvarig"}
 
 
 def _delar(falt):

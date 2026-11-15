@@ -2,6 +2,7 @@
 {% from "_ikoner.html" import ikon %}
 {% from "_tillbaka.html" import tillbaka_lank %}
 {% from "_alias.html" import alias_lankar %}
+{% from "_lage.html" import lage_ruta %}
 {% block title %}Ärende {{ a.arende_nr }} - Autodiarium{% endblock %}
 {% block heading %}Ärende {{ a.arende_nr }}{% endblock %}
 {% block tillbaka %}{{ tillbaka_lank("/elevarenden", "Till elevärendena") }}{% endblock %}
@@ -18,10 +19,11 @@
 {# Det anonymiserade elevärendet (eht_anonym.py, användaren 2026-10-25). Bara kopian visas, aldrig ärendet självt.
    Formspråket som på ärendesidan (U13 i docs/plan/2026-11-14_utseende.md). #}
 <p class="under-rubrik" id="anonymt-rubrik">{{ a.rubrik }}</p>
+{% set ogjorda = v.steg | rejectattr("klar") | list %}
+{{ lage_ruta(true, a.avslutad, "Alla skolans steg är gjorda." if v.steg and not ogjorda else "") }}
 <dl class="uppgifter fakta-rad anonymt-fakta" id="fakta">
     <div class="fakta-ruta"><dt>Sort</dt><dd><span class="fakta-varde">{{ a.typ }}</span></dd></div>
     <div class="fakta-ruta"><dt>Inkom</dt><dd><span class="fakta-varde">{{ a.inkom }}</span></dd></div>
-    <div class="fakta-ruta"><dt>Avslutat</dt><dd><span class="fakta-varde">{{ a.avslutad }}</span></dd></div>
     {% if a.deltagare %}<div class="fakta-ruta"><dt>Deltagare</dt><dd><span class="fakta-varde">{{ a.deltagare | join(", ") }}</span></dd></div>{% endif %}
     <div class="fakta-ruta"><dt>Handlingar</dt><dd><span class="fakta-varde">{{ a.handlingar }}</span><span class="fakta-mer">Visas inte här</span></dd></div>
     {% if personer %}<div class="fakta-ruta"><dt>Personer</dt><dd>{{ alias_lankar(personer, med_del=true) }}</dd></div>{% endif %}

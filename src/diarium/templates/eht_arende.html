@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_tillbaka.html" import tillbaka_lank %}
 {% from "_steg.html" import stegrad %}
+{% from "_lage.html" import lage_ruta %}
 {% from "_hjalp.html" import hjalp %}
 {% from "_ikoner.html" import ikon %}
 {% from "_klassval.html" import klass_knappar %}
@@ -17,13 +18,13 @@
 {% if skydd_har(user, arende_id=arende.id) %}{% from "_skydd.html" import skydd_notis %}{{ skydd_notis("eht") }}{% endif %}
 
 <h2>{{ arende.rubrik }}</h2>
+{% if oppet %}{{ lage_ruta(false, text=(oppna ~ " av " ~ (uppgifter | length) ~ (" uppgift är kvar." if oppna == 1 else " uppgifter är kvar.")) if oppna else ("Alla uppgifter är gjorda. Skriv resultatet och avsluta ärendet längst ned." if uppgifter else ("Inga uppgifter än." if arende.tilldelad_id else "Ingen har tagit ärendet än."))) }}
+{% else %}{{ lage_ruta(true, (arende.avslutad_at | datum).split(" ")[0], "Ärendet är klart.") }}{% endif %}
 <dl class="uppgifter">
     <dt>Typ</dt><dd>{{ typ_text }}</dd>
-    <dt>Status</dt><dd>{% if oppet %}Öppet{% else %}<span class="badge badge-ok">Avslutat</span>{% endif %}</dd>
     <dt>Inkom</dt><dd>{{ (arende.oppnad_at | datum).split(" ")[0] }}</dd>
     <dt>Ansvarig</dt><dd>{{ namn.get(arende.tilldelad_id) if arende.tilldelad_id else "Ingen än" }}</dd>
     {% if arende.tidsmal_at %}<dt>Klart senast</dt><dd>{{ (arende.tidsmal_at | datum).split(" ")[0] }}</dd>{% endif %}
-    {% if arende.avslutad_at %}<dt>Avslutat</dt><dd>{{ (arende.avslutad_at | datum).split(" ")[0] }}</dd>{% endif %}
 </dl>
 {% if user.roll == "BESLUTSFATTARE" %}<p><a href="/arenden/{{ arende.id }}">Visa ärendet i diariet</a></p>{% endif %}
 

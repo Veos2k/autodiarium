@@ -1,0 +1,10 @@
+{# Läget på ärendet (U14 i docs/plan/2026-11-14_utseende.md, användaren 2026-11-15): syns direkt om ärendet är klart
+   eller pågår. Grönt för Avslutat är en statusfärg (F4); texten står alltid med (F5). #}
+{% from "_ikoner.html" import ikon %}
+{% macro lage_ruta(klar, datum="", text="") -%}
+<div class="lage-ruta {{ 'klar' if klar else 'pagar' }}" id="arende-lage" role="status">
+    <span class="lage-ikon" aria-hidden="true">{{ ikon("bock" if klar else "klocka") }}</span>
+    <span class="lage-text"><strong class="lage-titel">{{ "Avslutat" if klar else "Pågår" }}{% if klar and datum %} {{ datum }}{% endif %}</strong>{% if text %}
+        <span class="lage-mer">{{ text }}</span>{% endif %}</span>
+</div>
+{%- endmacro %}

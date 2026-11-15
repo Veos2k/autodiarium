@@ -3,9 +3,11 @@
 {% block title %}{{ r.sort_text }} {{ r.arende_nr }} - Autodiarium{% endblock %}
 {% block heading %}{% if r.sort == "LARM" %}Larm om ett allvarligt elevärende{% elif r.sort == "FRANVARO" %}Anmälan om en elevs frånvaro{% else %}Anmälan om kränkande behandling{% endif %}{% endblock %}
 {% from "_alias.html" import alias_lankar %}
+{% from "_lage.html" import lage_ruta %}
 {% block content %}
 {% set styrelsen = user.roll == "HUVUDMAN" %}
 <p class="ledtext"><a href="/huvudman">Alla anmälningar och larm</a></p>
+{% if r.oppet %}{{ lage_ruta(false, text="Skolan arbetar med ärendet.") }}{% else %}{{ lage_ruta(true, r.avslutat, "Ärendet är klart.") }}{% endif %}
 <section class="kort" aria-labelledby="anmalan-rubrik" id="huvudman-anmalan">
 <h2 id="anmalan-rubrik"><span class="del-ikon">{{ ikon("skicka") }}</span>{{ r.sort_text }} · ärende {{ r.arende_nr }}</h2>
 <dl class="uppgifter">
@@ -14,7 +16,6 @@
     <dt>Sort av ärende</dt><dd>{{ r.typ_text }}</dd>
     <dt>Personer</dt><dd>{{ alias_lankar(r.personer, med_del=true, lankar=user.roll == "HUVUDMAN") }}</dd>
     {% for etikett, v in r.falt %}<dt>{{ etikett }}</dt><dd>{{ v }}</dd>{% endfor %}
-    <dt>Läge</dt><dd>{% if r.oppet %}Ärendet pågår{% else %}Ärendet är avslutat {{ r.avslutat }}{% endif %}</dd>
 </dl>
 {% if r.steg %}
 <h3>Skolans steg</h3>
