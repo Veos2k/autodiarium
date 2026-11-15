@@ -72,6 +72,10 @@
     {% if b.skydd %}
     {% from "_skydd.html" import skydd_notis %}{{ skydd_notis("begaran") }}
     {% endif %}
+    {% if b.utdrag_delvis and not user.kan_besluta %}
+    <div class="notis varning" id="utdrag-delvis" role="note"><p>Diarieutdraget har uppgifter som står som [sekretess].
+    Det är ett delvis avslag, och det beslutar den som har beslutsrätt. Be den personen pröva begäran.</p></div>
+    {% endif %}
     {% if b.anonym_prov %}
     <div class="notis varning anonym-prov" role="note">
         <p>Sökanden är anonym. Pröva sekretessen som om uppgifterna lämnas till vem som helst. Om prövningen kräver det kan du fråga om sökanden frivilligt vill berätta vem hen är (mallen Fråga frivilligt inför prövning).</p>

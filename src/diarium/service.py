@@ -2564,6 +2564,19 @@ def diarieutdrag_i_begaran(conn, begaran_id):
         "WHERE bh.begaran_id = ? AND h.riktning = 'UPPRATTAD' AND h.beskrivning LIKE ?", (begaran_id, DIARIEUTDRAG + "%"))}
 
 
+def utdrag_delvis(conn, begaran_id):
+    """Har diarieutdraget i begäran dolda uppgifter? Då är det ett delvis avslag, och det beslutar den som har
+    beslutsrätt (OSL 6 kap. 3 §: en vägran prövas av myndigheten; användaren 2026-11-15)."""
+    ids = diarieutdrag_i_begaran(conn, begaran_id)
+    return bool(ids) and bool(conn.execute(
+        f"SELECT 1 FROM begaran_handling WHERE begaran_id = ? AND status != 'OFFENTLIG' AND handling_id IN "
+        f"({','.join('?' * len(ids))})", (begaran_id, *ids)).fetchone())
+
+
+UTDRAG_DELVIS_TEXT = ("Diarieutdraget har uppgifter som står som [sekretess]. Det är ett delvis avslag, och det "
+                      "beslutar den som har beslutsrätt (delegation). Be den personen pröva begäran.")
+
+
 def utdrag_lagrum(motivering):
     """Lagrummen i prövningen av ett diarieutdrag (motiveringen räknar upp dem, ett per skäl)."""
     return [x for x in dict.fromkeys(_LAGRUMSKOD.findall(motivering or "")) if x in LAGRUM]

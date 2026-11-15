@@ -166,6 +166,8 @@ def beslut_data(conn, store, user=None, begaran_id=None):
         from .leverans import TILL_MOTTAGAREN
         b["till_mottagaren"] = b["kanslig_mojlig"] and any(TILL_MOTTAGAREN.search(h["motivering"] or "") for h in handlingar)
         b["rutor"] = [r for h in handlingar for r in h["rutor"]]
+        from .service import utdrag_delvis
+        b["utdrag_delvis"] = utdrag_delvis(conn, b["id"])
         ut.append(b)
     return ut
 

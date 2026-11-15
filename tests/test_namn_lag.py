@@ -295,3 +295,27 @@ def test_l1_valet_att_visa_parterna_sparas(env):
     assert elev_avs not in (_utdraget(db, JOURNALIST)["extraherad_text"] or "")
     s = BeautifulSoup(client.get(f"/begaran/{JOURNALIST}").text, "html.parser")
     assert not s.select_one("input[name=visa_parter]").has_attr("checked")
+
+
+
+def test_l1_registratorn_kan_inte_lamna_ut_ett_utdrag_med_dolda_uppgifter_helt(env):
+    """Användaren 2026-11-15: ett utdrag där något är dolt är ett delvis avslag (OSL 6 kap. 3 §: en vägran prövas av
+    myndigheten). Registratorn utan beslutsrätt får inte besluta det som ett utlämnande. Ett utdrag där inget är dolt
+    lämnar registratorn ut som förut."""
+    client, db = env
+    _elevhalsa(db)
+    logga_in(client, "ADMIN")
+    assert _post(client, f"/api/begaran/{JOURNALIST}/diarieutdrag").status_code == 200
+    assert _utdraget(db, JOURNALIST)["status"] == "DELVIS"
+    s = BeautifulSoup(client.get(f"/beslut/{JOURNALIST}").text, "html.parser")
+    notis = s.select_one("#utdrag-delvis")
+    assert notis and "beslutsrätt" in notis.get_text(), "sidan säger varför och vem som beslutar"
+    r = _besluta(client, JOURNALIST, typ="UTLAMNANDE", step_up="")
+    assert r.status_code == 403 and "diarieutdrag" in r.text.lower(), r.text
+    assert not rader(db, f"SELECT COUNT(*) FROM beslut WHERE arende_id = (SELECT arende_id FROM begaran WHERE id = {JOURNALIST})")
+    # Inget dolt (en period utan handlingar): utdraget lämnas ut helt, och registratorn får besluta det.
+    assert _post(client, f"/api/begaran/{JOURNALIST}/diarieutdrag", {"fran": "2031-01-01", "till": "2031-01-31"}).status_code == 200
+    assert _utdraget(db, JOURNALIST)["status"] == "OFFENTLIG"
+    assert not BeautifulSoup(client.get(f"/beslut/{JOURNALIST}").text, "html.parser").select_one("#utdrag-delvis")
+    r = _besluta(client, JOURNALIST, typ="UTLAMNANDE", step_up="")
+    assert r.status_code != 403, r.text

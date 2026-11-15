@@ -2651,6 +2651,10 @@ async def begaran_beslut(request: Request, id: int):
         if not user.get("kan_besluta") and skydd_i_begaran(conn, id):
             raise HTTPException(403, "En person i handlingarna har skyddade personuppgifter. Den som har delegation "
                                      "prövar och beslutar.")
+        # Ett diarieutdrag med dolda uppgifter är ett delvis avslag (användaren 2026-11-15).
+        from .service import utdrag_delvis, UTDRAG_DELVIS_TEXT
+        if not user.get("kan_besluta") and utdrag_delvis(conn, id):
+            raise HTTPException(403, UTDRAG_DELVIS_TEXT)
         if ar_json:
             fil_ids = [int(x) for x in body.get("fil_ids", []) if str(x).isdecimal()]
             lagrum = list(body.get("lagrum", []))
