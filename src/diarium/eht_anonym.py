@@ -397,6 +397,38 @@ def person_arenden(conn, person_id):
         })
     return ut
 
+# Titlar på steg som tar emot det som hände (blått, Ta emot). Övriga steg är utredning och åtgärder (bärnsten, Pröva),
+# som på elevhälsans ärendesida (regel F1 i docs/plan/2026-11-14_utseende.md).
+_TA_EMOT = {M.MALLAR[k]["titel"] for k in ("INFORMERA_REKTOR", "DOKUMENTERA_SKADA", "BEKRAFTA") if k in M.MALLAR}
+_RAD = re.compile(r"^(.+? \d+): (.+)$")
+_KORT_SVAR = 60
+
+
+def _delar(falt):
+    """Fälten i grupper: numrerade rader ("Samtal 1: Med vem") under "Samtal 1", korta svar i rutor, långa som text."""
+    delar = []
+    for etikett, varde in falt or []:
+        m = _RAD.match(etikett)
+        rubrik, etikett = (m.group(1), m.group(2)) if m else (None, etikett)
+        if not delar or delar[-1]["rubrik"] != rubrik:
+            delar.append({"rubrik": rubrik, "korta": [], "langa": []})
+        lang = len(str(varde)) > _KORT_SVAR or "\n" in str(varde)
+        delar[-1]["langa" if lang else "korta"].append((etikett, varde))
+    return delar
+
+
+def visning(kopia):
+    """Kopian ordnad för sidan (U13). Tomma uppgifter i följd blir ett steg med antal. Ändrar inte vad som visas."""
+    steg = []
+    for s in kopia.get("steg") or []:
+        if not s.get("falt") and steg and not steg[-1]["delar"] and steg[-1]["titel"] == s["titel"]:
+            steg[-1]["antal"] += 1
+            steg[-1]["klar"] = max(steg[-1]["klar"] or "", s.get("klar") or "") or None
+            continue
+        steg.append({"titel": s["titel"], "klar": s.get("klar"), "antal": 1, "delar": _delar(s.get("falt")),
+                     "fas": "in" if s["titel"] in _TA_EMOT else "prova"})
+    return {"steg": steg, "anmalan": _delar(kopia.get("anmalan"))}
+
 
 def med_alias(conn, aid, kopia):
     """Den anonymiserade kopian som huvudmannen ser den: bokstäverna som bara gäller i ärendet (Elev A) byts mot

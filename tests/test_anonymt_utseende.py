@@ -1,0 +1,90 @@
+"""Det anonyma elevärendet för huvudmannen och revisorn, i samma formspråk som resten av webbplatsen (U13 i
+docs/plan/2026-11-14_utseende.md; användaren 2026-11-15: "very bland and mostly rows of text").
+
+Fakta i rutor överst, resultatet först, skolans steg som en tidslinje, och varje steg i ett eget kort i stegets färg (F1):
+korta svar i små rutor, långa svar som text, och numrerade rader (Samtal 1, Åtgärd 2) samlade i en ruta var."""
+import os
+import sys
+
+from bs4 import BeautifulSoup
+
+sys.path.insert(0, os.path.dirname(__file__))
+from test_anonyma_elevarenden import _avslutat_elevarende, ai, html  # noqa: E402,F401
+from test_elevarende_p0 import env, logga_in  # noqa: E402,F401
+
+LANG = ("Elev 4 berättade för kuratorn att en lärare skämtade om hennes resultat på provet inför klassen. Hon skämdes "
+        "och vill inte gå på lektionerna.")
+KOPIA = {
+    "arende_nr": "2026-0012", "typ": "Kränkande behandling", "rubrik": "Kränkande behandling, åk 8, lektion",
+    "inkom": "2026-11-12", "avslutad": "2026-11-12", "anmalan": [], "deltagare": ["1 elev", "1 personal"],
+    "handlingar": 5, "avslut": "Utredningen visade att eleven blev kränkt av en lärare.",
+    "steg": [
+        {"titel": "Dokumentera vad som hände", "klar": "2026-11-12",
+         "falt": [["När hände det?", "2026-10-03"], ["Var hände det?", "Klassrummet"], ["Vad har hänt?", LANG]]},
+        {"titel": "Utred vad som har hänt", "klar": "2026-11-12",
+         "falt": [["Samtal 1: Med vem", "Elev 4"], ["Samtal 1: Datum", "2026-10-04"], ["Samtal 1: Vad sades", LANG],
+                  ["Samtal 2: Med vem", "Läraren"], ["Skolans bedömning", "Ja, eleven har blivit kränkt"]]},
+        {"titel": "Uppgift", "klar": "2026-11-12", "falt": []},
+        {"titel": "Uppgift", "klar": "2026-11-12", "falt": []},
+    ]}
+
+
+def test_visning_grupperar_falten_och_ger_stegen_farg():
+    from diarium.eht_anonym import visning
+    v = visning(KOPIA)
+    steg = v["steg"]
+    assert [s["titel"] for s in steg] == ["Dokumentera vad som hände", "Utred vad som har hänt", "Uppgift"]
+    assert [s["fas"] for s in steg] == ["in", "prova", "prova"], "F1: händelsen är Ta emot, utredningen Pröva"
+    assert steg[2]["antal"] == 2 and not steg[2]["delar"], "två tomma uppgifter blir en rad"
+    d0 = steg[0]["delar"]
+    assert d0 == [{"rubrik": None, "korta": [("När hände det?", "2026-10-03"), ("Var hände det?", "Klassrummet")],
+                   "langa": [("Vad har hänt?", LANG)]}]
+    rubriker = [d["rubrik"] for d in steg[1]["delar"]]
+    assert rubriker == ["Samtal 1", "Samtal 2", None]
+    assert steg[1]["delar"][0]["korta"] == [("Med vem", "Elev 4"), ("Datum", "2026-10-04")]
+    assert steg[1]["delar"][0]["langa"] == [("Vad sades", LANG)]
+
+
+def test_sidan_har_rutor_tidslinje_och_kort_i_stegets_farg():
+    """Mallen med en kopia som den i demon (ärende 2026-0012)."""
+    from diarium.eht_anonym import visning
+    from diarium.ui import render_template
+    s = BeautifulSoup(render_template("elevarende_anonymt.html", {
+        "active": "anonyma", "user": {"roll": "HUVUDMAN", "namn": "Hugo"}, "a": KOPIA, "v": visning(KOPIA),
+        "personer": []}), "html.parser")
+    fakta = s.select_one("#fakta")
+    assert fakta and {dt.get_text(strip=True) for dt in fakta.select("dt")} >= {"Inkom", "Avslutat", "Handlingar"}
+    main = s.select_one("main")
+    ids = [x.get("id") for x in main.select("section[id]")]
+    assert ids.index("anonymt-avslut") < ids.index("anonymt-steg"), "resultatet står först"
+    assert "fas-klar" in s.select_one("#anonymt-avslut")["class"]
+    linje = s.select("#anonymt-steg ol.steg-tidslinje > li")
+    assert all(li.select_one(".visually-hidden").get_text() == "Gjort: " for li in linje), "skärmläsaren hör att steget är gjort"
+    for dold in s.select("#anonymt-steg .visually-hidden"):
+        dold.decompose()
+    assert [li.select_one(".steg-text").get_text(" ", strip=True) for li in linje] == [
+        "Dokumentera vad som hände", "Utred vad som har hänt", "2 uppgifter"]
+    assert linje[0].select_one("a")["href"] == "#steg-1" and "2026-11-12" in linje[0].get_text()
+    kort = s.select("section.anonymt-del")
+    assert [k["id"] for k in kort] == ["steg-1", "steg-2"], "en uppgift utan text får inget eget kort"
+    assert "fas-in" in kort[0]["class"] and "fas-prova" in kort[1]["class"]
+    assert kort[0].select_one("dl.fakta-rad"), "korta svar i rutor"
+    assert LANG in kort[0].select_one(".anonymt-text").get_text(" ", strip=True), "långa svar som text"
+    grupper = kort[1].select(".anonymt-grupp")
+    assert [g.select_one("h3").get_text(strip=True) for g in grupper] == ["Samtal 1", "Samtal 2"]
+
+
+def test_huvudmannen_och_revisorn_ser_den_nya_sidan(env, ai):
+    client, db = env
+    aid, _ = _avslutat_elevarende(client, db)
+    for roll in ("HUVUDMAN", "REVISOR"):
+        client.cookies.clear()
+        logga_in(client, roll)
+        s = html(client, f"/elevarenden/{aid}")
+        assert s.select_one("#fakta") and s.select_one("#anonymt-avslut"), roll
+        assert "Vera" not in s.select_one("main").get_text(" "), roll
+    # Negativt (T3): rektorn och elevhälsan ser inte den anonyma sidan.
+    for roll in ("BESLUTSFATTARE", "EHT"):
+        client.cookies.clear()
+        logga_in(client, roll)
+        assert client.get(f"/elevarenden/{aid}").status_code in (403, 404), roll

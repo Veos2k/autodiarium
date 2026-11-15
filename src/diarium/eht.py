@@ -1435,7 +1435,7 @@ def register(app):
                 kopia = eht_anonym.med_alias(conn, id, kopia)
                 personer = eht_anonym.arende_alias(conn, [id])[id]
             html = render_template("elevarende_anonymt.html", {"active": "anonyma", "user": user, "a": kopia,
-                                                               "personer": personer})
+                                                               "v": eht_anonym.visning(kopia), "personer": personer})
             return Response(html, media_type="text/html")
         finally:
             conn.close()

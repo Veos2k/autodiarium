@@ -3061,3 +3061,25 @@ table.traffar > tbody > tr:not(.fler-rad):hover { background: color-mix(in srgb,
 /* Klagomålets texter: yttrandet, återrapporten och styrelsens bedömning (K1, K2, genomgången 2026-11-15) */
 .klagomal-yttrande-form textarea, .klagomal-atgard-form textarea, #klagomal-atgard-bedomd textarea { width: 100%; }
 #klagomal-yttrande .fritext, #klagomal-aterrapport .fritext { white-space: pre-wrap; margin-top: .25rem; }
+
+
+/* Det anonyma elevärendet (U13 i docs/plan/2026-11-14_utseende.md): långa svar som läsbar text, numrerade rader
+   (Samtal 1, Åtgärd 2) i en ruta var i delens färg (F3), personernas alias på en rad. */
+dl.anonymt-text { margin: 0 0 .75rem; display: grid; gap: .6rem; }
+dl.anonymt-text > dt { font-size: .75rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin: 0; }
+dl.anonymt-text > dd { margin: -.4rem 0 0; padding: .7rem 1rem; background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radie, 12px); white-space: pre-line; overflow-wrap: anywhere; line-height: 1.55; }
+.anonymt-grupp { margin: 0 0 1rem; padding: .8rem 1rem .1rem; border-radius: var(--radie, 12px);
+  background: color-mix(in srgb, var(--fas-farg, var(--text)) 4%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--fas-farg, var(--text)) 22%, var(--border)); }
+.anonymt-grupp > h3 { margin: 0 0 .6rem; font-size: 1rem; color: var(--text); }
+.anonymt-del h2 .badge { margin-left: .4rem; }
+#fakta dd:has(.alias) { flex-direction: row; flex-wrap: wrap; gap: .3rem; }
+@media (max-width: 640px) {
+  dl.uppgifter.fakta-rad.anonymt-fakta { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+  dl.fakta-rad.anonymt-fakta > div.fakta-ruta { padding: .55rem .7rem; overflow-wrap: anywhere; }
+}
+@media (max-width: 640px) {
+  .anonymt-del > h2 { flex-wrap: wrap; row-gap: .3rem; hyphens: manual; }
+  .anonymt-del > h2 .badge { margin-left: 0; }
+}
