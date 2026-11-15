@@ -6,6 +6,10 @@ och följer styrelsen upp det, i stället för att "kontakta rektorn". Varje sak
 en upprättad handling i ärendet, en rad i loggen utan namn och fritext, och en notis och ett mejl med bara en länk (R1).
 Styrelsen ser aldrig namn (H1): rektorns svar tvättas i två steg innan styrelsen ser det (H5). Ett alias som styrelsen
 skriver blir personens namn för rektorn och i handlingen (H9).
+
+Styrelsen beslutar. Registratorn och systemadministratören får föra in styrelsens beslut, rektorn aldrig (HB2, R8).
+Det registratorn skriver med namn sparas med alias för styrelsen (R7). Personalens namn kan styrelsen se i en anmälan om
+kränkning, med ett skäl som loggas; elevernas och vårdnadshavarnas aldrig (HB3).
 """
 import json
 import re
@@ -16,6 +20,8 @@ BEDOMNING = {"RACKER": "Räcker: utredningen och åtgärderna räcker",
              "RACKER_INTE": "Räcker inte: mer behöver göras",
              "BRIST": "Brist i verksamheten (skollagen 4 kap. 7 §)"}
 BESLUTSFORM = {"SAMMANTRADE": "Styrelsen beslutade på ett sammanträde", "DELEGATION": "Beslutat enligt delegation"}
+STYRELSEN = ("HUVUDMAN", "ADMIN", "SYSADMIN")  # får föra in styrelsens steg (HB2); rektorn aldrig (R8)
+BEDOMA_SORTER = ("KRANKNING",)  # huvudmannen ska själv utreda: skollagen 6 kap. 10 a § (HB1)
 BEGARAN_DAGAR = 10  # förslag i formuläret; lagen säger "skyndsamt" (val (c) i planen)
 TEXT_MAX = 2000
 VANTAR = "Texten kontrolleras innan den visas."
@@ -49,6 +55,15 @@ def alias_till_namn(conn, aid, text):
     return text
 
 
+def till_alias(conn, aid, user, text):
+    """Texten som styrelsen ser. Skriver registratorn med namn, blir namnen alias (R7). Styrelsens egen text är redan
+    utan namn."""
+    if not text or user.get("roll") == "HUVUDMAN":
+        return text
+    from . import eht_anonym
+    return eht_anonym.tvatta(text, eht_anonym.alias_karta(conn, aid))
+
+
 def _handling(conn, user, arende, rubrik, md):
     """En upprättad handling (PDF) i ärendet, med ärendets sekretess (handling_koppla, sekretess_golv). Rubriken har inga
     namn. Också i ett avslutat ärende (R6)."""
@@ -57,7 +72,10 @@ def _handling(conn, user, arende, rubrik, md):
     from .db import logg
     from .api import get_store
     nu = _nu()
-    md += f"\n\nUpprättad {nu.strftime('%Y-%m-%d')} av {user['namn']} (huvudmannen).\n"
+    if user.get("roll") == "HUVUDMAN":
+        md += f"\n\nUpprättad {nu.strftime('%Y-%m-%d')} av {user['namn']} (huvudmannen).\n"
+    else:  # registratorn för in styrelsens beslut (HB2)
+        md += f"\n\nUpprättad {nu.strftime('%Y-%m-%d')} för huvudmannen. Införd av {user['namn']}.\n"
     hid = ingest(conn, get_store(), pdf_fran_markdown(md), f"huvudman_{nu.strftime('%Y-%m-%d')}.pdf", "application/pdf",
                  aktor=("ANVANDARE", str(user["id"])))
     with conn:
@@ -142,6 +160,7 @@ def begara(conn, user, rid, text, senast, rubrik="Huvudmannens begäran om redov
     rektor = rektor_id(conn)
     if not rektor:
         raise HTTPException(409, "Skolan har ingen rektor med konto i diariet än. Be systemadmin lägga in rektorn.")
+    text = till_alias(conn, arende["id"], user, text)
     for_skolan = alias_till_namn(conn, arende["id"], text)
     nu = _nu().isoformat(timespec="seconds")
     hid = _handling(conn, user, arende, rubrik, f"# {rubrik}\n\nÄrende: {arende['arende_nr']} – {arende['rubrik']}\n\n"
@@ -197,6 +216,7 @@ def bedoma(conn, user, rid, form):
         raise HTTPException(409, "Din uppföljning av ärendet är redan klar.")
     if _oppen_begaran(conn, rid):
         raise HTTPException(409, "Rektorn har inte svarat på din begäran än. Bedöm när svaret har kommit.")
+    text = till_alias(conn, arende["id"], user, text)
     md = [f"# Huvudmannens bedömning", "", f"Ärende: {arende['arende_nr']} – {arende['rubrik']}", "",
           f"Bedömning: {BEDOMNING[bed]}", ""]
     if text:
@@ -332,7 +352,8 @@ def att_gora(conn):
         elif sista and sista["sort"] == "BEGARAN" and (sista["senast"] or "9999") < idag:
             ut.append({"sort": "Försenat", "text": f"Rektorn har inte svarat. Svaret skulle komma senast {sista['senast']}",
                        "lank": lank + "#uppfoljning", "arende_nr": a["arende_nr"], "sedan": sista["senast"]})
-        elif a["status"] == "AVSLUTAD" and not (sista and sista["sort"] == "BEGARAN" and not sista["svar_at"]):
+        elif (a["status"] == "AVSLUTAD" and a["sort"] in BEDOMA_SORTER
+              and not (sista and sista["sort"] == "BEGARAN" and not sista["svar_at"])):
             ut.append({"sort": "Bedöma", "text": "Ärendet är avslutat: skriv din bedömning", "lank": lank + "#uppfoljning",
                        "arende_nr": a["arende_nr"], "sedan": a["skickad_at"]})
         if len(ut) == n and not a["sedd_at"]:  # inget annat att göra med anmälan: läs den
@@ -383,6 +404,41 @@ def incidenter(conn, antal=50):
     return ut
 
 
+
+# --- Personalens namn för styrelsen (HB3, användaren 2026-11-15) ----------------------------------------------------
+def personal(conn, rid):
+    """Personalen i ärendet för en anmälan om kränkning: [{"namn", "enhet", "alias"}]. Tom lista för andra ärenden.
+    Bara personalen: styrelsens ledamöter är föräldrar i skolan, så elevers och vårdnadshavares namn visas aldrig (R7)."""
+    a = anmalan(conn, rid)
+    arende = _arende(conn, a["arende_id"])
+    if arende["typ"] != "KRANKNING":
+        return []
+    from . import eht_anonym
+    karta = eht_anonym.alias_karta(conn, arende["id"])
+    return [{"namn": d["namn"], "enhet": d["enhet"], "alias": karta.get(d["namn"])} for d in conn.execute(
+        "SELECT namn, enhet FROM arende_deltagare WHERE arende_id = ? AND roll = 'PERSONAL' AND namn IS NOT NULL "
+        "AND TRIM(namn) != '' ORDER BY id", (arende["id"],))]
+
+
+def visa_personal(conn, user, rid, skal):
+    """Styrelsen ser personalens namn, till exempel för att kunna vidta åtgärder som arbetsgivare. Skälet krävs och
+    loggas, men inte namnen."""
+    from .db import logg
+    skal = " ".join(str(skal or "").split())
+    if not skal:
+        raise HTTPException(400, "Skriv varför styrelsen behöver se namnet.", headers={"X-Fel-Falt": "skal"})
+    if len(skal) > 500:
+        raise HTTPException(400, "Skälet är för långt. Högst 500 tecken.", headers={"X-Fel-Falt": "skal"})
+    lista = personal(conn, rid)
+    if not lista:
+        raise HTTPException(409, "Ingen i personalen är med i ärendet. Namnet kan bara visas för personal i en anmälan "
+                                 "om kränkning.")
+    with conn:
+        logg(conn, "ANVANDARE", "READ", "huvudman_anmalan", rid, efter=json.dumps(
+            {"visade": "personalens namn", "antal": len(lista), "skal": skal}, ensure_ascii=False), kanal="huvudman",
+            aktor_id=str(user["id"]))
+    return lista
+
 def register(app):
     from fastapi import Request
     from fastapi.responses import JSONResponse
@@ -390,8 +446,8 @@ def register(app):
 
     @app.post("/api/huvudman/{rid}/begaran")
     async def huvudman_begaran(request: Request, rid: int):
-        """HA1: styrelsen begär en redovisning av rektorn senast ett datum. Bara HUVUDMAN."""
-        user = require_role(request, "HUVUDMAN")
+        """HA1: styrelsen begär en redovisning av rektorn senast ett datum. Styrelsen, eller registratorn som för in den (HB2)."""
+        user = require_role(request, *STYRELSEN)
         form = await request.form()
         conn = get_db()
         try:
@@ -402,8 +458,8 @@ def register(app):
 
     @app.post("/api/huvudman/{rid}/bedomning")
     async def huvudman_bedomning(request: Request, rid: int):
-        """HA3: styrelsens bedömning av ärendet, en handling i ärendet. Bara HUVUDMAN."""
-        user = require_role(request, "HUVUDMAN")
+        """HA3: styrelsens bedömning av ärendet, en handling i ärendet. Styrelsen, eller registratorn som för in den (HB2)."""
+        user = require_role(request, *STYRELSEN)
         form = await request.form()
         conn = get_db()
         try:
@@ -411,3 +467,20 @@ def register(app):
             return JSONResponse({"ok": True, "text": text}, headers={"HX-Refresh": "true"})
         finally:
             conn.close()
+
+    @app.post("/api/huvudman/{rid}/visa-personal")
+    async def huvudman_visa_personal(request: Request, rid: int):
+        """HB3: styrelsen ser namnen på personalen i en anmälan om kränkning, med ett skäl som loggas. Bara HUVUDMAN."""
+        from html import escape
+        from fastapi.responses import HTMLResponse
+        user = require_role(request, "HUVUDMAN")
+        form = await request.form()
+        conn = get_db()
+        try:
+            lista = visa_personal(conn, user, rid, form.get("skal"))
+        finally:
+            conn.close()
+        rader = "".join(f"<li>{escape(p['alias'] + ': ') if p['alias'] else ''}<strong>{escape(p['namn'])}</strong>"
+                        f"{escape(', ' + p['enhet']) if p['enhet'] else ''}</li>" for p in lista)
+        return HTMLResponse(f'<ul id="personal-lista">{rader}</ul><p><small>Det är loggat att du såg namnet, och varför.'
+                            "</small></p>")

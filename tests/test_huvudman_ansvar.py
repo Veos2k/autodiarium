@@ -171,7 +171,9 @@ def test_styrelsens_att_gora(env, klagomal_ai):
     assert "Rektorn har svarat" in att
 
 
-@pytest.mark.parametrize("roll", ["BESLUTSFATTARE", "EHT", "ADMIN", "REVISOR", "SYSADMIN"])
+# Ändrat medvetet (HB2, användaren 2026-11-15): registratorn och systemadministratören får föra in styrelsens beslut,
+# som i klagomål. De prövas i test_huvudman_hb.py. Rektorn får aldrig (R8).
+@pytest.mark.parametrize("roll", ["BESLUTSFATTARE", "EHT", "REVISOR"])
 def test_andra_roller_far_inte_besluta_for_styrelsen(env, roll):
     client, db = env
     aid, rid = anmalt_arende(client, db)

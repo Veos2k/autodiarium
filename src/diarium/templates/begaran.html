@@ -104,7 +104,7 @@
 {# Texter till personen med en elevs namn: en varning, ingen spärr (T20, användaren 2026-11-14). Namnen visas inte här. #}
 <div class="notis varning" id="namn-varning" role="status"><p><strong>En text till personen har ett namn från elevregistret.</strong>
 Läs texten igen innan du skickar den. Ta bort namnet om det inte måste stå där:
-{% set delar = {"forlang": "skälet för mer tid", "sokta": "var du har letat", "svar": "svaret", "sjalv": "svaret att skicka"} %}
+{% set delar = {"forlang": "skälet för mer tid", "sokta": "var du har letat", "svar": "svaret", "sjalv": "svaret att skicka", "beslut": "skolans överväganden i beslutet (beslutet är en allmän handling)"} %}
 {% for k in namn_varning %}{{ delar[k] }}{% if not loop.last %}, {% endif %}{% endfor %}.</p></div>
 {% endif %}
 
@@ -747,7 +747,8 @@ Sidan uppdateras själv när AI-stödet är klart.</p>
 {% set du = diarieutdrag %}
 {% if not du %}
 <p>Lägg till ett diarieutdrag. Det lämnas ut som till vem som helst. Uppgifter som är dolda i diariet står som [sekretess].
-Välj datum om personen bara vill ha en viss period.</p>
+Avsändare och mottagare i elevärenden döljs också. Döljs något, prövas utdraget som delvis sekretess: beslutet anger
+lagrummen och hur man överklagar. Välj datum om personen bara vill ha en viss period.</p>
 {% elif du.vantar %}
 <p class="notis" role="status">AI-stödet kontrollerar om fler uppgifter ska döljas i {{ du.vantar }} handlingar.
 Vänta med att lämna ut diarieutdraget. När AI-stödet är klart står det här, och du klickar <strong>Uppdatera diarieutdraget</strong>.</p>
@@ -762,6 +763,13 @@ Vänta med att lämna ut diarieutdraget. När AI-stödet är klart står det hä
 <form hx-post="/api/begaran/{{ b.id }}/diarieutdrag" hx-disabled-elt="button">
     <div class="form-row"><label for="di-fran">Från (valfritt)</label> <input type="date" id="di-fran" name="fran"></div>
     <div class="form-row"><label for="di-till">Till (valfritt)</label> <input type="date" id="di-till" name="till"></div>
+    {% if kan_besluta_jag %}
+    <div class="form-row"><label><input type="checkbox" name="visa_parter" value="1" aria-describedby="di-parter-hjalp">
+        Visa avsändare och mottagare i elevärenden</label>
+        <small id="di-parter-hjalp">Välj bara om det inte kan antas att eleven eller någon närstående lider men
+        (23 kap. 2 § OSL). För elevhälsan krävs mer: det ska stå klart att ingen lider men. Uppgifter som är dolda i
+        diariet och begäran om registerutdrag döljs ändå.</small></div>
+    {% endif %}
     <button type="submit" class="sekundar">{{ "Uppdatera diarieutdraget" if du else "Lägg till diarieutdraget" }}</button>
 </form>
 <p>Begärs även handlingar utan maskning, till exempel av socialtjänsten eller polisen? Lägg till dem genom

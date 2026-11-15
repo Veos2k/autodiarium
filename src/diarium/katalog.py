@@ -41,7 +41,8 @@ Handlingar om samma sak hör till samma ärende: samma elev och samma händelse,
 
 ## 6. Begäran
 En begäran behandlas skyndsamt. Du efterforskar aldrig vem som begär eller varför. En vårdnadshavare har i regel rätt
-till uppgifter om sitt eget barn (12 kap. 3 § OSL), men beslutsfattaren prövar.
+till uppgifter om sitt eget barn (12 kap. 3 § OSL), och en person till uppgifter om sig själv (12 kap. 1 § OSL), men
+beslutsfattaren prövar.
 
 ## 7. Maskning
 Maska så lite som möjligt: bara den uppgift som är sekretess, med lagrum på varje ruta. Maska aldrig bara för att
@@ -64,6 +65,8 @@ LAGRUM = {
     "OSL 23:1": {"skyddar": "förskola: enskildas personliga förhållanden", "skaderekvit": "omvänt", "galler_inte": "Gäller BARA förskola (och pedagogisk omsorg). Använd den ALDRIG för grundskola, gymnasium eller fritidshem. Handlar texten om en elev, en klass, en årskurs eller undervisning är det inte 23:1."},
     "OSL 23:2": {"skyddar": "skola: elevhälsans psykologiska, psykosociala och specialpedagogiska insatser", "skaderekvit": "omvänt", "galler_inte": "Gäller BARA elevhälsans psykologiska, psykosociala och specialpedagogiska insatser. Vanlig skolgång, närvaro, betyg eller kontakt med vårdnadshavare är inte 23:2. Elevhälsans medicinska del är 25:1. Annat elevstöd är 23:2 st.2."},
     "OSL 23:2 st.2": {"skyddar": "skola: särskild elevstödjande verksamhet i övrigt, ärenden om tillrättaförande eller skiljande av elev (inte beslut)", "skaderekvit": "rakt", "galler_inte": "Gäller annat särskilt elevstöd och ärenden om tillrättaförande eller skiljande av elev. Gäller inte själva beslutet i ett sådant ärende: beslutet är offentligt."},
+    # 23 kap. 2 § tredje stycket OSL (L3, användaren 2026-11-15): ett namn i en vanlig handling är offentligt.
+    "OSL 23:2 st.3": {"skyddar": "skola i övrigt: en elevs identitet, adress och liknande uppgifter, bara när det av särskild anledning kan antas att eleven eller en närstående lider men (till exempel skyddad identitet eller hot)", "skaderekvit": "rakt", "galler_inte": "Gäller inte elevhälsan (23:2) eller annat särskilt elevstöd, kränkning och disciplin (23:2 st.2). Ett namn i en vanlig handling (protokoll, faktura, mejl om en utflykt) är offentligt: använd 23:2 st.3 bara när det finns en särskild anledning, till exempel skyddad identitet eller hot."},
     "OSL 23:3": {"skyddar": "fritidshem: elevstödjande insatser (st. 1 omvänt) och andra personliga förhållanden (st. 2 rakt)", "skaderekvit": "omvänt", "galler_inte": "Gäller BARA fritidshem. Inte förskola (23:1) och inte skola (23:2)."},
     "OSL 25:1": {"skyddar": "elevhälsans medicinska insats (hälso- och sjukvård): hälsotillstånd och personliga förhållanden", "skaderekvit": "omvänt", "galler_inte": "Gäller BARA elevhälsans medicinska insats: skolsköterska, skolläkare, journaler. Skolpsykolog och kurator är 23:2."},
     # 21:1 kräver att betydande men MÅSTE antas (användaren 2026-10-23: en stukning efter en halkolycka markerades).

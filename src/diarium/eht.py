@@ -1231,8 +1231,9 @@ def register(app):
 
     @app.get("/huvudman")
     async def huvudman_sida(request: Request):
-        """Huvudmannens sida: anmälningarna och larmen, nyast först. Bara rollen HUVUDMAN."""
-        user = require_role(request, "HUVUDMAN")
+        """Huvudmannens sida: anmälningarna och larmen, nyast först. Styrelsen, och registratorn som för in styrelsens
+        beslut (HB2). Rektorn aldrig (R8)."""
+        user = require_role(request, *huvudman_ansvar.STYRELSEN)
         conn = get_db()
         try:
             rader = [huvudman_rad(conn, r) for r in conn.execute("SELECT * FROM huvudman_anmalan ORDER BY id DESC LIMIT 500")]
@@ -1370,7 +1371,7 @@ def register(app):
 
     @app.get("/huvudman/{rid}")
     async def huvudman_visa(request: Request, rid: int):
-        user = require_role(request, "HUVUDMAN")
+        user = require_role(request, *huvudman_ansvar.STYRELSEN)
         conn = get_db()
         try:
             r = conn.execute("SELECT * FROM huvudman_anmalan WHERE id = ?", (rid,)).fetchone()
@@ -1379,6 +1380,8 @@ def register(app):
             upp = huvudman_ansvar.uppfoljning(conn, rid)
             html = render_template("huvudman_anmalan.html", {"active": "huvudman", "user": user, "r": huvudman_rad(conn, r),
                                                              "upp": upp, "bedomningar": huvudman_ansvar.BEDOMNING,
+                                                             "har_personal": user["roll"] == "HUVUDMAN" and bool(
+                                                                 huvudman_ansvar.personal(conn, rid)),
                                                              "beslutsformer": huvudman_ansvar.BESLUTSFORM})
             return Response(html, media_type="text/html", background=_svar_tvatta_bakgrund(upp["vantar"]))
         finally:

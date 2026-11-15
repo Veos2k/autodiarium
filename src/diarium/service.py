@@ -28,13 +28,24 @@ _TOM_PARENTES = re.compile(r"\s*\(\s*\)")
 _KLASS = re.compile(r"(?<![\wåäöÅÄÖ-])[1-9][A-ZÅÄÖa-zåäö](?![\wåäöÅÄÖ-])")
 
 
+def bygger_pa_vem_som_begar(conn, begaran_id):
+    """Bygger prövningen i begäran på vem som begär: personen själv (12 kap. 1 § OSL) eller vårdnadshavaren
+    (12 kap. 3 § OSL)? Samma regel som leverans.TILL_MOTTAGAREN, på prövningens motivering för varje handling."""
+    from .leverans import TILL_MOTTAGAREN
+    return any(TILL_MOTTAGAREN.search(m or "") for (m,) in conn.execute(
+        "SELECT motivering FROM begaran_handling WHERE begaran_id = ?", (begaran_id,)))
+
+
 def begarda_text(conn, begaran_id, begaran_text):
     """Raden Begärda handlingar i beslutet: begärans text, med namn ur registret och klasser bortplockade. Beslutet är
     en allmän handling, och begärans text har ofta elevens namn och klass ("allt om min son <namn> i 7B"; T16,
-    2026-11-14). Begärans egna ord står kvar (grindtestet test_beslut_dokument kräver dem). Utan text: handlingarnas
-    beskrivningar, som alltid är neutrala."""
+    2026-11-14). Begärans egna ord står kvar (grindtestet test_beslut_dokument kräver dem). Bygger prövningen på
+    vem som begär (12 kap. 1 eller 3 § OSL), står namnen kvar. Utan text: handlingarnas beskrivningar, som alltid är
+    neutrala."""
     from .eht_komplettera import utan_namn
     text = " ".join(str(begaran_text or "").split())
+    if text and bygger_pa_vem_som_begar(conn, begaran_id):
+        return text  # personen frågar om sig själv eller sitt barn: namnen står kvar (L5, användaren 2026-11-15)
     if text:
         return _KLASS.sub("[klass]", utan_namn(conn, text)).strip()
     rader = [r[0] for r in conn.execute(
@@ -2476,24 +2487,46 @@ def begaran_ta_bort(conn, begaran_id, handling_id, aktor=("SYSTEM", None)):
 
 
 
-def utdrag_dolda(r):
+def utdrag_dolda(r, visa_parter=False):
     """Fälten som blir [sekretess] i diarieutdraget för allmänheten: de dolda, och i ett ärende om begäran enligt GDPR
     också avsändaren och mottagaren. Att någon har begärt ut sina personuppgifter är en uppgift om personen, och
     utdraget är en färdig lista (21 kap. 7 § OSL; S2 i docs/plan/2026-11-13_sex_beslut.md). En enskild begäran om
-    uppgiften prövas som vanligt."""
-    dolda = set(r.get("dolda") or ())
-    if r.get("arende_typ") == "BEGARAN_GDPR":
-        dolda |= {"avsandare", "mottagare"}
+    uppgiften prövas som vanligt. visa_parter: beslutsfattaren har prövat att avsändare och mottagare i elevärenden
+    kan visas (L1 i docs/plan/2026-11-13_utgaende_texter.md)."""
+    return set(utdrag_dolt_lagrum(r, visa_parter))
+
+
+# Varför ett fält är dolt i utdraget, med lagrummet (L1). Texten står i prövningen och i beslutet.
+UTDRAG_SKAL = {
+    "BEGARAN_GDPR": ("avsändare och mottagare i begäran om registerutdrag", "OSL 21:7"),
+    "ELEVHALSA": ("avsändare och mottagare i elevhälsans ärenden", "OSL 23:2"),
+    "KRANKNING": ("avsändare och mottagare i ärenden om kränkande behandling och frånvaro", "OSL 23:2 st.2"),
+    "FRANVARO": ("avsändare och mottagare i ärenden om kränkande behandling och frånvaro", "OSL 23:2 st.2"),
+}
+UTDRAG_EGNA = "uppgifter som är dolda i diariet"
+UTDRAG_DOLT = "Står som [sekretess] i diarieutdraget: "  # början på prövningens motivering
+
+
+def utdrag_dolt_lagrum(r, visa_parter=False):
+    """Fälten som döljs i utdraget, med skälet: {fält: [(text, lagrum eller None), ...]}. Fält som är dolda i
+    diariet har handlingens egna lagrum."""
+    ut = {}
+    egna = [x for x in (r.get("lagrum") or ()) if x in LAGRUM] or [None]
+    for f in r.get("dolda") or ():
+        ut.setdefault(f, []).extend((UTDRAG_EGNA, x) for x in egna)
+    typ = r.get("arende_typ")
     # Elevärenden: avsändaren och mottagaren är nästan alltid eleven eller vårdnadshavaren, och bredvid "Anmälan om
     # kränkande behandling" pekar namnet ut eleven (OSL 23 kap. 2 §). Utdraget till kommunen gör redan så (T14).
-    if r.get("arende_typ") in ELEVARENDE_TYPER:
-        dolda |= {"avsandare", "mottagare"}
-    return dolda
+    if typ == "BEGARAN_GDPR" or (typ in ELEVARENDE_TYPER and not visa_parter):
+        for f in ("avsandare", "mottagare"):
+            ut.setdefault(f, []).append(UTDRAG_SKAL[typ])
+    return ut
 
 
-def diarieutdrag_bygg(conn, fran=None, till=None):
+def diarieutdrag_bygg(conn, fran=None, till=None, visa_parter=False, dolt=None):
     """Utdrag ur diariet för allmänheten med samma regler som /diarieutdrag.csv: dolda uppgifter blir [sekretess],
     handlingar som inte är allmänna följer inte med. fran och till är ÅÅÅÅ-MM-DD eller None.
+    dolt: en dict som fylls med {skälets text: {lagrum}} för det som döljs (för prövningen, L1).
     Returnerar (CSV-text med BOM, handlingarnas id)."""
     import csv
     import io
@@ -2506,23 +2539,44 @@ def diarieutdrag_bygg(conn, fran=None, till=None):
     w = csv.writer(ut, delimiter=";")
     w.writerow(["Diarienummer", "Ärende", "Datum", "Riktning", "Avsändare", "Mottagare", "Beskrivning"])
     for r in rader:
-        dolda = utdrag_dolda(r)
-        dolt = lambda f, v: "[sekretess]" if f in dolda else v  # noqa: E731
+        skal = utdrag_dolt_lagrum(r, visa_parter)
+        dolda = set(skal)
+        if dolt is not None:
+            for f in ("avsandare", "mottagare", "beskrivning"):
+                for text, lagrum in skal.get(f, ()):
+                    dolt.setdefault(text, set()).update([lagrum] if lagrum else [])
+        dolt_ = lambda f, v: "[sekretess]" if f in dolda else v  # noqa: E731
         w.writerow([csv_cell(x) for x in [
             diarienummer(r["lopnr"], r["arende_nr"]), r["arende_nr"] or "", (r["datum"] or "")[:10], KODER.get(r["riktning"], r["riktning"] or ""),
-            dolt("avsandare", bara_namn(r["avsandare"])), dolt("mottagare", bara_namn(r["mottagare"])),
-            dolt("beskrivning", r["beskrivning"] or "")]])
+            dolt_("avsandare", bara_namn(r["avsandare"])), dolt_("mottagare", bara_namn(r["mottagare"])),
+            dolt_("beskrivning", r["beskrivning"] or "")]])
     return "\ufeff" + ut.getvalue(), [r["id"] for r in rader]
 
 
 DIARIEUTDRAG = "Diarieutdrag"  # början på beskrivningen: så känns utdraget igen i begäran
+_LAGRUMSKOD = re.compile(r"OSL \d+:\d+(?: [a-f])?(?: st\.\d+)?")
 
 
-def diarieutdrag_for_begaran(conn, begaran_id, fran=None, till=None, user=None):
+def diarieutdrag_i_begaran(conn, begaran_id):
+    """Id för diarieutdragen i begäran: skolans egna utdrag (upprättade, beskrivningen börjar med DIARIEUTDRAG)."""
+    return {r[0] for r in conn.execute(
+        "SELECT bh.handling_id FROM begaran_handling bh JOIN handling h ON h.id = bh.handling_id "
+        "WHERE bh.begaran_id = ? AND h.riktning = 'UPPRATTAD' AND h.beskrivning LIKE ?", (begaran_id, DIARIEUTDRAG + "%"))}
+
+
+def utdrag_lagrum(motivering):
+    """Lagrummen i prövningen av ett diarieutdrag (motiveringen räknar upp dem, ett per skäl)."""
+    return [x for x in dict.fromkeys(_LAGRUMSKOD.findall(motivering or "")) if x in LAGRUM]
+
+
+def diarieutdrag_for_begaran(conn, begaran_id, fran=None, till=None, user=None, visa_parter=False):
     """Personen vill ha hela diariet (eller en period). Utdraget sparas som en upprättad handling i begärans ärende
     och läggs i begäran. Ett tidigare utdrag i begäran tas bort ur den. Handlingar i utdraget som AI-stödet inte
-    har prövat för sekretess prövas nu (sekretess_begar). Utdraget lämnas alltid ut som till vem som helst
-    (användarens beslut 2026-10-08). Returnerar (handlingens id, antal handlingar som AI-stödet nu prövar)."""
+    har prövat för sekretess prövas nu (sekretess_begar). Utdraget lämnas ut som till vem som helst
+    (användarens beslut 2026-10-08). Döljs något i det, prövas utdraget som delvis sekretess: lagrummen för det som
+    är dolt och en motivering, så att beslutet har lagrum och besvärshänvisning (L1, användaren 2026-11-15).
+    visa_parter: visa avsändare och mottagare i elevärenden (bara den som får besluta, se api).
+    Returnerar (handlingens id, antal handlingar som AI-stödet nu prövar)."""
     from .overklagande import _upprattad
     from .store import get_store
     b = conn.execute("SELECT status, arende_id, sokande FROM begaran WHERE id = ?", (begaran_id,)).fetchone()
@@ -2531,17 +2585,31 @@ def diarieutdrag_for_begaran(conn, begaran_id, fran=None, till=None, user=None):
     if b["status"] != "NY":
         raise BegaranLast("Diarieutdraget läggs till innan handlingarna prövas.")
     aktor = ("ANVANDARE", str(user["id"]))
-    text, ids = diarieutdrag_bygg(conn, fran, till)
+    dolt = {}
+    text, ids = diarieutdrag_bygg(conn, fran, till, visa_parter=visa_parter, dolt=dolt)
     period = f" {fran or 'från början'} – {till or 'i dag'}" if fran or till else ""
     hid = _upprattad(conn, get_store(), user, b["arende_id"], text.encode("utf-8"),
                      f"diarieutdrag_{stockholm_now():%Y%m%d}.csv", f"{DIARIEUTDRAG}{period}, för allmänheten",
                      mottagare=b["sokande"], mime="text/csv")
-    for (gammal,) in conn.execute("SELECT bh.handling_id FROM begaran_handling bh JOIN handling h ON h.id = bh.handling_id "
-                                  "WHERE bh.begaran_id = ? AND h.beskrivning LIKE ? AND h.id != ?",
-                                  (begaran_id, DIARIEUTDRAG + "%", hid)).fetchall():
+    for gammal in diarieutdrag_i_begaran(conn, begaran_id) - {hid}:
         begaran_ta_bort(conn, begaran_id, gammal, aktor=aktor)
     begaran_lagg_till(conn, begaran_id, [hid], skal="Diarieutdrag. Uppgifter som är dolda i diariet står som [sekretess].",
                       aktor=aktor)
+    lagrum = sorted({x for v in dolt.values() for x in v})
+    if dolt:
+        # Elevhälsans uppgifter först: det starkaste skyddet (omvänt skaderekvisit).
+        skal = sorted(dolt.items(), key=lambda kv: (kv[0] != UTDRAG_SKAL["ELEVHALSA"][0], kv[0]))
+        motivering = UTDRAG_DOLT + "; ".join(t + (f" ({', '.join(sorted(v))})" if v else "") for t, v in skal) + "."
+        with conn:
+            conn.execute("UPDATE begaran_handling SET status = 'DELVIS', lagrum = ?, motivering = ? "
+                         "WHERE begaran_id = ? AND handling_id = ?", (lagrum[0] if lagrum else None, motivering, begaran_id, hid))
+            logg(conn, aktor[0], "UPDATE", "begaran", begaran_id, aktor_id=aktor[1],
+                 efter=json.dumps({"handling_id": hid, "status": "DELVIS", "lagrum": lagrum, "visa_parter": bool(visa_parter)},
+                                  ensure_ascii=False), orsak="Diarieutdraget har dolda uppgifter")
+    elif visa_parter:
+        with conn:
+            logg(conn, aktor[0], "UPDATE", "begaran", begaran_id, aktor_id=aktor[1],
+                 efter=json.dumps({"handling_id": hid, "status": "OFFENTLIG", "visa_parter": True}))
     oprovade = [r[0] for r in conn.execute(
         f"SELECT id FROM handling WHERE sekretess_ai_at IS NULL AND id IN ({','.join('?' * len(ids))})", ids)] if ids else []
     return hid, sekretess_begar(conn, oprovade, aktor) if oprovade else 0
@@ -3809,7 +3877,8 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
     if not beg:
         raise ValueError("Begäran finns inte.")
     # Beslutet är en allmän handling: en elevs hela namn i skolans överväganden sparas inte (T20, 2026-11-14).
-    if elevnamn_i_text(conn, motivering, bara_hela=True):
+    # Bygger prövningen på vem som begär (12 kap. 1 eller 3 § OSL), sparas beslutet, och sidan varnar (L4).
+    if elevnamn_i_text(conn, motivering, bara_hela=True) and not bygger_pa_vem_som_begar(conn, begaran_id):
         raise ValueError(NAMN_I_BESLUTET)
     from . import leverans
     leverans.kontrollera_fullmakt(conn, begaran_id)  # ombud: fullmakten ska vara kontrollerad före beslutet
@@ -3965,6 +4034,14 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
         if m:
             beskr, sida, lagrum_m = m
             maskerat_parts.append(f"{beskr or 'Handling'}, sida {(sida or 0) + 1}: {lagrum_m}")
+    # Diarieutdraget: det som står som [sekretess] lämnas inte ut (L1). Prövningens motivering säger vad och varför.
+    utdrag = diarieutdrag_i_begaran(conn, begaran_id)
+    for fid in fil_ids if utdrag else ():
+        u = conn.execute("SELECT h.id, h.beskrivning, bh.motivering FROM fil f JOIN handling h ON h.id = f.handling_id "
+                         "JOIN begaran_handling bh ON bh.handling_id = h.id AND bh.begaran_id = ? "
+                         "WHERE f.id = ? AND bh.status = 'DELVIS'", (begaran_id, fid)).fetchone()
+        if u and u["id"] in utdrag and (u["motivering"] or "").startswith(UTDRAG_DOLT):
+            maskerat_parts.append(f"{u['beskrivning']}: {u['motivering'][len(UTDRAG_DOLT):].rstrip('.')}")
     maskerat = "; ".join(maskerat_parts) if maskerat_parts else ""
     
     # Hämta installningar för huvudman

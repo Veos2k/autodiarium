@@ -281,9 +281,19 @@ Så bedömer du varje handling:
   Använd det sällan. En handling som bara nämner en elev utan namn, eller där några ord kan maskas, är DELVIS eller
   OFFENTLIG, inte SEKRETESS.
 - Personen får alltid tillbaka det hen själv har skickat in.
-- En vårdnadshavare som begär uppgifter om sitt eget barn: se regeln om vårdnadshavare nedan.
+- En vårdnadshavare som begär uppgifter om sitt eget barn, eller en person som begär uppgifter om sig själv: se
+  regeln om vårdnadshavare nedan.
 - Uppgifter i en handling som inte går att koppla till en person (ingen namn, ingen klass och händelse som pekar ut
   någon) är i regel offentliga.
+
+Uppgifter om elever i skolan (23 kap. 2 § OSL) har tre nivåer. Ange alltid stycket i lagrummet:
+- OSL 23:2 (första stycket): elevhälsans psykologiska, psykosociala och specialpedagogiska insatser. Omvänt
+  skaderekvisit: sekretess är huvudregeln.
+- OSL 23:2 st.2 (andra stycket): annat särskilt elevstöd, kränkande behandling och disciplinärenden. Rakt
+  skaderekvisit: maska när det kan antas att eleven eller en närstående lider men.
+- OSL 23:2 st.3 (tredje stycket): allt annat i skolan. Ett namn i en vanlig handling (ett protokoll, en faktura, ett
+  mejl om en utflykt) är offentligt. Maska det bara om det finns en särskild anledning, till exempel skyddad
+  identitet eller hot.
 
 Du efterforskar aldrig vem som begär eller varför (29 kap. 16 c § skollagen), och du låter aldrig det påverka
 bedömningen, utom när personen själv har skrivit att hen är vårdnadshavare eller att det gäller hen själv.""" + "\n\n" + DATA_REGEL
@@ -292,7 +302,11 @@ VARDNADSHAVARE = """Om den som begär själv skriver att hen är förälder elle
 sekretess till skydd för barnet gäller i regel inte mot vårdnadshavaren (12 kap. 3 § OSL). Maska då inte uppgifter om
 barnet självt. Maska bara uppgifter om andra personer, till exempel andra elever. Undantag: om barnet kan lida betydande
 men av att vårdnadshavaren får veta uppgiften. Skriv i motiveringen att beslutsfattaren ska kontrollera att personen är
-vårdnadshavare och pröva undantaget. Fråga aldrig själv vem personen är."""
+vårdnadshavare och pröva undantaget. Fråga aldrig själv vem personen är.
+Om den som begär skriver att hen vill ha uppgifter om sig själv: sekretess till skydd för en person gäller inte mot
+personen själv (12 kap. 1 § OSL). Maska då inte personens egna uppgifter, bara uppgifter om andra. Skriv i motiveringen
+att personen begär uppgifter om sig själv (12 kap. 1 § OSL). Uppgifterna lämnas då bara ut mot legitimation: en
+e-postadress visar inte vem personen är."""
 
 
 def samma_lagrum_som_markeringen(lagrum, markering):
@@ -594,9 +608,11 @@ Hitta texterna som ska maskeras när dokumentet lämnas ut till den som begär: 
 privatpersoner, deras e-postadresser och telefonnummer, klass eller årskurs tillsammans med en händelse, och andra
 uppgifter som pekar ut en enskild person. Varje ruta är ett exakt citat ur dokumentet, ett namn eller en kort fras,
 aldrig en förklaring. Samma namn behöver bara stå en gång. Ska inget maskeras: rutor = []. skal: en kort mening om
-varför (eller varför inte).
+varför (eller varför inte). Är lagrummet OSL 23:2 st.3 (tredje stycket) är ett namn offentligt: maska det bara om det
+finns en särskild anledning, till exempel skyddad identitet eller hot.
 
-{VARDNADSHAVARE} Det gäller bara när begäran ovan säger att den som begär är vårdnadshavare till barnet."""
+{VARDNADSHAVARE} Det gäller bara när begäran ovan säger att den som begär är vårdnadshavare till barnet, eller att
+uppgifterna gäller personen själv."""
             rutor_sv = await llm(rutor_prompt, BEGARAN_SYSTEM, rutor_schema)
             if skal_ut is not None and (rutor_sv.get("skal") or "").strip():
                 skal_ut.append(rutor_sv["skal"].strip())

@@ -85,8 +85,12 @@ account it sees, at `/huvudman`: the kind of report or the alarm's reason, the c
 concerns, whether the investigation has started, the school's steps and whether the case is closed. It never sees
 names, free text, documents or participants. To know more it asks the principal with a request on the report's page
 (`huvudman_ansvar.py`, 2026-11-15): the request and the board's assessment become handlings in the case, the principal
-answers in the task Svara huvudmannen (only the principal), and the board reads the answer washed. Only `HUVUDMAN`
-may make requests and assessments; the principal, the student health team, the registrar and the auditor get 403. It can mark a report as read; the
+answers in the task Svara huvudmannen (only the principal), and the board reads the answer washed. The board makes
+requests and assessments; the registrar and the system administrator may record them for the board, the same rule as in
+klagomål (HB2, user 2026-11-15; names they write become aliases for the board). The principal, the student health team
+and the auditor get 403. The assessment is asked for only in a report about kränkning (skollagen 6 kap. 10 a §, HB1). In a
+kränkning case with a staff member, the board may see the staff member's name with a logged reason (*Visa namnet*,
+HB3); never the names of pupils or guardians, since board members can be parents at the school. It can mark a report as read; the
 principal sees that in the case. The klagomål pages `/klagomal` and `/klagomal/{id}`, and their API routes, are open to the
 role as well. In a klagomål the role may upload new files (`/api/arenden/{id}/bilaga`, klagomål cases only) and read the
 board memo (`/klagomal/{id}/fil/{fil_id}`, logged). It sees the klagomål anonymized: washed text, aliases for the

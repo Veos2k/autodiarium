@@ -107,6 +107,11 @@ De här hänvisningarna finns i lagen men är inte med i listan över kända lag
 - `begaran_tf.md: 12 kap. 3 §`
 - `provning_och_maskning.md: 12 kap. 3 §`
 - `admin.md: 12 kap. 3 §`
+- `begaran_tf.md: 12 kap. 1 §` (sekretess gäller inte mot den enskilde själv; L2 i docs/plan/2026-11-13_utgaende_texter.md, kontrollerad mot docs/lagkallor/osl.txt 2026-11-15)
+- `provning_och_maskning.md: 12 kap. 1 §` (samma)
+- `admin.md: 12 kap. 1 §` (samma)
+- `beslutsfattare.md: 12 kap. 1 §` (samma)
+- `beslutsfattare.md: 12 kap. 3 §`
 - `huvudman.md: 4 kap. 8 §` (skollagen: ta emot, bekräfta, utreda och återkoppla klagomål; kontrollerad mot docs/lagkallor/skollag.txt 2026-11-13)
 - `huvudman.md: 4 kap. 7 §` (skollagen: huvudmannen ser till att brister åtgärdas; kontrollerad mot docs/lagkallor/skollag.txt 2026-11-13)
 - `overgang_2029.md: 2 kap. 15 §`

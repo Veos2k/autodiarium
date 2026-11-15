@@ -2674,6 +2674,10 @@ def register_ui_routes(app):
                     "sokta": elevnamn_i_text(conn, b.get("kontroll_notering")),
                     "svar": elevnamn_i_text(conn, b.get("svar_utkast")),
                     "sjalv": elevnamn_i_text(conn, (skicka_sjalv or {}).get("text")),
+                    # Beslutet sparas med en elevs namn när prövningen bygger på 12 kap. 1 eller 3 § OSL (L4).
+                    "beslut": elevnamn_i_text(conn, *(x[0] for x in conn.execute(
+                        "SELECT motivering FROM beslut WHERE arende_id = ? ORDER BY id DESC LIMIT 1", (b["arende_id"],))),
+                        bara_hela=True),
                 }.items() if v}
         finally:
             conn.close()

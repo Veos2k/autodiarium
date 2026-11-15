@@ -2662,6 +2662,12 @@ async def begaran_beslut(request: Request, id: int):
             lagrum = [r[0] for r in conn.execute(
                 "SELECT DISTINCT lagrum FROM begaran_handling WHERE begaran_id = ? AND status IN ('DELVIS', 'SEKRETESS') "
                 "AND lagrum IS NOT NULL AND lagrum != ''", (id,))]
+            # Diarieutdraget: ett lagrum för varje sorts uppgift som är dold, uppräknade i prövningen (L1).
+            from .service import diarieutdrag_i_begaran, utdrag_lagrum
+            for hid in diarieutdrag_i_begaran(conn, id):
+                m = conn.execute("SELECT motivering FROM begaran_handling WHERE begaran_id = ? AND handling_id = ? "
+                                 "AND status = 'DELVIS'", (id, hid)).fetchone()
+                lagrum += [x for x in utdrag_lagrum(m[0] if m else "") if x not in lagrum]
             if typ != "UTLAMNANDE" and not lagrum:
                 # Annars sekretessmarkeringen på handlingarna.
                 from .katalog import LAGRUM as _kanda
@@ -4541,16 +4547,20 @@ async def begaran_kommentera_endpoint(request: Request, id: int):
 
 @app.post("/api/begaran/{id}/diarieutdrag")
 async def begaran_diarieutdrag_endpoint(request: Request, id: int):
-    """Lägg till ett diarieutdrag till begäran."""
+    """Lägg till ett diarieutdrag till begäran. visa_parter: visa avsändare och mottagare i elevärenden. Det är en
+    sekretessprövning, så bara den som får besluta väljer det (L1)."""
     user = require_role(request, "ADMIN", "BESLUTSFATTARE")
     form = await request.form()
     fran = form.get("fran")
     till = form.get("till")
+    visa_parter = bool(form.get("visa_parter"))
+    if visa_parter and not user.get("kan_besluta"):
+        raise HTTPException(403, "Bara den som får besluta kan visa avsändare och mottagare i elevärenden.")
 
     conn = get_db()
     try:
         from .service import diarieutdrag_for_begaran
-        handling_id, oklar = diarieutdrag_for_begaran(conn, id, fran, till, user)
+        handling_id, oklar = diarieutdrag_for_begaran(conn, id, fran, till, user, visa_parter=visa_parter)
     except LookupError as e:
         raise HTTPException(404, str(e))
     except BegaranLast as e:

@@ -243,6 +243,14 @@ def att_gora(conn, user, now=None):
             ut.append(("prova", f"Klagomål {k['arende_nr']}: {k['text']}"
                                 + (f" senast {k['senast']}" if k["senast"] else ""),
                        k["lank"], "", 0, f"k{k['arende_id']}"))
+    if roll == "ADMIN":
+        # Styrelsens beslut (HB2, användaren 2026-11-15): beslutar styrelsen på ett sammanträde, för registratorn in
+        # beslutet i samma formulär som styrelsen använder. Inga handlingar läggs in för hand.
+        from .huvudman_ansvar import att_gora as styrelsens
+        n = sum(1 for s in styrelsens(conn) if s["sort"] in ("Bedöma", "Klagomål"))
+        if n:
+            ut.append(("prova", f"Styrelsen har {n} {'beslut' if n == 1 else 'beslut'} att fatta. Har styrelsen beslutat "
+                                "på ett sammanträde? För in beslutet", "/huvudman", "", 8, "styrelsen"))
     if roll == "BESLUTSFATTARE":
         # Planen mot kränkande behandling (6 kap. 8 § skollagen) fastställer rektorn, och skriver den själv (S1,
         # docs/plan/2026-11-13_sex_beslut.md). En punkt när den saknas, väntar på underskrift eller ska ses över snart.
@@ -668,6 +676,7 @@ KLART_API = [
     ("POST", r"/api/huvudman/\d+/last", "Klart. Det står att du har läst den."),
     ("POST", r"/api/huvudman/\d+/begaran", "Klart. Begäran är skickad till rektorn och sparad som en handling."),
     ("POST", r"/api/huvudman/\d+/bedomning", "Klart. Bedömningen är sparad som en handling i ärendet."),
+    ("POST", r"/api/huvudman/\d+/visa-personal", "Klart. Namnet visas nedan. Det är loggat."),
     ("POST", r"/api/eht/arenden/\d+/fil", "Klart. Filen är sparad i ärendet."),
     ("POST", r"/api/eht/arenden/\d+/anteckning", "Klart. Anteckningen är sparad i ärendet."),
     ("POST", r"/api/eht/arenden/\d+/uppgifter/\d+", "Klart. Det är sparat i ärendet."),

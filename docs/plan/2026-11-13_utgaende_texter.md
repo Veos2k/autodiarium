@@ -46,6 +46,20 @@ godkände alla nio förslag, och valde (a) för loggen.
 | T20 | Fritext i texter till personen (skäl för mer tid, var man letat, svaret) och i beslutets överväganden | Varning på sidan när texten har ett namn från registret. Ett beslut med en elevs namn i övervägandena sparas inte |
 | T21 | Mindre: personalens namn som avsändare av systemets handlingar; kanalen i klagomål var fritext; kalendern | Avsändaren är huvudmannen (personen står i Granskad av och i loggen); kanalen från en lista; "Skriv inga namn" i kalendern. Kvittensen behåller namnet på den som kontrollerade legitimationen: den går bara till personen, och grindtestet test_fullmakt_leverans kräver det |
 
+## Namn och lagen (användaren 2026-11-15: "c, yes to all")
+Användaren 2026-11-15: en vårdnadshavare som frågar om sitt eget barn ska se barnets namn, och ett namn ska lämnas ut när
+det inte kan antas skada (OSL 23 kap. 2 § tredje stycket). Den som begär uppgifter om sig själv kan inte styrka det med
+en e-postadress: sådana uppgifter lämnas bara ut mot legitimation (hämtas personligen, eller rekommenderat brev med
+mottagningsbevis), aldrig med e-post eller länk.
+
+| # | Brist | Ändring |
+|---|---|---|
+| L1 | Diarieutdraget i en begäran döljer avsändare och mottagare i elevärenden, men beslutet säger att utdraget lämnas ut helt: inget lagrum, ingen besvärshänvisning | Utdraget prövas som delvis sekretess, med lagrummen för det som är dolt och en motivering. Beslutsfattaren kan välja att göra utdraget utan att dölja avsändare och mottagare i elevärenden, när det inte kan antas skada. Dolda uppgifter i utdraget gör inte utlämnandet känsligt: de finns inte i filen |
+| L2 | Den enskilde själv (OSL 12 kap. 1 §) saknas: AI-stödet maskar personens eget namn, och svaret kan gå med e-post | 12 kap. 1 § i AI-stödets regler och i leverans.TILL_MOTTAGAREN: som för vårdnadshavaren, alltså bara mot legitimation |
+| L3 | AI-stödet maskar namn utan stycke ("OSL 23:2") och vet inte att ett namn i vanliga handlingar är offentligt | Tre nivåer: elevhälsa (23:2 första stycket, omvänt skaderekvisit), särskilt elevstöd, kränkning och disciplin (andra stycket, rakt), annat (tredje stycket: bara vid särskild anledning, till exempel skyddad identitet eller hot). Stycket anges alltid |
+| L4 | T20 spärrar ett beslut med en elevs namn i övervägandena, också när beslutet bygger på 12 kap. 1 eller 3 § | Spärren gäller inte då. Sidan varnar i stället |
+| L5 | T16 tar bort namnen ur begärans text i beslutet, också när personen frågar om sig själv eller sitt barn | Namnen står kvar då |
+
 ## Förslag, inte beslutat
 - Lagrummet per maskning står som kod i beslutet ("sida 1: OSL 23:2 st.2"). Bättre i ord ("23 kap. 2 § andra stycket
   offentlighets- och sekretesslagen"). Grindfilen `test_beslut_dokument.py` kräver koden, så det är inte ändrat.
@@ -66,3 +80,4 @@ godkände alla nio förslag, och valde (a) för loggen.
 - 2026-11-14 natt: T13–T21 klara (användaren 2026-11-14: "Yes, do all 9"). Test: `tests/test_namn_ut.py` (7, röda utan
   ändringen). Två grindtester styrde: beslutet behåller begärans egna ord (utan namn och klass), och kvittensen behåller
   namnet på den som kontrollerade legitimationen. full171 grön.
+- 2026-11-15: L1–L5 klara (användaren 2026-11-15: "c, yes to all"). Diarieutdraget prövas som delvis sekretess med lagrummen för det som är dolt (OSL 23:2, 23:2 st.2, 21:7, handlingens egna), och beslutsfattaren kan visa avsändare och mottagare i elevärenden. 12 kap. 1 § i TILL_MOTTAGAREN och i AI-stödets regler: bara mot legitimation. Tre nivåer i 23 kap. 2 §, nytt lagrum `OSL 23:2 st.3`. T20 spärrar och T16 tar bort namn bara när prövningen inte bygger på 12 kap. 1 eller 3 §. Test: `tests/test_namn_lag.py` (8, röda utan ändringen). Fokuserade tester gröna (392 + 124). Inte committat.

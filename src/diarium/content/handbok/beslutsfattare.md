@@ -47,6 +47,8 @@ Du får fråga efter sökandens identitet eller syfte bara om det behövs för a
 6. Kontrollera den maskerade versionen: texten under maskningen ska vara borta, inte bara överstruken.
 7. Finns det inga handlingar? Öppna begäransidan. I kortet **Nästa steg** klickar du **Inga handlingar finns**. Eftersom du får besluta blir svaret alltid ett beslut om avslag: handlingen finns inte. Fältet **Var har du letat?** är fyllt med det AI-stödet har letat: skriv på om ni har letat fler ställen. Klicka **Fatta beslut och skicka**. Beslutet skrivs från en mall, med skäl och hur personen överklagar, och skickas direkt. Vill du läsa svaret först, klicka **Fatta beslut och skicka senare**. Har registratorn redan skickat ett svar utan beslut, behöver du inte göra något.
 8. Saknas en handling, eller är något med som inte ska vara det? Öppna begäransidan och ändra listan själv, eller skriv en kommentar och be en kollega ta över. Du kan också ta en begäran själv med **Jag tar den**.
+9. Vill personen ha hela diariet? Lägg till diarieutdraget under **Vill personen ha hela diariet?** på begäransidan. Avsändare och mottagare i elevärenden står som [sekretess]. Kan det inte antas att eleven eller någon närstående lider men, kryssa i **Visa avsändare och mottagare i elevärenden**. Döljs något, föreslår Beslut delvis utlämnande, och beslutet anger lagrummen och hur personen överklagar.
+10. Frågar personen om sig själv (12 kap. 1 § OSL) eller om sitt barn (12 kap. 3 § OSL)? Då maskas inte personens egna uppgifter, och de lämnas bara ut mot legitimation eller med rekommenderat brev, aldrig med e-post eller länk. Elevens namn står kvar i beslutet. Skriver du namnet i övervägandena varnar begäransidan, men beslutet sparas.
 
 ## Checklistan
 

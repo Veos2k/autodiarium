@@ -63,8 +63,23 @@ docs/plan/2026-11-12_huvudmannen_anonymt.md (H1–H9) gäller oförändrade.
 | HA9 | Statistik utan klasser, och årlig uppföljning och analys (4 kap. 3–6 §§) | | | Inte byggt |
 | HA10 | Styrelsen fastställer styrdokument i appen | | | Inte byggt (kräver beslut: ersätter ett loggat klick underskriften?) |
 
+## Ändringar efter användarens svar 2026-11-15
+Användaren svarade 2026-11-15 på valen (a)–(d) och på förslaget om personalens namn. HA8–HA10 väntar: "hold on doing the
+Not built yet part until we have sorted out the current tasks and designs".
+
+| # | Beslut av användaren 2026-11-15 | Ändring |
+|---|---|---|
+| HB1 | (a) "it should only apply to those cases": styrelsens bedömning bara där lagen kräver den | Påminnelsen Bedöma i Att göra gäller bara anmälan om kränkning (skollagen 6 kap. 10 a §: huvudmannen ska själv utreda). Frånvaro (7 kap. 19 a §) och larm: bara Läs. Styrelsen kan ändå begära en redovisning och skriva en bedömning i varje anmälan |
+| HB2 | (b) "yes": samma regel för klagomål och elevärenden. Helst som en uppgift i Idag, så att ingen behöver lägga in handlingar för hand | Styrelsen beslutar. Styrelsen själv, registratorn (ADMIN) och systemadministratören får föra in styrelsens steg i båda sorterna; rektorn aldrig. Det som förs in blir en upprättad handling av sig självt, med "Införd av" när det inte är styrelsen. Registratorn ser styrelsens Att göra som en rad i Idag och för in beslutet i samma formulär |
+| HB3 | (4) "yes, good idea … keep the name showing to the staff and not for pupils" (styrelsens ledamöter är föräldrar i skolan) | Knappen Visa namnet i en anmälan om kränkning där någon i personalen är med i ärendet. Styrelsen skriver varför. Bara personalens namn visas, aldrig elevers eller vårdnadshavares. Varje gång loggas, utan namnet i loggraden |
+
+Regler:
+- R7 Elevernas och vårdnadshavarnas namn visas aldrig för rollen HUVUDMAN, inte heller med Visa namnet.
+- R8 Rektorn (BESLUTSFATTARE) gör aldrig styrelsens steg, varken i klagomål eller i elevärenden.
+
 ## Läget
 
 - 2026-11-15 natt: planen skriven. HA1–HA5 byggs först.
 - 2026-11-15 natt: HA1–HA7 byggda, tests/test_huvudman_ansvar.py (13 tester, röda före ändringen). Kvar: HA8–HA10.
 - 2026-11-15 morgon: committat 524dc0a och 187c216 (full173 och full174: 1866 passed), driftsatt på demon. Prövat hela kedjan på en kopia av demons databas (:8198): begäran, rektorns svar, svaret tvättat (Elev 3 i stället för namnet), bedömningen Räcker. Live: Att göra och formulären syns för huvudmannen, revisorn får 403. Val (a)–(d) väntar på användarens besked.
+- 2026-11-15: HB1–HB3 byggda. `huvudman_ansvar.py` (STYRELSEN, BEDOMA_SORTER, till_alias, personal, visa_personal, rutten visa-personal), `eht.py` (rollerna på /huvudman), `huvudman_anmalan.html`, `guide.py` (punkten för registratorn och kvittot), `auth.py`. Test: `tests/test_huvudman_hb.py` (11, röda före ändringen). Ändrat medvetet: `test_andra_roller_far_inte_besluta_for_styrelsen` (ADMIN och SYSADMIN får nu föra in).

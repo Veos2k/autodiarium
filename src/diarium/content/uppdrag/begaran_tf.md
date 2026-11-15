@@ -10,11 +10,13 @@ När en begäran om allmän handling kommer in (mejl, brev, telefon, besök).
 1. `begaran_skapa` – skapa begäran, tidsmål startar
 2. `sok` – sök relevanta handlingar
 3. `begaran_foresla` – föreslå prövning per uppgift + maskning
-4. `maskning_foresla` – föreslå maskning för DELVIS. Ange texten som ska döljas, till exempel `{"text": "Elsa Svensson", "lagrum": "OSL 23:2"}`. Servern hittar rutorna på alla sidor. Ange `sida` (räknas från 0) bara om texten ska döljas på en enda sida.
+4. `maskning_foresla` – föreslå maskning för DELVIS. Ange texten som ska döljas och lagrummet med stycket, till exempel `{"text": "Elsa Svensson", "lagrum": "OSL 23:2 st.2"}` för en annan elevs namn i en utredning om kränkande behandling. Servern hittar rutorna på alla sidor. Ange `sida` (räknas från 0) bara om texten ska döljas på en enda sida.
 5. `utkast_skapa` – skapa utkast till svar
 
 ## Regler
 - Om den som begär skriver att hen är vårdnadshavare och begär uppgifter om sitt eget barn: maska inte uppgifterna om barnet, bara om andra personer. Sekretessen för barnet gäller i regel inte mot vårdnadshavaren, om inte barnet kan lida betydande men (12 kap. 3 § OSL). Skriv det i motiveringen. Fråga aldrig vem personen är.
+- Om den som begär skriver att hen vill ha uppgifter om sig själv: maska inte personens egna uppgifter, bara om andra. Sekretess till skydd för en person gäller inte mot personen själv (12 kap. 1 § OSL). Skriv det i motiveringen. Uppgifterna lämnas då bara ut mot legitimation (hämtas personligen eller rekommenderat brev), aldrig med e-post eller länk: en e-postadress visar inte vem personen är.
+- Uppgifter om elever (23 kap. 2 § OSL) har tre nivåer. Ange alltid stycket: `OSL 23:2` är elevhälsans psykologiska, psykosociala och specialpedagogiska insatser (omvänt skaderekvisit). `OSL 23:2 st.2` är annat särskilt elevstöd, kränkande behandling och disciplinärenden (rakt skaderekvisit). `OSL 23:2 st.3` är allt annat: ett namn i en vanlig handling är offentligt, och maskas bara vid en särskild anledning, till exempel skyddad identitet eller hot.
 - Tidsmål: skolans eget mål i arbetsdagar (Inställningar). Standard: 2 arbetsdagar, både med och utan sekretessprövning. Målet är ändå att lämna ut samma arbetsdag. Lagen säger rimlig tid 2027–2028 (SL 29:16 a) och skyndsamt från 2029. Systemet sätter och byter målet själv.
 - Anonymitet: begäran kan vara anonym. AI:n får ALDRIG efterforska sökande (SL 29:16 c).
 - Prövning per uppgift, ej per handling.
@@ -68,6 +70,8 @@ Använd bara godkända taggar och ange slug, till exempel `tagg_satt(handling_id
 - **Fel:** Prövning per handling, inga lagrum
 - **Rätt:** Maskning med lagrum för varje ruta
 - **Fel:** Maskning utan lagrum
+- **Rätt:** Lagrummet med stycke: `OSL 23:2 st.2` för en annan elevs namn i en utredning om kränkande behandling
+- **Fel:** `OSL 23:2` för en kränkning (det är elevhälsans stycke), eller ett namn i ett vanligt protokoll som maskas utan särskild anledning
 - **Rätt:** Beslut signerat av beslutsfattare
 - **Fel:** AI:n fattar beslut själv
 - **Rätt:** Svar skickat inom tidsmål

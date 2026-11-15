@@ -4,6 +4,7 @@
 {% block heading %}{% if r.sort == "LARM" %}Larm om ett allvarligt elevärende{% elif r.sort == "FRANVARO" %}Anmälan om en elevs frånvaro{% else %}Anmälan om kränkande behandling{% endif %}{% endblock %}
 {% from "_alias.html" import alias_lankar %}
 {% block content %}
+{% set styrelsen = user.roll == "HUVUDMAN" %}
 <p class="ledtext"><a href="/huvudman">Alla anmälningar och larm</a></p>
 <section class="kort" aria-labelledby="anmalan-rubrik" id="huvudman-anmalan">
 <h2 id="anmalan-rubrik"><span class="del-ikon">{{ ikon("skicka") }}</span>{{ r.sort_text }} · ärende {{ r.arende_nr }}</h2>
@@ -24,7 +25,20 @@
 {% if r.anonymiserat %}<p id="huvudman-anonymt"><a href="/elevarenden/{{ r.arende_id }}">Läs hela ärendet, anonymiserat</a></p>
 {% else %}<p><small>Namn och vad som har hänt står bara i elevärendet, av hänsyn till sekretessen. När ärendet är avslutat och
 anonymiserat kan du läsa hela det under Elevärenden. Behöver du veta mer nu: begär en redovisning av rektorn här nedanför.</small></p>{% endif %}
-{% if r.sedd_at %}<p class="notis klar" role="status" id="huvudman-last">Du läste {{ "larmet" if r.sort == "LARM" else "anmälan" }} {{ r.sedd_at | datum }}. Rektorn ser det i ärendet.</p>
+{% if har_personal %}
+{# HB3: styrelsen kan se personalens namn, aldrig elevernas. Skälet loggas. #}
+<details id="visa-personal-ruta"><summary>Visa namnet på personalen</summary>
+<form id="visa-personal" hx-post="/api/huvudman/{{ r.id }}/visa-personal" hx-target="#personal-namn" hx-disabled-elt="find button">
+<p><small>Någon i personalen är med i ärendet. Styrelsen kan behöva veta vem, till exempel för att vidta åtgärder som
+arbetsgivare. Elevernas namn visas aldrig. Det loggas att du såg namnet, och varför.</small></p>
+<div class="form-row"><label for="visa-personal-skal">Varför behöver styrelsen se namnet?</label>
+<textarea id="visa-personal-skal" name="skal" rows="2" maxlength="500" required></textarea></div>
+<button type="submit">Visa namnet</button>
+</form>
+<div id="personal-namn" aria-live="polite"></div>
+</details>
+{% endif %}
+{% if not styrelsen %}{% elif r.sedd_at %}<p class="notis klar" role="status" id="huvudman-last">Du läste {{ "larmet" if r.sort == "LARM" else "anmälan" }} {{ r.sedd_at | datum }}. Rektorn ser det i ärendet.</p>
 {% else %}
 <button type="button" hx-post="/api/huvudman/{{ r.id }}/last" hx-disabled-elt="this" id="huvudman-las">Jag har läst {{ "larmet" if r.sort == "LARM" else "anmälan" }}</button>
 {% endif %}
@@ -37,16 +51,18 @@ anonymiserat kan du läsa hela det under Elevärenden. Behöver du veta mer nu: 
 <p class="ledtext">Huvudmannen ska se till att skolan utreder och gör det som behövs (skollagen 6 kap. 10 a §, 4 kap. 7 §).
 Här begär du en redovisning av rektorn, läser svaret och skriver din bedömning. Det du skriver sparas som en handling i
 ärendet. Skriv aliaset, till exempel Elev 17, om du menar en person. Rektorn ser personens namn.</p>
+{% if not styrelsen %}<p class="notis" id="for-in-styrelsen">Du för in styrelsens beslut. Skriv som styrelsen beslutade. Skriver du
+ett namn, ser styrelsen aliaset i stället. Handlingen visar att du förde in det.</p>{% endif %}
 {% if upp.steg %}
 <ol class="huvudman-uppfoljning" id="uppfoljning-steg">
 {% for s in upp.steg %}
 <li>{% if s.sort == "BEGARAN" %}
-  <p><strong>Din begäran {{ s.skapad_at | dag }}</strong>, svar senast {{ s.senast | dag }}: {{ s.text }}</p>
+  <p><strong>{{ "Din" if styrelsen else "Styrelsens" }} begäran {{ s.skapad_at | dag }}</strong>, svar senast {{ s.senast | dag }}: {{ s.text }}</p>
   {% if s.svar_at %}<p><strong>Rektorns svar {{ s.svar_at | dag }}</strong></p>
   <dl class="uppgifter">{% for etikett, t in s.svar %}<dt>{{ etikett }}</dt><dd>{{ t }}</dd>{% endfor %}</dl>
   {% else %}<p><span class="badge">Väntar på rektorns svar</span></p>{% endif %}
 {% else %}
-  <p><strong>Din bedömning {{ s.skapad_at | dag }}:</strong> {{ s.bedomning_text }}</p>
+  <p><strong>{{ "Din" if styrelsen else "Styrelsens" }} bedömning {{ s.skapad_at | dag }}:</strong> {{ s.bedomning_text }}</p>
   {% if s.text %}<p>{{ s.text }}</p>{% endif %}
   <p><small>{{ s.beslutsform_text }}{% if s.protokoll %}, {{ s.protokoll }}{% endif %}.</small></p>
 {% endif %}</li>

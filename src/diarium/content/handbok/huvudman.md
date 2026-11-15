@@ -18,7 +18,11 @@ Huvudmannen ska se till att skolan utreder och gör det som behövs (skollagen 6
 
 Ärendet kan vara avslutat innan du bedömer det. Då skriver du bedömningen ändå; den läggs i ärendet.
 
-Överst på startsidan står **Att göra**: anmälningar att läsa, svar att bedöma, svar som är sena, avslutade ärenden som väntar på din bedömning och klagomål där styrelsen har nästa steg.
+Överst på startsidan står **Att göra**: anmälningar att läsa, svar att bedöma, svar som är sena, avslutade kränkningsärenden som väntar på din bedömning och klagomål där styrelsen har nästa steg. Lagen kräver att huvudmannen själv utreder en anmäld kränkning (6 kap. 10 a §). Därför står bara de som Bedöma. En anmälan om frånvaro eller ett larm läser du. Du kan ändå begära en redovisning och skriva en bedömning.
+
+**Beslutar styrelsen på ett sammanträde?** Registratorn kan föra in beslutet åt styrelsen i samma formulär. Det blir en handling i ärendet, och det står vem som förde in det. Rektorn kan aldrig skriva styrelsens beslut.
+
+**Personalens namn.** Gäller en anmälan om kränkning någon i personalen, kan styrelsen behöva veta vem, till exempel för att vidta åtgärder som arbetsgivare. Klicka **Visa namnet på personalen** och skriv varför. Det loggas att du såg namnet, och varför. Elevernas och vårdnadshavarnas namn visas aldrig.
 
 ## Personerna står med ett alias
 

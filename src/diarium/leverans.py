@@ -14,13 +14,17 @@ import re
 from datetime import date
 
 from .db import logg
-from .service import BegaranLast, ONSKAD_FORMER, arende_avsluta, fts_uppdatera, handling_koppla, stockholm_now
+from .service import (BegaranLast, ONSKAD_FORMER, arende_avsluta, diarieutdrag_i_begaran, fts_uppdatera,
+                      handling_koppla, stockholm_now)
 
 # Så här får sekretessbelagda uppgifter lämnas ut. Läsa på plats kräver legitimationskontroll när uppgifterna är sekretessbelagda.
 SAKRA_FORMER = ("REKOMMENDERAT", "HAMTAS", "PA_STALLET")
-# Prövningen eller beslutet bygger på vem som begär: en vårdnadshavare eller den det gäller får uppgifter som har
-# sekretess mot alla andra (12 kap. 3 § OSL). Då är utlämnandet alltid känsligt (beslut av användaren 2026-10-22).
-TILL_MOTTAGAREN = re.compile(r"12\s*kap\.?\s*3\s*§|\b12:3\b|vårdnadshavar", re.I)
+# Prövningen eller beslutet bygger på vem som begär: en vårdnadshavare (12 kap. 3 § OSL) eller den det gäller
+# (12 kap. 1 § OSL) får uppgifter som har sekretess mot alla andra. Då är utlämnandet alltid känsligt (beslut av
+# användaren 2026-10-22), och det lämnas bara ut mot legitimation (den enskilde själv: L2, användaren 2026-11-15).
+# En e-postadress styrker inte vem personen är. "12 kap. 2 §" (samtycke) och "12 kap. 10 §" räknas inte.
+TILL_MOTTAGAREN = re.compile(r"(?<![\d.])12\s*kap\.?\s*[13]\s*§|(?<![\d:.])12:[13]\b|vårdnadshavar"
+                             r"|den enskilde själv|sina egna uppgifter|uppgifter om sig själv", re.I)
 SVAR_KRAVS = ("Svara på frågan om du lämnar ut uppgifter som omfattas av sekretess. En handling med "
               "sekretessmarkering lämnas ut, och diariet kan inte se om maskningen tar bort allt som har sekretess.")
 PERSONNR = re.compile(r"\b(\d{6}|\d{8})[-+ ]?\d{4}\b")
@@ -237,6 +241,9 @@ def _markerat(conn, begaran_id, handling_id):
     h = conn.execute("SELECT sekretess_lagrum FROM handling WHERE id = ?", (handling_id,)).fetchone()
     markerat = set(json.loads((h["sekretess_lagrum"] if h else None) or "[]"))
     till_mottagaren = False
+    if handling_id in diarieutdrag_i_begaran(conn, begaran_id):
+        # Diarieutdraget: det som prövningen säger är sekretess står som [sekretess] och finns inte i filen (L1).
+        return markerat, False
     for r in conn.execute("SELECT status, lagrum, motivering FROM begaran_handling WHERE begaran_id = ? AND handling_id = ?",
                           (begaran_id, handling_id)):
         if r["status"] in ("DELVIS", "SEKRETESS") and r["lagrum"]:
@@ -270,9 +277,10 @@ def kanslig_utlamning(conn, begaran_id, typ, fil_ids, maskning_ids=(), uttryckli
          behövs när maskningen bara täcker en del, till exempel en annan elevs namn medan barnets egna uppgifter
          lämnas ut till vårdnadshavaren. Då syns det inte i data vad som lämnas ut; eller
       3. en markerad handling lämnas ut och prövningen i begäran eller beslutets motivering bygger på vem som begär
-         (en vårdnadshavare eller den det gäller, 12 kap. 3 § OSL). Maskningen tar då bort andras uppgifter, men det
+         (en vårdnadshavare, 12 kap. 3 § OSL, eller den det gäller, 12 kap. 1 § OSL). Maskningen tar då bort andras uppgifter, men det
          som lämnas ut har fortfarande sekretess mot alla andra (beslut av användaren 2026-10-22).
 
+    Diarieutdraget i begäran är aldrig känsligt för sin prövning: det dolda står inte i filen (L1).
     Filerna kan vara de som ska prövas (original och maskningar) eller de som beslutet lagrade (MASKERAD fil med
     harledd_fran till originalet). Maskningar i en PDF-kopia räknas till originalet.
     Varje skäl är {"handling_id", "beskrivning", "lagrum": [...], "text"}."""
@@ -303,8 +311,8 @@ def kanslig_utlamning(conn, begaran_id, typ, fil_ids, maskning_ids=(), uttryckli
             sedda.add(h["id"])
             skal.append({"handling_id": h["id"], "beskrivning": namn, "lagrum": sorted(markerat),
                          "text": f"{namn} ({', '.join(sorted(markerat))}) lämnas ut till den som begär som vårdnadshavare "
-                                 "eller den det gäller (12 kap. 3 § OSL). Uppgifterna har sekretess mot alla andra, så "
-                                 "mottagaren ska visa legitimation eller få ett rekommenderat brev"})
+                                 "(12 kap. 3 § OSL) eller som den det gäller (12 kap. 1 § OSL). Uppgifterna har sekretess "
+                                 "mot alla andra, så mottagaren ska visa legitimation eller få ett rekommenderat brev"})
     if uttryckligt and not skal:
         skal.append({"handling_id": None, "beskrivning": "", "lagrum": [],
                      "text": "Beslutsfattaren har markerat att sekretessbelagda uppgifter lämnas ut"})

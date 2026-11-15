@@ -156,8 +156,13 @@ def beslut_data(conn, store, user=None, begaran_id=None):
         # då visas valet av hur det lämnas ut. Servern avgör sedan (leverans.kanslig_utlamning).
         from .leverans import ombud_info
         b["ombud"] = ombud_info(conn, b["id"])
-        b["kanslig_mojlig"] = any(h["status"] != "OFFENTLIG" or json.loads(h["sekretess_lagrum"] or "[]") for h in handlingar)
-        # Prövningen bygger på vem som begär (vårdnadshavare, 12 kap. 3 § OSL): frågan om sekretess har svaret ja förvalt.
+        # Diarieutdraget räknas inte: det som är dolt i det står inte i filen (L1).
+        from .service import diarieutdrag_i_begaran
+        utdrag = diarieutdrag_i_begaran(conn, b["id"])
+        b["kanslig_mojlig"] = any(h["status"] != "OFFENTLIG" or json.loads(h["sekretess_lagrum"] or "[]")
+                                  for h in handlingar if h["id"] not in utdrag)
+        # Prövningen bygger på vem som begär (vårdnadshavare, 12 kap. 3 § OSL, eller personen själv, 12 kap. 1 § OSL):
+        # frågan om sekretess har svaret ja förvalt.
         from .leverans import TILL_MOTTAGAREN
         b["till_mottagaren"] = b["kanslig_mojlig"] and any(TILL_MOTTAGAREN.search(h["motivering"] or "") for h in handlingar)
         b["rutor"] = [r for h in handlingar for r in h["rutor"]]
