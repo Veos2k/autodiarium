@@ -42,3 +42,4 @@ Gör skolan och styrelsen det lagen kräver i tid? Vad blev utfallet?
 
 - 2026-11-15 natt: planen skriven.
 - 2026-11-15 natt: ST1–ST8 byggda. `huvudman_statistik.py`, rutterna i `eht.py`, `huvudman_statistik.html`, menyvalet Statistik, länk från /huvudman för registratorn, handboken. Test: `tests/test_huvudman_statistik.py` (17, röda före ändringen). Prövat på en kopia av demons databas (:8201): dator och telefon (390 px, inget klipps), PDF och PowerPoint.
+- 2026-11-15 natt: committat cb77e38 (full188: 1943 passed), driftsatt på demon. Live: styrelsen ser sidan med alla delar, PowerPoint går att ladda ner, rektorn får 403.
