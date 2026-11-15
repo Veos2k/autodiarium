@@ -7,7 +7,8 @@
 <p class="notis klar" role="status">Din begäran har ärendenummer <strong>{{ arende_nr }}</strong>. Spara numret om du vill fråga hur det går.</p>
 <ul>
     <li>Skolan prövar begäran skyndsamt, oftast inom några dagar. Senast <strong>{{ tidsmal | dag }}</strong> ska du ha fått svar.</li>
-    <li>Du får handlingarna som: {{ form }}{% if kontakt %} ({{ kontakt }}){% endif %}.</li>
+    <li>Du får handlingarna som: {{ form }}{% if kontakt %} ({{ kontakt }}){% endif %}. Gäller det uppgifter om dig själv eller
+        ditt barn som är sekretess för andra, lämnas de bara ut mot legitimation, inte med e-post. Skolan hör av sig.</li>
     <li>Lämnar skolan inte ut allt får du ett skriftligt beslut med skälen, och information om hur du överklagar.</li>
 </ul>
 {% endblock %}

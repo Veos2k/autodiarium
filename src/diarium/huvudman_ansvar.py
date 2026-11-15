@@ -157,6 +157,8 @@ def begara(conn, user, rid, text, senast, rubrik="Huvudmannens begäran om redov
         raise HTTPException(409, "Ärendet är avslutat. Skriv din bedömning i stället.")
     if a.get("avslutad_at"):
         raise HTTPException(409, "Din uppföljning av ärendet är redan klar.")
+    if _oppen_begaran(conn, rid):  # en begäran åt gången (C3, genomgången 2026-11-15): annars två likadana uppgifter hos rektorn
+        raise HTTPException(409, "Rektorn har inte svarat på den förra begäran än.")
     rektor = rektor_id(conn)
     if not rektor:
         raise HTTPException(409, "Skolan har ingen rektor med konto i diariet än. Be systemadmin lägga in rektorn.")
@@ -199,7 +201,8 @@ def svar_mottaget(conn, user, uppgift, hid):
 
 def bedoma(conn, user, rid, form):
     """HA3: styrelsens bedömning, en upprättad handling i ärendet. Räcker: uppföljningen är klar. Räcker inte eller brist:
-    i ett pågående ärende får rektorn en ny begäran att åtgärda och återrapportera; i ett avslutat ärende en notis (R6)."""
+    rektorn får en ny begäran att åtgärda och återrapportera. Är ärendet avslutat öppnas det igen (R6, genomgången
+    2026-11-15)."""
     a = anmalan(conn, rid)
     bed = str(form.get("bedomning") or "")
     if bed not in BEDOMNING:
@@ -211,11 +214,22 @@ def bedoma(conn, user, rid, form):
     protokoll = " ".join(str(form.get("protokoll") or "").split())[:100]
     arende = _arende(conn, a["arende_id"])
     oppet = arende["status"] == "OPPEN"
-    senast = _datum(form.get("senast")) if bed != "RACKER" and oppet else None
+    senast = _datum(form.get("senast")) if bed != "RACKER" else None
     if a.get("avslutad_at"):
         raise HTTPException(409, "Din uppföljning av ärendet är redan klar.")
     if _oppen_begaran(conn, rid):
         raise HTTPException(409, "Rektorn har inte svarat på din begäran än. Bedöm när svaret har kommit.")
+    if senast and not oppet:
+        # Räcker inte, eller brist, i ett avslutat ärende: ärendet öppnas igen, så att rektorn kan åtgärda och
+        # återrapportera i det (förut fick rektorn bara en notis och kunde inte göra något i ärendet; genomgången
+        # 2026-11-15). Den anonyma kopian gäller inte längre, som när registratorn öppnar ett ärende igen.
+        from .db import logg
+        with conn:
+            conn.execute("UPDATE arende SET status = 'OPPEN', avslutad_at = NULL, anonym = NULL, anonymiserad_at = NULL "
+                         "WHERE id = ?", (arende["id"],))
+            logg(conn, "ANVANDARE", "UPDATE", "arende", arende["id"], efter=json.dumps({"status": "OPPEN"}),
+                 orsak="Huvudmannen bedömde att mer behöver göras", aktor_id=str(user["id"]))
+        arende = _arende(conn, a["arende_id"])
     text = till_alias(conn, arende["id"], user, text)
     md = [f"# Huvudmannens bedömning", "", f"Ärende: {arende['arende_nr']} – {arende['rubrik']}", "",
           f"Bedömning: {BEDOMNING[bed]}", ""]
@@ -231,9 +245,11 @@ def bedoma(conn, user, rid, form):
                            "handling_id, skapad_at, skapad_av) VALUES (?, ?, 'BEDOMNING', ?, ?, ?, ?, ?, ?, ?)",
                            (rid, arende["id"], text, bed, form_, protokoll or None, hid, nu, user["id"])).lastrowid
         _logga(conn, user, sid, "BEDOMNING", anmalan_id=rid, arende_id=arende["id"], bedomning=bed, beslutsform=form_)
+        # Den som bedömer har läst anmälan (förut stod den som Inte läst efter Räcker inte, genomgången 2026-11-15).
+        conn.execute("UPDATE huvudman_anmalan SET sedd_at = COALESCE(sedd_at, ?), sedd_av = COALESCE(sedd_av, ?) "
+                     "WHERE id = ?", (nu, user["id"], rid))
         if bed == "RACKER":
-            conn.execute("UPDATE huvudman_anmalan SET avslutad_at = ?, avslutad_av = ?, sedd_at = COALESCE(sedd_at, ?), "
-                         "sedd_av = COALESCE(sedd_av, ?) WHERE id = ?", (nu, user["id"], nu, user["id"], rid))
+            conn.execute("UPDATE huvudman_anmalan SET avslutad_at = ?, avslutad_av = ? WHERE id = ?", (nu, user["id"], rid))
             from .db import logg
             logg(conn, "ANVANDARE", "UPDATE", "huvudman_anmalan", rid, efter=json.dumps({"avslutad": True}),
                  kanal="huvudman", aktor_id=str(user["id"]))
@@ -320,6 +336,9 @@ def uppfoljning(conn, rid):
             d["svar"] = [(e, tv.get(n) if tv.get(n) is not None else VANTAR) for n, e, _t in _kallor(conn, s)]
             if v:
                 vantar.append(s["id"])
+        # Förd in av registratorn eller systemadministratören (HB2): styrelsen ser det, utan namnet.
+        vem = conn.execute("SELECT roll FROM anvandare WHERE id = ?", (s["skapad_av"],)).fetchone()
+        d["inford_av"] = {"ADMIN": "registratorn", "SYSADMIN": "systemadministratören"}.get(vem["roll"] if vem else "", "")
         d["bedomning_text"] = BEDOMNING.get(s["bedomning"] or "", "")
         d["beslutsform_text"] = BESLUTSFORM.get(s["beslutsform"] or "", "")
         steg.append(d)
@@ -352,8 +371,9 @@ def att_gora(conn):
         elif sista and sista["sort"] == "BEGARAN" and (sista["senast"] or "9999") < idag:
             ut.append({"sort": "Försenat", "text": f"Rektorn har inte svarat. Svaret skulle komma senast {sista['senast']}",
                        "lank": lank + "#uppfoljning", "arende_nr": a["arende_nr"], "sedan": sista["senast"]})
-        elif (a["status"] == "AVSLUTAD" and a["sort"] in BEDOMA_SORTER
-              and not (sista and sista["sort"] == "BEGARAN" and not sista["svar_at"])):
+        elif (a["status"] == "AVSLUTAD" and a["sort"] in BEDOMA_SORTER and not sista):
+            # Bara tills styrelsen har gjort något: efter en bedömning (Räcker inte i ett avslutat ärende) stod raden
+            # kvar (genomgången 2026-11-15).
             ut.append({"sort": "Bedöma", "text": "Ärendet är avslutat: skriv din bedömning", "lank": lank + "#uppfoljning",
                        "arende_nr": a["arende_nr"], "sedan": a["skickad_at"]})
         if len(ut) == n and not a["sedd_at"]:  # inget annat att göra med anmälan: läs den
@@ -452,7 +472,8 @@ def register(app):
         conn = get_db()
         try:
             text = begara(conn, user, rid, form.get("text"), form.get("senast"))
-            return JSONResponse({"ok": True, "text": text}, headers={"HX-Refresh": "true"})
+            from .api import kvitto
+            return JSONResponse({"ok": True, "text": text}, headers=kvitto("Klart. " + text, **{"HX-Refresh": "true"}))
         finally:
             conn.close()
 
@@ -464,7 +485,9 @@ def register(app):
         conn = get_db()
         try:
             text = bedoma(conn, user, rid, form)
-            return JSONResponse({"ok": True, "text": text}, headers={"HX-Refresh": "true"})
+            # Kvittot säger vad som händer nu (rektorn ska återrapportera, eller uppföljningen är klar).
+            from .api import kvitto
+            return JSONResponse({"ok": True, "text": text}, headers=kvitto("Klart. " + text, **{"HX-Refresh": "true"}))
         finally:
             conn.close()
 
@@ -482,5 +505,6 @@ def register(app):
             conn.close()
         rader = "".join(f"<li>{escape(p['alias'] + ': ') if p['alias'] else ''}<strong>{escape(p['namn'])}</strong>"
                         f"{escape(', ' + p['enhet']) if p['enhet'] else ''}</li>" for p in lista)
+        # Svaret visas på sidan: utan X-Ingen-Omladdning laddar app.js om sidan, och namnet syns aldrig (genomgången 2026-11-15).
         return HTMLResponse(f'<ul id="personal-lista">{rader}</ul><p><small>Det är loggat att du såg namnet, och varför.'
-                            "</small></p>")
+                            "</small></p>", headers={"X-Ingen-Omladdning": "1", "Cache-Control": "no-store"})

@@ -237,8 +237,12 @@ def test_l4_namnet_spärrar_inte_nar_provningen_bygger_pa_12_kap(env):
     masker = _masker(db, KARIN)
     overv = f"Uppgifterna om {ELEV} lämnas ut till vårdnadshavaren. Den andra elevens namn maskas."
     # Prövningen bygger inte på vem som begär: namnet spärrar (T20).
+    # Ändrat medvetet (B9 i genomgången 2026-11-15): beslutsfattarens egna överväganden räknas också. Förut räknades
+    # bara prövningens text per handling, som bara AI-stödet skriver, så L4 gick inte att använda utan den. Här säger
+    # varken prövningen eller övervägandena något om vem som begär.
     _provning(db, KARIN, NEUTRAL)
-    r = _besluta(client, KARIN, maskning_ids=masker, onskad_form="HAMTAS", sekretess_utlamnas="1", motivering=overv)
+    r = _besluta(client, KARIN, maskning_ids=masker, onskad_form="HAMTAS", sekretess_utlamnas="1",
+                 motivering=f"Uppgifterna om {ELEV} lämnas ut. Den andra elevens namn maskas.")
     assert r.status_code == 400 and r.headers.get("X-Fel-Falt") == "motivering", r.text
     # Prövningen bygger på 12 kap. 3 §: beslutet sparas, och sidan varnar.
     _provning(db, KARIN, TILL_VH)

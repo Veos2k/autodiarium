@@ -77,7 +77,11 @@ def _forifyll(conn, arende, uppgift):
                             + (f" {svar['text']}" if svar.get("text") else ""))
         return M.normalisera(mall, varden), "ANMALAN"
     if d.get("utkast"):
-        return M.normalisera(mall, {**M.tomma_varden(mall), **d["utkast"]}), d.get("utkast_av")
+        varden = {**M.tomma_varden(mall), **d["utkast"]}
+        # Valet vid registreringen går före AI-stödets gissning (C1, genomgången 2026-11-15; samma ordning som arende_allvar).
+        if d.get("utkast_av") == "AI" and "allvar" in varden and arende.get("allvar") in M.ALLVAR:
+            varden["allvar"] = arende["allvar"]
+        return M.normalisera(mall, varden), d.get("utkast_av")
     varden = M.tomma_varden(mall)
     kalla = None
     # Ärendet kom in som en anmälan på webben: det första formuläret får det anmälan sa (samma fältnamn).
@@ -96,7 +100,8 @@ def _forifyll(conn, arende, uppgift):
         tidigare = (json.loads(r["data"]) or {}).get("varden") or {}
         for f in M.MALLAR[mall]["falt"]:
             n = f["namn"]
-            if tidigare.get(n) and not varden.get(n) and f["typ"] != "rader":
+            lista = f["typ"] in ("flerval", "deltagare")  # en lista i ett textfält blev Python-text (C5, 2026-11-15)
+            if tidigare.get(n) and not varden.get(n) and f["typ"] != "rader" and isinstance(tidigare[n], list) == lista:
                 varden[n] = tidigare[n]
                 kalla = "ARENDET"
         # Anmälan till huvudmannen: det som hände, ur informationen till rektorn.
@@ -226,6 +231,11 @@ def lagen_kraver(conn, aid):
         return True
     if a["typ"] != "KRANKNING":
         return False
+    # Någon i personalen står som den som utsatte eleven: lagen kräver anmälan, vad steget Dokumentera än säger
+    # (genomgången 2026-11-15, C1: steget försvann när AI-stödets utkast sa "Eleven upplever sig kränkt").
+    if conn.execute("SELECT 1 FROM arende_deltagare WHERE arende_id = ? AND roll = 'PERSONAL' AND del_roll = 'UTOVARE'",
+                    (aid,)).fetchone():
+        return True
     v = arende_allvar(conn, a)
     return (v in LAG_ALLVAR) if v else None
 

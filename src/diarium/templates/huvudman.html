@@ -4,14 +4,16 @@
 {% block heading %}Anmälningar och larm till huvudmannen{% endblock %}
 {% from "_alias.html" import alias_lankar %}
 {% block content %}
+{% set styrelsen = user.roll == "HUVUDMAN" %}
 {# Det som väntar på styrelsen (huvudman_ansvar.att_gora, 2026-11-15): läsa, bedöma, påminna, klagomålens steg. #}
 <section class="kort" id="att-gora" aria-labelledby="att-gora-rubrik">
-<h2 id="att-gora-rubrik"><span class="del-ikon">{{ ikon("lista_bock") }}</span>Att göra</h2>
+<h2 id="att-gora-rubrik"><span class="del-ikon">{{ ikon("lista_bock") }}</span>{{ "Att göra" if styrelsen else "Styrelsens att göra" }}</h2>
+{% if not styrelsen %}<p class="ledtext" id="for-in-styrelsen">Har styrelsen beslutat på ett sammanträde? Öppna raden och för in det styrelsen beslutade. Handlingen visar att du förde in det.</p>{% endif %}
 {% if att_gora %}
 <ul class="att-gora" id="huvudman-att-gora">
 {% for p in att_gora %}<li><span class="badge">{{ p.sort }}</span> <a href="{{ p.lank }}">{{ p.text }}</a> · ärende {{ p.arende_nr }}</li>{% endfor %}
 </ul>
-{% else %}<p class="tom-text">Inget väntar på dig just nu.</p>{% endif %}
+{% else %}<p class="tom-text">{{ "Inget väntar på dig just nu." if styrelsen else "Inget väntar på styrelsen just nu." }}</p>{% endif %}
 </section>
 {# Huvudmannens sida (användaren 2026-10-24 kväll). Bara det huvudmannen behöver för sitt ansvar (skollagen 6 kap.
    10 §, 7 kap. 19 a §): vad, när och var utredningen står. Namn och vad som har hänt står bara i elevärendet. #}
@@ -20,21 +22,21 @@
 <p class="ledtext">Rektorn anmäler kränkningar och frånvaroutredningar hit, och elevhälsan eller rektorn larmar om ett
 allvarligt elevärende. Här står vad det gäller, när, och hur långt skolan har kommit. Namn och vad som har hänt står
 inte här, av hänsyn till sekretessen. Personerna står med ett alias, till exempel Elev 17: samma person har samma alias i
-alla ärenden. Behöver du veta mer: öppna anmälan och begär en redovisning av rektorn.</p>
+alla ärenden. Behöver {{ "du" if styrelsen else "styrelsen" }} veta mer: öppna anmälan och begär en redovisning av rektorn.</p>
 {% set olasta = rader | selectattr("sedd_at", "none") | list %}
-{% if olasta %}<p class="notis varning" role="status" id="huvudman-olasta">{{ olasta | length }} {{ "ny som du inte har läst" if olasta | length == 1 else "nya som du inte har läst" }}.</p>{% endif %}
+{% if olasta %}<p class="notis varning" role="status" id="huvudman-olasta">{{ olasta | length }} {{ "ny" if olasta | length == 1 else "nya" }} som {{ "du" if styrelsen else "styrelsen" }} inte har läst.</p>{% endif %}
 {% if rader %}
-<table class="kortlista" id="huvudman-lista" aria-labelledby="huvudman-rubrik">
+<table class="kortlista staplad" id="huvudman-lista" aria-labelledby="huvudman-rubrik">
 <thead><tr><th scope="col">Skickad</th><th scope="col">Vad</th><th scope="col">Ärende</th><th scope="col">Personer</th><th scope="col">Läge</th><th scope="col">Läst</th></tr></thead>
 <tbody>
 {% for r in rader %}
 <tr{% if not r.sedd_at %} class="olast"{% endif %}>
-    <td class="nowrap">{{ r.skickad_at | datum }}</td>
-    <td><a href="/huvudman/{{ r.id }}">{% if r.sort == "LARM" %}<span class="badge badge-fel">Larm</span> {{ r.skal }}{% else %}{{ r.sort_text }}{% endif %}</a></td>
-    <td>{{ r.arende_nr }}</td>
-    <td>{{ alias_lankar(r.personer) }}</td>
-    <td>{% if r.oppet %}Pågår{% else %}Avslutat {{ r.avslutat }}{% endif %}</td>
-    <td>{% if r.sedd_at %}{{ (r.sedd_at | datum).split(" ")[0] }}{% else %}<span class="badge badge-varning">Inte läst</span>{% endif %}</td>
+    <td data-etikett="Skickad" class="nowrap">{{ r.skickad_at | datum }}</td>
+    <td class="s-namn"><a href="/huvudman/{{ r.id }}">{% if r.sort == "LARM" %}<span class="badge badge-fel">Larm</span> {{ r.skal }}{% else %}{{ r.sort_text }}{% endif %}</a></td>
+    <td data-etikett="Ärende" class="nowrap">{{ r.arende_nr }}</td>
+    <td data-etikett="Personer">{{ alias_lankar(r.personer, lankar=styrelsen) }}</td>
+    <td data-etikett="Läge">{% if r.oppet %}Pågår{% else %}Avslutat {{ r.avslutat }}{% endif %}</td>
+    <td data-etikett="Läst">{% if r.sedd_at %}{{ (r.sedd_at | datum).split(" ")[0] }}{% else %}<span class="badge badge-varning">Inte läst</span>{% endif %}</td>
 </tr>
 {% endfor %}
 </tbody>
@@ -48,16 +50,16 @@ alla ärenden. Behöver du veta mer: öppna anmälan och begär en redovisning a
 <section class="kort" aria-labelledby="incidenter-rubrik" id="incidenter">
 <h2 id="incidenter-rubrik"><span class="del-ikon">{{ ikon("skold") }}</span>Personuppgiftsincidenter</h2>
 <p class="ledtext">Huvudmannen är personuppgiftsansvarig. En incident ska anmälas till IMY inom 72 timmar, eller så skrivs
-det ner varför det inte behövs (dataskyddsförordningen artikel 33). Registratorn gör det; här ser du att det blir gjort.</p>
+det ner varför det inte behövs (dataskyddsförordningen artikel 33). Registratorn gör det; här ser {{ "du" if styrelsen else "styrelsen" }} att det blir gjort.</p>
 {% if incidenter %}
-<table class="kortlista" aria-labelledby="incidenter-rubrik">
+<table class="kortlista staplad" aria-labelledby="incidenter-rubrik">
 <thead><tr><th scope="col">Ärende</th><th scope="col">Registrerad</th><th scope="col">72 timmar</th><th scope="col">IMY-steget</th><th scope="col">Läge</th></tr></thead>
 <tbody>
 {% for i in incidenter %}
-<tr><td class="nowrap">{{ i.arende_nr }}</td><td class="nowrap">{{ i.inkom | datum }}</td>
-<td class="nowrap">{{ i.grans | datum }}{% if i.tid %} <span class="badge badge-varning">{{ i.tid }}</span>{% endif %}</td>
-<td>{% if i.imy_klar %}<span class="badge badge-ok">Gjort {{ i.imy_klar }}</span>{% else %}<span class="badge">Inte gjort</span>{% endif %}</td>
-<td>{% if i.oppet %}Pågår{% else %}Avslutat {{ i.avslutat }}{% endif %}</td></tr>
+<tr><td class="s-namn nowrap">{{ i.arende_nr }}</td><td data-etikett="Registrerad" class="nowrap">{{ i.inkom | datum }}</td>
+<td data-etikett="72 timmar" class="nowrap">{{ i.grans | datum }}{% if i.tid %} <span class="badge badge-varning">{{ i.tid }}</span>{% endif %}</td>
+<td data-etikett="IMY-steget">{% if i.imy_klar %}<span class="badge badge-ok">Gjort {{ i.imy_klar }}</span>{% else %}<span class="badge">Inte gjort</span>{% endif %}</td>
+<td data-etikett="Läge">{% if i.oppet %}Pågår{% else %}Avslutat {{ i.avslutat }}{% endif %}</td></tr>
 {% endfor %}
 </tbody>
 </table>

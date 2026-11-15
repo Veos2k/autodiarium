@@ -538,9 +538,12 @@ def sammanfattning(uppgifter):
         if u["mall"] == "UTRED":
             delar.append(f"Utredningen: {d.get('bedomning', '')}.")
         elif u["mall"] in ("ATGARDER", "ATGARDER_SKADA"):
-            at = [r.get("atgard") if r.get("atgard") != "Egen åtgärd" else r.get("egen") for r in d.get("atgarder", [])]
-            if at:
-                delar.append("Åtgärder: " + "; ".join(a for a in at if a).lower() + ".")
+            # Den egna åtgärden är fritext och kan ha namn: den behåller stor bokstav, så att tvätten hittar namnen
+            # (C4, genomgången 2026-11-15: "samtal med vera" syntes för styrelsen).
+            at = [(r.get("atgard") or "").lower() if r.get("atgard") != "Egen åtgärd" else r.get("egen")
+                  for r in d.get("atgarder", [])]
+            if any(at):
+                delar.append("Åtgärder: " + "; ".join(a for a in at if a) + ".")
             elif d.get("inga"):
                 delar.append("Inga åtgärder behövdes.")
         elif u["mall"] == "UTRED_SKADA":  # bedömningen är fritext (kan ha namn): bara valen

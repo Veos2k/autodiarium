@@ -417,7 +417,8 @@ def skicka(conn, store, begaran_id, user, text, bas, max_antal=3, hall_oppet=Fal
     avslutat = False
     if not forbered and not hall_oppet and b["arende_id"] and b["arende_status"] != "AVSLUTAD" and not conn.execute(
             "SELECT 1 FROM begaran WHERE arende_id = ? AND status NOT IN ('EXPEDIERAD', 'MAKULERAD')", (b["arende_id"],)).fetchone():
-        arende_avsluta(conn, b["arende_id"], "Svaret skickades. Ärendet avslutades automatiskt.",
+        arende_avsluta(conn, b["arende_id"], ("Svaret skickades." if epost_skickad else "Svaret är sparat i ärendet.")
+                       + " Ärendet avslutades automatiskt.",
                        aktor=("ANVANDARE", user_id))
         avslutat = True
     return {"lank": url, "epost_skickad": epost_skickad, "handling_id": hid, "arende_avslutat": avslutat,

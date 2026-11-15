@@ -65,6 +65,10 @@ def tvatta(text, karta):
     t = _TEL.sub(BORTTAGET, t)
     for namn, pseudo in karta.items():
         t = _ersatt_ord(t, namn, pseudo)
+    # Ett annat förnamn framför ett efternamn som en deltagare har: en annan person i samma familj ("Lena Rask" blev
+    # "[namn] Elev 3", H4 i genomgången 2026-11-15). Hela namnet blir [namn].
+    t = re.sub(r"\[namn\] (?:" + "|".join(re.escape(p) for p in sorted(set(karta.values()) - {"[namn]"}, key=len, reverse=True))
+               + r")(?![\wÅÄÖåäö])", "[namn]", t) if set(karta.values()) - {"[namn]"} else t
     return _KLASS.sub("[klass]", t)
 
 

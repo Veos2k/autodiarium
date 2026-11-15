@@ -11,12 +11,12 @@
 ser när någon återkommer. Namnen står inte här, av hänsyn till sekretessen. Den som finns i flest ärenden står först.
 Klicka på ett alias för att se ärendena.</p>
 {% if rader %}
-<table class="kortlista" id="personer-lista" aria-labelledby="personer-rubrik">
+<table class="kortlista staplad" id="personer-lista" aria-labelledby="personer-rubrik">
 <thead><tr><th scope="col">Person</th><th scope="col">Ärenden</th><th scope="col">Senaste ärendet</th><th scope="col">Läge</th></tr></thead>
 <tbody>
 {% for p in rader %}
-<tr><td>{{ alias_lankar([p]) }}</td><td class="antal">{{ p.antal }}</td><td class="nowrap">{{ p.senast | dag }}</td>
-    <td>{% if p.oppet %}Har ett ärende som pågår{% else %}Alla ärenden är avslutade{% endif %}</td></tr>
+<tr><td class="s-namn">{{ alias_lankar([p]) }}</td><td data-etikett="Ärenden" class="antal">{{ p.antal }}</td><td data-etikett="Senaste ärendet" class="nowrap">{{ p.senast | dag }}</td>
+    <td data-etikett="Läge">{% if p.oppet %}Har ett ärende som pågår{% else %}Alla ärenden är avslutade{% endif %}</td></tr>
 {% endfor %}
 </tbody>
 </table>

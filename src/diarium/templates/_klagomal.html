@@ -32,7 +32,7 @@ Ett klagomål som styrelsen behöver behandla tas upp på ett styrelsemöte.</p>
 {# Huvudmannen (användaren 2026-11-12, docs/plan/2026-11-12_huvudmannen_anonymt.md): texten är tvättad, personerna står
    som alias, och skolans uppgifter går inte att ändra härifrån. #}
 {% if huvudman %}
-<p id="klagomal-personer"><strong>Personer:</strong> {{ alias_lankar(personer) }}
+<p id="klagomal-personer"><strong>Personer:</strong> {{ alias_lankar(personer, lankar=(user and user.roll == "HUVUDMAN")) }}
 <small>Namnen står inte här, av hänsyn till sekretessen. Samma person har samma alias i alla ärenden.</small></p>
 {% if vantar %}<p class="notis info" role="status" id="klagomal-vantar">AI-stödet kontrollerar en del av texten innan den
 visas, så att inga namn står här. Det tar oftast någon minut. Ladda om sidan.</p>{% endif %}

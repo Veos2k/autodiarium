@@ -16,7 +16,7 @@ Huvudmannen ska se till att skolan utreder och gör det som behövs (skollagen 6
 2. **Läs svaret.** Du får ett mejl med en länk när rektorn har svarat. Svaret står utan namn och klasser: AI-stödet tar bort dem först. Står det att texten kontrolleras: ladda om sidan om någon minut.
 3. **Skriv din bedömning.** Välj *Räcker*, *Räcker inte* eller *Brist i verksamheten*, och hur beslutet fattades (på ett sammanträde eller enligt delegation). Skriv protokollets paragraf om det finns en. Räcker det inte, skriver du vad som ska göras och ett datum: rektorn får en ny uppgift att åtgärda och återrapportera. *Räcker* avslutar din uppföljning.
 
-Ärendet kan vara avslutat innan du bedömer det. Då skriver du bedömningen ändå; den läggs i ärendet.
+Ärendet kan vara avslutat innan du bedömer det. Då skriver du bedömningen ändå; den läggs i ärendet. Räcker det inte, eller finns en brist, öppnas ärendet igen, och rektorn får uppgiften att åtgärda och återrapportera senast det datum du skriver. Rektorn kan inte svara på en ny begäran förrän den förra är besvarad: du skickar en begäran åt gången.
 
 Överst på startsidan står **Att göra**: anmälningar att läsa, svar att bedöma, svar som är sena, avslutade kränkningsärenden som väntar på din bedömning och klagomål där styrelsen har nästa steg. Lagen kräver att huvudmannen själv utreder en anmäld kränkning (6 kap. 10 a §). Därför står bara de som Bedöma. En anmälan om frånvaro eller ett larm läser du. Du kan ändå begära en redovisning och skriva en bedömning.
 

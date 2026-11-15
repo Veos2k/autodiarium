@@ -325,7 +325,7 @@ AI-stödet granskar {{ "handlingen" if b.ogranskade | length == 1 else "handling
    (användaren 2026-11-14). #}
 {% if skicka_sjalv %}{{ sjalv_panel() }}{% endif %}
 {% elif b.nu == "klar" %}
-<p>Begäran är klar.{% if b.svar_epost_at %} Svaret skickades med e-post {{ b.svar_epost_at | datum }}.{% else %} Svaret skickades {{ b.expedierad_at | datum }}.{% endif %}</p>
+<p>Begäran är klar.{% if b.svar_epost_at %} Svaret skickades med e-post {{ b.svar_epost_at | datum }}.{% elif skicka_sjalv %} Svaret sparades {{ b.expedierad_at | datum }}. Diariet har inte skickat det.{% else %} Svaret skickades {{ b.expedierad_at | datum }}.{% endif %}</p>
 {{ svar_i_arendet() }}
 {% if lev and lev.steg == "REKOMMENDERAT" %}
 <section id="leverans">
@@ -750,10 +750,10 @@ Sidan uppdateras själv när AI-stödet är klart.</p>
 Avsändare och mottagare i elevärenden döljs också. Döljs något, prövas utdraget som delvis sekretess: beslutet anger
 lagrummen och hur man överklagar. Välj datum om personen bara vill ha en viss period.</p>
 {% elif du.vantar %}
-<p class="notis" role="status">AI-stödet kontrollerar om fler uppgifter ska döljas i {{ du.vantar }} handlingar.
+<p class="notis" role="status">AI-stödet kontrollerar om fler uppgifter ska döljas i {{ du.vantar }} {{ "handling" if du.vantar == 1 else "handlingar" }}.
 Vänta med att lämna ut diarieutdraget. När AI-stödet är klart står det här, och du klickar <strong>Uppdatera diarieutdraget</strong>.</p>
 {% elif du.rattelser %}
-<p class="notis" role="status">AI-stödet föreslår att fler uppgifter döljs i {{ du.rattelser }} handlingar.
+<p class="notis" role="status">AI-stödet föreslår att fler uppgifter döljs i {{ du.rattelser }} {{ "handling" if du.rattelser == 1 else "handlingar" }}.
 {% if user.roll == "ADMIN" %}Godkänn eller avslå förslagen under <a href="/#att-gora">Rättelser att godkänna</a>.{% else %}Registratorn godkänner eller avslår förslagen.{% endif %} Klicka sedan <strong>Uppdatera diarieutdraget</strong>.</p>
 {% elif du.andrat %}
 <p class="notis" role="status">AI-stödet är klart. Klicka <strong>Uppdatera diarieutdraget</strong>, så kommer det som har dolts med.</p>
@@ -843,7 +843,7 @@ Vänta med att lämna ut diarieutdraget. När AI-stödet är klart står det hä
 <h2><span class="del-ikon">{{ ikon("klubba") }}</span>Beslut</h2>
 <ul class="lista">{% for x in beslut %}<li>{{ x.typ_text }} {{ x.beslutat_at | datum }}{% if x.beslutsfattare == user.id|string or user.roll == "ADMIN" %} – <a href="/api/beslut/{{ x.id }}/paket">hämta beslut och handlingar (zip)</a>{% endif %}</li>{% endfor %}</ul>
 {% if b.kod == "EXPEDIERAD" %}
-<p>Svaret skickades {{ b.expedierad_at | datum }}.</p>
+<p>{% if skicka_sjalv and not b.svar_epost_at %}Svaret sparades {{ b.expedierad_at | datum }}.{% else %}Svaret skickades {{ b.expedierad_at | datum }}.{% endif %}</p>
 {% endif %}
 </section>
 {% endif %}

@@ -35,6 +35,9 @@ docs/plan/2026-11-12_huvudmannen_anonymt.md (H1–H9) gäller oförändrade.
   och ärendet går inte att avsluta förrän rektorn har svarat (R5 i docs/plan/2026-10-21_elevarende.md).
 - **R5** Bara rollen HUVUDMAN begär och bedömer i elevärenden. Rektorn, elevhälsan, registratorn och revisorn får 403.
 - **R6** Styrelsens bedömning kan skrivas också efter att ärendet är avslutat. Handlingen läggs då i det avslutade ärendet.
+  Ändrat i genomgången 2026-11-15 (H10, förslag, inte beslutat av användaren): är bedömningen Räcker inte eller Brist,
+  öppnas ärendet igen och rektorn får uppgiften Svara huvudmannen med datumet (datumet krävs då). Förut fick rektorn bara
+  en notis och kunde inte göra något i det avslutade ärendet. Bedömningen Räcker ändrar inget.
 
 ## Val som nattjobbet gjorde (omdöme, inte beslutat av användaren)
 
@@ -84,3 +87,15 @@ Regler:
 - 2026-11-15 morgon: committat 524dc0a och 187c216 (full173 och full174: 1866 passed), driftsatt på demon. Prövat hela kedjan på en kopia av demons databas (:8198): begäran, rektorns svar, svaret tvättat (Elev 3 i stället för namnet), bedömningen Räcker. Live: Att göra och formulären syns för huvudmannen, revisorn får 403. Val (a)–(d) väntar på användarens besked.
 - 2026-11-15: HB1–HB3 byggda. `huvudman_ansvar.py` (STYRELSEN, BEDOMA_SORTER, till_alias, personal, visa_personal, rutten visa-personal), `eht.py` (rollerna på /huvudman), `huvudman_anmalan.html`, `guide.py` (punkten för registratorn och kvittot), `auth.py`. Test: `tests/test_huvudman_hb.py` (11, röda före ändringen). Ändrat medvetet: `test_andra_roller_far_inte_besluta_for_styrelsen` (ADMIN och SYSADMIN får nu föra in).
 - 2026-11-15: registratorns punkt i Väntar på dig säger "Styrelsen har N steg att göra" (inte "beslut": klagomålets steg som att kvittera räknas också), användaren 2026-11-15.
+- 2026-11-15 eftermiddag: visuell genomgång av alla nya flöden, roll för roll, på kopior av demons databas (:8201–:8203,
+  inget skickat). Rättat (inte committat än): H1 Visa namnet laddade om sidan och tappade svaret; H2 alias-chippen;
+  H3 kvittot byttes mot statusrutan; H5 raden "skriv din bedömning" stod kvar och anmälan stod som Inte läst efter en
+  bedömning; H6 kvittot säger vad som händer nu; H7 registratorn läser "Styrelsens att göra"; H8 aliasen är text (inte
+  en länk som ger 403) för registratorn: sidan Personer är bara styrelsens (plan 2026-11-12, H9); H9 och C2 "Införd av
+  registratorn" och "Styrelsens begäran/bedömning" när registratorn förde in; H10 se R6; H11 räknaren på rektorns kort;
+  H12 tabellerna på mobil; H4 och C4 tvätten (efternamn, små bokstäver); C1 anmälan om kränkning av personal försvann;
+  C3 en begäran åt gången (409); C5 Python-lista i Svara huvudmannen; C7 lagrummet efter sorten; C11 403-texten.
+  Test: `tests/test_genomgang_1115.py` (röda före ändringen). Väntar på användaren: C8 (styrelsen kan inte läsa rektorns
+  yttrande i klagomål), C9 (återrapport utan innehåll, ingen väg för Räcker inte i klagomål), C10 (beslutshandlingen
+  säger inte att styrelsen beslutade). C12 och C9(3) följer beslut B4 2026-11-11 (alla tre får föra in kvittot och
+  åtgärden).

@@ -148,17 +148,22 @@ def beslut_data(conn, store, user=None, begaran_id=None):
             h["sidor"] = _sidor(store, dict(fil) if fil else None, rutor)
             handlingar.append(h)
         b["handlingar"] = handlingar
+        # Skolans diarieutdrag: diariet gjorde det, och det dolda står inte i filen (L1). Ingen AI-granskning och ingen
+        # maskning; lagrummen står i motiveringen (B2, B6, B7 i genomgången 2026-11-15).
+        from .service import diarieutdrag_i_begaran, utdrag_lagrum
+        utdrag = diarieutdrag_i_begaran(conn, b["id"])
+        for h in handlingar:
+            h["utdrag"] = h["id"] in utdrag
+            h["utdrag_lagrum"] = utdrag_lagrum(h["motivering"]) if h["utdrag"] else []
         # AI-stödets invändningar mot handlingar som någon lade till (användaren 2026-10-09): frågas före beslutet.
         b["invandningar"] = [h for h in handlingar if h["kalla"] != "AI" and h["ai_passar"] in ("NEJ", "OSAKER")]
-        b["ogranskade"] = [h for h in handlingar if h["kalla"] != "AI" and not h["ai_granskad_at"]]
+        b["ogranskade"] = [h for h in handlingar if h["kalla"] != "AI" and not h["ai_granskad_at"] and not h["utdrag"]]
         b["forslag"] = _forslag([h["status"] for h in handlingar])
         # Ombud (kan ha betydelse för sekretessprövningen) och om något kan komma att lämnas ut trots sekretess:
         # då visas valet av hur det lämnas ut. Servern avgör sedan (leverans.kanslig_utlamning).
         from .leverans import ombud_info
         b["ombud"] = ombud_info(conn, b["id"])
         # Diarieutdraget räknas inte: det som är dolt i det står inte i filen (L1).
-        from .service import diarieutdrag_i_begaran
-        utdrag = diarieutdrag_i_begaran(conn, b["id"])
         b["kanslig_mojlig"] = any(h["status"] != "OFFENTLIG" or json.loads(h["sekretess_lagrum"] or "[]")
                                   for h in handlingar if h["id"] not in utdrag)
         # Prövningen bygger på vem som begär (vårdnadshavare, 12 kap. 3 § OSL, eller personen själv, 12 kap. 1 § OSL):

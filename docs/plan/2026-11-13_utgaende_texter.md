@@ -60,6 +60,16 @@ mottagningsbevis), aldrig med e-post eller länk.
 | L4 | T20 spärrar ett beslut med en elevs namn i övervägandena, också när beslutet bygger på 12 kap. 1 eller 3 § | Spärren gäller inte då. Sidan varnar i stället |
 | L5 | T16 tar bort namnen ur begärans text i beslutet, också när personen frågar om sig själv eller sitt barn | Namnen står kvar då |
 
+
+Genomgången 2026-11-15 (rättat, förslag, inte beslutat av användaren): L4 och L5 räknar också beslutsfattarens egna
+överväganden, inte bara prövningens text per handling som bara AI-stödet skriver (B9). Ett utlämnande av uppgifter med
+sekretess till den enskilde själv eller till vårdnadshavaren säger det i skälen, med 12 kap. 1 eller 3 § OSL och att
+uppgifterna har sekretess mot andra; förut stod "inte funnit något hinder" (B10). AI-stödet skriver inte om
+övervägandena av sig självt, bara med pilen (B11). Diarieutdraget i beslutet: ingen varning "Inget är maskat", ingen
+AI-kontroll, huvudlagrummet är det första skälets och formuläret räknar upp alla lagrum (B2, B3, B6, B7). Skolans egna
+diarieutdrag skickas inte till AI-stödets prövning (B4). Öppen fråga till användaren (B5): i utdraget står klagandens
+namn bredvid "Klagomål – kränkande behandling – årskurs 7", eftersom klagomål inte är ett elevärende.
+
 ## Förslag, inte beslutat
 - Lagrummet per maskning står som kod i beslutet ("sida 1: OSL 23:2 st.2"). Bättre i ord ("23 kap. 2 § andra stycket
   offentlighets- och sekretesslagen"). Grindfilen `test_beslut_dokument.py` kräver koden, så det är inte ändrat.

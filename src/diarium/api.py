@@ -956,8 +956,9 @@ def behorighet_text(user, roles):
     """Ett 403 som säger varför och vem som får (användaren 2026-10-23: "ett 403 säger inget, alla kommer att höra av
     sig och säga att systemet är trasigt")."""
     vem = [_ROLL_VEM[r] for r in dict.fromkeys(roles) if r in _ROLL_VEM and not (r == "SYSADMIN" and "ADMIN" in roles)]
-    if "ADMIN" in roles and "SYSADMIN" not in roles:
-        vem = [v if v != "registratorn" else "registratorn och systemadministratören" for v in vem]
+    if "ADMIN" in roles:  # registratorn och systemadministratören står efter varandra, med ett "och" i listan (C11)
+        i = vem.index("registratorn")
+        vem[i:i + 1] = ["registratorn", "systemadministratören"]
     lista = ", ".join(vem[:-1]) + (" och " if len(vem) > 1 else "") + vem[-1] if vem else "en annan roll"
     du = ROLLNAMN.get(user.get("rollkod") or user.get("roll"), "")
     return f"Det här gör {lista}. Du är inloggad som {du}." if du else f"Det här gör {lista}."

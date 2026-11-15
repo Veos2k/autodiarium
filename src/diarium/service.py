@@ -28,15 +28,37 @@ _TOM_PARENTES = re.compile(r"\s*\(\s*\)")
 _KLASS = re.compile(r"(?<![\wåäöÅÄÖ-])[1-9][A-ZÅÄÖa-zåäö](?![\wåäöÅÄÖ-])")
 
 
-def bygger_pa_vem_som_begar(conn, begaran_id):
+def bygger_pa_vem_som_begar(conn, begaran_id, motivering=""):
     """Bygger prövningen i begäran på vem som begär: personen själv (12 kap. 1 § OSL) eller vårdnadshavaren
-    (12 kap. 3 § OSL)? Samma regel som leverans.TILL_MOTTAGAREN, på prövningens motivering för varje handling."""
+    (12 kap. 3 § OSL)? Samma regel som leverans.TILL_MOTTAGAREN, på prövningens motivering för varje handling och
+    på beslutsfattarens egna överväganden (B9 i genomgången 2026-11-15: förut räknades bara AI-stödets text)."""
     from .leverans import TILL_MOTTAGAREN
-    return any(TILL_MOTTAGAREN.search(m or "") for (m,) in conn.execute(
+    return bool(TILL_MOTTAGAREN.search(motivering or "")) or any(TILL_MOTTAGAREN.search(m or "") for (m,) in conn.execute(
         "SELECT motivering FROM begaran_handling WHERE begaran_id = ?", (begaran_id,)))
 
 
-def begarda_text(conn, begaran_id, begaran_text):
+UTLAMNANDE_SKAL = ("Handlingarna är allmänna handlingar. Vi har prövat om någon uppgift omfattas av sekretess och har "
+                   "inte funnit något hinder mot att lämna ut dem.")  # mallen beslut_utlamnande_helt
+
+
+def utlamnande_till_den_det_galler(conn, begaran_id, lagrum, motivering):
+    """Skälen när uppgifter med sekretess lämnas ut därför att sekretessen inte gäller mot den som begär (12 kap. 1 och
+    3 §§ OSL)."""
+    from .leverans import TILL_MOTTAGAREN
+    texter = " ".join([motivering or ""] + [m or "" for (m,) in conn.execute(
+        "SELECT motivering FROM begaran_handling WHERE begaran_id = ?", (begaran_id,))])
+    vh = bool(re.search(r"vårdnadshavar|12\s*kap\.?\s*3\s*§|12:3\b", texter, re.I))
+    sjalv = bool(re.search(r"själv|12\s*kap\.?\s*1\s*§|12:1\b", texter, re.I)) or not vh
+    grund = " ".join(x for x in (
+        "Sekretessen gäller inte mot den enskilde själv (12 kap. 1 § OSL)." if sjalv else "",
+        "Sekretessen till skydd för ett barn gäller i regel inte mot barnets vårdnadshavare (12 kap. 3 § OSL)." if vh else "") if x)
+    lag = f" ({', '.join(lagrum_text(x) for x in lagrum)})" if lagrum else ""
+    del_ = (f"Handlingarna är allmänna handlingar. Vissa uppgifter i dem omfattas av sekretess{lag}. {grund} "
+            "Uppgifterna lämnas därför ut till dig, men de har fortfarande sekretess mot andra.")
+    return del_ + (f"\n\nSkolans överväganden: {motivering.strip()}" if (motivering or "").strip() else "")
+
+
+def begarda_text(conn, begaran_id, begaran_text, motivering=""):
     """Raden Begärda handlingar i beslutet: begärans text, med namn ur registret och klasser bortplockade. Beslutet är
     en allmän handling, och begärans text har ofta elevens namn och klass ("allt om min son <namn> i 7B"; T16,
     2026-11-14). Begärans egna ord står kvar (grindtestet test_beslut_dokument kräver dem). Bygger prövningen på
@@ -44,7 +66,7 @@ def begarda_text(conn, begaran_id, begaran_text):
     neutrala."""
     from .eht_komplettera import utan_namn
     text = " ".join(str(begaran_text or "").split())
-    if text and bygger_pa_vem_som_begar(conn, begaran_id):
+    if text and bygger_pa_vem_som_begar(conn, begaran_id, motivering):
         return text  # personen frågar om sig själv eller sitt barn: namnen står kvar (L5, användaren 2026-11-15)
     if text:
         return _KLASS.sub("[klass]", utan_namn(conn, text)).strip()
@@ -2615,9 +2637,11 @@ def diarieutdrag_for_begaran(conn, begaran_id, fran=None, till=None, user=None, 
         # Elevhälsans uppgifter först: det starkaste skyddet (omvänt skaderekvisit).
         skal = sorted(dolt.items(), key=lambda kv: (kv[0] != UTDRAG_SKAL["ELEVHALSA"][0], kv[0]))
         motivering = UTDRAG_DOLT + "; ".join(t + (f" ({', '.join(sorted(v))})" if v else "") for t, v in skal) + "."
+        # Huvudlagrummet är det första skälets, inte det första i bokstavsordning (B3, genomgången 2026-11-15).
+        huvud = next((sorted(v)[0] for _, v in skal if v), None)
         with conn:
             conn.execute("UPDATE begaran_handling SET status = 'DELVIS', lagrum = ?, motivering = ? "
-                         "WHERE begaran_id = ? AND handling_id = ?", (lagrum[0] if lagrum else None, motivering, begaran_id, hid))
+                         "WHERE begaran_id = ? AND handling_id = ?", (huvud, motivering, begaran_id, hid))
             logg(conn, aktor[0], "UPDATE", "begaran", begaran_id, aktor_id=aktor[1],
                  efter=json.dumps({"handling_id": hid, "status": "DELVIS", "lagrum": lagrum, "visa_parter": bool(visa_parter)},
                                   ensure_ascii=False), orsak="Diarieutdraget har dolda uppgifter")
@@ -2625,8 +2649,10 @@ def diarieutdrag_for_begaran(conn, begaran_id, fran=None, till=None, user=None, 
         with conn:
             logg(conn, aktor[0], "UPDATE", "begaran", begaran_id, aktor_id=aktor[1],
                  efter=json.dumps({"handling_id": hid, "status": "OFFENTLIG", "visa_parter": True}))
+    # Skolans egna diarieutdrag prövas inte: de har bara uppgifter ur diariet som redan är prövade (B4, 2026-11-15).
     oprovade = [r[0] for r in conn.execute(
-        f"SELECT id FROM handling WHERE sekretess_ai_at IS NULL AND id IN ({','.join('?' * len(ids))})", ids)] if ids else []
+        f"SELECT id FROM handling WHERE sekretess_ai_at IS NULL AND id IN ({','.join('?' * len(ids))}) "
+        "AND NOT (riktning = 'UPPRATTAD' AND beskrivning LIKE ?)", (*ids, DIARIEUTDRAG + "%"))] if ids else []
     return hid, sekretess_begar(conn, oprovade, aktor) if oprovade else 0
 
 
@@ -3893,7 +3919,7 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
         raise ValueError("Begäran finns inte.")
     # Beslutet är en allmän handling: en elevs hela namn i skolans överväganden sparas inte (T20, 2026-11-14).
     # Bygger prövningen på vem som begär (12 kap. 1 eller 3 § OSL), sparas beslutet, och sidan varnar (L4).
-    if elevnamn_i_text(conn, motivering, bara_hela=True) and not bygger_pa_vem_som_begar(conn, begaran_id):
+    if elevnamn_i_text(conn, motivering, bara_hela=True) and not bygger_pa_vem_som_begar(conn, begaran_id, motivering):
         raise ValueError(NAMN_I_BESLUTET)
     from . import leverans
     leverans.kontrollera_fullmakt(conn, begaran_id)  # ombud: fullmakten ska vara kontrollerad före beslutet
@@ -4086,7 +4112,7 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
         "{{diarienummer}}": arende["arende_nr"] if arende else "[saknas]",
         "{{sokande_eller_anonym}}": sokande,
         "{{begaran_datum}}": beg["mottagen_at"][:10],
-        "{{begarda_handlingar}}": begarda_text(conn, begaran_id, beg["begaran_text"]),
+        "{{begarda_handlingar}}": begarda_text(conn, begaran_id, beg["begaran_text"], motivering),
         "{{utlamnas}}": utlamnas,
         "{{maskerat}}": maskerat,
         # Skolans överväganden skrivs av beslutsfattaren i beslutsformuläret och sparas i beslut.motivering.
@@ -4105,6 +4131,10 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
     doc_text = mall_text
     for var, val in ersattningar.items():
         doc_text = doc_text.replace(var, val)
+    # Uppgifter med sekretess lämnas ut till den det gäller eller till vårdnadshavaren (L4, L5): skälet säger det, och
+    # beslutsfattarens överväganden står med. Förut stod "inte funnit något hinder" (B10 i genomgången 2026-11-15).
+    if typ == "UTLAMNANDE" and sekretess_utlamnas and bygger_pa_vem_som_begar(conn, begaran_id, motivering):
+        doc_text = doc_text.replace(UTLAMNANDE_SKAL, utlamnande_till_den_det_galler(conn, begaran_id, lagrum, motivering))
     
     # Hantera saknade uppgifter
     if not delegation_ref:

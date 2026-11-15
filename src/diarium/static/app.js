@@ -180,7 +180,9 @@ const glomKvitto = () => { document.cookie = 'klart=; Max-Age=0; Path=/; SameSit
     // Sidans egen kvittoruta ("Beslutet är fattat …") kan hamna utanför skärmen när sidan hoppar till nästa steg.
     // Visa den som meddelande överst i stället för det allmänna kvittot.
     // Bara om rutan inte syns: två likadana kvitton på skärmen är ett för mycket.
-    const egen = document.querySelector('.notis.klar');
+    // Bara kvittorutan (data-kvitto), inte en ruta som säger hur något står till, till exempel "Du läste anmälan …":
+    // den tog förut kvittots plats, och kvittot för det man just gjorde syntes inte (genomgången 2026-11-15).
+    const egen = document.querySelector('.notis.klar[data-kvitto]');
     if (egen) {
         setTimeout(() => {  // efter hoppet till #ankaret
             const r = egen.getBoundingClientRect();
@@ -1661,7 +1663,9 @@ document.querySelectorAll('[data-flikar]').forEach(rad => {
         if (!f || f.dataset.aiSatter || 'renskriv' in f.dataset) return;
         // Första gången formulerar AI-stödet av sig självt. Sedan gör pilen det, när personen vill.
         // En rubrik som följer en text (anteckningens rubrik) formuleras aldrig själv, bara med texten.
-        if (!f.dataset.lage && !f.dataset.sammanhang) formulera(f, f.value);
+        // Beslutsfattarens överväganden skrivs aldrig om av sig själva: de är skälen i ett beslut (B11 i genomgången
+        // 2026-11-15, AI-stödet tog bort vem som begär). Pilen finns kvar.
+        if (!f.dataset.lage && !f.dataset.sammanhang && f.dataset.formulera !== 'overvaganden') formulera(f, f.value);
     });
     document.querySelectorAll('[data-formulera]').forEach(f => { delar(f); vaxt(f); });
     // Renskriv (elevärendenas formulär, användaren 2026-10-21): en knapp under fältet. AI-stödet gör texten saklig och

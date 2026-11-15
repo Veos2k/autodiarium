@@ -163,6 +163,8 @@ def test_styrelsen_ser_personalens_namn_men_inte_elevens(env, klagomal_ai):
     r = visa(client, rid)
     assert r.status_code == 200, r.text[:300]
     assert PERSONAL in r.text and ELEV not in r.text and "Vaskadotter" not in r.text
+    # Svaret visas där det hamnar: sidan får inte laddas om (app.js), då syns namnet aldrig (genomgången 2026-11-15).
+    assert r.headers.get("X-Ingen-Omladdning") == "1"
     # Loggen: att namnet visades och varför, men inte namnet.
     c = sqlite3.connect(db)
     rad = c.execute("SELECT efter FROM audit_logg WHERE tabell = 'huvudman_anmalan' AND rad_id = ? AND atgard = 'READ' "

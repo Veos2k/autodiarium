@@ -30,15 +30,15 @@
                  "Gallrad enligt informationshanteringsplanen (om gallrad)"] %}
 {# Listan visar raderna; granskningen görs på en handling åt gången (S5f, docs/plan/2026-11-13_sex_beslut.md). #}
 <div class="tabellram">
-<table id="stickprov-lista" class="kortlista">
+<table id="stickprov-lista" class="kortlista staplad">
     <caption class="visually-hidden">Handlingarna i stickprovet</caption>
     <thead><tr><th scope="col">Nr</th><th scope="col">Handling</th><th scope="col">Beskrivning</th><th scope="col">Bedömd</th></tr></thead>
     <tbody>
     {% for h in stickprov %}
-    <tr{% if loop.index == nr %} aria-current="true" class="aktuell"{% endif %}><td>{{ loop.index }}</td>
-        <td><a href="{{ lank(loop.index) }}">{{ h.lopnr or ("Handling " ~ h.id) }}</a></td>
-        <td>{{ h.beskrivning or "–" }}</td>
-        <td>{% if h.bedomd %}<span class="badge badge-ok">Bedömd</span>{% else %}–{% endif %}</td></tr>
+    <tr{% if loop.index == nr %} aria-current="true" class="aktuell"{% endif %}><td data-etikett="Nr">{{ loop.index }}</td>
+        <td class="s-namn"><a href="{{ lank(loop.index) }}">{{ h.lopnr or ("Handling " ~ h.id) }}</a></td>
+        <td data-etikett="Beskrivning">{{ h.beskrivning or "–" }}</td>
+        <td data-etikett="Bedömd">{% if h.bedomd %}<span class="badge badge-ok">Bedömd</span>{% else %}–{% endif %}</td></tr>
     {% endfor %}
     </tbody>
 </table>

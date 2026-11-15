@@ -1,5 +1,6 @@
 {# Personernas alias för huvudmannen (användaren 2026-11-12, docs/plan/2026-11-12_huvudmannen_anonymt.md): Elev 17,
-   Personal 4. Varje alias länkar till ärendena där personen finns. Aldrig namn. #}
-{% macro alias_lankar(personer, med_del=false) -%}
-{% for p in personer %}<a class="badge alias" href="/huvudman/personer/{{ p.kod }}">{{ p.text }}</a>{% if med_del and p.del %} <small>{{ p.del | lower }}</small>{% endif %}{{ ", " if not loop.last }}{% else %}–{% endfor %}
+   Personal 4. Varje alias länkar till ärendena där personen finns. Aldrig namn. Bara styrelsen har sidan Personer
+   (plan H9): för registratorn är aliaset text (genomgången 2026-11-15, förut ett klick som gav 403). #}
+{% macro alias_lankar(personer, med_del=false, lankar=true) -%}
+{% for p in personer %}{% if lankar %}<a class="badge alias" href="/huvudman/personer/{{ p.kod }}">{{ p.text }}</a>{% else %}<span class="badge alias">{{ p.text }}</span>{% endif %}{% if med_del and p.del %} <small>{{ p.del | lower }}</small>{% endif %}{{ " " if not loop.last }}{% else %}–{% endfor %}
 {%- endmacro %}

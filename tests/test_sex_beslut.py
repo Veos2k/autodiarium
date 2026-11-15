@@ -198,7 +198,10 @@ def test_s5a_steget_skicka_har_ett_verb(env):
     assert _post(client, f"/api/begaran/{bid}/skicka", {"text": text}).status_code == 200
     s = BeautifulSoup(client.get(f"/begaran/{bid}").text, "html.parser")
     main = s.find("main").get_text(" ", strip=True)
-    assert "Begäran är klar. Svaret skickades" in main and "expedier" not in main.lower(), main[:600]
+    # Ändrat medvetet (genomgången 2026-11-15, B8): utan e-postserver har diariet inte skickat svaret. Sidan sa
+    # "Svaret skickades" och direkt under "Diariet har inte skickat det".
+    assert "Begäran är klar. Svaret sparades" in main and "Diariet har inte skickat det." in main, main[:600]
+    assert "Svaret skickades" not in main and "expedier" not in main.lower(), main[:600]
 
 
 # ---------------------------------------------------------------- S5b: nytt lösenord på Mitt konto
