@@ -3105,3 +3105,11 @@ dl.kompakt-fakta dd { margin: 0; font-weight: 600; }
 dl.kompakt-fakta dd small { font-weight: 400; color: var(--muted); }
 .anonymt-not { display: flex; align-items: center; gap: .4rem; margin: 0 0 1rem; font-size: .85rem; color: var(--muted); }
 .anonymt-not svg { width: 1rem; height: 1rem; flex: none; }
+
+/* Visa namnet på personalen (huvudmannens anmälan): formuläret i en egen ram med luft under, så att knappen inte
+   står tätt mot beskedet Du läste larmet (användaren 2026-11-15). */
+#visa-personal-ruta { margin: .5rem 0 1rem; }
+#visa-personal-ruta[open] { padding: .1rem 1rem 1rem; border: 1px solid var(--border); border-radius: var(--radie, 12px);
+  background: color-mix(in srgb, var(--text) 3%, var(--surface)); }
+#visa-personal-ruta[open] > summary { margin: 0 -1rem .3rem; padding: .6rem 1rem; }
+#visa-personal-ruta form > button { margin-top: .25rem; }
