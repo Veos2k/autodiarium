@@ -128,7 +128,7 @@ visas, så att inga namn står här. Det tar oftast någon minut. Ladda om sidan
 
 <details class="installning" id="klagomal-bilagor">
 <summary><span class="del-ikon">{{ ikon("mapp") }}</span><h3>Dokument i klagomålet</h3><span class="kort-om">{{ bilagor | length }} {{ "dokument" }}</span></summary>
-<p>{% if user.roll == "HUVUDMAN" %}Ladda upp ett dokument. Handlingarna i ärendet öppnar du inte härifrån: de har namn. Det du behöver står i underlaget till styrelsen. Behöver du se en handling: kontakta rektorn eller registratorn.{% else %}Ladda upp ett dokument, eller lägg en handling som redan finns i diariet i ärendet.{% endif %} Allt som hör till klagomålet ska ligga i ärendet.</p>
+<p>{% if user.roll == "HUVUDMAN" %}Ladda upp ett dokument. Handlingarna i ärendet öppnar du inte härifrån: de har namn. Det du behöver står här: frågorna och svaren, rektorns yttrande och återrapporten, utan namn. Saknas något: ställ en fråga till rektorn.{% else %}Ladda upp ett dokument, eller lägg en handling som redan finns i diariet i ärendet.{% endif %} Allt som hör till klagomålet ska ligga i ärendet.</p>
 {% if bilagor %}
 <ul class="klagomal-bilagor">
 {# Huvudmannen ser inte diariets handlingssidor: länken går till filen i klagomålet (granskningen 2026-11-11). #}
@@ -179,8 +179,12 @@ visas, så att inga namn står här. Det tar oftast någon minut. Ladda om sidan
     <button type="submit"{% if nu_steg != "yttrande" %} class="sekundar"{% endif %}>Begär yttrande från rektor</button></form>
 {% endif %}
 {% if k.yttrande_begart_at and not k.yttrande_at and not rektor_tur %}
-<form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button" class="inline">
-    <input type="hidden" name="steg" value="yttrande"><button type="submit"{% if nu_steg != "svar" %} class="sekundar"{% endif %}>Rektorn har lämnat yttrandet</button></form>
+<form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button" class="klagomal-yttrande-form">
+    <input type="hidden" name="steg" value="yttrande">
+    {% if far_rektor %}<div class="form-row"><label for="yt-text">Rektorns yttrande</label>
+        <textarea id="yt-text" name="yttrande_text" rows="4" maxlength="5000"></textarea>
+        <small>Kom yttrandet på papper eller i ett mejl? Skriv av det här, så att styrelsen kan läsa det. Har rektorn svarat på alla frågor kan rutan vara tom.</small></div>{% endif %}
+    <p class="knapprad"><button type="submit"{% if nu_steg != "svar" %} class="sekundar"{% endif %}>Rektorn har lämnat yttrandet</button></p></form>
 {% endif %}
 {% if far_styrelse and k.yttrande_at and not k.underlag_handling_id %}
 <form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button" class="inline">
@@ -197,11 +201,17 @@ visas, så att inga namn står här. Det tar oftast någon minut. Ladda om sidan
 {% endif %}
 {% endif %}
 
+{# Rektors yttrande (K1). Fritext: revisorn ser den inte (beslut B5 2026-11-11). Huvudmannen ser den tvättad. #}
+{% if k.yttrande_text and user.roll != "REVISOR" %}
+<section id="klagomal-yttrande"><h3>Rektorns yttrande</h3><p class="fritext">{{ k.yttrande_text }}</p></section>
+{% endif %}
 {% if k.beslut_typ %}
 <div class="notis {{ 'varning' if k.beslut_typ == 'BRIST' else 'klar' }}" role="status" id="klagomal-beslut">
     <strong>{{ beslut_typer[k.beslut_typ] }}</strong> {{ k.beslut_at | dag }}.
     {# Motiveringen är fri text och kan ha namn: revisorn ser beslutet, inte texten (beslut B5 2026-11-11). #}
     {% if k.beslut_motivering and user.roll != "REVISOR" %}<br>{{ k.beslut_motivering }}{% endif %}
+    {% if k.beslutsform %}<br><small>{{ klagomal.beslutsformer[k.beslutsform] }}{% if k.beslut_protokoll %}, {{ k.beslut_protokoll }}{% endif %}.</small>{% endif %}
+    {% if k.beslut_typ == "BRIST" and k.atgard_senast %}<br>Återrapport senast {{ k.atgard_senast | dag }}.{% endif %}
 </div>
 {% endif %}
 {# Beslutet går att ändra tills klaganden har fått beskedet. Inget är förvalt: styrelsen väljer (granskningen 2026-11-11). #}
@@ -222,6 +232,15 @@ visas, så att inga namn står här. Det tar oftast någon minut. Ladda om sidan
         {# För huvudmannen är texten tvättad. Väntar den på kontroll står inget här: annars sparades väntetexten som motivering. #}
         <textarea id="bs-mot" name="beslut_motivering" rows="3" maxlength="2000">{{ "" if (huvudman and vantar) else (k.beslut_motivering or "") }}</textarea>
         <small>Krävs när styrelsen konstaterar en brist: skriv vad bristen består i (skollagen 4 kap. 7 §). Skriv inga namn.</small></div>
+    <div class="form-row"><label for="bs-senast">Återrapport senast</label>
+        <input type="date" id="bs-senast" name="atgard_senast" min="{{ idag }}" value="{{ k.atgard_senast or '' }}">
+        <small>Krävs när styrelsen konstaterar en brist.</small></div>
+    <fieldset class="form-row"><legend>Hur fattades beslutet?</legend>
+        {% for kod, namn in klagomal.beslutsformer.items() %}
+        <label class="kryss"><input type="radio" name="beslutsform" value="{{ kod }}" required{% if k.beslutsform == kod %} checked{% endif %}> {{ namn }}</label>
+        {% endfor %}</fieldset>
+    <div class="form-row"><label for="bs-prot">Protokoll (valfritt)</label>
+        <input type="text" id="bs-prot" name="protokoll" maxlength="100" value="{{ k.beslut_protokoll or '' }}" placeholder="Till exempel: protokoll 2026:4, § 7"></div>
     <p class="knapprad"><button type="submit"{% if nu_steg != "beslut" %} class="sekundar"{% endif %}>Spara beslutet</button></p>
 </form>
 </details>
@@ -234,16 +253,34 @@ visas, så att inga namn står här. Det tar oftast någon minut. Ladda om sidan
       hx-confirm="Har klaganden fått det skriftliga beskedet? Sedan går beslutet inte att ändra.">
     <input type="hidden" name="steg" value="aterkoppling"><button type="submit"{% if nu_steg != "besked" %} class="sekundar"{% endif %}>Klaganden har fått beskedet</button></form>
 {% endif %}
-{% if k.beslut_typ == "BRIST" and not k.atgardad_at %}
-<form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button" class="inline">
-    <input type="hidden" name="steg" value="atgardad"><button type="submit"{% if nu_steg != "atgard" %} class="sekundar"{% endif %}>Rektorn har åtgärdat och återrapporterat</button></form>
-{% endif %}
-{% if k.beslut_typ == "BRIST" and k.atgardad_at and not k.atgard_bedomd_at and far_styrelse %}
-<form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button" class="inline" id="klagomal-atgard-bedomd"
-      hx-confirm="Har skolan åtgärdat bristen så att det räcker?">
-    <input type="hidden" name="steg" value="atgard_bedomd"><button type="submit"{% if nu_steg != "atgard_bedomd" %} class="sekundar"{% endif %}>Styrelsen bedömer att bristen är åtgärdad</button></form>
-{% endif %}
 </div>
+{# Återrapporten och styrelsens bedömning av den (K2, genomgången 2026-11-15): texter, inte bara knappar. #}
+{% if k.beslut_typ == "BRIST" and k.atgard_kommentar and not k.atgardad_at %}
+<p class="notis varning" role="status" id="klagomal-racker-inte"><strong>Styrelsen: åtgärden räcker inte.</strong> {{ k.atgard_kommentar }}</p>
+{% endif %}
+{% if k.beslut_typ == "BRIST" and not k.atgardad_at %}
+<form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button[type=submit]" class="klagomal-atgard-form" id="klagomal-atgard">
+    <input type="hidden" name="steg" value="atgardad">
+    <div class="form-row"><label for="at-text">{{ "Din återrapport" if user.roll == "BESLUTSFATTARE" else "Rektorns återrapport" }}</label>
+        <textarea id="at-text" name="atgard_text" rows="4" maxlength="5000" required>{{ k.atgard_text or "" }}</textarea>
+        <small>Skriv vad skolan har gjort åt bristen{% if k.atgard_senast %}. Senast {{ k.atgard_senast | dag }}{% endif %}. Styrelsen läser texten utan namn.</small></div>
+    <p class="knapprad"><button type="submit"{% if nu_steg != "atgard" %} class="sekundar"{% endif %}>Skicka återrapporten till styrelsen</button></p></form>
+{% endif %}
+{% endif %}
+{% if k.atgard_text and k.atgardad_at and user.roll != "REVISOR" %}
+<section id="klagomal-aterrapport"><h3>Rektorns återrapport</h3><p class="fritext">{{ k.atgard_text }}</p></section>
+{% endif %}
+{% if kan_redigera and k.beslut_typ == "BRIST" and k.atgardad_at and not k.atgard_bedomd_at and far_styrelse %}
+<form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button[type=submit]" id="klagomal-atgard-bedomd">
+    <input type="hidden" name="steg" value="atgard_bedomd">
+    <fieldset class="form-row"><legend>Räcker åtgärden?</legend>
+        {% for kod, namn in klagomal.atgard_bedomningar.items() %}
+        <label class="kryss"><input type="radio" name="bedomning" value="{{ kod }}" required> {{ namn }}</label>
+        {% endfor %}</fieldset>
+    <div class="form-row"><label for="at-kom">Vad saknas?</label>
+        <textarea id="at-kom" name="atgard_kommentar" rows="3" maxlength="2000"></textarea>
+        <small>Krävs när åtgärden inte räcker. Rektorn läser texten. Skriv inga namn.</small></div>
+    <p class="knapprad"><button type="submit"{% if nu_steg != "atgard_bedomd" %} class="sekundar"{% endif %}>Spara bedömningen</button></p></form>
 {% endif %}
 
 {# Datumen står vid stegen i tidslinjen ovan (U11): förut stod de en gång till här. #}

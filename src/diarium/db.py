@@ -435,7 +435,15 @@ CREATE TABLE IF NOT EXISTS klagomal (
     anonym_at TEXT,
     underlag_anonymt INTEGER NOT NULL DEFAULT 0,  -- 1: underlaget är byggt av den tvättade texten (huvudmannen får öppna det)
     beslut_handling_id INTEGER REFERENCES handling(id),  -- styrelsens beslut som handling, skapad vid beskedet (2026-11-15)
-    atgard_bedomd_at TEXT                  -- när styrelsen bedömde att bristen är åtgärdad (4 kap. 7 §, 2026-11-15)
+    atgard_bedomd_at TEXT,                 -- när styrelsen bedömde att bristen är åtgärdad (4 kap. 7 §, 2026-11-15)
+    -- K1–K4 i docs/plan/2026-11-15_huvudmannens_ansvar.md: texterna styrelsen läser (tvättade) och hur beslutet fattades.
+    yttrande_text TEXT,                    -- rektors yttrande till styrelsen
+    atgard_text TEXT,                      -- rektors återrapport: vad skolan har gjort
+    atgard_kommentar TEXT,                 -- styrelsens skäl när åtgärden inte räcker
+    atgard_senast TEXT,                    -- sista dag för återrapporten när styrelsen har konstaterat en brist
+    beslutsform TEXT CHECK(beslutsform IN ('SAMMANTRADE','DELEGATION')),
+    beslut_protokoll TEXT,                 -- protokollet eller paragrafen, valfritt
+    beslut_av INTEGER REFERENCES anvandare(id)  -- den som förde in beslutet ("Införd av" när det inte är styrelsen)
 );
 
 -- De numrerade frågorna till rektor (a, b, c ... som i underlaget till styrelsen), med rektors svar.
@@ -1157,7 +1165,12 @@ def init_db(conn):
     kl_cols = [r[1] for r in conn.execute("PRAGMA table_info(klagomal)")]
     # beslut_handling_id och atgard_bedomd_at: styrelsens beslut som handling, och styrelsens bedömning av åtgärden (2026-11-15).
     for kol, sql in (("anonym", "TEXT"), ("anonym_at", "TEXT"), ("underlag_anonymt", "INTEGER NOT NULL DEFAULT 0"),
-                     ("beslut_handling_id", "INTEGER REFERENCES handling(id)"), ("atgard_bedomd_at", "TEXT")):
+                     ("beslut_handling_id", "INTEGER REFERENCES handling(id)"), ("atgard_bedomd_at", "TEXT"),
+                     # K1–K4 (2026-11-15 kväll): yttrandet, återrapporten och hur beslutet fattades.
+                     ("yttrande_text", "TEXT"), ("atgard_text", "TEXT"), ("atgard_kommentar", "TEXT"),
+                     ("atgard_senast", "TEXT"),
+                     ("beslutsform", "TEXT CHECK(beslutsform IN ('SAMMANTRADE','DELEGATION'))"),
+                     ("beslut_protokoll", "TEXT"), ("beslut_av", "INTEGER REFERENCES anvandare(id)")):
         if kl_cols and kol not in kl_cols:
             conn.execute(f"ALTER TABLE klagomal ADD COLUMN {kol} {sql}")
     # Alias för huvudmannen (2026-11-12): de som redan är deltagare i ett ärende får sitt alias här, i den ordning de

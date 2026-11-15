@@ -243,14 +243,17 @@ def test_klagomal_beslutet_blir_handling_och_styrelsen_bedomer_atgarden(env, kla
         return client.post(f"/api/klagomal/{aid}/steg", data={"steg": s, **d}, headers=cid(client))
     assert steg("kvittera").status_code == 200
     byt(client, "HUVUDMAN")
-    assert steg("beslut", beslut_typ="BRIST", beslut_motivering="Undervisningen kom efter planeringen.").status_code == 200
+    # Ändrat medvetet (K2–K4 i denna plan, genomgången 2026-11-15): beslutsform och datum för återrapporten krävs,
+    # återrapporten har en text, och styrelsen väljer Räcker eller Räcker inte.
+    assert steg("beslut", beslut_typ="BRIST", beslut_motivering="Undervisningen kom efter planeringen.",
+                beslutsform="SAMMANTRADE", atgard_senast="2099-12-31").status_code == 200
     assert steg("aterkoppling").status_code == 200
     assert "Styrelsens beslut i klagomål" in " ".join(handlingar(db, aid))
     assert rader(db, "SELECT beslut_handling_id FROM klagomal WHERE arende_id = ?", (aid,))
-    assert steg("atgard_bedomd").status_code == 409, "inget att bedöma innan rektorn har återrapporterat"
+    assert steg("atgard_bedomd", bedomning="RACKER").status_code == 409, "inget att bedöma innan rektorn har återrapporterat"
     byt(client, "BESLUTSFATTARE")
-    assert steg("atgardad").status_code == 200
-    assert steg("atgard_bedomd").status_code == 403, "rektorn bedömer inte sin egen åtgärd"
+    assert steg("atgardad", atgard_text="Undervisningen följer nu planeringen.").status_code == 200
+    assert steg("atgard_bedomd", bedomning="RACKER").status_code == 403, "rektorn bedömer inte sin egen åtgärd"
     till, amne, text = next(m for m in skickat if m[1].startswith("Rektorn har återrapporterat"))
     assert till == "huvudman@kommunen.se" and f"/klagomal/{aid}" in text and "Undervisningen" not in text
     r = client.post(f"/api/arenden/{aid}/avsluta", data={"anteckning": "Klart."}, headers=cid(client))
@@ -260,7 +263,7 @@ def test_klagomal_beslutet_blir_handling_och_styrelsen_bedomer_atgarden(env, kla
     assert "Bedöma att bristen är åtgärdad" in att
     s = html(client, f"/klagomal/{aid}")
     assert s.select_one("#klagomal-atgard-bedomd")
-    assert steg("atgard_bedomd").status_code == 200
+    assert steg("atgard_bedomd", bedomning="RACKER").status_code == 200
     byt(client, "ADMIN")
     r = client.post(f"/api/arenden/{aid}/avsluta", data={"anteckning": "Klart."}, headers=cid(client))
     assert r.status_code == 200, r.text[:200]

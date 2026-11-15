@@ -7,6 +7,7 @@ steg. Via HTTP (AGENTS.md T1), med rollerna som inte får (T3) och det användar
 import os
 import sqlite3
 import sys
+from datetime import date, timedelta
 
 import pytest
 from bs4 import BeautifulSoup
@@ -30,8 +31,17 @@ def _p(client, aid, vag, **data):
     return client.post(f"/api/klagomal/{aid}/{vag}", data=data, headers=_h(client))
 
 
+# Ändrat medvetet (K1–K4, docs/plan/2026-11-15_huvudmannens_ansvar.md): yttrandet och återrapporten har en text,
+# beslutet har beslutsform och datum för återrapporten, och styrelsen väljer Räcker eller Räcker inte. Hjälpen fyller i
+# dem, så att testen här prövar samma sak som förut. Kraven själva prövas i test_klagomal_k.py.
+_FYLL = {"yttrande": {"yttrande_text": "Yttrandet."}, "atgardad": {"atgard_text": "Åtgärdat."},
+         "atgard_bedomd": {"bedomning": "RACKER"},
+         "beslut": {"beslutsform": "SAMMANTRADE",
+                    "atgard_senast": (date.today() + timedelta(days=30)).isoformat()}}
+
+
 def _steg(client, aid, steg, **data):
-    return _p(client, aid, "steg", steg=steg, **data)
+    return _p(client, aid, "steg", steg=steg, **{**_FYLL.get(steg, {}), **data})
 
 
 def _k(db, aid, kol):

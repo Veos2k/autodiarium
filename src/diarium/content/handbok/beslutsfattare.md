@@ -119,9 +119,10 @@ Du gallrar på sidan **Gallring** (länken finns i Kalendariet). Sidan visar bar
 När någon klagar till huvudmannen sköter styrelsen klagomålet, och du svarar. På **Idag** står klagomålet under Väntar på dig när styrelsen har begärt ditt yttrande, eller när du ska åtgärda en brist.
 
 - Öppna ärendet. Överst står **Ditt yttrande till styrelsen** med styrelsens frågor. Skriv ett svar på varje fråga och klicka **Spara svaret**.
-- Har du ett längre yttrande som ett dokument? Lägg det i ärendet under **Dokument i klagomålet**.
+- Skriv ditt yttrande i rutan **Ditt yttrande**: vad du har utrett och vad skolan gör. Har du svarat på alla frågor kan rutan vara tom. Styrelsen läser texten utan namn.
 - Klicka **Yttrandet är klart**. Då kan styrelsen ta fram underlaget.
-- Har styrelsen konstaterat en brist åtgärdar du den och klickar **Rektorn har åtgärdat och återrapporterat**.
+- Har styrelsen konstaterat en brist åtgärdar du den före datumet i beslutet. Skriv vad skolan har gjort i rutan **Din återrapport** och klicka **Skicka återrapporten till styrelsen**.
+- Räcker åtgärden inte, står styrelsens skäl i klagomålet och steget är tillbaka på Idag. Gör mer och återrapportera igen.
 
 Du kan inte göra styrelsens steg: utse beredare, anteckna jäv, ställa frågorna, ta fram underlaget eller fatta beslutet. Klagomålet gäller din skola, och därför beslutar styrelsen.
 

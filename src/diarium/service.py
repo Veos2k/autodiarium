@@ -2524,6 +2524,9 @@ UTDRAG_SKAL = {
     "ELEVHALSA": ("avsändare och mottagare i elevhälsans ärenden", "OSL 23:2"),
     "KRANKNING": ("avsändare och mottagare i ärenden om kränkande behandling och frånvaro", "OSL 23:2 st.2"),
     "FRANVARO": ("avsändare och mottagare i ärenden om kränkande behandling och frånvaro", "OSL 23:2 st.2"),
+    # Klagomål till huvudmannen (K5 i docs/plan/2026-11-15_huvudmannens_ansvar.md): klaganden är nästan alltid en
+    # vårdnadshavare, och namnet bredvid ärendets sort pekar ut ett barn i en tvist med skolan (OSL 23:2 st.3, 5:2).
+    "KLAGOMAL": ("avsändare och mottagare i klagomål till huvudmannen", "OSL 23:2 st.3"),
 }
 UTDRAG_EGNA = "uppgifter som är dolda i diariet"
 UTDRAG_DOLT = "Står som [sekretess] i diarieutdraget: "  # början på prövningens motivering
@@ -2539,7 +2542,7 @@ def utdrag_dolt_lagrum(r, visa_parter=False):
     typ = r.get("arende_typ")
     # Elevärenden: avsändaren och mottagaren är nästan alltid eleven eller vårdnadshavaren, och bredvid "Anmälan om
     # kränkande behandling" pekar namnet ut eleven (OSL 23 kap. 2 §). Utdraget till kommunen gör redan så (T14).
-    if typ == "BEGARAN_GDPR" or (typ in ELEVARENDE_TYPER and not visa_parter):
+    if typ == "BEGARAN_GDPR" or (typ in ELEVARENDE_TYPER + ("KLAGOMAL",) and not visa_parter):
         for f in ("avsandare", "mottagare"):
             ut.setdefault(f, []).append(UTDRAG_SKAL[typ])
     return ut

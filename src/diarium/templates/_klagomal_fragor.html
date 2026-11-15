@@ -4,9 +4,9 @@
 <details class="installning" id="klagomal-fragor"{% if rektor_tur or (far_rektor and not far_styrelse and k.fragor) %} open{% endif %}>
 {% set f_svar = k.fragor | selectattr("svar") | list | length %}
 <summary><span class="del-ikon">{{ ikon("person_fraga") }}</span><h3>{% if rektor_tur %}Steg {{ steg_nr.svar }}: Ditt yttrande till styrelsen{% else %}Frågor till rektor{% endif %}</h3><span class="kort-om">{% if k.fragor %}{{ k.fragor | length }} {{ "fråga" if k.fragor | length == 1 else "frågor" }}, {{ f_svar }} {{ "besvarad" if f_svar == 1 else "besvarade" }}{% else %}Inga frågor än{% endif %}</span></summary>
-{% if rektor_tur %}<p class="notis info" role="status">Styrelsen vill ha ditt yttrande{% if k.yttrande_senast %} senast {{ k.yttrande_senast | dag }}{% endif %}. Svara på frågorna och klicka <strong>Yttrandet är klart</strong>.</p>{% endif %}
+{% if rektor_tur %}<p class="notis info" role="status">Styrelsen vill ha ditt yttrande{% if k.yttrande_senast %} senast {{ k.yttrande_senast | dag }}{% endif %}. Svara på frågorna, skriv ditt yttrande och klicka <strong>Yttrandet är klart</strong>.</p>{% endif %}
 {# Rektorn läser i andra person: frågorna är ställda till hen (användaren 2026-11-13). #}
-{% if user.roll == "BESLUTSFATTARE" %}<p>Styrelsen har ställt frågorna till dig. Svara på varje fråga. Svaren blir ditt yttrande till styrelsen.</p>
+{% if user.roll == "BESLUTSFATTARE" %}<p>Styrelsen har ställt frågorna till dig. Svara på varje fråga. Svaren och texten nedan blir ditt yttrande till styrelsen.</p>
 {% else %}<p>Styrelsen ställer frågorna. De numreras a, b, c … och rektorn svarar på dem i yttrandet till styrelsen.</p>{% endif %}
 {% if k.fragor %}
 <ul class="klagomal-fragor">
@@ -36,7 +36,12 @@
 </form>
 {% endif %}
 {% if rektor_tur %}
-<form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button" class="knapprad">
-    <input type="hidden" name="steg" value="yttrande"><button type="submit">Yttrandet är klart</button></form>
+{# Yttrandet är en text som styrelsen läser utan namn (K1, genomgången 2026-11-15). Svaren på frågorna kommer också med. #}
+<form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button" class="klagomal-yttrande-form">
+    <input type="hidden" name="steg" value="yttrande">
+    <div class="form-row"><label for="yt-text">Ditt yttrande</label>
+        <textarea id="yt-text" name="yttrande_text" rows="5" maxlength="5000">{{ k.yttrande_text or "" }}</textarea>
+        <small>Skriv vad du har utrett och vad skolan gör. Har du svarat på alla frågor kan du lämna rutan tom. Styrelsen läser texten utan namn.</small></div>
+    <p class="knapprad"><button type="submit">Yttrandet är klart</button></p></form>
 {% endif %}
 </details>

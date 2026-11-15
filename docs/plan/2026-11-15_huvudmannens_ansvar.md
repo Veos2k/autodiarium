@@ -80,6 +80,33 @@ Regler:
 - R7 Elevernas och vårdnadshavarnas namn visas aldrig för rollen HUVUDMAN, inte heller med Visa namnet.
 - R8 Rektorn (BESLUTSFATTARE) gör aldrig styrelsens steg, varken i klagomål eller i elevärenden.
 
+## Genomgångens öppna punkter (2026-11-15 kväll)
+Användaren bad 2026-11-15 att de öppna punkterna från genomgången avgörs med bästa omdöme, enkelt och enligt lagen. Valen
+nedan är seniorens (beslut: den här planen), inte användarens.
+
+| # | Problem | Ändring |
+|---|---|---|
+| K1 (C8) | Styrelsen beslutar utan att ha läst rektorns yttrande: en uppladdad fil går inte att öppna för styrelsen | Yttrandet har en text (`klagomal.yttrande_text`). Rektorn skriver den i kortet "Ditt yttrande", registratorn när yttrandet kom på papper. Styrelsen skriver den inte (R8, 403). Steget kräver texten eller minst ett besvarat svar. Texten tvättas som klagomålets andra texter (H5) och står i underlaget och för styrelsen. Underlaget säger inte längre "Nästa steg: Ta fram underlag" om sig självt |
+| K2 (C9) | Återrapporten är bara en knapp, och styrelsen kan inte säga att åtgärden inte räcker | Återrapporten har en text (`atgard_text`, krävs, tvättas). Alla tre får föra in den, som förut (B4). Styrelsen väljer Räcker eller Räcker inte (som HA3). Räcker inte kräver en text (`atgard_kommentar`): rektorn får steget tillbaka med texten och gör en ny återrapport |
+| K3 (C9) | Beslutet Brist har inget datum för återrapporten | `atgard_senast` krävs när styrelsen konstaterar en brist (som HA3). Datumet står i rektorns Väntar på dig och i beslutet |
+| K4 (C10) | Beslutshandlingen säger bara "Registrerat av" registratorn | Beslutet har beslutsform (sammanträde eller delegation, `huvudman_ansvar.BESLUTSFORM`) och protokoll, som HA3. Handlingen säger vad klagomålet gäller, huvudmannens namn, beslutsformen, datumet för återrapporten och "Införd av" bara när någon annan än styrelsen förde in beslutet (HB2, `beslut_av`) |
+| K5 (B5) | I diarieutdraget står klagandens namn bredvid "Klagomål – kränkande behandling – årskurs 7" | Avsändare och mottagare i klagomål döljs i utdraget som i elevärenden, med OSL 23:2 st.3. Beslutsfattaren kan pröva att de visas (L1, `visa_parter`) |
+| K6 (C13, B14) | Styrelsens meny klipptes på 390 px. Tabellen Handlingar i begäran klipptes på mobil. Listan Klagomål visade inte att ett ärende är avslutat | Menyraden rullar i sidled som förut (menyvalen delas aldrig på två rader), men kanten tonar ut så att man ser att den fortsätter. Tabellen staplas som H12. Listan säger "Avslutat" |
+
+Varför K5 (lagen, inte beslutat av användaren): ett klagomål till huvudmannen handläggs enligt skollagen 4 kap. 7–8 §§,
+inte i den särskilda elevstödjande verksamheten. Därför är det 23 kap. 2 § tredje stycket OSL som gäller för klagandens
+identitet: sekretess om det av särskild anledning kan antas att den enskilde eller en närstående lider men. Klaganden är
+nästan alltid en vårdnadshavare, och namnet bredvid ärendets sort och årskurs pekar ut ett barn i en tvist med skolan,
+ofta om kränkning. Det är en sådan särskild anledning. I ett utdrag med många rader prövas inte varje rad. Därför döljs
+uppgiften tills beslutsfattaren har prövat den (OSL 5 kap. 2 § andra stycket: avsändare och beskrivning ska utelämnas när
+det behövs för att registret i övrigt ska kunna lämnas ut). Det som döljs står i prövningen och i beslutet, som kan
+överklagas (OSL 6:3, L1). Rubriken döljs redan i det öppna diariet (T15). Frånvaroanmälan som ligger i ett vanligt ärende
+(typ ARENDE) fångas inte: det är fel sort på ärendet, och registratorn byter sort.
+
+Inte ändrat: Fråga AI-knappen ligger över texten medan man rullar på en telefon (B14). Det är en vanlig flytande knapp,
+och sidan har plats under innehållet så att knappen aldrig täcker något längst ned. C12 och C9(3) följer beslut B4
+2026-11-11: styrelsen och registratorn får föra in rektorns steg i klagomål, med "Införd av".
+
 ## Läget
 
 - 2026-11-15 natt: planen skriven. HA1–HA5 byggs först.
@@ -99,3 +126,4 @@ Regler:
   yttrande i klagomål), C9 (återrapport utan innehåll, ingen väg för Räcker inte i klagomål), C10 (beslutshandlingen
   säger inte att styrelsen beslutade). C12 och C9(3) följer beslut B4 2026-11-11 (alla tre får föra in kvittot och
   åtgärden).
+- 2026-11-15 kväll: K1–K6 byggda och prövade på en kopia av demon (:8201, inget skickat): yttrandet, beslutet med beslutsform, återrapporten, Räcker inte, mobilen. Test: `tests/test_klagomal_k.py` (röda före ändringen). full181: 1907 passed. Committat och driftsatt.

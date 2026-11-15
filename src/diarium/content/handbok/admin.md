@@ -133,16 +133,18 @@ Ett ärende av typen **Klagomål** har en egen ruta på ärendesidan med stegen 
 | Ta emot klagomålet och ge klaganden ett kvitto | huvudmannen, rektorn eller du |
 | Utse den som bereder ärendet, kontrollera jäv | huvudmannen |
 | Ställa frågor till rektorn och begära yttrande | huvudmannen |
-| Svara på frågorna | rektorn |
+| Svara på frågorna och skriva yttrandet | rektorn |
 | Ta fram underlaget till styrelsen, fatta beslut | huvudmannen |
 | Ge klaganden det skriftliga beskedet | huvudmannen, rektorn eller du |
 | Åtgärda och återrapportera, när styrelsen har konstaterat en brist | rektorn |
+| Bedöma återrapporten: räcker eller räcker inte | huvudmannen |
 
-Du som registrator kan föra in stegen åt båda sidorna, till exempel efter ett styrelsemöte. Loggen visar att det var du. Rektorn kan inte göra styrelsens steg, och huvudmannen kan inte skriva rektorns svar.
+Du som registrator kan föra in stegen åt båda sidorna, till exempel efter ett styrelsemöte. Loggen visar att det var du. Kom rektorns yttrande på papper: skriv av det i rutan **Rektorns yttrande**, så att styrelsen kan läsa det. För du in styrelsens beslut står "Införd av" och ditt namn i beslutet. Rektorn kan inte göra styrelsens steg, och huvudmannen kan inte skriva rektorns svar.
 
 Samma regel gäller anmälningar till huvudmannen om kränkning, frånvaro och larm. Har styrelsen något att göra, står **Styrelsen har … steg att göra** i **Väntar på dig**. Länken leder till styrelsens **Att göra** på sidan **Anmälningar och larm**. Där för du in styrelsens begäran till rektorn eller styrelsens bedömning, i samma formulär som styrelsen använder. Det blir en handling i ärendet, och det står att du förde in det. Skriver du en elevs namn, ser styrelsen ett alias i stället. Styrelsen ser att du förde in det ("Införd av registratorn"). Aliasen är bara text för dig: sidan **Personer** är styrelsens. Du behöver inte lägga in protokollet för hand.
 
 - **Dokument:** ladda upp filen i rutan **Dokument i klagomålet**, eller lägg en handling som redan finns i diariet i ärendet med dess diarienummer. Huvudmannen kan ladda upp, men inte hämta handlingar ur diariet.
+- **Diarieutdraget:** avsändare och mottagare i klagomål står som [sekretess], som i elevärenden. Klaganden är oftast en vårdnadshavare, och namnet bredvid ärendets sort kan peka ut ett barn (23 kap. 2 § OSL). Den som får besluta kan pröva att visa dem.
 - **Huvudmannen ser klagomålet utan namn.** Lägg till dem klagomålet gäller som deltagare i ärendet. Då byter diariet deras namn mot ett alias, till exempel Elev 17, i allt huvudmannen läser. Samma person har samma alias i alla ärenden, så huvudmannen ser när någon återkommer. AI-stödet kontrollerar texten innan huvudmannen ser den, och tar bort annat som kan peka ut någon. Huvudmannen ser aldrig hur klaganden nås, och öppnar inga handlingar utom underlaget.
 - **Beslutet** går att ändra tills klaganden har fått beskedet. Sedan är det låst.
 - **Underlaget** byggs av den kontrollerade texten, utan namn. Det går att skapa när AI-stödet har kontrollerat texten. Läs det ändå innan det delas.

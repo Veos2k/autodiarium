@@ -6,6 +6,7 @@ Via HTTP (AGENTS.md T1), med rollerna som inte får (T3) och det användaren ser
 import os
 import sqlite3
 import sys
+from datetime import date, timedelta
 
 import pymupdf as fitz
 import pytest
@@ -203,7 +204,9 @@ def test_loggen_har_inga_namn_och_ingen_fritext(env):
     fid = _rad(db, "SELECT id FROM klagomal_fraga WHERE arende_id = ?", (aid,))[0]
     assert P(f"fraga/{fid}/svar", svar="Läraren Olle Olsson bedömde.").status_code == 200
     assert P("handelse", datum="2026-10-23", text="Samtal med Anna Andersson").status_code == 200
-    assert P("steg", steg="beslut", beslut_typ="BRIST", beslut_motivering="Olle Olsson bedömde utan underlag.").status_code == 200
+    # Ändrat medvetet (K3, K4 i docs/plan/2026-11-15_huvudmannens_ansvar.md): beslutsform och datum för återrapporten krävs.
+    assert P("steg", steg="beslut", beslut_typ="BRIST", beslut_motivering="Olle Olsson bedömde utan underlag.",
+             beslutsform="SAMMANTRADE", atgard_senast=(date.today() + timedelta(days=30)).isoformat()).status_code == 200
     c = sqlite3.connect(db)
     rader = c.execute("SELECT atgard, tabell, COALESCE(fore, '') || ' ' || COALESCE(efter, '') || ' ' || COALESCE(orsak, '') "
                       "FROM audit_logg WHERE tabell LIKE 'klagomal%'").fetchall()

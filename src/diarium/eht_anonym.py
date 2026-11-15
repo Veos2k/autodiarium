@@ -69,6 +69,8 @@ def tvatta(text, karta):
     # "[namn] Elev 3", H4 i genomgången 2026-11-15). Hela namnet blir [namn].
     t = re.sub(r"\[namn\] (?:" + "|".join(re.escape(p) for p in sorted(set(karta.values()) - {"[namn]"}, key=len, reverse=True))
                + r")(?![\wÅÄÖåäö])", "[namn]", t) if set(karta.values()) - {"[namn]"} else t
+    # Förnamn och efternamn som bytts var för sig blir ett [namn], inte "[namn] [namn]" (genomgången 2026-11-15, K1).
+    t = re.sub(r"\[namn\](?: \[namn\])+", "[namn]", t)
     return _KLASS.sub("[klass]", t)
 
 

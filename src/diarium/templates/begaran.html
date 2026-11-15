@@ -234,16 +234,16 @@ AI-stödet granskar {{ "handlingen" if b.ogranskade | length == 1 else "handling
 {% if valda %}
 {# Kolumnen Ärende bara när någon handling ligger i ett annat ärende (regel N3). #}
 {% set ns_ar = namespace(visa=false) %}{% for t in valda %}{% if t.arende_id and t.arende_id != b.arende_id %}{% set ns_ar.visa = true %}{% endif %}{% endfor %}
-<div class="tabellram"><table>
+<div class="tabellram"><table class="kortlista staplad">
     <thead><tr><th scope="col">Datum</th><th scope="col">Handling</th>{% if ns_ar.visa %}<th scope="col">Ärende</th>{% endif %}<th scope="col">Sekretessmarkering</th><th scope="col">Varför med</th>{% if kan_samla %}<th scope="col"><span class="visually-hidden">Åtgärd</span></th>{% endif %}</tr></thead>
     <tbody>
     {% for t in valda %}
     <tr>
-        <td class="nowrap">{{ (t.datum | datum).split(" ")[0] }}</td>
-        <td>{{ rad_handling(t) }}</td>
-        {% if ns_ar.visa %}<td>{% if t.arende_id and t.arende_id != b.arende_id %}<a href="/arenden/{{ t.arende_id }}">{{ t.arende_nr }}</a><br><small>{{ t.arende_rubrik }}</small>{% else %}–{% endif %}</td>{% endif %}
-        <td>{{ markering(t) }}</td>
-        <td>{% if t.kalla == "AI" %}<span class="badge">Förslag från AI:n</span>{% else %}<span class="badge">{{ t.tillagd_namn or "Registratorn" }}</span>{% endif %}{% if t.skal %}<br><small>{{ t.skal }}</small>{% endif %}{% if t.kalla != "AI" %}{{ ai_granskning(t) }}{% endif %}{% if t.fran_personen %}<br><span class="badge badge-varning">Personen skickade den själv</span><br><small>Behövs den i svaret?</small>{% endif %}</td>
+        <td class="nowrap" data-etikett="Datum">{{ (t.datum | datum).split(" ")[0] }}</td>
+        <td class="s-namn">{{ rad_handling(t) }}</td>
+        {% if ns_ar.visa %}<td data-etikett="Ärende">{% if t.arende_id and t.arende_id != b.arende_id %}<a href="/arenden/{{ t.arende_id }}">{{ t.arende_nr }}</a><br><small>{{ t.arende_rubrik }}</small>{% else %}–{% endif %}</td>{% endif %}
+        <td data-etikett="Sekretessmarkering">{{ markering(t) }}</td>
+        <td data-etikett="Varför med">{% if t.kalla == "AI" %}<span class="badge">Förslag från AI:n</span>{% else %}<span class="badge">{{ t.tillagd_namn or "Registratorn" }}</span>{% endif %}{% if t.skal %}<br><small>{{ t.skal }}</small>{% endif %}{% if t.kalla != "AI" %}{{ ai_granskning(t) }}{% endif %}{% if t.fran_personen %}<br><span class="badge badge-varning">Personen skickade den själv</span><br><small>Behövs den i svaret?</small>{% endif %}</td>
         {% if kan_samla %}<td>
             <form hx-post="/api/begaran/{{ b.id }}/ta-bort" hx-disabled-elt="button" class="inline">
                 <input type="hidden" name="handling_id" value="{{ t.id }}">
@@ -766,10 +766,10 @@ Vänta med att lämna ut diarieutdraget. När AI-stödet är klart står det hä
     {% if kan_besluta_jag %}
     <input type="hidden" name="visa_parter_valt" value="1">
     <div class="form-row"><label><input type="checkbox" name="visa_parter" value="1" aria-describedby="di-parter-hjalp"{% if b.utdrag_visa_parter %} checked{% endif %}>
-        Visa avsändare och mottagare i elevärenden</label>
+        Visa avsändare och mottagare i elevärenden och klagomål</label>
         <small id="di-parter-hjalp">Välj bara om det inte kan antas att eleven eller någon närstående lider men
-        (23 kap. 2 § OSL). För elevhälsan krävs mer: det ska stå klart att ingen lider men. Uppgifter som är dolda i
-        diariet och begäran om registerutdrag döljs ändå.</small></div>
+        (23 kap. 2 § OSL). För elevhälsan krävs mer: det ska stå klart att ingen lider men. I ett klagomål är avsändaren
+        oftast en vårdnadshavare. Uppgifter som är dolda i diariet och begäran om registerutdrag döljs ändå.</small></div>
     {% endif %}
     <button type="submit" class="sekundar">{{ "Uppdatera diarieutdraget" if du else "Lägg till diarieutdraget" }}</button>
 </form>

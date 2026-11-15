@@ -20,8 +20,8 @@ styrelsemöte.</p>
             <td data-etikett="Vad det gäller">{{ r.rubrik }}{% if r.vad and r.vad != r.rubrik %}<br><small>{{ r.vad }}</small>{% endif %}</td>
             {% if user.roll == "HUVUDMAN" %}<td data-etikett="Personer">{{ alias_lankar(r.personer) }}</td>{% endif %}
             <td data-etikett="Inkom" class="nowrap">{{ r.inkom_at | dag }}</td>
-            <td data-etikett="Nästa steg">{{ r.nasta or "Klart" }}{% if r.nasta_vem %} <small>({{ "styrelsen" if r.nasta_vem == "HUVUDMAN" else "rektorn" }})</small>{% endif %}</td>
-            <td data-etikett="Läge">{% if r.beslut_typ %}<span class="badge {{ 'badge-varning' if r.beslut_typ == 'BRIST' else 'badge-ok' }}">{{ beslut_typer[r.beslut_typ] }}</span>{% else %}<span class="badge">Pågår</span>{% endif %}</td>
+            <td data-etikett="Nästa steg">{% if r.status == "AVSLUTAD" %}Inget. Ärendet är avslutat.{% else %}{{ r.nasta or "Klart" }}{% endif %}{% if r.nasta_vem and r.status != "AVSLUTAD" %} <small>({{ "styrelsen" if r.nasta_vem == "HUVUDMAN" else "rektorn" }})</small>{% endif %}</td>
+            <td data-etikett="Läge">{% if r.beslut_typ %}<span class="badge {{ 'badge-varning' if r.beslut_typ == 'BRIST' else 'badge-ok' }}">{{ beslut_typer[r.beslut_typ] }}</span>{% endif %}{% if r.status == "AVSLUTAD" %} <span class="badge">Avslutat</span>{% elif not r.beslut_typ %}<span class="badge">Pågår</span>{% endif %}</td>
         </tr>
     {% endfor %}
     </tbody>

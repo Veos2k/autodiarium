@@ -315,6 +315,9 @@ table.traffar td.statuscell small { display: block; margin-top: .2rem; line-heig
   .topp-inre { flex-wrap: wrap; row-gap: .25rem; }
   .nav { order: 3; flex: 1 0 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .nav a { white-space: nowrap; padding: .4rem .5rem; }  /* alla menyval ryms på en telefon (390 px) */
+  .nav:not(.ikoner) { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent);
+                              mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent); }
+  .nav:not(.ikoner) a:last-child { margin-right: 2rem; }  /* C13, se .tva-rader nedan */
   .nav { gap: 0; }
   .nav a.loggut { margin-left: 0; }
   .anvandare { margin-left: auto; }
@@ -742,7 +745,12 @@ details.annan-provar { margin-top: 1rem; }
    märket, ikonerna och namnet står överst och alla menyval på en egen rad under. */
 .topp-inre > .nav:not(.ikoner) { flex-wrap: nowrap; }
 .topp-inre.tva-rader { flex-wrap: wrap; row-gap: .25rem; }
-.topp-inre.tva-rader > .nav:not(.ikoner) { order: 3; flex: 1 0 100%; overflow-x: auto; scrollbar-width: none; }
+.topp-inre.tva-rader > .nav:not(.ikoner) { order: 3; flex: 1 0 100%; overflow-x: auto; scrollbar-width: none;
+  /* Kanten tonar ut, så att man ser att raden fortsätter: styrelsens sista menyval syntes som "E…" på 390 px
+     (genomgången 2026-11-15, C13). Sista valet har luft, så att det inte står i det tonade när man har rullat. */
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent);
+          mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent); }
+.topp-inre.tva-rader > .nav:not(.ikoner) a:last-child { margin-right: 2rem; }
 .topp-inre.tva-rader > .nav.ikoner { order: 2; margin-left: auto; }
 .topp-inre.tva-rader > .anvandare { order: 2; margin-left: 0; }
 
@@ -3049,3 +3057,7 @@ table.traffar > tbody > tr:not(.fler-rad):hover { background: color-mix(in srgb,
 
 /* Chatten: svaret medan det strömmas (vanlig text, radbrytningarna som de kommer; plan 2026-11-14_chatt_strom). */
 .chatt-svar.chatt-strom { white-space: pre-wrap; }
+
+/* Klagomålets texter: yttrandet, återrapporten och styrelsens bedömning (K1, K2, genomgången 2026-11-15) */
+.klagomal-yttrande-form textarea, .klagomal-atgard-form textarea, #klagomal-atgard-bedomd textarea { width: 100%; }
+#klagomal-yttrande .fritext, #klagomal-aterrapport .fritext { white-space: pre-wrap; margin-top: .25rem; }

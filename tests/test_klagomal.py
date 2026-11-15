@@ -6,6 +6,7 @@ underlaget till styrelsen, beslutet och återkopplingen. Via HTTP (AGENTS.md T1)
 import os
 import sqlite3
 import sys
+from datetime import date, timedelta
 
 import pytest
 from bs4 import BeautifulSoup
@@ -18,6 +19,12 @@ from test_ui_flows import env, logga_in  # noqa: E402,F401
 # ett AI-stöd som svarar (conftest.klagomal_ai). Vad som händer utan svar prövas i test_klagomal_anonymt.py.
 pytestmark = pytest.mark.usefixtures("klagomal_ai")
 
+
+
+# Ändrat medvetet (K1–K4, docs/plan/2026-11-15_huvudmannens_ansvar.md): yttrandet och återrapporten har en text, och
+# beslutet har beslutsform och, vid brist, datum för återrapporten. Kontrollerna i testen är samma som förut.
+SENAST_K = (date.today() + timedelta(days=30)).isoformat()
+BF = {"beslutsform": "SAMMANTRADE"}
 
 def _h(client):
     return {"HX-Request": "true", "X-CSRF": client.cookies.get("csrf")}
@@ -65,7 +72,7 @@ def test_kvitto_jav_yttrande_underlag_beslut_och_besked(env):
                     headers=hdr)
     assert r.status_code == 200, r.text
     # Underlaget går först när yttrandet finns: knappen syns inte, men steget får köras ändå.
-    assert client.post(f"/api/klagomal/{aid}/steg", data={"steg": "yttrande"}, headers=hdr).status_code == 200
+    assert client.post(f"/api/klagomal/{aid}/steg", data={"steg": "yttrande", "yttrande_text": "Yttrandet."}, headers=hdr).status_code == 200
     r = client.post(f"/api/klagomal/{aid}/steg", data={"steg": "underlag"}, headers=hdr)
     assert r.status_code == 200, r.text
     c = sqlite3.connect(db)
@@ -80,12 +87,12 @@ def test_kvitto_jav_yttrande_underlag_beslut_och_besked(env):
     # Beslut utan motivering när brist konstateras: fel.
     r = client.post(f"/api/klagomal/{aid}/steg", data={"steg": "beslut", "beslut_typ": "BRIST"}, headers=hdr)
     assert r.status_code == 400, r.text
-    r = client.post(f"/api/klagomal/{aid}/steg", data={"steg": "beslut", "beslut_typ": "BRIST",
+    r = client.post(f"/api/klagomal/{aid}/steg", data={"steg": "beslut", "beslut_typ": "BRIST", **BF, "atgard_senast": SENAST_K,
                                                        "beslut_motivering": "Eleverna bedömdes före undervisning."},
                     headers=hdr)
     assert r.status_code == 200, r.text
     assert client.post(f"/api/klagomal/{aid}/steg", data={"steg": "aterkoppling"}, headers=hdr).status_code == 200
-    assert client.post(f"/api/klagomal/{aid}/steg", data={"steg": "atgardad"}, headers=hdr).status_code == 200
+    assert client.post(f"/api/klagomal/{aid}/steg", data={"steg": "atgardad", "atgard_text": "Åtgärdat."}, headers=hdr).status_code == 200
     c = sqlite3.connect(db)
     k = c.execute("SELECT bekraftad_at, yttrande_at, beslut_typ, beslut_at, aterkoppling_at, atgardad_at "
                   "FROM klagomal WHERE arende_id = ?", (aid,)).fetchone()
@@ -167,7 +174,7 @@ def test_klagomal_med_beslut_tas_inte_bort_med_arendet(env):
     aid = _klagomal(client)
     hdr = _h(client)
     client.post(f"/api/klagomal/{aid}/falt", data={"vad": "Undervisning"}, headers=hdr)
-    r = client.post(f"/api/klagomal/{aid}/steg", data={"steg": "beslut", "beslut_typ": "INGA_BRISTER"}, headers=hdr)
+    r = client.post(f"/api/klagomal/{aid}/steg", data={"steg": "beslut", "beslut_typ": "INGA_BRISTER", **BF}, headers=hdr)
     assert r.status_code == 200, r.text
     r = client.post(f"/api/arenden/{aid}/ta-bort", headers=hdr)
     assert r.status_code == 409, r.text
@@ -199,7 +206,8 @@ def test_huvudmannens_sida_visar_alla_steg_aven_beredare_och_underlag(env):
     # Ändrat medvetet (2026-11-11): yttrandet kan inte ha kommit in innan det är begärt (granskningen, F21). Testet
     # gör nu stegen i den ordning sidan visar dem. Kontrollerna är samma som förut.
     assert client.post(f"/api/klagomal/{aid}/steg", data={"steg": "begar_yttrande"}, headers=hdr).status_code == 200
-    assert client.post(f"/api/klagomal/{aid}/steg", data={"steg": "yttrande"}, headers=hdr).status_code == 200
+    assert client.post(f"/api/klagomal/{aid}/steg", data={"steg": "yttrande", "yttrande_text": "Yttrandet."},
+                       headers=hdr).status_code == 200
     assert client.post(f"/api/klagomal/{aid}/steg", data={"steg": "underlag"}, headers=hdr).status_code == 200
     client.cookies.clear()
     logga_in(client, "HUVUDMAN")
@@ -237,8 +245,8 @@ def test_klagomal_som_vantar_pa_yttrande_star_pa_idag(env):
     punkter = s.select_one("#att-gora")
     assert punkter and "Rektors yttrande till styrelsen" in punkter.get_text(), punkter.get_text()[:400] if punkter else ""
     # Efter yttrandet, och med ett beslut om brist, står åtgärden kvar.
-    client.post(f"/api/klagomal/{aid}/steg", data={"steg": "yttrande"}, headers=hdr)
-    client.post(f"/api/klagomal/{aid}/steg", data={"steg": "beslut", "beslut_typ": "BRIST",
+    client.post(f"/api/klagomal/{aid}/steg", data={"steg": "yttrande", "yttrande_text": "Yttrandet."}, headers=hdr)
+    client.post(f"/api/klagomal/{aid}/steg", data={"steg": "beslut", "beslut_typ": "BRIST", **BF, "atgard_senast": SENAST_K,
                                                    "beslut_motivering": "Brist i undervisningen."}, headers=hdr)
     s = BeautifulSoup(client.get("/").text, "html.parser")
     assert "Åtgärda det styrelsen har beslutat" in s.select_one("#att-gora").get_text()

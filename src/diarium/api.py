@@ -2236,6 +2236,8 @@ async def klagomal_steg(request: Request, arende_id: int):
     steg = str(form.get("steg", "")).strip()
     if steg in klagomal.STYRELSENS_STEG:
         _klagomal_roll(request, *klagomal.STYRELSE)
+    if steg == "yttrande" and str(form.get("yttrande_text", "")).strip():
+        _klagomal_roll(request, *klagomal.REKTOR)  # styrelsen skriver inte rektorns yttrande (K1, R8)
     aktor = ("ANVANDARE", str(user["id"]))
     conn = get_db()
     try:
@@ -2251,7 +2253,7 @@ async def klagomal_steg(request: Request, arende_id: int):
                 klagomal.begar_yttrande(conn, arende_id, senast=str(form.get("yttrande_senast", "")), aktor=aktor)
                 svar = "Klart. Yttrandet är begärt från rektor."
             elif steg == "yttrande":
-                klagomal.yttrande_inkommet(conn, arende_id, aktor=aktor)
+                klagomal.yttrande_inkommet(conn, arende_id, aktor=aktor, text=str(form.get("yttrande_text", "")))
                 svar = "Klart. Rektors yttrande är registrerat som inkommet."
             elif steg == "underlag":
                 # Underlaget byggs av den tvättade texten: kontrollera först det som väntar (användaren 2026-11-12).
@@ -2260,18 +2262,23 @@ async def klagomal_steg(request: Request, arende_id: int):
                 svar = "Klart. Underlaget till styrelsen är sparat som handling i ärendet."
             elif steg == "beslut":
                 klagomal.beslut(conn, arende_id, str(form.get("beslut_typ", "")).strip(),
-                                str(form.get("beslut_motivering", "")), aktor=aktor)
+                                str(form.get("beslut_motivering", "")), aktor=aktor,
+                                beslutsform=str(form.get("beslutsform", "")), protokoll=str(form.get("protokoll", "")),
+                                senast=str(form.get("atgard_senast", "")))
                 svar = "Klart. Beslutet är sparat."
             elif steg == "aterkoppling":
                 klagomal.aterkoppla(conn, arende_id, aktor=aktor)
                 klagomal.beslut_handling(conn, get_store(), arende_id, user)  # beslutet är expedierat (TF 2:10, HA6)
                 svar = "Klart. Klaganden har fått det skriftliga beskedet. Styrelsens beslut är sparat som handling."
             elif steg == "atgardad":
-                klagomal.atgardad(conn, arende_id, aktor=aktor)
+                klagomal.atgardad(conn, arende_id, aktor=aktor, text=str(form.get("atgard_text", "")))
                 svar = "Klart. Åtgärden är återrapporterad. Styrelsen bedömer den."
             elif steg == "atgard_bedomd":
-                klagomal.atgard_bedomd(conn, arende_id, aktor=aktor)
-                svar = "Klart. Styrelsen har bedömt att bristen är åtgärdad."
+                bed = str(form.get("bedomning", ""))
+                klagomal.atgard_bedomd(conn, arende_id, aktor=aktor, bedomning=bed,
+                                       kommentar=str(form.get("atgard_kommentar", "")))
+                svar = ("Klart. Styrelsen har bedömt att bristen är åtgärdad." if bed == "RACKER" else
+                        "Klart. Rektorn får steget tillbaka med det du skrev, och återrapporterar igen.")
             else:
                 raise HTTPException(400, "Okänt steg.")
         except (ValueError, LookupError) as e:

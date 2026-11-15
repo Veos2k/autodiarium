@@ -557,6 +557,10 @@ The process around a klagomål to the huvudman (skollagen 4 kap. 7–8 §§). On
 | `aterkoppling_at`, `atgardad_at` | When the complainant got the written answer, and when the rektor had fixed the fault and reported back |
 | `beslut_handling_id` | The board's decision as an upprättad handling, made when the complainant gets the answer (TF 2 kap. 10 §, `klagomal.beslut_handling`, 2026-11-15) |
 | `atgard_bedomd_at` | When the board judged that the fault is fixed (skollagen 4 kap. 7 §). A klagomål with `BRIST` is not closed before it (`klagomal.avslut_hinder`) |
+| `yttrande_text`, `atgard_text` | The rektor's statement to the board and the report on what the school did about a fault (K1, K2 in `docs/plan/2026-11-15_huvudmannens_ansvar.md`). Washed for the board like the other free text |
+| `atgard_kommentar` | The board's reason when the report is not enough (`atgard_bedomd` with `RACKER_INTE`). The step goes back to the rektor |
+| `atgard_senast` | Last day for the report when the board found a fault (K3) |
+| `beslutsform`, `beslut_protokoll`, `beslut_av` | How the board decided (`SAMMANTRADE` or `DELEGATION`, as `huvudman_steg.beslutsform`), the minutes, and who entered the decision. The decision document says "Införd av" only when that was not the board (K4) |
 
 ### `klagomal_fraga`
 

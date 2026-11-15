@@ -38,10 +38,10 @@ Huvudmannen ska ta emot klagomål mot utbildningen, bekräfta dem, utreda skynds
 1. **Utse den som bereder ärendet.**
 2. **Kontrollera jäv.** En ledamot som har koppling till saken deltar inte. Klicka **Anteckna jäv**, eller **Ingen ledamot har jäv**.
 3. **Frågor till rektor.** Skriv frågorna, en i taget, och klicka **Lägg till frågan**. Klicka sedan **Begär yttrande från rektor** och välj ett datum.
-4. När rektorn har svarat: klicka **Skapa underlag till styrelsen**. Underlaget är en handling i ärendet.
-5. **Styrelsens beslut:** välj Inga brister eller Brist konstaterad, och skriv motiveringen. Huvudmannen ska se till att en brist åtgärdas (skollagen 4 kap. 7 §). Därför skriver du vad bristen består i, så att rektorn vet vad som ska göras.
+4. När rektorn har svarat: läs svaren och **Rektorns yttrande**, och klicka **Skapa underlag till styrelsen**. Underlaget är en handling i ärendet, och yttrandet står i det.
+5. **Styrelsens beslut:** välj Inga brister eller Brist konstaterad, och skriv motiveringen. Huvudmannen ska se till att en brist åtgärdas (skollagen 4 kap. 7 §). Därför skriver du vad bristen består i, så att rektorn vet vad som ska göras, och väljer ett datum för återrapporten. Välj också hur beslutet fattades: på ett sammanträde eller enligt delegation. Skriv protokollet om det finns.
 6. När klaganden har fått det skriftliga beskedet: klicka **Klaganden har fått beskedet**. Sedan går beslutet inte att ändra. Beslutet sparas då som en handling i ärendet.
-7. Har styrelsen konstaterat en brist: när rektorn har åtgärdat och återrapporterat får du ett mejl. Läs återrapporten och klicka **Styrelsen bedömer att bristen är åtgärdad**. Klagomålet kan inte avslutas före det.
+7. Har styrelsen konstaterat en brist: när rektorn har åtgärdat och återrapporterat får du ett mejl. Läs återrapporten och välj **Räcker** eller **Räcker inte**. Räcker den inte: skriv vad som saknas. Rektorn får steget tillbaka och återrapporterar igen. Klagomålet kan inte avslutas förrän åtgärden räcker.
 
 Du får ett mejl med en länk när ett nytt klagomål kommer in, när rektorns yttrande har kommit in och när rektorn har återrapporterat en åtgärd.
 

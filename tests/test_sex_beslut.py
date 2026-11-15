@@ -160,18 +160,19 @@ def test_s3_klagomalet_gar_i_steg_och_avslutas_forst_nar_det_ar_besvarat(env):
     assert kort and kort[0].get("id") == "klagomal-fragor" and kort[0].has_attr("open"), [k.get("id") for k in kort]
     assert "Yttrandet är klart" in kort[0].get_text(" ")
     # Frågorna är ställda till rektorn: rektorn läser i andra person, inte "Rektorns svar" (användaren 2026-11-13).
-    assert [l.get_text(strip=True) for l in kort[0].select("label")] == ["Ditt svar"]
+    # Ändrat medvetet (K1, docs/plan/2026-11-15_huvudmannens_ansvar.md): yttrandet har en egen text, "Ditt yttrande".
+    assert [l.get_text(strip=True) for l in kort[0].select("label")] == ["Ditt svar", "Ditt yttrande"]
     assert "Styrelsen har ställt frågorna till dig" in kort[0].get_text(" ") and "rektorn svarar" not in kort[0].get_text(" ")
     assert "Rektorn har lämnat yttrandet" not in s.select_one("#klagomal").get_text(" ")
     lista = s.select_one("ol.klagomal-steg").get_text(" ", strip=True)
     assert "Ditt yttrande till styrelsen du" in lista and "Rektors yttrande" not in lista, lista
     assert "Yttrandet är klart" not in s.select_one(".klagomal-knappar").get_text(" ") if s.select_one(".klagomal-knappar") else True
-    assert steg("yttrande").status_code == 200
+    assert steg("yttrande", yttrande_text="Undervisningstiden följer timplanen.").status_code == 200  # K1, se ovan
     logga_in(client, "ADMIN")
     assert steg("underlag").status_code == 200
     s = BeautifulSoup(client.get(f"/arenden/{aid}").text, "html.parser")
     assert s.select_one("#klagomal-beslut-steg").has_attr("open")  # nu är det beslutets tur
-    assert steg("beslut", beslut_typ="INGA_BRISTER").status_code == 200
+    assert steg("beslut", beslut_typ="INGA_BRISTER", beslutsform="SAMMANTRADE").status_code == 200  # K4
     r = client.post(f"/api/arenden/{aid}/avsluta", data={"anteckning": "Klart."}, headers=_cid(client))
     assert r.status_code == 409 and "beskedet" in r.json()["detail"]
     assert steg("aterkoppling").status_code == 200
