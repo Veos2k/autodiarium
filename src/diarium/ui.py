@@ -2908,6 +2908,9 @@ def register_ui_routes(app):
         reservadressen."""
         import secrets
         anv = conn.execute("SELECT id, aktiverad_at FROM anvandare WHERE id = ?", (rad["anvandare_id"],)).fetchone()
+        # En avslutad inloggning stänger genvägen, även när koden användes.
+        with conn:
+            conn.execute("UPDATE anvandare SET forsta_inlogg_utan_kod_till = NULL WHERE id = ?", (anv["id"],))
         sid = _inlogga_anvandare(conn, anv, request)
         saker = os.environ.get("DIARIUM_HTTPS", "") == "1"
         resp = Response(status_code=303, headers={"Location": _efter_inlogg(request) if anv["aktiverad_at"] else "/epost-verifiera"})
@@ -3026,6 +3029,14 @@ def register_ui_routes(app):
                         with conn:
                             logg(conn, "SYSTEM", "INLOGG_SPARRAD", kanal="webb", efter=json.dumps({"adress": adress}))
                     return fel("E-postadressen eller lösenordet stämmer inte.", 401)
+                # Första inloggningen strax efter aktiveringslänken: adressen är redan visad, så koden till samma
+                # adress behövs inte (användaren 2026-11-16, alternativ A). Bara en gång, se konto.ta_forsta_inlogg.
+                if konto_mod.ta_forsta_inlogg(conn, rad["id"]):
+                    from .db import logg
+                    with conn:
+                        logg(conn, "ANVANDARE", "INLOGG_UTAN_KOD", tabell="anvandare", rad_id=rad["id"],
+                             kanal="webb", aktor_id=str(rad["id"]))
+                    return _inloggad_svar(conn, {"anvandare_id": rad["id"]}, request)
                 # Rätt lösenord räcker inte: steg två är en kod eller länk i mejlet (IMY, användaren 2026-10-15).
                 with konto_mod.utkorg() as ut, conn:
                     webb, kod = konto_mod.starta_inlogg(conn, rad)

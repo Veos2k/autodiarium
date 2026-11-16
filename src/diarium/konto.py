@@ -18,6 +18,7 @@ SKILJARE = "-"                   # bindestreck, som på Effs lista (användaren 
 
 LANK_TIMMAR = 24                 # engångslänk för inloggning (användaren 2026-10-12)
 KOD_MINUTER = 30                 # engångskod (användaren 2026-10-12)
+FORSTA_INLOGG_MINUTER = 30       # genväg förbi koden efter aktiveringslänken (användaren 2026-11-16)
 MAX_FORSOEK = 10                 # försök per konto, sparas i databasen (användaren 2026-10-12)
 MAX_PER_DAG = 10                 # nya länkar per dygn (användaren 2026-10-12)
 
@@ -290,10 +291,26 @@ def visa_losenord(conn, rad):
     auth.avsluta_alla(conn, rad["anvandare_id"])  # nytt lösenord: gamla inloggningar gäller inte längre
     # Länken kom till inloggningsadressen: att den är klickad visar att adressen är personens.
     # Den behöver inte bekräftas en gång till (användaren 2026-10-15).
-    conn.execute("UPDATE anvandare SET losen_hash = ?, epost_verifierad_at = ? WHERE id = ?",
-                 (losen_hash(l), st_format(nu()), rad["anvandare_id"]))
+    # Första inloggningen direkt efter länken behöver ingen kod till samma adress: klicket visade redan att
+    # adressen är personens (användaren 2026-11-16, alternativ A). Bara för ett konto som inte är klart än, bara
+    # en gång och bara i 30 minuter: en återställningslänk till ett färdigt konto ger ingen genväg.
+    t = st_format(nu())
+    conn.execute("UPDATE anvandare SET losen_hash = ?, epost_verifierad_at = ?,"
+                 " forsta_inlogg_utan_kod_till = CASE WHEN aktiverad_at IS NULL THEN ? ELSE NULL END WHERE id = ?",
+                 (losen_hash(l), t, st_format(nu() + timedelta(minutes=FORSTA_INLOGG_MINUTER)), rad["anvandare_id"]))
     logg(conn, "SYSTEM", "LOSENORD_HAMTAT", "anvandare", rad["anvandare_id"])
     return l
+
+
+def ta_forsta_inlogg(conn, anv_id, nu_=None):
+    """Sant en gång: den som loggar in strax efter aktiveringslänken slipper koden till samma adress. Flaggan
+    förbrukas här, så att genvägen inte kan användas igen (användaren 2026-11-16)."""
+    rad = conn.execute("SELECT forsta_inlogg_utan_kod_till FROM anvandare WHERE id = ?", (anv_id,)).fetchone()
+    if not rad or not rad[0] or rad[0] < st_format(nu_ or nu()):
+        return False
+    with conn:
+        conn.execute("UPDATE anvandare SET forsta_inlogg_utan_kod_till = NULL WHERE id = ?", (anv_id,))
+    return True
 
 
 def byt_losenord(conn, anv_id, nuvarande, behall=None):

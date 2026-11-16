@@ -40,8 +40,10 @@ def test_paminnelse_efter_en_arbetsdag_med_ny_lank(env, monkeypatch, mejl):
     _skicka(client, db)
     forsta = _lankar(mejl)[-1]
     with sqlite3.connect(db) as c:
+        # Ändrat medvetet (2026-11-16): giltig_till räknas från nu i stället för från MAN. Länken prövas med den
+        # riktiga klockan, så med MAN + 14 dagar blev testet en tidsinställd bomb: det slutade gälla 2026-11-16.
         c.execute("UPDATE anmal_komplettering SET skapad_at = ?, giltig_till = ?",
-                  (MAN.isoformat(timespec="seconds"), (MAN + timedelta(days=14)).isoformat(timespec="seconds")))
+                  (MAN.isoformat(timespec="seconds"), (datetime.now(SE) + timedelta(days=14)).isoformat(timespec="seconds")))
     conn = _conn(db)
     try:
         assert K.paminn_fragor(conn, MAN.replace(hour=16)) == 0, "samma dag: ingen påminnelse"

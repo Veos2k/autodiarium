@@ -77,3 +77,17 @@ To reduce this risk, the implementation should also ensure that:
 - Once the password has been displayed, the link cannot be used again.
 - The password is never included in the email itself.
 Expected result: Neither the email nor ordinary email monitoring reveals the generated password directly. Access to the temporary link remains sensitive, so its lifetime, handling, and single-use behaviour must be implemented carefully.
+
+## Ändring 2026-11-16: koden behövs inte vid första inloggningen
+
+Användaren 2026-11-16: "som ny användare … klickar länken i mejlet, bekräftar SAMMA adress igen och sedan en annan
+adress. Ett steg är onödigt." Analys: klicket på engångslänken visar redan att adressen är personens, så
+tvåfaktorskoden till samma adress (som gäller vid varje inloggning, 2026-10-15) tillför inget i den stunden.
+
+Beslut av användaren 2026-11-16: alternativ A. Den första inloggningen efter aktiveringslänken slipper koden.
+Villkor: bara för ett konto som inte är aktiverat än, bara en gång, bara i 30 minuter, och lösenordet krävs
+fortfarande. Flaggan ligger i databasen (`anvandare.forsta_inlogg_utan_kod_till`), förbrukas i
+`konto.ta_forsta_inlogg`, stängs vid varje avslutad inloggning, och loggas som `INLOGG_UTAN_KOD` i granskningsloggen.
+En återställningslänk till ett färdigt konto ger ingen genväg. En omstart av kontot (systemadministratörens
+"Återställ konto") gör kontot oaktiverat igen och ger därför en ny genväg; det är avsiktligt.
+
