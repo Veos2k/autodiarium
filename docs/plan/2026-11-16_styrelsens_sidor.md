@@ -53,3 +53,4 @@ en sammanställning av resten för att följa upp verksamheten.
   Meny och sidor (M8–M10): Idag (`/huvudman`, med klagomålen), Sök (`/huvudman/sok`, `huvudman_ansvar.sok`).
   Test: `test_huvudman_statistik.py` (omskrivet), `test_klagomal_skola.py`, `test_huvudman_idag_sok.py`.
   Handböckerna för styrelsen, registratorn och rektorn.
+- 2026-11-16: committat a2b39a0 (full189: 1958 passed), driftsatt på demon. Live: styrelsens meny och Idag, Sök med träffar, statistiken med alla delar, PowerPoint går att ladda ner, rektorn får 403 på Sök och Statistik, registratorn ser båda typerna av klagomål och texten vid valet.
