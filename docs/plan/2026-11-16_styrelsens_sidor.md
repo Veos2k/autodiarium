@@ -72,3 +72,4 @@ Inga nya beroenden, ingen ny JavaScript. Ingen ändring av vad som visas eller v
   Handböckerna för styrelsen, registratorn och rektorn.
 - 2026-11-16: committat a2b39a0 (full189: 1958 passed), driftsatt på demon. Live: styrelsens meny och Idag, Sök med träffar, statistiken med alla delar, PowerPoint går att ladda ner, rektorn får 403 på Sök och Statistik, registratorn ser båda typerna av klagomål och texten vid valet.
 - 2026-11-16: andra omgången (ST13, ST14, SU1–SU4) byggd. Egna datum i statistiken, talen i rutorna överst, styrelsens topp och ämnesfärger (F7) på Idag, Sök, Statistik, Personer och Elevärenden. Test: `tests/test_styrelsen_utseende.py`. full190: 1975 passed.
+- 2026-11-16: committat 302c140, driftsatt på demon. Live som styrelsen: toppen med talen på alla fem sidorna, egna datum 15 okt–16 nov med jämförelse, PowerPoint heter 2026-10-15_2026-11-16. Rektorn får 403, revisorns Elevärenden utan topp.
