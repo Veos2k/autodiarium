@@ -3,24 +3,36 @@
 {% block title %}Idag - Autodiarium{% endblock %}
 {% block heading %}{{ "Idag" if user.roll == "HUVUDMAN" else "Idag för styrelsen" }}{% endblock %}
 {% from "_alias.html" import alias_lankar %}
+{% from "_styr_topp.html" import styr_topp %}
+{% set visar_rubrik = false %}
 {% block content %}
 {% set styrelsen = user.roll == "HUVUDMAN" %}
+{% set olasta_n = rader | selectattr("sedd_at", "none") | list | length %}
+{% set kl_oppna = klagomal_rader | rejectattr("status", "equalto", "AVSLUTAD") | list | length %}
+{% set inc_oppna = incidenter | selectattr("oppet") | list | length %}
+{{ styr_topp("Idag" if styrelsen else "Idag för styrelsen",
+    "Det som väntar på " ~ ("dig" if styrelsen else "styrelsen") ~ ", och det som skolan har anmält. Klicka på ett tal för att komma dit.",
+    "inkorg", [
+    {"n": att_gora | length, "text": "Att göra", "href": "#att-gora", "amne": "amne-uppfoljning"},
+    {"n": olasta_n, "text": "Olästa anmälningar och larm", "href": "#anmalningar", "amne": "amne-blandat"},
+    {"n": kl_oppna, "text": "Klagomål som pågår", "href": "#klagomal-idag", "amne": "amne-klagomal"},
+    {"n": inc_oppna, "text": "Personuppgiftsincidenter som pågår", "href": "#incidenter", "amne": "amne-incident"}]) }}
 {# Styrelsens Idag (M9, docs/plan/2026-11-16_styrelsens_sidor.md): Att göra, Anmälningar och larm, Klagomål och
    personuppgiftsincidenterna. Det som väntar på styrelsen (huvudman_ansvar.att_gora, 2026-11-15): läsa, bedöma, påminna,
    klagomålens steg. #}
-<section class="kort" id="att-gora" aria-labelledby="att-gora-rubrik">
+<section class="kort styr-del amne-uppfoljning" id="att-gora" aria-labelledby="att-gora-rubrik">
 <h2 id="att-gora-rubrik"><span class="del-ikon">{{ ikon("lista_bock") }}</span>{{ "Att göra" if styrelsen else "Styrelsens att göra" }}</h2>
 {% if not styrelsen %}<p class="ledtext"><a href="/huvudman/statistik">Statistik för styrelsen</a>: det som kommer in, och om lagens tider hålls.</p>{% endif %}
 {% if not styrelsen %}<p class="ledtext" id="for-in-styrelsen">Har styrelsen beslutat på ett sammanträde? Öppna raden och för in det styrelsen beslutade. Handlingen visar att du förde in det.</p>{% endif %}
 {% if att_gora %}
 <ul class="att-gora" id="huvudman-att-gora">
-{% for p in att_gora %}<li><span class="badge">{{ p.sort }}</span> <a href="{{ p.lank }}">{{ p.text }}</a> · ärende {{ p.arende_nr }}</li>{% endfor %}
+{% for p in att_gora %}<li class="{{ p.amne or 'amne-uppfoljning' }}"><span class="badge amne-etikett">{{ p.sort }}</span> <a href="{{ p.lank }}">{{ p.text }}</a> <span class="att-gora-nr">ärende {{ p.arende_nr }}</span></li>{% endfor %}
 </ul>
 {% else %}<p class="tom-text">{{ "Inget väntar på dig just nu." if styrelsen else "Inget väntar på styrelsen just nu." }}</p>{% endif %}
 </section>
 {# Huvudmannens sida (användaren 2026-10-24 kväll). Bara det huvudmannen behöver för sitt ansvar (skollagen 6 kap.
    10 §, 7 kap. 19 a §): vad, när och var utredningen står. Namn och vad som har hänt står bara i elevärendet. #}
-<section class="kort" aria-labelledby="huvudman-rubrik" id="anmalningar">
+<section class="kort styr-del amne-blandat" aria-labelledby="huvudman-rubrik" id="anmalningar">
 <h2 id="huvudman-rubrik"><span class="del-ikon">{{ ikon("inkorg") }}</span>Anmälningar och larm</h2>
 <p class="ledtext">Rektorn anmäler kränkningar och frånvaroutredningar hit, och elevhälsan eller rektorn larmar om ett
 allvarligt elevärende. Här står vad det gäller, när, och hur långt skolan har kommit. Namn och vad som har hänt står
@@ -35,7 +47,7 @@ alla ärenden. Behöver {{ "du" if styrelsen else "styrelsen" }} veta mer: öppn
 {% for r in rader %}
 <tr{% if not r.sedd_at %} class="olast"{% endif %}>
     <td data-etikett="Skickad" class="nowrap">{{ r.skickad_at | datum }}</td>
-    <td class="s-namn"><a href="/huvudman/{{ r.id }}">{% if r.sort == "LARM" %}<span class="badge badge-fel">Larm</span> {{ r.skal }}{% else %}{{ r.sort_text }}{% endif %}</a></td>
+    <td class="s-namn"><span class="amne-prick {{ amne(r.sort) }}" aria-hidden="true"></span><a href="/huvudman/{{ r.id }}">{% if r.sort == "LARM" %}<span class="badge badge-fel">Larm</span> {{ r.skal }}{% else %}{{ r.sort_text }}{% endif %}</a></td>
     <td data-etikett="Ärende" class="nowrap">{{ r.arende_nr }}</td>
     <td data-etikett="Personer">{{ alias_lankar(r.personer, lankar=styrelsen) }}</td>
     <td data-etikett="Läge">{% if r.oppet %}Pågår{% else %}Avslutat {{ r.avslutat }}{% endif %}</td>
@@ -49,7 +61,7 @@ alla ärenden. Behöver {{ "du" if styrelsen else "styrelsen" }} veta mer: öppn
 {% endif %}
 </section>
 
-<section class="kort" aria-labelledby="klagomal-idag-rubrik" id="klagomal-idag">
+<section class="kort styr-del amne-klagomal" aria-labelledby="klagomal-idag-rubrik" id="klagomal-idag">
 <h2 id="klagomal-idag-rubrik"><span class="del-ikon">{{ ikon("chatt") }}</span>Klagomål till huvudmannen</h2>
 <p class="ledtext">Klagomål som kommer till huvudmannen eller styrelsen, gäller rektorn eller ledningen, eller gäller en
 allvarlig brist (skollagen 4 kap. 7–8 §§). Klagomål som rektorn tar hand om direkt kommer inte hit: {{ "du" if styrelsen else "styrelsen" }} ser antalet under <a href="/huvudman/statistik">Statistik</a>.</p>
@@ -57,8 +69,8 @@ allvarlig brist (skollagen 4 kap. 7–8 §§). Klagomål som rektorn tar hand om
 </section>
 
 {# Personuppgiftsincidenter (HA7, 2026-11-15): huvudmannen är personuppgiftsansvarig. Rubriken står inte här: den kan ha namn. #}
-<section class="kort" aria-labelledby="incidenter-rubrik" id="incidenter">
-<h2 id="incidenter-rubrik"><span class="del-ikon">{{ ikon("skold") }}</span>Personuppgiftsincidenter</h2>
+<section class="kort styr-del amne-incident" aria-labelledby="incidenter-rubrik" id="incidenter">
+<h2 id="incidenter-rubrik"><span class="del-ikon">{{ ikon("las") }}</span>Personuppgiftsincidenter</h2>
 <p class="ledtext">Huvudmannen är personuppgiftsansvarig. En incident ska anmälas till IMY inom 72 timmar, eller så skrivs
 det ner varför det inte behövs (dataskyddsförordningen artikel 33). Registratorn gör det; här ser {{ "du" if styrelsen else "styrelsen" }} att det blir gjort.</p>
 {% if incidenter %}

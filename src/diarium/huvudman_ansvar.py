@@ -367,22 +367,24 @@ def att_gora(conn):
         n = len(ut)
         if sista and sista["sort"] == "BEGARAN" and sista["svar_at"]:
             ut.append({"sort": "Bedöma", "text": "Rektorn har svarat: läs svaret och skriv din bedömning", "lank": lank + "#uppfoljning",
-                       "arende_nr": a["arende_nr"], "sedan": sista["svar_at"]})
+                       "arende_nr": a["arende_nr"], "sedan": sista["svar_at"], "amne": amne(a["sort"])})
         elif sista and sista["sort"] == "BEGARAN" and (sista["senast"] or "9999") < idag:
             ut.append({"sort": "Försenat", "text": f"Rektorn har inte svarat. Svaret skulle komma senast {sista['senast']}",
-                       "lank": lank + "#uppfoljning", "arende_nr": a["arende_nr"], "sedan": sista["senast"]})
+                       "lank": lank + "#uppfoljning", "arende_nr": a["arende_nr"], "sedan": sista["senast"],
+                       "amne": amne(a["sort"])})
         elif (a["status"] == "AVSLUTAD" and a["sort"] in BEDOMA_SORTER and not sista):
             # Bara tills styrelsen har gjort något: efter en bedömning (Räcker inte i ett avslutat ärende) stod raden
             # kvar (genomgången 2026-11-15).
             ut.append({"sort": "Bedöma", "text": "Ärendet är avslutat: skriv din bedömning", "lank": lank + "#uppfoljning",
-                       "arende_nr": a["arende_nr"], "sedan": a["skickad_at"]})
+                       "arende_nr": a["arende_nr"], "sedan": a["skickad_at"], "amne": amne(a["sort"])})
         if len(ut) == n and not a["sedd_at"]:  # inget annat att göra med anmälan: läs den
             ut.append({"sort": "Läsa", "text": "Läs anmälan" if a["sort"] != "LARM" else "Läs larmet", "lank": lank,
-                       "arende_nr": a["arende_nr"], "sedan": a["skickad_at"]})
+                       "arende_nr": a["arende_nr"], "sedan": a["skickad_at"], "amne": amne(a["sort"])})
     for i in incidenter(conn):
         if i["oppet"] and not i["imy_klar"]:
             ut.append({"sort": "Personuppgiftsincident", "text": f"IMY-steget är inte gjort: {i['tid']}",
-                       "lank": "/huvudman#incidenter", "arende_nr": i["arende_nr"], "sedan": i["inkom"]})
+                       "lank": "/huvudman#incidenter", "arende_nr": i["arende_nr"], "sedan": i["inkom"],
+                       "amne": amne("INCIDENT")})
     for k in conn.execute("SELECT a.id, a.arende_nr, a.oppnad_at FROM arende a WHERE a.typ = ? AND a.status <> 'AVSLUTAD' "
                           "ORDER BY a.id", (klagomal.TYP,)).fetchall():
         # Steget efter det senaste som är gjort: styrelsen kan ha beslutat utan ett tidigare steg (beslut B4).
@@ -392,7 +394,7 @@ def att_gora(conn):
         _n, text, vem = nasta[:3] if nasta else (None, None, None)
         if vem == "HUVUDMAN" and text:
             ut.append({"sort": "Klagomål", "text": text, "lank": f"/klagomal/{k['id']}", "arende_nr": k["arende_nr"],
-                       "sedan": k["oppnad_at"]})
+                       "sedan": k["oppnad_at"], "amne": amne("KLAGOMAL")})
     return ut
 
 
@@ -424,6 +426,16 @@ def incidenter(conn, antal=50):
     return ut
 
 
+# SU2, regel F7 (docs/plan/2026-11-14_utseende.md): ämnet för en sort, för färgen på styrelsens sidor (amne-*).
+AMNE = {"KRANKNING": "krankning", "FRANVARO": "franvaro", "LARM": "franvaro", "KLAGOMAL": "klagomal",
+        "KLAGOMAL_SKOLA": "klagomal", "INCIDENT": "incident", "BEGARAN_TF": "handlingar", "BEGARAN_GDPR": "handlingar"}
+
+
+def amne(kod):
+    """Klassen för ämnets färg (amne-krankning), eller tom text."""
+    return f"amne-{AMNE[kod]}" if kod in AMNE else ""
+
+
 # --- Sök för styrelsen (M10, docs/plan/2026-11-16_styrelsens_sidor.md, användaren 2026-11-16) ------------------------
 SOK_SORTER = {"KRANKNING": "Anmälan om kränkande behandling", "FRANVARO": "Anmälan om frånvaro", "LARM": "Larm",
               "KLAGOMAL": "Klagomål till huvudmannen", "ELEVARENDE": "Elevärende", "INCIDENT": "Personuppgiftsincident"}
@@ -450,7 +462,8 @@ def sok(conn, roll, q="", sort="", ar="", lage=""):
                       "personer": k.get("personer") or [], "oppet": k["status"] != "AVSLUTAD", "extra": k["vad"] or ""})
     klara, ovriga = eht_anonym.lista(conn, alias=alias)
     for e, lank in [(e, f"/elevarenden/{e['id']}") for e in klara] + [(e, None) for e in ovriga]:
-        rader.append({"sort": "ELEVARENDE", "text": f"{e['typ']}: {e['rubrik']}", "arende_nr": e["arende_nr"],
+        rader.append({"sort": "ELEVARENDE", "typ_kod": e.get("typ_kod"), "text": f"{e['typ']}: {e['rubrik']}",
+                      "arende_nr": e["arende_nr"],
                       "datum": e["inkom"], "lank": lank, "personer": e["personer"], "oppet": e["oppet"], "extra": ""})
     for i in incidenter(conn, antal=500):
         rader.append({"sort": "INCIDENT", "text": SOK_SORTER["INCIDENT"], "arende_nr": i["arende_nr"], "datum": i["inkom"],
@@ -459,6 +472,7 @@ def sok(conn, roll, q="", sort="", ar="", lage=""):
     ut = []
     for r in rader:
         r["sort_text"] = SOK_SORTER[r["sort"]]
+        r["amne"] = amne(r.get("typ_kod") or r["sort"])
         hela = " ".join([r["sort_text"], r["text"] or "", r["arende_nr"] or "", r["extra"],
                          " ".join(p["text"] for p in r["personer"])]).casefold()
         if (sort in SOK_SORTER and r["sort"] != sort) or (ar and not str(r["datum"] or "").startswith(str(ar))):

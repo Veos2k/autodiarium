@@ -1,0 +1,15 @@
+{# Styrelsens topp (SU1, docs/plan/2026-11-16_styrelsens_sidor.md): sidans namn, vad sidan är till för och de viktigaste
+   talen. Varje tal i ämnets färg (SU2, regel F7) och alltid med text (F5). Talen leder till rätt del på sidan. #}
+{% from "_ikoner.html" import ikon %}
+{% macro styr_topp(rubrik, rad, ikon_namn, tal=[]) %}
+<div class="styr-topp">
+<span class="styr-topp-bild" aria-hidden="true">{{ ikon(ikon_namn) }}</span>
+<p class="styr-topp-ovan">Styrelsen</p>
+<h1>{{ rubrik }}</h1>
+<p class="styr-topp-rad">{{ rad }}</p>
+{% if caller is defined %}{{ caller() }}{% endif %}
+{% if tal %}<ul class="styr-tal">
+{% for t in tal %}<li class="{{ t.amne or 'amne-ingen' }}{{ ' ' ~ t.klass if t.klass }}"><a href="{{ t.href }}"><span class="styr-tal-n">{{ t.n }}</span><span class="styr-tal-text">{{ t.text }}</span>{% if t.not %}<small class="styr-tal-not">{{ t.not }}</small>{% endif %}</a></li>
+{% endfor %}</ul>{% endif %}
+</div>
+{% endmacro %}

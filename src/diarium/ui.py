@@ -303,6 +303,14 @@ jinja_env.globals["klagomal_typer"] = KLAGOMAL_TYPER
 jinja_env.globals["klagomal_omraden"] = OMRADEN
 
 
+def _amne(kod):
+    from .huvudman_ansvar import amne
+    return amne(kod)
+
+
+jinja_env.globals["amne"] = _amne  # SU2: färgen för ett ämne på styrelsens sidor (regel F7)
+
+
 BEGARAN_STATUS = {"NY": "Öppen – samlar handlingar och prövar", "BESLUTAD": "Beslutad – ska skickas",
                   "EXPEDIERAD": "Klar", "MAKULERAD": "Ingen begäran – felregistrerad"}
 BEGARAN_STEG = {"NY": 2, "BESLUTAD": 4, "EXPEDIERAD": 5, "MAKULERAD": 5}
@@ -4041,7 +4049,10 @@ def register_ui_routes(app):
         if tema["mork"]:
             # Fasfärgerna i ljusare toner, så att texten syns på mörk bakgrund (WCAG 1.4.3).
             css += "--fas-in:#93c5fd;--fas-samla:#c4b5fd;--fas-prova:#fcd34d;--fas-skicka:#86efac;--fas-klar:#cbd5e1;\n"
-            css += "--idag:#fdba74;\n"  # Senast i dag (.bricka.idag), orange som syns på mörk bakgrund
+            css += "--idag:#fdba74;\n"
+            # Ämnesfärgerna på styrelsens sidor (SU2, regel F7), ljusare på mörk bakgrund.
+            css += ("--amne-krankning:#f472b6;--amne-klagomal:#2dd4bf;--amne-franvaro:#fb923c;--amne-uppfoljning:#a5b4fc;"
+                    "--amne-incident:#e879f9;--amne-handlingar:#7dd3fc;\n")  # Senast i dag (.bricka.idag), orange som syns på mörk bakgrund
         if tema.get("bild"):
             # --bild står still (arbetssidorna), --bild-levande rör sig (bara inloggningssidan).
             v = statisk_ver("teman/" + tema["bild"])

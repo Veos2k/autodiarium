@@ -44,6 +44,23 @@ en sammanställning av resten för att följa upp verksamheten.
 | ST11 | "Lagens steg i tid" heter **Klart inom tidsfristen**. Tabellerna säger Klart i tid, Klart för sent, Försenat och Pågår. |
 | ST12 | Varje del går att fälla ihop (`details`), med siffran och jämförelsen i raden. Varje del har ett diagram över de senaste 12 perioderna jämfört med året innan. Nyckeltalen har ett litet diagram. |
 
+## Andra omgången (användaren 2026-11-16, efter a2b39a0)
+
+Användaren: siffrorna i rutorna under diagrammen står inte i linje ("wrongly aligned"). Styrelsen möts mitt i månaden och
+inte alltid samma datum: det ska gå att välja ett eget datumintervall. Styrelsens sidor är tråkiga: de ska se bättre ut och
+ha färg på alla sidorna ("think like an ad").
+
+| # | Regel |
+|---|---|
+| ST13 | Rutorna med fakta (under diagrammen): talet överst och i linje i alla rutor, texten under. |
+| ST14 | **Egna datum**: Visa per har ett fjärde val, Egna datum, med Från och Till (till exempel från förra styrelsemötet till i dag). Jämförelsen är lika många dagar närmast före och samma datum året innan. Diagrammen visar de 12 senaste perioderna med samma längd. Pilarna flyttar intervallet lika många dagar. Till efter i dag blir i dag; Från efter Till byter plats. Längst fem år. Exporten heter `styrelsen-statistik-<från>_<till>`. |
+| SU1 | Styrelsens sidor har en egen topp: en färgad yta med sidans namn, en kort rad om vad sidan är till för och de viktigaste talen som färgade rutor som leder till rätt del (Idag, Sök och Statistik). Personer och Elevärenden har samma topp utan tal. |
+| SU2 | **Ämnesfärger** (regel F7 i `2026-11-14_utseende.md`): på styrelsens sidor har varje ämne en egen färg, samma på alla sidorna: kränkande behandling rosa, klagomål blågrönt, frånvaro och larm orange, styrelsens uppföljning indigo, personuppgiftsincidenter plommon, allmänna handlingar och registerutdrag himmelsblått. Färgen står på delens ikon, kanten, talet, diagrammet och etiketten i Sök. Alltid med text (F5). Statusfärgerna (F4) används som förut. |
+| SU3 | Statistiken: nyckeltalen som stora färgade kort i ämnets färg, diagrammen i ämnets färg (året innan i en ljusare ton). |
+| SU4 | Idag: Att göra som kort i ämnets färg; delarna med ämnets färg. Sök: sökrutan i toppen, etiketten för sort i ämnets färg. |
+
+Inga nya beroenden, ingen ny JavaScript. Ingen ändring av vad som visas eller vem som ser det.
+
 ## Läget
 
 - 2026-11-16: planen skriven.
@@ -54,3 +71,4 @@ en sammanställning av resten för att följa upp verksamheten.
   Test: `test_huvudman_statistik.py` (omskrivet), `test_klagomal_skola.py`, `test_huvudman_idag_sok.py`.
   Handböckerna för styrelsen, registratorn och rektorn.
 - 2026-11-16: committat a2b39a0 (full189: 1958 passed), driftsatt på demon. Live: styrelsens meny och Idag, Sök med träffar, statistiken med alla delar, PowerPoint går att ladda ner, rektorn får 403 på Sök och Statistik, registratorn ser båda typerna av klagomål och texten vid valet.
+- 2026-11-16: andra omgången (ST13, ST14, SU1–SU4) byggd. Egna datum i statistiken, talen i rutorna överst, styrelsens topp och ämnesfärger (F7) på Idag, Sök, Statistik, Personer och Elevärenden. Test: `tests/test_styrelsen_utseende.py`. full190: 1975 passed.

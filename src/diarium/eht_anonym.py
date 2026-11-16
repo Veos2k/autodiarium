@@ -303,7 +303,7 @@ def lista(conn, alias=False):
     klara, ovriga = [], []
     personer_i = arende_alias(conn, [r["id"] for r in rader]) if alias else {}
     for r in rader:
-        rad = {"id": r["id"], "arende_nr": r["arende_nr"], "typ": ARENDE_TYPER.get(r["typ"], r["typ"]),
+        rad = {"id": r["id"], "arende_nr": r["arende_nr"], "typ": ARENDE_TYPER.get(r["typ"], r["typ"]), "typ_kod": r["typ"],
                "inkom": (r["oppnad_at"] or "")[:10], "avslutad": (r["avslutad_at"] or "")[:10],
                "oppet": r["status"] == "OPPEN", "personer": personer_i.get(r["id"], [])}
         if r["anonymiserad_at"]:

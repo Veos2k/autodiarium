@@ -16,15 +16,30 @@ from . import eht_statistik as ES
 from .service import OMRADEN  # K11: vad klagomålet gäller
 
 STHLM = ZoneInfo("Europe/Stockholm")
-SKALOR = {"manad": "månad", "vecka": "vecka", "ar": "år"}
-FORRA = {"manad": "förra månaden", "vecka": "förra veckan", "ar": "förra året"}
-DEN_HAR = {"manad": "den här månaden", "vecka": "den här veckan", "ar": "det här året"}
+SKALOR = {"manad": "månad", "vecka": "vecka", "ar": "år", "intervall": "egna datum"}
+FORRA = {"manad": "förra månaden", "vecka": "förra veckan", "ar": "förra året", "intervall": "perioden innan"}
+DEN_HAR = {"manad": "den här månaden", "vecka": "den här veckan", "ar": "det här året", "intervall": "fram till i dag"}
+# ST14: egna datum (användaren 2026-11-16: styrelsen möts mitt i månaden, inte alltid samma datum). Längst fem år.
+LANGST_DAGAR = 5 * 365 + 1
+# SU2, regel F7 (docs/plan/2026-11-14_utseende.md): en färg per ämne på styrelsens sidor. Samma som --amne-* i app.css.
+AMNE_FARG = {"krankning": "#db2777", "klagomal": "#0d9488", "franvaro": "#ea580c", "uppfoljning": "#4f46e5",
+             "incident": "#a21caf", "handlingar": "#0369a1"}
+
+
+def _ljusare(hex_, andel=.45):
+    """Ämnets färg blandad med vitt: den andra serien i ett diagram (året innan, till skolan)."""
+    r, g, b = (int(hex_[i:i + 2], 16) for i in (1, 3, 5))
+    return "#" + "".join(f"{round(v * andel + 255 * (1 - andel)):02x}" for v in (r, g, b))
+
+
+def palett(amne):
+    return [AMNE_FARG[amne], _ljusare(AMNE_FARG[amne])]
 MANADER = ("januari", "februari", "mars", "april", "maj", "juni", "juli", "augusti", "september", "oktober", "november",
            "december")
 BEDOMNING_KORT = {"RACKER": "Räcker", "RACKER_INTE": "Räcker inte", "BRIST": "Brist i verksamheten"}
 KANAL_ORDNING = ("E-post", "Brev", "Webbformulär", "Telefon", "Möte", "")
 STATUS_TEXT = (("i_tid", "Klart i tid"), ("sent", "Klart för sent"), ("forsenad", "Försenat"), ("pagar", "Pågår"))
-ANTAL_STAPLAR = {"manad": 12, "vecka": 12, "ar": 6}
+ANTAL_STAPLAR = {"manad": 12, "vecka": 12, "ar": 6, "intervall": 12}
 # Jämförelsetabellen (ST9), det viktigaste först: (rubrik, nyckel i _matt).
 JAMFOR = (("Anmälda kränkningar", "kr_anm"), ("Ärenden om kränkande behandling", "kr_nya"),
           ("Klagomål till huvudmannen", "kl_h"), ("Klagomål till skolan", "kl_s"),
@@ -100,6 +115,8 @@ def ar_innan(skala, fran):
 
 
 def kod(skala, fran):
+    if skala == "intervall":
+        return fran.isoformat()
     if skala == "vecka":
         y, w, _ = fran.isocalendar()
         return f"{y}-W{w:02d}"
@@ -150,6 +167,48 @@ def valj_period(skala, period, idag):
     if d > idag:
         d = idag
     return period_for(skala, d)[0]
+
+
+def kort_datum(d, ar=True):
+    return f"{d.day} {MANADER[d.month - 1][:3]}" + (f" {d.year}" if ar else "")
+
+
+def intervall_namn(fran, till):
+    """15 okt–16 nov 2026, eller 15 dec 2025–16 jan 2026."""
+    if fran == till:
+        return kort_datum(fran)
+    return f"{kort_datum(fran, fran.year != till.year)}–{kort_datum(till)}"
+
+
+def ett_ar_innan(d):
+    try:
+        return d.replace(year=d.year - 1)
+    except ValueError:  # 29 februari
+        return d.replace(year=d.year - 1, day=28)
+
+
+def valj_intervall(qp, idag):
+    """ST14: (från, till) ur adressen. Till efter i dag blir i dag, Från efter Till byter plats, längst fem år.
+    Saknas båda: perioden i adressen (den man kom från) eller de senaste 30 dagarna. Fel datum: None."""
+    fran, till = qp.get("fran"), qp.get("till")
+    if not fran and not till:
+        t = _tolka(qp.get("period"))
+        f, s = (t[0], min(t[1], idag)) if t and t[0] <= idag else (idag - timedelta(days=29), idag)
+        return f, s
+    try:
+        f, s = date.fromisoformat(str(fran or till)), date.fromisoformat(str(till or fran))
+    except ValueError:
+        return None
+    f, s = min(f, idag), min(s, idag)
+    if f > s:
+        f, s = s, f
+    return max(f, s - timedelta(days=LANGST_DAGAR - 1)), s
+
+
+def intervall_perioder(fran, till):
+    """ST14: intervallet, lika många dagar närmast före och samma datum året innan."""
+    n = (till - fran).days + 1
+    return [(fran, till), (fran - timedelta(days=n), fran - timedelta(days=1)), (ett_ar_innan(fran), ett_ar_innan(till))]
 
 
 def fonster(skala, fran, idag):
@@ -293,31 +352,46 @@ def _tidsfrister(conn, D, fran, till, idag):
             "forsenade": sum(r["forsenad"] for r in alla), "kr": kr}
 
 
-def _serie(D, skala, fran, idag, nycklar):
-    """ST12: de senaste perioderna fram till och med den valda, och samma perioder året innan."""
+def _serie(D, skala, fran, idag, nycklar, till=None):
+    """ST12: de senaste perioderna fram till och med den valda, och samma perioder året innan. Egna datum (ST14): de
+    senaste perioderna med samma längd."""
     n = ANTAL_STAPLAR[skala]
-    starter = [flytta(skala, fran, -k) for k in range(n - 1, -1, -1)]
-    labels = [kod(skala, s) for s in starter]
+    if skala == "intervall":
+        d = (till - fran).days + 1
+        fonstren = [(fran - timedelta(days=d * k), till - timedelta(days=d * k)) for k in range(n - 1, -1, -1)]
+        labels = [kort_datum(f, False) for f, _ in fonstren]
+        fjol = [(ett_ar_innan(f), ett_ar_innan(t)) for f, t in fonstren]
+    else:
+        starter = [flytta(skala, fran, -k) for k in range(n - 1, -1, -1)]
+        labels = [kod(skala, s) for s in starter]
+        fonstren = [fonster(skala, s, idag) for s in starter]
+        fjol = [period_for(skala, ar_innan(skala, s)) if skala != "ar" else None for s in starter]
     nu = {k: [] for k in nycklar}
     fore = {k: [] for k in nycklar}
-    for s in starter:
-        a = _matt(D, *fonster(skala, s, idag))
-        b = _matt(D, *period_for(skala, ar_innan(skala, s))) if skala != "ar" else {}
+    for fn, fj in zip(fonstren, fjol):
+        a = _matt(D, *fn)
+        b = _matt(D, *fj) if fj else {}
         for k in nycklar:
             nu[k].append(a[k])
             fore[k].append(b.get(k, 0))
     return labels, nu, fore
 
 
-def berakna(conn, skala, fran, idag):
-    """Alla mått för perioden som börjar fran, föregående period och samma period året innan."""
+def berakna(conn, skala, fran, idag, till=None):
+    """Alla mått för perioden som börjar fran, föregående period och samma period året innan. Egna datum (ST14):
+    fran och till."""
     D = _data(conn)
-    f, t = fonster(skala, fran, idag)
-    perioder = [(f, t), jamfor_fonster(skala, f, t, flytta(skala, f, -1), idag),
-                jamfor_fonster(skala, f, t, ar_innan(skala, f), idag)]
+    if skala == "intervall":
+        perioder = intervall_perioder(fran, till)
+        f, t = perioder[0]
+    else:
+        f, t = fonster(skala, fran, idag)
+        perioder = [(f, t), jamfor_fonster(skala, f, t, flytta(skala, f, -1), idag),
+                    jamfor_fonster(skala, f, t, ar_innan(skala, f), idag)]
     matt = [_matt(D, a, b) for a, b in perioder]
     tider = [_tidsfrister(conn, D, a, b, idag) for a, b in perioder]
-    labels, nu, fore = _serie(D, skala, f, idag, ("kr_anm", "kl_h", "kl_s", "fr", "larm", "inc", "tf", "gdpr", "lasta"))
+    labels, nu, fore = _serie(D, skala, f, idag, ("kr_anm", "kl_h", "kl_s", "fr", "larm", "inc", "tf", "gdpr", "lasta"),
+                              till=t)
 
     anm = [r for r in D["anm"] if _i(r["skickad_at"], f, t)]
     ids = {r["id"] for r in anm}
@@ -429,11 +503,11 @@ def gnista(varden, titel):
         hh = max(2, (h - 2) * v / top) if v else 1
         staplar.append(f'<rect x="{i * (bw + gap):.1f}" y="{h - hh:.1f}" width="{bw:.1f}" height="{hh:.1f}" rx="1" '
                        f'class="{"gnista-nu" if i == n - 1 else "gnista-fore"}"><title>{v}</title></rect>')
-    return (f'<svg class="gnista" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img" aria-label="{escape(titel)}">'
+    return (f'<svg class="gnista" viewBox="0 0 {w} {h}" width="{w}" height="{h}" preserveAspectRatio="none" role="img" aria-label="{escape(titel)}">'
             + "".join(staplar) + "</svg>")
 
 
-SNABBVAL_SKALA = (("manad", "Månad"), ("vecka", "Vecka"), ("ar", "År"))
+SNABBVAL_SKALA = (("manad", "Månad"), ("vecka", "Vecka"), ("ar", "År"), ("intervall", "Egna datum"))
 
 
 def vy(conn, qp, idag):
@@ -443,44 +517,75 @@ def vy(conn, qp, idag):
     skala = qp.get("skala", "manad")
     if skala not in SKALOR:
         skala = "manad"
-    fran = valj_period(skala, qp.get("period"), idag)
-    s = berakna(conn, skala, fran, idag)
+    intervall = valj_intervall(qp, idag) if skala == "intervall" else None
+    if skala == "intervall" and not intervall:
+        skala = "manad"  # fel datum: den här månaden
+    if skala == "intervall":
+        fran, till = intervall
+        s = berakna(conn, skala, fran, idag, till)
+    else:
+        fran = valj_period(skala, qp.get("period"), idag)
+        s = berakna(conn, skala, fran, idag)
     (f, t), (bf, bt), (xf, xt) = s["perioder"]
 
     def not_(start, slut):
         """Pågår perioden: vilka dagar som jämförs, till exempel 1–16 nov."""
-        if slut >= period_for(skala, start)[1]:
+        if skala == "intervall" or slut >= period_for(skala, start)[1]:
             return ""
         return f"{start.day} {MANADER[start.month - 1][:3]}–{slut.day} {MANADER[slut.month - 1][:3]}" \
             if start.month != slut.month else f"{start.day}–{slut.day} {MANADER[slut.month - 1][:3]}"
-    kol = [namn(skala, f), namn(skala, bf), namn(skala, xf)]
+    if skala == "intervall":
+        dagar = (t - f).days + 1
+        kol = [intervall_namn(f, t), intervall_namn(bf, bt), intervall_namn(xf, xt)]
+
+        def lank(start, slut=None):
+            slut = slut or start + timedelta(days=dagar - 1)
+            return "/huvudman/statistik?" + urlencode([("skala", skala), ("fran", start.isoformat()),
+                                                       ("till", min(slut, idag).isoformat())])
+        fore_lank, fore_namn = lank(bf, bt), intervall_namn(bf, bt)
+        nasta_f = t + timedelta(days=1)
+        nasta_t = min(t + timedelta(days=dagar), idag)
+        nasta_lank = lank(nasta_f, nasta_t) if t < idag else None
+        nasta_namn = intervall_namn(nasta_f, nasta_t)
+        qs = urlencode([("skala", skala), ("fran", f.isoformat()), ("till", t.isoformat())])
+        period, nu_lank, pagar = f"{f.isoformat()}_{t.isoformat()}", None, False
+        lbl_nu = f"De senaste 12 perioderna med {dagar} {'dag' if dagar == 1 else 'dagar'}"
+    else:
+        kol = [namn(skala, f), namn(skala, bf), namn(skala, xf)]
+
+        def lank(start):
+            return "/huvudman/statistik?" + urlencode([("skala", skala), ("period", kod(skala, start))])
+        fore_start, nasta_start = flytta(skala, f, -1), flytta(skala, f, 1)
+        fore_lank, fore_namn = lank(fore_start), namn(skala, fore_start)
+        nasta_lank, nasta_namn = (lank(nasta_start) if nasta_start <= idag else None), namn(skala, nasta_start)
+        qs = urlencode([("skala", skala), ("period", kod(skala, f))])
+        period, pagar = kod(skala, f), t < period_for(skala, f)[1]
+        nu_lank = lank(idag) if f != period_for(skala, idag)[0] else None
+        lbl_nu = "Senaste " + {"manad": "12 månaderna", "vecka": "12 veckorna", "ar": "6 åren"}[skala]
     kol_not = [not_(f, t), not_(bf, bt), not_(xf, xt)]
-    fore_start, nasta_start = flytta(skala, f, -1), flytta(skala, f, 1)
-    lank = lambda start: "/huvudman/statistik?" + urlencode([("skala", skala), ("period", kod(skala, start))])
-    lbl_nu = "Senaste " + {"manad": "12 månaderna", "vecka": "12 veckorna", "ar": "6 åren"}[skala]
     lbl_fore = "Samma period året innan"
 
-    def dia(nycklar, titel, namn_=None, jamfor=True):
+    def dia(nycklar, titel, amne, namn_=None, jamfor=True):
         serier = [(namn_[i] if namn_ else lbl_nu, s["nu"][k]) for i, k in enumerate(nycklar)]
         if jamfor and skala != "ar" and len(nycklar) == 1:
             serier.append((lbl_fore, s["fore"][nycklar[0]]))
-        return stapel(serier, s["labels"], titel, staplad=not jamfor and len(nycklar) > 1, rubrik=False, bredd=900)
+        return stapel(serier, s["labels"], titel, staplad=not jamfor and len(nycklar) > 1, rubrik=False, bredd=900,
+                      palette=palett(amne))
     sum_ = lambda k: [a + b for a, b in zip(s["nu"][k[0]], s["nu"][k[1]])]
+    period_namn = kol[0] if skala == "intervall" else namn(skala, f)
     c = {
-        "s": s, "skala": skala, "skala_namn": SKALOR[skala], "period": kod(skala, f), "period_namn": namn(skala, f),
-        "fran": f.isoformat(), "till": t.isoformat(), "kol": kol, "kol_not": kol_not, "forra": FORRA[skala], "den_har": DEN_HAR[skala],
-        "pagar": t < period_for(skala, f)[1],
-        "qs": urlencode([("skala", skala), ("period", kod(skala, f))]),
-        "fore_lank": lank(fore_start), "fore_namn": namn(skala, fore_start),
-        "nasta_lank": lank(nasta_start) if nasta_start <= idag else None, "nasta_namn": namn(skala, nasta_start),
-        "nu_lank": lank(idag) if f != period_for(skala, idag)[0] else None,
-        "skalor": [(k, n, "/huvudman/statistik?" + urlencode([("skala", k), ("period", kod(skala, f))]))
+        "s": s, "skala": skala, "skala_namn": SKALOR[skala], "period": period, "period_namn": period_namn,
+        "fran": f.isoformat(), "till": t.isoformat(), "kol": kol, "kol_not": kol_not, "forra": FORRA[skala],
+        "den_har": DEN_HAR[skala], "pagar": pagar, "qs": qs, "dagar": (t - f).days + 1,
+        "fore_lank": fore_lank, "fore_namn": fore_namn, "nasta_lank": nasta_lank, "nasta_namn": nasta_namn,
+        "nu_lank": nu_lank,
+        "skalor": [(k, n, "/huvudman/statistik?" + urlencode([("skala", k), ("period", t.isoformat())]))
                    for k, n in SNABBVAL_SKALA],
-        "d_kr": dia(("kr_anm",), "Anmälda kränkningar"),
-        "d_kl": dia(("kl_h", "kl_s"), "Klagomål", ("Till huvudmannen", "Till skolan"), jamfor=False),
-        "d_fr": dia(("fr", "larm"), "Frånvaro och larm", ("Frånvaro", "Larm"), jamfor=False),
-        "d_inc": dia(("inc",), "Personuppgiftsincidenter"),
-        "d_ha": dia(("tf", "gdpr"), "Begäran", ("Allmänna handlingar", "Registerutdrag"), jamfor=False),
+        "d_kr": dia(("kr_anm",), "Anmälda kränkningar", "krankning"),
+        "d_kl": dia(("kl_h", "kl_s"), "Klagomål", "klagomal", ("Till huvudmannen", "Till skolan"), jamfor=False),
+        "d_fr": dia(("fr", "larm"), "Frånvaro och larm", "franvaro", ("Frånvaro", "Larm"), jamfor=False),
+        "d_inc": dia(("inc",), "Personuppgiftsincidenter", "incident"),
+        "d_ha": dia(("tf", "gdpr"), "Begäran", "handlingar", ("Allmänna handlingar", "Registerutdrag"), jamfor=False),
         "d_utfall": ring([x for x in s["kl"]["utfall"] if x[1]], "Klagomålens beslut"),
         "d_omrade": ring([(n, a + b) for n, a, b in s["kl"]["omraden"] if a + b], "Vad klagomålen gäller"),
         "d_bedom": ring(s["anm"]["bedomningar"], "Styrelsens bedömningar"),
@@ -489,7 +594,7 @@ def vy(conn, qp, idag):
     # Styrelsens läsning: alla anmälningar och larm, och hur många av dem styrelsen har läst.
     c["d_upp"] = stapel([("Anmälningar och larm", [a + b for a, b in zip(sum_(("kr_anm", "fr")), s["nu"]["larm"])]),
                          ("Lästa av styrelsen", s["nu"]["lasta"])], s["labels"], "Styrelsens läsning", rubrik=False,
-                        bredd=900)
+                        bredd=900, palette=palett("uppfoljning"))
     c["sammanfattning"] = sammanfattning(c)
     c["nyckeltal"] = nyckeltal(c)
     a, b, x = s["matt"]

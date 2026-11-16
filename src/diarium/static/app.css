@@ -2980,13 +2980,125 @@ details.installning.resultat-ok { background: color-mix(in srgb, var(--ok) 6%, v
 .styr-jamfor-andel { border-top: 2px solid var(--border-strong); }
 .styr-fakta { display: grid; gap: .6rem; margin: 0 0 1rem;
   grid-template-columns: repeat(auto-fill, minmax(min(9rem, 100%), 1fr)); }
-.styr-fakta > div { margin: 0; padding: .55rem .75rem; border-radius: calc(var(--radie) * .7);
-  background: var(--surface-2); display: flex; flex-direction: column-reverse; gap: .1rem; }
-.styr-fakta dt { font-size: .85rem; color: var(--muted); margin: 0; }
-.styr-fakta dd { margin: 0; font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.styr-fakta > div { margin: 0; padding: .6rem .8rem .7rem; border-radius: calc(var(--radie) * .7);
+  background: var(--surface-2); display: flex; flex-direction: column; justify-content: flex-start; gap: .15rem; }
+.styr-fakta dt { font-size: .85rem; color: var(--muted); margin: 0; line-height: 1.35; }
+/* ST13: talet överst i alla rutor, i linje, oavsett hur lång texten under är. */
+.styr-fakta dd { order: -1; margin: 0; font-size: 1.5rem; font-weight: 750; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .styr-tid td { font-variant-numeric: tabular-nums; }
 .styr-tid { margin-top: .25rem; }
 .klagomal-val { margin: 0 0 .6rem; line-height: 1.5; }
+
+/* Styrelsens sidor, andra omgången (docs/plan/2026-11-16_styrelsens_sidor.md SU1–SU4, regel F7 i 2026-11-14_utseende.md).
+   En färg per ämne, samma på alla styrelsens sidor. Ljusare toner i mörka teman kommer från /tema.css. */
+:root { --amne-krankning: #db2777; --amne-klagomal: #0d9488; --amne-franvaro: #ea580c; --amne-uppfoljning: #4f46e5;
+  --amne-incident: #a21caf; --amne-handlingar: #0369a1; }
+.styr-del, .amne-ingen { --amne: #64748b; }
+.amne-krankning { --amne: var(--amne-krankning); }
+.amne-klagomal { --amne: var(--amne-klagomal); }
+.amne-klagomal-skola { --amne: color-mix(in srgb, var(--amne-klagomal) 60%, #fff); }
+.amne-franvaro { --amne: var(--amne-franvaro); }
+.amne-uppfoljning { --amne: var(--amne-uppfoljning); }
+.amne-incident { --amne: var(--amne-incident); }
+.amne-handlingar { --amne: var(--amne-handlingar); }
+.amne-blandat { --amne: var(--amne-krankning); --amne-2: var(--amne-franvaro); }
+.amne-tid { --amne: #94a3b8; }
+
+/* SU1: toppen. En färgad yta med sidans namn, en kort rad och talen. Samma på alla teman (vit text på mörk yta). */
+.styr-topp { position: relative; isolation: isolate; overflow: hidden; color: #fff; margin: -1rem 0 1.75rem;
+  padding: clamp(1.25rem, .9rem + 1.6vw, 2.25rem); border-radius: calc(var(--radie) * 1.6);
+  background:
+    radial-gradient(ellipse 55% 85% at 100% 0%, rgba(219, 39, 119, .55), transparent 62%),
+    radial-gradient(ellipse 45% 75% at 0% 100%, rgba(13, 148, 136, .55), transparent 62%),
+    radial-gradient(ellipse 35% 55% at 55% 115%, rgba(234, 88, 12, .35), transparent 65%),
+    linear-gradient(135deg, #1e1b4b 0%, #312e81 52%, #1e3a8a 100%);
+  box-shadow: 0 22px 44px -18px rgba(30, 27, 75, .55); }
+.styr-topp-bild { position: absolute; right: -1.75rem; top: -2rem; z-index: -1; opacity: .13; color: #fff; pointer-events: none; }
+.styr-topp-bild .ikon-svg { width: 14rem; height: 14rem; stroke-width: 1.1; }
+.styr-topp-ovan { margin: 0 0 .3rem; font-size: .78rem; font-weight: 750; letter-spacing: .14em; text-transform: uppercase;
+  color: rgba(255, 255, 255, .72); }
+.styr-topp h1 { color: #fff; margin: 0 0 .45rem; max-width: none; font-size: clamp(2rem, 1.35rem + 2.2vw, 3.1rem);
+  font-weight: 800; letter-spacing: -.03em; line-height: 1.04; }
+.styr-topp-rad { margin: 0 0 1.35rem; max-width: 64ch; color: rgba(255, 255, 255, .86); font-size: 1.05rem; line-height: 1.5; }
+.styr-topp a { color: #fff; }
+.styr-topp label, .styr-topp .form-row > label { color: #fff; }
+.styr-topp small, .styr-topp .stat-ladda, .styr-topp .styr-tips { color: rgba(255, 255, 255, .8); }
+.styr-topp .stat-ladda .ikon-svg { width: 18px; height: 18px; vertical-align: -3px; }
+.styr-topp .styr-bladdra a { padding: .3rem .75rem; border-radius: 999px; background: rgba(255, 255, 255, .12);
+  border: 1px solid rgba(255, 255, 255, .22); text-decoration: none; }
+.styr-topp .styr-bladdra a:hover { background: rgba(255, 255, 255, .22); }
+.styr-period { margin: 0 0 .9rem; font-size: clamp(1.2rem, 1rem + .8vw, 1.6rem); font-weight: 750; letter-spacing: -.01em; }
+.styr-period small { font-size: .95rem; font-weight: 500; }
+.styr-urval .stat-urval { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: end; }
+.styr-urval .form-row { margin: 0; }
+.styr-visa button { background: #fff; color: #1e1b4b; }
+.styr-tips { margin: .5rem 0 0; font-size: .9rem; }
+
+/* Talen i toppen: glasrutor med ämnets färg överst och på talet. */
+.styr-tal { list-style: none; margin: 1.25rem 0 0; padding: 0; display: grid; gap: .8rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(11.5rem, 100%), 1fr)); }
+.styr-tal > li, .styr-tal > li.kpi-kort { margin: 0; padding: 0; border: 0; background: none; box-shadow: none;
+  --amne-ljus: color-mix(in srgb, var(--amne) 48%, #fff); }
+.styr-tal > li.amne-ingen, .styr-tal > li.amne-tid { --amne-ljus: #fff; }
+.styr-tal a { position: relative; display: flex; flex-direction: column; gap: .2rem; height: 100%; box-sizing: border-box;
+  padding: 1.05rem 1.1rem .95rem; border-radius: calc(var(--radie) * 1.1); overflow: hidden; color: #fff; text-decoration: none;
+  background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .2);
+  transition: transform .15s ease, background-color .15s ease, box-shadow .15s ease; }
+.styr-tal a::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 5px;
+  background: linear-gradient(90deg, var(--amne-ljus), color-mix(in srgb, var(--amne-2, var(--amne)) 48%, #fff)); }
+.styr-tal > li.amne-ingen a::before, .styr-tal > li.amne-tid a::before { background: rgba(255, 255, 255, .7); }
+.styr-tal a:hover { transform: translateY(-3px); background: rgba(255, 255, 255, .17); box-shadow: 0 12px 24px -12px rgba(0, 0, 0, .5); }
+.styr-tal a:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.styr-tal-n { font-size: clamp(2.1rem, 1.6rem + 1.6vw, 2.9rem); font-weight: 800; line-height: 1; letter-spacing: -.02em;
+  color: var(--amne-ljus); font-variant-numeric: tabular-nums; }
+.styr-tal-text { font-weight: 650; line-height: 1.3; color: #fff; }
+.styr-tal-not, .styr-tal .kpi-text { color: rgba(255, 255, 255, .74); font-size: .82rem; line-height: 1.35; }
+.styr-tal > li.vald a { background: #fff; color: #0f172a; box-shadow: 0 10px 24px -10px rgba(0, 0, 0, .5); }
+.styr-tal > li.vald .styr-tal-text { color: #0f172a; }
+.styr-tal > li.vald .styr-tal-n { color: var(--amne); }
+.styr-tal > li.kpi-varning a { border-color: color-mix(in srgb, var(--danger) 60%, #fff); }
+.styr-tal > li.kpi-varning .styr-tal-n { color: color-mix(in srgb, var(--danger) 40%, #fff); }
+.styr-tal .styr-gnista, .styr-tal .styr-andel { display: block; margin-top: auto; padding-top: .6rem; }
+.styr-tal .gnista { max-width: 100%; width: 100%; height: 2.2rem; }
+.styr-tal .gnista-fore { fill: rgba(255, 255, 255, .28); }
+.styr-tal .gnista-nu { fill: var(--amne-ljus); }
+.styr-tal meter { width: 100%; }
+@media (prefers-reduced-motion: reduce) { .styr-tal a { transition: none; } .styr-tal a:hover { transform: none; } }
+@media (max-width: 600px) {
+  .styr-tal, .styr-sok ~ .styr-tal { grid-template-columns: 1fr 1fr; gap: .55rem; }
+  .styr-tal a { padding: .8rem .8rem .75rem; }
+  .styr-tal-n { font-size: 1.9rem; }
+  .styr-topp-rad { font-size: .98rem; }
+}
+
+/* Sök i toppen: en stor sökrad. */
+.styr-sok { margin: 0; }
+.styr-sok #sok-q { font-size: 1.15rem; padding: .85rem 1.1rem; border-radius: 999px; width: 100%; max-width: 40rem;
+  border: 0; box-shadow: 0 10px 28px -12px rgba(0, 0, 0, .55); }
+.styr-sok .stat-urval { display: flex; flex-wrap: wrap; gap: .5rem 1rem; margin-top: .75rem; }
+.styr-sok .knapprad button { background: #fff; color: #1e1b4b; }
+.styr-sok ~ .styr-tal { grid-template-columns: repeat(auto-fit, minmax(min(8.5rem, 100%), 1fr)); }
+
+/* SU2: delarna i ämnets färg: ett band överst, ikonen, talet, rutorna. */
+.styr-del { --ton: var(--amne); }
+details.kort.styr-del > summary { box-shadow: inset 0 5px 0 var(--amne); border-radius: var(--radie) var(--radie) 0 0; }
+.kort.styr-del { background: linear-gradient(90deg, var(--amne), var(--amne-2, var(--amne))) top / 100% 5px no-repeat, var(--surface); }
+.styr-del > h2 .del-ikon, .styr-del > summary .del-ikon { background: color-mix(in srgb, var(--amne) 15%, var(--surface)) !important;
+  color: var(--amne) !important; }
+.styr-del .stat-del-tal { color: var(--amne); }
+.styr-del .styr-fakta > div { background: color-mix(in srgb, var(--amne) 7%, var(--surface)); box-shadow: inset 3px 0 0 var(--amne); }
+.styr-del .styr-fakta dd { color: color-mix(in srgb, var(--amne) 75%, var(--text)); }
+.amne-etikett { background: color-mix(in srgb, var(--amne, #64748b) 13%, var(--surface)) !important;
+  color: color-mix(in srgb, var(--amne, #64748b) 72%, var(--text)) !important;
+  border: 1px solid color-mix(in srgb, var(--amne, #64748b) 35%, transparent) !important; }
+.amne-prick { display: inline-block; width: .65rem; height: .65rem; margin-right: .45rem; border-radius: 50%;
+  background: var(--amne, #64748b); vertical-align: .05rem; }
+ul#huvudman-att-gora { list-style: none; padding: 0; margin: 0; display: grid; gap: .5rem; }
+ul#huvudman-att-gora > li { margin: 0; padding: .6rem .85rem; border-radius: calc(var(--radie) * .7);
+  background: color-mix(in srgb, var(--amne) 6%, var(--surface)); border: 1px solid color-mix(in srgb, var(--amne) 22%, var(--border));
+  border-left: 5px solid var(--amne); }
+ul#huvudman-att-gora > li a { font-weight: 600; }
+.att-gora-nr { color: var(--muted); font-size: .9rem; white-space: nowrap; }
 
 /* Utseende på hela webbplatsen (användaren 2026-11-14, docs/plan/2026-11-14_utseende.md, regler F1–F6).
    --ton är delens färg: färgen för delens steg (--fas-farg), annars textens färg (en del utan steg är grå, F2).

@@ -1313,13 +1313,23 @@ def register(app):
         lage = lage if lage in huvudman_ansvar.SOK_LAGE else ""
         conn = get_db()
         try:
-            traffar = huvudman_ansvar.sok(conn, user["roll"], q=q, sort=sort, ar=ar, lage=lage)
+            alla = huvudman_ansvar.sok(conn, user["roll"], q=q, ar=ar, lage=lage)
         finally:
             conn.close()
+        traffar = [r for r in alla if not sort or r["sort"] == sort]
+        from urllib.parse import urlencode
+        # SU1: antalet träffar per sort i toppen, i ämnets färg. Ett tal leder till listan med bara den sorten.
+        kort = {"KRANKNING": "Kränkningar", "FRANVARO": "Frånvaro", "LARM": "Larm", "KLAGOMAL": "Klagomål",
+                "ELEVARENDE": "Elevärenden", "INCIDENT": "Incidenter"}
+        tal = [{"n": sum(1 for r in alla if r["sort"] == k), "text": kort.get(k, t), "amne": huvudman_ansvar.amne(k),
+                "klass": "vald" if sort == k else "",
+                "href": "/huvudman/sok?" + urlencode([(a, v) for a, v in (("q", q), ("sort", "" if sort == k else k),
+                                                                          ("ar", ar), ("lage", lage)) if v])
+                        + "#sok-resultat"} for k, t in huvudman_ansvar.SOK_SORTER.items()]
         nu = stockholm_now().year
         html = render_template("huvudman_sok.html", {
             "active": "huvudman-sok", "user": user, "traffar": traffar, "q": q, "sort": sort, "ar": ar, "lage": lage,
-            "sorter": huvudman_ansvar.SOK_SORTER, "lagen": huvudman_ansvar.SOK_LAGE,
+            "sorter": huvudman_ansvar.SOK_SORTER, "lagen": huvudman_ansvar.SOK_LAGE, "tal": tal,
             "ar_val": [str(a) for a in range(nu, nu - 6, -1)]})
         return Response(html, media_type="text/html")
 

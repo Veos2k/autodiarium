@@ -71,8 +71,10 @@ Fick du klagomålet på papper eller i ett samtal: lämna eller berätta det fö
 
 Under **Statistik** ser du siffrorna som styrelsen följer upp, till exempel på styrelsemötet. Standard är den här månaden. Det viktigaste står först: kränkande behandling och klagomålen.
 
-- **Välj period** med *Visa per*: månad, vecka eller år. Med pilarna går du till förra eller nästa period.
-- **Jämförelsen** visar varje siffra för perioden, för förra månaden och för samma månad året innan. Har perioden inte tagit slut än jämförs lika många dagar.
+- **Välj period** med *Visa per*: månad, vecka, år eller **egna datum**. Med pilarna går du till förra eller nästa period.
+- **Egna datum**: välj *Från* och *Till* och klicka på *Visa*. Till exempel från förra styrelsemötet till i dag. Jämförelsen gäller lika många dagar närmast före, och samma datum året innan. Pilarna flyttar lika många dagar.
+- **Jämförelsen** visar varje siffra för perioden, för perioden innan (till exempel förra månaden) och för samma period året innan. Har perioden inte tagit slut än jämförs lika många dagar.
+- **Talen överst** leder till sin del. Varje ämne har en egen färg, samma på alla dina sidor: kränkande behandling rosa, klagomål blågrönt, frånvaro och larm orange, styrelsens uppföljning indigo, personuppgiftsincidenter lila och begäran om handlingar blå.
 - **Klart inom tidsfristen** är andelen steg med en sista dag som blev klara i tid. Det gäller till exempel rektorns anmälan och utredning när en elev har blivit kränkt, rektorns redovisning till styrelsen och svaret på en begäran om handlingar. *Försenat* är steg som inte är klara fast sista dagen har passerat.
 - **Fäll ihop eller ut** en del genom att klicka på rubriken. Siffran och jämförelsen står kvar i rubriken.
 - **Ladda ner** allt som visas, som PowerPoint till styrelsemötet, eller som PDF eller Excel.

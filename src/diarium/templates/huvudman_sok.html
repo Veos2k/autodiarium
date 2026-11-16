@@ -3,11 +3,14 @@
 {% from "_alias.html" import alias_lankar %}
 {% block title %}Sök - Autodiarium{% endblock %}
 {% block heading %}Sök{% endblock %}
+{% from "_styr_topp.html" import styr_topp %}
+{% set visar_rubrik = false %}
 {% block content %}
 {# Sök för styrelsen (M10, docs/plan/2026-11-16_styrelsens_sidor.md): bara det styrelsen redan ser på sina sidor, med
    samma tvättade text och alias. Inga handlingar och inga namn. #}
 {% set styrelsen = user.roll == "HUVUDMAN" %}
-<form method="get" action="/huvudman/sok" class="kort sok-form" role="search" aria-label="Sök bland styrelsens ärenden">
+{% call styr_topp("Sök", "Allt som styrelsen ser: anmälningar, larm, klagomål, elevärenden och incidenter. Utan namn.", "sok", tal) %}
+<form method="get" action="/huvudman/sok" class="sok-form styr-sok" role="search" aria-label="Sök bland styrelsens ärenden">
     <div class="form-row"><label for="sok-q">Sök</label>
         <input type="search" id="sok-q" name="q" value="{{ q }}" maxlength="100" autocomplete="off" placeholder="Ärendenummer, alias eller ord" aria-describedby="sok-q-tips">
         <small id="sok-q-tips">Till exempel 2026-0012, Elev 17 eller ett ord ur rubriken. Du söker i det som du ser på Idag, under Elevärenden och i klagomålen.</small></div>
@@ -21,8 +24,9 @@
     </div>
     <p class="knapprad"><button type="submit">{{ ikon("sok") }} Sök</button>{% if q or sort or ar or lage %} <a href="/huvudman/sok">Rensa</a>{% endif %}</p>
 </form>
+{% endcall %}
 
-<section class="kort" id="sok-resultat" aria-labelledby="sok-resultat-rubrik">
+<section class="kort styr-del" id="sok-resultat" aria-labelledby="sok-resultat-rubrik">
 <h2 id="sok-resultat-rubrik"><span class="del-ikon">{{ ikon("lista") }}</span>{{ traffar | length }} {{ "träff" if traffar | length == 1 else "träffar" }}</h2>
 {% if traffar %}
 <table class="kortlista staplad" id="sok-traffar" aria-labelledby="sok-resultat-rubrik">
@@ -30,7 +34,7 @@
 <tbody>
 {% for r in traffar[:200] %}
 <tr><td data-etikett="Datum" class="nowrap">{{ r.datum | dag }}</td>
-    <td class="s-namn"><span class="badge sok-sort">{{ r.sort_text }}</span> {% if r.lank %}<a href="{{ r.lank }}">{{ r.text }}</a>{% else %}{{ r.text }}{% endif %}</td>
+    <td class="s-namn"><span class="badge sok-sort amne-etikett {{ r.amne or 'amne-ingen' }}">{{ r.sort_text }}</span> {% if r.lank %}<a href="{{ r.lank }}">{{ r.text }}</a>{% else %}{{ r.text }}{% endif %}</td>
     <td data-etikett="Ärende" class="nowrap">{{ r.arende_nr }}</td>
     <td data-etikett="Personer">{{ alias_lankar(r.personer, lankar=styrelsen) }}</td>
     <td data-etikett="Läge">{{ "Pågår" if r.oppet else "Avslutat" }}</td></tr>
