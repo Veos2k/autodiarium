@@ -29,7 +29,9 @@ def test_typer_skapa_andra_och_sok(env):
     rad = s.select_one(".typval")
     namn = [a.contents[0].strip() for a in rad.select("a.chip")]
     assert rad.get_text().startswith("Visa typ:") and namn[:2] == ["Alla", "Allmän"] and "Begäran" in namn
-    assert "Klagomål" in namn and "Olycka och tillbud" not in namn
+    # Ändrat medvetet (2026-11-16, användaren: två sorters klagomål med olika namn, K7): typen heter Klagomål till
+    # huvudmannen, förut Klagomål.
+    assert "Klagomål till huvudmannen" in namn and "Olycka och tillbud" not in namn
     s = BeautifulSoup(client.get("/sok?visa=arenden&typ=KLAGOMAL").text, "html.parser")
     assert [a.get_text() for a in s.select("table.arenden tbody tr:not(.fler-rad) td.beskrcell a")] == \
         ["Anmälan om kränkande behandling"]

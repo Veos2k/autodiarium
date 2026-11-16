@@ -1,31 +1,39 @@
-"""Statistik för styrelsen (docs/plan/2026-11-15_styrelsens_statistik.md, användaren 2026-11-15). Sidan
+"""Statistik för styrelsen (docs/plan/2026-11-15_styrelsens_statistik.md och 2026-11-16_styrelsens_sidor.md). Sidan
 /huvudman/statistik och filen under Ladda ner.
 
-Styrelsen är huvudman: den följer upp och styr. Måtten svarar på det styrelsen behöver veta, det viktigaste först: vad
-som väntar på styrelsen, vad som kommer in jämfört med året innan, om skolan och styrelsen gör det lagen kräver i tid,
-och vad utfallet blev. Bara antal, andelar och dagar (ST6): inga namn, rubriker, fritexter eller alias, och ingen
+Styrelsen möts oftast en gång i månaden (användaren 2026-11-16). Därför är perioden en månad, en vecka eller ett år, och
+varje siffra jämförs med föregående period och med samma period året innan (ST9). Bara det som styrelsen ansvarar för,
+det viktigaste först (ST10). Bara antal, andelar och dagar (ST6): inga namn, rubriker, fritexter eller alias, och ingen
 fördelning per klass, kön eller årskurs.
 """
-from datetime import date, datetime
+import re
+from datetime import date, datetime, timedelta
+from html import escape
 from statistics import median
 from zoneinfo import ZoneInfo
 
 from . import eht_statistik as ES
+from .service import OMRADEN  # K11: vad klagomålet gäller
 
 STHLM = ZoneInfo("Europe/Stockholm")
-SKALOR = {"vecka": "vecka", "manad": "månad", "kvartal": "kvartal", "lasar": "läsår", "ar": "år"}
-ANMALAN_SORT = {"KRANKNING": "Kränkande behandling", "FRANVARO": "Frånvaro", "LARM": "Larm"}
+SKALOR = {"manad": "månad", "vecka": "vecka", "ar": "år"}
+FORRA = {"manad": "förra månaden", "vecka": "förra veckan", "ar": "förra året"}
+DEN_HAR = {"manad": "den här månaden", "vecka": "den här veckan", "ar": "det här året"}
+MANADER = ("januari", "februari", "mars", "april", "maj", "juni", "juli", "augusti", "september", "oktober", "november",
+           "december")
 BEDOMNING_KORT = {"RACKER": "Räcker", "RACKER_INTE": "Räcker inte", "BRIST": "Brist i verksamheten"}
-# Det som väntar på styrelsen (huvudman_ansvar.att_gora), i den ordning det står på sidan.
-GORA = (("Bedöma", "Att bedöma", "/huvudman#att-gora"),
-        ("Läsa", "Anmälningar och larm att läsa", "/huvudman#att-gora"),
-        ("Försenat", "Redovisningar från rektorn som är sena", "/huvudman#att-gora"),
-        ("Klagomål", "Klagomål där styrelsen har nästa steg", "/klagomal"),
-        ("Personuppgiftsincident", "Incidenter där steget om IMY inte är gjort", "/huvudman#incidenter"))
 KANAL_ORDNING = ("E-post", "Brev", "Webbformulär", "Telefon", "Möte", "")
-BEGARAN_SORT = {"BEGARAN_TF": "Allmänna handlingar", "BEGARAN_GDPR": "Registerutdrag (GDPR)"}
+STATUS_TEXT = (("i_tid", "Klart i tid"), ("sent", "Klart för sent"), ("forsenad", "Försenat"), ("pagar", "Pågår"))
+ANTAL_STAPLAR = {"manad": 12, "vecka": 12, "ar": 6}
+# Jämförelsetabellen (ST9), det viktigaste först: (rubrik, nyckel i _matt).
+JAMFOR = (("Anmälda kränkningar", "kr_anm"), ("Ärenden om kränkande behandling", "kr_nya"),
+          ("Klagomål till huvudmannen", "kl_h"), ("Klagomål till skolan", "kl_s"),
+          ("Anmäld frånvaro", "fr"), ("Larm", "larm"), ("Personuppgiftsincidenter", "inc"),
+          ("Begäran om allmänna handlingar", "tf"), ("Begäran om registerutdrag", "gdpr"),
+          ("Överklagade beslut", "ov"))
 
 
+# --- Tid ---------------------------------------------------------------------------------------------------------
 def _dag(v):
     """Dagen (svensk tid) för en tid ur databasen, eller None."""
     if not v:
@@ -59,7 +67,159 @@ def _i(v, fran, till):
     return d is not None and fran <= d <= till
 
 
-def _i_tid(klar, senast, idag):
+def period_for(skala, d):
+    """(första, sista dagen) i perioden som d hör till."""
+    if skala == "vecka":
+        f = d - timedelta(days=d.weekday())
+        return f, f + timedelta(days=6)
+    if skala == "ar":
+        return date(d.year, 1, 1), date(d.year, 12, 31)
+    f = d.replace(day=1)
+    return f, (f + timedelta(days=32)).replace(day=1) - timedelta(days=1)
+
+
+def flytta(skala, fran, n):
+    """Första dagen n perioder bort."""
+    if skala == "vecka":
+        return fran + timedelta(weeks=n)
+    if skala == "ar":
+        return date(fran.year + n, 1, 1)
+    m = fran.year * 12 + fran.month - 1 + n
+    return date(m // 12, m % 12 + 1, 1)
+
+
+def ar_innan(skala, fran):
+    """Första dagen i samma period året innan. För ett år: två år innan (året innan är föregående period)."""
+    if skala == "vecka":
+        y, w, _ = fran.isocalendar()
+        try:
+            return date.fromisocalendar(y - 1, w, 1)
+        except ValueError:
+            return date.fromisocalendar(y - 1, 52, 1)
+    return flytta(skala, fran, -2 if skala == "ar" else -12)
+
+
+def kod(skala, fran):
+    if skala == "vecka":
+        y, w, _ = fran.isocalendar()
+        return f"{y}-W{w:02d}"
+    return str(fran.year) if skala == "ar" else fran.strftime("%Y-%m")
+
+
+def namn(skala, fran):
+    if skala == "vecka":
+        y, w, _ = fran.isocalendar()
+        return f"vecka {w} {y}"
+    return str(fran.year) if skala == "ar" else f"{MANADER[fran.month - 1]} {fran.year}"
+
+
+def _tolka(v):
+    """Periodens kod i adressen -> (första, sista dagen, skala) eller None. 2026-03, 2026-W10, 2026 eller ett datum."""
+    s = str(v or "").strip()
+    try:
+        if m := re.fullmatch(r"(\d{4})-W(\d{1,2})", s):
+            f = date.fromisocalendar(int(m[1]), int(m[2]), 1)
+            return f, f + timedelta(days=6), "vecka"
+        if m := re.fullmatch(r"(\d{4})-(\d{2})", s):
+            return (*period_for("manad", date(int(m[1]), int(m[2]), 1)), "manad")
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", s):
+            d = date.fromisoformat(s)
+            return d, d, "dag"
+        if re.fullmatch(r"\d{4}", s):
+            return date(int(s), 1, 1), date(int(s), 12, 31), "ar"
+    except ValueError:
+        return None
+    return None
+
+
+FINHET = {"dag": 0, "vecka": 1, "manad": 2, "ar": 3}
+
+
+def valj_period(skala, period, idag):
+    """ST9: perioden ur adressen. Byter man Visa per från månad till vecka blir det den senaste veckan i månaden (som
+    inte har kommit än), inte den första. En period efter i dag, eller ett felaktigt värde, ger den här perioden."""
+    t = _tolka(period)
+    if not t:
+        d = idag
+    else:
+        f, s, fin = t
+        if FINHET[fin] > FINHET[skala]:
+            d = min(s, idag)
+        else:
+            d = f + timedelta(days=3) if fin == "vecka" and skala != "vecka" else f
+    if d > idag:
+        d = idag
+    return period_for(skala, d)[0]
+
+
+def fonster(skala, fran, idag):
+    """(första, sista dagen) för perioden, till och med i dag om den pågår."""
+    f, t = period_for(skala, fran)
+    return f, min(t, idag)
+
+
+def jamfor_fonster(skala, fran, till, start, idag):
+    """En jämförelseperiod som börjar start. Pågår perioden jämförs samma antal dagar (ST9)."""
+    f, t = period_for(skala, start)
+    hel = period_for(skala, fran)[1]
+    if till < hel:
+        t = min(t, f + (till - fran))
+    return f, t
+
+
+# --- Det som räknas ----------------------------------------------------------------------------------------------
+def _data(conn):
+    """Det som behövs, en gång. Bara datum, sorter och utfall, aldrig text."""
+    q = lambda sql: [dict(r) for r in conn.execute(sql)]
+    kl = q("SELECT k.arende_id, k.kanal, k.inkom_at, k.bekraftad_at, k.yttrande_begart_at, k.yttrande_senast, "
+           "k.yttrande_at, k.beslut_typ, k.beslut_at, k.aterkoppling_at, k.atgardad_at, k.atgard_senast, "
+           "k.atgard_bedomd_at, a.status, a.oppnad_at, a.omrade FROM klagomal k JOIN arende a ON a.id = k.arende_id "
+           "WHERE a.typ = 'KLAGOMAL'")
+    for k in kl:
+        k["datum"] = k["inkom_at"] or k["oppnad_at"]
+    kls = q("SELECT id, oppnad_at AS datum, status, avslutad_at, omrade FROM arende WHERE typ = 'KLAGOMAL_SKOLA'")
+    beg = q("SELECT b.id, b.arende_id, b.mottagen_at, b.tidsmal_at, b.expedierad_at, b.lamnad_at, a.typ, a.avslutad_at "
+            "FROM begaran b JOIN arende a ON a.id = b.arende_id WHERE b.status <> 'MAKULERAD'")
+    beslut = {}
+    for r in conn.execute("SELECT arende_id, typ, beslutat_at FROM beslut WHERE typ IN ('UTLAMNANDE', 'DELVIS_AVSLAG', "
+                          "'AVSLAG') ORDER BY beslutat_at"):
+        beslut.setdefault(r["arende_id"], dict(r))
+    for b in beg:
+        bs = beslut.get(b["arende_id"]) or {}
+        b["klar"] = b["expedierad_at"] or b["lamnad_at"] or bs.get("beslutat_at") or b["avslutad_at"]
+        b["beslut"] = bs.get("typ")
+    return {
+        "anm": q("SELECT id, sort, skickad_at, sedd_at FROM huvudman_anmalan"),
+        "steg": q("SELECT anmalan_id, sort, bedomning, senast, svar_at, skapad_at FROM huvudman_steg ORDER BY id"),
+        "kr": q("SELECT id, oppnad_at, status, avslutad_at FROM arende WHERE typ = 'KRANKNING'"),
+        "kl": kl, "kls": kls, "beg": beg,
+        "inc": q("SELECT a.oppnad_at, a.tidsmal_at, (SELECT klar_at FROM arende_uppgift u WHERE u.arende_id = a.id "
+                 "AND u.mall = 'IMY_72H' ORDER BY u.id LIMIT 1) AS klar_at FROM arende a WHERE a.typ = 'PU_INCIDENT'"),
+        "ov": q("SELECT inkom_at, dom_utfall FROM overklagande"),
+        "kls_uppg": q("SELECT u.arende_id, u.mall, u.tidsmal_at, u.klar_at FROM arende_uppgift u JOIN arende a "
+                      "ON a.id = u.arende_id WHERE a.typ = 'KLAGOMAL_SKOLA'"),
+    }
+
+
+def _n(rader, nyckel, fran, till, **lika):
+    return sum(1 for r in rader if _i(r[nyckel], fran, till) and all(r[k] == v for k, v in lika.items()))
+
+
+def _matt(D, fran, till):
+    """Antalen för en period (ST9, jämförelsetabellen)."""
+    return {"kr_anm": _n(D["anm"], "skickad_at", fran, till, sort="KRANKNING"),
+            "kr_nya": _n(D["kr"], "oppnad_at", fran, till),
+            "kl_h": _n(D["kl"], "datum", fran, till), "kl_s": _n(D["kls"], "datum", fran, till),
+            "fr": _n(D["anm"], "skickad_at", fran, till, sort="FRANVARO"),
+            "larm": _n(D["anm"], "skickad_at", fran, till, sort="LARM"),
+            "inc": _n(D["inc"], "oppnad_at", fran, till),
+            "tf": _n(D["beg"], "mottagen_at", fran, till, typ="BEGARAN_TF"),
+            "gdpr": _n(D["beg"], "mottagen_at", fran, till, typ="BEGARAN_GDPR"),
+            "ov": _n(D["ov"], "inkom_at", fran, till),
+            "lasta": sum(1 for r in D["anm"] if _i(r["skickad_at"], fran, till) and r["sedd_at"])}
+
+
+def _status(klar, senast, idag):
     """i_tid, sent, forsenad eller pagar, för ett steg med en sista dag."""
     k, s = _dag(klar), _dag(senast)
     if k:
@@ -67,357 +227,344 @@ def _i_tid(klar, senast, idag):
     return "forsenad" if s and s < idag else "pagar"
 
 
-def _tidrad(text, raknat):
-    klara = raknat["i_tid"] + raknat["sent"]
-    alla = klara + raknat["forsenad"] + raknat["pagar"]
-    return {"text": text, **raknat, "alla": alla, "andel": _andel(raknat["i_tid"], klara + raknat["forsenad"])}
-
-
-def _rakna(par, idag):
+def _tidrad(text, par, idag):
     r = {"i_tid": 0, "sent": 0, "forsenad": 0, "pagar": 0}
     for klar, senast in par:
-        r[_i_tid(klar, senast, idag)] += 1
-    return r
+        r[_status(klar, senast, idag)] += 1
+    return _avsluta(text, r)
 
 
-def _serier(rader, namn, skala, fran, till):
-    """rader: [(datum, sort)] -> (labels, [(namn, värden)]) med en serie per sort i namn."""
-    from .statistik import serie, serie_labels
-    labels = serie_labels(fran, till, skala)
-    ut = []
-    for k, n in namn.items():
-        s = dict(serie([(d, 1) for d, sort in rader if sort == k], skala, fran, till))
-        ut.append((n, [s.get(lbl, 0) for lbl in labels]))
-    return labels, ut
+def _avsluta(text, r):
+    klara = r["i_tid"] + r["sent"]
+    return {"text": text, **r, "alla": klara + r["forsenad"] + r["pagar"], "andel": _andel(r["i_tid"], klara + r["forsenad"])}
 
 
-def _gora(conn):
-    from . import huvudman_ansvar
-    alla = huvudman_ansvar.att_gora(conn)
-    rader = []
-    for sort, text, lank in GORA:
-        n = sum(1 for x in alla if x["sort"] == sort)
-        if n:
-            rader.append({"sort": sort, "text": text, "antal": n, "lank": lank,
-                          "aldst": min((_dag(x["sedan"]).isoformat() for x in alla
-                                        if x["sort"] == sort and _dag(x["sedan"])), default=None)})
-    return {"antal": len(alla), "rader": rader}
+def _incident_tid(D, fran, till):
+    r = {"i_tid": 0, "sent": 0, "forsenad": 0, "pagar": 0}
+    nu = datetime.now(STHLM)
+    for i in D["inc"]:
+        if not _i(i["oppnad_at"], fran, till):
+            continue
+        try:
+            mal = datetime.fromisoformat(i["tidsmal_at"]) if i["tidsmal_at"] else None
+            kt = datetime.fromisoformat(i["klar_at"]) if i["klar_at"] else None
+            if mal and mal.tzinfo is None:
+                mal = mal.replace(tzinfo=STHLM)
+            if kt and kt.tzinfo is None:
+                kt = kt.replace(tzinfo=STHLM)
+        except ValueError:
+            mal = kt = None
+        if kt:
+            r["i_tid" if not mal or kt <= mal else "sent"] += 1
+        else:
+            r["forsenad" if mal and mal < nu else "pagar"] += 1
+    return _avsluta("Anmäla till IMY eller skriva varför inte, inom 72 timmar", r)
 
 
-def _anmalningar(conn, fran, till, fjol_fran, fjol_till, skala, idag):
-    rader = [dict(r) for r in conn.execute("SELECT id, sort, skickad_at, sedd_at FROM huvudman_anmalan")]
-    i_per = [r for r in rader if _i(r["skickad_at"], fran, till)]
-    fjol = [r for r in rader if _i(r["skickad_at"], fjol_fran, fjol_till)]
-    per_sort = [{"sort": n, "antal": sum(1 for r in i_per if r["sort"] == k), "fjol": sum(1 for r in fjol if r["sort"] == k)}
-                for k, n in ANMALAN_SORT.items()]
-    labels, serier = _serier([(r["skickad_at"], r["sort"]) for r in i_per], ANMALAN_SORT, skala, fran, till)
-    ids = {r["id"] for r in i_per}
-    steg = [dict(s) for s in conn.execute("SELECT anmalan_id, sort, bedomning, senast, svar_at, skapad_at "
-                                          "FROM huvudman_steg ORDER BY id")]
-    begaran = [s for s in steg if s["sort"] == "BEGARAN" and s["anmalan_id"] in ids]
-    bedom = [s for s in steg if s["sort"] == "BEDOMNING" and s["anmalan_id"] in ids]
+def _tidsfrister(conn, D, fran, till, idag):
+    """ST11: allt med en tidsfrist som hör till perioden, per sort. Kränkningarna från elevhälsans statistik."""
+    kr = ES.berakna(conn, fran, till, "manad", idag, ("KRANKNING",), {"KRANKNING": "Kränkande behandling"})
+    ids = {r["id"] for r in D["anm"] if _i(r["skickad_at"], fran, till)}
+    kl = [k for k in D["kl"] if _i(k["datum"], fran, till)]
+    kls_ids = {k["id"] for k in D["kls"] if _i(k["datum"], fran, till)}
+    kls_u = [u for u in D["kls_uppg"] if u["arende_id"] in kls_ids]
+    grupper = {
+        "krankning": [{**r, "alla": r["i_tid"] + r["sent"] + r["forsenad"] + r["pagar"]} for r in kr["lagkrav"]],
+        "uppfoljning": [_tidrad("Rektorns redovisningar", [(s["svar_at"], s["senast"]) for s in D["steg"]
+                                                           if s["sort"] == "BEGARAN" and s["anmalan_id"] in ids], idag)],
+        "klagomal": [_tidrad("Rektorns yttrande", [(k["yttrande_at"], k["yttrande_senast"]) for k in kl
+                                                   if k["yttrande_begart_at"]], idag),
+                     _tidrad("Återrapport om bristen", [(k["atgardad_at"], k["atgard_senast"]) for k in kl
+                                                        if k["beslut_typ"] == "BRIST"], idag),
+                     _tidrad("Klagomål till skolan: bekräftat", [(u["klar_at"], u["tidsmal_at"]) for u in kls_u
+                                                                 if u["mall"] == "SKOLA_BEKRAFTA"], idag),
+                     _tidrad("Klagomål till skolan: utrett och besvarat",
+                             [(u["klar_at"], u["tidsmal_at"]) for u in kls_u if u["mall"] == "SKOLA_SVARA"], idag)],
+        "incident": [_incident_tid(D, fran, till)],
+        "handlingar": [_tidrad(t, [(b["klar"], b["tidsmal_at"]) for b in D["beg"] if b["typ"] == typ
+                                   and _i(b["mottagen_at"], fran, till)], idag)
+                       for typ, t in (("BEGARAN_TF", "Allmänna handlingar"), ("BEGARAN_GDPR", "Registerutdrag"))],
+    }
+    for k in grupper:
+        grupper[k] = [r for r in grupper[k] if r["alla"]]
+    alla = [r for v in grupper.values() for r in v]
+    bedomda = sum(r["i_tid"] + r["sent"] + r["forsenad"] for r in alla)
+    return {"grupper": grupper, "andel": _andel(sum(r["i_tid"] for r in alla), bedomda),
+            "forsenade": sum(r["forsenad"] for r in alla), "kr": kr}
+
+
+def _serie(D, skala, fran, idag, nycklar):
+    """ST12: de senaste perioderna fram till och med den valda, och samma perioder året innan."""
+    n = ANTAL_STAPLAR[skala]
+    starter = [flytta(skala, fran, -k) for k in range(n - 1, -1, -1)]
+    labels = [kod(skala, s) for s in starter]
+    nu = {k: [] for k in nycklar}
+    fore = {k: [] for k in nycklar}
+    for s in starter:
+        a = _matt(D, *fonster(skala, s, idag))
+        b = _matt(D, *period_for(skala, ar_innan(skala, s))) if skala != "ar" else {}
+        for k in nycklar:
+            nu[k].append(a[k])
+            fore[k].append(b.get(k, 0))
+    return labels, nu, fore
+
+
+def berakna(conn, skala, fran, idag):
+    """Alla mått för perioden som börjar fran, föregående period och samma period året innan."""
+    D = _data(conn)
+    f, t = fonster(skala, fran, idag)
+    perioder = [(f, t), jamfor_fonster(skala, f, t, flytta(skala, f, -1), idag),
+                jamfor_fonster(skala, f, t, ar_innan(skala, f), idag)]
+    matt = [_matt(D, a, b) for a, b in perioder]
+    tider = [_tidsfrister(conn, D, a, b, idag) for a, b in perioder]
+    labels, nu, fore = _serie(D, skala, f, idag, ("kr_anm", "kl_h", "kl_s", "fr", "larm", "inc", "tf", "gdpr", "lasta"))
+
+    anm = [r for r in D["anm"] if _i(r["skickad_at"], f, t)]
+    ids = {r["id"] for r in anm}
+    bedom = [s for s in D["steg"] if s["sort"] == "BEDOMNING" and s["anmalan_id"] in ids]
     forsta = {}
     for s in bedom:
         forsta.setdefault(s["anmalan_id"], s["skapad_at"])
-    skickad = {r["id"]: r["skickad_at"] for r in i_per}
-    return {
-        "antal": len(i_per), "fjol": len(fjol), "per_sort": per_sort, "labels": labels, "serier": serier,
-        "per_period": [[lbl] + [v[i] for _, v in serier] + [sum(v[i] for _, v in serier)] for i, lbl in enumerate(labels)],
-        "lasta": sum(1 for r in i_per if r["sedd_at"]), "lasa_dagar": _median(_dagar(r["skickad_at"], r["sedd_at"]) for r in i_per),
-        "redovisning": _tidrad("Rektorns redovisningar", _rakna([(s["svar_at"], s["senast"]) for s in begaran], idag)),
-        "bedomningar": [(BEDOMNING_KORT[k], sum(1 for s in bedom if s["bedomning"] == k)) for k in BEDOMNING_KORT],
-        "bedomda": len(forsta), "bedoma_dagar": _median(_dagar(skickad[a], t) for a, t in forsta.items()),
-    }
-
-
-def _krankning(conn, fran, till, skala, idag):
-    s = ES.berakna(conn, fran, till, skala, idag, ("KRANKNING",), {"KRANKNING": "Kränkande behandling"})
+    skickad = {r["id"]: r["skickad_at"] for r in anm}
+    kr = tider[0]["kr"]
     flera = conn.execute(
         "SELECT COUNT(*) FROM (SELECT d.person_id FROM arende_deltagare d JOIN arende a ON a.id = d.arende_id "
         "WHERE a.typ = 'KRANKNING' AND d.roll = 'ELEV' AND d.person_id IS NOT NULL "
         "AND COALESCE(d.del_roll, 'UTSATT') = 'UTSATT' AND substr(a.oppnad_at, 1, 10) BETWEEN ? AND ? "
-        "GROUP BY d.person_id HAVING COUNT(DISTINCT a.id) > 1)", (fran.isoformat(), till.isoformat())).fetchone()[0]
-    tid = s["tid"][0] if s["tid"] else {"median": None, "antal": 0}
-    anm = next((r for r in s["lagkrav"] if r["text"] == dict(ES.LAGKRAV)["anmala"]), None)
-    return {"oppna": s["oppna"], "nya": s["nya"], "fjol": s["nya_fjol"], "lagkrav": s["lagkrav"],
-            "i_tid_andel": s["i_tid_andel"], "platser": s["platser"], "former": s["former"],
-            "tid_median": tid["median"], "avslutade": tid["antal"], "flera": flera, "anmala": anm}
-
-
-def _klagomal(conn, fran, till, fjol_fran, fjol_till, skala, idag):
+        "GROUP BY d.person_id HAVING COUNT(DISTINCT a.id) > 1)", (f.isoformat(), t.isoformat())).fetchone()[0]
+    kl = [k for k in D["kl"] if _i(k["datum"], f, t)]
+    kls = [k for k in D["kls"] if _i(k["datum"], f, t)]
+    oppna_kl = [k for k in D["kl"] if k["status"] != "AVSLUTAD"]
+    beg = [b for b in D["beg"] if _i(b["mottagen_at"], f, t)]
+    klara = [b for b in beg if b["klar"]]
+    avslag = sum(1 for b in klara if b["beslut"] == "AVSLAG")
+    delvis = sum(1 for b in klara if b["beslut"] == "DELVIS_AVSLAG")
+    ov = [o for o in D["ov"] if _i(o["inkom_at"], f, t)]
     from .klagomal import BESLUT
-    alla = [dict(r) for r in conn.execute(
-        "SELECT k.*, a.status, a.oppnad_at FROM klagomal k JOIN arende a ON a.id = k.arende_id WHERE a.typ = 'KLAGOMAL'")]
-    for k in alla:
-        k["datum"] = k["inkom_at"] or k["oppnad_at"]
-    i_per = [k for k in alla if _i(k["datum"], fran, till)]
-    fjol = [k for k in alla if _i(k["datum"], fjol_fran, fjol_till)]
-    labels, serier = _serier([(k["datum"], "K") for k in i_per], {"K": "Klagomål"}, skala, fran, till)
-    kanaler = [(x or "Inte angivet", sum(1 for k in i_per if (k["kanal"] or "") == x)) for x in KANAL_ORDNING]
-    oppna = [k for k in alla if k["status"] != "AVSLUTAD"]
-    brist = [k for k in i_per if k["beslut_typ"] == "BRIST"]
-    return {
-        "antal": len(i_per), "fjol": len(fjol), "labels": labels, "serier": serier,
-        "per_period": [[lbl, serier[0][1][i]] for i, lbl in enumerate(labels)],
-        "kanaler": [(n, a) for n, a in kanaler if a],
-        "kvitterade": sum(1 for k in i_per if k["bekraftad_at"]),
-        "kvitto_dagar": _median(_dagar(k["datum"], k["bekraftad_at"]) for k in i_per if k["bekraftad_at"]),
-        "beslutade": sum(1 for k in i_per if k["beslut_at"]),
-        "beslut_dagar": _median(_dagar(k["datum"], k["beslut_at"]) for k in i_per if k["beslut_at"]),
-        "utfall": [(BESLUT[t], sum(1 for k in i_per if k["beslut_typ"] == t)) for t in BESLUT]
-                  + [("Inget beslut än", sum(1 for k in i_per if not k["beslut_typ"]))],
-        "besked": sum(1 for k in i_per if k["aterkoppling_at"]),
-        "tider": [_tidrad("Rektorns yttrande", _rakna([(k["yttrande_at"], k["yttrande_senast"]) for k in i_per
-                                                        if k["yttrande_begart_at"]], idag)),
-                  _tidrad("Återrapport om bristen", _rakna([(k["atgardad_at"], k["atgard_senast"]) for k in brist], idag))],
-        "brist": len(brist), "atgard_bedomd": sum(1 for k in brist if k["atgard_bedomd_at"]),
-        "oppna": len(oppna), "aldst_dagar": max((_dagar(k["datum"], idag.isoformat()) or 0 for k in oppna), default=None),
-    }
-
-
-def _handlingar(conn, fran, till, fjol_fran, fjol_till, idag):
     from .overklagande import UTFALL
-    beg = [dict(r) for r in conn.execute(
-        "SELECT b.id, b.arende_id, b.mottagen_at, b.tidsmal_at, b.status, b.expedierad_at, b.lamnad_at, a.typ, "
-        "a.avslutad_at FROM begaran b JOIN arende a ON a.id = b.arende_id WHERE b.status <> 'MAKULERAD'")]
-    beslut = {}
-    for r in conn.execute("SELECT arende_id, typ, beslutat_at FROM beslut WHERE typ IN ('UTLAMNANDE', 'DELVIS_AVSLAG', 'AVSLAG') "
-                          "ORDER BY beslutat_at"):
-        beslut.setdefault(r["arende_id"], dict(r))
-    sorter = []
-    i_per_alla = []
-    for typ, namn in BEGARAN_SORT.items():
-        i_per = [b for b in beg if b["typ"] == typ and _i(b["mottagen_at"], fran, till)]
-        i_per_alla += i_per
-        par = []
-        for b in i_per:
-            bs = beslut.get(b["arende_id"])
-            klar = b["expedierad_at"] or b["lamnad_at"] or (bs or {}).get("beslutat_at") or b["avslutad_at"]
-            b["klar"] = klar
-            par.append((klar, b["tidsmal_at"]))
-        rad = _tidrad(namn, _rakna(par, idag))
-        rad["fjol"] = sum(1 for b in beg if b["typ"] == typ and _i(b["mottagen_at"], fjol_fran, fjol_till))
-        rad["dagar"] = _median(_dagar(b["mottagen_at"], b["klar"]) for b in i_per if b["klar"])
-        sorter.append(rad)
-    ids = {b["arende_id"] for b in i_per_alla}
-    avslag = sum(1 for a, bs in beslut.items() if a in ids and bs["typ"] == "AVSLAG")
-    delvis = sum(1 for a, bs in beslut.items() if a in ids and bs["typ"] == "DELVIS_AVSLAG")
-    klara = sum(1 for b in i_per_alla if b["klar"])
-    utfall = [("Lämnades ut helt", max(klara - avslag - delvis, 0)), ("Delvis avslag", delvis), ("Avslag", avslag)]
-    ov = [dict(r) for r in conn.execute("SELECT inkom_at, status, dom_utfall FROM overklagande")]
-    ov_per = [o for o in ov if _i(o["inkom_at"], fran, till)]
-    inc = [dict(r) for r in conn.execute(
-        "SELECT a.oppnad_at, a.tidsmal_at, (SELECT klar_at FROM arende_uppgift u WHERE u.arende_id = a.id "
-        "AND u.mall = 'IMY_72H' ORDER BY u.id LIMIT 1) AS klar_at FROM arende a WHERE a.typ = 'PU_INCIDENT'")]
-    inc_per = [i for i in inc if _i(i["oppnad_at"], fran, till)]
-    rakna_inc = {"i_tid": 0, "sent": 0, "forsenad": 0, "pagar": 0}
-    for i in inc_per:
-        k = i["klar_at"]
-        try:
-            mal = datetime.fromisoformat(i["tidsmal_at"]) if i["tidsmal_at"] else None
-            kt = datetime.fromisoformat(k) if k else None
-        except ValueError:
-            mal = kt = None
-        if kt:
-            rakna_inc["i_tid" if not mal or kt <= mal else "sent"] += 1
-        else:
-            rakna_inc["forsenad" if mal and mal < datetime.now(STHLM) else "pagar"] += 1
-    return {
-        "sorter": sorter, "antal": len(i_per_alla), "utfall": utfall if klara else [],
-        "overklagade": len(ov_per),
-        "domar": [("Kammarrätten: " + UTFALL.get(k, k).lower(), sum(1 for o in ov_per if o["dom_utfall"] == k))
-                  for k in dict.fromkeys(o["dom_utfall"] for o in ov_per if o["dom_utfall"])],
-        "incidenter": len(inc_per), "imy": _tidrad("Anmäla till IMY eller skriva varför inte, inom 72 timmar", rakna_inc),
+    s = {
+        "perioder": perioder, "matt": matt, "tider": tider, "labels": labels, "nu": nu, "fore": fore,
+        "andel": [x["andel"] for x in tider], "forsenade_nu": tider[0]["forsenade"],
+        "kr": {"nya": matt[0]["kr_nya"], "anm": matt[0]["kr_anm"], "oppna": kr["oppna"], "flera": flera,
+               "tid_median": (kr["tid"][0]["median"] if kr["tid"] else None),
+               "avslutade": (kr["tid"][0]["antal"] if kr["tid"] else 0),
+               "platser": kr["platser"], "former": kr["former"]},
+        "kl": {"antal": len(kl), "skola": len(kls),
+               "omraden": [(n, sum(1 for k in kl if k["omrade"] == o), sum(1 for k in kls if k["omrade"] == o))
+                           for o, n in [*OMRADEN.items(), (None, "Inte angivet")]],
+               "kanaler": [(x or "Inte angivet", sum(1 for k in kl if (k["kanal"] or "") == x)) for x in KANAL_ORDNING],
+               "utfall": [(BESLUT[x], sum(1 for k in kl if k["beslut_typ"] == x)) for x in BESLUT]
+                         + [("Inget beslut än", sum(1 for k in kl if not k["beslut_typ"]))],
+               "kvitterade": sum(1 for k in kl if k["bekraftad_at"]),
+               "kvitto_dagar": _median(_dagar(k["datum"], k["bekraftad_at"]) for k in kl if k["bekraftad_at"]),
+               "beslutade": sum(1 for k in kl if k["beslut_at"]),
+               "beslut_dagar": _median(_dagar(k["datum"], k["beslut_at"]) for k in kl if k["beslut_at"]),
+               "besked": sum(1 for k in kl if k["aterkoppling_at"]),
+               "brist": sum(1 for k in kl if k["beslut_typ"] == "BRIST"),
+               "oppna": len(oppna_kl),
+               "aldst_dagar": max((_dagar(k["datum"], idag.isoformat()) or 0 for k in oppna_kl), default=None),
+               "skola_avslutade": sum(1 for k in kls if k["avslutad_at"])},
+        "anm": {"antal": len(anm), "lasta": sum(1 for r in anm if r["sedd_at"]),
+                "lasa_dagar": _median(_dagar(r["skickad_at"], r["sedd_at"]) for r in anm),
+                "begaran": sum(1 for x in D["steg"] if x["sort"] == "BEGARAN" and x["anmalan_id"] in ids),
+                "bedomningar": [(BEDOMNING_KORT[k], sum(1 for x in bedom if x["bedomning"] == k)) for k in BEDOMNING_KORT],
+                "bedomda": len(forsta), "bedoma_dagar": _median(_dagar(skickad[a], x) for a, x in forsta.items())},
+        "ha": {"utfall": ([("Lämnades ut helt", max(len(klara) - avslag - delvis, 0)), ("Delvis avslag", delvis),
+                           ("Avslag", avslag)] if klara else []),
+               "dagar": [(n, _median(_dagar(b["mottagen_at"], b["klar"]) for b in beg if b["typ"] == typ and b["klar"]))
+                         for typ, n in (("BEGARAN_TF", "Allmänna handlingar"), ("BEGARAN_GDPR", "Registerutdrag"))],
+               "domar": [("Kammarrätten: " + UTFALL.get(k, k).lower(), sum(1 for o in ov if o["dom_utfall"] == k))
+                         for k in dict.fromkeys(o["dom_utfall"] for o in ov if o["dom_utfall"])]},
     }
-
-
-def _diariet(conn, fran, till):
-    from .statistik import dagens_slut
-    r = conn.execute(
-        "SELECT SUM(riktning = 'INKOMMEN'), SUM(riktning = 'UPPRATTAD') FROM handling WHERE gallrad_at IS NULL "
-        "AND process_kod IS NOT NULL AND COALESCE(inkom_at, upprattad_at) >= ? AND COALESCE(inkom_at, upprattad_at) <= ?",
-        (fran.isoformat(), dagens_slut(till.isoformat()))).fetchone()
-    vantar = conn.execute("SELECT COUNT(*) FROM handling WHERE gallrad_at IS NULL AND makulerad_at IS NULL "
-                          "AND granskad_av IS NULL").fetchone()[0]
-    return {"inkomna": r[0] or 0, "upprattade": r[1] or 0, "vantar": vantar}
-
-
-def berakna(conn, fran, till, skala, idag):
-    """Alla mått för perioden fran–till (date), och läget just nu. Jämförelsen är samma period ett år tidigare."""
-    fjol_fran, fjol_till = ES.ett_ar_innan(fran), ES.ett_ar_innan(till)
-    s = {"gora": _gora(conn),
-         "anm": _anmalningar(conn, fran, till, fjol_fran, fjol_till, skala, idag),
-         "kr": _krankning(conn, fran, till, skala, idag),
-         "kl": _klagomal(conn, fran, till, fjol_fran, fjol_till, skala, idag),
-         "ha": _handlingar(conn, fran, till, fjol_fran, fjol_till, idag),
-         "di": _diariet(conn, fran, till),
-         "fjol_fran": fjol_fran.isoformat(), "fjol_till": fjol_till.isoformat()}
-    tider = [s["kr"]["anmala"]] if s["kr"]["anmala"] else []
-    tider += [s["anm"]["redovisning"]] + s["kl"]["tider"] + s["ha"]["sorter"] + [s["ha"]["imy"]]
-    i_tid = sum(t["i_tid"] for t in tider)
-    bedomda = sum(t["i_tid"] + t["sent"] + t["forsenad"] for t in tider)
-    s["i_tid_andel"], s["forsenade_nu"] = _andel(i_tid, bedomda), sum(t["forsenad"] for t in tider)
-    s["sammanfattning"] = sammanfattning(s)
     return s
 
 
+# --- Texten ------------------------------------------------------------------------------------------------------
 def _antal(n, en, flera):
     return f"{n} {en if n == 1 else flera}"
 
 
-def _jamfor(n, fjol):
-    if n == fjol:
-        return "lika många som samma period ett år tidigare"
-    return f"{abs(n - fjol)} {'fler' if n > fjol else 'färre'} än samma period ett år tidigare ({fjol})"
+def _skillnad(n, fore, om):
+    if n == fore:
+        return f"lika många som {om}"
+    return f"{abs(n - fore)} {'fler' if n > fore else 'färre'} än {om} ({fore})"
 
 
-def sammanfattning(s):
-    """ST3: perioden i några meningar, med fasta texter (ingen AI)."""
-    m = []
-    a, kr, kl, ha = s["anm"], s["kr"], s["kl"], s["ha"]
-    krank = next(r for r in a["per_sort"] if r["sort"] == ANMALAN_SORT["KRANKNING"])
-    m.append(f"Styrelsen fick {_antal(krank['antal'], 'anmälan', 'anmälningar')} om kränkande behandling, "
-             f"{_jamfor(krank['antal'], krank['fjol'])}.")
-    if kr["anmala"] and kr["anmala"]["i_tid"] + kr["anmala"]["sent"]:
-        r = kr["anmala"]
-        m.append(f"Rektorn anmälde {r['i_tid']} av {r['i_tid'] + r['sent']} till huvudmannen i tid.")
-    ovr = [r for r in a["per_sort"] if r["sort"] != krank["sort"] and r["antal"]]
+def sammanfattning(c):
+    """ST3: perioden i några meningar, med fasta texter (ingen AI). Jämfört med föregående period och året innan."""
+    s, m = c["s"], []
+    a, b, x = s["matt"]
+    forra, fjol = c["forra"], c["kol"][2]
+
+    def jmf(k):
+        return f"{_skillnad(a[k], b[k], forra)}, och {_skillnad(a[k], x[k], fjol)}"
+    m.append(f"Styrelsen fick {_antal(a['kr_anm'], 'anmälan', 'anmälningar')} om kränkande behandling, {jmf('kr_anm')}.")
+    m.append(f"{_antal(a['kl_h'], 'klagomål', 'klagomål').capitalize()} kom till huvudmannen, {jmf('kl_h')}.")
+    if a["kl_s"] or x["kl_s"] or b["kl_s"]:
+        m.append(f"Skolan tog emot {_antal(a['kl_s'], 'klagomål', 'klagomål')} som rektorn hanterar, {jmf('kl_s')}.")
+    ovr = [_antal(a["fr"], "anmälan om frånvaro", "anmälningar om frånvaro")] if a["fr"] else []
+    ovr += [_antal(a["larm"], "larm", "larm")] if a["larm"] else []
     if ovr:
-        m.append("Dessutom kom " + " och ".join(
-            _antal(r["antal"], "anmälan om frånvaro" if r["sort"] == "Frånvaro" else "larm",
-                   "anmälningar om frånvaro" if r["sort"] == "Frånvaro" else "larm") for r in ovr) + ".")
-    m.append(f"{_antal(kl['antal'], 'klagomål', 'klagomål').capitalize()} kom in, {_jamfor(kl['antal'], kl['fjol'])}."
-             if kl["antal"] or kl["fjol"] else "Inga klagomål kom in.")
-    if kl["antal"]:
-        m.append(f"{kl['kvitterade']} har fått ett kvitto och {kl['beslutade']} har ett beslut"
-                 + (f". Styrelsen konstaterade brist i {kl['brist']}" if kl["brist"] else "") + ".")
-    if ha["antal"]:
-        m.append(f"{_antal(ha['antal'], 'begäran', 'begäranden').capitalize()} om allmänna handlingar eller "
-                 f"registerutdrag kom in.")
-    if ha["incidenter"]:
-        m.append(f"{_antal(ha['incidenter'], 'personuppgiftsincident', 'personuppgiftsincidenter').capitalize()} "
-                 f"registrerades.")
+        m.append("Dessutom kom " + " och ".join(ovr) + ".")
+    if a["inc"]:
+        m.append(f"{_antal(a['inc'], 'personuppgiftsincident', 'personuppgiftsincidenter').capitalize()} registrerades.")
+    if s["andel"][0] is not None:
+        m.append(f"{s['andel'][0]} % av stegen med en tidsfrist var klara i tid"
+                 + (f" ({forra}: {s['andel'][1]} %)" if s["andel"][1] is not None else "") + ".")
     if s["forsenade_nu"]:
         m.append(f"Just nu är {s['forsenade_nu']} {'steg försenat' if s['forsenade_nu'] == 1 else 'steg försenade'}: "
                  "sista dagen har passerat.")
-    g = s["gora"]["antal"]
-    m.append(f"{_antal(g, 'sak', 'saker').capitalize()} väntar på styrelsen just nu." if g
-             else "Inget väntar på styrelsen just nu.")
     return m
 
 
-# --- Sidan och filen ------------------------------------------------------------------------------------------------
-SNABBVAL = ("Det här läsåret", "Förra läsåret", "Det här året", "Förra året", "Senaste 12 månaderna")
+# --- Grafik ------------------------------------------------------------------------------------------------------
+def gnista(varden, titel):
+    """Ett litet stapeldiagram till ett nyckeltal (ST12). Den sista stapeln är perioden."""
+    n = len(varden) or 1
+    top = max(varden or [0]) or 1
+    w, h, gap = 120, 32, 2
+    bw = (w - gap * (n - 1)) / n
+    staplar = []
+    for i, v in enumerate(varden):
+        hh = max(2, (h - 2) * v / top) if v else 1
+        staplar.append(f'<rect x="{i * (bw + gap):.1f}" y="{h - hh:.1f}" width="{bw:.1f}" height="{hh:.1f}" rx="1" '
+                       f'class="{"gnista-nu" if i == n - 1 else "gnista-fore"}"><title>{v}</title></rect>')
+    return (f'<svg class="gnista" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img" aria-label="{escape(titel)}">'
+            + "".join(staplar) + "</svg>")
 
 
-def _datum(v, standard):
-    try:
-        return date.fromisoformat(str(v or "")[:10])
-    except ValueError:
-        return standard
+SNABBVAL_SKALA = (("manad", "Månad"), ("vecka", "Vecka"), ("ar", "År"))
 
 
 def vy(conn, qp, idag):
-    """ST2: urvalet ur adressen (qp), alla mått och diagrammen. Samma för sidan och för Ladda ner."""
+    """ST9: urvalet ur adressen (qp), alla mått och diagrammen. Samma för sidan och för Ladda ner."""
     from urllib.parse import urlencode
-    from .diagram import period_kort, ring, stapel
+    from .diagram import ring, stapel
     skala = qp.get("skala", "manad")
     if skala not in SKALOR:
         skala = "manad"
-    lasar = ES.lasar_for(idag)
-    fran = _datum(qp.get("fran"), date(lasar, 7, 1))
-    till = _datum(qp.get("till"), idag)
-    if fran > till:
-        fran, till = till, fran
-    s = berakna(conn, fran, till, skala, idag)
-    namn = SKALOR[skala]
-    kort = lambda lbl: " ".join(x for x in period_kort(lbl) if x)
-    for d in (s["anm"], s["kl"]):
-        d["per_period"] = [[kort(r[0])] + r[1:] for r in d["per_period"]]
-    anm_serier = [x for x in s["anm"]["serier"] if any(x[1])] or s["anm"]["serier"][:1]
-    snabb = [(SNABBVAL[0], date(lasar, 7, 1), idag), (SNABBVAL[1], date(lasar - 1, 7, 1), date(lasar, 6, 30)),
-             (SNABBVAL[2], date(idag.year, 1, 1), idag), (SNABBVAL[3], date(idag.year - 1, 1, 1), date(idag.year - 1, 12, 31)),
-             (SNABBVAL[4], ES.ett_ar_innan(idag), idag)]
-    period_text = f"{fran.isoformat()} – {till.isoformat()}"
-    return {
-        "s": s, "skala": skala, "skala_namn": namn, "fran": fran.isoformat(), "till": till.isoformat(),
-        "period_text": period_text, "jamfor": f"{s['fjol_fran']} – {s['fjol_till']}",
-        "qs": urlencode([("skala", skala), ("fran", fran.isoformat()), ("till", till.isoformat())]),
-        "snabb": [(t, urlencode([("skala", skala), ("fran", f.isoformat()), ("till", x.isoformat())]),
-                   f == fran and x == till) for t, f, x in snabb],
-        "d_anm": stapel(anm_serier, s["anm"]["labels"], f"Anmälningar till huvudmannen per {namn}", staplad=True,
-                        rubrik=False, bredd=900),
-        "d_kl": stapel(s["kl"]["serier"], s["kl"]["labels"], f"Klagomål per {namn}", rubrik=False, bredd=900),
+    fran = valj_period(skala, qp.get("period"), idag)
+    s = berakna(conn, skala, fran, idag)
+    (f, t), (bf, bt), (xf, xt) = s["perioder"]
+
+    def not_(start, slut):
+        """Pågår perioden: vilka dagar som jämförs, till exempel 1–16 nov."""
+        if slut >= period_for(skala, start)[1]:
+            return ""
+        return f"{start.day} {MANADER[start.month - 1][:3]}–{slut.day} {MANADER[slut.month - 1][:3]}" \
+            if start.month != slut.month else f"{start.day}–{slut.day} {MANADER[slut.month - 1][:3]}"
+    kol = [namn(skala, f), namn(skala, bf), namn(skala, xf)]
+    kol_not = [not_(f, t), not_(bf, bt), not_(xf, xt)]
+    fore_start, nasta_start = flytta(skala, f, -1), flytta(skala, f, 1)
+    lank = lambda start: "/huvudman/statistik?" + urlencode([("skala", skala), ("period", kod(skala, start))])
+    lbl_nu = "Senaste " + {"manad": "12 månaderna", "vecka": "12 veckorna", "ar": "6 åren"}[skala]
+    lbl_fore = "Samma period året innan"
+
+    def dia(nycklar, titel, namn_=None, jamfor=True):
+        serier = [(namn_[i] if namn_ else lbl_nu, s["nu"][k]) for i, k in enumerate(nycklar)]
+        if jamfor and skala != "ar" and len(nycklar) == 1:
+            serier.append((lbl_fore, s["fore"][nycklar[0]]))
+        return stapel(serier, s["labels"], titel, staplad=not jamfor and len(nycklar) > 1, rubrik=False, bredd=900)
+    sum_ = lambda k: [a + b for a, b in zip(s["nu"][k[0]], s["nu"][k[1]])]
+    c = {
+        "s": s, "skala": skala, "skala_namn": SKALOR[skala], "period": kod(skala, f), "period_namn": namn(skala, f),
+        "fran": f.isoformat(), "till": t.isoformat(), "kol": kol, "kol_not": kol_not, "forra": FORRA[skala], "den_har": DEN_HAR[skala],
+        "pagar": t < period_for(skala, f)[1],
+        "qs": urlencode([("skala", skala), ("period", kod(skala, f))]),
+        "fore_lank": lank(fore_start), "fore_namn": namn(skala, fore_start),
+        "nasta_lank": lank(nasta_start) if nasta_start <= idag else None, "nasta_namn": namn(skala, nasta_start),
+        "nu_lank": lank(idag) if f != period_for(skala, idag)[0] else None,
+        "skalor": [(k, n, "/huvudman/statistik?" + urlencode([("skala", k), ("period", kod(skala, f))]))
+                   for k, n in SNABBVAL_SKALA],
+        "d_kr": dia(("kr_anm",), "Anmälda kränkningar"),
+        "d_kl": dia(("kl_h", "kl_s"), "Klagomål", ("Till huvudmannen", "Till skolan"), jamfor=False),
+        "d_fr": dia(("fr", "larm"), "Frånvaro och larm", ("Frånvaro", "Larm"), jamfor=False),
+        "d_inc": dia(("inc",), "Personuppgiftsincidenter"),
+        "d_ha": dia(("tf", "gdpr"), "Begäran", ("Allmänna handlingar", "Registerutdrag"), jamfor=False),
         "d_utfall": ring([x for x in s["kl"]["utfall"] if x[1]], "Klagomålens beslut"),
+        "d_omrade": ring([(n, a + b) for n, a, b in s["kl"]["omraden"] if a + b], "Vad klagomålen gäller"),
         "d_bedom": ring(s["anm"]["bedomningar"], "Styrelsens bedömningar"),
+        "d_plats": ring(s["kr"]["platser"][:6], "Var kränkningarna sker"),
     }
+    # Styrelsens läsning: alla anmälningar och larm, och hur många av dem styrelsen har läst.
+    c["d_upp"] = stapel([("Anmälningar och larm", [a + b for a, b in zip(sum_(("kr_anm", "fr")), s["nu"]["larm"])]),
+                         ("Lästa av styrelsen", s["nu"]["lasta"])], s["labels"], "Styrelsens läsning", rubrik=False,
+                        bredd=900)
+    c["sammanfattning"] = sammanfattning(c)
+    c["nyckeltal"] = nyckeltal(c)
+    a, b, x = s["matt"]
+    c["jamfor"] = [(r, a[k], b[k], x[k]) for r, k in JAMFOR] + [
+        ("Klart inom tidsfristen", *[("–" if v is None else f"{v} %") for v in s["andel"]])]
+    return c
+
+
+def nyckeltal(c):
+    """ST4: [(etikett, tal, text, gnista)], det viktigaste först. Samma på sidan och i filen (utan gnistan)."""
+    s = c["s"]
+    a, b, x = s["matt"]
+    ut = []
+    for e, k in (("Anmälda kränkningar", "kr_anm"), ("Klagomål till huvudmannen", "kl_h"),
+                 ("Klagomål till skolan", "kl_s")):
+        ut.append((e, a[k], f"{c['forra']}: {b[k]} · {c['kol'][2]}: {x[k]}", gnista(s["nu"][k], f"{e}, de senaste perioderna")))
+    andel = s["andel"]
+    fs = s["forsenade_nu"]
+    ut.append(("Klart inom tidsfristen", "–" if andel[0] is None else f"{andel[0]} %",
+               (f"{fs} {'försenat' if fs == 1 else 'försenade'} just nu" if fs else "inget försenat just nu")
+               + (f" · {c['forra']}: {andel[1]} %" if andel[1] is not None else ""), None))
+    return ut
 
 
 def _tidtabell(R, rubrik, rader):
-    return R.tabell(rubrik, ["Steg", "I tid", "Sent", "Försenade nu", "Pågår", "Andel i tid"],
-                    [[r["text"], r["i_tid"], r["sent"], r["forsenad"], r["pagar"],
-                      "–" if r["andel"] is None else f"{r['andel']} %"] for r in rader])
+    return R.tabell(rubrik, ["Steg"] + [t for _, t in STATUS_TEXT] + ["Andel klart i tid"],
+                    [[r["text"]] + [r[k] for k, _ in STATUS_TEXT] + ["–" if r["andel"] is None else f"{r['andel']} %"]
+                     for r in rader])
 
 
 def _streck(v, enhet=""):
     return "–" if v is None else f"{v}{enhet}"
 
 
-def nyckeltal(c):
-    """ST4: [(etikett, tal, text)], samma på sidan och i filen."""
-    s = c["s"]
-    krank = next(r for r in s["anm"]["per_sort"] if r["sort"] == ANMALAN_SORT["KRANKNING"])
-    return [("Väntar på styrelsen", s["gora"]["antal"], "just nu"),
-            ("Anmälningar om kränkande behandling", krank["antal"], f"ett år tidigare: {krank['fjol']}"),
-            ("Klagomål", s["kl"]["antal"], f"ett år tidigare: {s['kl']['fjol']}"),
-            ("Lagens steg i tid", _streck(s["i_tid_andel"], " %"),
-             (f"{s['forsenade_nu']} {'försenat' if s['forsenade_nu'] == 1 else 'försenade'} just nu"
-              if s["forsenade_nu"] else "inget försenat just nu"))]
-
-
 def rapport(c):
     """ST7: sidan som en rapport (statistik_rapport), del för del i samma ordning."""
     from . import statistik_rapport as R
     T, s = R.tabell, c["s"]
-    a, kr, kl, ha, di = s["anm"], s["kr"], s["kl"], s["ha"], s["di"]
+    kr, kl, anm, ha, g = s["kr"], s["kl"], s["anm"], s["ha"], s["tider"][0]["grupper"]
     return R.rapport(
-        "Statistik för styrelsen", f"{c['period_text']}, per {c['skala_namn']}", "hela verksamheten",
-        nyckeltal(c),
-        [R.del_("Sammanfattning", " ".join(s["sammanfattning"])),
-         R.del_("Att göra för styrelsen just nu", None, None,
-                [T("Att göra", ["Vad", "Antal", "Äldst sedan"],
-                   [[r["text"], r["antal"], _streck(r["aldst"])] for r in s["gora"]["rader"]])]),
-         R.del_("Anmälningar till huvudmannen", None, c["d_anm"],
-                [T("Per sort", ["Sort", "Perioden", f"Ett år tidigare ({c['jamfor']})"],
-                   [[r["sort"], r["antal"], r["fjol"]] for r in a["per_sort"]]),
-                 T(f"Per {c['skala_namn']}", ["Period"] + [n for n, _ in a["serier"]] + ["Totalt"], a["per_period"]),
-                 _tidtabell(R, "Styrelsens begäran om redovisning", [a["redovisning"]]),
-                 T("Styrelsens bedömningar", ["Bedömning", "Antal"], a["bedomningar"])],
-                [("Lästa av styrelsen", f"{a['lasta']} av {a['antal']}"),
-                 ("Dagar till läst (median)", _streck(a["lasa_dagar"])),
-                 ("Dagar till styrelsens bedömning (median)", _streck(a["bedoma_dagar"]))]),
-         R.del_("Kränkande behandling i skolan", None, None,
-                [_tidtabell(R, "Lagens steg", kr["lagkrav"]),
+        "Statistik för styrelsen", c["kol"][0][:1].upper() + c["kol"][0][1:] + (f" ({c['kol_not'][0]})" if c["kol_not"][0] else ""),
+        "hela verksamheten",
+        [(e, t, x) for e, t, x, _ in c["nyckeltal"]],
+        [R.del_("Översikt", " ".join(c["sammanfattning"]), None,
+                [T("Jämförelse", ["", *[k + (f" ({x})" if x else "") for k, x in zip(c["kol"], c["kol_not"])]],
+                   [list(r) for r in c["jamfor"]])]),
+         R.del_("Kränkande behandling", None, c["d_kr"],
+                [_tidtabell(R, "Klart inom tidsfristen", g["krankning"]),
                  T("Var", ["Plats", "Antal"], kr["platser"]), T("Hur", ["Form", "Antal"], kr["former"])],
-                [("Nya ärenden", kr["nya"]), ("Ett år tidigare", kr["fjol"]), ("Öppna just nu", kr["oppna"]),
+                [("Anmälda till huvudmannen", kr["anm"]), ("Nya ärenden", kr["nya"]), ("Öppna just nu", kr["oppna"]),
                  ("Dagar från öppnat till avslutat (median)", _streck(kr["tid_median"])),
                  ("Elever som är utsatta i fler än ett ärende", kr["flera"])]),
          R.del_("Klagomål", None, c["d_kl"],
-                [T("Hur klagomålen kom in", ["Kanal", "Antal"], kl["kanaler"]),
+                [T("Vad klagomålen gäller", ["Område", "Till huvudmannen", "Till skolan"],
+                   [list(r) for r in kl["omraden"] if r[1] or r[2]]),
+                 T("Hur klagomålen till huvudmannen kom in", ["Kanal", "Antal"], [r for r in kl["kanaler"] if r[1]]),
                  T("Beslut", ["Beslut", "Antal"], kl["utfall"]),
-                 _tidtabell(R, "Rektorns steg i tid", kl["tider"])],
-                [("Kom in", kl["antal"]), ("Har fått ett kvitto", kl["kvitterade"]),
+                 _tidtabell(R, "Klart inom tidsfristen", g["klagomal"])],
+                [("Till huvudmannen", kl["antal"]), ("Till skolan", kl["skola"]), ("Har fått ett kvitto", kl["kvitterade"]),
                  ("Dagar till kvitto (median)", _streck(kl["kvitto_dagar"])), ("Har ett beslut", kl["beslutade"]),
                  ("Dagar till beslut (median)", _streck(kl["beslut_dagar"])), ("Klaganden har fått besked", kl["besked"]),
-                 ("Öppna just nu", kl["oppna"]), ("Äldsta öppna, dagar", _streck(kl["aldst_dagar"]))]),
-         R.del_("Allmänna handlingar och personuppgifter", None, None,
-                [T("Begäran", ["Sort", "Kom in", "Ett år tidigare", "I tid", "Sent", "Försenade nu", "Pågår",
-                               "Dagar (median)"],
-                   [[r["text"], r["alla"], r["fjol"], r["i_tid"], r["sent"], r["forsenad"], r["pagar"], _streck(r["dagar"])]
-                    for r in ha["sorter"]]),
-                 T("Utfall", ["Utfall", "Antal"], ha["utfall"]),
-                 _tidtabell(R, "Personuppgiftsincidenter", [ha["imy"]])],
-                [("Överklagade beslut", ha["overklagade"]), ("Personuppgiftsincidenter", ha["incidenter"])]),
-         R.del_("Diariet", None, None, (),
-                [("Inkomna handlingar", di["inkomna"]), ("Upprättade handlingar", di["upprattade"]),
-                 ("Väntar på granskning just nu", di["vantar"])])])
+                 ("Öppna hos huvudmannen just nu", kl["oppna"]), ("Äldsta öppna, dagar", _streck(kl["aldst_dagar"]))]),
+         R.del_("Frånvaro och larm", None, c["d_fr"], (),
+                [("Anmäld frånvaro", s["matt"][0]["fr"]), ("Larm", s["matt"][0]["larm"])]),
+         R.del_("Styrelsens uppföljning", None, c["d_upp"],
+                [_tidtabell(R, "Rektorns redovisningar", g["uppfoljning"]),
+                 T("Styrelsens bedömningar", ["Bedömning", "Antal"], anm["bedomningar"])],
+                [("Lästa av styrelsen", f"{anm['lasta']} av {anm['antal']}"),
+                 ("Dagar till läst (median)", _streck(anm["lasa_dagar"])),
+                 ("Begäran om redovisning", anm["begaran"]),
+                 ("Dagar till styrelsens bedömning (median)", _streck(anm["bedoma_dagar"]))]),
+         R.del_("Personuppgiftsincidenter", None, c["d_inc"], [_tidtabell(R, "Klart inom tidsfristen", g["incident"])],
+                [("Registrerade", s["matt"][0]["inc"])]),
+         R.del_("Allmänna handlingar och registerutdrag", None, c["d_ha"],
+                [_tidtabell(R, "Klart inom tidsfristen", g["handlingar"]), T("Utfall", ["Utfall", "Antal"], ha["utfall"])],
+                [("Begäran om allmänna handlingar", s["matt"][0]["tf"]), ("Begäran om registerutdrag", s["matt"][0]["gdpr"]),
+                 *[(f"Dagar till svar, {n.lower()} (median)", _streck(d)) for n, d in ha["dagar"]],
+                 ("Överklagade beslut", s["matt"][0]["ov"]), *ha["domar"]])])

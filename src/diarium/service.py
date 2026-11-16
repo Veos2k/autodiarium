@@ -1124,7 +1124,8 @@ def ai_traffsakerhet(conn):
 ARENDE_TYPER = {
     "ARENDE": "Allmän",
     "KRANKNING": "Kränkande behandling",
-    "KLAGOMAL": "Klagomål",
+    "KLAGOMAL": "Klagomål till huvudmannen",
+    "KLAGOMAL_SKOLA": "Klagomål till skolan",
     "ELEVHALSA": "Elevhälsa och särskilt stöd",
     "FRANVARO": "Frånvaro",
     "OLYCKA": "Olycka och tillbud",
@@ -1141,6 +1142,15 @@ ARENDE_TYPER = {
 INCIDENT_TIMMAR = 72
 INCIDENT_UPPGIFT = ("Anmäl incidenten till IMY inom 72 timmar, eller skriv varför det inte behövs "
                     "(artikel 33 dataskyddsförordningen)")
+# Två sorters klagomål (K7–K11, docs/plan/2026-11-16_styrelsens_sidor.md, användaren 2026-11-16). Klagomål till
+# huvudmannen får styrelsens process (klagomal.py). Klagomål till skolan hanterar rektorn enligt huvudmannens rutin: det
+# skickas inte till styrelsen, och styrelsen ser bara antalet per område i statistiken.
+KLAGOMAL_TYPER = ("KLAGOMAL", "KLAGOMAL_SKOLA")
+OMRADEN = {"UNDERVISNING": "Undervisning och bedömning", "BEMOTANDE": "Bemötande", "TRYGGHET": "Trygghet och studiero",
+           "STOD": "Stöd och elevhälsa", "MALTIDER": "Måltider", "LOKALER": "Lokaler och miljö",
+           "ORGANISATION": "Schema och organisation", "ANNAT": "Annat"}
+KLAGOMAL_SKOLA_UPPGIFTER = (("Bekräfta till den som klagade att klagomålet har kommit in", 2, "SKOLA_BEKRAFTA"),
+                            ("Utred klagomålet och svara den som klagade", 10, "SKOLA_SVARA"))
 BEGARAN_TYPER = {"BEGARAN_TF": "Begäran om allmän handling", "BEGARAN_GDPR": "Begäran om registerutdrag (GDPR)"}
 # Elevärenden (elevärendemodulen 2026-10-21): ärenden om en elev, som någon ska ta hand om och avsluta med ett
 # skrivet resultat. Allmän, avtal, personal, tillsyn och antagning är inte elevärenden; begäran har sitt eget flöde.
@@ -1381,7 +1391,7 @@ def arende_bevaras_till(conn, process_kod, oppnad_at):
 
 
 def arende_skapa(conn, rubrik, typ="ARENDE", process_kod=None,
-                aktor=("SYSTEM", None), allvar=None, kannedom=None):
+                aktor=("SYSTEM", None), allvar=None, kannedom=None, omrade=None):
     """Skapa nytt ärende med sekventiellt nummer per år. allvar: vad en kränkning gäller (eht_mallar.ALLVAR), satt
     innan de fasta uppgifterna läggs, eftersom den avgör om steget Anmäl till huvudmannen behövs (2026-10-25)."""
     fel = validate_beskrivning(rubrik)
@@ -1407,12 +1417,12 @@ def arende_skapa(conn, rubrik, typ="ARENDE", process_kod=None,
 
         conn.execute("""
             INSERT INTO arende (arende_nr, rubrik, typ, process_kod, oppnad_at,
-                bevaras_till, allvar)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+                bevaras_till, allvar, omrade)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         """, (
             arende_nr, rubrik, typ, process_kod,
             nu.isoformat(),
-            bevaras_till, allvar or None
+            bevaras_till, allvar or None, (omrade or None) if typ in KLAGOMAL_TYPER else None
         ))
 
         arende_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
@@ -1424,6 +1434,8 @@ def arende_skapa(conn, rubrik, typ="ARENDE", process_kod=None,
         _lagg_uppgiftsmall(conn, arende_id, typ, nu, aktor)
         if typ == "PU_INCIDENT":
             _incident_klocka(conn, arende_id, kannedom or nu, aktor)
+        if typ == "KLAGOMAL_SKOLA":
+            _klagomal_till_skolan(conn, arende_id, nu, aktor)
     if typ == "KLAGOMAL":
         # Klagomålet får sin process direkt, vilken väg ärendet än skapas (skollagen 4 kap. 8 §, användaren 2026-11-10).
         from . import klagomal
@@ -1433,6 +1445,23 @@ def arende_skapa(conn, rubrik, typ="ARENDE", process_kod=None,
         from . import huvudman_ansvar
         huvudman_ansvar.incident_till_styrelsen(conn, arende_id)
     return arende_id
+
+
+def _klagomal_till_skolan(conn, arende_id, nu, aktor):
+    """K9: rektorn blir ansvarig för ett klagomål till skolan och får två uppgifter, en gång. Körs i en transaktion."""
+    rektor = rektor_id(conn)
+    if not rektor:
+        return
+    conn.execute("UPDATE arende SET tilldelad_id = COALESCE(tilldelad_id, ?) WHERE id = ?", (rektor, arende_id))
+    finns = {r[0] for r in conn.execute("SELECT mall FROM arende_uppgift WHERE arende_id = ?", (arende_id,))}
+    for text, dagar, mall in KLAGOMAL_SKOLA_UPPGIFTER:
+        if mall in finns:
+            continue
+        dag = arbetsdagar_fram(nu, dagar).strftime("%Y-%m-%d")
+        cur = conn.execute("INSERT INTO arende_uppgift (arende_id, text, ansvarig, tidsmal_at, skapad_av, skapad_at, mall) "
+                           "VALUES (?, ?, ?, ?, ?, ?, ?)", (arende_id, text, rektor, dag, rektor, nu.isoformat(), mall))
+        logg(conn, aktor[0], "CREATE", "arende_uppgift", cur.lastrowid, aktor_id=aktor[1],
+             efter=json.dumps({"text": text, "ansvarig": rektor, "tidsmal_at": dag, "mall": mall}, ensure_ascii=False))
 
 
 def _incident_klocka(conn, arende_id, kannedom, aktor):
@@ -2537,6 +2566,7 @@ UTDRAG_SKAL = {
     # Klagomål till huvudmannen (K5 i docs/plan/2026-11-15_huvudmannens_ansvar.md): klaganden är nästan alltid en
     # vårdnadshavare, och namnet bredvid ärendets sort pekar ut ett barn i en tvist med skolan (OSL 23:2 st.3, 5:2).
     "KLAGOMAL": ("avsändare och mottagare i klagomål till huvudmannen", "OSL 23:2 st.3"),
+    "KLAGOMAL_SKOLA": ("avsändare och mottagare i klagomål till skolan", "OSL 23:2 st.3"),
 }
 UTDRAG_EGNA = "uppgifter som är dolda i diariet"
 UTDRAG_DOLT = "Står som [sekretess] i diarieutdraget: "  # början på prövningens motivering
@@ -2552,7 +2582,7 @@ def utdrag_dolt_lagrum(r, visa_parter=False):
     typ = r.get("arende_typ")
     # Elevärenden: avsändaren och mottagaren är nästan alltid eleven eller vårdnadshavaren, och bredvid "Anmälan om
     # kränkande behandling" pekar namnet ut eleven (OSL 23 kap. 2 §). Utdraget till kommunen gör redan så (T14).
-    if typ == "BEGARAN_GDPR" or (typ in ELEVARENDE_TYPER + ("KLAGOMAL",) and not visa_parter):
+    if typ == "BEGARAN_GDPR" or (typ in ELEVARENDE_TYPER + KLAGOMAL_TYPER and not visa_parter):
         for f in ("avsandare", "mottagare"):
             ut.setdefault(f, []).append(UTDRAG_SKAL[typ])
     return ut
@@ -4318,7 +4348,7 @@ def expediera(conn, begaran_id, user):
              aktor_id=user_id_str)
 
 
-def arende_andra(conn, arende_id, rubrik=None, aktor=("SYSTEM", None), typ=None):
+def arende_andra(conn, arende_id, rubrik=None, aktor=("SYSTEM", None), typ=None, omrade=None):
     """Ändra ärendets rubrik och typ (till exempel en rubrik som blev fel). Returnerar de ändrade fälten.
     En begäran byter inte typ här: den är en begäran tills den makuleras.
 
@@ -4344,6 +4374,13 @@ def arende_andra(conn, arende_id, rubrik=None, aktor=("SYSTEM", None), typ=None)
         if a["typ"] == klagomal.TYP and klagomal.paborjat(conn, arende_id):
             raise ValueError("Klagomålet har börjat hanteras. Då byter ärendet inte typ.")
         nya["typ"] = str(typ)
+    # K11: vad ett klagomål gäller. Tomt tar bort valet.
+    if omrade is not None and nya.get("typ", a["typ"]) in KLAGOMAL_TYPER:
+        omrade = str(omrade).strip() or None
+        if omrade and omrade not in OMRADEN:
+            raise ValueError("omrade: Välj vad klagomålet gäller i listan.")
+        if omrade != a["omrade"]:
+            nya["omrade"] = omrade
     if not nya:
         return {}
     with conn:
@@ -4356,6 +4393,9 @@ def arende_andra(conn, arende_id, rubrik=None, aktor=("SYSTEM", None), typ=None)
     if nya.get("typ") == "KLAGOMAL":
         from . import klagomal
         klagomal.oppna(conn, arende_id, aktor=aktor)  # processen finns direkt, inte först när någon öppnar sidan
+    if nya.get("typ") == "KLAGOMAL_SKOLA":
+        with conn:
+            _klagomal_till_skolan(conn, arende_id, stockholm_now(), aktor)
     return nya
 
 

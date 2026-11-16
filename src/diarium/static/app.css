@@ -2950,26 +2950,43 @@ p.avslut-hinder .rad-ikon { margin: .1rem 0 0; }
 details.installning.resultat-ok { background: color-mix(in srgb, var(--ok) 6%, var(--surface)); border-color: color-mix(in srgb, var(--ok) 35%, var(--border));
   border-left: 6px solid var(--ok); }
 
-/* Statistik för styrelsen (docs/plan/2026-11-15_styrelsens_statistik.md). Före markeringen nedan: siffrorna i Att göra
-   har styrelsens accentfärg som status (F4). */
+/* Statistik för styrelsen (docs/plan/2026-11-15_styrelsens_statistik.md och 2026-11-16_styrelsens_sidor.md). Före
+   markeringen nedan: gnistan och andelen har styrelsens accentfärg (F4). */
 .styr-ingress { margin: -.25rem 0 1rem; }
-.styr-period { font-weight: 500; font-size: .9rem; color: var(--muted, inherit); margin-left: .35rem; }
-.stat-snabb a[aria-current] { font-weight: 700; text-decoration-thickness: 2px; color: var(--text, inherit); }
-.styr-sammanfattning { margin-top: 1rem; }
-.styr-sammanfattning ul { margin: 0 0 .6rem; padding-left: 1.2rem; display: grid; gap: .35rem; line-height: 1.5; }
+.styr-urval .stat-urval { align-items: end; }
+.styr-urval input:is([type=month], [type=week], [type=number]) { font: inherit; color: var(--text); background: var(--surface);
+  padding: .55rem .7rem; border: 1px solid var(--border-strong); border-radius: calc(var(--radie) * .7); min-width: 11rem; }
+.styr-bladdra { display: flex; flex-wrap: wrap; gap: .4rem 1.25rem; margin: .5rem 0 .25rem; }
+.styr-bladdra a { font-weight: 600; }
+.stat-del { margin-bottom: 1rem; }
+.stat-del > summary .kort-om { display: flex; flex-wrap: wrap; align-items: baseline; gap: .15rem .5rem; }
+.stat-del-tal { font-size: 1.35rem; font-weight: 700; color: var(--text); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.stat-jmf { color: var(--muted); }
+.stat-del .diagram { margin: .25rem 0 1rem; max-width: 56rem; }
+.styr-kpi { margin: .25rem 0 1rem; }
+.styr-kpi .kpi-kort { position: relative; }
+.styr-gnista { margin-top: .5rem; line-height: 0; }
+.gnista { display: block; width: 100%; max-width: 9rem; height: 2rem; }
+.gnista-fore { fill: color-mix(in srgb, var(--primary) 28%, var(--surface)); }
+.gnista-nu { fill: var(--primary); }
+.styr-andel { margin-top: .6rem; }
+.styr-andel meter { width: 100%; max-width: 9rem; height: .7rem; }
+.styr-sammanfattning { margin: 0 0 1rem; }
+.styr-sammanfattning ul { margin: 0; padding-left: 1.2rem; display: grid; gap: .35rem; line-height: 1.5; }
 .styr-sammanfattning li::marker { color: var(--primary); }
-.styr-sammanfattning .tom-text { margin: 0; font-size: .85rem; }
-.styr-gora { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem;
-  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr)); }
-.styr-gora > li { display: grid; grid-template-columns: auto 1fr; column-gap: .9rem; align-items: center; margin: 0;
-  padding: .8rem 1rem; }
-.styr-gora-tal { grid-row: span 2; font-size: 1.8rem; font-weight: 700; line-height: 1; color: var(--primary);
-  min-width: 2.2rem; text-align: center; }
-.styr-gora a { font-weight: 600; }
-.styr-gora .kpi-text { grid-column: 2; }
-#st-anmalan .stat-siffror, #st-klagomal .stat-siffror { margin-bottom: 1.25rem; }
-.styr-fakta td, .styr-tid td { font-variant-numeric: tabular-nums; }
-.styr-tid { margin-top: 1rem; }
+.styr-jamfor td { font-variant-numeric: tabular-nums; text-align: right; }
+.styr-jamfor thead th:not(:first-child) { text-align: right; }
+.styr-jamfor td:first-of-type { font-weight: 700; }
+.styr-jamfor-andel { border-top: 2px solid var(--border-strong); }
+.styr-fakta { display: grid; gap: .6rem; margin: 0 0 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(9rem, 100%), 1fr)); }
+.styr-fakta > div { margin: 0; padding: .55rem .75rem; border-radius: calc(var(--radie) * .7);
+  background: var(--surface-2); display: flex; flex-direction: column-reverse; gap: .1rem; }
+.styr-fakta dt { font-size: .85rem; color: var(--muted); margin: 0; }
+.styr-fakta dd { margin: 0; font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.styr-tid td { font-variant-numeric: tabular-nums; }
+.styr-tid { margin-top: .25rem; }
+.klagomal-val { margin: 0 0 .6rem; line-height: 1.5; }
 
 /* Utseende på hela webbplatsen (användaren 2026-11-14, docs/plan/2026-11-14_utseende.md, regler F1–F6).
    --ton är delens färg: färgen för delens steg (--fas-farg), annars textens färg (en del utan steg är grå, F2).

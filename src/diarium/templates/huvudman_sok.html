@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "_ikoner.html" import ikon %}
+{% from "_alias.html" import alias_lankar %}
+{% block title %}Sök - Autodiarium{% endblock %}
+{% block heading %}Sök{% endblock %}
+{% block content %}
+{# Sök för styrelsen (M10, docs/plan/2026-11-16_styrelsens_sidor.md): bara det styrelsen redan ser på sina sidor, med
+   samma tvättade text och alias. Inga handlingar och inga namn. #}
+{% set styrelsen = user.roll == "HUVUDMAN" %}
+<form method="get" action="/huvudman/sok" class="kort sok-form" role="search" aria-label="Sök bland styrelsens ärenden">
+    <div class="form-row"><label for="sok-q">Sök</label>
+        <input type="search" id="sok-q" name="q" value="{{ q }}" maxlength="100" autocomplete="off" placeholder="Ärendenummer, alias eller ord" aria-describedby="sok-q-tips">
+        <small id="sok-q-tips">Till exempel 2026-0012, Elev 17 eller ett ord ur rubriken. Du söker i det som du ser på Idag, under Elevärenden och i klagomålen.</small></div>
+    <div class="stat-urval">
+        <div class="form-row"><label for="sok-sort">Visa</label>
+            <select id="sok-sort" name="sort" data-skicka-direkt><option value="">Allt</option>{% for k, n in sorter.items() %}<option value="{{ k }}"{% if sort == k %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
+        <div class="form-row"><label for="sok-ar">År</label>
+            <select id="sok-ar" name="ar" data-skicka-direkt><option value="">Alla år</option>{% for a in ar_val %}<option value="{{ a }}"{% if ar == a %} selected{% endif %}>{{ a }}</option>{% endfor %}</select></div>
+        <div class="form-row"><label for="sok-lage">Läge</label>
+            <select id="sok-lage" name="lage" data-skicka-direkt><option value="">Alla</option>{% for k, n in lagen.items() %}<option value="{{ k }}"{% if lage == k %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
+    </div>
+    <p class="knapprad"><button type="submit">{{ ikon("sok") }} Sök</button>{% if q or sort or ar or lage %} <a href="/huvudman/sok">Rensa</a>{% endif %}</p>
+</form>
+
+<section class="kort" id="sok-resultat" aria-labelledby="sok-resultat-rubrik">
+<h2 id="sok-resultat-rubrik"><span class="del-ikon">{{ ikon("lista") }}</span>{{ traffar | length }} {{ "träff" if traffar | length == 1 else "träffar" }}</h2>
+{% if traffar %}
+<table class="kortlista staplad" id="sok-traffar" aria-labelledby="sok-resultat-rubrik">
+<thead><tr><th scope="col">Datum</th><th scope="col">Vad</th><th scope="col">Ärende</th><th scope="col">Personer</th><th scope="col">Läge</th></tr></thead>
+<tbody>
+{% for r in traffar[:200] %}
+<tr><td data-etikett="Datum" class="nowrap">{{ r.datum | dag }}</td>
+    <td class="s-namn"><span class="badge sok-sort">{{ r.sort_text }}</span> {% if r.lank %}<a href="{{ r.lank }}">{{ r.text }}</a>{% else %}{{ r.text }}{% endif %}</td>
+    <td data-etikett="Ärende" class="nowrap">{{ r.arende_nr }}</td>
+    <td data-etikett="Personer">{{ alias_lankar(r.personer, lankar=styrelsen) }}</td>
+    <td data-etikett="Läge">{{ "Pågår" if r.oppet else "Avslutat" }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{% if traffar | length > 200 %}<p class="tom-text">Visar de 200 senaste. Gör sökningen smalare.</p>{% endif %}
+{% else %}<p class="tom-text tom-ruta">Inga träffar. Pröva ett annat ord, eller välj Allt.</p>{% endif %}
+</section>
+{% endblock %}

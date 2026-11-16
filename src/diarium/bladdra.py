@@ -97,7 +97,7 @@ def _datum_sql():
 # Klagomål och elevärenden: rubriken är fritext, och den kan ha ett namn eller en klass. Det öppna diariet visar
 # ärendets sort i stället, och söker inte på rubriken (T15, användaren 2026-11-14). Styrelsen får klagomålets tvättade
 # rubrik; i elevärenden räcker sorten, som i utdraget till kommunen.
-_DOLD_RUBRIK = ("KRANKNING", "ELEVHALSA", "FRANVARO", "KLAGOMAL")  # service.ELEVARENDE_TYPER och klagomål
+_DOLD_RUBRIK = ("KRANKNING", "ELEVHALSA", "FRANVARO", "KLAGOMAL", "KLAGOMAL_SKOLA")  # ELEVARENDE_TYPER, KLAGOMAL_TYPER
 
 
 def publik_rubrik(typ, rubrik):

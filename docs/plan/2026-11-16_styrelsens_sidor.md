@@ -1,0 +1,55 @@
+# Styrelsens sidor: Idag, Sök och Statistik, och två sorters klagomål (2026-11-16)
+
+Användaren 2026-11-16 (efter första versionen av styrelsens statistik, cb77e38):
+- Statistiken ska bara ha siffror som är relevanta för styrelsen. Styrelsen möts oftast en gång i månaden: siffrorna ska
+  gå att jämföra per månad, år och vecka. Det viktigaste först. Delarna ska gå att fälla ihop och ha grafik.
+- "Lagens steg i tid" ska heta något begripligt. "Väntar på styrelsen" behövs inte i statistiken. "Att göra" hör inte
+  hemma i statistiken utan på en egen sida i menyn.
+- En sida Idag för styrelsen, med Att göra, Anmälningar och larm och Klagomål. En sida Sök för det styrelsen får se.
+- Klagomål som är relevanta för styrelsen ska synas och skickas till styrelsen. Andra ska inte det, och de två sorterna ska
+  ha olika namn.
+
+Valen nedan är seniorens (beslut: den här planen), inte användarens, utom det som står ovan.
+
+## Två sorters klagomål (lagen)
+
+Skollagen 4 kap. 8 §: huvudmannen ska ta emot och utreda klagomål mot utbildningen, bekräfta dem, utreda skyndsamt och
+återkoppla, och ha skriftliga rutiner för det. 4 kap. 7 §: kommer en brist fram genom ett klagomål ska huvudmannen se till
+att den åtgärdas. Lagen säger inte att styrelsen själv ska hantera varje klagomål: huvudmannens rutin får låta rektorn
+hantera klagomål nära verksamheten (delegation). Styrelsen behöver se de klagomål där huvudmannen själv måste agera, och
+en sammanställning av resten för att följa upp verksamheten.
+
+| # | Regel |
+|---|---|
+| K7 | Två ärendetyper. **Klagomål till huvudmannen** (`KLAGOMAL`, som förut): styrelsens process, notis och mejl till styrelsen. **Klagomål till skolan** (`KLAGOMAL_SKOLA`, ny): rektorn hanterar det enligt huvudmannens rutin. Det skickas inte till styrelsen och syns inte på styrelsens sidor, utom som antal i statistiken. |
+| K8 | Till huvudmannen när: klaganden vänder sig till huvudmannen eller styrelsen, klagomålet gäller rektorn eller ledningen, klaganden inte är nöjd med skolans svar, eller det gäller en allvarlig brist (till exempel elevers trygghet, särskilt stöd eller kränkningar som skolan inte har hanterat). Annars till skolan: till exempel maten, schemat, lokalerna, parkeringen, var eleverna ställer skorna, eller en enskild lärares undervisning första gången. Registratorn väljer typ; texten står vid valet. |
+| K9 | Ett klagomål till skolan får rektorn som ansvarig och två uppgifter: bekräfta till den som klagade (2 arbetsdagar) och utreda och svara (10 arbetsdagar). |
+| K10 | Lyft till huvudmannen: rektorn eller registratorn byter typen till Klagomål till huvudmannen (Ändra rubrik, typ och process). Då startar styrelsens process. Ett klagomål till huvudmannen som har börjat byter inte typ (som förut). |
+| K11 | Båda typerna har ett område (`arende.omrade`): Undervisning och bedömning, Bemötande, Trygghet och studiero, Stöd och elevhälsa, Måltider, Lokaler och miljö, Schema och organisation, Annat. Statistiken räknar per område. |
+
+## Styrelsens meny
+
+| # | Regel |
+|---|---|
+| M8 | Styrelsens meny: **Idag**, **Sök**, **Personer**, **Elevärenden**, **Statistik**. |
+| M9 | **Idag** (`/huvudman`) har först Att göra, sedan Anmälningar och larm, sedan Klagomål (bara Klagomål till huvudmannen, K7), sedan personuppgiftsincidenterna. `/klagomal` finns kvar (länkar i mejl), med samma lista. |
+| M10 | **Sök** (`/huvudman/sok`): fritext, sort (anmälan om kränkning, frånvaro, larm, klagomål till huvudmannen, elevärende), år och läge (öppna, avslutade). Bara det styrelsen redan får se, med samma tvättade text och alias som på sidorna. Inga handlingar, inga namn. Samma roller som Idag. |
+
+## Statistiken
+
+| # | Regel |
+|---|---|
+| ST9 | Perioden är en månad (standard: den här månaden), en vecka eller ett år. Varje siffra jämförs med föregående period och samma period året innan. En period som pågår jämförs fram till samma dag. |
+| ST10 | Bara det som styrelsen ansvarar för, det viktigaste först: kränkande behandling, klagomål (till huvudmannen och till skolan per område), frånvaro och larm, styrelsens uppföljning, personuppgiftsincidenter, begäran om allmänna handlingar och överklaganden. Diariets siffror och Att göra står inte i statistiken. |
+| ST11 | "Lagens steg i tid" heter **Klart inom tidsfristen**. Tabellerna säger Klart i tid, Klart för sent, Försenat och Pågår. |
+| ST12 | Varje del går att fälla ihop (`details`), med siffran och jämförelsen i raden. Varje del har ett diagram över de senaste 12 perioderna jämfört med året innan. Nyckeltalen har ett litet diagram. |
+
+## Läget
+
+- 2026-11-16: planen skriven.
+- 2026-11-16: byggt, inte committat. Statistiken (ST9–ST12): `huvudman_statistik.py` omskriven, mallen ny, exporten
+  heter `styrelsen-statistik-<period>`. Klagomål (K7–K11): typen `KLAGOMAL_SKOLA`, kolumnen `arende.omrade`,
+  `service.OMRADEN`, rektorns två uppgifter (`SKOLA_BEKRAFTA`, `SKOLA_SVARA`), texten vid valet (`_klagomal_val.html`).
+  Meny och sidor (M8–M10): Idag (`/huvudman`, med klagomålen), Sök (`/huvudman/sok`, `huvudman_ansvar.sok`).
+  Test: `test_huvudman_statistik.py` (omskrivet), `test_klagomal_skola.py`, `test_huvudman_idag_sok.py`.
+  Handböckerna för styrelsen, registratorn och rektorn.

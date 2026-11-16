@@ -4,27 +4,38 @@
 {% block title %}Statistik för styrelsen - Autodiarium{% endblock %}
 {% block heading %}Statistik för styrelsen{% endblock %}
 {% block content %}
-{# Statistik för styrelsen (docs/plan/2026-11-15_styrelsens_statistik.md, användaren 2026-11-15). Det viktigaste först.
-   Bara antal, andelar och dagar: inga namn, rubriker eller fritexter, och ingen fördelning per klass, kön eller årskurs (ST6). #}
-{% macro tidtabell(id, rader, rubrik="Steg") %}
+{# Statistik för styrelsen (docs/plan/2026-11-15_styrelsens_statistik.md och 2026-11-16_styrelsens_sidor.md). Perioden
+   är en månad, vecka eller ett år, jämförd med föregående period och samma period året innan (ST9). Det viktigaste
+   först (ST10). Varje del går att fälla ihop och har ett diagram (ST12). Bara antal, andelar och dagar (ST6). #}
+{% macro tidtabell(id, rader) %}
+{% if rader %}
 <div class="tabellram styr-tid"><table class="tabell eht-stat-tabell" id="{{ id }}">
-<thead><tr><th scope="col">{{ rubrik }}</th><th scope="col">I tid</th><th scope="col">Sent</th><th scope="col">Försenade nu</th><th scope="col">Pågår</th><th scope="col">Andel i tid</th></tr></thead>
+<caption class="visually-hidden">Klart inom tidsfristen</caption>
+<thead><tr><th scope="col">Steg</th><th scope="col">Klart i tid</th><th scope="col">Klart för sent</th><th scope="col">Försenat</th><th scope="col">Pågår</th><th scope="col">Andel klart i tid</th></tr></thead>
 <tbody>
 {% for r in rader %}
 <tr><th scope="row">{{ r.text }}</th><td>{{ r.i_tid }}</td><td>{{ r.sent }}</td><td>{% if r.forsenad %}<strong class="text-fel">{{ r.forsenad }}</strong>{% else %}0{% endif %}</td><td>{{ r.pagar }}</td>
     <td>{% if r.andel is not none %}<meter class="andel" min="0" max="100" low="70" high="90" optimum="100" value="{{ r.andel }}" aria-hidden="true"></meter> {{ r.andel }} %{% else %}–{% endif %}</td></tr>
 {% endfor %}
 </tbody></table></div>
+{% else %}<p class="tom-text">Inget med en tidsfrist under perioden.</p>{% endif %}
 {% endmacro %}
 {% macro fakta(id, rader, rubrik) %}
-<table class="tabell eht-stat-tabell styr-fakta" id="{{ id }}"><caption class="visually-hidden">{{ rubrik }}</caption>
-<tbody>{% for e, v in rader %}<tr><th scope="row">{{ e }}</th><td>{{ "–" if v is none else v }}</td></tr>{% endfor %}</tbody></table>
+<dl class="styr-fakta" id="{{ id }}" aria-label="{{ rubrik }}">
+{% for e, v in rader %}<div><dt>{{ e }}</dt><dd>{{ "–" if v is none else v }}</dd></div>{% endfor %}
+</dl>
 {% endmacro %}
-{% set s_ = s %}
-<p class="ledtext styr-ingress">Det styrelsen behöver för att följa upp skolan: vad som väntar på er, vad som kommer in, och om lagens tider hålls. Bara antal, inga namn.</p>
+{% macro antal(tabell_id, rubrik, kolumn, rader) %}
+{% if rader %}<div class="tabellram"><table class="tabell eht-stat-tabell" id="{{ tabell_id }}"><caption class="visually-hidden">{{ rubrik }}</caption>
+<thead><tr><th scope="col">{{ kolumn }}</th><th scope="col">Antal</th></tr></thead>
+<tbody>{% for k, n in rader %}<tr><th scope="row">{{ k }}</th><td>{{ n }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+{% endmacro %}
+{% macro jmf(nu, fore, fjol) %}<span class="stat-jmf">{{ forra }}: {{ fore }} · {{ kol[2] }}: {{ fjol }}</span>{% endmacro %}
+{% set s_ = s %}{% set a = s_.matt[0] %}{% set b = s_.matt[1] %}{% set x = s_.matt[2] %}{% set g = s_.tider[0].grupper %}
+<p class="ledtext styr-ingress">Siffrorna som styrelsen följer upp, till exempel på styrelsemötet. Varje siffra jämförs med {{ forra }} och med samma period året innan. Bara antal, inga namn.</p>
 
-<form method="get" action="/huvudman/statistik" class="kort eht-urval" aria-labelledby="urval-rubrik">
-    <h2 id="urval-rubrik" class="visually-hidden">Urval</h2>
+<form method="get" action="/huvudman/statistik" class="kort eht-urval styr-urval" aria-labelledby="urval-rubrik">
+    <h2 id="urval-rubrik" class="visually-hidden">Välj period</h2>
     <div class="stat-urval">
         <div class="form-row">
             <label for="skala">Visa per</label>
@@ -32,122 +43,110 @@
                 {% for k, namn in skala_val %}<option value="{{ k }}"{% if skala == k %} selected{% endif %}>{{ namn | capitalize }}</option>{% endfor %}
             </select>
         </div>
-        <div class="form-row"><label for="fran">Från</label><input type="date" id="fran" name="fran" value="{{ fran }}" data-skicka-direkt></div>
-        <div class="form-row"><label for="till">Till</label><input type="date" id="till" name="till" value="{{ till }}" data-skicka-direkt></div>
+        <div class="form-row">
+            <label for="period">{{ skala_namn | capitalize }}</label>
+            {% if skala == "manad" %}<input type="month" id="period" name="period" value="{{ period }}" max="{{ idag_kod }}" placeholder="ÅÅÅÅ-MM" data-skicka-direkt>
+            {% elif skala == "vecka" %}<input type="week" id="period" name="period" value="{{ period }}" max="{{ idag_kod }}" placeholder="ÅÅÅÅ-Wvv" data-skicka-direkt>
+            {% else %}<input type="number" id="period" name="period" value="{{ period }}" min="2000" max="{{ idag_kod }}" data-skicka-direkt>{% endif %}
+        </div>
+        <noscript><button type="submit" class="sekundar">Visa</button></noscript>
     </div>
-    <p class="stat-snabb">{% for t, qs, valt in snabb %}<a href="/huvudman/statistik?{{ qs }}"{% if valt %} aria-current="true"{% endif %}>{{ t }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</p>
-    <noscript><button type="submit" class="sekundar">Visa</button></noscript>
+    <p class="styr-bladdra">
+        <a class="period-fore" href="{{ fore_lank }}"><span aria-hidden="true">← </span>{{ fore_namn }}</a>
+        {% if nu_lank %}<a class="period-nu" href="{{ nu_lank }}">{{ den_har | capitalize }}</a>{% endif %}
+        {% if nasta_lank %}<a class="period-nasta" href="{{ nasta_lank }}">{{ nasta_namn }}<span aria-hidden="true"> →</span></a>{% endif %}
+    </p>
     <p class="stat-ladda">Ladda ner allt som visas här, till exempel till styrelsemötet:
         {% for f, namn in ladda_ner %}<a href="/huvudman/statistik/export?format={{ f }}&amp;{{ qs }}">{{ namn }}</a>{% if not loop.last %} · {% endif %}{% endfor %}
     </p>
 </form>
 
-<section class="stat-sektion" id="st-sammanfattning" aria-labelledby="st-sammanfattning-r">
-<h2 id="st-sammanfattning-r">Perioden i korthet <small class="styr-period">{{ period_text }}</small></h2>
-<div class="kpi-rad">
-    {% for e, tal, text in nyckeltal %}
-    <div class="kort kpi-kort{% if loop.last and s_.forsenade_nu %} kpi-varning{% endif %}"><span class="kpi-tal">{{ tal }}</span><span class="kpi-etikett">{{ e }}</span><small class="kpi-text">{{ text }}</small></div>
+<details class="kort fallbar stat-del" id="st-oversikt" open>
+<summary><span class="del-ikon">{{ ikon("stapel") }}</span><span class="sum-rubrik">Översikt</span><span class="kort-om">{{ kol[0] | capitalize }}{% if pagar %}, till och med i dag. Jämförelsen gäller samma dagar.{% endif %}</span></summary>
+<div class="kpi-rad styr-kpi">
+    {% for e, tal, text, gn in nyckeltal %}
+    <div class="kort kpi-kort{% if loop.last and s_.forsenade_nu %} kpi-varning{% endif %}"><span class="kpi-tal">{{ tal }}</span><span class="kpi-etikett">{{ e }}</span><small class="kpi-text">{{ text }}</small>{% if gn %}<span class="styr-gnista">{{ gn | safe }}</span>{% else %}{% set v = s_.andel[0] %}<span class="styr-andel" aria-hidden="true"><meter class="andel" min="0" max="100" low="70" high="90" optimum="100" value="{{ v or 0 }}"></meter></span>{% endif %}</div>
     {% endfor %}
 </div>
-<div class="kort styr-sammanfattning">
-<ul>{% for m in s_.sammanfattning %}<li>{{ m }}</li>{% endfor %}</ul>
-<p class="tom-text">Jämfört med samma period ett år tidigare: {{ jamfor }}.</p>
+<div class="kort styr-sammanfattning" id="sammanfattning">
+<ul>{% for m in sammanfattning %}<li>{{ m }}</li>{% endfor %}</ul>
 </div>
-</section>
-
-<section class="stat-sektion" id="st-gora" aria-labelledby="st-gora-r">
-<h2 id="st-gora-r"><span class="del-ikon">{{ ikon("lista_bock") }}</span>Att göra för styrelsen just nu</h2>
-{% if s_.gora.rader %}
-<ul class="styr-gora">
-{% for r in s_.gora.rader %}<li class="kort"><span class="styr-gora-tal" aria-hidden="true">{{ r.antal }}</span><a href="{{ r.lank }}">{{ r.text }}<span class="visually-hidden">: {{ r.antal }}</span></a>{% if r.aldst %}<small class="kpi-text">Det äldsta sedan {{ r.aldst | dag }}</small>{% endif %}</li>{% endfor %}
-</ul>
-{% else %}<p class="tom-text tom-ruta">Inget väntar på styrelsen just nu.</p>{% endif %}
-</section>
-
-{% set a = s_.anm %}
-<section class="stat-sektion" id="st-anmalan" aria-labelledby="st-anmalan-r">
-<h2 id="st-anmalan-r">Anmälningar till huvudmannen{% call hjalp(etikett="Om anmälningarna") %}Rektorn anmäler kränkande behandling (skollagen 6 kap. 10 §) och utredningar om frånvaro (7 kap. 19 a §) till huvudmannen. Elevhälsan eller rektorn larmar om ett allvarligt elevärende. Styrelsen ser till att det utreds och åtgärdas, och kan begära en redovisning av rektorn.{% endcall %}</h2>
-<table class="tabell eht-stat-tabell" id="anmalan-sort"><caption class="visually-hidden">Anmälningar per sort, {{ period_text }} och samma period ett år tidigare</caption>
-<thead><tr><th scope="col">Sort</th><th scope="col">Perioden</th><th scope="col">Ett år tidigare <small>({{ jamfor }})</small></th></tr></thead>
-<tbody>{% for r in a.per_sort %}<tr><th scope="row">{{ r.sort }}</th><td>{{ r.antal }}</td><td>{{ r.fjol }}</td></tr>{% endfor %}</tbody></table>
-<h3 class="stat-underrubrik">Per {{ skala_namn }}</h3>
-<div class="diagram eht-diagram">{{ d_anm | safe }}</div>
-<details class="stat-siffror" id="siffror-anmalan">
-<summary>Visa siffrorna</summary>
-<div class="tabellram"><table class="tabell"><caption class="visually-hidden">Anmälningar per {{ skala_namn }}</caption>
-<thead><tr><th scope="col">Period</th>{% for n, _ in a.serier %}<th scope="col">{{ n }}</th>{% endfor %}<th scope="col">Totalt</th></tr></thead>
-<tbody>{% for r in a.per_period %}<tr>{% for c in r %}<td>{{ c }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+<h3 class="stat-underrubrik">Jämförelse{% call hjalp(etikett="Om jämförelsen") %}Siffrorna för perioden, för {{ forra }} och för samma period året innan.{% if pagar %} Perioden pågår: jämförelsen gäller lika många dagar från periodens början.{% endif %} Klart inom tidsfristen är andelen steg med en sista dag som blev klara i tid: rektorns anmälan och utredning när en elev har blivit kränkt, rektorns redovisning till styrelsen, rektorns yttrande och återrapport om ett klagomål, svaret på en begäran om handlingar och anmälan av en personuppgiftsincident.{% endcall %}</h3>
+<div class="tabellram"><table class="tabell eht-stat-tabell styr-jamfor" id="jamforelse">
+<caption class="visually-hidden">Jämförelse med {{ forra }} och året innan</caption>
+<thead><tr><th scope="col"><span class="visually-hidden">Vad</span></th>{% for k in kol %}<th scope="col">{{ k }}{% if kol_not[loop.index0] %}<br><small class="stat-jmf">{{ kol_not[loop.index0] }}</small>{% endif %}</th>{% endfor %}</tr></thead>
+<tbody>{% for r, v0, v1, v2 in jamfor %}<tr{% if loop.last %} class="styr-jamfor-andel"{% endif %}><th scope="row">{{ r }}</th><td>{{ v0 }}</td><td>{{ v1 }}</td><td>{{ v2 }}</td></tr>{% endfor %}</tbody>
+</table></div>
 </details>
-<h3 class="stat-underrubrik">Styrelsens uppföljning</h3>
-<div class="eht-stat-par">
-<div>{{ fakta("anmalan-fakta", [("Lästa av styrelsen", a.lasta ~ " av " ~ a.antal), ("Dagar till läst (median)", a.lasa_dagar), ("Bedömda av styrelsen", a.bedomda), ("Dagar till bedömningen (median)", a.bedoma_dagar)], "Styrelsens uppföljning") }}</div>
-<div class="diagram">{{ d_bedom | safe }}</div>
-</div>
-{{ tidtabell("anmalan-redovisning", [a.redovisning], "Begäran om redovisning") }}
-</section>
 
 {% set kr = s_.kr %}
-<section class="stat-sektion" id="st-krankning" aria-labelledby="st-krankning-r">
-<h2 id="st-krankning-r">Kränkande behandling i skolan{% call hjalp(etikett="Om lagens steg") %}Varje ärende om kränkande behandling har steg som skollagen kräver: dokumentera, anmäla till huvudmannen, utreda skyndsamt, besluta åtgärder och följa upp (6 kap. 10 §). Här räknas stegen i ärendena som öppnades under perioden: gjorda före tidsmålet, gjorda efter, och de som inte är gjorda fast tidsmålet har passerat.{% endcall %}</h2>
-<div class="kpi-rad">
-    <div class="kort kpi-kort"><span class="kpi-tal">{{ kr.nya }}</span><span class="kpi-etikett">Nya ärenden</span><small class="kpi-text">ett år tidigare: {{ kr.fjol }}</small></div>
-    <div class="kort kpi-kort"><span class="kpi-tal">{{ kr.oppna }}</span><span class="kpi-etikett">Öppna</span><small class="kpi-text">just nu</small></div>
-    <div class="kort kpi-kort"><span class="kpi-tal">{{ "–" if kr.tid_median is none else kr.tid_median }}</span><span class="kpi-etikett">Dagar till avslutat</span><small class="kpi-text">median, {{ kr.avslutade }} avslutade</small></div>
-    <div class="kort kpi-kort"><span class="kpi-tal">{{ kr.flera }}</span><span class="kpi-etikett">Utsatta i fler än ett ärende</span><small class="kpi-text">elever, bara antalet</small></div>
-</div>
-{% if kr.lagkrav %}{{ tidtabell("krankning-lag", kr.lagkrav) }}{% else %}<p class="tom-text tom-ruta">Inga steg i periodens ärenden än.</p>{% endif %}
+<details class="kort fallbar stat-del" id="st-krankning" open>
+<summary><span class="del-ikon">{{ ikon("skold") }}</span><span class="sum-rubrik">Kränkande behandling</span><span class="kort-om"><strong class="stat-del-tal">{{ a.kr_anm }}</strong> anmälda till huvudmannen · {{ jmf(a.kr_anm, b.kr_anm, x.kr_anm) }}</span></summary>
+<p class="tom-text">Rektorn anmäler till huvudmannen när en elev kan ha blivit kränkt (skollagen 6 kap. 10 §). Huvudmannen ska se till att det utreds och att det som behövs görs (6 kap. 10 a §).</p>
+<div class="diagram">{{ d_kr | safe }}</div>
+{{ fakta("krankning-fakta", [("Anmälda till huvudmannen", kr.anm), ("Nya ärenden", kr.nya), ("Öppna just nu", kr.oppna), ("Dagar till avslutat (median)", kr.tid_median), ("Elever som är utsatta i fler än ett ärende", kr.flera)], "Kränkande behandling") }}
+<h3 class="stat-underrubrik">Klart inom tidsfristen</h3>
+{{ tidtabell("krankning-tid", g.krankning) }}
 {% if kr.platser or kr.former %}
 <div class="eht-stat-par">
-<div><h3 class="stat-underrubrik" id="kr-var">Var</h3>
-<table class="tabell eht-stat-tabell" aria-labelledby="kr-var"><thead><tr><th scope="col">Plats</th><th scope="col">Antal</th></tr></thead>
-<tbody>{% for k, n in kr.platser %}<tr><th scope="row">{{ k }}</th><td>{{ n }}</td></tr>{% endfor %}</tbody></table></div>
-<div><h3 class="stat-underrubrik" id="kr-hur">Hur</h3>
-<table class="tabell eht-stat-tabell" aria-labelledby="kr-hur"><thead><tr><th scope="col">Form</th><th scope="col">Antal</th></tr></thead>
-<tbody>{% for k, n in kr.former %}<tr><th scope="row">{{ k }}</th><td>{{ n }}</td></tr>{% endfor %}</tbody></table></div>
+<div><h3 class="stat-underrubrik">Var det händer</h3><div class="diagram diagram-ring">{{ d_plats | safe }}</div></div>
+<div><h3 class="stat-underrubrik">Hur det händer</h3>{{ antal("krankning-former", "Hur det händer", "Form", kr.former) }}</div>
 </div>
 {% endif %}
-</section>
+</details>
 
 {% set kl = s_.kl %}
-<section class="stat-sektion" id="st-klagomal" aria-labelledby="st-klagomal-r">
-<h2 id="st-klagomal-r">Klagomål{% call hjalp(etikett="Om klagomålen") %}Huvudmannen tar emot klagomål mot utbildningen, bekräftar dem, utreder och återkopplar till den som klagade (skollagen 4 kap. 7 och 8 §§). Konstaterar styrelsen en brist ska den se till att bristen åtgärdas. Klagomålen räknas efter dagen då de kom in.{% endcall %}</h2>
-<div class="diagram eht-diagram">{{ d_kl | safe }}</div>
-<details class="stat-siffror" id="siffror-klagomal">
-<summary>Visa siffrorna</summary>
-<div class="tabellram"><table class="tabell"><caption class="visually-hidden">Klagomål per {{ skala_namn }}</caption>
-<thead><tr><th scope="col">Period</th><th scope="col">Klagomål</th></tr></thead>
-<tbody>{% for r in kl.per_period %}<tr>{% for c in r %}<td>{{ c }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
-</details>
+<details class="kort fallbar stat-del" id="st-klagomal" open>
+<summary><span class="del-ikon">{{ ikon("brev") }}</span><span class="sum-rubrik">Klagomål</span><span class="kort-om"><strong class="stat-del-tal">{{ a.kl_h }}</strong> till huvudmannen · {{ a.kl_s }} till skolan · {{ jmf(a.kl_h, b.kl_h, x.kl_h) }}</span></summary>
+<p class="tom-text">Klagomål till huvudmannen hanterar styrelsen. Klagomål till skolan hanterar rektorn enligt huvudmannens rutin. Styrelsen ser bara antalet och vad de gäller (skollagen 4 kap. 7–8 §§).</p>
+<div class="diagram">{{ d_kl | safe }}</div>
+{{ fakta("klagomal-fakta", [("Till huvudmannen", kl.antal), ("Har fått ett kvitto", kl.kvitterade), ("Dagar till kvitto (median)", kl.kvitto_dagar), ("Har ett beslut", kl.beslutade), ("Dagar till beslut (median)", kl.beslut_dagar), ("Klaganden har fått besked", kl.besked), ("Öppna hos huvudmannen just nu", kl.oppna), ("Äldsta öppna, dagar", kl.aldst_dagar), ("Till skolan", kl.skola), ("Till skolan, avslutade", kl.skola_avslutade)], "Klagomål") }}
 <div class="eht-stat-par">
-<div>{{ fakta("klagomal-fakta", [("Kom in", kl.antal), ("Har fått ett kvitto", kl.kvitterade), ("Dagar till kvitto (median)", kl.kvitto_dagar), ("Har ett beslut", kl.beslutade), ("Dagar till beslut (median)", kl.beslut_dagar), ("Klaganden har fått besked", kl.besked), ("Öppna just nu", kl.oppna), ("Äldsta öppna, dagar", kl.aldst_dagar)], "Klagomålen") }}</div>
-<div><div class="diagram">{{ d_utfall | safe }}</div>
-{% if kl.kanaler %}<h3 class="stat-underrubrik" id="kl-kanal">Hur klagomålen kom in</h3>
-<table class="tabell eht-stat-tabell" id="klagomal-kanal" aria-labelledby="kl-kanal"><thead><tr><th scope="col">Kanal</th><th scope="col">Antal</th></tr></thead>
-<tbody>{% for k, n in kl.kanaler %}<tr><th scope="row">{{ k }}</th><td>{{ n }}</td></tr>{% endfor %}</tbody></table>{% endif %}</div>
+<div><h3 class="stat-underrubrik">Vad klagomålen gäller</h3>
+{% if kl.antal or kl.skola %}<div class="tabellram"><table class="tabell eht-stat-tabell" id="klagomal-omrade"><caption class="visually-hidden">Vad klagomålen gäller</caption>
+<thead><tr><th scope="col">Område</th><th scope="col">Till huvudmannen</th><th scope="col">Till skolan</th></tr></thead>
+<tbody>{% for n, h, sk in kl.omraden if h or sk %}<tr><th scope="row">{{ n }}</th><td>{{ h }}</td><td>{{ sk }}</td></tr>{% endfor %}</tbody></table></div>
+{% else %}<p class="tom-text">Inga klagomål under perioden.</p>{% endif %}</div>
+<div><h3 class="stat-underrubrik">Beslut om klagomålen till huvudmannen</h3><div class="diagram diagram-ring">{{ d_utfall | safe }}</div></div>
 </div>
-<h3 class="stat-underrubrik">Rektorns steg i tid</h3>
-{{ tidtabell("klagomal-tid", kl.tider) }}
-{% if kl.brist %}<p class="tom-text">Styrelsen har bedömt att bristen är åtgärdad i {{ kl.atgard_bedomd }} av {{ kl.brist }} klagomål med brist.</p>{% endif %}
-</section>
+<h3 class="stat-underrubrik">Hur klagomålen till huvudmannen kom in</h3>
+{{ antal("klagomal-kanal", "Hur klagomålen kom in", "Hur", kl.kanaler | selectattr(1) | list) }}
+<h3 class="stat-underrubrik">Klart inom tidsfristen</h3>
+{{ tidtabell("klagomal-tid", g.klagomal) }}
+</details>
+
+<details class="kort fallbar stat-del" id="st-franvaro">
+<summary><span class="del-ikon">{{ ikon("ringklocka") }}</span><span class="sum-rubrik">Frånvaro och larm</span><span class="kort-om"><strong class="stat-del-tal">{{ a.fr + a.larm }}</strong> anmälningar · {{ jmf(a.fr + a.larm, b.fr + b.larm, x.fr + x.larm) }}</span></summary>
+<p class="tom-text">Rektorn anmäler till huvudmannen när en elevs frånvaro utreds (skollagen 7 kap. 19 a §), och larmar om något allvarligt i ett elevärende.</p>
+<div class="diagram">{{ d_fr | safe }}</div>
+{{ fakta("franvaro-fakta", [("Anmäld frånvaro", a.fr), ("Larm", a.larm)], "Frånvaro och larm") }}
+</details>
+
+{% set anm = s_.anm %}
+<details class="kort fallbar stat-del" id="st-uppfoljning">
+<summary><span class="del-ikon">{{ ikon("lista_bock") }}</span><span class="sum-rubrik">Styrelsens uppföljning</span><span class="kort-om"><strong class="stat-del-tal">{{ anm.lasta }} av {{ anm.antal }}</strong> anmälningar lästa · {{ anm.begaran }} begäran om redovisning · {{ anm.bedomda }} bedömda</span></summary>
+<div class="diagram">{{ d_upp | safe }}</div>
+{{ fakta("uppfoljning-fakta", [("Lästa av styrelsen", anm.lasta ~ " av " ~ anm.antal), ("Dagar till läst (median)", anm.lasa_dagar), ("Begäran om redovisning", anm.begaran), ("Dagar till styrelsens bedömning (median)", anm.bedoma_dagar)], "Styrelsens uppföljning") }}
+<h3 class="stat-underrubrik">Rektorns redovisningar, klart inom tidsfristen</h3>
+{{ tidtabell("anmalan-redovisning", g.uppfoljning) }}
+{% if anm.bedomda %}<h3 class="stat-underrubrik">Styrelsens bedömningar</h3><div class="diagram diagram-ring">{{ d_bedom | safe }}</div>{% endif %}
+</details>
+
+<details class="kort fallbar stat-del" id="st-incident">
+<summary><span class="del-ikon">{{ ikon("las") }}</span><span class="sum-rubrik">Personuppgiftsincidenter</span><span class="kort-om"><strong class="stat-del-tal">{{ a.inc }}</strong> registrerade · {{ jmf(a.inc, b.inc, x.inc) }}</span></summary>
+<p class="tom-text">Huvudmannen är personuppgiftsansvarig. En incident anmäls till IMY inom 72 timmar, eller så skrivs det varför det inte behövs (dataskyddsförordningen artikel 33).</p>
+<div class="diagram">{{ d_inc | safe }}</div>
+<h3 class="stat-underrubrik">Klart inom tidsfristen</h3>
+{{ tidtabell("incident-tid", g.incident) }}
+</details>
 
 {% set ha = s_.ha %}
-<section class="stat-sektion" id="st-handlingar" aria-labelledby="st-handlingar-r">
-<h2 id="st-handlingar-r">Allmänna handlingar och personuppgifter{% call hjalp(etikett="Om begäran och incidenter") %}En begäran om allmänna handlingar ska handläggas skyndsamt (TF 2 kap., OSL 6 kap.), och ett registerutdrag lämnas inom en månad (dataskyddsförordningen artikel 12). Huvudmannen är personuppgiftsansvarig: en personuppgiftsincident anmäls till IMY inom 72 timmar, eller så skrivs det varför det inte behövs (artikel 33).{% endcall %}</h2>
-<div class="tabellram"><table class="tabell eht-stat-tabell" id="handlingar-begaran">
-<thead><tr><th scope="col">Begäran</th><th scope="col">Kom in</th><th scope="col">Ett år tidigare</th><th scope="col">I tid</th><th scope="col">Sent</th><th scope="col">Försenade nu</th><th scope="col">Pågår</th><th scope="col">Dagar <small>(median)</small></th></tr></thead>
-<tbody>{% for r in ha.sorter %}<tr><th scope="row">{{ r.text }}</th><td>{{ r.alla }}</td><td>{{ r.fjol }}</td><td>{{ r.i_tid }}</td><td>{{ r.sent }}</td><td>{% if r.forsenad %}<strong class="text-fel">{{ r.forsenad }}</strong>{% else %}0{% endif %}</td><td>{{ r.pagar }}</td><td>{{ "–" if r.dagar is none else r.dagar }}</td></tr>{% endfor %}</tbody></table></div>
-<div class="eht-stat-par">
-<div><h3 class="stat-underrubrik">Utfall och överklaganden</h3>
-{{ fakta("handlingar-fakta", ha.utfall + [("Överklagade beslut", ha.overklagade)] + ha.domar, "Utfall och överklaganden") }}</div>
-<div><h3 class="stat-underrubrik">Personuppgiftsincidenter</h3>
-{{ fakta("incident-fakta", [("Registrerade", ha.incidenter)], "Personuppgiftsincidenter") }}</div>
-</div>
-{% if ha.incidenter %}{{ tidtabell("incident-tid", [ha.imy]) }}{% endif %}
-</section>
-
-{% set di = s_.di %}
-<section class="stat-sektion" id="st-diariet" aria-labelledby="st-diariet-r">
-<h2 id="st-diariet-r">Diariet</h2>
-{{ fakta("diariet-fakta", [("Inkomna handlingar", di.inkomna), ("Upprättade handlingar", di.upprattade), ("Väntar på granskning just nu", di.vantar)], "Diariet") }}
-</section>
+<details class="kort fallbar stat-del" id="st-handlingar">
+<summary><span class="del-ikon">{{ ikon("begaran") }}</span><span class="sum-rubrik">Allmänna handlingar och registerutdrag</span><span class="kort-om"><strong class="stat-del-tal">{{ a.tf + a.gdpr }}</strong> begäran · {{ jmf(a.tf + a.gdpr, b.tf + b.gdpr, x.tf + x.gdpr) }}</span></summary>
+<p class="tom-text">En begäran om allmänna handlingar handläggs skyndsamt (tryckfrihetsförordningen 2 kap.). Ett registerutdrag lämnas inom en månad (dataskyddsförordningen artikel 12).</p>
+<div class="diagram">{{ d_ha | safe }}</div>
+{{ fakta("handlingar-fakta", [("Begäran om allmänna handlingar", a.tf), ("Begäran om registerutdrag", a.gdpr), ("Dagar till svar, allmänna handlingar (median)", ha.dagar[0][1]), ("Dagar till svar, registerutdrag (median)", ha.dagar[1][1]), ("Överklagade beslut", a.ov)] + ha.domar + ha.utfall, "Allmänna handlingar och registerutdrag") }}
+<h3 class="stat-underrubrik">Klart inom tidsfristen</h3>
+{{ tidtabell("handlingar-tid", g.handlingar) }}
+</details>
 {% endblock %}

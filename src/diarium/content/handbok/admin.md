@@ -124,9 +124,18 @@ Ett ärende har ingen egen process. På ärendesidan står **Bevaras till**: den
 
 **Ta bort ärendet** längst ned på ärendesidan är till för ett ärende som skapades av misstag. Handlingarna ligger kvar i diariet, utan ärende. Numret används inte igen. Har ärendet egen dokumentation är knappen avstängd, och skälet står bredvid. Det gäller elevärenden, personuppgiftsincidenter, avslutade ärenden, ärenden med deltagare eller en gjord uppgift, ärenden som hör ihop med ett annat ärende, och klagomål som har börjat hanteras. Avsluta ett sådant ärende i stället.
 
+### Två sorters klagomål
+
+När du startar ett ärende om ett klagomål väljer du typ. Texten vid valet hjälper dig.
+
+- **Klagomål till huvudmannen:** den som klagar vänder sig till huvudmannen eller styrelsen, klagomålet gäller rektorn eller ledningen, den som klagar är inte nöjd med skolans svar, eller det gäller en allvarlig brist, till exempel elevernas trygghet eller stöd. Styrelsen får klagomålet, med en notis och ett mejl.
+- **Klagomål till skolan:** det som rektorn kan ta hand om direkt, till exempel maten, schemat, lokalerna eller parkeringen. Rektorn blir ansvarig och får två uppgifter: bekräfta och svara. Styrelsen ser bara antalet i statistiken.
+
+Välj också **Vad gäller klagomålet?**, till exempel *Måltider* eller *Undervisning och bedömning*. Styrelsens statistik räknar klagomålen per område. Ett klagomål till skolan kan bli ett klagomål till huvudmannen: byt typen under *Ändra rubrik och typ*.
+
 ### Klagomål till huvudmannen
 
-Ett ärende av typen **Klagomål** har en egen ruta på ärendesidan med stegen i klagomålet (skollagen 4 kap. 7 och 8 §§). Huvudmannen ser samma ruta på sin sida **Klagomål**.
+Ett ärende av typen **Klagomål till huvudmannen** har en egen ruta på ärendesidan med stegen i klagomålet (skollagen 4 kap. 7 och 8 §§). Huvudmannen ser samma ruta på sin sida **Klagomål**.
 
 | Steg | Vem gör det |
 |---|---|

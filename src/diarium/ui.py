@@ -297,6 +297,10 @@ from .service import ARENDE_TYPER, BEGARAN_TYPER  # noqa: E402
 KODER.update(ARENDE_TYPER)
 KODER.update(BEGARAN_TYPER)
 jinja_env.globals["arende_typer"] = ARENDE_TYPER
+# Två sorters klagomål och vad de gäller (K7–K11, docs/plan/2026-11-16_styrelsens_sidor.md).
+from .service import KLAGOMAL_TYPER, OMRADEN  # noqa: E402
+jinja_env.globals["klagomal_typer"] = KLAGOMAL_TYPER
+jinja_env.globals["klagomal_omraden"] = OMRADEN
 
 
 BEGARAN_STATUS = {"NY": "Öppen – samlar handlingar och prövar", "BESLUTAD": "Beslutad – ska skickas",

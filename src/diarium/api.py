@@ -1610,8 +1610,12 @@ async def arende_ny(request: Request):
                     kannedom = kannedom.replace(tzinfo=ZoneInfo("Europe/Stockholm"))
                 if kannedom > _nu() + timedelta(minutes=5):
                     raise HTTPException(400, "Tiden kan inte vara i framtiden.", headers={"X-Fel-Falt": "kannedom_at"})
+            from .service import KLAGOMAL_TYPER, OMRADEN
+            omrade = str(form.get("omrade") or "").strip() if typ in KLAGOMAL_TYPER else ""
+            if omrade and omrade not in OMRADEN:
+                raise HTTPException(400, "Välj vad klagomålet gäller i listan.", headers={"X-Fel-Falt": "omrade"})
             aid = arende_skapa(conn, rubrik, typ=typ, process_kod=None, aktor=("ANVANDARE", str(user["id"])),
-                               allvar=allvar, kannedom=kannedom)
+                               allvar=allvar, kannedom=kannedom, omrade=omrade)
         except ValueError as e:
             raise HTTPException(400, _rubrik_fel(e))
         if hid:
@@ -1909,7 +1913,8 @@ async def lagwiki_avsla(request: Request, fid: int):
 
 @app.post("/api/arenden/{id}/uppgifter")
 async def arende_uppgifter(request: Request, id: int):
-    """Ändra ärendets rubrik och process. Varje ändring loggas med gammalt och nytt värde."""
+    """Ändra ärendets rubrik, typ och, för ett klagomål, vad det gäller (K11). Varje ändring loggas med gammalt och nytt
+    värde."""
     from .service import arende_andra
     user = require_role(request, "ADMIN", "BESLUTSFATTARE")
     form = await request.form()
@@ -1917,11 +1922,13 @@ async def arende_uppgifter(request: Request, id: int):
     try:
         try:
             # Ingen process: ärendets tid kommer från handlingarna (användaren 2026-11-10).
-            andrat = arende_andra(conn, id, rubrik=form.get("rubrik"),
-                                  typ=form.get("typ"), aktor=("ANVANDARE", str(user["id"])))
+            andrat = arende_andra(conn, id, rubrik=form.get("rubrik"), typ=form.get("typ"),
+                                  omrade=form.get("omrade"), aktor=("ANVANDARE", str(user["id"])))
         except LookupError:
             raise HTTPException(404, "Ärendet finns inte.")
         except ValueError as e:
+            if str(e).startswith("omrade: "):
+                raise HTTPException(400, str(e).removeprefix("omrade: "), headers={"X-Fel-Falt": "omrade"})
             raise HTTPException(400, _rubrik_fel(e) if "rubrik ogiltig" in str(e) else str(e),
                                 headers={"X-Fel-Falt": "rubrik" if "rubrik" in str(e) else "typ"})
         return Response(content=json.dumps({"andrade_falt": sorted(andrat)}), media_type="application/json",

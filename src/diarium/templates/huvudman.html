@@ -1,11 +1,13 @@
 {% extends "base.html" %}
 {% from "_ikoner.html" import ikon %}
-{% block title %}Anmälningar och larm - Autodiarium{% endblock %}
-{% block heading %}Anmälningar och larm till huvudmannen{% endblock %}
+{% block title %}Idag - Autodiarium{% endblock %}
+{% block heading %}{{ "Idag" if user.roll == "HUVUDMAN" else "Idag för styrelsen" }}{% endblock %}
 {% from "_alias.html" import alias_lankar %}
 {% block content %}
 {% set styrelsen = user.roll == "HUVUDMAN" %}
-{# Det som väntar på styrelsen (huvudman_ansvar.att_gora, 2026-11-15): läsa, bedöma, påminna, klagomålens steg. #}
+{# Styrelsens Idag (M9, docs/plan/2026-11-16_styrelsens_sidor.md): Att göra, Anmälningar och larm, Klagomål och
+   personuppgiftsincidenterna. Det som väntar på styrelsen (huvudman_ansvar.att_gora, 2026-11-15): läsa, bedöma, påminna,
+   klagomålens steg. #}
 <section class="kort" id="att-gora" aria-labelledby="att-gora-rubrik">
 <h2 id="att-gora-rubrik"><span class="del-ikon">{{ ikon("lista_bock") }}</span>{{ "Att göra" if styrelsen else "Styrelsens att göra" }}</h2>
 {% if not styrelsen %}<p class="ledtext"><a href="/huvudman/statistik">Statistik för styrelsen</a>: det som kommer in, och om lagens tider hålls.</p>{% endif %}
@@ -18,8 +20,8 @@
 </section>
 {# Huvudmannens sida (användaren 2026-10-24 kväll). Bara det huvudmannen behöver för sitt ansvar (skollagen 6 kap.
    10 §, 7 kap. 19 a §): vad, när och var utredningen står. Namn och vad som har hänt står bara i elevärendet. #}
-<section class="kort" aria-labelledby="huvudman-rubrik">
-<h2 id="huvudman-rubrik"><span class="del-ikon">{{ ikon("inkorg") }}</span>Från skolan</h2>
+<section class="kort" aria-labelledby="huvudman-rubrik" id="anmalningar">
+<h2 id="huvudman-rubrik"><span class="del-ikon">{{ ikon("inkorg") }}</span>Anmälningar och larm</h2>
 <p class="ledtext">Rektorn anmäler kränkningar och frånvaroutredningar hit, och elevhälsan eller rektorn larmar om ett
 allvarligt elevärende. Här står vad det gäller, när, och hur långt skolan har kommit. Namn och vad som har hänt står
 inte här, av hänsyn till sekretessen. Personerna står med ett alias, till exempel Elev 17: samma person har samma alias i
@@ -45,6 +47,13 @@ alla ärenden. Behöver {{ "du" if styrelsen else "styrelsen" }} veta mer: öppn
 {% else %}
 <p class="tom-text tom-ruta">Inga anmälningar eller larm än.</p>
 {% endif %}
+</section>
+
+<section class="kort" aria-labelledby="klagomal-idag-rubrik" id="klagomal-idag">
+<h2 id="klagomal-idag-rubrik"><span class="del-ikon">{{ ikon("chatt") }}</span>Klagomål till huvudmannen</h2>
+<p class="ledtext">Klagomål som kommer till huvudmannen eller styrelsen, gäller rektorn eller ledningen, eller gäller en
+allvarlig brist (skollagen 4 kap. 7–8 §§). Klagomål som rektorn tar hand om direkt kommer inte hit: {{ "du" if styrelsen else "styrelsen" }} ser antalet under <a href="/huvudman/statistik">Statistik</a>.</p>
+{% include "_klagomal_tabell.html" %}
 </section>
 
 {# Personuppgiftsincidenter (HA7, 2026-11-15): huvudmannen är personuppgiftsansvarig. Rubriken står inte här: den kan ha namn. #}

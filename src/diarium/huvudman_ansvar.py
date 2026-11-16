@@ -424,6 +424,52 @@ def incidenter(conn, antal=50):
     return ut
 
 
+# --- Sök för styrelsen (M10, docs/plan/2026-11-16_styrelsens_sidor.md, användaren 2026-11-16) ------------------------
+SOK_SORTER = {"KRANKNING": "Anmälan om kränkande behandling", "FRANVARO": "Anmälan om frånvaro", "LARM": "Larm",
+              "KLAGOMAL": "Klagomål till huvudmannen", "ELEVARENDE": "Elevärende", "INCIDENT": "Personuppgiftsincident"}
+SOK_LAGE = {"oppna": "Pågår", "avslutade": "Avslutade"}
+
+
+def sok(conn, roll, q="", sort="", ar="", lage=""):
+    """Det som styrelsen redan ser på sina sidor, som en lista att söka i: samma tvättade text och samma alias (M10).
+    Inga handlingar och inga namn. Fritexten söks i det som står på raden."""
+    from . import eht_anonym
+    from . import klagomal as _kl
+    from .eht import HUVUDMAN_SORT, huvudman_rad
+    alias = roll == "HUVUDMAN"
+    rader = []
+    for r in conn.execute("SELECT * FROM huvudman_anmalan ORDER BY id DESC"):
+        h = huvudman_rad(conn, r)
+        text = h["skal"] if h["sort"] == "LARM" and h.get("skal") else HUVUDMAN_SORT[h["sort"]]
+        rader.append({"sort": h["sort"], "text": text, "arende_nr": h["arende_nr"], "datum": h["skickad_at"],
+                      "lank": f"/huvudman/{h['id']}", "personer": h["personer"], "oppet": h["oppet"],
+                      "extra": " ".join(str(v) for _, v in h["falt"])})
+    for k in _kl.for_huvudman(conn, roll):
+        rader.append({"sort": "KLAGOMAL", "text": k["rubrik"], "arende_nr": k["arende_nr"],
+                      "datum": k["inkom_at"] or k["oppnad_at"], "lank": f"/klagomal/{k['arende_id']}",
+                      "personer": k.get("personer") or [], "oppet": k["status"] != "AVSLUTAD", "extra": k["vad"] or ""})
+    klara, ovriga = eht_anonym.lista(conn, alias=alias)
+    for e, lank in [(e, f"/elevarenden/{e['id']}") for e in klara] + [(e, None) for e in ovriga]:
+        rader.append({"sort": "ELEVARENDE", "text": f"{e['typ']}: {e['rubrik']}", "arende_nr": e["arende_nr"],
+                      "datum": e["inkom"], "lank": lank, "personer": e["personer"], "oppet": e["oppet"], "extra": ""})
+    for i in incidenter(conn, antal=500):
+        rader.append({"sort": "INCIDENT", "text": SOK_SORTER["INCIDENT"], "arende_nr": i["arende_nr"], "datum": i["inkom"],
+                      "lank": "/huvudman#incidenter", "personer": [], "oppet": i["oppet"], "extra": ""})
+    ord_ = [o.casefold() for o in str(q or "").split()]
+    ut = []
+    for r in rader:
+        r["sort_text"] = SOK_SORTER[r["sort"]]
+        hela = " ".join([r["sort_text"], r["text"] or "", r["arende_nr"] or "", r["extra"],
+                         " ".join(p["text"] for p in r["personer"])]).casefold()
+        if (sort in SOK_SORTER and r["sort"] != sort) or (ar and not str(r["datum"] or "").startswith(str(ar))):
+            continue
+        if (lage == "oppna" and not r["oppet"]) or (lage == "avslutade" and r["oppet"]):
+            continue
+        if all(o in hela for o in ord_):
+            ut.append(r)
+    ut.sort(key=lambda r: str(r["datum"] or ""), reverse=True)
+    return ut
+
 
 # --- Personalens namn för styrelsen (HB3, användaren 2026-11-15) ----------------------------------------------------
 def personal(conn, rid):

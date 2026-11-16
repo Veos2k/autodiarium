@@ -875,8 +875,10 @@ def _nya_kolumner(conn):
                              # arende.allvar: Vad gäller det? för en kränkning, satt vid registreringen (avgör om lagen
                              # kräver notis till rektorn och anmälan till huvudmannen). arende.anonym och
                              # anonymiserad_at: det avslutade elevärendet utan namn (eht_anonym.py, 2026-10-25).
+                             # arende.omrade: vad ett klagomål gäller, för båda sorterna av klagomål (K11,
+                             # docs/plan/2026-11-16_styrelsens_sidor.md).
                              ("arende", ("anmalan_data TEXT", "oklara_namn TEXT", "handelse_id INTEGER", "allvar TEXT",
-                                         "anonym TEXT", "anonymiserad_at TEXT")),
+                                         "anonym TEXT", "anonymiserad_at TEXT", "omrade TEXT")),
                              ("person", ("fornamn TEXT", "efternamn TEXT", "telefon TEXT",
                                          "skydd INTEGER NOT NULL DEFAULT 0", "kon TEXT")),
                              ("session", ("visa_som INTEGER REFERENCES anvandare(id)",)),

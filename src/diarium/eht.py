@@ -1241,23 +1241,29 @@ def register(app):
 
     @app.get("/huvudman")
     async def huvudman_sida(request: Request):
-        """Huvudmannens sida: anmälningarna och larmen, nyast först. Styrelsen, och registratorn som för in styrelsens
-        beslut (HB2). Rektorn aldrig (R8)."""
+        """Styrelsens Idag (M9): Att göra, anmälningarna och larmen (nyast först), klagomålen till huvudmannen och
+        personuppgiftsincidenterna. Styrelsen, och registratorn som för in styrelsens beslut (HB2). Rektorn aldrig (R8)."""
         user = require_role(request, *huvudman_ansvar.STYRELSEN)
         conn = get_db()
         try:
+            from . import klagomal as _kl
             rader = [huvudman_rad(conn, r) for r in conn.execute("SELECT * FROM huvudman_anmalan ORDER BY id DESC LIMIT 500")]
+            # M9: klagomålen till huvudmannen står också här (förut ett eget menyval).
+            kl = _kl.for_huvudman(conn, user["roll"])
             html = render_template("huvudman.html", {"active": "huvudman", "user": user, "rader": rader,
                                                      "att_gora": huvudman_ansvar.att_gora(conn),
-                                                     "incidenter": huvudman_ansvar.incidenter(conn)})
-            return Response(html, media_type="text/html")
+                                                     "incidenter": huvudman_ansvar.incidenter(conn),
+                                                     "klagomal_rader": kl, "beslut_typer": _kl.BESLUT})
+            return Response(html, media_type="text/html",
+                            background=_klagomal_tvatta_bakgrund([r["arende_id"] for r in kl if r.get("vantar")]))
         finally:
             conn.close()
 
     @app.get("/huvudman/statistik")
     async def huvudman_statistik_sida(request: Request):
-        """Statistik för styrelsen (docs/plan/2026-11-15_styrelsens_statistik.md, användaren 2026-11-15). Bara antal,
-        andelar och dagar (ST6). Samma roller som /huvudman (ST1)."""
+        """Statistik för styrelsen (docs/plan/2026-11-15_styrelsens_statistik.md och 2026-11-16_styrelsens_sidor.md).
+        En månad, vecka eller ett år med jämförelse (ST9). Bara antal, andelar och dagar (ST6). Samma roller som
+        /huvudman (ST1)."""
         from . import huvudman_statistik as HS
         from .statistik_rapport import FORMAT, SIDAN
         from .service import stockholm_now
@@ -1267,10 +1273,11 @@ def register(app):
             c = HS.vy(conn, request.query_params, stockholm_now().date())
         finally:
             conn.close()
+        idag = stockholm_now().date()
         html = render_template("huvudman_statistik.html", {
-            **c, "active": "huvudman-statistik", "user": user, "nyckeltal": HS.nyckeltal(c),
+            **c, "active": "huvudman-statistik", "user": user, "idag_kod": HS.kod(c["skala"], idag),
             "ladda_ner": [(f, FORMAT[f][0]) for f in ["pptx", "pdf"] + [x for x in SIDAN if x not in ("pptx", "pdf")]],
-            "skala_val": list(HS.SKALOR.items())})
+            "skala_val": [(k, n) for k, n in HS.SNABBVAL_SKALA]})
         return Response(html, media_type="text/html")
 
     @app.get("/huvudman/statistik/export")
@@ -1290,7 +1297,31 @@ def register(app):
             conn.close()
         innehall, mime = R.fil(HS.rapport(c), format_)
         return Response(innehall, media_type=mime, headers={
-            "Content-Disposition": f'attachment; filename="styrelsen-statistik-{c["fran"]}-{c["till"]}.{format_}"'})
+            "Content-Disposition": f'attachment; filename="styrelsen-statistik-{c["period"]}.{format_}"'})
+
+    @app.get("/huvudman/sok")
+    async def huvudman_sok(request: Request):
+        """Sök för styrelsen (M10, docs/plan/2026-11-16_styrelsens_sidor.md): det styrelsen redan ser, med samma
+        tvättade text och alias. Fritext, sort, år och läge. Samma roller som Idag."""
+        from .service import stockholm_now
+        user = require_role(request, *huvudman_ansvar.STYRELSEN)
+        qp = request.query_params
+        q, sort = str(qp.get("q", ""))[:100].strip(), str(qp.get("sort", ""))
+        ar, lage = str(qp.get("ar", "")), str(qp.get("lage", ""))
+        sort = sort if sort in huvudman_ansvar.SOK_SORTER else ""
+        ar = ar if ar.isdigit() and len(ar) == 4 else ""
+        lage = lage if lage in huvudman_ansvar.SOK_LAGE else ""
+        conn = get_db()
+        try:
+            traffar = huvudman_ansvar.sok(conn, user["roll"], q=q, sort=sort, ar=ar, lage=lage)
+        finally:
+            conn.close()
+        nu = stockholm_now().year
+        html = render_template("huvudman_sok.html", {
+            "active": "huvudman-sok", "user": user, "traffar": traffar, "q": q, "sort": sort, "ar": ar, "lage": lage,
+            "sorter": huvudman_ansvar.SOK_SORTER, "lagen": huvudman_ansvar.SOK_LAGE,
+            "ar_val": [str(a) for a in range(nu, nu - 6, -1)]})
+        return Response(html, media_type="text/html")
 
     @app.get("/huvudman/personer")
     async def huvudman_personer(request: Request):

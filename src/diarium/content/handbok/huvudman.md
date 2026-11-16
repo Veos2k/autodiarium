@@ -1,10 +1,16 @@
 # Handbok för huvudmannen
 
-Den här handboken är för dig som har rollen HUVUDMAN: du sitter i styrelsen. Du ser det huvudmannen behöver för sitt ansvar: anmälningar och larm från skolan, klagomålen och de avslutade elevärendena. Namn ser du inte, av hänsyn till sekretessen.
+Den här handboken är för dig som har rollen HUVUDMAN: du sitter i styrelsen. Du ser det huvudmannen behöver för sitt ansvar: anmälningar och larm från skolan, klagomålen till huvudmannen, de avslutade elevärendena och statistiken. Namn ser du inte, av hänsyn till sekretessen.
 
-## Anmälningar och larm
+## Idag och Sök
 
-Din startsida är **Anmälningar och larm**. Rektorn anmäler kränkningar och frånvaroutredningar hit, och elevhälsan eller rektorn larmar om ett allvarligt elevärende. När något nytt kommer får du ett mejl med en länk.
+Din startsida är **Idag**. Överst står **Att göra**: det som väntar på dig. Sedan kommer **Anmälningar och larm**, **Klagomål till huvudmannen** och personuppgiftsincidenterna.
+
+Under **Sök** söker du i allt som du ser på Idag, under Elevärenden och i klagomålen: ett ärendenummer, ett alias som Elev 17, eller ett ord ur rubriken. Välj *Visa* för en sort, till exempel bara klagomål, och *År* eller *Läge* för att göra sökningen smalare. Du hittar inga namn och inga handlingar.
+
+### Anmälningar och larm
+
+Rektorn anmäler kränkningar och frånvaroutredningar hit, och elevhälsan eller rektorn larmar om ett allvarligt elevärende. När något nytt kommer får du ett mejl med en länk.
 
 Klicka på en rad för att läsa den. Där står vad det gäller, när det skickades, vilka personer det gäller och vilka steg skolan har gjort. Klicka **Jag har läst anmälan** (eller **Jag har läst larmet**). Rektorn ser i ärendet att du har läst.
 
@@ -18,7 +24,7 @@ Huvudmannen ska se till att skolan utreder och gör det som behövs (skollagen 6
 
 Ärendet kan vara avslutat innan du bedömer det. Då skriver du bedömningen ändå; den läggs i ärendet. Räcker det inte, eller finns en brist, öppnas ärendet igen, och rektorn får uppgiften att åtgärda och återrapportera senast det datum du skriver. Rektorn kan inte svara på en ny begäran förrän den förra är besvarad: du skickar en begäran åt gången.
 
-Överst på startsidan står **Att göra**: anmälningar att läsa, svar att bedöma, svar som är sena, avslutade kränkningsärenden som väntar på din bedömning och klagomål där styrelsen har nästa steg. Lagen kräver att huvudmannen själv utreder en anmäld kränkning (6 kap. 10 a §). Därför står bara de som Bedöma. En anmälan om frånvaro eller ett larm läser du. Du kan ändå begära en redovisning och skriva en bedömning.
+Överst på Idag står **Att göra**: anmälningar att läsa, svar att bedöma, svar som är sena, avslutade kränkningsärenden som väntar på din bedömning och klagomål där styrelsen har nästa steg. Lagen kräver att huvudmannen själv utreder en anmäld kränkning (6 kap. 10 a §). Därför står bara de som Bedöma. En anmälan om frånvaro eller ett larm läser du. Du kan ändå begära en redovisning och skriva en bedömning.
 
 **Beslutar styrelsen på ett sammanträde?** Registratorn kan föra in beslutet åt styrelsen i samma formulär. Det blir en handling i ärendet, och det står vem som förde in det. Rektorn kan aldrig skriva styrelsens beslut.
 
@@ -32,7 +38,9 @@ En person som inte finns i skolans register har inget alias. Den står med en bo
 
 ## Klagomål till huvudmannen
 
-Huvudmannen ska ta emot klagomål mot utbildningen, bekräfta dem, utreda skyndsamt och återkoppla till den som har klagat (skollagen 4 kap. 8 §). Under **Klagomål** står alla klagomål, med nästa steg och vem som gör det.
+Huvudmannen ska ta emot klagomål mot utbildningen, bekräfta dem, utreda skyndsamt och återkoppla till den som har klagat (skollagen 4 kap. 8 §). Under **Klagomål** på **Idag** står klagomålen till huvudmannen, med nästa steg och vem som gör det.
+
+Ett klagomål som rektorn kan ta hand om direkt, till exempel om maten, schemat eller parkeringen, registreras som **Klagomål till skolan**. Det kommer inte till dig. Rektorn bekräftar, utreder och svarar. Under **Statistik** ser du hur många det är och vad de gäller. Är den som klagade inte nöjd med skolans svar, eller gäller det en allvarlig brist, blir det ett klagomål till huvudmannen.
 
 Öppna ett klagomål. Överst står stegen. Det steg som är nu har den fyllda knappen. Styrelsens steg:
 1. **Utse den som bereder ärendet.**
@@ -61,10 +69,12 @@ Fick du klagomålet på papper eller i ett samtal: lämna eller berätta det fö
 
 ## Statistik för styrelsen
 
-Under **Statistik** ser du hur det går, för den period du väljer. Överst står perioden i korthet, i några meningar, och det som väntar på styrelsen just nu. Sedan kommer anmälningarna till huvudmannen och styrelsens uppföljning, kränkande behandling i skolan, klagomålen, begäran om allmänna handlingar och personuppgiftsincidenterna.
+Under **Statistik** ser du siffrorna som styrelsen följer upp, till exempel på styrelsemötet. Standard är den här månaden. Det viktigaste står först: kränkande behandling och klagomålen.
 
-- **Välj period** med *Visa per*, *Från* och *Till*, eller med ett snabbval, till exempel *Det här läsåret*. Siffrorna jämförs med samma period ett år tidigare.
-- **I tid** betyder att steget gjordes före sista dagen. *Försenade nu* är steg som inte är gjorda fast sista dagen har passerat.
+- **Välj period** med *Visa per*: månad, vecka eller år. Med pilarna går du till förra eller nästa period.
+- **Jämförelsen** visar varje siffra för perioden, för förra månaden och för samma månad året innan. Har perioden inte tagit slut än jämförs lika många dagar.
+- **Klart inom tidsfristen** är andelen steg med en sista dag som blev klara i tid. Det gäller till exempel rektorns anmälan och utredning när en elev har blivit kränkt, rektorns redovisning till styrelsen och svaret på en begäran om handlingar. *Försenat* är steg som inte är klara fast sista dagen har passerat.
+- **Fäll ihop eller ut** en del genom att klicka på rubriken. Siffran och jämförelsen står kvar i rubriken.
 - **Ladda ner** allt som visas, som PowerPoint till styrelsemötet, eller som PDF eller Excel.
 
 Statistiken har bara antal, andelar och dagar. Inga namn, och ingen fördelning per klass eller kön: ett litet tal i en klass kan peka ut ett barn.

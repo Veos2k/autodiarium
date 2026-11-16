@@ -367,8 +367,13 @@
     </div>
     <div class="form-row">
         <label for="a-typ">Typ</label>
-        <select id="a-typ" name="typ">{% for k, namn in arende_typer.items() %}<option value="{{ k }}"{% if arende.typ_kod == k %} selected{% endif %}>{{ namn }}</option>{% endfor %}</select>
+        <select id="a-typ" name="typ" data-visa-for-typ>{% for k, namn in arende_typer.items() %}<option value="{{ k }}"{% if arende.typ_kod == k %} selected{% endif %}>{{ namn }}</option>{% endfor %}</select>
         <small>Vad ärendet gäller. Allmän när ingen annan typ passar. Typen går att välja i Sök.</small>
+    </div>
+    <div class="form-row" data-bara-for-typ="KLAGOMAL KLAGOMAL_SKOLA"{% if arende.typ_kod not in klagomal_typer %} hidden{% endif %}>
+        {% include "_klagomal_val.html" %}
+        <label for="a-omrade">Vad gäller klagomålet?</label>
+        <select id="a-omrade" name="omrade"><option value="">Inte valt</option>{% for k, n in klagomal_omraden.items() %}<option value="{{ k }}"{% if arende.omrade == k %} selected{% endif %}>{{ n }}</option>{% endfor %}</select>
     </div>
     <p class="knapprad"><button type="submit">Spara</button> <span class="sparlage" role="status" aria-live="polite"></span></p>
 </form>

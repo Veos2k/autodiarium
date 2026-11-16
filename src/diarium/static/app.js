@@ -3053,7 +3053,7 @@ var MKD = (function () {
 document.querySelectorAll('select[data-visa-for-typ]').forEach(sel => {
     const form = sel.closest('form');
     const visa = () => form.querySelectorAll('[data-bara-for-typ]').forEach(el => {
-        el.hidden = el.dataset.baraForTyp !== sel.value;
+        el.hidden = !el.dataset.baraForTyp.split(' ').includes(sel.value);  // flera typer med mellanslag (K8)
     });
     sel.addEventListener('change', visa);
     visa();

@@ -1,0 +1,109 @@
+"""Styrelsens Idag och Sök (docs/plan/2026-11-16_styrelsens_sidor.md, M8–M10, användaren 2026-11-16). Via HTTP (T1),
+fel roll (T3) och det användaren ser (T4)."""
+import os
+import sqlite3
+import sys
+
+import pytest
+from bs4 import BeautifulSoup
+
+sys.path.insert(0, os.path.dirname(__file__))
+from test_ui_flows import env, logga_in  # noqa: E402,F401
+
+pytestmark = pytest.mark.usefixtures("klagomal_ai")
+
+
+def _h(client):
+    return {"HX-Request": "true", "X-CSRF": client.cookies.get("csrf")}
+
+
+def _byt(client, roll):
+    client.cookies.clear()
+    logga_in(client, roll)
+
+
+def _klagomal(client, rubrik="Klagomål på undervisningen i svenska"):
+    r = client.post("/api/arenden", data={"rubrik": rubrik, "typ": "KLAGOMAL", "omrade": "UNDERVISNING"}, headers=_h(client))
+    assert r.status_code == 200, r.text
+    return r.json()["id"], r.json()["arende_nr"]
+
+
+def test_menyn(env):
+    """M8: Idag, Sök, Personer, Elevärenden, Statistik. Klagomålen står på Idag, inte i menyn."""
+    client, _ = env
+    logga_in(client, "HUVUDMAN")
+    for sida, aktiv in (("/huvudman", "Idag"), ("/klagomal", "Idag"), ("/huvudman/sok", "Sök"),
+                        ("/huvudman/statistik", "Statistik")):
+        meny = BeautifulSoup(client.get(sida).text, "html.parser").select_one('nav[aria-label="Huvudmeny"]')
+        lankar = [a.get_text(strip=True) for a in meny.find_all("a")]
+        assert lankar[:5] == ["Idag", "Sök", "Personer", "Elevärenden", "Statistik"], lankar
+        assert meny.select_one('a[aria-current="page"]').get_text(strip=True) == aktiv, sida
+
+
+def test_idag_har_att_gora_anmalningar_och_klagomal(env):
+    """M9: Att göra först, sedan Anmälningar och larm, sedan Klagomål. Ett klagomål som registratorn tar emot står där."""
+    client, _ = env
+    logga_in(client, "ADMIN")
+    aid, nr = _klagomal(client)
+    _byt(client, "HUVUDMAN")
+    s = BeautifulSoup(client.get("/huvudman").text, "html.parser")
+    assert s.h1.get_text(strip=True) == "Idag"
+    ids = [x["id"] for x in s.select("main section[id]")]
+    assert ids[:4] == ["att-gora", "anmalningar", "klagomal-idag", "incidenter"], ids
+    kl = s.find(id="klagomal-idag")
+    assert kl.find("a", href=f"/klagomal/{aid}", string=nr), kl
+    assert "Klagomål till huvudmannen" in kl.get_text(" ")
+    assert "Väntar på styrelsen" not in s.get_text(" ")
+
+
+def test_sok_hittar_det_styrelsen_ser(env):
+    """M10: fritext och sort. En anmälan och ett klagomål hittas, med länk till styrelsens sida."""
+    from test_huvudman_ansvar import anmalt_arende
+    client, db = env
+    _aid, rid = anmalt_arende(client, db)
+    _byt(client, "ADMIN")
+    kid, knr = _klagomal(client)
+    _byt(client, "HUVUDMAN")
+    c = sqlite3.connect(db)
+    anr = c.execute("SELECT a.arende_nr FROM huvudman_anmalan h JOIN arende a ON a.id = h.arende_id WHERE h.id = ?",
+                    (rid,)).fetchone()[0]
+    c.close()
+    s = BeautifulSoup(client.get("/huvudman/sok", params={"q": anr}).text, "html.parser")
+    traffar = s.select("#sok-traffar tbody tr")
+    assert traffar and any(tr.find("a", href=f"/huvudman/{rid}") for tr in traffar), s.get_text(" ")[:800]
+    s = BeautifulSoup(client.get("/huvudman/sok", params={"q": knr}).text, "html.parser")
+    assert s.select_one(f'#sok-traffar a[href="/klagomal/{kid}"]')
+    # Bara klagomål.
+    s = BeautifulSoup(client.get("/huvudman/sok", params={"sort": "KLAGOMAL"}).text, "html.parser")
+    sorter = {tr.select_one(".sok-sort").get_text(strip=True) for tr in s.select("#sok-traffar tbody tr")}
+    assert sorter == {"Klagomål till huvudmannen"}, sorter
+    assert s.select_one("#sok-sort option[selected]")["value"] == "KLAGOMAL"
+    # Ingen träff säger det.
+    s = BeautifulSoup(client.get("/huvudman/sok", params={"q": "finnsintenagonstans"}).text, "html.parser")
+    assert "Inga träffar" in s.select_one("#sok-resultat").get_text(" ")
+
+
+def test_sok_visar_inga_namn(env):
+    client, db = env
+    logga_in(client, "HUVUDMAN")
+    text = BeautifulSoup(client.get("/huvudman/sok").text, "html.parser").select_one("main").get_text(" ")
+    c = sqlite3.connect(db)
+    namn = [r[0] for r in c.execute("SELECT namn FROM person WHERE length(namn) > 4")]
+    c.close()
+    assert namn
+    for n in namn:
+        assert n not in text, n
+
+
+@pytest.mark.parametrize("roll", ["BESLUTSFATTARE", "REVISOR", "EHT"])
+def test_andra_roller_far_inte_soka(env, roll):
+    client, _ = env
+    logga_in(client, roll)
+    assert client.get("/huvudman/sok").status_code == 403
+
+
+def test_handboken(env):
+    client, _ = env
+    logga_in(client, "HUVUDMAN")
+    t = BeautifulSoup(client.get("/hjalp/handbok/huvudman").text, "html.parser").get_text(" ")
+    assert "Idag" in t and "Sök" in t
